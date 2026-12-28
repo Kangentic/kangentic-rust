@@ -76,7 +76,11 @@ struct Sources {
 
 impl RunState {
     #[must_use]
-    pub fn new(focus: Arc<FocusClock>, uptime: Arc<RunUptime>, machine: Box<dyn MachineReadings>) -> Self {
+    pub fn new(
+        focus: Arc<FocusClock>,
+        uptime: Arc<RunUptime>,
+        machine: Box<dyn MachineReadings>,
+    ) -> Self {
         Self {
             focus,
             uptime,
@@ -114,7 +118,8 @@ impl RunState {
     #[must_use]
     pub fn unfocused_since(&self, since: i64) -> bool {
         let sources = self.sources().clone();
-        sources.focused_now() == Some(false) && self.focus.last_blur_at().is_none_or(|blur| blur <= since)
+        sources.focused_now() == Some(false)
+            && self.focus.last_blur_at().is_none_or(|blur| blur <= since)
     }
 
     /// The tags for a report made at `now`.
@@ -140,10 +145,15 @@ impl RunState {
                 "background_for",
                 self.focus.background_for_bucket(now, focused_now),
             ),
-            ("focused_for", self.focus.focused_for_bucket(now, focused_now)),
+            (
+                "focused_for",
+                self.focus.focused_for_bucket(now, focused_now),
+            ),
             ("app_nap_activity", sources.app_nap().as_str()),
         ];
-        let thermal = sources.thermal_state().map(|state| ("thermal_state", state));
+        let thermal = sources
+            .thermal_state()
+            .map(|state| ("thermal_state", state));
         tags.into_iter()
             .chain(thermal)
             .map(|(name, word)| (name.to_owned(), word.to_owned()))
@@ -163,7 +173,9 @@ impl Sources {
                 WindowReading {
                     is_minimized: true, ..
                 } => "minimized",
-                WindowReading { is_visible: true, .. } => "visible",
+                WindowReading {
+                    is_visible: true, ..
+                } => "visible",
                 _ => "hidden",
             },
         }
@@ -183,9 +195,11 @@ impl Sources {
 
     fn thermal_state(&self) -> Option<&'static str> {
         let state = self.thermal.as_ref()?();
-        let known = state
-            .ok()
-            .and_then(|state| THERMAL_STATES.into_iter().find(|known| *known == state.as_str()));
+        let known = state.ok().and_then(|state| {
+            THERMAL_STATES
+                .into_iter()
+                .find(|known| *known == state.as_str())
+        });
         Some(known.unwrap_or("unknown"))
     }
 }

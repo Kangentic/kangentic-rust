@@ -16,8 +16,8 @@ use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_text::pop_out_link_browser::PopOutBrowsers;
 use kangentic_ui_utils_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
 use kangentic_ui_window_manager::views::{
-    ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView, TaskWorkflowPanelInput,
-    WindowViews,
+    ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView,
+    TaskWorkflowPanelInput, WindowViews,
 };
 use kangentic_ui_window_manager::{ManagedWindow, WindowsApp};
 use serde_json::json;
@@ -117,7 +117,8 @@ impl TaskBrowserStores for Browsers {
         false
     }
     fn set_detail_task_id(&self, task_id: &str) {
-        self.0.set_detail_task_id(Some(task_id), DetailOptions::default());
+        self.0
+            .set_detail_task_id(Some(task_id), DetailOptions::default());
     }
 }
 
@@ -132,7 +133,12 @@ impl PopOutBrowsers for Browsers {
     }
 }
 
-pub fn links(app: &WindowsApp, replica: &SessionReplica, scene: &Rc<Scene>, spawn: Rc<dyn Spawn>) -> Links {
+pub fn links(
+    app: &WindowsApp,
+    replica: &SessionReplica,
+    scene: &Rc<Scene>,
+    spawn: Rc<dyn Spawn>,
+) -> Links {
     let (scene, stores) = (Rc::clone(scene), Browsers(replica.clone()));
     Links {
         browsers: TaskLinkBrowsers::new(

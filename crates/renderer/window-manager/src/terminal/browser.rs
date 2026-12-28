@@ -34,7 +34,9 @@ impl GatePage for BrowserWindow {
     }
 
     fn resize_terminals(&self) {
-        if let (Some(window), Ok(event)) = (page::window(), web_sys::Event::new("terminal-panel-resize")) {
+        if let (Some(window), Ok(event)) =
+            (page::window(), web_sys::Event::new("terminal-panel-resize"))
+        {
             // Fails only for an event that is being sent already.
             let _ = window.dispatch_event(&event);
         }

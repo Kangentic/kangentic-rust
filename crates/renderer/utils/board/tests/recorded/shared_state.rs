@@ -91,7 +91,9 @@ impl GateListeners {
             }
         });
         let registration = this.gate.subscribe(listener);
-        this.slots.borrow_mut().insert(name.to_owned(), registration);
+        this.slots
+            .borrow_mut()
+            .insert(name.to_owned(), registration);
     }
 }
 
@@ -193,7 +195,10 @@ fn terminal_anchors() {
             let slot = number(step, 1).unwrap();
             slots.remove(&slot);
             if text(step, 0) == Some("add") {
-                slots.insert(slot, anchors.register(text(step, 2), page.find(text(step, 3))));
+                slots.insert(
+                    slot,
+                    anchors.register(text(step, 2), page.find(text(step, 3))),
+                );
             }
             [Some("one"), Some("two"), Some(""), None]
                 .map(|session| anchors.resolve(session).map(|element| element.id()))
@@ -204,7 +209,9 @@ fn terminal_anchors() {
 
 #[test]
 fn activity_reasons() {
-    let reason = |value: &Value| -> Option<ActivityReason> { serde_json::from_value(value.clone()).unwrap() };
+    let reason = |value: &Value| -> Option<ActivityReason> {
+        serde_json::from_value(value.clone()).unwrap()
+    };
     check("reason-signature", |case| {
         reason_signature(case.argument::<Option<ActivityReason>>(0).as_ref())
     });
@@ -219,7 +226,9 @@ fn activity_reasons() {
             ),
             "peek" => starts.peek_reason_start(text(step, 1).unwrap(), reason(&step[2]).as_ref()),
             "forget" => {
-                starts.forget_reason_starts(step[1].as_array().unwrap().iter().filter_map(Value::as_str));
+                starts.forget_reason_starts(
+                    step[1].as_array().unwrap().iter().filter_map(Value::as_str),
+                );
                 None
             }
             _ => {
@@ -289,10 +298,17 @@ fn terminals_in_view() {
                 drop(listeners.slots.borrow_mut().remove(&slot));
                 if text(step, 0) == Some("listen") {
                     let session = text(step, 2).unwrap();
-                    ViewListeners::listen(&listeners, slot, session, number(step, 3), number(step, 4));
+                    ViewListeners::listen(
+                        &listeners,
+                        slot,
+                        session,
+                        number(step, 3),
+                        number(step, 4),
+                    );
                 }
             }
-            let in_view = ["a", "b", "c"].map(|session| listeners.terminals.is_terminal_focused(session));
+            let in_view =
+                ["a", "b", "c"].map(|session| listeners.terminals.is_terminal_focused(session));
             json!([listeners.called.take(), in_view])
         });
         seen.collect::<Vec<_>>()
@@ -330,7 +346,13 @@ fn terminal_text() {
         }
         fn line(&self, row: usize, columns: usize) -> Option<TerminalLine> {
             Some(TerminalLine {
-                text: self.lines.get(row)?.as_ref()?.chars().take(columns).collect(),
+                text: self
+                    .lines
+                    .get(row)?
+                    .as_ref()?
+                    .chars()
+                    .take(columns)
+                    .collect(),
                 is_wrapped: false,
             })
         }

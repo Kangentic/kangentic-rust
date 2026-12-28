@@ -106,7 +106,9 @@ impl GuestCaptureHold {
     #[must_use]
     pub fn settlement(&self) -> HoldSettlements {
         let of = |side: &Option<RepeatedFrames>| match side {
-            Some(frames) if frames.progress.any_ended.load(Ordering::Relaxed) => HoldSettlement::Settled,
+            Some(frames) if frames.progress.any_ended.load(Ordering::Relaxed) => {
+                HoldSettlement::Settled
+            }
             _ => HoldSettlement::None,
         };
         HoldSettlements {
@@ -158,8 +160,14 @@ impl RepeatedFrames {
     }
 }
 
-fn ask_for_frame(runtime: &Handle, surface: &dyn Surface, options: FrameOptions, progress: &Arc<Progress>) {
-    if progress.in_flight.load(Ordering::Relaxed) >= MAX_FRAMES_IN_FLIGHT || surface.is_destroyed() {
+fn ask_for_frame(
+    runtime: &Handle,
+    surface: &dyn Surface,
+    options: FrameOptions,
+    progress: &Arc<Progress>,
+) {
+    if progress.in_flight.load(Ordering::Relaxed) >= MAX_FRAMES_IN_FLIGHT || surface.is_destroyed()
+    {
         return;
     }
     progress.in_flight.fetch_add(1, Ordering::Relaxed);
@@ -190,7 +198,10 @@ impl PageDriver {
         };
         let host_state = window_state(&*host);
         // With no window to read, nothing says a frame would ever come.
-        if matches!(host_state, CaptureHostState::Hidden | CaptureHostState::None) {
+        if matches!(
+            host_state,
+            CaptureHostState::Hidden | CaptureHostState::None
+        ) {
             return GuestCaptureHold::nothing(CaptureHoldOutcome::SkippedHidden, host_state);
         }
         GuestCaptureHold {

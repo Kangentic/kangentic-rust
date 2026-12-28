@@ -18,16 +18,21 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_config::databases::Databases;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
-    AUTOMATION_RUN_RETENTION, AutomationRunRepository, FailureLog, RepositoryError, SessionRepository,
-    SwimlaneRepository, TaskMoveRepository, TaskRepository, WorkflowRepository, workflow_keeps_runs,
+    AUTOMATION_RUN_RETENTION, AutomationRunRepository, FailureLog, RepositoryError,
+    SessionRepository, SwimlaneRepository, TaskMoveRepository, TaskRepository, WorkflowRepository,
+    workflow_keeps_runs,
 };
-use kangentic_git_core::task_worktree_folder::{candidate_worktree_paths_for, legacy_auto_branch_name_for};
+use kangentic_git_core::task_worktree_folder::{
+    candidate_worktree_paths_for, legacy_auto_branch_name_for,
+};
 use kangentic_git_core::worktree_folder::worktree_folder_from_path;
 use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::error::caught as disk_caught;
 use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
 use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
-use kangentic_mobile_bridge_relay::uploads::sweep::{SweepOutside, VerifiedOwnership, sweep_expired_uploads};
+use kangentic_mobile_bridge_relay::uploads::sweep::{
+    SweepOutside, VerifiedOwnership, sweep_expired_uploads,
+};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_types::{
@@ -37,8 +42,8 @@ use rusqlite::Connection;
 use serde_json::json;
 
 use crate::cleanup_outside::{
-    CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask, LateEntries,
-    LeftRunning, LeftoverSweep,
+    CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask,
+    LateEntries, LeftRunning, LeftoverSweep,
 };
 use crate::main_thread::MainThread;
 use crate::orphan_worktree_facts::OrphanWorktreeFacts;
@@ -228,7 +233,10 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         self.main.timers.now_ms()
     }
 
-    #[expect(clippy::cast_possible_truncation, reason = "whole milliseconds since 1970")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "whole milliseconds since 1970"
+    )]
     fn now_whole_ms(&self) -> i64 {
         self.now_ms().round() as i64
     }
@@ -247,18 +255,29 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         // First, because a process that is still there holds the folders that go next.
         let left_running = self.sweep_left_processes(&project_path).await;
         self.clean_to_do_tasks(&project_path).await?;
-        self.retry_done_removals(&project_path, &left_running).await?;
-        self.worktrees.schedule_removed_worktree_deletion(&project_path);
+        self.retry_done_removals(&project_path, &left_running)
+            .await?;
+        self.worktrees
+            .schedule_removed_worktree_deletion(&project_path);
         self.prune_orphaned_folders(&project_path, keep_session_ids)
             .await?;
         let now_ms = self.now_whole_ms();
-        self.worktrees.purge_expired_set_aside(ownership, now_ms).await;
+        self.worktrees
+            .purge_expired_set_aside(ownership, now_ms)
+            .await;
         let Uploads {
             files,
             outside,
             holds_folder,
         } = &self.uploads;
-        sweep_expired_uploads(ownership, now_ms, |name| holds_folder(name), files, &**outside).await;
+        sweep_expired_uploads(
+            ownership,
+            now_ms,
+            |name| holds_folder(name),
+            files,
+            &**outside,
+        )
+        .await;
         Ok(self.sweep_automation_runs())
     }
 
@@ -270,7 +289,8 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             return look.clone();
         }
         if !self.leftovers.is_stopping_enabled() {
-            let nothing: LocalBoxFuture<'static, LeftRunning> = Box::pin(async { LeftRunning::default() });
+            let nothing: LocalBoxFuture<'static, LeftRunning> =
+                Box::pin(async { LeftRunning::default() });
             return nothing.shared();
         }
         let look = self.look_for_left_processes(project_path);
@@ -345,7 +365,11 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             // The runs stay while it cannot be told.
             (self.workflows)(project_id, workflow_id).map_or(true, |workflow| {
                 workflow.is_some_and(|workflow| {
-                    workflow_keeps_runs(workflow.state.as_str(), workflow.finished_at.as_deref(), now)
+                    workflow_keeps_runs(
+                        workflow.state.as_str(),
+                        workflow.finished_at.as_deref(),
+                        now,
+                    )
                 })
             })
         };
@@ -385,7 +409,10 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
     pub async fn clean_to_do_tasks(&self, project_path: &str) -> Result<usize, Caught> {
         let to_do = self.read(|connection, stamps| {
             let lanes = SwimlaneRepository::new(connection, stamps).list()?;
-            let Some(lane) = lanes.into_iter().find(|lane| has_role(lane, SwimlaneRole::Todo)) else {
+            let Some(lane) = lanes
+                .into_iter()
+                .find(|lane| has_role(lane, SwimlaneRole::Todo))
+            else {
                 return Ok(None);
             };
             let tasks = TaskRepository::new(connection, stamps).list(Some(&lane.id))?;
@@ -417,16 +444,24 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         }
         if !branches.is_empty() {
             // Neither has anything to say when it fails: a branch may never have been there.
-            let _ = self.git.run_here(project_path, &["worktree", "prune"]).await;
+            let _ = self
+                .git
+                .run_here(project_path, &["worktree", "prune"])
+                .await;
             for branch in branches {
-                let deleted = self.git.run_here(project_path, &["branch", "-D", &branch]).await;
+                let deleted = self
+                    .git
+                    .run_here(project_path, &["branch", "-D", &branch])
+                    .await;
                 if deleted.is_ok() {
                     tracing::info!("[RESOURCE_CLEANUP] Deleted branch: {branch}");
                 }
             }
         }
         if cleaned > 0 {
-            tracing::info!("[RESOURCE_CLEANUP] Cleaned {cleaned} backlog task(s) with stale resources");
+            tracing::info!(
+                "[RESOURCE_CLEANUP] Cleaned {cleaned} backlog task(s) with stale resources"
+            );
         }
         Ok(cleaned)
     }
@@ -448,8 +483,9 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             return Ok(false);
         };
         let (title, short_id) = (&task.title, short(&task.id));
-        let visit =
-            self.read(|connection, _| TaskMoveRepository::new(connection).current_visit(&task.id, lane_id))?;
+        let visit = self.read(|connection, _| {
+            TaskMoveRepository::new(connection).current_visit(&task.id, lane_id)
+        })?;
         if visit.is_some_and(|visit| visit.origin == TaskMoveRecordOrigin::Unarchive) {
             // It was brought back from Done, with its work. Only its session goes.
             let Some(session_id) = task.session_id.as_ref().filter(|id| !id.is_empty()) else {
@@ -469,7 +505,11 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
 
         let mut folders = Vec::new();
         for folder in candidate_worktree_paths_for(&task, project_path, self.disk.platform) {
-            if !self.worktrees.is_marked_for_another_task(&folder, &task.id).await {
+            if !self
+                .worktrees
+                .is_marked_for_another_task(&folder, &task.id)
+                .await
+            {
                 folders.push(folder);
             }
         }
@@ -506,7 +546,9 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         if is_held_by_creation() {
             return Ok(false);
         }
-        tracing::info!("[RESOURCE_CLEANUP] Cleaning stale resources for task \"{title}\" ({short_id})");
+        tracing::info!(
+            "[RESOURCE_CLEANUP] Cleaning stale resources for task \"{title}\" ({short_id})"
+        );
         if let Some(session_id) = task.session_id.as_ref().filter(|id| !id.is_empty()) {
             self.end_session(session_id).await;
             if is_held_by_creation() {
@@ -529,7 +571,9 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             if are_links_out {
                 self.remove_worktree_folder(project_path, folder).await;
             } else {
-                tracing::warn!("[RESOURCE_CLEANUP] Left {folder}: a linked folder would not come out");
+                tracing::warn!(
+                    "[RESOURCE_CLEANUP] Left {folder}: a linked folder would not come out"
+                );
             }
         }
         branches.extend(branch_name.cloned());
@@ -562,7 +606,11 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
 
     /// `ended_sessions` gets the ids first, because nothing else has them once the records are gone. Their folders
     /// go even when the records cannot be deleted.
-    fn delete_session_records(&self, task_id: &str, ended_sessions: &mut Vec<String>) -> Result<(), Caught> {
+    fn delete_session_records(
+        &self,
+        task_id: &str,
+        ended_sessions: &mut Vec<String>,
+    ) -> Result<(), Caught> {
         self.read(|connection, stamps| {
             let sessions = SessionRepository::new(connection, stamps);
             *ended_sessions = sessions.list_ids_for_task(task_id)?;
@@ -590,7 +638,9 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
     async fn remove_worktree_folder(&self, project_path: &str, folder: &str) {
         let args = ["worktree", "remove", "--force", folder];
         if self.git.run_here(project_path, &args).await.is_err() {
-            tracing::info!("[RESOURCE_CLEANUP] git worktree remove failed, falling back to manual removal");
+            tracing::info!(
+                "[RESOURCE_CLEANUP] git worktree remove failed, falling back to manual removal"
+            );
             if let Err(error) = self.worktrees.remove_with_retry(folder).await {
                 tracing::warn!("[RESOURCE_CLEANUP] Could not remove worktree directory: {error}");
                 return;
@@ -614,7 +664,8 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             let Some(lane) = lanes.iter().find(|lane| has_role(lane, SwimlaneRole::Done)) else {
                 return Ok(Vec::new());
             };
-            let mut tasks = TaskRepository::new(connection, stamps).list_all_in_swimlane(&lane.id)?;
+            let mut tasks =
+                TaskRepository::new(connection, stamps).list_all_in_swimlane(&lane.id)?;
             tasks.retain(|task| given(task.worktree_path.as_deref()).is_some());
             Ok(tasks)
         })?;
@@ -628,13 +679,18 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             let Some(current) = self.tasks(|tasks| tasks.get_by_id(&task.id))? else {
                 continue;
             };
-            let Some(folder) = current.worktree_path.as_ref().filter(|path| !path.is_empty()) else {
+            let Some(folder) = current
+                .worktree_path
+                .as_ref()
+                .filter(|path| !path.is_empty())
+            else {
                 continue;
             };
             let (title, short_id) = (&task.title, short(&task.id));
             let moved = removals.move_aside(&current, folder, REMOVAL_TIMEOUT);
             let is_left_running = left_running.contains(&task.id);
-            let removed = removals.remove_in_place(&current, folder, REMOVAL_TIMEOUT, is_left_running);
+            let removed =
+                removals.remove_in_place(&current, folder, REMOVAL_TIMEOUT, is_left_running);
             let work = async move { Ok(moved.await? || removed.await?) };
             let label = format!("retry-remove-worktree:{short_id}");
             match removals.in_turn(label, Box::pin(work)).await {
@@ -658,11 +714,15 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 worktree_path: Some(None),
                 ..no_change(&task.id)
             })?;
-            tracing::info!("[RESOURCE_CLEANUP] Retry pass cleaned Done-task worktree: {title} ({short_id})");
+            tracing::info!(
+                "[RESOURCE_CLEANUP] Retry pass cleaned Done-task worktree: {title} ({short_id})"
+            );
             cleaned += 1;
         }
         if cleaned > 0 || failed > 0 {
-            tracing::info!("[RESOURCE_CLEANUP] Retry pass: cleaned {cleaned}, still-stuck {failed}");
+            tracing::info!(
+                "[RESOURCE_CLEANUP] Retry pass: cleaned {cleaned}, still-stuck {failed}"
+            );
         }
         Ok(cleaned)
     }
@@ -691,7 +751,8 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 || self.worktrees.is_creation_in_flight(path)
                 || self.worktrees.is_spare(name)
         };
-        let facts = OrphanWorktreeFacts::new(&self.worktrees, &self.git, &self.disk, project_path, &tasks);
+        let facts =
+            OrphanWorktreeFacts::new(&self.worktrees, &self.git, &self.disk, project_path, &tasks);
         let swept = Swept {
             label: "worktree",
             folder: "worktrees",
@@ -707,9 +768,12 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         for session in self.sessions.list_sessions() {
             sessions.extend([session.id, session.task_id]);
         }
-        let recorded = self.rows.sessions(|sessions| sessions.list_all_session_ids());
+        let recorded = self
+            .rows
+            .sessions(|sessions| sessions.list_all_session_ids());
         sessions.extend(recorded.map_err(|error| caught(&error))?);
-        let is_session = |_: &str, name: &str| sessions.contains(name) || keep_session_ids.contains(name);
+        let is_session =
+            |_: &str, name: &str| sessions.contains(name) || keep_session_ids.contains(name);
         let is_task = |_: &str, name: &str| tasks.iter().any(|task| task.id == name);
         let others = [
             Swept {
@@ -858,8 +922,14 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         let mut sweep = IndexMap::from([
             ("orphans".to_owned(), json!(orphans.len())),
             ("directories".to_owned(), json!(folder_count)),
-            ("newest_orphan_age".to_owned(), json!(age_bucket(newest_age_ms))),
-            ("tasks".to_owned(), json!(task_count_bucket(swept.task_count))),
+            (
+                "newest_orphan_age".to_owned(),
+                json!(age_bucket(newest_age_ms)),
+            ),
+            (
+                "tasks".to_owned(),
+                json!(task_count_bucket(swept.task_count)),
+            ),
         ]);
         if let Some(facts) = &swept.worktrees {
             sweep.extend(facts.refusal_counts(orphans).await);

@@ -60,7 +60,9 @@ impl MotionStepMiss {
     fn message(self) -> String {
         let index = self.step_index;
         match self.reason {
-            StepMissReason::Invalid => format!("Step {index} names something that is not a CSS selector."),
+            StepMissReason::Invalid => {
+                format!("Step {index} names something that is not a CSS selector.")
+            }
             StepMissReason::Missing => {
                 format!("Nothing on the board matches the selector in step {index}.")
             }
@@ -83,12 +85,15 @@ fn selector_of(value: Option<&Value>) -> Option<String> {
 fn delta_of(value: Option<&Value>) -> Option<f64> {
     match value {
         None | Some(Value::Null) => Some(0.0),
-        Some(value) => value.as_f64().filter(|delta| delta.abs() <= MAX_WHEEL_DELTA),
+        Some(value) => value
+            .as_f64()
+            .filter(|delta| delta.abs() <= MAX_WHEEL_DELTA),
     }
 }
 
 fn wait_of(index: usize, value: &Value) -> Result<u32, String> {
-    let refusal = || format!("Step {index}: wait is whole milliseconds from 0 to {MAX_STEP_WAIT_MS}.");
+    let refusal =
+        || format!("Step {index}: wait is whole milliseconds from 0 to {MAX_STEP_WAIT_MS}.");
     let wait = value.as_f64().ok_or_else(refusal)?;
     (0..=MAX_STEP_WAIT_MS)
         .find(|whole| f64::from(*whole) == wait)
@@ -97,7 +102,10 @@ fn wait_of(index: usize, value: &Value) -> Result<u32, String> {
 
 fn wheel_of(index: usize, value: &Value) -> Result<Wheel, String> {
     let deltas = |fields: &Map<String, Value>| {
-        let (delta_x, delta_y) = (delta_of(fields.get("deltaX"))?, delta_of(fields.get("deltaY"))?);
+        let (delta_x, delta_y) = (
+            delta_of(fields.get("deltaX"))?,
+            delta_of(fields.get("deltaY"))?,
+        );
         (delta_x != 0.0 || delta_y != 0.0).then_some((Number::new(delta_x), Number::new(delta_y)))
     };
     let turned = value
@@ -108,7 +116,9 @@ fn wheel_of(index: usize, value: &Value) -> Result<Wheel, String> {
             "Step {index}: wheel needs deltaX or deltaY, in pixels up to {MAX_WHEEL_DELTA} either way."
         ));
     };
-    let named = fields.get("selector").filter(|selector| !selector.is_null());
+    let named = fields
+        .get("selector")
+        .filter(|selector| !selector.is_null());
     let selector = selector_of(named);
     if named.is_some() && selector.is_none() {
         return Err(format!(
@@ -196,7 +206,9 @@ pub fn motion_steps_of(raw: Option<&Value>) -> Result<Option<Vec<MotionStep>>, S
         });
     }
     if pictures == 0 {
-        return Err("steps needs at least one { \"picture\": label }, or it pictures nothing.".to_owned());
+        return Err(
+            "steps needs at least one { \"picture\": label }, or it pictures nothing.".to_owned(),
+        );
     }
     Ok(Some(steps))
 }
@@ -223,7 +235,8 @@ pub fn wheel_script(wheel: &Wheel) -> String {
     }
     // `JSON.stringify` writes no minus before a zero.
     let delta = |delta: Number| {
-        serde_json::to_value(Number::new(if delta == 0.0 { 0.0 } else { delta.get() })).unwrap_or_default()
+        serde_json::to_value(Number::new(if delta == 0.0 { 0.0 } else { delta.get() }))
+            .unwrap_or_default()
     };
     fields.insert("deltaX".to_owned(), delta(wheel.delta_x));
     fields.insert("deltaY".to_owned(), delta(wheel.delta_y));
@@ -240,13 +253,17 @@ const STRIP_BACKGROUND: [u8; 4] = [0x80, 0x80, 0x80, 0xff];
 /// or when the strip is wider than a picture can be.
 #[must_use]
 pub fn strip_picture(frames: &[RgbaPicture]) -> Option<RgbaPicture> {
-    let is_whole =
-        |frame: &RgbaPicture| frame.rgba.len() as u64 == u64::from(frame.width) * u64::from(frame.height) * 4;
+    let is_whole = |frame: &RgbaPicture| {
+        frame.rgba.len() as u64 == u64::from(frame.width) * u64::from(frame.height) * 4
+    };
     if !frames.iter().all(is_whole) {
         return None;
     }
-    let width =
-        frames.iter().map(|frame| frame.width as usize).sum::<usize>() + STRIP_GAP * (frames.len() + 1);
+    let width = frames
+        .iter()
+        .map(|frame| frame.width as usize)
+        .sum::<usize>()
+        + STRIP_GAP * (frames.len() + 1);
     let tallest = frames.iter().map(|frame| frame.height as usize).max();
     let height = tallest.unwrap_or(0) + STRIP_GAP * 2;
     let mut rgba = STRIP_BACKGROUND.repeat(width * height);

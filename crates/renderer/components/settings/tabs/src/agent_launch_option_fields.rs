@@ -11,7 +11,10 @@ use crate::tile::change;
 
 /// Nothing for an agent without any.
 #[component]
-pub fn AgentLaunchOptionFields(agent: AgentDetectionInfo, global_config: Shared<AppConfig>) -> Element {
+pub fn AgentLaunchOptionFields(
+    agent: AgentDetectionInfo,
+    global_config: Shared<AppConfig>,
+) -> Element {
     let update_global = use_scoped_update(SettingScope::Global);
     let setting = setting_props!("agent.launchOptions");
     let all = &global_config.agent.launch_options;

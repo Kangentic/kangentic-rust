@@ -12,12 +12,15 @@ pub const REASON_SETTLE_MS: i64 = 10_000;
 #[must_use]
 pub fn reason_signature(reason: Option<&ActivityReason>) -> Option<String> {
     match reason? {
-        ActivityReason::Tool { current_tool, .. } => {
-            Some(format!("tool:{}", current_tool.as_deref().unwrap_or_default()))
-        }
+        ActivityReason::Tool { current_tool, .. } => Some(format!(
+            "tool:{}",
+            current_tool.as_deref().unwrap_or_default()
+        )),
         ActivityReason::Subagent { .. } => Some("subagent".to_owned()),
         ActivityReason::BackgroundShell { .. } => Some("background-shell".to_owned()),
-        ActivityReason::Idle { .. } | ActivityReason::Permission { .. } | ActivityReason::TurnActive => None,
+        ActivityReason::Idle { .. }
+        | ActivityReason::Permission { .. }
+        | ActivityReason::TurnActive => None,
     }
 }
 
@@ -52,13 +55,19 @@ impl ReasonStarts {
             signature,
             started_at: now,
         };
-        self.by_session.borrow_mut().insert(session_id.to_owned(), start);
+        self.by_session
+            .borrow_mut()
+            .insert(session_id.to_owned(), start);
         Some(now)
     }
 
     /// The start that was noted for this reason, without noting anything.
     #[must_use]
-    pub fn peek_reason_start(&self, session_id: &str, reason: Option<&ActivityReason>) -> Option<i64> {
+    pub fn peek_reason_start(
+        &self,
+        session_id: &str,
+        reason: Option<&ActivityReason>,
+    ) -> Option<i64> {
         self.started_at(session_id, &reason_signature(reason)?)
     }
 

@@ -5,7 +5,9 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use kangentic_retrieval_index::calls::CallError;
-use kangentic_retrieval_index::retrieval_service::{BranchReading, DownloadProgress, EmbedEngineState};
+use kangentic_retrieval_index::retrieval_service::{
+    BranchReading, DownloadProgress, EmbedEngineState,
+};
 use kangentic_shared_types::{KnowledgeGraphSummaryCountsState as State, Number};
 use serde_json::{Value, json};
 
@@ -47,7 +49,10 @@ async fn says_why_the_worker_of_the_model_stopped() {
         let shown = status(&app).await;
         assert_eq!(shown["semantic"], "error");
         assert_eq!(shown.get("workerError").and_then(Value::as_str), reason);
-        assert_eq!(shown.get("workerLoadFailed"), load_failed.then_some(&json!(true)));
+        assert_eq!(
+            shown.get("workerLoadFailed"),
+            load_failed.then_some(&json!(true))
+        );
         // It gets no more work.
         assert!(app.engine.marked().is_empty());
     }
@@ -75,7 +80,10 @@ async fn says_whether_it_searches_by_meaning() {
             (&json!("hybrid"), &json!(name))
         );
         assert_eq!(shown["model"]["state"], "ready");
-        assert_eq!((shown.get("workerError"), shown.get("vecError")), (None, None));
+        assert_eq!(
+            (shown.get("workerError"), shown.get("vecError")),
+            (None, None)
+        );
         assert_eq!(app.engine.marked(), ["project"]);
     }
 
@@ -110,14 +118,20 @@ async fn drains_a_project_nobody_opened() {
     let nothing: Prevent = |_| {};
     let cases: [(Prevent, bool); 6] = [
         (nothing, true),
-        (|app| app.models.present.store(false, Ordering::Relaxed), false),
+        (
+            |app| app.models.present.store(false, Ordering::Relaxed),
+            false,
+        ),
         (
             |app| app.engine.state.lock().unwrap().worker_crashed = true,
             false,
         ),
         (|app| app.set("enabled", false), false),
         (|app| app.set("indexingEnabled", false), false),
-        (|app| app.models.supported.store(false, Ordering::Relaxed), false),
+        (
+            |app| app.models.supported.store(false, Ordering::Relaxed),
+            false,
+        ),
     ];
     for (index, (prevent, drains)) in cases.into_iter().enumerate() {
         let app = App::new(&["open", "waiting"]);
@@ -145,7 +159,10 @@ async fn drains_a_project_nobody_opened() {
         };
         app.worker.indexes("code", &code);
         status(&app).await;
-        assert_eq!(app.engine.marked().contains(&"code".to_owned()), source_code);
+        assert_eq!(
+            app.engine.marked().contains(&"code".to_owned()),
+            source_code
+        );
     }
 }
 
@@ -177,7 +194,10 @@ async fn drains_what_the_map_finds_waiting() {
             "building": false, "buildProgress": null, "stale": false, "semanticAvailable": true,
         });
         app.worker.answers("graph.snapshot", Ok(wire));
-        app.graph.snapshot_wire("project", "model", None).await.unwrap();
+        app.graph
+            .snapshot_wire("project", "model", None)
+            .await
+            .unwrap();
         app.engine.marked()
     };
     app.set("sourceCode", false);
@@ -211,11 +231,17 @@ async fn shows_the_share_that_has_a_vector() {
     let conversations = async || status(&app).await["sources"]["conversations"].clone();
     assert!(same(&conversations().await, &source(5, Some(50), None)));
     app.engine.state.lock().unwrap().chunks_per_minute = Some(Number::from(10_u32));
-    assert!(same(&conversations().await, &source(5, Some(50), Some(2.0))));
+    assert!(same(
+        &conversations().await,
+        &source(5, Some(50), Some(2.0))
+    ));
 
     // The card needs no open project.
     *app.desk.open.lock().unwrap() = None;
-    assert!(same(&conversations().await, &source(5, Some(50), Some(2.0))));
+    assert!(same(
+        &conversations().await,
+        &source(5, Some(50), Some(2.0))
+    ));
     app.set("enabled", false);
     assert!(same(&conversations().await, &source(5, None, None)));
 
@@ -234,7 +260,10 @@ async fn shows_zeros_before_anything_is_indexed_and_nothing_without_a_project() 
     let app = App::new(&["empty"]);
     let shown = status(&app).await;
     for name in ["conversations", "tasks", "commits"] {
-        assert!(same(&shown["sources"][name], &source(0, None, None)), "{name}");
+        assert!(
+            same(&shown["sources"][name], &source(0, None, None)),
+            "{name}"
+        );
     }
     assert!(same(&shown["summaries"]["finishedTasks"], &json!(0)));
     assert_eq!(shown["summaries"]["state"], "idle");
@@ -279,7 +308,11 @@ async fn sums_the_summaries_of_every_project() {
     settle().await;
 
     app.scheduler.is("behind", State::Writing, None);
-    app.scheduler.skips.lock().unwrap().insert("behind".to_owned(), 1);
+    app.scheduler
+        .skips
+        .lock()
+        .unwrap()
+        .insert("behind".to_owned(), 1);
     *app.scheduler.per_minute.lock().unwrap() = Some(Number::from(5_u32));
     let shown = status(&app).await["summaries"].clone();
     let choice = json!({ "agent": "claude", "model": "model-1", "effort": "low" });
@@ -287,7 +320,10 @@ async fn sums_the_summaries_of_every_project() {
     assert!(same(&shown["finishedTasks"], &json!(16)));
     assert!(same(&shown["skipped"], &json!(1)));
     assert!(same(&shown["minutesLeft"], &json!(1)));
-    assert_eq!((&shown["state"], &shown["choice"]), (&json!("writing"), &choice));
+    assert_eq!(
+        (&shown["state"], &shown["choice"]),
+        (&json!("writing"), &choice)
+    );
     // It was found once, and is known since.
     assert_eq!(app.cli.resolves(), 1);
 
@@ -433,7 +469,11 @@ async fn downloads_a_model_once_when_the_download_just_ended() {
         );
         let ends = move || {
             models.present.store(!fails, Ordering::Relaxed);
-            let result = if fails { Err(caught("no disk")) } else { Ok(()) };
+            let result = if fails {
+                Err(caught("no disk"))
+            } else {
+                Ok(())
+            };
             assert!(end.send(result).is_ok());
             while engine.marked().is_empty() && reports.0.lock().unwrap().is_empty() {
                 std::thread::sleep(Duration::from_millis(1));
@@ -443,7 +483,11 @@ async fn downloads_a_model_once_when_the_download_just_ended() {
         *app.models.on_look.lock().unwrap() = Some((1, Box::new(ends)));
         status(&app).await;
         assert!(app.models.on_look.lock().unwrap().is_none());
-        assert_eq!(app.models.downloads.lock().unwrap().len(), 1, "fails: {fails}");
+        assert_eq!(
+            app.models.downloads.lock().unwrap().len(),
+            1,
+            "fails: {fails}"
+        );
     }
 }
 
@@ -463,7 +507,8 @@ async fn downloads_no_model_where_none_runs() {
 
 #[tokio::test(start_paused = true)]
 async fn reports_a_download_that_failed_without_its_address() {
-    let refused = "Download failed (404) for https://models.example.test/fix-acme-billing/model.onnx";
+    let refused =
+        "Download failed (404) for https://models.example.test/fix-acme-billing/model.onnx";
     let mut not_served = caught("Timed out downloading https://models.example.test/model.onnx");
     not_served.name = Some("ModelDownloadUnavailableError".to_owned());
     for (error, reports) in [(caught(refused), 1), (not_served, 0)] {

@@ -133,7 +133,11 @@ pub fn use_task_changes(project_id: &str, task_id: &str) -> (TaskChanges, Callba
 
 /// What the agent said last. It is read only once it is wanted.
 #[must_use]
-pub fn use_task_last_message(project_id: &str, task_id: &str, enabled: bool) -> TaskRead<TaskLastMessage> {
+pub fn use_task_last_message(
+    project_id: &str,
+    task_id: &str,
+    enabled: bool,
+) -> TaskRead<TaskLastMessage> {
     let key = key(project_id, task_id, 0);
     let answer = use_answer(
         key,

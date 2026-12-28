@@ -7,11 +7,13 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult,
     ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides, ProjectPathProbe,
-    ProjectRelocateOptions, ProjectRelocateResult, SshClearHostDataResult, SshClientStatus, SshConfigHost,
-    SshDetectClientOptions, SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram,
-    SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe,
+    ProjectRelocateOptions, ProjectRelocateResult, SshClearHostDataResult, SshClientStatus,
+    SshConfigHost, SshDetectClientOptions, SshDirectoryListing, SshHostAddInput, SshHostKeyProbe,
+    SshHostProgram, SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe,
 };
-use kangentic_ui_stores::projects::{PausedTasks, ProjectWindow, ProjectsState, merge_paused_tasks};
+use kangentic_ui_stores::projects::{
+    PausedTasks, ProjectWindow, ProjectsState, merge_paused_tasks,
+};
 use kangentic_ui_stores::ssh::{SshState, SshWindow};
 use kangentic_ui_stores::window::{Answer, Window as _};
 use kangentic_ui_stores::{Running, Shared, start};
@@ -35,7 +37,10 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
 pub fn log_ended_terminals(stage: &Stage) {
     let window = Rc::clone(&stage.window);
     stage.projects.session_hooks().register(move |project_id| {
-        window.log.borrow_mut().push(json!(["end terminals", project_id]));
+        window
+            .log
+            .borrow_mut()
+            .push(json!(["end terminals", project_id]));
         start(|rest| window.spawn(rest), async { Ok(()) })
     });
 }
@@ -46,7 +51,9 @@ fn act_on_projects(Stage { projects, .. }: &Stage, name: &str, given: &Arguments
         "projects.createProject" => or_error(projects.create_project(&given.at(0))),
         "projects.deleteProject" => or_error(projects.delete_project(given.text(0))),
         "projects.openProject" => later(projects.open_project(given.text(0))),
-        "projects.openProjectByPath" => or_error(projects.open_project_by_path(given.text(0), given.at(1))),
+        "projects.openProjectByPath" => {
+            or_error(projects.open_project_by_path(given.text(0), given.at(1)))
+        }
         "projects.probePath" => or_error(projects.probe_path(given.text(0))),
         "projects.ensureGit" => or_error(projects.ensure_git(given.text(0))),
         "projects.reorderProjects" => later(projects.reorder_projects(given.at(0))),
@@ -57,8 +64,12 @@ fn act_on_projects(Stage { projects, .. }: &Stage, name: &str, given: &Arguments
         "projects.setMissingPathProject" => {
             nothing(projects.set(|state| state.set_missing_path_project(given.at(0))))
         }
-        "projects.setProjectGroup" => later(projects.set_project_group(given.text(0), given.maybe_text(1))),
-        "projects.setDefaultAgent" => or_error(projects.set_default_agent(given.text(0), given.text(1))),
+        "projects.setProjectGroup" => {
+            later(projects.set_project_group(given.text(0), given.maybe_text(1)))
+        }
+        "projects.setDefaultAgent" => {
+            or_error(projects.set_default_agent(given.text(0), given.text(1)))
+        }
         "projects.setDefaultModel" => {
             or_error(projects.set_default_model(given.text(0), given.maybe_text(1)))
         }
@@ -68,7 +79,9 @@ fn act_on_projects(Stage { projects, .. }: &Stage, name: &str, given: &Arguments
         "projects.loadCurrent" => later(projects.load_current()),
         "projects.settleOpenProject" => later(projects.settle_open_project()),
         "projects.loadPausedTasks" => later(projects.load_paused_tasks()),
-        "projects.applyPausedTasks" => nothing(projects.set(|state| state.apply_paused_tasks(given.at(0)))),
+        "projects.applyPausedTasks" => {
+            nothing(projects.set(|state| state.apply_paused_tasks(given.at(0))))
+        }
         "projects.loadGroups" => later(projects.load_groups()),
         "projects.createGroup" => or_error(projects.create_group(&given.at(0))),
         "projects.updateGroup" => or_error(projects.update_group(given.text(0), given.text(1))),
@@ -81,7 +94,9 @@ fn act_on_projects(Stage { projects, .. }: &Stage, name: &str, given: &Arguments
 
 pub fn project_rows(now: &ProjectsState, before: &ProjectsState, field: &str) -> Option<Value> {
     match field {
-        "projects" => Some(rows_since(&now.projects, &before.projects, |project| &project.id)),
+        "projects" => Some(rows_since(&now.projects, &before.projects, |project| {
+            &project.id
+        })),
         "groups" => Some(rows_since(&now.groups, &before.groups, |group| &group.id)),
         _ => None,
     }
@@ -90,7 +105,9 @@ pub fn project_rows(now: &ProjectsState, before: &ProjectsState, field: &str) ->
 fn act_on_hosts(Stage { ssh, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
     Some(match name {
         "ssh.openAddProjectChooser" => nothing(ssh.set(SshState::open_add_project_chooser)),
-        "ssh.openAddRemoteProject" => nothing(ssh.set(|state| state.open_add_remote_project(given.text(0)))),
+        "ssh.openAddRemoteProject" => {
+            nothing(ssh.set(|state| state.open_add_remote_project(given.text(0))))
+        }
         "ssh.closeAddProjectDialog" => nothing(ssh.set(SshState::close_add_project_dialog)),
         "ssh.loadHosts" => later(ssh.load_hosts()),
         "ssh.loadClient" => later(ssh.load_client(given.at(0))),
@@ -197,7 +214,10 @@ impl ProjectWindow for FakeWindow {
         path: &str,
         options: Option<ProjectRelocateOptions>,
     ) -> Answer<ProjectRelocateResult> {
-        self.call("projects.relocate", vec![json!(id), json!(path), json!(options)])
+        self.call(
+            "projects.relocate",
+            vec![json!(id), json!(path), json!(options)],
+        )
     }
 
     fn set_project_group(&self, id: &str, group_id: Option<&str>) -> Answer<()> {
@@ -241,12 +261,18 @@ impl ProjectWindow for FakeWindow {
     }
 
     fn set_group_collapsed(&self, id: &str, collapsed: bool) -> Answer<()> {
-        self.call("projectGroups.setCollapsed", vec![json!(id), json!(collapsed)])
+        self.call(
+            "projectGroups.setCollapsed",
+            vec![json!(id), json!(collapsed)],
+        )
     }
 }
 
 impl SshWindow for FakeWindow {
-    fn detect_ssh_client(&self, options: Option<SshDetectClientOptions>) -> Answer<SshClientStatus> {
+    fn detect_ssh_client(
+        &self,
+        options: Option<SshDetectClientOptions>,
+    ) -> Answer<SshClientStatus> {
         self.call("ssh.detectClient", vec![json!(options)])
     }
 
@@ -295,7 +321,10 @@ impl SshWindow for FakeWindow {
     }
 
     fn trust_new_key(&self, host_id: &str, shown_fingerprint: &str) -> Answer<SshHostStatus> {
-        self.call("ssh.trustNewKey", vec![json!(host_id), json!(shown_fingerprint)])
+        self.call(
+            "ssh.trustNewKey",
+            vec![json!(host_id), json!(shown_fingerprint)],
+        )
     }
 
     fn probe_remote_folder(&self, host_id: &str, path: &str) -> Answer<SshRemoteFolderProbe> {

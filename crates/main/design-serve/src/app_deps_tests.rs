@@ -79,7 +79,9 @@ struct FakeHost(Result<Vec<u16>, ()>);
 impl HostPorts for FakeHost {
     fn listening_ports(&self) -> Answer<'_, Vec<u16>> {
         let ports = self.0.clone();
-        Box::pin(async { ports.map_err(|()| Arc::new(PlainError::new("the host is away")) as Cause) })
+        Box::pin(async {
+            ports.map_err(|()| Arc::new(PlainError::new("the host is away")) as Cause)
+        })
     }
 }
 
@@ -188,7 +190,11 @@ impl DesignServeApp for FakeApp {
 fn deps_of(app: FakeApp) -> (AppDeps, Arc<FakeApp>) {
     let app = Arc::new(app);
     (
-        AppDeps::new(fake_git().git, Arc::clone(&app) as _, Arc::new(SystemConnector)),
+        AppDeps::new(
+            fake_git().git,
+            Arc::clone(&app) as _,
+            Arc::new(SystemConnector),
+        ),
         app,
     )
 }
@@ -302,7 +308,10 @@ async fn takes_no_port_the_other_computer_uses() {
     assert_eq!(deps.reserve_port(PROJECT, TASK).await.unwrap(), Some(7001));
     let taken = app.requests.lock().unwrap()[0].taken_on_host.clone();
     assert_eq!(taken, Some(HashSet::from([7000, 9000])));
-    assert_eq!(app.asked(), ["held by design-serve:task-1", "sync forwards"]);
+    assert_eq!(
+        app.asked(),
+        ["held by design-serve:task-1", "sync forwards"]
+    );
 
     let (deps, _) = deps_of(on_host(None));
     assert_eq!(deps.reserve_port(PROJECT, TASK).await.unwrap(), None);
@@ -358,7 +367,10 @@ async fn reads_the_build_of_a_real_worktree() {
     let folder = tempfile::tempdir().unwrap();
     let not_a_repository = folder.path().to_str().unwrap();
     let error = deps.read_build(not_a_repository).await.unwrap_err();
-    assert!(error.to_string().contains("not a git repository"), "{error}");
+    assert!(
+        error.to_string().contains("not a git repository"),
+        "{error}"
+    );
 }
 
 #[tokio::test]
@@ -377,7 +389,10 @@ async fn takes_the_other_computers_shell_for_a_project_there() {
         ..FakeApp::default()
     });
     let shell = deps.shell_for(PROJECT_PATH, "/w").await.unwrap();
-    assert_eq!((shell.shell_name.as_str(), shell.remote), ("zsh", Some(remote)));
+    assert_eq!(
+        (shell.shell_name.as_str(), shell.remote),
+        ("zsh", Some(remote))
+    );
 }
 
 #[tokio::test]
@@ -463,7 +478,10 @@ async fn hands_the_rest_on_and_listens_to_the_sessions() {
     );
     app.on_data_tap.lock().unwrap().as_ref().unwrap()("no-session", "text\n");
     app.on_exit.lock().unwrap().as_ref().unwrap()("no-session", Some(1));
-    assert_eq!(serves.served_build_for(TASK).unwrap().failure, Some(failure));
+    assert_eq!(
+        serves.served_build_for(TASK).unwrap().failure,
+        Some(failure)
+    );
 
     app.asked.lock().unwrap().clear();
     let deps = AppDeps::new(fake_git().git, as_app, Arc::new(SystemConnector));

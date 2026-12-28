@@ -22,7 +22,9 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_artifacts::error::ArtifactError;
 use kangentic_config::databases::OpenError;
-use kangentic_db_repositories::{RepositoryError, SessionInput, SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{
+    RepositoryError, SessionInput, SwimlaneRepository, TaskRepository,
+};
 use kangentic_diagnostics::append_queue::AppendFiles;
 use kangentic_retrieval_index::types::ChunkInput;
 use kangentic_run_guard::RunRefused;
@@ -169,7 +171,11 @@ pub trait SeedIndex: Send + Sync {
     async fn mirror_index(&self, mirror: MirrorIndex) -> Result<WrittenChunks, HostError>;
 
     /// `dev.recordTurns`
-    async fn record_turns(&self, project_id: &str, sessions: Vec<SeededTurns>) -> Result<(), HostError>;
+    async fn record_turns(
+        &self,
+        project_id: &str,
+        sessions: Vec<SeededTurns>,
+    ) -> Result<(), HostError>;
 
     /// `dev.buildGraphNow`
     async fn build_graph_now(&self, project_id: &str) -> Result<(), HostError>;

@@ -88,10 +88,13 @@ impl SecretStore for WindowsSecretStore {
             if bytes.is_empty() {
                 return Some(Vec::new());
             }
-            let (nonce, sealed) = bytes.strip_prefix(SECRET_TAG)?.split_at_checked(NONCE_BYTES)?;
+            let (nonce, sealed) = bytes
+                .strip_prefix(SECRET_TAG)?
+                .split_at_checked(NONCE_BYTES)?;
             cipher.decrypt(&Nonce::try_from(nonce).ok()?, sealed).ok()
         };
-        let text = open().ok_or_else(|| BoardError::Other("the secret could not be decrypted".to_owned()))?;
+        let text = open()
+            .ok_or_else(|| BoardError::Other("the secret could not be decrypted".to_owned()))?;
         Ok(DecryptedText {
             text: String::from_utf8_lossy(&text).into_owned(),
             should_re_encrypt: false,
@@ -247,7 +250,8 @@ mod tests {
             let secret = first.encrypt(text).await.unwrap();
             assert_eq!(secret.is_empty(), text.is_empty());
             assert!(
-                text.is_empty() || (secret.starts_with(b"v10") && secret.len() == 3 + 12 + text.len() + 16)
+                text.is_empty()
+                    || (secret.starts_with(b"v10") && secret.len() == 3 + 12 + text.len() + 16)
             );
             secrets.push((text, secret));
         }
@@ -258,7 +262,10 @@ mod tests {
         let later = store(&files);
         for (text, secret) in &secrets {
             let opened = later.decrypt(secret).await.unwrap();
-            assert_eq!((opened.text.as_str(), opened.should_re_encrypt), (*text, false));
+            assert_eq!(
+                (opened.text.as_str(), opened.should_re_encrypt),
+                (*text, false)
+            );
         }
         assert_eq!(files.writes().len(), 1);
         let mut changed = secrets[0].1.clone();
@@ -286,7 +293,8 @@ mod tests {
             assert_eq!(state(&files)["os_crypt"]["audit_enabled"], true);
         }
         let files = Arc::new(FakeSecretFiles::default());
-        let unknown = json!({ "os_crypt": { "encrypted_key": STANDARD.encode([7; 200]) } }).to_string();
+        let unknown =
+            json!({ "os_crypt": { "encrypted_key": STANDARD.encode([7; 200]) } }).to_string();
         files.put(KEY_FILE, &unknown);
         assert!(store(&files).is_available().await);
         assert!(store(&files).encrypt("token").await.is_err());
@@ -334,6 +342,9 @@ mod tests {
         assert_eq!(vault.is_genuine_encryption_available().await, Ok(true));
         let secret = vault.encrypt("ghp_abc123").await.unwrap();
         assert!(secret.starts_with("edjEw"));
-        assert_eq!(vault.decrypt(&secret).await.unwrap().plaintext, "ghp_abc123");
+        assert_eq!(
+            vault.decrypt(&secret).await.unwrap().plaintext,
+            "ghp_abc123"
+        );
     }
 }

@@ -74,6 +74,8 @@ impl PaneElement {
 
     /// The same for code that runs later.
     pub fn now(&self) -> Option<HtmlElement> {
-        self.element.get().and_then(|element| element.dyn_into().ok())
+        self.element
+            .get()
+            .and_then(|element| element.dyn_into().ok())
     }
 }

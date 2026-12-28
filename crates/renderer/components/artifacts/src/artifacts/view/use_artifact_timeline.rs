@@ -118,7 +118,11 @@ impl ArtifactTimelineState {
             ViewerViewKey::Enter => self.keep(),
             ViewerViewKey::Escape if self.prompt_open => self.set_prompt_open(false),
             ViewerViewKey::Escape => {
-                let started_on = self.session.peek().as_ref().map(|open| open.started_on.clone());
+                let started_on = self
+                    .session
+                    .peek()
+                    .as_ref()
+                    .map(|open| open.started_on.clone());
                 self.close_on(started_on);
             }
         }
@@ -133,7 +137,9 @@ pub fn use_artifact_timeline(
     set_picked: Callback<Option<ViewerVersionRef>>,
 ) -> ArtifactTimelineState {
     let session = use_signal(|| None::<Session>);
-    let stops = use_memo_with(artifact.clone(), |artifact| Rc::new(timeline_stops(artifact)));
+    let stops = use_memo_with(artifact.clone(), |artifact| {
+        Rc::new(timeline_stops(artifact))
+    });
     let current = session.read().clone();
     let open = current.is_some() && !artifact.versions.is_empty();
     // A version that is deleted while the slider is on it leaves the one on the canvas.
@@ -141,7 +147,10 @@ pub fn use_artifact_timeline(
         .as_ref()
         .and_then(|session| place_of(&stops, Some(&session.step)));
     let index = stepped.or_else(|| place_of(&stops, shown)).unwrap_or(0);
-    let step = stops.get(index).filter(|_| open).map(|stop| stop.version.clone());
+    let step = stops
+        .get(index)
+        .filter(|_| open)
+        .map(|stop| stop.version.clone());
     use_effect_on((step.clone(), shown.cloned()), move |(step, shown)| {
         let step = step.clone().filter(|step| Some(step) != shown.as_ref())?;
         Timeout::new(SETTLE_MS, move || set_picked.call(Some(step)))

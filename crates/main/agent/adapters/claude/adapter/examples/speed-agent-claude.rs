@@ -25,7 +25,11 @@ const PAGE: u64 = 1024 * 1024;
 
 fn said(entries: &[TranscriptEntry]) -> String {
     let text = serde_json::to_string(entries).unwrap();
-    format!("{} entries, {} characters", entries.len(), js::length(&text))
+    format!(
+        "{} entries, {} characters",
+        entries.len(),
+        js::length(&text)
+    )
 }
 
 /// A reader that has read a conversation once, and what it gave its caller when the caller holds it still.

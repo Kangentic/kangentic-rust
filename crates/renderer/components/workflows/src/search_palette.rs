@@ -11,8 +11,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    Number, PopOutDescriptor, SearchHit, SearchHitConversationMatchKind, SearchHitKind, SearchRequest,
-    SearchRequestMode, SearchRequestScope,
+    Number, PopOutDescriptor, SearchHit, SearchHitConversationMatchKind, SearchHitKind,
+    SearchRequest, SearchRequestMode, SearchRequestScope,
 };
 use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_common::Tooltip;
@@ -26,7 +26,8 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::search_as_typed::use_search_as_typed;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    ARCHIVE, BRAIN, CORNER_DOWN_LEFT, HISTORY, LOADER_CIRCLE, MESSAGE_SQUARE, SEARCH, SPARKLES, TERMINAL, X,
+    ARCHIVE, BRAIN, CORNER_DOWN_LEFT, HISTORY, LOADER_CIRCLE, MESSAGE_SQUARE, SEARCH, SPARKLES,
+    TERMINAL, X,
 };
 use kangentic_ui_stores::projects::OpenProjectOutcome;
 use kangentic_ui_stores::toasts::NewToast;
@@ -137,7 +138,12 @@ async fn show_project(app: &WorkflowsApp, project_id: &str, is_elsewhere: bool) 
 }
 
 /// Opens a task's window. In another project that happens once the project is open.
-async fn show_task(app: &WorkflowsApp, project_id: &str, task_id: &str, is_elsewhere: bool) -> bool {
+async fn show_task(
+    app: &WorkflowsApp,
+    project_id: &str,
+    task_id: &str,
+    is_elsewhere: bool,
+) -> bool {
     if !is_elsewhere {
         app.board.open_detail(task_id, false);
         return true;
@@ -217,7 +223,16 @@ async fn show_hit(app: WorkflowsApp, hit: Shared<SearchHit>) -> bool {
             session_id,
             turn_uuid,
             ..
-        } => show_conversation(&app, project_id, session_id, turn_uuid.as_deref(), is_elsewhere).await,
+        } => {
+            show_conversation(
+                &app,
+                project_id,
+                session_id,
+                turn_uuid.as_deref(),
+                is_elsewhere,
+            )
+            .await
+        }
         SearchHit::Backlog { backlog_id, .. } => {
             let is_open = show_project(&app, project_id, is_elsewhere).await;
             if is_open {
@@ -308,7 +323,10 @@ fn use_search(key: Option<SearchKey>, selected: Signal<usize>) -> (Shared<Groupe
     }
     let answered = answered();
     let is_searching = answered.as_ref().map(|answered| &answered.key) != key.as_ref();
-    (answered.map_or(nothing, |answered| answered.hits), is_searching)
+    (
+        answered.map_or(nothing, |answered| answered.hits),
+        is_searching,
+    )
 }
 
 #[component]
@@ -323,7 +341,10 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
         state.is_open(&PopOutDescriptor::KnowledgeGraph {})
     });
     let project_id = use_store(app.board.projects.store(), |state| {
-        state.current_project.as_ref().map(|project| project.id.clone())
+        state
+            .current_project
+            .as_ref()
+            .map(|project| project.id.clone())
     });
     let input = use_element_ref();
     use_effect_on((), {
@@ -417,8 +438,10 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
         let list = list.clone();
         move |(row, _)| {
             let list = list.get();
-            let row =
-                list.and_then(|list| list.query_selector(&format!("[data-row-index=\"{row}\"]")).ok()?);
+            let row = list.and_then(|list| {
+                list.query_selector(&format!("[data-row-index=\"{row}\"]"))
+                    .ok()?
+            });
             if let Some(row) = row {
                 page::scroll_to_nearest(&row);
             }
@@ -710,7 +733,9 @@ fn split_at_match<'a>(parts: &HitParts<'a>) -> Option<[&'a str; 3]> {
 fn how_long_ago(hit: &SearchHit, time: &LocalTime) -> Option<String> {
     match hit {
         SearchHit::SessionEvent { event_ts, .. } => Some(time.format_relative_time(*event_ts)),
-        SearchHit::Conversation { turn_ts, .. } => turn_ts.map(|time_ms| time.format_relative_time(time_ms)),
+        SearchHit::Conversation { turn_ts, .. } => {
+            turn_ts.map(|time_ms| time.format_relative_time(time_ms))
+        }
         _ => None,
     }
 }

@@ -63,8 +63,9 @@ pub async fn rejoin_running_remote_sessions(
             by_host.entry(host_id).or_default().push(record);
         }
     }
-    let report =
-        |error: &HostError, stage: &str| deps.reporter.report(ReportSource::Host, error, stage, None);
+    let report = |error: &HostError, stage: &str| {
+        deps.reporter.report(ReportSource::Host, error, stage, None)
+    };
     for (host_id, group) in by_host {
         let snapshot = match (deps.snapshot)(&host_id).await {
             Ok(snapshot) => snapshot,
@@ -163,7 +164,10 @@ pub trait RecordAdopterHost: Send + Sync {
     fn agent_by_session_type(&self, session_type: &str) -> Option<AgentOfRecord>;
     fn session_output_paths(&self, session_directory: &str) -> SessionOutputPaths;
     /// `sessionManager.adoptRemoteSession(input)`
-    fn adopt_remote_session(&self, adoption: RemoteSessionAdoption) -> Later<Result<Option<Session>>>;
+    fn adopt_remote_session(
+        &self,
+        adoption: RemoteSessionAdoption,
+    ) -> Later<Result<Option<Session>>>;
 }
 
 /// The terminal size the record holds.
@@ -204,7 +208,10 @@ impl RecordAdopter {
         };
         let folder = [&self.project_path, ".kangentic", "sessions", &record.id];
         let paths = self.host.session_output_paths(&self.platform.join(&folder));
-        let model_name = record.model_display_name.clone().filter(|name| !name.is_empty());
+        let model_name = record
+            .model_display_name
+            .clone()
+            .filter(|name| !name.is_empty());
         let model_id = record.model_id.clone().filter(|id| !id.is_empty());
         let place = launch.target.place();
         let adoption = RemoteSessionAdoption {

@@ -72,7 +72,10 @@ fn without_brackets(path: &str, open: &str, close: &str, is_key: impl Fn(&str) -
 
 /// `getByPath`: the part at this path, or `None` when there is none.
 #[must_use]
-pub fn get_by_path<'value>(value: &'value StateValue, path: &str) -> Option<Cow<'value, StateValue>> {
+pub fn get_by_path<'value>(
+    value: &'value StateValue,
+    path: &str,
+) -> Option<Cow<'value, StateValue>> {
     let mut current = Cow::Borrowed(value);
     for key in parse_state_path(path) {
         current = match current {
@@ -87,7 +90,9 @@ pub fn get_by_path<'value>(value: &'value StateValue, path: &str) -> Option<Cow<
                 // `01` and `+1` name no item.
                 Cow::Borrowed(items.get(place).filter(|_| place.to_string() == key)?)
             }
-            Cow::Borrowed(StateValue::Set(_) | StateValue::Plain(_)) | Cow::Owned(_) => return None,
+            Cow::Borrowed(StateValue::Set(_) | StateValue::Plain(_)) | Cow::Owned(_) => {
+                return None;
+            }
         };
     }
     Some(current)
@@ -108,12 +113,14 @@ fn sanitize(value: &StateValue, depth: usize) -> Value {
     if depth >= MAX_DEPTH {
         return "[Truncated: max depth]".into();
     }
-    let member = |(name, member): (&String, &StateValue)| (name.clone(), sanitize(member, depth + 1));
+    let member =
+        |(name, member): (&String, &StateValue)| (name.clone(), sanitize(member, depth + 1));
     match value {
         StateValue::Plain(plain) => plain.clone(),
         StateValue::Object(members) => Value::Object(members.iter().map(member).collect()),
         StateValue::Map(members) => {
-            let mut kept: Map<String, Value> = members.iter().take(MAX_ENTRIES).map(member).collect();
+            let mut kept: Map<String, Value> =
+                members.iter().take(MAX_ENTRIES).map(member).collect();
             if members.len() > MAX_ENTRIES {
                 let more = format!("{} more entries", members.len() - MAX_ENTRIES);
                 kept.insert("_truncated".to_owned(), more.into());
@@ -154,7 +161,10 @@ pub fn read_store_state_from(
     store_name: &str,
     path: Option<&str>,
 ) -> StoreStateResult {
-    let mut available: Vec<String> = registry.iter().map(|(name, _)| (*name).to_owned()).collect();
+    let mut available: Vec<String> = registry
+        .iter()
+        .map(|(name, _)| (*name).to_owned())
+        .collect();
     available.sort_unstable();
     let result = StoreStateResult {
         store: store_name.to_owned(),
@@ -194,7 +204,9 @@ pub fn read_store_state_from(
             ..result
         },
         None => StoreStateResult {
-            error: Some(format!("Path \"{path}\" not found in store \"{store_name}\".")),
+            error: Some(format!(
+                "Path \"{path}\" not found in store \"{store_name}\"."
+            )),
             ..result
         },
     }

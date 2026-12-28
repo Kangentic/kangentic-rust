@@ -78,7 +78,11 @@ pub struct QueuePlaceFeed {
 
 impl QueuePlaceFeed {
     #[must_use]
-    pub fn new(read_snapshot: ReadSnapshot, timers: Rc<Timers>, reports: Rc<dyn PhoneReports>) -> Rc<Self> {
+    pub fn new(
+        read_snapshot: ReadSnapshot,
+        timers: Rc<Timers>,
+        reports: Rc<dyn PhoneReports>,
+    ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             read_snapshot,
             timers,
@@ -172,7 +176,10 @@ impl QueuePlaceFeed {
         }
         self.announced.replace(current);
         for (project_id, task_ids) in changed {
-            self.listeners.tell(&QueuePlacesChanged { project_id, task_ids });
+            self.listeners.tell(&QueuePlacesChanged {
+                project_id,
+                task_ids,
+            });
         }
     }
 

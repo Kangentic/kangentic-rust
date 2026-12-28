@@ -125,7 +125,10 @@ impl RetrievalStore<'_> {
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn document_index_times(&self, corpus: IndexCorpus) -> Result<HashMap<String, String>, IndexError> {
+    pub fn document_index_times(
+        &self,
+        corpus: IndexCorpus,
+    ) -> Result<HashMap<String, String>, IndexError> {
         let rows = self.rows(
             "SELECT doc_id, indexed_at FROM memory_index_state WHERE corpus = ?",
             [corpus.as_str()],
@@ -290,7 +293,8 @@ impl RetrievalStore<'_> {
         let embedded = by_corpus(
             "SELECT corpus, COUNT(*) FROM memory_chunks WHERE embedded_model IS NOT NULL GROUP BY +corpus",
         )?;
-        let of = |counts: &HashMap<String, i64>, corpus: &str| counts.get(corpus).copied().unwrap_or(0);
+        let of =
+            |counts: &HashMap<String, i64>, corpus: &str| counts.get(corpus).copied().unwrap_or(0);
         Ok(documents
             .into_iter()
             .map(|(corpus, documents)| CorpusTotals {

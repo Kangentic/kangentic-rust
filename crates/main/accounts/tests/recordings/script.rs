@@ -64,7 +64,10 @@ pub async fn wait(total: Duration, step: Duration, mut before: impl FnMut()) {
 /// `Object.assign`
 pub fn assign(target: &mut Value, more: &Value) {
     let (target, more) = (target.as_object_mut().unwrap(), more.as_object().unwrap());
-    target.extend(more.iter().map(|(name, value)| (name.clone(), value.clone())));
+    target.extend(
+        more.iter()
+            .map(|(name, value)| (name.clone(), value.clone())),
+    );
 }
 
 pub fn text(value: &Value, name: &str) -> String {
@@ -160,7 +163,8 @@ impl Outside {
         };
         let outside = Arc::clone(self);
         let keep = move |answer: Result<Value, Failure>| {
-            let value = answer.unwrap_or_else(|error| json!({ "failed": error.into().to_string() }));
+            let value =
+                answer.unwrap_or_else(|error| json!({ "failed": error.into().to_string() }));
             lock(&outside.0).answers.push((number, value));
         };
         match asked {

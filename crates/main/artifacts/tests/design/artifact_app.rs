@@ -14,14 +14,15 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::domain_report::MessageReports;
 use kangentic_artifacts::artifacts::outside::{
-    Agents, Announcements, ArtifactAgent, DesignerSessions, ProjectDatabases, Projects, Sessions, Settings,
+    Agents, Announcements, ArtifactAgent, DesignerSessions, ProjectDatabases, Projects, Sessions,
+    Settings,
 };
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
-    ActivityState, AppConfig, ArtifactsConfig, Number, Project, ProjectRemote, Session, SessionStatus,
-    SessionUsage, SpawnSessionInput, StoredCliTarget,
+    ActivityState, AppConfig, ArtifactsConfig, Number, Project, ProjectRemote, Session,
+    SessionStatus, SessionUsage, SpawnSessionInput, StoredCliTarget,
 };
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -64,7 +65,11 @@ impl FakeDatabases {
         })
     }
 
-    pub fn break_project(&self, project_id: &str, error: impl Fn() -> ArtifactError + Send + Sync + 'static) {
+    pub fn break_project(
+        &self,
+        project_id: &str,
+        error: impl Fn() -> ArtifactError + Send + Sync + 'static,
+    ) {
         let mut broken = self.broken.lock().unwrap();
         broken.insert(project_id.to_owned(), Box::new(error));
     }
@@ -80,11 +85,19 @@ impl FakeDatabases {
     /// Makes a task in the first column that is no role's, and says its id.
     pub fn add_task(&self) -> String {
         self.connection(|connection| {
-            let columns = SwimlaneRepository::new(connection, &SystemStamps).list().unwrap();
-            let column = columns.into_iter().find(|column| column.role.is_none()).unwrap();
+            let columns = SwimlaneRepository::new(connection, &SystemStamps)
+                .list()
+                .unwrap();
+            let column = columns
+                .into_iter()
+                .find(|column| column.role.is_none())
+                .unwrap();
             let input = json!({ "title": "Task", "description": "", "swimlane_id": column.id });
             let tasks = TaskRepository::new(connection, &SystemStamps);
-            tasks.create(serde_json::from_value(input).unwrap()).unwrap().id
+            tasks
+                .create(serde_json::from_value(input).unwrap())
+                .unwrap()
+                .id
         })
     }
 }
@@ -104,7 +117,11 @@ impl ProjectDatabases for FakeDatabases {
         Ok(())
     }
 
-    fn with_project(&self, project_id: &str, work: &mut dyn FnMut(&Connection)) -> Result<(), ArtifactError> {
+    fn with_project(
+        &self,
+        project_id: &str,
+        work: &mut dyn FnMut(&Connection),
+    ) -> Result<(), ArtifactError> {
         self.with_existing(project_id, work)
     }
 }
@@ -127,7 +144,12 @@ impl<T: Send + 'static> Answers<T> {
         *self.always.lock().unwrap() = Some(Box::new(answer));
     }
 
-    fn next(&self, sessions: &FakeSessions, session_id: &str, otherwise: T) -> BoxFuture<'static, T> {
+    fn next(
+        &self,
+        sessions: &FakeSessions,
+        session_id: &str,
+        otherwise: T,
+    ) -> BoxFuture<'static, T> {
         if let Some(answer) = self.once.lock().unwrap().pop_front() {
             return answer;
         }
@@ -287,7 +309,9 @@ impl DesignerSessions for FakeSessions {
 
     fn set_start_stalled(&self, session_id: &str, is_stalled: bool) {
         self.log(format!("stalled {session_id} {is_stalled}"));
-        self.change(session_id, |session| session.start_stalled = Some(is_stalled));
+        self.change(session_id, |session| {
+            session.start_stalled = Some(is_stalled)
+        });
     }
 
     fn mark_idle_authoritative(&self, session_id: &str) {
@@ -296,7 +320,9 @@ impl DesignerSessions for FakeSessions {
 
     fn note_exited_at_start(&self, session_id: &str, is_unwatched: bool) {
         let is_held = self.get(session_id).is_some();
-        self.log(format!("exited_at_start {session_id} {is_unwatched} {is_held}"));
+        self.log(format!(
+            "exited_at_start {session_id} {is_unwatched} {is_held}"
+        ));
     }
 
     fn note_stalled_at_start(&self, session_id: &str, is_unwatched: bool) {
@@ -406,7 +432,10 @@ pub struct FakeProjects {
 
 impl Projects for FakeProjects {
     fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
-        let path = self.path.as_ref().filter(|_| project_id.starts_with("project-"));
+        let path = self
+            .path
+            .as_ref()
+            .filter(|_| project_id.starts_with("project-"));
         Ok(path.map(|path| Project {
             id: project_id.to_owned(),
             name: "App".to_owned(),
@@ -460,12 +489,18 @@ impl Settings for FakeSettings {
     }
 
     fn effective(&self, project_path: Option<&str>) -> AppConfig {
-        self.asked.lock().unwrap().push(project_path.map(str::to_owned));
+        self.asked
+            .lock()
+            .unwrap()
+            .push(project_path.map(str::to_owned));
         self.load()
     }
 
     fn save_artifacts(&self, artifacts: ArtifactsConfig) -> bool {
-        self.saved.lock().unwrap().push(json!({ "artifacts": artifacts }));
+        self.saved
+            .lock()
+            .unwrap()
+            .push(json!({ "artifacts": artifacts }));
         self.persists.load(Ordering::Relaxed)
     }
 }

@@ -2,8 +2,8 @@
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    Number, Task, Workflow, WorkflowReopenNoticeEvent, WorkflowReopenNoticeEventKind, WorkflowReopenedTask,
-    WorkflowState,
+    Number, Task, Workflow, WorkflowReopenNoticeEvent, WorkflowReopenNoticeEventKind,
+    WorkflowReopenedTask, WorkflowState,
 };
 
 use crate::error::{Result, WorkflowError};
@@ -25,7 +25,11 @@ impl Workflows {
     ///
     /// # Errors
     /// When a workflow cannot be paused. What was paused before it is resumed.
-    pub async fn pause_for_reopen(&self, project_id: &str, tasks: &[Task]) -> Result<Vec<ReopenRecord>> {
+    pub async fn pause_for_reopen(
+        &self,
+        project_id: &str,
+        tasks: &[Task],
+    ) -> Result<Vec<ReopenRecord>> {
         let mut groups: IndexMap<(String, String), Vec<&Task>> = IndexMap::new();
         for task in tasks {
             let Some(workflow_id) = given(task.workflow_id.as_ref()) else {
@@ -101,7 +105,12 @@ impl Workflows {
         let Some(mut waited_on) = reopen_wait(workflows.get_by_id(&record.workflow_id)?) else {
             return Ok(false);
         };
-        waited_on.retain(|entry| !record.entries.iter().any(|added| added.task_id == entry.task_id));
+        waited_on.retain(|entry| {
+            !record
+                .entries
+                .iter()
+                .any(|added| added.task_id == entry.task_id)
+        });
         waited_on.extend(record.entries.iter().cloned());
         workflows.set_reopened_tasks(&record.workflow_id, Some(&waited_on))?;
         self.notify_changed(&record.home_project_id, &record.workflow_id);
@@ -132,7 +141,9 @@ impl Workflows {
         };
         let mut never_left = Vec::new();
         for recorded in &record.entries {
-            let current = waited_on.iter().find(|entry| entry.task_id == recorded.task_id);
+            let current = waited_on
+                .iter()
+                .find(|entry| entry.task_id == recorded.task_id);
             if current == Some(recorded) && self.never_left_done(project_id, recorded)? {
                 never_left.push(&recorded.task_id);
             }
@@ -158,7 +169,9 @@ impl Workflows {
             return Ok(false);
         };
         let task = self.tasks_in(&database).get_by_id(&entry.task_id)?;
-        let archived_at = task.as_ref().and_then(|task| given(task.archived_at.as_ref()));
+        let archived_at = task
+            .as_ref()
+            .and_then(|task| given(task.archived_at.as_ref()));
         Ok(archived_at.is_some_and(|at| at <= entry.reopened_at.as_str()))
     }
 
@@ -185,7 +198,10 @@ impl Workflows {
             return Ok(());
         }
         let source = "its reopened tasks being back in Done";
-        match self.resume_workflow(home_project_id, workflow_id, source).await {
+        match self
+            .resume_workflow(home_project_id, workflow_id, source)
+            .await
+        {
             Ok(_) => {}
             Err(WorkflowError::Request(reason)) => {
                 self.forget_reopen_wait(home_project_id, workflow_id)?;
@@ -223,7 +239,8 @@ impl Workflows {
     ) -> Result<Vec<Number>> {
         let mut tasks = self.workflow_tasks(home_project_id, workflow_id)?;
         tasks.retain(|entry| task_ids.contains(&entry.task.id));
-        let mut display_ids: Vec<Number> = tasks.iter().map(|entry| entry.task.display_id).collect();
+        let mut display_ids: Vec<Number> =
+            tasks.iter().map(|entry| entry.task.display_id).collect();
         display_ids.sort_by(|left, right| left.get().total_cmp(&right.get()));
         Ok(display_ids)
     }
@@ -258,12 +275,14 @@ impl Workflows {
             first_eight(workflow_id),
             labels.join(", ")
         );
-        self.app.notices.workflow_reopened(&WorkflowReopenNoticeEvent {
-            project_id: home_project_id.to_owned(),
-            workflow_id: workflow_id.to_owned(),
-            kind,
-            task_display_ids,
-        });
+        self.app
+            .notices
+            .workflow_reopened(&WorkflowReopenNoticeEvent {
+                project_id: home_project_id.to_owned(),
+                workflow_id: workflow_id.to_owned(),
+                kind,
+                task_display_ids,
+            });
     }
 }
 

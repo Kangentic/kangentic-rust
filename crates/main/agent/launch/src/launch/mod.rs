@@ -36,8 +36,8 @@ pub use server_probe::{
     unhealthy_server_status, wrong_password_status, wrong_username_or_password_status,
 };
 pub use shim::{
-    ShimLaunch, ShimLaunchStrategy, ShimLauncher, execution_policy_allows_scripts, headless_cli_path,
-    probe_execution_policy, shim_family_key, shim_sibling,
+    ShimLaunch, ShimLaunchStrategy, ShimLauncher, execution_policy_allows_scripts,
+    headless_cli_path, probe_execution_policy, shim_family_key, shim_sibling,
 };
 pub use summarize_slots::SummarizeSlots;
 pub use version_tag::cli_version_tag;

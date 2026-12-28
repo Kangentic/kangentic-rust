@@ -85,7 +85,10 @@ impl Touches {
 
     /// How far down a finger that began on the text went.
     pub(crate) fn follow(&mut self, touch: Touch, time: f64) -> Option<f64> {
-        let finger = self.fingers.iter_mut().find(|finger| finger.id == touch.id)?;
+        let finger = self
+            .fingers
+            .iter_mut()
+            .find(|finger| finger.id == touch.id)?;
         let before = finger.places.last()?.2;
         if finger.places.len() == PLACES {
             finger.places.remove(0);

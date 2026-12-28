@@ -45,7 +45,10 @@ async fn where_the_console_or_a_window_answers_the_host_changes_nothing() {
         flush().await;
         assert_eq!(rig.shown(), PRINTED);
         assert_eq!(rig.of("rawData")[0]["data"], PRINTED);
-        assert_eq!((terminal.written(), raw.written()), (Vec::new(), Vec::new()));
+        assert_eq!(
+            (terminal.written(), raw.written()),
+            (Vec::new(), Vec::new())
+        );
     })
     .await;
 }
@@ -78,9 +81,11 @@ async fn a_session_that_goes_on_is_answered_from_its_own_output() {
         rig.feed(&first, "one\r\ntwo\r\nthree\x1b[?2004h\x1b[?1049h")
             .await;
         rig.exit(&first, 0).await;
-        let next = json!({ "ptyId": 2, "sessionId": "session-2", "carryoverFromSessionId": "session-1" });
+        let next =
+            json!({ "ptyId": 2, "sessionId": "session-2", "carryoverFromSessionId": "session-1" });
         let terminal = rig.spawn(next).await;
-        rig.feed(&terminal, "ok\x1b[6n\x1b[?2004$p\x1b[?1049$p").await;
+        rig.feed(&terminal, "ok\x1b[6n\x1b[?2004$p\x1b[?1049$p")
+            .await;
         let answers = ["\x1b[1;3R", "\x1b[?2004;2$y", "\x1b[?1049;2$y"];
         assert_eq!(terminal.written(), answers);
         assert!(rig.raw_scrollback("session-2").await.contains("three"));
@@ -94,7 +99,8 @@ async fn the_answer_is_where_the_cursor_is_after_a_new_size() {
         let rig = rig();
         rig.terminals.ask_the_host.set(true);
         let raw = rig.spawn_raw(json!({ "cols": 20, "rows": 5 })).await;
-        rig.feed(&raw, "1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\x1b[6n").await;
+        rig.feed(&raw, "1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\x1b[6n")
+            .await;
         rig.command(json!({ "type": "resizePty", "ptyId": 9, "cols": 20, "rows": 3 }))
             .await;
         rig.feed(&raw, "\x1b[6n").await;

@@ -17,11 +17,12 @@ use dioxus::prelude::*;
 use kangentic_ui_utils_board::keybindings::{format_combo, format_combo_segments};
 use kangentic_ui_utils_text::rebind_state::RebindCapture;
 use kangentic_ui_utils_text::tooltip::{
-    CloseTip, KEY_CHIP_CLASS, LABEL_TIP_CLASS, LABEL_TIP_ROW_CLASS, LABEL_TIP_TEXT_CLASS, STACK_TIP_CLASS,
-    STACK_TIP_DESTINATION_CLASS, STACK_TIP_FACTS_CLASS, STACK_TIP_FACTS_HEAD_CLASS, STACK_TIP_HEAD_CLASS,
-    STACK_TIP_HEAD_WITH_ICON_CLASS, STACK_TIP_ROW_KEYS_CLASS, STACK_TIP_ROWS_CLASS, STACK_TIP_RULE_CLASS,
-    STACK_TIP_TITLE_CLASS, TIP_BASE_CLASS, TIP_KEYS_CLASS, TOOLTIP_DWELL_MS, TipAnchor, TipSide, TipSize,
-    TipSlot, place_tip, repeats_trigger_name, tip_description,
+    CloseTip, KEY_CHIP_CLASS, LABEL_TIP_CLASS, LABEL_TIP_ROW_CLASS, LABEL_TIP_TEXT_CLASS,
+    STACK_TIP_CLASS, STACK_TIP_DESTINATION_CLASS, STACK_TIP_FACTS_CLASS,
+    STACK_TIP_FACTS_HEAD_CLASS, STACK_TIP_HEAD_CLASS, STACK_TIP_HEAD_WITH_ICON_CLASS,
+    STACK_TIP_ROW_KEYS_CLASS, STACK_TIP_ROWS_CLASS, STACK_TIP_RULE_CLASS, STACK_TIP_TITLE_CLASS,
+    TIP_BASE_CLASS, TIP_KEYS_CLASS, TOOLTIP_DWELL_MS, TipAnchor, TipSide, TipSize, TipSlot,
+    place_tip, repeats_trigger_name, tip_description,
 };
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Element as WebElement, HtmlElement};
@@ -47,8 +48,7 @@ pub struct TooltipRow {
     pub id: Option<String>,
 }
 
-const RICH_TIP_CLASS: &str =
-    "w-max max-w-[calc(100vw-16px)] overflow-hidden border border-fg-muted bg-surface-raised text-fg";
+const RICH_TIP_CLASS: &str = "w-max max-w-[calc(100vw-16px)] overflow-hidden border border-fg-muted bg-surface-raised text-fg";
 
 /// Set on an event that an inner tooltip took, so the one around it leaves it alone.
 const ANSWERED: &str = "tooltipAnswered";
@@ -338,7 +338,8 @@ impl Tip {
 
     /// Follows its trigger and its own size, and closes for Escape, a scroll or a change of the window.
     fn opened(self: &Rc<Self>, element: &WebElement, prefers_right: bool) {
-        let (Some(window), Some(tip)) = (page::window(), element.dyn_ref::<HtmlElement>().cloned()) else {
+        let (Some(window), Some(tip)) = (page::window(), element.dyn_ref::<HtmlElement>().cloned())
+        else {
             return;
         };
         self.position(&tip, prefers_right);
@@ -369,8 +370,9 @@ impl Tip {
                     .as_ref()
                     .is_some_and(|target| target.is_instance_of::<web_sys::Document>());
                 let trigger = tip.trigger.get();
-                let has_trigger = target
-                    .is_some_and(|target| trigger.is_some_and(|trigger| target.contains(Some(&trigger))));
+                let has_trigger = target.is_some_and(|target| {
+                    trigger.is_some_and(|trigger| target.contains(Some(&trigger)))
+                });
                 if is_page || has_trigger {
                     tip.hide(false);
                 }
@@ -412,7 +414,8 @@ impl Tip {
             return;
         }
         // A terminal gets its Escape too: an agent reads it.
-        let in_terminal = page::focused().and_then(|focused| focused.closest(".xterm").ok().flatten());
+        let in_terminal =
+            page::focused().and_then(|focused| focused.closest(".xterm").ok().flatten());
         if in_terminal.is_none() {
             event.stop_propagation();
         }
@@ -579,7 +582,8 @@ fn tip_attributes(
         with(|tip| tip.press()),
     );
     let tip = || Rc::clone(tip);
-    let (blurred, focused, key, mounted, entered, moved) = (tip(), tip(), tip(), tip(), tip(), tip());
+    let (blurred, focused, key, mounted, entered, moved) =
+        (tip(), tip(), tip(), tip(), tip(), tip());
     // Dioxus compares the attributes of two renders in the order of their names.
     vec![
         Attribute::new(DESCRIPTION, described(description), None, false),
@@ -617,7 +621,12 @@ fn described(description: &str) -> AttributeValue {
 
 /// The trigger's `aria-label`, or its text when text is all it has.
 fn name_of(trigger: &VNode) -> Option<String> {
-    let [TemplateNode::Element { attrs, children, .. }] = trigger.template.roots else {
+    let [
+        TemplateNode::Element {
+            attrs, children, ..
+        },
+    ] = trigger.template.roots
+    else {
         return None;
     };
     let mut name = None;
@@ -667,7 +676,9 @@ fn with_description(trigger: &VNode, description: &str) -> VNode {
 fn warn_about_trigger(element: &WebElement) {
     let html: String = element.outer_html().chars().take(120).collect();
     if element.has_attribute("title") {
-        tracing::error!("Tooltip: the trigger still carries a native title, so two tooltips show: {html}");
+        tracing::error!(
+            "Tooltip: the trigger still carries a native title, so two tooltips show: {html}"
+        );
     }
     let is_interactive = element
         .matches("button, a[href], [role=\"button\"], [role=\"switch\"], [role=\"tab\"]")
@@ -724,7 +735,8 @@ fn TipLayer(
     let head = head.join(". ");
     let is_listed = !rich && list.is_some();
     let facts = rows.iter().any(|row| row.icon.is_some());
-    let is_stacked = !rich && !is_listed && !rows.is_empty() && (rows.len() > 1 || !head.is_empty() || facts);
+    let is_stacked =
+        !rich && !is_listed && !rows.is_empty() && (rows.len() > 1 || !head.is_empty() || facts);
     let (shape, shape_class) = if rich {
         ("rich", RICH_TIP_CLASS)
     } else if is_stacked || is_listed {

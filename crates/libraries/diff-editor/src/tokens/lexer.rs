@@ -119,7 +119,9 @@ impl Lexer<'_> {
             let Some(found) = regex.and_then(|regex| regex.find(text)) else {
                 continue;
             };
-            if (found.start == 0 || !rule.only_at_line_start) && end.is_none_or(|end| found.start < end) {
+            if (found.start == 0 || !rule.only_at_line_start)
+                && end.is_none_or(|end| found.start < end)
+            {
                 end = Some(found.start);
             }
         }
@@ -244,7 +246,10 @@ impl Lexer<'_> {
                     groups_of = matched;
                 } else {
                     // One character, so that the line comes to an end.
-                    let one = rest.chars().next().map_or("", |first| &rest[..first.len_utf8()]);
+                    let one = rest
+                        .chars()
+                        .next()
+                        .map_or("", |first| &rest[..first.len_utf8()]);
                     groups_of = Matched {
                         whole: one,
                         groups: vec![Some(one)],
@@ -352,7 +357,9 @@ impl Lexer<'_> {
             if length > 0 && start < text.len() {
                 let kind = match outcome {
                     Outcome::Kind(kind) => Arc::clone(kind),
-                    Outcome::Brackets(ending) => self.grammar.bracket_kind(piece, ending).ok_or(Stuck)?,
+                    Outcome::Brackets(ending) => {
+                        self.grammar.bracket_kind(piece, ending).ok_or(Stuck)?
+                    }
                     Outcome::Again | Outcome::Template(_) => Arc::from(""),
                 };
                 self.collector.emit(self.offsets.at(base + start), &kind);
@@ -360,8 +367,8 @@ impl Lexer<'_> {
                 self.grammar.bracket_kind(piece, ending).ok_or(Stuck)?;
             }
             if let Some(name) = entering {
-                let rest =
-                    (position < line.len()).then(|| (text.get(position..).unwrap_or(""), base + position));
+                let rest = (position < line.len())
+                    .then(|| (text.get(position..).unwrap_or(""), base + position));
                 return self.enter_embedded(&name, rest, has_end_of_line, stack);
             }
             groups_of = matched;
@@ -369,7 +376,12 @@ impl Lexer<'_> {
         Ok(stack)
     }
 
-    fn next_state(&self, template: &str, matched: &Matched<'_>, state: &str) -> Result<String, Stuck> {
+    fn next_state(
+        &self,
+        template: &str,
+        matched: &Matched<'_>,
+        state: &str,
+    ) -> Result<String, Stuck> {
         let name = self.grammar.filled(template, matched, state);
         let name = name.strip_prefix('@').unwrap_or(&name);
         self.grammar.rules_of(name).ok_or(Stuck)?;

@@ -33,7 +33,10 @@ pub trait ColumnCapacityReads {
     ///
     /// # Errors
     /// When the database cannot be read. The queue then admits the start.
-    fn list_capped_tasks(&self, project_id: &str) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError>;
+    fn list_capped_tasks(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError>;
 
     /// Every task that holds an agent slot now.
     fn list_holders(&self) -> Vec<ColumnHolder>;
@@ -56,7 +59,10 @@ impl<'a, Reads: ColumnCapacityReads + ?Sized> CapacityView<'a, Reads> {
     }
 
     /// The task's place in its column, when that column has a limit.
-    fn capped(&mut self, start: &GatedStart<'_>) -> Result<Option<CappedColumnTask>, RepositoryError> {
+    fn capped(
+        &mut self,
+        start: &GatedStart<'_>,
+    ) -> Result<Option<CappedColumnTask>, RepositoryError> {
         if start.column_exempt {
             return Ok(None);
         }
@@ -73,7 +79,11 @@ impl<'a, Reads: ColumnCapacityReads + ?Sized> CapacityView<'a, Reads> {
     }
 
     /// How many other tasks hold a slot in the column `column` is in.
-    fn occupants(&mut self, project_id: &str, column: &CappedColumnTask) -> Result<usize, RepositoryError> {
+    fn occupants(
+        &mut self,
+        project_id: &str,
+        column: &CappedColumnTask,
+    ) -> Result<usize, RepositoryError> {
         self.tasks_of(project_id)?;
         let tasks = self.projects.get(project_id);
         let in_column = |task_id: &str| {
@@ -90,11 +100,18 @@ impl<'a, Reads: ColumnCapacityReads + ?Sized> CapacityView<'a, Reads> {
     }
 
     /// Whether the column of `column` has a slot left beside the other tasks.
-    fn is_full(&mut self, project_id: &str, column: &CappedColumnTask) -> Result<bool, RepositoryError> {
+    fn is_full(
+        &mut self,
+        project_id: &str,
+        column: &CappedColumnTask,
+    ) -> Result<bool, RepositoryError> {
         Ok(count(self.occupants(project_id, column)?) >= column.max_agents)
     }
 
-    fn tasks_of(&mut self, project_id: &str) -> Result<&HashMap<String, CappedColumnTask>, RepositoryError> {
+    fn tasks_of(
+        &mut self,
+        project_id: &str,
+    ) -> Result<&HashMap<String, CappedColumnTask>, RepositoryError> {
         if !self.projects.contains_key(project_id) {
             let listed = self.reads.list_capped_tasks(project_id)?;
             if listed.is_none() {
@@ -114,7 +131,10 @@ impl<'a, Reads: ColumnCapacityReads + ?Sized> CapacityView<'a, Reads> {
     }
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a board has fewer than 2^53 tasks")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a board has fewer than 2^53 tasks"
+)]
 fn count(length: usize) -> Number {
     Number::new(length as f64)
 }
@@ -248,7 +268,8 @@ impl<Reads: ColumnCapacityReads> ColumnCapacityGate<Reads> {
             let Some(task) = view.capped(entry)? else {
                 return Ok(Some(index));
             };
-            let is_first = first.get(&column_key(entry.project_id, &task.swimlane_id)) == Some(&index);
+            let is_first =
+                first.get(&column_key(entry.project_id, &task.swimlane_id)) == Some(&index);
             if is_first && !view.is_full(entry.project_id, &task)? {
                 return Ok(Some(index));
             }
@@ -298,5 +319,8 @@ fn first_in_line<Reads: ColumnCapacityReads>(
             first.insert(key, (index, task));
         }
     }
-    Ok(first.into_iter().map(|(key, (index, _))| (key, index)).collect())
+    Ok(first
+        .into_iter()
+        .map(|(key, (index, _))| (key, index))
+        .collect())
 }

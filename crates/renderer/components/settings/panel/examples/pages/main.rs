@@ -64,7 +64,8 @@ fn piece_names() -> Vec<String> {
     if let Some(alone) = of_address("piece") {
         return vec![alone];
     }
-    let recording = serde_json::from_str::<Value>(include_str!("../../fixtures/settings-pieces.json"));
+    let recording =
+        serde_json::from_str::<Value>(include_str!("../../fixtures/settings-pieces.json"));
     let cases = recording.unwrap_or_default()["cases"].take();
     let names = cases.as_array().into_iter().flatten();
     let names = names.filter_map(|case| case["input"][0].as_str());
@@ -97,7 +98,8 @@ fn Panel() -> Element {
     use_outside_provider(|| Rc::new(PageOutside));
     let app = use_stats_accounts_app_provider(|| {
         let app = quiet_app_with(Answers::default(), Rc::new(NamedTabs));
-        if let Some(shown) = case_of_address::<PanelCase>(include_str!("../../fixtures/settings-panel.json"))
+        if let Some(shown) =
+            case_of_address::<PanelCase>(include_str!("../../fixtures/settings-panel.json"))
         {
             shown.fill(&app);
         }
@@ -171,7 +173,8 @@ fn Login() -> Element {
             ..Answers::default()
         };
         let app = quiet_app_with(answers, Rc::new(PlainMeter));
-        let cases = named_cases::<LoginCase>(include_str!("../../fixtures/account-login-dialog.json"));
+        let cases =
+            named_cases::<LoginCase>(include_str!("../../fixtures/account-login-dialog.json"));
         if let Some((_, shown)) = cases.into_iter().nth(case_index()) {
             shown.fill(&app);
         }

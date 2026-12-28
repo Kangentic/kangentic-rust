@@ -26,7 +26,9 @@ use kangentic_ui_common::backlog::priority_meter::{
 };
 use kangentic_ui_common::button_group::{ButtonGroup, ButtonGroupOption, ButtonGroupSize};
 use kangentic_ui_common::centered_spinner::CenteredSpinner;
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant};
+use kangentic_ui_common::count_badge::{
+    CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant,
+};
 use kangentic_ui_common::disclosure_section::DisclosureSection;
 use kangentic_ui_common::external_link_button::ExternalLinkButton;
 use kangentic_ui_common::field::Field;
@@ -107,10 +109,18 @@ fn tab_items() -> Vec<TabItem> {
 
 fn badge_kind(name: &str) -> IconBadgeKind {
     use IconBadgeKind::{Attention, Idle, Problems, Ready, Running, Uncommitted, Unpushed};
-    [Problems, Ready, Uncommitted, Unpushed, Running, Idle, Attention]
-        .into_iter()
-        .find(|kind| kind.as_str() == name)
-        .expect("a kind of badge")
+    [
+        Problems,
+        Ready,
+        Uncommitted,
+        Unpushed,
+        Running,
+        Idle,
+        Attention,
+    ]
+    .into_iter()
+    .find(|kind| kind.as_str() == name)
+    .expect("a kind of badge")
 }
 
 fn pill_size(name: &str) -> PillSize {
@@ -425,7 +435,9 @@ fn a_component_draws_what_the_original_draws() {
 #[test]
 fn a_pill_of_two_texts_is_drawn_again_and_taken_away() {
     let mut page = VirtualDom::new(|| {
-        let texts = [("one ", "two"), ("three ", "four")].get(generation()).copied();
+        let texts = [("one ", "two"), ("three ", "four")]
+            .get(generation())
+            .copied();
         rsx! {
             if let Some((first, second)) = texts {
                 Pill { {first} {second} }
@@ -466,7 +478,9 @@ fn a_row_that_goes_takes_only_itself_away() {
     let is_removal = |edit: &&Mutation| matches!(edit, Mutation::Remove { .. });
     assert_eq!(edits.iter().filter(is_removal).count(), 1, "{edits:?}");
     assert!(
-        !edits.iter().any(|edit| matches!(edit, Mutation::SetText { .. })),
+        !edits
+            .iter()
+            .any(|edit| matches!(edit, Mutation::SetText { .. })),
         "{edits:?}"
     );
 }

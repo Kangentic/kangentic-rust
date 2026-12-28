@@ -38,7 +38,10 @@ impl Area {
     /// Whether the point is in it or on its edge.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
-        point.x >= self.x && point.x <= self.right() && point.y >= self.y && point.y <= self.bottom()
+        point.x >= self.x
+            && point.x <= self.right()
+            && point.y >= self.y
+            && point.y <= self.bottom()
     }
 }
 
@@ -58,7 +61,12 @@ pub fn square_bar(bar: Area) -> String {
 /// A bar whose two upper corners are round, less so when the bar is small.
 #[must_use]
 fn round_bar(bar: Area, radius: f64) -> String {
-    let Area { x, y, width, height } = bar;
+    let Area {
+        x,
+        y,
+        width,
+        height,
+    } = bar;
     let largest = (super::number::round4(width) / 2.0).min(super::number::round4(height) / 2.0);
     if largest <= 0.0 {
         return square_bar(bar);
@@ -142,13 +150,17 @@ fn slope_between(before: Point, at: Point, after: Point) -> f64 {
     let (width_before, width_after) = (at.x - before.x, after.x - at.x);
     let slope_before = (at.y - before.y) / width_before;
     let slope_after = (after.y - at.y) / width_after;
-    let middle = (slope_before * width_after + slope_after * width_before) / (width_before + width_after);
+    let middle =
+        (slope_before * width_after + slope_after * width_before) / (width_before + width_after);
     // The smallest of the three is no number when one of them is none, which Rust's `min` passes over.
     if slope_before.is_nan() || slope_after.is_nan() || middle.is_nan() {
         return 0.0;
     }
     let slope = (sign(slope_before) + sign(slope_after))
-        * slope_before.abs().min(slope_after.abs()).min(0.5 * middle.abs());
+        * slope_before
+            .abs()
+            .min(slope_after.abs())
+            .min(0.5 * middle.abs());
     if slope.is_nan() { 0.0 } else { slope }
 }
 
@@ -238,7 +250,10 @@ pub fn area_under(points: &[Point], base: f64) -> String {
     let _ = write!(path, "L{},{}", text3(last.x), text3(base));
     follow(
         &mut path,
-        points.iter().rev().map(|point| Point { x: point.x, y: base }),
+        points.iter().rev().map(|point| Point {
+            x: point.x,
+            y: base,
+        }),
     );
     path.push('Z');
     path

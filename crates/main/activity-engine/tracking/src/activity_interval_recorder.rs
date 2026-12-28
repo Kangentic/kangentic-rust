@@ -20,7 +20,8 @@ use crate::timers::Clock;
 pub const SEED_TRIGGER: &str = "seed";
 
 /// Runs with the store of one project.
-pub type StoreWork<'work> = &'work mut dyn FnMut(&ActivityIntervalStore<'_>) -> Result<(), IntervalError>;
+pub type StoreWork<'work> =
+    &'work mut dyn FnMut(&ActivityIntervalStore<'_>) -> Result<(), IntervalError>;
 
 /// What the recorder needs of the session manager and the databases.
 pub trait IntervalHost {
@@ -45,7 +46,8 @@ fn design_task(session: &Session) -> Option<&str> {
 
 /// A Command Terminal has no record. A Design agent has one, and is as transient.
 fn is_recorded(session: &Session) -> bool {
-    session.transient != Some(true) || design_task(session).is_some_and(|task_id| !task_id.is_empty())
+    session.transient != Some(true)
+        || design_task(session).is_some_and(|task_id| !task_id.is_empty())
 }
 
 const fn kind_of(reason: &ActivityReason) -> ReasonKind {
@@ -125,7 +127,12 @@ impl ActivityIntervalRecorder {
         }
     }
 
-    fn close(&self, project_id: &str, session_id: &str, trigger: &str) -> Result<(), IntervalError> {
+    fn close(
+        &self,
+        project_id: &str,
+        session_id: &str,
+        trigger: &str,
+    ) -> Result<(), IntervalError> {
         let now = self.clock.now_ms();
         self.host.with_store(project_id, &mut |store| {
             store.close_open_interval(session_id, now, trigger)
@@ -138,10 +145,17 @@ impl ActivityIntervalRecorder {
             .host
             .session_project_id(session_id)
             .filter(|project_id| !project_id.is_empty())?;
-        Some(Subject { session, project_id })
+        Some(Subject {
+            session,
+            project_id,
+        })
     }
 
-    fn record_activity(&self, session_id: &str, activity: ActivityState) -> Result<(), IntervalError> {
+    fn record_activity(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+    ) -> Result<(), IntervalError> {
         let Some(subject) = self.subject(session_id) else {
             return Ok(());
         };

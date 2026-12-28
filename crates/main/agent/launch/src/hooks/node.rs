@@ -26,7 +26,9 @@ use tokio::sync::SetOnce;
 use crate::bounded::bounded_wait;
 use crate::disk::blocking;
 use crate::js;
-use crate::launch::{append_path_folder, git_for_windows_bin_candidates, path_key_of, windows_path_folders};
+use crate::launch::{
+    append_path_folder, git_for_windows_bin_candidates, path_key_of, windows_path_folders,
+};
 
 /// How long the login shell may take. A profile that sets up node versions is slow the first time.
 pub const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -62,7 +64,10 @@ struct Found {
 
 impl From<HookNodeState> for Found {
     fn from(state: HookNodeState) -> Self {
-        Self { state, folder: None }
+        Self {
+            state,
+            folder: None,
+        }
     }
 }
 
@@ -205,10 +210,16 @@ impl HookNode {
         }
     }
 
-    async fn folder_of_login_shell(&self, environment: Environment) -> Result<Option<String>, ExecError> {
+    async fn folder_of_login_shell(
+        &self,
+        environment: Environment,
+    ) -> Result<Option<String>, ExecError> {
         let windows = Platform::Windows;
         let options = ExecOptions {
-            env: Some(child_process_env_over(&environment, [("TERM", Some("dumb"))])),
+            env: Some(child_process_env_over(
+                &environment,
+                [("TERM", Some("dumb"))],
+            )),
             timeout: Some(LOGIN_SHELL_TIMEOUT),
             windows_hide: true,
             ..ExecOptions::default()
@@ -218,15 +229,21 @@ impl HookNode {
                 .get(path_key_of(&environment))
                 .map_or("", String::as_str);
             let folders = windows_path_folders(path);
-            let folders = git_for_windows_bin_candidates(&environment, &folders, |path| files.exists(path));
-            let mut candidates = folders.iter().map(|folder| windows.join(&[folder, "bash.exe"]));
+            let folders =
+                git_for_windows_bin_candidates(&environment, &folders, |path| files.exists(path));
+            let mut candidates = folders
+                .iter()
+                .map(|folder| windows.join(&[folder, "bash.exe"]));
             candidates.find(|bash| files.exists(bash))
         });
         let Some(bash) = bash.await else {
             return Ok(None);
         };
         let arguments = ["-ilc", LOGIN_SHELL_COMMAND].map(str::to_owned);
-        let output = self.off_main.exec_file_async(&bash, &arguments, options).await?;
+        let output = self
+            .off_main
+            .exec_file_async(&bash, &arguments, options)
+            .await?;
         let Some(node) = node_path_from_login_shell_output(&output.stdout) else {
             return Ok(None);
         };

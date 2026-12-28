@@ -177,7 +177,9 @@ impl<'connection> RetrievalStore<'connection> {
         if has_vec_support(connection) {
             let present = INDEX_CORPORA
                 .into_iter()
-                .filter(|corpus| table_exists(connection, &store.table_of(*corpus)).unwrap_or(false))
+                .filter(|corpus| {
+                    table_exists(connection, &store.table_of(*corpus)).unwrap_or(false)
+                })
                 .collect();
             store.vec_tables.replace(present);
         }
@@ -191,7 +193,9 @@ impl<'connection> RetrievalStore<'connection> {
         read: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
     ) -> Result<Vec<T>, IndexError> {
         let mut statement = self.connection.prepare_cached(sql)?;
-        let rows = statement.query_map(values, read)?.collect::<Result<_, _>>()?;
+        let rows = statement
+            .query_map(values, read)?
+            .collect::<Result<_, _>>()?;
         Ok(rows)
     }
 
@@ -246,7 +250,8 @@ impl<'connection> RetrievalStore<'connection> {
         from_seq: i64,
     ) -> Result<(Vec<i64>, Vec<&'chunks ChunkInput>), IndexError> {
         let existing = self.existing_chunks(document, from_seq)?;
-        let by_seq: HashMap<i64, &ExistingChunk> = existing.iter().map(|row| (row.seq, row)).collect();
+        let by_seq: HashMap<i64, &ExistingChunk> =
+            existing.iter().map(|row| (row.seq, row)).collect();
         let mut divergence = from_seq;
         for incoming in chunks {
             match by_seq.get(&divergence) {
@@ -269,7 +274,8 @@ impl<'connection> RetrievalStore<'connection> {
             })
             .collect();
         let reown = existing.iter().any(|row| {
-            row.seq < divergence && (row.session_id != document.session_id || row.task_id != document.task_id)
+            row.seq < divergence
+                && (row.session_id != document.session_id || row.task_id != document.task_id)
         });
         if !reanchors.is_empty() || reown {
             self.write(|| {
@@ -286,7 +292,10 @@ impl<'connection> RetrievalStore<'connection> {
             })?;
         }
         self.delete_chunks(&deleted_ids, &document.corpus)?;
-        let tail = chunks.iter().filter(|chunk| chunk.seq >= divergence).collect();
+        let tail = chunks
+            .iter()
+            .filter(|chunk| chunk.seq >= divergence)
+            .collect();
         Ok((deleted_ids, tail))
     }
 
@@ -313,7 +322,12 @@ impl<'connection> RetrievalStore<'connection> {
         )
     }
 
-    fn reown(&self, document: &CorpusDocumentRef, from_seq: i64, to_seq: i64) -> Result<(), IndexError> {
+    fn reown(
+        &self,
+        document: &CorpusDocumentRef,
+        from_seq: i64,
+        to_seq: i64,
+    ) -> Result<(), IndexError> {
         self.run(
             "UPDATE memory_chunks SET session_id = ?1, task_id = ?2
              WHERE corpus = ?3 AND doc_id = ?4 AND seq >= ?5 AND seq < ?6
@@ -426,7 +440,10 @@ impl<'connection> RetrievalStore<'connection> {
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn deleted_session_chunk_documents(&self, limit: usize) -> Result<Vec<DocumentKey>, IndexError> {
+    pub fn deleted_session_chunk_documents(
+        &self,
+        limit: usize,
+    ) -> Result<Vec<DocumentKey>, IndexError> {
         self.rows(
             "SELECT DISTINCT chunk.corpus, chunk.doc_id FROM memory_chunks AS chunk
              WHERE chunk.session_id IN (
@@ -446,7 +463,10 @@ impl<'connection> RetrievalStore<'connection> {
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn orphaned_command_terminal_documents(&self, limit: usize) -> Result<Vec<String>, IndexError> {
+    pub fn orphaned_command_terminal_documents(
+        &self,
+        limit: usize,
+    ) -> Result<Vec<String>, IndexError> {
         self.rows(
             "SELECT doc_id AS docId FROM memory_index_state
               WHERE corpus = ?1
@@ -499,7 +519,11 @@ impl<'connection> RetrievalStore<'connection> {
 
     /// # Errors
     /// When the database does not answer.
-    pub fn index_state(&self, corpus: &str, doc_id: &str) -> Result<Option<IndexStateRow>, IndexError> {
+    pub fn index_state(
+        &self,
+        corpus: &str,
+        doc_id: &str,
+    ) -> Result<Option<IndexStateRow>, IndexError> {
         self.row(
             "SELECT * FROM memory_index_state WHERE corpus = ? AND doc_id = ?",
             [corpus, doc_id],
@@ -559,9 +583,11 @@ impl<'connection> RetrievalStore<'connection> {
     /// # Errors
     /// When the database does not answer.
     pub fn meta(&self, key: &str) -> Result<Option<String>, IndexError> {
-        self.row("SELECT value FROM memory_meta WHERE key = ?", [key], |row| {
-            row.get(0)
-        })
+        self.row(
+            "SELECT value FROM memory_meta WHERE key = ?",
+            [key],
+            |row| row.get(0),
+        )
     }
 
     /// # Errors
@@ -626,7 +652,11 @@ impl<'connection> RetrievalStore<'connection> {
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn commits_by_sha_prefix(&self, prefix: &str, limit: usize) -> Result<Vec<FoundCommit>, IndexError> {
+    pub fn commits_by_sha_prefix(
+        &self,
+        prefix: &str,
+        limit: usize,
+    ) -> Result<Vec<FoundCommit>, IndexError> {
         let lower = prefix.to_lowercase();
         // `g` comes after every hexadecimal digit.
         let upper = format!("{lower}g");
@@ -667,13 +697,19 @@ impl<'connection> RetrievalStore<'connection> {
         read: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
     ) -> Result<Vec<T>, IndexError> {
         let mut statement = self.connection.prepare(sql)?;
-        let rows = statement.query_map(values, read)?.collect::<Result<_, _>>()?;
+        let rows = statement
+            .query_map(values, read)?
+            .collect::<Result<_, _>>()?;
         Ok(rows)
     }
 
     /// # Errors
     /// When the database does not answer.
-    pub fn chunks_for_doc(&self, corpus: &str, doc_id: &str) -> Result<Vec<StoredChunk>, IndexError> {
+    pub fn chunks_for_doc(
+        &self,
+        corpus: &str,
+        doc_id: &str,
+    ) -> Result<Vec<StoredChunk>, IndexError> {
         self.rows(
             "SELECT * FROM memory_chunks WHERE corpus = ? AND doc_id = ? ORDER BY seq ASC",
             [corpus, doc_id],
@@ -740,7 +776,10 @@ impl<'connection> RetrievalStore<'connection> {
 
     /// # Errors
     /// When the database does not answer.
-    pub fn list_index_state(&self, corpus: IndexCorpus) -> Result<Vec<IndexStateStatus>, IndexError> {
+    pub fn list_index_state(
+        &self,
+        corpus: IndexCorpus,
+    ) -> Result<Vec<IndexStateStatus>, IndexError> {
         self.rows(
             "SELECT corpus, doc_id, status FROM memory_index_state WHERE corpus = ?",
             [corpus.as_str()],

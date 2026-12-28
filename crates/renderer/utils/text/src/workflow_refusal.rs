@@ -5,7 +5,9 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 use kangentic_i18n::t;
 use kangentic_shared_domain::workflows::{BoardStopFacts, is_stopped_on_board};
-use kangentic_shared_types::{ActivityState, SessionStatus, Swimlane, SwimlaneRole, Task, WorkflowSummary};
+use kangentic_shared_types::{
+    ActivityState, SessionStatus, Swimlane, SwimlaneRole, Task, WorkflowSummary,
+};
 use kangentic_ui_utils_board::board_workflow::{
     BoardWorkflow, MoveTarget, board_move_refusal, board_workflow_of,
 };
@@ -115,7 +117,13 @@ pub fn refused_restore(
     }
     let workflow = board_workflow_now(task, stores);
     let from_role = Some(SwimlaneRole::Done);
-    board_move_refusal(workflow.as_ref(), task, target.map(move_target), false, from_role)
+    board_move_refusal(
+        workflow.as_ref(),
+        task,
+        target.map(move_target),
+        false,
+        from_role,
+    )
 }
 
 /// Says why a move was refused, and draws the workflow's links. A click on the toast opens the workflow.

@@ -9,7 +9,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_artifacts::error::{ArtifactError, Result};
-use kangentic_artifacts::files::{ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle};
+use kangentic_artifacts::files::{
+    ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle,
+};
 use kangentic_artifacts::outside::Machine;
 use kangentic_port_fixtures::Case;
 use kangentic_protocol::crypto::random::{RandomError, RandomSource};
@@ -160,7 +162,10 @@ impl ArtifactFs for MemoryFs {
         yield_now().await;
         self.check("readFile", file_path)?;
         let bytes = self.bytes_of(file_path);
-        if bytes.as_ref().is_some_and(|bytes| bytes.len() as u64 > max_bytes) {
+        if bytes
+            .as_ref()
+            .is_some_and(|bytes| bytes.len() as u64 > max_bytes)
+        {
             return Err(plain_error("too large"));
         }
         Ok(bytes)
@@ -196,8 +201,10 @@ impl ArtifactFs for MemoryFs {
             .iter()
             .map(|path| {
                 let rest = &path[folder_path.len() + 1..];
-                rest.split_once('/')
-                    .map_or_else(|| (rest.to_owned(), false), |(name, _)| (name.to_owned(), true))
+                rest.split_once('/').map_or_else(
+                    || (rest.to_owned(), false),
+                    |(name, _)| (name.to_owned(), true),
+                )
             })
             .collect();
         let entries = found

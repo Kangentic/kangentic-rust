@@ -8,5 +8,7 @@
 
 pub mod opencode;
 
-pub use kangentic_agent_adapters_shared::opencode_goose::{handoff, paging::TranscriptTail, spawn, store};
+pub use kangentic_agent_adapters_shared::opencode_goose::{
+    handoff, paging::TranscriptTail, spawn, store,
+};
 use kangentic_agent_adapters_shared::opencode_goose::{js, paging};

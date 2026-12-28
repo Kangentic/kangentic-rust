@@ -11,12 +11,14 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::{WorktreeRefusalReason, pr_number_from_url};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentCommand, ConfigPatch, Number, OrUnknown, PermissionMode, SwimlaneRole, Task, TaskArtifactChanges,
-    TaskIssueLinkChanges, TaskMoveInput, TaskRunMode, TaskSwitchBranchInput, TaskUnarchiveInput,
-    TaskUpdateInput,
+    AgentCommand, ConfigPatch, Number, OrUnknown, PermissionMode, SwimlaneRole, Task,
+    TaskArtifactChanges, TaskIssueLinkChanges, TaskMoveInput, TaskRunMode, TaskSwitchBranchInput,
+    TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_backlog::asking::{Show, use_life};
-use kangentic_ui_backlog::issue_links::issue_link_draft::{draft_add_issue_link, has_issue_link_changes};
+use kangentic_ui_backlog::issue_links::issue_link_draft::{
+    draft_add_issue_link, has_issue_link_changes,
+};
 use kangentic_ui_backlog::issue_links::pending_issue_lookups::pending_issue_lookup;
 use kangentic_ui_common::outside::{Outside, use_outside};
 use kangentic_ui_hooks::ipc_error::{
@@ -33,7 +35,8 @@ use kangentic_ui_utils_board::task_progress::{SessionDisplayKind, has_session_li
 use kangentic_ui_utils_text::open::IpcErrorTexts;
 use kangentic_ui_utils_text::send_to_backlog_confirm::send_to_backlog_asks_first;
 use kangentic_ui_utils_text::session_toggle::{
-    SessionToggleDirection, session_failure_body, session_toggle_failure_toast, toast_if_reconnected_resume,
+    SessionToggleDirection, session_failure_body, session_toggle_failure_toast,
+    toast_if_reconnected_resume,
 };
 use serde_json::{Map, json};
 
@@ -155,8 +158,8 @@ pub fn report_task_action_failure(
     };
     outside.report_renderer_failure("task_detail", operation, error);
     let reason = describe_ipc_error(error, Some(""));
-    let reason =
-        translated_workflow_refusal(&reason, task.display_id).unwrap_or_else(|| as_sentence(&reason));
+    let reason = translated_workflow_refusal(&reason, task.display_id)
+        .unwrap_or_else(|| as_sentence(&reason));
     let message = format!("\"{}\": {reason}", task.title);
     app.window.add_toast(NewToast {
         reported: ipc_error_was_reported(error),
@@ -166,7 +169,11 @@ pub fn report_task_action_failure(
 }
 
 /// What a click on a toast does when the project of its task is known.
-fn opens_task(app: &TaskDetailApp, project_id: Option<&str>, task_id: &str) -> Option<toasts::Callback> {
+fn opens_task(
+    app: &TaskDetailApp,
+    project_id: Option<&str>,
+    task_id: &str,
+) -> Option<toasts::Callback> {
     let (app, project_id, task_id) = (app.clone(), project_id?.to_owned(), task_id.to_owned());
     Some(toasts::Callback::new(move || {
         app.window.open_task(&project_id, &task_id);
@@ -389,7 +396,10 @@ impl TaskActions {
             .add_toast(NewToast::timed(ToastVariant::Info, title, message));
     }
 
-    fn run<Work: Future<Output = ()> + 'static>(&self, work: impl FnOnce(Self) -> Work) -> Running<()> {
+    fn run<Work: Future<Output = ()> + 'static>(
+        &self,
+        work: impl FnOnce(Self) -> Work,
+    ) -> Running<()> {
         self.app.start(work(self.clone()))
     }
 
@@ -447,7 +457,10 @@ impl TaskActions {
 
     pub fn reset_session(&self) -> Running<()> {
         self.run(|this| async move {
-            let resetting = this.app.replica.reset_session(&this.task().id, this.project_id());
+            let resetting = this
+                .app
+                .replica
+                .reset_session(&this.task().id, this.project_id());
             match resetting.await {
                 Ok(()) => {
                     this.change(|state| state.resume_error = None);
@@ -476,7 +489,11 @@ impl TaskActions {
         let replica = &self.app.replica;
         replica.set_pending_command_label(task_id, name);
         let ran = match replica.suspend_session(task_id, project_id).await {
-            Ok(()) => replica.resume_session(task_id, Some(name), project_id).await,
+            Ok(()) => {
+                replica
+                    .resume_session(task_id, Some(name), project_id)
+                    .await
+            }
             Err(error) => Err(error),
         };
         let Err(error) = ran else {
@@ -715,7 +732,9 @@ impl TaskActions {
 }
 
 pub(crate) fn has_worktree(task: &Task) -> bool {
-    task.worktree_path.as_ref().is_some_and(|path| !path.is_empty())
+    task.worktree_path
+        .as_ref()
+        .is_some_and(|path| !path.is_empty())
 }
 
 impl Save {
@@ -734,7 +753,9 @@ impl Save {
             }
             match self.then {
                 AfterSave::Run(run) => run(),
-                AfterSave::Stay if by.given.session.session.is_some() => by.given.is_editing.show(false),
+                AfterSave::Stay if by.given.session.session.is_some() => {
+                    by.given.is_editing.show(false)
+                }
                 AfterSave::Stay | AfterSave::Close => by.close(),
             }
         }
@@ -864,7 +885,9 @@ impl Save {
                 changes.base_branch = Some(filled(Some(&self.base_branch)));
             }
             if self.worktree_changed {
-                let uses = branch.use_worktree.map(|uses| Number::from(i32::from(uses)));
+                let uses = branch
+                    .use_worktree
+                    .map(|uses| Number::from(i32::from(uses)));
                 changes.use_worktree = Some(uses);
             }
             if by.given.is_in_todo {

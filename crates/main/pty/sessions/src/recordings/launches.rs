@@ -28,14 +28,15 @@ use crate::registry::ManagedSession;
 use crate::reports::abandoned::{record_abandoned_launches, report_abandoned_launches};
 use crate::reports::history_view::HistoryViewReports;
 use crate::reports::launch::facts::{
-    exit_fact_tags, has_agent_own_run_evidence, has_agent_run_evidence, is_identified_failure_class,
-    is_launch_retry_pointless, is_user_setup_failure_class, launch_never_started, place_tag_of,
-    shell_label_of,
+    exit_fact_tags, has_agent_own_run_evidence, has_agent_run_evidence,
+    is_identified_failure_class, is_launch_retry_pointless, is_user_setup_failure_class,
+    launch_never_started, place_tag_of, shell_label_of,
 };
 use crate::reports::launch::tags::put_trust;
 use crate::reports::launch::{
-    CaptureChecks, LAUNCH_ABANDON_MS, LaunchEndedBy, LaunchParts, LaunchReporter, LaunchRetryOutcome,
-    LaunchStage, LaunchStep, OutputReader, OutputUnreadable, PreflightFailure, SessionLaunchFailure,
+    CaptureChecks, LAUNCH_ABANDON_MS, LaunchEndedBy, LaunchParts, LaunchReporter,
+    LaunchRetryOutcome, LaunchStage, LaunchStep, OutputReader, OutputUnreadable, PreflightFailure,
+    SessionLaunchFailure,
 };
 use crate::reports::output_class::LaunchOutputClass;
 use crate::testing::disk::MemoryDisk;
@@ -246,7 +247,14 @@ impl Player {
             usage: outside.usage(),
             identities: identities.clone(),
             find_program: Arc::new(move |name| -> BoxFuture<'static, Vec<String>> {
-                let found = which_all(&*on_disk, &name, Some("C:\\bin"), Some(".EXE"), "/", platform);
+                let found = which_all(
+                    &*on_disk,
+                    &name,
+                    Some("C:\\bin"),
+                    Some(".EXE"),
+                    "/",
+                    platform,
+                );
                 std::future::ready(found).boxed()
             }),
             network: outside.network_check.clone(),
@@ -317,9 +325,11 @@ impl Player {
             store: store.map(|check| Rc::new(move || check(None)) as _),
             login: login.map(|check| Rc::new(move || check(None)) as _),
             hook_load: hook_load.map(|check| {
-                Rc::new(move |phase: kangentic_shared_types::SessionIdHookLoadPhase| {
-                    check(Some(phase.as_str()))
-                }) as _
+                Rc::new(
+                    move |phase: kangentic_shared_types::SessionIdHookLoadPhase| {
+                        check(Some(phase.as_str()))
+                    },
+                ) as _
             }),
             conversation_starts_at_first_prompt: checks.at_first_prompt,
             read_output: self.reader_of(checks.read),
@@ -353,15 +363,16 @@ impl Player {
             let delay = answer.get(1).and_then(Value::as_u64).unwrap_or(0);
             after(&self.fake.timers, delay, presence).shared()
         });
-        self.reporter.report_session_launch_failure(SessionLaunchFailure {
-            session: self.row(step),
-            stage: LaunchStage::from_text(step.text(2)).unwrap(),
-            read_output: self.reader_of(step.get(3)),
-            extra_tags: options.extra_tags,
-            only_when_identified: options.only_when_identified,
-            agent_process,
-            is_unwatched: options.unwatched,
-        });
+        self.reporter
+            .report_session_launch_failure(SessionLaunchFailure {
+                session: self.row(step),
+                stage: LaunchStage::from_text(step.text(2)).unwrap(),
+                read_output: self.reader_of(step.get(3)),
+                extra_tags: options.extra_tags,
+                only_when_identified: options.only_when_identified,
+                agent_process,
+                is_unwatched: options.unwatched,
+            });
     }
 
     fn preflight(&mut self, step: &Step) {
@@ -391,7 +402,9 @@ impl Player {
     /// Notes the value once it is known.
     fn note_when(&self, answer: impl Future<Output = Value> + 'static) {
         let log = self.fake.log.clone();
-        self.fake.main().spawn(async move { log.note(answer.await) });
+        self.fake
+            .main()
+            .spawn(async move { log.note(answer.await) });
     }
 
     /// What the step answers.
@@ -403,7 +416,10 @@ impl Player {
             "delete" => self.disk.remove_file(step.text(1)).unwrap(),
             "detected" => drop(self.identities.record(step.text(1))),
             "set" => set(&self.row(step), step.get(2)),
-            "step" => reporter.log_step(&self.row(step), LaunchStep::from_text(step.text(2)).unwrap()),
+            "step" => reporter.log_step(
+                &self.row(step),
+                LaunchStep::from_text(step.text(2)).unwrap(),
+            ),
             "tags" => return Some(json!(reporter.launch_tags_of(&self.row(step)))),
             "look" => return Some(self.look(&self.row(step))),
             "classified" => {
@@ -412,9 +428,11 @@ impl Player {
                 ));
             }
             "launch" => self.launch(step),
-            "stalled" => {
-                reporter.report_stalled_start(&self.row(step), self.reader_of(step.get(2)), step.get(3))
-            }
+            "stalled" => reporter.report_stalled_start(
+                &self.row(step),
+                self.reader_of(step.get(2)),
+                step.get(3),
+            ),
             "read" => {
                 let (read, id) = (
                     self.row(step).launch_output_read.borrow().clone(),
@@ -427,9 +445,12 @@ impl Player {
             "recovered" => reporter.report_launch_recovered(&self.row(step)),
             "retry" => {
                 let retry = reporter.launch_retry_reporter_of(&self.row(step));
-                self.retries.insert(step.text(1).to_owned(), Box::new(retry));
+                self.retries
+                    .insert(step.text(1).to_owned(), Box::new(retry));
             }
-            "retried" => self.retries[step.text(1)](LaunchRetryOutcome::from_text(step.text(2)).unwrap()),
+            "retried" => {
+                self.retries[step.text(1)](LaunchRetryOutcome::from_text(step.text(2)).unwrap())
+            }
             "port" => reporter.report_pty_port_failure(),
             "preflight" => self.preflight(step),
             "opened" => {
@@ -444,10 +465,19 @@ impl Player {
                 let outcome: Outcome = step.get(2);
                 let status: Option<SessionStatus> = step.get(3);
                 let read = self.reader_of(step.get(4));
-                reporter.report_session_id_capture_outcome(step.text(1), outcome.into(), status, |_| read);
+                reporter.report_session_id_capture_outcome(
+                    step.text(1),
+                    outcome.into(),
+                    status,
+                    |_| read,
+                );
             }
             "line" => reporter.note_typed_line_ran(&self.row(step)),
-            "usual" => return Some(json!(reporter.stopped_before_shells_usual_line(&self.row(step)))),
+            "usual" => {
+                return Some(json!(
+                    reporter.stopped_before_shells_usual_line(&self.row(step))
+                ));
+            }
             "stopped" => {
                 let ended_by = LaunchEndedBy::from_text(step.text(2)).unwrap();
                 reporter.count_stop_before_shells_usual_line(&self.row(step), ended_by);
@@ -464,7 +494,10 @@ impl Player {
             }
             "locked" => self.disk.lock(),
             "asks" => {
-                let (state, name) = (self.outside.network_check.state_now(), step.text(1).to_owned());
+                let (state, name) = (
+                    self.outside.network_check.state_now(),
+                    step.text(1).to_owned(),
+                );
                 self.note_when(async move { json!(["network", name, state.await]) });
             }
             "known" => return Some(json!(self.outside.network_check.state_if_known())),
@@ -492,7 +525,9 @@ impl Player {
 fn plays(name: &str, platform: Platform) {
     for case in super::load(name) {
         let steps: Vec<Step> = case.argument(1);
-        case.assert_returns(&Player::new(case.argument(0), case.argument(2), platform).play(&steps));
+        case.assert_returns(
+            &Player::new(case.argument(0), case.argument(2), platform).play(&steps),
+        );
     }
 }
 
@@ -522,7 +557,12 @@ fn the_words_of_a_launch() {
     let fake = FakeMain::new();
     let outside = FakeOutside::new(&fake);
     let tags = |reporter: &LaunchReporter| {
-        reporter.preflight_tags(Some("claude"), None, LaunchStartPath::Retry, LaunchPlace::Ssh)
+        reporter.preflight_tags(
+            Some("claude"),
+            None,
+            LaunchStartPath::Retry,
+            LaunchPlace::Ssh,
+        )
     };
     let reporter = LaunchReporter::new(LaunchParts {
         main: fake.main(),
@@ -554,6 +594,11 @@ fn the_words_of_a_launch() {
     for case in cases {
         let shells: Vec<String> = case.argument(0);
         let labels: Vec<_> = shells.iter().map(|shell| shell_label_of(shell)).collect();
-        case.assert_returns(&json!([labels, of_classes, LAUNCH_ABANDON_MS, tags(&reporter)]));
+        case.assert_returns(&json!([
+            labels,
+            of_classes,
+            LAUNCH_ABANDON_MS,
+            tags(&reporter)
+        ]));
     }
 }

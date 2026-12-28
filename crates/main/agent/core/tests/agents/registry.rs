@@ -4,8 +4,8 @@ use std::io::ErrorKind;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_core::adapter::{
-    AgentAdapter, AnswerRequest, Conversation, Feature, GoneConversation, PromptDelivery, RunTranscript,
-    SettingsChangeSpec, WindowRequest,
+    AgentAdapter, AnswerRequest, Conversation, Feature, GoneConversation, PromptDelivery,
+    RunTranscript, SettingsChangeSpec, WindowRequest,
 };
 use kangentic_agent_core::server_start_failure::McpServerStartFailure;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
@@ -19,7 +19,11 @@ use crate::computer::Computer;
 
 /// `[]` and "it has none" are the same here.
 fn filled<T: serde::Serialize>(list: &[T]) -> Value {
-    if list.is_empty() { Value::Null } else { json!(list) }
+    if list.is_empty() {
+        Value::Null
+    } else {
+        json!(list)
+    }
 }
 
 /// The members of the original that are no feature, as its recording shows them. One that is not there is `null`.
@@ -97,7 +101,8 @@ fn declared(adapter: &dyn AgentAdapter) -> Vec<(&'static str, Value)> {
 fn differs(agent: &str, member: &str) -> bool {
     matches!(
         (agent, member),
-        ("kimi", "kangenticMcp" | "backgroundCommands") | ("droid" | "goose", "kangenticMcpBlockedReason")
+        ("kimi", "kangenticMcp" | "backgroundCommands")
+            | ("droid" | "goose", "kangenticMcpBlockedReason")
     )
 }
 
@@ -118,7 +123,9 @@ fn every_agent_declares_what_the_original_does() {
             }
         };
         let facts = adapter.facts();
-        let recorded = recording["cases"][index]["output"].as_object().expect("members");
+        let recorded = recording["cases"][index]["output"]
+            .as_object()
+            .expect("members");
         let mut check = |member: &str, original: Value, port: Value| {
             if original != port && !differs(&name, member) {
                 differences.push(format!(
@@ -127,11 +134,17 @@ fn every_agent_declares_what_the_original_does() {
             }
         };
         for (member, port) in declared(&**adapter) {
-            check(member, recorded.get(member).cloned().unwrap_or_default(), port);
+            check(
+                member,
+                recorded.get(member).cloned().unwrap_or_default(),
+                port,
+            );
         }
         for feature in Feature::ALL {
             let member = feature.member();
-            let original = recorded.get(member).is_some_and(|value| *value != json!(false));
+            let original = recorded
+                .get(member)
+                .is_some_and(|value| *value != json!(false));
             check(member, original.into(), facts.has(*feature).into());
         }
         // Only an agent whose answer depends on its version has the member, and no version was seen.
@@ -201,7 +214,9 @@ fn methods(adapter: &dyn AgentAdapter) -> Vec<(Feature, bool)> {
         ),
         (
             Feature::DeclinesExternalImports,
-            adapter.decline_external_instruction_imports("C:/work").is_some(),
+            adapter
+                .decline_external_instruction_imports("C:/work")
+                .is_some(),
         ),
         (
             Feature::DescribesResumeTranscript,
@@ -242,20 +257,31 @@ fn methods(adapter: &dyn AgentAdapter) -> Vec<(Feature, bool)> {
         ),
         (
             Feature::ReadsQueuedUserMessages,
-            adapter.read_queued_user_messages(conversation(), 0).is_some(),
+            adapter
+                .read_queued_user_messages(conversation(), 0)
+                .is_some(),
         ),
         (
             Feature::ReadsTranscriptPage,
-            adapter.read_transcript_page(conversation(), page()).is_some(),
+            adapter
+                .read_transcript_page(conversation(), page())
+                .is_some(),
         ),
-        (Feature::RemoteExecution, adapter.remote_execution().is_some()),
+        (
+            Feature::RemoteExecution,
+            adapter.remote_execution().is_some(),
+        ),
         (
             Feature::ResolvesResumableSessionId,
-            adapter.resolve_resumable_session_id(conversation()).is_some(),
+            adapter
+                .resolve_resumable_session_id(conversation())
+                .is_some(),
         ),
         (
             Feature::RunningHomeMayHoldConversation,
-            adapter.running_home_may_hold_conversation("id", None).is_some(),
+            adapter
+                .running_home_may_hold_conversation("id", None)
+                .is_some(),
         ),
         (Feature::Summarizes, adapter.summarize(question()).is_some()),
         (
@@ -276,11 +302,15 @@ fn methods(adapter: &dyn AgentAdapter) -> Vec<(Feature, bool)> {
         ),
         (
             Feature::TranscriptToolResultTokens,
-            adapter.transcript_tool_result_tokens(run(), window()).is_some(),
+            adapter
+                .transcript_tool_result_tokens(run(), window())
+                .is_some(),
         ),
         (
             Feature::TranscriptToolResultsWritten,
-            adapter.transcript_tool_results_written(run(), "id").is_some(),
+            adapter
+                .transcript_tool_results_written(run(), "id")
+                .is_some(),
         ),
         (
             Feature::TranscriptUsage,
@@ -335,7 +365,11 @@ fn the_registry_finds_an_agent_as_the_original_does() {
             "list" => json!(agents.list()),
             "processes" => json!(agents.agent_process_names()),
             "has" => json!(agents.has(&name())),
-            "session-type" => json!(agents.get_by_session_type(&name()).map(|agent| agent.name())),
+            "session-type" => json!(
+                agents
+                    .get_by_session_type(&name())
+                    .map(|agent| agent.name())
+            ),
             other => panic!("no such question: {other}"),
         });
     }

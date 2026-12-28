@@ -21,13 +21,13 @@ use kangentic_remote_link::link::remote_link::RemoteLinkState;
 use kangentic_remote_link::link::ssh_run::{SshTarget, create_ssh_runner};
 use kangentic_remote_link::process::{ProgramEnv, ProgramStarter};
 use kangentic_remote_link::protocol::messages::{
-    HelperMethod, HelperSessionRecord, HelperSnapshot, HostCommandRequest, HostCommandResult, HostFileSearch,
-    HostFileWrite, HostInfo, HostProgramInfo, HostWriteResult, JsonPatchRequest, JsonPatchResult,
-    ListeningPortsResult, OLDEST_HOST_PROGRAM_VERSION, PathPresence, PathsParams, PruneVersionsParams,
-    PruneVersionsResult, ReadFileParams, ReadFileResult, RemoteHostConnection, RemoteHostRequest,
-    RemoteSessionRoute, RemoveEmptyDirectoriesResult, RemoveFilesParams, RemoveFilesResult,
-    RetireIfIdleParams, RetireIfIdleResult, SessionParams, WatchFilesParams, WatchHooksParams, WatchedFile,
-    WatchingResult, WriteFileRawParams, WriteFilesParams,
+    HelperMethod, HelperSessionRecord, HelperSnapshot, HostCommandRequest, HostCommandResult,
+    HostFileSearch, HostFileWrite, HostInfo, HostProgramInfo, HostWriteResult, JsonPatchRequest,
+    JsonPatchResult, ListeningPortsResult, OLDEST_HOST_PROGRAM_VERSION, PathPresence, PathsParams,
+    PruneVersionsParams, PruneVersionsResult, ReadFileParams, ReadFileResult, RemoteHostConnection,
+    RemoteHostRequest, RemoteSessionRoute, RemoveEmptyDirectoriesResult, RemoveFilesParams,
+    RemoveFilesResult, RetireIfIdleParams, RetireIfIdleResult, SessionParams, WatchFilesParams,
+    WatchHooksParams, WatchedFile, WatchingResult, WriteFileRawParams, WriteFilesParams,
 };
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_domain::release::compare_versions;
@@ -187,7 +187,8 @@ impl State {
     }
 
     fn newer_connect(&self, host_id: &str, settled: &Connecting) -> Option<Connecting> {
-        self.pending_connect(host_id).filter(|next| !next.ptr_eq(settled))
+        self.pending_connect(host_id)
+            .filter(|next| !next.ptr_eq(settled))
     }
 }
 
@@ -241,8 +242,8 @@ impl RemoteHostService {
             return;
         }
         let is_connected = state == RemoteLinkState::Connected;
-        let has_left =
-            !is_connected && previous.is_some_and(|previous| previous.state == RemoteLinkState::Connected);
+        let has_left = !is_connected
+            && previous.is_some_and(|previous| previous.state == RemoteLinkState::Connected);
         let view = HostLinkView {
             state,
             last_connected_at: is_connected
@@ -337,7 +338,8 @@ impl RemoteHostService {
             }
             outcome
         });
-        held.connecting.insert(host_id.to_owned(), connecting.clone());
+        held.connecting
+            .insert(host_id.to_owned(), connecting.clone());
         // The connect is known before its install begins, which starts at once and takes the lock itself.
         drop(held);
         let _ = begun.send(Box::pin(begin(self.clone().install(host_id.to_owned()))));
@@ -369,7 +371,9 @@ impl RemoteHostService {
     }
 
     fn was_dropped(&self, host_id: &str) -> bool {
-        lock(&self.0.state).dropped_while_connecting.contains(host_id)
+        lock(&self.0.state)
+            .dropped_while_connecting
+            .contains(host_id)
     }
 
     async fn install(self, host_id: String) -> Result<()> {
@@ -425,12 +429,24 @@ impl RemoteHostService {
     }
 
     /// Adds what the host asks for to a refused sign-in, so the user sees why their key did not do.
-    async fn with_key_prompt(&self, host: &SshHost, args: &[String], mut error: HostError) -> HostError {
-        let has_key = host.key_path.as_deref().is_some_and(|path| !path.is_empty());
+    async fn with_key_prompt(
+        &self,
+        host: &SshHost,
+        args: &[String],
+        mut error: HostError,
+    ) -> HostError {
+        let has_key = host
+            .key_path
+            .as_deref()
+            .is_some_and(|path| !path.is_empty());
         let Some(capture) = self.0.deps.capture_key_prompt.as_ref().filter(|_| !has_key) else {
             return error;
         };
-        if !error.message().to_ascii_lowercase().contains("permission denied") {
+        if !error
+            .message()
+            .to_ascii_lowercase()
+            .contains("permission denied")
+        {
             return error;
         }
         let prompt = capture(args.to_vec()).await.unwrap_or_default();
@@ -469,8 +485,12 @@ impl RemoteHostService {
         if let Some(known) = lock(&self.0.state).info.get(host_id) {
             return Ok(known.clone());
         }
-        let info: HostInfo = self.helper(host_id, HelperMethod::HostInfo, &json!({})).await?;
-        lock(&self.0.state).info.insert(host_id.to_owned(), info.clone());
+        let info: HostInfo = self
+            .helper(host_id, HelperMethod::HostInfo, &json!({}))
+            .await?;
+        lock(&self.0.state)
+            .info
+            .insert(host_id.to_owned(), info.clone());
         Ok(info)
     }
 
@@ -507,7 +527,11 @@ impl RemoteHostService {
         self.ask(host_id, HelperMethod::WriteFileRaw, &params, raw, None)
     }
 
-    pub fn json_patch(&self, host_id: &str, request: &JsonPatchRequest) -> Later<Result<JsonPatchResult>> {
+    pub fn json_patch(
+        &self,
+        host_id: &str,
+        request: &JsonPatchRequest,
+    ) -> Later<Result<JsonPatchResult>> {
         self.helper(host_id, HelperMethod::JsonPatch, request)
     }
 
@@ -521,14 +545,20 @@ impl RemoteHostService {
         let params = WatchHooksParams {
             session_id: session_id.to_owned(),
             directory: directory.to_owned(),
-            status_file: status_file.filter(|file| !file.is_empty()).map(str::to_owned),
+            status_file: status_file
+                .filter(|file| !file.is_empty())
+                .map(str::to_owned),
         };
         self.helper(host_id, HelperMethod::WatchHooks, &params)
     }
 
     pub fn unwatch_hooks(&self, host_id: &str, session_id: &str) -> Later<Result<WatchingResult>> {
         let session_id = session_id.to_owned();
-        self.helper(host_id, HelperMethod::UnwatchHooks, &SessionParams { session_id })
+        self.helper(
+            host_id,
+            HelperMethod::UnwatchHooks,
+            &SessionParams { session_id },
+        )
     }
 
     pub fn watch_files(
@@ -548,7 +578,11 @@ impl RemoteHostService {
 
     pub fn unwatch_files(&self, host_id: &str, session_id: &str) -> Later<Result<WatchingResult>> {
         let session_id = session_id.to_owned();
-        self.helper(host_id, HelperMethod::UnwatchFiles, &SessionParams { session_id })
+        self.helper(
+            host_id,
+            HelperMethod::UnwatchFiles,
+            &SessionParams { session_id },
+        )
     }
 
     /// With `expect`, only a file that still holds that text.
@@ -590,7 +624,8 @@ impl RemoteHostService {
     }
 
     pub fn listening_ports(&self, host_id: &str) -> Later<Result<Vec<u16>>> {
-        let ports = self.helper::<ListeningPortsResult>(host_id, HelperMethod::ListeningPorts, &json!({}));
+        let ports =
+            self.helper::<ListeningPortsResult>(host_id, HelperMethod::ListeningPorts, &json!({}));
         Box::pin(async move { Ok(ports.await?.ports) })
     }
 
@@ -607,7 +642,11 @@ impl RemoteHostService {
         self.helper(host_id, HelperMethod::ReadFile, &params)
     }
 
-    pub fn path_presence(&self, host_id: &str, paths: Vec<String>) -> Later<Result<Vec<PathPresence>>> {
+    pub fn path_presence(
+        &self,
+        host_id: &str,
+        paths: Vec<String>,
+    ) -> Later<Result<Vec<PathPresence>>> {
         self.helper(host_id, HelperMethod::PathPresence, &PathsParams { paths })
     }
 
@@ -621,11 +660,17 @@ impl RemoteHostService {
             .helper(host_id, HelperMethod::ProgramInfo, &json!({}))
             .await?;
         let version = info.version.clone();
-        lock(&self.0.state).program.insert(host_id.to_owned(), version);
+        lock(&self.0.state)
+            .program
+            .insert(host_id.to_owned(), version);
         Ok(info)
     }
 
-    pub fn retire_if_idle(&self, host_id: &str, daemon_pid: i64) -> Later<Result<RetireIfIdleResult>> {
+    pub fn retire_if_idle(
+        &self,
+        host_id: &str,
+        daemon_pid: i64,
+    ) -> Later<Result<RetireIfIdleResult>> {
         self.helper(
             host_id,
             HelperMethod::RetireIfIdle,
@@ -672,13 +717,17 @@ impl RemoteHostService {
                 unsafe_record.pid
             )));
         }
-        let pids: Vec<String> = sessions.iter().map(|record| record.pid.to_string()).collect();
+        let pids: Vec<String> = sessions
+            .iter()
+            .map(|record| record.pid.to_string())
+            .collect();
         let mut args = vec!["-c", HANG_UP_SCRIPT, "kangentic-end"];
         args.extend(pids.iter().map(String::as_str));
         self.run_command(host_id, command("sh", &args, HANG_UP_TIMEOUT_MS))
             .await?;
         let clock = &self.0.deps.clock;
-        let deadline = clock().saturating_add(u64::try_from(options.timeout.as_millis()).unwrap_or(u64::MAX));
+        let deadline =
+            clock().saturating_add(u64::try_from(options.timeout.as_millis()).unwrap_or(u64::MAX));
         loop {
             let remaining = left_running().await?.len();
             if remaining == 0 {
@@ -756,7 +805,11 @@ impl RemoteHostService {
     ) -> Result<Option<Value>> {
         if !self.supports(host_id, method) {
             let version = self.program_version(host_id).flatten();
-            return Err(too_old(&self.host_name(host_id)?, method, version.as_deref()));
+            return Err(too_old(
+                &self.host_name(host_id)?,
+                method,
+                version.as_deref(),
+            ));
         }
         self.when_ready(host_id).await?;
         let clock = &self.0.deps.clock;
@@ -800,7 +853,9 @@ impl RemoteHostService {
                 // A newer connect gets its turn before a failed one counts.
                 (Some(Err(_)), Some(newer)) => newer,
                 _ if is_connected => return Ok(()),
-                (Some(Err(error)), None) => return Err(self.not_connected_error(host_id, Some(error))),
+                (Some(Err(error)), None) => {
+                    return Err(self.not_connected_error(host_id, Some(error)));
+                }
                 (None, _) => {
                     let message = format!("{} is still connecting.", self.host_name(host_id)?);
                     return Err(HostUnreachableError::new(host_id, message, None).into());
@@ -830,9 +885,15 @@ impl RemoteHostService {
     }
 
     fn not_connected_sentence(&self, host_id: &str) -> Result<String> {
-        let reason = lock(&self.0.state).last_connect_failure.get(host_id).cloned();
+        let reason = lock(&self.0.state)
+            .last_connect_failure
+            .get(host_id)
+            .cloned();
         if let Some(reason) = reason.filter(|reason| !reason.is_empty()) {
-            return Ok(format!("{} is not connected: {reason}", self.host_name(host_id)?));
+            return Ok(format!(
+                "{} is not connected: {reason}",
+                self.host_name(host_id)?
+            ));
         }
         Ok(self.known_name(host_id)?.map_or_else(
             || HOST_NOT_CONNECTED_SENTENCE.to_owned(),

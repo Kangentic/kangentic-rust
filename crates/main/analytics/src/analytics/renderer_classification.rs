@@ -19,7 +19,10 @@ pub struct RendererClassification {
 
 impl RendererClassification {
     pub fn mark_browser_guest(&self, page_id: u32) {
-        let mut guests = self.browser_guests.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut guests = self
+            .browser_guests
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         guests.insert(page_id);
     }
 
@@ -34,7 +37,11 @@ impl RendererClassification {
     /// The name for a page that is not the app's own. A closed page can answer neither its id nor its
     /// type, which is `None` here.
     #[must_use]
-    pub fn renderer_name(&self, page_id: Option<u32>, page_type: Option<&str>) -> Option<&'static str> {
+    pub fn renderer_name(
+        &self,
+        page_id: Option<u32>,
+        page_type: Option<&str>,
+    ) -> Option<&'static str> {
         let marked = |marks: &Mutex<HashSet<u32>>| {
             let marks = marks.lock().unwrap_or_else(PoisonError::into_inner);
             page_id.is_some_and(|id| marks.contains(&id))

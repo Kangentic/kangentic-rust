@@ -18,8 +18,8 @@ use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_window_manager::{
-    AppHost, BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput,
-    WindowViews, WindowsParts, use_windows_app_provider, window_managers,
+    AppHost, BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow,
+    TaskWorkflowPanelInput, WindowViews, WindowsParts, use_windows_app_provider, window_managers,
 };
 use serde_json::Value;
 
@@ -54,7 +54,11 @@ impl Pushes for Said {
             .borrow_mut()
             .push((number, channel, listener.into()));
         let listeners = Rc::clone(&self.listeners);
-        Subscription::new(move || listeners.borrow_mut().retain(|(known, ..)| *known != number))
+        Subscription::new(move || {
+            listeners
+                .borrow_mut()
+                .retain(|(known, ..)| *known != number)
+        })
     }
 }
 
@@ -109,7 +113,12 @@ pub fn use_windows(page: &BoardPage) -> Said {
         let timers = Rc::new(PageTimers::default());
         let window = Rc::new(BrowserWindow);
         let trace = Rc::new(TerminalTrace::new(false, Rc::new(NoClock)));
-        let gate = ManagerResizeGate::new(window.clone(), timers.clone(), window.clone(), trace.clone());
+        let gate = ManagerResizeGate::new(
+            window.clone(),
+            timers.clone(),
+            window.clone(),
+            trace.clone(),
+        );
         let is_hidden = || page::document().is_some_and(|document| document.hidden());
         kangentic_ui_window_manager::WindowsApp::new(WindowsParts {
             layers: window_managers(),

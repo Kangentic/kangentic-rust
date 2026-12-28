@@ -40,7 +40,10 @@ fn whether_ok(work: impl Future<Output = bool> + 'static) -> Gave {
     Gave::later(async { json!({ "ok": work.await }) })
 }
 
-#[expect(clippy::too_many_lines, reason = "a table with one line for each action")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "a table with one line for each action"
+)]
 fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
     let board = &stage.board;
     let change = |change: &dyn Fn(&mut BoardState)| {
@@ -58,7 +61,9 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
             let skip_confirmation = skip_confirmation.unwrap_or_default();
             whether_ok(board.move_task(with.at(0), skip_confirmation, project(with, 2)))
         }
-        "updateAttachmentCount" => change(&|state| state.update_attachment_count(first, with.at(1))),
+        "updateAttachmentCount" => {
+            change(&|state| state.update_attachment_count(first, with.at(1)))
+        }
         "getTasksBySwimlane" => {
             let tasks = board.get().tasks_by_swimlane(first);
             Gave::now(tasks.iter().map(|task| &task.id).collect::<Vec<_>>())
@@ -77,8 +82,16 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
                     _ => RunGroup::Parked,
                 }
             });
-            let group_of = group_of.as_ref().map(|group_of| group_of as &dyn Fn(&str) -> _);
-            Gave::later(board.reorder_task_in_column(first, second, with.text(2), with.text(3), group_of))
+            let group_of = group_of
+                .as_ref()
+                .map(|group_of| group_of as &dyn Fn(&str) -> _);
+            Gave::later(board.reorder_task_in_column(
+                first,
+                second,
+                with.text(2),
+                with.text(3),
+                group_of,
+            ))
         }
 
         "createSwimlane" => tried(board.create_swimlane(with.at(0), project(with, 1))),
@@ -92,7 +105,9 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
         "replaceAutomationsForColumn" => {
             tried(board.replace_automations_for_column(first, with.at(1), project(with, 2)))
         }
-        "runAutomationAgain" => tried(board.run_automation_again(first, second, with.maybe_text(2))),
+        "runAutomationAgain" => {
+            tried(board.run_automation_again(first, second, with.maybe_text(2)))
+        }
 
         "loadArchivedTasks" => tried(board.load_archived_tasks()),
         "acquireArchiveView" => change(&BoardState::acquire_archive_view),
@@ -130,7 +145,9 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
         "cancelPendingMove" => Gave::nothing(board.cancel_pending_move()),
 
         "setConfigWarnings" => change(&|state| state.set_config_warnings(with.at(0))),
-        "receiveOpenConfigWarnings" => Gave::nothing(board.receive_open_config_warnings(first, with.at(1))),
+        "receiveOpenConfigWarnings" => {
+            Gave::nothing(board.receive_open_config_warnings(first, with.at(1)))
+        }
         "fetchOpenConfigWarnings" => Gave::later(board.fetch_open_config_warnings(first)),
         "dismissConfigWarnings" => change(&BoardState::dismiss_config_warnings),
         "setPendingConfigChange" => change(&|state| state.pending_config_change = with.at(0)),
@@ -244,7 +261,8 @@ fn a_column_counts_its_own_automations() {
     // The columns of the recording `automation-counts`, which `fixtures/record/board.ts` starts every board
     // with too.
     let scenario: Value = cases("board-scenarios")[2].argument(0);
-    let lanes: Vec<Swimlane> = serde_json::from_value(grow(scenario["board"]["swimlanes"].clone())).unwrap();
+    let lanes: Vec<Swimlane> =
+        serde_json::from_value(grow(scenario["board"]["swimlanes"].clone())).unwrap();
     for case in cases("automation-counts") {
         let state = BoardState {
             automations: serde_json::from_value(grow(case.argument(0))).unwrap(),
@@ -252,8 +270,10 @@ fn a_column_counts_its_own_automations() {
             ..BoardState::default()
         };
         let swimlane_id: String = case.argument(1);
-        case.assert_returns(&select_automation_counts(&state, &swimlane_id, |rows, column| {
-            count(rows, column, case.argument(2), case.argument(3))
-        }));
+        case.assert_returns(&select_automation_counts(
+            &state,
+            &swimlane_id,
+            |rows, column| count(rows, column, case.argument(2), case.argument(3)),
+        ));
     }
 }

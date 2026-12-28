@@ -19,7 +19,8 @@ fn account_cards() {
     check("partition-account-cards", |case| {
         let cards: Vec<AgentAccountsCard> = case.argument(0);
         let (own, more) = partition_account_cards(&cards);
-        [agents(own), agents(more)].map(|names| names.into_iter().map(str::to_owned).collect::<Vec<_>>())
+        [agents(own), agents(more)]
+            .map(|names| names.into_iter().map(str::to_owned).collect::<Vec<_>>())
     });
     check("account-switching-cards", |case| {
         let cards: Vec<AgentAccountsCard> = case.argument(0);

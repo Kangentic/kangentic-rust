@@ -229,7 +229,8 @@ fn assign_effective_times(items: &mut [Item<'_>], has_timestamps: impl Fn(&str) 
             let earliest = times.fold(f64::INFINITY, f64::min);
             let base = if earliest.is_finite() { earliest } else { 0.0 };
             for place in places {
-                items[place].effective_ts = base + items[place].order * NO_TIMESTAMP_MS_PER_POSITION;
+                items[place].effective_ts =
+                    base + items[place].order * NO_TIMESTAMP_MS_PER_POSITION;
             }
         }
     }
@@ -265,7 +266,9 @@ fn collect_items<'a>(input: &PagingInput<'a>) -> Collected<'a> {
             continue;
         }
         let notice = entry.notice();
-        if let Some(notice) = notice.filter(|notice| pageable.contains(notice.conversation_id.as_str())) {
+        if let Some(notice) =
+            notice.filter(|notice| pageable.contains(notice.conversation_id.as_str()))
+        {
             let place = TailNotice {
                 cursor: notice.cursor.clone(),
                 position: notice.position.get(),
@@ -334,7 +337,9 @@ fn collect_items<'a>(input: &PagingInput<'a>) -> Collected<'a> {
     }
     let mut items: Vec<Item<'_>> = chosen.into_values().collect();
     assign_effective_times(&mut items, |key| {
-        extent_by_id.get(key).is_none_or(|extent| extent.has_timestamps)
+        extent_by_id
+            .get(key)
+            .is_none_or(|extent| extent.has_timestamps)
     });
     items.sort_by(|first, second| {
         in_order(first.effective_ts, second.effective_ts)
@@ -368,10 +373,13 @@ fn conversation_anchors<'a>(
     if extent.has_timestamps {
         points.extend(timeline.into_iter().flatten());
     }
-    points.extend(held.filter(|item| item.has_origin).map(|item| TimelineSample {
-        position: item.order,
-        ts: item.effective_ts,
-    }));
+    points.extend(
+        held.filter(|item| item.has_origin)
+            .map(|item| TimelineSample {
+                position: item.order,
+                ts: item.effective_ts,
+            }),
+    );
     points.sort_by(|first, second| {
         in_order(first.position, second.position).then(in_order(first.ts, second.ts))
     });
@@ -427,7 +435,8 @@ impl TranscriptModel {
         for extent in input.conversations {
             let id = &extent.conversation_id;
             total += extent.total_position.get();
-            let anchors = conversation_anchors(extent, collected.items_of(id), input.timelines.get(id));
+            let anchors =
+                conversation_anchors(extent, collected.items_of(id), input.timelines.get(id));
             anchors_by_conversation.insert(id.clone(), anchors);
         }
         Self {
@@ -591,8 +600,9 @@ impl ViewModel {
             return self.transcript.inverse(logical);
         };
         let clamped = logical.max(0.0).min(self.total);
-        let reaches =
-            |stretch: &&RangeStretch| stretch.span > 0.0 && stretch.before + stretch.span >= clamped;
+        let reaches = |stretch: &&RangeStretch| {
+            stretch.span > 0.0 && stretch.before + stretch.span >= clamped
+        };
         let stretch = stretches.iter().find(reaches).or(stretches.last())?;
         let found = self
             .transcript
@@ -616,7 +626,9 @@ fn stretches_of<'a>(
     collected: &'a Collected<'a>,
     extent: &ConversationExtent,
 ) -> Option<Vec<HeldStretch<'a>>> {
-    let notice = collected.notice_by_id.get(extent.conversation_id.as_str())?;
+    let notice = collected
+        .notice_by_id
+        .get(extent.conversation_id.as_str())?;
     let tail_cursor = Some(notice.cursor.as_str()).filter(|cursor| !cursor.is_empty())?;
     let mut blocks: Vec<&HeldBlock> = input
         .blocks
@@ -644,7 +656,10 @@ fn stretches_of<'a>(
             }),
         }
     }
-    let (tail_start, total) = (extent.tail_start_position.get(), extent.total_position.get());
+    let (tail_start, total) = (
+        extent.tail_start_position.get(),
+        extent.total_position.get(),
+    );
     match stretches.last_mut() {
         Some(last) if last.end_position >= tail_start => last.end_position = total,
         _ => stretches.push(HeldStretch {
@@ -804,7 +819,10 @@ pub fn build_paging_window(input: &PagingInput<'_>) -> PagingWindow {
         .copied()
         .unwrap_or(0.0);
     let logical_end = bottom_hole.map_or(view.total, |hole| {
-        view.at(hole.ts_before, Some((&hole.conversation_id, hole.start_position)))
+        view.at(
+            hole.ts_before,
+            Some((&hole.conversation_id, hole.start_position)),
+        )
     });
     PagingWindow {
         entries: Shared::new(entries),
@@ -889,7 +907,9 @@ impl PagingWindow {
                 };
                 let mut ranges = self.time_ranges.iter().flatten();
                 let nearest = ranges.rfind(|range| range_touches_hole(range, hole));
-                let target = nearest.map(|range| range.end).filter(|end| *end < hole.ts_after);
+                let target = nearest
+                    .map(|range| range.end)
+                    .filter(|end| *end < hole.ts_after);
                 Some(self.around_time_or(hole, target, contiguous))
             }
             WindowEdge::Bottom => {
@@ -924,7 +944,9 @@ impl PagingWindow {
         let id = &hole.conversation_id;
         let position = target.map(|target| self.position_of(id, target));
         let inside = position.filter(|position| {
-            *position > hole.start_position && *position < hole.end_position && !self.is_held(id, *position)
+            *position > hole.start_position
+                && *position < hole.end_position
+                && !self.is_held(id, *position)
         });
         inside.map_or(contiguous, |position| around_in(hole, position))
     }
@@ -945,7 +967,11 @@ impl PagingWindow {
 
     /// The page around a position, when it is in no page that is held.
     #[must_use]
-    pub fn request_for_position(&self, conversation_id: &str, position: f64) -> Option<PageRequest> {
+    pub fn request_for_position(
+        &self,
+        conversation_id: &str,
+        position: f64,
+    ) -> Option<PageRequest> {
         let extent = self.extents.get(conversation_id)?;
         if !extent.pageable || self.is_held(conversation_id, position) {
             return None;
@@ -1052,7 +1078,9 @@ pub fn insert_block(
         .cloned()
         .collect();
     next.push(page.clone());
-    while next.len() > 1 && (held_bytes(&next) > limits.bytes || held_entry_count(&next) > limits.entries) {
+    while next.len() > 1
+        && (held_bytes(&next) > limits.bytes || held_entry_count(&next) > limits.entries)
+    {
         let mut farthest: Option<(usize, f64)> = None;
         for (index, block) in next.iter().enumerate() {
             if *block == page {

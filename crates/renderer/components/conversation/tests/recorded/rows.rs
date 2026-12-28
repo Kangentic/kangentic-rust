@@ -40,7 +40,8 @@ fn keeps_the_rows_that_did_not_change() {
                         "signature": row.signature,
                     })
                 });
-                let answer = json!({ "sameList": rows == previous, "rows": shown.collect::<Vec<_>>() });
+                let answer =
+                    json!({ "sameList": rows == previous, "rows": shown.collect::<Vec<_>>() });
                 previous = rows;
                 answer
             })

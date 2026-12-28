@@ -39,7 +39,9 @@ async fn takes_plain_arguments_only() {
     for platform in [Platform::Windows, Platform::Linux] {
         let (cli, runs) = echoing(platform);
         for refused in ["a & b", "x;y", "", "a|b", "$(whoami)", "/etc/x", "/", "a\n"] {
-            let ran = cli.run(CLI, &["agents", "--json", refused], TIMEOUT, None).await;
+            let ran = cli
+                .run(CLI, &["agents", "--json", refused], TIMEOUT, None)
+                .await;
             assert!(matches!(ran, Err(ClaudeCliError::NotPlain)), "{refused:?}");
         }
         assert_eq!(runs.lines(), [""; 0]);
@@ -131,7 +133,9 @@ async fn a_run_that_fails_in_a_distro_keeps_what_it_printed() {
         let (cli, _) = claude_cli(Platform::Windows, Environment::default(), move |_| {
             Answer::ends(failure.clone())
         });
-        let failed = cli.run(DISTRO_CLI, &["auth", "status"], TIMEOUT, None).await;
+        let failed = cli
+            .run(DISTRO_CLI, &["auth", "status"], TIMEOUT, None)
+            .await;
         let failed = failed.unwrap_err();
         assert_eq!(failed.printed(), printed);
         let kind = if killed {
@@ -181,7 +185,10 @@ struct Stopped {
     last_timeout: Duration,
 }
 
-async fn stop_with(conversation: &str, answer: impl Fn(&str) -> Answer + Send + Sync + 'static) -> Stopped {
+async fn stop_with(
+    conversation: &str,
+    answer: impl Fn(&str) -> Answer + Send + Sync + 'static,
+) -> Stopped {
     let warnings = Warnings::listen();
     let (cli, runs) = claude_cli(Platform::Linux, Environment::default(), move |request| {
         answer(&line_of(request))
@@ -269,8 +276,9 @@ async fn stops_nothing_else() {
 /// The listing that Claude Code 2.1.316 printed.
 #[tokio::test(start_paused = true)]
 async fn reads_what_claude_really_prints() {
-    const CAPTURED: &str =
-        include_str!("../../../../../../../../tests/fixtures/claude-background-move/agents-list.json");
+    const CAPTURED: &str = include_str!(
+        "../../../../../../../../tests/fixtures/claude-background-move/agents-list.json"
+    );
     const LIVE: &str = "59769594-7995-49c4-9410-5a1b408802b9";
     for other in [
         "c32d75aa-9c51-4693-85d6-7b36c4a5658a",
@@ -283,7 +291,11 @@ async fn reads_what_claude_really_prints() {
     for entry in &mut after {
         entry.as_object_mut().unwrap().remove("pid");
     }
-    let done = stop_through(LIVE, vec![Answer::prints(CAPTURED), stopped(), listing(&after)]).await;
+    let done = stop_through(
+        LIVE,
+        vec![Answer::prints(CAPTURED), stopped(), listing(&after)],
+    )
+    .await;
     assert!(done.answer);
     assert_eq!(done.lines[1], STOP.replace("8c4cb30b", "59769594"));
 }
@@ -301,7 +313,10 @@ async fn a_run_that_fails_counts_by_whether_a_stop_ran() {
         let done = stop_through(MOVED, vec![listing]).await;
         assert!(!done.answer);
         assert_eq!(done.warnings.len(), 1);
-        assert!(done.warnings[0].starts_with("[claude] could not stop a background session for 8c4cb30b: "));
+        assert!(
+            done.warnings[0]
+                .starts_with("[claude] could not stop a background session for 8c4cb30b: ")
+        );
         assert!(!done.warnings[0].contains("more"));
     }
     for listing in bad() {
@@ -312,7 +327,10 @@ async fn a_run_that_fails_counts_by_whether_a_stop_ran() {
     }
     let done = stop_through(MOVED, vec![alive(), Answer::fails("no")]).await;
     assert!(!done.answer);
-    let two = listing(&[session("aaaa1111", MOVED, true), session("bbbb2222", MOVED, true)]);
+    let two = listing(&[
+        session("aaaa1111", MOVED, true),
+        session("bbbb2222", MOVED, true),
+    ]);
     let done = stop_through(MOVED, vec![two, stopped(), Answer::fails("no")]).await;
     assert!(done.answer);
 }
@@ -329,8 +347,7 @@ async fn asks_again_until_the_session_is_gone() {
 
 #[tokio::test(start_paused = true)]
 async fn gives_a_stop_ten_seconds_in_all() {
-    let no_end =
-        "[claude] no listing showed the background session for 8c4cb30b gone within the stop's 10000 ms";
+    let no_end = "[claude] no listing showed the background session for 8c4cb30b gone within the stop's 10000 ms";
     let done = stop_with(MOVED, |line| if line == STOP { stopped() } else { alive() }).await;
     assert!(done.answer);
     assert_eq!(done.took, Duration::from_secs(10));
@@ -359,6 +376,9 @@ async fn looks_in_the_home_of_the_account() {
     };
     assert!(stop.stop(&cli).await);
     for run in runs.all() {
-        assert_eq!(run.options.env.unwrap()["CLAUDE_CONFIG_DIR"], "/accounts/two");
+        assert_eq!(
+            run.options.env.unwrap()["CLAUDE_CONFIG_DIR"],
+            "/accounts/two"
+        );
     }
 }

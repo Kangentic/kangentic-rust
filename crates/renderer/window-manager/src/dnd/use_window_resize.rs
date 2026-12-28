@@ -296,7 +296,11 @@ impl WindowResizeHandlers {
     }
 }
 
-pub fn use_window_resize(window_id: &str, frame: &ElementRef, overlay: &ElementRef) -> WindowResizeHandlers {
+pub fn use_window_resize(
+    window_id: &str,
+    frame: &ElementRef,
+    overlay: &ElementRef,
+) -> WindowResizeHandlers {
     let app = use_windows_app();
     let layer = use_window_manager();
     let handlers = use_hook(|| {

@@ -92,7 +92,8 @@ pub fn split_markdown_frontmatter(text: &str) -> (&str, Option<String>) {
     // A key, an item of a list, a line that goes on, or a comment.
     static YAML_LINE: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"^(?:[A-Za-z_][\w-]*:(?:\s|$)|-(?:\s|$)|\s+\S|\s*#)", ""));
-    static YAML_KEY: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^[A-Za-z_][\w-]*:(?:\s|$)", ""));
+    static YAML_KEY: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^[A-Za-z_][\w-]*:(?:\s|$)", ""));
     let Some(found) = FRONTMATTER.captures(text) else {
         return (text, None);
     };
@@ -140,7 +141,10 @@ fn frontmatter_description(block: &str) -> Option<String> {
         first_paragraph
     } else if let Some(text) = quoted('"') {
         ESCAPED.replace_all_with(text, |found| {
-            found.get(1).map_or("", |escaped| escaped.as_str()).to_owned()
+            found
+                .get(1)
+                .map_or("", |escaped| escaped.as_str())
+                .to_owned()
         })
     } else if let Some(text) = quoted('\'') {
         text.replace("''", "'")

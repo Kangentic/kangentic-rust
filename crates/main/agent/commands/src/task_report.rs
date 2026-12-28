@@ -1,6 +1,8 @@
 //! What a task's report says, short enough to send: `task-report-commands.ts`.
 
-use kangentic_shared_types::{GitTaskChangesFile, GitTaskChangesResult, TaskReport, TaskReportRouteColumn};
+use kangentic_shared_types::{
+    GitTaskChangesFile, GitTaskChangesResult, TaskReport, TaskReportRouteColumn,
+};
 use serde_json::{Map, Value, json};
 
 use crate::app::TaskReportOptions;
@@ -57,7 +59,12 @@ fn all_changes(changes: &GitTaskChangesResult) -> Value {
             "filesChanged": totals.files_changed,
         })
     });
-    let files: Vec<Value> = changes.files.iter().take(MAX_FILES).map(changed_file).collect();
+    let files: Vec<Value> = changes
+        .files
+        .iter()
+        .take(MAX_FILES)
+        .map(changed_file)
+        .collect();
     json!({
         "files": files,
         "fileCount": changes.files.len(),
@@ -82,7 +89,10 @@ pub fn to_task_report_wire(
         commit.collect::<Vec<Value>>()
     });
     let route: Vec<Value> = report.route.iter().map(route_column).collect();
-    let commit_count = report.knowledge.as_ref().map(|knowledge| knowledge.commit_count);
+    let commit_count = report
+        .knowledge
+        .as_ref()
+        .map(|knowledge| knowledge.commit_count);
     [
         ("taskId", json!(task_id)),
         ("startedAt", json!(report.started_at)),
@@ -100,7 +110,10 @@ pub fn to_task_report_wire(
 }
 
 /// `get_task_report`
-pub(crate) async fn get_task_report(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn get_task_report(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let task_id = params
         .given("taskId")
         .filter(|id| id.is_number() || id.is_string());
@@ -125,7 +138,8 @@ pub(crate) async fn get_task_report(params: Params<'_>, context: &CommandContext
             error.to_string()
         })
     };
-    let (report, changes) = futures_util::future::join(reports.read(&task.id, options), changes).await;
+    let (report, changes) =
+        futures_util::future::join(reports.read(&task.id, options), changes).await;
     let report = report?;
     let changes = changes.as_ref().map_err(String::as_str);
     let mut data = to_task_report_wire(&task.id, &report, changes);
@@ -139,6 +153,9 @@ pub(crate) async fn get_task_report(params: Params<'_>, context: &CommandContext
     data.insert("activity".to_owned(), json!(activity));
     data.insert("agents".to_owned(), json!(report.agents));
     data.insert("agentsTotal".to_owned(), json!(report.totals.agents));
-    data.insert("agentTokenSource".to_owned(), json!(report.agent_token_source));
+    data.insert(
+        "agentTokenSource".to_owned(),
+        json!(report.agent_token_source),
+    );
     Ok(CommandResponse::data(Value::Object(data)))
 }

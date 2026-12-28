@@ -10,8 +10,8 @@ use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
 use super::*;
 use crate::page_logged::PageLogged;
 use crate::window_messages::{
-    BrowserProcess, ProcessGone, SecondStart, Standing, SystemEvent, SystemTold, WindowAct, WindowAnswer,
-    WindowAsks, WindowCall, WindowStands,
+    BrowserProcess, ProcessGone, SecondStart, Standing, SystemEvent, SystemTold, WindowAct,
+    WindowAnswer, WindowAsks, WindowCall, WindowStands,
 };
 
 fn saved(desktop: &Desktop, name: &str) -> Value {
@@ -27,10 +27,19 @@ async fn the_program_saves_what_needs_a_restart_and_writes_down_its_run() {
     // Without an update there is nothing to do, and no page hears an error.
     for reason in ["manual", "network"] {
         let asked = json!({ "reason": reason });
-        desktop.send::<updater::CheckForUpdate>(asked).await.unwrap();
+        desktop
+            .send::<updater::CheckForUpdate>(asked)
+            .await
+            .unwrap();
     }
-    desktop.send::<updater::InstallUpdate>(json!({})).await.unwrap();
-    desktop.send::<updater::CancelInstall>(json!({})).await.unwrap();
+    desktop
+        .send::<updater::InstallUpdate>(json!({}))
+        .await
+        .unwrap();
+    desktop
+        .send::<updater::CancelInstall>(json!({}))
+        .await
+        .unwrap();
     let news = desktop
         .send::<announcements::GetHistory>(json!({}))
         .await
@@ -57,7 +66,10 @@ async fn the_program_saves_what_needs_a_restart_and_writes_down_its_run() {
     assert_eq!(settings["graphicsAccelerationOffBy"], "user");
     assert_eq!(settings["displayLanguage"], "de");
     // A first start has no news of its own version.
-    assert_eq!(settings["lastWhatsNewShownVersion"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        settings["lastWhatsNewShownVersion"],
+        env!("CARGO_PKG_VERSION")
+    );
 
     assert_eq!(saved(&desktop, "analytics-run.json")["exit"], Value::Null);
     desktop.desk.finish().await;
@@ -84,10 +96,19 @@ async fn a_second_start_shows_the_window_that_is_open() {
         minimized: true,
         ..Standing::default()
     };
-    window.request(&WindowStands { page: None, now }).await.unwrap();
+    window
+        .request(&WindowStands { page: None, now })
+        .await
+        .unwrap();
     window.request(&BoardCanBeUsed {}).await.unwrap();
     // It is answered once the start is over.
-    assert!(window.request(&crash_notice::Take {}).await.unwrap().is_none());
+    assert!(
+        window
+            .request(&crash_notice::Take {})
+            .await
+            .unwrap()
+            .is_none()
+    );
     let is_shown = async {
         // The desk hears of the window a moment after its program said so.
         while !other.request(&SecondStart {}).await.unwrap() {
@@ -147,7 +168,13 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
     window.request(&WindowStands { page, now }).await.unwrap();
     window.request(&BoardCanBeUsed {}).await.unwrap();
     // It is answered once the start is over.
-    assert!(window.request(&crash_notice::Take {}).await.unwrap().is_none());
+    assert!(
+        window
+            .request(&crash_notice::Take {})
+            .await
+            .unwrap()
+            .is_none()
+    );
 
     let gone = |what, reason: &str| ProcessGone {
         page: None,
@@ -162,7 +189,10 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
         .unwrap();
     // The files are named by the millisecond.
     tokio::time::sleep(Duration::from_millis(5)).await;
-    window.request(&gone(BrowserProcess::Page, "oom")).await.unwrap();
+    window
+        .request(&gone(BrowserProcess::Page, "oom"))
+        .await
+        .unwrap();
     let reloads = async {
         loop {
             let Update::Change { change, .. } = asks.next().await.unwrap() else {
@@ -184,7 +214,13 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
         .await
         .unwrap();
     // The original tells the person that a report was sent, and the port sends none.
-    assert!(window.request(&crash_notice::Take {}).await.unwrap().is_none());
+    assert!(
+        window
+            .request(&crash_notice::Take {})
+            .await
+            .unwrap()
+            .is_none()
+    );
 
     let record = json!({
         "ts": "2026-01-02T03:04:05.678Z", "kind": CrashRecordKind::RendererWindowError, "source": "renderer",
@@ -197,8 +233,13 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
         let (level, text) = (level.to_owned(), format!("an {level} of the page"));
         window.request(&PageLogged { level, text }).await.unwrap();
     }
-    let current = window.request(&project_messages::GetCurrent {}).await.unwrap();
-    let logs = Path::new(&current.unwrap().path).join(".kangentic").join("logs");
+    let current = window
+        .request(&project_messages::GetCurrent {})
+        .await
+        .unwrap();
+    let logs = Path::new(&current.unwrap().path)
+        .join(".kangentic")
+        .join("logs");
     let expected = [
         ("gpu-process-gone", "GPU process gone: crashed"),
         ("render-process-gone", "Render process gone: oom"),
@@ -234,7 +275,13 @@ async fn a_window_passes_on_what_the_system_tells() {
     window.request(&WindowStands { page, now }).await.unwrap();
     window.request(&BoardCanBeUsed {}).await.unwrap();
     // It is answered once the start is over.
-    assert!(window.request(&crash_notice::Take {}).await.unwrap().is_none());
+    assert!(
+        window
+            .request(&crash_notice::Take {})
+            .await
+            .unwrap()
+            .is_none()
+    );
 
     let run = || -> Value {
         let text = std::fs::read(guard.data_dir().join("analytics-run.json")).unwrap();
@@ -268,5 +315,8 @@ async fn a_window_passes_on_what_the_system_tells() {
     ended.expect("the core ends by itself").unwrap().unwrap();
     let ended = run();
     let by = if cfg!(windows) { "user" } else { "os" };
-    assert_eq!((&ended["exit"], &ended["quitBy"]), (&json!("clean"), &json!(by)));
+    assert_eq!(
+        (&ended["exit"], &ended["quitBy"]),
+        (&json!("clean"), &json!(by))
+    );
 }

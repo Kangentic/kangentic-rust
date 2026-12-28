@@ -25,7 +25,10 @@ pub fn is_answer_caller(caller_session_id: Option<&str>) -> bool {
 }
 
 #[must_use]
-pub fn append_workflow_agent_caller(project_url: Option<&str>, workflow_id: &str) -> Option<String> {
+pub fn append_workflow_agent_caller(
+    project_url: Option<&str>,
+    workflow_id: &str,
+) -> Option<String> {
     let project_url = project_url.filter(|url| !url.is_empty())?;
     Some(format!(
         "{project_url}/{WORKFLOW_AGENT_CALLER_PREFIX}{workflow_id}"
@@ -46,8 +49,12 @@ pub fn url_names_task_session_caller(mcp_server_url: Option<&str>) -> bool {
     let Some(address) = mcp_server_url.and_then(|address| Url::parse(address).ok()) else {
         return false;
     };
-    let mut segments = address.path().split('/').filter(|segment| !segment.is_empty());
-    let (Some("mcp"), Some(_), Some(caller)) = (segments.next(), segments.next(), segments.next()) else {
+    let mut segments = address
+        .path()
+        .split('/')
+        .filter(|segment| !segment.is_empty());
+    let (Some("mcp"), Some(_), Some(caller)) = (segments.next(), segments.next(), segments.next())
+    else {
         return false;
     };
     !is_answer_caller(Some(caller)) && workflow_id_of_caller(Some(caller)).is_none()

@@ -9,8 +9,8 @@ use js_sys::{Object, Promise, Reflect};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation};
 use kangentic_ui_common::outside::{
-    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, Outside, SuggestionMenuOptions,
-    SuggestionMenuState, use_outside_provider,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, Outside,
+    SuggestionMenuOptions, SuggestionMenuState, use_outside_provider,
 };
 use kangentic_ui_common::page;
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
@@ -88,7 +88,8 @@ static TURN: GlobalSignal<usize> = Signal::global(|| 0);
 async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
@@ -258,11 +259,18 @@ impl Outside for Around {
         HooksWindow::current_project_id(&*self.app.dialogs.window)
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        _: &CaughtError,
+    ) {
         // The app sends one of a kind in a run.
         if self.reported.borrow_mut().insert((area, operation)) {
             let asked = &self.app.dialogs.window.asked;
-            asked.borrow_mut().push(("report", json!([area, operation])));
+            asked
+                .borrow_mut()
+                .push(("report", json!([area, operation])));
         }
     }
 
@@ -313,7 +321,10 @@ fn OneWalk(shown: Shown) -> Element {
     provide_drag_help(help);
     let window = app.dialogs.window.clone();
     let tell = use_callback(move |(name, value): (&'static str, Value)| {
-        window.asked.borrow_mut().push(("told", json!([name, value])));
+        window
+            .asked
+            .borrow_mut()
+            .push(("told", json!([name, value])));
     });
     rsx! {
         Draw { name: walk.draw, props: Rc::new(walk.props), tell }

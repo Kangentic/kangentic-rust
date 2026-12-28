@@ -6,7 +6,9 @@ use kangentic_shared_content::artifacts::local_artifacts::never_copied;
 use kangentic_shared_content::artifacts::viewer_protocol::{
     MOUSE_BACK_BUTTON, MOUSE_FORWARD_BUTTON, ViewerViewState,
 };
-use kangentic_shared_types::{ArtifactsPlace, ConfigPatch, LocalArtifact, OrUnknown, SessionStatus, Task};
+use kangentic_shared_types::{
+    ArtifactsPlace, ConfigPatch, LocalArtifact, OrUnknown, SessionStatus, Task,
+};
 use kangentic_ui_common::page::{self, WebEvent, use_element_ref};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores::local_artifacts::{artifact_link_copy_key, local_artifacts_key};
@@ -67,8 +69,12 @@ fn use_building_end(project_id: &str, task_id: &str) -> Option<Building> {
             return false;
         };
         let session = state.sessions.iter().find(|entry| entry.id == *session_id);
-        session
-            .is_none_or(|session| matches!(session.status, SessionStatus::Exited | SessionStatus::Suspended))
+        session.is_none_or(|session| {
+            matches!(
+                session.status,
+                SessionStatus::Exited | SessionStatus::Suspended
+            )
+        })
     });
     let of = (
         building.clone(),
@@ -140,8 +146,9 @@ pub fn ArtifactsView(
     });
 
     let artifacts = entry.as_ref().and_then(|entry| entry.artifacts.clone());
-    let is_selected =
-        |artifact: &&LocalArtifact| Some(&artifact.id) == selected_id.as_ref() && !never_copied(artifact);
+    let is_selected = |artifact: &&LocalArtifact| {
+        Some(&artifact.id) == selected_id.as_ref() && !never_copied(artifact)
+    };
     let selected = artifacts
         .as_ref()
         .and_then(|artifacts| artifacts.iter().find(is_selected))
@@ -150,7 +157,10 @@ pub fn ArtifactsView(
         .as_ref()
         .map(|url| artifact_link_copy_key(&project_id, &task.id, url));
     let link_copy = use_store(app.local_artifacts.store(), move |state| {
-        state.link_copies.get(copy_key.as_ref()?).map(LinkCopy::from)
+        state
+            .link_copies
+            .get(copy_key.as_ref()?)
+            .map(LinkCopy::from)
     });
     let copied_id = match &link_copy {
         Some(LinkCopy::Saved { artifact_id }) => Some(artifact_id.clone()),
@@ -162,18 +172,24 @@ pub fn ArtifactsView(
     };
     let copied_is_listed = copied_id.as_ref().is_some_and(is_listed);
     let link_is_over = link_url.is_some()
-        && (matches!(link_copy, None | Some(LinkCopy::Unopened { shows_live: false }))
-            || (copied_id.is_some() && artifacts.is_some() && !copied_is_listed));
-    use_effect_after_children((copied_id, copied_is_listed, link_is_over, task.id.clone()), {
-        let app = app.clone();
-        move |(copied_id, copied_is_listed, link_is_over, task_id)| match copied_id {
-            Some(copied_id) if *copied_is_listed => select.call(Some(copied_id.clone())),
-            _ if *link_is_over => {
-                app.sessions.set(|state| state.set_artifacts_link(task_id, None));
+        && (matches!(
+            link_copy,
+            None | Some(LinkCopy::Unopened { shows_live: false })
+        ) || (copied_id.is_some() && artifacts.is_some() && !copied_is_listed));
+    use_effect_after_children(
+        (copied_id, copied_is_listed, link_is_over, task.id.clone()),
+        {
+            let app = app.clone();
+            move |(copied_id, copied_is_listed, link_is_over, task_id)| match copied_id {
+                Some(copied_id) if *copied_is_listed => select.call(Some(copied_id.clone())),
+                _ if *link_is_over => {
+                    app.sessions
+                        .set(|state| state.set_artifacts_link(task_id, None));
+                }
+                _ => {}
             }
-            _ => {}
-        }
-    });
+        },
+    );
     let opening_link = link_url.zip(link_copy).filter(|_| !link_is_over);
     let warmed = (
         showing && selected.is_some(),
@@ -201,8 +217,9 @@ pub fn ArtifactsView(
             }));
         }
     });
-    let selection_is_gone =
-        artifacts.is_some() && selected_id.as_ref().is_some_and(|id| !id.is_empty()) && selected.is_none();
+    let selection_is_gone = artifacts.is_some()
+        && selected_id.as_ref().is_some_and(|id| !id.is_empty())
+        && selected.is_none();
     use_effect_after_children(selection_is_gone, move |is_gone| {
         if *is_gone {
             select.call(None);
@@ -274,7 +291,11 @@ pub fn ArtifactsView(
     let motion_class = motion.map_or("", ArtifactsViewMotion::class);
     let task_id = task.id.clone();
     let shown = if let Some((url, copy)) = opening_link {
-        let name = link_name(&url, &task.artifacts, artifacts.as_deref().unwrap_or_default());
+        let name = link_name(
+            &url,
+            &task.artifacts,
+            artifacts.as_deref().unwrap_or_default(),
+        );
         rsx! {
             for url in [url] {
                 LinkOpeningView {

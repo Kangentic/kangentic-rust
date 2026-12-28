@@ -85,7 +85,11 @@ impl<Calls: LibProc> DarwinKernel for LibProcKernel<Calls> {
         // The long form is refused for another user's process.
         match self.record(pid, PROC_PIDTBSDINFO, BSD_INFO_BYTES) {
             Some(record) => parse_bsd_info(&record),
-            None => parse_short_bsd_info(&self.record(pid, PROC_PIDT_SHORTBSDINFO, SHORT_BSD_INFO_BYTES)?),
+            None => parse_short_bsd_info(&self.record(
+                pid,
+                PROC_PIDT_SHORTBSDINFO,
+                SHORT_BSD_INFO_BYTES,
+            )?),
         }
     }
 
@@ -94,7 +98,10 @@ impl<Calls: LibProc> DarwinKernel for LibProcKernel<Calls> {
     }
 
     fn arguments_record(&self, pid: u32) -> Option<Vec<u8>> {
-        let mut buffer = self.arguments.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut buffer = self
+            .arguments
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         buffer.resize(ARGUMENTS_BYTES, 0);
         let length = self.calls.arguments(pid, &mut buffer)?;
         Some(buffer[..length.min(ARGUMENTS_BYTES)].to_vec())
@@ -117,7 +124,9 @@ impl<Calls: LibProc> DarwinKernel for LibProcKernel<Calls> {
                 return None;
             }
             let number = u32_at(file, 0)?.cast_signed();
-            let size = self.calls.file_info(pid, number, PROC_PIDFDSOCKETINFO, &mut info);
+            let size = self
+                .calls
+                .file_info(pid, number, PROC_PIDFDSOCKETINFO, &mut info);
             parse_socket_info(info.get(..usize::try_from(size).ok()?)?, pid)
         });
         Some(sockets.collect())

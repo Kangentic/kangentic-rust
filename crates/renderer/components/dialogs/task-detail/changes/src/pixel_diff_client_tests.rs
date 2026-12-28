@@ -35,13 +35,17 @@ fn app() -> ChangesApp {
 }
 
 fn side(data_url: &str) -> DecodedSide {
-    let side = json!({ "kind": "image", "dataUrl": data_url, "size": 4, "width": 64, "height": 64 });
+    let side =
+        json!({ "kind": "image", "dataUrl": data_url, "size": 4, "width": 64, "height": 64 });
     let side: Shared<DiffImageSide> = Shared::new(serde_json::from_value(side).unwrap());
     DecodedSide::of(Some(&side)).unwrap()
 }
 
 fn pair(name: &str) -> Sides {
-    (side(&format!("{name} before")), side(&format!("{name} after")))
+    (
+        side(&format!("{name} before")),
+        side(&format!("{name} after")),
+    )
 }
 
 fn outcome(mask: &str) -> PixelDiffOutcome {

@@ -214,7 +214,10 @@ mod tests {
         assert_eq!((would.things, would.bytes), (4, 20));
         assert!(gone.iter().all(|file| file.exists()), "it only looked");
         set_previews_aside(port.path(), &nobody, SystemTime::now());
-        assert!(gone.iter().all(|file| file.exists()), "all of it is too young");
+        assert!(
+            gone.iter().all(|file| file.exists()),
+            "all of it is too young"
+        );
         set_previews_aside(port.path(), &nobody, later());
         assert_eq!(in_data_folders(port.path(), &nobody, later(), true), would);
         assert!(gone.iter().all(|file| !file.exists()));
@@ -226,7 +229,11 @@ mod tests {
     fn nothing_goes_from_under_a_program_that_runs() {
         let port = tempfile::tempdir().unwrap();
         let write_copy = |data: &str, folder: &str| {
-            let file = port.path().join(data).join(folder).join("kangentic-app-1-2.exe");
+            let file = port
+                .path()
+                .join(data)
+                .join(folder)
+                .join("kangentic-app-1-2.exe");
             write(&file);
             file
         };
@@ -255,8 +262,16 @@ mod tests {
                 .join("kangentic-app-1-2")
         };
         let (own, other) = (copy("drive-windows-x1"), copy("somebody-elses"));
-        let database = temp.path().join("drive-windows-x1").join("data").join("index.db");
-        let program = temp.path().join("compare-outside-x1").join("alone").join(PROGRAM);
+        let database = temp
+            .path()
+            .join("drive-windows-x1")
+            .join("data")
+            .join("index.db");
+        let program = temp
+            .path()
+            .join("compare-outside-x1")
+            .join("alone")
+            .join(PROGRAM);
         [&own, &other, &database, &program]
             .into_iter()
             .for_each(|file| write(file));

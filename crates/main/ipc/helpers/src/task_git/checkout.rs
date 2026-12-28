@@ -45,7 +45,8 @@ impl TaskGit {
         let Some(project_path) = filled(project_path) else {
             return Ok(());
         };
-        if filled(task.worktree_path.as_deref()).is_some() || !self.worktrees.is_git_repo(project_path).await
+        if filled(task.worktree_path.as_deref()).is_some()
+            || !self.worktrees.is_git_repo(project_path).await
         {
             return Ok(());
         }
@@ -103,7 +104,10 @@ impl Checkout<'_> {
             probe_generation: None,
         };
         let signal = self.options.signal.as_ref();
-        self.git.fetch(self.project_path, fetch, signal).await.start_point
+        self.git
+            .fetch(self.project_path, fetch, signal)
+            .await
+            .start_point
     }
 
     /// Fetches the branch while no other agent works here, and looks again before anything is switched.
@@ -123,7 +127,9 @@ impl Checkout<'_> {
 
     async fn resolves(&self, reference: &str) -> bool {
         let worktrees = &self.git.worktrees;
-        worktrees.ref_resolves_locally(self.project_path, reference).await
+        worktrees
+            .ref_resolves_locally(self.project_path, reference)
+            .await
     }
 
     async fn switch_to(&self, branch: &str) -> Result<(), WorktreeError> {
@@ -162,7 +168,10 @@ impl Checkout<'_> {
     async fn start_point(&self, branch: &str, fetched_branch: &str) -> String {
         let (git, project_path) = (self.git, self.project_path);
         let base_branch = git.effective_base_branch(self.task, project_path);
-        let base_ref = git.worktrees.classify_base_ref(project_path, &base_branch).await;
+        let base_ref = git
+            .worktrees
+            .classify_base_ref(project_path, &base_branch)
+            .await;
         if let Some(start_point) = base_ref.fixed_start_point() {
             return start_point.to_owned();
         }
@@ -176,9 +185,9 @@ impl Checkout<'_> {
             _ => None,
         };
         if fetched_base == format!("origin/{base_branch}") && self.resolves(&fetched_base).await {
-            let preferred = git
-                .worktrees
-                .preferred_start_point(project_path, &base_branch, local_sha);
+            let preferred =
+                git.worktrees
+                    .preferred_start_point(project_path, &base_branch, local_sha);
             return preferred.await.unwrap_or(fetched_base);
         }
         if filled(local_sha.as_deref()).is_some() {
@@ -190,7 +199,9 @@ impl Checkout<'_> {
 
     async fn base_branch(&self, base_branch: &str) -> Result<(), WorktreeError> {
         let worktrees = &self.git.worktrees;
-        let base_ref = worktrees.classify_base_ref(self.project_path, base_branch).await;
+        let base_ref = worktrees
+            .classify_base_ref(self.project_path, base_branch)
+            .await;
         let fixed = match base_ref {
             BaseRef::Tag { .. } => Some("tag"),
             BaseRef::Commit { .. } => Some("commit"),

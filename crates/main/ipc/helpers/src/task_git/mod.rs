@@ -116,8 +116,10 @@ impl TaskGit {
     /// `resolveEffectiveBaseBranch`
     #[must_use]
     pub fn effective_base_branch(&self, task: &Task, project_path: &str) -> String {
-        filled(task.base_branch.as_deref())
-            .map_or_else(|| self.settings.default_base_branch(project_path), str::to_owned)
+        filled(task.base_branch.as_deref()).map_or_else(
+            || self.settings.default_base_branch(project_path),
+            str::to_owned,
+        )
     }
 
     /// `makeBaseFetchOutcomeHandler`: says that the base could not be fetched.

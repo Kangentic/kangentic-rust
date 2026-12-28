@@ -8,8 +8,8 @@ use kangentic_diagnostics::crash_capture::PICTURE_THREAD_NAME;
 use tokio::sync::{Mutex, oneshot};
 
 use super::decode::{
-    BitmapShape, DecodedPicture, HeifDecoder, PictureError, PictureLimits, Stop, bitmap_picture, encode_png,
-    picture_to_png,
+    BitmapShape, DecodedPicture, HeifDecoder, PictureError, PictureLimits, Stop, bitmap_picture,
+    encode_png, picture_to_png,
 };
 
 /// How long an HEIC can take.
@@ -38,7 +38,12 @@ pub struct PictureWorker {
 impl PictureWork for PictureWorker {
     fn run(&self, job: PictureJob, stop: &Stop) -> Result<DecodedPicture, PictureError> {
         let Some(shape) = job.bitmap else {
-            return picture_to_png(self.decoder.as_ref(), &job.bytes, PictureLimits::default(), stop);
+            return picture_to_png(
+                self.decoder.as_ref(),
+                &job.bytes,
+                PictureLimits::default(),
+                stop,
+            );
         };
         Ok(DecodedPicture {
             png: encode_png(&bitmap_picture(job.bytes, shape)?)?,
@@ -147,7 +152,11 @@ pub struct PictureThreads {
 impl PictureThreads {
     /// [`PICTURE_THREAD_TIMEOUT`] and [`ENCODE_TIMEOUT`] in the app.
     #[must_use]
-    pub fn new(work: Arc<dyn PictureWork>, decode_timeout: Duration, encode_timeout: Duration) -> Self {
+    pub fn new(
+        work: Arc<dyn PictureWork>,
+        decode_timeout: Duration,
+        encode_timeout: Duration,
+    ) -> Self {
         Self {
             work,
             decodes: Line::new(decode_timeout),
@@ -157,12 +166,19 @@ impl PictureThreads {
 
     /// `decodePictureInThread(bytes)`: a PNG of an HEIC file.
     pub async fn decode(&self, bytes: Vec<u8>) -> Result<DecodedPicture, PictureThreadError> {
-        let job = PictureJob { bytes, bitmap: None };
+        let job = PictureJob {
+            bytes,
+            bitmap: None,
+        };
         self.decodes.run(&self.work, job).await
     }
 
     /// `encodeBitmapInThread(bitmap, shape)`: a PNG of a bitmap of the window.
-    pub async fn encode(&self, bitmap: Vec<u8>, shape: BitmapShape) -> Result<Vec<u8>, PictureThreadError> {
+    pub async fn encode(
+        &self,
+        bitmap: Vec<u8>,
+        shape: BitmapShape,
+    ) -> Result<Vec<u8>, PictureThreadError> {
         let job = PictureJob {
             bytes: bitmap,
             bitmap: Some(shape),

@@ -118,7 +118,11 @@ impl Timers {
     }
 
     /// `setTimeout`, for a callback that has to know which timer it is.
-    pub fn after_with_id(&self, delay: Duration, callback: impl FnOnce(TimerId) + 'static) -> TimerId {
+    pub fn after_with_id(
+        &self,
+        delay: Duration,
+        callback: impl FnOnce(TimerId) + 'static,
+    ) -> TimerId {
         self.set(delay, Task::Once(Box::new(callback)))
     }
 

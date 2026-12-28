@@ -42,7 +42,12 @@ struct SessionStarts<'a> {
 }
 
 impl<'a> SessionStarts<'a> {
-    fn of(agent: &'a dyn Agent, disk: &'a SessionDisk, project_path: &'a str, record_id: &'a str) -> Self {
+    fn of(
+        agent: &'a dyn Agent,
+        disk: &'a SessionDisk,
+        project_path: &'a str,
+        record_id: &'a str,
+    ) -> Self {
         Self {
             agent,
             disk,
@@ -63,14 +68,17 @@ impl<'a> SessionStarts<'a> {
         let paths = self.disk.output_paths(self.project_path, self.record_id);
         let events = self.disk.read_text(paths.events_output_path).await;
         let events = events.unwrap_or_default();
-        let parse = |line| session_start_of_line(line, |context| status_file.parse_session_start(context));
+        let parse =
+            |line| session_start_of_line(line, |context| status_file.parse_session_start(context));
         events.split(LINE_ENDS).filter_map(parse).collect()
     }
 }
 
 /// The status file of an agent whose session starts can be read.
 fn session_starts_of(agent: &dyn Agent) -> Option<&dyn StatusFile> {
-    agent.status_file().filter(|file| file.reads_session_starts())
+    agent
+        .status_file()
+        .filter(|file| file.reads_session_starts())
 }
 
 /// The background session that holds a record's conversation now, by its conversation's id.
@@ -94,13 +102,17 @@ async fn held_in_background(
     starts: &SessionStarts<'_>,
 ) -> Result<Option<String>, Caught> {
     let agent = conversation.agent;
-    let Some(status_file) = session_starts_of(agent).filter(|_| agent.stops_background_sessions()) else {
+    let Some(status_file) = session_starts_of(agent).filter(|_| agent.stops_background_sessions())
+    else {
         return Ok(None);
     };
     let mut background_ids: Vec<&str> = Vec::new();
     for start in starts.get().await {
         let id = start.agent_session_id.as_str();
-        if start.in_background_session && is_plausible_agent_session_id(id) && !background_ids.contains(&id) {
+        if start.in_background_session
+            && is_plausible_agent_session_id(id)
+            && !background_ids.contains(&id)
+        {
             background_ids.push(id);
         }
     }
@@ -130,7 +142,8 @@ async fn held_in_background(
 
 /// `stopBackgroundSessionOnAccount(adapter, { agentSessionId, cliPath })`: ends the background session of a
 /// conversation, on the account it ran on. Answers whether one was stopped.
-pub type StopBackgroundSession = dyn Fn(&str, &str) -> LocalBoxFuture<'static, Result<bool, Caught>>;
+pub type StopBackgroundSession =
+    dyn Fn(&str, &str) -> LocalBoxFuture<'static, Result<bool, Caught>>;
 
 /// A resume that is about to start.
 #[derive(Clone, Copy)]
@@ -216,7 +229,8 @@ async fn reported_id(
     };
     if status_file.reads_session_starts() {
         let mut starts = starts.get().await.iter();
-        let moved = starts.find(|start| start.moves_conversation && start.agent_session_id == reported);
+        let moved =
+            starts.find(|start| start.moves_conversation && start.agent_session_id == reported);
         let Some(moved) = moved else {
             tracing::info!(
                 "[SESSION_LIFECYCLE] Resume-time reconcile: record {}'s status file last reported {}, but no SessionStart moved the conversation there. Keeping the stored id.",
@@ -294,7 +308,8 @@ async fn settled_target(
     }
     let mut resumable = background_id.clone();
     if let Some(cwd) = given(target.cwd)
-        && let Some(resolving) = agent.resolve_resumable_session_id(&background_id, cwd, target.place)
+        && let Some(resolving) =
+            agent.resolve_resumable_session_id(&background_id, cwd, target.place)
     {
         let resolved = resolving.await?;
         if resolved != background_id && is_plausible_agent_session_id(&resolved) {

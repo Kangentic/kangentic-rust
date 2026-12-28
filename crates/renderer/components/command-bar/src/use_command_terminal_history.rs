@@ -61,12 +61,16 @@ pub fn use_command_terminal_history(project_id: Option<&str>) -> CommandTerminal
                             return;
                         }
                         loaded.set(|Whole(loaded)| {
-                            let before = loaded.take().filter(|before| before.project_id == project_id);
+                            let before = loaded
+                                .take()
+                                .filter(|before| before.project_id == project_id);
                             let mut hidden = before.map(|before| before.hidden).unwrap_or_default();
                             hidden.retain(|_, hidden_at| *hidden_at >= read);
                             *loaded = Some(LoadedHistory {
                                 project_id,
-                                entries: Shared::new(entries.into_iter().map(Shared::new).collect()),
+                                entries: Shared::new(
+                                    entries.into_iter().map(Shared::new).collect(),
+                                ),
                                 hidden,
                             });
                         });

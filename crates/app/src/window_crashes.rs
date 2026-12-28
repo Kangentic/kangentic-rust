@@ -91,7 +91,11 @@ pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> t
 
 /// `on_web_content_process_terminate` of the whole app tells it there.
 #[cfg(target_os = "macos")]
-pub fn watch(_window: &WebviewWindow, _page: Option<u32>, _pages: &Arc<Pages>) -> tauri::Result<()> {
+pub fn watch(
+    _window: &WebviewWindow,
+    _page: Option<u32>,
+    _pages: &Arc<Pages>,
+) -> tauri::Result<()> {
     Ok(())
 }
 
@@ -144,7 +148,11 @@ mod on_windows {
             Ok(())
         }));
         // SAFETY: this is the web view's thread, and WebView2 keeps its own reference to the handler.
-        unsafe { controller.CoreWebView2()?.add_ProcessFailed(&failed, &mut 0) }
+        unsafe {
+            controller
+                .CoreWebView2()?
+                .add_ProcessFailed(&failed, &mut 0)
+        }
     }
 
     /// None for a process that no window needs, and for a page that only does not answer.

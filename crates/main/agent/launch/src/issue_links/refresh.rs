@@ -82,7 +82,8 @@ impl IssueTitleRefresher {
         let untitled = titles.list_untitled(ISSUE_TITLE_REFRESH_LIMIT, unanswered);
         let mut touched = IndexSet::new();
         for url in untitled.await?.unwrap_or_default() {
-            let lookup = match parse_issue_or_pull_request_link(&url, &servers, parse_artifact_url) {
+            let lookup = match parse_issue_or_pull_request_link(&url, &servers, parse_artifact_url)
+            {
                 Some(parsed) => look_up_issue(host, &parsed).await,
                 None => IssueLookupResult::Unavailable,
             };

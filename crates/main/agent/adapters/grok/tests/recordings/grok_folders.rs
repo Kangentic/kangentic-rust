@@ -36,7 +36,8 @@ fn computer() -> Computer {
 }
 
 fn update_line(update: &Value) -> String {
-    json!({ "method": "session/update", "params": { "sessionId": ID, "update": update } }).to_string()
+    json!({ "method": "session/update", "params": { "sessionId": ID, "update": update } })
+        .to_string()
 }
 
 fn completed(input: Value, output: u32) -> String {
@@ -77,15 +78,18 @@ fn takes_the_tokens_of_the_last_turn() {
     assert_eq!(usage_of(&torn), tokens(200, 30));
 
     // Only the end of a turn counts, whatever else has tokens.
-    let other = json!({ "sessionUpdate": "retry_state", "usage": { "inputTokens": 9, "outputTokens": 9 } });
+    let other =
+        json!({ "sessionUpdate": "retry_state", "usage": { "inputTokens": 9, "outputTokens": 9 } });
     let followed = with_updates(&[completed(json!(100), 20), update_line(&other)]);
     assert_eq!(usage_of(&followed), tokens(100, 20));
 
     // The file newer versions write counts only when no turn of the older one does.
-    let total = |input: u32, output: u32| json!({ "totalInputTokens": input, "totalOutputTokens": output });
+    let total =
+        |input: u32, output: u32| json!({ "totalInputTokens": input, "totalOutputTokens": output });
     let usage_path = |computer: &Computer| grok_agent_host_usage_path(&computer.machine, ID, None);
     let both = with_updates(&[completed(json!(300), 75)]);
-    both.disk.put(&usage_path(&both), total(9999, 8888).to_string());
+    both.disk
+        .put(&usage_path(&both), total(9999, 8888).to_string());
     assert_eq!(usage_of(&both), tokens(300, 75));
     let unfinished = with_updates(&[chunk]);
     assert_eq!(usage_of(&unfinished), Value::Null);
@@ -115,15 +119,19 @@ fn counts_each_tool_call_once() {
     ]);
     let stat = |name: &str, count: u32| json!({ "toolName": name, "callCount": count, "totalDurationMs": 0, "interruptedCount": 0 });
     assert_eq!(
-        json!(grok_transcript_tool_counts(&computer.machine, ID, CWD, None)),
+        json!(grok_transcript_tool_counts(
+            &computer.machine,
+            ID,
+            CWD,
+            None
+        )),
         json!({
             "toolCallCount": 5,
             "toolBreakdown": [stat("grep", 3), stat("read_file", 1), stat("edit_file", 1)],
         })
     );
     // Without an id every call counts. One without a name has that of its title, or is just a tool.
-    let unnamed =
-        json!({ "sessionUpdate": "tool_call", "_meta": { "x.ai/tool": { "name": "" } }, "title": "grep" });
+    let unnamed = json!({ "sessionUpdate": "tool_call", "_meta": { "x.ai/tool": { "name": "" } }, "title": "grep" });
     let blank = json!({ "sessionUpdate": "tool_call", "toolCallId": "", "title": "" });
     let lines = [
         &unnamed,
@@ -134,12 +142,22 @@ fn counts_each_tool_call_once() {
     ]
     .map(update_line);
     let without_ids = with_updates(&lines);
-    let counts = || json!(grok_transcript_tool_counts(&without_ids.machine, ID, CWD, None));
-    let expected = json!({ "toolCallCount": 5, "toolBreakdown": [stat("grep", 3), stat("tool", 2)] });
+    let counts = || {
+        json!(grok_transcript_tool_counts(
+            &without_ids.machine,
+            ID,
+            CWD,
+            None
+        ))
+    };
+    let expected =
+        json!({ "toolCallCount": 5, "toolBreakdown": [stat("grep", 3), stat("tool", 2)] });
     assert_eq!(counts(), expected);
     // Half a file gives no answer.
     let path = grok_updates_path(&without_ids.machine, CWD, ID, None);
-    without_ids.disk.fail("read", &path, ErrorKind::PermissionDenied);
+    without_ids
+        .disk
+        .fail("read", &path, ErrorKind::PermissionDenied);
     assert_eq!(counts(), Value::Null);
 
     let without_calls = with_updates(&[completed(json!(1), 1)]);
@@ -158,13 +176,16 @@ fn trust_table(folder: &str) -> String {
 /// `answers false, not a throw, when the transcript existence probe throws`
 #[test]
 fn takes_a_text_as_unsent_when_the_disk_does_not_answer() {
-    let line = json!({ "type": "user", "content": [{ "type": "text", "text": "Fix it" }] }).to_string();
+    let line =
+        json!({ "type": "user", "content": [{ "type": "text", "text": "Fix it" }] }).to_string();
     for (is_refused, expected) in [(false, true), (true, false)] {
         let computer = computer();
         let path = grok_chat_history_path(&computer.machine, CWD, ID, None);
         computer.disk.put(&path, format!("{line}\n"));
         if is_refused {
-            computer.disk.fail("stat", &path, ErrorKind::PermissionDenied);
+            computer
+                .disk
+                .fail("stat", &path, ErrorKind::PermissionDenied);
         }
         let context = json!({
             "type": "command-injection", "text": "Fix it", "agentSessionId": ID, "cwd": CWD, "sentAt": 0,
@@ -245,12 +266,14 @@ fn moves_the_conversations_newer_versions_keep() {
     let project = |path: &str| format!("{HOME}/agent-host/projects/{}", cursor_project_slug(path));
     let said = |text: &str| {
         let content = format!("<user_query>\n{text}\n</user_query>");
-        json!({ "role": "user", "message": { "content": [{ "type": "text", "text": content }] } }).to_string()
+        json!({ "role": "user", "message": { "content": [{ "type": "text", "text": content }] } })
+            .to_string()
     };
 
     let free = computer();
     let transcript = |path: &str| grok_agent_host_transcript_path(&free.machine, path, ID, None);
-    free.disk.put(&transcript(OLD), said("carried across") + "\n");
+    free.disk
+        .put(&transcript(OLD), said("carried across") + "\n");
     migrate_grok_project_data(&free.machine, OLD, NEW);
     let files = free.disk.files();
     assert!(files.keys().all(|path| !path.starts_with(&project(OLD))));
@@ -262,7 +285,9 @@ fn moves_the_conversations_newer_versions_keep() {
     // What the new folder holds stays as it is, and so does what it has the name of.
     let taken = computer();
     let put = |project_path: &str, name: &str, text: &str| {
-        taken.disk.put(&format!("{}/{name}", project(project_path)), text);
+        taken
+            .disk
+            .put(&format!("{}/{name}", project(project_path)), text);
     };
     put(OLD, "agent-transcripts/one/one.jsonl", "old session");
     put(OLD, "shared.json", "from old");
@@ -275,8 +300,14 @@ fn moves_the_conversations_newer_versions_keep() {
         let path = format!("{}/{name}", project(project_path));
         files.get(&path).map(String::as_str)
     };
-    assert_eq!(text(NEW, "agent-transcripts/one/one.jsonl"), Some("old session"));
-    assert_eq!(text(NEW, "agent-transcripts/two/two.jsonl"), Some("new session"));
+    assert_eq!(
+        text(NEW, "agent-transcripts/one/one.jsonl"),
+        Some("old session")
+    );
+    assert_eq!(
+        text(NEW, "agent-transcripts/two/two.jsonl"),
+        Some("new session")
+    );
     assert_eq!(text(NEW, "only-old.json"), Some("only old"));
     assert_eq!(text(NEW, "shared.json"), Some("from new"));
     assert_eq!(text(OLD, "shared.json"), Some("from old"));
@@ -310,7 +341,9 @@ fn asks_about_the_real_folder_behind_a_link_first() {
 #[test]
 fn only_logs_that_a_folder_cannot_be_trusted() {
     let computer = computer();
-    computer.disk.fail("write", TRUSTED, ErrorKind::PermissionDenied);
+    computer
+        .disk
+        .fail("write", TRUSTED, ErrorKind::PermissionDenied);
     let trust = GrokTrust::new(computer.machine.clone());
     let (_, lines) = logged(|| trust.ensure_worktree("/work/app/.kangentic/worktrees/task", None));
     assert_eq!(lines.len(), 1);
@@ -479,7 +512,12 @@ fn has_no_answer_when_grok_gives_none() {
 
     let error = json!({ "code": -32000, "message": "not signed in" });
     let refused = json!({ "jsonrpc": "2.0", "id": 2, "error": error });
-    assert!(ask_for_usage(None, answers_billing(refused)).0.unwrap().is_none());
+    assert!(
+        ask_for_usage(None, answers_billing(refused))
+            .0
+            .unwrap()
+            .is_none()
+    );
     for end in [json!(1), Value::Null] {
         assert!(
             ask_for_usage(None, move |_| vec![end.clone()])
@@ -511,11 +549,19 @@ fn reads_the_answer_of_grok_from_its_lines() {
         Some(1) => vec![json!("{\"id\":"), json!("1,\"error\":\"\"}\n")],
         _ => vec![json!(last)],
     });
-    assert_eq!(json!(answer.unwrap().unwrap().windows)[0]["usedPercentage"], 12);
+    assert_eq!(
+        json!(answer.unwrap().unwrap().windows)[0]["usedPercentage"],
+        12
+    );
     assert_eq!(sent_ids(&run), [1, 2]);
 
     for nothing in [json!({ "id": 2 }), json!({ "id": 2, "result": null })] {
-        assert!(ask_for_usage(None, answers_billing(nothing)).0.unwrap().is_none());
+        assert!(
+            ask_for_usage(None, answers_billing(nothing))
+                .0
+                .unwrap()
+                .is_none()
+        );
     }
     for (result, kind) in [
         (json!(5), "number"),
@@ -552,21 +598,28 @@ fn reads_the_models_again_when_their_file_changed() {
 /// The two places a login can be: `GROK_AUTH_PATH`, or the file in Grok's own folder. An account has its own.
 #[test]
 fn reads_the_login_of_a_home() {
-    let login = |email: &str| json!({ "xai::login": { "key": "opaque", "email": email } }).to_string();
+    let login =
+        |email: &str| json!({ "xai::login": { "key": "opaque", "email": email } }).to_string();
     let disk = FakeDisk::default();
     disk.put("/home/dev/.grok/auth.json", login("own@example.com"));
     disk.put("/data/auth.json", login("set@example.com"));
     disk.put("/accounts/2/auth.json", login("second@example.com"));
     let computer = Computer::new(LINUX, disk);
     let email_of = |computer: &Computer, home| accounts_on(computer, "/tmp").identify(home).email;
-    assert_eq!(email_of(&computer, None).as_deref(), Some("own@example.com"));
+    assert_eq!(
+        email_of(&computer, None).as_deref(),
+        Some("own@example.com")
+    );
     let second = email_of(&computer, Some("/accounts/2"));
     assert_eq!(second.as_deref(), Some("second@example.com"));
     let support = accounts_on(&computer, "/tmp").support();
     let identity = crate::finish((support.identify)("/usr/bin/grok", Some("/accounts/2")));
     assert_eq!(identity.unwrap().email, second);
     let computer = computer.with_variable("GROK_AUTH_PATH", " /data/auth.json ");
-    assert_eq!(email_of(&computer, None).as_deref(), Some("set@example.com"));
+    assert_eq!(
+        email_of(&computer, None).as_deref(),
+        Some("set@example.com")
+    );
 }
 
 /// `cursor-grok-binary-collision.test.ts` and `detector.ts`: another program with the name `grok` is not Grok Build,
@@ -576,8 +629,18 @@ fn finds_the_cli() {
     for (platform, path, given, version) in [
         (LINUX, "/opt/grok", Some("/opt/grok"), "grok 1.0.45 (abc)\n"),
         (LINUX, "/home/dev/.grok/bin/grok", None, "grok 1.0.45\n"),
-        (WINDOWS, r"C:\Users\dev\.grok\bin\grok.exe", None, "grok 1.0.45\n"),
-        (LINUX, "/opt/grok", Some("/opt/grok"), "2026.08.01-5f3e2d1\n"),
+        (
+            WINDOWS,
+            r"C:\Users\dev\.grok\bin\grok.exe",
+            None,
+            "grok 1.0.45\n",
+        ),
+        (
+            LINUX,
+            "/opt/grok",
+            Some("/opt/grok"),
+            "2026.08.01-5f3e2d1\n",
+        ),
     ] {
         let disk = FakeDisk::default();
         disk.put(path, "#!");

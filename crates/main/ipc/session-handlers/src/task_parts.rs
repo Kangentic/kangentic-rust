@@ -4,7 +4,9 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_launch::issue_links::{IssueLinkHost, ready_issue_link_servers, resolve_issue_link};
+use kangentic_agent_launch::issue_links::{
+    IssueLinkHost, ready_issue_link_servers, resolve_issue_link,
+};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
@@ -22,7 +24,8 @@ use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
-    ActivityState, ResolveIssueLinkResult, Task, TaskArtifact, TaskArtifactSource, TaskBulkDeleteProgress,
+    ActivityState, ResolveIssueLinkResult, Task, TaskArtifact, TaskArtifactSource,
+    TaskBulkDeleteProgress,
 };
 use kangentic_workflows::service_app::TaskRemovals;
 use kangentic_workflows::{ReopenRecord, WorkflowMove, Workflows};
@@ -74,7 +77,9 @@ impl TaskStarts for AppTaskStarts {
     ) -> Work<'static, ()> {
         let (git, project, task) = (self.git.clone(), project.clone(), task.clone());
         Box::pin(async move {
-            let rows = git.repos.rows(project.project_id.as_deref().unwrap_or_default());
+            let rows = git
+                .repos
+                .rows(project.project_id.as_deref().unwrap_or_default());
             let options = EnsureOptions {
                 on_progress,
                 project_id: project.project_id,
@@ -122,7 +127,9 @@ impl TaskStarts for AppTaskStarts {
 
 impl fmt::Debug for AppTaskStarts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppTaskStarts").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppTaskStarts")
+            .finish_non_exhaustive()
     }
 }
 
@@ -157,10 +164,18 @@ pub trait TaskWorkflows: WorkflowNews {
     fn is_reopen_move(&self, project_id: &str, task: &Task, to_swimlane_id: &str) -> bool;
 
     /// `pauseForReopen`
-    fn pause_for_reopen<'a>(&'a self, project_id: &'a str, tasks: &'a [Task]) -> Work<'a, Vec<ReopenRecord>>;
+    fn pause_for_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        tasks: &'a [Task],
+    ) -> Work<'a, Vec<ReopenRecord>>;
 
     /// `undoReopen`
-    fn undo_reopen<'a>(&'a self, project_id: &'a str, records: &'a [ReopenRecord]) -> LocalBoxFuture<'a, ()>;
+    fn undo_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        records: &'a [ReopenRecord],
+    ) -> LocalBoxFuture<'a, ()>;
 
     /// `taskHoldRefusal`
     fn hold_refusal(&self, task: &Task, project_id: &str) -> Option<String>;
@@ -176,11 +191,19 @@ impl TaskWorkflows for Workflows {
         Self::is_reopen_move(self, project_id, task, to_swimlane_id, origin)
     }
 
-    fn pause_for_reopen<'a>(&'a self, project_id: &'a str, tasks: &'a [Task]) -> Work<'a, Vec<ReopenRecord>> {
+    fn pause_for_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        tasks: &'a [Task],
+    ) -> Work<'a, Vec<ReopenRecord>> {
         Box::pin(async move { Ok(Self::pause_for_reopen(self, project_id, tasks).await?) })
     }
 
-    fn undo_reopen<'a>(&'a self, project_id: &'a str, records: &'a [ReopenRecord]) -> LocalBoxFuture<'a, ()> {
+    fn undo_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        records: &'a [ReopenRecord],
+    ) -> LocalBoxFuture<'a, ()> {
         Box::pin(Self::undo_reopen(self, project_id, records))
     }
 
@@ -207,7 +230,11 @@ pub trait TaskEnds {
     fn delete_row(&self, database: &Connection, task_id: &str) -> Result<(), Failure>;
 
     /// `removeTaskArtifacts`. It never fails.
-    fn remove_artifacts(&self, project_path: Option<&str>, task_id: &str) -> LocalBoxFuture<'static, ()>;
+    fn remove_artifacts(
+        &self,
+        project_path: Option<&str>,
+        task_id: &str,
+    ) -> LocalBoxFuture<'static, ()>;
 }
 
 fn of_task(project: &ProjectContext) -> ProjectOfTask<'_> {
@@ -260,7 +287,11 @@ impl TaskEnds for TaskDeletion {
         Ok(TaskRemovals::delete_row(self, database, task_id)?)
     }
 
-    fn remove_artifacts(&self, project_path: Option<&str>, task_id: &str) -> LocalBoxFuture<'static, ()> {
+    fn remove_artifacts(
+        &self,
+        project_path: Option<&str>,
+        task_id: &str,
+    ) -> LocalBoxFuture<'static, ()> {
         self.artifacts.remove(project_path, task_id)
     }
 }
@@ -319,7 +350,12 @@ impl<Host: IssueLinkHost> IssueLinks for Host {
         project_path: Option<&'a str>,
         own_pull_request_url: Option<&'a str>,
     ) -> LocalBoxFuture<'a, ResolveIssueLinkResult> {
-        Box::pin(resolve_issue_link(self, text, project_path, own_pull_request_url))
+        Box::pin(resolve_issue_link(
+            self,
+            text,
+            project_path,
+            own_pull_request_url,
+        ))
     }
 }
 

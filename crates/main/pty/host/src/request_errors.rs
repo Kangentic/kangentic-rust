@@ -164,7 +164,9 @@ pub fn host_request_cause_of(error: &(dyn Error + 'static)) -> Option<RequestCau
 
 /// `ptyHostTimeoutFactsOf(error)`
 #[must_use]
-pub fn timeout_facts_of<'error>(error: &'error (dyn Error + 'static)) -> Option<&'error Arc<TimeoutFacts>> {
+pub fn timeout_facts_of<'error>(
+    error: &'error (dyn Error + 'static),
+) -> Option<&'error Arc<TimeoutFacts>> {
     itself_and_source(error).find_map(HostRequestError::facts)
 }
 
@@ -185,7 +187,10 @@ mod tests {
         let timeout = || HostRequestError::timeout("exec");
         let plain = RemoteError::new("The pty host did not answer exec in time");
 
-        assert_eq!(host_request_cause_of(&timeout()), Some(RequestCause::HostTimeout));
+        assert_eq!(
+            host_request_cause_of(&timeout()),
+            Some(RequestCause::HostTimeout)
+        );
         assert_eq!(
             host_request_cause_of(&HostRequestError::exited()),
             Some(RequestCause::HostExited)
@@ -200,7 +205,10 @@ mod tests {
             Some(RequestCause::HostTimeout)
         );
         let exited = wrapped(HostRequestError::exited());
-        assert_eq!(host_request_cause_of(&exited), Some(RequestCause::HostExited));
+        assert_eq!(
+            host_request_cause_of(&exited),
+            Some(RequestCause::HostExited)
+        );
         assert_eq!(host_request_cause_of(&wrapped(wrapped(timeout()))), None);
     }
 
@@ -230,6 +238,9 @@ mod tests {
         };
         assert!(timeout_facts_of(&HostRequestError::timeout("exec")).is_none());
         assert!(Arc::ptr_eq(timeout_facts_of(&noted).unwrap(), &facts));
-        assert!(Arc::ptr_eq(timeout_facts_of(&wrapped(noted)).unwrap(), &facts));
+        assert!(Arc::ptr_eq(
+            timeout_facts_of(&wrapped(noted)).unwrap(),
+            &facts
+        ));
     }
 }

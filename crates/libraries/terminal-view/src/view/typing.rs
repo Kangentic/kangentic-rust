@@ -46,7 +46,11 @@ impl View {
         if matches!(key.name, "Dead" | "AltGraph") {
             self.dead_key = true;
         }
-        let pressed = press(key, self.content().modes().application_cursor_keys, self.platform);
+        let pressed = press(
+            key,
+            self.content().modes().application_cursor_keys,
+            self.platform,
+        );
         self.is_box_cursor = key.held.alt;
         let page = self.last_row();
         let text = match pressed.action {

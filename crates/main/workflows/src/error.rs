@@ -28,7 +28,10 @@ pub enum WorkflowError {
     Shared(Rc<WorkflowError>),
     /// A start sent tasks back to To Do and then failed.
     #[error("{cause} Already reset to To Do: {done}.")]
-    PartlyReset { cause: Box<WorkflowError>, done: String },
+    PartlyReset {
+        cause: Box<WorkflowError>,
+        done: String,
+    },
     /// Another part of the app failed.
     #[error("{0}")]
     App(Box<dyn Error>),

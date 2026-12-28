@@ -38,7 +38,10 @@ pub async fn choose_first_design_agent(
         return Ok(());
     }
     for name in agents.names() {
-        let Some(agent) = agents.get(&name).filter(|agent| agent.publishes_artifacts()) else {
+        let Some(agent) = agents
+            .get(&name)
+            .filter(|agent| agent.publishes_artifacts())
+        else {
             continue;
         };
         let found = match (host, agent.remote_cli_name()) {

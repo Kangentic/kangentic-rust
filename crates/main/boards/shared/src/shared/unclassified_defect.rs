@@ -187,7 +187,11 @@ mod tests {
                 ReportLevel::Warning,
                 "background",
             ),
-            (Some(PrLookupCaller::LinkPass), ReportLevel::Warning, "background"),
+            (
+                Some(PrLookupCaller::LinkPass),
+                ReportLevel::Warning,
+                "background",
+            ),
         ] {
             let reports = RecordedReports::default();
             let run = PrReadRun {

@@ -9,7 +9,11 @@ use crate::check;
 #[test]
 fn description_mentions() {
     check("detect-description-mention-trigger", |case| {
-        detect_description_mention_trigger(&case.argument::<String>(0), case.argument(1), case.argument(2))
+        detect_description_mention_trigger(
+            &case.argument::<String>(0),
+            case.argument(1),
+            case.argument(2),
+        )
     });
     check("replace-description-range", |case| {
         replace_description_range(
@@ -36,10 +40,14 @@ struct OpenedByShell(RefCell<Vec<[String; 2]>>);
 
 impl Shell for OpenedByShell {
     fn open_path(&self, path: &str) {
-        self.0.borrow_mut().push(["path".to_owned(), path.to_owned()]);
+        self.0
+            .borrow_mut()
+            .push(["path".to_owned(), path.to_owned()]);
     }
     fn open_external(&self, url: &str) {
-        self.0.borrow_mut().push(["external".to_owned(), url.to_owned()]);
+        self.0
+            .borrow_mut()
+            .push(["external".to_owned(), url.to_owned()]);
     }
 }
 

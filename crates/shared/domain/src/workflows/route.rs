@@ -4,7 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use kangentic_shared_types::{
     Number, Swimlane, SwimlaneRole, Task, WorkflowBoardEnds, WorkflowColumnEnd, WorkflowDraftTask,
-    WorkflowRouteStep, WorkflowRouteStepState, WorkflowStepWait, WorkflowStepWaitValue, WorkflowTaskPlace,
+    WorkflowRouteStep, WorkflowRouteStepState, WorkflowStepWait, WorkflowStepWaitValue,
+    WorkflowTaskPlace,
 };
 use serde::{Deserialize, Serialize};
 
@@ -262,7 +263,10 @@ pub fn planned_route_steps(
 
 /// The route through exactly these columns. `None` when none of them can be on a route.
 #[must_use]
-pub fn route_from_columns(columns: &[Swimlane], included_column_ids: &[String]) -> Option<RouteFields> {
+pub fn route_from_columns(
+    columns: &[Swimlane],
+    included_column_ids: &[String],
+) -> Option<RouteFields> {
     let candidates = route_candidates(columns);
     let is_included = |column: &&Swimlane| included_column_ids.contains(&column.id);
     let first = candidates.iter().position(is_included)?;

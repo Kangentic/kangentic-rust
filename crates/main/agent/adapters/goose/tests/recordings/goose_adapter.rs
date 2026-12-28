@@ -9,7 +9,9 @@ use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_goose::spawn::{ParsedTranscript, SpawnOptions};
 use kangentic_agent_goose::store::TimeWindow;
 use kangentic_agent_goose::*;
-use kangentic_shared_types::{Number, OrUnknown, PermissionMode, SessionUsagePatch, StoredCliTarget};
+use kangentic_shared_types::{
+    Number, OrUnknown, PermissionMode, SessionUsagePatch, StoredCliTarget,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -17,7 +19,8 @@ use crate::bench::{Bench, distro_target, printed, variables};
 use crate::load;
 
 const NAME: &str = "11111111-2222-4333-8444-555555555555";
-const EXPORT: &str = include_str!("../../../../../../../tests/fixtures/goose-1.57.0-session-export.json");
+const EXPORT: &str =
+    include_str!("../../../../../../../tests/fixtures/goose-1.57.0-session-export.json");
 
 #[test]
 fn declares_what_the_original_does() {
@@ -124,9 +127,10 @@ fn starts_as_the_original_on(platform: Platform, recording: &str) {
         }
         let sql: Vec<String> = case.argument(3);
         if !sql.is_empty() {
-            bench
-                .disk
-                .put(&platform.join(&[root, "data", "sessions", "sessions.db"]), "");
+            bench.disk.put(
+                &platform.join(&[root, "data", "sessions", "sessions.db"]),
+                "",
+            );
         }
         *bench.databases.0.lock().unwrap() = sql;
         let adapter = GooseAdapter::new(bench.services);
@@ -185,7 +189,8 @@ fn builds_the_hooks() {
     for case in load("goose-windows-hook-path") {
         let environment: Environment = case.argument(0);
         let present: Vec<String> = case.argument(1);
-        let answer = goose_windows_hook_path(&environment, |path| present.iter().any(|file| file == path));
+        let answer =
+            goose_windows_hook_path(&environment, |path| present.iter().any(|file| file == path));
         case.assert_returns(&answer.map(|entry| Environment::from([entry])));
     }
 }
@@ -211,14 +216,19 @@ fn knows_the_relay_this_app_saved() {
             args: args.iter().map(|&argument| argument.to_owned()).collect(),
         }]
     };
-    let name = |args: &[&str], exists: bool| resumed_relay_name(Some(&saved(args)), |_| exists, &[]);
+    let name =
+        |args: &[&str], exists: bool| resumed_relay_name(Some(&saved(args)), |_| exists, &[]);
     assert_eq!(name(&["mcp-relay-bridge"], true), None);
     for (args, exists) in [
         (&["mcp-relay-bridge"][..], false),
         (&["mcp-relay-bridge", "x"], true),
         (&["serve"], true),
     ] {
-        assert_eq!(name(args, exists).as_deref(), Some("kangentic_2"), "{args:?}");
+        assert_eq!(
+            name(args, exists).as_deref(),
+            Some("kangentic_2"),
+            "{args:?}"
+        );
     }
 }
 
@@ -244,7 +254,9 @@ fn quotes_a_relay_with_a_space_for_gooses_own_splitter() {
             shell: Some(shell),
             ..with_tools(FOLDER)
         };
-        GooseAdapter::new(bench.services).build_command(&options).unwrap()
+        GooseAdapter::new(bench.services)
+            .build_command(&options)
+            .unwrap()
     };
     let spaced = r"C:\Program Files\Kangentic\hook.exe";
     for shell in ["powershell", "cmd", "pwsh"] {
@@ -274,7 +286,10 @@ fn keeps_the_plugin_until_the_last_session_of_the_folder_ends() {
     let bench = Bench::new(Platform::Linux, Environment::new());
     let disk = bench.disk;
     disk.put("/projects/my-app/.git/HEAD", "ref: refs/heads/main\n");
-    disk.put("/projects/my-app/.agents/plugins/kangentic/plugin.json", "{}");
+    disk.put(
+        "/projects/my-app/.agents/plugins/kangentic/plugin.json",
+        "{}",
+    );
     let adapter = GooseAdapter::new(bench.services);
     let without_events = SpawnOptions {
         events_output_path: None,
@@ -292,9 +307,13 @@ fn keeps_the_plugin_until_the_last_session_of_the_folder_ends() {
     );
     let hooks: Value = serde_json::from_str(&files[HOOKS]).unwrap();
     assert_eq!(hooks["hooks"].as_object().unwrap().len(), 7);
-    let stop = hooks["hooks"]["Stop"][0]["hooks"][0]["command"].as_str().unwrap();
+    let stop = hooks["hooks"]["Stop"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
     assert!(stop.contains("event-bridge") && stop.contains("env:KANGENTIC_GOOSE_EVENTS_PATH"));
-    let excluded: Vec<&str> = files["/projects/my-app/.git/info/exclude"].lines().collect();
+    let excluded: Vec<&str> = files["/projects/my-app/.git/info/exclude"]
+        .lines()
+        .collect();
     assert!(excluded.contains(&".agents/plugins/kangentic-goose/"));
     assert!(!excluded.contains(&".kangentic/"));
 
@@ -321,7 +340,8 @@ fn folds_up_the_folders_only_its_plugin_was_in() {
     write_goose_hooks(&*bench.disk, Platform::Linux, &hook, FOLDER, None);
     assert!(bench.disk.files().contains_key(HOOKS));
     remove_goose_hooks(&*bench.disk, Platform::Linux, FOLDER);
-    let left = kangentic_agent_common::files::Files::exists(&*bench.disk, "/projects/my-app/.agents");
+    let left =
+        kangentic_agent_common::files::Files::exists(&*bench.disk, "/projects/my-app/.agents");
     assert!(!left);
 }
 
@@ -349,9 +369,10 @@ fn runs_the_folders_script_for_a_goose_in_a_distro() {
     let env = json!({ "GOOSE_MODE": "smart_approve", "KANGENTIC_MCP_URL": MCP_URL, "KANGENTIC_MCP_TOKEN": "token" });
     assert_eq!(json!(adapter.build_env(&options)), env);
     let files = bench.disk.files();
-    let hooks: Value =
-        serde_json::from_str(&files["C:/projects/my-app/.agents/plugins/kangentic-goose/hooks/hooks.json"])
-            .unwrap();
+    let hooks: Value = serde_json::from_str(
+        &files["C:/projects/my-app/.agents/plugins/kangentic-goose/hooks/hooks.json"],
+    )
+    .unwrap();
     for rules in hooks["hooks"].as_object().unwrap().values() {
         let command = rules[0]["hooks"][0]["command"].as_str().unwrap();
         assert!(
@@ -359,7 +380,9 @@ fn runs_the_folders_script_for_a_goose_in_a_distro() {
             "{command}"
         );
     }
-    let stop = hooks["hooks"]["Stop"][0]["hooks"][0]["command"].as_str().unwrap();
+    let stop = hooks["hooks"]["Stop"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
     assert!(stop.contains(" event idle"));
     assert!(files.contains_key("C:/projects/my-app/.kangentic/goose-wsl-hook.sh"));
     assert!(files.contains_key("C:/projects/my-app/sessions/s1/wsl-hooks/wsl-hook.sh"));
@@ -398,12 +421,22 @@ async fn finds_goose_and_not_another_program_of_that_name() {
     let bench = Bench::new(Platform::Linux, Environment::new());
     bench.disk.put("/custom/goose", "");
     let adapter = GooseAdapter::new(bench.services);
-    let answer = |text| bench.programs.answers.lock().unwrap().push_back(printed(text));
+    let answer = |text| {
+        bench
+            .programs
+            .answers
+            .lock()
+            .unwrap()
+            .push_back(printed(text))
+    };
     answer(" 1.62.0");
     let found = adapter
         .detect(Some("/custom/goose"), DetectOptions::default())
         .await;
-    assert_eq!((found.found, found.version.as_deref()), (true, Some("1.62.0")));
+    assert_eq!(
+        (found.found, found.version.as_deref()),
+        (true, Some("1.62.0"))
+    );
     adapter
         .detect(Some("/custom/goose"), DetectOptions::default())
         .await;
@@ -452,7 +485,10 @@ fn reads_the_copy_of_a_hosts_export() {
         place: Some(&place),
         ..GooseTranscriptInput::default()
     };
-    assert_eq!(adapter.locate_session_history_file(NAME, Some(&place)), None);
+    assert_eq!(
+        adapter.locate_session_history_file(NAME, Some(&place)),
+        None
+    );
     assert_eq!(
         adapter.parse_transcript(NAME, Some(&place)),
         ParsedTranscript::default()
@@ -463,7 +499,9 @@ fn reads_the_copy_of_a_hosts_export() {
 
     bench.disk.put(&copy, EXPORT);
     assert_eq!(
-        adapter.locate_session_history_file(NAME, Some(&place)).as_deref(),
+        adapter
+            .locate_session_history_file(NAME, Some(&place))
+            .as_deref(),
         Some(copy.as_str())
     );
     assert_eq!(adapter.locate_session_history_file(NAME, None), None);
@@ -491,7 +529,8 @@ fn reads_the_copy_of_a_hosts_export() {
     assert!(adapter.transcript_tool_counts(&later).is_none());
 }
 
-const SESSIONS: &str = "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, total_tokens INTEGER)";
+const SESSIONS: &str =
+    "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, total_tokens INTEGER)";
 
 fn with_sessions(tokens: u32) -> Vec<String> {
     vec![
@@ -528,9 +567,11 @@ fn reads_only_a_goose_on_this_computer_from_its_database() {
         adapter.parse_transcript("name-1", Some(target.place())),
         ParsedTranscript::default()
     );
-    let asked = serde_json::from_value::<crate::support::PageRequest>(json!({ "maxBytes": 200 })).unwrap();
+    let asked =
+        serde_json::from_value::<crate::support::PageRequest>(json!({ "maxBytes": 200 })).unwrap();
     let asked = asked.into();
-    let page = |place| crate::support::page_answer(adapter.read_transcript_page("name-1", &asked, place));
+    let page =
+        |place| crate::support::page_answer(adapter.read_transcript_page("name-1", &asked, place));
     assert_eq!(
         page(Some(target.place())),
         json!({ "status": "unavailable", "reason": "unsupported_agent" })
@@ -544,7 +585,12 @@ async fn answers_and_names_a_task() {
     let prints = ["Four.\n", "\"Fix the login\"\n"].map(|text| (text.to_owned(), 0));
     bench.replays.prints.lock().unwrap().extend(prints);
     let adapter = GooseAdapter::new(bench.services);
-    let run = adapter.answer_from_context("2 + 2?".to_owned(), "/usr/bin/goose", "/work", Some("gpt-4o"));
+    let run = adapter.answer_from_context(
+        "2 + 2?".to_owned(),
+        "/usr/bin/goose",
+        "/work",
+        Some("gpt-4o"),
+    );
     assert_eq!(run.await.unwrap(), "Four.");
     let title = adapter.summarize("The login fails", "/usr/bin/goose", "/work", None);
     assert_eq!(title.await.unwrap(), "Fix the login");
@@ -553,7 +599,10 @@ async fn answers_and_names_a_task() {
         unreachable!("{} programs", started.len())
     };
     assert_eq!(answer.command, "/usr/bin/goose");
-    assert_eq!(answer.args.join(" "), "run -i - --no-session -q --model gpt-4o");
+    assert_eq!(
+        answer.args.join(" "),
+        "run -i - --no-session -q --model gpt-4o"
+    );
     assert_eq!(answer.stdin(), "2 + 2?");
     assert_eq!(answer.options.cwd.as_deref(), Some("/work"));
     assert_eq!(answer.options.env["GOOSE_MODE"], "chat");

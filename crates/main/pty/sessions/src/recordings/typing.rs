@@ -16,7 +16,9 @@ use kangentic_pty_host::core::PromptDrafts;
 use kangentic_pty_host::protocol::WriteOrigin;
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::terminal_submit::PasteEngine as _;
-use kangentic_shared_types::{ActivityState, ActivityStatsSnapshot, Number, SessionEvent, SessionStatus};
+use kangentic_shared_types::{
+    ActivityState, ActivityStatsSnapshot, Number, SessionEvent, SessionStatus,
+};
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -27,10 +29,12 @@ use crate::events::{Events, ManagerEvent};
 use crate::testing::{FakeMain, StoryLog};
 use crate::typing::TypingSessions;
 use crate::typing::automated_keys::{AutomatedKeys, Clearance};
-use crate::typing::output_settle::{SettleAborted, SettleOptions, draws_nothing, wait_for_output_settle};
+use crate::typing::output_settle::{
+    SettleAborted, SettleOptions, draws_nothing, wait_for_output_settle,
+};
 use crate::typing::paste_engine::{
-    PasteEngine, PasteError, PasteFailure, PasteHeldStage, PasteOnlyOptions, PasteOptions, PasteOutputBucket,
-    PasteSubmitError, SubmissionVerifier, sanitize_for_paste,
+    PasteEngine, PasteError, PasteFailure, PasteHeldStage, PasteOnlyOptions, PasteOptions,
+    PasteOutputBucket, PasteSubmitError, SubmissionVerifier, sanitize_for_paste,
 };
 use crate::typing::prompt_drafts::PromptDraftLedger;
 use crate::typing::safe_point::{SafePointReader, any_agent_working, quick_safe_point};
@@ -61,7 +65,11 @@ fn brief(text: &str) -> Value {
         return json!(text);
     }
     let part = String::from_utf16_lossy;
-    json!([units.len(), part(&units[..12]), part(&units[units.len() - 12..])])
+    json!([
+        units.len(),
+        part(&units[..12]),
+        part(&units[units.len() - 12..])
+    ])
 }
 
 struct Session {
@@ -105,8 +113,10 @@ impl Session {
             },
             "event" => ManagerEvent::Event {
                 session_id: session(1),
-                event: serde_json::from_value::<Box<SessionEvent>>(json!({ "ts": 1, "type": "tool_end" }))
-                    .unwrap(),
+                event: serde_json::from_value::<Box<SessionEvent>>(
+                    json!({ "ts": 1, "type": "tool_end" }),
+                )
+                .unwrap(),
             },
             "exit" => ManagerEvent::Exit {
                 session_id: session(1),
@@ -127,9 +137,11 @@ impl Session {
             return;
         }
         let (this, action) = (self.this.clone(), action.clone());
-        self.main.timers.after(Duration::from_millis(delay), move || {
-            this.upgrade().unwrap().run(&action);
-        });
+        self.main
+            .timers
+            .after(Duration::from_millis(delay), move || {
+                this.upgrade().unwrap().run(&action);
+            });
     }
 
     fn wrote(&self, data: &str) {
@@ -200,7 +212,11 @@ impl TypingSessions for Session {
 
     fn automated_keys_screen_blocker(&self, _: &str) -> LocalBoxFuture<'static, Option<String>> {
         self.log.note(json!(["reads the screen"]));
-        let (delay, main, screen) = (self.script.screen_ms, self.main.clone(), self.screen.clone());
+        let (delay, main, screen) = (
+            self.script.screen_ms,
+            self.main.clone(),
+            self.screen.clone(),
+        );
         Box::pin(async move {
             match delay {
                 Some(None) => std::future::pending().await,
@@ -354,7 +370,9 @@ fn a_message_is_pasted_and_sent() {
                 on_entered: Some(Box::new(move || log.note(json!(["entered"])))),
             };
             Box::pin(async move {
-                let submitted = engine(&session).paste_and_submit(SESSION, &text, options).await;
+                let submitted = engine(&session)
+                    .paste_and_submit(SESSION, &text, options)
+                    .await;
                 submitted.map(|()| Value::Null).map_err(paste_failure)
             })
         });
@@ -418,8 +436,13 @@ fn output_goes_quiet() {
                 until: settle.until.map(|until| Regex::new(&until).unwrap()),
                 floor: Duration::from_millis(settle.floor_ms),
             };
-            let settled =
-                wait_for_output_settle(&session.main.timers, &*session, SESSION, options, &session.signal);
+            let settled = wait_for_output_settle(
+                &session.main.timers,
+                &*session,
+                SESSION,
+                options,
+                &session.signal,
+            );
             Box::pin(settled.map(|settled| match settled {
                 Ok(settled) => Ok(json!(settled)),
                 Err(stage) => {
@@ -436,7 +459,11 @@ fn output_goes_quiet() {
     }
 }
 
-async fn cleared(session: &Rc<Session>, keys: &Rc<AutomatedKeys>, limit: Option<u64>) -> &'static str {
+async fn cleared(
+    session: &Rc<Session>,
+    keys: &Rc<AutomatedKeys>,
+    limit: Option<u64>,
+) -> &'static str {
     let sessions: Rc<dyn TypingSessions> = session.clone();
     let signal = Some(session.signal.clone());
     let cleared = match limit {
@@ -490,7 +517,9 @@ fn a_refusal_is_logged_once_for_each_reason() {
                     let id = step[1].clone().unwrap();
                     session.blocker.replace(step.get(2).cloned().flatten());
                     match step[0].as_deref().unwrap() {
-                        "ask" => session.log.note(json!([keys.refusal(&*session, &id, "test")])),
+                        "ask" => session
+                            .log
+                            .note(json!([keys.refusal(&*session, &id, "test")])),
                         "reason" => session.log.note(json!([keys.hold_reason(&*session, &id)])),
                         _ => keys.forget_session(&id),
                     }
@@ -520,7 +549,9 @@ fn a_failure_is_told_in_a_sentence() {
     for case in load("paste-failure-detail") {
         let error: Value = case.argument(0);
         let failure = match error["code"].as_str().unwrap() {
-            "aborted" => PasteFailure::Aborted { before_write: false },
+            "aborted" => PasteFailure::Aborted {
+                before_write: false,
+            },
             "timeout" => PasteFailure::Timeout,
             _ => {
                 // The original has a sentence for a hold with no stage and no reason, which nothing makes.
@@ -568,7 +599,10 @@ fn a_failure_reaches_a_report_with_its_facts() {
     assert_eq!(paste.reason.as_deref(), Some("no-signal"));
     assert_eq!(paste.first_window_bytes.as_deref(), Some("0"));
     assert_eq!(paste.retry_window_bytes.as_deref(), Some("0"));
-    assert_eq!((paste.retried, paste.settle_output), (Some(true), Some(false)));
+    assert_eq!(
+        (paste.retried, paste.settle_output),
+        (Some(true), Some(false))
+    );
 }
 
 fn each<Input: serde::de::DeserializeOwned, Output: serde::Serialize>(
@@ -583,9 +617,13 @@ fn each<Input: serde::de::DeserializeOwned, Output: serde::Serialize>(
 #[test]
 fn texts_are_read_as_the_original_reads_them() {
     each("paste-output-bucket", PasteOutputBucket::of);
-    each("sanitize-for-paste", |text: String| sanitize_for_paste(&text));
+    each("sanitize-for-paste", |text: String| {
+        sanitize_for_paste(&text)
+    });
     each("draws-nothing", |chunk: String| draws_nothing(&chunk));
-    each("slash-command", |message: String| is_slash_command(&message));
+    each("slash-command", |message: String| {
+        is_slash_command(&message)
+    });
 }
 
 #[test]
@@ -603,7 +641,9 @@ fn a_draft_is_what_was_typed_and_not_sent() {
                         } else {
                             WriteOrigin::System
                         };
-                        let session = write.get(2).map_or("one", |session| session.as_str().unwrap());
+                        let session = write
+                            .get(2)
+                            .map_or("one", |session| session.as_str().unwrap());
                         ledger.record(session, write[0].as_str().unwrap(), origin);
                     }
                     None => ledger.clear("one"),

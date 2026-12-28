@@ -113,10 +113,11 @@ fn width_candidates(window: &[u16]) -> Vec<f64> {
             continue;
         }
         // An escape can skip the first half of a pair. The half left behind is a character of its own.
-        let (code_point, character) = match char::decode_utf16(window[index..].iter().copied()).next() {
-            Some(Ok(character)) => (u32::from(character), character),
-            _ => (u32::from(unit), char::REPLACEMENT_CHARACTER),
-        };
+        let (code_point, character) =
+            match char::decode_utf16(window[index..].iter().copied()).next() {
+                Some(Ok(character)) => (u32::from(character), character),
+                _ => (u32::from(unit), char::REPLACEMENT_CHARACTER),
+            };
         match &mut run {
             Some((last, _, length)) if *last == code_point => *length += 1,
             _ => {
@@ -144,7 +145,8 @@ fn escape_length(data: &[u16], candidates: &mut Vec<f64>) -> usize {
                     .strip_prefix(['?', '<', '>', '=', '!'])
                     .unwrap_or(&parameters),
             );
-            candidates.extend(count.filter(|count| count.is_finite() && *count >= MIN_SIGNAL_COLUMNS));
+            candidates
+                .extend(count.filter(|count| count.is_finite() && *count >= MIN_SIGNAL_COLUMNS));
         }
         return end + 1;
     }
@@ -217,7 +219,8 @@ fn base_width(candidates: &[f64], reference_cols: Option<f64>) -> Option<BaseWid
         Some(reference) => {
             let next_distance = (next.width - reference).abs();
             let best_distance = (best.width - reference).abs();
-            next_distance < best_distance || (next_distance == best_distance && next.width > best.width)
+            next_distance < best_distance
+                || (next_distance == best_distance && next.width > best.width)
         }
         None => next.width > best.width,
     };

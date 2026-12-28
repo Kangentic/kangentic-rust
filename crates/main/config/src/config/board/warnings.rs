@@ -32,7 +32,9 @@ impl Warnings {
 pub(super) fn shown(value: Option<&Value>) -> Shown {
     match value {
         None | Some(Value::Null) => Shown::Missing,
-        Some(Value::Number(number)) => Number::new(number.as_f64().unwrap_or(f64::NAN)).get().into(),
+        Some(Value::Number(number)) => Number::new(number.as_f64().unwrap_or(f64::NAN))
+            .get()
+            .into(),
         Some(value) => string_of(value).into(),
     }
 }

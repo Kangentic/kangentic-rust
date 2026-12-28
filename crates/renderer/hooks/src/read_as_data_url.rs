@@ -9,7 +9,8 @@ use base64::engine::general_purpose::STANDARD;
 /// `mime_type` can be empty, or anything else a `Blob` takes.
 #[must_use]
 pub fn read_as_data_url(bytes: &[u8], mime_type: &str) -> String {
-    let is_readable = !mime_type.is_empty() && mime_type.bytes().all(|byte| (b' '..=b'~').contains(&byte));
+    let is_readable =
+        !mime_type.is_empty() && mime_type.bytes().all(|byte| (b' '..=b'~').contains(&byte));
     let mime_type = if is_readable {
         mime_type.to_ascii_lowercase()
     } else {

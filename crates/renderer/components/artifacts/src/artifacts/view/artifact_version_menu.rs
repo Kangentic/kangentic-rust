@@ -46,7 +46,11 @@ const fn row_fill_class(current: bool) -> &'static str {
 
 /// The layer of an open menu. A dialog that asks about a row covers it.
 const fn layer_class(confirming: bool) -> &'static str {
-    if confirming { "z-[49]" } else { "z-[2147483646]" }
+    if confirming {
+        "z-[49]"
+    } else {
+        "z-[2147483646]"
+    }
 }
 
 /// The room of the tick, so every name starts at one edge.
@@ -64,7 +68,12 @@ fn TickSlot(current: bool) -> Element {
 }
 
 /// Closes a menu on a press outside it and on Escape, but not while a dialog asks about one of its rows.
-fn use_menu_dismissal(mut open: Signal<bool>, confirming: bool, anchor: &ElementRef, menu: &ElementRef) {
+fn use_menu_dismissal(
+    mut open: Signal<bool>,
+    confirming: bool,
+    anchor: &ElementRef,
+    menu: &ElementRef,
+) {
     let active = open() && !confirming;
     page::use_outside_press(active, [menu, anchor], move || open.set(false));
     let anchor = anchor.clone();
@@ -103,7 +112,8 @@ pub fn ArtifactVersionMenu(
     let shows_original = shown == Some(ORIGINAL);
     let older = shown_number.map(|number| versions_before(&artifact, number));
     let older: Vec<LocalArtifactVersion> = older.into_iter().flatten().cloned().collect();
-    let version_label = |version: Number| t!("v{versionNumber}", versionNumber = version.to_string());
+    let version_label =
+        |version: Number| t!("v{versionNumber}", versionNumber = version.to_string());
     let chip_label = match (building, shown_number) {
         (Some(version), _) | (None, Some(version)) => version_label(version),
         (None, None) if shows_original => t!("Original"),
@@ -117,9 +127,11 @@ pub fn ArtifactVersionMenu(
             // ever takes the keyboard. The original does the same.
             open.then(|| {
                 Frame::new(move || {
-                    let current = menu
-                        .get()
-                        .and_then(|menu| menu.query_selector("[data-current=\"true\"]").ok().flatten());
+                    let current = menu.get().and_then(|menu| {
+                        menu.query_selector("[data-current=\"true\"]")
+                            .ok()
+                            .flatten()
+                    });
                     if let Some(current) = current {
                         page::scroll_to_nearest(&current);
                         page::focus(&current);
@@ -132,11 +144,15 @@ pub fn ArtifactVersionMenu(
         onpick.call(version);
         open.set(false);
     });
-    let published = artifact.published.as_ref().map(|published| published.version);
+    let published = artifact
+        .published
+        .as_ref()
+        .map(|published| published.version);
     let clock = app.elsewhere.local_time();
     let original = artifact.original.clone();
     let layer = layer_class(confirming);
-    let tip_label = building.map(|building| t!("Building v{building}", building = building.to_string()));
+    let tip_label =
+        building.map(|building| t!("Building v{building}", building = building.to_string()));
     rsx! {
         Tooltip {
             label: tip_label.unwrap_or_default(),
@@ -235,7 +251,10 @@ fn VersionRow(
     onpick: Callback<ViewerVersionRef>,
     ondelete: EventHandler<ArtifactDeleteRequest>,
 ) -> Element {
-    let delete_label = t!("Delete v{versionNumber}", versionNumber = version.to_string());
+    let delete_label = t!(
+        "Delete v{versionNumber}",
+        versionNumber = version.to_string()
+    );
     rsx! {
         div {
             class: row_fill_class(current),

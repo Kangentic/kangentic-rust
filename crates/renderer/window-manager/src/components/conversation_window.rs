@@ -40,7 +40,9 @@ pub fn ConversationWindow(
     let (manager, layer) = (context.manager, context.layer);
     let id = window.id.clone();
     let mut is_hovering = use_signal(|| false);
-    let open_project_id = use_store(&app.projects, |projects| projects.current_id().map(str::to_owned));
+    let open_project_id = use_store(&app.projects, |projects| {
+        projects.current_id().map(str::to_owned)
+    });
     let is_tiled = use_store(manager.store(), {
         let id = id.clone();
         move |state| {
@@ -74,7 +76,10 @@ pub fn ConversationWindow(
         use_callback(move |()| {
             if let Some((reveal, task_id)) = reveal.clone() {
                 let project_id = project_id.clone();
-                reveal.call(RevealTask { task_id, project_id });
+                reveal.call(RevealTask {
+                    task_id,
+                    project_id,
+                });
             }
         })
     };
@@ -126,7 +131,8 @@ pub fn ConversationWindow(
     let press_title_bar = {
         let title_bar = title_bar.clone();
         move |event: PointerEvent| {
-            let is_main = event.trigger_button() == Some(dioxus::html::input_data::MouseButton::Primary);
+            let is_main =
+                event.trigger_button() == Some(dioxus::html::input_data::MouseButton::Primary);
             if is_main && !is_interactive(event.web(), &title_bar) {
                 title_bar_pointer_down.call(event);
             }
@@ -288,7 +294,10 @@ pub fn ConversationWindow(
 
 /// The conversation of a window. What it is asked to show once is in the window or, for one that was open already, in
 /// the session store.
-fn use_conversation(window: &Shared<ManagedWindow>, open_project_id: Option<String>) -> ConversationView {
+fn use_conversation(
+    window: &Shared<ManagedWindow>,
+    open_project_id: Option<String>,
+) -> ConversationView {
     let app = use_windows_app();
     let manager = use_window_manager().manager;
     let shared_scroll_target = use_store(&app.sessions, {
@@ -298,7 +307,9 @@ fn use_conversation(window: &Shared<ManagedWindow>, open_project_id: Option<Stri
             target.filter(|_| sessions.conversation_session_id.as_ref() == Some(&anchor))
         }
     });
-    let tui_anchor = use_store(&app.sessions, |sessions| sessions.pending_tui_anchor.clone());
+    let tui_anchor = use_store(&app.sessions, |sessions| {
+        sessions.pending_tui_anchor.clone()
+    });
     let sessions = use_store(&app.sessions, |sessions| sessions.sessions.clone());
     let window_scroll_target = window.scroll_to_turn_uuid.clone();
     let scroll_consumed = {
@@ -330,7 +341,10 @@ fn use_conversation(window: &Shared<ManagedWindow>, open_project_id: Option<Stri
         is_task_live: Rc::new(move |task_id| {
             sessions.iter().any(|session| {
                 session.task_id == task_id
-                    && matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
+                    && matches!(
+                        session.status,
+                        SessionStatus::Running | SessionStatus::Queued
+                    )
             })
         }),
     })

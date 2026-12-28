@@ -7,9 +7,9 @@ use kangentic_shared_types::{Project, ProjectGroup};
 use kangentic_ui_kit::drag::collision::Target;
 use kangentic_ui_kit::drag::{CollisionInput, Rect};
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_drop::{
-    DropSide, OpenSlotAnchor, SidebarContainers, SidebarDropTarget, VerticalSpan, current_open_slot,
-    is_cross_container_target, is_in_header_hold, open_slot_for, resolve_sidebar_drop, sidebar_containers,
-    sidebar_drop_writes, to_static_y,
+    DropSide, OpenSlotAnchor, SidebarContainers, SidebarDropTarget, VerticalSpan,
+    current_open_slot, is_cross_container_target, is_in_header_hold, open_slot_for,
+    resolve_sidebar_drop, sidebar_containers, sidebar_drop_writes, to_static_y,
 };
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_project_order::{
     group_sidebar_projects, sidebar_visual_order,
@@ -107,7 +107,12 @@ fn a_drop_saves_what_it_changed() {
     let (grouping, containers) = usual();
     for case in load("sidebar-drop-writes") {
         let (active_id, target): (String, SidebarDropTarget) = (case.argument(0), case.argument(1));
-        case.assert_returns(&sidebar_drop_writes(&grouping, &containers, &active_id, &target));
+        case.assert_returns(&sidebar_drop_writes(
+            &grouping,
+            &containers,
+            &active_id,
+            &target,
+        ));
     }
 }
 
@@ -128,7 +133,10 @@ fn the_empty_row_follows_its_neighbor() {
             },
         };
         let slot = current_open_slot(Some(&anchor), |id| now.filter(|_| id == "a2"));
-        let points: Vec<Value> = points.iter().map(|y| point(to_static_y(*y, slot))).collect();
+        let points: Vec<Value> = points
+            .iter()
+            .map(|y| point(to_static_y(*y, slot)))
+            .collect();
         case.assert_returns(&json!({
             "slot": slot,
             "opened": open_slot_for(side, anchor.anchor_rect, 30.0),
@@ -163,10 +171,21 @@ fn rect(top: f64) -> Rect {
     }
 }
 
-type Moved = (String, String, Option<f64>, Option<f64>, Option<String>, f64);
+type Moved = (
+    String,
+    String,
+    Option<f64>,
+    Option<f64>,
+    Option<String>,
+    f64,
+);
 
 /// Plays one step, and gives what the original wrote down in it.
-fn play(drag: &mut SidebarDrag, step: &Value, lists: &(SidebarGrouping, SidebarContainers)) -> Vec<Value> {
+fn play(
+    drag: &mut SidebarDrag,
+    step: &Value,
+    lists: &(SidebarGrouping, SidebarContainers),
+) -> Vec<Value> {
     let (grouping, containers) = lists;
     let mut lines = Vec::new();
     match step[0].as_str().unwrap() {
@@ -220,7 +239,10 @@ fn a_drag_shows_and_saves_the_same_at_every_step() {
         let lists = grouped(&case.argument(0));
         let mut drag = SidebarDrag::default();
         let steps: Vec<Value> = case.argument(1);
-        let played: Vec<_> = steps.iter().map(|step| play(&mut drag, step, &lists)).collect();
+        let played: Vec<_> = steps
+            .iter()
+            .map(|step| play(&mut drag, step, &lists))
+            .collect();
         case.assert_returns(&played);
     }
 }

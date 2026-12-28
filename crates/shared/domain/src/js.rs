@@ -13,8 +13,7 @@ use serde_json::{Map, Value};
 
 /// JavaScript's `\s` as a character class for `regex`. It has U+FEFF and not U+0085, where Rust's has it
 /// the other way round.
-pub const SPACE: &str =
-    r"[\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
+pub const SPACE: &str = r"[\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
 
 /// Whether JavaScript's `\s` matches, which is also what `trim()` takes off.
 #[must_use]
@@ -65,7 +64,8 @@ const COUNTED_BYTES: usize = 254;
 /// The UTF-16 units of the characters that start in `bytes`. A sum in bytes is what the compiler can do for many
 /// at once.
 fn units_in(bytes: &[u8]) -> usize {
-    let units = |sum: u8, byte: &u8| sum + u8::from(!(0x80..0xC0).contains(byte)) + u8::from(*byte >= 0xF0);
+    let units =
+        |sum: u8, byte: &u8| sum + u8::from(!(0x80..0xC0).contains(byte)) + u8::from(*byte >= 0xF0);
     usize::from(bytes.iter().fold(0, units))
 }
 
@@ -122,7 +122,9 @@ pub fn last_units(text: &str, units: usize) -> &str {
         taken += character.len_utf16();
         taken > units
     });
-    start.map_or(text, |(index, character)| &text[index + character.len_utf8()..])
+    start.map_or(text, |(index, character)| {
+        &text[index + character.len_utf8()..]
+    })
 }
 
 /// `text.replace(/\s+/g, ' ')`
@@ -163,7 +165,11 @@ pub fn is_digits(text: &str) -> bool {
 #[must_use]
 pub fn round(value: f64) -> f64 {
     let floor = value.floor();
-    if value - floor >= 0.5 { floor + 1.0 } else { floor }
+    if value - floor >= 0.5 {
+        floor + 1.0
+    } else {
+        floor
+    }
 }
 
 /// `value.toFixed(digits)`, for a value below 10^21. A half goes away from zero, where Rust takes the even
@@ -301,7 +307,9 @@ fn parse_any_date(text: &str, zone: &TimeZone) -> Option<i64> {
         ))
     });
     let parts = ISO.captures(text)?;
-    let part = |group: usize, missing: &'static str| parts.get(group).map_or(missing, |part| part.as_str());
+    let part = |group: usize, missing: &'static str| {
+        parts.get(group).map_or(missing, |part| part.as_str())
+    };
     let (minute, second, fraction) = (part(5, "00"), part(6, "00"), part(7, "0"));
     // Counted from the start of the month, because JavaScript reads 30 February as 2 March.
     let mut days = part(3, "01").parse::<i64>().ok()? - 1;
@@ -334,7 +342,8 @@ fn parse_any_date(text: &str, zone: &TimeZone) -> Option<i64> {
 fn offset_at(wall_clock: DateTime, zone: &TimeZone) -> i64 {
     let (AmbiguousOffset::Unambiguous { offset }
     | AmbiguousOffset::Gap { before: offset, .. }
-    | AmbiguousOffset::Fold { before: offset, .. }) = zone.to_ambiguous_timestamp(wall_clock).offset();
+    | AmbiguousOffset::Fold { before: offset, .. }) =
+        zone.to_ambiguous_timestamp(wall_clock).offset();
     i64::from(offset.seconds()) * 1000
 }
 
@@ -376,9 +385,16 @@ fn write_json(value: &Value, depth: Option<usize>, written: &mut String) {
         Value::Bool(value) => written.push_str(if *value { "true" } else { "false" }),
         Value::Number(number) => {
             // Writing to a text cannot fail.
-            let _ = match number.as_i64().filter(|whole| whole.unsigned_abs() < 1 << 53) {
+            let _ = match number
+                .as_i64()
+                .filter(|whole| whole.unsigned_abs() < 1 << 53)
+            {
                 Some(whole) => write!(written, "{whole}"),
-                None => write!(written, "{}", Number::new(number.as_f64().unwrap_or(f64::NAN))),
+                None => write!(
+                    written,
+                    "{}",
+                    Number::new(number.as_f64().unwrap_or(f64::NAN))
+                ),
             };
         }
         Value::String(text) => write_json_text(text, written),
@@ -478,7 +494,9 @@ fn is_written_the_same(left: &Value, right: &Value) -> bool {
                     .zip(right)
                     .all(|(left, right)| is_written_the_same(left, right))
         }
-        (Value::Object(left), Value::Object(right)) => are_members_written_the_same(left, right, None),
+        (Value::Object(left), Value::Object(right)) => {
+            are_members_written_the_same(left, right, None)
+        }
         _ => left == right,
     }
 }
@@ -502,7 +520,10 @@ pub fn are_members_written_the_same(
         let ordered = |members| in_property_order(members).into_iter().filter(is_asked);
         return ordered(left).zip(ordered(right)).all(is_same);
     }
-    let members = left.iter().filter(is_asked).zip(right.iter().filter(is_asked));
+    let members = left
+        .iter()
+        .filter(is_asked)
+        .zip(right.iter().filter(is_asked));
     members.into_iter().all(is_same)
 }
 

@@ -298,7 +298,10 @@ async fn read_viewport(guest: &Guest) -> Option<ViewportSize> {
 }
 
 /// The first size that `matches`, or the last one read when time is up.
-async fn wait_for_viewport(guest: &Guest, matches: impl Fn(ViewportSize) -> bool) -> Option<ViewportSize> {
+async fn wait_for_viewport(
+    guest: &Guest,
+    matches: impl Fn(ViewportSize) -> bool,
+) -> Option<ViewportSize> {
     let deadline = Instant::now() + RESIZE_SETTLE_TIMEOUT;
     loop {
         let last = read_viewport(guest).await;
@@ -406,7 +409,13 @@ fn capture_note_for(
             .map(current_pane_dip)
             .map_or_else(
                 || " this pane".to_owned(),
-                |pane| format!(" this {}x{} pane", js::round(pane.width), js::round(pane.height)),
+                |pane| {
+                    format!(
+                        " this {}x{} pane",
+                        js::round(pane.width),
+                        js::round(pane.height)
+                    )
+                },
             );
         sentences.push(format!(
             "Screenshots of this viewport come back at {}x{} ({} image px per CSS px), the most{pane} can hold. \
@@ -471,7 +480,10 @@ impl Viewports {
 
     fn pop_out_of(&self, entry: &BrowserPaneEntry) -> Option<(PopOutOwner, Arc<dyn PopOutWindow>)> {
         let owner = PopOutOwner {
-            project_id: entry.project_id.clone().filter(|project| !project.is_empty())?,
+            project_id: entry
+                .project_id
+                .clone()
+                .filter(|project| !project.is_empty())?,
             owner_key: entry.task_id.clone(),
         };
         let window = self.pop_outs.window_for(&owner)?;
@@ -518,7 +530,11 @@ impl Viewports {
 
     fn host_zoom(&self, guest: &Guest) -> f64 {
         let zoom = self.places.host_zoom(guest);
-        if zoom == 0.0 || zoom.is_nan() { 1.0 } else { zoom }
+        if zoom == 0.0 || zoom.is_nan() {
+            1.0
+        } else {
+            zoom
+        }
     }
 
     /// What limits a screenshot of this page. `None` for a hidden window, which can grow for one.
@@ -661,7 +677,10 @@ impl Viewports {
         }
         let mechanism = self.mechanism(entry);
         let current = read_viewport(guest).await;
-        let fallback = existing.as_ref().map(|existing| existing.requested).or(current);
+        let fallback = existing
+            .as_ref()
+            .map(|existing| existing.requested)
+            .or(current);
         let width = request.width.or_else(|| fallback.map(|size| size.width));
         let width = clamp_dimension(width.unwrap_or(DEFAULT_LANE_WIDTH));
         let explicit_zoom = if request.zoom.is_some() {
@@ -696,11 +715,15 @@ impl Viewports {
                     )
                 })?;
                 Laid {
-                    measured: resize_window_to_viewport(&Resized::Lane(window), guest, target).await,
+                    measured: resize_window_to_viewport(&Resized::Lane(window), guest, target)
+                        .await,
                     window_max: None,
                 }
             }
-            ViewportMechanism::WindowResize => self.lay_out_in_window(guest, entry, target, request).await?,
+            ViewportMechanism::WindowResize => {
+                self.lay_out_in_window(guest, entry, target, request)
+                    .await?
+            }
             ViewportMechanism::DeviceEmulation => {
                 self.lay_out_in_pane(guest, entry, target, explicit_zoom, pixel_ratio)
                     .await?
@@ -711,7 +734,9 @@ impl Viewports {
         let exact = is_within(viewport, target);
         still_there(guest)?;
         let zoom = guest.zoom();
-        let display = self.display_of(guest).map(|display| display.work_area.size());
+        let display = self
+            .display_of(guest)
+            .map(|display| display.work_area.size());
         let max_window_viewport = display.and(laid.window_max);
         let is_emulated = mechanism == ViewportMechanism::DeviceEmulation;
         let surface = is_emulated
@@ -729,7 +754,13 @@ impl Viewports {
             let surface = self.capture_surface_at_capture_time(guest, entry).await;
             let capture = page_state.map(|state| viewport_capture_of(&state, surface.as_ref()));
             notes.extend(capture.and_then(|capture| {
-                capture_note_for(capture, surface.as_ref(), entry, pixel_ratio, device_pixel_ratio)
+                capture_note_for(
+                    capture,
+                    surface.as_ref(),
+                    entry,
+                    pixel_ratio,
+                    device_pixel_ratio,
+                )
             }));
         } else if pixel_ratio.is_some() {
             notes.push(
@@ -837,7 +868,9 @@ impl Viewports {
             viewport,
             device_scale_factor: state.map_or(0.0, |state| state.device_pixel_ratio),
             zoom: guest.zoom(),
-            display: self.display_of(guest).map(|display| display.work_area.size()),
+            display: self
+                .display_of(guest)
+                .map(|display| display.work_area.size()),
             max_window_viewport: None,
             exact: true,
             visible_fraction: 1.0,
@@ -872,7 +905,10 @@ impl Viewports {
     }
 }
 
-async fn settled_state(guest: &Guest, surface: Option<GuestCaptureSurface>) -> Option<PageCaptureState> {
+async fn settled_state(
+    guest: &Guest,
+    surface: Option<GuestCaptureSurface>,
+) -> Option<PageCaptureState> {
     // With no deadline it never fails.
     guest
         .driver
@@ -883,7 +919,12 @@ async fn settled_state(guest: &Guest, surface: Option<GuestCaptureSurface>) -> O
 }
 
 /// How much of the layout the pane shows, and how much of the pane's height the layout covers.
-fn coverage(viewport: ViewportSize, pane: ViewportSize, zoom: f64, entry: &BrowserPaneEntry) -> (f64, f64) {
+fn coverage(
+    viewport: ViewportSize,
+    pane: ViewportSize,
+    zoom: f64,
+    entry: &BrowserPaneEntry,
+) -> (f64, f64) {
     let has_area = viewport.width > 0.0 && viewport.height > 0.0;
     let visible = if has_area {
         (pane.width / zoom / viewport.width)
@@ -927,9 +968,10 @@ fn ignored_position_note(mechanism: ViewportMechanism, anchor: WindowAnchor) -> 
              of its own. Call kangentic_browser_pop_out first, then set_viewport {{ position: \"{}\" }}.",
             anchor.as_str(),
         )),
-        ViewportMechanism::LaneResize => {
-            Some("`position` was ignored: a lane is offscreen, so it has nowhere to be placed.".to_owned())
-        }
+        ViewportMechanism::LaneResize => Some(
+            "`position` was ignored: a lane is offscreen, so it has nowhere to be placed."
+                .to_owned(),
+        ),
     }
 }
 
@@ -940,13 +982,15 @@ fn clamped_note(
     max: Option<ViewportSize>,
 ) -> String {
     match (display, max) {
-        (Some(display), Some(max)) if target.width > max.width || target.height > max.height => format!(
-            "A window's viewport is its display's work area ({}x{}) minus the window frame and this pane's own \
+        (Some(display), Some(max)) if target.width > max.width || target.height > max.height => {
+            format!(
+                "A window's viewport is its display's work area ({}x{}) minus the window frame and this pane's own \
              toolbars, so the largest viewport a window on this display can have is {}x{} - which is what you got. \
              That is `maxWindowViewport` in this response. For anything larger, kangentic_browser_dock and \
              set_viewport on the docked pane: device emulation is not bounded by a monitor.",
-            display.width, display.height, max.width, max.height,
-        ),
+                display.width, display.height, max.width, max.height,
+            )
+        }
         _ => format!(
             "The surface clamped this request to {}x{}. Measurements are against that, not the request.",
             viewport.width, viewport.height,

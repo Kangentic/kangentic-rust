@@ -15,8 +15,8 @@ use kangentic_pty_output::process_tag::reap::{
     reap_tagged_once, stop_process_tree,
 };
 use kangentic_pty_output::process_tag::scan::{
-    KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessScan, ReaderError, ScanOptions,
-    ScanStep, ScannedProcess,
+    KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessScan, ReaderError,
+    ScanOptions, ScanStep, ScannedProcess,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -35,7 +35,10 @@ struct Computer {
 }
 
 fn pid_list(processes: &[&ScannedProcess]) -> String {
-    let pids: Vec<String> = processes.iter().map(|scanned| scanned.pid.to_string()).collect();
+    let pids: Vec<String> = processes
+        .iter()
+        .map(|scanned| scanned.pid.to_string())
+        .collect();
     pids.join(" ")
 }
 
@@ -56,7 +59,9 @@ impl Computer {
 
     /// The next answer of a list, or its last one again.
     fn answer(&self, list: &str, asked: &Cell<usize>) -> Result<Option<&Value>, ReaderError> {
-        let answers = self.script[list].as_array().filter(|answers| !answers.is_empty());
+        let answers = self.script[list]
+            .as_array()
+            .filter(|answers| !answers.is_empty());
         let Some(answers) = answers else {
             return Ok(None);
         };
@@ -89,8 +94,12 @@ impl ProcessReader for Computer {
             "scan"
         };
         self.note(what.to_owned());
-        let scan = self.answer("scans", &self.scans)?.cloned().unwrap_or_default();
-        let recorded: Vec<RecordedProcess> = serde_json::from_value(scan["processes"].clone()).unwrap();
+        let scan = self
+            .answer("scans", &self.scans)?
+            .cloned()
+            .unwrap_or_default();
+        let recorded: Vec<RecordedProcess> =
+            serde_json::from_value(scan["processes"].clone()).unwrap();
         Ok(ProcessScan {
             processes: processes(recorded),
             unreadable_count: serde_json::from_value(scan["unreadableCount"].clone()).unwrap(),
@@ -112,7 +121,8 @@ impl ProcessReader for Computer {
     fn describe(&self, targets: &[&ScannedProcess]) -> HashMap<u32, String> {
         self.note(format!("describe {}", pid_list(targets)));
         let label_of = |target: &&ScannedProcess| {
-            let label = self.script["labels"][format!("{}:{}", target.pid, target.start_key)].as_str()?;
+            let label =
+                self.script["labels"][format!("{}:{}", target.pid, target.start_key)].as_str()?;
             Some((target.pid, label.to_owned()))
         };
         targets.iter().filter_map(label_of).collect()
@@ -160,9 +170,11 @@ impl Surroundings for Computer {
         if let Some(roots) = self.script.get("liveRoots") {
             return serde_json::from_value(roots.clone()).unwrap();
         }
-        let pids: Option<Vec<u32>> = serde_json::from_value(self.script["liveRootPids"].clone()).unwrap();
+        let pids: Option<Vec<u32>> =
+            serde_json::from_value(self.script["liveRootPids"].clone()).unwrap();
         let pids = pids.unwrap_or_default().into_iter();
-        pids.map(|pid| CensusLiveRoot { pid, task_id: None }).collect()
+        pids.map(|pid| CensusLiveRoot { pid, task_id: None })
+            .collect()
     }
 
     fn wait(&self, milliseconds: u64) {

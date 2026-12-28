@@ -3,8 +3,8 @@
 use dioxus::prelude::*;
 use kangentic_shared_domain::js::to_fixed;
 use kangentic_shared_types::{
-    ActivityState, ActivityStatsSnapshot, ActivityStatsSnapshotCompensationCounters, EventType, Number,
-    OrUnknown, SessionEvent,
+    ActivityState, ActivityStatsSnapshot, ActivityStatsSnapshotCompensationCounters, EventType,
+    Number, OrUnknown, SessionEvent,
 };
 use kangentic_ui_stores_board::{Rows, Shared};
 
@@ -29,7 +29,9 @@ const fn band_color(state: ActivityState) -> &'static str {
 
 fn event_color(event: &OrUnknown<EventType>) -> &'static str {
     match event.known() {
-        Some(EventType::ToolStart | EventType::ToolEnd | EventType::ToolSelectionStart) => "#38bdf8",
+        Some(EventType::ToolStart | EventType::ToolEnd | EventType::ToolSelectionStart) => {
+            "#38bdf8"
+        }
         Some(EventType::SubagentStart | EventType::SubagentStop) => "#a855f7",
         Some(EventType::BackgroundShellStart | EventType::BackgroundShellEnd) => "#f97316",
         Some(EventType::Idle) => "#94a3b8",
@@ -89,7 +91,10 @@ const fn counters(of: &ActivityStatsSnapshotCompensationCounters) -> [(&'static 
         ("force-thinking", of.force_thinking),
         ("force-idle", of.force_idle),
         ("unmatched-bg-shell-end", of.unmatched_bg_shell_end),
-        ("ignored-inner-subagent-stop", of.ignored_inner_subagent_stop),
+        (
+            "ignored-inner-subagent-stop",
+            of.ignored_inner_subagent_stop,
+        ),
         ("duplicate-subagent-stop", of.duplicate_subagent_stop),
         ("duplicate-subagent-start", of.duplicate_subagent_start),
         ("internal-agent-tool-event", of.internal_agent_tool_event),
@@ -152,7 +157,11 @@ fn track_top(index: u8) -> f64 {
 }
 
 #[component]
-fn Drawing(snapshot: Shared<ActivityStatsSnapshot>, events: Option<Rows<SessionEvent>>, now: f64) -> Element {
+fn Drawing(
+    snapshot: Shared<ActivityStatsSnapshot>,
+    events: Option<Rows<SessionEvent>>,
+    now: f64,
+) -> Element {
     let window_start = now - WINDOW_MS;
     let x_of = |moment: f64| ((moment - window_start) / WINDOW_MS).clamp(0.0, 1.0) * VIEW_WIDTH;
     let ticks = events.iter().flat_map(|events| events.iter());
@@ -175,7 +184,12 @@ fn Drawing(snapshot: Shared<ActivityStatsSnapshot>, events: Option<Rows<SessionE
             };
             let tip = title(&format!("Timer: {}. Fires at {when}", watchdog.short_label));
             let opacity = if deadline <= now { "1" } else { "0.95" };
-            (number(x_of(signal.get())), number(x_of(deadline)), opacity, tip)
+            (
+                number(x_of(signal.get())),
+                number(x_of(deadline)),
+                opacity,
+                tip,
+            )
         });
     let height = number(TIMELINE_HEIGHT_PX);
     let track = number(TRACK_HEIGHT_PX);
@@ -299,7 +313,11 @@ fn Drawing(snapshot: Shared<ActivityStatsSnapshot>, events: Option<Rows<SessionE
 
 /// The `s` of an English plural.
 pub(crate) fn plural(count: Number) -> &'static str {
-    if count == Number::from(1_usize) { "" } else { "s" }
+    if count == Number::from(1_usize) {
+        ""
+    } else {
+        "s"
+    }
 }
 
 #[component]

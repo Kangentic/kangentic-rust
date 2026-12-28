@@ -14,7 +14,8 @@ use serde_json::Value;
 
 use super::pass_store::{ReadSummaryCandidates, SaveSummaries, SummaryPassStore};
 use super::prompt::{
-    SUMMARY_BATCH_SIZE, SummaryReplyGaps, build_summary_prompt, describe_reply_gaps, parse_summary_reply,
+    SUMMARY_BATCH_SIZE, SummaryReplyGaps, build_summary_prompt, describe_reply_gaps,
+    parse_summary_reply,
 };
 use super::sources::SummaryCandidate;
 use super::store::SummaryRow;
@@ -79,7 +80,10 @@ fn reply_gaps_line(
         };
         positions.iter().map(name).collect::<Vec<_>>().join(", ")
     };
-    let mut parts = vec![format!("tasks={}", batch.len()), format!("lines={}", gaps.lines)];
+    let mut parts = vec![
+        format!("tasks={}", batch.len()),
+        format!("lines={}", gaps.lines),
+    ];
     for (what, positions) in [
         ("left out", &gaps.missing),
         ("wrote twice", &gaps.written_twice),
@@ -121,7 +125,8 @@ impl Asked<'_> {
 async fn ask<'pass>(writer: &SummaryWriter, batch: &'pass [SummaryCandidate]) -> Asked<'pass> {
     let prompt = build_summary_prompt(batch.iter().map(|candidate| &candidate.input));
     let reply = (writer.write)(prompt).await;
-    let failed = |error: &Caught| tracing::warn!("[retrieval] a summary batch failed: {}", error.message);
+    let failed =
+        |error: &Caught| tracing::warn!("[retrieval] a summary batch failed: {}", error.message);
     Asked {
         batch,
         reply: reply.inspect_err(failed).ok(),
@@ -139,7 +144,9 @@ async fn ask_alone<'pass>(
     let lane = || async {
         while next.load(Ordering::Relaxed) < tasks.len() && (pass.should_continue)() {
             let position = next.fetch_add(1, Ordering::Relaxed);
-            let Some(task) = tasks.get(position) else { break };
+            let Some(task) = tasks.get(position) else {
+                break;
+            };
             let answer = ask(&pass.writer, task).await;
             lock(&answers).push((position, answer));
         }
@@ -193,7 +200,10 @@ pub async fn run_summary_pass(
             Some(reply) if writer_answered && asked.batch.len() > 1 && !labelled => {
                 if let Some(gaps) = describe_reply_gaps(reply, asked.batch.len()) {
                     let then = Some("asking each task alone");
-                    tracing::info!("{}", reply_gaps_line(&pass.project_id, asked.batch, &gaps, then));
+                    tracing::info!(
+                        "{}",
+                        reply_gaps_line(&pass.project_id, asked.batch, &gaps, then)
+                    );
                 }
                 alone.extend(asked.batch.chunks(1));
             }

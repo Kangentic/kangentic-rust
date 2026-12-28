@@ -39,8 +39,10 @@ pub trait ReturnRecapSources {
     ) -> LocalBoxFuture<'static, Result<Option<CommitsSince>, Caught>>;
 
     /// The last reply of a session's agent.
-    fn final_reply(&self, run: &IsolatedRunRecord)
-    -> LocalBoxFuture<'static, Result<Option<String>, Caught>>;
+    fn final_reply(
+        &self,
+        run: &IsolatedRunRecord,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>>;
 
     fn column_name(&self, swimlane_id: &str) -> Option<String>;
 }
@@ -63,7 +65,10 @@ pub struct ReturnRecapFacts {
 /// When the task's own conversation was last at work.
 #[must_use]
 pub fn main_conversation_left_at(record: &SessionRecord) -> &str {
-    let left_at = record.suspended_at.as_deref().or(record.exited_at.as_deref());
+    let left_at = record
+        .suspended_at
+        .as_deref()
+        .or(record.exited_at.as_deref());
     left_at.unwrap_or(&record.started_at)
 }
 
@@ -81,7 +86,10 @@ pub async fn gather_return_recap(
         return Ok(None);
     }
     let name_of = |run: &IsolatedRunRecord| {
-        let swimlane_id = run.isolated_swimlane_id.as_deref().filter(|id| !id.is_empty());
+        let swimlane_id = run
+            .isolated_swimlane_id
+            .as_deref()
+            .filter(|id| !id.is_empty());
         swimlane_id
             .and_then(|id| sources.column_name(id))
             .filter(|name| !name.is_empty())
@@ -114,7 +122,11 @@ pub async fn gather_return_recap(
     });
     let (commits, replies) = try_join(commits, try_join_all(replies)).await?;
     let replies: Vec<ColumnReply> = replies.into_iter().flatten().collect();
-    if commits.as_ref().is_none_or(|commits| total_of(commits) == 0) && replies.is_empty() {
+    if commits
+        .as_ref()
+        .is_none_or(|commits| total_of(commits) == 0)
+        && replies.is_empty()
+    {
         return Ok(None);
     }
     Ok(Some(ReturnRecapFacts {
@@ -199,12 +211,12 @@ pub fn format_return_recap(facts: &ReturnRecapFacts, opening: ReturnRecapOpening
     }
     let request = match opening {
         ReturnRecapOpening::Prefix => None,
-        ReturnRecapOpening::BeforeCommand => {
-            Some("Reply with one line saying you have read this. The next instruction follows once you do.")
-        }
-        ReturnRecapOpening::Acknowledge => {
-            Some("Reply with one line saying you have read this, then wait for the next instruction.")
-        }
+        ReturnRecapOpening::BeforeCommand => Some(
+            "Reply with one line saying you have read this. The next instruction follows once you do.",
+        ),
+        ReturnRecapOpening::Acknowledge => Some(
+            "Reply with one line saying you have read this, then wait for the next instruction.",
+        ),
     };
     if let Some(request) = request {
         lines.extend([String::new(), request.to_owned()]);

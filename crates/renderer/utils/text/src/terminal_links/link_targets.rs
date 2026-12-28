@@ -16,7 +16,9 @@ pub trait TerminalLinkBrowser {
 
 /// The user's "Click opens links in" setting.
 #[must_use]
-pub fn read_link_click_target(link_click_target: Option<&OrUnknown<LinkClickTarget>>) -> LinkClickTarget {
+pub fn read_link_click_target(
+    link_click_target: Option<&OrUnknown<LinkClickTarget>>,
+) -> LinkClickTarget {
     link_click_target
         .and_then(OrUnknown::known)
         .unwrap_or(LinkClickTarget::Default)

@@ -14,8 +14,12 @@ const CONVERSATION_UUID: &str = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 /// `runtime.sessionId.fromHook(hookContext)`: the conversation a hook names. A context that was cut is searched.
 #[must_use]
 pub fn conversation_id_from_hook(hook_context: &str) -> Option<String> {
-    static CONVERSATION: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(&format!(r#""conversationId"\s*:\s*"({CONVERSATION_UUID})""#), ""));
+    static CONVERSATION: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            &format!(r#""conversationId"\s*:\s*"({CONVERSATION_UUID})""#),
+            "",
+        )
+    });
     let id = match js::parse_json(hook_context) {
         Some(context) => js::full_text(context.get("conversationId")).map(str::to_owned),
         None => CONVERSATION.group(hook_context, 1).map(str::to_owned),
@@ -30,9 +34,15 @@ pub fn conversation_id_from_hook(hook_context: &str) -> Option<String> {
 pub fn conversation_id_from_output(data: &str) -> Option<String> {
     static AT_SHUTDOWN: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(&format!(r"agy\s+--conversation=({CONVERSATION_UUID})"), ""));
-    static PRINTED: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(&format!(r#""conversation_id"\s*:\s*"({CONVERSATION_UUID})""#), ""));
-    let id = AT_SHUTDOWN.group(data, 1).or_else(|| PRINTED.group(data, 1));
+    static PRINTED: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            &format!(r#""conversation_id"\s*:\s*"({CONVERSATION_UUID})""#),
+            "",
+        )
+    });
+    let id = AT_SHUTDOWN
+        .group(data, 1)
+        .or_else(|| PRINTED.group(data, 1));
     id.map(str::to_owned)
 }
 
@@ -75,10 +85,12 @@ pub fn model_display_name(slug: &str) -> String {
     let word = |part: &String| match part.as_str() {
         "gpt" => "GPT".to_owned(),
         "oss" => "OSS".to_owned(),
-        size if size.starts_with(|first: char| first.is_ascii_digit()) => match size.strip_suffix('b') {
-            Some(count) => format!("{count}B"),
-            None => size.to_owned(),
-        },
+        size if size.starts_with(|first: char| first.is_ascii_digit()) => {
+            match size.strip_suffix('b') {
+                Some(count) => format!("{count}B"),
+                None => size.to_owned(),
+            }
+        }
         name => capitalize(name),
     };
     let words: Vec<String> = parts.iter().map(word).collect();
@@ -95,8 +107,14 @@ pub fn model_display_name(slug: &str) -> String {
 #[must_use]
 pub fn injection_sequence(spec: &crate::spawn::SettingsChangeSpec) -> Vec<String> {
     let changes = [
-        ("/model", spec.model.as_deref().filter(|_| spec.model_changed)),
-        ("/effort", spec.effort.as_deref().filter(|_| spec.effort_changed)),
+        (
+            "/model",
+            spec.model.as_deref().filter(|_| spec.model_changed),
+        ),
+        (
+            "/effort",
+            spec.effort.as_deref().filter(|_| spec.effort_changed),
+        ),
     ];
     let commands = changes
         .into_iter()

@@ -11,16 +11,19 @@ use kangentic_protocol::crypto::CryptoError;
 use kangentic_protocol::crypto::cipher_state::CipherState;
 use kangentic_protocol::crypto::handshake::{
     Handshake, PairingInitiatorOptions, PairingResponderOptions, SessionHandshakeOptions,
-    create_pairing_initiator_handshake, create_pairing_responder_handshake, create_session_handshake,
+    create_pairing_initiator_handshake, create_pairing_responder_handshake,
+    create_session_handshake,
 };
 use kangentic_protocol::crypto::primitives::{
     Ed25519KeyPair, X25519KeyPair, aead_decrypt, aead_encrypt, bytes_to_hex, derive_labeled_key,
-    ed25519_sign, ed25519_verify, hex_to_bytes, x25519_public_key_from, x25519_shared_secret, xaead_decrypt,
-    xaead_encrypt,
+    ed25519_sign, ed25519_verify, hex_to_bytes, x25519_public_key_from, x25519_shared_secret,
+    xaead_decrypt, xaead_encrypt,
 };
 use kangentic_protocol::crypto::random::{RandomError, RandomSource, SystemRandom};
 use kangentic_protocol::crypto::sas::derive_short_authentication_string;
-use kangentic_protocol::crypto::secretstream::{FrameTag, SecretstreamPair, derive_secretstream_pair};
+use kangentic_protocol::crypto::secretstream::{
+    FrameTag, SecretstreamPair, derive_secretstream_pair,
+};
 use kangentic_protocol::crypto::slot::{derive_pairing_slot_id, derive_session_slot_id};
 use kangentic_protocol::pairing::confirm::{open_pairing_confirm, seal_pairing_confirm};
 use kangentic_protocol::version::PROTOCOL_VERSION;
@@ -119,7 +122,9 @@ fn sealed_messages() {
     }
     for case in cases("xaead-open") {
         let (key, nonce) = (array(&bytes(&case, 0)), array(&bytes(&case, 1)));
-        case.assert_result(&xaead_decrypt(&key, &nonce, &bytes(&case, 2), &bytes(&case, 3)).map(hex));
+        case.assert_result(
+            &xaead_decrypt(&key, &nonce, &bytes(&case, 2), &bytes(&case, 3)).map(hex),
+        );
     }
 }
 
@@ -170,7 +175,10 @@ fn sides(setup: &HandshakeSetup) -> HashMap<&'static str, Handshake> {
         |public_key| array(&unhex(public_key)),
     );
     let desktop_expects = pair(setup.desktop_expects.as_ref().unwrap_or(&setup.phone)).public_key;
-    let (phone_version, desktop_version) = (version(&setup.phone_version), version(&setup.desktop_version));
+    let (phone_version, desktop_version) = (
+        version(&setup.phone_version),
+        version(&setup.desktop_version),
+    );
     let (phone, desktop) = if setup.pattern == "KK" {
         let desktop_starts = setup.desktop_starts.unwrap_or(false);
         let session = |initiator, local_static, remote_static, protocol_version, random| {
@@ -243,7 +251,10 @@ fn step_result(side: &mut Handshake, text: Result<Vec<u8>, CryptoError>) -> Valu
             "secondSeals": [second(4), second(5)],
         })
     });
-    assert!(side.take_finished().is_none(), "the keys were given out twice");
+    assert!(
+        side.take_finished().is_none(),
+        "the keys were given out twice"
+    );
     json!({
         "text": hex(text),
         "hash": hex(side.handshake_hash()),
@@ -265,9 +276,9 @@ fn handshakes() {
                 let Some(side) = sides.get_mut(step[0].as_str()) else {
                     match step[1].as_str() {
                         "flip" => {
-                            let at = value
-                                .parse()
-                                .unwrap_or_else(|_| message.len() - value[1..].parse::<usize>().unwrap());
+                            let at = value.parse().unwrap_or_else(|_| {
+                                message.len() - value[1..].parse::<usize>().unwrap()
+                            });
                             message[at] ^= 1;
                         }
                         "cut" => message.truncate(value.parse().unwrap()),
@@ -312,7 +323,10 @@ fn a_failed_handshake_is_used_up() {
     let mut bad = good.clone();
     bad[40] ^= 1;
     assert_eq!(desktop.read_message(&bad), Err(CryptoError::InvalidTag));
-    assert_eq!(desktop.read_message(&good), Err(CryptoError::NoMoreMessages));
+    assert_eq!(
+        desktop.read_message(&good),
+        Err(CryptoError::NoMoreMessages)
+    );
     assert_eq!(desktop.write_message(&[]), Err(CryptoError::NoMoreMessages));
     assert!(desktop.take_finished().is_none());
 }
@@ -399,11 +413,13 @@ fn the_phones_yes() {
         let mut tried: Vec<Vec<u8>> = case
             .argument::<Vec<String>>(1)
             .iter()
-            .map(|change| match (change.as_str(), change.strip_prefix("says ")) {
-                ("flip", _) => flipped.clone(),
-                (_, Some(text)) => cipher().encrypt_with_ad(&[], text.as_bytes()).unwrap(),
-                (bytes, None) => unhex(bytes),
-            })
+            .map(
+                |change| match (change.as_str(), change.strip_prefix("says ")) {
+                    ("flip", _) => flipped.clone(),
+                    (_, Some(text)) => cipher().encrypt_with_ad(&[], text.as_bytes()).unwrap(),
+                    (bytes, None) => unhex(bytes),
+                },
+            )
             .collect();
         tried.extend([frame.clone(), frame.clone()]);
         let opened: Vec<bool> = tried

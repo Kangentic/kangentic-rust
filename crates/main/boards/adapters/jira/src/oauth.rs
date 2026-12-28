@@ -9,7 +9,8 @@ use kangentic_analytics::analytics::handled_report;
 use kangentic_boards_shared::error::{BoardError, NetworkFailure};
 use kangentic_boards_shared::outside::{Browser, Http, HttpRequest, fetch};
 use kangentic_boards_shared::shared::loopback_sign_in::{
-    LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts, LoopbackProvider, LoopbackSignInOptions,
+    LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts, LoopbackProvider,
+    LoopbackSignInOptions,
 };
 use kangentic_boards_shared::shared::sealed_token::{
     JIRA_SEAL_INFO, SealedCallback, SealedSignInKeys, read_sealed_callback,
@@ -194,12 +195,14 @@ pub(super) async fn finish(
     tokens: JiraTokens,
 ) -> Result<JiraCredential, BoardError> {
     let checked = check_sign_in(accounts, site, tokens).await;
-    checked.map_err(|error| match as_http_error(&error).map(|error| error.status) {
-        Some(401 | 403) => cannot_open(server_label(site)),
-        Some(429 | 500..) => BoardError::SignInFailed(atlassian_unavailable()),
-        None if is_network_failure(&error) => BoardError::SignInFailed(atlassian_unavailable()),
-        _ => error,
-    })
+    checked.map_err(
+        |error| match as_http_error(&error).map(|error| error.status) {
+            Some(401 | 403) => cannot_open(server_label(site)),
+            Some(429 | 500..) => BoardError::SignInFailed(atlassian_unavailable()),
+            None if is_network_failure(&error) => BoardError::SignInFailed(atlassian_unavailable()),
+            _ => error,
+        },
+    )
 }
 
 /// What `signInWithAtlassian` waits for.
@@ -222,7 +225,9 @@ pub(super) fn sign_in_options(
             let callback = read_sealed_callback(query, &opening, JIRA_SEAL_INFO, LOG_PREFIX);
             answer_of(callback, clock.now_ms())
         }),
-        finish: Box::new(move |tokens| Box::pin(async move { finish(&accounts, &site, tokens).await })),
+        finish: Box::new(move |tokens| {
+            Box::pin(async move { finish(&accounts, &site, tokens).await })
+        }),
         pages: LoopbackPages {
             done: t!(
                 "You can close this tab and return to Kangentic.",

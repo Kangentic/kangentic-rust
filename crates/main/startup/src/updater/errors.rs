@@ -18,7 +18,11 @@ macro_rules! pattern {
 pattern!(URL_QUERY, r#"(\bhttps?:\/\/[^\s"'?#]*)[?#][^\s"']*"#, "i");
 pattern!(TRANSIENT_HTTP_CODE, r"^HTTP_ERROR_(5\d\d|408|429|618)$");
 pattern!(CHROMIUM_NETWORK, "net::ERR_");
-pattern!(ABORTED_BY_SERVER, "Request has been aborted by the server", "i");
+pattern!(
+    ABORTED_BY_SERVER,
+    "Request has been aborted by the server",
+    "i"
+);
 pattern!(CANNOT_PIPE, r#"Cannot pipe ".*":"#, "i");
 pattern!(
     TRANSIENT_DOWNLOAD_STATUS,
@@ -39,7 +43,10 @@ pattern!(
 pattern!(AUTHORIZATION_DENIED, r"\bOSStatus error -60005(?!\d)");
 pattern!(AUTHORIZATION_CANCELED, r"\bOSStatus error -60006(?!\d)");
 pattern!(SHIPIT_STAGING_FOLDER, r"\bupdate\.[A-Za-z0-9]+(?=\/)");
-pattern!(SUDO_FALLBACK_FAILURE, r"\bCommand sudo exited with code 1\b");
+pattern!(
+    SUDO_FALLBACK_FAILURE,
+    r"\bCommand sudo exited with code 1\b"
+);
 pattern!(PRERELEASE_VERSION, r"^\d+\.\d+\.\d+-");
 
 fn message(error: &Caught) -> &str {
@@ -126,7 +133,8 @@ pub fn has_transient_network_cause(error: &Caught) -> bool {
         code(error),
         Some("ERR_UPDATER_INVALID_RELEASE_FEED" | "ERR_UPDATER_LATEST_VERSION_NOT_FOUND")
     );
-    (is_wrapper_code || FEED_WRAPPER.is_match(message(error))) && TRANSIENT_CAUSE.is_match(message(error))
+    (is_wrapper_code || FEED_WRAPPER.is_match(message(error)))
+        && TRANSIENT_CAUSE.is_match(message(error))
 }
 
 /// `isElevationDeniedError(error)`: the user closed the password prompt of Linux.

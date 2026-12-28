@@ -20,12 +20,13 @@ use serde_json::{Value, json};
 
 use crate::fake_disk::FakeDisk;
 use crate::outside::{
-    HANGS, Host, detection_of, detection_with, failed, host_gone, host_printed, logged, pretend_programs,
-    printed,
+    HANGS, Host, detection_of, detection_with, failed, host_gone, host_printed, logged,
+    pretend_programs, printed,
 };
 use crate::{Computer, each_case, target_named};
 
-const HELP: &str = include_str!("../../../../../../../tests/fixtures/codex-help/codex-0.171.0-help.txt");
+const HELP: &str =
+    include_str!("../../../../../../../tests/fixtures/codex-help/codex-0.171.0-help.txt");
 const EXEC_HELP: &str =
     include_str!("../../../../../../../tests/fixtures/codex-help/codex-0.171.0-exec-help.txt");
 
@@ -63,15 +64,17 @@ fn builds_the_command() {
         each_case(fixture, |case| {
             let mut recorded: Value = case.argument(0);
             let findings = CodexFindings {
-                hook_state_override: recorded["codexHookStateOverride"].as_str().map(str::to_owned),
+                hook_state_override: recorded["codexHookStateOverride"]
+                    .as_str()
+                    .map(str::to_owned),
                 hook_set: hook_set(recorded["codexHookSet"].as_str()),
-                help_features: recorded["codexHelpFeatures"]
-                    .as_object()
-                    .map(|features| CodexHelpFeatures {
+                help_features: recorded["codexHelpFeatures"].as_object().map(|features| {
+                    CodexHelpFeatures {
                         model_override: features["modelOverride"] == true,
                         approve_for_me: features["approveForMe"] == true,
                         exec_approve_for_me: features["execApproveForMe"] == true,
-                    }),
+                    }
+                }),
             };
             recorded["agentPath"] = recorded["codexPath"].take();
             let mut options: SpawnCommandOptions = serde_json::from_value(recorded).unwrap();
@@ -177,8 +180,16 @@ fn starts_in_a_distro_without_what_cannot_be_placed_there() {
         let target = launch_target("wsl", "nat");
         let (built, log) = hooked_launch(&confirmed(), &computer, "/app/hook", target);
         let command = &built.command;
-        assert_eq!(command.contains("mcp_servers.kangentic"), has_tools, "{command}");
-        assert_eq!(built.hooks_passed, !warnings.contains(&no_hooks), "{command}");
+        assert_eq!(
+            command.contains("mcp_servers.kangentic"),
+            has_tools,
+            "{command}"
+        );
+        assert_eq!(
+            built.hooks_passed,
+            !warnings.contains(&no_hooks),
+            "{command}"
+        );
         assert_eq!(command.contains("hooks."), built.hooks_passed, "{command}");
         assert_eq!(log.len(), warnings.len(), "{log:?}");
         for (line, warning) in log.iter().zip(warnings) {
@@ -192,12 +203,18 @@ fn passes_hooks_a_shell_and_toml_carry_as_they_are() {
     for platform in [Platform::Windows, Platform::Linux] {
         for runner in [CodexHookRunner::Program, CodexHookRunner::Wsl] {
             for hook in codex_hook_definitions(platform, runner, CodexHookSet::Extended) {
-                assert!(!hook.config_override.contains('"'), "{}", hook.config_override);
-                let is_plain = |unit: char| unit.is_ascii_alphanumeric() || r"_./:+=-\ ".contains(unit);
+                assert!(
+                    !hook.config_override.contains('"'),
+                    "{}",
+                    hook.config_override
+                );
+                let is_plain =
+                    |unit: char| unit.is_ascii_alphanumeric() || r"_./:+=-\ ".contains(unit);
                 assert!(hook.command.chars().all(is_plain), "{}", hook.command);
             }
         }
-        let hook = &codex_hook_definitions(platform, CodexHookRunner::Program, CodexHookSet::Base)[0];
+        let hook =
+            &codex_hook_definitions(platform, CodexHookRunner::Program, CodexHookSet::Base)[0];
         let command = if platform.is_windows() {
             r".kangentic\codex-event-bridge.exe event-bridge env:KANGENTIC_EVENTS_PATH session_start"
         } else {
@@ -267,7 +284,8 @@ fn takes_the_trust_codex_lists_for_the_hooks_it_was_given() {
 fn says_what_the_hooks_left_on_the_disk() {
     each_case("codex-hook-load", |case| {
         let machine = Computer::of(case).machine;
-        let (events_path, place): (Option<String>, Option<String>) = (case.argument(1), case.argument(2));
+        let (events_path, place): (Option<String>, Option<String>) =
+            (case.argument(1), case.argument(2));
         let phase: SessionIdHookLoadPhase = case.argument(3);
         let target = place.map(|place| {
             let target = match place.as_str() {
@@ -317,7 +335,8 @@ fn changes_the_trust_in_the_users_config() {
                 let mut answers = Vec::new();
                 for step in &steps {
                     let step: Vec<&str> = step.iter().map(String::as_str).collect();
-                    let target = target_named_on(step.get(2).copied().unwrap_or_default(), platform);
+                    let target =
+                        target_named_on(step.get(2).copied().unwrap_or_default(), platform);
                     let place = target.as_ref().map(CliTarget::place);
                     answers.push(match step[..] {
                         ["put", path, text] => {
@@ -326,8 +345,12 @@ fn changes_the_trust_in_the_users_config() {
                         }
                         ["sweep"] => json!(config.sweep_removed_folder_trust().await),
                         ["move", old, new] => json!(config.migrate_project_data(old, new).await),
-                        ["ensure", folder, _] => json!(config.ensure_worktree_trust(folder, place).await),
-                        ["remove", folder, _] => json!(config.remove_worktree_trust(folder, place).await),
+                        ["ensure", folder, _] => {
+                            json!(config.ensure_worktree_trust(folder, place).await)
+                        }
+                        ["remove", folder, _] => {
+                            json!(config.remove_worktree_trust(folder, place).await)
+                        }
                         _ => unreachable!("{step:?}"),
                     });
                 }
@@ -347,14 +370,19 @@ fn target_named_on(name: &str, platform: Platform) -> Option<CliTarget> {
 fn keeps_every_change_of_tasks_that_start_together() {
     let computer = Computer::with(FakeDisk::default(), Platform::Linux);
     let config = CodexConfig::new(computer.machine.clone());
-    let folders: Vec<String> = (0..12).map(|number| format!("/home/dev/task-{number}")).collect();
+    let folders: Vec<String> = (0..12)
+        .map(|number| format!("/home/dev/task-{number}"))
+        .collect();
     let trusted = folders
         .iter()
         .map(|folder| config.ensure_worktree_trust(folder, None));
     runtime().block_on(futures_util::future::join_all(trusted));
     let written = &computer.disk.files()["/home/dev/.codex/config.toml"];
     for folder in &folders {
-        assert!(written.contains(&format!("[projects.'{folder}']")), "{written}");
+        assert!(
+            written.contains(&format!("[projects.'{folder}']")),
+            "{written}"
+        );
     }
 }
 
@@ -404,7 +432,10 @@ fn features_cache(
     let platform = computer.machine.platform;
     let (off_main, runs) = pretend_programs(platform, answer);
     let targets = Arc::clone(&detection_of(computer, Arc::clone(&off_main)).targets);
-    (CodexHelpFeaturesCache::new(off_main, targets, platform), runs)
+    (
+        CodexHelpFeaturesCache::new(off_main, targets, platform),
+        runs,
+    )
 }
 
 fn both_helps(line: &str) -> &'static str {
@@ -431,15 +462,23 @@ async fn reads_both_helps_once_for_the_files_of_one_program() {
             r#""C:\npm dir\codex.cmd" exec --help"#
         ]
     );
-    assert_eq!(cache.features_for(r"C:\npm dir\codex.ps1"), Some(ALL_FEATURES));
+    assert_eq!(
+        cache.features_for(r"C:\npm dir\codex.ps1"),
+        Some(ALL_FEATURES)
+    );
     assert_eq!(cache.features_for(r"C:\other\codex.cmd"), None);
-    cache.settle(&[shim, r"C:\npm dir\codex"], WHOLE_BOUND).await;
+    cache
+        .settle(&[shim, r"C:\npm dir\codex"], WHOLE_BOUND)
+        .await;
     assert_eq!(runs.count(), 2);
 
     cache.forget(shim);
     assert_eq!(cache.features_for(shim), None);
     cache.settle(&[shim], WHOLE_BOUND).await;
-    assert_eq!((runs.count(), cache.features_for(shim)), (4, Some(ALL_FEATURES)));
+    assert_eq!(
+        (runs.count(), cache.features_for(shim)),
+        (4, Some(ALL_FEATURES))
+    );
     cache.clear();
     assert_eq!(cache.features_for(shim), None);
 }
@@ -468,7 +507,11 @@ async fn keeps_no_help_that_could_not_be_read() {
 #[tokio::test(start_paused = true)]
 async fn a_help_that_failed_does_not_wait_for_the_other() {
     let (cache, runs) = features_cache(&windows(), |line| {
-        failed(if line.contains("exec") { HANGS } else { "untracked" })
+        failed(if line.contains("exec") {
+            HANGS
+        } else {
+            "untracked"
+        })
     });
     let read = tokio::time::timeout(WHOLE_BOUND, cache.read("codex.cmd"));
     assert_eq!(read.await.unwrap(), None);
@@ -486,7 +529,8 @@ async fn asks_nothing_of_a_codex_whose_distro_does_not_answer() {
     assert_eq!(cache.read(path).await, None);
     let no_catalog = |_| async { unreachable!() };
     let no_flag = async { unreachable!() };
-    let found = discover_codex_capabilities(&computer.machine, &targets, path, no_catalog, no_flag).await;
+    let found =
+        discover_codex_capabilities(&computer.machine, &targets, path, no_catalog, no_flag).await;
     let nothing = json!({ "supportsModelOverride": false, "effortLevels": [] });
     assert_eq!(serde_json::to_value(found).unwrap(), nothing);
     assert_eq!(runs.count(), 0);
@@ -555,11 +599,16 @@ async fn reads_no_help_of_a_host_that_prints_none() {
 
 /// A rollout whose records name these models.
 fn rollout(models: &[&str]) -> String {
-    let record = |model: &&str| json!({ "type": "turn_context", "payload": { "model": model } }).to_string();
+    let record =
+        |model: &&str| json!({ "type": "turn_context", "payload": { "model": model } }).to_string();
     models.iter().map(record).collect::<Vec<_>>().join("\n")
 }
 
-async fn discover(computer: &Computer, catalog: Option<CodexModelCatalog>, lists_model: bool) -> Value {
+async fn discover(
+    computer: &Computer,
+    catalog: Option<CodexModelCatalog>,
+    lists_model: bool,
+) -> Value {
     let (off_main, _) = pretend_programs(computer.machine.platform, |_| failed("not-started"));
     let targets = Arc::clone(&detection_of(computer, off_main).targets);
     let read_catalog = |target: Option<CliTarget>| async move {
@@ -567,7 +616,8 @@ async fn discover(computer: &Computer, catalog: Option<CodexModelCatalog>, lists
         catalog.map(Arc::new)
     };
     let flag = std::future::ready(lists_model);
-    let found = discover_codex_capabilities(&computer.machine, &targets, "codex", read_catalog, flag).await;
+    let found =
+        discover_codex_capabilities(&computer.machine, &targets, "codex", read_catalog, flag).await;
     serde_json::to_value(found).unwrap()
 }
 
@@ -575,7 +625,9 @@ async fn discover(computer: &Computer, catalog: Option<CodexModelCatalog>, lists
 async fn offers_the_models_codex_lists_and_then_those_of_its_rollouts() {
     let catalog = || CodexModelCatalog {
         models: vec!["z-model".to_owned(), "gpt-b".to_owned()],
-        display_names: [("z-model".to_owned(), "Z".to_owned())].into_iter().collect(),
+        display_names: [("z-model".to_owned(), "Z".to_owned())]
+            .into_iter()
+            .collect(),
         effort_levels: vec!["low".to_owned(), "high".to_owned()],
         ..CodexModelCatalog::default()
     };
@@ -599,9 +651,11 @@ async fn offers_the_models_codex_lists_and_then_those_of_its_rollouts() {
         "modelDisplayNames": { "z-model": "Z" },
         "effortLevels": ["low", "high"],
     });
-    assert_eq!(discover(&computer, Some(catalog()), true).await, with_catalog);
-    let from_rollouts =
-        json!({ "supportsModelOverride": true, "models": ["gpt-a", "gpt-b", "gpt-c"], "effortLevels": [] });
+    assert_eq!(
+        discover(&computer, Some(catalog()), true).await,
+        with_catalog
+    );
+    let from_rollouts = json!({ "supportsModelOverride": true, "models": ["gpt-a", "gpt-b", "gpt-c"], "effortLevels": [] });
     assert_eq!(discover(&computer, None, true).await, from_rollouts);
     let no_flag = discover(&computer, Some(catalog()), false).await;
     assert_eq!(
@@ -627,7 +681,9 @@ async fn reads_the_version_codex_prints() {
         computer.disk.put("/opt/codex", "x");
         let (off_main, _) = pretend_programs(Platform::Linux, move |_| printed(output));
         let detector = codex_detector(&computer.machine, detection_of(&computer, off_main));
-        let found = detector.detect(Some("/opt/codex"), Default::default()).await;
+        let found = detector
+            .detect(Some("/opt/codex"), Default::default())
+            .await;
         assert_eq!(found.version.as_deref(), version, "{output}");
     }
 }

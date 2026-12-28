@@ -17,15 +17,17 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::{CHANGES_FILE_SEED_MAX_CHARS, PopOutChangesFileSeed};
 use kangentic_shared_types::{
     GitDiffRange, GitDiffScope, GitFileContentInput, GitFileContentResult,
-    GitFileImageInputKnownFingerprints, GitImageContentResult, OrUnknown, PopOutChangesFileParams, ThemeMode,
+    GitFileImageInputKnownFingerprints, GitImageContentResult, OrUnknown, PopOutChangesFileParams,
+    ThemeMode,
 };
 use kangentic_ui_changes::changes_pick_diff::{
     LinePick, PickLineChange, align_diff_lines, build_pick_diff, pick_label,
 };
 use kangentic_ui_changes::diff_content::{
     DiffContentCache, DiffReads, ImageCompareMode, ImageDecoder, changes_file_seed_from,
-    diff_content_from_seed, diff_content_image_bytes, diff_scope_key, empty_diff_text, fetch_diff_content,
-    fetch_document_image, image_compare_state, is_same_diff_content, trim_image_cache,
+    diff_content_from_seed, diff_content_image_bytes, diff_scope_key, empty_diff_text,
+    fetch_diff_content, fetch_document_image, image_compare_state, is_same_diff_content,
+    trim_image_cache,
 };
 use kangentic_ui_changes::diff_render_options::{select_diff_algorithm_options, viewer_theme};
 use kangentic_ui_changes::diff_viewer_snapshot::{
@@ -74,7 +76,11 @@ impl From<RecordedPick> for LinePick {
 fn lays_two_texts_out_as_one_and_copies_a_pick() {
     for case in cases("align-diff-lines") {
         let (original, modified): (String, String) = (case.argument(0), case.argument(1));
-        let aligned = align_diff_lines(&original, &modified, &case.argument::<Vec<PickLineChange>>(2));
+        let aligned = align_diff_lines(
+            &original,
+            &modified,
+            &case.argument::<Vec<PickLineChange>>(2),
+        );
         let lines: Vec<Value> = aligned
             .iter()
             .map(|line| json!({ "kind": line.kind, "originalLine": line.original_line, "modifiedLine": line.modified_line, "text": line.text }))
@@ -150,7 +156,8 @@ fn says_what_a_viewer_shows_when_it_fails() {
             original: side_reads(case.argument(2)),
             modified: side_reads(case.argument(3)),
         };
-        let (is_split, language, hides, pending, in_progress, matches) = case.argument::<RecordedState>(4);
+        let (is_split, language, hides, pending, in_progress, matches) =
+            case.argument::<RecordedState>(4);
         let state = DiffViewerSnapshotState {
             view_mode: if is_split { "split" } else { "inline" }.to_owned(),
             language,
@@ -266,13 +273,19 @@ fn compares_and_keeps_what_was_read() {
         case.assert_returns(&after);
     }
     for case in cases("image-compare-state") {
-        let side = |index| case.argument::<Option<DiffImageSide>>(index).map(Shared::new);
+        let side = |index| {
+            case.argument::<Option<DiffImageSide>>(index)
+                .map(Shared::new)
+        };
         let image = DiffImageContent {
             original: side(0),
             modified: side(1),
             fingerprints: GitFileImageInputKnownFingerprints::default(),
         };
-        case.assert_returns(&image_compare_state(&image, case.argument::<ImageCompareMode>(2)));
+        case.assert_returns(&image_compare_state(
+            &image,
+            case.argument::<ImageCompareMode>(2),
+        ));
     }
 }
 
@@ -361,9 +374,13 @@ impl ImageDecoder for FirstBytes {
 fn outside(answers: &Answers) -> (FakeCore, FirstBytes, DiffReads) {
     let core = FakeCore::default();
     let answer = answers.clone();
-    core.answer(move |_: git::FileContent| answer_of::<GitFileContentResult>(answer.file_content.clone()));
+    core.answer(move |_: git::FileContent| {
+        answer_of::<GitFileContentResult>(answer.file_content.clone())
+    });
     let answer = answers.clone();
-    core.answer(move |_: git::FileImage| answer_of::<GitImageContentResult>(answer.file_image.clone()));
+    core.answer(move |_: git::FileImage| {
+        answer_of::<GitImageContentResult>(answer.file_image.clone())
+    });
     let answer = answers.clone();
     core.answer(move |_: pop_out::Open| answer_of::<bool>(answer.open.clone()));
     let images = FirstBytes::default();
@@ -543,7 +560,11 @@ fn finds_the_language_of_a_code_block() {
         ("\tts\n", "typescript"),
     ];
     for (fence, language) in found {
-        assert_eq!(language_for_fence(&languages, fence), Some(language), "{fence:?}");
+        assert_eq!(
+            language_for_fence(&languages, fence),
+            Some(language),
+            "{fence:?}"
+        );
     }
     for fence in ["cobol", "type script", "", "   ", "\n"] {
         assert_eq!(language_for_fence(&languages, fence), None, "{fence:?}");

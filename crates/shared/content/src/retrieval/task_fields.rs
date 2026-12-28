@@ -134,7 +134,8 @@ fn moment(milliseconds: Number, time_zone: &TimeZone) -> Option<DateTime> {
 }
 
 fn iso_date(milliseconds: Number) -> String {
-    moment(milliseconds, &TimeZone::UTC).map_or_else(String::new, |moment| moment.date().to_string())
+    moment(milliseconds, &TimeZone::UTC)
+        .map_or_else(String::new, |moment| moment.date().to_string())
 }
 
 fn texts(value: Option<Number>) -> Option<String> {
@@ -178,7 +179,9 @@ impl KnowledgeGraphTaskField {
                 "how many files the task's branch changed against its base, from git. Blank when the task never recorded it."
             }
             Self::LinesAdded => "lines of code the task's branch added against its base, from git.",
-            Self::LinesRemoved => "lines of code the task's branch removed against its base, from git.",
+            Self::LinesRemoved => {
+                "lines of code the task's branch removed against its base, from git."
+            }
             Self::LastActive => {
                 "the date of the task's most recent activity, as YYYY-MM-DD. Use this for anything about recency or a date window."
             }
@@ -287,7 +290,8 @@ pub fn constant_fields(rows: &[KnowledgeGraphTaskFacts]) -> Vec<KnowledgeGraphTa
     }
     let is_constant = |field: &KnowledgeGraphTaskField| {
         let cell = field.cell(first);
-        *field != KnowledgeGraphTaskField::Ticket && others.iter().all(|row| field.cell(row) == cell)
+        *field != KnowledgeGraphTaskField::Ticket
+            && others.iter().all(|row| field.cell(row) == cell)
     };
     KnowledgeGraphTaskField::ALL
         .iter()
@@ -316,8 +320,11 @@ mod tests {
                     })
                 })
                 .collect();
-            let labels = [KnowledgeGraphNodeOutcome::Done, KnowledgeGraphNodeOutcome::Active]
-                .map(|outcome| task_outcome_label(outcome).id());
+            let labels = [
+                KnowledgeGraphNodeOutcome::Done,
+                KnowledgeGraphNodeOutcome::Active,
+            ]
+            .map(|outcome| task_outcome_label(outcome).id());
             case.assert_returns(&(fields, labels));
         }
     }
@@ -349,7 +356,10 @@ mod tests {
                 ..KnowledgeGraphTaskFacts::default()
             };
             let field = KnowledgeGraphTaskField::LastActive;
-            case.assert_returns(&(field.cell(&facts), field.display(&facts, Locale::En, &new_york)));
+            case.assert_returns(&(
+                field.cell(&facts),
+                field.display(&facts, Locale::En, &new_york),
+            ));
         }
     }
 
@@ -358,7 +368,10 @@ mod tests {
     #[test]
     fn writes_a_duration_that_is_no_number() {
         assert_eq!(format_task_duration(Number::new(f64::NAN)), "NaNh");
-        assert_eq!(format_task_duration(Number::new(f64::INFINITY)), "Infinityh");
+        assert_eq!(
+            format_task_duration(Number::new(f64::INFINITY)),
+            "Infinityh"
+        );
     }
 
     #[test]

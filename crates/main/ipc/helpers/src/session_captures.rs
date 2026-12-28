@@ -26,7 +26,13 @@ pub fn session_capture_dir(
     if !rules.is_valid_session_id(session_id) {
         return Err("A session capture folder needs a well-formed session id".into());
     }
-    Ok(platform.join(&[project_root, ".kangentic", "sessions", session_id, "captures"]))
+    Ok(platform.join(&[
+        project_root,
+        ".kangentic",
+        "sessions",
+        session_id,
+        "captures",
+    ]))
 }
 
 /// `pathForAgent`: the path from the agent's folder, or the whole one on another drive.

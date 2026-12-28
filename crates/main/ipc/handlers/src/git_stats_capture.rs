@@ -12,7 +12,9 @@ use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, join_all, select};
 use indexmap::IndexMap;
 use kangentic_agent_common::platform::Platform;
-use kangentic_db_repositories::{RepositoryError, UsageHistoryGitStatsInput, UsageHistoryRepository};
+use kangentic_db_repositories::{
+    RepositoryError, UsageHistoryGitStatsInput, UsageHistoryRepository,
+};
 use kangentic_git_core::diff_service::{ChurnSummary, DiffService};
 use kangentic_git_core::error::GitDirectoryMissingError;
 use kangentic_git_core::git_client::GitNotOnPathError;
@@ -45,7 +47,9 @@ pub fn resolve_default_base_branch(
     settings: &dyn Settings,
     project_path: Option<&str>,
 ) -> String {
-    let of_board = board.default_base_branch().filter(|branch| !branch.is_empty());
+    let of_board = board
+        .default_base_branch()
+        .filter(|branch| !branch.is_empty());
     let config = match project_path.filter(|path| !path.is_empty()) {
         Some(path) => settings.effective(path),
         None => settings.global(),
@@ -98,7 +102,8 @@ impl ChurnGit for Git {
         let diffs = DiffService::new(git.clone(), folder);
         Box::pin(async move {
             let counting = diffs.get_churn_summary(&base_branch);
-            git.via_git_read(GitReadPriority::Background, counting).await
+            git.via_git_read(GitReadPriority::Background, counting)
+                .await
         })
     }
 }
@@ -227,7 +232,12 @@ impl GitStatsCapture {
         base_branch: &str,
         worktree: Option<&str>,
     ) -> Result<Option<ChurnSummary>, ChurnFailure> {
-        let failed = |is_second_try| move |error| ChurnFailure { error, is_second_try };
+        let failed = |is_second_try| {
+            move |error| ChurnFailure {
+                error,
+                is_second_try,
+            }
+        };
         match self.parts.git.churn(folder, base_branch).await {
             Err(GitError::Command(GitCommandError {
                 git_cause: GitFailureCause::Permission,
@@ -266,9 +276,15 @@ impl GitStatsCapture {
     }
 
     fn report(&self, error: &(dyn Error + 'static), step: &'static str, is_second_try: bool) {
-        let detail_tags: &[_] = if is_second_try { &[("attempts", "2")] } else { &[] };
+        let detail_tags: &[_] = if is_second_try {
+            &[("attempts", "2")]
+        } else {
+            &[]
+        };
         let tags = [("area", "git_stats"), ("step", step)];
-        self.parts.reports.report(HANDLER_STEP, error, &tags, detail_tags);
+        self.parts
+            .reports
+            .report(HANDLER_STEP, error, &tags, detail_tags);
     }
 
     /// `captureGitChurn`: counts the lines a task changed since its base branch, and writes them on the session that
@@ -305,7 +321,10 @@ impl GitStatsCapture {
         default_base_branch: Option<&str>,
     ) -> Result<(), Failure> {
         let worktree = task.worktree_path.as_deref();
-        let Some(folder) = worktree.or(project_path).filter(|folder| !folder.is_empty()) else {
+        let Some(folder) = worktree
+            .or(project_path)
+            .filter(|folder| !folder.is_empty())
+        else {
             return Ok(());
         };
         let state = task.pr_state.as_ref().and_then(|state| state.known());
@@ -339,7 +358,10 @@ impl GitStatsCapture {
             canonical_record_id: canonical_record_id.to_owned(),
         };
         let named = [task.base_branch.as_deref(), default_base_branch];
-        let mut named = named.into_iter().flatten().filter(|branch| !branch.is_empty());
+        let mut named = named
+            .into_iter()
+            .flatten()
+            .filter(|branch| !branch.is_empty());
         let base_branch = named.next().unwrap_or("main").to_owned();
         let read = self.read_churn_shared(folder, base_branch, capture.worktree.clone());
         let app = self.clone();
@@ -352,7 +374,8 @@ impl GitStatsCapture {
 
     fn finish(&self, capture: &Capture, read: Result<Option<ChurnSummary>, ChurnFailure>) {
         let task = js::first_units(&capture.task_id, 8);
-        let failed = |why: &str| tracing::warn!("[GIT_STATS] Churn read failed for task {task}: {why}");
+        let failed =
+            |why: &str| tracing::warn!("[GIT_STATS] Churn read failed for task {task}: {why}");
         match read {
             Ok(None) => tracing::warn!(
                 "[GIT_STATS] Churn read skipped for task {task}: its folder was gone before a second try."
@@ -363,7 +386,10 @@ impl GitStatsCapture {
                     self.report(&error, "churn_write", false);
                 }
             }
-            Err(ChurnFailure { error, is_second_try }) => {
+            Err(ChurnFailure {
+                error,
+                is_second_try,
+            }) => {
                 failed(&churn_failure_line(&error));
                 if !self.churn_folder_gone(&error, &capture.folder) {
                     self.report(&error, "churn_write", is_second_try);
@@ -373,9 +399,12 @@ impl GitStatsCapture {
     }
 
     fn write(&self, capture: &Capture, stats: ChurnSummary) -> Result<(), RepositoryError> {
-        let is_nothing = stats.lines_added == 0.0 && stats.lines_removed == 0.0 && stats.files_changed == 0;
-        let is_lost =
-            || capture.was_here && self.folder_lost_since_read(&capture.folder, capture.worktree.as_deref());
+        let is_nothing =
+            stats.lines_added == 0.0 && stats.lines_removed == 0.0 && stats.files_changed == 0;
+        let is_lost = || {
+            capture.was_here
+                && self.folder_lost_since_read(&capture.folder, capture.worktree.as_deref())
+        };
         if is_nothing || is_lost() {
             return Ok(());
         }
@@ -415,7 +444,11 @@ impl ChurnReads for GitStatsCapture {
 }
 
 fn has_churn(record: &SessionRecord) -> bool {
-    let counts = [record.lines_added, record.lines_removed, record.files_changed];
+    let counts = [
+        record.lines_added,
+        record.lines_removed,
+        record.files_changed,
+    ];
     counts.into_iter().flatten().any(|count| count > 0.0)
 }
 
@@ -434,7 +467,8 @@ fn churn_failure_line(error: &GitError) -> String {
     let name = match error {
         GitError::Command(error) => {
             let mut lines = error.stderr.lines();
-            let of_git = lines.find(|line| line.starts_with("fatal: ") || line.starts_with("error: "));
+            let of_git =
+                lines.find(|line| line.starts_with("fatal: ") || line.starts_with("error: "));
             return of_git.unwrap_or(GitCommandError::NAME).to_owned();
         }
         GitError::DirectoryMissing(_) => GitDirectoryMissingError::NAME,

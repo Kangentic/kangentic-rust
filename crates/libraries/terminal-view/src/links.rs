@@ -142,7 +142,11 @@ impl Hover {
 
     /// Once every finder answered, drops the links that overlap one from a finder before it.
     pub(crate) fn drop_overlaps(&mut self, finders: usize, columns: i32) {
-        let Some(answers) = self.answers.as_mut().filter(|answers| answers.len() == finders) else {
+        let Some(answers) = self
+            .answers
+            .as_mut()
+            .filter(|answers| answers.len() == finders)
+        else {
             return;
         };
         let mut kept: Vec<(i32, i32)> = Vec::new();
@@ -152,7 +156,9 @@ impl Hover {
                 if first > last {
                     return true;
                 }
-                let overlaps = kept.iter().any(|(start, end)| first <= *end && *start <= last);
+                let overlaps = kept
+                    .iter()
+                    .any(|(start, end)| first <= *end && *start <= last);
                 if !overlaps {
                     kept.push((first, last));
                 }
@@ -178,7 +184,11 @@ fn link_number(line: &Line, column: usize) -> u32 {
 /// Two bugs of xterm are kept. It never finds a link that starts on the last letter of a line. And it
 /// can take the one letter after a link for a link too, because it looks at that letter in a place where
 /// it has meanwhile put a letter of the line above or below.
-pub(crate) fn written_on(content: &Content, row: i32, is_web_address: fn(&str) -> bool) -> Option<Vec<Link>> {
+pub(crate) fn written_on(
+    content: &Content,
+    row: i32,
+    is_web_address: fn(&str) -> bool,
+) -> Option<Vec<Link>> {
     let line = content.buffer().line_at(row - 1)?;
     let mut links = Vec::new();
     let length = line.trimmed_len();
@@ -233,7 +243,9 @@ fn with_wrapped(
     let (mut first_row, mut first) = (row, start);
     while first == 0
         && row - first_row < most
-        && buffer.line_at(first_row - 1).is_some_and(|line| line.is_wrapped)
+        && buffer
+            .line_at(first_row - 1)
+            .is_some_and(|line| line.is_wrapped)
         && let Some(above) = buffer.line_at(first_row - 2)
     {
         let length = above.trimmed_len();

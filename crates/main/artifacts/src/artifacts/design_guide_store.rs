@@ -8,7 +8,9 @@ use kangentic_shared_content::artifacts::design_guide_changes::{
     apply_guide_changes, guide_changes_from_text, merge_guide_edit, stored_guide_changes,
 };
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{ArtifactsConfig, ConfigSetResult, DesignGuideChange, DesignGuideEdit, ipc};
+use kangentic_shared_types::{
+    ArtifactsConfig, ConfigSetResult, DesignGuideChange, DesignGuideEdit, ipc,
+};
 use serde_json::{Value, json};
 
 use super::ArtifactError;
@@ -29,7 +31,9 @@ fn checked_edit(raw: &Value) -> Result<DesignGuideEdit, ArtifactError> {
             changes: changes_in(raw, "changes")?,
         })
     };
-    edit().ok_or_else(|| ArtifactError::Refused("That is not an edit of the design guide.".to_owned()))
+    edit().ok_or_else(|| {
+        ArtifactError::Refused("That is not an edit of the design guide.".to_owned())
+    })
 }
 
 pub struct DesignGuideStore {
@@ -77,7 +81,11 @@ impl DesignGuideStore {
     /// # Errors
     ///
     /// Refuses what is no [`DesignGuideEdit`].
-    pub fn save_edited(&self, raw: &Value, now: Timestamp) -> Result<ConfigSetResult, ArtifactError> {
+    pub fn save_edited(
+        &self,
+        raw: &Value,
+        now: Timestamp,
+    ) -> Result<ConfigSetResult, ArtifactError> {
         let DesignGuideEdit { opened, changes } = checked_edit(raw)?;
         let persisted = self.save(|current| {
             if current == opened {

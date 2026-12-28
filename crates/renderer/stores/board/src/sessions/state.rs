@@ -6,8 +6,8 @@
 use indexmap::IndexMap;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ArtifactsPlace, AssistantMessageTrailEntry, BrowserCrashKind,
-    ChangesFileGroup, ConversationTabRequest, GitDiffScope, Number, OrUnknown, QueueSnapshot, Session,
-    SessionEvent, SessionUsage, TaskDetailViewStateChangesViewMode, ViewerVersionRef,
+    ChangesFileGroup, ConversationTabRequest, GitDiffScope, Number, OrUnknown, QueueSnapshot,
+    Session, SessionEvent, SessionUsage, TaskDetailViewStateChangesViewMode, ViewerVersionRef,
 };
 pub use kangentic_ui_utils_board::open::TransientSessionEntry;
 use kangentic_ui_utils_text::rate_limit_window::RateLimitSnapshot;

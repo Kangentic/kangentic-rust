@@ -24,8 +24,8 @@ use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_remote_hosts::rejoin_sessions::RunSoFar;
 use kangentic_shared_domain::sessions::{is_shell_pane_session, takes_no_agent_slot};
 use kangentic_shared_types::{
-    Number, PtyResizeOrigin, Session, SessionResumer, SessionStatus, SessionUsageModel, SpawnSessionInput,
-    StartBlockedReason,
+    Number, PtyResizeOrigin, Session, SessionResumer, SessionStatus, SessionUsageModel,
+    SpawnSessionInput, StartBlockedReason,
 };
 use kangentic_transition_engine::column_capacity::ColumnHolder;
 use serde_json::json;
@@ -205,7 +205,10 @@ fn queued_row(id: &str, start: &StartInput, now_ms: f64) -> ManagedSession {
             .exit_sequence
             .clone()
             .unwrap_or_else(|| placeholder.exit_sequence.clone()),
-        agent_parser: start.agent.clone().map(|agent| agent as Rc<dyn AgentParser>),
+        agent_parser: start
+            .agent
+            .clone()
+            .map(|agent| agent as Rc<dyn AgentParser>),
         agent: start.agent.clone(),
         permission_mode: input.permission_mode.clone().flatten(),
         status: Cell::new(SessionStatus::Queued),
@@ -238,7 +241,10 @@ impl SessionManager {
     }
 
     /// Waits for these starts, which were cancelled, but not for ever.
-    pub(super) fn await_spawns_settled(&self, spawns: Vec<Rc<InFlightSpawn>>) -> LocalBoxFuture<'static, ()> {
+    pub(super) fn await_spawns_settled(
+        &self,
+        spawns: Vec<Rc<InFlightSpawn>>,
+    ) -> LocalBoxFuture<'static, ()> {
         let main = self.parts.main.clone();
         Box::pin(async move {
             if spawns.is_empty() {
@@ -438,13 +444,21 @@ impl SessionManager {
 
     /// `spawn(input)`: starts a session, or puts it in the line when no slot is free. It goes on whether anybody
     /// waits for the answer or not.
-    pub fn spawn(self: &Rc<Self>, start: impl Into<StartInput>) -> Answer<Result<Session, StartError>> {
+    pub fn spawn(
+        self: &Rc<Self>,
+        start: impl Into<StartInput>,
+    ) -> Answer<Result<Session, StartError>> {
         begin(&self.parts.main, self.clone().run_spawn(start.into()))
     }
 
     fn release_hold(&self, start: &StartInput, session_id: &str) {
-        let agent = start.agent.as_deref().map(|agent| agent as &dyn AgentParser);
-        self.parts.holds.release(agent, &start.input.cwd, session_id);
+        let agent = start
+            .agent
+            .as_deref()
+            .map(|agent| agent as &dyn AgentParser);
+        self.parts
+            .holds
+            .release(agent, &start.input.cwd, session_id);
     }
 
     async fn run_spawn(self: Rc<Self>, start: StartInput) -> Result<Session, StartError> {
@@ -458,7 +472,9 @@ impl SessionManager {
         if start.input.input_in_alternate_screen == Some(true)
             && let Some(id) = &given_id
         {
-            self.input_in_alternate_screen.borrow_mut().insert(id.clone());
+            self.input_in_alternate_screen
+                .borrow_mut()
+                .insert(id.clone());
         }
         if start.input.hidden_until_adopted == Some(true) {
             return self.spawn_hidden(start).await;
@@ -467,7 +483,10 @@ impl SessionManager {
         if has_hidden && !start.input.task_id.is_empty() {
             self.discard_hidden_of(&start.input.task_id).await;
         }
-        if self.queue.should_queue(Some(&GatedInput::from(&start.input))) {
+        if self
+            .queue
+            .should_queue(Some(&GatedInput::from(&start.input)))
+        {
             return Ok(self.enqueue(start));
         }
         let takes_slot = !takes_no_agent_slot(&GatedInput::from(&start.input));
@@ -548,14 +567,16 @@ impl SessionManager {
             return Err(error.into());
         };
         if matches!(refusal.refusal, StartRefusal::BatchShimUnresolved { .. }) {
-            self.parts.launches.report_preflight_failure(PreflightFailure {
-                cause: "queued_start",
-                error: Some(refusal.clone().into()),
-                agent: start.input.agent_name.as_deref(),
-                agent_cli_version: None,
-                start_path: start.input.start_path,
-                is_already_counted: false,
-            });
+            self.parts
+                .launches
+                .report_preflight_failure(PreflightFailure {
+                    cause: "queued_start",
+                    error: Some(refusal.clone().into()),
+                    agent: start.input.agent_name.as_deref(),
+                    agent_cli_version: None,
+                    start_path: start.input.start_path,
+                    is_already_counted: false,
+                });
         }
         self.refuse_queued_start(session_id, refusal);
         Ok(())
@@ -608,7 +629,10 @@ impl SessionManager {
     async fn spawn_hidden(self: &Rc<Self>, mut start: StartInput) -> Result<Session, StartError> {
         let id = start.input.id.clone();
         let id = id.unwrap_or_else(|| Uuid::new_v4().to_string());
-        if self.queue.should_queue(Some(&GatedInput::from(&start.input))) {
+        if self
+            .queue
+            .should_queue(Some(&GatedInput::from(&start.input)))
+        {
             self.release_hold(&start, &id);
             self.input_in_alternate_screen.borrow_mut().remove(&id);
             return Err(StartError::NoSlotForEarlyLaunch);
@@ -707,7 +731,10 @@ impl SessionManager {
             columns: grid.cols,
             rows: grid.rows,
         }];
-        let adopted = self.parts.host.adopt_remote_sessions(&remote.host_id, &asked);
+        let adopted = self
+            .parts
+            .host
+            .adopt_remote_sessions(&remote.host_id, &asked);
         let mut adopted = adopted.await.map_err(StartError::Adoption)?;
         let Some(pty) = adopted.swap_remove(&id).flatten() else {
             return Ok(None);
@@ -724,14 +751,18 @@ impl SessionManager {
             }
         };
         if let Some(run) = adoption.run_so_far {
-            self.telemetry
-                .restore_run_totals(&session.id, &run.tool_breakdown, run.compaction_count);
+            self.telemetry.restore_run_totals(
+                &session.id,
+                &run.tool_breakdown,
+                run.compaction_count,
+            );
         }
         if let Some(model) = adoption.model_so_far {
             self.telemetry.seed_model_if_unreported(&session.id, model);
         }
         if let Some(occupancy) = adoption.occupancy_so_far {
-            self.telemetry.seed_occupancy_if_unknown(&session.id, occupancy);
+            self.telemetry
+                .seed_occupancy_if_unknown(&session.id, occupancy);
         }
         if let Some(row) = self.registry.get(&session.id) {
             self.set_once(&row.agent_start_observed_at);
@@ -777,7 +808,9 @@ impl SessionManager {
             abandoned: Cell::default(),
             settled: has_settled.map(drop).boxed_local().shared(),
         });
-        self.in_flight.borrow_mut().insert(id.clone(), spawn.clone());
+        self.in_flight
+            .borrow_mut()
+            .insert(id.clone(), spawn.clone());
 
         let started = self.perform_tracked_spawn(&start, rejoin.clone()).await;
         match &started {
@@ -830,11 +863,20 @@ impl SessionManager {
         }
         if input.resuming == Some(true) && input.transient != Some(true) && !is_rejoin {
             let resumed_id = input.agent_session_id.clone().flatten();
-            self.announce_resumed(id, resumed_id, input.resumed_by.unwrap_or(SessionResumer::User));
+            self.announce_resumed(
+                id,
+                resumed_id,
+                input.resumed_by.unwrap_or(SessionResumer::User),
+            );
         }
     }
 
-    fn announce_resumed(&self, session_id: &str, resumed_id: Option<String>, resumed_by: SessionResumer) {
+    fn announce_resumed(
+        &self,
+        session_id: &str,
+        resumed_id: Option<String>,
+        resumed_by: SessionResumer,
+    ) {
         let Some(session) = self.registry.get(session_id) else {
             return;
         };
@@ -858,7 +900,10 @@ impl SessionManager {
         if let Some(agent) = &start.agent {
             self.registry.note_agent(agent);
         }
-        let row = self.spawn_flow().perform_spawn(start.request(), rejoin).await?;
+        let row = self
+            .spawn_flow()
+            .perform_spawn(start.request(), rejoin)
+            .await?;
         // The registry made the row, so it knows it.
         let session = self.registry.row_of(&row);
         let session = session.or_else(|| self.registry.get(&row.id()));
@@ -984,7 +1029,9 @@ impl SpawnSessions for Link {
     fn shell(&self) -> LocalBoxFuture<'static, Result<String, String>> {
         match self.manager() {
             Some(manager) => Box::pin(manager.shell().map(Ok)),
-            None => Box::pin(std::future::ready(Err("The session manager is gone".to_owned()))),
+            None => Box::pin(std::future::ready(Err(
+                "The session manager is gone".to_owned()
+            ))),
         }
     }
 
@@ -1058,10 +1105,17 @@ impl SpawnSessions for Link {
     }
 
     fn is_shutting_down(&self) -> bool {
-        self.manager().is_none_or(|manager| manager.is_shutting_down())
+        self.manager()
+            .is_none_or(|manager| manager.is_shutting_down())
     }
 
     fn trace_skipped_write(&self, session_id: &str, length: usize) {
-        self.with(|manager| manager.trace(session_id, "deferred-write-skipped", json!({ "bytes": length })));
+        self.with(|manager| {
+            manager.trace(
+                session_id,
+                "deferred-write-skipped",
+                json!({ "bytes": length }),
+            )
+        });
     }
 }

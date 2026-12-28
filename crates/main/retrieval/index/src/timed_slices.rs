@@ -35,7 +35,11 @@ pub struct SliceLabel {
 }
 
 /// Runs the work, and tells the timer how long it took (`timeSyncWork`).
-pub fn time_sync_work<T>(timer: &SyncWorkTimer, label: &'static str, work: impl FnOnce() -> T) -> T {
+pub fn time_sync_work<T>(
+    timer: &SyncWorkTimer,
+    label: &'static str,
+    work: impl FnOnce() -> T,
+) -> T {
     let started_at = Instant::now();
     let result = work();
     timer(label, started_at.elapsed());
@@ -73,7 +77,10 @@ pub async fn write_in_slices<Item>(
             carried = time_sync_work(timer, label.prepare, || {
                 slice.fill(&mut waiting, clock, |item| {
                     prepare(connection, item).unwrap_or_else(|error| {
-                        tracing::warn!("[retrieval] a {} item failed to prepare: {error}", label.write);
+                        tracing::warn!(
+                            "[retrieval] a {} item failed to prepare: {error}",
+                            label.write
+                        );
                         None
                     })
                 })
@@ -119,7 +126,8 @@ impl Slice {
         prepare: impl Fn(&Item) -> Option<PreparedWrite>,
     ) -> Option<PreparedWrite> {
         let preparing_since = clock.now();
-        while !over_cap(self.rows, self.bytes) && clock.now() - preparing_since < PREPARE_BUDGET_MS {
+        while !over_cap(self.rows, self.bytes) && clock.now() - preparing_since < PREPARE_BUDGET_MS
+        {
             let Some(prepared) = prepare(waiting.next()?) else {
                 continue;
             };

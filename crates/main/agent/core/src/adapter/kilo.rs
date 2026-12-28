@@ -4,14 +4,19 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_kilo::{KiloAdapter, describe_kilo_startup_failure, kilo_names_missing_conversation};
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_kilo::{
+    KiloAdapter, describe_kilo_startup_failure, kilo_names_missing_conversation,
+};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_agent_launch::launch::CreateSessionRequest;
 use kangentic_agent_opencode::spawn::AdapterServices;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentExecutionServer, AgentLiveTelemetryUnsupported, AgentRemoteExecutionInfo, Number,
-    RemoteServerStatus, ResolvedExecutionTarget, SessionIdCreation, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentExecutionServer, AgentLiveTelemetryUnsupported,
+    AgentRemoteExecutionInfo, Number, RemoteServerStatus, ResolvedExecutionTarget,
+    SessionIdCreation, TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::claude::{exit_steps, spawn_options};
@@ -19,10 +24,10 @@ use super::errors::Failure;
 use super::opencode::{Question, stored_window, transcript_input};
 use super::run::{blocking, ready, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, CapabilitiesListener, ConfiguredModel, Conversation,
-    ConversationProof, Feature, GoneConversation, ParsedSubagentUsage, ParsedTranscript,
-    ParsedTranscriptWindow, PromptDelivery, RemoteExecution, RunTranscript, SettingsChangeSpec,
-    SpawnCommandOptions, SubagentTranscriptSignature, Variables, WindowRequest,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, CapabilitiesListener, ConfiguredModel,
+    Conversation, ConversationProof, Feature, GoneConversation, ParsedSubagentUsage,
+    ParsedTranscript, ParsedTranscriptWindow, PromptDelivery, RemoteExecution, RunTranscript,
+    SettingsChangeSpec, SpawnCommandOptions, SubagentTranscriptSignature, Variables, WindowRequest,
 };
 
 pub struct KiloAgent {
@@ -137,9 +142,17 @@ impl AgentAdapter for KiloAgent {
         Some(KiloAdapter::live_telemetry_unsupported())
     }
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn on_capabilities_changed(&self, listener: CapabilitiesListener) {
@@ -170,7 +183,8 @@ impl AgentAdapter for KiloAgent {
     }
 
     fn abandon_fresh_session(&self, session_id: &str, execution_target: &ResolvedExecutionTarget) {
-        self.adapter.abandon_fresh_session(session_id, execution_target);
+        self.adapter
+            .abandon_fresh_session(session_id, execution_target);
     }
 
     fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {
@@ -214,7 +228,10 @@ impl AgentAdapter for KiloAgent {
         })
     }
 
-    fn prove_conversation_gone(&self, conversation: GoneConversation) -> Option<Asked<ConversationProof>> {
+    fn prove_conversation_gone(
+        &self,
+        conversation: GoneConversation,
+    ) -> Option<Asked<ConversationProof>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
@@ -245,7 +262,8 @@ impl AgentAdapter for KiloAgent {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
-            let parsed = adapter.parse_transcript_window(id, cwd, window.start_byte, window.max_bytes);
+            let parsed =
+                adapter.parse_transcript_window(id, cwd, window.start_byte, window.max_bytes);
             stored_window(parsed, window)
         }))
     }
@@ -257,19 +275,31 @@ impl AgentAdapter for KiloAgent {
     ) -> Option<Asked<TranscriptPageRead>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
-            adapter.read_transcript_page(&conversation.agent_session_id, &conversation.cwd, &request)
+            adapter.read_transcript_page(
+                &conversation.agent_session_id,
+                &conversation.cwd,
+                &request,
+            )
         }))
     }
 
-    fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
+    fn stat_subagent_transcripts(
+        &self,
+        conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
         let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
         subagent_signature!(self.adapter.subagent_signature(id, cwd))
     }
 
-    fn parse_subagent_usage(&self, conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
-            subagent_usage!(adapter.subagent_usage(&conversation.agent_session_id, &conversation.cwd))
+            subagent_usage!(
+                adapter.subagent_usage(&conversation.agent_session_id, &conversation.cwd)
+            )
         }))
     }
 
@@ -305,7 +335,8 @@ impl AgentAdapter for KiloAgent {
     fn summarize(&self, request: AnswerRequest) -> Option<Asked<String>> {
         let adapter = self.adapter.clone();
         Some(runs_on(async move {
-            let (model, run_directory) = (request.model.as_deref(), request.run_directory.as_deref());
+            let (model, run_directory) =
+                (request.model.as_deref(), request.run_directory.as_deref());
             adapter
                 .summarize(
                     &request.prompt,
@@ -324,7 +355,13 @@ impl AgentAdapter for KiloAgent {
             let options = question.options.as_options(question.on_event);
             let model = question.model.as_deref();
             adapter
-                .answer_from_context(question.prompt, &question.cli_path, &question.cwd, model, options)
+                .answer_from_context(
+                    question.prompt,
+                    &question.cli_path,
+                    &question.cwd,
+                    model,
+                    options,
+                )
                 .await
         }))
     }

@@ -22,7 +22,8 @@ fn suggestions(
 ) -> Vec<String> {
     let query = typed.to_lowercase();
     let query = js::trim(&query);
-    let matches = |label: &&String| read_as(label).to_lowercase().contains(query) && !picked.contains(label);
+    let matches =
+        |label: &&String| read_as(label).to_lowercase().contains(query) && !picked.contains(label);
     all.iter().filter(matches).cloned().collect()
 }
 
@@ -43,8 +44,9 @@ fn value_for_typed(
         return Some(trimmed.to_owned());
     }
     let key = trimmed.to_lowercase();
-    let is_named =
-        |candidate: &&String| read_as(candidate).to_lowercase() == key && !picked.contains(candidate);
+    let is_named = |candidate: &&String| {
+        read_as(candidate).to_lowercase() == key && !picked.contains(candidate)
+    };
     all.iter().find(is_named).cloned().or_else(|| {
         match suggestions(typed, all, picked, &read_as).as_slice() {
             [only] => Some(only.clone()),
@@ -88,14 +90,23 @@ pub fn LabelInput(
     };
     let filtered = suggestions(&typed.read(), &all_existing_labels, &labels, &read_as);
     let is_open = shows_suggestions() && !filtered.is_empty();
-    let placement = use_popover_position(&container, &suggestions_ref, is_open, PopoverOptions::UNDER_FIELD);
+    let placement = use_popover_position(
+        &container,
+        &suggestions_ref,
+        is_open,
+        PopoverOptions::UNDER_FIELD,
+    );
     let list = suggestions_ref.clone();
-    page::use_outside_press(shows_suggestions(), [&suggestions_ref, &container], move || {
-        // As in the original, a press changes nothing while there is no list to close.
-        if list.get().is_some_and(|list| list.is_connected()) {
-            shows_suggestions.set(false);
-        }
-    });
+    page::use_outside_press(
+        shows_suggestions(),
+        [&suggestions_ref, &container],
+        move || {
+            // As in the original, a press changes nothing while there is no list to close.
+            if list.get().is_some_and(|list| list.is_connected()) {
+                shows_suggestions.set(false);
+            }
+        },
+    );
 
     let add_label = {
         let (labels, input) = (labels.clone(), input.clone());

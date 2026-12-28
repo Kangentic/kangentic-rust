@@ -58,7 +58,9 @@ struct HostedPane {
 
 /// Opens and closes the panes that agents ask for. It draws nothing.
 #[component]
-pub fn CommandTerminalBrowserBridge(#[props(!optional)] scope_project_id: Option<String>) -> Element {
+pub fn CommandTerminalBrowserBridge(
+    #[props(!optional)] scope_project_id: Option<String>,
+) -> Element {
     use_command_terminal_browser_bridge(scope_project_id.as_deref());
     VNode::empty()
 }
@@ -146,7 +148,8 @@ fn HostedBrowserPane(pane: HostedPane) -> Element {
     let live = use_store(page.sessions.store(), {
         let pane = pane.clone();
         move |state| {
-            let session = find_live_command_terminal_session(&state.sessions, &pane.project_id, &pane.slot)?;
+            let session =
+                find_live_command_terminal_session(&state.sessions, &pane.project_id, &pane.slot)?;
             Some(Binding {
                 session_id: session.id.clone(),
                 cwd: resolve_project_root(&session.cwd).to_owned(),

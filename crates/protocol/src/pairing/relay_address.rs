@@ -49,5 +49,6 @@ fn plaintext_relay_host(relay_address: &str) -> Option<String> {
 #[must_use]
 pub fn is_secure_relay_address(relay_address: &str) -> bool {
     relay_address.starts_with("wss://")
-        || plaintext_relay_host(relay_address).is_some_and(|host| LOOPBACK_WS_HOSTS.contains(&host.as_str()))
+        || plaintext_relay_host(relay_address)
+            .is_some_and(|host| LOOPBACK_WS_HOSTS.contains(&host.as_str()))
 }

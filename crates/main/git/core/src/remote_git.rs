@@ -58,7 +58,11 @@ pub type RemoteAnswer<'a, T> = BoxFuture<'a, Result<T, GitError>>;
 /// `RemoteGitRunner`: git in one folder of another computer.
 pub trait RemoteGitRunner: Send + Sync {
     /// `run(args, { timeoutMs })`
-    fn run<'a>(&'a self, args: &'a [String], timeout: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult>;
+    fn run<'a>(
+        &'a self,
+        args: &'a [String],
+        timeout: Option<Duration>,
+    ) -> RemoteAnswer<'a, RemoteGitResult>;
 
     /// `readObject(objectName, options)`
     fn read_object<'a>(
@@ -75,7 +79,10 @@ pub trait RemoteGitRunner: Send + Sync {
     ) -> RemoteAnswer<'a, RemoteWorkingFile>;
 
     /// `countUntracked(relativePaths)`: one count for each path, in their order.
-    fn count_untracked<'a>(&'a self, relative_paths: &'a [String]) -> RemoteAnswer<'a, Vec<RemoteLineCount>>;
+    fn count_untracked<'a>(
+        &'a self,
+        relative_paths: &'a [String],
+    ) -> RemoteAnswer<'a, Vec<RemoteLineCount>>;
 
     /// `fingerprint()`: a text that changes when the working tree does.
     fn fingerprint(&self) -> RemoteAnswer<'_, String>;

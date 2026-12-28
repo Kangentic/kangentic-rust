@@ -137,7 +137,16 @@ pub fn try_tokenize_line(
     }
     let mut collector = Collector::default();
     let offsets = Offsets::new(line);
-    let state = tokenize_part(known, language, line, 0, true, state, &offsets, &mut collector)?;
+    let state = tokenize_part(
+        known,
+        language,
+        line,
+        0,
+        true,
+        state,
+        &offsets,
+        &mut collector,
+    )?;
     Ok((collector.tokens, state))
 }
 

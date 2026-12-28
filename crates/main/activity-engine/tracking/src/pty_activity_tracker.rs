@@ -112,7 +112,9 @@ impl PtyActivityTracker {
 
     fn on_silence(&self, session_id: &str) {
         self.silence_timers.borrow_mut().remove(session_id);
-        if self.reads_output(session_id) && self.host.activity(session_id) == Some(ActivityState::Thinking) {
+        if self.reads_output(session_id)
+            && self.host.activity(session_id) == Some(ActivityState::Thinking)
+        {
             self.host.output_shows_idle(session_id, IdleReason::Silence);
         }
     }

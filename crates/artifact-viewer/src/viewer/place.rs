@@ -9,9 +9,9 @@ use crate::js;
 use crate::loose::Loose;
 use crate::mark_math::ease_out_cubic;
 use crate::view_math::{
-    FitHold, Size, board_at_view_top, board_tops, centered_top, clamp_pan, fit_view, fit_width, header_scale,
-    initial_view, insets_at_zoom, open_fit, sanitize_view, view_at, view_between, y_held_on_board,
-    zoom_floor,
+    FitHold, Size, board_at_view_top, board_tops, centered_top, clamp_pan, fit_view, fit_width,
+    header_scale, initial_view, insets_at_zoom, open_fit, sanitize_view, view_at, view_between,
+    y_held_on_board, zoom_floor,
 };
 
 /// The board a kept place was on, so the place follows it when boards above it change height.
@@ -88,7 +88,8 @@ impl<P: Page> Viewer<P> {
     }
 
     fn heights(&self) -> Vec<f64> {
-        let height = |entry: &std::rc::Rc<super::MountedBoard<P::Node>>| entry.page.sizing.get().height;
+        let height =
+            |entry: &std::rc::Rc<super::MountedBoard<P::Node>>| entry.page.sizing.get().height;
         self.mounted.iter().map(height).collect()
     }
 
@@ -109,8 +110,12 @@ impl<P: Page> Viewer<P> {
 
     fn anchored_target(&self, target: &ViewerViewState) -> ViewerViewState {
         let anchored = || {
-            let anchor = self.restore_anchor.as_ref().filter(|_| self.leaving.is_empty())?;
-            let on = |entry: &std::rc::Rc<super::MountedBoard<P::Node>>| entry.board.file == anchor.file;
+            let anchor = self
+                .restore_anchor
+                .as_ref()
+                .filter(|_| self.leaving.is_empty())?;
+            let on =
+                |entry: &std::rc::Rc<super::MountedBoard<P::Node>>| entry.board.file == anchor.file;
             let index = self.mounted.iter().position(on)?;
             let top = *self.tops().get(index)?;
             let zoom = target.zoom.get();
@@ -185,7 +190,8 @@ impl<P: Page> Viewer<P> {
             self.dots_from = (x, y);
         }
         let dots = format!("{} {}", px(x - self.dots_from.0), px(y - self.dots_from.1));
-        self.page.set_style(&self.canvas, "background-position", &dots);
+        self.page
+            .set_style(&self.canvas, "background-position", &dots);
         self.move_layer(x, y, zoom);
         self.page
             .set_style(&self.layer, "--header-scale", &written(header_scale(zoom)));
@@ -222,7 +228,9 @@ impl<P: Page> Viewer<P> {
 
     /// The next step of a glide. `now` is the frame's time.
     pub fn on_frame(&mut self, now: f64) {
-        let Some(glide) = self.glide.take() else { return };
+        let Some(glide) = self.glide.take() else {
+            return;
+        };
         let progress = ease_out_cubic((now - glide.started_at) / GLIDE_MS);
         if progress < 1.0 {
             let between = view_between(&glide.from, &glide.target, progress);
@@ -244,7 +252,12 @@ impl<P: Page> Viewer<P> {
         }
     }
 
-    fn view_for(&self, fit: ViewerFit, from: &ViewerViewState, hold: FitHold) -> Option<ViewerViewState> {
+    fn view_for(
+        &self,
+        fit: ViewerFit,
+        from: &ViewerViewState,
+        hold: FitHold,
+    ) -> Option<ViewerViewState> {
         let (size, viewport) = (self.shown_size(), self.viewport());
         match fit {
             ViewerFit::View => fit_view(size, viewport, &self.insets),
@@ -254,7 +267,9 @@ impl<P: Page> Viewer<P> {
 
     fn refit(&mut self) {
         let from = self.restore_target.unwrap_or(self.view);
-        let next = self.fit.and_then(|fit| self.view_for(fit, &from, FitHold::Top));
+        let next = self
+            .fit
+            .and_then(|fit| self.view_for(fit, &from, FitHold::Top));
         if let Some(next) = next.filter(|next| !same_view(next, &self.view)) {
             self.apply_view(&next, MovedBy::Viewer);
         }

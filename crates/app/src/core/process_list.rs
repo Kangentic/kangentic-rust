@@ -63,7 +63,11 @@ fn of_the_app(rows: &[Row], own_program: &Path) -> HashSet<u32> {
 }
 
 /// Electron's word for a kind of process, and what names it closer.
-fn kind_of(is_core: bool, program: Option<&str>, arguments: &[String]) -> (&'static str, Option<String>) {
+fn kind_of(
+    is_core: bool,
+    program: Option<&str>,
+    arguments: &[String],
+) -> (&'static str, Option<String>) {
     let value_of = |name: &str| {
         arguments
             .iter()
@@ -85,7 +89,10 @@ fn kind_of(is_core: bool, program: Option<&str>, arguments: &[String]) -> (&'sta
         // A program of the app's own. The window's has no word after its name, or an option.
         _ => {
             let word = arguments.get(1).filter(|word| !word.starts_with('-'));
-            ("Utility", Some(word.map_or("window", String::as_str).to_owned()))
+            (
+                "Utility",
+                Some(word.map_or("window", String::as_str).to_owned()),
+            )
         }
     }
 }
@@ -237,17 +244,29 @@ mod tests {
     #[test]
     fn each_kind_has_the_word_of_electron() {
         let kind = |program: &str, arguments: &[&str]| {
-            let arguments: Vec<String> = arguments.iter().map(|&argument| argument.to_owned()).collect();
+            let arguments: Vec<String> = arguments
+                .iter()
+                .map(|&argument| argument.to_owned())
+                .collect();
             kind_of(false, Some(program), &arguments)
         };
         let browser = "msedgewebview2";
         assert_eq!(kind_of(true, Some("app"), &[]), ("Browser", None));
         assert_eq!(kind(browser, &["x", "--type=renderer"]), ("Tab", None));
         assert_eq!(kind(browser, &["x", "--type=gpu-process"]), ("GPU", None));
-        let network = kind(browser, &["x", "--type=utility", "--utility-sub-type=network"]);
+        let network = kind(
+            browser,
+            &["x", "--type=utility", "--utility-sub-type=network"],
+        );
         assert_eq!(network, ("Utility", Some("network".to_owned())));
-        assert_eq!(kind("app", &["app", "terminals"]).1.as_deref(), Some("terminals"));
-        assert_eq!(kind("app", &["app", "--unfocused"]).1.as_deref(), Some("window"));
+        assert_eq!(
+            kind("app", &["app", "terminals"]).1.as_deref(),
+            Some("terminals")
+        );
+        assert_eq!(
+            kind("app", &["app", "--unfocused"]).1.as_deref(),
+            Some("window")
+        );
     }
 
     // runs-here: it only reads which processes there are.

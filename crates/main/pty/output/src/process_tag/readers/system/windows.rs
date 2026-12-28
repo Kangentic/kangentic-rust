@@ -16,8 +16,8 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetExitCodeProcess, GetProcessTimes, IsWow64Process, OpenProcess, OpenProcessToken,
-    PROCESS_ACCESS_RIGHTS,
+    GetCurrentProcess, GetExitCodeProcess, GetProcessTimes, IsWow64Process, OpenProcess,
+    OpenProcessToken, PROCESS_ACCESS_RIGHTS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible,
@@ -43,7 +43,9 @@ pub struct SystemWindows;
 pub struct SystemTerminator;
 
 const fn raw(handle: Handle) -> HANDLE {
-    HANDLE(std::ptr::with_exposed_provenance_mut(handle.0.cast_unsigned()))
+    HANDLE(std::ptr::with_exposed_provenance_mut(
+        handle.0.cast_unsigned(),
+    ))
 }
 
 fn kept(handle: HANDLE) -> Option<Handle> {
@@ -89,17 +91,20 @@ extern "system" fn add_window(window: HWND, list: LPARAM) -> BOOL {
         let mut edges = RECT::default();
         IsWindowVisible(window).as_bool().then(|| {
             GetWindowThreadProcessId(window, Some(&raw mut pid));
-            let edges = GetWindowRect(window, &raw mut edges).ok().map(|()| WindowEdges {
-                left: edges.left,
-                top: edges.top,
-                right: edges.right,
-                bottom: edges.bottom,
-            });
+            let edges = GetWindowRect(window, &raw mut edges)
+                .ok()
+                .map(|()| WindowEdges {
+                    left: edges.left,
+                    top: edges.top,
+                    right: edges.right,
+                    bottom: edges.bottom,
+                });
             let (width, height) = window_size(edges);
             VisibleWindow { pid, width, height }
         })
     };
-    let windows = std::ptr::with_exposed_provenance_mut::<Vec<VisibleWindow>>(list.0.cast_unsigned());
+    let windows =
+        std::ptr::with_exposed_provenance_mut::<Vec<VisibleWindow>>(list.0.cast_unsigned());
     // SAFETY: `visible_windows` passed its own list, which outlives the enumeration and is not used
     // elsewhere while it runs.
     unsafe { (*windows).extend(seen.filter(|window| window.pid > 0)) };
@@ -112,7 +117,9 @@ impl WindowsApi for SystemWindows {
     }
 
     fn now_ms(&self) -> i64 {
-        let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let since = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
         i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
     }
 
@@ -261,7 +268,8 @@ impl WindowsApi for SystemWindows {
         };
         let size = counters.cb;
         // SAFETY: the longer record starts with the shorter one, and the size says which it is.
-        let is_read = unsafe { K32GetProcessMemoryInfo(raw(process), (&raw mut counters).cast(), size) };
+        let is_read =
+            unsafe { K32GetProcessMemoryInfo(raw(process), (&raw mut counters).cast(), size) };
         is_read.as_bool().then_some(counters.PrivateUsage as u64)
     }
 

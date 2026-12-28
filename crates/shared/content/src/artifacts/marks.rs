@@ -24,7 +24,12 @@ fn rect(left: f64, top: f64, right: f64, bottom: f64) -> ViewerRect {
 }
 
 /// Left, top, right and bottom of nothing. Every box around it is that box.
-const NOTHING: [f64; 4] = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+const NOTHING: [f64; 4] = [
+    f64::INFINITY,
+    f64::INFINITY,
+    f64::NEG_INFINITY,
+    f64::NEG_INFINITY,
+];
 
 fn widen([left, top, right, bottom]: [f64; 4], next: [f64; 4]) -> [f64; 4] {
     [

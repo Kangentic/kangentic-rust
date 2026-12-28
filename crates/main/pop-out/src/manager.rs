@@ -12,11 +12,14 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_browser_sessions::display_server::{DisplayServer, read_display_server};
 use kangentic_shared_domain::i18n::{LOCALE_ARGUMENT_PREFIX, LocalizedText};
 use kangentic_shared_domain::pop_out::{
-    POPOUT_ARG_PREFIX, POPOUT_WARM_ARG_PREFIX, pop_out_instance_key, pop_out_surface, resolve_surface_title,
+    POPOUT_ARG_PREFIX, POPOUT_WARM_ARG_PREFIX, pop_out_instance_key, pop_out_surface,
+    resolve_surface_title,
 };
 use kangentic_shared_types::{PopOutAdoption, PopOutDescriptor, PopOutKind, Session, ipc};
 use serde_json::{Value, json};
@@ -26,7 +29,8 @@ use tokio::sync::oneshot;
 use super::cascade::cascade_pop_out_position;
 use super::placement::{PlacementInput, choose_pop_out_placement};
 use super::window::{
-    NewWindow, PopOutApp, PopOutPage, PopOutWindow, Rect, SavedBounds, WindowError, WindowEvent, WindowSystem,
+    NewWindow, PopOutApp, PopOutPage, PopOutWindow, Rect, SavedBounds, WindowError, WindowEvent,
+    WindowSystem,
 };
 
 /// Chromium's code for a load that was stopped, which is no failure of the page.
@@ -258,7 +262,11 @@ impl PopOutWindowManager {
 
     /// The open window for a key.
     fn live(&self, key: &str) -> Option<Rc<dyn PopOutWindow>> {
-        let window = self.state().opened.get(key).map(|opened| opened.window.clone())?;
+        let window = self
+            .state()
+            .opened
+            .get(key)
+            .map(|opened| opened.window.clone())?;
         (!window.is_destroyed()).then_some(window)
     }
 
@@ -283,10 +291,15 @@ impl PopOutWindowManager {
         }
 
         let kind = descriptor.kind();
-        if matches!(&descriptor, PopOutDescriptor::CommandTerminal(params) if params.project_id.is_empty()) {
+        if matches!(&descriptor, PopOutDescriptor::CommandTerminal(params) if params.project_id.is_empty())
+        {
             return Err(PopOutError::NoProject(kind));
         }
-        let context = self.state().context.clone().ok_or(PopOutError::NotConfigured)?;
+        let context = self
+            .state()
+            .context
+            .clone()
+            .ok_or(PopOutError::NotConfigured)?;
         let live_of_kind = self.live_count(kind);
         let cap = pop_out_surface(kind).max_instances;
         if cap.is_some_and(|cap| live_of_kind >= cap) {
@@ -430,7 +443,10 @@ impl PopOutWindowManager {
             // window takes it.
             if !self.is_wayland() {
                 let landed = window.bounds()?;
-                #[expect(clippy::float_cmp, reason = "the original asks again for any difference")]
+                #[expect(
+                    clippy::float_cmp,
+                    reason = "the original asks again for any difference"
+                )]
                 let differs = landed.width != placed.width || landed.height != placed.height;
                 if differs {
                     window.set_bounds(placed)?;
@@ -454,7 +470,8 @@ impl PopOutWindowManager {
     /// There the compositor places the windows, and tells nobody where.
     fn is_wayland(&self) -> bool {
         let is_linux = self.services.platform == Platform::Linux;
-        read_display_server(is_linux, &self.services.windows.display_platform()) == DisplayServer::Wayland
+        read_display_server(is_linux, &self.services.windows.display_platform())
+            == DisplayServer::Wayland
     }
 
     /// Focuses an open window. With `terminal`, a Command Terminal's window also shows that one. `false` when
@@ -488,7 +505,12 @@ impl PopOutWindowManager {
             return false;
         }
         let context = self.state().context.clone();
-        context.is_some_and(|context| context.stay_in_background.as_ref().is_some_and(|stays| stays()))
+        context.is_some_and(|context| {
+            context
+                .stay_in_background
+                .as_ref()
+                .is_some_and(|stays| stays())
+        })
     }
 
     pub fn close(&self, descriptor: &PopOutDescriptor) {
@@ -576,7 +598,9 @@ impl PopOutWindowManager {
                 .map(|(key, opened)| (key.clone(), opened.window.clone()))
                 .collect()
         };
-        let live = opened.into_iter().filter(|(_, window)| !window.is_destroyed());
+        let live = opened
+            .into_iter()
+            .filter(|(_, window)| !window.is_destroyed());
         live.map(|(key, _)| key).collect()
     }
 
@@ -732,7 +756,10 @@ impl PopOutWindowManager {
             icon: icon.clone(),
             position: bounds.map(|bounds| (bounds.x, bounds.y)),
             size: bounds.map_or(
-                (f64::from(default_size.width), f64::from(default_size.height)),
+                (
+                    f64::from(default_size.width),
+                    f64::from(default_size.height),
+                ),
                 |bounds| (bounds.width, bounds.height),
             ),
             min_size: surface.min_size,
@@ -822,7 +849,9 @@ impl PopOutWindowManager {
                 is_main_frame,
             } => {
                 if is_main_frame && error_code != CHROMIUM_ERR_ABORTED {
-                    tracing::error!("[pop-out] {kind} failed to load {url}: {error_code} {description}");
+                    tracing::error!(
+                        "[pop-out] {kind} failed to load {url}: {error_code} {description}"
+                    );
                     self.page_failed(id, kind, error_code);
                 }
                 // The original drops them at any failed load, that of a frame in the page included.
@@ -908,7 +937,10 @@ impl PopOutWindowManager {
     fn window_closed(&self, id: u32) {
         let (warm, opened, was_opened) = {
             let mut state = self.state();
-            let was_opened = state.built.remove(&id).is_some_and(|built| built.was_opened);
+            let was_opened = state
+                .built
+                .remove(&id)
+                .is_some_and(|built| built.was_opened);
             let warm = state.warm.take_if(|warm| warm.id == id);
             // By its id, not by its key: this can come late, when another window already has the key.
             let position = state.opened.values().position(|opened| opened.id == id);
@@ -934,7 +966,10 @@ impl PopOutWindowManager {
         let now = self.services.timers.now_ms();
         let earlier = {
             let mut state = self.state();
-            let settled = state.built.get(&id).map(|built| built.placement_settled_until);
+            let settled = state
+                .built
+                .get(&id)
+                .map(|built| built.placement_settled_until);
             // Asked now and not when the save is due: the last event of an open would be saved otherwise.
             if settled.is_none_or(|settled| now < settled) {
                 return;
@@ -987,12 +1022,20 @@ impl PopOutWindowManager {
         let placement = choose_pop_out_placement(PlacementInput {
             displays: &displays,
             opener,
-            saved: self.services.app.saved_bounds(kind).map(|saved| saved.bounds),
+            saved: self
+                .services
+                .app
+                .saved_bounds(kind)
+                .map(|saved| saved.bounds),
             default_size: surface.default_bounds,
             min_size: surface.min_size,
         });
         Ok(placement.map(|placement| {
-            let (x, y) = cascade_pop_out_position(placement.normal_bounds, live_of_kind, placement.work_area);
+            let (x, y) = cascade_pop_out_position(
+                placement.normal_bounds,
+                live_of_kind,
+                placement.work_area,
+            );
             Rect {
                 x,
                 y,
@@ -1016,7 +1059,9 @@ impl PopOutWindowManager {
                 return;
             };
             match built.reveal {
-                Some(reveal) if !built.revealed && (built.page_ready || reveal.before_page_load) => {
+                Some(reveal)
+                    if !built.revealed && (built.page_ready || reveal.before_page_load) =>
+                {
                     (built.window.clone(), reveal)
                 }
                 _ => return,
@@ -1127,7 +1172,9 @@ impl PopOutWindowManager {
             manager.state().warm_timer = None;
             match purpose {
                 WarmTimer::Build => manager.build_warm_if_wanted(),
-                WarmTimer::Release if manager.wanted_warm_kind().is_none() => manager.release_warm(),
+                WarmTimer::Release if manager.wanted_warm_kind().is_none() => {
+                    manager.release_warm()
+                }
                 WarmTimer::Release => {}
             }
         });

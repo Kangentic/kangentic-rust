@@ -19,8 +19,8 @@ use kangentic_shared_types::{
 };
 use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
 use kangentic_transition_engine::injection_plan::{
-    RestartInput, SourceEffortInput, TargetSettings, resolve_reported_effort, resolve_restart_reason,
-    resolve_source_effort, resolve_target_settings, restart_phase_for,
+    RestartInput, SourceEffortInput, TargetSettings, resolve_reported_effort,
+    resolve_restart_reason, resolve_source_effort, resolve_target_settings, restart_phase_for,
 };
 use kangentic_transition_engine::spawn_progress::SpawnPhase;
 
@@ -64,7 +64,12 @@ fn refused(reason: String) -> TaskSetRuntimeOverrideResult {
 
 impl TaskSettings {
     /// `resolveTaskTargets`: what the task runs with, as its row and its profile say now.
-    fn targets(&self, project_id: &str, project_path: &str, task: &Task) -> Result<TargetSettings, Failure> {
+    fn targets(
+        &self,
+        project_id: &str,
+        project_path: &str,
+        task: &Task,
+    ) -> Result<TargetSettings, Failure> {
         let lane = {
             let repos = self.repos.of(Some(project_id))?;
             repos.swimlanes().get_by_id(&task.swimlane_id)?
@@ -73,7 +78,11 @@ impl TaskSettings {
         let profile = load_task_profile(&*self.profiles, &task.id, profile_id, Some(project_path));
         let lane = apply_profile_to_lane(lane.as_ref(), profile.as_ref(), None);
         let project = self.repos.projects.get(project_id)?.map(defaults_of);
-        Ok(resolve_target_settings(task, lane.as_deref(), project.as_ref()))
+        Ok(resolve_target_settings(
+            task,
+            lane.as_deref(),
+            project.as_ref(),
+        ))
     }
 
     /// `applyTaskSettingsToQueuedStart`: a session that waits for its turn starts with the task's settings. One the
@@ -108,7 +117,9 @@ impl TaskSettings {
             effort: Some(settings.effort.as_deref()),
         };
         let repos = self.repos.of(Some(project_id))?;
-        repos.sessions().update_applied_settings(session_id, applied)?;
+        repos
+            .sessions()
+            .update_applied_settings(session_id, applied)?;
         Ok(())
     }
 
@@ -124,7 +135,9 @@ impl TaskSettings {
         task_id: &str,
         changed: SettingsFieldsChanged,
     ) -> Result<TaskSetRuntimeOverrideResult, Failure> {
-        let reconciled = self.reconcile.reconcile_task_session_ref(project_id, task_id)?;
+        let reconciled = self
+            .reconcile
+            .reconcile_task_session_ref(project_id, task_id)?;
         let task = reconciled.task;
         let Some(session_id) = session_of(&task) else {
             return Ok(persisted());
@@ -134,7 +147,9 @@ impl TaskSettings {
             self.apply_to_queued_start(project_id, project_path, &task)?;
             return Ok(persisted());
         }
-        let Some(phase) = self.restart_phase(project_id, project_path, &task, session_id, changed)? else {
+        let Some(phase) =
+            self.restart_phase(project_id, project_path, &task, session_id, changed)?
+        else {
             return Ok(persisted());
         };
         let restarted = self
@@ -166,7 +181,15 @@ impl TaskSettings {
                 .await)
         };
         let from = Some(session_id);
-        restart_idle_keeping_recap(&self.recaps, &self.repos, project_id, task_id, from, restart).await
+        restart_idle_keeping_recap(
+            &self.recaps,
+            &self.repos,
+            project_id,
+            task_id,
+            from,
+            restart,
+        )
+        .await
     }
 
     /// `None` when the session can go on as it is.
@@ -179,8 +202,10 @@ impl TaskSettings {
         changed: SettingsFieldsChanged,
     ) -> Result<Option<SpawnPhase>, Failure> {
         let targets = self.targets(project_id, project_path, task)?;
-        let (target_model, target_effort) =
-            (targets.target_model.as_deref(), targets.target_effort.as_deref());
+        let (target_model, target_effort) = (
+            targets.target_model.as_deref(),
+            targets.target_effort.as_deref(),
+        );
         let record = {
             let repos = self.repos.of(Some(project_id))?;
             resolve_own_session_record(&repos.sessions(), Some(session_id), &task.id)?
@@ -218,7 +243,8 @@ impl TaskSettings {
             target_effort,
             source_plan_mode: None,
             target_plan_mode: None,
-            resume_keeps_session_model: agent.is_some_and(|agent| agent.resume_keeps_session_model()),
+            resume_keeps_session_model: agent
+                .is_some_and(|agent| agent.resume_keeps_session_model()),
         });
         Ok(reason.map(restart_phase_for))
     }
@@ -241,7 +267,8 @@ impl TaskSettings {
         };
         let result = {
             let _held = self.locks.lock(&input.task_id).await;
-            self.override_settings(&project_id, &project_path, input).await
+            self.override_settings(&project_id, &project_path, input)
+                .await
         };
         // Also of a failed restart, because the settings are written.
         let change = TaskBoardChange {
@@ -283,8 +310,9 @@ impl TaskSettings {
         let is_detached = {
             let repos = self.repos.of(Some(project_id))?;
             let tasks = repos.tasks();
-            let picked =
-                |pick: &Option<Option<String>>, own: &Option<String>| pick.as_ref().unwrap_or(own).clone();
+            let picked = |pick: &Option<Option<String>>, own: &Option<String>| {
+                pick.as_ref().unwrap_or(own).clone()
+            };
             let model = picked(&input.model, &task.model_override);
             let effort = picked(&input.effort, &task.effort_override);
             let overrides = TaskOverrides {
@@ -307,6 +335,8 @@ impl TaskSettings {
 
 impl fmt::Debug for TaskSettings {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TaskSettings").finish_non_exhaustive()
+        formatter
+            .debug_struct("TaskSettings")
+            .finish_non_exhaustive()
     }
 }

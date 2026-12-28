@@ -9,7 +9,9 @@ use kangentic_shared_types::{Number, Task, TaskArtifactChanges};
 use kangentic_ui_backlog::issue_links::issue_link_draft::IssueLinkEdit;
 use kangentic_ui_backlog::issue_links::issues_field::IssuesField;
 use kangentic_ui_common::description_editor::DescriptionEditor;
-use kangentic_ui_common::dialogs::attachment_chip_strip::{AttachmentChipItem, AttachmentChipStrip};
+use kangentic_ui_common::dialogs::attachment_chip_strip::{
+    AttachmentChipItem, AttachmentChipStrip,
+};
 use kangentic_ui_common::dialogs::attachment_utils::is_image_media_type;
 use kangentic_ui_common::dialogs::priority_labels_row::PriorityLabelsRow;
 use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
@@ -18,7 +20,9 @@ use kangentic_ui_common::page;
 use kangentic_ui_stores::Shared;
 
 use crate::app::use_task_detail_app;
-use crate::elsewhere::{AdvancedOverrides, ArtifactsField, BranchName, TaskBranchRow, TaskOverrides};
+use crate::elsewhere::{
+    AdvancedOverrides, ArtifactsField, BranchName, TaskBranchRow, TaskOverrides,
+};
 use crate::task_detail_host::use_task_detail_host;
 use crate::use_attachments::{AttachmentWithPreview, AttachmentsState};
 use crate::use_branch_config::BranchConfigState;

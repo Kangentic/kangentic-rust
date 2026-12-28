@@ -89,7 +89,8 @@ impl Camera {
             width *= offset.width / offset.full_width;
             height *= offset.height / offset.full_height;
         }
-        self.projection = Matrix4::perspective(left, left + width, top, top - height, self.near, self.far);
+        self.projection =
+            Matrix4::perspective(left, left + width, top, top - height, self.near, self.far);
         self.projection_inverse = self.projection.inverted();
     }
 
@@ -106,7 +107,8 @@ impl Camera {
     /// Turns to `target`. The matrices then hold the new place with the turn from before, as three.js leaves them.
     pub fn look_at(&mut self, target: Vector3) {
         self.update_matrices();
-        self.rotation = Quaternion::from_rotation(&Matrix4::looking_at(self.position, target, Vector3::UP));
+        self.rotation =
+            Quaternion::from_rotation(&Matrix4::looking_at(self.position, target, Vector3::UP));
     }
 
     /// Where it looks, with length 1.

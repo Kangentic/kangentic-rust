@@ -9,7 +9,8 @@ use kangentic_ui_hooks::datetime::LocalTime;
 pub fn format_activity_reason_text(reason: &ActivityReason, time: &LocalTime) -> String {
     match reason {
         ActivityReason::Idle {
-            stopped: Some(true), ..
+            stopped: Some(true),
+            ..
         } => t!("Stopped", context: "Agent status"),
         ActivityReason::Idle { since, .. } => {
             t!(
@@ -24,7 +25,10 @@ pub fn format_activity_reason_text(reason: &ActivityReason, time: &LocalTime) ->
                     t!("Asking you a question for {duration}", duration = duration)
                 }
                 Some(PermissionWaitKind::Approval) => {
-                    t!("Waiting for your approval for {duration}", duration = duration)
+                    t!(
+                        "Waiting for your approval for {duration}",
+                        duration = duration
+                    )
                 }
                 None => t!("Waiting on you for {duration}", duration = duration),
             }
@@ -33,7 +37,9 @@ pub fn format_activity_reason_text(reason: &ActivityReason, time: &LocalTime) ->
             pending_count,
             current_tool,
         } => match current_tool.as_deref() {
-            Some(tool_name) if !tool_name.is_empty() => t!("Running {toolName}", toolName = tool_name),
+            Some(tool_name) if !tool_name.is_empty() => {
+                t!("Running {toolName}", toolName = tool_name)
+            }
             _ => t!(
                 "{count, plural, one {# tool in flight} other {# tools in flight}}",
                 count = pending_count.get()

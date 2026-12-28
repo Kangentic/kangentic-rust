@@ -11,12 +11,12 @@ use std::time::Duration;
 use kangentic_pty_output::process_tag::census::CensusLiveRoot;
 use kangentic_pty_output::process_tag::paths::Platform;
 use kangentic_pty_output::process_tag::reap::{
-    ReapFailureCode, ReapQueue, StopProcessRequest, Surroundings, TaggedReapRequest, TaggedReapResult,
-    TaggedReapTask, TaggedReaper,
+    ReapFailureCode, ReapQueue, StopProcessRequest, Surroundings, TaggedReapRequest,
+    TaggedReapResult, TaggedReapTask, TaggedReaper,
 };
 use kangentic_pty_output::process_tag::scan::{
-    KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessScan, ReaderError, ScanOptions,
-    ScannedProcess,
+    KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessScan, ReaderError,
+    ScanOptions, ScannedProcess,
 };
 
 const TASK: &str = "7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7";
@@ -195,7 +195,10 @@ fn overlapping(
         }
         assert_eq!(computer.log.lock().unwrap().starts, [ReapQueue::Reap]);
         gate.release.send(()).unwrap();
-        threads.into_iter().map(|thread| thread.join().unwrap()).collect()
+        threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .collect()
     })
 }
 
@@ -262,7 +265,10 @@ fn a_request_that_only_asks_never_joins_one_that_kills() {
     assert_eq!(entries(&results[1]), [format!("{TASK}:2001:kept")]);
     assert_eq!(results[2].killed_pids, [3001]);
     let kills = &computer.log.lock().unwrap().kills;
-    assert!(kills.iter().all(|kill| kill.starts_with("3001")), "{kills:?}");
+    assert!(
+        kills.iter().all(|kill| kill.starts_with("3001")),
+        "{kills:?}"
+    );
 }
 
 #[test]
@@ -311,7 +317,10 @@ fn stops_run_in_the_order_they_were_asked_for() {
         gate.release.send(()).unwrap();
     });
     let kills = &computer.log.lock().unwrap().kills;
-    let asked: Vec<&String> = kills.iter().filter(|kill| kill.ends_with("Graceful")).collect();
+    let asked: Vec<&String> = kills
+        .iter()
+        .filter(|kill| kill.ends_with("Graceful"))
+        .collect();
     let expected: Vec<String> = pids.map(|pid| format!("{pid}:Graceful")).collect();
     assert_eq!(asked, expected.iter().collect::<Vec<_>>());
 }
@@ -400,7 +409,10 @@ fn asks_the_reader_about_each_process() {
         pid,
         start_key: "a".to_owned(),
     });
-    assert_eq!(reaper.check_running(&identities), [Some(true), Some(false), None]);
+    assert_eq!(
+        reaper.check_running(&identities),
+        [Some(true), Some(false), None]
+    );
     assert_eq!(computer.log.lock().unwrap().scans, 0);
 }
 
@@ -431,7 +443,8 @@ fn a_computer_with_no_home_folder_reaps_nothing() {
     }
 
     let homeless = Homeless(computer(vec![vec![tagged(2001, TASK, PROJECT)]]).0);
-    let result = TaggedReaper::new(&homeless.0, &homeless).request(reap_request(TASK, PROJECT, true));
+    let result =
+        TaggedReaper::new(&homeless.0, &homeless).request(reap_request(TASK, PROJECT, true));
     assert_eq!(result.failure_code, Some(ReapFailureCode::ReapError));
     assert_eq!(result.failure_reason.as_deref(), Some("no home"));
     assert_eq!(homeless.0.log.lock().unwrap().scans, 0);

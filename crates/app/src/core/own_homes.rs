@@ -12,7 +12,9 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_accounts::folder::accounts_root_of;
-use kangentic_accounts::inherited_home::{HomeVariables, InheritedHomes, folder_home_variable_names};
+use kangentic_accounts::inherited_home::{
+    HomeVariables, InheritedHomes, folder_home_variable_names,
+};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::child_env::{change_process_environment, process_environment};
@@ -74,7 +76,9 @@ impl OwnHomes {
     }
 
     fn lock(&self) -> MutexGuard<'_, InheritedHomes> {
-        self.inherited.lock().unwrap_or_else(PoisonError::into_inner)
+        self.inherited
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Whether nobody has to wait for the login shell.
@@ -100,7 +104,9 @@ impl OwnHomes {
         let names = folder_home_variable_names(&self.variables);
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let run = |program: String, arguments: Vec<String>, options| async move {
-            off_main.exec_file_async(&program, &arguments, options).await
+            off_main
+                .exec_file_async(&program, &arguments, options)
+                .await
         };
         restore_shell_env(
             &names,

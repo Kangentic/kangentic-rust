@@ -87,5 +87,9 @@ impl<'a> SessionTypedMessageRepository<'a> {
 }
 
 fn has_session(connection: &Connection, session_id: &str) -> rusqlite::Result<bool> {
-    exists(connection, "SELECT id FROM sessions WHERE id = ?", [session_id])
+    exists(
+        connection,
+        "SELECT id FROM sessions WHERE id = ?",
+        [session_id],
+    )
 }

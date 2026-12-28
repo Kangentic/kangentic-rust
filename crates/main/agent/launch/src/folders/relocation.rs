@@ -46,11 +46,19 @@ pub fn collect_relocation_pairs(
     };
     add(&old_root, &new_root);
     let worktrees = [".kangentic", "worktrees"];
-    let worktrees_of = |root: &str, name: &str| platform.join(&[root, worktrees[0], worktrees[1], name]);
+    let worktrees_of =
+        |root: &str, name: &str| platform.join(&[root, worktrees[0], worktrees[1], name]);
     // Without that folder there is no worktree to add.
-    let entries = entries_in_order(disk, platform, &worktrees_of(&new_root, "")).unwrap_or_default();
-    for (name, _) in entries.iter().filter(|(_, kind)| *kind == EntryKind::Directory) {
-        add(&worktrees_of(&old_root, name), &worktrees_of(&new_root, name));
+    let entries =
+        entries_in_order(disk, platform, &worktrees_of(&new_root, "")).unwrap_or_default();
+    for (name, _) in entries
+        .iter()
+        .filter(|(_, kind)| *kind == EntryKind::Directory)
+    {
+        add(
+            &worktrees_of(&old_root, name),
+            &worktrees_of(&new_root, name),
+        );
     }
     for candidate in more_old_paths {
         if let Some(moved) = replace_path_prefix(candidate, &old_root, &new_root, platform)

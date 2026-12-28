@@ -178,7 +178,9 @@ impl ReadyShells {
     pub fn is_ready(&self, session_id: &str) -> bool {
         let ready = self.ready.borrow();
         let shell = ready.as_ref().map(|(shell, _)| shell);
-        shell.is_some_and(|shell| shell.is_of(session_id) && !shell.is_unwanted.get() && !shell.is_gone())
+        shell.is_some_and(|shell| {
+            shell.is_of(session_id) && !shell.is_unwanted.get() && !shell.is_gone()
+        })
     }
 
     /// Keeps the shell for the start of this session, which has work to do before it opens its terminal. Whether it was
@@ -262,7 +264,9 @@ impl ReadyShells {
     /// Whether this session got the shell that was ready. It is answered once.
     pub fn was_taken_by(&self, session_id: &str) -> bool {
         let taken_by = &mut *self.taken_by.borrow_mut();
-        taken_by.take_if(|taken_by| taken_by == session_id).is_some()
+        taken_by
+            .take_if(|taken_by| taken_by == session_id)
+            .is_some()
     }
 
     fn take(&self, session_id: &str) -> Option<Rc<Shell>> {
@@ -270,7 +274,9 @@ impl ReadyShells {
         let ready = self.ready.borrow_mut().take_if(is_its);
         let (shell, too_old) = ready.or_else(|| {
             let mut claimed = self.claimed.borrow_mut();
-            let place = claimed.iter().position(|(shell, _)| shell.is_of(session_id))?;
+            let place = claimed
+                .iter()
+                .position(|(shell, _)| shell.is_of(session_id))?;
             Some(claimed.remove(place))
         })?;
         self.main.timers.clear(too_old);
@@ -300,7 +306,10 @@ impl ReadyShells {
 }
 
 impl SessionHost for ReadyShells {
-    fn spawn(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
+    fn spawn(
+        &self,
+        params: SpawnParams,
+    ) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
         let found = self.take(&params.session_id).zip(self.this.upgrade());
         let Some((shell, ready)) = found else {
             return self.host.spawn(params);

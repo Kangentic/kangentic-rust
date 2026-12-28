@@ -97,7 +97,10 @@ impl WorkerProcess for RealProcess {
     }
 }
 
-async fn write_requests(mut input: ChildStdin, mut requests: mpsc::UnboundedReceiver<WorkerRequest>) {
+async fn write_requests(
+    mut input: ChildStdin,
+    mut requests: mpsc::UnboundedReceiver<WorkerRequest>,
+) {
     while let Some(request) = requests.recv().await {
         let Ok(mut line) = serde_json::to_vec(&request) else {
             continue;

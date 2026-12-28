@@ -53,7 +53,10 @@ pub struct WebhookResponse {
 /// The network. Dropping the answer ends the call.
 pub trait Webhooks {
     /// The error's text is the message `fetch` fails with.
-    fn send(&self, request: WebhookRequest) -> LocalBoxFuture<'static, Result<WebhookResponse, Failure>>;
+    fn send(
+        &self,
+        request: WebhookRequest,
+    ) -> LocalBoxFuture<'static, Result<WebhookResponse, Failure>>;
 }
 
 #[derive(Clone)]
@@ -63,7 +66,9 @@ pub struct WebhookAdapter {
 
 impl fmt::Debug for WebhookAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("WebhookAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("WebhookAdapter")
+            .finish_non_exhaustive()
     }
 }
 
@@ -86,7 +91,8 @@ impl AutomationAdapter for WebhookAdapter {
             let unreachable = |error: &str| {
                 AutomationError::retryable(format!("Could not reach {}: {error}", host_of(url)))
             };
-            let request = request_for(url, &config, &context).map_err(|error| unreachable(&error))?;
+            let request =
+                request_for(url, &config, &context).map_err(|error| unreachable(&error))?;
             let response = match fetch(&*webhooks, request, &context.signal).await {
                 Ok(response) => response,
                 Err(NoAnswer::Aborted) => return Err(AbortError.into()),
@@ -102,7 +108,8 @@ impl AutomationAdapter for WebhookAdapter {
                 let seconds = header.and_then(|header| number_of(&header));
                 AutomationError::Retryable {
                     message,
-                    retry_after_seconds: seconds.filter(|seconds| seconds.is_finite() && *seconds >= 0.0),
+                    retry_after_seconds: seconds
+                        .filter(|seconds| seconds.is_finite() && *seconds >= 0.0),
                 }
             } else {
                 AutomationError::Permanent(message)
@@ -138,8 +145,15 @@ async fn fetch(
 }
 
 /// What `fetch` makes of the row, or the message of its `TypeError`.
-fn request_for(url: &str, config: &AutomationConfig, context: &RunContext) -> Result<WebhookRequest, String> {
-    let method = config.method.as_ref().map_or("POST", |method| method.as_str());
+fn request_for(
+    url: &str,
+    config: &AutomationConfig,
+    context: &RunContext,
+) -> Result<WebhookRequest, String> {
+    let method = config
+        .method
+        .as_ref()
+        .map_or("POST", |method| method.as_str());
     let body = (method != "GET").then(|| {
         let custom = js::trim(config.body.as_deref().unwrap_or_default());
         if custom.is_empty() {
@@ -179,10 +193,14 @@ fn request_for(url: &str, config: &AutomationConfig, context: &RunContext) -> Re
     for (name, value) in members {
         let value = value.trim_matches(['\t', '\n', '\r', ' ']);
         if !is_token(name) {
-            return Err(format!("Headers.append: \"{name}\" is an invalid header name."));
+            return Err(format!(
+                "Headers.append: \"{name}\" is an invalid header name."
+            ));
         }
         if value.contains(['\0', '\r', '\n']) {
-            return Err(format!("Headers.append: \"{value}\" is an invalid header value."));
+            return Err(format!(
+                "Headers.append: \"{value}\" is an invalid header value."
+            ));
         }
         let name = name.to_ascii_lowercase();
         match headers.iter_mut().find(|(header, _)| *header == name) {
@@ -203,7 +221,11 @@ fn request_for(url: &str, config: &AutomationConfig, context: &RunContext) -> Re
 
 /// A header has one byte for each character.
 fn check_bytes(text: &str) -> Result<(), String> {
-    let Some((index, unit)) = text.encode_utf16().enumerate().find(|(_, unit)| *unit > 0xFF) else {
+    let Some((index, unit)) = text
+        .encode_utf16()
+        .enumerate()
+        .find(|(_, unit)| *unit > 0xFF)
+    else {
         return Ok(());
     };
     Err(format!(
@@ -303,7 +325,10 @@ impl OwnLength {
         if length == 0.0 && !takes_payload {
             return Self::Fits;
         }
-        #[expect(clippy::cast_precision_loss, reason = "a body is far shorter than 2^53")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a body is far shorter than 2^53"
+        )]
         match length.total_cmp(&(body.len() as f64)) {
             Ordering::Equal => Self::Fits,
             Ordering::Greater => Self::Refused,
@@ -315,7 +340,10 @@ impl OwnLength {
 /// The headers as Node's `fetch` sends them: the usual ones, and the row's own in their place. `None` for one that
 /// `fetch` does not send, which fails the call.
 fn sent_headers(request: &WebhookRequest) -> Option<HeaderMap> {
-    let encodings = if js::trim(&request.url).to_ascii_lowercase().starts_with("https:") {
+    let encodings = if js::trim(&request.url)
+        .to_ascii_lowercase()
+        .starts_with("https:")
+    {
         "br, gzip, deflate"
     } else {
         "gzip, deflate"
@@ -345,7 +373,10 @@ fn sent_headers(request: &WebhookRequest) -> Option<HeaderMap> {
             _ => value.clone(),
         };
         // A header holds one byte for each character, as in Node.
-        let bytes: Option<Vec<u8>> = value.chars().map(|character| character.try_into().ok()).collect();
+        let bytes: Option<Vec<u8>> = value
+            .chars()
+            .map(|character| character.try_into().ok())
+            .collect();
         let name = HeaderName::from_bytes(name.as_bytes()).ok()?;
         headers.insert(name, HeaderValue::from_bytes(&bytes?).ok()?);
     }
@@ -362,17 +393,24 @@ fn retry_after_of(headers: &HeaderMap) -> Option<String> {
 }
 
 impl Webhooks for SystemWebhooks {
-    fn send(&self, request: WebhookRequest) -> LocalBoxFuture<'static, Result<WebhookResponse, Failure>> {
+    fn send(
+        &self,
+        request: WebhookRequest,
+    ) -> LocalBoxFuture<'static, Result<WebhookResponse, Failure>> {
         let client = self.0.clone();
         Box::pin(async move {
-            let own_length = request.headers.iter().find(|(name, _)| name == "content-length");
+            let own_length = request
+                .headers
+                .iter()
+                .find(|(name, _)| name == "content-length");
             match own_length.map(|(_, value)| OwnLength::of(value, &request)) {
                 None | Some(OwnLength::Fits) => {}
                 Some(OwnLength::Refused) => return Err(fetch_failed(&"an own Content-Length")),
                 // Kept from the original: `fetch` stops halfway and tells nobody, so the row's time limit ends it.
                 Some(OwnLength::NeverAnswers) => std::future::pending().await,
             }
-            let headers = sent_headers(&request).ok_or_else(|| fetch_failed(&"a header it does not send"))?;
+            let headers =
+                sent_headers(&request).ok_or_else(|| fetch_failed(&"a header it does not send"))?;
             let method = reqwest::Method::from_bytes(request.method.as_bytes())?;
             let mut sending = client.request(method, &request.url).headers(headers);
             if let Some(body) = request.body {
@@ -384,7 +422,9 @@ impl Webhooks for SystemWebhooks {
                 .map_err(|error| fetch_failed(&error.source()))?;
             let status = response.status().as_u16();
             // The client gives a redirect back when it cannot follow it. `fetch` fails then.
-            if [301, 302, 303, 307, 308].contains(&status) && response.headers().contains_key("location") {
+            if [301, 302, 303, 307, 308].contains(&status)
+                && response.headers().contains_key("location")
+            {
                 return Err(fetch_failed(&"a redirect to nowhere"));
             }
             Ok(WebhookResponse {
@@ -435,7 +475,10 @@ mod tests {
             let line = lines.next().unwrap();
             let headers = lines.map(|line| {
                 let (name, value) = line.split_once(':').unwrap();
-                (name.to_ascii_lowercase(), value.trim_matches(' ').to_owned())
+                (
+                    name.to_ascii_lowercase(),
+                    value.trim_matches(' ').to_owned(),
+                )
             });
             let headers: BTreeMap<String, String> = headers.collect();
             let length: usize = headers
@@ -446,9 +489,14 @@ mod tests {
                 continue;
             }
             let body = String::from_utf8(body.to_vec()).unwrap();
-            let answer = format!("HTTP/1.1 {answer}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+            let answer =
+                format!("HTTP/1.1 {answer}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
             stream.write_all(answer.as_bytes()).await.unwrap();
-            return Heard { line, headers, body };
+            return Heard {
+                line,
+                headers,
+                body,
+            };
         }
     }
 
@@ -548,7 +596,10 @@ mod tests {
         let kept = [("host", "other.example"), ("sec-fetch-mode", "navigate")];
         let (heard, _) = call(request("GET", &[&own[..], &kept[..]].concat()), &["200 OK"]).await;
         let mut sent = members(&own);
-        sent.extend(members(&[("connection", "close"), ("sec-fetch-mode", "cors")]));
+        sent.extend(members(&[
+            ("connection", "close"),
+            ("sec-fetch-mode", "cors"),
+        ]));
         assert_eq!(heard[0].headers, sent);
     }
 
@@ -605,7 +656,10 @@ mod tests {
     #[tokio::test]
     async fn a_repeated_retry_after_is_one_text() {
         for (answer, retry_after) in [
-            ("503 Busy\r\nretry-after: 5\r\nretry-after: 10", Some("5, 10")),
+            (
+                "503 Busy\r\nretry-after: 5\r\nretry-after: 10",
+                Some("5, 10"),
+            ),
             ("429 Slow\r\nretry-after: 7", Some("7")),
             ("500 Broken", None),
         ] {
@@ -623,7 +677,10 @@ mod tests {
             (307, "POST", BODY),
             (308, "POST", BODY),
         ] {
-            let own = [("authorization", "mine"), ("content-type", "application/json")];
+            let own = [
+                ("authorization", "mine"),
+                ("content-type", "application/json"),
+            ];
             let first = format!("{status} Moved\r\nlocation: /1");
             let (heard, answer) = call(request("POST", &own), &[&first, "200 OK"]).await;
             assert_eq!(heard[1].line, format!("{method} /1 HTTP/1.1"));

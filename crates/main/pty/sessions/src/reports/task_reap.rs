@@ -151,7 +151,10 @@ impl TaskReapFailureToSettle {
 /// `holdOutcomeAfterReap(attempt, finished)`: what the reports that wait for a later clean-up are told.
 /// `None` when that one is still to run.
 #[must_use]
-pub const fn hold_outcome_after_reap(is_later_attempt: bool, is_finished: bool) -> Option<LaterReapOutcome> {
+pub const fn hold_outcome_after_reap(
+    is_later_attempt: bool,
+    is_finished: bool,
+) -> Option<LaterReapOutcome> {
     match (is_later_attempt, is_finished) {
         (true, true) => Some(LaterReapOutcome::Done),
         (true, false) => Some(LaterReapOutcome::Failed),
@@ -301,7 +304,9 @@ impl TaskReapReporter {
                 "reap_failed_later_reap_skipped",
             )
         };
-        tracing::info!("[TASK-REAP] a {stage} that failed ({code}) is not reported: the later reap {came}");
+        tracing::info!(
+            "[TASK-REAP] a {stage} that failed ({code}) is not reported: the later reap {came}"
+        );
         if !self
             .counted_behind_later_reap
             .borrow_mut()

@@ -10,7 +10,8 @@ use kangentic_agent_launch::plan_approval::{
 };
 use kangentic_db_repositories::TaskMoveRepository;
 use kangentic_shared_domain::workflows::{
-    Route, RouteStepWaits, UNNAMED_BLOCKER_LABEL, board_ends, planned_route_steps, route_steps, task_place,
+    Route, RouteStepWaits, UNNAMED_BLOCKER_LABEL, board_ends, planned_route_steps, route_steps,
+    task_place,
 };
 use kangentic_shared_types::{
     Number, Swimlane, TaskLink, Workflow, WorkflowBoardEnds, WorkflowBoardTask, WorkflowDetail,
@@ -71,7 +72,10 @@ impl Boards<'_> {
 }
 
 /// `withPlanSteps`: a plan column says who approves the plan, and not that somebody asked for a wait.
-fn with_plan_steps(mut steps: Vec<WorkflowRouteStep>, plan: &TaskPlanRead) -> Vec<WorkflowRouteStep> {
+fn with_plan_steps(
+    mut steps: Vec<WorkflowRouteStep>,
+    plan: &TaskPlanRead,
+) -> Vec<WorkflowRouteStep> {
     for step in &mut steps {
         let plan = plan.plan_steps.get(&step.swimlane_id).cloned();
         if plan.is_some() && step.wait == Some(WorkflowStepWaitValue::Asked) {
@@ -138,7 +142,8 @@ impl Workflows {
         let left = moves
             .into_iter()
             .filter_map(|task_move| Some((task_move.from_swimlane_id?, task_move.at)));
-        left.filter(|(column_id, _)| !column_id.is_empty()).collect()
+        left.filter(|(column_id, _)| !column_id.is_empty())
+            .collect()
     }
 
     /// `readWorkflowDetail`
@@ -146,14 +151,21 @@ impl Workflows {
     /// # Errors
     /// When there is no such workflow, or its project cannot be read. As in
     /// [`read_workflow`](Self::read_workflow), so does a database it reaches that fails otherwise than `SQLite` does.
-    pub fn read_workflow_detail(&self, home_project_id: &str, workflow_id: &str) -> Result<WorkflowDetail> {
+    pub fn read_workflow_detail(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Result<WorkflowDetail> {
         let workflow = self.require_workflow(home_project_id, workflow_id)?;
         let workflow = adopt_legacy_plan_approval(self, home_project_id, workflow)?;
         let home = home_project_id.to_owned();
         let mut boards = Boards {
             workflows: self,
             names: IndexMap::from([(home.clone(), self.shown_project_name(home_project_id)?)]),
-            ends: IndexMap::from([(home.clone(), board_ends(&self.safe_columns(home_project_id)))]),
+            ends: IndexMap::from([(
+                home.clone(),
+                board_ends(&self.safe_columns(home_project_id)),
+            )]),
             waits: self.board_wait_reader(),
         };
         let (tasks, links, started_waiters) = if workflow.state == WorkflowState::Draft {
@@ -163,8 +175,8 @@ impl Workflows {
             };
             let draft = workflow.draft.as_ref().unwrap_or(&none);
             let tasks = draft.tasks.iter();
-            let tasks =
-                tasks.map(|planned| self.planned_view(&workflow, home_project_id, planned, &mut boards));
+            let tasks = tasks
+                .map(|planned| self.planned_view(&workflow, home_project_id, planned, &mut boards));
             let tasks = tasks.collect::<Result<_>>()?;
             let links = draft.links.iter().map(|link| WorkflowViewLink {
                 blocker_key: link.blocker.clone(),
@@ -229,7 +241,11 @@ impl Workflows {
         boards: &mut Boards<'_>,
     ) -> Result<(Vec<WorkflowViewTask>, Vec<WorkflowViewLink>)> {
         let read = self.read_workflow_tasks(home_project_id, &workflow.id)?;
-        let present: HashSet<String> = read.tasks.iter().map(|entry| entry.task.id.clone()).collect();
+        let present: HashSet<String> = read
+            .tasks
+            .iter()
+            .map(|entry| entry.task.id.clone())
+            .collect();
         let database = self.database(home_project_id)?;
         let links = self.links_in(&database).list_for_workflow(&workflow.id)?;
         let mut unnamed_blockers: HashMap<&str, usize> = HashMap::new();
@@ -247,7 +263,13 @@ impl Workflows {
             let columns = boards.columns(project_id)?;
             let place = task_place(&columns, task);
             let legacy = workflow.plan_approval.as_ref();
-            let plan = read_task_plan(self.plan_boards(project_id)?, project_id, task, legacy, &columns);
+            let plan = read_task_plan(
+                self.plan_boards(project_id)?,
+                project_id,
+                task,
+                legacy,
+                &columns,
+            );
             let left_at = if place == WorkflowTaskPlace::Todo {
                 HashMap::new()
             } else {
@@ -359,7 +381,11 @@ impl Workflows {
     ///
     /// # Errors
     /// When its project cannot be read.
-    pub fn summarize_workflow(&self, home_project_id: &str, workflow: Workflow) -> Result<WorkflowSummary> {
+    pub fn summarize_workflow(
+        &self,
+        home_project_id: &str,
+        workflow: Workflow,
+    ) -> Result<WorkflowSummary> {
         Ok(self.summarize(home_project_id, workflow)?.0)
     }
 
@@ -367,7 +393,10 @@ impl Workflows {
     ///
     /// # Errors
     /// When the project's database fails.
-    pub fn list_workflow_supersessions(&self, home_project_id: &str) -> Result<Vec<WorkflowSupersession>> {
+    pub fn list_workflow_supersessions(
+        &self,
+        home_project_id: &str,
+    ) -> Result<Vec<WorkflowSupersession>> {
         match self.existing_database(home_project_id)? {
             Some(database) => Ok(self.workflows_in(&database).list_supersessions()?),
             None => Ok(Vec::new()),
@@ -375,7 +404,11 @@ impl Workflows {
     }
 
     /// `summarize`: a summary, and the projects the workflow has tasks on.
-    fn summarize(&self, home_project_id: &str, workflow: Workflow) -> Result<(WorkflowSummary, Vec<String>)> {
+    fn summarize(
+        &self,
+        home_project_id: &str,
+        workflow: Workflow,
+    ) -> Result<(WorkflowSummary, Vec<String>)> {
         if workflow.state == WorkflowState::Draft {
             let planned = workflow
                 .draft
@@ -514,7 +547,12 @@ impl Workflows {
             let display_id = members.display_ids.get(blocker_id);
             if let Some(display_id) = display_id.filter(|display_id| **display_id != 0.0) {
                 waiting_for.push(format!("#{display_id}"));
-            } else if self.is_blocker_held(link, members.workflow_id, &members.present, members.read)? {
+            } else if self.is_blocker_held(
+                link,
+                members.workflow_id,
+                &members.present,
+                members.read,
+            )? {
                 waiting_for.push(UNNAMED_BLOCKER_LABEL.to_owned());
             }
         }

@@ -15,8 +15,8 @@ use crate::process_tag::label::{is_file_from, label_process};
 use crate::process_tag::paths::{Files, Platform};
 use crate::process_tag::plan::LAUNCHD_PID;
 use crate::process_tag::scan::{
-    KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessRole, ProcessScan, ReaderError,
-    ScanOptions, ScanStep, ScannedProcess, ToolRunner, seeds_and_descendants,
+    KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessRole, ProcessScan,
+    ReaderError, ScanOptions, ScanStep, ScannedProcess, ToolRunner, seeds_and_descendants,
 };
 use crate::process_tag::tag::TASK_PROCESS_TAG_ENV;
 use crate::text::pattern;
@@ -67,7 +67,9 @@ const APPLE_STRING_KEYS: [&[u8]; 18] = [
 ];
 
 static TOP_LEVEL_APP: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"^(?:/System)?(?:/Users/[^/]+)?/Applications/(?:[^/]+/)?[^/]+\.app/Contents/MacOS/[^/]+$")
+    pattern(
+        r"^(?:/System)?(?:/Users/[^/]+)?/Applications/(?:[^/]+/)?[^/]+\.app/Contents/MacOS/[^/]+$",
+    )
 });
 static WINDOW_OWNER: LazyLock<Regex> =
     LazyLock::new(|| pattern(r#"pid = ([0-9]+) type="(?:Foreground|UIElement)""#));
@@ -203,7 +205,10 @@ pub fn parse_short_bsd_info(record: &[u8]) -> Option<DarwinProcessRow> {
 pub fn parse_current_directory(record: &[u8]) -> Option<String> {
     let path = record.get(DIRECTORY_OFFSET..)?;
     let path = &path[..path.len().min(MAX_PATH_BYTES)];
-    let end = path.iter().position(|byte| *byte == 0).unwrap_or(path.len());
+    let end = path
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(path.len());
     (end > 0).then(|| String::from_utf8_lossy(&path[..end]).into_owned())
 }
 
@@ -350,7 +355,8 @@ impl<Kernel: DarwinKernel, Tools: ToolRunner, Signal: Signals, Disk: Files> Proc
 
         // An Apple program hides its tag, so one that lost its parent may be a task's.
         let relevant = seeds_and_descendants(&scan.processes, |scanned| {
-            has_task_tag(scanned) || (scanned.environment_withheld && scanned.parent_pid == LAUNCHD_PID)
+            has_task_tag(scanned)
+                || (scanned.environment_withheld && scanned.parent_pid == LAUNCHD_PID)
         });
         if relevant.is_empty() {
             return Ok(scan);
@@ -417,7 +423,12 @@ impl<Kernel: DarwinKernel, Tools: ToolRunner, Signal: Signals, Disk: Files> Proc
         // Clients are read only until each connection has its other end.
         let without_peer = found.iter().filter(|connection| connection.peer.is_none());
         let mut missing: HashSet<(IpAddr, u16)> = without_peer
-            .map(|connection| (connection.server.remote_address, connection.server.remote_port))
+            .map(|connection| {
+                (
+                    connection.server.remote_address,
+                    connection.server.remote_port,
+                )
+            })
             .collect();
         for client in clients {
             if missing.is_empty() {

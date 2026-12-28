@@ -14,7 +14,9 @@ use kangentic_pty_sessions::reports::launch::facts::is_user_setup_failure_class;
 use kangentic_pty_sessions::reports::output_class::{LaunchOutputClass, line_too_long_sentence};
 use kangentic_shared_content::error_reporting::refusal::is_refusal;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{LaunchStartPath, Session, SessionStatus, StartBlockedReason, SuspendedBy};
+use kangentic_shared_types::{
+    LaunchStartPath, Session, SessionStatus, StartBlockedReason, SuspendedBy,
+};
 use kangentic_transition_engine::session_lifecycle::SessionRows;
 use kangentic_workflows::service_app::PauseOutcome;
 
@@ -90,8 +92,14 @@ impl AppSessions {
         self.spawn(async move {
             let told = async {
                 let output = reading.await?;
-                app.tell_startup_failure(&output, agent.as_deref(), &session, &project_id, fallback_reason)
-                    .await
+                app.tell_startup_failure(
+                    &output,
+                    agent.as_deref(),
+                    &session,
+                    &project_id,
+                    fallback_reason,
+                )
+                .await
             };
             if let Err(error) = told.await {
                 app.report("startup_failure_read", &*error);
@@ -135,7 +143,9 @@ impl AppSessions {
         if is_named_by_cli {
             parts.sessions.note_exited_at_start(&session.id);
         }
-        if let Err(error) = self.notify_blocked(&session.task_id, project_id, &*Failure::from(reason)) {
+        if let Err(error) =
+            self.notify_blocked(&session.task_id, project_id, &*Failure::from(reason))
+        {
             self.report("startup_failure_notice", &*error);
         }
         Ok(())
@@ -155,10 +165,11 @@ impl AppSessions {
             .tasks()
             .get_by_id(task_id)?;
         match task {
-            Some(task) => self
-                .parts
-                .notices
-                .blocked(&task, SpawnFailureStep::Agent, error, project_id),
+            Some(task) => {
+                self.parts
+                    .notices
+                    .blocked(&task, SpawnFailureStep::Agent, error, project_id)
+            }
             None => Ok(()),
         }
     }
@@ -167,7 +178,9 @@ impl AppSessions {
     fn record_start_blocked(&self, session_id: &str, project_id: &str, reason: StartBlockedReason) {
         self.parts.sessions.mark_start_blocked(session_id, reason);
         let written = self.parts.repos.of(Some(project_id)).and_then(|repos| {
-            repos.sessions().set_start_blocked_reason(session_id, reason)?;
+            repos
+                .sessions()
+                .set_start_blocked_reason(session_id, reason)?;
             Ok(())
         });
         if let Err(error) = written {
@@ -199,7 +212,8 @@ impl AppSessions {
         if self.parts.app.is_shutting_down() {
             return;
         }
-        let marked = self.mark_agent_never_ran(session_id, project_id, task_id, "before its agent ran");
+        let marked =
+            self.mark_agent_never_ran(session_id, project_id, task_id, "before its agent ran");
         if let Err(error) = marked {
             self.report("agent_never_ran_mark", &*error);
         }
@@ -214,10 +228,13 @@ impl AppSessions {
     ) {
         let locking = self.parts.locks.lock(task_id);
         let app = self.clone();
-        let [session_id, project_id, task_id] = [session_id, project_id, task_id].map(str::to_owned);
+        let [session_id, project_id, task_id] =
+            [session_id, project_id, task_id].map(str::to_owned);
         self.spawn(async move {
             let lock = locking.await;
-            let judged = app.judge_unseen_agent(&session_id, &project_id, &task_id).await;
+            let judged = app
+                .judge_unseen_agent(&session_id, &project_id, &task_id)
+                .await;
             drop(lock);
             if let Err(error) = judged {
                 app.report("agent_never_ran_mark", &*error);
@@ -417,7 +434,11 @@ impl AppSessions {
             };
             // From here on another resume of the task counts as one, and this no longer does.
             drop(registered);
-            if app.parts.running_resumes.is_in_flight(&launch.session.task_id) {
+            if app
+                .parts
+                .running_resumes
+                .is_in_flight(&launch.session.task_id)
+            {
                 note_retry(LaunchRetryOutcome::OtherStart);
                 return;
             }
@@ -443,7 +464,10 @@ impl AppSessions {
     }
 
     /// Whether the launch may run once more, and otherwise why not.
-    async fn may_try_again(&self, launch: &FailedLaunch) -> Result<Result<(), LaunchRetryOutcome>, Failure> {
+    async fn may_try_again(
+        &self,
+        launch: &FailedLaunch,
+    ) -> Result<Result<(), LaunchRetryOutcome>, Failure> {
         let missing = FailedResume {
             session_id: &launch.session_id,
             task_id: &launch.session.task_id,
@@ -453,11 +477,13 @@ impl AppSessions {
         if launch.session.resuming && miss == ResumeMissOutcome::LeftUnmarked {
             return Ok(Err(LaunchRetryOutcome::ResumeMiss));
         }
-        Ok(if self.parts.sessions.may_retry(&launch.session_id).await? {
-            Ok(())
-        } else {
-            Err(LaunchRetryOutcome::NotAllowed)
-        })
+        Ok(
+            if self.parts.sessions.may_retry(&launch.session_id).await? {
+                Ok(())
+            } else {
+                Err(LaunchRetryOutcome::NotAllowed)
+            },
+        )
     }
 
     fn notify_never_started(self: &Rc<Self>, launch: &FailedLaunch) {
@@ -470,7 +496,11 @@ impl AppSessions {
         self.notify_startup_failure(&launch.session, &launch.project_id, Some(reason));
     }
 
-    async fn try_again(self: &Rc<Self>, launch: FailedLaunch, note_retry: Rc<dyn Fn(LaunchRetryOutcome)>) {
+    async fn try_again(
+        self: &Rc<Self>,
+        launch: FailedLaunch,
+        note_retry: Rc<dyn Fn(LaunchRetryOutcome)>,
+    ) {
         let launch = Rc::new(launch);
         let has_failed = Rc::new(Cell::new(false));
         let without_start = Rc::new(Cell::new(None));
@@ -490,10 +520,18 @@ impl AppSessions {
             })),
             ..ResumeRequest::default()
         };
-        let resumed = self.parts.resumes.resume(&launch.session.task_id, request).await;
+        let resumed = self
+            .parts
+            .resumes
+            .resume(&launch.session.task_id, request)
+            .await;
         let outcome = match resumed {
-            Ok(_) if without_start.get() == Some(NothingStarted::Live) => LaunchRetryOutcome::OtherStart,
-            Ok(_) if has_failed.get() || without_start.get().is_some() => LaunchRetryOutcome::StartFailed,
+            Ok(_) if without_start.get() == Some(NothingStarted::Live) => {
+                LaunchRetryOutcome::OtherStart
+            }
+            Ok(_) if has_failed.get() || without_start.get().is_some() => {
+                LaunchRetryOutcome::StartFailed
+            }
             Ok(Some(_)) => LaunchRetryOutcome::Made,
             Ok(None) => LaunchRetryOutcome::Overtaken,
             Err(error) => {

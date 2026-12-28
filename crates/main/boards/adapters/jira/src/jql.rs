@@ -19,7 +19,9 @@ pub(super) fn split_order_by(jql: &str) -> (&str, &str) {
     static ORDER_BY: LazyLock<Regex> =
         LazyLock::new(|| pattern(&format!(r"(?-u:\b)(?i-u:ORDER){SPACE}+(?i-u:BY)(?-u:\b)")));
     // The words count only outside quotes. The mask keeps every other place where it was.
-    let masked = QUOTED.replace_all(jql, |quoted: &regex::Captures<'_>| "x".repeat(quoted[0].len()));
+    let masked = QUOTED.replace_all(jql, |quoted: &regex::Captures<'_>| {
+        "x".repeat(quoted[0].len())
+    });
     match ORDER_BY.find(&masked) {
         Some(found) => (trim(&jql[..found.start()]), trim(&jql[found.start()..])),
         None => (trim(jql), ""),
@@ -30,7 +32,9 @@ pub(super) fn split_order_by(jql: &str) -> (&str, &str) {
 fn format_instant(instant: Timestamp, zone: Option<&str>) -> String {
     let zone = zone.filter(|zone| !zone.is_empty()).unwrap_or("UTC");
     let zone = TimeZone::get(zone).unwrap_or(TimeZone::UTC);
-    zone.to_datetime(instant).strftime("%Y/%m/%d %H:%M").to_string()
+    zone.to_datetime(instant)
+        .strftime("%Y/%m/%d %H:%M")
+        .to_string()
 }
 
 /// `withUpdatedSince`

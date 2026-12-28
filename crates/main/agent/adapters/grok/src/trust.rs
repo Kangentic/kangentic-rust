@@ -29,7 +29,11 @@ pub(super) fn trust_store_path(machine: &Machine, place: Option<&CliPlace>) -> S
 
 /// `normalizeForCompare(rawPath, place)`: one spelling for all that name the same folder.
 #[must_use]
-pub fn normalize_for_compare(raw_path: &str, place: Option<&CliPlace>, platform: Platform) -> String {
+pub fn normalize_for_compare(
+    raw_path: &str,
+    place: Option<&CliPlace>,
+    platform: Platform,
+) -> String {
     if place.is_some() {
         return raw_path.trim_end_matches('/').to_owned();
     }
@@ -97,7 +101,9 @@ fn decision_for(
     let target = normalize_for_compare(target, place, platform);
     let mut nearest: Option<(usize, bool)> = None;
     for entry in entries {
-        let Some(trusted) = entry.trusted else { continue };
+        let Some(trusted) = entry.trusted else {
+            continue;
+        };
         let folder = normalize_for_compare(entry.folder, place, platform);
         let rest = target.strip_prefix(&folder);
         let covers = rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
@@ -134,7 +140,10 @@ impl GrokTrust {
         let platform = self.machine.platform;
         let marker = ["", ".kangentic", "worktrees", ""].join(platform.separator());
         let resolved = platform.resolve(&[working_directory]);
-        if resolved.find(&marker).is_some_and(|project_end| project_end > 0) {
+        if resolved
+            .find(&marker)
+            .is_some_and(|project_end| project_end > 0)
+        {
             self.ensure_folder(&resolved, place);
         }
     }
@@ -155,7 +164,8 @@ impl GrokTrust {
         let decided_at = self.machine.clock.now_ms().div_euclid(1000);
         let is_whole = content.is_empty() || content.ends_with('\n');
         let separator = if is_whole { "" } else { "\n" };
-        let table = format!("{separator}\n[folders.'{key}']\ntrusted = true\ndecided_at = {decided_at}\n");
+        let table =
+            format!("{separator}\n[folders.'{key}']\ntrusted = true\ndecided_at = {decided_at}\n");
         let written = disk
             .create_directories(&platform.dirname(&path))
             .and_then(|()| disk.append(&path, table.as_bytes()));
@@ -189,7 +199,8 @@ impl GrokTrust {
     /// `removeWorktreeTrust(worktreePath, place)`: drops the table of a worktree that is gone, when it holds only
     /// what [`Self::ensure_folder`] writes.
     pub fn remove(&self, worktree: &str, place: Option<&CliPlace>) {
-        static OURS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\s*(trusted|decided_at)\s*=", ""));
+        static OURS: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new(r"^\s*(trusted|decided_at)\s*=", ""));
         let _changing = lock(&self.changing);
         let (disk, platform) = (&*self.machine.disk, self.machine.platform);
         let path = trust_store_path(&self.machine, place);
@@ -205,7 +216,8 @@ impl GrokTrust {
         let mut lines = content.split('\n').peekable();
         while let Some(line) = lines.next() {
             let folder = folder_of_header(line);
-            if folder.is_none_or(|folder| normalize_for_compare(folder, place, platform) != target) {
+            if folder.is_none_or(|folder| normalize_for_compare(folder, place, platform) != target)
+            {
                 kept.push(line);
                 continue;
             }

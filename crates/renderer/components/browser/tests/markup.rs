@@ -19,7 +19,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::BrowserAnnotationItem;
-use kangentic_ui_browser::annotations::annotation_bar::{AnnotationBar, AnnotationBarCorner, nearest_corner};
+use kangentic_ui_browser::annotations::annotation_bar::{
+    AnnotationBar, AnnotationBarCorner, nearest_corner,
+};
 use kangentic_ui_browser::annotations::annotation_composer::{
     AnnotationCalls, AnnotationComposer, annotation_rows_max_height,
 };

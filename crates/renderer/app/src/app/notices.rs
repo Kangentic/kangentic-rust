@@ -55,7 +55,9 @@ fn receive_click(app: &MainWindow, push: notifications::OnClicked) {
 
 pub(super) fn follow_notifications(app: &MainWindow) -> Vec<Subscription> {
     vec![
-        app.hear(|app, push: notifications::OnPlaySound| app.sounds().play_event_sound(push.event_key)),
+        app.hear(|app, push: notifications::OnPlaySound| {
+            app.sounds().play_event_sound(push.event_key)
+        }),
         app.hear(receive_click),
     ]
 }
@@ -94,13 +96,17 @@ fn receive_leftovers(app: &MainWindow, push: leftover_processes::OnReport) {
     let processes = &app.stores.leftover_processes;
     processes.set(|state| evicted = state.add_report(report.clone(), Some(toast_id.clone())));
     for toast_id in evicted {
-        app.stores.toasts.set(|state| state.dismiss_toast(&toast_id));
+        app.stores
+            .toasts
+            .set(|state| state.dismiss_toast(&toast_id));
     }
 }
 
 fn follow_artifacts(app: &MainWindow) -> [Subscription; 4] {
     [
-        app.hear(|app, push: local_artifacts::OnChanged| app.outside.artifacts_changed(&push.event)),
+        app.hear(|app, push: local_artifacts::OnChanged| {
+            app.outside.artifacts_changed(&push.event)
+        }),
         app.hear(|app, push: local_artifacts::OnPublishEnded| {
             let artifacts = &app.stores.local_artifacts;
             artifacts.set(|state| state.apply_publish_ended(&push.event));
@@ -132,10 +138,13 @@ fn receive_switched(app: &MainWindow, push: accounts::OnSwitched) {
 fn receive_all_full(app: &MainWindow, push: accounts::OnAllFull) {
     let toast = match push.all_full {
         AgentAccountsAllFull::NoSubscription {
-            project_id, task_id, ..
+            project_id,
+            task_id,
+            ..
         } => {
             let task = app.task(&task_id);
-            let text = describe_account_refused_waiting(task.as_ref().map(|task| task.title.as_str()));
+            let text =
+                describe_account_refused_waiting(task.as_ref().map(|task| task.title.as_str()));
             let on_open = app.stores.opens_task(project_id, task_id);
             opening(saying(ToastVariant::Warning, text), Some(on_open))
         }

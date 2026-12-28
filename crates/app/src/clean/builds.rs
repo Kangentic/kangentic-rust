@@ -47,7 +47,10 @@ impl Locked {
     pub fn copies(&self, checkout: &Path, now: SystemTime, takes: bool) -> Freed {
         let mut freed = Freed::default();
         for unit in useless(checkout, &self.profiles) {
-            if !unit.built.is_some_and(|built| is_older(built, now, SETTLED)) {
+            if !unit
+                .built
+                .is_some_and(|built| is_older(built, now, SETTLED))
+            {
                 continue;
             }
             let sizes = unit.paths.iter().map(|path| size_of(path));
@@ -62,7 +65,12 @@ impl Locked {
 
     /// The caches for quick rebuilds, except those of the crates that somebody works on here. `None` for them means that
     /// nobody knows which those are.
-    pub fn caches(&self, worked_on: Option<&BTreeSet<String>>, now: SystemTime, takes: bool) -> Freed {
+    pub fn caches(
+        &self,
+        worked_on: Option<&BTreeSet<String>>,
+        now: SystemTime,
+        takes: bool,
+    ) -> Freed {
         let mut freed = Freed::default();
         for cache in self
             .profiles

@@ -8,8 +8,8 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::outside::Browser;
 use kangentic_boards_shared::shared::loopback_sign_in::{
-    LOOPBACK_HOST, LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts, LoopbackProvider,
-    LoopbackSignInOptions,
+    LOOPBACK_HOST, LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts,
+    LoopbackProvider, LoopbackSignInOptions,
 };
 use kangentic_boards_shared::shared::pkce::{PkcePair, create_pkce_pair};
 use kangentic_i18n::t;
@@ -23,7 +23,11 @@ const REDIRECT_PATH: &str = "/callback";
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 /// `buildGitLabAuthorizeUrl`
-pub(super) fn authorize_url(redirect_uri: &str, challenge: &str, state: &str) -> Result<String, BoardError> {
+pub(super) fn authorize_url(
+    redirect_uri: &str,
+    challenge: &str,
+    state: &str,
+) -> Result<String, BoardError> {
     let query = [
         ("client_id", CLIENT_ID),
         ("redirect_uri", redirect_uri),
@@ -69,7 +73,10 @@ pub(super) fn sign_in_options(
     accounts: GitLabAccounts,
     browser: Arc<dyn Browser>,
 ) -> Result<LoopbackSignInOptions<Secret, GitLabTokens>, BoardError> {
-    let PkcePair { verifier, challenge } = create_pkce_pair()?;
+    let PkcePair {
+        verifier,
+        challenge,
+    } = create_pkce_pair()?;
     let state = random_state()?;
     let expected_state = state.clone();
     let redirect_uri = Arc::new(OnceLock::new());
@@ -79,11 +86,13 @@ pub(super) fn sign_in_options(
         path: REDIRECT_PATH,
         ports: LoopbackPorts::Ephemeral,
         build_authorize_url: Box::new(move |port| {
-            let redirect_uri =
-                redirect_uri.get_or_init(|| format!("http://{LOOPBACK_HOST}:{port}{REDIRECT_PATH}"));
+            let redirect_uri = redirect_uri
+                .get_or_init(|| format!("http://{LOOPBACK_HOST}:{port}{REDIRECT_PATH}"));
             authorize_url(redirect_uri, &challenge, &state)
         }),
-        handle_callback: Box::new(move |query| read_callback(|name| query.get(name), &expected_state)),
+        handle_callback: Box::new(move |query| {
+            read_callback(|name| query.get(name), &expected_state)
+        }),
         finish: Box::new(move |Secret(code)| {
             Box::pin(async move {
                 let redirect_uri = used_redirect_uri.get().map_or("", String::as_str);

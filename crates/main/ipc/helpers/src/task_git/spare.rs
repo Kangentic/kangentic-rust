@@ -22,7 +22,9 @@ impl WorktreeStart {
             return None;
         }
         let git = self.git.settings.effective(&self.project_path).git.clone();
-        spare_inputs(git, || self.git.settings.default_base_branch(&self.project_path))
+        spare_inputs(git, || {
+            self.git.settings.default_base_branch(&self.project_path)
+        })
     }
 
     /// The agent that started in the spare, if there is a spare. Without one the task's worktree is made anew.
@@ -114,8 +116,13 @@ impl WorktreeStart {
             taken.result.branch_name
         );
         if !script.is_empty() {
-            pool.note_catch_up(&self.project_path, script, catch_up_ms, taken.build_install_ms)
-                .await;
+            pool.note_catch_up(
+                &self.project_path,
+                script,
+                catch_up_ms,
+                taken.build_install_ms,
+            )
+            .await;
         }
         Ok(agent)
     }

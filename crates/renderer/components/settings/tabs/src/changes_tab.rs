@@ -7,7 +7,9 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_kit::icon::{FILE_DIFF, LIST_TREE};
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
-use kangentic_ui_settings_panel::settings::settings_card::{CardChoiceRow, CardToggleRow, SettingsCard};
+use kangentic_ui_settings_panel::settings::settings_card::{
+    CardChoiceRow, CardToggleRow, SettingsCard,
+};
 use kangentic_ui_stores::Shared;
 
 use crate::app::use_settings_tabs_app;

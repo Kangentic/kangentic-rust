@@ -44,7 +44,12 @@ pub(crate) fn prune_deleted_column(
 pub(crate) fn not_pruned(error: &BoardFileError, reports: &dyn ErrorReports) -> PrunedReferences {
     if !matches!(error, BoardFileError::Unreadable(_)) {
         let tags = ReportTags::from([("stage", "profile_prune".to_owned())]);
-        reports.report(REPORT_SOURCE, &caught_error(error), tags, ReportLevel::Warning);
+        reports.report(
+            REPORT_SOURCE,
+            &caught_error(error),
+            tags,
+            ReportLevel::Warning,
+        );
     }
     tracing::warn!("[BOARD_CONFIG] Deleted column left in Board Profiles: {error}");
     PrunedReferences::default()
@@ -100,11 +105,16 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "board-prune-profiles") {
             let (id, name): (String, String) = (case.argument(1), case.argument(2));
             let mut written = Value::Null;
-            let pruned =
-                prune_deleted_column(case.argument(0), &id, &name, &Reports::default(), |profiles| {
+            let pruned = prune_deleted_column(
+                case.argument(0),
+                &id,
+                &name,
+                &Reports::default(),
+                |profiles| {
                     written = json!(profiles);
                     Ok(())
-                });
+                },
+            );
             case.assert_returns(&(pruned, written));
         }
     }
@@ -112,7 +122,12 @@ mod tests {
     /// `prune-profile-references.test.ts`: a refused write is no defect, and any other failure is reported.
     #[test]
     fn a_failed_write_is_told_apart_from_a_refused_one() {
-        let profiles = || vec![Values::from_iter([("columns".to_owned(), json!({ "gone": {} }))])];
+        let profiles = || {
+            vec![Values::from_iter([(
+                "columns".to_owned(),
+                json!({ "gone": {} }),
+            )])]
+        };
         let failed = BoardFileError::Write(crate::disk::DiskError {
             syscall: crate::disk::Syscall::Open,
             path: "kangentic.json".into(),
@@ -121,7 +136,10 @@ mod tests {
         });
         let refused = BoardFileError::Unreadable(RefusalError::new("no"));
         for (error, reported) in [
-            (failed, vec!["board_config Error stage=profile_prune warning"]),
+            (
+                failed,
+                vec!["board_config Error stage=profile_prune warning"],
+            ),
             (refused, vec![]),
         ] {
             let reports = Reports::default();

@@ -53,11 +53,16 @@ pub fn checked_paths(paths: &[String], platform: Platform) -> Result<Vec<String>
             Platform::Linux.normalize(path)
         };
         let bytes = normalized.as_bytes();
-        let has_drive = matches!(bytes, [drive, b':', b'\\' | b'/', ..] if drive.is_ascii_alphabetic());
+        let has_drive =
+            matches!(bytes, [drive, b':', b'\\' | b'/', ..] if drive.is_ascii_alphabetic());
         if normalized == "." || normalized == "./" {
             return Err(unnamed());
         }
-        if normalized.starts_with('/') || has_drive || normalized == ".." || normalized.starts_with("../") {
+        if normalized.starts_with('/')
+            || has_drive
+            || normalized == ".."
+            || normalized.starts_with("../")
+        {
             return Err(RefusalError::new("That file is outside this checkout"));
         }
         checked.insert(normalized);
@@ -150,7 +155,10 @@ impl GitActions {
     }
 
     /// `readCheckedOutBranch(directory)`
-    async fn read_checked_out_branch(&self, directory: &str) -> Result<Option<String>, GitActionError> {
+    async fn read_checked_out_branch(
+        &self,
+        directory: &str,
+    ) -> Result<Option<String>, GitActionError> {
         let run = self
             .stage_run(directory, &["symbolic-ref", "--quiet", "--short", "HEAD"])
             .await?;
@@ -211,7 +219,11 @@ impl GitActions {
     }
 
     /// `readObjectId(directory, file)`: what git calls the file as it is now. `None` when it is gone.
-    async fn read_object_id(&self, directory: &str, file: &str) -> Result<Option<String>, GitActionError> {
+    async fn read_object_id(
+        &self,
+        directory: &str,
+        file: &str,
+    ) -> Result<Option<String>, GitActionError> {
         static MISSING: LazyLock<JsRegex> =
             LazyLock::new(|| JsRegex::new("no such file or directory|does not exist", "i"));
         let run = self
@@ -260,7 +272,8 @@ impl GitActions {
             let is_tracked = printed(&listed).is_some();
             if self.read_object_id(directory, file).await? != input.expected_object_id {
                 let name = Platform::Linux.basename(file);
-                let message = format!("{name} changed since it was shown. Look again before discarding.");
+                let message =
+                    format!("{name} changed since it was shown. Look again before discarding.");
                 return Err(refused(message));
             }
             let args: &[&str] = if is_tracked {

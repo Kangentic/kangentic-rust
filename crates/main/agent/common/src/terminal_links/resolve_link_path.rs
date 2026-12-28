@@ -33,7 +33,10 @@ pub struct SessionLinkFacts {
 
 /// `linkPlaceOfSession(facts)`: `None` for a session whose paths are on another computer.
 #[must_use]
-pub fn link_place_of_session(facts: &SessionLinkFacts, tags: &dyn WslTags) -> Option<LinkPathPlace> {
+pub fn link_place_of_session(
+    facts: &SessionLinkFacts,
+    tags: &dyn WslTags,
+) -> Option<LinkPathPlace> {
     if facts.runs_on_remote_server {
         return None;
     }
@@ -77,7 +80,9 @@ js_pattern!(GIT_BASH_DRIVE, r"^\/([A-Za-z])(?:\/(.*))?$");
 
 /// The distro's name, when it has one. The original counts an empty name as none here.
 fn named(distro: Option<&String>) -> Option<&str> {
-    distro.map(String::as_str).filter(|distro| !distro.is_empty())
+    distro
+        .map(String::as_str)
+        .filter(|distro| !distro.is_empty())
 }
 
 /// `isReachableResolvedPath(resolved, place, platform)`: a share only of the session's own distro.
@@ -88,7 +93,8 @@ fn is_reachable(resolved: &str, place: &LinkPathPlace, platform: Platform) -> bo
     let LinkPathPlace::Wsl { distro } = place else {
         return false;
     };
-    let (Some(distro), Some(inside)) = (named(distro.as_ref()), parse_wsl_unc_path(resolved)) else {
+    let (Some(distro), Some(inside)) = (named(distro.as_ref()), parse_wsl_unc_path(resolved))
+    else {
         return false;
     };
     inside.distro.to_lowercase() == distro.to_lowercase()

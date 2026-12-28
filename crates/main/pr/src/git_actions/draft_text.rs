@@ -10,12 +10,15 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_automations::app::{AgentRun, AnswerFolders, Failure};
 use kangentic_automations::{
-    AutomationAgent, AutomationAgentJob, BackgroundCallMeta, BackgroundCalls, ResolvedAutomationAgent,
+    AutomationAgent, AutomationAgentJob, BackgroundCallMeta, BackgroundCalls,
+    ResolvedAutomationAgent,
 };
 use kangentic_git_core::base_ref::is_option_shaped_ref;
 use kangentic_git_core::spawn_with_abort::KeepOutput;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{BackgroundCallJob, GitDraftInput, GitDraftKind, GitDraftResult, Number};
+use kangentic_shared_types::{
+    BackgroundCallJob, GitDraftInput, GitDraftKind, GitDraftResult, Number,
+};
 use sha2::{Digest, Sha256};
 
 use super::action_target::{GitActionError, GitActions, ResolvedGitTarget};
@@ -72,13 +75,21 @@ pub(super) struct DraftRange {
 
 impl GitActions {
     /// `read(directory, args)`: what git prints, or nothing when it fails.
-    async fn read_for_draft(&self, directory: &str, args: &[&str]) -> Result<String, GitActionError> {
+    async fn read_for_draft(
+        &self,
+        directory: &str,
+        args: &[&str],
+    ) -> Result<String, GitActionError> {
         let options = CaptureOptions {
             timeout: READ_TIMEOUT,
             keep_output: KeepOutput::Head,
         };
         let run = run_git_captured(self.git(), directory, args, options).await?;
-        Ok(if run.worked() { run.stdout } else { String::new() })
+        Ok(if run.worked() {
+            run.stdout
+        } else {
+            String::new()
+        })
     }
 
     /// `readUntracked(directory)`: the names of the new files, and the start of the first ones. Only the names
@@ -131,8 +142,13 @@ impl GitActions {
         for base in [format!("origin/{base_branch}"), base_branch.to_owned()] {
             let range = format!("{base}..HEAD");
             let args = ["log", "--format=%s%n%b", &range];
-            let commits =
-                run_git_captured(self.git(), directory, &args, CaptureOptions::within(READ_TIMEOUT)).await?;
+            let commits = run_git_captured(
+                self.git(),
+                directory,
+                &args,
+                CaptureOptions::within(READ_TIMEOUT),
+            )
+            .await?;
             if !commits.worked() {
                 continue;
             }
@@ -201,7 +217,10 @@ struct KeptDrafts(IndexMap<String, KeptDraft>);
 impl KeptDrafts {
     /// The draft that was written for this very prompt.
     fn text_for(&self, key: &str, prompt_hash: &[u8; 32]) -> Option<String> {
-        let kept = self.0.get(key).filter(|kept| kept.prompt_hash == *prompt_hash);
+        let kept = self
+            .0
+            .get(key)
+            .filter(|kept| kept.prompt_hash == *prompt_hash);
         kept.map(|kept| kept.text.clone())
     }
 
@@ -261,7 +280,11 @@ impl DraftWriter {
         };
         let settings = &self.actions.parts().links.parts().settings;
         let config = settings.effective(Some(&resolved.project_path));
-        let Ok(agent) = self.agent.resolve(&config, AutomationAgentJob::Drafting).await else {
+        let Ok(agent) = self
+            .agent
+            .resolve(&config, AutomationAgentJob::Drafting)
+            .await
+        else {
             return Ok(fallback);
         };
         let work = self.actions.read_target_work(resolved).await?;
@@ -277,9 +300,16 @@ impl DraftWriter {
         if input.force != Some(true)
             && let Some(text) = self.drafts.borrow().text_for(&key, &prompt_hash)
         {
-            return Ok(GitDraftResult { text, drafted: true });
+            return Ok(GitDraftResult {
+                text,
+                drafted: true,
+            });
         }
-        let home = self.folders.home().await.map_err(GitActionError::of_agents)?;
+        let home = self
+            .folders
+            .home()
+            .await
+            .map_err(GitActionError::of_agents)?;
         let reply = match self.ask(&agent, resolved, prompt, home).await {
             Ok(reply) => reply,
             Err(error) => {
@@ -296,7 +326,10 @@ impl DraftWriter {
             text: text.clone(),
         };
         self.drafts.borrow_mut().keep(key, kept);
-        Ok(GitDraftResult { text, drafted: true })
+        Ok(GitDraftResult {
+            text,
+            drafted: true,
+        })
     }
 
     /// One run of the agent, written down with what it cost.
@@ -387,7 +420,11 @@ mod tests {
         fs::write(here.join("folder/caf\u{e9}.txt"), "one\ntwo\n").unwrap();
         fs::write(here.join("picture"), b"PNG\0rest").unwrap();
         // The cut goes through the two bytes of an accent.
-        fs::write(here.join("long.txt"), format!("{}\u{e9}tail", "x".repeat(3_999))).unwrap();
+        fs::write(
+            here.join("long.txt"),
+            format!("{}\u{e9}tail", "x".repeat(3_999)),
+        )
+        .unwrap();
         fs::write(here.join("..odd"), "left out, as in the original").unwrap();
         let names = [
             "folder/caf\u{e9}.txt",
@@ -442,7 +479,12 @@ mod tests {
     fn fails_when_the_checkout_is_gone() {
         let names = ["a.txt".to_owned()];
         let gone = TempDir::new().unwrap().path().join("gone");
-        let read = quote_new_files(&SystemFiles, Platform::current(), gone.to_str().unwrap(), &names);
+        let read = quote_new_files(
+            &SystemFiles,
+            Platform::current(),
+            gone.to_str().unwrap(),
+            &names,
+        );
         assert!(read.is_err());
     }
 }

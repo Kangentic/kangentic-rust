@@ -41,8 +41,9 @@ impl Workflows {
             .insert(session_id.to_owned(), activity);
         if is_idle && is_active(before) {
             let now = self.app.stamps.now();
-            self.agent
-                .with(workflow_id, |remembered| remembered.last_reply_at = Some(now));
+            self.agent.with(workflow_id, |remembered| {
+                remembered.last_reply_at = Some(now)
+            });
         }
         self.notify_changed(&session.project_id, workflow_id);
         let owes_access = |remembered: &mut super::Remembered| remembered.pending_access.is_some();
@@ -83,7 +84,12 @@ impl Workflows {
     }
 
     /// `agent-session-id`: the agent said which conversation it is in.
-    pub fn agent_reported_conversation(&self, session_id: &str, project_id: &str, agent_session_id: &str) {
+    pub fn agent_reported_conversation(
+        &self,
+        session_id: &str,
+        project_id: &str,
+        agent_session_id: &str,
+    ) {
         let Some(session) = self.app.sessions.get(session_id) else {
             return;
         };

@@ -13,7 +13,9 @@ use kangentic_ui_kit::icon::{CLIPBOARD_PLUS, GRIP_VERTICAL};
 use kangentic_ui_stores_board::{Rows, Shared};
 
 use crate::board_page::{lane_role, use_board_page};
-use crate::column_automations::{ColumnHeaderTip, column_header_tip, use_column_automation_sentence};
+use crate::column_automations::{
+    ColumnHeaderTip, column_header_tip, use_column_automation_sentence,
+};
 use crate::column_header_menu::ColumnHeaderMenu;
 use crate::first_cards::cards_to_draw;
 use crate::task_card::TaskCard;
@@ -35,7 +37,8 @@ pub fn Swimlane(
     let tip = column_header_tip(swimlane.description.as_deref(), sentence);
 
     let is_ghost = swimlane.is_ghost;
-    let new_task = shows_new_task().then(|| page.others.new_task_dialog(&swimlane.id, close_new_task));
+    let new_task =
+        shows_new_task().then(|| page.others.new_task_dialog(&swimlane.id, close_new_task));
     rsx! {
         Tooltip {
             label: if is_ghost { t!("Removed from team config. Move tasks to continue.") } else { String::new() },

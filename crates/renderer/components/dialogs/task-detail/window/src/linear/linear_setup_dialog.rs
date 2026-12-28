@@ -195,8 +195,8 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
             error.set(None);
             view.set(View::Waiting);
             let (core, saved) = (core.clone(), saved.clone());
-            let outcome =
-                browser.run(async move { ask(&core, SignIn {}).await.map(BrowserSignInAnswer::from) });
+            let outcome = browser
+                .run(async move { ask(&core, SignIn {}).await.map(BrowserSignInAnswer::from) });
             drop(go_on(async move {
                 match outcome.await {
                     BrowserSignInOutcome::Saved => saved(),
@@ -223,12 +223,16 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
             error.set(None);
             let (core, outside, saved) = (core.clone(), outside.clone(), saved.clone());
             drop(go_on(async move {
-                let input = LinearSetApiKeyInput { api_key: key.into() };
+                let input = LinearSetApiKeyInput {
+                    api_key: key.into(),
+                };
                 match ask(&core, SetApiKey { input }).await {
                     Ok(result) if result.ok => saved(),
                     Ok(result) => {
                         error.show(Some(
-                            result.error.map_or(SetupError::KeyNotSaved, SetupError::Given),
+                            result
+                                .error
+                                .map_or(SetupError::KeyNotSaved, SetupError::Given),
                         ));
                     }
                     Err(thrown) => {
@@ -258,7 +262,13 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
     };
     let open_settings = move |_: MouseEvent| {
         let url = LINEAR_SECURITY_SETTINGS_URL.to_owned();
-        ask_or_report(&core, &outside, OpenExternal { url }, "linear", "open-settings");
+        ask_or_report(
+            &core,
+            &outside,
+            OpenExternal { url },
+            "linear",
+            "open-settings",
+        );
     };
 
     let can_save = !js::trim(&api_key.read()).is_empty() && !submitting();

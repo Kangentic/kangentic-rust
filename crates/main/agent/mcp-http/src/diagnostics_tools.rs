@@ -114,7 +114,11 @@ fn by_time(left: &Value, right: &Value) -> Ordering {
 
 /// `[time] [source] [level] words`
 fn log_line(entry: &Value) -> Result<String, ToolError> {
-    let text = |name| entry.get(name).map_or_else(|| "undefined".to_owned(), text_of);
+    let text = |name| {
+        entry
+            .get(name)
+            .map_or_else(|| "undefined".to_owned(), text_of)
+    };
     // An entry the app did not write fails the call, as it does in the original.
     let args = match entry.get("args") {
         Some(Value::Array(args)) => Ok(args),
@@ -175,7 +179,11 @@ fn parse_time(text: &str, zone: &TimeZone) -> Option<i64> {
         return None;
     }
     let offset = (number(5) * 60 + number(6) + number(7)) * 60_000;
-    let offset = if sign.as_str() == "-" { -offset } else { offset };
+    let offset = if sign.as_str() == "-" {
+        -offset
+    } else {
+        offset
+    };
     Some(parse_date(&format!("{day}T{time}Z"), zone)? - offset)
 }
 
@@ -246,11 +254,18 @@ impl Diagnostics {
                 .text(member)
                 .is_none_or(|wanted| entry[member] == wanted)
         };
-        entries
-            .retain(|entry| self.is_at_or_after(entry, since) && has(entry, "level") && has(entry, "source"));
-        let entries = tail(entries, call.arguments.whole("limit").unwrap_or(DEFAULT_ENTRIES));
+        entries.retain(|entry| {
+            self.is_at_or_after(entry, since) && has(entry, "level") && has(entry, "source")
+        });
+        let entries = tail(
+            entries,
+            call.arguments.whole("limit").unwrap_or(DEFAULT_ENTRIES),
+        );
         if entries.is_empty() {
-            let (on, after) = (clause("for", given("date")), clause("since", given("since")));
+            let (on, after) = (
+                clause("for", given("date")),
+                clause("since", given("since")),
+            );
             let text = format!("No log entries{on}{after} in {file} or {app_file}.");
             return Ok(local_result(&project, &text, &[]));
         }
@@ -267,7 +282,8 @@ impl Diagnostics {
         let since = self.since(call, "sinceTs")?;
         let folders = [
             self.platform.join(&[&self.logs_of(&project), "crashes"]),
-            self.platform.join(&[&self.config_folder, "logs", "crashes"]),
+            self.platform
+                .join(&[&self.config_folder, "logs", "crashes"]),
         ];
         let mut files = Vec::new();
         for folder in &folders {
@@ -277,7 +293,11 @@ impl Diagnostics {
         }
         if files.is_empty() {
             let on = clause("for project", call.arguments.text("project"));
-            return Ok(local_result(&project, &format!("No crashes recorded{on}."), &[]));
+            return Ok(local_result(
+                &project,
+                &format!("No crashes recorded{on}."),
+                &[],
+            ));
         }
         files.sort_by(|(_, left), (_, right)| compare_units(right, left));
         let read = |(folder, name): &(&String, String)| {
@@ -309,9 +329,13 @@ impl Diagnostics {
         refuse_null(&entries).map_err(Unresolved::Failed)?;
         let channel = given("channel").filter(|channel| !channel.is_empty());
         entries.retain(|entry| {
-            self.is_at_or_after(entry, since) && channel.is_none_or(|channel| entry["channel"] == channel)
+            self.is_at_or_after(entry, since)
+                && channel.is_none_or(|channel| entry["channel"] == channel)
         });
-        let entries = tail(entries, call.arguments.whole("limit").unwrap_or(DEFAULT_ENTRIES));
+        let entries = tail(
+            entries,
+            call.arguments.whole("limit").unwrap_or(DEFAULT_ENTRIES),
+        );
         if entries.is_empty() {
             let (on, over) = (clause("for", given("date")), clause("on channel", channel));
             let text = format!(
@@ -358,7 +382,8 @@ fn add_reader(
     let (resolver, diagnostics) = (Arc::clone(resolver), Arc::clone(diagnostics));
     tools.add(definition, move |call| {
         let (resolver, diagnostics) = (Arc::clone(&resolver), Arc::clone(&diagnostics));
-        let reading = tokio::task::spawn_blocking(move || finished(read(&diagnostics, &resolver, &call)));
+        let reading =
+            tokio::task::spawn_blocking(move || finished(read(&diagnostics, &resolver, &call)));
         async move {
             reading
                 .await
@@ -367,7 +392,11 @@ fn add_reader(
     });
 }
 
-pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, diagnostics: &Arc<Diagnostics>) {
+pub fn register(
+    tools: &mut Toolbox,
+    resolver: &Arc<RequestResolver>,
+    diagnostics: &Arc<Diagnostics>,
+) {
     add_reader(
         tools,
         resolver,

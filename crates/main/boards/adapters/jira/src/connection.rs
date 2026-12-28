@@ -10,8 +10,9 @@ use kangentic_boards_shared::shared::loopback_sign_in::{
 use kangentic_boards_shared::shared::network_error::network_code;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{
-    Is, JiraAuthStatus, JiraConnectErrorCode, JiraConnectInput, JiraConnectMethod, JiraConnectResult,
-    JiraDeployment, JiraDetectSiteResult, JiraSignInInput, JiraSignInResult, Secret,
+    Is, JiraAuthStatus, JiraConnectErrorCode, JiraConnectInput, JiraConnectMethod,
+    JiraConnectResult, JiraDeployment, JiraDetectSiteResult, JiraSignInInput, JiraSignInResult,
+    Secret,
 };
 use serde_json::Value;
 
@@ -47,7 +48,11 @@ const fn failed(
 impl JiraConnection {
     /// A connection over the app's sign-ins and its one list of those that wait for a browser.
     #[must_use]
-    pub const fn new(accounts: JiraAccounts, sign_ins: LoopbackSignIns, browser: Arc<dyn Browser>) -> Self {
+    pub const fn new(
+        accounts: JiraAccounts,
+        sign_ins: LoopbackSignIns,
+        browser: Arc<dyn Browser>,
+    ) -> Self {
         Self {
             accounts,
             sign_ins,
@@ -239,7 +244,10 @@ impl JiraConnection {
     ///
     /// When there is no browser to open it.
     pub async fn reopen_sign_in(&self) -> Result<(), BoardError> {
-        self.sign_ins.reopen(LoopbackProvider::Jira).await.map(|_| ())
+        self.sign_ins
+            .reopen(LoopbackProvider::Jira)
+            .await
+            .map(|_| ())
     }
 
     /// Stops the waiting sign-in.

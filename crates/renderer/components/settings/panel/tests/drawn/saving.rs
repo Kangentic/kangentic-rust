@@ -20,7 +20,9 @@ use kangentic_shared_types::{
     AgentDetectionInfo, BoardPromptChange, ConfigPatch, DesignGuideEdit, Number, Project,
 };
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_settings_panel::app::{OpenParts, StatsAccountsApp, use_stats_accounts_app_provider};
+use kangentic_ui_settings_panel::app::{
+    OpenParts, StatsAccountsApp, use_stats_accounts_app_provider,
+};
 use kangentic_ui_settings_panel::settings::app_settings_panel::SettingsTabContext;
 use kangentic_ui_settings_panel::settings::lazy_settings_panel::SettingsPanel;
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
@@ -189,14 +191,18 @@ impl Panel {
 
     fn settle(&mut self) {
         let mut context = Context::from_waker(Waker::noop());
-        while pin!(self.page.wait_for_work()).poll(&mut context).is_ready() {
+        while pin!(self.page.wait_for_work())
+            .poll(&mut context)
+            .is_ready()
+        {
             self.page.render_immediate(&mut NoOpMutations);
         }
     }
 
     fn save(&mut self, scope: SettingScope, change: Value) {
         let Saves(save) = self.tab.saves.borrow().expect("a tab on screen");
-        self.page.in_scope(ScopeId::ROOT, || save.call((scope, change)));
+        self.page
+            .in_scope(ScopeId::ROOT, || save.call((scope, change)));
         self.settle();
     }
 
@@ -274,8 +280,14 @@ impl Panel {
         let app = self.app.borrow();
         let toasts = app.as_ref().expect("an app").toasts.get().toasts.clone();
         let read = toasts.iter();
-        read.map(|toast| (toast.title.clone(), toast.message.clone(), toast.duration_ms))
-            .collect()
+        read.map(|toast| {
+            (
+                toast.title.clone(),
+                toast.message.clone(),
+                toast.duration_ms,
+            )
+        })
+        .collect()
     }
 
     fn asked(&self, name: &str) -> Vec<Value> {
@@ -304,7 +316,10 @@ fn no_file() -> (String, String, Number) {
 #[test]
 fn each_setting_that_does_not_reach_the_disk_says_so() {
     let mut panel = Panel::open(&full_disk());
-    panel.save(SettingScope::Global, json!({ "skipBoardConfigConfirm": true }));
+    panel.save(
+        SettingScope::Global,
+        json!({ "skipBoardConfigConfirm": true }),
+    );
     assert_eq!(panel.toasts(), [no_file()]);
     panel.save(SettingScope::Global, json!({ "animationsEnabled": false }));
     assert_eq!(panel.toasts(), [no_file(), no_file()]);
@@ -329,7 +344,10 @@ fn a_setting_of_a_project_says_so_too() {
 #[test]
 fn two_settings_of_one_group_both_say_so() {
     let mut panel = Panel::open(&full_disk());
-    panel.save(SettingScope::Project, json!({ "git": { "autoFetch": false } }));
+    panel.save(
+        SettingScope::Project,
+        json!({ "git": { "autoFetch": false } }),
+    );
     panel.save(
         SettingScope::Project,
         json!({ "git": { "initScript": "npm install" } }),
@@ -372,7 +390,10 @@ fn a_refused_change_says_why_and_is_reported() {
     );
     assert_eq!(panel.toasts(), [not_saved("Unknown project path.")]);
     let reported = panel.asked("report");
-    assert!(reported.contains(&json!(["settings", "write"])), "{reported:?}");
+    assert!(
+        reported.contains(&json!(["settings", "write"])),
+        "{reported:?}"
+    );
 }
 
 fn removed_prompt() -> BoardPromptChange {
@@ -413,14 +434,20 @@ fn a_prompt_that_is_not_saved_says_so_while_its_project_shows() {
         assert_eq!(panel.asked("boardConfig.applyPromptChange").len(), 1);
         assert_eq!(panel.toasts(), toasts);
         let reported = panel.asked("report");
-        assert!(reported.contains(&json!(["settings", "write"])), "{reported:?}");
+        assert!(
+            reported.contains(&json!(["settings", "write"])),
+            "{reported:?}"
+        );
     }
 }
 
 #[test]
 fn a_change_that_is_saved_says_nothing() {
     let mut panel = Panel::open(&json!({ "ok": { "persisted": true } }));
-    panel.save(SettingScope::Global, json!({ "skipBoardConfigConfirm": true }));
+    panel.save(
+        SettingScope::Global,
+        json!({ "skipBoardConfigConfirm": true }),
+    );
     let asked = panel.asked("config.set");
     assert_eq!(asked, [json!([{ "skipBoardConfigConfirm": true }])]);
     assert!(panel.toasts().is_empty());
@@ -429,7 +456,10 @@ fn a_change_that_is_saved_says_nothing() {
 #[test]
 fn opening_the_settings_and_the_usage_reports_the_feature_once() {
     let panel = Panel::open(&full_disk());
-    assert_eq!(panel.asked("analytics.trackFeatureUsed"), [json!(["settings"])]);
+    assert_eq!(
+        panel.asked("analytics.trackFeatureUsed"),
+        [json!(["settings"])]
+    );
     let app = panel.app.borrow().clone().expect("an app");
     panel.page.in_scope(ScopeId::ROOT, || {
         app.dashboard.open();
@@ -452,7 +482,8 @@ fn opening_the_settings_asks_for_the_agents_only_when_none_are_known() {
             "permissions": [], "defaultPermission": "default",
         }))
         .expect("an agent");
-        app.configs.set(|state| state.agent_list = vec![agent].into());
+        app.configs
+            .set(|state| state.agent_list = vec![agent].into());
     });
     assert!(panel.asked("agents.list").is_empty());
 }
@@ -478,15 +509,24 @@ fn a_project_that_opens_under_the_settings_becomes_the_one_they_change() {
     });
     panel.settle();
     assert_eq!(target().as_deref(), Some(PROJECT));
-    panel.save(SettingScope::Project, json!({ "git": { "prAutoRefresh": true } }));
+    panel.save(
+        SettingScope::Project,
+        json!({ "git": { "prAutoRefresh": true } }),
+    );
     let asked = panel.asked("config.setProjectOverridesByPath");
-    assert_eq!(asked, [json!([PROJECT, { "git": { "prAutoRefresh": true } }])]);
+    assert_eq!(
+        asked,
+        [json!([PROJECT, { "git": { "prAutoRefresh": true } }])]
+    );
 }
 
 #[test]
 fn an_edit_that_is_still_in_its_field_is_saved_when_the_settings_close() {
     let mut panel = Panel::open(&json!({ "ok": { "persisted": true } }));
-    panel.save(SettingScope::Project, json!({ "git": { "autoFetch": false } }));
+    panel.save(
+        SettingScope::Project,
+        json!({ "git": { "autoFetch": false } }),
+    );
     panel.type_in_the_field("npm run build");
     assert_eq!(panel.asked("config.setProjectOverridesByPath").len(), 1);
     panel.focus_the_field();

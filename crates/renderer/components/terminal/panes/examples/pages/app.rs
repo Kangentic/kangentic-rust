@@ -48,7 +48,9 @@ use kangentic_ui_stores_board::{Board, SessionState, Sessions, Store};
 use kangentic_ui_terminal::open::{
     FileDrop, TerminalHandle, TerminalOptions, TerminalRefit, TerminalsOthers, UsedTerminal,
 };
-use kangentic_ui_terminal::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
+use kangentic_ui_terminal::terminals_page::{
+    TerminalsPage, TerminalsParts, use_terminals_page_provider,
+};
 use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_text::minute_clock::MinuteClock;
@@ -169,7 +171,8 @@ impl TerminalsOthers for Others {
         shell_name: Option<String>,
         paste_image_capability: Option<PastedImageCapability>,
     ) -> FileDrop {
-        let template = paste_image_capability.and_then(|images| images.pasted_image_reference_template);
+        let template =
+            paste_image_capability.and_then(|images| images.pasted_image_reference_template);
         use_played_file_drop(&self.play, session_id, shell_name, template)
     }
 
@@ -204,7 +207,9 @@ pub fn fill_session_field(state: &mut SessionState, name: &str, value: &Value) {
         "latestRateLimits" => state.latest_rate_limits = read(value),
         "dialogSessionIds" => state.dialog_session_ids = read(value),
         "remoteDetailTaskIds" => state.remote_detail_task_ids = read(value),
-        "mobileTerminalStreamedSessionIds" => state.mobile_terminal_streamed_session_ids = read(value),
+        "mobileTerminalStreamedSessionIds" => {
+            state.mobile_terminal_streamed_session_ids = read(value)
+        }
         "scrollToEventKey" => state.scroll_to_event_key = read(value),
         _ => {}
     }
@@ -246,7 +251,11 @@ fn asked_page(board: &BoardPage, asks: &Rc<Asks>, core: Core, is_pop_out: bool) 
         ),
         sessions: Sessions::new(board.sessions.store().clone(), asks.clone()),
         session_replica: board.session_replica.clone(),
-        projects: Projects::new(board.projects.store().clone(), asks.clone(), configs.clone()),
+        projects: Projects::new(
+            board.projects.store().clone(),
+            asks.clone(),
+            configs.clone(),
+        ),
         configs,
         workflows: board.workflows.clone(),
         workflows_page: board.workflows_page.clone(),
@@ -265,7 +274,11 @@ fn asked_page(board: &BoardPage, asks: &Rc<Asks>, core: Core, is_pop_out: bool) 
 }
 
 /// Gives a component below everything the terminals need of the app, with a main process a walk answers for.
-pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainProcess>) -> TerminalsPage {
+pub fn use_terminals_app(
+    data: &Value,
+    now: Option<LocalTime>,
+    main: &Rc<MainProcess>,
+) -> TerminalsPage {
     let parts = use_hook(|| {
         let mut data = data.clone();
         let sessions = SESSION_FIELDS.map(|name| (name, take(&mut data, "session", name)));
@@ -308,11 +321,17 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
     use_context_provider(|| Told(main.clone()));
     let core = use_core_provider(|| Core::new(AskedCore(main.clone())));
     let board_page = use_board_page_provider(|| {
-        asked_page(&of_the_board, &asks, core, data["isPopOutWindow"] == json!(true))
+        asked_page(
+            &of_the_board,
+            &asks,
+            core,
+            data["isPopOutWindow"] == json!(true),
+        )
     });
     // For the button that moves the shell to a window of its own.
     use_pop_out_app_provider(quiet_app);
-    let play = use_context_provider(|| Rc::new(TerminalPlay::new(main.clone(), data["terminal"].clone())));
+    let play =
+        use_context_provider(|| Rc::new(TerminalPlay::new(main.clone(), data["terminal"].clone())));
     use_context_provider(|| {
         TerminalInitQueue::new(
             Rc::new(PageTimers::default()),
@@ -327,7 +346,11 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
         fill_monitor(&mut monitor, &data["monitor"]);
         let reasons = Rc::new(ReasonStarts::default());
         for row in monitor.rows.iter() {
-            reasons.note_reason_start(&row.session_id, row.activity_reason.as_ref(), Window::now(&*asks));
+            reasons.note_reason_start(
+                &row.session_id,
+                row.activity_reason.as_ref(),
+                Window::now(&*asks),
+            );
         }
         TerminalsPage::new(TerminalsParts {
             accounts: Accounts::new(Store::new(accounts_state(data)), asks.clone()),

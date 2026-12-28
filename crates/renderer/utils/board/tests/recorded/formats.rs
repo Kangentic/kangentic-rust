@@ -23,8 +23,12 @@ fn durations_and_costs() {
         format_coarse_duration(number(case))
     });
     check("format-span", |case| format_span(number(case)));
-    check("format-span-compact", |case| format_span_compact(number(case)));
-    check("format-call-duration", |case| format_call_duration(number(case)));
+    check("format-span-compact", |case| {
+        format_span_compact(number(case))
+    });
+    check("format-call-duration", |case| {
+        format_call_duration(number(case))
+    });
     check("format-cost", |case| format_cost(number(case)));
 }
 
@@ -41,7 +45,9 @@ fn group(case: &Case) -> ModelDisplayGroup {
 
 #[test]
 fn token_counts() {
-    check("format-token-count", |case| format_token_count(number(case)));
+    check("format-token-count", |case| {
+        format_token_count(number(case))
+    });
     check("format-context-window", |case| {
         format_context_window(number(case))
     });
@@ -78,7 +84,10 @@ fn model_names() {
     });
     check("offered-ids-by-name", |case| {
         let ids = build_offered_ids_by_display_name(&case.argument::<Vec<String>>(0), &names);
-        let mut lines: Vec<String> = ids.iter().map(|(name, id)| format!("{name}: {id}")).collect();
+        let mut lines: Vec<String> = ids
+            .iter()
+            .map(|(name, id)| format!("{name}: {id}"))
+            .collect();
         lines.sort();
         lines
     });

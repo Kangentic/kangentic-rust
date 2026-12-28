@@ -7,9 +7,9 @@ use kangentic_shared_types::{LeftoverProcessOutcome as Outcome, LeftoverProcessP
 use serde::{Deserialize, Serialize};
 
 use super::{
-    KeptExplanation, LeftoverEntry, REAP_GRACE_MS, ReapError, ReapFailureCode, ReapPass, SURVIVOR_CHECK_MS,
-    Surroundings, TaggedReapTask, UNNAMED_LABEL, describe, kill_all, live_root_pids, running_identities,
-    scan, scopes_of,
+    KeptExplanation, LeftoverEntry, REAP_GRACE_MS, ReapError, ReapFailureCode, ReapPass,
+    SURVIVOR_CHECK_MS, Surroundings, TaggedReapTask, UNNAMED_LABEL, describe, kill_all,
+    live_root_pids, running_identities, scan, scopes_of,
 };
 use crate::process_tag::plan::{
     ByPid, EarlierPass, KeptBecause, ProcessTable, ReapPlan, ReapPlanInput, ReapTaskScope,
@@ -94,7 +94,10 @@ pub fn reap_tagged_once(
 }
 
 /// The process, its parent, and so on up, as far as a survivor is followed.
-fn lineage<'a>(scanned: &'a ScannedProcess, by_pid: &ByPid<'a>) -> impl Iterator<Item = &'a ScannedProcess> {
+fn lineage<'a>(
+    scanned: &'a ScannedProcess,
+    by_pid: &ByPid<'a>,
+) -> impl Iterator<Item = &'a ScannedProcess> {
     std::iter::successors(Some(scanned), |scanned| {
         let parent = by_pid.get(&scanned.parent_pid).copied();
         parent.filter(|parent| parent.pid != scanned.pid)
@@ -225,8 +228,11 @@ impl<'a, Reader: ProcessReader, Around: Surroundings> Reap<'a, Reader, Around> {
             return Ok((first_scan.unreadable_count, entries));
         }
         self.entries_if_it_fails = report.entries(|_| Outcome::Failed, Vec::new());
-        self.killed
-            .extend(kill_all(self.reader, &first.targets, KillStrength::Graceful));
+        self.killed.extend(kill_all(
+            self.reader,
+            &first.targets,
+            KillStrength::Graceful,
+        ));
         self.surroundings.wait(REAP_GRACE_MS);
 
         self.pass = ReapPass::Second;
@@ -315,7 +321,10 @@ impl<'a, Reader: ProcessReader, Around: Surroundings> Reap<'a, Reader, Around> {
         let by_pid = index_by_pid(processes);
         let roots = plan.roots.iter().map(|root| root.process);
         let kept = plan.kept.iter().map(|kept| kept.process);
-        let evidence_pids = plan.kept.iter().filter_map(|kept| kept.because.evidence_pid);
+        let evidence_pids = plan
+            .kept
+            .iter()
+            .filter_map(|kept| kept.because.evidence_pid);
         let evidence = evidence_pids.filter_map(|pid| by_pid.get(&pid).copied());
         let mentioned: IndexMap<u32, &ScannedProcess> = roots
             .chain(kept)
@@ -359,9 +368,13 @@ impl<'a> Survivors<'a> {
         let is_running = |scanned: &ScannedProcess| running.contains(&scanned.identity());
         let reported = identities_of(first.roots.iter().map(|root| root.process));
         let reported_and_running = first.roots.iter().filter(|root| is_running(root.process));
-        let mut failed_roots: HashSet<u32> = reported_and_running.map(|root| root.process.pid).collect();
+        let mut failed_roots: HashSet<u32> =
+            reported_and_running.map(|root| root.process.pid).collect();
         let second_by_pid = index_by_pid(second_processes);
-        let second_roots = second.roots.iter().map(|root| (root.process.pid, root.task_id));
+        let second_roots = second
+            .roots
+            .iter()
+            .map(|root| (root.process.pid, root.task_id));
         let task_by_root: HashMap<u32, &str> = second_roots.collect();
         let mut orphans = Vec::new();
         for &survivor in second.targets.iter().filter(|target| is_running(target)) {
@@ -387,6 +400,8 @@ impl<'a> Survivors<'a> {
     }
 }
 
-fn identities_of<'a>(processes: impl Iterator<Item = &'a ScannedProcess>) -> HashSet<ProcessIdentity> {
+fn identities_of<'a>(
+    processes: impl Iterator<Item = &'a ScannedProcess>,
+) -> HashSet<ProcessIdentity> {
     processes.map(ScannedProcess::identity).collect()
 }

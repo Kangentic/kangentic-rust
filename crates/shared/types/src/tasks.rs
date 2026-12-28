@@ -7,9 +7,9 @@ use serde_json::Value;
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
 use crate::{
-    ArtifactsPlace, AutoCommandState, ChangesFileGroup, GitDiffScope, Is, LocalArtifactSummary, Number,
-    OrUnknown, PRLinkStatus, PRMergeReadiness, PRState, PermissionMode, PlanApproval, TaskArtifact,
-    TaskArtifactChanges, TaskArtifactInput, TaskArtifactSource,
+    ArtifactsPlace, AutoCommandState, ChangesFileGroup, GitDiffScope, Is, LocalArtifactSummary,
+    Number, OrUnknown, PRLinkStatus, PRMergeReadiness, PRState, PermissionMode, PlanApproval,
+    TaskArtifact, TaskArtifactChanges, TaskArtifactInput, TaskArtifactSource,
 };
 
 string_enum! {
@@ -398,7 +398,10 @@ pub struct TaskCreateInput {
     #[serde(rename = "run_mode", skip_serializing_if = "Option::is_none")]
     pub run_mode: Option<OrUnknown<TaskRunMode>>,
     /// Create the task with its column automations paused (see `Task.automations_disabled`).
-    #[serde(rename = "automations_disabled", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "automations_disabled",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub automations_disabled: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_attachments: Option<Vec<TaskCreateInputPendingAttachment>>,
@@ -723,7 +726,11 @@ string_enum! {
 /// Outcome of the explicit "Pull from <base>" task action: fetch the task's effective base, then
 /// fast-forward the task's worktree from `origin/<base>`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "status", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "status",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum TaskUpdateFromBaseResult {
     FixedBase {
         base_branch: String,

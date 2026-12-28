@@ -215,7 +215,9 @@ mod tests {
                 project_id,
                 ..
             } = bridge;
-            self.note(format!("lockfile {project_root} {worktree_path} {project_id}"));
+            self.note(format!(
+                "lockfile {project_root} {worktree_path} {project_id}"
+            ));
         }
         fn remove_lockfile(&self, project_root: &str) {
             self.note(format!("unlock {project_root}"));
@@ -312,6 +314,9 @@ mod tests {
             ("previewEvalEnabled", false),
             ("stallProfiler", true),
         ];
-        assert_eq!(flags, expected.map(|(name, is_on)| (name.to_owned(), is_on)));
+        assert_eq!(
+            flags,
+            expected.map(|(name, is_on)| (name.to_owned(), is_on))
+        );
     }
 }

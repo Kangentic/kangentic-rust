@@ -9,7 +9,10 @@ const MODIFIER_KEYS: [&str; 6] = ["Shift", "Control", "Alt", "Meta", "AltGraph",
 /// The parts of a key press that count.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[expect(clippy::struct_excessive_bools, reason = "the modifiers of the page's event")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the modifiers of the page's event"
+)]
 pub struct TerminalKeydown {
     /// The page's name of the key.
     pub key: String,
@@ -43,7 +46,8 @@ impl TerminalTyping {
         }
         let has_command = event.ctrl_key || event.meta_key;
         let alt_types_character = event.alt_key && !has_command && event.key.chars().count() == 1;
-        let is_shortcut = (has_command || event.alt_key) && !event.alt_graph && !alt_types_character;
+        let is_shortcut =
+            (has_command || event.alt_key) && !event.alt_graph && !alt_types_character;
         self.last_key_at
             .set(if is_shortcut { f64::NEG_INFINITY } else { now });
     }

@@ -3,7 +3,9 @@
 use super::resolve_layout::{LayoutOptions, resolve_tile_layout};
 use super::tree_ops::equal_sizes;
 use crate::store::geometry::ContainerSize;
-use crate::store::types::{FractionalRect, SplitDirection, TileNode, TileTree, WindowMap, WindowState};
+use crate::store::types::{
+    FractionalRect, SplitDirection, TileNode, TileTree, WindowMap, WindowState,
+};
 
 /// What an id in the tile tree is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +43,10 @@ fn split(direction: SplitDirection, children: [TileTree; 2], next_id: NextTileId
 /// Two side by side, a third under the second, and a fourth under it with the third under the first. A fifth
 /// has no place, and one window needs no tree.
 #[must_use]
-pub fn host_arrangement_tree<Id: AsRef<str>>(window_ids: &[Id], next_id: NextTileId<'_>) -> Option<TileTree> {
+pub fn host_arrangement_tree<Id: AsRef<str>>(
+    window_ids: &[Id],
+    next_id: NextTileId<'_>,
+) -> Option<TileTree> {
     use SplitDirection::{Horizontal, Vertical};
     let id = |index: usize| window_ids.get(index).map(AsRef::as_ref);
     let (first, second) = (id(0)?, id(1)?);
@@ -93,7 +98,10 @@ pub fn is_host_arranged(
     tile_tree: Option<&TileTree>,
     tile_tree_rect: FractionalRect,
 ) -> bool {
-    let live: Vec<_> = windows.values().filter(|window| !window.is_dormant()).collect();
+    let live: Vec<_> = windows
+        .values()
+        .filter(|window| !window.is_dormant())
+        .collect();
     match (live.as_slice(), tile_tree) {
         ([], tree) => tree.is_none(),
         ([only], tree) => {
@@ -141,7 +149,10 @@ pub fn window_ids_in_reading_order(tree: Option<&TileTree>) -> Vec<String> {
         return Vec::new();
     };
     if let Some(paths) = preset_reading_paths(&shape_of(tree)) {
-        return paths.iter().filter_map(|path| window_at(tree, path)).collect();
+        return paths
+            .iter()
+            .filter_map(|path| window_at(tree, path))
+            .collect();
     }
     let unit = ContainerSize {
         width: 1.0,

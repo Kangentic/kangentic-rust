@@ -3,9 +3,13 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use crate::artifacts::drawing_folder::{DRAWINGS_FOLDER, PUBLISH_FOLDER_SUFFIX, agent_run_folder_for};
+use crate::artifacts::drawing_folder::{
+    DRAWINGS_FOLDER, PUBLISH_FOLDER_SUFFIX, agent_run_folder_for,
+};
 use kangentic_agent_common::Platform;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostAccessLookup, ProjectHosts};
 use kangentic_shared_content::artifacts::local_artifacts::summarize_local_artifact;
@@ -42,7 +46,9 @@ impl ArtifactPlace {
         if self.agent_paths.host_id.is_none() {
             return Ok(None);
         }
-        self.host_access().ok_or_else(host_unavailable_refusal).map(Some)
+        self.host_access()
+            .ok_or_else(host_unavailable_refusal)
+            .map(Some)
     }
 }
 
@@ -60,7 +66,11 @@ pub trait TaskArtifactIndex: Send + Sync {
     ///
     /// # Errors
     /// When the database fails.
-    fn set_local_artifacts(&self, task_id: &str, summaries: &[LocalArtifactSummary]) -> Result<bool>;
+    fn set_local_artifacts(
+        &self,
+        task_id: &str,
+        summaries: &[LocalArtifactSummary],
+    ) -> Result<bool>;
 }
 
 /// A task's folder for drawings, and the file system it is in.
@@ -169,7 +179,11 @@ impl LocalArtifacts {
     ///
     /// # Errors
     /// When the project's host is not available.
-    pub fn drawings(&self, place: &ArtifactPlace, agent_run_folder: &str) -> Result<Arc<dyn ArtifactFs>> {
+    pub fn drawings(
+        &self,
+        place: &ArtifactPlace,
+        agent_run_folder: &str,
+    ) -> Result<Arc<dyn ArtifactFs>> {
         Ok(match place.host_or_refusal()? {
             Some(access) => {
                 let folder = place.agent_paths.to_agent(agent_run_folder);
@@ -243,7 +257,11 @@ impl LocalArtifacts {
         self.reporter.report(&error.caught(), details);
     }
 
-    async fn delete_task_folders(&self, project_path: &str, task_id: &str) -> Result<LocalArtifactStore> {
+    async fn delete_task_folders(
+        &self,
+        project_path: &str,
+        task_id: &str,
+    ) -> Result<LocalArtifactStore> {
         let place = self.place(project_path)?;
         let store = self.store(&place)?;
         store.delete_task(task_id).await?;

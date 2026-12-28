@@ -51,7 +51,10 @@ fn Root(RootProps { app, show }: RootProps) -> Element {
 }
 
 /// The first drawing of a screen in this app.
-pub fn draw(app: impl Fn() -> StatsAccountsApp + 'static, show: impl Fn() -> Element + 'static) -> String {
+pub fn draw(
+    app: impl Fn() -> StatsAccountsApp + 'static,
+    show: impl Fn() -> Element + 'static,
+) -> String {
     let app: MakeApp = Rc::new(app);
     let show: Show = Rc::new(show);
     let mut page = VirtualDom::new_with_props(Root, RootProps { app, show });
@@ -77,5 +80,10 @@ pub fn difference(port: &str, original: &str) -> Option<String> {
 }
 
 pub fn assert_alike(wrong: &[String]) {
-    assert!(wrong.is_empty(), "{} differ\n{}", wrong.len(), wrong.join("\n\n"));
+    assert!(
+        wrong.is_empty(),
+        "{} differ\n{}",
+        wrong.len(),
+        wrong.join("\n\n")
+    );
 }

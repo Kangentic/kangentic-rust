@@ -13,7 +13,10 @@ use crate::utility_process::off_main_exec::ExecOutput;
 /// Distros that all have these facts, and of which none runs.
 pub(crate) fn wsl_distros_with(facts: WslDistroFacts) -> WslDistros {
     let run: WslExec = Arc::new(move |args, _timeout| {
-        let mut environment = format!("PATH={}\nHOME={}\n", facts.interactive_path, facts.home_linux);
+        let mut environment = format!(
+            "PATH={}\nHOME={}\n",
+            facts.interactive_path, facts.home_linux
+        );
         for (key, value) in &facts.env {
             environment.push_str(&format!("{key}={value}\n"));
         }
@@ -63,7 +66,9 @@ impl WslTags for TestTags {
     }
 
     fn parse_default_distro(&self, output: &str) -> Option<String> {
-        let line = output.lines().find_map(|line| line.trim().strip_prefix('*'))?;
+        let line = output
+            .lines()
+            .find_map(|line| line.trim().strip_prefix('*'))?;
         line.split_whitespace().next().map(str::to_owned)
     }
 }

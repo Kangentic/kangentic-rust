@@ -17,7 +17,9 @@ use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_window_manager::bridge::use_click_outside_to_close::{
     DismissScope, use_click_outside_to_close,
 };
-use kangentic_ui_window_manager::dnd::use_window_resize::{DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX};
+use kangentic_ui_window_manager::dnd::use_window_resize::{
+    DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX,
+};
 use kangentic_ui_window_manager::persistence::workspace_saver::{WorkspaceSaver, WorkspaceTarget};
 use kangentic_ui_window_manager::store::geometry::ContainerSize;
 use kangentic_ui_window_manager::store::monitor_anchor::parse_monitor_anchor;
@@ -150,7 +152,11 @@ fn persist_workspace(page: &TerminalsPage, app: &WindowsApp) -> Subscription {
 }
 
 /// Opens the windows of the saved layout again. The answer is whether that is done.
-fn restore_workspace(page: &TerminalsPage, app: &WindowsApp, saved: Option<&SerializedWorkspace>) -> bool {
+fn restore_workspace(
+    page: &TerminalsPage,
+    app: &WindowsApp,
+    saved: Option<&SerializedWorkspace>,
+) -> bool {
     let manager = &app.layers.monitor;
     let Some(saved) = saved.filter(|_| manager.get().windows.is_empty()) else {
         return false;
@@ -189,7 +195,8 @@ fn restore_workspace(page: &TerminalsPage, app: &WindowsApp, saved: Option<&Seri
         &|anchor, _| {
             let task = parse_monitor_anchor(anchor)?;
             let sessions = page.sessions.get();
-            find_session_for_task(&sessions.sessions, task.task_id).map(|session| session.id.clone())
+            find_session_for_task(&sessions.sessions, task.task_id)
+                .map(|session| session.id.clone())
         },
         &|anchor, _| plan.restorable.contains(anchor),
     );

@@ -5,8 +5,8 @@ use kangentic_i18n::{Locale, format_number, t};
 use kangentic_shared_content::retrieval::task_fields::task_outcome_label;
 use kangentic_shared_domain::agent::humanize_model_id;
 use kangentic_shared_types::{
-    KnowledgeGraphCluster, KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphNodeOutcome,
-    KnowledgeGraphProjection, Number,
+    KnowledgeGraphCluster, KnowledgeGraphGranularity, KnowledgeGraphNode,
+    KnowledgeGraphNodeOutcome, KnowledgeGraphProjection, Number,
 };
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
@@ -42,12 +42,18 @@ impl PointerPlace {
         } = *self;
         let pixels = Number::new;
         let across = if x + HOVER_CARD_OFFSET + HOVER_CARD_WIDTH > container_width {
-            format!("right:{}px", pixels(container_width - x + HOVER_CARD_OFFSET))
+            format!(
+                "right:{}px",
+                pixels(container_width - x + HOVER_CARD_OFFSET)
+            )
         } else {
             format!("left:{}px", pixels(x + HOVER_CARD_OFFSET))
         };
         let down = if y + HOVER_CARD_MAX_HEIGHT > container_height {
-            format!("bottom:{}px", pixels(container_height - y + HOVER_CARD_OFFSET))
+            format!(
+                "bottom:{}px",
+                pixels(container_height - y + HOVER_CARD_OFFSET)
+            )
         } else {
             format!("top:{}px", pixels(y + HOVER_CARD_OFFSET))
         };
@@ -56,7 +62,10 @@ impl PointerPlace {
 }
 
 fn region_color(id: Number) -> String {
-    format!("background-color:hsl({} 68% 70%)", Number::new(cluster_hue(id)))
+    format!(
+        "background-color:hsl({} 68% 70%)",
+        Number::new(cluster_hue(id))
+    )
 }
 
 #[component]
@@ -82,10 +91,17 @@ struct RegionSummary {
 }
 
 impl RegionSummary {
-    fn of(nodes: &[KnowledgeGraphNode], granularity: KnowledgeGraphGranularity, region: Number) -> Self {
+    fn of(
+        nodes: &[KnowledgeGraphNode],
+        granularity: KnowledgeGraphGranularity,
+        region: Number,
+    ) -> Self {
         let mut summary = Self::default();
         let number = |value: Option<Number>| value.map_or(0.0, Number::get);
-        for node in nodes.iter().filter(|node| region_at(node, granularity) == region) {
+        for node in nodes
+            .iter()
+            .filter(|node| region_at(node, granularity) == region)
+        {
             summary.count += 1;
             summary.done += usize::from(node.outcome == Some(KnowledgeGraphNodeOutcome::Done));
             summary.cost_usd += number(node.cost_usd);
@@ -134,7 +150,9 @@ pub fn RegionHoverCard(
     #[expect(clippy::cast_precision_loss, reason = "a count of conversations")]
     let count = format_number(Locale::En, summary.count as f64);
     let cost = (summary.cost_usd > 0.0)
-        .then(|| format_cost_with_tokens(Some(summary.cost_usd.into()), Some(summary.tokens.into())))
+        .then(|| {
+            format_cost_with_tokens(Some(summary.cost_usd.into()), Some(summary.tokens.into()))
+        })
         .flatten();
     rsx! {
         div {
@@ -180,7 +198,9 @@ pub fn HoverCard(
     let outcome = node.outcome.map(|outcome| {
         let dot = match outcome {
             KnowledgeGraphNodeOutcome::Done => "h-1.5 w-1.5 flex-shrink-0 rounded-full bg-active",
-            KnowledgeGraphNodeOutcome::Active => "h-1.5 w-1.5 flex-shrink-0 rounded-full bg-amber-400",
+            KnowledgeGraphNodeOutcome::Active => {
+                "h-1.5 w-1.5 flex-shrink-0 rounded-full bg-amber-400"
+            }
         };
         (dot, task_outcome_label(outcome).show())
     });
@@ -194,8 +214,8 @@ pub fn HoverCard(
         ),
         None => agent,
     });
-    let last_active =
-        recorded(node.last_activity_ms).map(|last| LocalTime::now().format_numeric_date(last.get()));
+    let last_active = recorded(node.last_activity_ms)
+        .map(|last| LocalTime::now().format_numeric_date(last.get()));
     rsx! {
         div {
             class: "pointer-events-none absolute z-10 rounded-md border border-edge bg-surface-raised/90 px-3 py-2 shadow-lg backdrop-blur",

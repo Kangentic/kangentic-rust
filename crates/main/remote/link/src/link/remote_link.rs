@@ -29,8 +29,8 @@ use super::host_unreachable::HOST_UNREACHABLE_ERROR_NAME;
 use super::repeat_safe_request::is_repeat_safe_request;
 use super::{LINK_REQUEST_TIMEOUT, PortInput, RendererPort};
 use crate::connection::{
-    Answering, Awaited, Clock, Connect, Connection, ConnectionOwner, HandledErrors, Outbox, StreamEvent,
-    drive, event, feed, run_to_end,
+    Answering, Awaited, Clock, Connect, Connection, ConnectionOwner, HandledErrors, Outbox,
+    StreamEvent, drive, event, feed, run_to_end,
 };
 use crate::error::{RemoteError, YesNo};
 use crate::json::text_of;
@@ -40,13 +40,13 @@ use crate::protocol::frame_codec::{
 use crate::protocol::host_reply_too_large::host_reply_too_large_error;
 use crate::protocol::message_parts::{JOINS_PARTS_IDENTITY_KEY, MessagePartJoiner};
 use crate::protocol::messages::{
-    HelperMethod, HelperSessionRecord, HelperSnapshot, HelperToLinkMessage, LinkToHelperMessage, PortMessage,
-    PtyCommand, PtyEvent, RemoteSessionRoute, ReplyOutcome, count, join_port_message, request_json,
-    split_port_message,
+    HelperMethod, HelperSessionRecord, HelperSnapshot, HelperToLinkMessage, LinkToHelperMessage,
+    PortMessage, PtyCommand, PtyEvent, RemoteSessionRoute, ReplyOutcome, count, join_port_message,
+    request_json, split_port_message,
 };
 use crate::protocol::resume_endpoint::{
-    ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, GapInfo, PeerHello, ProtocolRange,
-    ResumeEndpoint, Role,
+    ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, GapInfo, PeerHello,
+    ProtocolRange, ResumeEndpoint, Role,
 };
 
 use crate::{Millis, lock, timer_delay};
@@ -160,7 +160,11 @@ pub struct Rejoined {
 /// `isLinkDrop`: whether the failure is the link's, which is expected and never a defect.
 #[must_use]
 pub fn is_link_drop(error: &RemoteError) -> bool {
-    [HOST_REQUEST_UNANSWERED_ERROR_NAME, HOST_UNREACHABLE_ERROR_NAME].contains(&error.name.as_str())
+    [
+        HOST_REQUEST_UNANSWERED_ERROR_NAME,
+        HOST_UNREACHABLE_ERROR_NAME,
+    ]
+    .contains(&error.name.as_str())
 }
 
 /// `fromHelperReplyError`: the host's failure. A program of 0.68.0 or older reports a reply that is too large
@@ -392,7 +396,9 @@ impl Core {
                     }
                     self.tell(LinkOutput::Gap(gap));
                 }
-                Event::ProtocolFault(error) => self.report("remote_frame", &RemoteError::from(&error)),
+                Event::ProtocolFault(error) => {
+                    self.report("remote_frame", &RemoteError::from(&error))
+                }
             }
         }
     }
@@ -402,7 +408,8 @@ impl Core {
         self.retry_wake = None;
         self.endpoint.detach("the link stopped");
         self.take_events(now);
-        let error = host_request_unanswered_error("the link stopped", UnansweredReason::LinkStopped);
+        let error =
+            host_request_unanswered_error("the link stopped", UnansweredReason::LinkStopped);
         for request in std::mem::take(&mut self.pending).into_values() {
             self.settled.push_back((request.after, Err(error.clone())));
         }
@@ -718,7 +725,8 @@ impl Core {
             None
         };
         if let Some(refusal) = refusal {
-            self.settled.push_back((after, Err(RemoteError::new(refusal))));
+            self.settled
+                .push_back((after, Err(RemoteError::new(refusal))));
             return;
         }
         let id = self.next_request_id;
@@ -772,7 +780,9 @@ impl Core {
             return;
         };
         let timeout_ms = Millis::try_from(request.timeout.as_millis()).unwrap_or(Millis::MAX);
-        let down_now = request.down_since.map_or(0, |since| now.saturating_sub(since));
+        let down_now = request
+            .down_since
+            .map_or(0, |since| now.saturating_sub(since));
         let was_down = self.state != RemoteLinkState::Connected
             || (request.down_for + down_now).saturating_mul(2) >= timeout_ms;
         let method = &request.method;
@@ -908,7 +918,9 @@ impl Core {
             Some(HelperToLinkMessage::Reply { id, outcome }) => {
                 if let Some(request) = self.pending.remove(&id) {
                     let answer = match outcome {
-                        ReplyOutcome::Failed(error) => Err(from_helper_reply_error(&request.method, error)),
+                        ReplyOutcome::Failed(error) => {
+                            Err(from_helper_reply_error(&request.method, error))
+                        }
                         ReplyOutcome::RawResult => Ok(Some(String::from_utf8_lossy(raw).into())),
                         ReplyOutcome::Result(result) => Ok(result),
                     };
@@ -916,7 +928,9 @@ impl Core {
                 }
             }
             Some(HelperToLinkMessage::Event(event)) => self.on_helper_event(event),
-            Some(HelperToLinkMessage::Port(body)) => self.on_helper_port(join_port_message(body, raw)),
+            Some(HelperToLinkMessage::Port(body)) => {
+                self.on_helper_port(join_port_message(body, raw))
+            }
         }
     }
 
@@ -952,7 +966,10 @@ impl Core {
             .count("requestId")
             .and_then(|request_id| self.scrollback_routes.remove(&request_id));
         if let Some(route) = route {
-            self.post_to(route.renderer_id, message.with("requestId", route.request_id));
+            self.post_to(
+                route.renderer_id,
+                message.with("requestId", route.request_id),
+            );
         }
     }
 }
@@ -1072,8 +1089,11 @@ impl RemoteLink {
 
     /// PTYs the app already holds on this host. The next snapshot binds them.
     pub fn adopt_sessions(&self, routes: impl IntoIterator<Item = RemoteSessionRoute>) {
-        self.0
-            .with(|core, _| routes.into_iter().for_each(|route| core.hold_session(route)));
+        self.0.with(|core, _| {
+            routes
+                .into_iter()
+                .for_each(|route| core.hold_session(route))
+        });
     }
 
     /// Take back sessions the host kept running while the app was closed. The answers keep the routes' order.
@@ -1159,7 +1179,12 @@ impl RemoteLink {
     }
 
     /// Ask the host's pty host. The request goes out in this call. Awaiting it only waits for the answer.
-    pub fn request(&self, method: &str, params: Value, timeout: Option<Duration>) -> Awaited<Option<Value>> {
+    pub fn request(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Option<Duration>,
+    ) -> Awaited<Option<Value>> {
         self.ask(|core, caller, now| {
             let after = match method {
                 "getScrollbackForRenderer" => {
@@ -1194,11 +1219,21 @@ impl RemoteLink {
         timeout: Option<Duration>,
     ) -> Awaited<Option<Value>> {
         self.ask(move |core, caller, now| {
-            core.request(method.as_str(), params, timeout, raw, After::Caller(caller), now);
+            core.request(
+                method.as_str(),
+                params,
+                timeout,
+                raw,
+                After::Caller(caller),
+                now,
+            );
         })
     }
 
-    fn ask(&self, send: impl FnOnce(&mut Core, Answering<Option<Value>>, Millis)) -> Awaited<Option<Value>> {
+    fn ask(
+        &self,
+        send: impl FnOnce(&mut Core, Answering<Option<Value>>, Millis),
+    ) -> Awaited<Option<Value>> {
         let (caller, answer) = Awaited::new();
         self.0.with(|core, now| send(core, caller, now));
         answer
@@ -1299,7 +1334,10 @@ impl Shared {
         if skip_backoff {
             return timer_delay(0.0);
         }
-        let delay = self.reconnect.initial_delay.saturating_mul(1 << failures.min(10));
+        let delay = self
+            .reconnect
+            .initial_delay
+            .saturating_mul(1 << failures.min(10));
         timer_delay(delay.min(self.reconnect.max_delay).as_secs_f64() * 1000.0)
     }
 

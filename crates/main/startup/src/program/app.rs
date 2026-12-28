@@ -215,7 +215,10 @@ impl ToolServerAddress {
 /// Whether the tool server answers for a project. It is asked at each request, because the user can turn it off.
 #[must_use]
 pub fn serves_tools(settings: &Values) -> bool {
-    settings.get("mcpServer").and_then(|server| server.get("enabled")) != Some(&Value::Bool(false))
+    settings
+        .get("mcpServer")
+        .and_then(|server| server.get("enabled"))
+        != Some(&Value::Bool(false))
 }
 
 /// How many sessions there are.
@@ -247,7 +250,11 @@ pub trait ProgramApp {
     ) -> Result<(), StepError>;
 
     /// Begins the work, at the latest when the answer is first polled.
-    fn begin(&self, program: &Rc<Program>, work: Work) -> LocalBoxFuture<'static, Result<(), Caught>>;
+    fn begin(
+        &self,
+        program: &Rc<Program>,
+        work: Work,
+    ) -> LocalBoxFuture<'static, Result<(), Caught>>;
 
     // The settings.
 

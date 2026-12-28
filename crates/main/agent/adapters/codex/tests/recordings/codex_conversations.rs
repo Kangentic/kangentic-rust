@@ -7,7 +7,9 @@ use std::io::ErrorKind;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use kangentic_agent_codex::codex::command_injection_verifier::{CodexRolloutPaths, extract_codex_user_turn};
+use kangentic_agent_codex::codex::command_injection_verifier::{
+    CodexRolloutPaths, extract_codex_user_turn,
+};
 use kangentic_agent_codex::codex::session_history_parser::*;
 use kangentic_agent_codex::codex::subagent_usage::{CodexSubagentRollouts, ParsedSubagentUsage};
 use kangentic_agent_codex::codex::transcript_parser::*;
@@ -15,7 +17,8 @@ use kangentic_agent_codex::codex::transcript_usage::*;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_launch::conversation::{
-    CallWindow, MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest, TranscriptTailCache,
+    CallWindow, MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest,
+    TranscriptTailCache,
 };
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{
@@ -76,7 +79,9 @@ fn reads_what_a_running_session_wrote() {
 fn reads_a_conversation() {
     each_case("codex-transcript", |case| {
         let machine = Computer::of(case).machine;
-        let window_bytes = case.argument::<Option<u64>>(1).unwrap_or(MAX_PARSE_SOURCE_BYTES);
+        let window_bytes = case
+            .argument::<Option<u64>>(1)
+            .unwrap_or(MAX_PARSE_SOURCE_BYTES);
         case.assert_returns(&parse_codex_transcript(&machine, ID, ROLLOUT, window_bytes));
     });
 }
@@ -154,7 +159,9 @@ fn finds_the_rollout_of_a_session() {
             "search": place.map(|place| codex_host_rollout_search(&machine, &id, place)),
         }));
     };
-    each_case("codex-locate-rollout-linux", |case| check(case, Platform::Linux));
+    each_case("codex-locate-rollout-linux", |case| {
+        check(case, Platform::Linux)
+    });
     each_case("codex-locate-rollout-win32", |case| {
         check(case, Platform::Windows)
     });
@@ -237,7 +244,9 @@ fn of_pass<Item: Clone>(items: &[Item], pass: usize) -> Item {
 
 #[test]
 fn finds_the_session_a_start_made() {
-    each_case("codex-capture-scan", |case| check_scan(case, Platform::Linux));
+    each_case("codex-capture-scan", |case| {
+        check_scan(case, Platform::Linux)
+    });
     each_case("codex-capture-scan-win32", |case| {
         check_scan(case, Platform::Windows)
     });
@@ -277,7 +286,8 @@ fn check_scan(case: &Case, platform: Platform) {
     if let Some(ran_at) = scan.ran_at {
         let pass = Arc::clone(&pass);
         options.typed_line_ran_at_ms = Some(Arc::new(move || {
-            of_pass(&ran_at, pass.load(Ordering::SeqCst)).map(|seconds| RECORDED_AT_MS + seconds * 1000)
+            of_pass(&ran_at, pass.load(Ordering::SeqCst))
+                .map(|seconds| RECORDED_AT_MS + seconds * 1000)
         }));
     }
     if let Some(doubted) = scan.doubted {
@@ -332,14 +342,19 @@ fn a_folder_that_cannot_be_read_leaves_the_answer_open() {
     let computer = linux();
     let yesterday = "/home/dev/.codex/sessions/2025/12/31";
     computer.disk.put_folder(yesterday);
-    computer.disk.fail("stat", yesterday, ErrorKind::PermissionDenied);
+    computer
+        .disk
+        .fail("stat", yesterday, ErrorKind::PermissionDenied);
     let mut options = StoreEvidenceOptions {
         cwd: CWD.to_owned(),
         ..StoreEvidenceOptions::default()
     };
-    let evidence = |options: &StoreEvidenceOptions| codex_store_evidence(&computer.machine, options);
+    let evidence =
+        |options: &StoreEvidenceOptions| codex_store_evidence(&computer.machine, options);
     assert_eq!(evidence(&options), SessionIdStoreEvidence::Unknown);
-    computer.disk.put_folder("/home/dev/.codex/sessions/2026/01/01");
+    computer
+        .disk
+        .put_folder("/home/dev/.codex/sessions/2026/01/01");
     assert_eq!(evidence(&options), SessionIdStoreEvidence::Present);
     options.spawned_at_ms = Some(RECORDED_AT_MS);
     assert_eq!(evidence(&options), SessionIdStoreEvidence::Unknown);
@@ -367,8 +382,7 @@ fn sees_that_a_command_was_taken() {
 #[test]
 fn a_rollout_that_does_not_change_is_read_once() {
     let computer = linux();
-    let said =
-        json!({ "type": "event_msg", "payload": { "type": "user_message", "message": "something else" } });
+    let said = json!({ "type": "event_msg", "payload": { "type": "user_message", "message": "something else" } });
     computer.disk.put(ROLLOUT, format!("{said}\n"));
     let context = json!({ "type": "command-injection", "text": "review it", "agentSessionId": ID, "cwd": CWD, "sentAt": RECORDED_AT_MS, "mode": "submitted" });
     let context: SubmissionContext = serde_json::from_value(context).unwrap();
@@ -436,8 +450,7 @@ fn called(id: &str, name: &str, time: Option<&str>) -> Value {
     } else {
         "function_call"
     };
-    let mut line =
-        json!({ "type": "response_item", "payload": { "type": kind, "name": name, "call_id": id } });
+    let mut line = json!({ "type": "response_item", "payload": { "type": kind, "name": name, "call_id": id } });
     if let Some(time) = time {
         line["timestamp"] = at_time(time).into();
     }
@@ -452,7 +465,8 @@ fn jsonl(lines: &[Value]) -> String {
     lines.iter().map(|line| format!("{line}\n")).collect()
 }
 
-const SHAPE: &str = include_str!("../../../../../../../tests/fixtures/codex-0.163.0-rollout-shape.jsonl");
+const SHAPE: &str =
+    include_str!("../../../../../../../tests/fixtures/codex-0.163.0-rollout-shape.jsonl");
 const REAL: &str = include_str!("../../../../../../../tests/fixtures/codex-real-rollout.jsonl");
 const BACKGROUND: &str =
     include_str!("../../../../../../../tests/fixtures/codex-rollout-background-session.jsonl");
@@ -477,7 +491,11 @@ fn adds_up_the_tokens_of_a_session() {
         token_count(9, 9),
     ];
     assert_eq!(usage(&jsonl(&once)), Some((3_000.0, 30.0)));
-    let totals = [session_meta(), token_count(1_000, 10), token_count(2_500, 40)];
+    let totals = [
+        session_meta(),
+        token_count(1_000, 10),
+        token_count(2_500, 40),
+    ];
     assert_eq!(usage(&jsonl(&totals)), Some((2_500.0, 40.0)));
     let resumed = [
         session_meta(),
@@ -506,7 +524,10 @@ fn adds_up_the_tokens_of_a_session() {
     assert_eq!(usage(&jsonl(&early)), Some((700.0, 7.0)));
     // A record without an id counts each time.
     let mut nameless = usage_record(own, "", 100, 1);
-    nameless["payload"].as_object_mut().unwrap().remove("response_id");
+    nameless["payload"]
+        .as_object_mut()
+        .unwrap()
+        .remove("response_id");
     let twice = [session_meta(), nameless.clone(), nameless];
     assert_eq!(usage(&jsonl(&twice)), Some((200.0, 2.0)));
     // One without its tokens takes the id all the same.
@@ -526,7 +547,11 @@ fn adds_up_the_tokens_of_a_session() {
 fn counts_of(text: &str, window: CallWindow) -> Value {
     let computer = linux();
     computer.disk.put(FIXTURE, text);
-    json!(codex_transcript_tool_counts(&computer.machine, FIXTURE, window))
+    json!(codex_transcript_tool_counts(
+        &computer.machine,
+        FIXTURE,
+        window
+    ))
 }
 
 fn counted(tools: &[(&str, u32)]) -> Value {
@@ -549,7 +574,10 @@ fn window(since: Option<&str>, until: Option<&str>) -> CallWindow {
 #[test]
 fn counts_the_tool_calls_of_a_session() {
     let all = window(None, None);
-    assert_eq!(counts_of(SHAPE, all), counted(&[("apply_patch", 1), ("Bash", 1)]));
+    assert_eq!(
+        counts_of(SHAPE, all),
+        counted(&[("apply_patch", 1), ("Bash", 1)])
+    );
     assert_eq!(counts_of(REAL, all), counted(&[("shell", 1)]));
     assert_eq!(counts_of(BACKGROUND, all), counted(&[("Bash", 3)]));
     let mut listed = called("call-4", "kangentic_list_tasks", Some("11:00:00"));
@@ -604,12 +632,20 @@ impl Tokens {
     }
 
     fn append(&self, text: &str) {
-        let before = self.computer.disk.files().remove(FIXTURE).unwrap_or_default();
+        let before = self
+            .computer
+            .disk
+            .files()
+            .remove(FIXTURE)
+            .unwrap_or_default();
         self.put(FIXTURE, &format!("{before}{text}"));
     }
 
     fn of(&self, path: &str, window: CallWindow) -> Value {
-        json!(self.cursors.result_tokens(&self.computer.machine, path, window))
+        json!(
+            self.cursors
+                .result_tokens(&self.computer.machine, path, window)
+        )
     }
 
     fn all(&self) -> Value {
@@ -663,7 +699,10 @@ fn estimates_the_tokens_of_results() {
         called("call-2", "__proto__", Some("10:00:12")),
         answered("call-2", "y".repeat(8), "10:00:13"),
     ]));
-    assert_eq!(tokens.all().to_string(), r#"{"constructor":5,"__proto__":2}"#);
+    assert_eq!(
+        tokens.all().to_string(),
+        r#"{"constructor":5,"__proto__":2}"#
+    );
 }
 
 #[test]
@@ -753,7 +792,11 @@ fn finds_the_rollouts_of_a_sessions_agents() {
         let target = target_named(&case.argument::<String>(2), "codex");
         let place = target.as_ref().map(CliTarget::place);
         let id: String = case.argument(1);
-        case.assert_returns(&CodexSubagentRollouts::default().signature(&computer.machine, &id, place));
+        case.assert_returns(&CodexSubagentRollouts::default().signature(
+            &computer.machine,
+            &id,
+            place,
+        ));
     });
 }
 
@@ -793,7 +836,9 @@ fn edited(text: &str, edit: impl FnOnce(&mut Vec<Value>)) -> String {
 
 /// The rollout with its first line changed.
 fn with_head(text: &str, change: impl FnOnce(&mut Map<String, Value>)) -> String {
-    edited(text, |lines| change(lines[0]["payload"].as_object_mut().unwrap()))
+    edited(text, |lines| {
+        change(lines[0]["payload"].as_object_mut().unwrap())
+    })
 }
 
 impl Family {
@@ -865,7 +910,8 @@ fn adds_up_the_tokens_of_a_sessions_agents() {
         "usage": { "inputTokens": 903, "outputTokens": 53, "cacheCreationInputTokens": 0, "cacheReadInputTokens": 100 },
     });
     assert_eq!(json!(usage.turns[0]), first);
-    let link = json!([{ "toolUseId": "call_spawn_3", "turnUuid": format!("{FIRST_AGENT}:resp_sub_3") }]);
+    let link =
+        json!([{ "toolUseId": "call_spawn_3", "turnUuid": format!("{FIRST_AGENT}:resp_sub_3") }]);
     assert_eq!(json!(usage.spawn_links), link);
 }
 
@@ -937,7 +983,11 @@ fn a_response_of_an_agent_counts_once() {
         ));
     });
     let usage = Family::of(SESSION_LINES, &[("02-56-53", SECOND_AGENT, &repeated)]).usage();
-    let uuids: Vec<_> = usage.turns.iter().map(|turn| turn.turn_uuid.clone()).collect();
+    let uuids: Vec<_> = usage
+        .turns
+        .iter()
+        .map(|turn| turn.turn_uuid.clone())
+        .collect();
     assert_eq!(uuids, [format!("{SECOND_AGENT}:resp_sub_5")]);
 
     // One without an id is named by its line, counted from 0.
@@ -1051,7 +1101,9 @@ fn reads_the_agents_of_a_session_in_a_distro() {
             .disk
             .put_at(&there, text, utc("2026-12-07T12:00:00Z"), 1);
     }
-    let usage = family.rollouts.usage(&family.computer.machine, ID, Some(place));
+    let usage = family
+        .rollouts
+        .usage(&family.computer.machine, ID, Some(place));
     assert_eq!((usage.directory_present, usage.turns.len()), (true, 4));
 }
 
@@ -1059,7 +1111,11 @@ fn reads_the_agents_of_a_session_in_a_distro() {
 #[test]
 fn finds_the_call_of_an_agent_by_its_path() {
     let agent = "00000000-0000-4000-8000-000000000015";
-    let usage = Family::of(COLLABORATION_SESSION, &[("03-24-20", agent, COLLABORATION_AGENT)]).usage();
+    let usage = Family::of(
+        COLLABORATION_SESSION,
+        &[("03-24-20", agent, COLLABORATION_AGENT)],
+    )
+    .usage();
     let expected = json!([{
         "turnUuid": format!("{agent}:resp_real_10"),
         "subagentId": agent,
@@ -1085,7 +1141,8 @@ fn finds_the_call_of_an_agent_by_its_path() {
                 .unwrap(),
         );
         let is_output = |line: &&Value| {
-            line["payload"]["type"] == "function_call_output" && line["payload"]["call_id"] == "call_real_2"
+            line["payload"]["type"] == "function_call_output"
+                && line["payload"]["call_id"] == "call_real_2"
         };
         let output = again(lines.iter().find(is_output).unwrap());
         lines.extend([call, output]);

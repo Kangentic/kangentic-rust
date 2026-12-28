@@ -88,7 +88,8 @@ impl SessionManager {
     #[must_use]
     pub fn drain(&self, session_id: &str) -> LocalBoxFuture<'static, ()> {
         let session = self.registry.get(session_id);
-        let pty_id = session.and_then(|session| session.pty.borrow().as_ref().map(|pty| pty.pty_id()));
+        let pty_id =
+            session.and_then(|session| session.pty.borrow().as_ref().map(|pty| pty.pty_id()));
         let drained = pty_id.map(|pty_id| self.parts.host.drain_writes(pty_id));
         Box::pin(async move {
             if let Some(drained) = drained {
@@ -147,7 +148,8 @@ impl SessionManager {
     /// How long a Design agent works on what it was sent.
     pub(super) fn time_design_agent_turn(&self, session_id: &str, activity: ActivityState) {
         let session = self.registry.get(session_id).filter(|session| {
-            is_set(session.design_agent_for.as_ref()) && session.status.get() == SessionStatus::Running
+            is_set(session.design_agent_for.as_ref())
+                && session.status.get() == SessionStatus::Running
         });
         let Some(session) = session else {
             return;
@@ -259,7 +261,8 @@ impl SessionManager {
     /// `retireRefusedStart(sessionId)`: a start in the line that can never work.
     pub fn retire_refused_start(&self, session_id: &str) {
         let session = self.registry.get(session_id);
-        let Some(session) = session.filter(|session| session.status.get() == SessionStatus::Queued) else {
+        let Some(session) = session.filter(|session| session.status.get() == SessionStatus::Queued)
+        else {
             return;
         };
         if is_command_terminal_session(&*session) {
@@ -289,7 +292,10 @@ impl SessionManager {
     }
 
     /// `readPendingDraft(sessionId)`: asks the host.
-    pub fn read_pending_draft(self: &Rc<Self>, session_id: &str) -> LocalBoxFuture<'static, Option<String>> {
+    pub fn read_pending_draft(
+        self: &Rc<Self>,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Option<String>> {
         let session = self.registry.get(session_id);
         if session.is_none_or(|session| session.pty.borrow().is_none()) {
             return Box::pin(std::future::ready(self.pending_draft(session_id)));
@@ -300,7 +306,11 @@ impl SessionManager {
     }
 
     /// A path that an agent named, as this computer reaches it.
-    pub(super) fn path_from_host(&self, path: &str, cli_target: Option<&StoredCliTarget>) -> String {
+    pub(super) fn path_from_host(
+        &self,
+        path: &str,
+        cli_target: Option<&StoredCliTarget>,
+    ) -> String {
         let place = cli_target.and_then(place_from_stored);
         host_path_for_target(path, place.as_ref(), self.parts.platform)
     }
@@ -335,7 +345,8 @@ impl SessionManager {
             return;
         };
         let path = self.path_from_host(transcript_path, session.cli_target.as_ref());
-        *session.session_start_transcript.borrow_mut() = Some((agent_session_id.to_owned(), path.clone()));
+        *session.session_start_transcript.borrow_mut() =
+            Some((agent_session_id.to_owned(), path.clone()));
         self.emit(&ManagerEvent::TranscriptPath {
             session_id: session_id.to_owned(),
             path,
@@ -359,7 +370,10 @@ impl SessionManager {
 
     /// `automatedKeysScreenBlocker(sessionId)`
     #[must_use]
-    pub fn automated_keys_screen_blocker(&self, session_id: &str) -> LocalBoxFuture<'static, Option<String>> {
+    pub fn automated_keys_screen_blocker(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Option<String>> {
         let session = self.registry.get(session_id);
         let session = session.filter(|session| session.pty.borrow().is_some());
         let blocker_on = session.and_then(|session| session.agent.as_ref()?.screen_blocker());
@@ -462,7 +476,10 @@ impl TypingSessions for SessionManager {
         self.automated_keys_blocker(session_id)
     }
 
-    fn automated_keys_screen_blocker(&self, session_id: &str) -> LocalBoxFuture<'static, Option<String>> {
+    fn automated_keys_screen_blocker(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Option<String>> {
         self.automated_keys_screen_blocker(session_id)
     }
 

@@ -15,7 +15,8 @@ const TOAST_MS: u32 = 12_000;
 
 pub trait ConversationExpiredWindow: HooksWindow {
     /// `tasks.takeConversationExpired`. The main process gives each notice once.
-    fn take_conversation_expired(&self, project_id: &str) -> Answer<Vec<ConversationExpiredNotice>>;
+    fn take_conversation_expired(&self, project_id: &str)
+    -> Answer<Vec<ConversationExpiredNotice>>;
 }
 
 /// Shows a toast for each notice the main process holds for a project. Call it when the project becomes the

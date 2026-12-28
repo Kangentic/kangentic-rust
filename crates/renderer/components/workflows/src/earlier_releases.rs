@@ -16,7 +16,9 @@ use kangentic_ui_stores::updater::ReleaseHistory;
 use kangentic_ui_stores_board::Shared;
 
 use crate::app::{WorkflowsApp, use_workflows_app};
-use crate::release_notes_sections::{ReleaseSectionKey, parse_release_sections, release_section_counts};
+use crate::release_notes_sections::{
+    ReleaseSectionKey, parse_release_sections, release_section_counts,
+};
 use crate::release_sections::{ReleaseSections, section_label};
 
 const EARLIER_RELEASES_LIMIT: usize = 10;

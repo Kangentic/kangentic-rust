@@ -42,11 +42,18 @@ impl RepositoryConfig {
                 continue;
             }
             // Whatever the setting is, it takes the next line for its own, and that line only looks like one of these.
-            let goes_on = line.chars().rev().take_while(|&letter| letter == '\\').count() % 2 == 1;
+            let goes_on = line
+                .chars()
+                .rev()
+                .take_while(|&letter| letter == '\\')
+                .count()
+                % 2
+                == 1;
             config.hides_work_tree |= goes_on;
             config.hides_remotes |= goes_on;
             // A setting can stand on the line of its section.
-            if let Some((head, rest)) = line.strip_prefix('[').and_then(|line| line.split_once(']')) {
+            if let Some((head, rest)) = line.strip_prefix('[').and_then(|line| line.split_once(']'))
+            {
                 let name = head.split([' ', '\t', '.', '"']).next().unwrap_or_default();
                 section = name.to_ascii_lowercase();
                 let includes = matches!(section.as_str(), "include" | "includeif");
@@ -58,7 +65,11 @@ impl RepositoryConfig {
                 continue;
             };
             // The name of a section can hold a `]`, and then a part of it is still before the setting.
-            let name = name.trim().rsplit([' ', '\t', ']']).next().unwrap_or_default();
+            let name = name
+                .trim()
+                .rsplit([' ', '\t', ']'])
+                .next()
+                .unwrap_or_default();
             config.add(&section, &name.to_ascii_lowercase(), value.trim());
         }
         config
@@ -150,7 +161,10 @@ mod tests {
         assert_eq!(found.local_remotes, expected);
         assert!(found.work_trees.is_empty());
         assert!(!found.hides_remotes && !found.hides_work_tree);
-        assert_eq!(local_folder("file://host/share").as_deref(), Some("//host/share"));
+        assert_eq!(
+            local_folder("file://host/share").as_deref(),
+            Some("//host/share")
+        );
         assert_eq!(local_folder("ext::calc"), None);
     }
 
@@ -160,8 +174,9 @@ mod tests {
         let ends = RepositoryConfig::of("[core]\n\tworktree = C:\\\\work\\\\\n");
         assert_eq!(ends.work_trees, [r"C:\work\"]);
         assert!(!ends.hides_work_tree);
-        let found =
-            RepositoryConfig::of("[remote \"origin\"]\n\turl = C:\\\\real\\\\one\n\turl = file:///C:/two\n");
+        let found = RepositoryConfig::of(
+            "[remote \"origin\"]\n\turl = C:\\\\real\\\\one\n\turl = file:///C:/two\n",
+        );
         if cfg!(windows) {
             assert_eq!(found.local_remotes, [r"C:\real\one", "C:/two"]);
         } else {
@@ -177,7 +192,10 @@ mod tests {
             ("[include]\n\tpath = more\n", true),
             ("[includeIf \"gitdir:/a\"]\n\tpath = more\n", true),
             ("[core]\n\tworktree = /re\\\nal\n", true),
-            ("[url \"/real\"]\n\tinsteadOf = https://example.com\n", false),
+            (
+                "[url \"/real\"]\n\tinsteadOf = https://example.com\n",
+                false,
+            ),
             ("[core]\n\tx = a\\\n[foo]\n\tworktree = /real\n", true),
             ("[remote \"origin\"]\n\turl = /re\\\nal\n", true),
             ("[remote \"origin\"]\n\turl = /re\\tal\n", false),

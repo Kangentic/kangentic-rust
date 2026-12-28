@@ -6,8 +6,8 @@ use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_shared_content::board::prompts::BoardPrompt;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfigBacklogPriority, ColumnAutomation, ImportSource, Number, PRMergeReadiness,
-    PRState, Swimlane, Task, WorkflowViewLink, WorkflowViewTask,
+    AgentDetectionInfo, AppConfigBacklogPriority, ColumnAutomation, ImportSource, Number,
+    PRMergeReadiness, PRState, Swimlane, Task, WorkflowViewLink, WorkflowViewTask,
 };
 use kangentic_ui_board::open::{
     BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
@@ -48,7 +48,9 @@ impl Outside for TerminalOutside {
     fn terminal_colors(&self) -> TerminalColors {
         let default = self.board.terminal_colors();
         let colors = self.configs.get().config.terminal.colors.clone();
-        let or = |color: Option<String>, default| color.filter(|color| !color.is_empty()).unwrap_or(default);
+        let or = |color: Option<String>, default| {
+            color.filter(|color| !color.is_empty()).unwrap_or(default)
+        };
         TerminalColors {
             background: or(colors.background, default.background),
             foreground: or(colors.foreground, default.foreground),
@@ -124,7 +126,8 @@ impl BoardOthers for MovingOthers {
     }
 
     fn reveal_task(&self, project_id: &str, task_id: &str) {
-        self.main.tell("monitor.revealTask", json!([project_id, task_id]));
+        self.main
+            .tell("monitor.revealTask", json!([project_id, task_id]));
     }
 
     of_the_board! {

@@ -100,7 +100,11 @@ impl<Windows: DialogWindows> GlobalDatabaseDialog<Windows> {
             None => (
                 t!("Kangentic can't read its database"),
                 vec![
-                    self.databases.paths().global_database().display().to_string(),
+                    self.databases
+                        .paths()
+                        .global_database()
+                        .display()
+                        .to_string(),
                     String::new(),
                     cause,
                     String::new(),
@@ -169,7 +173,9 @@ impl<Windows: DialogWindows> GlobalDatabaseDialog<Windows> {
         if self.notified.swap(true, Ordering::AcqRel) {
             return None;
         }
-        tracing::error!("[db] Global database unavailable ({operation}); notifying the user. {error}");
+        tracing::error!(
+            "[db] Global database unavailable ({operation}); notifying the user. {error}"
+        );
         if self.suppressed {
             return None;
         }
@@ -178,7 +184,9 @@ impl<Windows: DialogWindows> GlobalDatabaseDialog<Windows> {
         Some(async move {
             if let Err(dialog_error) = dialog.ask_while_running(message, parent).await {
                 dialog.log.report(&*dialog_error, "dialog_show");
-                tracing::error!("[db] Failed to show the unreadable-database dialog: {dialog_error}");
+                tracing::error!(
+                    "[db] Failed to show the unreadable-database dialog: {dialog_error}"
+                );
             }
         })
     }
@@ -189,12 +197,14 @@ impl<Windows: DialogWindows> GlobalDatabaseDialog<Windows> {
         parent: Option<Windows::Window>,
     ) -> Result<(), Box<dyn Error + Send + Sync>> {
         let windows = &self.windows;
-        let parent = parent.filter(|window| !windows.is_destroyed(window)).or_else(|| {
-            windows
-                .all()
-                .into_iter()
-                .find(|window| !windows.is_destroyed(window) && windows.is_visible(window))
-        });
+        let parent = parent
+            .filter(|window| !windows.is_destroyed(window))
+            .or_else(|| {
+                windows
+                    .all()
+                    .into_iter()
+                    .find(|window| !windows.is_destroyed(window) && windows.is_visible(window))
+            });
         if !self.asks_to_retry(message, parent.as_ref()).await? {
             windows.quit();
             return Ok(());
@@ -217,10 +227,12 @@ impl<Windows: DialogWindows> GlobalDatabaseDialog<Windows> {
 fn folder_text(failure: &DataFolderFailure, cause: String) -> (String, Vec<String>) {
     let reason = match failure.state {
         DataFolderState::DriveMissing => Some(t!("The drive for this folder is not available.")),
-        DataFolderState::DanglingLink => {
-            Some(t!("A link in this path points to a folder that does not exist."))
+        DataFolderState::DanglingLink => Some(t!(
+            "A link in this path points to a folder that does not exist."
+        )),
+        DataFolderState::InvalidPath => {
+            Some(t!("This path has characters Windows does not allow."))
         }
-        DataFolderState::InvalidPath => Some(t!("This path has characters Windows does not allow.")),
         DataFolderState::Other => None,
     };
     let mut detail = vec![failure.path.display().to_string(), String::new(), cause];

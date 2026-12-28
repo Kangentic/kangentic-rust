@@ -7,7 +7,9 @@ use std::sync::LazyLock;
 use indexmap::IndexSet;
 use jiff::Timestamp;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_shared_content::retrieval::task_fields::{KnowledgeGraphTaskFacts, KnowledgeGraphTaskField};
+use kangentic_shared_content::retrieval::task_fields::{
+    KnowledgeGraphTaskFacts, KnowledgeGraphTaskField,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
@@ -223,7 +225,8 @@ fn format_rules(context: &AnswerPromptContext<'_>) -> String {
         Some((first, second)) => format!("SELECTED: {first}#564, {second}#88, {first}#573"),
         None => "SELECTED: #564, #561, #573".to_owned(),
     });
-    rules.push("Write \"SELECTED: none\" when the answer is not about particular tasks.".to_owned());
+    rules
+        .push("Write \"SELECTED: none\" when the answer is not about particular tasks.".to_owned());
     rules.join("\n")
 }
 
@@ -284,7 +287,10 @@ pub fn format_related_work(related: &[RelatedPromptTask]) -> String {
     if related.is_empty() {
         return "Nothing in the recorded conversations matched this question.".to_owned();
     }
-    let fields: Vec<&str> = RELATED_FACT_FIELDS.iter().map(|field| field.as_str()).collect();
+    let fields: Vec<&str> = RELATED_FACT_FIELDS
+        .iter()
+        .map(|field| field.as_str())
+        .collect();
     let mut lines = vec![
         "strength is how closely the task matched, relative to the best match (1.00). matches counts the passages \
          that matched, and first and last are when. The facts are the same as in <task_table>. summary says what a \
@@ -322,8 +328,13 @@ pub fn format_code_passages(passages: &[CodePromptPassage]) -> String {
         return "No source code matched this question.".to_owned();
     }
     let passage = |passage: &CodePromptPassage| {
-        let project = passage.project.as_deref().filter(|project| !project.is_empty());
-        let project = project.map(|project| format!("{project}: ")).unwrap_or_default();
+        let project = passage
+            .project
+            .as_deref()
+            .filter(|project| !project.is_empty());
+        let project = project
+            .map(|project| format!("{project}: "))
+            .unwrap_or_default();
         format!("--- {project}{}\n{}", passage.path, passage.text)
     };
     let passages: Vec<String> = passages.iter().map(passage).collect();
@@ -456,13 +467,16 @@ pub struct AnswerRefs {
 /// The keys of the refs in the text, each once.
 fn keys_in(text: &str, resolvable: &HashMap<String, String>) -> IndexSet<String> {
     static REF: LazyLock<JsRegex> = LazyLock::new(|| {
-        let source = r"(?<![\w#])((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}[A-Za-z0-9])?)?#\d{1,6}|C\d{1,4})\b";
+        let source =
+            r"(?<![\w#])((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}[A-Za-z0-9])?)?#\d{1,6}|C\d{1,4})\b";
         JsRegex::new(source, "g")
     });
     let mut keys = IndexSet::new();
     for found in REF.all(text) {
         let key = match found.split_once('#') {
-            Some((prefix, number)) => resolvable.get(&format!("{}#{number}", prefix.to_ascii_lowercase())),
+            Some((prefix, number)) => {
+                resolvable.get(&format!("{}#{number}", prefix.to_ascii_lowercase()))
+            }
             None => resolvable.get(found),
         };
         keys.extend(key.filter(|key| !key.is_empty()).cloned());
@@ -478,7 +492,8 @@ pub fn parse_answer_refs(
     resolvable: &HashMap<String, String>,
     trusted: &HashSet<String>,
 ) -> AnswerRefs {
-    static SELECTED: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^[ \t]*SELECTED:[ \t]*(.*)$", "im"));
+    static SELECTED: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^[ \t]*SELECTED:[ \t]*(.*)$", "im"));
     let line = SELECTED
         .captures(answer)
         .and_then(|found| Some((found.get(0)?.as_str(), found.get(1)?.as_str())));

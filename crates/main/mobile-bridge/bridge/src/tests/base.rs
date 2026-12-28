@@ -158,7 +158,10 @@ fn a_key_holds_one_subscription() {
     registry.set("board:b", ends(&log, "b"));
     registry.set("stream:a", ends(&log, "a2"));
     assert_eq!(registry.keys(), ["board:b", "stream:a"]);
-    assert_eq!(*log.borrow(), ["changed", "changed", "a1", "changed", "changed"]);
+    assert_eq!(
+        *log.borrow(),
+        ["changed", "changed", "a1", "changed", "changed"]
+    );
     log.borrow_mut().clear();
     registry.remove("ghost");
     assert!(log.borrow().is_empty());
@@ -182,7 +185,10 @@ struct Sent(Mutex<Vec<(Option<String>, Vec<String>)>>);
 
 impl ErrorReports for Sent {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
-        let tags = details.tags.iter().map(|(name, value)| format!("{name}={value}"));
+        let tags = details
+            .tags
+            .iter()
+            .map(|(name, value)| format!("{name}={value}"));
         let sent = (error.error().name.clone(), tags.collect());
         self.0.lock().unwrap().push(sent);
         true
@@ -203,7 +209,10 @@ fn a_failure_is_reported_once_under_the_bridges_name() {
             Failure::named("TypeError", "secret text"),
         ));
     }
-    reporter.report(BridgeReport::at("dispatch", Failure::named("RefusalError", "no")));
+    reporter.report(BridgeReport::at(
+        "dispatch",
+        Failure::named("RefusalError", "no"),
+    ));
     let sent = sent.0.lock().unwrap();
     assert_eq!(sent.len(), 2);
     assert!(

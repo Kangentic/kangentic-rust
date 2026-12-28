@@ -69,7 +69,8 @@ pub fn board_sheet(css: &str) -> String {
             if !matches!(part, "{" | "}" | ";") {
                 ahead.push(written.len());
             } else if part == "{" {
-                let prelude: Vec<CssPiece> = ahead.iter().map(|&index| written[index].clone()).collect();
+                let prelude: Vec<CssPiece> =
+                    ahead.iter().map(|&index| written[index].clone()).collect();
                 let prelude = css_text(&prelude);
                 let prelude = js::trim_start(&prelude);
                 if !prelude.starts_with('@') || SCOPE.is_match(prelude) {
@@ -169,11 +170,19 @@ fn attribute_list(pairs: &[HtmlAttribute], declarations: &str) -> String {
     without_holes(&written)
 }
 
-fn board_file(board: &FlatBoard, fonts: &IndexMap<String, String>, width: f64, height: f64) -> String {
+fn board_file(
+    board: &FlatBoard,
+    fonts: &IndexMap<String, String>,
+    width: f64,
+    height: f64,
+) -> String {
     let mut rules = vec![
         PAGE_STYLES.to_owned(),
         // A `rem` counts in the font size of the document, which is the type's page here.
-        in_style_element(&format!("html{{font-size:{}!important}}", board.root_font_size)),
+        in_style_element(&format!(
+            "html{{font-size:{}!important}}",
+            board.root_font_size
+        )),
         board_sheet(&with_fonts_inside(&board.css, fonts)),
     ];
     // A browser spreads the background of a body over the page, which is the root here.
@@ -211,7 +220,11 @@ fn board_file(board: &FlatBoard, fonts: &IndexMap<String, String>, width: f64, h
 
 /// The files of a canvas made at `now_ms`, or `None` when the type cannot hold one of the boards.
 #[must_use]
-pub fn design_canvas_files(title: &str, boards: &[FlatBoard], now_ms: i64) -> Option<Vec<PublishFile>> {
+pub fn design_canvas_files(
+    title: &str,
+    boards: &[FlatBoard],
+    now_ms: i64,
+) -> Option<Vec<PublishFile>> {
     let mut placed = Map::new();
     let mut files: IndexMap<String, Vec<u8>> = IndexMap::new();
     let mut top = 0.0;
@@ -241,7 +254,10 @@ pub fn design_canvas_files(title: &str, boards: &[FlatBoard], now_ms: i64) -> Op
         top += height + BOARD_GAP;
     }
     let made_at = jiff::Timestamp::from_millisecond(now_ms).unwrap_or_default();
-    let order: Vec<Value> = placed.keys().map(|name| Value::from(name.as_str())).collect();
+    let order: Vec<Value> = placed
+        .keys()
+        .map(|name| Value::from(name.as_str()))
+        .collect();
     let index = json!({
         "v": 3,
         "createdOnFiles": { "v": 1, "at": js::to_iso_string(made_at) },
@@ -260,5 +276,9 @@ pub fn design_canvas_files(title: &str, boards: &[FlatBoard], now_ms: i64) -> Op
             .all(|bytes| bytes.len() + index.len() <= DESIGN_UPLOAD_BYTES);
     let index = (DESIGN_CANVAS_INDEX.to_owned(), index);
     let written = [index].into_iter().chain(files);
-    fits.then(|| written.map(|(path, bytes)| PublishFile { path, bytes }).collect())
+    fits.then(|| {
+        written
+            .map(|(path, bytes)| PublishFile { path, bytes })
+            .collect()
+    })
 }

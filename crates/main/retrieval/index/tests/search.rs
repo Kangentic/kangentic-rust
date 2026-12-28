@@ -1,6 +1,9 @@
 //! Searches over an index with vectors in the real `sqlite-vec`, against recordings of the original, and the
 //! ranking of what they find.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -112,7 +115,10 @@ impl Deref for Project {
 }
 
 impl IndexDatabase for Project {
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
         self.0.with(work)
     }
 }
@@ -274,8 +280,15 @@ async fn relates_the_work_the_original_relates() {
                 nodes,
                 record_only_tasks,
             } = &projects[0];
-            let work =
-                search_related_work(&question, project_id, nodes, record_only_tasks, &worlds, tools).await;
+            let work = search_related_work(
+                &question,
+                project_id,
+                nodes,
+                record_only_tasks,
+                &worlds,
+                tools,
+            )
+            .await;
             let mut value = json!(work);
             // An object of JavaScript has its number keys in order.
             value["passages"] = json!(work.passages.into_iter().collect::<BTreeMap<_, _>>());
@@ -350,9 +363,11 @@ fn hands_over_the_tasks_the_original_does() {
 fn chooses_the_code_the_original_does() {
     for case in cases("code-passages") {
         let candidates: Vec<CodePassage> = case.argument(0);
-        case.assert_returns(&select_code_passages(&candidates, case.argument(1), |passage| {
-            passage.path.clone()
-        }));
+        case.assert_returns(&select_code_passages(
+            &candidates,
+            case.argument(1),
+            |passage| passage.path.clone(),
+        ));
     }
     for case in cases("code-floor") {
         case.assert_returns(&code_floor_for(&case.argument::<String>(0), |question| {
@@ -386,7 +401,8 @@ fn owners_are_read_again_only_when_the_index_changed() {
     }]);
     let reads = Arc::new(std::sync::Mutex::new(0));
     let counted = Arc::clone(&reads);
-    let timer: kangentic_config::outside::SyncWorkTimer = Arc::new(move |_, _| *counted.lock().unwrap() += 1);
+    let timer: kangentic_config::outside::SyncWorkTimer =
+        Arc::new(move |_, _| *counted.lock().unwrap() += 1);
     let owners = ConversationOwners::default();
     let project = worlds.open("home").unwrap();
     let write_doc = |doc_id: &str| {

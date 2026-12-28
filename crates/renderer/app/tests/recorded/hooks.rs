@@ -14,7 +14,9 @@ use kangentic_ui_app::hooks::use_pr_checks::use_pr_checks;
 use kangentic_ui_app::hooks::use_project_board_prompts::{
     use_project_board_prompt_files, use_project_board_prompts,
 };
-use kangentic_ui_app::hooks::use_project_relocation::{OnRelocated, ProjectMover, use_project_relocation};
+use kangentic_ui_app::hooks::use_project_relocation::{
+    OnRelocated, ProjectMover, use_project_relocation,
+};
 use kangentic_ui_app::hooks::use_prompt_sender::{PromptSender, use_prompt_sender};
 use kangentic_ui_app::hooks::use_queue_place::{HeldQueuePlace, use_queue_place};
 use kangentic_ui_app::hooks::use_remote_detail_owners_sync::use_remote_detail_owners_sync;
@@ -138,7 +140,11 @@ fn Probed() -> Element {
     let probe = use_context::<Probe>();
     let props = use_live(&probe.props);
     let text = |name: &str| props[name].as_str().map(str::to_owned);
-    let number = |name: &str| props[name].as_u64().map(|number| u32::try_from(number).unwrap());
+    let number = |name: &str| {
+        props[name]
+            .as_u64()
+            .map(|number| u32::try_from(number).unwrap())
+    };
     let frame = use_frame();
     use_outside_provider(|| Rc::new(Nothing));
     use_core_provider(|| frame.core.clone());
@@ -159,10 +165,14 @@ fn Probed() -> Element {
             }))
         }
         "promptFiles" => {
-            json!(use_project_board_prompt_files(text("path").as_deref(), props["active"] == true).as_deref())
+            json!(
+                use_project_board_prompt_files(text("path").as_deref(), props["active"] == true)
+                    .as_deref()
+            )
         }
         "prompts" => {
-            let prompts = use_project_board_prompts(text("path").as_deref(), props["active"] == true);
+            let prompts =
+                use_project_board_prompts(text("path").as_deref(), props["active"] == true);
             prompts
                 .iter()
                 .map(|prompt| json!([prompt.id, prompt.name]))
@@ -173,8 +183,12 @@ fn Probed() -> Element {
             Value::Null
         }
         "queuePlace" => match use_queue_place(text("session").as_deref()) {
-            Some(HeldQueuePlace::Column { position, total, .. }) => json!(["column", position, total]),
-            Some(HeldQueuePlace::Global { position, total, .. }) => json!(["global", position, total]),
+            Some(HeldQueuePlace::Column {
+                position, total, ..
+            }) => json!(["column", position, total]),
+            Some(HeldQueuePlace::Global {
+                position, total, ..
+            }) => json!(["global", position, total]),
             None => Value::Null,
         },
         "relocation" => {
@@ -245,7 +259,10 @@ fn Probed() -> Element {
         }
         "taskBoardFacts" => {
             let facts = use_task_board_facts(text("project").as_deref());
-            let profiles = facts.board_profiles.iter().map(|profile| profile.id.clone());
+            let profiles = facts
+                .board_profiles
+                .iter()
+                .map(|profile| profile.id.clone());
             let mut shown = json!(facts);
             shown["project"] = json!(facts.project.as_ref().map(|project| project.id.clone()));
             shown["todoLane"] = json!(facts.todo_lane.as_ref().map(|lane| lane.id.clone()));
@@ -310,7 +327,13 @@ struct Mounted {
     _page: Subscription,
 }
 
-fn mount(app: &Rc<FakeApp>, frame: &Frame, given: &Rc<Given>, name: &str, props: &Value) -> Mounted {
+fn mount(
+    app: &Rc<FakeApp>,
+    frame: &Frame,
+    given: &Rc<Given>,
+    name: &str,
+    props: &Value,
+) -> Mounted {
     let probe = Probe {
         name: name.to_owned(),
         props: Live::default(),
@@ -391,7 +414,14 @@ fn hooks_do_what_the_original_did() {
                     props.set(|now| now.0 = values[0].clone());
                 }
                 "result" => {
-                    let result = mounted.borrow().last().unwrap().probe.result.borrow().clone();
+                    let result = mounted
+                        .borrow()
+                        .last()
+                        .unwrap()
+                        .probe
+                        .result
+                        .borrow()
+                        .clone();
                     app.window.note(json!(["result", result]));
                 }
                 "dialog" => {
@@ -424,7 +454,10 @@ fn hooks_do_what_the_original_did() {
                         let split = given.split.borrow().clone().unwrap();
                         let at = move |name: &str| place[name].as_f64().unwrap();
                         let measure = move || (at("left"), at("width"));
-                        drag(&app, split.begin(props.0["task"].as_str().unwrap(), measure));
+                        drag(
+                            &app,
+                            split.begin(props.0["task"].as_str().unwrap(), measure),
+                        );
                     }
                 }
                 "move" => app.move_to(values[0].as_f64().unwrap()),
@@ -439,7 +472,9 @@ fn hooks_do_what_the_original_did() {
                 }
                 "highlight" => {
                     let menu = given.menu.borrow().clone().unwrap();
-                    let index = values[0].as_u64().map(|index| usize::try_from(index).unwrap());
+                    let index = values[0]
+                        .as_u64()
+                        .map(|index| usize::try_from(index).unwrap());
                     menu.set_highlight.call(index);
                 }
                 "unmount" => drop(mounted.borrow_mut().remove(0)),
@@ -471,12 +506,15 @@ fn hooks_do_what_the_original_did() {
                 }
                 "element" => {
                     let element = NotedElement(Rc::clone(&app.window));
-                    given.element.replace((values[0] == true).then_some(element));
+                    given
+                        .element
+                        .replace((values[0] == true).then_some(element));
                 }
                 "clickToast" => {
                     let action = toast(text(0)).and_then(|toast| toast.action.clone());
                     action.unwrap().on_click.run();
-                    app.window.note(json!(["page", frame.updater.get().page_open]));
+                    app.window
+                        .note(json!(["page", frame.updater.get().page_open]));
                 }
                 "dismissToast" => {
                     let shown = toast(text(0)).unwrap();
@@ -486,9 +524,12 @@ fn hooks_do_what_the_original_did() {
                 "toasts" => {
                     let toasts = frame.toasts.get().toasts.clone();
                     let shown = toasts.iter().map(|toast| json!([toast.id, toast.message]));
-                    app.window.note(json!(["toasts", shown.collect::<Vec<_>>()]));
+                    app.window
+                        .note(json!(["toasts", shown.collect::<Vec<_>>()]));
                 }
-                "landing" => app.window.note(json!(["landing", frame.updater.get().landing])),
+                "landing" => app
+                    .window
+                    .note(json!(["landing", frame.updater.get().landing])),
                 other => unreachable!("no step {other}"),
             }
         });

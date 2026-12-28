@@ -255,7 +255,11 @@ impl AgentDetector {
 
     /// `detect(overridePath, options)`. Callers at the same time share one detection, and one that nobody
     /// waits for any more still ends. Has to be called inside a tokio runtime.
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         let wait = lock(&self.detector.services.wait_before).clone();
         if let Some(wait) = wait {
             wait().await;
@@ -329,12 +333,15 @@ impl Detector {
             let step = {
                 let mut state = lock(&self.state);
                 let found = state.cached.get(key).cloned();
-                let found = found.filter(|found| !allow_remembered && !looked && self.may_be_replaced(found));
+                let found = found
+                    .filter(|found| !allow_remembered && !looked && self.may_be_replaced(found));
                 match (state.update_waits.get(key), state.looks.get(key), found) {
                     (Some((_, found, _)), ..) if allow_remembered => Step::Give(Arc::clone(found)),
                     (Some((_, _, wait)), ..) => Step::Wait(wait.clone()),
                     (None, Some((_, look)), _) => Step::Look(look.clone()),
-                    (None, None, Some(found)) => Step::Look(self.start_look(&mut state, key, found)),
+                    (None, None, Some(found)) => {
+                        Step::Look(self.start_look(&mut state, key, found))
+                    }
                     (None, None, None) => Step::Detect,
                 }
             };
@@ -349,7 +356,12 @@ impl Detector {
     }
 
     /// Looks whether a CLI is being replaced, and if so starts the wait for it.
-    fn start_look(self: &Arc<Self>, state: &mut State, key: &str, found: Arc<Detected>) -> SharedAnswer<()> {
+    fn start_look(
+        self: &Arc<Self>,
+        state: &mut State,
+        key: &str,
+        found: Arc<Detected>,
+    ) -> SharedAnswer<()> {
         let id = state.next_id();
         let (detector, own_key) = (Arc::clone(self), key.to_owned());
         let look = share(async move {
@@ -377,7 +389,10 @@ impl Detector {
         let wait = share(async move {
             let detected = detector.detect_through_update(&own_key, &before).await;
             let waits = &mut lock(&detector.state).update_waits;
-            if waits.get(&own_key).is_some_and(|(running, ..)| *running == id) {
+            if waits
+                .get(&own_key)
+                .is_some_and(|(running, ..)| *running == id)
+            {
                 waits.remove(&own_key);
             }
             detected
@@ -386,7 +401,11 @@ impl Detector {
     }
 
     /// `detectThroughUpdate(overridePath, found)`
-    async fn detect_through_update(self: &Arc<Self>, key: &str, found: &Arc<Detected>) -> Arc<Detected> {
+    async fn detect_through_update(
+        self: &Arc<Self>,
+        key: &str,
+        found: &Arc<Detected>,
+    ) -> Arc<Detected> {
         if let Some(path) = found.found_path().filter(|path| !path.is_empty())
             && !self.exists(path).await
         {
@@ -437,10 +456,12 @@ impl Detector {
                 if state.cached.contains_key(key) {
                     continue;
                 }
-                let after_replacement = dropped || replaced || state.lost_to_replacement.contains(key);
+                let after_replacement =
+                    dropped || replaced || state.lost_to_replacement.contains(key);
                 if let Some((_, running)) = state.inflight.get(key) {
                     running.clone()
-                } else if !after_replacement && allow_remembered && self.services.store.is_enabled() {
+                } else if !after_replacement && allow_remembered && self.services.store.is_enabled()
+                {
                     self.detect_remembered(&mut state, key)
                 } else {
                     self.start_detection(&mut state, key, after_replacement)
@@ -481,7 +502,12 @@ impl Detector {
         true
     }
 
-    fn start_detection(self: &Arc<Self>, state: &mut State, key: &str, after_replacement: bool) -> Answer {
+    fn start_detection(
+        self: &Arc<Self>,
+        state: &mut State,
+        key: &str,
+        after_replacement: bool,
+    ) -> Answer {
         let (id, generation) = (state.next_id(), state.generation);
         let (detector, own_key) = (Arc::clone(self), key.to_owned());
         let answer = share(async move {
@@ -505,7 +531,10 @@ impl Detector {
                     state.keep(&own_key, &detected);
                 }
                 let inflight = &mut state.inflight;
-                if inflight.get(&own_key).is_some_and(|(running, _)| *running == id) {
+                if inflight
+                    .get(&own_key)
+                    .is_some_and(|(running, _)| *running == id)
+                {
                     inflight.remove(&own_key);
                 }
                 is_kept && state.remembered.remove(&own_key).is_some()
@@ -538,7 +567,10 @@ impl Detector {
             let mut state = lock(&detector.state);
             let is_current = generation == state.generation && detected.keep;
             let running = &mut state.remembered_inflight;
-            if running.get(&own_key).is_some_and(|(running, _)| *running == id) {
+            if running
+                .get(&own_key)
+                .is_some_and(|(running, _)| *running == id)
+            {
                 running.remove(&own_key);
             }
             if let Some(live) = state.cached.get(&own_key) {
@@ -585,11 +617,15 @@ impl Detector {
     /// an update cannot swap a file that runs.
     async fn is_being_replaced(&self, detected: &Detected) -> bool {
         let platform = self.services.platform;
-        let Some(path) = detected.found_path().filter(|_| self.may_be_replaced(detected)) else {
+        let Some(path) = detected
+            .found_path()
+            .filter(|_| self.may_be_replaced(detected))
+        else {
             return false;
         };
         let (files, path) = (Arc::clone(&self.services.files), path.to_owned());
-        blocking(move || !NpmShims::new(&*files, platform).is_windows_cli_program_whole(&path)).await
+        blocking(move || !NpmShims::new(&*files, platform).is_windows_cli_program_whole(&path))
+            .await
     }
 
     /// `waitForWholeProgram(result)`: whether it was in time.
@@ -611,14 +647,17 @@ impl Detector {
             return true;
         }
         let wait = wait.as_millis();
-        tracing::warn!("[agent-detect] {name}: {path} was still not a whole program after {wait} ms");
+        tracing::warn!(
+            "[agent-detect] {name}: {path} was still not a whole program after {wait} ms"
+        );
         false
     }
 
     /// Whether another file is where the CLI was found.
     async fn has_changed(&self, detected: &Detected) -> bool {
         // An answer from a WSL distro has no identity, and its file is not looked at.
-        let (Some(path), Some(identity)) = (detected.found_path(), detected.identity.clone()) else {
+        let (Some(path), Some(identity)) = (detected.found_path(), detected.identity.clone())
+        else {
             return false;
         };
         let (identities, path) = (Arc::clone(&self.services.identities), path.to_owned());

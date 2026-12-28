@@ -20,7 +20,9 @@ pub fn show_project_board(app: &WorkflowsApp, project_id: &str, task_id: Option<
     }
     if let Some(task_id) = task_id {
         let pending = Some(task_id.to_owned());
-        board.sessions.set(|state| state.pending_open_task_id = pending);
+        board
+            .sessions
+            .set(|state| state.pending_open_task_id = pending);
     }
     let opened = board.projects.open_project(project_id);
     let sessions = board.sessions.clone();

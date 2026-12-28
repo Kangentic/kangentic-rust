@@ -96,7 +96,10 @@ impl ToolApp for ToolsHere {
         self.tools.config()
     }
 
-    fn command_context(&self, project_id: &str) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
+    fn command_context(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
         self.tools.command_context(project_id)
     }
 
@@ -119,7 +122,9 @@ impl ToolApp for ToolsHere {
 
 impl RegistrationApp for ToolsHere {
     fn project(&self, project_id: &str) -> Result<Option<Project>, ToolError> {
-        self.projects.get(project_id).map_err(|error| tool_error(&error))
+        self.projects
+            .get(project_id)
+            .map_err(|error| tool_error(&error))
     }
 
     fn projects_with_hidden(&self) -> Result<Vec<Project>, ToolError> {
@@ -129,7 +134,9 @@ impl RegistrationApp for ToolsHere {
     }
 
     fn projects_on_host(&self, host_id: &str) -> Result<Vec<Project>, ToolError> {
-        let listed = self.projects.rows(|projects| projects.list_on_host(host_id));
+        let listed = self
+            .projects
+            .rows(|projects| projects.list_on_host(host_id));
         listed.map_err(|error| tool_error(&error))
     }
 
@@ -219,7 +226,11 @@ impl RegistrationApp for ToolsHere {
         Ok(applied?)
     }
 
-    fn apply_board_content(&self, project_id: &str, content: &str) -> Result<BoardContentApplied, ToolError> {
+    fn apply_board_content(
+        &self,
+        project_id: &str,
+        content: &str,
+    ) -> Result<BoardContentApplied, ToolError> {
         let applied = self
             .tools
             .boards
@@ -228,7 +239,9 @@ impl RegistrationApp for ToolsHere {
     }
 
     fn board_base_branch(&self, folder: &str) -> Option<String> {
-        self.tools.boards.default_base_branch_for_path(Path::new(folder))
+        self.tools
+            .boards
+            .default_base_branch_for_path(Path::new(folder))
     }
 
     fn remember_host_team_file(&self, folder: &str, content: Option<String>) {
@@ -238,7 +251,9 @@ impl RegistrationApp for ToolsHere {
     }
 
     fn project_overrides(&self, folder: &str) -> Option<Values> {
-        self.tools.settings.load_project_overrides(Path::new(folder))
+        self.tools
+            .settings
+            .load_project_overrides(Path::new(folder))
     }
 
     fn save_project_overrides(&self, folder: &str, overrides: Values) {
@@ -249,7 +264,11 @@ impl RegistrationApp for ToolsHere {
     }
 
     fn project_overrides_written<'a>(&'a self, folder: &'a str) -> BoxFuture<'a, bool> {
-        Box::pin(self.tools.settings.project_overrides_written(Path::new(folder)))
+        Box::pin(
+            self.tools
+                .settings
+                .project_overrides_written(Path::new(folder)),
+        )
     }
 
     fn sync_mcp_config(&self, project_id: &str, folder: &str) {
@@ -283,7 +302,13 @@ impl RunningApp for CoreItself {
             chrome: String::new(),
         };
         let uptime = self.started.elapsed().as_secs_f64();
-        get_process_metrics(&self.processes, &self.descriptors, &self.clock, uptime, versions)
+        get_process_metrics(
+            &self.processes,
+            &self.descriptors,
+            &self.clock,
+            uptime,
+            versions,
+        )
     }
 
     fn worktrees(
@@ -299,7 +324,8 @@ impl RunningApp for CoreItself {
         Box::pin(async move {
             let projects = listed?;
             let paths = |path: &str, remote: Option<&ProjectRemote>| {
-                Box::new(PathsOfAgents::new(path, remote, Platform::current())) as Box<dyn AgentPaths>
+                Box::new(PathsOfAgents::new(path, remote, Platform::current()))
+                    as Box<dyn AgentPaths>
             };
             Ok(worktrees
                 .enumerate_worktrees(&projects, &paths, Some(&*base_refs))

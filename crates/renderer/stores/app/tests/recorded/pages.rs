@@ -1,9 +1,9 @@
 //! The backlog, the dictation, the monitor and the Usage page.
 
 use kangentic_shared_types::{
-    BacklogDemoteInput, BacklogPromoteInput, BacklogTask, BacklogTaskCreateInput, BacklogTaskUpdateInput,
-    MonitorSnapshot, Number, OrUnknown, Task, UsageCustomWindow, UsageDashboardStats, UsageDayDrill,
-    UsageStatsScope, UsageTimePeriod,
+    BacklogDemoteInput, BacklogPromoteInput, BacklogTask, BacklogTaskCreateInput,
+    BacklogTaskUpdateInput, MonitorSnapshot, Number, OrUnknown, Task, UsageCustomWindow,
+    UsageDashboardStats, UsageDayDrill, UsageStatsScope, UsageTimePeriod,
 };
 use kangentic_ui_stores::backlog::{BacklogState, BacklogWindow};
 use kangentic_ui_stores::dictation::{
@@ -46,8 +46,12 @@ fn act_on_backlog(Stage { backlog, .. }: &Stage, name: &str, given: &Arguments) 
         }
         "backlog.renameLabel" => or_error(backlog.rename_label(given.text(0), given.text(1))),
         "backlog.deleteLabel" => or_error(backlog.delete_label(given.text(0))),
-        "backlog.toggleSelected" => nothing(backlog.set(|state| state.toggle_selected(given.text(0)))),
-        "backlog.selectAll" => nothing(backlog.set(|state| state.select_all(&given.at::<Vec<String>>(0)))),
+        "backlog.toggleSelected" => {
+            nothing(backlog.set(|state| state.toggle_selected(given.text(0))))
+        }
+        "backlog.selectAll" => {
+            nothing(backlog.set(|state| state.select_all(&given.at::<Vec<String>>(0))))
+        }
         "backlog.clearSelection" => nothing(backlog.set(BacklogState::clear_selection)),
         "backlog.toggleBacklogPriorityFilter" => {
             nothing(backlog.set(|state| state.toggle_priority_filter(given.at(0))))
@@ -92,7 +96,11 @@ fn target_of(given: &Value) -> DictationTarget {
     }
 }
 
-fn act_on_dictation(Stage { dictation, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+fn act_on_dictation(
+    Stage { dictation, .. }: &Stage,
+    name: &str,
+    given: &Arguments,
+) -> Option<Gave> {
     Some(match name {
         "dictation.beginRecording" => {
             let target = target_of(&given.at(1));
@@ -103,14 +111,24 @@ fn act_on_dictation(Stage { dictation, .. }: &Stage, name: &str, given: &Argumen
         "dictation.setFinalizing" => nothing(dictation.set(DictationState::set_finalizing)),
         "dictation.setError" => nothing(dictation.set(|state| state.set_error(given.text(0)))),
         "dictation.setBusy" => nothing(dictation.set(|state| state.set_busy(given.text(0)))),
-        "dictation.setBusyInOtherWindow" => nothing(dictation.set(DictationState::set_busy_in_other_window)),
-        "dictation.setModelProgress" => nothing(dictation.set(|state| state.set_model_progress(given.at(0)))),
+        "dictation.setBusyInOtherWindow" => {
+            nothing(dictation.set(DictationState::set_busy_in_other_window))
+        }
+        "dictation.setModelProgress" => {
+            nothing(dictation.set(|state| state.set_model_progress(given.at(0))))
+        }
         "dictation.reset" => nothing(dictation.set(DictationState::reset)),
         _ => return None,
     })
 }
 
-fn act_on_monitor(Stage { monitor, reasons, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+fn act_on_monitor(
+    Stage {
+        monitor, reasons, ..
+    }: &Stage,
+    name: &str,
+    given: &Arguments,
+) -> Option<Gave> {
     Some(match name {
         "monitor.open" => nothing(monitor.open()),
         "monitor.close" => nothing(monitor.close()),
@@ -118,7 +136,9 @@ fn act_on_monitor(Stage { monitor, reasons, .. }: &Stage, name: &str, given: &Ar
         "monitor.attach" => later(monitor.attach()),
         "monitor.loadSnapshot" => later(monitor.load_snapshot()),
         "monitor.applySnapshot" => nothing(monitor.apply_snapshot(given.at(0))),
-        "monitor.applyActivity" => nothing(monitor.apply_activity(given.text(0), given.at(1), given.at(2))),
+        "monitor.applyActivity" => {
+            nothing(monitor.apply_activity(given.text(0), given.at(1), given.at(2)))
+        }
         "monitor.applyPeeks" => nothing(monitor.set(|state| state.apply_peeks(&given.at(0)))),
         "monitor.setView" => nothing(monitor.set_view(|view| {
             let mut changed = json!(view);
@@ -139,17 +159,27 @@ pub fn monitor_rows(now: &MonitorState, before: &MonitorState, field: &str) -> O
     (field == "rows").then(|| rows_since(&now.rows, &before.rows, |row| &row.session_id))
 }
 
-fn act_on_usage(Stage { usage_dashboard, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+fn act_on_usage(
+    Stage {
+        usage_dashboard, ..
+    }: &Stage,
+    name: &str,
+    given: &Arguments,
+) -> Option<Gave> {
     Some(match name {
         "usageDashboard.open" => nothing(usage_dashboard.open()),
         "usageDashboard.close" => nothing(usage_dashboard.close()),
         "usageDashboard.toggle" => nothing(usage_dashboard.toggle()),
         "usageDashboard.setPeriod" => nothing(usage_dashboard.set_period(given.at(0))),
         "usageDashboard.setScopeKind" => nothing(usage_dashboard.set_scope_kind(given.at(0))),
-        "usageDashboard.setViewedProject" => nothing(usage_dashboard.set_viewed_project(given.maybe_text(0))),
+        "usageDashboard.setViewedProject" => {
+            nothing(usage_dashboard.set_viewed_project(given.maybe_text(0)))
+        }
         "usageDashboard.setDrill" => nothing(usage_dashboard.set_drill(given.at(0))),
         "usageDashboard.setCustomWindow" => nothing(usage_dashboard.set_custom_window(given.at(0))),
-        "usageDashboard.setMetric" => nothing(usage_dashboard.set(|state| state.metric = given.at(0))),
+        "usageDashboard.setMetric" => {
+            nothing(usage_dashboard.set(|state| state.metric = given.at(0)))
+        }
         "usageDashboard.onProjectSwitched" => nothing(usage_dashboard.on_project_switched()),
         "usageDashboard.prefetch" => nothing(usage_dashboard.prefetch()),
         "usageDashboard.loadDashboardStats" => {
@@ -213,12 +243,19 @@ impl BacklogWindow for FakeWindow {
         self.call("backlog.promote", vec![json!(input)])
     }
 
-    fn demote_task(&self, input: &BacklogDemoteInput, project_id: Option<&str>) -> Answer<BacklogTask> {
+    fn demote_task(
+        &self,
+        input: &BacklogDemoteInput,
+        project_id: Option<&str>,
+    ) -> Answer<BacklogTask> {
         self.call_with_null("backlog.demote", vec![json!(input), json!(project_id)])
     }
 
     fn rename_label(&self, old_name: &str, new_name: &str) -> Answer<Number> {
-        self.call("backlog.renameLabel", vec![json!(old_name), json!(new_name)])
+        self.call(
+            "backlog.renameLabel",
+            vec![json!(old_name), json!(new_name)],
+        )
     }
 
     fn delete_label(&self, name: &str) -> Answer<Number> {
@@ -262,7 +299,12 @@ impl UsageDashboardWindow for FakeWindow {
         drill: Option<UsageDayDrill>,
         custom_window: Option<UsageCustomWindow>,
     ) -> Answer<UsageDashboardStats> {
-        let arguments = vec![json!(scope), json!(period), json!(drill), json!(custom_window)];
+        let arguments = vec![
+            json!(scope),
+            json!(period),
+            json!(drill),
+            json!(custom_window),
+        ];
         self.call_with_null("usage.getDashboardStats", arguments)
     }
 }

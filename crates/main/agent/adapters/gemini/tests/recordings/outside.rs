@@ -4,7 +4,9 @@ use std::fmt::{Debug, Write};
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
     ExecCommand, ExecError, ExecFailure, ExecOutput, HostExecRequest,

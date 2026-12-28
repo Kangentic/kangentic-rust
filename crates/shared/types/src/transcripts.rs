@@ -170,7 +170,11 @@ string_enum! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum TranscriptEntry {
     User {
         uuid: String,
@@ -245,7 +249,11 @@ string_enum! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum TranscriptBlock {
     Text {
         text: String,
@@ -443,11 +451,19 @@ string_enum! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "status", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "status",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum TranscriptPageResponse {
     Ok(TranscriptHistoryPage),
-    Reset { conversation_id: String },
-    Unavailable { reason: TranscriptPageUnavailableReason },
+    Reset {
+        conversation_id: String,
+    },
+    Unavailable {
+        reason: TranscriptPageUnavailableReason,
+    },
     Superseded,
     Busy,
 }
@@ -484,10 +500,14 @@ pub struct TranscriptLocateRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum TranscriptLocateResponse {
-    Found { page: TranscriptHistoryPage },
+    Found {
+        page: TranscriptHistoryPage,
+    },
     InTail,
     NotFound,
-    Unavailable { reason: TranscriptPageUnavailableReason },
+    Unavailable {
+        reason: TranscriptPageUnavailableReason,
+    },
     Superseded,
     Busy,
 }
@@ -514,7 +534,11 @@ pub struct TranscriptTimelineResponseOkSample {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "status", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "status",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum TranscriptTimelineResponse {
     Ok {
         conversation_id: String,
@@ -621,7 +645,11 @@ impl TranscriptDeltaResponse {
     /// never sends one, because it sends every new entry in order.
     #[must_use]
     pub fn apply(self, mut held: Vec<TranscriptEntry>) -> Vec<TranscriptEntry> {
-        let count = |number: Number| number.as_i64().and_then(|whole| usize::try_from(whole).ok());
+        let count = |number: Number| {
+            number
+                .as_i64()
+                .and_then(|whole| usize::try_from(whole).ok())
+        };
         held.truncate(count(self.length).unwrap_or_default());
         for (index, entry) in self.upserts {
             match count(index) {
@@ -643,9 +671,18 @@ impl TranscriptEntry {
             Self::ToolResult {
                 uuid, tool_use_id, ..
             } => format!("{uuid}\0{tool_use_id}").into(),
-            Self::User { uuid, .. } | Self::Assistant { uuid, .. } | Self::System { uuid, .. } => uuid.into(),
-            Self::Unknown(entry) if entry.get("kind").and_then(Value::as_str) == Some("tool_result") => {
-                format!("{}\0{}", text_of(entry, "uuid"), text_of(entry, "toolUseId")).into()
+            Self::User { uuid, .. } | Self::Assistant { uuid, .. } | Self::System { uuid, .. } => {
+                uuid.into()
+            }
+            Self::Unknown(entry)
+                if entry.get("kind").and_then(Value::as_str) == Some("tool_result") =>
+            {
+                format!(
+                    "{}\0{}",
+                    text_of(entry, "uuid"),
+                    text_of(entry, "toolUseId")
+                )
+                .into()
             }
             Self::Unknown(entry) => entry
                 .get("uuid")

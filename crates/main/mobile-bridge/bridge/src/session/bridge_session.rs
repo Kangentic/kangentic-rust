@@ -19,15 +19,21 @@ use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure
 use kangentic_mobile_bridge_relay::transport::relay_client::{RedialOptions, RelayClient};
 use kangentic_protocol::capabilities::verbs::CapabilitySet;
 use kangentic_protocol::crypto::CryptoError;
-use kangentic_protocol::crypto::handshake::{Handshake, SessionHandshakeOptions, create_session_handshake};
+use kangentic_protocol::crypto::handshake::{
+    Handshake, SessionHandshakeOptions, create_session_handshake,
+};
 use kangentic_protocol::crypto::primitives::X25519KeyPair;
 use kangentic_protocol::crypto::random::RandomSource;
-use kangentic_protocol::crypto::secretstream::{FrameTag, SecretstreamPair, derive_secretstream_pair};
+use kangentic_protocol::crypto::secretstream::{
+    FrameTag, SecretstreamPair, derive_secretstream_pair,
+};
 use kangentic_protocol::transport::{Transport, TransportError, TransportState, Unsubscribe};
 use kangentic_protocol::version::PROTOCOL_VERSION;
 use kangentic_protocol::wire::framing::{DecodeError, EncodeError, decode_message, encode_message};
 use kangentic_protocol::wire::messages::{BridgeMessage, CapabilityErrorCode, ReceivedEvent};
-use kangentic_protocol::wire::session_frame::{SessionFrameKind, unwrap_session_frame, wrap_session_frame};
+use kangentic_protocol::wire::session_frame::{
+    SessionFrameKind, unwrap_session_frame, wrap_session_frame,
+};
 use kangentic_shared_types::MobileDeviceConnectionState;
 use kangentic_workflows::agent_app::Background;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -377,7 +383,9 @@ impl BridgeSession {
             TransportState::Reconnecting => MobileDeviceConnectionState::Reconnecting,
             TransportState::Closed => MobileDeviceConnectionState::Closed,
             TransportState::Connected => match state.peer {
-                PeerPresence::Present if state.streams.is_some() => MobileDeviceConnectionState::Connected,
+                PeerPresence::Present if state.streams.is_some() => {
+                    MobileDeviceConnectionState::Connected
+                }
                 // A phone that went without a word leaves the old keys behind, so they say nothing here.
                 PeerPresence::Absent => MobileDeviceConnectionState::Offline,
                 _ => MobileDeviceConnectionState::Connecting,
@@ -447,7 +455,9 @@ impl BridgeSession {
         let this = Weak::clone(&self.this);
         let arrivals = Rc::clone(&self.arrivals);
         let listen = async move {
-            while let Some(arrival) = poll_fn(|context| arrivals.borrow_mut().poll_recv(context)).await {
+            while let Some(arrival) =
+                poll_fn(|context| arrivals.borrow_mut().poll_recv(context)).await
+            {
                 let Some(this) = this.upgrade() else {
                     return;
                 };
@@ -507,7 +517,9 @@ impl BridgeSession {
         match held {
             _ if connected => self.arm_ping_watchdog(),
             PeerPresence::Unknown => {}
-            PeerPresence::Present => self.arm_reconnect_grace(MobileDeviceConnectionState::Connected),
+            PeerPresence::Present => {
+                self.arm_reconnect_grace(MobileDeviceConnectionState::Connected)
+            }
             PeerPresence::Absent => self.arm_reconnect_grace(MobileDeviceConnectionState::Offline),
         }
         self.emit(SessionEvent::TransportState(next));
@@ -612,11 +624,12 @@ impl BridgeSession {
             remote_static: &self.remote_static_public_key,
             protocol_version: PROTOCOL_VERSION,
         };
-        let started =
-            create_session_handshake(&options, Arc::clone(&self.random)).and_then(|mut handshake| {
+        let started = create_session_handshake(&options, Arc::clone(&self.random)).and_then(
+            |mut handshake| {
                 let message = handshake.write_message(&[])?;
                 Ok((handshake, message))
-            });
+            },
+        );
         let (handshake, message) = match started {
             Ok(started) => started,
             Err(error) => {
@@ -885,8 +898,10 @@ impl BridgeSession {
                 Ok(_) => match handshake.take_finished() {
                     Some(finished) => return Ok(finished.chaining_key),
                     None => {
-                        last_error =
-                            Some("KK handshake did not complete after the expected two messages".to_owned());
+                        last_error = Some(
+                            "KK handshake did not complete after the expected two messages"
+                                .to_owned(),
+                        );
                     }
                 },
                 Err(error) => last_error = Some(error.to_string()),

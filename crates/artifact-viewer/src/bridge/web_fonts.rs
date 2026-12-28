@@ -21,13 +21,17 @@ fn failed(error: JsValue) -> FontError {
 
 fn canvas_context() -> Option<CanvasRenderingContext2d> {
     let canvas = window()?.document()?.create_element("canvas").ok()?;
-    let context = canvas.dyn_into::<HtmlCanvasElement>().ok()?.get_context("2d");
+    let context = canvas
+        .dyn_into::<HtmlCanvasElement>()
+        .ok()?
+        .get_context("2d");
     context.ok()??.dyn_into().ok()
 }
 
 impl LocalFonts for WebFonts {
     async fn families(&self) -> Result<Vec<String>, FontError> {
-        let window = window().ok_or_else(|| FontError("This window cannot list local fonts".to_owned()))?;
+        let window =
+            window().ok_or_else(|| FontError("This window cannot list local fonts".to_owned()))?;
         let query = Reflect::get(&window, &"queryLocalFonts".into())
             .ok()
             .and_then(|query| query.dyn_into::<Function>().ok())

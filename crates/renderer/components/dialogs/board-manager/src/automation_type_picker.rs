@@ -167,6 +167,9 @@ mod tests {
         use AutomationType::{Notify, SpawnAgent, Webhook};
         let options = [Webhook, Notify, Webhook, SpawnAgent];
         assert_eq!(listed_types(Notify, &options), [Webhook, Notify]);
-        assert_eq!(listed_types(SpawnAgent, &options), [SpawnAgent, Webhook, Notify]);
+        assert_eq!(
+            listed_types(SpawnAgent, &options),
+            [SpawnAgent, Webhook, Notify]
+        );
     }
 }

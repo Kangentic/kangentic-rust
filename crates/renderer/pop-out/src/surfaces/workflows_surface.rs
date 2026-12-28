@@ -16,7 +16,9 @@ pub(crate) fn bootstrap(app: &PopOutApp, params: &PopOutWorkflowsParams, life: &
     drop(stores.load_agent_list());
     let named = |id: &Option<String>| id.clone().filter(|id| !id.is_empty());
     match (named(&params.home_project_id), named(&params.workflow_id)) {
-        (Some(home_project_id), Some(workflow_id)) => stores.open_workflow(&home_project_id, &workflow_id),
+        (Some(home_project_id), Some(workflow_id)) => {
+            stores.open_workflow(&home_project_id, &workflow_id)
+        }
         _ => stores.open_workflows_page(),
     }
 

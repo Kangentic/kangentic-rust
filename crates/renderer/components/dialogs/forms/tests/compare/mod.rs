@@ -28,9 +28,16 @@ impl Outside for Around {
         self.0.app.configs.get().global_config.automation.clone()
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        _: &CaughtError,
+    ) {
         let asked = &self.0.window.asked;
-        asked.borrow_mut().push(("report", json!([area, operation])));
+        asked
+            .borrow_mut()
+            .push(("report", json!([area, operation])));
     }
 }
 

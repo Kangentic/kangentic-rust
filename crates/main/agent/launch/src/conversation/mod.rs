@@ -32,8 +32,8 @@ pub use submitted::{
 };
 pub use tail::format_conversation_tail;
 pub use tool_calls::{
-    ApplyLine, CallWindow, TOOL_CALL_READ_CHUNK_BYTES, ToolCallCursor, ToolCallCursors, ToolCallEntry,
-    for_each_complete_line, tool_call_timestamp_ms,
+    ApplyLine, CallWindow, TOOL_CALL_READ_CHUNK_BYTES, ToolCallCursor, ToolCallCursors,
+    ToolCallEntry, for_each_complete_line, tool_call_timestamp_ms,
 };
 pub use truncation::{
     MAX_PARSE_SOURCE_BYTES, TruncatedHistory, build_truncation_marker, cap_to_newest_entries,

@@ -14,7 +14,9 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_git_core::base_ref::BaseRef;
 use kangentic_git_core::error::{Cause, GitDirectoryMissingError, PlainError};
 use kangentic_git_core::fetch_throttle::{FetchFailureReason, FetchIfStaleOutcome, FetchedBranch};
-use kangentic_git_core::worktree_errors::{ProjectFolderMissingError, ScriptEnd, WorktreeSetupScriptError};
+use kangentic_git_core::worktree_errors::{
+    ProjectFolderMissingError, ScriptEnd, WorktreeSetupScriptError,
+};
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_git_worktrees::git_queue::{GitQueuePriority, GitWaitProgress};
 use kangentic_git_worktrees::spare_worktree::{SpareInputs, SpareProjectHooks};
@@ -22,7 +24,9 @@ use kangentic_git_worktrees::worktree_manager::{
     EnsureWorktreeResult, WorktreeCreateResult, WorktreeGitConfig, WorktreeSetup, WorktreeSkip,
 };
 use kangentic_i18n::Locale;
-use kangentic_shared_types::{AppConfig, LaunchStartPath, SpawnWarningKind, Task, WorktreeSkipReason};
+use kangentic_shared_types::{
+    AppConfig, LaunchStartPath, SpawnWarningKind, Task, WorktreeSkipReason,
+};
 use kangentic_transition_engine::early_agent::{EarlyAgent, EarlyAgentHandle};
 use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
 use kangentic_transition_engine_session_startup::StartupWorktrees;
@@ -37,15 +41,17 @@ use super::fake_disk::FakeDisk;
 use super::world::{FakeApp, World};
 use crate::app::Failure;
 use crate::default_base_branch::first_named;
-use crate::directory_occupant::{Blocker, BranchCheckoutBlockedError, find_live_session_in_directory};
+use crate::directory_occupant::{
+    Blocker, BranchCheckoutBlockedError, find_live_session_in_directory,
+};
 use crate::pending_conversation_expired::PendingConversationExpired;
 use crate::spawn_failure::{
     LaunchReports, PreflightFailure, SpawnFailureStep, report_move_spawn_failure, spawn_failure_of,
 };
 use crate::task_git::notices::{SpawnNotices, SpawnWarning};
 use crate::task_git::outside::{
-    Creation, EarlyStart, Held, LockRequest, OnFetchOutcome, OnProgress, OnWaitProgress, ProjectWorktrees,
-    SpareClaims, SpareRequest, TakenSpare, TaskWorktrees, Told, Work,
+    Creation, EarlyStart, Held, LockRequest, OnFetchOutcome, OnProgress, OnWaitProgress,
+    ProjectWorktrees, SpareClaims, SpareRequest, TakenSpare, TaskWorktrees, Told, Work,
 };
 use crate::task_git::system::BRIEF;
 use crate::task_git::{
@@ -94,7 +100,15 @@ impl Drop for Noted {
 
 fn reason_of(name: &str) -> FetchFailureReason {
     use FetchFailureReason::{Abort, Auth, BranchMissing, Network, NoRemote, Other, Timeout};
-    let reasons = [Timeout, Auth, Network, Other, Abort, NoRemote, BranchMissing];
+    let reasons = [
+        Timeout,
+        Auth,
+        Network,
+        Other,
+        Abort,
+        NoRemote,
+        BranchMissing,
+    ];
     let mut reasons = reasons.into_iter();
     reasons.find(|reason| reason.as_str() == name).unwrap()
 }
@@ -195,7 +209,12 @@ impl StartupWorktrees for FakeWorktrees {
         unreachable!()
     }
 
-    fn may_have_worktree<'a>(&'a self, _: &'a Task, _: &'a str, _: bool) -> LocalBoxFuture<'a, bool> {
+    fn may_have_worktree<'a>(
+        &'a self,
+        _: &'a Task,
+        _: &'a str,
+        _: bool,
+    ) -> LocalBoxFuture<'a, bool> {
         let skip: Option<String> = self.fake.quiet("skip-before", "");
         Box::pin(std::future::ready(skip.is_none()))
     }
@@ -216,7 +235,9 @@ impl TaskWorktrees for FakeWorktrees {
     }
 
     fn is_creation_in_flight(&self, worktree_path: &str) -> bool {
-        self.fake.quiet("in-flight", worktree_path).unwrap_or_default()
+        self.fake
+            .quiet("in-flight", worktree_path)
+            .unwrap_or_default()
     }
 
     fn run_creation(
@@ -234,7 +255,11 @@ impl TaskWorktrees for FakeWorktrees {
         })
     }
 
-    fn register_background_setup(&self, worktree_path: &str, controller: CancellationToken) -> Held {
+    fn register_background_setup(
+        &self,
+        worktree_path: &str,
+        controller: CancellationToken,
+    ) -> Held {
         self.fake.bench.log(json!(["setup-begins", worktree_path]));
         *self.script.borrow_mut() = Some(controller);
         self.held("setup-ends")
@@ -279,7 +304,9 @@ impl TaskWorktrees for FakeWorktrees {
 
     fn lock(&self, project_path: &str, request: LockRequest) -> Work<'static, Held> {
         let line: Value = self.fake.quiet("line", project_path).unwrap_or_default();
-        if let (Some(jobs_ahead), Some(on_wait)) = (line["jobsAhead"].as_u64(), request.on_wait_progress) {
+        if let (Some(jobs_ahead), Some(on_wait)) =
+            (line["jobsAhead"].as_u64(), request.on_wait_progress)
+        {
             on_wait(GitWaitProgress {
                 jobs_ahead: usize::try_from(jobs_ahead).unwrap(),
                 running_label: line["runningLabel"].as_str().map(str::to_owned),
@@ -290,7 +317,9 @@ impl TaskWorktrees for FakeWorktrees {
     }
 
     fn is_git_repo<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, bool> {
-        Box::pin(std::future::ready(self.fake.quiet("is-repo", "").unwrap_or(true)))
+        Box::pin(std::future::ready(
+            self.fake.quiet("is-repo", "").unwrap_or(true),
+        ))
     }
 
     fn has_commits<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, bool> {
@@ -299,7 +328,11 @@ impl TaskWorktrees for FakeWorktrees {
         ))
     }
 
-    fn classify_base_ref<'a>(&'a self, project_path: &'a str, base: &'a str) -> LocalBoxFuture<'a, BaseRef> {
+    fn classify_base_ref<'a>(
+        &'a self,
+        project_path: &'a str,
+        base: &'a str,
+    ) -> LocalBoxFuture<'a, BaseRef> {
         let classified = self.certain("classify", json!([project_path, base]));
         Box::pin(async move {
             let base_ref = classified.await;
@@ -367,7 +400,12 @@ impl TaskWorktrees for FakeWorktrees {
         args: &'a [&'a str],
         signal: Option<CancellationToken>,
     ) -> Work<'a, String> {
-        let asked = json!([args.join(" "), worktree_path, BRIEF.as_millis(), signal.is_some()]);
+        let asked = json!([
+            args.join(" "),
+            worktree_path,
+            BRIEF.as_millis(),
+            signal.is_some()
+        ]);
         let said = self.work("git-briefly", asked);
         Box::pin(async move { Ok(said.await?.as_str().unwrap_or_default().to_owned()) })
     }
@@ -378,7 +416,11 @@ struct FakeManager {
     path: String,
 }
 
-fn asked_of(worktree_path: &str, setup: &WorktreeSetup, signal: Option<&CancellationToken>) -> Value {
+fn asked_of(
+    worktree_path: &str,
+    setup: &WorktreeSetup,
+    signal: Option<&CancellationToken>,
+) -> Value {
     json!([worktree_path, setup_as_recorded(setup), signal.is_some()])
 }
 
@@ -393,7 +435,11 @@ fn setup_as_recorded(setup: &WorktreeSetup) -> Value {
 
 impl ProjectWorktrees for FakeManager {
     /// The original takes its turn for every answer, so no recording has this.
-    fn skip_out_of_turn<'a>(&'a self, _: &'a Task, _: bool) -> LocalBoxFuture<'a, Option<WorktreeSkip>> {
+    fn skip_out_of_turn<'a>(
+        &'a self,
+        _: &'a Task,
+        _: bool,
+    ) -> LocalBoxFuture<'a, Option<WorktreeSkip>> {
         let reason: Option<WorktreeSkipReason> = self.worktrees.fake.quiet("out-of-turn", "");
         Box::pin(std::future::ready(reason.map(WorktreeSkip::Because)))
     }
@@ -427,7 +473,12 @@ impl ProjectWorktrees for FakeManager {
         })
     }
 
-    fn set_up<'a>(&'a self, worktree_path: &'a str, setup: &'a WorktreeSetup, told: Told) -> Work<'a, ()> {
+    fn set_up<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        setup: &'a WorktreeSetup,
+        told: Told,
+    ) -> Work<'a, ()> {
         let asked = asked_of(worktree_path, setup, told.signal.as_ref());
         let done = self.worktrees.done("set-up", asked);
         say(told.on_progress.as_ref(), "init-script");
@@ -483,7 +534,8 @@ impl ProjectWorktrees for FakeManager {
     }
 
     fn checkout_branch<'a>(&'a self, branch_name: &'a str) -> Work<'a, ()> {
-        self.worktrees.done("switch", json!([self.path, branch_name]))
+        self.worktrees
+            .done("switch", json!([self.path, branch_name]))
     }
 }
 
@@ -535,7 +587,9 @@ impl SpareClaims for FakePool {
         catch_up_ms: f64,
         build_install_ms: Option<f64>,
     ) -> LocalBoxFuture<'a, ()> {
-        let whole = |milliseconds: f64| -> Value { serde_json::from_str(&milliseconds.to_string()).unwrap() };
+        let whole = |milliseconds: f64| -> Value {
+            serde_json::from_str(&milliseconds.to_string()).unwrap()
+        };
         let asked = json!([
             project_path,
             init_script,
@@ -547,7 +601,10 @@ impl SpareClaims for FakePool {
     }
 
     fn request(&self, project_path: &str, _: Arc<dyn SpareProjectHooks>) {
-        self.0.fake.bench.log(json!(["request-spare", project_path]));
+        self.0
+            .fake
+            .bench
+            .log(json!(["request-spare", project_path]));
     }
 }
 
@@ -643,7 +700,9 @@ fn error_of(fault: Fault) -> Failure {
         "folder" => ProjectFolderMissingError::new(None).into(),
         "script" => WorktreeSetupScriptError::new(fault.message, ScriptEnd::default(), None).into(),
         "wrapped" => WorktreeSetupError::new(fault.message.into()).into(),
-        "wrapped folder" => WorktreeSetupError::new(ProjectFolderMissingError::new(None).into()).into(),
+        "wrapped folder" => {
+            WorktreeSetupError::new(ProjectFolderMissingError::new(None).into()).into()
+        }
         _ => fault.message.into(),
     }
 }
@@ -672,7 +731,8 @@ struct App {
 /// `a_project_without_a_script_takes_a_spare_too` plays that.
 fn has_original_spare(fake: &Rc<FakeApp>) -> bool {
     let git = GitSettings(fake.clone()).effective("").git.clone();
-    git.init_script.is_some_and(|script| !script.trim().is_empty())
+    git.init_script
+        .is_some_and(|script| !script.trim().is_empty())
         || fake.quiet::<bool>("ours", "").is_some()
 }
 
@@ -683,7 +743,9 @@ fn app(bench: &Rc<Bench>, given: GitWorld, platform: Platform) -> App {
     let log = bench.clone();
     let progress = SpawnProgress::new(
         bench.timers.clone(),
-        Rc::new(move |task_id, label| log.log(json!(["send", "task:spawnProgress", task_id, label]))),
+        Rc::new(move |task_id, label| {
+            log.log(json!(["send", "task:spawnProgress", task_id, label]))
+        }),
     );
     let git = TaskGit {
         repos: fake.repos(),
@@ -746,9 +808,9 @@ impl App {
 
     fn on_progress(&self, options: &Options) -> Option<OnProgress> {
         let bench = self.fake.bench.clone();
-        options
-            .heard
-            .then(|| Rc::new(move |phase: &str| bench.log(json!(["progress", phase]))) as OnProgress)
+        options.heard.then(|| {
+            Rc::new(move |phase: &str| bench.log(json!(["progress", phase]))) as OnProgress
+        })
     }
 
     fn on_wait_progress(&self, options: &Options) -> Option<OnWaitProgress> {
@@ -793,7 +855,10 @@ impl App {
                         ended.map_err(|error| Caught::named("Error", &error.to_string()))
                     })
                 };
-                Ok(Some(Rc::new(EarlyAgentHandle::new(agent, Box::new(teardown)))))
+                Ok(Some(Rc::new(EarlyAgentHandle::new(
+                    agent,
+                    Box::new(teardown),
+                ))))
             })
         })
     }
@@ -810,7 +875,11 @@ impl App {
             }),
             project_id: given.project_id,
         };
-        let (git, task, rows) = (self.git.clone(), self.task().clone(), self.fake.repos().rows("p"));
+        let (git, task, rows) = (
+            self.git.clone(),
+            self.task().clone(),
+            self.fake.repos().rows("p"),
+        );
         Answer::later(async move {
             let agent = git
                 .ensure_worktree(&task, &rows, path.as_deref(), options)
@@ -883,7 +952,9 @@ impl App {
             cooldown_key: &values.text(2),
             kind: kind.unwrap_or(SpawnWarningKind::BaseNotRefreshed),
         };
-        self.git.notices.spawn_warning(&self.task().borrow(), warning);
+        self.git
+            .notices
+            .spawn_warning(&self.task().borrow(), warning);
     }
 
     fn move_failure(&self, values: &Values<'_>) -> Value {
@@ -941,7 +1012,11 @@ fn a_project_without_a_script_takes_a_spare_too() {
             },
         });
         let bench = Bench::new();
-        let app = app(&bench, serde_json::from_value(world).unwrap(), Platform::Linux);
+        let app = app(
+            &bench,
+            serde_json::from_value(world).unwrap(),
+            Platform::Linux,
+        );
         let Answer::Later(work) = app.ensure(&Values::of(&[json!("/app"), json!({})])) else {
             unreachable!()
         };
@@ -954,7 +1029,8 @@ fn a_project_without_a_script_takes_a_spare_too() {
             .filter_map(|event| event[0].as_str().map(str::to_owned))
             .collect::<Vec<_>>()
     };
-    let count = |names: &[String], wanted: &str| names.iter().filter(|name| *name == wanted).count();
+    let count =
+        |names: &[String], wanted: &str| names.iter().filter(|name| *name == wanted).count();
 
     let with_spare = play(json!({ "result": taken, "buildInstallMs": null }));
     // Either way the next one is made.
@@ -981,7 +1057,11 @@ fn replays_how_a_task_gets_its_worktree_and_branch() {
         "spawn-notices",
     ];
     for fixture in fixtures {
-        replay(fixture, |bench, world| app(bench, world, Platform::Linux), call);
+        replay(
+            fixture,
+            |bench, world| app(bench, world, Platform::Linux),
+            call,
+        );
     }
     let on_windows = |bench: &Rc<Bench>, world| app(bench, world, Platform::Windows);
     replay("directory-occupants-windows", on_windows, call);
@@ -1003,8 +1083,13 @@ fn a_start_that_need_not_wait_does_the_same_without_its_turn() {
                 world["answers"]["out-of-turn"] = json!(reason);
             }
             let bench = Bench::new();
-            let app = app(&bench, serde_json::from_value(world).unwrap(), Platform::Linux);
-            let Answer::Later(started) = app.ensure(&Values::of(&[json!("/app"), json!({})])) else {
+            let app = app(
+                &bench,
+                serde_json::from_value(world).unwrap(),
+                Platform::Linux,
+            );
+            let Answer::Later(started) = app.ensure(&Values::of(&[json!("/app"), json!({})]))
+            else {
                 unreachable!()
             };
             bench.spawn(Box::pin(async move { drop(started.await.unwrap()) }));

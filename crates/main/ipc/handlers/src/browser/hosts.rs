@@ -6,7 +6,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_browser_sessions::lane_handoff::{HandoffHost, install_lane_handoff};
-use kangentic_browser_sessions::pane_opener::{BrowserOverrides, CurrentProject, OpenerHost, ServedBuild};
+use kangentic_browser_sessions::pane_opener::{
+    BrowserOverrides, CurrentProject, OpenerHost, ServedBuild,
+};
 use kangentic_shared_domain::browser::{
     parse_command_terminal_browser_owner, parse_design_agent_browser_owner,
 };
@@ -22,7 +24,8 @@ pub(crate) struct Host(pub(crate) MainThread<BrowserMessages>);
 
 impl OpenerHost for Host {
     fn current_project(&self) -> CurrentProject {
-        self.0.ask(CurrentProject::default(), |app| app.current_project())
+        self.0
+            .ask(CurrentProject::default(), |app| app.current_project())
     }
 
     fn project_path(&self, project_id: &str) -> Option<PathBuf> {
@@ -49,12 +52,14 @@ impl OpenerHost for Host {
 
     fn command_terminal_live(&self, project_id: &str, slot: &str) -> bool {
         let (project_id, slot) = (project_id.to_owned(), slot.to_owned());
-        self.0.ask(false, move |app| app.is_slot_live(&project_id, &slot))
+        self.0
+            .ask(false, move |app| app.is_slot_live(&project_id, &slot))
     }
 
     fn served_build(&self, task_id: &str) -> Option<ServedBuild> {
         let task_id = task_id.to_owned();
-        self.0.ask(None, move |app| app.parts.builds.of_task(&task_id))
+        self.0
+            .ask(None, move |app| app.parts.builds.of_task(&task_id))
     }
 
     fn detail_is_open(&self, project_id: &str, task_id: &str) -> bool {

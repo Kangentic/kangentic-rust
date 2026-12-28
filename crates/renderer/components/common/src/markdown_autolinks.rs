@@ -17,9 +17,12 @@ pub(crate) enum Piece {
 
 type Replace = fn(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>>;
 
-static PLAIN_HOST: LazyLock<Regex> = LazyLock::new(|| pattern(r"([hH][tT][tT][pP][sS]?://)([^\t\n\r <]+)"));
+static PLAIN_HOST: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"([hH][tT][tT][pP][sS]?://)([^\t\n\r <]+)"));
 static URL: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"([hH][tT][tT][pP][sS]?://|[wW][wW][wW])([0-9A-Za-z_-]*\.[0-9A-Za-z_.-]*)([^\t\n\r ]*)")
+    pattern(
+        r"([hH][tT][tT][pP][sS]?://|[wW][wW][wW])([0-9A-Za-z_-]*\.[0-9A-Za-z_.-]*)([^\t\n\r ]*)",
+    )
 });
 static XMPP: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"xmpp:([0-9A-Za-z_+.-]+)@([0-9A-Za-z_-]+(?:\.[0-9A-Za-z_-]+)+)(/[0-9A-Za-z_/.-]*)?")
@@ -65,7 +68,10 @@ fn find_and_replace(text: String, regex: &Regex, replace: Replace) -> Vec<Piece>
     while let Some(found) = regex.captures_at(&text, from) {
         let Some(whole) = found.get(0) else { break };
         if let Some(replaced) = replace(&text, &found) {
-            add(&mut pieces, Piece::Text(text[start..whole.start()].to_owned()));
+            add(
+                &mut pieces,
+                Piece::Text(text[start..whole.start()].to_owned()),
+            );
             let taken: usize = replaced.iter().map(Piece::shown_length).sum();
             for piece in replaced {
                 add(&mut pieces, piece);
@@ -124,11 +130,15 @@ fn find_plain_host(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
     let after_host = address.trim_start_matches(|character| {
         character == '-' || !(is_space(character) || is_punctuation(character))
     });
-    let is_host =
-        !address.starts_with('-') && after_host.len() < address.len() && !after_host.starts_with(['.', '_']);
+    let is_host = !address.starts_with('-')
+        && after_host.len() < address.len()
+        && !after_host.starts_with(['.', '_']);
     let before = before(text, found);
     let is_in_bracket = before.matches('[').count() > before.matches(']').count();
-    if !is_host || is_in_bracket || before.ends_with(|previous: char| previous.is_ascii_alphabetic()) {
+    if !is_host
+        || is_in_bracket
+        || before.ends_with(|previous: char| previous.is_ascii_alphabetic())
+    {
         return None;
     }
     let shown = format!("{protocol}{address}");
@@ -169,7 +179,8 @@ fn find_xmpp(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
     // The pattern takes a full stop only in front of a letter or digit.
     let resource = group(found, 3);
     let ends = resource.char_indices().find(|(index, character)| {
-        *character == '.' && !resource[index + 1..].starts_with(|next: char| next.is_ascii_alphanumeric())
+        *character == '.'
+            && !resource[index + 1..].starts_with(|next: char| next.is_ascii_alphanumeric())
     });
     let resource = &resource[..ends.map_or(resource.len(), |(index, _)| index)];
     let shown = format!("xmpp:{name}@{label}{resource}");
@@ -231,7 +242,8 @@ fn is_label(label: &str) -> bool {
 /// Neither of the last two parts may have an underscore, or have no letter or digit.
 fn is_correct_domain(domain: &str) -> bool {
     let is_correct = |part: &str| {
-        part.is_empty() || (!part.contains('_') && part.contains(|c: char| c.is_ascii_alphanumeric()))
+        part.is_empty()
+            || (!part.contains('_') && part.contains(|c: char| c.is_ascii_alphanumeric()))
     };
     domain.contains('.') && domain.rsplit('.').take(2).all(is_correct)
 }

@@ -260,6 +260,9 @@ async fn a_file_that_is_not_there_asks_nothing_of_the_host() {
     let error = write_host_file_from(&access, "/home/dev/x", disk, "/gone", None, None, None)
         .await
         .unwrap_err();
-    assert_eq!(error.message(), "ENOENT: no such file or directory, open '/gone'");
+    assert_eq!(
+        error.message(),
+        "ENOENT: no such file or directory, open '/gone'"
+    );
     assert!(access.0.asked().is_empty());
 }

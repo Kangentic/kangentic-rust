@@ -39,7 +39,10 @@ fn input_judged_call_allowed(spec: &Json, context: &Json, tool: &Json) -> bool {
         .named("inputJudgedTools")
         .and_then(Json::as_list)
         .unwrap_or_default();
-    let Some(entry) = entries.iter().find(|entry| same(entry.named("tool"), Some(tool))) else {
+    let Some(entry) = entries
+        .iter()
+        .find(|entry| same(entry.named("tool"), Some(tool)))
+    else {
         return false;
     };
     let Some(input) = context
@@ -61,7 +64,8 @@ fn tool_spec_answers(spec: &Json, context: &Json, tool: &Json) -> bool {
         return false;
     };
     let named = |tools: &str, prefixes: &str| {
-        list_includes(spec.named(tools), Some(tool)) || starts_with_one_of(name, spec.named(prefixes))
+        list_includes(spec.named(tools), Some(tool))
+            || starts_with_one_of(name, spec.named(prefixes))
     };
     !named("excludedTools", "excludedPrefixes")
         && (named("tools", "prefixes") || input_judged_call_allowed(spec, context, tool))
@@ -131,7 +135,13 @@ pub fn plan_approval_answer(
     };
     let is_list = |name: &str| matches!(spec.named(name), Some(Json::List(_)));
     if is_list("tools") || is_list("prefixes") || is_list("inputJudgedTools") {
-        return Ok(answer_tool_prompt(&spec, reply, &context, read_decision, now_ms));
+        return Ok(answer_tool_prompt(
+            &spec,
+            reply,
+            &context,
+            read_decision,
+            now_ms,
+        ));
     }
     if !same(context.at(spec.named("toolField")), spec.named("tool")) {
         return Ok(None);
@@ -148,7 +158,9 @@ pub fn plan_approval_answer(
         .at(spec.named("inputField"))
         .ok_or_else(|| PlanApprovalError::NoToolInput(shown(spec.named("inputField"))))?;
     let known_mode = spec.named("modes").and_then(|modes| modes.at(Some(mode)));
-    let mode = known_mode.filter(|mode| mode.as_text().is_some()).unwrap_or(mode);
+    let mode = known_mode
+        .filter(|mode| mode.as_text().is_some())
+        .unwrap_or(mode);
     let (input_place, mode_place) = (units("{{toolInput}}"), units("{{mode}}"));
     let filled = map_texts(reply, &|text| {
         if text == input_place {

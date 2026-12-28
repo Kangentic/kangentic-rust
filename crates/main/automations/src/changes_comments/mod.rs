@@ -15,12 +15,14 @@ use kangentic_shared_types::{
 };
 
 use crate::app::Failure;
-use crate::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target};
+use crate::held_messages::{
+    HeldMessages, HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target,
+};
 use crate::turn_app::{CommentHost, PasteOptions};
 
 pub use payload::{
-    CommentPayloadOptions, PICKED_DIFF_CUT_MARKER, PICKED_DIFF_INLINE_LIMIT, build_changes_comment_payload,
-    cut_diff,
+    CommentPayloadOptions, PICKED_DIFF_CUT_MARKER, PICKED_DIFF_INLINE_LIMIT,
+    build_changes_comment_payload, cut_diff,
 };
 
 const MESSAGE_SLACK_CHARS: usize = 200;
@@ -98,7 +100,10 @@ impl ChangesComments {
         let messages = &parts.messages.parts;
         let session_id = match task_send_target(&*messages.sessions, task_id) {
             TaskSendTarget::Paste { session_id } => session_id,
-            TaskSendTarget::Hold { session_id, outcome } => {
+            TaskSendTarget::Hold {
+                session_id,
+                outcome,
+            } => {
                 let held = HoldTaskMessage {
                     project_id: project.id.to_owned(),
                     task_id: task_id.to_owned(),
@@ -160,7 +165,8 @@ impl ChangesComments {
             branch,
             ..CommentPayloadOptions::default()
         };
-        let used = js::length(&build_changes_comment_payload(&without_diff, options)) + MESSAGE_SLACK_CHARS;
+        let used = js::length(&build_changes_comment_payload(&without_diff, options))
+            + MESSAGE_SLACK_CHARS;
         let longest = self.held.parts.messages.parts.rules.longest_message();
         let options = CommentPayloadOptions {
             diff_budget: Some(longest.saturating_sub(used)),
@@ -169,7 +175,12 @@ impl ChangesComments {
         build_changes_comment_payload(input, options)
     }
 
-    async fn spill(&self, project_path: &str, session_id: &str, diff: &str) -> Result<SpilledDiff, Failure> {
+    async fn spill(
+        &self,
+        project_path: &str,
+        session_id: &str,
+        diff: &str,
+    ) -> Result<SpilledDiff, Failure> {
         let folder = self.host.capture_folder(project_path, session_id)?;
         let parts = &self.held.parts.messages.parts;
         let name = format!(
@@ -189,6 +200,8 @@ impl ChangesComments {
 
 impl fmt::Debug for ChangesComments {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ChangesComments").finish_non_exhaustive()
+        formatter
+            .debug_struct("ChangesComments")
+            .finish_non_exhaustive()
     }
 }

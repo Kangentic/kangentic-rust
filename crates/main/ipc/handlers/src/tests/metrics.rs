@@ -43,7 +43,8 @@ impl MeteredSessions for FakeApp {
     }
 
     fn compaction_count(&self, session_id: &str) -> Number {
-        self.quiet("compactions", session_id).unwrap_or(Number::ZERO)
+        self.quiet("compactions", session_id)
+            .unwrap_or(Number::ZERO)
     }
 
     fn remote_transcript_settled(&self, session_id: &str) -> Option<LocalBoxFuture<'static, ()>> {
@@ -58,7 +59,10 @@ impl MeteredSessions for FakeApp {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[expect(clippy::struct_excessive_bools, reason = "each is an ability of its own")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an ability of its own"
+)]
 struct Reads {
     agent: String,
     session_type: String,
@@ -91,7 +95,8 @@ impl TranscriptAgents for FakeApp {
     }
 
     fn by_session_type(&self, session_type: &str) -> Option<TranscriptReads> {
-        self.quiet::<Reads>("agent-types", session_type).map(Into::into)
+        self.quiet::<Reads>("agent-types", session_type)
+            .map(Into::into)
     }
 }
 

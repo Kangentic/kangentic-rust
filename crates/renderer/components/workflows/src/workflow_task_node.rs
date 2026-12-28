@@ -31,7 +31,8 @@ pub struct WorkflowNodeData {
 
 const IN_PORT_CLASS: &str =
     "workflow-port-in !w-2.5 !h-2.5 !rounded-full !border-2 !border-accent-fg !bg-surface";
-const HIDDEN_IN_PORT_CLASS: &str = "workflow-port-in !w-2.5 !h-2.5 !opacity-0 !pointer-events-none !border-0";
+const HIDDEN_IN_PORT_CLASS: &str =
+    "workflow-port-in !w-2.5 !h-2.5 !opacity-0 !pointer-events-none !border-0";
 const OUT_PORT_CLASS: &str =
     "workflow-port-out !w-2.5 !h-2.5 !rounded-full !border-2 !border-accent-fg !bg-surface";
 const HIDDEN_OUT_PORT_CLASS: &str =
@@ -58,8 +59,10 @@ fn LinkDropHint(flow: Flow, node_id: Rc<str>) -> Element {
         return VNode::empty();
     };
     let detail = detail();
-    let (Some(blocker), Some(blocked)) = (find_task(&detail, &blocker_key), find_task(&detail, &node_id))
-    else {
+    let (Some(blocker), Some(blocked)) = (
+        find_task(&detail, &blocker_key),
+        find_task(&detail, &node_id),
+    ) else {
         return VNode::empty();
     };
     let refusal = if is_valid {
@@ -70,7 +73,11 @@ fn LinkDropHint(flow: Flow, node_id: Rc<str>) -> Element {
     if !is_valid && refusal.is_none() {
         return VNode::empty();
     }
-    let verdict = if refusal.is_some() { "refused" } else { "valid" };
+    let verdict = if refusal.is_some() {
+        "refused"
+    } else {
+        "valid"
+    };
     let text = refusal.clone().unwrap_or_else(|| {
         t!(
             "Release to make {blockedLabel} wait for {blockerLabel}",

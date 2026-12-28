@@ -33,7 +33,8 @@ impl MayStart {
     /// When this is neither of the two places.
     pub fn here(guard: &RunGuard) -> Result<Self, MayNotStart> {
         TestBox::here().map(Self::InTestBox).or_else(|no_box| {
-            let job = PreviewJob::here(guard).map_err(|no_preview| MayNotStart { no_box, no_preview })?;
+            let job =
+                PreviewJob::here(guard).map_err(|no_preview| MayNotStart { no_box, no_preview })?;
             Ok(Self::InPreview(job, PreviewAgents::here()))
         })
     }
@@ -56,9 +57,10 @@ impl MayStart {
     pub fn gate(self, guard: &RunGuard) -> Option<Rc<dyn StartGate>> {
         match self {
             Self::InTestBox(_) => None,
-            Self::InPreview(_, agents) => {
-                Some(Rc::new(PreviewGate::new(agents, &mock_agent(guard.data_dir()))))
-            }
+            Self::InPreview(_, agents) => Some(Rc::new(PreviewGate::new(
+                agents,
+                &mock_agent(guard.data_dir()),
+            ))),
         }
     }
 

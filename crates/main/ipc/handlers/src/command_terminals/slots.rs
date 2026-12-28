@@ -160,7 +160,10 @@ impl TerminalStarts for CommandTerminalSlots {
             && session
                 .exit_code
                 .is_some_and(|code| code.as_i64() == Some(i64::from(PTY_HOST_LOST_EXIT_CODE)))
-            && session.agent_session_id.as_ref().is_some_and(|id| !id.is_empty())
+            && session
+                .agent_session_id
+                .as_ref()
+                .is_some_and(|id| !id.is_empty())
             && session.has_user_input == Some(true)
             && self.restores()
     }
@@ -168,6 +171,8 @@ impl TerminalStarts for CommandTerminalSlots {
     /// `isCommandTerminalSlotStarting`
     fn is_slot_starting(&self, project_id: &str, slot: &str) -> bool {
         let reserved = self.reserved.borrow();
-        reserved.get(project_id).is_some_and(|slots| slots.contains(slot))
+        reserved
+            .get(project_id)
+            .is_some_and(|slots| slots.contains(slot))
     }
 }

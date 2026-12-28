@@ -14,7 +14,8 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
-    Element as WebElement, HtmlElement, Node, ResizeObserver, ResizeObserverEntry, ResizeObserverSize,
+    Element as WebElement, HtmlElement, Node, ResizeObserver, ResizeObserverEntry,
+    ResizeObserverSize,
 };
 
 use crate::lane_widths::{
@@ -70,7 +71,10 @@ fn copy_of(header: &WebElement) -> Option<HtmlElement> {
 ///
 /// It measures copies off to the side, so no column is laid out again. A column drawn as a strip has no header, and
 /// keeps the width it had last.
-fn equalize_shrunk_lanes(row: &WebElement, header_widths: &mut IndexMap<String, f64>) -> Option<()> {
+fn equalize_shrunk_lanes(
+    row: &WebElement,
+    header_widths: &mut IndexMap<String, f64>,
+) -> Option<()> {
     let probe = page::document()?
         .create_element("div")
         .ok()?
@@ -110,7 +114,10 @@ fn equalize_shrunk_lanes(row: &WebElement, header_widths: &mut IndexMap<String, 
         let widest = format!("{}px", widest.ceil());
         style.set_property(SHRUNK_LANE_WIDTH_PROPERTY, &widest).ok()
     } else {
-        style.remove_property(SHRUNK_LANE_WIDTH_PROPERTY).ok().map(drop)
+        style
+            .remove_property(SHRUNK_LANE_WIDTH_PROPERTY)
+            .ok()
+            .map(drop)
     }
 }
 
@@ -142,7 +149,9 @@ struct WidthWatch {
 impl WidthWatch {
     fn new(row: &WebElement, widths: Rc<Widths>) -> Option<Self> {
         let call = Closure::<dyn FnMut(js_sys::Array)>::new(move |entries: js_sys::Array| {
-            let entries = entries.iter().filter_map(|entry: JsValue| entry.dyn_into().ok());
+            let entries = entries
+                .iter()
+                .filter_map(|entry: JsValue| entry.dyn_into().ok());
             for entry in entries {
                 let entry: ResizeObserverEntry = entry;
                 let element = entry.target();
@@ -150,8 +159,12 @@ impl WidthWatch {
                 if !element.is_connected() {
                     continue;
                 }
-                let size = entry.border_box_size().get(0).dyn_into::<ResizeObserverSize>();
-                let width = size.map_or_else(|_| entry.content_rect().width(), |size| size.inline_size());
+                let size = entry
+                    .border_box_size()
+                    .get(0)
+                    .dyn_into::<ResizeObserverSize>();
+                let width =
+                    size.map_or_else(|_| entry.content_rect().width(), |size| size.inline_size());
                 widths.keep(element, width);
             }
         });
@@ -246,7 +259,11 @@ impl Motion {
         }
         self.equalize(&row);
         let changed_shape = previous.is_some_and(|(shapes_key, _)| shapes_key != now.shapes_key);
-        if !changed_shape || now.dragging || motion_reduced() || page::now() < self.quiet_until.get() {
+        if !changed_shape
+            || now.dragging
+            || motion_reduced()
+            || page::now() < self.quiet_until.get()
+        {
             return;
         }
         self.play(&row);
@@ -282,7 +299,9 @@ impl Motion {
             run(&wrapper, json!([pinned(from), pinned(to)]));
             let lane = wrapper.first_element_child();
             // A column that opens keeps its cards at the final width, so their texts do not break anew.
-            if let Some(lane) = lane.filter(|lane| to > from && lane.is_instance_of::<HtmlElement>()) {
+            if let Some(lane) =
+                lane.filter(|lane| to > from && lane.is_instance_of::<HtmlElement>())
+            {
                 let held = json!({ "minWidth": format!("{to}px") });
                 run(&lane, json!([held, held]));
             }
@@ -329,7 +348,8 @@ pub fn use_lane_width_motion(row: &ElementRef, lane_ids_key: String, change: Lan
     let drawing = use_hook(|| Rc::new(Cell::new(0_u64)));
     drawing.set(drawing.get().wrapping_add(1));
     use_effect_on(drawing.get(), {
-        let (motion, row_now, lane_ids_key) = (Rc::clone(&motion), row_now.clone(), lane_ids_key.clone());
+        let (motion, row_now, lane_ids_key) =
+            (Rc::clone(&motion), row_now.clone(), lane_ids_key.clone());
         move |_| {
             let row = row_now();
             if let Some(row) = &row

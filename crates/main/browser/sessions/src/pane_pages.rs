@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use kangentic_artifact_viewer::bridge::guest::guest_page_script;
 use kangentic_browser_cdp::{CommandError, Subscription, WindowState};
 use kangentic_browser_pane::{
-    CdpEvents, Pane, PaneError, PaneEvent, PaneSetup, PaneSystem, Place, PopupRequest, ProcessFailure,
-    ProfileName, Rect, Reply, WindowHandle,
+    CdpEvents, Pane, PaneError, PaneEvent, PaneSetup, PaneSystem, Place, PopupRequest,
+    ProcessFailure, ProfileName, Rect, Reply, WindowHandle,
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -115,7 +115,11 @@ impl PanePages {
         self.open_as(GuestKind::Pane, request).await
     }
 
-    async fn open_as(&self, kind: GuestKind, request: PageRequest) -> Result<Arc<PanePage>, CommandError> {
+    async fn open_as(
+        &self,
+        kind: GuestKind,
+        request: PageRequest,
+    ) -> Result<Arc<PanePage>, CommandError> {
         let profile = profile_of(&request.jar)?;
         let policy = Arc::clone(&self.policy);
         let parts = PageParts::new(kind, request.app, policy, self.runtime.clone());
@@ -257,7 +261,8 @@ impl HiddenPages for PaneHiddenPages {
         let (pages, host) = (Arc::clone(&self.pages), Arc::clone(&self.host));
         Box::pin(async move {
             let place = host.place();
-            let place = place.ok_or_else(|| CommandError::new("the app has no window for the page"))?;
+            let place =
+                place.ok_or_else(|| CommandError::new("the app has no window for the page"))?;
             let is_picture_only = request.purpose.is_picture_only();
             let scale = scale_of(request.purpose, &place);
             let app = Arc::new(HiddenApp {
@@ -316,7 +321,8 @@ impl HiddenPane {
             return;
         }
         let Rect { width, height, .. } = pixels(size, 1.0);
-        let metrics = json!({ "width": width, "height": height, "deviceScaleFactor": 1, "mobile": false });
+        let metrics =
+            json!({ "width": width, "height": height, "deviceScaleFactor": 1, "mobile": false });
         drop(
             self.page
                 .pane()
@@ -352,7 +358,10 @@ impl HiddenPage for HiddenPane {
         self.page.close();
     }
 
-    fn on_frame_failed(&self, listener: Box<dyn Fn(FailedFrame<'_>) + Send + Sync>) -> Subscription {
+    fn on_frame_failed(
+        &self,
+        listener: Box<dyn Fn(FailedFrame<'_>) + Send + Sync>,
+    ) -> Subscription {
         self.page.keep_frames_from_driver();
         let pane = Arc::clone(self.page.pane());
         // All of it is in line before the page's first load.
@@ -365,7 +374,9 @@ impl HiddenPage for HiddenPane {
         let tree = pane.send(None, "Page.getFrameTree", json!({}));
         let watching = self.runtime.spawn(async move {
             let Ok(tree) = tree.await else { return };
-            let main_frame = tree["frameTree"]["frame"]["id"].as_str().unwrap_or_default();
+            let main_frame = tree["frameTree"]["frame"]["id"]
+                .as_str()
+                .unwrap_or_default();
             watch_frames(&*pane, events, main_frame, &*listener).await;
         });
         Subscription::new(AbortOnDrop(watching.abort_handle()))

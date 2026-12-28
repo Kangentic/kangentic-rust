@@ -23,7 +23,8 @@ impl Computer {
     /// can say that it is on here.
     #[must_use]
     pub fn knowledge_graph_on(&self, config: Option<&AppConfigKnowledgeGraph>) -> bool {
-        config.is_some_and(|config| config.enabled == Some(true)) && self.knowledge_graph_supported()
+        config.is_some_and(|config| config.enabled == Some(true))
+            && self.knowledge_graph_supported()
     }
 
     /// The sentence that says why it cannot run here.

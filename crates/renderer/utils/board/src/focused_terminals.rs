@@ -54,7 +54,10 @@ impl FocusedTerminals {
         for session_id in &refocused {
             let listeners = self.listeners.borrow().get(session_id).cloned();
             // The list as it is now: one that leaves during the walk is still called this time.
-            for (_, listener) in listeners.map(|listeners| listeners.all()).unwrap_or_default() {
+            for (_, listener) in listeners
+                .map(|listeners| listeners.all())
+                .unwrap_or_default()
+            {
                 listener();
             }
         }

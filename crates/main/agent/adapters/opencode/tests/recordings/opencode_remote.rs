@@ -35,7 +35,10 @@ fn reads_what_the_cli_lists() {
     }
     for case in load("opencode-inventories") {
         let catalog = parse_open_code_catalog(&case.argument::<String>(1));
-        case.assert_returns(&open_code_v2_inventory(&case.argument::<String>(0), &catalog));
+        case.assert_returns(&open_code_v2_inventory(
+            &case.argument::<String>(0),
+            &catalog,
+        ));
     }
     for case in load("opencode-safe-session-ids") {
         case.assert_returns(&is_open_code_session_id(&case.argument::<String>(0)));
@@ -89,7 +92,11 @@ fn reads_an_export() {
         let starts: Vec<u64> = case.argument(1);
         let parts = starts.into_iter().map(|start| {
             let part = open_code_export_from(&messages, start);
-            json!([part.messages.len(), part.first_position, part.total_position])
+            json!([
+                part.messages.len(),
+                part.first_position,
+                part.total_position
+            ])
         });
         case.assert_returns(&parts.collect::<Value>());
     }
@@ -119,7 +126,10 @@ fn talks_to_a_server() {
     }
     for case in load("opencode-v2-server-messages") {
         let now = Number::from(1_798_081_200_000_i64);
-        case.assert_returns(&map_open_code_v2_messages(&case.argument::<Vec<Value>>(0), now));
+        case.assert_returns(&map_open_code_v2_messages(
+            &case.argument::<Vec<Value>>(0),
+            now,
+        ));
     }
 }
 
@@ -222,7 +232,10 @@ fn no_server() -> ResolvedExecutionTarget {
 }
 
 fn sign_in(request: &kangentic_boards_shared::outside::HttpRequest) -> Option<&str> {
-    let header = request.headers.iter().find(|(name, _)| name == "Authorization");
+    let header = request
+        .headers
+        .iter()
+        .find(|(name, _)| name == "Authorization");
     header.map(|(_, value)| value.as_str())
 }
 
@@ -278,7 +291,11 @@ async fn tests_the_connection_to_an_open_code_1() {
 
     for (status, body, reason) in [
         (503, json!({}), "Server responded with HTTP 503"),
-        (200, json!({ "healthy": false }), "Server reported unhealthy"),
+        (
+            200,
+            json!({ "healthy": false }),
+            "Server reported unhealthy",
+        ),
         (200, json!({ "healthy": 0 }), "Server reported unhealthy"),
         (200, json!([]), "Server reported unhealthy"),
         (
@@ -290,7 +307,10 @@ async fn tests_the_connection_to_an_open_code_1() {
         (403, json!({}), refused),
     ] {
         http.answers(status, &body);
-        assert_eq!(probe_1(&http, &opencode()).await, unreachable_because(reason));
+        assert_eq!(
+            probe_1(&http, &opencode()).await,
+            unreachable_because(reason)
+        );
         assert_eq!(http.asked().len(), 1);
     }
 
@@ -309,7 +329,10 @@ async fn tests_the_connection_to_an_open_code_1() {
     // An OpenCode 2 knows only its own user, and answers other routes with its web page.
     for (status, body) in [(200, PAGE), (401, "{}")] {
         http.prints(status, body).answers(200, &info_2());
-        assert_eq!(probe_1(&http, &alice()).await, unreachable_because(mismatch));
+        assert_eq!(
+            probe_1(&http, &alice()).await,
+            unreachable_because(mismatch)
+        );
         let asked = http.asked();
         assert_eq!(asked[1].url, "http://10.0.0.5:4096/api/info");
         assert_eq!(sign_in(&asked[1]), Some(AS_OPENCODE));
@@ -342,8 +365,7 @@ async fn refuses_an_address_that_is_none() {
         auth: AgentExecutionServerAuth::None,
     };
     let bad = "Failed to parse URL from nowhere/global/health";
-    let signed =
-        "Request cannot be constructed from a URL that includes credentials: http://a:b@host/global/health";
+    let signed = "Request cannot be constructed from a URL that includes credentials: http://a:b@host/global/health";
     for (url, reason) in [
         (None, "No server URL configured"),
         (Some(""), "No server URL configured"),
@@ -383,7 +405,11 @@ async fn tests_the_connection_to_an_open_code_2() {
         (alice(), 404, "Server responded with HTTP 404"),
         (opencode(), 401, wrong),
         (nobody(), 401, "The server requires a password"),
-        (self::server(auth("", "")), 403, "The server requires a password"),
+        (
+            self::server(auth("", "")),
+            403,
+            "The server requires a password",
+        ),
     ] {
         http.answers(status, &json!({}));
         assert_eq!(probe_2(&http, &server).await, unreachable_because(reason));
@@ -403,7 +429,10 @@ async fn tests_the_connection_to_an_open_code_2() {
         (200, r#"{"version":"1.4.0"}"#),
     ] {
         http.prints(status, body).answers(200, &health_1());
-        assert_eq!(probe_2(&http, &alice()).await, unreachable_because(mismatch));
+        assert_eq!(
+            probe_2(&http, &alice()).await,
+            unreachable_because(mismatch)
+        );
         let asked = http.asked();
         assert_eq!(asked[1].url, "http://10.0.0.5:4096/global/health");
         assert_eq!(sign_in(&asked[1]), Some(AS_ALICE));
@@ -426,13 +455,15 @@ async fn tests_the_connection_to_an_open_code_2() {
 #[tokio::test]
 async fn reads_the_messages_of_an_open_code_1_server() {
     let http = FakeServer::default();
-    let message =
-        json!({ "info": { "id": "m1", "role": "user" }, "parts": [{ "type": "text", "text": "hi" }] });
+    let message = json!({ "info": { "id": "m1", "role": "user" }, "parts": [{ "type": "text", "text": "hi" }] });
     http.answers(200, &json!([message, null, { "info": {} }]));
     let messages = fetch_open_code_session_messages(&http, &target(None), "ses/a b").await;
     assert_eq!(entries(&messages), json!([message]));
     let asked = http.asked();
-    assert_eq!(asked[0].url, "http://10.0.0.5:4096/session/ses%2Fa%20b/message");
+    assert_eq!(
+        asked[0].url,
+        "http://10.0.0.5:4096/session/ses%2Fa%20b/message"
+    );
     assert_eq!(sign_in(&asked[0]), Some(AS_ALICE));
 
     http.answers(500, &json!([message]))
@@ -481,9 +512,15 @@ async fn makes_a_session_on_an_open_code_2_server() {
         .prints(200, PAGE)
         .is_down();
     for _ in 0..6 {
-        assert_eq!(create_open_code_v2_session(client, &target(None)).await, None);
+        assert_eq!(
+            create_open_code_v2_session(client, &target(None)).await,
+            None
+        );
     }
-    assert_eq!(create_open_code_v2_session(client, &no_server()).await, None);
+    assert_eq!(
+        create_open_code_v2_session(client, &no_server()).await,
+        None
+    );
     assert_eq!(http.asked().len(), 6);
 }
 
@@ -515,7 +552,10 @@ async fn reads_the_messages_of_an_open_code_2_server_page_by_page() {
     }
     let all = read(whole).await;
     assert!(all.complete);
-    assert_eq!(ids(&all.messages), ids(ascending["data"].as_array().unwrap()));
+    assert_eq!(
+        ids(&all.messages),
+        ids(ascending["data"].as_array().unwrap())
+    );
     let asked = http.asked();
     assert_eq!(asked.len(), 3);
     let base = "http://10.0.0.5:4096/api/session/ses%20x/message";
@@ -682,7 +722,10 @@ async fn asks_an_open_code_2_with_the_plugin_that_writes_a_catalog() {
     assert!(!catalog.starts_with(&home), "{catalog}");
     let installed = format!("{home}/.opencode/plugins/kangentic-activity/index.js");
     assert!(bench.disk.files().contains_key(&installed));
-    assert_eq!(discovery.models("/usr/bin/opencode", Some("v2.4.5")).await, None);
+    assert_eq!(
+        discovery.models("/usr/bin/opencode", Some("v2.4.5")).await,
+        None
+    );
 }
 
 #[tokio::test]
@@ -698,7 +741,9 @@ async fn asks_a_cli_whether_it_takes_a_model() {
     ] {
         let answer = help.and_then(printed);
         bench.programs.answers.lock().unwrap().push_back(answer);
-        let found = discovery.capabilities("/usr/bin/opencode", Some("1.18.31")).await;
+        let found = discovery
+            .capabilities("/usr/bin/opencode", Some("1.18.31"))
+            .await;
         let found = serde_json::to_value(found).unwrap();
         assert_eq!(
             found,
@@ -706,7 +751,9 @@ async fn asks_a_cli_whether_it_takes_a_model() {
         );
         assert_eq!(command_lines(&bench), ["/usr/bin/opencode --help"]);
     }
-    let found = discovery.capabilities("/usr/bin/opencode", Some("v2.2.5")).await;
+    let found = discovery
+        .capabilities("/usr/bin/opencode", Some("v2.2.5"))
+        .await;
     assert_eq!(
         serde_json::to_value(found).unwrap(),
         json!({ "supportsModelOverride": true, "effortLevels": [], "sessionEffortFollowsModel": true })
@@ -719,9 +766,10 @@ async fn asks_a_cli_whether_it_takes_a_model() {
 async fn asks_the_cli_of_a_distro_for_its_models() {
     let cli = r"\\wsl.localhost\Ubuntu\usr\bin\opencode";
     let bench = Bench::new(Platform::Windows, variables([]));
-    bench
-        .disk
-        .put("/app/plugins/opencode/kangentic-activity-v2.mjs", "// the plugin");
+    bench.disk.put(
+        "/app/plugins/opencode/kangentic-activity-v2.mjs",
+        "// the plugin",
+    );
     bench.programs.have_a_distro("");
     let discovery = OpenCodeDiscovery::new(bench.services.clone());
     let answers = [
@@ -744,7 +792,10 @@ async fn asks_the_cli_of_a_distro_for_its_models() {
         .zip(["models --verbose", "models --standalone", "--help"])
     {
         assert!(line.contains(" -d Ubuntu "), "{line}");
-        assert!(line.ends_with(&format!("/usr/bin/opencode {args}")), "{line}");
+        assert!(
+            line.ends_with(&format!("/usr/bin/opencode {args}")),
+            "{line}"
+        );
     }
     assert_eq!(asked.len(), 3);
 }
@@ -800,9 +851,15 @@ async fn keeps_the_models_of_a_cli() {
     send.send(Some(inventory(&["a/one"]))).unwrap();
     settle().await;
     assert_eq!(changes.load(Ordering::Relaxed), 1);
-    assert_eq!(cache.inventory_of(CLI).as_deref(), Some(&inventory(&["a/one"])));
+    assert_eq!(
+        cache.inventory_of(CLI).as_deref(),
+        Some(&inventory(&["a/one"]))
+    );
     assert_eq!(cache.inventory_of("/other/opencode"), None);
-    assert_eq!(cache.display_name("a/one").as_deref(), Some("Name of a/one"));
+    assert_eq!(
+        cache.display_name("a/one").as_deref(),
+        Some("Name of a/one")
+    );
     assert_eq!(cache.display_name("a/missing"), None);
 
     // A list that is here and fresh is not read again.
@@ -829,7 +886,10 @@ async fn keeps_the_models_of_a_cli() {
     cache.mark_stale();
     let kept = cache.inventory_for(CLI, true, || async { None });
     assert_eq!(kept.await.as_deref(), Some(&inventory(&["a/new"])));
-    assert_eq!(cache.inventory_of(CLI).as_deref(), Some(&inventory(&["a/new"])));
+    assert_eq!(
+        cache.inventory_of(CLI).as_deref(),
+        Some(&inventory(&["a/new"]))
+    );
     assert_eq!(changes.load(Ordering::Relaxed), 1);
 }
 
@@ -899,7 +959,10 @@ async fn asks_each_cli_of_a_distro_for_its_version_once() {
     assert_eq!(*runs.lock().unwrap(), 3);
     sessions.forget_versions();
     let ubuntu = in_distro("Ubuntu", "/opt/opencode");
-    assert_eq!(sessions.is_version_2_by(&ubuntu, || async { None }).await, None);
+    assert_eq!(
+        sessions.is_version_2_by(&ubuntu, || async { None }).await,
+        None
+    );
     let again = sessions.is_version_2_by(&ubuntu, || async { Some("2.0".to_owned()) });
     assert_eq!(again.await, Some(true));
 }
@@ -944,7 +1007,10 @@ async fn asks_the_cli_of_a_distro_for_its_sessions() {
         asked[2].ends_with(&format!("session export {SESSION} --standalone")),
         "{asked:?}"
     );
-    assert!(asked[2].contains("/home/dev/.opencode/bin/opencode"), "{asked:?}");
+    assert!(
+        asked[2].contains("/home/dev/.opencode/bin/opencode"),
+        "{asked:?}"
+    );
     // An id that could be an option is never an argument.
     assert!(sessions.export(&target, "--help", PROJECT).await.is_empty());
     assert!(command_lines(&bench).is_empty());

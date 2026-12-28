@@ -10,7 +10,9 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_automations::app::AutomationNotices;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
-use kangentic_ipc_handlers::notifications::app_badge::{AppBadge, AppBadgeParts, OfSession, OfTask};
+use kangentic_ipc_handlers::notifications::app_badge::{
+    AppBadge, AppBadgeParts, OfSession, OfTask,
+};
 use kangentic_ipc_handlers::notifications::app_badge_display::{TaskbarBadge, system_badge};
 use kangentic_ipc_handlers::notifications::badge_overlay_image::OverlayImages;
 use kangentic_ipc_handlers::notifications::design_agent_hold::DesignAgentHold;
@@ -105,7 +107,12 @@ pub struct DesktopSide {
 }
 
 impl DesktopSide {
-    pub fn new(desk: &Desk, shared: &Shared, live: Option<&LiveAgents>, workflows: &Rc<Workflows>) -> Self {
+    pub fn new(
+        desk: &Desk,
+        shared: &Shared,
+        live: Option<&LiveAgents>,
+        workflows: &Rc<Workflows>,
+    ) -> Self {
         let platform = Platform::current();
         let desktop = Rc::new(shared.desktop.clone());
         let config_dir = desk.databases.paths().config_dir().to_owned();
@@ -231,7 +238,9 @@ fn badge_display(desktop: &Desktop) -> Rc<dyn Fn(usize)> {
     }
     let link = desktop.link.clone();
     system_badge(move |count| {
-        link.tell(WindowCall::SetBadge(u32::try_from(count).unwrap_or(u32::MAX)));
+        link.tell(WindowCall::SetBadge(
+            u32::try_from(count).unwrap_or(u32::MAX),
+        ));
         true
     })
 }
@@ -279,7 +288,9 @@ impl NoticeApp for AppOfNotices {
     }
 
     fn project_name(&self, project_id: &str) -> Result<Option<String>, Failure> {
-        let project = self.projects.rows(|projects| projects.get_by_id(project_id))?;
+        let project = self
+            .projects
+            .rows(|projects| projects.get_by_id(project_id))?;
         Ok(project.map(|project| project.name))
     }
 

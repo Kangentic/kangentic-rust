@@ -29,7 +29,8 @@ impl FirstOutputTracker {
         if self.emitted.contains(session_id) {
             return false;
         }
-        let is_ready = is_first_output.map_or(!data.is_empty(), |is_first_output| is_first_output(data));
+        let is_ready =
+            is_first_output.map_or(!data.is_empty(), |is_first_output| is_first_output(data));
         is_ready && self.mark_emitted(session_id)
     }
 
@@ -89,7 +90,12 @@ impl FirstOutputWaits {
 
     /// Calls `on_ceiling` after `wait`, unless the first output comes before. Does nothing for a session that
     /// has shown output or is waited for already.
-    pub fn arm_ceiling(&self, session_id: &str, wait: Duration, on_ceiling: impl FnOnce() + 'static) {
+    pub fn arm_ceiling(
+        &self,
+        session_id: &str,
+        wait: Duration,
+        on_ceiling: impl FnOnce() + 'static,
+    ) {
         if self.has_emitted(session_id) || self.ceilings.borrow().contains_key(session_id) {
             return;
         }
@@ -100,7 +106,9 @@ impl FirstOutputWaits {
                 on_ceiling();
             }
         });
-        self.ceilings.borrow_mut().insert(session_id.to_owned(), timer);
+        self.ceilings
+            .borrow_mut()
+            .insert(session_id.to_owned(), timer);
     }
 
     pub fn disarm_ceiling(&self, session_id: &str) {
@@ -190,7 +198,9 @@ mod tests {
 
     #[test]
     fn it_is_waited_for_as_in_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-output-ceiling") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-output-ceiling")
+        {
             let (clock, timers) = ManualClock::with_timers();
             let waits = FirstOutputWaits::new(timers.clone());
             let log = StoryLog::default();
@@ -206,10 +216,14 @@ mod tests {
                     Step::Disarm(session_id) => waits.disarm_ceiling(&session_id),
                     Step::Advance(milliseconds) => clock.advance(&timers, milliseconds),
                     Step::Arm(session_id, wait) => {
-                        let (log, clock, armed_at) = (log.clone(), clock.clone(), clock.milliseconds());
+                        let (log, clock, armed_at) =
+                            (log.clone(), clock.clone(), clock.milliseconds());
                         let waited_for = session_id.clone();
                         waits.arm_ceiling(&session_id, Duration::from_millis(wait), move || {
-                            log.push(format!("{} {waited_for} of {armed_at}", clock.milliseconds()));
+                            log.push(format!(
+                                "{} {waited_for} of {armed_at}",
+                                clock.milliseconds()
+                            ));
                         });
                     }
                     Step::Consume(..) => unreachable!(),

@@ -91,7 +91,10 @@ impl Imports {
             (ExternalSource::Asana, kangentic_boards_asana::URL_PARSER),
             (ExternalSource::Jira, kangentic_boards_jira::URL_PARSER),
             (ExternalSource::Gitlab, kangentic_boards_gitlab::URL_PARSER),
-            (ExternalSource::Bitbucket, kangentic_boards_bitbucket::URL_PARSER),
+            (
+                ExternalSource::Bitbucket,
+                kangentic_boards_bitbucket::URL_PARSER,
+            ),
         ] {
             parsers.register(source, parser);
         }

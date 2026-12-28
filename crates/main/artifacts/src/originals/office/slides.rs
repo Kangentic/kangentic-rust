@@ -5,7 +5,9 @@ use kangentic_shared_types::Number;
 
 use super::parts::{Parts, PictureBudget, Relationships, part_text, required_part};
 use super::xml::{Attributes, XmlEvent, walk, xml_events};
-use super::{ListItem, OfficeBlock, OfficeFileError, Run, Unit, list_level, merged_runs, runs_text};
+use super::{
+    ListItem, OfficeBlock, OfficeFileError, Run, Unit, list_level, merged_runs, runs_text,
+};
 
 const MAX_SLIDES: usize = 500;
 const PRESENTATION: &str = "ppt/presentation.xml";
@@ -207,7 +209,10 @@ fn notes_of(parts: &Parts, links: &Relationships) -> Option<String> {
     let xml = part_text(parts, &relation.target)?;
     let blocks = Reader::default().read(&xml).blocks;
     let lines = blocks.iter().filter_map(|block| match block {
-        OfficeBlock::Paragraph { runs, list: Some(_) } => Some(runs_text(runs)),
+        OfficeBlock::Paragraph {
+            runs,
+            list: Some(_),
+        } => Some(runs_text(runs)),
         _ => None,
     });
     let notes = lines.collect::<Vec<_>>().join("\n");

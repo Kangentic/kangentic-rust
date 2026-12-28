@@ -45,7 +45,10 @@ fn only_logs_that_groks_files_cannot_be_changed() {
 #[test]
 fn only_logs_that_the_conversations_of_a_grok_project_cannot_move() {
     let computer = computer();
-    let project = format!("/home/dev/.grok/agent-host/projects/{}", cursor_project_slug(OLD));
+    let project = format!(
+        "/home/dev/.grok/agent-host/projects/{}",
+        cursor_project_slug(OLD)
+    );
     let conversation = format!("{project}/agent-transcripts/one/one.jsonl");
     computer.disk.put(&conversation, "said");
     computer.disk.fail("rename", &project, DENIED);

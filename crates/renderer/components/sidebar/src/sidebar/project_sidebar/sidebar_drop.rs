@@ -35,7 +35,9 @@ pub struct SidebarContainers {
 impl SidebarContainers {
     #[must_use]
     pub fn of(&self, project_id: &str) -> Option<&str> {
-        self.container_by_project_id.get(project_id).map(String::as_str)
+        self.container_by_project_id
+            .get(project_id)
+            .map(String::as_str)
     }
 }
 
@@ -53,7 +55,9 @@ where
                 .container_by_project_id
                 .insert(project_id.clone(), key.to_owned());
         }
-        containers.ids_by_container.insert(key.to_owned(), project_ids);
+        containers
+            .ids_by_container
+            .insert(key.to_owned(), project_ids);
     };
     for group in &grouping.sorted_groups {
         let projects = grouping.grouped_projects.get(&group.id);
@@ -248,7 +252,8 @@ where
             place(first)?
         } else {
             // An empty group: after every project of the groups above it.
-            let container_place = |container: &str| containers.ids_by_container.get_index_of(container);
+            let container_place =
+                |container: &str| containers.ids_by_container.get_index_of(container);
             let target_place = container_place(&target.container)?;
             let is_above = |project_id: &&String| {
                 let place = containers.of(project_id).and_then(container_place);

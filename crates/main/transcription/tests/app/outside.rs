@@ -78,7 +78,10 @@ impl ModelDisk for FakeDisk {
         if self.refuses_delete.load(Ordering::SeqCst) {
             return Err(io::ErrorKind::ResourceBusy.into());
         }
-        self.files.lock().unwrap().retain(|file| !file.starts_with(path));
+        self.files
+            .lock()
+            .unwrap()
+            .retain(|file| !file.starts_with(path));
         let name = path.file_name().unwrap().to_str().unwrap();
         self.deleted.lock().unwrap().push(name.to_owned());
         Ok(())
@@ -132,13 +135,17 @@ impl FakeHost {
 
     pub fn requests_for(&self, id: &str) -> usize {
         let requests = self.requests.lock().unwrap();
-        requests.iter().filter(|requested| **requested == id).count()
+        requests
+            .iter()
+            .filter(|requested| **requested == id)
+            .count()
     }
 }
 
 impl DownloadHttp for FakeHost {
     fn get(&self, url: &str) -> BoxFuture<Result<HttpAnswer, NodeError>> {
-        let has_file = |model: &&ModelDef| model.files.list.iter().any(|file| model.url(file) == url);
+        let has_file =
+            |model: &&ModelDef| model.files.list.iter().any(|file| model.url(file) == url);
         let id = MODELS.iter().find(has_file).unwrap().id;
         self.requests.lock().unwrap().push(id);
         let failing = self.failing.lock().unwrap().clone();

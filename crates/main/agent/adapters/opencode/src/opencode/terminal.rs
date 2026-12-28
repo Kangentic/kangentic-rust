@@ -120,7 +120,8 @@ pub fn clean_open_code_transcript(raw_text: &str, handoff: &dyn HandoffText) -> 
     }
     static INLINE: LazyLock<Vec<JsRegex>> = LazyLock::new(|| compiled(&INLINE_CHROME));
     static NOISE: LazyLock<Vec<JsRegex>> = LazyLock::new(|| compiled(&NOISE_LINES));
-    static BORDER: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"[┃│]|[─━═▀▄┄┅╌╍╹╺╻]{4,}", ""));
+    static BORDER: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"[┃│]|[─━═▀▄┄┅╌╍╹╺╻]{4,}", ""));
     static SPACES: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s{2,}", ""));
     static RULE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^[-_=•·●⬝■□◇◆⬖⬗▣▢▪▫]+$", ""));
 

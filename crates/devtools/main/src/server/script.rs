@@ -29,7 +29,11 @@ impl Inspector {
     /// at the first that fails unless told not to.
     pub(super) async fn script(&self, window: &MainWindow, body: &Value) -> Answer {
         let Some(steps) = body.get("steps").and_then(Value::as_array) else {
-            return Err(Reply::error(400, "missing-steps", "`steps` array is required."));
+            return Err(Reply::error(
+                400,
+                "missing-steps",
+                "`steps` array is required.",
+            ));
         };
         let mut trace = Vec::new();
         for (index, step) in steps.iter().enumerate() {
@@ -149,7 +153,9 @@ impl Inspector {
                 let shot = capture_own_window(window, || page.screenshot(false, options)).await;
                 let image = shot.map_err(Unexpected::from)?.map(|shot| shot.image);
                 let Some(ScreenshotImage::File {
-                    file_path, file_uri, ..
+                    file_path,
+                    file_uri,
+                    ..
                 }) = image
                 else {
                     return nothing;

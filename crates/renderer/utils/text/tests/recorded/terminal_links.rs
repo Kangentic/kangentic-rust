@@ -13,18 +13,24 @@ use kangentic_ui_utils_board::open::FailureFields;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::link_open::plan_link_actions;
 use kangentic_ui_utils_text::page::Timers;
-use kangentic_ui_utils_text::terminal_file_place::{HostFiles, TerminalFilePlace, terminal_file_place};
+use kangentic_ui_utils_text::terminal_file_place::{
+    HostFiles, TerminalFilePlace, terminal_file_place,
+};
 use kangentic_ui_utils_text::terminal_link_handler::TerminalLinkHandler;
 use kangentic_ui_utils_text::terminal_links::buffer_line_text::{
-    CellPoint, CellRange, TerminalBuffer, TerminalCell, TerminalLine, cell_range_of, read_logical_line,
-    read_range_text,
+    CellPoint, CellRange, TerminalBuffer, TerminalCell, TerminalLine, cell_range_of,
+    read_logical_line, read_range_text,
 };
 use kangentic_ui_utils_text::terminal_links::link_gesture::{
     LinkPress, TerminalLinkGesture, held_press_after_report, is_button_report,
 };
-use kangentic_ui_utils_text::terminal_links::link_path_cache::{LinkPathCache, LookupFailed, PathAnswers};
+use kangentic_ui_utils_text::terminal_links::link_path_cache::{
+    LinkPathCache, LookupFailed, PathAnswers,
+};
 use kangentic_ui_utils_text::terminal_links::link_providers::TerminalLink;
-use kangentic_ui_utils_text::terminal_links::link_targets::{TerminalLinkBrowser, TerminalLinkTargets};
+use kangentic_ui_utils_text::terminal_links::link_targets::{
+    TerminalLinkBrowser, TerminalLinkTargets,
+};
 use kangentic_ui_utils_text::terminal_links::link_tip::{
     CellGrid, LinkHover, LinkTip, LinkTipView, ShownLinkTip, TerminalLinkKind, TerminalLinkTip,
     link_row_anchor, link_tip_content, osc8_destination,
@@ -87,7 +93,15 @@ impl TerminalBuffer for Screen {
 
 #[test]
 fn reads_a_row_with_the_rows_that_continue_it() {
-    let spans = [(0, 1), (0, 0), (2, 9), (19, 60), (59, 61), (70, 90), (300, 400)];
+    let spans = [
+        (0, 1),
+        (0, 0),
+        (2, 9),
+        (19, 60),
+        (59, 61),
+        (70, 90),
+        (300, 400),
+    ];
     for case in cases("read-logical-line") {
         let line = read_logical_line(&case.argument::<Screen>(0), case.argument(1));
         let cells = line
@@ -101,7 +115,10 @@ fn reads_a_row_with_the_rows_that_continue_it() {
         }));
     }
     for case in cases("read-range-text") {
-        case.assert_returns(&read_range_text(&case.argument::<Screen>(0), &case.argument(1)));
+        case.assert_returns(&read_range_text(
+            &case.argument::<Screen>(0),
+            &case.argument(1),
+        ));
     }
 }
 
@@ -183,7 +200,8 @@ fn targets(log: &Log, click_opens: LinkClickTarget, has_browser: bool) -> Rc<Ter
     let (browser_log, log) = (log.clone(), log.clone());
     Rc::new(TerminalLinkTargets {
         get_browser: Box::new(move || {
-            has_browser.then(|| Rc::new(LoggedBrowser(browser_log.clone())) as Rc<dyn TerminalLinkBrowser>)
+            has_browser
+                .then(|| Rc::new(LoggedBrowser(browser_log.clone())) as Rc<dyn TerminalLinkBrowser>)
         }),
         open_external: Box::new(move |url| log.add(format!("default {url}"))),
         read_click_target: Box::new(move || click_opens),
@@ -197,8 +215,10 @@ fn claims_a_click_on_a_link() {
         let timers = FakeTimers::new();
         let log = Log::default();
         let with_predicate: bool = case.argument(0);
-        let predicate = with_predicate.then(|| link_opens_on(targets(&log, LinkClickTarget::Default, false)));
-        let gesture = TerminalLinkGesture::new(Rc::clone(&timers) as Rc<dyn Timers>, false, predicate);
+        let predicate =
+            with_predicate.then(|| link_opens_on(targets(&log, LinkClickTarget::Default, false)));
+        let gesture =
+            TerminalLinkGesture::new(Rc::clone(&timers) as Rc<dyn Timers>, false, predicate);
         let released = log.clone();
         gesture.on_claim_released(move || released.add("claim released"));
         gesture.set_tip(Rc::new(LoggedTip(log.clone())));
@@ -206,7 +226,8 @@ fn claims_a_click_on_a_link() {
         let run = |step: &Value| {
             match step_name(step) {
                 "hover" => {
-                    let kind: Option<TerminalLinkKind> = serde_json::from_value(step[1].clone()).unwrap();
+                    let kind: Option<TerminalLinkKind> =
+                        serde_json::from_value(step[1].clone()).unwrap();
                     gesture.note_link_hover(kind.map(hover_of));
                 }
                 "leave" => gesture.note_link_leave(),
@@ -254,12 +275,17 @@ fn remembers_which_paths_exist() {
                     paths,
                     answer: Rc::clone(&answer),
                 });
-                poll_fn(move |_| answer.borrow().clone().map_or(Poll::Pending, Poll::Ready)).boxed_local()
+                poll_fn(move |_| answer.borrow().clone().map_or(Poll::Pending, Poll::Ready))
+                    .boxed_local()
             }
         };
         let clock = Rc::clone(&now);
         let spawn = Rc::new(FakeSpawn::default());
-        let cache = LinkPathCache::new(ask_main, move || clock.get(), Rc::clone(&spawn) as Rc<dyn Spawn>);
+        let cache = LinkPathCache::new(
+            ask_main,
+            move || clock.get(),
+            Rc::clone(&spawn) as Rc<dyn Spawn>,
+        );
         type Waiting = Pin<Box<dyn Future<Output = Result<(), LookupFailed>>>>;
         let mut waiting: Vec<(usize, Waiting)> = Vec::new();
         let mut resolves = 0;
@@ -274,10 +300,14 @@ fn remembers_which_paths_exist() {
                     resolves += 1;
                 }
                 "answer" => {
-                    let answer: Option<Vec<bool>> = serde_json::from_value(step[2].clone()).unwrap();
+                    let answer: Option<Vec<bool>> =
+                        serde_json::from_value(step[2].clone()).unwrap();
                     let asks = asks.borrow();
-                    if let Some(ask) = asks.get(usize::try_from(step[1].as_u64().unwrap()).unwrap()) {
-                        ask.answer.borrow_mut().get_or_insert(answer.ok_or(LookupFailed));
+                    if let Some(ask) = asks.get(usize::try_from(step[1].as_u64().unwrap()).unwrap())
+                    {
+                        ask.answer
+                            .borrow_mut()
+                            .get_or_insert(answer.ok_or(LookupFailed));
                     }
                 }
                 "wait" => now.set(now.get() + step[1].as_f64().unwrap()),
@@ -386,7 +416,8 @@ fn shows_a_tip_for_a_link() {
             let described = Rc::clone(&described);
             move |hover: &LinkHover| {
                 described.set(described.get() + 1);
-                let actions = plan_link_actions(LinkClickTarget::Default, available, false).actions();
+                let actions =
+                    plan_link_actions(LinkClickTarget::Default, available, false).actions();
                 link_tip_content(hover.kind, &actions, hover.osc8_uri.as_deref(), false)
             }
         };
@@ -398,7 +429,11 @@ fn shows_a_tip_for_a_link() {
         );
         let closed_other = Rc::new(Cell::new(0));
         let other: CloseTip = {
-            let (closed, slot, timers) = (Rc::clone(&closed_other), Rc::clone(&slot), Rc::clone(&timers));
+            let (closed, slot, timers) = (
+                Rc::clone(&closed_other),
+                Rc::clone(&slot),
+                Rc::clone(&timers),
+            );
             close_tip(move |close| {
                 closed.set(closed.get() + 1);
                 slot.release(close, true, timers.now());
@@ -408,7 +443,9 @@ fn shows_a_tip_for_a_link() {
             described.set(0);
             closed_other.set(0);
             match step_name(step) {
-                "show" => tip.show(hovers[usize::try_from(step[1].as_u64().unwrap()).unwrap()].clone()),
+                "show" => {
+                    tip.show(hovers[usize::try_from(step[1].as_u64().unwrap()).unwrap()].clone())
+                }
                 "leave" => tip.leave(),
                 "press" | "wheel" => tip.close_cold(),
                 // Escape outside text composition, and a scroll of something around the terminal.
@@ -434,7 +471,9 @@ fn shows_a_tip_for_a_link() {
 fn places_and_words_a_tip() {
     for case in cases("link-row-anchor") {
         let anchor = link_row_anchor(&case.argument(0), &case.argument(1), case.argument(2));
-        case.assert_returns(&anchor.map(|anchor| [anchor.left, anchor.top, anchor.bottom, anchor.width]));
+        case.assert_returns(
+            &anchor.map(|anchor| [anchor.left, anchor.top, anchor.bottom, anchor.width]),
+        );
     }
     for case in cases("osc8-destination") {
         case.assert_returns(&osc8_destination(
@@ -453,9 +492,11 @@ struct FakeMain {
 
 impl SessionLinkPaths for FakeMain {
     fn resolve_link_paths(&self, session_id: &str, paths: Vec<String>) -> PathAnswers {
-        self.log.add(format!("ask {session_id} {}", paths.join(" ")));
+        self.log
+            .add(format!("ask {session_id} {}", paths.join(" ")));
         let answers = self.existing.as_ref().ok_or(LookupFailed);
-        let answers = answers.map(|existing| paths.iter().map(|path| existing.contains(path)).collect());
+        let answers =
+            answers.map(|existing| paths.iter().map(|path| existing.contains(path)).collect());
         ready(answers).boxed_local()
     }
 
@@ -474,8 +515,12 @@ struct LoggedHovers(Log);
 
 impl LinkTip for LoggedHovers {
     fn show(&self, hover: LinkHover) {
-        #[expect(clippy::cast_possible_truncation, reason = "the recorder's places are whole")]
-        let mut said = json!({ "clientY": hover.client_y as i64, "range": hover.range, "kind": hover.kind });
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the recorder's places are whole"
+        )]
+        let mut said =
+            json!({ "clientY": hover.client_y as i64, "range": hover.range, "kind": hover.kind });
         if let Some(uri) = hover.osc8_uri {
             said["osc8Uri"] = uri.into();
         }
@@ -528,7 +573,8 @@ fn puts_the_links_of_a_terminal_together() {
             spawn: Rc::new(FakeSpawn::default()),
             toasts: Rc::clone(&toasts) as Rc<_>,
         };
-        let links = register_terminal_links(parts, session.as_deref().map(|session| (session, main)));
+        let links =
+            register_terminal_links(parts, session.as_deref().map(|session| (session, main)));
 
         let clicks = [PLAIN, CONTROL, SHIFT];
         let shown = |found: &[TerminalLink]| -> Vec<Value> {
@@ -542,9 +588,13 @@ fn puts_the_links_of_a_terminal_together() {
             let found = links.urls.links(row);
             for link in &found {
                 links.urls.hover(link, f64::from(row));
-                clicks.iter().for_each(|click| links.urls.activate(link, click));
+                clicks
+                    .iter()
+                    .for_each(|click| links.urls.activate(link, click));
             }
-            rows.push(json!({ "row": row, "provider": 0, "links": shown(&found), "log": log.take() }));
+            rows.push(
+                json!({ "row": row, "provider": 0, "links": shown(&found), "log": log.take() }),
+            );
             let Some(paths) = &links.paths else {
                 continue;
             };
@@ -573,7 +623,9 @@ fn puts_the_links_of_a_terminal_together() {
         };
         handler.hover(7.0, "https://example.com/x", range);
         handler.leave();
-        case.assert_returns(&json!({ "rows": rows, "handler": log.take(), "toasts": *toasts.0.borrow() }));
+        case.assert_returns(
+            &json!({ "rows": rows, "handler": log.take(), "toasts": *toasts.0.borrow() }),
+        );
     }
 }
 
@@ -648,7 +700,8 @@ fn finds_a_file_for_a_terminal() {
         };
         let toasts = KeptToasts::default();
         let platform: String = case.argument(0);
-        let (session, shell): (Option<String>, Option<String>) = (case.argument(2), case.argument(4));
+        let (session, shell): (Option<String>, Option<String>) =
+            (case.argument(2), case.argument(4));
         let file_path: String = case.argument(3);
         let place = terminal_file_place(
             (&host, &toasts, failure_fields),

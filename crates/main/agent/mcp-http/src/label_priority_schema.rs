@@ -1,6 +1,8 @@
 //! `label-priority-schema.ts`: the arguments for labels and a priority, which several tools take.
 
-use kangentic_mcp_server::schema::{NumberSchema, Pattern, Schema, SchemaExt, number, object, string, union};
+use kangentic_mcp_server::schema::{
+    NumberSchema, Pattern, Schema, SchemaExt, number, object, string, union,
+};
 use kangentic_shared_content::board::label_palette::describe_label_palette;
 
 /// `HEX_LABEL_COLOR`

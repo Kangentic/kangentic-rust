@@ -210,9 +210,9 @@ const VALUE_CELL_CLASS: &str = "py-1 pr-3 last:pr-0 text-right text-fg-secondary
 pub fn ByToolTable(rows: Vec<PerToolStat>) -> Element {
     let mut requested_sort = use_signal(|| DEFAULT_SORT);
     let any_interrupted = rows.iter().any(|row| row.interrupted_count.get() > 0.0);
-    let waited_calls = rows
-        .iter()
-        .fold(0.0, |sum, row| sum + row.waited_count.map_or(0.0, Number::get));
+    let waited_calls = rows.iter().fold(0.0, |sum, row| {
+        sum + row.waited_count.map_or(0.0, Number::get)
+    });
     let requested = requested_sort();
     let sort = if requested.key.is_shown(&rows) {
         requested

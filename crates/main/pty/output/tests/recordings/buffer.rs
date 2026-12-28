@@ -8,7 +8,9 @@ use kangentic_pty_output::buffer::backpressure::{
 use kangentic_pty_output::buffer::mode_reset::{
     TerminalCursor, TerminalModeReset, build_terminal_mode_reset,
 };
-use kangentic_pty_output::buffer::output_peek::{PEEK_LINE_COUNT, collect_peek_lines, extract_peek_lines};
+use kangentic_pty_output::buffer::output_peek::{
+    PEEK_LINE_COUNT, collect_peek_lines, extract_peek_lines,
+};
 use kangentic_pty_output::buffer::spawn_handoff::{
     find_spawn_handoff_clear, has_printable_output, spawn_clear_shape_of, strip_ansi_sequences,
     strip_designation_escapes,
@@ -26,7 +28,10 @@ struct Programs {
 
 impl Programs {
     fn act(&mut self, action: &str, session_id: &str) -> bool {
-        let behavior = self.behavior.get(session_id).map_or("works", String::as_str);
+        let behavior = self
+            .behavior
+            .get(session_id)
+            .map_or("works", String::as_str);
         if behavior != "gone" {
             self.calls.push(format!("{action} {session_id}"));
         }
@@ -46,13 +51,16 @@ impl PauseResume for Programs {
 
 fn limits(options: &Value) -> BackpressureLimits {
     let usual = BackpressureLimits::default();
-    let amount = |name: &str, usual: usize| options[name].as_u64().map_or(usual, |value| value as usize);
+    let amount =
+        |name: &str, usual: usize| options[name].as_u64().map_or(usual, |value| value as usize);
     BackpressureLimits {
         high_water: amount("highWater", usual.high_water),
         low_water: amount("lowWater", usual.low_water),
         pending_high_water: amount("pendingHighWater", usual.pending_high_water),
         pending_low_water: amount("pendingLowWater", usual.pending_low_water),
-        stale_pause_ms: options["stalePauseMs"].as_i64().unwrap_or(usual.stale_pause_ms),
+        stale_pause_ms: options["stalePauseMs"]
+            .as_i64()
+            .unwrap_or(usual.stale_pause_ms),
         released_high_water: amount("releasedHighWater", usual.released_high_water),
     }
 }
@@ -60,13 +68,15 @@ fn limits(options: &Value) -> BackpressureLimits {
 #[test]
 fn holds_a_program_up_as_the_original_does() {
     each_case("backpressure", |case| {
-        let mut controller = BackpressureController::new(Programs::default(), limits(&case.argument(0)));
+        let mut controller =
+            BackpressureController::new(Programs::default(), limits(&case.argument(0)));
         let mut now = 1_000;
         let events: Vec<Vec<Value>> = case.argument(1);
         let steps: Vec<Value> = events
             .iter()
             .map(|event| {
-                let text = |index: usize| event.get(index).and_then(Value::as_str).unwrap_or_default();
+                let text =
+                    |index: usize| event.get(index).and_then(Value::as_str).unwrap_or_default();
                 let amount = event.get(2).and_then(Value::as_u64).unwrap_or_default() as usize;
                 let session_id = text(1);
                 let mut released = Vec::new();
@@ -87,8 +97,8 @@ fn holds_a_program_up_as_the_original_does() {
                     "reset" => controller.reset(),
                     other => panic!("an event the test does not know: {other}"),
                 }
-                let sessions =
-                    ["a", "b", "c"].map(|id| json!([controller.is_paused(id), controller.in_flight(id)]));
+                let sessions = ["a", "b", "c"]
+                    .map(|id| json!([controller.is_paused(id), controller.in_flight(id)]));
                 let released: Vec<Value> = released
                     .iter()
                     .map(|release| {
@@ -144,7 +154,12 @@ fn reads_only_the_rows_the_original_reads() {
             read.borrow_mut().push(row);
             lines.get(row)
         };
-        let collected = collect_peek_lines(read_line, case.argument(1), case.argument(2), case.argument(3));
+        let collected = collect_peek_lines(
+            read_line,
+            case.argument(1),
+            case.argument(2),
+            case.argument(3),
+        );
         case.assert_returns(&json!({ "read": *read.borrow(), "collected": collected }));
     });
 }
@@ -170,7 +185,8 @@ fn finds_where_the_shell_hands_over() {
     each_case("spawn-handoff", |case| {
         let text: String = case.argument(0);
         let units = |byte: usize| text[..byte].encode_utf16().count();
-        let place = |clear: Option<Range<usize>>| clear.map(|clear| [units(clear.start), units(clear.end)]);
+        let place =
+            |clear: Option<Range<usize>>| clear.map(|clear| [units(clear.start), units(clear.end)]);
         case.assert_returns(&json!({
             "stripped": strip_ansi_sequences(&text),
             "printable": has_printable_output(&text),

@@ -7,7 +7,9 @@ use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::ipc::{
     BACKLOG_CHANGED_BY_AGENT, BACKLOG_LABEL_COLORS_CHANGED, SWIMLANE_UPDATED_BY_AGENT,
 };
-use kangentic_shared_types::{BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, Swimlane};
+use kangentic_shared_types::{
+    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, Swimlane,
+};
 
 use super::{ContextError, ProjectContext};
 
@@ -27,7 +29,10 @@ impl Columns for ProjectContext {
     /// project nobody looks at.
     fn updated(&self, column: &Swimlane, previous: Option<&Swimlane>) -> Option<String> {
         self.column_changed(column);
-        let not_saved = self.app.files.write_board(&self.project_id, &self.project_path);
+        let not_saved = self
+            .app
+            .files
+            .write_board(&self.project_id, &self.project_path);
         // With a limit gone, agents of any project may start.
         self.app.sessions.drain_queue();
         if let Some(previous) = previous.filter(|_| self.is_open()) {

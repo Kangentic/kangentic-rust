@@ -2,8 +2,9 @@
 
 use kangentic_shared_types::{
     PlanApproval, Workflow, WorkflowAgentStatus, WorkflowCanvasPosition, WorkflowDeleteOptions,
-    WorkflowDeleteReport, WorkflowDetail, WorkflowJoinCandidate, WorkflowListEntry, WorkflowPauseReport,
-    WorkflowResumeReport, WorkflowStartReport, WorkflowSummary, WorkflowSupersession, WorkflowTaskInput,
+    WorkflowDeleteReport, WorkflowDetail, WorkflowJoinCandidate, WorkflowListEntry,
+    WorkflowPauseReport, WorkflowResumeReport, WorkflowStartReport, WorkflowSummary,
+    WorkflowSupersession, WorkflowTaskInput,
 };
 use kangentic_ui_stores::window::Answer;
 use kangentic_ui_stores::workflows::{
@@ -42,16 +43,23 @@ fn act_on_workflows(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave
         "workflows.loadAllWorkflows" => later(workflows.load_all_workflows()),
         "workflows.loadHomeSummaries" => later(workflows.load_home_summaries(given.at(0))),
         "workflows.loadDetail" => later(workflows.load_detail()),
-        "workflows.selectWorkflow" => {
-            nothing(workflows.select_workflow(given.maybe_text(0), given.maybe_text(1), given.maybe_text(2)))
+        "workflows.selectWorkflow" => nothing(workflows.select_workflow(
+            given.maybe_text(0),
+            given.maybe_text(1),
+            given.maybe_text(2),
+        )),
+        "workflows.selectTask" => {
+            nothing(workflows.set(|state| state.select_task(given.maybe_text(0))))
         }
-        "workflows.selectTask" => nothing(workflows.set(|state| state.select_task(given.maybe_text(0)))),
         "workflows.summaryOf" => {
             let state = workflows.get();
-            now(summary_of(&state.entries, given.maybe_text(0)).map(|summary| &summary.workflow.title))
+            now(summary_of(&state.entries, given.maybe_text(0))
+                .map(|summary| &summary.workflow.title))
         }
         "workflows.handleChanged" => nothing(workflows.handle_changed(&given.at(0))),
-        "workflows.showLinks" => later(workflows.show_links(given.text(0), given.text(1), given.text(2))),
+        "workflows.showLinks" => {
+            later(workflows.show_links(given.text(0), given.text(1), given.text(2)))
+        }
         "workflows.previewLinks" => {
             later(workflows.preview_links(given.text(0), given.text(1), given.text(2)))
         }
@@ -82,7 +90,11 @@ fn act_on_workflows(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave
     })
 }
 
-fn change_open_workflow(Stage { workflows, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+fn change_open_workflow(
+    Stage { workflows, .. }: &Stage,
+    name: &str,
+    given: &Arguments,
+) -> Option<Gave> {
     let key = given.maybe_text(0).unwrap_or_default();
     Some(match name {
         "workflows.createWorkflow" => later(workflows.create_workflow(key, given.maybe_text(1))),
@@ -100,7 +112,9 @@ fn change_open_workflow(Stage { workflows, .. }: &Stage, name: &str, given: &Arg
         "workflows.setLink" => later(workflows.set_link(key, given.text(1), given.flag(2))),
         "workflows.setRoute" => later(workflows.set_route(key, &given.at::<Vec<_>>(1))),
         "workflows.setWait" => later(workflows.set_wait(key, &given.at::<Vec<_>>(1))),
-        "workflows.setTaskPlanApproval" => later(workflows.set_task_plan_approval(key, given.at(1))),
+        "workflows.setTaskPlanApproval" => {
+            later(workflows.set_task_plan_approval(key, given.at(1)))
+        }
         "workflows.setPositions" => {
             let positions: Option<Vec<WorkflowCanvasPosition>> = given.at(0);
             later(workflows.set_positions(positions.as_deref()))
@@ -109,7 +123,11 @@ fn change_open_workflow(Stage { workflows, .. }: &Stage, name: &str, given: &Arg
     })
 }
 
-fn change_any_workflow(Stage { workflows, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+fn change_any_workflow(
+    Stage { workflows, .. }: &Stage,
+    name: &str,
+    given: &Arguments,
+) -> Option<Gave> {
     let text = |index| given.maybe_text(index).unwrap_or_default();
     let (project, id, key) = (text(0), text(1), text(2));
     Some(match name {
@@ -122,21 +140,33 @@ fn change_any_workflow(Stage { workflows, .. }: &Stage, name: &str, given: &Argu
             };
             later(workflows.add_card_blocker_in(project, id, key, &card))
         }
-        "workflows.setLinkIn" => later(workflows.set_link_in(project, id, key, text(3), given.flag(4))),
-        "workflows.setRouteIn" => later(workflows.set_route_in(project, id, key, &given.at::<Vec<_>>(3))),
-        "workflows.setWaitIn" => later(workflows.set_wait_in(project, id, key, &given.at::<Vec<_>>(3))),
+        "workflows.setLinkIn" => {
+            later(workflows.set_link_in(project, id, key, text(3), given.flag(4)))
+        }
+        "workflows.setRouteIn" => {
+            later(workflows.set_route_in(project, id, key, &given.at::<Vec<_>>(3)))
+        }
+        "workflows.setWaitIn" => {
+            later(workflows.set_wait_in(project, id, key, &given.at::<Vec<_>>(3)))
+        }
         "workflows.setTaskPlanApprovalIn" => {
             later(workflows.set_task_plan_approval_in(project, id, key, given.at(3)))
         }
         "workflows.removeTaskIn" => later(workflows.remove_task_in(project, id, key)),
-        "workflows.setPositionsIn" => {
-            later(workflows.set_positions_in(project, id, &given.at::<Vec<WorkflowCanvasPosition>>(2)))
-        }
+        "workflows.setPositionsIn" => later(workflows.set_positions_in(
+            project,
+            id,
+            &given.at::<Vec<WorkflowCanvasPosition>>(2),
+        )),
         _ => return None,
     })
 }
 
-fn act_on_page(Stage { workflows_page, .. }: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
+fn act_on_page(
+    Stage { workflows_page, .. }: &Stage,
+    name: &str,
+    given: &Arguments,
+) -> Option<Gave> {
     Some(match name {
         "workflowsPage.open" => nothing(workflows_page.open()),
         "workflowsPage.close" => nothing(workflows_page.close()),
@@ -153,7 +183,11 @@ fn act_on_page(Stage { workflows_page, .. }: &Stage, name: &str, given: &Argumen
 }
 
 pub fn workflow_rows(now: &WorkflowsState, before: &WorkflowsState, field: &str) -> Option<Value> {
-    (field == "entries").then(|| rows_since(&now.entries, &before.entries, |entry| &entry.home_project_id))
+    (field == "entries").then(|| {
+        rows_since(&now.entries, &before.entries, |entry| {
+            &entry.home_project_id
+        })
+    })
 }
 
 recorded! {
@@ -179,10 +213,18 @@ impl WorkflowWindow for FakeWindow {
     }
 
     fn create_workflow(&self, project_id: &str, source_task_id: Option<&str>) -> Answer<Workflow> {
-        self.call_with_null("workflows.create", vec![json!(project_id), json!(source_task_id)])
+        self.call_with_null(
+            "workflows.create",
+            vec![json!(project_id), json!(source_task_id)],
+        )
     }
 
-    fn rename_workflow(&self, project_id: &str, workflow_id: &str, title: &str) -> Answer<Workflow> {
+    fn rename_workflow(
+        &self,
+        project_id: &str,
+        workflow_id: &str,
+        title: &str,
+    ) -> Answer<Workflow> {
         self.call(
             "workflows.rename",
             vec![json!(project_id), json!(workflow_id), json!(title)],
@@ -214,11 +256,17 @@ impl WorkflowWindow for FakeWindow {
     }
 
     fn pause_workflow(&self, project_id: &str, workflow_id: &str) -> Answer<WorkflowPauseReport> {
-        self.call("workflows.pause", vec![json!(project_id), json!(workflow_id)])
+        self.call(
+            "workflows.pause",
+            vec![json!(project_id), json!(workflow_id)],
+        )
     }
 
     fn resume_workflow(&self, project_id: &str, workflow_id: &str) -> Answer<WorkflowResumeReport> {
-        self.call("workflows.resume", vec![json!(project_id), json!(workflow_id)])
+        self.call(
+            "workflows.resume",
+            vec![json!(project_id), json!(workflow_id)],
+        )
     }
 
     fn add_workflow_task(
@@ -242,7 +290,12 @@ impl WorkflowWindow for FakeWindow {
     ) -> Answer<()> {
         self.call(
             "workflows.updateTask",
-            vec![json!(project_id), json!(workflow_id), json!(key), json!(edit)],
+            vec![
+                json!(project_id),
+                json!(workflow_id),
+                json!(key),
+                json!(edit),
+            ],
         )
     }
 
@@ -273,7 +326,11 @@ impl WorkflowWindow for FakeWindow {
     ) -> Answer<Vec<WorkflowJoinCandidate>> {
         self.call(
             "workflows.listJoinCandidates",
-            vec![json!(project_id), json!(workflow_id), json!(board_project_id)],
+            vec![
+                json!(project_id),
+                json!(workflow_id),
+                json!(board_project_id),
+            ],
         )
     }
 
@@ -291,7 +348,10 @@ impl WorkflowWindow for FakeWindow {
             card.project_id,
             card.task_id
         ]);
-        self.call("workflows.addCardBlocker", given.as_array().unwrap().clone())
+        self.call(
+            "workflows.addCardBlocker",
+            given.as_array().unwrap().clone(),
+        )
     }
 
     fn set_workflow_route(
@@ -324,7 +384,10 @@ impl WorkflowWindow for FakeWindow {
         plan_approval: Option<PlanApproval>,
     ) -> Answer<()> {
         let given = json!([project_id, workflow_id, key, plan_approval]);
-        self.call_with_null("workflows.setTaskPlanApproval", given.as_array().unwrap().clone())
+        self.call_with_null(
+            "workflows.setTaskPlanApproval",
+            given.as_array().unwrap().clone(),
+        )
     }
 
     fn set_workflow_positions(
@@ -348,7 +411,12 @@ impl WorkflowWindow for FakeWindow {
         let (cols, rows) = (grid.map(|grid| grid.cols), grid.map(|grid| grid.rows));
         self.call(
             "workflows.agentOpen",
-            vec![json!(project_id), json!(workflow_id), json!(cols), json!(rows)],
+            vec![
+                json!(project_id),
+                json!(workflow_id),
+                json!(cols),
+                json!(rows),
+            ],
         )
     }
 
@@ -361,7 +429,12 @@ impl WorkflowWindow for FakeWindow {
         let (cols, rows) = (grid.map(|grid| grid.cols), grid.map(|grid| grid.rows));
         self.call(
             "workflows.agentResume",
-            vec![json!(project_id), json!(workflow_id), json!(cols), json!(rows)],
+            vec![
+                json!(project_id),
+                json!(workflow_id),
+                json!(cols),
+                json!(rows),
+            ],
         )
     }
 

@@ -81,7 +81,10 @@ impl LinkPathDependencies for LiveLinkPaths {
                     ..ExecOptions::default()
                 };
                 let args = ["-l", "-v"].map(str::to_owned);
-                let output = off_main.exec_file_async("wsl.exe", &args, options).await.ok();
+                let output = off_main
+                    .exec_file_async("wsl.exe", &args, options)
+                    .await
+                    .ok();
                 let distro = output.and_then(|output| tags.parse_default_distro(&output.stdout));
                 if distro.is_none() {
                     *lock(&answer) = None;
@@ -145,7 +148,11 @@ pub async fn present_link_paths(
     dependencies: &dyn LinkPathDependencies,
 ) -> Vec<bool> {
     let asked = printed_paths.iter().take(MAX_LINK_PATHS_PER_ROW);
-    let present = asked.map(async |path| host_path_if_present(path, facts, dependencies).await.is_some());
+    let present = asked.map(async |path| {
+        host_path_if_present(path, facts, dependencies)
+            .await
+            .is_some()
+    });
     join_all(present).await
 }
 
@@ -278,8 +285,14 @@ mod tests {
     #[tokio::test]
     async fn names_the_default_distro_for_a_bare_shell() {
         let stubs = Stubs::default();
-        assert_eq!(present(&["/home/dev/a.ts"], &facts("wsl"), &stubs).await, [true]);
-        assert_eq!(*lock(&stubs.seen), [r"\\wsl.localhost\Ubuntu\home\dev\a.ts"]);
+        assert_eq!(
+            present(&["/home/dev/a.ts"], &facts("wsl"), &stubs).await,
+            [true]
+        );
+        assert_eq!(
+            *lock(&stubs.seen),
+            [r"\\wsl.localhost\Ubuntu\home\dev\a.ts"]
+        );
     }
 
     #[tokio::test(start_paused = true)]

@@ -39,7 +39,8 @@ mod tests {
 
     #[test]
     fn matches_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "pr-identity-columns") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "pr-identity-columns")
+        {
             case.assert_returns(&PR_IDENTITY_COLUMNS);
         }
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "holds-pr-identity") {

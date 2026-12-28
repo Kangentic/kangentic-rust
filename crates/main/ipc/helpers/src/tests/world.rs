@@ -82,7 +82,9 @@ pub(super) fn project(id: &str, path: &str) -> Project {
 fn find(answer: &mut Value, first: &Value) -> Value {
     if let Some(Value::Object(by)) = answer.get_mut("$by") {
         let key = first.as_str().unwrap_or("null");
-        return by.get_mut(key).map_or(Value::Null, |answer| find(answer, first));
+        return by
+            .get_mut(key)
+            .map_or(Value::Null, |answer| find(answer, first));
     }
     if let Some(Value::Array(each)) = answer.get_mut("$each") {
         return if each.len() > 1 {
@@ -111,7 +113,9 @@ pub(super) fn short(value: Value) -> Value {
         }
         Value::Array(items) => items.into_iter().map(short).collect(),
         Value::Object(members) => {
-            let members = members.into_iter().map(|(key, member)| (key, short(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, short(member)));
             Value::Object(members.collect())
         }
         other => other,
@@ -171,7 +175,11 @@ impl FakeApp {
     }
 
     /// Answers without writing it down.
-    pub(super) fn quiet<Answer: DeserializeOwned>(&self, name: &str, first: &str) -> Option<Answer> {
+    pub(super) fn quiet<Answer: DeserializeOwned>(
+        &self,
+        name: &str,
+        first: &str,
+    ) -> Option<Answer> {
         serde_json::from_value(self.answer(name, &json!(first))).unwrap()
     }
 
@@ -180,18 +188,25 @@ impl FakeApp {
         self.answers.borrow_mut().insert(name.to_owned(), answer);
     }
 
-    pub(super) fn later(&self, name: &str, values: Value) -> LocalBoxFuture<'static, Result<Value, Failure>> {
+    pub(super) fn later(
+        &self,
+        name: &str,
+        values: Value,
+    ) -> LocalBoxFuture<'static, Result<Value, Failure>> {
         let first = self.note(name, values);
         let answer = self.answer(name, &first);
-        let wait = answer.get("$after").and_then(Value::as_u64).map(|milliseconds| {
-            let (over, wait) = oneshot::channel();
-            self.bench
-                .timers
-                .after(Duration::from_millis(milliseconds), move || {
-                    let _ = over.send(());
-                });
-            wait
-        });
+        let wait = answer
+            .get("$after")
+            .and_then(Value::as_u64)
+            .map(|milliseconds| {
+                let (over, wait) = oneshot::channel();
+                self.bench
+                    .timers
+                    .after(Duration::from_millis(milliseconds), move || {
+                        let _ = over.send(());
+                    });
+                wait
+            });
         Box::pin(async move {
             match wait {
                 Some(wait) => {
@@ -234,7 +249,9 @@ impl FakeApp {
                 .map(|(index, name)| Ok((name.clone(), value(index)?)))
                 .collect::<rusqlite::Result<Map<_, _>>>()
         });
-        rows.unwrap().map(|row| Value::Object(row.unwrap())).collect()
+        rows.unwrap()
+            .map(|row| Value::Object(row.unwrap()))
+            .collect()
     }
 
     pub(super) fn execute(&self, project: &str, statement: &str) {
@@ -338,7 +355,13 @@ impl MainWindow for FakeApp {
         )
     }
 
-    fn spawn_warning(&self, task_id: &str, message: &str, project_id: Option<&str>, kind: SpawnWarningKind) {
+    fn spawn_warning(
+        &self,
+        task_id: &str,
+        message: &str,
+        project_id: Option<&str>,
+        kind: SpawnWarningKind,
+    ) {
         self.tell(
             "send",
             json!(["task:spawnWarning", task_id, message, project_id, kind]),

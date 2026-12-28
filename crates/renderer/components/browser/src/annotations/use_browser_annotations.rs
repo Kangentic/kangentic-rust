@@ -28,13 +28,14 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 use super::annotation_layer_script::{
-    self as layer, AnnotationLayerAnnotation, AnnotationLayerHover, AnnotationLayerItem, AnnotationLayerRect,
-    AnnotationLayerState, AnnotationLayerStatus, DrawingKind, ElementKind, Emphasis,
+    self as layer, AnnotationLayerAnnotation, AnnotationLayerHover, AnnotationLayerItem,
+    AnnotationLayerRect, AnnotationLayerState, AnnotationLayerStatus, DrawingKind, ElementKind,
+    Emphasis,
 };
 use super::annotation_model::{
     AnnotationSession, SharedSession, activate, add_stroke, is_element, item_id, remove_annotation,
-    remove_item, replace_capture, same_page, sendable_annotations, session_from_draft, session_to_draft,
-    set_note, start_next, toggle_element, undo_last_mark,
+    remove_item, replace_capture, same_page, sendable_annotations, session_from_draft,
+    session_to_draft, set_note, start_next, toggle_element, undo_last_mark,
 };
 use crate::app::BrowserApp;
 use crate::capture_composite::strip_data_url;
@@ -66,9 +67,15 @@ fn run_in_guest<T: DeserializeOwned>(
 
 /// Saves a task's annotations, or its empty draft away.
 fn persist_session(app: &BrowserApp, owner: &PaneOwner, session: &AnnotationSession) {
-    let PaneOwner { task_id, project_id } = owner.clone();
+    let PaneOwner {
+        task_id,
+        project_id,
+    } = owner.clone();
     let answer = if session.annotations.is_empty() {
-        Either::Left(app.ask(DiscardAnnotations { task_id, project_id }))
+        Either::Left(app.ask(DiscardAnnotations {
+            task_id,
+            project_id,
+        }))
     } else {
         Either::Right(app.ask(SaveAnnotations {
             task_id,
@@ -97,7 +104,11 @@ fn annotation_on_page(
     if !same_page(&annotation.url, current_url) {
         return false;
     }
-    let mut elements = annotation.items.iter().filter(|item| is_element(item)).peekable();
+    let mut elements = annotation
+        .items
+        .iter()
+        .filter(|item| is_element(item))
+        .peekable();
     if elements.peek().is_none() {
         return true;
     }
@@ -316,8 +327,14 @@ impl Annotations {
 
         let (annotations, life) = (self.clone(), Life::default());
         let end = life.clone().end_on_drop();
-        let PaneOwner { task_id, project_id } = owner.clone();
-        let answer = self.0.app.ask(LoadAnnotations { task_id, project_id });
+        let PaneOwner {
+            task_id,
+            project_id,
+        } = owner.clone();
+        let answer = self.0.app.ask(LoadAnnotations {
+            task_id,
+            project_id,
+        });
         drop(self.0.app.start(async move {
             let draft = answer.await.unwrap_or_else(|error| {
                 let window = &annotations.0.app.window;
@@ -390,7 +407,9 @@ impl Annotations {
                 .items
                 .iter()
                 .map(|item| match item {
-                    BrowserAnnotationItem::Drawing { id, strokes } => format!("{id}/{}", strokes.len()),
+                    BrowserAnnotationItem::Drawing { id, strokes } => {
+                        format!("{id}/{}", strokes.len())
+                    }
                     _ => item_id(item).unwrap_or_default().to_owned(),
                 })
                 .collect();
@@ -532,7 +551,11 @@ impl Annotations {
         let state = self.0.state.get();
         let annotations = &state.0.session.annotations;
         let hovered = state.0.hovered_annotation_id.as_ref();
-        let place = hovered.and_then(|id| annotations.iter().position(|annotation| annotation.id == *id));
+        let place = hovered.and_then(|id| {
+            annotations
+                .iter()
+                .position(|annotation| annotation.id == *id)
+        });
         let hover = AnnotationLayerHover {
             hovered_number: place.map(|place| place + 1),
             hovered_item_id: state.0.hovered_item_id.clone(),
@@ -546,7 +569,11 @@ impl Annotations {
 
     /// Runs a script whose answer nobody needs.
     fn tell_page(&self, script: &str) {
-        drop(self.0.app.start(self.webview().run_script(script).map(drop)));
+        drop(
+            self.0
+                .app
+                .start(self.webview().run_script(script).map(drop)),
+        );
     }
 
     /// Draws the marks, and then takes the picture a new item asked for: its badge has to be in it.
@@ -607,8 +634,8 @@ impl Annotations {
                             .as_i64()
                             .and_then(|number| usize::try_from(number).ok());
                         let session = annotations.session();
-                        let clicked =
-                            place.and_then(|number| session.annotations.get(number.checked_sub(1)?));
+                        let clicked = place
+                            .and_then(|number| session.annotations.get(number.checked_sub(1)?));
                         if let Some(clicked) = clicked {
                             annotations.select(&clicked.id);
                         }
@@ -632,8 +659,10 @@ impl Annotations {
     fn follow_documents(&self) -> Subscription {
         let annotations = Rc::downgrade(&self.0);
         self.webview().hear(Rc::new(move |event| {
-            if matches!(event, WebviewEvent::DomReady | WebviewEvent::DidNavigateInPage)
-                && let Some(annotations) = annotations.upgrade()
+            if matches!(
+                event,
+                WebviewEvent::DomReady | WebviewEvent::DidNavigateInPage
+            ) && let Some(annotations) = annotations.upgrade()
             {
                 Annotations(annotations).set(|state| state.document_generation += 1);
             }
@@ -672,7 +701,11 @@ impl Annotations {
 
     /// Adds a stroke of the canvas. `take_pending_note` is called only when the page has answered, right before the
     /// edit, so that a dictation it takes off the single row goes on in the first annotation without a gap.
-    pub async fn add_overlay_stroke(&self, stroke: &[DrawPoint], take_pending_note: impl FnOnce() -> String) {
+    pub async fn add_overlay_stroke(
+        &self,
+        stroke: &[DrawPoint],
+        take_pending_note: impl FnOnce() -> String,
+    ) {
         #[derive(Deserialize)]
         struct Scroll {
             x: f64,
@@ -753,15 +786,24 @@ impl Annotations {
     #[must_use]
     pub fn current_ids(&self) -> IndexSet<String> {
         let session = self.session();
-        let ids = session.annotations.iter().map(|annotation| annotation.id.clone());
+        let ids = session
+            .annotations
+            .iter()
+            .map(|annotation| annotation.id.clone());
         ids.collect()
     }
 
     /// A Send has landed. What was made while it was on its way stays.
     pub fn clear_sent(&self, sent_ids: &IndexSet<String>) {
         self.edit(|session| {
-            let is_kept = |annotation: &&Shared<BrowserAnnotation>| !sent_ids.contains(&annotation.id);
-            let kept: Vec<_> = session.annotations.iter().filter(is_kept).cloned().collect();
+            let is_kept =
+                |annotation: &&Shared<BrowserAnnotation>| !sent_ids.contains(&annotation.id);
+            let kept: Vec<_> = session
+                .annotations
+                .iter()
+                .filter(is_kept)
+                .cloned()
+                .collect();
             if kept.len() == session.annotations.len() {
                 return session.clone();
             }
@@ -770,7 +812,8 @@ impl Annotations {
             // With none left it is a new session, not `empty`: the draft on disk has to go, and the save skips the
             // session a pane started with.
             Shared::new(AnnotationSession {
-                active_id: active_id.or_else(|| kept.last().map(|annotation| annotation.id.clone())),
+                active_id: active_id
+                    .or_else(|| kept.last().map(|annotation| annotation.id.clone())),
                 annotations: kept,
             })
         });
@@ -782,7 +825,10 @@ impl Annotations {
 
     /// What Send carries. Each keeps the number of its row and its badges, also after an empty one that stays behind.
     #[must_use]
-    pub fn send_inputs(&self, latest: Option<&AnnotationLayerStatus>) -> Vec<BrowserAnnotationSendInput> {
+    pub fn send_inputs(
+        &self,
+        latest: Option<&AnnotationLayerStatus>,
+    ) -> Vec<BrowserAnnotationSendInput> {
         let session = self.session();
         let url = self.url();
         let sendable = sendable_annotations(&session);
@@ -794,7 +840,8 @@ impl Annotations {
                 note: annotation.note.clone(),
                 url: annotation.url.clone(),
                 on_page: annotation_on_page(annotation, &url, latest, false),
-                in_viewport: same_page(&annotation.url, &url) && annotation.items.iter().any(is_in_view),
+                in_viewport: same_page(&annotation.url, &url)
+                    && annotation.items.iter().any(is_in_view),
                 items: annotation.items.clone(),
                 capture_id: annotation.capture_id.clone(),
             }
@@ -869,7 +916,10 @@ pub struct AnnotationsInput {
 }
 
 /// `useBrowserAnnotations`: keeps the page and the disk as the annotations are, for as long as the pane is there.
-pub fn use_browser_annotations(annotations: &Annotations, input: &AnnotationsInput) -> AnnotationsState {
+pub fn use_browser_annotations(
+    annotations: &Annotations,
+    input: &AnnotationsInput,
+) -> AnnotationsState {
     let state = use_live(annotations.state());
     let AnnotationsInput {
         owner,
@@ -898,13 +948,22 @@ pub fn use_browser_annotations(annotations: &Annotations, input: &AnnotationsInp
 
     // Before the marks, so that marks drawn in the same turn have the new hover.
     let does = annotations.clone();
-    let hovered = (state.hovered_annotation_id.clone(), state.hovered_item_id.clone());
+    let hovered = (
+        state.hovered_annotation_id.clone(),
+        state.hovered_item_id.clone(),
+    );
     use_effect_on(hovered, move |_| does.draw_hover());
     let does = annotations.clone();
     let marks = Annotations::marks_signature(&state.session);
     let (session, generation) = (state.session.clone(), state.document_generation);
     use_effect_on(
-        (marks, current_url.clone(), *hidden, owner.clone(), generation),
+        (
+            marks,
+            current_url.clone(),
+            *hidden,
+            owner.clone(),
+            generation,
+        ),
         move |_| does.draw_layer(&session),
     );
     let does = annotations.clone();

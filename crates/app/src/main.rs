@@ -156,7 +156,8 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
 
     // `args` would panic on a text that is not Unicode.
     let arguments = std::env::args_os().skip(1);
-    let command = Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))?;
+    let command =
+        Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))?;
     let place = place::Place::find()?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
     #[cfg(target_os = "linux")]
@@ -191,7 +192,11 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             window::open(&guard, &window::Shows::Nothing, (true, false), false)
         }
         Command::Preview(asked) => preview::run(asked),
-        Command::PreviewServer { port, fresh, agents } => preview::supervise(port, fresh, agents),
+        Command::PreviewServer {
+            port,
+            fresh,
+            agents,
+        } => preview::supervise(port, fresh, agents),
         Command::PreviewSweep => preview::sweep(),
         Command::PreviewWindow(preview) => window::open_preview(&guard, &preview),
         Command::Core { build } => {
@@ -218,7 +223,9 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             );
             Ok(std::process::ExitCode::SUCCESS)
         }
-        Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
+        Command::Live { pages, unfocused } => {
+            live::run(&place, &guard, pages.as_deref(), unfocused)
+        }
         Command::Screens(how) => live::build_pages(&place, how),
         Command::Package {
             without_runtime,

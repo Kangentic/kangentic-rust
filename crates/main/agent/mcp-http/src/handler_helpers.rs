@@ -58,7 +58,12 @@ impl TaskCounter {
 
 impl ResolvedProject {
     /// `runHandler`: runs a command. One that fails is reported, and answers with its error.
-    pub async fn run(&self, command: &str, params: Map<String, Value>, facts: CallFacts) -> CommandResponse {
+    pub async fn run(
+        &self,
+        command: &str,
+        params: Map<String, Value>,
+        facts: CallFacts,
+    ) -> CommandResponse {
         let refused = |error: String| CommandResponse {
             error: Some(error),
             ..CommandResponse::default()
@@ -85,10 +90,11 @@ impl ResolvedProject {
         if !response.success {
             return ToolResult::error(response.error.unwrap_or_else(|| fallback.to_owned()));
         }
-        let mut result = ToolResult::text(response.message.unwrap_or_else(|| match &response.data {
-            Value::Null => "{}".to_owned(),
-            data => stringify(data),
-        }));
+        let mut result =
+            ToolResult::text(response.message.unwrap_or_else(|| match &response.data {
+                Value::Null => "{}".to_owned(),
+                data => stringify(data),
+            }));
         if let Some(picture) = response.picture {
             result.content.push(Content::Image {
                 data: picture.base64,

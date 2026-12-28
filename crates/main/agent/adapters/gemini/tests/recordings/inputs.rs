@@ -136,7 +136,9 @@ pub fn pages_of(
 fn page_json(read: TranscriptPageRead) -> Value {
     match read {
         TranscriptPageRead::Reset => json!({ "status": "reset" }),
-        TranscriptPageRead::Unavailable(reason) => json!({ "status": "unavailable", "reason": reason }),
+        TranscriptPageRead::Unavailable(reason) => {
+            json!({ "status": "unavailable", "reason": reason })
+        }
         TranscriptPageRead::Page(page) => {
             let mut page = serde_json::to_value(page.of_conversation("c-1".to_owned())).unwrap();
             page.as_object_mut().unwrap().shift_remove("conversationId");
@@ -226,7 +228,11 @@ pub fn without_programs(text: &str, platform: Platform) -> String {
         HookScript::Status,
         HookScript::BackgroundShellHint,
     ] {
-        for shell in [HookShell::ShOrPowerShell, HookShell::Cmd, HookShell::BareTokens] {
+        for shell in [
+            HookShell::ShOrPowerShell,
+            HookShell::Cmd,
+            HookShell::BareTokens,
+        ] {
             let start = hook.command(shell, script, &[]).unwrap();
             let in_json = json!(start).to_string();
             let word = format!("<{}>", script.as_str());

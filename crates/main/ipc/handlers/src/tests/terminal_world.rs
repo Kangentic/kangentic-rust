@@ -12,7 +12,9 @@ use kangentic_accounts::env::build_session_env;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, place_from_stored};
 use kangentic_agent_common::agent::npm_shim_target::{BatchShimGiveUp, BatchShimGiveUpDetail};
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_core::adapter::SettingsChangeSpec;
 use kangentic_agent_launch::launch::{FreshAgentSessionId, RemoteFileDeclaration};
@@ -22,8 +24,8 @@ use kangentic_browser_sessions::registry::BrowserSurfaceKind;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
 use kangentic_git_core::git_client::GitFileStatus;
 use kangentic_ipc_helpers::app::{
-    AgentSessionReport, Agents, EventListener, ServiceAgent, SessionEvents, SessionListener, ToolServer,
-    UsageListener,
+    AgentSessionReport, Agents, EventListener, ServiceAgent, SessionEvents, SessionListener,
+    ToolServer, UsageListener,
 };
 use kangentic_ipc_helpers::command_terminal_background_session::BackgroundStops;
 use kangentic_ipc_helpers::command_terminal_browser::TerminalBrowsers;
@@ -48,14 +50,15 @@ use kangentic_remote_hosts::remote_launch::{LaunchAgent as HostedAgent, RemoteLa
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
     AppConfig, BoardPromptSendResult, CommandTerminalHistorySearchResult, ExitSequenceStep,
-    ResolvedExecutionTarget, ResumeAccountMatch, Secret, Session, SessionEvent, SessionIdCreationOutcome,
-    SessionUsage, SpawnRemote, SpawnSessionInputRestoredGrid, SshHostConnectionState, StoredCliTarget,
+    ResolvedExecutionTarget, ResumeAccountMatch, Secret, Session, SessionEvent,
+    SessionIdCreationOutcome, SessionUsage, SpawnRemote, SpawnSessionInputRestoredGrid,
+    SshHostConnectionState, StoredCliTarget,
 };
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery};
 use kangentic_transition_engine::main_thread::Listening;
 use kangentic_transition_engine::transition_engine::{
-    FreshConversation, LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation, SpawnCommandOptions,
-    StartAccounts, StartCli, StartHosts,
+    FreshConversation, LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation,
+    SpawnCommandOptions, StartAccounts, StartCli, StartHosts,
 };
 use kangentic_workflows::agent_app::{McpConnection, Settings};
 use serde::Deserialize;
@@ -68,8 +71,9 @@ use super::bench::Bench;
 use super::world::FakeApp;
 use crate::app::{Background, Failure, SessionPathContext, Sessions};
 use crate::command_terminals::{
-    CliSearch, CommandTerminalSessions, CommandTerminals, LinkListener, LostTerminalReaps, OpeningPrompts,
-    SavedPrompts, StartCheckout, StartGit, TerminalAgent, TerminalAgents, TerminalClis,
+    CliSearch, CommandTerminalSessions, CommandTerminals, LinkListener, LostTerminalReaps,
+    OpeningPrompts, SavedPrompts, StartCheckout, StartGit, TerminalAgent, TerminalAgents,
+    TerminalClis,
 };
 use crate::register_all::messages::caught;
 
@@ -125,7 +129,8 @@ impl Events {
     }
 
     pub(super) fn removed(&self, session: &Session) {
-        self.removed.each(|listener| listener(&session.id, Some(session)));
+        self.removed
+            .each(|listener| listener(&session.id, Some(session)));
     }
 
     pub(super) fn conversation(&self, report: AgentSessionReport<'_>) {
@@ -319,7 +324,13 @@ impl LaunchAgent for FakeAgent {
     ) -> LocalBoxFuture<'a, FreshAgentSessionId> {
         let place = place_name(asked.place);
         let mode = json!(asked.permission_mode);
-        let question = json!([asked.cli_path, asked.working_directory, mode, asked.prompt, place]);
+        let question = json!([
+            asked.cli_path,
+            asked.working_directory,
+            mode,
+            asked.prompt,
+            place
+        ]);
         let making = self.fake.later("fresh-id", question);
         Box::pin(async {
             let made: Option<Fresh> = serde_json::from_value(making.await.unwrap()).unwrap();
@@ -395,7 +406,11 @@ impl TerminalAgent for FakeAgent {
     fn build_terminal_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {
         let mut said = json!(options);
         // The original leaves these out of a terminal's.
-        for name in ["nonInteractive", "bypassAvailable", "keepSessionPermissionMode"] {
+        for name in [
+            "nonInteractive",
+            "bypassAvailable",
+            "keepSessionPermissionMode",
+        ] {
             said.as_object_mut().unwrap().shift_remove(name);
         }
         let command = self.fake.ask("build", json!([said]));
@@ -403,7 +418,10 @@ impl TerminalAgent for FakeAgent {
         Ok(match command.as_str() {
             Some(command) => command.to_owned(),
             None => {
-                let prompt = options.prompt.as_deref().filter(|prompt| !prompt.is_empty());
+                let prompt = options
+                    .prompt
+                    .as_deref()
+                    .filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.map(|prompt| format!(" {prompt}"));
                 format!("{} run{}", options.agent_path, prompt.unwrap_or_default())
             }
@@ -566,7 +584,11 @@ fn start_error(text: &str, agent_name: Option<String>) -> StartError {
         },
         _ => return SpawnError::NoShell(text.to_owned()).into(),
     };
-    SpawnError::Refused(AgentStartRefusedError { refusal, agent_name }).into()
+    SpawnError::Refused(AgentStartRefusedError {
+        refusal,
+        agent_name,
+    })
+    .into()
 }
 
 impl CommandTerminalSessions for FakeSessions {
@@ -582,7 +604,8 @@ impl CommandTerminalSessions for FakeSessions {
         let input = request.input;
         Box::pin(async move {
             let told = spawning.await;
-            let told = told.map_err(|error| start_error(&error.to_string(), input.agent_name.clone()))?;
+            let told =
+                told.map_err(|error| start_error(&error.to_string(), input.agent_name.clone()))?;
             claimed
                 .borrow_mut()
                 .retain(|claimed| input.id.as_ref() != Some(claimed));
@@ -602,8 +625,13 @@ impl CommandTerminalSessions for FakeSessions {
         })
     }
 
-    fn open_ready_shell(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), StartError>> {
-        let opening = self.fake.later("open-ready-shell", json!([request.input.id]));
+    fn open_ready_shell(
+        &self,
+        request: SpawnRequest,
+    ) -> LocalBoxFuture<'static, Result<(), StartError>> {
+        let opening = self
+            .fake
+            .later("open-ready-shell", json!([request.input.id]));
         let ready = self.ready_shell.clone();
         Box::pin(async move {
             opening.await.unwrap();
@@ -808,7 +836,12 @@ pub(super) struct HistoryApp {
 
 impl TerminalHistoryApp for HistoryApp {
     fn conversation_available(&self, row: &CommandTerminalHistoryRow) -> Later<bool> {
-        let question = json!([row.agent_session_id, row.agent_name, row.cwd, row.cli_target]);
+        let question = json!([
+            row.agent_session_id,
+            row.agent_name,
+            row.cwd,
+            row.cli_target
+        ]);
         let looking = self.fake.later("available", question);
         Box::pin(async { Ok(looking.await? == json!(true)) })
     }
@@ -822,7 +855,11 @@ impl TerminalHistoryApp for HistoryApp {
         self.fake.tell("conversation-ended", ended)
     }
 
-    fn search_text(&self, project_id: &str, query: &str) -> Later<CommandTerminalHistorySearchResult> {
+    fn search_text(
+        &self,
+        project_id: &str,
+        query: &str,
+    ) -> Later<CommandTerminalHistorySearchResult> {
         let searching = self.fake.later("search", json!([project_id, query]));
         Box::pin(async { Ok(serde_json::from_value(searching.await?)?) })
     }
@@ -833,7 +870,9 @@ impl TerminalHistoryApp for HistoryApp {
     }
 
     fn remote_conversation_ids(&self, project_id: &str) -> Vec<String> {
-        self.fake.quiet("remote-ids", project_id).unwrap_or_default()
+        self.fake
+            .quiet("remote-ids", project_id)
+            .unwrap_or_default()
     }
 }
 
@@ -849,9 +888,17 @@ fn target_of(stored: &StoredCliTarget) -> CliTarget {
 }
 
 impl FakeApp {
-    fn of_the_host(&self, name: &str, values: Value) -> LocalBoxFuture<'static, Result<Value, HostError>> {
+    fn of_the_host(
+        &self,
+        name: &str,
+        values: Value,
+    ) -> LocalBoxFuture<'static, Result<Value, HostError>> {
         let answer = self.later(name, values);
-        Box::pin(async { answer.await.map_err(|error| HostError::new(error.to_string())) })
+        Box::pin(async {
+            answer
+                .await
+                .map_err(|error| HostError::new(error.to_string()))
+        })
     }
 }
 
@@ -901,7 +948,10 @@ struct Found {
 }
 
 impl TerminalClis for FakeApp {
-    fn find<'a>(&'a self, search: CliSearch<'a>) -> LocalBoxFuture<'a, Result<Option<StartCli>, Failure>> {
+    fn find<'a>(
+        &'a self,
+        search: CliSearch<'a>,
+    ) -> LocalBoxFuture<'a, Result<Option<StartCli>, Failure>> {
         let CliSearch {
             project_path,
             cwd,
@@ -909,14 +959,22 @@ impl TerminalClis for FakeApp {
             chosen,
             require_remote,
         } = search;
-        let question = json!([project_path, cwd, agent.display_name(), chosen, require_remote]);
+        let question = json!([
+            project_path,
+            cwd,
+            agent.display_name(),
+            chosen,
+            require_remote
+        ]);
         let finding = self.later("find-cli", question);
         Box::pin(async {
             let found = finding.await.map_err(|error| of_host(&error.to_string()))?;
             let found: Option<Found> = serde_json::from_value(found).unwrap();
             let found = found.unwrap_or_default();
             Ok((!found.missing).then(|| StartCli {
-                cli_path: found.cli_path.unwrap_or_else(|| "/usr/bin/claude".to_owned()),
+                cli_path: found
+                    .cli_path
+                    .unwrap_or_else(|| "/usr/bin/claude".to_owned()),
                 cli_target: found.target.as_ref().map(target_of),
                 remote: found.remote,
                 version: found.version,
@@ -1003,8 +1061,8 @@ impl StartAccounts for FakeApp {
         resume: Option<ResumedConversation<'a>>,
     ) -> LocalBoxFuture<'a, Option<ResolvedAccount>> {
         assert_eq!(conversation, None);
-        let resumed =
-            resume.map(|resume| json!({ "agentSessionId": resume.agent_session_id, "cwd": resume.cwd }));
+        let resumed = resume
+            .map(|resume| json!({ "agentSessionId": resume.agent_session_id, "cwd": resume.cwd }));
         let resolving = self.later("resolve-account", json!([agent_name, chosen, resumed]));
         Box::pin(async {
             let account: Option<Login> = serde_json::from_value(resolving.await.ok()?).unwrap();
@@ -1026,7 +1084,11 @@ impl StartAccounts for FakeApp {
         unreachable!()
     }
 
-    fn resume_match(&self, _: Option<Option<&str>>, _: Option<&ResolvedAccount>) -> ResumeAccountMatch {
+    fn resume_match(
+        &self,
+        _: Option<Option<&str>>,
+        _: Option<&ResolvedAccount>,
+    ) -> ResumeAccountMatch {
         unreachable!()
     }
 
@@ -1182,7 +1244,11 @@ impl SavedPrompts for FakeApp {
         Ok(message.as_str().unwrap().to_owned())
     }
 
-    fn send(&self, session_id: Option<&str>, prompt_id: Option<&str>) -> Later<BoardPromptSendResult> {
+    fn send(
+        &self,
+        session_id: Option<&str>,
+        prompt_id: Option<&str>,
+    ) -> Later<BoardPromptSendResult> {
         let sending = self.later("send-prompt", json!([session_id, prompt_id]));
         Box::pin(async { Ok(serde_json::from_value(sending.await?).unwrap()) })
     }
@@ -1194,7 +1260,12 @@ impl OpeningPrompts for FakeApp {
         Box::pin(started.map(|started| started.unwrap() == json!(true)))
     }
 
-    fn deliver(&self, task_id: &str, session_id: &str, prompt: &str) -> LocalBoxFuture<'static, bool> {
+    fn deliver(
+        &self,
+        task_id: &str,
+        session_id: &str,
+        prompt: &str,
+    ) -> LocalBoxFuture<'static, bool> {
         let sending = self.later("deliver", json!([task_id, session_id, prompt]));
         Box::pin(sending.map(|failed| failed.unwrap() != json!(true)))
     }

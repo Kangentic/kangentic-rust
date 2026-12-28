@@ -50,7 +50,9 @@ impl TerminalForceCollapse {
 
 /// Why the panel should be closed now, or `None` when nothing holds it.
 #[must_use]
-pub fn resolve_terminal_force_collapse(input: &ForceCollapseInput) -> Option<TerminalForceCollapse> {
+pub fn resolve_terminal_force_collapse(
+    input: &ForceCollapseInput,
+) -> Option<TerminalForceCollapse> {
     let current = input.current_project_id.as_ref();
     if input.counts.is_every_session_detached() {
         Some(TerminalForceCollapse::EverySessionDetached)

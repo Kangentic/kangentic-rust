@@ -61,7 +61,11 @@ impl ToolApp for NoApp {
         panic!("the resolver is only made")
     }
 
-    fn with_project_database(&self, _: &str, _: &mut dyn FnMut(&Connection)) -> Result<(), ToolError> {
+    fn with_project_database(
+        &self,
+        _: &str,
+        _: &mut dyn FnMut(&Connection),
+    ) -> Result<(), ToolError> {
         panic!("the resolver is only made")
     }
 

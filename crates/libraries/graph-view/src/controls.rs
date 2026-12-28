@@ -530,12 +530,16 @@ impl Controls {
         camera.update_matrices();
         let distance = target.distance(camera.position);
         let ahead = target - camera.position;
-        let mut offset =
-            camera.view.axis(0) * ahead.x + camera.view.axis(1) * ahead.y + camera.view.axis(2) * ahead.z;
+        let mut offset = camera.view.axis(0) * ahead.x
+            + camera.view.axis(1) * ahead.y
+            + camera.view.axis(2) * ahead.z;
         offset.z += distance;
         self.dragged.dolly = false;
         self.changed_dolly = 0.0;
-        self.dolly_to_unlimited(distance.min(self.max_distance).max(self.min_distance), false);
+        self.dolly_to_unlimited(
+            distance.min(self.max_distance).max(self.min_distance),
+            false,
+        );
         self.end.offset = Vector3::new(-offset.x, offset.y, -offset.z);
         self.now.offset = self.end.offset;
         self.move_to(target, false);
@@ -621,7 +625,13 @@ impl Controls {
             times.1,
             delta,
         );
-        moved |= step_vector(&mut now.target, end.target, &mut speed.target, times.2, delta);
+        moved |= step_vector(
+            &mut now.target,
+            end.target,
+            &mut speed.target,
+            times.2,
+            delta,
+        );
         moved |= step_vector(
             &mut now.offset,
             end.offset,
@@ -724,7 +734,13 @@ fn step(now: &mut f64, end: f64, velocity: &mut f64, time: f64, delta: f64) -> b
     true
 }
 
-fn step_vector(now: &mut Vector3, end: Vector3, velocity: &mut Vector3, time: f64, delta: f64) -> bool {
+fn step_vector(
+    now: &mut Vector3,
+    end: Vector3,
+    velocity: &mut Vector3,
+    time: f64,
+    delta: f64,
+) -> bool {
     let left = end - *now;
     if is_zero(left.x) && is_zero(left.y) && is_zero(left.z) {
         *velocity = Vector3::ZERO;

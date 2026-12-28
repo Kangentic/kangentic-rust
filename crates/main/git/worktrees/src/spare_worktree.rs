@@ -34,7 +34,9 @@ use crate::worktree_manager::{
     CreationOptions, WorktreeCreateResult, WorktreeManager, WorktreeSetup, auto_branch_name,
     revisions_of_start,
 };
-use crate::worktree_removal::{WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile};
+use crate::worktree_removal::{
+    WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile,
+};
 use crate::worktrees::{Worktrees, blocking, lock, random_hex};
 
 /// `NO_SAVING_RATIO`: a spare whose second run of the script takes this share of the first saved nothing.
@@ -147,7 +149,9 @@ pub fn first_line_of(error: &dyn Error) -> String {
 /// A list that has only text in it.
 fn texts_of(value: Option<&Value>) -> Option<Vec<String>> {
     let texts = value?.as_array()?.iter();
-    texts.map(|entry| entry.as_str().map(str::to_owned)).collect()
+    texts
+        .map(|entry| entry.as_str().map(str::to_owned))
+        .collect()
 }
 
 fn text_of(record: &Value, key: &str) -> Option<String> {
@@ -245,7 +249,8 @@ impl Worktrees {
         final_path: String,
         value: Result<Value, serde_json::Error>,
     ) -> Result<(), WorktreeError> {
-        let text = js::stringify_pretty(&value.map_err(|error| WorktreeError::plain(error.to_string()))?);
+        let text =
+            js::stringify_pretty(&value.map_err(|error| WorktreeError::plain(error.to_string()))?);
         let root = self.spare_records_root_for(project_path);
         let temporary_path = format!("{final_path}.{}.tmp", random_hex(6));
         self.on_disk(move |disk| {
@@ -273,7 +278,8 @@ impl Worktrees {
 
     async fn delete_spare_record(&self, project_path: &str, folder: &str) -> Result<(), DiskError> {
         let path = self.spare_record_path(project_path, folder);
-        self.on_disk(move |disk| remove_file_if_there(disk, &path)).await
+        self.on_disk(move |disk| remove_file_if_there(disk, &path))
+            .await
     }
 
     /// `listSpareFolders(projectPath)`
@@ -297,7 +303,9 @@ impl Worktrees {
         loop {
             let folder = format!("{SPARE_FOLDER_PREFIX}{}", random_hex(8));
             let is_taken = self.exists(&self.spare_path(project_path, &folder)).await
-                || self.exists(&self.spare_record_path(project_path, &folder)).await;
+                || self
+                    .exists(&self.spare_record_path(project_path, &folder))
+                    .await;
             if !is_taken {
                 return folder;
             }
@@ -487,7 +495,10 @@ impl SpareWorktreePool {
                 continue;
             };
             let mut is_spent = false;
-            match self.take(manager, claim, &spare, options, &mut is_spent).await {
+            match self
+                .take(manager, claim, &spare, options, &mut is_spent)
+                .await
+            {
                 Ok(Taken::Stale) => {}
                 Ok(Taken::LeftAlone) => return Ok(None),
                 Ok(Taken::Spare(result)) => {
@@ -499,7 +510,8 @@ impl SpareWorktreePool {
                 }
                 Err(error) => {
                     if is_spent {
-                        self.discard_in_queue(manager, &spare.path, &spare.folder).await;
+                        self.discard_in_queue(manager, &spare.path, &spare.folder)
+                            .await;
                         // It was made by this claim, and may be at an older commit than the task has to start at.
                         let branch_name = auto_branch_name(&claim.task_title, &claim.task_id);
                         manager.remove_branch(&branch_name).await;
@@ -542,7 +554,11 @@ impl SpareWorktreePool {
             refs.read_ahead(everything)
         );
         // The new worktree goes on with the branch an earlier one left.
-        if refs.peel(&format!("refs/heads/{branch_name}")).await.is_some() {
+        if refs
+            .peel(&format!("refs/heads/{branch_name}"))
+            .await
+            .is_some()
+        {
             return Ok(Taken::LeftAlone);
         }
         let resolution = refs
@@ -563,9 +579,17 @@ impl SpareWorktreePool {
         let fetching = manager.resolve_creation_start_point(&base_branch, from_base);
         let switch_to = async |start_point: &str| {
             options.progress("creating-worktree");
-            self.worktrees.delete_spare_record(project_path, folder).await?;
+            self.worktrees
+                .delete_spare_record(project_path, folder)
+                .await?;
             manager
-                .switch_spare_to_new_branch(&spare.path, &branch_name, start_point, &refs, &workers_config)
+                .switch_spare_to_new_branch(
+                    &spare.path,
+                    &branch_name,
+                    start_point,
+                    &refs,
+                    &workers_config,
+                )
                 .await
         };
         // If the app ends after the record is gone, the next start discards the spare.
@@ -616,7 +640,11 @@ impl SpareWorktreePool {
                 .await
         };
         Ok(Taken::Spare(WorktreeCreateResult {
-            worktree_folder: self.worktrees.platform().basename(&worktree_path).to_owned(),
+            worktree_folder: self
+                .worktrees
+                .platform()
+                .basename(&worktree_path)
+                .to_owned(),
             worktree_path,
             branch_name,
             base_branch: Some(base_branch),
@@ -626,7 +654,12 @@ impl SpareWorktreePool {
 
     /// Makes the spare one again that the next task can take, as if this claim had not been. The start was called off
     /// before anybody saw the folder. Whether that worked. The record comes last, because it is what makes it a spare.
-    async fn give_back(&self, manager: &WorktreeManager, spare: &ReadySpare, branch_name: &str) -> bool {
+    async fn give_back(
+        &self,
+        manager: &WorktreeManager,
+        spare: &ReadySpare,
+        branch_name: &str,
+    ) -> bool {
         let given_back = async {
             manager.undo_new_branch(&spare.path, branch_name).await?;
             self.worktrees
@@ -645,7 +678,10 @@ impl SpareWorktreePool {
     /// have installed one, so the folders below are looked through only when there is a hook.
     async fn has_packages(&self, spare_path: &str) -> bool {
         let platform = self.worktrees.platform();
-        if self.has_folder_of_packages(vec![spare_path.to_owned()]).await {
+        if self
+            .has_folder_of_packages(vec![spare_path.to_owned()])
+            .await
+        {
             return true;
         }
         let hook = ["rev-parse", "--git-path", "hooks/post-checkout"];
@@ -719,7 +755,10 @@ impl SpareWorktreePool {
         let manager = self.worktrees.manager(project_path).await?;
         let folder = self.worktrees.platform().basename(spare_path).to_owned();
         let options = GitLockOptions::labeled(format!("discard-spare:{folder}"));
-        if let Err(error) = self.queue_discard(&manager, options, spare_path, &folder).await {
+        if let Err(error) = self
+            .queue_discard(&manager, options, spare_path, &folder)
+            .await
+        {
             self.report_discard(&error);
             tracing::warn!(
                 "[SPARE] Could not discard {spare_path}: {}",
@@ -753,7 +792,10 @@ impl SpareWorktreePool {
         // have that branch.
         let git_file = self.worktrees.platform().join(&[spare_path, ".git"]);
         if self.worktrees.exists(&git_file).await
-            && let Err(error) = self.worktrees.raw(spare_path, &["switch", "--detach"]).await
+            && let Err(error) = self
+                .worktrees
+                .raw(spare_path, &["switch", "--detach"])
+                .await
         {
             tracing::warn!(
                 "[SPARE] Could not detach {folder} before discarding it: {}",
@@ -769,7 +811,10 @@ impl SpareWorktreePool {
             Ok(removed) => removed,
             Err(error) => {
                 self.report(&error, "spare_discard");
-                tracing::warn!("[SPARE] Could not move {folder} aside: {}", first_line_of(&error));
+                tracing::warn!(
+                    "[SPARE] Could not move {folder} aside: {}",
+                    first_line_of(&error)
+                );
                 false
             }
         };
@@ -784,13 +829,20 @@ impl SpareWorktreePool {
                 Ok(is_gone) => removed = is_gone,
                 Err(error) => {
                     self.report(&error, "spare_discard");
-                    tracing::warn!("[SPARE] Could not remove {folder}: {}", first_line_of(&error));
+                    tracing::warn!(
+                        "[SPARE] Could not remove {folder}: {}",
+                        first_line_of(&error)
+                    );
                 }
             }
         }
         // The next start deletes a record that is left, or discards the spare once more.
-        let _ = self.worktrees.delete_spare_record(project_path, folder).await;
-        self.worktrees.schedule_removed_worktree_deletion(project_path);
+        let _ = self
+            .worktrees
+            .delete_spare_record(project_path, folder)
+            .await;
+        self.worktrees
+            .schedule_removed_worktree_deletion(project_path);
         tracing::info!("[SPARE] discarded {folder} (removed={removed})");
     }
 
@@ -808,11 +860,20 @@ impl SpareWorktreePool {
         let mut ready = Vec::new();
         for folder in folders {
             let path = self.worktrees.spare_path(project_path, &folder);
-            if referenced.contains(&folder) || self.worktrees.is_worktree_creation_in_flight(&path) {
+            if referenced.contains(&folder) || self.worktrees.is_worktree_creation_in_flight(&path)
+            {
                 continue;
             }
-            if let Some(record) = self.worktrees.read_spare_record(project_path, &folder).await {
-                ready.push(ReadySpare { folder, path, record });
+            if let Some(record) = self
+                .worktrees
+                .read_spare_record(project_path, &folder)
+                .await
+            {
+                ready.push(ReadySpare {
+                    folder,
+                    path,
+                    record,
+                });
             }
         }
         // The original compares with `localeCompare`, which orders the times this app writes the same.
@@ -851,10 +912,15 @@ impl SpareWorktreePool {
         // When the app ends, the next start discards the folder, because it has no record.
         if !self.worktrees.is_shutting_down() && self.worktrees.exists(&spare_path).await {
             let options = GitLockOptions::background(format!("discard-spare:{folder}"));
-            let discarded = self.queue_discard(&manager, options, &spare_path, &folder).await;
+            let discarded = self
+                .queue_discard(&manager, options, &spare_path, &folder)
+                .await;
             if let Err(error) = discarded {
                 self.report_discard(&error);
-                tracing::warn!("[SPARE] Could not discard {folder}: {}", first_line_of(&error));
+                tracing::warn!(
+                    "[SPARE] Could not discard {folder}: {}",
+                    first_line_of(&error)
+                );
             }
         }
         if is_aborted {
@@ -934,7 +1000,11 @@ impl SpareWorktreePool {
     /// `request(projectPath, hooks)`: asks for a spare in this project, once no script runs. A build that fails
     /// is tried again only at the next request. Has to be called inside the runtime.
     pub fn request(&self, project_path: &str, hooks: Arc<dyn SpareProjectHooks>) {
-        let spares = Arc::clone(lock(&self.projects).entry(self.key(project_path)).or_default());
+        let spares = Arc::clone(
+            lock(&self.projects)
+                .entry(self.key(project_path))
+                .or_default(),
+        );
         let (stop, alive) = {
             let mut state = lock(&spares);
             state.hooks = Some(hooks);
@@ -1008,7 +1078,8 @@ impl SpareWorktreePool {
             let signal = CancellationToken::new();
             {
                 let mut state = lock(spares);
-                if stop.is_cancelled() || self.worktrees.is_shutting_down() || state.hooks.is_none() {
+                if stop.is_cancelled() || self.worktrees.is_shutting_down() || state.hooks.is_none()
+                {
                     return;
                 }
                 state.build = Some(Build {
@@ -1080,10 +1151,13 @@ impl SpareWorktreePool {
         catch_up_ms: f64,
         build_install_ms: Option<f64>,
     ) {
-        let Some(build_install_ms) = build_install_ms.filter(|milliseconds| *milliseconds > 0.0) else {
+        let Some(build_install_ms) = build_install_ms.filter(|milliseconds| *milliseconds > 0.0)
+        else {
             return;
         };
-        let path = self.worktrees.spare_file(project_path, NO_SAVING_VERDICT_FILE);
+        let path = self
+            .worktrees
+            .spare_file(project_path, NO_SAVING_VERDICT_FILE);
         let is_saving = catch_up_ms < build_install_ms * NO_SAVING_RATIO;
         let noted = if is_saving {
             let removed = self
@@ -1097,7 +1171,9 @@ impl SpareWorktreePool {
                 catch_up_ms,
                 decided_at: self.worktrees.iso_now(),
             });
-            self.worktrees.write_spare_json(project_path, path, verdict).await
+            self.worktrees
+                .write_spare_json(project_path, path, verdict)
+                .await
         };
         match noted {
             // The next claim decides again.
@@ -1186,12 +1262,18 @@ impl SpareWorktreePool {
         };
         for folder in folders {
             let path = self.worktrees.spare_path(project_path, &folder);
-            if referenced.contains(&folder) || self.worktrees.is_worktree_creation_in_flight(&path) {
+            if referenced.contains(&folder) || self.worktrees.is_worktree_creation_in_flight(&path)
+            {
                 continue;
             }
-            let record = self.worktrees.read_spare_record(project_path, &folder).await;
+            let record = self
+                .worktrees
+                .read_spare_record(project_path, &folder)
+                .await;
             let reason = match (&record, inputs) {
-                (Some(record), Some(inputs)) if spare_inputs_match(&record.inputs, inputs) => continue,
+                (Some(record), Some(inputs)) if spare_inputs_match(&record.inputs, inputs) => {
+                    continue;
+                }
                 (Some(_), _) => "stale settings",
                 (None, _) => "no ready record",
             };
@@ -1235,7 +1317,9 @@ impl SpareWorktreePool {
     ) -> Result<(), WorktreeError> {
         let root = self.worktrees.spare_records_root_for(project_path);
         let platform = self.worktrees.platform();
-        let files = self.worktrees.on_disk(move |disk| disk.readdir(&root, platform));
+        let files = self
+            .worktrees
+            .on_disk(move |disk| disk.readdir(&root, platform));
         // Without that folder no spare was ever made here.
         let files = files.await.unwrap_or_default();
         if files.is_empty() {
@@ -1307,9 +1391,13 @@ async fn check_out_spare(
     )))
 }
 
-async fn read_folders(referenced_folders: &ReferencedFolders) -> Result<HashSet<String>, WorktreeError> {
+async fn read_folders(
+    referenced_folders: &ReferencedFolders,
+) -> Result<HashSet<String>, WorktreeError> {
     let read = Arc::clone(referenced_folders);
-    blocking(move || read()).await.map_err(WorktreeError::Outside)
+    blocking(move || read())
+        .await
+        .map_err(WorktreeError::Outside)
 }
 
 /// A number of milliseconds as JavaScript has it. No script runs long enough to lose any.

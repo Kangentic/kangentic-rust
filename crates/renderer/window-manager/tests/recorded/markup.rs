@@ -15,18 +15,19 @@ use kangentic_ui_kit::link::use_core_provider;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
 use kangentic_ui_stores_board::{Shared, Store};
 use kangentic_ui_window_manager::components::{
-    FootprintPlace, FootprintResizer, SeamPlace, SnapPreview, TileSplitter, WindowFrame, WindowManagerLayer,
+    FootprintPlace, FootprintResizer, SeamPlace, SnapPreview, TileSplitter, WindowFrame,
+    WindowManagerLayer,
 };
 use kangentic_ui_window_manager::store::geometry::{ContainerSize, PixelRect};
 use kangentic_ui_window_manager::store::window_store::WindowManagerOptions;
 use kangentic_ui_window_manager::tiling::resolve_layout::{LayoutOptions, resolve_tile_layout};
 use kangentic_ui_window_manager::views::{
-    ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView, TaskWorkflowPanelInput,
-    WindowViews,
+    ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView,
+    TaskWorkflowPanelInput, WindowViews,
 };
 use kangentic_ui_window_manager::{
-    ManagedWindow, TaskDetailRenderInput, WindowContentKind, WindowManager, WindowManagerLayerOptions,
-    WindowsApp, use_window_manager_provider, use_windows_app_provider,
+    ManagedWindow, TaskDetailRenderInput, WindowContentKind, WindowManager,
+    WindowManagerLayerOptions, WindowsApp, use_window_manager_provider, use_windows_app_provider,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};

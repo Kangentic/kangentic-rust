@@ -48,7 +48,10 @@ pub fn remote_claude_spawn_patch(directory_on_host: &str, host_home: &str) -> Ve
     };
     let mut ops = vec![
         JsonPatchOp::CopyIfAbsent {
-            from: at(project.unwrap_or(directory_on_host), "enabledMcpjsonServers"),
+            from: at(
+                project.unwrap_or(directory_on_host),
+                "enabledMcpjsonServers",
+            ),
             at: at(directory_on_host, "enabledMcpjsonServers"),
             fallback: json!([]),
         },
@@ -115,15 +118,28 @@ pub async fn ensure_remote_claude_spawn_config(
     }
     // A worktree has its own, where "always allow" is kept.
     let worktree_local = platform.join(&[&directory, ".claude", "settings.local.json"]);
-    if !pulls.iter().any(|(_, local_path)| *local_path == worktree_local) {
+    if !pulls
+        .iter()
+        .any(|(_, local_path)| *local_path == worktree_local)
+    {
         pulls.push((on_host(&worktree_local), worktree_local));
     }
     // The first failure is the answer, and the others go on. A patch that fails does not keep the settings from coming
     // here.
     let host = files.clone();
-    let patched = going_on(async move { host.0.json_patch(patch).await.map_err(RemoteTrustError::from) });
+    let patched = going_on(async move {
+        host.0
+            .json_patch(patch)
+            .await
+            .map_err(RemoteTrustError::from)
+    });
     let pulls = pulls.into_iter().map(|(host_path, local_path)| {
-        going_on(pull_file(machine.clone(), files.clone(), host_path, local_path))
+        going_on(pull_file(
+            machine.clone(),
+            files.clone(),
+            host_path,
+            local_path,
+        ))
     });
     let pulls: Vec<_> = pulls.collect();
     let (result, _) = try_join(patched, try_join_all(pulls)).await?;
@@ -155,7 +171,13 @@ async fn pull_file(
         let disk = &machine.disk;
         let Some(content) = content else {
             let removed = disk.remove_file(&local_path);
-            return removed.or_else(|error| if is_not_found(&error) { Ok(()) } else { Err(error) });
+            return removed.or_else(|error| {
+                if is_not_found(&error) {
+                    Ok(())
+                } else {
+                    Err(error)
+                }
+            });
         };
         // A copy that did not change keeps its time, which a watcher looks at.
         if disk

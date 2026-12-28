@@ -92,7 +92,8 @@ mod page {
         .into_js_value();
         let is_warm = {
             let projects = projects.clone();
-            Closure::<dyn Fn(String) -> bool>::new(move |id: String| projects.is_warm(&id)).into_js_value()
+            Closure::<dyn Fn(String) -> bool>::new(move |id: String| projects.is_warm(&id))
+                .into_js_value()
         };
         // Of what is kept of a project the cases read its settings alone.
         let snapshot = Closure::<dyn Fn(String) -> JsValue>::new(move |id: String| {
@@ -148,7 +149,8 @@ mod page {
         let warm_kind = said("popOut", "warmKind").and_then(|kind| kind.as_string());
         let locale = said("language", "getBootLocale").and_then(|locale| locale.as_string());
         let computer = text_of_api("platform").zip(text_of_api("arch"));
-        let after = |prefix: &str, value: Option<String>| value.map(|value| format!("{prefix}{value}"));
+        let after =
+            |prefix: &str, value: Option<String>| value.map(|value| format!("{prefix}{value}"));
         [
             after(
                 POPOUT_ARG_PREFIX,

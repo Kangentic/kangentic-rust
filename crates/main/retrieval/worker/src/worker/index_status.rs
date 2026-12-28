@@ -12,7 +12,9 @@ use kangentic_retrieval_embedder::summary::store::SummaryStore;
 use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
 use kangentic_retrieval_index::corpora::{IndexCorpus, index_corpus};
 use kangentic_retrieval_index::index_counts::{IndexCountsOptions, read_index_counts};
-use kangentic_retrieval_index::retrieval_service::{IndexStatus, ProjectIndexRead, ReadIndexStatus};
+use kangentic_retrieval_index::retrieval_service::{
+    IndexStatus, ProjectIndexRead, ReadIndexStatus,
+};
 use kangentic_retrieval_index::store::{CorpusTotals, RetrievalStore};
 use kangentic_retrieval_index::timed_slices::time_sync_work;
 use kangentic_retrieval_index::vec::has_vec_support;
@@ -81,7 +83,9 @@ impl IndexStatusReader {
         {
             return Ok(kept.totals.clone());
         }
-        let totals = time_sync_work(&self.timer, "status:source-totals", || store.corpus_totals())?;
+        let totals = time_sync_work(&self.timer, "status:source-totals", || {
+            store.corpus_totals()
+        })?;
         let kept = Totals {
             expires_at: now + totals_kept_ms(project_id),
             totals: totals.clone(),
@@ -112,7 +116,8 @@ impl IndexStatusReader {
                 semantic: request.semantic,
                 summaries: request.summaries,
             };
-            let counts = read_index_counts(&store, &SummaryStore::new(connection), &totals, options);
+            let counts =
+                read_index_counts(&store, &SummaryStore::new(connection), &totals, options);
             Ok(Some(ProjectIndexRead {
                 project_id: project_id.to_owned(),
                 corpora: counts.corpora,
@@ -138,7 +143,8 @@ impl IndexStatusReader {
         let mut order = project_ids.clone();
         {
             let last_reads = self.last_reads.borrow();
-            let read_at = |id: &String| last_reads.get(id).map_or(f64::NEG_INFINITY, |last| last.at);
+            let read_at =
+                |id: &String| last_reads.get(id).map_or(f64::NEG_INFINITY, |last| last.at);
             order.sort_by(|left, right| read_at(left).total_cmp(&read_at(right)));
         }
         let mut has_vec = false;
@@ -164,7 +170,9 @@ impl IndexStatusReader {
                         at: self.clock.now(),
                         read: read.clone(),
                     };
-                    self.last_reads.borrow_mut().insert(project_id.clone(), last);
+                    self.last_reads
+                        .borrow_mut()
+                        .insert(project_id.clone(), last);
                     fresh.insert(project_id, read);
                 }
                 None => {

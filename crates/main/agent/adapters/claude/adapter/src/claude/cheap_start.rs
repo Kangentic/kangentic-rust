@@ -95,8 +95,10 @@ pub fn is_cheap_line(line: &str) -> bool {
 /// tell it from an option without knowing every shell.
 fn named_once<'a>(line: &'a str, name: &str) -> Option<&'a str> {
     static NAMED: LazyLock<Option<Regex>> = LazyLock::new(|| {
-        Regex::new(r#"(--model|--effort|--permission-mode|--resume)(?:=|\s+)["']?([^\s"']*)["']?(?:\s|$)"#)
-            .ok()
+        Regex::new(
+            r#"(--model|--effort|--permission-mode|--resume)(?:=|\s+)["']?([^\s"']*)["']?(?:\s|$)"#,
+        )
+        .ok()
     });
     let option = NAMED
         .as_ref()?
@@ -111,7 +113,10 @@ fn named_once<'a>(line: &'a str, name: &str) -> Option<&'a str> {
         && ['"', '\'']
             .iter()
             .all(|quote| before.matches(*quote).count() % 2 == 0);
-    option.get(2).filter(|_| is_an_option).map(|value| value.as_str())
+    option
+        .get(2)
+        .filter(|_| is_an_option)
+        .map(|value| value.as_str())
 }
 
 /// Whether a line that the app types into a running Claude keeps it cheap. All that changes neither does.
@@ -178,8 +183,14 @@ mod tests {
                 "claude --model haiku-9 --effort low --permission-mode acceptEdits",
                 false,
             ),
-            ("claude --model --effort low --permission-mode acceptEdits", false),
-            ("claude --effort low --permission-mode acceptEdits --model", false),
+            (
+                "claude --model --effort low --permission-mode acceptEdits",
+                false,
+            ),
+            (
+                "claude --effort low --permission-mode acceptEdits --model",
+                false,
+            ),
             (
                 "claude -- --model haiku --effort low --permission-mode acceptEdits",
                 false,
@@ -202,7 +213,10 @@ mod tests {
             ("--permission-mode dontAsk", true),
             ("--permission-mode plan", false),
             ("--permission-mode auto", false),
-            ("--permission-mode acceptEdits --permission-mode plan", false),
+            (
+                "--permission-mode acceptEdits --permission-mode plan",
+                false,
+            ),
             ("--dangerously-skip-permissions", false),
             // The option wins over the mode.
             (
@@ -219,7 +233,10 @@ mod tests {
             ("--permission-mode plan --resume 1b21f8d3", false),
             ("-- --resume 1b21f8d3", false),
             ("--dangerously-skip-permissions --resume 1b21f8d3", false),
-            ("--allow-dangerously-skip-permissions --resume 1b21f8d3", true),
+            (
+                "--allow-dangerously-skip-permissions --resume 1b21f8d3",
+                true,
+            ),
         ] {
             let line = format!("claude --model haiku --effort low {mode}");
             assert_eq!(is_cheap_line(&line), expected, "{line}");

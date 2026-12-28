@@ -28,7 +28,8 @@ fn gone(queue: &Queue, open: Option<&str>) -> FakeApp {
         projects.set_missing_path_project(Some(second.clone()));
         projects.projects = Shared::new(vec![first.clone(), second.clone()]);
     });
-    app.window.answer("dialog.selectFolder", json!("/work/moved"));
+    app.window
+        .answer("dialog.selectFolder", json!("/work/moved"));
     let moved = project("b", "Second", "/work/moved");
     let relocated = json!({ "project": *moved, "warnings": [] });
     app.window.answer("projects.relocate", relocated);
@@ -37,12 +38,18 @@ fn gone(queue: &Queue, open: Option<&str>) -> FakeApp {
 }
 
 fn locate(queue: &Queue, app: &FakeApp) {
-    drop(app.app.start(locate_project(app.app.clone(), "b".to_owned())));
+    drop(
+        app.app
+            .start(locate_project(app.app.clone(), "b".to_owned())),
+    );
     queue.run();
 }
 
 fn asked_methods(app: &FakeApp) -> Vec<Value> {
-    app.asked().into_iter().map(|line| line[0].clone()).collect()
+    app.asked()
+        .into_iter()
+        .map(|line| line[0].clone())
+        .collect()
 }
 
 #[test]
@@ -52,8 +59,14 @@ fn a_project_that_was_not_open_opens_from_its_new_folder() {
     locate(&queue, &app);
     let asked = app.asked();
     assert_eq!(asked[0], json!(["dialog.selectFolder", [{}]]));
-    assert_eq!(asked[1], json!(["projects.relocate", ["b", "/work/moved", null]]));
-    assert!(asked.contains(&json!(["projects.open", ["b"]])), "{asked:?}");
+    assert_eq!(
+        asked[1],
+        json!(["projects.relocate", ["b", "/work/moved", null]])
+    );
+    assert!(
+        asked.contains(&json!(["projects.open", ["b"]])),
+        "{asked:?}"
+    );
     let body = "\"Second\" now points at /work/moved.";
     assert_eq!(
         app.shown_toasts(),
@@ -68,7 +81,9 @@ fn the_open_project_is_opened_once() {
     let app = gone(&queue, Some("b"));
     locate(&queue, &app);
     let asked = asked_methods(&app);
-    let opened = asked.iter().filter(|method| **method == json!("projects.open"));
+    let opened = asked
+        .iter()
+        .filter(|method| **method == json!("projects.open"));
     assert_eq!(opened.count(), 1, "{asked:?}");
     let body = "\"Second\" now points at /work/moved.";
     assert_eq!(
@@ -104,7 +119,10 @@ fn a_folder_that_cannot_be_used_says_why() {
         "The folder is not a project."
     ]);
     assert_eq!(app.shown_toasts(), [toast]);
-    assert_eq!(asked_methods(&app), ["dialog.selectFolder", "projects.relocate"]);
+    assert_eq!(
+        asked_methods(&app),
+        ["dialog.selectFolder", "projects.relocate"]
+    );
 }
 
 /// Main marks the text of a failure it has reported.

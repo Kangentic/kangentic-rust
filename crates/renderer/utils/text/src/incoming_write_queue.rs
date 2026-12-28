@@ -83,7 +83,11 @@ pub struct IncomingWriteQueue {
 
 impl IncomingWriteQueue {
     /// `chunk_size` is [`DEFAULT_INCOMING_CHUNK`] in the app, and never below 2, the length of one character.
-    pub fn new(pane: Box<dyn IncomingWrites>, microtasks: Rc<dyn Microtasks>, chunk_size: usize) -> Rc<Self> {
+    pub fn new(
+        pane: Box<dyn IncomingWrites>,
+        microtasks: Rc<dyn Microtasks>,
+        chunk_size: usize,
+    ) -> Rc<Self> {
         Rc::new(Self {
             pane,
             microtasks,
@@ -173,7 +177,8 @@ impl IncomingWriteQueue {
         let queue = Rc::clone(self);
         if self.pane.should_drop() {
             self.pane.ack(length);
-            self.microtasks.queue_microtask(Box::new(move || queue.drain()));
+            self.microtasks
+                .queue_microtask(Box::new(move || queue.drain()));
             return;
         }
         let done = move || {

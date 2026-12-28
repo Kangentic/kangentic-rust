@@ -117,7 +117,9 @@ impl TrackedFile {
 
     /// Whether the host's file is one a rewrite would lose something of, such as its comments.
     fn is_unreadable_json(&self) -> bool {
-        let content = self.host_content().filter(|_| self.relative.ends_with(".json"));
+        let content = self
+            .host_content()
+            .filter(|_| self.relative.ends_with(".json"));
         content.is_some_and(|content| {
             let text = content.strip_prefix('\u{feff}').unwrap_or(&content);
             !trim(text).is_empty() && serde_json::from_str::<IgnoredAny>(text).is_err()
@@ -281,12 +283,17 @@ impl HostFileSyncs {
                 host_content: Mutex::new(None),
             })
         };
-        let home = declaration.home.iter().map(|relative| (FileKind::Home, relative));
+        let home = declaration
+            .home
+            .iter()
+            .map(|relative| (FileKind::Home, relative));
         let project = declaration
             .project
             .iter()
             .map(|relative| (FileKind::Project, relative));
-        let tracked = home.chain(project).map(|(kind, relative)| track(kind, relative));
+        let tracked = home
+            .chain(project)
+            .map(|(kind, relative)| track(kind, relative));
         Ok(HostFileSync {
             syncs: self.clone(),
             pulled: Arc::new(Pulled {
@@ -368,12 +375,16 @@ impl HostFileSyncs {
         if declaration.home.is_empty() && declaration.project.is_empty() {
             return Ok(None);
         }
-        self.pull(declaration, working_directory, place).await.map(Some)
+        self.pull(declaration, working_directory, place)
+            .await
+            .map(Some)
     }
 
     /// `rememberHostFileSync(sessionId, sync)`
     pub fn remember(&self, session_id: &str, sync: HostFileSync) {
-        lock(&self.0.state).by_session.insert(session_id.to_owned(), sync);
+        lock(&self.0.state)
+            .by_session
+            .insert(session_id.to_owned(), sync);
     }
 
     /// `pushHostFilesForSpawn(hostFiles, sessionId, onFailure)`: the last step of a start. It is remembered
@@ -451,7 +462,11 @@ impl HostFileSync {
     }
 
     fn keys(&self) -> IndexSet<FileKey> {
-        self.pulled.tracked.iter().map(|file| file.key.clone()).collect()
+        self.pulled
+            .tracked
+            .iter()
+            .map(|file| file.key.clone())
+            .collect()
     }
 
     fn warn(&self, line: &str) {
@@ -479,7 +494,10 @@ impl HostFileSync {
         Ok(())
     }
 
-    fn read_local(&self, file: &TrackedFile) -> impl Future<Output = Result<Option<String>>> + Send + use<> {
+    fn read_local(
+        &self,
+        file: &TrackedFile,
+    ) -> impl Future<Output = Result<Option<String>>> + Send + use<> {
         let (disk, path) = (self.deps().disk.clone(), file.local_path.clone());
         blocking(move || read_text(&*disk, &path))
     }
@@ -681,7 +699,11 @@ impl HostFileSync {
             .iter()
             .map(|removal| (path_of(removal), removal.expected.clone()))
             .collect();
-        let removed = self.pulled.files.remove_files_as(paths, Some(expected)).await?;
+        let removed = self
+            .pulled
+            .files
+            .remove_files_as(paths, Some(expected))
+            .await?;
         let refused = self.refused(removed.conflicts, on_conflict, "removed")?;
         for removal in removals {
             let file = &self.pulled.tracked[removal.index];
@@ -757,7 +779,10 @@ impl HostFileSync {
                 keep_existing_mode: None,
             };
             let written = files.write_files(vec![write]).await?;
-            if written.conflicts.is_none_or(|conflicts| conflicts.is_empty()) {
+            if written
+                .conflicts
+                .is_none_or(|conflicts| conflicts.is_empty())
+            {
                 return Ok(());
             }
         }

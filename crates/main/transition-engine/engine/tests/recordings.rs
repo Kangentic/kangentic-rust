@@ -1,5 +1,9 @@
 //! Every recorded call of the originals, made again on the port.
-#![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 #[path = "recordings/automations.rs"]
 mod automations;

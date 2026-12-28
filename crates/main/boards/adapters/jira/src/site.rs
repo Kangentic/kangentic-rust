@@ -61,23 +61,30 @@ pub(super) fn normalize(input: &str) -> Result<String, BoardError> {
     } else {
         format!("https://{input}")
     };
-    let url =
-        Url::parse(&with_scheme).map_err(|_| BoardError::refusal(format!("Not a Jira site: {input}")))?;
+    let url = Url::parse(&with_scheme)
+        .map_err(|_| BoardError::refusal(format!("Not a Jira site: {input}")))?;
     if is_cloud(&url) {
         return Ok(origin(&url));
     }
     if root_index(url.path()).is_some() {
         return Ok(base_of(&url));
     }
-    Ok(format!("{}{}", origin(&url), url.path().trim_end_matches('/')))
+    Ok(format!(
+        "{}{}",
+        origin(&url),
+        url.path().trim_end_matches('/')
+    ))
 }
 
 /// `detectDeployment`: asks the site what it is. When it does not say, its name decides.
-pub(super) async fn detect_deployment(http: &dyn Http, base: &str) -> Result<JiraDeployment, BoardError> {
+pub(super) async fn detect_deployment(
+    http: &dyn Http,
+    base: &str,
+) -> Result<JiraDeployment, BoardError> {
     let url = Url::parse(base).map_err(|_| BoardError::unexpected_shape("Invalid URL"))?;
     let asked = async {
-        let request =
-            HttpRequest::get(format!("{base}/rest/api/2/serverInfo")).header("accept", "application/json");
+        let request = HttpRequest::get(format!("{base}/rest/api/2/serverInfo"))
+            .header("accept", "application/json");
         let answer = fetch(http, request, DETECT_TIMEOUT).await.ok()?;
         let info = answer.is_ok().then(|| answer.json().ok())??;
         let kind = field(&info, "deploymentType").ok()?.as_str()?;

@@ -12,7 +12,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{
-    BoardStopFacts, WorkflowMoveCheck, WorkflowMoveOrigin, is_stopped_on_board, workflow_move_refusal,
+    BoardStopFacts, WorkflowMoveCheck, WorkflowMoveOrigin, is_stopped_on_board,
+    workflow_move_refusal,
 };
 use kangentic_shared_types::*;
 use kangentic_ui_stores_board::board::BoardWindow;
@@ -86,9 +87,17 @@ impl FakeWindow {
         self.log.borrow_mut().push(shrink(entry));
     }
 
-    pub fn call<T: DeserializeOwned + 'static>(&self, name: &str, arguments: Vec<Value>) -> Answer<T> {
+    pub fn call<T: DeserializeOwned + 'static>(
+        &self,
+        name: &str,
+        arguments: Vec<Value>,
+    ) -> Answer<T> {
         let mut entry = vec![json!("call"), json!(name)];
-        entry.extend(arguments.into_iter().map(|argument| sorted(shrink(argument))));
+        entry.extend(
+            arguments
+                .into_iter()
+                .map(|argument| sorted(shrink(argument))),
+        );
         self.log.borrow_mut().push(entry.into());
         let settled = Settled::default();
         if let Some(reply) = self.replies.get(name) {
@@ -142,7 +151,12 @@ impl FakeWindow {
             let work = std::mem::take(&mut *self.work.borrow_mut());
             let unfinished: Vec<_> = work
                 .into_iter()
-                .filter_map(|mut work| work.as_mut().poll(&mut context).is_pending().then_some(work))
+                .filter_map(|mut work| {
+                    work.as_mut()
+                        .poll(&mut context)
+                        .is_pending()
+                        .then_some(work)
+                })
                 .collect();
             self.work.borrow_mut().splice(0..0, unfinished);
         }
@@ -262,7 +276,10 @@ impl Window for FakeWindow {
 }
 
 impl SessionWindow for FakeWindow {
-    fn spawn_transient(&self, input: SpawnTransientSessionInput) -> Answer<SpawnTransientSessionResult> {
+    fn spawn_transient(
+        &self,
+        input: SpawnTransientSessionInput,
+    ) -> Answer<SpawnTransientSessionResult> {
         self.call("sessions.spawnTransient", vec![json!(input)])
     }
 
@@ -281,7 +298,10 @@ impl SessionWindow for FakeWindow {
         )
     }
 
-    fn inject_settings(&self, input: SessionInjectSettingsInput) -> Answer<SessionInjectSettingsResult> {
+    fn inject_settings(
+        &self,
+        input: SessionInjectSettingsInput,
+    ) -> Answer<SessionInjectSettingsResult> {
         self.call("sessions.injectSettings", vec![json!(input)])
     }
 
@@ -428,7 +448,10 @@ impl BoardWindow for FakeWindow {
         input: &TaskSetRuntimeOverrideInput,
         project_id: Option<&str>,
     ) -> Answer<TaskSetRuntimeOverrideResult> {
-        self.call("tasks.setRuntimeOverride", vec![json!(input), json!(project_id)])
+        self.call(
+            "tasks.setRuntimeOverride",
+            vec![json!(input), json!(project_id)],
+        )
     }
 
     fn unarchive_task(&self, input: &TaskUnarchiveInput, project_id: Option<&str>) -> Answer<Task> {
@@ -443,7 +466,10 @@ impl BoardWindow for FakeWindow {
         self.call("tasks.bulkDelete", vec![json!(task_ids), json!(project_id)])
     }
 
-    fn on_bulk_delete_progress(&self, listener: Box<dyn Fn(TaskBulkDeleteProgress)>) -> Subscription {
+    fn on_bulk_delete_progress(
+        &self,
+        listener: Box<dyn Fn(TaskBulkDeleteProgress)>,
+    ) -> Subscription {
         self.note(json!(["call", "tasks.onBulkDeleteProgress", "a listener"]));
         self.bulk_progress.replace(Some(listener));
         let log = Rc::clone(&self.log);
@@ -458,7 +484,11 @@ impl BoardWindow for FakeWindow {
     ) -> Answer<()> {
         self.call(
             "tasks.bulkUnarchive",
-            vec![json!(task_ids), json!(target_swimlane_id), json!(project_id)],
+            vec![
+                json!(task_ids),
+                json!(target_swimlane_id),
+                json!(project_id),
+            ],
         )
     }
 
@@ -466,20 +496,34 @@ impl BoardWindow for FakeWindow {
         self.call("swimlanes.list", Vec::new())
     }
 
-    fn create_swimlane(&self, input: &SwimlaneCreateInput, project_id: Option<&str>) -> Answer<Swimlane> {
+    fn create_swimlane(
+        &self,
+        input: &SwimlaneCreateInput,
+        project_id: Option<&str>,
+    ) -> Answer<Swimlane> {
         self.call("swimlanes.create", vec![json!(input), json!(project_id)])
     }
 
-    fn update_swimlane(&self, input: &SwimlaneUpdateInput, project_id: Option<&str>) -> Answer<Swimlane> {
+    fn update_swimlane(
+        &self,
+        input: &SwimlaneUpdateInput,
+        project_id: Option<&str>,
+    ) -> Answer<Swimlane> {
         self.call("swimlanes.update", vec![json!(input), json!(project_id)])
     }
 
     fn delete_swimlane(&self, swimlane_id: &str, project_id: Option<&str>) -> Answer<()> {
-        self.call("swimlanes.delete", vec![json!(swimlane_id), json!(project_id)])
+        self.call(
+            "swimlanes.delete",
+            vec![json!(swimlane_id), json!(project_id)],
+        )
     }
 
     fn reorder_swimlanes(&self, swimlane_ids: &[String], project_id: Option<&str>) -> Answer<()> {
-        self.call("swimlanes.reorder", vec![json!(swimlane_ids), json!(project_id)])
+        self.call(
+            "swimlanes.reorder",
+            vec![json!(swimlane_ids), json!(project_id)],
+        )
     }
 
     fn list_automations(&self, project_id: Option<&str>) -> Answer<Vec<ColumnAutomation>> {
@@ -514,7 +558,11 @@ impl BoardWindow for FakeWindow {
         self.call("boardConfig.getBoardProfiles", vec![json!(project_id)])
     }
 
-    fn set_board_profiles(&self, profiles: &[BoardProfile], project_id: Option<&str>) -> Answer<()> {
+    fn set_board_profiles(
+        &self,
+        profiles: &[BoardProfile],
+        project_id: Option<&str>,
+    ) -> Answer<()> {
         self.call(
             "boardConfig.setBoardProfiles",
             vec![json!(profiles), json!(project_id)],
@@ -533,7 +581,10 @@ impl BoardWindow for FakeWindow {
         self.call("boardConfig.apply", vec![json!(project_id)])
     }
 
-    fn check_pending_changes(&self, input: &GitPendingChangesInput) -> Answer<GitPendingChangesResult> {
+    fn check_pending_changes(
+        &self,
+        input: &GitPendingChangesInput,
+    ) -> Answer<GitPendingChangesResult> {
         self.call("git.checkPendingChanges", vec![json!(input)])
     }
 
@@ -623,7 +674,12 @@ impl BoardWindow for FakeWindow {
         if task.workflow_id.is_none() || task.swimlane_id == target_swimlane_id {
             return None;
         }
-        let lane = |id: &str| swimlanes.iter().find(|lane| lane.id == id).map(|lane| &**lane);
+        let lane = |id: &str| {
+            swimlanes
+                .iter()
+                .find(|lane| lane.id == id)
+                .map(|lane| &**lane)
+        };
         let column_role = role_of(lane(&task.swimlane_id));
         let state = self.sessions.get();
         let session = state.session_by_task_id.get(&task.id);

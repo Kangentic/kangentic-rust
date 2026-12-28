@@ -74,13 +74,17 @@ pub fn is_not_found(error: &io::Error) -> bool {
     // ERROR_INVALID_REPARSE_DATA
     let by_code = [15, 123, 126, 161, 267, 4392];
     error.kind() == io::ErrorKind::NotFound
-        || cfg!(windows) && error.raw_os_error().is_some_and(|code| by_code.contains(&code))
+        || cfg!(windows)
+            && error
+                .raw_os_error()
+                .is_some_and(|code| by_code.contains(&code))
 }
 
 /// Whether Node calls the error `ENOTDIR`, which it never does on Windows.
 #[must_use]
 pub fn is_not_a_directory(error: &io::Error) -> bool {
-    error.kind() == io::ErrorKind::NotADirectory && !(cfg!(windows) && error.raw_os_error().is_some())
+    error.kind() == io::ErrorKind::NotADirectory
+        && !(cfg!(windows) && error.raw_os_error().is_some())
 }
 
 /// Whether Node calls the error `ELOOP`: links that lead to each other.

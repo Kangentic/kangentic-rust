@@ -56,22 +56,37 @@ enum Awaited {
 impl Repolls {
     /// Whether an old verdict may stay for another wait.
     pub fn may_hold(&self, task_id: &str) -> bool {
-        let attempt = self.pending.get(task_id).map_or(0, |pending| pending.attempt);
+        let attempt = self
+            .pending
+            .get(task_id)
+            .map_or(0, |pending| pending.attempt);
         attempt < PENDING_VERDICT_RETRY_DELAYS_MS.len()
     }
 
     fn timer(&mut self, awaited: Awaited, task_id: &str) -> Option<&mut Option<Timer>> {
         match awaited {
-            Awaited::Verdict => self.pending.get_mut(task_id).map(|pending| &mut pending.timer),
-            Awaited::Checks => self.in_flight.get_mut(task_id).map(|checks| &mut checks.timer),
+            Awaited::Verdict => self
+                .pending
+                .get_mut(task_id)
+                .map(|pending| &mut pending.timer),
+            Awaited::Checks => self
+                .in_flight
+                .get_mut(task_id)
+                .map(|checks| &mut checks.timer),
         }
     }
 
     /// Forgets that a task is waited for, and its next look.
     fn clear(&mut self, awaited: Awaited, task_id: &str) {
         let timer = match awaited {
-            Awaited::Verdict => self.pending.remove(task_id).and_then(|pending| pending.timer),
-            Awaited::Checks => self.in_flight.remove(task_id).and_then(|checks| checks.timer),
+            Awaited::Verdict => self
+                .pending
+                .remove(task_id)
+                .and_then(|pending| pending.timer),
+            Awaited::Checks => self
+                .in_flight
+                .remove(task_id)
+                .and_then(|checks| checks.timer),
         };
         if let Some(timer) = timer {
             timer.task.abort();
@@ -107,7 +122,13 @@ impl PrLinks {
             force: true,
             ..request.clone()
         };
-        let timer = self.start(&mut state.repolls, Awaited::Verdict, task_id, *delay, request);
+        let timer = self.start(
+            &mut state.repolls,
+            Awaited::Verdict,
+            task_id,
+            *delay,
+            request,
+        );
         let pending = Pending {
             attempt: attempt + 1,
             timer: Some(timer),
@@ -150,7 +171,13 @@ impl PrLinks {
                 ..request.clone()
             };
             let delay = IN_FLIGHT_VERDICT_REPOLL_MS;
-            Some(self.start(&mut state.repolls, Awaited::Checks, &task.id, delay, request))
+            Some(self.start(
+                &mut state.repolls,
+                Awaited::Checks,
+                &task.id,
+                delay,
+                request,
+            ))
         };
         let checks = InFlight {
             started_at,
@@ -202,7 +229,12 @@ impl PrLinks {
         mut request: PrLinkRequest,
     ) -> BoxFuture<'static, ()> {
         // `repollDeps`
-        request.on_linked = Arc::clone(request.on_repoll_linked.as_ref().unwrap_or(&request.on_linked));
+        request.on_linked = Arc::clone(
+            request
+                .on_repoll_linked
+                .as_ref()
+                .unwrap_or(&request.on_linked),
+        );
         request.resolve_options.lookup_caller = Some(PrLookupCaller::LinkPass);
         let links = self.clone();
         Box::pin(async move {
@@ -239,8 +271,14 @@ impl PrLinks {
     pub fn cancel_pending_verdict_repolls(&self) {
         let mut state = self.state();
         let repolls = &mut state.repolls;
-        let pending = repolls.pending.drain().filter_map(|(_, pending)| pending.timer);
-        let checks = repolls.in_flight.drain().filter_map(|(_, checks)| checks.timer);
+        let pending = repolls
+            .pending
+            .drain()
+            .filter_map(|(_, pending)| pending.timer);
+        let checks = repolls
+            .in_flight
+            .drain()
+            .filter_map(|(_, checks)| checks.timer);
         for timer in pending.chain(checks) {
             timer.task.abort();
         }

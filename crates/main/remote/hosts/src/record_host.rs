@@ -19,7 +19,9 @@ mod tests {
     #[test]
     fn reads_the_host() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "host-of-record") {
-            case.assert_returns(&host_of_record(case.argument::<Option<String>>(0).as_deref()));
+            case.assert_returns(&host_of_record(
+                case.argument::<Option<String>>(0).as_deref(),
+            ));
         }
     }
 }

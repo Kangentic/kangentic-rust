@@ -27,7 +27,8 @@ use crate::{Computer, each_case, target_named};
 
 const ID: &str = "3f1c2b7e-1d2a-4c55-9a7e-0b5e1c9d8f00";
 const CWD: &str = "/home/dev/project";
-const HISTORY: &str = "/home/dev/project/.aider.chat.history.3f1c2b7e-1d2a-4c55-9a7e-0b5e1c9d8f00.md";
+const HISTORY: &str =
+    "/home/dev/project/.aider.chat.history.3f1c2b7e-1d2a-4c55-9a7e-0b5e1c9d8f00.md";
 
 /// Aider on a computer whose programs `answer` answers. Its hook program is `hook`.
 fn aider_with(
@@ -135,12 +136,15 @@ fn names_the_history_file() {
 #[test]
 fn reads_a_conversation() {
     each_case("aider-history-markdown", |case| {
-        let (text, id, first): (String, String, u64) = (case.argument(0), case.argument(1), case.argument(2));
+        let (text, id, first): (String, String, u64) =
+            (case.argument(0), case.argument(1), case.argument(2));
         case.assert_returns(&parse_aider_history_markdown(&text, &id, first));
     });
     each_case("aider-transcript", |case| {
         let machine = Computer::of(case).machine;
-        let window_bytes = case.argument::<Option<u64>>(1).unwrap_or(MAX_PARSE_SOURCE_BYTES);
+        let window_bytes = case
+            .argument::<Option<u64>>(1)
+            .unwrap_or(MAX_PARSE_SOURCE_BYTES);
         case.assert_returns(&json!({
             "transcript": parse_aider_transcript(&machine, ID, CWD, window_bytes),
             "usage": aider_transcript_usage(&machine, ID, CWD, window_bytes),
@@ -151,7 +155,9 @@ fn reads_a_conversation() {
 #[test]
 fn a_session_with_no_id_or_folder_has_no_usage() {
     let computer = Computer::with(FakeDisk::default(), Platform::Linux);
-    computer.disk.put(HISTORY, "> Tokens: 5 sent, 6 received.\n");
+    computer
+        .disk
+        .put(HISTORY, "> Tokens: 5 sent, 6 received.\n");
     let adapter = aider_on(&computer);
     assert!(adapter.transcript_usage(Some(ID), Some(CWD)).is_some());
     assert_eq!(adapter.transcript_usage(None, Some(CWD)), None);
@@ -165,7 +171,9 @@ fn a_session_with_no_id_or_folder_has_no_usage() {
 #[test]
 fn sees_that_a_command_was_taken() {
     each_case("aider-last-user-prompt", |case| {
-        case.assert_returns(&extract_last_aider_user_prompt(&case.argument::<Vec<String>>(0)));
+        case.assert_returns(&extract_last_aider_user_prompt(
+            &case.argument::<Vec<String>>(0),
+        ));
     });
     each_case("aider-command-submitted", |case| {
         let computer = Computer::of(case);
@@ -206,7 +214,10 @@ fn says_what_aider_can_do() {
             "envFileVar": accounts.env_file_var,
             "overriding": accounts.base.overriding_credential_env_vars,
         }));
-        assert!(accounts.base.is_usage_limit_failure.is_none() && accounts.base.is_plan_refusal.is_none());
+        assert!(
+            accounts.base.is_usage_limit_failure.is_none()
+                && accounts.base.is_plan_refusal.is_none()
+        );
     });
     each_case("aider-idle", |case| {
         case.assert_returns(&AiderAdapter::detects_idle(&case.argument::<String>(0)));
@@ -269,7 +280,9 @@ fn a_hook_program_no_quoting_carries_leaves_the_flags_out() {
         let (adapter, _) = aider_with(&computer, hook, |_| failed("not-started"));
         let command = adapter.build_command(&session_at("/p/events.jsonl"));
         let flags = " --notifications --notifications-command ";
-        command.split_once(flags).map(|(_, command)| command.to_owned())
+        command
+            .split_once(flags)
+            .map(|(_, command)| command.to_owned())
     };
     let bare = command_with(r"C:\app\hook.exe", Platform::Windows);
     assert_eq!(
@@ -289,7 +302,9 @@ fn a_session_starts_without_its_hook_when_the_disk_fails() {
     let computer = Computer::with(FakeDisk::default(), Platform::Windows);
     let events = r"C:\Users\dev\project\s\events.jsonl";
     let signal = r"C:\Users\dev\project\s\wsl-hooks\signal";
-    computer.disk.fail("write", signal, ErrorKind::PermissionDenied);
+    computer
+        .disk
+        .fail("write", signal, ErrorKind::PermissionDenied);
     let options = SpawnCommandOptions {
         cli_target: target_named("wsl", "aider"),
         ..session_at(events)
@@ -351,7 +366,11 @@ async fn reads_the_help_of_an_aider_once() {
     let run = |path: &str| json!([path, ["--help"], 15_000, 1_048_576, false]);
     assert_eq!(
         asked,
-        [run("/usr/bin/aider"), run("/usr/bin/aider"), run("/opt/aider")]
+        [
+            run("/usr/bin/aider"),
+            run("/usr/bin/aider"),
+            run("/opt/aider")
+        ]
     );
 }
 
@@ -395,7 +414,9 @@ async fn asks_an_aider_in_a_distro_there() {
     assert_eq!(asked.len(), 1);
     let asked = asked[0].to_string();
     assert!(
-        asked.contains("wsl") && asked.contains("/home/dev/.local/bin/aider") && asked.contains("--help"),
+        asked.contains("wsl")
+            && asked.contains("/home/dev/.local/bin/aider")
+            && asked.contains("--help"),
         "{asked}"
     );
 }

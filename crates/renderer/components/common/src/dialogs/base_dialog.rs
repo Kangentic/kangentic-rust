@@ -68,7 +68,11 @@ fn trapped_tab(content: &WebElement, is_backward: bool) -> Option<Option<WebElem
     };
     let focused = page::focused();
     let is_outside = !content.contains(focused.as_ref().map(AsRef::as_ref));
-    let (edge, next) = if is_backward { (first, last) } else { (last, first) };
+    let (edge, next) = if is_backward {
+        (first, last)
+    } else {
+        (last, first)
+    };
     (is_outside || focused.as_ref() == Some(edge)).then(|| Some(next.clone()))
 }
 
@@ -135,7 +139,9 @@ pub fn BaseDialog(
     });
     use_drop(move || {
         // The dialog that takes this one's place may have it already.
-        if let Some(close_ref) = close_ref.filter(|close_ref| close_ref.0.get() == Some(request_close)) {
+        if let Some(close_ref) =
+            close_ref.filter(|close_ref| close_ref.0.get() == Some(request_close))
+        {
             close_ref.0.set(None);
         }
     });
@@ -324,7 +330,10 @@ fn use_focus_trap(trap_focus: bool, content: &page::ElementRef) {
         if content.contains(focused.as_ref().map(AsRef::as_ref)) {
             return;
         }
-        let preferred = content.query_selector("[data-initial-focus]").ok().flatten();
+        let preferred = content
+            .query_selector("[data-initial-focus]")
+            .ok()
+            .flatten();
         let first = preferred.or_else(|| focusable_in(&content).into_iter().next());
         page::focus(&first.unwrap_or(content));
     }));

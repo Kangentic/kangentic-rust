@@ -8,12 +8,14 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::pop_out::shell_pop_out_params;
 use kangentic_shared_types::{
-    BrowserPaneVisibility, OrUnknown, PopOutDescriptor, PopOutTaskParams, ShellPaneOwner, StartBlockedReason,
-    SuspendedBy, SwimlaneRole, Task,
+    BrowserPaneVisibility, OrUnknown, PopOutDescriptor, PopOutTaskParams, ShellPaneOwner,
+    StartBlockedReason, SuspendedBy, SwimlaneRole, Task,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::backlog::task_pills::TaskPills;
-use kangentic_ui_common::dialogs::attachment_chip_strip::{AttachmentChipItem, AttachmentChipStrip};
+use kangentic_ui_common::dialogs::attachment_chip_strip::{
+    AttachmentChipItem, AttachmentChipStrip,
+};
 use kangentic_ui_common::dialogs::attachment_utils::is_image_media_type;
 use kangentic_ui_common::launch_overlay::LaunchOverlay;
 use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
@@ -25,7 +27,9 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{LOADER_CIRCLE, PLAY, ROTATE_CCW};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
-use kangentic_ui_stores_board::sessions::{PaneViewMode, select_shell_pane_open, select_shell_pane_session};
+use kangentic_ui_stores_board::sessions::{
+    PaneViewMode, select_shell_pane_open, select_shell_pane_session,
+};
 use kangentic_ui_utils_board::task_progress::{
     SessionDisplayKind, TaskDetailSurface, task_detail_surface_for,
 };
@@ -91,7 +95,9 @@ fn Description(
     });
     let chips = chips.collect::<Vec<_>>();
     let open = move |id: String| {
-        let attachment = attachments.iter().find(|attachment| attachment.file.id == id);
+        let attachment = attachments
+            .iter()
+            .find(|attachment| attachment.file.id == id);
         let Some(attachment) = attachment.cloned() else {
             return;
         };
@@ -200,15 +206,19 @@ pub fn TaskDetailBody(
         PopOutDescriptor::Changes(params_in(&host.project_id)),
         PopOutDescriptor::Shell(shell_params.clone()),
     ];
-    let [browser_is_out, changes_are_out, shell_is_out] = use_store(&app.pages.pop_outs, move |state| {
-        windows.each_ref().map(|window| state.is_open(window))
-    });
+    let [browser_is_out, changes_are_out, shell_is_out] =
+        use_store(&app.pages.pop_outs, move |state| {
+            windows.each_ref().map(|window| state.is_open(window))
+        });
     let panels = use_shown(
         &SESSIONS,
         (task.id.clone(), pane_project_id.clone(), shell_owner),
         |state, (task_id, project_id, owner)| {
             let project_id = Some(project_id.as_str()).filter(|id| !id.is_empty());
-            let changes_mode = state.changes_view_mode.get(task_id).and_then(OrUnknown::known);
+            let changes_mode = state
+                .changes_view_mode
+                .get(task_id)
+                .and_then(OrUnknown::known);
             let shell = select_shell_pane_session(&state.sessions, project_id, Some(owner));
             Panels {
                 changes_mode: changes_mode.unwrap_or(PaneViewMode::Split),
@@ -230,7 +240,8 @@ pub fn TaskDetailBody(
     // One panel at a time. One that has a window of its own does not show here too.
     let shows_browser = browser_open && !browser_is_out;
     let keeps_browser = !browser_open && panels.browser_held && !browser_is_out;
-    let drives_browser = use_agent_drive_veil(session_id.as_deref(), false).visible && shows_browser;
+    let drives_browser =
+        use_agent_drive_veil(session_id.as_deref(), false).visible && shows_browser;
     let shows_changes = changes_open && !shows_browser && !changes_are_out;
     let shows_shell = panels.shell_wanted
         && panels.shell_session_id.is_some()
@@ -238,7 +249,8 @@ pub fn TaskDetailBody(
         && !shows_changes
         && !shell_is_out;
     let has_right_panel = shows_changes || shows_browser || shows_shell || description_peek_open;
-    let shows_description = description_peek_open && !shows_browser && !shows_changes && !shows_shell;
+    let shows_description =
+        description_peek_open && !shows_browser && !shows_changes && !shows_shell;
     // The changes and the shell share a place, and either can take the whole row.
     let has_side_panel = shows_changes || shows_shell;
     let side_panel_expanded = shows_changes && panels.changes_mode == PaneViewMode::Expanded
@@ -301,7 +313,10 @@ pub fn TaskDetailBody(
         let (app, task_id) = (app.clone(), task.id.clone());
         move |is_expanding| {
             let mode = start_move(is_expanding);
-            drop(app.replica.set(|state| state.set_shell_view_mode(&task_id, mode)));
+            drop(
+                app.replica
+                    .set(|state| state.set_shell_view_mode(&task_id, mode)),
+            );
         }
     });
     let expand_changes = use_callback(move |()| move_changes.call(true));
@@ -409,7 +424,8 @@ pub fn TaskDetailBody(
         .filter(|_| has_session && surface == TaskDetailSurface::Terminal)
     {
         // The terminal stays until it has shrunk to nothing.
-        let has_terminal = !side_panel_expanded || current_move.is_some_and(|current| current.is_expanding);
+        let has_terminal =
+            !side_panel_expanded || current_move.is_some_and(|current| current.is_expanding);
         let terminal_basis = match current_move {
             Some(current) if current.is_expanding == current.runs => Some("0%".to_owned()),
             Some(_) => basis(true, split.ratio),
@@ -565,7 +581,9 @@ pub fn TaskDetailBody(
         let note = suspended_by
             .filter(|_| !toggling && !resume_failed && start_blocked_reason.is_none())
             .and_then(|by| match by.known() {
-                Some(SuspendedBy::User | SuspendedBy::LowMemory) => Some(t!("Stays paused until resumed.")),
+                Some(SuspendedBy::User | SuspendedBy::LowMemory) => {
+                    Some(t!("Stays paused until resumed."))
+                }
                 Some(SuspendedBy::Auto) => Some(t!("Paused while idle.")),
                 _ => None,
             });

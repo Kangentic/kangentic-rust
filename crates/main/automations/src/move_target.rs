@@ -27,7 +27,10 @@ pub fn resolve_move_target<'a>(
     requested: Option<&str>,
     route: Option<Route<'_>>,
 ) -> Result<&'a Swimlane, String> {
-    let mut board: Vec<&Swimlane> = columns.iter().filter(|column| is_on_board(column)).collect();
+    let mut board: Vec<&Swimlane> = columns
+        .iter()
+        .filter(|column| is_on_board(column))
+        .collect();
     board.sort_by(|left, right| {
         left.position
             .partial_cmp(&right.position)
@@ -36,11 +39,16 @@ pub fn resolve_move_target<'a>(
     let from = columns.iter().find(|column| column.id == from_column_id);
 
     let wanted = requested.map(column_name_key);
-    let (Some(requested), Some(wanted)) = (requested, wanted.filter(|wanted| wanted != "next")) else {
+    let (Some(requested), Some(wanted)) = (requested, wanted.filter(|wanted| wanted != "next"))
+    else {
         let from = from.ok_or("The task is in a column that no longer exists.")?;
         return match route {
-            Some(route) => next_on_route(columns, route, &from.id)
-                .ok_or_else(|| format!("There is no column after {} on this task's route.", from.name)),
+            Some(route) => next_on_route(columns, route, &from.id).ok_or_else(|| {
+                format!(
+                    "There is no column after {} on this task's route.",
+                    from.name
+                )
+            }),
             None => board
                 .into_iter()
                 .find(|column| column.position > from.position)

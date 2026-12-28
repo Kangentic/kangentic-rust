@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AppConfig, GitActionTarget, GitStageFilesInputPaths, Project, Session,
-    Task,
+    ActivityReason, ActivityState, AppConfig, GitActionTarget, GitStageFilesInputPaths, Project,
+    Session, Task,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_task_detail::git::git_badge::{changes_badge_kind, changes_facts};
@@ -73,7 +73,11 @@ fn Actions(with: Value) -> Element {
 fn Staging(with: Value) -> Element {
     let scene = use_context::<Rc<Scene>>();
     let changed = use_callback(move |()| scene.note(json!(["changed"])));
-    let staging = use_staging_actions(checkout(&with["checkout"]), with["gitBusy"] == true, changed);
+    let staging = use_staging_actions(
+        checkout(&with["checkout"]),
+        with["gitBusy"] == true,
+        changed,
+    );
     let shown = json!({
         "available": staging.available,
         "busy": staging.busy,
@@ -83,8 +87,9 @@ fn Staging(with: Value) -> Element {
         let paths: GitStageFilesInputPaths = read(&paths);
         staging.stage.call((paths, staged));
     };
-    let discard =
-        move |path: &str, to: DiscardRestoresTo| staging.request_discard.call((path.to_owned(), to));
+    let discard = move |path: &str, to: DiscardRestoresTo| {
+        staging.request_discard.call((path.to_owned(), to))
+    };
     rsx! {
         {part("Staging", shown, None)}
         button { "data-testid": "stage", onclick: move |_| stage(json!(["src/a.ts", "b.ts"]), true) }

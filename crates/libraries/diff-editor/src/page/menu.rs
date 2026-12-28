@@ -25,7 +25,8 @@ use crate::view::deleted::PagePlace;
 use crate::view::keys::Key;
 use crate::view::line::Place;
 use crate::view::menu::{
-    Menu, Pressed, anchor_below, deleted_copy, deleted_items, highest, place, sign_place, sign_style,
+    Menu, Pressed, anchor_below, deleted_copy, deleted_items, highest, place, sign_place,
+    sign_style,
 };
 
 const LAYER: &str = "2575";
@@ -105,17 +106,25 @@ fn write_to_clipboard(text: String) -> Result<(), Error> {
 /// `fallbackWriteText`. The browser tells of the copy before this is over, so no state may be in use.
 fn copy_from_field(text: &str) -> Result<(), Error> {
     let page = document()?;
-    let active: Option<HtmlElement> = page.active_element().and_then(|active| active.dyn_into().ok());
+    let active: Option<HtmlElement> = page
+        .active_element()
+        .and_then(|active| active.dyn_into().ok());
     let mut node = Node::new("textarea", "")?;
     node.attribute("aria-hidden", "true")?;
-    node.styles(&[("height", "1px"), ("width", "1px"), ("position", "absolute")]);
+    node.styles(&[
+        ("height", "1px"),
+        ("width", "1px"),
+        ("position", "absolute"),
+    ]);
     let body = page.body().ok_or(Error::Missing("body"))?;
     body.append_child(&node.element)?;
     let field: &HtmlTextAreaElement = node.element.unchecked_ref();
     field.set_value(text);
     field.focus()?;
     field.select();
-    page.unchecked_ref::<HtmlDocument>().exec_command("copy").ok();
+    page.unchecked_ref::<HtmlDocument>()
+        .exec_command("copy")
+        .ok();
     if let Some(active) = active {
         active.focus()?;
     }
@@ -165,7 +174,10 @@ impl MenuView {
     }
 
     fn focus(&self) -> Result<(), Error> {
-        let row = self.menu.holder().and_then(|index| child(&self.list, index));
+        let row = self
+            .menu
+            .holder()
+            .and_then(|index| child(&self.list, index));
         let entry = row.and_then(|row| row.first_element_child());
         match entry.and_then(|entry| entry.dyn_into::<HtmlElement>().ok()) {
             Some(entry) => entry.focus()?,
@@ -262,7 +274,12 @@ impl State {
 
     /// Shows the sign beside the deleted lines the pointer is on. It stays when the pointer leaves the viewer, as in the
     /// original.
-    pub(super) fn move_sign(&mut self, side: Side, event: &MouseEvent, target: &Target) -> Result<(), Error> {
+    pub(super) fn move_sign(
+        &mut self,
+        side: Side,
+        event: &MouseEvent,
+        target: &Target,
+    ) -> Result<(), Error> {
         if side == Side::Original || self.is_selecting() {
             return Ok(());
         }
@@ -279,7 +296,10 @@ impl State {
             && over.is_none_or(|(zone, _)| zone != sign.zone)
         {
             sign.is_shown = false;
-            if let Some(element) = view.sign_of(sign.zone).and_then(|sign| sign.dyn_into().ok()) {
+            if let Some(element) = view
+                .sign_of(sign.zone)
+                .and_then(|sign| sign.dyn_into().ok())
+            {
                 let element: HtmlElement = element;
                 element.style().set_property("visibility", "hidden")?;
             }
@@ -356,7 +376,10 @@ impl State {
         let came_from = active_element()?.and_then(|active| active.dyn_into().ok());
         self.close_menu()?;
         let menu = Menu::new(items);
-        let mut view = Node::new("div", "context-view monaco-component monaco-menu-container fixed")?;
+        let mut view = Node::new(
+            "div",
+            "context-view monaco-component monaco-menu-container fixed",
+        )?;
         view.attribute("role", "presentation")?;
         view.styles(&[
             ("top", "0px"),
@@ -393,12 +416,18 @@ impl State {
         let itself = || Weak::clone(&self.itself);
         let view = &opened.view.element;
         let bar = part(view, ".monaco-action-bar")?;
-        let (keyed, entered, left, moved, gone) = (itself(), itself(), itself(), itself(), itself());
+        let (keyed, entered, left, moved, gone) =
+            (itself(), itself(), itself(), itself(), itself());
         let mut listeners = vec![
-            Listener::new(view, "keydown", Order::Usual, move |event: &KeyboardEvent| {
-                let event = event.clone();
-                act(&keyed, move |state| state.menu_key_down(&event));
-            })?,
+            Listener::new(
+                view,
+                "keydown",
+                Order::Usual,
+                move |event: &KeyboardEvent| {
+                    let event = event.clone();
+                    act(&keyed, move |state| state.menu_key_down(&event));
+                },
+            )?,
             Listener::new(view, "focusin", Order::Usual, move |_: &PageEvent| {
                 act(&entered, |state| {
                     if let Some(menu) = &mut state.menu {
@@ -516,7 +545,9 @@ impl State {
     fn leave_menu(&mut self) -> Result<(), Error> {
         let itself = Weak::clone(&self.itself);
         if let Some(menu) = &mut self.menu {
-            menu.leaving = Some(Timer::after(0, move || act(&itself, Self::close_left_menu))?);
+            menu.leaving = Some(Timer::after(0, move || {
+                act(&itself, Self::close_left_menu)
+            })?);
         }
         Ok(())
     }

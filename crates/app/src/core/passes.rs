@@ -38,8 +38,8 @@ use kangentic_transition_engine::cleanup_outside::TaskLock;
 use kangentic_transition_engine::expired_recap_sources::ExpiredRecapSources;
 use kangentic_transition_engine::transition_engine::LaunchAgent;
 use kangentic_transition_engine_session_startup::{
-    ListedSession, McpEndpoint, PreflightFailure, StartedSession, StartupApp, StartupParts, StartupSessions,
-    StartupSettings, SuspendedPlaceholder, TurnRecords, recap_from,
+    ListedSession, McpEndpoint, PreflightFailure, StartedSession, StartupApp, StartupParts,
+    StartupSessions, StartupSettings, SuspendedPlaceholder, TurnRecords, recap_from,
 };
 
 use super::git::{GitSide, NoUsage};
@@ -170,7 +170,10 @@ impl StartupSessions for LiveSessions {
     }
 
     fn has_live_session(&self, task_id: &str) -> bool {
-        self.terminals.0.find_live_session_by_task_id(task_id).is_some()
+        self.terminals
+            .0
+            .find_live_session_by_task_id(task_id)
+            .is_some()
     }
 
     fn shell(&self) -> LocalBoxFuture<'_, Result<String, Caught>> {
@@ -189,7 +192,10 @@ impl StartupSessions for LiveSessions {
         })
     }
 
-    fn register_suspended_placeholder(&self, placeholder: SuspendedPlaceholder) -> Result<(), Caught> {
+    fn register_suspended_placeholder(
+        &self,
+        placeholder: SuspendedPlaceholder,
+    ) -> Result<(), Caught> {
         // The app itself writes both reasons, so each is one it knows.
         self.terminals
             .0
@@ -246,14 +252,15 @@ impl StartupApp for AroundStart {
     }
 
     fn report_preflight_failure(&self, failure: PreflightFailure) {
-        self.launches.report_preflight_failure(launch::PreflightFailure {
-            cause: failure.cause.as_str(),
-            error: failure.error.map(Into::into),
-            agent: failure.agent.as_deref(),
-            agent_cli_version: failure.agent_cli_version.as_deref(),
-            start_path: LaunchStartPath::StartupRecovery,
-            is_already_counted: false,
-        });
+        self.launches
+            .report_preflight_failure(launch::PreflightFailure {
+                cause: failure.cause.as_str(),
+                error: failure.error.map(Into::into),
+                agent: failure.agent.as_deref(),
+                agent_cli_version: failure.agent_cli_version.as_deref(),
+                start_path: LaunchStartPath::StartupRecovery,
+                is_already_counted: false,
+            });
     }
 
     fn caller_url(&self, server_url: Option<&str>, session_id: &str) -> Option<String> {

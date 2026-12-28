@@ -14,16 +14,19 @@ use kangentic_agent_common::agent::answer_session::AnswerSession;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshLaunch};
 use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCapabilities, AgentExecutionServer, AgentLaunchOptionInfo, AgentLiveTelemetryUnsupported,
-    AgentRemoteExecutionInfo, AgentStartupScreen, Number, RemoteServerStatus, ResolvedExecutionTarget,
-    ResumeTranscriptFacts, SessionIdCreation, SessionUsagePatch, SpawnFolderTrust, SpawnHookTrust,
-    SpawnPluginMajor, StartupScreenFacts, SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
+    AgentRemoteExecutionInfo, AgentStartupScreen, Number, RemoteServerStatus,
+    ResolvedExecutionTarget, ResumeTranscriptFacts, SessionIdCreation, SessionUsagePatch,
+    SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartupScreenFacts, SubmissionContextType,
+    TranscriptToolCounts, TranscriptUsage,
 };
 
 #[macro_use]
@@ -54,11 +57,11 @@ pub use facts::{AgentFacts, Feature};
 pub(crate) use run::unblocked;
 pub use types::{
     AnswerRequest, AnswerSessionInput, Asked, BackgroundSession, ConfiguredModel, Conversation,
-    ConversationProof, GoneConversation, GoneConversationOnHost, HungTurnSpec, OnAnswerEvent, OnUsage,
-    ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, PromptDelivery, QueuedUserMessage,
-    Retrieval, RunTranscript, SessionAttachRequest, SessionAttachment, SettingsChangeSpec,
-    SpawnCommandOptions, SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn,
-    SubmissionVerifier, Variables, WindowRequest,
+    ConversationProof, GoneConversation, GoneConversationOnHost, HungTurnSpec, OnAnswerEvent,
+    OnUsage, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, PromptDelivery,
+    QueuedUserMessage, Retrieval, RunTranscript, SessionAttachRequest, SessionAttachment,
+    SettingsChangeSpec, SpawnCommandOptions, SubagentSpawnLink, SubagentTranscriptSignature,
+    SubagentUsageTurn, SubmissionVerifier, Variables, WindowRequest,
 };
 
 /// `remoteExecution`: running on a server of the agent's own.
@@ -101,7 +104,11 @@ pub trait AgentAdapter: Send + Sync + 'static {
 
     fn invalidate_detection_cache(&self);
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities>;
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities>;
 
     /// `onCapabilitiesChanged`
     fn on_capabilities_changed(&self, _listener: CapabilitiesListener) {}
@@ -139,12 +146,20 @@ pub trait AgentAdapter: Send + Sync + 'static {
     }
 
     /// `createSessionId`
-    fn create_session_id(&self, _request: CreateSessionRequest) -> Option<Asked<SessionIdCreation>> {
+    fn create_session_id(
+        &self,
+        _request: CreateSessionRequest,
+    ) -> Option<Asked<SessionIdCreation>> {
         None
     }
 
     /// `abandonFreshSession`
-    fn abandon_fresh_session(&self, _session_id: &str, _execution_target: &ResolvedExecutionTarget) {}
+    fn abandon_fresh_session(
+        &self,
+        _session_id: &str,
+        _execution_target: &ResolvedExecutionTarget,
+    ) {
+    }
 
     /// `reportsLaunchSessionId(launch)`: `false` also for an agent without it.
     fn reports_launch_session_id(&self, _launch: &FreshLaunch) -> bool {
@@ -268,7 +283,10 @@ pub trait AgentAdapter: Send + Sync + 'static {
     /// `locateSessionHistoryFile`
     fn locate_session_history_file(&self, conversation: Conversation) -> Asked<Option<String>>;
 
-    fn locate_resume_history_file(&self, _conversation: Conversation) -> Option<Asked<Option<String>>> {
+    fn locate_resume_history_file(
+        &self,
+        _conversation: Conversation,
+    ) -> Option<Asked<Option<String>>> {
         None
     }
 
@@ -296,11 +314,17 @@ pub trait AgentAdapter: Send + Sync + 'static {
         None
     }
 
-    fn prove_conversation_gone(&self, _conversation: GoneConversation) -> Option<Asked<ConversationProof>> {
+    fn prove_conversation_gone(
+        &self,
+        _conversation: GoneConversation,
+    ) -> Option<Asked<ConversationProof>> {
         None
     }
 
-    fn prove_conversation_gone_on_host(&self, _conversation: GoneConversationOnHost) -> Option<Asked<bool>> {
+    fn prove_conversation_gone_on_host(
+        &self,
+        _conversation: GoneConversationOnHost,
+    ) -> Option<Asked<bool>> {
         None
     }
 
@@ -344,11 +368,17 @@ pub trait AgentAdapter: Send + Sync + 'static {
     }
 
     /// `statSubagentTranscripts`. It blocks.
-    fn stat_subagent_transcripts(&self, _conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
+    fn stat_subagent_transcripts(
+        &self,
+        _conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
         None
     }
 
-    fn parse_subagent_usage(&self, _conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        _conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         None
     }
 
@@ -406,7 +436,11 @@ pub trait AgentAdapter: Send + Sync + 'static {
         None
     }
 
-    fn on_worktree_removed(&self, _worktree_path: &str, _place: Option<&CliPlace>) -> Option<Asked<()>> {
+    fn on_worktree_removed(
+        &self,
+        _worktree_path: &str,
+        _place: Option<&CliPlace>,
+    ) -> Option<Asked<()>> {
         None
     }
 

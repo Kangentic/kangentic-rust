@@ -6,23 +6,23 @@ use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    LiveSessionRow, Number, ProjectUsageSummary, SubagentUsageTotals, UsageCustomWindow, UsageDashboardStats,
-    UsageDashboardStatsLiveLedgerBaseline, UsageDashboardStatsSkippedProject, UsageDayDrill, UsageStatsScope,
-    UsageTimePeriod,
+    LiveSessionRow, Number, ProjectUsageSummary, SubagentUsageTotals, UsageCustomWindow,
+    UsageDashboardStats, UsageDashboardStatsLiveLedgerBaseline, UsageDashboardStatsSkippedProject,
+    UsageDayDrill, UsageStatsScope, UsageTimePeriod,
 };
 
 use super::background_usage::fold_background_usage;
 use super::bucketing::{
-    BucketKinds, COST_GROUP_MS, ChartBucketKind, TURN_GROUP_MS, add_activity_totals, bounded_window,
-    bucket_start_for, build_agent_breakdown, build_bucket_starts, build_effort_breakdown,
-    build_model_breakdown, compute_kpis, fold_cost_series, fold_token_model_series, fold_token_series,
-    merge_subagent_totals, merge_usage_totals, resolve_all_time_bucket_kinds, resolve_bucketing,
-    resolve_previous_window,
+    BucketKinds, COST_GROUP_MS, ChartBucketKind, TURN_GROUP_MS, add_activity_totals,
+    bounded_window, bucket_start_for, build_agent_breakdown, build_bucket_starts,
+    build_effort_breakdown, build_model_breakdown, compute_kpis, fold_cost_series,
+    fold_token_model_series, fold_token_series, merge_subagent_totals, merge_usage_totals,
+    resolve_all_time_bucket_kinds, resolve_bucketing, resolve_previous_window,
 };
 use super::design_agent_usage::fold_design_agent_usage;
 use super::project_usage_reader::{
-    BackgroundCallGroupRow, DesignAgentGroupRow, GroupedTurnUsageRow, UsageCostGroupRow, UsageReadError,
-    UsageReader, UsageRollupRow, UsageWindow, UsageWindowTotals,
+    BackgroundCallGroupRow, DesignAgentGroupRow, GroupedTurnUsageRow, UsageCostGroupRow,
+    UsageReadError, UsageReader, UsageRollupRow, UsageWindow, UsageWindowTotals,
 };
 use kangentic_activity_tracking::ActivityTotals;
 use kangentic_activity_tracking::local_time::{InvalidTime, LocalTime, parse_date};
@@ -250,7 +250,8 @@ impl<Host: UsageStatsHost> UsageStatsService<Host> {
         let (window, previous) = if let Some(drill) = request.drill {
             let day = LocalTime::new(drill.day_start_ms.get(), &self.zone).ok_or(InvalidTime)?;
             let window = bounded_window(day.day_plus(0), day.day_plus(1))?;
-            let previous = resolve_previous_window(request.period, day.day_plus(0), true, &self.zone)?;
+            let previous =
+                resolve_previous_window(request.period, day.day_plus(0), true, &self.zone)?;
             kinds = BucketKinds {
                 token_bucket_kind: ChartBucketKind::HalfHour,
                 cost_bucket_kind: ChartBucketKind::Hour,
@@ -263,7 +264,9 @@ impl<Host: UsageStatsHost> UsageStatsService<Host> {
             (window, Some(previous))
         } else {
             let previous = match bucketing.since_ms {
-                Some(since_ms) => resolve_previous_window(request.period, since_ms.get(), false, &self.zone)?,
+                Some(since_ms) => {
+                    resolve_previous_window(request.period, since_ms.get(), false, &self.zone)?
+                }
                 None => None,
             };
             let window = UsageWindow {
@@ -377,7 +380,12 @@ impl<Host: UsageStatsHost> UsageStatsService<Host> {
             project_name: project.name,
             input_tokens: turn_groups.iter().map(|group| group.input_tokens).sum(),
             output_tokens: turn_groups.iter().map(|group| group.output_tokens).sum(),
-            cache_read_tokens: Some(turn_groups.iter().map(|group| group.cache_read_tokens).sum()),
+            cache_read_tokens: Some(
+                turn_groups
+                    .iter()
+                    .map(|group| group.cache_read_tokens)
+                    .sum(),
+            ),
             cost_usd: totals.total_cost_usd,
             session_count: totals.session_count + reads.live_count,
             tool_call_count: totals.tool_call_count,
@@ -394,7 +402,11 @@ impl<Host: UsageStatsHost> UsageStatsService<Host> {
     }
 
     /// All time starts at the first turn or session there is.
-    fn earliest_ms(&self, turn_groups: &[GroupedTurnUsageRow], totals: &UsageWindowTotals) -> Option<f64> {
+    fn earliest_ms(
+        &self,
+        turn_groups: &[GroupedTurnUsageRow],
+        totals: &UsageWindowTotals,
+    ) -> Option<f64> {
         let first_session = totals
             .min_session_started_at
             .as_deref()
@@ -407,7 +419,12 @@ impl<Host: UsageStatsHost> UsageStatsService<Host> {
             .min_by(f64::total_cmp)
     }
 
-    fn assemble(&self, request: &UsageStatsRequest, plan: &Plan, sums: AllProjects) -> UsageDashboardStats {
+    fn assemble(
+        &self,
+        request: &UsageStatsRequest,
+        plan: &Plan,
+        sums: AllProjects,
+    ) -> UsageDashboardStats {
         let zone = &self.zone;
         let AllProjects {
             current, previous, ..
@@ -475,8 +492,18 @@ impl<Host: UsageStatsHost> UsageStatsService<Host> {
             generated_at_ms: plan.now_ms.into(),
             kpis,
             previous_kpis,
-            token_series: fold_token_series(turn_groups, &token_starts, kinds.token_bucket_kind, zone),
-            cost_series: fold_cost_series(&sums.cost_groups, &cost_starts, kinds.cost_bucket_kind, zone),
+            token_series: fold_token_series(
+                turn_groups,
+                &token_starts,
+                kinds.token_bucket_kind,
+                zone,
+            ),
+            cost_series: fold_cost_series(
+                &sums.cost_groups,
+                &cost_starts,
+                kinds.cost_bucket_kind,
+                zone,
+            ),
             token_model_series: Some(fold_token_model_series(
                 turn_groups,
                 &token_starts,

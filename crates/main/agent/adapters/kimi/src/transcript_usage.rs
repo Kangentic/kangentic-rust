@@ -75,7 +75,10 @@ pub fn kimi_transcript_tool_counts(
 }
 
 /// The event of a step or a tool, when it is of this kind.
-pub(super) fn loop_event_of<'record>(record: &'record Record, kind: &str) -> Option<&'record Record> {
+pub(super) fn loop_event_of<'record>(
+    record: &'record Record,
+    kind: &str,
+) -> Option<&'record Record> {
     if text(record, "type") != Some("context.append_loop_event") {
         return None;
     }

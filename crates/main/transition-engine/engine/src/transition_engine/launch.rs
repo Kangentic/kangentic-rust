@@ -8,7 +8,9 @@ use kangentic_agent_common::agent::cli_target::{
 };
 use kangentic_agent_common::agent::npm_shim_target::{NpmShims, is_windows_batch_shim};
 use kangentic_agent_common::shared::child_env::Environment;
-use kangentic_agent_launch::launch::{ShimLaunch, resolve_execution_target, resolve_launch_options};
+use kangentic_agent_launch::launch::{
+    ShimLaunch, resolve_execution_target, resolve_launch_options,
+};
 use kangentic_agent_launch::plan_approval::SpawnedSession;
 use kangentic_config::disk::{DiskError, Syscall};
 use kangentic_pty_lifecycle::spawn::typed_launch_input::{TypedLaunchSource, UnreadShimStart};
@@ -22,7 +24,8 @@ use super::options::{ResolvedAccount, SpawnCommandOptions};
 use super::outside::{LaunchAgent, ResumedConversation};
 use super::{AgentStarts, SpawnOverrides, StartError, has_text, throw_if_called_off};
 use crate::resume_prompt_delivery::{
-    PromptLaunch, fresh_prompt_rides_command_line, prompt_may_be_typed_instead, prompt_rides_command_line,
+    PromptLaunch, fresh_prompt_rides_command_line, prompt_may_be_typed_instead,
+    prompt_rides_command_line,
 };
 use crate::session_paths::session_output_paths;
 use crate::spawn_preamble::{KeepsModeInput, keeps_session_permission_mode};
@@ -196,13 +199,17 @@ pub(super) fn join_follow_up(prompt: Option<&str>, follow_up: &str) -> String {
 }
 
 impl AgentStarts {
-    pub(super) async fn resolve_launch(&self, input: LaunchInput<'_>) -> Result<ResolvedLaunch, StartError> {
+    pub(super) async fn resolve_launch(
+        &self,
+        input: LaunchInput<'_>,
+    ) -> Result<ResolvedLaunch, StartError> {
         let parts = &self.parts;
         let config = (parts.config)();
         let platform = parts.disk.platform;
         let project_path = given(config.project_path.as_deref());
         let project_root = project_path.unwrap_or(input.cwd);
-        let session_dir = platform.join(&[project_root, ".kangentic", "sessions", input.pty_session_id]);
+        let session_dir =
+            platform.join(&[project_root, ".kangentic", "sessions", input.pty_session_id]);
         let output_paths = session_output_paths(platform, &session_dir);
         let bypass_available = parts.holds.plan_approvals.needs_bypass(
             Some(input.permission_mode),
@@ -220,8 +227,11 @@ impl AgentStarts {
             None => input.prompt.map(str::to_owned),
         };
         let mut shim = self.shim_launch(&input, &shell, prompt.as_deref()).await;
-        let execution_target =
-            resolve_execution_target(input.agent_name, &config.execution_servers, &config.execution)?;
+        let execution_target = resolve_execution_target(
+            input.agent_name,
+            &config.execution_servers,
+            &config.execution,
+        )?;
         let launch_options = resolve_launch_options(
             input.agent.name(),
             input.agent.launch_options(),
@@ -280,11 +290,21 @@ impl AgentStarts {
             };
             let rides = |text| {
                 let agent: &dyn LaunchAgent = &**input.agent;
-                prompt_rides_command_line(&*parts.is_slash_command, agent, text, input.can_resume, &launch)
+                prompt_rides_command_line(
+                    &*parts.is_slash_command,
+                    agent,
+                    text,
+                    input.can_resume,
+                    &launch,
+                )
             };
             text.is_some_and(|text| !rides(text))
         };
-        let shown = |prompt: Option<&str>| prompt.filter(|text| has_text(Some(text))).map(str::to_owned);
+        let shown = |prompt: Option<&str>| {
+            prompt
+                .filter(|text| has_text(Some(text)))
+                .map(str::to_owned)
+        };
         let mut prompt_text = shown(prompt.as_deref());
         let mut prompt_kept_off = kept_off_line(prompt_text.as_deref(), &shim);
         let mut follow_up_joined = follow_up.is_some();
@@ -336,9 +356,16 @@ impl AgentStarts {
         })
     }
 
-    async fn shim_launch(&self, input: &LaunchInput<'_>, shell: &str, prompt: Option<&str>) -> ShimLaunch {
+    async fn shim_launch(
+        &self,
+        input: &LaunchInput<'_>,
+        shell: &str,
+        prompt: Option<&str>,
+    ) -> ShimLaunch {
         let shims = &self.parts.shims;
-        shims.resolve(input.detection_path, Some(shell), prompt).await
+        shims
+            .resolve(input.detection_path, Some(shell), prompt)
+            .await
     }
 
     /// The login the session runs on, and whether the conversation is of that one. A CLI in another place has
@@ -425,7 +452,9 @@ impl AgentStarts {
         let parts = &self.parts;
         let options = &launch.options;
         let own_env = agent.build_env(options)?;
-        let env = parts.accounts.session_env(own_env, options.account.as_ref());
+        let env = parts
+            .accounts
+            .session_env(own_env, options.account.as_ref());
         let shim_start = options.prompt.as_ref().and_then(|_| {
             let platform = parts.disk.platform;
             let source = TypedLaunchSource {

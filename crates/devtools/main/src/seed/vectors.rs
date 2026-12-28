@@ -55,7 +55,10 @@ fn single(value: f64) -> f32 {
 }
 
 /// A count as the number JavaScript has for it.
-#[expect(clippy::cast_precision_loss, reason = "a vector has a few hundred parts")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a vector has a few hundred parts"
+)]
 fn float(count: usize) -> f64 {
     count as f64
 }
@@ -120,8 +123,9 @@ mod tests {
             let document = jitter_unit_vector(&centroids[1], CLUSTER_NOISE, &mut random);
             let chunk = jitter_unit_vector(&document, CHUNK_NOISE, &mut random);
             // As the text of the double each one is, which is how a recording holds it.
-            let double =
-                |vector: &Vec<f32>| -> Vec<f64> { vector.iter().map(|part| (*part).into()).collect() };
+            let double = |vector: &Vec<f32>| -> Vec<f64> {
+                vector.iter().map(|part| (*part).into()).collect()
+            };
             let centroids: Vec<_> = centroids.iter().map(double).collect();
             case.assert_returns(&(numbers, centroids, double(&document), double(&chunk)));
         }

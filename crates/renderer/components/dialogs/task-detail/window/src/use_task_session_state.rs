@@ -5,15 +5,17 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_domain::activity_engine::{is_active, requires_user_interaction};
-use kangentic_shared_domain::sessions::{SessionToggleOffer, is_live_session_status, session_toggle_offer};
+use kangentic_shared_domain::sessions::{
+    SessionToggleOffer, is_live_session_status, session_toggle_offer,
+};
 use kangentic_shared_types::{Session, SessionDisplayState, SessionStatus, SwimlaneRole, Task};
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::SessionState;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::{find_session_for_task, shown_activity_session_id};
 use kangentic_ui_utils_board::task_progress::{
-    SessionDisplayKind, TaskProgressInputs, get_task_progress, has_session_lifecycle, is_active_kind,
-    lane_holds_session, session_lifecycle_phase,
+    SessionDisplayKind, TaskProgressInputs, get_task_progress, has_session_lifecycle,
+    is_active_kind, lane_holds_session, session_lifecycle_phase,
 };
 
 use crate::app::use_task_detail_app;
@@ -62,7 +64,8 @@ pub fn task_session_state(state: &SessionState, input: &TaskSessionInput) -> Tas
         // A card that is back in To Do can have the row of its old session.
         .filter(|session| lane_holds_session(role) || is_live_session_status(session.status));
     let session_id = session.map(|session| session.id.as_str());
-    let shown = shown_activity_session_id(state, &input.task.id, session_id).filter(|id| !id.is_empty());
+    let shown =
+        shown_activity_session_id(state, &input.task.id, session_id).filter(|id| !id.is_empty());
     let display_state = get_task_progress(TaskProgressInputs {
         session: session.map(|session| &**session),
         usage: session_id
@@ -148,7 +151,10 @@ pub fn use_task_session_state(input: TaskSessionInput) -> TaskSessionState {
             let reconciled = app.replica.reconcile_session(task_id, Some(project_id));
             drop(app.start(async move {
                 if let Err(error) = reconciled.await {
-                    tracing::warn!("[useTaskSessionState] reconcile probe failed {}", error.message);
+                    tracing::warn!(
+                        "[useTaskSessionState] reconcile probe failed {}",
+                        error.message
+                    );
                 }
             }));
         },

@@ -49,7 +49,10 @@ pub struct WebglAvailabilityGate {
 impl WebglAvailabilityGate {
     /// `webgl_status` reads the engine's word for `webgl`. An answer waits no longer than `timeout`.
     #[must_use]
-    pub fn new(webgl_status: impl Fn() -> Option<String> + Send + Sync + 'static, timeout: Duration) -> Self {
+    pub fn new(
+        webgl_status: impl Fn() -> Option<String> + Send + Sync + 'static,
+        timeout: Duration,
+    ) -> Self {
         Self {
             has_reported: watch::Sender::new(false),
             webgl_status: Box::new(webgl_status),

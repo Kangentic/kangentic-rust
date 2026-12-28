@@ -64,7 +64,14 @@ fn run_of(value: &Value) -> Run {
 }
 
 fn block_of(value: &Value) -> OfficeBlock {
-    let runs = || value["runs"].as_array().unwrap().iter().map(run_of).collect();
+    let runs = || {
+        value["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(run_of)
+            .collect()
+    };
     let text = |name: &str| value[name].as_str().unwrap().to_owned();
     let count = |name: &str| usize::try_from(value[name].as_u64().unwrap()).unwrap();
     match value["kind"].as_str().unwrap() {
@@ -131,8 +138,8 @@ fn xml_reads_as_in_the_original() {
 fn a_cell_name_says_its_column() {
     for case in load("column-index") {
         // The original answers -1 for a name with no letters.
-        let column =
-            column_index(&case.argument::<String>(0)).map_or(-1, |column| i64::try_from(column).unwrap());
+        let column = column_index(&case.argument::<String>(0))
+            .map_or(-1, |column| i64::try_from(column).unwrap());
         case.assert_returns(&column);
     }
 }
@@ -140,7 +147,9 @@ fn a_cell_name_says_its_column() {
 fn zip_of(parts: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, bytes) in parts {
-        writer.start_file(*name, SimpleFileOptions::default()).unwrap();
+        writer
+            .start_file(*name, SimpleFileOptions::default())
+            .unwrap();
         writer.write_all(bytes).unwrap();
     }
     writer.finish().unwrap().into_inner()
@@ -194,7 +203,13 @@ fn a_part_over_64_mb_is_not_read() {
     );
     document.truncate(MEGABYTE);
     let small = zip_of(&[("word/document.xml", document)]);
-    assert_eq!(office_blocks(OfficeFormat::Docx, &small).unwrap().blocks.len(), 1);
+    assert_eq!(
+        office_blocks(OfficeFormat::Docx, &small)
+            .unwrap()
+            .blocks
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -211,7 +226,11 @@ fn pictures_stop_at_24_mb_together() {
     let pictures = [1, 2, 3, 4].map(|number| (format!("p{number}.png"), vec![0; 7 * MEGABYTE]));
     assert_eq!(
         kept_pictures(&pictures),
-        ["pictures/1-p1.png", "pictures/2-p2.png", "pictures/3-p3.png"]
+        [
+            "pictures/1-p1.png",
+            "pictures/2-p2.png",
+            "pictures/3-p3.png"
+        ]
     );
 }
 

@@ -5,14 +5,16 @@ use kangentic_artifact_viewer::bridge::messages::git::FileHistory;
 use kangentic_artifact_viewer::bridge::messages::shell::{OpenPath, ShowItemInFolder};
 use kangentic_i18n::t;
 use kangentic_shared_types::{
-    ChangesFileGroup, GitDiffStatus, GitFileHistoryCommit, GitFileHistoryInput, GitStageFilesInputPaths,
+    ChangesFileGroup, GitDiffStatus, GitFileHistoryCommit, GitFileHistoryInput,
+    GitStageFilesInputPaths,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{self, ElementRef, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    APP_WINDOW, COPY, EXTERNAL_LINK, FOLDER_OPEN, HISTORY, IconData, LOADER_CIRCLE, MINUS, PLUS, UNDO_2,
+    APP_WINDOW, COPY, EXTERNAL_LINK, FOLDER_OPEN, HISTORY, IconData, LOADER_CIRCLE, MINUS, PLUS,
+    UNDO_2,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
@@ -131,9 +133,14 @@ pub fn FileContextMenu(
     use_effect_on((), {
         let menu = menu.clone();
         move |()| {
-            let menu = menu.get().and_then(|menu| menu.dyn_into::<HtmlElement>().ok());
+            let menu = menu
+                .get()
+                .and_then(|menu| menu.dyn_into::<HtmlElement>().ok());
             if let Some(menu) = menu {
-                size.set((f64::from(menu.offset_width()), f64::from(menu.offset_height())));
+                size.set((
+                    f64::from(menu.offset_width()),
+                    f64::from(menu.offset_height()),
+                ));
             }
         }
     });
@@ -223,9 +230,14 @@ pub fn FileContextMenu(
     });
     let history_item = on_view_history.map(|on_view| {
         let label = t!("View history");
-        item(HISTORY, label, "context-file-history", false, false, move |_| {
-            on_view.call(())
-        })
+        item(
+            HISTORY,
+            label,
+            "context-file-history",
+            false,
+            false,
+            move |_| on_view.call(()),
+        )
     });
     let copy_item = {
         let (app, path) = (app.clone(), file.path.clone());
@@ -306,7 +318,10 @@ pub fn FileHistoryPopover(
             });
             let (of, still) = (of.clone(), life.clone());
             Screens::here().spawn(async move {
-                let commits = answer.await.map(|answer| answer.commits).unwrap_or_default();
+                let commits = answer
+                    .await
+                    .map(|answer| answer.commits)
+                    .unwrap_or_default();
                 if !still.is_over() {
                     fetched.set(Some((of, Shared::new(commits))));
                 }

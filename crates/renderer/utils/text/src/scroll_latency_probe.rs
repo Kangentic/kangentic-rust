@@ -161,7 +161,13 @@ impl ScrollLatencyProbe {
 
     /// A key went down. `received_at` is the event's own time, so the wait behind a long frame counts. Only one
     /// printable character or Backspace is recorded, because only those are sent as one key.
-    pub fn key(&self, session_id: Option<&str>, key: &str, modifiers: &ClickModifiers, received_at: f64) {
+    pub fn key(
+        &self,
+        session_id: Option<&str>,
+        key: &str,
+        modifiers: &ClickModifiers,
+        received_at: f64,
+    ) {
         let is_shortcut = modifiers.ctrl_key || modifiers.meta_key || modifiers.alt_key;
         let is_sent_alone = js::length(key) == 1 || key == "Backspace";
         if self.recording_now().is_none() || is_shortcut || !is_sent_alone {

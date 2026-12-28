@@ -8,7 +8,8 @@ use url::Url;
 
 use crate::javascript::trim;
 use crate::protocol::{
-    CONNECTION_CLOSED, INVALID_REQUEST, Message, PARSE_ERROR, PROTOCOL_VERSIONS, error_message, read,
+    CONNECTION_CLOSED, INVALID_REQUEST, Message, PARSE_ERROR, PROTOCOL_VERSIONS, error_message,
+    read,
 };
 use crate::server::NetworkConfig;
 
@@ -153,11 +154,17 @@ pub(crate) fn accept(
     allowed_hosts: &[String],
 ) -> Result<Accepted, Refusal> {
     let host = head.header("host");
-    if !host.as_ref().is_some_and(|host| allowed_hosts.contains(host)) {
+    if !host
+        .as_ref()
+        .is_some_and(|host| allowed_hosts.contains(host))
+    {
         let host = host.as_deref().unwrap_or("null");
         return Err(refusal(403, &format!("Invalid Host header: {host}")));
     }
-    let accepts = |kind: &str| head.header("accept").is_some_and(|accept| accept.contains(kind));
+    let accepts = |kind: &str| {
+        head.header("accept")
+            .is_some_and(|accept| accept.contains(kind))
+    };
     match head.method.as_str() {
         "GET" => {
             if !accepts("text/event-stream") {
@@ -178,7 +185,10 @@ pub(crate) fn accept(
                 let words = "Not Acceptable: Client must accept both application/json and text/event-stream";
                 return Err(refusal(406, words));
             }
-            if !head.header("content-type").is_some_and(|kind| is_json(&kind)) {
+            if !head
+                .header("content-type")
+                .is_some_and(|kind| is_json(&kind))
+            {
                 return Err(refusal(
                     415,
                     "Unsupported Media Type: Content-Type must be application/json",
@@ -203,7 +213,8 @@ fn accept_messages(head: &Head, body: &Value) -> Result<Accepted, Refusal> {
         single => std::slice::from_ref(single),
     };
     let messages: Option<Vec<Message>> = messages.iter().map(read).collect();
-    let messages = messages.ok_or_else(|| invalid(PARSE_ERROR, "Parse error: Invalid JSON-RPC message"))?;
+    let messages =
+        messages.ok_or_else(|| invalid(PARSE_ERROR, "Parse error: Invalid JSON-RPC message"))?;
     let is_opening = |message: &Message| match message {
         Message::Request(request) => request.opens_connection(),
         Message::Opening => true,
@@ -263,10 +274,14 @@ impl Refusal {
 }
 
 /// The parameters of a content type, as the `content-type` package reads them.
-#[expect(clippy::expect_used, reason = "the pattern is fixed, and a test compiles it")]
+#[expect(
+    clippy::expect_used,
+    reason = "the pattern is fixed, and a test compiles it"
+)]
 static PARAMETERS: LazyLock<Regex> = LazyLock::new(|| {
     let word = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
-    let quoted = "\"(?:[\\x0B\\x20\\x21\\x23-\\x5B\\x5D-\\x7E\\u{80}-\\u{FF}]|\\\\[\\x0B\\x20-\\u{FF}])*\"";
+    let quoted =
+        "\"(?:[\\x0B\\x20\\x21\\x23-\\x5B\\x5D-\\x7E\\u{80}-\\u{FF}]|\\\\[\\x0B\\x20-\\u{FF}])*\"";
     Regex::new(&format!("^(?:; *{word} *= *(?:{quoted}|{word}) *)*$")).expect("a fixed pattern")
 });
 

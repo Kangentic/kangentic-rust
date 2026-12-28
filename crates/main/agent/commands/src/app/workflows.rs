@@ -5,9 +5,10 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{Task, Workflow, WorkflowStartedWaiter, WorkflowSummary};
 use kangentic_workflows::{
-    AddedTaskInput, DeletedWorkflow, LinkEndSelector, LinkedTasks, LinkedTasksInput, NeverStartedDeletion,
-    PauseOptions, PausedWorkflow, PlanInput, PlannedTaskInput, ProjectAccess, ReleasedWorkflowTask,
-    ResumedWorkflow, SentBackTask, StartResult, TaskRouteInput, WorkflowRemoval, WorkflowView, Workflows,
+    AddedTaskInput, DeletedWorkflow, LinkEndSelector, LinkedTasks, LinkedTasksInput,
+    NeverStartedDeletion, PauseOptions, PausedWorkflow, PlanInput, PlannedTaskInput, ProjectAccess,
+    ReleasedWorkflowTask, ResumedWorkflow, SentBackTask, StartResult, TaskRouteInput,
+    WorkflowRemoval, WorkflowView, Workflows,
 };
 
 pub use kangentic_workflows::TaskToSendBack as SendBack;
@@ -46,10 +47,20 @@ pub trait WorkflowCalls {
     ) -> LocalBoxFuture<'a, Result<(), CommandError>>;
 
     /// `savePlan`
-    fn save_plan(&self, home: &str, workflow_id: &str, plan: &PlanInput) -> Result<Workflow, CommandError>;
+    fn save_plan(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        plan: &PlanInput,
+    ) -> Result<Workflow, CommandError>;
 
     /// `createWorkflowWithPlan`
-    fn create(&self, home: &str, brief: Option<&str>, plan: &PlanInput) -> Result<Workflow, CommandError>;
+    fn create(
+        &self,
+        home: &str,
+        brief: Option<&str>,
+        plan: &PlanInput,
+    ) -> Result<Workflow, CommandError>;
 
     /// `startWorkflow`. `reset_task_ids` are the tasks in progress that may go back to To Do.
     fn start<'a>(
@@ -80,7 +91,12 @@ pub trait WorkflowCalls {
     fn rename(&self, home: &str, workflow_id: &str, title: &str) -> Result<Workflow, CommandError>;
 
     /// `addWorkflowTask`
-    fn add_task(&self, home: &str, workflow_id: &str, input: AddedTaskInput) -> Result<Task, CommandError>;
+    fn add_task(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        input: AddedTaskInput,
+    ) -> Result<Task, CommandError>;
 
     /// `linkTasks`
     fn link(
@@ -91,10 +107,20 @@ pub trait WorkflowCalls {
     ) -> Result<LinkedTasks, CommandError>;
 
     /// `unlinkTasks`. Whether there was a link.
-    fn unlink(&self, home: &str, workflow_id: &str, input: &LinkedTasksInput) -> Result<bool, CommandError>;
+    fn unlink(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        input: &LinkedTasksInput,
+    ) -> Result<bool, CommandError>;
 
     /// `setTaskRoute`
-    fn set_route(&self, home: &str, workflow_id: &str, input: &TaskRouteInput) -> Result<Task, CommandError>;
+    fn set_route(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        input: &TaskRouteInput,
+    ) -> Result<Task, CommandError>;
 
     /// `removeFromWorkflow`
     fn remove(
@@ -160,11 +186,21 @@ impl WorkflowCalls for Workflows {
         Box::pin(async move { Ok(self.check_planned_model(home, task, label).await?) })
     }
 
-    fn save_plan(&self, home: &str, workflow_id: &str, plan: &PlanInput) -> Result<Workflow, CommandError> {
+    fn save_plan(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        plan: &PlanInput,
+    ) -> Result<Workflow, CommandError> {
         Ok(Self::save_plan(self, home, workflow_id, plan)?)
     }
 
-    fn create(&self, home: &str, brief: Option<&str>, plan: &PlanInput) -> Result<Workflow, CommandError> {
+    fn create(
+        &self,
+        home: &str,
+        brief: Option<&str>,
+        plan: &PlanInput,
+    ) -> Result<Workflow, CommandError> {
         Ok(self.create_workflow_with_plan(home, brief, plan)?)
     }
 
@@ -174,7 +210,11 @@ impl WorkflowCalls for Workflows {
         workflow_id: &'a str,
         reset_task_ids: &'a [String],
     ) -> LocalBoxFuture<'a, Result<StartResult, CommandError>> {
-        Box::pin(async move { Ok(self.start_workflow(home, workflow_id, reset_task_ids).await?) })
+        Box::pin(async move {
+            Ok(self
+                .start_workflow(home, workflow_id, reset_task_ids)
+                .await?)
+        })
     }
 
     fn pause<'a>(
@@ -188,7 +228,11 @@ impl WorkflowCalls for Workflows {
             caller_session_id,
             reopened_tasks: &[],
         };
-        Box::pin(async move { Ok(self.pause_workflow(home, workflow_id, source, options).await?) })
+        Box::pin(async move {
+            Ok(self
+                .pause_workflow(home, workflow_id, source, options)
+                .await?)
+        })
     }
 
     fn resume<'a>(
@@ -204,7 +248,12 @@ impl WorkflowCalls for Workflows {
         Ok(self.rename_workflow(home, workflow_id, title)?)
     }
 
-    fn add_task(&self, home: &str, workflow_id: &str, input: AddedTaskInput) -> Result<Task, CommandError> {
+    fn add_task(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        input: AddedTaskInput,
+    ) -> Result<Task, CommandError> {
         Ok(self.add_workflow_task(home, workflow_id, input)?)
     }
 
@@ -217,11 +266,21 @@ impl WorkflowCalls for Workflows {
         Ok(self.link_tasks(home, workflow_id, input)?)
     }
 
-    fn unlink(&self, home: &str, workflow_id: &str, input: &LinkedTasksInput) -> Result<bool, CommandError> {
+    fn unlink(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        input: &LinkedTasksInput,
+    ) -> Result<bool, CommandError> {
         Ok(self.unlink_tasks(home, workflow_id, input)?)
     }
 
-    fn set_route(&self, home: &str, workflow_id: &str, input: &TaskRouteInput) -> Result<Task, CommandError> {
+    fn set_route(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        input: &TaskRouteInput,
+    ) -> Result<Task, CommandError> {
         Ok(self.set_task_route(home, workflow_id, input)?)
     }
 
@@ -270,8 +329,11 @@ pub trait WorkflowChecks {
     ///
     /// # Errors
     /// Why the workflow cannot start.
-    fn start_resets(&self, home: &str, workflow_id: &str)
-    -> Result<Vec<WorkflowStartedWaiter>, CommandError>;
+    fn start_resets(
+        &self,
+        home: &str,
+        workflow_id: &str,
+    ) -> Result<Vec<WorkflowStartedWaiter>, CommandError>;
 
     /// `resolveSendBack`
     ///

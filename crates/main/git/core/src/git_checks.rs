@@ -105,7 +105,9 @@ impl Git {
                 if !files.exists(&path) {
                     return Ok(false);
                 }
-                files.stat(&path).map(|entry| entry.kind == EntryKind::Directory)
+                files
+                    .stat(&path)
+                    .map(|entry| entry.kind == EntryKind::Directory)
             })
             .await;
         match is_directory {
@@ -151,7 +153,9 @@ pub fn is_auto_generated_branch(branch_name: &str, task_id: &str, task_title: &s
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{FakeRemote, Repository, fake_git, fake_git_on, git_in, printed, real_git};
+    use crate::test_support::{
+        FakeRemote, Repository, fake_git, fake_git_on, git_in, printed, real_git,
+    };
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::utility_process::off_main_exec::ExecError;
     use kangentic_port_fixtures::load;
@@ -185,7 +189,11 @@ mod tests {
         ] {
             assert_eq!(git.is_git_repo(&at(name)).await, repository, "{name}");
             assert_eq!(git.is_inside_worktree(&at(name)).await, worktree, "{name}");
-            assert_eq!(git.is_inside_git_checkout(&at(name)).await, checkout, "{name}");
+            assert_eq!(
+                git.is_inside_git_checkout(&at(name)).await,
+                checkout,
+                "{name}"
+            );
         }
         let nowhere = if cfg!(windows) {
             "C:\\no-such-folder\\p"
@@ -217,7 +225,10 @@ mod tests {
             &["symbolic-ref", "--short", "HEAD"],
         );
         assert_eq!(head, "main\n");
-        assert_eq!(fs::read_to_string(at("project/keep.txt")).unwrap(), "original");
+        assert_eq!(
+            fs::read_to_string(at("project/keep.txt")).unwrap(),
+            "original"
+        );
         assert!(!git.has_commits(&at("project")).await);
         for inside in ["project", "project/packages/sub"] {
             assert_eq!(
@@ -258,7 +269,11 @@ mod tests {
             fake.git.ensure_git_repo(path).await,
             EnsureGitRepoResult::failed("Could not set up git. spawn git ENOENT")
         );
-        let tries = ["git rev-parse --show-toplevel", "git init -b main", "git init"];
+        let tries = [
+            "git rev-parse --show-toplevel",
+            "git init -b main",
+            "git init",
+        ];
         assert_eq!(fake.lines(), [tries, tries].concat());
     }
 }

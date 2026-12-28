@@ -53,7 +53,11 @@ impl<Project: QueueProject> Projects<'_, Project> {
         Ok(self.projects.get(project_id).and_then(Option::as_ref))
     }
 
-    fn capped(&mut self, project_id: &str, task_id: &str) -> Result<Option<CappedColumnTask>, Failure> {
+    fn capped(
+        &mut self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<CappedColumnTask>, Failure> {
         let project = self.get(project_id)?;
         let capped = project.map(QueueProject::capped_tasks).unwrap_or_default();
         Ok(capped.iter().find(|task| task.task_id == task_id).cloned())
@@ -138,10 +142,14 @@ pub fn build_queue_snapshot<Project: QueueProject>(
     for line in lines.values_mut() {
         let project_id = line.project_id.as_str();
         let waiting = std::mem::take(&mut line.waiting);
-        let waiting_ids: HashSet<String> = waiting.iter().map(|task| task.task_id.clone()).collect();
+        let waiting_ids: HashSet<String> =
+            waiting.iter().map(|task| task.task_id.clone()).collect();
         line.waiting = projects.sort_by_place(project_id, waiting, |task| &task.task_id)?;
         let mut in_column = Vec::new();
-        for holder in holders.iter().filter(|holder| holder.project_id == project_id) {
+        for holder in holders
+            .iter()
+            .filter(|holder| holder.project_id == project_id)
+        {
             let capped = projects.capped(project_id, &holder.task_id)?;
             if capped.is_some_and(|task| task.swimlane_id == line.swimlane_id)
                 && !waiting_ids.contains(&holder.task_id)
@@ -150,7 +158,8 @@ pub fn build_queue_snapshot<Project: QueueProject>(
             }
         }
         for holder in projects.sort_by_place(project_id, in_column, |holder| &holder.task_id)? {
-            let holder = projects.entry(project_id, &holder.task_id, holder.session_id.as_deref())?;
+            let holder =
+                projects.entry(project_id, &holder.task_id, holder.session_id.as_deref())?;
             line.holders.push(holder);
         }
     }
@@ -196,7 +205,10 @@ impl QueueProject for OpenedProject<'_> {
 ///
 /// # Errors
 /// When a project that is open cannot be read.
-pub fn read_queue_snapshot(repos: &ProjectRepos, slots: &dyn ColumnSlots) -> Result<QueueSnapshot, Failure> {
+pub fn read_queue_snapshot(
+    repos: &ProjectRepos,
+    slots: &dyn ColumnSlots,
+) -> Result<QueueSnapshot, Failure> {
     let queued = slots.queued();
     if queued.is_empty() {
         return Ok(empty_queue_snapshot());

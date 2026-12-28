@@ -12,12 +12,14 @@ use kangentic_pty_sessions::events::{EventKind, Events, ManagerEvent, Subscripti
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{
     ActivityState, Number, PlanApproval, Workflow, WorkflowAgentStatus, WorkflowCanvasPosition,
-    WorkflowDeleteFailure, WorkflowDeleteOptions, WorkflowDeleteReport, WorkflowDetail, WorkflowDraftLink,
-    WorkflowFinishedTakeIn, WorkflowJoinCandidate, WorkflowListEntry, WorkflowPauseReport,
-    WorkflowResumeReport, WorkflowStartReport, WorkflowSummary, WorkflowSupersession,
+    WorkflowDeleteFailure, WorkflowDeleteOptions, WorkflowDeleteReport, WorkflowDetail,
+    WorkflowDraftLink, WorkflowFinishedTakeIn, WorkflowJoinCandidate, WorkflowListEntry,
+    WorkflowPauseReport, WorkflowResumeReport, WorkflowStartReport, WorkflowSummary,
+    WorkflowSupersession,
 };
 use kangentic_workflows::{
-    AgentGrid, PauseOptions, ReleasedWorkflowTask, TaskOnBoard, ViewTaskInput, WorkflowError, Workflows,
+    AgentGrid, PauseOptions, ReleasedWorkflowTask, TaskOnBoard, ViewTaskInput, WorkflowError,
+    Workflows,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -77,9 +79,17 @@ pub trait WorkflowRequests {
         reset_task_ids: &'a [String],
     ) -> Later<'a, Vec<WorkflowFinishedTakeIn>>;
     /// `pauseWorkflow`
-    fn pause<'a>(&'a self, place: WorkflowPlace<'a>, source: &'a str) -> Later<'a, WorkflowPauseReport>;
+    fn pause<'a>(
+        &'a self,
+        place: WorkflowPlace<'a>,
+        source: &'a str,
+    ) -> Later<'a, WorkflowPauseReport>;
     /// `resumeWorkflow`
-    fn resume<'a>(&'a self, place: WorkflowPlace<'a>, source: &'a str) -> Later<'a, WorkflowResumeReport>;
+    fn resume<'a>(
+        &'a self,
+        place: WorkflowPlace<'a>,
+        source: &'a str,
+    ) -> Later<'a, WorkflowResumeReport>;
     /// `addViewTask`: the new task's key.
     fn add_task(&self, place: WorkflowPlace<'_>, input: ViewTaskInput) -> Answer<String>;
     /// `updatePlannedTask`
@@ -87,7 +97,12 @@ pub trait WorkflowRequests {
     /// `removeViewTask`
     fn remove_task(&self, place: WorkflowPlace<'_>, key: &str) -> Answer<()>;
     /// `setViewLink`
-    fn set_link(&self, place: WorkflowPlace<'_>, link: &WorkflowDraftLink, linked: bool) -> Answer<()>;
+    fn set_link(
+        &self,
+        place: WorkflowPlace<'_>,
+        link: &WorkflowDraftLink,
+        linked: bool,
+    ) -> Answer<()>;
     /// `listJoinCandidates`
     fn join_candidates(
         &self,
@@ -104,7 +119,12 @@ pub trait WorkflowRequests {
     /// `setViewRoute`
     fn set_route(&self, place: WorkflowPlace<'_>, key: &str, column_ids: &[String]) -> Answer<()>;
     /// `setViewWait`
-    fn set_wait(&self, place: WorkflowPlace<'_>, key: &str, column_ids: Option<&[String]>) -> Answer<()>;
+    fn set_wait(
+        &self,
+        place: WorkflowPlace<'_>,
+        key: &str,
+        column_ids: Option<&[String]>,
+    ) -> Answer<()>;
     /// `setViewPositions`
     fn set_positions(
         &self,
@@ -112,9 +132,17 @@ pub trait WorkflowRequests {
         positions: Option<&[WorkflowCanvasPosition]>,
     ) -> Answer<()>;
     /// `openWorkflowAgent`
-    fn open_agent(&self, place: WorkflowPlace<'_>, grid: AgentGrid) -> Later<'static, WorkflowAgentStatus>;
+    fn open_agent(
+        &self,
+        place: WorkflowPlace<'_>,
+        grid: AgentGrid,
+    ) -> Later<'static, WorkflowAgentStatus>;
     /// `resumeWorkflowAgent`
-    fn resume_agent(&self, place: WorkflowPlace<'_>, grid: AgentGrid) -> Later<'static, WorkflowAgentStatus>;
+    fn resume_agent(
+        &self,
+        place: WorkflowPlace<'_>,
+        grid: AgentGrid,
+    ) -> Later<'static, WorkflowAgentStatus>;
     /// `pauseWorkflowAgent`
     fn pause_agent<'a>(&'a self, workflow_id: &'a str) -> Later<'a, ()>;
 }
@@ -168,12 +196,15 @@ impl WorkflowRequests for Rc<Workflows> {
     ) -> LocalBoxFuture<'_, (usize, Vec<WorkflowDeleteFailure>)> {
         Box::pin(async move {
             let ended = Workflows::delete_never_started(self, released).await;
-            let failed = ended.failed.into_iter().map(|failed| WorkflowDeleteFailure {
-                project_id: failed.task.project_id,
-                task_id: failed.task.task_id,
-                display_id: failed.task.display_id,
-                reason: failed.reason,
-            });
+            let failed = ended
+                .failed
+                .into_iter()
+                .map(|failed| WorkflowDeleteFailure {
+                    project_id: failed.task.project_id,
+                    task_id: failed.task.task_id,
+                    display_id: failed.task.display_id,
+                    reason: failed.reason,
+                });
             (ended.deleted.len(), failed.collect())
         })
     }
@@ -189,7 +220,11 @@ impl WorkflowRequests for Rc<Workflows> {
         })
     }
 
-    fn pause<'a>(&'a self, place: WorkflowPlace<'a>, source: &'a str) -> Later<'a, WorkflowPauseReport> {
+    fn pause<'a>(
+        &'a self,
+        place: WorkflowPlace<'a>,
+        source: &'a str,
+    ) -> Later<'a, WorkflowPauseReport> {
         Box::pin(async move {
             let options = PauseOptions::default();
             let paused = self.pause_workflow(place.project_id, place.workflow_id, source, options);
@@ -197,7 +232,11 @@ impl WorkflowRequests for Rc<Workflows> {
         })
     }
 
-    fn resume<'a>(&'a self, place: WorkflowPlace<'a>, source: &'a str) -> Later<'a, WorkflowResumeReport> {
+    fn resume<'a>(
+        &'a self,
+        place: WorkflowPlace<'a>,
+        source: &'a str,
+    ) -> Later<'a, WorkflowResumeReport> {
         Box::pin(async move {
             let resumed = self.resume_workflow(place.project_id, place.workflow_id, source);
             Ok(resumed.await?.report)
@@ -216,7 +255,12 @@ impl WorkflowRequests for Rc<Workflows> {
         self.remove_view_task(place.project_id, place.workflow_id, key)
     }
 
-    fn set_link(&self, place: WorkflowPlace<'_>, link: &WorkflowDraftLink, linked: bool) -> Answer<()> {
+    fn set_link(
+        &self,
+        place: WorkflowPlace<'_>,
+        link: &WorkflowDraftLink,
+        linked: bool,
+    ) -> Answer<()> {
         self.set_view_link(place.project_id, place.workflow_id, link, linked)
     }
 
@@ -241,7 +285,12 @@ impl WorkflowRequests for Rc<Workflows> {
         self.set_view_route(place.project_id, place.workflow_id, key, column_ids)
     }
 
-    fn set_wait(&self, place: WorkflowPlace<'_>, key: &str, column_ids: Option<&[String]>) -> Answer<()> {
+    fn set_wait(
+        &self,
+        place: WorkflowPlace<'_>,
+        key: &str,
+        column_ids: Option<&[String]>,
+    ) -> Answer<()> {
         self.set_view_wait(place.project_id, place.workflow_id, key, column_ids)
     }
 
@@ -253,11 +302,19 @@ impl WorkflowRequests for Rc<Workflows> {
         self.set_view_positions(place.project_id, place.workflow_id, positions)
     }
 
-    fn open_agent(&self, place: WorkflowPlace<'_>, grid: AgentGrid) -> Later<'static, WorkflowAgentStatus> {
+    fn open_agent(
+        &self,
+        place: WorkflowPlace<'_>,
+        grid: AgentGrid,
+    ) -> Later<'static, WorkflowAgentStatus> {
         Workflows::open_agent(self, place.project_id, place.workflow_id, grid)
     }
 
-    fn resume_agent(&self, place: WorkflowPlace<'_>, grid: AgentGrid) -> Later<'static, WorkflowAgentStatus> {
+    fn resume_agent(
+        &self,
+        place: WorkflowPlace<'_>,
+        grid: AgentGrid,
+    ) -> Later<'static, WorkflowAgentStatus> {
         Workflows::resume_agent(self, place.project_id, place.workflow_id, grid)
     }
 
@@ -305,7 +362,10 @@ impl WorkflowAgentNews for Rc<Workflows> {
 /// `registerWorkflowAgentLifecycle`: tells workflows what the sessions of their agents do, for as long as the
 /// answer is held.
 #[must_use]
-pub fn follow_workflow_agents(events: &Events, workflows: &Rc<dyn WorkflowAgentNews>) -> Vec<Subscription> {
+pub fn follow_workflow_agents(
+    events: &Events,
+    workflows: &Rc<dyn WorkflowAgentNews>,
+) -> Vec<Subscription> {
     let kinds = [
         EventKind::AgentAbsent,
         EventKind::Activity,
@@ -325,7 +385,9 @@ fn tell(workflows: &dyn WorkflowAgentNews, event: &ManagerEvent) {
     match event {
         ManagerEvent::AgentAbsent { session_id, .. } => workflows.absent(session_id),
         ManagerEvent::Activity {
-            session_id, activity, ..
+            session_id,
+            activity,
+            ..
         } => workflows.activity(session_id, *activity),
         ManagerEvent::Exit {
             session_id,
@@ -346,7 +408,9 @@ fn tell(workflows: &dyn WorkflowAgentNews, event: &ManagerEvent) {
 
 /// `gridSize`: a whole number above zero.
 fn grid_size(value: &Value) -> Option<Number> {
-    let size = value.as_f64().filter(|size| size.fract() == 0.0 && *size > 0.0);
+    let size = value
+        .as_f64()
+        .filter(|size| size.fract() == 0.0 && *size > 0.0);
     size.map(Number::new)
 }
 
@@ -476,7 +540,12 @@ impl WorkflowMessages {
     }
 
     /// `IPC.WORKFLOW_UPDATE_TASK`
-    pub fn update_task(&self, place: WorkflowPlace<'_>, key: &str, input: ViewTaskInput) -> Answer<()> {
+    pub fn update_task(
+        &self,
+        place: WorkflowPlace<'_>,
+        key: &str,
+        input: ViewTaskInput,
+    ) -> Answer<()> {
         self.workflows.require_agent_idle(place.workflow_id)?;
         self.workflows.update_task(place, key, input)
     }
@@ -488,7 +557,12 @@ impl WorkflowMessages {
     }
 
     /// `IPC.WORKFLOW_SET_LINK`
-    pub fn set_link(&self, place: WorkflowPlace<'_>, link: &WorkflowDraftLink, linked: bool) -> Answer<()> {
+    pub fn set_link(
+        &self,
+        place: WorkflowPlace<'_>,
+        link: &WorkflowDraftLink,
+        linked: bool,
+    ) -> Answer<()> {
         self.workflows.require_agent_idle(place.workflow_id)?;
         self.workflows.set_link(place, link, linked)
     }
@@ -526,7 +600,12 @@ impl WorkflowMessages {
     }
 
     /// `IPC.WORKFLOW_SET_WAIT`. What is no list is `None`.
-    pub fn set_wait(&self, place: WorkflowPlace<'_>, key: &str, column_ids: Option<&[String]>) -> Answer<()> {
+    pub fn set_wait(
+        &self,
+        place: WorkflowPlace<'_>,
+        key: &str,
+        column_ids: Option<&[String]>,
+    ) -> Answer<()> {
         self.workflows.require_agent_idle(place.workflow_id)?;
         self.workflows.set_wait(place, key, column_ids)
     }
@@ -572,6 +651,8 @@ impl WorkflowMessages {
 
 impl fmt::Debug for WorkflowMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("WorkflowMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("WorkflowMessages")
+            .finish_non_exhaustive()
     }
 }

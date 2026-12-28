@@ -44,7 +44,9 @@ pub fn program_name(executable_path: &str) -> &str {
 }
 
 fn without_ending<'a>(name: &'a str, ending: &Regex) -> &'a str {
-    ending.find(name).map_or(name, |found| &name[..found.start()])
+    ending
+        .find(name)
+        .map_or(name, |found| &name[..found.start()])
 }
 
 /// The package a script belongs to, or its file name.
@@ -60,7 +62,9 @@ pub fn script_name(script_path: &str) -> String {
             name => segments.push(name),
         }
     }
-    let modules = segments.iter().rposition(|segment| *segment == "node_modules");
+    let modules = segments
+        .iter()
+        .rposition(|segment| *segment == "node_modules");
     let inside_modules = modules.map_or(&[][..], |index| &segments[index + 1..]);
     match inside_modules {
         [] => segments.last().copied().unwrap_or(script_path).to_owned(),
@@ -80,7 +84,8 @@ pub fn is_file_from(
     platform: Platform,
     files: &impl Files,
 ) -> bool {
-    let is_local_file = |path: &str, resolved: &str| !NETWORK_PATH.is_match(path) && files.is_file(resolved);
+    let is_local_file =
+        |path: &str, resolved: &str| !NETWORK_PATH.is_match(path) && files.is_file(resolved);
     if platform.is_absolute(candidate) {
         return is_local_file(candidate, candidate);
     }
@@ -117,14 +122,24 @@ pub fn label_process(
     if !INTERPRETER.is_match(name) || arguments.is_empty() {
         return name.to_owned();
     }
-    let with_detail =
-        |detail: Option<&str>| detail.map_or_else(|| name.to_owned(), |detail| format!("{name} ({detail})"));
+    let with_detail = |detail: Option<&str>| {
+        detail.map_or_else(|| name.to_owned(), |detail| format!("{name} ({detail})"))
+    };
     if !arguments_untouched {
-        let title_word = trim(first_argument).split(is_space).next().unwrap_or_default();
-        let says_more = TITLE_WORD.is_match(title_word) && title_word.to_lowercase() != name.to_lowercase();
+        let title_word = trim(first_argument)
+            .split(is_space)
+            .next()
+            .unwrap_or_default();
+        let says_more =
+            TITLE_WORD.is_match(title_word) && title_word.to_lowercase() != name.to_lowercase();
         return with_detail(says_more.then_some(title_word));
     }
-    for (index, argument) in arguments.iter().enumerate().skip(1).take(SCRIPT_SEARCH_LIMIT) {
+    for (index, argument) in arguments
+        .iter()
+        .enumerate()
+        .skip(1)
+        .take(SCRIPT_SEARCH_LIMIT)
+    {
         if INLINE_CODE_FLAGS.contains(&argument.as_str()) {
             return with_detail(None);
         }

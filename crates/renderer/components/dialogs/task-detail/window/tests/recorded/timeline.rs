@@ -46,7 +46,8 @@ fn each_segment_says_what_the_original_says_of_it() {
         let report: TaskReport = case.argument(0);
         let bands = &report.activity.as_ref().unwrap().bands;
         let (started_at, ended_at) = (report.started_at.as_deref(), report.ended_at.as_deref());
-        let layout = layout_route_timeline(bands, &report.route, started_at, ended_at, &time.zone).unwrap();
+        let layout =
+            layout_route_timeline(bands, &report.route, started_at, ended_at, &time.zone).unwrap();
         let tips = layout
             .segments
             .iter()

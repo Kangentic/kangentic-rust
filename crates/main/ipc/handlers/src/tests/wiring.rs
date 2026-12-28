@@ -28,8 +28,8 @@ use kangentic_pty_sessions::events::{Events, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::EarlierRuns;
 use kangentic_pty_sessions::queue::{GatedInput, QueueGate};
 use kangentic_shared_types::{
-    AppConfig, CommandTerminalHistorySearchResult, NotificationInput, Number, Project, Session, Task,
-    TaskDetailHost, TaskDetailOwner, ipc,
+    AppConfig, CommandTerminalHistorySearchResult, NotificationInput, Number, Project, Session,
+    Task, TaskDetailHost, TaskDetailOwner, ipc,
 };
 use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
 use kangentic_transition_engine::column_capacity::ColumnHolder;
@@ -47,13 +47,16 @@ use crate::ipc_context::{AppWindow, IpcContext, Registration};
 use crate::notifications::desktop_notifier::NoticeApp;
 use crate::register_all::answers::{
     ClosedProjects, HistoryAnswers, HistoryPlaces, LeftoverAnswers, NoticeAnswers, NoticeSources,
-    OpenRecords, OpenTaskWindows, TaskReaps, TerminalIndex, TerminalReaps, TerminalTags, connect_hosts,
-    hosts_changed, name_rate_limit, naming_project_path, priority_levels,
+    OpenRecords, OpenTaskWindows, TaskReaps, TerminalIndex, TerminalReaps, TerminalTags,
+    connect_hosts, hosts_changed, name_rate_limit, naming_project_path, priority_levels,
 };
 use crate::register_all::listeners::{
-    BootSettle, HostLosses, HostRecovery, LostToHost, RemoteRows, RemoteTerminalRows, count_starting_agents,
+    BootSettle, HostLosses, HostRecovery, LostToHost, RemoteRows, RemoteTerminalRows,
+    count_starting_agents,
 };
-use crate::register_all::renderer_reports::{UsageCounts, track_feature_used, track_renderer_error};
+use crate::register_all::renderer_reports::{
+    UsageCounts, track_feature_used, track_renderer_error,
+};
 use crate::register_all::{AppParts, Step, start_all};
 use crate::send_to_renderer::Renderer;
 use crate::task_detail_ownership::{DetailPages, TaskDetails};
@@ -99,7 +102,9 @@ impl Renderer for Window {
 
     fn send(&self, channel: &str, values: &[Value]) -> Result<(), Failure> {
         let event = [json!("send"), json!(self.0), json!(channel)].into_iter();
-        self.1.bench.log(event.chain(values.iter().cloned()).collect());
+        self.1
+            .bench
+            .log(event.chain(values.iter().cloned()).collect());
         Ok(())
     }
 }
@@ -146,7 +151,8 @@ impl AppParts for Starting<'_> {
             Step::ConnectHosts => {
                 let app = Rc::clone(&self.parts.0);
                 let connecting = async move {
-                    let connecting = async { app.later("connect-hosts", json!([])).await.map(drop) };
+                    let connecting =
+                        async { app.later("connect-hosts", json!([])).await.map(drop) };
                     connect_hosts(connecting, &*app).await;
                 };
                 return self.parts.0.bench.spawn(Box::pin(connecting));
@@ -232,12 +238,16 @@ impl OpenRecords for Parts {
             .map_err(|error| locked(&error))
     }
 
-    fn capped_tasks(&self, project_id: &str) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
+    fn capped_tasks(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
         if !self.is_open(project_id) {
             return Ok(None);
         }
         let tasks = self.0.ask("capped", json!([project_id]));
-        let tasks: Vec<Capped> = serde_json::from_value(tasks.map_err(|error| locked(&error))?).unwrap();
+        let tasks: Vec<Capped> =
+            serde_json::from_value(tasks.map_err(|error| locked(&error))?).unwrap();
         let tasks = tasks.into_iter().map(|task| CappedColumnTask {
             task_id: task.task_id,
             swimlane_id: task.swimlane_id,
@@ -317,7 +327,10 @@ impl TaskReaps for Parts {
             "caller": options.caller.as_str(),
         });
         let task = json!([{ "id": task.id, "title": task.title }]);
-        let is_incomplete = self.0.ask("reap", json!([project_path, task, said])).unwrap();
+        let is_incomplete = self
+            .0
+            .ask("reap", json!([project_path, task, said]))
+            .unwrap();
         if is_incomplete == json!(true) {
             options.on_incomplete.unwrap()();
         }
@@ -372,7 +385,9 @@ impl TerminalIndex for Parts {
 impl Windows for Parts {
     fn broadcast(&self, channel: &str, values: &[Value]) {
         let event = [json!("broadcast"), json!(channel)].into_iter();
-        self.0.bench.log(event.chain(values.iter().cloned()).collect());
+        self.0
+            .bench
+            .log(event.chain(values.iter().cloned()).collect());
     }
 }
 
@@ -552,7 +567,10 @@ impl App {
             reports: fake.clone(),
         };
         let mut listening = Vec::from(rows.listen(&self.events));
-        listening.extend(HostLosses::listen(&self.events, &Rc::new(self.parts.clone())));
+        listening.extend(HostLosses::listen(
+            &self.events,
+            &Rc::new(self.parts.clone()),
+        ));
         let holders = Rc::clone(fake);
         let holders = move || {
             let holders: Vec<Holder> = holders.quiet("holders", "").unwrap_or_default();
@@ -578,7 +596,8 @@ impl App {
         };
         let window = context.window();
         let windows = self.windows.borrow();
-        let is_current = |known: &&Rc<Window>| std::ptr::addr_eq(Rc::as_ptr(known), Rc::as_ptr(&window));
+        let is_current =
+            |known: &&Rc<Window>| std::ptr::addr_eq(Rc::as_ptr(known), Rc::as_ptr(&window));
         let window = windows.iter().find(is_current).unwrap();
         // The context is itself the server.
         let server = context.connection("p").map(|connection| connection.url);
@@ -657,7 +676,9 @@ impl App {
             windows: parts.clone(),
             projects: fake.clone(),
             remote: parts,
-            claim_restore: Rc::new(move |project_id| bench.log(json!(["claim-restore", project_id]))),
+            claim_restore: Rc::new(move |project_id| {
+                bench.log(json!(["claim-restore", project_id]))
+            }),
             reports: fake.clone(),
         }
     }
@@ -739,13 +760,18 @@ impl App {
             ("terminal-namer", "resolveNamingAgent") => {
                 let project_id: Option<String> = values.get(2);
                 let path = naming_project_path(&*self.parts.0, project_id.as_deref());
-                path.and_then(|path| self.parts.0.ask("automation-agent", json!([path, "naming"])))
+                path.and_then(|path| {
+                    self.parts
+                        .0
+                        .ask("automation-agent", json!([path, "naming"]))
+                })
             }
             ("terminal-namer", "readRateLimit") => {
                 Ok(json!(Number::new(name_rate_limit(&self.parts.config()))))
             }
             ("priorities", "lookup") => {
-                let projects = kangentic_workflows::app::Projects::get(&*self.parts.0, &values.text(2));
+                let projects =
+                    kangentic_workflows::app::Projects::get(&*self.parts.0, &values.text(2));
                 let path = projects.unwrap().map(|project| project.path);
                 Ok(json!(priority_levels(path.as_deref(), |path: &Path| {
                     let event = json!(["effective-config", path.to_str()]);
@@ -775,7 +801,9 @@ impl App {
             }
             "resolveTaskTitle" => json!(notices.task_title(&values.text(2), &values.text(3))),
             "resolveProjectName" => json!(notices.project_name(&values.text(2))?),
-            "resolveWorkflowTitle" => json!(notices.workflow_title(&values.text(2), &values.text(3))),
+            "resolveWorkflowTitle" => {
+                json!(notices.workflow_title(&values.text(2), &values.text(3)))
+            }
             "showNotification" => {
                 notices.show_notification(values.get(2))?;
                 Value::Null
@@ -798,7 +826,9 @@ impl App {
                     wsl_distros: values.get(4),
                 };
                 let reaping = leftovers.reap(&asked, Rc::new(NoHold));
-                return Answer::later(async { Ok(json!(if reaping.await? { "done" } else { "failed" })) });
+                return Answer::later(async {
+                    Ok(json!(if reaping.await? { "done" } else { "failed" }))
+                });
             }
             "tagIsLive" => json!(leftovers.tag_is_live(&session())),
             "willRestore" => json!(leftovers.will_restore(&session())),

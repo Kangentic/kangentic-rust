@@ -66,7 +66,10 @@ impl SerialQueue {
     }
 
     /// Asks for a piece of work. The answer never comes when the work panics, and the next piece runs all the same.
-    pub(crate) fn run<T: Send + 'static>(&self, work: impl Future<Output = T> + Send + 'static) -> Later<T> {
+    pub(crate) fn run<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+    ) -> Later<T> {
         let (answer, answered) = oneshot::channel();
         let mut tail = self.tail.lock().unwrap_or_else(PoisonError::into_inner);
         let before = tail.clone();
@@ -85,7 +88,10 @@ impl SerialQueue {
 
     /// The end of all that was asked for so far.
     pub(crate) fn idle(&self) -> SharedAnswer<()> {
-        self.tail.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.tail
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 

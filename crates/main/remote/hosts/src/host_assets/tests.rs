@@ -35,7 +35,10 @@ fn reads_what_the_manifest_lists() {
 
 #[test]
 fn a_manifest_that_is_no_json_is_a_problem() {
-    let files = BTreeMap::from([("/app/host/manifest.json".to_owned(), "{ not json".to_owned())]);
+    let files = BTreeMap::from([(
+        "/app/host/manifest.json".to_owned(),
+        "{ not json".to_owned(),
+    )]);
     let programs = HostPrograms::new(
         Arc::new(MemoryDisk::new(&files)),
         Platform::Linux,
@@ -84,12 +87,18 @@ fn network(files: &[(&str, &str)], answers: Answers) -> Network {
         };
         Box::pin(async move {
             tokio::task::yield_now().await;
-            let (status, body) = answer.map_err(|message| HostError::named("TypeError", message))?;
+            let (status, body) =
+                answer.map_err(|message| HostError::named("TypeError", message))?;
             let body: Later<Result<Vec<u8>>> = Box::pin(ready(Ok(body.as_bytes().to_vec())));
             Ok(DownloadAnswer { status, body })
         })
     });
-    let programs = HostPrograms::new(disk.clone(), Platform::Linux, Some("/cache".to_owned()), download);
+    let programs = HostPrograms::new(
+        disk.clone(),
+        Platform::Linux,
+        Some("/cache".to_owned()),
+        download,
+    );
     Network {
         disk,
         programs,
@@ -113,7 +122,10 @@ fn only_the_archive() -> BTreeMap<String, String> {
 #[tokio::test]
 async fn keeps_a_download_that_is_right_and_fetches_it_once() {
     // The second has an older copy in its way.
-    for files in [&[][..], &[(DESTINATION, "a truncated or tampered file")][..]] {
+    for files in [
+        &[][..],
+        &[(DESTINATION, "a truncated or tampered file")][..],
+    ] {
         let network = network(files, vec![Ok((200, ARCHIVE))]);
         let both = [
             network.programs.download_verified(options()),
@@ -124,7 +136,10 @@ async fn keeps_a_download_that_is_right_and_fetches_it_once() {
         }
         assert_eq!(network.programs.download_verified(options()).await, Ok(()));
         assert_eq!(network.disk.left(), only_the_archive());
-        assert_eq!(network.disk.mode_of(&format!("{DESTINATION}.part")), Some(0o600));
+        assert_eq!(
+            network.disk.mode_of(&format!("{DESTINATION}.part")),
+            Some(0o600)
+        );
         assert_eq!(*lock(&network.asked), [URL]);
     }
 }
@@ -132,7 +147,11 @@ async fn keeps_a_download_that_is_right_and_fetches_it_once() {
 #[tokio::test]
 async fn a_failed_download_is_tried_again_when_asked() {
     let network = network(&[], vec![Ok((503, "")), Ok((200, ARCHIVE))]);
-    let error = network.programs.download_verified(options()).await.unwrap_err();
+    let error = network
+        .programs
+        .download_verified(options())
+        .await
+        .unwrap_err();
     assert_eq!(
         error.message(),
         "Could not download the host program: example.test answered 503."
@@ -163,7 +182,11 @@ async fn keeps_nothing_that_is_not_the_program() {
     ];
     for (answer, name, message) in cases {
         let network = network(&[], vec![answer]);
-        let error = network.programs.download_verified(options()).await.unwrap_err();
+        let error = network
+            .programs
+            .download_verified(options())
+            .await
+            .unwrap_err();
         assert_eq!(
             (error.name(), error.message(), error.is_refusal()),
             (name, message, false)

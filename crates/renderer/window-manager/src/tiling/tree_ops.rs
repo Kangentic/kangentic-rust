@@ -114,10 +114,16 @@ fn resized(split: &TileSplit, children: Vec<TileTree>, sizes: Vec<f64>) -> TileT
 }
 
 #[must_use]
-pub fn swap_windows_in_tree(tree: &TileTree, first_window_id: &str, second_window_id: &str) -> TileTree {
+pub fn swap_windows_in_tree(
+    tree: &TileTree,
+    first_window_id: &str,
+    second_window_id: &str,
+) -> TileTree {
     fn swap(node: &TileTree, first: &str, second: &str) -> TileTree {
         match &**node {
-            TileNode::Split(split) => with_children(node, split, |child| swap(child, first, second)),
+            TileNode::Split(split) => {
+                with_children(node, split, |child| swap(child, first, second))
+            }
             TileNode::Leaf(TileLeaf { id, window_id }) if window_id == first => {
                 TileNode::leaf(id.clone(), second)
             }
@@ -210,12 +216,20 @@ impl Insertion<'_> {
                 node.clone()
             };
         };
-        let Some(target) = split.children.iter().position(|child| self.is_target(child)) else {
+        let Some(target) = split
+            .children
+            .iter()
+            .position(|child| self.is_target(child))
+        else {
             return with_children(node, split, |child| self.replace_leaf_in(child));
         };
         let mut children = split.children.clone();
         if split.direction == self.side.direction() {
-            let place = if self.side.is_first() { target } else { target + 1 };
+            let place = if self.side.is_first() {
+                target
+            } else {
+                target + 1
+            };
             children.insert(place, self.leaf.clone());
             let sizes = equal_sizes(children.len());
             return resized(split, children, sizes);

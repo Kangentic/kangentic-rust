@@ -16,18 +16,20 @@ use kangentic_agent_common::agent::cli_target::{
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::node_path::ProcessDirectory;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOutput;
 use kangentic_agent_launch::launch::{
-    CreateSessionRequest, FreshAgentSessionId, FreshLaunch, FreshSessionAgent, RemoteFileDeclaration,
-    SessionIdRead, ShimLauncher, resolve_fresh_agent_session_id,
+    CreateSessionRequest, FreshAgentSessionId, FreshLaunch, FreshSessionAgent,
+    RemoteFileDeclaration, SessionIdRead, ShimLauncher, resolve_fresh_agent_session_id,
 };
 use kangentic_agent_launch::plan_approval::PlanApprovalSpawns;
 use kangentic_agent_launch::prompt::{
-    ExpiredConversationRecapInput, ExpiredConversationRecapSources, RecapGitState, RemoteAgentPaths,
-    TaskVarsHost, TaskVarsInput, TemplateVars, WorkflowLines, WorkflowXmlInput,
+    ExpiredConversationRecapInput, ExpiredConversationRecapSources, RecapGitState,
+    RemoteAgentPaths, TaskVarsHost, TaskVarsInput, TemplateVars, WorkflowLines, WorkflowXmlInput,
     build_expired_conversation_recap, resolve_task_template_vars,
 };
 use kangentic_analytics::analytics::caught::Caught;
@@ -42,9 +44,10 @@ use kangentic_remote_hosts::host_script::{HostScriptRunner, host_script_runner};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
-    AgentAccountKind, AgentExecutionServer, AgentLaunchOptionInfo, AgentProjectExecution, AutomationConfig,
-    ConversationExpiredNotice, ExitSequenceStep, LaunchStartPath, ProjectRemote, ResolvedExecutionTarget,
-    ResumeAccountMatch, Secret, SessionIdCreationOutcome, SessionRecord, SessionStatus, SpawnRemote, Task,
+    AgentAccountKind, AgentExecutionServer, AgentLaunchOptionInfo, AgentProjectExecution,
+    AutomationConfig, ConversationExpiredNotice, ExitSequenceStep, LaunchStartPath, ProjectRemote,
+    ResolvedExecutionTarget, ResumeAccountMatch, Secret, SessionIdCreationOutcome, SessionRecord,
+    SessionStatus, SpawnRemote, Task,
 };
 use kangentic_transition_engine::StoredMode;
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery};
@@ -53,10 +56,10 @@ use kangentic_transition_engine::early_agent::EarlyAgentHandle;
 use kangentic_transition_engine::project_rows::ProjectRows;
 use kangentic_transition_engine::session_disk::SessionDisk;
 use kangentic_transition_engine::transition_engine::{
-    AgentStart, AgentStarts, EarlyStart, FreshConversation, LaunchAgent, PulledFiles, RebuildCommand,
-    ResolvedAccount, ResumedConversation, SpawnCommandOptions, SpawnOutcome, SpawnOverrides, StartAccounts,
-    StartApp, StartCli, StartError, StartHosts, StartOptions, StartOverReason, StartParts, StartSessions,
-    TransitionEngineConfig,
+    AgentStart, AgentStarts, EarlyStart, FreshConversation, LaunchAgent, PulledFiles,
+    RebuildCommand, ResolvedAccount, ResumedConversation, SpawnCommandOptions, SpawnOutcome,
+    SpawnOverrides, StartAccounts, StartApp, StartCli, StartError, StartHosts, StartOptions,
+    StartOverReason, StartParts, StartSessions, TransitionEngineConfig,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -304,7 +307,8 @@ impl Notes {
 
     /// `entry` is the step, and what it was asked with.
     pub fn note(&self, entry: Value) {
-        let is_last = self.call_off_at.is_some() && entry[0].as_str() == self.call_off_at.as_deref();
+        let is_last =
+            self.call_off_at.is_some() && entry[0].as_str() == self.call_off_at.as_deref();
         self.log.lock().unwrap().push(entry);
         if is_last {
             self.stop.cancel();
@@ -321,7 +325,9 @@ pub fn sorted(value: Value) -> Value {
     match value {
         Value::Object(members) => {
             let members: BTreeMap<String, Value> = members.into_iter().collect();
-            let members = members.into_iter().map(|(key, member)| (key, sorted(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, sorted(member)));
             Value::Object(members.collect())
         }
         Value::Array(values) => values.into_iter().map(sorted).collect(),
@@ -382,7 +388,8 @@ impl FreshSessionAgent for IdMaker {
     }
 
     fn abandon_fresh_session(&self, session_id: &str, server: &ResolvedExecutionTarget) {
-        self.notes.note(json!(["abandon-id", session_id, server.url]));
+        self.notes
+            .note(json!(["abandon-id", session_id, server.url]));
     }
 }
 
@@ -689,9 +696,10 @@ impl StartAccounts for Outside {
         conversation: Option<Option<&'a str>>,
         resume: Option<ResumedConversation<'a>>,
     ) -> LocalBoxFuture<'a, Option<ResolvedAccount>> {
-        let conversation = conversation.map_or_else(|| json!("no conversation"), |account| json!(account));
-        let resume =
-            resume.map(|resume| json!({ "agentSessionId": resume.agent_session_id, "cwd": resume.cwd }));
+        let conversation =
+            conversation.map_or_else(|| json!("no conversation"), |account| json!(account));
+        let resume = resume
+            .map(|resume| json!({ "agentSessionId": resume.agent_session_id, "cwd": resume.cwd }));
         self.notes
             .note(json!(["account", agent_name, chosen, conversation, resume]));
         let account = self.facts.account.clone();
@@ -725,7 +733,9 @@ impl StartAccounts for Outside {
         let (Some(conversation), Some(account)) = (conversation, account) else {
             return ResumeAccountMatch::None;
         };
-        let is_same = conversation.map_or(account.kind == AgentAccountKind::Default, |id| id == account.id);
+        let is_same = conversation.map_or(account.kind == AgentAccountKind::Default, |id| {
+            id == account.id
+        });
         if is_same {
             ResumeAccountMatch::Same
         } else {
@@ -795,7 +805,8 @@ impl Outside {
             return Ok(false);
         };
         self.notes.note(json!(["host", cwd]));
-        host.as_str().map_or(Ok(true), |problem| Err(failure(problem)))
+        host.as_str()
+            .map_or(Ok(true), |problem| Err(failure(problem)))
     }
 }
 
@@ -861,8 +872,7 @@ impl StartHosts for Outside {
         _: &'a CancellationToken,
     ) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
         // No host answers in a recording, so no file gets there.
-        let not_copied =
-            "\n(Not copied to this host, so not readable here: a.png. this project's host is not available)";
+        let not_copied = "\n(Not copied to this host, so not readable here: a.png. this project's host is not available)";
         let text = if local_paths.is_empty() {
             attachments_text
         } else {
@@ -972,14 +982,22 @@ impl StartApp for Outside {
         self.facts.dev_port
     }
 
-    fn expired_recap<'a>(&'a self, input: &'a ExpiredConversationRecapInput) -> LocalBoxFuture<'a, String> {
+    fn expired_recap<'a>(
+        &'a self,
+        input: &'a ExpiredConversationRecapInput,
+    ) -> LocalBoxFuture<'a, String> {
         Box::pin(build_expired_conversation_recap(input, &NothingKept))
     }
 
-    fn start_head<'a>(&'a self, cwd: &'a str) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
+    fn start_head<'a>(
+        &'a self,
+        cwd: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
         let answer = self.facts.head.as_ref().map(|head| {
             self.notes.note(json!(["head", cwd]));
-            head.as_str().map(str::to_owned).ok_or_else(|| failure("no git"))
+            head.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| failure("no git"))
         });
         Box::pin(async { answer.transpose() })
     }
@@ -991,7 +1009,8 @@ impl StartApp for Outside {
     fn note_typed(&self, project_id: &str, session_id: &str, text: &str) {
         // The ledger of the original leaves out a blank text, and gives the row of any other an id.
         if !text.trim().is_empty() {
-            self.notes.note(json!(["typed", project_id, session_id, text]));
+            self.notes
+                .note(json!(["typed", project_id, session_id, text]));
             self.stamps.new_id();
         }
     }
@@ -1022,7 +1041,12 @@ impl Processes for NoProcesses {
 struct NoTags;
 
 impl WslTags for NoTags {
-    fn list_in_wsl_env(&self, environment: Environment, _: &[String], _: Option<&str>) -> Environment {
+    fn list_in_wsl_env(
+        &self,
+        environment: Environment,
+        _: &[String],
+        _: Option<&str>,
+    ) -> Environment {
         environment
     }
 
@@ -1133,7 +1157,12 @@ pub fn cli_targets(platform: Platform) -> Arc<CliTargets> {
     });
     let distros = Arc::new(WslDistros::new(nothing_runs, Arc::new(SystemClock)));
     let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
-    Arc::new(CliTargets::new(off_main, distros, Arc::new(NoTags), platform))
+    Arc::new(CliTargets::new(
+        off_main,
+        distros,
+        Arc::new(NoTags),
+        platform,
+    ))
 }
 
 /// An engine with everything around it made up.
@@ -1167,8 +1196,8 @@ impl World {
             recapped: RefCell::default(),
             with_files: Rc::default(),
         });
-        let agents =
-            ["fake", "other"].map(|name| fake_agent(name, agent_facts.clone(), &notes, &rows.stamps));
+        let agents = ["fake", "other"]
+            .map(|name| fake_agent(name, agent_facts.clone(), &notes, &rows.stamps));
         let plan_approvals = Arc::new(PlanApprovalSpawns::new());
         let plan_mode = outside.facts.plan_mode.clone();
         plan_approvals.set_mode_resolver(move |_, _| Ok(plan_mode.clone()));

@@ -87,7 +87,9 @@ pub fn use_board_task_window(
         let anchor = window.anchor.clone();
         move |board| {
             let mut tasks = board.tasks.iter().chain(board.archived_tasks.iter());
-            tasks.find(|task| !is_retained && task.id == anchor).cloned()
+            tasks
+                .find(|task| !is_retained && task.id == anchor)
+                .cloned()
         }
     });
     // The board has another project's tasks while a window is retained.
@@ -134,7 +136,8 @@ fn BoardTaskDetailContent(
     request_close: EventHandler<()>,
 ) -> Element {
     let look = (is_focused, is_maximized);
-    if let Some(props) = use_board_task_window(&window, look, title_bar_pointer_down, request_close) {
+    if let Some(props) = use_board_task_window(&window, look, title_bar_pointer_down, request_close)
+    {
         return use_windows_app().views.task_detail(props);
     }
     rsx! {

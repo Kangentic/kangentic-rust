@@ -37,10 +37,14 @@ pub fn later<T: Serialize>(work: impl Future<Output = T> + 'static) -> Gave {
     Gave::Later(Box::pin(async { Ok(json!(work.await)) }))
 }
 
-pub fn or_error<T: Serialize>(work: impl Future<Output = Result<T, CaughtError>> + 'static) -> Gave {
+pub fn or_error<T: Serialize>(
+    work: impl Future<Output = Result<T, CaughtError>> + 'static,
+) -> Gave {
     Gave::Later(Box::pin(async {
         let result = work.await;
-        result.map(|value| json!(value)).map_err(|error| error.message)
+        result
+            .map(|value| json!(value))
+            .map_err(|error| error.message)
     }))
 }
 
@@ -111,7 +115,10 @@ impl<S> Default for Shown<S> {
 
 /// A list of rows as a recording shows it: a row the list had before is only its key.
 pub fn rows_since<T: Serialize>(now: &Rows<T>, before: &Rows<T>, key: fn(&T) -> &str) -> Value {
-    let known: HashSet<*const T> = before.iter().map(|row| std::ptr::from_ref::<T>(row)).collect();
+    let known: HashSet<*const T> = before
+        .iter()
+        .map(|row| std::ptr::from_ref::<T>(row))
+        .collect();
     now.iter()
         .map(|row| {
             if known.contains(&std::ptr::from_ref::<T>(row)) {
@@ -124,7 +131,12 @@ pub fn rows_since<T: Serialize>(now: &Rows<T>, before: &Rows<T>, key: fn(&T) -> 
 }
 
 /// The fields of these names, in the order of the alphabet.
-pub fn fields<S: State + Serialize>(now: &S, before: &S, names: &[&str], shown: &Shown<S>) -> Value {
+pub fn fields<S: State + Serialize>(
+    now: &S,
+    before: &S,
+    names: &[&str],
+    shown: &Shown<S>,
+) -> Value {
     let (mut written, mut written_before) = (json!(now), json!(before));
     let mut names = names.to_vec();
     names.sort_unstable();
@@ -137,7 +149,9 @@ pub fn fields<S: State + Serialize>(now: &S, before: &S, names: &[&str], shown: 
                     .into_iter()
                     .map(|(key, member)| json!([key, plain(member)]))
                     .collect(),
-                value if shown.differences.contains(&name) => differences(value, written_before[name].take()),
+                value if shown.differences.contains(&name) => {
+                    differences(value, written_before[name].take())
+                }
                 value => plain(value),
             });
             (name.to_owned(), value)
@@ -147,9 +161,11 @@ pub fn fields<S: State + Serialize>(now: &S, before: &S, names: &[&str], shown: 
 }
 
 fn differences(now: Value, before: Value) -> Value {
-    let (now, before): (Map<String, Value>, Map<String, Value>) = (read(plain(now)), read(plain(before)));
+    let (now, before): (Map<String, Value>, Map<String, Value>) =
+        (read(plain(now)), read(plain(before)));
     let keys: BTreeSet<&String> = now.keys().chain(before.keys()).collect();
-    let value = |members: &Map<String, Value>, key: &String| members.get(key).cloned().unwrap_or_default();
+    let value =
+        |members: &Map<String, Value>, key: &String| members.get(key).cloned().unwrap_or_default();
     keys.into_iter()
         .filter(|key| value(&now, key) != value(&before, key))
         .map(|key| (key.clone(), value(&now, key)))
@@ -180,7 +196,9 @@ pub fn play(case: &Case) {
             let arguments = Arguments(step["with"].as_array().cloned().unwrap_or_default());
             let (settles, action) = (Rc::clone(&settled), name.to_owned());
             match stage.act(name, &arguments) {
-                Gave::Now(value) => settled.borrow_mut().push(json!([name, "gave", plain(value)])),
+                Gave::Now(value) => settled
+                    .borrow_mut()
+                    .push(json!([name, "gave", plain(value)])),
                 Gave::Later(work) => window.spawn(Box::pin(async move {
                     let entry = match work.await {
                         Ok(value) => json!([action, "gave", plain(value)]),

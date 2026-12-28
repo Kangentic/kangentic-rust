@@ -109,7 +109,11 @@ impl FakePage {
 
 impl GesturePage for FakePage {
     fn by_test_id(&self, test_id: &str) -> Option<Pane> {
-        let is_missing = self.missing.borrow().iter().any(|missing| missing == test_id);
+        let is_missing = self
+            .missing
+            .borrow()
+            .iter()
+            .any(|missing| missing == test_id);
         (!is_missing).then(|| self.known(test_id, OVERLAY))
     }
 
@@ -324,7 +328,10 @@ fn a_window_resized_by_its_edges() {
         let stage = Stage::new(vec![open.as_array().expect("a step").clone()]);
         let layer: Layer = case.argument(1);
         let frame = frame_of(&stage, "w-window-1", case.argument(0));
-        let resize = WindowResize::new(gesture_of(&stage, "w-window-1", layer.min), stage.gate.clone());
+        let resize = WindowResize::new(
+            gesture_of(&stage, "w-window-1", layer.min),
+            stage.gate.clone(),
+        );
         let left = stage.play(&case.argument::<Vec<Step>>(2), |name, values| {
             match name {
                 "down" => stage.took(resize.press(
@@ -381,9 +388,10 @@ fn a_seam_between_two_tiles() {
             }
         };
         let at = RefCell::new(draw());
-        let splitter = stage
-            .page
-            .known(&format!("tile-splitter-{}", at.borrow().seam.key()), OVERLAY);
+        let splitter = stage.page.known(
+            &format!("tile-splitter-{}", at.borrow().seam.key()),
+            OVERLAY,
+        );
         let (is_dragged, on_dragging) = dragging();
         let drag = SeamDrag::new(
             stage.manager.clone(),
@@ -410,7 +418,9 @@ fn a_seam_between_two_tiles() {
                 )),
                 "move" => drag.moved(&at.borrow(), pointer(values, 0)),
                 "up" => drag.released(pointer(values, 0).id),
-                "double" => stage.took(drag.make_equal(&at.borrow(), stage.page.overlay().as_ref())),
+                "double" => {
+                    stage.took(drag.make_equal(&at.borrow(), stage.page.overlay().as_ref()))
+                }
                 "leave" => drag.leave(),
                 other => panic!("no step {other}"),
             }
@@ -439,7 +449,9 @@ fn an_outer_edge_of_the_tiles() {
         let layer: Layer = case.argument(2);
         let at = RefCell::new(footprint_place(&stage, &case));
         let edge = at.borrow().edge.as_str();
-        let resizer = stage.page.known(&format!("footprint-resizer-{edge}"), OVERLAY);
+        let resizer = stage
+            .page
+            .known(&format!("footprint-resizer-{edge}"), OVERLAY);
         let (is_dragged, on_dragging) = dragging();
         let drag = FootprintDrag::new(
             stage.manager.clone(),

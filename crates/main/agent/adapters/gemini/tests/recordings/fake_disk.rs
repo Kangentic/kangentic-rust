@@ -191,7 +191,11 @@ impl FakeDisk {
             act();
         }
         let state = self.state.lock().unwrap();
-        if let Some(failing) = state.failing.iter().find(|entry| entry.is_about(call, &path)) {
+        if let Some(failing) = state
+            .failing
+            .iter()
+            .find(|entry| entry.is_about(call, &path))
+        {
             return error(failing.kind);
         }
         Ok(state)
@@ -264,7 +268,8 @@ impl Files for FakeDisk {
     }
 
     fn is_executable(&self, path: &str) -> bool {
-        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+        self.stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
@@ -313,7 +318,9 @@ impl Files for FakeDisk {
             (rest.is_empty() || rest.starts_with('/')).then(|| format!("{to}{rest}"))
         };
         // What kept the file from being written goes with it.
-        state.failing.retain(|entry| !entry.is_about("write", &from));
+        state
+            .failing
+            .retain(|entry| !entry.is_about("write", &from));
         let parent = State::parent_of(&from).to_owned();
         let files = std::mem::take(&mut state.files).into_iter();
         state.files = files
@@ -426,14 +433,19 @@ impl Disk for FakeDisk {
         let start = format!("{}/", folder.trim_end_matches('/'));
         let mut entries = BTreeMap::new();
         let files = state.files.keys().map(|path| (path, EntryKind::File));
-        let folders = state.folders.iter().map(|path| (path, EntryKind::Directory));
+        let folders = state
+            .folders
+            .iter()
+            .map(|path| (path, EntryKind::Directory));
         let links = state.links.keys().map(|path| (path, EntryKind::Link));
         for (path, kind) in files.chain(folders).chain(links) {
             let Some(rest) = path.strip_prefix(&start).filter(|rest| !rest.is_empty()) else {
                 continue;
             };
             match rest.split_once('/') {
-                Some((name, _)) => entries.entry(name.to_owned()).or_insert(EntryKind::Directory),
+                Some((name, _)) => entries
+                    .entry(name.to_owned())
+                    .or_insert(EntryKind::Directory),
                 None => entries.entry(rest.to_owned()).or_insert(kind),
             };
         }

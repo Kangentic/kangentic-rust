@@ -33,7 +33,9 @@ impl Knowledge for ProjectContext {
 impl ProjectContext {
     async fn task_knowledge(&self, task_ids: &[String]) -> TaskKnowledgeRead {
         let settings = self.app.settings.load().knowledge_graph;
-        let indexing = settings.as_ref().and_then(|settings| settings.indexing_enabled);
+        let indexing = settings
+            .as_ref()
+            .and_then(|settings| settings.indexing_enabled);
         if indexing == Some(false) {
             return TaskKnowledgeRead::IndexOff;
         }

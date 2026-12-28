@@ -5,7 +5,9 @@ use std::sync::Arc;
 use crate::picture::PictureThreads;
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 
 use super::file::{ConvertedFile, FileAtPath, convert_file_at, convert_file_with_pictures};
 use crate::error::Result;
@@ -19,7 +21,11 @@ pub struct FileConversions {
 
 impl FileConversions {
     #[must_use]
-    pub fn new(platform: Platform, pictures: Arc<PictureThreads>, reports: Arc<dyn ErrorReports>) -> Self {
+    pub fn new(
+        platform: Platform,
+        pictures: Arc<PictureThreads>,
+        reports: Arc<dyn ErrorReports>,
+    ) -> Self {
         Self {
             platform,
             pictures,
@@ -46,7 +52,8 @@ impl FileConversions {
     /// # Errors
     /// Only when the app is ending.
     pub async fn convert(&self, file_name: &str, bytes: Vec<u8>) -> Result<ConvertedFile> {
-        let converted = convert_file_with_pictures(self.platform, file_name, bytes, &self.pictures).await?;
+        let converted =
+            convert_file_with_pictures(self.platform, file_name, bytes, &self.pictures).await?;
         Ok(self.reported(converted))
     }
 

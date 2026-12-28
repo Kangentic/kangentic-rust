@@ -58,7 +58,11 @@ fn workflow() -> WorkflowDetail {
 
 fn put(detail: &mut WorkflowDetail, positions: &[WorkflowCanvasPosition]) {
     for position in positions {
-        for task in detail.tasks.iter_mut().filter(|task| task.key == position.key) {
+        for task in detail
+            .tasks
+            .iter_mut()
+            .filter(|task| task.key == position.key)
+        {
             task.canvas_x = Some(position.x);
             task.canvas_y = Some(position.y);
         }

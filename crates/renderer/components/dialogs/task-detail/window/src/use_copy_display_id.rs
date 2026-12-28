@@ -45,5 +45,8 @@ pub fn use_copy_display_id(display_id: Number) -> CopyDisplayId {
         // Calls off the one before.
         timer.replace(Some(rings));
     });
-    CopyDisplayId { copied: shows, copy }
+    CopyDisplayId {
+        copied: shows,
+        copy,
+    }
 }

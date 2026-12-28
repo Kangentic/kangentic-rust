@@ -23,14 +23,16 @@ impl Worktrees {
         folder: &str,
         signal: Option<&CancellationToken>,
     ) -> Result<(), WorktreeError> {
-        let is_called_off = || signal.is_some_and(CancellationToken::is_cancelled) || self.is_shutting_down();
+        let is_called_off =
+            || signal.is_some_and(CancellationToken::is_cancelled) || self.is_shutting_down();
         let watch = While(|| !is_called_off());
         let pass = async || {
             self.delete_tree_without_following_links(folder, &watch)
                 .await
                 .map(|_| ())
         };
-        let removal = remove_until_deadline(folder, retry_delays(), FOLDER_REMOVAL_BUDGET, pass, signal);
+        let removal =
+            remove_until_deadline(folder, retry_delays(), FOLDER_REMOVAL_BUDGET, pass, signal);
         match removal.await {
             Err(_) if is_called_off() => Ok(()),
             Err(WorktreeError::RemovalTimeout(timeout)) => Err(match timeout.cause {
@@ -81,7 +83,9 @@ mod tests {
         disk.on("unlink", ".txt", move || stops.cancel());
         let fake = fake_worktrees(disk);
         let path = folder.at("project");
-        let removal = fake.worktrees.remove_folder_within_budget(&path, Some(&signal));
+        let removal = fake
+            .worktrees
+            .remove_folder_within_budget(&path, Some(&signal));
         removal.await.unwrap();
         assert_eq!(folder.names_in("project/src").len(), 12);
     }
@@ -114,7 +118,9 @@ mod tests {
         let path = folder.at("project");
         let signal = CancellationToken::new();
         let started = Instant::now();
-        let removal = fake.worktrees.remove_folder_within_budget(&path, Some(&signal));
+        let removal = fake
+            .worktrees
+            .remove_folder_within_budget(&path, Some(&signal));
         let (removed, ()) = tokio::join!(removal, async {
             tokio::time::sleep(Duration::from_secs(1)).await;
             signal.cancel();

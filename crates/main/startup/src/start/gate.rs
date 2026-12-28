@@ -59,7 +59,8 @@ pub enum SecondInstanceAction {
 pub fn decide_second_instance_action(state: SecondInstanceState) -> SecondInstanceAction {
     match state {
         SecondInstanceState {
-            shutting_down: true, ..
+            shutting_down: true,
+            ..
         } => SecondInstanceAction::Ignore,
         SecondInstanceState {
             has_live_window: true,

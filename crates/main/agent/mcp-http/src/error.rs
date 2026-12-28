@@ -83,7 +83,10 @@ impl From<CallError> for ToolError {
     #[track_caller]
     fn from(error: CallError) -> Self {
         let CallError::Failed(failure) = error else {
-            return Self(Caught::named("RetrievalUnavailableError", &error.to_string()));
+            return Self(Caught::named(
+                "RetrievalUnavailableError",
+                &error.to_string(),
+            ));
         };
         let error = CaughtError {
             name: Some(failure.name.unwrap_or_else(|| "Error".to_owned())),

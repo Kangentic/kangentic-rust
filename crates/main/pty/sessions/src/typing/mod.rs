@@ -25,7 +25,10 @@ pub trait TypingSessions {
     fn automated_keys_blocker(&self, session_id: &str) -> Option<String>;
 
     /// The same, from what is on the session's screen.
-    fn automated_keys_screen_blocker(&self, session_id: &str) -> LocalBoxFuture<'static, Option<String>>;
+    fn automated_keys_screen_blocker(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Option<String>>;
 
     /// Writes behind everything else that waits to be written.
     fn write(&self, session_id: &str, data: &str);

@@ -28,8 +28,13 @@ fn names_the_file_of_a_conversation() {
     each_case("transcript-file-win32", |case| {
         let (id, cwd): (String, String) = (case.argument(0), case.argument(1));
         let place = place_of(case, 2);
-        let path =
-            locate_claude_transcript_file(&id, &cwd, place.as_ref(), r"C:\Users\dev", Platform::Windows);
+        let path = locate_claude_transcript_file(
+            &id,
+            &cwd,
+            place.as_ref(),
+            r"C:\Users\dev",
+            Platform::Windows,
+        );
         case.assert_returns(&path);
     });
 }
@@ -55,8 +60,12 @@ fn reads_on_where_the_last_read_ended() {
         let computer = Computer::of(case);
         let standard = ParseLimits::default();
         let limits = ParseLimits {
-            window_bytes: case.argument::<Option<u64>>(1).unwrap_or(standard.window_bytes),
-            retained_bytes: case.argument::<Option<u64>>(2).unwrap_or(standard.retained_bytes),
+            window_bytes: case
+                .argument::<Option<u64>>(1)
+                .unwrap_or(standard.window_bytes),
+            retained_bytes: case
+                .argument::<Option<u64>>(2)
+                .unwrap_or(standard.retained_bytes),
         };
         let transcripts = ClaudeTranscripts::with_limits(computer.machine.clone(), limits);
         let mut answers = Vec::new();
@@ -82,7 +91,9 @@ fn a_conversation_that_cannot_be_read_has_no_entries() {
     let first = transcripts.parse(FILE);
     assert_eq!(first.len(), 1);
     computer.disk.put(FILE, format!("{line}\n{line}\n"));
-    computer.disk.fail("read", FILE, ErrorKind::PermissionDenied);
+    computer
+        .disk
+        .fail("read", FILE, ErrorKind::PermissionDenied);
     assert!(transcripts.parse(FILE).is_empty());
     // What a caller holds does not change under it.
     assert_eq!(first.len(), 1);
@@ -180,7 +191,9 @@ fn adds_up_the_tokens_of_a_conversation() {
         }
         ClaudeTranscripts::new(computer.machine).parse_usage(FILE)
     };
-    let sample = include_str!("../../../../../../../../tests/fixtures/transcripts/claude-usage-sample.jsonl");
+    let sample = include_str!(
+        "../../../../../../../../tests/fixtures/transcripts/claude-usage-sample.jsonl"
+    );
     let expected = TranscriptUsage {
         input_tokens: (150.0 + 1200.0).into(),
         output_tokens: (50.0 + 80.0).into(),

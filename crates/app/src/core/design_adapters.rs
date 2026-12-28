@@ -11,7 +11,9 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_core::adapter::{self, AgentAdapter, Feature};
 use kangentic_agent_core::agent_list::workflow_agent_facts;
 use kangentic_agent_core::project_context::AppAgents;
-use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead};
+use kangentic_agent_launch::launch::{
+    ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead,
+};
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::outside::{
     Agents, ArtifactAgent, DesignAccount, DesignAdapter, DesignCommand, Designers,
@@ -217,7 +219,10 @@ impl DesignAdapter for Designer {
     fn names_missing_conversation(&self, output: &str, agent_session_id: &str) -> Option<bool> {
         self.adapter
             .has(Feature::NamesMissingConversation)
-            .then(|| self.adapter.names_missing_conversation(output, agent_session_id))
+            .then(|| {
+                self.adapter
+                    .names_missing_conversation(output, agent_session_id)
+            })
     }
 
     fn conversation_resume(&self) -> ConversationResume {
@@ -234,6 +239,9 @@ impl DesignAdapter for Designer {
             place: place.cloned(),
             ..adapter::Conversation::new(agent_session_id, cwd)
         };
-        Ok(self.adapter.locate_session_history_file(conversation).await?)
+        Ok(self
+            .adapter
+            .locate_session_history_file(conversation)
+            .await?)
     }
 }

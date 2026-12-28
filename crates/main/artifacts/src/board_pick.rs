@@ -49,10 +49,15 @@ pub struct PickInput {
 /// # Errors
 /// When it is no page, no point, or half a box.
 pub fn checked_pick_request(input: &PickInput) -> Result<PickRequest> {
-    let Some(page_id) = input.page_id.as_f64().and_then(|id| Number::new(id).as_i64()) else {
+    let Some(page_id) = input
+        .page_id
+        .as_f64()
+        .and_then(|id| Number::new(id).as_i64())
+    else {
         return refused("That is not a page.");
     };
-    let (Some(frame_url), Some(x), Some(y)) = (input.frame_url.as_str(), input.x.as_f64(), input.y.as_f64())
+    let (Some(frame_url), Some(x), Some(y)) =
+        (input.frame_url.as_str(), input.x.as_f64(), input.y.as_f64())
     else {
         return refused("That is not a point on a board.");
     };

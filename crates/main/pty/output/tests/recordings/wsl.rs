@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use kangentic_pty_output::process_tag::tag::WslShellSpec;
 use kangentic_pty_output::process_tag::wsl::{
     WSL_ENVIRONMENT, WSL_PROGRAM, WSL_TASK_ARGUMENT_BUDGET, Wsl, WslReapTask, batch_wsl_reap_tasks,
-    build_wsl_reap_invocation, parse_default_distro, parse_running_distros, reap_tagged_processes_in_wsl,
-    wsl_reap_specs,
+    build_wsl_reap_invocation, parse_default_distro, parse_running_distros,
+    reap_tagged_processes_in_wsl, wsl_reap_specs,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -51,7 +51,8 @@ impl Wsl for AnsweringWsl<'_> {
         self.calls.borrow_mut().push(json!({
             "file": WSL_PROGRAM, "args": shown, "timeoutMs": timeout_ms, "env": environment,
         }));
-        self.now.set(self.now.get() + answer.took.unwrap_or_default());
+        self.now
+            .set(self.now.get() + answer.took.unwrap_or_default());
         match &answer.failed {
             Some(message) => Err(message.clone()),
             None => Ok(answer.output.clone().unwrap_or_default()),
@@ -98,13 +99,16 @@ fn writes_the_original_script_and_arguments() {
     each_case("build-wsl-reap-invocation", |case| {
         let tasks: Vec<WslReapTask> = case.argument(0);
         let invocation = build_wsl_reap_invocation(&tasks);
-        case.assert_returns(&invocation.map(|(script, args)| json!({ "script": script, "args": args })));
+        case.assert_returns(
+            &invocation.map(|(script, args)| json!({ "script": script, "args": args })),
+        );
     });
     each_case("batch-wsl-reap-tasks", |case| {
         let tasks: Vec<WslReapTask> = case.argument(0);
         let budget: Option<usize> = case.argument(1);
         let batches = batch_wsl_reap_tasks(&tasks, budget.unwrap_or(WSL_TASK_ARGUMENT_BUDGET));
-        let ids = |batch: &Vec<&WslReapTask>| batch.iter().map(|task| task.task_id.clone()).collect();
+        let ids =
+            |batch: &Vec<&WslReapTask>| batch.iter().map(|task| task.task_id.clone()).collect();
         case.assert_returns(&batches.iter().map(ids).collect::<Vec<Vec<String>>>());
     });
 }

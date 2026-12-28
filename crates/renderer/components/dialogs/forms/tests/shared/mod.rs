@@ -125,10 +125,13 @@ impl Window for FakeWindow {
 
     fn current_project(&self) -> Option<OpenProject> {
         let projects = self.projects.get();
-        projects.current_project.as_ref().map(|project| OpenProject {
-            id: project.id.clone(),
-            path: project.path.clone(),
-        })
+        projects
+            .current_project
+            .as_ref()
+            .map(|project| OpenProject {
+                id: project.id.clone(),
+                path: project.path.clone(),
+            })
     }
 
     fn add_toast(&self, toast: Toast) {
@@ -142,7 +145,9 @@ impl Window for FakeWindow {
     }
 
     fn report_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
-        self.asked.borrow_mut().push(("report", json!([area, operation])));
+        self.asked
+            .borrow_mut()
+            .push(("report", json!([area, operation])));
     }
 
     fn describe_error(&self, error: &CaughtError) -> String {
@@ -386,7 +391,12 @@ impl BoardWindow for FakeWindow {
 pub struct FakePieces;
 
 impl Pieces for FakePieces {
-    fn base_kind_icon(&self, kind: GitResolveRefResultOkKind, size: f64, shows_branch: bool) -> Element {
+    fn base_kind_icon(
+        &self,
+        kind: GitResolveRefResultOkKind,
+        size: f64,
+        shows_branch: bool,
+    ) -> Element {
         let icon = match kind {
             GitResolveRefResultOkKind::Tag => MILESTONE,
             GitResolveRefResultOkKind::Commit => GIT_COMMIT_HORIZONTAL,
@@ -480,8 +490,11 @@ impl Elsewhere for FakeElsewhere {
             (state.config.clone(), state.global_config.clone())
         });
         let (open_project, projects) = projects;
-        let is_open_board =
-            project_id.is_none_or(|id| open_project.as_ref().is_some_and(|project| project.id == id));
+        let is_open_board = project_id.is_none_or(|id| {
+            open_project
+                .as_ref()
+                .is_some_and(|project| project.id == id)
+        });
         let config = if is_open_board { configs.0 } else { configs.1 };
         let mut lanes = board.0.iter().filter(|_| is_open_board);
         let is_todo = |lane: &&Shared<Swimlane>| lane.role == Some(SwimlaneRole::Todo.into());
@@ -495,7 +508,11 @@ impl Elsewhere for FakeElsewhere {
                     .cloned()
             },
             todo_lane: lanes.find(is_todo).cloned(),
-            board_profiles: if is_open_board { board.1 } else { Shared::default() },
+            board_profiles: if is_open_board {
+                board.1
+            } else {
+                Shared::default()
+            },
             default_base_branch: config.git.default_base_branch.clone(),
             worktrees_enabled: config.git.worktrees_enabled,
             agent_execution: config.agent.execution.clone(),
@@ -628,11 +645,19 @@ impl FakeApp {
         let still = Rc::new(StillPage);
         let branches = BranchSettingsPage {
             window: window.clone(),
-            branches: Rc::new(GitBranches::new(window.clone(), still.clone(), window.clone())),
+            branches: Rc::new(GitBranches::new(
+                window.clone(),
+                still.clone(),
+                window.clone(),
+            )),
             probes: ProjectProbes::new(window.clone(), still, window.clone()),
             base_refs: BaseRefs::new(window.clone()),
         };
-        let hosts = SshHosts::new(Store::new(SshState::default()), window.clone(), projects.clone());
+        let hosts = SshHosts::new(
+            Store::new(SshState::default()),
+            window.clone(),
+            projects.clone(),
+        );
         let add_project = AddProject {
             window: window.clone(),
             ssh: hosts.store().clone(),
@@ -703,9 +728,12 @@ impl Queue {
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         for _ in 0..30 {
             let work = self.0.take();
-            let unfinished = work
-                .into_iter()
-                .filter_map(|mut work| work.as_mut().poll(&mut context).is_pending().then_some(work));
+            let unfinished = work.into_iter().filter_map(|mut work| {
+                work.as_mut()
+                    .poll(&mut context)
+                    .is_pending()
+                    .then_some(work)
+            });
             let unfinished: Vec<_> = unfinished.collect();
             self.0.borrow_mut().splice(0..0, unfinished);
         }

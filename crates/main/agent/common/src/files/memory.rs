@@ -45,7 +45,10 @@ impl Entries {
         let owner = self.owners.get(path);
         Ok(FileStat {
             kind: self.kind(path)?,
-            size: self.files.get(path).map_or(0, |contents| contents.len() as u64),
+            size: self
+                .files
+                .get(path)
+                .map_or(0, |contents| contents.len() as u64),
             // The time the recorder gives every file.
             modified_ns: 1_767_225_600_000_000_000,
             inode: 0,
@@ -55,7 +58,10 @@ impl Entries {
     }
 
     fn put(&mut self, path: String, contents: Vec<u8>) -> io::Result<()> {
-        if let Some((parent, _)) = path.rsplit_once('/').filter(|(parent, _)| !parent.is_empty()) {
+        if let Some((parent, _)) = path
+            .rsplit_once('/')
+            .filter(|(parent, _)| !parent.is_empty())
+        {
             self.kind(parent)?;
         }
         self.files.insert(path, contents);
@@ -133,7 +139,11 @@ impl MemoryFiles {
 
     fn follow(&self, path: &str) -> String {
         let path = key(path);
-        lock(&self.entries).links.get(&path).cloned().unwrap_or(path)
+        lock(&self.entries)
+            .links
+            .get(&path)
+            .cloned()
+            .unwrap_or(path)
     }
 }
 
@@ -183,7 +193,8 @@ impl Files for MemoryFiles {
     }
 
     fn is_executable(&self, path: &str) -> bool {
-        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+        self.stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
@@ -212,7 +223,12 @@ impl Files for MemoryFiles {
             .chain(&entries.directories)
             .chain(entries.links.keys());
         let names: BTreeSet<String> = paths
-            .filter_map(|path| path.strip_prefix(&start)?.split('/').next().map(str::to_owned))
+            .filter_map(|path| {
+                path.strip_prefix(&start)?
+                    .split('/')
+                    .next()
+                    .map(str::to_owned)
+            })
             .collect();
         Ok(names.into_iter().collect())
     }
@@ -238,7 +254,9 @@ impl Files for MemoryFiles {
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
         let removed = lock(&self.entries).files.remove(&key(path));
-        removed.map(|_| ()).ok_or_else(|| io::ErrorKind::NotFound.into())
+        removed
+            .map(|_| ())
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
     }
 
     fn remove_directory(&self, path: &str) -> io::Result<()> {

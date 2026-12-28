@@ -84,7 +84,9 @@ fn show(text: &str) {
     }
     // The windows are the page's, not the walk's.
     for layer in window_managers().all() {
-        layer.store().set(|state| *state = WindowStoreState::default());
+        layer
+            .store()
+            .set(|state| *state = WindowStoreState::default());
     }
     let answers: Answers = walk.get("answers").map(read).unwrap_or_default();
     let walk: Walk = read(&walk);
@@ -174,7 +176,9 @@ fn set(state: &Value) {
     }
     if let Some(index) = state["openToast"].as_u64() {
         let toasts = page.toasts.get().toasts.clone();
-        let toast = usize::try_from(index).ok().and_then(|index| toasts.get(index));
+        let toast = usize::try_from(index)
+            .ok()
+            .and_then(|index| toasts.get(index));
         if let Some(open) = toast.and_then(|toast| toast.on_open.clone()) {
             open.run();
         }
@@ -185,16 +189,21 @@ fn set(state: &Value) {
             .set(|board| *board = board_state(board.clone(), fields));
     }
     if let Some(fields) = state.get("session") {
-        page.sessions.set(|sessions| fill_sessions(sessions, fields));
+        page.sessions
+            .set(|sessions| fill_sessions(sessions, fields));
     }
     if let Some(fields) = state.get("config") {
         fill_config(&page, fields);
     }
     if let Some(is_open) = state["settingsOpen"].as_bool() {
-        page.configs.store().set(|state| state.settings_open = is_open);
+        page.configs
+            .store()
+            .set(|state| state.settings_open = is_open);
     }
     if let Some(fields) = state.get("monitor") {
-        page.monitor().store().set(|state| fill_monitor(state, fields));
+        page.monitor()
+            .store()
+            .set(|state| fill_monitor(state, fields));
     }
     if state["openMonitor"] == json!(true) {
         page.monitor().open();
@@ -220,7 +229,10 @@ fn answer(more: &str) {
         return;
     };
     let more: Answers = read(&serde_json::from_str(more).unwrap_or(Value::Null));
-    main.answers.borrow_mut().get_or_insert_default().extend(more);
+    main.answers
+        .borrow_mut()
+        .get_or_insert_default()
+        .extend(more);
 }
 
 /// What was asked, without the arguments at its end that say nothing: the original leaves those out.
@@ -253,7 +265,11 @@ fn heard() -> String {
             toast.on_open.is_some()
         ])
     });
-    let (sessions, settings, monitor) = (page.sessions.get(), page.configs.get(), page.monitor().get());
+    let (sessions, settings, monitor) = (
+        page.sessions.get(),
+        page.configs.get(),
+        page.monitor().get(),
+    );
     let windows = window_managers().monitor.get();
     let windows = windows.live_windows().map(|window| {
         json!([
@@ -266,7 +282,11 @@ fn heard() -> String {
             windows.focused_window_id.as_ref() == Some(&window.id),
         ])
     });
-    let rows: Vec<&str> = monitor.rows.iter().map(|row| row.session_id.as_str()).collect();
+    let rows: Vec<&str> = monitor
+        .rows
+        .iter()
+        .map(|row| row.session_id.as_str())
+        .collect();
     json!({
         "asked": asked,
         "toasts": toasts.collect::<Vec<_>>(),
@@ -335,7 +355,10 @@ pub fn Walks() -> Element {
 #[component]
 fn OneWalk(shown: Shown) -> Element {
     let Shown {
-        walk, main, playing, ..
+        walk,
+        main,
+        playing,
+        ..
     } = shown;
     // The browser's own zone, as in the page of the original.
     let time = LocalTime::at(NOW);

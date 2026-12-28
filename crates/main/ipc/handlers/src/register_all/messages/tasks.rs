@@ -41,7 +41,8 @@ pub fn projects(to: &mut impl Answers, part: &impl Has<ProjectMessages>) {
     now(to, part, |part, _, asked: Open| part.open(&asked.id));
     now(to, part, |part, _, _: GetCurrent| Ok(part.current()));
     later(to, part, |part, _, asked: OpenByPath| async move {
-        part.open_by_path(&asked.path, asked.overrides.as_ref()).await
+        part.open_by_path(&asked.path, asked.overrides.as_ref())
+            .await
     });
     later(to, part, |part, _, asked: ProbePath| async move {
         part.probe_path(&asked.path).await
@@ -86,7 +87,9 @@ fn project_groups(to: &mut impl Answers, part: &impl Has<ProjectMessages>) {
     now(to, part, |part, _, asked: Update| {
         part.update_group(&asked.id, &asked.name)
     });
-    now(to, part, |part, _, asked: Delete| part.delete_group(&asked.id));
+    now(to, part, |part, _, asked: Delete| {
+        part.delete_group(&asked.id)
+    });
     now(to, part, |part, _, asked: Reorder| {
         part.reorder_groups(&asked.ids)
     });
@@ -108,9 +111,12 @@ pub fn task_moves(to: &mut impl Answers, part: &impl Has<TaskMover>) {
 
     later(to, part, |part, page, asked: Move| async move {
         let project_id = asked.project_id.as_deref();
-        part.move_from_page(Some(page), asked.input, project_id).await
+        part.move_from_page(Some(page), asked.input, project_id)
+            .await
     });
-    now(to, part, |part, _, _: GetSpawnProgress| Ok(part.spawn_progress()));
+    now(to, part, |part, _, _: GetSpawnProgress| {
+        Ok(part.spawn_progress())
+    });
     now(to, part, |part, _, asked: TakeConversationExpired| {
         Ok(part.take_conversation_expired(Some(&asked.project_id)))
     });
@@ -146,7 +152,9 @@ pub fn git_diff(to: &mut impl Answers, part: &impl Has<GitDiffMessages>) {
         Ok(())
     });
     later(to, part, |part, _, asked: BranchSummary| async move {
-        part.branch_summary(&asked.input).await.map_err(Failure::from)
+        part.branch_summary(&asked.input)
+            .await
+            .map_err(Failure::from)
     });
     later(to, part, |part, _, asked: WorkState| async move {
         part.work_state(&asked.input).await.map_err(Failure::from)
@@ -177,11 +185,15 @@ pub fn git_actions(to: &mut impl Answers, part: &impl Has<GitActionMessages>) {
 
     later(to, part, |part, page, asked: Commit| async move {
         let project_id = asked.project_id.as_deref();
-        let done = part.commit(page, asked.target, &asked.input, project_id).await;
+        let done = part
+            .commit(page, asked.target, &asked.input, project_id)
+            .await;
         done.map_err(Failure::from)
     });
     later(to, part, |part, page, asked: Push| async move {
-        let done = part.push(page, asked.target, asked.project_id.as_deref()).await;
+        let done = part
+            .push(page, asked.target, asked.project_id.as_deref())
+            .await;
         done.map_err(Failure::from)
     });
     later(to, part, |part, page, asked: PullPullRequest| async move {
@@ -189,13 +201,17 @@ pub fn git_actions(to: &mut impl Answers, part: &impl Has<GitActionMessages>) {
         let done = part.pull_pull_request(page, asked.target, project_id).await;
         done.map_err(Failure::from)
     });
-    later(to, part, |part, page, asked: CreatePullRequest| async move {
-        let project_id = asked.project_id.as_deref();
-        let done = part
-            .create_pull_request(page, asked.target, &asked.input, project_id)
-            .await;
-        done.map_err(Failure::from)
-    });
+    later(
+        to,
+        part,
+        |part, page, asked: CreatePullRequest| async move {
+            let project_id = asked.project_id.as_deref();
+            let done = part
+                .create_pull_request(page, asked.target, &asked.input, project_id)
+                .await;
+            done.map_err(Failure::from)
+        },
+    );
     later(to, part, |part, _, asked: StageFiles| async move {
         let done = part
             .stage_files(asked.target, &asked.input, asked.project_id.as_deref())
@@ -296,13 +312,17 @@ pub fn artifacts(to: &mut impl Answers, part: &impl Has<LocalArtifactMessages>) 
             .await;
         deleted.map_err(Failure::from)
     });
-    later(to, part, |part, _, asked: DeletePreviousVersions| async move {
-        let (task, artifact) = (&asked.task_id, &asked.artifact_id);
-        let deleted = part
-            .delete_previous_versions(task, artifact, asked.version, &asked.project_id)
-            .await;
-        deleted.map_err(Failure::from)
-    });
+    later(
+        to,
+        part,
+        |part, _, asked: DeletePreviousVersions| async move {
+            let (task, artifact) = (&asked.task_id, &asked.artifact_id);
+            let deleted = part
+                .delete_previous_versions(task, artifact, asked.version, &asked.project_id)
+                .await;
+            deleted.map_err(Failure::from)
+        },
+    );
     later(to, part, |part, _, asked: Delete| async move {
         let deleted = part
             .delete(&asked.task_id, &asked.artifact_id, &asked.project_id)
@@ -354,7 +374,9 @@ pub fn artifacts(to: &mut impl Answers, part: &impl Has<LocalArtifactMessages>) 
         published.map_err(Failure::from)
     });
     now(to, part, |part, _, asked: Publishing| {
-        let now = part.publishing(&asked.task_id, &asked.project_id)?.into_iter();
+        let now = part
+            .publishing(&asked.task_id, &asked.project_id)?
+            .into_iter();
         let now = now.map(|publishing| ArtifactPublishing {
             artifact_id: publishing.artifact_id,
             version: publishing.version,
@@ -389,7 +411,9 @@ fn artifact_views(to: &mut impl Answers, part: &impl Has<LocalArtifactMessages>)
     });
     later(to, part, |part, _, asked: RetakeOriginal| async move {
         let (task, artifact) = (&asked.task_id, &asked.artifact_id);
-        let taken = part.retake_original(task, artifact, &asked.project_id).await;
+        let taken = part
+            .retake_original(task, artifact, &asked.project_id)
+            .await;
         taken.map_err(Failure::from)
     });
     now(to, part, |part, page, asked: MarkLiveLinkGuest| {
@@ -405,7 +429,9 @@ fn artifact_views(to: &mut impl Answers, part: &impl Has<LocalArtifactMessages>)
             width: json!(asked.width),
             height: json!(asked.height),
         };
-        part.pick_element(page.id, &input).await.map_err(Failure::from)
+        part.pick_element(page.id, &input)
+            .await
+            .map_err(Failure::from)
     });
     now(to, part, |part, page, asked: ShowPublishButtons| {
         part.show_publish_buttons(page.id, asked.keys);
@@ -529,27 +555,24 @@ pub fn leftover_processes(to: &mut impl Answers, part: &impl Has<LeftoverProcess
 pub fn phone_settings(to: &mut impl Answers, part: &impl Has<MobileBridgeMessages>) {
     use messages::mobile::*;
 
-    later(
-        to,
-        part,
-        |part, _, _: GetStatus| async move { part.status().await },
-    );
+    later(to, part, |part, _, _: GetStatus| async move {
+        part.status().await
+    });
     later(to, part, |part, _, _: StartPairing| async move {
         part.service.start_pairing().await
     });
     now(to, part, |part, _, _: CancelPairing| {
         part.service.cancel_pairing()
     });
-    later(
-        to,
-        part,
-        |part, _, _: ListDevices| async move { part.devices().await },
-    );
+    later(to, part, |part, _, _: ListDevices| async move {
+        part.devices().await
+    });
     now(to, part, |part, _, asked: RevokeDevice| {
         part.service.revoke_device(&asked.device_id)
     });
     now(to, part, |part, _, asked: RenameDevice| {
-        part.service.rename_device(&asked.device_id, &asked.display_name)
+        part.service
+            .rename_device(&asked.device_id, &asked.display_name)
     });
     now(to, part, |part, _, asked: SetDeviceCapabilities| {
         let capabilities: Vec<_> = retyped(asked.capabilities)?;

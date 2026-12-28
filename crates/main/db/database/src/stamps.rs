@@ -18,7 +18,9 @@ pub struct SystemStamps;
 
 impl Stamps for SystemStamps {
     fn now(&self) -> String {
-        Timestamp::now().strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+        Timestamp::now()
+            .strftime("%Y-%m-%dT%H:%M:%S%.3fZ")
+            .to_string()
     }
 
     fn new_id(&self) -> String {

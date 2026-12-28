@@ -65,7 +65,8 @@ fn arrow(drawing: &SpaceDrawing<'_>, left: f64) -> String {
         (tip, -half_stroke),
         (0.0, -half_stroke),
     ];
-    let points = points.map(|(x, y)| format!("{} {}", to_fixed(left + x, 2), to_fixed(middle + y, 2)));
+    let points =
+        points.map(|(x, y)| format!("{} {}", to_fixed(left + x, 2), to_fixed(middle + y, 2)));
     format!("M {} Z ", points.join(" L "))
 }
 
@@ -78,7 +79,9 @@ pub fn draw_spaces(
     left: impl Fn(usize) -> Option<f64>,
 ) -> String {
     let length = line.text.len();
-    let end = drawing.longest.map_or(length, |longest| longest.min(length));
+    let end = drawing
+        .longest
+        .map_or(length, |longest| longest.min(length));
     let mut path = String::new();
     let mut furthest = 0.0_f64;
     for offset in line.first_column - 1..end {

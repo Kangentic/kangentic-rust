@@ -91,7 +91,8 @@ impl<P: Page> PaneGuard for PageGuard<P> {
     }
 
     fn user_key_during_drive(&self, sessions: &[Session], bytes: &str) -> Option<String> {
-        self.guard.user_key_during_drive(&self.page, sessions, bytes)
+        self.guard
+            .user_key_during_drive(&self.page, sessions, bytes)
     }
 
     fn user_gesture(&self, is_trusted: bool, target: Option<Element>) {

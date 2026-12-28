@@ -12,7 +12,9 @@ use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_window_manager::bridge::use_detail_ownership_sync::{
     DetailOwnership, use_detail_ownership_sync,
 };
-use kangentic_ui_window_manager::store::monitor_anchor::{monitor_detail_anchor, parse_monitor_anchor};
+use kangentic_ui_window_manager::store::monitor_anchor::{
+    monitor_detail_anchor, parse_monitor_anchor,
+};
 use kangentic_ui_window_manager::store::window_store::OpenWindow;
 use kangentic_ui_window_manager::{WindowContentKind, WindowManager, use_windows_app};
 
@@ -22,14 +24,20 @@ use crate::terminals_page::{TerminalsPage, use_terminals_page};
 ///
 /// How a window opens does not concern the main process. So whether it opens to be edited is kept here, until the
 /// window opens or it is clear that none will.
-pub fn request_monitor_detail(page: &TerminalsPage, project_id: &str, task_id: &str, initial_edit: bool) {
+pub fn request_monitor_detail(
+    page: &TerminalsPage,
+    project_id: &str,
+    task_id: &str,
+    initial_edit: bool,
+) {
     let anchor = monitor_detail_anchor(project_id, task_id);
     if initial_edit {
         page.open_for_edit(&anchor);
         // For a window that is open already.
         page.session_replica.request_task_edit(task_id);
     } else {
-        page.session_replica.resume_on_open(task_id, Some(project_id));
+        page.session_replica
+            .resume_on_open(task_id, Some(project_id));
     }
     let destination = page.ask(RequestOpen {
         project_id: project_id.to_owned(),
@@ -45,7 +53,10 @@ pub fn request_monitor_detail(page: &TerminalsPage, project_id: &str, task_id: &
             Ok(TaskDetailDestination::OpenHere { .. }) => {}
             Err(error) => {
                 asked.take_open_for_edit(&anchor);
-                tracing::error!(error = error.message, "[monitor] Failed to open task detail");
+                tracing::error!(
+                    error = error.message,
+                    "[monitor] Failed to open task detail"
+                );
             }
         }
     }));

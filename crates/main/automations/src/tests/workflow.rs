@@ -8,7 +8,9 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_shared_types::{ActivityState, SessionResumer, Task};
 use kangentic_workflows::turn_app::EndedTaskTurn;
-use kangentic_workflows::{HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult};
+use kangentic_workflows::{
+    HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult,
+};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
@@ -68,7 +70,9 @@ impl TestWorkflow {
     }
 
     fn aim(&self, call: &'static str, target: &RecoveryTarget, resumed_by: Option<SessionResumer>) {
-        self.targets.borrow_mut().push((call, target.clone(), resumed_by));
+        self.targets
+            .borrow_mut()
+            .push((call, target.clone(), resumed_by));
     }
 
     fn ask(&self, question: Value) {
@@ -130,8 +134,18 @@ impl TurnEndWorkflow for TestWorkflow {
         self.row_moves.borrow_mut().push(row_move);
     }
 
-    fn repeats_working_verdict(&self, task_id: &str, column_id: &str, last_line: Option<&str>) -> bool {
-        self.ask(json!(["repeats_working_verdict", task_id, column_id, last_line]));
+    fn repeats_working_verdict(
+        &self,
+        task_id: &str,
+        column_id: &str,
+        last_line: Option<&str>,
+    ) -> bool {
+        self.ask(json!([
+            "repeats_working_verdict",
+            task_id,
+            column_id,
+            last_line
+        ]));
         self.repeats_working.get()
     }
 
@@ -173,7 +187,11 @@ impl TurnEndWorkflow for TestWorkflow {
             if let Some(attempt) = attempt {
                 _ = attempt.await;
             }
-            if fails { Err("It fell over".into()) } else { Ok(()) }
+            if fails {
+                Err("It fell over".into())
+            } else {
+                Ok(())
+            }
         })
     }
 
@@ -186,7 +204,9 @@ impl TurnEndWorkflow for TestWorkflow {
     }
 
     fn set_held_move(&self, task_id: &str, held: HeldMove) {
-        self.held_moves.borrow_mut().insert(task_id.to_owned(), held);
+        self.held_moves
+            .borrow_mut()
+            .insert(task_id.to_owned(), held);
     }
 
     fn clear_held_move(&self, task_id: &str) {

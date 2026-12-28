@@ -22,7 +22,12 @@ pub(crate) fn folder_names(disk: &dyn Disk, platform: Platform, folder: &str) ->
 /// `fs.cpSync(from, to, { recursive: true })` of a folder, for a `to` that is not there. The original makes a link
 /// where there is one. Here a link to a file becomes a copy of that file, and any other link is left out, because a
 /// link to a folder may lead back to where it is.
-pub(crate) fn copy_tree(disk: &dyn Disk, platform: Platform, from: &str, to: &str) -> io::Result<()> {
+pub(crate) fn copy_tree(
+    disk: &dyn Disk,
+    platform: Platform,
+    from: &str,
+    to: &str,
+) -> io::Result<()> {
     disk.create_directories(to)?;
     for (name, kind) in disk.entries_in(from)? {
         let [from, to] = [from, to].map(|folder| platform.join(&[folder, &name]));
@@ -48,7 +53,10 @@ fn is_held(error: &io::Error) -> bool {
     matches!(
         error.kind(),
         ErrorKind::PermissionDenied | ErrorKind::ResourceBusy
-    ) || cfg!(windows) && error.raw_os_error().is_some_and(|code| IN_USE.contains(&code))
+    ) || cfg!(windows)
+        && error
+            .raw_os_error()
+            .is_some_and(|code| IN_USE.contains(&code))
 }
 
 /// Renames, and tries again after 25 and 75 ms where Windows says that something holds it.

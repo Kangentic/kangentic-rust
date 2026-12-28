@@ -102,7 +102,9 @@ impl BranchSearch {
 
     /// Whether a listed branch has exactly the typed name.
     fn is_listed(&self) -> bool {
-        self.branches.iter().any(|branch| branch.name == self.typed())
+        self.branches
+            .iter()
+            .any(|branch| branch.name == self.typed())
     }
 
     /// The check of the text that stands there now.
@@ -218,7 +220,8 @@ pub fn BranchPicker(
     }
     let number = opening.number.get();
 
-    let (container, dropdown, search_input) = (use_element_ref(), use_element_ref(), use_element_ref());
+    let (container, dropdown, search_input) =
+        (use_element_ref(), use_element_ref(), use_element_ref());
     let anchor = anchor.unwrap_or_else(|| container.clone());
     let options = PopoverOptions {
         prefer_right: PreferRight::No,
@@ -242,8 +245,12 @@ pub fn BranchPicker(
                     Ok(branches) => (branches, None),
                     // Only what git says of a folder it does not trust shows in place of the list.
                     Err(error) => {
-                        let is_refusal = ipc_error_class_name(&error).as_deref() == Some("RefusalError");
-                        (Vec::new(), is_refusal.then(|| describe_ipc_error(&error, None)))
+                        let is_refusal =
+                            ipc_error_class_name(&error).as_deref() == Some("RefusalError");
+                        (
+                            Vec::new(),
+                            is_refusal.then(|| describe_ipc_error(&error, None)),
+                        )
                     }
                 };
                 if only_remote {
@@ -341,7 +348,10 @@ pub fn BranchPicker(
                         return;
                     }
                     Ok(GitResolveRefResult::Failed { reason, error, .. }) => (reason, error),
-                    Err(error) => (GitResolveRefFailure::Git, rejection_message(&error).to_owned()),
+                    Err(error) => (
+                        GitResolveRefFailure::Git,
+                        rejection_message(&error).to_owned(),
+                    ),
                 };
                 check.set(Some(TypedRefCheck {
                     query: typed,
@@ -388,12 +398,17 @@ pub fn BranchPicker(
                 .map_or(GitResolveRefResultOkKind::Branch, |base| base.kind);
             let sha = base_ref.map(|base| base.sha).unwrap_or_default();
             let tip = match kind {
-                GitResolveRefResultOkKind::Commit => t!("Base commit: {baseCommitSha}", baseCommitSha = sha),
+                GitResolveRefResultOkKind::Commit => {
+                    t!("Base commit: {baseCommitSha}", baseCommitSha = sha)
+                }
                 GitResolveRefResultOkKind::Tag => {
                     t!("Base tag: {displayBranch}", displayBranch = &shown_branch)
                 }
                 GitResolveRefResultOkKind::Branch => {
-                    t!("Base branch: {displayBranch}", displayBranch = &shown_branch)
+                    t!(
+                        "Base branch: {displayBranch}",
+                        displayBranch = &shown_branch
+                    )
                 }
             };
             let label = short_ref_label(&shown_branch, Some(kind)).to_owned();
@@ -503,7 +518,10 @@ pub fn BranchMenu(
         t!("Search branches...")
     };
     let shown = search.shown();
-    let list_failure = search.list_failure.clone().filter(|failure| !failure.is_empty());
+    let list_failure = search
+        .list_failure
+        .clone()
+        .filter(|failure| !failure.is_empty());
     let list = if search.is_loading {
         rsx! {
             div { class: "flex items-center justify-center gap-2 py-4 text-xs text-fg-faint",

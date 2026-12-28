@@ -39,7 +39,9 @@ fn Shown() -> Element {
     use_effect_with(prefix, move |prefix| {
         notes.note(format!("starts {prefix}"));
         let prefix = prefix.clone();
-        Some(Subscription::new(move || ends.note(format!("ends {prefix}"))))
+        Some(Subscription::new(move || {
+            ends.note(format!("ends {prefix}"))
+        }))
     });
     rsx! { "{version}" }
 }
@@ -82,7 +84,10 @@ pub fn draw_twice(provide: impl FnOnce(VirtualDom) -> VirtualDom, hook: impl Fn(
     let before = draws.get();
     dom.mark_dirty(ScopeId::APP);
     settle(&mut dom);
-    assert!(draws.get() > before, "the second drawing did not come to its end");
+    assert!(
+        draws.get() > before,
+        "the second drawing did not come to its end"
+    );
 }
 
 #[test]
@@ -98,7 +103,9 @@ fn a_component_is_drawn_again_when_its_part_changes() {
     settle(&mut dom);
     assert!(scene.lines.take().is_empty());
 
-    scene.config.set(|state| state.app_version = Some("1".to_owned()));
+    scene
+        .config
+        .set(|state| state.app_version = Some("1".to_owned()));
     settle(&mut dom);
     assert_eq!(scene.lines.take(), ["draws 1"]);
     assert_eq!(dioxus_ssr::render(&dom), "1");
@@ -108,8 +115,12 @@ fn a_component_is_drawn_again_when_its_part_changes() {
     assert_eq!(scene.lines.take(), ["draws v1", "ends ", "starts v"]);
 
     // Two changes before it is drawn are drawn once.
-    scene.config.set(|state| state.app_version = Some("2".to_owned()));
-    scene.config.set(|state| state.app_version = Some("3".to_owned()));
+    scene
+        .config
+        .set(|state| state.app_version = Some("2".to_owned()));
+    scene
+        .config
+        .set(|state| state.app_version = Some("3".to_owned()));
     settle(&mut dom);
     assert_eq!(scene.lines.take(), ["draws v3"]);
 
@@ -133,7 +144,10 @@ fn an_effect_ends_before_it_starts_again() {
     effect.update(1, start);
     effect.update(2, start);
     drop(effect);
-    assert_eq!(*lines.borrow(), ["starts 1", "ends 1", "starts 2", "ends 2"]);
+    assert_eq!(
+        *lines.borrow(),
+        ["starts 1", "ends 1", "starts 2", "ends 2"]
+    );
 }
 
 #[test]

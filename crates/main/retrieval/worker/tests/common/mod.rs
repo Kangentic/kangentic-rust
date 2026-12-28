@@ -1,6 +1,9 @@
 //! A project's database for a test, and a clock the test moves.
 #![allow(dead_code, reason = "each test file uses a part of it")]
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 pub mod agents;
 pub mod process;
@@ -59,7 +62,10 @@ impl Shared {
 }
 
 impl IndexDatabase for Shared {
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         work(held.as_ref().ok_or(ConnectionClosed)?)
     }

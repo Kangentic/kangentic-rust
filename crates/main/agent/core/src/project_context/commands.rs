@@ -105,7 +105,14 @@ impl ToolCommands for AppCommands {
     ) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
         let source = self.context(source, Caller::default());
         let target = self.context(target, Caller::default());
-        Box::pin(async move { answered(move_task_to_project(&task, column.as_deref(), &source, &target)) })
+        Box::pin(async move {
+            answered(move_task_to_project(
+                &task,
+                column.as_deref(),
+                &source,
+                &target,
+            ))
+        })
     }
 }
 
@@ -193,7 +200,10 @@ impl AppCommandReports {
     }
 }
 
-fn details<const COUNT: usize>(tags: [Option<(&str, &str)>; COUNT], is_warning: bool) -> ChokepointDetails {
+fn details<const COUNT: usize>(
+    tags: [Option<(&str, &str)>; COUNT],
+    is_warning: bool,
+) -> ChokepointDetails {
     let tags = tags.into_iter().flatten();
     ChokepointDetails {
         tags: tags
@@ -216,7 +226,10 @@ impl CommandReports for AppCommandReports {
         stage: Option<&'static str>,
         is_warning: bool,
     ) {
-        let tags = [Some(("command", command)), stage.map(|stage| ("stage", stage))];
+        let tags = [
+            Some(("command", command)),
+            stage.map(|stage| ("stage", stage)),
+        ];
         self.tools
             .commands
             .report(&caught_of(error), details(tags, is_warning));
@@ -291,7 +304,10 @@ mod tests {
             _: &Caught,
             details: kangentic_analytics::analytics::handled_report::ReportDetails,
         ) -> bool {
-            self.0.lock().unwrap().push((json!(details.tags), details.level));
+            self.0
+                .lock()
+                .unwrap()
+                .push((json!(details.tags), details.level));
             true
         }
 

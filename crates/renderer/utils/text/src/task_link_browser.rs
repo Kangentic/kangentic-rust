@@ -76,7 +76,11 @@ impl TaskLinkBrowsers {
     }
 
     /// Adds the Browser pane of a task, and opens the link that waited for it.
-    pub fn register(self: &Rc<Self>, task_id: &str, browser: Rc<dyn TerminalLinkBrowser>) -> Registration {
+    pub fn register(
+        self: &Rc<Self>,
+        task_id: &str,
+        browser: Rc<dyn TerminalLinkBrowser>,
+    ) -> Registration {
         let replaced = self
             .browsers
             .borrow_mut()
@@ -88,8 +92,7 @@ impl TaskLinkBrowsers {
         }
         let (all, task_id) = (Rc::clone(self), task_id.to_owned());
         Registration::new(move || {
-            let is_same =
-                matches!(all.browsers.borrow().get(&task_id), Some(own) if Rc::ptr_eq(own, &browser));
+            let is_same = matches!(all.browsers.borrow().get(&task_id), Some(own) if Rc::ptr_eq(own, &browser));
             if is_same {
                 all.browsers.borrow_mut().remove(&task_id);
                 all.listeners.call_live();
@@ -131,7 +134,12 @@ impl TaskLinkBrowsers {
     /// With no pane yet, the task's window opens, and the link waits for the pane in it. `open_external` opens the
     /// default browser when none comes.
     #[must_use]
-    pub fn open(self: &Rc<Self>, task_id: &str, url: &str, open_external: Rc<dyn Fn(&str)>) -> bool {
+    pub fn open(
+        self: &Rc<Self>,
+        task_id: &str,
+        url: &str,
+        open_external: Rc<dyn Fn(&str)>,
+    ) -> bool {
         if let Some(browser) = self.browser_of(Some(task_id)) {
             browser.open(url);
             return true;
@@ -162,12 +170,16 @@ impl TaskLinkBrowsers {
                 open_external(&url);
             }
         };
-        let timer = self.timers.set_timeout(PENDING_TASK_LINK_MS, Box::new(give_up));
+        let timer = self
+            .timers
+            .set_timeout(PENDING_TASK_LINK_MS, Box::new(give_up));
         let pending = PendingTaskLink {
             url: url.to_owned(),
             timer,
         };
-        self.pending.borrow_mut().insert(task_id.to_owned(), pending);
+        self.pending
+            .borrow_mut()
+            .insert(task_id.to_owned(), pending);
         self.stores.set_detail_task_id(task_id);
         true
     }

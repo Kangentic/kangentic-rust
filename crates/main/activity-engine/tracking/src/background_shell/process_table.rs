@@ -245,7 +245,10 @@ impl<Starter: ProgramStarter> PosixProcessTable<Starter> {
     }
 
     async fn ask(&self) -> Option<Vec<ProcessInfo>> {
-        let mut program = self.starter.start("ps", &["-A", "-o", "pid=,ppid=,comm="]).ok()?;
+        let mut program = self
+            .starter
+            .start("ps", &["-A", "-o", "pid=,ppid=,comm="])
+            .ok()?;
         let mut output = String::new();
         while let Some(piece) = program.read().await {
             output.push_str(&String::from_utf8_lossy(&piece));
@@ -286,7 +289,11 @@ impl ProgramStarter for SystemStarter {
         let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(io::Error::other("the program has no input or output"));
         };
-        Ok(SystemProgram { child, input, output })
+        Ok(SystemProgram {
+            child,
+            input,
+            output,
+        })
     }
 }
 
@@ -393,7 +400,9 @@ mod tests {
         async fn read(&mut self) -> Option<Vec<u8>> {
             tokio::task::yield_now().await;
             match self.replies.pop_front() {
-                Some(Reply::Print(text)) => Some(text.replace("SENTINEL", &self.sentinel).into_bytes()),
+                Some(Reply::Print(text)) => {
+                    Some(text.replace("SENTINEL", &self.sentinel).into_bytes())
+                }
                 Some(Reply::Hang) => std::future::pending().await,
                 Some(Reply::End) | None => {
                     self.ended = true;
@@ -418,8 +427,7 @@ mod tests {
     }
 
     const HEADER: &str = "\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n";
-    const NODE: &str =
-        "\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n\"100\",\"200\",\"node.exe\"\r\nSENTINEL\r\n";
+    const NODE: &str = "\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n\"100\",\"200\",\"node.exe\"\r\nSENTINEL\r\n";
 
     fn pids(list: &[ProcessInfo]) -> Vec<u32> {
         list.iter().map(|info| info.pid).collect()
@@ -430,7 +438,9 @@ mod tests {
     async fn one_program_answers_every_question() {
         let script = Script::new([Ok(vec![
             Reply::Print(HEADER),
-            Reply::Print("\"100\",\"200\",\"node.exe\"\r\n\"300\",\"100\",\"bash.exe\"\r\nSENTINEL\n"),
+            Reply::Print(
+                "\"100\",\"200\",\"node.exe\"\r\n\"300\",\"100\",\"bash.exe\"\r\nSENTINEL\n",
+            ),
             Reply::Print(NODE),
         ])]);
         let table = WindowsProcessTable::new(script.clone());
@@ -446,7 +456,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_older_powershell_is_tried_when_the_newer_does_not_start() {
         for error in [FILE_NOT_FOUND, ACCESS_DENIED] {
-            let script = Script::new([Err(error), Ok(vec![Reply::Print(NODE)]), Err(error), Err(error)]);
+            let script = Script::new([
+                Err(error),
+                Ok(vec![Reply::Print(NODE)]),
+                Err(error),
+                Err(error),
+            ]);
             let table = WindowsProcessTable::new(script.clone());
             assert_eq!(pids(&table.list_all().await), [100]);
             assert_eq!(
@@ -497,7 +512,13 @@ mod tests {
         assert_eq!([first.len(), second.len()], [1, 1]);
         assert_eq!(
             script.log(),
-            ["start pwsh.exe", "write Q", "start pwsh.exe", "write Q", "ended"]
+            [
+                "start pwsh.exe",
+                "write Q",
+                "start pwsh.exe",
+                "write Q",
+                "ended"
+            ]
         );
         let (first, second) = tokio::join!(table.list_all(), table.list_all());
         assert_eq!([first.len(), second.len()], [1, 0]);
@@ -514,10 +535,15 @@ mod tests {
 
         let table = WindowsProcessTable::new(script.clone());
         let started = tokio::time::Instant::now();
-        let (open, second, ()) = tokio::join!(table.list_all(), table.list_all(), async { table.dispose() });
+        let (open, second, ()) = tokio::join!(table.list_all(), table.list_all(), async {
+            table.dispose()
+        });
         assert!(open.is_empty() && second.is_empty());
         assert_eq!(started.elapsed(), Duration::ZERO);
-        assert_eq!(script.log().iter().filter(|line| *line == "ended").count(), 2);
+        assert_eq!(
+            script.log().iter().filter(|line| *line == "ended").count(),
+            2
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -534,7 +560,10 @@ mod tests {
         for _ in 0..3 {
             assert!(table.list_all().await.is_empty());
         }
-        assert_eq!(script.log().iter().filter(|line| *line == "ended").count(), 3);
+        assert_eq!(
+            script.log().iter().filter(|line| *line == "ended").count(),
+            3
+        );
     }
 
     /// `_buildReadLoopScript`, whose recording holds the text.

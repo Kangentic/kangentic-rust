@@ -6,9 +6,10 @@ use kangentic_database::DatabaseKind::Project;
 use kangentic_db_repositories::{
     AutomationRepository, BacklogRepository, ExternalOrigin, IssueLinkOwner, IssueLinkRepository,
     RemoteItemCacheRepository, SessionTypedMessageRepository, SwimlaneRepository,
-    TYPED_MESSAGES_KEPT_PER_SESSION, column_name_key, delete_swimlane_row_with_references, is_whole_max_runs,
-    normalize_condition, normalize_final_line, normalize_max_runs, parse_issue_links_column,
-    parse_string_list, rename_automation_column_references, typed_message_key,
+    TYPED_MESSAGES_KEPT_PER_SESSION, column_name_key, delete_swimlane_row_with_references,
+    is_whole_max_runs, normalize_condition, normalize_final_line, normalize_max_runs,
+    parse_issue_links_column, parse_string_list, rename_automation_column_references,
+    typed_message_key,
 };
 use kangentic_port_fixtures::load;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
@@ -28,10 +29,15 @@ fn remote_item_cache() {
             "getOldestFetchedAt" => answer(cache.get_oldest_fetched_at(source, &repository)),
             "getWatermark" => answer(cache.get_watermark(source, &repository)),
             "count" => answer(cache.count(source, &repository)),
-            "upsertMany" => {
-                answer(cache.upsert_many(source, &repository, &values.get::<Vec<_>>(2), &values.text(3)))
+            "upsertMany" => answer(cache.upsert_many(
+                source,
+                &repository,
+                &values.get::<Vec<_>>(2),
+                &values.text(3),
+            )),
+            "pruneMissing" => {
+                answer(cache.prune_missing(source, &repository, &values.get::<Vec<_>>(2)))
             }
-            "pruneMissing" => answer(cache.prune_missing(source, &repository, &values.get::<Vec<_>>(2))),
             "clear" => answer(cache.clear(source, &repository)),
             other => panic!("{other}"),
         }
@@ -40,15 +46,19 @@ fn remote_item_cache() {
 
 #[test]
 fn session_typed_messages() {
-    replay("session-typed-messages", Project, |world, method, values| {
-        let messages = SessionTypedMessageRepository::new(&world.connection, &world.stamps);
-        match method {
-            "record" => answer(messages.record(&values.text(0), &values.text(1))),
-            "keysForSession" => answer(messages.keys_for_session(&values.text(0))),
-            "keysForSessions" => answer(messages.keys_for_sessions(&values.get::<Vec<_>>(0))),
-            other => panic!("{other}"),
-        }
-    });
+    replay(
+        "session-typed-messages",
+        Project,
+        |world, method, values| {
+            let messages = SessionTypedMessageRepository::new(&world.connection, &world.stamps);
+            match method {
+                "record" => answer(messages.record(&values.text(0), &values.text(1))),
+                "keysForSession" => answer(messages.keys_for_session(&values.text(0))),
+                "keysForSessions" => answer(messages.keys_for_sessions(&values.get::<Vec<_>>(0))),
+                other => panic!("{other}"),
+            }
+        },
+    );
     for case in load(CRATE, "typed-message-key") {
         case.assert_returns(&typed_message_key(&case.argument::<String>(0)));
     }
@@ -114,9 +124,9 @@ fn backlog() {
             "listIssueLinks" => answer(backlog.list_issue_links(&values.text(0))),
             "update" => answer(backlog.update(values.get(0))),
             "delete" => answer(backlog.delete(&values.text(0))),
-            "reorder" => {
-                answer(backlog.reorder(&values.get::<Vec<_>>(0), values.optional_text(1).as_deref()))
-            }
+            "reorder" => answer(
+                backlog.reorder(&values.get::<Vec<_>>(0), values.optional_text(1).as_deref()),
+            ),
             "bulkDelete" => answer(backlog.bulk_delete(&values.get::<Vec<_>>(0))),
             "renameLabel" => answer(backlog.rename_label(&values.text(0), &values.text(1))),
             "deleteLabel" => answer(backlog.delete_label(&values.text(0))),
@@ -153,7 +163,9 @@ fn automations() {
                 answer(automations.replace_for_column(&values.text(0), &rows))
             }
             "deleteForColumn" => answer(automations.delete_for_column(&values.text(0))),
-            "remapFilterPriorities" => answer(automations.remap_filter_priorities(values.new_levels(0))),
+            "remapFilterPriorities" => {
+                answer(automations.remap_filter_priorities(values.new_levels(0)))
+            }
             "renameColumn" => answer(rename_automation_column_references(
                 &world.connection,
                 &values.text(0),
@@ -214,7 +226,9 @@ fn what_an_automation_is_stored_as() {
         case.assert_returns(&normalize_max_runs(case.argument(0)));
     }
     for case in load(CRATE, "parse-string-list") {
-        case.assert_returns(&parse_string_list(case.argument::<Option<String>>(0).as_deref()));
+        case.assert_returns(&parse_string_list(
+            case.argument::<Option<String>>(0).as_deref(),
+        ));
     }
 }
 

@@ -69,7 +69,9 @@ mod tests {
             for event in case.argument::<Vec<Value>>(0) {
                 match event[0].as_str().unwrap() {
                     "note" => {
-                        let status = event[3].as_u64().map(|status| u16::try_from(status).unwrap());
+                        let status = event[3]
+                            .as_u64()
+                            .map(|status| u16::try_from(status).unwrap());
                         refused.note_answer(&sign_in(&event), status);
                     }
                     "clear" => refused.clear(),

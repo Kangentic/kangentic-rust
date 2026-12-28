@@ -18,9 +18,15 @@ mod tests {
 
     #[test]
     fn only_a_reader_that_is_gone_or_slow_is_benign() {
-        assert!(is_benign_stream_write_error(&io::ErrorKind::WouldBlock.into()));
-        assert!(is_benign_stream_write_error(&io::ErrorKind::BrokenPipe.into()));
-        assert!(!is_benign_stream_write_error(&io::ErrorKind::StorageFull.into()));
+        assert!(is_benign_stream_write_error(
+            &io::ErrorKind::WouldBlock.into()
+        ));
+        assert!(is_benign_stream_write_error(
+            &io::ErrorKind::BrokenPipe.into()
+        ));
+        assert!(!is_benign_stream_write_error(
+            &io::ErrorKind::StorageFull.into()
+        ));
         assert!(!is_benign_stream_write_error(
             &io::ErrorKind::PermissionDenied.into()
         ));

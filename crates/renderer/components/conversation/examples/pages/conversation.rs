@@ -8,7 +8,9 @@ use kangentic_shared_types::{ConversationTabRequest, TranscriptEntry, Transcript
 use kangentic_ui_conversation::conversation::conversation_body::ConversationBody;
 use kangentic_ui_conversation::conversation::conversation_paging::Tail;
 use kangentic_ui_conversation::conversation::conversation_skeleton::ConversationSkeleton;
-use kangentic_ui_conversation::conversation::conversation_view::{ConversationView, InitialPosition};
+use kangentic_ui_conversation::conversation::conversation_view::{
+    ConversationView, InitialPosition,
+};
 use kangentic_ui_conversation::conversation::use_conversation_state::{
     ConversationStateOptions, use_conversation_state,
 };
@@ -52,7 +54,9 @@ fn entries(value: &Value) -> Tail {
 fn initial_position(value: &Value) -> InitialPosition {
     match value["kind"].as_str() {
         Some("top") => InitialPosition::Top,
-        Some("uuid") => InitialPosition::Uuid(value["uuid"].as_str().unwrap_or_default().to_owned()),
+        Some("uuid") => {
+            InitialPosition::Uuid(value["uuid"].as_str().unwrap_or_default().to_owned())
+        }
         _ => InitialPosition::Bottom,
     }
 }

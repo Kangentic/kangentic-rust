@@ -8,8 +8,8 @@ use kangentic_artifact_viewer::bridge::messages::sessions::{
     OnCommandTerminalHistoryChanged, OnExit, OnRemoved,
 };
 use kangentic_shared_types::{
-    ActivityState, AgentDetectionInfo, AppConfig, BoardConfigGetShortcutsResultItem, BrowserCrashKind,
-    Number, Session,
+    ActivityState, AgentDetectionInfo, AppConfig, BoardConfigGetShortcutsResultItem,
+    BrowserCrashKind, Number, Session,
 };
 use kangentic_ui_command_bar::command_terminal_page::CommandTerminalPage;
 use kangentic_ui_stores_board::sessions::{
@@ -28,7 +28,11 @@ const PUSHES: [(&str, &str, &[&str]); 6] = [
         OnRemoved::CHANNEL,
         &["sessionId", "session", "projectId"],
     ),
-    (OnDiffChanged::METHOD, OnDiffChanged::CHANNEL, &["worktreePath"]),
+    (
+        OnDiffChanged::METHOD,
+        OnDiffChanged::CHANNEL,
+        &["worktreePath"],
+    ),
     (
         OnExit::METHOD,
         OnExit::CHANNEL,
@@ -96,7 +100,9 @@ pub struct World {
 }
 
 /// Tells `null` from a value that is not there.
-fn given<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(source: D) -> Result<Option<T>, D::Error> {
+fn given<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
+    source: D,
+) -> Result<Option<T>, D::Error> {
     T::deserialize(source).map(Some)
 }
 
@@ -185,7 +191,8 @@ pub fn change(page: &CommandTerminalPage, world: World) {
             state.session_activity = Shared::new(activity);
         }
         if let Some(ready) = world.first_output {
-            state.session_first_output = Shared::new(ready.into_iter().map(|id| (id, true)).collect());
+            state.session_first_output =
+                Shared::new(ready.into_iter().map(|id| (id, true)).collect());
         }
         if let Some(session_id) = world.reveal {
             state.command_terminal_reveal = Some(Shared::new(CommandTerminalReveal {
@@ -203,7 +210,8 @@ pub fn change(page: &CommandTerminalPage, world: World) {
             .set(|state| state.shortcuts = Shared::new(shortcuts));
     }
     if let Some(agents) = world.agents {
-        page.configs.set(|state| state.agent_list = Shared::new(agents));
+        page.configs
+            .set(|state| state.agent_list = Shared::new(agents));
     }
     if let Some(open) = world.popped_out {
         page.windows.pop_outs.set(|state| state.set_open(open));

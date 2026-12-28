@@ -60,7 +60,10 @@ impl SceneOnPage {
     }
 
     /// Does something with the camera, and starts the frames if it asked for one.
-    fn change<Answer>(self: &Rc<Self>, change: impl FnOnce(&mut SceneHost, Pane, f64) -> Answer) -> Answer {
+    fn change<Answer>(
+        self: &Rc<Self>,
+        change: impl FnOnce(&mut SceneHost, Pane, f64) -> Answer,
+    ) -> Answer {
         let answer = change(&mut self.host.borrow_mut(), self.pane(), page::now());
         if self.host.borrow().is_running() && self.frame.borrow().is_none() {
             self.wait_for_frame();
@@ -136,7 +139,10 @@ impl KnowledgeGraphSceneHandle {
     }
 
     /// Reads the scene as it is now.
-    pub fn read_scene<Answer>(&self, read: impl FnOnce(&KnowledgeGraphScene) -> Answer) -> Option<Answer> {
+    pub fn read_scene<Answer>(
+        &self,
+        read: impl FnOnce(&KnowledgeGraphScene) -> Answer,
+    ) -> Option<Answer> {
         self.page
             .host
             .borrow()
@@ -156,7 +162,8 @@ impl KnowledgeGraphSceneHandle {
 
     /// A drag turns around this node, or around the map.
     pub fn set_orbit_anchor(&self, index: Option<usize>) {
-        self.page.change(|host, _, now| host.set_orbit_anchor(index, now));
+        self.page
+            .change(|host, _, now| host.set_orbit_anchor(index, now));
     }
 
     /// Flies to these nodes.
@@ -245,7 +252,9 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
                 }
             };
             here.change(|host, pane, now| {
-                let remembered = camera_memory.as_ref().and_then(|memory| memory.borrow().clone());
+                let remembered = camera_memory
+                    .as_ref()
+                    .and_then(|memory| memory.borrow().clone());
                 host.arrive(scene, signature, remembered.as_ref(), pane, is_mac(), now);
             });
             here.shown.set(Some(count));
@@ -387,7 +396,9 @@ fn listen_to_keys(here: &Rc<SceneOnPage>, canvas: &WebElement) -> FlyKeys {
                 }
             }),
             // Else it would fly on for good.
-            Listener::bubble(canvas, "blur", move |_| blurred.host.borrow_mut().let_keys_go()),
+            Listener::bubble(canvas, "blur", move |_| {
+                blurred.host.borrow_mut().let_keys_go()
+            }),
         ],
     }
 }

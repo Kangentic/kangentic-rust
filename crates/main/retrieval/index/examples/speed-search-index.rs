@@ -41,7 +41,10 @@ struct Document {
 struct Project(Arc<Mutex<Connection>>);
 
 impl IndexDatabase for Project {
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
         work(&self.0.lock().unwrap())
     }
 }
@@ -65,7 +68,8 @@ fn opened(data: &Data, id: &str) -> Connection {
 
 fn fill(connection: &Connection, documents: &[Document]) -> usize {
     let store = RetrievalStore::new(connection);
-    let upsert = |piece: &Document| store.upsert_document(&piece.document, &piece.chunks, 0, &SystemStamps);
+    let upsert =
+        |piece: &Document| store.upsert_document(&piece.document, &piece.chunks, 0, &SystemStamps);
     let inserted = documents
         .iter()
         .map(|piece| upsert(piece).unwrap().inserted_ids.len());
@@ -169,7 +173,9 @@ fn main() {
     }];
     let names = |kind: &str| (kind == "claude_agent").then(|| "Claude Code".to_owned());
     let timer: SyncWorkTimer = Arc::new(|_, _| {});
-    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
     let recall = |query: &str| {
         let search = ConversationSearch {
             query,

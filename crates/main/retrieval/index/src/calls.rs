@@ -91,7 +91,8 @@ pub fn call<Request: RetrievalRequest>(
     request: &Request,
     timeout: CallTimeout,
 ) -> impl Future<Output = Result<Request::Answer, CallError>> + use<Request> {
-    let sent = serde_json::to_value(request).map(|params| calls.send(Request::METHOD, params, timeout));
+    let sent =
+        serde_json::to_value(request).map(|params| calls.send(Request::METHOD, params, timeout));
     async move {
         let answer = sent.map_err(|error| unreadable(&error))?.await?;
         serde_json::from_value(answer).map_err(|error| unreadable(&error))

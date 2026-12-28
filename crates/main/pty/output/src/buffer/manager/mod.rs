@@ -307,7 +307,11 @@ impl<G, L: fmt::Debug> fmt::Debug for BufferManager<G, L> {
 
 impl<G: Grid, L: OutputListener> BufferManager<G, L> {
     /// `history` is the most lines above the screen a frame carries.
-    pub fn new(new_grid: impl Fn(GridSize) -> G + Send + 'static, history: usize, listener: L) -> Self {
+    pub fn new(
+        new_grid: impl Fn(GridSize) -> G + Send + 'static,
+        history: usize,
+        listener: L,
+    ) -> Self {
         Self {
             new_grid: Box::new(new_grid),
             history,
@@ -337,7 +341,8 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         if !is_new {
             screen.write(ring.as_str());
         }
-        let same_size = previous_geometry.filter(|before| before.columns == columns && before.rows == rows);
+        let same_size =
+            previous_geometry.filter(|before| before.columns == columns && before.rows == rows);
         let geometry_changed_at = if is_new {
             None
         } else {
@@ -361,7 +366,8 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             } else {
                 TuiStart::At(0)
             },
-            takeover_until_ms: (is_new && !is_transient).then_some(now_ms + PRE_TUI_TAKEOVER_WINDOW_MS),
+            takeover_until_ms: (is_new && !is_transient)
+                .then_some(now_ms + PRE_TUI_TAKEOVER_WINDOW_MS),
             has_printed: false,
             modes: Modes::default(),
             mode_carry: String::new(),
@@ -376,7 +382,10 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         let Some(session) = self.sessions.get_mut(session_id) else {
             return;
         };
-        if session.takeover_until_ms.is_some_and(|until| now_ms > until) {
+        if session
+            .takeover_until_ms
+            .is_some_and(|until| now_ms > until)
+        {
             session.takeover_until_ms = None;
         }
         let mut takeover_end = None;
@@ -411,7 +420,8 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         }
         session.last_data_at_ms = Some(now_ms);
         session.trim_ring();
-        self.listener.pending_changed(session_id, session.outbox.units());
+        self.listener
+            .pending_changed(session_id, session.outbox.units());
         self.schedule_flush(session_id, now_ms, true);
     }
 
@@ -489,7 +499,9 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
     /// When [`Self::run_due`] next has something to do.
     #[must_use]
     pub fn next_due(&self) -> Option<i64> {
-        self.timers.first_key_value().map(|((due_ms, _), _)| *due_ms)
+        self.timers
+            .first_key_value()
+            .map(|((due_ms, _), _)| *due_ms)
     }
 
     /// Sends what is due, and returns the waits for a redraw that are over.
@@ -506,7 +518,8 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
                     probe,
                 } => {
                     if let Some(armed_at) = probe {
-                        self.listener.flush_timer_ran(&session_id, planned_ms, armed_at);
+                        self.listener
+                            .flush_timer_ran(&session_id, planned_ms, armed_at);
                     }
                     self.flush(&session_id, now_ms);
                 }
@@ -530,7 +543,8 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             session.outbox.take()
         };
         let left = session.outbox.units();
-        self.listener.flushed(session_id, &batch, session.written - left);
+        self.listener
+            .flushed(session_id, &batch, session.written - left);
         self.listener.pending_changed(session_id, left);
         if left > 0 {
             self.schedule_flush(session_id, now_ms, false);
@@ -538,7 +552,13 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
     }
 
     /// The session's terminal has a new size. Returns whether its width changed.
-    pub fn on_resize(&mut self, session_id: &str, columns: usize, rows: usize, now_ms: i64) -> bool {
+    pub fn on_resize(
+        &mut self,
+        session_id: &str,
+        columns: usize,
+        rows: usize,
+        now_ms: i64,
+    ) -> bool {
         let Some(session) = self.sessions.get_mut(session_id) else {
             return false;
         };
@@ -551,7 +571,8 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         if from == to {
             return false;
         }
-        self.listener.trace(session_id, OutputTrace::Resize { from, to });
+        self.listener
+            .trace(session_id, OutputTrace::Resize { from, to });
         (session.columns, session.rows) = to;
         let ring_length = session.ring.as_str().len();
         session.pending_repaint = Some(PendingRepaint::after(
@@ -620,7 +641,9 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             elapsed_ms: now_ms - settle.entered_at_ms,
             columns: session.columns,
             rows: session.rows,
-            is_stacked: session.pending_repaint.is_some_and(|repaint| repaint.is_stacked),
+            is_stacked: session
+                .pending_repaint
+                .is_some_and(|repaint| repaint.is_stacked),
         };
         // A resize that came during the wait stays for the next one.
         session.pending_repaint = session
@@ -633,7 +656,12 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         Some(id)
     }
 
-    fn trace_settle(&mut self, session_id: &str, reason: SettleReason, detail: Option<SettleDetail>) {
+    fn trace_settle(
+        &mut self,
+        session_id: &str,
+        reason: SettleReason,
+        detail: Option<SettleDetail>,
+    ) {
         self.listener
             .trace(session_id, OutputTrace::Settle { reason, detail });
     }
@@ -645,7 +673,9 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             columns: session.columns,
             rows: session.rows,
             pending_repaint_at_ms: session.pending_repaint.map(|repaint| repaint.at_ms),
-            is_repaint_stacked: session.pending_repaint.is_some_and(|repaint| repaint.is_stacked),
+            is_repaint_stacked: session
+                .pending_repaint
+                .is_some_and(|repaint| repaint.is_stacked),
             in_alt_screen: session.modes.in_alt_screen,
             geometry_changed_at: session.geometry_changed_at,
         })
@@ -685,7 +715,10 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             TuiStart::Unknown => ring.find(FULL_FRAME_CLEAR).unwrap_or(0),
         };
         session.tui_start = TuiStart::At(start);
-        let (output, units) = (&ring[start..], session.ring.units() - js::length(&ring[..start]));
+        let (output, units) = (
+            &ring[start..],
+            session.ring.units() - js::length(&ring[..start]),
+        );
         let mut replay = String::with_capacity(output.len() + 64);
         if session.modes.in_alt_screen {
             replay.push_str("\x1b[?1049h");
@@ -718,11 +751,13 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
 
     #[must_use]
     pub fn carryover_geometry(&self, session_id: &str) -> Option<CarryoverGeometry> {
-        self.sessions.get(session_id).map(|session| CarryoverGeometry {
-            columns: session.columns,
-            rows: session.rows,
-            geometry_changed_at: session.geometry_changed_at,
-        })
+        self.sessions
+            .get(session_id)
+            .map(|session| CarryoverGeometry {
+                columns: session.columns,
+                rows: session.rows,
+                geometry_changed_at: session.geometry_changed_at,
+            })
     }
 
     /// The parsed screen, with up to `history` lines above it. An unknown session has an empty one.
@@ -759,9 +794,11 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             self.scrollback(session_id)
         } else {
             self.drain(session_id);
-            self.sessions.get(session_id).map_or_else(String::new, |session| {
-                session.screen.serialize(None) + &session.modes.restore()
-            })
+            self.sessions
+                .get(session_id)
+                .map_or_else(String::new, |session| {
+                    session.screen.serialize(None) + &session.modes.restore()
+                })
         };
         let units = js::length(&replay);
         self.listener
@@ -772,15 +809,17 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
     /// The last lines with words in them above the cursor, at most `count`.
     #[must_use]
     pub fn output_peek(&self, session_id: &str, count: usize) -> Vec<String> {
-        self.sessions.get(session_id).map_or_else(Vec::new, |session| {
-            let screen = &session.screen;
-            collect_peek_lines(
-                |row| Some(screen.line_at(row)),
-                screen.cursor_row(),
-                count,
-                screen.peek_floor_row(PEEK_SCROLLBACK_LOOKBACK_ROWS),
-            )
-        })
+        self.sessions
+            .get(session_id)
+            .map_or_else(Vec::new, |session| {
+                let screen = &session.screen;
+                collect_peek_lines(
+                    |row| Some(screen.line_at(row)),
+                    screen.cursor_row(),
+                    count,
+                    screen.peek_floor_row(PEEK_SCROLLBACK_LOOKBACK_ROWS),
+                )
+            })
     }
 
     #[must_use]

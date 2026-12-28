@@ -62,7 +62,8 @@ struct List {
 
 impl List {
     fn draw(&mut self, step: &Value) -> (Option<Shown>, bool) {
-        let (first, count, left_out): (u32, u32, u32) = (read(step, 1), read(step, 2), read(step, 3));
+        let (first, count, left_out): (u32, u32, u32) =
+            (read(step, 1), read(step, 2), read(step, 3));
         let stays = |id: &u32| left_out == 0 || !id.is_multiple_of(left_out);
         self.ids = (first..first + count).filter(stays).collect();
         let ids = self.ids.iter().map(|id| Rc::from(id.to_string())).collect();

@@ -4,9 +4,10 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult, AgentAccountSwitchResult,
-    AgentAccountsCard, AgentAccountsList, AgentDetectionInfo, AppConfig, ConfigPatch, ConfigSetResult,
-    DesignGuideEdit, GitDetectResult, Number, OrUnknown, SerializedWorkspace, ThemeMode,
+    AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult,
+    AgentAccountSwitchResult, AgentAccountsCard, AgentAccountsList, AgentDetectionInfo, AppConfig,
+    ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult, Number, OrUnknown,
+    SerializedWorkspace, ThemeMode,
 };
 use kangentic_ui_stores::accounts::{AccountsWindow, account_name_for, artifact_account_name_for};
 use kangentic_ui_stores::config::{ConfigState, ConfigWindow, OverrideEdit};
@@ -83,16 +84,20 @@ fn act_on_config(Stage { config, .. }: &Stage, name: &str, given: &Arguments) ->
         "config.setOnboardingChecklistOpen" => {
             nothing(config.set(|state| state.set_onboarding_checklist_open(given.flag(0))))
         }
-        "config.setWalkthroughStep" => nothing(config.set(|state| state.set_walkthrough_step(given.at(0)))),
-        "config.markOnboardingStepCompleted" => {
-            nothing(config.set(|state| state.mark_onboarding_step_completed(given.text(0), given.at(1))))
+        "config.setWalkthroughStep" => {
+            nothing(config.set(|state| state.set_walkthrough_step(given.at(0))))
         }
+        "config.markOnboardingStepCompleted" => nothing(
+            config.set(|state| state.mark_onboarding_step_completed(given.text(0), given.at(1))),
+        ),
         "config.setSettingsOpen" => nothing(config.set_settings_open(given.flag(0))),
         "config.leaveSettings" => now(config.leave_settings()),
         "config.setLastSettingsTab" => {
             nothing(config.set(|state| state.set_last_settings_tab(given.text(0))))
         }
-        "config.setThemePreview" => nothing(config.set(|state| state.set_theme_preview(given.at(0)))),
+        "config.setThemePreview" => {
+            nothing(config.set(|state| state.set_theme_preview(given.at(0))))
+        }
         "config.setSystemPrefersDark" => {
             nothing(config.set(|state| state.system_prefers_dark = given.flag(0)))
         }
@@ -103,9 +108,9 @@ fn act_on_config(Stage { config, .. }: &Stage, name: &str, given: &Arguments) ->
             nothing(config.set(ConfigState::clear_project_settings_target))
         }
         "config.loadProjectOverrides" => or_error(config.load_project_overrides()),
-        "config.updateProjectOverride" => {
-            or_error(config.update_project_override(OverrideEdit::Patch(given.at(0)), given.maybe_text(1)))
-        }
+        "config.updateProjectOverride" => or_error(
+            config.update_project_override(OverrideEdit::Patch(given.at(0)), given.maybe_text(1)),
+        ),
         "config.addHotkeys" => {
             let added: IndexMap<String, String> = given.at(0);
             let edit = move |current: &ConfigPatch| {
@@ -114,9 +119,10 @@ fn act_on_config(Stage { config, .. }: &Stage, name: &str, given: &Arguments) ->
                 hotkeys.extend(added);
                 read(json!({ "hotkeyOverrides": hotkeys }))
             };
-            or_error(
-                config.update_project_override(OverrideEdit::FromSaved(Box::new(edit)), given.maybe_text(1)),
-            )
+            or_error(config.update_project_override(
+                OverrideEdit::FromSaved(Box::new(edit)),
+                given.maybe_text(1),
+            ))
         }
         _ => return None,
     })
@@ -228,7 +234,11 @@ fn act_on_accounts(Stage { accounts, .. }: &Stage, name: &str, given: &Arguments
         }
         "accounts.artifactNameFor" => {
             let cards: Vec<AgentAccountsCard> = given.at(0);
-            now(artifact_account_name_for(&cards, &given.at(1), given.text(2)))
+            now(artifact_account_name_for(
+                &cards,
+                &given.at(1),
+                given.text(2),
+            ))
         }
         _ => return None,
     })
@@ -246,12 +256,13 @@ fn a_value_of_the_wrong_kind_does_not_hold_up_the_others() {
     let window = Rc::new(FakeWindow::new(Value::Null));
     let config = Stage::new(&window, &json!({})).config;
     config.open_project_settings("/work/one", "One", None);
-    let saved =
-        json!({ "animationsEnabled": "often", "agent": { "maxConcurrentSessions": 3, "cliPaths": 7 } });
+    let saved = json!({ "animationsEnabled": "often", "agent": { "maxConcurrentSessions": 3, "cliPaths": 7 } });
     window.settle_call("config.getProjectOverridesByPath", 0, Ok(saved));
     window.run();
 
-    drop(config.update_project_override(OverrideEdit::Patch(read(json!({ "theme": "mint" }))), None));
+    drop(
+        config.update_project_override(OverrideEdit::Patch(read(json!({ "theme": "mint" }))), None),
+    );
     window.run();
     window.settle_call(
         "config.setProjectOverridesByPath",
@@ -292,10 +303,17 @@ impl ConfigWindow for FakeWindow {
     }
 
     fn project_overrides(&self, project_path: &str) -> Answer<Option<ConfigPatch>> {
-        self.call("config.getProjectOverridesByPath", vec![json!(project_path)])
+        self.call(
+            "config.getProjectOverridesByPath",
+            vec![json!(project_path)],
+        )
     }
 
-    fn set_project_overrides(&self, project_path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult> {
+    fn set_project_overrides(
+        &self,
+        project_path: &str,
+        overrides: &ConfigPatch,
+    ) -> Answer<ConfigSetResult> {
         self.call(
             "config.setProjectOverridesByPath",
             vec![json!(project_path), json!(overrides)],
@@ -358,7 +376,10 @@ impl AccountsWindow for FakeWindow {
         self.call("accounts.refreshUsage", Vec::new())
     }
 
-    fn start_account_login(&self, request: &AgentAccountLoginRequest) -> Answer<AgentAccountLoginStart> {
+    fn start_account_login(
+        &self,
+        request: &AgentAccountLoginRequest,
+    ) -> Answer<AgentAccountLoginStart> {
         self.call("accounts.startLogin", vec![plain(json!(request))])
     }
 

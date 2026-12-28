@@ -107,7 +107,10 @@ pub fn scan_for_submitted_text(
     extract_user_turn: impl Fn(&str) -> Option<UserTurnRecord>,
 ) -> bool {
     let expected = js::trim(text);
-    let Some(lines) = cache.read_lines(disk, path).filter(|_| !expected.is_empty()) else {
+    let Some(lines) = cache
+        .read_lines(disk, path)
+        .filter(|_| !expected.is_empty())
+    else {
         return false;
     };
     let turns = lines.iter().rev().filter(|line| !line.is_empty());
@@ -159,7 +162,8 @@ impl SubmittedTextReader<'_> {
             .as_ref()
             .and_then(Option::as_ref)
             .and_then(place_from_stored);
-        let path = (self.resolve_path)(agent_session_id, cwd, place.as_ref()).filter(|path| !path.is_empty());
+        let path = (self.resolve_path)(agent_session_id, cwd, place.as_ref())
+            .filter(|path| !path.is_empty());
         path.is_some_and(|path| {
             let sent_at_ms = sent_at.map_or(now_ms as f64, |sent_at| sent_at.get());
             scan_for_submitted_text(

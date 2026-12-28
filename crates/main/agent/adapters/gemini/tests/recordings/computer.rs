@@ -10,7 +10,8 @@ use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::agent::cli_target::{
-    CliPlace, CliTargets, SshCliPlace, SshRoot, WslCliPlace, WslShellSpec, WslTags, to_stored_cli_target,
+    CliPlace, CliTargets, SshCliPlace, SshRoot, WslCliPlace, WslShellSpec, WslTags,
+    to_stored_cli_target,
 };
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::{WslDistroFacts, WslDistros};
@@ -80,7 +81,9 @@ impl WslTags for NoTags {
 /// What `wsl.exe` tells of the distro of [`ubuntu`].
 fn distro_says(arguments: &[String]) -> Result<ExecOutput, ExecError> {
     if arguments.len() == 6 {
-        return printed("__KANGENTIC_ENV_BEGIN__\nPATH=/usr/bin\nHOME=/home/dev\n__KANGENTIC_ENV_END__\n");
+        return printed(
+            "__KANGENTIC_ENV_BEGIN__\nPATH=/usr/bin\nHOME=/home/dev\n__KANGENTIC_ENV_END__\n",
+        );
     }
     printed("\\\\wsl.localhost\\Ubuntu\\home\\dev\n\\\\wsl.localhost\\Ubuntu\\\nnat\n")
 }
@@ -225,8 +228,14 @@ impl Computer {
             None,
             temp_of(platform),
         );
-        let mut detection =
-            DetectionServices::new(self.disk.clone(), off_main, distros, targets, clock, platform);
+        let mut detection = DetectionServices::new(
+            self.disk.clone(),
+            off_main,
+            distros,
+            targets,
+            clock,
+            platform,
+        );
         detection.environment = environment;
         // `PATH` has none of the programs.
         detection.look_up = Arc::new(|_| Box::pin(async { Vec::new() }));
@@ -236,7 +245,11 @@ impl Computer {
             runs: Arc::new(runs),
             answers: Arc::new(answers),
             start_run_relay: self.relays.starter(),
-            names_task_session: |url| url.split('/').nth(5).is_some_and(|caller| !caller.is_empty()),
+            names_task_session: |url| {
+                url.split('/')
+                    .nth(5)
+                    .is_some_and(|caller| !caller.is_empty())
+            },
             hook: AgentHook::new(HOOK_PROGRAM, platform),
             limits: LIMITS,
         }
@@ -261,7 +274,10 @@ impl Computer {
                 let (events, received) = mpsc::unbounded_channel();
                 let handle = Arc::new(PrintedChild::default());
                 let output = [
-                    (&printed.stdout, ChildEvent::Stdout as fn(Vec<u8>) -> ChildEvent),
+                    (
+                        &printed.stdout,
+                        ChildEvent::Stdout as fn(Vec<u8>) -> ChildEvent,
+                    ),
                     (&printed.stderr, ChildEvent::Stderr),
                 ];
                 for (text, event) in output {
@@ -279,12 +295,18 @@ impl Computer {
                     .env
                     .iter()
                     .filter(|(name, _)| name.starts_with("KANGENTIC_"));
-                let own = own.map(|(name, value)| (name.clone(), json!(value))).collect();
+                let own = own
+                    .map(|(name, value)| (name.clone(), json!(value)))
+                    .collect();
                 let more = at_start(args, own);
                 let run = json!({
                     "command": command, "args": args, "cwd": options.cwd, "shell": options.shell,
                 });
-                noted.0.lock().unwrap().push((run, Arc::clone(&handle), more));
+                noted
+                    .0
+                    .lock()
+                    .unwrap()
+                    .push((run, Arc::clone(&handle), more));
                 Child {
                     handle,
                     events: received,

@@ -123,7 +123,10 @@ fn session_of(value: &Value) -> Option<SwitchableSession> {
 
 fn answer(result: &TaskAccountSwitchResult) -> Value {
     match result {
-        TaskAccountSwitchResult::Switched { account_name, agent } => {
+        TaskAccountSwitchResult::Switched {
+            account_name,
+            agent,
+        } => {
             json!({ "ok": true, "accountName": account_name, "agent": agent })
         }
         TaskAccountSwitchResult::Refused {

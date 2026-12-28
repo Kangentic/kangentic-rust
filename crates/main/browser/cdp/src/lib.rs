@@ -44,19 +44,22 @@ pub use input::{ClickButton, KeyPress, SelectChoice, SelectOutcome};
 pub use keyboard_focus::{FocusedFrame, keyboard_focus_is_in_host};
 pub use page::{
     CommandError, CpuSpeedLimit, DevTools, EVENTS, EventListener, FrameOptions, FrameReply, Host,
-    HostGapMark, KeyReply, Machine, PROTOCOL_VERSION, Page, PageEvent, Reply, Subscription, Surface,
-    WindowState,
+    HostGapMark, KeyReply, Machine, PROTOCOL_VERSION, Page, PageEvent, Reply, Subscription,
+    Surface, WindowState,
 };
 pub use screenshot::{
-    CaptureEmulation, CaptureExceedsSurfaceError, CaptureOvershoot, CaptureRefusalDiagnostics, CaptureReplan,
-    DEFAULT_INLINE_BYTE_CEILING, ElementClip, ElementScreenshot, FileReason, RefusedTarget, Screenshot,
-    ScreenshotImage, ScreenshotOptions, ViewportCaptureDescription, viewport_capture_of,
+    CaptureEmulation, CaptureExceedsSurfaceError, CaptureOvershoot, CaptureRefusalDiagnostics,
+    CaptureReplan, DEFAULT_INLINE_BYTE_CEILING, ElementClip, ElementScreenshot, FileReason,
+    RefusedTarget, Screenshot, ScreenshotImage, ScreenshotOptions, ViewportCaptureDescription,
+    viewport_capture_of,
 };
 pub use session::{
-    ConsoleEntry, ConsoleLevel, DeviceMetrics, DialogEntry, DialogResponse, DialogType, NetworkEntry,
+    ConsoleEntry, ConsoleLevel, DeviceMetrics, DialogEntry, DialogResponse, DialogType,
+    NetworkEntry,
 };
 pub use shots::{DiskShotFiles, ShotFile, ShotFiles, ShotFolder, file_url, prune_shots};
 pub use started::{Started, start};
 pub use throttle::{
-    NO_NETWORK_CONDITIONS, NetworkConditions, RequestHoldRule, ThrottleState, fetch_pattern_for_substring,
+    NO_NETWORK_CONDITIONS, NetworkConditions, RequestHoldRule, ThrottleState,
+    fetch_pattern_for_substring,
 };

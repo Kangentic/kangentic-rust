@@ -60,7 +60,10 @@ pub fn is_rate_limit_window_expired(window: &RateLimitWindow, now_ms: f64) -> bo
 
 /// The windows that have not reset. Borrowed when that is all of them.
 #[must_use]
-pub fn live_rate_limit_windows(windows: &[RateLimitWindow], now_ms: f64) -> Cow<'_, [RateLimitWindow]> {
+pub fn live_rate_limit_windows(
+    windows: &[RateLimitWindow],
+    now_ms: f64,
+) -> Cow<'_, [RateLimitWindow]> {
     let is_expired = |window: &RateLimitWindow| is_rate_limit_window_expired(window, now_ms);
     if windows.iter().any(is_expired) {
         windows
@@ -97,8 +100,9 @@ pub fn rate_limit_windows_for_account<'a>(
         return windows.iter().collect();
     }
     let account_id = account_id.filter(|account_id| !account_id.is_empty());
-    let is_own =
-        |window: &RateLimitWindow| account_id.is_some() && window.account_id.as_deref() == account_id;
+    let is_own = |window: &RateLimitWindow| {
+        account_id.is_some() && window.account_id.as_deref() == account_id
+    };
     let own_ids: HashSet<&str> = windows
         .iter()
         .filter(|window| is_own(window))
@@ -132,8 +136,11 @@ pub fn session_rate_limit_agent<'a>(
 pub fn rate_limit_windows_shortest_first<'a>(
     windows: impl IntoIterator<Item = &'a RateLimitWindow>,
 ) -> Vec<&'a RateLimitWindow> {
-    let duration_of =
-        |window: &RateLimitWindow| window.window_duration_seconds.map_or(f64::INFINITY, Number::get);
+    let duration_of = |window: &RateLimitWindow| {
+        window
+            .window_duration_seconds
+            .map_or(f64::INFINITY, Number::get)
+    };
     let mut sorted: Vec<&RateLimitWindow> = windows.into_iter().collect();
     sorted.sort_by(|first, second| {
         duration_of(first)
@@ -162,7 +169,8 @@ pub fn merge_rate_limit_snapshot(
     };
     let current_windows = live_rate_limit_windows(&current.rate_limits, now_ms);
     let is_pruned = matches!(current_windows, Cow::Owned(_));
-    let key_of = |window: &RateLimitWindow| rate_limit_window_key(&window.id, window.account_id.as_deref());
+    let key_of =
+        |window: &RateLimitWindow| rate_limit_window_key(&window.id, window.account_id.as_deref());
     let mut incoming_by_key: IndexMap<String, &RateLimitWindow> = incoming_windows
         .iter()
         .map(|window| (key_of(window), window))
@@ -263,9 +271,14 @@ pub fn account_usage_lines<'a>(
                 lines.push(AccountUsageLine::NotStarted { shape });
             }
         }
-        let is_extra = |window: &&RateLimitWindow| usage_windows.iter().all(|shape| shape.id != window.id);
+        let is_extra =
+            |window: &&RateLimitWindow| usage_windows.iter().all(|shape| shape.id != window.id);
         let extra = rate_limit_windows_shortest_first(live_windows.iter().filter(is_extra));
-        lines.extend(extra.into_iter().map(|window| AccountUsageLine::Live { window }));
+        lines.extend(
+            extra
+                .into_iter()
+                .map(|window| AccountUsageLine::Live { window }),
+        );
     } else {
         let unread = |shape| AccountUsageLine::Unread { shape: Some(shape) };
         lines.extend(usage_windows.iter().map(unread));

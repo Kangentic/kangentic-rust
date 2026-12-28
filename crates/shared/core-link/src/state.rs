@@ -173,7 +173,10 @@ mod tests {
             });
         });
         assert!(std::panic::catch_unwind(edit).is_err());
-        assert!(matches!(joined.changes.try_recv(), Ok(Published::Unwritable)));
+        assert!(matches!(
+            joined.changes.try_recv(),
+            Ok(Published::Unwritable)
+        ));
         assert_eq!(counter.join().unwrap().state.get(), "2");
     }
 }

@@ -31,7 +31,9 @@ pub fn migrate_grok_project_data(machine: &Machine, old_path: &str, new_path: &s
             tracing::warn!("[GROK_RELOCATE] Failed to migrate sessions for {old}: {error}");
         }
         if let Err(error) = mover.move_agent_host_transcripts(pair) {
-            tracing::warn!("[GROK_RELOCATE] Failed to migrate agent-host transcripts for {old}: {error}");
+            tracing::warn!(
+                "[GROK_RELOCATE] Failed to migrate agent-host transcripts for {old}: {error}"
+            );
         }
     }
     mover.rewrite_trusted_folders(&pairs);
@@ -68,7 +70,10 @@ impl Mover<'_> {
     /// `findSessionsDirForCwd(sessionsRoot, cwd)`: by its name, or by the folder another spelling of it names.
     fn sessions_of(&self, cwd: &str) -> String {
         let (disk, platform) = (&*self.machine.disk, self.machine.platform);
-        let exact = self.path(&["sessions", &grok_sessions_directory_name(self.machine, cwd, None)]);
+        let exact = self.path(&[
+            "sessions",
+            &grok_sessions_directory_name(self.machine, cwd, None),
+        ]);
         if disk.exists(&exact) {
             return exact;
         }
@@ -81,11 +86,13 @@ impl Mover<'_> {
     }
 
     fn move_agent_host_transcripts(&self, pair: &RelocationPathPair) -> io::Result<()> {
-        let project = |path: &str| self.path(&["agent-host", "projects", &cursor_project_slug(path)]);
+        let project =
+            |path: &str| self.path(&["agent-host", "projects", &cursor_project_slug(path)]);
         let (old, new) = (project(&pair.old_absolute), project(&pair.new_absolute));
         if self.machine.disk.exists(&new) {
             // A merge moves whole folders, so the conversations of both are put together first.
-            let transcripts = |folder: &str| self.machine.platform.join(&[folder, "agent-transcripts"]);
+            let transcripts =
+                |folder: &str| self.machine.platform.join(&[folder, "agent-transcripts"]);
             self.move_folder(&transcripts(&old), &transcripts(&new))?;
         }
         self.move_folder(&old, &new)
@@ -93,8 +100,9 @@ impl Mover<'_> {
 
     /// `rewriteTrustedFolderPaths(pairs)`: the names of the tables, and nothing else of the file.
     fn rewrite_trusted_folders(&self, pairs: &[RelocationPathPair]) {
-        static HEADER: LazyLock<JsRegex> =
-            LazyLock::new(|| JsRegex::new(r#"^(\s*\[folders\.)(?:'([^']+)'|"([^"]+)")(\]\s*)$"#, ""));
+        static HEADER: LazyLock<JsRegex> = LazyLock::new(|| {
+            JsRegex::new(r#"^(\s*\[folders\.)(?:'([^']+)'|"([^"]+)")(\]\s*)$"#, "")
+        });
         let (disk, platform) = (&*self.machine.disk, self.machine.platform);
         let path = trust_store_path(self.machine, None);
         let Ok(content) = disk.read_text(&path) else {

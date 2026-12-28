@@ -27,10 +27,15 @@ pub fn leading_executable(line: &str) -> String {
     if let Some(quoted) = QUOTED.as_ref().and_then(|pattern| pattern.captures(line)) {
         return match (quoted.get(1), quoted.get(2)) {
             (Some(double), _) => double.as_str().to_owned(),
-            (None, single) => single.map_or("", |word| word.as_str()).replace(r"'\''", "'"),
+            (None, single) => single
+                .map_or("", |word| word.as_str())
+                .replace(r"'\''", "'"),
         };
     }
-    line.split(js::is_space).next().unwrap_or_default().to_owned()
+    line.split(js::is_space)
+        .next()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// `commandName(file, platform)`
@@ -90,7 +95,8 @@ impl OwnExecutables {
         platform: Platform,
         files: Arc<dyn Files>,
     ) -> Self {
-        let other = main_program.filter(|main| !main.is_empty() && !is_same_path(main, &program, platform));
+        let other =
+            main_program.filter(|main| !main.is_empty() && !is_same_path(main, &program, platform));
         Self {
             candidates: [Some(program), other].into_iter().flatten().collect(),
             platform,
@@ -116,12 +122,18 @@ impl OwnExecutables {
         let real_file = OnceCell::new();
         self.candidates.iter().any(|candidate| {
             self.is_same_program(file, candidate, &real_file)
-                || (by_name && command_name(file, self.platform) == command_name(candidate, self.platform))
+                || (by_name
+                    && command_name(file, self.platform) == command_name(candidate, self.platform))
         })
     }
 
     /// `isSameExecutable`, which follows links as well.
-    fn is_same_program(&self, file: &str, candidate: &str, real_file: &OnceCell<Option<String>>) -> bool {
+    fn is_same_program(
+        &self,
+        file: &str,
+        candidate: &str,
+        real_file: &OnceCell<Option<String>>,
+    ) -> bool {
         if self.normalize(file) == self.normalize(candidate) {
             return true;
         }
@@ -130,7 +142,9 @@ impl OwnExecutables {
         };
         let real_file = real_file.get_or_init(|| {
             let is_absolute = self.platform.is_absolute(file);
-            is_absolute.then(|| self.files.real_path(file).ok()).flatten()
+            is_absolute
+                .then(|| self.files.real_path(file).ok())
+                .flatten()
         });
         real_file
             .as_ref()
@@ -189,12 +203,24 @@ mod tests {
     #[test]
     fn a_line_starts_its_first_word_or_its_first_quoted_text() {
         for (line, program) in [
-            (r#""C:\npm\agent.cmd" -p "Kangentic.exe""#, r"C:\npm\agent.cmd"),
+            (
+                r#""C:\npm\agent.cmd" -p "Kangentic.exe""#,
+                r"C:\npm\agent.cmd",
+            ),
             (r#"  "/usr/local/bin/agent" --flag"#, "/usr/local/bin/agent"),
             ("agent -p title", "agent"),
-            ("'/opt/app dir/kangentic' --version", "/opt/app dir/kangentic"),
-            (r"'/opt/o'\''brien/Kangentic' --version", "/opt/o'brien/Kangentic"),
-            (r"'/opt/Kangentic/o'\''brien' --version", "/opt/Kangentic/o'brien"),
+            (
+                "'/opt/app dir/kangentic' --version",
+                "/opt/app dir/kangentic",
+            ),
+            (
+                r"'/opt/o'\''brien/Kangentic' --version",
+                "/opt/o'brien/Kangentic",
+            ),
+            (
+                r"'/opt/Kangentic/o'\''brien' --version",
+                "/opt/Kangentic/o'brien",
+            ),
             ("'/opt/a' 'b'", "/opt/a"),
             ("'/opt/a' '/opt/Kangentic/kangentic' --version", "/opt/a"),
         ] {
@@ -204,11 +230,18 @@ mod tests {
 
     #[test]
     fn a_label_names_the_program_and_who_asked() {
-        let label = |kind, executable, platform, caller| spawn_span_label(kind, executable, platform, caller);
+        let label = |kind, executable, platform, caller| {
+            spawn_span_label(kind, executable, platform, caller)
+        };
         let (cli, exec) = (SpawnKind::Cli, SpawnKind::Exec);
         for (actual, expected) in [
             (
-                label(cli, r"C:\Program Files\Git\cmd\git.exe", Platform::Windows, None),
+                label(
+                    cli,
+                    r"C:\Program Files\Git\cmd\git.exe",
+                    Platform::Windows,
+                    None,
+                ),
                 "cli:spawn:git",
             ),
             (
@@ -220,7 +253,10 @@ mod tests {
                 ),
                 "cli:spawn:claude",
             ),
-            (label(exec, "/usr/bin/gh", Platform::Linux, None), "exec:spawn:gh"),
+            (
+                label(exec, "/usr/bin/gh", Platform::Linux, None),
+                "exec:spawn:gh",
+            ),
             (label(cli, "", Platform::Linux, None), "cli:spawn"),
             (
                 label(
@@ -324,7 +360,10 @@ mod tests {
             ],
         );
         let apostrophe = own("/opt/Kangentic/o'brien", Platform::Linux);
-        assert_lines(&apostrophe, &[(r"'/opt/Kangentic/o'\''brien' --version", true)]);
+        assert_lines(
+            &apostrophe,
+            &[(r"'/opt/Kangentic/o'\''brien' --version", true)],
+        );
     }
 
     #[test]
@@ -332,7 +371,12 @@ mod tests {
         let helper = "/opt/Kangentic.app/Contents/Frameworks/Kangentic Helper";
         let with_main = |main: Option<&str>| {
             let main = main.map(str::to_owned);
-            OwnExecutables::new(helper.to_owned(), main, Platform::MacOs, Arc::new(SystemFiles))
+            OwnExecutables::new(
+                helper.to_owned(),
+                main,
+                Platform::MacOs,
+                Arc::new(SystemFiles),
+            )
         };
         assert!(with_main(Some(LINUX_APP)).is_program("kangentic"));
         assert!(!with_main(None).is_program("kangentic"));

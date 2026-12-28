@@ -1,7 +1,11 @@
 //! The first steps and the language prompt, beside the originals. `fixtures/record/first-steps.ts` has the inputs.
 //! The other cases are those of `overseer-mascot-frames.test.ts` in `tests/unit/` and `display-language.spec.ts` in
 //! `tests/ui/`.
-#![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 use std::path::Path;
 use std::{fs, io};
@@ -106,7 +110,8 @@ fn a_hint_goes_where_the_original_puts_it() {
         case.assert_returns(&plain(place));
     }
     for case in load(CRATE, "hint-alone") {
-        let place = place_unanchored_callout(&rects(case.raw_argument(0).unwrap()), case.argument(1));
+        let place =
+            place_unanchored_callout(&rects(case.raw_argument(0).unwrap()), case.argument(1));
         case.assert_returns(&plain(place));
     }
 }
@@ -141,7 +146,8 @@ fn the_mascot_draws_the_pictures_its_sequences_need() {
 
 #[test]
 fn the_mascot_knows_what_its_package_says() {
-    let contract = fs::read_to_string(Path::new(CRATE).join("assets/mascot/animations.json")).unwrap();
+    let contract =
+        fs::read_to_string(Path::new(CRATE).join("assets/mascot/animations.json")).unwrap();
     let contract: Value = serde_json::from_str(&contract).unwrap();
     assert_eq!(MASCOT_ANIMATIONS.rest_frame, contract["restFrame"]);
     let names = [
@@ -158,7 +164,11 @@ fn the_mascot_knows_what_its_package_says() {
         );
     }
     for frame in MascotFrame::ALL {
-        assert!(contract["frames"][frame.key()].is_object(), "{}", frame.key());
+        assert!(
+            contract["frames"][frame.key()].is_object(),
+            "{}",
+            frame.key()
+        );
     }
 }
 
@@ -195,10 +205,14 @@ fn digest(path: &Path) -> io::Result<String> {
 
 #[test]
 fn the_mascot_is_the_package_one() {
-    let package = Path::new(CRATE).join("../../../../node_modules/@kangentic/branding/assets/mascot");
+    let package =
+        Path::new(CRATE).join("../../../../node_modules/@kangentic/branding/assets/mascot");
     for (name, expected) in MASCOT_FILES {
         let ours = digest(&Path::new(CRATE).join("assets/mascot").join(name)).unwrap();
-        assert_eq!(ours, expected, "{name} is not the one of @kangentic/branding");
+        assert_eq!(
+            ours, expected,
+            "{name} is not the one of @kangentic/branding"
+        );
         if let Ok(theirs) = digest(&package.join(name)) {
             assert_eq!(theirs, expected, "{name} of @kangentic/branding changed");
         }
@@ -213,7 +227,10 @@ fn a_second_confirm_while_a_restart_is_on_its_way_asks_nothing() {
     drop(restart.restart(Locale::De));
     drop(restart.restart(Locale::De));
     queue.run();
-    assert_eq!(app.asked(), [json!(["language.setLanguageAndRestart", ["de"]])]);
+    assert_eq!(
+        app.asked(),
+        [json!(["language.setLanguageAndRestart", ["de"]])]
+    );
 }
 
 #[test]

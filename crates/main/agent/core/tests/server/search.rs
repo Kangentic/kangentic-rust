@@ -46,7 +46,12 @@ impl Embedder for Model {
 struct EmptyIndex;
 
 impl RetrievalCalls for EmptyIndex {
-    fn send(&self, method: &'static str, _: Value, _: CallTimeout) -> Later<Result<Value, CallError>> {
+    fn send(
+        &self,
+        method: &'static str,
+        _: Value,
+        _: CallTimeout,
+    ) -> Later<Result<Value, CallError>> {
         let answer = match method {
             "related.rank" => json!(RankedRelatedWork::default()),
             _ => json!([]),

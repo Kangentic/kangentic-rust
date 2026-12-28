@@ -12,10 +12,14 @@ use futures_util::future::{BoxFuture, join_all};
 use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
-use kangentic_analytics::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportLevel};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointReporter, ErrorReports, ReportLevel,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::strip_ansi_escapes;
-use kangentic_shared_domain::utils::{is_cmd_shell, is_fish_shell, is_nushell_shell, is_powershell_shell};
+use kangentic_shared_domain::utils::{
+    is_cmd_shell, is_fish_shell, is_nushell_shell, is_powershell_shell,
+};
 use kangentic_shared_types::{BoardServeConfig, SpawnRemote, SpawnSessionInput};
 use serde::Serialize;
 use serde_json::json;
@@ -128,7 +132,8 @@ pub trait DesignServeDeps: Send + Sync {
     /// `None` for a task that gets no server. It reads the database, so it can block.
     fn target(&self, project_id: &str, task_id: &str) -> Result<Option<ServeTarget>, Cause>;
     /// `None` when no port is free.
-    fn reserve_port<'a>(&'a self, project_id: &'a str, task_id: &'a str) -> Answer<'a, Option<u16>>;
+    fn reserve_port<'a>(&'a self, project_id: &'a str, task_id: &'a str)
+    -> Answer<'a, Option<u16>>;
     fn release_port<'a>(&'a self, task_id: &'a str) -> BoxFuture<'a, ()>;
     fn read_build<'a>(&'a self, cwd: &'a str) -> Answer<'a, WorktreeBuild>;
     fn shell_for<'a>(&'a self, project_path: &'a str, cwd: &'a str) -> Answer<'a, ServeShell>;
@@ -343,7 +348,10 @@ impl DesignServes {
 
     /// Nothing outside this module is ever called while this is held.
     fn state(&self) -> MutexGuard<'_, State> {
-        self.inner.state.lock().unwrap_or_else(PoisonError::into_inner)
+        self.inner
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn deps(&self) -> Option<Arc<dyn DesignServeDeps>> {
@@ -400,7 +408,9 @@ impl DesignServes {
     /// `hasServeCommand(projectPath)`. It reads the board's settings, so it can block.
     #[must_use]
     pub fn has_serve_command(&self, project_path: &str) -> bool {
-        let Some(deps) = self.deps() else { return false };
+        let Some(deps) = self.deps() else {
+            return false;
+        };
         match deps.serve_for(project_path) {
             Ok(serve) => serve.is_some(),
             Err(error) => {
@@ -442,7 +452,8 @@ impl DesignServes {
         };
         // The original reads it after the stop. One made here has no session to end, so there it is over at once.
         let waits_for_older_stop = before.is_some() && was_stopping;
-        let read = (!waits_for_older_stop).then(|| finish.start.read_target(&*deps, project_id, task_id));
+        let read =
+            (!waits_for_older_stop).then(|| finish.start.read_target(&*deps, project_id, task_id));
         let project_id = project_id.to_owned();
         tokio::spawn(async move {
             let FinishStart {
@@ -467,7 +478,8 @@ impl DesignServes {
             let target = match read {
                 Some(target) => target,
                 None => {
-                    let (deps, start, task_id) = (Arc::clone(&deps), Arc::clone(start), task_id.clone());
+                    let (deps, start, task_id) =
+                        (Arc::clone(&deps), Arc::clone(start), task_id.clone());
                     blocking(move || start.read_target(&*deps, &project_id, &task_id)).await
                 }
             };
@@ -515,7 +527,9 @@ impl DesignServes {
             build_key: String::new(),
             commit: String::new(),
             dirty: false,
-            started_at: js::to_iso_string(Timestamp::from_millisecond(deps.now_ms()).unwrap_or_default()),
+            started_at: js::to_iso_string(
+                Timestamp::from_millisecond(deps.now_ms()).unwrap_or_default(),
+            ),
             state: ServeState::Starting,
             failure: None,
         };
@@ -562,7 +576,11 @@ impl DesignServes {
             Ok(false) => return Ok(()),
             Err(error) => {
                 self.report(&error, "spawn");
-                self.fail(task_id, &session_id, "The serve command could not be started.");
+                self.fail(
+                    task_id,
+                    &session_id,
+                    "The serve command could not be started.",
+                );
                 self.end_serve_session(deps, &session_id).await;
                 return Ok(());
             }
@@ -575,7 +593,12 @@ impl DesignServes {
         self.wait_for_listen(deps, &target, port, &session_id).await
     }
 
-    fn keep_output_subscription(&self, task_id: &str, session_id: &str, release_output: ReleaseOutput) {
+    fn keep_output_subscription(
+        &self,
+        task_id: &str,
+        session_id: &str,
+        release_output: ReleaseOutput,
+    ) {
         let not_wanted = {
             let mut state = self.state();
             match state
@@ -603,7 +626,11 @@ impl DesignServes {
         session_id: &str,
     ) -> Result<bool, Cause> {
         let shell = deps.shell_for(&target.project_path, &target.cwd).await?;
-        if self.state().record_of(&target.task_id, session_id).is_none() {
+        if self
+            .state()
+            .record_of(&target.task_id, session_id)
+            .is_none()
+        {
             return Ok(false);
         }
         let command = fill_serve_template(&target.serve.command, port);
@@ -651,8 +678,9 @@ impl DesignServes {
             }
             if deps.now_ms() >= deadline {
                 let minutes = SERVE_LISTEN_TIMEOUT.as_secs() / 60;
-                let reason =
-                    format!("The serve command did not listen on port {port} within {minutes} minutes.");
+                let reason = format!(
+                    "The serve command did not listen on port {port} within {minutes} minutes."
+                );
                 if let Some(open_session) = self.fail(task_id, session_id, &reason) {
                     self.end_serve_session(deps, &open_session).await;
                 }
@@ -674,7 +702,9 @@ impl DesignServes {
         if self.state().record_of_session(session_id).is_none() {
             return;
         }
-        let data = strip_ansi_escapes(data).replace("\r\n", "\n").replace('\r', "\n");
+        let data = strip_ansi_escapes(data)
+            .replace("\r\n", "\n")
+            .replace('\r', "\n");
         let mut state = self.state();
         let Some(record) = state.record_of_session(session_id) else {
             return;
@@ -686,7 +716,10 @@ impl DesignServes {
             .output_lines
             .extend(lines.map(|line| js::trim_end(line).to_owned()));
         record.partial_line = js::last_units(partial, MAX_PARTIAL_LINE_CHARS).to_owned();
-        let extra = record.output_lines.len().saturating_sub(SERVE_OUTPUT_TAIL_LINES);
+        let extra = record
+            .output_lines
+            .len()
+            .saturating_sub(SERVE_OUTPUT_TAIL_LINES);
         record.output_lines.drain(..extra);
     }
 
@@ -753,7 +786,10 @@ impl DesignServes {
                 start.settled.wait().await;
                 let taken = {
                     let mut state = self.state();
-                    state.records.contains_key(task_id).then(|| state.take(task_id))
+                    state
+                        .records
+                        .contains_key(task_id)
+                        .then(|| state.take(task_id))
                 };
                 if let Some(taken) = taken {
                     self.stop_now(task_id, taken).await;
@@ -809,7 +845,11 @@ impl DesignServes {
     }
 
     /// `designServeLineFor(projectPath, taskId)`: what a Design agent is told of its page.
-    pub async fn design_serve_line_for(&self, project_path: Option<&str>, task_id: &str) -> Option<String> {
+    pub async fn design_serve_line_for(
+        &self,
+        project_path: Option<&str>,
+        task_id: &str,
+    ) -> Option<String> {
         let project_path = project_path.filter(|path| !path.is_empty())?;
         let start = {
             let state = self.state();
@@ -953,7 +993,10 @@ pub fn diff_hash_of(diff_output: &str, untracked_files: &[&str]) -> String {
         .chain_update("\0")
         .chain_update(sorted.join("\n"))
         .finalize();
-    hash.iter().take(4).map(|byte| format!("{byte:02x}")).collect()
+    hash.iter()
+        .take(4)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// `joinDesignLines(...lines)`

@@ -45,7 +45,11 @@ impl CommentHost for Captures {
         path_for_agent(&CaptureRules, Platform::current(), agent_folder, file)
     }
 
-    fn write_capture(&self, file: &str, text: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn write_capture(
+        &self,
+        file: &str,
+        text: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         Box::pin(std::future::ready(write(file, text)))
     }
 

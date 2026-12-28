@@ -6,13 +6,15 @@ use std::sync::Arc;
 
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ReportLevel};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ReportLevel,
+};
 use kangentic_git_core::GitError;
 use kangentic_git_core::error::{Cause, GitDirectoryMissingError, PlainError};
 use kangentic_git_core::git_worktree_report;
 use kangentic_git_core::worktree_errors::{
-    GitUserStateError, ProjectFolderMissingError, StaleWorktreeDirectoryError, WorktreeCopyLimitError,
-    WorktreeSetupScriptError,
+    GitUserStateError, ProjectFolderMissingError, StaleWorktreeDirectoryError,
+    WorktreeCopyLimitError, WorktreeSetupScriptError,
 };
 use tokio_util::sync::CancellationToken;
 

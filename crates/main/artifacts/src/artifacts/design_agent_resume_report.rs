@@ -55,7 +55,11 @@ impl DesignAgentResumeReports {
         if all_sent.contains(rejected) {
             return;
         }
-        let DesignAgentResumeRejected { agent, cause, place } = rejected;
+        let DesignAgentResumeRejected {
+            agent,
+            cause,
+            place,
+        } = rejected;
         let tags = Tags::from([
             ("agent".to_owned(), agent.clone()),
             ("resume_cause".to_owned(), cause.as_str().to_owned()),

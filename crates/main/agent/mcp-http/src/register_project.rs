@@ -10,7 +10,8 @@ use kangentic_agent_common::platform::Platform;
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_config::config::{
-    BoardApplied, BoardContentApplied, HostTeamProblem, LOCAL_FILE, TEAM_FILE, Values, atomic_write_json,
+    BoardApplied, BoardContentApplied, HostTeamProblem, LOCAL_FILE, TEAM_FILE, Values,
+    atomic_write_json,
 };
 use kangentic_config::disk::Disk;
 use kangentic_config::outside::caught_error;
@@ -24,7 +25,9 @@ use kangentic_remote_hosts::remote_board_config::{
 use kangentic_remote_link::protocol::messages::ReadFileResult;
 use kangentic_shared_domain::git::is_worktree_path;
 use kangentic_shared_domain::js::{is_space, trim};
-use kangentic_shared_types::{Project, ProjectRemote, SshHost, SshRemoteFolderProbe, ValueLocation};
+use kangentic_shared_types::{
+    Project, ProjectRemote, SshHost, SshRemoteFolderProbe, ValueLocation,
+};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
@@ -184,8 +187,11 @@ pub trait RegistrationApp: ToolApp {
     ) -> BoxFuture<'a, Option<String>>;
 
     /// `registerLocalProject`
-    fn create_here<'a>(&'a self, folder: &'a str, name: &'a str)
-    -> BoxFuture<'a, Result<Project, ToolError>>;
+    fn create_here<'a>(
+        &'a self,
+        folder: &'a str,
+        name: &'a str,
+    ) -> BoxFuture<'a, Result<Project, ToolError>>;
 
     /// `createProjectFromInput`, for a folder on a host.
     fn create_on_host<'a>(
@@ -207,7 +213,11 @@ pub trait RegistrationApp: ToolApp {
     ///
     /// # Errors
     /// When the project's database cannot be read or written.
-    fn apply_board_content(&self, project_id: &str, content: &str) -> Result<BoardContentApplied, ToolError>;
+    fn apply_board_content(
+        &self,
+        project_id: &str,
+        content: &str,
+    ) -> Result<BoardContentApplied, ToolError>;
 
     /// `getDefaultBaseBranchForPath`: the branch the board files of a folder name.
     fn board_base_branch(&self, folder: &str) -> Option<String>;
@@ -422,12 +432,18 @@ impl Registrations {
         let folder = self.platform.resolve(&[path]);
         let projects = self.app.projects()?;
         let mut existing = projects.iter();
-        if let Some(project) = existing.find(|project| is_same_path(&project.path, &folder, self.platform)) {
+        if let Some(project) =
+            existing.find(|project| is_same_path(&project.path, &folder, self.platform))
+        {
             return Err(already_registered(project));
         }
         match self.files.stat(&folder) {
             Ok(stat) if stat.kind == EntryKind::Directory => {}
-            Ok(_) => return Err(ToolError::refused(format!("{folder} is a file, not a folder."))),
+            Ok(_) => {
+                return Err(ToolError::refused(format!(
+                    "{folder} is a file, not a folder."
+                )));
+            }
             Err(_) => {
                 return Err(ToolError::refused(format!(
                     "{folder} does not exist. Create the repository first, then register it."
@@ -440,7 +456,11 @@ impl Registrations {
             )));
         }
         refuse_kangentic_worktree(&folder)?;
-        let name = name_for(request.name.as_deref(), self.platform.basename(&folder), &folder)?;
+        let name = name_for(
+            request.name.as_deref(),
+            self.platform.basename(&folder),
+            &folder,
+        )?;
         self.refuse_taken_name(&name)?;
         let project = self.app.create_here(&folder, &name).await?;
         let outcome = self.set_up_here(project, folder, request, reports).await;
@@ -457,7 +477,10 @@ impl Registrations {
     ) -> Result<RegisterProjectOutcome, ToolError> {
         self.app.ensure_local_ignores(&folder).await;
         let mut board = BoardApplied::default();
-        if self.files.exists(&self.platform.join(&[&folder, TEAM_FILE])) {
+        if self
+            .files
+            .exists(&self.platform.join(&[&folder, TEAM_FILE]))
+        {
             board = self.app.apply_board(&project.id, &folder)?;
         }
         let team_branch = self.app.board_base_branch(&folder);
@@ -509,7 +532,11 @@ impl Registrations {
             )));
         }
         refuse_kangentic_worktree(folder)?;
-        let name = name_for(request.name.as_deref(), Platform::Linux.basename(folder), folder)?;
+        let name = name_for(
+            request.name.as_deref(),
+            Platform::Linux.basename(folder),
+            folder,
+        )?;
         self.refuse_taken_name(&name)?;
         let mut warnings = Vec::new();
         let team_file = host_board(&*hosts, host_id, folder, &mut warnings, reports).await;
@@ -577,9 +604,10 @@ impl Registrations {
         applied: BoardApplied,
     ) -> Result<RegisteredBoard, ToolError> {
         let mut lanes = Ok(Vec::new());
-        self.app.with_project_database(project_id, &mut |connection| {
-            lanes = SwimlaneRepository::new(connection, &SystemStamps).list();
-        })?;
+        self.app
+            .with_project_database(project_id, &mut |connection| {
+                lanes = SwimlaneRepository::new(connection, &SystemStamps).list();
+            })?;
         let shown = lanes?.into_iter().filter(|lane| !lane.is_ghost);
         Ok(RegisteredBoard {
             source: if applied.is_applied {
@@ -662,15 +690,24 @@ impl Registrations {
 
     async fn checked_out_branch(&self, folder: &str) -> Option<String> {
         let arguments = ["symbolic-ref", "--quiet", "--short", "HEAD"];
-        let printed = self.app.git_output(folder, &arguments, GIT_READ_TIMEOUT).await?;
+        let printed = self
+            .app
+            .git_output(folder, &arguments, GIT_READ_TIMEOUT)
+            .await?;
         Some(trim(&printed).to_owned()).filter(|branch| !branch.is_empty())
     }
 
     /// `None` when git cannot say.
     async fn has_branch(&self, folder: &str, branch: &str) -> Option<bool> {
-        let (local, remote) = (format!("refs/heads/{branch}"), format!("refs/remotes/*/{branch}"));
+        let (local, remote) = (
+            format!("refs/heads/{branch}"),
+            format!("refs/remotes/*/{branch}"),
+        );
         let arguments = ["for-each-ref", "--format=%(refname)", &local, &remote];
-        let printed = self.app.git_output(folder, &arguments, GIT_READ_TIMEOUT).await?;
+        let printed = self
+            .app
+            .git_output(folder, &arguments, GIT_READ_TIMEOUT)
+            .await?;
         Some(!trim(&printed).is_empty())
     }
 
@@ -707,14 +744,20 @@ impl Registrations {
             }
         };
         settings.insert("defaultBaseBranch".to_owned(), json!(branch));
-        atomic_write_json(&*self.disk, Path::new(&file), &Value::Object(settings)).map_err(|error| {
-            let facts = Facts {
-                error: caught_error(&error),
-                ..Facts::default()
-            };
-            reports.command_step_failed(COMMAND, "local_board_write", &Caught::new(facts, None));
-            format!("{LOCAL_FILE} could not be written, so {TEAM_FILE}'s base branch applies.")
-        })
+        atomic_write_json(&*self.disk, Path::new(&file), &Value::Object(settings)).map_err(
+            |error| {
+                let facts = Facts {
+                    error: caught_error(&error),
+                    ..Facts::default()
+                };
+                reports.command_step_failed(
+                    COMMAND,
+                    "local_board_write",
+                    &Caught::new(facts, None),
+                );
+                format!("{LOCAL_FILE} could not be written, so {TEAM_FILE}'s base branch applies.")
+            },
+        )
     }
 }
 
@@ -726,7 +769,10 @@ async fn host_board(
     reports: &ToolReports,
 ) -> HostBoard {
     let file = host_team_file_path(folder);
-    match hosts.read_file(host_id, &file, HOST_TEAM_FILE_MAX_BYTES).await {
+    match hosts
+        .read_file(host_id, &file, HOST_TEAM_FILE_MAX_BYTES)
+        .await
+    {
         Ok(read) => match classify_host_team_read(read) {
             HostTeamSnapshot::Present(content) => HostBoard::Present(content),
             HostTeamSnapshot::Missing => HostBoard::Missing,

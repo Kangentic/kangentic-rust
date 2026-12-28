@@ -10,13 +10,15 @@ use kangentic_agent_common::agent::agent_reply::AgentReply;
 use kangentic_db_repositories::AutomationRunRepository;
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
-    ActivityState, AutoCommandMode, AutomationTrigger, ColumnAutomation, SessionResumer, Swimlane, Task,
+    ActivityState, AutoCommandMode, AutomationTrigger, ColumnAutomation, SessionResumer, Swimlane,
+    Task,
 };
 use kangentic_workflows::agent_app::Settings;
 use kangentic_workflows::app::{AutomationRules, Deliveries};
 use kangentic_workflows::turn_app::{
-    ConditionAnswer as StepAnswer, ConditionAnswers as StepAnswers, ConditionGap, ConditionGapCause,
-    EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges, Replies, StepQuestions, UndeliveredNudge, UnreadReply,
+    ConditionAnswer as StepAnswer, ConditionAnswers as StepAnswers, ConditionGap,
+    ConditionGapCause, EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges, Replies, StepQuestions,
+    UndeliveredNudge, UnreadReply,
 };
 use kangentic_workflows::{
     HeldMove, RecoveryTarget, RowConditionAnswer, RowMove, StepInput, StepOutcome, WorkflowError,
@@ -27,7 +29,8 @@ use tokio_util::sync::CancellationToken;
 use crate::abort::{AbortController, AbortSignal, TokenOf};
 use crate::app::Failure;
 use crate::condition_check::{
-    ConditionCheckCall, ConditionCheckGapCause, ConditionCheckJob, ConditionCheckLimits, ConditionChecks,
+    ConditionCheckCall, ConditionCheckGapCause, ConditionCheckJob, ConditionCheckLimits,
+    ConditionChecks,
 };
 use crate::condition_prompt::{ConditionPromptInput, ConditionPromptRow};
 use crate::held_messages::HeldMessages;
@@ -36,8 +39,8 @@ use crate::move_target::resolve_move_target;
 use crate::row_guards::{frequency_limit_reason, has_condition, has_final_line};
 use crate::turn_app::{AgentMessage, InjectionVerifiers};
 use crate::turn_end::{
-    AGENT_REPLY_TIMEOUT_MS, AgentMessages, MessageToSession, MoveFollowUp, MovesFromRows, TurnEndRunner,
-    TurnEndWorkflow, TurnReader, TurnStep,
+    AGENT_REPLY_TIMEOUT_MS, AgentMessages, MessageToSession, MoveFollowUp, MovesFromRows,
+    TurnEndRunner, TurnEndWorkflow, TurnReader, TurnStep,
 };
 
 /// Runs work that takes a signal until it ends by itself. The signal follows the token.
@@ -116,8 +119,14 @@ impl TurnEndWorkflow for AppWorkflow {
         self.0.hold_row_move(target, row_move);
     }
 
-    fn repeats_working_verdict(&self, task_id: &str, column_id: &str, final_line: Option<&str>) -> bool {
-        self.0.repeats_working_verdict(task_id, column_id, final_line)
+    fn repeats_working_verdict(
+        &self,
+        task_id: &str,
+        column_id: &str,
+        final_line: Option<&str>,
+    ) -> bool {
+        self.0
+            .repeats_working_verdict(task_id, column_id, final_line)
     }
 
     fn note_held_turn_drained(&self, target: &RecoveryTarget) {
@@ -149,7 +158,8 @@ impl TurnEndWorkflow for AppWorkflow {
         task_id: &str,
         signal: &AbortSignal,
     ) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        let (workflows, task_id, stop) = (self.0.clone(), task_id.to_owned(), TokenOf::from(signal));
+        let (workflows, task_id, stop) =
+            (self.0.clone(), task_id.to_owned(), TokenOf::from(signal));
         Box::pin(async move {
             workflows.run_recovery_attempt(&task_id, &stop.token).await;
             Ok(())
@@ -246,8 +256,10 @@ impl Judge for StepJudge {
         signal: &'a CancellationToken,
     ) -> LocalBoxFuture<'a, Result<StepAnswers, ConditionGap>> {
         let project_path = questions.project_path.filter(|path| !path.is_empty());
-        let config =
-            project_path.map_or_else(|| self.settings.global(), |path| self.settings.effective(path));
+        let config = project_path.map_or_else(
+            || self.settings.global(),
+            |path| self.settings.effective(path),
+        );
         let rows = questions.rows.iter().map(|row| ConditionPromptRow {
             automation_id: row.automation_id.clone(),
             name: row.name.clone(),
@@ -379,7 +391,9 @@ impl Nudges for RecoveryMessages {
 
 impl fmt::Debug for RecoveryMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("RecoveryMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("RecoveryMessages")
+            .finish_non_exhaustive()
     }
 }
 
@@ -449,6 +463,8 @@ impl Deliveries for AgentDeliveries {
 
 impl fmt::Debug for AgentDeliveries {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AgentDeliveries").finish_non_exhaustive()
+        formatter
+            .debug_struct("AgentDeliveries")
+            .finish_non_exhaustive()
     }
 }

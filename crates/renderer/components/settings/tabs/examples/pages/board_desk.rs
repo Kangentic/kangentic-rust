@@ -15,8 +15,8 @@ use kangentic_ui_stores::window::Answer;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::board::BoardWindow;
 use kangentic_ui_utils_board::dnd_accessibility::{
-    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
-    sortable_role_description,
+    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
+    drag_started_text, sortable_role_description,
 };
 use serde_json::{Value, json};
 
@@ -107,7 +107,8 @@ impl MainProcess {
             }
             "boardConfig.applyPromptChange" => {
                 let change = serde_json::from_value(given[1].clone()).ok()?;
-                let result = apply_board_prompt_change(&self.files.borrow().prompts, &change, language());
+                let result =
+                    apply_board_prompt_change(&self.files.borrow().prompts, &change, language());
                 if let BoardPromptChangeResult::Ok { files, .. } = &result {
                     self.files.borrow_mut().prompts = files.clone();
                     if !self.files.borrow().is_quiet {
@@ -177,11 +178,14 @@ macro_rules! quiet {
 
 impl BoardWindow for Desk {
     fn shortcuts(&self) -> Answer<Vec<BoardConfigGetShortcutsResultItem>> {
-        let answer = self.main.read("boardConfig.getShortcuts", self.main.shortcuts());
+        let answer = self
+            .main
+            .read("boardConfig.getShortcuts", self.main.shortcuts());
         Box::pin(async move {
             serde_json::from_value(answer.await?).map_err(|error| {
                 tracing::error!(%error, "the shortcuts could not be read");
-                kangentic_shared_content::error_reporting::handled_error_copy::CaughtError::default()
+                kangentic_shared_content::error_reporting::handled_error_copy::CaughtError::default(
+                )
             })
         })
     }

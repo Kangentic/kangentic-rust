@@ -5,7 +5,9 @@
 #[must_use]
 pub fn is_plausible_agent_session_id(id: &str) -> bool {
     let is_inside = |byte: u8| byte.is_ascii_alphanumeric() || b"._-".contains(&byte);
-    (8..=128).contains(&id.len()) && id.as_bytes()[0].is_ascii_alphanumeric() && id.bytes().all(is_inside)
+    (8..=128).contains(&id.len())
+        && id.as_bytes()[0].is_ascii_alphanumeric()
+        && id.bytes().all(is_inside)
 }
 
 #[cfg(test)]

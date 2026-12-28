@@ -69,7 +69,10 @@ impl ProjectParts {
     }
 
     /// Ends every session of these tasks, and waits for them.
-    async fn remove_sessions_of(&self, task_ids: impl Iterator<Item = &str>) -> Result<(), Failure> {
+    async fn remove_sessions_of(
+        &self,
+        task_ids: impl Iterator<Item = &str>,
+    ) -> Result<(), Failure> {
         let removals = task_ids.map(|task_id| self.sessions.remove_of_task(task_id));
         all_ended(&*self.background, removals.collect()).await
     }
@@ -78,7 +81,9 @@ impl ProjectParts {
     async fn close_unlisted(&self, project_id: &str) -> Result<(), Failure> {
         let sessions = self.sessions.list();
         let of_tasks = sessions.iter().filter(|session| {
-            session.project_id == project_id && session.transient != Some(true) && !session.task_id.is_empty()
+            session.project_id == project_id
+                && session.transient != Some(true)
+                && !session.task_id.is_empty()
         });
         let task_ids: IndexSet<&str> = of_tasks.map(|session| session.task_id.as_str()).collect();
         self.remove_sessions_of(task_ids.into_iter()).await?;
@@ -136,7 +141,11 @@ impl ProjectParts {
 
     /// Ends the sessions of the tasks, first those their rows name.
     async fn end_sessions(&self, tasks: &[Task]) -> Result<(), Failure> {
-        let named = || tasks.iter().filter_map(|task| filled(task.session_id.as_deref()));
+        let named = || {
+            tasks
+                .iter()
+                .filter_map(|task| filled(task.session_id.as_deref()))
+        };
         let mut exits = Vec::new();
         for session_id in named() {
             // One that failed is ended again below, where a failure counts.
@@ -191,7 +200,9 @@ impl ProjectParts {
 
     /// The folders in `.kangentic/worktrees`, and whether they are all there are.
     fn worktree_folders(&self, project_path: &str) -> (Vec<String>, bool) {
-        let worktrees = self.platform.join(&[project_path, ".kangentic", "worktrees"]);
+        let worktrees = self
+            .platform
+            .join(&[project_path, ".kangentic", "worktrees"]);
         if !self.files.exists(&worktrees) {
             return (Vec::new(), true);
         }
@@ -265,7 +276,11 @@ impl ProjectMessages {
     /// Removes the folder that stands here for one on a host.
     async fn remove_shell_folder(&self, project: &Project) -> Option<ProjectFolderLeft> {
         host_of(project)?;
-        let removal = self.parts.hosts.as_ref()?.remove_shell_folder(&project.path)?;
+        let removal = self
+            .parts
+            .hosts
+            .as_ref()?
+            .remove_shell_folder(&project.path)?;
         match removal.await {
             Ok(left) => left,
             Err(error) => {
@@ -284,7 +299,11 @@ impl ProjectMessages {
     ///
     /// # Errors
     /// When something that has to end first does not.
-    pub async fn clean_up(&self, project_id: &str, project_path: &str) -> Result<FolderRemoval, Failure> {
+    pub async fn clean_up(
+        &self,
+        project_id: &str,
+        project_path: &str,
+    ) -> Result<FolderRemoval, Failure> {
         let parts = &self.parts;
         let removal_of = |removal| FolderRemoval {
             messages: self.clone(),
@@ -299,7 +318,9 @@ impl ProjectMessages {
         parts.expired.clear(project_id);
         if let Err(error) = parts.deleted.detach_from_workflows(project_id) {
             parts.report_delete(&error, "workflow_detach");
-            tracing::error!("[PROJECT_DELETE] Failed to detach the project from its workflows: {error}");
+            tracing::error!(
+                "[PROJECT_DELETE] Failed to detach the project from its workflows: {error}"
+            );
         }
         if !parts.files.exists(project_path) {
             tracing::warn!(

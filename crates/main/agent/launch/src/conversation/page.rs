@@ -69,14 +69,20 @@ pub struct JsonlLine<'text> {
 
 /// The lines of a window. Empty ones count.
 #[must_use]
-pub fn split_jsonl_lines(text: &str, start_byte: u64, first_line: Option<i64>) -> Vec<JsonlLine<'_>> {
+pub fn split_jsonl_lines(
+    text: &str,
+    start_byte: u64,
+    first_line: Option<i64>,
+) -> Vec<JsonlLine<'_>> {
     let mut byte = start_byte;
     let mut line = first_line;
     text.split_inclusive('\n')
         .map(|segment| {
             let without_newline = segment.strip_suffix('\n').unwrap_or(segment);
             let split = JsonlLine {
-                text: without_newline.strip_suffix('\r').unwrap_or(without_newline),
+                text: without_newline
+                    .strip_suffix('\r')
+                    .unwrap_or(without_newline),
                 byte,
                 line,
             };
@@ -100,7 +106,9 @@ pub fn stamp_origin(entries: &mut [TranscriptEntry], conversation_id: &str, posi
             | TranscriptEntry::ToolResult { origin, .. }
             | TranscriptEntry::System { origin, .. } => *origin = Some(place),
             TranscriptEntry::Unknown(value) => {
-                if let (Some(entry), Ok(place)) = (value.as_object_mut(), serde_json::to_value(place)) {
+                if let (Some(entry), Ok(place)) =
+                    (value.as_object_mut(), serde_json::to_value(place))
+                {
                     entry.insert("origin".to_owned(), place);
                 }
             }
@@ -225,7 +233,10 @@ pub fn read_jsonl_history_page(
     let Some(source_token) = jsonl_source_token(disk, path) else {
         return READ_FAILED;
     };
-    let asked_token = request.source_token.as_ref().filter(|token| !token.is_empty());
+    let asked_token = request
+        .source_token
+        .as_ref()
+        .filter(|token| !token.is_empty());
     if asked_token.is_some_and(|token| *token != source_token) {
         return TranscriptPageRead::Reset;
     }
@@ -332,14 +343,19 @@ impl PageReader<'_> {
         }
         self.collected.reverse();
 
-        let start_position = self.collected.first().map_or(end, |window| window.start_byte);
+        let start_position = self
+            .collected
+            .first()
+            .map_or(end, |window| window.start_byte);
         let start_line = self.count_lines.then(|| match cursor.line {
             Some(line) if !self.has_skipped => line - self.collected_lines(),
             _ => self.lines_before(start_position),
         });
-        let end_line = self
-            .count_lines
-            .then(|| cursor.line.unwrap_or_else(|| self.lines_before(cursor.byte)));
+        let end_line = self.count_lines.then(|| {
+            cursor
+                .line
+                .unwrap_or_else(|| self.lines_before(cursor.byte))
+        });
         let edges = Edges {
             start: JsonlCursor {
                 byte: start_position,
@@ -353,7 +369,11 @@ impl PageReader<'_> {
         self.page(edges, start_line)
     }
 
-    fn read_forward(mut self, cursor: Option<JsonlCursor>, mut read_from: u64) -> TranscriptPageRead {
+    fn read_forward(
+        mut self,
+        cursor: Option<JsonlCursor>,
+        mut read_from: u64,
+    ) -> TranscriptPageRead {
         let mut start_position = cursor.map(|cursor| cursor.byte);
         let mut end = start_position.unwrap_or(read_from);
         let cursor_line = cursor.and_then(|cursor| cursor.line);
@@ -391,7 +411,11 @@ impl PageReader<'_> {
                 end = end.max(window.end_byte);
                 continue;
             }
-            if self.count_lines && !self.has_skipped && self.collected.is_empty() && line_at_next.is_none() {
+            if self.count_lines
+                && !self.has_skipped
+                && self.collected.is_empty()
+                && line_at_next.is_none()
+            {
                 line_at_next = Some(self.lines_before(window.start_byte));
             }
             let first_line = line_at_next;
@@ -485,7 +509,10 @@ impl PageReader<'_> {
     }
 
     fn collected_lines(&self) -> i64 {
-        self.collected.iter().map(|window| lines_in(&window.text)).sum()
+        self.collected
+            .iter()
+            .map(|window| lines_in(&window.text))
+            .sum()
     }
 
     fn lines_before(&self, byte: u64) -> i64 {
@@ -493,12 +520,18 @@ impl PageReader<'_> {
     }
 
     fn page(mut self, edges: Edges, start_line: Option<i64>) -> TranscriptPageRead {
-        let is_unnumbered = self.collected.iter().any(|window| window.first_line.is_none());
+        let is_unnumbered = self
+            .collected
+            .iter()
+            .any(|window| window.first_line.is_none());
         let collected = std::mem::take(&mut self.collected);
         let entries = if self.count_lines && is_unnumbered {
             self.renumbered(&collected, start_line.unwrap_or(0))
         } else {
-            collected.into_iter().flat_map(|window| window.entries).collect()
+            collected
+                .into_iter()
+                .flat_map(|window| window.entries)
+                .collect()
         };
         TranscriptPageRead::Page(TranscriptPage {
             source_token: self.source_token,
@@ -514,7 +547,11 @@ impl PageReader<'_> {
     }
 
     /// Reads the windows again with the numbers of their lines, which a skipped line had hidden.
-    fn renumbered(&mut self, collected: &[CollectedWindow], start_line: i64) -> Vec<TranscriptEntry> {
+    fn renumbered(
+        &mut self,
+        collected: &[CollectedWindow],
+        start_line: i64,
+    ) -> Vec<TranscriptEntry> {
         let mut line = start_line;
         let mut entries = Vec::new();
         for window in collected {

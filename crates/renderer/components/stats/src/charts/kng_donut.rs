@@ -101,14 +101,16 @@ fn RingStage(
         ..Layers::default()
     };
     let tips = Tips::new(move |index| {
-        slices.get(index).map_or_else(TipText::default, |slice| TipText {
-            title: slice.label.clone(),
-            rows: vec![ChartTooltipRow {
-                label: value_label.clone(),
-                value: value_formatter.write(slice.value),
-                color_var: Some(slice.color_var.clone()),
-            }],
-        })
+        slices
+            .get(index)
+            .map_or_else(TipText::default, |slice| TipText {
+                title: slice.label.clone(),
+                rows: vec![ChartTooltipRow {
+                    label: value_label.clone(),
+                    value: value_formatter.write(slice.value),
+                    color_var: Some(slice.color_var.clone()),
+                }],
+            })
     });
     Stage {
         size,
@@ -154,7 +156,8 @@ fn Ring(
         }
     };
     let parts = drawn.into_iter().zip(slices).zip(spots).enumerate();
-    let parts = parts.filter(|(_, ((part, _), _))| part.start != 0.0 || part.end != 0.0 || count == 1);
+    let parts =
+        parts.filter(|(_, ((part, _), _))| part.start != 0.0 || part.end != 0.0 || count == 1);
     let parts = parts.map(|(index, ((part, slice), at))| {
         let is_faded = highlighted_slice_id
             .as_ref()

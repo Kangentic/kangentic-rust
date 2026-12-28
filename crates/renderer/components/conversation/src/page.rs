@@ -13,7 +13,11 @@ extern "C" {
     /// `Element.animate`, which `web-sys` offers only behind a build flag.
     type Animated;
     #[wasm_bindgen(method, catch, js_name = animate)]
-    fn animate(this: &Animated, keyframes: &JsValue, options: &JsValue) -> Result<Animation, JsValue>;
+    fn animate(
+        this: &Animated,
+        keyframes: &JsValue,
+        options: &JsValue,
+    ) -> Result<Animation, JsValue>;
 
     type Animation;
     #[wasm_bindgen(method)]
@@ -36,7 +40,8 @@ extern "C" {
 /// Puts a text in the clipboard: `navigator.clipboard.writeText(text)`. The call writes, not the first poll.
 /// `false` when the browser refused, or with no page.
 pub fn copy_text(text: &str) -> impl Future<Output = bool> + 'static {
-    let written = window().map(|window| JsFuture::from(window.navigator().clipboard().write_text(text)));
+    let written =
+        window().map(|window| JsFuture::from(window.navigator().clipboard().write_text(text)));
     async move {
         match written {
             Some(written) => written.await.is_ok(),
@@ -123,7 +128,11 @@ pub struct PassiveListener {
 }
 
 impl PassiveListener {
-    pub fn new(target: &EventTarget, name: &'static str, call: impl FnMut(web_sys::Event) + 'static) -> Self {
+    pub fn new(
+        target: &EventTarget,
+        name: &'static str,
+        call: impl FnMut(web_sys::Event) + 'static,
+    ) -> Self {
         let handler = Closure::<dyn FnMut(web_sys::Event)>::new(call);
         let options = AddEventListenerOptions::new();
         options.set_passive(true);
@@ -172,7 +181,10 @@ pub fn is_in_button(event: &dioxus::prelude::MouseEvent) -> bool {
 
 /// Whether an animation the code itself runs is left out. With no page there is nothing to animate.
 pub fn motion_reduced() -> bool {
-    let (Some(window), Some(root)) = (window(), document().and_then(|page| page.document_element())) else {
+    let (Some(window), Some(root)) = (
+        window(),
+        document().and_then(|page| page.document_element()),
+    ) else {
         return true;
     };
     motion_reduced::motion_reduced(root.class_list().contains(NO_MOTION_CLASS), || {
@@ -194,7 +206,10 @@ impl GrowingLine {
             ("easing", easing.into()),
             ("fill", "forwards".into()),
         ]);
-        let animation = line.unchecked_ref::<Animated>().animate(&frames, &options).ok()?;
+        let animation = line
+            .unchecked_ref::<Animated>()
+            .animate(&frames, &options)
+            .ok()?;
         animation.pause();
         Some(Self(animation))
     }
@@ -230,7 +245,8 @@ pub fn wait(milliseconds: i32) -> impl Future<Output = ()> + 'static {
     let over = window().map(|window| {
         JsFuture::from(js_sys::Promise::new(&mut |resolve, _| {
             // Fails only for a page that is closing.
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }))
     });
     async move {

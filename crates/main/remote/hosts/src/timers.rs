@@ -48,7 +48,10 @@ impl Timers {
                 work();
             }
         });
-        if let Some((_, replaced)) = armed.by_key.insert(key.to_owned(), (id, task.abort_handle())) {
+        if let Some((_, replaced)) = armed
+            .by_key
+            .insert(key.to_owned(), (id, task.abort_handle()))
+        {
             replaced.abort();
         }
     }

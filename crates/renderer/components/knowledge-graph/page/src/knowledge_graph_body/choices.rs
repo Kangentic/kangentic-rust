@@ -3,14 +3,16 @@
 use std::collections::HashMap;
 
 use kangentic_shared_types::{
-    KnowledgeGraphClustering, KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphProjection,
+    KnowledgeGraphClustering, KnowledgeGraphGranularity, KnowledgeGraphNode,
+    KnowledgeGraphProjection,
 };
 use kangentic_ui_stores::Shared;
 
 use crate::active_clustering::{DEFAULT_GRANULARITY, available_granularities};
 use crate::color_mode_availability::{KnowledgeGraphColorMode, available_color_modes};
 use crate::knowledge_graph_controls::{
-    FacetAvailability, KnowledgeGraphFacets, KnowledgeGraphTimeWindow, NARROWEST_WINDOW_DAYS, OUTCOME_ORDER,
+    FacetAvailability, KnowledgeGraphFacets, KnowledgeGraphTimeWindow, NARROWEST_WINDOW_DAYS,
+    OUTCOME_ORDER,
 };
 
 pub const DAY_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
@@ -50,7 +52,12 @@ impl MapOffers {
 #[must_use]
 pub fn facet_availability(nodes: &[KnowledgeGraphNode], now_ms: f64) -> FacetAvailability {
     let cutoff = now_ms - f64::from(NARROWEST_WINDOW_DAYS) * DAY_MS;
-    let count = |outcome| nodes.iter().filter(|node| node.outcome == Some(outcome)).count();
+    let count = |outcome| {
+        nodes
+            .iter()
+            .filter(|node| node.outcome == Some(outcome))
+            .count()
+    };
     let present_outcomes: Vec<_> = OUTCOME_ORDER
         .into_iter()
         .filter(|outcome| count(*outcome) > 0)
@@ -182,6 +189,11 @@ impl MapChoices {
         };
         self.selected = self.selected.and_then(found);
         self.explore_from = self.explore_from.and_then(found);
-        self.detail_trail = self.detail_trail.iter().copied().filter_map(found).collect();
+        self.detail_trail = self
+            .detail_trail
+            .iter()
+            .copied()
+            .filter_map(found)
+            .collect();
     }
 }

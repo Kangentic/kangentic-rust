@@ -156,7 +156,10 @@ impl WorktreeCopyClient {
         if let Some(worker) = self.start_worker()? {
             match self.run(worker, &request, signal).await? {
                 Some(WorktreeCopyAnswer::Result { result }) => return Ok(result),
-                Some(WorktreeCopyAnswer::Failed { message, over_limit }) => {
+                Some(WorktreeCopyAnswer::Failed {
+                    message,
+                    over_limit,
+                }) => {
                     return Err(if over_limit {
                         WorktreeCopyLimitError::new(message, None).into()
                     } else {
@@ -167,7 +170,9 @@ impl WorktreeCopyClient {
             }
             throw_if_aborted(signal)?;
             self.throw_if_disposed()?;
-            tracing::warn!("[WORKTREE] The copy worker exited with no answer; copying in the main process");
+            tracing::warn!(
+                "[WORKTREE] The copy worker exited with no answer; copying in the main process"
+            );
         }
         let (disk, platform, signal) = (Arc::clone(&self.disk), self.platform, signal.cloned());
         blocking(move || {
@@ -403,7 +408,8 @@ mod tests {
 
         /// Starts a copy, and gives the client time to ask its worker.
         async fn copy(&self, signal: Option<&CancellationToken>) -> Copying {
-            let (client, request, signal) = (Arc::clone(&self.client), self.request(), signal.cloned());
+            let (client, request, signal) =
+                (Arc::clone(&self.client), self.request(), signal.cloned());
             let copying = tokio::spawn(async move { client.copy(request, signal.as_ref()).await });
             settle().await;
             copying
@@ -487,7 +493,10 @@ mod tests {
         settle().await;
         assert!(!second.is_finished());
         setup.worker().exits(0);
-        assert!(matches!(second.await.unwrap(), Err(WorktreeError::Aborted(_))));
+        assert!(matches!(
+            second.await.unwrap(),
+            Err(WorktreeError::Aborted(_))
+        ));
         first_worker.answers(WorktreeCopyAnswer::Result { result: RESULT });
         assert_eq!(first.await.unwrap().unwrap(), RESULT);
     }
@@ -499,12 +508,18 @@ mod tests {
         let copying = setup.copy(Some(&signal)).await;
         signal.cancel();
         let started = tokio::time::Instant::now();
-        assert!(matches!(copying.await.unwrap(), Err(WorktreeError::Aborted(_))));
+        assert!(matches!(
+            copying.await.unwrap(),
+            Err(WorktreeError::Aborted(_))
+        ));
         assert_eq!(started.elapsed().as_secs(), 5);
 
         let copying = setup.copy(None).await;
         let started = tokio::time::Instant::now();
-        assert_eq!(message_of(copying.await.unwrap()), "The worktree copy timed out");
+        assert_eq!(
+            message_of(copying.await.unwrap()),
+            "The worktree copy timed out"
+        );
         assert_eq!(started.elapsed().as_secs(), 125);
         assert_eq!(setup.worker().kills(), 1);
         assert!(!setup.copied_here());
@@ -569,7 +584,10 @@ mod tests {
         let copying = setup.copy(Some(&signal)).await;
         setup.worker().exits(1);
         signal.cancel();
-        assert!(matches!(copying.await.unwrap(), Err(WorktreeError::Aborted(_))));
+        assert!(matches!(
+            copying.await.unwrap(),
+            Err(WorktreeError::Aborted(_))
+        ));
         assert!(!setup.copied_here());
     }
 

@@ -66,7 +66,11 @@ impl Unit {
     /// When it was there for others. They wait for its metadata alone, and the rest can come after they have begun.
     fn there_since(&self) -> Option<SystemTime> {
         let metadata = |output: &&Output| output.path.extension().is_some_and(|end| end == "rmeta");
-        let of_metadata = self.outputs.iter().filter(metadata).map(|output| output.written);
+        let of_metadata = self
+            .outputs
+            .iter()
+            .filter(metadata)
+            .map(|output| output.written);
         of_metadata
             .min()
             .or_else(|| self.outputs.iter().map(|output| output.written).min())
@@ -98,13 +102,16 @@ pub fn useless(checkout: &Path, profiles: &[PathBuf]) -> Vec<Useless> {
     let mut found: Vec<Useless> = by_note
         .into_iter()
         // A folder with a note that nobody could read stays.
-        .filter(|(note, units)| !all.unread.contains(*note) && units.iter().all(|unit| gone.contains(unit)))
+        .filter(|(note, units)| {
+            !all.unread.contains(*note) && units.iter().all(|unit| gone.contains(unit))
+        })
         .map(|(note, units)| {
             let files = units.iter().flat_map(|&unit| &all.units[unit].outputs);
             let mut paths: Vec<PathBuf> = files.map(|output| output.path.clone()).collect();
             paths.extend(build_folder(note));
             // The list of the sources goes after the rest. When one of these stays, the next `clean` still needs it.
-            paths.sort_by_key(|path| (path.extension().is_some_and(|end| end == "d"), path.clone()));
+            paths
+                .sort_by_key(|path| (path.extension().is_some_and(|end| end == "d"), path.clone()));
             paths.dedup();
             Useless {
                 paths,
@@ -119,7 +126,10 @@ pub fn useless(checkout: &Path, profiles: &[PathBuf]) -> Vec<Useless> {
 
 /// Where a build script and what it made lie, beside `.fingerprint`.
 fn build_folder(note: &Path) -> Option<PathBuf> {
-    let folder = note.parent()?.with_file_name("build").join(note.file_name()?);
+    let folder = note
+        .parent()?
+        .with_file_name("build")
+        .join(note.file_name()?);
     folder.is_dir().then_some(folder)
 }
 
@@ -148,7 +158,8 @@ impl Units {
     fn read(&mut self, profile: &Path, checkout: &Path, times: &mut Times) {
         let mut files = outputs(profile);
         for folder in entries(&profile.join(".fingerprint")) {
-            let Some(name) = name_of(&folder).and_then(|name| mark_of(&name).map(str::to_owned)) else {
+            let Some(name) = name_of(&folder).and_then(|name| mark_of(&name).map(str::to_owned))
+            else {
                 continue;
             };
             let outputs = files.remove(&name).unwrap_or_default();
@@ -174,7 +185,10 @@ impl Units {
         gone.extend(self.of_other_packages());
         let mut by_fingerprint: HashMap<&str, Vec<usize>> = HashMap::new();
         for (index, unit) in self.units.iter().enumerate() {
-            by_fingerprint.entry(&unit.fingerprint).or_default().push(index);
+            by_fingerprint
+                .entry(&unit.fingerprint)
+                .or_default()
+                .push(index);
         }
         // Each pass finds what stands on what the last one found.
         loop {
@@ -198,9 +212,13 @@ impl Units {
             }
         }
         let older = kinds.into_values().flat_map(|same| {
-            let newest = same.iter().copied().max_by_key(|&index| self.units[index].built);
+            let newest = same
+                .iter()
+                .copied()
+                .max_by_key(|&index| self.units[index].built);
             same.into_iter().filter(move |&index| {
-                newest.is_some_and(|newest| self.units[index].packages != self.units[newest].packages)
+                newest
+                    .is_some_and(|newest| self.units[index].packages != self.units[newest].packages)
             })
         });
         older.collect()
@@ -235,7 +253,10 @@ fn read_note(
     times: &mut Times,
 ) -> Option<Unit> {
     let name = note.file_stem()?.to_str()?;
-    let fingerprint = fs::read_to_string(folder.join(name)).ok()?.trim().to_owned();
+    let fingerprint = fs::read_to_string(folder.join(name))
+        .ok()?
+        .trim()
+        .to_owned();
     // Cargo empties it before it compiles, and fills it afterwards.
     if fingerprint.len() != 16 {
         return None;
@@ -255,7 +276,8 @@ fn read_note(
         read.rustflags,
         read.features,
     );
-    let mut packages: Vec<(u64, String)> = read.deps.iter().map(|dep| (dep.0, dep.1.clone())).collect();
+    let mut packages: Vec<(u64, String)> =
+        read.deps.iter().map(|dep| (dep.0, dep.1.clone())).collect();
     packages.sort();
     // What it was compiled from was as old as this file, or older.
     let looked = written(&folder.join(format!("dep-{name}")));
@@ -266,9 +288,11 @@ fn read_note(
         looked,
         sources.and_then(|output| fs::read_to_string(&output.path).ok()),
     ) {
-        (Some(looked), Some(list)) => own_sources(&list)
-            .into_iter()
-            .any(|source| times.of(checkout.join(source)).is_none_or(|time| time > looked)),
+        (Some(looked), Some(list)) => own_sources(&list).into_iter().any(|source| {
+            times
+                .of(checkout.join(source))
+                .is_none_or(|time| time > looked)
+        }),
         _ => false,
     };
     Some(Unit {
@@ -298,7 +322,9 @@ fn own_sources(list: &str) -> Vec<String> {
     let sources = list.lines().filter_map(|line| line.strip_suffix(':'));
     sources
         .map(|source| source.replace("\\ ", " "))
-        .filter(|source| !source.is_empty() && !source.starts_with('#') && !Path::new(source).is_absolute())
+        .filter(|source| {
+            !source.is_empty() && !source.starts_with('#') && !Path::new(source).is_absolute()
+        })
         .collect()
 }
 

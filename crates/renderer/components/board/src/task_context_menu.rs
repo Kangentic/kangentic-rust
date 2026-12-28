@@ -6,15 +6,17 @@ use kangentic_shared_types::{Number, Swimlane, Task};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::{self, use_element_ref, use_escape, use_outside_press};
 use kangentic_ui_kit::icon::{
-    ARCHIVE, BAN, CIRCLE_PAUSE, CIRCLE_PLAY, COLUMNS_3_COG, COPY, GIT_COMPARE, INBOX, PENCIL, TRASH_2,
-    WORKFLOW,
+    ARCHIVE, BAN, CIRCLE_PAUSE, CIRCLE_PLAY, COLUMNS_3_COG, COPY, GIT_COMPARE, INBOX, PENCIL,
+    TRASH_2, WORKFLOW,
 };
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Rows, Shared};
-use kangentic_ui_utils_text::session_toggle::{SessionToggleDirection, SessionToggleRow, SessionToggleState};
+use kangentic_ui_utils_text::session_toggle::{
+    SessionToggleDirection, SessionToggleRow, SessionToggleState,
+};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
@@ -134,7 +136,9 @@ pub fn TaskContextMenu(
     });
     let placed = menu.clone();
     use_effect_on(position, move |position| {
-        let element = placed.get().and_then(|menu| menu.dyn_into::<HtmlElement>().ok());
+        let element = placed
+            .get()
+            .and_then(|menu| menu.dyn_into::<HtmlElement>().ok());
         let Some(element) = element else {
             return;
         };
@@ -176,7 +180,10 @@ pub fn TaskContextMenu(
         .collect();
     let display_id = task.display_id;
     let automations_disabled = task.automations_disabled;
-    let has_worktree = task.worktree_path.as_ref().is_some_and(|path| !path.is_empty());
+    let has_worktree = task
+        .worktree_path
+        .as_ref()
+        .is_some_and(|path| !path.is_empty());
     let MenuPlacement {
         left,
         top,

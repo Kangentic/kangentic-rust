@@ -39,7 +39,12 @@ pub(super) struct StoreReader<'a> {
 
 impl StoreReader<'_> {
     /// `conversationsMadeSince(directory, names, sinceMs)`
-    fn made_since(&self, directory: &str, names: &[String], since_ms: f64) -> io::Result<Vec<String>> {
+    fn made_since(
+        &self,
+        directory: &str,
+        names: &[String],
+        since_ms: f64,
+    ) -> io::Result<Vec<String>> {
         static CONVERSATION_FILE: LazyLock<JsRegex> = LazyLock::new(|| {
             JsRegex::new(
                 r"^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.db$",
@@ -62,7 +67,8 @@ impl StoreReader<'_> {
                 reason = "JavaScript keeps a time in the same type"
             )]
             let modified_ms = stat.modified_ns as f64 / 1e6;
-            let made_before = (self.birth_time)(&path).is_some_and(|made| made > 0.0 && made < since_ms);
+            let made_before =
+                (self.birth_time)(&path).is_some_and(|made| made > 0.0 && made < since_ms);
             if modified_ms >= since_ms && !made_before {
                 made.push(id.to_owned());
             }
@@ -122,18 +128,26 @@ impl StoreReader<'_> {
         };
         let folders = self.folders_of_session(question.cwd, place, cli_platform);
         let map = self.files.read_text(&data.last_conversations());
-        let map = map.ok().as_deref().and_then(js::parse_object).unwrap_or_default();
+        let map = map
+            .ok()
+            .as_deref()
+            .and_then(js::parse_object)
+            .unwrap_or_default();
         let mut folder_of = HashMap::new();
         for (folder, id) in js::in_property_order(&map) {
             if let Some(id) = id.as_str() {
                 folder_of.insert(id, normalize_for_compare(folder, cli_platform));
             }
         }
-        let is_here = |id: &String| folders.contains(folder_of.get(id.as_str()).map_or("", String::as_str));
+        let is_here =
+            |id: &String| folders.contains(folder_of.get(id.as_str()).map_or("", String::as_str));
         if unclaimed.iter().any(is_here) {
             return Present;
         }
-        if unclaimed.iter().all(|id| folder_of.contains_key(id.as_str())) {
+        if unclaimed
+            .iter()
+            .all(|id| folder_of.contains_key(id.as_str()))
+        {
             Absent
         } else {
             Unknown

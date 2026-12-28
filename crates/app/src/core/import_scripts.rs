@@ -30,7 +30,9 @@ pub struct UsersBrowser(pub WindowLink);
 impl Browser for UsersBrowser {
     async fn open(&self, url: &str) -> Result<(), BoardError> {
         let opened = self.0.ask::<()>(WindowCall::OpenLink(url.to_owned()));
-        opened.await.map_err(|error| BoardError::Other(error.to_string()))
+        opened
+            .await
+            .map_err(|error| BoardError::Other(error.to_string()))
     }
 }
 
@@ -44,7 +46,8 @@ pub struct ScriptsHere {
 #[async_trait]
 impl LocalScripts for ScriptsHere {
     async fn shell(&self) -> Result<String, BoardError> {
-        let refused = || BoardError::refusal("The core runs no import scripts outside the test container");
+        let refused =
+            || BoardError::refusal("The core runs no import scripts outside the test container");
         let sessions = self.sessions.as_ref().ok_or_else(refused)?;
         let (answer, answered) = tokio::sync::oneshot::channel();
         sessions.0.tell(move |manager| {
@@ -83,7 +86,9 @@ impl LocalScripts for ScriptsHere {
             windows_verbatim_arguments: invocation.windows_verbatim_arguments,
             ..SpawnOptions::default()
         };
-        let run = self.off_main.spawn_off_main(&launch.file, &launch.args, &options);
+        let run = self
+            .off_main
+            .spawn_off_main(&launch.file, &launch.args, &options);
         run.child.handle.end_stdin();
         Box::new(RunningScript(run))
     }
@@ -122,7 +127,9 @@ fn closed(status: &ExitStatus) -> ScriptEvent {
 mod tests {
     use std::sync::Mutex;
 
-    use kangentic_agent_common::process::{Child, ChildHandle, Processes, Signal, SignalError, SignalTarget};
+    use kangentic_agent_common::process::{
+        Child, ChildHandle, Processes, Signal, SignalError, SignalTarget,
+    };
     use tokio::sync::mpsc::unbounded_channel;
 
     use super::*;
@@ -167,7 +174,11 @@ mod tests {
             }
         }
 
-        fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
+        fn signal(
+            &self,
+            _target: SignalTarget,
+            _signal: Option<Signal>,
+        ) -> Result<(), SignalError> {
             Err(SignalError::NoSuchProcess)
         }
     }

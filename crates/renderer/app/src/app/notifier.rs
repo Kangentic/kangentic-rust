@@ -40,7 +40,14 @@ impl Notifier {
     /// Whether the same notice is not too young, and nobody looks at the project.
     async fn may_notify(&self, key: &str, project_id: &str) -> Result<bool, CaughtError> {
         let stores = &self.app.stores;
-        let cooldown_ms = stores.configs.get().config.notifications.cooldown_seconds.get() * 1000.0;
+        let cooldown_ms = stores
+            .configs
+            .get()
+            .config
+            .notifications
+            .cooldown_seconds
+            .get()
+            * 1000.0;
         let last = self.sent.borrow().get(key).copied().unwrap_or_default();
         if ((stores.window.now() - last) as f64) < cooldown_ms {
             return Ok(false);
@@ -51,7 +58,9 @@ impl Notifier {
 
     fn send(&self, notice: Notice) {
         let stores = &self.app.stores;
-        self.sent.borrow_mut().insert(notice.key, stores.window.now());
+        self.sent
+            .borrow_mut()
+            .insert(notice.key, stores.window.now());
         let projects = stores.projects.get();
         let project = projects.project(&notice.project_id);
         let input = NotificationInput {

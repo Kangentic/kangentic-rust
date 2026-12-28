@@ -60,7 +60,11 @@ impl ProjectFolders for WorktreeFolders {
         worktree_path: &'a str,
         tries: &'a RemoveWithRetryOptions,
     ) -> LocalBoxFuture<'a, bool> {
-        Box::pin(async move { self.worktrees.clear_worktree_links(worktree_path, tries).await })
+        Box::pin(async move {
+            self.worktrees
+                .clear_worktree_links(worktree_path, tries)
+                .await
+        })
     }
 
     fn exists(&self, path: &str) -> bool {
@@ -72,17 +76,26 @@ impl ProjectFolders for WorktreeFolders {
         folder: &'a str,
         signal: Option<&'a CancellationToken>,
     ) -> LocalBoxFuture<'a, Result<(), Failure>> {
-        Box::pin(async move { Ok(self.worktrees.remove_folder_within_budget(folder, signal).await?) })
+        Box::pin(async move {
+            Ok(self
+                .worktrees
+                .remove_folder_within_budget(folder, signal)
+                .await?)
+        })
     }
 
     fn holder_tree<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, &'static str> {
-        Box::pin(async move { holder_tree_of(&self.reaper.describe_worktree_holders(folder, None).await) })
+        Box::pin(async move {
+            holder_tree_of(&self.reaper.describe_worktree_holders(folder, None).await)
+        })
     }
 }
 
 impl fmt::Debug for WorktreeFolders {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("WorktreeFolders").finish_non_exhaustive()
+        formatter
+            .debug_struct("WorktreeFolders")
+            .finish_non_exhaustive()
     }
 }
 
@@ -126,7 +139,10 @@ impl ProjectFolderRemover {
         signal: Option<&CancellationToken>,
     ) -> Option<ProjectFolderLeft> {
         let folder = self.platform.join(&[&removal.project_path, ".kangentic"]);
-        let has_link = self.folders.delete_removed_worktrees(&removal.project_path).await;
+        let has_link = self
+            .folders
+            .delete_removed_worktrees(&removal.project_path)
+            .await;
         let mut are_links_cleared = removal.worktree_paths_listed && !has_link;
         let once = RemoveWithRetryOptions::once();
         for worktree_path in &removal.worktree_paths {
@@ -162,7 +178,11 @@ impl ProjectFolderRemover {
                 ("holder_tree", holder_tree),
                 (
                     "reap_left_running",
-                    if removal.reap_left_running { "yes" } else { "no" },
+                    if removal.reap_left_running {
+                        "yes"
+                    } else {
+                        "no"
+                    },
                 ),
             ],
         );

@@ -116,7 +116,10 @@ pub fn cookie_domain_matches(cookie_domain: &str, domains: &[String]) -> bool {
 ///
 /// # Errors
 /// With the reason, when the copy would not be the same cookie.
-pub fn cookie_to_set_details(cookie: &Cookie, now_seconds: i64) -> Result<CookieDetails, &'static str> {
+pub fn cookie_to_set_details(
+    cookie: &Cookie,
+    now_seconds: i64,
+) -> Result<CookieDetails, &'static str> {
     let domain = cookie.domain.as_deref().unwrap_or_default();
     if domain.is_empty() {
         return Err("no-domain");

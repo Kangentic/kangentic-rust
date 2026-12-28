@@ -9,7 +9,9 @@ use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::{BacklogAttachment, Number, TaskAttachment};
 use rusqlite::{Connection, params};
 
-use crate::attachment_files::{AttachmentFiles, attachment_disk_name, from_base64, nothing_there, to_base64};
+use crate::attachment_files::{
+    AttachmentFiles, attachment_disk_name, from_base64, nothing_there, to_base64,
+};
 use crate::error::{Result, refused};
 use crate::paths::{base_name, folder_of, join};
 use crate::sql::{Row, all, at, column_of_all, first, from_row, run};
@@ -225,7 +227,11 @@ impl<T> Store<'_, T> {
             .is_err_and(|error| nothing_there(&error, self.files.windows_paths()))
     }
 
-    fn heal_moved_files(&self, project_path: &str, replace: ReplacePathPrefix<'_>) -> Result<usize> {
+    fn heal_moved_files(
+        &self,
+        project_path: &str,
+        replace: ReplacePathPrefix<'_>,
+    ) -> Result<usize> {
         let Table { name, owner, .. } = self.table;
         let sql = format!("SELECT id, {owner}, file_path FROM {name}");
         let rows: Vec<(String, String, String)> = all(self.connection, &sql, [], |row| {
@@ -248,7 +254,9 @@ impl<T> Store<'_, T> {
         if healed.is_empty() {
             return Ok(0);
         }
-        write_transaction(self.connection, |connection| self.set_paths(connection, &healed))
+        write_transaction(self.connection, |connection| {
+            self.set_paths(connection, &healed)
+        })
     }
 }
 
@@ -259,7 +267,11 @@ pub struct AttachmentRepository<'a> {
 
 impl<'a> AttachmentRepository<'a> {
     #[must_use]
-    pub fn new(connection: &'a Connection, stamps: &'a dyn Stamps, files: &'a dyn AttachmentFiles) -> Self {
+    pub fn new(
+        connection: &'a Connection,
+        stamps: &'a dyn Stamps,
+        files: &'a dyn AttachmentFiles,
+    ) -> Self {
         Self {
             store: Store {
                 connection,
@@ -296,7 +308,12 @@ impl<'a> AttachmentRepository<'a> {
     ///
     /// # Errors
     /// When the file cannot be written, which leaves no row, or `SQLite` fails.
-    pub fn add(&self, project_path: &str, task_id: &str, file: NewAttachment<'_>) -> Result<TaskAttachment> {
+    pub fn add(
+        &self,
+        project_path: &str,
+        task_id: &str,
+        file: NewAttachment<'_>,
+    ) -> Result<TaskAttachment> {
         let written = self.store.add(project_path, task_id, file)?;
         Ok(TaskAttachment {
             id: written.id,
@@ -336,9 +353,10 @@ impl<'a> AttachmentRepository<'a> {
     /// When there is no such attachment, its file is gone or cannot be read, or `SQLite` fails.
     pub fn get_data_url(&self, id: &str) -> Result<String> {
         match self.get_by_id(id)? {
-            Some(found) => self
-                .store
-                .data_url(&found.file_path, &found.filename, &found.media_type),
+            Some(found) => {
+                self.store
+                    .data_url(&found.file_path, &found.filename, &found.media_type)
+            }
             None => self.store.not_found(id),
         }
     }
@@ -354,7 +372,8 @@ impl<'a> AttachmentRepository<'a> {
         new_prefix: &str,
         replace: ReplacePathPrefix<'_>,
     ) -> Result<usize> {
-        self.store.rewrite_path_prefix(old_prefix, new_prefix, replace)
+        self.store
+            .rewrite_path_prefix(old_prefix, new_prefix, replace)
     }
 
     /// Points each row outside `project_path` at the same file in its task's folder there, when that file is
@@ -362,7 +381,11 @@ impl<'a> AttachmentRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn heal_moved_files(&self, project_path: &str, replace: ReplacePathPrefix<'_>) -> Result<usize> {
+    pub fn heal_moved_files(
+        &self,
+        project_path: &str,
+        replace: ReplacePathPrefix<'_>,
+    ) -> Result<usize> {
         self.store.heal_moved_files(project_path, replace)
     }
 }
@@ -374,7 +397,11 @@ pub struct BacklogAttachmentRepository<'a> {
 
 impl<'a> BacklogAttachmentRepository<'a> {
     #[must_use]
-    pub fn new(connection: &'a Connection, stamps: &'a dyn Stamps, files: &'a dyn AttachmentFiles) -> Self {
+    pub fn new(
+        connection: &'a Connection,
+        stamps: &'a dyn Stamps,
+        files: &'a dyn AttachmentFiles,
+    ) -> Self {
         Self {
             store: Store {
                 connection,
@@ -459,9 +486,10 @@ impl<'a> BacklogAttachmentRepository<'a> {
     /// When there is no such attachment, its file is gone or cannot be read, or `SQLite` fails.
     pub fn get_data_url(&self, id: &str) -> Result<String> {
         match self.get_by_id(id)? {
-            Some(found) => self
-                .store
-                .data_url(&found.file_path, &found.filename, &found.media_type),
+            Some(found) => {
+                self.store
+                    .data_url(&found.file_path, &found.filename, &found.media_type)
+            }
             None => self.store.not_found(id),
         }
     }
@@ -477,7 +505,8 @@ impl<'a> BacklogAttachmentRepository<'a> {
         new_prefix: &str,
         replace: ReplacePathPrefix<'_>,
     ) -> Result<usize> {
-        self.store.rewrite_path_prefix(old_prefix, new_prefix, replace)
+        self.store
+            .rewrite_path_prefix(old_prefix, new_prefix, replace)
     }
 
     /// Points each row outside `project_path` at the same file in its item's folder there, when that file is
@@ -485,7 +514,11 @@ impl<'a> BacklogAttachmentRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn heal_moved_files(&self, project_path: &str, replace: ReplacePathPrefix<'_>) -> Result<usize> {
+    pub fn heal_moved_files(
+        &self,
+        project_path: &str,
+        replace: ReplacePathPrefix<'_>,
+    ) -> Result<usize> {
         self.store.heal_moved_files(project_path, replace)
     }
 
@@ -493,7 +526,11 @@ impl<'a> BacklogAttachmentRepository<'a> {
         let sql = "UPDATE backlog_tasks SET attachment_count = (
                      SELECT COUNT(*) FROM backlog_attachments WHERE backlog_task_id = ?
                    ) WHERE id = ?";
-        run(self.store.connection, sql, [backlog_task_id, backlog_task_id])?;
+        run(
+            self.store.connection,
+            sql,
+            [backlog_task_id, backlog_task_id],
+        )?;
         Ok(())
     }
 }

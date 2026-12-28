@@ -8,8 +8,8 @@ use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_types::{
-    BacklogDemoteInput, BacklogPromoteInput, BacklogTask, BacklogTaskCreateInput, BacklogTaskUpdateInput,
-    ImportSource, Number, Task,
+    BacklogDemoteInput, BacklogPromoteInput, BacklogTask, BacklogTaskCreateInput,
+    BacklogTaskUpdateInput, ImportSource, Number, Task,
 };
 
 use crate::handle::{handle, state};
@@ -33,7 +33,11 @@ pub trait BacklogWindow: Window {
     /// `backlog.promote`
     fn promote_backlog_tasks(&self, input: &BacklogPromoteInput) -> Answer<Vec<Task>>;
     /// `backlog.demote`
-    fn demote_task(&self, input: &BacklogDemoteInput, project_id: Option<&str>) -> Answer<BacklogTask>;
+    fn demote_task(
+        &self,
+        input: &BacklogDemoteInput,
+        project_id: Option<&str>,
+    ) -> Answer<BacklogTask>;
     /// `backlog.renameLabel`
     fn rename_label(&self, old_name: &str, new_name: &str) -> Answer<Number>;
     /// `backlog.deleteLabel`
@@ -116,8 +120,11 @@ impl BacklogState {
     /// The tasks in the order of `ids`. One that is not named leaves the list, and a name nothing has is
     /// skipped, with its place left empty.
     fn put_in_order(&mut self, ids: &[String], moved_id: Option<&str>, now: &str) {
-        let known: IndexMap<&str, &Shared<BacklogTask>> =
-            self.items.iter().map(|item| (item.id.as_str(), item)).collect();
+        let known: IndexMap<&str, &Shared<BacklogTask>> = self
+            .items
+            .iter()
+            .map(|item| (item.id.as_str(), item))
+            .collect();
         let reordered = ids.iter().enumerate().filter_map(|(place, id)| {
             known.get(id.as_str()).map(|item| {
                 item.with(|item| {
@@ -163,7 +170,10 @@ impl Backlog {
         self.then_append(self.window().create_backlog_task(input))
     }
 
-    fn then_append(&self, made: Answer<BacklogTask>) -> Running<Result<Shared<BacklogTask>, CaughtError>> {
+    fn then_append(
+        &self,
+        made: Answer<BacklogTask>,
+    ) -> Running<Result<Shared<BacklogTask>, CaughtError>> {
         let this = self.clone();
         self.start(async move {
             let item = Shared::new(made.await?);

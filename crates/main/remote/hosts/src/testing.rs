@@ -12,8 +12,8 @@ use indexmap::IndexMap;
 use kangentic_analytics::analytics::handled_report::RanForBucket;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
-    HostCommandRequest, HostCommandResult, HostFileWrite, HostWriteResult, JsonPatchRequest, JsonPatchResult,
-    PathPresence, ReadFileResult, RemoveFilesResult,
+    HostCommandRequest, HostCommandResult, HostFileWrite, HostWriteResult, JsonPatchRequest,
+    JsonPatchResult, PathPresence, ReadFileResult, RemoveFilesResult,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -27,9 +27,9 @@ use crate::lock;
 use crate::report::{ReportSource, Reporter};
 
 pub fn sum(bytes: &[u8]) -> u64 {
-    bytes
-        .iter()
-        .fold(0, |total, byte| (total * 31 + u64::from(*byte)) % 1_000_000_007)
+    bytes.iter().fold(0, |total, byte| {
+        (total * 31 + u64::from(*byte)) % 1_000_000_007
+    })
 }
 
 pub fn describe_error(error: &HostError) -> Value {
@@ -252,7 +252,9 @@ pub fn byte_at(index: u64) -> u8 {
 
 fn is_transfer_id(arg: &str) -> bool {
     let is_plain = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
-    arg.len() >= 10 && arg.bytes().all(is_plain) && arg.bytes().any(|byte| byte.is_ascii_lowercase())
+    arg.len() >= 10
+        && arg.bytes().all(is_plain)
+        && arg.bytes().any(|byte| byte.is_ascii_lowercase())
 }
 
 const SUMMED_SCRIPTS: [&str; 3] = ["kangentic-transfer", "kangentic-git", "kangentic-worktree"];
@@ -327,7 +329,8 @@ impl FakeHost {
             let bytes: Vec<u8> = (0..count).map(byte_at).collect();
             let before = reply.stdout.as_deref().unwrap_or("KG:code:0\n");
             let bytes = STANDARD.encode(bytes);
-            let stdout = format!("{before}KG:size:{size}\nKG:id:git-12-1700000000\nKG:out:{bytes}\n");
+            let stdout =
+                format!("{before}KG:size:{size}\nKG:id:git-12-1700000000\nKG:out:{bytes}\n");
             return reply.result(stdout);
         }
         let stdout = match reply.holds {
@@ -338,7 +341,10 @@ impl FakeHost {
                     .min(reply.at_most.unwrap_or(length))
                     .min(size.saturating_sub(offset));
                 let bytes: Vec<u8> = (offset..offset + count).map(byte_at).collect();
-                format!("welcome\nKG:size:{size}\nKG:out:{}\n", STANDARD.encode(bytes))
+                format!(
+                    "welcome\nKG:size:{size}\nKG:out:{}\n",
+                    STANDARD.encode(bytes)
+                )
             }
         };
         reply.result(stdout)

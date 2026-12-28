@@ -27,7 +27,8 @@ fn warp(computer: &Computer) -> WarpAdapter {
 
 /// The model as the original answers it, which has the id as its label too.
 fn model(command: &str) -> Value {
-    configured_model_from_command(command).map_or(Value::Null, |id| json!({ "id": id, "displayName": id }))
+    configured_model_from_command(command)
+        .map_or(Value::Null, |id| json!({ "id": id, "displayName": id }))
 }
 
 fn launch(launch: Option<VersionLaunch>) -> Value {
@@ -55,7 +56,9 @@ fn reads_what_oz_prints() {
         case.assert_returns(&parse_warp_version(&case.argument::<String>(0)));
     });
     each_case("warp-setup-failure", |case| {
-        case.assert_returns(&identify_warp_user_setup_failure(&case.argument::<String>(0)));
+        case.assert_returns(&identify_warp_user_setup_failure(
+            &case.argument::<String>(0),
+        ));
     });
     each_case("warp-model-of-command", |case| {
         case.assert_returns(&model(&case.argument::<String>(0)));
@@ -66,7 +69,11 @@ fn reads_what_oz_prints() {
 fn reads_the_script_that_starts_oz() {
     each_case("warp-shim", |case| {
         let (text, folder): (String, String) = (case.argument(0), case.argument(1));
-        case.assert_returns(&launch(parse_warp_cli_shim(&text, &folder, &case.argument(2))));
+        case.assert_returns(&launch(parse_warp_cli_shim(
+            &text,
+            &folder,
+            &case.argument(2),
+        )));
     });
     each_case("warp-version-launch", |case| {
         let machine = Computer::with(FakeDisk::of(case), Platform::Windows).machine;
@@ -124,7 +131,9 @@ fn does_not_start_without_its_server_file() {
     assert_eq!(command, "/usr/bin/oz agent run -C /work --name task-1");
     assert_eq!(
         warnings.all(),
-        ["[warp] MCP server enabled but no session directory to write mcp.json into - skipping MCP wiring"]
+        [
+            "[warp] MCP server enabled but no session directory to write mcp.json into - skipping MCP wiring"
+        ]
     );
 }
 
@@ -142,5 +151,8 @@ async fn asks_the_program_behind_the_script_for_its_version() {
         .detect(Some(r"C:\Warp\oz.cmd"), DetectOptions::default())
         .await;
     assert_eq!(info.version.as_deref(), Some("v0.2026"));
-    assert_eq!(outside.runs.lines(), [r#"C:\Warp\warp.exe ["dump-debug-info"]"#]);
+    assert_eq!(
+        outside.runs.lines(),
+        [r#"C:\Warp\warp.exe ["dump-debug-info"]"#]
+    );
 }

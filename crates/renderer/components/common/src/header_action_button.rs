@@ -50,8 +50,7 @@ pub enum HeaderActionSize {
     Small,
 }
 
-const REST: &str =
-    "bg-surface-hover/50 text-fg-muted hover:text-fg-secondary hover:bg-surface-hover border-transparent";
+const REST: &str = "bg-surface-hover/50 text-fg-muted hover:text-fg-secondary hover:bg-surface-hover border-transparent";
 const ACTIVE: &str = "bg-accent/15 text-accent-fg border-accent/30";
 const DISABLED: &str = "bg-surface-hover/20 text-fg-faint/50 border-transparent cursor-not-allowed";
 

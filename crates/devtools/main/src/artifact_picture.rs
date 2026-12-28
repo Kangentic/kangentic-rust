@@ -10,7 +10,9 @@ use kangentic_artifacts::pictures::{
     ArtifactPictures, DrawnPicture, PictureFor, PicturePngs, PicturePurpose,
 };
 use kangentic_db_repositories::TaskRepository;
-use kangentic_shared_content::artifacts::local_artifacts::{is_artifact_task_id, is_local_artifact_id};
+use kangentic_shared_content::artifacts::local_artifacts::{
+    is_artifact_task_id, is_local_artifact_id,
+};
 use kangentic_shared_types::{LocalArtifact, Number, Project, ViewerVersionRef};
 use serde::Serialize;
 use serde_json::Value;
@@ -95,9 +97,9 @@ impl ArtifactBoards for SavedArtifactBoards {
         };
         let url = self.actions.served_viewer_url(&scope, &artifact.id);
         let version = ViewerVersionRef::Number(version);
-        let drawn = self
-            .pictures
-            .picture(artifact, url, &version, board, PictureFor::Copy, None, None);
+        let drawn =
+            self.pictures
+                .picture(artifact, url, &version, board, PictureFor::Copy, None, None);
         let Some(DrawnPicture { image, .. }) = drawn.await.map_err(Unexpected::from)? else {
             return Ok(None);
         };
@@ -141,7 +143,8 @@ impl Asked {
         let text = |key: &str| body.get(key).and_then(Value::as_str);
         let task_id = text("taskId").filter(|id| is_artifact_task_id(id));
         let artifact_id = text("artifactId").filter(|id| is_local_artifact_id(id));
-        let (Some(project_id), Some(task_id), Some(artifact_id)) = (text("projectId"), task_id, artifact_id)
+        let (Some(project_id), Some(task_id), Some(artifact_id)) =
+            (text("projectId"), task_id, artifact_id)
         else {
             let detail = "Provide \"projectId\", \"taskId\" and \"artifactId\".";
             return Err(Reply::error(400, "missing-field", detail));
@@ -194,7 +197,12 @@ pub async fn respond_artifact_picture(
 
     let (version, board) = (asked.version, asked.board);
     let artifact = boards.artifact(&task, &asked.artifact_id).await?;
-    let listed = artifact.filter(|artifact| artifact.versions.iter().any(|entry| entry.number == version));
+    let listed = artifact.filter(|artifact| {
+        artifact
+            .versions
+            .iter()
+            .any(|entry| entry.number == version)
+    });
     let Some(artifact) = listed else {
         let (task_id, artifact_id) = (&asked.task_id, &asked.artifact_id);
         let detail = format!("Task {task_id} has no v{version} of artifact {artifact_id}.");

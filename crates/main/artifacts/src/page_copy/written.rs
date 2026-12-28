@@ -17,7 +17,9 @@ use sha2::{Digest, Sha256};
 use url::Url;
 
 use super::SerializedPage;
-use super::files::{FetchedPage, MAX_IMAGES, PageFile, fetch_page_files, style_file, under_conditions};
+use super::files::{
+    FetchedPage, MAX_IMAGES, PageFile, fetch_page_files, style_file, under_conditions,
+};
 use crate::design_kit::PageKit;
 use crate::kit_folders::{KIT_ASSETS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_STYLES_FILE};
 use crate::live_page::PageFiles;
@@ -42,7 +44,10 @@ fn left_out_text(host: &str) -> String {
 
 /// `writtenStyles(fetched, addressOf)`: each style with the new address of its files. `address_of` is given the
 /// place of the style. A file that was not taken becomes an empty one.
-fn written_styles(fetched: &FetchedPage, address_of: impl Fn(&str, usize) -> Option<String>) -> Vec<String> {
+fn written_styles(
+    fetched: &FetchedPage,
+    address_of: impl Fn(&str, usize) -> Option<String>,
+) -> Vec<String> {
     // The copy runs nothing, so no element of its own is ever defined. The script marks them.
     static DEFINED: LazyLock<Regex> = LazyLock::new(|| pattern(r":defined(?-u:\b)"));
     let written = fetched.styles.iter().enumerate().map(|(place, style)| {
@@ -51,7 +56,9 @@ fn written_styles(fetched: &FetchedPage, address_of: impl Fn(&str, usize) -> Opt
             .iter()
             .map(|piece| match piece {
                 CssPiece::Text { text } => CssPiece::Text {
-                    text: DEFINED.replace_all(text, ":not(.kng-undefined)").into_owned(),
+                    text: DEFINED
+                        .replace_all(text, ":not(.kng-undefined)")
+                        .into_owned(),
                 },
                 CssPiece::Url { address } => match style_file(address, &style.base) {
                     None => piece.clone(),
@@ -214,11 +221,15 @@ fn asset_name(address: &str, file: &PageFile) -> String {
     static EXTENSION: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\.[a-z0-9]+$", "i"));
     let name = bytes_to_hex(&Sha256::digest(&file.bytes)[..8]);
     let media_type = file.media_type.to_ascii_lowercase();
-    let by_type = EXTENSION_BY_TYPE.iter().find(|(known, _)| *known == media_type);
+    let by_type = EXTENSION_BY_TYPE
+        .iter()
+        .find(|(known, _)| *known == media_type);
     let by_address = || {
         let url = Url::parse(address).ok()?;
         let extension = EXTENSION.group(url.path(), 0)?.to_lowercase();
-        EXTENSION_BY_TYPE.iter().find(|(_, known)| *known == extension)
+        EXTENSION_BY_TYPE
+            .iter()
+            .find(|(_, known)| *known == extension)
     };
     let extension = by_type.or_else(by_address);
     name + extension.map_or(".bin", |(_, extension)| extension)
@@ -235,7 +246,9 @@ pub fn one_rule_per_line(css: &str) -> String {
             *text = RULE_END.replace_all_with(text, |_| "}\n".to_owned());
         }
     }
-    EMPTY_LINES.replace_all(&css_text(&pieces), "\n").into_owned()
+    EMPTY_LINES
+        .replace_all(&css_text(&pieces), "\n")
+        .into_owned()
 }
 
 /// `kitFromPage(session, page)`: the page as a design kit, with its files beside it.
@@ -256,8 +269,9 @@ pub async fn kit_from_page(files: &dyn PageFiles, page: &SerializedPage) -> Page
             format!("{KIT_FOLDER_FROM_BOARD}/{KIT_ASSETS_FOLDER}/{name}")
         })
     };
-    let link =
-        |_: &str| format!(r#"<link rel="stylesheet" href="{KIT_FOLDER_FROM_BOARD}/{KIT_STYLES_FILE}">"#);
+    let link = |_: &str| {
+        format!(r#"<link rel="stylesheet" href="{KIT_FOLDER_FROM_BOARD}/{KIT_STYLES_FILE}">"#)
+    };
     let filler = TokenFiller::new(page, &fetched, address_of, link);
     let sheets = fetched
         .styles

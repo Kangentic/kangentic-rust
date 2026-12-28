@@ -34,7 +34,10 @@ pub type TasksByTicket = Rc<BTreeMap<String, KnowledgeGraphRelatedTask>>;
 
 /// The parts of an answer to draw.
 #[must_use]
-pub fn answer_nodes(text: &str, tasks_by_ticket: &BTreeMap<String, KnowledgeGraphRelatedTask>) -> Vec<Node> {
+pub fn answer_nodes(
+    text: &str,
+    tasks_by_ticket: &BTreeMap<String, KnowledgeGraphRelatedTask>,
+) -> Vec<Node> {
     // The projects in front of this answer's tickets: `mobile#88` has `mobile`.
     let prefixes: BTreeSet<String> = tasks_by_ticket
         .keys()
@@ -135,9 +138,11 @@ impl Answer {
 
     fn draw_element(&self, element: &MarkdownElement, depth: usize) -> Element {
         // React wants no text between the parts of a table.
-        let is_table = matches!(element.tag_name.as_str(), "table" | "tbody" | "thead" | "tr");
-        let is_drawn =
-            |node: &&Node| !matches!(node, Node::Text { value } if is_table && value.trim().is_empty());
+        let is_table = matches!(
+            element.tag_name.as_str(),
+            "table" | "tbody" | "thead" | "tr"
+        );
+        let is_drawn = |node: &&Node| !matches!(node, Node::Text { value } if is_table && value.trim().is_empty());
         let children = self.draw_all(element.children.iter().filter(is_drawn), depth + 1);
         match element.tag_name.as_str() {
             // An answer never loads a picture. Its address is asked for as soon as the answer shows, so what somebody
@@ -179,7 +184,11 @@ impl Answer {
         // Its own project's have none, as everywhere else in the app.
         let project_name = prefix
             .filter(|_| task.project_id != self.home_project_id)
-            .map(|prefix| task.project_name.clone().unwrap_or_else(|| prefix.to_owned()));
+            .map(|prefix| {
+                task.project_name
+                    .clone()
+                    .unwrap_or_else(|| prefix.to_owned())
+            });
         rsx! {
             TicketMark {
                 task: task.clone(),

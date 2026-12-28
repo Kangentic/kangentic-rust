@@ -11,12 +11,13 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::{SessionOwner as _, is_live_session_status};
 use kangentic_shared_types::{
-    ACTIVITY_TAB, ActivityReason, ActivityState, AssistantMessageTrailEntry, ConversationTabRequest, Number,
-    OrUnknown, QueueSnapshot, Session, SessionEvent, SessionStatus, SessionUsage, SuspendedBy,
+    ACTIVITY_TAB, ActivityReason, ActivityState, AssistantMessageTrailEntry,
+    ConversationTabRequest, Number, OrUnknown, QueueSnapshot, Session, SessionEvent, SessionStatus,
+    SessionUsage, SuspendedBy,
 };
 use kangentic_ui_stores_board::sessions::{
-    PendingTuiAnchor, TaskRequest, has_session_state, plan_transient_recovery, remove_sessions, set_sessions,
-    upsert_session,
+    PendingTuiAnchor, TaskRequest, has_session_state, plan_transient_recovery, remove_sessions,
+    set_sessions, upsert_session,
 };
 use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_utils_text::rate_limit_window::{RateLimitSnapshot, merge_rate_limit_snapshot};
@@ -44,7 +45,10 @@ pub trait SessionReplicaWindow: Window {
     /// `sessions.getActivityReasons`
     fn session_activity_reasons(&self) -> Answer<IndexMap<String, ActivityReason>>;
     /// `sessions.getEventsCache`
-    fn session_events(&self, project_id: Option<&str>) -> Answer<IndexMap<String, Vec<SessionEvent>>>;
+    fn session_events(
+        &self,
+        project_id: Option<&str>,
+    ) -> Answer<IndexMap<String, Vec<SessionEvent>>>;
     /// `sessions.getFirstOutput`
     fn session_first_output(&self) -> Answer<IndexMap<String, bool>>;
     /// `tasks.getSpawnProgress`
@@ -105,7 +109,10 @@ handle! {
 
 /// What the main process keeps, with a newer value the window was told since. A session it does not keep
 /// any more is not in the result.
-fn reconcile<T: Clone>(cached: IndexMap<String, T>, current: &IndexMap<String, T>) -> IndexMap<String, T> {
+fn reconcile<T: Clone>(
+    cached: IndexMap<String, T>,
+    current: &IndexMap<String, T>,
+) -> IndexMap<String, T> {
     let keep_newer = |(id, cached)| {
         let value = current.get(&id).cloned().unwrap_or(cached);
         (id, value)
@@ -292,8 +299,10 @@ impl SessionReplica {
                     this.fetch("getMessageTrails", window.session_message_trails()),
                 ),
             );
-            let ((sessions, usage, activity, reasons), (events, first_output, spawn_progress, trails)) =
-                fetches.await;
+            let (
+                (sessions, usage, activity, reasons),
+                (events, first_output, spawn_progress, trails),
+            ) = fetches.await;
             let Some(sessions) = sessions.filter(|_| this.0.memory.is(call)) else {
                 return false;
             };
@@ -379,7 +388,8 @@ impl SessionReplica {
         });
 
         let state = self.get();
-        if let Some(recovered) = plan_transient_recovery(&state.sessions, &state.transient_sessions) {
+        if let Some(recovered) = plan_transient_recovery(&state.sessions, &state.transient_sessions)
+        {
             self.set(|state| state.transient_sessions = Shared::new(recovered));
         }
     }
@@ -399,8 +409,11 @@ impl SessionReplica {
                     captured_at: now.into(),
                     source_session_id: session_id.clone(),
                 };
-                let merged =
-                    merge_rate_limit_snapshot(latest.as_deref(), &incoming, incoming.captured_at.get());
+                let merged = merge_rate_limit_snapshot(
+                    latest.as_deref(),
+                    &incoming,
+                    incoming.captured_at.get(),
+                );
                 latest = merged.map(Shared::new).or(latest);
             }
         }
@@ -411,7 +424,10 @@ impl SessionReplica {
         let this = self.clone();
         self.start(async move {
             let project = this.window().current_project_id();
-            let session = this.window().spawn_session(&input, project.as_deref()).await?;
+            let session = this
+                .window()
+                .spawn_session(&input, project.as_deref())
+                .await?;
             let session = Shared::new(session);
             this.set(|state| {
                 put_last(state, &session, |other| {
@@ -434,10 +450,16 @@ impl SessionReplica {
         })
     }
 
-    pub fn reset_session(&self, task_id: &str, project_id: Option<&str>) -> Running<Result<(), CaughtError>> {
+    pub fn reset_session(
+        &self,
+        task_id: &str,
+        project_id: Option<&str>,
+    ) -> Running<Result<(), CaughtError>> {
         let (this, task_id, project) = (self.clone(), task_id.to_owned(), self.project(project_id));
         self.start(async move {
-            this.window().reset_session(&task_id, project.as_deref()).await?;
+            this.window()
+                .reset_session(&task_id, project.as_deref())
+                .await?;
             this.set(|state| {
                 let stays = |session: &&Shared<Session>| session.task_id != task_id;
                 let sessions = state.sessions.iter().filter(stays).cloned().collect();
@@ -468,12 +490,16 @@ impl SessionReplica {
                     },
                 );
             });
-            let suspended = this.window().suspend_session(&task_id, project.as_deref()).await;
+            let suspended = this
+                .window()
+                .suspend_session(&task_id, project.as_deref())
+                .await;
             if suspended.is_err()
                 && let Err(error) = this.reconcile_session(&task_id, project.as_deref()).await
             {
                 let operation = "reconcile_after_refused_suspend";
-                this.window().report_failure("session_sync", operation, &error);
+                this.window()
+                    .report_failure("session_sync", operation, &error);
             }
             suspended
         })
@@ -489,9 +515,11 @@ impl SessionReplica {
         let (this, task_id, project) = (self.clone(), task_id.to_owned(), self.project(project_id));
         let resume_prompt = resume_prompt.map(str::to_owned);
         self.start(async move {
-            let resumed =
-                this.window()
-                    .resume_session(&task_id, resume_prompt.as_deref(), project.as_deref());
+            let resumed = this.window().resume_session(
+                &task_id,
+                resume_prompt.as_deref(),
+                project.as_deref(),
+            );
             let Some(session) = resumed.await?.map(Shared::new) else {
                 return Ok(None);
             };
@@ -504,7 +532,9 @@ impl SessionReplica {
     /// app left. Nobody hears of a failure, as in the original.
     pub fn resume_on_open(&self, task_id: &str, project_id: Option<&str>) {
         let project = self.project(project_id);
-        let resumed = self.window().resume_session_on_open(task_id, project.as_deref());
+        let resumed = self
+            .window()
+            .resume_session_on_open(task_id, project.as_deref());
         drop(self.start(resumed));
     }
 
@@ -586,7 +616,10 @@ impl SessionReplica {
     pub fn take_artifacts_view_request(&self, task_id: &str) {
         self.set(|state| {
             let request = &mut state.artifacts_view_request;
-            if request.as_ref().is_some_and(|request| request.task_id == task_id) {
+            if request
+                .as_ref()
+                .is_some_and(|request| request.task_id == task_id)
+            {
                 *request = None;
             }
         });
@@ -671,7 +704,12 @@ impl SessionReplica {
     }
 
     /// `reason` is `None` where the main process gave none, and then the one before stays.
-    pub fn update_activity(&self, session_id: &str, activity: ActivityState, reason: Option<ActivityReason>) {
+    pub fn update_activity(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+        reason: Option<ActivityReason>,
+    ) {
         if reason.is_some() {
             let (reasons, now) = (&self.others().reasons, self.window().now());
             reasons.note_reason_start(session_id, reason.as_ref(), now);

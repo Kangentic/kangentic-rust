@@ -44,8 +44,8 @@ fn ms(duration: Duration) -> f64 {
 
 /// Whether the reading is young enough, and none of its windows started again since.
 fn reading_is_current(account: &AgentAccount, now_ms: Number, max_age: Duration) -> bool {
-    let read_at =
-        filled(account.last_usage_at.as_deref()).and_then(|time| parse_date(time, &TimeZone::system()));
+    let read_at = filled(account.last_usage_at.as_deref())
+        .and_then(|time| parse_date(time, &TimeZone::system()));
     let now_ms = now_ms.get();
     #[expect(
         clippy::cast_precision_loss,
@@ -272,7 +272,11 @@ impl Inner {
         self.announce_read_settled();
     }
 
-    async fn read_usage_if_old(&self, account_id: &str, is_forced: bool) -> Result<(), AccountError> {
+    async fn read_usage_if_old(
+        &self,
+        account_id: &str,
+        is_forced: bool,
+    ) -> Result<(), AccountError> {
         let accounts = self.host.list_accounts()?;
         let Some(account) = accounts.iter().find(|account| account.id == account_id) else {
             return Ok(());
@@ -306,8 +310,8 @@ impl Inner {
                 continue;
             }
             if !has_key_file && !is_requested {
-                let is_known =
-                    scope == UsageRefreshScope::Scheduled && account.status == AgentAccountStatus::Ok;
+                let is_known = scope == UsageRefreshScope::Scheduled
+                    && account.status == AgentAccountStatus::Ok;
                 let read = if is_known { Read::Home } else { Read::Identity };
                 drop(self.read(&account.id, read));
             }
@@ -493,8 +497,9 @@ impl AccountUsageRefresher {
             let was_just_asked = {
                 let mut state = self.0.state();
                 let asked_at = state.ranking_read_at.get(&account.id);
-                let was_just_asked = asked_at
-                    .is_some_and(|asked_at| now_ms.get() - asked_at.get() < ms(READ_BEFORE_RANKING_RETRY));
+                let was_just_asked = asked_at.is_some_and(|asked_at| {
+                    now_ms.get() - asked_at.get() < ms(READ_BEFORE_RANKING_RETRY)
+                });
                 if !was_just_asked {
                     state.ranking_read_at.insert(account.id.clone(), now_ms);
                 }
@@ -515,7 +520,10 @@ impl AccountUsageRefresher {
         };
         let deadline = Instant::now() + timeout;
         Box::pin(async move {
-            if tokio::time::timeout_at(deadline, join_all(reads)).await.is_err() {
+            if tokio::time::timeout_at(deadline, join_all(reads))
+                .await
+                .is_err()
+            {
                 let timeout = timeout.as_millis();
                 tracing::warn!(
                     "[ACCOUNTS] Usage reads before ranking ran past {timeout} ms; ranking on the stored readings"

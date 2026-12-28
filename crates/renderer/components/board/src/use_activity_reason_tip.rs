@@ -29,7 +29,10 @@ pub fn use_activity_reason_tip(
 ) -> ActivityReasonTip {
     let others = &use_board_page().others;
     let stopped = is_stopped_reason(reason);
-    let now = others.use_now(WAIT_ELAPSED_TICK_MS, is_idle && reason.is_some() && !stopped);
+    let now = others.use_now(
+        WAIT_ELAPSED_TICK_MS,
+        is_idle && reason.is_some() && !stopped,
+    );
     let reason_text = reason.map_or_else(String::new, |reason| {
         let mut time = others.local_time();
         time.now = now;
@@ -48,7 +51,9 @@ pub fn use_activity_reason_tip(
         t!("Idle", context: "Agent status")
     };
     ActivityReasonTip {
-        icon: reason.filter(|_| !tip_text.is_empty()).map(activity_reason_icon),
+        icon: reason
+            .filter(|_| !tip_text.is_empty())
+            .map(activity_reason_icon),
         tip_text,
         accessible_name,
     }

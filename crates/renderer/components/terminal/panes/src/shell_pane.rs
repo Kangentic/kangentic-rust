@@ -7,7 +7,9 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{PopOutDescriptor, PopOutTaskParams};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::outside::use_outside;
-use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
+use kangentic_ui_hooks::use_deferred_terminal_init::{
+    TerminalInitCallbacks, use_deferred_terminal_init,
+};
 use kangentic_ui_kit::icon::{CHEVRONS_LEFT_RIGHT, CHEVRONS_RIGHT_LEFT, FOLDER};
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
@@ -23,7 +25,12 @@ use crate::terminal_look::{use_may_focus_on_arrival, use_pane_element, use_termi
 use crate::terminal_tab::session_of;
 use crate::terminals_page::use_terminals_page;
 
-fn header_button(label: String, icon: IconData, test_id: &'static str, onclick: EventHandler<()>) -> Element {
+fn header_button(
+    label: String,
+    icon: IconData,
+    test_id: &'static str,
+    onclick: EventHandler<()>,
+) -> Element {
     rsx! {
         Tooltip {
             label: label.clone(),
@@ -123,7 +130,10 @@ fn ShellTerminal(session_id: String) -> Element {
     });
     let may_focus = use_may_focus_on_arrival(&session_id);
     let pane = use_pane_element();
-    let UsedTerminal { terminal, made_with } = others.use_terminal(TerminalOptions {
+    let UsedTerminal {
+        terminal,
+        made_with,
+    } = others.use_terminal(TerminalOptions {
         session_id: session_id.clone(),
         font_family: look.font_family,
         font_size: look.font_size,

@@ -91,7 +91,8 @@ impl CursorHookRunner<'_> {
             } => {
                 let publish = wsl_hook_event_command(paths, place, kind, &directives, platform);
                 // Cursor refuses a tool when a hook fails, so this one never does.
-                let gated = format!("if [ -n \"${CURSOR_HOOK_EVENTS_ENV}\" ]; then {publish} || true; fi");
+                let gated =
+                    format!("if [ -n \"${CURSOR_HOOK_EVENTS_ENV}\" ]; then {publish} || true; fi");
                 Ok(match reply {
                     Some(reply) => {
                         let reply = js::stringify(reply).replace('\'', r"'\''");
@@ -139,7 +140,10 @@ fn build_cursor_hook_commands(
         (
             "subagentStart",
             EventType::SubagentStart,
-            vec![extract_subagent_id(&["subagent_id"])?, subagent_type.clone()],
+            vec![
+                extract_subagent_id(&["subagent_id"])?,
+                subagent_type.clone(),
+            ],
         ),
         ("subagentStop", EventType::SubagentStop, vec![subagent_type]),
         ("preCompact", EventType::Compact, Vec::new()),
@@ -198,7 +202,9 @@ fn commands_for(
 /// The hooks of a file by event. `None` when one of them is no list.
 fn read_hooks(files: &dyn Files, path: &str) -> ProjectFile {
     match project_file::read(files, path, HOOKS) {
-        ProjectFile::Usable { part, .. } if !part.values().all(Value::is_array) => ProjectFile::Unusable,
+        ProjectFile::Usable { part, .. } if !part.values().all(Value::is_array) => {
+            ProjectFile::Unusable
+        }
         file => file,
     }
 }
@@ -262,7 +268,8 @@ pub fn write_cursor_project_hooks(
         return true;
     }
     let is_new = config.is_none();
-    let mut config = config.unwrap_or_else(|| Record::from_iter([("version".to_owned(), json!(1))]));
+    let mut config =
+        config.unwrap_or_else(|| Record::from_iter([("version".to_owned(), json!(1))]));
     project_file::put_back(&mut config, HOOKS, merged);
     let written = disk.create_directories(&platform.dirname(&path));
     if let Err(error) = written.and_then(|()| project_file::write(disk, &path, config)) {
@@ -276,7 +283,12 @@ pub fn write_cursor_project_hooks(
 }
 
 /// `removeCursorProjectHooks(directory)`: takes the app's hooks out, and the file when only its version is left.
-pub fn remove_cursor_project_hooks(files: &dyn Files, platform: Platform, hook: &AgentHook, directory: &str) {
+pub fn remove_cursor_project_hooks(
+    files: &dyn Files,
+    platform: Platform,
+    hook: &AgentHook,
+    directory: &str,
+) {
     let path = path_of(directory, FILE, platform);
     let ProjectFile::Usable {
         mut config,

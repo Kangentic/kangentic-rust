@@ -7,19 +7,21 @@ use jiff::Timestamp;
 use kangentic_port_fixtures::Case;
 use kangentic_protocol::crypto::primitives::Ed25519KeyPair;
 use kangentic_protocol::crypto::push::{
-    PUSH_CLEAR_DATA_KEY, PUSH_ENVELOPE_DATA_KEY, PUSH_ENVELOPE_MAX_AGE_MS, PUSH_ENVELOPE_MAX_FUTURE_SKEW_MS,
-    PushCategory, PushError, PushSessionKind, open_push_clear, open_push_envelope,
-    parse_push_clear_plaintext, parse_push_envelope_plaintext, seal_push_clear, seal_push_envelope,
-    sealed_push_blob_length,
+    PUSH_CLEAR_DATA_KEY, PUSH_ENVELOPE_DATA_KEY, PUSH_ENVELOPE_MAX_AGE_MS,
+    PUSH_ENVELOPE_MAX_FUTURE_SKEW_MS, PushCategory, PushError, PushSessionKind, open_push_clear,
+    open_push_envelope, parse_push_clear_plaintext, parse_push_envelope_plaintext, seal_push_clear,
+    seal_push_envelope, sealed_push_blob_length,
 };
 use kangentic_protocol::events::event::parse_bridge_event;
 use kangentic_protocol::pairing::qr::{
     PAIRING_URI_SCHEME, PairingQrPayload, decode_pairing_qr_payload, encode_pairing_qr_payload,
 };
-use kangentic_protocol::roster::entry::{DeviceRoster, RosterDevice, RosterDeviceEntry, roster_capabilities};
+use kangentic_protocol::roster::entry::{
+    DeviceRoster, RosterDevice, RosterDeviceEntry, roster_capabilities,
+};
 use kangentic_protocol::wire::framing::{
-    COMPRESSION_THRESHOLD, DecodeError, MAX_DECODED_LENGTH, MAX_FRAME_LENGTH, decode_message, encode_message,
-    encode_message_failure,
+    COMPRESSION_THRESHOLD, DecodeError, MAX_DECODED_LENGTH, MAX_FRAME_LENGTH, decode_message,
+    encode_message, encode_message_failure,
 };
 use kangentic_protocol::wire::messages::{BridgeMessage, CapabilityErrorCode, ReceivedEvent};
 use serde::Deserialize;
@@ -78,8 +80,8 @@ fn pairing_qr_codes() {
         }));
     }
     for case in cases("decode-pairing-qr") {
-        case.assert_result(
-            &decode_pairing_qr_payload(&case.argument::<String>(0)).map(|payload| {
+        case.assert_result(&decode_pairing_qr_payload(&case.argument::<String>(0)).map(
+            |payload| {
                 json!({
                     "desktopStaticPublicKey": hex(payload.desktop_static_public_key),
                     "pairingToken": hex(payload.pairing_token),
@@ -87,8 +89,8 @@ fn pairing_qr_codes() {
                     "expiresAt": payload.expires_at,
                     "protocolVersion": payload.protocol_version,
                 })
-            }),
-        );
+            },
+        ));
     }
 }
 
@@ -378,7 +380,9 @@ fn message_sizes() {
         }
         let frame = encode_message(&message).unwrap();
         let read = to_send(decode_message(&frame).unwrap());
-        case.assert_returns(&json!({ "failure": null, "packed": frame[0] == 1, "same": read == message }));
+        case.assert_returns(
+            &json!({ "failure": null, "packed": frame[0] == 1, "same": read == message }),
+        );
     }
 }
 

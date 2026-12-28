@@ -10,8 +10,8 @@ use kangentic_shared_types::{
 use kangentic_ui_conversation::conversation::entry::EntryParts;
 use kangentic_ui_conversation::conversation::use_conversation_paging::Transcript;
 use kangentic_ui_conversation::conversation::use_conversation_state::{
-    Conversation, ConversationState, ConversationStateOptions, response_after_delta, route_signature,
-    transcript_signature,
+    Conversation, ConversationState, ConversationStateOptions, response_after_delta,
+    route_signature, transcript_signature,
 };
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
@@ -101,7 +101,9 @@ impl Host {
 
 fn shared<T>(values: HashMap<String, T>) -> HashMap<String, Shared<T>> {
     let values = values.into_iter();
-    values.map(|(name, value)| (name, Shared::new(value))).collect()
+    values
+        .map(|(name, value)| (name, Shared::new(value)))
+        .collect()
 }
 
 #[test]
@@ -206,7 +208,11 @@ fn live_reads(took: u32, total: u32) -> Vec<u32> {
             steps.push(vec![json!("answer"), json!("transcripts.get"), same]);
         }
         let lines = play(&window, &steps, |_, _| {});
-        if lines.concat().iter().any(|line| line[1] == "transcripts.get") {
+        if lines
+            .concat()
+            .iter()
+            .any(|line| line[1] == "transcripts.get")
+        {
             reads.push(now);
             answers_at = Some(now + took);
         }

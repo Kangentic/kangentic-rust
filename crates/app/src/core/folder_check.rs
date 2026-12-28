@@ -42,7 +42,10 @@ impl Asking {
     }
 
     fn add(&self, name: &'static str) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(name);
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(name);
     }
 }
 
@@ -288,7 +291,10 @@ mod tests {
         let next = message(Folders::default());
         next.part(|| check(&paths, &folder)).unwrap_err();
         next.part(|| check(&paths, &folder)).unwrap_err();
-        assert!(next.0.accepted.borrow().is_empty(), "a refusal is not remembered");
+        assert!(
+            next.0.accepted.borrow().is_empty(),
+            "a refusal is not remembered"
+        );
         check(&paths, &folder).unwrap_err();
 
         assert_eq!(seen::take(), ["a test"]);

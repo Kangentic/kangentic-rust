@@ -6,7 +6,8 @@ use crate::utils::POWERSHELL_CURLY_DOUBLE_QUOTES;
 #[must_use]
 pub fn strip_shell_metacharacters(value: &str) -> String {
     let is_kept = |character: &char| {
-        !"`$%\\!\"&|;<>(){}[]\r\n".contains(*character) && !POWERSHELL_CURLY_DOUBLE_QUOTES.contains(character)
+        !"`$%\\!\"&|;<>(){}[]\r\n".contains(*character)
+            && !POWERSHELL_CURLY_DOUBLE_QUOTES.contains(character)
     };
     value.chars().filter(is_kept).collect()
 }

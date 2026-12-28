@@ -20,7 +20,11 @@ pub fn owed_messages_of(stored: Option<&str>, swimlane_id: &str) -> Vec<OwedMess
         return Vec::new();
     }
     let messages = parsed.get("messages").and_then(Value::as_array);
-    messages.into_iter().flatten().filter_map(owed_message).collect()
+    messages
+        .into_iter()
+        .flatten()
+        .filter_map(owed_message)
+        .collect()
 }
 
 fn owed_message(value: &Value) -> Option<OwedMessage> {

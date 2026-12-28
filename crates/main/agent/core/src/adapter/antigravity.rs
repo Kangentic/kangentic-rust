@@ -11,12 +11,15 @@ use kangentic_agent_antigravity::spawn::{
 };
 use kangentic_agent_common::agent::answer_session::AnswerSession;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLiveTelemetryUnsupported, AgentStartupScreen,
-    StartupScreenFacts, SubmissionContext, SubmissionContextType, TranscriptToolCounts,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLiveTelemetryUnsupported,
+    AgentStartupScreen, StartupScreenFacts, SubmissionContext, SubmissionContextType,
+    TranscriptToolCounts,
 };
 
 use super::convert::{session_event_listener, usage_listener};
@@ -24,9 +27,9 @@ use super::errors::Failure;
 use super::facts::keys;
 use super::run::{blocking, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, AnswerSessionInput, Asked, ConfiguredModel, Conversation,
-    Feature, ParsedTranscript, PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
-    SubmissionVerifier, Variables,
+    AgentAdapter, AgentFacts, AnswerRequest, AnswerSessionInput, Asked, ConfiguredModel,
+    Conversation, Feature, ParsedTranscript, PromptDelivery, RunTranscript, SettingsChangeSpec,
+    SpawnCommandOptions, SubmissionVerifier, Variables,
 };
 
 pub struct AntigravityAgent {
@@ -139,9 +142,17 @@ impl AgentAdapter for AntigravityAgent {
         Some(AntigravityAdapter::live_telemetry_unsupported())
     }
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn ensure_trust(&self, working_directory: &str, place: Option<&CliPlace>) -> Asked<()> {
@@ -221,7 +232,10 @@ impl AgentAdapter for AntigravityAgent {
         let adapter = self.adapter.clone();
         waits(async move {
             adapter
-                .locate_session_history_file(&conversation.agent_session_id, conversation.place.as_ref())
+                .locate_session_history_file(
+                    &conversation.agent_session_id,
+                    conversation.place.as_ref(),
+                )
                 .await
         })
     }
@@ -229,7 +243,10 @@ impl AgentAdapter for AntigravityAgent {
     fn parse_transcript(&self, conversation: Conversation) -> Option<Asked<ParsedTranscript>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
-            transcript!(adapter.parse_transcript(&conversation.agent_session_id, conversation.place.as_ref()))
+            transcript!(
+                adapter
+                    .parse_transcript(&conversation.agent_session_id, conversation.place.as_ref())
+            )
         }))
     }
 
@@ -312,7 +329,11 @@ impl AgentAdapter for AntigravityAgent {
         }))
     }
 
-    fn on_worktree_removed(&self, worktree_path: &str, place: Option<&CliPlace>) -> Option<Asked<()>> {
+    fn on_worktree_removed(
+        &self,
+        worktree_path: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<Asked<()>> {
         let adapter = self.adapter.clone();
         let (path, place) = (worktree_path.to_owned(), place.cloned());
         Some(blocking(move || {

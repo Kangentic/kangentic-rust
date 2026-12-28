@@ -44,7 +44,8 @@ fn help_line_of<'help>(help_text: &'help str, flag: &str) -> Option<&'help str> 
 /// `parseEffortLevels(helpText)`
 #[must_use]
 pub fn parse_effort_levels(help_text: &str) -> Option<Vec<String>> {
-    static LISTED: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\(([a-z]+(?:\|[a-z]+)+)\)", ""));
+    static LISTED: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"\(([a-z]+(?:\|[a-z]+)+)\)", ""));
     let line = help_line_of(help_text, "--effort")?;
     let levels = LISTED.group(line, 1).map_or_else(
         || DOCUMENTED_EFFORT_LEVELS.to_vec(),
@@ -56,7 +57,8 @@ pub fn parse_effort_levels(help_text: &str) -> Option<Vec<String>> {
 /// `parseHelpFeatures(helpText)`
 #[must_use]
 pub fn parse_help_features(help_text: &str) -> HelpFeatures {
-    static LISTED: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\(([a-z-]+(?:,\s*[a-z-]+)+)\)", ""));
+    static LISTED: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"\(([a-z-]+(?:,\s*[a-z-]+)+)\)", ""));
     static COMMA: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r",\s*", ""));
     let modes = help_line_of(help_text, "--mode").and_then(|line| LISTED.group(line, 1));
     HelpFeatures {
@@ -113,8 +115,12 @@ fn help_text_of(run: Result<ExecOutput, CliRunError>) -> Result<String, CliRunEr
 
 /// Whether a failed `agy login --status` says that nobody is signed in.
 fn says_signed_out(error: &CliRunError) -> bool {
-    static SIGNED_OUT: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(r"^Error: not signed in; run '[^']+ login' to sign in\r?$", "m"));
+    static SIGNED_OUT: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            r"^Error: not signed in; run '[^']+ login' to sign in\r?$",
+            "m",
+        )
+    });
     let CliRunError::Exec(ExecError::Failed(failure)) = error else {
         return false;
     };
@@ -172,7 +178,10 @@ impl AntigravityCapabilities {
         }
         let read = {
             let mut known = self.0.known();
-            if let Some((_, capabilities)) = known.capabilities.as_ref().filter(|(path, _)| path == cli_path)
+            if let Some((_, capabilities)) = known
+                .capabilities
+                .as_ref()
+                .filter(|(path, _)| path == cli_path)
             {
                 return capabilities.clone();
             }
@@ -209,7 +218,10 @@ impl AntigravityCapabilities {
             self.help_features(path)
                 .is_some_and(|features| features.login_command)
         };
-        let Some(cli_path) = cli_path.filter(|_| cli_target.is_none()).filter(has_command) else {
+        let Some(cli_path) = cli_path
+            .filter(|_| cli_target.is_none())
+            .filter(has_command)
+        else {
             return SessionIdLoginEvidence::Unknown;
         };
         let run = self
@@ -237,7 +249,12 @@ impl Reader {
             effort_levels: Some(Vec::new()),
             ..AgentCapabilities::default()
         };
-        let Ok(target) = self.cli.targets.resolve_cli_target(Some(cli_path), true).await else {
+        let Ok(target) = self
+            .cli
+            .targets
+            .resolve_cli_target(Some(cli_path), true)
+            .await
+        else {
             return capabilities;
         };
         let help = self
@@ -250,7 +267,9 @@ impl Reader {
             capabilities.supports_model_override = Some(supports_model_override);
             capabilities.effort_levels = Some(parse_effort_levels(&help_text).unwrap_or_default());
             let features = parse_help_features(&help_text);
-            self.known().help_features.insert(cli_path.to_owned(), features);
+            self.known()
+                .help_features
+                .insert(cli_path.to_owned(), features);
         }
         if supports_model_override {
             let listed = self
@@ -260,7 +279,8 @@ impl Reader {
             if let Ok(output) = listed {
                 let (models, display_names) = parse_models_output(&output.stdout);
                 capabilities.models = Some(models).filter(|models| !models.is_empty());
-                capabilities.model_display_names = Some(display_names).filter(|names| !names.is_empty());
+                capabilities.model_display_names =
+                    Some(display_names).filter(|names| !names.is_empty());
             }
         }
         self.known().capabilities = Some((cli_path.to_owned(), capabilities.clone()));

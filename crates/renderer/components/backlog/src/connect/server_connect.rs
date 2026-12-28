@@ -8,9 +8,9 @@ use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BitbucketConnectErrorCode, BitbucketConnectResult, BitbucketConnectTokenInput, BitbucketDeployment,
-    BitbucketDetectServerResult, BitbucketDetectServerResultFailedCode, GitLabConnectErrorCode,
-    GitLabConnectResult, GitLabConnectTokenInput, GitLabDetectServerResult,
+    BitbucketConnectErrorCode, BitbucketConnectResult, BitbucketConnectTokenInput,
+    BitbucketDeployment, BitbucketDetectServerResult, BitbucketDetectServerResultFailedCode,
+    GitLabConnectErrorCode, GitLabConnectResult, GitLabConnectTokenInput, GitLabDetectServerResult,
     GitLabDetectServerResultFailedCode,
 };
 use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogSaveAction};
@@ -28,8 +28,8 @@ use crate::connect::connect_parts::{
 use crate::import_providers::ProviderSetupDialogProps;
 use crate::messages::{
     CancelBitbucketSignIn, CancelGitLabSignIn, ConnectBitbucketToken, ConnectGitLabToken,
-    DetectBitbucketServer, DetectGitLabServer, ReopenBitbucketSignIn, ReopenGitLabSignIn, SignInToBitbucket,
-    SignInToGitLab,
+    DetectBitbucketServer, DetectGitLabServer, ReopenBitbucketSignIn, ReopenGitLabSignIn,
+    SignInToBitbucket, SignInToGitLab,
 };
 
 /// An address as somebody would say it: no `https://`, no slash at the end.
@@ -145,8 +145,12 @@ impl ServerKind {
                     detail,
                     ..ServerFailure::new(
                         match code {
-                            GitLabDetectServerResultFailedCode::NotGitlab => FailureCode::OtherServer,
-                            GitLabDetectServerResultFailedCode::Unreachable => FailureCode::Unreachable,
+                            GitLabDetectServerResultFailedCode::NotGitlab => {
+                                FailureCode::OtherServer
+                            }
+                            GitLabDetectServerResultFailedCode::Unreachable => {
+                                FailureCode::Unreachable
+                            }
                             GitLabDetectServerResultFailedCode::Invalid => FailureCode::Invalid,
                         },
                         site,
@@ -170,8 +174,12 @@ impl ServerKind {
                     detail,
                     ..ServerFailure::new(
                         match code {
-                            BitbucketDetectServerResultFailedCode::NotBitbucket => FailureCode::OtherServer,
-                            BitbucketDetectServerResultFailedCode::Unreachable => FailureCode::Unreachable,
+                            BitbucketDetectServerResultFailedCode::NotBitbucket => {
+                                FailureCode::OtherServer
+                            }
+                            BitbucketDetectServerResultFailedCode::Unreachable => {
+                                FailureCode::Unreachable
+                            }
                             BitbucketDetectServerResultFailedCode::Invalid => FailureCode::Invalid,
                         },
                         site,
@@ -181,7 +189,13 @@ impl ServerKind {
         })
     }
 
-    async fn connect(self, core: &Core, site: String, token: String, email: Option<String>) -> Answered<()> {
+    async fn connect(
+        self,
+        core: &Core,
+        site: String,
+        token: String,
+        email: Option<String>,
+    ) -> Answered<()> {
         let token = token.into();
         Ok(match self {
             Self::GitLab => {
@@ -288,7 +302,8 @@ pub fn use_server_connect(kind: ServerKind, props: &ProviderSetupDialogProps) ->
     let connect = ServerConnect {
         kind,
         server: use_signal(|| {
-            let server = readable_server(&filled(prefill.and_then(|prefill| prefill.site.as_ref())));
+            let server =
+                readable_server(&filled(prefill.and_then(|prefill| prefill.site.as_ref())));
             if server.is_empty() {
                 kind.hosted().to_owned()
             } else {
@@ -397,7 +412,9 @@ impl ServerConnect {
 
     fn can_connect(&self) -> bool {
         let is_filled = |text: &Signal<String>| !js::trim(&text.read()).is_empty();
-        is_filled(&self.server) && is_filled(&self.token) && (!self.needs_email() || is_filled(&self.email))
+        is_filled(&self.server)
+            && is_filled(&self.token)
+            && (!self.needs_email() || is_filled(&self.email))
     }
 
     /// Somebody typed. What went wrong before is no longer shown.
@@ -426,7 +443,10 @@ impl ServerConnect {
         let email = self.needs_email().then(|| self.email.peek().clone());
         let shown_server = self.shown_server();
         drop(go_on(async move {
-            let answer = connect.kind.connect(&connect.core, site, token, email).await;
+            let answer = connect
+                .kind
+                .connect(&connect.core, site, token, email)
+                .await;
             if let Err(error) = &answer {
                 connect.report("connect-token", error);
             }
@@ -474,7 +494,9 @@ impl ServerConnect {
         let (core, outside, area) = (&self.core, &self.outside, self.kind.area());
         let operation = "cancel-sign-in";
         match self.kind {
-            ServerKind::GitLab => ask_or_report(core, outside, CancelGitLabSignIn {}, area, operation),
+            ServerKind::GitLab => {
+                ask_or_report(core, outside, CancelGitLabSignIn {}, area, operation)
+            }
             ServerKind::Bitbucket => {
                 ask_or_report(core, outside, CancelBitbucketSignIn {}, area, operation);
             }
@@ -485,7 +507,9 @@ impl ServerConnect {
         let (core, outside, area) = (&self.core, &self.outside, self.kind.area());
         let operation = "reopen-sign-in";
         match self.kind {
-            ServerKind::GitLab => ask_or_report(core, outside, ReopenGitLabSignIn {}, area, operation),
+            ServerKind::GitLab => {
+                ask_or_report(core, outside, ReopenGitLabSignIn {}, area, operation)
+            }
             ServerKind::Bitbucket => {
                 ask_or_report(core, outside, ReopenBitbucketSignIn {}, area, operation);
             }
@@ -565,7 +589,9 @@ impl ServerConnect {
                 "{failedServer} is not a Bitbucket server.",
                 failedServer = server
             )),
-            FailureCode::Invalid if self.needs_email() && js::trim(&self.email.read()).is_empty() => {
+            FailureCode::Invalid
+                if self.needs_email() && js::trim(&self.email.read()).is_empty() =>
+            {
                 Some(t!("Enter your Atlassian account email."))
             }
             FailureCode::Invalid => Some(t!("Check the server address.")),
@@ -639,7 +665,10 @@ pub fn ServerConnectDialog(
         }
         Phase::Choices => {
             let (sign_in_test_id, token_test_id) = match kind {
-                ServerKind::GitLab => ("gitlab-connect-choice-sign-in", "gitlab-connect-choice-token"),
+                ServerKind::GitLab => (
+                    "gitlab-connect-choice-sign-in",
+                    "gitlab-connect-choice-token",
+                ),
                 ServerKind::Bitbucket => (
                     "bitbucket-connect-choice-sign-in",
                     "bitbucket-connect-choice-token",

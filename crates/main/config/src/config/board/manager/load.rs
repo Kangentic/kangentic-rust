@@ -14,8 +14,8 @@ use super::{BoardFile, BoardPromptLists, ParsedFile, Turn};
 use crate::config::Values;
 use crate::config::board::file::{BoardFileError, config_matches, hash_text};
 use crate::config::board::format::{
-    file_format_version_for, is_newer_file_format, migrate_board_column_fields, newer_format_reason,
-    parse_config_json, read_serve_config,
+    file_format_version_for, is_newer_file_format, migrate_board_column_fields,
+    newer_format_reason, parse_config_json, read_serve_config,
 };
 use crate::config::board::host::HostTeamProblem;
 use crate::config::board::json::{is_same, is_truthy, objects, text};
@@ -61,7 +61,11 @@ impl ReadProblem {
     }
 
     fn refusal(&self, file: BoardFile) -> BoardFileError {
-        BoardFileError::unreadable(file.name(), &self.reason(Text::english), self.is_newer_format())
+        BoardFileError::unreadable(
+            file.name(),
+            &self.reason(Text::english),
+            self.is_newer_format(),
+        )
     }
 }
 
@@ -134,7 +138,11 @@ impl Turn<'_> {
     }
 
     /// The object in a file as it stands, or None when there is no file, or nothing in it.
-    fn read_object(&mut self, project: &Path, file: BoardFile) -> Result<Option<Arc<Values>>, ReadProblem> {
+    fn read_object(
+        &mut self,
+        project: &Path,
+        file: BoardFile,
+    ) -> Result<Option<Arc<Values>>, ReadProblem> {
         match self.raw(project, file)? {
             Some(raw) if !is_blank(&raw) => {
                 let parsed = self.parse(project, file, raw)?;
@@ -173,7 +181,9 @@ impl Turn<'_> {
     pub(super) fn read_problem(&mut self, project: &Path, file: BoardFile) -> Option<ReadProblem> {
         match self.read_object(project, file) {
             Err(problem) => Some(problem),
-            Ok(Some(config)) if file == BoardFile::Team && is_newer_file_format(config.get("version")) => {
+            Ok(Some(config))
+                if file == BoardFile::Team && is_newer_file_format(config.get("version")) =>
+            {
                 Some(ReadProblem::NewerFormat(newer_format_reason(
                     config.get("version"),
                 )))
@@ -212,7 +222,11 @@ impl Turn<'_> {
 
     pub(super) fn exists(&mut self, project: &Path) -> bool {
         if let Some(file) = self.host_file(project) {
-            return file.is_too_large || file.content.text().is_some_and(|content| !is_blank(content));
+            return file.is_too_large
+                || file
+                    .content
+                    .text()
+                    .is_some_and(|content| !is_blank(content));
         }
         let path = self.path_of(project, BoardFile::Team);
         path.is_ok_and(|path| self.is_there(&path))
@@ -223,7 +237,10 @@ impl Turn<'_> {
         if file == BoardFile::Team
             && let Some(host_file) = self.host_file(project)
         {
-            let content = host_file.content.text().filter(|content| !content.is_empty());
+            let content = host_file
+                .content
+                .text()
+                .filter(|content| !content.is_empty());
             return content.map(hash_text);
         }
         self.local_text(project, file).map(|raw| hash_text(&raw))
@@ -330,18 +347,24 @@ impl Turn<'_> {
     }
 
     pub(super) fn stop_script(&mut self, project: &Path) -> Option<String> {
-        let config = self.effective(project).or_else(|| self.load_local(project))?;
+        let config = self
+            .effective(project)
+            .or_else(|| self.load_local(project))?;
         let script = trim(text(config.get("stopScript"))?);
         (!script.is_empty()).then(|| script.to_owned())
     }
 
     pub(super) fn serve(&mut self, project: &Path) -> Option<BoardServeConfig> {
-        let config = self.effective(project).or_else(|| self.load_local(project))?;
+        let config = self
+            .effective(project)
+            .or_else(|| self.load_local(project))?;
         read_serve_config(config.get("serve"))
     }
 
     pub(super) fn board_profiles(&mut self, project: Option<&Path>) -> Vec<Values> {
-        let project = project.map(Path::to_path_buf).or_else(|| self.active_project());
+        let project = project
+            .map(Path::to_path_buf)
+            .or_else(|| self.active_project());
         let config = project.and_then(|project| self.effective(&project));
         list_of(config.as_deref(), "profiles")
     }

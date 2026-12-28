@@ -13,9 +13,9 @@ use kangentic_boards_shared::outside::{Http, HttpRequest};
 use kangentic_i18n::t;
 use kangentic_shared_domain::mobile_bridge::{relay_health_url, validate_relay_url};
 use kangentic_shared_types::{
-    Is, MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobilePairingConfirmedPayload,
-    MobilePairingEndedPayload, MobilePairingSasPayload, MobileStartPairingResult, Number, OrUnknown,
-    RemoteServerStatus,
+    Is, MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice,
+    MobilePairingConfirmedPayload, MobilePairingEndedPayload, MobilePairingSasPayload,
+    MobileStartPairingResult, Number, OrUnknown, RemoteServerStatus,
 };
 use serde_json::Value;
 use tokio::time::{Instant, timeout_at};
@@ -88,7 +88,11 @@ pub struct RelayAnswer {
 pub trait Relays {
     /// `fetch` with `GET`. The whole answer has to be there after `timeout`. The error's text is the message
     /// that `fetch` fails with.
-    fn get(&self, url: &str, timeout: Duration) -> LocalBoxFuture<'static, Result<RelayAnswer, Failure>>;
+    fn get(
+        &self,
+        url: &str,
+        timeout: Duration,
+    ) -> LocalBoxFuture<'static, Result<RelayAnswer, Failure>>;
 }
 
 /// Relays on the real network.
@@ -96,7 +100,11 @@ pub trait Relays {
 pub struct WebRelays(pub Arc<dyn Http>);
 
 impl Relays for WebRelays {
-    fn get(&self, url: &str, timeout: Duration) -> LocalBoxFuture<'static, Result<RelayAnswer, Failure>> {
+    fn get(
+        &self,
+        url: &str,
+        timeout: Duration,
+    ) -> LocalBoxFuture<'static, Result<RelayAnswer, Failure>> {
         let http = self.0.clone();
         let request = HttpRequest::get(url);
         Box::pin(async move {

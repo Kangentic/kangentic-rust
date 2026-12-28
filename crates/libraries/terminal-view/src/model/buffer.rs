@@ -70,7 +70,9 @@ impl Buffer {
     /// Where a row of the screen is in `lines`. The second screen can end up with rows past its last
     /// line, when it was made smaller while a program was not using it. xterm's ring starts over there.
     fn index_of(&self, row: i32) -> Option<usize> {
-        usize::try_from(self.base + row).ok()?.checked_rem(self.max_len)
+        usize::try_from(self.base + row)
+            .ok()?
+            .checked_rem(self.max_len)
     }
 
     /// The most lines there can be, the history included.
@@ -92,7 +94,8 @@ impl Buffer {
         if !self.has_slot(index) {
             return None;
         }
-        self.lines.get(index.rem_euclid(signed(self.max_len)) as usize)
+        self.lines
+            .get(index.rem_euclid(signed(self.max_len)) as usize)
     }
 
     /// Whether xterm's ring has a slot for the index. Where it has one and there is no line, xterm still
@@ -246,7 +249,9 @@ impl Buffer {
         self.columns = columns;
         self.rows = rows;
         if !self.lines.is_empty() {
-            self.y = self.y.min((signed(self.lines.len()) - self.base - 1).max(0));
+            self.y = self
+                .y
+                .min((signed(self.lines.len()) - self.base - 1).max(0));
         }
     }
 
@@ -295,7 +300,8 @@ impl Buffer {
                 .take_while(|line| line.is_wrapped)
                 .count();
             if count > 1 && !self.holds_cursor(start, count) {
-                let empty = reflow::widen_group(&mut lines[start..start + count], self.columns, columns);
+                let empty =
+                    reflow::widen_group(&mut lines[start..start + count], self.columns, columns);
                 removed[start + count - empty..start + count].fill(true);
             }
             start += count;
@@ -500,7 +506,8 @@ impl Buffer {
         let stop = usize::try_from(x)
             .ok()
             .and_then(|x| self.tabs.range(..x).next_back());
-        stop.map_or(0, |stop| signed(*stop)).min(signed(self.columns) - 1)
+        stop.map_or(0, |stop| signed(*stop))
+            .min(signed(self.columns) - 1)
     }
 
     #[must_use]

@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_shared_domain::browser::{
-    BrowserOwnerKind, browser_owner_kind, browser_partition_for_owner, parse_command_terminal_browser_owner,
+    BrowserOwnerKind, browser_owner_kind, browser_partition_for_owner,
+    parse_command_terminal_browser_owner,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::BrowserPaneVisibility;
@@ -169,7 +170,8 @@ pub struct AwaitedPane {
 
 pub type PaneRegisteredHandler = Arc<dyn Fn(&BrowserPaneEntry) + Send + Sync>;
 /// The last value says whether somebody asked for this close.
-pub type PaneClosedHandler = Arc<dyn Fn(&BrowserPaneEntry, PaneUnregisterReason, bool) + Send + Sync>;
+pub type PaneClosedHandler =
+    Arc<dyn Fn(&BrowserPaneEntry, PaneUnregisterReason, bool) + Send + Sync>;
 type MembershipListener = Arc<dyn Fn() + Send + Sync>;
 
 #[derive(Default)]
@@ -216,7 +218,9 @@ pub struct PaneRegistry {
 }
 
 fn short_id(value: Option<&str>) -> &str {
-    value.filter(|value| !value.is_empty()).map_or("none", short)
+    value
+        .filter(|value| !value.is_empty())
+        .map_or("none", short)
 }
 
 pub(crate) fn short(value: &str) -> &str {
@@ -282,7 +286,10 @@ impl PaneRegistry {
     pub fn register(&self, input: RegisterSurface) -> BrowserPaneEntry {
         let now = self.guests.now();
         let mut state = lock(&self.state);
-        let existing = state.panes.iter_mut().find(|entry| entry.guest == input.guest);
+        let existing = state
+            .panes
+            .iter_mut()
+            .find(|entry| entry.guest == input.guest);
         if let Some(existing) = existing {
             existing.owner_session_id = input.owner_session_id;
             existing.task_id = input.task_id;
@@ -356,7 +363,11 @@ impl PaneRegistry {
         let retired_at = self.guests.now();
         let (entry, is_deliberate) = {
             let mut state = lock(&self.state);
-            let Some(place) = state.panes.iter().position(|entry| entry.session_id == handle) else {
+            let Some(place) = state
+                .panes
+                .iter()
+                .position(|entry| entry.session_id == handle)
+            else {
                 return;
             };
             let entry = state.panes.remove(place);
@@ -461,9 +472,9 @@ impl PaneRegistry {
 
     /// The owner moved on, so its next call no longer hears that its page closed for being idle.
     pub fn forget_idle_close(&self, owner: &str) {
-        lock(&self.state)
-            .retired
-            .retain(|surface| surface.task_id != owner || surface.reason != PaneUnregisterReason::IdleClosed);
+        lock(&self.state).retired.retain(|surface| {
+            surface.task_id != owner || surface.reason != PaneUnregisterReason::IdleClosed
+        });
     }
 
     /// The page was used just now.
@@ -533,7 +544,8 @@ impl PaneRegistry {
             .guests
             .live(entry.guest)
             .and_then(|guest| guest.page.url().ok());
-        live.filter(|url| !url.is_empty()).or_else(|| entry.url.clone())
+        live.filter(|url| !url.is_empty())
+            .or_else(|| entry.url.clone())
     }
 
     fn status_of(&self, entry: BrowserPaneEntry) -> BrowserPaneStatus {
@@ -554,7 +566,10 @@ impl PaneRegistry {
     #[must_use]
     pub fn list(&self) -> Vec<BrowserPaneStatus> {
         let entries = lock(&self.state).panes.clone();
-        entries.into_iter().map(|entry| self.status_of(entry)).collect()
+        entries
+            .into_iter()
+            .map(|entry| self.status_of(entry))
+            .collect()
     }
 
     #[must_use]
@@ -587,7 +602,10 @@ impl PaneRegistry {
     ///
     /// # Errors
     /// When it means none, more than one, or one the caller may not reach.
-    pub fn resolve_target(&self, selector: &TargetSelector) -> Result<BrowserPaneEntry, TargetRefusal> {
+    pub fn resolve_target(
+        &self,
+        selector: &TargetSelector,
+    ) -> Result<BrowserPaneEntry, TargetRefusal> {
         let (open, retired) = {
             let state = lock(&self.state);
             (state.panes.clone(), state.retired.clone())
@@ -605,7 +623,10 @@ impl PaneRegistry {
     ///
     /// # Errors
     /// When the page is gone.
-    pub fn resolve_live_guest(&self, entry: &BrowserPaneEntry) -> Result<Arc<Guest>, TargetRefusal> {
+    pub fn resolve_live_guest(
+        &self,
+        entry: &BrowserPaneEntry,
+    ) -> Result<Arc<Guest>, TargetRefusal> {
         self.guests.live(entry.guest).ok_or_else(|| {
             self.forget(&entry.session_id, PaneUnregisterReason::SelfHealDeadGuest);
             TargetRefusal::new(
@@ -648,7 +669,8 @@ impl PaneRegistry {
     pub async fn wait_for_panes_gone(&self, handles: &[String], timeout: Duration) -> Vec<String> {
         let still_there = || -> Vec<String> {
             let state = lock(&self.state);
-            let is_open = |handle: &&String| state.panes.iter().any(|entry| entry.session_id == **handle);
+            let is_open =
+                |handle: &&String| state.panes.iter().any(|entry| entry.session_id == **handle);
             handles.iter().filter(is_open).cloned().collect()
         };
         self.wait_until(timeout, || still_there().is_empty()).await;

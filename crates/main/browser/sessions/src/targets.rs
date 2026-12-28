@@ -1,6 +1,8 @@
 //! Which page a tool call means, and what the agent reads when it means none.
 
-use kangentic_shared_domain::browser::{is_command_terminal_browser_owner, is_design_agent_browser_owner};
+use kangentic_shared_domain::browser::{
+    is_command_terminal_browser_owner, is_design_agent_browser_owner,
+};
 use kangentic_shared_domain::js;
 
 use crate::registry::{BrowserPaneEntry, BrowserSurfaceKind, PaneUnregisterReason, RetiredSurface};
@@ -115,7 +117,10 @@ fn describe_surface(entry: &BrowserPaneEntry) -> String {
 }
 
 fn describe_all(entries: &[&BrowserPaneEntry]) -> String {
-    let named: Vec<_> = entries.iter().map(|entry| describe_surface(entry)).collect();
+    let named: Vec<_> = entries
+        .iter()
+        .map(|entry| describe_surface(entry))
+        .collect();
     named.join(", ")
 }
 
@@ -234,7 +239,11 @@ impl Surfaces<'_> {
                 foreign_surface_detail(caller),
             ));
         }
-        let anywhere: Vec<_> = self.open.iter().filter(|entry| entry.task_id == task).collect();
+        let anywhere: Vec<_> = self
+            .open
+            .iter()
+            .filter(|entry| entry.task_id == task)
+            .collect();
         let matches: Vec<_> = anywhere
             .iter()
             .copied()
@@ -248,7 +257,9 @@ impl Surfaces<'_> {
             )),
             [] => Err(TargetRefusal::new(
                 "foreign-project",
-                format!("Task {task} has a Browser pane open in a different project. {FOREIGN_PROJECT_HINT}"),
+                format!(
+                    "Task {task} has a Browser pane open in a different project. {FOREIGN_PROJECT_HINT}"
+                ),
             )),
             _ => Err(TargetRefusal::several(
                 format!(
@@ -316,7 +327,8 @@ impl Surfaces<'_> {
             .rev()
             .find(|surface| surface.task_id == caller);
         let was_idle = last.is_some_and(|last| {
-            last.reason == PaneUnregisterReason::IdleClosed && in_scope(last.project_id.as_deref(), scope)
+            last.reason == PaneUnregisterReason::IdleClosed
+                && in_scope(last.project_id.as_deref(), scope)
         });
         let closed_idle = if was_idle {
             format!(
@@ -340,7 +352,12 @@ impl Surfaces<'_> {
         let caller = selector.caller_task_id.as_deref();
         let scope = selector.project_id.as_deref();
         let current = self.current_surfaces(selector);
-        let Some(retired) = self.retired.iter().rev().find(|surface| surface.handle == handle) else {
+        let Some(retired) = self
+            .retired
+            .iter()
+            .rev()
+            .find(|surface| surface.handle == handle)
+        else {
             return TargetRefusal::new(
                 "no-pane-open",
                 format!(
@@ -470,7 +487,11 @@ fn only_surface<'a>(
             ))
         }
         several => {
-            let whose = if scope.is_none() { "" } else { " in this project" };
+            let whose = if scope.is_none() {
+                ""
+            } else {
+                " in this project"
+            };
             Err(TargetRefusal::several(
                 format!(
                     "{} Browser panes are open{whose}. Pass a sessionId or taskId to choose one. Use \

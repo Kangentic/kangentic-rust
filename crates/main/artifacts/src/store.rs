@@ -16,8 +16,9 @@ use kangentic_shared_content::artifacts::local_artifacts::{
 };
 use kangentic_shared_content::artifacts::viewer_protocol::is_viewer_pdf_file;
 use kangentic_shared_types::{
-    ArtifactNoteSender, LocalArtifact, LocalArtifactKind, LocalArtifactOriginal, LocalArtifactOriginalKind,
-    LocalArtifactPublished, LocalArtifactVersion, Number, ValueLocation, ViewerVersionRef,
+    ArtifactNoteSender, LocalArtifact, LocalArtifactKind, LocalArtifactOriginal,
+    LocalArtifactOriginalKind, LocalArtifactPublished, LocalArtifactVersion, Number, ValueLocation,
+    ViewerVersionRef,
 };
 use serde_json::json;
 
@@ -129,7 +130,9 @@ fn check_file_inputs(files: &[ArtifactFileInput]) -> Result<HashSet<&str>> {
             ));
         }
         names.insert(path);
-        let Some(bytes) = file.as_bytes() else { continue };
+        let Some(bytes) = file.as_bytes() else {
+            continue;
+        };
         let size = bytes.len() as u64;
         if size > MAX_ARTIFACT_FILE_BYTES {
             return refused(format!(
@@ -200,7 +203,10 @@ fn saved_pdf(files: &[ArtifactFileInput]) -> Option<String> {
 
 /// The element that shows a PDF beside its page.
 pub(crate) fn pdf_embed(file: &str) -> String {
-    format!(r#"<embed src="{}" type="application/pdf">"#, encode_uri(file))
+    format!(
+        r#"<embed src="{}" type="application/pdf">"#,
+        encode_uri(file)
+    )
 }
 
 fn check_ids(task_id: &str, artifact_id: Option<&str>) -> Result<()> {
@@ -341,7 +347,12 @@ impl LocalArtifactStore {
     ///
     /// # Errors
     /// For an id that could not name a folder.
-    pub fn content_folder(&self, task_id: &str, artifact_id: &str, content: Content) -> Result<String> {
+    pub fn content_folder(
+        &self,
+        task_id: &str,
+        artifact_id: &str,
+        content: Content,
+    ) -> Result<String> {
         let folder = match content {
             Content::Original => ORIGINAL_FOLDER.to_owned(),
             Content::Version(number) => version_folder(number),
@@ -352,9 +363,10 @@ impl LocalArtifactStore {
     }
 
     fn record_path(&self, task_id: &str, artifact_id: &str) -> Result<String> {
-        Ok(self
-            .files
-            .join(&[&self.artifact_folder(task_id, artifact_id)?, ARTIFACT_RECORD_FILE]))
+        Ok(self.files.join(&[
+            &self.artifact_folder(task_id, artifact_id)?,
+            ARTIFACT_RECORD_FILE,
+        ]))
     }
 
     /// `None` when there is none, or its record cannot be read.
@@ -364,7 +376,9 @@ impl LocalArtifactStore {
     pub async fn get(&self, task_id: &str, artifact_id: &str) -> Result<Option<LocalArtifact>> {
         let path = self.record_path(task_id, artifact_id)?;
         let bytes = self.files.read_file(&path, RECORD_MAX_BYTES).await?;
-        Ok(bytes.and_then(|bytes| record::parse_record(&bytes, task_id, artifact_id, &self.machine.now())))
+        Ok(bytes.and_then(|bytes| {
+            record::parse_record(&bytes, task_id, artifact_id, &self.machine.now())
+        }))
     }
 
     /// The task's artifacts, oldest first. It also clears away what a save that never ended left.
@@ -382,7 +396,9 @@ impl LocalArtifactStore {
             .collect();
         let paths = ids.iter().map(|id| self.record_path(task_id, id));
         let paths = paths.collect::<Result<Vec<_>>>()?;
-        let read = self.files.read_files(&paths, RECORD_MAX_BYTES, IO_CONCURRENCY);
+        let read = self
+            .files
+            .read_files(&paths, RECORD_MAX_BYTES, IO_CONCURRENCY);
         let record = |(bytes, id): (Option<Vec<u8>>, &&str)| {
             record::parse_record(&bytes?, task_id, id, &self.machine.now())
         };
@@ -520,7 +536,8 @@ impl LocalArtifactStore {
             let Some(entries) = self.files.list_dir(&folder).await? else {
                 return refused("That version is gone.");
             };
-            let (inner, plain): (Vec<_>, Vec<_>) = entries.into_iter().partition(|entry| entry.is_directory);
+            let (inner, plain): (Vec<_>, Vec<_>) =
+                entries.into_iter().partition(|entry| entry.is_directory);
             let found = map_in_batches(plain, IO_CONCURRENCY, async |entry| {
                 let path = self.files.join(&[&folder, &entry.name]);
                 let handle = self.files.open_read(&path).await?;
@@ -545,7 +562,9 @@ impl LocalArtifactStore {
     async fn write_record(&self, artifact: &LocalArtifact) -> Result<()> {
         let text = to_pretty_json(artifact)?;
         let path = self.record_path(&artifact.task_id, &artifact.id)?;
-        self.files.write_file(&path, format!("{text}\n").as_bytes()).await
+        self.files
+            .write_file(&path, format!("{text}\n").as_bytes())
+            .await
     }
 
     async fn write_input(&self, folder: &str, file: &ArtifactFileInput) -> Result<u64> {
@@ -560,7 +579,8 @@ impl LocalArtifactStore {
     }
 
     async fn write_inputs(&self, folder: &str, files: &[ArtifactFileInput]) -> Result<u64> {
-        let sizes = map_in_batches(files, IO_CONCURRENCY, |file| self.write_input(folder, file)).await?;
+        let sizes =
+            map_in_batches(files, IO_CONCURRENCY, |file| self.write_input(folder, file)).await?;
         Ok(sizes.iter().sum())
     }
 
@@ -570,9 +590,10 @@ impl LocalArtifactStore {
         if self.files.list_dir(&destination).await?.is_none() {
             return self.files.rename_folder(source, &destination).await;
         }
-        let aside = self
-            .files
-            .join(&[parent, &staging_name(&self.machine, &format!("{target}.old"))?]);
+        let aside = self.files.join(&[
+            parent,
+            &staging_name(&self.machine, &format!("{target}.old"))?,
+        ]);
         self.files.rename_folder(&destination, &aside).await?;
         if let Err(error) = self.files.rename_folder(source, &destination).await {
             let _ = self.files.rename_folder(&aside, &destination).await;
@@ -582,8 +603,15 @@ impl LocalArtifactStore {
         Ok(())
     }
 
-    async fn write_folder(&self, parent: &str, target: &str, files: &[ArtifactFileInput]) -> Result<u64> {
-        let staging = self.files.join(&[parent, &staging_name(&self.machine, target)?]);
+    async fn write_folder(
+        &self,
+        parent: &str,
+        target: &str,
+        files: &[ArtifactFileInput],
+    ) -> Result<u64> {
+        let staging = self
+            .files
+            .join(&[parent, &staging_name(&self.machine, target)?]);
         let written = async {
             let bytes = self.write_inputs(&staging, files).await?;
             self.replace_folder(&staging, parent, target).await?;
@@ -604,7 +632,9 @@ impl LocalArtifactStore {
         files: &[ArtifactFileInput],
         known: Option<&str>,
     ) -> Result<StagedFolder> {
-        let staging = self.files.join(&[parent, &staging_name(&self.machine, "save")?]);
+        let staging = self
+            .files
+            .join(&[parent, &staging_name(&self.machine, "save")?]);
         self.turns.begin_staging(&staging, parent);
         let mut staged = StagedFolder {
             task_id: task_id.to_owned(),
@@ -669,17 +699,18 @@ impl LocalArtifactStore {
                 kangentic_shared_domain::js::compare_units(&first.path, &second.path)
             });
             let same_list = incoming.len() == saved.len()
-                && incoming
-                    .iter()
-                    .zip(&saved)
-                    .all(|(next, before)| next.path == before.path && next.source.size == before.source.size);
+                && incoming.iter().zip(&saved).all(|(next, before)| {
+                    next.path == before.path && next.source.size == before.source.size
+                });
             if !same_list {
                 return Ok(false);
             }
             for (next, before) in incoming.iter().zip(&saved) {
                 let (next, before) = futures_util::future::try_join(
-                    self.files.read_file(&next.source.path, MAX_ARTIFACT_FILE_BYTES),
-                    self.files.read_file(&before.source.path, MAX_ARTIFACT_FILE_BYTES),
+                    self.files
+                        .read_file(&next.source.path, MAX_ARTIFACT_FILE_BYTES),
+                    self.files
+                        .read_file(&before.source.path, MAX_ARTIFACT_FILE_BYTES),
                 )
                 .await?;
                 if next.is_none() || next != before {
@@ -697,7 +728,12 @@ impl LocalArtifactStore {
         self.turns.end_staging(&staged.path);
     }
 
-    async fn discard_new_artifact(&self, task_id: &str, artifact_id: &str, staged: Option<&StagedFolder>) {
+    async fn discard_new_artifact(
+        &self,
+        task_id: &str,
+        artifact_id: &str,
+        staged: Option<&StagedFolder>,
+    ) {
         if let Some(staged) = staged {
             self.discard_staged(staged).await;
         }
@@ -719,7 +755,8 @@ impl LocalArtifactStore {
                 let is_it = |version: &LocalArtifactVersion| version.number == f64::from(number);
                 artifact.versions.iter().any(is_it)
             };
-            let unfinished = version_of_folder(&entry.name).is_some_and(|number| !is_recorded(number))
+            let unfinished = version_of_folder(&entry.name)
+                .is_some_and(|number| !is_recorded(number))
                 || (is_abandoned_staging(&entry.name, now) && !self.turns.is_staging(&path));
             if unfinished {
                 self.files.remove_tree(&path).await?;
@@ -806,7 +843,9 @@ impl LocalArtifactStore {
         let task_id = input.task_id.as_str();
         let artifact_id = self.new_artifact_id()?;
         let folder = self.artifact_folder(task_id, &artifact_id)?;
-        let staged = self.stage_folder(task_id, &folder, &input.files, None).await?;
+        let staged = self
+            .stage_folder(task_id, &folder, &input.files, None)
+            .await?;
         let turn = self.turns.take(task_id, CREATE_TURN);
         let saved = async {
             turn.begun().await;
@@ -895,7 +934,8 @@ impl LocalArtifactStore {
             .filter(|latest| replace_version == Some(latest.number));
         if let Some(latest) = replaced {
             let number = latest.number;
-            self.place_staged(staged, folder, &version_folder(number)).await?;
+            self.place_staged(staged, folder, &version_folder(number))
+                .await?;
             let saved_at = self.machine.now();
             latest.saved_at.clone_from(&saved_at);
             latest.bytes = bytes;
@@ -916,7 +956,8 @@ impl LocalArtifactStore {
                 "This artifact has had as many versions as one may. Save a new artifact instead.",
             );
         }
-        self.place_staged(staged, folder, &version_folder(number)).await?;
+        self.place_staged(staged, folder, &version_folder(number))
+            .await?;
         let saved_at = self.machine.now();
         artifact.versions.push(LocalArtifactVersion {
             number,
@@ -1005,7 +1046,8 @@ impl LocalArtifactStore {
                 self.place_staged(staged, &folder, ORIGINAL_FOLDER).await?;
             }
             let saved_at = self.machine.now();
-            let is_saved = |readable: &String| input.files.iter().any(|file| file.path == *readable);
+            let is_saved =
+                |readable: &String| input.files.iter().any(|file| file.path == *readable);
             let artifact = LocalArtifact {
                 id: artifact_id.clone(),
                 task_id: task_id.to_owned(),
@@ -1072,7 +1114,8 @@ impl LocalArtifactStore {
                 })
             };
             let is_link = |original: &&mut LocalArtifactOriginal| {
-                original.url.as_ref().is_some_and(|url| !url.is_empty()) && original.captured.is_none()
+                original.url.as_ref().is_some_and(|url| !url.is_empty())
+                    && original.captured.is_none()
             };
             let (Some(original), true, Some(first)) = (
                 artifact.original.as_mut().filter(is_link),
@@ -1091,7 +1134,8 @@ impl LocalArtifactStore {
             original.file = Some(first.path.clone());
             original.bytes = count(bytes);
             original.saved_at = self.machine.now();
-            let new_name = name.filter(|name| artifact.name_chosen.is_none() && *name != artifact.name);
+            let new_name =
+                name.filter(|name| artifact.name_chosen.is_none() && *name != artifact.name);
             let renamed = new_name.is_some();
             if let Some(name) = new_name {
                 artifact.name = name;
@@ -1107,7 +1151,12 @@ impl LocalArtifactStore {
     }
 
     /// Runs work once it is its turn among the changes with this key.
-    async fn in_turn<T>(&self, task_id: &str, key: &str, work: impl Future<Output = Result<T>>) -> Result<T> {
+    async fn in_turn<T>(
+        &self,
+        task_id: &str,
+        key: &str,
+        work: impl Future<Output = Result<T>>,
+    ) -> Result<T> {
         let turn = self.turns.take(task_id, key);
         turn.begun().await;
         work.await
@@ -1314,7 +1363,12 @@ impl LocalArtifactStore {
 
     /// # Errors
     /// When the disk or the host fails.
-    pub async fn content_bytes(&self, task_id: &str, artifact_id: &str, content: Content) -> Result<u64> {
+    pub async fn content_bytes(
+        &self,
+        task_id: &str,
+        artifact_id: &str,
+        content: Content,
+    ) -> Result<u64> {
         let folder = self.content_folder(task_id, artifact_id, content)?;
         self.files.tree_bytes(&folder).await
     }

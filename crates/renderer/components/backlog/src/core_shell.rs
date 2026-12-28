@@ -16,7 +16,11 @@ impl CoreShell<'_> {
         drop(go_on(async move {
             if let Err(error) = ask(&core, message).await {
                 // As in the original, nobody hears of it. The core has reported it.
-                tracing::warn!(error = error.message, name = Message::NAME, "nothing was opened");
+                tracing::warn!(
+                    error = error.message,
+                    name = Message::NAME,
+                    "nothing was opened"
+                );
             }
         }));
     }
@@ -30,6 +34,8 @@ impl Shell for CoreShell<'_> {
     }
 
     fn open_external(&self, url: &str) {
-        self.send(OpenExternal { url: url.to_owned() });
+        self.send(OpenExternal {
+            url: url.to_owned(),
+        });
     }
 }

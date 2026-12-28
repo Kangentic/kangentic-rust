@@ -5,20 +5,25 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::answer::AnswerStreamEvent;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_agent_launch::launch::CreateSessionRequest;
 use kangentic_agent_opencode::opencode::{
-    OpenCodeAdapter, OpenCodeParsedWindow, OpenCodeTranscriptInput, describe_open_code_startup_failure,
-    identify_open_code_user_setup_failure,
+    OpenCodeAdapter, OpenCodeParsedWindow, OpenCodeTranscriptInput,
+    describe_open_code_startup_failure, identify_open_code_user_setup_failure,
 };
-use kangentic_agent_opencode::spawn::{AdapterServices, AnswerOptions, AnswerRetrieval, SpawnOptions};
+use kangentic_agent_opencode::spawn::{
+    AdapterServices, AnswerOptions, AnswerRetrieval, SpawnOptions,
+};
 use kangentic_agent_opencode::store::TimeWindow;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentExecutionServer, AgentLiveTelemetryUnsupported,
-    AgentRemoteExecutionInfo, Number, RemoteServerStatus, ResolvedExecutionTarget, SessionIdCreation,
-    SpawnPluginMajor, SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentExecutionServer,
+    AgentLiveTelemetryUnsupported, AgentRemoteExecutionInfo, Number, RemoteServerStatus,
+    ResolvedExecutionTarget, SessionIdCreation, SpawnPluginMajor, SubmissionContextType,
+    TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::convert::event_listener;
@@ -26,10 +31,10 @@ use super::errors::Failure;
 use super::facts::keys;
 use super::run::{blocking, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, CapabilitiesListener, ConfiguredModel, Conversation,
-    Feature, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, PromptDelivery, RemoteExecution,
-    Retrieval, RunTranscript, SettingsChangeSpec, SpawnCommandOptions, SubagentTranscriptSignature,
-    SubmissionVerifier, Variables, WindowRequest,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, CapabilitiesListener, ConfiguredModel,
+    Conversation, Feature, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow,
+    PromptDelivery, RemoteExecution, Retrieval, RunTranscript, SettingsChangeSpec,
+    SpawnCommandOptions, SubagentTranscriptSignature, SubmissionVerifier, Variables, WindowRequest,
 };
 
 pub struct OpenCodeAgent {
@@ -75,7 +80,9 @@ impl OpenCodeAgent {
             subagent_spawn_tools: &OpenCodeAdapter::SUBAGENT_SPAWN_TOOLS,
             file_change_tools: OpenCodeAdapter::file_change_tools(),
             can_verify_slash_submission: Some(OpenCodeAdapter::CAN_VERIFY_SLASH_SUBMISSION),
-            can_escalate_on_verification_failure: Some(OpenCodeAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE),
+            can_escalate_on_verification_failure: Some(
+                OpenCodeAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE,
+            ),
             requires_agent_session_id_for_verification: None,
             pasted_image_native_extensions: &OpenCodeAdapter::PASTED_IMAGE_NATIVE_EXTENSIONS,
             pasted_image_reference_template: None,
@@ -145,7 +152,10 @@ pub(super) fn time_window(window: CallWindow) -> TimeWindow {
     }
 }
 
-pub(super) fn transcript_input(run: &RunTranscript, window: CallWindow) -> OpenCodeTranscriptInput<'_> {
+pub(super) fn transcript_input(
+    run: &RunTranscript,
+    window: CallWindow,
+) -> OpenCodeTranscriptInput<'_> {
     OpenCodeTranscriptInput {
         agent_session_id: run.agent_session_id.as_deref(),
         cwd: run.cwd.as_deref(),
@@ -155,7 +165,10 @@ pub(super) fn transcript_input(run: &RunTranscript, window: CallWindow) -> OpenC
 }
 
 /// A part of a conversation of OpenCode or Kilo. Its offsets are places in the agent's store, not bytes.
-pub(super) fn stored_window(parsed: OpenCodeParsedWindow, request: WindowRequest) -> ParsedTranscriptWindow {
+pub(super) fn stored_window(
+    parsed: OpenCodeParsedWindow,
+    request: WindowRequest,
+) -> ParsedTranscriptWindow {
     let window = parsed.window;
     ParsedTranscriptWindow {
         entries: window.entries,
@@ -245,9 +258,17 @@ impl AgentAdapter for OpenCodeAgent {
         Some(OpenCodeAdapter::live_telemetry_unsupported())
     }
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn on_capabilities_changed(&self, listener: CapabilitiesListener) {
@@ -332,7 +353,11 @@ impl AgentAdapter for OpenCodeAgent {
     }
 
     fn injection_sequence(&self, _change: &SettingsChangeSpec) -> Option<Vec<String>> {
-        Some(OpenCodeAdapter::INJECTION_SEQUENCE.map(str::to_owned).into())
+        Some(
+            OpenCodeAdapter::INJECTION_SEQUENCE
+                .map(str::to_owned)
+                .into(),
+        )
     }
 
     fn locate_session_history_file(&self, conversation: Conversation) -> Asked<Option<String>> {
@@ -367,7 +392,8 @@ impl AgentAdapter for OpenCodeAgent {
         Some(blocking(move || {
             let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
             let range = (window.start_byte, window.max_bytes);
-            let parsed = adapter.parse_transcript_window(id, cwd, range, conversation.place.as_ref());
+            let parsed =
+                adapter.parse_transcript_window(id, cwd, range, conversation.place.as_ref());
             stored_window(parsed, window)
         }))
     }
@@ -384,7 +410,10 @@ impl AgentAdapter for OpenCodeAgent {
         }))
     }
 
-    fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
+    fn stat_subagent_transcripts(
+        &self,
+        conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
         let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
         subagent_signature!(
             self.adapter
@@ -392,7 +421,10 @@ impl AgentAdapter for OpenCodeAgent {
         )
     }
 
-    fn parse_subagent_usage(&self, conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
@@ -452,7 +484,13 @@ impl AgentAdapter for OpenCodeAgent {
             let options = question.options.as_options(question.on_event);
             let model = question.model.as_deref();
             adapter
-                .answer_from_context(question.prompt, &question.cli_path, &question.cwd, model, options)
+                .answer_from_context(
+                    question.prompt,
+                    &question.cli_path,
+                    &question.cwd,
+                    model,
+                    options,
+                )
                 .await
         }))
     }

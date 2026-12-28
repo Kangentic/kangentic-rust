@@ -40,6 +40,10 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// How long `setTimeout(work, Math.max(1, ms))` waits: Node takes a time past 32 bits as one millisecond.
 pub(crate) fn timer_delay(ms: f64) -> Duration {
     const LONGEST_MS: f64 = 2_147_483_647.0;
-    let ms = if (1.0..=LONGEST_MS).contains(&ms) { ms } else { 1.0 };
+    let ms = if (1.0..=LONGEST_MS).contains(&ms) {
+        ms
+    } else {
+        1.0
+    };
     Duration::from_secs_f64(ms / 1000.0)
 }

@@ -23,7 +23,10 @@ pub fn quote_shell_path(path: &str) -> String {
 }
 
 /// `linuxInstallCommand(downloadedFile, hasCommand)`: with the first program the system has for the package.
-pub fn linux_install_command(downloaded_file: &str, has_command: impl Fn(&str) -> bool) -> Option<String> {
+pub fn linux_install_command(
+    downloaded_file: &str,
+    has_command: impl Fn(&str) -> bool,
+) -> Option<String> {
     let extension = Platform::Linux.extname(downloaded_file).to_lowercase();
     let installers: &[(&str, &str)] = match extension.as_str() {
         ".deb" => &[("apt", "apt install"), ("dpkg", "dpkg -i")],
@@ -35,7 +38,10 @@ pub fn linux_install_command(downloaded_file: &str, has_command: impl Fn(&str) -
         _ => &[],
     };
     let (_, command) = installers.iter().find(|(name, _)| has_command(name))?;
-    Some(format!("sudo {command} {}", quote_shell_path(downloaded_file)))
+    Some(format!(
+        "sudo {command} {}",
+        quote_shell_path(downloaded_file)
+    ))
 }
 
 #[cfg(test)]
@@ -48,7 +54,10 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "linux-install-command") {
             let commands: Vec<String> = case.argument(1);
             let has_command = |name: &str| commands.iter().any(|command| command == name);
-            case.assert_returns(&linux_install_command(&case.argument::<String>(0), has_command));
+            case.assert_returns(&linux_install_command(
+                &case.argument::<String>(0),
+                has_command,
+            ));
         }
     }
 

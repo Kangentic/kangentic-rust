@@ -96,7 +96,9 @@ impl Browser {
 
     fn children(&self, node: Node) -> Vec<Node> {
         let nodes = self.elements[node].nodes.iter().copied();
-        nodes.filter(|node| self.elements[*node].text.is_none()).collect()
+        nodes
+            .filter(|node| self.elements[*node].text.is_none())
+            .collect()
     }
 
     /// An element and everything in it, in document order.
@@ -226,8 +228,13 @@ impl Browser {
 
     /// What shows the most, logged after a step that changed it.
     fn glance(&self) -> String {
-        let style =
-            |node: Node, name: &str| self.elements[node].styles.get(name).cloned().unwrap_or_default();
+        let style = |node: Node, name: &str| {
+            self.elements[node]
+                .styles
+                .get(name)
+                .cloned()
+                .unwrap_or_default()
+        };
         let read = |node: Node, names: &[&str]| {
             let read = |name: &&str| {
                 self.attribute(node, &format!("data-{name}"))
@@ -246,7 +253,11 @@ impl Browser {
         [
             style(LAYER, "transform"),
             style(CANVAS, "background-position"),
-            format!("{}.{}", self.elements[self.active].tag, self.class(self.active)),
+            format!(
+                "{}.{}",
+                self.elements[self.active].tag,
+                self.class(self.active)
+            ),
             read(CANVAS, &["tool", "marking", "panning"]),
             read(ROOT, &root),
             format!("{} {}", self.all(LAYER).len(), self.children(BODY).len()),
@@ -444,7 +455,9 @@ impl Page for FakePage {
         let browser = self.browser();
         let parent = browser.elements[*node].parent;
         match browser.class(*node) {
-            "board-actions" if parent.is_some_and(|parent| browser.class(parent) == "board-side-tab") => {
+            "board-actions"
+                if parent.is_some_and(|parent| browser.class(parent) == "board-side-tab") =>
+            {
                 Size::new(28.0, 64.0)
             }
             "board-actions" => Size::new(120.0, 26.0),
@@ -507,7 +520,9 @@ impl Page for FakePage {
 
     fn cancel_frame(&self) {
         let mut browser = self.browser();
-        browser.frames.retain(|frame| !matches!(frame, Frame::Glide));
+        browser
+            .frames
+            .retain(|frame| !matches!(frame, Frame::Glide));
     }
 
     fn after_paint(&self, then: Box<dyn FnOnce()>) {
@@ -519,7 +534,11 @@ impl Page for FakePage {
     }
 
     fn fetch(&self, url: &str, fresh: bool, fetch: Fetch) {
-        self.write(json!(["fetch", url, if fresh { "no-store" } else { "no-cache" }]));
+        self.write(json!([
+            "fetch",
+            url,
+            if fresh { "no-store" } else { "no-cache" }
+        ]));
         self.browser().fetches.push((url.to_owned(), fetch));
     }
 
@@ -593,7 +612,8 @@ impl Player {
         if command.answers_later() {
             let log = Rc::clone(&self.promised);
             let entry = move |value: Value| {
-                log.borrow_mut().push(json!(["answer", command.name(), value]));
+                log.borrow_mut()
+                    .push(json!(["answer", command.name(), value]));
             };
             self.act(|viewer| viewer.run_later(command, &first, Box::new(entry)));
         } else {
@@ -639,7 +659,10 @@ impl Player {
                     Frame::Glide => self.act(|viewer| viewer.on_frame(now)),
                     Frame::Paint(0, then) => self.act(|_| then()),
                     Frame::Paint(more, then) => {
-                        self.page.browser().frames.push(Frame::Paint(more - 1, then));
+                        self.page
+                            .browser()
+                            .frames
+                            .push(Frame::Paint(more - 1, then));
                     }
                 }
             }
@@ -665,7 +688,9 @@ impl Player {
     }
 
     fn event(&mut self, step: &Value) {
-        let Some(target) = self.target(step) else { return };
+        let Some(target) = self.target(step) else {
+            return;
+        };
         let name = step["type"].as_str().unwrap();
         let number = |key: &str| step.get(key).and_then(Value::as_f64).unwrap_or(0.0);
         let held = |key: &str| step.get(key).and_then(Value::as_bool).unwrap_or(false);
@@ -711,7 +736,8 @@ impl Player {
         let on_canvas = self.page.contains(&CANVAS, &target);
         self.act(|viewer| {
             let mut verdict = Verdict::PASS;
-            let mut hear = |next: &mut dyn FnMut(&mut Viewer<FakePage>) -> Verdict, viewer: &mut _| {
+            let mut hear = |next: &mut dyn FnMut(&mut Viewer<FakePage>) -> Verdict,
+                            viewer: &mut _| {
                 if !verdict.stop {
                     let next = next(viewer);
                     verdict.prevent |= next.prevent;
@@ -786,7 +812,10 @@ impl Player {
                 let url = step["url"].as_str().unwrap();
                 let fetch = {
                     let mut browser = self.page.browser();
-                    let index = browser.fetches.iter().position(|(asked, _)| asked.contains(url));
+                    let index = browser
+                        .fetches
+                        .iter()
+                        .position(|(asked, _)| asked.contains(url));
                     index.map(|index| browser.fetches.remove(index).1)
                 };
                 let fetched = step["status"].as_u64().map(|status| Fetched {

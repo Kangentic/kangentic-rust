@@ -48,12 +48,19 @@ pub fn parse_gemini_transcript(
     }
     let trimmed = js::trim(&window.text);
     let is_whole_file = window.omitted_bytes == 0 && window.next_byte_offset >= window.total_bytes;
-    if is_whole_file && trimmed.starts_with('{') && trimmed.ends_with('}') && !trimmed.contains('\n') {
+    if is_whole_file
+        && trimmed.starts_with('{')
+        && trimmed.ends_with('}')
+        && !trimmed.contains('\n')
+    {
         // The original takes one line for one document, so a chat whose only line is a message shows nothing.
         return tracing::trace_span!("transcript:parse-gemini").in_scope(|| {
             let mut conversation = Conversation::of(machine, agent_session_id);
             let mut document = parse_record(trimmed).unwrap_or_default();
-            for (index, message) in taken_list(&mut document, "messages").into_iter().enumerate() {
+            for (index, message) in taken_list(&mut document, "messages")
+                .into_iter()
+                .enumerate()
+            {
                 conversation.keep(message, 0, Some(index), None);
             }
             conversation.entries()
@@ -95,7 +102,8 @@ pub fn read_gemini_transcript_page(
         now_ms: &|| machine.clock.now_ms(),
         count_lines: UUIDS_NUMBER_LINES,
     };
-    let mut parse_lines = |lines: &[JsonlLine<'_>]| parse_gemini_lines(machine, agent_session_id, lines).0;
+    let mut parse_lines =
+        |lines: &[JsonlLine<'_>]| parse_gemini_lines(machine, agent_session_id, lines).0;
     read_jsonl_history_page(&history, request, &mut parse_lines)
 }
 
@@ -164,7 +172,9 @@ fn is_one_document(machine: &Machine, path: &str) -> bool {
         let length = usize::try_from(size.min(GENERATION_PROBE_BYTES)).unwrap_or(usize::MAX);
         std::io::Result::Ok((size, file.read_at(0, length)?))
     };
-    let Ok((size, start)) = probe() else { return false };
+    let Ok((size, start)) = probe() else {
+        return false;
+    };
     let line_end = start.iter().position(|byte| *byte == b'\n');
     if line_end.is_none() && (start.len() as u64) < size {
         return true;
@@ -259,7 +269,9 @@ impl<'a> Conversation<'a> {
         index_within_line: Option<usize>,
         position: Option<u64>,
     ) {
-        let Value::Object(message) = message else { return };
+        let Value::Object(message) = message else {
+            return;
+        };
         if !matches!(text(&message, "type"), Some("user" | "gemini")) {
             return;
         }
@@ -286,7 +298,12 @@ impl<'a> Conversation<'a> {
                 self.patch_message(update, position, index + 1);
             }
         }
-        let ids = |key| list(patch, key).into_iter().flatten().filter_map(Value::as_str);
+        let ids = |key| {
+            list(patch, key)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+        };
         let removed: HashSet<&str> = ids("removeIds").collect();
         if !removed.is_empty() {
             self.kept.retain(|id, _| !removed.contains(id.as_str()));
@@ -354,7 +371,9 @@ impl<'a> Conversation<'a> {
                     ts,
                 } => {
                     let ts = Number::new(ts.unwrap_or_else(|| self.machine.clock.now_ms()) as f64);
-                    let results = calls.iter().map(|call| tool_result(message_uuid, ts, call, None));
+                    let results = calls
+                        .iter()
+                        .map(|call| tool_result(message_uuid, ts, call, None));
                     entries.extend(results);
                     Some(*position)
                 }
@@ -386,7 +405,10 @@ fn has_tool_result(call: &Record) -> bool {
     let is_given = |key| call.get(key).is_some_and(|value| !value.is_null());
     is_given("result")
         || is_given("resultDisplay")
-        || matches!(text(call, "status"), Some("success" | "error" | "cancelled"))
+        || matches!(
+            text(call, "status"),
+            Some("success" | "error" | "cancelled")
+        )
 }
 
 fn count(tokens: &Record, key: &str) -> f64 {
@@ -437,7 +459,12 @@ fn thinking_blocks(message: &Record) -> impl Iterator<Item = TranscriptBlock> {
 }
 
 /// `appendMessageEntries(uuid, message, entries)`
-fn add_message_entries(machine: &Machine, uuid: &str, message: &Record, entries: &mut Vec<TranscriptEntry>) {
+fn add_message_entries(
+    machine: &Machine,
+    uuid: &str,
+    message: &Record,
+    entries: &mut Vec<TranscriptEntry>,
+) {
     let ts = date_of(machine, message);
     let ts = Number::new(ts.unwrap_or_else(|| machine.clock.now_ms()) as f64);
     let content = message.get("content");
@@ -497,7 +524,9 @@ fn content_text(content: Option<&Value>) -> String {
     match content {
         Some(Value::String(text)) => js::trim(text).to_owned(),
         Some(Value::Array(blocks)) => {
-            let texts = blocks.iter().filter_map(|block| text(block.as_object()?, "text"));
+            let texts = blocks
+                .iter()
+                .filter_map(|block| text(block.as_object()?, "text"));
             js::trim(&texts.collect::<String>()).to_owned()
         }
         _ => String::new(),
@@ -510,10 +539,13 @@ fn tool_call_output(call: &Record) -> String {
         Value::String(text) => text.clone(),
         value => js::stringify_pretty(value),
     };
-    let parts = list(call, "result").into_iter().flatten().filter_map(|part| {
-        let response = object(object(part.as_object()?, "functionResponse")?, "response")?;
-        response.get("output").map(shown)
-    });
+    let parts = list(call, "result")
+        .into_iter()
+        .flatten()
+        .filter_map(|part| {
+            let response = object(object(part.as_object()?, "functionResponse")?, "response")?;
+            response.get("output").map(shown)
+        });
     let parts: Vec<String> = parts.collect();
     if parts.is_empty() {
         call.get("resultDisplay").map(shown).unwrap_or_default()
@@ -545,8 +577,8 @@ pub fn reported_gemini_chat_file(
 ) -> Option<String> {
     let platform = machine.platform;
     let path = host_path_for_target(filled(reported_path)?, place, platform);
-    let is_chat_file =
-        platform.is_absolute(&path) && ChatFileName::of(agent_session_id).is_match(platform.basename(&path));
+    let is_chat_file = platform.is_absolute(&path)
+        && ChatFileName::of(agent_session_id).is_match(platform.basename(&path));
     is_chat_file.then_some(path)
 }
 

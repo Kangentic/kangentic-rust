@@ -1,5 +1,8 @@
 //! What the crate leaves in a database, against what the original left there (`fixtures/record.ts`).
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -29,7 +32,9 @@ fn a_new_database_holds_every_table_and_row_the_original_makes() {
                 DatabaseKind::Project => project_in_memory(&FixedStamps::default()),
             }
             .unwrap();
-            case.assert_returns(&json!({ "objects": objects(&in_memory), "rows": rows(&in_memory) }));
+            case.assert_returns(
+                &json!({ "objects": objects(&in_memory), "rows": rows(&in_memory) }),
+            );
         }
     }
 }
@@ -88,7 +93,9 @@ fn a_board_updated_from_an_old_version_opens_as_it_is() {
     let before = (objects(&connection), rows(&connection));
     drop(connection);
 
-    let connection = data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap();
+    let connection = data
+        .open(DatabaseKind::Project, &FixedStamps::default())
+        .unwrap();
     assert_eq!((objects(&connection), rows(&connection)), before);
     drop(connection);
     let connection = plain(&file);
@@ -97,8 +104,11 @@ fn a_board_updated_from_an_old_version_opens_as_it_is() {
 
 /// Make the recorded database again: its statements in order, then its rows.
 fn rebuild(connection: &Connection, left: &Left) {
-    let made_by_sqlite = |name: &str| name.starts_with("sqlite_") || name.starts_with("memory_chunks_fts");
-    connection.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+    let made_by_sqlite =
+        |name: &str| name.starts_with("sqlite_") || name.starts_with("memory_chunks_fts");
+    connection
+        .execute_batch("PRAGMA foreign_keys = OFF")
+        .unwrap();
     for object in &left.objects {
         if let Some(sql) = &object.sql
             && (!made_by_sqlite(&object.name) || object.name == "memory_chunks_fts")

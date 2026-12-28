@@ -42,7 +42,10 @@ impl Bounds {
 
 /// What panels, each with the edge it names, cover of the map in `root`. `None` for a map with no size.
 #[must_use]
-pub fn covered(root: Bounds, panels: impl IntoIterator<Item = (String, Bounds)>) -> Option<ViewportInsets> {
+pub fn covered(
+    root: Bounds,
+    panels: impl IntoIterator<Item = (String, Bounds)>,
+) -> Option<ViewportInsets> {
     if root.is_empty() {
         return None;
     }
@@ -80,10 +83,12 @@ pub fn use_chrome_insets(root: &ElementRef, is_mounted: bool, revision: String) 
                 let Some(root) = root.get() else {
                     return;
                 };
-                let panels = all_in(&root, "[data-graph-chrome]").into_iter().map(|panel| {
-                    let edge = panel.get_attribute("data-graph-chrome").unwrap_or_default();
-                    (edge, Bounds::of(&panel))
-                });
+                let panels = all_in(&root, "[data-graph-chrome]")
+                    .into_iter()
+                    .map(|panel| {
+                        let edge = panel.get_attribute("data-graph-chrome").unwrap_or_default();
+                        (edge, Bounds::of(&panel))
+                    });
                 let next = covered(Bounds::of(&root), panels);
                 // The same again would aim the camera again.
                 if let Some(next) = next.filter(|next| *insets.peek() != *next) {

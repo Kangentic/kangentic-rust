@@ -102,7 +102,9 @@ impl ShellResolver {
             return "cmd.exe".to_owned();
         }
         let environment = (self.read_environment)();
-        if let Some(shell) = variable(&environment, "SHELL", platform).filter(|shell| !shell.is_empty()) {
+        if let Some(shell) =
+            variable(&environment, "SHELL", platform).filter(|shell| !shell.is_empty())
+        {
             return shell.to_owned();
         }
         let usual = if platform == Platform::MacOs {
@@ -148,7 +150,11 @@ impl Probe {
             windows_hide: true,
             ..ExecOptions::default()
         };
-        let Ok(output) = self.off_main.exec_file_async("wsl", &arguments, options).await else {
+        let Ok(output) = self
+            .off_main
+            .exec_file_async("wsl", &arguments, options)
+            .await
+        else {
             // A computer without WSL.
             return Vec::new();
         };
@@ -178,7 +184,9 @@ mod tests {
         Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
     };
     use kangentic_agent_common::shared::child_env::Environment;
-    use kangentic_agent_common::utility_process::off_main_exec::{ExecCommand, ExecError, ExecOutput};
+    use kangentic_agent_common::utility_process::off_main_exec::{
+        ExecCommand, ExecError, ExecOutput,
+    };
     use serde_json::{Value, json};
 
     use super::*;
@@ -191,7 +199,11 @@ mod tests {
             panic!("{command} was started here")
         }
 
-        fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
+        fn signal(
+            &self,
+            _target: SignalTarget,
+            _signal: Option<Signal>,
+        ) -> Result<(), SignalError> {
             panic!("a process was signaled")
         }
     }
@@ -208,7 +220,14 @@ mod tests {
         let files = Arc::new(MemoryDisk::new(files));
         let look_up: ProgramLookup = Arc::new(move |program| {
             let extensions = Some(".EXE;.CMD");
-            let found = which_all(&*files, &program, Some(path), extensions, r"C:\here", platform);
+            let found = which_all(
+                &*files,
+                &program,
+                Some(path),
+                extensions,
+                r"C:\here",
+                platform,
+            );
             async move { found }.boxed()
         });
         let off_main = OffMain::new(Arc::new(NoProcesses), platform, None);
@@ -251,7 +270,9 @@ mod tests {
             assert_eq!(resolver.available_shells().await, available);
             let fallback = resolver.default_shell().await;
             let asked = asked.lock().unwrap().clone();
-            case.assert_returns(&json!({ "available": available, "asked": asked, "fallback": fallback }));
+            case.assert_returns(
+                &json!({ "available": available, "asked": asked, "fallback": fallback }),
+            );
         }
     }
 
@@ -262,7 +283,10 @@ mod tests {
         let files = programs.map(|program| (format!("/usr/bin/{program}"), String::new()));
         let files = BTreeMap::from(files);
         let expected = [
-            (Platform::MacOs, "zsh=zsh bash=bash fish=fish nushell=nu sh=sh"),
+            (
+                Platform::MacOs,
+                "zsh=zsh bash=bash fish=fish nushell=nu sh=sh",
+            ),
             (
                 Platform::Linux,
                 "bash=bash zsh=zsh fish=fish dash=dash nushell=nu ksh=ksh sh=sh",

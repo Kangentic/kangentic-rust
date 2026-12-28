@@ -47,7 +47,8 @@ impl From<RecordedLine> for Line {
     fn from(recorded: RecordedLine) -> Self {
         let mut style = Style::default();
         let mut cells = Vec::new();
-        let mut add = |text: String, width: usize, style: Style| cells.push(Cell { text, width, style });
+        let mut add =
+            |text: String, width: usize, style: Style| cells.push(Cell { text, width, style });
         for part in recorded.cells {
             match part {
                 Cells::Text(text) => text.chars().for_each(|one| add(one.to_string(), 1, style)),
@@ -314,5 +315,8 @@ fn a_resize_keeps_to_the_smallest_size_and_then_cuts_the_other_screen() {
     let mut frame = HeadlessFrame::new(|_| finished, 80, 30, HISTORY);
     frame.resize(0, 0);
     frame.resize(120, 40);
-    assert_eq!(frame.grid().calls, ["resize 2 1", "cut", "resize 120 40", "cut"]);
+    assert_eq!(
+        frame.grid().calls,
+        ["resize 2 1", "cut", "resize 120 40", "cut"]
+    );
 }

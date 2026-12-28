@@ -8,8 +8,8 @@ use kangentic_i18n::{Locale, Message, msg};
 use kangentic_shared_types::{
     BoardPromptChange, BoardPromptChangeResult, BoardPromptChangeResultDuplicateNameReason,
     BoardPromptChangeResultInvalidReason, BoardPromptChangeResultStaleReason, BoardPromptEntry,
-    BoardPromptFiles, BoardPromptInput, BoardPromptScope, Is, Number, OwnPromptEntry, PromptStarterId,
-    StarterPromptEntry, StringEnum,
+    BoardPromptFiles, BoardPromptInput, BoardPromptScope, Is, Number, OwnPromptEntry,
+    PromptStarterId, StarterPromptEntry, StringEnum,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -152,7 +152,9 @@ pub fn is_valid_board_prompt_name(name: &str) -> bool {
 pub fn is_valid_board_prompt_body(body: &str) -> bool {
     let is_refused =
         |character: char| character.is_ascii_control() && !matches!(character, '\t' | '\n' | '\r');
-    !trim(body).is_empty() && length(body) <= BOARD_PROMPT_MESSAGE_MAX_CHARS && !body.contains(is_refused)
+    !trim(body).is_empty()
+        && length(body) <= BOARD_PROMPT_MESSAGE_MAX_CHARS
+        && !body.contains(is_refused)
 }
 
 #[must_use]
@@ -216,7 +218,12 @@ fn clean_starter(
     })
 }
 
-fn clean_own(id: Option<&str>, name: &str, icon: Option<&str>, message: &str) -> Option<BoardPromptEntry> {
+fn clean_own(
+    id: Option<&str>,
+    name: &str,
+    icon: Option<&str>,
+    message: &str,
+) -> Option<BoardPromptEntry> {
     is_valid_board_prompt_content(name, message).then(|| {
         BoardPromptEntry::OwnPromptEntry(OwnPromptEntry {
             id: id
@@ -267,7 +274,9 @@ fn clean_entry(entry: &BoardPromptEntry) -> Option<BoardPromptEntry> {
 /// The entries with each id once: the first one stays.
 fn without_repeats(entries: impl Iterator<Item = BoardPromptEntry>) -> Vec<BoardPromptEntry> {
     let mut seen = HashSet::new();
-    entries.filter(|entry| seen.insert(entry_key(entry))).collect()
+    entries
+        .filter(|entry| seen.insert(entry_key(entry)))
+        .collect()
 }
 
 /// The `prompts` list of a board file, without what cannot be used.
@@ -281,7 +290,8 @@ pub fn normalize_board_prompt_entries(value: &Value) -> Vec<BoardPromptEntry> {
 }
 
 fn normalize_files(files: &BoardPromptFiles) -> BoardPromptFiles {
-    let normalize = |entries: &[BoardPromptEntry]| without_repeats(entries.iter().filter_map(clean_entry));
+    let normalize =
+        |entries: &[BoardPromptEntry]| without_repeats(entries.iter().filter_map(clean_entry));
     BoardPromptFiles {
         team: normalize(&files.team),
         local: normalize(&files.local),
@@ -322,13 +332,17 @@ fn resolve_starter(
         Some(BoardPromptScope::Team) if has_changed_fields(entry) => BoardPromptTag::Team,
         Some(BoardPromptScope::Team) | None => BoardPromptTag::BuiltIn,
     };
-    let own_or =
-        |own: &Option<String>, shipped: Message| own.clone().unwrap_or_else(|| shipped.in_language(locale));
+    let own_or = |own: &Option<String>, shipped: Message| {
+        own.clone().unwrap_or_else(|| shipped.in_language(locale))
+    };
     BoardPrompt {
         id: starter_prompt_id(starter),
         name: own_or(&entry.name, shipped.name),
         body: own_or(&entry.message, shipped.message),
-        icon: entry.icon.clone().unwrap_or_else(|| shipped.icon.to_owned()),
+        icon: entry
+            .icon
+            .clone()
+            .unwrap_or_else(|| shipped.icon.to_owned()),
         tag,
         file,
         starter_id: Some(starter),
@@ -352,7 +366,11 @@ fn resolve_own(entry: &OwnPromptEntry, file: BoardPromptScope) -> BoardPrompt {
 
 /// The file whose entry counts for a starter: the Personal one when both have it.
 fn owner_of(files: &BoardPromptFiles, starter: PromptStarterId) -> Option<BoardPromptScope> {
-    let holds = |entries: &[BoardPromptEntry]| entries.iter().any(|entry| starter_of(entry) == Some(starter));
+    let holds = |entries: &[BoardPromptEntry]| {
+        entries
+            .iter()
+            .any(|entry| starter_of(entry) == Some(starter))
+    };
     if holds(&files.local) {
         Some(BoardPromptScope::Personal)
     } else {
@@ -379,7 +397,12 @@ fn resolve_clean(files: &BoardPromptFiles, locale: Locale) -> Vec<BoardPrompt> {
         let is_before =
             |starter: &PromptStarterId| before.is_none_or(|before| (*starter as u8) < before as u8);
         while let Some(starter) = untouched.next_if(is_before) {
-            prompts.push(resolve_starter(starter, &bare_starter(starter), None, locale));
+            prompts.push(resolve_starter(
+                starter,
+                &bare_starter(starter),
+                None,
+                locale,
+            ));
         }
     };
     for entry in &files.team {
@@ -388,7 +411,9 @@ fn resolve_clean(files: &BoardPromptFiles, locale: Locale) -> Vec<BoardPrompt> {
                 let Some(starter) = entry.starter.known() else {
                     continue;
                 };
-                if entry.removed.is_some() || owner_of(files, starter) != Some(BoardPromptScope::Team) {
+                if entry.removed.is_some()
+                    || owner_of(files, starter) != Some(BoardPromptScope::Team)
+                {
                     continue;
                 }
                 list_untouched(&mut prompts, Some(starter));
@@ -435,7 +460,11 @@ pub fn removed_prompt_starters(files: &BoardPromptFiles) -> Vec<PromptStarterId>
                 if entry.starter == *starter && entry.removed.is_some())
         })
     };
-    PromptStarterId::ALL.iter().copied().filter(is_removed).collect()
+    PromptStarterId::ALL
+        .iter()
+        .copied()
+        .filter(is_removed)
+        .collect()
 }
 
 /// Whether a value from outside is a [`BoardPromptChange`]. Reading it as one is laxer: it takes a position
@@ -450,17 +479,26 @@ pub fn is_board_prompt_change(value: &Value) -> bool {
                 .all(|key| is_text(prompt.get(key)))
         })
     };
-    let is_scope = |scope: &Value| scope.as_str().and_then(BoardPromptScope::from_text).is_some();
+    let is_scope = |scope: &Value| {
+        scope
+            .as_str()
+            .and_then(BoardPromptScope::from_text)
+            .is_some()
+    };
     let Some(change) = value.as_object() else {
         return false;
     };
     let has_position = || change.get("position").is_none_or(Value::is_number);
     match change.get("kind").and_then(Value::as_str) {
         Some("create") => {
-            is_prompt(change.get("prompt")) && change.get("scope").is_some_and(is_scope) && has_position()
+            is_prompt(change.get("prompt"))
+                && change.get("scope").is_some_and(is_scope)
+                && has_position()
         }
         Some("update") => {
-            is_prompt(change.get("prompt")) && change.get("scope").is_none_or(is_scope) && has_position()
+            is_prompt(change.get("prompt"))
+                && change.get("scope").is_none_or(is_scope)
+                && has_position()
         }
         Some("delete") => is_text(change.get("id")),
         Some("reorder") => change
@@ -538,9 +576,16 @@ fn with_home(
 }
 
 /// The entries with this one in the place of the one with the same id, or last.
-fn with_entry(entries: &[BoardPromptEntry], entry: BoardPromptEntry, key: &str) -> Vec<BoardPromptEntry> {
+fn with_entry(
+    entries: &[BoardPromptEntry],
+    entry: BoardPromptEntry,
+    key: &str,
+) -> Vec<BoardPromptEntry> {
     let mut entries = entries.to_vec();
-    match entries.iter().position(|existing| entry_key(existing) == key) {
+    match entries
+        .iter()
+        .position(|existing| entry_key(existing) == key)
+    {
         Some(index) => entries[index] = entry,
         None => entries.push(entry),
     }
@@ -619,7 +664,11 @@ fn arrange(files: &BoardPromptFiles, desired_ids: &[String], locale: Locale) -> 
 
 /// The ids with this one at a place counted from 1, or last.
 fn placed(ids: &[String], id: &str, position: Option<Number>) -> Vec<String> {
-    let mut placed: Vec<String> = ids.iter().filter(|existing| *existing != id).cloned().collect();
+    let mut placed: Vec<String> = ids
+        .iter()
+        .filter(|existing| *existing != id)
+        .cloned()
+        .collect();
     let index = position
         .map(Number::get)
         .filter(|position| position.is_finite())
@@ -886,21 +935,31 @@ mod tests {
         }
     }
 
-    type Listed = (String, String, String, BoardPromptTag, Option<BoardPromptScope>);
+    type Listed = (
+        String,
+        String,
+        String,
+        BoardPromptTag,
+        Option<BoardPromptScope>,
+    );
 
     /// What the menu shows, with a shipped message left out because the starters are recorded once already.
     fn summary(files: &BoardPromptFiles) -> (Vec<Listed>, Vec<PromptStarterId>) {
         let listed = resolve_board_prompts(files, Locale::En)
             .into_iter()
             .map(|prompt| {
-                let shipped = prompt.starter_id.map(|id| prompt_starter(id).message.english());
+                let shipped = prompt
+                    .starter_id
+                    .map(|id| prompt_starter(id).message.english());
                 let body = if shipped.as_deref() == Some(&prompt.body) {
                     "shipped".to_owned()
                 } else {
                     prompt.body
                 };
                 let shown = format!("{} | {} | {body}", prompt.name, prompt.icon);
-                let starter = prompt.starter_id.map_or_else(String::new, |id| id.to_string());
+                let starter = prompt
+                    .starter_id
+                    .map_or_else(String::new, |id| id.to_string());
                 (prompt.id, shown, starter, prompt.tag, prompt.file)
             })
             .collect();
@@ -926,7 +985,13 @@ mod tests {
             position: None,
         };
         let result = apply_board_prompt_change(&none, &update, Locale::De);
-        assert_eq!(result, BoardPromptChangeResult::Ok { ok: Is, files: none });
+        assert_eq!(
+            result,
+            BoardPromptChangeResult::Ok {
+                ok: Is,
+                files: none
+            }
+        );
     }
 
     proptest! {

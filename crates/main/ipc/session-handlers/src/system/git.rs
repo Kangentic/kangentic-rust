@@ -5,7 +5,9 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_git_core::git_command_error::{dubious_ownership_refusal_text, is_not_a_repository_error};
+use kangentic_git_core::git_command_error::{
+    dubious_ownership_refusal_text, is_not_a_repository_error,
+};
 use kangentic_git_core::git_detector::{GitDetector, GitInfo};
 use kangentic_git_worktrees::git_queue::GitLockOptions;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
@@ -88,7 +90,10 @@ impl ProjectGit for AppProjectGit {
     }
 
     fn is_on_host(&self, project_path: &str) -> bool {
-        self.worktrees.git().remote_git_runner_for(project_path).is_some()
+        self.worktrees
+            .git()
+            .remote_git_runner_for(project_path)
+            .is_some()
     }
 
     fn branches(
@@ -130,7 +135,9 @@ impl ProjectGit for AppProjectGit {
 
 impl fmt::Debug for AppProjectGit {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppProjectGit").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppProjectGit")
+            .finish_non_exhaustive()
     }
 }
 
@@ -175,7 +182,8 @@ impl GitMessages {
 
     /// `branchProjectPath`: the folder of the project, and of the open one without an id.
     fn project_path(&self, project_id: Option<&str>) -> Result<Option<String>, Failure> {
-        let other = project_id.filter(|id| !id.is_empty() && self.repos.open.id().as_deref() != Some(id));
+        let other =
+            project_id.filter(|id| !id.is_empty() && self.repos.open.id().as_deref() != Some(id));
         let path = match other {
             Some(id) => self.repos.projects.get(id)?.map(|project| project.path),
             None => self.repos.open.path(),
@@ -187,7 +195,10 @@ impl GitMessages {
     ///
     /// # Errors
     /// A refusal when git does not trust the owner of the folder, and when the projects cannot be read.
-    pub async fn list_branches(&self, project_id: Option<&str>) -> Result<Vec<GitBranchChoice>, Failure> {
+    pub async fn list_branches(
+        &self,
+        project_id: Option<&str>,
+    ) -> Result<Vec<GitBranchChoice>, Failure> {
         let Some(path) = self.project_path(project_id)? else {
             return Ok(Vec::new());
         };
@@ -254,6 +265,8 @@ impl GitMessages {
 
 impl fmt::Debug for GitMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("GitMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("GitMessages")
+            .finish_non_exhaustive()
     }
 }

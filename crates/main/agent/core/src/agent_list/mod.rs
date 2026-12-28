@@ -19,7 +19,9 @@ use std::time::Duration;
 use futures_util::future::{BoxFuture, FutureExt};
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions, DetectionServices};
-use kangentic_agent_common::agent::agent_probe_store::{AgentProbeStore, InventoryKey, RememberedInventory};
+use kangentic_agent_common::agent::agent_probe_store::{
+    AgentProbeStore, InventoryKey, RememberedInventory,
+};
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::shared::cached_singleton::CachedSingleton;
@@ -322,7 +324,9 @@ impl Inner {
     ) -> Result<Arc<AgentInfo>, Caught> {
         let path = overrides.get(adapter.name()).and_then(Option::as_deref);
         let allow_remembered = !force_refresh && self.parts.store.is_enabled();
-        adapter.detect(path, DetectOptions { allow_remembered }).await
+        adapter
+            .detect(path, DetectOptions { allow_remembered })
+            .await
     }
 
     async fn read_from_cli(
@@ -341,8 +345,10 @@ impl Inner {
             let probe = adapter.probe_auth(path)?;
             Some(probe.await.unwrap_or_default())
         };
-        let (authenticated, capabilities) =
-            tokio::join!(signed_in, adapter.discover_capabilities(path, force_refresh));
+        let (authenticated, capabilities) = tokio::join!(
+            signed_in,
+            adapter.discover_capabilities(path, force_refresh)
+        );
         let capabilities = capabilities.ok();
         // Not what a discovery that failed left: a later launch would show the agent with no models.
         if capabilities.is_some() {
@@ -416,7 +422,8 @@ impl Inner {
         })
         .await?;
         let from_store = reads.iter().filter(|read| read.from_store);
-        let agent_names: IndexSet<&'static str> = from_store.clone().map(|read| read.name).collect();
+        let agent_names: IndexSet<&'static str> =
+            from_store.clone().map(|read| read.name).collect();
         // The clock alone is not enough: a build that ended after the launch settled may hold an agent in use too.
         let has_one_in_use = from_store.clone().any(|read| read.is_in_use);
         let inventory: Inventory = reads.into_iter().map(|read| read.entry).collect();
@@ -494,10 +501,14 @@ impl Inner {
                 return Ok(None);
             }
             let read = self.read_from_cli(&*adapter, &info, false).await;
-            Ok(Some((adapter.name(), entry::entry_of(&*adapter, &info, read))))
+            Ok(Some((
+                adapter.name(),
+                entry::entry_of(&*adapter, &info, read),
+            )))
         })
         .await?;
-        let mut fresh: HashMap<&'static str, AgentDetectionInfo> = fresh.into_iter().flatten().collect();
+        let mut fresh: HashMap<&'static str, AgentDetectionInfo> =
+            fresh.into_iter().flatten().collect();
         let count = fresh.len();
 
         let (is_changed, on_changed) = {
@@ -513,7 +524,11 @@ impl Inner {
             }
             let entries = shown.list.iter();
             let next: Inventory = entries
-                .map(|entry| fresh.remove(entry.name.as_str()).unwrap_or_else(|| entry.clone()))
+                .map(|entry| {
+                    fresh
+                        .remove(entry.name.as_str())
+                        .unwrap_or_else(|| entry.clone())
+                })
                 .collect();
             let is_changed = next != shown.list;
             shown.list = Arc::clone(&next);

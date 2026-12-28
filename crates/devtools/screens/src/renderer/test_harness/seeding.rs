@@ -20,8 +20,8 @@ use serde_json::{Map, json};
 use super::lorem::{self, random_int};
 use crate::actions::DevActions;
 use crate::messages::{
-    CreateEphemeralProject, SeedArtifacts, SeedGitChanges, SeedKnowledgeGraph, SeedKnowledgeGraphReal,
-    SeedLargeConversation, SeedUsageData, SimulateLowMemory,
+    CreateEphemeralProject, SeedArtifacts, SeedGitChanges, SeedKnowledgeGraph,
+    SeedKnowledgeGraphReal, SeedLargeConversation, SeedUsageData, SimulateLowMemory,
 };
 
 /// Enough to make the conversation viewer work, and still done in one click.
@@ -119,7 +119,10 @@ fn task_input(title: String, description: String, swimlane_id: String) -> TaskCr
     }
 }
 
-async fn ask<Message: Request>(dev: &Core, message: Message) -> Result<Message::Answer, CaughtError> {
+async fn ask<Message: Request>(
+    dev: &Core,
+    message: Message,
+) -> Result<Message::Answer, CaughtError> {
     dev.request(&message).await.map_err(caught)
 }
 
@@ -154,7 +157,8 @@ impl Seeding {
     }
 
     fn succeed(&self, title: &str, message: String) {
-        self.actions.add_toast(ToastVariant::Success, title, message);
+        self.actions
+            .add_toast(ToastVariant::Success, title, message);
     }
 
     fn warn(&self, title: &str, message: &str) {
@@ -180,7 +184,9 @@ impl Seeding {
         let count = random_int(&random, 1, 2);
         let attachment = |number| {
             let caption = format!("attachment-{}-{number}", random_int(&random, 1000, 9999));
-            let picture = self.page.draw_card(&|| random_int(&random, 0, 359), &caption)?;
+            let picture = self
+                .page
+                .draw_card(&|| random_int(&random, 0, 359), &caption)?;
             let data = picture.split(',').nth(1).unwrap_or_default().to_owned();
             Some(TaskCreateInputPendingAttachment {
                 filename: format!("{caption}.png"),
@@ -198,7 +204,11 @@ impl Seeding {
         };
         let _shown = self.work(Seed::Task);
         let random = || self.page.random();
-        let plain = task_input(lorem::title(&random), lorem::description(&random), swimlane_id);
+        let plain = task_input(
+            lorem::title(&random),
+            lorem::description(&random),
+            swimlane_id,
+        );
         let input = TaskCreateInput {
             labels: Some(lorem::labels(&random)),
             priority: Some(lorem::priority(&random)),
@@ -238,7 +248,9 @@ impl Seeding {
         let tasks = self.actions.tasks();
         let worktrees = tasks.iter().filter_map(|task| task.worktree_path.clone());
         let worktrees = worktrees.filter(|path| !path.is_empty());
-        let targets: IndexSet<String> = std::iter::once(project.path.clone()).chain(worktrees).collect();
+        let targets: IndexSet<String> = std::iter::once(project.path.clone())
+            .chain(worktrees)
+            .collect();
         let _shown = self.work(Seed::Changes);
         let Some(dev) = self.actions.dev() else {
             self.warn(
@@ -349,7 +361,10 @@ impl Seeding {
     /// A new preview has semantic search off. This turns it on with the model the vectors came from. Another
     /// model would throw them away, so a model nobody knows changes nothing.
     async fn search_with_seeded_model(&self, model_tag: &str) -> Result<(), CaughtError> {
-        let Some(model) = EMBEDDING_MODELS.iter().find(|model| model.model_tag == model_tag) else {
+        let Some(model) = EMBEDDING_MODELS
+            .iter()
+            .find(|model| model.model_tag == model_tag)
+        else {
             return Ok(());
         };
         let settings = json!({ "enabled": true, "localModel": model.id });
@@ -384,7 +399,9 @@ impl Seeding {
                 );
                 return Ok(());
             }
-            DevSeedKnowledgeGraphRealOutcome::DevSeedKnowledgeGraphRealUnavailable(why) => why.unavailable,
+            DevSeedKnowledgeGraphRealOutcome::DevSeedKnowledgeGraphRealUnavailable(why) => {
+                why.unavailable
+            }
         };
         tracing::info!("[test-harness] synthetic knowledge graph seed: {unavailable}");
         let options = DevSeedKnowledgeGraphOptions {

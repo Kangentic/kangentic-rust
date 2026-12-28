@@ -139,7 +139,9 @@ fn written(values: &Values) -> String {
 /// The file without the mark of who wrote it, which is made of the computer's name.
 fn board_file(project: &Path) -> String {
     let text = fs::read_to_string(project.join("kangentic.json")).unwrap();
-    let lines = text.split('\n').filter(|line| !line.contains("\"_modifiedBy\""));
+    let lines = text
+        .split('\n')
+        .filter(|line| !line.contains("\"_modifiedBy\""));
     lines.collect::<Vec<_>>().join("\n")
 }
 
@@ -161,7 +163,10 @@ fn main() {
         fs::copy(speed.folder().join(name), file).unwrap();
     };
     place("config.json", paths.config_file());
-    place("project.json", project.join(".kangentic").join("config.json"));
+    place(
+        "project.json",
+        project.join(".kangentic").join("config.json"),
+    );
     for name in ["kangentic.json", "kangentic.local.json"] {
         place(name, project.join(name));
     }
@@ -199,7 +204,12 @@ fn main() {
             members(json!({ "theme": if saves.get() % 2 == 1 { "light" } else { "night" } }))
         },
         |change| manager.save(&change),
-        |saved| format!("{saved} {}", fs::read_to_string(paths.config_file()).unwrap()),
+        |saved| {
+            format!(
+                "{saved} {}",
+                fs::read_to_string(paths.config_file()).unwrap()
+            )
+        },
     );
 
     let board = board_files(&paths, handle);

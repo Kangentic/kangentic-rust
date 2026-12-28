@@ -13,8 +13,10 @@ use kangentic_shared_types::ResolvedExecutionTarget;
 
 /// Says whether a place can be read without starting anything (`mayReadPlaceUnattended`).
 pub trait Places: Send + Sync {
-    fn may_read<'a>(&'a self, place: Option<&'a CliPlace>)
-    -> Pin<Box<dyn Future<Output = bool> + Send + 'a>>;
+    fn may_read<'a>(
+        &'a self,
+        place: Option<&'a CliPlace>,
+    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>>;
 }
 
 impl Places for CliTargets {
@@ -54,7 +56,11 @@ impl WorkerAgents {
     }
 
     /// Where the agent keeps the conversation. None when it is not there, or cannot be looked for.
-    pub(crate) async fn locate(&self, session_type: &str, conversation: &Conversation) -> Option<String> {
+    pub(crate) async fn locate(
+        &self,
+        session_type: &str,
+        conversation: &Conversation,
+    ) -> Option<String> {
         let adapter = self.of_session(session_type)?;
         let located = adapter.locate_session_history_file(conversation.clone());
         located.await.ok().flatten()
@@ -79,7 +85,11 @@ impl WorkerAgents {
 
 impl RemoteExecutionAgents for WorkerAgents {
     fn names(&self) -> Vec<String> {
-        self.registry.list().into_iter().map(str::to_owned).collect()
+        self.registry
+            .list()
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
     }
 
     fn known_targets(&self, agent: &str) -> Vec<(String, ResolvedExecutionTarget)> {

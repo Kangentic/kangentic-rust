@@ -55,7 +55,8 @@ impl<App: 'static> MainThread<App> {
 
     /// `None` on another thread, and when the app is gone.
     fn here() -> Option<Rc<App>> {
-        let app = HERE.with_borrow(|here| here.get(&TypeId::of::<App>()).and_then(Weak::upgrade))?;
+        let app =
+            HERE.with_borrow(|here| here.get(&TypeId::of::<App>()).and_then(Weak::upgrade))?;
         app.downcast().ok()
     }
 

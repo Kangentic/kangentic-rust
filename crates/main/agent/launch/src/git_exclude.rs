@@ -23,7 +23,11 @@ const EXCLUDE_MARKER_PREFIX: &str = "# kangentic:";
 
 /// The git folder of this checkout: `.git`, or for a worktree the folder its `.git` file names. `None` when
 /// `directory` is no checkout, or its `.git` cannot be read.
-pub fn resolve_git_dir(files: &(impl Files + ?Sized), platform: Platform, directory: &str) -> Option<String> {
+pub fn resolve_git_dir(
+    files: &(impl Files + ?Sized),
+    platform: Platform,
+    directory: &str,
+) -> Option<String> {
     let dot_git = platform.join(&[directory, ".git"]);
     if files.stat(&dot_git).ok()?.kind == EntryKind::Directory {
         return Some(dot_git);
@@ -55,7 +59,11 @@ const GIT_FATAL_EXIT_STATUS: i64 = 128;
 
 /// Whether there is no `.git` in this folder or in any above it, which is where git looks. `false` when one
 /// cannot be ruled out.
-fn has_no_git_entry_above(files: &(impl Files + ?Sized), platform: Platform, directory: &str) -> bool {
+fn has_no_git_entry_above(
+    files: &(impl Files + ?Sized),
+    platform: Platform,
+    directory: &str,
+) -> bool {
     let mut current = platform.resolve(&[directory]);
     loop {
         match files.link_stat(&platform.join(&[&current, ".git"])) {
@@ -103,7 +111,10 @@ pub async fn read_file_tracking<Files_: Files + ?Sized + 'static>(
         Some(UNTRACKED_EXIT_STATUS) => FileTracking::Untracked,
         // A folder outside any repository tracks nothing. In one, git refused to answer.
         Some(GIT_FATAL_EXIT_STATUS)
-            if blocking(files, move |files| has_no_git_entry_above(files, platform, &cwd)).await =>
+            if blocking(files, move |files| {
+                has_no_git_entry_above(files, platform, &cwd)
+            })
+            .await =>
         {
             FileTracking::Untracked
         }
@@ -126,7 +137,10 @@ pub fn settings_base_directory<'a>(
     tracking: Option<FileTracking>,
 ) -> &'a str {
     let is_untracked = tracking == Some(FileTracking::Untracked);
-    if cwd == project_root || is_untracked || !files.exists(&settings_file(platform, cwd, settings_folder)) {
+    if cwd == project_root
+        || is_untracked
+        || !files.exists(&settings_file(platform, cwd, settings_folder))
+    {
         project_root
     } else {
         cwd
@@ -173,8 +187,14 @@ impl SettingsTrackingLedger {
         }
         // Git takes forward slashes on every platform.
         let relative_path = format!("{}/settings.json", self.settings_folder);
-        let tracking =
-            read_file_tracking(&self.off_main, &self.disk, self.platform, cwd, &relative_path).await;
+        let tracking = read_file_tracking(
+            &self.off_main,
+            &self.disk,
+            self.platform,
+            cwd,
+            &relative_path,
+        )
+        .await;
         self.answers().insert(cwd.to_owned(), tracking);
     }
 
@@ -236,7 +256,10 @@ fn append_exclude_lines(
     disk.create_directories(&platform.dirname(&file.path))?;
     let needs_newline = !file.content.is_empty() && !file.content.ends_with('\n');
     let start = if needs_newline { "\n" } else { "" };
-    disk.append(&file.path, format!("{start}{}\n", lines.join("\n")).as_bytes())
+    disk.append(
+        &file.path,
+        format!("{start}{}\n", lines.join("\n")).as_bytes(),
+    )
 }
 
 /// Hides the files these patterns name. The ones already in the file stay as they are. When it fails the files
@@ -261,7 +284,10 @@ pub fn ensure_local_git_excludes(
         if lines.is_empty() {
             return Ok(());
         }
-        if !there.iter().any(|line| line.starts_with(EXCLUDE_MARKER_PREFIX)) {
+        if !there
+            .iter()
+            .any(|line| line.starts_with(EXCLUDE_MARKER_PREFIX))
+        {
             lines.insert(0, EXCLUDE_MARKER);
         }
         append_exclude_lines(disk, platform, &file, &lines)
@@ -287,7 +313,11 @@ pub fn seed_local_git_excludes_once(
     let Some(file) = read_exclude_file(disk, platform, directory)? else {
         return Ok(());
     };
-    if file.content.split('\n').any(|line| js::trim(line) == marker) {
+    if file
+        .content
+        .split('\n')
+        .any(|line| js::trim(line) == marker)
+    {
         return Ok(());
     }
     append_exclude_lines(disk, platform, &file, &[&[marker], patterns].concat())

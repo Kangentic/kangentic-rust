@@ -57,25 +57,34 @@ impl Worktrees {
 
     /// `purgeExpiredSetAside(ownership, nowMs)`: deletes what was set aside too long ago, and says how many.
     /// The time is in the name. A name without one is not this app's, and stays.
-    pub async fn purge_expired_set_aside(&self, ownership: &VerifiedOwnership, now_ms: i64) -> usize {
+    pub async fn purge_expired_set_aside(
+        &self,
+        ownership: &VerifiedOwnership,
+        now_ms: i64,
+    ) -> usize {
         let platform = self.platform();
         let mut purged = 0;
         for kind in SetAsideKind::ALL {
             let root = self.set_aside_root_for(ownership.project_path(), kind);
             let folder = root.clone();
-            let names = self.on_disk(move |disk| disk.readdir(&folder, platform)).await;
+            let names = self
+                .on_disk(move |disk| disk.readdir(&folder, platform))
+                .await;
             for name in names.unwrap_or_default() {
                 if self.is_shutting_down() {
                     return purged;
                 }
-                let is_expired =
-                    aside_time_of(&name).is_some_and(|time| now_ms - time >= SET_ASIDE_RETENTION_MS);
+                let is_expired = aside_time_of(&name)
+                    .is_some_and(|time| now_ms - time >= SET_ASIDE_RETENTION_MS);
                 if !is_expired {
                     continue;
                 }
                 let watch = While(|| !self.is_shutting_down());
                 let path = platform.join(&[&root, &name]);
-                match self.delete_tree_without_following_links(&path, &watch).await {
+                match self
+                    .delete_tree_without_following_links(&path, &watch)
+                    .await
+                {
                     Ok(TreeDeletion::Deleted) => purged += 1,
                     Ok(TreeDeletion::Stopped) => {}
                     Err(error) => tracing::warn!("[SET_ASIDE] Could not delete {name}: {error}"),
@@ -107,8 +116,15 @@ mod tests {
             folder.write("orphan/work.txt", "work");
             make_link(&folder, "live", "orphan/link", LinkKind::Junction);
             let orphan = folder.at("orphan");
-            let moved = fake.worktrees.move_into_set_aside(&project, kind, &orphan).await;
-            assert!(moved.unwrap().starts_with(&folder.at(".kangentic/set-aside")));
+            let moved = fake
+                .worktrees
+                .move_into_set_aside(&project, kind, &orphan)
+                .await;
+            assert!(
+                moved
+                    .unwrap()
+                    .starts_with(&folder.at(".kangentic/set-aside"))
+            );
         }
         folder.write(".kangentic/set-aside/tasks/by-hand/work.txt", "work");
         let ownership = grant_ownership(&project);
@@ -151,7 +167,10 @@ mod tests {
                 folder.write(&format!("orphan/{number:02}.txt"), "work");
             }
             let orphan = folder.at("orphan");
-            let moved = fake.worktrees.move_into_set_aside(&project, kind, &orphan).await;
+            let moved = fake
+                .worktrees
+                .move_into_set_aside(&project, kind, &orphan)
+                .await;
             assert!(moved.is_some());
         }
         let files_in = |kind: &str| {

@@ -5,7 +5,10 @@ use kangentic_shared_types::{OrUnknown, SessionSpawnStrategy, SessionTarget, Swi
 /// Which session a column runs. The main one without a column.
 #[must_use]
 pub fn resolve_session_target(lane: Option<&Swimlane>) -> OrUnknown<SessionTarget> {
-    lane.map_or_else(|| SessionTarget::Main.into(), |lane| lane.session_target.clone())
+    lane.map_or_else(
+        || SessionTarget::Main.into(),
+        |lane| lane.session_target.clone(),
+    )
 }
 
 /// The column whose own session a task runs there. `None` for the task's main session.

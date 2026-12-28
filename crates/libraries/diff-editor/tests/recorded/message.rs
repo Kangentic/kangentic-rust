@@ -17,7 +17,8 @@ fn tells_that_a_text_cannot_be_changed() {
                 match step[0].as_str() {
                     Some("type") => bounds = Some(Bounds::new(line)),
                     Some("move") => {
-                        let number = |index: usize| usize::try_from(step[index].as_u64().unwrap()).unwrap();
+                        let number =
+                            |index: usize| usize::try_from(step[index].as_u64().unwrap()).unwrap();
                         let place = Position::new(number(1), number(2));
                         bounds = bounds.filter_map_holds(place);
                     }
@@ -32,9 +33,12 @@ fn tells_that_a_text_cannot_be_changed() {
             markup()
         );
         let of_alert = |text: &str, style: &str| {
-            format!("<div aria-atomic=\"true\" class=\"monaco-alert\" role=\"alert\"{style}>{text}</div>")
+            format!(
+                "<div aria-atomic=\"true\" class=\"monaco-alert\" role=\"alert\"{style}>{text}</div>"
+            )
         };
-        let of_status = "<div aria-atomic=\"true\" aria-live=\"polite\" class=\"monaco-status\"></div>";
+        let of_status =
+            "<div aria-atomic=\"true\" aria-live=\"polite\" class=\"monaco-status\"></div>";
         let aloud = format!(
             "<body><div class=\"monaco-aria-container\">{}{}{of_status}{of_status}</div></body>",
             of_alert(READ_ONLY, " style=\"visibility: visible;\""),

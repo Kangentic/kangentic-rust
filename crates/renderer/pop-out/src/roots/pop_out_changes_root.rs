@@ -9,8 +9,11 @@ use kangentic_ui_stores_board::screen::{BOARD, use_picked, use_shown};
 
 fn draw_panel(app: &PopOutApp, panel: ChangesPanel) -> Element {
     let panel = app.screens.changes_panel(panel);
-    app.screens
-        .panel_error_boundary("Changes panel", t!("Failed to load the Changes panel"), panel)
+    app.screens.panel_error_boundary(
+        "Changes panel",
+        t!("Failed to load the Changes panel"),
+        panel,
+    )
 }
 
 #[component]
@@ -19,7 +22,9 @@ pub fn PopOutChangesRoot(params: PopOutTaskParams) -> Element {
     let stores = app.stores.clone();
     let project_path = use_picked((), move |()| stores.current_project_path());
     let stores = app.stores.clone();
-    let default_base_branch = use_picked((), move |()| stores.config().git.default_base_branch.clone());
+    let default_base_branch = use_picked((), move |()| {
+        stores.config().git.default_base_branch.clone()
+    });
     let task = use_shown(&BOARD, params.task_id.clone(), |board, task_id| {
         board.tasks.iter().find(|task| task.id == *task_id).cloned()
     });
@@ -33,10 +38,13 @@ pub fn PopOutChangesRoot(params: PopOutTaskParams) -> Element {
             }
         };
     };
-    let base_branch = [task.base_branch.clone().unwrap_or_default(), default_base_branch]
-        .into_iter()
-        .find(|branch| !branch.is_empty())
-        .unwrap_or_else(|| "main".to_owned());
+    let base_branch = [
+        task.base_branch.clone().unwrap_or_default(),
+        default_base_branch,
+    ]
+    .into_iter()
+    .find(|branch| !branch.is_empty())
+    .unwrap_or_else(|| "main".to_owned());
     draw_panel(
         &app,
         ChangesPanel {
@@ -82,7 +90,9 @@ fn UnboardedTaskRoot(params: PopOutTaskParams) -> Element {
 #[component]
 fn CompletedChangesRoot(params: PopOutTaskParams, task: Shared<Task>) -> Element {
     let app = use_pop_out_app();
-    let read = app.screens.use_task_changes(&params.project_id, &params.task_id);
+    let read = app
+        .screens
+        .use_task_changes(&params.project_id, &params.task_id);
     if read.is_loading {
         return app.screens.centered_spinner(None, None);
     }

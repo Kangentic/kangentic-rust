@@ -39,7 +39,11 @@ pub(crate) fn words(text: &str) -> impl Iterator<Item = &str> {
 /// original writes its text out.
 pub(crate) fn cut(text: &str, units: usize) -> String {
     let kept = js::first_units(text, units);
-    let half = if js::length(kept) < units { "\u{FFFD}" } else { "" };
+    let half = if js::length(kept) < units {
+        "\u{FFFD}"
+    } else {
+        ""
+    };
     format!("{kept}{half}")
 }
 
@@ -70,7 +74,10 @@ static QUESTION_WORDS: LazyLock<HashSet<&str>> = LazyLock::new(|| {
 pub fn content_words(text: &str) -> Vec<String> {
     static OTHER: LazyLock<Regex> = LazyLock::new(|| {
         let spaces = js::SPACE.trim_start_matches('[').trim_end_matches(']');
-        #[expect(clippy::expect_used, reason = "the pattern is a constant, and a test uses it")]
+        #[expect(
+            clippy::expect_used,
+            reason = "the pattern is a constant, and a test uses it"
+        )]
         Regex::new(&format!(r"[^\p{{L}}\p{{M}}\p{{N}}_\-{spaces}]")).expect("a valid pattern")
     });
     let lower = text.to_lowercase();

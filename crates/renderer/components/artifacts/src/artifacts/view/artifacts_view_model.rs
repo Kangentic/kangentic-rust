@@ -7,14 +7,15 @@ use kangentic_shared_content::artifacts::local_artifacts::{
 };
 use kangentic_shared_content::artifacts::task_artifacts::artifact_display_name;
 use kangentic_shared_types::{
-    LocalArtifact, LocalArtifactOriginalKind, LocalArtifactVersion, Number, TaskArtifact, TaskArtifactSource,
-    ViewerVersionRef, ViewerVersionRefOriginal,
+    LocalArtifact, LocalArtifactOriginalKind, LocalArtifactVersion, Number, TaskArtifact,
+    TaskArtifactSource, ViewerVersionRef, ViewerVersionRefOriginal,
 };
 use kangentic_ui_stores::local_artifacts::ArtifactBuilding;
 use serde::Serialize;
 
 /// The Original, as a version to show.
-pub const ORIGINAL: ViewerVersionRef = ViewerVersionRef::Original(ViewerVersionRefOriginal::Original);
+pub const ORIGINAL: ViewerVersionRef =
+    ViewerVersionRef::Original(ViewerVersionRefOriginal::Original);
 
 /// Two numbers in rising order.
 pub(crate) fn rising(left: Number, right: Number) -> Ordering {
@@ -56,9 +57,10 @@ pub fn shown_version(
 ) -> Option<ViewerVersionRef> {
     let exists = match picked {
         Some(ViewerVersionRef::Original(_)) => artifact.original.is_some(),
-        Some(ViewerVersionRef::Number(number)) => {
-            artifact.versions.iter().any(|version| version.number == *number)
-        }
+        Some(ViewerVersionRef::Number(number)) => artifact
+            .versions
+            .iter()
+            .any(|version| version.number == *number),
         None => false,
     };
     if exists {
@@ -153,7 +155,8 @@ pub enum ArtifactCardKind {
     },
 }
 
-const DOCUMENT_PRODUCTS: [(&str, &str); 3] = [("xls", "Excel"), ("doc", "Word"), ("ppt", "PowerPoint")];
+const DOCUMENT_PRODUCTS: [(&str, &str); 3] =
+    [("xls", "Excel"), ("doc", "Word"), ("ppt", "PowerPoint")];
 
 fn named(name: &str) -> ArtifactCardKind {
     ArtifactCardKind::Named {

@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{
-    Call, Push, accounts, agents, analytics, board_config, browser, config, dialog, dictation, gpu_health,
-    keybindings, knowledge_graph, language, mcp_server, mobile, notifications, shell,
+    Call, Push, accounts, agents, analytics, board_config, browser, config, dialog, dictation,
+    gpu_health, keybindings, knowledge_graph, language, mcp_server, mobile, notifications, shell,
 };
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -16,9 +16,9 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::*;
 use kangentic_ui_artifacts::app::{ArtifactsApp, ArtifactsParts, use_artifacts_app_provider};
 use kangentic_ui_common::outside::{
-    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, SplicedText,
-    SuggestionMenuOptions, SuggestionMenuState, TemplateSegment, TemplateVariableTrigger,
-    use_outside_provider,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside,
+    SplicedText, SuggestionMenuOptions, SuggestionMenuState, TemplateSegment,
+    TemplateVariableTrigger, use_outside_provider,
 };
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_dialogs::app::DialogPieces;
@@ -30,18 +30,23 @@ use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
 use kangentic_ui_kit::IconData;
 use kangentic_ui_kit::drag::provide_drag_help;
 use kangentic_ui_kit::icon::{CALENDAR, CLOCK};
-use kangentic_ui_kit::link::{Answer as CoreAnswer, Core, CoreLink, Following, RawUpdate, use_core_provider};
+use kangentic_ui_kit::link::{
+    Answer as CoreAnswer, Core, CoreLink, Following, RawUpdate, use_core_provider,
+};
 use kangentic_ui_settings_panel::app::{
     OpenParts, StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
 };
-use kangentic_ui_settings_panel::settings::app_settings_panel::{SettingsContent, SettingsTabContext};
+use kangentic_ui_settings_panel::settings::app_settings_panel::{
+    SettingsContent, SettingsTabContext,
+};
 use kangentic_ui_settings_panel::settings::settings_registry::registry_of;
 use kangentic_ui_settings_panel::settings::settings_search::{
     SettingsSearchProvider, compute_search_results,
 };
 use kangentic_ui_settings_panel::settings::settings_tabs::SettingsTab;
 use kangentic_ui_settings_tabs::app::{
-    OpenTabParts, ProjectRelocation, SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider,
+    OpenTabParts, ProjectRelocation, SettingsTabsApp, SettingsTabsParts,
+    use_settings_tabs_app_provider,
 };
 use kangentic_ui_settings_tabs::tabs::settings_tab;
 use kangentic_ui_settings_tabs::terminal_tab::TerminalColorKey;
@@ -115,8 +120,14 @@ const PUSHES: &[(&str, &str)] = &[
         mobile::OnPairingConfirmed::CHANNEL,
         mobile::OnPairingConfirmed::METHOD,
     ),
-    (mobile::OnPairingEnded::CHANNEL, mobile::OnPairingEnded::METHOD),
-    (mobile::OnStateChanged::CHANNEL, mobile::OnStateChanged::METHOD),
+    (
+        mobile::OnPairingEnded::CHANNEL,
+        mobile::OnPairingEnded::METHOD,
+    ),
+    (
+        mobile::OnStateChanged::CHANNEL,
+        mobile::OnStateChanged::METHOD,
+    ),
 ];
 
 /// The core, over the same main process as the stores.
@@ -180,7 +191,12 @@ impl OpenParts for Elsewhere {
         })
     }
 
-    fn rate_limit_track(&self, limit_window: Option<&RateLimitWindow>, now: f64, class: &str) -> Element {
+    fn rate_limit_track(
+        &self,
+        limit_window: Option<&RateLimitWindow>,
+        now: f64,
+        class: &str,
+    ) -> Element {
         let used = limit_window.map_or(0.0, |window| js::round(window.used_percentage.get()));
         let marker = limit_window.and_then(|window| {
             let duration = window.window_duration_seconds?.get();
@@ -217,7 +233,10 @@ impl OpenParts for Elsewhere {
     }
 
     fn format_reset_time(&self, epoch_seconds: f64) -> String {
-        #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds is below 2^53")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a time in milliseconds is below 2^53"
+        )]
         let now = (self.now)() as f64;
         let left = format_duration(epoch_seconds.mul_add(1000.0, -now));
         format!("Resets in {left}")
@@ -392,18 +411,25 @@ impl ShownTabs {
         if let Some(id) = said::<Option<String>>(state, "openProject") {
             app.projects.set(|projects| {
                 let mut rows = projects.projects.iter();
-                projects.current_project = rows.find(|project| Some(&project.id) == id.as_ref()).cloned();
+                projects.current_project = rows
+                    .find(|project| Some(&project.id) == id.as_ref())
+                    .cloned();
             });
         }
         if let Some(change) = state.get("global").and_then(Value::as_object) {
             let next = merged(&*app.configs.get().global_config, change);
             self.main.global.replace(next.clone());
-            app.configs.set(|configs| configs.global_config = next.into());
+            app.configs
+                .set(|configs| configs.global_config = next.into());
         }
         if let Some(rows) = said::<Vec<Value>>(state, "shortcuts") {
             self.main.keep_shortcuts(&rows);
-            if let Some(shortcuts) = said::<Vec<BoardConfigGetShortcutsResultItem>>(state, "shortcuts") {
-                self.tabs.board.set(|board| board.shortcuts = shortcuts.into());
+            if let Some(shortcuts) =
+                said::<Vec<BoardConfigGetShortcutsResultItem>>(state, "shortcuts")
+            {
+                self.tabs
+                    .board
+                    .set(|board| board.shortcuts = shortcuts.into());
             }
         }
         if let Some(prompts) = said::<BoardPromptFiles>(state, "prompts") {
@@ -411,10 +437,12 @@ impl ShownTabs {
             self.main.push_prompts();
         }
         if let Some(prefers) = said::<bool>(state, "systemPrefersDark") {
-            app.configs.set(|configs| configs.system_prefers_dark = prefers);
+            app.configs
+                .set(|configs| configs.system_prefers_dark = prefers);
         }
         if let Some(path) = said::<Option<String>>(state, "settingsPath") {
-            app.configs.set(|configs| configs.project_settings_path = path);
+            app.configs
+                .set(|configs| configs.project_settings_path = path);
         }
         if let Some(own) = said::<Option<ConfigPatch>>(state, "overrides") {
             let path = app.configs.get().project_settings_path.clone();
@@ -445,7 +473,9 @@ impl ShownTabs {
         }
         if let Some(progress) = said::<Option<DictationModelProgress>>(state, "modelProgress") {
             let progress = progress.map(Shared::from);
-            self.tabs.dictation.set(|shown| shown.model_progress = progress);
+            self.tabs
+                .dictation
+                .set(|shown| shown.model_progress = progress);
         }
         if let Some(phones) = state.get("phones") {
             self.tabs.mobile.set(|shown| {
@@ -620,7 +650,13 @@ impl Outside for Around {
         self.example.template_variable_trigger(value, start, end)
     }
 
-    fn splice_at_range(&self, value: &str, start: usize, end: usize, inserted: &str) -> SplicedText {
+    fn splice_at_range(
+        &self,
+        value: &str,
+        start: usize,
+        end: usize,
+        inserted: &str,
+    ) -> SplicedText {
         self.example.splice_at_range(value, start, end, inserted)
     }
 
@@ -652,7 +688,12 @@ impl Outside for Around {
         ipc_error::as_sentence(reason)
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+    ) {
         self.main.report(area, operation, error);
     }
 

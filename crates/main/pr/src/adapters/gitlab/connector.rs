@@ -14,16 +14,16 @@ use kangentic_boards_shared::shared::unclassified_defect::{
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::strip_ansi_control_codes;
 use kangentic_shared_types::{
-    Number, PRCheck, PRCheckStatus, PRChecks, PRCreateBlock, PRCreateBlockKind, PRHead, PRMergeReadiness,
-    PRState, UNNAMED_FORK_REPOSITORY,
+    Number, PRCheck, PRCheckStatus, PRChecks, PRCreateBlock, PRCreateBlockKind, PRHead,
+    PRMergeReadiness, PRState, UNNAMED_FORK_REPOSITORY,
 };
 use serde_json::{Value, json};
 
 use super::remote::GitLabRemote;
 use crate::adapters::number_of;
 use crate::adapters::site::{
-    Place, Provider, SEEN_TTL_MS, Site, SiteConnectorParts, filled_in, host_of, id_after, needed, number_in,
-    present, text_in,
+    Place, Provider, SEEN_TTL_MS, Site, SiteConnectorParts, filled_in, host_of, id_after, needed,
+    number_in, present, text_in,
 };
 use crate::shared::base_history::drop_candidates_sharing_base_history;
 use crate::shared::ci_log_tail::{strip_log_timestamp, tail_raw_log};
@@ -55,8 +55,12 @@ static COMMANDS: LazyLock<[JsRegex; 2]> = LazyLock::new(|| {
     ]
     .map(|source| JsRegex::new(source, ""))
 });
-static MERGE_REQUEST_URL: LazyLock<JsRegex> =
-    LazyLock::new(|| JsRegex::new(r"https?:\/\/[^\s/]+(?:\/[^\s/]+)+?\/-\/merge_requests\/(\d+)", ""));
+static MERGE_REQUEST_URL: LazyLock<JsRegex> = LazyLock::new(|| {
+    JsRegex::new(
+        r"https?:\/\/[^\s/]+(?:\/[^\s/]+)+?\/-\/merge_requests\/(\d+)",
+        "",
+    )
+});
 static RUNNER_LINE_PREFIX: LazyLock<JsRegex> =
     LazyLock::new(|| JsRegex::new(r"^\d{4}-\d{2}-\d{2}T[\d:.]+Z [0-9a-f]{2}[OE][ +]", ""));
 static SECTION_MARKER: LazyLock<JsRegex> =
@@ -218,7 +222,12 @@ impl Candidate for MergeRequest {
 fn is_queued(pipeline: &str) -> bool {
     matches!(
         pipeline,
-        "created" | "waiting_for_resource" | "preparing" | "pending" | "scheduled" | "waiting_for_callback"
+        "created"
+            | "waiting_for_resource"
+            | "preparing"
+            | "pending"
+            | "scheduled"
+            | "waiting_for_callback"
     )
 }
 
@@ -306,7 +315,10 @@ impl SourceProject {
 type SourceProjects = HashMap<(String, String), (i64, Option<SourceProject>)>;
 
 /// `forkPushRight`
-const fn fork_push_right(allows_collaboration: Option<bool>, viewer_can_push: Option<bool>) -> Option<bool> {
+const fn fork_push_right(
+    allows_collaboration: Option<bool>,
+    viewer_can_push: Option<bool>,
+) -> Option<bool> {
     match (allows_collaboration, viewer_can_push) {
         (Some(true), _) | (_, Some(true)) => Some(true),
         (Some(false), Some(false)) => Some(false),
@@ -374,7 +386,11 @@ impl GitLabConnector {
         self.first_remote(remote_urls.get(..1)?)
     }
 
-    fn session(&self, credential: &GitLabCredential, remote: &GitLabRemote) -> Result<Session, BoardError> {
+    fn session(
+        &self,
+        credential: &GitLabCredential,
+        remote: &GitLabRemote,
+    ) -> Result<Session, BoardError> {
         let project_path = project_path_for(&credential.site, remote);
         Ok(Session {
             client: Arc::new(GitLabClient::new(&self.site.parts.accounts, credential)),
@@ -385,13 +401,19 @@ impl GitLabConnector {
     }
 
     /// A session on a project that this sign-in can open.
-    async fn open(&self, credential: &GitLabCredential, remote: &GitLabRemote) -> Result<Session, PrError> {
+    async fn open(
+        &self,
+        credential: &GitLabCredential,
+        remote: &GitLabRemote,
+    ) -> Result<Session, PrError> {
         let session = self.session(credential, remote)?;
         let (client, route) = (Arc::clone(&session.client), session.project_route.clone());
         let read = async move { client.request(&route, &[]).await.map(drop) };
         let key = format!("{}\0{}", session.client.base(), session.project_path);
         let named = format!("project {}", session.project_path);
-        self.site.ensure_visible(key, &named, &session.host, read).await?;
+        self.site
+            .ensure_visible(key, &named, &session.host, read)
+            .await?;
         Ok(session)
     }
 
@@ -428,7 +450,11 @@ impl GitLabConnector {
     }
 
     /// `headFor`
-    async fn head_of(&self, session: &Session, raw: &MergeRequest) -> Result<Option<PRHead>, BoardError> {
+    async fn head_of(
+        &self,
+        session: &Session,
+        raw: &MergeRequest,
+    ) -> Result<Option<PRHead>, BoardError> {
         let Some(sha) = raw.sha.clone() else {
             return Ok(None);
         };
@@ -444,7 +470,10 @@ impl GitLabConnector {
         };
         Ok(Some(PRHead {
             sha: Some(sha),
-            branch: raw.source_branch.clone().filter(|branch| !branch.is_empty()),
+            branch: raw
+                .source_branch
+                .clone()
+                .filter(|branch| !branch.is_empty()),
             repository,
             maintainer_can_push,
         }))
@@ -501,11 +530,20 @@ impl GitLabConnector {
         ];
         let answer = session.client.request(&route, &query).await?;
         let items = merge_requests_in(session, &answer.data)?;
-        let best = disambiguate_pr_candidates(&items, MergeRequest::is_open, base_branch, Some(branch_name));
+        let best = disambiguate_pr_candidates(
+            &items,
+            MergeRequest::is_open,
+            base_branch,
+            Some(branch_name),
+        );
         let Some(best) = best else { return Ok(None) };
         // The list leaves out what tells whether it can merge.
-        let full = self.merge_request(session, needed(best.iid, "number")?).await?;
-        let found = self.resolved(session, full.as_ref().unwrap_or(best)).await?;
+        let full = self
+            .merge_request(session, needed(best.iid, "number")?)
+            .await?;
+        let found = self
+            .resolved(session, full.as_ref().unwrap_or(best))
+            .await?;
         Ok(Some(found))
     }
 
@@ -555,7 +593,11 @@ impl GitLabConnector {
         }))
     }
 
-    async fn read_checks(&self, session: &Session, iid: Number) -> Result<Option<PRChecks>, PrError> {
+    async fn read_checks(
+        &self,
+        session: &Session,
+        iid: Number,
+    ) -> Result<Option<PRChecks>, PrError> {
         let Some(raw) = self.merge_request(session, iid).await? else {
             return Ok(None);
         };
@@ -564,8 +606,14 @@ impl GitLabConnector {
         let pipeline = raw.head_pipeline.flatten();
         if let Some((id, pipeline)) = pipeline.and_then(|pipeline| Some((pipeline.id?, pipeline))) {
             let route = format!("{}/pipelines/{id}", session.project_route);
-            let jobs = session.client.paginate(&format!("{route}/jobs"), &[]).await?;
-            let bridges = session.client.paginate(&format!("{route}/bridges"), &[]).await?;
+            let jobs = session
+                .client
+                .paginate(&format!("{route}/jobs"), &[])
+                .await?;
+            let bridges = session
+                .client
+                .paginate(&format!("{route}/bridges"), &[])
+                .await?;
             let fallback_url = pipeline.web_url.as_deref().unwrap_or(&page_url);
             for (rows, id_prefix) in [(jobs, JOB_ID_PREFIX), (bridges, BRIDGE_ID_PREFIX)] {
                 for row in &rows {
@@ -619,13 +667,16 @@ impl GitLabConnector {
             })
         };
         let site = &self.site;
-        let credential = site.account_for(&remote.web_url(), Some(&remote.host_name)).await;
+        let credential = site
+            .account_for(&remote.web_url(), Some(&remote.host_name))
+            .await;
         let Some(credential) = credential.filter(|credential| !site.was_refused(credential)) else {
             return blocked(PRCreateBlockKind::SignInMissing);
         };
         if credential.scopes.is_none() {
             // It is saved with the sign-in, so the next look knows. Nobody waits for it.
-            let (accounts, reports) = (site.parts.accounts.clone(), Arc::clone(&site.parts.reports));
+            let (accounts, reports) =
+                (site.parts.accounts.clone(), Arc::clone(&site.parts.reports));
             tokio::spawn(async move {
                 if let Err(error) = with_known_scopes(&accounts, credential).await {
                     let (provider, run) = (PrReadProvider::Gitlab, PrReadRun::default());
@@ -643,9 +694,9 @@ impl GitLabConnector {
 }
 
 fn merge_requests_in(session: &Session, data: &Value) -> Result<Vec<MergeRequest>, BoardError> {
-    let rows = data
-        .as_array()
-        .ok_or_else(|| BoardError::refusal(format!("{} did not answer like GitLab.", session.host)))?;
+    let rows = data.as_array().ok_or_else(|| {
+        BoardError::refusal(format!("{} did not answer like GitLab.", session.host))
+    })?;
     rows.iter().map(MergeRequest::read).collect()
 }
 
@@ -668,7 +719,9 @@ impl PrConnector for GitLabConnector {
     }
 
     fn matches_command(&self, command_detail: &str) -> bool {
-        COMMANDS.iter().any(|pattern| pattern.is_match(command_detail))
+        COMMANDS
+            .iter()
+            .any(|pattern| pattern.is_match(command_detail))
     }
 
     fn extract(&self, scrollback: &str) -> Option<DetectedPr> {
@@ -693,7 +746,8 @@ impl PrConnector for GitLabConnector {
             };
             let find = async |credential: GitLabCredential| {
                 let session = self.open(&credential, &remote).await?;
-                self.find_for_branch(&session, branch_name, base_branch).await
+                self.find_for_branch(&session, branch_name, base_branch)
+                    .await
             };
             let place = place_of(&remote)?;
             self.site
@@ -786,7 +840,9 @@ impl PrConnector for GitLabConnector {
                 let session = self.open(&credential, &remote).await?;
                 self.read_checks(&session, pr_number).await
             };
-            self.site.ask(&place_of(&remote)?, "mr_checks", None, read).await
+            self.site
+                .ask(&place_of(&remote)?, "mr_checks", None, read)
+                .await
         }))
     }
 
@@ -810,7 +866,9 @@ impl PrConnector for GitLabConnector {
                 let raw = session.client.request_text(&route).await?;
                 Ok(raw.map(|raw| tail_raw_log(&raw, strip_log_line, max_units)))
             };
-            self.site.ask(&place_of(&remote)?, "mr_log", None, read).await
+            self.site
+                .ask(&place_of(&remote)?, "mr_log", None, read)
+                .await
         }))
     }
 
@@ -820,12 +878,12 @@ impl PrConnector for GitLabConnector {
         input: &'call PrCreateInput,
     ) -> Supported<'call, PrCreated> {
         Some(Box::pin(async move {
-            let remote = self
-                .primary_remote_for(repo_cwd)
-                .await
-                .ok_or_else(|| PrError::Unavailable("This repository has no GitLab remote.".to_owned()))?;
+            let remote = self.primary_remote_for(repo_cwd).await.ok_or_else(|| {
+                PrError::Unavailable("This repository has no GitLab remote.".to_owned())
+            })?;
             let create = async |credential: GitLabCredential| {
-                self.create(&self.session(&credential, &remote)?, input).await
+                self.create(&self.session(&credential, &remote)?, input)
+                    .await
             };
             self.site
                 .ask(&place_of(&remote)?, "mr_create", None, create)
@@ -837,10 +895,15 @@ impl PrConnector for GitLabConnector {
         &'call self,
         repo_cwd: &'call str,
     ) -> Supported<'call, Option<PRCreateBlock>> {
-        Some(Box::pin(async move { Ok(self.blocked_reason(repo_cwd).await) }))
+        Some(Box::pin(
+            async move { Ok(self.blocked_reason(repo_cwd).await) },
+        ))
     }
 
-    fn sign_in_missing_for<'call>(&'call self, pr_url: &'call str) -> Supported<'call, Option<String>> {
+    fn sign_in_missing_for<'call>(
+        &'call self,
+        pr_url: &'call str,
+    ) -> Supported<'call, Option<String>> {
         Some(Box::pin(async move {
             Ok(self.site.sign_in_missing_for(pr_url).await)
         }))

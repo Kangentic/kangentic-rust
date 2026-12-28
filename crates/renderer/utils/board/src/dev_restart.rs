@@ -82,8 +82,9 @@ pub fn count_working_agents(
     sessions: &[Session],
     activity_of: impl Fn(&str) -> Option<ActivityState>,
 ) -> usize {
-    let is_working =
-        |session: &&Session| session.status == SessionStatus::Running && is_active(activity_of(&session.id));
+    let is_working = |session: &&Session| {
+        session.status == SessionStatus::Running && is_active(activity_of(&session.id))
+    };
     sessions.iter().filter(is_working).count()
 }
 

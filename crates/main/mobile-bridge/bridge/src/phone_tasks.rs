@@ -77,10 +77,19 @@ pub trait PhoneTasks {
     fn open(&self, project_id: &str, task_id: &str) -> Work<TaskStart>;
 
     /// Calls `on_accepted` once the pause is certain, before the agent has ended.
-    fn pause(&self, project_id: &str, task_id: &str, on_accepted: Box<dyn FnOnce()>) -> Work<PauseOutcome>;
+    fn pause(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        on_accepted: Box<dyn FnOnce()>,
+    ) -> Work<PauseOutcome>;
 
     /// What the worktree has that is nowhere else.
-    fn unsaved_in_worktree(&self, worktree: &str, probe: UnsavedWorkProbe) -> Work<GitPendingChangesResult>;
+    fn unsaved_in_worktree(
+        &self,
+        worktree: &str,
+        probe: UnsavedWorkProbe,
+    ) -> Work<GitPendingChangesResult>;
 
     /// The same for a branch that is not checked out.
     fn unsaved_on_branch(
@@ -121,7 +130,11 @@ pub trait PhoneMessages {
 pub trait PhoneTerminals {
     /// Starts one with nobody at the desk, so nothing of it may ask or wait long. With the id of a conversation
     /// it goes on with that one.
-    fn start(&self, project_id: &str, agent_session_id: Option<&str>) -> Work<SpawnTransientSessionResult>;
+    fn start(
+        &self,
+        project_id: &str,
+        agent_session_id: Option<&str>,
+    ) -> Work<SpawnTransientSessionResult>;
 
     /// The ended conversations that can go on, the newest first.
     fn earlier(&self, project_id: &str) -> Work<Vec<CommandTerminalHistoryEntry>>;

@@ -18,8 +18,8 @@ use kangentic_artifact_viewer::bridge::messages::git::{SubscribeDiff, Unsubscrib
 use kangentic_artifact_viewer::bridge::messages::own::ReadyTransient;
 use kangentic_artifact_viewer::bridge::messages::pop_out::{Focus, Open};
 use kangentic_artifact_viewer::bridge::messages::sessions::{
-    ListCommandTerminalHistory, RemoveCommandTerminalHistory, RenameCommandTerminalHistory, RenameTransient,
-    SearchCommandTerminalHistory, WaitForCommandTerminalRestore,
+    ListCommandTerminalHistory, RemoveCommandTerminalHistory, RenameCommandTerminalHistory,
+    RenameTransient, SearchCommandTerminalHistory, WaitForCommandTerminalRestore,
 };
 use kangentic_artifact_viewer::bridge::messages::shell::{Exec, OpenExternal, OpenPath};
 use kangentic_artifact_viewer::bridge::messages::window::CaptureRegion;
@@ -55,8 +55,8 @@ use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_window_manager::terminal::browser::PageElement;
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_window_manager::{
-    ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowManagers, WindowViews,
-    WindowsApp, WindowsHost, WindowsParts,
+    ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowManagers,
+    WindowViews, WindowsApp, WindowsHost, WindowsParts,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -156,7 +156,11 @@ fn caught(failure: Failure) -> CaughtError {
 }
 
 impl FakeWindow {
-    fn call<T: DeserializeOwned + 'static>(&self, method: &'static str, arguments: Vec<Value>) -> Answer<T> {
+    fn call<T: DeserializeOwned + 'static>(
+        &self,
+        method: &'static str,
+        arguments: Vec<Value>,
+    ) -> Answer<T> {
         let answer = self.outside.call(method, arguments);
         answer
             .map(|answer| {
@@ -192,10 +196,13 @@ impl Window for FakeWindow {
 
     fn current_project(&self) -> Option<OpenProject> {
         let projects = self.page().projects.get();
-        projects.current_project.as_ref().map(|project| OpenProject {
-            id: project.id.clone(),
-            path: project.path.clone(),
-        })
+        projects
+            .current_project
+            .as_ref()
+            .map(|project| OpenProject {
+                id: project.id.clone(),
+                path: project.path.clone(),
+            })
     }
 
     fn add_toast(&self, toast: Toast) {
@@ -399,7 +406,9 @@ impl WindowsHost for FakeWindow {
     fn resume_on_open(&self, _: &str, _: &str) {}
 
     fn set_browser_open(&self, owner_key: &str, open: bool, options: &BrowserOpenOptions) {
-        self.page().sessions.set_browser_open(owner_key, open, options);
+        self.page()
+            .sessions
+            .set_browser_open(owner_key, open, options);
     }
 
     fn close_browser_for_task(&self, _: &str, _: &str) {}
@@ -438,7 +447,9 @@ pub fn plain(value: Value) -> Value {
         Value::Object(members) => {
             let mut members: Vec<(String, Value)> = members.into_iter().collect();
             members.sort_by(|(left, _), (right, _)| left.cmp(right));
-            let members = members.into_iter().map(|(key, member)| (key, plain(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, plain(member)));
             members.collect::<Map<_, _>>().into()
         }
         other => other,

@@ -25,7 +25,9 @@ const USERS_OWN: &str = "// the user's own plugin\nexport const Mine = async () 
 const PLUGINS: [(&str, &str); 2] = [
     (
         OPENCODE_1_PLUGIN,
-        include_str!("../../../../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity.mjs"),
+        include_str!(
+            "../../../../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity.mjs"
+        ),
     ),
     (
         OPENCODE_2_PLUGIN,
@@ -59,7 +61,13 @@ impl Project {
 
     fn build(&self, open_code_2: bool) {
         let folders = &self.0.services.plugins;
-        build_hooks(&*self.0.disk, Platform::Linux, folders, PROJECT, open_code_2);
+        build_hooks(
+            &*self.0.disk,
+            Platform::Linux,
+            folders,
+            PROJECT,
+            open_code_2,
+        );
     }
 
     fn remove(&self) {
@@ -166,7 +174,10 @@ fn keeps_what_the_user_has_beside_the_plugin() {
 fn a_leftover_goes_and_open_code_2s_copy_stays() {
     let project = Project::new();
     let remove = || remove_leftover_plugin(&*project.0.disk, Platform::Linux, PROJECT);
-    project.0.disk.put_folder("/projects/my-app/.opencode/plugins");
+    project
+        .0
+        .disk
+        .put_folder("/projects/my-app/.opencode/plugins");
     remove();
     assert!(project.holds("/projects/my-app/.opencode/plugins"));
     project.build(false);
@@ -199,7 +210,10 @@ fn hides_the_copy_from_git() {
         project.build(open_code_2);
         project.build(open_code_2);
         let marker = "# kangentic: agent runtime files (local ignore, safe to remove)";
-        assert_eq!(project.excluded(), ["node_modules/", "*.log", marker, pattern]);
+        assert_eq!(
+            project.excluded(),
+            ["node_modules/", "*.log", marker, pattern]
+        );
         assert!(!project.holds("/projects/my-app/.gitignore"));
     }
 

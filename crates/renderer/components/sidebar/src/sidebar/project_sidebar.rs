@@ -69,7 +69,8 @@ use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 fn find_projects(grouping: &SidebarGrouping, term: &str) -> SidebarGrouping {
     let find = |projects: &[Shared<Project>]| -> Vec<Shared<Project>> {
         let has_term = |text: &str| text.to_lowercase().contains(term);
-        let is_match = |project: &&Shared<Project>| has_term(&project.name) || has_term(&project.path);
+        let is_match =
+            |project: &&Shared<Project>| has_term(&project.name) || has_term(&project.path);
         projects.iter().filter(is_match).cloned().collect()
     };
     SidebarGrouping {
@@ -163,8 +164,8 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
             }
         },
     );
-    let shown_count =
-        shown.ungrouped_projects.len() + shown.grouped_projects.values().map(Vec::len).sum::<usize>();
+    let shown_count = shown.ungrouped_projects.len()
+        + shown.grouped_projects.values().map(Vec::len).sum::<usize>();
 
     use_effect_on(creating_group(), {
         let field = new_group_field.clone();
@@ -276,9 +277,10 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
     let open_menu = use_callback(move |(event, project): (MouseEvent, Shared<Project>)| {
         context_menu.set(Some((MenuPosition::take(&event), project)));
     });
-    let open_group_menu = use_callback(move |(event, group): (MouseEvent, Shared<ProjectGroup>)| {
-        group_context_menu.set(Some((MenuPosition::take(&event), group)));
-    });
+    let open_group_menu =
+        use_callback(move |(event, group): (MouseEvent, Shared<ProjectGroup>)| {
+            group_context_menu.set(Some((MenuPosition::take(&event), group)));
+        });
     let rename_project = {
         let app = app.clone();
         use_callback(move |(id, name): (String, String)| {
@@ -305,13 +307,20 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
         use_callback(move |id: String| drop(app.projects.toggle_group_collapsed(&id)))
     };
 
-    let rows_of = |container: &str, container_projects: &[Shared<Project>], is_grouped: bool| -> Element {
+    let rows_of = |container: &str,
+                   container_projects: &[Shared<Project>],
+                   is_grouped: bool|
+     -> Element {
         let slot = drag
             .drop_preview
             .as_ref()
             .filter(|slot| slot.container == container);
         let slot_name = slot
-            .and_then(|slot| projects.iter().find(|project| project.id == slot.project_id))
+            .and_then(|slot| {
+                projects
+                    .iter()
+                    .find(|project| project.id == slot.project_id)
+            })
             .map(|project| project.name.clone());
         let slot_row = |project: &Project, side: DropSide| {
             let slot = slot.filter(|slot| slot.anchor_id == project.id && slot.side == side)?;

@@ -28,7 +28,8 @@ pub fn ProfilePicker(task_id: String) -> Element {
     };
 
     let profile_id = task.profile_id.as_ref().filter(|id| !id.is_empty());
-    let active_profile = profile_id.and_then(|id| profiles.iter().find(|profile| profile.id == *id));
+    let active_profile =
+        profile_id.and_then(|id| profiles.iter().find(|profile| profile.id == *id));
     let default_label = t!("Default", context: "Default value");
     let is_override = task.run_mode == OrUnknown::Known(TaskRunMode::AgentOverride);
     let label = if let Some(profile) = active_profile {
@@ -50,7 +51,9 @@ pub fn ProfilePicker(task_id: String) -> Element {
         label: profile.name.clone(),
         ..PopoverOption::default()
     });
-    let options: Vec<PopoverOption> = std::iter::once(default_option).chain(profile_options).collect();
+    let options: Vec<PopoverOption> = std::iter::once(default_option)
+        .chain(profile_options)
+        .collect();
     let current_value = task.profile_id.clone();
     let current_value = current_value.unwrap_or_else(|| DEFAULT_PROFILE_VALUE.to_owned());
     let onselect = move |value: Option<String>| {

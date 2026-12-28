@@ -43,7 +43,8 @@ pub fn SettingsPanelShell(
     let search_input = page::use_element_ref();
     let is_press_beside = use_hook(|| Rc::new(Cell::new(false)));
     let app = use_stats_accounts_app();
-    let status_bar_visible = use_store(app.configs.store(), |state| state.config.status_bar_visible);
+    let status_bar_visible =
+        use_store(app.configs.store(), |state| state.config.status_bar_visible);
     use_register_open_overlay(true);
 
     page::use_document_bubble(true, "keydown", {
@@ -205,7 +206,8 @@ fn TabRow(
     onpick: EventHandler<SettingsTab>,
 ) -> Element {
     let is_system = tab.category() == SettingsTabCategory::System;
-    let is_first_system = is_system && before.map(SettingsTab::category) != Some(SettingsTabCategory::System);
+    let is_first_system =
+        is_system && before.map(SettingsTab::category) != Some(SettingsTabCategory::System);
     let is_new_tier = tab.tier() != before.and_then(SettingsTab::tier);
     let tier_label = tab
         .tier()

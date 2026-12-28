@@ -84,7 +84,12 @@ fn agent_state_of(name: &str) -> Option<TaskAgentState> {
 }
 
 impl CommandContext for ToolContext {
-    fn run(&self, command: &str, params: Map<String, Value>, facts: CallFacts) -> Option<Answering> {
+    fn run(
+        &self,
+        command: &str,
+        params: Map<String, Value>,
+        facts: CallFacts,
+    ) -> Option<Answering> {
         if !COMMANDS.contains(&command) {
             return None;
         }
@@ -137,7 +142,12 @@ impl CommandContext for ToolContext {
         })
     }
 
-    fn move_task_to_project(&self, task: &str, column: Option<&str>, target_project_id: &str) -> Answering {
+    fn move_task_to_project(
+        &self,
+        task: &str,
+        column: Option<&str>,
+        target_project_id: &str,
+    ) -> Answering {
         let target = match self.contexts.projects.get(target_project_id) {
             Ok(Some(target)) => target,
             Ok(None) => {
@@ -151,7 +161,8 @@ impl CommandContext for ToolContext {
         self.contexts.thread.ask(move |app| {
             let source = ProjectContext::of_project(app.clone(), source);
             let target = ProjectContext::of_project(app.clone(), target);
-            app.commands.move_task_to_project(source, target, task, column)
+            app.commands
+                .move_task_to_project(source, target, task, column)
         })
     }
 

@@ -20,7 +20,9 @@ use kangentic_ui_app::app_window::{AppStores, AppWindowParts, BrowserStorePage};
 use kangentic_ui_app::browser_page::{BrowserPage, ScreenWork};
 use kangentic_ui_app::hooks::use_project_switch_effect::ShownProject;
 use kangentic_ui_app::main_window::{BrowserMainPage, MainWindowOutside};
-use kangentic_ui_app::terminal_page::{AgentInterrupts, HearOutput, PageClipboard, SavedPlaces, SessionLine};
+use kangentic_ui_app::terminal_page::{
+    AgentInterrupts, HearOutput, PageClipboard, SavedPlaces, SessionLine,
+};
 use kangentic_ui_app::{Frame, MainWindow, MainWindowParts, TerminalPage, TerminalPageParts};
 use kangentic_ui_common::outside::Outside;
 use kangentic_ui_common::page;
@@ -87,7 +89,8 @@ type HearText = Rc<dyn Fn(&str, &str)>;
 async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
@@ -140,7 +143,10 @@ impl MainProcess {
 
     /// Sends what the main process sends, with its values in their order.
     pub fn push(&self, method: &str, values: Vec<Value>) {
-        let Some((channel, message)) = MESSAGES.iter().find(|(_, message)| message.method == method) else {
+        let Some((channel, message)) = MESSAGES
+            .iter()
+            .find(|(_, message)| message.method == method)
+        else {
             tracing::error!(method, "there is no such message");
             return;
         };
@@ -181,7 +187,8 @@ impl CoreLink for Around {
             tracing::error!(name, "there is no such message");
             return Box::pin(std::future::pending());
         };
-        let mut arguments: Vec<Value> = parameters.iter().map(|name| params[name].clone()).collect();
+        let mut arguments: Vec<Value> =
+            parameters.iter().map(|name| params[name].clone()).collect();
         // What a call leaves out at its end is no argument.
         while arguments.last().is_some_and(Value::is_null) {
             arguments.pop();
@@ -190,7 +197,11 @@ impl CoreLink for Around {
         let is_settings = ["config.get", "config.getGlobal"].contains(&method.as_str());
         Box::pin(async move {
             let answer = answer.await.map_err(|text| Failure::new("Error", text))?;
-            Ok(if is_settings { settings_of(&answer) } else { answer })
+            Ok(if is_settings {
+                settings_of(&answer)
+            } else {
+                answer
+            })
         })
     }
 
@@ -227,7 +238,10 @@ impl SessionLine for Around {
         Subscription::new(move || main.output.borrow_mut().retain(|(of, _)| *of != number))
     }
 
-    fn get_scrollback(&self, session_id: &str) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+    fn get_scrollback(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
         let answer = self.0.asked("sessions.getScrollback", json!([session_id]));
         async move {
             match answer.await {
@@ -384,7 +398,11 @@ impl WalkedApp {
             pushes: Rc::clone(&around) as _,
             timers: Rc::clone(&timers),
             closing: Rc::default(),
-            resizes: WindowTerminalResizes::new(gate(), Rc::new(BrowserWindow), Rc::new(BrowserWindow)),
+            resizes: WindowTerminalResizes::new(
+                gate(),
+                Rc::new(BrowserWindow),
+                Rc::new(BrowserWindow),
+            ),
             layouts: layouts(),
             overlays: OverlayGate::default(),
             board: stores.board.store().clone(),
@@ -393,7 +411,8 @@ impl WalkedApp {
             projects: stores.projects.store().clone(),
             pop_outs: stores.pop_outs.store().clone(),
         });
-        let webgl = || WebglAttachments::new(Rc::clone(&timers), Rc::clone(&trace), Rc::clone(&failures));
+        let webgl =
+            || WebglAttachments::new(Rc::clone(&timers), Rc::clone(&trace), Rc::clone(&failures));
         let drives = stores.agent_drive.clone();
         let window = MainWindow::new(MainWindowParts {
             updates: SessionUpdates::new(

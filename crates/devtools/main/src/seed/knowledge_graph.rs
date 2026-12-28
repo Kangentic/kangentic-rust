@@ -13,8 +13,8 @@ use super::vectors::{
     jitter_unit_vector, pending_chunk_counts,
 };
 use super::{
-    CurrentProject, EndedSession, SeedDocument, SeedError, Seeds, WriteDocuments, create_task, pick, refused,
-    todo_lane, whole,
+    CurrentProject, EndedSession, SeedDocument, SeedError, Seeds, WriteDocuments, create_task,
+    pick, refused, todo_lane, whole,
 };
 use crate::app_data::AppData;
 use crate::blocking;
@@ -87,8 +87,12 @@ impl Seeds {
         let project = (self.parts.app.current_project())
             .ok_or_else(|| refused("Open a project first to seed the knowledge graph"))?;
         let documents = options.document_count.map_or(DOCUMENTS, whole);
-        let chunks_per_document = options.chunks_per_document.map_or(CHUNKS_PER_DOCUMENT, whole);
-        let backlog = options.embedding_backlog.map_or(EMBEDDING_BACKLOG_CHUNKS, whole);
+        let chunks_per_document = options
+            .chunks_per_document
+            .map_or(CHUNKS_PER_DOCUMENT, whole);
+        let backlog = options
+            .embedding_backlog
+            .map_or(EMBEDDING_BACKLOG_CHUNKS, whole);
         let mut pending = pending_chunk_counts(&vec![chunks_per_document; documents], backlog);
         pending.reverse();
         let model = resolve_embedding_model(self.parts.app.embedding_model().as_deref());
@@ -149,7 +153,11 @@ fn write_board(
     let mut task_ids = Vec::new();
     for index in 0..plan.documents.div_ceil(SESSIONS_PER_TASK).max(1) {
         let label = topic(index).label;
-        let side = if index % 2 == 0 { "backend" } else { "frontend" };
+        let side = if index % 2 == 0 {
+            "backend"
+        } else {
+            "frontend"
+        };
         let title = format!("[DEV SEED] {label} work {}", index + 1);
         let labels = [label.to_owned(), side.to_owned()];
         task_ids.push(create_task(&tasks, &title, DESCRIPTION, &lane, Some(&labels))?.id);
@@ -180,7 +188,9 @@ fn write_board(
                 seq: count(seq),
                 content_hash: hex(&Sha1::digest(&text)),
                 token_estimate: count(text.len().div_ceil(4)),
-                role: pick(&["user", "assistant"], seq).unwrap_or_default().to_owned(),
+                role: pick(&["user", "assistant"], seq)
+                    .unwrap_or_default()
+                    .to_owned(),
                 text,
                 ts_start: None,
                 ts_end: None,
@@ -191,7 +201,9 @@ fn write_board(
         let chunks: Vec<ChunkInput> = (0..plan.chunks_per_document).map(chunk).collect();
         let embedded = plan.chunks_per_document - pending;
         let vectors = (0..plan.chunks_per_document)
-            .map(|seq| (seq < embedded).then(|| jitter_unit_vector(&vector, CHUNK_NOISE, &mut random)))
+            .map(|seq| {
+                (seq < embedded).then(|| jitter_unit_vector(&vector, CHUNK_NOISE, &mut random))
+            })
             .collect();
         documents.push(SeedDocument {
             corpus: CORPUS,
@@ -220,7 +232,12 @@ mod tests {
     fn writes_the_text_of_a_chunk_as_the_original_does() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "seed-chunk-text") {
             let mut random = SeededRandom::new(case.argument(3));
-            let text = chunk_text(case.argument(0), case.argument(1), case.argument(2), &mut random);
+            let text = chunk_text(
+                case.argument(0),
+                case.argument(1),
+                case.argument(2),
+                &mut random,
+            );
             let hash = hex(&Sha1::digest(&text));
             case.assert_returns(&(text, hash));
         }

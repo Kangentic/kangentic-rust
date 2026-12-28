@@ -82,7 +82,10 @@ pub async fn ask_window<T: serde::de::DeserializeOwned>(
 ///
 /// # Errors
 /// As [`tell_window`].
-pub async fn ask_window_for_bytes(command: &str, given: &[(&str, Value)]) -> Result<Uint8Array, Failure> {
+pub async fn ask_window_for_bytes(
+    command: &str,
+    given: &[(&str, Value)],
+) -> Result<Uint8Array, Failure> {
     // Tauri gives a list of numbers where the browser cannot fetch from the program.
     call_window(command, given)
         .await
@@ -100,7 +103,9 @@ async fn call_window(command: &str, given: &[(&str, Value)]) -> Result<JsValue, 
 
 /// The window sends a failure as JSON text. Tauri's own refusals are plain text.
 fn failure(refused: &JsValue) -> Failure {
-    let text = refused.as_string().unwrap_or_else(|| format!("{refused:?}"));
+    let text = refused
+        .as_string()
+        .unwrap_or_else(|| format!("{refused:?}"));
     serde_json::from_str(&text).unwrap_or_else(|_| Failure::new("LinkError", text))
 }
 
@@ -175,7 +180,9 @@ impl CoreLink for WindowLink {
                 return;
             };
             let update = match update.dyn_ref::<ArrayBuffer>() {
-                Some(bytes) => TerminalUpdate::Output(decoder.decode(&Uint8Array::new(bytes).to_vec())),
+                Some(bytes) => {
+                    TerminalUpdate::Output(decoder.decode(&Uint8Array::new(bytes).to_vec()))
+                }
                 None => match update.as_string().as_deref() {
                     Some("gap") => {
                         decoder.forget();
@@ -197,7 +204,10 @@ impl CoreLink for WindowLink {
         spawn_local(async move {
             let terminal = serde_json::to_string(&terminal).ok();
             let number = terminal.and_then(|number| number.parse::<f64>().ok());
-            #[expect(clippy::cast_precision_loss, reason = "a terminal prints far less than 8 PiB")]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a terminal prints far less than 8 PiB"
+            )]
             let offset = match from {
                 JoinFrom::Oldest => JsValue::NULL,
                 JoinFrom::Offset(offset) => (offset as f64).into(),
@@ -246,7 +256,11 @@ impl Ends {
         self.send_on(|ends| &ends.is_noting, Self::next_drawn);
     }
 
-    fn send_on(self: &Rc<Self>, is_busy: fn(&Self) -> &Cell<bool>, next: fn(&Self) -> Option<Call>) {
+    fn send_on(
+        self: &Rc<Self>,
+        is_busy: fn(&Self) -> &Cell<bool>,
+        next: fn(&Self) -> Option<Call>,
+    ) {
         let number = self.number.borrow().clone();
         let Some(number) = number.filter(|_| !is_busy(self).get()) else {
             return;

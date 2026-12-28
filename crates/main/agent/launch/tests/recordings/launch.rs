@@ -7,7 +7,9 @@ use crate::{assert_constant, each_case};
 #[test]
 fn names_a_version() {
     each_case("cli-version-tag", |case| {
-        case.assert_returns(&cli_version_tag(case.argument::<Option<String>>(0).as_deref()));
+        case.assert_returns(&cli_version_tag(
+            case.argument::<Option<String>>(0).as_deref(),
+        ));
     });
 }
 
@@ -26,7 +28,8 @@ fn finds_the_server_of_a_project() {
 #[test]
 fn waits_between_two_looks() {
     each_case("first-message-scan", |case| {
-        let delay = next_first_message_scan_delay_ms(case.argument(0), case.argument(1), case.argument(2));
+        let delay =
+            next_first_message_scan_delay_ms(case.argument(0), case.argument(1), case.argument(2));
         case.assert_returns(&delay);
     });
 }

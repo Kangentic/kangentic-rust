@@ -86,7 +86,9 @@ pub async fn composite_capture(
 /// The base64 of a PNG data URL.
 #[must_use]
 pub(crate) fn strip_data_url(data_url: &str) -> &str {
-    data_url.strip_prefix(EMPTY_PNG_DATA_URL).unwrap_or(data_url)
+    data_url
+        .strip_prefix(EMPTY_PNG_DATA_URL)
+        .unwrap_or(data_url)
 }
 
 /// [`CompositeCanvas`] on the app's own page.
@@ -127,7 +129,9 @@ async fn draw(composite: Composite) -> Result<String, CaughtError> {
     let unreadable = || error("Failed to decode webview capture data URL");
     let image = HtmlImageElement::new().map_err(|_| unreadable())?;
     image.set_src(&data_url);
-    JsFuture::from(image.decode()).await.map_err(|_| unreadable())?;
+    JsFuture::from(image.decode())
+        .await
+        .map_err(|_| unreadable())?;
     context
         .draw_image_with_html_image_element_and_dw_and_dh(&image, 0.0, 0.0, width, height)
         .map_err(|_| unreadable())?;
@@ -157,12 +161,18 @@ mod tests {
 
     #[test]
     fn strokes_are_drawn_as_large_as_the_picture_is() {
-        let stroke = vec![DrawPoint { x: 10.0, y: 20.0 }, DrawPoint { x: 30.0, y: 40.0 }];
+        let stroke = vec![
+            DrawPoint { x: 10.0, y: 20.0 },
+            DrawPoint { x: 30.0, y: 40.0 },
+        ];
         let strokes = [stroke, Vec::new()];
         let drawn = composite_of(image(800.0, 900.0), &strokes, (400.0, 300.0));
         assert_eq!(
             drawn.strokes,
-            [[DrawPoint { x: 20.0, y: 60.0 }, DrawPoint { x: 60.0, y: 120.0 }]]
+            [[
+                DrawPoint { x: 20.0, y: 60.0 },
+                DrawPoint { x: 60.0, y: 120.0 }
+            ]]
         );
         // The larger of the two scales.
         assert_eq!(drawn.line_width, 9.0);

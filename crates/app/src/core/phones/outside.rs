@@ -27,7 +27,9 @@ use kangentic_mobile_bridge::session::forced_redial_reason::ForcedRedialReason;
 use kangentic_mobile_bridge_relay::push::expo::{
     ExpoPost, ExpoPostOff, ExpoRequest, ExpoResponse, ExpoWakeChannel, Posting,
 };
-use kangentic_mobile_bridge_relay::push::registration_store::{GuardedWrites, PushRegistrationStore};
+use kangentic_mobile_bridge_relay::push::registration_store::{
+    GuardedWrites, PushRegistrationStore,
+};
 use kangentic_mobile_bridge_relay::report::BridgeReports;
 use kangentic_mobile_bridge_relay::transport::factory::TransportFactory;
 use kangentic_mobile_bridge_relay::transport::proxy::{ProxyDecisions, ReadSystemProxy};
@@ -94,7 +96,10 @@ impl PhonesOutside {
     }
 
     /// `new MobileBridgeService(..)`, switched off, and `attachContext`.
-    pub fn link(&self, context: BridgeContext) -> Result<Rc<MobileBridge>, Box<dyn std::error::Error>> {
+    pub fn link(
+        &self,
+        context: BridgeContext,
+    ) -> Result<Rc<MobileBridge>, Box<dyn std::error::Error>> {
         let random: Arc<dyn RandomSource> = Arc::new(SystemRandom);
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
         let files = Arc::new(SystemFiles);
@@ -182,7 +187,9 @@ fn is_this_computer(address: &str) -> bool {
     let host = address
         .strip_prefix("http://")
         .and_then(|rest| rest.split('/').next());
-    let host = host.and_then(|host| host.rsplit_once(':')).map(|(host, _)| host);
+    let host = host
+        .and_then(|host| host.rsplit_once(':'))
+        .map(|(host, _)| host);
     host.and_then(|host| host.parse::<IpAddr>().ok())
         .is_some_and(|host| host.is_loopback())
 }
@@ -271,7 +278,11 @@ impl ProjectHosts for UploadHosts {
     /// A project that cannot be looked up is not one of this computer. The copy then fails with the reason.
     fn path_on_host(&self, project_path: &Path, local_path: &Path) -> Option<String> {
         let local = local_path.to_string_lossy();
-        match self.0.project_hosts().paths_of(&project_path.to_string_lossy()) {
+        match self
+            .0
+            .project_hosts()
+            .paths_of(&project_path.to_string_lossy())
+        {
             Ok(paths) => paths.host_id.is_some().then(|| paths.to_agent(&local)),
             Err(_) => Some(local.into_owned()),
         }
@@ -283,7 +294,8 @@ impl ProjectHosts for UploadHosts {
         let files = [local_path.to_string_lossy().into_owned()];
         Box::pin(async move {
             let disk: Arc<dyn HostDisk> = Arc::new(HostFiles);
-            let copying = copy_attachments_to_host(&hosts, &disk, Some(&project), &files, None, COPY_BUDGET);
+            let copying =
+                copy_attachments_to_host(&hosts, &disk, Some(&project), &files, None, COPY_BUDGET);
             let failures = copying.await?;
             Ok(failures.into_iter().next().map(|failure| failure.reason))
         })

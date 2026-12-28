@@ -67,14 +67,22 @@ impl Fixture {
                 Some(remote) => Box::new(Folder(ValueLocation::Host, remote.path.clone())),
             }),
             events_path_of: Arc::new(|folder| Platform::current().join(&[folder, "events.jsonl"])),
-            agent_name_of: Arc::new(|kind| (kind == "claude_agent").then(|| "Claude Code".to_owned())),
+            agent_name_of: Arc::new(|kind| {
+                (kind == "claude_agent").then(|| "Claude Code".to_owned())
+            }),
         };
-        Self { folder, disk, parts }
+        Self {
+            folder,
+            disk,
+            parts,
+        }
     }
 
     fn insert(&self, project: &str, statement: &str, values: impl rusqlite::Params) {
         let connection = self.parts.databases.project(project).unwrap();
-        connection.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+        connection
+            .execute_batch("PRAGMA foreign_keys = OFF")
+            .unwrap();
         connection.execute(statement, values).unwrap();
     }
 
@@ -138,7 +146,8 @@ fn project(id: &str, name: &str, path: &str, remote: Option<&Value>) -> Project 
 }
 
 fn event(detail: &str) -> String {
-    json!({ "ts": 1_717_000_000_000_i64, "type": "tool_start", "tool": "Bash", "detail": detail }).to_string()
+    json!({ "ts": 1_717_000_000_000_i64, "type": "tool_start", "tool": "Bash", "detail": detail })
+        .to_string()
 }
 
 /// The piece of text of each event that was found.
@@ -196,7 +205,14 @@ impl SeededProject {
 
     fn seed(&self, fixture: &Fixture) {
         for (id, number, title, description, archived) in &self.tasks {
-            fixture.add_task(&self.id, id, *number, title, description, archived.as_deref());
+            fixture.add_task(
+                &self.id,
+                id,
+                *number,
+                title,
+                description,
+                archived.as_deref(),
+            );
         }
         for row in &self.backlog {
             let statement =
@@ -267,7 +283,10 @@ struct Scenario {
 
 type Asked = Arc<Mutex<Vec<ConversationSearchRequest>>>;
 
-fn answering(asked: &Asked, answer: Result<Vec<TranscriptSearchHit>, Cause>) -> SearchConversations {
+fn answering(
+    asked: &Asked,
+    answer: Result<Vec<TranscriptSearchHit>, Cause>,
+) -> SearchConversations {
     let asked = Arc::clone(asked);
     Arc::new(move |request| {
         asked.lock().unwrap().push(request);
@@ -286,7 +305,10 @@ async fn finds_what_the_original_found() {
         }
         let projects_of = |all: &[SeededProject]| all.iter().map(SeededProject::project).collect();
         let conversations = scenario.conversation.map(|hits| ConversationSearch {
-            search: answering(&Asked::default(), Ok(hits.into_iter().map(Into::into).collect())),
+            search: answering(
+                &Asked::default(),
+                Ok(hits.into_iter().map(Into::into).collect()),
+            ),
             embed_wait_ms: None,
             task_id: None,
         });
@@ -308,15 +330,22 @@ async fn finds_what_the_original_found() {
 #[tokio::test]
 async fn finds_what_an_agent_did() {
     let fixture = Fixture::new();
-    let alpha = fixture.add_project_with_events("alpha", &format!("{}\n", event("npm run frobnicate")));
-    fixture.add_session("alpha", ["newer", "gone", "some_other", "2026-05-02", "exited"]);
+    let alpha =
+        fixture.add_project_with_events("alpha", &format!("{}\n", event("npm run frobnicate")));
+    fixture.add_session(
+        "alpha",
+        ["newer", "gone", "some_other", "2026-05-02", "exited"],
+    );
     fixture.write_events(
         "alpha",
         "newer",
         r#"{"ts":5,"type":"prompt","detail":"Frobnicate"}"#,
     );
     // A session with no events file is passed over.
-    fixture.add_session("alpha", ["bare", "t1", "claude_agent", "2026-05-03", "exited"]);
+    fixture.add_session(
+        "alpha",
+        ["bare", "t1", "claude_agent", "2026-05-03", "exited"],
+    );
     let hits = fixture.search("frobnicate", &[&alpha]).await;
     let expected = json!([
         {
@@ -389,7 +418,10 @@ async fn events_stop_at_their_cap() {
     let fixture = Fixture::new();
     let many = vec![event("needle"); 2_000].join("\n");
     let alpha = fixture.add_project_with_events("alpha", &many);
-    fixture.add_session("alpha", ["older", "t1", "claude_agent", "2026-04-01", "exited"]);
+    fixture.add_session(
+        "alpha",
+        ["older", "t1", "claude_agent", "2026-04-01", "exited"],
+    );
     fixture.write_events("alpha", "older", &event("needle"));
     let found = fixture.search("needle", &[&alpha]).await;
     assert_eq!(snippets(&found).len(), 50);
@@ -406,7 +438,10 @@ async fn events_stop_at_their_cap() {
 async fn a_file_that_fails_ends_the_events_of_its_project_alone() {
     let mut fixture = Fixture::new();
     let alpha = fixture.add_project_with_events("alpha", &event("needle"));
-    fixture.add_session("alpha", ["busy", "t1", "claude_agent", "2026-06-01", "exited"]);
+    fixture.add_session(
+        "alpha",
+        ["busy", "t1", "claude_agent", "2026-06-01", "exited"],
+    );
     let beta = fixture.add_project_with_events("beta", &event("needle in beta"));
     let busy = Platform::current().join(&["busy", "events.jsonl"]);
     fixture.disk.fail_always("open", &busy, "EBUSY");
@@ -417,7 +452,11 @@ async fn a_file_that_fails_ends_the_events_of_its_project_alone() {
     for code in ["EPERM", "ELOOP", "ENAMETOOLONG"] {
         fixture.disk.heal();
         fixture.disk.fail_always("open", &busy, code);
-        for (platform, expected) in [(Platform::Linux, 1), (Platform::MacOs, 1), (Platform::Windows, 0)] {
+        for (platform, expected) in [
+            (Platform::Linux, 1),
+            (Platform::MacOs, 1),
+            (Platform::Windows, 0),
+        ] {
             fixture.parts.platform = platform;
             let found = fixture.search("needle", &[&alpha]).await;
             assert_eq!(snippets(&found).len(), expected, "{code} {platform:?}");
@@ -470,7 +509,10 @@ async fn conversations_are_asked_for_once_and_may_fail() {
         };
         fixture.parts.run_search_everything(input)
     };
-    assert_eq!(snippets(&search(None, None).await.unwrap()), ["Bash: needle"]);
+    assert_eq!(
+        snippets(&search(None, None).await.unwrap()),
+        ["Bash: needle"]
+    );
     search(Some(5_000), Some("t1")).await.unwrap();
     let request = ConversationSearchRequest {
         query: "Needle".to_owned(),
@@ -503,22 +545,33 @@ async fn all_projects_share_the_cap_of_the_events() {
 async fn a_file_that_fails_partway_keeps_what_was_found_and_ends_its_project() {
     let fixture = Fixture::new();
     let padding = vec![event("nothing"); 2_000].join("\n");
-    let events = format!("{}\n{padding}\n{}", event("needle first"), event("needle last"));
+    let events = format!(
+        "{}\n{padding}\n{}",
+        event("needle first"),
+        event("needle last")
+    );
     let alpha = fixture.add_project_with_events("alpha", &events);
-    fixture.add_session("alpha", ["older", "t1", "claude_agent", "2026-04-01", "exited"]);
+    fixture.add_session(
+        "alpha",
+        ["older", "t1", "claude_agent", "2026-04-01", "exited"],
+    );
     fixture.write_events("alpha", "older", &event("needle older"));
     let all = fixture.search("needle", &[&alpha]).await;
     assert_eq!(
         snippets(&all),
-        ["Bash: needle first", "Bash: needle last", "Bash: needle older"]
+        [
+            "Bash: needle first",
+            "Bash: needle last",
+            "Bash: needle older"
+        ]
     );
 
     // The first piece is read, and the second is not.
     let (name, disk) = ("events.jsonl", fixture.disk.clone());
     fixture.disk.on("pread", name, || ());
-    fixture
-        .disk
-        .on("pread", name, move || disk.fail_always("pread", name, "EBUSY"));
+    fixture.disk.on("pread", name, move || {
+        disk.fail_always("pread", name, "EBUSY")
+    });
     let found = fixture.search("needle", &[&alpha]).await;
     assert_eq!(snippets(&found), ["Bash: needle first"]);
 }

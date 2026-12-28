@@ -22,10 +22,19 @@ pub enum KnowledgeGraphColorMode {
 /// specks nobody sees.
 pub const MIN_MINORITY_OUTCOME_SHARE: f64 = 0.05;
 
-#[expect(clippy::cast_precision_loss, reason = "a map has far fewer nodes than 2^53")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a map has far fewer nodes than 2^53"
+)]
 fn shows_both_outcomes(nodes: &[KnowledgeGraphNode]) -> bool {
-    let count = |outcome| nodes.iter().filter(|node| node.outcome == Some(outcome)).count();
-    let minority = count(KnowledgeGraphNodeOutcome::Done).min(count(KnowledgeGraphNodeOutcome::Active));
+    let count = |outcome| {
+        nodes
+            .iter()
+            .filter(|node| node.outcome == Some(outcome))
+            .count()
+    };
+    let minority =
+        count(KnowledgeGraphNodeOutcome::Done).min(count(KnowledgeGraphNodeOutcome::Active));
     !nodes.is_empty() && minority as f64 / nodes.len() as f64 >= MIN_MINORITY_OUTCOME_SHARE
 }
 
@@ -38,7 +47,10 @@ pub fn available_color_modes(nodes: &[KnowledgeGraphNode]) -> Vec<KnowledgeGraph
         (Recency, true),
         (Outcome, shows_both_outcomes(nodes)),
         (Size, true),
-        (Duration, nodes.iter().any(|node| node.duration_ms.is_some())),
+        (
+            Duration,
+            nodes.iter().any(|node| node.duration_ms.is_some()),
+        ),
         (Cost, nodes.iter().any(|node| node.cost_usd.is_some())),
     ];
     modes

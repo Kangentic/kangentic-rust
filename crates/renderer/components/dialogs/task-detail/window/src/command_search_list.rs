@@ -16,7 +16,8 @@ use crate::app::use_task_detail_app;
 fn matching(commands: &[AgentCommand], filter: &str) -> Vec<AgentCommand> {
     let filter = filter.to_lowercase();
     let commands = commands.iter().filter(|command| {
-        command.name.to_lowercase().contains(&filter) || command.description.to_lowercase().contains(&filter)
+        command.name.to_lowercase().contains(&filter)
+            || command.description.to_lowercase().contains(&filter)
     });
     commands.cloned().collect()
 }
@@ -64,7 +65,9 @@ pub fn CommandSearchList(
     use_effect_on(selected(), {
         let list = list.clone();
         move |selected| {
-            let rows = list.get().map(|list| page::all_in(&list, "[data-command-item]"));
+            let rows = list
+                .get()
+                .map(|list| page::all_in(&list, "[data-command-item]"));
             let row = usize::try_from(*selected).ok().zip(rows);
             if let Some(row) = row.as_ref().and_then(|(place, rows)| rows.get(*place)) {
                 page::scroll_to_nearest(row);

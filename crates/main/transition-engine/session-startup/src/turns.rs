@@ -17,7 +17,9 @@ pub struct TurnRecords {
 
 impl fmt::Debug for TurnRecords {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TurnRecords").finish_non_exhaustive()
+        formatter
+            .debug_struct("TurnRecords")
+            .finish_non_exhaustive()
     }
 }
 

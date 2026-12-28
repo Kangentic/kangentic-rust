@@ -6,7 +6,8 @@ use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ProjectCreateInput, ProjectRemote, SshDirectoryEntry, SshDirectoryListing, SshHostConnectionState,
+    ProjectCreateInput, ProjectRemote, SshDirectoryEntry, SshDirectoryListing,
+    SshHostConnectionState,
 };
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
 use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
@@ -27,8 +28,8 @@ use kangentic_ui_stores::ssh::{AddProjectDialog, SshState};
 
 use crate::app::{use_dialog_pieces, use_dialogs_app};
 use crate::remote_directory::{
-    HOME_DIRECTORY, MAX_SUGGESTIONS, TypedDirectory, breadcrumb_of, choose_folder, matching_folders,
-    split_typed_directory,
+    HOME_DIRECTORY, MAX_SUGGESTIONS, TypedDirectory, breadcrumb_of, choose_folder,
+    matching_folders, split_typed_directory,
 };
 
 const SUGGESTIONS_ID: &str = "add-remote-project-suggestions";
@@ -198,7 +199,11 @@ impl RemoteFolders {
 
 /// Where the folder of a project on a host is looked for.
 #[component]
-fn DirectoryBrowser(browser: RemoteFolders, home: Option<String>, onopen: EventHandler<String>) -> Element {
+fn DirectoryBrowser(
+    browser: RemoteFolders,
+    home: Option<String>,
+    onopen: EventHandler<String>,
+) -> Element {
     let elsewhere = use_dialog_pieces();
     let RemoteFolders {
         listing,
@@ -395,13 +400,21 @@ fn use_suggested_folders(
 
 /// The form of a project on a host. `start` is what stands in it at first.
 #[component]
-pub fn AddRemoteProjectForm(host_id: String, #[props(default)] start: RemoteProjectDraft) -> Element {
+pub fn AddRemoteProjectForm(
+    host_id: String,
+    #[props(default)] start: RemoteProjectDraft,
+) -> Element {
     let app = use_dialogs_app();
     let outside = use_outside();
     let elsewhere = use_dialog_pieces();
     let host = use_store(app.hosts.store(), {
         let host_id = host_id.clone();
-        move |ssh| ssh.hosts.iter().find(|status| status.host.id == host_id).cloned()
+        move |ssh| {
+            ssh.hosts
+                .iter()
+                .find(|status| status.host.id == host_id)
+                .cloned()
+        }
     });
     let host_state = host.as_ref().map(|status| status.state);
     let host_name = host.map(|status| status.host.name).unwrap_or_default();
@@ -462,7 +475,10 @@ pub fn AddRemoteProjectForm(host_id: String, #[props(default)] start: RemoteProj
             // It ends with the form, so a form that was closed adds and opens nothing after its next answer.
             spawn(async move {
                 let added = async {
-                    let probe = app.hosts.probe_remote_folder(&host_id, &given.folder).await?;
+                    let probe = app
+                        .hosts
+                        .probe_remote_folder(&host_id, &given.folder)
+                        .await?;
                     if !probe.exists {
                         return Ok(Err(RemoteFailure::MissingFolder {
                             path: probe.path,

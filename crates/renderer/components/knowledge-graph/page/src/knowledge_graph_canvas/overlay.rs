@@ -66,7 +66,10 @@ fn put(element: &HtmlElement, at: Option<Placed>, anchor: Anchor) {
         Anchor::Middle => "translate(-50%, -50%)",
         Anchor::BottomEdge => "translate(-50%, -100%)",
     };
-    set("transform", &format!("translate3d({x}px, {y}px, 0) {shift}"));
+    set(
+        "transform",
+        &format!("translate3d({x}px, {y}px, 0) {shift}"),
+    );
     set("opacity", &opacity.to_string());
 }
 

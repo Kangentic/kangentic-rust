@@ -5,7 +5,9 @@ use std::sync::LazyLock;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::{FINAL_LINES, final_lines_of, identify_login_failure};
-use kangentic_shared_content::error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
+use kangentic_shared_content::error_reporting::user_configuration_error::{
+    UserSetupFailure, UserSetupMatch,
+};
 
 use super::home::gemini_home_directory;
 use crate::Machine;
@@ -61,7 +63,10 @@ pub fn identify_rejected_home_settings(
 
 /// `identifyGeminiUserSetupFailure(finalOutput)`
 #[must_use]
-pub fn identify_gemini_user_setup_failure(machine: &Machine, final_output: &str) -> Option<UserSetupMatch> {
+pub fn identify_gemini_user_setup_failure(
+    machine: &Machine,
+    final_output: &str,
+) -> Option<UserSetupMatch> {
     identify_login_failure(final_output, is_login_sentence).or_else(|| {
         let platform = machine.platform;
         let settings = platform.join(&[&gemini_home_directory(machine, None), "settings.json"]);

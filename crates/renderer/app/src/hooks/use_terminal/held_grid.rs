@@ -103,7 +103,9 @@ fn find_font_for(
     first_try: f64,
     ceiling: f64,
 ) -> Result<f64, &'static str> {
-    let fits = || proposed(terminal).map(|proposed| proposed.cols >= grid.cols && proposed.rows >= grid.rows);
+    let fits = || {
+        proposed(terminal).map(|proposed| proposed.cols >= grid.cols && proposed.rows >= grid.rows)
+    };
     let mut size = first_try.min(ceiling);
     for attempt in 0..CONFORM_MAX_STEPS {
         set_font_size(terminal, size);
@@ -150,7 +152,8 @@ impl TerminalPane {
         };
         let TerminalGrid { cols, rows } = grid;
         let measured = terminal.measure();
-        let Some(first_try) = measured.propose_font_size_for_grid(cols, rows, terminal.font_size()) else {
+        let Some(first_try) = measured.propose_font_size_for_grid(cols, rows, terminal.font_size())
+        else {
             self.trace(
                 "conform-declined",
                 || json!({ "cols": cols, "rows": rows, "origin": origin }),
@@ -158,7 +161,8 @@ impl TerminalPane {
             return false;
         };
         let configured = self.configured_font_size();
-        let size = match find_font_for(&*terminal, grid, first_try, configured * CONFORM_MAX_SCALE) {
+        let size = match find_font_for(&*terminal, grid, first_try, configured * CONFORM_MAX_SCALE)
+        {
             Ok(size) => size,
             Err(reason) => {
                 terminal.set_font_size(self.grid.conformed_font.get().unwrap_or(configured));
@@ -171,7 +175,9 @@ impl TerminalPane {
         };
         self.grid.held.set(Some(grid));
         self.grid.conformed_font.set(Some(size));
-        self.grid.conformed_cell.set(terminal.measure().measure_cell());
+        self.grid
+            .conformed_cell
+            .set(terminal.measure().measure_cell());
         terminal.resize(grid);
         self.set_applied_font_size(size);
         self.trace(
@@ -222,7 +228,8 @@ impl TerminalPane {
             cols: cols.into(),
             rows: rows.into(),
         });
-        let (pane, session_id, origin) = (Rc::clone(self), session_id.to_owned(), origin.to_owned());
+        let (pane, session_id, origin) =
+            (Rc::clone(self), session_id.to_owned(), origin.to_owned());
         self.start(async move {
             let answer = asked.await?;
             pane.grid_answered(&session_id, grid, request, &origin, &answer);
@@ -279,7 +286,9 @@ impl TerminalPane {
         self.release_held_grid(origin);
         let was_at_bottom = self.is_at_bottom.get();
         if fit(&*terminal).is_ok() {
-            self.grid.natural_cell.set(terminal.measure().measure_cell());
+            self.grid
+                .natural_cell
+                .set(terminal.measure().measure_cell());
             if was_at_bottom {
                 terminal.scroll_to_bottom();
             }
@@ -295,7 +304,9 @@ impl TerminalPane {
         let Some(held) = self.grid.held.get() else {
             if origin == "fit" {
                 terminal.note_fit();
-                if (self.is_frame_held() || terminal.is_landing()) && self.can_hold_frame(&*terminal) {
+                if (self.is_frame_held() || terminal.is_landing())
+                    && self.can_hold_frame(&*terminal)
+                {
                     let proposed = proposed(&*terminal);
                     let aimed = self.held_frame_target().unwrap_or_else(|| terminal.grid());
                     if let Some(proposed) = proposed.filter(|proposed| *proposed != aimed) {
@@ -309,7 +320,9 @@ impl TerminalPane {
             self.drop_frame_hold(origin);
             let outcome = fit(&*terminal);
             if outcome.is_ok() && is_same_size(terminal.font_size(), self.configured_font_size()) {
-                self.grid.natural_cell.set(terminal.measure().measure_cell());
+                self.grid
+                    .natural_cell
+                    .set(terminal.measure().measure_cell());
             }
             return outcome;
         };
@@ -344,7 +357,9 @@ impl TerminalPane {
         let outcome = fit(terminal);
         let took = self.frame.timers.now() - started_at;
         if outcome.is_ok() {
-            self.grid.natural_cell.set(terminal.measure().measure_cell());
+            self.grid
+                .natural_cell
+                .set(terminal.measure().measure_cell());
         }
         (outcome, took)
     }
@@ -376,11 +391,18 @@ impl TerminalPane {
     }
 
     /// What the trace says of a fit.
-    pub(super) fn describe_fit(&self, phase: &str, cols_before: Option<u32>, outcome: &FitOutcome) -> Value {
+    pub(super) fn describe_fit(
+        &self,
+        phase: &str,
+        cols_before: Option<u32>,
+        outcome: &FitOutcome,
+    ) -> Value {
         let terminal = self.terminal();
         let grid = terminal.as_ref().map(|terminal| terminal.grid());
         let cols = grid.map(|grid| grid.cols);
-        let viewport = terminal.as_ref().and_then(|terminal| terminal.measure().viewport);
+        let viewport = terminal
+            .as_ref()
+            .and_then(|terminal| terminal.measure().viewport);
         json!({
             "phase": phase,
             "colsBefore": cols_before,

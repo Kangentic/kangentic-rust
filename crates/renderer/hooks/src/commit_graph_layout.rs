@@ -51,7 +51,11 @@ impl<'a> Lanes<'a> {
 
     /// Takes the first lane that is free, or a new one.
     fn reserve(&mut self, hash: &'a str) -> usize {
-        let free = self.0.iter().position(Option::is_none).unwrap_or(self.0.len());
+        let free = self
+            .0
+            .iter()
+            .position(Option::is_none)
+            .unwrap_or(self.0.len());
         if free == self.0.len() {
             self.0.push(None);
         }
@@ -91,8 +95,10 @@ pub fn layout_commit_graph(commits: &[CommitGraphInputCommit]) -> CommitGraphLay
     }
 
     // A hash that is in the list twice stands for its last row, as in a JavaScript `Map`.
-    let by_hash: HashMap<&str, &CommitGraphNode> =
-        nodes.iter().map(|node| (node.hash.as_str(), node)).collect();
+    let by_hash: HashMap<&str, &CommitGraphNode> = nodes
+        .iter()
+        .map(|node| (node.hash.as_str(), node))
+        .collect();
     let mut edges = Vec::new();
     for (node, commit) in nodes.iter().zip(commits) {
         for parent in &commit.parents {

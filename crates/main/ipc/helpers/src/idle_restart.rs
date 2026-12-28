@@ -30,7 +30,8 @@ pub async fn restart_idle_keeping_recap(
     from_session_id: Option<&str>,
     restart: impl AsyncFnOnce() -> Result<SettingsRestart, Failure>,
 ) -> Result<SettingsRestart, Failure> {
-    let Some(from_session_id) = from_session_id.filter(|session| recaps.kind(session).is_some()) else {
+    let Some(from_session_id) = from_session_id.filter(|session| recaps.kind(session).is_some())
+    else {
         return restart().await;
     };
     // A board that cannot be read has no answer, which is no failure of the restart.

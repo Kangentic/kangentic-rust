@@ -44,7 +44,8 @@ pub fn split(folder: &Path, name: &str) -> io::Result<bool> {
 fn loads(script: &str, file: &str) -> Option<String> {
     let at = script.find(LOADS)? + LOADS.len();
     let (before, after) = script.split_at(at);
-    let line = format!("    module_or_path = {{ module_or_path: new URL('{file}', import.meta.url) }};\n");
+    let line =
+        format!("    module_or_path = {{ module_or_path: new URL('{file}', import.meta.url) }};\n");
     Some([before, &line, after].concat())
 }
 
@@ -115,10 +116,9 @@ fn sections(page: &[u8]) -> Option<Vec<Section<'_>>> {
 fn number(bytes: &[u8]) -> Option<(usize, &[u8])> {
     let length = bytes.iter().take(5).position(|byte| byte & 0x80 == 0)? + 1;
     let (own, after) = bytes.split_at(length);
-    let value = own
-        .iter()
-        .rev()
-        .fold(0_usize, |value, byte| (value << 7) | usize::from(byte & 0x7f));
+    let value = own.iter().rev().fold(0_usize, |value, byte| {
+        (value << 7) | usize::from(byte & 0x7f)
+    });
     Some((value, after))
 }
 

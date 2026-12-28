@@ -107,7 +107,11 @@ pub trait BgShellHost {
     fn shell_output_file(&self, session_id: &str, shell_id: &str) -> Option<PathBuf>;
 
     /// Which of these shells have ended, by the agent's transcript.
-    fn terminated_shells_in_transcript(&self, session_id: &str, shell_ids: &[String]) -> Vec<String>;
+    fn terminated_shells_in_transcript(
+        &self,
+        session_id: &str,
+        shell_ids: &[String],
+    ) -> Vec<String>;
 
     /// Shells the open-work ledger still holds and the engine does not.
     fn ledger_only_shell_ids(&self, session_id: &str) -> Vec<String>;
@@ -200,7 +204,9 @@ impl SessionWatch {
     }
 
     fn is_tracked_pid(&self, pid: u32) -> bool {
-        self.tracked_shell_pids.values().any(|tracked| *tracked == pid)
+        self.tracked_shell_pids
+            .values()
+            .any(|tracked| *tracked == pid)
     }
 
     /// The topmost shells that are neither a helper nor tracked, and run below none of each other and below
@@ -244,12 +250,13 @@ impl SessionWatch {
                 self.pending_captures.shift_remove(&shell_id);
                 continue;
             }
-            let reported =
-                process_id_of(&shell_id).filter(|pid| tree.pids.contains(pid) && !self.is_tracked_pid(*pid));
+            let reported = process_id_of(&shell_id)
+                .filter(|pid| tree.pids.contains(pid) && !self.is_tracked_pid(*pid));
             if let Some(pid) = reported {
                 if self.helper_pids.remove(&pid) {
-                    self.pre_existing_helpers =
-                        self.pre_existing_helpers.map(|count| count.saturating_sub(1));
+                    self.pre_existing_helpers = self
+                        .pre_existing_helpers
+                        .map(|count| count.saturating_sub(1));
                 }
                 self.tracked_shell_pids.insert(shell_id.clone(), pid);
                 self.pending_captures.shift_remove(&shell_id);
@@ -377,7 +384,9 @@ impl BgShellWatcher {
             return;
         }
         let session = Rc::new(RefCell::new(SessionWatch::new(root_pid)));
-        self.sessions.borrow_mut().insert(session_id.to_owned(), session);
+        self.sessions
+            .borrow_mut()
+            .insert(session_id.to_owned(), session);
         if self.timer.get().is_none() {
             self.schedule_cycle(self.options.poll_interval);
         }
@@ -385,7 +394,9 @@ impl BgShellWatcher {
 
     pub fn unregister_session(&self, session_id: &str) {
         self.sessions.borrow_mut().shift_remove(session_id);
-        self.absence_check_requests.borrow_mut().shift_remove(session_id);
+        self.absence_check_requests
+            .borrow_mut()
+            .shift_remove(session_id);
         if self.sessions.borrow().is_empty() {
             self.stop_polling();
         }
@@ -404,7 +415,9 @@ impl BgShellWatcher {
 
     /// The agent started again, so it is not looked for.
     pub fn cancel_agent_absence_check(&self, session_id: &str) {
-        self.absence_check_requests.borrow_mut().shift_remove(session_id);
+        self.absence_check_requests
+            .borrow_mut()
+            .shift_remove(session_id);
     }
 
     /// Notes a shell's process id.
@@ -513,7 +526,9 @@ impl BgShellWatcher {
         }
         self.polling.set(true);
         let session_ids: Vec<String> = self.sessions.borrow().keys().cloned().collect();
-        let needs_list = session_ids.iter().any(|session_id| self.needs_list(session_id));
+        let needs_list = session_ids
+            .iter()
+            .any(|session_id| self.needs_list(session_id));
         if !needs_list && !self.is_absence_sweep_due(&session_ids) {
             self.consecutive_tree_cycles.set(0);
             for session_id in &session_ids {
@@ -562,7 +577,12 @@ impl BgShellWatcher {
     }
 
     fn is_absence_sweep_due(&self, session_ids: &[String]) -> bool {
-        let requested: Vec<String> = self.absence_check_requests.borrow().keys().cloned().collect();
+        let requested: Vec<String> = self
+            .absence_check_requests
+            .borrow()
+            .keys()
+            .cloned()
+            .collect();
         let is_candidate = |session_id: &String| self.host.is_agent_absence_candidate(session_id);
         if requested.iter().any(is_candidate) {
             return true;
@@ -607,7 +627,10 @@ impl BgShellWatcher {
         if shell_ids.is_empty() {
             return;
         }
-        for shell_id in self.host.terminated_shells_in_transcript(session_id, &shell_ids) {
+        for shell_id in self
+            .host
+            .terminated_shells_in_transcript(session_id, &shell_ids)
+        {
             if ledger_only.contains(&shell_id) {
                 self.host.on_ledger_shell_terminated(session_id, &shell_id);
             } else {
@@ -623,10 +646,12 @@ impl BgShellWatcher {
         for session_id in session_ids {
             self.check_session(session_id, &by_parent, &all_pids);
         }
-        self.absence_check_requests.borrow_mut().retain(|_, looks_left| {
-            *looks_left -= 1;
-            *looks_left > 0
-        });
+        self.absence_check_requests
+            .borrow_mut()
+            .retain(|_, looks_left| {
+                *looks_left -= 1;
+                *looks_left > 0
+            });
         let has_deficit = session_ids.iter().any(|session_id| {
             self.session(session_id)
                 .is_some_and(|session| session.borrow().consecutive_deficit_cycles > 0)
@@ -636,7 +661,12 @@ impl BgShellWatcher {
         }
     }
 
-    fn check_session(&self, session_id: &str, by_parent: &ProcessIndexByParent, all_pids: &HashSet<u32>) {
+    fn check_session(
+        &self,
+        session_id: &str,
+        by_parent: &ProcessIndexByParent,
+        all_pids: &HashSet<u32>,
+    ) {
         let Some(session) = self.session(session_id) else {
             return;
         };
@@ -671,7 +701,12 @@ impl BgShellWatcher {
     }
 
     /// Whether the agent was gone at two looks in a row. The session is forgotten then.
-    fn is_agent_gone(&self, session_id: &str, session: &RefCell<SessionWatch>, tree: &SessionTree) -> bool {
+    fn is_agent_gone(
+        &self,
+        session_id: &str,
+        session: &RefCell<SessionWatch>,
+        tree: &SessionTree,
+    ) -> bool {
         let absent = self.host.is_agent_absence_candidate(session_id)
             && has_no_non_console_descendants(tree.descendants.iter().copied());
         let observations = if absent {
@@ -688,7 +723,12 @@ impl BgShellWatcher {
         gone
     }
 
-    fn drain_ended_pids(&self, session_id: &str, session: &RefCell<SessionWatch>, tree: &SessionTree) {
+    fn drain_ended_pids(
+        &self,
+        session_id: &str,
+        session: &RefCell<SessionWatch>,
+        tree: &SessionTree,
+    ) {
         let ended: Vec<String> = {
             let session = session.borrow();
             let tracked = session.tracked_shell_pids.iter();
@@ -698,12 +738,20 @@ impl BgShellWatcher {
                 .collect()
         };
         for shell_id in ended {
-            session.borrow_mut().tracked_shell_pids.shift_remove(&shell_id);
+            session
+                .borrow_mut()
+                .tracked_shell_pids
+                .shift_remove(&shell_id);
             self.host.on_shell_pid_exited(session_id, &shell_id);
         }
     }
 
-    fn compare_counts(&self, session_id: &str, session: &RefCell<SessionWatch>, tree: &SessionTree) {
+    fn compare_counts(
+        &self,
+        session_id: &str,
+        session: &RefCell<SessionWatch>,
+        tree: &SessionTree,
+    ) {
         let tracked = self.host.active_shell_count(session_id);
         let expected = session.borrow().pre_existing_helpers.unwrap_or(0) + tracked;
         let tools_run = self.host.pending_tool_count(session_id) > 0;
@@ -723,7 +771,8 @@ impl BgShellWatcher {
             };
             !named_ids.is_empty() && unnamed_count == 0 && named_ids.iter().all(is_alive)
         };
-        let observed_alive = every_pid_alive || self.has_output_grown(session_id, session, &named_ids);
+        let observed_alive =
+            every_pid_alive || self.has_output_grown(session_id, session, &named_ids);
         if observed_alive {
             self.host.on_shells_observed_alive(session_id);
         }
@@ -751,7 +800,14 @@ impl BgShellWatcher {
             }
         } else if shell_count < expected {
             let missing = expected - shell_count;
-            self.on_missing_shells(session_id, session, missing, tools_run, unnamed_count, &named_ids);
+            self.on_missing_shells(
+                session_id,
+                session,
+                missing,
+                tools_run,
+                unnamed_count,
+                &named_ids,
+            );
         } else {
             session.borrow_mut().consecutive_deficit_cycles = 0;
             if !observed_alive && tracked > 0 {
@@ -779,7 +835,8 @@ impl BgShellWatcher {
             }
         }
         if unnamed_count > 0 {
-            self.host.on_natural_exit(session_id, missing.min(unnamed_count));
+            self.host
+                .on_natural_exit(session_id, missing.min(unnamed_count));
         } else if named_ids.is_empty() {
             let mut session = session.borrow_mut();
             session.pre_existing_helpers = session
@@ -789,7 +846,8 @@ impl BgShellWatcher {
             let quiet = quiet_shells(&session.borrow(), named_ids, missing);
             for shell_id in quiet {
                 session.borrow_mut().shell_output_files.remove(&shell_id);
-                self.host.on_named_shell_likely_exited(session_id, &shell_id);
+                self.host
+                    .on_named_shell_likely_exited(session_id, &shell_id);
             }
         }
         session.borrow_mut().consecutive_deficit_cycles = 0;
@@ -815,7 +873,8 @@ impl BgShellWatcher {
                 .get(shell_id)
                 .map(|output| output.file.clone());
             let is_new = known.is_none();
-            let Some(file) = known.or_else(|| self.host.shell_output_file(session_id, shell_id)) else {
+            let Some(file) = known.or_else(|| self.host.shell_output_file(session_id, shell_id))
+            else {
                 continue;
             };
             let sample = self.files.sample(&file);
@@ -832,7 +891,9 @@ impl BgShellWatcher {
                 };
                 session.shell_output_files.insert(shell_id.clone(), output);
             } else if let Some(output) = session.shell_output_files.get_mut(shell_id) {
-                if sample.size_bytes > output.last.size_bytes || sample.mtime_ms > output.last.mtime_ms {
+                if sample.size_bytes > output.last.size_bytes
+                    || sample.mtime_ms > output.last.mtime_ms
+                {
                     grew = true;
                     output.quiescent_cycles = 0;
                 } else {
@@ -861,7 +922,10 @@ fn quiet_shells(session: &SessionWatch, named_ids: &[String], missing: u32) -> V
         .collect();
     quiet.sort_by_key(|(cycles, _)| std::cmp::Reverse(*cycles));
     quiet.truncate(missing as usize);
-    quiet.into_iter().map(|(_, shell_id)| shell_id.clone()).collect()
+    quiet
+        .into_iter()
+        .map(|(_, shell_id)| shell_id.clone())
+        .collect()
 }
 
 #[cfg(test)]

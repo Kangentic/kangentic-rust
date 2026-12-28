@@ -9,7 +9,9 @@ use kangentic_artifacts::artifacts::design_roles::{DESIGN_GUIDE_TOOL, DesignRole
 use kangentic_shared_content::artifacts::design_guide::{
     DEFAULT_DESIGN_GUIDE_RULES, DesignGuideRule, GUIDE_RULE_SEPARATOR,
 };
-use kangentic_shared_content::artifacts::design_guide_changes::{guide_rules_in_effect, with_guide_rule};
+use kangentic_shared_content::artifacts::design_guide_changes::{
+    guide_rules_in_effect, with_guide_rule,
+};
 use kangentic_shared_domain::js::{join_spaces, length, trim};
 use kangentic_shared_types::{ArtifactNoteSender, DesignGuideChange, LocalArtifact, OrUnknown};
 use serde_json::{Map, Value};
@@ -82,7 +84,8 @@ fn opening_words(text: &str) -> String {
 /// `checkedRule`: the text of a rule on one line.
 fn checked_rule(given: Option<&str>) -> Result<String> {
     static BLANK_LINE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\n[ \t]*\n", ""));
-    static GUIDE_TAG: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"<\/?design_guide\b", "i"));
+    static GUIDE_TAG: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"<\/?design_guide\b", "i"));
     let given = given
         .unwrap_or_default()
         .replace("\r\n", "\n")
@@ -118,12 +121,17 @@ fn rule_list<'a>(
     rules: impl IntoIterator<Item = &'a DesignGuideRule>,
     line: impl Fn(&str) -> String,
 ) -> String {
-    let lines = rules.into_iter().map(|rule| format!("- {}", line(&rule.text)));
+    let lines = rules
+        .into_iter()
+        .map(|rule| format!("- {}", line(&rule.text)));
     lines.collect::<Vec<_>>().join("\n")
 }
 
 /// `targetRule`: the one rule that starts with these words.
-fn target_rule<'a>(rules: &'a [DesignGuideRule], target: Option<&str>) -> Result<&'a DesignGuideRule> {
+fn target_rule<'a>(
+    rules: &'a [DesignGuideRule],
+    target: Option<&str>,
+) -> Result<&'a DesignGuideRule> {
     let target = compared(target.unwrap_or_default());
     if target.is_empty() {
         return decline(format!(
@@ -215,10 +223,13 @@ fn note_source(artifacts: &[LocalArtifact], note_id: &str) -> NoteSource {
             &artifact.pending_prompt_from,
             artifact.pending_prompt_from_unknown,
         );
-        let versions = artifact
-            .versions
-            .iter()
-            .map(|version| (&version.prompt, &version.prompt_from, version.prompt_from_unknown));
+        let versions = artifact.versions.iter().map(|version| {
+            (
+                &version.prompt,
+                &version.prompt_from,
+                version.prompt_from_unknown,
+            )
+        });
         for (notes, from, unknown) in std::iter::once(pending).chain(versions) {
             for (index, text) in notes.iter().flatten().enumerate() {
                 if note_id_of(&artifact.id, text) != note_id {
@@ -275,9 +286,15 @@ async fn check_note(params: Params<'_>, context: &CommandContext) -> Result<()> 
     }
 }
 
-pub(crate) async fn design_guide(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn design_guide(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let guide = &context.app.design_guide;
-    let action = params.given("action").and_then(Value::as_str).unwrap_or_default();
+    let action = params
+        .given("action")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     if action == "read" {
         let rules = guide_rules_in_effect(&DEFAULT_DESIGN_GUIDE_RULES, &guide.changes());
         let texts: Vec<&str> = rules.iter().map(|rule| rule.text.as_ref()).collect();
@@ -301,7 +318,11 @@ pub(crate) async fn design_guide(params: Params<'_>, context: &CommandContext) -
             "Pass summary, what the change says in one line of at most {MAX_GUIDE_SUMMARY_CHARS} characters{yours}. The owner reads it in a notification."
         ));
     }
-    let session_id = context.caller.session_id.as_deref().filter(|id| !id.is_empty());
+    let session_id = context
+        .caller
+        .session_id
+        .as_deref()
+        .filter(|id| !id.is_empty());
     let source = match session_id {
         Some(session_id) => guide.source_of(session_id).await,
         None => DesignGuideSource::NotTerminal,

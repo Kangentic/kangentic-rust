@@ -13,9 +13,9 @@ use kangentic_shared_domain::workflows::{
     Route, RouteFields, default_run_settings, has_run_settings, refusals, route_from_columns,
 };
 use kangentic_shared_types::{
-    Number, PlanApproval, SwimlaneRole, Workflow, WorkflowCanvasPosition, WorkflowDraft, WorkflowDraftLink,
-    WorkflowDraftTask, WorkflowJoinCandidate, WorkflowJoinCandidateColumn, WorkflowJoinCandidatePlace,
-    WorkflowState, WorkflowTaskRunSettings,
+    Number, PlanApproval, SwimlaneRole, Workflow, WorkflowCanvasPosition, WorkflowDraft,
+    WorkflowDraftLink, WorkflowDraftTask, WorkflowJoinCandidate, WorkflowJoinCandidateColumn,
+    WorkflowJoinCandidatePlace, WorkflowState, WorkflowTaskRunSettings,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -64,7 +64,9 @@ fn sent<'de, D: serde::Deserializer<'de>>(
     Option::deserialize(deserializer).map(Some)
 }
 
-fn text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Option<String>, D::Error> {
+fn text<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<String>, D::Error> {
     let value = Value::deserialize(deserializer)?;
     Ok(Some(value.as_str().unwrap_or_default().to_owned()))
 }
@@ -97,7 +99,10 @@ fn require_view_may_change(workflow: &Workflow) -> Result<()> {
 }
 
 /// `requirePlanned`
-fn require_planned<'a>(draft: &'a mut WorkflowDraft, key: &str) -> Result<&'a mut WorkflowDraftTask> {
+fn require_planned<'a>(
+    draft: &'a mut WorkflowDraft,
+    key: &str,
+) -> Result<&'a mut WorkflowDraftTask> {
     let mut tasks = draft.tasks.iter_mut();
     let planned = tasks.find(|task| task.key == key);
     planned.ok_or_else(|| WorkflowError::request("That task is no longer in the plan."))
@@ -114,7 +119,11 @@ fn next_planned_key(draft: &WorkflowDraft) -> String {
 }
 
 /// `plannedTask`: a planned task that visits every column.
-fn planned_task(key: String, title: String, settings: WorkflowTaskRunSettings) -> WorkflowDraftTask {
+fn planned_task(
+    key: String,
+    title: String,
+    settings: WorkflowTaskRunSettings,
+) -> WorkflowDraftTask {
     WorkflowDraftTask {
         key,
         title,
@@ -154,7 +163,9 @@ fn set_run_settings(planned: &mut WorkflowDraftTask, settings: WorkflowTaskRunSe
 
 fn refuse_full_plan(draft: &WorkflowDraft) -> Result<()> {
     if draft.tasks.len() >= MAX_WORKFLOW_TASKS {
-        return refused(format!("A workflow plans at most {MAX_WORKFLOW_TASKS} tasks."));
+        return refused(format!(
+            "A workflow plans at most {MAX_WORKFLOW_TASKS} tasks."
+        ));
     }
     Ok(())
 }
@@ -167,7 +178,10 @@ fn selector(task: WorkflowTask) -> LinkEndSelector {
 }
 
 /// The route through the columns that are switched on.
-fn chosen_route(columns: &[kangentic_shared_types::Swimlane], column_ids: &[String]) -> Result<TaskRoute> {
+fn chosen_route(
+    columns: &[kangentic_shared_types::Swimlane],
+    column_ids: &[String],
+) -> Result<TaskRoute> {
     let Some(route) = route_from_columns(columns, column_ids) else {
         return refused(refusals::route_empty().english());
     };
@@ -176,7 +190,11 @@ fn chosen_route(columns: &[kangentic_shared_types::Swimlane], column_ids: &[Stri
         route_last_swimlane_id: last,
         skipped_swimlane_ids: skipped,
     } = route;
-    Ok(TaskRoute { start, last, skipped })
+    Ok(TaskRoute {
+        start,
+        last,
+        skipped,
+    })
 }
 
 impl Workflows {
@@ -205,8 +223,15 @@ impl Workflows {
     }
 
     /// `requireCreated`
-    fn require_created(&self, home_project_id: &str, workflow_id: &str, key: &str) -> Result<WorkflowTask> {
-        let mut tasks = self.workflow_tasks(home_project_id, workflow_id)?.into_iter();
+    fn require_created(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+        key: &str,
+    ) -> Result<WorkflowTask> {
+        let mut tasks = self
+            .workflow_tasks(home_project_id, workflow_id)?
+            .into_iter();
         let found = tasks.find(|entry| entry.task.id == key);
         found.ok_or_else(|| WorkflowError::request("That task is no longer in this workflow."))
     }
@@ -240,7 +265,9 @@ impl Workflows {
             return refused(format!("{label} is already in a workflow."));
         }
         let columns = self.safe_columns(home_project_id);
-        let column = columns.iter().find(|column| column.id == source.swimlane_id);
+        let column = columns
+            .iter()
+            .find(|column| column.id == source.swimlane_id);
         if !column.is_some_and(|column| has_role(column, SwimlaneRole::Todo)) {
             return refused(format!(
                 "{label} has started. Only a task in To Do can become a workflow."
@@ -272,7 +299,8 @@ impl Workflows {
         if title.is_empty() {
             return refused("The task needs a title.");
         }
-        let project_id = self.resolve_project_id(home_project_id, input.project_id.flatten().as_deref())?;
+        let project_id =
+            self.resolve_project_id(home_project_id, input.project_id.flatten().as_deref())?;
         let workflow = self.changing(home_project_id, workflow_id)?;
         let requested = self.parse_run_settings(&input.run_settings)?;
         let profile_id = requested.profile_id.clone().flatten();
@@ -294,7 +322,9 @@ impl Workflows {
                 waits_for: Vec::new(),
                 run_settings: Some(run_settings),
             };
-            return Ok(self.add_workflow_task(home_project_id, workflow_id, added)?.id);
+            return Ok(self
+                .add_workflow_task(home_project_id, workflow_id, added)?
+                .id);
         }
         let mut key = String::new();
         self.edit_draft(home_project_id, workflow_id, |draft| {
@@ -382,7 +412,12 @@ impl Workflows {
     ///
     /// # Errors
     /// See [`add_view_task`](Self::add_view_task).
-    pub fn remove_view_task(&self, home_project_id: &str, workflow_id: &str, key: &str) -> Result<()> {
+    pub fn remove_view_task(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+        key: &str,
+    ) -> Result<()> {
         let workflow = self.changing(home_project_id, workflow_id)?;
         if workflow.state == WorkflowState::Draft {
             return self.edit_draft(home_project_id, workflow_id, |draft| {
@@ -444,7 +479,11 @@ impl Workflows {
             let known: Vec<(&str, &str)> = known
                 .map(|known| (known.blocker.as_str(), known.blocked.as_str()))
                 .collect();
-            if self.app.engine_core.would_create_cycle(&known, blocker, blocked) {
+            if self
+                .app
+                .engine_core
+                .would_create_cycle(&known, blocker, blocked)
+            {
                 return refused(refusals::closes_loop().english());
             }
             draft.links.push(link.clone());
@@ -474,7 +513,8 @@ impl Workflows {
             .collect();
         let mut tasks = self.tasks_in(&database).list(None)?;
         tasks.retain(|task| {
-            !planned.contains(task.id.as_str()) && self.join_refusal(task, &columns, &project_id).is_none()
+            !planned.contains(task.id.as_str())
+                && self.join_refusal(task, &columns, &project_id).is_none()
         });
         tasks.sort_by(|first, second| second.display_id.get().total_cmp(&first.display_id.get()));
         let candidates = tasks.into_iter().map(|task| {
@@ -525,7 +565,8 @@ impl Workflows {
             return refused(refusal);
         }
         if workflow.state != WorkflowState::Draft {
-            let blocked = selector(self.require_created(home_project_id, workflow_id, blocked_key)?);
+            let blocked =
+                selector(self.require_created(home_project_id, workflow_id, blocked_key)?);
             let blocker = selector(WorkflowTask {
                 project_id,
                 task: card,
@@ -593,7 +634,8 @@ impl Workflows {
         if workflow.state == WorkflowState::Draft {
             return self.edit_draft(home_project_id, workflow_id, |draft| {
                 let planned = require_planned(draft, key)?;
-                let columns = self.safe_columns(planned.project_id.as_deref().unwrap_or(home_project_id));
+                let columns =
+                    self.safe_columns(planned.project_id.as_deref().unwrap_or(home_project_id));
                 let route = chosen_route(&columns, column_ids)?;
                 planned.wait_swimlane_ids =
                     waits_on_route(&columns, route.as_route(), &planned.wait_swimlane_ids);
@@ -603,7 +645,8 @@ impl Workflows {
                 Ok(())
             });
         }
-        let WorkflowTask { project_id, task } = self.require_created(home_project_id, workflow_id, key)?;
+        let WorkflowTask { project_id, task } =
+            self.require_created(home_project_id, workflow_id, key)?;
         let route = chosen_route(&self.safe_columns(&project_id), column_ids)?;
         let on_board = TaskOnBoard {
             project_id: &project_id,
@@ -635,7 +678,8 @@ impl Workflows {
                 self.set_planned_wait(home_project_id, require_planned(draft, key)?, waits)
             });
         }
-        let WorkflowTask { project_id, task } = self.require_created(home_project_id, workflow_id, key)?;
+        let WorkflowTask { project_id, task } =
+            self.require_created(home_project_id, workflow_id, key)?;
         let on_board = TaskOnBoard {
             project_id: &project_id,
             task_id: &task.id,
@@ -694,7 +738,8 @@ impl Workflows {
         if workflow.state == WorkflowState::Draft {
             return self.edit_draft(home_project_id, workflow_id, |draft| {
                 let planned = require_planned(draft, key)?;
-                let columns = self.safe_columns(planned.project_id.as_deref().unwrap_or(home_project_id));
+                let columns =
+                    self.safe_columns(planned.project_id.as_deref().unwrap_or(home_project_id));
                 let source = (&*planned).into();
                 let requested = plan_approval.map(Into::into);
                 planned.plan_approval =
@@ -702,7 +747,8 @@ impl Workflows {
                 Ok(())
             });
         }
-        let WorkflowTask { project_id, task } = self.require_created(home_project_id, workflow_id, key)?;
+        let WorkflowTask { project_id, task } =
+            self.require_created(home_project_id, workflow_id, key)?;
         let on_board = TaskOnBoard {
             project_id: &project_id,
             task_id: &task.id,
@@ -751,10 +797,13 @@ impl Workflows {
             self.workflows_in(&database)
                 .write_draft_layout(workflow_id, &draft)?;
         } else {
-            for WorkflowTask { project_id, task } in self.workflow_tasks(home_project_id, workflow_id)? {
+            for WorkflowTask { project_id, task } in
+                self.workflow_tasks(home_project_id, workflow_id)?
+            {
                 if let Some((x, y)) = place_of(&task.id) {
                     let database = self.database(&project_id)?;
-                    self.tasks_in(&database).set_canvas_position(&task.id, x, y)?;
+                    self.tasks_in(&database)
+                        .set_canvas_position(&task.id, x, y)?;
                 }
             }
         }

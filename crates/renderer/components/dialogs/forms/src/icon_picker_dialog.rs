@@ -65,8 +65,9 @@ fn matching(icons: &[Rc<CatalogIcon>], query: &str) -> Vec<Rc<CatalogIcon>> {
         return icons.to_vec();
     }
     let query = query.to_lowercase();
-    let matches =
-        |icon: &&Rc<CatalogIcon>| icon.name.contains(&query) || icon.label.to_lowercase().contains(&query);
+    let matches = |icon: &&Rc<CatalogIcon>| {
+        icon.name.contains(&query) || icon.label.to_lowercase().contains(&query)
+    };
     icons.iter().filter(matches).cloned().collect()
 }
 

@@ -47,7 +47,9 @@ pub const fn room_under(card_count: usize, columns: usize) -> f64 {
 #[must_use]
 pub fn full_size_layout(view_width: f64) -> OverviewLayout {
     let width = view_width - OVERVIEW_EDGE * 2.0;
-    let fitting = ((width + CARD_GAP) / (CARD_WIDTH + CARD_GAP)).floor().max(1.0);
+    let fitting = ((width + CARD_GAP) / (CARD_WIDTH + CARD_GAP))
+        .floor()
+        .max(1.0);
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -77,7 +79,11 @@ pub fn fit_layout(view: OverviewSize, card_count: usize, card_height: f64) -> Ov
         if zoom < MIN_OVERVIEW_FIT_ZOOM {
             break;
         }
-        layout = OverviewLayout { columns, width, zoom };
+        layout = OverviewLayout {
+            columns,
+            width,
+            zoom,
+        };
     }
     layout
 }

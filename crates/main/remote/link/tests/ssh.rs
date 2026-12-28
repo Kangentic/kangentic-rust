@@ -20,8 +20,8 @@ use kangentic_remote_link::link::port_forward::{
 };
 use kangentic_remote_link::link::ssh_connection::open_ssh_stream;
 use kangentic_remote_link::link::ssh_run::{
-    CollectRunLimits, RunStop, SshInput, SshRunOptions, SshRunResult, SshRunner, SshTarget, collect_run,
-    create_ssh_runner, posix_shell_command,
+    CollectRunLimits, RunStop, SshInput, SshRunOptions, SshRunResult, SshRunner, SshTarget,
+    collect_run, create_ssh_runner, posix_shell_command,
 };
 use kangentic_remote_link::process::{
     ProgramEnv, ProgramEvent, ProgramExit, ProgramInput, ProgramStart, ProgramStarter, ProgramStop,
@@ -66,7 +66,9 @@ impl ProgramStep {
             Self::Prints { hex } => ProgramEvent::Output(bytes_of(hex)),
             Self::Complains { hex } => ProgramEvent::ErrorOutput(bytes_of(hex)),
             Self::OutputEnds => ProgramEvent::OutputEnded,
-            Self::Closes { code: Some(code), .. } => ProgramEvent::Closed(ProgramExit::Code(*code)),
+            Self::Closes {
+                code: Some(code), ..
+            } => ProgramEvent::Closed(ProgramExit::Code(*code)),
             Self::Closes { signal, .. } => {
                 ProgramEvent::Closed(ProgramExit::Signal(signal.clone().unwrap_or_default()))
             }
@@ -122,7 +124,10 @@ fn wraps_a_script_and_names_a_port_as_the_original_does() {
         case.assert_result(&posix_shell_command(&case.argument::<String>(0)));
     }
     for case in load(env!("CARGO_MANIFEST_DIR"), "forward-arguments") {
-        case.assert_returns(&forward_arguments(&case.argument::<Vec<_>>(0), case.argument(1)));
+        case.assert_returns(&forward_arguments(
+            &case.argument::<Vec<_>>(0),
+            case.argument(1),
+        ));
     }
 }
 
@@ -185,7 +190,11 @@ async fn runs_a_command_as_the_original_does() {
             let answer = Arc::clone(&answer);
             async move {
                 let facts = match run.await {
-                    Ok(SshRunResult { code, stdout, stderr }) => {
+                    Ok(SshRunResult {
+                        code,
+                        stdout,
+                        stderr,
+                    }) => {
                         json!({ "at": elapsed(began), "result": { "code": code, "stdout": stdout, "stderr": stderr } })
                     }
                     Err(error) => json!({ "at": elapsed(began), "error": error.message }),
@@ -235,15 +244,18 @@ async fn ends_a_program_that_prints_over_its_cap() {
     assert_eq!(played.stops(), [StopMode::TreeNow]);
     pass(60).await;
     played
-        .does(ProgramEvent::Closed(ProgramExit::Signal("SIGKILL".to_owned())))
+        .does(ProgramEvent::Closed(ProgramExit::Signal(
+            "SIGKILL".to_owned(),
+        )))
         .await;
     let run = run.await.unwrap().unwrap();
     assert_eq!((run.stdout.as_str(), run.stderr.as_str()), ("1234", "abcd"));
     assert_eq!((run.code, run.stopped), (None, Some(RunStop::OutputCap)));
 }
 
-type Collecting =
-    tokio::task::JoinHandle<Result<kangentic_remote_link::link::ssh_run::CollectedRun, RemoteError>>;
+type Collecting = tokio::task::JoinHandle<
+    Result<kangentic_remote_link::link::ssh_run::CollectedRun, RemoteError>,
+>;
 
 async fn collected(limits: CollectRunLimits) -> (Played, Collecting) {
     let programs = FakePrograms::default();
@@ -576,7 +588,10 @@ impl ProgramStarter for Ssh {
         if let Some(message) = computer.refused_starts.lock().unwrap().pop_front() {
             return Err(RemoteError::new(message));
         }
-        assert_eq!((&start.input, start.reads_output), (&ProgramInput::Closed, false));
+        assert_eq!(
+            (&start.input, start.reads_output),
+            (&ProgramInput::Closed, false)
+        );
         computer.see(json!({ "program": start.program, "args": start.args }));
         let (events, receiver) = mpsc::channel(8);
         let is_over = Arc::new(Mutex::new(false));
@@ -627,7 +642,9 @@ fn forwarder_of(computer: &Arc<Computer>) -> PortForwarder {
         Arc::new(move |notice| {
             computer.see(match notice {
                 ForwardNotice::Log(line) => json!({ "log": line }),
-                ForwardNotice::Handled { code, error } => json!({ "code": code, "error": error.message }),
+                ForwardNotice::Handled { code, error } => {
+                    json!({ "code": code, "error": error.message })
+                }
             });
         })
     };
@@ -687,7 +704,8 @@ async fn forwards_ports_as_the_original_does() {
             match step {
                 ForwardStep::AddHost { destination } => {
                     let destination = destination.unwrap_or_else(|| "dev@build-box".to_owned());
-                    let args = ["-o", "BatchMode=yes", "-i", "/keys/host", &destination].map(str::to_owned);
+                    let args = ["-o", "BatchMode=yes", "-i", "/keys/host", &destination]
+                        .map(str::to_owned);
                     forwarder.add_host(&host, target(args.to_vec()));
                 }
                 ForwardStep::RemoveHost => forwarder.remove_host(&host),
@@ -734,7 +752,9 @@ async fn forwards_ports_as_the_original_does() {
 
 #[tokio::test]
 async fn sees_whether_a_port_of_this_computer_is_taken() {
-    let holder = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let holder = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
     let port = holder.local_addr().unwrap().port();
     assert!(is_local_port_bound(port).await);
     drop(holder);

@@ -137,7 +137,9 @@ fn next_word(label: &[u16], from: usize) -> usize {
         let unit = label[at];
         is_upper(unit) || is_digit(unit) || (at > 0 && !is_letter_or_digit(label[at - 1]))
     };
-    (from..label.len()).find(|at| starts(*at)).unwrap_or(label.len())
+    (from..label.len())
+        .find(|at| starts(*at))
+        .unwrap_or(label.len())
 }
 
 struct FirstLetters<'label> {
@@ -152,7 +154,9 @@ impl FirstLetters<'_> {
         let Some(wanted) = self.typed.get(typed) else {
             return Some(Vec::new());
         };
-        if self.label.get(at).is_none_or(|own| lower(*own) != *wanted) || self.failed.contains(&(typed, at)) {
+        if self.label.get(at).is_none_or(|own| lower(*own) != *wanted)
+            || self.failed.contains(&(typed, at))
+        {
             return None;
         }
         let mut next = at + 1;
@@ -181,7 +185,10 @@ impl FirstLetters<'_> {
 fn places_of(label: &str) -> Vec<(usize, char)> {
     let signs = label.replace('\u{2026}', "...");
     let place = |letter: char| SIGNS.find(letter).unwrap_or(SIGNS.len());
-    signs.chars().map(|letter| (place(letter), letter)).collect()
+    signs
+        .chars()
+        .map(|letter| (place(letter), letter))
+        .collect()
 }
 
 /// Which of two labels comes first: `compareAnything`. `typed` is in small letters.

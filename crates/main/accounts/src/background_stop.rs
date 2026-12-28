@@ -24,10 +24,14 @@ pub async fn stop_background_session_on_account(
     stop: StopBackgroundSession<'_>,
 ) -> Result<bool, AccountError> {
     let envs = service.map(|service| service.envs_for_background_stop(agent, account_id));
-    let envs = envs.unwrap_or_else(|| Ok(vec![None])).unwrap_or_else(|error| {
-        tracing::warn!("[ACCOUNTS] Could not list the accounts to stop a background session on: {error}");
-        vec![None]
-    });
+    let envs = envs
+        .unwrap_or_else(|| Ok(vec![None]))
+        .unwrap_or_else(|error| {
+            tracing::warn!(
+                "[ACCOUNTS] Could not list the accounts to stop a background session on: {error}"
+            );
+            vec![None]
+        });
     for env in &envs {
         if stop(env.as_ref()).await? {
             return Ok(true);

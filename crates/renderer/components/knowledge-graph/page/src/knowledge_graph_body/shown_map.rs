@@ -1,7 +1,9 @@
 //! The map being shown and what lights it, and what the panel of a conversation says of the others.
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_shared_types::{KnowledgeGraphNode, KnowledgeGraphProjection, KnowledgeGraphRelatedTask};
+use kangentic_shared_types::{
+    KnowledgeGraphNode, KnowledgeGraphProjection, KnowledgeGraphRelatedTask,
+};
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::knowledge_graph::{ChatTurn, ChatTurnStatus, GraphSnapshot};
@@ -80,16 +82,28 @@ pub fn use_lights(map: &ShownMap, choices: &MapChoices, turn: Option<&Shared<Cha
         },
     );
     // A piece of an answer makes another turn, and the same question of it.
-    let asked = use_memo_with(turn.cloned(), |turn| turn.as_ref().map(|turn| Asked::of(turn)));
-    let (strengths, ringed) = use_memo_with((asked.clone(), map.offers.clone()), |(asked, offers)| {
-        let places = &offers.index_by_doc_key;
-        let asked = asked.as_ref();
-        (
-            asked.and_then(|asked| asked.strengths(places)).map(Shared::new),
-            asked.and_then(|asked| asked.ringed(places)).map(Shared::new),
-        )
+    let asked = use_memo_with(turn.cloned(), |turn| {
+        turn.as_ref().map(|turn| Asked::of(turn))
     });
-    let of = (explored.clone(), strengths.clone(), ringed.clone(), left.clone());
+    let (strengths, ringed) =
+        use_memo_with((asked.clone(), map.offers.clone()), |(asked, offers)| {
+            let places = &offers.index_by_doc_key;
+            let asked = asked.as_ref();
+            (
+                asked
+                    .and_then(|asked| asked.strengths(places))
+                    .map(Shared::new),
+                asked
+                    .and_then(|asked| asked.ringed(places))
+                    .map(Shared::new),
+            )
+        });
+    let of = (
+        explored.clone(),
+        strengths.clone(),
+        ringed.clone(),
+        left.clone(),
+    );
     let highlighted = use_memo_with(of, |(explored, strengths, ringed, left)| {
         highlighted(
             explored.as_deref(),

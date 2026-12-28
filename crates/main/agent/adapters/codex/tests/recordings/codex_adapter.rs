@@ -5,7 +5,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_codex::codex::accounts::{CodexAccounts, identify_codex_auth_file, without_sqlite_home};
+use kangentic_agent_codex::codex::accounts::{
+    CodexAccounts, identify_codex_auth_file, without_sqlite_home,
+};
 use kangentic_agent_codex::codex::hook_manager::CODEX_WSL_HOOK_COPY_NAME;
 use kangentic_agent_codex::codex::{CodexAdapter, CodexServices};
 use kangentic_agent_codex::launch::{SettingsChangeSpec, SpawnCommandOptions};
@@ -34,7 +36,8 @@ use crate::outside::{
 };
 use crate::{Computer, each_case, target_named, target_with};
 
-const HELP: &str = include_str!("../../../../../../../tests/fixtures/codex-help/codex-0.171.0-help.txt");
+const HELP: &str =
+    include_str!("../../../../../../../tests/fixtures/codex-help/codex-0.171.0-help.txt");
 const CODEX: &str = r"C:\npm\codex.exe";
 const PROJECT: &str = r"C:\Users\dev\project";
 const WORKTREE: &str = r"C:\Users\dev\project\.kangentic\worktrees\7";
@@ -83,7 +86,9 @@ fn codex() -> Codex {
         if line.contains("--version") {
             return printed(says.version);
         }
-        says.help.as_deref().map_or_else(|| failed("timeout"), printed)
+        says.help
+            .as_deref()
+            .map_or_else(|| failed("timeout"), printed)
     });
     let playing: Arc<Mutex<Option<AppServers>>> = Arc::default();
     let (asked, known) = (Arc::clone(&says), Arc::clone(&playing));
@@ -100,12 +105,19 @@ fn codex() -> Codex {
             _ if !says.answers => Vec::new(),
             "initialize" => vec![json!({ "result": {} })],
             "model/list" if says.lists_models => {
-                let models = [model("model-a", &["low", "medium"]), model("model-b", &["high"])];
+                let models = [
+                    model("model-a", &["low", "medium"]),
+                    model("model-b", &["high"]),
+                ];
                 vec![json!({ "result": { "data": models, "nextCursor": null } })]
             }
             "hooks/list" if says.trusts_hooks => {
                 let servers = known.lock().unwrap().as_ref().unwrap().started();
-                let with_hooks = servers.iter().rev().find(|server| server.args.len() > 1).unwrap();
+                let with_hooks = servers
+                    .iter()
+                    .rev()
+                    .find(|server| server.args.len() > 1)
+                    .unwrap();
                 vec![json!({ "result": listing_for(&with_hooks.args) })]
             }
             "hooks/list" => vec![json!({ "result": listing_for(&[]) })],
@@ -144,7 +156,10 @@ impl Codex {
     }
 
     async fn detected(self) -> Self {
-        let found = self.adapter.detect(Some(CODEX), DetectOptions::default()).await;
+        let found = self
+            .adapter
+            .detect(Some(CODEX), DetectOptions::default())
+            .await;
         assert!(found.found, "{found:?}");
         self
     }
@@ -159,7 +174,10 @@ impl Codex {
     /// The servers that were asked for their models, and those asked about hooks.
     fn asked(&self) -> (usize, usize) {
         let servers = self.servers.started();
-        let models = servers.iter().filter(|server| server.args.len() == 1).count();
+        let models = servers
+            .iter()
+            .filter(|server| server.args.len() == 1)
+            .count();
         (models, servers.len() - models)
     }
 
@@ -284,10 +302,14 @@ fn describes_itself_as_the_original_does() {
 #[test]
 fn finds_the_id_of_a_session() {
     each_case("codex-id-from-hook", |case| {
-        case.assert_returns(&CodexAdapter::session_id_from_hook(&case.argument::<String>(0)));
+        case.assert_returns(&CodexAdapter::session_id_from_hook(
+            &case.argument::<String>(0),
+        ));
     });
     each_case("codex-id-from-output", |case| {
-        case.assert_returns(&CodexAdapter::session_id_from_output(&case.argument::<String>(0)));
+        case.assert_returns(&CodexAdapter::session_id_from_output(
+            &case.argument::<String>(0),
+        ));
     });
     let read = |context: &str| logged(|| CodexAdapter::session_id_from_hook(context)).1;
     assert_eq!(
@@ -416,7 +438,11 @@ enum Ends {
 }
 
 /// What a read of the login gives when `login status` ends like this.
-async fn identified(codex: &Codex, home: Option<&str>, ends: Ends) -> Result<bool, (ExecRunFailure, bool)> {
+async fn identified(
+    codex: &Codex,
+    home: Option<&str>,
+    ends: Ends,
+) -> Result<bool, (ExecRunFailure, bool)> {
     let end = async {
         let run = codex.run().await;
         match ends {
@@ -460,7 +486,10 @@ async fn asks_codex_for_a_login_that_is_in_no_file() {
     assert!(!accounts.run().await.options.env.contains_key("CODEX_HOME"));
     // An empty home is none, and a file that holds no login does not say that nobody is signed in.
     let accounts = codex();
-    accounts.computer.disk.put(r"C:\Users\dev\.codex\auth.json", "{}");
+    accounts
+        .computer
+        .disk
+        .put(r"C:\Users\dev\.codex\auth.json", "{}");
     for home in [None, Some("")] {
         accounts.servers.clear();
         assert_eq!(identified(&accounts, home, Ends::Exit(0)).await, Ok(true));
@@ -473,13 +502,20 @@ async fn asks_codex_for_a_login_that_is_in_no_file() {
             Ends::Exit(2),
             (failure(ExecFailureKind::ExitCode, Some(2)), false),
         ),
-        (Ends::Signal, (failure(ExecFailureKind::Signal, None), false)),
+        (
+            Ends::Signal,
+            (failure(ExecFailureKind::Signal, None), false),
+        ),
         (
             Ends::NotStarted,
             (failure(ExecFailureKind::SpawnError, None), true),
         ),
     ] {
-        assert_eq!(identified(&codex(), None, ends).await, Err(expected), "{ends:?}");
+        assert_eq!(
+            identified(&codex(), None, ends).await,
+            Err(expected),
+            "{ends:?}"
+        );
     }
 }
 
@@ -504,7 +540,10 @@ async fn tells_whether_the_home_of_a_session_holds_a_login() {
         let codex = codex();
         for (folder, has_login) in [(r"C:\Users\dev\.codex", own), (ACCOUNT, account)] {
             if has_login {
-                codex.computer.disk.put(&format!(r"{folder}\auth.json"), login);
+                codex
+                    .computer
+                    .disk
+                    .put(&format!(r"{folder}\auth.json"), login);
             }
         }
         let is_asked = Arc::new(AtomicBool::new(false));
@@ -524,8 +563,14 @@ async fn tells_whether_the_home_of_a_session_holds_a_login() {
     assert_eq!(evidence(false, true, None, 1).await, (SignedOut, true));
     assert_eq!(evidence(false, false, None, 0).await, (SignedIn, true));
     assert_eq!(evidence(false, false, None, 2).await, (Unknown, true));
-    assert_eq!(evidence(false, true, Some(ACCOUNT), 9).await, (SignedIn, false));
-    assert_eq!(evidence(true, false, Some(ACCOUNT), 1).await, (SignedOut, true));
+    assert_eq!(
+        evidence(false, true, Some(ACCOUNT), 9).await,
+        (SignedIn, false)
+    );
+    assert_eq!(
+        evidence(true, false, Some(ACCOUNT), 1).await,
+        (SignedOut, true)
+    );
 
     // Nothing is asked without a path, or of a Codex that is not on this computer.
     let codex = codex();
@@ -536,7 +581,9 @@ async fn tells_whether_the_home_of_a_session_holds_a_login() {
     for kind in ["wsl", "ssh"] {
         let target = stored(kind);
         assert_eq!(
-            accounts.login_evidence(Some(CODEX), Some(&target), None).await,
+            accounts
+                .login_evidence(Some(CODEX), Some(&target), None)
+                .await,
             Unknown
         );
     }
@@ -548,7 +595,9 @@ async fn asks_a_codex_it_finds_what_the_first_start_needs() {
     let codex = codex().detected().await;
     codex.adapter.ensure_trust(WORKTREE, None).await;
     assert_eq!((codex.asked(), codex.helps()), ((1, 1), 2));
-    let command = codex.adapter.build_command(&launch(with_events("session-1")));
+    let command = codex
+        .adapter
+        .build_command(&launch(with_events("session-1")));
     assert!(
         command.contains("hooks.SessionStart=") && command.contains("hooks.state="),
         "{command}"
@@ -567,7 +616,11 @@ async fn asks_a_codex_it_finds_what_the_first_start_needs() {
 #[tokio::test(start_paused = true)]
 async fn asks_nothing_of_a_codex_it_did_not_find_now() {
     let first = codex();
-    first.services.detection.store.enable(r"C:\config\probes.json");
+    first
+        .services
+        .detection
+        .store
+        .enable(r"C:\config\probes.json");
     let first = first.detected().await;
     first.adapter.ensure_trust(WORKTREE, None).await;
     let asked = (first.asked(), first.helps());
@@ -596,7 +649,10 @@ async fn asks_a_codex_in_a_distro_there() {
     let path = r"\\wsl.localhost\Ubuntu\home\dev\.local\bin\codex";
     let codex = codex();
     codex.computer.disk.put(path, "x");
-    let found = codex.adapter.detect(Some(path), DetectOptions::default()).await;
+    let found = codex
+        .adapter
+        .detect(Some(path), DetectOptions::default())
+        .await;
     assert!(found.found && found.cli_target.is_some(), "{found:?}");
     let place = target_named("wsl", "codex").unwrap().place().clone();
     codex.adapter.ensure_trust(WORKTREE, Some(&place)).await;
@@ -604,7 +660,10 @@ async fn asks_a_codex_in_a_distro_there() {
     assert_eq!(servers.len(), 2);
     for server in servers {
         let line = format!("{} {}", server.command, server.args.join(" "));
-        assert!(line.contains("wsl") && line.contains("app-server"), "{line}");
+        assert!(
+            line.contains("wsl") && line.contains("app-server"),
+            "{line}"
+        );
     }
 }
 
@@ -620,8 +679,13 @@ async fn waits_eight_seconds_at_most_for_what_codex_says() {
     let silent = codex();
     silent.says(|says| says.answers = false);
     let silent = silent.detected().await;
-    assert_eq!(waited(silent.adapter.ensure_trust(WORKTREE, None)).await, 8000);
-    let command = silent.adapter.build_command(&launch(with_events("session-1")));
+    assert_eq!(
+        waited(silent.adapter.ensure_trust(WORKTREE, None)).await,
+        8000
+    );
+    let command = silent
+        .adapter
+        .build_command(&launch(with_events("session-1")));
     assert!(!command.contains("hooks."), "{command}");
     assert_eq!(
         silent.adapter.take_spawn_hook_trust("session-1"),
@@ -656,7 +720,9 @@ async fn tells_once_what_came_of_the_hooks_of_a_start() {
     assert_eq!(take("no-program"), Some(SpawnHookTrust::SetupFailed));
 
     // A command that is never started leaves nothing.
-    codex.adapter.build_command(&launch(with_events("released")));
+    codex
+        .adapter
+        .build_command(&launch(with_events("released")));
     codex.adapter.remove_hooks(WORKTREE, Some("released"));
     assert_eq!(take("released"), None);
     assert_eq!(codex.adapter.take_spawn_folder_trust("released"), None);
@@ -665,7 +731,9 @@ async fn tells_once_what_came_of_the_hooks_of_a_start() {
     refusing.says(|says| says.trusts_hooks = false);
     let refusing = refusing.detected().await;
     refusing.adapter.ensure_trust(WORKTREE, None).await;
-    refusing.adapter.build_command(&launch(with_events("refused")));
+    refusing
+        .adapter
+        .build_command(&launch(with_events("refused")));
     assert_eq!(
         refusing.adapter.take_spawn_hook_trust("refused"),
         Some(SpawnHookTrust::NotConfirmed)
@@ -688,7 +756,8 @@ async fn tells_once_what_came_of_the_trust_in_a_folder() {
     assert_eq!(built(&here), SpawnFolderTrust::Unknown);
     adapter.ensure_trust(&format!(r"{WORKTREE}\"), None).await;
     assert_eq!(built(&here), SpawnFolderTrust::Written);
-    let spelled = launch(json!({ "cwd": "C:/Users/dev/project/.kangentic/worktrees/../WORKTREES/7" }));
+    let spelled =
+        launch(json!({ "cwd": "C:/Users/dev/project/.kangentic/worktrees/../WORKTREES/7" }));
     assert_eq!(built(&spelled), SpawnFolderTrust::Written);
     assert_eq!(
         built(&launch(json!({ "cwd": PROJECT }))),
@@ -720,7 +789,9 @@ async fn tells_once_what_came_of_the_trust_in_a_folder() {
         SpawnFolderTrust::Unknown
     );
     adapter.ensure_trust(WORKTREE, Some(ubuntu.place())).await;
-    adapter.ensure_trust(WORKTREE, Some(first_host.place())).await;
+    adapter
+        .ensure_trust(WORKTREE, Some(first_host.place()))
+        .await;
     for (target, trust) in [
         (distro("UBUNTU"), SpawnFolderTrust::Written),
         (distro("Debian"), SpawnFolderTrust::Unknown),
@@ -779,7 +850,11 @@ async fn passes_an_effort_codex_lists() {
     assert!(built(json!({ "effort": "  " })).1.is_empty());
 
     let unread = self::codex();
-    let (command, log) = logged(|| unread.adapter.build_command(&launch(json!({ "effort": "high" }))));
+    let (command, log) = logged(|| {
+        unread
+            .adapter
+            .build_command(&launch(json!({ "effort": "high" })))
+    });
     assert!(!command.contains("model_reasoning_effort"), "{command}");
     assert_eq!(log, [left_out("no model list read for this Codex")]);
 }
@@ -831,14 +906,21 @@ async fn types_a_change_of_model_into_a_codex_that_takes_it() {
         ("codex-cli 0.174.0", false, vec![]),
     ] {
         let codex = codex();
-        assert_eq!(codex.adapter.injection_sequence(&change), Vec::<String>::new());
+        assert_eq!(
+            codex.adapter.injection_sequence(&change),
+            Vec::<String>::new()
+        );
         codex.says(|says| {
             says.version = version;
             says.lists_models = lists_models;
         });
         let codex = codex.detected().await;
         codex.adapter.ensure_trust(WORKTREE, None).await;
-        assert_eq!(codex.adapter.injection_sequence(&change), expected, "{version}");
+        assert_eq!(
+            codex.adapter.injection_sequence(&change),
+            expected,
+            "{version}"
+        );
     }
 }
 
@@ -950,7 +1032,10 @@ async fn offers_no_mode_the_help_does_not_list() {
         says.help = Some("  -m, --model <MODEL>\n          Model the agent should use\n".to_owned())
     });
     let found = codex.capabilities().await;
-    assert_eq!((modes(&found), found.supports_model_override), (None, Some(true)));
+    assert_eq!(
+        (modes(&found), found.supports_model_override),
+        (None, Some(true))
+    );
 }
 
 #[tokio::test]
@@ -958,7 +1043,12 @@ async fn forgets_what_it_read_of_a_codex_that_was_replaced() {
     let codex = codex().detected().await;
     codex.capabilities().await;
     let auto = launch(json!({ "permissionMode": "auto" }));
-    assert!(codex.adapter.build_command(&auto).contains("--approve-for-me"));
+    assert!(
+        codex
+            .adapter
+            .build_command(&auto)
+            .contains("--approve-for-me")
+    );
     codex
         .computer
         .disk
@@ -970,7 +1060,12 @@ async fn forgets_what_it_read_of_a_codex_that_was_replaced() {
         (modes(&found), found.supports_model_override),
         (None, Some(false))
     );
-    assert!(!codex.adapter.build_command(&auto).contains("--approve-for-me"));
+    assert!(
+        !codex
+            .adapter
+            .build_command(&auto)
+            .contains("--approve-for-me")
+    );
 }
 
 /// `codex-ssh-remote.test.ts`: a host's Codex is asked over the host's own connection.
@@ -992,10 +1087,11 @@ async fn asks_the_codex_of_a_host_at_the_start_of_a_session() {
         })
     });
     let on = |host: &Host| {
-        let CliPlace::Ssh(windows) = target_with("ssh", "codex", Platform::Windows, &Default::default())
-            .unwrap()
-            .place()
-            .clone()
+        let CliPlace::Ssh(windows) =
+            target_with("ssh", "codex", Platform::Windows, &Default::default())
+                .unwrap()
+                .place()
+                .clone()
         else {
             unreachable!()
         };
@@ -1057,15 +1153,23 @@ fn reads_the_rollout_the_id_names() {
         "timestamp": "2026-01-01T00:00:00.000Z", "type": "event_msg",
         "payload": { "type": "user_message", "message": "hello" },
     });
-    let rollout = format!(r"C:\Users\dev\.codex\sessions\2025\12\20\rollout-2025-12-20T00-00-00-{ID}.jsonl");
-    codex.computer.disk.put(&rollout, format!("{message}\n{call}\n"));
+    let rollout =
+        format!(r"C:\Users\dev\.codex\sessions\2025\12\20\rollout-2025-12-20T00-00-00-{ID}.jsonl");
+    codex
+        .computer
+        .disk
+        .put(&rollout, format!("{message}\n{call}\n"));
     let located = adapter.locate_session_history_file(ID, None);
     assert_eq!(located.as_deref(), Some(rollout.as_str()));
     let parsed = adapter.parse_transcript(ID, None);
     assert_eq!(parsed.source_path.as_deref(), Some(rollout.as_str()));
     assert!(!parsed.entries.is_empty());
     let window = CallWindow::default();
-    assert!(adapter.transcript_tool_counts(Some(ID), window, None).is_some());
+    assert!(
+        adapter
+            .transcript_tool_counts(Some(ID), window, None)
+            .is_some()
+    );
     let request = TranscriptPageReadRequest {
         direction: TranscriptPageDirection::Around,
         cursor: None,
@@ -1084,7 +1188,10 @@ fn reads_the_rollout_the_id_names() {
     for id in [None, Some(""), Some(other)] {
         assert_eq!(adapter.transcript_usage(id, None), None);
         assert_eq!(adapter.transcript_tool_counts(id, window, None), None);
-        assert_eq!(adapter.transcript_tool_result_tokens(id, window, None), None);
+        assert_eq!(
+            adapter.transcript_tool_result_tokens(id, window, None),
+            None
+        );
     }
     let missing = adapter.parse_transcript(other, None);
     assert!(missing.entries.is_empty() && missing.source_path.is_none());
@@ -1099,12 +1206,12 @@ fn reads_the_rollout_the_id_names() {
 fn counts_what_the_rollout_the_id_names_holds() {
     let codex = codex();
     let line = |time: &str, kind: &str, payload: Value| {
-        let line =
-            json!({ "timestamp": format!("2026-10-20T{time}.000Z"), "type": kind, "payload": payload });
+        let line = json!({ "timestamp": format!("2026-10-20T{time}.000Z"), "type": kind, "payload": payload });
         format!("{line}\n")
     };
     let call = |id: &str, name: &str, time: &str| {
-        let payload = json!({ "type": "function_call", "name": name, "arguments": "{}", "call_id": id });
+        let payload =
+            json!({ "type": "function_call", "name": name, "arguments": "{}", "call_id": id });
         line(time, "response_item", payload)
     };
     let result = |id: &str, text: String, time: &str| {
@@ -1135,10 +1242,10 @@ fn counts_what_the_rollout_the_id_names_holds() {
         since_ms: Some(1_792_490_400_000.0),
         until_ms: Some(1_792_492_200_000.0),
     };
-    let counts =
-        |window| serde_json::to_value(adapter.transcript_tool_counts(Some(ID), window, None)).unwrap();
-    let once =
-        |name: &str| json!({ "toolName": name, "callCount": 1, "totalDurationMs": 0, "interruptedCount": 0 });
+    let counts = |window| {
+        serde_json::to_value(adapter.transcript_tool_counts(Some(ID), window, None)).unwrap()
+    };
+    let once = |name: &str| json!({ "toolName": name, "callCount": 1, "totalDurationMs": 0, "interruptedCount": 0 });
     assert_eq!(
         counts(half_hour),
         json!({ "toolCallCount": 2, "toolBreakdown": [once("apply_patch"), once("Bash")] })

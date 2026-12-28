@@ -6,7 +6,9 @@ use std::sync::LazyLock;
 use indexmap::IndexMap;
 pub use kangentic_agent_common::agent::configured_model::ConfiguredModel;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_shared_domain::agent::{humanize_model_id, resolve_model_selector, resolve_spaced_model_name};
+use kangentic_shared_domain::agent::{
+    humanize_model_id, resolve_model_selector, resolve_spaced_model_name,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AgentCapabilities, ModelAliasOption};
 
@@ -20,7 +22,9 @@ pub fn parse_model_from_claude_command(command: &str) -> Option<&str> {
     static END_OF_OPTIONS: LazyLock<JsRegex> = LazyLock::new(|| pattern(r"\s--\s"));
     static MODEL_FLAG: LazyLock<JsRegex> =
         LazyLock::new(|| pattern(r#"--model\s+(?:"([^"]+)"|'([^']+)'|(\S+))"#));
-    let end_of_options = END_OF_OPTIONS.captures(command).and_then(|found| found.get(0));
+    let end_of_options = END_OF_OPTIONS
+        .captures(command)
+        .and_then(|found| found.get(0));
     let flags = end_of_options.map_or(command, |end| &command[..end.start()]);
     let found = MODEL_FLAG.captures(flags)?;
     let value = (1..=3).find_map(|group| found.get(group))?.as_str();

@@ -78,7 +78,11 @@ pub fn with_one_guide(texts: &[String]) -> Vec<String> {
         let mut kept = String::new();
         let mut from = 0;
         for (start, end) in blocks(text) {
-            let line_end = if text[end..].starts_with('\n') { "\n" } else { "" };
+            let line_end = if text[end..].starts_with('\n') {
+                "\n"
+            } else {
+                ""
+            };
             kept.push_str(&text[from..start]);
             if !placed {
                 placed = true;

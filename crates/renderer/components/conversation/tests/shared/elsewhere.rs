@@ -176,7 +176,9 @@ impl Elsewhere for FakeElsewhere {
         test_id_prefix: &'static str,
     ) -> Element {
         let (mark, tone, class) = match control.tone {
-            CommandTerminalTone::Thinking => (ActivityMarkName::TerminalWorking, "thinking", "text-active"),
+            CommandTerminalTone::Thinking => {
+                (ActivityMarkName::TerminalWorking, "thinking", "text-active")
+            }
             CommandTerminalTone::Idle => (ActivityMarkName::TerminalIdle, "idle", "text-attention"),
             CommandTerminalTone::Rest => (ActivityMarkName::TerminalIdle, "rest", ""),
         };
@@ -419,7 +421,8 @@ impl Elsewhere for FakeElsewhere {
         toggle_command_terminal: Callback<()>,
         is_command_terminal_open: bool,
     ) -> Element {
-        self.toggle_command_terminal.set(Some(toggle_command_terminal));
+        self.toggle_command_terminal
+            .set(Some(toggle_command_terminal));
         self.launch_prompt.set(Some(launch_prompt));
         let given = json!({ "commandTerminalOpen": is_command_terminal_open });
         part("ViewToggle", &given)

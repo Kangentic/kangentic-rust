@@ -5,17 +5,22 @@ use kangentic_graph_view::camera::Camera;
 use kangentic_graph_view::color::{Linear, from_css};
 use kangentic_graph_view::math::{Quaternion, Vector3};
 use kangentic_shared_types::{
-    KnowledgeGraphCluster, KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphProjection, Number,
+    KnowledgeGraphCluster, KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphProjection,
+    Number,
 };
 use kangentic_ui_knowledge_graph::active_clustering::resolve_clustering;
-use kangentic_ui_knowledge_graph::knowledge_graph_canvas::cards::{HoverCard, PointerPlace, RegionHoverCard};
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::cards::{
+    HoverCard, PointerPlace, RegionHoverCard,
+};
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::facts::{
     format_compact_count, format_cost, format_cost_with_tokens, format_duration, node_set_key,
 };
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::labels::{
     Names, Placed, island_anchors, with_label_room,
 };
-use kangentic_ui_knowledge_graph::knowledge_graph_canvas::styles::{LastPointed, Look, Ranks, drawn_count};
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::styles::{
+    LastPointed, Look, Ranks, drawn_count,
+};
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::{Hover, KnowledgeGraphCanvas};
 use kangentic_ui_knowledge_graph::knowledge_graph_scene::{ViewportInsets, WORLD_SIZE};
 use kangentic_ui_knowledge_graph::use_chrome_insets::{Bounds, covered};
@@ -119,9 +124,9 @@ fn color_of(css: &str) -> Linear {
     if css.starts_with('#') {
         return from_css(css).unwrap();
     }
-    let mixed = css
-        .encode_utf16()
-        .fold(0_u32, |mixed, unit| (mixed * 31 + u32::from(unit)) & 0xff_ffff);
+    let mixed = css.encode_utf16().fold(0_u32, |mixed, unit| {
+        (mixed * 31 + u32::from(unit)) & 0xff_ffff
+    });
     from_css(&format!("#{mixed:06x}")).unwrap()
 }
 
@@ -166,7 +171,8 @@ fn frames() {
             .map(|node| Vector3::new(in_world(node.x), in_world(node.y), in_world(node.z)))
             .collect();
         let mut camera = Camera::new(45.0, story.width / story.height, 0.1, 4000.0);
-        let ([x, y, z], [turn_x, turn_y, turn_z, turn_w]) = (story.eye.position, story.eye.rotation);
+        let ([x, y, z], [turn_x, turn_y, turn_z, turn_w]) =
+            (story.eye.position, story.eye.rotation);
         camera.position = Vector3::new(x, y, z);
         camera.rotation = Quaternion {
             x: turn_x,
@@ -213,8 +219,9 @@ fn frames() {
             let numbers = [red, green, blue, style.scale, style.alpha, style.ring];
             numbers.map(|number| Number::new(round(number)))
         });
-        let unnamed =
-            |all: &[Option<Placed>]| -> Vec<_> { all.iter().map(|at| shown_at(*at, None)).collect() };
+        let unnamed = |all: &[Option<Placed>]| -> Vec<_> {
+            all.iter().map(|at| shown_at(*at, None)).collect()
+        };
         let titles = placement.titles.iter();
         let titles = titles.map(|title| shown_at(Some(title.at), Some(&title.text)));
         case.assert_returns(&json!({

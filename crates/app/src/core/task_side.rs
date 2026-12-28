@@ -37,7 +37,12 @@ pub struct TaskSide {
 }
 
 /// Where a task's agent works, once for the whole app.
-pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide, launches: &Rc<dyn LaunchReports>) -> TaskGit {
+pub fn task_git(
+    desk: &Desk,
+    shared: &Shared,
+    git: &GitSide,
+    launches: &Rc<dyn LaunchReports>,
+) -> TaskGit {
     let pushes = desk.pushes.clone();
     let progress = SpawnProgress::new(
         Rc::clone(&desk.timers),
@@ -100,12 +105,21 @@ impl DatabaseAt {
         let project = listed
             .map_err(|error| tracing::warn!("[SPARE] could not read the projects: {error}"))
             .ok()
-            .and_then(|listed| listed.into_iter().find(|project| project.path == project_path));
-        Self(project.map(|project| ProjectDatabase::new(Arc::clone(&projects.databases), project.id)))
+            .and_then(|listed| {
+                listed
+                    .into_iter()
+                    .find(|project| project.path == project_path)
+            });
+        Self(
+            project
+                .map(|project| ProjectDatabase::new(Arc::clone(&projects.databases), project.id)),
+        )
     }
 
     fn there(&self) -> Result<&ProjectDatabase, DatabaseFailure> {
-        self.0.as_ref().ok_or_else(|| "no project has this folder".into())
+        self.0
+            .as_ref()
+            .ok_or_else(|| "no project has this folder".into())
     }
 }
 

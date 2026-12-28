@@ -66,7 +66,9 @@ impl MobileBridge {
 
     fn is_active(&self, pairing: &Rc<ActivePairing>) -> bool {
         let active = self.active_pairing.borrow();
-        active.as_ref().is_some_and(|active| Rc::ptr_eq(active, pairing))
+        active
+            .as_ref()
+            .is_some_and(|active| Rc::ptr_eq(active, pairing))
     }
 
     fn clear_if_active(&self, pairing: &Rc<ActivePairing>) {
@@ -85,7 +87,10 @@ impl MobileBridge {
         self.cancel_pairing(Some(SUPERSEDED));
         let relay_url = self.config.borrow().relay_url.clone();
         if let Err(reason) = validate_relay_url(&relay_url) {
-            return Err(refusal(format!("Cannot start pairing: {}", reason.english())));
+            return Err(refusal(format!(
+                "Cannot start pairing: {}",
+                reason.english()
+            )));
         }
         let identity = self.ensure_identity().await?;
         if self.is_disposed.get() {
@@ -209,7 +214,9 @@ impl MobileBridge {
                 self.sync_sessions();
                 return;
             }
-            PairingEvent::Cancelled { reason } => (reason, MobilePairingEndedPayloadKind::Cancelled),
+            PairingEvent::Cancelled { reason } => {
+                (reason, MobilePairingEndedPayloadKind::Cancelled)
+            }
             PairingEvent::Failed { reason } => (reason, MobilePairingEndedPayloadKind::Failed),
         };
         self.pairing_over(pairing, transport);

@@ -6,20 +6,25 @@ use std::sync::Arc;
 use kangentic_automations::app::Failure;
 use kangentic_mobile_bridge_relay::uploads::paste::{PasteError, paste_uploads_into_session};
 use kangentic_mobile_bridge_relay::uploads::resolve::resolve_finished_uploads;
-use kangentic_mobile_bridge_relay::uploads::store::{BeginOutcome, NewUpload, PieceOutcome, StagedUpload};
+use kangentic_mobile_bridge_relay::uploads::store::{
+    BeginOutcome, NewUpload, PieceOutcome, StagedUpload,
+};
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::wire::base64url::base64_url_decode;
 use kangentic_protocol::wire::messages::CapabilityErrorCode;
 use kangentic_protocol::wire::payloads::{
-    CapabilityRequestPayload, UPLOAD_ATTACHMENT_MAX_BYTES, UPLOAD_PIECE_MAX_BYTES, UploadAttachmentRequest,
-    UploadBeginResponse, UploadDiscardResponse, UploadFinishResponse, UploadPasteResponse,
-    UploadPieceResponse, UploadStatusResponse, parse_capability_request_payload,
+    CapabilityRequestPayload, UPLOAD_ATTACHMENT_MAX_BYTES, UPLOAD_PIECE_MAX_BYTES,
+    UploadAttachmentRequest, UploadBeginResponse, UploadDiscardResponse, UploadFinishResponse,
+    UploadPasteResponse, UploadPieceResponse, UploadStatusResponse,
+    parse_capability_request_payload,
 };
 use kangentic_shared_domain::sessions::is_shell_pane_session;
 use serde_json::Value;
 
 use super::known_project::resolve_known_project;
-use super::session_refusals::{not_accepting_input, paste_refused, session_starting, unknown_session};
+use super::session_refusals::{
+    not_accepting_input, paste_refused, session_starting, unknown_session,
+};
 use crate::app::PhoneApp;
 use crate::capability_router::Answer;
 
@@ -29,7 +34,11 @@ fn unknown_upload() -> Answer {
 
 /// # Errors
 /// When the payload is bad, or the disk or the terminal fails.
-pub async fn upload_attachment(app: &PhoneApp, device_id: &str, payload: &Value) -> Result<Answer, Failure> {
+pub async fn upload_attachment(
+    app: &PhoneApp,
+    device_id: &str,
+    payload: &Value,
+) -> Result<Answer, Failure> {
     let payload = parse_capability_request_payload(CapabilityVerb::UploadAttachment, payload)?;
     let CapabilityRequestPayload::UploadAttachment(request) = payload else {
         return Ok(Answer::Done(None));
@@ -120,7 +129,9 @@ async fn piece(
     data: &str,
 ) -> Result<Answer, Failure> {
     let Ok(bytes) = base64_url_decode(data) else {
-        return Ok(Answer::refused("upload-attachment piece has malformed \"data\""));
+        return Ok(Answer::refused(
+            "upload-attachment piece has malformed \"data\"",
+        ));
     };
     if u64::try_from(bytes.len()).is_ok_and(|length| length > UPLOAD_PIECE_MAX_BYTES) {
         return Ok(Answer::refused_with(
@@ -183,11 +194,14 @@ async fn paste(
         return Ok(session_starting());
     }
     let parts = &app.actions.uploads;
-    let uploads = match resolve_finished_uploads(&parts.store, upload_ids, device_id, &session.project_id) {
-        Ok(uploads) => uploads,
-        Err(refusal) => return Ok(Answer::refused_with(refusal.code(), refusal.to_string())),
-    };
-    match paste_uploads_into_session(&*parts.sessions, &parts.store, session_id, &uploads, None).await {
+    let uploads =
+        match resolve_finished_uploads(&parts.store, upload_ids, device_id, &session.project_id) {
+            Ok(uploads) => uploads,
+            Err(refusal) => return Ok(Answer::refused_with(refusal.code(), refusal.to_string())),
+        };
+    match paste_uploads_into_session(&*parts.sessions, &parts.store, session_id, &uploads, None)
+        .await
+    {
         Ok(()) => Answer::done(&UploadPasteResponse { pasted: true }),
         Err(PasteError::Refused(refusal)) => Ok(paste_refused(&refusal)),
         Err(PasteError::Terminal(error)) => Err(error),

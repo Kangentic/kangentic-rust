@@ -8,7 +8,9 @@ mod pieces;
 pub fn drawn(html: &str) -> Vec<String> {
     let lower = |piece: String| {
         let attributes = piece.split(" | ").map(|part| match part.split_once('=') {
-            Some((name, value)) if piece.starts_with('<') => format!("{}={value}", name.to_lowercase()),
+            Some((name, value)) if piece.starts_with('<') => {
+                format!("{}={value}", name.to_lowercase())
+            }
             _ => part.to_owned(),
         });
         attributes.collect::<Vec<_>>().join(" | ")

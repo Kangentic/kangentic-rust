@@ -16,7 +16,8 @@ pub fn AgentBackButton(task_id: String, onshowagent: EventHandler<()>) -> Elemen
     let app = use_artifacts_app();
     let (running, activity, reason) = use_store(app.sessions.store(), move |state| {
         let session = find_session_for_task(&state.sessions, &task_id);
-        let Some(session) = session.filter(|session| session.status == SessionStatus::Running) else {
+        let Some(session) = session.filter(|session| session.status == SessionStatus::Running)
+        else {
             return (false, None, None);
         };
         (

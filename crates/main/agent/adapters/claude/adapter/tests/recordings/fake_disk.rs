@@ -125,7 +125,11 @@ impl FakeDisk {
     }
 
     pub fn put_link(&self, path: &str, target: &str) {
-        self.state.lock().unwrap().links.insert(key(path), key(target));
+        self.state
+            .lock()
+            .unwrap()
+            .links
+            .insert(key(path), key(target));
     }
 
     pub fn remove(&self, path: &str) {
@@ -249,7 +253,8 @@ impl Files for FakeDisk {
     }
 
     fn is_executable(&self, path: &str) -> bool {
-        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+        self.stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
@@ -410,14 +415,19 @@ impl Disk for FakeDisk {
         let start = format!("{}/", folder.trim_end_matches('/'));
         let mut entries = BTreeMap::new();
         let files = state.files.keys().map(|path| (path, EntryKind::File));
-        let folders = state.folders.iter().map(|path| (path, EntryKind::Directory));
+        let folders = state
+            .folders
+            .iter()
+            .map(|path| (path, EntryKind::Directory));
         let links = state.links.keys().map(|path| (path, EntryKind::Link));
         for (path, kind) in files.chain(folders).chain(links) {
             let Some(rest) = path.strip_prefix(&start).filter(|rest| !rest.is_empty()) else {
                 continue;
             };
             match rest.split_once('/') {
-                Some((name, _)) => entries.entry(name.to_owned()).or_insert(EntryKind::Directory),
+                Some((name, _)) => entries
+                    .entry(name.to_owned())
+                    .or_insert(EntryKind::Directory),
                 None => entries.entry(rest.to_owned()).or_insert(kind),
             };
         }

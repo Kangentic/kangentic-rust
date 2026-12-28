@@ -17,7 +17,12 @@ pub trait PopOutWindows {
     ///
     /// # Errors
     /// When the window cannot be made.
-    fn open(&self, descriptor: PopOutDescriptor, seed: Option<Value>, opener: Rect) -> Result<bool, Failure>;
+    fn open(
+        &self,
+        descriptor: PopOutDescriptor,
+        seed: Option<Value>,
+        opener: Rect,
+    ) -> Result<bool, Failure>;
 
     fn close(&self, descriptor: &PopOutDescriptor);
 
@@ -37,7 +42,12 @@ pub trait PopOutWindows {
 }
 
 impl PopOutWindows for Rc<PopOutWindowManager> {
-    fn open(&self, descriptor: PopOutDescriptor, seed: Option<Value>, opener: Rect) -> Result<bool, Failure> {
+    fn open(
+        &self,
+        descriptor: PopOutDescriptor,
+        seed: Option<Value>,
+        opener: Rect,
+    ) -> Result<bool, Failure> {
         let options = OpenOptions {
             seed,
             opener: Some(opener),
@@ -133,15 +143,23 @@ impl PopOutMessages {
         let PopOutDescriptor::CommandTerminal(params) = descriptor else {
             return self.windows.focus(descriptor, None);
         };
-        let session_id = params.focus_session_id.as_deref().filter(|id| !id.is_empty());
+        let session_id = params
+            .focus_session_id
+            .as_deref()
+            .filter(|id| !id.is_empty());
         let Some(session_id) = session_id else {
             return self.windows.focus(descriptor, None);
         };
-        if self.main_window.page_id() != page_id || self.open.id().as_ref() != Some(&params.project_id) {
+        if self.main_window.page_id() != page_id
+            || self.open.id().as_ref() != Some(&params.project_id)
+        {
             return false;
         }
         let session = self.sessions.get(session_id).filter(|session| {
-            let slot = session.command_terminal_slot.as_ref().and_then(Option::as_deref);
+            let slot = session
+                .command_terminal_slot
+                .as_ref()
+                .and_then(Option::as_deref);
             session.project_id == params.project_id
                 && slot.is_some_and(|slot| !slot.is_empty())
                 && is_command_terminal_session(session)
@@ -186,6 +204,8 @@ impl PopOutMessages {
 
 impl fmt::Debug for PopOutMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("PopOutMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("PopOutMessages")
+            .finish_non_exhaustive()
     }
 }

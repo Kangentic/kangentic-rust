@@ -9,8 +9,9 @@ use kangentic_database::Stamps;
 use kangentic_shared_content::board::task_move_origin::is_move_by_a_person;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AutomationRun, AutomationRunCheck, AutomationRunStatus, AutomationTrigger, BackgroundCallOutcome,
-    ColumnAutomation, Number, OrUnknown, StringEnum, SwimlaneRole, TaskMoveRecordOrigin, WorkflowState,
+    AutomationRun, AutomationRunCheck, AutomationRunStatus, AutomationTrigger,
+    BackgroundCallOutcome, ColumnAutomation, Number, OrUnknown, StringEnum, SwimlaneRole,
+    TaskMoveRecordOrigin, WorkflowState,
 };
 use rusqlite::{Connection, Params, params};
 use serde::Serialize;
@@ -380,7 +381,10 @@ impl<'a> AutomationRunRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn update_detail(&self, id: &str, detail: &str) -> Result<()> {
-        self.change("UPDATE automation_runs SET detail = ? WHERE id = ?", [detail, id])
+        self.change(
+            "UPDATE automation_runs SET detail = ? WHERE id = ?",
+            [detail, id],
+        )
     }
 
     /// Corrects a run that was recorded as a success, once it is known that it was none.
@@ -411,14 +415,23 @@ impl<'a> AutomationRunRepository<'a> {
     /// When `SQLite` fails.
     pub fn record_skipped(&self, input: &StartRunInput<'_>, reason: &str) -> Result<()> {
         self.start(input)?;
-        self.finish(input.id, AutomationRunStatus::Skipped, Some(reason), Number::ZERO)
+        self.finish(
+            input.id,
+            AutomationRunStatus::Skipped,
+            Some(reason),
+            Number::ZERO,
+        )
     }
 
     /// Records a message that the caller sent itself.
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn record_delivered_by_caller(&self, input: &StartRunInput<'_>, detail: &str) -> Result<()> {
+    pub fn record_delivered_by_caller(
+        &self,
+        input: &StartRunInput<'_>,
+        detail: &str,
+    ) -> Result<()> {
         self.start(input)?;
         self.finish(
             input.id,
@@ -430,7 +443,11 @@ impl<'a> AutomationRunRepository<'a> {
 
     /// # Errors
     /// When `SQLite` fails.
-    pub fn record_workflow_step(&self, task: WorkflowTask<'_>, check: &WorkflowStepCheck<'_>) -> Result<()> {
+    pub fn record_workflow_step(
+        &self,
+        task: WorkflowTask<'_>,
+        check: &WorkflowStepCheck<'_>,
+    ) -> Result<()> {
         let status = match check.met {
             None => check.unjudged_status.unwrap_or(AutomationRunStatus::Failed),
             Some(true) => AutomationRunStatus::Succeeded,
@@ -457,7 +474,12 @@ impl<'a> AutomationRunRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn has_workflow_step_since(&self, task_id: &str, swimlane_id: &str, since: &str) -> Result<bool> {
+    pub fn has_workflow_step_since(
+        &self,
+        task_id: &str,
+        swimlane_id: &str,
+        since: &str,
+    ) -> Result<bool> {
         let sql = "SELECT 1 FROM automation_runs WHERE type = 'workflow_step' AND task_id = ? AND swimlane_id = ? AND condition_met IS NOT NULL AND started_at >= ? LIMIT 1";
         self.exists(sql, [task_id, swimlane_id, since])
     }
@@ -472,7 +494,10 @@ impl<'a> AutomationRunRepository<'a> {
         detail: &str,
     ) -> Result<bool> {
         let sql = "SELECT 1 FROM automation_runs WHERE type = 'workflow_step' AND task_id = ? AND swimlane_id = ? AND detail = ? AND started_at >= ? LIMIT 1";
-        self.exists(sql, [task_id, swimlane_id, detail, since.unwrap_or_default()])
+        self.exists(
+            sql,
+            [task_id, swimlane_id, detail, since.unwrap_or_default()],
+        )
     }
 
     /// Records a try to get a task going again. Answers the row's id.
@@ -603,9 +628,10 @@ impl<'a> AutomationRunRepository<'a> {
             " AND task_id = ? AND swimlane_id = ? AND started_at >= ? ORDER BY started_at DESC, rowid DESC LIMIT 1"
         );
         let values = [task_id, swimlane_id, since.unwrap_or_default()];
-        let latest: Option<(String, String, Option<String>)> = first(self.connection, sql, values, |row| {
-            Ok((at(row, 0)?, at(row, 1)?, at(row, 2)?))
-        })?;
+        let latest: Option<(String, String, Option<String>)> =
+            first(self.connection, sql, values, |row| {
+                Ok((at(row, 0)?, at(row, 1)?, at(row, 2)?))
+            })?;
         Ok(latest
             .filter(|(kind, ..)| kind == "column_stopped")
             .map(|(_, id, reason)| ColumnStop {
@@ -631,8 +657,9 @@ impl<'a> AutomationRunRepository<'a> {
         let status = AutomationRunStatus::Skipped;
         self.insert(&TrackedRow {
             name: "Workflow recovery",
-            detail: detail
-                .unwrap_or("Recovery starts over: the agent stopped again on a turn recovery did not start."),
+            detail: detail.unwrap_or(
+                "Recovery starts over: the agent stopped again on a turn recovery did not start.",
+            ),
             at,
             ..tracked("workflow_recovery_start", &recovery_id(task), task, status)
         })?;
@@ -669,7 +696,12 @@ impl<'a> AutomationRunRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn is_waiting_on_user(&self, task_id: &str, swimlane_id: &str, since: Option<&str>) -> Result<bool> {
+    pub fn is_waiting_on_user(
+        &self,
+        task_id: &str,
+        swimlane_id: &str,
+        since: Option<&str>,
+    ) -> Result<bool> {
         let Some(waiting_at) = self.latest_workflow_waiting_at(task_id, swimlane_id, since)? else {
             return Ok(false);
         };
@@ -744,7 +776,12 @@ impl<'a> AutomationRunRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn has_run_since(&self, automation_id: &str, task_id: &str, since: Option<&str>) -> Result<bool> {
+    pub fn has_run_since(
+        &self,
+        automation_id: &str,
+        task_id: &str,
+        since: Option<&str>,
+    ) -> Result<bool> {
         let sql = concat!(
             "SELECT 1 FROM automation_runs WHERE automation_id = ? AND task_id = ? AND ",
             executed!(),
@@ -757,7 +794,12 @@ impl<'a> AutomationRunRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn has_enter_run_since(&self, task_id: &str, swimlane_id: &str, since: Option<&str>) -> Result<bool> {
+    pub fn has_enter_run_since(
+        &self,
+        task_id: &str,
+        swimlane_id: &str,
+        since: Option<&str>,
+    ) -> Result<bool> {
         let sql = "SELECT 1 FROM automation_runs WHERE task_id = ? AND swimlane_id = ? AND trigger = 'enter' AND started_at >= ? LIMIT 1";
         self.exists(sql, [task_id, swimlane_id, since.unwrap_or_default()])
     }
@@ -772,7 +814,10 @@ impl<'a> AutomationRunRepository<'a> {
         detail: &str,
     ) -> Result<bool> {
         let sql = "SELECT 1 FROM automation_runs WHERE automation_id = ? AND task_id = ? AND status = 'skipped' AND detail = ? AND started_at >= ? LIMIT 1";
-        self.exists(sql, [automation_id, task_id, detail, since.unwrap_or_default()])
+        self.exists(
+            sql,
+            [automation_id, task_id, detail, since.unwrap_or_default()],
+        )
     }
 
     /// How often the automation ran for the task, since a person last moved it or it left Done.
@@ -801,7 +846,11 @@ impl<'a> AutomationRunRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn list_for_automation(&self, automation_id: &str, limit: u32) -> Result<Vec<AutomationRun>> {
+    pub fn list_for_automation(
+        &self,
+        automation_id: &str,
+        limit: u32,
+    ) -> Result<Vec<AutomationRun>> {
         self.runs("ar.automation_id", automation_id, limit)
     }
 
@@ -811,7 +860,11 @@ impl<'a> AutomationRunRepository<'a> {
     /// When `SQLite` fails.
     pub fn mark_stale_runs_interrupted(&self, started_before: &str) -> Result<usize> {
         let sql = "UPDATE automation_runs SET status = 'interrupted', finished_at = ? WHERE status = 'running' AND started_at < ?";
-        Ok(run(self.connection, sql, [&self.stamps.now(), started_before])?)
+        Ok(run(
+            self.connection,
+            sql,
+            [&self.stamps.now(), started_before],
+        )?)
     }
 
     /// Deletes old runs, and keeps the newest `limit`, which is [`AUTOMATION_RUN_RETENTION`] in the app, and
@@ -857,7 +910,8 @@ impl<'a> AutomationRunRepository<'a> {
     }
 
     fn runs(&self, owner: &str, id: &str, limit: u32) -> Result<Vec<AutomationRun>> {
-        let sql = format!("{RUNS_WITH_CHECK_SQL} WHERE {owner} = ? ORDER BY ar.started_at DESC LIMIT ?");
+        let sql =
+            format!("{RUNS_WITH_CHECK_SQL} WHERE {owner} = ? ORDER BY ar.started_at DESC LIMIT ?");
         let mut runs = all(self.connection, &sql, (id, limit), read)?;
         // A trigger this version does not know, from a later one.
         runs.retain(|run| run.trigger.known().is_some());

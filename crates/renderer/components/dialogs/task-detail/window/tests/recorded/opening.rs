@@ -7,8 +7,8 @@ use kangentic_artifact_viewer::bridge::messages::{pop_out, tasks, transcripts};
 use kangentic_core_link::Failure;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{
-    ArtifactsPlace, ConversationSessionMeta, ConversationTabRequest, Project, SerializedWorkspaceWindowKind,
-    Session, Task,
+    ArtifactsPlace, ConversationSessionMeta, ConversationTabRequest, Project,
+    SerializedWorkspaceWindowKind, Session, Task,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::sessions::{ArtifactsVersion, build_session_by_task_id};

@@ -8,7 +8,9 @@ use std::pin::pin;
 use std::rc::Rc;
 use std::task::{Context, Waker};
 
-use dioxus::core::{AttributeValue, DynamicNode, ElementId, NoOpMutations, TemplateAttribute, TemplateNode};
+use dioxus::core::{
+    AttributeValue, DynamicNode, ElementId, NoOpMutations, TemplateAttribute, TemplateNode,
+};
 use dioxus::prelude::*;
 use dioxus_html::input_data::keyboard_types::{Code, Key, Location, Modifiers};
 use dioxus_html::{
@@ -95,7 +97,8 @@ impl Seen {
     }
 
     pub fn is_disabled(&self) -> bool {
-        self.attribute("disabled").is_some_and(|value| value != "false")
+        self.attribute("disabled")
+            .is_some_and(|value| value != "false")
     }
 }
 
@@ -164,7 +167,12 @@ impl TabPage {
     /// The elements in the order they stand in.
     pub fn elements(&self) -> Vec<Seen> {
         let mut found = Vec::new();
-        collect(&self.dom, self.dom.base_scope().root_node(), None, &mut found);
+        collect(
+            &self.dom,
+            self.dom.base_scope().root_node(),
+            None,
+            &mut found,
+        );
         found
     }
 
@@ -179,7 +187,8 @@ impl TabPage {
     }
 
     pub fn get(&self, name: &str) -> Seen {
-        self.find(name).unwrap_or_else(|| panic!("no {name} on the page"))
+        self.find(name)
+            .unwrap_or_else(|| panic!("no {name} on the page"))
     }
 
     pub fn is_checked(&self, name: &str) -> bool {
@@ -261,7 +270,12 @@ fn plain(value: &AttributeValue) -> Option<String> {
 }
 
 /// Adds the elements of a node to `found`, and gives its text.
-fn collect(dom: &VirtualDom, node: &VNode, around: Option<ElementId>, found: &mut Vec<Seen>) -> String {
+fn collect(
+    dom: &VirtualDom,
+    node: &VNode,
+    around: Option<ElementId>,
+    found: &mut Vec<Seen>,
+) -> String {
     let roots = node.template.roots.iter();
     roots
         .map(|root| collect_template(dom, node, root, around, found))
@@ -286,13 +300,18 @@ fn collect_template(
             }
             DynamicNode::Fragment(nodes) => {
                 let nodes = nodes.iter();
-                nodes.map(|node| collect(dom, node, around, found)).collect()
+                nodes
+                    .map(|node| collect(dom, node, around, found))
+                    .collect()
             }
             DynamicNode::Text(text) => text.value.clone(),
             DynamicNode::Placeholder(_) => String::new(),
         },
         TemplateNode::Element {
-            tag, attrs, children, ..
+            tag,
+            attrs,
+            children,
+            ..
         } => {
             let mut element = None;
             let mut attributes = Vec::new();

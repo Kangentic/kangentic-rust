@@ -13,8 +13,9 @@ use std::cell::{Cell, RefCell};
 use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
 use kangentic_ui_common::data_table::{
-    ColumnAlign, DATA_TABLE_GRIP_WIDTH_PX, DataTable, DataTableColumn, DataTableColumnGroup, SortDirection,
-    SortLevel, SortValue, SortableColumn, TableFn, compute_next_sorts, sort_rows, sort_state_of,
+    ColumnAlign, DATA_TABLE_GRIP_WIDTH_PX, DataTable, DataTableColumn, DataTableColumnGroup,
+    SortDirection, SortLevel, SortValue, SortableColumn, TableFn, compute_next_sorts, sort_rows,
+    sort_state_of,
 };
 use kangentic_ui_common::virtual_rows::{Scroller, Shown, VirtualRows};
 use serde::{Deserialize, Serialize};
@@ -168,12 +169,20 @@ const fn level(key: &'static str, direction: SortDirection) -> SortLevel {
 
 #[test]
 fn a_click_on_a_head_sorts_by_it_and_then_clears() {
-    let next = |sorts: &[SortLevel], column: &SortableColumn<Row>| compute_next_sorts(sorts, column, false);
+    let next = |sorts: &[SortLevel], column: &SortableColumn<Row>| {
+        compute_next_sorts(sorts, column, false)
+    };
     assert_eq!(next(&[], &name()), [level("name", Asc)]);
     assert_eq!(next(&[], &amount()), [level("amount", Desc)]);
-    assert_eq!(next(&[level("amount", Desc)], &amount()), [level("amount", Asc)]);
+    assert_eq!(
+        next(&[level("amount", Desc)], &amount()),
+        [level("amount", Asc)]
+    );
     assert_eq!(next(&[level("amount", Asc)], &amount()), []);
-    assert_eq!(next(&[level("amount", Desc)], &name()), [level("name", Asc)]);
+    assert_eq!(
+        next(&[level("amount", Desc)], &name()),
+        [level("name", Asc)]
+    );
     let both = [level("amount", Desc), level("name", Asc)];
     assert_eq!(next(&both, &name()), [level("name", Asc)]);
 
@@ -183,13 +192,17 @@ fn a_click_on_a_head_sorts_by_it_and_then_clears() {
         ..name()
     };
     assert_eq!(next(&[], &updated), [level("updated", Desc)]);
-    assert_eq!(next(&[level("updated", Desc)], &updated), [level("updated", Asc)]);
+    assert_eq!(
+        next(&[level("updated", Desc)], &updated),
+        [level("updated", Asc)]
+    );
     assert_eq!(next(&[level("updated", Asc)], &updated), []);
 }
 
 #[test]
 fn a_click_with_shift_adds_a_level_or_turns_it_around() {
-    let next = |sorts: &[SortLevel], column: &SortableColumn<Row>| compute_next_sorts(sorts, column, true);
+    let next =
+        |sorts: &[SortLevel], column: &SortableColumn<Row>| compute_next_sorts(sorts, column, true);
     assert_eq!(next(&[], &amount()), [level("amount", Desc)]);
     let by_amount = [level("amount", Desc)];
     assert_eq!(
@@ -198,7 +211,10 @@ fn a_click_with_shift_adds_a_level_or_turns_it_around() {
     );
     assert_eq!(next(&by_amount, &amount()), [level("amount", Asc)]);
     let both = [level("amount", Desc), level("name", Asc)];
-    assert_eq!(next(&both, &name()), [level("amount", Desc), level("name", Desc)]);
+    assert_eq!(
+        next(&both, &name()),
+        [level("amount", Desc), level("name", Desc)]
+    );
 }
 
 #[test]
@@ -211,7 +227,11 @@ fn a_head_says_how_the_table_is_sorted() {
 fn ids(rows: &[Row], sorts: &[SortLevel]) -> String {
     let columns = [name(), amount(), unsortable()];
     let sorted = sort_rows(rows, sorts, &columns);
-    sorted.iter().map(|row| row.id).collect::<Vec<_>>().join(" ")
+    sorted
+        .iter()
+        .map(|row| row.id)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[test]
@@ -223,8 +243,14 @@ fn rows_are_sorted_by_each_level_in_turn() {
     ];
     assert_eq!(ids(&rows, &[]), "a b c");
     assert_eq!(ids(&rows, &[level("amount", Desc)]), "a b c");
-    assert_eq!(ids(&rows, &[level("amount", Desc), level("name", Asc)]), "b a c");
-    assert_eq!(ids(&rows, &[level("amount", Desc), level("name", Desc)]), "a b c");
+    assert_eq!(
+        ids(&rows, &[level("amount", Desc), level("name", Asc)]),
+        "b a c"
+    );
+    assert_eq!(
+        ids(&rows, &[level("amount", Desc), level("name", Desc)]),
+        "a b c"
+    );
     // A column that does not sort, or is not there, is passed over.
     assert_eq!(ids(&rows, &[level("id", Asc), level("name", Asc)]), "b a c");
     assert_eq!(ids(&rows, &[level("id", Asc)]), "a b c");
@@ -244,10 +270,16 @@ fn a_row_with_no_value_is_last_in_both_directions() {
         row("cheap", "", Some(1.0)),
         row("dear", "", Some(9.0)),
     ];
-    assert_eq!(ids(&rows, &[level("amount", Desc)]), "dear cheap unreported");
+    assert_eq!(
+        ids(&rows, &[level("amount", Desc)]),
+        "dear cheap unreported"
+    );
     assert_eq!(ids(&rows, &[level("amount", Asc)]), "cheap dear unreported");
     let blank = [row("b", "Bravo", None), row("a", "Alpha", None)];
-    assert_eq!(ids(&blank, &[level("amount", Desc), level("name", Asc)]), "a b");
+    assert_eq!(
+        ids(&blank, &[level("amount", Desc), level("name", Asc)]),
+        "a b"
+    );
 }
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -310,7 +342,9 @@ fn drawn(table: Table) -> Vec<String> {
 /// The class or the style of each `<col>`.
 fn column_widths(table: Table) -> Vec<String> {
     let drawn = drawn(table);
-    let columns = drawn.iter().filter_map(|piece| piece.strip_prefix("<col | "));
+    let columns = drawn
+        .iter()
+        .filter_map(|piece| piece.strip_prefix("<col | "));
     columns.map(str::to_owned).collect()
 }
 
@@ -333,14 +367,20 @@ fn a_table_has_column_widths_of_its_own_only_with_groups() {
             sortable_enabled: true,
             ..grouped
         };
-        assert_eq!(column_widths(table), [&grip, "class=w-[40%]", "class=w-[60%]"]);
+        assert_eq!(
+            column_widths(table),
+            [&grip, "class=w-[40%]", "class=w-[60%]"]
+        );
     }
     assert_eq!(column_widths(grouped), ["class=w-[40%]", "class=w-[60%]"]);
     let measured = Table {
         name_width_px: Some(92.0),
         ..grouped
     };
-    assert_eq!(column_widths(measured), ["style=width:92px", "class=w-[60%]"]);
+    assert_eq!(
+        column_widths(measured),
+        ["style=width:92px", "class=w-[60%]"]
+    );
 }
 
 #[test]
@@ -362,6 +402,10 @@ fn a_table_draws_its_rows_in_order_or_says_it_has_none() {
     let shown = drawn(table);
     let places = ["Alpha", "Bravo"].map(|name| shown.iter().position(|piece| piece == name));
     assert!(places[0].is_some() && places[0] < places[1], "{shown:?}");
-    assert!(shown.iter().any(|piece| piece.contains("aria-sort=ascending")));
+    assert!(
+        shown
+            .iter()
+            .any(|piece| piece.contains("aria-sort=ascending"))
+    );
     assert!(drawn(Table::default()).contains(&"No data".to_owned()));
 }

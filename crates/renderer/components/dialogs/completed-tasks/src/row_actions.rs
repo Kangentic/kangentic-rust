@@ -29,7 +29,8 @@ pub fn RowActions(
     let restore_button = use_element_ref();
     let trigger = restore_button.clone();
     let is_open = restore_popover_id.as_ref() == Some(&task_id);
-    let (viewed, toggled, restored, deleted) = (task_id.clone(), task_id.clone(), task_id.clone(), task_id);
+    let (viewed, toggled, restored, deleted) =
+        (task_id.clone(), task_id.clone(), task_id.clone(), task_id);
     rsx! {
         div {
             class: "flex items-center justify-end gap-1.5 relative",

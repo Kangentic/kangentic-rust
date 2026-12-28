@@ -46,10 +46,14 @@ impl PageBacks {
         button: NavigationMouseButton,
     ) -> bool {
         match (button, pane) {
-            (NavigationMouseButton::Forward, Some(pane)) if pane.can_go_forward() => pane.go_forward(),
+            (NavigationMouseButton::Forward, Some(pane)) if pane.can_go_forward() => {
+                pane.go_forward()
+            }
             (NavigationMouseButton::Forward, _) => return false,
             (NavigationMouseButton::Back, Some(pane)) if pane.can_go_back() => pane.go_back(),
-            (NavigationMouseButton::Back, _) => return self.resolve().is_some_and(|go_back| go_back()),
+            (NavigationMouseButton::Back, _) => {
+                return self.resolve().is_some_and(|go_back| go_back());
+            }
         }
         true
     }

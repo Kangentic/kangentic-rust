@@ -12,7 +12,9 @@ use kangentic_boards_azure_devops::{
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::strip_ansi_control_codes;
-use kangentic_shared_types::{Number, PRCheck, PRCheckStatus, PRChecks, PRHead, PRMergeReadiness, PRState};
+use kangentic_shared_types::{
+    Number, PRCheck, PRCheckStatus, PRChecks, PRHead, PRMergeReadiness, PRState,
+};
 use serde::Serialize;
 use tokio::sync::Semaphore;
 
@@ -130,7 +132,9 @@ fn fold_policy_evaluations(evaluations: Option<&[AzurePolicyEvaluation]>) -> PRM
     };
     let blocking: Vec<&AzurePolicyEvaluation> = evaluations
         .iter()
-        .filter(|evaluation| evaluation.is_blocking && evaluation.is_enabled && !evaluation.is_deleted)
+        .filter(|evaluation| {
+            evaluation.is_blocking && evaluation.is_enabled && !evaluation.is_deleted
+        })
         .collect();
     let is_one_of = |evaluation: &AzurePolicyEvaluation, statuses: [&str; 2]| {
         statuses.contains(&evaluation.status.as_str())
@@ -179,7 +183,10 @@ fn is_check(evaluation: &AzurePolicyEvaluation) -> bool {
 }
 
 /// `mapMergeReadiness`
-fn merge_readiness(item: &AzurePrItem, policy_verdict: Option<PRMergeReadiness>) -> Option<PRMergeReadiness> {
+fn merge_readiness(
+    item: &AzurePrItem,
+    policy_verdict: Option<PRMergeReadiness>,
+) -> Option<PRMergeReadiness> {
     Some(match item.merge_status.as_ref()?.as_deref() {
         Some("conflicts") => PRMergeReadiness::Conflicting,
         Some("rejectedByPolicy" | "failure") => PRMergeReadiness::Blocked,
@@ -190,7 +197,11 @@ fn merge_readiness(item: &AzurePrItem, policy_verdict: Option<PRMergeReadiness>)
 
 /// `headOfItem`
 fn head_of(item: &AzurePrItem) -> Option<PRHead> {
-    let sha = item.head_sha.clone().flatten().filter(|sha| !sha.is_empty())?;
+    let sha = item
+        .head_sha
+        .clone()
+        .flatten()
+        .filter(|sha| !sha.is_empty())?;
     let fork = item.fork_repository.as_ref().and_then(Option::as_ref);
     let named = fork.map(|fork| format!("{}/{}", fork.project, fork.name));
     Some(PRHead {
@@ -232,7 +243,9 @@ fn policy_checks(
 ) -> Vec<PRCheck> {
     evaluations
         .iter()
-        .filter(|evaluation| evaluation.is_enabled && !evaluation.is_deleted && is_check(evaluation))
+        .filter(|evaluation| {
+            evaluation.is_enabled && !evaluation.is_deleted && is_check(evaluation)
+        })
         .enumerate()
         .map(|(index, evaluation)| PRCheck {
             id: evaluation
@@ -303,7 +316,10 @@ impl AzureDevOpsConnector {
     }
 
     /// `viaAz`: two at a time, in the order they asked.
-    async fn via_az<T>(&self, asking: impl Future<Output = Result<T, PrError>>) -> Result<T, PrError> {
+    async fn via_az<T>(
+        &self,
+        asking: impl Future<Output = Result<T, PrError>>,
+    ) -> Result<T, PrError> {
         // It only fails once it is closed, and nothing closes it.
         let _turn = self.turns.acquire().await.ok();
         asking.await
@@ -316,8 +332,13 @@ impl AzureDevOpsConnector {
     }
 
     /// `policyVerdictFor`
-    async fn policy_verdict_for(&self, item: &AzurePrItem, remote: &AzureRemote) -> Option<PRMergeReadiness> {
-        let is_mergeable = matches!(&item.merge_status, Some(Some(status)) if status == "succeeded");
+    async fn policy_verdict_for(
+        &self,
+        item: &AzurePrItem,
+        remote: &AzureRemote,
+    ) -> Option<PRMergeReadiness> {
+        let is_mergeable =
+            matches!(&item.merge_status, Some(Some(status)) if status == "succeeded");
         if !is_open(item) || item.is_draft || !is_mergeable {
             return None;
         }
@@ -395,7 +416,9 @@ impl AzureDevOpsConnector {
             return Ok(known);
         }
         let client = &self.parts.client;
-        let item = client.resolve_pr_by_number(organization, number, None).await?;
+        let item = client
+            .resolve_pr_by_number(organization, number, None)
+            .await?;
         let project_id = item.as_ref().and_then(project_id_of).map(str::to_owned);
         if let Some(project_id) = &project_id {
             self.project_ids
@@ -458,7 +481,11 @@ impl AzureDevOpsConnector {
         Ok(raw.map(|raw| tail_raw_log(&raw, strip_log_timestamp, max_units)))
     }
 
-    async fn create(&self, remote: &AzureRemote, input: &PrCreateInput) -> Result<PrCreated, PrError> {
+    async fn create(
+        &self,
+        remote: &AzureRemote,
+        input: &PrCreateInput,
+    ) -> Result<PrCreated, PrError> {
         let request = serde_json::to_string(&NewPullRequest {
             source_ref_name: format!("refs/heads/{}", input.head),
             target_ref_name: format!("refs/heads/{}", input.base),
@@ -474,9 +501,10 @@ impl AzureDevOpsConnector {
             &request,
             async |body_file: String| {
                 let AzureRemote { org, project, repo } = remote;
-                let created = parts
-                    .client
-                    .create_pull_request(org, project, repo, Path::new(&body_file));
+                let created =
+                    parts
+                        .client
+                        .create_pull_request(org, project, repo, Path::new(&body_file));
                 Ok::<_, PrError>(created.await?)
             },
         )
@@ -545,7 +573,8 @@ impl PrConnector for AzureDevOpsConnector {
             let Some(remote) = self.remote_for(repo_cwd).await else {
                 return Ok(None);
             };
-            self.via_az(self.resolve_id_in(&remote, pr_number, options)).await
+            self.via_az(self.resolve_id_in(&remote, pr_number, options))
+                .await
         }))
     }
 
@@ -565,7 +594,10 @@ impl PrConnector for AzureDevOpsConnector {
             return None;
         }
         let parts = split_remote_url(origin_url)?;
-        let (project, name) = (js::encode_uri_component(project), js::encode_uri_component(name));
+        let (project, name) = (
+            js::encode_uri_component(project),
+            js::encode_uri_component(name),
+        );
         let is_https = parts
             .segments
             .iter()
@@ -589,7 +621,8 @@ impl PrConnector for AzureDevOpsConnector {
             let Some((remote, number)) = AzureRemote::of_pull_request(url) else {
                 return Ok(None);
             };
-            self.via_az(self.resolve_id_in(&remote, number, options)).await
+            self.via_az(self.resolve_id_in(&remote, number, options))
+                .await
         }))
     }
 

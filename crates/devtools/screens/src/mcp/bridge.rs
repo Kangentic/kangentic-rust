@@ -101,9 +101,8 @@ impl Request {
     fn sent(&self, arguments: &Map<String, Value>) -> Map<String, Value> {
         let sent = self.sends.iter().filter_map(|sent| match *sent {
             Sent::Given(name) => Some((name.to_owned(), arguments.get(name)?.clone())),
-            Sent::Flag(name) => {
-                (arguments.get(name) == Some(&Value::Bool(true))).then(|| (name.to_owned(), "true".into()))
-            }
+            Sent::Flag(name) => (arguments.get(name) == Some(&Value::Bool(true)))
+                .then(|| (name.to_owned(), "true".into())),
         });
         sent.collect()
     }
@@ -112,9 +111,13 @@ impl Request {
     pub fn written(&self, arguments: &Map<String, Value>) -> (String, Option<String>) {
         let sent = self.sent(arguments);
         if self.method == Method::Post {
-            return (self.path.to_owned(), Some(js::stringify(&Value::Object(sent))));
+            return (
+                self.path.to_owned(),
+                Some(js::stringify(&Value::Object(sent))),
+            );
         }
-        let is_missing = |name| matches!(arguments.get(name).and_then(Value::as_str), None | Some(""));
+        let is_missing =
+            |name| matches!(arguments.get(name).and_then(Value::as_str), None | Some(""));
         if self.sends.is_empty() || self.only_with.is_some_and(is_missing) {
             return (self.path.to_owned(), None);
         }
@@ -255,7 +258,9 @@ impl Bridge<'_> {
                 method: request.method,
                 path,
                 body,
-                timeout: Duration::from_secs_f64(timeout_ms.clamp(1.0, LONGEST_TIMEOUT_MS) / 1000.0),
+                timeout: Duration::from_secs_f64(
+                    timeout_ms.clamp(1.0, LONGEST_TIMEOUT_MS) / 1000.0,
+                ),
             })
             .await;
         let round_trip = asked_at.elapsed();
@@ -302,7 +307,9 @@ impl Bridge<'_> {
             });
             let found = match looked.await {
                 Ok(Ok(found)) => found,
-                Ok(Err(refused)) => return Err(BridgeError::new("instance-refused", refused.to_string())),
+                Ok(Err(refused)) => {
+                    return Err(BridgeError::new("instance-refused", refused.to_string()));
+                }
                 Err(_) => None,
             };
             return match found {
@@ -334,7 +341,10 @@ impl Bridge<'_> {
             )),
             [only] => Ok(only.port.to_string()),
             several => {
-                let roots: Vec<_> = several.iter().map(|found| found.project_root.as_str()).collect();
+                let roots: Vec<_> = several
+                    .iter()
+                    .map(|found| found.project_root.as_str())
+                    .collect();
                 Err(BridgeError::new(
                     "multiple-instances",
                     format!(
@@ -400,7 +410,10 @@ impl LocalBridgeServers {
     /// # Errors
     /// When the system gives no client for HTTP.
     pub fn new() -> Result<Self, reqwest::Error> {
-        let client = Client::builder().no_proxy().redirect(Policy::none()).build()?;
+        let client = Client::builder()
+            .no_proxy()
+            .redirect(Policy::none())
+            .build()?;
         Ok(Self { client })
     }
 }
@@ -411,7 +424,9 @@ fn in_node_words(error: &reqwest::Error, address: &str) -> String {
     while let Some(error) = cause {
         if let Some(error) = error.downcast_ref::<io::Error>() {
             match error.kind() {
-                io::ErrorKind::ConnectionRefused => return format!("connect ECONNREFUSED {address}"),
+                io::ErrorKind::ConnectionRefused => {
+                    return format!("connect ECONNREFUSED {address}");
+                }
                 io::ErrorKind::ConnectionReset => return "read ECONNRESET".to_owned(),
                 _ => {}
             }
@@ -438,7 +453,9 @@ impl BridgeServers for LocalBridgeServers {
             Method::Post => self.client.post(url),
         };
         let request = match asked.body {
-            Some(body) => request.header("Content-Type", "application/json").body(body),
+            Some(body) => request
+                .header("Content-Type", "application/json")
+                .body(body),
             None => request,
         };
         let sent = timeout(silence, request.send()).await;
@@ -474,7 +491,9 @@ mod tests {
         let request = Request::get("/dom", &[Sent::Given("selector"), Sent::Flag("includeBox")]);
         let path = |arguments| written(&request, arguments).0;
         assert_eq!(
-            path(json!({ "selector": "[data-id=\"a b\"] > é*~", "includeBox": true, "instanceId": "x" })),
+            path(
+                json!({ "selector": "[data-id=\"a b\"] > é*~", "includeBox": true, "instanceId": "x" })
+            ),
             "/dom?selector=%5Bdata-id%3D%22a+b%22%5D+%3E+%C3%A9*%7E&includeBox=true"
         );
         assert_eq!(
@@ -490,8 +509,8 @@ mod tests {
 
     #[test]
     fn asks_for_a_launch_only_with_one() {
-        let request =
-            Request::get("/lag", &[Sent::Given("launch"), Sent::Given("limit")]).only_with("launch");
+        let request = Request::get("/lag", &[Sent::Given("launch"), Sent::Given("limit")])
+            .only_with("launch");
         let path = |arguments| written(&request, arguments).0;
         assert_eq!(path(json!({ "limit": 5 })), "/lag");
         assert_eq!(path(json!({ "launch": "", "limit": 5 })), "/lag");
@@ -504,7 +523,10 @@ mod tests {
     #[test]
     fn puts_the_arguments_of_a_post_in_the_body() {
         let request = Request::post("/click", &[Sent::Given("x"), Sent::Given("button")]);
-        let (path, body) = written(&request, json!({ "button": "left", "x": 1.5, "instanceId": "x" }));
+        let (path, body) = written(
+            &request,
+            json!({ "button": "left", "x": 1.5, "instanceId": "x" }),
+        );
         assert_eq!(path, "/click");
         assert_eq!(body.unwrap(), r#"{"x":1.5,"button":"left"}"#);
         assert_eq!(written(&request, json!({})).1.unwrap(), "{}");
@@ -522,10 +544,16 @@ mod tests {
         assert_eq!(read(200, " \n"), Ok(Value::Null));
         assert_eq!(read(200, "not json"), Ok(json!("not json")));
         // A text that was cut inside an emoji.
-        assert_eq!(read(200, r#"{"a":"\ud83d"}"#), Ok(json!({ "a": "\u{FFFD}" })));
+        assert_eq!(
+            read(200, r#"{"a":"\ud83d"}"#),
+            Ok(json!({ "a": "\u{FFFD}" }))
+        );
         let failed = |kind: &str, detail: &str| Err(BridgeError::new(kind, detail));
         assert_eq!(
-            read(403, r#"{"error":{"kind":"unsafe-disabled","detail":"Off."}}"#),
+            read(
+                403,
+                r#"{"error":{"kind":"unsafe-disabled","detail":"Off."}}"#
+            ),
             failed("unsafe-disabled", "Off.")
         );
         assert_eq!(
@@ -540,7 +568,10 @@ mod tests {
             read(400, r#"{"error":"bad"}"#),
             failed("http-400", r#"{"error":"bad"}"#)
         );
-        assert_eq!(read(500, r#"["error"]"#), failed("http-500", r#"["error"]"#));
+        assert_eq!(
+            read(500, r#"["error"]"#),
+            failed("http-500", r#"["error"]"#)
+        );
         assert_eq!(read(502, "Bad gateway"), failed("http-502", "Bad gateway"));
         assert_eq!(read(500, ""), failed("http-500", ""));
         let in_words = r#"{"error":{"kind":7,"detail":["a",null,{}]}}"#;

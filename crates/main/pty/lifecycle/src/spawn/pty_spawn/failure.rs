@@ -9,7 +9,9 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_remote_link::link::host_request_unanswered::{
     UnansweredReason, is_host_no_answer_error, is_host_reply_lost_error,
 };
-use kangentic_remote_link::protocol::messages::{SPAWN_REFUSED_LIVE_CODE, SPAWN_REFUSED_RETIRING_CODE};
+use kangentic_remote_link::protocol::messages::{
+    SPAWN_REFUSED_LIVE_CODE, SPAWN_REFUSED_RETIRING_CODE,
+};
 use kangentic_shared_content::error_reporting::breadcrumbs::redact_paths;
 use serde::Serialize;
 
@@ -148,7 +150,12 @@ pub fn diagnose_spawn_failure(
         _ if error.message.contains("posix_spawnp") => SpawnFailureKind::PosixSpawnp,
         _ => SpawnFailureKind::Other,
     };
-    let errno_text = || error.errno.map(|errno| errno.to_string()).unwrap_or_default();
+    let errno_text = || {
+        error
+            .errno
+            .map(|errno| errno.to_string())
+            .unwrap_or_default()
+    };
     let shown = error.message.replace("\r\n", "\n").replace('\n', "\r\n");
     let exists = |path: &str| (!is_remote).then(|| files.exists(path));
     SpawnFailureDiagnostic {
@@ -297,7 +304,9 @@ mod tests {
 
     #[test]
     fn diagnoses_a_failure_as_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "spawn-failure-diagnosis") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "spawn-failure-diagnosis")
+        {
             let error = case.argument::<Failure>(0).start_error();
             let is_remote = case.argument::<Option<bool>>(1) == Some(true);
             let files = MemoryDisk::new(case.files());

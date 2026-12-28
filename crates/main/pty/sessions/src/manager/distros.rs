@@ -47,9 +47,17 @@ impl Wsl for WslPrograms {
             windows_hide: true,
             ..ExecOptions::default()
         };
-        let arguments: Vec<String> = arguments.iter().map(|argument| (*argument).to_owned()).collect();
-        let ran = self.off_main.exec_file_async(WSL_PROGRAM, &arguments, options);
-        let output = self.runtime.block_on(ran).map_err(|error| error.to_string())?;
+        let arguments: Vec<String> = arguments
+            .iter()
+            .map(|argument| (*argument).to_owned())
+            .collect();
+        let ran = self
+            .off_main
+            .exec_file_async(WSL_PROGRAM, &arguments, options);
+        let output = self
+            .runtime
+            .block_on(ran)
+            .map_err(|error| error.to_string())?;
         Ok(output.stdout)
     }
 
@@ -185,7 +193,10 @@ mod tests {
             windows_hide: true,
             ..ExecOptions::default()
         };
-        let options: Vec<_> = requests.into_iter().map(|request| request.options).collect();
+        let options: Vec<_> = requests
+            .into_iter()
+            .map(|request| request.options)
+            .collect();
         assert_eq!(options, [expected(5_000), expected(10_000)]);
     }
 

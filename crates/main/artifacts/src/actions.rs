@@ -51,7 +51,12 @@ impl ServedArtifact for StoredArtifact {
     async fn read(&self, content: Served, file: &str) -> Result<Option<Vec<u8>>> {
         let store = self.store()?;
         store
-            .read_file(&self.scope.task_id, &self.artifact_id, content_of(content), file)
+            .read_file(
+                &self.scope.task_id,
+                &self.artifact_id,
+                content_of(content),
+                file,
+            )
             .await
     }
 
@@ -59,10 +64,19 @@ impl ServedArtifact for StoredArtifact {
         true
     }
 
-    async fn open(&self, content: Served, file: &str) -> Result<Option<Arc<dyn ArtifactReadHandle>>> {
+    async fn open(
+        &self,
+        content: Served,
+        file: &str,
+    ) -> Result<Option<Arc<dyn ArtifactReadHandle>>> {
         let store = self.store()?;
         store
-            .open_file(&self.scope.task_id, &self.artifact_id, content_of(content), file)
+            .open_file(
+                &self.scope.task_id,
+                &self.artifact_id,
+                content_of(content),
+                file,
+            )
             .await
     }
 
@@ -70,7 +84,11 @@ impl ServedArtifact for StoredArtifact {
         let listing = async {
             let store = self.store()?;
             store
-                .version_listing(&self.scope.task_id, &self.artifact_id, Number::from(version))
+                .version_listing(
+                    &self.scope.task_id,
+                    &self.artifact_id,
+                    Number::from(version),
+                )
                 .await
         };
         match listing.await {
@@ -152,7 +170,11 @@ impl ArtifactActions {
     ///
     /// # Errors
     /// When the server does not start.
-    pub async fn served_viewer_url(&self, scope: &ArtifactScope, artifact_id: &str) -> Result<ViewerUrl> {
+    pub async fn served_viewer_url(
+        &self,
+        scope: &ArtifactScope,
+        artifact_id: &str,
+    ) -> Result<ViewerUrl> {
         let server = self.servers.get().await?;
         let key = artifact_server_key(&scope.project_id, &scope.task_id, artifact_id);
         let artifact = StoredArtifact {
@@ -162,7 +184,10 @@ impl ArtifactActions {
         };
         let token = server.register(&key, Arc::new(artifact))?;
         // `keep` tells the viewer that this server answers for a version's digest.
-        Ok(viewer_url(server, vec![("a", token), ("keep", "1".to_owned())]))
+        Ok(viewer_url(
+            server,
+            vec![("a", token), ("keep", "1".to_owned())],
+        ))
     }
 
     /// `withOneOffViewerUrl(read, work)`: serves files that no artifact holds for as long as the work runs.
@@ -219,7 +244,11 @@ impl ArtifactActions {
             return refused("That artifact is gone.");
         };
         // Also for the versions before one, because a number past the newest would take them all.
-        if !artifact.versions.iter().any(|entry| entry.number == version) {
+        if !artifact
+            .versions
+            .iter()
+            .any(|entry| entry.number == version)
+        {
             return refused("That version is gone.");
         }
         let numbers: Vec<Number> = if only_that {
@@ -231,7 +260,9 @@ impl ArtifactActions {
         if numbers.is_empty() {
             return Ok(ArtifactRemoved::Versions(numbers));
         }
-        store.delete_versions(task_id, artifact_id, &numbers).await?;
+        store
+            .delete_versions(task_id, artifact_id, &numbers)
+            .await?;
         if let Some(server) = self.servers.running() {
             let numbers = numbers.iter().filter_map(|number| number.as_i64());
             for number in numbers.filter_map(|number| u32::try_from(number).ok()) {

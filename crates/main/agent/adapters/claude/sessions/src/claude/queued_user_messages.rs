@@ -22,8 +22,12 @@ pub struct QueuedUserMessage {
 /// `queuedHumanMessageOf(raw)`: the message of one line, when a person sent it. The notice of a background job has the
 /// same shape, with another `commandMode`. `zone` is the computer's own, for a time that names none.
 #[must_use]
-pub fn queued_human_message_of(line: &Map<String, Value>, zone: &TimeZone) -> Option<QueuedUserMessage> {
-    let text = |record: &Map<String, Value>, key: &str| record.get(key)?.as_str().map(str::to_owned);
+pub fn queued_human_message_of(
+    line: &Map<String, Value>,
+    zone: &TimeZone,
+) -> Option<QueuedUserMessage> {
+    let text =
+        |record: &Map<String, Value>, key: &str| record.get(key)?.as_str().map(str::to_owned);
     let is = |record: &Map<String, Value>, key: &str, expected: &str| {
         record.get(key).and_then(Value::as_str) == Some(expected)
     };
@@ -66,7 +70,8 @@ pub fn read_claude_queued_user_messages(
     tracing::trace_span!("transcript:parse-queued").in_scope(|| {
         let lines = window.text.split('\n');
         let queued = lines.filter(|line| line.contains("queued_command"));
-        let messages = queued.filter_map(|line| queued_human_message_of(&crate::json_object(line)?, zone));
+        let messages =
+            queued.filter_map(|line| queued_human_message_of(&crate::json_object(line)?, zone));
         Some(messages.collect())
     })
 }

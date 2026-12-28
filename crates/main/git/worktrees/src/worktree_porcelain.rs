@@ -41,7 +41,11 @@ pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
 #[must_use]
 pub fn parse_worktree_porcelain(output: &str) -> Vec<PorcelainWorktree> {
     let blocks = BLANK_LINE.split(output);
-    blocks.into_iter().map(js::trim).filter_map(parse_block).collect()
+    blocks
+        .into_iter()
+        .map(js::trim)
+        .filter_map(parse_block)
+        .collect()
 }
 
 fn parse_block(block: &str) -> Option<PorcelainWorktree> {
@@ -57,7 +61,12 @@ fn parse_block(block: &str) -> Option<PorcelainWorktree> {
         } else if let Some(head) = line.strip_prefix("HEAD ") {
             worktree.head = Some(head.to_owned());
         } else if let Some(branch) = line.strip_prefix("branch ") {
-            worktree.branch = Some(branch.strip_prefix("refs/heads/").unwrap_or(branch).to_owned());
+            worktree.branch = Some(
+                branch
+                    .strip_prefix("refs/heads/")
+                    .unwrap_or(branch)
+                    .to_owned(),
+            );
         } else if line == "locked" || line.starts_with("locked ") {
             worktree.locked = true;
         }

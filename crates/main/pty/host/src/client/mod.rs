@@ -25,11 +25,15 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_pty_lifecycle::pty_handle::{PtyDisposable, PtyHandle, PtyId};
 use kangentic_pty_lifecycle::session_host::{PtyExit, SessionHost, SpawnParams};
 use kangentic_pty_lifecycle::session_row::Grid;
-use kangentic_pty_lifecycle::spawn::start_error::{self, HostRequestCause, SpawnFailure, StartError};
+use kangentic_pty_lifecycle::spawn::start_error::{
+    self, HostRequestCause, SpawnFailure, StartError,
+};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::LINK_REQUEST_TIMEOUT;
-use kangentic_remote_link::link::host_request_unanswered::{HostRequestWait, note_host_request_wait};
+use kangentic_remote_link::link::host_request_unanswered::{
+    HostRequestWait, note_host_request_wait,
+};
 use kangentic_remote_link::protocol::messages::{RemoteHostRequest, RemoteSessionRoute};
 use kangentic_shared_domain::pty::{PTY_HOST_LOST_EXIT_CODE, ScrollbackInvokeResult};
 use kangentic_shared_types::{HistoryViewOpenResult, Number};
@@ -39,7 +43,8 @@ use tokio::sync::{mpsc, oneshot};
 use self::programs::{HostPrograms, stop_lost_tree};
 use self::remote_pty::{NewPty, RemotePty};
 use self::transport::{
-    HostAnswer, HostLifecycle, HostTransport, LateEnd, REMOTE_ANSWER_GRACE, RequestOptions, read_answer,
+    HostAnswer, HostLifecycle, HostTransport, LateEnd, REMOTE_ANSWER_GRACE, RequestOptions,
+    read_answer,
 };
 use crate::core::handle::message_of;
 use crate::protocol::{self, HostCommand, HostEvent, HostRequest, SeedFrame, SpawnAnswer};
@@ -301,7 +306,10 @@ impl PtyHostClient {
 
     /// `spawn(params)`. The host is asked at once.
     #[must_use]
-    pub fn start(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<RemotePty>, SpawnFailure>> {
+    pub fn start(
+        &self,
+        params: SpawnParams,
+    ) -> LocalBoxFuture<'static, Result<Rc<RemotePty>, SpawnFailure>> {
         let pty_id = self.programs.new_pty_id();
         let sent_at_ms = self.clock.now_ms();
         let timeout = if params.host_id.is_none() {
@@ -438,7 +446,11 @@ impl PtyHostClient {
 
     /// `getScrollback(sessionId, settle)`
     #[must_use]
-    pub fn scrollback(&self, session_id: &str, settle: bool) -> Later<Result<String, HostRequestError>> {
+    pub fn scrollback(
+        &self,
+        session_id: &str,
+        settle: bool,
+    ) -> Later<Result<String, HostRequestError>> {
         let request = HostRequest::GetScrollback {
             session_id: session_id.to_owned(),
             settle,
@@ -474,7 +486,10 @@ impl PtyHostClient {
 
     /// `getPromptDraft(sessionId)`
     #[must_use]
-    pub fn prompt_draft(&self, session_id: &str) -> Later<Result<Option<String>, HostRequestError>> {
+    pub fn prompt_draft(
+        &self,
+        session_id: &str,
+    ) -> Later<Result<Option<String>, HostRequestError>> {
         let request = HostRequest::GetPromptDraft {
             session_id: session_id.to_owned(),
         };
@@ -605,7 +620,12 @@ impl PtyHostClient {
         set.map(|(_, listener)| listener)
     }
 
-    fn tell_exit(&self, pty: Option<&Rc<RemotePty>>, listener: Option<ExitListener>, exit: PtyExit) {
+    fn tell_exit(
+        &self,
+        pty: Option<&Rc<RemotePty>>,
+        listener: Option<ExitListener>,
+        exit: PtyExit,
+    ) {
         if let Some(listener) = listener {
             survive(|| listener(exit));
         } else if let Some(pty) = pty.filter(|pty| !pty.was_awaited.get()) {
@@ -618,7 +638,10 @@ impl PtyHostClient {
     /// The terminals that end with something else than an exit of their own.
     fn ending(&self, is_ending: impl Fn(&RemotePty) -> bool) -> Vec<Rc<RemotePty>> {
         let ptys = self.ptys.borrow();
-        ptys.values().filter(|pty| is_ending(pty)).cloned().collect()
+        ptys.values()
+            .filter(|pty| is_ending(pty))
+            .cloned()
+            .collect()
     }
 
     /// Takes a terminal out, with who waits for it. `None` when it is out already.
@@ -630,7 +653,10 @@ impl PtyHostClient {
     }
 
     /// Ends each of them as lost, and gives their sessions.
-    fn end_lost(&self, ptys: impl IntoIterator<Item = (Rc<RemotePty>, Option<ExitListener>)>) -> Vec<String> {
+    fn end_lost(
+        &self,
+        ptys: impl IntoIterator<Item = (Rc<RemotePty>, Option<ExitListener>)>,
+    ) -> Vec<String> {
         let mut session_ids = Vec::new();
         for (pty, listener) in ptys {
             if let Some(pid) = pty.pid() {
@@ -676,7 +702,10 @@ impl PtyHostClient {
 }
 
 impl SessionHost for PtyHostClient {
-    fn spawn(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
+    fn spawn(
+        &self,
+        params: SpawnParams,
+    ) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
         let started = self.start(params);
         Box::pin(async move { started.await.map(|pty| pty as Rc<dyn PtyHandle>) })
     }
@@ -693,8 +722,14 @@ impl SessionHost for PtyHostClient {
         }
         let take_own = move |listeners: &ExitListeners| {
             let mut listeners = listeners.borrow_mut();
-            let is_own = listeners.get(&pty_id).is_some_and(|(set, _)| *set == number);
-            if is_own { listeners.remove(&pty_id) } else { None }
+            let is_own = listeners
+                .get(&pty_id)
+                .is_some_and(|(set, _)| *set == number);
+            if is_own {
+                listeners.remove(&pty_id)
+            } else {
+                None
+            }
         };
         if let Some((_, exit)) = self.unheard_exits.borrow_mut().remove(&pty_id) {
             let listeners = Rc::clone(&self.exit_listeners);
@@ -748,7 +783,9 @@ impl SessionHost for PtyHostClient {
 fn survive(tell: impl FnOnce()) {
     if let Err(panic) = catch_unwind(AssertUnwindSafe(tell)) {
         let message = message_of(&*panic);
-        tracing::error!("[pty-host] what the app does with news of a terminal has panicked: {message}");
+        tracing::error!(
+            "[pty-host] what the app does with news of a terminal has panicked: {message}"
+        );
     }
 }
 

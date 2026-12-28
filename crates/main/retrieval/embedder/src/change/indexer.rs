@@ -164,7 +164,10 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         result
     }
 
-    fn read_conversations(&self, connection: &Connection) -> Result<Vec<ConversationState>, IndexError> {
+    fn read_conversations(
+        &self,
+        connection: &Connection,
+    ) -> Result<Vec<ConversationState>, IndexError> {
         let mut statement = connection.prepare(
             "SELECT doc_id, session_id, indexed_at FROM memory_index_state WHERE corpus = 'conversation'",
         )?;
@@ -204,7 +207,10 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
                 })?;
                 // All of a conversation is from one agent, so the first page says which tools it has.
                 if let (None, Some(last)) = (&tools, page.last()) {
-                    let session = last.session_id.as_ref().or(conversation.session_id.as_ref());
+                    let session = last
+                        .session_id
+                        .as_ref()
+                        .or(conversation.session_id.as_ref());
                     tools = Some(match session.filter(|session| !session.is_empty()) {
                         Some(session) => tools_of_session(connection, session, reader)?,
                         None => Vec::new(),
@@ -213,7 +219,8 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
                 Ok(page)
             })?;
             let texts = page.iter().map(|chunk| chunk.text.as_str());
-            for (path, changes) in changed_files_from_chunk_texts(texts, tools.as_deref().unwrap_or_default())
+            for (path, changes) in
+                changed_files_from_chunk_texts(texts, tools.as_deref().unwrap_or_default())
             {
                 *counts.entry(path).or_insert(0) += changes;
             }

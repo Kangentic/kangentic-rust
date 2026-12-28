@@ -53,7 +53,11 @@ async fn each_caller_gets_what_the_original_gives_it() {
             let mut answer = Value::Null;
             for _ in 0..post[2].as_u64().unwrap_or(1) {
                 served.log.take();
-                answer = short(&served.post(post[0].as_str().unwrap(), &body.to_string()).await);
+                answer = short(
+                    &served
+                        .post(post[0].as_str().unwrap(), &body.to_string())
+                        .await,
+                );
             }
             let mut log = served.log.take();
             log.retain(|entry| entry.get("read").is_none());
@@ -163,7 +167,9 @@ async fn saved_by(scene: &Value, address: &str) -> (Result<String, String>, Opti
     let served = Served::start(scene).await;
     served.post(address, HELLO).await;
     let captures = lock(&served.captures).take().unwrap();
-    let saved = captures.save(CapturePrefix::Dom, "html", b"<p>".to_vec()).await;
+    let saved = captures
+        .save(CapturePrefix::Dom, "html", b"<p>".to_vec())
+        .await;
     let shot = Screenshot {
         image: ScreenshotImage::Inline {
             base64: "aGk=".to_owned(),
@@ -183,7 +189,9 @@ async fn saved_by(scene: &Value, address: &str) -> (Result<String, String>, Opti
         retries: 0,
         note: None,
     };
-    let copy = captures.copy_screenshot(CapturePrefix::Screenshot, &shot).await;
+    let copy = captures
+        .copy_screenshot(CapturePrefix::Screenshot, &shot)
+        .await;
     let folder = |file: String| file.rsplit_once('/').unwrap().0.to_owned();
     (
         saved

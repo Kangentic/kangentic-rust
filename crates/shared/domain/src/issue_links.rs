@@ -98,7 +98,11 @@ fn number_link(
     pull_request: bool,
 ) -> ParsedIssueLink {
     let has_own_mark = matches!(tracker, IssueTracker::Azuredevops | IssueTracker::Gitlab);
-    let mark = if pull_request && has_own_mark { '!' } else { '#' };
+    let mark = if pull_request && has_own_mark {
+        '!'
+    } else {
+        '#'
+    };
     ParsedIssueLink {
         tracker,
         issue_id: number.to_owned(),
@@ -141,19 +145,21 @@ fn azure(host: &str, parts: &[&str]) -> Option<ParsedIssueLink> {
         return None;
     }
     match rest {
-        [project, "_git", repository, "pullrequest", number, ..] => js::is_digits(number).then(|| {
-            number_link(
-                IssueTracker::Azuredevops,
-                number,
-                format!("{organization}/{project}"),
-                format!(
-                    "https://dev.azure.com/{}/_git/{}/pullrequest/{number}",
-                    encoded_path(&[organization, project]),
-                    js::encode_uri_component(repository),
-                ),
-                true,
-            )
-        }),
+        [project, "_git", repository, "pullrequest", number, ..] => {
+            js::is_digits(number).then(|| {
+                number_link(
+                    IssueTracker::Azuredevops,
+                    number,
+                    format!("{organization}/{project}"),
+                    format!(
+                        "https://dev.azure.com/{}/_git/{}/pullrequest/{number}",
+                        encoded_path(&[organization, project]),
+                        js::encode_uri_component(repository),
+                    ),
+                    true,
+                )
+            })
+        }
         [project, "_workitems", "edit", number, ..] => {
             js::is_digits(number).then(|| azure_work_item(organization, project, number))
         }
@@ -200,7 +206,9 @@ fn jira(url: &Url, host: &str, parts: &[&str]) -> Option<ParsedIssueLink> {
     let key = match parts {
         ["browse", key, ..] => issue_key(key, true),
         _ => {
-            let (_, key) = url.query_pairs().find(|(name, _)| name == "selectedIssue")?;
+            let (_, key) = url
+                .query_pairs()
+                .find(|(name, _)| name == "selectedIssue")?;
             issue_key(&key, true)
         }
     }?;
@@ -305,7 +313,11 @@ fn host_and_port(url: &Url) -> String {
 
 /// The connected server a link is on: its address, and how many parts of the path are the server's own. The
 /// longest one wins.
-fn connected_server<'a>(url: &Url, parts: &[&str], sites: &'a [String]) -> Option<(&'a str, usize)> {
+fn connected_server<'a>(
+    url: &Url,
+    parts: &[&str],
+    sites: &'a [String],
+) -> Option<(&'a str, usize)> {
     let host = host_and_port(url);
     let mut best: Option<(&str, usize)> = None;
     for site in sites {
@@ -396,7 +408,8 @@ pub fn parse_issue_link(
     servers: &IssueLinkServers,
     parse_artifact_url: ParseArtifactUrl,
 ) -> Option<ParsedIssueLink> {
-    parse_issue_or_pull_request_link(link, servers, parse_artifact_url).filter(|parsed| !parsed.pull_request)
+    parse_issue_or_pull_request_link(link, servers, parse_artifact_url)
+        .filter(|parsed| !parsed.pull_request)
 }
 
 /// Reads a full link to an issue or a pull request: `parseIssueLink` of the original with `pullRequests` on.
@@ -443,7 +456,9 @@ pub fn is_same_pull_request(
 #[must_use]
 pub fn issue_link_key(url: &str) -> String {
     static AZURE_WORK_ITEM: LazyLock<Regex> = LazyLock::new(|| {
-        js::pattern(r"^(?i-u:https://dev\.azure\.com)/([^/]+)/[^/]+/(?i-u:_workitems/edit)/([0-9]+)$")
+        js::pattern(
+            r"^(?i-u:https://dev\.azure\.com)/([^/]+)/[^/]+/(?i-u:_workitems/edit)/([0-9]+)$",
+        )
     });
     match AZURE_WORK_ITEM.captures(url).map(|parts| parts.extract()) {
         Some((_, [organization, number])) => format!(
@@ -490,6 +505,10 @@ pub fn github_issue_from_remote(remote: GithubRemote<'_>, number: &str) -> Parse
 
 /// `#12` in a project of Azure DevOps.
 #[must_use]
-pub fn azure_work_item_from_remote(organization: &str, project: &str, number: &str) -> ParsedIssueLink {
+pub fn azure_work_item_from_remote(
+    organization: &str,
+    project: &str,
+    number: &str,
+) -> ParsedIssueLink {
     azure_work_item(organization, project, number)
 }

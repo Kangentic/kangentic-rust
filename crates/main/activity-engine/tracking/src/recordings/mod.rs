@@ -54,7 +54,10 @@ fn steps(case: &Case) -> Vec<Step> {
 fn assert_scripts<Target: Default>(fixture: &str, run: impl Fn(&mut Target, &Step) -> Value) {
     for case in load(fixture) {
         let mut target = Target::default();
-        let answers: Vec<Value> = steps(&case).iter().map(|step| run(&mut target, step)).collect();
+        let answers: Vec<Value> = steps(&case)
+            .iter()
+            .map(|step| run(&mut target, step))
+            .collect();
         case.assert_returns(&answers);
     }
 }

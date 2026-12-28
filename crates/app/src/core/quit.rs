@@ -28,7 +28,8 @@ use kangentic_shared_types::{Session, SessionRecord};
 use kangentic_startup::program::Program;
 use kangentic_startup::quit::QuitCause;
 use kangentic_startup::quit::clean_up::{
-    CleanUpApp, CleanUpOptions, CleanUpParts, CleanUpStep, EndingSessions, LastUsage, StepError, clean_up,
+    CleanUpApp, CleanUpOptions, CleanUpParts, CleanUpStep, EndingSessions, LastUsage, StepError,
+    clean_up,
 };
 use kangentic_startup::quit::exit_drain::drain_pty_exits;
 use kangentic_startup::running::ABANDONED_LAUNCHES_FILE;
@@ -71,7 +72,11 @@ impl Quit {
             runs,
             typing: live.as_ref().map(|live| Rc::clone(&live.typing.scheduler)),
             open: desk.open_now.clone(),
-            abandoned_launches: desk.databases.paths().config_dir().join(ABANDONED_LAUNCHES_FILE),
+            abandoned_launches: desk
+                .databases
+                .paths()
+                .config_dir()
+                .join(ABANDONED_LAUNCHES_FILE),
         });
         let sessions: Rc<dyn EndingSessions> = match &live {
             Some(live) => live.side.manager.clone(),

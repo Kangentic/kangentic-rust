@@ -133,7 +133,9 @@ pub fn escape_for_double_quoted_shell(text: &str, is_cmd: bool) -> String {
 #[must_use]
 pub fn escape_percent_for_cmd(quoted_content: &str) -> String {
     static PERCENT: LazyLock<Regex> = LazyLock::new(|| js::pattern(r"(\\*)%"));
-    PERCENT.replace_all(quoted_content, "${1}${1}\"^%\"").into_owned()
+    PERCENT
+        .replace_all(quoted_content, "${1}${1}\"^%\"")
+        .into_owned()
 }
 
 /// A program's path in quotes at the start of a cmd command line.

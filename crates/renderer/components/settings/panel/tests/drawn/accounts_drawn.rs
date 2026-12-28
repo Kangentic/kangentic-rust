@@ -22,7 +22,8 @@ fn app() -> kangentic_ui_settings_panel::app::StatsAccountsApp {
 /// What the original drew under UTC, as it is where this test runs. The rows read the computer's own clock.
 fn in_this_zone(original: &str, shown: &RowCase) -> String {
     let refused = shown.account.refused_at.as_deref();
-    let refused = refused.map(|moment| [TimeZone::UTC, TimeZone::system()].map(|zone| write(zone, moment)));
+    let refused =
+        refused.map(|moment| [TimeZone::UTC, TimeZone::system()].map(|zone| write(zone, moment)));
     let windows = shown.account.last_usage.iter().flatten();
     let resets = windows.map(|window| {
         [TimeZone::UTC, TimeZone::system()].map(|zone| write(zone, window.resets_at.get() * 1000.0))

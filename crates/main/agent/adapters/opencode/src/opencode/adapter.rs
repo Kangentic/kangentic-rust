@@ -26,9 +26,9 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{
     AgentCapabilities, AgentExecutionServer, AgentLiveTelemetryUnsupported, AgentPermissionEntry,
     AgentRemoteExecutionInfo, AgentRemoteExecutionInfoAuthKind,
-    AgentRemoteExecutionInfoWorkingDirectoryScope, AnswerCapabilities, Is, Number, OrUnknown, PermissionMode,
-    RemoteServerStatus, ResolvedExecutionTarget, SessionEvent, SessionIdCreation, SessionIdHookLoadEvidence,
-    SessionIdStoreEvidence, SpawnPluginMajor, StoredCliTarget,
+    AgentRemoteExecutionInfoWorkingDirectoryScope, AnswerCapabilities, Is, Number, OrUnknown,
+    PermissionMode, RemoteServerStatus, ResolvedExecutionTarget, SessionEvent, SessionIdCreation,
+    SessionIdHookLoadEvidence, SessionIdStoreEvidence, SpawnPluginMajor, StoredCliTarget,
 };
 use tokio::task::spawn_blocking;
 
@@ -44,7 +44,8 @@ use super::history::{
 use super::host::{HostVersions, first_line_of};
 use super::inventory::OpenCodeModelInventoryCache;
 use super::plugin::{
-    LOAD_MARKER_CLOCK_SLACK_MS, LOAD_MARKER_DISTRO_CLOCK_SLACK_MS, read_plugin_load_evidence, remove_hooks,
+    LOAD_MARKER_CLOCK_SLACK_MS, LOAD_MARKER_DISTRO_CLOCK_SLACK_MS, read_plugin_load_evidence,
+    remove_hooks,
 };
 use super::relocation::migrate_open_code_project_data;
 use super::remote::probe_open_code_server;
@@ -52,8 +53,9 @@ use super::remote_v2::{create_open_code_v2_session, probe_open_code_v2_server};
 use super::session_id::OpenCodeSessionIds;
 use super::subagents::{OPENCODE_V1_SUBAGENT_TOOL, OPENCODE_V2_SUBAGENT_TOOL};
 use super::version::{
-    OPENCODE_REMOTE_NEEDS_SERVER_FLAG, is_open_code_v2, open_code_detector, open_code_has_server_flag,
-    open_code_major_version, open_code_spawn_wires_v2, open_code_takes_new_session_id,
+    OPENCODE_REMOTE_NEEDS_SERVER_FLAG, is_open_code_v2, open_code_detector,
+    open_code_has_server_flag, open_code_major_version, open_code_spawn_wires_v2,
+    open_code_takes_new_session_id,
 };
 use crate::js;
 use crate::spawn::{AdapterServices, SpawnOptions, full};
@@ -234,7 +236,8 @@ impl OpenCodeAdapter {
     /// `runtime.sessionId.fromOutput(data)`: only an id with a label. A shell may show an old command with another.
     #[must_use]
     pub fn session_id_from_output(data: &str) -> Option<String> {
-        static ANSI_ESCAPE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", ""));
+        static ANSI_ESCAPE: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", ""));
         static LABELED: LazyLock<JsRegex> = LazyLock::new(|| {
             JsRegex::new(
                 r#"(?:session(?:[ _-]?id)?|sid)["']?\s*[:=]\s*["']?(ses_[A-Za-z0-9_-]{16,64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})["']?"#,
@@ -255,7 +258,9 @@ impl OpenCodeAdapter {
         interpolate_template(template, variables)
     }
 
-    pub(super) fn remote_targets(&self) -> MutexGuard<'_, IndexMap<String, ResolvedExecutionTarget>> {
+    pub(super) fn remote_targets(
+        &self,
+    ) -> MutexGuard<'_, IndexMap<String, ResolvedExecutionTarget>> {
         held(&self.remote_targets)
     }
 
@@ -308,11 +313,18 @@ impl OpenCodeAdapter {
     }
 
     /// `remoteExecution.adoptTargets(targets)`
-    pub fn adopt_targets(&self, targets: impl IntoIterator<Item = (String, ResolvedExecutionTarget)>) {
+    pub fn adopt_targets(
+        &self,
+        targets: impl IntoIterator<Item = (String, ResolvedExecutionTarget)>,
+    ) {
         *self.remote_targets() = targets.into_iter().collect();
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -363,10 +375,14 @@ impl OpenCodeAdapter {
         } else {
             self.version_for(cli_path).await
         };
-        let not_asked = SessionIdCreation::NotAsked { agent_session_id: () };
+        let not_asked = SessionIdCreation::NotAsked {
+            agent_session_id: (),
+        };
         let of = |agent_session_id: Option<String>| match agent_session_id {
             Some(agent_session_id) => SessionIdCreation::Ok { agent_session_id },
-            None => SessionIdCreation::Failed { agent_session_id: () },
+            None => SessionIdCreation::Failed {
+                agent_session_id: (),
+            },
         };
         if let Some(target) = execution_target {
             if !open_code_has_server_flag(version.as_deref()) {
@@ -410,17 +426,28 @@ impl OpenCodeAdapter {
     /// `probeAuth(cliPath)`: whether somebody is signed in, or `None` when that cannot be read.
     pub async fn probe_auth(&self, cli_path: &str) -> Option<bool> {
         let targets = &self.services.targets;
-        let target = targets.resolve_cli_target(Some(cli_path), true).await.ok()?;
+        let target = targets
+            .resolve_cli_target(Some(cli_path), true)
+            .await
+            .ok()?;
         let platform = self.services.platform;
         let place = target.as_ref().map(CliTarget::place);
         let data_home = if let Some(CliPlace::Wsl(distro)) = place {
-            let own = distro.facts.env.get("XDG_DATA_HOME").map(|path| js::trim(path));
+            let own = distro
+                .facts
+                .env
+                .get("XDG_DATA_HOME")
+                .map(|path| js::trim(path));
             match own.filter(|path| path.starts_with('/')) {
                 Some(data_home) => host_path_for_target(data_home, place, platform),
                 None => platform.join(&[&distro.facts.home_unc, ".local", "share"]),
             }
         } else {
-            open_code_data_home(&(self.services.environment)(), platform, &self.services.home)
+            open_code_data_home(
+                &(self.services.environment)(),
+                platform,
+                &self.services.home,
+            )
         };
         let in_data_home = |file: &str| platform.join(&[&data_home, "opencode", file]);
         let keeps_logins_in_database =
@@ -447,7 +474,10 @@ impl OpenCodeAdapter {
     ///
     /// # Errors
     /// When the session is on a server this OpenCode cannot open, or that made no session for it.
-    pub fn build_command(&self, options: &SpawnOptions<'_>) -> Result<String, OpenCodeCommandError> {
+    pub fn build_command(
+        &self,
+        options: &SpawnOptions<'_>,
+    ) -> Result<String, OpenCodeCommandError> {
         let version = self.cli_version_for(options.agent_path, options.cli_target);
         let version = version.as_deref();
         if options.execution_target.is_some() && open_code_major_version(version).is_none() {
@@ -455,7 +485,10 @@ impl OpenCodeAdapter {
         }
         let command = self.builder.command(options, version)?;
         if let Some(pty_session_id) = options.pty_session_id {
-            let major = match (runs_activity_plugin(options), open_code_spawn_wires_v2(version)) {
+            let major = match (
+                runs_activity_plugin(options),
+                open_code_spawn_wires_v2(version),
+            ) {
                 (false, _) => SpawnPluginMajor::None,
                 (true, true) => SpawnPluginMajor::N2,
                 (true, false) => SpawnPluginMajor::N1,
@@ -469,7 +502,9 @@ impl OpenCodeAdapter {
         }
         self.remote_targets().shift_remove(&cwd);
         // Only the copy on a host is taken out again. One on this computer stays for the sessions to come.
-        let is_on_host = options.cli_target.is_some_and(|target| target.place().is_ssh());
+        let is_on_host = options
+            .cli_target
+            .is_some_and(|target| target.place().is_ssh());
         if is_on_host && installs_activity_plugin(options, version) {
             let folder = activity_plugin_root(options);
             self.hook_holds.retain(options.pty_session_id, folder);
@@ -481,7 +516,10 @@ impl OpenCodeAdapter {
     ///
     /// # Errors
     /// When the script an OpenCode elsewhere reaches the app's tools with cannot be written.
-    pub fn build_env(&self, options: &SpawnOptions<'_>) -> io::Result<Option<IndexMap<String, String>>> {
+    pub fn build_env(
+        &self,
+        options: &SpawnOptions<'_>,
+    ) -> io::Result<Option<IndexMap<String, String>>> {
         let version = self.cli_version_for(options.agent_path, options.cli_target);
         let options = SpawnOptions {
             effort: self.spawn_effort(options),
@@ -540,7 +578,10 @@ impl OpenCodeAdapter {
             if matches!(target.place(), CliPlace::Ssh(place) if place.files.is_none()) {
                 return None;
             }
-            return self.distros.capture_session_id(&target, cwd, spawned_at_ms).await;
+            return self
+                .distros
+                .capture_session_id(&target, cwd, spawned_at_ms)
+                .await;
         }
         let detector = Arc::clone(&self.detector);
         let capture = SessionIdCapture {
@@ -566,8 +607,12 @@ impl OpenCodeAdapter {
         if cli_target.is_some() || self.is_remote(cwd) {
             return SessionIdStoreEvidence::Unknown;
         }
-        self.store
-            .store_evidence(&self.database_path(), cwd, spawned_at_ms, claimed_session_ids)
+        self.store.store_evidence(
+            &self.database_path(),
+            cwd,
+            spawned_at_ms,
+            claimed_session_ids,
+        )
     }
 
     /// `runtime.sessionId.hookLoadEvidence(options)`
@@ -580,11 +625,14 @@ impl OpenCodeAdapter {
         events_output_path: Option<&str>,
     ) -> SessionIdHookLoadEvidence {
         let clock_slack_ms = match cli_target {
-            Some(StoredCliTarget::StoredSshCliTarget(_)) => return SessionIdHookLoadEvidence::Unknown,
+            Some(StoredCliTarget::StoredSshCliTarget(_)) => {
+                return SessionIdHookLoadEvidence::Unknown;
+            }
             Some(StoredCliTarget::StoredWslCliTarget(_)) => LOAD_MARKER_DISTRO_CLOCK_SLACK_MS,
             None => LOAD_MARKER_CLOCK_SLACK_MS,
         };
-        let Some(events_output_path) = full(events_output_path).filter(|_| !self.is_remote(cwd)) else {
+        let Some(events_output_path) = full(events_output_path).filter(|_| !self.is_remote(cwd))
+        else {
             return SessionIdHookLoadEvidence::Unknown;
         };
         read_plugin_load_evidence(
@@ -597,9 +645,16 @@ impl OpenCodeAdapter {
     }
 
     /// `discoverCapabilities(cliPath, forceRefresh)`: waits for the models only when it is forced to.
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         let version = self.version_for(cli_path).await;
-        let capabilities = self.discovery.capabilities(cli_path, version.as_deref()).await;
+        let capabilities = self
+            .discovery
+            .capabilities(cli_path, version.as_deref())
+            .await;
         if capabilities.supports_model_override != Some(true) {
             return capabilities;
         }
@@ -607,7 +662,9 @@ impl OpenCodeAdapter {
             let (discovery, cli_path) = (self.discovery.clone(), cli_path.to_owned());
             async move { discovery.models(&cli_path, version.as_deref()).await }
         };
-        let inventory = self.models.inventory_for(cli_path, force_refresh, read_models);
+        let inventory = self
+            .models
+            .inventory_for(cli_path, force_refresh, read_models);
         let Some(inventory) = inventory.await else {
             return capabilities;
         };
@@ -642,6 +699,12 @@ impl OpenCodeAdapter {
     pub fn on_project_relocated(&self, old_path: &str, new_path: &str) {
         let platform = self.services.platform;
         let database = self.database_path();
-        migrate_open_code_project_data(&self.services.store, platform, old_path, new_path, &database);
+        migrate_open_code_project_data(
+            &self.services.store,
+            platform,
+            old_path,
+            new_path,
+            &database,
+        );
     }
 }

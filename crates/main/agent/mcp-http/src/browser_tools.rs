@@ -18,24 +18,30 @@ use kangentic_browser_cdp::page_read::{PageNotAnsweringError, ReadDeadline, answ
 use kangentic_browser_cdp::selector::{QueryAllFields, SelectorMatch};
 use kangentic_browser_cdp::{
     BoxModel, ClickButton, CommandError, DEFAULT_INLINE_BYTE_CEILING, DialogResponse, DriverError,
-    ElementScreenshot, ImageFormat, KeyPress, Screenshot, ScreenshotImage, ScreenshotOptions, SelectChoice,
-    SelectOutcome, start,
+    ElementScreenshot, ImageFormat, KeyPress, Screenshot, ScreenshotImage, ScreenshotOptions,
+    SelectChoice, SelectOutcome, start,
 };
 use kangentic_browser_sessions::automation_config::ResolvedBrowserAutomationConfig;
-use kangentic_browser_sessions::dev_server_error::{describe_dev_server_error, detect_dev_server_error};
+use kangentic_browser_sessions::dev_server_error::{
+    describe_dev_server_error, detect_dev_server_error,
+};
 use kangentic_browser_sessions::drive_queue::GUEST_DRIVE_WAIT_TIMEOUT;
 use kangentic_browser_sessions::engine::BrowserEngine;
 use kangentic_browser_sessions::guests::Guest;
 use kangentic_browser_sessions::navigation::{navigate_guest, validate_navigation_url};
 use kangentic_browser_sessions::pane_detach::{DetachPaneInput, PaneDetacher};
-use kangentic_browser_sessions::pane_driver::{BodyError, DriveRefusal, DriveRequest, DriveTier, PaneDriver};
-use kangentic_browser_sessions::pane_opener::{ClosePaneInput, OpenPaneInput, PaneCaller, PaneOpener};
+use kangentic_browser_sessions::pane_driver::{
+    BodyError, DriveRefusal, DriveRequest, DriveTier, PaneDriver,
+};
+use kangentic_browser_sessions::pane_opener::{
+    ClosePaneInput, OpenPaneInput, PaneCaller, PaneOpener,
+};
 use kangentic_browser_sessions::registry::{BrowserPaneEntry, PaneRegistry};
 use kangentic_browser_sessions::surface_reach::{caller_may_reach_surface, surface_is_listed_for};
 use kangentic_browser_sessions::targets::TargetSelector;
 use kangentic_browser_sessions::throttle::{
-    MAX_CPU_SLOWDOWN, MAX_NETWORK_KBPS, MAX_NETWORK_LATENCY_MS, MAX_REQUEST_HOLD_MS, MAX_REQUEST_HOLD_RULES,
-    ThrottleRequest, Throttles, describe_throttle,
+    MAX_CPU_SLOWDOWN, MAX_NETWORK_KBPS, MAX_NETWORK_LATENCY_MS, MAX_REQUEST_HOLD_MS,
+    MAX_REQUEST_HOLD_RULES, ThrottleRequest, Throttles, describe_throttle,
 };
 use kangentic_browser_sessions::viewport::{
     MAX_VIEWPORT_DIMENSION, MIN_VIEWPORT_DIMENSION, ViewportRequest, Viewports, WindowAnchor,
@@ -48,7 +54,9 @@ use serde_json::{Map, Value, json};
 use tokio::runtime::Handle;
 use tokio::time::{Instant, sleep, timeout_at};
 
-use crate::browser_capture_file::{CaptureFileFields, CapturePrefix, Captures, evaluated_value_text};
+use crate::browser_capture_file::{
+    CaptureFileFields, CapturePrefix, Captures, evaluated_value_text,
+};
 use crate::caller_task::CallerSessions;
 use crate::error::ToolError;
 use crate::js::filled;
@@ -169,7 +177,10 @@ impl From<PageNotAnsweringError> for Stop {
 }
 
 fn no_match(selector: &str) -> DriveRefusal {
-    DriveRefusal::new("selector-not-found", format!("No element matched {selector}."))
+    DriveRefusal::new(
+        "selector-not-found",
+        format!("No element matched {selector}."),
+    )
 }
 
 fn done() -> Value {
@@ -220,7 +231,8 @@ fn is_given(text: Option<&String>) -> bool {
 /// Why a throttle cannot be set, or `None` when it can. The tool's schema checks the same limits.
 #[must_use]
 pub fn invalid_throttle_input(input: &ThrottleRequest) -> Option<String> {
-    let in_range = |value: f64, low: f64, high: f64| value.is_finite() && value >= low && value <= high;
+    let in_range =
+        |value: f64, low: f64, high: f64| value.is_finite() && value >= low && value <= high;
     let shown = |value: f64| Number::new(value).to_string();
     if let Some(latency) = input.latency_ms
         && !in_range(latency, 0.0, MAX_NETWORK_LATENCY_MS)
@@ -263,7 +275,8 @@ pub fn invalid_throttle_input(input: &ThrottleRequest) -> Option<String> {
         if delay.url_contains.is_empty() {
             return Some("Each delay needs a non-empty urlContains.".to_owned());
         }
-        let is_valid = delay.delay_ms.fract() == 0.0 && in_range(delay.delay_ms, 1.0, MAX_REQUEST_HOLD_MS);
+        let is_valid =
+            delay.delay_ms.fract() == 0.0 && in_range(delay.delay_ms, 1.0, MAX_REQUEST_HOLD_MS);
         (!is_valid).then(|| {
             format!(
                 "delayMs must be a whole number of ms between 1 and {MAX_REQUEST_HOLD_MS}. Got {}.",
@@ -656,12 +669,12 @@ impl BrowserTools {
             .iter()
             .filter(|pane| surface_is_listed_for(caller, &pane.task_id))
             .map(|pane| {
-                let slot =
-                    filled(pane.command_terminal_slot.as_deref()).zip(filled(pane.project_id.as_deref()));
+                let slot = filled(pane.command_terminal_slot.as_deref())
+                    .zip(filled(pane.project_id.as_deref()));
                 let sessions = self.0.sessions.as_ref();
-                let name = slot
-                    .zip(sessions)
-                    .and_then(|((slot, project), sessions)| sessions.command_terminal_name(project, slot));
+                let name = slot.zip(sessions).and_then(|((slot, project), sessions)| {
+                    sessions.command_terminal_name(project, slot)
+                });
                 let is_same_project = pane.project_id.as_ref() == Some(project_id);
                 let mut listed = as_json(pane);
                 listed["commandTerminalName"] = json!(name);
@@ -751,7 +764,9 @@ impl BrowserTools {
         let mut shot = shot;
         if let (
             ScreenshotImage::File {
-                file_path, file_uri, ..
+                file_path,
+                file_uri,
+                ..
             },
             Some(copy),
         ) = (&mut shot.image, &copy)
@@ -771,22 +786,39 @@ impl BrowserTools {
         }
         let is_full_page = input.full_page == Some(true);
         let viewports = Arc::clone(&self.0.viewports);
-        let shot = self.drive(DriveTier::Observe, input.target, move |guest, entry| async move {
-            let driver = guest.driver.clone();
-            let detecting = start(&Handle::current(), async move {
-                detect_dev_server_error(&driver).await
-            });
-            if let Some(error) = answered_before(ReadDeadline::from_now(), detecting).await? {
-                return Err(DriveRefusal::new("dev-server-error", describe_dev_server_error(&error)).into());
-            }
-            options.surface = viewports.capture_surface_at_capture_time(&guest, &entry).await;
-            let shot = guest.driver.screenshot(is_full_page, options).await?;
-            let missing =
-                || DriveRefusal::new("screenshot-failed", "Page.captureScreenshot returned no data.");
-            Ok(shot.ok_or_else(missing)?)
-        });
+        let shot = self.drive(
+            DriveTier::Observe,
+            input.target,
+            move |guest, entry| async move {
+                let driver = guest.driver.clone();
+                let detecting = start(&Handle::current(), async move {
+                    detect_dev_server_error(&driver).await
+                });
+                if let Some(error) = answered_before(ReadDeadline::from_now(), detecting).await? {
+                    return Err(DriveRefusal::new(
+                        "dev-server-error",
+                        describe_dev_server_error(&error),
+                    )
+                    .into());
+                }
+                options.surface = viewports
+                    .capture_surface_at_capture_time(&guest, &entry)
+                    .await;
+                let shot = guest.driver.screenshot(is_full_page, options).await?;
+                let missing = || {
+                    DriveRefusal::new(
+                        "screenshot-failed",
+                        "Page.captureScreenshot returned no data.",
+                    )
+                };
+                Ok(shot.ok_or_else(missing)?)
+            },
+        );
         match shot.await {
-            Ok(shot) => self.hand_over(shot, is_saved, CapturePrefix::Screenshot).await,
+            Ok(shot) => {
+                self.hand_over(shot, is_saved, CapturePrefix::Screenshot)
+                    .await
+            }
             Err(refusal) => Ok(error_tool_result(&refusal)),
         }
     }
@@ -796,17 +828,23 @@ impl BrowserTools {
         let is_saved = input.picture.is_saved();
         let mut options = input.picture.options(ImageFormat::Png);
         let (viewports, selector) = (Arc::clone(&self.0.viewports), input.selector);
-        let shot = self.drive(DriveTier::Observe, input.target, move |guest, entry| async move {
-            options.surface = viewports.capture_surface_at_capture_time(&guest, &entry).await;
-            match guest.driver.screenshot_element(&selector, options).await? {
-                ElementScreenshot::Taken(shot) => Ok(*shot),
-                ElementScreenshot::NoImage => {
-                    let detail = "Element clip capture returned no data.";
-                    Err(DriveRefusal::new("screenshot-failed", detail).into())
+        let shot = self.drive(
+            DriveTier::Observe,
+            input.target,
+            move |guest, entry| async move {
+                options.surface = viewports
+                    .capture_surface_at_capture_time(&guest, &entry)
+                    .await;
+                match guest.driver.screenshot_element(&selector, options).await? {
+                    ElementScreenshot::Taken(shot) => Ok(*shot),
+                    ElementScreenshot::NoImage => {
+                        let detail = "Element clip capture returned no data.";
+                        Err(DriveRefusal::new("screenshot-failed", detail).into())
+                    }
+                    ElementScreenshot::SelectorNotFound => Err(no_match(&selector).into()),
                 }
-                ElementScreenshot::SelectorNotFound => Err(no_match(&selector).into()),
-            }
-        });
+            },
+        );
         match shot.await {
             Ok(shot) => self.hand_over(shot, is_saved, CapturePrefix::Element).await,
             Err(refusal) => Ok(error_tool_result(&refusal)),
@@ -822,7 +860,12 @@ impl BrowserTools {
         text: String,
         mut facts: Map<String, Value>,
     ) -> ToolResult {
-        match self.0.captures.save(prefix, extension, text.into_bytes()).await {
+        match self
+            .0
+            .captures
+            .save(prefix, extension, text.into_bytes())
+            .await
+        {
             Ok(delivered) => {
                 if let Value::Object(file) = json!(CaptureFileFields::from(delivered)) {
                     facts.extend(file);
@@ -836,17 +879,21 @@ impl BrowserTools {
     async fn query_dom(self, call: ToolCall) -> Answer {
         let input: QueryDom = call.parse()?;
         let (selector, has_box) = (input.selector.clone(), input.include_box == Some(true));
-        let found = self.drive(DriveTier::Observe, input.target, move |guest, _| async move {
-            let html = guest.driver.outer_html(&selector).await?;
-            let html = html.ok_or_else(|| no_match(&selector))?;
-            let bounds = if has_box {
-                let model = guest.driver.bounding_box(&selector).await?;
-                Some(content_rectangle(model.as_ref()))
-            } else {
-                None
-            };
-            Ok((html, bounds))
-        });
+        let found = self.drive(
+            DriveTier::Observe,
+            input.target,
+            move |guest, _| async move {
+                let html = guest.driver.outer_html(&selector).await?;
+                let html = html.ok_or_else(|| no_match(&selector))?;
+                let bounds = if has_box {
+                    let model = guest.driver.bounding_box(&selector).await?;
+                    Some(content_rectangle(model.as_ref()))
+                } else {
+                    None
+                };
+                Ok((html, bounds))
+            },
+        );
         let (html, bounds) = match found.await {
             Ok(found) => found,
             Err(refusal) => return Ok(error_tool_result(&refusal)),
@@ -876,19 +923,28 @@ impl BrowserTools {
             html_max_chars: 1024,
         };
         let selector = input.selector;
-        let found = self.drive(DriveTier::Observe, input.target, move |guest, _| async move {
-            let found = guest.driver.query_all(&selector, &fields).await;
-            let found = found.map_err(|error| DriveRefusal::new("evaluate-failed", error.to_string()))?;
-            if found.is_null() {
-                return Err(DriveRefusal::new("query-failed", "query-all returned no result.").into());
-            }
-            Ok(found)
-        });
+        let found = self.drive(
+            DriveTier::Observe,
+            input.target,
+            move |guest, _| async move {
+                let found = guest.driver.query_all(&selector, &fields).await;
+                let found = found
+                    .map_err(|error| DriveRefusal::new("evaluate-failed", error.to_string()))?;
+                if found.is_null() {
+                    return Err(
+                        DriveRefusal::new("query-failed", "query-all returned no result.").into(),
+                    );
+                }
+                Ok(found)
+            },
+        );
         Ok(answer(found.await))
     }
 
     async fn bounding_box(self, call: ToolCall) -> Answer {
-        let OneElement { target, selector, .. } = call.parse()?;
+        let OneElement {
+            target, selector, ..
+        } = call.parse()?;
         let measured = self.drive(DriveTier::Observe, target, |guest, _| async move {
             let model = guest.driver.bounding_box(&selector).await?;
             let model = model.ok_or_else(|| no_match(&selector))?;
@@ -905,17 +961,24 @@ impl BrowserTools {
         let input: Console = call.parse()?;
         let since = input.since.filter(|since| !since.is_empty());
         let level = input.level.filter(|level| level != "all");
-        let entries = self.drive(DriveTier::Observe, input.target, move |guest, _| async move {
-            let mut entries = guest.driver.console_entries();
-            entries.retain(|entry| {
-                // The original compares the texts, so a time that is no ISO text hides or shows them all.
-                let is_late_enough = since
-                    .as_ref()
-                    .is_none_or(|since| compare_units(&to_iso_string(entry.ts), since).is_ge());
-                is_late_enough && level.as_ref().is_none_or(|level| json!(entry.level) == **level)
-            });
-            Ok(newest(entries, input.limit, 100))
-        });
+        let entries = self.drive(
+            DriveTier::Observe,
+            input.target,
+            move |guest, _| async move {
+                let mut entries = guest.driver.console_entries();
+                entries.retain(|entry| {
+                    // The original compares the texts, so a time that is no ISO text hides or shows them all.
+                    let is_late_enough = since
+                        .as_ref()
+                        .is_none_or(|since| compare_units(&to_iso_string(entry.ts), since).is_ge());
+                    is_late_enough
+                        && level
+                            .as_ref()
+                            .is_none_or(|level| json!(entry.level) == **level)
+                });
+                Ok(newest(entries, input.limit, 100))
+            },
+        );
         Ok(answer(entries.await))
     }
 
@@ -932,7 +995,9 @@ impl BrowserTools {
         let (started, clock) = (Arc::clone(&has_started), Arc::clone(&self.0.clock));
         let body = move |guest: Arc<Guest>, _| async move {
             started.store(true, Ordering::SeqCst);
-            let read = guest.driver.outer_html(selector.as_deref().unwrap_or("body"));
+            let read = guest
+                .driver
+                .outer_html(selector.as_deref().unwrap_or("body"));
             // A deadline already past still gives an answer in hand its chance.
             let deadline = deadline.max(Instant::now() + Duration::from_millis(1));
             let html = match timeout_at(deadline, read).await {
@@ -943,9 +1008,17 @@ impl BrowserTools {
             let now = Timestamp::from_millisecond(clock.now_ms()).unwrap_or_default();
             Ok(is_there.then(|| to_iso_string(now)))
         };
-        let polled = self.drive_with(DriveTier::Observe, target, self.config(), Some(lock_wait), body);
+        let polled = self.drive_with(
+            DriveTier::Observe,
+            target,
+            self.config(),
+            Some(lock_wait),
+            body,
+        );
         match polled.await {
-            Err(refusal) if refusal.kind == "pane-busy" && has_started.load(Ordering::SeqCst) => Ok(None),
+            Err(refusal) if refusal.kind == "pane-busy" && has_started.load(Ordering::SeqCst) => {
+                Ok(None)
+            }
             polled => polled,
         }
     }
@@ -959,13 +1032,19 @@ impl BrowserTools {
             )));
         }
         let text = input.dom_text.filter(|text| !text.is_empty());
-        let longest = input.timeout_ms.map_or(WAIT_DEFAULT_TIMEOUT_MS, Number::get);
-        let interval = input.interval_ms.map_or(WAIT_DEFAULT_INTERVAL_MS, Number::get);
+        let longest = input
+            .timeout_ms
+            .map_or(WAIT_DEFAULT_TIMEOUT_MS, Number::get);
+        let interval = input
+            .interval_ms
+            .map_or(WAIT_DEFAULT_INTERVAL_MS, Number::get);
         let interval = Duration::from_millis(interval as u64);
         let deadline = Instant::now() + Duration::from_millis(longest as u64);
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
-            let lock_wait = left.max(Duration::from_millis(1)).min(GUEST_DRIVE_WAIT_TIMEOUT);
+            let lock_wait = left
+                .max(Duration::from_millis(1))
+                .min(GUEST_DRIVE_WAIT_TIMEOUT);
             let polled = self.poll(
                 input.target.clone(),
                 input.selector.clone(),
@@ -1047,25 +1126,33 @@ impl BrowserTools {
         } else {
             "Ctrl+a"
         };
-        let typed = self.drive(DriveTier::Interact, input.target, move |guest, _| async move {
-            if let Some(selector) = input.selector {
-                if !guest.driver.click(&selector, which, ClickButton::Left).await? {
-                    return Err(no_match(&selector).into());
+        let typed = self.drive(
+            DriveTier::Interact,
+            input.target,
+            move |guest, _| async move {
+                if let Some(selector) = input.selector {
+                    if !guest
+                        .driver
+                        .click(&selector, which, ClickButton::Left)
+                        .await?
+                    {
+                        return Err(no_match(&selector).into());
+                    }
+                    if input.clear_first == Some(true) {
+                        guest.driver.press_chord(select_all).await?;
+                        let backspace = KeyPress {
+                            key: "Backspace".into(),
+                            code: Some("Backspace".into()),
+                            windows_virtual_key_code: Some(8),
+                            ..KeyPress::default()
+                        };
+                        guest.driver.press_key(backspace).await?;
+                    }
                 }
-                if input.clear_first == Some(true) {
-                    guest.driver.press_chord(select_all).await?;
-                    let backspace = KeyPress {
-                        key: "Backspace".into(),
-                        code: Some("Backspace".into()),
-                        windows_virtual_key_code: Some(8),
-                        ..KeyPress::default()
-                    };
-                    guest.driver.press_key(backspace).await?;
-                }
-            }
-            guest.driver.type_text(&input.text).await?;
-            Ok(done())
-        });
+                guest.driver.type_text(&input.text).await?;
+                Ok(done())
+            },
+        );
         Ok(answer(typed.await))
     }
 
@@ -1076,16 +1163,23 @@ impl BrowserTools {
             let detail = format!("Could not parse key combo: {}.", input.keys);
             return Ok(error_tool_result(&DriveRefusal::new("unknown-key", detail)));
         }
-        let pressed = self.drive(DriveTier::Interact, input.target, move |guest, _| async move {
-            if let Some(selector) = input.selector
-                && !guest.driver.click(&selector, which, ClickButton::Left).await?
-            {
-                return Err(no_match(&selector).into());
-            }
-            // Never `false`: the chord was read above.
-            guest.driver.press_chord(&input.keys).await?;
-            Ok(done())
-        });
+        let pressed = self.drive(
+            DriveTier::Interact,
+            input.target,
+            move |guest, _| async move {
+                if let Some(selector) = input.selector
+                    && !guest
+                        .driver
+                        .click(&selector, which, ClickButton::Left)
+                        .await?
+                {
+                    return Err(no_match(&selector).into());
+                }
+                // Never `false`: the chord was read above.
+                guest.driver.press_chord(&input.keys).await?;
+                Ok(done())
+            },
+        );
         Ok(answer(pressed.await))
     }
 
@@ -1093,27 +1187,35 @@ impl BrowserTools {
         let input: Drag = call.parse()?;
         let which = which(input.strict);
         let steps = input.steps.map(|steps| steps.get() as u32);
-        let dragged = self.drive(DriveTier::Interact, input.target, move |guest, _| async move {
-            let (from, to) = (&input.from_selector, &input.to_selector);
-            if guest.driver.drag(from, to, steps, which).await? {
-                return Ok(done());
-            }
-            let detail = "Drag source or target selector did not match.";
-            Err(DriveRefusal::new("selector-not-found", detail).into())
-        });
+        let dragged = self.drive(
+            DriveTier::Interact,
+            input.target,
+            move |guest, _| async move {
+                let (from, to) = (&input.from_selector, &input.to_selector);
+                if guest.driver.drag(from, to, steps, which).await? {
+                    return Ok(done());
+                }
+                let detail = "Drag source or target selector did not match.";
+                Err(DriveRefusal::new("selector-not-found", detail).into())
+            },
+        );
         Ok(answer(dragged.await))
     }
 
     async fn hover(self, call: ToolCall) -> Answer {
         let input: OneElement = call.parse()?;
-        let hovered = self.drive(DriveTier::Interact, input.target, move |guest, _| async move {
-            let hovering = guest.driver.hover(&input.selector, which(input.strict));
-            if hovering.await? {
-                Ok(done())
-            } else {
-                Err(no_match(&input.selector).into())
-            }
-        });
+        let hovered = self.drive(
+            DriveTier::Interact,
+            input.target,
+            move |guest, _| async move {
+                let hovering = guest.driver.hover(&input.selector, which(input.strict));
+                if hovering.await? {
+                    Ok(done())
+                } else {
+                    Err(no_match(&input.selector).into())
+                }
+            },
+        );
         Ok(answer(hovered.await))
     }
 
@@ -1194,12 +1296,16 @@ impl BrowserTools {
         };
         let files: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
         let (selector, which) = (input.selector, which(input.strict));
-        let dropped = self.drive(DriveTier::Interact, input.target, move |guest, _| async move {
-            if !guest.driver.drop_files(&selector, &files, which).await? {
-                return Err(no_match(&selector).into());
-            }
-            Ok(json!({ "ok": true, "dropped": files.len() }))
-        });
+        let dropped = self.drive(
+            DriveTier::Interact,
+            input.target,
+            move |guest, _| async move {
+                if !guest.driver.drop_files(&selector, &files, which).await? {
+                    return Err(no_match(&selector).into());
+                }
+                Ok(json!({ "ok": true, "dropped": files.len() }))
+            },
+        );
         Ok(answer(dropped.await))
     }
 
@@ -1230,28 +1336,33 @@ impl BrowserTools {
 
     async fn network(self, call: ToolCall) -> Answer {
         let input: Network = call.parse()?;
-        let requests = self.drive(DriveTier::Observe, input.target, move |guest, _| async move {
-            let mut entries = guest.driver.network_entries();
-            if let Some(part) = &input.url_contains {
-                entries.retain(|entry| entry.url.contains(part));
-            }
-            if input.failed_only == Some(true) {
-                entries.retain(|entry| {
-                    entry.error_text.is_some() || entry.status.is_some_and(|status| status >= 400.0)
+        let requests = self.drive(
+            DriveTier::Observe,
+            input.target,
+            move |guest, _| async move {
+                let mut entries = guest.driver.network_entries();
+                if let Some(part) = &input.url_contains {
+                    entries.retain(|entry| entry.url.contains(part));
+                }
+                if input.failed_only == Some(true) {
+                    entries.retain(|entry| {
+                        entry.error_text.is_some()
+                            || entry.status.is_some_and(|status| status >= 400.0)
+                    });
+                }
+                let total = entries.len();
+                let requests = newest(entries, input.limit, 50);
+                let mut listed = json!({
+                    "requests": requests,
+                    "returned": requests.len(),
+                    "total": total,
                 });
-            }
-            let total = entries.len();
-            let requests = newest(entries, input.limit, 50);
-            let mut listed = json!({
-                "requests": requests,
-                "returned": requests.len(),
-                "total": total,
-            });
-            if let Some(throttle) = describe_throttle(&guest) {
-                listed["throttle"] = json!(throttle);
-            }
-            Ok(listed)
-        });
+                if let Some(throttle) = describe_throttle(&guest) {
+                    listed["throttle"] = json!(throttle);
+                }
+                Ok(listed)
+            },
+        );
         Ok(local_answer(requests.await))
     }
 
@@ -1273,15 +1384,27 @@ impl BrowserTools {
         let request: ViewportRequest = call.parse()?;
         let Reset { target, reset } = call.parse()?;
         if let Some(detail) = invalid_viewport_input(request.width, request.height) {
-            return Ok(error_tool_result(&DriveRefusal::new("invalid-viewport", detail)));
+            return Ok(error_tool_result(&DriveRefusal::new(
+                "invalid-viewport",
+                detail,
+            )));
         }
-        let (viewports, owner) = (Arc::clone(&self.0.viewports), self.0.caller_session_id.clone());
-        let laid_out = self.drive(DriveTier::Interact, target, move |guest, entry| async move {
-            if reset == Some(true) {
-                return Ok(viewports.clear(&guest, &entry).await?);
-            }
-            Ok(viewports.apply(&guest, &entry, request, owner.as_deref()).await?)
-        });
+        let (viewports, owner) = (
+            Arc::clone(&self.0.viewports),
+            self.0.caller_session_id.clone(),
+        );
+        let laid_out = self.drive(
+            DriveTier::Interact,
+            target,
+            move |guest, entry| async move {
+                if reset == Some(true) {
+                    return Ok(viewports.clear(&guest, &entry).await?);
+                }
+                Ok(viewports
+                    .apply(&guest, &entry, request, owner.as_deref())
+                    .await?)
+            },
+        );
         Ok(answer(laid_out.await))
     }
 
@@ -1289,9 +1412,15 @@ impl BrowserTools {
         let request: ThrottleRequest = call.parse()?;
         let Reset { target, reset } = call.parse()?;
         if let Some(detail) = invalid_throttle_input(&request) {
-            return Ok(error_tool_result(&DriveRefusal::new("invalid-throttle", detail)));
+            return Ok(error_tool_result(&DriveRefusal::new(
+                "invalid-throttle",
+                detail,
+            )));
         }
-        let (throttles, owner) = (Arc::clone(&self.0.throttles), self.0.caller_session_id.clone());
+        let (throttles, owner) = (
+            Arc::clone(&self.0.throttles),
+            self.0.caller_session_id.clone(),
+        );
         let slowed = self.drive(DriveTier::Interact, target, move |guest, _| async move {
             if reset == Some(true) {
                 return Ok(throttles.clear(&guest).await?);
@@ -1332,7 +1461,13 @@ impl BrowserTools {
         }
         let (text, extension) = evaluated_value_text(&value);
         Ok(self
-            .save("The value", CapturePrefix::Eval, extension, text, Map::new())
+            .save(
+                "The value",
+                CapturePrefix::Eval,
+                extension,
+                text,
+                Map::new(),
+            )
             .await)
     }
 }

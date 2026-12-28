@@ -91,8 +91,7 @@ fn off_and_system_are_not_heard() {
 #[test]
 fn a_file_is_picked() {
     let page = picks_a_file(json!({ "ok": { "status": "picked", "fileName": "doorbell.wav" } }));
-    let picked =
-        json!({ "sounds": { "onAgentIdle": "custom" }, "customSounds": { "onAgentIdle": "doorbell.wav" } });
+    let picked = json!({ "sounds": { "onAgentIdle": "custom" }, "customSounds": { "onAgentIdle": "doorbell.wav" } });
     assert_eq!(
         page.asked(),
         [
@@ -117,7 +116,8 @@ fn a_cancelled_pick_changes_nothing() {
 
 #[test]
 fn a_refused_file_says_why_until_the_next_pick() {
-    let mut page = picks_a_file(json!({ "ok": { "status": "refused", "reason": "Larger than 2 MB" } }));
+    let mut page =
+        picks_a_file(json!({ "ok": { "status": "refused", "reason": "Larger than 2 MB" } }));
     assert_eq!(page.get(REFUSAL).text, "Larger than 2 MB");
     assert_eq!(sound(&page), "Rise");
     page.click(MENU);
@@ -165,7 +165,10 @@ fn a_file_picked_after_the_tab_closed_that_is_not_saved_says_so() {
         let picked = json!({ "status": "picked", "fileName": "doorbell.wav" });
         page.inside(|tabs| tabs.main.release("notifications.pickSound", picked));
         assert_eq!(page.toasts(), [json!(["error", "Setting not saved", body])]);
-        assert_eq!(page.tabs().app.toasts.get().toasts[0].duration_ms.get(), 12_000.0);
+        assert_eq!(
+            page.tabs().app.toasts.get().toasts[0].duration_ms.get(),
+            12_000.0
+        );
     }
 }
 
@@ -239,7 +242,8 @@ fn pick(page: &mut TabPage, field: &str, option: &str) {
 
 #[test]
 fn the_permission_follows_the_agent() {
-    let mut page = artifacts(json!({ "designAgent": { "agent": "claude", "permissionMode": "plan" } }));
+    let mut page =
+        artifacts(json!({ "designAgent": { "agent": "claude", "permissionMode": "plan" } }));
     let permission = format!("{DESIGNER}-permission");
     assert_eq!(value(&page, &permission), "Plan (Read-Only)");
     let effort = page.get(&format!("{DESIGNER}-effort"));
@@ -300,7 +304,9 @@ fn guide() -> TabPage {
 /// The texts of the changes the settings hold.
 fn stored(page: &TabPage) -> Vec<Value> {
     let global = serde_json::to_value(&*page.tabs().main.global.borrow()).expect("the settings");
-    let changes = global["artifacts"]["designGuideChanges"].as_array().cloned();
+    let changes = global["artifacts"]["designGuideChanges"]
+        .as_array()
+        .cloned();
     let changes = changes.unwrap_or_default().into_iter();
     changes.map(|change| change["text"].clone()).collect()
 }
@@ -314,14 +320,22 @@ fn count(page: &TabPage) -> usize {
 #[test]
 fn undo_waits_for_save_and_takes_back_its_own_change() {
     let mut page = guide();
-    assert!(page.get("design-guide-summary").text.starts_with("2 changes"));
+    assert!(
+        page.get("design-guide-summary")
+            .text
+            .starts_with("2 changes")
+    );
     page.click("design-guide-expand");
     assert_eq!(count(&page), 2);
     page.click("design-guide-undo");
     assert_eq!((count(&page), stored(&page).len()), (1, 2));
     page.click("design-guide-dialog-save");
     assert_eq!(stored(&page), [LEARNED]);
-    assert!(page.get("design-guide-summary").text.starts_with("1 change"));
+    assert!(
+        page.get("design-guide-summary")
+            .text
+            .starts_with("1 change")
+    );
 }
 
 #[test]
@@ -342,7 +356,10 @@ fn an_edit_of_the_text_is_one_more_change() {
     page.click("design-guide-view-changes");
     assert_eq!((count(&page), stored(&page).len()), (3, 2));
     page.click("design-guide-dialog-save");
-    assert_eq!(stored(&page), [REWORDED, LEARNED, "Never draw a phone frame."]);
+    assert_eq!(
+        stored(&page),
+        [REWORDED, LEARNED, "Never draw a phone frame."]
+    );
 }
 
 #[test]
@@ -350,7 +367,8 @@ fn a_reset_asks_first() {
     let mut page = guide();
     page.click("design-guide-reset");
     let question = page.elements().into_iter();
-    let mut asks = question.filter(|element| element.text.contains("This removes your 2 changes to it."));
+    let mut asks =
+        question.filter(|element| element.text.contains("This removes your 2 changes to it."));
     assert!(asks.next().is_some());
     assert_eq!(stored(&page).len(), 2);
     page.click("design-guide-reset-confirm-confirm");

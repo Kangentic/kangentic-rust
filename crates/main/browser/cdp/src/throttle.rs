@@ -162,7 +162,10 @@ impl PageDriver {
             };
             let accepted = {
                 let state = session.lock();
-                #[expect(clippy::float_cmp, reason = "the same rate asked for again, not a near one")]
+                #[expect(
+                    clippy::float_cmp,
+                    reason = "the same rate asked for again, not a near one"
+                )]
                 if rate == state.cpu_throttling_rate {
                     return true;
                 }
@@ -236,7 +239,12 @@ impl PageDriver {
     }
 
     /// Sends one command to every frame. The page's own is sent first, by the caller.
-    fn send_to_frames(&self, state: &SessionState, method: &str, params: Option<&Value>) -> FrameAnswers {
+    fn send_to_frames(
+        &self,
+        state: &SessionState,
+        method: &str,
+        params: Option<&Value>,
+    ) -> FrameAnswers {
         FrameAnswers {
             deadline: Instant::now() + FRAME_COMMAND_WAIT,
             replies: state
@@ -281,7 +289,12 @@ impl PageDriver {
             std::mem::take(&mut state.frame_sessions)
                 .into_iter()
                 .filter(|(_, parent)| parent.is_empty())
-                .map(|(frame, _)| self.send("Target.detachFromTarget", Some(json!({ "sessionId": frame }))))
+                .map(|(frame, _)| {
+                    self.send(
+                        "Target.detachFromTarget",
+                        Some(json!({ "sessionId": frame })),
+                    )
+                })
                 .collect()
         };
         for release in releases {

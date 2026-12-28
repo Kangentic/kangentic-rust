@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 pub type StoredMode = OrUnknown<PermissionMode>;
 
 /// `resolveEffectivePermissionMode` of the transitions: the mode of a task, its column and the app make one.
-pub type ResolveEffectiveMode = fn(Option<&StoredMode>, Option<&StoredMode>, &StoredMode) -> StoredMode;
+pub type ResolveEffectiveMode =
+    fn(Option<&StoredMode>, Option<&StoredMode>, &StoredMode) -> StoredMode;
 
 /// What the plan hook of a session answers when its agent shows a plan.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

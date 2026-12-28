@@ -76,7 +76,10 @@ fn sum(values: impl Iterator<Item = Number>) -> f64 {
 }
 
 /// `get_task_stats`
-pub(crate) async fn get_task_stats(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn get_task_stats(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     match params.filled("taskId") {
         Some(task_id) => stats_of_task(task_id, context).await,
         None => stats_of_tasks(params, context).await,
@@ -106,7 +109,9 @@ async fn stats_of_task(task_id: &str, context: &CommandContext) -> Result<Comman
         task_id: task.id.clone(),
     };
     // Without the worker the rest is still true.
-    let subagents = ask(&*context.app.retrieval, &subagents).await.unwrap_or_default();
+    let subagents = ask(&*context.app.retrieval, &subagents)
+        .await
+        .unwrap_or_default();
     let agents = task_agents_for(context, &task.id).await;
     let split = cost_split(&agents).map_or_else(String::new, |split| format!(" ({split})"));
     let (input, output) = (
@@ -121,7 +126,10 @@ async fn stats_of_task(task_id: &str, context: &CommandContext) -> Result<Comman
             grouped(output),
             grouped(input + output)
         ),
-        format!("  Cost: ${}{split}", to_fixed(summary.total_cost_usd.get(), 4)),
+        format!(
+            "  Cost: ${}{split}",
+            to_fixed(summary.total_cost_usd.get(), 4)
+        ),
         format!(
             "  Agent runtime: {}s",
             rounded(summary.duration_ms.get() / 1000.0)
@@ -139,7 +147,10 @@ async fn stats_of_task(task_id: &str, context: &CommandContext) -> Result<Comman
         Value::Object(members) => members,
         _ => Map::new(),
     };
-    data.insert("bySubagentType".to_owned(), json!(subagents.by_subagent_type));
+    data.insert(
+        "bySubagentType".to_owned(),
+        json!(subagents.by_subagent_type),
+    );
     data.insert("fanOuts".to_owned(), json!(subagents.fan_outs));
     data.insert("agents".to_owned(), json!(agents));
     Ok(CommandResponse::told(lines.join("\n"), Value::Object(data)))
@@ -155,7 +166,9 @@ fn subagent_lines(usage: &TaskSubagentUsage) -> Vec<String> {
         return Vec::new();
     }
     let subagents = Number::new(sum(by_subagent_type.iter().map(|row| row.subagent_count)));
-    let nested = Number::new(sum(by_subagent_type.iter().map(|row| row.nested_subagent_count)));
+    let nested = Number::new(sum(by_subagent_type
+        .iter()
+        .map(|row| row.nested_subagent_count)));
     let nested_note = if nested > 0.0 {
         format!(", {nested} nested")
     } else {
@@ -294,7 +307,8 @@ async fn stats_of_tasks(params: Params<'_>, context: &CommandContext) -> Result<
     }
     let matches = |task: &Task| {
         query.as_ref().is_none_or(|query| {
-            task.title.to_lowercase().contains(query) || task.description.to_lowercase().contains(query)
+            task.title.to_lowercase().contains(query)
+                || task.description.to_lowercase().contains(query)
         })
     };
     let mut stats: Vec<TaskStat> = tasks
@@ -396,7 +410,11 @@ fn label_lines(
 
 /// `describeAgentSlots`
 fn describe_agent_slots(slots: AgentSlotsReading) -> String {
-    let AgentSlotsReading { running, queued, cap } = slots;
+    let AgentSlotsReading {
+        running,
+        queued,
+        cap,
+    } = slots;
     let scope = "Agent slots (this computer, all projects)";
     match cap {
         None => format!("{scope}: {running} running, {queued} queued, no limit."),
@@ -418,17 +436,22 @@ pub(crate) async fn board_summary(context: &CommandContext) -> Result<CommandRes
     let database = context.database()?;
     let backlog = context.backlog(&database).list()?;
     let on_board = context.tasks(&database);
-    let mut label_lists: Vec<Vec<String>> = archived.iter().map(|task| task.labels.clone()).collect();
+    let mut label_lists: Vec<Vec<String>> =
+        archived.iter().map(|task| task.labels.clone()).collect();
     label_lists.extend(backlog.iter().map(|item| item.labels.clone()));
     let (mut active_tasks, mut active_sessions) = (0, 0);
     let mut column_lines = Vec::new();
     let mut column_data = Vec::new();
     for column in &columns {
         let tasks = on_board.list(Some(&column.id))?;
-        let sessions = tasks.iter().filter(|task| task.session_id.is_some()).count();
+        let sessions = tasks
+            .iter()
+            .filter(|task| task.session_id.is_some())
+            .count();
         active_tasks += tasks.len();
         active_sessions += sessions;
-        let mut data = json!({ "name": column.name, "role": column.role, "taskCount": tasks.len() });
+        let mut data =
+            json!({ "name": column.name, "role": column.role, "taskCount": tasks.len() });
         column_lines.push(if is_done(column) {
             data["completedCount"] = json!(archived.len());
             format!("  {}: {} completed", column.name, archived.len())
@@ -454,7 +477,11 @@ pub(crate) async fn board_summary(context: &CommandContext) -> Result<CommandRes
     let scale = priority_scale_of(context);
     let slots = context.app.agent_slots.read();
 
-    let mut lines = vec!["Board Summary:".to_owned(), String::new(), "Columns:".to_owned()];
+    let mut lines = vec![
+        "Board Summary:".to_owned(),
+        String::new(),
+        "Columns:".to_owned(),
+    ];
     lines.extend(column_lines);
     lines.push(String::new());
     lines.extend(label_lines(&labels, tally.labelled_items, &colors));

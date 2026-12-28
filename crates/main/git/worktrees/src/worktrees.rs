@@ -50,7 +50,11 @@ pub(crate) fn parse_json_object(text: &str) -> Option<Map<String, Value>> {
 /// `src/main/fs/directory-move.ts`
 pub trait DirectoryMoves: Send + Sync {
     /// `renameWithRetry(sourcePath, destinationPath)`
-    fn rename_with_retry<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<(), DiskError>>;
+    fn rename_with_retry<'a>(
+        &'a self,
+        from: &'a str,
+        to: &'a str,
+    ) -> BoxFuture<'a, Result<(), DiskError>>;
 
     /// `TRANSIENT_HANDLE_CODES.has(code)`
     fn is_transient(&self, code: &str) -> bool;
@@ -194,7 +198,8 @@ impl Worktrees {
     /// `fs.existsSync(path)`
     pub(crate) async fn exists(&self, path: &str) -> bool {
         let path = path.to_owned();
-        self.on_disk(move |disk| disk.stat_path(&path).is_ok()).await
+        self.on_disk(move |disk| disk.stat_path(&path).is_ok())
+            .await
     }
 
     /// `gitAt(directory).raw(args)`

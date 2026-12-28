@@ -109,7 +109,10 @@ impl RetrievalWorkerProcess for RealProcess {
     }
 }
 
-async fn write_messages(mut input: ChildStdin, mut messages: mpsc::UnboundedReceiver<ToWorkerMessage>) {
+async fn write_messages(
+    mut input: ChildStdin,
+    mut messages: mpsc::UnboundedReceiver<ToWorkerMessage>,
+) {
     while let Some(message) = messages.recv().await {
         let Ok(mut line) = serde_json::to_vec(&message) else {
             continue;

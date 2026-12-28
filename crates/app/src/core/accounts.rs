@@ -28,8 +28,8 @@ use kangentic_config::config::atomic_write_json;
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_ipc_handlers::accounts::{
-    AccountMessages, AccountOutside, AccountParts, AccountSessions, AgentMove, AgentRestarts, KeyFilePicker,
-    SavedAccounts, ThisComputer,
+    AccountMessages, AccountOutside, AccountParts, AccountSessions, AgentMove, AgentRestarts,
+    KeyFilePicker, SavedAccounts, ThisComputer,
 };
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
 use kangentic_ipc_helpers::app::{Failure, SessionPathContext, Sessions};
@@ -109,7 +109,11 @@ impl AccountSide {
             environment: Arc::clone(&environment),
             scheduling_gap: Arc::new(HostSchedulingGap::default()),
             clock: Arc::new(SystemClock),
-            reports: Arc::new(AccountReports::new(Arc::new(Log), Arc::new(NoUsage), platform)),
+            reports: Arc::new(AccountReports::new(
+                Arc::new(Log),
+                Arc::new(NoUsage),
+                platform,
+            )),
             boot_settled: {
                 let boot = desk.boot.anywhere();
                 Arc::new(move || Box::pin(boot.clone().wait()))
@@ -187,7 +191,9 @@ fn in_the_host(off_main: &Arc<OffMain>) -> OffMainPtySpawner {
 fn run_state() -> RunState {
     let uptime = RunUptime::new(
         Arc::new(analytics::SystemFiles),
-        Box::new(|path, value| atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)),
+        Box::new(|path, value| {
+            atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)
+        }),
         Box::new(|| QuitBy::User),
     );
     RunState::new(Arc::default(), Arc::new(uptime), Box::new(NoReadings))

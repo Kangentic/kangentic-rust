@@ -154,7 +154,9 @@ impl Sticky {
             part += 1;
             before = node.previous_sibling();
         }
-        let length = piece.text_content().map_or(0, |text| text.encode_utf16().count());
+        let length = piece
+            .text_content()
+            .map_or(0, |text| text.encode_utf16().count());
         self.rows[index]
             .places
             .offset_of(Place { part, character: 0 }, length)
@@ -215,7 +217,10 @@ impl SideView {
             lines.len()
         } else if is_same_text {
             // With no new line among them all are drawn again.
-            lines.iter().position(|line| !old.contains(line)).unwrap_or(0)
+            lines
+                .iter()
+                .position(|line| !old.contains(line))
+                .unwrap_or(0)
         } else {
             0
         };
@@ -256,7 +261,11 @@ impl SideView {
         }
         let height = top + sticky.shown.shift;
         sticky.root.show(height != 0);
-        for node in [&mut sticky.numbers, &mut sticky.scrollable, &mut sticky.root] {
+        for node in [
+            &mut sticky.numbers,
+            &mut sticky.scrollable,
+            &mut sticky.root,
+        ] {
             node.pixels("height", height);
         }
         sticky.numbers.pixels("width", sizes.margin);
@@ -278,30 +287,44 @@ impl State {
     pub(super) fn listen_to_sticky(&mut self) -> Result<(), Error> {
         for side in BOTH {
             let root = self.side(side).sticky.root.element.clone();
-            self.listen(&root, "mousedown", Order::Usual, move |state, _: &MouseEvent| {
-                state.side(side).sticky.is_pressed = true;
-                Ok(())
-            })?;
-            self.listen(&root, "click", Order::Usual, move |state, event: &MouseEvent| {
-                state.click_sticky(side, event)
-            })?;
+            self.listen(
+                &root,
+                "mousedown",
+                Order::Usual,
+                move |state, _: &MouseEvent| {
+                    state.side(side).sticky.is_pressed = true;
+                    Ok(())
+                },
+            )?;
+            self.listen(
+                &root,
+                "click",
+                Order::Usual,
+                move |state, event: &MouseEvent| state.click_sticky(side, event),
+            )?;
             self.listen(
                 &root,
                 "mousemove",
                 Order::Usual,
                 move |state, event: &MouseEvent| {
                     let sticky = &mut state.side(side).sticky;
-                    let target: Option<Element> = event.target().and_then(|target| target.dyn_into().ok());
+                    let target: Option<Element> =
+                        event.target().and_then(|target| target.dyn_into().ok());
                     sticky.over = target.and_then(|target| sticky.index_of(&target));
                     let is_new = event.shift_key() && sticky.show_end();
                     state.wants_frame |= is_new;
                     Ok(())
                 },
             )?;
-            self.listen(&root, "mouseleave", Order::Usual, move |state, _: &MouseEvent| {
-                state.side(side).sticky.over = None;
-                Ok(())
-            })?;
+            self.listen(
+                &root,
+                "mouseleave",
+                Order::Usual,
+                move |state, _: &MouseEvent| {
+                    state.side(side).sticky.over = None;
+                    Ok(())
+                },
+            )?;
             // Monaco opens a menu here, and then its text takes the focus back, which closes the menu in the same event.
             self.listen(
                 &root,
@@ -309,9 +332,12 @@ impl State {
                 Order::Usual,
                 move |state, _: &MouseEvent| state.focus(side),
             )?;
-            self.listen(&root, "focusin", Order::Usual, move |state, _: &FocusEvent| {
-                state.focus_sticky(side)
-            })?;
+            self.listen(
+                &root,
+                "focusin",
+                Order::Usual,
+                move |state, _: &FocusEvent| state.focus_sticky(side),
+            )?;
             self.listen(
                 &root,
                 "focusout",
@@ -336,13 +362,18 @@ impl State {
             )?;
         }
         let page = window()?;
-        self.listen(&page, "keydown", Order::Usual, |state, event: &KeyboardEvent| {
-            for side in BOTH {
-                let is_new = event.shift_key() && state.side(side).sticky.show_end();
-                state.wants_frame |= is_new;
-            }
-            Ok(())
-        })?;
+        self.listen(
+            &page,
+            "keydown",
+            Order::Usual,
+            |state, event: &KeyboardEvent| {
+                for side in BOTH {
+                    let is_new = event.shift_key() && state.side(side).sticky.show_end();
+                    state.wants_frame |= is_new;
+                }
+                Ok(())
+            },
+        )?;
         self.listen(&page, "keyup", Order::Usual, |state, _: &KeyboardEvent| {
             for side in BOTH {
                 let had_end = state.side(side).sticky.shows_end.take().is_some();
@@ -419,7 +450,12 @@ impl State {
         let pane = &view.pane;
         let place = pane.text().valid(place);
         let shown = pane.rows().to_rows(pane.text(), place, BreakSide::Either);
-        view.reveal(Range::new(shown, shown), how, Room::Usual, how == Reveal::Near);
+        view.reveal(
+            Range::new(shown, shown),
+            how,
+            Room::Usual,
+            how == Reveal::Near,
+        );
         view.pane.select(Selection::at(place));
         self.wants_frame = true;
         self.focus(side)
@@ -440,7 +476,8 @@ impl State {
 
     fn key_in_sticky(&mut self, side: Side, event: &KeyboardEvent) -> Result<(), Error> {
         let sticky = &mut self.side(side).sticky;
-        let has_other_key = event.ctrl_key() || event.alt_key() || event.meta_key() || event.shift_key();
+        let has_other_key =
+            event.ctrl_key() || event.alt_key() || event.meta_key() || event.shift_key();
         let Some(index) = sticky.focused.filter(|_| !has_other_key) else {
             return Ok(());
         };

@@ -37,8 +37,20 @@ struct AreaInput {
 }
 
 impl From<AreaInput> for Area {
-    fn from(AreaInput { x, y, width, height }: AreaInput) -> Self {
-        Self { x, y, width, height }
+    fn from(
+        AreaInput {
+            x,
+            y,
+            width,
+            height,
+        }: AreaInput,
+    ) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 }
 
@@ -256,7 +268,9 @@ fn project() {
     }
     for case in load(CRATE, "project") {
         let mut camera = Camera::new(45.0, case.argument(0), 0.1, 4000.0);
-        if let Some([full_width, full_height, x, y, width, height]) = case.argument::<Option<[f64; 6]>>(1) {
+        if let Some([full_width, full_height, x, y, width, height]) =
+            case.argument::<Option<[f64; 6]>>(1)
+        {
             camera.set_view_offset(ViewOffset {
                 full_width,
                 full_height,
@@ -310,6 +324,8 @@ fn css_color() {
 #[test]
 fn hsl() {
     for case in load(CRATE, "hsl") {
-        case.assert_returns(&from_hsl(case.argument(0), case.argument(1), case.argument(2)).map(round));
+        case.assert_returns(
+            &from_hsl(case.argument(0), case.argument(1), case.argument(2)).map(round),
+        );
     }
 }

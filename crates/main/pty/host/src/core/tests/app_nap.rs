@@ -3,7 +3,8 @@
 use std::sync::atomic::AtomicUsize;
 
 use kangentic_config::platform::{
-    AppNapActivity, AppNapCalls, AppNapFailureStage, AppNapReporter, AppNapToken, NativeCallError, TAIL,
+    AppNapActivity, AppNapCalls, AppNapFailureStage, AppNapReporter, AppNapToken, NativeCallError,
+    TAIL,
 };
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ActivityState;
@@ -57,7 +58,11 @@ fn nap_rig() -> NapRig {
         })),
         ..Setup::default()
     });
-    NapRig { rig, held, reporter }
+    NapRig {
+        rig,
+        held,
+        reporter,
+    }
 }
 
 fn tail_ms() -> u64 {
@@ -173,7 +178,12 @@ async fn each_failure_is_told_once_by_the_code_of_its_stage() {
             .iter()
             .map(|event| text(&event["code"]))
             .collect();
-        let expected = ["app_nap_begin", "app_nap_end", "app_nap_check", "app_nap_holder"];
+        let expected = [
+            "app_nap_begin",
+            "app_nap_end",
+            "app_nap_check",
+            "app_nap_holder",
+        ];
         assert_eq!(codes, expected);
     })
     .await;
@@ -203,10 +213,15 @@ async fn the_app_can_ask_whether_it_works() {
         // The core inside the app holds nothing.
         let rig = rig();
         rig.spawn(json!({})).await;
-        rig.command(json!({ "type": "setActivity", "sessionId": "session-1", "activity": "thinking" }))
-            .await;
+        rig.command(
+            json!({ "type": "setActivity", "sessionId": "session-1", "activity": "thinking" }),
+        )
+        .await;
         let checked = rig.answer("appNapSelfCheck", json!({})).await;
-        assert_eq!(checked, json!({ "outcome": "unsupported", "errorName": null }));
+        assert_eq!(
+            checked,
+            json!({ "outcome": "unsupported", "errorName": null })
+        );
     })
     .await;
 }

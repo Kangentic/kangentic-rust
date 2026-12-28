@@ -42,7 +42,9 @@ fn tag_name(tag: &str) -> Option<String> {
         return None;
     }
     let end = name
-        .find(|character: char| !(character.is_ascii_alphanumeric() || matches!(character, ':' | '-')))
+        .find(|character: char| {
+            !(character.is_ascii_alphanumeric() || matches!(character, ':' | '-'))
+        })
         .unwrap_or(name.len());
     Some(name[..end].to_ascii_lowercase())
 }
@@ -95,7 +97,8 @@ pub fn markup_lines(html: &str) -> String {
         if next == b'/' || bare.is_some() {
             continue;
         }
-        let raw = tag_name(tag).and_then(|name| RAW_TEXT_ELEMENTS.iter().position(|raw| *raw == name));
+        let raw =
+            tag_name(tag).and_then(|name| RAW_TEXT_ELEMENTS.iter().position(|raw| *raw == name));
         let Some(raw) = raw else { continue };
         let stop = CLOSING_TAGS[raw]
             .find_at(html, index)

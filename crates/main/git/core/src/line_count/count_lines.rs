@@ -35,7 +35,11 @@ pub struct LineCount {
 
 fn count_newlines(bytes: &[u8]) -> u64 {
     let unfinished = bytes.last().is_some_and(|last| *last != b'\n');
-    bytes.iter().map(|byte| u64::from(*byte == b'\n')).sum::<u64>() + u64::from(unfinished)
+    bytes
+        .iter()
+        .map(|byte| u64::from(*byte == b'\n'))
+        .sum::<u64>()
+        + u64::from(unfinished)
 }
 
 /// `countFileLines(absolutePath)`. It reads the disk, so it blocks. Of the original's three calls the disk
@@ -87,7 +91,10 @@ impl FirstOfEachFailure {
             error_name_of(&error),
             error_code_of(&error).unwrap_or_default()
         );
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(key)
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key)
     }
 }
 
@@ -193,7 +200,8 @@ mod tests {
 
     #[tokio::test]
     async fn tells_of_a_file_it_could_not_read_and_counts_the_rest() {
-        let files = ScriptedFiles::holding(6, b"a\nb\nc\n").failing("held.txt", ScriptedFiles::busy());
+        let files =
+            ScriptedFiles::holding(6, b"a\nb\nc\n").failing("held.txt", ScriptedFiles::busy());
         let files: Arc<dyn Files> = Arc::new(files);
         let told = Mutex::new(Vec::new());
         let paths = ["held.txt", "notes.txt"].map(str::to_owned);

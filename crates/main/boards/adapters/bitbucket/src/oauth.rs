@@ -7,7 +7,8 @@ use std::time::Duration;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::outside::{Browser, Clock};
 use kangentic_boards_shared::shared::loopback_sign_in::{
-    LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts, LoopbackProvider, LoopbackSignInOptions,
+    LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts, LoopbackProvider,
+    LoopbackSignInOptions,
 };
 use kangentic_boards_shared::shared::sealed_token::{
     BITBUCKET_SEAL_INFO, SealedCallback, SealedSignInKeys, read_sealed_callback,
@@ -47,7 +48,9 @@ pub(super) fn describe_error(code: String, description: Option<&str>) -> String 
         return description.to_owned();
     }
     match code.as_str() {
-        "access_denied" => t!("Bitbucket sign-in was declined.", context: "Bitbucket connect error"),
+        "access_denied" => {
+            t!("Bitbucket sign-in was declined.", context: "Bitbucket connect error")
+        }
         "server_error" => service_failed(),
         _ => code,
     }

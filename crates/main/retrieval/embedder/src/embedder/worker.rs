@@ -8,7 +8,8 @@ use super::messages::{EmbedInit, EmbedReply, EmbedRequest};
 use super::model::{Device, ModelError, ModelSettings, OnnxModel, SentenceModel};
 
 /// Loads the model of a request on one device.
-pub type OpenModel = Box<dyn FnMut(&EmbedInit, &str) -> Result<Box<dyn SentenceModel>, ModelError> + Send>;
+pub type OpenModel =
+    Box<dyn FnMut(&EmbedInit, &str) -> Result<Box<dyn SentenceModel>, ModelError> + Send>;
 
 /// onnxruntime itself is not there or does not start. It is the same for every device and every try.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -36,7 +37,11 @@ impl EmbedWorker {
     pub fn answer(&mut self, request: EmbedRequest) -> Result<Option<EmbedReply>, LibraryFailure> {
         match request {
             EmbedRequest::Init(init) => self.init(&init).map(Some),
-            EmbedRequest::Embed { id, texts, is_query } => Ok(Some(self.embed(id, texts, is_query))),
+            EmbedRequest::Embed {
+                id,
+                texts,
+                is_query,
+            } => Ok(Some(self.embed(id, texts, is_query))),
             EmbedRequest::Shutdown => Ok(None),
         }
     }

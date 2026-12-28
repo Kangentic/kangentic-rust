@@ -148,7 +148,10 @@ pub fn use_terminal(options: TerminalOptions) -> TerminalHandle {
         screens: Screens::here(),
     });
     let options = callable_from_anywhere(options, &handle.screens);
-    let has_session = options.session_id.as_deref().is_some_and(|id| !id.is_empty());
+    let has_session = options
+        .session_id
+        .as_deref()
+        .is_some_and(|id| !id.is_empty());
     let (pane, shown) = (Rc::clone(&handle.pane), options);
     queue_effect(move || pane.update(shown));
     let (handler, mut shortcut) = handle.pane.reset_shortcut();

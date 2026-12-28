@@ -63,7 +63,9 @@ impl Workflows {
         let mut own_conversation = Vec::new();
         for column in &route {
             let is_isolated = match &current {
-                Some(current) if current.id == column.id => self.app.board_profiles.is_isolated(current),
+                Some(current) if current.id == column.id => {
+                    self.app.board_profiles.is_isolated(current)
+                }
                 _ => self.app.board_profiles.is_isolated(&as_run(column)?),
             };
             if is_isolated {
@@ -117,7 +119,12 @@ impl Workflows {
     }
 
     /// The task at the other end of a link, with the name of its column. `None` when it cannot be read.
-    fn linked_task(&self, project_id: &str, task_id: &str, boards: &Boards) -> Option<(Task, String)> {
+    fn linked_task(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        boards: &Boards,
+    ) -> Option<(Task, String)> {
         let read = || -> Result<Option<(Task, String)>> {
             let Some(database) = self.existing_database(project_id)? else {
                 return Ok(None);
@@ -130,7 +137,9 @@ impl Workflows {
                 Some(columns) => columns,
                 None => {
                     let columns: Rc<[Swimlane]> = self.columns_in(&database).list()?.into();
-                    boards.borrow_mut().insert(project_id.to_owned(), columns.clone());
+                    boards
+                        .borrow_mut()
+                        .insert(project_id.to_owned(), columns.clone());
                     columns
                 }
             };
@@ -138,7 +147,9 @@ impl Workflows {
                 .iter()
                 .find(|column| column.id == task.swimlane_id)
                 .or_else(|| done_column(&columns).filter(|_| is_archived(&task)));
-            let name = column.map_or("another column", |column| &column.name).to_owned();
+            let name = column
+                .map_or("another column", |column| &column.name)
+                .to_owned();
             Ok(Some((task, name)))
         };
         read().unwrap_or_else(|error| {

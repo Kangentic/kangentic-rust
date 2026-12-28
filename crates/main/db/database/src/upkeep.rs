@@ -111,7 +111,11 @@ pub const LINEAGE_DELTA_SET_SQL: &str = "
                AND prior.session_record_id < usage_history.session_record_id))), 0)) END";
 
 /// The rows of a new project database.
-pub(crate) fn seed(connection: &Connection, schema: &Schema, stamps: &dyn Stamps) -> rusqlite::Result<()> {
+pub(crate) fn seed(
+    connection: &Connection,
+    schema: &Schema,
+    stamps: &dyn Stamps,
+) -> rusqlite::Result<()> {
     keep_highest_display_id(connection)?;
     seed_columns_when_none(connection, stamps)?;
     let now = stamps.now();
@@ -260,12 +264,18 @@ fn stringified(config: &Map<String, Value>) -> Option<String> {
 struct JavaScriptNumbers;
 
 impl Formatter for JavaScriptNumbers {
-    #[expect(clippy::cast_precision_loss, reason = "JavaScript loses the same digits")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "JavaScript loses the same digits"
+    )]
     fn write_i64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: i64) -> io::Result<()> {
         self.write_f64(writer, value as f64)
     }
 
-    #[expect(clippy::cast_precision_loss, reason = "JavaScript loses the same digits")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "JavaScript loses the same digits"
+    )]
     fn write_u64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: u64) -> io::Result<()> {
         self.write_f64(writer, value as f64)
     }
@@ -313,9 +323,10 @@ fn keep_highest_display_id(connection: &Connection) -> rusqlite::Result<()> {
 /// Kept as 0.74.0 does it: the rows get no conversation, so two sessions of one conversation each
 /// count its whole running cost.
 fn record_usage_when_none(connection: &Connection, stamps: &dyn Stamps) -> rusqlite::Result<()> {
-    let recorded: bool = connection.query_row("SELECT EXISTS (SELECT 1 FROM usage_history)", [], |row| {
-        row.get(0)
-    })?;
+    let recorded: bool =
+        connection.query_row("SELECT EXISTS (SELECT 1 FROM usage_history)", [], |row| {
+            row.get(0)
+        })?;
     if recorded {
         return Ok(());
     }
@@ -345,7 +356,9 @@ fn record_usage_when_none(connection: &Connection, stamps: &dyn Stamps) -> rusql
 
 /// Give a board with no column the default ones. Planning leads to Executing.
 fn seed_columns_when_none(connection: &Connection, stamps: &dyn Stamps) -> rusqlite::Result<()> {
-    let any: bool = connection.query_row("SELECT EXISTS (SELECT 1 FROM swimlanes)", [], |row| row.get(0))?;
+    let any: bool = connection.query_row("SELECT EXISTS (SELECT 1 FROM swimlanes)", [], |row| {
+        row.get(0)
+    })?;
     if any {
         return Ok(());
     }
@@ -380,7 +393,10 @@ fn seed_columns_when_none(connection: &Connection, stamps: &dyn Stamps) -> rusql
 
 /// Put each Design agent session that is not in `usage_history` there, then work out again what each
 /// session of those conversations cost by itself. A write that failed is repaired this way.
-fn record_missing_design_usage(connection: &Connection, stamps: &dyn Stamps) -> rusqlite::Result<()> {
+fn record_missing_design_usage(
+    connection: &Connection,
+    stamps: &dyn Stamps,
+) -> rusqlite::Result<()> {
     let missing = connection
         .prepare(
             "SELECT session_id FROM design_agent_usage d
@@ -422,7 +438,8 @@ mod tests {
 
     #[test]
     fn a_config_is_rewritten_as_the_original_does() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "spawn-agent-config") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "spawn-agent-config")
+        {
             let config_json: String = case.argument(0);
             case.assert_returns(&migrated_spawn_agent_config(&config_json));
         }

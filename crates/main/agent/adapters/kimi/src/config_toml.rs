@@ -65,7 +65,9 @@ pub fn parse_kimi_code_config(text: &str) -> KimiCodeConfig {
             }
             continue;
         }
-        let Some(table_path) = &table_path else { continue };
+        let Some(table_path) = &table_path else {
+            continue;
+        };
         let Some(equals) = find_unquoted(line, b'=').filter(|equals| *equals > 0) else {
             continue;
         };
@@ -91,7 +93,9 @@ pub fn parse_kimi_code_config(text: &str) -> KimiCodeConfig {
                 raw.push_str(js::trim(without_comment(next)));
             }
         }
-        let Some(value) = parse_value(&raw) else { continue };
+        let Some(value) = parse_value(&raw) else {
+            continue;
+        };
         let full_path = [table_path.as_slice(), key_path.as_slice()].concat();
         match full_path.as_slice() {
             [key] => {
@@ -189,9 +193,12 @@ fn parse_dotted_key(text: &str) -> Option<Vec<String>> {
             parts.push(part?);
             rest = after;
         } else {
-            let is_bare =
-                |character: char| character.is_ascii_alphanumeric() || matches!(character, '_' | '-');
-            let end = rest.find(|character| !is_bare(character)).unwrap_or(rest.len());
+            let is_bare = |character: char| {
+                character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
+            };
+            let end = rest
+                .find(|character| !is_bare(character))
+                .unwrap_or(rest.len());
             if end == 0 {
                 return None;
             }
@@ -283,6 +290,8 @@ fn parse_value(raw: &str) -> Option<Scalar> {
 fn parse_integer(value: &str) -> Option<f64> {
     let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
     let is_number = digits.starts_with(|first: char| first.is_ascii_digit())
-        && digits.bytes().all(|byte| byte.is_ascii_digit() || byte == b'_');
+        && digits
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte == b'_');
     is_number.then(|| value.replace('_', "").parse().ok())?
 }

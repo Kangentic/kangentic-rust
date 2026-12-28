@@ -59,7 +59,9 @@ impl SessionOwner for GatedInput<'_> {
 /// A Command Terminal, a workflow's own agent and a shell pane belong to no column.
 #[must_use]
 pub fn is_column_exempt(input: &GatedInput<'_>) -> bool {
-    input.transient || input.workflow_id.is_some_and(|id| !id.is_empty()) || is_shell_pane_session(input)
+    input.transient
+        || input.workflow_id.is_some_and(|id| !id.is_empty())
+        || is_shell_pane_session(input)
 }
 
 /// A limit the queue cannot see for itself, which is a column's agent limit. A gate that fails lets every

@@ -31,7 +31,10 @@ impl FolderHost {
     /// The whole path a link names, whether or not anything is there.
     fn named_target(&self, link: &str) -> Option<String> {
         let target = without_long_path_prefix(&self.disk.read_link(link).ok()?);
-        Some(self.platform.resolve(&[&self.platform.dirname(link), &target]))
+        Some(
+            self.platform
+                .resolve(&[&self.platform.dirname(link), &target]),
+        )
     }
 
     pub(super) fn is_link(&self, path: &str) -> io::Result<bool> {
@@ -127,11 +130,20 @@ impl FolderHost {
 
 impl Refresh<'_> {
     /// Whether `named` is the entry `link` stands for, in another account's folder.
-    fn is_same_entry_of_another_account(&self, named: &str, link: &str, accounts_root: &str) -> bool {
+    fn is_same_entry_of_another_account(
+        &self,
+        named: &str,
+        link: &str,
+        accounts_root: &str,
+    ) -> bool {
         let platform = self.host.platform;
         let parts = |from: &str, to: &str| -> Vec<String> {
-            let relative = platform.relative(&self.host.comparable(from), &self.host.comparable(to));
-            relative.split(platform.separator()).map(str::to_owned).collect()
+            let relative =
+                platform.relative(&self.host.comparable(from), &self.host.comparable(to));
+            relative
+                .split(platform.separator())
+                .map(str::to_owned)
+                .collect()
         };
         let in_folder = parts(&self.input.account_folder, link);
         // The agent and the number of the account come first.
@@ -167,7 +179,11 @@ impl Refresh<'_> {
     }
 
     /// Makes the entry a link to the folder of the home. What the account had there moves into that folder.
-    pub(super) fn link_directory(&mut self, name: &str, holds_conversations: bool) -> io::Result<()> {
+    pub(super) fn link_directory(
+        &mut self,
+        name: &str,
+        holds_conversations: bool,
+    ) -> io::Result<()> {
         let linked = self.make_link(name)?;
         if !linked && holds_conversations {
             self.report.conversation_link_failed = true;
@@ -190,7 +206,9 @@ impl Refresh<'_> {
             None => {}
             Some(EntryKind::Link) => {
                 if let Ok(resolved) = host.disk.real_path(&target) {
-                    if host.comparable(&resolved) == host.comparable(&host.real_or_resolved(&source)) {
+                    if host.comparable(&resolved)
+                        == host.comparable(&host.real_or_resolved(&source))
+                    {
                         return Ok(true);
                     }
                     let foreign = self.judge(&target, name);

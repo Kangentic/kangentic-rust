@@ -82,10 +82,15 @@ fn the_changes_are_read_again_when_asked() {
         "task-changes",
         Played {
             hook: |props, _| {
-                let (read, retry) = use_task_changes(text(&props["projectId"]), text(&props["taskId"]));
+                let (read, retry) =
+                    use_task_changes(text(&props["projectId"]), text(&props["taskId"]));
                 let branch = read.changes.and_then(|changes| changes.branch_name.clone());
-                let view = json!({ "changes": branch, "error": read.error, "loading": read.is_loading });
-                (Rc::new(move || view.clone()), Rc::new(move |_, _| retry.call(())))
+                let view =
+                    json!({ "changes": branch, "error": read.error, "loading": read.is_loading });
+                (
+                    Rc::new(move || view.clone()),
+                    Rc::new(move |_, _| retry.call(())),
+                )
             },
             step: no_step,
             host: |stage| host(&stage.scene),
@@ -261,7 +266,8 @@ impl From<Picked> for PastedFile {
             },
             None => picked,
         };
-        let made_smaller: LocalBoxFuture<'static, LocalFile> = Box::pin(std::future::ready(attached.into()));
+        let made_smaller: LocalBoxFuture<'static, LocalFile> =
+            Box::pin(std::future::ready(attached.into()));
         Self {
             name,
             browser_type,
@@ -284,8 +290,8 @@ fn the_files_of_a_task_come_and_go() {
                         json!({ "filename": saved.file.filename, "id": saved.file.id, "previewUrl": saved.preview_url })
                     });
                     let preview = shown.preview();
-                    let preview =
-                        preview.map(|shown| json!({ "filename": shown.filename, "url": shown.url }));
+                    let preview = preview
+                        .map(|shown| json!({ "filename": shown.filename, "url": shown.url }));
                     json!({
                         "saved": saved.collect::<Vec<_>>(),
                         "preview": preview,
@@ -301,7 +307,9 @@ fn the_files_of_a_task_come_and_go() {
                             drop(files.add_file(read::<Picked>(&values[0]).into(), filename));
                         }
                         "remove" => drop(files.remove(text(&values[0]))),
-                        "paste" => files.add_pasted(values.iter().map(|file| read::<Picked>(file).into())),
+                        "paste" => {
+                            files.add_pasted(values.iter().map(|file| read::<Picked>(file).into()))
+                        }
                         "preview" => files.open_preview(&saved(0)),
                         "closePreview" => files.close_preview(),
                         "open" => drop(files.open_external(&saved(0))),

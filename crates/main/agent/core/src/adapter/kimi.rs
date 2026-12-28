@@ -5,10 +5,13 @@ use std::sync::Arc;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_kimi::AgentServices;
 use kangentic_agent_kimi::KimiAdapter;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, TranscriptToolCounts,
+    TranscriptUsage,
 };
 
 use super::convert::usage_model;
@@ -16,10 +19,10 @@ use super::copilot::{spawn_options, transcript_source};
 use super::errors::Failure;
 use super::run::{blocking, ready, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, ConversationProof,
-    Feature, GoneConversation, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, PromptDelivery,
-    RunTranscript, SettingsChangeSpec, SpawnCommandOptions, SubagentTranscriptSignature, Variables,
-    WindowRequest,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation,
+    ConversationProof, Feature, GoneConversation, ParsedSubagentUsage, ParsedTranscript,
+    ParsedTranscriptWindow, PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
+    SubagentTranscriptSignature, Variables, WindowRequest,
 };
 
 pub struct KimiAgent {
@@ -102,7 +105,11 @@ impl KimiAgent {
 impl AgentAdapter for KimiAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
         waits(async move { adapter.discover_capabilities(&cli_path).await })
     }
@@ -160,15 +167,24 @@ impl AgentAdapter for KimiAgent {
     fn locate_session_history_file(&self, conversation: Conversation) -> Asked<Option<String>> {
         let adapter = self.adapter.clone();
         blocking(move || {
-            adapter.locate_session_history_file(&conversation.agent_session_id, conversation.place.as_ref())
+            adapter.locate_session_history_file(
+                &conversation.agent_session_id,
+                conversation.place.as_ref(),
+            )
         })
     }
 
-    fn prove_conversation_gone(&self, conversation: GoneConversation) -> Option<Asked<ConversationProof>> {
+    fn prove_conversation_gone(
+        &self,
+        conversation: GoneConversation,
+    ) -> Option<Asked<ConversationProof>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             adapter
-                .prove_conversation_gone(&conversation.agent_session_id, conversation.place.as_ref())
+                .prove_conversation_gone(
+                    &conversation.agent_session_id,
+                    conversation.place.as_ref(),
+                )
                 .into()
         }))
     }
@@ -176,7 +192,10 @@ impl AgentAdapter for KimiAgent {
     fn parse_transcript(&self, conversation: Conversation) -> Option<Asked<ParsedTranscript>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
-            transcript!(adapter.parse_transcript(&conversation.agent_session_id, conversation.place.as_ref()))
+            transcript!(
+                adapter
+                    .parse_transcript(&conversation.agent_session_id, conversation.place.as_ref())
+            )
         }))
     }
 
@@ -212,7 +231,10 @@ impl AgentAdapter for KimiAgent {
         }))
     }
 
-    fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
+    fn stat_subagent_transcripts(
+        &self,
+        conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
         let place = conversation.place.as_ref();
         subagent_signature!(
             self.adapter
@@ -220,11 +242,17 @@ impl AgentAdapter for KimiAgent {
         )
     }
 
-    fn parse_subagent_usage(&self, conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             subagent_usage!(
-                adapter.parse_subagent_usage(&conversation.agent_session_id, conversation.place.as_ref())
+                adapter.parse_subagent_usage(
+                    &conversation.agent_session_id,
+                    conversation.place.as_ref()
+                )
             )
         }))
     }

@@ -30,7 +30,10 @@ impl Picked {
     /// The panel opens on the tab it was asked for, then on the one that was last open.
     fn new(state: &ConfigState, has_project: bool, tabs: &[SettingsTab]) -> Self {
         let not_empty = |id: &&String| !id.is_empty();
-        let asked = state.project_settings_initial_tab.as_ref().filter(not_empty);
+        let asked = state
+            .project_settings_initial_tab
+            .as_ref()
+            .filter(not_empty);
         let asked = asked.or_else(|| state.last_settings_tab.as_ref().filter(not_empty));
         let tab = match asked {
             Some(id) => SettingsTab::from_id(id),
@@ -60,7 +63,8 @@ impl Picked {
         last_tab: Option<&String>,
         tabs: &[SettingsTab],
     ) {
-        let listed = |id: Option<&String>| SettingsTab::from_id(id?).filter(|tab| tabs.contains(tab));
+        let listed =
+            |id: Option<&String>| SettingsTab::from_id(id?).filter(|tab| tabs.contains(tab));
         // The original works out the open tab before both changes.
         let active = self.active(tabs);
         if project_path != self.seen_project_path.as_ref() {
@@ -97,7 +101,8 @@ pub fn SettingsPanel() -> Element {
         let configs = configs.clone();
         move |(hydrated, path, projects)| {
             let path = path.as_ref().filter(|path| *hydrated && !path.is_empty());
-            let is_listed = path.is_some_and(|path| projects.iter().any(|project| project.path == *path));
+            let is_listed =
+                path.is_some_and(|path| projects.iter().any(|project| project.path == *path));
             if path.is_none() || is_listed {
                 *registered_path.borrow_mut() = path.cloned();
             } else if registered_path.borrow().as_ref() == path {
@@ -107,7 +112,8 @@ pub fn SettingsPanel() -> Element {
         }
     });
 
-    let has_project = project_path.as_ref().is_some_and(|path| !path.is_empty()) || current_project.is_some();
+    let has_project =
+        project_path.as_ref().is_some_and(|path| !path.is_empty()) || current_project.is_some();
     let tabs = if has_project {
         SettingsTab::ALL
     } else {
@@ -171,7 +177,8 @@ pub fn SettingsPanel() -> Element {
             app.window.track_feature_used("settings");
             let life = Life::default();
             let screens = Screens::here();
-            let (found_shells, found_fonts) = (app.window.available_shells(), app.window.available_fonts());
+            let (found_shells, found_fonts) =
+                (app.window.available_shells(), app.window.available_fonts());
             screens.spawn({
                 let life = life.clone();
                 async move {
@@ -322,7 +329,10 @@ mod tests {
         assert_eq!(open(None, None, false), SettingsTab::Accounts);
         // A tab that is not in the list, or that never was one.
         assert_eq!(open(None, Some("git"), false), SettingsTab::Accounts);
-        assert_eq!(open(Some("gone"), Some("theme"), true), SettingsTab::General);
+        assert_eq!(
+            open(Some("gone"), Some("theme"), true),
+            SettingsTab::General
+        );
     }
 
     #[test]

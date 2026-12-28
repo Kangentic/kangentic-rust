@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use super::{BoardFile, Inner, REPORT_SOURCE, State, Turn};
 use crate::config::Values;
-use crate::config::board::file::{BoardFileError, hash_text, read_text, replace_file, serialize_board_json};
+use crate::config::board::file::{
+    BoardFileError, hash_text, read_text, replace_file, serialize_board_json,
+};
 use crate::outside::{ReportLevel, ReportTags, caught_error};
 
 /// The files of one project, as they were read before a turn.
@@ -102,7 +104,9 @@ impl Inner {
     pub(super) fn knows_files(&self, project: Option<&Path>) -> bool {
         let state = self.state.lock();
         let active = state.active.as_ref().map(|active| &*active.project);
-        project.or(active).is_none_or(|project| state.has_read(project))
+        project
+            .or(active)
+            .is_none_or(|project| state.has_read(project))
     }
 
     /// Reads the files of a project, or of the open one. `is_look` leaves out what the state has already.
@@ -117,7 +121,12 @@ impl Inner {
             let is_on_host = state.host_files.contains_key(project);
             (project.to_path_buf(), state.files.generation, is_on_host)
         };
-        let folder = self.outside.databases.paths().check_project(&project).ok()?;
+        let folder = self
+            .outside
+            .databases
+            .paths()
+            .check_project(&project)
+            .ok()?;
         let mut texts = HashMap::new();
         for file in [BoardFile::Team, BoardFile::Local] {
             if file == BoardFile::Local || !is_on_host {
@@ -316,7 +325,9 @@ impl Turn<'_> {
         };
         for file in [BoardFile::Team, BoardFile::Local] {
             let is_kept = match file {
-                BoardFile::Team => self.state.team.is_some() || self.state.host_files.contains_key(&project),
+                BoardFile::Team => {
+                    self.state.team.is_some() || self.state.host_files.contains_key(&project)
+                }
                 BoardFile::Local => self.state.local.is_some(),
             };
             let is_known = || match self.known_text(&folder.join(file.name())) {

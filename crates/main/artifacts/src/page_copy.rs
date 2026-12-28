@@ -103,7 +103,9 @@ pub struct SerializedPage {
 }
 
 /// A field that may be missing, and may not be `null`.
-fn not_null<'de, D: Deserializer<'de>, T: Deserialize<'de>>(from: D) -> Result<Option<T>, D::Error> {
+fn not_null<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    from: D,
+) -> Result<Option<T>, D::Error> {
     T::deserialize(from).map(Some)
 }
 
@@ -112,7 +114,9 @@ impl SerializedPage {
     #[must_use]
     pub fn read(value: Value) -> Option<Self> {
         // An object of Rust also reads from a list.
-        value.is_object().then(|| serde_json::from_value(value).ok())?
+        value
+            .is_object()
+            .then(|| serde_json::from_value(value).ok())?
     }
 }
 

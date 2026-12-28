@@ -20,11 +20,15 @@ impl WorkspaceTarget for ProjectWorkspace {
     }
 
     fn save(&self, project_id: &str, workspace: SerializedWorkspace) {
-        self.0.host.save_workspace_for_project(project_id, workspace);
+        self.0
+            .host
+            .save_workspace_for_project(project_id, workspace);
     }
 
     fn save_now(&self, project_id: &str, workspace: SerializedWorkspace) {
-        self.0.host.flush_workspace_for_project(project_id, workspace);
+        self.0
+            .host
+            .flush_workspace_for_project(project_id, workspace);
     }
 }
 
@@ -43,8 +47,8 @@ pub fn use_workspace_persistence(app: &WindowsApp) {
     let app = app.clone();
     use_effect_with((), move |()| {
         let (saver, follows) = start_workspace_persistence(&app);
-        let before_unload =
-            page::window().map(|window| Listener::bubble(&window, "beforeunload", move |_| saver.flush()));
+        let before_unload = page::window()
+            .map(|window| Listener::bubble(&window, "beforeunload", move |_| saver.flush()));
         Some(Subscription::new(move || drop((before_unload, follows))))
     });
 }

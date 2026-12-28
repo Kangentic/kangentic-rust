@@ -92,8 +92,9 @@ const DESCRIPTION_CHARS: usize = 2_000;
 const AGENT_REPLY_CHARS: usize = 24_000;
 const REASON_CHARS: usize = 200;
 /// The tags the question is built from.
-static CONDITION_TAGS: LazyLock<JsRegex> =
-    LazyLock::new(|| prompt_tag_pattern(&["task", "move", "agent_reply", "conditions", "condition"]));
+static CONDITION_TAGS: LazyLock<JsRegex> = LazyLock::new(|| {
+    prompt_tag_pattern(&["task", "move", "agent_reply", "conditions", "condition"])
+});
 
 fn one_line(text: &str) -> String {
     js::trim(&js::join_spaces(text)).to_owned()
@@ -117,7 +118,8 @@ fn collapse_at_word(text: &str, limit: usize) -> String {
         Some(space) if space > 0 => collapsed[..space].to_owned(),
         _ => first_units(&collapsed, limit),
     };
-    let is_loose_end = |last: char| js::is_space(last) || matches!(last, ',' | ';' | ':' | '.' | '-');
+    let is_loose_end =
+        |last: char| js::is_space(last) || matches!(last, ',' | ';' | ':' | '.' | '-');
     format!("{}...", cut.trim_end_matches(is_loose_end))
 }
 
@@ -153,7 +155,9 @@ fn pull_request_facts(task: &ConditionTask) -> String {
     let state = task.pr_state.as_ref().map(OrUnknown::as_str);
     let can_merge = !matches!(state, Some("merged" | "closed"));
     let readiness = task.pr_merge_readiness.as_ref().filter(|_| can_merge);
-    let words = readiness.and_then(OrUnknown::known).map(merge_readiness_words);
+    let words = readiness
+        .and_then(OrUnknown::known)
+        .map(merge_readiness_words);
     let facts: Vec<&str> = [state, words]
         .into_iter()
         .flatten()
@@ -212,7 +216,10 @@ pub fn build_condition_prompt(input: &ConditionPromptInput, is_retry: bool) -> S
         lines.push(RETRY_LINE.to_owned());
     }
     lines.push(String::new());
-    lines.push(format!("<task>\n{}\n</task>", defuse(&task_lines.join("\n"))));
+    lines.push(format!(
+        "<task>\n{}\n</task>",
+        defuse(&task_lines.join("\n"))
+    ));
     if let Some(moved) = &input.r#move {
         let from = moved
             .from_column
@@ -239,10 +246,19 @@ pub fn build_condition_prompt(input: &ConditionPromptInput, is_retry: bool) -> S
         .rows
         .iter()
         .enumerate()
-        .map(|(index, row)| format!("C{}: {}", index + 1, defuse(&collapse(&row.condition, 1_000))))
+        .map(|(index, row)| {
+            format!(
+                "C{}: {}",
+                index + 1,
+                defuse(&collapse(&row.condition, 1_000))
+            )
+        })
         .collect();
     lines.push(String::new());
-    lines.push(format!("<conditions>\n{}\n</conditions>", conditions.join("\n")));
+    lines.push(format!(
+        "<conditions>\n{}\n</conditions>",
+        conditions.join("\n")
+    ));
     lines.join("\n")
 }
 
@@ -303,7 +319,11 @@ pub fn parse_condition_reply(reply: &str, count: usize) -> IndexMap<usize, Condi
         let Some(parsed) = parse_answer_line(line) else {
             continue;
         };
-        let Some(position) = parsed.label.checked_sub(1).filter(|position| *position < count) else {
+        let Some(position) = parsed
+            .label
+            .checked_sub(1)
+            .filter(|position| *position < count)
+        else {
             continue;
         };
         if answers.contains_key(&position) {

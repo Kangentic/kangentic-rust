@@ -10,10 +10,14 @@ use kangentic_ui_stores_board::sessions::find_session_for_task;
 use kangentic_ui_window_manager::bridge::use_click_outside_to_close::{
     DismissScope, use_click_outside_to_close,
 };
-use kangentic_ui_window_manager::dnd::use_window_resize::{DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX};
+use kangentic_ui_window_manager::dnd::use_window_resize::{
+    DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX,
+};
 use kangentic_ui_window_manager::store::geometry::ContainerSize;
 use kangentic_ui_window_manager::store::monitor_anchor::parse_monitor_anchor;
-use kangentic_ui_window_manager::{TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions};
+use kangentic_ui_window_manager::{
+    TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions,
+};
 
 use crate::app::use_workflows_app;
 
@@ -53,7 +57,8 @@ fn WorkflowsDetailBridge() -> Element {
 pub fn WorkflowsDetailLayer(inset_class: String) -> Element {
     let app = use_workflows_app();
     let others = app.others.clone();
-    let draw = use_callback(move |input: TaskDetailRenderInput| others.monitor_detail_content(input));
+    let draw =
+        use_callback(move |input: TaskDetailRenderInput| others.monitor_detail_content(input));
     let layer = WindowManagerLayerOptions {
         min_size: ContainerSize {
             width: DEFAULT_MIN_WIDTH_PX,

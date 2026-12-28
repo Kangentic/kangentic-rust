@@ -42,10 +42,14 @@ use super::relay::{
     GOOSE_RELAY_NAME, free_relay_name, goose_configured_names, goose_mcp_wiring, goose_word,
     resumed_relay_name,
 };
-use super::session_store::{GooseDatabaseStamp, GooseStore, goose_config_path, goose_sessions_database_path};
+use super::session_store::{
+    GooseDatabaseStamp, GooseStore, goose_config_path, goose_sessions_database_path,
+};
 use super::terminal::{goose_detector, goose_program_status_parser};
 use crate::js;
-use crate::spawn::{AdapterServices, AgentRunError, ParsedTranscript, SpawnOptions, full, quote_prompt};
+use crate::spawn::{
+    AdapterServices, AgentRunError, ParsedTranscript, SpawnOptions, full, quote_prompt,
+};
 use crate::store::TimeWindow;
 
 const GOOSE_USAGE_POLL: Duration = Duration::from_secs(3);
@@ -146,7 +150,10 @@ impl GooseAdapter {
         let entries = [
             (PermissionMode::Plan, "Plan (Chat Only, No File Access)"),
             (PermissionMode::Default, "Default (Smart Approve)"),
-            (PermissionMode::BypassPermissions, "Auto (Skip All Approvals)"),
+            (
+                PermissionMode::BypassPermissions,
+                "Auto (Skip All Approvals)",
+            ),
         ];
         let entry = |(mode, label): (PermissionMode, &str)| AgentPermissionEntry {
             mode: OrUnknown::Known(mode),
@@ -196,7 +203,11 @@ impl GooseAdapter {
         interpolate_template(template, variables)
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -248,7 +259,10 @@ impl GooseAdapter {
             parts.extend(["--with-extension".to_owned(), quoted(&extension)]);
         }
         if let Some(prompt) = options.prompt() {
-            parts.extend(["-t".to_owned(), quote_prompt(prompt, options.shell, platform)]);
+            parts.extend([
+                "-t".to_owned(),
+                quote_prompt(prompt, options.shell, platform),
+            ]);
             if !options.non_interactive {
                 parts.push("-s".to_owned());
             }
@@ -280,7 +294,10 @@ impl GooseAdapter {
     }
 
     /// `gooseRelayExtension(options)`: `None` when the launch gets no relay, or no name for one is safe.
-    fn relay_extension(&self, options: &SpawnOptions<'_>) -> Result<Option<String>, WslHookCopyError> {
+    fn relay_extension(
+        &self,
+        options: &SpawnOptions<'_>,
+    ) -> Result<Option<String>, WslHookCopyError> {
         if goose_mcp_wiring(options).is_none() {
             return Ok(None);
         }
@@ -313,7 +330,9 @@ impl GooseAdapter {
             // What a Goose elsewhere saved cannot be read from here.
             (Some(_), Some(_)) => None,
             (Some(session_id), None) => {
-                let saved = self.store.saved_extensions(&self.database_path(), session_id);
+                let saved = self
+                    .store
+                    .saved_extensions(&self.database_path(), session_id);
                 resumed_relay_name(
                     saved.as_deref(),
                     |path| self.services.disk.exists(path),
@@ -342,7 +361,10 @@ impl GooseAdapter {
             .events_output_path()
             .filter(|_| options.cli_target.is_none());
         if let Some(events_output_path) = events_output_path {
-            env.insert(GOOSE_EVENTS_PATH_ENV.to_owned(), events_output_path.to_owned());
+            env.insert(
+                GOOSE_EVENTS_PATH_ENV.to_owned(),
+                events_output_path.to_owned(),
+            );
             if self.services.platform.is_windows() {
                 let environment = (self.services.environment)();
                 let exists = |path: &str| self.services.disk.exists(path);
@@ -362,7 +384,11 @@ impl GooseAdapter {
         }
     }
 
-    fn export_path(&self, place: Option<&CliPlace>, agent_session_id: Option<&str>) -> Option<String> {
+    fn export_path(
+        &self,
+        place: Option<&CliPlace>,
+        agent_session_id: Option<&str>,
+    ) -> Option<String> {
         remote_export_path(place, Self::NAME, agent_session_id, self.services.platform)
     }
 
@@ -397,7 +423,10 @@ impl GooseAdapter {
             "json",
         ];
         Some(RemoteTranscriptSnapshot {
-            file: place.linux_cli_path().unwrap_or(Self::REMOTE_CLI_NAME).to_owned(),
+            file: place
+                .linux_cli_path()
+                .unwrap_or(Self::REMOTE_CLI_NAME)
+                .to_owned(),
             args: args.map(str::to_owned).into(),
             cwd: cli_path_for_target(cwd, Some(&place), self.services.platform),
             local_path,
@@ -410,7 +439,11 @@ impl GooseAdapter {
 
     /// `parseTranscript(agentSessionId, cwd, place)`
     #[must_use]
-    pub fn parse_transcript(&self, agent_session_id: &str, place: Option<&CliPlace>) -> ParsedTranscript {
+    pub fn parse_transcript(
+        &self,
+        agent_session_id: &str,
+        place: Option<&CliPlace>,
+    ) -> ParsedTranscript {
         if let Some(path) = self.export_path(place, Some(agent_session_id)) {
             return self
                 .read_export(&path)
@@ -443,9 +476,12 @@ impl GooseAdapter {
         place: Option<&CliPlace>,
     ) -> TranscriptPageRead {
         if place.is_some() {
-            return TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::UnsupportedAgent);
+            return TranscriptPageRead::Unavailable(
+                TranscriptPageUnavailableReason::UnsupportedAgent,
+            );
         }
-        self.store.page(&self.database_path(), agent_session_id, request)
+        self.store
+            .page(&self.database_path(), agent_session_id, request)
     }
 
     /// Reads a conversation where it is: the copy of a host's export, or Goose's database.
@@ -470,7 +506,10 @@ impl GooseAdapter {
 
     /// `transcriptToolCounts(input)`
     #[must_use]
-    pub fn transcript_tool_counts(&self, input: &GooseTranscriptInput<'_>) -> Option<TranscriptToolCounts> {
+    pub fn transcript_tool_counts(
+        &self,
+        input: &GooseTranscriptInput<'_>,
+    ) -> Option<TranscriptToolCounts> {
         self.read_where_it_is(
             input,
             |export| export.tool_counts(input.window),
@@ -547,7 +586,9 @@ impl GooseAdapter {
         model: Option<&str>,
     ) -> Result<String, AgentRunError> {
         let prompt = build_summarize_prompt(prompt);
-        let answer = self.answer_from_context(prompt, cli_path, cwd, model).await?;
+        let answer = self
+            .answer_from_context(prompt, cli_path, cwd, model)
+            .await?;
         Ok(title_from_answer(&answer)?)
     }
 
@@ -615,7 +656,9 @@ impl UsagePoll {
                 let usage = self.changed_usage();
                 (self, usage)
             });
-            let Ok((poll, usage)) = read.await else { return };
+            let Ok((poll, usage)) = read.await else {
+                return;
+            };
             self = poll;
             if let Some(usage) = usage {
                 apply_usage(usage);

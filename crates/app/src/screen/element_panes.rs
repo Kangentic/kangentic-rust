@@ -67,9 +67,15 @@ fn told(name: &str, event: &JsValue) -> PaneTells {
         "did-frame-navigate" => PaneTells::DidFrameNavigate { is_main_frame },
         "did-fail-load" => {
             let code = read(event, "errorCode").and_then(|code| code.as_f64());
-            #[expect(clippy::cast_possible_truncation, reason = "an error number of the browser")]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "an error number of the browser"
+            )]
             let code = code.map(|code| code as i32);
-            PaneTells::DidFailLoad { code, is_main_frame }
+            PaneTells::DidFailLoad {
+                code,
+                is_main_frame,
+            }
         }
         "did-stop-loading" => PaneTells::DidStopLoading,
         "render-process-gone" => {
@@ -120,7 +126,9 @@ impl ElementPane {
         let element = element.ok_or(JsValue::NULL)?;
         let method = Reflect::get(&element, &name.into())?;
         let Some(method) = method.dyn_ref::<Function>() else {
-            return Err(js_sys::TypeError::new(&format!("webview.{name} is not a function")).into());
+            return Err(
+                js_sys::TypeError::new(&format!("webview.{name} is not a function")).into(),
+            );
         };
         let given: Array = given.iter().collect();
         method.apply(&element, &given)
@@ -148,7 +156,9 @@ impl ElementPane {
         let this = Weak::clone(&self.this);
         Subscription::new(move || {
             if let Some(pane) = this.upgrade() {
-                pane.hears.borrow_mut().retain(|(listener, _)| *listener != id);
+                pane.hears
+                    .borrow_mut()
+                    .retain(|(listener, _)| *listener != id);
             }
         })
     }
@@ -204,7 +214,8 @@ impl Webview for ElementPane {
         Box::pin(async move {
             let image = settled(asked).await?;
             let ask = |name: &str| {
-                let method = read(&image, name).and_then(|method| method.dyn_into::<Function>().ok());
+                let method =
+                    read(&image, name).and_then(|method| method.dyn_into::<Function>().ok());
                 method.and_then(|method| method.call0(&image).ok())
             };
             let size = ask("getSize").unwrap_or(JsValue::NULL);
@@ -228,7 +239,9 @@ impl Webview for ElementPane {
         let asked = self.call("executeJavaScript", &[script.into()]);
         Box::pin(async move {
             let answer = settled(asked).await?;
-            let text = JSON::stringify(&answer).ok().and_then(|text| text.as_string());
+            let text = JSON::stringify(&answer)
+                .ok()
+                .and_then(|text| text.as_string());
             Ok(text
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default())
@@ -281,7 +294,8 @@ impl Webview for ElementPane {
                 }
             })
         };
-        self.listeners.replace(EVENTS.into_iter().map(listen).collect());
+        self.listeners
+            .replace(EVENTS.into_iter().map(listen).collect());
     }
 
     fn place(&self, _: &PanePlace) {}

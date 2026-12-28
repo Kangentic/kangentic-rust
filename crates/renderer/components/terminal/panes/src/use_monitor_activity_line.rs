@@ -62,7 +62,10 @@ pub(crate) fn use_minute_now() -> LocalTime {
         move || read.minute_now(),
     );
     LocalTime {
-        #[expect(clippy::cast_precision_loss, reason = "a time of today is far below 2^53")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a time of today is far below 2^53"
+        )]
         now: now as f64,
         ..page.others.local_time()
     }
@@ -72,7 +75,10 @@ pub(crate) fn use_minute_now() -> LocalTime {
 pub fn use_monitor_activity_line(row: &MonitorSessionRow) -> (ActivityLine, LocalTime) {
     let time = use_minute_now();
     let start = use_reason_start(&row.session_id, row.activity_reason.as_ref());
-    #[expect(clippy::cast_precision_loss, reason = "a time of today is far below 2^53")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a time of today is far below 2^53"
+    )]
     let started_at = start.started_at.map(|started_at| started_at as f64);
     let line = activity_line(&monitor_line_input(row, started_at, start.settled), &time);
     (line, time)

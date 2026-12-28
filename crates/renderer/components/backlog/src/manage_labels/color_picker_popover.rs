@@ -27,7 +27,9 @@ const GAP: f64 = 4.0;
 /// Whether it is `#` and six hex digits.
 fn is_hex_color(text: &str) -> bool {
     let digits = text.strip_prefix('#');
-    digits.is_some_and(|digits| digits.len() == 6 && digits.bytes().all(|digit| digit.is_ascii_hexdigit()))
+    digits.is_some_and(|digits| {
+        digits.len() == 6 && digits.bytes().all(|digit| digit.is_ascii_hexdigit())
+    })
 }
 
 /// Under the trigger, or over it where the window ends.

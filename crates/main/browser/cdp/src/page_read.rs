@@ -14,8 +14,7 @@ use crate::started::Started;
 pub const PAGE_READ_TIMEOUT: Duration = Duration::from_millis(5000);
 
 /// The agent's next step when the page itself is why there is no image.
-pub const WAIT_THEN_RETRY: &str =
-    "Use kangentic_browser_wait for an element the finished page shows, then take the screenshot again.";
+pub const WAIT_THEN_RETRY: &str = "Use kangentic_browser_wait for an element the finished page shows, then take the screenshot again.";
 
 /// The page did not answer a read in time, so there is no image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

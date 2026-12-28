@@ -42,7 +42,12 @@ pub fn swatches(text: &Text, language: &str) -> Vec<Swatch> {
 fn swatch(place: Position, [red, green, blue, alpha]: Color) -> Swatch {
     let byte = |part: f64| (part * 255.0 + 0.5).floor().clamp(0.0, 255.0);
     let alpha = (alpha.clamp(0.0, 1.0) * 1000.0 + 0.5).floor() / 1000.0;
-    let color = format!("rgba({}, {}, {}, {alpha})", byte(red), byte(green), byte(blue));
+    let color = format!(
+        "rgba({}, {}, {}, {alpha})",
+        byte(red),
+        byte(green),
+        byte(blue)
+    );
     Swatch { place, color }
 }
 
@@ -67,7 +72,8 @@ fn from_digits(digits: &[u8]) -> Option<Color> {
 // Any language
 
 const BYTE: &str = r"(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])";
-const HUE: &str = r"((?:360(?:\.0+)?|(?:36[0]|3[0-5][0-9]|[12][0-9][0-9]|[1-9]?[0-9])(?:\.[0-9]+)?))";
+const HUE: &str =
+    r"((?:360(?:\.0+)?|(?:36[0]|3[0-5][0-9]|[12][0-9][0-9]|[1-9]?[0-9])(?:\.[0-9]+)?))";
 const PERCENT: &str = r"(100(?:\.0+)?|[0-9]{1,2}[.][0-9]*|[0-9]{1,2})%";
 const NEXT: &str = r"\s*[\s,]\s*";
 const LAST: &str = r"\s*(?:[\s,]|[\s]*/)\s*";
@@ -235,7 +241,9 @@ fn is_word(byte: u8) -> bool {
 /// How many bytes from the start of the next token on belong to it.
 fn length_of(rest: &[u8], follows_value: bool, has_line_comments: bool) -> (Option<Kind>, usize) {
     let until = |ends: &dyn Fn(usize) -> bool, from: usize| {
-        (from..rest.len()).find(|at| ends(*at)).unwrap_or(rest.len())
+        (from..rest.len())
+            .find(|at| ends(*at))
+            .unwrap_or(rest.len())
     };
     let word = |from: usize| until(&|at| !is_word(rest[at]), from);
     let next = rest.get(1).copied().unwrap_or(0);
@@ -258,7 +266,9 @@ fn length_of(rest: &[u8], follows_value: bool, has_line_comments: bool) -> (Opti
             (Some(Kind::Text), (at + 1).min(rest.len()))
         }
         b'#' if is_word(next) => (Some(Kind::Hash), word(1)),
-        sign if starts_number(0) || (matches!(sign, b'+' | b'-') && !follows_value && starts_number(1)) => {
+        sign if starts_number(0)
+            || (matches!(sign, b'+' | b'-') && !follows_value && starts_number(1)) =>
+        {
             let end = until(&|at| !(rest[at].is_ascii_digit() || rest[at] == b'.'), 1);
             let end = if rest.get(end) == Some(&b'%') {
                 end + 1
@@ -314,13 +324,17 @@ fn in_styles(text: &Text, has_line_comments: bool) -> Vec<Swatch> {
     for (index, token) in tokens.iter().enumerate() {
         match token.kind {
             // What is written into a name: `#{...}` and `@{...}`.
-            Kind::Sign(b'{') if index > 0 && matches!(tokens[index - 1].kind, Kind::Sign(b'#' | b'@')) => {
+            Kind::Sign(b'{')
+                if index > 0 && matches!(tokens[index - 1].kind, Kind::Sign(b'#' | b'@')) =>
+            {
                 inserted += 1
             }
             Kind::Sign(b'}') if inserted > 0 => inserted -= 1,
             Kind::Sign(b'(') => depth += 1,
             Kind::Sign(b')') => depth = depth.saturating_sub(1),
-            Kind::Sign(sign @ (b'{' | b'}')) | Kind::Sign(sign @ b';') if depth == 0 || sign != b';' => {
+            Kind::Sign(sign @ (b'{' | b'}')) | Kind::Sign(sign @ b';')
+                if depth == 0 || sign != b';' =>
+            {
                 find_in_statement(&tokens[start..index], sign == b'{', &mut found);
                 start = index + 1;
                 depth = 0;
@@ -466,8 +480,9 @@ fn find_in_values(values: &[Token<'_>], found: &mut Vec<(usize, Color)>) {
             Kind::Word => {
                 // The name of an entry in a map is no color.
                 let is_key = depth > 0 && rest.first().is_some_and(|next| next.is(b':'));
-                let is_class =
-                    index > 0 && values[index - 1].is(b'.') && values[index - 1].end() == token.start;
+                let is_class = index > 0
+                    && values[index - 1].is(b'.')
+                    && values[index - 1].end() == token.start;
                 (!is_key && !is_class).then(|| named(token.text)).flatten()
             }
             _ => None,

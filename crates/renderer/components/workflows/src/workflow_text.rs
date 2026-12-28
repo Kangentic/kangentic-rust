@@ -24,7 +24,10 @@ pub fn counts_line(summary: &WorkflowSummary) -> String {
     let queued = count(summary.queued_count);
     let blocked = count(summary.blocked_count);
     if in_progress > 0 {
-        parts.push(t!("{inProgressCount} in progress", inProgressCount = in_progress));
+        parts.push(t!(
+            "{inProgressCount} in progress",
+            inProgressCount = in_progress
+        ));
     }
     if queued > 0 {
         parts.push(t!("{queuedCount} queued", queuedCount = queued));
@@ -49,6 +52,10 @@ pub fn progress_bar_title(progress: &str, counts: &str) -> String {
     if counts.is_empty() {
         t!("{progress}.", progress = progress)
     } else {
-        t!("{progress}. {counts}.", progress = progress, counts = counts)
+        t!(
+            "{progress}. {counts}.",
+            progress = progress,
+            counts = counts
+        )
     }
 }

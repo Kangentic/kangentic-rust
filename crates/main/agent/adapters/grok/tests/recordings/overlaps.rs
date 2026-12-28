@@ -64,7 +64,10 @@ fn keeps_the_grok_trust_of_a_folder_while_a_project_moves() {
     assert!(!overtakes(disk, ("read", trusted), trust, relocate));
     let tables = &disk.files()[trusted];
     for folder in [NEW, WORKTREE] {
-        assert!(tables.contains(&format!("[folders.'{folder}']")), "{tables}");
+        assert!(
+            tables.contains(&format!("[folders.'{folder}']")),
+            "{tables}"
+        );
     }
     assert!(!tables.contains(OLD), "{tables}");
 }

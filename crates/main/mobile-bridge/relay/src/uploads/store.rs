@@ -255,7 +255,8 @@ impl UploadStore {
         let state = self.0.state();
         let upload = &state.records.get(upload_id)?.upload;
         let facts = &upload.facts;
-        let is_theirs = facts.device_id == device_id && project_id.is_none_or(|id| facts.project_id == id);
+        let is_theirs =
+            facts.device_id == device_id && project_id.is_none_or(|id| facts.project_id == id);
         is_theirs.then(|| Arc::clone(upload))
     }
 
@@ -408,7 +409,11 @@ impl UploadStore {
     }
 }
 
-fn set_storing(records: &mut HashMap<String, Record>, uploads: &[Arc<StagedUpload>], storing: bool) {
+fn set_storing(
+    records: &mut HashMap<String, Record>,
+    uploads: &[Arc<StagedUpload>],
+    storing: bool,
+) {
     for upload in uploads {
         if let Some(record) = records.get_mut(&upload.facts.upload_id) {
             record.storing = storing;
@@ -566,7 +571,8 @@ impl Inner {
                 }
             }
         });
-        let outcome = copy.map(|copied| copied.unwrap_or_else(|stopped| not_on_host(&stopped.to_string())));
+        let outcome =
+            copy.map(|copied| copied.unwrap_or_else(|stopped| not_on_host(&stopped.to_string())));
         Some(outcome.boxed().shared())
     }
 
@@ -578,15 +584,17 @@ impl Inner {
         }
         let inner: Weak<Self> = Arc::downgrade(self);
         let expired = upload_id.to_owned();
-        state.expiries.arm(upload_id.to_owned(), delay_ms, move |timer| {
-            let Some(inner) = inner.upgrade() else {
-                return;
-            };
-            if inner.state().expiries.take(&expired, timer) {
-                let runtime = inner.parts.runtime.clone();
-                runtime.spawn(inner.remove(&expired));
-            }
-        });
+        state
+            .expiries
+            .arm(upload_id.to_owned(), delay_ms, move |timer| {
+                let Some(inner) = inner.upgrade() else {
+                    return;
+                };
+                if inner.state().expiries.take(&expired, timer) {
+                    let runtime = inner.parts.runtime.clone();
+                    runtime.spawn(inner.remove(&expired));
+                }
+            });
     }
 
     /// Forgets the upload at once. What is returned deletes its folder, after the pieces under way, and in the

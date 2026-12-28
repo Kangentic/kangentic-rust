@@ -8,14 +8,15 @@ use kangentic_shared_content::automations::final_line_match::{
 };
 use kangentic_shared_content::automations::first_message::read_first_message_config;
 use kangentic_shared_content::automations::manifest::{
-    AUTOMATION_TRIGGERS, RESERVED_AUTOMATION_KEYS, automation_manifest, automation_trigger_file_key,
-    is_retired_action_type, is_type_offered_on_trigger, system_column_never_runs,
+    AUTOMATION_TRIGGERS, RESERVED_AUTOMATION_KEYS, automation_manifest,
+    automation_trigger_file_key, is_retired_action_type, is_type_offered_on_trigger,
+    system_column_never_runs,
 };
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
-    AutomationConfig, AutomationTaskFilter, AutomationTrigger, AutomationType, AutomationWriteInput, Number,
-    SwimlaneRole, TextMatchSource,
+    AutomationConfig, AutomationTaskFilter, AutomationTrigger, AutomationType,
+    AutomationWriteInput, Number, SwimlaneRole, TextMatchSource,
 };
 use serde_json::Value;
 
@@ -66,7 +67,10 @@ pub(super) fn is_automation_aware(columns: &[Values]) -> bool {
 }
 
 /// Whether the file has automations that this build would lose if it wrote the file.
-pub(crate) fn holds_unreadable_automations(columns: Option<&Value>, reading: AutomationReading<'_>) -> bool {
+pub(crate) fn holds_unreadable_automations(
+    columns: Option<&Value>,
+    reading: AutomationReading<'_>,
+) -> bool {
     objects(columns).any(|column| {
         plan_column_automations(column, reading).keep_existing
             || role_of(column).is_none()
@@ -145,8 +149,12 @@ impl RowReader<'_> {
             return None;
         }
         let runs = || {
-            system_column_never_runs(AutomationType::SendMessage, self.role, AutomationTrigger::Enter)
-                .is_none()
+            system_column_never_runs(
+                AutomationType::SendMessage,
+                self.role,
+                AutomationTrigger::Enter,
+            )
+            .is_none()
         };
         if let Some(message) = message.filter(|message| !message.is_empty())
             && rows.is_empty()
@@ -157,8 +165,10 @@ impl RowReader<'_> {
                 .filter(|mode| !mode.is_null())
                 .cloned()
                 .unwrap_or_else(|| "immediate".into());
-            let config =
-                Values::from_iter([("message".to_owned(), message.into()), ("mode".to_owned(), mode)]);
+            let config = Values::from_iter([
+                ("message".to_owned(), message.into()),
+                ("mode".to_owned(), mode),
+            ]);
             rows.push(AutomationWriteInput {
                 id: None,
                 name: "Message".to_owned(),
@@ -337,11 +347,17 @@ impl RowReader<'_> {
 
     /// A key this build does not know means something only in a file of a newer format. In any other, it is a
     /// mistake, and the row is read without it.
-    fn has_known_keys(&mut self, entry: &Values, name: &str, automation_type: AutomationType) -> bool {
+    fn has_known_keys(
+        &mut self,
+        entry: &Values,
+        name: &str,
+        automation_type: AutomationType,
+    ) -> bool {
         if !is_newer_file_format(self.reading.format_version) {
             return true;
         }
-        let unknown = quoted(keys(entry).filter(|key| !is_understood_row_key(Some(automation_type), key)));
+        let unknown =
+            quoted(keys(entry).filter(|key| !is_understood_row_key(Some(automation_type), key)));
         if unknown.is_empty() {
             return true;
         }
@@ -389,7 +405,12 @@ impl RowReader<'_> {
     }
 
     /// Older builds wrote a message's text as `command`.
-    fn has_readable_message(&mut self, entry: &Values, name: &str, automation_type: AutomationType) -> bool {
+    fn has_readable_message(
+        &mut self,
+        entry: &Values,
+        name: &str,
+        automation_type: AutomationType,
+    ) -> bool {
         let is_retired = automation_type == AutomationType::SendMessage
             && !entry.contains_key("message")
             && entry.contains_key("command")
@@ -410,7 +431,11 @@ impl RowReader<'_> {
         ));
     }
 
-    fn filter(&mut self, entry: &Values, name: &str) -> Result<Option<AutomationTaskFilter>, Unreadable> {
+    fn filter(
+        &mut self,
+        entry: &Values,
+        name: &str,
+    ) -> Result<Option<AutomationTaskFilter>, Unreadable> {
         let read = task_filter_from_board(entry.get("filter"), self.reading.priority_levels);
         let column_name = self.column_name.clone();
         let problem = if read.malformed {
@@ -459,7 +484,8 @@ impl RowReader<'_> {
         let (written, legacy) = (written?, legacy?);
 
         let is_object = object(raw).is_some();
-        let object_gave_one = written.final_line.is_some() || (is_object && written.agent.is_some());
+        let object_gave_one =
+            written.final_line.is_some() || (is_object && written.agent.is_some());
         if legacy.is_some() && (object_gave_one || written.agent.is_some()) {
             let column_name = self.column_name.clone();
             self.warnings.push(&if object_gave_one {
@@ -512,7 +538,11 @@ impl RowReader<'_> {
         name: &str,
         trigger: AutomationTrigger,
     ) -> Result<ConditionRead, Unreadable> {
-        if condition.is_empty() || condition.keys().any(|kind| kind != "text" && kind != "agent") {
+        if condition.is_empty()
+            || condition
+                .keys()
+                .any(|kind| kind != "text" && kind != "agent")
+        {
             self.warnings.push(&text!(
                 "Automation \"{name}\" on \"{columnName}\" has a condition that is not {textShape}, {agentShape} or both.",
                 name = name,
@@ -590,7 +620,8 @@ impl RowReader<'_> {
         name: &str,
         trigger: AutomationTrigger,
     ) -> Result<Option<String>, Unreadable> {
-        let is_blank = text(final_line).map_or(is_nothing(final_line), |line| trim(line).is_empty());
+        let is_blank =
+            text(final_line).map_or(is_nothing(final_line), |line| trim(line).is_empty());
         if is_blank {
             return Ok(None);
         }

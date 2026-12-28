@@ -15,7 +15,9 @@ pub fn Styles() -> Element {
     // In the page's head from the start, or the first screen shows for a moment without a look.
     let href = asset!(
         "/styles/built.css",
-        AssetOptions::css().with_minify(false).with_static_head(true)
+        AssetOptions::css()
+            .with_minify(false)
+            .with_static_head(true)
     );
     rsx! {
         document::Stylesheet { href }

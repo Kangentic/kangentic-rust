@@ -398,9 +398,15 @@ impl HolderState {
 
 /// Feeds the holder from the sessions of this app (`attachToSessionManager`). It stops when the result is dropped.
 #[must_use]
-pub fn attach_app_nap(holder: Arc<AppNapHolder>, sessions: &dyn SessionEvents) -> Box<dyn Send + Sync> {
+pub fn attach_app_nap(
+    holder: Arc<AppNapHolder>,
+    sessions: &dyn SessionEvents,
+) -> Box<dyn Send + Sync> {
     sessions.listen(Box::new(move |event| match event {
-        SessionEvent::Activity { session_id, activity } => holder.note_activity(session_id, activity),
+        SessionEvent::Activity {
+            session_id,
+            activity,
+        } => holder.note_activity(session_id, activity),
         SessionEvent::Exit { session_id } | SessionEvent::Removed { session_id } => {
             holder.note_session_gone(session_id);
         }
@@ -461,7 +467,10 @@ impl AppNapSelfChecks<'_> {
             AppNapCheckOutcome::Passed => "passed".to_owned(),
             AppNapCheckOutcome::Unsupported => "skipped: unsupported".to_owned(),
             AppNapCheckOutcome::Failed => {
-                format!("failed: {}", result.error_name.as_deref().unwrap_or("Error"))
+                format!(
+                    "failed: {}",
+                    result.error_name.as_deref().unwrap_or("Error")
+                )
             }
         };
         (self.log)(&format!("[APP-NAP] {process} activity check {outcome}"));

@@ -20,7 +20,9 @@ pub fn aim_keyboard_menu() -> Option<[Listener; 3]> {
     let is_by_key = Rc::new(Cell::new(false));
     let (keys, presses) = (Rc::clone(&is_by_key), Rc::clone(&is_by_key));
     Some([
-        Listener::capture(&window, "keydown", move |event| keys.set(asks_for_menu(&event))),
+        Listener::capture(&window, "keydown", move |event| {
+            keys.set(asks_for_menu(&event))
+        }),
         Listener::capture(&window, "pointerdown", move |_| presses.set(false)),
         Listener::capture(&window, "contextmenu", move |event| {
             if is_by_key.take() {

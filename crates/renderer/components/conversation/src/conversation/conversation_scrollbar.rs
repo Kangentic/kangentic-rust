@@ -146,7 +146,10 @@ impl FarSeek {
                 .drag_logical
                 .get()
                 .is_some_and(|drag| drag.is_far_at(asked));
-            if outcome == FarSeekOutcome::Failed && is_there && dragging.retried_far.get() != Some(asked) {
+            if outcome == FarSeekOutcome::Failed
+                && is_there
+                && dragging.retried_far.get() != Some(asked)
+            {
                 dragging.retried_far.set(Some(asked));
                 self.after_rest(FAR_RETRY_MS, asked);
             }
@@ -296,7 +299,11 @@ pub fn ConversationScrollbar(
                     let next = geometry_of(&element);
                     if held_far.peek().is_none() && waiting.looks_as_drawn(next, &rail) {
                         waiting.read.set(Some(next));
-                        drop(waiting.rest.replace(Timeout::new(SCROLL_RESTS_AFTER_MS, read)));
+                        drop(
+                            waiting
+                                .rest
+                                .replace(Timeout::new(SCROLL_RESTS_AFTER_MS, read)),
+                        );
                     } else {
                         read();
                     }
@@ -377,8 +384,12 @@ pub fn ConversationScrollbar(
                 thumb_size,
             };
             let offset = if let Some(logical) = &logical {
-                let target =
-                    thumb_position_to_offset(thumb, logical.total(), press.viewport_logical, rail_size);
+                let target = thumb_position_to_offset(
+                    thumb,
+                    logical.total(),
+                    press.viewport_logical,
+                    rail_size,
+                );
                 let offset = logical.offset_at(target);
                 let drag = LogicalDrag {
                     logical: target,

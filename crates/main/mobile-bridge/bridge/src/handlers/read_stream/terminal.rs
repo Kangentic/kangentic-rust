@@ -28,7 +28,10 @@ pub(super) struct PendingOutput {
 }
 
 impl PendingOutput {
-    #[expect(clippy::cast_precision_loss, reason = "no session prints 2^53 characters")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "no session prints 2^53 characters"
+    )]
     pub(super) fn after(barrier: Option<u64>) -> Self {
         Self {
             barrier: barrier.map(|barrier| barrier as f64),

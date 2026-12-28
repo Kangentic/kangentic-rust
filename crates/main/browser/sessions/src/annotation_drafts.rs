@@ -119,7 +119,8 @@ impl DraftDisk for LocalDisk {
 /// When the key is not one.
 pub fn annotation_owner_segment(owner: &str) -> Result<String, AnnotationError> {
     let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || b"_.:-".contains(&byte);
-    if owner.is_empty() || owner.len() > 200 || !owner.bytes().all(is_plain) || owner.contains("..") {
+    if owner.is_empty() || owner.len() > 200 || !owner.bytes().all(is_plain) || owner.contains("..")
+    {
         return Err(AnnotationError::MalformedOwner);
     }
     Ok(owner.replace(':', "-"))
@@ -127,7 +128,10 @@ pub fn annotation_owner_segment(owner: &str) -> Result<String, AnnotationError> 
 
 #[must_use]
 pub fn is_annotation_capture_id(id: &str) -> bool {
-    id.len() == 16 && id.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    id.len() == 16
+        && id
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// # Errors
@@ -142,11 +146,16 @@ pub fn annotation_draft_folder(project: &Path, owner: &str) -> Result<PathBuf, A
 
 /// # Errors
 /// When the owner's key or the capture's id is not one.
-pub fn annotation_capture_path(project: &Path, owner: &str, id: &str) -> Result<PathBuf, AnnotationError> {
+pub fn annotation_capture_path(
+    project: &Path,
+    owner: &str,
+    id: &str,
+) -> Result<PathBuf, AnnotationError> {
     if !is_annotation_capture_id(id) {
         return Err(AnnotationError::MalformedCaptureId);
     }
-    Ok(annotation_draft_folder(project, owner)?.join(format!("{CAPTURE_PREFIX}{id}{CAPTURE_SUFFIX}")))
+    Ok(annotation_draft_folder(project, owner)?
+        .join(format!("{CAPTURE_PREFIX}{id}{CAPTURE_SUFFIX}")))
 }
 
 fn are_numbers(value: &Value, members: &[&str]) -> bool {
@@ -216,9 +225,11 @@ pub fn normalize_annotation_draft(value: &Value) -> Option<Value> {
     if annotations.is_empty() {
         return None;
     }
-    let active = value["activeId"]
-        .as_str()
-        .filter(|active| annotations.iter().any(|annotation| annotation["id"] == *active));
+    let active = value["activeId"].as_str().filter(|active| {
+        annotations
+            .iter()
+            .any(|annotation| annotation["id"] == *active)
+    });
     Some(json!({"version": 1, "annotations": annotations, "activeId": active}))
 }
 
@@ -254,7 +265,8 @@ fn without_lone_halves(json: &str) -> String {
 /// `None` for text that is no draft.
 #[must_use]
 pub fn parse_annotation_draft(text: &str) -> Option<Value> {
-    let value = serde_json::from_str(text).or_else(|_| serde_json::from_str(&without_lone_halves(text)));
+    let value =
+        serde_json::from_str(text).or_else(|_| serde_json::from_str(&without_lone_halves(text)));
     normalize_annotation_draft(&value.ok()?)
 }
 
@@ -288,7 +300,11 @@ fn is_held(error: &io::Error) -> bool {
     matches!(
         error.kind(),
         ErrorKind::PermissionDenied | ErrorKind::ResourceBusy
-    ) || (cfg!(windows) && matches!(error.raw_os_error(), Some(SHARING_VIOLATION | LOCK_VIOLATION)))
+    ) || (cfg!(windows)
+        && matches!(
+            error.raw_os_error(),
+            Some(SHARING_VIOLATION | LOCK_VIOLATION)
+        ))
 }
 
 fn again_while_held<Output>(
@@ -318,9 +334,11 @@ fn write_in_one_step(disk: &dyn DraftDisk, file: &Path, bytes: &[u8]) -> io::Res
     let mut temporary = file.as_os_str().to_owned();
     temporary.push(format!(".{}{TEMPORARY_SUFFIX}", &random_id()[8..]));
     let temporary = PathBuf::from(temporary);
-    let written = disk
-        .write(&temporary, bytes)
-        .and_then(|()| again_while_held(BUSY_TRIES, BUSY_DELAY, is_held, || disk.rename(&temporary, file)));
+    let written = disk.write(&temporary, bytes).and_then(|()| {
+        again_while_held(BUSY_TRIES, BUSY_DELAY, is_held, || {
+            disk.rename(&temporary, file)
+        })
+    });
     if written.is_err() {
         // The first failure is the one to report. A leftover goes with a later save.
         let _ = disk.remove_file(&temporary);
@@ -351,7 +369,9 @@ fn prune(disk: &dyn DraftDisk, folder: &Path, kept: &HashSet<&str>, now: SystemT
         });
         if is_old {
             // A file that stays costs its space until the next save.
-            let _ = again_while_held(4, Duration::from_millis(50), is_held, || disk.remove_file(&file));
+            let _ = again_while_held(4, Duration::from_millis(50), is_held, || {
+                disk.remove_file(&file)
+            });
         }
     }
 }
@@ -396,7 +416,11 @@ impl AnnotationDrafts {
             *count
         };
         let before = lock(&self.last).insert(folder.to_owned(), (number, turn));
-        let (disk, last, folder) = (Arc::clone(&self.disk), Arc::clone(&self.last), folder.to_owned());
+        let (disk, last, folder) = (
+            Arc::clone(&self.disk),
+            Arc::clone(&self.last),
+            folder.to_owned(),
+        );
         let running = self.runtime.spawn(async move {
             if let Some((_, before)) = before {
                 // It ends with an error, because nothing is ever sent.
@@ -404,7 +428,10 @@ impl AnnotationDrafts {
             }
             let output = tokio::task::spawn_blocking(move || work(&*disk)).await;
             let mut last = lock(&last);
-            if last.get(&folder).is_some_and(|(newest, _)| *newest == number) {
+            if last
+                .get(&folder)
+                .is_some_and(|(newest, _)| *newest == number)
+            {
                 last.remove(&folder);
             }
             drop(done);
@@ -469,8 +496,10 @@ impl AnnotationDrafts {
         project: &Path,
         owner: &str,
         draft: &Value,
-    ) -> Result<impl Future<Output = Result<(), AnnotationError>> + Send + 'static + use<>, AnnotationError>
-    {
+    ) -> Result<
+        impl Future<Output = Result<(), AnnotationError>> + Send + 'static + use<>,
+        AnnotationError,
+    > {
         let draft = normalize_annotation_draft(draft).ok_or(AnnotationError::MalformedDraft)?;
         let folder = annotation_draft_folder(project, owner)?;
         let is_retired = self.retired_check(&folder);
@@ -480,7 +509,11 @@ impl AnnotationDrafts {
                 if is_retired() {
                     return Ok(());
                 }
-                write_in_one_step(disk, &folder.join(DRAFT_FILE), js::stringify(&draft).as_bytes())?;
+                write_in_one_step(
+                    disk,
+                    &folder.join(DRAFT_FILE),
+                    js::stringify(&draft).as_bytes(),
+                )?;
                 let kept = draft["annotations"]
                     .as_array()
                     .into_iter()
@@ -503,8 +536,10 @@ impl AnnotationDrafts {
         project: &Path,
         owner: &str,
         png_base64: &str,
-    ) -> Result<impl Future<Output = Result<String, AnnotationError>> + Send + 'static + use<>, AnnotationError>
-    {
+    ) -> Result<
+        impl Future<Output = Result<String, AnnotationError>> + Send + 'static + use<>,
+        AnnotationError,
+    > {
         if png_base64.is_empty() {
             return Err(AnnotationError::EmptyCapture);
         }
@@ -542,8 +577,10 @@ impl AnnotationDrafts {
         project: &Path,
         owner: &str,
         retire: bool,
-    ) -> Result<impl Future<Output = Result<(), AnnotationError>> + Send + 'static + use<>, AnnotationError>
-    {
+    ) -> Result<
+        impl Future<Output = Result<(), AnnotationError>> + Send + 'static + use<>,
+        AnnotationError,
+    > {
         let folder = annotation_draft_folder(project, owner)?;
         if retire {
             lock(&self.retired).insert(folder.clone(), Instant::now());
@@ -551,8 +588,9 @@ impl AnnotationDrafts {
         let discarding = self.in_order(
             &folder.clone(),
             Box::new(move |disk| {
-                let is_passing =
-                    |error: &io::Error| is_held(error) || error.kind() == ErrorKind::DirectoryNotEmpty;
+                let is_passing = |error: &io::Error| {
+                    is_held(error) || error.kind() == ErrorKind::DirectoryNotEmpty
+                };
                 let removed = again_while_held(11, Duration::from_millis(100), is_passing, || {
                     disk.remove_folder(&folder)
                 });

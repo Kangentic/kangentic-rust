@@ -39,7 +39,9 @@ pub(super) async fn compare<P: Pace>(
     };
     let (pieces, hit_timeout) = lines.compute().await;
     let ignore = options.ignore_trim_whitespace;
-    let mut found = Found { changes: Vec::new() };
+    let mut found = Found {
+        changes: Vec::new(),
+    };
     // The lines are compared without the space around them. When that counts too, the lines between two changes
     // are looked at once more.
     let (mut first, mut second) = (0, 0);
@@ -118,7 +120,8 @@ fn line_side<'a>(ids: &mut HashMap<&'a [u16], u32>, lines: &'a [Vec<u16>]) -> Si
 }
 
 fn line_change(piece: &Piece, inner: Option<Vec<InnerChange>>) -> Change {
-    let lines = |start: i64, length: i64| LineRange::new(index(start) + 1, index(start + length) + 1);
+    let lines =
+        |start: i64, length: i64| LineRange::new(index(start) + 1, index(start + length) + 1);
     Change {
         original: lines(piece.original_start, piece.original_length),
         modified: lines(piece.modified_start, piece.modified_length),
@@ -148,7 +151,9 @@ impl Characters {
             }
             if !ignore_trim_whitespace && at + 1 < end {
                 characters.units.push(LINE_FEED);
-                characters.places.push(Position::new(at + 1, line.len() + 1));
+                characters
+                    .places
+                    .push(Position::new(at + 1, line.len() + 1));
             }
         }
         characters
@@ -202,7 +207,8 @@ async fn characters<P: Pace>(
     deadline: &Deadline<'_, P>,
 ) -> Option<Vec<InnerChange>> {
     let is_short = |length: i64| length > 0 && length < 20;
-    if !is_short(piece.original_length) || !is_short(piece.modified_length) || !deadline.is_valid() {
+    if !is_short(piece.original_length) || !is_short(piece.modified_length) || !deadline.is_valid()
+    {
         return None;
     }
     let first = Characters::new(
@@ -261,12 +267,21 @@ struct Found {
 
 impl Found {
     /// Two lines that differ only in the space around their text. Lines count from 0 here, and columns from 1.
-    fn add_space_changes(&mut self, first_index: usize, first: &[u16], second_index: usize, second: &[u16]) {
+    fn add_space_changes(
+        &mut self,
+        first_index: usize,
+        first: &[u16],
+        second_index: usize,
+        second: &[u16],
+    ) {
         let column = |place: usize| place + 1;
         let (first_text, second_text) = (text_of(first), text_of(second));
 
         let (mut first_start, mut second_start) = (first_text.0, second_text.0);
-        while first_start > 0 && second_start > 0 && first[first_start - 1] == second[second_start - 1] {
+        while first_start > 0
+            && second_start > 0
+            && first[first_start - 1] == second[second_start - 1]
+        {
             first_start -= 1;
             second_start -= 1;
         }
@@ -308,7 +323,8 @@ impl Found {
             && !last.original.is_empty()
             && !last.modified.is_empty()
         {
-            let on_this_line = last.original.end == first.0 + 1 && last.modified.end == second.0 + 1;
+            let on_this_line =
+                last.original.end == first.0 + 1 && last.modified.end == second.0 + 1;
             let on_the_line_above = last.original.end == first.0 && last.modified.end == second.0;
             if on_this_line || on_the_line_above {
                 last.original.end = first.0 + 1;

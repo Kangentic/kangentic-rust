@@ -16,7 +16,11 @@ pub struct HostUnreachableError {
 
 impl HostUnreachableError {
     #[must_use]
-    pub fn new(host_id: impl Into<String>, message: impl Into<String>, cause: Option<RemoteError>) -> Self {
+    pub fn new(
+        host_id: impl Into<String>,
+        message: impl Into<String>,
+        cause: Option<RemoteError>,
+    ) -> Self {
         Self {
             host_id: host_id.into(),
             message: message.into(),

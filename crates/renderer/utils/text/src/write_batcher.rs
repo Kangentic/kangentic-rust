@@ -25,7 +25,10 @@ impl WriteBatcher {
 
     /// Adds data, which is written once the code that runs now is done.
     pub fn schedule(self: &Rc<Self>, data: &str) {
-        self.queue.borrow_mut().get_or_insert_default().push_str(data);
+        self.queue
+            .borrow_mut()
+            .get_or_insert_default()
+            .push_str(data);
         if self.is_flush_scheduled.replace(true) {
             return;
         }

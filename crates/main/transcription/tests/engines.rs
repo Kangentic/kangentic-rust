@@ -1,7 +1,11 @@
 //! How the engines behave over time, on a fake speech library and fake engines. The cases are those of
 //! the original's `chunked-offline-engine`, `hybrid-engine`, `sherpa-online-engine`,
 //! `sherpa-whisper-engine`, `engine-build` and `dictation-live-slot-integration` tests.
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -10,14 +14,14 @@ use std::time::Duration;
 
 use kangentic_shared_types::DictationModelEngineKind;
 use kangentic_transcription::engines::{
-    BoxFuture, ChunkedOfflineEngine, CloudAnswer, CloudHttp, CloudRequest, EngineError, EngineParts,
-    EngineSession, FinalizeStep, HybridEngine, HybridSlot, OfflineEngine, OnlineEngine, ResolvedModel,
-    SessionOptions, StubEngine, TranscriptionEngine, build_engine,
+    BoxFuture, ChunkedOfflineEngine, CloudAnswer, CloudHttp, CloudRequest, EngineError,
+    EngineParts, EngineSession, FinalizeStep, HybridEngine, HybridSlot, OfflineEngine,
+    OnlineEngine, ResolvedModel, SessionOptions, StubEngine, TranscriptionEngine, build_engine,
 };
 use kangentic_transcription::selection::select_engine;
 use kangentic_transcription::speech::{
-    OfflineConfig, OfflineRecognizer, OnlineConfig, OnlineRecognizer, OnlineStream, RecognizerError,
-    SpeechLibrary, UnreadableResult,
+    OfflineConfig, OfflineRecognizer, OnlineConfig, OnlineRecognizer, OnlineStream,
+    RecognizerError, SpeechLibrary, UnreadableResult,
 };
 use serde_json::json;
 
@@ -93,9 +97,14 @@ impl FakeLibrary {
 }
 
 impl SpeechLibrary for FakeLibrary {
-    fn online_recognizer(&self, config: &OnlineConfig) -> Result<Box<dyn OnlineRecognizer>, RecognizerError> {
+    fn online_recognizer(
+        &self,
+        config: &OnlineConfig,
+    ) -> Result<Box<dyn OnlineRecognizer>, RecognizerError> {
         if self.refuse {
-            return Err(RecognizerError::Refused("Please check your config!".to_owned()));
+            return Err(RecognizerError::Refused(
+                "Please check your config!".to_owned(),
+            ));
         }
         let mut asked = self.asked.lock().unwrap();
         asked.calls.push(serde_json::to_string(config).unwrap());
@@ -135,7 +144,11 @@ struct FakeOffline {
 }
 
 impl OfflineRecognizer for FakeOffline {
-    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> Result<String, UnreadableResult> {
+    fn decode(
+        &self,
+        options: &[(&str, &str)],
+        samples: &[f32],
+    ) -> Result<String, UnreadableResult> {
         {
             let mut asked = self.asked.lock().unwrap();
             asked.calls.push(format!("decode {options:?}"));
@@ -205,7 +218,10 @@ fn listening() -> (SessionOptions, Heard) {
 
 async fn chunked(library: &Arc<FakeLibrary>) -> ChunkedOfflineEngine {
     let engine = ChunkedOfflineEngine::new(library.clone(), "en");
-    let models = vec![model("parakeet", DictationModelEngineKind::OfflineNemoTransducer)];
+    let models = vec![model(
+        "parakeet",
+        DictationModelEngineKind::OfflineNemoTransducer,
+    )];
     engine.load(models).await.unwrap();
     engine
 }
@@ -228,7 +244,10 @@ async fn a_live_pass_decodes_all_the_sound_so_far_and_shows_its_text() {
     pass(350).await;
     until(|| library.decodes() == [1600, 3200]).await;
     // Nothing sets the language here, unlike the offline engine.
-    assert_eq!(library.asked.lock().unwrap().calls, ["decode []", "decode []"]);
+    assert_eq!(
+        library.asked.lock().unwrap().calls,
+        ["decode []", "decode []"]
+    );
     session.cancel();
     drop(texts);
 }
@@ -275,7 +294,11 @@ async fn the_last_decode_waits_for_the_pass_before_it() {
 
         let text = tokio::spawn(session.finalize());
         pass(5000).await;
-        assert_eq!(library.decodes().len(), 1, "it decoded beside the running pass");
+        assert_eq!(
+            library.decodes().len(),
+            1,
+            "it decoded beside the running pass"
+        );
         texts.send(first.to_owned()).unwrap();
         until(|| library.decodes().len() == 2).await;
         texts.send("the kept text".to_owned()).unwrap();
@@ -407,7 +430,10 @@ async fn a_result_that_cannot_be_read_is_an_error() {
     session.push(&[0; 320]);
     session.push(&[0; 320]);
     assert_eq!(*heard.lock().unwrap(), ["Hello"]);
-    assert!(matches!(session.finalize().await, Err(EngineError::Library(_))));
+    assert!(matches!(
+        session.finalize().await,
+        Err(EngineError::Library(_))
+    ));
 
     let offline = OfflineEngine::new(library, "en");
     let kind = DictationModelEngineKind::OfflineWhisper;
@@ -415,7 +441,10 @@ async fn a_result_that_cannot_be_read_is_an_error() {
     let session = offline.create_session(listening().0).unwrap();
     session.push(&[0; 320]);
     texts.send("unreadable".to_owned()).unwrap();
-    assert!(matches!(session.finalize().await, Err(EngineError::Library(_))));
+    assert!(matches!(
+        session.finalize().await,
+        Err(EngineError::Library(_))
+    ));
 }
 
 #[tokio::test]
@@ -455,7 +484,10 @@ async fn a_refused_model_is_named_and_a_missing_one_is_not() {
                 message: refused.to_owned()
             }
         );
-        assert_eq!(engine.load(Vec::new()).await.unwrap_err().to_string(), missing);
+        assert_eq!(
+            engine.load(Vec::new()).await.unwrap_err().to_string(),
+            missing
+        );
         let error = engine.create_session(listening().0).err().unwrap();
         assert_eq!(error.to_string(), not_loaded);
     }
@@ -470,7 +502,10 @@ async fn the_stub_says_its_sentence() {
     pass(1).await;
     pass(300).await;
     assert_eq!(*heard.lock().unwrap(), ["this", "this is"]);
-    assert_eq!(session.finalize().await.unwrap(), "This is a test of dictation.");
+    assert_eq!(
+        session.finalize().await.unwrap(),
+        "This is a test of dictation."
+    );
     pass(5000).await;
     assert_eq!(heard.lock().unwrap().len(), 2);
 }
@@ -502,7 +537,10 @@ impl FakeEngine {
     }
 
     fn note(&self, what: &str) {
-        self.log.lock().unwrap().push(format!("{} {what}", self.name));
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("{} {what}", self.name));
     }
 }
 
@@ -524,7 +562,10 @@ impl TranscriptionEngine for Shared {
         })
     }
 
-    fn create_session(&self, options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError> {
+    fn create_session(
+        &self,
+        options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError> {
         if self.0.refuse_session {
             return Err(EngineError::NotLoaded("the fake engine"));
         }
@@ -669,7 +710,10 @@ async fn the_final_model_loads_at_the_first_press_and_gets_all_the_sound_at_the_
     let cancelled = hybrid.session();
     cancelled.cancel();
     cancelled.drain().await;
-    assert_eq!(hybrid.take_log(), ["live session", "live cancel", "live drain"]);
+    assert_eq!(
+        hybrid.take_log(),
+        ["live session", "live cancel", "live drain"]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -714,7 +758,11 @@ async fn a_final_load_that_failed_is_named_and_tried_again_at_the_next_press() {
     settle().await;
     assert_eq!(first.finalize().await.unwrap(), "live text");
     assert_eq!(*hybrid.refused.lock().unwrap(), ["final-model"]);
-    let loads = |log: &[String]| log.iter().filter(|line| line.starts_with("final load")).count();
+    let loads = |log: &[String]| {
+        log.iter()
+            .filter(|line| line.starts_with("final load"))
+            .count()
+    };
     assert_eq!(loads(&hybrid.take_log()), 1);
 
     assert_eq!(hybrid.session().finalize().await.unwrap(), "final text");
@@ -778,7 +826,14 @@ async fn a_failed_decode_leaves_the_last_text_shown() {
     for (has_final, live_text) in [(true, Ok("unused")), (false, Err("the live decode failed"))] {
         for (shown, expected) in [
             ("what the user saw", Ok("what the user saw")),
-            ("  ", if has_final { Err("no endpoint") } else { Ok("  ") }),
+            (
+                "  ",
+                if has_final {
+                    Err("no endpoint")
+                } else {
+                    Ok("  ")
+                },
+            ),
         ] {
             let log = Heard::default();
             let live = FakeEngine::new("live", &log, live_text);
@@ -815,11 +870,19 @@ async fn live_slot(has_final: bool) -> LiveSlot {
             Arc::new(ChunkedOfflineEngine::new(live.clone(), "en")),
             "parakeet",
         )),
-        has_final.then(|| slot(Arc::new(OfflineEngine::new(refine.clone(), "en")), "whisper")),
+        has_final.then(|| {
+            slot(
+                Arc::new(OfflineEngine::new(refine.clone(), "en")),
+                "whisper",
+            )
+        }),
         Arc::new(|_| {}),
     )
     .unwrap();
-    let mut models = vec![model("parakeet", DictationModelEngineKind::OfflineNemoTransducer)];
+    let mut models = vec![model(
+        "parakeet",
+        DictationModelEngineKind::OfflineNemoTransducer,
+    )];
     if has_final {
         models.push(model("whisper", DictationModelEngineKind::OfflineWhisper));
     }
@@ -844,7 +907,10 @@ async fn a_release_decodes_once_more_and_drops_the_live_pass_it_left() {
     let slots = live_slot(true).await;
     let text = tokio::spawn(slots.session.finalize());
     until(|| slots.refine.decodes() == [1600]).await;
-    slots.final_texts.send("the committed text".to_owned()).unwrap();
+    slots
+        .final_texts
+        .send("the committed text".to_owned())
+        .unwrap();
     assert_eq!(text.await.unwrap().unwrap(), "the committed text");
 
     // The worker lets go of the engine after this, so it has to reach the pass that still runs.
@@ -859,23 +925,35 @@ async fn a_release_decodes_once_more_and_drops_the_live_pass_it_left() {
     assert!(slots.heard.lock().unwrap().is_empty());
 
     pass(10_000).await;
-    assert_eq!((slots.live.decodes().len(), slots.refine.decodes().len()), (1, 1));
+    assert_eq!(
+        (slots.live.decodes().len(), slots.refine.decodes().len()),
+        (1, 1)
+    );
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_final_decode_that_fails_leaves_the_last_live_text() {
     let slots = live_slot(true).await;
-    slots.live_texts.send("the live hypothesis".to_owned()).unwrap();
+    slots
+        .live_texts
+        .send("the live hypothesis".to_owned())
+        .unwrap();
     until(|| *slots.heard.lock().unwrap() == ["the live hypothesis"]).await;
     slots.final_texts.send("crash".to_owned()).unwrap();
-    assert_eq!(slots.session.finalize().await.unwrap(), "the live hypothesis");
+    assert_eq!(
+        slots.session.finalize().await.unwrap(),
+        "the live hypothesis"
+    );
     assert_eq!(slots.live.decodes().len(), 1);
 }
 
 #[tokio::test(start_paused = true)]
 async fn with_no_final_model_the_live_one_decodes_the_whole_sound_again() {
     let slots = live_slot(false).await;
-    slots.live_texts.send("the live hypothesis".to_owned()).unwrap();
+    slots
+        .live_texts
+        .send("the live hypothesis".to_owned())
+        .unwrap();
     until(|| slots.heard.lock().unwrap().len() == 1).await;
     slots.session.push(&[0; 320]);
     slots.live_texts.send("the whole text".to_owned()).unwrap();
@@ -886,7 +964,9 @@ async fn with_no_final_model_the_live_one_decodes_the_whole_sound_again() {
 
 #[test]
 fn a_hybrid_needs_an_engine() {
-    let error = HybridEngine::new(None, None, Arc::new(|_| {})).err().unwrap();
+    let error = HybridEngine::new(None, None, Arc::new(|_| {}))
+        .err()
+        .unwrap();
     assert_eq!(
         error.to_string(),
         "Hybrid engine requires at least a live or a final engine"
@@ -929,7 +1009,8 @@ async fn a_selection_becomes_the_engines_it_names() {
             library: library.clone(),
             cloud: Arc::new(EchoCloud),
         };
-        let engine = build_engine(&selected, config.remote.as_ref(), &parts, Arc::new(|_| {})).unwrap();
+        let engine =
+            build_engine(&selected, config.remote.as_ref(), &parts, Arc::new(|_| {})).unwrap();
         let models = selected
             .models
             .iter()
@@ -938,7 +1019,12 @@ async fn a_selection_becomes_the_engines_it_names() {
         engine.load(models).await.unwrap();
         let session = engine.create_session(listening().0).unwrap();
         session.push(&[0; 320]);
-        let streams = library.asked.lock().unwrap().calls.contains(&"stream".to_owned());
+        let streams = library
+            .asked
+            .lock()
+            .unwrap()
+            .calls
+            .contains(&"stream".to_owned());
         assert_eq!(streams, !decodes_live_in_chunks);
         texts.send("offline".to_owned()).unwrap();
         assert_eq!(session.finalize().await.unwrap(), text);

@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 
 use indexmap::{IndexMap, IndexSet};
-use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target, host_path_to_mirror};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, host_path_for_target, host_path_to_mirror,
+};
 use kangentic_agent_launch::conversation::parse_jsonl_records;
 use serde::Serialize;
 
@@ -46,7 +48,11 @@ pub fn parse_kimi_session_index(text: &str) -> Vec<KimiSessionIndexEntry> {
 impl KimiHome {
     /// `findKimiSessionDir(sessionId, place)`: the folder the last lines of the session name.
     #[must_use]
-    pub fn find_session_directory(&self, session_id: &str, place: Option<&CliPlace>) -> Option<String> {
+    pub fn find_session_directory(
+        &self,
+        session_id: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<String> {
         let index = self.session_index(place);
         let mut found = None;
         for entry in index.iter().filter(|entry| entry.session_id == session_id) {
@@ -92,16 +98,22 @@ impl KimiHome {
                 sessions.insert(&entry.session_id, session_dir);
             }
         }
-        let sessions = sessions.into_iter().map(|(session_id, directory)| KimiSession {
-            session_id: session_id.clone(),
-            session_dir: self.host_session_directory(directory, place),
-        });
+        let sessions = sessions
+            .into_iter()
+            .map(|(session_id, directory)| KimiSession {
+                session_id: session_id.clone(),
+                session_dir: self.host_session_directory(directory, place),
+            });
         sessions.collect()
     }
 
     /// `locateKimiWireFile(agentSessionId, place)`
     #[must_use]
-    pub fn locate_wire_file(&self, agent_session_id: &str, place: Option<&CliPlace>) -> Option<String> {
+    pub fn locate_wire_file(
+        &self,
+        agent_session_id: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<String> {
         let directory = self.find_session_directory(agent_session_id, place)?;
         let path = kimi_main_wire_path(&directory, self.platform());
         self.machine.disk.exists(&path).then_some(path)
@@ -110,14 +122,14 @@ impl KimiHome {
     /// A folder of the list, as this computer reaches it.
     fn host_session_directory(&self, directory: &str, place: Option<&CliPlace>) -> String {
         let platform = self.platform();
-        let is_absolute = directory.starts_with('/') || has_drive(directory) || directory.starts_with(r"\\");
+        let is_absolute =
+            directory.starts_with('/') || has_drive(directory) || directory.starts_with(r"\\");
         if !is_absolute {
             return platform.join(&[&self.directory(place), directory]);
         }
         match place {
-            Some(CliPlace::Ssh(host)) => {
-                host_path_to_mirror(directory, host, platform).unwrap_or_else(|| directory.to_owned())
-            }
+            Some(CliPlace::Ssh(host)) => host_path_to_mirror(directory, host, platform)
+                .unwrap_or_else(|| directory.to_owned()),
             Some(_) => host_path_for_target(directory, place, platform),
             None => platform.normalize(directory),
         }

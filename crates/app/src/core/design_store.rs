@@ -10,7 +10,8 @@ use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::outside::{DesignerSessions, Sessions as _};
 use kangentic_artifacts::outside::{
-    AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles, TaskAgents,
+    AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles,
+    TaskAgents,
 };
 use kangentic_automations::held_messages::{self, task_send_target};
 use kangentic_automations::turn_app::PasteOptions;
@@ -71,8 +72,13 @@ impl TaskAgents for DesignApp {
             .desk
             .ask(move |desk| task_send_target(&*desk.typing, &task_id));
         match target {
-            Some(held_messages::TaskSendTarget::Paste { session_id }) => TaskSendTarget::Paste { session_id },
-            Some(held_messages::TaskSendTarget::Hold { session_id, outcome }) => TaskSendTarget::Hold {
+            Some(held_messages::TaskSendTarget::Paste { session_id }) => {
+                TaskSendTarget::Paste { session_id }
+            }
+            Some(held_messages::TaskSendTarget::Hold {
+                session_id,
+                outcome,
+            }) => TaskSendTarget::Hold {
                 session_id,
                 outcome: outcome_of(outcome),
             },
@@ -90,10 +96,9 @@ impl TaskAgents for DesignApp {
     }
 
     fn takes_paste_at_tool_result(&self, session_id: &str) -> bool {
-        let takes = self
-            .0
-            .sessions
-            .of(session_id, |manager, id| Some(manager.paste_queues_mid_turn(id)));
+        let takes = self.0.sessions.of(session_id, |manager, id| {
+            Some(manager.paste_queues_mid_turn(id))
+        });
         takes.unwrap_or_default()
     }
 
@@ -109,7 +114,10 @@ impl TaskAgents for DesignApp {
 #[async_trait]
 impl AgentTerminals for DesignApp {
     /// No agent of 0.74.0 tells whether it took a paste, so there is no verifier.
-    async fn paste(&self, paste: AgentPaste) -> std::result::Result<(), PasteFailure<ArtifactError>> {
+    async fn paste(
+        &self,
+        paste: AgentPaste,
+    ) -> std::result::Result<(), PasteFailure<ArtifactError>> {
         let pasting = self.later(move |desk| {
             let errors = Rc::clone(&desk.paste_errors);
             let on_entered = paste.on_entered;

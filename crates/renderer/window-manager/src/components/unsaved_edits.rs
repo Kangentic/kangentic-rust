@@ -4,7 +4,9 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant, SecondaryAction};
+use kangentic_ui_common::dialogs::confirm_dialog::{
+    ConfirmDialog, ConfirmVariant, SecondaryAction,
+};
 
 /// How the task leaves the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

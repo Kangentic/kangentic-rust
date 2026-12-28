@@ -69,7 +69,8 @@ fn children_at(target: &Element, index: usize) -> Option<Element> {
 }
 
 fn length_of(node: &web_sys::Node) -> usize {
-    node.text_content().map_or(0, |text| text.encode_utf16().count())
+    node.text_content()
+        .map_or(0, |text| text.encode_utf16().count())
 }
 
 impl<'view> Reader<'view> {
@@ -166,18 +167,19 @@ impl<'view> Reader<'view> {
             return Some(*left);
         }
         let is_whole = offset == text.length();
-        let left = if is_left_to_right && is_whole && text.is_blank && !foreign.before && !foreign.after {
-            // A line of blanks has its width set.
-            float(self.width(row))
-        } else {
-            let left = self.read_left(row, text, offset)?;
-            let expected = round(self.sum(text, offset));
-            if text.row.is_ascii && (expected - left).abs() <= 1.0 {
-                expected
+        let left =
+            if is_left_to_right && is_whole && text.is_blank && !foreign.before && !foreign.after {
+                // A line of blanks has its width set.
+                float(self.width(row))
             } else {
-                left
-            }
-        };
+                let left = self.read_left(row, text, offset)?;
+                let expected = round(self.sum(text, offset));
+                if text.row.is_ascii && (expected - left).abs() <= 1.0 {
+                    expected
+                } else {
+                    left
+                }
+            };
         if is_left_to_right {
             text.lefts.borrow_mut().insert(offset, left);
         }
@@ -185,8 +187,15 @@ impl<'view> Reader<'view> {
     }
 
     /// `readHorizontalRanges`: the pieces between two places, each a span and a character in it.
-    fn read(&mut self, target: &Element, start: (usize, usize), end: (usize, usize)) -> Option<Vec<Piece>> {
-        let last = usize::try_from(target.children().length()).ok()?.checked_sub(1)?;
+    fn read(
+        &mut self,
+        target: &Element,
+        start: (usize, usize),
+        end: (usize, usize),
+    ) -> Option<Vec<Piece>> {
+        let last = usize::try_from(target.children().length())
+            .ok()?
+            .checked_sub(1)?;
         let (mut start, mut end) = ((start.0.min(last), start.1), (end.0.min(last), end.1));
         if start == end && start.1 == 0 {
             let child = children_at(target, start.0)?;
@@ -226,7 +235,11 @@ impl<'view> Reader<'view> {
             let element = &self.lines.node.element;
             let rect = element.get_bounding_client_rect();
             let width = f64::from(element.offset_width());
-            let scale = if width == 0.0 { 1.0 } else { rect.width() / width };
+            let scale = if width == 0.0 {
+                1.0
+            } else {
+                rect.width() / width
+            };
             (rect.left(), scale)
         });
         let mut pieces: Vec<Piece> = (0..rects.length())
@@ -283,7 +296,11 @@ impl Measure for Reader<'_> {
             let places = &text.row.line.places;
             let (start, end) = (places.at(from), places.at(to));
             let span = self.span(row)?;
-            self.read(&span, (start.part, start.character), (end.part, end.character))?
+            self.read(
+                &span,
+                (start.part, start.character),
+                (end.part, end.character),
+            )?
         };
         Some(Measured {
             pieces,

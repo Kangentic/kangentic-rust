@@ -145,10 +145,17 @@ pub fn install() {
             line: number("lineno"),
             column: number("colno"),
         };
-        report(window_error(&failed, &thrown(&member(&event, "error")), now()));
+        report(window_error(
+            &failed,
+            &thrown(&member(&event, "error")),
+            now(),
+        ));
     });
     listen("unhandledrejection", |event| {
-        report(unhandled_rejection(&thrown(&member(&event, "reason")), now()));
+        report(unhandled_rejection(
+            &thrown(&member(&event, "reason")),
+            now(),
+        ));
     });
 }
 

@@ -23,7 +23,9 @@ pub trait TextMeasurer {
 
 #[must_use]
 pub fn body_font_family(measurer: &dyn TextMeasurer) -> String {
-    let family = measurer.body_font_family().filter(|family| !family.is_empty());
+    let family = measurer
+        .body_font_family()
+        .filter(|family| !family.is_empty());
     family.unwrap_or_else(|| "sans-serif".to_owned())
 }
 

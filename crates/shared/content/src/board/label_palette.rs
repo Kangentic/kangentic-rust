@@ -30,8 +30,9 @@ const fn color(hex: &'static str, name: &'static str) -> LabelColor {
 /// Whether the text is `#` and six hex digits.
 #[must_use]
 pub fn is_hex_label_color(text: &str) -> bool {
-    text.strip_prefix('#')
-        .is_some_and(|digits| digits.len() == 6 && digits.bytes().all(|digit| digit.is_ascii_hexdigit()))
+    text.strip_prefix('#').is_some_and(|digits| {
+        digits.len() == 6 && digits.bytes().all(|digit| digit.is_ascii_hexdigit())
+    })
 }
 
 /// The palette on one line, for a tool's description.

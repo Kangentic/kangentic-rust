@@ -106,7 +106,10 @@ fn SourceLink(external_source: String, external_url: String) -> Element {
 }
 
 fn title(item: &BacklogTask) -> Element {
-    let source = item.external_source.clone().filter(|source| !source.is_empty());
+    let source = item
+        .external_source
+        .clone()
+        .filter(|source| !source.is_empty());
     let link = source.zip(item.external_url.clone().filter(|url| !url.is_empty()));
     rsx! {
         // As tall as a title over a description, so every row is.
@@ -187,7 +190,12 @@ pub fn use_backlog_columns(input: ColumnsInput) -> Vec<BacklogColumn> {
     let of = (
         (selected_ids, menu_item_id, label_colors),
         (toggle_selected, select_all, open_row_menu),
-        (priority_header, priority_width, updated_header, updated_width),
+        (
+            priority_header,
+            priority_width,
+            updated_header,
+            updated_width,
+        ),
         (font_family, locale),
     );
     use_memo_with(of, move |of| {
@@ -256,23 +264,29 @@ pub fn use_backlog_columns(input: ColumnsInput) -> Vec<BacklogColumn> {
             sort_value: Some(TableFn::new(|item: &Shared<BacklogTask>| {
                 Some(SortValue::Text(item.title.to_lowercase()))
             })),
-            ..BacklogColumn::new("title", t!("Title", context: "column header"), |item| title(item))
+            ..BacklogColumn::new("title", t!("Title", context: "column header"), |item| {
+                title(item)
+            })
         };
         let labels = BacklogColumn {
             width_px: Some(LABELS_WIDTH_PX),
-            ..BacklogColumn::new("labels", t!("Labels", context: "column header"), move |item| {
-                if item.labels.is_empty() {
-                    return VNode::empty();
-                }
-                rsx! {
-                    BacklogLabels {
-                        labels: item.labels.clone(),
-                        label_colors: label_colors.clone(),
-                        font_family: font_family.clone(),
-                        text: text.clone(),
+            ..BacklogColumn::new(
+                "labels",
+                t!("Labels", context: "column header"),
+                move |item| {
+                    if item.labels.is_empty() {
+                        return VNode::empty();
                     }
-                }
-            })
+                    rsx! {
+                        BacklogLabels {
+                            labels: item.labels.clone(),
+                            label_colors: label_colors.clone(),
+                            font_family: font_family.clone(),
+                            text: text.clone(),
+                        }
+                    }
+                },
+            )
         };
         let updated = BacklogColumn {
             width_px: Some(updated_width),

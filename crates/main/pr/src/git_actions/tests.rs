@@ -45,7 +45,8 @@ fn at(actions: &GitActions, directory: &str, branch: Option<&str>) -> ResolvedGi
     let mut resolved = actions.resolve_git_target(target, Some("p")).unwrap();
     directory.clone_into(&mut resolved.directory);
     if let Some(branch) = branch {
-        let board = json!({ "tasks": [{ "id": "t", "worktree_path": directory, "branch_name": branch }] });
+        let board =
+            json!({ "tasks": [{ "id": "t", "worktree_path": directory, "branch_name": branch }] });
         let target = GitActionTarget::Task {
             task_id: "t".to_owned(),
         };
@@ -314,7 +315,9 @@ async fn refuses_a_folder_that_is_gone() {
     let gone = format!("{}/gone", world.root);
     assert!(!Path::new(&gone).exists());
     let resolved = at(&actions, &gone, None);
-    let staged = actions.stage_files_in_target(&resolved, &everything()).await;
+    let staged = actions
+        .stage_files_in_target(&resolved, &everything())
+        .await;
     let ready = actions.assert_target_ready(&resolved, Some("work"));
     for refusal in [staged, ready] {
         assert_eq!(refusal.unwrap_err().to_string(), "The folder is gone");
@@ -326,8 +329,13 @@ async fn gives_up_on_a_git_that_does_not_end() {
     let git = ScriptedGit::local(|_| Answer::Never).git;
     let (world, actions) = actions_of(&json!({ "tasks": [] }), git);
     let resolved = at(&actions, &world.root, None);
-    let staged = actions.stage_files_in_target(&resolved, &everything()).await;
-    assert_eq!(staged.unwrap_err().to_string(), "Git did not finish in time");
+    let staged = actions
+        .stage_files_in_target(&resolved, &everything())
+        .await;
+    assert_eq!(
+        staged.unwrap_err().to_string(),
+        "Git did not finish in time"
+    );
     // The next one gets its turn, and nobody waits for a folder that nobody uses.
     assert!(actions.staging().is_empty());
 }

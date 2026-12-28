@@ -79,7 +79,11 @@ fn jars() -> (CookieJars, Arc<Profiles>) {
     let profiles = Arc::new(Profiles::default());
     let mut session = cookie("theme", "app.test");
     (session.expiration_date, session.path) = (None, None);
-    let cookies = vec![cookie("SID", ".example.com"), session, cookie("dev", "localhost")];
+    let cookies = vec![
+        cookie("SID", ".example.com"),
+        session,
+        cookie("dev", "localhost"),
+    ];
     *profiles.one.cookies.lock().unwrap() = cookies;
     let folder = "/data/Partitions/kng-one/Cookies".to_owned();
     let jars = CookieJars {
@@ -147,13 +151,13 @@ async fn copies_the_cookies_of_the_named_domains() {
 #[tokio::test]
 async fn refuses_a_request_that_is_not_whole() {
     let (jars, profiles) = jars();
-    let pair =
-        |domains: Value| json!({ "sourcePartition": JAR, "targetPartition": OTHER_JAR, "domains": domains });
+    let pair = |domains: Value| json!({ "sourcePartition": JAR, "targetPartition": OTHER_JAR, "domains": domains });
     let mut without = pair(Value::Null);
     without.as_object_mut().unwrap().remove("domains");
     for input in [without, pair(json!([]))] {
         let reply = jars.copy(&input).await;
-        let detail = "\"domains\" is required for a copy so a full-jar copy can never happen by accident.";
+        let detail =
+            "\"domains\" is required for a copy so a full-jar copy can never happen by accident.";
         assert_eq!(refusal(&reply), (400, "missing-domains", detail));
     }
     for domains in [Value::Null, json!("example.com"), json!(["example.com", 7])] {
@@ -167,11 +171,15 @@ async fn refuses_a_request_that_is_not_whole() {
         assert_eq!(refusal(&reply), (400, "missing-target", detail));
     }
     let reply = jars.copy(&json!({ "sourcePartition": JAR })).await;
-    let detail = "Provide \"targetPartition\" (a persist:... partition string) for the copy target.";
+    let detail =
+        "Provide \"targetPartition\" (a persist:... partition string) for the copy target.";
     assert_eq!(refusal(&reply), (400, "missing-target", detail));
     // Opening a jar makes its folder, so none of these got that far.
     assert!(profiles.opened.lock().unwrap().is_empty());
 
     let reply = jars.list(&json!({ "partition": "persist:other" })).await;
-    assert_eq!(refusal(&reply), (500, "cookie-jar-failed", "partition explosion"));
+    assert_eq!(
+        refusal(&reply),
+        (500, "cookie-jar-failed", "partition explosion")
+    );
 }

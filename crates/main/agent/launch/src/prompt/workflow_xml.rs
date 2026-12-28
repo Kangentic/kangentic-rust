@@ -146,12 +146,20 @@ fn own_conversation_line(own_conversation: &[String], column: Option<&String>) -
             escape_xml(column)
         ));
     }
-    let names: Vec<String> = own_conversation.iter().map(|name| escape_xml(name)).collect();
+    let names: Vec<String> = own_conversation
+        .iter()
+        .map(|name| escape_xml(name))
+        .collect();
     let (last, others) = names.split_last()?;
     let (joined, runs, its, does) = if others.is_empty() {
         (last.clone(), "runs", "its", "does")
     } else {
-        (format!("{} and {last}", others.join(", ")), "run", "their", "do")
+        (
+            format!("{} and {last}", others.join(", ")),
+            "run",
+            "their",
+            "do",
+        )
     };
     Some(format!(
         "- {joined} {runs} in a conversation of {its} own and {does} not see this one. The route's other columns continue this conversation, and are told what those columns did when they come back to it."

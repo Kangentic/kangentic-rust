@@ -87,7 +87,10 @@ struct Check {
 
 impl Rule {
     fn is_length(&self) -> bool {
-        matches!(self, Self::MinLength(_) | Self::MaxLength(_) | Self::Length(_))
+        matches!(
+            self,
+            Self::MinLength(_) | Self::MaxLength(_) | Self::Length(_)
+        )
     }
 }
 
@@ -148,7 +151,10 @@ impl Schema {
     }
 
     fn push(&mut self, rule: Rule) {
-        self.checks.push(Check { rule, message: None });
+        self.checks.push(Check {
+            rule,
+            message: None,
+        });
     }
 
     /// The words for the last check, or for the schema itself while it has none.
@@ -642,7 +648,10 @@ fn has_other_meaning(source: &str) -> bool {
             // Rust reads a class inside a class, and sets of classes.
             '[' if in_brackets => true,
             '&' | '-' | '~' if in_brackets => next == Some(character),
-            '[' => matches!(after.strip_prefix('^').unwrap_or(after).chars().next(), Some(']')),
+            '[' => matches!(
+                after.strip_prefix('^').unwrap_or(after).chars().next(),
+                Some(']')
+            ),
             // Groups with a name or with flags.
             '(' if !in_brackets => after.starts_with('?') && !after.starts_with("?:"),
             '{' if !in_brackets => !is_repetition(after),
@@ -671,7 +680,8 @@ fn is_repetition(text: &str) -> bool {
     let Some((counts, _)) = text.split_once('}') else {
         return false;
     };
-    let is_number = |digits: &str| !digits.is_empty() && digits.bytes().all(|digit| digit.is_ascii_digit());
+    let is_number =
+        |digits: &str| !digits.is_empty() && digits.bytes().all(|digit| digit.is_ascii_digit());
     match counts.split_once(',') {
         Some((least, most)) => is_number(least) && (most.is_empty() || is_number(most)),
         None => is_number(counts),

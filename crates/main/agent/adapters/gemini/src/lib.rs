@@ -12,9 +12,12 @@
 pub mod gemini;
 
 pub use kangentic_agent_adapters_shared::gemini_grok::{
-    ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine, McpConnection,
-    OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, Retrieval, RunRelay,
-    SessionIdSearch, SessionReading, SettingsChangeSpec, SpawnCommandOptions, StartRunRelay,
-    SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine,
+    McpConnection, OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow,
+    Retrieval, RunRelay, SessionIdSearch, SessionReading, SettingsChangeSpec, SpawnCommandOptions,
+    StartRunRelay, SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn,
+    TranscriptSource,
 };
-use kangentic_agent_adapters_shared::gemini_grok::{adapter, blocking, cli, disk, json, lock, text};
+use kangentic_agent_adapters_shared::gemini_grok::{
+    adapter, blocking, cli, disk, json, lock, text,
+};

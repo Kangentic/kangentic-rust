@@ -10,8 +10,9 @@ use kangentic_retrieval_index::answer_prompt::{
     parse_answer_refs,
 };
 use kangentic_retrieval_index::answer_tasks::{
-    AnswerTablePart, AnswerTaskRow, AnswerTaskTable, build_answer_task_table, format_task_field_glossary,
-    format_task_table, merge_answer_task_tables, ref_prefix_for, summarize_task_table, task_ref,
+    AnswerTablePart, AnswerTaskRow, AnswerTaskTable, build_answer_task_table,
+    format_task_field_glossary, format_task_table, merge_answer_task_tables, ref_prefix_for,
+    summarize_task_table, task_ref,
 };
 use kangentic_retrieval_index::board_task_facts::BoardTaskFacts;
 use kangentic_shared_types::{
@@ -116,7 +117,10 @@ fn tables_every_task_as_the_original() {
         case.assert_returns(&format_task_field_glossary(None));
     }
     for case in cases("ref-prefix") {
-        case.assert_returns(&ref_prefix_for(&case.argument::<String>(0), &case.argument(1)));
+        case.assert_returns(&ref_prefix_for(
+            &case.argument::<String>(0),
+            &case.argument(1),
+        ));
     }
 }
 

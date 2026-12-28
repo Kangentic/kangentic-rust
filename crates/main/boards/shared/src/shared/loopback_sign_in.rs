@@ -301,7 +301,10 @@ async fn wait_for_browser<T: Send + 'static, R>(
     let sign_in = async {
         if let Err(error) = browser.open(authorize_url).await {
             let log_prefix = options.log_prefix;
-            tracing::warn!(error = error.name(), "{log_prefix} could not open the browser");
+            tracing::warn!(
+                error = error.name(),
+                "{log_prefix} could not open the browser"
+            );
             return Ok(LoopbackSignInResult::Failed(messages.browser_not_opened));
         }
         let value = match settled.await {
@@ -412,10 +415,13 @@ impl<T> CallbackPage<T> {
         let LoopbackPages { done, failed } = &self.pages;
         match (self.handle)(&CallbackQuery::of(&url)) {
             LoopbackAnswer::Ignore => (html_page(StatusCode::BAD_REQUEST, failed), None),
-            LoopbackAnswer::Error(message) => {
-                (html_page(StatusCode::OK, failed), Some(Settled::Error(message)))
+            LoopbackAnswer::Error(message) => (
+                html_page(StatusCode::OK, failed),
+                Some(Settled::Error(message)),
+            ),
+            LoopbackAnswer::Done(value) => {
+                (html_page(StatusCode::OK, done), Some(Settled::Done(value)))
             }
-            LoopbackAnswer::Done(value) => (html_page(StatusCode::OK, done), Some(Settled::Done(value))),
         }
     }
 }
@@ -451,7 +457,9 @@ fn escape_html(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {
         match character {
-            '&' | '<' | '>' | '"' | '\'' => escaped.push_str(&format!("&#{};", u32::from(character))),
+            '&' | '<' | '>' | '"' | '\'' => {
+                escaped.push_str(&format!("&#{};", u32::from(character)))
+            }
             _ => escaped.push(character),
         }
     }

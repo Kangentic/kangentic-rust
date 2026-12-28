@@ -60,11 +60,19 @@ impl ChildTrees {
     /// `platform` is the one the processes run on.
     #[must_use]
     pub fn new(processes: Arc<dyn Processes>, platform: Platform) -> Self {
-        Self { processes, platform }
+        Self {
+            processes,
+            platform,
+        }
     }
 
     /// `signalChildOrGroup(child, leadsGroup, signal)`
-    pub fn signal_child_or_group(&self, child: &dyn ChildHandle, leads_group: bool, signal: Signal) {
+    pub fn signal_child_or_group(
+        &self,
+        child: &dyn ChildHandle,
+        leads_group: bool,
+        signal: Signal,
+    ) {
         if let Some(pid) = child.pid().filter(|_| leads_group)
             && self
                 .processes
@@ -225,7 +233,8 @@ mod tests {
             let (_, handle) = child(Some(500));
             let order = Arc::new(Mutex::new(Vec::new()));
             let pin = |pid: u32| {
-                crate::lock(&order).push(format!("pin {pid}, {} started", processes.started().len()));
+                crate::lock(&order)
+                    .push(format!("pin {pid}, {} started", processes.started().len()));
                 let order = Arc::clone(&order);
                 Some(Box::new(move || crate::lock(&order).push("release".to_owned())) as Unpin)
             };

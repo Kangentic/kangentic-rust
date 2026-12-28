@@ -47,24 +47,34 @@ impl HookBridges for Bridges {
     }
 
     fn browser_policy(&self, encoded_spec: &str, input: &str) -> Option<String> {
-        browser_policy::browser_policy_reply(encoded_spec, input, |path| SystemFiles.read_text(path))
+        browser_policy::browser_policy_reply(encoded_spec, input, |path| {
+            SystemFiles.read_text(path)
+        })
     }
 
     fn design_edit(&self, encoded_spec: &str, input: &str) -> Option<String> {
         design_edit::design_edit_reply(encoded_spec, Some(input))
     }
 
-    fn plan_approval(&self, question: &PlanApprovalQuestion<'_>) -> Result<Option<PlanApproval>, Caught> {
+    fn plan_approval(
+        &self,
+        question: &PlanApprovalQuestion<'_>,
+    ) -> Result<Option<PlanApproval>, Caught> {
         let decision = || Json::from(question.decision);
-        plan_approval::plan_approval_answer(question.encoded_spec, question.input, decision, question.now_ms)
-            .map(|answer| {
-                answer.map(|answer| PlanApproval {
-                    // A marker holds a time, a kind and a tool or a short text, so it is always JSON.
-                    marker: serde_json::from_str(&answer.marker.stringify()).unwrap_or(Value::Null),
-                    reply: answer.reply,
-                })
+        plan_approval::plan_approval_answer(
+            question.encoded_spec,
+            question.input,
+            decision,
+            question.now_ms,
+        )
+        .map(|answer| {
+            answer.map(|answer| PlanApproval {
+                // A marker holds a time, a kind and a tool or a short text, so it is always JSON.
+                marker: serde_json::from_str(&answer.marker.stringify()).unwrap_or(Value::Null),
+                reply: answer.reply,
             })
-            .map_err(|error| Caught::named("Error", &error.to_string()))
+        })
+        .map_err(|error| Caught::named("Error", &error.to_string()))
     }
 }
 

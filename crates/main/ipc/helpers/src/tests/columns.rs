@@ -187,7 +187,9 @@ fn fate_as_recorded(fate: &LiveSessionFate) -> Value {
         LiveSessionFate::Handoff { target_agent } => {
             json!({ "kind": "handoff", "targetAgent": target_agent })
         }
-        LiveSessionFate::Restart(reason) => json!({ "kind": "restart", "reason": reason_name(*reason) }),
+        LiveSessionFate::Restart(reason) => {
+            json!({ "kind": "restart", "reason": reason_name(*reason) })
+        }
         LiveSessionFate::Yield => json!({ "kind": "yield" }),
         LiveSessionFate::Keep => json!({ "kind": "keep" }),
     }
@@ -294,7 +296,12 @@ fn call(app: &Columns, method: &str, values: &Values<'_>) -> Answer {
         "now" => fake.now_answers(&values.text(0), values.get(1)),
         "sql" => fake.execute(&values.text(0), &values.text(1)),
         "profile" => {
-            let profile = load_task_profile(&**fake, TASK, optional(0).as_deref(), optional(1).as_deref());
+            let profile = load_task_profile(
+                &**fake,
+                TASK,
+                optional(0).as_deref(),
+                optional(1).as_deref(),
+            );
             return Answer::Now(Ok(json!(profile.map(|profile| profile.name))));
         }
         "plan-exit" => {
@@ -302,11 +309,14 @@ fn call(app: &Columns, method: &str, values: &Values<'_>) -> Answer {
             let columns = repos.of(Some("p")).unwrap();
             let (task, from, path) = (values.get(0), values.text(1), optional(2));
             let target =
-                plan_exit_target_for(&**fake, &task, &from, &columns.swimlanes(), path.as_deref()).unwrap();
+                plan_exit_target_for(&**fake, &task, &from, &columns.swimlanes(), path.as_deref())
+                    .unwrap();
             return Answer::Now(Ok(json!(target.map(|column| column.name))));
         }
         "fate" => return Answer::Now(read_fate(app, values)),
-        "starting" => app.progress.emit(&values.text(0), SpawnPhase::StartingAgent),
+        "starting" => app
+            .progress
+            .emit(&values.text(0), SpawnPhase::StartingAgent),
         "groups" => {
             let groups = RunGroups::read(&**fake, &app.progress, &values.text(0));
             let task_ids: Vec<String> = values.get(1);
@@ -331,7 +341,11 @@ fn call(app: &Columns, method: &str, values: &Values<'_>) -> Answer {
                 id: TASK,
                 title: "Fix it",
             };
-            return nothing_or(app.owed.outcomes.report(task, &values.get::<Report>(1).into()));
+            return nothing_or(
+                app.owed
+                    .outcomes
+                    .report(task, &values.get::<Report>(1).into()),
+            );
         }
         "recorded" => {
             return rows(
@@ -339,7 +353,8 @@ fn call(app: &Columns, method: &str, values: &Values<'_>) -> Answer {
             );
         }
         "owe" => {
-            let (project_id, session_id, swimlane_id) = (values.text(0), values.text(1), values.text(2));
+            let (project_id, session_id, swimlane_id) =
+                (values.text(0), values.text(1), values.text(2));
             let messages: Vec<_> = values.get(3);
             let owed = app
                 .owed

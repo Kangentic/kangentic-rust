@@ -14,17 +14,23 @@ use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
 use kangentic_browser_sessions::lanes::LaneManager;
 use kangentic_browser_sessions::pane_reasons::PaneReasons;
-use kangentic_browser_sessions::registry::{BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason};
+use kangentic_browser_sessions::registry::{
+    BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason,
+};
 use kangentic_browser_sessions::state_files::{BrowserUrlStore, CommandTerminalBrowserStore};
 use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_retrieval_index::shell_pane_service::ShellPaneService;
 use kangentic_shared_domain::browser::command_terminal_browser_owner;
-use kangentic_shared_domain::sessions::{find_live_command_terminal_session, is_command_terminal_session};
+use kangentic_shared_domain::sessions::{
+    find_live_command_terminal_session, is_command_terminal_session,
+};
 use kangentic_shared_types::Session;
 use kangentic_workflows::agent_app::Background;
 
-use crate::app::{AppState, Failure, HANDLER_STEP, Listening, MainWindow, Reports, SessionEvents, Sessions};
+use crate::app::{
+    AppState, Failure, HANDLER_STEP, Listening, MainWindow, Reports, SessionEvents, Sessions,
+};
 use crate::project_repos::ProjectRepos;
 use crate::task_windows::PopOutWindows;
 
@@ -34,7 +40,11 @@ pub const RESPAWN_SETTLE: Duration = Duration::from_secs(5);
 /// What the browser of a slot is made of. `owner_key` is the slot's, as [`command_terminal_browser_owner`] writes it.
 pub trait TerminalBrowsers {
     /// `endCommandTerminalShellPane`
-    fn end_shell_pane(&self, project_id: &str, slot: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn end_shell_pane(
+        &self,
+        project_id: &str,
+        slot: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// `browserPaneRegistry.getByTaskId`: the pages the slot has, by their handles.
     fn surfaces(&self, owner_key: &str, project_id: &str) -> Vec<(String, BrowserSurfaceKind)>;
@@ -89,14 +99,24 @@ pub struct SlotBrowsers {
 }
 
 impl TerminalBrowsers for SlotBrowsers {
-    fn end_shell_pane(&self, project_id: &str, slot: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        let (shells, project_id, slot) = (self.shells.clone(), project_id.to_owned(), slot.to_owned());
+    fn end_shell_pane(
+        &self,
+        project_id: &str,
+        slot: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        let (shells, project_id, slot) =
+            (self.shells.clone(), project_id.to_owned(), slot.to_owned());
         Box::pin(async move { Ok(shells.end_of_command_terminal(&project_id, &slot).await?) })
     }
 
     fn surfaces(&self, owner_key: &str, project_id: &str) -> Vec<(String, BrowserSurfaceKind)> {
-        let entries = self.registry.by_task(owner_key, Some(project_id)).into_iter();
-        entries.map(|entry| (entry.session_id, entry.kind)).collect()
+        let entries = self
+            .registry
+            .by_task(owner_key, Some(project_id))
+            .into_iter();
+        entries
+            .map(|entry| (entry.session_id, entry.kind))
+            .collect()
     }
 
     fn mark_deliberate_close(&self, handles: &[String]) {
@@ -144,7 +164,9 @@ impl TerminalBrowsers for SlotBrowsers {
         project_path: &str,
         owner_key: &str,
     ) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        let discarding = self.drafts.discard(Path::new(project_path), owner_key, true);
+        let discarding = self
+            .drafts
+            .discard(Path::new(project_path), owner_key, true);
         Box::pin(async { Ok(discarding?.await?) })
     }
 }
@@ -233,7 +255,8 @@ impl CommandTerminalBrowserCleanup {
             return;
         };
         let slot = session.command_terminal_slot.clone().flatten();
-        let Some(slot) = slot.filter(|slot| !slot.is_empty() && !session.project_id.is_empty()) else {
+        let Some(slot) = slot.filter(|slot| !slot.is_empty() && !session.project_id.is_empty())
+        else {
             return;
         };
         let ended = EndedSlot {
@@ -282,7 +305,11 @@ impl CommandTerminalBrowserCleanup {
 
     fn check_respawn(self: &Rc<Self>, ended: EndedSlot) {
         self.checks.borrow_mut().remove(&ended.owner_key());
-        if self.parts.starts.is_slot_starting(&ended.project_id, &ended.slot) {
+        if self
+            .parts
+            .starts
+            .is_slot_starting(&ended.project_id, &ended.slot)
+        {
             self.await_respawn(ended);
         } else {
             self.end_if_slot_empty(&ended.project_id, &ended.slot, &ended.session_id);
@@ -303,7 +330,9 @@ impl CommandTerminalBrowserCleanup {
         }
         if let Err(error) = self.end(ended) {
             report(&*self.parts.reports, "browser_end", &error);
-            tracing::warn!("[browser-pane] Could not close the browser of Command Terminal {slot}: {error}");
+            tracing::warn!(
+                "[browser-pane] Could not close the browser of Command Terminal {slot}: {error}"
+            );
         }
     }
 
@@ -363,7 +392,9 @@ impl CommandTerminalBrowserCleanup {
         self.parts.background.spawn(Box::pin(async move {
             if let Err(error) = discarding.await {
                 report(&*reports, "annotation_draft_remove", &error);
-                tracing::warn!("[command-terminal] Failed to remove annotation draft for {slot}: {error}");
+                tracing::warn!(
+                    "[command-terminal] Failed to remove annotation draft for {slot}: {error}"
+                );
             }
         }));
     }
@@ -376,7 +407,9 @@ fn report(reports: &dyn Reports, step: &'static str, error: &Failure) {
 
 impl fmt::Debug for SlotBrowsers {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SlotBrowsers").finish_non_exhaustive()
+        formatter
+            .debug_struct("SlotBrowsers")
+            .finish_non_exhaustive()
     }
 }
 

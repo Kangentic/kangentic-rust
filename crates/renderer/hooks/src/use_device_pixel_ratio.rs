@@ -143,7 +143,8 @@ impl PixelRatioPage for BrowserPixelRatio {
         // Fails only for a handler that is not a function.
         let _ = query.add_event_listener_with_callback("change", changed.as_ref().unchecked_ref());
         Some(Subscription::new(move || {
-            let _ = query.remove_event_listener_with_callback("change", changed.as_ref().unchecked_ref());
+            let _ = query
+                .remove_event_listener_with_callback("change", changed.as_ref().unchecked_ref());
         }))
     }
 }

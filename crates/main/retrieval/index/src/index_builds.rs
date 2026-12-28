@@ -82,9 +82,12 @@ pub struct BuiltIndex {
 ///
 /// # Errors
 /// When the database does not answer.
-pub fn missing_retrieval_indexes(connection: &Connection) -> Result<Vec<RetrievalIndex>, IndexError> {
-    let mut statement = connection
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'memory_chunks'")?;
+pub fn missing_retrieval_indexes(
+    connection: &Connection,
+) -> Result<Vec<RetrievalIndex>, IndexError> {
+    let mut statement = connection.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'memory_chunks'",
+    )?;
     let present: Vec<String> = statement
         .query_map([], |row| row.get(0))?
         .collect::<Result<_, _>>()?;

@@ -8,7 +8,9 @@ mod pieces;
 pub fn drawn(html: &str) -> Vec<String> {
     let lower = |piece: String| {
         let attributes = piece.split(" | ").map(|part| match part.split_once('=') {
-            Some((name, value)) if piece.starts_with('<') => format!("{}={value}", name.to_lowercase()),
+            Some((name, value)) if piece.starts_with('<') => {
+                format!("{}={value}", name.to_lowercase())
+            }
             _ => part.to_owned(),
         });
         attributes.collect::<Vec<_>>().join(" | ")
@@ -27,7 +29,10 @@ struct Layer {
 
 /// The same in the order of `drawn` in `examples/original/walk.ts`: what is on no layer, the popovers, then the
 /// dialogs. With no browser a layer is drawn where it was written.
-#[allow(dead_code, reason = "each test that has this module takes a part of it")]
+#[allow(
+    dead_code,
+    reason = "each test that has this module takes a part of it"
+)]
 pub fn by_layer(pieces: Vec<String>) -> Vec<String> {
     let mut layers = vec![Layer::default()];
     // The elements that are open, each with the layer it is on.

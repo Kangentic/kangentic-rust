@@ -22,7 +22,9 @@ pub enum TaskSendTarget {
 /// `taskSendTarget`
 #[must_use]
 pub fn task_send_target(sessions: &dyn AgentSessions, task_id: &str) -> TaskSendTarget {
-    let session_id = sessions.find_live_by_task(task_id).map(|session| session.id);
+    let session_id = sessions
+        .find_live_by_task(task_id)
+        .map(|session| session.id);
     match session_id {
         Some(session_id) if sessions.is_writable(&session_id) => {
             if sessions.is_agent_starting(&session_id) {

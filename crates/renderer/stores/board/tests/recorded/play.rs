@@ -37,7 +37,9 @@ impl Gave {
         Self::Later(Box::pin(async { Ok(json!(work.await)) }))
     }
 
-    pub fn or_error<T: Serialize, E: ToString>(work: impl Future<Output = Result<T, E>> + 'static) -> Self {
+    pub fn or_error<T: Serialize, E: ToString>(
+        work: impl Future<Output = Result<T, E>> + 'static,
+    ) -> Self {
         Self::Later(Box::pin(async {
             let result = work.await;
             result
@@ -140,7 +142,10 @@ pub fn started<S: Default>(fill: impl FnOnce(&mut S, &Value), start: &Value) -> 
 
 /// A list of rows as a recording shows it: a row the list had before is only its id.
 fn rows_since<T: Serialize>(now: &Rows<T>, before: &Rows<T>) -> Value {
-    let known: HashSet<*const T> = before.iter().map(|row| std::ptr::from_ref::<T>(row)).collect();
+    let known: HashSet<*const T> = before
+        .iter()
+        .map(|row| std::ptr::from_ref::<T>(row))
+        .collect();
     now.iter()
         .map(|row| {
             let shown = json!(row);
@@ -180,7 +185,9 @@ fn board_changes(now: &BoardState, before: &BoardState) -> Map<String, Value> {
             let shown = match field {
                 BoardField::Tasks => rows_since(&now.tasks, &before.tasks),
                 BoardField::Swimlanes => rows_since(&now.swimlanes, &before.swimlanes),
-                BoardField::ArchivedTasks => rows_since(&now.archived_tasks, &before.archived_tasks),
+                BoardField::ArchivedTasks => {
+                    rows_since(&now.archived_tasks, &before.archived_tasks)
+                }
                 _ => kind_first(shrink(written[field.as_str()].take())),
             };
             (field.as_str().to_owned(), shown)
@@ -251,7 +258,9 @@ fn play(case: &Case, act: impl Fn(&Stage, &str, &Arguments) -> Gave) {
             let arguments = Arguments(step["with"].as_array().cloned().unwrap_or_default());
             let (settles, action) = (Rc::clone(&settled), name.to_owned());
             match act(&stage, name, &arguments) {
-                Gave::Now(value) => settled.borrow_mut().push(json!([name, "gave", shrink(value)])),
+                Gave::Now(value) => settled
+                    .borrow_mut()
+                    .push(json!([name, "gave", shrink(value)])),
                 Gave::Later(work) => window.spawn(Box::pin(async move {
                     let entry = match work.await {
                         Ok(value) => json!([action, "gave", shrink(value)]),

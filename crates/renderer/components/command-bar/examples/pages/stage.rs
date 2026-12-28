@@ -103,7 +103,8 @@ fn give(what: &str) {
 fn fill(app: &App, state: &Value) {
     let mut world = state.as_object().cloned().unwrap_or_default();
     if let Some(hidden) = world.remove("hidePills") {
-        app.overflow.replace(serde_json::from_value(hidden).unwrap());
+        app.overflow
+            .replace(serde_json::from_value(hidden).unwrap());
     }
     let push = world.remove("push");
     let reconciles = world.remove("reconciles").is_some();
@@ -117,7 +118,8 @@ fn fill(app: &App, state: &Value) {
         // Later, as the listeners enter the screens by themselves.
         wasm_bindgen_futures::spawn_local(async move { give(&what) });
     }
-    if let Some([method, values @ ..]) = push.as_ref().and_then(Value::as_array).map(Vec::as_slice) {
+    if let Some([method, values @ ..]) = push.as_ref().and_then(Value::as_array).map(Vec::as_slice)
+    {
         let method = method.as_str().unwrap();
         let (channel, message) = push_of(method, values).unwrap();
         app.main.push(channel, &message);
@@ -137,7 +139,8 @@ fn browsers() -> Vec<Value> {
     let panes = document
         .query_selector_all("[data-testid=\"command-terminal-browser-pane\"]")
         .unwrap();
-    let panes = (0..panes.length()).filter_map(|index| panes.item(index)?.dyn_into::<HtmlElement>().ok());
+    let panes =
+        (0..panes.length()).filter_map(|index| panes.item(index)?.dyn_into::<HtmlElement>().ok());
     let shown = panes.map(|pane| {
         let style = pane.style();
         let text = |name: &str| style.get_property_value(name).unwrap();
@@ -147,8 +150,8 @@ fn browsers() -> Vec<Value> {
         };
         let names = pane.get_attribute_names().into_iter();
         let names = names.filter_map(|name| name.as_string()).filter(|name| {
-            let is_ours =
-                name.starts_with("data-") || matches!(name.as_str(), "class" | "inert" | "aria-hidden");
+            let is_ours = name.starts_with("data-")
+                || matches!(name.as_str(), "class" | "inert" | "aria-hidden");
             is_ours && name != "data-dioxus-id"
         });
         let attributes: BTreeMap<String, Option<String>> = names
@@ -254,7 +257,9 @@ pub fn Walks() -> Element {
 
 #[component]
 fn OneWalk(shown: Shown) -> Element {
-    let Shown { walk, main, app, .. } = shown;
+    let Shown {
+        walk, main, app, ..
+    } = shown;
     use_app(&main, |made| {
         let mut state = json!({ "project": "p", "isVisible": true });
         let more = walk.state.as_object().cloned().unwrap_or_default();

@@ -8,7 +8,9 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::agent::directive_builders::{
     BackgroundLaunchDirective, append_background_launch, append_background_stop,
 };
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookCommandError, HookShell, encode_hook_spec};
+use kangentic_agent_common::agent::hook_utils::{
+    AgentHook, HookCommandError, HookShell, encode_hook_spec,
+};
 use kangentic_agent_common::agent::wsl_hook_transport::{
     WslHookPaths, WslHookReplyKind, wsl_hook_reply_command,
 };
@@ -42,7 +44,9 @@ pub fn background_stop_directives(spec: &BackgroundCommandSpec) -> Vec<String> {
 
 /// What the hint hook needs to know, or `None` when the CLI takes no text beside a tool's result.
 #[must_use]
-pub fn background_shell_hint_spec_of(spec: &BackgroundCommandSpec) -> Option<BackgroundShellHintSpecV2> {
+pub fn background_shell_hint_spec_of(
+    spec: &BackgroundCommandSpec,
+) -> Option<BackgroundShellHintSpecV2> {
     let reply = spec.hint_reply.clone()?;
     Some(BackgroundShellHintSpecV2 {
         launch: launch_of(spec),

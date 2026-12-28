@@ -1,7 +1,9 @@
 //! A menu where the pointer is.
 
 use dioxus::prelude::*;
-use kangentic_ui_board::context_menu_placement::{MenuPlacement, MenuSize, Pointer, place_context_menu};
+use kangentic_ui_board::context_menu_placement::{
+    MenuPlacement, MenuSize, Pointer, place_context_menu,
+};
 use kangentic_ui_common::page::{self, use_element_ref, use_escape, use_outside_press};
 use kangentic_ui_common::portal::Portal;
 use kangentic_ui_stores_board::screen::use_effect_on;

@@ -16,7 +16,14 @@ use super::transcript_locator::{ClaudeTranscriptLocator, ClaudeTranscriptQuery};
 
 const OPENING_TAG: &str = "<task-notification>";
 const CLOSING_TAG: &str = "</task-notification>";
-const TERMINAL_STATUSES: [&str; 6] = ["completed", "failed", "killed", "cancelled", "aborted", "stopped"];
+const TERMINAL_STATUSES: [&str; 6] = [
+    "completed",
+    "failed",
+    "killed",
+    "cancelled",
+    "aborted",
+    "stopped",
+];
 const CURSOR_LIMIT: usize = 32;
 const NEWLINE: u8 = b'\n';
 
@@ -33,9 +40,11 @@ pub(crate) fn is_short_id(id: &str) -> bool {
 /// What is inside each notification. One ends at its closing tag or at the next opening one, whichever is first, so an
 /// id is never paired with the status of another notification.
 fn notifications(text: &str) -> impl Iterator<Item = &str> {
-    text.split(OPENING_TAG)
-        .skip(1)
-        .map(|block| block.split_once(CLOSING_TAG).map_or(block, |(inside, _)| inside))
+    text.split(OPENING_TAG).skip(1).map(|block| {
+        block
+            .split_once(CLOSING_TAG)
+            .map_or(block, |(inside, _)| inside)
+    })
 }
 
 /// Whether a notification says that the work is over. A `Monitor` that ran out of time has no status and says it in
@@ -125,7 +134,11 @@ impl ClaudeShellNotifications {
     }
 
     /// `reportTerminatedBackgroundShells(options)`: those of `shell_ids` that ended since the last call, each once.
-    pub fn report_terminated(&self, query: &ClaudeTranscriptQuery, shell_ids: &[String]) -> Vec<String> {
+    pub fn report_terminated(
+        &self,
+        query: &ClaudeTranscriptQuery,
+        shell_ids: &[String],
+    ) -> Vec<String> {
         if shell_ids.is_empty() || !is_short_id(&query.agent_session_id) {
             return Vec::new();
         }

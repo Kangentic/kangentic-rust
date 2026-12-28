@@ -40,7 +40,11 @@ impl LocalArtifacts {
     ///
     /// # Errors
     /// When the project's host is not available, or the sheet cannot be written.
-    pub async fn write_task_canvas_sheet(&self, place: &ArtifactPlace, task: &Task) -> Result<TaskDrawings> {
+    pub async fn write_task_canvas_sheet(
+        &self,
+        place: &ArtifactPlace,
+        task: &Task,
+    ) -> Result<TaskDrawings> {
         let drawings = self.task_drawings(place, task)?;
         write_canvas_sheet(drawings.drawings.as_ref(), &drawings.folder).await?;
         Ok(drawings)

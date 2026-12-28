@@ -28,8 +28,8 @@ use wasm_bindgen_futures::{future_to_promise, spawn_local};
 use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
 use crate::pane_messages::{
-    ActOnPane, CapturePane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PagePanePlace, PagePaneTint,
-    PaneStill, PaneTells, PixelRect, RunInPane, Wheel,
+    ActOnPane, CapturePane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PagePanePlace,
+    PagePaneTint, PaneStill, PaneTells, PixelRect, RunInPane, Wheel,
 };
 
 /// The mouse has left the app's page for a pane when it was at most this far from the pane.
@@ -53,7 +53,9 @@ const TAB_STOPS: &str = "a[href], button, input, select, textarea, summary, ifra
 
 /// Gives the keyboard to the control beside a pane in the app's page, or to the one at the other end after the last.
 fn focus_beside(pane: &Element, backward: bool) {
-    let Some(document) = page::document() else { return };
+    let Some(document) = page::document() else {
+        return;
+    };
     let Some(stops) = document.query_selector_all(TAB_STOPS).ok() else {
         return;
     };
@@ -80,7 +82,9 @@ fn takes_tab(element: &Element) -> bool {
     let Some(control) = element.dyn_ref::<HtmlElement>() else {
         return false;
     };
-    let is_off = element.matches(":disabled, [inert], [inert] *").unwrap_or(true);
+    let is_off = element
+        .matches(":disabled, [inert], [inert] *")
+        .unwrap_or(true);
     let is_seen = page::window()
         .and_then(|window| window.get_computed_style(element).ok().flatten())
         .and_then(|style| style.get_property_value("visibility").ok())
@@ -161,7 +165,10 @@ fn pixels(length: f64) -> i32 {
 /// In the pixels of the glass. Edges are rounded and not lengths, so two that touch still do.
 fn on_the_glass(rect: &Rect, corner: (f64, f64), scale: f64) -> PixelRect {
     let edge = |length: f64| pixels(length * scale);
-    let (x, y) = (edge(rect.left) - edge(corner.0), edge(rect.top) - edge(corner.1));
+    let (x, y) = (
+        edge(rect.left) - edge(corner.0),
+        edge(rect.top) - edge(corner.1),
+    );
     PixelRect {
         x,
         y,
@@ -191,7 +198,10 @@ fn place_on_the_glass(place: &PanePlace) -> PagePanePlace {
 }
 
 fn is_in(rect: &Rect, (x, y): (f64, f64), reach: f64) -> bool {
-    rect.left - reach <= x && x <= rect.right + reach && rect.top - reach <= y && y <= rect.bottom + reach
+    rect.left - reach <= x
+        && x <= rect.right + reach
+        && rect.top - reach <= y
+        && y <= rect.bottom + reach
 }
 
 fn js_error(error: &CaughtError) -> JsValue {
@@ -249,7 +259,11 @@ impl PagePanes {
             Box::new(move |push| {
                 let Some(pane) = this.upgrade() else { return };
                 match serde_json::from_value::<OnZoomChanged>(push) {
-                    Ok(changed) if pane.id().is_some_and(|id| is_number(changed.web_contents_id, id)) => {
+                    Ok(changed)
+                        if pane
+                            .id()
+                            .is_some_and(|id| is_number(changed.web_contents_id, id)) =>
+                    {
                         pane.zoom.set(Some(changed.factor.get()));
                     }
                     Ok(_) => {}
@@ -275,7 +289,10 @@ impl PagePane {
         self.keeps.borrow_mut().push(Box::new(kept));
     }
 
-    fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.app.core, spawn_local, message)
     }
 
@@ -355,12 +372,16 @@ impl PagePane {
         // The page lies over it, and has marks of its own.
         // Fails only for a name that no style has.
         let _ = control.style().set_property("outline", "none");
-        let Some(document) = page::document() else { return };
+        let Some(document) = page::document() else {
+            return;
+        };
         // Only the key goes in. The app takes the keyboard from a page for an agent, and the focus is still here then.
         let tab = Rc::new(Cell::new(None));
         let is_tab = Rc::clone(&tab);
         let pressed = Listener::capture(&document, "keydown", move |event| {
-            let key = event.dyn_ref::<KeyboardEvent>().filter(|key| key.key() == "Tab");
+            let key = event
+                .dyn_ref::<KeyboardEvent>()
+                .filter(|key| key.key() == "Tab");
             is_tab.set(key.map(|key| (key.shift_key(), key.time_stamp())));
         });
         let this = Weak::clone(&self.this);
@@ -431,7 +452,9 @@ impl PagePane {
         let this = Weak::clone(&self.this);
         Subscription::new(move || {
             if let Some(pane) = this.upgrade() {
-                pane.hears.borrow_mut().retain(|(listener, _)| *listener != id);
+                pane.hears
+                    .borrow_mut()
+                    .retain(|(listener, _)| *listener != id);
             }
         })
     }
@@ -608,7 +631,10 @@ impl Webview for PagePane {
     }
 
     fn can_go_back(&self) -> bool {
-        self.last.borrow().as_ref().is_some_and(|last| last.can_go_back)
+        self.last
+            .borrow()
+            .as_ref()
+            .is_some_and(|last| last.can_go_back)
     }
 
     fn can_go_forward(&self) -> bool {
@@ -630,7 +656,9 @@ impl Webview for PagePane {
         if !self.answers() {
             return not_ready();
         }
-        let asked = self.ask(CapturePane { key: self.key.get() });
+        let asked = self.ask(CapturePane {
+            key: self.key.get(),
+        });
         Box::pin(async move {
             asked.await.map(|image| GuestImage {
                 data_url: image.data_url,
@@ -644,7 +672,9 @@ impl Webview for PagePane {
         if !self.answers() {
             return Box::pin(ready(Ok(None)));
         }
-        Box::pin(self.ask(PaneStill { key: self.key.get() }))
+        Box::pin(self.ask(PaneStill {
+            key: self.key.get(),
+        }))
     }
 
     fn run_script(&self, script: &str) -> Answer<Value> {
@@ -691,7 +721,9 @@ impl Webview for PagePane {
         // Dictation finds the pane that has the focus by its element, and writes into the page through it.
         let this = Weak::clone(&self.this);
         let runs = Closure::<dyn FnMut(String) -> Promise>::new(move |script: String| {
-            let answer = this.upgrade().map_or_else(not_ready, |pane| pane.run(&script));
+            let answer = this
+                .upgrade()
+                .map_or_else(not_ready, |pane| pane.run(&script));
             future_to_promise(async move {
                 let answer = answer.await.map_err(|error| js_error(&error))?;
                 js_sys::JSON::parse(&answer.to_string())

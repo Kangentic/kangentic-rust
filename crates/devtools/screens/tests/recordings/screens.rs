@@ -195,7 +195,10 @@ impl Drawn {
         let click = Event::new(Rc::new(click) as Rc<dyn Any>, false);
         self.page.runtime().handle_event("click", click, element);
         let mut context = Context::from_waker(Waker::noop());
-        while pin!(self.page.wait_for_work()).poll(&mut context).is_ready() {
+        while pin!(self.page.wait_for_work())
+            .poll(&mut context)
+            .is_ready()
+        {
             self.page.render_immediate(&mut NoOpMutations);
         }
     }
@@ -230,7 +233,8 @@ fn a_click_in_the_test_panel_does_what_the_original_does() {
         };
         with_console(&talk, || {
             let mut harness = Drawn::new(VirtualDom::new_with_props(Harness, props));
-            let is_on = |harness: &Drawn| dioxus_ssr::render(&harness.page).contains("Stop Low Memory");
+            let is_on =
+                |harness: &Drawn| dioxus_ssr::render(&harness.page).contains("Stop Low Memory");
             if button != LOW_MEMORY {
                 return harness.click("data-testid", &button);
             }
@@ -246,7 +250,11 @@ fn a_click_in_the_test_panel_does_what_the_original_does() {
                 expected["works"] == json!([])
             );
         });
-        assert_eq!(json!(talk.said.take()), expected["said"], "{button} {scenario:?}");
+        assert_eq!(
+            json!(talk.said.take()),
+            expected["said"],
+            "{button} {scenario:?}"
+        );
     }
 }
 
@@ -280,7 +288,10 @@ fn Sections(props: SectionsProps) -> Element {
     let app = talk.clone();
     use_dev_actions_provider(|| Rc::new(FakeApp::new(&scenario, app)));
     let update_setting = move |update: SettingUpdate| {
-        talk.say("setting", [json!(update.patch), update.scope.as_str().into()]);
+        talk.say(
+            "setting",
+            [json!(update.patch), update.scope.as_str().into()],
+        );
     };
     rsx! {
         SettingsPanelProvider { update_setting,
@@ -338,7 +349,8 @@ fn a_button_of_the_cards_does_what_the_original_does() {
             "Allow unsafe operations" => "previewEvalEnabled",
             _ => "stallProfiler",
         };
-        let developer = value.map(|value| serde_json::from_value(json!({ setting: !value })).unwrap());
+        let developer =
+            value.map(|value| serde_json::from_value(json!({ setting: !value })).unwrap());
         let test_id = value.map_or(name, |_| format!("setting-row-developer.{setting}"));
 
         let talk = Rc::new(Talk::default());

@@ -10,7 +10,8 @@ use crate::{cases, check};
 
 #[test]
 fn places() {
-    let ids = |tasks: Vec<&Task>| -> Vec<String> { tasks.iter().map(|task| task.id.clone()).collect() };
+    let ids =
+        |tasks: Vec<&Task>| -> Vec<String> { tasks.iter().map(|task| task.id.clone()).collect() };
     check("card-gap", |_| CARD_GAP_PX);
     check("lane-tasks-for-drop", |case| {
         let tasks: Vec<Task> = case.argument(0);

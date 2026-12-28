@@ -26,7 +26,10 @@ pub fn parse_ollama_think_levels(help_text: &str) -> Vec<String> {
         return levels;
     };
     let groups = WORDS_WITH_SLASHES.all(line).into_iter();
-    for level in groups.flat_map(|group| group.split('/')).map(str::to_lowercase) {
+    for level in groups
+        .flat_map(|group| group.split('/'))
+        .map(str::to_lowercase)
+    {
         if level != "true" && level != "false" && !levels.contains(&level) {
             levels.push(level);
         }
@@ -40,7 +43,10 @@ pub fn parse_ollama_model_list(stdout: &str) -> Vec<String> {
     pattern!(FIRST_COLUMN, r"^\S+");
     let lines = stdout.split('\n').map(js::trim);
     let names = lines.filter_map(|line| FIRST_COLUMN.group(line, 0));
-    let mut models: Vec<String> = names.filter(|name| *name != "NAME").map(str::to_owned).collect();
+    let mut models: Vec<String> = names
+        .filter(|name| *name != "NAME")
+        .map(str::to_owned)
+        .collect();
     models.sort_by(|left, right| js::compare_units(left, right));
     models.dedup();
     models
@@ -73,7 +79,11 @@ impl OllamaCli {
         let words: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
         let target = match known_target {
             Some(target) => Some(target.clone()),
-            None => self.targets.resolve_cli_target(Some(cli_path), true).await.ok()?,
+            None => self
+                .targets
+                .resolve_cli_target(Some(cli_path), true)
+                .await
+                .ok()?,
         };
         if let Some(target) = target {
             let options = ExecCliOptions {
@@ -94,7 +104,9 @@ impl OllamaCli {
             let line = format!("{} {}", quote_cmd_executable(cli_path), args.join(" "));
             self.off_main.exec_async(&line, options).await
         } else {
-            self.off_main.exec_file_async(cli_path, &words, options).await
+            self.off_main
+                .exec_file_async(cli_path, &words, options)
+                .await
         };
         Some(output.ok()?.stdout)
     }

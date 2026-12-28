@@ -61,7 +61,8 @@ pub fn TrelloBoardPicker(props: SourcePickerProps) -> Element {
         let mut sources = existing_sources.iter();
         sources
             .find(|source| {
-                source.source.known() == Some(ExternalSource::Trello) && source.repository == board.short_link
+                source.source.known() == Some(ExternalSource::Trello)
+                    && source.repository == board.short_link
             })
             .cloned()
     };

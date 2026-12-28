@@ -12,7 +12,9 @@ use kangentic_shared_types::{
     MAX_DEVICE_NAME_LENGTH, MobileAccessLevel, MobileCapabilityVerb, MobilePairedDevice, OrUnknown,
 };
 use kangentic_ui_backlog::asking::{Host, Show as _, go_on};
-use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogFooterActions, DialogSaveAction};
+use kangentic_ui_common::dialogs::base_dialog::{
+    BaseDialog, DialogFooterActions, DialogSaveAction,
+};
 use kangentic_ui_common::page;
 use kangentic_ui_common::pill::{Pill, PillSize};
 use kangentic_ui_common::portal::Portal;
@@ -38,10 +40,19 @@ pub(crate) fn capabilities_for_level(level: MobileAccessLevel) -> Vec<MobileCapa
 }
 
 fn in_shared_types(verbs: &[CapabilityVerb]) -> Vec<MobileCapabilityVerb> {
-    let named = |verb: &MobileCapabilityVerb| verbs.iter().any(|known| known.as_str() == verb.as_str());
-    let mut shared: Vec<_> = MobileCapabilityVerb::ALL.iter().copied().filter(named).collect();
+    let named =
+        |verb: &MobileCapabilityVerb| verbs.iter().any(|known| known.as_str() == verb.as_str());
+    let mut shared: Vec<_> = MobileCapabilityVerb::ALL
+        .iter()
+        .copied()
+        .filter(named)
+        .collect();
     // In the order of the list, which is not the one of the type.
-    shared.sort_by_key(|verb| verbs.iter().position(|known| known.as_str() == verb.as_str()));
+    shared.sort_by_key(|verb| {
+        verbs
+            .iter()
+            .position(|known| known.as_str() == verb.as_str())
+    });
     shared
 }
 
@@ -116,16 +127,18 @@ pub fn EditPhoneDialog(
             grant_draft.set(grant_of(&capabilities_for_level(level)));
         }
     });
-    let set_verbs = use_callback(move |(verbs, is_allowed): (Vec<MobileCapabilityVerb>, bool)| {
-        custom_pinned.set(false);
-        let verbs = grant_of(&verbs);
-        let mut grant = grant_draft.write();
-        if is_allowed {
-            grant.extend(verbs);
-        } else {
-            grant.retain(|verb| !verbs.contains(verb));
-        }
-    });
+    let set_verbs = use_callback(
+        move |(verbs, is_allowed): (Vec<MobileCapabilityVerb>, bool)| {
+            custom_pinned.set(false);
+            let verbs = grant_of(&verbs);
+            let mut grant = grant_draft.write();
+            if is_allowed {
+                grant.extend(verbs);
+            } else {
+                grant.retain(|verb| !verbs.contains(verb));
+            }
+        },
+    );
     let save = use_callback({
         let device = device.clone();
         move |()| {
@@ -133,7 +146,8 @@ pub fn EditPhoneDialog(
                 return;
             }
             saving.show(true);
-            let (app, mobile, host, device) = (app.clone(), mobile.clone(), host.clone(), device.clone());
+            let (app, mobile, host, device) =
+                (app.clone(), mobile.clone(), host.clone(), device.clone());
             let name = js::trim(&name_draft.peek()).to_owned();
             let grant = grant_draft.peek().clone();
             drop(go_on(async move {
@@ -142,11 +156,14 @@ pub fn EditPhoneDialog(
                         mobile.rename_device(&device.device_id, &name).await?;
                     }
                     let verbs = MobileCapabilityVerb::ALL.iter().copied();
-                    let grant: Vec<_> = verbs.filter(|verb| grant.contains(verb.as_str())).collect();
+                    let grant: Vec<_> =
+                        verbs.filter(|verb| grant.contains(verb.as_str())).collect();
                     let names: Vec<_> = grant.iter().map(|verb| verb.as_str()).collect();
                     let held: Vec<_> = device.capabilities.iter().map(OrUnknown::as_str).collect();
                     if !levels::same_verb_set(&names, &held) {
-                        mobile.set_device_capabilities(&device.device_id, &grant).await?;
+                        mobile
+                            .set_device_capabilities(&device.device_id, &grant)
+                            .await?;
                     }
                     Ok(())
                 };
@@ -256,7 +273,10 @@ fn PermissionSection(
     let (name, scope) = group.labels();
     let group_name = name.show();
     let group = group.as_str();
-    let allowed_count = verbs.iter().filter(|verb| grant.contains(verb.as_str())).count();
+    let allowed_count = verbs
+        .iter()
+        .filter(|verb| grant.contains(verb.as_str()))
+        .count();
     let total_count = verbs.len();
     let rows = verbs.clone().into_iter().map(|verb| {
         let label = mobile_permission_label(verb);

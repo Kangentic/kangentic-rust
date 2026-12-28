@@ -55,9 +55,13 @@ impl Link {
             " (ctrl + click)"
         };
         let url = unescaped(&self.url).replace(' ', "%20");
-        let scheme = url.split_once(':').map(|(scheme, _)| scheme.to_ascii_lowercase());
+        let scheme = url
+            .split_once(':')
+            .map(|(scheme, _)| scheme.to_ascii_lowercase());
         let link = match scheme.as_deref() {
-            Some("http" | "https") => Some((url.clone(), if is_placeholder(&url) { "" } else { &url })),
+            Some("http" | "https") => {
+                Some((url.clone(), if is_placeholder(&url) { "" } else { &url }))
+            }
             Some("file") if url.starts_with("file:") => {
                 Some((file_path(&url, system == System::Windows), ""))
             }
@@ -128,12 +132,20 @@ fn file_path(url: &str, is_windows: bool) -> String {
     let path = if !host.is_empty() && path.len() > 1 {
         format!("//{}{path}", decoded(host))
     } else if has_drive {
-        format!("{}{}", char::from(bytes[1]).to_ascii_lowercase(), &path[2..])
+        format!(
+            "{}{}",
+            char::from(bytes[1]).to_ascii_lowercase(),
+            &path[2..]
+        )
     } else {
         path
     };
     let place = place.map(|place| format!("#{}", decoded(place)));
-    let path = if is_windows { path.replace('/', "\\") } else { path };
+    let path = if is_windows {
+        path.replace('/', "\\")
+    } else {
+        path
+    };
     format!("{path}{}", place.unwrap_or_default())
 }
 
@@ -220,7 +232,9 @@ impl Read {
             Self::Http(0) if letter == b'f' => Some(Self::File(1)),
             Self::Http(4) if letter == b's' => Some(Self::Named(0)),
             Self::Http(4) if letter == b':' => Some(Self::Named(1)),
-            Self::Http(count) => (b"http".get(count) == Some(&letter)).then_some(Self::Http(count + 1)),
+            Self::Http(count) => {
+                (b"http".get(count) == Some(&letter)).then_some(Self::Http(count + 1))
+            }
             Self::File(count) if b"file".get(count) == Some(&letter) => Some(if count == 3 {
                 Self::Named(0)
             } else {
@@ -363,7 +377,9 @@ struct Scanner<'text> {
 }
 
 fn is_blank(unit: u16) -> bool {
-    [b' ', b'\t', b'\n', 0x0C, b'\r'].map(u16::from).contains(&unit)
+    [b' ', b'\t', b'\n', 0x0C, b'\r']
+        .map(u16::from)
+        .contains(&unit)
 }
 
 fn is_word(unit: u16) -> bool {
@@ -387,7 +403,9 @@ impl Scanner<'_> {
     fn is_there(&self, at: usize, text: &str) -> bool {
         self.source.get(at..at + text.len()).is_some_and(|there| {
             let mut pairs = there.iter().zip(text.bytes());
-            pairs.all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&byte)))
+            pairs.all(|(unit, byte)| {
+                u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&byte))
+            })
         })
     }
 
@@ -536,7 +554,8 @@ impl Scanner<'_> {
         if !self.peek().is_some_and(is_first) {
             return String::new();
         }
-        let start = self.take_while(|unit| is_first(unit) || [b'-', b'.'].map(u16::from).contains(&unit));
+        let start =
+            self.take_while(|unit| is_first(unit) || [b'-', b'.'].map(u16::from).contains(&unit));
         self.text(start).to_ascii_lowercase()
     }
 
@@ -562,7 +581,8 @@ impl Scanner<'_> {
         if self.takes("/>") {
             self.within = Within::Content;
         } else if self.takes(">") {
-            let is_markup = ["text/x-handlebars-template", "text/html"].contains(&self.kind.as_str());
+            let is_markup =
+                ["text/x-handlebars-template", "text/html"].contains(&self.kind.as_str());
             self.within = match self.tag.as_str() {
                 "script" if !is_markup => Within::Script,
                 "style" => Within::Style,
@@ -575,8 +595,9 @@ impl Scanner<'_> {
     }
 
     fn attribute_value(&mut self) -> bool {
-        let ends =
-            |unit: u16| is_space(unit) || u8::try_from(unit).is_ok_and(|byte| b"\"'`=<>".contains(&byte));
+        let ends = |unit: u16| {
+            is_space(unit) || u8::try_from(unit).is_ok_and(|byte| b"\"'`=<>".contains(&byte))
+        };
         let start = self.take_while(|unit| !ends(unit));
         let is_named_type = self.attribute == "type";
         if self.at > start {
@@ -749,11 +770,15 @@ fn in_attributes(text: &Text, language: &str, address: &str) -> Vec<Link> {
 
 /// `validateRef`, `getWorkspaceUrl` and `validateAndCleanURI`
 fn address_of(written: &str, language: &str, address: &str) -> Option<String> {
-    let is_template = language == "handlebars" && (written.contains("{{") || written.contains("}}"));
+    let is_template =
+        language == "handlebars" && (written.contains("{{") || written.contains("}}"));
     let has_word = written.encode_utf16().any(is_word);
     let written_from = written.trim_start_matches(|letter: char| {
         let mut units = [0; 2];
-        letter.encode_utf16(&mut units).iter().all(|unit| is_space(*unit))
+        letter
+            .encode_utf16(&mut units)
+            .iter()
+            .all(|unit| is_space(*unit))
     });
     if is_template || !has_word || written.contains(['\n', '\r']) {
         return None;

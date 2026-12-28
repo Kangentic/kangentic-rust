@@ -10,7 +10,9 @@ use futures_util::future::{join, ready};
 use kangentic_agent_common::Platform;
 use kangentic_agent_launch::board_prompts::PasteFailure;
 use kangentic_artifacts::answer_turns::{AgentTurnEvent, AnswerTurns};
-use kangentic_artifacts::artifacts::design_agent_prompt::{DESIGN_AGENT_REMINDER, DesignAgentBriefs};
+use kangentic_artifacts::artifacts::design_agent_prompt::{
+    DESIGN_AGENT_REMINDER, DesignAgentBriefs,
+};
 use kangentic_artifacts::artifacts::design_guide_delivery::DesignGuideDeliveries;
 use kangentic_artifacts::artifacts::design_note_id::note_id_of;
 use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, Settings};
@@ -137,7 +139,8 @@ impl SessionFiles for FakeFiles {
             let there = self.there.clone();
             Some(DeliveredFile {
                 agent_path: format!("/captures/{name}"),
-                remove: async move { there.lock().unwrap().retain(|(kept, _)| *kept != name) }.boxed(),
+                remove: async move { there.lock().unwrap().retain(|(kept, _)| *kept != name) }
+                    .boxed(),
             })
         });
         Ok(delivered.collect())
@@ -334,18 +337,28 @@ impl Rig {
     }
 
     async fn deliver(&self, scope: DeliveryScope, input: Value) -> Result<Value, String> {
-        let sending = self.deliveries.send(scope, input, ArtifactNoteSender::Owner);
+        let sending = self
+            .deliveries
+            .send(scope, input, ArtifactNoteSender::Owner);
         let sent = sending.await.map_err(|error| error.to_string())?;
         Ok(json!(sent))
     }
 
-    async fn send(&self, task_id: &str, design_session: Option<&str>, input: Value) -> Result<Value, String> {
-        self.deliver(self.scope(task_id, design_session), input).await
+    async fn send(
+        &self,
+        task_id: &str,
+        design_session: Option<&str>,
+        input: Value,
+    ) -> Result<Value, String> {
+        self.deliver(self.scope(task_id, design_session), input)
+            .await
     }
 
     async fn relay(&self, task_id: &str, input: Value) -> Result<Value, String> {
         let scope = self.scope(task_id, DESIGNER);
-        let sending = self.deliveries.send(scope, input, ArtifactNoteSender::TaskAgent);
+        let sending = self
+            .deliveries
+            .send(scope, input, ArtifactNoteSender::TaskAgent);
         let sent = sending.await.map_err(|error| error.to_string())?;
         Ok(json!(sent))
     }
@@ -397,7 +410,9 @@ fn notes(text: &str) -> Value {
 }
 
 fn with(mut input: Value, more: Value) -> Value {
-    let Value::Object(more) = more else { return input };
+    let Value::Object(more) = more else {
+        return input;
+    };
     input.as_object_mut().unwrap().extend(more);
     input
 }
@@ -426,7 +441,10 @@ fn is_guided(message: &str) -> bool {
 async fn goes_into_the_running_agent_of_the_task() {
     let rig = Rig::new();
     let task = rig.task();
-    assert_eq!(rig.send(&task, OWN, notes("bluer")).await, sent("session-1"));
+    assert_eq!(
+        rig.send(&task, OWN, notes("bluer")).await,
+        sent("session-1")
+    );
     let pastes = rig.terminals.pastes.lock().unwrap().clone();
     assert_eq!(pastes.len(), 1);
     assert_eq!(
@@ -466,7 +484,10 @@ async fn is_held_for_an_agent_that_starts_and_said_to_be_sent() {
     let rig = Rig::new();
     let task = rig.task();
     rig.agents.set(|state| state.is_starting = true);
-    assert_eq!(rig.send(&task, OWN, notes("bluer")).await, sent("session-1"));
+    assert_eq!(
+        rig.send(&task, OWN, notes("bluer")).await,
+        sent("session-1")
+    );
     let (held_for, message) = rig.held().remove(0);
     assert_eq!(held_for.sent_to_session.as_deref(), Some("session-1"));
     assert_eq!(
@@ -476,12 +497,18 @@ async fn is_held_for_an_agent_that_starts_and_said_to_be_sent() {
     assert!(message.contains("bluer"));
 
     // The same again is one message, handed over.
-    assert_eq!(rig.send(&task, OWN, notes("bluer")).await, sent("session-1"));
+    assert_eq!(
+        rig.send(&task, OWN, notes("bluer")).await,
+        sent("session-1")
+    );
     assert_eq!(rig.held().len(), 1);
     assert_eq!(*rig.held.handed_over.lock().unwrap(), [held_for]);
 
     // A held message carries no image.
-    let image_too = with(notes("greener"), json!({ "images": [image(1, "elsewhere.png")] }));
+    let image_too = with(
+        notes("greener"),
+        json!({ "images": [image(1, "elsewhere.png")] }),
+    );
     assert_eq!(
         rig.send(&task, OWN, image_too).await,
         sent_without("session-1", &[1])
@@ -501,9 +528,15 @@ async fn is_held_for_an_agent_that_starts_and_said_to_be_sent() {
     // A session that takes no paste gets it too, and the owner hears that it waits.
     rig.agents.set(|state| state.is_writable = false);
     assert_eq!(rig.send(&task, OWN, notes("rounder")).await, held());
-    assert_eq!(rig.held()[2].0.sent_to_session.as_deref(), Some("session-1"));
+    assert_eq!(
+        rig.held()[2].0.sent_to_session.as_deref(),
+        Some("session-1")
+    );
     let refusal = "An image needs a running agent. Start the task first.";
-    assert_eq!(rig.send(&task, OWN, image_only).await, Err(refusal.to_owned()));
+    assert_eq!(
+        rig.send(&task, OWN, image_only).await,
+        Err(refusal.to_owned())
+    );
 }
 
 #[tokio::test]
@@ -647,8 +680,13 @@ async fn an_edit_names_the_boards_of_a_canvas() {
         "savedAt": "2026-01-01T00:00:00.000Z",
     });
     let task = rig.task_with(|record| record["original"] = original);
-    let boards =
-        [1, 2, 3].map(|number| board(&format!("board-{number}.html"), &format!("Board {number}"), None));
+    let boards = [1, 2, 3].map(|number| {
+        board(
+            &format!("board-{number}.html"),
+            &format!("Board {number}"),
+            None,
+        )
+    });
     rig.put(&task, "original/canvas.json", &manifest(&boards));
     let edit = json!({ "kind": "edit", "artifactId": ARTIFACT, "version": null, "notes": [] });
     let names_boards = |message: &str| message.contains("canvas.json lists its 3 boards in order");
@@ -674,7 +712,10 @@ async fn an_edit_names_the_boards_of_a_canvas() {
     assert_eq!(rig.held.handed_over.lock().unwrap().len(), 1);
 
     let refusal = "That artifact has no Original to build from.";
-    assert_eq!(rig.send(&rig.task(), OWN, edit).await, Err(refusal.to_owned()));
+    assert_eq!(
+        rig.send(&rig.task(), OWN, edit).await,
+        Err(refusal.to_owned())
+    );
 }
 
 #[tokio::test]
@@ -688,7 +729,10 @@ async fn refuses_what_is_no_message() {
             with(notes("a"), json!({ "kind": "canvas" })),
             "Write a note first",
         ),
-        (with(notes("a"), json!({ "notes": [] })), "Write a note first"),
+        (
+            with(notes("a"), json!({ "notes": [] })),
+            "Write a note first",
+        ),
         (
             with(notes("a"), json!({ "artifactId": 5 })),
             "That artifact is gone.",
@@ -706,7 +750,10 @@ async fn refuses_what_is_no_message() {
             "Write a note first",
         ),
     ] {
-        assert_eq!(rig.send(&task, DESIGNER, input).await, Err(refusal.to_owned()));
+        assert_eq!(
+            rig.send(&task, DESIGNER, input).await,
+            Err(refusal.to_owned())
+        );
     }
     assert_eq!(rig.pasted(), [""; 0]);
 }
@@ -724,7 +771,11 @@ async fn gives_the_design_guide_to_each_conversation_once() {
     rig.send(&task, OWN, notes("third")).await.unwrap();
     rig.agents.set(|state| state.live = Some("session-2"));
     rig.send(&task, OWN, notes("fourth")).await.unwrap();
-    let guided: Vec<bool> = rig.pasted().iter().map(|message| is_guided(message)).collect();
+    let guided: Vec<bool> = rig
+        .pasted()
+        .iter()
+        .map(|message| is_guided(message))
+        .collect();
     assert_eq!(guided, [true, false, false, true]);
     assert!(!rig.pasted()[0].contains(rule) && rig.pasted()[3].contains(rule));
 
@@ -743,12 +794,17 @@ async fn gives_the_design_guide_to_each_conversation_once() {
     let rig = Rig::new();
     let task = rig.task();
     for (conversation, text) in [("a", "first"), ("a", "second"), ("b", "third")] {
-        rig.sessions.add("design-session", &task, "claude", |session| {
-            session.agent_session_id = Some(conversation.to_owned());
-        });
+        rig.sessions
+            .add("design-session", &task, "claude", |session| {
+                session.agent_session_id = Some(conversation.to_owned());
+            });
         rig.send(&task, DESIGNER, notes(text)).await.unwrap();
     }
-    let guided: Vec<bool> = rig.pasted().iter().map(|message| is_guided(message)).collect();
+    let guided: Vec<bool> = rig
+        .pasted()
+        .iter()
+        .map(|message| is_guided(message))
+        .collect();
     assert_eq!(guided, [true, false, true]);
 
     // A held message is the first of the next agent.
@@ -819,7 +875,10 @@ async fn puts_the_picture_of_the_view_beside_the_session() {
 
     // One the host does not take is left out, and the notes still go. Nobody is told.
     rig.files.not_taken.lock().unwrap().push("artifact-1");
-    assert_eq!(rig.send(&task, DESIGNER, input).await, sent("design-session"));
+    assert_eq!(
+        rig.send(&task, DESIGNER, input).await,
+        sent("design-session")
+    );
     assert!(rig.pasted()[1].contains("bluer") && !rig.pasted()[1].contains("/captures/"));
 }
 
@@ -832,7 +891,10 @@ async fn names_each_image_and_counts_those_that_did_not_go() {
         notes(""),
         json!({ "notes": [], "images": [image(1, "/pasted/1.png")] }),
     );
-    assert_eq!(rig.send(&task, DESIGNER, alone).await, sent("design-session"));
+    assert_eq!(
+        rig.send(&task, DESIGNER, alone).await,
+        sent("design-session")
+    );
     let name = format!("artifact-image-1-{NOW_MS}.png");
     assert!(rig.pasted()[0].contains(&format!("Image 1: @/captures/{name}")));
     assert_eq!(
@@ -841,7 +903,11 @@ async fn names_each_image_and_counts_those_that_did_not_go() {
     );
 
     // One is gone, one is no pasted image, and one the host does not take.
-    rig.files.not_taken.lock().unwrap().push("artifact-image-3-");
+    rig.files
+        .not_taken
+        .lock()
+        .unwrap()
+        .push("artifact-image-3-");
     let mixed = [
         image(1, "/pasted/gone.png"),
         image(2, "/pasted/2.png"),
@@ -866,7 +932,10 @@ async fn names_each_image_and_counts_those_that_did_not_go() {
     let result = rig
         .send(&task, DESIGNER, with(notes("bluer"), images(&too_many)))
         .await;
-    assert_eq!(result, sent_without("design-session", &[MAX_MESSAGE_IMAGES + 1]));
+    assert_eq!(
+        result,
+        sent_without("design-session", &[MAX_MESSAGE_IMAGES + 1])
+    );
 
     // A held message carries none, and says so for each.
     rig.agents.set(|state| state.has_left = true);
@@ -900,7 +969,8 @@ async fn refuses_a_message_whose_every_image_is_gone() {
     );
     let two = "The images could not be sent. Paste them again.";
     assert_eq!(
-        rig.send(&task, DESIGNER, input(&[gone.clone(), gone])).await,
+        rig.send(&task, DESIGNER, input(&[gone.clone(), gone]))
+            .await,
         Err(two.to_owned())
     );
     // The picture of the view is taken back, for no message names it.
@@ -918,7 +988,10 @@ async fn a_paste_that_failed_takes_everything_back() {
         notes("lost"),
         json!({ "capturePngBase64": CAPTURE, "images": [image(1, "/pasted/1.png"), image(2, "/pasted/2.png")] }),
     );
-    assert_eq!(rig.send(&task, DESIGNER, input).await, Err(CLOSED.to_owned()));
+    assert_eq!(
+        rig.send(&task, DESIGNER, input).await,
+        Err(CLOSED.to_owned())
+    );
     assert_eq!(rig.files.targets.lock().unwrap().len(), 1);
     assert_eq!(*rig.files.there.lock().unwrap(), []);
     assert_eq!(rig.kept(&task), json!([null, null]));
@@ -970,7 +1043,9 @@ async fn pastes_one_at_a_time_in_the_order_of_the_calls() {
     let first = tokio::spawn(first);
     let elsewhere = rig.task();
     assert!(rig.order.is_in_flight("project-1", &task));
-    rig.send(&elsewhere, DESIGNER, notes("other task")).await.unwrap();
+    rig.send(&elsewhere, DESIGNER, notes("other task"))
+        .await
+        .unwrap();
     assert_eq!(rig.pasted().len(), 1);
 
     let go_on = rig.hold_next_paste();
@@ -1016,7 +1091,10 @@ async fn tells_a_design_agent_its_whole_job_once() {
     rig.send(&task, DESIGNER, notes("second")).await.unwrap();
     let pasted = rig.pasted();
     let whole = |message: &String| message.contains("You are the Design agent for this task.");
-    assert_eq!(pasted.iter().map(whole).collect::<Vec<_>>(), [true, true, false]);
+    assert_eq!(
+        pasted.iter().map(whole).collect::<Vec<_>>(),
+        [true, true, false]
+    );
     assert!(pasted[2].contains(DESIGN_AGENT_REMINDER));
     // The owner's words open the message, so a column that looks for them finds them.
     let openings: Vec<&str> = pasted
@@ -1039,9 +1117,13 @@ async fn keeps_the_notes_and_closes_the_build_before_the_paste() {
     let task = rig.task();
     let turn = build_turn("design-session");
     let note_save = |task: &str| {
-        rig.builds.note_save("project-1", task, ARTIFACT, Some(&turn), 1);
+        rig.builds
+            .note_save("project-1", task, ARTIFACT, Some(&turn), 1);
     };
-    let version_for = |task: &str| rig.builds.version_for("project-1", task, ARTIFACT, Some(&turn));
+    let version_for = |task: &str| {
+        rig.builds
+            .version_for("project-1", task, ARTIFACT, Some(&turn))
+    };
     note_save(&task);
     let seen = Arc::new(Mutex::new(None));
     let (memory, builds) = (rig.memory.clone(), rig.builds.clone());
@@ -1097,8 +1179,9 @@ async fn the_build_ends_with_the_turn_that_answers() {
 
     // It is noted before the paste, inside of which the answer can come.
     let answers = rig.answers.clone();
-    *rig.terminals.at_paste.lock().unwrap() =
-        Some(Box::new(move |paste| answers.on_session_gone(&paste.session_id)));
+    *rig.terminals.at_paste.lock().unwrap() = Some(Box::new(move |paste| {
+        answers.on_session_gone(&paste.session_id)
+    }));
     rig.send(&task, DESIGNER, notes("wider")).await.unwrap();
     assert_eq!(rig.ended(), 2);
 
@@ -1109,7 +1192,12 @@ async fn the_build_ends_with_the_turn_that_answers() {
     let row_of = || {
         rig.databases.connection(|connection| {
             let messages = SentSessionMessageRepository::new(connection, &SystemStamps);
-            messages.list_held_for_task(&task).unwrap().remove(0).message.id
+            messages
+                .list_held_for_task(&task)
+                .unwrap()
+                .remove(0)
+                .message
+                .id
         })
     };
     for ended in [1, 2] {
@@ -1205,20 +1293,33 @@ async fn a_brief_waits_in_the_same_line() {
     assert!(message.contains("SERVED") && message.ends_with("\n\nDraw the settings page."));
 
     let turn = build_turn("design-session");
-    rig.builds.note_save("project-1", &task, "one", Some(&turn), 1);
+    rig.builds
+        .note_save("project-1", &task, "one", Some(&turn), 1);
     rig.builds
         .note_save("project-1", "task-other", "two", Some(&turn), 5);
     deliveries.close_task_builds("project-1", &task);
-    let open = |task: &str, artifact: &str| rig.builds.version_for("project-1", task, artifact, Some(&turn));
-    assert_eq!((open(&task, "one"), open("task-other", "two")), (None, Some(5)));
+    let open = |task: &str, artifact: &str| {
+        rig.builds
+            .version_for("project-1", task, artifact, Some(&turn))
+    };
+    assert_eq!(
+        (open(&task, "one"), open("task-other", "two")),
+        (None, Some(5))
+    );
 }
 
 #[tokio::test]
 async fn a_brief_names_the_newest_wireframes_of_the_task() {
     let rig = Rig::new();
     let project = project(&rig.project_path());
-    let store = rig.artifacts.store(&rig.artifacts.place_of(&project)).unwrap();
-    let none = rig.deliveries.newest_wireframe_boards(&project, "task-1").await;
+    let store = rig
+        .artifacts
+        .store(&rig.artifacts.place_of(&project))
+        .unwrap();
+    let none = rig
+        .deliveries
+        .newest_wireframe_boards(&project, "task-1")
+        .await;
     assert!(none.unwrap().is_empty());
     let boards = [board("cart.html", "Cart", Some("wireframe"))];
     let files = vec![
@@ -1232,7 +1333,10 @@ async fn a_brief_names_the_newest_wireframes_of_the_task() {
         ..SaveVersionInput::default()
     };
     store.save_version(&input).await.unwrap();
-    let named = rig.deliveries.newest_wireframe_boards(&project, "task-1").await;
+    let named = rig
+        .deliveries
+        .newest_wireframe_boards(&project, "task-1")
+        .await;
     assert_eq!(named.unwrap().len(), 1);
 }
 

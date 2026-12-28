@@ -15,10 +15,10 @@ use kangentic_shared_content::artifacts::task_artifacts::{
 use kangentic_shared_content::board::label_usage::tally_label_usage;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ArchivedTasksPreview, AutoCommandState, BoardArchivedPreview, LocalArtifactSummary, Number, OrUnknown,
-    PermissionMode, PlanApproval, Task, TaskArtifact, TaskArtifactChanges, TaskArtifactSource,
-    TaskCreateInput, TaskMoveInput, TaskMoveProvenance, TaskMoveRecordOrigin, TaskRunMode, TaskUpdateInput,
-    TaskWorkflowMembership, WorktreeSkipReason,
+    ArchivedTasksPreview, AutoCommandState, BoardArchivedPreview, LocalArtifactSummary, Number,
+    OrUnknown, PermissionMode, PlanApproval, Task, TaskArtifact, TaskArtifactChanges,
+    TaskArtifactSource, TaskCreateInput, TaskMoveInput, TaskMoveProvenance, TaskMoveRecordOrigin,
+    TaskRunMode, TaskUpdateInput, TaskWorkflowMembership, WorktreeSkipReason,
 };
 use rusqlite::{Connection, Params, params};
 use serde::{Deserialize, Serialize};
@@ -261,7 +261,10 @@ impl<'a> TaskRepository<'a> {
     fn allocate_display_id(&self) -> Result<Number> {
         let sql = "SELECT value FROM project_meta WHERE key = 'display_id_high_water'";
         let stored: Option<String> = first(self.connection, sql, [], |row| at(row, 0))?;
-        let high_water = stored.as_deref().and_then(js::parse_int).unwrap_or_default();
+        let high_water = stored
+            .as_deref()
+            .and_then(js::parse_int)
+            .unwrap_or_default();
         let sql = "SELECT COALESCE(MAX(display_id), 0) FROM tasks";
         let max: Option<Number> = first(self.connection, sql, [], |row| at(row, 0))?;
         let display_id = Number::new(high_water.max(max.map_or(0.0, Number::get)) + 1.0);
@@ -301,7 +304,8 @@ impl<'a> TaskRepository<'a> {
     /// # Errors
     /// When there is no such task, or `SQLite` fails.
     pub fn record_worktree(&self, id: &str, worktree: NewWorktree<'_>) -> Result<()> {
-        let filled = |text: Option<&'_ str>| text.filter(|text| !text.is_empty()).map(str::to_owned);
+        let filled =
+            |text: Option<&'_ str>| text.filter(|text| !text.is_empty()).map(str::to_owned);
         write_transaction(self.connection, |_| {
             let mut task = self.existing(id)?;
             let is_same_branch = task.branch_name.as_deref() == Some(worktree.branch_name);
@@ -326,7 +330,11 @@ impl<'a> TaskRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn set_worktree_skip_reason(&self, task_id: &str, reason: Option<WorktreeSkipReason>) -> Result<()> {
+    pub fn set_worktree_skip_reason(
+        &self,
+        task_id: &str,
+        reason: Option<WorktreeSkipReason>,
+    ) -> Result<()> {
         self.change(
             "UPDATE tasks SET worktree_skip_reason = ? WHERE id = ?",
             (reason.map(WorktreeSkipReason::as_str), task_id),
@@ -344,7 +352,10 @@ impl<'a> TaskRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn set_fork_point_sha(&self, task_id: &str, sha: Option<&str>) -> Result<()> {
-        self.change("UPDATE tasks SET fork_point_sha = ? WHERE id = ?", (sha, task_id))
+        self.change(
+            "UPDATE tasks SET fork_point_sha = ? WHERE id = ?",
+            (sha, task_id),
+        )
     }
 
     /// Finds the worktree folder of a task from before the folder was recorded, by where its last session ran.
@@ -427,7 +438,9 @@ impl<'a> TaskRepository<'a> {
             worktree_path: None,
             worktree_folder: None,
             worktree_skip_reason: None,
-            branch_name: branch_name.filter(|name| !name.is_empty()).map(str::to_owned),
+            branch_name: branch_name
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned),
             pr_number: None,
             pr_url: None,
             pr_state: None,
@@ -460,8 +473,10 @@ impl<'a> TaskRepository<'a> {
             automations_disabled: input.automations_disabled.unwrap_or_default(),
             workflow_id: workflow.map(|workflow| workflow.workflow_id.clone()),
             workflow_project_id: workflow.map(|workflow| workflow.workflow_project_id.clone()),
-            route_start_swimlane_id: workflow.and_then(|workflow| workflow.route_start_swimlane_id.clone()),
-            route_last_swimlane_id: workflow.and_then(|workflow| workflow.route_last_swimlane_id.clone()),
+            route_start_swimlane_id: workflow
+                .and_then(|workflow| workflow.route_start_swimlane_id.clone()),
+            route_last_swimlane_id: workflow
+                .and_then(|workflow| workflow.route_last_swimlane_id.clone()),
             skipped_swimlane_ids: workflow
                 .map(|workflow| workflow.skipped_swimlane_ids.clone())
                 .unwrap_or_default(),
@@ -577,11 +592,16 @@ impl<'a> TaskRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn set_local_artifacts(&self, task_id: &str, summaries: &[LocalArtifactSummary]) -> Result<bool> {
+    pub fn set_local_artifacts(
+        &self,
+        task_id: &str,
+        summaries: &[LocalArtifactSummary],
+    ) -> Result<bool> {
         let next = as_json(&summaries)?;
         // Read first, because an UPDATE takes the write lock even when it changes no row.
         let sql = "SELECT local_artifacts FROM tasks WHERE id = ?";
-        let stored: Option<Option<String>> = first(self.connection, sql, [task_id], |row| at(row, 0))?;
+        let stored: Option<Option<String>> =
+            first(self.connection, sql, [task_id], |row| at(row, 0))?;
         if stored.is_none_or(|stored| stored.as_ref() == Some(&next)) {
             return Ok(false);
         }
@@ -601,7 +621,11 @@ impl<'a> TaskRepository<'a> {
 
     /// # Errors
     /// When `SQLite` fails.
-    pub fn set_design_agent_conversation(&self, task_id: &str, conversation: Option<&str>) -> Result<()> {
+    pub fn set_design_agent_conversation(
+        &self,
+        task_id: &str,
+        conversation: Option<&str>,
+    ) -> Result<()> {
         self.change(
             "UPDATE tasks SET design_agent_conversation = ? WHERE id = ?",
             (conversation, task_id),
@@ -611,8 +635,7 @@ impl<'a> TaskRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_design_agent_conversations(&self) -> Result<Vec<DesignAgentConversation>> {
-        let sql =
-            "SELECT id, design_agent_conversation FROM tasks WHERE design_agent_conversation IS NOT NULL";
+        let sql = "SELECT id, design_agent_conversation FROM tasks WHERE design_agent_conversation IS NOT NULL";
         Ok(all(self.connection, sql, [], |row| {
             Ok(DesignAgentConversation {
                 task_id: at(row, 0)?,
@@ -626,7 +649,10 @@ impl<'a> TaskRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn get_dismissed_artifacts(&self, task_id: &str) -> Result<Vec<String>> {
-        let stored = self.text("SELECT dismissed_artifacts FROM tasks WHERE id = ?", task_id)?;
+        let stored = self.text(
+            "SELECT dismissed_artifacts FROM tasks WHERE id = ?",
+            task_id,
+        )?;
         Ok(parse_string_list(stored.as_deref()))
     }
 
@@ -691,7 +717,11 @@ impl<'a> TaskRepository<'a> {
     }
 
     /// The artifacts of every other task that mentions one of these links, the oldest task first.
-    fn lists_with_artifacts(&self, task_id: &str, keys: &HashSet<String>) -> Result<Vec<Vec<TaskArtifact>>> {
+    fn lists_with_artifacts(
+        &self,
+        task_id: &str,
+        keys: &HashSet<String>,
+    ) -> Result<Vec<Vec<TaskArtifact>>> {
         let mut needles: HashSet<String> = HashSet::new();
         for url in keys.iter().filter_map(|key| parse_artifact_url(key)) {
             let path = url.path().trim_end_matches('/');
@@ -722,7 +752,11 @@ impl<'a> TaskRepository<'a> {
             .collect())
     }
 
-    fn detect_description_artifacts(&self, task: &Task, now: &str) -> Result<Option<ArtifactMergeResult>> {
+    fn detect_description_artifacts(
+        &self,
+        task: &Task,
+        now: &str,
+    ) -> Result<Option<ArtifactMergeResult>> {
         let links = find_named_artifact_links(&task.description, true);
         if links.is_empty() {
             return Ok(None);
@@ -796,13 +830,21 @@ impl<'a> TaskRepository<'a> {
     ) -> Result<()> {
         self.change(
             "UPDATE tasks SET canvas_x = ?, canvas_y = ? WHERE id = ?",
-            (canvas_x.map(Number::get), canvas_y.map(Number::get), task_id),
+            (
+                canvas_x.map(Number::get),
+                canvas_y.map(Number::get),
+                task_id,
+            ),
         )
     }
 
     /// # Errors
     /// When `SQLite` fails.
-    pub fn set_plan_approval(&self, task_id: &str, plan_approval: Option<PlanApproval>) -> Result<()> {
+    pub fn set_plan_approval(
+        &self,
+        task_id: &str,
+        plan_approval: Option<PlanApproval>,
+    ) -> Result<()> {
         self.change(
             "UPDATE tasks SET plan_approval = ? WHERE id = ?",
             (plan_approval.map(PlanApproval::as_str), task_id),
@@ -822,7 +864,10 @@ impl<'a> TaskRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_by_workflow(&self, workflow_id: &str) -> Result<Vec<Task>> {
-        self.many("WHERE t.workflow_id = ? ORDER BY t.display_id ASC", [workflow_id])
+        self.many(
+            "WHERE t.workflow_id = ? ORDER BY t.display_id ASC",
+            [workflow_id],
+        )
     }
 
     /// # Errors
@@ -861,7 +906,11 @@ impl<'a> TaskRepository<'a> {
         )?)
     }
 
-    fn write_workflow_columns(&self, task_id: &str, membership: &TaskWorkflowMembership) -> Result<()> {
+    fn write_workflow_columns(
+        &self,
+        task_id: &str,
+        membership: &TaskWorkflowMembership,
+    ) -> Result<()> {
         self.change(
             "UPDATE tasks SET workflow_id = ?, workflow_project_id = ?, route_start_swimlane_id = ?, route_last_swimlane_id = ?, skipped_swimlane_ids = ?, wait_swimlane_ids = ?, canvas_x = ?, canvas_y = ?, plan_approval = ? WHERE id = ?",
             params![
@@ -952,7 +1001,8 @@ impl<'a> TaskRepository<'a> {
         task.run_mode = exclusive.run_mode;
         self.write(&task, forgets_branch)?;
         if let Some(changes) = &input.artifact_changes
-            && let Some(result) = self.write_artifact_changes(&task.id, changes, &task.updated_at)?
+            && let Some(result) =
+                self.write_artifact_changes(&task.id, changes, &task.updated_at)?
         {
             task.artifacts = result.state.artifacts;
         }
@@ -1049,7 +1099,11 @@ impl<'a> TaskRepository<'a> {
 
     /// # Errors
     /// When `SQLite` fails.
-    pub fn set_detail_view_state(&self, task_id: &str, detail_view_state: Option<&str>) -> Result<()> {
+    pub fn set_detail_view_state(
+        &self,
+        task_id: &str,
+        detail_view_state: Option<&str>,
+    ) -> Result<()> {
         self.change(
             "UPDATE tasks SET detail_view_state = ? WHERE id = ?",
             (detail_view_state, task_id),
@@ -1107,8 +1161,8 @@ impl<'a> TaskRepository<'a> {
         to_swimlane_id: &str,
         provenance: &TaskMoveProvenance,
     ) -> Result<()> {
-        let owner_requested =
-            provenance.origin == TaskMoveRecordOrigin::Agent && provenance.owner_requested == Some(true);
+        let owner_requested = provenance.origin == TaskMoveRecordOrigin::Agent
+            && provenance.owner_requested == Some(true);
         self.change(
             "INSERT INTO task_moves (id, task_id, from_swimlane_id, to_swimlane_id, origin, reason, owner_requested, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             params![
@@ -1128,7 +1182,11 @@ impl<'a> TaskRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn reorder_within_swimlane(&self, swimlane_id: &str, ordered_task_ids: &[String]) -> Result<()> {
+    pub fn reorder_within_swimlane(
+        &self,
+        swimlane_id: &str,
+        ordered_task_ids: &[String],
+    ) -> Result<()> {
         write_transaction(self.connection, |_| {
             for (position, id) in (0_i64..).zip(ordered_task_ids) {
                 self.change(
@@ -1179,7 +1237,12 @@ impl<'a> TaskRepository<'a> {
     ///
     /// # Errors
     /// When there is no such column, or `SQLite` fails.
-    pub fn unarchive(&self, id: &str, target_swimlane_id: &str, position: Number) -> Result<Option<Task>> {
+    pub fn unarchive(
+        &self,
+        id: &str,
+        target_swimlane_id: &str,
+        position: Number,
+    ) -> Result<Option<Task>> {
         let before = self.get_by_id(id)?;
         let now = self.stamps.now();
         write_transaction(self.connection, |_| {
@@ -1189,7 +1252,12 @@ impl<'a> TaskRepository<'a> {
             )?;
             if let Some(before) = &before {
                 let provenance = moved_by(TaskMoveRecordOrigin::Unarchive);
-                self.record_move(id, Some(&before.swimlane_id), target_swimlane_id, &provenance)?;
+                self.record_move(
+                    id,
+                    Some(&before.swimlane_id),
+                    target_swimlane_id,
+                    &provenance,
+                )?;
             }
             Ok::<_, RepositoryError>(())
         })?;
@@ -1201,7 +1269,10 @@ impl<'a> TaskRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_archived(&self) -> Result<Vec<Task>> {
-        self.many("WHERE t.archived_at IS NOT NULL ORDER BY t.archived_at DESC", [])
+        self.many(
+            "WHERE t.archived_at IS NOT NULL ORDER BY t.archived_at DESC",
+            [],
+        )
     }
 
     /// # Errors
@@ -1224,8 +1295,9 @@ impl<'a> TaskRepository<'a> {
         let page = self.list_archived_page(limit, Number::ZERO)?;
         let shown: HashSet<&String> = page.tasks.iter().map(|task| &task.id).collect();
         let sql = "SELECT id, labels FROM tasks WHERE archived_at IS NOT NULL";
-        let rows: Vec<(String, String)> =
-            all(self.connection, sql, [], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
+        let rows: Vec<(String, String)> = all(self.connection, sql, [], |row| {
+            Ok((at(row, 0)?, at(row, 1)?))
+        })?;
         let older: Vec<Vec<String>> = rows
             .iter()
             .filter(|(id, _)| !shown.contains(id))
@@ -1236,7 +1308,12 @@ impl<'a> TaskRepository<'a> {
         Ok(BoardArchivedPreview {
             total_count: page.total_count,
             older_label_counts: counts
-                .map(|(label, count)| (label, Number::from(i64::try_from(count).unwrap_or(i64::MAX))))
+                .map(|(label, count)| {
+                    (
+                        label,
+                        Number::from(i64::try_from(count).unwrap_or(i64::MAX)),
+                    )
+                })
                 .collect(),
             tasks: page.tasks,
         })
@@ -1246,7 +1323,11 @@ impl<'a> TaskRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn list_archived_page(&self, limit: Number, offset: Number) -> Result<ArchivedTasksPreview> {
+    pub fn list_archived_page(
+        &self,
+        limit: Number,
+        offset: Number,
+    ) -> Result<ArchivedTasksPreview> {
         Ok(ArchivedTasksPreview {
             total_count: self.count_archived()?,
             tasks: self.many(
@@ -1261,7 +1342,10 @@ impl<'a> TaskRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_all_in_swimlane(&self, swimlane_id: &str) -> Result<Vec<Task>> {
-        self.many("WHERE t.swimlane_id = ? ORDER BY t.position ASC", [swimlane_id])
+        self.many(
+            "WHERE t.swimlane_id = ? ORDER BY t.position ASC",
+            [swimlane_id],
+        )
     }
 
     /// Answers how many tasks had the label.
@@ -1309,7 +1393,8 @@ impl<'a> TaskRepository<'a> {
             self.change("DELETE FROM task_issue_links WHERE task_id = ?", [id])?;
             self.close_gap(&task)?;
             if task.workflow_id.is_some() {
-                let sql = "DELETE FROM task_links WHERE blocker_task_id = ?1 OR blocked_task_id = ?1";
+                let sql =
+                    "DELETE FROM task_links WHERE blocker_task_id = ?1 OR blocked_task_id = ?1";
                 self.change(sql, [id])?;
             }
             Ok::<_, RepositoryError>(())

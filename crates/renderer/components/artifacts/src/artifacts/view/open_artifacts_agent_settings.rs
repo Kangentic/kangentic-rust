@@ -12,7 +12,8 @@ use crate::messages::OpenSettings;
 
 /// Opens Settings > Artifacts in this window, which has to be the main one.
 pub fn open_artifacts_settings(app: &ArtifactsApp) {
-    app.configs.set(|state| state.set_last_settings_tab("artifacts"));
+    app.configs
+        .set(|state| state.set_last_settings_tab("artifacts"));
     app.configs.set_settings_open(true);
 }
 

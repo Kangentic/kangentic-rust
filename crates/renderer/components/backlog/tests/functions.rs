@@ -22,7 +22,8 @@ use kangentic_ui_backlog::issue_links::issue_link_draft::{
 };
 use kangentic_ui_backlog::trello::group_boards::group_boards_by_workspace;
 use kangentic_ui_backlog::view::column_widths::{
-    fit_labels, label_pill_width_px, layout_labels, priority_column_width_px, updated_column_width_px,
+    fit_labels, label_pill_width_px, layout_labels, priority_column_width_px,
+    updated_column_width_px,
 };
 use kangentic_ui_utils_text::text_measure::TextMeasurer;
 use serde_json::{Value, json};
@@ -85,7 +86,11 @@ impl TextMeasurer for TenPixels {
 fn a_column_is_as_wide_as_in_the_original() {
     for case in load(HERE, "priority-column-width") {
         let head: String = case.argument(0);
-        case.assert_returns(&priority_column_width_px(&head, case.argument(1), &TenPixels));
+        case.assert_returns(&priority_column_width_px(
+            &head,
+            case.argument(1),
+            &TenPixels,
+        ));
     }
     for case in load(HERE, "updated-column-width") {
         let (head, samples): (String, Vec<String>) = (case.argument(0), case.argument(1));
@@ -98,16 +103,28 @@ fn as_many_labels_fit_as_in_the_original() {
     let family = "sans-serif";
     for case in load(HERE, "label-pill-width") {
         let text: String = case.argument(0);
-        case.assert_returns(&label_pill_width_px(&text, case.argument(1), &TenPixels, family));
+        case.assert_returns(&label_pill_width_px(
+            &text,
+            case.argument(1),
+            &TenPixels,
+            family,
+        ));
     }
     for case in load(HERE, "fit-labels") {
         let widths: Vec<f64> = case.argument(0);
-        let chip = |hidden: usize| label_pill_width_px(&format!("+{hidden}"), false, &TenPixels, family);
+        let chip =
+            |hidden: usize| label_pill_width_px(&format!("+{hidden}"), false, &TenPixels, family);
         case.assert_returns(&fit_labels(&widths, case.argument(1), chip));
     }
     for case in load(HERE, "layout-labels") {
         let labels: Vec<String> = case.argument(0);
-        let layout = layout_labels(&labels, &case.argument(1), &TenPixels, family, case.argument(2));
+        let layout = layout_labels(
+            &labels,
+            &case.argument(1),
+            &TenPixels,
+            family,
+            case.argument(2),
+        );
         case.assert_returns(&layout);
     }
 }
@@ -116,7 +133,9 @@ fn as_many_labels_fit_as_in_the_original() {
 fn an_issue_is_named_found_and_drawn_as_in_the_original() {
     for case in load(HERE, "import-issue-ids") {
         let issue: ExternalIssue = case.argument(0);
-        case.assert_returns(&json!({ "displayId": display_id(&issue), "haystack": search_haystack(&issue) }));
+        case.assert_returns(
+            &json!({ "displayId": display_id(&issue), "haystack": search_haystack(&issue) }),
+        );
     }
     for case in load(HERE, "import-issue-order") {
         let issues = sort_by_created_desc(case.argument(0));

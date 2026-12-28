@@ -12,9 +12,9 @@ use kangentic_i18n::{Locale, t};
 use kangentic_shared_domain::conversation::transcript_to_markdown;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ConversationTabRequest, Number, OrUnknown, SessionRecordStatus, TaskReportRouteColumn, TranscriptBlock,
-    TranscriptDeltaResponse, TranscriptEntry, TranscriptGetRequest, TranscriptGetResponse,
-    TranscriptsGetResult,
+    ConversationTabRequest, Number, OrUnknown, SessionRecordStatus, TaskReportRouteColumn,
+    TranscriptBlock, TranscriptDeltaResponse, TranscriptEntry, TranscriptGetRequest,
+    TranscriptGetResponse, TranscriptsGetResult,
 };
 use kangentic_ui_hooks::reactive::Effect;
 use kangentic_ui_stores_board::screen::Life;
@@ -30,7 +30,9 @@ use super::route_slice::{
     isolated_swimlane_ids_from_key, isolated_swimlane_ids_key, slice_conversation_by_route,
 };
 use super::tui_anchor::match_tui_viewport_to_row;
-use super::use_conversation_paging::{ConversationPaging, ConversationPagingOptions, Pager, Transcript};
+use super::use_conversation_paging::{
+    ConversationPaging, ConversationPagingOptions, Pager, Transcript,
+};
 use super::window::{ConversationWindow, use_conversation_window};
 
 /// How often 0.74.0 reads a conversation that is still going. Here it is the most that a new turn waits.
@@ -157,9 +159,16 @@ pub fn route_signature(route: &[TaskReportRouteColumn]) -> String {
 
 /// The conversation after a change of it. `None` when the change is not one of what is held.
 #[must_use]
-pub fn response_after_delta(held: Option<&Transcript>, delta: TranscriptDeltaResponse) -> Option<Transcript> {
+pub fn response_after_delta(
+    held: Option<&Transcript>,
+    delta: TranscriptDeltaResponse,
+) -> Option<Transcript> {
     let held = held.filter(|held| held.about.revision == delta.base_revision)?;
-    let count = |number: Number| number.as_i64().and_then(|whole| usize::try_from(whole).ok());
+    let count = |number: Number| {
+        number
+            .as_i64()
+            .and_then(|whole| usize::try_from(whole).ok())
+    };
     let mut entries: Vec<Entry> = held.entries.to_vec();
     entries.truncate(count(delta.length).unwrap_or_default());
     for (index, entry) in delta.upserts {
@@ -206,13 +215,17 @@ pub fn transcript_signature(response: Option<&Transcript>) -> String {
     let last_length = last.map_or(0, |last| match &**last {
         TranscriptEntry::Assistant { blocks, .. } => {
             let lengths = blocks.iter().map(|block| match block {
-                TranscriptBlock::Text { text } | TranscriptBlock::Thinking { text } => js::length(text),
+                TranscriptBlock::Text { text } | TranscriptBlock::Thinking { text } => {
+                    js::length(text)
+                }
                 _ => 0,
             });
             lengths.sum()
         }
         TranscriptEntry::ToolResult { content, .. } => js::length(content),
-        TranscriptEntry::User { text, .. } | TranscriptEntry::System { text, .. } => js::length(text),
+        TranscriptEntry::User { text, .. } | TranscriptEntry::System { text, .. } => {
+            js::length(text)
+        }
         TranscriptEntry::Unknown(_) => 0,
     });
     format!(
@@ -404,7 +417,12 @@ impl Conversation {
             .is_some_and(|route| route.read_request == held.route_read_request);
         let route = known_route.map(|known| known.route).unwrap_or_default();
         let show_tabs = route.len() >= 2;
-        let column = |id: &str| route.iter().find(|column| column.swimlane_id == id).cloned();
+        let column = |id: &str| {
+            route
+                .iter()
+                .find(|column| column.swimlane_id == id)
+                .cloned()
+        };
         let selected = held.selection.swimlane_id.clone();
         let requested_column = selected.as_deref().and_then(column);
         let awaiting_column = selected.is_some() && requested_column.is_none() && !route_was_read;
@@ -425,9 +443,11 @@ impl Conversation {
         let sessions = response
             .as_ref()
             .map_or(&[][..], |response| &response.about.sessions);
-        let isolated_swimlane_ids = self.isolated.get(isolated_swimlane_ids_key(sessions), |key| {
-            Shared::new(isolated_swimlane_ids_from_key(key))
-        });
+        let isolated_swimlane_ids = self
+            .isolated
+            .get(isolated_swimlane_ids_key(sessions), |key| {
+                Shared::new(isolated_swimlane_ids_from_key(key))
+            });
         let time_ranges = (active_tab != ALL_CONVERSATION_TAB).then(|| {
             self.ranges
                 .get((route.clone(), active_tab.clone()), |(route, tab)| {
@@ -440,7 +460,10 @@ impl Conversation {
             .visit_started_at
             .clone()
             .filter(|visit| shows_selected && !visit.is_empty());
-        #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds is exact")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a time in milliseconds is exact"
+        )]
         let visit_ts = visit
             .as_deref()
             .and_then(|visit| js::parse_date(visit, &time.zone))
@@ -448,7 +471,10 @@ impl Conversation {
         let first_range = time_ranges.as_ref().and_then(|ranges| ranges.first());
         let opening_ts = first_range.map(|range| visit_ts.unwrap_or(range.start));
 
-        let fetch_key = (options.anchor_session_id.clone(), options.project_id.clone());
+        let fetch_key = (
+            options.anchor_session_id.clone(),
+            options.project_id.clone(),
+        );
         // A target with no name asks for nothing, and still comes before the stay. The original keeps it too.
         let (nameless_scroll, scroll_target) = if options.scroll_target.as_deref() == Some("") {
             (options.scroll_target.clone(), None)
@@ -506,11 +532,16 @@ impl Conversation {
         if let (None, Some(response)) = (&held.initial_position, &response) {
             held.initial_position = Some(opening_place(anchor.as_deref(), &response.entries));
         }
-        let first_shown = visible_entries.first().filter(|_| column_on_screen.is_some());
+        let first_shown = visible_entries
+            .first()
+            .filter(|_| column_on_screen.is_some());
         let view_initial_position = match (&paging.opening, first_shown) {
             (Some(opening), _) => opening.clone(),
             (None, Some(first)) => InitialPosition::Uuid(first.uuid().to_owned()),
-            (None, None) => held.initial_position.clone().unwrap_or(InitialPosition::Bottom),
+            (None, None) => held
+                .initial_position
+                .clone()
+                .unwrap_or(InitialPosition::Bottom),
         };
         let search_placeholder = match (&column_on_screen, paging.history_unloaded) {
             (Some(column), true) => Some(t!(
@@ -563,7 +594,10 @@ impl Conversation {
             return;
         };
         let options = &drawn.options;
-        let of = (options.anchor_session_id.clone(), options.project_id.clone());
+        let of = (
+            options.anchor_session_id.clone(),
+            options.project_id.clone(),
+        );
         self.fetch_effect.update(of.clone(), |of| {
             let (life, ends) = life();
             self.fetch_whole(of.clone(), life);
@@ -614,8 +648,9 @@ impl Conversation {
 
     fn pager(&self, options: &ConversationPagingOptions) -> Rc<Pager> {
         let mut pager = self.pager.borrow_mut();
-        let pager = pager
-            .get_or_insert_with(|| Pager::new(Rc::clone(&self.window), Rc::clone(&self.redraw), options));
+        let pager = pager.get_or_insert_with(|| {
+            Pager::new(Rc::clone(&self.window), Rc::clone(&self.redraw), options)
+        });
         Rc::clone(pager)
     }
 
@@ -653,7 +688,11 @@ impl Conversation {
     }
 
     fn consume_scroll(&self) {
-        let options = self.drawn.borrow().as_ref().map(|drawn| drawn.options.clone());
+        let options = self
+            .drawn
+            .borrow()
+            .as_ref()
+            .map(|drawn| drawn.options.clone());
         if let Some(options) = options.filter(|options| is_named(options.scroll_target.as_ref())) {
             if let Some(consumed) = options.on_scroll_consumed {
                 consumed();
@@ -713,7 +752,9 @@ impl Conversation {
                     }
                     Ok(TranscriptsGetResult::TranscriptUnchangedResponse(_)) => {}
                     // A change of nothing that is held.
-                    Ok(TranscriptsGetResult::TranscriptDeltaResponse(_)) | Err(_) => held.response = None,
+                    Ok(TranscriptsGetResult::TranscriptDeltaResponse(_)) | Err(_) => {
+                        held.response = None
+                    }
                 }
                 held.settled = Some(of.clone());
             });

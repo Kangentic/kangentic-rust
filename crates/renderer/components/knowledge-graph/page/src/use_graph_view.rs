@@ -16,7 +16,9 @@ use kangentic_ui_stores::knowledge_graph::{GraphSnapshot, KnowledgeGraph, Knowle
 use kangentic_ui_stores::{ById, Shared};
 use serde::Serialize;
 
-use crate::compose_islands::{ComposedIslands, Island, IslandSource, RegionProjectNames, compose_islands};
+use crate::compose_islands::{
+    ComposedIslands, Island, IslandSource, RegionProjectNames, compose_islands,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,11 +86,13 @@ pub fn sum_coverage<'lists>(
             empty: add_buckets(sum.empty, next.empty),
             failed: add_buckets(sum.failed, next.failed),
             not_yet_indexed: add_buckets(sum.not_yet_indexed, next.not_yet_indexed),
-            total_documents_with_chunks: sum.total_documents_with_chunks + next.total_documents_with_chunks,
+            total_documents_with_chunks: sum.total_documents_with_chunks
+                + next.total_documents_with_chunks,
             total_chunks: sum.total_chunks + next.total_chunks,
             total_embedded_chunks: sum.total_embedded_chunks + next.total_embedded_chunks,
             embedded_fraction: Number::ZERO,
-            known_document_ids_matched: sum.known_document_ids_matched + next.known_document_ids_matched,
+            known_document_ids_matched: sum.known_document_ids_matched
+                + next.known_document_ids_matched,
         }
     };
     let mut total = summaries.into_iter().cloned().reduce(add)?;
@@ -103,16 +107,20 @@ pub fn sum_coverage<'lists>(
 /// How far the first builds are while no map is there: the one that is the least far. `None` while one of them
 /// has not said yet.
 #[must_use]
-pub fn least_build_progress(snapshots: &[Shared<GraphSnapshot>]) -> Option<KnowledgeGraphBuildProgress> {
+pub fn least_build_progress(
+    snapshots: &[Shared<GraphSnapshot>],
+) -> Option<KnowledgeGraphBuildProgress> {
     let building = snapshots
         .iter()
         .filter(|entry| entry.building && entry.projection.is_none());
     let progress: Option<Vec<_>> = building.map(|entry| entry.build_progress).collect();
-    progress?.into_iter().reduce(
-        |least, next| {
-            if next.percent < least.percent { next } else { least }
-        },
-    )
+    progress?.into_iter().reduce(|least, next| {
+        if next.percent < least.percent {
+            next
+        } else {
+            least
+        }
+    })
 }
 
 /// The last map that was put together. The progress of a first build changes the chosen projects' snapshots a few
@@ -157,7 +165,10 @@ impl GraphViewParts {
     }
 
     fn name_of(&self, project_id: &str) -> String {
-        let project = self.projects.iter().find(|project| project.id == project_id);
+        let project = self
+            .projects
+            .iter()
+            .find(|project| project.id == project_id);
         // One that is not in the list any more has a name all the same.
         project.map_or_else(|| t!("Project"), |project| project.name.clone())
     }
@@ -197,7 +208,10 @@ impl GraphViewParts {
                 .is_none_or(|snapshot| snapshot.projection.is_none())
         };
         let pending: Vec<_> = scope.iter().filter(has_no_map).cloned().collect();
-        let snapshots: Vec<_> = loaded.iter().map(|(_, snapshot)| (*snapshot).clone()).collect();
+        let snapshots: Vec<_> = loaded
+            .iter()
+            .map(|(_, snapshot)| (*snapshot).clone())
+            .collect();
         let Some((coverage, (first_project_id, _))) =
             sum_coverage(snapshots.iter().map(|entry| &entry.coverage)).zip(loaded.first())
         else {
@@ -219,7 +233,8 @@ impl GraphViewParts {
                     .clone()
                     .unwrap_or_else(|| (*first_project_id).clone()),
                 // A project that is still building beside a finished map is named by itself.
-                building: Option::is_none(&projection) && snapshots.iter().any(|entry| entry.building),
+                building: Option::is_none(&projection)
+                    && snapshots.iter().any(|entry| entry.building),
                 build_progress: if projection.is_none() {
                     least_build_progress(&snapshots)
                 } else {

@@ -69,13 +69,18 @@ pub fn facet_indices(
     if facets.is_empty() {
         return None;
     }
-    let cutoff = facets.since.days().map(|days| now_ms - f64::from(days) * DAY_MS);
+    let cutoff = facets
+        .since
+        .days()
+        .map(|days| now_ms - f64::from(days) * DAY_MS);
     let is_left = |node: &KnowledgeGraphNode| {
-        let is_hidden = facets.hidden_regions.contains(&whole(clustering.region_of(node)));
+        let is_hidden = facets
+            .hidden_regions
+            .contains(&whole(clustering.region_of(node)));
         let has_outcome = facets.outcome.is_none() || node.outcome == facets.outcome;
         // One with no time is in no window: "last 30 days" is not "or unknown".
-        let is_recent =
-            cutoff.is_none_or(|cutoff| node.last_activity_ms.is_some_and(|moment| moment >= cutoff));
+        let is_recent = cutoff
+            .is_none_or(|cutoff| node.last_activity_ms.is_some_and(|moment| moment >= cutoff));
         !is_hidden && has_outcome && is_recent
     };
     let left = nodes.iter().enumerate().filter(|(_, node)| is_left(node));
@@ -86,7 +91,10 @@ pub fn facet_indices(
 #[must_use]
 pub fn explore_indices(projection: &KnowledgeGraphProjection, from: usize) -> IndexSet<usize> {
     let neighbors = projection.node_neighbors.get(from);
-    let neighbors = neighbors.into_iter().flatten().map(|entry| whole(entry.index));
+    let neighbors = neighbors
+        .into_iter()
+        .flatten()
+        .map(|entry| whole(entry.index));
     std::iter::once(from).chain(neighbors).collect()
 }
 
@@ -118,7 +126,10 @@ impl Asked {
     /// How strongly each node is lit, in the order the tasks name them. While the agent reads that is all it was
     /// given, and once it has answered the tasks the answer is about and nothing else.
     #[must_use]
-    pub fn strengths(&self, index_by_doc_key: &HashMap<String, usize>) -> Option<IndexMap<usize, f64>> {
+    pub fn strengths(
+        &self,
+        index_by_doc_key: &HashMap<String, usize>,
+    ) -> Option<IndexMap<usize, f64>> {
         if self.related.is_none() && self.rows.is_empty() {
             return None;
         }
@@ -137,7 +148,9 @@ impl Asked {
                 });
             }
         } else {
-            light(&mut strengths, related, index_by_doc_key, |strength| strength);
+            light(&mut strengths, related, index_by_doc_key, |strength| {
+                strength
+            });
             light(&mut strengths, &self.rows, index_by_doc_key, |_| 1.0);
         }
         (!strengths.is_empty()).then_some(strengths)
@@ -154,9 +167,17 @@ impl Asked {
         };
         let mut ringed = IndexSet::new();
         if !self.is_done() || self.rows.is_empty() {
-            ringed.extend(self.searches.iter().flat_map(|search| places(&search.doc_keys)));
+            ringed.extend(
+                self.searches
+                    .iter()
+                    .flat_map(|search| places(&search.doc_keys)),
+            );
         }
-        let answered: Vec<usize> = self.rows.iter().flat_map(|row| places(&row.doc_keys)).collect();
+        let answered: Vec<usize> = self
+            .rows
+            .iter()
+            .flat_map(|row| places(&row.doc_keys))
+            .collect();
         if answered.len() < FEW_LIT {
             ringed.extend(answered);
         }
@@ -172,7 +193,11 @@ fn light(
     strength: impl Fn(f64) -> f64,
 ) {
     for task in tasks {
-        for index in task.doc_keys.iter().filter_map(|key| index_by_doc_key.get(key)) {
+        for index in task
+            .doc_keys
+            .iter()
+            .filter_map(|key| index_by_doc_key.get(key))
+        {
             let lit = strengths.entry(*index).or_insert(0.0_f64);
             *lit = lit.max(strength(task.strength.get()));
         }
@@ -196,7 +221,12 @@ pub fn highlighted(
     match (asked, left) {
         (asked, None) => asked,
         (None, Some(left)) => Some(left.clone()),
-        (Some(asked), Some(left)) => Some(asked.into_iter().filter(|index| left.contains(index)).collect()),
+        (Some(asked), Some(left)) => Some(
+            asked
+                .into_iter()
+                .filter(|index| left.contains(index))
+                .collect(),
+        ),
     }
 }
 
@@ -213,8 +243,14 @@ pub fn conversation_for(
         return Some(best.clone());
     }
     let mut newest: Option<(&String, f64)> = None;
-    for index in task.doc_keys.iter().filter_map(|key| index_by_doc_key.get(key)) {
-        let Some(node) = nodes.get(*index) else { continue };
+    for index in task
+        .doc_keys
+        .iter()
+        .filter_map(|key| index_by_doc_key.get(key))
+    {
+        let Some(node) = nodes.get(*index) else {
+            continue;
+        };
         let Some(session_id) = node.session_id.as_ref().filter(is_some_text) else {
             continue;
         };

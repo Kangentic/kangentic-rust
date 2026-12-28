@@ -21,9 +21,15 @@ pub fn GeneralTab() -> Element {
     let configs = use_stats_accounts_app().configs.clone();
     let project = use_settings_project();
     let onrelocated = use_callback(move |updated: Shared<Project>| {
-        configs.open_project_settings(&updated.path, &updated.name, Some(SettingsTab::General.as_str()));
+        configs.open_project_settings(
+            &updated.path,
+            &updated.name,
+            Some(SettingsTab::General.as_str()),
+        );
     });
-    let relocation = use_settings_tabs_app().open.use_project_relocation(onrelocated);
+    let relocation = use_settings_tabs_app()
+        .open
+        .use_project_relocation(onrelocated);
     rsx! {
         div { class: "space-y-4",
             if let Some(project) = project {

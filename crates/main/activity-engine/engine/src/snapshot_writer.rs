@@ -71,7 +71,11 @@ pub struct ActivitySnapshotWriter {
 
 impl ActivitySnapshotWriter {
     #[must_use]
-    pub fn new(folder: PathBuf, files: Arc<dyn SnapshotFiles>, background: Rc<dyn Background>) -> Rc<Self> {
+    pub fn new(
+        folder: PathBuf,
+        files: Arc<dyn SnapshotFiles>,
+        background: Rc<dyn Background>,
+    ) -> Rc<Self> {
         Rc::new(Self {
             folder,
             files,
@@ -83,12 +87,16 @@ impl ActivitySnapshotWriter {
     }
 
     pub fn write(self: &Rc<Self>, session_id: &str, snapshot: ActivityStatsSnapshot) {
-        self.pending.borrow_mut().insert(session_id.to_owned(), snapshot);
+        self.pending
+            .borrow_mut()
+            .insert(session_id.to_owned(), snapshot);
         if self.writing.borrow().contains_key(session_id) {
             return;
         }
         let (done, writing) = watch::channel(());
-        self.writing.borrow_mut().insert(session_id.to_owned(), writing);
+        self.writing
+            .borrow_mut()
+            .insert(session_id.to_owned(), writing);
         let (writer, session_id) = (self.clone(), session_id.to_owned());
         self.background.spawn(Box::pin(async move {
             // What the session does in this same moment is part of the first file.
@@ -209,7 +217,11 @@ impl DebugSnapshots for SnapshotDumps {
             let mut writer = self.writer.borrow_mut();
             let same = writer.take().filter(|writer| writer.folder == folder);
             let same = same.unwrap_or_else(|| {
-                ActivitySnapshotWriter::new(folder.to_owned(), self.files.clone(), self.background.clone())
+                ActivitySnapshotWriter::new(
+                    folder.to_owned(),
+                    self.files.clone(),
+                    self.background.clone(),
+                )
             });
             writer.insert(same).clone()
         };

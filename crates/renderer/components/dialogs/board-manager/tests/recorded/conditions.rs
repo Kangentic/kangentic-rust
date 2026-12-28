@@ -12,7 +12,9 @@ use crate::load;
 #[test]
 fn a_row_has_its_lines() {
     for case in load("condition-lines") {
-        case.assert_returns(&ConditionLines::of_draft(&case.argument::<AutomationDraft>(0)));
+        case.assert_returns(&ConditionLines::of_draft(
+            &case.argument::<AutomationDraft>(0),
+        ));
     }
 }
 
@@ -26,7 +28,8 @@ fn the_lines_make_a_filter() {
 #[test]
 fn the_lines_make_the_row() {
     for case in load("condition-applied") {
-        let (draft, lines): (AutomationDraft, ConditionLines) = (case.argument(0), case.argument(1));
+        let (draft, lines): (AutomationDraft, ConditionLines) =
+            (case.argument(0), case.argument(1));
         case.assert_returns(&apply_condition_lines(&draft, &lines, case.argument(2)));
     }
 }
@@ -34,7 +37,8 @@ fn the_lines_make_the_row() {
 #[test]
 fn the_menu_has_what_can_be_added() {
     for case in load("condition-addable") {
-        let (lines, trigger): (ConditionLines, AutomationTrigger) = (case.argument(0), case.argument(1));
+        let (lines, trigger): (ConditionLines, AutomationTrigger) =
+            (case.argument(0), case.argument(1));
         let excluded: Vec<_> = case.argument(3);
         let kinds = addable_condition_kinds(&lines.entries, trigger, case.argument(2), &excluded);
         case.assert_returns(&kinds);

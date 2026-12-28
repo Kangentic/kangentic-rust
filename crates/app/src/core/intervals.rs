@@ -6,7 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::{
-    ActivityIntervalRecorder, ActivityIntervalStore, IntervalError, IntervalHost, StoreWork, SystemClock,
+    ActivityIntervalRecorder, ActivityIntervalStore, IntervalError, IntervalHost, StoreWork,
+    SystemClock,
 };
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
@@ -53,7 +54,9 @@ impl IntervalSide {
             let recorder = Rc::clone(&self.recorder);
             events.on(kind, move |event| match event {
                 ManagerEvent::Activity {
-                    session_id, activity, ..
+                    session_id,
+                    activity,
+                    ..
                 } => recorder.on_activity(session_id, *activity),
                 ManagerEvent::ActivityReason {
                     session_id,
@@ -61,7 +64,10 @@ impl IntervalSide {
                     reason,
                 } => recorder.on_reason(session_id, *activity, reason),
                 ManagerEvent::Exit { session_id, .. } => recorder.on_exit(session_id),
-                ManagerEvent::SessionRemoved { session_id, session } => {
+                ManagerEvent::SessionRemoved {
+                    session_id,
+                    session,
+                } => {
                     recorder.on_removed(session_id, session);
                 }
                 _ => {}

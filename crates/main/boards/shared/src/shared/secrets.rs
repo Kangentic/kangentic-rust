@@ -201,9 +201,15 @@ mod tests {
         let (store, vault) = vault(false, "v11");
         let encrypted = vault.encrypt("ghp_abc123").await.unwrap();
         assert_eq!(encrypted, format!("e{}", STANDARD.encode("v11:ghp_abc123")));
-        assert_eq!(vault.decrypt(&encrypted).await, Ok(secret("ghp_abc123", false)));
+        assert_eq!(
+            vault.decrypt(&encrypted).await,
+            Ok(secret("ghp_abc123", false))
+        );
         store.set(|state| state.should_re_encrypt = true);
-        assert_eq!(vault.decrypt(&encrypted).await, Ok(secret("ghp_abc123", true)));
+        assert_eq!(
+            vault.decrypt(&encrypted).await,
+            Ok(secret("ghp_abc123", true))
+        );
         assert_eq!(store.encrypted(), ["ghp_abc123"]);
         store.set(|state| state.available = false);
         assert_eq!(
@@ -222,9 +228,15 @@ mod tests {
             vault.encrypt("fallback-secret").await,
             Ok(plain("fallback-secret"))
         );
-        assert_eq!(vault.decrypt(&plain("hello")).await, Ok(secret("hello", false)));
+        assert_eq!(
+            vault.decrypt(&plain("hello")).await,
+            Ok(secret("hello", false))
+        );
         store.set(|state| state.available = true);
-        assert_eq!(vault.decrypt(&plain("hello")).await, Ok(secret("hello", true)));
+        assert_eq!(
+            vault.decrypt(&plain("hello")).await,
+            Ok(secret("hello", true))
+        );
         assert!(store.encrypted().is_empty());
     }
 
@@ -236,7 +248,10 @@ mod tests {
             ("xZ2FyYmFnZQ==", "Unknown credential format sentinel: x"),
             ("eZ2FyYmFnZQ==", "invalid ciphertext"),
         ] {
-            assert_eq!(vault.decrypt(ciphertext).await.unwrap_err().to_string(), message);
+            assert_eq!(
+                vault.decrypt(ciphertext).await.unwrap_err().to_string(),
+                message
+            );
         }
     }
 
@@ -250,9 +265,15 @@ mod tests {
             );
             assert_eq!(both, (Ok(genuine), Ok(genuine)), "{tag}");
             assert_eq!(store.encrypted(), [PROBE], "one probe for the whole run");
-            assert_eq!(linux.decrypt(&plain("hello")).await, Ok(secret("hello", genuine)));
+            assert_eq!(
+                linux.decrypt(&plain("hello")).await,
+                Ok(secret("hello", genuine))
+            );
             let written = linux.encrypt("token").await.unwrap();
-            assert_eq!(written, format!("e{}", STANDARD.encode(format!("{tag}:token"))));
+            assert_eq!(
+                written,
+                format!("e{}", STANDARD.encode(format!("{tag}:token")))
+            );
 
             let (store, elsewhere) = vault(false, tag);
             assert_eq!(elsewhere.is_genuine_encryption_available().await, Ok(true));
@@ -270,7 +291,11 @@ mod tests {
             vault.is_genuine_encryption_available(),
             vault.is_genuine_encryption_available()
         );
-        assert_eq!(both, (Ok(false), Ok(false)), "they share the probe that failed");
+        assert_eq!(
+            both,
+            (Ok(false), Ok(false)),
+            "they share the probe that failed"
+        );
         assert_eq!(vault.is_genuine_encryption_available().await, Ok(true));
         assert_eq!(vault.is_genuine_encryption_available().await, Ok(true));
         assert_eq!(store.encrypted().len(), 2);

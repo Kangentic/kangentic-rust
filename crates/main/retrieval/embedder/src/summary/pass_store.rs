@@ -9,7 +9,9 @@ use jiff::tz::TimeZone;
 use kangentic_config::databases::ConnectionClosed;
 use kangentic_config::outside::{Later, SyncWorkTimer};
 use kangentic_database::write_transaction;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call};
+use kangentic_retrieval_index::calls::{
+    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
+};
 use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use kangentic_retrieval_index::timed_slices::time_sync_work;
 use kangentic_retrieval_index::write_budget::WorkClock;
@@ -46,7 +48,10 @@ impl RetrievalRequest for SaveSummaries {
 
 /// The two steps, wherever they run.
 pub trait SummaryPassStore: Send + Sync {
-    fn candidates(&self, request: ReadSummaryCandidates) -> Later<Result<Vec<SummaryCandidate>, CallError>>;
+    fn candidates(
+        &self,
+        request: ReadSummaryCandidates,
+    ) -> Later<Result<Vec<SummaryCandidate>, CallError>>;
     fn save(&self, request: SaveSummaries) -> Later<Result<usize, CallError>>;
 }
 
@@ -54,7 +59,10 @@ pub trait SummaryPassStore: Send + Sync {
 pub struct WorkerSummaryStore(pub Arc<dyn RetrievalCalls>);
 
 impl SummaryPassStore for WorkerSummaryStore {
-    fn candidates(&self, request: ReadSummaryCandidates) -> Later<Result<Vec<SummaryCandidate>, CallError>> {
+    fn candidates(
+        &self,
+        request: ReadSummaryCandidates,
+    ) -> Later<Result<Vec<SummaryCandidate>, CallError>> {
         Box::pin(call(&*self.0, &request, CallTimeout::Never))
     }
 

@@ -38,6 +38,9 @@ fn lists_and_labels_read_as_in_the_original() {
     }
     for case in cases("board-task-label") {
         let board: Option<String> = case.argument(0);
-        case.assert_returns(&board_task_label(board.as_deref(), case.argument::<Number>(1)));
+        case.assert_returns(&board_task_label(
+            board.as_deref(),
+            case.argument::<Number>(1),
+        ));
     }
 }

@@ -61,7 +61,8 @@ impl ReadAgain {
         conversation: Conversation,
         parse: Asked<ParsedTranscript>,
     ) -> Result<ParsedTranscript, Caught> {
-        let is_it = |kept: &Kept| kept.session_type == session_type && kept.conversation == conversation;
+        let is_it =
+            |kept: &Kept| kept.session_type == session_type && kept.conversation == conversation;
         let known = lock(&self.kept).iter().find(|kept| is_it(kept)).cloned();
         if let Some(known) = known
             && self.stamp(&known.path).await.as_ref() == Some(&known.stamp)
@@ -106,7 +107,10 @@ impl ReadAgain {
     async fn stamp(&self, path: &str) -> Option<Stamp> {
         let (files, path) = (Arc::clone(&self.files), path.to_owned());
         let stat = tokio::task::spawn_blocking(move || files.stat(&path).ok()).await;
-        let stat = stat.ok().flatten().filter(|stat| stat.kind == EntryKind::File)?;
+        let stat = stat
+            .ok()
+            .flatten()
+            .filter(|stat| stat.kind == EntryKind::File)?;
         Some(Stamp {
             size: stat.size,
             modified_ns: stat.modified_ns,
@@ -134,8 +138,10 @@ mod tests {
             reads.fetch_add(1, Ordering::Relaxed);
             let text = std::fs::read_to_string(&path).unwrap();
             let entry = |line: &str| -> TranscriptEntry {
-                serde_json::from_value(json!({ "kind": "user", "uuid": line, "ts": 0, "text": line }))
-                    .unwrap()
+                serde_json::from_value(
+                    json!({ "kind": "user", "uuid": line, "ts": 0, "text": line }),
+                )
+                .unwrap()
             };
             Ok(ParsedTranscript {
                 entries: Arc::new(text.lines().map(entry).collect()),
@@ -164,7 +170,10 @@ mod tests {
         let conversation = Conversation::new("one", "/mock/project");
         let read = async |conversation: &Conversation| {
             let parsed = again.read("claude_agent", conversation.clone(), parse(&path, &reads));
-            (parsed.await.unwrap().entries.len(), reads.load(Ordering::Relaxed))
+            (
+                parsed.await.unwrap().entries.len(),
+                reads.load(Ordering::Relaxed),
+            )
         };
 
         write(&path, "a\nb\n", Duration::from_secs(60));
@@ -174,7 +183,11 @@ mod tests {
         assert_eq!(read(&Conversation::new("one", "/mock/other")).await, (2, 2));
 
         // While somebody writes to it, each call reads it.
-        write_at(&path, "a\nb\nc\n", SystemTime::now() + Duration::from_secs(60));
+        write_at(
+            &path,
+            "a\nb\nc\n",
+            SystemTime::now() + Duration::from_secs(60),
+        );
         assert_eq!(read(&conversation).await, (3, 3));
         assert_eq!(read(&conversation).await, (3, 4));
         write(&path, "a\nb\nd\n", Duration::from_secs(30));
@@ -209,7 +222,10 @@ mod tests {
             total_position: None,
         };
         let parse = Box::pin(std::future::ready(Ok(parsed)));
-        again.read("claude_agent", conversation, parse).await.unwrap();
+        again
+            .read("claude_agent", conversation, parse)
+            .await
+            .unwrap();
         assert!(lock(&again.kept).is_empty());
     }
 
@@ -224,7 +240,8 @@ mod tests {
         let mut texts = Vec::new();
         for _ in 0..2 {
             let parsed = again.read("claude_agent", conversation.clone(), parse(&path, &reads));
-            let Some(TranscriptEntry::User { text, .. }) = parsed.await.unwrap().entries.first().cloned()
+            let Some(TranscriptEntry::User { text, .. }) =
+                parsed.await.unwrap().entries.first().cloned()
             else {
                 panic!("no message");
             };

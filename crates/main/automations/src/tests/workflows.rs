@@ -9,8 +9,8 @@ use kangentic_shared_types::{AppConfig, ColumnAutomation};
 use kangentic_workflows::agent_app::{Background, Settings};
 use kangentic_workflows::app::{AutomationRules, Deliveries};
 use kangentic_workflows::turn_app::{
-    ConditionAnswers, ConditionGap, ConditionGapCause, ConditionQuestion, Judge, Nudge, Nudges, Replies,
-    StepQuestions, UndeliveredNudge, UnreadReply,
+    ConditionAnswers, ConditionGap, ConditionGapCause, ConditionQuestion, Judge, Nudge, Nudges,
+    Replies, StepQuestions, UndeliveredNudge, UnreadReply,
 };
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -48,7 +48,11 @@ fn messages_of(app: &App) -> Rc<RecoveryMessages> {
 }
 
 /// Nudges the task's agent, and hands back what came of it.
-fn nudge(bench: &Rc<Bench>, app: &App, token: &CancellationToken) -> Seen<Result<(), UndeliveredNudge>> {
+fn nudge(
+    bench: &Rc<Bench>,
+    app: &App,
+    token: &CancellationToken,
+) -> Seen<Result<(), UndeliveredNudge>> {
     let (messages, token, seen) = (messages_of(app), token.clone(), Seen::default());
     let outcome = Rc::clone(&seen);
     bench.spawn(Box::pin(async move {
@@ -114,7 +118,10 @@ fn follow_up(bench: &Rc<Bench>, app: &App) -> (Tracked, AbortController) {
         message: "Look at the tests.".to_owned(),
         report: Rc::new(move |outcome: &MoveMessageOutcome| log.log(json!(["became", outcome]))),
     };
-    let tracked = app.inner.passes.track_follow_up("task", &controller, follow_up);
+    let tracked = app
+        .inner
+        .passes
+        .track_follow_up("task", &controller, follow_up);
     (tracked, controller)
 }
 
@@ -143,7 +150,10 @@ fn recovery_takes_the_message_of_a_moved_task() {
     assert_eq!(taken.hold("project", "task"), Ok(()));
     let became: Vec<Value> = bench.events();
     let kinds: Vec<&Value> = became.iter().map(|event| &event[1]["kind"]).collect();
-    assert_eq!(json!(kinds), json!(["superseded", "sent-by-recovery", "held"]));
+    assert_eq!(
+        json!(kinds),
+        json!(["superseded", "sent-by-recovery", "held"])
+    );
     let held = query(
         &app.inner.database,
         "SELECT message, status FROM session_messages_sent",
@@ -195,7 +205,10 @@ fn a_nudge_is_verified_as_its_agents_messages_are() {
         drop(messages.deliver(nudge, &CancellationToken::new()).await);
     }));
     settle(&bench);
-    assert_eq!(app.verifiers.asked.take(), [json!(["project", "codex", "task"])]);
+    assert_eq!(
+        app.verifiers.asked.take(),
+        [json!(["project", "codex", "task"])]
+    );
     assert_eq!(app.inner.terminal.verified.take(), [true]);
 }
 
@@ -227,7 +240,10 @@ fn the_workflows_ask_the_rules_of_a_row() {
     let runs = AutomationRunRepository::new(&app.inner.database, &*bench);
     for (max_runs, is_spent) in [(json!(0), true), (json!(1), false), (Value::Null, false)] {
         let row = rule(&json!({ "max_runs": max_runs }));
-        assert_eq!(rules.is_frequency_spent(&row, &runs, "task").unwrap(), is_spent);
+        assert_eq!(
+            rules.is_frequency_spent(&row, &runs, "task").unwrap(),
+            is_spent
+        );
     }
 
     let columns = SwimlaneRepository::new(&app.inner.database, &*bench)
@@ -337,7 +353,10 @@ fn the_automation_agent_judges_a_step_with_the_projects_settings() {
         bench.settle();
         let answers = seen.take().unwrap().unwrap();
         assert!(answers.answers["step"].met);
-        assert_eq!(answers.answers["step"].reason.as_deref(), Some("It says so."));
+        assert_eq!(
+            answers.answers["step"].reason.as_deref(),
+            Some("It says so.")
+        );
 
         let events = bench.events();
         let of = |part: &str| events.iter().find(|event| event[0] == part).unwrap();
@@ -372,7 +391,10 @@ fn a_judge_says_whether_there_is_an_agent_or_it_failed() {
     let agents = agent::app(&bench, none);
     let gap = judge(&bench, &agents, None, &CancellationToken::new());
     let gap = gap.take().unwrap().unwrap_err();
-    assert_eq!((gap.cause, gap.call_id), (ConditionGapCause::Unavailable, None));
+    assert_eq!(
+        (gap.cause, gap.call_id),
+        (ConditionGapCause::Unavailable, None)
+    );
 
     let bench = Bench::new();
     let agents = agent::app(&bench, agent::World::default());

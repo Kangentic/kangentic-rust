@@ -57,7 +57,12 @@ pub(crate) fn add_worktree_fields(entry: &mut Map<String, Value>, task: &Task, p
 }
 
 /// `- "Title" [Column] | branch: x | #12, id: ...`
-fn task_line(task: &Task, column: &str, paths: &AgentPaths, state: Option<TaskAgentState>) -> String {
+fn task_line(
+    task: &Task,
+    column: &str,
+    paths: &AgentPaths,
+    state: Option<TaskAgentState>,
+) -> String {
     let mut parts = vec![format!(
         "\"{}\" [{}]",
         task.title,
@@ -70,7 +75,11 @@ fn task_line(task: &Task, column: &str, paths: &AgentPaths, state: Option<TaskAg
         parts.push(format!("base: {base}"));
     }
     if let Some(path) = filled(task.worktree_path.as_ref()) {
-        parts.push(format!("worktree: {}{}", paths.to_agent(path), host_note(paths)));
+        parts.push(format!(
+            "worktree: {}{}",
+            paths.to_agent(path),
+            host_note(paths)
+        ));
     }
     if let Some(url) = filled(task.pr_url.as_ref()) {
         parts.push(format!("PR: {url}"));
@@ -130,7 +139,8 @@ pub(crate) fn task_issue_lines(context: &CommandContext, task: &Task) -> Vec<Str
     }
     let servers = context.app.settings.issue_link_servers();
     let lines = task.issue_links.iter().map(|link| {
-        let title = filled(link.title.as_ref()).map_or_else(String::new, |title| format!(" ({title})"));
+        let title =
+            filled(link.title.as_ref()).map_or_else(String::new, |title| format!(" ({title})"));
         let kind = if is_pull_request_link(&link.url, &servers, parse_artifact_url) {
             " [pull request]"
         } else {
@@ -146,7 +156,9 @@ fn under_heading(heading: &str, lines: Vec<String>) -> Vec<String> {
         return lines;
     }
     let indented = lines.into_iter().map(|line| format!("    {line}"));
-    std::iter::once(heading.to_owned()).chain(indented).collect()
+    std::iter::once(heading.to_owned())
+        .chain(indented)
+        .collect()
 }
 
 /// Where `search_tasks` looks.
@@ -206,7 +218,10 @@ fn holds(text: &str, query: &str) -> bool {
 }
 
 /// `search_tasks`
-pub(crate) fn search_tasks(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn search_tasks(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let query = match params.value("query") {
         Some(query) => to_text(Some(query)).to_lowercase(),
         None => String::new(),
@@ -246,7 +261,10 @@ pub(crate) fn search_tasks(params: Params<'_>, context: &CommandContext) -> Resu
         };
         if matches!(status, "active" | "all") {
             for column in list_active_swimlanes(&context.swimlanes(&database))? {
-                let found = repository.list(Some(&column.id))?.into_iter().filter(&is_hit);
+                let found = repository
+                    .list(Some(&column.id))?
+                    .into_iter()
+                    .filter(&is_hit);
                 tasks.extend(found.map(|task| hit(task, &column.name, TaskStatus::Active)));
             }
             total_active = tasks.len();
@@ -298,7 +316,9 @@ impl BoardTasks {
     }
 
     fn column_of(&self, task: &Task) -> Option<&Swimlane> {
-        self.columns.iter().find(|column| column.id == task.swimlane_id)
+        self.columns
+            .iter()
+            .find(|column| column.id == task.swimlane_id)
     }
 
     fn column_name(&self, task: &Task) -> &str {
@@ -317,7 +337,8 @@ impl BoardTasks {
         let asked: Vec<(String, bool)> = tasks
             .iter()
             .map(|task| {
-                let finished = task.archived_at.is_some() || self.column_of(task).is_some_and(is_done);
+                let finished =
+                    task.archived_at.is_some() || self.column_of(task).is_some_and(is_done);
                 (task.id.clone(), finished)
             })
             .collect();
@@ -333,11 +354,23 @@ impl BoardTasks {
         description_chars: usize,
         known: &KnownOfTasks,
     ) -> String {
-        let mut lines = vec![task_line(task, self.column_name(task), &context.app.paths, state)];
+        let mut lines = vec![task_line(
+            task,
+            self.column_name(task),
+            &context.app.paths,
+            state,
+        )];
         lines.extend(task_description_lines(&task.description, description_chars));
         lines.extend(task_issue_lines(context, task));
         lines.extend(task_artifact_lines(task));
-        lines.extend(known.lines_by_task.get(&task.id).into_iter().flatten().cloned());
+        lines.extend(
+            known
+                .lines_by_task
+                .get(&task.id)
+                .into_iter()
+                .flatten()
+                .cloned(),
+        );
         lines.join("\n")
     }
 
@@ -393,7 +426,10 @@ fn backlog_matches(
 }
 
 /// `find_task`
-pub(crate) async fn find_task(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn find_task(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let number = |name: &str| params.given(name).and_then(Value::as_f64).map(Number::new);
     let display_id = number("displayId");
     let id = params.filled("id");
@@ -417,7 +453,9 @@ pub(crate) async fn find_task(params: Params<'_>, context: &CommandContext) -> R
                     .as_ref()
                     .is_some_and(|branch| holds(branch, query))
             })
-            || title.as_ref().is_some_and(|query| holds(&task.title, query))
+            || title
+                .as_ref()
+                .is_some_and(|query| holds(&task.title, query))
             || (pr_number.is_some() && pr_number == task.pr_number)
     });
     if tasks.is_empty() && backlog.is_empty() {
@@ -463,7 +501,10 @@ pub(crate) async fn find_task(params: Params<'_>, context: &CommandContext) -> R
                 format!(" [{}]", item.labels.join(", "))
             };
             let priority = priority_name(item.priority, &scale);
-            format!("- \"{}\" ({priority}){labels} (id: {})", item.title, item.id)
+            format!(
+                "- \"{}\" ({priority}){labels} (id: {})",
+                item.title, item.id
+            )
         });
         sections.push(lines.collect::<Vec<_>>().join("\n"));
     }
@@ -522,7 +563,8 @@ pub(crate) async fn get_current_task(
     let is_match = |task: &&Task| {
         let worktree = filled(task.worktree_path.as_ref()).map(normalize_path);
         let in_worktree = worktree.is_some_and(|path| {
-            cwd.as_ref() == Some(&path) || folder.as_ref().is_some_and(|folder| path.ends_with(folder))
+            cwd.as_ref() == Some(&path)
+                || folder.as_ref().is_some_and(|folder| path.ends_with(folder))
         });
         let task_branch = filled(task.branch_name.as_ref()).map(str::to_lowercase);
         in_worktree || (branch.is_some() && task_branch == branch)
@@ -554,7 +596,8 @@ pub(crate) async fn get_current_task(
             .cloned()
             .collect();
         if !matches.is_empty() && (branch.is_some() || (cwd.is_some() && !is_project_folder)) {
-            own_task_note = "No task matches the cwd or branch you named, so this is your own task.\n";
+            own_task_note =
+                "No task matches the cwd or branch you named, so this is your own task.\n";
         }
     }
     if matches.is_empty() {

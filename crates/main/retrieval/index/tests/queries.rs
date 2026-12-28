@@ -1,6 +1,9 @@
 //! What the app sends the search worker, and what it makes of the answer: the cases of
 //! `tests/unit/retrieval-queries.test.ts` and `retrieval-queries-command-terminal.test.ts`.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -130,7 +133,8 @@ async fn a_search_sends_the_vector_of_its_trimmed_query() {
     };
     asked.queries.search_conversations(&request).await;
     let vectors = json!({ "modelTag": "fake@2", "dimensions": 2, "noiseFloor": 0.5, "vectors": [["pty resize", [1.0, 0.0]]] });
-    let params = json!({ "query": "pty resize", "projects": projects, "k": 5, "queryVectors": vectors });
+    let params =
+        json!({ "query": "pty resize", "projects": projects, "k": 5, "queryVectors": vectors });
     assert_eq!(asked.calls(), [("search.conversations", params)]);
     assert_eq!(asked.uses(), 1);
 }
@@ -177,7 +181,10 @@ async fn a_search_that_fails_finds_nothing_and_says_when_the_worker_is_down() {
             .search_conversations(&search("pty", &projects, None))
             .await;
         assert_eq!((found.hits.len(), found.unavailable), (0, unavailable));
-        let found = asked.queries.search_commits(&projects, "resize", None).await;
+        let found = asked
+            .queries
+            .search_commits(&projects, "resize", None)
+            .await;
         assert_eq!((found.hits.len(), found.unavailable), (0, unavailable));
         let params = json!({ "projects": projects, "query": "resize" });
         assert_eq!(asked.calls()[1], ("search.commits", params));
@@ -191,7 +198,8 @@ async fn a_search_that_fails_finds_nothing_and_says_when_the_worker_is_down() {
 
 #[tokio::test]
 async fn a_command_terminal_search_returns_the_hits_of_the_worker() {
-    let hit = json!({ "agentSessionId": "c1", "snippet": "the pty", "matchStart": 4, "matchEnd": 7 });
+    let hit =
+        json!({ "agentSessionId": "c1", "snippet": "the pty", "matchStart": 4, "matchEnd": 7 });
     let asked = Asked::new(Ok(json!([hit])));
     let found = asked
         .queries
@@ -199,10 +207,16 @@ async fn a_command_terminal_search_returns_the_hits_of_the_worker() {
         .await;
     assert_eq!(json!(found), json!([hit]));
     let params = json!({ "projectId": "project-1", "query": "pty" });
-    assert_eq!(asked.calls(), [("search.commandTerminalConversations", params)]);
+    assert_eq!(
+        asked.calls(),
+        [("search.commandTerminalConversations", params)]
+    );
 }
 
-fn ranking<'a>(texts: &'a [String], embedder: Option<&'a dyn Embedder>) -> RankRelatedWorkRequest<'a> {
+fn ranking<'a>(
+    texts: &'a [String],
+    embedder: Option<&'a dyn Embedder>,
+) -> RankRelatedWorkRequest<'a> {
     RankRelatedWorkRequest {
         project_id: "project-1",
         question: "Fix the sphere framing",
@@ -218,10 +232,8 @@ fn ranking<'a>(texts: &'a [String], embedder: Option<&'a dyn Embedder>) -> RankR
 
 #[tokio::test]
 async fn a_ranking_sends_its_vectors_in_the_order_given() {
-    let related =
-        json!({ "ranked": [], "handed": [], "passages": {}, "code": [], "semantic": true, "elapsedMs": 1 });
-    let answer =
-        json!({ "related": related, "sessionIdByDocKey": {}, "factsByTaskId": {}, "summaryByTaskId": {} });
+    let related = json!({ "ranked": [], "handed": [], "passages": {}, "code": [], "semantic": true, "elapsedMs": 1 });
+    let answer = json!({ "related": related, "sessionIdByDocKey": {}, "factsByTaskId": {}, "summaryByTaskId": {} });
     let asked = Asked::new(Ok(answer));
     let texts = [
         "How many adapters did we add?".to_owned(),
@@ -233,7 +245,12 @@ async fn a_ranking_sends_its_vectors_in_the_order_given() {
         exclude_task_id: Some("task-1"),
         ..ranking(&texts, Some(&embedder))
     };
-    let ranked = asked.queries.rank_related_work(&request).await.unwrap().unwrap();
+    let ranked = asked
+        .queries
+        .rank_related_work(&request)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(ranked.related.semantic);
     let (method, params) = asked.calls().remove(0);
     assert_eq!(method, "related.rank");

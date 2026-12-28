@@ -70,7 +70,13 @@ pub type Handler = Rc<dyn Fn(&dyn InputEvent)>;
 pub trait InputPage {
     /// Calls `run` for each event until what comes back is dropped, which `run` can do itself. With `first`, it
     /// runs on the way down to what was hit (`capture`).
-    fn listen(&self, target: InputTarget, kind: InputKind, first: bool, run: Handler) -> Subscription;
+    fn listen(
+        &self,
+        target: InputTarget,
+        kind: InputKind,
+        first: bool,
+        run: Handler,
+    ) -> Subscription;
 }
 
 /// The real page.
@@ -162,7 +168,13 @@ impl InputEvent for BrowserEvent {
 }
 
 impl InputPage for BrowserInput {
-    fn listen(&self, target: InputTarget, kind: InputKind, first: bool, run: Handler) -> Subscription {
+    fn listen(
+        &self,
+        target: InputTarget,
+        kind: InputKind,
+        first: bool,
+        run: Handler,
+    ) -> Subscription {
         let window = web_sys::window();
         let target: Option<web_sys::EventTarget> = match target {
             InputTarget::Window => window.map(Into::into),

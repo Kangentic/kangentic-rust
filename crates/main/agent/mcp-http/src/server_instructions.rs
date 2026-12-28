@@ -48,15 +48,28 @@ fn shorten_url(url: &str) -> String {
     }
 }
 
-fn browser_section(active_project_id: Option<&str>, browser: BrowserInstructions<'_>) -> Vec<String> {
+fn browser_section(
+    active_project_id: Option<&str>,
+    browser: BrowserInstructions<'_>,
+) -> Vec<String> {
     if browser.owner.is_some_and(is_design_agent_browser_owner) {
-        return [BROWSER_HEADING, BROWSER_POLICY, HIDDEN_PAGE, HIDDEN_PAGE_SIGN_IN]
-            .map(str::to_owned)
-            .into();
-    }
-    let mut lines: Vec<String> = [BROWSER_HEADING, BROWSER_POLICY, OPEN_THE_PANE, LET_THE_USER_ACT]
+        return [
+            BROWSER_HEADING,
+            BROWSER_POLICY,
+            HIDDEN_PAGE,
+            HIDDEN_PAGE_SIGN_IN,
+        ]
         .map(str::to_owned)
         .into();
+    }
+    let mut lines: Vec<String> = [
+        BROWSER_HEADING,
+        BROWSER_POLICY,
+        OPEN_THE_PANE,
+        LET_THE_USER_ACT,
+    ]
+    .map(str::to_owned)
+    .into();
     let panes: Vec<_> = browser
         .panes
         .iter()
@@ -66,8 +79,12 @@ fn browser_section(active_project_id: Option<&str>, browser: BrowserInstructions
                 && surface_is_listed_for(browser.owner, &pane.task_id)
         })
         .collect();
-    let url_of =
-        |pane: &BrowserPaneStatus| pane.url.as_deref().filter(|url| !url.is_empty()).map(shorten_url);
+    let url_of = |pane: &BrowserPaneStatus| {
+        pane.url
+            .as_deref()
+            .filter(|url| !url.is_empty())
+            .map(shorten_url)
+    };
     match panes.as_slice() {
         [] => {}
         [pane] => {
@@ -154,10 +171,14 @@ pub fn build_server_instructions(
     }
     lines.push(String::new());
     if projects.is_empty() {
-        lines.push("Call kangentic_list_projects at any time to discover registered projects.".to_owned());
+        lines.push(
+            "Call kangentic_list_projects at any time to discover registered projects.".to_owned(),
+        );
         return lines.join("\n");
     }
-    lines.push("Registered projects (use any name or id below as the `project` argument):".to_owned());
+    lines.push(
+        "Registered projects (use any name or id below as the `project` argument):".to_owned(),
+    );
     append_projects(lines.join("\n"), projects)
 }
 

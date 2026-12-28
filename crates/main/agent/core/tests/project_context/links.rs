@@ -69,22 +69,31 @@ fn project_with(scene: &Value, links: &Rc<Links>, log: &Log) -> ProjectContext {
 #[tokio::test]
 async fn a_lookup_goes_out_with_the_settings_of_the_project() {
     let git = json!({ "prBypassCountsAsReady": true, "prAutoRefresh": true });
-    let scene = json!({ "settings": { "git": git }, "answers": { "board base branch": "release" } });
+    let scene =
+        json!({ "settings": { "git": git }, "answers": { "board base branch": "release" } });
     let (links, log) = (Rc::new(Links::default()), Log::default());
     let project = project_with(&scene, &links, &log);
     let heard = RefCell::new(Vec::new());
     let linked = |task: &Task| heard.borrow_mut().push(task.id.clone());
 
-    let found = project.link("t1", PullRequestLookup::Agent, false, &linked).await;
+    let found = project
+        .link("t1", PullRequestLookup::Agent, false, &linked)
+        .await;
     assert_eq!(found.unwrap().status, PRLinkStatus::Linked);
     let pass = PullRequestLookup::LinkPass;
-    let failed = project.link("fails", pass, true, &linked).await.unwrap_err();
+    let failed = project
+        .link("fails", pass, true, &linked)
+        .await
+        .unwrap_err();
     assert_eq!(failed.to_string(), "The database is busy.");
     // Each is told of its change, the one that then failed too.
     assert_eq!(*heard.borrow(), ["t1", "fails"]);
 
     let asked = links.0.borrow();
-    let callers = [(PrLookupCaller::Agent, false), (PrLookupCaller::LinkPass, true)];
+    let callers = [
+        (PrLookupCaller::Agent, false),
+        (PrLookupCaller::LinkPass, true),
+    ];
     assert_eq!(asked.len(), callers.len());
     for (request, (caller, keeps)) in asked.iter().zip(callers) {
         assert_eq!(request.project_id, "p1");
@@ -102,7 +111,9 @@ async fn a_lookup_goes_out_with_the_settings_of_the_project() {
 async fn a_later_look_tells_the_app_without_a_notice() {
     let (links, log) = (Rc::new(Links::default()), Log::default());
     let project = project_with(&json!({}), &links, &log);
-    let found = project.link("t1", PullRequestLookup::Agent, false, &|_| {}).await;
+    let found = project
+        .link("t1", PullRequestLookup::Agent, false, &|_| {})
+        .await;
     found.unwrap();
     drop(project);
     log.take();

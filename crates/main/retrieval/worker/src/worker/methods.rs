@@ -32,7 +32,9 @@ use kangentic_retrieval_embedder::summary::store::{IndexedTaskRecords, SummarySt
 use kangentic_retrieval_index::calls::RetrievalRequest;
 use kangentic_retrieval_index::checkpoint_driver::{CheckpointProjects, CheckpointedProject};
 use kangentic_retrieval_index::connection::IndexDatabase;
-use kangentic_retrieval_index::graph_facade::{ReadGraphSnapshot, RefreshGraph, RequestRegionNames};
+use kangentic_retrieval_index::graph_facade::{
+    ReadGraphSnapshot, RefreshGraph, RequestRegionNames,
+};
 use kangentic_retrieval_index::memory_search::{ConversationSearch, search_conversation_memory};
 use kangentic_retrieval_index::query_text::PASSAGES_SHOWN;
 use kangentic_retrieval_index::query_vectors::{PrecomputedEmbedder, QueryVectors};
@@ -42,8 +44,8 @@ use kangentic_retrieval_index::related_work::{
 };
 use kangentic_retrieval_index::retrieval_client::{CheckWorkerAppNap, CloseProject};
 use kangentic_retrieval_index::retrieval_queries::{
-    ProjectCommitHit, RankRelated, RankedRelatedWork, SearchCommandTerminalConversations, SearchCommits,
-    SearchConversations,
+    ProjectCommitHit, RankRelated, RankedRelatedWork, SearchCommandTerminalConversations,
+    SearchCommits, SearchConversations,
 };
 use kangentic_retrieval_index::retrieval_service::{
     ArchiveSession, ArchiveSweep, BuildIndexesWhenQuiet, CancelJob, ConvertLegacyTranscripts,
@@ -71,8 +73,8 @@ use super::index_status::IndexStatusReader;
 use super::jobs::{Job, Jobs};
 use super::phones::PhoneTranscripts;
 use super::requests::{
-    ProjectIndexSummaryRow, ProjectSummaries, ReadTaskKnowledge, ReadUsage, RecordOffTaskAgentTurns,
-    ReplayToolBreakdowns, TaskConversations, UsageRead,
+    ProjectIndexSummaryRow, ProjectSummaries, ReadTaskKnowledge, ReadUsage,
+    RecordOffTaskAgentTurns, ReplayToolBreakdowns, TaskConversations, UsageRead,
 };
 use super::upkeep::{self, LegacyTranscripts};
 use crate::agents::WorkerAgents;
@@ -155,7 +157,10 @@ pub(super) type AgentNames = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 struct EpochClock(Arc<dyn Fn() -> f64 + Send + Sync>);
 
 impl Clock for EpochClock {
-    #[expect(clippy::cast_possible_truncation, reason = "a time in whole milliseconds")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a time in whole milliseconds"
+    )]
     fn now_ms(&self) -> i64 {
         (self.0)() as i64
     }
@@ -177,7 +182,9 @@ impl Meaning {
     }
 
     fn embedder(&self) -> Option<&dyn Embedder> {
-        self.embedder.as_ref().map(|embedder| embedder as &dyn Embedder)
+        self.embedder
+            .as_ref()
+            .map(|embedder| embedder as &dyn Embedder)
     }
 }
 
@@ -204,8 +211,11 @@ where
 impl<Host: WorkerHost> Worker<Host> {
     #[must_use]
     pub fn new(host: Arc<Host>, tools: WorkerTools) -> Self {
-        let (changed, progressed, epoch_ms) =
-            (Arc::clone(&host), Arc::clone(&host), Arc::clone(&tools.epoch_ms));
+        let (changed, progressed, epoch_ms) = (
+            Arc::clone(&host),
+            Arc::clone(&host),
+            Arc::clone(&tools.epoch_ms),
+        );
         let agents = tools.agents.clone();
         let agent_names: AgentNames = Arc::new(move |session_type| {
             let adapter = agents.of_session(session_type)?;
@@ -373,8 +383,9 @@ impl<Host: WorkerHost> Worker<Host> {
                 answer(params, async |request: ReadTaskSummary| {
                     let database = self.host.open_or_fail(&request.project_id)?;
                     let task_ids = [request.task_id];
-                    let mut found =
-                        database.with(|connection| SummaryStore::new(connection).summaries_for(&task_ids))?;
+                    let mut found = database.with(|connection| {
+                        SummaryStore::new(connection).summaries_for(&task_ids)
+                    })?;
                     Ok(found.shift_remove(&task_ids[0]))
                 })
                 .await
@@ -396,7 +407,8 @@ impl<Host: WorkerHost> Worker<Host> {
             }
             ReplayToolBreakdowns::METHOD => {
                 answer(params, async |request: ReplayToolBreakdowns| {
-                    let (logs, folder) = (&*self.tools.event_logs, Path::new(&request.sessions_dir));
+                    let (logs, folder) =
+                        (&*self.tools.event_logs, Path::new(&request.sessions_dir));
                     Ok(replay_tool_breakdowns(logs, folder, &request.session_ids))
                 })
                 .await
@@ -424,7 +436,8 @@ impl<Host: WorkerHost> Worker<Host> {
                 answer(params, async |request: TaskConversations| {
                     let database = self.host.open_or_fail(&request.project_id)?;
                     Ok(database.with(|connection| {
-                        ConversationUsageStore::new(connection).task_conversation_usage(&request.task_id)
+                        ConversationUsageStore::new(connection)
+                            .task_conversation_usage(&request.task_id)
                     })?)
                 })
                 .await
@@ -508,7 +521,10 @@ impl<Host: WorkerHost> Worker<Host> {
                 "usage:listSubagentTotals",
                 read_wire(turns.subagent_totals_by_type(since_ms, until_ms, None)),
             ),
-            UsageRead::EarliestTurn() => ("usage:getEarliestTurnMs", read_wire(turns.earliest_turn_ms())),
+            UsageRead::EarliestTurn() => (
+                "usage:getEarliestTurnMs",
+                read_wire(turns.earliest_turn_ms()),
+            ),
             UsageRead::ActivityTotals(since_ms, until_ms) => {
                 let totals = ActivityIntervalStore::new(connection)
                     .activity_totals(since_ms.map(Number::get), until_ms.map(Number::get))
@@ -546,7 +562,11 @@ impl<Host: WorkerHost> Worker<Host> {
             RefreshGraph::METHOD => {
                 answer(params, async |request: RefreshGraph| {
                     let graph = self.graph(request.summary_names_on);
-                    Ok(graph.mark_dirty(&request.project_id, &request.model_tag, request.dimensions))
+                    Ok(graph.mark_dirty(
+                        &request.project_id,
+                        &request.model_tag,
+                        request.dimensions,
+                    ))
                 })
                 .await
             }
@@ -590,21 +610,30 @@ impl<Host: WorkerHost> Worker<Host> {
                         task_id: request.task_id.as_deref(),
                     };
                     let names = &*self.agent_names;
-                    Ok(search_conversation_memory(&search, &*self.host, names, &self.tools.timer).await?)
+                    Ok(
+                        search_conversation_memory(&search, &*self.host, names, &self.tools.timer)
+                            .await?,
+                    )
                 })
                 .await
             }
             SearchCommandTerminalConversations::METHOD => {
-                answer(params, async |request: SearchCommandTerminalConversations| {
-                    let found = self.host.open(&request.project_id).and_then(|database| {
-                        database
-                            .with(|connection| {
-                                Ok(search_command_terminal_conversations(connection, &request.query))
-                            })
-                            .ok()
-                    });
-                    Ok(found.unwrap_or_default())
-                })
+                answer(
+                    params,
+                    async |request: SearchCommandTerminalConversations| {
+                        let found = self.host.open(&request.project_id).and_then(|database| {
+                            database
+                                .with(|connection| {
+                                    Ok(search_command_terminal_conversations(
+                                        connection,
+                                        &request.query,
+                                    ))
+                                })
+                                .ok()
+                        });
+                        Ok(found.unwrap_or_default())
+                    },
+                )
                 .await
             }
             SearchCommits::METHOD => {
@@ -634,7 +663,12 @@ impl<Host: WorkerHost> Worker<Host> {
                     let database = self.host.open_or_fail(&request.project_id)?;
                     let limits = request.limits.map(Into::into).unwrap_or_default();
                     Ok(database.with(|connection| {
-                        read_task_knowledge(connection, &request.task_ids, limits, &IndexedTaskRecords)
+                        read_task_knowledge(
+                            connection,
+                            &request.task_ids,
+                            limits,
+                            &IndexedTaskRecords,
+                        )
                     })?)
                 })
                 .await
@@ -656,7 +690,10 @@ impl<Host: WorkerHost> Worker<Host> {
             |task_id: Option<&str>| excluded.is_none_or(|id| id.is_empty() || task_id != Some(id));
         let mut conversations = self.owners.nodes(host, project_id, &self.tools.timer);
         conversations.retain(|entry| is_wanted(entry.node.task_id.as_deref()));
-        let nodes: Vec<RelatedWorkNode> = conversations.iter().map(|entry| entry.node.clone()).collect();
+        let nodes: Vec<RelatedWorkNode> = conversations
+            .iter()
+            .map(|entry| entry.node.clone())
+            .collect();
         let mut record_only_tasks = board_record_tasks(host, project_id);
         record_only_tasks.retain(|record| excluded != Some(record.task_id.as_str()));
         let meaning = Meaning::of(request.query_vectors);
@@ -675,8 +712,15 @@ impl<Host: WorkerHost> Worker<Host> {
             clock: &*self.tools.clock,
             timer: &self.tools.timer,
         };
-        let related =
-            search_related_work(&question, project_id, &nodes, &record_only_tasks, host, tools).await;
+        let related = search_related_work(
+            &question,
+            project_id,
+            &nodes,
+            &record_only_tasks,
+            host,
+            tools,
+        )
+        .await;
         let shown = &related.handed[..request
             .rows
             .unwrap_or(related.handed.len())
@@ -692,7 +736,10 @@ impl<Host: WorkerHost> Worker<Host> {
         let mut summary_by_task_id = IndexMap::new();
         if request.with_extras {
             let task_ids = |count| {
-                let ids = shown.iter().take(count).filter_map(|task| task.task_id.clone());
+                let ids = shown
+                    .iter()
+                    .take(count)
+                    .filter_map(|task| task.task_id.clone());
                 ids.filter(|id| !id.is_empty()).collect::<Vec<String>>()
             };
             let shown_ids: HashSet<String> = task_ids(shown.len()).into_iter().collect();
@@ -707,7 +754,9 @@ impl<Host: WorkerHost> Worker<Host> {
                 .open(project_id)
                 .and_then(|database| {
                     database
-                        .with(|connection| SummaryStore::new(connection).summaries_for(&with_summary))
+                        .with(|connection| {
+                            SummaryStore::new(connection).summaries_for(&with_summary)
+                        })
                         .ok()
                 })
                 .unwrap_or_default();
@@ -772,8 +821,13 @@ impl<Host: WorkerHost> Worker<Host> {
                 answer(params, async |request: MigrateVecLayout| {
                     let job = self.jobs.begin(Some(&request.job_id));
                     let should_continue = self.may_go_on(&request.project_id, &job);
-                    let moved =
-                        upkeep::migrate_vec_layout(host, &request.project_id, clock, should_continue).await?;
+                    let moved = upkeep::migrate_vec_layout(
+                        host,
+                        &request.project_id,
+                        clock,
+                        should_continue,
+                    )
+                    .await?;
                     wire(&moved)
                 })
                 .await
@@ -784,9 +838,14 @@ impl<Host: WorkerHost> Worker<Host> {
                     let should_continue = self.may_go_on(&request.project_id, &job);
                     let project_id = &request.project_id;
                     let timer = &self.tools.timer;
-                    let built =
-                        upkeep::build_indexes_when_quiet(host, project_id, clock, timer, should_continue)
-                            .await?;
+                    let built = upkeep::build_indexes_when_quiet(
+                        host,
+                        project_id,
+                        clock,
+                        timer,
+                        should_continue,
+                    )
+                    .await?;
                     let built: Vec<Value> = built
                         .iter()
                         .map(|index| {
@@ -845,9 +904,14 @@ impl<Host: WorkerHost> Worker<Host> {
                         let summary = self
                             .host
                             .open(&project_id)?
-                            .with(|connection| RetrievalStore::new(connection).project_index_summary())
+                            .with(|connection| {
+                                RetrievalStore::new(connection).project_index_summary()
+                            })
                             .ok()?;
-                        Some(ProjectIndexSummaryRow { project_id, summary })
+                        Some(ProjectIndexSummaryRow {
+                            project_id,
+                            summary,
+                        })
                     });
                     Ok(rows.collect())
                 })
@@ -902,7 +966,9 @@ fn read_wire<T: Serialize, Failure: Into<WorkerError>>(read: Result<T, Failure>)
 /// The databases of a host, for a store that wants to own them.
 pub(super) struct HostDatabases<'a, Host>(pub(super) &'a Host);
 
-impl<Host: WorkerHost> kangentic_retrieval_index::connection::ProjectDatabases for HostDatabases<'_, Host> {
+impl<Host: WorkerHost> kangentic_retrieval_index::connection::ProjectDatabases
+    for HostDatabases<'_, Host>
+{
     type Database = Host::Database;
 
     fn open(&self, project_id: &str) -> Option<Host::Database> {

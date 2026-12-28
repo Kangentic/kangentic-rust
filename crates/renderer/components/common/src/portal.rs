@@ -122,6 +122,8 @@ pub fn Portal(
 }
 
 fn move_to_end(element: &WebElement) -> Option<Moved> {
-    let root = page::document()?.query_selector("[data-dioxus-id='0']").ok()??;
+    let root = page::document()?
+        .query_selector("[data-dioxus-id='0']")
+        .ok()??;
     Moved::into_end_of(&root, element)
 }

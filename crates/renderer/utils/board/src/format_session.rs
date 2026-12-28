@@ -23,7 +23,11 @@ pub fn format_duration(milliseconds: f64) -> String {
     if hours > 0.0 {
         t!("{hours}h {minutes}m", hours = hours, minutes = minutes)
     } else if minutes > 0.0 {
-        t!("{minutes}m {seconds}s", minutes = minutes, seconds = seconds)
+        t!(
+            "{minutes}m {seconds}s",
+            minutes = minutes,
+            seconds = seconds
+        )
     } else {
         t!("{seconds}s", seconds = seconds)
     }

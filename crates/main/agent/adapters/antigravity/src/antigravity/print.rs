@@ -40,7 +40,8 @@ pub struct PrintResult {
 /// `extractPrintResult(rawOutput)`: the last JSON object with an answer in what a terminal showed.
 #[must_use]
 pub fn extract_print_result(raw_output: &str) -> Option<PrintResult> {
-    static OBJECT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\{[\s\S]*?\}(?=\s*$|\s*\{)", "g"));
+    static OBJECT: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"\{[\s\S]*?\}(?=\s*$|\s*\{)", "g"));
     let cleaned = strip_ansi_control_codes(raw_output);
     let mut candidates = OBJECT.all(&cleaned);
     let braces = cleaned.find('{').zip(cleaned.rfind('}'));
@@ -71,7 +72,10 @@ pub(super) async fn run_print(
 ) -> Result<String, AgentRunError> {
     static LINE_ENDS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s*\r?\n\s*", "g"));
     static BATCH_FILE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\.(cmd|bat)$", "i"));
-    let target = services.targets.resolve_cli_target(Some(cli_path), true).await?;
+    let target = services
+        .targets
+        .resolve_cli_target(Some(cli_path), true)
+        .await?;
     let platform = services.platform;
     let scratch = platform.join(&[&services.temp_directory, "kangentic-antigravity-print"]);
     let place = target.as_ref().map(|target| target.place().clone());
@@ -109,7 +113,12 @@ pub(super) async fn run_print(
     };
     let off_main = &services.detection.off_main;
     let terminal = off_main
-        .spawn_off_main_pty(&file, &PtyArguments::List(args), &options, &services.open_pty)
+        .spawn_off_main_pty(
+            &file,
+            &PtyArguments::List(args),
+            &options,
+            &services.open_pty,
+        )
         .await
         .map_err(PrintError::from)?;
 
@@ -122,7 +131,10 @@ pub(super) async fn run_print(
     {
         on_usage(usage);
     }
-    if let Some(conversation_id) = result.as_ref().and_then(|result| result.conversation_id.clone()) {
+    if let Some(conversation_id) = result
+        .as_ref()
+        .and_then(|result| result.conversation_id.clone())
+    {
         let data = AntigravityData::new(platform, &services.home, place.as_ref());
         let disk = Arc::clone(&services.disk);
         // Nobody waits for it, as in the original.
@@ -143,7 +155,11 @@ async fn prepare_scratch(
     scratch: &str,
     place: Option<kangentic_agent_common::agent::cli_target::CliPlace>,
 ) -> Result<(), PrintError> {
-    let (disk, trust, scratch) = (Arc::clone(&services.disk), Arc::clone(trust), scratch.to_owned());
+    let (disk, trust, scratch) = (
+        Arc::clone(&services.disk),
+        Arc::clone(trust),
+        scratch.to_owned(),
+    );
     let prepared = spawn_blocking(move || {
         disk.create_directories(&scratch)?;
         trust.ensure(&scratch, place.as_ref());

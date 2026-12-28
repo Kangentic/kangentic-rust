@@ -182,8 +182,11 @@ impl GitSide {
             start_line_count_worker: Arc::new(|| Ok(start_line_counts())),
             line_count_policy: restart_policy(line_count_policy_options()),
             resolve_shell_launch: Arc::new(move |command: &str| {
-                let launch =
-                    resolve_shell_launch(ShellLaunchTarget::Command(command), platform, spawn_helper);
+                let launch = resolve_shell_launch(
+                    ShellLaunchTarget::Command(command),
+                    platform,
+                    spawn_helper,
+                );
                 ShellLaunch {
                     file: launch.file,
                     args: launch.args,
@@ -196,7 +199,8 @@ impl GitSide {
 
         let reaper = Arc::new(ZombieReaper::new(&git, std::process::id()));
         let watcher = DiffWatcher::new(git.clone(), Arc::new(SystemFolderWatches));
-        let watcher_of_phones = Arc::new(DiffWatcher::new(git.clone(), Arc::new(SystemFolderWatches)));
+        let watcher_of_phones =
+            Arc::new(DiffWatcher::new(git.clone(), Arc::new(SystemFolderWatches)));
         let disk: Arc<dyn WorktreeDisk> = files.clone();
         // The two know each other: a worktree asks for the state of its pull request, and a platform for remotes.
         let of_worktrees = Arc::new(WorktreePullRequests::default());
@@ -380,7 +384,9 @@ impl GitSide {
             background: Rc::new(OnTheDesk),
             reports: shared.reports.clone(),
             watch: GitDiffParts::watching(self.watcher.clone()),
-            tell_changed: Arc::new(move |folder| pushes.send_on(ipc::GIT_DIFF_CHANGED, &[json!(folder)])),
+            tell_changed: Arc::new(move |folder| {
+                pushes.send_on(ipc::GIT_DIFF_CHANGED, &[json!(folder)])
+            }),
         }));
 
         let actions = self.actions(shared, writers);
@@ -578,7 +584,11 @@ fn start_copies(disk: Arc<dyn WorktreeDisk>, platform: Platform) -> StartedWorkt
 
 impl WorktreeCopyChild for CopiesHere {
     fn post(&self, message: WorktreeCopyMessage) {
-        let (disk, platform, copies) = (Arc::clone(&self.disk), self.platform, Arc::clone(&self.copies));
+        let (disk, platform, copies) = (
+            Arc::clone(&self.disk),
+            self.platform,
+            Arc::clone(&self.copies),
+        );
         *copies.running() += 1;
         tokio::task::spawn_blocking(move || {
             let message = json!(message);
@@ -648,7 +658,8 @@ impl boards::SecretFiles for SecretsOnDisk {
 
     fn write_json(&self, path: &Path, value: &Value, source: &str) -> bool {
         let known = SECRET_SOURCES.into_iter().find(|known| *known == source);
-        self.writer.write_json(path, value, known.unwrap_or("credential"))
+        self.writer
+            .write_json(path, value, known.unwrap_or("credential"))
     }
 
     fn copy(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -738,13 +749,19 @@ mod tests {
             is_ended: AtomicBool::default(),
         };
         copies.copied(failed_copy());
-        assert!(matches!(heard.try_recv(), Ok(WorktreeCopyEvent::Message(_))));
+        assert!(matches!(
+            heard.try_recv(),
+            Ok(WorktreeCopyEvent::Message(_))
+        ));
         copies.end();
         copies.end();
         copies.copied(failed_copy());
         assert!(heard.try_recv().is_err(), "one still writes");
         copies.copied(failed_copy());
-        assert!(matches!(heard.try_recv(), Ok(WorktreeCopyEvent::Exit(Some(0)))));
+        assert!(matches!(
+            heard.try_recv(),
+            Ok(WorktreeCopyEvent::Exit(Some(0)))
+        ));
         assert!(heard.try_recv().is_err());
     }
 }

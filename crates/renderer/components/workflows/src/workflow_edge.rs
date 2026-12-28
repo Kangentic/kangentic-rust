@@ -4,7 +4,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::Number;
-use kangentic_ui_board::workflow_links_geometry::{ARROWHEAD_PATH, ARROWHEAD_STROKES, arrowhead_length};
+use kangentic_ui_board::workflow_links_geometry::{
+    ARROWHEAD_PATH, ARROWHEAD_STROKES, arrowhead_length,
+};
 
 use crate::flow::FlowEdge;
 use crate::flow::geometry::{Side, bezier_path};
@@ -90,7 +92,13 @@ fn look_of(satisfied: bool, relation: Option<WorkflowLinkRelation>, fresh: bool)
         flowing,
         state,
     };
-    let or_active = |other| if satisfied { MarkerColor::Active } else { other };
+    let or_active = |other| {
+        if satisfied {
+            MarkerColor::Active
+        } else {
+            other
+        }
+    };
     if fresh {
         return look(MarkerColor::Accent, 2.0, 1.0, false);
     }

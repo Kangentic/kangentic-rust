@@ -33,7 +33,8 @@ pub type OnFetchOutcome = Rc<dyn Fn(&FetchIfStaleOutcome)>;
 pub type EarlyStart = Option<Rc<EarlyAgentHandle>>;
 
 /// What is done to a worktree once nothing else is. Told whether it had to wait for that.
-pub type Creation = Box<dyn FnOnce(bool) -> LocalBoxFuture<'static, Result<EarlyStart, WorktreeError>>>;
+pub type Creation =
+    Box<dyn FnOnce(bool) -> LocalBoxFuture<'static, Result<EarlyStart, WorktreeError>>>;
 
 /// Kept until it is dropped.
 pub type Held = Box<dyn Any>;
@@ -70,7 +71,10 @@ pub(crate) async fn place_one_by_one(
     branch: &str,
 ) -> BranchPlace {
     let on_origin = format!("origin/{branch}");
-    for (name, place) in [(branch, BranchPlace::Here), (&on_origin, BranchPlace::OnOrigin)] {
+    for (name, place) in [
+        (branch, BranchPlace::Here),
+        (&on_origin, BranchPlace::OnOrigin),
+    ] {
         let args = ["rev-parse", "--verify", name];
         if worktrees.git(project_path, &args).await.is_ok() {
             return place;
@@ -96,7 +100,8 @@ pub trait TaskWorktrees: StartupWorktrees {
     ) -> Work<'static, EarlyStart>;
 
     /// `registerBackgroundSetup`
-    fn register_background_setup(&self, worktree_path: &str, controller: CancellationToken) -> Held;
+    fn register_background_setup(&self, worktree_path: &str, controller: CancellationToken)
+    -> Held;
 
     /// `avoidFolderOfAnotherTask`. It changes only the task's `worktree_folder`.
     fn avoid_folder_of_another_task<'a>(
@@ -127,7 +132,11 @@ pub trait TaskWorktrees: StartupWorktrees {
     fn has_commits<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, bool>;
 
     /// `classifyBaseRef`
-    fn classify_base_ref<'a>(&'a self, project_path: &'a str, base: &'a str) -> LocalBoxFuture<'a, BaseRef>;
+    fn classify_base_ref<'a>(
+        &'a self,
+        project_path: &'a str,
+        base: &'a str,
+    ) -> LocalBoxFuture<'a, BaseRef>;
 
     /// `fetchIfStale`
     fn fetch<'a>(
@@ -191,7 +200,12 @@ pub trait ProjectWorktrees {
     ) -> Work<'a, EnsureWorktreeResult>;
 
     /// `setUpWorktree`
-    fn set_up<'a>(&'a self, worktree_path: &'a str, setup: &'a WorktreeSetup, told: Told) -> Work<'a, ()>;
+    fn set_up<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        setup: &'a WorktreeSetup,
+        told: Told,
+    ) -> Work<'a, ()>;
 
     /// `prepareWorktreeFiles`
     fn prepare_files<'a>(
@@ -210,8 +224,11 @@ pub trait ProjectWorktrees {
     ) -> Work<'a, ()>;
 
     /// `linkFolders`
-    fn link_folders<'a>(&'a self, worktree_path: &'a str, setup: &'a WorktreeSetup)
-    -> LocalBoxFuture<'a, ()>;
+    fn link_folders<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        setup: &'a WorktreeSetup,
+    ) -> LocalBoxFuture<'a, ()>;
 
     /// `runWorktreeInitScript`
     fn run_init_script<'a>(

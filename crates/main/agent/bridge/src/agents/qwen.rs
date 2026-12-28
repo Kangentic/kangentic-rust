@@ -7,7 +7,8 @@ use kangentic_activity_tracking::ActivitySource;
 use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
 use kangentic_agent_qwen_code::QwenAdapter;
 use kangentic_agent_qwen_code::session_text::{
-    parse_session_start, parse_status, session_id_from_hook, session_id_from_output, shows_idle_prompt,
+    parse_session_start, parse_status, session_id_from_hook, session_id_from_output,
+    shows_idle_prompt,
 };
 use kangentic_agent_qwen_code::transcript::parse_session_history;
 use kangentic_pty_host::core::agent::TerminalAgent;
@@ -36,7 +37,9 @@ pub(crate) fn runtime(adapter: &Arc<QwenAdapter>) -> Runtime {
                 let adapter = Arc::clone(&adapter);
                 Box::pin(async move {
                     let (id, target) = (&lookup.agent_session_id, lookup.cli_target.as_ref());
-                    adapter.locate_live_session_history(id, &lookup.cwd, target).await
+                    adapter
+                        .locate_live_session_history(id, &lookup.cwd, target)
+                        .await
                 })
             }),
             parser: Rc::new(|_| {

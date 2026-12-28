@@ -30,7 +30,9 @@ struct LineFilter {
 
 impl LineFilter {
     fn new(ask: &Ask, names: &[&'static str]) -> Self {
-        let equal = names.iter().filter_map(|name| Some((*name, ask.text(name)?)));
+        let equal = names
+            .iter()
+            .filter_map(|name| Some((*name, ask.text(name)?)));
         Self {
             since: ask.text("since"),
             equal: equal.collect(),
@@ -77,7 +79,8 @@ impl Logs<'_> {
     }
 
     fn date(&self, ask: &Ask) -> String {
-        ask.parameter("date").unwrap_or_else(|| self.today.to_owned())
+        ask.parameter("date")
+            .unwrap_or_else(|| self.today.to_owned())
     }
 
     /// `readJsonLines(filePath)`: a line that does not read is left out, and so is a file.

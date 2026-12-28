@@ -9,7 +9,9 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_i18n::Locale;
 use kangentic_pty_host::protocol::WriteOrigin;
 use kangentic_pty_host::request_errors::HostRequestError;
-use kangentic_shared_types::{Number, PtyResizeOrigin, ShellPaneOwner, StartBlockedReason, SuspendedBy};
+use kangentic_shared_types::{
+    Number, PtyResizeOrigin, ShellPaneOwner, StartBlockedReason, SuspendedBy,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -48,10 +50,15 @@ pub fn later<T: Serialize>(future: impl Future<Output = T> + 'static) -> Reply {
 
 pub fn failure(error: &Caught) -> (String, String) {
     let error = error.error();
-    (error.name.clone().unwrap_or_default(), error.message.clone())
+    (
+        error.name.clone().unwrap_or_default(),
+        error.message.clone(),
+    )
 }
 
-fn asked<T: Serialize>(future: impl Future<Output = Result<T, HostRequestError>> + 'static) -> Reply {
+fn asked<T: Serialize>(
+    future: impl Future<Output = Result<T, HostRequestError>> + 'static,
+) -> Reply {
     Reply::Later(
         future
             .map(|answer| match answer {
@@ -77,7 +84,10 @@ pub fn tasks_of(tasks: Vec<Value>) -> Vec<TaskOfReap> {
 
 /// Calls the method that the step names at `at`, with the values after it.
 #[expect(clippy::too_many_lines, reason = "one line for each method")]
-#[expect(clippy::unit_arg, reason = "a method that gives nothing still has its line")]
+#[expect(
+    clippy::unit_arg,
+    reason = "a method that gives nothing still has its line"
+)]
 pub fn call(
     manager: &Rc<SessionManager>,
     step: &Step,
@@ -111,7 +121,10 @@ pub fn call(
             let owner: ShellPaneOwner = get(step, at + 1);
             let project_id: Option<String> = get(step, at + 2);
             let panes = manager.shell_panes(&owner, project_id.as_deref());
-            now(panes.iter().map(|pane| pane.to_session()).collect::<Vec<_>>())
+            now(panes
+                .iter()
+                .map(|pane| pane.to_session())
+                .collect::<Vec<_>>())
         }
         "findLiveShellPane" => {
             let owner: ShellPaneOwner = get(step, at + 2);
@@ -122,9 +135,15 @@ pub fn call(
         "getShell" => later(manager.shell()),
 
         "awaitAgentReady" => later(manager.await_agent_ready(text(1), milliseconds(number(2)))),
-        "awaitAltScreen" => later(manager.await_alt_screen(text(1), milliseconds(number(2)), signal)),
-        "awaitInputReady" => later(manager.await_input_ready(text(1), milliseconds(number(2)), signal)),
-        "awaitAgentLaunched" => later(manager.await_agent_launched(text(1), milliseconds(number(2)), signal)),
+        "awaitAltScreen" => {
+            later(manager.await_alt_screen(text(1), milliseconds(number(2)), signal))
+        }
+        "awaitInputReady" => {
+            later(manager.await_input_ready(text(1), milliseconds(number(2)), signal))
+        }
+        "awaitAgentLaunched" => {
+            later(manager.await_agent_launched(text(1), milliseconds(number(2)), signal))
+        }
         "awaitStartupDrawn" => later(manager.await_startup_drawn(text(1), &signal.unwrap())),
         "adoptSession" => now(manager.adopt_session(text(1))),
 
@@ -157,15 +176,24 @@ pub fn call(
         "setFocusedSessions" => nothing(manager.set_focused_sessions(&ids(1), number(2))),
         "setMountedSessions" => nothing(manager.set_mounted_sessions(&ids(1), number(2))),
         "clearFocusedSessionsFor" => nothing(manager.clear_focused_sessions_for(number(1))),
-        "parkRestingGridForMobileSubscriber" => nothing(manager.park_resting_grid_for_phone(text(1))),
-        "reconsiderRestingGridAfterMobileRelease" => nothing(manager.reconsider_grid_after_phone(text(1))),
+        "parkRestingGridForMobileSubscriber" => {
+            nothing(manager.park_resting_grid_for_phone(text(1)))
+        }
+        "reconsiderRestingGridAfterMobileRelease" => {
+            nothing(manager.reconsider_grid_after_phone(text(1)))
+        }
         "detachRendererPort" => nothing(manager.detach_renderer(number(1))),
         "resize" => {
             let origin: Option<_> = get(step, at + 4);
             // JSON has no word for a number that is none.
             let side = |index| get::<Option<f64>>(step, index).unwrap_or(f64::NAN);
             let (cols, rows) = (side(at + 2), side(at + 3));
-            now(manager.resize(text(1), cols, rows, origin.unwrap_or(PtyResizeOrigin::Desktop)))
+            now(manager.resize(
+                text(1),
+                cols,
+                rows,
+                origin.unwrap_or(PtyResizeOrigin::Desktop),
+            ))
         }
 
         "transcriptReadLanded" => nothing(manager.transcript_read_landed(text(1))),
@@ -183,8 +211,12 @@ pub fn call(
         }
         "markIdleAuthoritative" => nothing(telemetry.mark_idle_authoritative(text(1))),
         "setSessionUsage" => nothing(telemetry.set_session_usage(text(1), get(step, at + 2))),
-        "markBackgroundShellsAsServices" => now(manager.mark_background_shells_as_services(text(1), &ids(2))),
-        "getBackgroundShellOutputBytes" => later(manager.background_shell_output_bytes(text(1), text(2))),
+        "markBackgroundShellsAsServices" => {
+            now(manager.mark_background_shells_as_services(text(1), &ids(2)))
+        }
+        "getBackgroundShellOutputBytes" => {
+            later(manager.background_shell_output_bytes(text(1), text(2)))
+        }
         "refreshToolBreakdownAcrossRuns" => now(manager.refresh_tool_breakdown(text(1))),
 
         "drainQueue" => nothing(manager.drain_queue()),
@@ -232,7 +264,8 @@ pub fn call(
         "awaitExit" => later(manager.await_exit(text(1))),
         "suspend" => {
             let options: Value = get(step, at + 2);
-            let by: Option<SuspendedBy> = serde_json::from_value(options["suspendedBy"].clone()).unwrap();
+            let by: Option<SuspendedBy> =
+                serde_json::from_value(options["suspendedBy"].clone()).unwrap();
             later(manager.suspend(text(1), by))
         }
         "endShellPane" => later(manager.end_shell_pane(text(1))),
@@ -247,13 +280,18 @@ pub fn call(
         "registerSuspendedPlaceholder" => {
             let input: Value = get(step, at + 1);
             let field = |name: &str| input[name].as_str().unwrap_or_default().to_owned();
-            now(manager.register_suspended_placeholder(SuspendedPlaceholderInput {
-                task_id: field("taskId"),
-                project_id: field("projectId"),
-                cwd: field("cwd"),
-                start_blocked_reason: serde_json::from_value(input["startBlockedReason"].clone()).unwrap(),
-                suspended_by: serde_json::from_value(input["suspendedBy"].clone()).unwrap(),
-            }))
+            now(
+                manager.register_suspended_placeholder(SuspendedPlaceholderInput {
+                    task_id: field("taskId"),
+                    project_id: field("projectId"),
+                    cwd: field("cwd"),
+                    start_blocked_reason: serde_json::from_value(
+                        input["startBlockedReason"].clone(),
+                    )
+                    .unwrap(),
+                    suspended_by: serde_json::from_value(input["suspendedBy"].clone()).unwrap(),
+                }),
+            )
         }
 
         "listProcesses" => later(manager.list_processes()),
@@ -266,7 +304,12 @@ pub fn call(
             let connections = flag(3, "connections");
             let probed = manager.probe_task_processes(project_path.as_deref(), tasks, connections);
             later(probed.map(|entries| {
-                entries.map(|entries| entries.into_iter().map(|entry| json!(entry)).collect::<Vec<_>>())
+                entries.map(|entries| {
+                    entries
+                        .into_iter()
+                        .map(|entry| json!(entry))
+                        .collect::<Vec<_>>()
+                })
             }))
         }
         "checkReportedProcesses" => later(manager.check_reported_processes(get(step, at + 1))),
@@ -279,7 +322,9 @@ pub fn call(
         "remoteHostRequest" => asked(manager.remote_host_request(get(step, at + 1))),
 
         "getScrollback" => asked(manager.scrollback(text(1))),
-        "getScrollbackForRenderer" => asked(manager.scrollback_for_renderer(text(1), number(2), number(3))),
+        "getScrollbackForRenderer" => {
+            asked(manager.scrollback_for_renderer(text(1), number(2), number(3)))
+        }
         "getSerializedFrame" => asked(manager.serialized_frame(text(1))),
         "getSeedFrame" => asked(manager.seed_frame(text(1), get(step, at + 2))),
         "getRawScrollback" => {
@@ -297,7 +342,9 @@ pub fn call(
             let name: Option<String> = get(step, at + 2);
             now(manager.rename_command_terminal(text(1), name.as_deref(), Locale::En))
         }
-        "setCommandTerminalBranch" => nothing(manager.set_command_terminal_branch(text(1), text(2))),
+        "setCommandTerminalBranch" => {
+            nothing(manager.set_command_terminal_branch(text(1), text(2)))
+        }
         other => panic!("{other} is not mapped"),
     }
 }

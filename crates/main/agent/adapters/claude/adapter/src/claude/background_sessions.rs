@@ -60,7 +60,9 @@ struct BackgroundSession {
 /// The only id that goes to `claude stop`. It starts with a letter or a digit, so it is never read as a flag.
 fn is_stoppable_id(id: &str) -> bool {
     let is_part = |letter: char| letter.is_ascii_alphanumeric() || letter == '_' || letter == '-';
-    id.len() <= 64 && id.starts_with(|first: char| first.is_ascii_alphanumeric()) && id.chars().all(is_part)
+    id.len() <= 64
+        && id.starts_with(|first: char| first.is_ascii_alphanumeric())
+        && id.chars().all(is_part)
 }
 
 fn background_session_of(item: &Value) -> Option<BackgroundSession> {
@@ -87,7 +89,11 @@ pub struct StopBackgroundSession<'a> {
 }
 
 impl StopBackgroundSession<'_> {
-    async fn list(&self, cli: &ClaudeCli, timeout: Duration) -> Result<Vec<BackgroundSession>, ListError> {
+    async fn list(
+        &self,
+        cli: &ClaudeCli,
+        timeout: Duration,
+    ) -> Result<Vec<BackgroundSession>, ListError> {
         let printed = cli
             .run(self.cli_path, &["agents", "--json"], timeout, self.env)
             .await?;
@@ -124,7 +130,11 @@ impl StopBackgroundSession<'_> {
         stop_ran
     }
 
-    async fn stop_within_budget(&self, cli: &ClaudeCli, stop_ran: &mut bool) -> Result<(), ListError> {
+    async fn stop_within_budget(
+        &self,
+        cli: &ClaudeCli,
+        stop_ran: &mut bool,
+    ) -> Result<(), ListError> {
         let conversation = js::first_units(self.agent_session_id, 8);
         let deadline = Instant::now() + STOP_BUDGET;
         let within = |most: Duration| {
@@ -133,7 +143,9 @@ impl StopBackgroundSession<'_> {
         };
         let mut holding = self.list(cli, within(LIST_TIMEOUT)).await?;
         holding.retain(|session| {
-            session.is_alive && session.session_id == self.agent_session_id && is_stoppable_id(&session.id)
+            session.is_alive
+                && session.session_id == self.agent_session_id
+                && is_stoppable_id(&session.id)
         });
         if holding.is_empty() {
             return Ok(());
@@ -197,7 +209,8 @@ fn last_records(machine: &Machine, path: &str) -> Vec<Record> {
 
 /// The id in a `continued-in` record.
 fn successor_in(record: &Record) -> Option<&str> {
-    json::text(record, "continuedInSessionId").filter(|_| json::text(record, "type") == Some("continued-in"))
+    json::text(record, "continuedInSessionId")
+        .filter(|_| json::text(record, "type") == Some("continued-in"))
 }
 
 fn continues_in(machine: &Machine, path: &str, agent_session_id: &str) -> bool {
@@ -211,7 +224,8 @@ fn continues_in(machine: &Machine, path: &str, agent_session_id: &str) -> bool {
 /// conversation up again. `/bg` itself writes other records after it.
 fn continued_in_of(machine: &Machine, path: &str) -> Option<String> {
     let records = last_records(machine, path);
-    let decides = |record: &&Record| is_message(record) || json::text(record, "type") == Some("continued-in");
+    let decides =
+        |record: &&Record| is_message(record) || json::text(record, "type") == Some("continued-in");
     let last = records.iter().rev().find(decides)?;
     successor_in(last)
         .filter(|id| is_plausible_agent_session_id(id))
@@ -253,7 +267,12 @@ impl<'a> Folders<'a> {
     }
 }
 
-fn resolve(locator: &ClaudeTranscriptLocator, id: &str, cwd: &str, place: Option<&CliPlace>) -> String {
+fn resolve(
+    locator: &ClaudeTranscriptLocator,
+    id: &str,
+    cwd: &str,
+    place: Option<&CliPlace>,
+) -> String {
     locator.resolve(&ClaudeTranscriptQuery::new(id, cwd).in_place(place.cloned()))
 }
 
@@ -275,7 +294,9 @@ pub fn claude_background_session_of(
     let mut followed = HashSet::from([agent_session_id.to_owned()]);
     let mut holder = None;
     for _ in 0..MAX_MOVE_HOPS {
-        let Some(next) = continued_in_of(machine, &path).filter(|next| followed.insert(next.clone())) else {
+        let Some(next) =
+            continued_in_of(machine, &path).filter(|next| followed.insert(next.clone()))
+        else {
             break;
         };
         path = resolve(locator, &next, cwd, place);

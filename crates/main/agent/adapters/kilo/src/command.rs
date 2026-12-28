@@ -10,15 +10,16 @@ use kangentic_agent_opencode::opencode::{
 };
 use kangentic_agent_opencode::spawn::{PluginFolders, quote_prompt};
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{AgentExecutionServerAuth, OrUnknown, PermissionMode, ResolvedExecutionTarget};
+use kangentic_shared_types::{
+    AgentExecutionServerAuth, OrUnknown, PermissionMode, ResolvedExecutionTarget,
+};
 use serde_json::{Map, Value, json};
 
 use super::version::kilo_supports_auto_approve;
 use crate::{SpawnCommandOptions, filled};
 
 pub const KILO_DEFAULT_SERVER_USERNAME: &str = "kilo";
-pub const KILO_REMOTE_SESSION_NOT_CREATED: &str =
-    "The Kilo CLI server made no session for this task. Check its URL and password with Test connection.";
+pub const KILO_REMOTE_SESSION_NOT_CREATED: &str = "The Kilo CLI server made no session for this task. Check its URL and password with Test connection.";
 
 /// Why a session on a server cannot be started, in words for the user, who can put it right.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

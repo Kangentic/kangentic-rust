@@ -45,7 +45,10 @@ pub trait StartCheckout {
 
 pub trait StartGit {
     /// `gitAt`, which fails for a folder that is gone.
-    fn at(&self, directory: &str) -> LocalBoxFuture<'static, Result<Rc<dyn StartCheckout>, Failure>>;
+    fn at(
+        &self,
+        directory: &str,
+    ) -> LocalBoxFuture<'static, Result<Rc<dyn StartCheckout>, Failure>>;
 
     /// `fetchIfStale`: where the branch starts from. With a signal nobody is there to answer git, so it asks
     /// nothing, and the fetch ends with the signal.
@@ -68,7 +71,10 @@ impl StartCheckout for FolderGit {
     fn head(&self) -> LocalBoxFuture<'_, Result<String, Failure>> {
         Box::pin(async {
             // The commit costs no process of its own.
-            let said = self.client.revparse(&["HEAD", "--abbrev-ref", "HEAD"]).await;
+            let said = self
+                .client
+                .revparse(&["HEAD", "--abbrev-ref", "HEAD"])
+                .await;
             if let Some((commit, branch)) = said.unwrap_or_default().split_once('\n') {
                 self.commit.replace(Some(commit.trim().to_owned()));
                 return Ok(branch.trim().to_owned());
@@ -110,7 +116,10 @@ impl fmt::Debug for AppGit {
 }
 
 impl StartGit for AppGit {
-    fn at(&self, directory: &str) -> LocalBoxFuture<'static, Result<Rc<dyn StartCheckout>, Failure>> {
+    fn at(
+        &self,
+        directory: &str,
+    ) -> LocalBoxFuture<'static, Result<Rc<dyn StartCheckout>, Failure>> {
         let git = self.0.clone();
         let directory = directory.to_owned();
         Box::pin(async move {
@@ -136,7 +145,11 @@ impl StartGit for AppGit {
             non_interactive: unattended.is_some(),
             signal: unattended,
         };
-        Box::pin(async move { git.fetch_if_stale(&directory, &branch, options).await.start_point })
+        Box::pin(async move {
+            git.fetch_if_stale(&directory, &branch, options)
+                .await
+                .start_point
+        })
     }
 }
 
@@ -199,8 +212,10 @@ impl CommandTerminals {
         };
         let root = comparable(project_root);
         self.parts.sessions.list().iter().any(|session| {
-            matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
-                && comparable(&session.cwd) == root
+            matches!(
+                session.status,
+                SessionStatus::Running | SessionStatus::Queued
+            ) && comparable(&session.cwd) == root
         })
     }
 
@@ -242,7 +257,9 @@ impl CommandTerminals {
             return Ok(StartBranch::staying(current, reason));
         }
 
-        let start_point = self.fetch_start(project_root, &target, input.unattended).await;
+        let start_point = self
+            .fetch_start(project_root, &target, input.unattended)
+            .await;
         let is_late = || input.unattended && parts.timers.now_ms() > deadline;
         let moved = move_to_branch(git, &target, picked.is_some(), &start_point, &is_late).await;
         match moved {

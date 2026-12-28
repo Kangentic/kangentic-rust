@@ -43,8 +43,14 @@ pub(super) fn launch<'a>(
             verbatim: false,
         };
     }
-    let shell = comspec.filter(|shell| !shell.is_empty()).unwrap_or("cmd.exe");
-    let name = shell.rsplit('\\').next().unwrap_or_default().to_ascii_lowercase();
+    let shell = comspec
+        .filter(|shell| !shell.is_empty())
+        .unwrap_or("cmd.exe");
+    let name = shell
+        .rsplit('\\')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     if name == "cmd" || name == "cmd.exe" {
         Launch {
             file: shell.to_owned().into(),
@@ -108,7 +114,11 @@ pub(super) fn quote_windows_argument(argument: &str) -> Cow<'_, str> {
             // Those before a quote are doubled, and one more keeps the quote itself.
             quoted.extend(std::iter::repeat_n('\\', backslashes + 1));
         }
-        backslashes = if character == '\\' { backslashes + 1 } else { 0 };
+        backslashes = if character == '\\' {
+            backslashes + 1
+        } else {
+            0
+        };
         quoted.push(character);
     }
     quoted.extend(std::iter::repeat_n('\\', backslashes));
@@ -118,7 +128,8 @@ pub(super) fn quote_windows_argument(argument: &str) -> Cow<'_, str> {
 
 /// Whether Node refuses the file without a shell, because a batch file reads its arguments in its own way.
 pub(super) fn is_batch_file(file: &str) -> bool {
-    let name = file.trim_end_matches(|character: char| character == '.' || character.is_ascii_whitespace());
+    let name = file
+        .trim_end_matches(|character: char| character == '.' || character.is_ascii_whitespace());
     name.rsplit_once('.').is_some_and(|(_, extension)| {
         extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
     })
@@ -136,9 +147,13 @@ pub(super) fn find_windows_program(
     if file.is_empty() || file == "." {
         return None;
     }
-    let name_start = file.rfind(['\\', '/', ':']).map_or(0, |separator| separator + 1);
+    let name_start = file
+        .rfind(['\\', '/', ':'])
+        .map_or(0, |separator| separator + 1);
     let (directory, name) = file.split_at(name_start);
-    let has_ending = name.split_once('.').is_some_and(|(_, ending)| !ending.is_empty());
+    let has_ending = name
+        .split_once('.')
+        .is_some_and(|(_, ending)| !ending.is_empty());
     let look_in = |directory: &str| {
         let as_named = has_ending.then(|| name.to_owned());
         let candidates = as_named
@@ -165,7 +180,10 @@ fn path_folders(path: &str) -> Vec<&str> {
     let mut folders = Vec::new();
     let mut rest = path;
     loop {
-        let quote = rest.chars().next().filter(|first| matches!(first, '"' | '\''));
+        let quote = rest
+            .chars()
+            .next()
+            .filter(|first| matches!(first, '"' | '\''));
         let quoted_to = quote
             .and_then(|quote| rest[1..].find(quote))
             .map_or(if quote.is_some() { rest.len() } else { 0 }, |end| end + 1);
@@ -198,9 +216,14 @@ mod tests {
         let args = ["a b".to_owned(), "c".to_owned()];
         let on = |platform, comspec| {
             let launch = launch("run", &args, &options(true), platform, comspec);
-            (launch.file.into_owned(), launch.args.join("|"), launch.verbatim)
+            (
+                launch.file.into_owned(),
+                launch.args.join("|"),
+                launch.verbatim,
+            )
         };
-        let expected = |file: &str, args: &str, verbatim| (file.to_owned(), args.to_owned(), verbatim);
+        let expected =
+            |file: &str, args: &str, verbatim| (file.to_owned(), args.to_owned(), verbatim);
         assert_eq!(
             on(Platform::Linux, None),
             expected("/bin/sh", "-c|run a b c", false)

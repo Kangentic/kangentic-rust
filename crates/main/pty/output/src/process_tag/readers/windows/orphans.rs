@@ -2,8 +2,8 @@
 //! `dead-root-orphans.ts`, which is not part of this crate.
 
 use super::{
-    LAST_SYSTEM_PID, OpenProcess, OwnUser, PROCESS_QUERY_LIMITED_INFORMATION, Terminator, WindowsApi,
-    WindowsProcessRow, epoch_ms, terminate,
+    LAST_SYSTEM_PID, OpenProcess, OwnUser, PROCESS_QUERY_LIMITED_INFORMATION, Terminator,
+    WindowsApi, WindowsProcessRow, epoch_ms, terminate,
 };
 use crate::process_tag::scan::{ProcessIdentity, ReaderError};
 
@@ -28,7 +28,11 @@ impl<Api: WindowsApi, End: Terminator> WindowsOrphans<Api, End> {
     /// another user's.
     pub fn new(api: Api, terminator: End) -> Result<Self, ReaderError> {
         let own = OwnUser::read(api)?;
-        Ok(Self { api, terminator, own })
+        Ok(Self {
+            api,
+            terminator,
+            own,
+        })
     }
 
     pub fn list_processes(&self) -> Vec<WindowsProcessRow> {

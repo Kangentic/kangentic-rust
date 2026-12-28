@@ -6,7 +6,9 @@
 
 use std::sync::Arc;
 
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_shared_content::artifacts::platforms::{
     ArtifactDetection as PlatformDetection, artifact_platform_of, find_named_artifact_links,
 };
@@ -35,7 +37,8 @@ const TERMINAL_SCAN_TAIL_CHARACTERS: usize = 256 * 1024;
 #[must_use]
 pub fn published_artifacts(urls: &[String], title: Option<&str>) -> Vec<TaskArtifactInput> {
     let is_recognised = |url: &&String| {
-        artifact_platform_of(url).is_some_and(|platform| platform.detection != PlatformDetection::Manual)
+        artifact_platform_of(url)
+            .is_some_and(|platform| platform.detection != PlatformDetection::Manual)
     };
     let recognised: Vec<&String> = urls.iter().filter(is_recognised).collect();
     let name = title.filter(|_| recognised.len() == 1);
@@ -95,7 +98,12 @@ impl ArtifactDetection {
     }
 
     /// `artifact-links` of the message trail: an agent named links in a message.
-    pub fn named_in_message(&self, session_id: &str, links: Vec<TaskArtifactInput>, project_id: &str) {
+    pub fn named_in_message(
+        &self,
+        session_id: &str,
+        links: Vec<TaskArtifactInput>,
+        project_id: &str,
+    ) {
         let linked = self.links.link(LinkArtifacts {
             task_id: None,
             session_id: Some(session_id.to_owned()),
@@ -124,7 +132,8 @@ impl ArtifactDetection {
         let Ok(scrollback) = scrollback.await else {
             return;
         };
-        let text = expose_hyperlink_targets(js::last_units(&scrollback, TERMINAL_SCAN_TAIL_CHARACTERS));
+        let text =
+            expose_hyperlink_targets(js::last_units(&scrollback, TERMINAL_SCAN_TAIL_CHARACTERS));
         let linked = self.links.link(LinkArtifacts {
             task_id: Some(task_id.to_owned()),
             session_id: None,

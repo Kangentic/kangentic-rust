@@ -40,7 +40,10 @@ impl BoardState {
             ids.insert(task_id.clone());
         });
         self.completion_gates.change(|gates| {
-            gates.insert(task_id.clone(), CompletionGate::new(completing.clone(), gated));
+            gates.insert(
+                task_id.clone(),
+                CompletionGate::new(completing.clone(), gated),
+            );
         });
     }
 
@@ -186,7 +189,10 @@ impl Board {
             let archived = Toast::new(
                 ToastVariant::Success,
                 t!("Task completed"),
-                t!("\"{taskTitle}\" is archived.", taskTitle = &completing.task.title),
+                t!(
+                    "\"{taskTitle}\" is archived.",
+                    taskTitle = &completing.task.title
+                ),
             );
             self.window()
                 .add_toast(archived.opening(ToastTask::new(project_id, task_id)));

@@ -1,7 +1,9 @@
 //! The question before a task window goes with edits that nobody saved.
 
 use dioxus::prelude::*;
-use kangentic_ui_window_manager::components::unsaved_edits::{Leaving, UnsavedEdits, UnsavedEditsQuestion};
+use kangentic_ui_window_manager::components::unsaved_edits::{
+    Leaving, UnsavedEdits, UnsavedEditsQuestion,
+};
 use serde_json::{Value, json};
 
 use crate::cases;

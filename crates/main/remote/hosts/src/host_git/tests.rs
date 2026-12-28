@@ -1,7 +1,9 @@
 use super::*;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
@@ -56,19 +58,25 @@ fn object_options(known_object_id: Option<String>, max_bytes: u64) -> GitObjectR
 async fn call_git(git: &HostGit, call: GitCall) -> Result<Value> {
     Ok(match call {
         GitCall::Run { args, timeout_ms } => {
-            let result = git.git(&args, timeout_ms.map(Duration::from_millis)).await?;
+            let result = git
+                .git(&args, timeout_ms.map(Duration::from_millis))
+                .await?;
             json!({ "code": result.code, "stdout": summed(&result.stdout), "stderr": result.stderr })
         }
-        GitCall::Object { name, known, max } => match git.object(&name, &object_options(known, max)).await? {
-            GitObjectRead::Blob { object_id, bytes } => {
-                json!({ "kind": "blob", "objectId": object_id, "bytes": summed(&bytes) })
+        GitCall::Object { name, known, max } => {
+            match git.object(&name, &object_options(known, max)).await? {
+                GitObjectRead::Blob { object_id, bytes } => {
+                    json!({ "kind": "blob", "objectId": object_id, "bytes": summed(&bytes) })
+                }
+                GitObjectRead::Unchanged { object_id } => {
+                    json!({ "kind": "unchanged", "objectId": object_id })
+                }
+                GitObjectRead::TooLarge { object_id, size } => {
+                    json!({ "kind": "too-large", "objectId": object_id, "size": size })
+                }
+                GitObjectRead::Missing => json!({ "kind": "missing" }),
             }
-            GitObjectRead::Unchanged { object_id } => json!({ "kind": "unchanged", "objectId": object_id }),
-            GitObjectRead::TooLarge { object_id, size } => {
-                json!({ "kind": "too-large", "objectId": object_id, "size": size })
-            }
-            GitObjectRead::Missing => json!({ "kind": "missing" }),
-        },
+        }
         GitCall::File { path, max } => match git.working_file(&path, max).await? {
             RemoteWorkingFile::Bytes { bytes, mtime_ms } => {
                 json!({ "kind": "bytes", "bytes": summed(&bytes), "mtimeMs": mtime_ms as u64 })
@@ -81,8 +89,7 @@ async fn call_git(git: &HostGit, call: GitCall) -> Result<Value> {
         GitCall::Fingerprint => git.state().await?.into(),
         GitCall::Count { paths } => {
             let counts = git.count(&paths).await?;
-            let shown =
-                |count: RemoteLineCount| json!({ "insertions": count.insertions, "binary": count.binary });
+            let shown = |count: RemoteLineCount| json!({ "insertions": count.insertions, "binary": count.binary });
             counts.into_iter().map(shown).collect()
         }
     })
@@ -179,7 +186,10 @@ async fn projects_that_cannot_be_read_never_put_a_folder_on_this_computer() {
     ];
     for failure in failures {
         let failure = failure.unwrap();
-        assert!(matches!(failure, GitError::RemoteUnavailable(_)), "{failure:?}");
+        assert!(
+            matches!(failure, GitError::RemoteUnavailable(_)),
+            "{failure:?}"
+        );
         assert_eq!(failure.to_string(), "the database is locked");
     }
 }
@@ -218,8 +228,11 @@ impl ErrorReports for NothingHere {
 }
 
 fn git_of_another_computer() -> Git {
-    let policy =
-        UtilityRestartPolicy::new(line_count_policy_options(), Arc::new(NothingHere), Arc::default());
+    let policy = UtilityRestartPolicy::new(
+        line_count_policy_options(),
+        Arc::new(NothingHere),
+        Arc::default(),
+    );
     Git::new(GitParts {
         off_main: Arc::new(OffMain::new(Arc::new(NothingHere), Platform::Linux, None)),
         files: Arc::new(SystemFiles),
@@ -290,7 +303,10 @@ async fn a_host_that_is_away_is_the_error_git_readers_know() {
     ];
     for failure in failures {
         let failure = failure.unwrap();
-        assert!(matches!(failure, GitError::RemoteUnavailable(_)), "{failure:?}");
+        assert!(
+            matches!(failure, GitError::RemoteUnavailable(_)),
+            "{failure:?}"
+        );
         assert_eq!(failure.to_string(), "no");
     }
 }

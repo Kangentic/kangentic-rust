@@ -14,8 +14,8 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_utils_board::format_session::format_span;
 
 use super::route_timeline_layout::{
-    RouteTimelineLayout, TimelineKind, TimelineSegment, TimelineStripSegment, layout_route_timeline,
-    segment_at_percent,
+    RouteTimelineLayout, TimelineKind, TimelineSegment, TimelineStripSegment,
+    layout_route_timeline, segment_at_percent,
 };
 use crate::app::use_task_detail_app;
 
@@ -162,9 +162,11 @@ pub fn tip_for(segment: &TimelineSegment, report: &TaskReport, time: &LocalTime)
 /// `clientX` with its fraction, which Dioxus and `web-sys` cut off. Without it the pointer is still in the band before
 /// on the first pixel of one that starts between two.
 fn client_x(event: &PointerEvent) -> f64 {
-    let exact = event
-        .web()
-        .and_then(|event| js_sys::Reflect::get(&event, &"clientX".into()).ok()?.as_f64());
+    let exact = event.web().and_then(|event| {
+        js_sys::Reflect::get(&event, &"clientX".into())
+            .ok()?
+            .as_f64()
+    });
     exact.unwrap_or_else(|| event.client_coordinates().x)
 }
 
@@ -176,7 +178,14 @@ pub fn RouteTimeline(report: Shared<TaskReport>, aria_label: String) -> Element 
     let layout = use_memo_with(report.clone(), |report| {
         let activity = report.activity.as_ref()?;
         let (started_at, ended_at) = (report.started_at.as_deref(), report.ended_at.as_deref());
-        layout_route_timeline(&activity.bands, &report.route, started_at, ended_at, &time.zone).map(Rc::new)
+        layout_route_timeline(
+            &activity.bands,
+            &report.route,
+            started_at,
+            ended_at,
+            &time.zone,
+        )
+        .map(Rc::new)
     });
     let mut hovered = use_signal(|| None::<TimelineSegment>);
     let lane = use_element_ref();
@@ -195,7 +204,11 @@ pub fn RouteTimeline(report: Shared<TaskReport>, aria_label: String) -> Element 
     let under = hovered().map(|segment| {
         let key = format!("{}-{}", segment.start_ms, kind_name(segment.kind));
         let label = tip_for(&segment, &report, &time);
-        (key, label, place(segment.left_percent, segment.width_percent))
+        (
+            key,
+            label,
+            place(segment.left_percent, segment.width_percent),
+        )
     });
     let measured = lane.clone();
     let moved = {

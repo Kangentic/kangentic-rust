@@ -12,8 +12,8 @@ use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::shared::cli_output_shape::CliOutputLengthBucket;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure};
 use kangentic_agent_launch::accounts::{
-    AnyError, EmptyUsageReadError, IdentifyError, IdentityReadError, PlanCheckError, PlanCheckFailure,
-    UnreadableUsageError, UsageReadError,
+    AnyError, EmptyUsageReadError, IdentifyError, IdentityReadError, PlanCheckError,
+    PlanCheckFailure, UnreadableUsageError, UsageReadError,
 };
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::{
@@ -115,8 +115,9 @@ words! {
     }
 }
 
-static DETAIL_CLASSES: LazyLock<[(JsRegex, FailureDetailClass); 5]> = LazyLock::new(|| {
-    [
+static DETAIL_CLASSES: LazyLock<[(JsRegex, FailureDetailClass); 5]> =
+    LazyLock::new(|| {
+        [
         (
             r"usage limit|rate limit|quota|too many requests|\b429\b|limit reached",
             FailureDetailClass::UsageLimit,
@@ -136,7 +137,7 @@ static DETAIL_CLASSES: LazyLock<[(JsRegex, FailureDetailClass); 5]> = LazyLock::
         (r"refus|not allowed|denied|not found", FailureDetailClass::Refused),
     ]
     .map(|(pattern, class)| (JsRegex::new(pattern, ""), class))
-});
+    });
 
 #[must_use]
 pub fn classify_failure_detail(detail: &str) -> FailureDetailClass {
@@ -151,11 +152,18 @@ pub fn classify_failure_detail(detail: &str) -> FailureDetailClass {
 }
 
 fn sendable_facts(mut facts: AccountProblemFacts) -> AccountProblemFacts {
-    let Some(detail) = facts.get("detail").and_then(Value::as_str).map(str::to_owned) else {
+    let Some(detail) = facts
+        .get("detail")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+    else {
         return facts;
     };
     facts.shift_remove("detail");
-    facts.insert("detail_class".to_owned(), json!(classify_failure_detail(&detail)));
+    facts.insert(
+        "detail_class".to_owned(),
+        json!(classify_failure_detail(&detail)),
+    );
     facts.insert("detail_length".to_owned(), json!(js::length(&detail)));
     facts
 }
@@ -179,7 +187,9 @@ impl AccountProblemCountReason {
             Self::CacheStalePlanRefused => {
                 "A stale usage read on an account whose plan check found it refused"
             }
-            Self::CliTooOld => "A usage read was skipped on an agent CLI too old for the flags it needs",
+            Self::CliTooOld => {
+                "A usage read was skipped on an agent CLI too old for the flags it needs"
+            }
             Self::OutsideSignInWhileAway => {
                 "An agent home took a listed login while the app was away and no Kangentic sign-in ran"
             }
@@ -199,13 +209,19 @@ pub struct AccountReports {
 
 impl fmt::Debug for AccountReports {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AccountReports").finish_non_exhaustive()
+        formatter
+            .debug_struct("AccountReports")
+            .finish_non_exhaustive()
     }
 }
 
 impl AccountReports {
     #[must_use]
-    pub fn new(reports: Arc<dyn ErrorReports>, usage: Arc<dyn UsageEvents>, platform: Platform) -> Self {
+    pub fn new(
+        reports: Arc<dyn ErrorReports>,
+        usage: Arc<dyn UsageEvents>,
+        platform: Platform,
+    ) -> Self {
         Self {
             failures: ChokepointReporter::new("accounts", Arc::clone(&reports)),
             reports,
@@ -275,7 +291,10 @@ impl AccountReports {
             fingerprint.extend([reason, level.as_str().to_owned()]);
         }
         self.reports.report_handled_error(
-            &Caught::named("Error", &format!("Agent account problem: {problem} ({agent})")),
+            &Caught::named(
+                "Error",
+                &format!("Agent account problem: {problem} ({agent})"),
+            ),
             ReportDetails {
                 tags: sent_tags,
                 contexts,
@@ -390,7 +409,10 @@ const DETAIL_LIMIT: usize = 200;
 static SCRUBS: LazyLock<[(JsRegex, &'static str); 5]> = LazyLock::new(|| {
     [
         (r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "<email>"),
-        (r#"(?:[A-Za-z]:\\|\/)(?:Users|home)[\\/][^\\/\s"']+"#, "<home>"),
+        (
+            r#"(?:[A-Za-z]:\\|\/)(?:Users|home)[\\/][^\\/\s"']+"#,
+            "<home>",
+        ),
         (
             r#"(?<![\w:/<>])(?:[A-Za-z]:\\|\/)[^\\/\s"'<>]+(?:[\\/][^\\/\s"'<>]+)+"#,
             "<path>",

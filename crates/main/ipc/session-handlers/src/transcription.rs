@@ -13,8 +13,9 @@ use kangentic_pty_host::protocol::WriteOrigin;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    DictationAudioChunk, DictationConfig, DictationInfo, DictationMicPermission, DictationModelProgress,
-    DictationStartOptions, DictationStartOutcome, DictationStartResult, Number,
+    DictationAudioChunk, DictationConfig, DictationInfo, DictationMicPermission,
+    DictationModelProgress, DictationStartOptions, DictationStartOutcome, DictationStartResult,
+    Number,
 };
 use kangentic_transcription::owners::{DictationSessions, DictationWindow, SessionOwners};
 use kangentic_transcription::service::{ServiceEvent, TranscriptionService};
@@ -40,7 +41,10 @@ pub trait Transcriber: DictationSessions {
 
     fn info<'a>(&'a self, config: &'a DictationConfig) -> LocalBoxFuture<'a, DictationInfo>;
 
-    fn download_model<'a>(&'a self, config: &'a DictationConfig) -> LocalBoxFuture<'a, Result<(), Failure>>;
+    fn download_model<'a>(
+        &'a self,
+        config: &'a DictationConfig,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>>;
 
     /// `None` once dictation is off.
     fn prewarm(&self, config: Option<DictationConfig>) -> LocalBoxFuture<'static, ()>;
@@ -65,14 +69,19 @@ impl Transcriber for TranscriptionService {
         dictation_session_id: &'a str,
         expected_frames: Option<u64>,
     ) -> LocalBoxFuture<'a, Result<String, Failure>> {
-        Box::pin(async move { Ok(Self::finalize(self, dictation_session_id, expected_frames).await?) })
+        Box::pin(
+            async move { Ok(Self::finalize(self, dictation_session_id, expected_frames).await?) },
+        )
     }
 
     fn info<'a>(&'a self, config: &'a DictationConfig) -> LocalBoxFuture<'a, DictationInfo> {
         Box::pin(Self::info(self, config))
     }
 
-    fn download_model<'a>(&'a self, config: &'a DictationConfig) -> LocalBoxFuture<'a, Result<(), Failure>> {
+    fn download_model<'a>(
+        &'a self,
+        config: &'a DictationConfig,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
         Box::pin(async move { Ok(Self::download_model(self, config).await?) })
     }
 
@@ -283,7 +292,10 @@ impl<Window: DictationWindow<Message = DictationText>> TranscriptionMessages<Win
         dictation_session_id: &str,
         expected_frames: Option<u64>,
     ) -> Result<String, Failure> {
-        let text = self.parts.service.finalize(dictation_session_id, expected_frames);
+        let text = self
+            .parts
+            .service
+            .finalize(dictation_session_id, expected_frames);
         let text = text.await;
         self.owners.release(dictation_session_id);
         text
@@ -351,7 +363,9 @@ impl<Window: DictationWindow<Message = DictationText>> TranscriptionMessages<Win
     pub fn live_write(&self, session_id: &str, payload: &str) {
         if !session_id.is_empty() && !payload.is_empty() {
             let end = self.parts.input.prompt_end_keys(session_id);
-            self.parts.input.write(session_id, &format!("{end}{payload}"));
+            self.parts
+                .input
+                .write(session_id, &format!("{end}{payload}"));
         }
     }
 

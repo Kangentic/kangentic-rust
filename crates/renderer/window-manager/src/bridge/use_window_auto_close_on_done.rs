@@ -12,7 +12,8 @@ use crate::store::types::{WindowContentKind, WindowMap};
 pub fn windows_to_close(windows: &WindowMap, board: &BoardState) -> Vec<String> {
     let has_left = |task_id: &str| {
         let task = board.tasks.iter().find(|task| task.id == task_id);
-        board.completing_task_ids.contains(task_id) || task.is_none_or(|task| is_in_done_lane(board, task))
+        board.completing_task_ids.contains(task_id)
+            || task.is_none_or(|task| is_in_done_lane(board, task))
     };
     windows
         .values()

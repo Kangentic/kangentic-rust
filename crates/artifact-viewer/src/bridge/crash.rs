@@ -5,7 +5,9 @@
 //! the app without waiting for the answer.
 
 use indexmap::IndexMap;
-use kangentic_shared_types::{CrashRecord, CrashRecordKind, CrashRecordSource, CrashRecordVersions, Number};
+use kangentic_shared_types::{
+    CrashRecord, CrashRecordKind, CrashRecordSource, CrashRecordVersions, Number,
+};
 use serde_json::Value;
 
 /// What was thrown, as JavaScript lets anything be.
@@ -177,7 +179,12 @@ mod tests {
     /// A thrown value as the recording describes it, where `undefined` has no `text`.
     fn thrown(case: &Case, index: usize) -> Thrown {
         let described = case.raw_argument(index).unwrap();
-        let text = |name: &str| described.get(name).and_then(Value::as_str).map(str::to_owned);
+        let text = |name: &str| {
+            described
+                .get(name)
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
         if let Some(name) = text("error") {
             return Thrown::Error {
                 name,
@@ -191,7 +198,10 @@ mod tests {
             Some(_) if value.is_null() => Thrown::Null,
             Some(text) => Thrown::Other {
                 text,
-                stack: value.get("stack").and_then(Value::as_str).map(str::to_owned),
+                stack: value
+                    .get("stack")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
             },
         }
     }
@@ -258,7 +268,10 @@ mod tests {
             let others = Rc::new(RefCell::new(Vec::new()));
 
             let log = Rc::clone(&logged);
-            let client = PtyPortClient::new(|_, _| {}, move |text| log.borrow_mut().push(text.to_owned()));
+            let client = PtyPortClient::new(
+                |_, _| {},
+                move |text| log.borrow_mut().push(text.to_owned()),
+            );
             let (error, reported, log) = (thrown(&case, 0), Rc::clone(&record), Rc::clone(&logged));
             let _failing = client.on_data(move |_, _| {
                 guard(
@@ -266,7 +279,8 @@ mod tests {
                     || Err::<(), _>(error.clone()),
                     |method, error| {
                         log.borrow_mut().push(push_listener_log(method));
-                        let versions = window_versions(Some("45.0.0"), Some("24.0.0"), Some("148.0.0"));
+                        let versions =
+                            window_versions(Some("45.0.0"), Some("24.0.0"), Some("148.0.0"));
                         let now = now("app://window", versions);
                         *reported.borrow_mut() = Some(push_listener_failure(method, &error, now));
                     },
@@ -275,12 +289,14 @@ mod tests {
             });
             let heard = Rc::clone(&others);
             let _other = client.on_data(move |session_id, data| {
-                heard.borrow_mut().push([session_id.to_owned(), data.to_owned()]);
+                heard
+                    .borrow_mut()
+                    .push([session_id.to_owned(), data.to_owned()]);
                 Ok(())
             });
-            client
-                .attach(NoPort)
-                .hear(serde_json::json!({ "type": "data", "sessionId": "session-1", "data": "text" }));
+            client.attach(NoPort).hear(
+                serde_json::json!({ "type": "data", "sessionId": "session-1", "data": "text" }),
+            );
 
             case.assert_returns(&serde_json::json!({
                 "record": *record.borrow(),

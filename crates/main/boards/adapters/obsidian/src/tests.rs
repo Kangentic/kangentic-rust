@@ -51,7 +51,9 @@ impl RecordedFiles {
 
     fn under(&self, folder: &Path) -> impl Iterator<Item = &str> {
         let start = format!("{}/", key(folder));
-        self.0.keys().filter_map(move |file| file.strip_prefix(&start))
+        self.0
+            .keys()
+            .filter_map(move |file| file.strip_prefix(&start))
     }
 }
 
@@ -118,7 +120,8 @@ fn kind_of(name: &str) -> VaultItemKind {
 }
 
 fn input(adapter: &ObsidianAdapter, repository: &str, page: f64) -> ImportFetchInput {
-    let input = json!({ "source": adapter.id(), "repository": repository, "page": page, "perPage": 100 });
+    let input =
+        json!({ "source": adapter.id(), "repository": repository, "page": page, "perPage": 100 });
     serde_json::from_value(input).unwrap()
 }
 
@@ -150,8 +153,16 @@ async fn step(adapter: &ObsidianAdapter, step: &Value) -> Result<Value, BoardErr
         ),
         "files" => {
             let urls = step[1].as_array().unwrap();
-            let references: Vec<_> = urls.iter().map(|url| reference(url.as_str().unwrap())).collect();
-            to_json(adapter.download_file_attachments(&references).unwrap().await?)
+            let references: Vec<_> = urls
+                .iter()
+                .map(|url| reference(url.as_str().unwrap()))
+                .collect();
+            to_json(
+                adapter
+                    .download_file_attachments(&references)
+                    .unwrap()
+                    .await?,
+            )
         }
         method => panic!("{method}"),
     })
@@ -181,7 +192,8 @@ async fn reads_a_vault_as_the_original_does() {
         .chain(cases("obsidian-shared-folder"));
     for case in folders {
         let (files, folder) = (files(&case), case.argument::<String>(0));
-        let parsed = parse_folder(&*files, &folder).map(|parsed| json!([parsed, label_of(&*files, &folder)]));
+        let parsed = parse_folder(&*files, &folder)
+            .map(|parsed| json!([parsed, label_of(&*files, &folder)]));
         case.assert_returns(&outcome(parsed));
     }
     for case in cases("obsidian-label") {
@@ -302,8 +314,13 @@ fn leaves_out_a_note_over_the_size_limit() {
     let sandbox = Sandbox::new();
     sandbox.write("Notes/small.md", "small");
     sandbox.write("Notes/big.md", vec![b'a'; MAX_NOTE_BYTES as usize + 1]);
-    let read = read_vault_items(&SystemVaultFiles, sandbox.address(), VaultItemKind::Notes).unwrap();
-    let ids: Vec<&str> = read.items.iter().map(|item| item.external_id.as_str()).collect();
+    let read =
+        read_vault_items(&SystemVaultFiles, sandbox.address(), VaultItemKind::Notes).unwrap();
+    let ids: Vec<&str> = read
+        .items
+        .iter()
+        .map(|item| item.external_id.as_str())
+        .collect();
     assert_eq!(ids, ["Notes/small.md"]);
     let made = &read.items[0].created_at;
     assert!(made.starts_with("20") && made.ends_with('Z'), "{made}");
@@ -329,7 +346,12 @@ fn attaches_what_a_note_shows_and_counts_what_it_cannot() {
     ];
     sandbox.write("Projects/Plan.md", lines.join("\n"));
     let folder = sandbox.vault.join("Projects");
-    let read = read_vault_items(&SystemVaultFiles, folder.to_str().unwrap(), VaultItemKind::Notes).unwrap();
+    let read = read_vault_items(
+        &SystemVaultFiles,
+        folder.to_str().unwrap(),
+        VaultItemKind::Notes,
+    )
+    .unwrap();
     let [plan] = read.items.as_slice() else {
         panic!("{read:?}");
     };
@@ -360,7 +382,10 @@ async fn one_read_answers_for_five_seconds() {
     adapter.fetch(&input, find, None).await.unwrap();
     sandbox.write("Notes/b.md", "b");
     assert_eq!(sandbox.ids(&adapter).await, ["Notes/a.md"]);
-    assert_eq!(sandbox.ids(&sandbox.notes()).await, ["Notes/a.md", "Notes/b.md"]);
+    assert_eq!(
+        sandbox.ids(&sandbox.notes()).await,
+        ["Notes/a.md", "Notes/b.md"]
+    );
     tokio::time::sleep(Duration::from_millis(5_001)).await;
     assert_eq!(sandbox.ids(&adapter).await, ["Notes/a.md", "Notes/b.md"]);
 }
@@ -476,7 +501,10 @@ async fn takes_no_file_that_is_really_outside() {
     let files = Arc::new(LinkedOut(SystemVaultFiles, outside));
     let adapter = adapter(VaultItemKind::Notes, files, FakeHttp::default());
     let references = [reference(&url_of(&link))];
-    let downloads = adapter.download_file_attachments(&references).unwrap().await;
+    let downloads = adapter
+        .download_file_attachments(&references)
+        .unwrap()
+        .await;
     assert_eq!(downloads.unwrap().skipped_count, 1);
 }
 
@@ -489,7 +517,10 @@ async fn downloads_the_images_of_a_note() {
     let adapter = adapter(VaultItemKind::Notes, Arc::new(SystemVaultFiles), http);
     let text = "![a](https://example.com/a.png) ![b](https://example.com/b.png)";
     let downloads = adapter.download_images(text).await.unwrap();
-    assert_eq!((downloads.attachments.len(), downloads.skipped_count), (1, 1));
+    assert_eq!(
+        (downloads.attachments.len(), downloads.skipped_count),
+        (1, 1)
+    );
 }
 
 /// The original waits for its downloads with `Promise.all`, so one address nobody can ask fails them all. The

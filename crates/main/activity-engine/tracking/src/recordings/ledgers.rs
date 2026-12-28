@@ -22,13 +22,20 @@ fn lists_what_is_under_way() {
         match step.method.as_str() {
             "observe" => ledger.observe(&session_id, &step.argument::<SessionEvent>(1)),
             "noteHoldingShell" => {
-                ledger.note_holding_shell(&session_id, &step.text(1), step.argument(2), step.argument(3));
+                ledger.note_holding_shell(
+                    &session_id,
+                    &step.text(1),
+                    step.argument(2),
+                    step.argument(3),
+                );
             }
             "closeShells" => {
                 let shell_ids: Vec<String> = step.argument(1);
                 ledger.close_shells(&session_id, shell_ids.iter().map(String::as_str));
             }
-            "expiredShellIds" => return answer(ledger.expired_shell_ids(&session_id, step.argument(1))),
+            "expiredShellIds" => {
+                return answer(ledger.expired_shell_ids(&session_id, step.argument(1)));
+            }
             "closeToolCallById" => ledger.close_tool_call_by_id(&session_id, &step.text(1)),
             "noteInterrupted" => ledger.note_interrupted(&session_id),
             "forget" => ledger.forget(&session_id),
@@ -98,8 +105,12 @@ fn run_usage(accumulator: &mut UsageAccumulator, step: &Step) -> Value {
                 .map(|entry| (entry.model_id.as_str(), entry.context_window_size));
             return answer(accumulator.hydrate_known_windows(entries));
         }
-        "takeSessionsCaughtUpToReset" => return answer(accumulator.take_sessions_caught_up_to_reset()),
-        "getFirstReportedEffort" => return answer(accumulator.first_reported_effort(&step.text(0))),
+        "takeSessionsCaughtUpToReset" => {
+            return answer(accumulator.take_sessions_caught_up_to_reset());
+        }
+        "getFirstReportedEffort" => {
+            return answer(accumulator.first_reported_effort(&step.text(0)));
+        }
         "getSessionUsage" => return answer(accumulator.session_usage(&step.text(0))),
         "removeSession" => accumulator.remove_session(&step.text(0)),
         "recordToolEvent" => {
@@ -183,7 +194,10 @@ fn counts_the_calls_of_a_log_again() {
         let records: Vec<Value> = case.argument(0);
         let lines: Vec<String> = records.iter().map(Value::to_string).collect();
         let logs = FakeLogs {
-            files: BTreeMap::from([("/sessions/one/events.jsonl".to_owned(), Ok(lines.join("\n")))]),
+            files: BTreeMap::from([(
+                "/sessions/one/events.jsonl".to_owned(),
+                Ok(lines.join("\n")),
+            )]),
             ..FakeLogs::default()
         };
         let result = replay_tool_breakdowns(&logs, Path::new("/sessions"), &["one".to_owned()]);
@@ -199,7 +213,10 @@ fn says_which_logs_it_could_not_read() {
     let logs = FakeLogs {
         files: BTreeMap::from([
             ("/s/whole/events.jsonl".to_owned(), Ok(call.to_owned())),
-            ("/s/cut/events.jsonl".to_owned(), Ok(format!("{call}\ncut off"))),
+            (
+                "/s/cut/events.jsonl".to_owned(),
+                Ok(format!("{call}\ncut off")),
+            ),
             (
                 "/s/locked/events.jsonl".to_owned(),
                 Err(io::ErrorKind::PermissionDenied),
@@ -216,5 +233,10 @@ fn says_which_logs_it_could_not_read() {
     assert_eq!(result.breakdowns.keys().collect::<Vec<_>>(), ["whole"]);
     assert_eq!(result.breakdowns["whole"][0].total_duration_ms, 4.0);
     assert_eq!(result.unreadable, ["cut", "locked"]);
-    assert!(logs.looked_at.borrow().iter().all(|file| !file.contains("..")));
+    assert!(
+        logs.looked_at
+            .borrow()
+            .iter()
+            .all(|file| !file.contains(".."))
+    );
 }

@@ -6,10 +6,13 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target};
 use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript};
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::agent::wsl_hook_transport::{
-    McpServerLaunch, WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, WslHookCopyError, copy_wsl_hook_script_into,
-    prepare_wsl_hook_transport, wsl_hook_paths, wsl_mcp_server_launch, wsl_reaches_loopback,
+    McpServerLaunch, WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, WslHookCopyError,
+    copy_wsl_hook_script_into, prepare_wsl_hook_transport, wsl_hook_paths, wsl_mcp_server_launch,
+    wsl_reaches_loopback,
 };
 use kangentic_agent_common::files::Files;
 use serde::Serialize;
@@ -32,7 +35,11 @@ pub fn mcp_bridge_script_env(
 
 /// The app's MCP server as one CLI has to be given it. Each adapter writes it in its CLI's own format.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum KangenticMcpServer {
     /// For a CLI that reaches this computer's own address.
     Http { url: String, token: String },
@@ -124,7 +131,10 @@ pub fn kangentic_mcp_relay(
 /// What the relay reads from a session's environment. Without it the relay lists no tools.
 #[must_use]
 pub fn kangentic_mcp_relay_env(url: &str, token: &str) -> IndexMap<String, String> {
-    let entries = [(KANGENTIC_MCP_URL_ENV, url), (KANGENTIC_MCP_TOKEN_ENV, token)];
+    let entries = [
+        (KANGENTIC_MCP_URL_ENV, url),
+        (KANGENTIC_MCP_TOKEN_ENV, token),
+    ];
     let owned = entries.map(|(name, value)| (name.to_owned(), value.to_owned()));
     IndexMap::from(owned)
 }

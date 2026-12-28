@@ -10,9 +10,9 @@ use kangentic_ipc_handlers::command_terminals::CommandTerminalStartError;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::wire::messages::CapabilityErrorCode;
 use kangentic_protocol::wire::payloads::{
-    AlwaysTrue, CapabilityRequestPayload, CommandTerminalEarlierConversation, CommandTerminalEarlierResponse,
-    CommandTerminalRequest, CommandTerminalStartResponse, CommandTerminalStopResponse,
-    parse_capability_request_payload,
+    AlwaysTrue, CapabilityRequestPayload, CommandTerminalEarlierConversation,
+    CommandTerminalEarlierResponse, CommandTerminalRequest, CommandTerminalStartResponse,
+    CommandTerminalStopResponse, parse_capability_request_payload,
 };
 use kangentic_pty_sessions::manager::CommandTerminalEnd;
 use kangentic_shared_domain::command_terminal::{
@@ -44,9 +44,8 @@ pub async fn command_terminal(app: &PhoneApp, payload: &Value) -> Result<Answer,
             project_id,
             agent_session_id,
         } => (project_id, Some(agent_session_id.as_str())),
-        CommandTerminalRequest::Start { project_id } | CommandTerminalRequest::ListEarlier { project_id } => {
-            (project_id, None)
-        }
+        CommandTerminalRequest::Start { project_id }
+        | CommandTerminalRequest::ListEarlier { project_id } => (project_id, None),
     };
     let Some(project) = resolve_known_project(app.boards.projects(), project_id)? else {
         return Ok(Answer::refused_with(
@@ -150,8 +149,14 @@ async fn start(
 }
 
 /// The router reports only what fails, and this is an answer, so it is reported here.
-fn refused_start(app: &PhoneApp, project_id: &str, is_resume: bool, error: &(dyn Error + 'static)) -> Answer {
-    app.reports.failed(error, &[("stage", "command_terminal_start")]);
+fn refused_start(
+    app: &PhoneApp,
+    project_id: &str,
+    is_resume: bool,
+    error: &(dyn Error + 'static),
+) -> Answer {
+    app.reports
+        .failed(error, &[("stage", "command_terminal_start")]);
     let action = if is_resume { "resume" } else { "start" };
     tracing::warn!(
         "[mobile-bridge] Command Terminal {action} refused in {}: {error}",

@@ -21,7 +21,9 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_content::keybindings::registry::combo_to_accelerator;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_domain::mobile_bridge::resolve_relay_url;
-use kangentic_shared_types::{ConfigSetResult, KeybindingsProbeGlobalResultValue as KeyState, Project, ipc};
+use kangentic_shared_types::{
+    ConfigSetResult, KeybindingsProbeGlobalResultValue as KeyState, Project, ipc,
+};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
@@ -86,7 +88,9 @@ impl SettingsStore for ConfigManager {
 
     fn project_overrides_written(&self, project_path: &str) -> LocalBoxFuture<'static, bool> {
         let (settings, project_path) = (self.clone(), project_path.to_owned());
-        Box::pin(async move { Self::project_overrides_written(&settings, Path::new(&project_path)).await })
+        Box::pin(async move {
+            Self::project_overrides_written(&settings, Path::new(&project_path)).await
+        })
     }
 }
 
@@ -114,7 +118,10 @@ impl BoardSettings for BoardConfigManager {
                 Some(other) => board.default_base_branch_for_path(&other),
                 None => board.default_base_branch(),
             };
-            (branch, path.and_then(|path| board.stop_script_for_path(&path)))
+            (
+                branch,
+                path.and_then(|path| board.stop_script_for_path(&path)),
+            )
         });
         Box::pin(async move { read.await.unwrap_or_default() })
     }
@@ -274,7 +281,9 @@ pub struct SettingsMessages {
 
 /// Whether the settings that were sent change a section. A section is an object, and `null` changes nothing.
 fn changes(settings: &Values, section: &str) -> bool {
-    settings.get(section).is_some_and(|section| !section.is_null())
+    settings
+        .get(section)
+        .is_some_and(|section| !section.is_null())
 }
 
 impl SettingsMessages {
@@ -288,10 +297,15 @@ impl SettingsMessages {
     /// A refusal for a project that is not there, and when the projects cannot be read. When `git` is `null` and
     /// the project's files have only a stop script, the original has no branch to keep and fails, and so does this.
     pub async fn get(&self, project_id: Option<&str>) -> Result<Arc<Values>, Failure> {
-        let other = project_id.filter(|id| !id.is_empty() && self.repos.open.id().as_deref() != Some(id));
+        let other =
+            project_id.filter(|id| !id.is_empty() && self.repos.open.id().as_deref() != Some(id));
         let project_path = if let Some(id) = other {
             let project = self.repos.projects.get(id)?;
-            Some(project.ok_or_else(|| RefusalError::new("Unknown project"))?.path)
+            Some(
+                project
+                    .ok_or_else(|| RefusalError::new("Unknown project"))?
+                    .path,
+            )
         } else {
             self.open_path()
         };
@@ -304,7 +318,10 @@ impl SettingsMessages {
             self.settings.project_overrides(path).await;
         }
         let config = self.settings.effective(project_path.as_deref());
-        let (board_branch, stop_script) = self.boards.branch_and_stop_script(of_other, with_script).await;
+        let (board_branch, stop_script) = self
+            .boards
+            .branch_and_stop_script(of_other, with_script)
+            .await;
         let board_branch = filled(board_branch);
         if board_branch.is_none() && stop_script.as_deref().is_none_or(str::is_empty) {
             return Ok(config);
@@ -345,7 +362,8 @@ impl SettingsMessages {
             }
         }
         if changes(config, "mcpServer")
-            && let (Some(project_id), Some(project_path)) = (filled(self.repos.open.id()), self.open_path())
+            && let (Some(project_id), Some(project_path)) =
+                (filled(self.repos.open.id()), self.open_path())
         {
             self.followers.sync_tools_file(&project_id, &project_path);
         }
@@ -430,7 +448,8 @@ impl SettingsMessages {
         let project = self.project_at(project_path)?;
         let changes_agents = changes(&overrides, "agent");
         let changing = self.changing.lock().await;
-        self.settings.save_project_overrides(project_path, overrides);
+        self.settings
+            .save_project_overrides(project_path, overrides);
         drop(changing);
         if changes_agents {
             self.followers.refresh_plan_approvals();
@@ -501,6 +520,8 @@ impl SettingsMessages {
 
 impl fmt::Debug for SettingsMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SettingsMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("SettingsMessages")
+            .finish_non_exhaustive()
     }
 }

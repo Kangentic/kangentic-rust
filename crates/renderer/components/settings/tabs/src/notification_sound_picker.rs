@@ -32,7 +32,9 @@ fn sound_name(sound: NotificationSound) -> String {
         NotificationSound::Fall => t!("Fall", context: "notification sound"),
         NotificationSound::Tick => t!("Tick", context: "notification sound"),
         NotificationSound::System => t!("System", context: "notification sound"),
-        NotificationSound::Off | NotificationSound::Custom => t!("Off", context: "notification sound"),
+        NotificationSound::Off | NotificationSound::Custom => {
+            t!("Off", context: "notification sound")
+        }
     }
 }
 
@@ -71,7 +73,10 @@ pub fn NotificationSoundPicker(
     let placement = use_popover_position(&trigger, &menu, open(), PopoverOptions::FIXED);
     let event = event_key.as_str();
     let sound = config.sounds.get(&OrUnknown::Known(event_key)).cloned();
-    let custom_name = config.custom_sounds.get(&OrUnknown::Known(event_key)).cloned();
+    let custom_name = config
+        .custom_sounds
+        .get(&OrUnknown::Known(event_key))
+        .cloned();
     let is_sound = |other: NotificationSound| sound == Some(other.into());
     let is_custom = is_sound(NotificationSound::Custom);
     let value_name = match &sound {
@@ -101,7 +106,9 @@ pub fn NotificationSoundPicker(
                 return;
             };
             let first = |selector| page::all_in(&menu, selector).into_iter().next();
-            if let Some(option) = first("[data-sound-selected=\"true\"]").or_else(|| first("button")) {
+            if let Some(option) =
+                first("[data-sound-selected=\"true\"]").or_else(|| first("button"))
+            {
                 page::focus(&option);
             }
         }
@@ -175,7 +182,9 @@ pub fn NotificationSoundPicker(
             }
         }
     };
-    let built_in = BUILT_IN_SOUNDS.into_iter().map(|sound| option_row(sound, true));
+    let built_in = BUILT_IN_SOUNDS
+        .into_iter()
+        .map(|sound| option_row(sound, true));
     let label = if disabled {
         t!("Turn on Toast or Desktop to hear a sound")
     } else if is_custom {

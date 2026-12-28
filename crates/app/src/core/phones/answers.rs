@@ -9,7 +9,8 @@ use kangentic_mobile_bridge::roster_store::RosterError;
 use kangentic_mobile_bridge::service::{GrantError, MobileBridge};
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_shared_types::{
-    MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobileStartPairingResult, OrUnknown,
+    MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobileStartPairingResult,
+    OrUnknown,
 };
 
 use super::PhonesLater;

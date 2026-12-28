@@ -21,7 +21,8 @@ use kangentic_shared_types::{
 use serde::{Deserialize, Serialize};
 
 pub use look::{
-    ProbedProcess, TaskProbe, TaskProbeRequest, TaskProbeResult, census_host_memory, probe_task_trees,
+    ProbedProcess, TaskProbe, TaskProbeRequest, TaskProbeResult, census_host_memory,
+    probe_task_trees,
 };
 pub use once::{TaggedReapRequest, TaggedReapResult, reap_tagged_once};
 pub use queue::TaggedReaper;
@@ -68,7 +69,9 @@ impl ReapError {
     fn code(&self) -> ReapFailureCode {
         match self {
             Self::EmptyScan => ReapFailureCode::EmptyScan,
-            Self::Reader(ReaderError { step: Some(step), .. }) => match step {
+            Self::Reader(ReaderError {
+                step: Some(step), ..
+            }) => match step {
                 ScanStep::ProcessList => ReapFailureCode::ProcessList,
                 ScanStep::WindowList => ReapFailureCode::WindowList,
                 ScanStep::ConnectionList => ReapFailureCode::ConnectionList,
@@ -206,7 +209,9 @@ pub fn leftover_log_line(entry: &LeftoverEntry) -> Option<String> {
     );
     match (entry.outcome, entry.reason) {
         (LeftoverProcessOutcome::Failed, _) => Some(format!("could not stop {who}")),
-        (LeftoverProcessOutcome::Kept, None) => Some(format!("left {who} running: stopping is off")),
+        (LeftoverProcessOutcome::Kept, None) => {
+            Some(format!("left {who} running: stopping is off"))
+        }
         (LeftoverProcessOutcome::Kept, Some(reason)) => Some(format!(
             "kept {who}: {}",
             why_kept(reason, entry.because.as_ref())
@@ -220,7 +225,9 @@ fn scopes_of(
     tasks: &[TaggedReapTask],
     surroundings: &impl Surroundings,
 ) -> Result<IndexMap<String, ReapTaskScope>, ReapError> {
-    let home_directory = surroundings.home_directory().map_err(ReapError::HomeDirectory)?;
+    let home_directory = surroundings
+        .home_directory()
+        .map_err(ReapError::HomeDirectory)?;
     let platform = surroundings.platform();
     let is_usable = |directory: &&String| is_usable_reap_root(directory, &home_directory, platform);
     let mut scopes: IndexMap<&str, (IndexSet<&String>, Option<&String>)> = IndexMap::new();
@@ -254,7 +261,11 @@ fn scan(reader: &impl ProcessReader, options: ScanOptions) -> Result<ProcessScan
 }
 
 fn live_root_pids(surroundings: &impl Surroundings) -> Vec<u32> {
-    surroundings.live_roots().iter().map(|root| root.pid).collect()
+    surroundings
+        .live_roots()
+        .iter()
+        .map(|root| root.pid)
+        .collect()
 }
 
 /// Everything the scan saw that is not already ending.
@@ -264,7 +275,11 @@ fn running_identities(scan: &ProcessScan) -> HashSet<ProcessIdentity> {
 }
 
 /// Gives the pids that were told to stop.
-fn kill_all(reader: &impl ProcessReader, targets: &[&ScannedProcess], strength: KillStrength) -> Vec<u32> {
+fn kill_all(
+    reader: &impl ProcessReader,
+    targets: &[&ScannedProcess],
+    strength: KillStrength,
+) -> Vec<u32> {
     targets
         .iter()
         .filter(|target| reader.kill(target, strength))

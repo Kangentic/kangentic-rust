@@ -7,9 +7,12 @@ use std::sync::{Mutex, PoisonError};
 
 use kangentic_i18n::Locale;
 use kangentic_shared_content::board::older_prompts::legacy_library_to_entries;
-use kangentic_shared_content::board::prompts::{apply_board_prompt_change, normalize_board_prompt_entries};
+use kangentic_shared_content::board::prompts::{
+    apply_board_prompt_change, normalize_board_prompt_entries,
+};
 use kangentic_shared_types::{
-    BoardPromptChange, BoardPromptChangeResult, BoardPromptEntry, BoardPromptFiles, BoardPromptScope,
+    BoardPromptChange, BoardPromptChangeResult, BoardPromptEntry, BoardPromptFiles,
+    BoardPromptScope,
 };
 use serde_json::{Map, Value};
 
@@ -53,14 +56,20 @@ pub trait PromptFilesHost {
 }
 
 /// Both lists of a project, without what is no prompt.
-pub fn read_project_prompt_files(host: &impl PromptFilesHost, project_path: &str) -> BoardPromptFiles {
+pub fn read_project_prompt_files(
+    host: &impl PromptFilesHost,
+    project_path: &str,
+) -> BoardPromptFiles {
     read_files(host, project_path).0
 }
 
 /// Both lists, and whether the Personal one came from the project's settings.
 fn read_files(host: &impl PromptFilesHost, project_path: &str) -> (BoardPromptFiles, bool) {
     let raw = host.prompt_entries(project_path);
-    let older = raw.local.is_null().then(|| host.project_settings(project_path));
+    let older = raw
+        .local
+        .is_null()
+        .then(|| host.project_settings(project_path));
     let older = older.flatten().and_then(|settings| {
         let prompts = settings.get(OLDER_PROMPTS)?;
         legacy_library_to_entries(prompts)
@@ -97,7 +106,8 @@ pub fn apply_project_board_prompt_change<Host: PromptFilesHost>(
     let team = (BoardPromptScope::Team, &files.team, &changed.team);
     let local = (BoardPromptScope::Personal, &files.local, &changed.local);
     let team_growth = i128::from(changed.team.len() as u64) - i128::from(files.team.len() as u64);
-    let local_growth = i128::from(changed.local.len() as u64) - i128::from(files.local.len() as u64);
+    let local_growth =
+        i128::from(changed.local.len() as u64) - i128::from(files.local.len() as u64);
     let writes = if local_growth > team_growth {
         [local, team]
     } else {

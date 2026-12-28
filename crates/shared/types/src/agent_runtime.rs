@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
 use crate::{
-    AgentAccountKind, Is, Number, OrUnknown, PermissionMode, RateLimitWindow, Secret, SessionUsageCost,
-    SessionUsageModel, ShellPaneOwner, SpawnRemote, StoredCliTarget,
+    AgentAccountKind, Is, Number, OrUnknown, PermissionMode, RateLimitWindow, Secret,
+    SessionUsageCost, SessionUsageModel, ShellPaneOwner, SpawnRemote, StoredCliTarget,
 };
 
 string_enum! {
@@ -19,7 +19,11 @@ string_enum! {
 
 /// Discriminated union for verification context.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum SubmissionContext {
     Paste,
     CommandInjection {
@@ -313,7 +317,11 @@ string_enum! {
 
 /// What an agent CLI's `createSessionId` answered: the id it created, or why there is none.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "outcome", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "outcome",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum SessionIdCreation {
     Ok { agent_session_id: String },
     Failed { agent_session_id: () },

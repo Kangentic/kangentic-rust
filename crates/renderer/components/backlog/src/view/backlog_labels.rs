@@ -23,7 +23,13 @@ pub fn BacklogLabels(
 ) -> Element {
     let of = (labels.clone(), label_colors.clone(), font_family);
     let layout = use_memo_with(of, |(labels, label_colors, font_family)| {
-        layout_labels(labels, label_colors, &*text.0, font_family, LABELS_CONTENT_PX)
+        layout_labels(
+            labels,
+            label_colors,
+            &*text.0,
+            font_family,
+            LABELS_CONTENT_PX,
+        )
     });
     let (shown, hidden) = labels.split_at(layout.shown_count.min(labels.len()));
     let hidden_count = hidden.len();
@@ -31,7 +37,11 @@ pub fn BacklogLabels(
     let names = shown;
     let shown = names.iter().enumerate().map(|(index, label)| {
         // A task can have a label twice, and drawing two pills of one key again ends the page in a panic.
-        let before = names.iter().take(index).filter(|name| *name == label).count();
+        let before = names
+            .iter()
+            .take(index)
+            .filter(|name| *name == label)
+            .count();
         let look = label_pill_look(label_colors.get(label).map(String::as_str));
         let label = label.clone();
         if index > 0 || !layout.first_truncates {

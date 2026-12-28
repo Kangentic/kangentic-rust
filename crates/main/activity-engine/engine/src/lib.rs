@@ -18,18 +18,20 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_activity_tracking::{
-    ActivityEngine, ActivityEngineHost, BackgroundShellServiceOutcome, EndedTurn, EngineState, ServiceMark,
-    ShellEndSource, TimerId, Timers, TurnEngine, TurnStartCause,
+    ActivityEngine, ActivityEngineHost, BackgroundShellServiceOutcome, EndedTurn, EngineState,
+    ServiceMark, ShellEndSource, TimerId, Timers, TurnEngine, TurnStartCause,
 };
 use kangentic_shared_domain::activity_engine::requires_user_interaction;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ActivityStatsSnapshot, ActivityStatsSnapshotRecentTransition,
-    ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, AgentTool, EventType, IdleReason, Number,
-    OrUnknown, SessionEvent,
+    ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, AgentTool, EventType,
+    IdleReason, Number, OrUnknown, SessionEvent,
 };
 
 pub use events::is_turn_initiating_event;
-pub use snapshot_writer::{ActivitySnapshotWriter, DiskSnapshotFiles, SnapshotDumps, SnapshotFiles};
+pub use snapshot_writer::{
+    ActivitySnapshotWriter, DiskSnapshotFiles, SnapshotDumps, SnapshotFiles,
+};
 pub use state::{PTY_CHUNK_BUCKET_MS, PTY_CHUNK_WINDOW_MS};
 
 use state::{Counters, SessionState, TurnEndSource, count};
@@ -92,7 +94,11 @@ pub struct Engine {
 
 impl Engine {
     #[must_use]
-    pub fn new(host: Rc<dyn ActivityEngineHost>, timers: Rc<Timers>, options: EngineOptions) -> Rc<Self> {
+    pub fn new(
+        host: Rc<dyn ActivityEngineHost>,
+        timers: Rc<Timers>,
+        options: EngineOptions,
+    ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             host,
@@ -168,7 +174,13 @@ impl Engine {
             .on_turn_started(session_id, Number::new(now), TurnStartCause::PlanApproval);
     }
 
-    fn reevaluate(&self, session_id: &str, session: &Session, trigger: &dyn Display, delta: Option<String>) {
+    fn reevaluate(
+        &self,
+        session_id: &str,
+        session: &Session,
+        trigger: &dyn Display,
+        delta: Option<String>,
+    ) {
         let activity = session.borrow().derived_activity();
         let becomes_idle =
             activity == ActivityState::Idle && session.borrow().activity == ActivityState::Thinking;
@@ -331,7 +343,11 @@ impl Engine {
     }
 
     fn clear_timer(&self, session_id: &str) {
-        let timer = self.armed.borrow_mut().get_mut(session_id).and_then(Option::take);
+        let timer = self
+            .armed
+            .borrow_mut()
+            .get_mut(session_id)
+            .and_then(Option::take);
         if let Some(timer) = timer {
             self.timers.clear(timer);
         }
@@ -394,7 +410,13 @@ impl Engine {
             session.borrow_mut().pending_idle_at = Some(self.now() + window);
             self.schedule(session_id, session);
         } else {
-            self.commit(session_id, session, ActivityState::Idle, &hold.trigger(), delta);
+            self.commit(
+                session_id,
+                session,
+                ActivityState::Idle,
+                &hold.trigger(),
+                delta,
+            );
         }
     }
 
@@ -423,7 +445,13 @@ impl Engine {
         if is_retrying {
             self.reevaluate(session_id, session, &EventTrigger(event), delta);
         } else if event.r#type == EventType::Interrupted {
-            self.commit(session_id, session, ActivityState::Idle, &"interrupted", delta);
+            self.commit(
+                session_id,
+                session,
+                ActivityState::Idle,
+                &"interrupted",
+                delta,
+            );
         } else {
             self.commit(
                 session_id,
@@ -471,7 +499,13 @@ fn transition(
 fn record_step(state: &mut SessionState, now: f64, trigger: &dyn Display, delta: Option<String>) {
     let activity = state.activity;
     let reason = state.reason_kind();
-    state.record(transition(now, (activity, activity), reason, trigger, delta));
+    state.record(transition(
+        now,
+        (activity, activity),
+        reason,
+        trigger,
+        delta,
+    ));
 }
 
 /// `eventTrigger`. It is only written out for a step that is recorded.
@@ -513,7 +547,8 @@ fn idle_timeout(now: f64) -> SessionEvent {
 /// Applies the flags an event sets, after its counters.
 fn update_turn(state: &mut SessionState, event: &SessionEvent, kind: EventType) {
     // An agent also compacts its conversation between two turns.
-    let starts_work = is_turn_initiating_event(kind) && (kind != EventType::Compact || state.turn_active);
+    let starts_work =
+        is_turn_initiating_event(kind) && (kind != EventType::Compact || state.turn_active);
     if starts_work {
         state.turn_active = true;
         state.work_serial += 1;
@@ -529,7 +564,8 @@ fn update_turn(state: &mut SessionState, event: &SessionEvent, kind: EventType) 
         state.turn_active = false;
         state.turn_forced_by_heartbeat = false;
         // The watchdog's own idle says nothing for sure.
-        let is_watchdogs = kind == EventType::Idle && events::has_reason(event, IdleReason::Timeout);
+        let is_watchdogs =
+            kind == EventType::Idle && events::has_reason(event, IdleReason::Timeout);
         if !is_watchdogs {
             state.idle_authoritative = true;
         }
@@ -743,7 +779,13 @@ impl ActivityEngine for Engine {
         if keep_background_shells {
             self.reevaluate(session_id, &session, &"force-idle", delta);
         } else {
-            self.commit(session_id, &session, ActivityState::Idle, &"force-idle", delta);
+            self.commit(
+                session_id,
+                &session,
+                ActivityState::Idle,
+                &"force-idle",
+                delta,
+            );
         }
     }
 
@@ -898,7 +940,8 @@ impl ActivityEngine for Engine {
     fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
         self.session(session_id).is_some_and(|session| {
             let state = session.borrow();
-            state.is_held_by_background_work() && state.held_turn_end_serial == Some(state.work_serial)
+            state.is_held_by_background_work()
+                && state.held_turn_end_serial == Some(state.work_serial)
         })
     }
 

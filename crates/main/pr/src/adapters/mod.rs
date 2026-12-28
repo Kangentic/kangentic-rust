@@ -17,5 +17,7 @@ fn number_of(digits: &str) -> Option<Number> {
 
 /// A pull request's number as the platforms' clients take it. `None` for one that is no whole number.
 fn whole(number: Number) -> Option<u64> {
-    number.as_i64().and_then(|number| u64::try_from(number).ok())
+    number
+        .as_i64()
+        .and_then(|number| u64::try_from(number).ok())
 }

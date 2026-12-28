@@ -5,7 +5,11 @@ use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum FirstCrumb {
     Monitor,
     Project { project_id: String, name: String },
@@ -43,7 +47,11 @@ pub fn resolve_first_crumb(input: &FirstCrumbInput) -> Option<FirstCrumb> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum WorkflowBackTarget {
     List,
     Monitor,

@@ -4,21 +4,24 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_codex::codex::startup_failure::{
-    codex_names_missing_conversation, codex_names_startup_screen, codex_startup_screen_waits_on_user,
-    describe_codex_startup_failure, identify_codex_user_setup_failure,
+    codex_names_missing_conversation, codex_names_startup_screen,
+    codex_startup_screen_waits_on_user, describe_codex_startup_failure,
+    identify_codex_user_setup_failure,
 };
 use kangentic_agent_codex::codex::{CodexAdapter, CodexServices};
 use kangentic_agent_codex::launch;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_agent_launch::hooks::FileChangeTool;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLaunchOptionInfo, AgentStartupScreen, Number,
-    SpawnFolderTrust, SpawnHookTrust, StartupScreenFacts, SubmissionContextType, TranscriptToolCounts,
-    TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLaunchOptionInfo, AgentStartupScreen,
+    Number, SpawnFolderTrust, SpawnHookTrust, StartupScreenFacts, SubmissionContextType,
+    TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::run::{blocking, runs_on, waits};
@@ -156,9 +159,17 @@ impl AgentAdapter for CodexAgent {
         CodexAdapter::launch_options()
     }
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn ensure_trust(&self, working_directory: &str, place: Option<&CliPlace>) -> Asked<()> {
@@ -246,14 +257,20 @@ impl AgentAdapter for CodexAgent {
     fn locate_session_history_file(&self, conversation: Conversation) -> Asked<Option<String>> {
         let adapter = self.adapter.clone();
         blocking(move || {
-            adapter.locate_session_history_file(&conversation.agent_session_id, conversation.place.as_ref())
+            adapter.locate_session_history_file(
+                &conversation.agent_session_id,
+                conversation.place.as_ref(),
+            )
         })
     }
 
     fn parse_transcript(&self, conversation: Conversation) -> Option<Asked<ParsedTranscript>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
-            transcript!(adapter.parse_transcript(&conversation.agent_session_id, conversation.place.as_ref()))
+            transcript!(
+                adapter
+                    .parse_transcript(&conversation.agent_session_id, conversation.place.as_ref())
+            )
         }))
     }
 
@@ -272,7 +289,10 @@ impl AgentAdapter for CodexAgent {
         }))
     }
 
-    fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
+    fn stat_subagent_transcripts(
+        &self,
+        conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
         let place = conversation.place.as_ref();
         subagent_signature!(
             self.adapter
@@ -280,11 +300,17 @@ impl AgentAdapter for CodexAgent {
         )
     }
 
-    fn parse_subagent_usage(&self, conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             subagent_usage!(
-                adapter.parse_subagent_usage(&conversation.agent_session_id, conversation.place.as_ref())
+                adapter.parse_subagent_usage(
+                    &conversation.agent_session_id,
+                    conversation.place.as_ref()
+                )
             )
         }))
     }
@@ -303,7 +329,11 @@ impl AgentAdapter for CodexAgent {
     ) -> Option<Asked<Option<TranscriptToolCounts>>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
-            adapter.transcript_tool_counts(run.agent_session_id.as_deref(), window, run.place.as_ref())
+            adapter.transcript_tool_counts(
+                run.agent_session_id.as_deref(),
+                window,
+                run.place.as_ref(),
+            )
         }))
     }
 
@@ -316,7 +346,8 @@ impl AgentAdapter for CodexAgent {
         Some(blocking(move || {
             let id = run.agent_session_id.as_deref();
             let tokens = adapter.transcript_tool_result_tokens(id, window, run.place.as_ref())?;
-            let count = |(tool, tokens): (String, serde_json::Value)| Some((tool, tokens.as_f64()?.into()));
+            let count =
+                |(tool, tokens): (String, serde_json::Value)| Some((tool, tokens.as_f64()?.into()));
             Some(tokens.into_iter().filter_map(count).collect())
         }))
     }
@@ -326,7 +357,13 @@ impl AgentAdapter for CodexAgent {
         Some(runs_on(async move {
             let (model, effort) = (request.model.as_deref(), request.effort.as_deref());
             adapter
-                .summarize(&request.prompt, &request.cli_path, &request.cwd, model, effort)
+                .summarize(
+                    &request.prompt,
+                    &request.cli_path,
+                    &request.cwd,
+                    model,
+                    effort,
+                )
                 .await
         }))
     }
@@ -336,7 +373,13 @@ impl AgentAdapter for CodexAgent {
         Some(runs_on(async move {
             let (model, effort) = (request.model.as_deref(), request.effort.as_deref());
             adapter
-                .answer_from_context(&request.prompt, &request.cli_path, &request.cwd, model, effort)
+                .answer_from_context(
+                    &request.prompt,
+                    &request.cli_path,
+                    &request.cwd,
+                    model,
+                    effort,
+                )
                 .await
         }))
     }
@@ -349,7 +392,11 @@ impl AgentAdapter for CodexAgent {
         }))
     }
 
-    fn on_worktree_removed(&self, worktree_path: &str, place: Option<&CliPlace>) -> Option<Asked<()>> {
+    fn on_worktree_removed(
+        &self,
+        worktree_path: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<Asked<()>> {
         let adapter = self.adapter.clone();
         let (path, place) = (worktree_path.to_owned(), place.cloned());
         Some(waits(async move {
@@ -359,6 +406,8 @@ impl AgentAdapter for CodexAgent {
 
     fn sweep_removed_folder_trust(&self) -> Option<Asked<usize>> {
         let adapter = self.adapter.clone();
-        Some(waits(async move { adapter.sweep_removed_folder_trust().await }))
+        Some(waits(
+            async move { adapter.sweep_removed_folder_trust().await },
+        ))
     }
 }

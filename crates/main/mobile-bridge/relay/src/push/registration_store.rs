@@ -175,7 +175,8 @@ impl PushRegistrationStore {
         state.unreadable = None;
         match self.files.read(&self.path) {
             Ok(bytes) => {
-                state.registrations = Some(self.read_registrations(&String::from_utf8_lossy(&bytes)));
+                state.registrations =
+                    Some(self.read_registrations(&String::from_utf8_lossy(&bytes)));
             }
             Err(error)
                 if matches!(
@@ -200,16 +201,23 @@ impl PushRegistrationStore {
         match parse_json(raw) {
             Ok(Value::Object(entries)) => entries
                 .iter()
-                .filter_map(|(device_id, entry)| Some((device_id.clone(), read_registration(entry)?)))
+                .filter_map(|(device_id, entry)| {
+                    Some((device_id.clone(), read_registration(entry)?))
+                })
                 .collect(),
             Ok(_) => self.set_aside_corrupt_file(raw, None),
-            Err(error) => {
-                self.set_aside_corrupt_file(raw, Some(Failure::named("SyntaxError", &error.to_string())))
-            }
+            Err(error) => self.set_aside_corrupt_file(
+                raw,
+                Some(Failure::named("SyntaxError", &error.to_string())),
+            ),
         }
     }
 
-    fn set_aside_corrupt_file(&self, raw: &str, parse_error: Option<Failure>) -> IndexMap<String, Stored> {
+    fn set_aside_corrupt_file(
+        &self,
+        raw: &str,
+        parse_error: Option<Failure>,
+    ) -> IndexMap<String, Stored> {
         let load_cause = load_cause_of(raw);
         let mut aside = self.path.clone().into_os_string();
         aside.push(".corrupt");
@@ -235,7 +243,9 @@ impl PushRegistrationStore {
     pub fn registration_state(&self, device_id: &str) -> PushRegistrationState {
         match &self.loaded().registrations {
             None => PushRegistrationState::Unknown,
-            Some(registrations) if registrations.contains_key(device_id) => PushRegistrationState::Registered,
+            Some(registrations) if registrations.contains_key(device_id) => {
+                PushRegistrationState::Registered
+            }
             Some(_) => PushRegistrationState::Absent,
         }
     }
@@ -245,8 +255,11 @@ impl PushRegistrationStore {
             .iter()
             .map(|(device_id, stored)| (device_id.clone(), Value::Object(stored.members.clone())))
             .collect();
-        self.writes
-            .write_json(&self.path, &Value::Object(stored), REGISTRATIONS_WRITE_SOURCE);
+        self.writes.write_json(
+            &self.path,
+            &Value::Object(stored),
+            REGISTRATIONS_WRITE_SOURCE,
+        );
     }
 
     /// While the file cannot be read, the registration is lost and the failure is reported.

@@ -162,7 +162,8 @@ impl Layout {
             }
         }
         let first_whole = first + usize::from(first < last && start < from);
-        let last_whole = last - usize::from(first_whole < last && self.top(last) + self.row_height > to);
+        let last_whole =
+            last - usize::from(first_whole < last && self.top(last) + self.row_height > to);
         VisibleRows {
             first,
             last,

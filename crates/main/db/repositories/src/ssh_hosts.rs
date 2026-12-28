@@ -99,9 +99,18 @@ impl<'a> SshHostRepository<'a> {
     ///
     /// # Errors
     /// When the database does not open, or `SQLite` fails.
-    pub fn set_key(&self, id: &str, key_path: Option<&str>, key_created: bool) -> Result<Option<SshHost>> {
+    pub fn set_key(
+        &self,
+        id: &str,
+        key_path: Option<&str>,
+        key_created: bool,
+    ) -> Result<Option<SshHost>> {
         let sql = "UPDATE ssh_hosts SET key_path = ?, key_created = ? WHERE id = ?";
-        run(self.database.connection()?, sql, (key_path, key_created, id))?;
+        run(
+            self.database.connection()?,
+            sql,
+            (key_path, key_created, id),
+        )?;
         self.get_by_id(id)
     }
 
@@ -129,7 +138,11 @@ impl<'a> SshHostRepository<'a> {
     /// When the database does not open, or `SQLite` fails.
     pub fn mark_removed(&self, id: &str) -> Result<Option<SshHost>> {
         let sql = "UPDATE ssh_hosts SET removed_at = ?, key_path = NULL, key_created = 0, reveal_pending = 0 WHERE id = ?";
-        run(self.database.connection()?, sql, [self.stamps.now().as_str(), id])?;
+        run(
+            self.database.connection()?,
+            sql,
+            [self.stamps.now().as_str(), id],
+        )?;
         self.get_by_id(id)
     }
 
@@ -139,7 +152,8 @@ impl<'a> SshHostRepository<'a> {
     /// # Errors
     /// When the database does not open, or `SQLite` fails.
     pub fn restore(&self, id: &str, name: &str) -> Result<Option<SshHost>> {
-        let sql = "UPDATE ssh_hosts SET removed_at = NULL, name = ?, reveal_pending = 1 WHERE id = ?";
+        let sql =
+            "UPDATE ssh_hosts SET removed_at = NULL, name = ?, reveal_pending = 1 WHERE id = ?";
         run(self.database.connection()?, sql, [name, id])?;
         self.get_by_id(id)
     }
@@ -166,9 +180,17 @@ impl<'a> SshHostRepository<'a> {
                 "DELETE FROM dev_ports WHERE project_id IN (SELECT id FROM projects WHERE remote_host_id = ?)",
                 [id],
             )?;
-            run(connection, "DELETE FROM projects WHERE remote_host_id = ?", [id])?;
+            run(
+                connection,
+                "DELETE FROM projects WHERE remote_host_id = ?",
+                [id],
+            )?;
             run(connection, "DELETE FROM ssh_hosts WHERE id = ?", [id])?;
-            let left = column_of_all(connection, "SELECT id FROM projects ORDER BY position ASC", [])?;
+            let left = column_of_all(
+                connection,
+                "SELECT id FROM projects ORDER BY position ASC",
+                [],
+            )?;
             number_positions(connection, "projects", &left)?;
             Ok::<_, RepositoryError>(())
         })?;

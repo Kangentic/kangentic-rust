@@ -2,8 +2,9 @@
 
 use kangentic_artifacts::artifacts::drawing_folder::agent_run_folder_for;
 use kangentic_artifacts::design_kit::{
-    FRAGMENT_NAME, KitBuild, KitCapture, KitKey, KitPick, KitSource, choose_kit_to_copy, copied_kit_answer,
-    copy_kit_into, kit_answer, kit_styles_bytes, list_kit_records, origin_kit_key, write_design_kit,
+    FRAGMENT_NAME, KitBuild, KitCapture, KitKey, KitPick, KitSource, choose_kit_to_copy,
+    copied_kit_answer, copy_kit_into, kit_answer, kit_styles_bytes, list_kit_records,
+    origin_kit_key, write_design_kit,
 };
 use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::page_copy::MAX_KIT_FRAGMENTS;
@@ -69,7 +70,10 @@ fn picks_of(params: Params<'_>) -> Vec<KitPick> {
     picks.into_iter().flatten().filter_map(pick).collect()
 }
 
-pub(crate) async fn take_kit(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn take_kit(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let tools = &context.app.artifacts;
     let artifacts = &tools.actions.artifacts;
     let task = task_of(params, context)?;
@@ -79,7 +83,10 @@ pub(crate) async fn take_kit(params: Params<'_>, context: &CommandContext) -> Re
             "Name at most {MAX_KIT_FRAGMENTS} fragments in one capture."
         ));
     }
-    if let Some(pick) = picks.iter().find(|pick| !FRAGMENT_NAME.is_match(&pick.name)) {
+    if let Some(pick) = picks
+        .iter()
+        .find(|pick| !FRAGMENT_NAME.is_match(&pick.name))
+    {
         return decline(format!(
             "\"{}\" is not a fragment name. Use lowercase letters, digits and dashes, like \"task-card\".",
             pick.name
@@ -162,10 +169,13 @@ pub(crate) async fn take_kit(params: Params<'_>, context: &CommandContext) -> Re
         Ok::<_, ArtifactError>(Some((choice, drawn, styles_bytes)))
     };
     let Some((choice, drawn, styles_bytes)) = tools.kit_locks.with(kit_files, copy).await? else {
-        let serves = tools.served_builds.has_serve_command(context.project_path());
+        let serves = tools
+            .served_builds
+            .has_serve_command(context.project_path());
         return decline(match detail {
             None if serves => {
-                "Open the app's page in your browser first (kangentic_browser_open_pane).".to_owned()
+                "Open the app's page in your browser first (kangentic_browser_open_pane)."
+                    .to_owned()
             }
             Some(detail) if serves => detail.clone(),
             Some(detail) if !detail.is_empty() => format!("{NO_SERVE_LINE} {detail}"),

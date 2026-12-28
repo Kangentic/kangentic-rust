@@ -3,25 +3,30 @@
 use std::io;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliTarget, cli_path_for_target, pulled_project_root};
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::cli_target::{
+    CliTarget, cli_path_for_target, pulled_project_root,
+};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::agent::wsl_hook_transport::{
-    WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, WslHookCopyError, WslHookPaths, copy_wsl_hook_script_into,
-    prepare_wsl_hook_transport,
+    WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, WslHookCopyError, WslHookPaths,
+    copy_wsl_hook_script_into, prepare_wsl_hook_transport,
 };
 use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::git_exclude::{SettingsTrackingLedger, ensure_local_git_excludes};
 use kangentic_agent_launch::hooks::{
-    KANGENTIC_MCP_BRIDGE_SCRIPT_ENV, KangenticMcpServer, McpServerInput, background_shell_hint_command_for,
-    kangentic_mcp_server, mcp_bridge_script_env, wsl_background_shell_hint_command_for,
+    KANGENTIC_MCP_BRIDGE_SCRIPT_ENV, KangenticMcpServer, McpServerInput,
+    background_shell_hint_command_for, kangentic_mcp_server, mcp_bridge_script_env,
+    wsl_background_shell_hint_command_for,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::PermissionMode;
 use serde_json::{Value, json};
 
 use super::hooks::{
-    GEMINI_HOOK_SHELL, GeminiHookCall, GeminiHooksError, build_gemini_hooks, gemini_background_command_spec,
-    settings_path, strip_kangentic_entries,
+    GEMINI_HOOK_SHELL, GeminiHookCall, GeminiHooksError, build_gemini_hooks,
+    gemini_background_command_spec, settings_path, strip_kangentic_entries,
 };
 use crate::json::{Record, members_of, parse_record};
 use crate::text::{filled, prompt_argument};
@@ -51,7 +56,10 @@ pub(super) fn gemini_environment(
     let platform = services.machine.platform;
     let mut environment = IndexMap::from([
         (KANGENTIC_MCP_URL_ENV.to_owned(), connection.url.to_owned()),
-        (KANGENTIC_MCP_TOKEN_ENV.to_owned(), connection.token.to_owned()),
+        (
+            KANGENTIC_MCP_TOKEN_ENV.to_owned(),
+            connection.token.to_owned(),
+        ),
     ]);
     let events_path = filled(options.events_output_path.as_deref());
     if let Some((place, events_path)) = options.place().zip(events_path) {
@@ -137,26 +145,40 @@ impl Launch<'_> {
         let machine = &self.services.machine;
         let path = settings_path(machine.platform, directory);
         let settings = machine.disk.read_text(&path).ok();
-        let mut settings = settings.as_deref().and_then(parse_record).unwrap_or_default();
+        let mut settings = settings
+            .as_deref()
+            .and_then(parse_record)
+            .unwrap_or_default();
         strip_kangentic_entries(&self.services.hook, &mut settings)?;
         Ok(settings)
     }
 
     /// The hooks of a session that reports its events.
-    fn merged_hooks(&self, events_path: &str, existing: &Value) -> Result<Record, GeminiCommandError> {
+    fn merged_hooks(
+        &self,
+        events_path: &str,
+        existing: &Value,
+    ) -> Result<Record, GeminiCommandError> {
         let (services, options) = (self.services, self.options);
         let (disk, platform) = (&*services.machine.disk, services.machine.platform);
         let spec = gemini_background_command_spec();
         let is_offered = options.offers_mark_background_service(services);
         let (call, hint) = if let Some(place) = options.place() {
-            let session = prepare_wsl_hook_transport(disk, &platform.dirname(events_path), platform)?;
+            let session =
+                prepare_wsl_hook_transport(disk, &platform.dirname(events_path), platform)?;
             // Every session of the folder shares the commands, and one session's own script goes with its task.
             // The copy finds the session's folder through its environment.
             let paths = WslHookPaths {
-                script: copy_wsl_hook_script_into(disk, &options.cwd, GEMINI_WSL_HOOK_COPY_NAME, platform)?,
+                script: copy_wsl_hook_script_into(
+                    disk,
+                    &options.cwd,
+                    GEMINI_WSL_HOOK_COPY_NAME,
+                    platform,
+                )?,
                 ..session
             };
-            let hint = wsl_background_shell_hint_command_for(is_offered, spec, &paths, place, platform);
+            let hint =
+                wsl_background_shell_hint_command_for(is_offered, spec, &paths, place, platform);
             let call = GeminiHookCall::Script {
                 paths,
                 place,
@@ -164,7 +186,12 @@ impl Launch<'_> {
             };
             (call, hint)
         } else {
-            let hint = background_shell_hint_command_for(is_offered, spec, GEMINI_HOOK_SHELL, &services.hook);
+            let hint = background_shell_hint_command_for(
+                is_offered,
+                spec,
+                GEMINI_HOOK_SHELL,
+                &services.hook,
+            );
             let hint = hint.map_err(GeminiHooksError::from)?;
             (GeminiHookCall::Program(&services.hook), hint)
         };
@@ -212,8 +239,11 @@ impl Launch<'_> {
     fn write_merged_settings(&self) -> Result<(), GeminiCommandError> {
         let (machine, options) = (&self.services.machine, self.options);
         let (disk, platform) = (&*machine.disk, machine.platform);
-        let project_root =
-            pulled_project_root(&options.cwd, options.project_root.as_deref(), options.place());
+        let project_root = pulled_project_root(
+            &options.cwd,
+            options.project_root.as_deref(),
+            options.place(),
+        );
         let base = self.tracking.base_directory(&options.cwd, project_root);
         let mut settings = self.read_base_settings(base)?;
         let events_path = filled(options.events_output_path.as_deref());
@@ -223,7 +253,10 @@ impl Launch<'_> {
             settings.insert("hooks".to_owned(), Value::Object(hooks));
         }
         if let Some(server) = self.server_entry()? {
-            let user_servers = settings.get("mcpServers").map(members_of).unwrap_or_default();
+            let user_servers = settings
+                .get("mcpServers")
+                .map(members_of)
+                .unwrap_or_default();
             let mut servers: Record = user_servers.into_iter().collect();
             servers.insert("kangentic".to_owned(), server);
             settings.insert("mcpServers".to_owned(), Value::Object(servers));
@@ -238,7 +271,10 @@ impl Launch<'_> {
         }
         let count = |key: &str| settings.get(key).map_or(0, |value| members_of(value).len());
         let (hooks, servers) = (count("hooks"), count("mcpServers"));
-        disk.write(&path, js::stringify_pretty(&Value::Object(settings)).as_bytes())?;
+        disk.write(
+            &path,
+            js::stringify_pretty(&Value::Object(settings)).as_bytes(),
+        )?;
         let events = events_path.unwrap_or("none");
         tracing::info!(
             "[gemini] Wrote settings to {path} ({hooks} hook event types, {servers} mcp servers, events -> {events})"

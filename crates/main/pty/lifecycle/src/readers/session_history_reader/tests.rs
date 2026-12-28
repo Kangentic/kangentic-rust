@@ -46,7 +46,11 @@ impl SessionHistoryHost for Host {
 fn a_result_is_passed_on_part_by_part() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "history-result") {
         let log = StoryLog::default();
-        dispatch_session_history_result(&case.argument::<String>(0), case.argument(1), &Host(log.clone()));
+        dispatch_session_history_result(
+            &case.argument::<String>(0),
+            case.argument(1),
+            &Host(log.clone()),
+        );
         case.assert_returns(&log.take());
     }
 }
@@ -88,7 +92,8 @@ impl SessionHistoryHook for Hook {
     }
 
     fn parser(&self, reports_background_commands: bool) -> HistoryParser {
-        self.log.push(json!(["parser", reports_background_commands]));
+        self.log
+            .push(json!(["parser", reports_background_commands]));
         let log = self.log.clone();
         let mut texts = 0;
         Box::new(move |text, read| {
@@ -234,11 +239,16 @@ fn a_file_written_anew_is_read_whole_each_time() {
 fn each_attachment_has_a_parser_of_its_own() {
     let story = Story::new("a");
     let hook = story.hook([found(FILE), found(FILE)], false);
-    story.attach_to(hook.clone(), |options| options.reports_background_commands = true);
+    story.attach_to(hook.clone(), |options| {
+        options.reports_background_commands = true
+    });
     story.attach_to(hook, |options| options.session_id = "other".to_owned());
     let told = story.settled();
     let parsers: Vec<_> = told.iter().filter(|entry| entry[0] == "parser").collect();
-    assert_eq!(parsers, [&json!(["parser", true]), &json!(["parser", false])]);
+    assert_eq!(
+        parsers,
+        [&json!(["parser", true]), &json!(["parser", false])]
+    );
     // The count is the parser's own memory.
     let parsed = told
         .iter()
@@ -248,7 +258,10 @@ fn each_attachment_has_a_parser_of_its_own() {
 
 #[test]
 fn no_file_ends_the_attach() {
-    for (answer, name, logged) in [(None, Some("agent"), "agent"), (Some(found("")), None, "unknown")] {
+    for (answer, name, logged) in [
+        (None, Some("agent"), "agent"),
+        (Some(found("")), None, "unknown"),
+    ] {
         let story = Story::new("a");
         story.attach_to(story.hook(answer, false), |options| {
             options.agent_name = name.map(str::to_owned);
@@ -403,7 +416,10 @@ fn a_resume_that_cannot_tell_the_end_finds_it_at_the_first_read() {
         ]
     );
     story.main.disk.append(FILE, "new");
-    assert_eq!(story.after_change()[0], json!(["parse", 1, "new", "Append"]));
+    assert_eq!(
+        story.after_change()[0],
+        json!(["parse", 1, "new", "Append"])
+    );
 }
 
 #[test]
@@ -485,9 +501,12 @@ fn a_cancelled_search_that_ends_late_leaves_the_next_one_pending() {
 fn a_file_is_looked_for_until_it_is_there() {
     let story = Story::new("a");
     let none = || -> Located { Box::pin(std::future::ready(Ok(None))) };
-    story.attach_to(story.hook([none(), none(), found(FILE)], false), |options| {
-        options.wait_for_file = Some(Box::new(|| true));
-    });
+    story.attach_to(
+        story.hook([none(), none(), found(FILE)], false),
+        |options| {
+            options.wait_for_file = Some(Box::new(|| true));
+        },
+    );
     for expected in [
         (0, 1, false),
         (999, 0, false),
@@ -615,7 +634,9 @@ fn a_text_that_cannot_be_parsed_is_reported_and_the_reads_go_on() {
         [
             json!(["parse", 1, "breaks\n", "Append"]),
             json!("report history_parse TypeError"),
-            json!("[session-history] processChange failed for session=session-: TypeError: cannot read it"),
+            json!(
+                "[session-history] processChange failed for session=session-: TypeError: cannot read it"
+            ),
         ]
     );
     story.main.disk.append(FILE, "b");

@@ -22,7 +22,9 @@ pub struct SessionContext {
 
 /// `attachAdapter(session, context)`
 pub fn attach_adapter(row: &dyn SessionRow, context: SessionContext) {
-    let attachment = row.agent_parser().and_then(|agent| agent.attach_session(context));
+    let attachment = row
+        .agent_parser()
+        .and_then(|agent| agent.attach_session(context));
     if let Some(attachment) = attachment {
         row.set_adapter_attachment(attachment);
     }
@@ -131,7 +133,9 @@ mod tests {
             });
             let row = FakeRow::with_agent(ID, "/project/.kangentic/worktrees/1", Some(agent));
             log.with_warnings(|| holds.remove_adapter_hooks(&*row));
-            let mut expected = vec![json!(format!("remove /project/.kangentic/worktrees/1 {ID}"))];
+            let mut expected = vec![json!(format!(
+                "remove /project/.kangentic/worktrees/1 {ID}"
+            ))];
             expected.extend(more);
             expected.push(json!(format!("settle {ID}")));
             assert_eq!(log.take(), expected);
@@ -151,9 +155,11 @@ mod tests {
     impl AgentParser for Attaches {
         fn attach_session(&self, context: SessionContext) -> Option<Box<dyn FnOnce()>> {
             let log = self.0.clone();
-            log.borrow_mut().push(format!("attach {}", context.session_id));
-            self.1
-                .then(|| Box::new(move || log.borrow_mut().push("dispose".to_owned())) as Box<dyn FnOnce()>)
+            log.borrow_mut()
+                .push(format!("attach {}", context.session_id));
+            self.1.then(|| {
+                Box::new(move || log.borrow_mut().push("dispose".to_owned())) as Box<dyn FnOnce()>
+            })
         }
     }
 
@@ -161,7 +167,8 @@ mod tests {
     fn ends_an_attachment_once() {
         for keeps in [true, false] {
             let log = Rc::<RefCell<Vec<String>>>::default();
-            let row = FakeRow::with_agent(ID, "/project", Some(Rc::new(Attaches(log.clone(), keeps))));
+            let row =
+                FakeRow::with_agent(ID, "/project", Some(Rc::new(Attaches(log.clone(), keeps))));
             let context = SessionContext {
                 session_id: ID.to_owned(),
                 apply_usage: Rc::new(|_| {}),

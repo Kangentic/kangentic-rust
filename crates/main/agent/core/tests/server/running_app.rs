@@ -144,7 +144,9 @@ impl ShellPanes for Running {
     fn find_live_shell_pane(&self, project_id: &str, owner: &ShellPaneOwner) -> Option<String> {
         let owner = match owner {
             ShellPaneOwner::Task { task_id } => json!({ "kind": "task", "taskId": task_id }),
-            ShellPaneOwner::CommandTerminal { slot } => json!({ "kind": "command-terminal", "slot": slot }),
+            ShellPaneOwner::CommandTerminal { slot } => {
+                json!({ "kind": "command-terminal", "slot": slot })
+            }
         };
         self.log.push(json!({ "find": project_id, "owner": owner }));
         None
@@ -175,7 +177,11 @@ impl MessagePaste for Running {
 }
 
 impl HeldMessages for Running {
-    fn hold(&self, _: HoldTaskMessage, _: &dyn Fn() -> Option<String>) -> Result<HoldOutcome, ToolError> {
+    fn hold(
+        &self,
+        _: HoldTaskMessage,
+        _: &dyn Fn() -> Option<String>,
+    ) -> Result<HoldOutcome, ToolError> {
         panic!("no test holds a message")
     }
 }
@@ -202,7 +208,11 @@ impl DesignAgent for Running {
     fn arriving(&self, _: &str, _: &str) -> bool {
         false
     }
-    fn deliver(&self, _: DesignSend, _: PasteDesign) -> BoxFuture<'static, Result<SendOutcome, ToolError>> {
+    fn deliver(
+        &self,
+        _: DesignSend,
+        _: PasteDesign,
+    ) -> BoxFuture<'static, Result<SendOutcome, ToolError>> {
         panic!("no test reaches a Design agent")
     }
 }
@@ -305,7 +315,10 @@ impl Served {
             body.len()
         );
         let mut connection = TcpStream::connect(host).await.unwrap();
-        connection.write_all((head + body).as_bytes()).await.unwrap();
+        connection
+            .write_all((head + body).as_bytes())
+            .await
+            .unwrap();
         let mut answer = String::new();
         connection.read_to_string(&mut answer).await.unwrap();
         let (head, body) = answer.split_once("\r\n\r\n").unwrap();

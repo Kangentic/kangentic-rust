@@ -1,9 +1,13 @@
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, place_from_stored, target_of_place};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTarget, place_from_stored, target_of_place,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_opencode::opencode::*;
 use kangentic_agent_opencode::spawn::SpawnOptions;
-use kangentic_shared_types::{Number, OrUnknown, PermissionMode, ResolvedExecutionTarget, StoredCliTarget};
+use kangentic_shared_types::{
+    Number, OrUnknown, PermissionMode, ResolvedExecutionTarget, StoredCliTarget,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -33,7 +37,9 @@ fn makes_session_ids() {
     let ids = OpenCodeSessionIds::default();
     for case in load("opencode-session-ids") {
         let times: Vec<u64> = case.argument(0);
-        let starts = times.iter().map(|time| ids.mint(*time).unwrap()[..16].to_owned());
+        let starts = times
+            .iter()
+            .map(|time| ids.mint(*time).unwrap()[..16].to_owned());
         case.assert_returns(&starts.collect::<Vec<_>>());
     }
 }
@@ -71,11 +77,15 @@ fn says_why_it_did_not_start() {
 /// `opencode-startup-failure.test.ts`, with the help a real OpenCode 1 printed.
 #[test]
 fn knows_the_help_of_a_real_open_code_1() {
-    let help = include_str!("../../../../../../../tests/fixtures/opencode-1.18.31-standalone-rejected.txt");
+    let help = include_str!(
+        "../../../../../../../tests/fixtures/opencode-1.18.31-standalone-rejected.txt"
+    );
     let help = help.replace("\r\n", "\n");
     let ring = |command: &str, printed: &str| {
         let printed = printed.replace('\n', "\r\n");
-        format!("PS C:\\Users\\dev\\project> {command}\r\n{printed}\r\nPS C:\\Users\\dev\\project> ")
+        format!(
+            "PS C:\\Users\\dev\\project> {command}\r\n{printed}\r\nPS C:\\Users\\dev\\project> "
+        )
     };
     let narrow: Vec<String> = help
         .split('\n')
@@ -90,17 +100,27 @@ fn knows_the_help_of_a_real_open_code_1() {
         })
         .collect();
     let colored = format!("\x1b[90m{}\x1b[0m", narrow.join("\n"));
-    let described = |command, printed: &str| describe_open_code_startup_failure(&ring(command, printed));
+    let described =
+        |command, printed: &str| describe_open_code_startup_failure(&ring(command, printed));
     let standalone = "opencode --standalone --prompt \"fix the bug\"";
     assert_eq!(described(standalone, &help), Some(OPENCODE_1_STARTED_AS_2));
-    assert_eq!(described(standalone, &colored), Some(OPENCODE_1_STARTED_AS_2));
-    assert_eq!(described("opencode --agent build --no-such-option", &help), None);
+    assert_eq!(
+        described(standalone, &colored),
+        Some(OPENCODE_1_STARTED_AS_2)
+    );
+    assert_eq!(
+        described("opencode --agent build --no-such-option", &help),
+        None
+    );
 }
 
 #[test]
 fn cleans_a_terminal() {
     for case in load("opencode-cleanup") {
-        case.assert_returns(&clean_open_code_transcript(&case.argument::<String>(0), &Cleanup));
+        case.assert_returns(&clean_open_code_transcript(
+            &case.argument::<String>(0),
+            &Cleanup,
+        ));
     }
 }
 
@@ -204,9 +224,12 @@ pub fn builder(bench: &Bench) -> OpenCodeCommandBuilder {
 
 fn starts_as_the_original_on(platform: Platform, recording: &str) {
     let bench = Bench::new(platform, Environment::new());
-    bench.disk.put("/app/plugins/opencode/kangentic-activity.mjs", "");
+    bench
+        .disk
+        .put("/app/plugins/opencode/kangentic-activity.mjs", "");
     let builder = builder(&bench);
-    let script = packaged_plugin_script(&*bench.disk, platform, &bench.services.plugins, false).unwrap();
+    let script =
+        packaged_plugin_script(&*bench.disk, platform, &bench.services.plugins, false).unwrap();
     let plugin = activity_plugin_url(&script, None, platform).unwrap();
     for case in load(recording) {
         let launch: Launch = case.argument(0);
@@ -267,7 +290,10 @@ fn names_the_plugin_by_its_address() {
         Some("file:///mnt/c/Program%20Files/Kangentic/plugins/opencode/kangentic-activity.mjs")
     );
     assert_eq!(url(r"\\fileserver\apps\kangentic-activity.mjs"), None);
-    assert_eq!(url(r"\\wsl.localhost\Debian\opt\kangentic-activity.mjs"), None);
+    assert_eq!(
+        url(r"\\wsl.localhost\Debian\opt\kangentic-activity.mjs"),
+        None
+    );
     assert_eq!(
         url(r"\\wsl.localhost\Ubuntu\opt\kangentic-activity.mjs").as_deref(),
         Some("file:///opt/kangentic-activity.mjs")
@@ -287,7 +313,10 @@ fn reaches_the_apps_tools_from_a_distro() {
         mcp_server_enabled: Some(true),
         mcp_server_url: Some("http://127.0.0.1:47123/mcp/project-1/session-1"),
         mcp_server_token: Some("token-0123"),
-        ..SpawnOptions::new(r"\\wsl.localhost\Ubuntu\home\dev\opencode", r"C:\projects\my-app")
+        ..SpawnOptions::new(
+            r"\\wsl.localhost\Ubuntu\home\dev\opencode",
+            r"C:\projects\my-app",
+        )
     };
     let command = builder.command(&options, Some("1.14.25")).unwrap();
     assert_eq!(command, "/home/dev/.opencode/bin/opencode");
@@ -334,8 +363,16 @@ fn installs_the_plugin_for_a_host() {
         (None, None, false),
     ] {
         let options = on(target);
-        assert_eq!(names_activity_plugin(&options, version), names, "{version:?}");
-        assert_eq!(installs_activity_plugin(&options, version), !names, "{version:?}");
+        assert_eq!(
+            names_activity_plugin(&options, version),
+            names,
+            "{version:?}"
+        );
+        assert_eq!(
+            installs_activity_plugin(&options, version),
+            !names,
+            "{version:?}"
+        );
     }
     let without_events = SpawnOptions {
         events_output_path: None,

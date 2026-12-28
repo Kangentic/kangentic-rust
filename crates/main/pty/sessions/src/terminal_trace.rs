@@ -118,7 +118,10 @@ impl TerminalTrace {
 
     /// Tells every entry that is kept from now on. A listener has no way to fail here, where the original
     /// catches what one throws.
-    pub fn listen(&self, listener: impl Fn(&Rc<TerminalTraceEvent>) + 'static) -> TraceSubscription {
+    pub fn listen(
+        &self,
+        listener: impl Fn(&Rc<TerminalTraceEvent>) + 'static,
+    ) -> TraceSubscription {
         let number = self.inner.listeners_so_far.get();
         self.inner.listeners_so_far.set(number + 1);
         self.inner
@@ -155,7 +158,9 @@ mod tests {
         Number::new(ts)
     }
 
-    fn collecting(trace: &TerminalTrace) -> (Rc<RefCell<Vec<Rc<TerminalTraceEvent>>>>, TraceSubscription) {
+    fn collecting(
+        trace: &TerminalTrace,
+    ) -> (Rc<RefCell<Vec<Rc<TerminalTraceEvent>>>>, TraceSubscription) {
         let received: Rc<RefCell<Vec<_>>> = Rc::default();
         let kept = received.clone();
         let listening = trace.listen(move |entry| kept.borrow_mut().push(entry.clone()));
@@ -233,6 +238,9 @@ mod tests {
         assert_eq!(received.borrow().len(), 305);
         let kept = trace.read(None);
         assert_eq!(kept.len(), 300);
-        assert_eq!((names(&kept)[0], names(&kept)[299]), ("event-5", "event-304"));
+        assert_eq!(
+            (names(&kept)[0], names(&kept)[299]),
+            ("event-5", "event-304")
+        );
     }
 }

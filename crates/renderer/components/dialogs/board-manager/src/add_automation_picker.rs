@@ -1,6 +1,8 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_content::automations::manifest::{automation_manifest, automation_trigger_phrase};
+use kangentic_shared_content::automations::manifest::{
+    automation_manifest, automation_trigger_phrase,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationTrigger, AutomationType, Swimlane};
 use kangentic_ui_common::outside::use_outside;

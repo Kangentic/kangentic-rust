@@ -117,7 +117,10 @@ impl Disk {
             if bytes.len() > MAX_SHOWN_BYTES {
                 json!([path, bytes.len()])
             } else if path.ends_with("/artifact.json") && bytes.starts_with(b"{") {
-                json!([path, all_in_name_order(&serde_json::from_slice(bytes).unwrap())])
+                json!([
+                    path,
+                    all_in_name_order(&serde_json::from_slice(bytes).unwrap())
+                ])
             } else {
                 json!([path, STANDARD.encode(bytes)])
             }
@@ -151,7 +154,11 @@ impl Disk {
             .strip_suffix(".tmp")
             .and_then(|path| path.rsplit_once('.'))
             .map_or(path.as_str(), |(name, _)| name);
-        if entries.no_write.as_ref().is_some_and(|end| name.ends_with(end)) {
+        if entries
+            .no_write
+            .as_ref()
+            .is_some_and(|end| name.ends_with(end))
+        {
             return Err(io::ErrorKind::StorageFull.into());
         }
         entries.files.insert(path, bytes.to_vec());
@@ -217,7 +224,10 @@ impl Files for Disk {
         let (entries, path) = (self.entries(), key(path));
         Ok(FileStat {
             kind: entries.kind(&path)?,
-            size: entries.files.get(&path).map_or(0, |bytes| bytes.len() as u64),
+            size: entries
+                .files
+                .get(&path)
+                .map_or(0, |bytes| bytes.len() as u64),
             // The time the recorder gives every file.
             modified_ns: 1_767_225_600_000_000_000,
             inode: 0,
@@ -346,7 +356,10 @@ impl DiskFile for OpenFile {
     }
 
     fn read_at(&mut self, offset: u64, length: u64) -> io::Result<Vec<u8>> {
-        let (start, length) = (usize::try_from(offset).unwrap(), usize::try_from(length).unwrap());
+        let (start, length) = (
+            usize::try_from(offset).unwrap(),
+            usize::try_from(length).unwrap(),
+        );
         Ok(self.0.iter().skip(start).take(length).copied().collect())
     }
 }

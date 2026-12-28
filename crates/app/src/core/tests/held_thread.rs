@@ -101,7 +101,12 @@ impl JsonDisk for Files {
         self.0.asked("create_folder", path);
         LocalJsonDisk.create_folder(path)
     }
-    fn write(&self, path: &Path, content: &[u8], mode: Option<u32>) -> std::result::Result<(), DiskError> {
+    fn write(
+        &self,
+        path: &Path,
+        content: &[u8],
+        mode: Option<u32>,
+    ) -> std::result::Result<(), DiskError> {
         self.0.asked("write", path);
         LocalJsonDisk.write(path, content, mode)
     }
@@ -183,8 +188,14 @@ impl Watched {
         let until = tokio::time::Instant::now() + Duration::from_secs(4);
         while tokio::time::Instant::now() < until {
             let asked = json!({ "projectId": project_id });
-            self.desktop.send::<swimlanes::List>(asked.clone()).await.unwrap();
-            self.desktop.send::<config::Get>(asked.clone()).await.unwrap();
+            self.desktop
+                .send::<swimlanes::List>(asked.clone())
+                .await
+                .unwrap();
+            self.desktop
+                .send::<config::Get>(asked.clone())
+                .await
+                .unwrap();
             self.desktop
                 .send::<board_config::GetLastWarnings>(asked)
                 .await
@@ -212,7 +223,10 @@ impl Watched {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_folder_of_a_message_is_looked_at_before_its_turn() {
     let mut core = Watched::start();
-    let current = core.desktop.send::<project_messages::GetCurrent>(json!({})).await;
+    let current = core
+        .desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await;
     let project = current.unwrap().unwrap();
     let task = core.desktop.create("one", "To Do").await;
     let (id, path) = (project.id.as_str(), project.path.as_str());
@@ -220,15 +234,26 @@ async fn the_folder_of_a_message_is_looked_at_before_its_turn() {
     // The core learns by the first message of a name whether it works in a project.
     let mut asked = Vec::new();
     for _ in 0..2 {
-        let _ = core.desktop.desk.ask(|_| Ok(folder_check::seen::take())).await;
-        core.ask::<swimlanes::List>(json!({ "projectId": id })).await;
+        let _ = core
+            .desktop
+            .desk
+            .ask(|_| Ok(folder_check::seen::take()))
+            .await;
+        core.ask::<swimlanes::List>(json!({ "projectId": id }))
+            .await;
         core.ask::<task_messages::List>(json!({ "swimlaneId": null }))
             .await;
-        core.ask::<attachments::List>(json!({ "taskId": task.id })).await;
+        core.ask::<attachments::List>(json!({ "taskId": task.id }))
+            .await;
         core.ask::<board_config::GetPrompts>(json!({ "projectPath": path }))
             .await;
-        core.ask::<project_messages::Open>(json!({ "id": id })).await;
-        let seen = core.desktop.desk.ask(|_| Ok(folder_check::seen::take())).await;
+        core.ask::<project_messages::Open>(json!({ "id": id }))
+            .await;
+        let seen = core
+            .desktop
+            .desk
+            .ask(|_| Ok(folder_check::seen::take()))
+            .await;
         asked.push(seen.unwrap());
     }
     assert!(!asked[0].is_empty(), "the check is still made");
@@ -242,7 +267,8 @@ async fn the_settings_of_another_project_are_read_off_the_cores_thread() {
     let mut core = Watched::start_without(services::PROGRAM);
     let other = core.desktop.other_project().await;
     core.slow_from_now().await;
-    core.ask::<config::Get>(json!({ "projectId": other.id })).await;
+    core.ask::<config::Get>(json!({ "projectId": other.id }))
+        .await;
     core.disk.is_slow.store(false, Ordering::Relaxed);
     assert!(core.held.is_empty(), "\n{}\n", core.held.join("\n"));
 }
@@ -251,7 +277,10 @@ async fn the_settings_of_another_project_are_read_off_the_cores_thread() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_answer_waits_for_the_disk_on_the_cores_thread() {
     let mut core = Watched::start();
-    let current = core.desktop.send::<project_messages::GetCurrent>(json!({})).await;
+    let current = core
+        .desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await;
     let project = current.unwrap().unwrap();
     let task = core.desktop.create("one", "To Do").await;
     let columns = core.desktop.columns().await;
@@ -292,15 +321,18 @@ async fn no_answer_waits_for_the_disk_on_the_cores_thread() {
     core.ask::<board_config::SetStopScript>(json!({ "projectId": id, "script": "echo" }))
         .await;
     core.ask::<board_config::Export>(json!({})).await;
-    core.ask::<board_config::Apply>(json!({ "projectId": id })).await;
+    core.ask::<board_config::Apply>(json!({ "projectId": id }))
+        .await;
 
     core.ask::<project_messages::List>(json!({})).await;
     core.ask::<project_messages::GetCurrent>(json!({})).await;
     core.ask::<project_messages::PausedTasks>(json!({})).await;
     core.ask::<project_messages::Rename>(json!({ "id": id, "name": "Renamed" }))
         .await;
-    core.ask::<swimlanes::List>(json!({ "projectId": id })).await;
-    core.ask::<automations::List>(json!({ "projectId": id })).await;
+    core.ask::<swimlanes::List>(json!({ "projectId": id }))
+        .await;
+    core.ask::<automations::List>(json!({ "projectId": id }))
+        .await;
     core.ask::<task_messages::List>(json!({ "swimlaneId": null }))
         .await;
     core.ask::<task_messages::ListArchived>(json!({})).await;
@@ -310,10 +342,12 @@ async fn no_answer_waits_for_the_disk_on_the_cores_thread() {
     let input = json!({ "id": task.id, "title": "renamed" });
     core.ask::<task_messages::Update>(json!({ "input": input, "projectId": id }))
         .await;
-    let input = json!({ "taskId": task.id, "targetSwimlaneId": columns[0].id, "targetPosition": 1 });
+    let input =
+        json!({ "taskId": task.id, "targetSwimlaneId": columns[0].id, "targetPosition": 1 });
     core.ask::<task_messages::Move>(json!({ "input": input, "projectId": id }))
         .await;
-    core.ask::<attachments::List>(json!({ "taskId": task.id })).await;
+    core.ask::<attachments::List>(json!({ "taskId": task.id }))
+        .await;
     // What a change of the board starts by itself, such as the write to the board's file. One message after the other is
     // asked beside it, so that a lock that is held for as long as the disk takes shows too.
     core.beside(id, "what runs by itself").await;
@@ -326,7 +360,8 @@ async fn no_answer_waits_for_the_disk_on_the_cores_thread() {
     );
     core.beside(id, "a save of a board's file").await;
     saving.await.unwrap().unwrap();
-    core.ask::<project_messages::Open>(json!({ "id": id })).await;
+    core.ask::<project_messages::Open>(json!({ "id": id }))
+        .await;
     core.beside(id, "what an opened project starts").await;
 
     core.disk.is_slow.store(false, Ordering::Relaxed);

@@ -65,7 +65,9 @@ fn measures_fixed_width(fonts: &impl LocalFonts, font_family: &str) -> Result<bo
 
 /// The installed fixed-width families, each once and sorted. It is every family when none is fixed width, or
 /// when the page has no proportional font to tell them apart with.
-pub async fn list_monospace_font_families(fonts: &impl LocalFonts) -> Result<Vec<String>, FontError> {
+pub async fn list_monospace_font_families(
+    fonts: &impl LocalFonts,
+) -> Result<Vec<String>, FontError> {
     let families: IndexSet<String> = fonts.families().await?.into_iter().collect();
     let mut families: Vec<String> = families
         .into_iter()
@@ -95,7 +97,11 @@ pub async fn list_monospace_font_families(fonts: &impl LocalFonts) -> Result<Vec
             monospace.push(family.clone());
         }
     }
-    Ok(if monospace.is_empty() { families } else { monospace })
+    Ok(if monospace.is_empty() {
+        families
+    } else {
+        monospace
+    })
 }
 
 type Asked = Shared<LocalBoxFuture<'static, Vec<String>>>;
@@ -123,7 +129,9 @@ impl<Fonts: LocalFonts + 'static> LocalFontList<Fonts> {
             .get_or_insert_with(|| {
                 let (fonts, kept) = (Rc::clone(&self.fonts), Rc::clone(&self.kept));
                 async move {
-                    let families = list_monospace_font_families(&*fonts).await.unwrap_or_default();
+                    let families = list_monospace_font_families(&*fonts)
+                        .await
+                        .unwrap_or_default();
                     if families.is_empty() {
                         let forgotten = kept.borrow_mut().take();
                         drop(forgotten);
@@ -170,7 +178,9 @@ mod tests {
         }
 
         fn text_width(&self, text: &str, font_family: &str) -> Result<f64, FontError> {
-            self.measured.borrow_mut().push(format!("{text} {font_family}"));
+            self.measured
+                .borrow_mut()
+                .push(format!("{text} {font_family}"));
             let face = self
                 .widths
                 .get(font_family)

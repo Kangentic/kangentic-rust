@@ -24,14 +24,14 @@ use kangentic_mobile_bridge_relay::uploads::names::{
     parse_upload_folder_name, stored_upload_name, upload_folder_name,
 };
 use kangentic_mobile_bridge_relay::uploads::paste::{
-    PasteError, PastePlace, PasteRefusal, PasteSessions, PastedUploads, Pasting, SessionPathContext,
-    paste_uploads_into_session, upload_packets_for_session,
+    PasteError, PastePlace, PasteRefusal, PasteSessions, PastedUploads, Pasting,
+    SessionPathContext, paste_uploads_into_session, upload_packets_for_session,
 };
 use kangentic_mobile_bridge_relay::uploads::resolve::resolve_finished_uploads;
 use kangentic_mobile_bridge_relay::uploads::store::{
     AgentPathOutcome, BeginOutcome, HOST_COPY_WAIT, HostCopying, NewUpload, PASTED_MARKER,
-    PASTED_UPLOAD_RETENTION_MS, PieceOutcome, ProjectHosts, StagedUpload, UNUSED_UPLOAD_RETENTION_MS,
-    UploadError, UploadFacts, UploadStore, UploadStoreParts,
+    PASTED_UPLOAD_RETENTION_MS, PieceOutcome, ProjectHosts, StagedUpload,
+    UNUSED_UPLOAD_RETENTION_MS, UploadError, UploadFacts, UploadStore, UploadStoreParts,
 };
 use kangentic_mobile_bridge_relay::uploads::sweep::{
     DeletingTree, SweepOutside, TreeDeletion, VerifiedOwnership, sweep_expired_uploads,
@@ -91,7 +91,10 @@ impl Disk {
 
     fn has(&self, folder: &Path) -> bool {
         let (held, folder) = (self.held.lock().unwrap(), key(folder));
-        held.0.keys().chain(&held.1).any(|entry| is_in(entry, &folder))
+        held.0
+            .keys()
+            .chain(&held.1)
+            .any(|entry| is_in(entry, &folder))
     }
 
     fn put(&self, path: &Path, text: &str) {
@@ -225,7 +228,12 @@ impl ProjectHosts for Hosts {
     fn copy_to_host(&self, project_path: &Path, local_path: &Path) -> HostCopying {
         let mut asked = self.asked.lock().unwrap();
         asked.push((project_path.to_owned(), local_path.to_owned()));
-        let copy = self.copies.lock().unwrap().pop_front().unwrap_or(Copy::Done);
+        let copy = self
+            .copies
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or(Copy::Done);
         Box::pin(async {
             match copy {
                 Copy::Done => Ok(None),
@@ -274,7 +282,11 @@ impl World {
     }
 
     async fn begin(&self, size_bytes: u64) -> Arc<StagedUpload> {
-        match self.store.begin(new_upload("phone-1", "a.bin", size_bytes)).await {
+        match self
+            .store
+            .begin(new_upload("phone-1", "a.bin", size_bytes))
+            .await
+        {
             Ok(BeginOutcome::Begun(upload)) => upload,
             other => panic!("{other:?}"),
         }
@@ -283,7 +295,10 @@ impl World {
     async fn finished(&self) -> Arc<StagedUpload> {
         let upload = self.begin(1).await;
         let written = self.store.append_piece(&upload, 0, vec![1]).await;
-        assert_eq!(written.unwrap(), PieceOutcome::Appended { received_bytes: 1 });
+        assert_eq!(
+            written.unwrap(),
+            PieceOutcome::Appended { received_bytes: 1 }
+        );
         assert!(self.store.finish(&upload));
         upload
     }
@@ -353,13 +368,16 @@ fn names() {
         case.assert_returns(&stored_upload_name(&case.argument::<String>(0)));
     }
     for case in cases("upload-folder-name") {
-        case.assert_returns(&upload_folder_name(case.argument(0), &case.argument::<String>(1)));
+        case.assert_returns(&upload_folder_name(
+            case.argument(0),
+            &case.argument::<String>(1),
+        ));
     }
     for case in cases("parse-upload-folder-name") {
         let folder = parse_upload_folder_name(&case.argument::<String>(0));
-        case.assert_returns(
-            &folder.map(|folder| json!({ "begunAtMs": folder.begun_at_ms, "uploadId": folder.upload_id })),
-        );
+        case.assert_returns(&folder.map(
+            |folder| json!({ "begunAtMs": folder.begun_at_ms, "uploadId": folder.upload_id }),
+        ));
     }
 }
 
@@ -412,8 +430,12 @@ fn shown_piece(outcome: Result<PieceOutcome, UploadError>) -> Value {
 
 fn shown_path(outcome: AgentPathOutcome) -> Value {
     match outcome {
-        AgentPathOutcome::Path(path) => json!({ "kind": "path", "agentPath": path.replace('\\', "/") }),
-        AgentPathOutcome::NotOnHost { reason } => json!({ "kind": "not-on-host", "reason": reason }),
+        AgentPathOutcome::Path(path) => {
+            json!({ "kind": "path", "agentPath": path.replace('\\', "/") })
+        }
+        AgentPathOutcome::NotOnHost { reason } => {
+            json!({ "kind": "not-on-host", "reason": reason })
+        }
     }
 }
 
@@ -466,7 +488,8 @@ async fn run_step(world: &World, uploads: &mut Vec<Arc<StagedUpload>>, step: &St
         }
         "begin-together" => {
             let size_bytes = u64::try_from(step.number(2)).unwrap();
-            let begins = (0..step.number(1)).map(|_| store.begin(new_upload("phone-1", "a.bin", size_bytes)));
+            let begins = (0..step.number(1))
+                .map(|_| store.begin(new_upload("phone-1", "a.bin", size_bytes)));
             let outcomes = join_all(begins).await.into_iter();
             outcomes
                 .map(|outcome| match outcome.unwrap() {
@@ -477,13 +500,22 @@ async fn run_step(world: &World, uploads: &mut Vec<Arc<StagedUpload>>, step: &St
         }
         "piece" => {
             let offset = u64::try_from(step.number(2)).unwrap();
-            shown_piece(store.append_piece(&upload(), offset, bytes(step.text(3))).await)
+            shown_piece(
+                store
+                    .append_piece(&upload(), offset, bytes(step.text(3)))
+                    .await,
+            )
         }
         "pieces-together" => {
             let pieces: Vec<(u64, String)> = serde_json::from_value(step.value(2).clone()).unwrap();
             let pieces = pieces.iter();
-            let writing = pieces.map(|(offset, text)| store.append_piece(&upload(), *offset, bytes(text)));
-            join_all(writing).await.into_iter().map(shown_piece).collect()
+            let writing =
+                pieces.map(|(offset, text)| store.append_piece(&upload(), *offset, bytes(text)));
+            join_all(writing)
+                .await
+                .into_iter()
+                .map(shown_piece)
+                .collect()
         }
         "piece-and-discard" => {
             let piece = store.append_piece(&upload(), 0, bytes("ab"));
@@ -493,7 +525,11 @@ async fn run_step(world: &World, uploads: &mut Vec<Arc<StagedUpload>>, step: &St
         "finish" => store.finish(&upload()).into(),
         "show" => shown(&upload()),
         "resolve" => {
-            let found = store.resolve(&upload().facts.upload_id, step.text(2), step.value(3).as_str());
+            let found = store.resolve(
+                &upload().facts.upload_id,
+                step.text(2),
+                step.value(3).as_str(),
+            );
             found.is_some().into()
         }
         "resolve-finished" => resolve_finished(store, uploads, step),
@@ -526,7 +562,10 @@ async fn run_step(world: &World, uploads: &mut Vec<Arc<StagedUpload>>, step: &St
             Value::Null
         }
         "lose-folder" => {
-            world.disk.remove_folder(&upload().facts.folder_path).unwrap();
+            world
+                .disk
+                .remove_folder(&upload().facts.folder_path)
+                .unwrap();
             Value::Null
         }
         "wait" => {
@@ -573,7 +612,10 @@ async fn a_piece_goes_over_what_a_failed_write_left() {
     assert_eq!(first.unwrap(), PieceOutcome::Appended { received_bytes: 2 });
     world.disk.put(&upload.facts.local_path, "abzz");
     let second = world.store.append_piece(&upload, 2, b"cd".to_vec()).await;
-    assert_eq!(second.unwrap(), PieceOutcome::Appended { received_bytes: 4 });
+    assert_eq!(
+        second.unwrap(),
+        PieceOutcome::Appended { received_bytes: 4 }
+    );
     assert_eq!(world.disk.read(&upload.facts.local_path).unwrap(), b"abcd");
 }
 
@@ -632,7 +674,12 @@ async fn a_host_gets_one_copy_at_finish() {
 async fn a_second_ask_waits_on_the_same_copy() {
     let world = World::on_host();
     let (done, copy) = oneshot::channel();
-    world.hosts.copies.lock().unwrap().push_back(Copy::Later(copy));
+    world
+        .hosts
+        .copies
+        .lock()
+        .unwrap()
+        .push_back(Copy::Later(copy));
     let upload = world.finished().await;
     for _ in 0..2 {
         let started = tokio::time::Instant::now();
@@ -650,7 +697,10 @@ async fn a_second_ask_waits_on_the_same_copy() {
 #[tokio::test(start_paused = true)]
 async fn a_copy_that_failed_starts_again_on_the_next_ask() {
     let world = World::on_host();
-    let copies = [Copy::Fails("the host is not connected"), Copy::Breaks("no scp")];
+    let copies = [
+        Copy::Fails("the host is not connected"),
+        Copy::Breaks("no scp"),
+    ];
     world.hosts.copies.lock().unwrap().extend(copies);
     let upload = world.finished().await;
     for reason in ["the host is not connected", "no scp"] {
@@ -670,10 +720,22 @@ async fn a_copy_that_failed_starts_again_on_the_next_ask() {
 async fn a_folder_stays_until_the_copy_that_reads_it_is_done() {
     let world = World::on_host();
     let (done, copy) = oneshot::channel();
-    world.hosts.copies.lock().unwrap().push_back(Copy::Later(copy));
+    world
+        .hosts
+        .copies
+        .lock()
+        .unwrap()
+        .push_back(Copy::Later(copy));
     let upload = world.finished().await;
-    assert!(world.store.discard(&upload.facts.upload_id, "phone-1").await);
-    let found = world.store.resolve(&upload.facts.upload_id, "phone-1", None);
+    assert!(
+        world
+            .store
+            .discard(&upload.facts.upload_id, "phone-1")
+            .await
+    );
+    let found = world
+        .store
+        .resolve(&upload.facts.upload_id, "phone-1", None);
     assert!(found.is_none());
     rest().await;
     assert!(world.disk.has(&upload.facts.folder_path));
@@ -779,7 +841,11 @@ async fn a_pasted_upload_goes_a_week_after_its_paste() {
     let kept = marker(PASTED_UPLOAD_RETENTION_MS - 1);
     let kept = sweep.folder(START - 5 * UNUSED_UPLOAD_RETENTION_MS, ID_A, Some(&kept));
     let long_ago = format!("\n{} ", marker(PASTED_UPLOAD_RETENTION_MS));
-    let long_ago = sweep.folder(START - 30 * UNUSED_UPLOAD_RETENTION_MS, ID_B, Some(&long_ago));
+    let long_ago = sweep.folder(
+        START - 30 * UNUSED_UPLOAD_RETENTION_MS,
+        ID_B,
+        Some(&long_ago),
+    );
     assert_eq!(sweep.run(|_| false).await, 1);
     assert!(sweep.has(&kept));
     assert!(!sweep.has(&long_ago));
@@ -788,7 +854,11 @@ async fn a_pasted_upload_goes_a_week_after_its_paste() {
 #[tokio::test]
 async fn a_marker_that_is_no_time_leaves_the_begin_time() {
     let sweep = Sweep::new();
-    let old = sweep.folder(START - 2 * UNUSED_UPLOAD_RETENTION_MS, ID_A, Some("not a date"));
+    let old = sweep.folder(
+        START - 2 * UNUSED_UPLOAD_RETENTION_MS,
+        ID_A,
+        Some("not a date"),
+    );
     let young = sweep.folder(START - 60_000, ID_B, Some("not a date"));
     assert_eq!(sweep.run(|_| false).await, 1);
     assert!(!sweep.has(&old));
@@ -847,7 +917,13 @@ async fn a_project_no_phone_sent_a_file_to_has_nothing_to_sweep() {
 async fn the_store_and_the_sweep_read_the_same_folder_names() {
     let world = World::new(&BTreeMap::new());
     let upload = world.begin(1).await;
-    let name = upload.facts.folder_path.file_name().unwrap().to_str().unwrap();
+    let name = upload
+        .facts
+        .folder_path
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap();
     let folder = parse_upload_folder_name(name).unwrap();
     assert_eq!(folder.begun_at_ms, START);
     assert_eq!(folder.upload_id, upload.facts.upload_id);
@@ -883,7 +959,8 @@ impl PasteSessions for PasteWorld {
 
     fn bracketed_paste_mode(&self, _session_id: &str) -> Option<bool> {
         let off = self.paste_mode_off.load(Ordering::SeqCst);
-        off.then_some(false).or_else(|| self.facts["bracketed"].as_bool())
+        off.then_some(false)
+            .or_else(|| self.facts["bracketed"].as_bool())
     }
 
     fn path_context(&self, _session_id: &str) -> Option<SessionPathContext> {
@@ -895,7 +972,10 @@ impl PasteSessions for PasteWorld {
     }
 
     fn pasted_images(&self, _session_id: &str) -> Option<PastedImageCapability> {
-        let images = self.facts.get("images").filter(|images| !images.is_null())?;
+        let images = self
+            .facts
+            .get("images")
+            .filter(|images| !images.is_null())?;
         Some(serde_json::from_value(images.clone()).unwrap())
     }
 
@@ -987,7 +1067,8 @@ async fn the_text_to_paste() {
         for case in cases(fixture) {
             let world = PasteWorld::new(case.argument(0), "terminal");
             let uploads = pasted_uploads(&case.argument::<Vec<Value>>(1));
-            let packets = upload_packets_for_session(&world, &world, "session-1", &uploads, platform);
+            let packets =
+                upload_packets_for_session(&world, &world, "session-1", &uploads, platform);
             case.assert_returns(&match packets.await {
                 Ok(packets) => json!({ "kind": "packets", "packets": packets, "bracketed": true }),
                 Err(refusal) => shown_refusal(refusal),
@@ -1008,11 +1089,14 @@ async fn a_paste() {
             Box::pin(async { Ok(()) })
         };
         let paste_text = (how == "with-a-message").then(|| Box::new(with_a_message) as _);
-        let pasted = paste_uploads_into_session(&world, &world, "session-1", &uploads, paste_text).await;
+        let pasted =
+            paste_uploads_into_session(&world, &world, "session-1", &uploads, paste_text).await;
         let log = world.log.lock().unwrap().clone();
         case.assert_returns(&match pasted {
             Ok(()) => json!({ "outcome": { "kind": "pasted" }, "log": log }),
-            Err(PasteError::Refused(refusal)) => json!({ "outcome": shown_refusal(refusal), "log": log }),
+            Err(PasteError::Refused(refusal)) => {
+                json!({ "outcome": shown_refusal(refusal), "log": log })
+            }
             Err(PasteError::Terminal(error)) => json!({ "threw": error.to_string(), "log": log }),
         });
     }

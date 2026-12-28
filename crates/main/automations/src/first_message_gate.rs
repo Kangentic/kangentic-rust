@@ -14,8 +14,8 @@ use kangentic_shared_content::automations::first_message::{
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
-    AutomationConfig, AutomationTrigger, AutomationType, ColumnAutomation, Number, OrUnknown, Swimlane,
-    TextMatchSource,
+    AutomationConfig, AutomationTrigger, AutomationType, ColumnAutomation, Number, OrUnknown,
+    Swimlane, TextMatchSource,
 };
 
 use crate::abort::AbortSignal;
@@ -69,7 +69,9 @@ impl FirstMessageGate {
 
 impl fmt::Debug for FirstMessageGate {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("FirstMessageGate").finish_non_exhaustive()
+        formatter
+            .debug_struct("FirstMessageGate")
+            .finish_non_exhaustive()
     }
 }
 
@@ -106,11 +108,13 @@ pub fn create_first_message_gate(input: FirstMessageGateInput<'_>) -> FirstMessa
     let template = first_message_template_for(&fields, DEFAULT_SPAWN_PROMPT_TEMPLATE)
         .filter(|_| !input.skip)
         .map(str::to_owned);
-    let guard = template.as_ref().and_then(|_| first_message_guard_for(&fields));
-    let task = input.task;
-    let lines_match = guard
+    let guard = template
         .as_ref()
-        .is_none_or(|guard| matches_task_filter(guard.filter.as_ref(), task.priority, &task.labels));
+        .and_then(|_| first_message_guard_for(&fields));
+    let task = input.task;
+    let lines_match = guard.as_ref().is_none_or(|guard| {
+        matches_task_filter(guard.filter.as_ref(), task.priority, &task.labels)
+    });
     let row = guard
         .and_then(|guard| guard.condition)
         .filter(|_| lines_match)
@@ -129,7 +133,9 @@ pub fn create_first_message_gate(input: FirstMessageGateInput<'_>) -> FirstMessa
     let decide = async move {
         let stands_aside = |why: &str| {
             let task = js::first_units(&task.id, 8);
-            tracing::info!("[spawnAgent] Task {task}: the column's first message stands aside ({why}).");
+            tracing::info!(
+                "[spawnAgent] Task {task}: the column's first message stands aside ({why})."
+            );
             Ok(None)
         };
         if template.is_none() {
@@ -152,7 +158,9 @@ pub fn create_first_message_gate(input: FirstMessageGateInput<'_>) -> FirstMessa
             let id = row.id.clone();
             let checked = check_alone(vec![row], limits).await;
             let checked = checked.map_err(|error| GateFailure(error.into()))?;
-            checked.ok().and_then(|mut answers| answers.shift_remove(&id))
+            checked
+                .ok()
+                .and_then(|mut answers| answers.shift_remove(&id))
         };
         match answer {
             None => stands_aside("its Evaluation was not answered"),

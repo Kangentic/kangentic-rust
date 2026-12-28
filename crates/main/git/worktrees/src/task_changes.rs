@@ -15,15 +15,17 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_analytics::analytics::handled_report::ReportLevel;
 use kangentic_git_core::GitError;
-use kangentic_git_core::base_ref::{BaseRef, BranchForm, choose_branch_form, classify_base_ref_with};
+use kangentic_git_core::base_ref::{
+    BaseRef, BranchForm, choose_branch_form, classify_base_ref_with,
+};
 use kangentic_git_core::commit_graph::parse_commit_graph_log;
 use kangentic_git_core::diff_service::{DiffService, EMPTY_TREE_HASH};
 use kangentic_git_core::git_client::GitClient;
 use kangentic_i18n::compare_text;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    GitCommitGraphCommit, GitDiffFileEntry, GitDiffFilesInput, GitDiffRange, GitTaskChangesEmptyReason,
-    GitTaskChangesFile, GitTaskChangesResultTotals,
+    GitCommitGraphCommit, GitDiffFileEntry, GitDiffFilesInput, GitDiffRange,
+    GitTaskChangesEmptyReason, GitTaskChangesFile, GitTaskChangesResultTotals,
 };
 
 use crate::worktree_porcelain::lines;
@@ -36,7 +38,8 @@ const UNION_CONCURRENCY: usize = 4;
 
 const COMMIT_FORMAT: &str = "--format=%H%x1f%h%x1f%P%x1f%an%x1f%aI%x1f%s";
 
-static FULL_SHA: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^(?:[0-9a-f]{40}|[0-9a-f]{64})$", "i"));
+static FULL_SHA: LazyLock<JsRegex> =
+    LazyLock::new(|| JsRegex::new("^(?:[0-9a-f]{40}|[0-9a-f]{64})$", "i"));
 static CREATED_FROM: LazyLock<JsRegex> =
     LazyLock::new(|| JsRegex::new("^([0-9a-f]{40,64}) branch: Created from ", ""));
 
@@ -137,7 +140,9 @@ async fn is_on_base(git: &GitClient, sha: &str, base_refs: &BaseRefs) -> bool {
 
 /// `resolveBaseRefs(git, baseBranch)`
 async fn resolve_base_refs(git: &GitClient, base_branch: &str) -> BaseRefs {
-    let peel = |reference: String| async move { Ok::<_, Infallible>(resolve_commit(git, &reference).await) };
+    let peel = |reference: String| async move {
+        Ok::<_, Infallible>(resolve_commit(git, &reference).await)
+    };
     let Ok(base) = classify_base_ref_with(peel, base_branch).await;
     let (local_sha, remote_sha) = match base {
         BaseRef::Tag { reference, .. } => return BaseRefs::only(reference),
@@ -149,7 +154,9 @@ async fn resolve_base_refs(git: &GitClient, base_branch: &str) -> BaseRefs {
         } => (local_sha, remote_sha),
     };
     let name = js::trim(base_branch);
-    let remote = remote_sha.as_ref().map(|_| format!("refs/remotes/origin/{name}"));
+    let remote = remote_sha
+        .as_ref()
+        .map(|_| format!("refs/remotes/origin/{name}"));
     let local = local_sha.as_ref().map(|_| format!("refs/heads/{name}"));
     let all = [&remote, &local].into_iter().flatten().cloned().collect();
     let asked = |ancestor: String, descendant: String| async move {
@@ -235,8 +242,10 @@ async fn landed_run(
     // When git refuses, the caller lists each commit by itself.
     let commits = first_parent_log(git, &newest, before).await.ok()?;
     let wanted: HashSet<&str> = shas.into_iter().collect();
-    let is_run =
-        commits.len() == wanted.len() && commits.iter().all(|commit| wanted.contains(commit.hash.as_str()));
+    let is_run = commits.len() == wanted.len()
+        && commits
+            .iter()
+            .all(|commit| wanted.contains(commit.hash.as_str()));
     is_run.then(|| Run {
         range: GitDiffRange {
             base: before.unwrap_or(EMPTY_TREE_HASH).to_owned(),
@@ -253,7 +262,9 @@ async fn reflog_creation_point(git: &GitClient, branch_name: &str) -> Option<Str
     let args = ["reflog", "show", "--format=%H %gs", &reference];
     let output = git.raw(&args).await.ok()?;
     let oldest = lines(js::trim(&output)).last()?;
-    CREATED_FROM.captures(oldest).map(|found| found[1].to_owned())
+    CREATED_FROM
+        .captures(oldest)
+        .map(|found| found[1].to_owned())
 }
 
 fn by_churn(left: &GitTaskChangesFile, right: &GitTaskChangesFile) -> Ordering {
@@ -305,12 +316,18 @@ impl Worktrees {
         if let Some(linked) = linked.as_ref().filter(|linked| !linked.is_empty()) {
             // Only this cuts the list. A commit this clone lacks is not an older one that was left out.
             let is_cut = linked.len() > TASK_CHANGES_MAX_COMMITS;
-            let shas: Vec<&str> = linked.iter().copied().take(TASK_CHANGES_MAX_COMMITS).collect();
+            let shas: Vec<&str> = linked
+                .iter()
+                .copied()
+                .take(TASK_CHANGES_MAX_COMMITS)
+                .collect();
             let (present, oldest_common) = self.commits_in_clone(&git, &shas).await;
             if !present.is_empty() {
                 let run = landed_run(&git, &present, oldest_common.as_deref(), &base_refs).await;
                 let Some(mut run) = run else {
-                    return Ok(self.with_union_files(&diff_service, input, present, is_cut).await);
+                    return Ok(self
+                        .with_union_files(&diff_service, input, present, is_cut)
+                        .await);
                 };
                 run.truncated |= is_cut;
                 return with_range_files(&diff_service, input, run).await;
@@ -423,12 +440,17 @@ impl Worktrees {
     ) -> TaskChangesResolution {
         let newest = commits.iter().take(UNION_MAX_COMMITS).enumerate();
         let diffed = newest.map(|(index, commit)| async move {
-            let parent = commit.parents.first().map_or(EMPTY_TREE_HASH, String::as_str);
+            let parent = commit
+                .parents
+                .first()
+                .map_or(EMPTY_TREE_HASH, String::as_str);
             let range = GitDiffRange {
                 base: parent.to_owned(),
                 head: commit.hash.clone(),
             };
-            let diff = diff_service.get_diff_files(&files_of_range(input, range)).await;
+            let diff = diff_service
+                .get_diff_files(&files_of_range(input, range))
+                .await;
             let files = diff.map_or_else(
                 |error| {
                     self.report_changes(error, "changes_commit_files");
@@ -500,7 +522,9 @@ async fn with_range_files(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, Said, ScriptedRemote, fake_worktrees_at_host, real_worktrees};
+    use crate::test_support::{
+        Repository, Said, ScriptedRemote, fake_worktrees_at_host, real_worktrees,
+    };
     use kangentic_shared_types::GitDiffStatus;
 
     struct Fixture {
@@ -538,7 +562,10 @@ mod tests {
             }
         }
 
-        async fn resolve(&self, change: impl FnOnce(&mut TaskChangesResolveInput)) -> TaskChangesResolution {
+        async fn resolve(
+            &self,
+            change: impl FnOnce(&mut TaskChangesResolveInput),
+        ) -> TaskChangesResolution {
             let mut input = self.input();
             change(&mut input);
             real_worktrees().resolve_task_changes(&input).await.unwrap()
@@ -546,7 +573,8 @@ mod tests {
 
         async fn linked(&self, shas: &[&str]) -> TaskChangesResolution {
             let shas = shas.iter().map(|sha| (*sha).to_owned()).collect();
-            self.resolve(|input| input.linked_commit_shas = Some(shas)).await
+            self.resolve(|input| input.linked_commit_shas = Some(shas))
+                .await
         }
 
         async fn branch(&self) -> TaskChangesResolution {
@@ -571,14 +599,20 @@ mod tests {
     }
 
     fn paths(changes: &TaskChangesResolution) -> Vec<&str> {
-        let mut paths: Vec<&str> = changes.files.iter().map(|file| file.path.as_str()).collect();
+        let mut paths: Vec<&str> = changes
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect();
         paths.sort_unstable();
         paths
     }
 
     fn missing(count: usize) -> Vec<String> {
         let start = "d".repeat(32);
-        (0..count).map(|number| format!("{start}{number:08x}")).collect()
+        (0..count)
+            .map(|number| format!("{start}{number:08x}"))
+            .collect()
     }
 
     fn file<'a>(changes: &'a TaskChangesResolution, path: &str) -> &'a GitTaskChangesFile {
@@ -593,10 +627,15 @@ mod tests {
         let second = fixture.commit("src/badge.tsx", "pill\n");
         let third = fixture.commit("docs/marks.md", "list\n");
         fixture.commit("src/later.ts", "y\n");
-        let changes = fixture.linked(&[&third, &first, &second, &"b".repeat(40)]).await;
+        let changes = fixture
+            .linked(&[&third, &first, &second, &"b".repeat(40)])
+            .await;
         assert_eq!(changes.range, range(&before, &third));
         assert_eq!(hashes(&changes), [&third, &second, &first]);
-        assert_eq!(paths(&changes), ["docs/marks.md", "src/app.ts", "src/badge.tsx"]);
+        assert_eq!(
+            paths(&changes),
+            ["docs/marks.md", "src/app.ts", "src/badge.tsx"]
+        );
         let totals = GitTaskChangesResultTotals {
             insertions: 3.into(),
             deletions: 0.into(),
@@ -680,7 +719,10 @@ mod tests {
                     .chain(padding.iter().map(String::as_str))
                     .collect();
                 let changes = fixture.linked(&shas).await;
-                assert_eq!((changes.range.is_some(), changes.truncated), (is_run, is_cut));
+                assert_eq!(
+                    (changes.range.is_some(), changes.truncated),
+                    (is_run, is_cut)
+                );
                 assert_eq!(hashes(&changes), commits);
             }
         }
@@ -695,7 +737,13 @@ mod tests {
         let tip = fixture.commit("src/feature.ts", "f\n");
         fixture.run(&["checkout", "-q", "main"]);
         fixture.run(&["tag", "-a", "v1.2.0", "-m", "release", &fixture.root]);
-        for base in ["main", " main ", "v1.2.0", &fixture.root, &fixture.root[..7]] {
+        for base in [
+            "main",
+            " main ",
+            "v1.2.0",
+            &fixture.root,
+            &fixture.root[..7],
+        ] {
             let changes = fixture.resolve(|input| {
                 input.base_branch = base.to_owned();
                 input.branch_name = Some("task-branch".to_owned());
@@ -709,11 +757,16 @@ mod tests {
         }
         // The branch is gone, and its last commit is known.
         fixture.run(&["branch", "-D", "task-branch"]);
-        let by_head = fixture.resolve(|input| input.head_sha = Some(tip.clone())).await;
+        let by_head = fixture
+            .resolve(|input| input.head_sha = Some(tip.clone()))
+            .await;
         assert_eq!(by_head.range, range(&fixture.root, &tip));
         // Linked, and on no base.
         let linked = fixture.linked(&[&tip]).await;
-        assert_eq!((&linked.range, hashes(&linked)), (&None, vec![tip.as_str()]));
+        assert_eq!(
+            (&linked.range, hashes(&linked)),
+            (&None, vec![tip.as_str()])
+        );
         let no_base = fixture.resolve(|input| {
             input.base_branch = "trunk".to_owned();
             input.head_sha = Some(tip.clone());
@@ -789,7 +842,10 @@ mod tests {
         });
         let merged = merged.await;
         assert_eq!((merged.range, merged.files.len()), (None, 0));
-        assert_eq!(merged.empty_reason, Some(GitTaskChangesEmptyReason::IndexingOff));
+        assert_eq!(
+            merged.empty_reason,
+            Some(GitTaskChangesEmptyReason::IndexingOff)
+        );
         fixture.run(&["update-ref", "refs/remotes/origin/main", &second]);
         fixture.run(&["reset", "-q", "--hard", &fixture.root]);
         let on_origin = fixture.linked(&[&second, &first]).await;
@@ -801,15 +857,23 @@ mod tests {
         let fixture = Fixture::new();
         for (shas, reason) in [
             (None, GitTaskChangesEmptyReason::IndexingOff),
-            (Some(vec!["a".repeat(40)]), GitTaskChangesEmptyReason::NotInClone),
+            (
+                Some(vec!["a".repeat(40)]),
+                GitTaskChangesEmptyReason::NotInClone,
+            ),
             (Some(vec![]), GitTaskChangesEmptyReason::NoCommits),
             (
                 Some(vec!["--all".to_owned(), "abc1234".to_owned()]),
                 GitTaskChangesEmptyReason::NoCommits,
             ),
         ] {
-            let changes = fixture.resolve(|input| input.linked_commit_shas = shas).await;
-            assert_eq!((changes.empty_reason, changes.commits.len()), (Some(reason), 0));
+            let changes = fixture
+                .resolve(|input| input.linked_commit_shas = shas)
+                .await;
+            assert_eq!(
+                (changes.empty_reason, changes.commits.len()),
+                (Some(reason), 0)
+            );
         }
     }
 
@@ -860,7 +924,10 @@ mod tests {
             assert!(changes.files.is_empty());
             let reports = fake.reports.all();
             assert_eq!(reports.len(), 1, "{refused}: {reports:?}");
-            assert!(reports[0].contains(&format!("stage={stage}")), "{reports:?}");
+            assert!(
+                reports[0].contains(&format!("stage={stage}")),
+                "{reports:?}"
+            );
             assert!(!reports[0].contains("login"), "{reports:?}");
         }
     }
@@ -959,7 +1026,11 @@ mod tests {
                 branch_name: has_branch.then(|| "task-branch".to_owned()),
                 head_sha: None,
                 fork_point_sha: None,
-                linked_commit_shas: Some(if has_branch { vec![] } else { shas[..60].to_vec() }),
+                linked_commit_shas: Some(if has_branch {
+                    vec![]
+                } else {
+                    shas[..60].to_vec()
+                }),
             };
             let changes = fake.worktrees.resolve_task_changes(&input).await.unwrap();
             if has_branch {
@@ -1046,10 +1117,15 @@ mod tests {
             linked_commit_shas: Some(vec![sha.clone()]),
         };
         let changes = fake.worktrees.resolve_task_changes(&input).await.unwrap();
-        assert_eq!((&changes.range, hashes(&changes)), (&None, vec![sha.as_str()]));
+        assert_eq!(
+            (&changes.range, hashes(&changes)),
+            (&None, vec![sha.as_str()])
+        );
         let asked = host.asked();
         assert!(
-            asked.iter().any(|line| line.starts_with("log --first-parent")),
+            asked
+                .iter()
+                .any(|line| line.starts_with("log --first-parent")),
             "{asked:?}"
         );
         assert!(fake.reports.all().is_empty());

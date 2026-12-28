@@ -45,8 +45,14 @@ mod tests {
 
     #[test]
     fn are_the_originals_scripts() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "program-update-scripts") {
-            case.assert_returns(&[STOP_DAEMON_SCRIPT, LIST_CHILDREN_SCRIPT, WAIT_FOR_EXIT_SCRIPT]);
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "program-update-scripts")
+        {
+            case.assert_returns(&[
+                STOP_DAEMON_SCRIPT,
+                LIST_CHILDREN_SCRIPT,
+                WAIT_FOR_EXIT_SCRIPT,
+            ]);
         }
     }
 }

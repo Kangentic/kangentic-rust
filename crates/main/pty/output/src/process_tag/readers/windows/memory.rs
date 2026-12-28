@@ -97,7 +97,10 @@ impl<Api: WindowsApi> OpenProcess<Api> {
     }
 
     pub(super) fn parent_pid(&self) -> Option<u64> {
-        u64_at(&self.information(BASIC_INFORMATION, BASIC_INFORMATION_BYTES)?, 40)
+        u64_at(
+            &self.information(BASIC_INFORMATION, BASIC_INFORMATION_BYTES)?,
+            40,
+        )
     }
 
     fn pointer(&self, address: u64, layout: &Layout) -> Option<u64> {
@@ -108,7 +111,10 @@ impl<Api: WindowsApi> OpenProcess<Api> {
         let block = if layout.pointer_bytes == 4 {
             u64_at(&self.information(WOW64_INFORMATION, 8)?, 0)?
         } else {
-            u64_at(&self.information(BASIC_INFORMATION, BASIC_INFORMATION_BYTES)?, 8)?
+            u64_at(
+                &self.information(BASIC_INFORMATION, BASIC_INFORMATION_BYTES)?,
+                8,
+            )?
         };
         Some(Parameters {
             process: self,
@@ -152,14 +158,19 @@ impl<Api: WindowsApi> Parameters<'_, Api> {
             self.process
                 .pointer(self.address.wrapping_add(offset), self.layout)
         };
-        let (address, size) = (read(self.layout.environment), read(self.layout.environment_size));
+        let (address, size) = (
+            read(self.layout.environment),
+            read(self.layout.environment_size),
+        );
         let size = size?.min(MAX_ENVIRONMENT_BYTES);
         self.process.read(address?, usize::try_from(size).ok()?)
     }
 }
 
 /// The environment block and the working directory.
-pub(super) fn read_parameters(process: &OpenProcess<impl WindowsApi>) -> (Option<Vec<u8>>, Option<String>) {
+pub(super) fn read_parameters(
+    process: &OpenProcess<impl WindowsApi>,
+) -> (Option<Vec<u8>>, Option<String>) {
     let Some(parameters) = process.own_parameters() else {
         return (None, None);
     };
@@ -171,7 +182,9 @@ pub(super) fn read_parameters(process: &OpenProcess<impl WindowsApi>) -> (Option
 }
 
 /// The program's path and its command line.
-pub(super) fn read_command(process: &OpenProcess<impl WindowsApi>) -> (Option<String>, Option<String>) {
+pub(super) fn read_command(
+    process: &OpenProcess<impl WindowsApi>,
+) -> (Option<String>, Option<String>) {
     let Some(parameters) = process.own_parameters() else {
         return (None, None);
     };

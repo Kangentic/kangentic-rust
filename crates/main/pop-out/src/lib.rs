@@ -21,12 +21,12 @@ mod window_broadcast;
 
 pub use cascade::{CASCADE_STEP_PX, cascade_pop_out_position};
 pub use manager::{
-    BoundsSaveHold, OpenContext, OpenOptions, PREWARM_BUILD_DELAY, PREWARM_FAILURE_LIMIT, PREWARM_LINGER,
-    PopOutError, PopOutServices, PopOutWindowManager,
+    BoundsSaveHold, OpenContext, OpenOptions, PREWARM_BUILD_DELAY, PREWARM_FAILURE_LIMIT,
+    PREWARM_LINGER, PopOutError, PopOutServices, PopOutWindowManager,
 };
 pub use placement::{Placement, PlacementInput, choose_pop_out_placement};
 pub use window::{
-    Display, MessageTarget, NewWindow, PopOutApp, PopOutPage, PopOutWindow, Rect, SavedBounds, WindowError,
-    WindowEvent, WindowSystem,
+    Display, MessageTarget, NewWindow, PopOutApp, PopOutPage, PopOutWindow, Rect, SavedBounds,
+    WindowError, WindowEvent, WindowSystem,
 };
 pub use window_broadcast::{RecordPush, WindowBroadcast};

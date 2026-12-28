@@ -5,7 +5,10 @@ use kangentic_shared_types::Number;
 use crate::session_row::Grid;
 
 /// `DEFAULT_PTY_COLS` and `DEFAULT_PTY_ROWS`
-pub const DEFAULT_PTY_GRID: Grid = Grid { cols: 120, rows: 30 };
+pub const DEFAULT_PTY_GRID: Grid = Grid {
+    cols: 120,
+    rows: 30,
+};
 
 pub(super) const MIN_COLS: u32 = 2;
 pub(super) const MIN_ROWS: u32 = 1;

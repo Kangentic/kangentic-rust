@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_launch::board_prompts::PromptVarsHost;
-use kangentic_agent_launch::prompt::{TaskVarsInput, TemplateMove, TemplateVars, resolve_task_template_vars};
+use kangentic_agent_launch::prompt::{
+    TaskVarsInput, TemplateMove, TemplateVars, resolve_task_template_vars,
+};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{OnboardingMilestone, UsageAnalytics, UsageEvents};
 use kangentic_artifacts::artifacts::outside::ProjectDatabases;
@@ -50,7 +52,11 @@ impl<Host: PromptVarsHost> MoveVariables for AppMoveVariables<Host> {
         base_branch: &str,
         task_move: Option<&TemplateMove>,
     ) -> Result<TemplateVars, Failure> {
-        let name = self.repos.projects.get(&project.id)?.map(|project| project.name);
+        let name = self
+            .repos
+            .projects
+            .get(&project.id)?
+            .map(|project| project.name);
         let project_path = project.path.as_deref();
         let workflow = self.host.workflow_facts(task, &project.id);
         let design_guide = self.host.design_guide(project_path);
@@ -129,7 +135,9 @@ impl TaskBelongings for AppBelongings {
         let serves = self.serves.clone();
         let (task_id, lane_id) = (task_id.to_owned(), to_swimlane_id.to_owned());
         Box::pin(async move {
-            serves.stop_design_serve_if_left_column(&task_id, &lane_id).await;
+            serves
+                .stop_design_serve_if_left_column(&task_id, &lane_id)
+                .await;
             Ok(())
         })
     }
@@ -150,7 +158,9 @@ impl TaskBelongings for AppBelongings {
         let mut closed = None;
         {
             let repos = self.repos.of(Some(project_id))?;
-            close_artifacts_view(&repos.tasks(), project_id, task_id, |event| closed = Some(event))?;
+            close_artifacts_view(&repos.tasks(), project_id, task_id, |event| {
+                closed = Some(event)
+            })?;
         }
         // Told once the database is free, because a listener may read it.
         if let Some(event) = closed {
@@ -205,18 +215,24 @@ impl MoveAnalytics for AppMoveAnalytics {
 
 impl<Host> fmt::Debug for AppMoveVariables<Host> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppMoveVariables").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppMoveVariables")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for AppBelongings {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppBelongings").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppBelongings")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for AppMoveAnalytics {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppMoveAnalytics").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppMoveAnalytics")
+            .finish_non_exhaustive()
     }
 }

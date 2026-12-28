@@ -57,7 +57,10 @@ async fn a_snapshot_names_the_first_byte_it_does_not_have() {
         let second = rig.snapshot().await;
         assert!(second.data.ends_with("caf\u{e9} noir"), "{:?}", second.data);
         assert_eq!(second.place.unwrap().offset, 10);
-        assert_eq!(second.place.unwrap().terminal, first.place.unwrap().terminal);
+        assert_eq!(
+            second.place.unwrap().terminal,
+            first.place.unwrap().terminal
+        );
     })
     .await;
 }
@@ -143,7 +146,10 @@ async fn the_windows_drop_what_the_shell_printed_before_the_agent_began() {
             let output = rig.output("session-1").held().1;
             assert_eq!(String::from_utf8(output).unwrap(), shown);
             let taps = rig.of("tap");
-            let sent: String = taps.iter().map(|tap| tap["data"].as_str().unwrap()).collect();
+            let sent: String = taps
+                .iter()
+                .map(|tap| tap["data"].as_str().unwrap())
+                .collect();
             assert_eq!(sent, shown);
             let place = rig.snapshot().await.place.unwrap();
             assert_eq!(place.offset, u64::try_from(shown.len()).unwrap());

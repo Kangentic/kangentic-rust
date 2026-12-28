@@ -1,6 +1,9 @@
 //! The worker's process: its messages over real databases in a folder of the test's own, and the process itself, which
 //! is this test program started again.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -17,7 +20,9 @@ use kangentic_retrieval_index::retrieval_client::{
 };
 use kangentic_retrieval_index::worker_messages::{FromWorkerMessage, ToWorkerMessage};
 use kangentic_retrieval_worker::launcher::SearchWorkerProgram;
-use kangentic_retrieval_worker::worker::process::{SystemEventLogs, WrongFolder, run_search_worker, serve};
+use kangentic_retrieval_worker::worker::process::{
+    SystemEventLogs, WrongFolder, run_search_worker, serve,
+};
 use serde_json::{Value, json};
 use tokio::sync::mpsc::unbounded_channel;
 use tokio::task::{LocalSet, spawn_local};
@@ -54,7 +59,8 @@ async fn it_answers_over_the_databases_of_the_app_and_lets_go_of_them() {
         };
 
         // Neither has a name of an error, as in the original.
-        let unknown = json!({ "type": null, "ok": false, "error": "Unknown retrieval method: no.such" });
+        let unknown =
+            json!({ "type": null, "ok": false, "error": "Unknown retrieval method: no.such" });
         assert_eq!(ask("no.such", json!({})).await, unknown);
 
         let nothing = |id: &str| json!({ "projectId": id, "conversations": 0, "taskRecords": 0, "lastIndexedAt": null });
@@ -71,7 +77,8 @@ async fn it_answers_over_the_databases_of_the_app_and_lets_go_of_them() {
         // The extension for vectors is loaded, and the app's connection cannot see its table.
         let write = json!({ "projectId": "p", "modelTag": "m@8", "dimensions": 8, "limit": 3 });
         assert_eq!(ask("embed.nextBatch", write).await["ok"], json!(true));
-        let made = "SELECT count(*) AS made FROM sqlite_master WHERE name = 'memory_vec_conversation'";
+        let made =
+            "SELECT count(*) AS made FROM sqlite_master WHERE name = 'memory_vec_conversation'";
         assert_eq!(
             query(&app.project("p").unwrap(), made).unwrap(),
             json!([{ "made": 1 }])
@@ -161,7 +168,8 @@ async fn it_opens_nothing_in_another_folder() {
 #[test]
 fn the_tool_calls_of_old_sessions_are_counted_from_their_logs() {
     let folder = tempfile::tempdir().unwrap();
-    let start = |ts, tool, id| json!({ "ts": ts, "type": "tool_start", "tool": tool, "toolId": id });
+    let start =
+        |ts, tool, id| json!({ "ts": ts, "type": "tool_start", "tool": tool, "toolId": id });
     let end = |ts, tool, id| json!({ "ts": ts, "type": "tool_end", "tool": tool, "toolId": id });
     let events = [
         start(0, "Bash", "denied"),
@@ -176,7 +184,10 @@ fn the_tool_calls_of_old_sessions_are_counted_from_their_logs() {
     ];
     for (session, line_end) in [("rec-lf", "\n"), ("rec-crlf", "\r\n")] {
         std::fs::create_dir(folder.path().join(session)).unwrap();
-        let log: String = events.iter().map(|event| format!("{event}{line_end}")).collect();
+        let log: String = events
+            .iter()
+            .map(|event| format!("{event}{line_end}"))
+            .collect();
         std::fs::write(folder.path().join(session).join("events.jsonl"), log).unwrap();
     }
     // A log that is there and cannot be read, and a session whose folder is a file.
@@ -191,7 +202,8 @@ fn the_tool_calls_of_old_sessions_are_counted_from_their_logs() {
         "rec-missing",
         "../escape",
     ];
-    let replayed = replay_tool_breakdowns(&SystemEventLogs, folder.path(), &asked.map(str::to_owned));
+    let replayed =
+        replay_tool_breakdowns(&SystemEventLogs, folder.path(), &asked.map(str::to_owned));
     let corrected = json!([
         { "toolName": "Bash", "callCount": 3, "totalDurationMs": 300, "interruptedCount": 0 },
         { "toolName": "Read", "callCount": 1, "totalDurationMs": 300, "interruptedCount": 0 },
@@ -242,11 +254,14 @@ async fn a_real_worker_answers_and_ends() {
     let mut worker = launch_real_worker(folder.path(), true);
     assert_eq!(next_event(&mut worker).await, RetrievalWorkerEvent::Spawned);
     worker.process.post(init(app.paths()));
-    worker
-        .process
-        .post(request(7, "projects.summaries", json!({ "projectIds": ["p"] })));
+    worker.process.post(request(
+        7,
+        "projects.summaries",
+        json!({ "projectIds": ["p"] }),
+    ));
     loop {
-        if let RetrievalWorkerEvent::Message(FromWorkerMessage::Reply(reply)) = next_event(&mut worker).await
+        if let RetrievalWorkerEvent::Message(FromWorkerMessage::Reply(reply)) =
+            next_event(&mut worker).await
         {
             assert_eq!((reply.id, reply.ok), (7, true));
             break;
@@ -258,7 +273,9 @@ async fn a_real_worker_answers_and_ends() {
     let mut replies = Vec::new();
     loop {
         match next_event(&mut worker).await {
-            RetrievalWorkerEvent::Message(FromWorkerMessage::Reply(reply)) => replies.push(reply.id),
+            RetrievalWorkerEvent::Message(FromWorkerMessage::Reply(reply)) => {
+                replies.push(reply.id)
+            }
             RetrievalWorkerEvent::Exited(code) => {
                 assert_eq!((replies, code), (vec![8], Some(0)));
                 break;

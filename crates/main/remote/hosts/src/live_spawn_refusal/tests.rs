@@ -152,7 +152,8 @@ async fn finds_out_what_became_of_the_other_terminal() {
             .poll_ms
             .map_or(LIVE_REFUSAL_POLL, Duration::from_millis);
         let settled = settle_live_refusal(&host, &input, wait, poll).await;
-        let mut shown = json!({ "outcome": settled.outcome.as_str(), "ranForMs": settled.ran_for_ms });
+        let mut shown =
+            json!({ "outcome": settled.outcome.as_str(), "ranForMs": settled.ran_for_ms });
         if let Some(live) = settled.live_session_ids {
             shown["liveSessionIds"] = json!(live);
         }
@@ -166,14 +167,16 @@ async fn finds_out_what_became_of_the_other_terminal() {
 fn removes_only_what_the_host_says_is_over() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "sibling-host-removal") {
         let (held, live): (Vec<String>, Option<Vec<String>>) = (case.argument(1), case.argument(2));
-        let removal = match sibling_host_removal(&case.argument::<String>(0), &held, live.as_deref()) {
-            SiblingHostRemoval::Now => "now",
-            SiblingHostRemoval::AtExit => "at_exit",
-            SiblingHostRemoval::Keep => "keep",
-        };
+        let removal =
+            match sibling_host_removal(&case.argument::<String>(0), &held, live.as_deref()) {
+                SiblingHostRemoval::Now => "now",
+                SiblingHostRemoval::AtExit => "at_exit",
+                SiblingHostRemoval::Keep => "keep",
+            };
         let unsettled = unsettled_refusal();
         assert_eq!(unsettled.live_session_ids, None);
-        let unsettled = json!({ "outcome": unsettled.outcome.as_str(), "ranForMs": unsettled.ran_for_ms });
+        let unsettled =
+            json!({ "outcome": unsettled.outcome.as_str(), "ranForMs": unsettled.ran_for_ms });
         case.assert_returns(&json!([removal, unsettled]));
     }
 }

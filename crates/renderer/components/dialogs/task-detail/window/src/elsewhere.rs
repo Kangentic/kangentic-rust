@@ -4,8 +4,9 @@ use dioxus::prelude::*;
 use kangentic_i18n::Message;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AnswerSetupGap, BrowserCrashKind, BrowserPaneVisibility,
-    ConversationTabRequest, GitDiffStatus, GitTaskChangesResult, OrUnknown, PerToolStat, PermissionMode,
-    PopOutTaskParams, SerializedWorkspaceWindowKind, Task, TaskArtifact, TaskArtifactChanges, TaskRunMode,
+    ConversationTabRequest, GitDiffStatus, GitTaskChangesResult, OrUnknown, PerToolStat,
+    PermissionMode, PopOutTaskParams, SerializedWorkspaceWindowKind, Task, TaskArtifact,
+    TaskArtifactChanges, TaskRunMode,
 };
 use kangentic_ui_common::activity_mark::ActivityMarkName;
 use kangentic_ui_common::icon_badge::IconBadgeKind;

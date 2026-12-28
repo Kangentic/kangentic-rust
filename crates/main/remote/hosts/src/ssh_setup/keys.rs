@@ -42,7 +42,11 @@ pub fn is_valid_public_key(line: &str) -> bool {
 ///
 /// # Errors
 /// When the id is no id, which could lead out of the folder.
-pub fn host_key_directory(config_directory: &str, host_id: &str, platform: Platform) -> Result<String> {
+pub fn host_key_directory(
+    config_directory: &str,
+    host_id: &str,
+    platform: Platform,
+) -> Result<String> {
     let is_id = |byte: u8| byte.is_ascii_hexdigit() || byte == b'-';
     if !(8..=64).contains(&host_id.len()) || !host_id.bytes().all(is_id) {
         return Err(HostError::new("That is not a valid host id."));
@@ -95,7 +99,9 @@ pub fn askpass_program(platform: Platform) -> ProgramFile {
 /// When the line is no public key.
 pub fn install_key_command(public_key: &str) -> Result<String> {
     if !is_valid_public_key(public_key) {
-        return Err(HostError::refusal("That is not a public key Kangentic can add."));
+        return Err(HostError::refusal(
+            "That is not a public key Kangentic can add.",
+        ));
     }
     let line = trim(public_key);
     let file = "~/.ssh/authorized_keys";
@@ -182,7 +188,10 @@ impl SshSetup {
         if !PRIVATE_KEY.is_match(&content) {
             return Err(HostError::refusal("That file is not a private key."));
         }
-        let says_encrypted = content.split('\n').take(4).any(|line| line.contains("ENCRYPTED"));
+        let says_encrypted = content
+            .split('\n')
+            .take(4)
+            .any(|line| line.contains("ENCRYPTED"));
         if says_encrypted || is_encrypted_openssh_key(&content) {
             return Err(HostError::refusal(
                 "That key has a passphrase, and Kangentic never asks for one. Add it to ssh-agent, or let Kangentic make its own key.",
@@ -225,7 +234,8 @@ impl SshSetup {
     /// `ssh` refuses a key another account can read, and a file on Windows takes its folder's rights.
     async fn restrict_to_owner_on_windows(&self, file_path: &str) -> Result<()> {
         let environment = (self.environment)();
-        let set = |name| variable(&environment, name, self.platform).filter(|value| !value.is_empty());
+        let set =
+            |name| variable(&environment, name, self.platform).filter(|value| !value.is_empty());
         let icacls = set("SystemRoot").map_or_else(
             || "icacls".to_owned(),
             |root| Platform::Windows.join(&[root, "System32", "icacls.exe"]),
@@ -280,7 +290,9 @@ impl SshSetup {
         let scratch = scratch_folder(self.platform, &self.temporary_directory, "askpass");
         let make = |disk: &dyn Disk, path: &str| disk.create_private_directories(path);
         self.on_disk("mkdir", &scratch, make).await?;
-        let installed = self.install_from(&scratch, destination, &command, password).await;
+        let installed = self
+            .install_from(&scratch, destination, &command, password)
+            .await;
         // What is left behind is a program with no password in it.
         let _ = self
             .on_disk("rm", &scratch, |disk, path| disk.remove_tree(path))
@@ -331,7 +343,9 @@ impl SshSetup {
         let silent = match result.code {
             Some(0) => return Ok(()),
             None => "The ssh program did not finish within 60 seconds and was stopped.".to_owned(),
-            Some(code) => format!("The ssh program exited with code {code} and printed no message."),
+            Some(code) => {
+                format!("The ssh program exited with code {code} and printed no message.")
+            }
         };
         Err(HostError::refusal(words_or(&result.stderr, &silent)))
     }

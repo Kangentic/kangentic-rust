@@ -38,8 +38,10 @@ const MAX_BASE_RULE_CACHE_ENTRIES: usize = 32;
 const SCAN_WINDOW: usize = 4096;
 const NO_REMOTE: &str = "This repository has no GitHub remote.";
 
-static REMOTE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(^|\/\/|@)[^/:@]*github[^/:@]*[:/]", "i"));
-static COMMAND: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^gh\s+pr\s+(create|view|merge)", ""));
+static REMOTE: LazyLock<JsRegex> =
+    LazyLock::new(|| JsRegex::new(r"(^|\/\/|@)[^/:@]*github[^/:@]*[:/]", "i"));
+static COMMAND: LazyLock<JsRegex> =
+    LazyLock::new(|| JsRegex::new(r"^gh\s+pr\s+(create|view|merge)", ""));
 static ANSI_ESCAPE: LazyLock<JsRegex> = LazyLock::new(|| {
     JsRegex::new(
         r"\x1b\[[0-9;]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[^[\]]",
@@ -48,7 +50,8 @@ static ANSI_ESCAPE: LazyLock<JsRegex> = LazyLock::new(|| {
 });
 static PULL_REQUEST_URL: LazyLock<JsRegex> =
     LazyLock::new(|| JsRegex::new(r"https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/(\d+)", ""));
-static CREATED_URL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"https?:\/\/\S+\/pull\/(\d+)", ""));
+static CREATED_URL: LazyLock<JsRegex> =
+    LazyLock::new(|| JsRegex::new(r"https?:\/\/\S+\/pull\/(\d+)", ""));
 static PULL_REQUEST_PATH: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\/pull\/\d+$", ""));
 
 impl Candidate for GhPrListItem {
@@ -223,7 +226,10 @@ impl GitHubConnector {
     }
 
     /// `viaGh`: three at a time, in the order they asked.
-    async fn via_gh<T>(&self, asking: impl Future<Output = Result<T, PrError>>) -> Result<T, PrError> {
+    async fn via_gh<T>(
+        &self,
+        asking: impl Future<Output = Result<T, PrError>>,
+    ) -> Result<T, PrError> {
         // It only fails once it is closed, and nothing closes it.
         let _turn = self.turns.acquire().await.ok();
         asking.await
@@ -238,20 +244,31 @@ impl GitHubConnector {
     }
 
     /// `githubNamedRepositoryFor`: `gh` cannot look into a folder on a host, so it is told the repository.
-    async fn named_repository_for(&self, repo_cwd: &str) -> Result<Option<GhNamedRepository>, PrError> {
+    async fn named_repository_for(
+        &self,
+        repo_cwd: &str,
+    ) -> Result<Option<GhNamedRepository>, PrError> {
         if self.parts.git.remote_git_runner_for(repo_cwd).is_none() {
             return Ok(None);
         }
-        Ok(Some(named_repository(&self.primary_remote(repo_cwd).await?)))
+        Ok(Some(named_repository(
+            &self.primary_remote(repo_cwd).await?,
+        )))
     }
 
     /// `bypassFor`
-    async fn bypass_for(&self, item: &GhPrListItem, question: Question<'_>) -> Option<ViewerBypass> {
+    async fn bypass_for(
+        &self,
+        item: &GhPrListItem,
+        question: Question<'_>,
+    ) -> Option<ViewerBypass> {
         if question.options.bypass_counts_as_ready != Some(true) || !needs_bypass_probe(item) {
             return None;
         }
         let client = &self.parts.client;
-        let probe = client.resolve_merge_bypass(question.place(), item.number).await?;
+        let probe = client
+            .resolve_merge_bypass(question.place(), item.number)
+            .await?;
         Some(if probe.viewer_can_merge_as_admin {
             ViewerBypass {
                 can_bypass: true,
@@ -265,13 +282,19 @@ impl GitHubConnector {
     }
 
     /// `rulesetBypassFor`
-    async fn ruleset_bypass_for(&self, item: &GhPrListItem, question: Question<'_>) -> ViewerBypass {
+    async fn ruleset_bypass_for(
+        &self,
+        item: &GhPrListItem,
+        question: Question<'_>,
+    ) -> ViewerBypass {
         let key = base_key(item, question.repo_cwd);
         let now = self.parts.clock.now_ms();
         if let Some(bypass) = self.ruleset_bypass_by_base.get(&key, now) {
             return bypass;
         }
-        let answer = self.read_ruleset_bypass(&item.base_ref_name, question).await;
+        let answer = self
+            .read_ruleset_bypass(&item.base_ref_name, question)
+            .await;
         let lifetime = if answer.is_none() {
             RULESET_FAILED_READ_TTL_MS
         } else {
@@ -284,7 +307,11 @@ impl GitHubConnector {
     }
 
     /// `readRulesetBypass`. `None` when GitHub did not say.
-    async fn read_ruleset_bypass(&self, base_ref_name: &str, question: Question<'_>) -> Option<ViewerBypass> {
+    async fn read_ruleset_bypass(
+        &self,
+        base_ref_name: &str,
+        question: Question<'_>,
+    ) -> Option<ViewerBypass> {
         let client = &self.parts.client;
         let rules = client
             .resolve_branch_rules(question.place(), base_ref_name)
@@ -315,7 +342,11 @@ impl GitHubConnector {
     }
 
     /// `requiredChecksFor`
-    async fn required_checks_for(&self, item: &GhPrListItem, question: Question<'_>) -> Option<Vec<String>> {
+    async fn required_checks_for(
+        &self,
+        item: &GhPrListItem,
+        question: Question<'_>,
+    ) -> Option<Vec<String>> {
         if !needs_required_checks(item) {
             return None;
         }
@@ -328,13 +359,20 @@ impl GitHubConnector {
         let answer = client
             .resolve_required_status_checks(question.place(), &item.base_ref_name)
             .await?;
-        self.required_checks_by_base
-            .remember(key, answer.contexts.clone(), now + BASE_RULE_CACHE_TTL_MS);
+        self.required_checks_by_base.remember(
+            key,
+            answer.contexts.clone(),
+            now + BASE_RULE_CACHE_TTL_MS,
+        );
         answer.contexts
     }
 
     /// `headPushRightFor`: whether the user may push to the fork. `None` when that is not known.
-    async fn head_push_right_for(&self, item: &GhPrListItem, question: Question<'_>) -> Option<bool> {
+    async fn head_push_right_for(
+        &self,
+        item: &GhPrListItem,
+        question: Question<'_>,
+    ) -> Option<bool> {
         if item.is_cross_repository != Some(true) {
             return None;
         }
@@ -440,13 +478,23 @@ impl GitHubConnector {
         Ok(best.map(|best| resolved(best, None, None, None)))
     }
 
-    async fn read_checks(&self, repo_cwd: &str, pr_number: Number) -> Result<Option<PRChecks>, PrError> {
+    async fn read_checks(
+        &self,
+        repo_cwd: &str,
+        pr_number: Number,
+    ) -> Result<Option<PRChecks>, PrError> {
         let named = self.named_repository_for(repo_cwd).await?;
-        let place = named.as_ref().map_or(GhPlace::Checkout(repo_cwd), GhPlace::Named);
+        let place = named
+            .as_ref()
+            .map_or(GhPlace::Checkout(repo_cwd), GhPlace::Named);
         let Some(number) = whole(pr_number) else {
             return Ok(None);
         };
-        let found = self.parts.client.view_pull_request_checks(place, number).await?;
+        let found = self
+            .parts
+            .client
+            .view_pull_request_checks(place, number)
+            .await?;
         Ok(found.map(|pull_request| PRChecks {
             checks: normalize_rollup_checks(&pull_request.status_check_rollup.unwrap_or_default()),
             checks_page_url: Some(format!("{}/checks", pull_request.url)),
@@ -461,12 +509,18 @@ impl GitHubConnector {
         max_units: usize,
     ) -> Result<Option<String>, PrError> {
         let named = self.named_repository_for(repo_cwd).await?;
-        let place = named.as_ref().map_or(GhPlace::Checkout(repo_cwd), GhPlace::Named);
+        let place = named
+            .as_ref()
+            .map_or(GhPlace::Checkout(repo_cwd), GhPlace::Named);
         let raw = self.parts.client.view_job_failed_log(place, job_id).await?;
         Ok(raw.map(|raw| tail_raw_log(&raw, strip_actions_log_prefix, max_units)))
     }
 
-    async fn create(&self, remote: &GitHubRemote, input: &PrCreateInput) -> Result<PrCreated, PrError> {
+    async fn create(
+        &self,
+        remote: &GitHubRemote,
+        input: &PrCreateInput,
+    ) -> Result<PrCreated, PrError> {
         let repository = remote.spec();
         let parts = &self.parts;
         let printed = with_temp_text_file(

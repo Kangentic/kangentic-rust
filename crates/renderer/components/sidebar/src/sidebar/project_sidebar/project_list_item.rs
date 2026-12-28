@@ -44,7 +44,10 @@ impl ProjectActivity {
         };
         for session in state.sessions.iter() {
             let is_transient = session.transient == Some(true);
-            if session.status != SessionStatus::Running || is_transient || session.project_id != project_id {
+            if session.status != SessionStatus::Running
+                || is_transient
+                || session.project_id != project_id
+            {
                 continue;
             }
             let shown = shown_activity_session_id(state, &session.task_id, Some(&session.id));

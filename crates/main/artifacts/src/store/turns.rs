@@ -93,7 +93,11 @@ impl Drop for Turn {
         let mut state = lock(&self.turns.state);
         if let Some(key) = self.key.take() {
             let place = (self.task_id.clone(), key);
-            if state.chains.get(&place).is_some_and(|last| last.is(&self.gate)) {
+            if state
+                .chains
+                .get(&place)
+                .is_some_and(|last| last.is(&self.gate))
+            {
                 state.chains.remove(&place);
             }
             if let Some(running) = state.writes.get_mut(&self.task_id) {
@@ -155,7 +159,11 @@ impl WriteTurns {
 
     /// How often the task was deleted, so a save can tell that it was in between.
     pub(super) fn deletes_of(&self, task_id: &str) -> u64 {
-        lock(&self.state).delete_counts.get(task_id).copied().unwrap_or(0)
+        lock(&self.state)
+            .delete_counts
+            .get(task_id)
+            .copied()
+            .unwrap_or(0)
     }
 
     pub(super) fn count_delete(&self, task_id: &str) {
@@ -180,6 +188,9 @@ impl WriteTurns {
     }
 
     pub(super) fn is_staged_into(&self, folder: &str) -> bool {
-        lock(&self.state).staging.values().any(|parent| parent == folder)
+        lock(&self.state)
+            .staging
+            .values()
+            .any(|parent| parent == folder)
     }
 }

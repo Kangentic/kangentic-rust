@@ -67,7 +67,11 @@ impl MenuTask {
     }
 
     fn open_from_toast(&self) -> ToastCallback {
-        let (page, project_id, task_id) = (self.page.clone(), self.project_id.clone(), self.task.id.clone());
+        let (page, project_id, task_id) = (
+            self.page.clone(),
+            self.project_id.clone(),
+            self.task.id.clone(),
+        );
         ToastCallback::new(move || page.open_task(&project_id, &task_id))
     }
 
@@ -254,7 +258,9 @@ pub fn WorkflowCardMenu(
         project_id: project_id.clone(),
         swimlanes: swimlanes.clone(),
     };
-    let from_role = menu.lane(&task.swimlane_id).and_then(|lane| lane_role(lane));
+    let from_role = menu
+        .lane(&task.swimlane_id)
+        .and_then(|lane| lane_role(lane));
     let is_stopped = task_stopped_now(&task.id, from_role, &page);
     let session_toggle = session_toggle_row_for(&view.display_state, from_role, &task).map(|row| {
         let menu = menu.clone();
@@ -280,7 +286,9 @@ pub fn WorkflowCardMenu(
     let open_here = {
         let app = app.clone();
         let (project_id, task_id) = (project_id.clone(), task_id.clone());
-        move |initial_edit: bool| request_workflows_detail(&app, &project_id, &task_id, initial_edit)
+        move |initial_edit: bool| {
+            request_workflows_detail(&app, &project_id, &task_id, initial_edit)
+        }
     };
     rsx! {
         TaskContextMenu {

@@ -76,7 +76,10 @@ impl SessionFiles for SystemFiles {
     fn append(&self, path: &str, contents: &[u8]) -> io::Result<()> {
         use std::io::Write;
 
-        let mut file = std::fs::OpenOptions::new().append(true).create(true).open(path)?;
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)?;
         file.write_all(contents)
     }
 
@@ -92,7 +95,10 @@ impl SessionFiles for SystemFiles {
 }
 
 /// `stat.mtimeMs`
-#[expect(clippy::cast_precision_loss, reason = "Node gives the same rounded number")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Node gives the same rounded number"
+)]
 pub(crate) fn modified_ms(modified_ns: i128) -> f64 {
     modified_ns as f64 / 1e6
 }

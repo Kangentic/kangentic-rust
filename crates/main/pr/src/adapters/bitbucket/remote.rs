@@ -125,7 +125,10 @@ impl BitbucketRemote {
 
     /// `firstBitbucketRemote(remoteUrls, connectedSites)`
     #[must_use]
-    pub fn first_of(remote_urls: &[String], connected_sites: &IndexMap<String, String>) -> Option<Self> {
+    pub fn first_of(
+        remote_urls: &[String],
+        connected_sites: &IndexMap<String, String>,
+    ) -> Option<Self> {
         remote_urls
             .iter()
             .find_map(|url| Self::parse(url, connected_sites))
@@ -133,7 +136,10 @@ impl BitbucketRemote {
 
     /// `parseBitbucketPullRequestUrl`: the repository and the number.
     #[must_use]
-    pub fn of_pull_request(url: &str, connected_sites: &IndexMap<String, String>) -> Option<(Self, Number)> {
+    pub fn of_pull_request(
+        url: &str,
+        connected_sites: &IndexMap<String, String>,
+    ) -> Option<(Self, Number)> {
         let found = PULL_REQUEST_URL.captures(js::trim(url))?;
         let text = |group: usize| found.get(group).map_or("", |found| found.as_str());
         let mut host_name = text(2).to_lowercase();
@@ -154,7 +160,9 @@ impl BitbucketRemote {
             return None;
         };
         let is_personal = kind.eq_ignore_ascii_case("users");
-        if !(is_personal || kind.eq_ignore_ascii_case("projects")) || !repos.eq_ignore_ascii_case("repos") {
+        if !(is_personal || kind.eq_ignore_ascii_case("projects"))
+            || !repos.eq_ignore_ascii_case("repos")
+        {
             return None;
         }
         let (project, repo) = two_segments(&[project, repo])?;
@@ -247,8 +255,11 @@ mod tests {
 
     #[test]
     fn takes_the_first_like_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-bitbucket-remote") {
-            let first = BitbucketRemote::first_of(&case.argument::<Vec<String>>(0), &IndexMap::new());
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-bitbucket-remote")
+        {
+            let first =
+                BitbucketRemote::first_of(&case.argument::<Vec<String>>(0), &IndexMap::new());
             case.assert_returns(&first.map(|remote| remote.web_url()));
         }
     }

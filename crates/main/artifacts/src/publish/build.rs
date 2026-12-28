@@ -15,7 +15,9 @@ use kangentic_shared_content::artifacts::canvas_manifest::{
     CANVAS_MANIFEST_FILE, CanvasBoard, PAGE_ENTRY_FILE, parse_canvas_manifest,
 };
 use kangentic_shared_content::artifacts::local_artifacts::version_revision;
-use kangentic_shared_types::{LocalArtifact, LocalArtifactKind, LocalArtifactPublishedForm, Number};
+use kangentic_shared_types::{
+    LocalArtifact, LocalArtifactKind, LocalArtifactPublishedForm, Number,
+};
 
 use crate::drawn_boards::{ReadBoard, read_boards};
 use crate::error::{ArtifactError, Result, refused};
@@ -102,9 +104,8 @@ impl BoardSource for VersionSource<'_> {
 async fn boards_of(input: &PublishBuildInput<'_>) -> Result<Vec<CanvasBoard>> {
     let manifest = VersionSource(input).read(CANVAS_MANIFEST_FILE).await?;
     let parsed = match manifest {
-        Some(manifest) => {
-            parse_canvas_manifest(&String::from_utf8_lossy(&manifest)).map_err(|error| error.to_string())
-        }
+        Some(manifest) => parse_canvas_manifest(&String::from_utf8_lossy(&manifest))
+            .map_err(|error| error.to_string()),
         None => Err(format!("{CANVAS_MANIFEST_FILE} is missing.")),
     };
     match parsed {
@@ -213,7 +214,9 @@ impl PublishBuilder {
             .store
             .version_files(&artifact.task_id, &artifact.id, input.version)
             .await?;
-        let own = own.into_iter().filter(|file| file.path != CANVAS_MANIFEST_FILE);
+        let own = own
+            .into_iter()
+            .filter(|file| file.path != CANVAS_MANIFEST_FILE);
         let board_files: HashSet<&str> = boards.iter().map(|board| board.file.as_str()).collect();
         let copies = map_in_batches(own, COPY_CONCURRENCY, async |file| {
             let target = format!("{STACKED_BOARDS_FOLDER}/{}", file.path);
@@ -303,7 +306,9 @@ impl PublishBuilder {
             let target = drawings.join(&parts);
             match &file.content {
                 FileContent::Bytes(bytes) => drawings.write_file(&target, bytes).await,
-                FileContent::CopyFrom(source) => drawings.copy_in(&target, source).await.map(|_| ()),
+                FileContent::CopyFrom(source) => {
+                    drawings.copy_in(&target, source).await.map(|_| ())
+                }
             }
         })
         .await?;
@@ -315,7 +320,8 @@ impl PublishBuilder {
             .filter(|page| page.form.as_ref().is_some_and(|earlier| *earlier == form))
             .map(|page| (&page.url, page.files.as_deref().unwrap_or_default()));
         let unfinished = input.unfinished.filter(|page| page.form == form);
-        let earlier = published.or_else(|| unfinished.map(|page| (&page.url, page.files.as_slice())));
+        let earlier =
+            published.or_else(|| unfinished.map(|page| (&page.url, page.files.as_slice())));
         let previous = earlier.map(|(url, files)| PreviousPublish {
             url: url.clone(),
             removed_files: files

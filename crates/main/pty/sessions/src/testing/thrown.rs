@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use kangentic_agent_common::agent::npm_shim_target::{
-    BatchShimArguments, BatchShimGiveUp, BatchShimGiveUpDetail, BatchShimLineCount, BatchShimPs1Refusal,
-    BatchShimShape, BatchShimStarts, BatchShimTargetKind, BatchShimVariableName, BatchShimVariableShape,
-    TargetPresence,
+    BatchShimArguments, BatchShimGiveUp, BatchShimGiveUpDetail, BatchShimLineCount,
+    BatchShimPs1Refusal, BatchShimShape, BatchShimStarts, BatchShimTargetKind,
+    BatchShimVariableName, BatchShimVariableShape, TargetPresence,
 };
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_git_core::git_command_error::{GitCommandError, WorktreeLeft};
@@ -119,7 +119,10 @@ impl Thrown {
     }
 
     fn made(&self, fake: &FakeMain) -> PreflightError {
-        let message = self.message.clone().unwrap_or_else(|| "it failed".to_owned());
+        let message = self
+            .message
+            .clone()
+            .unwrap_or_else(|| "it failed".to_owned());
         match self.kind.as_deref() {
             Some("abort") => Caught::named("AbortError", &message).into(),
             Some("cwd") => self.refused(StartRefusal::CwdMissing { cwd: message }),
@@ -146,7 +149,8 @@ impl Thrown {
                 let method = self.facts.as_ref().map_or("spawn", |facts| &facts.method);
                 let message = format!("The pty host did not answer {method} in time");
                 let facts = self.facts.as_ref();
-                let described = facts.map(|facts| describe_timeout(fake.main())(Arc::new(facts.made(fake))));
+                let described =
+                    facts.map(|facts| describe_timeout(fake.main())(Arc::new(facts.made(fake))));
                 PreflightError {
                     host_request: Some(HostRequestCause::Timeout(described)),
                     ..Caught::named("PtyHostTimeoutError", &message).into()
@@ -214,7 +218,12 @@ impl Thrown {
             plain_exit: error.plain_exit,
             ..Facts::default()
         };
-        caught(self.shape(WorktreeSetupScriptError::NAME, message), facts, None).into()
+        caught(
+            self.shape(WorktreeSetupScriptError::NAME, message),
+            facts,
+            None,
+        )
+        .into()
     }
 
     fn git(&self) -> PreflightError {
@@ -243,7 +252,12 @@ impl Thrown {
         });
         PreflightError {
             worktree_left: left,
-            ..caught(self.shape(GitCommandError::NAME, error.to_string()), facts, None).into()
+            ..caught(
+                self.shape(GitCommandError::NAME, error.to_string()),
+                facts,
+                None,
+            )
+            .into()
         }
     }
 
@@ -266,7 +280,10 @@ impl Wait {
         HostRequestWait {
             method: self.method.clone(),
             waited_ms: self.waited_ms,
-            link_state: self.link_state.as_ref().map(|_| HostRequestLinkState::Dropped),
+            link_state: self
+                .link_state
+                .as_ref()
+                .map(|_| HostRequestLinkState::Dropped),
             host_gap: self.host_gap.as_deref().map(yes_no),
             host_took_request: self.host_took_request.as_deref().map(yes_no),
         }
@@ -299,8 +316,9 @@ impl HostFacts {
                 if delay == 0 {
                     send.send(answer).unwrap();
                 } else {
-                    fake.timers
-                        .after(Duration::from_millis(delay), move || send.send(answer).unwrap());
+                    fake.timers.after(Duration::from_millis(delay), move || {
+                        send.send(answer).unwrap()
+                    });
                 }
                 sent.map(Result::unwrap).boxed().shared()
             }),

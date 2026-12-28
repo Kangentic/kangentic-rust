@@ -145,7 +145,11 @@ pub fn sure<T: Serialize>(value: T) -> Answer {
 }
 
 /// Repeats every list of calls of a recording. `call` makes one call.
-pub fn replay(fixture: &str, kind: DatabaseKind, mut call: impl FnMut(&World, &str, &Values<'_>) -> Answer) {
+pub fn replay(
+    fixture: &str,
+    kind: DatabaseKind,
+    mut call: impl FnMut(&World, &str, &Values<'_>) -> Answer,
+) {
     for case in load(CRATE, fixture) {
         let world = World::new(kind);
         let mut before = tables(&world.connection);
@@ -176,7 +180,9 @@ pub fn replay(fixture: &str, kind: DatabaseKind, mut call: impl FnMut(&World, &s
                 Err(error) => {
                     let name = match error {
                         RepositoryError::Refused(_) => "RefusalError",
-                        RepositoryError::StaleWorkflowRevision { .. } => "StaleWorkflowRevisionError",
+                        RepositoryError::StaleWorkflowRevision { .. } => {
+                            "StaleWorkflowRevisionError"
+                        }
                         RepositoryError::Failed(_) | RepositoryError::File(_) => "Error",
                         _ => "SqliteError",
                     };
@@ -204,7 +210,9 @@ type Tables = BTreeMap<String, BTreeMap<i64, Map<String, Value>>>;
 fn tables(connection: &Connection) -> Tables {
     let sql = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memory_chunks_fts%'";
     let mut statement = connection.prepare(sql).unwrap();
-    let names = statement.query_map([], |row| row.get::<_, String>(0)).unwrap();
+    let names = statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap();
     names
         .map(|name| {
             let name = name.unwrap();

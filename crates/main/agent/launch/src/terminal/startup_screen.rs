@@ -63,5 +63,8 @@ pub fn named_startup_screen(
 pub fn screen_ends_with_prompt(screen: &str, words: &[&str]) -> bool {
     let text = squeezed(&readable_terminal_text(screen));
     let words = squeezed_words(words);
-    title_index(&text, &words).is_some() && words.last().is_some_and(|last| text.ends_with(last.as_str()))
+    title_index(&text, &words).is_some()
+        && words
+            .last()
+            .is_some_and(|last| text.ends_with(last.as_str()))
 }

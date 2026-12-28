@@ -35,7 +35,10 @@ pub fn use_command_terminal_rename(session_id: Option<&str>, slot: &str) -> Comm
             let id = session_id.as_ref()?;
             let session = state.sessions.iter().find(|session| session.id == *id)?;
             let is_named_by_user = session.command_terminal_named_by_user == Some(true);
-            Some((session.command_terminal_label.clone().flatten(), is_named_by_user))
+            Some((
+                session.command_terminal_label.clone().flatten(),
+                is_named_by_user,
+            ))
         }
     });
     let (stored_label, is_named_by_user) = stored.unwrap_or_default();

@@ -78,7 +78,9 @@ pub fn watch_on_main(main: &MainThread) -> WatchLoginFile {
     let watches_so_far = Mutex::new(0);
     Box::new(move |file_path, on_change| {
         let number = {
-            let mut watches_so_far = watches_so_far.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut watches_so_far = watches_so_far
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
             *watches_so_far += 1;
             *watches_so_far
         };
@@ -248,7 +250,11 @@ mod tests {
     }
 
     impl FileWatches for Listeners {
-        fn watch(&self, _path: &str, listener: Box<dyn Fn(WatchEvent)>) -> io::Result<Box<dyn Any>> {
+        fn watch(
+            &self,
+            _path: &str,
+            listener: Box<dyn Fn(WatchEvent)>,
+        ) -> io::Result<Box<dyn Any>> {
             let number = self.0.borrow().len();
             let _none = self.0.borrow_mut().insert(number, listener.into());
             Ok(Box::new(Listening(number, Rc::clone(&self.0))))
@@ -263,7 +269,9 @@ mod tests {
 
     #[test]
     fn a_watch_on_the_main_thread_tells_of_a_file_that_is_quiet_until_it_is_dropped() {
-        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
         tokio::task::LocalSet::new().block_on(&runtime, async {
             let folder = tempfile::tempdir().unwrap();
             let file = folder.path().join("auth.json");

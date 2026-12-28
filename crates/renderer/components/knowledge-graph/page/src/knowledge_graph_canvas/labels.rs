@@ -40,7 +40,11 @@ const NODE_LABEL_MAX_DISTANCE: f64 = WORLD_SIZE * 2.3;
 
 /// The panels, and room for a name at the edge of the map. The view is fitted to the nodes, and names reach over them.
 #[must_use]
-pub fn with_label_room(base: ViewportInsets, show_titles: bool, show_labels: bool) -> ViewportInsets {
+pub fn with_label_room(
+    base: ViewportInsets,
+    show_titles: bool,
+    show_labels: bool,
+) -> ViewportInsets {
     #[expect(clippy::cast_precision_loss, reason = "a count of letters")]
     let half_title = if show_titles {
         (NODE_LABEL_MAX_CHARS as f64 * NODE_LABEL_CHAR_WIDTH + NODE_LABEL_PADDING) / 2.0
@@ -77,7 +81,10 @@ pub fn island_anchors(islands: &[Island], positions: &[Vector3]) -> Vec<Vector3>
         #[expect(clippy::cast_precision_loss, reason = "a count of nodes")]
         let count = nodes.len() as f64;
         let sum = |of: fn(&Vector3) -> f64| nodes.iter().map(of).sum::<f64>();
-        let highest = nodes.iter().map(|node| node.y).fold(f64::NEG_INFINITY, f64::max);
+        let highest = nodes
+            .iter()
+            .map(|node| node.y)
+            .fold(f64::NEG_INFINITY, f64::max);
         Vector3::new(
             sum(|node| node.x) / count,
             highest + ISLAND_LABEL_LIFT,
@@ -161,7 +168,10 @@ impl Placement {
     /// pointed at.
     #[must_use]
     pub fn region_at(&self, x: f64, y: f64) -> Option<Number> {
-        let hit = self.region_boxes.iter().find(|(_, bounds)| bounds.has(x, y));
+        let hit = self
+            .region_boxes
+            .iter()
+            .find(|(_, bounds)| bounds.has(x, y));
         hit.map(|(id, _)| *id)
     }
 
@@ -252,7 +262,9 @@ impl Names<'_> {
                     top: y - ISLAND_LABEL_HEIGHT - NODE_LABEL_GAP,
                     bottom: y + NODE_LABEL_GAP,
                 };
-                placement.region_boxes.push((-Number::from(slot + 1), bounds));
+                placement
+                    .region_boxes
+                    .push((-Number::from(slot + 1), bounds));
             }
             placement
                 .islands
@@ -314,7 +326,8 @@ impl Names<'_> {
                 continue;
             };
             seen.y += NODE_LABEL_OFFSET_Y;
-            let is_inside = seen.x >= 0.0 && seen.x <= eye.width && seen.y >= 0.0 && seen.y <= eye.height;
+            let is_inside =
+                seen.x >= 0.0 && seen.x <= eye.width && seen.y >= 0.0 && seen.y <= eye.height;
             if seen.depth <= NODE_LABEL_MAX_DISTANCE && is_inside {
                 candidates.push((title, index, seen));
             }

@@ -35,7 +35,8 @@ pub(super) fn goose_word(word: &str, shell: Option<&str>, platform: Platform) ->
     if !word.contains('\'') {
         return Some(format!("'{word}'"));
     }
-    let keeps_double_quotes = crate::spawn::full(shell).map_or(!platform.is_windows(), is_unix_like_shell);
+    let keeps_double_quotes =
+        crate::spawn::full(shell).map_or(!platform.is_windows(), is_unix_like_shell);
     keeps_double_quotes.then(|| format!("\"{word}\""))
 }
 
@@ -90,7 +91,8 @@ pub fn resumed_relay_name(
     let saved = saved?;
     let is_script = |argument: &String| RELAY_SCRIPT.is_match(argument) && exists(argument);
     let is_program = |extension: &GooseSavedExtension| {
-        extension.args == [HookScript::McpRelay.as_str()] && extension.command.as_deref().is_some_and(&exists)
+        extension.args == [HookScript::McpRelay.as_str()]
+            && extension.command.as_deref().is_some_and(&exists)
     };
     let can_run = saved
         .iter()
@@ -98,6 +100,9 @@ pub fn resumed_relay_name(
     if can_run {
         return None;
     }
-    let names = saved.iter().map(|extension| &extension.name).chain(configured);
+    let names = saved
+        .iter()
+        .map(|extension| &extension.name)
+        .chain(configured);
     Some(free_relay_name(names.map(String::as_str)))
 }

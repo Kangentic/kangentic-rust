@@ -10,14 +10,14 @@ use dioxus::core::schedule_update;
 use dioxus::prelude::*;
 use kangentic_i18n::{language, t};
 use kangentic_shared_content::board::prompts::{
-    BoardPrompt, BoardPromptTag, DEFAULT_BOARD_PROMPT_ICON, PROMPT_STARTERS, is_valid_board_prompt_content,
-    removed_prompt_starters, resolve_board_prompts,
+    BoardPrompt, BoardPromptTag, DEFAULT_BOARD_PROMPT_ICON, PROMPT_STARTERS,
+    is_valid_board_prompt_content, removed_prompt_starters, resolve_board_prompts,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::templates::TaskTemplateContext;
 use kangentic_shared_types::{
-    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, BoardPromptInput, BoardPromptScope, Number,
-    PromptStarterId,
+    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, BoardPromptInput,
+    BoardPromptScope, Number, PromptStarterId,
 };
 use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
@@ -50,7 +50,8 @@ use crate::tile::{choice, tile};
 use crate::toast::failed_save;
 
 /// Saves a change of the prompts of the project with this path, as the settings panel does.
-pub type SavePrompt = Callback<(String, BoardPromptChange), Running<Option<BoardPromptChangeResult>>>;
+pub type SavePrompt =
+    Callback<(String, BoardPromptChange), Running<Option<BoardPromptChangeResult>>>;
 
 /// The prompt that is open for a change.
 #[derive(Debug, Clone, PartialEq)]
@@ -102,9 +103,9 @@ impl From<Option<BoardPromptChangeResult>> for Sent {
             Some(BoardPromptChangeResult::DuplicateName { .. }) => {
                 Self::Refused(t!("Another prompt already has this name."))
             }
-            Some(BoardPromptChangeResult::Stale { .. }) => {
-                Self::Refused(t!("This prompt changed elsewhere. Open it again to edit it."))
-            }
+            Some(BoardPromptChangeResult::Stale { .. }) => Self::Refused(t!(
+                "This prompt changed elsewhere. Open it again to edit it."
+            )),
         }
     }
 }
@@ -179,7 +180,9 @@ impl Editor {
             held.files = files;
         }
         let Held {
-            pending_order, saved, ..
+            pending_order,
+            saved,
+            ..
         } = &mut *held;
         let is_landed = |order: &PendingOrder| {
             let has_it = saved.iter().map(|prompt| &prompt.id).eq(&order.ids);
@@ -301,8 +304,8 @@ impl Editor {
         if draft.is_new || (before.is_none() && is_created) {
             if !draft.is_valid() {
                 if draft.is_new {
-                    let is_empty =
-                        js::trim(&draft.prompt.name).is_empty() && js::trim(&draft.prompt.body).is_empty();
+                    let is_empty = js::trim(&draft.prompt.name).is_empty()
+                        && js::trim(&draft.prompt.body).is_empty();
                     return done(self, is_empty);
                 }
                 self.settle(&id, Sent::Refused(invalid_text()), false);
@@ -396,7 +399,9 @@ impl Editor {
 
     /// Opens a row, or closes the open one once it is saved.
     fn toggle(&self, prompt: &BoardPrompt) {
-        let is_open = self.draft().is_some_and(|draft| draft.prompt.id == prompt.id);
+        let is_open = self
+            .draft()
+            .is_some_and(|draft| draft.prompt.id == prompt.id);
         if !is_open {
             self.leave();
             self.open(Some(PromptDraft::of(prompt)));
@@ -517,14 +522,20 @@ impl Editor {
 
     fn add_starter(&self, starter: PromptStarterId) {
         let starter_id = starter.into();
-        self.send(move |_| BoardPromptChange::AddStarter { starter_id }, |_, _| {});
+        self.send(
+            move |_| BoardPromptChange::AddStarter { starter_id },
+            |_, _| {},
+        );
     }
 
     fn drop_row(&self, event: &DragEvent) {
         let ids: Vec<String> = self.prompts().into_iter().map(|prompt| prompt.id).collect();
         let place = |id: &DragId| ids.iter().position(|own| **own == **id);
         let over = event.over.as_ref().and_then(|over| place(&over.id));
-        let Some((from, to)) = place(&event.active.id).zip(over).filter(|(from, to)| from != to) else {
+        let Some((from, to)) = place(&event.active.id)
+            .zip(over)
+            .filter(|(from, to)| from != to)
+        else {
             return;
         };
         let ids = array_move(&ids, from, to);
@@ -772,7 +783,11 @@ pub fn BoardPromptsTab(project_path: String, onchange: SavePrompt) -> Element {
         let held = editor.0.held.borrow();
         (held.is_saving, held.delete_target.clone())
     };
-    let is_open = |prompt: &BoardPrompt| draft.as_ref().is_some_and(|draft| draft.prompt.id == prompt.id);
+    let is_open = |prompt: &BoardPrompt| {
+        draft
+            .as_ref()
+            .is_some_and(|draft| draft.prompt.id == prompt.id)
+    };
     let is_listed = prompts.iter().any(is_open);
     let draw_editor = || {
         let draft = draft.clone();
@@ -783,7 +798,10 @@ pub fn BoardPromptsTab(project_path: String, onchange: SavePrompt) -> Element {
         }
     };
     let new_editor = (draft.is_some() && !is_listed).then(draw_editor);
-    let items: Vec<DragId> = prompts.iter().map(|prompt| prompt.id.as_str().into()).collect();
+    let items: Vec<DragId> = prompts
+        .iter()
+        .map(|prompt| prompt.id.as_str().into())
+        .collect();
     use_kept_focus(&items);
     // The two files can hold one id each.
     let keys = unique_keys(prompts.iter().map(|prompt| prompt.id.as_str()));

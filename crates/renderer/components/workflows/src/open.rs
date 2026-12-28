@@ -70,7 +70,11 @@ pub struct TerminalFileDrop {
 /// The components, hooks and functions of other crates.
 pub trait WorkflowsOthers {
     /// `selectAgentSession`: the session of the agent that plans this workflow.
-    fn agent_session(&self, sessions: &[Shared<Session>], workflow_id: &str) -> Option<Shared<Session>>;
+    fn agent_session(
+        &self,
+        sessions: &[Shared<Session>],
+        workflow_id: &str,
+    ) -> Option<Shared<Session>>;
     /// `useWorkflowAgentWorking`
     fn use_workflow_agent_working(&self, workflow_id: Option<&str>) -> bool;
 
@@ -88,7 +92,12 @@ pub trait WorkflowsOthers {
     /// `FileDropOverlay` with what `useTerminalFileDrop` gives.
     fn file_drop_overlay(&self, file_drop: TerminalFileDrop) -> Element;
     /// `TerminalFindBar`
-    fn terminal_find_bar(&self, find: Rc<dyn TerminalFind>, session_id: &str, pane: &ElementRef) -> Element;
+    fn terminal_find_bar(
+        &self,
+        find: Rc<dyn TerminalFind>,
+        session_id: &str,
+        pane: &ElementRef,
+    ) -> Element;
 
     /// `MonitorDetailContent`: a task's window that belongs to no board.
     fn monitor_detail_content(&self, input: TaskDetailRenderInput) -> Element;

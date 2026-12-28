@@ -29,7 +29,11 @@ fn VendorMarkSvg(mark: VendorMark, size: f64, label: Option<String>) -> Element 
 
 /// An agent's own mark, by the name of its adapter. A robot stands in for one that has none.
 #[component]
-pub fn AgentLogo(agent: String, #[props(default = 18.0)] size: f64, label: Option<String>) -> Element {
+pub fn AgentLogo(
+    agent: String,
+    #[props(default = 18.0)] size: f64,
+    label: Option<String>,
+) -> Element {
     let label = label.filter(|label| !label.is_empty());
     match mark_of(&AGENT_MARKS, &agent) {
         Some(mark) => rsx! {

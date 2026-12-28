@@ -25,7 +25,13 @@ pub(crate) fn passages(texts: Vec<String>, role: &str, at: Option<Number>) -> Ve
 
 /// A passage is only embedded again when this changes.
 pub(crate) fn sha1_hex(text: &str) -> String {
-    let digit = |half: u8| char::from(if half < 10 { b'0' + half } else { b'a' - 10 + half });
+    let digit = |half: u8| {
+        char::from(if half < 10 {
+            b'0' + half
+        } else {
+            b'a' - 10 + half
+        })
+    };
     let mut digits = String::with_capacity(40);
     for byte in Sha1::digest(text) {
         digits.push(digit(byte >> 4));

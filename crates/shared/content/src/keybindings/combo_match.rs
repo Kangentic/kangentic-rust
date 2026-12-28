@@ -24,7 +24,8 @@ fn key_matches(state: &ComboKeyState, main_key: &str, with_alt: bool) -> bool {
         // With Alt a Mac writes another character, so there the key's place counts too.
         letter if is_letter(letter) => {
             state.key.to_lowercase() == letter.to_lowercase()
-                || (with_alt && state.code.strip_prefix("Key") == Some(letter.to_uppercase().as_str()))
+                || (with_alt
+                    && state.code.strip_prefix("Key") == Some(letter.to_uppercase().as_str()))
         }
         "=" => state.key == "=" || state.key == "+",
         _ => state.key == main_key,
@@ -35,11 +36,19 @@ fn key_matches(state: &ComboKeyState, main_key: &str, with_alt: bool) -> bool {
 #[must_use]
 pub fn key_state_matches_combo(state: &ComboKeyState, combo: &str, is_mac: bool) -> bool {
     let (modifiers, main_key) = split_combo(combo);
-    let wants = |name: &str| modifiers.iter().any(|modifier| modifier.to_lowercase() == name);
+    let wants = |name: &str| {
+        modifiers
+            .iter()
+            .any(|modifier| modifier.to_lowercase() == name)
+    };
     let (wants_mod, wants_ctrl) = (wants("mod"), wants("ctrl"));
     let (wants_alt, wants_shift) = (wants("alt"), wants("shift"));
 
-    let has_mod = if is_mac { state.meta_key } else { state.ctrl_key };
+    let has_mod = if is_mac {
+        state.meta_key
+    } else {
+        state.ctrl_key
+    };
     if wants_mod && !has_mod {
         return false;
     }
@@ -84,7 +93,13 @@ mod tests {
                     key_state_matches_combo(&state, &combo, bits & 16 != 0)
                 })
                 .map(|bits| {
-                    let names = [(1, "ctrl"), (2, "meta"), (4, "alt"), (8, "shift"), (16, "mac")];
+                    let names = [
+                        (1, "ctrl"),
+                        (2, "meta"),
+                        (4, "alt"),
+                        (8, "shift"),
+                        (16, "mac"),
+                    ];
                     let held = names.into_iter().filter(|(bit, _)| bits & bit != 0);
                     held.map(|(_, name)| name).collect::<Vec<_>>().join(" ")
                 })

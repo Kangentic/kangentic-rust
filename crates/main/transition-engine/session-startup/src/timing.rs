@@ -69,7 +69,13 @@ mod tests {
     #[test]
     fn logs_a_pass_that_worked_or_took_long() {
         let start = |is_packaged| {
-            StartupTimer::start(&At(100), is_packaged, "autoSpawnTasks", "0123456789", "spawned")
+            StartupTimer::start(
+                &At(100),
+                is_packaged,
+                "autoSpawnTasks",
+                "0123456789",
+                "spawned",
+            )
         };
         assert_eq!(start(false).line(149, 0), None);
         assert_eq!(

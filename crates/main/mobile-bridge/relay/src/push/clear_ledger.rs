@@ -54,7 +54,10 @@ pub struct ClearPick {
     pub unsent_left: bool,
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a time in milliseconds is exact")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a time in milliseconds is exact"
+)]
 const fn wire_time(milliseconds: i64) -> f64 {
     milliseconds as f64
 }
@@ -168,7 +171,11 @@ impl PushClearLedger {
     }
 
     /// Moves what matches to another column without settling it.
-    pub fn rebaseline(&mut self, matches: impl Fn(&OutstandingNotification) -> bool, swimlane_id: &str) {
+    pub fn rebaseline(
+        &mut self,
+        matches: impl Fn(&OutstandingNotification) -> bool,
+        swimlane_id: &str,
+    ) {
         for notification in self.outstanding.values_mut().flat_map(IndexMap::values_mut) {
             if matches(notification) {
                 notification.swimlane_id = Some(swimlane_id.to_owned());
@@ -183,17 +190,23 @@ impl PushClearLedger {
     ) -> impl Iterator<Item = &'a OutstandingNotification> {
         let all = self.outstanding.values().flat_map(IndexMap::values);
         all.filter(move |notification| {
-            notification.identity.task_id == task_id && notification.identity.project_id == project_id
+            notification.identity.task_id == task_id
+                && notification.identity.project_id == project_id
         })
     }
 
     /// The clears one message carries: those no message has carried first, and the newest first of each.
-    pub fn pick_for_message(&self, device_id: &str, fits: impl Fn(&[PushClearEntry]) -> bool) -> ClearPick {
+    pub fn pick_for_message(
+        &self,
+        device_id: &str,
+        fits: impl Fn(&[PushClearEntry]) -> bool,
+    ) -> ClearPick {
         let Some(clears) = self.pending.get(device_id) else {
             return ClearPick::default();
         };
         let mut in_order: Vec<_> = clears.iter().collect();
-        in_order.sort_by_key(|(_, clear)| (clear.standalone_sent, std::cmp::Reverse(clear.queued_at)));
+        in_order
+            .sort_by_key(|(_, clear)| (clear.standalone_sent, std::cmp::Reverse(clear.queued_at)));
         let mut entries: Vec<PushClearEntry> = Vec::new();
         let mut pick = ClearPick::default();
         for (key, clear) in in_order {

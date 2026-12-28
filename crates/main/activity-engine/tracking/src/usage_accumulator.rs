@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_i18n::compare_text;
 use kangentic_shared_types::{
-    EventType, Number, PerToolStat, RateLimitWindow, SessionEvent, SessionUsage, SessionUsageContextWindow,
-    SessionUsageCost, SessionUsageModel, SessionUsagePatch,
+    EventType, Number, PerToolStat, RateLimitWindow, SessionEvent, SessionUsage,
+    SessionUsageContextWindow, SessionUsageCost, SessionUsageModel, SessionUsagePatch,
 };
 
 use crate::events::{is_permission_idle, named_tool};
@@ -95,12 +95,21 @@ impl SessionTools {
     }
 
     /// The last call with an id, or a last call without one that began later.
-    fn newest_pending(&mut self, matches: impl Fn(&PendingCall) -> bool) -> Option<&mut PendingCall> {
-        let mut newest = self.pending_by_id.values_mut().rev().find(|call| matches(call));
+    fn newest_pending(
+        &mut self,
+        matches: impl Fn(&PendingCall) -> bool,
+    ) -> Option<&mut PendingCall> {
+        let mut newest = self
+            .pending_by_id
+            .values_mut()
+            .rev()
+            .find(|call| matches(call));
         for totals in self.by_tool.values_mut() {
             let last = totals.pending.last_mut().filter(|call| matches(call));
             if let Some(last) = last
-                && newest.as_ref().is_none_or(|call| last.started > call.started)
+                && newest
+                    .as_ref()
+                    .is_none_or(|call| last.started > call.started)
             {
                 newest = Some(last);
             }
@@ -358,7 +367,11 @@ impl UsageAccumulator {
     }
 
     /// Merges a part of a report into the session's usage, for an agent whose log gives it in parts.
-    pub fn set_session_usage(&mut self, session_id: &str, mut patch: SessionUsagePatch) -> &SessionUsage {
+    pub fn set_session_usage(
+        &mut self,
+        session_id: &str,
+        mut patch: SessionUsagePatch,
+    ) -> &SessionUsage {
         let reported = patch.rate_limits.take();
         let mut next = self
             .usage
@@ -390,7 +403,11 @@ impl UsageAccumulator {
     }
 
     /// Takes a whole report in place of the session's usage. A usage window it leaves out stays.
-    pub fn replace_session_usage(&mut self, session_id: &str, mut usage: SessionUsage) -> &SessionUsage {
+    pub fn replace_session_usage(
+        &mut self,
+        session_id: &str,
+        mut usage: SessionUsage,
+    ) -> &SessionUsage {
         let window = &mut usage.context_window;
         if window.context_window_size <= 0.0
             && window.used_tokens > 0.0
@@ -404,24 +421,34 @@ impl UsageAccumulator {
             .get_mut(session_id)
             .and_then(|usage| usage.rate_limits.take());
         if let Some(reported) = usage.rate_limits.take() {
-            usage.rate_limits = Some(self.stamp_rate_limits(session_id, reported, previous.as_deref()));
+            usage.rate_limits =
+                Some(self.stamp_rate_limits(session_id, reported, previous.as_deref()));
         }
         usage.rate_limits = keep_unreported_windows(usage.rate_limits, previous);
         self.keep(session_id, usage)
     }
 
     fn keep(&mut self, session_id: &str, usage: SessionUsage) -> &SessionUsage {
-        if let Some(effort) = usage.model.effort.as_ref().filter(|effort| !effort.is_empty())
+        if let Some(effort) = usage
+            .model
+            .effort
+            .as_ref()
+            .filter(|effort| !effort.is_empty())
             && !self.first_efforts.contains_key(session_id)
         {
-            self.first_efforts.insert(session_id.to_owned(), effort.clone());
+            self.first_efforts
+                .insert(session_id.to_owned(), effort.clone());
         }
         let entry = self.usage.entry(session_id.to_owned()).insert_entry(usage);
         entry.into_mut()
     }
 
     /// Writes how many tool calls the session made into its usage, when it has one.
-    pub fn stamp_tool_call_count(&mut self, session_id: &str, count: Number) -> Option<&SessionUsage> {
+    pub fn stamp_tool_call_count(
+        &mut self,
+        session_id: &str,
+        count: Number,
+    ) -> Option<&SessionUsage> {
         let usage = self.usage.get_mut(session_id)?;
         usage.tool_call_count = Some(count);
         Some(usage)
@@ -462,7 +489,9 @@ impl UsageAccumulator {
             .collect();
         for window in &stamped {
             let before = generations_before.iter().rfind(|(id, _)| *id == window.id);
-            if window.generation_or_zero() > before.map_or(Number::ZERO, |(_, generation)| *generation) {
+            if window.generation_or_zero()
+                > before.map_or(Number::ZERO, |(_, generation)| *generation)
+            {
                 self.bring_others_up_to_reset(session_id, window);
             }
         }
@@ -594,7 +623,10 @@ impl UsageAccumulator {
 
     #[must_use]
     pub fn compaction_count(&self, session_id: &str) -> Number {
-        self.compactions.get(session_id).copied().unwrap_or_default()
+        self.compactions
+            .get(session_id)
+            .copied()
+            .unwrap_or_default()
     }
 
     pub fn remove_session(&mut self, session_id: &str) {

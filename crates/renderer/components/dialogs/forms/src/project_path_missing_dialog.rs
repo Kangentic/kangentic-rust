@@ -29,17 +29,28 @@ fn with_strong(text: &str) -> Element {
 /// Asks where the folder of a project is now, and opens the project from there: the original's `handleLocate`.
 pub async fn locate_project(app: DialogsApp, project_id: String) {
     // The original does not catch a failure to show the system's dialog either.
-    let Ok(Some(path)) = app.window.select_folder(&SelectFolderOptions::default()).await else {
+    let Ok(Some(path)) = app
+        .window
+        .select_folder(&SelectFolderOptions::default())
+        .await
+    else {
         return;
     };
     if path.is_empty() {
         return;
     }
-    let updated = match app.projects.relocate_project(&project_id, &path, None).await {
+    let updated = match app
+        .projects
+        .relocate_project(&project_id, &path, None)
+        .await
+    {
         Ok(relocated) => relocated.project,
         Err(error) => {
-            let failure =
-                ipc_failure_toast_fields_or(&error, Some(""), Some(&t!("The folder could not be used.")));
+            let failure = ipc_failure_toast_fields_or(
+                &error,
+                Some(""),
+                Some(&t!("The folder could not be used.")),
+            );
             app.window.add_toast(NewToast {
                 reported: failure.reported,
                 ..NewToast::timed(

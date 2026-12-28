@@ -5,7 +5,9 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_mcp_http::answer_searches::{AnswerSearchEvent, AnswerSearches, search_doc_keys};
+use kangentic_agent_mcp_http::answer_searches::{
+    AnswerSearchEvent, AnswerSearches, search_doc_keys,
+};
 use kangentic_agent_mcp_http::caller_task::{
     CallerSessions, McpCaller, caller_browser_owner, resolve_caller_task_id, resolve_mcp_caller,
 };
@@ -23,7 +25,9 @@ use kangentic_agent_mcp_http::project_mention::{
 };
 use kangentic_agent_mcp_http::project_resolver::ProjectSummary;
 use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::server_instructions::{BrowserInstructions, build_server_instructions};
+use kangentic_agent_mcp_http::server_instructions::{
+    BrowserInstructions, build_server_instructions,
+};
 use kangentic_agent_mcp_http::tool_call_logging::{
     InspectedTool, ToolArgumentNotices, log_mcp_tool_arguments,
 };
@@ -31,7 +35,9 @@ use kangentic_agent_mcp_http::workflow_agent_scope::workflow_agent_may_use;
 use kangentic_agent_mcp_http::{CallFacts, ToolError, Toolbox};
 
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
-use kangentic_browser_sessions::registry::{BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind};
+use kangentic_browser_sessions::registry::{
+    BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind,
+};
 use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
 use kangentic_mcp_server::schema::{SchemaExt, object, string};
 use kangentic_mcp_server::{Access, Content, Definition, ToolResult};
@@ -108,7 +114,9 @@ fn follows_the_searches_of_an_answer() {
     let searches = AnswerSearches::new();
     let seen = |label: &'static str| {
         let log = log.clone();
-        move |event: &AnswerSearchEvent| log.push(json!({ "label": label, "event": event_of(event) }))
+        move |event: &AnswerSearchEvent| {
+            log.push(json!({ "label": label, "event": event_of(event) }))
+        }
     };
     let publish = |query: &str, sessions: &[&str], tasks: &[&str]| {
         let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
@@ -137,7 +145,11 @@ fn follows_the_searches_of_an_answer() {
     for _ in 0..5 {
         log.push(json!(searches.claim("a")));
     }
-    let second = searches.watch("a", seen("second"), Some(&["p1".to_owned(), "p2".to_owned()]));
+    let second = searches.watch(
+        "a",
+        seen("second"),
+        Some(&["p1".to_owned(), "p2".to_owned()]),
+    );
     first.stop();
     log.push(json!(searches.is_watched("a")));
     log.push(json!(projects()));
@@ -190,7 +202,10 @@ fn names_a_caller_in_the_address() {
             ("session", json!(append_caller_session(url.as_deref(), &id))),
             (
                 "answer",
-                json!(append_answer_caller(url.as_deref().unwrap_or_default(), &id)),
+                json!(append_answer_caller(
+                    url.as_deref().unwrap_or_default(),
+                    &id
+                )),
             ),
             (
                 "workflow",
@@ -445,7 +460,10 @@ fn lists_the_projects() {
         ])
     };
     for case in cases("project-summaries") {
-        let projects = World::new(case.argument(0)).resolver.list_projects().unwrap();
+        let projects = World::new(case.argument(0))
+            .resolver
+            .list_projects()
+            .unwrap();
         case.assert_returns(&projects.iter().map(summary).collect::<Vec<_>>());
     }
 }
@@ -604,7 +622,10 @@ fn pane(recorded: &Value) -> BrowserPaneStatus {
 #[test]
 fn tells_the_agent_about_the_server() {
     for case in cases("server-instructions") {
-        let projects = World::new(case.argument(0)).resolver.list_projects().unwrap();
+        let projects = World::new(case.argument(0))
+            .resolver
+            .list_projects()
+            .unwrap();
         let browser: Option<Value> = case.argument(1);
         let panes: Option<Vec<_>> = browser.as_ref().map(|browser| {
             browser["panes"]
@@ -615,7 +636,9 @@ fn tells_the_agent_about_the_server() {
                 .collect()
         });
         let browser = panes.as_ref().map(|panes| BrowserInstructions {
-            owner: browser.as_ref().and_then(|browser| browser["owner"].as_str()),
+            owner: browser
+                .as_ref()
+                .and_then(|browser| browser["owner"].as_str()),
             panes,
         });
         case.assert_returns(&build_server_instructions(
@@ -634,7 +657,11 @@ async fn binds_the_workflow_agent_to_its_workflow() {
             Access::Mutating,
             &["workflow", "project", "title"],
         ),
-        ("kangentic_link_workflow_tasks", Access::Mutating, &["title"]),
+        (
+            "kangentic_link_workflow_tasks",
+            Access::Mutating,
+            &["title"],
+        ),
         ("kangentic_request_project_access", Access::Mutating, &[]),
         (
             "kangentic_get_workflow",

@@ -16,7 +16,8 @@ use kangentic_artifacts::artifacts::first_design_agent::{HostPrograms, choose_fi
 use kangentic_artifacts::artifacts::linking::{ArtifactLinks, ArtifactLinksParts, LinkArtifacts};
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::{
-    ArtifactsConfig, LocalArtifactSummary, Task, TaskArtifact, TaskArtifactInput, TaskArtifactSource, ipc,
+    ArtifactsConfig, LocalArtifactSummary, Task, TaskArtifact, TaskArtifactInput,
+    TaskArtifactSource, ipc,
 };
 use serde_json::{Value, json};
 
@@ -97,7 +98,10 @@ impl App {
     }
 
     fn urls(&self) -> Vec<String> {
-        self.stored().into_iter().map(|artifact| artifact.url).collect()
+        self.stored()
+            .into_iter()
+            .map(|artifact| artifact.url)
+            .collect()
     }
 
     fn by_session(
@@ -143,9 +147,13 @@ impl App {
 fn a_command_terminal_has_no_task_but_a_design_agent_has() {
     let app = app();
     let source = TaskArtifactSource::Detected;
-    app.sessions.add("terminal-1", |row| row.transient = Some(true));
+    app.sessions
+        .add("terminal-1", |row| row.transient = Some(true));
     app.sessions.work_on("terminal-1", &app.task);
-    assert_eq!(app.by_session("terminal-1", vec![link(FIGMA)], source), None);
+    assert_eq!(
+        app.by_session("terminal-1", vec![link(FIGMA)], source),
+        None
+    );
     assert!(app.urls().is_empty());
     assert!(app.announcements.take().is_empty());
     app.sessions.add("design-1", |row| {
@@ -195,7 +203,10 @@ fn leaves_off_the_page_of_a_local_artifact() {
 #[test]
 fn finds_the_task_and_the_project() {
     let app = app();
-    assert_eq!(app.by_task(None, vec![link(FIGMA)]).as_ref(), Some(&app.task));
+    assert_eq!(
+        app.by_task(None, vec![link(FIGMA)]).as_ref(),
+        Some(&app.task)
+    );
     assert_eq!(*app.sessions.project_questions.lock().unwrap(), 0);
     assert_eq!(json!(app.announcements.take()), app.told());
 
@@ -218,13 +229,19 @@ fn finds_the_task_and_the_project() {
     let app = self::app();
     app.sessions.add("session-2", |_| ());
     let update = json!({ "id": app.task, "session_id": "session-2" });
-    app.databases
-        .tasks(|tasks| tasks.update(serde_json::from_value(update).unwrap()).unwrap());
+    app.databases.tasks(|tasks| {
+        tasks
+            .update(serde_json::from_value(update).unwrap())
+            .unwrap()
+    });
     let detected = TaskArtifactSource::Detected;
     let linked = app.by_session("session-2", vec![link(MIRO)], detected);
     assert_eq!(linked.as_ref(), Some(&app.task));
     app.sessions.add("session-3", |_| ());
-    assert_eq!(app.by_session("session-3", vec![link(FIGMA)], detected), None);
+    assert_eq!(
+        app.by_session("session-3", vec![link(FIGMA)], detected),
+        None
+    );
 
     let nowhere = app_in(None, None);
     assert_eq!(nowhere.by_task(None, vec![link(MIRO)]), None);
@@ -280,8 +297,9 @@ fn the_board_hears_of_a_link_whose_task_cannot_be_read_again() {
 #[test]
 fn keeps_the_account_of_a_publish_alone() {
     let app = app();
-    app.sessions
-        .add("session-1", |row| row.account_id = Some("account-2".to_owned()));
+    app.sessions.add("session-1", |row| {
+        row.account_id = Some("account-2".to_owned())
+    });
     app.sessions.work_on("session-1", &app.task);
     app.by_session("session-1", vec![link(FIGMA)], TaskArtifactSource::Publish);
     app.by_session("session-1", vec![link(MIRO)], TaskArtifactSource::Detected);
@@ -313,7 +331,10 @@ fn a_project_that_is_gone_or_does_not_open_gets_no_link() {
     unopened.mark_reported();
     app.databases
         .break_project("unopened-project", move || unopened.clone().into());
-    assert_eq!(app.by_task(Some("unopened-project"), vec![link(MIRO)]), None);
+    assert_eq!(
+        app.by_task(Some("unopened-project"), vec![link(MIRO)]),
+        None
+    );
     let closing = || Caught::named("TypeError", "The database connection is not open").into();
     app.databases.break_project("closing-project", closing);
     app.reports.is_quitting.store(true, Ordering::Relaxed);
@@ -321,7 +342,8 @@ fn a_project_that_is_gone_or_does_not_open_gets_no_link() {
     app.reports.is_quitting.store(false, Ordering::Relaxed);
     assert!(app.reports.errors.lock().unwrap().is_empty());
 
-    app.databases.break_project("broken-project", sqlite_failure);
+    app.databases
+        .break_project("broken-project", sqlite_failure);
     assert_eq!(app.by_task(Some("broken-project"), vec![link(MIRO)]), None);
     let errors = app.reports.errors.lock().unwrap();
     let [(_, details)] = errors.as_slice() else {
@@ -411,8 +433,7 @@ fn reports_each_unknown_site_once() {
     assert!(claimed.lock().unwrap().is_empty());
     reports.is_silent.store(false, Ordering::Relaxed);
     let row = |url: &str| -> TaskArtifact {
-        let row =
-            json!({ "url": url, "name": null, "source": "user", "added_at": "2026-01-01T00:00:00.000Z" });
+        let row = json!({ "url": url, "name": null, "source": "user", "added_at": "2026-01-01T00:00:00.000Z" });
         serde_json::from_value(row).unwrap()
     };
     let old = row("https://example.org/old");
@@ -498,7 +519,10 @@ async fn scans_the_newest_part_of_a_terminal() {
     let (app, detection) = scanning(Some(&printed), false);
     detection.turn_ended("session-1", &app.task, PROJECT).await;
     assert_eq!(app.urls(), [FIGMA, MIRO]);
-    assert_eq!(*app.sessions.scrollback_reads.lock().unwrap(), [Some(256 * 1024)]);
+    assert_eq!(
+        *app.sessions.scrollback_reads.lock().unwrap(),
+        [Some(256 * 1024)]
+    );
 
     let (app, detection) = scanning(Some(&format!("read {GOOGLE_DOC}")), false);
     detection.turn_ended("session-1", &app.task, PROJECT).await;
@@ -529,11 +553,17 @@ async fn leaves_a_terminal_alone_that_needs_no_scan() {
     detection.turn_ended("session-1", &app.task, PROJECT).await;
     let (other, detection) = scanning(Some(FIGMA), false);
     detection.turn_ended("gone", &other.task, PROJECT).await;
-    other.sessions.add("session-1", |row| row.transient = Some(true));
-    detection.turn_ended("session-1", &other.task, PROJECT).await;
+    other
+        .sessions
+        .add("session-1", |row| row.transient = Some(true));
+    detection
+        .turn_ended("session-1", &other.task, PROJECT)
+        .await;
     other.sessions.add("session-1", |_| ());
     other.sessions.agents.lock().unwrap().clear();
-    detection.turn_ended("session-1", &other.task, PROJECT).await;
+    detection
+        .turn_ended("session-1", &other.task, PROJECT)
+        .await;
     for app in [app, other] {
         assert!(app.sessions.scrollback_reads.lock().unwrap().is_empty());
         assert!(app.urls().is_empty());
@@ -572,7 +602,13 @@ async fn picks_the_first_installed_agent_that_publishes() {
     let picked = agents.add("publisher", publisher(found(true), None));
     let settings = FakeSettings::new(artifacts(json!({ "onDone": "keep" })));
     let path = ("publisher".to_owned(), Some("/opt/publisher".to_owned()));
-    settings.config.lock().unwrap().agent.cli_paths.extend([path]);
+    settings
+        .config
+        .lock()
+        .unwrap()
+        .agent
+        .cli_paths
+        .extend([path]);
     let projects = FakeProjects::default();
     choose_first_design_agent(&projects, &*settings, &agents, None)
         .await

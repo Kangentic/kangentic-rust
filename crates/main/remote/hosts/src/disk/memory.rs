@@ -48,7 +48,10 @@ impl Entries {
     fn stat(&self, path: &str) -> io::Result<FileStat> {
         Ok(FileStat {
             kind: self.kind(path)?,
-            size: self.files.get(path).map_or(0, |contents| contents.len() as u64),
+            size: self
+                .files
+                .get(path)
+                .map_or(0, |contents| contents.len() as u64),
             // The time the recorder gives every file.
             modified_ns: 1_767_225_600_000_000_000,
             inode: 0,
@@ -142,7 +145,8 @@ impl Files for MemoryDisk {
     }
 
     fn is_executable(&self, path: &str) -> bool {
-        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+        self.stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
@@ -168,7 +172,12 @@ impl Files for MemoryDisk {
             .files
             .keys()
             .chain(&entries.directories)
-            .filter_map(|path| path.strip_prefix(&start)?.split('/').next().map(str::to_owned))
+            .filter_map(|path| {
+                path.strip_prefix(&start)?
+                    .split('/')
+                    .next()
+                    .map(str::to_owned)
+            })
             .collect();
         Ok(names.into_iter().collect())
     }
@@ -179,7 +188,10 @@ impl Files for MemoryDisk {
         if entries.unwritable.contains(&path) {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
-        if let Some((parent, _)) = path.rsplit_once('/').filter(|(parent, _)| !parent.is_empty()) {
+        if let Some((parent, _)) = path
+            .rsplit_once('/')
+            .filter(|(parent, _)| !parent.is_empty())
+        {
             entries.kind(parent)?;
         }
         entries.files.insert(path, contents.to_vec());
@@ -210,7 +222,9 @@ impl Files for MemoryDisk {
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
         let removed = lock(&self.entries).files.remove(&key(path));
-        removed.map(|_| ()).ok_or_else(|| io::ErrorKind::NotFound.into())
+        removed
+            .map(|_| ())
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
     }
 
     fn remove_directory(&self, _path: &str) -> io::Result<()> {
@@ -225,7 +239,11 @@ impl Files for MemoryDisk {
         };
         let mut entries = lock(&self.entries);
         entries.check("rm", &path)?;
-        if let Some(removals) = entries.held.get_mut(&path).filter(|removals| **removals > 0) {
+        if let Some(removals) = entries
+            .held
+            .get_mut(&path)
+            .filter(|removals| **removals > 0)
+        {
             *removals -= 1;
             return Err(io::ErrorKind::ResourceBusy.into());
         }
@@ -332,6 +350,9 @@ impl DiskFile for Vec<u8> {
 
     fn read_at(&mut self, offset: u64, length: u64) -> io::Result<Vec<u8>> {
         let bytes = self.iter().skip(usize::try_from(offset).unwrap());
-        Ok(bytes.take(usize::try_from(length).unwrap()).copied().collect())
+        Ok(bytes
+            .take(usize::try_from(length).unwrap())
+            .copied()
+            .collect())
     }
 }

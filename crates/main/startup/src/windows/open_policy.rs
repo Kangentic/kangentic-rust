@@ -48,7 +48,8 @@ const MAX_TITLE_SEGMENT_LENGTH: usize = 80;
 
 /// The last part of a path, as text for a title. A page picks it, so it loses what could change how the title reads.
 fn last_path_segment_for_title(path: &str) -> Option<String> {
-    static UNSEEN: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]").ok());
+    static UNSEEN: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]").ok());
 
     let raw = path.rsplit('/').find(|segment| !segment.is_empty())?;
     let decoded = js::decode_uri_component(raw).unwrap_or_else(|| raw.to_owned());
@@ -70,7 +71,8 @@ fn last_path_segment_for_title(path: &str) -> Option<String> {
 pub fn popup_window_title_for_url(raw_url: &str) -> String {
     let parsed = Url::parse(raw_url).ok();
     let page = parsed.as_ref().and_then(|url| Some((url, url.host_str()?)));
-    let Some((url, host_name)) = page.filter(|(url, _)| matches!(url.scheme(), "http" | "https")) else {
+    let Some((url, host_name)) = page.filter(|(url, _)| matches!(url.scheme(), "http" | "https"))
+    else {
         return t!("Unknown site");
     };
     let host = match url.port() {
@@ -140,7 +142,10 @@ pub fn popup_bounds_from_features(features: &str, parent: Option<Rect>) -> Popup
     fn feature(name: &str) -> Option<Regex> {
         // JavaScript's `\s`, which has U+FEFF and not U+0085.
         const SPACES: &str = r"[\s\u{FEFF}--\u{85}]*";
-        Regex::new(&format!("(?i)(?:^|,){SPACES}{name}{SPACES}={SPACES}([0-9]+)")).ok()
+        Regex::new(&format!(
+            "(?i)(?:^|,){SPACES}{name}{SPACES}={SPACES}([0-9]+)"
+        ))
+        .ok()
     }
     let read = |pattern: &Option<Regex>| {
         let digits = pattern.as_ref()?.captures(features)?.get(1)?;
@@ -153,8 +158,9 @@ pub fn popup_bounds_from_features(features: &str, parent: Option<Rect>) -> Popup
     let height = read(&HEIGHT)
         .unwrap_or(DEFAULT_POPUP_SIZE.1)
         .clamp(MIN_POPUP_SIZE.1, MAX_POPUP_SIZE.1);
-    let middle =
-        |start: f64, room: f64, size: f64| Number::new(js::round(start.max(start + (room - size) / 2.0)));
+    let middle = |start: f64, room: f64, size: f64| {
+        Number::new(js::round(start.max(start + (room - size) / 2.0)))
+    };
     PopupBounds {
         width: Number::new(width),
         height: Number::new(height),
@@ -253,7 +259,9 @@ impl WindowOpenAnswer {
             return Self::Deny;
         }
         if !policy.has_popup_budget() {
-            tracing::warn!("[WINDOW_OPEN] Denied webview popup, pane is at its live popup limit: {url}");
+            tracing::warn!(
+                "[WINDOW_OPEN] Denied webview popup, pane is at its live popup limit: {url}"
+            );
             return Self::Deny;
         }
         let parent = policy.parent_window();
@@ -261,7 +269,10 @@ impl WindowOpenAnswer {
         Self::Allow(Box::new(PopupWindowOptions {
             parent: parent.map(|parent| parent.web_contents_id),
             modal: false,
-            bounds: popup_bounds_from_features(&details.features, parent.map(|parent| parent.bounds)),
+            bounds: popup_bounds_from_features(
+                &details.features,
+                parent.map(|parent| parent.bounds),
+            ),
             min_width: Number::new(MIN_POPUP_SIZE.0),
             min_height: Number::new(MIN_POPUP_SIZE.1),
             frame: true,
@@ -317,8 +328,16 @@ mod tests {
     fn places_a_popup_and_reads_its_keys() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "popup-bounds") {
             let parent: Option<[f64; 4]> = case.argument(1);
-            let parent = parent.map(|[x, y, width, height]| Rect { x, y, width, height });
-            case.assert_returns(&popup_bounds_from_features(&case.argument::<String>(0), parent));
+            let parent = parent.map(|[x, y, width, height]| Rect {
+                x,
+                y,
+                width,
+                height,
+            });
+            case.assert_returns(&popup_bounds_from_features(
+                &case.argument::<String>(0),
+                parent,
+            ));
         }
         for case in load(env!("CARGO_MANIFEST_DIR"), "popup-shortcut") {
             case.assert_returns(&popup_shortcut_for_input(&PopupKey::from_recording(
@@ -380,7 +399,9 @@ mod tests {
                 WindowOpenAnswer::Deny => Value::Null,
                 WindowOpenAnswer::Allow(options) => json!(options),
             };
-            case.assert_returns(&json!({ "options": options, "granted": pane.granted.into_inner() }));
+            case.assert_returns(
+                &json!({ "options": options, "granted": pane.granted.into_inner() }),
+            );
         }
     }
 }

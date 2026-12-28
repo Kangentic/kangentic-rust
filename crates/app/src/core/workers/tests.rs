@@ -85,10 +85,12 @@ impl RetrievalWorkerLauncher for WorkerHere {
         let (events, heard) = unbounded_channel();
         let (ended, end) = channel::<()>();
         let (paths, starting) = (self.paths.clone(), self.starting.clone());
-        thread::Builder::new().name("search".to_owned()).spawn(move || {
-            let setup = move || Self::setup(paths, starting);
-            run_worker(setup, received, &events, ended);
-        })?;
+        thread::Builder::new()
+            .name("search".to_owned())
+            .spawn(move || {
+                let setup = move || Self::setup(paths, starting);
+                run_worker(setup, received, &events, ended);
+            })?;
         lock(&self.ends).push(end);
         Ok(StartedRetrievalWorker {
             process: Arc::new(Posts(Mutex::new(Some(messages)))),
@@ -109,7 +111,9 @@ fn run_worker(
     let _ = events.send(RetrievalWorkerEvent::Spawned);
     let post = events.clone();
     let work = move || -> Result<(), String> {
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build();
         let runtime = runtime.map_err(|error| error.to_string())?;
         let setup = setup().map_err(|error| error.to_string())?;
         let post = Arc::new(move |message| {
@@ -119,11 +123,14 @@ fn run_worker(
         served.map_err(|error| error.to_string())
     };
     // A panic ends the worker alone, and the client starts another, as with a process.
-    let ended = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("it panicked".to_owned()));
+    let ended =
+        catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("it panicked".to_owned()));
     if let Err(error) = &ended {
         tracing::error!("[retrieval-worker] {error}");
     }
-    let _ = events.send(RetrievalWorkerEvent::Exited(Some(i64::from(ended.is_err()))));
+    let _ = events.send(RetrievalWorkerEvent::Exited(Some(i64::from(
+        ended.is_err(),
+    ))));
 }
 
 /// The way to the worker. With none it has nothing more to hear, and ends.
@@ -148,6 +155,14 @@ fn the_worker_finds_the_folder_of_the_core() {
     let folder = tempfile::tempdir().unwrap();
     let guard = RunGuard::new(folder.path()).unwrap();
     let setup = search_setup(&guard).unwrap();
-    assert_eq!(setup.paths.config_dir(), app_paths(&guard).unwrap().config_dir());
-    assert!(setup.paths.projects_dir().starts_with(setup.paths.config_dir()));
+    assert_eq!(
+        setup.paths.config_dir(),
+        app_paths(&guard).unwrap().config_dir()
+    );
+    assert!(
+        setup
+            .paths
+            .projects_dir()
+            .starts_with(setup.paths.config_dir())
+    );
 }

@@ -15,7 +15,8 @@ pub fn expand(text: &str) -> String {
 }
 
 fn fold(text: &str) -> String {
-    static LONG: LazyLock<Regex> = LazyLock::new(|| Regex::new("x{100,}|é{100,}|日{100,}").unwrap());
+    static LONG: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("x{100,}|é{100,}|日{100,}").unwrap());
     LONG.replace_all(text, |found: &Captures<'_>| {
         let mut run = found[0].chars();
         format!("<{}*{}>", run.next().unwrap(), run.count() + 1)

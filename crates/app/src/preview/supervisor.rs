@@ -42,16 +42,25 @@ const SERVER_AGAIN: Duration = Duration::from_secs(15);
 
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";
 
-pub fn run(place: &Place, port: u16, fresh: bool, agents: PreviewAgents) -> Result<ExitCode, AppError> {
+pub fn run(
+    place: &Place,
+    port: u16,
+    fresh: bool,
+    agents: PreviewAgents,
+) -> Result<ExitCode, AppError> {
     let checkout = place.checkout()?;
     let files = Files::new(checkout, port);
     files
         .make_folders()
         .map_err(AppError::io("cannot make the folders of the preview"))?;
-    let log = OpenOptions::new().create(true).append(true).open(files.log());
+    let log = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(files.log());
     let log = Log(log.map_err(AppError::io("cannot write the log of the preview"))?);
     // Nobody sees what this program prints.
-    hold_together(place, port, (fresh, agents), &files, &log).inspect_err(|error| log.say(&error.to_string()))
+    hold_together(place, port, (fresh, agents), &files, &log)
+        .inspect_err(|error| log.say(&error.to_string()))
 }
 
 fn hold_together(
@@ -83,7 +92,10 @@ fn hold_together(
         PreviewAgents::Mock => "Agents: the mock one.",
         PreviewAgents::Real => "Agents: real ones, on the cheapest model at the lowest effort.",
     });
-    if let Some(missing) = original_program().ok().and_then(|app| live::missing_beside(&app)) {
+    if let Some(missing) = original_program()
+        .ok()
+        .and_then(|app| live::missing_beside(&app))
+    {
         log.say(&missing);
     }
     if let Ok(program) = std::env::current_exe() {
@@ -95,7 +107,9 @@ fn hold_together(
     let mut together = None;
     let ended = Preview::prepare(place, port, how, files, log, &stop).and_then(|mut preview| {
         let held = Together::new(&preview.guard);
-        let held = held.map_err(AppError::io("cannot hold the programs of the preview together"))?;
+        let held = held.map_err(AppError::io(
+            "cannot hold the programs of the preview together",
+        ))?;
         preview.run(together.insert(held))
     });
     let exit_code = match ended {
@@ -248,13 +262,16 @@ impl<'a> Preview<'a> {
     ) -> Result<Self, AppError> {
         let checkout = place.checkout()?;
         let own = RunGuard::new(&place.data_dir)?;
-        let build_folder = folder_in(&own, FOLDER).map_err(AppError::io("cannot use the live folder"))?;
+        let build_folder =
+            folder_in(&own, FOLDER).map_err(AppError::io("cannot use the live folder"))?;
         let data = place.preview_data_dir();
         // One of a preview that crashed can still run there.
         end_core(&data)?;
         let guard = RunGuard::new(&data)?;
-        data::make_empty(&data).map_err(AppError::io("cannot empty the data folder of the preview"))?;
-        let newest = folder_in(&guard, "newest").map_err(AppError::io("cannot use the preview's folder"))?;
+        data::make_empty(&data)
+            .map_err(AppError::io("cannot empty the data folder of the preview"))?;
+        let newest =
+            folder_in(&guard, "newest").map_err(AppError::io("cannot use the preview's folder"))?;
         let preview = Self {
             checkout,
             files,
@@ -271,7 +288,8 @@ impl<'a> Preview<'a> {
         };
         fs::create_dir_all(newest).map_err(AppError::io("cannot use the preview's folder"))?;
         // This one is a copy of the program that the launcher was.
-        let this = std::env::current_exe().map_err(AppError::io("cannot tell where this program is"))?;
+        let this =
+            std::env::current_exe().map_err(AppError::io("cannot tell where this program is"))?;
         preview.keep(&this)?;
         Ok(preview)
     }
@@ -310,7 +328,9 @@ impl<'a> Preview<'a> {
             match self.until_ended(clone)? {
                 None => return Ok(0),
                 // The core tries it once more, and shows the Welcome screen when that fails too.
-                Some(ended) if !ended.success() => self.log.say("A copy of the worktree was not made."),
+                Some(ended) if !ended.success() => {
+                    self.log.say("A copy of the worktree was not made.")
+                }
                 Some(_) => {}
             }
         }
@@ -366,8 +386,9 @@ impl<'a> Preview<'a> {
             Found::Nothing => {}
             Found::Building(changed) => {
                 let changed = changed.file_name().unwrap_or_default().to_string_lossy();
-                self.log
-                    .say(&format!("Building the program, because {changed} was saved."));
+                self.log.say(&format!(
+                    "Building the program, because {changed} was saved."
+                ));
             }
             Found::Failed => self
                 .log
@@ -375,9 +396,13 @@ impl<'a> Preview<'a> {
             Found::NewProgram => {
                 self.keep(&Self::built_program()?)?;
                 self.log.say("A core of the new program takes over.");
-                let told = window.stdin.as_mut().map(|input| writeln!(input, "{NEW_CORE}"));
+                let told = window
+                    .stdin
+                    .as_mut()
+                    .map(|input| writeln!(input, "{NEW_CORE}"));
                 if let Some(Err(error)) = told {
-                    self.log.say(&format!("the window does not listen: {error}"));
+                    self.log
+                        .say(&format!("the window does not listen: {error}"));
                 }
             }
         }
@@ -389,7 +414,10 @@ impl<'a> Preview<'a> {
     }
 
     /// Asks until there is an answer. `None` when somebody asked for the end first.
-    fn until<T>(&self, mut ask: impl FnMut() -> Result<Option<T>, AppError>) -> Result<Option<T>, AppError> {
+    fn until<T>(
+        &self,
+        mut ask: impl FnMut() -> Result<Option<T>, AppError>,
+    ) -> Result<Option<T>, AppError> {
         loop {
             if self.stop.is_asked() {
                 return Ok(None);
@@ -402,7 +430,11 @@ impl<'a> Preview<'a> {
     }
 
     fn until_ended(&self, builder: &mut Builder) -> Result<Option<ExitStatus>, AppError> {
-        self.until(|| builder.ended().map_err(AppError::io("cannot wait for a builder")))
+        self.until(|| {
+            builder
+                .ended()
+                .map_err(AppError::io("cannot wait for a builder"))
+        })
     }
 
     /// The seeds of the original, and the copies of the worktree that are its two projects.
@@ -417,7 +449,8 @@ impl<'a> Preview<'a> {
             data::seed(data, self.checkout, version, &now_iso(), agent.as_deref())
         });
         if let Err(error) = seeded {
-            self.log.say(&format!("the settings are not all there: {error}"));
+            self.log
+                .say(&format!("the settings are not all there: {error}"));
         }
         fs::create_dir_all(data::projects_folder(&self.guard))
             .map_err(AppError::io("cannot make the folder of the projects"))?;
@@ -427,7 +460,9 @@ impl<'a> Preview<'a> {
             git.arg(self.checkout).arg(clone).stdin(Stdio::null());
             // The core tries it once more.
             let started = self.log.start(git, "git");
-            started.inspect_err(|error| self.log.say(&error.to_string())).ok()
+            started
+                .inspect_err(|error| self.log.say(&error.to_string()))
+                .ok()
         });
         Ok(clones.collect())
     }
@@ -476,7 +511,8 @@ impl<'a> Preview<'a> {
         });
         self.builders = Some(running);
         if answers.as_ref().is_ok_and(Option::is_some) {
-            self.log.say(&format!("The page comes from http://{address}/."));
+            self.log
+                .say(&format!("The page comes from http://{address}/."));
         }
         answers
     }
@@ -488,10 +524,13 @@ impl<'a> Preview<'a> {
     /// The page that shows an artifact, before each window as in the original. Without it the rest of the app runs.
     fn build_viewer(&self) -> Option<Builder> {
         let folder = beside_this_program().ok()?.join(VIEWER_FOLDER);
-        let started = self.log.start(viewer_build(self.checkout, &folder), "build-page");
+        let started = self
+            .log
+            .start(viewer_build(self.checkout, &folder), "build-page");
         if let Err(error) = &started {
-            self.log
-                .say(&format!("the page that shows an artifact is missing: {error}"));
+            self.log.say(&format!(
+                "the page that shows an artifact is missing: {error}"
+            ));
         }
         started.ok()
     }
@@ -502,7 +541,12 @@ impl<'a> Preview<'a> {
         let copy = || {
             let part = format!("part-{}", std::process::id());
             let build = build_of(&self.program)?;
-            copy_of(&self.program, &build, &folder_in(&self.guard, "core")?, &part)
+            copy_of(
+                &self.program,
+                &build,
+                &folder_in(&self.guard, "core")?,
+                &part,
+            )
         };
         let folder = (!self.fresh).then(|| self.checkout.to_string_lossy());
         let restart_file = self.files.restart();
@@ -531,17 +575,20 @@ impl<'a> Preview<'a> {
             let _ = window.wait();
             return Err(failed()(error));
         }
-        self.log.say(&format!("The window is process {}.", window.id()));
+        self.log
+            .say(&format!("The window is process {}.", window.id()));
         Ok(window)
     }
 
     /// A project of the preview lies in no repository of somebody else, so git looks no further up than its folder.
     fn ceiling(&self) -> Result<OsString, AppError> {
         let before = std::env::var_os(CEILING).unwrap_or_default();
-        let folders = std::env::split_paths(&before).filter(|folder| !folder.as_os_str().is_empty());
+        let folders =
+            std::env::split_paths(&before).filter(|folder| !folder.as_os_str().is_empty());
         let own = std::iter::once(data::projects_folder(&self.guard));
-        std::env::join_paths(folders.chain(own))
-            .map_err(|error| AppError::io("cannot tell git where to stop")(std::io::Error::other(error)))
+        std::env::join_paths(folders.chain(own)).map_err(|error| {
+            AppError::io("cannot tell git where to stop")(std::io::Error::other(error))
+        })
     }
 
     /// Asks the window to close, and keeps to that. Only one that does not hear it is ended, by the handle it has had
@@ -551,7 +598,8 @@ impl<'a> Preview<'a> {
         if let Some(input) = &mut window.stdin
             && let Err(error) = writeln!(input, "{QUIT}")
         {
-            self.log.say(&format!("the window does not listen: {error}"));
+            self.log
+                .say(&format!("the window does not listen: {error}"));
         }
         let end = Instant::now() + WINDOW_ENDS;
         while matches!(window.try_wait(), Ok(None)) {
@@ -608,9 +656,9 @@ impl<'a> Preview<'a> {
             self.log.say("Starting the page's server again.");
             match self.start_builders(None) {
                 Ok(answers) => return Ok(answers),
-                Err(error) => self
-                    .log
-                    .say(&format!("{error}. The window waits, and it is tried again.")),
+                Err(error) => self.log.say(&format!(
+                    "{error}. The window waits, and it is tried again."
+                )),
             }
             let again = Instant::now() + SERVER_AGAIN;
             let waited = self.until(|| Ok((Instant::now() >= again).then_some(())))?;
@@ -648,7 +696,9 @@ fn restart_asked(file: &Path) -> std::io::Result<Option<bool>> {
     let asked = fs::read_to_string(file).unwrap_or_default();
     fs::remove_file(file)?;
     Ok(Some(
-        asked.lines().any(|line| line == DEV_RESTART_BACKGROUND_LINE),
+        asked
+            .lines()
+            .any(|line| line == DEV_RESTART_BACKGROUND_LINE),
     ))
 }
 

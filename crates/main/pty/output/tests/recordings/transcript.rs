@@ -74,7 +74,12 @@ fn stores_what_the_original_stores() {
             let session = text(1);
             match event[0].as_str().unwrap_or_default() {
                 "project" => match event[2].as_str() {
-                    Some(project) => drop(writer.store_mut().projects.insert(session, project.to_owned())),
+                    Some(project) => drop(
+                        writer
+                            .store_mut()
+                            .projects
+                            .insert(session, project.to_owned()),
+                    ),
                     None => drop(writer.store_mut().projects.remove(&session)),
                 },
                 "store" => drop(writer.store_mut().states.insert(session, text(2))),

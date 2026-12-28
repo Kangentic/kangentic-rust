@@ -10,9 +10,12 @@ use kangentic_devtools_screens::renderer::install::{InspectedTerminals, note_toa
 use kangentic_devtools_screens::renderer::lag_recorder::{
     Held, LagPage, LagRecorder, LongAnimationFrameTiming,
 };
-use kangentic_devtools_screens::renderer::state_mirror::{ActiveElement, PageScroll, PreviewStores};
+use kangentic_devtools_screens::renderer::state_mirror::{
+    ActiveElement, PageScroll, PreviewStores,
+};
 use kangentic_devtools_screens::renderer::store_state::{
-    ReadState, StateValue, get_by_path, parse_state_path, read_store_state_from, sanitize_for_serialization,
+    ReadState, StateValue, get_by_path, parse_state_path, read_store_state_from,
+    sanitize_for_serialization,
 };
 use kangentic_port_fixtures::{Case, load};
 use kangentic_ui_stores::toasts::{NewToast, Toast};
@@ -43,8 +46,16 @@ fn state_value(recorded: &Value) -> StateValue {
                     .collect(),
             ),
             Some("Map") => {
-                let member = |pair: &Value| (pair[0].as_str().unwrap().to_owned(), state_value(&pair[1]));
-                StateValue::Map(members["value"].as_array().unwrap().iter().map(member).collect())
+                let member =
+                    |pair: &Value| (pair[0].as_str().unwrap().to_owned(), state_value(&pair[1]));
+                StateValue::Map(
+                    members["value"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(member)
+                        .collect(),
+                )
             }
             Some(other) => unreachable!("a recorded {other}"),
             None => {
@@ -68,7 +79,9 @@ fn a_path_finds_what_the_original_finds() {
     for case in cases("state-by-path") {
         let value = state_value(case.raw_argument(0).unwrap());
         let found = get_by_path(&value, &case.argument::<String>(1));
-        case.assert_returns(&found.map(|found| json!({ "value": sanitize_for_serialization(&found) })));
+        case.assert_returns(
+            &found.map(|found| json!({ "value": sanitize_for_serialization(&found) })),
+        );
     }
 }
 
@@ -145,8 +158,13 @@ enum Step {
     Report,
     Take,
     Supported,
-    Tick { late: f64, times: Option<u32> },
-    Frames { entries: Vec<LongAnimationFrameTiming> },
+    Tick {
+        late: f64,
+        times: Option<u32>,
+    },
+    Frames {
+        entries: Vec<LongAnimationFrameTiming>,
+    },
 }
 
 type Tick = Rc<RefCell<Box<dyn FnMut()>>>;
@@ -190,7 +208,9 @@ impl LagPage for FakePage {
     }
 
     fn every(&self, milliseconds: i32, call: Box<dyn FnMut()>) -> Option<Held> {
-        self.said.borrow_mut().push(json!({ "every": milliseconds }));
+        self.said
+            .borrow_mut()
+            .push(json!({ "every": milliseconds }));
         self.tick.replace(Some(Rc::new(RefCell::new(call))));
         let (tick, said) = (Rc::clone(&self.tick), Rc::clone(&self.said));
         Some(Box::new(Ends(move || {
@@ -352,7 +372,11 @@ fn the_first_snapshot_of_a_page_is_the_original_s() {
         let order: Vec<String> = members.keys().cloned().collect();
         let whole = ["project", "config", "toast"].map(|name| {
             let is_object = members.shift_remove(name).unwrap().is_object();
-            if is_object { "object" } else { "something else" }
+            if is_object {
+                "object"
+            } else {
+                "something else"
+            }
         });
         members.insert("order".to_owned(), json!(order));
         members.insert("whole".to_owned(), json!(whole));
@@ -374,7 +398,11 @@ fn the_snapshot_keeps_the_toasts_the_original_keeps() {
         let app = new_page();
         let store = &app.mirror.stores.toast;
         let add = |id: String| {
-            let toast = NewToast::timed(ToastVariant::Info, "Title".to_owned(), format!("Message {id}"));
+            let toast = NewToast::timed(
+                ToastVariant::Info,
+                "Title".to_owned(),
+                format!("Message {id}"),
+            );
             let toast = Toast::resolve(toast, id, 4000.into(), 0.into());
             store.set(|state| state.add(toast, 5.into()));
         };
@@ -391,7 +419,9 @@ fn the_snapshot_keeps_the_toasts_the_original_keeps() {
             }
         }
         let (scroll, focus) = (PageScroll::default(), ActiveElement::default());
-        let snapshot = app.mirror.build_preview_snapshot(String::new(), scroll, focus);
+        let snapshot = app
+            .mirror
+            .build_preview_snapshot(String::new(), scroll, focus);
         case.assert_returns(&serde_json::to_value(snapshot.unwrap()).unwrap()["recentToasts"]);
     }
 }

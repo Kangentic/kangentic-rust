@@ -95,7 +95,10 @@ impl Platform {
                 && !server.is_empty()
                 && !name.is_empty()
             {
-                return (format!(r"\\{server}\{name}"), parts.next().unwrap_or_default());
+                return (
+                    format!(r"\\{server}\{name}"),
+                    parts.next().unwrap_or_default(),
+                );
             }
         }
         (String::new(), path)

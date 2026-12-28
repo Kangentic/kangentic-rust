@@ -5,7 +5,9 @@
 //! on the engine may call the host before it returns, and the host may then call the engine again. So the
 //! engine holds no borrow of its state while it calls the host.
 
-use kangentic_shared_types::{ActivityReason, ActivityState, ActivityStatsSnapshot, Number, SessionEvent};
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, ActivityStatsSnapshot, Number, SessionEvent,
+};
 use serde::{Deserialize, Serialize};
 
 /// What the engine knows of one session, as far as this crate reads it.
@@ -204,7 +206,12 @@ pub struct EndedTurn {
 
 /// What the engine tells its owner, and asks it (`ActivityEngineCallbacks`, and the option `isHeld`).
 pub trait ActivityEngineHost {
-    fn on_activity_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason);
+    fn on_activity_change(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+        reason: &ActivityReason,
+    );
 
     /// The activity is the same, for another reason.
     fn on_reason_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason);

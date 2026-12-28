@@ -55,7 +55,8 @@ fn writing_to_a_field() {
     });
     check("write-text-target", |case| {
         let page = page(case);
-        let written = write_text_target(&field(&page), &case.argument::<String>(1), case.argument(2));
+        let written =
+            write_text_target(&field(&page), &case.argument::<String>(1), case.argument(2));
         json!([written, submit_text_target(&field(&page)), page.log()])
     });
     check("compose-text-target-value", |case| {
@@ -71,7 +72,12 @@ fn writing_to_a_field() {
     check("write-content-editable", |case| {
         let page = page(case);
         let element = page.find(Some(&case.argument::<String>(1))).unwrap();
-        let written = write_content_editable(&page, &element, &case.argument::<String>(2), case.argument(3));
+        let written = write_content_editable(
+            &page,
+            &element,
+            &case.argument::<String>(2),
+            case.argument(3),
+        );
         json!([written, page.log()])
     });
 }
@@ -111,7 +117,9 @@ fn guest_fields() {
                 "eligible": true, "reason": "ok", "richText": rich_text, "value": value,
                 "selectionStart": selection_start, "selectionEnd": selection_end, "rect": rect,
             }),
-            GuestFieldProbe::Refused { reason, rect: None } => json!({ "eligible": false, "reason": reason }),
+            GuestFieldProbe::Refused { reason, rect: None } => {
+                json!({ "eligible": false, "reason": reason })
+            }
             GuestFieldProbe::Refused { reason, rect } => {
                 json!({ "eligible": false, "reason": reason, "rect": rect })
             }
@@ -144,9 +152,12 @@ fn dictation_anchor() {
         let target: Option<Value> = case.argument(1);
         let id = target.as_ref().and_then(|target| target["id"].as_str());
         let element = page.find(id);
-        let kind = target.as_ref().map(|target| target["kind"].as_str().unwrap());
+        let kind = target
+            .as_ref()
+            .map(|target| target["kind"].as_str().unwrap());
         let is_terminal = kind == Some("terminal");
-        let _registration = terminals.register(Some("session"), element.clone().filter(|_| is_terminal));
+        let _registration =
+            terminals.register(Some("session"), element.clone().filter(|_| is_terminal));
         let target = kind.map(|kind| match kind {
             "input" => DictationAnchorTarget::Input {
                 element: element.unwrap(),
@@ -215,7 +226,10 @@ fn diff_selection() {
         copy_diff_selection(&modified, &original, preferred, |text| {
             copied.push(text.to_owned())
         });
-        json!([get_diff_selection_text(&modified, &original, preferred), copied])
+        json!([
+            get_diff_selection_text(&modified, &original, preferred),
+            copied
+        ])
     });
 }
 
@@ -242,7 +256,8 @@ fn crash_notices() {
         };
         let mut shown: Vec<String> = Vec::new();
         let show = |notice: &CrashNotice| {
-            let toast = crash_notice_toast(notice, Timestamp::UNIX_EPOCH, &TimeZone::UTC, str::to_owned);
+            let toast =
+                crash_notice_toast(notice, Timestamp::UNIX_EPOCH, &TimeZone::UTC, str::to_owned);
             shown.push(toast.title);
         };
         show_waiting_crash_notice(ready(answer), show)

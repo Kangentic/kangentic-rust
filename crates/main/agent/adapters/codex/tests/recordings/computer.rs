@@ -5,7 +5,9 @@ use std::sync::{Arc, Mutex};
 use jiff::tz::TimeZone;
 use kangentic_agent_adapters_shared::codex_aider::machine::Machine;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot, WslCliPlace};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTarget, SshCliPlace, SshRoot, WslCliPlace,
+};
 use kangentic_agent_common::agent::wsl_distro::WslDistroFacts;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::shared::child_env::Environment;
@@ -62,7 +64,11 @@ impl Computer {
             temp: temp.to_owned(),
             environment: Arc::new(Environment::new),
         };
-        Self { disk, clock, machine }
+        Self {
+            disk,
+            clock,
+            machine,
+        }
     }
 
     /// The files the original found.
@@ -90,7 +96,12 @@ pub fn target_named(name: &str, cli: &str) -> Option<CliTarget> {
 }
 
 /// [`target_named`], in a distro with these variables or on a host whose files this computer keeps a copy of.
-pub fn target_with(name: &str, cli: &str, platform: Platform, variables: &Environment) -> Option<CliTarget> {
+pub fn target_with(
+    name: &str,
+    cli: &str,
+    platform: Platform,
+    variables: &Environment,
+) -> Option<CliTarget> {
     let mut facts = distro_facts();
     facts.env.extend(
         variables

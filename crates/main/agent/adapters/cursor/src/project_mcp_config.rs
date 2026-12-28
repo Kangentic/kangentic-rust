@@ -59,7 +59,10 @@ pub fn cursor_project_mcp_config_problem(
     directory: &str,
 ) -> Option<String> {
     let path = path_of(directory, FILE, platform);
-    let is_unusable = matches!(project_file::read(files, &path, SERVERS), ProjectFile::Unusable);
+    let is_unusable = matches!(
+        project_file::read(files, &path, SERVERS),
+        ProjectFile::Unusable
+    );
     is_unusable.then_some(path)
 }
 

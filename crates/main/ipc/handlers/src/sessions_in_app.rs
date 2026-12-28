@@ -29,13 +29,13 @@ use kangentic_pty_lifecycle::terminal_submit::InjectionCommand;
 use kangentic_pty_sessions::agent::SessionAgent;
 use kangentic_pty_sessions::events::{EventKind, Events, ManagerEvent};
 use kangentic_pty_sessions::manager::{
-    AccountHome, CommandSettings, CommandTerminalEnd, EndCommandTerminal, RemoteAdoption, SessionManager,
-    StartError, StartInput,
+    AccountHome, CommandSettings, CommandTerminalEnd, EndCommandTerminal, RemoteAdoption,
+    SessionManager, StartError, StartInput,
 };
 use kangentic_pty_sessions::typing::safe_point::SafePointReader;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, ActivityStatsSnapshot, Number, PerToolStat, Session, SessionRecord,
-    SessionUsage, SpawnSessionInputRestoredGrid, StoredCliTarget, SuspendedBy, Task,
+    ActivityReason, ActivityState, ActivityStatsSnapshot, Number, PerToolStat, Session,
+    SessionRecord, SessionUsage, SpawnSessionInputRestoredGrid, StoredCliTarget, SuspendedBy, Task,
 };
 use kangentic_transition_engine::injection_plan::EffortReports;
 use kangentic_transition_engine::main_thread::Listening;
@@ -51,7 +51,9 @@ use crate::app::{
     Background, Failure, RestartedSessions, SessionPathContext, Sessions, WatchedSessions, Windows,
 };
 use crate::browser::PaneSessions;
-use crate::command_terminals::{CommandTerminalSessions, CommandTerminals, LinkListener, TerminalRestartEnd};
+use crate::command_terminals::{
+    CommandTerminalSessions, CommandTerminals, LinkListener, TerminalRestartEnd,
+};
 use crate::detached::detach;
 use crate::git_stats_capture::{GitStatsCapture, resolve_default_base_branch};
 use crate::ipc_context::AppWindow;
@@ -199,7 +201,9 @@ impl RestartedSessions for AppSessionManager {
     }
 
     fn mark_idle_authoritative(&self, session_id: &str) {
-        self.manager().telemetry().mark_idle_authoritative(session_id);
+        self.manager()
+            .telemetry()
+            .mark_idle_authoritative(session_id);
     }
 
     fn rebuild_queued_command(&self, session_id: &str, settings: &CommandSettings) -> bool {
@@ -217,7 +221,8 @@ impl AccountSessions for AppSessionManager {
     }
 
     fn repoint_account(&self, home_account_id: &str, to_account_id: &str) -> usize {
-        self.manager().repoint_account(home_account_id, to_account_id)
+        self.manager()
+            .repoint_account(home_account_id, to_account_id)
     }
 
     fn read_pending_draft(&self, session_id: &str) -> LocalBoxFuture<'static, Option<String>> {
@@ -313,7 +318,10 @@ impl CommandTerminalSessions for AppSessionManager {
         Box::pin(self.manager().spawn(self.start(request)))
     }
 
-    fn open_ready_shell(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), StartError>> {
+    fn open_ready_shell(
+        &self,
+        request: SpawnRequest,
+    ) -> LocalBoxFuture<'static, Result<(), StartError>> {
         let (manager, start) = (Rc::clone(self.manager()), self.start(request));
         Box::pin(async move { manager.open_ready_shell(start).await })
     }
@@ -344,7 +352,8 @@ impl CommandTerminalSessions for AppSessionManager {
     }
 
     fn set_branch(&self, session_id: &str, branch: &str) {
-        self.manager().set_command_terminal_branch(session_id, branch);
+        self.manager()
+            .set_command_terminal_branch(session_id, branch);
     }
 
     fn last_desktop_grid(&self, session_id: &str) -> Option<SpawnSessionInputRestoredGrid> {
@@ -373,7 +382,8 @@ impl CommandTerminalSessions for AppSessionManager {
     }
 
     fn schedule_keystrokes(&self, session_id: &str, commands: Vec<String>) {
-        let commands: Vec<InjectionCommand> = commands.iter().map(|text| text.as_str().into()).collect();
+        let commands: Vec<InjectionCommand> =
+            commands.iter().map(|text| text.as_str().into()).collect();
         let options = ScheduleKeystrokesOptions::default();
         self.scheduler
             .schedule_keystrokes(session_id, session_id, &commands, options);
@@ -451,7 +461,9 @@ impl RunMetrics for AppRunMetrics {
 
 impl fmt::Debug for AppRunMetrics {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppRunMetrics").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppRunMetrics")
+            .finish_non_exhaustive()
     }
 }
 
@@ -466,7 +478,8 @@ pub struct AppUsageCaptures {
 impl UsageCaptures for AppUsageCaptures {
     fn workflow_agent(&self, database: &Connection, session: &Session) -> Result<(), Failure> {
         let captured = self.metrics.capture_workflow_agent(database, session);
-        self.metrics.report_capture(captured, "workflow_usage_capture");
+        self.metrics
+            .report_capture(captured, "workflow_usage_capture");
         Ok(())
     }
 
@@ -483,9 +496,13 @@ impl UsageCaptures for AppUsageCaptures {
         record: &SessionRecord,
     ) -> Result<(), Failure> {
         let session_type = Some(&*record.session_type);
-        let captured =
-            self.metrics
-                .capture(database, session_id, &record.id, &record.started_at, session_type);
+        let captured = self.metrics.capture(
+            database,
+            session_id,
+            &record.id,
+            &record.started_at,
+            session_type,
+        );
         self.metrics.report_capture(captured, "metrics_capture");
         Ok(())
     }
@@ -493,7 +510,9 @@ impl UsageCaptures for AppUsageCaptures {
 
 impl fmt::Debug for AppUsageCaptures {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppUsageCaptures").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppUsageCaptures")
+            .finish_non_exhaustive()
     }
 }
 
@@ -516,8 +535,14 @@ impl TaskSessions for AppTaskSessions {
         Box::pin(async move { Box::new(place.await) as Held })
     }
 
-    fn reconcile(&self, project_id: &str, task_id: &str) -> Result<(Task, Option<Session>), Failure> {
-        let found = self.reconcile.reconcile_task_session_ref(project_id, task_id)?;
+    fn reconcile(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<(Task, Option<Session>), Failure> {
+        let found = self
+            .reconcile
+            .reconcile_task_session_ref(project_id, task_id)?;
         Ok((found.task, found.live_session))
     }
 
@@ -607,6 +632,8 @@ impl AppWindow for AppMainWindow {
 
 impl fmt::Debug for AppMainWindow {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppMainWindow").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppMainWindow")
+            .finish_non_exhaustive()
     }
 }

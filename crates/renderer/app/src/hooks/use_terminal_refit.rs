@@ -54,7 +54,11 @@ pub const fn resolve_refit_timer_action(
 
 /// What a pane does when the page tells every terminal to take its pane's size.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum PanelResizeAction {
     ImmediateFitFlush,
     DebouncedFit {
@@ -173,7 +177,12 @@ impl<Pane: SizedElement> TerminalRefit<Pane> {
     }
 
     /// Runs `run` later in place of what `timer` waits for.
-    fn later(&self, timer: &Cell<Option<TimerId>>, delay_ms: f64, run: impl FnOnce(&Self) + 'static) {
+    fn later(
+        &self,
+        timer: &Cell<Option<TimerId>>,
+        delay_ms: f64,
+        run: impl FnOnce(&Self) + 'static,
+    ) {
         self.clear(timer);
         let pane = Weak::clone(&self.itself);
         let run = move || {
@@ -181,7 +190,9 @@ impl<Pane: SizedElement> TerminalRefit<Pane> {
                 run(&pane);
             }
         };
-        timer.set(Some(self.window.timers.set_timeout(delay_ms, Box::new(run))));
+        timer.set(Some(
+            self.window.timers.set_timeout(delay_ms, Box::new(run)),
+        ));
     }
 
     fn schedule(&self, delay_ms: f64, by_observer: bool) {
@@ -191,7 +202,9 @@ impl<Pane: SizedElement> TerminalRefit<Pane> {
         self.later(&self.refit, delay_ms, move |pane| {
             pane.refit.take();
             let is_dragging = (pane.window.is_resize_in_progress)();
-            if resolve_refit_timer_action(by_observer, is_dragging) == RefitTimerAction::WaitForGesture {
+            if resolve_refit_timer_action(by_observer, is_dragging)
+                == RefitTimerAction::WaitForGesture
+            {
                 pane.schedule(delay_ms, true);
             } else if !pane.pane.has_room() {
                 // A pane that is folded away keeps its terminal's size.
@@ -233,7 +246,8 @@ impl<Pane: SizedElement> TerminalRefit<Pane> {
             ..
         } = self.options;
         let is_landing = (self.window.is_landing)();
-        let action = resolve_panel_resize_action(defer_container_resize, immediate_panel_resize, is_landing);
+        let action =
+            resolve_panel_resize_action(defer_container_resize, immediate_panel_resize, is_landing);
         let PanelResizeAction::DebouncedFit {
             delay_ms,
             schedule_settle_cleanup,
@@ -272,7 +286,11 @@ impl<Pane: SizedElement> TerminalRefit<Pane> {
 }
 
 /// `element` is the pane, `None` until it is on the page.
-pub fn use_terminal_refit(element: Option<HtmlElement>, options: RefitOptions, terminal: RefitTerminal) {
+pub fn use_terminal_refit(
+    element: Option<HtmlElement>,
+    options: RefitOptions,
+    terminal: RefitTerminal,
+) {
     let page = use_terminal_page();
     let newest = use_hook(|| Rc::new(RefCell::new(terminal.clone())));
     newest.replace(terminal);
@@ -289,7 +307,9 @@ pub fn use_terminal_refit(element: Option<HtmlElement>, options: RefitOptions, t
         let watch = refit.watch();
         let listener = page::window().map(|window| {
             let refit = Rc::clone(&refit);
-            Listener::bubble(&window, "terminal-panel-resize", move |_| refit.panel_resized())
+            Listener::bubble(&window, "terminal-panel-resize", move |_| {
+                refit.panel_resized()
+            })
         });
         Some(Subscription::new(move || drop((watch, listener, refit))))
     });

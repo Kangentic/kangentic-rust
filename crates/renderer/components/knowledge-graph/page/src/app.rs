@@ -57,7 +57,9 @@ impl Deref for KnowledgeGraphApp {
 }
 
 /// Gives the app to every component below.
-pub fn use_knowledge_graph_app_provider(app: impl FnOnce() -> KnowledgeGraphApp) -> KnowledgeGraphApp {
+pub fn use_knowledge_graph_app_provider(
+    app: impl FnOnce() -> KnowledgeGraphApp,
+) -> KnowledgeGraphApp {
     use_context_provider(app)
 }
 

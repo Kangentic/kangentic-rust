@@ -21,7 +21,9 @@ use kangentic_ipc_helpers::task_write_announce::{
 };
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_sessions::manager::CommandSettings;
-use kangentic_shared_types::{BoardProfile, Session, SessionStatus, SuspendedBy, Swimlane, Task, ipc};
+use kangentic_shared_types::{
+    BoardProfile, Session, SessionStatus, SuspendedBy, Swimlane, Task, ipc,
+};
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery};
 use kangentic_transition_engine::session_lifecycle::BrowserHolds;
 use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
@@ -57,7 +59,10 @@ impl RestartedSessions for FakeApp {
     fn live_of_task(&self, task_id: &str) -> Option<Session> {
         let mut sessions = Sessions::list(self).into_iter();
         sessions.find(|session| {
-            let is_live = matches!(session.status, SessionStatus::Running | SessionStatus::Queued);
+            let is_live = matches!(
+                session.status,
+                SessionStatus::Running | SessionStatus::Queued
+            );
             session.task_id == task_id && is_live
         })
     }
@@ -83,7 +88,8 @@ impl RestartedSessions for FakeApp {
 
     fn rebuild_queued_command(&self, session_id: &str, settings: &CommandSettings) -> bool {
         let asked = json!([session_id, settings.model, settings.effort]);
-        self.tell::<Option<bool>>("rebuild", asked).unwrap_or_default()
+        self.tell::<Option<bool>>("rebuild", asked)
+            .unwrap_or_default()
     }
 
     fn drain_queue(&self) {
@@ -102,7 +108,8 @@ impl BoardProfileList for FakeApp {
 
 impl BoardEvents for FakeApp {
     fn board_changed(&self, project_id: &str, change: &TaskBoardChange) -> Result<(), Failure> {
-        let event = json!([{ "projectId": project_id, "change": change.change, "ids": change.ids }]);
+        let event =
+            json!([{ "projectId": project_id, "change": change.change, "ids": change.ids }]);
         self.ask("board-changed", event).map(drop)
     }
 }
@@ -125,8 +132,17 @@ impl TypedMessages for FakeApp {
 }
 
 impl TaskStarts for FakeApp {
-    fn start(&self, project_id: &str, spawn: &PlannedSpawn) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        let asked = json!([spawn.task_id, project_id, spawn.task_title, spawn.swimlane_id]);
+    fn start(
+        &self,
+        project_id: &str,
+        spawn: &PlannedSpawn,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        let asked = json!([
+            spawn.task_id,
+            project_id,
+            spawn.task_title,
+            spawn.swimlane_id
+        ]);
         let started = self.later("auto-spawn", asked);
         Box::pin(async move { started.await.map(drop) })
     }
@@ -504,10 +520,11 @@ pub(super) fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         }
         "suspend" => {
             let source = values.get(2);
-            return ended(
-                app.reconcile
-                    .apply_suspend_db_writes(&values.text(0), &values.text(1), source),
-            );
+            return ended(app.reconcile.apply_suspend_db_writes(
+                &values.text(0),
+                &values.text(1),
+                source,
+            ));
         }
         "restart" => {
             let (reconcile, asked) = (app.reconcile.clone(), values.get::<Restart>(2));
@@ -520,7 +537,8 @@ pub(super) fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
                 session_start_context: asked.session_start_context,
             };
             return Answer::later(async move {
-                let restart = reconcile.restart_for_settings_change(&project_id, "/p", &task_id, request);
+                let restart =
+                    reconcile.restart_for_settings_change(&project_id, "/p", &task_id, request);
                 Ok(match restart.await {
                     SettingsRestart::Restarted => json!({ "ok": true }),
                     SettingsRestart::Declined(reason) => json!({ "ok": false, "reason": reason }),
@@ -568,10 +586,15 @@ pub(super) fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "edit" => return ended(app.edit(values)),
         "changes" => {
             let before = values.get::<Option<Swimlane>>(1);
-            let changes = propagation.column_changes(optional(0).as_deref(), before.as_ref(), &values.get(2));
+            let changes =
+                propagation.column_changes(optional(0).as_deref(), before.as_ref(), &values.get(2));
             let settings = |lane: &Option<Swimlane>| {
                 let lane = lane.as_ref();
-                json!(lane.map(|lane| json!([lane.model_override, lane.effort_override, lane.auto_spawn])))
+                json!(lane.map(|lane| json!([
+                    lane.model_override,
+                    lane.effort_override,
+                    lane.auto_spawn
+                ])))
             };
             let shown = |change: &StrategyChange| {
                 let (before, after) = (settings(&change.before), settings(&change.after));
@@ -580,7 +603,8 @@ pub(super) fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             return Answer::Now(changes.map(|changes| changes.iter().map(shown).collect()));
         }
         "profiles" => {
-            let (previous, next): (Vec<BoardProfile>, Vec<BoardProfile>) = (values.get(0), values.get(1));
+            let (previous, next): (Vec<BoardProfile>, Vec<BoardProfile>) =
+                (values.get(0), values.get(1));
             return ended(propagation.propagate_profiles(&previous, &next, optional(2).as_deref()));
         }
         _ => unreachable!("{method}"),
@@ -624,7 +648,8 @@ fn a_column_that_starts_agents_or_stops_doing_so_has_a_plan() {
         let changes = changes_of(case.argument(0));
         let [held, busy]: [Vec<String>; 2] = [case.argument(1), case.argument(2)];
         let is_in = |ids: &[String], id: &str| ids.iter().any(|listed| listed == id);
-        let plan = plan_auto_spawn_reconcile(&changes, |id| is_in(&held, id), |id| is_in(&busy, id));
+        let plan =
+            plan_auto_spawn_reconcile(&changes, |id| is_in(&held, id), |id| is_in(&busy, id));
         let to_spawn = plan.to_spawn.iter().map(|entry| {
             json!({
                 "taskId": entry.task_id, "taskTitle": entry.task_title, "swimlaneId": entry.swimlane_id,

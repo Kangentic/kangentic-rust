@@ -65,7 +65,9 @@ fn open_for_its_times(path: &str) -> io::Result<File> {
     use std::os::windows::fs::OpenOptionsExt;
 
     const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
-    File::options().access_mode(FILE_WRITE_ATTRIBUTES).open(path)
+    File::options()
+        .access_mode(FILE_WRITE_ATTRIBUTES)
+        .open(path)
 }
 
 /// Opens a file to change its times, which a file that may only be read allows as well.
@@ -169,7 +171,8 @@ impl Machine {
 impl Machine {
     /// Every parent of a folder, the nearest first.
     pub fn parents_of(&self, folder: &str) -> Vec<String> {
-        let next = |folder: &str| Some(self.platform.dirname(folder)).filter(|parent| parent != folder);
+        let next =
+            |folder: &str| Some(self.platform.dirname(folder)).filter(|parent| parent != folder);
         std::iter::successors(next(folder), |folder| next(folder)).collect()
     }
 
@@ -183,7 +186,8 @@ impl Machine {
 
     /// `<config>/projects` for `<config>/projects/<folder>/<file>`.
     pub fn projects_root_of(&self, transcript_path: &str) -> String {
-        self.platform.dirname(&self.platform.dirname(transcript_path))
+        self.platform
+            .dirname(&self.platform.dirname(transcript_path))
     }
 }
 
@@ -232,14 +236,20 @@ mod tests {
         SystemFiles.copy_new(&from, &to).unwrap();
         assert!(fs::metadata(&to).unwrap().permissions().readonly());
         if cfg!(windows) {
-            assert_eq!(SystemFiles.stat(&to).unwrap().modified_ns, 2_000_000_000_000);
+            assert_eq!(
+                SystemFiles.stat(&to).unwrap().modified_ns,
+                2_000_000_000_000
+            );
         }
         SystemFiles.copy_times(&from, &to).unwrap();
         for path in [&from, &to] {
             fs::set_permissions(path, writable.clone()).unwrap();
         }
         assert_eq!(SystemFiles.read(&to).unwrap(), b"plan");
-        assert_eq!(SystemFiles.stat(&to).unwrap().modified_ns, 2_000_000_000_000);
+        assert_eq!(
+            SystemFiles.stat(&to).unwrap().modified_ns,
+            2_000_000_000_000
+        );
         let again = SystemFiles.copy_new(&from, &to).unwrap_err();
         assert_eq!(again.kind(), io::ErrorKind::AlreadyExists);
         assert_eq!(SystemFiles.read(&to).unwrap(), b"plan");
@@ -250,7 +260,9 @@ mod tests {
     fn finds_the_temp_folder_as_node_does() {
         let found = |platform, variables: &[(&str, &str)]| {
             let value = |name: &str| variables.iter().find(|(known, _)| *known == name);
-            temp_directory(platform, |name| value(name).map(|(_, value)| (*value).to_owned()))
+            temp_directory(platform, |name| {
+                value(name).map(|(_, value)| (*value).to_owned())
+            })
         };
         for (variables, folder) in [
             ([("TEMP", r"C:\a\"), ("TMP", r"C:\b")], r"C:\a"),

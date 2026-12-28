@@ -34,7 +34,11 @@ pub(crate) fn until_dropped() -> (Rc<Cell<bool>>, Subscription) {
 }
 
 /// Runs `run` later, unless what comes back is dropped first.
-pub(crate) fn later(timers: &Rc<dyn Timers>, delay_ms: f64, run: impl FnOnce() + 'static) -> Subscription {
+pub(crate) fn later(
+    timers: &Rc<dyn Timers>,
+    delay_ms: f64,
+    run: impl FnOnce() + 'static,
+) -> Subscription {
     let timer = timers.set_timeout(delay_ms, Box::new(run));
     let timers = Rc::clone(timers);
     Subscription::new(move || timers.clear_timeout(timer))

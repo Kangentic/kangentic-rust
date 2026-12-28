@@ -97,7 +97,10 @@ struct Naming(AppThread<NamingDesk>);
 
 impl Naming {
     /// Work of the desk's thread, for one of its questions that takes a while.
-    async fn wait_for<T: Send + 'static, Work: Future<Output = Result<Option<T>, String>> + 'static>(
+    async fn wait_for<
+        T: Send + 'static,
+        Work: Future<Output = Result<Option<T>, String>> + 'static,
+    >(
         &self,
         work: impl FnOnce(Rc<NamingDesk>) -> Work + Send + 'static,
     ) -> Result<Option<T>, String> {
@@ -120,7 +123,8 @@ impl TerminalNamerHost for Naming {
 
     fn session(&self, session_id: &str) -> Option<Session> {
         let id = session_id.to_owned();
-        self.0.ask(move |desk| desk.manager.sessions().session(&id))?
+        self.0
+            .ask(move |desk| desk.manager.sessions().session(&id))?
     }
 
     fn set_label(&self, session_id: &str, label: &str) {
@@ -130,7 +134,10 @@ impl TerminalNamerHost for Naming {
         });
     }
 
-    async fn resolve_naming_agent(&self, project_id: Option<&str>) -> Result<Option<Ticket>, String> {
+    async fn resolve_naming_agent(
+        &self,
+        project_id: Option<&str>,
+    ) -> Result<Option<Ticket>, String> {
         let project_id = project_id.map(str::to_owned);
         let found = self.wait_for(move |desk| async move { desk.resolve(project_id).await });
         Ok(found.await?.map(|number| Ticket {
@@ -147,7 +154,10 @@ impl TerminalNamerHost for Naming {
     }
 
     fn now_ms(&self) -> i64 {
-        #[expect(clippy::cast_possible_truncation, reason = "a whole number of milliseconds")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a whole number of milliseconds"
+        )]
         let now = self.0.ask(|desk| desk.timers.now_ms() as i64);
         now.unwrap_or_default()
     }
@@ -207,7 +217,9 @@ impl TerminalNames {
                         OnTheDesk.spawn(Box::pin(async move { namer.name(job).await }));
                     }
                 }
-                ManagerEvent::SessionRemoved { session_id, .. } => namer.on_session_removed(session_id),
+                ManagerEvent::SessionRemoved { session_id, .. } => {
+                    namer.on_session_removed(session_id)
+                }
                 _ => {}
             })
         })

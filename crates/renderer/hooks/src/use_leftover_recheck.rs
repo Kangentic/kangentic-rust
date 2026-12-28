@@ -36,7 +36,8 @@ struct Questions {
 impl Questions {
     fn watched(&self) -> Recheck {
         let toasts = self.page.toasts.get();
-        let visible: IndexSet<String> = toasts.toasts.iter().map(|toast| toast.id.clone()).collect();
+        let visible: IndexSet<String> =
+            toasts.toasts.iter().map(|toast| toast.id.clone()).collect();
         rows_to_recheck(&self.page.leftovers.get(), &visible)
     }
 
@@ -90,8 +91,12 @@ impl Questions {
         for (report_id, toast_id) in leftover.report_toasts.iter() {
             let report = leftover.reports.get(report_id);
             if report.is_some_and(|report| report_has_settled(report, &leftover.stop_states)) {
-                self.page.toasts.set(|toasts| toasts.dismiss_toast(toast_id));
-                self.page.leftovers.set(|state| state.release_toast(report_id));
+                self.page
+                    .toasts
+                    .set(|toasts| toasts.dismiss_toast(toast_id));
+                self.page
+                    .leftovers
+                    .set(|state| state.release_toast(report_id));
             }
         }
     }

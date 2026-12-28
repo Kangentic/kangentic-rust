@@ -23,8 +23,8 @@ use kangentic_database::SystemStamps;
 use kangentic_i18n::language;
 use kangentic_ipc_handlers::app::Windows;
 use kangentic_ipc_handlers::command_terminals::{
-    AppGit, CliSearch, CommandTerminalParts, CommandTerminalSlots, CommandTerminals, LostCommandTerminal,
-    OpeningPrompts, SavedPrompts, TerminalClis,
+    AppGit, CliSearch, CommandTerminalParts, CommandTerminalSlots, CommandTerminals,
+    LostCommandTerminal, OpeningPrompts, SavedPrompts, TerminalClis,
 };
 use kangentic_ipc_handlers::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::answers::{
@@ -35,17 +35,23 @@ use kangentic_ipc_handlers::register_all::listeners::{
 };
 use kangentic_ipc_handlers::sessions_in_app::{AppSessionManager, AppTerminalRestores};
 use kangentic_ipc_helpers::app::SessionListener;
-use kangentic_ipc_helpers::app::{AgentSessionReport, EventListener, Failure, SessionEvents, UsageListener};
+use kangentic_ipc_helpers::app::{
+    AgentSessionReport, EventListener, Failure, SessionEvents, UsageListener,
+};
 use kangentic_ipc_helpers::command_terminal_background_session::EndedCommandTerminals;
 use kangentic_ipc_helpers::command_terminal_browser::{
     CommandTerminalBrowserCleanup, CommandTerminalBrowserParts, SlotBrowsers,
 };
-use kangentic_ipc_helpers::command_terminal_history::{CommandTerminalHistory, CommandTerminalHistoryParts};
+use kangentic_ipc_helpers::command_terminal_history::{
+    CommandTerminalHistory, CommandTerminalHistoryParts,
+};
 use kangentic_ipc_helpers::command_terminal_leftovers::{
     CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, ReapReportHold,
 };
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::remote_command_terminals::{RemoteCommandTerminalParts, RemoteCommandTerminals};
+use kangentic_ipc_helpers::remote_command_terminals::{
+    RemoteCommandTerminalParts, RemoteCommandTerminals,
+};
 use kangentic_ipc_helpers::spawn_failure::LaunchReports;
 use kangentic_ipc_helpers::task_cleanup::AccountStops;
 use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
@@ -57,8 +63,8 @@ use kangentic_retrieval_index::retrieval_service::RetrievalService;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{
-    AutoCommandMode, BoardPromptSendResult, BoardPromptSendResultOutcome, CommandTerminalHistorySearchResult,
-    Project, Session, SshHostConnectionState,
+    AutoCommandMode, BoardPromptSendResult, BoardPromptSendResultOutcome,
+    CommandTerminalHistorySearchResult, Project, Session, SshHostConnectionState,
 };
 use kangentic_transition_engine::main_thread::Listening;
 use kangentic_transition_engine::transition_engine::{StartCli, StartHosts};
@@ -352,7 +358,11 @@ impl ManagerEvents {
 impl SessionEvents for ManagerEvents {
     fn on_removed(&self, listener: SessionListener) -> Listening {
         self.on(EventKind::SessionRemoved, move |event| {
-            if let ManagerEvent::SessionRemoved { session_id, session } = event {
+            if let ManagerEvent::SessionRemoved {
+                session_id,
+                session,
+            } = event
+            {
                 listener(session_id, Some(session));
             }
         })
@@ -360,7 +370,11 @@ impl SessionEvents for ManagerEvents {
 
     fn on_changed(&self, listener: SessionListener) -> Listening {
         self.on(EventKind::SessionChanged, move |event| {
-            if let ManagerEvent::SessionChanged { session_id, session } = event {
+            if let ManagerEvent::SessionChanged {
+                session_id,
+                session,
+            } = event
+            {
                 listener(session_id, Some(session));
             }
         })
@@ -473,7 +487,11 @@ impl TerminalIndex for Index {
     ) -> LocalBoxFuture<'static, Result<CommandTerminalHistorySearchResult, Failure>> {
         let index = Arc::clone(&self.0);
         let (project_id, query) = (project_id.to_owned(), query.to_owned());
-        Box::pin(async move { Ok(index.search_command_terminal_text(&project_id, &query).await) })
+        Box::pin(async move {
+            Ok(index
+                .search_command_terminal_text(&project_id, &query)
+                .await)
+        })
     }
 }
 
@@ -484,7 +502,10 @@ struct Clis {
 }
 
 impl TerminalClis for Clis {
-    fn find<'a>(&'a self, search: CliSearch<'a>) -> LocalBoxFuture<'a, Result<Option<StartCli>, Failure>> {
+    fn find<'a>(
+        &'a self,
+        search: CliSearch<'a>,
+    ) -> LocalBoxFuture<'a, Result<Option<StartCli>, Failure>> {
         let project = Some(search.project_path);
         Box::pin(async move {
             if search.require_remote
@@ -523,20 +544,29 @@ impl Prompts {
     /// nothing.
     fn running(&self, session_id: Option<&str>) -> Result<Option<(Session, String)>, Failure> {
         let session = session_id.and_then(|id| self.sessions.get(id));
-        let ours =
-            session.filter(|session| is_command_terminal_session(session) && !session.project_id.is_empty());
+        let ours = session.filter(|session| {
+            is_command_terminal_session(session) && !session.project_id.is_empty()
+        });
         let Some(session) = ours else { return Ok(None) };
         let path = self.repos.context(Some(&session.project_id))?.project_path;
         let path = path.filter(|path| !path.is_empty());
         Ok(path.map(|path| (session, path)))
     }
 
-    async fn paste(&self, session_id: Option<String>, prompt_id: Option<String>) -> Result<(), Failure> {
+    async fn paste(
+        &self,
+        session_id: Option<String>,
+        prompt_id: Option<String>,
+    ) -> Result<(), Failure> {
         let (session, project_path) = self
             .running(session_id.as_deref())?
             .ok_or_else(|| RefusalError::new("That Command Terminal is no longer running."))?;
-        let message =
-            resolve_saved_prompt_message(&self.files, &project_path, prompt_id.as_deref(), language())?;
+        let message = resolve_saved_prompt_message(
+            &self.files,
+            &project_path,
+            prompt_id.as_deref(),
+            language(),
+        )?;
         // A terminal has no task to hold the prompt for.
         if !self.sessions.is_writable(&session.id) || self.sessions.is_agent_starting(&session.id) {
             let refusal = "That Command Terminal is still starting. Try again in a moment.";
@@ -593,7 +623,12 @@ impl OpeningPrompts for Openings {
         Box::pin(async move { messages.queued_session_started(&session_id, None).await })
     }
 
-    fn deliver(&self, task_id: &str, session_id: &str, prompt: &str) -> LocalBoxFuture<'static, bool> {
+    fn deliver(
+        &self,
+        task_id: &str,
+        session_id: &str,
+        prompt: &str,
+    ) -> LocalBoxFuture<'static, bool> {
         let messages = Rc::clone(&self.0);
         let opening = OpeningPrompt {
             message: AgentMessage {
@@ -641,7 +676,9 @@ impl HostRecovery for Recovery {
                 .recover_after_host_loss(&lost.sessions, lost.terminals, restore)
                 .await;
             if let Err(error) = recovered {
-                tracing::error!("[pty-host] recovering sessions after the host restarted failed: {error}");
+                tracing::error!(
+                    "[pty-host] recovering sessions after the host restarted failed: {error}"
+                );
             }
         }));
     }

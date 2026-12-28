@@ -11,7 +11,9 @@ use kangentic_analytics::analytics::usage::{AnalyticsFeature, UsageAnalytics};
 use kangentic_analytics::outside::{Clock, Files};
 use kangentic_automations::app::ErrorFacts;
 use kangentic_boards_shared::shared::secrets::SecretVault;
-use kangentic_mobile_bridge_relay::push::registration_store::{GuardedWrites, PushRegistrationStore};
+use kangentic_mobile_bridge_relay::push::registration_store::{
+    GuardedWrites, PushRegistrationStore,
+};
 use kangentic_mobile_bridge_relay::push::wake_channel::WakeChannel;
 use kangentic_mobile_bridge_relay::report::BridgeReports;
 use kangentic_mobile_bridge_relay::transport::factory::TransportFactory;
@@ -29,11 +31,21 @@ use crate::session::forced_redial_reason::ForcedRedialReason;
 /// Makes the connections to the relay.
 pub trait Relay {
     /// One for a slot, which dials once it is told to. The label is for the log.
-    fn transport(&self, relay_url: &str, slot_id: &str, log_label: &str) -> Arc<dyn SessionTransport>;
+    fn transport(
+        &self,
+        relay_url: &str,
+        slot_id: &str,
+        log_label: &str,
+    ) -> Arc<dyn SessionTransport>;
 }
 
 impl Relay for TransportFactory {
-    fn transport(&self, relay_url: &str, slot_id: &str, log_label: &str) -> Arc<dyn SessionTransport> {
+    fn transport(
+        &self,
+        relay_url: &str,
+        slot_id: &str,
+        log_label: &str,
+    ) -> Arc<dyn SessionTransport> {
         Arc::new(self.create(relay_url, slot_id, Some(log_label)))
     }
 }
@@ -53,13 +65,16 @@ pub struct DesktopUsage {
 
 impl BridgeUsage for DesktopUsage {
     fn bridge_used(&self) {
-        self.usage.track_feature_used(AnalyticsFeature::MobileBridge);
+        self.usage
+            .track_feature_used(AnalyticsFeature::MobileBridge);
     }
 
     fn forced_redial(&self, reason: ForcedRedialReason) {
         let props = [("reason".to_owned(), reason.as_str().into())];
-        self.analytics
-            .track_event("mobile_bridge_forced_redial", Some(props.into_iter().collect()));
+        self.analytics.track_event(
+            "mobile_bridge_forced_redial",
+            Some(props.into_iter().collect()),
+        );
     }
 }
 

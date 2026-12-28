@@ -4,7 +4,9 @@ use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::{Message, msg, t};
 use kangentic_shared_domain::js::{first_units, parse_date};
-use kangentic_shared_types::{Number, OrUnknown, PerToolStat, SwimlaneRole, TaskReport, TaskReportColumn};
+use kangentic_shared_types::{
+    Number, OrUnknown, PerToolStat, SwimlaneRole, TaskReport, TaskReportColumn,
+};
 use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::isolated_badge::IsolatedIcon;
@@ -26,7 +28,10 @@ const COPIED_MS: u32 = 1500;
 pub fn elapsed_ms_of(report: &TaskReport, zone: &TimeZone) -> Option<f64> {
     let time = |text: &Option<String>| parse_date(text.as_deref()?, zone);
     let elapsed = time(&report.ended_at)? - time(&report.started_at)?;
-    #[expect(clippy::cast_precision_loss, reason = "a span of dates fits a float exactly")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a span of dates fits a float exactly"
+    )]
     (elapsed >= 0).then_some(elapsed as f64)
 }
 
@@ -89,7 +94,10 @@ pub fn SessionPill(conversation_id: String, #[props(default)] isolated: bool) ->
         let (rings, is_copied, life) = (app.clone(), is_copied.clone(), life.clone());
         drop(app.start(async move {
             if let Err(error) = copying.await {
-                tracing::warn!("[completed-task] conversation id copy failed: {}", error.message);
+                tracing::warn!(
+                    "[completed-task] conversation id copy failed: {}",
+                    error.message
+                );
                 return;
             }
             is_copied.set(|copied| copied.0 = true);

@@ -91,7 +91,8 @@ fn what_the_lock_allows() {
             id,
             role: serde_json::from_value(target["role"].clone()).unwrap(),
         });
-        let (stopped, from_role): (bool, Option<SwimlaneRole>) = (case.argument(2), case.argument(3));
+        let (stopped, from_role): (bool, Option<SwimlaneRole>) =
+            (case.argument(2), case.argument(3));
         json!({
             "refusal": board_move_refusal(workflow.as_ref(), &card, target, stopped, from_role),
             "locked": workflow.as_ref().map(|workflow| is_locked_on_board(workflow, stopped, from_role)),
@@ -105,5 +106,7 @@ fn what_the_lock_allows() {
             translated_workflow_refusal(&message, card.display_id),
         )
     });
-    check("board-waiting", |case| board_waiting(flow(case, 0).as_ref()));
+    check("board-waiting", |case| {
+        board_waiting(flow(case, 0).as_ref())
+    });
 }

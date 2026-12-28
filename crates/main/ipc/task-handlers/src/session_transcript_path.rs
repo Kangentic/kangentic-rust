@@ -78,7 +78,8 @@ impl TranscriptPaths {
     ) -> bool {
         self.try_write(session_id, write).unwrap_or_else(|error| {
             let tags = [("stage", stage)];
-            self.reports.report(SESSION_TRANSCRIPT_PATH, &*error, &tags, &[]);
+            self.reports
+                .report(SESSION_TRANSCRIPT_PATH, &*error, &tags, &[]);
             false
         })
     }
@@ -92,7 +93,11 @@ impl TranscriptPaths {
             return Ok(false);
         }
         let has_no_row = self.sessions.get(session_id).is_some_and(|session| {
-            session.transient == Some(true) || session.workflow_id.flatten().is_some_and(|id| !id.is_empty())
+            session.transient == Some(true)
+                || session
+                    .workflow_id
+                    .flatten()
+                    .is_some_and(|id| !id.is_empty())
         });
         if has_no_row {
             return Ok(false);
@@ -104,12 +109,17 @@ impl TranscriptPaths {
         let Some(database) = self.repos.databases.open(&project_id) else {
             return Ok(false);
         };
-        Ok(write(&SessionRepository::new(&database, &*self.repos.stamps))?)
+        Ok(write(&SessionRepository::new(
+            &database,
+            &*self.repos.stamps,
+        ))?)
     }
 }
 
 impl fmt::Debug for TranscriptPaths {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TranscriptPaths").finish_non_exhaustive()
+        formatter
+            .debug_struct("TranscriptPaths")
+            .finish_non_exhaustive()
     }
 }

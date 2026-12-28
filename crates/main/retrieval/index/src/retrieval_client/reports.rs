@@ -64,7 +64,10 @@ impl WorkerReports {
         Self {
             app,
             calls,
-            write_lock_probe: ChokepointReporter::new("retrieval_write_lock_probe", Arc::clone(&reports)),
+            write_lock_probe: ChokepointReporter::new(
+                "retrieval_write_lock_probe",
+                Arc::clone(&reports),
+            ),
             reports,
             relayed: Mutex::default(),
         }
@@ -85,7 +88,9 @@ impl WorkerReports {
         ]
         .map(str::to_owned);
         let details = ChokepointDetails {
-            tags: [("method".to_owned(), method.to_owned())].into_iter().collect(),
+            tags: [("method".to_owned(), method.to_owned())]
+                .into_iter()
+                .collect(),
             fingerprint: Some(fingerprint.to_vec()),
             ..ChokepointDetails::default()
         };
@@ -116,7 +121,8 @@ impl WorkerReports {
             "loaded" => ended,
             cause => load_cause(cause),
         });
-        let first_run = (code == VEC_LOAD_FAILURE_CODE).then(|| self.app.first_run_after_update().as_str());
+        let first_run =
+            (code == VEC_LOAD_FAILURE_CODE).then(|| self.app.first_run_after_update().as_str());
         let tags = [
             ("code", Some(code)),
             ("load_cause", message.load_cause.as_deref().map(load_cause)),
@@ -130,7 +136,10 @@ impl WorkerReports {
             ("vec_late_load", late_load),
             ("first_run_after_update", first_run),
         ];
-        let named = message.error_code.as_deref().or(message.error_name.as_deref());
+        let named = message
+            .error_code
+            .as_deref()
+            .or(message.error_name.as_deref());
         let fingerprint = ["retrieval-worker", code, named.unwrap_or("none")].map(str::to_owned);
         let details = ReportDetails {
             tags: tags

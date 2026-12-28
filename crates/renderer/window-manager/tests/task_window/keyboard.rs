@@ -81,8 +81,9 @@ impl Keyboard {
             if event.is_stopped.get() {
                 return;
             }
-            let hears =
-                |known: &&Listener| known.kind == InputKind::KeyDown && (known.target, known.first) == at;
+            let hears = |known: &&Listener| {
+                known.kind == InputKind::KeyDown && (known.target, known.first) == at
+            };
             let listeners: Vec<Handler> = {
                 let listeners = self.listeners.borrow();
                 let heard = listeners.iter().filter(hears);
@@ -94,7 +95,13 @@ impl Keyboard {
 }
 
 impl InputPage for Keyboard {
-    fn listen(&self, target: InputTarget, kind: InputKind, first: bool, run: Handler) -> Subscription {
+    fn listen(
+        &self,
+        target: InputTarget,
+        kind: InputKind,
+        first: bool,
+        run: Handler,
+    ) -> Subscription {
         let id = self.last_id.get() + 1;
         self.last_id.set(id);
         self.listeners.borrow_mut().push(Listener {

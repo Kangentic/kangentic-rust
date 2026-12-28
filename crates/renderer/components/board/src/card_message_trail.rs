@@ -58,7 +58,8 @@ pub fn excerpt_lines_for(density: &CardDensity) -> ExcerptLines {
     }
 }
 
-pub const TRAIL_WELL_CLASS: &str = "rounded bg-surface-hover/50 px-2 py-1.5 font-mono text-xs leading-4";
+pub const TRAIL_WELL_CLASS: &str =
+    "rounded bg-surface-hover/50 px-2 py-1.5 font-mono text-xs leading-4";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrailMode {

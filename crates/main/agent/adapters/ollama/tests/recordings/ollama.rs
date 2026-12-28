@@ -15,7 +15,8 @@ use crate::bench::{Bench, distro_target, printed, variables};
 use crate::load;
 
 const CLI: &str = "/usr/local/bin/ollama";
-const HELP: &str = "      --think string[=\"true\"]   Enable thinking mode: true/false or high/medium/low\n";
+const HELP: &str =
+    "      --think string[=\"true\"]   Enable thinking mode: true/false or high/medium/low\n";
 const LIST: &str = "NAME  ID  SIZE  MODIFIED\nqwen3:8b  abc  5 GB  now\n";
 
 fn adapter(bench: &Bench) -> OllamaAdapter {
@@ -106,7 +107,10 @@ async fn starts_as_the_original_on(platform: Platform, recording: &str) {
             assert_eq!(json!(found.effort_levels), json!(levels));
         }
         let command = adapter.build_command(&options);
-        case.assert_returns(&(&command, OllamaAdapter::configured_model_from_command(&command)));
+        case.assert_returns(&(
+            &command,
+            OllamaAdapter::configured_model_from_command(&command),
+        ));
     }
 }
 
@@ -149,11 +153,17 @@ async fn asks_for_models_and_levels_apart() {
     let whole = json!({ "supportsModelOverride": true, "models": models, "effortLevels": levels });
     assert_eq!(discover(CLI, printed(LIST), printed(HELP)).await, whole);
     let found = discover(CLI, failed(), printed(HELP)).await;
-    assert_eq!((found.get("models"), &found["effortLevels"]), (None, &levels));
+    assert_eq!(
+        (found.get("models"), &found["effortLevels"]),
+        (None, &levels)
+    );
     // A help that cannot be read keeps the levels of an earlier one, and one that names none does not.
     assert_eq!(discover(CLI, printed(LIST), failed()).await, whole);
     // Another CLI has levels of its own.
-    assert_eq!(discover("/opt/other/ollama", failed(), failed()).await, none);
+    assert_eq!(
+        discover("/opt/other/ollama", failed(), failed()).await,
+        none
+    );
     assert_eq!(discover(CLI, printed(""), printed("")).await, none);
     assert_eq!(discover(CLI, failed(), failed()).await, none);
 }
@@ -232,7 +242,11 @@ async fn reads_the_levels_before_a_start() {
     let adapter = adapter(&bench);
     adapter.ensure_trust().await;
     assert!(asked(&bench).is_empty());
-    let answers = [printed("ollama version is 0.40.14"), printed(LIST), printed(HELP)];
+    let answers = [
+        printed("ollama version is 0.40.14"),
+        printed(LIST),
+        printed(HELP),
+    ];
     bench.programs.answers.lock().unwrap().extend(answers);
     let found = adapter.detect(Some(CLI), DetectOptions::default()).await;
     assert_eq!(found.version.as_deref(), Some("0.40.14"));
@@ -248,7 +262,10 @@ async fn answers_with_the_chosen_model() {
     for model in [None, Some(" ")] {
         let refused = adapter.answer_from_context("?".to_owned(), CLI, "/work", model, None);
         let refused = refused.await.unwrap_err().to_string();
-        assert_eq!(refused, "choose a model for Ollama in Settings > Knowledge Graph");
+        assert_eq!(
+            refused,
+            "choose a model for Ollama in Settings > Knowledge Graph"
+        );
     }
     let answer = async |effort| {
         let print = ("Four.\n".to_owned(), 0);

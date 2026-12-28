@@ -46,14 +46,19 @@ impl HostProcessTable {
     }
 
     async fn list(&self) -> Vec<ProcessInfo> {
-        if let Some(list_windows) = self.list_windows.as_ref().filter(|_| !self.has_failed.get()) {
+        if let Some(list_windows) = self
+            .list_windows
+            .as_ref()
+            .filter(|_| !self.has_failed.get())
+        {
             let rows = list_windows().await;
             // This program is one of them, so an empty list is a failure.
             if !rows.is_empty() {
                 return rows.iter().map(process_info_of).collect();
             }
             let error = RemoteError::new("Windows listed no process");
-            self.errors.report(HandledErrorCode::ProcessTableFallback, &error);
+            self.errors
+                .report(HandledErrorCode::ProcessTableFallback, &error);
             self.has_failed.set(true);
             tracing::warn!(
                 "[PTY-HOST] Toolhelp process listing failed; the watcher falls back to the PowerShell probe: {}",

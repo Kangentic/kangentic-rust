@@ -114,20 +114,30 @@ async fn five_leaves_and_rejoins_lose_and_repeat_nothing() {
     let (mut view, _input) = window.join_terminal(terminal.id, from).await.unwrap();
     read(&mut view, &mut seen, usize::MAX).await;
     let printed = printing.await.unwrap();
-    assert!(seen == printed, "read {} bytes of {}", seen.len(), printed.len());
+    assert!(
+        seen == printed,
+        "read {} bytes of {}",
+        seen.len(),
+        printed.len()
+    );
 }
 
 /// Not a test of its own: what the second process does.
 // runs-here: crashes only itself, and only as the process the test above starts
 #[tokio::test]
 async fn again() {
-    let Some((task, folder)) = asked_to() else { return };
+    let Some((task, folder)) = asked_to() else {
+        return;
+    };
     assert_eq!(task, "read and crash");
     let guard = kangentic_run_guard::RunGuard::new(&folder).unwrap();
     let terminal: TerminalId =
         serde_json::from_slice(&std::fs::read(folder.join("terminal")).unwrap()).unwrap();
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
-    let (mut view, _input) = window.join_terminal(terminal, JoinFrom::Oldest).await.unwrap();
+    let (mut view, _input) = window
+        .join_terminal(terminal, JoinFrom::Oldest)
+        .await
+        .unwrap();
     let mut seen = Vec::new();
     read(&mut view, &mut seen, CRASH_AFTER).await;
     std::fs::write(folder.join("seen"), &seen).unwrap();
@@ -147,7 +157,10 @@ async fn a_window_away_too_long_is_told_exactly_what_it_missed() {
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
 
     terminal.output.append(&[b'a'; 300]);
-    let (mut view, _input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
+    let (mut view, _input) = window
+        .join_terminal(terminal.id, JoinFrom::Oldest)
+        .await
+        .unwrap();
     let mut seen = Vec::new();
     read(&mut view, &mut seen, 300).await;
     drop(view);
@@ -160,7 +173,10 @@ async fn a_window_away_too_long_is_told_exactly_what_it_missed() {
         .unwrap();
     assert_eq!(
         soon(view.next()).await.unwrap(),
-        TerminalEvent::Gap { from: 300, to: 1300 }
+        TerminalEvent::Gap {
+            from: 300,
+            to: 1300
+        }
     );
     let mut held = 0;
     while let TerminalEvent::Output { at, bytes } = soon(view.next()).await.unwrap() {
@@ -180,18 +196,27 @@ async fn refuses_what_it_cannot_continue() {
     terminal.output.append(b"four");
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
 
-    let past = window.join_terminal(terminal.id, JoinFrom::Offset(5)).await.err();
+    let past = window
+        .join_terminal(terminal.id, JoinFrom::Offset(5))
+        .await
+        .err();
     assert!(
         matches!(past, Some(LinkError::PastEnd { asked: 5, end: 4 })),
         "{past:?}"
     );
     // A window that reads it when it is forgotten gets the rest and the end.
-    let (mut view, _input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
+    let (mut view, _input) = window
+        .join_terminal(terminal.id, JoinFrom::Oldest)
+        .await
+        .unwrap();
     core.terminals.forget(terminal.id);
     let mut seen = Vec::new();
     read(&mut view, &mut seen, usize::MAX).await;
     assert_eq!(seen, b"four");
-    let forgotten = window.join_terminal(terminal.id, JoinFrom::Oldest).await.err();
+    let forgotten = window
+        .join_terminal(terminal.id, JoinFrom::Oldest)
+        .await
+        .err();
     assert!(
         matches!(forgotten, Some(LinkError::UnknownTerminal)),
         "{forgotten:?}"
@@ -202,6 +227,12 @@ async fn refuses_what_it_cannot_continue() {
     let core = Core::start(&guard, Role::Terminals, Services::new());
     let other = core.terminals.open(OutputLimits::default());
     assert_eq!(other.id, terminal.id);
-    let other_run = window.join_terminal(terminal.id, JoinFrom::Oldest).await.err();
-    assert!(matches!(other_run, Some(LinkError::OtherRun)), "{other_run:?}");
+    let other_run = window
+        .join_terminal(terminal.id, JoinFrom::Oldest)
+        .await
+        .err();
+    assert!(
+        matches!(other_run, Some(LinkError::OtherRun)),
+        "{other_run:?}"
+    );
 }

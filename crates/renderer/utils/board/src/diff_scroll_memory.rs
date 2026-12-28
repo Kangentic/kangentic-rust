@@ -16,7 +16,11 @@ pub struct DiffScrollPosition {
 
 /// What the viewer does once a file's diff is there.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum DiffScrollAction {
     Restore { position: DiffScrollPosition },
     RevealLineInCenter { line_number: u32 },

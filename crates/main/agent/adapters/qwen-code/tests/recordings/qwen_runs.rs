@@ -16,7 +16,8 @@ use crate::bench::{Bench, failed, printed, variables};
 use crate::support::{first_page, place_of};
 
 const ID: &str = "6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f";
-const HELP: &str = "  -m, --model              Model  [string]\n  -p, --prompt             Prompt\n";
+const HELP: &str =
+    "  -m, --model              Model  [string]\n  -p, --prompt             Prompt\n";
 const CHATS: &str = "/home/dev/.qwen/projects/-work/chats";
 /// The same of a Qwen in a distro, for `C:\work`.
 const CHATS_IN_DISTRO: &str = "//wsl.localhost/Ubuntu/home/dev/.qwen/projects/-mnt-c-work/chats";
@@ -74,7 +75,10 @@ async fn answers_a_question() {
 /// `qwen-capability-discovery.test.ts` and `qwen-capability-discovery-runtime.test.ts`
 #[tokio::test]
 async fn asks_a_cli_what_it_can_do() {
-    let bench = Bench::new(Platform::Linux, variables([("QWEN_RUNTIME_DIR", "/runtime")]));
+    let bench = Bench::new(
+        Platform::Linux,
+        variables([("QWEN_RUNTIME_DIR", "/runtime")]),
+    );
     let adapter = QwenAdapter::new(bench.services);
     let chat = |root: &str, project: &str| format!("{root}/projects/{project}/chats/s.jsonl");
     let answered = |model: &str| json!({ "type": "assistant", "model": model }).to_string();
@@ -129,12 +133,14 @@ async fn asks_a_cli_in_a_distro_what_it_can_do() {
         variables([("QWEN_RUNTIME_DIR", r"C:\runtime")]),
     );
     let answered = |model: &str| json!({ "type": "assistant", "model": model }).to_string();
-    bench
-        .disk
-        .put("C:/runtime/projects/a/chats/s.jsonl", answered("of-windows"));
-    bench
-        .disk
-        .put(&format!("{CHATS_IN_DISTRO}/s.jsonl"), answered("of-the-distro"));
+    bench.disk.put(
+        "C:/runtime/projects/a/chats/s.jsonl",
+        answered("of-windows"),
+    );
+    bench.disk.put(
+        &format!("{CHATS_IN_DISTRO}/s.jsonl"),
+        answered("of-the-distro"),
+    );
     bench.programs.answer(printed(HELP));
     let adapter = QwenAdapter::new(bench.services);
     let capabilities = adapter
@@ -152,7 +158,9 @@ async fn asks_a_cli_in_a_distro_what_it_can_do() {
 async fn finds_qwen() {
     let bench = Bench::new(Platform::Linux, Environment::new());
     let adapter = QwenAdapter::new(bench.services);
-    let missing = adapter.detect(Some("/none/qwen"), DetectOptions::default()).await;
+    let missing = adapter
+        .detect(Some("/none/qwen"), DetectOptions::default())
+        .await;
     assert!(!missing.found);
     adapter.invalidate_detection_cache();
     bench.disk.put("/custom/qwen", "");
@@ -160,7 +168,10 @@ async fn finds_qwen() {
     let found = adapter
         .detect(Some("/custom/qwen"), DetectOptions::default())
         .await;
-    assert_eq!((found.found, found.version.as_deref()), (true, Some("0.25.2")));
+    assert_eq!(
+        (found.found, found.version.as_deref()),
+        (true, Some("0.25.2"))
+    );
 
     let bench = Bench::new(Platform::Linux, Environment::new());
     let program = "/home/dev/.bun/bin/qwen";
@@ -210,10 +221,14 @@ async fn waits_for_the_file_of_a_conversation() {
     let adapter = Arc::new(QwenAdapter::new(bench.services));
     let path = format!("{CHATS}/{ID}.jsonl");
     let started_at = tokio::time::Instant::now();
-    assert_eq!(adapter.locate_session_history_file(ID, "/work", None).await, None);
+    assert_eq!(
+        adapter.locate_session_history_file(ID, "/work", None).await,
+        None
+    );
     assert_eq!(started_at.elapsed(), Duration::from_secs(5));
     let looking = Arc::clone(&adapter);
-    let found = tokio::spawn(async move { looking.locate_session_history_file(ID, "/work", None).await });
+    let found =
+        tokio::spawn(async move { looking.locate_session_history_file(ID, "/work", None).await });
     tokio::time::sleep(Duration::from_millis(1200)).await;
     bench.disk.put(&path, "");
     assert_eq!(found.await.unwrap(), Some(path));
@@ -261,7 +276,9 @@ async fn reads_the_conversation_of_a_run() {
     bench
         .disk
         .put(&format!("{CHATS}/{ID}.jsonl"), format!("{chat}\n"));
-    bench.disk.put("/reported.jsonl", answer("r1", 0, 100, 10) + "\n");
+    bench
+        .disk
+        .put("/reported.jsonl", answer("r1", 0, 100, 10) + "\n");
     let input = |transcript_path| RunTranscriptInput {
         transcript_path,
         agent_session_id: Some(ID),
@@ -297,7 +314,8 @@ async fn reads_the_conversation_of_a_run() {
         (2, parsed.source_path)
     );
     let request = first_page();
-    let TranscriptPageRead::Page(page) = adapter.read_transcript_page(ID, "/work", &request, None) else {
+    let TranscriptPageRead::Page(page) = adapter.read_transcript_page(ID, "/work", &request, None)
+    else {
         panic!("no page")
     };
     assert_eq!(page.entries.len(), 2);
@@ -308,8 +326,16 @@ async fn reads_the_conversation_of_a_run() {
             is_gone
         );
     }
-    assert!(adapter.stat_subagent_transcripts(ID, "/work", None).is_none());
-    assert!(!adapter.parse_subagent_usage(ID, "/work", None).directory_present);
+    assert!(
+        adapter
+            .stat_subagent_transcripts(ID, "/work", None)
+            .is_none()
+    );
+    assert!(
+        !adapter
+            .parse_subagent_usage(ID, "/work", None)
+            .directory_present
+    );
 }
 
 /// `qwen-command-injection-verifier.test.ts`
@@ -335,12 +361,14 @@ fn says_whether_qwen_took_a_message() {
     // The conversation of a Qwen in a distro is there.
     let bench = Bench::new(Platform::Windows, Environment::new());
     let adapter = QwenAdapter::new(bench.services);
-    bench
-        .disk
-        .put(&format!("{CHATS_IN_DISTRO}/{ID}.jsonl"), format!("{turn}\n"));
+    bench.disk.put(
+        &format!("{CHATS_IN_DISTRO}/{ID}.jsonl"),
+        format!("{turn}\n"),
+    );
     let distro = to_stored_cli_target(&place_of("distro").unwrap());
     let mut context = json!({ "type": "command-injection", "text": "/review", "agentSessionId": ID, "cwd": "C:\\work", "sentAt": sent_at, "mode": "submitted" });
-    let took = |context: &Value| adapter.was_submitted(&serde_json::from_value(context.clone()).unwrap());
+    let took =
+        |context: &Value| adapter.was_submitted(&serde_json::from_value(context.clone()).unwrap());
     assert!(!took(&context));
     context["cliTarget"] = json!(distro);
     assert!(took(&context));

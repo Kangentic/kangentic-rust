@@ -26,9 +26,9 @@ pub fn program_directory_of(current_folder: &str, script_path: &str) -> Option<S
 /// A folder name that is a version: no install in progress, and not the folder the program runs in.
 fn is_version(name: &str) -> bool {
     let is_plain = name.starts_with(|first: char| first.is_ascii_alphanumeric())
-        && name
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-'));
+        && name.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
+        });
     is_plain && name != "run" && !name.ends_with(".partial") && !name.ends_with(".upload")
 }
 

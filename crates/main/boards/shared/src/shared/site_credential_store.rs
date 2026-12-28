@@ -68,7 +68,10 @@ impl<Credential: SiteCredential> SiteCredentialStore<Credential> {
         self.saves.run(async move {
             let mut sites = store.load_for_save().await?;
             sites.insert(credential.site().to_owned(), credential);
-            store.file.write(&json!({ "sites": sites }).to_string()).await
+            store
+                .file
+                .write(&json!({ "sites": sites }).to_string())
+                .await
         })
     }
 
@@ -92,7 +95,10 @@ fn parse_stored<Credential: SiteCredential>(
     let sites: Vec<(String, Value)> = match stored.get_mut("sites").map(Value::take) {
         Some(Value::Object(sites)) => sites.into_iter().collect(),
         // `Object.entries` names the members of a list by their place.
-        Some(Value::Array(sites)) => (0..).map(|place: usize| place.to_string()).zip(sites).collect(),
+        Some(Value::Array(sites)) => (0..)
+            .map(|place: usize| place.to_string())
+            .zip(sites)
+            .collect(),
         _ => return Ok(None),
     };
     let whole = sites

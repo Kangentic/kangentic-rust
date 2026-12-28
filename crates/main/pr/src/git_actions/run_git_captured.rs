@@ -105,7 +105,10 @@ pub async fn run_git_captured<Argument: AsRef<str> + Sync>(
     args: &[Argument],
     options: CaptureOptions,
 ) -> Result<CapturedGitRun, GitError> {
-    let args: Vec<String> = args.iter().map(|argument| argument.as_ref().to_owned()).collect();
+    let args: Vec<String> = args
+        .iter()
+        .map(|argument| argument.as_ref().to_owned())
+        .collect();
     if let Some(remote) = git.remote_git_runner_for(directory) {
         return match remote.run(&args, Some(options.timeout)).await {
             Ok(result) => Ok(CapturedGitRun {
@@ -213,7 +216,10 @@ mod tests {
         let run = run_git_captured(&scripted.git, "/repo", &["push"], CaptureOptions::default())
             .await
             .unwrap();
-        assert_eq!((run.exit_code, run.unfinished), (None, Some(Unfinished::Timeout)));
+        assert_eq!(
+            (run.exit_code, run.unfinished),
+            (None, Some(Unfinished::Timeout))
+        );
     }
 
     #[tokio::test]

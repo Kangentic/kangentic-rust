@@ -132,7 +132,8 @@ pub fn resolve_arrival_focus(input: ArrivalFocusInput<'_>) -> ArrivalFocusDecisi
 #[must_use]
 pub fn focus_is_in_typing_surface(page: &impl Page) -> bool {
     page.active_element().is_some_and(|active| {
-        !page.is_body(&active) && active.matches("input, textarea, select, [contenteditable=\"true\"]")
+        !page.is_body(&active)
+            && active.matches("input, textarea, select, [contenteditable=\"true\"]")
     })
 }
 
@@ -143,7 +144,13 @@ pub fn is_arriving_terminal_visible<CurrentPage: Page>(
     page: &CurrentPage,
     element: &CurrentPage::Element,
 ) -> bool {
-    const PLACES: [(f64, f64); 5] = [(0.5, 0.5), (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)];
+    const PLACES: [(f64, f64); 5] = [
+        (0.5, 0.5),
+        (0.25, 0.25),
+        (0.75, 0.25),
+        (0.25, 0.75),
+        (0.75, 0.75),
+    ];
     let rect = element.rect();
     if !rect.has_area() {
         return false;
@@ -180,7 +187,8 @@ impl ArrivalFocus {
     pub fn claim_arrival_focus(&self, session_id: Option<&str>, layers: &TerminalWindowLayers<'_>) {
         let Some(session_id) = session_id.filter(|id| !id.is_empty()) else {
             self.claim.replace(None);
-            self.trace.trace_with(None, "arrival-claim-clear", || json!({}));
+            self.trace
+                .trace_with(None, "arrival-claim-clear", || json!({}));
             return;
         };
         let fingerprint = layers.focus_fingerprint();
@@ -199,7 +207,8 @@ impl ArrivalFocus {
     #[must_use]
     pub fn is_arrival_claimed(&self, session_id: &str, layers: &TerminalWindowLayers<'_>) -> bool {
         self.claim.borrow().as_ref().is_some_and(|claim| {
-            claim.session_id == session_id && claim.is_live(&layers.focus_fingerprint(), self.clock.now())
+            claim.session_id == session_id
+                && claim.is_live(&layers.focus_fingerprint(), self.clock.now())
         })
     }
 

@@ -76,13 +76,18 @@ pub fn parse_artifact_request_path(raw_url: &str) -> Option<ArtifactRequest> {
 }
 
 fn is_token(text: &str) -> bool {
-    text.len() == 48 && text.bytes().all(|byte| matches!(byte, b'a'..=b'f' | b'0'..=b'9'))
+    text.len() == 48
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'a'..=b'f' | b'0'..=b'9'))
 }
 
 /// Whether a request names this computer, which one from a page that points a name of its own here does not.
 #[must_use]
 pub fn is_allowed_host(host: Option<&str>, port: u16) -> bool {
-    host.is_some_and(|host| host == format!("127.0.0.1:{port}") || host == format!("localhost:{port}"))
+    host.is_some_and(|host| {
+        host == format!("127.0.0.1:{port}") || host == format!("localhost:{port}")
+    })
 }
 
 /// The part of a file a `Range` header asks for.

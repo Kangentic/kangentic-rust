@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
@@ -67,7 +69,9 @@ impl Target {
             return Ok(None);
         };
         let task = tasks.get_by_id(&task_id)?;
-        let summaries = task.iter().flat_map(|task| task.local_artifacts.iter().flatten());
+        let summaries = task
+            .iter()
+            .flat_map(|task| task.local_artifacts.iter().flatten());
         let local_pages: HashSet<&str> = summaries
             .filter_map(|summary| Some(summary.published.as_ref()?.url.as_str()))
             .collect();
@@ -163,7 +167,9 @@ impl ArtifactLinks {
         let is_publish = source == TaskArtifactSource::Publish;
         let account_id = row.and_then(|row| row.account_id);
         let target = Target {
-            task_id: task_id.or(designed_task).or_else(|| sessions.task_id(session?)),
+            task_id: task_id
+                .or(designed_task)
+                .or_else(|| sessions.task_id(session?)),
             account_id: account_id.filter(|id| is_publish && !id.is_empty()),
             session_id,
             source,

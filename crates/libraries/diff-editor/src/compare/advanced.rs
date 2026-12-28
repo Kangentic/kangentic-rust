@@ -4,7 +4,8 @@
 
 use super::algorithms::{Sequence, SequenceDiff, Span, dynamic_programming, myers};
 use super::heuristics::{
-    extend_to_words, optimize, remove_short_lines_between, remove_short_matches, remove_short_text_between,
+    extend_to_words, optimize, remove_short_lines_between, remove_short_matches,
+    remove_short_text_between,
 };
 use super::{CompareOptions, Deadline, Pace, js_trim, js_trim_end, js_trim_start};
 use crate::ranges::{Change, InnerChange, LineRange, LinesDiff, Position, Range};
@@ -58,7 +59,10 @@ pub(super) async fn compare<P: Pace>(
             } else if modified[other].is_empty() {
                 0.1
             } else {
-                #[expect(clippy::cast_precision_loss, reason = "a line has fewer characters than that")]
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "a line has fewer characters than that"
+                )]
                 let length = modified[other].len() as f64;
                 1.0 + libm::log(1.0 + length)
             }
@@ -79,7 +83,8 @@ pub(super) async fn compare<P: Pace>(
             for index in 0..equal_lines {
                 let (one, other) = (first_done + index, second_done + index);
                 if original.get(one) != modified.get(other) {
-                    let line = SequenceDiff::new(Span::new(one, one + 1), Span::new(other, other + 1));
+                    let line =
+                        SequenceDiff::new(Span::new(one, one + 1), Span::new(other, other + 1));
                     hit_timeout |= refine(
                         original,
                         modified,
@@ -161,7 +166,12 @@ async fn refine<P: Pace>(
 /// `toRangeMapping2`: whole lines as a range of characters. Where a side has no line after it, both sides take the
 /// line end before them instead.
 fn ranges_of(diff: &SequenceDiff, original: &[Vec<u16>], modified: &[Vec<u16>]) -> (Range, Range) {
-    let starts = |span: Span| Range::new(Position::new(span.start + 1, 1), Position::new(span.end + 1, 1));
+    let starts = |span: Span| {
+        Range::new(
+            Position::new(span.start + 1, 1),
+            Position::new(span.end + 1, 1),
+        )
+    };
     let end_of = |line: usize, lines: &[Vec<u16>]| {
         // Line 0 is the start of the text, and one past the last is its end.
         if line == 0 {
@@ -179,8 +189,9 @@ fn ranges_of(diff: &SequenceDiff, original: &[Vec<u16>], modified: &[Vec<u16>]) 
         };
         return (lines(diff.first, original), lines(diff.second, modified));
     }
-    let ends =
-        |span: Span, lines: &[Vec<u16>]| Range::new(end_of(span.start, lines), end_of(span.end, lines));
+    let ends = |span: Span, lines: &[Vec<u16>]| {
+        Range::new(end_of(span.start, lines), end_of(span.end, lines))
+    };
     (ends(diff.first, original), ends(diff.second, modified))
 }
 
@@ -216,7 +227,11 @@ fn group(inner: &[InnerChange], original: &[Vec<u16>], modified: &[Vec<u16>]) ->
     changes
 }
 
-fn lines_of(change: &InnerChange, original: &[Vec<u16>], modified: &[Vec<u16>]) -> (LineRange, LineRange) {
+fn lines_of(
+    change: &InnerChange,
+    original: &[Vec<u16>],
+    modified: &[Vec<u16>],
+) -> (LineRange, LineRange) {
     let (first, second) = (change.original, change.modified);
     let length = |lines: &[Vec<u16>], line: usize| {
         line.checked_sub(1)
@@ -269,7 +284,11 @@ impl Sequence for LineSequence<'_> {
                     .count()
             })
         };
-        let before = indentation(offset.checked_sub(1).and_then(|index| self.lines.get(index)));
+        let before = indentation(
+            offset
+                .checked_sub(1)
+                .and_then(|index| self.lines.get(index)),
+        );
         let after = indentation(self.lines.get(offset));
         1000 - i64::try_from(before + after).unwrap_or(i64::MAX)
     }
@@ -321,7 +340,10 @@ impl CharSlice {
             }
             slice.trimmed.push(cut);
             if number == range.end.line {
-                let length = min((range.end.column - 1).saturating_sub(start + cut), line.len());
+                let length = min(
+                    (range.end.column - 1).saturating_sub(start + cut),
+                    line.len(),
+                );
                 slice
                     .units
                     .extend_from_slice(line.get(..length).unwrap_or_default());
@@ -370,7 +392,8 @@ impl CharSlice {
     /// The word that holds the character at `offset`.
     pub fn word_at(&self, offset: usize) -> Option<Span> {
         let is_word = |unit: &u16| {
-            char::from_u32(u32::from(*unit)).is_some_and(|character| character.is_ascii_alphanumeric())
+            char::from_u32(u32::from(*unit))
+                .is_some_and(|character| character.is_ascii_alphanumeric())
         };
         self.units.get(offset).filter(|unit| is_word(unit))?;
         let start = self.units[..offset]
@@ -389,14 +412,19 @@ impl CharSlice {
     }
 
     pub fn whole_lines(&self, span: Span) -> Span {
-        let after_start = self.line_offsets.partition_point(|start| *start <= span.start);
+        let after_start = self
+            .line_offsets
+            .partition_point(|start| *start <= span.start);
         let start = after_start
             .checked_sub(1)
             .map_or(0, |index| self.line_offsets[index]);
         let at_end = self.line_offsets.partition_point(|start| *start < span.end);
         Span::new(
             start,
-            self.line_offsets.get(at_end).copied().unwrap_or(self.units.len()),
+            self.line_offsets
+                .get(at_end)
+                .copied()
+                .unwrap_or(self.units.len()),
         )
     }
 }

@@ -85,7 +85,9 @@ impl RecapTurns {
             timer: None,
         };
         let recap = Rc::new(RefCell::new(recap));
-        self.sessions.borrow_mut().insert(session_id.to_owned(), recap);
+        self.sessions
+            .borrow_mut()
+            .insert(session_id.to_owned(), recap);
     }
 
     /// `noteRecapSessionIdle`, at a time in milliseconds since 1970.
@@ -114,7 +116,10 @@ impl RecapTurns {
             return true;
         }
         turn_started_at.is_some_and(|started_at| {
-            !recap.is_prompted_after_idle || recap.first_idle_at.is_some_and(|idle_at| started_at < idle_at)
+            !recap.is_prompted_after_idle
+                || recap
+                    .first_idle_at
+                    .is_some_and(|idle_at| started_at < idle_at)
         })
     }
 
@@ -131,7 +136,11 @@ impl RecapTurns {
     }
 
     /// `whenRecapTurnEnds`: whether what waited may go on. The wait counts from the call on.
-    pub fn ended(self: &Rc<Self>, session_id: &str, timeout_ms: f64) -> LocalBoxFuture<'static, bool> {
+    pub fn ended(
+        self: &Rc<Self>,
+        session_id: &str,
+        timeout_ms: f64,
+    ) -> LocalBoxFuture<'static, bool> {
         let Some(recap) = self.entry(session_id) else {
             return Box::pin(async { true });
         };
@@ -233,7 +242,9 @@ impl RecapTurns {
             state.session_id.clone_from(&replacement);
             state.is_wait_paused = false;
         }
-        self.sessions.borrow_mut().insert(replacement, recap.clone());
+        self.sessions
+            .borrow_mut()
+            .insert(replacement, recap.clone());
         self.arm(&recap);
         Ok(result)
     }

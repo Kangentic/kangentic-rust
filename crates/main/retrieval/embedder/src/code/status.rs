@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::clock::Clock;
 use kangentic_retrieval_index::branch_git::TreeEntry;
-use kangentic_retrieval_index::retrieval_service::{BranchReading, BranchSize, CodeStatus, CodeStatusInput};
+use kangentic_retrieval_index::retrieval_service::{
+    BranchReading, BranchSize, CodeStatus, CodeStatusInput,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphCodeStatus, KnowledgeGraphCodeStatusState, Number};
 use tokio::runtime::Handle;
@@ -62,7 +64,11 @@ impl<Git: DefaultBranch + 'static> BranchCodeStatus<Git> {
     }
 }
 
-async fn read_size(git: &impl DefaultBranch, project_path: &str, base_branch: &str) -> BranchReading {
+async fn read_size(
+    git: &impl DefaultBranch,
+    project_path: &str,
+    base_branch: &str,
+) -> BranchReading {
     // The original has no size either when git fails, and so says that nothing is committed.
     let Some(head) = git.read_head(project_path, base_branch).await else {
         return BranchReading::NoCommit;
@@ -74,7 +80,12 @@ async fn read_size(git: &impl DefaultBranch, project_path: &str, base_branch: &s
 }
 
 impl<Git: DefaultBranch + 'static> CodeStatus for BranchCodeStatus<Git> {
-    fn branch_size(&self, project_id: &str, project_path: &str, base_branch: &str) -> BranchReading {
+    fn branch_size(
+        &self,
+        project_id: &str,
+        project_path: &str,
+        base_branch: &str,
+    ) -> BranchReading {
         let key = (project_id.to_owned(), base_branch.to_owned());
         let mut sizes = lock(&self.sizes);
         let last = sizes.read.get(&key).cloned();
@@ -126,7 +137,11 @@ pub fn code_status(input: &CodeStatusInput) -> Option<KnowledgeGraphCodeStatus> 
                 files: size.files,
                 passages: size.passages,
                 minutes_left: minutes_for(size.passages),
-                ..nothing(if input.on { State::Reading } else { State::Estimate })
+                ..nothing(if input.on {
+                    State::Reading
+                } else {
+                    State::Estimate
+                })
             }),
         };
     }

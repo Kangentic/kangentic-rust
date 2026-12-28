@@ -10,7 +10,8 @@ use kangentic_transition_engine::spawn_progress::SpawnProgress;
 
 use super::is_on;
 use crate::updater::{
-    AgentActivitySource, UpdaterDeps, WorkingAgentReader, changes_agent_activity, count_working_local_agents,
+    AgentActivitySource, UpdaterDeps, WorkingAgentReader, changes_agent_activity,
+    count_working_local_agents,
 };
 
 /// The session manager, as far as the updater asks it.
@@ -253,7 +254,10 @@ mod tests {
             world.sessions.0.emit(&event);
         }
         world.starts.emit("task", SpawnPhase::StartingAgent);
-        assert_eq!((world.changes.get(), world.sessions.0.listener_count()), (0, 0));
+        assert_eq!(
+            (world.changes.get(), world.sessions.0.listener_count()),
+            (0, 0)
+        );
     }
 
     #[test]

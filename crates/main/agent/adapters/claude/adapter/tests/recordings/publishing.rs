@@ -84,10 +84,13 @@ fn canvas(count: usize, pictures: &[usize]) -> Option<Vec<PublishFile>> {
         files: Vec::new(),
     };
     let mut boards = vec![board; count];
-    let pictures = pictures.iter().enumerate().map(|(index, size)| PublishFile {
-        path: format!("files/{index}.png"),
-        bytes: vec![0; *size],
-    });
+    let pictures = pictures
+        .iter()
+        .enumerate()
+        .map(|(index, size)| PublishFile {
+            path: format!("files/{index}.png"),
+            bytes: vec![0; *size],
+        });
     boards[0].files = pictures.collect();
     design_canvas_files("C", &boards, RECORDED_AT_MS)
 }

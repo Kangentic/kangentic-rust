@@ -34,7 +34,9 @@ mod tests {
         setting.apply(true);
         let heard = Rc::new(RefCell::new(Vec::new()));
         let listener = heard.clone();
-        setting.set_listener(Some(Rc::new(move |enabled| listener.borrow_mut().push(enabled))));
+        setting.set_listener(Some(Rc::new(move |enabled| {
+            listener.borrow_mut().push(enabled)
+        })));
         setting.apply(false);
         setting.apply(true);
         setting.set_listener(None);

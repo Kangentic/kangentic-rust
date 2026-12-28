@@ -1,2 +1,3 @@
-max_width = 110
+# The width is the default, 100. Git gives a checkout on Windows other line ends than the recordings and the scripts
+# expect, so these stay the same on every system.
 newline_style = "Unix"

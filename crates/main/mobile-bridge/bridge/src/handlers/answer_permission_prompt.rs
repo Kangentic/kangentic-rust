@@ -27,12 +27,19 @@ fn printable_keys(keystrokes: &str) -> String {
 }
 
 /// What the log says, so a prompt that was answered wrongly can be looked into.
-fn describe_answered_prompt(app: &PhoneApp, session_id: &str, awaited: &str, keystrokes: &str) -> String {
+fn describe_answered_prompt(
+    app: &PhoneApp,
+    session_id: &str,
+    awaited: &str,
+    keystrokes: &str,
+) -> String {
     let now = app.timers.now_ms();
     let seconds_since = |then: f64| Number::from(round((now - then) / 1000.0));
     let call = app.sessions.open_tool_call(session_id, awaited);
     let since = call.as_ref().map(|call| call.since.get());
-    let open_for = since.map_or_else(String::new, |since| format!(", open {} s", seconds_since(since)));
+    let open_for = since.map_or_else(String::new, |since| {
+        format!(", open {} s", seconds_since(since))
+    });
     let typed_at = app.sessions.last_user_input_at(session_id);
     let typed_since = match (since, typed_at) {
         (Some(since), Some(typed_at)) if typed_at > since => format!(
@@ -53,7 +60,8 @@ fn describe_answered_prompt(app: &PhoneApp, session_id: &str, awaited: &str, key
 /// # Errors
 /// When the payload is bad.
 pub fn answer_permission_prompt(app: &PhoneApp, payload: &Value) -> Result<Answer, Failure> {
-    let payload = parse_capability_request_payload(CapabilityVerb::AnswerPermissionPrompt, payload)?;
+    let payload =
+        parse_capability_request_payload(CapabilityVerb::AnswerPermissionPrompt, payload)?;
     let CapabilityRequestPayload::AnswerPermissionPrompt(request) = payload else {
         return Ok(Answer::Done(None));
     };

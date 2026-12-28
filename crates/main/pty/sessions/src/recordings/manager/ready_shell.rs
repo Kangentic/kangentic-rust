@@ -31,7 +31,13 @@ fn on_first_story(play: impl AsyncFnOnce(&Player, &Story)) {
 /// The log since the last look, without its times.
 fn entries(player: &Player) -> Vec<Value> {
     let without_time = |entry: Value| Value::from(entry.as_array().unwrap()[1..].to_vec());
-    player.fake.log.take().into_iter().map(without_time).collect()
+    player
+        .fake
+        .log
+        .take()
+        .into_iter()
+        .map(without_time)
+        .collect()
 }
 
 fn asked_for_shells(entries: &[Value]) -> usize {

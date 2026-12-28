@@ -6,8 +6,8 @@ use std::hash::BuildHasher;
 use jiff::tz::TimeZone;
 use kangentic_shared_domain::activity_engine::ActivityDisposition;
 use kangentic_shared_types::{
-    ActivityState, ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, Number, OrUnknown,
-    StringEnum,
+    ActivityState, ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, Number,
+    OrUnknown, StringEnum,
 };
 use rusqlite::{Connection, Row, ToSql, params};
 use serde::{Deserialize, Serialize};
@@ -143,7 +143,11 @@ impl<'db> ActivityIntervalStore<'db> {
     ///
     /// # Errors
     /// When the start is no valid time, or the row cannot be written.
-    pub fn open_interval(&self, input: &OpenIntervalInput, recorded_at: &str) -> Result<(), IntervalError> {
+    pub fn open_interval(
+        &self,
+        input: &OpenIntervalInput,
+        recorded_at: &str,
+    ) -> Result<(), IntervalError> {
         self.db
             .prepare_cached(
                 "INSERT INTO session_activity_intervals
@@ -263,7 +267,13 @@ impl<'db> ActivityIntervalStore<'db> {
             } else {
                 "app-quit"
             };
-            closed += close.execute(params![ended_ms, iso_text(ended_ms)?, ended_ms, trigger, row.id])?;
+            closed += close.execute(params![
+                ended_ms,
+                iso_text(ended_ms)?,
+                ended_ms,
+                trigger,
+                row.id
+            ])?;
         }
         Ok(closed)
     }
@@ -287,7 +297,10 @@ impl<'db> ActivityIntervalStore<'db> {
     ///
     /// # Errors
     /// When the database cannot be read.
-    pub fn for_session(&self, session_id: &str) -> Result<Vec<SessionActivityInterval>, IntervalError> {
+    pub fn for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<SessionActivityInterval>, IntervalError> {
         self.intervals(
             "SELECT * FROM session_activity_intervals WHERE session_id = ? ORDER BY started_ms ASC",
             &[&session_id],

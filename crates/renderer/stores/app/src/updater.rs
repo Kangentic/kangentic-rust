@@ -1,6 +1,8 @@
 //! The Updates page and the update that waits: `updater-store.ts`.
 
-use kangentic_shared_types::{ReleaseHistoryEntry, ReleaseHistoryResult, UpdatePhase, UpdateStatus};
+use kangentic_shared_types::{
+    ReleaseHistoryEntry, ReleaseHistoryResult, UpdatePhase, UpdateStatus,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::handle::{handle, state};
@@ -115,10 +117,10 @@ impl UpdaterState {
     }
 
     pub fn receive_status(&mut self, status: UpdateStatus) {
-        if self
-            .history
-            .needs_reload(status.version.as_deref(), self.history_requested_for.as_deref())
-        {
+        if self.history.needs_reload(
+            status.version.as_deref(),
+            self.history_requested_for.as_deref(),
+        ) {
             self.history = ReleaseHistory::Idle;
         }
         self.status = status.into();
@@ -172,7 +174,9 @@ impl Updater {
                 Ok(status) => {
                     this.set(|state| state.receive_status(status));
                 }
-                Err(error) => this.window().report_failure("updater", "load_status", &error),
+                Err(error) => this
+                    .window()
+                    .report_failure("updater", "load_status", &error),
             }
         })
     }
@@ -182,7 +186,10 @@ impl Updater {
         let this = self.clone();
         self.start(async move {
             let state = this.get();
-            if matches!(state.history, ReleaseHistory::Loading | ReleaseHistory::Ok { .. }) {
+            if matches!(
+                state.history,
+                ReleaseHistory::Loading | ReleaseHistory::Ok { .. }
+            ) {
                 return;
             }
             let requested_for = state.status.version.clone();
@@ -196,12 +203,16 @@ impl Updater {
                 },
                 Ok(ReleaseHistoryResult::Failed { .. }) => ReleaseHistory::Error,
                 Err(error) => {
-                    this.window().report_failure("updater", "load_history", &error);
+                    this.window()
+                        .report_failure("updater", "load_history", &error);
                     ReleaseHistory::Error
                 }
             };
             // Another version may have come while this was under way.
-            let reload = loaded.needs_reload(this.get().status.version.as_deref(), requested_for.as_deref());
+            let reload = loaded.needs_reload(
+                this.get().status.version.as_deref(),
+                requested_for.as_deref(),
+            );
             this.set(|state| state.history = if reload { ReleaseHistory::Idle } else { loaded });
         })
     }

@@ -99,7 +99,11 @@ async fn is_local_branch(git: &GitClient, name: &str) -> Result<bool, GitError> 
 }
 
 /// `isCheckedOut(git, ref, mustBeClean)`
-async fn is_checked_out(git: &GitClient, reference: &str, must_be_clean: bool) -> Result<bool, GitError> {
+async fn is_checked_out(
+    git: &GitClient,
+    reference: &str,
+    must_be_clean: bool,
+) -> Result<bool, GitError> {
     let head = git.raw(&["symbolic-ref", "-q", "HEAD"]).await?;
     let head = js::trim(&head);
     if head != format!("refs/heads/{reference}") {
@@ -189,7 +193,11 @@ pub async fn check_out_ref(
 
 impl Worktrees {
     /// `addWorktree(git, add)`. An error says what is left in the folder.
-    pub(crate) async fn add_worktree(&self, git: &GitClient, add: WorktreeAdd<'_>) -> Result<(), GitError> {
+    pub(crate) async fn add_worktree(
+        &self,
+        git: &GitClient,
+        add: WorktreeAdd<'_>,
+    ) -> Result<(), GitError> {
         let was_free = self
             .is_folder_free(add.worktree_path, add.reuses_empty_folder)
             .await;
@@ -250,7 +258,9 @@ impl Worktrees {
         // Without the option for long paths, git takes every file with one for deleted. The worktree's own
         // settings get it only later.
         let mut args = long_paths_command_config(self.platform());
-        args.extend(["status", "--porcelain", "--branch", "--untracked-files=all"].map(str::to_owned));
+        args.extend(
+            ["status", "--porcelain", "--branch", "--untracked-files=all"].map(str::to_owned),
+        );
         let status = self.raw(add.worktree_path, &args).await?;
         match is_clean(&status) {
             Some(true) => Ok(AfterFailedAdd::Finished),
@@ -281,7 +291,10 @@ impl Worktrees {
     async fn is_folder_free(&self, folder: &str, empty_counts: bool) -> bool {
         let platform = self.platform();
         let path = folder.to_owned();
-        match self.on_disk(move |disk| disk.readdir(&path, platform)).await {
+        match self
+            .on_disk(move |disk| disk.readdir(&path, platform))
+            .await
+        {
             Ok(names) => empty_counts && names.is_empty(),
             Err(error) => error.is("ENOENT"),
         }
@@ -317,8 +330,10 @@ mod tests {
             if script.is_empty() {
                 return;
             }
-            self.repository
-                .write(".git/hooks/post-checkout", &format!("#!/bin/sh\n{script}\n"));
+            self.repository.write(
+                ".git/hooks/post-checkout",
+                &format!("#!/bin/sh\n{script}\n"),
+            );
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
@@ -336,7 +351,11 @@ mod tests {
         }
 
         /// Adds a worktree on the new branch `task`, or detached, and gives what a failure left.
-        async fn add(&self, expected: ExpectedHead, reuses: bool) -> Result<(), Option<WorktreeLeft>> {
+        async fn add(
+            &self,
+            expected: ExpectedHead,
+            reuses: bool,
+        ) -> Result<(), Option<WorktreeLeft>> {
             let path = self.repository.at("tree");
             let mut args = long_paths_command_config(self.worktrees.platform());
             args.extend(["worktree", "add"].map(str::to_owned));
@@ -344,7 +363,9 @@ mod tests {
                 ExpectedHead::Branch(_) => {
                     args.extend(["-b".into(), "task".into(), path.clone(), "main".into()])
                 }
-                ExpectedHead::DetachedAt(_) => args.extend(["--detach".into(), path.clone(), "main".into()]),
+                ExpectedHead::DetachedAt(_) => {
+                    args.extend(["--detach".into(), path.clone(), "main".into()])
+                }
             }
             let add = WorktreeAdd {
                 worktree_path: &path,
@@ -374,7 +395,10 @@ mod tests {
 
         let fixture = Fixture::new("exit 1");
         let commit = start_commit_of(&fixture.git().await, "main").await;
-        assert_eq!(fixture.add(ExpectedHead::DetachedAt(commit), false).await, Ok(()));
+        assert_eq!(
+            fixture.add(ExpectedHead::DetachedAt(commit), false).await,
+            Ok(())
+        );
 
         let fixture = Fixture::new("exit 1");
         fixture.repository.make_folder("tree");
@@ -404,11 +428,16 @@ mod tests {
         );
 
         let fixture = Fixture::new("exit 1");
-        assert_eq!(fixture.add(ExpectedHead::DetachedAt(None), false).await, modified);
+        assert_eq!(
+            fixture.add(ExpectedHead::DetachedAt(None), false).await,
+            modified
+        );
         let other = "a".repeat(40);
         let fixture = Fixture::new("exit 1");
         assert_eq!(
-            fixture.add(ExpectedHead::DetachedAt(Some(other)), false).await,
+            fixture
+                .add(ExpectedHead::DetachedAt(Some(other)), false)
+                .await,
             modified
         );
     }
@@ -447,7 +476,10 @@ mod tests {
             reuses_empty_folder: false,
             signal: Some(&signal),
         };
-        let added = fixture.worktrees.add_worktree(&fixture.git().await, add).await;
+        let added = fixture
+            .worktrees
+            .add_worktree(&fixture.git().await, add)
+            .await;
         assert!(matches!(added, Err(GitError::Command(error)) if error.worktree_left.is_none()));
     }
 
@@ -473,7 +505,11 @@ mod tests {
         assert_eq!(head(), "HEAD");
         check_out_ref(&git, &folder, &last, true).await.unwrap();
 
-        assert!(check_out_ref(&git, &folder, "nowhere", false).await.is_err());
+        assert!(
+            check_out_ref(&git, &folder, "nowhere", false)
+                .await
+                .is_err()
+        );
         // HEAD is at the branch's commit, and not on the branch.
         let is_on = is_checked_out(&git, "main", false).await;
         assert!(!is_on.unwrap());

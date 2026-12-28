@@ -41,7 +41,9 @@ fn snapping_with_the_keys() {
             SnapAction::Maximize => json!({ "kind": "maximize" }),
             SnapAction::Restore => json!({ "kind": "restore" }),
             SnapAction::Dock(edge) => json!({ "kind": "dock", "edge": edge }),
-            SnapAction::Snap(zone) => json!({ "kind": "snap", "zone": zone, "geometry": zone.geometry() }),
+            SnapAction::Snap(zone) => {
+                json!({ "kind": "snap", "zone": zone, "geometry": zone.geometry() })
+            }
         });
     }
 }

@@ -11,8 +11,8 @@ use kangentic_browser_cdp::page_read::ReadDeadline;
 use kangentic_browser_cdp::selector::SelectorMatch;
 use kangentic_browser_cdp::types::QueryAllResult;
 use kangentic_browser_cdp::{
-    ClickButton, CommandError, DriveTier, DriverError, EvaluationError, KeyPress, PageDriver, SelectOutcome,
-    run_with_drive_tier,
+    ClickButton, CommandError, DriveTier, DriverError, EvaluationError, KeyPress, PageDriver,
+    SelectOutcome, run_with_drive_tier,
 };
 use kangentic_port_fixtures::load;
 use serde::Serialize;
@@ -97,7 +97,8 @@ fn which(options: &Value) -> SelectorMatch {
 }
 
 fn argument<T: DeserializeOwned>(arguments: &Value, index: impl serde_json::value::Index) -> T {
-    serde_json::from_value(arguments[index].clone()).unwrap_or_else(|error| panic!("{arguments}: {error}"))
+    serde_json::from_value(arguments[index].clone())
+        .unwrap_or_else(|error| panic!("{arguments}: {error}"))
 }
 
 impl Player {
@@ -153,8 +154,12 @@ impl Player {
             "removeVirtualAuthenticator" => self.note(driver.remove_virtual_authenticator()),
             "setDeviceMetrics" => self.note(driver.set_device_metrics(argument(arguments, 0))),
             "clearDeviceMetrics" => self.note(driver.clear_device_metrics()),
-            "setNetworkConditions" => self.note(driver.set_network_conditions(argument(arguments, 0))),
-            "setCpuThrottlingRate" => self.note(driver.set_cpu_throttling_rate(argument(arguments, 0))),
+            "setNetworkConditions" => {
+                self.note(driver.set_network_conditions(argument(arguments, 0)))
+            }
+            "setCpuThrottlingRate" => {
+                self.note(driver.set_cpu_throttling_rate(argument(arguments, 0)))
+            }
             "setRequestHolds" => self.note(driver.set_request_holds(argument(arguments, 0))),
             "setDialogResponse" => {
                 self.note(std::future::ready(
@@ -163,7 +168,9 @@ impl Player {
             }
             "dismissedBeforeunloadSince" => {
                 let since = Timestamp::from_millisecond(argument(arguments, 0)).unwrap();
-                self.note(std::future::ready(driver.dismissed_beforeunload_since(since)));
+                self.note(std::future::ready(
+                    driver.dismissed_beforeunload_since(since),
+                ));
             }
             other => self.call_on_page(other, arguments),
         }
@@ -182,7 +189,9 @@ impl Player {
                 self.note_result(async move {
                     let node = driver.resolve_selector(&selector).await?.unwrap();
                     let html = driver.outer_html_of(node).await?;
-                    Ok::<_, CommandError>(json!({ "html": html, "box": driver.bounding_box_of(node).await }))
+                    Ok::<_, CommandError>(
+                        json!({ "html": html, "box": driver.bounding_box_of(node).await }),
+                    )
                 });
             }
             "getComputedStyle" => self.note_result(driver.computed_style(selector)),
@@ -235,15 +244,23 @@ impl Player {
                 let options = &arguments[0];
                 let delta = |name: &str| options[name].as_f64().unwrap_or(0.0);
                 let panel = options["selector"].as_str();
-                self.note_result(driver.scroll_by(panel, which(options), delta("deltaX"), delta("deltaY")));
+                self.note_result(driver.scroll_by(
+                    panel,
+                    which(options),
+                    delta("deltaX"),
+                    delta("deltaY"),
+                ));
             }
             "selectOptionOnSelector" => {
-                let choosing = driver.select_option(selector, argument(arguments, 1), which(&arguments[2]));
+                let choosing =
+                    driver.select_option(selector, argument(arguments, 1), which(&arguments[2]));
                 self.note_result(async {
                     Ok::<_, DriverError>(match choosing.await? {
                         SelectOutcome::Chosen(value) => json!({ "ok": true, "value": value }),
                         SelectOutcome::NotFound => json!({ "ok": false, "reason": "not-found" }),
-                        SelectOutcome::NotASelect => json!({ "ok": false, "reason": "not-a-select" }),
+                        SelectOutcome::NotASelect => {
+                            json!({ "ok": false, "reason": "not-a-select" })
+                        }
                         SelectOutcome::NoMatch => json!({ "ok": false, "reason": "no-match" }),
                     })
                 });
@@ -306,7 +323,11 @@ async fn play(scenario: &Value) -> Value {
         page.change(|state| state.zoom = zoom.as_f64().unwrap());
     }
     let player = Player {
-        driver: PageDriver::new(Arc::new(page.clone()), Arc::new(page.clone()), Handle::current()),
+        driver: PageDriver::new(
+            Arc::new(page.clone()),
+            Arc::new(page.clone()),
+            Handle::current(),
+        ),
         settled: Settled::default(),
         page,
     };
@@ -332,7 +353,9 @@ async fn play(scenario: &Value) -> Value {
             }
             "drop" => player.page.drop_connection(),
             "destroy" => player.page.change(|state| state.destroyed = true),
-            "refuseAttach" => player.page.change(|state| state.refuses_attach = detail == true),
+            "refuseAttach" => player
+                .page
+                .change(|state| state.refuses_attach = detail == true),
             "hostHasKeyboard" => player
                 .page
                 .change(|state| state.host_has_keyboard = detail == true),

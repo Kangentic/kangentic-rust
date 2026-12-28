@@ -17,7 +17,8 @@ use kangentic_accounts::order_follow::AutomaticOrderFollowerHost;
 use kangentic_accounts::report::caught_of;
 use kangentic_accounts::service::{AccountAdapter, AccountServiceHost};
 use kangentic_accounts::session_move::{
-    MoveOrigin, MoveRequestOutcome, RestartOutcome, RunningSession, SafePoint, SessionAccountMoverHost,
+    MoveOrigin, MoveRequestOutcome, RestartOutcome, RunningSession, SafePoint,
+    SessionAccountMoverHost,
 };
 use kangentic_accounts::task_switch::{
     Listening, SessionToRestart, SwitchableSession, TaskAccountSwitchHost,
@@ -82,7 +83,11 @@ impl AccountOutside {
     }
 
     /// `detectCli`: the agent's CLI, or `None` when it is not there. The path and the version are of one look.
-    fn cli(&self, agent: &str, is_for_list: bool) -> Later<Result<Option<Arc<AgentInfo>>, AnyError>> {
+    fn cli(
+        &self,
+        agent: &str,
+        is_for_list: bool,
+    ) -> Later<Result<Option<Arc<AgentInfo>>, AnyError>> {
         let chosen = self.settings.cli_path(agent);
         // A list starts no CLI, so it may have the answer of an earlier launch.
         let options = DetectOptions {
@@ -170,7 +175,10 @@ impl AccountServiceHost for Host {
         self.outside.homes.disk()
     }
 
-    fn refresh_folder(&self, input: ProvisionInput) -> Later<Result<AccountFolderReport, FolderError>> {
+    fn refresh_folder(
+        &self,
+        input: ProvisionInput,
+    ) -> Later<Result<AccountFolderReport, FolderError>> {
         self.outside.homes.provision(input)
     }
 
@@ -187,7 +195,11 @@ impl AccountServiceHost for Host {
         Box::pin(async move { Ok(cli.await?.and_then(|cli| filled(cli.version.clone()))) })
     }
 
-    fn uses_remote_target(&self, agent: &str, known_cli_path: Option<&str>) -> Later<Result<bool, AnyError>> {
+    fn uses_remote_target(
+        &self,
+        agent: &str,
+        known_cli_path: Option<&str>,
+    ) -> Later<Result<bool, AnyError>> {
         let supports_wsl = self
             .outside
             .agents
@@ -200,7 +212,9 @@ impl AccountServiceHost for Host {
         let cli_path = self.outside.cli_path(agent, false);
         Box::pin(async move {
             let cli_path = cli_path.await?;
-            machine.is_elsewhere(cli_path.as_deref(), supports_wsl).await
+            machine
+                .is_elsewhere(cli_path.as_deref(), supports_wsl)
+                .await
         })
     }
 
@@ -232,7 +246,11 @@ impl AccountServiceHost for Host {
             writer,
             ..
         } = &self.outside;
-        write_listed_agents_file(&**writer, &listed_agents_path(*platform, config_dir), agents)
+        write_listed_agents_file(
+            &**writer,
+            &listed_agents_path(*platform, config_dir),
+            agents,
+        )
     }
 
     fn environment(&self) -> Environment {
@@ -264,7 +282,11 @@ impl AccountServiceHost for Host {
 
     /// The home has another login now, so the sessions there run as the row that names it. Their records keep the
     /// home they started in, where a resume finds them.
-    fn repoint_sessions(&self, home_account_id: &str, to_account_id: &str) -> Result<usize, AnyError> {
+    fn repoint_sessions(
+        &self,
+        home_account_id: &str,
+        to_account_id: &str,
+    ) -> Result<usize, AnyError> {
         let (home, to) = (home_account_id.to_owned(), to_account_id.to_owned());
         let moved = self
             .main
@@ -276,7 +298,10 @@ impl AccountServiceHost for Host {
     }
 
     fn app_unfocused_since(&self, since_ms: Number) -> bool {
-        #[expect(clippy::cast_possible_truncation, reason = "a time in milliseconds fits")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a time in milliseconds fits"
+        )]
         let since_ms = since_ms.get() as i64;
         self.outside.machine.unfocused_since(since_ms)
     }
@@ -383,7 +408,8 @@ impl AccountContinuationHost for Host {
 
     fn mark_refused(&self, session: &LimitedSession, detail: &str) -> Result<(), AnyError> {
         let (account_id, detail) = (session.account_id.clone(), detail.to_owned());
-        let mark = move |app: &Rc<AccountMessages>| app.service.note_plan_refused(&account_id, &detail);
+        let mark =
+            move |app: &Rc<AccountMessages>| app.service.note_plan_refused(&account_id, &detail);
         Ok(self.main.ask(Ok(()), mark)?)
     }
 
@@ -604,7 +630,8 @@ impl AutomaticOrderFollowerHost for Host {
 
     fn cancel_following(&self, agent: &str) {
         let agent = agent.to_owned();
-        self.main.tell(move |app| app.mover.cancel_following(&agent));
+        self.main
+            .tell(move |app| app.mover.cancel_following(&agent));
     }
 
     fn notify_following(&self, agent: &str, account: &AgentAccount) {
@@ -675,7 +702,9 @@ impl TaskAccountSwitchHost for Host {
         let number = self.main.ask(0, move |app| {
             let number = app.last_turn_listener.get() + 1;
             app.last_turn_listener.set(number);
-            app.turn_listeners.borrow_mut().insert(number, listener.into());
+            app.turn_listeners
+                .borrow_mut()
+                .insert(number, listener.into());
             number
         });
         Box::new(ListeningForTurns {

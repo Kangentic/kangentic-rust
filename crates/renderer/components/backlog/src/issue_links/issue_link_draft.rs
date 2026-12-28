@@ -7,7 +7,10 @@ use kangentic_shared_types::{TaskIssueLink, TaskIssueLinkChanges};
 
 /// The links as they show: the saved ones that are not taken off, then the added ones. Each issue shows once.
 #[must_use]
-pub fn preview_issue_links(saved: &[TaskIssueLink], draft: &TaskIssueLinkChanges) -> Vec<TaskIssueLink> {
+pub fn preview_issue_links(
+    saved: &[TaskIssueLink],
+    draft: &TaskIssueLinkChanges,
+) -> Vec<TaskIssueLink> {
     let removed = draft.remove.as_deref().unwrap_or_default();
     let mut shown: Vec<TaskIssueLink> = saved
         .iter()
@@ -79,7 +82,10 @@ pub fn draft_remove_issue_link(
 #[must_use]
 pub fn has_issue_link_changes(draft: &TaskIssueLinkChanges) -> bool {
     let adds = draft.add.as_ref().is_some_and(|add| !add.is_empty());
-    adds || draft.remove.as_ref().is_some_and(|remove| !remove.is_empty())
+    adds || draft
+        .remove
+        .as_ref()
+        .is_some_and(|remove| !remove.is_empty())
 }
 
 /// One change to a draft, made to the draft as it is when the change arrives.

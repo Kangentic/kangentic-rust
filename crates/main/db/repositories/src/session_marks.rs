@@ -55,7 +55,10 @@ pub fn parse_carried_owner_turn(raw: Option<&str>) -> Option<CarriedOwnerTurn> {
         .map(|id| non_empty_text(Some(id)))
         .collect();
     let record_ids = record_ids.filter(|ids| !ids.is_empty())?;
-    Some(CarriedOwnerTurn { position, record_ids })
+    Some(CarriedOwnerTurn {
+        position,
+        record_ids,
+    })
 }
 
 fn stored_object(raw: Option<&str>) -> Option<Map<String, Value>> {
@@ -110,7 +113,10 @@ pub struct OwedMessage {
 ///
 /// # Errors
 /// Never for these types. The error is that of the JSON writer.
-pub fn serialize_owed_messages(swimlane_id: &str, messages: &[OwedMessage]) -> serde_json::Result<String> {
+pub fn serialize_owed_messages(
+    swimlane_id: &str,
+    messages: &[OwedMessage],
+) -> serde_json::Result<String> {
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct Stored<'a> {

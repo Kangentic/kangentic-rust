@@ -26,7 +26,9 @@ use kangentic_ui_settings_panel::settings::settings_tabs::SettingsTab;
 use kangentic_ui_settings_panel::settings::shared::{ReportedError, Select, SelectOption};
 use kangentic_ui_settings_tabs::tabs::settings_tab;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
-use kangentic_ui_terminal::rate_limit_meter::{self, RateLimitTrack, format_reset_moment, format_reset_time};
+use kangentic_ui_terminal::rate_limit_meter::{
+    self, RateLimitTrack, format_reset_moment, format_reset_time,
+};
 
 use super::app::Links;
 use super::terminals::use_pulse;
@@ -35,7 +37,12 @@ use super::terminals::use_pulse;
 pub struct AppPieces;
 
 impl Pieces for AppPieces {
-    fn base_kind_icon(&self, kind: GitResolveRefResultOkKind, size: f64, shows_branch: bool) -> Element {
+    fn base_kind_icon(
+        &self,
+        kind: GitResolveRefResultOkKind,
+        size: f64,
+        shows_branch: bool,
+    ) -> Element {
         rsx! {
             BaseKindIcon { kind, size, show_branch: shows_branch }
         }
@@ -103,7 +110,12 @@ impl Elsewhere for Links {
 }
 
 impl sidebar::Elsewhere for Links {
-    fn command_terminal_icon(&self, tone: CommandTerminalTone, size: f64, test_id: String) -> Element {
+    fn command_terminal_icon(
+        &self,
+        tone: CommandTerminalTone,
+        size: f64,
+        test_id: String,
+    ) -> Element {
         rsx! {
             CommandTerminalIcon { tone, size, test_id }
         }
@@ -146,7 +158,12 @@ impl OpenParts for Links {
         Some(rate_limit_meter::rate_limit_icon(&kind.into()))
     }
 
-    fn rate_limit_track(&self, limit_window: Option<&RateLimitWindow>, now: f64, class: &str) -> Element {
+    fn rate_limit_track(
+        &self,
+        limit_window: Option<&RateLimitWindow>,
+        now: f64,
+        class: &str,
+    ) -> Element {
         rsx! {
             RateLimitTrack { limit_window: limit_window.cloned(), now, class: track_class(class) }
         }

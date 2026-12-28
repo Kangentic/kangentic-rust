@@ -216,7 +216,10 @@ impl ZombieReaper {
     }
 
     /// `scanAllProcesses(scanTimeoutMs)`
-    pub async fn scan_all_processes(&self, timeout: Duration) -> Result<Vec<ProcessRow>, ScanError> {
+    pub async fn scan_all_processes(
+        &self,
+        timeout: Duration,
+    ) -> Result<Vec<ProcessRow>, ScanError> {
         const ALL: &str = concat!(
             "Get-CimInstance Win32_Process ",
             "| Select-Object ProcessId,ParentProcessId,CommandLine,ExecutablePath,CreationDate ",
@@ -225,7 +228,11 @@ impl ZombieReaper {
         self.scan_rows(ALL, timeout).await
     }
 
-    async fn scan_rows(&self, script: &str, timeout: Duration) -> Result<Vec<ProcessRow>, ScanError> {
+    async fn scan_rows(
+        &self,
+        script: &str,
+        timeout: Duration,
+    ) -> Result<Vec<ProcessRow>, ScanError> {
         if self.platform == Platform::Windows {
             let stdout = self.run_powershell(script, timeout).await?;
             return Ok(parse_process_rows_from_json(&stdout));
@@ -245,10 +252,16 @@ impl ZombieReaper {
         );
         if self.platform == Platform::Windows {
             let stdout = self.run_powershell(PIDS, timeout).await;
-            return stdout.map_or_else(|_| HashSet::new(), |stdout| parse_live_pids_from_json(&stdout));
+            return stdout.map_or_else(
+                |_| HashSet::new(),
+                |stdout| parse_live_pids_from_json(&stdout),
+            );
         }
         let stdout = self.run("ps", &["-ax", "-o", "pid="], timeout).await;
-        stdout.map_or_else(|_| HashSet::new(), |stdout| parse_live_pids_from_ps(&stdout))
+        stdout.map_or_else(
+            |_| HashSet::new(),
+            |stdout| parse_live_pids_from_ps(&stdout),
+        )
     }
 
     /// `scanProcessesCached(scanTimeoutMs)`
@@ -305,7 +318,13 @@ impl ZombieReaper {
             }
         };
         let skip_pids = build_self_skip_set(&rows, self.own_pid);
-        find_worktree_path_holders(&rows, worktree_path, &skip_pids, self.own_pid, self.platform)
+        find_worktree_path_holders(
+            &rows,
+            worktree_path,
+            &skip_pids,
+            self.own_pid,
+            self.platform,
+        )
     }
 
     /// `reapWorktreeElectronZombies(options)`: ends what earlier runs of this project's development builds
@@ -316,7 +335,8 @@ impl ZombieReaper {
         scan_timeout: Option<Duration>,
     ) -> Vec<ReapedProcess> {
         let timeout = scan_timeout.unwrap_or(DEFAULT_SCAN_TIMEOUT);
-        let (rows, live_pids) = tokio::join!(self.scan_processes(timeout), self.scan_live_pids(timeout));
+        let (rows, live_pids) =
+            tokio::join!(self.scan_processes(timeout), self.scan_live_pids(timeout));
         let rows = match rows {
             Ok(rows) => rows,
             Err(error) => {
@@ -358,7 +378,8 @@ impl ZombieReaper {
             }
         };
         let skip_pids = build_self_skip_set(&rows, self.own_pid);
-        let candidates = find_worktree_path_processes(&rows, worktree_path, &skip_pids, self.platform);
+        let candidates =
+            find_worktree_path_processes(&rows, worktree_path, &skip_pids, self.platform);
         if candidates.is_empty() {
             return Vec::new();
         }
@@ -412,7 +433,12 @@ impl ZombieReaper {
                 }
                 Err("taskkill gave no exit code".to_owned())
             };
-            let too_late = || format!("taskkill timed out after {}ms", TASKKILL_TIMEOUT.as_millis());
+            let too_late = || {
+                format!(
+                    "taskkill timed out after {}ms",
+                    TASKKILL_TIMEOUT.as_millis()
+                )
+            };
             let ended = tokio::time::timeout(TASKKILL_TIMEOUT, ended).await;
             let ended = ended.unwrap_or_else(|_| Err(too_late()));
             if let Err(error) = ended
@@ -519,7 +545,9 @@ pub fn parse_cim_creation_date(value: &Value) -> Option<i64> {
 #[must_use]
 pub fn parse_live_pids_from_ps(stdout: &str) -> HashSet<u32> {
     let lines = stdout.split('\n');
-    lines.filter_map(|line| leading_number(js::trim(line))).collect()
+    lines
+        .filter_map(|line| leading_number(js::trim(line)))
+        .collect()
 }
 
 /// `parseLivePidsFromJson(stdout)`
@@ -666,7 +694,8 @@ fn worktree_needle_for(worktree_path: &str, platform: Platform) -> String {
 
 fn row_references_worktree(row: &ProcessRow, needle_with_slash: &str, platform: Platform) -> bool {
     let command_line = normalize_path(&row.command_line, platform);
-    let is_program_below = |path: &String| normalize_path(path, platform).starts_with(needle_with_slash);
+    let is_program_below =
+        |path: &String| normalize_path(path, platform).starts_with(needle_with_slash);
     (!command_line.is_empty() && command_line_references_path(&command_line, needle_with_slash))
         || row.executable_path.as_ref().is_some_and(is_program_below)
 }
@@ -693,7 +722,9 @@ pub fn find_worktree_path_processes(
 /// and not one whose name only starts the same. Kept: every command line names the folder `/`.
 #[must_use]
 pub fn command_line_references_path(haystack: &str, needle_with_slash: &str) -> bool {
-    let root = needle_with_slash.strip_suffix('/').unwrap_or(needle_with_slash);
+    let root = needle_with_slash
+        .strip_suffix('/')
+        .unwrap_or(needle_with_slash);
     if root.is_empty() || haystack.contains(needle_with_slash) {
         return true;
     }
@@ -776,7 +807,9 @@ pub fn find_worktree_path_holders(
     let needle = worktree_needle_for(worktree_path, platform);
     let by_pid = index_rows_by_pid(rows);
     rows.iter()
-        .filter(|row| !skip_pids.contains(&row.pid) && row_references_worktree(row, &needle, platform))
+        .filter(|row| {
+            !skip_pids.contains(&row.pid) && row_references_worktree(row, &needle, platform)
+        })
         .map(|row| WorktreeHolder {
             pid: row.pid,
             image: process_image_name(&row.command_line).to_owned(),

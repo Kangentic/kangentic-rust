@@ -57,7 +57,11 @@ pub struct TaskTree<'a> {
 }
 
 #[must_use]
-pub fn task_tree_of<'a>(table: ProcessTable<'a>, protected: &HashSet<u32>, task_id: &str) -> TaskTree<'a> {
+pub fn task_tree_of<'a>(
+    table: ProcessTable<'a>,
+    protected: &HashSet<u32>,
+    task_id: &str,
+) -> TaskTree<'a> {
     let is_free = |scanned: &ScannedProcess| !protected.contains(&scanned.pid);
     let reached = seeds_and_descendants(table.processes, |scanned| {
         scanned.has_tag(task_id) && is_free(scanned)

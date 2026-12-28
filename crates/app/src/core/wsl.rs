@@ -14,7 +14,9 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_pty_lifecycle::main_thread::MainThread;
-use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{WslHookInbox, WslHookInboxOptions, WslHooks};
+use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{
+    WslHookInbox, WslHookInboxOptions, WslHooks,
+};
 use kangentic_pty_output::process_tag::tag::{list_in_wslenv, parse_wsl_shell_spec};
 use kangentic_pty_output::process_tag::wsl::{WSL_ENVIRONMENT, WSL_PROGRAM, parse_default_distro};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -37,7 +39,9 @@ impl WslTags for SystemWslTags {
     }
 
     fn parse_wsl_shell_spec(&self, shell: &str) -> Option<WslShellSpec> {
-        parse_wsl_shell_spec(shell).map(|spec| WslShellSpec { distro: spec.distro })
+        parse_wsl_shell_spec(shell).map(|spec| WslShellSpec {
+            distro: spec.distro,
+        })
     }
 
     fn parse_default_distro(&self, output: &str) -> Option<String> {
@@ -58,7 +62,9 @@ pub fn run_wsl(off_main: Arc<OffMain>) -> WslExec {
                 max_buffer: Some(MOST_OUTPUT),
                 ..ExecOptions::default()
             };
-            off_main.exec_file_async(WSL_PROGRAM, &arguments, options).await
+            off_main
+                .exec_file_async(WSL_PROGRAM, &arguments, options)
+                .await
         })
     })
 }
@@ -153,7 +159,10 @@ impl Drop for Open {
     }
 }
 
-async fn keep_inboxes<Inbox>(mut heard: UnboundedReceiver<Note>, start: impl Fn(String, String) -> Inbox) {
+async fn keep_inboxes<Inbox>(
+    mut heard: UnboundedReceiver<Note>,
+    start: impl Fn(String, String) -> Inbox,
+) {
     let open = RefCell::new(HashMap::new());
     while let Some(note) = heard.recv().await {
         match note {
@@ -216,7 +225,10 @@ mod tests {
     fn a_variable_for_a_distro_is_listed_beside_the_inherited_ones() {
         let named = [("TOKEN".to_owned(), "secret".to_owned())].into();
         let listed = SystemWslTags.list_in_wsl_env(named, &["TOKEN".to_owned()], Some("HOME/p"));
-        assert_eq!(listed.get("WSLENV").map(String::as_str), Some("HOME/p:TOKEN/u"));
+        assert_eq!(
+            listed.get("WSLENV").map(String::as_str),
+            Some("HOME/p:TOKEN/u")
+        );
         let spec = SystemWslTags.parse_wsl_shell_spec("wsl.exe -d Ubuntu");
         assert_eq!(spec.and_then(|spec| spec.distro).as_deref(), Some("Ubuntu"));
     }

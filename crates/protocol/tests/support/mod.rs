@@ -10,7 +10,11 @@ pub fn cases(name: &str) -> Vec<Case> {
 }
 
 pub fn hex(bytes: impl AsRef<[u8]>) -> String {
-    bytes.as_ref().iter().map(|byte| format!("{byte:02x}")).collect()
+    bytes
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 pub fn unhex(text: &str) -> Vec<u8> {

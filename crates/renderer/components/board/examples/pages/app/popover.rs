@@ -2,8 +2,8 @@
 
 use kangentic_ui_common::page;
 use kangentic_ui_common::popover_position::{
-    PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy, PopoverVertical,
-    PreferRight,
+    PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy,
+    PopoverVertical, PreferRight,
 };
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
@@ -21,7 +21,8 @@ pub fn place_popover(
     popover: &web_sys::Element,
     options: PopoverOptions,
 ) -> PopoverPlacement {
-    let (Some(popover), Some(document)) = (popover.dyn_ref::<HtmlElement>(), page::document()) else {
+    let (Some(popover), Some(document)) = (popover.dyn_ref::<HtmlElement>(), page::document())
+    else {
         return PopoverPlacement::default();
     };
     let trigger = trigger.get_bounding_client_rect();
@@ -121,7 +122,8 @@ pub fn place_popover(
     } else {
         let fits_right = trigger.right() + width + padding <= window_width;
         let fits_left = trigger.left() - width >= padding;
-        let is_right = fits_right || (!fits_left && trigger.left() <= window_width - trigger.right());
+        let is_right =
+            fits_right || (!fits_left && trigger.left() <= window_width - trigger.right());
         horizontal = if is_right {
             PopoverHorizontal::Right
         } else {
@@ -150,5 +152,8 @@ pub fn place_popover(
         );
     }
     write_styles(popover, &[("visibility", "visible")]);
-    PopoverPlacement { vertical, horizontal }
+    PopoverPlacement {
+        vertical,
+        horizontal,
+    }
 }

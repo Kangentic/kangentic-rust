@@ -147,13 +147,18 @@ impl AppDeps {
     /// The ones of this app.
     #[must_use]
     pub fn new(git: Git, app: Arc<dyn DesignServeApp>, connector: Arc<dyn Connector>) -> Self {
-        Self { git, app, connector }
+        Self {
+            git,
+            app,
+            connector,
+        }
     }
 
     /// `acceptsConnection(port)`: some servers listen on one kind of address only.
     async fn accepts_connection(&self, port: u16) -> bool {
         let accepts = |address: SocketAddr| self.connector.connects(address, CONNECT_TIMEOUT);
-        accepts((Ipv4Addr::LOCALHOST, port).into()).await || accepts((Ipv6Addr::LOCALHOST, port).into()).await
+        accepts((Ipv4Addr::LOCALHOST, port).into()).await
+            || accepts((Ipv6Addr::LOCALHOST, port).into()).await
     }
 }
 
@@ -173,12 +178,16 @@ impl DesignServeDeps for AppDeps {
         let Some(task) = self.app.task_of(project_id, task_id)? else {
             return Ok(None);
         };
-        if matches!(task.lane_role, Some(SwimlaneRole::Todo | SwimlaneRole::Done)) {
+        if matches!(
+            task.lane_role,
+            Some(SwimlaneRole::Todo | SwimlaneRole::Done)
+        ) {
             return Ok(None);
         }
         let is_remote = self.app.is_remote_project(project_id)?;
-        let is_there =
-            |path: &String| !path.is_empty() && (is_remote || self.git.parts().files.stat(path).is_ok());
+        let is_there = |path: &String| {
+            !path.is_empty() && (is_remote || self.git.parts().files.stat(path).is_ok())
+        };
         let cwd = task.worktree_path.filter(is_there);
         Ok(Some(ServeTarget {
             project_id: project_id.to_owned(),
@@ -190,10 +199,18 @@ impl DesignServeDeps for AppDeps {
         }))
     }
 
-    fn reserve_port<'a>(&'a self, project_id: &'a str, task_id: &'a str) -> Answer<'a, Option<u16>> {
+    fn reserve_port<'a>(
+        &'a self,
+        project_id: &'a str,
+        task_id: &'a str,
+    ) -> Answer<'a, Option<u16>> {
         Box::pin(async move {
             let ledger_key = serve_ledger_key(task_id);
-            let (app, key, project) = (Arc::clone(&self.app), ledger_key.clone(), project_id.to_owned());
+            let (app, key, project) = (
+                Arc::clone(&self.app),
+                ledger_key.clone(),
+                project_id.to_owned(),
+            );
             let (held, host_id, range) = blocking(move || {
                 let held = app.dev_ports_for_task(&key);
                 let host_id = app.host_of_project(&project)?;

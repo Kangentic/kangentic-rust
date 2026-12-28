@@ -1,7 +1,9 @@
 //! A whole text as markup, for code that is shown outside an editor. A port of `colorizer.js`.
 
 use super::line::{LineInput, draw_line};
-use crate::tokens::{Known, LanguageId, LineState, Stuck, StyledToken, Theme, TokenStyle, try_tokenize_line};
+use crate::tokens::{
+    Known, LanguageId, LineState, Stuck, StyledToken, Theme, TokenStyle, try_tokenize_line,
+};
 
 const TAB_SIZE: usize = 4;
 
@@ -22,14 +24,20 @@ pub fn by_end(tokens: &[StyledToken], length: usize) -> Vec<(usize, TokenStyle)>
 
 /// `\r\n`, `\r` and `\n` each end a line.
 fn lines_of(text: &str) -> impl Iterator<Item = &str> {
-    text.split("\r\n").flat_map(|piece| piece.split(['\r', '\n']))
+    text.split("\r\n")
+        .flat_map(|piece| piece.split(['\r', '\n']))
 }
 
 /// `monaco.editor.colorize`: the markup of each line, each followed by `<br/>`.
 ///
 /// # Errors
 /// [`Stuck`] where the grammar gives up on a line. The original rejects its promise there.
-pub fn colorize(known: Known, theme: Theme, language: LanguageId, text: &str) -> Result<String, Stuck> {
+pub fn colorize(
+    known: Known,
+    theme: Theme,
+    language: LanguageId,
+    text: &str,
+) -> Result<String, Stuck> {
     let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
     let mut state = LineState::start(known, language);
     let mut html = String::new();

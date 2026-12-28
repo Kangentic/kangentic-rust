@@ -39,9 +39,13 @@ fn subagent_wire_files(machine: &Machine, session_directory: &str) -> Vec<Subage
     if !machine.platform.is_windows() {
         folders.sort_unstable();
     }
-    let folders = folders.into_iter().filter(|folder| folder != MAIN_AGENT_FOLDER);
+    let folders = folders
+        .into_iter()
+        .filter(|folder| folder != MAIN_AGENT_FOLDER);
     let files = folders.filter_map(|subagent_id| {
-        let path = machine.platform.join(&[&agents, &subagent_id, "wire.jsonl"]);
+        let path = machine
+            .platform
+            .join(&[&agents, &subagent_id, "wire.jsonl"]);
         let stat = machine.disk.stat(&path).ok()?;
         Some(SubagentFile {
             subagent_id,
@@ -63,7 +67,12 @@ pub fn stat_kimi_subagent_transcripts(
     (!files.is_empty()).then(|| SubagentTranscriptSignature {
         file_count: files.len(),
         total_size: files.iter().map(|file| file.size).sum(),
-        max_mtime_ms: Number::new(files.iter().map(|file| file.modified_ms).fold(0.0, f64::max)),
+        max_mtime_ms: Number::new(
+            files
+                .iter()
+                .map(|file| file.modified_ms)
+                .fold(0.0, f64::max),
+        ),
     })
 }
 
@@ -132,8 +141,10 @@ pub fn parse_kimi_subagent_usage(
             }
             if let Some(call) = loop_event_of(&record, "tool.call")
                 && text(call, "name") == Some(KIMI_SUBAGENT_TOOL)
-                && let (Some(tool_use_id), Some(step)) =
-                    (filled_text(call, "toolCallId"), filled_text(call, "stepUuid"))
+                && let (Some(tool_use_id), Some(step)) = (
+                    filled_text(call, "toolCallId"),
+                    filled_text(call, "stepUuid"),
+                )
             {
                 parsed.spawn_links.push(SubagentSpawnLink {
                     tool_use_id: tool_use_id.to_owned(),
@@ -144,8 +155,14 @@ pub fn parse_kimi_subagent_usage(
                 && let Some(usage) = object(end, "usage")
                 && let Some(step) = filled_text(end, "uuid")
             {
-                let tokens = ["inputOther", "output", "inputCacheCreation", "inputCacheRead"];
-                let [input, output, cache_creation, cache_read] = tokens.map(|key| count(usage, key));
+                let tokens = [
+                    "inputOther",
+                    "output",
+                    "inputCacheCreation",
+                    "inputCacheRead",
+                ];
+                let [input, output, cache_creation, cache_read] =
+                    tokens.map(|key| count(usage, key));
                 if input + output + cache_creation + cache_read > 0.0 {
                     let time = number(&record, "time");
                     parsed.turns.push(SubagentUsageTurn {
@@ -153,7 +170,8 @@ pub fn parse_kimi_subagent_usage(
                         subagent_id: subagent_id.clone(),
                         agent_type: spawn.and_then(|spawn| spawn.name.clone()),
                         spawn_depth: spawn.and_then(|spawn| spawn.depth),
-                        parent_tool_use_id: spawn.and_then(|spawn| spawn.parent_tool_call_id.clone()),
+                        parent_tool_use_id: spawn
+                            .and_then(|spawn| spawn.parent_tool_call_id.clone()),
                         ts: time.map(|_| parse_record_time(record.get("time"), &*machine.clock)),
                         model: model.clone(),
                         usage: TranscriptTurnUsage {

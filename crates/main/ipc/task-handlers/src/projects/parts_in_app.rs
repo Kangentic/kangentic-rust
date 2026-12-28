@@ -55,7 +55,8 @@ fn count(number: usize) -> PropValue {
 impl OpenedProjectParts for AppOpenedParts {
     fn ensure_local_ignores(&self, project_path: &str) -> LocalBoxFuture<'static, ()> {
         let (disk, platform, folder) = (self.disk.clone(), self.platform, project_path.to_owned());
-        let writing = tokio::task::spawn_blocking(move || ensure_local_ignores(&*disk, platform, &folder));
+        let writing =
+            tokio::task::spawn_blocking(move || ensure_local_ignores(&*disk, platform, &folder));
         Box::pin(async move {
             if let Err(error) = writing.await {
                 tracing::warn!("[PROJECT_OPEN] Could not write the local ignores: {error}");
@@ -64,7 +65,11 @@ impl OpenedProjectParts for AppOpenedParts {
     }
 
     fn apply_runtime_config(&self, project_path: &str) {
-        apply_runtime_config(&*self.runtime, &self.settings, Some(Path::new(project_path)));
+        apply_runtime_config(
+            &*self.runtime,
+            &self.settings,
+            Some(Path::new(project_path)),
+        );
     }
 
     fn start_pull_request_refresh(&self, project: &Project) {
@@ -121,7 +126,10 @@ impl ProjectHosts for AppHosts {
         status.is_some_and(|status| status.state == SshHostConnectionState::Connected)
     }
 
-    fn snapshot(&self, host_id: &str) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, Failure>> {
+    fn snapshot(
+        &self,
+        host_id: &str,
+    ) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, Failure>> {
         let asking = self.hosting.service.snapshot(host_id);
         Box::pin(async move { Ok(asking.await?.sessions) })
     }
@@ -141,7 +149,12 @@ impl ProjectHosts for AppHosts {
 
     fn clear_reveal_pending(&self, host_id: &str) -> Result<(), Failure> {
         let database = self.databases.global_when_needed();
-        let hosts = SshHostRepository::new(&database, &SystemStamps, &self.dev_ports, &*self.failure_log);
+        let hosts = SshHostRepository::new(
+            &database,
+            &SystemStamps,
+            &self.dev_ports,
+            &*self.failure_log,
+        );
         Ok(hosts.clear_reveal_pending(host_id)?)
     }
 
@@ -167,15 +180,17 @@ impl ProjectHosts for AppHosts {
         folder: &str,
     ) -> Option<LocalBoxFuture<'static, Result<Option<ProjectFolderLeft>, Failure>>> {
         let (admin, folder) = (self.admin.clone()?, folder.to_owned());
-        Some(Box::pin(
-            async move { Ok(admin.remove_shell_folder(&folder).await) },
-        ))
+        Some(Box::pin(async move {
+            Ok(admin.remove_shell_folder(&folder).await)
+        }))
     }
 }
 
 impl fmt::Debug for AppOpenedParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppOpenedParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppOpenedParts")
+            .finish_non_exhaustive()
     }
 }
 

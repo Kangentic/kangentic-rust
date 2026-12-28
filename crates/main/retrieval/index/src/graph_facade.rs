@@ -93,7 +93,10 @@ impl Listeners {
     fn hear(&self, event: &RetrievalEvent) {
         match event {
             RetrievalEvent::GraphChanged { project_id } => current(&self.on_changed)(project_id),
-            RetrievalEvent::GraphProgress { project_id, progress } => {
+            RetrievalEvent::GraphProgress {
+                project_id,
+                progress,
+            } => {
                 current(&self.on_build_progress)(project_id, progress);
             }
             // The last worker may have gone in the middle of a build, so every map is read again.
@@ -121,7 +124,11 @@ pub struct GraphService {
 
 impl GraphService {
     #[must_use]
-    pub fn new(calls: Arc<dyn RetrievalCalls>, events: &dyn RetrievalEvents, runtime: Handle) -> Self {
+    pub fn new(
+        calls: Arc<dyn RetrievalCalls>,
+        events: &dyn RetrievalEvents,
+        runtime: Handle,
+    ) -> Self {
         let listeners = Arc::new(Listeners::default());
         let told = Arc::clone(&listeners);
         events.listen(Arc::new(move |event| told.hear(event)));

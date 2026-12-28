@@ -1,5 +1,8 @@
 //! The pure half of the map against what the original answers.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::cell::RefCell;
 
@@ -7,16 +10,20 @@ use kangentic_port_fixtures::{Case, load};
 use kangentic_retrieval_index::store::{DocumentChunkTotals, IndexStateStatus};
 use kangentic_retrieval_worker::graph::coverage::aggregate_coverage;
 use kangentic_retrieval_worker::graph::labels::{
-    ClusterAssignment, ClusterCountSteps, SUMMARY_FILLER, SUMMARY_LABEL_WEIGHT, SecondaryLabelSources,
-    assign_clusters, candidate_terms, label_clusters, region_size_band, select_label_terms,
+    ClusterAssignment, ClusterCountSteps, SUMMARY_FILLER, SUMMARY_LABEL_WEIGHT,
+    SecondaryLabelSources, assign_clusters, candidate_terms, label_clusters, region_size_band,
+    select_label_terms,
 };
 use kangentic_retrieval_worker::graph::math::{
-    InitialLayout, LayoutOptions, LayoutSteps, MeanPool, NoDimensions, PooledDocuments, SeededRandom,
-    add_vector_into, fit_layout_to_percentile_box,
+    InitialLayout, LayoutOptions, LayoutSteps, MeanPool, NoDimensions, PooledDocuments,
+    SeededRandom, add_vector_into, fit_layout_to_percentile_box,
 };
-use kangentic_retrieval_worker::graph::neighbors::{compute_cosine_neighbors, similarity_edges_by_quantile};
+use kangentic_retrieval_worker::graph::neighbors::{
+    compute_cosine_neighbors, similarity_edges_by_quantile,
+};
 use kangentic_retrieval_worker::graph::region_names::{
-    lay_region_names, name_regions, parse_stored_region_names, region_names_current, usable_region_names,
+    lay_region_names, name_regions, parse_stored_region_names, region_names_current,
+    usable_region_names,
 };
 use kangentic_retrieval_worker::graph::stepwise::{Stepwise, run_in_slices, run_to_completion};
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphProjection};
@@ -35,7 +42,10 @@ fn floats(values: Vec<f64>) -> Vec<f32> {
     values.into_iter().map(|value| value as f32).collect()
 }
 
-fn pool(dimensions: usize, documents: Vec<(String, Vec<f64>, i64)>) -> Result<PooledDocuments, NoDimensions> {
+fn pool(
+    dimensions: usize,
+    documents: Vec<(String, Vec<f64>, i64)>,
+) -> Result<PooledDocuments, NoDimensions> {
     let mut pool = MeanPool::new(dimensions)?;
     for (key, sum, count) in documents {
         pool.set_document_sum(key, sum, count);
@@ -93,7 +103,11 @@ fn places_on_the_map() {
     for case in recorded("map") {
         let (matrix, row_count, dimensions) = normalized(case.argument(0));
         let given: Value = case.argument(1);
-        let number = |name: &str| given[name].as_u64().and_then(|value| u32::try_from(value).ok());
+        let number = |name: &str| {
+            given[name]
+                .as_u64()
+                .and_then(|value| u32::try_from(value).ok())
+        };
         let start = given.get("initial").map(|initial| {
             let points = floats(serde_json::from_value(initial["points"].clone()).unwrap());
             (
@@ -126,7 +140,10 @@ fn places_on_the_map() {
 fn a_layout_is_fitted_into_a_box() {
     for case in recorded("fit-layout") {
         let points = floats(case.argument(0));
-        case.assert_returns(&as_f64(&fit_layout_to_percentile_box(&points, case.argument(1))));
+        case.assert_returns(&as_f64(&fit_layout_to_percentile_box(
+            &points,
+            case.argument(1),
+        )));
     }
 }
 
@@ -149,7 +166,13 @@ fn neighbors() {
 fn similarity_edges() {
     for case in recorded("similarity-edges") {
         let (matrix, row_count, dimensions) = normalized(case.argument(0));
-        let lists = compute_cosine_neighbors(&matrix, row_count, dimensions, case.argument(1), 0..row_count);
+        let lists = compute_cosine_neighbors(
+            &matrix,
+            row_count,
+            dimensions,
+            case.argument(1),
+            0..row_count,
+        );
         case.assert_returns(&similarity_edges_by_quantile(&lists, case.argument(2)));
     }
 }
@@ -168,7 +191,10 @@ fn regions() {
         let regions = GRANULARITIES.map(|granularity| {
             let steps = ClusterCountSteps::new(&points, components, region_size_band(granularity));
             let count = run_to_completion(steps);
-            (count, assign_clusters(&points, count, components).cluster_of)
+            (
+                count,
+                assign_clusters(&points, count, components).cluster_of,
+            )
         });
         case.assert_returns(&regions);
     }
@@ -237,7 +263,8 @@ fn stored_names() {
         let mut projection: KnowledgeGraphProjection = case.argument(1);
         let summaries: String = case.argument(2);
         let stored = parse_stored_region_names(raw.as_deref());
-        let usable = usable_region_names(stored.as_ref(), &projection.signature, &summaries).is_some();
+        let usable =
+            usable_region_names(stored.as_ref(), &projection.signature, &summaries).is_some();
         let current = region_names_current(stored.as_ref(), &projection.signature, &summaries);
         lay_region_names(&mut projection, stored.as_ref(), &summaries);
         case.assert_returns(&(stored.is_some(), usable, current, projection.clusterings));
@@ -294,7 +321,10 @@ impl Stepwise for CountDown<'_> {
 #[tokio::test]
 async fn work_in_slices() {
     let clock = Timeline::default();
-    let steps = |left| CountDown { left, clock: &clock };
+    let steps = |left| CountDown {
+        left,
+        clock: &clock,
+    };
     let pauses = RefCell::new(Vec::new());
     let pause = async |worked| pauses.borrow_mut().push(worked);
 
@@ -307,10 +337,16 @@ async fn work_in_slices() {
 
     // Stopped after the first slice, and not started at all.
     assert_eq!(
-        run_in_slices(steps(7), 12.0, &clock, pause, || !pauses.borrow().is_empty()).await,
+        run_in_slices(steps(7), 12.0, &clock, pause, || !pauses
+            .borrow()
+            .is_empty())
+        .await,
         None
     );
     assert_eq!(pauses.take(), [15.0]);
-    assert_eq!(run_in_slices(steps(7), 12.0, &clock, pause, || true).await, None);
+    assert_eq!(
+        run_in_slices(steps(7), 12.0, &clock, pause, || true).await,
+        None
+    );
     assert!(pauses.take().is_empty());
 }

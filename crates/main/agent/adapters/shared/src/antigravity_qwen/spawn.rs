@@ -106,7 +106,8 @@ pub type NamesTaskSession = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 
 /// `identifyRejectedHomeSettings(finalOutput, homeSettingsPath)`: the line in which a CLI refuses the user's
 /// settings file.
-pub type IdentifyRejectedHomeSettings = Arc<dyn Fn(&str, &str) -> Option<UserSetupMatch> + Send + Sync>;
+pub type IdentifyRejectedHomeSettings =
+    Arc<dyn Fn(&str, &str) -> Option<UserSetupMatch> + Send + Sync>;
 
 /// What both adapters are made from. The app has one of each.
 #[derive(Clone)]

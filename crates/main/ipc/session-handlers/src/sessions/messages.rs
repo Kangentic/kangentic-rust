@@ -13,9 +13,9 @@ use kangentic_retrieval_index::calls::{CallTimeout, call};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AssistantMessageTrailEntry, LaunchStartPath, Number, PRLinkStatus,
-    QueueSnapshot, Session, SessionEvent, SessionSummary, SessionUsage, SpawnSessionInput,
-    TaskResolvePrResult, TaskUpdateInput,
+    ActivityReason, ActivityState, AssistantMessageTrailEntry, LaunchStartPath, Number,
+    PRLinkStatus, QueueSnapshot, Session, SessionEvent, SessionSummary, SessionUsage,
+    SpawnSessionInput, TaskResolvePrResult, TaskUpdateInput,
 };
 use kangentic_transition_engine::session_lifecycle::{SessionEnd, SessionRows};
 use kangentic_usage_stats::merge_tool_breakdowns;
@@ -52,9 +52,9 @@ impl AppSessions {
         input: SpawnSessionInput,
         project_id: Option<&str>,
     ) -> Result<Session, Failure> {
-        let project_id = self
-            .project(project_id)
-            .ok_or_else(|| RefusalError::new("Cannot spawn session: no project is currently open"))?;
+        let project_id = self.project(project_id).ok_or_else(|| {
+            RefusalError::new("Cannot spawn session: no project is currently open")
+        })?;
         let input = SpawnSessionInput {
             project_id,
             start_path: LaunchStartPath::Board,
@@ -90,18 +90,21 @@ impl AppSessions {
         };
         let project = parts.repos.projects.get(&context.project_id)?;
         let agent_name = parts.sessions.agent_name(session_id);
-        let runs_on_remote_server = agent_name.filter(|name| !name.is_empty()).is_some_and(|name| {
-            let config = match &project {
-                Some(project) => parts.settings.effective(&project.path),
-                None => parts.settings.global(),
-            };
-            let agent = &config.agent;
-            // A target that cannot be made out is no reason to look on this computer.
-            !matches!(
-                resolve_execution_target(&name, &agent.execution_servers, &agent.execution),
-                Ok(None)
-            )
-        });
+        let runs_on_remote_server =
+            agent_name
+                .filter(|name| !name.is_empty())
+                .is_some_and(|name| {
+                    let config = match &project {
+                        Some(project) => parts.settings.effective(&project.path),
+                        None => parts.settings.global(),
+                    };
+                    let agent = &config.agent;
+                    // A target that cannot be made out is no reason to look on this computer.
+                    !matches!(
+                        resolve_execution_target(&name, &agent.execution_servers, &agent.execution),
+                        Ok(None)
+                    )
+                });
         Ok(Some(SessionLinkFacts {
             shell: context.shell,
             command_cwd: context.command_folder,
@@ -129,7 +132,11 @@ impl AppSessions {
     ///
     /// # Errors
     /// When the projects cannot be read.
-    pub async fn reveal_link_path(&self, session_id: &str, printed_path: String) -> Result<bool, Failure> {
+    pub async fn reveal_link_path(
+        &self,
+        session_id: &str,
+        printed_path: String,
+    ) -> Result<bool, Failure> {
         match self.link_facts(session_id)? {
             Some(facts) => self.parts.links.reveal(printed_path, facts).await,
             None => Ok(false),
@@ -140,7 +147,11 @@ impl AppSessions {
     ///
     /// # Errors
     /// When the project's rows cannot be read or written.
-    pub fn reconcile(&self, task_id: &str, project_id: Option<&str>) -> Result<Option<Session>, Failure> {
+    pub fn reconcile(
+        &self,
+        task_id: &str,
+        project_id: Option<&str>,
+    ) -> Result<Option<Session>, Failure> {
         match self.project(project_id) {
             Some(project_id) => self.parts.session_refs.reconcile(&project_id, task_id),
             None => Ok(None),
@@ -230,7 +241,11 @@ impl AppSessions {
     ///
     /// # Errors
     /// Why the task's agent did not start.
-    pub async fn resume_on_open(&self, task_id: &str, project_id: Option<&str>) -> Result<(), Failure> {
+    pub async fn resume_on_open(
+        &self,
+        task_id: &str,
+        project_id: Option<&str>,
+    ) -> Result<(), Failure> {
         self.parts.resumes.resume_on_open(task_id, project_id).await
     }
 
@@ -243,7 +258,9 @@ impl AppSessions {
         parts.running_resumes.abort(task_id);
         let _lock = parts.locks.lock(task_id).await;
         let project_id = self.project(project_id);
-        let repos = parts.repos.of(Some(project_id.as_deref().unwrap_or_default()))?;
+        let repos = parts
+            .repos
+            .of(Some(project_id.as_deref().unwrap_or_default()))?;
         let tasks = repos.tasks();
         let task = tasks
             .get_by_id(task_id)?
@@ -392,7 +409,10 @@ pub async fn resolve_task_pull_request(
     let result = result?;
     Ok(TaskResolvePrResult {
         task: result.task,
-        linked: matches!(result.status, PRLinkStatus::Linked | PRLinkStatus::Unchanged),
+        linked: matches!(
+            result.status,
+            PRLinkStatus::Linked | PRLinkStatus::Unchanged
+        ),
         reason: result.status,
         message: result.message,
     })

@@ -14,7 +14,9 @@ use kangentic_ipc_helpers::owed_message_delivery::OwedDelivery;
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_shared_types::{BoardProfile, LaunchStartPath, Project, Swimlane, Task};
 use kangentic_transition_engine::StoredMode;
-use kangentic_transition_engine::transition_engine::{GroupError, SpawnOutcome, SpawnOverrides, StartError};
+use kangentic_transition_engine::transition_engine::{
+    GroupError, SpawnOutcome, SpawnOverrides, StartError,
+};
 use tokio_util::sync::CancellationToken;
 
 use crate::app::{Background, Failure};
@@ -67,10 +69,20 @@ pub trait AgentLaunches {
     fn profile(&self, project: &TaskProject, task: &Task) -> Option<BoardProfile>;
 
     /// `resolveSpawnOverrides`
-    fn overrides(&self, task: &Task, lane: Option<&Swimlane>, project: Option<&Project>) -> SpawnOverrides;
+    fn overrides(
+        &self,
+        task: &Task,
+        lane: Option<&Swimlane>,
+        project: Option<&Project>,
+    ) -> SpawnOverrides;
 
     /// `checkRowConditions` of the project's engine, for a task that enters this column from nowhere.
-    fn condition_check(&self, project: &TaskProject, task: &Task, lane: &Swimlane) -> CheckConditions;
+    fn condition_check(
+        &self,
+        project: &TaskProject,
+        task: &Task,
+        lane: &Swimlane,
+    ) -> CheckConditions;
 
     /// `resumeSuspendedSession` of the project's engine.
     fn resume_suspended(
@@ -213,6 +225,8 @@ mod tests {
         assert!(is_abort(&Caught::named("AbortError", "why")));
         assert!(is_abort(&AutomationError::Aborted));
         assert!(!is_abort(&of_a_group("TypeError")));
-        assert!(!is_abort(&AutomationError::Permanent("AbortError".to_owned())));
+        assert!(!is_abort(&AutomationError::Permanent(
+            "AbortError".to_owned()
+        )));
     }
 }

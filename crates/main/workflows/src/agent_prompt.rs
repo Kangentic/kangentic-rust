@@ -5,16 +5,16 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 use kangentic_agent_launch::prompt::{
-    BriefXmlInput, INLINE_PROMPT_BUDGET, TemplateVars, build_brief_xml, command_line_length, escape_xml,
-    interpolate_task_template,
+    BriefXmlInput, INLINE_PROMPT_BUDGET, TemplateVars, build_brief_xml, command_line_length,
+    escape_xml, interpolate_task_template,
 };
 use kangentic_db_repositories::TaskMoveRepository;
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{done_column, route_candidates};
 use kangentic_shared_types::{
-    AutomationTrigger, ColumnAutomation, Number, PermissionMode, PlanApproval, SessionTarget, Swimlane,
-    Workflow,
+    AutomationTrigger, ColumnAutomation, Number, PermissionMode, PlanApproval, SessionTarget,
+    Swimlane, Workflow,
 };
 use rusqlite::Connection;
 
@@ -29,8 +29,13 @@ use crate::workflows::Workflows;
 const RECENT_FINISHED_TASKS: i32 = 10;
 
 /// The variables a template may use.
-pub const WORKFLOW_AGENT_VARIABLE_NAMES: [&str; 5] =
-    ["projectName", "projectPath", "baseBranch", "columns", "brief_xml"];
+pub const WORKFLOW_AGENT_VARIABLE_NAMES: [&str; 5] = [
+    "projectName",
+    "projectPath",
+    "baseBranch",
+    "columns",
+    "brief_xml",
+];
 
 const TO_BUILD_ON: &str = "Build on it instead of planning again: saving replaces the whole plan, so keep every task you are not changing. Reply in one line that you have the plan, and ask what the user wants to change.";
 
@@ -130,7 +135,9 @@ impl Workflows {
         }
         let rules = &*self.app.automation_rules;
         match forward_move_row_names(rules, turn_end_rows, columns, column, None).first() {
-            None => "Wait: off unless the user asks. No automation moves a card out of it.".to_owned(),
+            None => {
+                "Wait: off unless the user asks. No automation moves a card out of it.".to_owned()
+            }
             Some(row) => format!(
                 "Wait: off unless the user asks. Its {} automation decides when a card leaves.",
                 escape_xml(row)
@@ -147,7 +154,9 @@ impl Workflows {
 
     fn describe_columns(&self, open: impl Fn() -> Result<Option<Database>>) -> String {
         let read = || -> Result<Option<(Database, Vec<Swimlane>)>> {
-            let Some(database) = open()? else { return Ok(None) };
+            let Some(database) = open()? else {
+                return Ok(None);
+            };
             let columns = self.columns_in(&database).list()?;
             Ok(Some((database, columns)))
         };
@@ -162,10 +171,13 @@ impl Workflows {
         let mut history = BoardHistory::default();
         if let Err(error) = self.read_board_history(&database, &columns, &mut history) {
             self.report(&error, "columns_history_read");
-            tracing::warn!("[WORKFLOW-AGENT] Could not read the board history for {{{{columns}}}}: {error}");
+            tracing::warn!(
+                "[WORKFLOW-AGENT] Could not read the board history for {{{{columns}}}}: {error}"
+            );
         }
         let lines = route_candidates(&columns).into_iter().enumerate();
-        let lines = lines.map(|(index, column)| self.describe_column(index + 1, column, &columns, &history));
+        let lines = lines
+            .map(|(index, column)| self.describe_column(index + 1, column, &columns, &history));
         lines.collect::<Vec<_>>().join("\n")
     }
 
@@ -177,7 +189,8 @@ impl Workflows {
     ) -> Result<()> {
         if let Some(done) = done_column(columns) {
             let moves = TaskMoveRepository::new(database);
-            let recent = moves.recent_finished_column_visits(&done.id, RECENT_FINISHED_TASKS.into())?;
+            let recent =
+                moves.recent_finished_column_visits(&done.id, RECENT_FINISHED_TASKS.into())?;
             history.finished = recent.finished;
             history.visits = recent.visits;
         }
@@ -188,7 +201,9 @@ impl Workflows {
             let names = rows
                 .iter()
                 .map(|row| format!("{} ({})", escape_xml(&row.name), describe_trigger(row)));
-            history.automations.insert(column.id.clone(), names.collect());
+            history
+                .automations
+                .insert(column.id.clone(), names.collect());
             rows.retain(|row| row.trigger == AutomationTrigger::TurnEnd);
             history.turn_end_rows.insert(column.id.clone(), rows.into());
         }
@@ -266,7 +281,12 @@ impl Workflows {
     }
 
     /// The columns of every board. `has_other_columns` is off for a message that has no room for them.
-    fn columns_text(&self, home_lines: &str, other_boards: &[OtherBoard], has_other_columns: bool) -> String {
+    fn columns_text(
+        &self,
+        home_lines: &str,
+        other_boards: &[OtherBoard],
+        has_other_columns: bool,
+    ) -> String {
         let mut sections = vec![home_lines.to_owned()];
         for OtherBoard { project_id, name } in other_boards {
             let name = escape_xml(name);
@@ -294,9 +314,9 @@ impl Workflows {
         if brief.is_empty() {
             return String::new();
         }
-        let (title, description) = brief
-            .split_once('\n')
-            .map_or((brief, ""), |(title, rest)| (js::trim(title), js::trim(rest)));
+        let (title, description) = brief.split_once('\n').map_or((brief, ""), |(title, rest)| {
+            (js::trim(title), js::trim(rest))
+        });
         let source = given(workflow.source_task_id.as_ref()).and_then(|task_id| {
             let read = || -> Result<Option<Number>> {
                 let database = self.database(home_project_id)?;
@@ -330,7 +350,11 @@ impl Workflows {
         Ok(self.render_first_message(&parts, template, reserved))
     }
 
-    fn first_message_parts(&self, home_project_id: &str, workflow: &Workflow) -> Result<FirstMessageParts> {
+    fn first_message_parts(
+        &self,
+        home_project_id: &str,
+        workflow: &Workflow,
+    ) -> Result<FirstMessageParts> {
         let project = self.app.projects.get(home_project_id)?;
         let root = project
             .as_ref()
@@ -360,9 +384,16 @@ impl Workflows {
         })
     }
 
-    fn render_first_message(&self, parts: &FirstMessageParts, template: &str, reserved: usize) -> String {
+    fn render_first_message(
+        &self,
+        parts: &FirstMessageParts,
+        template: &str,
+        reserved: usize,
+    ) -> String {
         let message = interpolate_task_template(template, &parts.variables);
-        if parts.other_boards.is_empty() || command_line_length(&message) + reserved <= INLINE_PROMPT_BUDGET {
+        if parts.other_boards.is_empty()
+            || command_line_length(&message) + reserved <= INLINE_PROMPT_BUDGET
+        {
             return message;
         }
         let mut variables = parts.variables.clone();

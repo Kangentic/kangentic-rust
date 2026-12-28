@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_core::server::{
-    AgentServer, AgentServerParts, BrowserConfigReader, LiveAppReader, McpServerAddress, ProjectsOfRequest,
+    AgentServer, AgentServerParts, BrowserConfigReader, LiveAppReader, McpServerAddress,
+    ProjectsOfRequest,
 };
 use kangentic_agent_core::server_start_failure::McpServerStartFailure;
 use kangentic_agent_mcp_http::session_send::SessionSends;
@@ -62,7 +63,9 @@ fn live_app_when_registered(live_app: LiveAppReader, registered: Registered) -> 
 }
 
 fn browser_config(settings: SettingsNow) -> BrowserConfigReader {
-    Arc::new(move || resolve_browser_automation_config(app_config(&settings()).browser_automation.as_ref()))
+    Arc::new(move || {
+        resolve_browser_automation_config(app_config(&settings()).browser_automation.as_ref())
+    })
 }
 
 /// A server that listens.
@@ -86,7 +89,8 @@ impl Listening for AgentServer {
     }
 }
 
-type Start = Box<dyn Fn(NetworkConfig) -> LocalBoxFuture<'static, Result<Rc<dyn Listening>, StartError>>>;
+type Start =
+    Box<dyn Fn(NetworkConfig) -> LocalBoxFuture<'static, Result<Rc<dyn Listening>, StartError>>>;
 
 /// `mcpServerHandle`: the server for the agents' tools, while it runs. The app has one.
 pub struct AgentToolServer {
@@ -269,7 +273,8 @@ mod tests {
         let (value, settings) = changing_settings();
         let config = browser_config(settings);
         assert!(config().enabled && !config().allow_eval);
-        *value.lock().unwrap() = json!({ "browserAutomation": { "enabled": false, "allowEval": true } });
+        *value.lock().unwrap() =
+            json!({ "browserAutomation": { "enabled": false, "allowEval": true } });
         assert!(!config().enabled && config().allow_eval);
     }
 
@@ -315,7 +320,11 @@ mod tests {
             }),
             Arc::default(),
         );
-        assert!(!tools.is_running() && tools.relay_server().is_none() && tools.connection("p").is_none());
+        assert!(
+            !tools.is_running()
+                && tools.relay_server().is_none()
+                && tools.connection("p").is_none()
+        );
         start(&tools).unwrap();
         assert!(tools.is_running());
         let relay = tools.relay_server().unwrap();
@@ -329,7 +338,11 @@ mod tests {
         tools.close();
         tools.close();
         assert_eq!(server.closed.get(), 1);
-        assert!(!tools.is_running() && tools.relay_server().is_none() && tools.connection("p").is_none());
+        assert!(
+            !tools.is_running()
+                && tools.relay_server().is_none()
+                && tools.connection("p").is_none()
+        );
     }
 
     #[test]
@@ -346,6 +359,9 @@ mod tests {
         assert!(!tools.is_running());
         assert_eq!(failure.get(), None);
         tools.note_start_failure(&error);
-        assert_eq!(failure.get().as_deref(), Some("getaddrinfo ENOTFOUND 127.0.0.1"));
+        assert_eq!(
+            failure.get().as_deref(),
+            Some("getaddrinfo ENOTFOUND 127.0.0.1")
+        );
     }
 }

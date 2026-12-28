@@ -15,8 +15,8 @@ use kangentic_ui_window_manager::tiling::resolve_layout::{
 };
 use kangentic_ui_window_manager::tiling::tree_ops::{
     TileInsertSide, clamp_tile_ratio, collect_window_ids, equal_sizes, insert_window_into_tree,
-    remove_window_from_tree, seam_pair_ratio, set_seam_ratio, set_split_sizes, swap_windows_in_tree,
-    tree_contains_window, wrap_tree_with_root,
+    remove_window_from_tree, seam_pair_ratio, set_seam_ratio, set_split_sizes,
+    swap_windows_in_tree, tree_contains_window, wrap_tree_with_root,
 };
 use proptest::prelude::*;
 use serde::Deserialize;
@@ -65,8 +65,10 @@ fn monitor_anchor() {
 fn reading_a_tree() {
     for case in cases("read-tree") {
         let tree: Option<TileTree> = case.argument(0);
-        let contains =
-            ["a", "c", "e", "x"].map(|id| tree.as_ref().is_some_and(|tree| tree_contains_window(tree, id)));
+        let contains = ["a", "c", "e", "x"].map(|id| {
+            tree.as_ref()
+                .is_some_and(|tree| tree_contains_window(tree, id))
+        });
         case.assert_returns(&json!({
             "ids": collect_window_ids(tree.as_ref()),
             "contains": contains,
@@ -90,11 +92,17 @@ fn changing_a_tree() {
     for case in cases("swap-windows-in-tree") {
         let (tree, first, second): (TileTree, String, String) =
             (case.argument(0), case.argument(1), case.argument(2));
-        case.assert_returns(&same(&tree, Some(&swap_windows_in_tree(&tree, &first, &second))));
+        case.assert_returns(&same(
+            &tree,
+            Some(&swap_windows_in_tree(&tree, &first, &second)),
+        ));
     }
     for case in cases("remove-window-from-tree") {
         let (tree, id): (TileTree, String) = (case.argument(0), case.argument(1));
-        case.assert_returns(&same(&tree, remove_window_from_tree(Some(&tree), &id).as_ref()));
+        case.assert_returns(&same(
+            &tree,
+            remove_window_from_tree(Some(&tree), &id).as_ref(),
+        ));
     }
     for case in cases("insert-window-into-tree") {
         let (tree, target, side): (TileTree, String, TileInsertSide) =
@@ -144,7 +152,11 @@ fn laying_a_tree_out() {
             top: origin.top,
             min_pane: case.argument(5),
         };
-        case.assert_returns(&resolve_tile_layout(&case.argument(0), case.argument(1), options));
+        case.assert_returns(&resolve_tile_layout(
+            &case.argument(0),
+            case.argument(1),
+            options,
+        ));
     }
     for case in cases("held-split-sizes") {
         case.assert_returns(&held_split_sizes(

@@ -25,7 +25,10 @@ pub struct CardRunState {
 }
 
 #[must_use]
-pub fn card_run_state(session: Option<&Session>, spawn_progress_label: Option<&str>) -> CardRunState {
+pub fn card_run_state(
+    session: Option<&Session>,
+    spawn_progress_label: Option<&str>,
+) -> CardRunState {
     let progress = get_task_progress(TaskProgressInputs {
         session,
         spawn_progress_label,
@@ -129,7 +132,8 @@ fn groups_of_column(
             groups.insert(card.id.clone(), arriving_as);
             continue;
         }
-        let held_a_slot = before.and_then(|before| before.get(&card.id)) == Some(&RunGroup::Holding);
+        let held_a_slot =
+            before.and_then(|before| before.get(&card.id)) == Some(&RunGroup::Holding);
         // An agent that starts again keeps its slot.
         let group = if held_a_slot && card.state.kind == SessionDisplayKind::Preparing {
             RunGroup::Holding

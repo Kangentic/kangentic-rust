@@ -32,7 +32,11 @@ fn bar_count(level_count: usize) -> usize {
 pub fn priority_meter_bars(level: i64, level_count: usize) -> Vec<PriorityMeterBar> {
     let count = bar_count(level_count);
     let lit = usize::try_from(level).unwrap_or(0).min(count);
-    let unlit = if level > 0 { OPACITY_UNLIT } else { OPACITY_NONE };
+    let unlit = if level > 0 {
+        OPACITY_UNLIT
+    } else {
+        OPACITY_NONE
+    };
     let bar = |index| PriorityMeterBar {
         filled: index < lit,
         opacity: if index < lit { OPACITY_LIT } else { unlit },

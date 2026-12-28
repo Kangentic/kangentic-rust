@@ -13,11 +13,13 @@ use kangentic_config::config::ConfigManager;
 use kangentic_ipc_task_handlers::app::PageEvent;
 use kangentic_ipc_task_handlers::pop_out::{Desk as Displays, OpenerWindow, PopOutMessages};
 use kangentic_pop_out::{
-    Display, MessageTarget, NewWindow, OpenContext, PopOutApp, PopOutPage, PopOutServices, PopOutWindow,
-    PopOutWindowManager, Rect, SavedBounds, WindowError, WindowEvent, WindowSystem,
+    Display, MessageTarget, NewWindow, OpenContext, PopOutApp, PopOutPage, PopOutServices,
+    PopOutWindow, PopOutWindowManager, Rect, SavedBounds, WindowError, WindowEvent, WindowSystem,
 };
 use kangentic_shared_types::{Number, PopOutKind, ipc};
-use kangentic_startup::windows::{pop_out_bounds_change, saved_pop_out_bounds, window_background_color};
+use kangentic_startup::windows::{
+    pop_out_bounds_change, saved_pop_out_bounds, window_background_color,
+};
 use serde_json::{Value, json};
 
 use super::app_program::facts;
@@ -29,7 +31,9 @@ use crate::dev::IS_DEV;
 use crate::displays::{as_displays, place, rect};
 use crate::messages::MAIN_PAGE;
 use crate::window_arguments::PAGE_ARGUMENT_PREFIX;
-use crate::window_messages::{BrowserProcess, Desks, Happened, OpenedWindow, Place, WindowAct, WindowCall};
+use crate::window_messages::{
+    BrowserProcess, Desks, Happened, OpenedWindow, Place, WindowAct, WindowCall,
+};
 
 /// `popOutWindowManager`, before the main window told it anything.
 pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
@@ -49,7 +53,11 @@ pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
         platform: Platform::current(),
         is_dev_build: IS_DEV,
     });
-    let (pushes, link, main) = (desk.pushes.clone(), desktop.link.clone(), desktop.link.clone());
+    let (pushes, link, main) = (
+        desk.pushes.clone(),
+        desktop.link.clone(),
+        desktop.link.clone(),
+    );
     let opened_in_background = IS_DEV && facts().launch.in_background;
     let quitting = Arc::clone(&desk.quitting);
     manager.configure(OpenContext {
@@ -61,7 +69,8 @@ pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
         }),
         can_prewarm: Box::new(move || link.standing(None).is_some() && !quitting.is_set()),
         stay_in_background: opened_in_background.then(|| {
-            Box::new(move || main.standing(None).is_some_and(|main| main.minimized)) as Box<dyn Fn() -> bool>
+            Box::new(move || main.standing(None).is_some_and(|main| main.minimized))
+                as Box<dyn Fn() -> bool>
         }),
     });
     let of_events = Rc::downgrade(&manager);
@@ -143,8 +152,9 @@ impl WindowsOfProgram {
 /// How much of `place` is on this display.
 fn shared_area(display: &Display, place: Rect) -> f64 {
     let screen = display.bounds;
-    let along =
-        |start: f64, length: f64, from: f64, size: f64| (start + length).min(from + size) - start.max(from);
+    let along = |start: f64, length: f64, from: f64, size: f64| {
+        (start + length).min(from + size) - start.max(from)
+    };
     let width = along(place.x, place.width, screen.x, screen.width);
     let height = along(place.y, place.height, screen.y, screen.height);
     width.max(0.0) * height.max(0.0)
@@ -197,7 +207,15 @@ impl WindowSystem for WindowsOfProgram {
             arguments,
             popup: None,
         };
-        link.open_window(opened, Place { x, y, width, height });
+        link.open_window(
+            opened,
+            Place {
+                x,
+                y,
+                width,
+                height,
+            },
+        );
         Ok(Rc::new(WindowBeside {
             desktop: self.desktop.clone(),
             page,
@@ -327,7 +345,8 @@ impl PopOutWindow for WindowBeside {
 
     fn bounds(&self) -> Result<Rect, WindowError> {
         let standing = self.desktop.link.standing(Some(self.page));
-        let standing = standing.ok_or_else(|| WindowError("Object has been destroyed".to_owned()))?;
+        let standing =
+            standing.ok_or_else(|| WindowError("Object has been destroyed".to_owned()))?;
         Ok(rect(standing.bounds))
     }
 

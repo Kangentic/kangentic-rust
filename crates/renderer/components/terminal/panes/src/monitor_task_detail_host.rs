@@ -8,9 +8,9 @@ use kangentic_artifact_viewer::bridge::messages::{backlog, monitor, tasks};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    BacklogDemoteInput, BoardConfigGetShortcutsResultItem, BoardConfigGetShortcutsResultItemSource, Task,
-    TaskDetailBundle, TaskDetailBundleShortcut, TaskDetailBundleShortcutSource, TaskMoveInput,
-    TaskUnarchiveInput, TaskUpdateInput,
+    BacklogDemoteInput, BoardConfigGetShortcutsResultItem, BoardConfigGetShortcutsResultItemSource,
+    Task, TaskDetailBundle, TaskDetailBundleShortcut, TaskDetailBundleShortcutSource,
+    TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
@@ -250,7 +250,11 @@ fn given(bundle: &TaskDetailBundle, task: &AwayTask) -> Given {
 /// It has `input` itself and not a function that draws with it: a callback stays the same one when what it holds
 /// changes, and then the window would not hear that another one has the focus.
 #[component]
-pub fn MonitorTaskDetailHost(project_id: String, task_id: String, input: TaskDetailRenderInput) -> Element {
+pub fn MonitorTaskDetailHost(
+    project_id: String,
+    task_id: String,
+    input: TaskDetailRenderInput,
+) -> Element {
     let request_close = input.request_close;
     let onunavailable = use_callback(move |()| request_close.call(()));
     let page = use_terminals_page();

@@ -63,7 +63,8 @@ fn removed_keys(
             })
         };
         let team_sets = |key: &str| {
-            team_column.contains_key(key) || key == AUTOMATIONS && team_column.contains_key("autoCommand")
+            team_column.contains_key(key)
+                || key == AUTOMATIONS && team_column.contains_key("autoCommand")
         };
         let keys = previous.keys().map(|key| {
             if is_ownership_key(key) {
@@ -154,8 +155,12 @@ impl Turn<'_> {
             _ => ColumnFieldResets::new(),
         };
         add_cleared_keys(&mut resets, local.as_deref());
-        let applied =
-            self.apply_to_database(project_id, config.map(Arc::unwrap_or_clone), &resets, translate)?;
+        let applied = self.apply_to_database(
+            project_id,
+            config.map(Arc::unwrap_or_clone),
+            &resets,
+            translate,
+        )?;
         if is_local_read && applied.is_applied {
             self.state
                 .applied_local
@@ -225,8 +230,12 @@ impl Turn<'_> {
         let default_base_branch = branch
             .filter(|branch| !trim(branch).is_empty())
             .map(str::to_owned);
-        let applied =
-            self.apply_to_database(project_id, Some(team), &ColumnFieldResets::new(), Text::english)?;
+        let applied = self.apply_to_database(
+            project_id,
+            Some(team),
+            &ColumnFieldResets::new(),
+            Text::english,
+        )?;
         Ok(BoardContentApplied {
             applied,
             default_base_branch,
@@ -251,7 +260,8 @@ impl Turn<'_> {
         };
         if let Some(early) = early.filter(|early| early.project_id == project_id) {
             self.remember_hashes(&project);
-            if self.state.team_hash == early.team_hash && self.state.local_hash == early.local_hash {
+            if self.state.team_hash == early.team_hash && self.state.local_hash == early.local_hash
+            {
                 return Ok(early.warnings);
             }
         }
@@ -261,7 +271,8 @@ impl Turn<'_> {
         let warnings = if host_file.is_some_and(|file| file.has_unsaved_edit) {
             Vec::new()
         } else {
-            self.apply_config(&project_id, &project, Text::show)?.warnings
+            self.apply_config(&project_id, &project, Text::show)?
+                .warnings
         };
         self.remember_hashes(&project);
         self.mark_host_file_applied(&project);

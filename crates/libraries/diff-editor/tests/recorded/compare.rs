@@ -1,6 +1,8 @@
 //! The line comparisons against recordings of monaco's own.
 
-use kangentic_diff_editor::compare::{Algorithm, CompareOptions, Pace, compare_lines, compare_texts};
+use kangentic_diff_editor::compare::{
+    Algorithm, CompareOptions, Pace, compare_lines, compare_texts,
+};
 use kangentic_diff_editor::ranges::{LinesDiff, Range};
 use kangentic_diff_editor::view::text::Text;
 use kangentic_port_fixtures::load;
@@ -69,7 +71,12 @@ fn looks_at_no_line_beside_an_empty_text() {
             ignore_trim_whitespace: false,
             max_computation_time: 0.0,
         };
-        let diff = finish(compare_texts(&text(0), &text(1), options, &Ticking::default()));
+        let diff = finish(compare_texts(
+            &text(0),
+            &text(1),
+            options,
+            &Ticking::default(),
+        ));
         case.assert_returns(&plain(&diff));
     }
 }
@@ -93,7 +100,12 @@ fn both_comparisons_answer_as_monaco_does() {
             ignore_trim_whitespace: case.argument(3),
             max_computation_time: case.argument(4),
         };
-        let diff = finish(compare_lines(&lines(1), &lines(2), options, &Ticking::default()));
+        let diff = finish(compare_lines(
+            &lines(1),
+            &lines(2),
+            options,
+            &Ticking::default(),
+        ));
         case.assert_returns(&plain(&diff));
     }
 }

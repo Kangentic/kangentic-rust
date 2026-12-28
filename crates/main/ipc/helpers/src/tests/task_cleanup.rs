@@ -40,13 +40,13 @@ use crate::leftover_process_reports::{LeftoverProcessReports, REPORT_MAX_WAIT, R
 use crate::reap_verdict::ReapVerdict;
 use crate::session_folders::FolderRemoval;
 use crate::task_cleanup::outside::{
-    ChurnReads, DesignAgentEnds, Distros, DraftRemoval, ReapCaller, ReapRequest, RemovableWorktrees,
-    TaskSessions, TerminalStops, WorktreeRemover,
+    ChurnReads, DesignAgentEnds, Distros, DraftRemoval, ReapCaller, ReapRequest,
+    RemovableWorktrees, TaskSessions, TerminalStops, WorktreeRemover,
 };
 use crate::task_cleanup::removed_worktrees::RemovedWorktrees;
 use crate::task_cleanup::{
-    CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, DoneRemovalRetries, DoneRetry, ProjectOfTask, ReapOptions,
-    TaskCleanup, WorktreeDeletion,
+    CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, DoneRemovalRetries, DoneRetry, ProjectOfTask,
+    ReapOptions, TaskCleanup, WorktreeDeletion,
 };
 use crate::task_delete::{
     AskedTaskIds, TaskArtifacts, TaskDeletion, WorkflowNews, drain_auto_name_asked_ids,
@@ -119,7 +119,11 @@ impl SessionEnds for FakeApp {
 }
 
 impl TaskSessions for FakeApp {
-    fn remove_by_task_id(&self, task_id: &str, keep_shell_panes: bool) -> LocalBoxFuture<'static, ()> {
+    fn remove_by_task_id(
+        &self,
+        task_id: &str,
+        keep_shell_panes: bool,
+    ) -> LocalBoxFuture<'static, ()> {
         let ended = self.later("remove-terminals", json!([task_id, keep_shell_panes]));
         Box::pin(ended.map(|ended| drop(ended.unwrap())))
     }
@@ -129,7 +133,9 @@ impl TaskSessions for FakeApp {
         request: ReapRequest,
     ) -> LocalBoxFuture<'static, Result<Vec<LeftoverEntry>, Caught>> {
         let tasks = request.tasks.iter();
-        let tasks: Vec<Value> = tasks.map(|task| json!([task.id, task.worktree_path])).collect();
+        let tasks: Vec<Value> = tasks
+            .map(|task| json!([task.id, task.worktree_path]))
+            .collect();
         let question = json!([
             request.project_path,
             tasks,
@@ -173,7 +179,11 @@ impl TerminalStops for Ending {
         let tasks = tasks
             .iter()
             .map(|task| json!([task.id, task.worktree_path, task.title]));
-        let question = json!([project_path, tasks.collect::<Vec<Value>>(), signal.is_some()]);
+        let question = json!([
+            project_path,
+            tasks.collect::<Vec<Value>>(),
+            signal.is_some()
+        ]);
         self.certain("stop-script", question)
     }
 }
@@ -347,7 +357,11 @@ fn name_of(profile: WorktreeRemovalProfile) -> &'static str {
 }
 
 impl WorktreeRemover for Remover {
-    fn remove<'a>(&'a self, worktree_path: &'a str, options: &'a WorktreeRemovalOptions) -> Work<'a, bool> {
+    fn remove<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        options: &'a WorktreeRemovalOptions,
+    ) -> Work<'a, bool> {
         let profile = name_of(options.profile);
         let removing = self.worktrees.work(
             "remove-worktree",
@@ -369,7 +383,9 @@ impl WorktreeRemover for Remover {
         options: &'a WorktreeRemovalOptions,
     ) -> Work<'a, bool> {
         let owner = options.owner.as_ref().map(owner_as_recorded);
-        let moving = self.worktrees.work("move-aside", json!([worktree_path, owner]));
+        let moving = self
+            .worktrees
+            .work("move-aside", json!([worktree_path, owner]));
         Box::pin(async { Ok(moving.await? == json!(true)) })
     }
 
@@ -378,7 +394,9 @@ impl WorktreeRemover for Remover {
     }
 
     fn remove_branch<'a>(&'a self, branch_name: &'a str) -> LocalBoxFuture<'a, ()> {
-        let removing = self.worktrees.certain("remove-branch", json!([branch_name]));
+        let removing = self
+            .worktrees
+            .certain("remove-branch", json!([branch_name]));
         Box::pin(removing.map(drop))
     }
 }
@@ -406,13 +424,21 @@ impl WorkflowNews for Ending {
 
     fn task_changed(&self, task: Option<&Task>, project_id: Option<&str>) {
         let task_id = task.map(|task| &task.id);
-        self.fake.tell("tell-workflow", json!([task_id, project_id]))
+        self.fake
+            .tell("tell-workflow", json!([task_id, project_id]))
     }
 }
 
 fn caller_of(name: &str) -> WorktreeRemovalCaller {
-    use WorktreeRemovalCaller::{DoneRetryDelayed, DoneRetryFinal, DoneRetryRecheck, DoneRetryStop};
-    let callers = [DoneRetryDelayed, DoneRetryFinal, DoneRetryStop, DoneRetryRecheck];
+    use WorktreeRemovalCaller::{
+        DoneRetryDelayed, DoneRetryFinal, DoneRetryRecheck, DoneRetryStop,
+    };
+    let callers = [
+        DoneRetryDelayed,
+        DoneRetryFinal,
+        DoneRetryStop,
+        DoneRetryRecheck,
+    ];
     let mut callers = callers.into_iter();
     callers.find(|caller| caller.as_str() == name).unwrap()
 }
@@ -641,7 +667,9 @@ impl App {
             "SELECT id FROM sessions ORDER BY id",
             "SELECT id FROM task_attachments",
         ];
-        queries.map(|query| self.ending.fake.rows("p", query)).into()
+        queries
+            .map(|query| self.ending.fake.rows("p", query))
+            .into()
     }
 }
 
@@ -693,7 +721,8 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
                 stayed_for_ms: given.stayed_for_ms,
             };
             return Answer::later(async move {
-                let deleting = cleanup.delete_task_worktree(&task, &rows, path.as_deref(), deletion);
+                let deleting =
+                    cleanup.delete_task_worktree(&task, &rows, path.as_deref(), deletion);
                 Ok(json!(deleting.await?))
             });
         }
@@ -705,7 +734,8 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
                 stayed_for_ms: given.stayed_for_ms,
             };
             return Answer::later(async move {
-                let retrying = cleanup.retry_done_worktree_removal(path.as_deref(), &task_id, retry);
+                let retrying =
+                    cleanup.retry_done_worktree_removal(path.as_deref(), &task_id, retry);
                 Ok(json!(retrying.await))
             });
         }
@@ -716,10 +746,17 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             });
             let steps = steps.as_deref().unwrap_or(&DONE_REMOVAL_RETRY_SCHEDULE);
             let (path, task_id) = (optional(0), values.text(1));
-            cleanup.schedule_done_worktree_removal_retry(path.as_deref(), &task_id, steps, values.get(3));
+            cleanup.schedule_done_worktree_removal_retry(
+                path.as_deref(),
+                &task_id,
+                steps,
+                values.get(3),
+            );
         }
         "sweep-enabled" => {
-            let is_enabled = cleanup.leftover_sweep(&values.text(0)).is_stopping_enabled();
+            let is_enabled = cleanup
+                .leftover_sweep(&values.text(0))
+                .is_stopping_enabled();
             return Answer::Now(Ok(json!(is_enabled)));
         }
         "sweep-distros" => {
@@ -747,7 +784,9 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         }
         "sweep-trust" => {
             let removed = app.removed(false);
-            return Answer::later(async move { Ok(json!(removed.sweep_removed_folder_trust().await)) });
+            return Answer::later(
+                async move { Ok(json!(removed.sweep_removed_folder_trust().await)) },
+            );
         }
         "delete" => {
             let (id, path, task_id) = (optional(0), optional(1), values.text(2));
@@ -790,7 +829,11 @@ fn replays_the_end_of_a_task() {
         "task-deletions",
     ];
     for fixture in fixtures {
-        replay(fixture, |bench, world| app(bench, world, Platform::Linux), call);
+        replay(
+            fixture,
+            |bench, world| app(bench, world, Platform::Linux),
+            call,
+        );
     }
     replay(
         "cleanup-windows",

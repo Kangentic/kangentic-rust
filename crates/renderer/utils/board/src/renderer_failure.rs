@@ -47,7 +47,9 @@ pub struct RendererFailures {
 impl fmt::Debug for RendererFailures {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut fields = formatter.debug_struct("RendererFailures");
-        fields.field("reported", &self.reported).finish_non_exhaustive()
+        fields
+            .field("reported", &self.reported)
+            .finish_non_exhaustive()
     }
 }
 
@@ -115,8 +117,10 @@ fn is_expected(error: &CaughtError) -> bool {
     let Some(name) = error.name.as_deref() else {
         return false;
     };
-    matches!(name, "AbortError" | "RefusalError" | "UserConfigurationError")
-        || is_ipc_rejection_main_saw(&error.message)
+    matches!(
+        name,
+        "AbortError" | "RefusalError" | "UserConfigurationError"
+    ) || is_ipc_rejection_main_saw(&error.message)
         || (name == "TypeError" && is_network_message(&error.message))
 }
 

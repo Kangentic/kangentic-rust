@@ -41,7 +41,8 @@ fn cuts_small_texts() {
 #[test]
 fn drops_the_oldest_of_a_cache() {
     each_case("touch-bounded", |case| {
-        let mut map: IndexMap<String, u64> = case.argument::<Vec<(String, u64)>>(0).into_iter().collect();
+        let mut map: IndexMap<String, u64> =
+            case.argument::<Vec<(String, u64)>>(0).into_iter().collect();
         let size_of = |size: &u64| *size;
         let options = BoundedLruOptions {
             limit: case.argument(2),
@@ -69,7 +70,9 @@ fn keeps_the_last_turns() {
 fn shows_a_message_on_one_line() {
     assert_constant("message-preview-limit", &MESSAGE_PREVIEW_MAX_CHARS);
     each_case("last-assistant-preview", |case| {
-        case.assert_returns(&last_assistant_preview(&case.argument::<Vec<TranscriptEntry>>(0)));
+        case.assert_returns(&last_assistant_preview(
+            &case.argument::<Vec<TranscriptEntry>>(0),
+        ));
     });
     each_case("assistant-message-previews", |case| {
         #[derive(Deserialize)]
@@ -103,7 +106,9 @@ fn reads_a_session_start() {
 fn marks_what_was_left_out() {
     assert_constant("max-parse-source-bytes", &MAX_PARSE_SOURCE_BYTES);
     each_case("build-truncation-marker", |case| {
-        let history = case.argument::<Option<History>>(3).map(TruncatedHistory::from);
+        let history = case
+            .argument::<Option<History>>(3)
+            .map(TruncatedHistory::from);
         let ts: Option<Number> = case.argument(2);
         case.assert_returns(&build_truncation_marker(
             case.argument(0),
@@ -113,7 +118,9 @@ fn marks_what_was_left_out() {
         ));
     });
     each_case("prepend-truncation-marker", |case| {
-        let history = case.argument::<Option<History>>(3).map(TruncatedHistory::from);
+        let history = case
+            .argument::<Option<History>>(3)
+            .map(TruncatedHistory::from);
         case.assert_returns(&prepend_truncation_marker(
             case.argument(0),
             case.argument(1),

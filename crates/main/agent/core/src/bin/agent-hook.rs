@@ -9,7 +9,10 @@ fn main() -> ExitCode {
     {
         use kangentic_pty_host::system_terminals::{HELPER_ARGUMENT, become_program};
         let mut arguments = std::env::args_os().skip(1);
-        if arguments.next().is_some_and(|first| first == HELPER_ARGUMENT) {
+        if arguments
+            .next()
+            .is_some_and(|first| first == HELPER_ARGUMENT)
+        {
             become_program(arguments);
             return ExitCode::FAILURE;
         }

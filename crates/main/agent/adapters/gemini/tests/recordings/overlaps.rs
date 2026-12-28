@@ -39,7 +39,10 @@ fn keeps_the_gemini_trust_of_a_folder_while_a_project_moves() {
     let relocate = move || moving.on_project_relocated(OLD, NEW);
     assert!(!overtakes(disk, ("read", trusted), trust, relocate));
     let entries: Value = serde_json::from_str(&disk.files()[trusted]).unwrap();
-    assert_eq!(entries, json!({ NEW: "TRUST_FOLDER", WORKTREE: "TRUST_FOLDER" }));
+    assert_eq!(
+        entries,
+        json!({ NEW: "TRUST_FOLDER", WORKTREE: "TRUST_FOLDER" })
+    );
 }
 
 /// `withCursor`: two reads of one chat come after one another, the first two included.

@@ -10,8 +10,12 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use super::frame_loop::FrameLoop;
 use super::use_walkthrough_activation::use_walkthrough_activation;
-use super::walkthrough_place::{CALLOUT_WIDTH, Rect, place_callout, place_unanchored_callout, union_rects};
-use super::walkthrough_steps::{ONBOARDING_STEP_COUNT, WALKTHROUGH_STEPS, resolve_next_step, step_of};
+use super::walkthrough_place::{
+    CALLOUT_WIDTH, Rect, place_callout, place_unanchored_callout, union_rects,
+};
+use super::walkthrough_steps::{
+    ONBOARDING_STEP_COUNT, WALKTHROUGH_STEPS, resolve_next_step, step_of,
+};
 use crate::app::use_artifacts_app;
 
 #[wasm_bindgen]
@@ -133,7 +137,11 @@ fn use_dialog_rects(active: bool) -> Vec<Rect> {
         })
     });
     let (of, rects) = measured();
-    if active && of == turn { rects } else { Vec::new() }
+    if active && of == turn {
+        rects
+    } else {
+        Vec::new()
+    }
 }
 
 /// Pixels as React writes them in a style.
@@ -149,13 +157,14 @@ fn px(value: f64) -> String {
 #[component]
 pub fn WalkthroughLayer() -> Element {
     let app = use_artifacts_app();
-    let (walkthrough_step, is_checklist_open, is_settings_open) = use_store(app.configs.store(), |configs| {
-        (
-            configs.walkthrough_step,
-            configs.onboarding_checklist_open,
-            configs.settings_open,
-        )
-    });
+    let (walkthrough_step, is_checklist_open, is_settings_open) =
+        use_store(app.configs.store(), |configs| {
+            (
+                configs.walkthrough_step,
+                configs.onboarding_checklist_open,
+                configs.settings_open,
+            )
+        });
     let (is_board_manager_open, swimlanes) = use_store(&app.board, |board| {
         (board.board_manager_open, board.swimlanes.clone())
     });
@@ -226,7 +235,10 @@ pub fn WalkthroughLayer() -> Element {
         return VNode::empty();
     }
 
-    let next = resolve_next_step(|key| key == step.key || progress.is_done(key), Some(step.key));
+    let next = resolve_next_step(
+        |key| key == step.key || progress.is_done(key),
+        Some(step.key),
+    );
     let cutout = target
         .rect
         .filter(|_| !is_done)

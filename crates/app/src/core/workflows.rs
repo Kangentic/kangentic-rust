@@ -19,7 +19,9 @@ use kangentic_agent_core::agent_list::AgentList;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::plan_approval::AgentChoice;
 use kangentic_agent_mcp_http::project_resolver::AgentValidationConfig;
-use kangentic_agent_mcp_http::spawn_override_validation::{SpawnOverrides, validate_spawn_overrides};
+use kangentic_agent_mcp_http::spawn_override_validation::{
+    SpawnOverrides, validate_spawn_overrides,
+};
 use kangentic_analytics::analytics::handled_report::is_expected_failure;
 use kangentic_automations::app::Reports as _;
 use kangentic_automations::workflows::RowRules;
@@ -33,7 +35,9 @@ use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
 use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_ipc_helpers::task_delete::{TaskDeletion, WorkflowNews};
 use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
-use kangentic_ipc_helpers::task_write_announce::{BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_ipc_helpers::task_write_announce::{
+    BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer,
+};
 use kangentic_ipc_session_handlers::workflows::{
     WorkflowAgentNews, WorkflowMessages, follow_workflow_agents,
 };
@@ -41,8 +45,8 @@ use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_sessions::events::{EventKind, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{
-    BoardProfile, LaunchStartPath, OrUnknown, SessionTarget, Swimlane, Task, WorkflowCompletedEvent,
-    WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan, ipc,
+    BoardProfile, LaunchStartPath, OrUnknown, SessionTarget, Swimlane, Task,
+    WorkflowCompletedEvent, WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan, ipc,
 };
 use kangentic_transition_engine::agent_resolver::{AgentResolutionInput, resolve_target_agent};
 use kangentic_transition_engine::column_capacity::column_room;
@@ -99,7 +103,11 @@ impl WorkflowNews for WorkflowsLater {
 }
 
 impl WorkflowHolds for WorkflowsLater {
-    fn is_workflow_paused(&self, task: &Task, project_id: &str) -> std::result::Result<bool, Failure> {
+    fn is_workflow_paused(
+        &self,
+        task: &Task,
+        project_id: &str,
+    ) -> std::result::Result<bool, Failure> {
         self.made().map_or(Ok(false), |workflows| {
             WorkflowHolds::is_workflow_paused(&*workflows, task, project_id)
         })
@@ -388,7 +396,8 @@ impl Notices for NoticesToWindows {
     }
 
     fn workflow_completed(&self, event: &WorkflowCompletedEvent) {
-        self.pushes.send_on(ipc::WORKFLOW_COMPLETED, &[json!(event)]);
+        self.pushes
+            .send_on(ipc::WORKFLOW_COMPLETED, &[json!(event)]);
         self.phones.workflow_completed(event);
     }
 
@@ -418,7 +427,8 @@ impl Notices for NoticesToWindows {
     }
 
     fn workflow_reopened(&self, event: &WorkflowReopenNoticeEvent) {
-        self.pushes.send_on(ipc::WORKFLOW_REOPEN_NOTICE, &[json!(event)]);
+        self.pushes
+            .send_on(ipc::WORKFLOW_REOPEN_NOTICE, &[json!(event)]);
     }
 }
 
@@ -458,7 +468,10 @@ impl PlannedAgents for KnownAgents {
         names.into_iter().map(str::to_owned).collect()
     }
 
-    fn rejection<'a>(&'a self, overrides: PlannedOverrides<'a>) -> LocalBoxFuture<'a, Option<String>> {
+    fn rejection<'a>(
+        &'a self,
+        overrides: PlannedOverrides<'a>,
+    ) -> LocalBoxFuture<'a, Option<String>> {
         let config = AgentValidationConfig {
             cli_path_overrides: overrides.cli_paths.clone(),
             discovered_models_by_agent: overrides.discovered_models.clone(),
@@ -516,23 +529,41 @@ impl Selectors for Rules {
         Ok(resolve_task(tasks, selector)?)
     }
 
-    fn profile<'a>(&self, profiles: &'a [BoardProfile], selector: &str) -> Option<&'a BoardProfile> {
+    fn profile<'a>(
+        &self,
+        profiles: &'a [BoardProfile],
+        selector: &str,
+    ) -> Option<&'a BoardProfile> {
         find_profile(profiles, selector)
     }
 }
 
 impl EngineCore for Rules {
-    fn would_create_cycle(&self, links: &[(&str, &str)], blocker_id: &str, blocked_id: &str) -> bool {
+    fn would_create_cycle(
+        &self,
+        links: &[(&str, &str)],
+        blocker_id: &str,
+        blocked_id: &str,
+    ) -> bool {
         would_create_cycle(links.iter().copied(), blocker_id, blocked_id)
     }
 
-    fn plan_pass(&self, input: PassInput<'_>, room: &mut ColumnRoom<'_>) -> Result<Vec<CoreIntent>> {
+    fn plan_pass(
+        &self,
+        input: PassInput<'_>,
+        room: &mut ColumnRoom<'_>,
+    ) -> Result<Vec<CoreIntent>> {
         plan_pass(input, room)
     }
 }
 
 impl ColumnLimits for Rules {
-    fn room(&self, column: &Swimlane, capped: &[CappedColumnTask], claimed: &HashSet<String>) -> f64 {
+    fn room(
+        &self,
+        column: &Swimlane,
+        capped: &[CappedColumnTask],
+        claimed: &HashSet<String>,
+    ) -> f64 {
         column_room(&column.id, column.max_agents, capped, claimed)
     }
 }
@@ -593,9 +624,11 @@ mod tests {
             .await;
         let database = shared.projects.get(&project).unwrap();
         let column: String = database
-            .query_row("SELECT id FROM swimlanes WHERE name = 'Executing'", [], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT id FROM swimlanes WHERE name = 'Executing'",
+                [],
+                |row| row.get(0),
+            )
             .unwrap();
         let input = json!({ "title": "Paint it", "description": "", "swimlane_id": column });
         let input = serde_json::from_value(input).unwrap();

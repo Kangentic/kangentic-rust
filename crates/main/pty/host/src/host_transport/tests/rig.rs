@@ -421,8 +421,11 @@ impl Rig {
         let sent = Arc::new(Sent::default());
         let focused = if setup.is_focused { "yes" } else { "no" };
         let run_state = IndexMap::from(
-            [("app_focused", focused), ("app_nap_activity", setup.app_nap)]
-                .map(|(key, value)| (key.to_owned(), value.to_owned())),
+            [
+                ("app_focused", focused),
+                ("app_nap_activity", setup.app_nap),
+            ]
+            .map(|(key, value)| (key.to_owned(), value.to_owned())),
         );
         let reports = Arc::new(PtyHostReports::new(ReportParts {
             reports: sent.clone(),

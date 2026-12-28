@@ -14,11 +14,14 @@ use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::Environment;
-use kangentic_agent_common::utility_process::off_main_exec::{ExecFailure, ExecFailureKind, HostExecRequest};
+use kangentic_agent_common::utility_process::off_main_exec::{
+    ExecFailure, ExecFailureKind, HostExecRequest,
+};
 use kangentic_agent_launch::accounts::{
-    AccountIdentity, ConversationCarryInput, DeriveContext, EmptyUsageReadReason, FolderAccountSupport,
-    HardlinkHolds, HomeIdentity, IdentifyError, IdentityReadError, IdentityReadReason, IdleUsageReading,
-    PlanCheck, PlanCheckError, PlanCheckFailure, SharedEntry, SharedHow, UsageReadError,
+    AccountIdentity, ConversationCarryInput, DeriveContext, EmptyUsageReadReason,
+    FolderAccountSupport, HardlinkHolds, HomeIdentity, IdentifyError, IdentityReadError,
+    IdentityReadReason, IdleUsageReading, PlanCheck, PlanCheckError, PlanCheckFailure, SharedEntry,
+    SharedHow, UsageReadError,
 };
 use kangentic_port_fixtures::Case;
 use serde::Deserialize;
@@ -151,7 +154,10 @@ struct Accounts {
 }
 
 impl Accounts {
-    fn on(computer: Computer, answer: impl Fn(&HostExecRequest) -> Answer + Send + Sync + 'static) -> Self {
+    fn on(
+        computer: Computer,
+        answer: impl Fn(&HostExecRequest) -> Answer + Send + Sync + 'static,
+    ) -> Self {
         let machine = computer.machine.clone();
         let (cli, runs) = claude_cli(machine.platform, Environment::default(), answer);
         let versions = Arc::new(ClaudeCliVersions::default());
@@ -288,9 +294,14 @@ fn entry_json(entry: &SharedEntry) -> Value {
 fn says_what_an_account_of_claude_is() {
     each_case("account-support", |case| {
         let support = Accounts::silent(Computer::of(case)).support;
-        assert!(!support.login_is_interactive && !support.conversations_stay_on_account && !support.unproven);
+        assert!(
+            !support.login_is_interactive
+                && !support.conversations_stay_on_account
+                && !support.unproven
+        );
         let limits = support.base.is_usage_limit_failure.unwrap();
-        let is_limit = ["rate_limit", "a rate_limit b", "Rate limit", ""].map(|detail| limits(detail));
+        let is_limit =
+            ["rate_limit", "a rate_limit b", "Rate limit", ""].map(|detail| limits(detail));
         let entries: Vec<Value> = support.shared_entries.iter().map(entry_json).collect();
         case.assert_returns(&json!({
             "kind": "folder",
@@ -321,7 +332,8 @@ fn says_where_the_files_of_an_account_are() {
             let mut paths = Vec::new();
             for entry in &support.shared_entries {
                 if let SharedHow::DeriveJson(derived) = &entry.how
-                    && let (Some(source), Some(target)) = (&derived.source_path, &derived.target_path)
+                    && let (Some(source), Some(target)) =
+                        (&derived.source_path, &derived.target_path)
                 {
                     paths.extend([source(&home), target(&home)]);
                 }
@@ -356,7 +368,10 @@ async fn the_first_account_is_the_home_the_user_has() {
     });
     let support = &accounts.support;
     assert_eq!((support.default_home)(), "/mine");
-    assert_eq!((support.builtin_home.as_ref().unwrap())(), "/home/dev/.claude");
+    assert_eq!(
+        (support.builtin_home.as_ref().unwrap())(),
+        "/home/dev/.claude"
+    );
     let files = support.login_files.as_ref().unwrap();
     assert_eq!(files(None), ["/mine/.credentials.json"]);
     let identity = (support.identify)(CLI, None).await.unwrap();
@@ -380,7 +395,9 @@ enum LoginStep {
 
 #[test]
 fn reads_a_login_again_when_its_file_changed() {
-    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
     each_case("account-logins", |case| {
         let accounts = Accounts::silent(Computer::of(case));
         let read = accounts.support.read_home_identity.as_ref().unwrap();
@@ -389,7 +406,9 @@ fn reads_a_login_again_when_its_file_changed() {
         for step in case.argument::<Vec<LoginStep>>(1) {
             match step {
                 LoginStep::Change(step) => step.apply(&accounts.computer.disk),
-                LoginStep::Ask(_) => logins.push(login_json(runtime.block_on(read(home.as_deref())))),
+                LoginStep::Ask(_) => {
+                    logins.push(login_json(runtime.block_on(read(home.as_deref()))))
+                }
             }
         }
         case.assert_returns(&logins);
@@ -417,7 +436,13 @@ async fn a_run_without_an_answer_says_how_it_ended() {
         assert_eq!(error.reason, IdentityReadReason::RunFailed);
         let ended = error.run_failure.unwrap();
         assert_eq!((ended.kind, ended.exit_code), (kind, exit_code));
-        assert!(error.source().unwrap().to_string().starts_with("Command failed"));
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .starts_with("Command failed")
+        );
 
         let Err(UsageReadError::Empty(error)) = accounts.usage().await else {
             panic!("{kind:?} read some usage");
@@ -451,7 +476,10 @@ async fn an_answer_that_is_none_says_its_shape_alone() {
         let accounts = Accounts::answering(move |_| Answer::prints(output));
         let error = accounts.identify().await.unwrap_err();
         assert_eq!(error.reason, IdentityReadReason::Unreadable);
-        assert_eq!(json!(error.output), json!({ "shape": shape, "length": length }));
+        assert_eq!(
+            json!(error.output),
+            json!({ "shape": shape, "length": length })
+        );
         let said = format!("{error:?} {error}");
         assert!(
             !said.contains("dev@example") && !said.contains("Update"),
@@ -476,7 +504,10 @@ async fn an_account_has_the_plan_name_its_file_keeps() {
     expected.plan = Some("Ultra".to_owned());
     assert_eq!(accounts.identify().await.unwrap(), expected);
     assert_eq!(*accounts.tracked.lock().unwrap(), [STATE, STATE]);
-    assert_eq!(accounts.runs.lines()[0], r#"/usr/bin/claude ["auth", "status"]"#);
+    assert_eq!(
+        accounts.runs.lines()[0],
+        r#"/usr/bin/claude ["auth", "status"]"#
+    );
     let options = &accounts.runs.all()[0].options;
     assert_eq!(options.timeout, Some(Duration::from_secs(30)));
     assert_eq!(options.env.as_ref().unwrap()["CLAUDE_CONFIG_DIR"], HOME);
@@ -490,10 +521,14 @@ fn cached_usage(fetched_at_ms: i64, utilization: &Value) -> Value {
 async fn reads_the_usage_a_run_brought() {
     let week = json!({ "utilization": 1, "resets_at": "2026-11-19T00:00:00+00:00" });
     let usage = json!({ "seven_day": week, "five_hour": null });
-    let accounts =
-        Accounts::answering(|_| Answer::prints("")).with_state(&cached_usage(RECORDED_AT_MS, &usage));
+    let accounts = Accounts::answering(|_| Answer::prints(""))
+        .with_state(&cached_usage(RECORDED_AT_MS, &usage));
     let reading = accounts.usage().await.unwrap();
-    let windows: Vec<&str> = reading.windows.iter().map(|window| window.id.as_str()).collect();
+    let windows: Vec<&str> = reading
+        .windows
+        .iter()
+        .map(|window| window.id.as_str())
+        .collect();
     assert_eq!(windows, ["seven-day"]);
     assert_eq!(reading.absent_window_ids.unwrap(), ["five-hour"]);
     assert_eq!(*accounts.tracked.lock().unwrap(), [STATE]);
@@ -601,7 +636,10 @@ async fn a_resume_on_another_home_brings_its_conversation() {
     const ID: &str = "8c4cb30b-352c-4d33-ba24-3c53324bfd49";
     let accounts = Accounts::answering(|_| Answer::prints(""));
     let disk = &accounts.computer.disk;
-    disk.put(&format!("/home/dev/.claude/projects/-repo/{ID}.jsonl"), "{}\n");
+    disk.put(
+        &format!("/home/dev/.claude/projects/-repo/{ID}.jsonl"),
+        "{}\n",
+    );
     let input = ConversationCarryInput {
         agent_session_id: ID.to_owned(),
         cwd: "/repo".to_owned(),
@@ -614,7 +652,11 @@ async fn a_resume_on_another_home_brings_its_conversation() {
     let copied = format!("/mine/projects/-repo/{ID}.jsonl");
     assert!(disk.files().contains_key(&copied));
     disk.remove(&copied);
-    disk.fail("write", "/mine/projects/-repo", io::ErrorKind::PermissionDenied);
+    disk.fail(
+        "write",
+        "/mine/projects/-repo",
+        io::ErrorKind::PermissionDenied,
+    );
     assert!(carry(input).await.is_err());
 }
 

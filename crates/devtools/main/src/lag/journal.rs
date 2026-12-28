@@ -11,8 +11,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_diagnostics::append_queue::AppendQueue;
 use kangentic_diagnostics::event_loop_lag::{
-    DELAY_BACKSTOP_MS, DelayWindow, EventLoopLagReport, EventLoopLagSpike, LagMonitor, LagRecord, LagSpan,
-    SlowSyncWork,
+    DELAY_BACKSTOP_MS, DelayWindow, EventLoopLagReport, EventLoopLagSpike, LagMonitor, LagRecord,
+    LagSpan, SlowSyncWork,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
@@ -111,7 +111,11 @@ pub struct RendererLagRecords {
 }
 
 #[derive(Serialize)]
-#[serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 enum Line<'record> {
     Launch {
         at: String,
@@ -251,7 +255,8 @@ impl LagJournal {
             if self.in_launch_window() {
                 self.queue.append(&self.file(LAUNCH_FILE_SUFFIX), text);
             } else {
-                let (file, max_bytes) = (self.file(RUN_FILE_SUFFIX), self.options.max_run_file_bytes);
+                let (file, max_bytes) =
+                    (self.file(RUN_FILE_SUFFIX), self.options.max_run_file_bytes);
                 self.queue.append_with_rotation(&file, text, max_bytes);
             }
         });
@@ -260,7 +265,9 @@ impl LagJournal {
 
     fn file(&self, suffix: &str) -> String {
         let name = format!("{}{suffix}", self.launch_id);
-        self.options.platform.join(&[&self.options.directory, &name])
+        self.options
+            .platform
+            .join(&[&self.options.directory, &name])
     }
 
     /// `recordLaunch(facts)`
@@ -295,7 +302,10 @@ impl LagJournal {
         let process = source.map_or(LagJournalProcess::Main, LagJournalProcess::of_source);
         match record {
             LagRecord::Spike(spike) => self.write_spike(spike, process),
-            LagRecord::Span(LagSpan { relayed: true, work }) if source.is_none() => {
+            LagRecord::Span(LagSpan {
+                relayed: true,
+                work,
+            }) if source.is_none() => {
                 self.write_span(work, LagJournalProcess::of_label(&work.label));
             }
             LagRecord::Span(LagSpan { work, .. }) => self.write_span(work, process),

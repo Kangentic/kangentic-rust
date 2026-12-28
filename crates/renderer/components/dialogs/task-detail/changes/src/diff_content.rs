@@ -76,7 +76,10 @@ pub struct DiffReads {
 }
 
 impl DiffReads {
-    async fn ask<Message: Request>(&self, message: Message) -> Result<Message::Answer, CaughtError> {
+    async fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Result<Message::Answer, CaughtError> {
         self.core.request(&message).await.map_err(caught)
     }
 }
@@ -146,7 +149,10 @@ pub async fn fetch_document_image(
 
 /// What a window of its own is given to draw at once. Nothing for a picture and for a long text.
 #[must_use]
-pub fn changes_file_seed_from(file_path: &str, content: &DiffContent) -> Option<PopOutChangesFileSeed> {
+pub fn changes_file_seed_from(
+    file_path: &str,
+    content: &DiffContent,
+) -> Option<PopOutChangesFileSeed> {
     if content.image.is_some() {
         return None;
     }
@@ -226,7 +232,9 @@ pub async fn fetch_diff_content(
             image: Some(fetch_image_sides(reads, &input, previous_image).await?),
         }),
         Some(ImageKind::Svg) => {
-            let text = reads.ask(git::FileContent { input: input.clone() });
+            let text = reads.ask(git::FileContent {
+                input: input.clone(),
+            });
             let image = async { Ok(fetch_image_sides(reads, &input, previous_image).await.ok()) };
             let (text, image) = try_join(text, image).await?;
             Ok(DiffContent { text, image })
@@ -257,7 +265,8 @@ async fn fetch_image_sides(
         },
     };
     let result = reads.ask(message).await?;
-    let mime_type = image_mime_type_for_path(&input.file_path).unwrap_or("application/octet-stream");
+    let mime_type =
+        image_mime_type_for_path(&input.file_path).unwrap_or("application/octet-stream");
     let before = |side: fn(&DiffImageContent) -> &Option<Shared<DiffImageSide>>| {
         previous.and_then(|image| side(image).clone())
     };
@@ -406,7 +415,10 @@ impl HoldsDiffContent for DiffContent {
 }
 
 /// `trimImageCache`: forgets the oldest pictures until the rest fits. The newest entry and one with no picture stay.
-pub fn trim_image_cache<Entry: HoldsDiffContent>(cache: &mut IndexMap<String, Entry>, budget: usize) {
+pub fn trim_image_cache<Entry: HoldsDiffContent>(
+    cache: &mut IndexMap<String, Entry>,
+    budget: usize,
+) {
     let mut total: usize = cache
         .values()
         .map(|entry| diff_content_image_bytes(entry.content()))
@@ -491,8 +503,9 @@ pub struct ImageCompareState {
 
 #[must_use]
 pub fn image_compare_state(image: &DiffImageContent, mode: ImageCompareMode) -> ImageCompareState {
-    let is_image =
-        |side: &Option<Shared<DiffImageSide>>| matches!(side.as_deref(), Some(DiffImageSide::Image { .. }));
+    let is_image = |side: &Option<Shared<DiffImageSide>>| {
+        matches!(side.as_deref(), Some(DiffImageSide::Image { .. }))
+    };
     let (original, modified) = (is_image(&image.original), is_image(&image.modified));
     let comparable = original && modified;
     let effective_mode = if comparable {
@@ -500,7 +513,8 @@ pub fn image_compare_state(image: &DiffImageContent, mode: ImageCompareMode) -> 
     } else {
         ImageCompareMode::SideBySide
     };
-    let shows_mode_row = image.original.is_some() && image.modified.is_some() && (original || modified);
+    let shows_mode_row =
+        image.original.is_some() && image.modified.is_some() && (original || modified);
     ImageCompareState {
         comparable,
         effective_mode,

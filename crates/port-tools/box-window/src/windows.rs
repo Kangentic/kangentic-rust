@@ -161,7 +161,9 @@ impl Windows {
 
     async fn take_up(&self, call: &Value) -> Result<Value, String> {
         let with = &call["with"];
-        let page = with["page"].as_u64().and_then(|page| u32::try_from(page).ok());
+        let page = with["page"]
+            .as_u64()
+            .and_then(|page| u32::try_from(page).ok());
         match (call["do"].as_str(), page) {
             (Some("openWindow"), Some(page)) => {
                 held(&self.beside).insert(page, OwnWay::default());
@@ -170,7 +172,9 @@ impl Windows {
                 // Fails only when nobody has a browser.
                 let _ = self.tell.send(json!({ "open": opened }));
             }
-            (Some("onWindow"), Some(page)) if with["act"] == "close" || with["act"] == "destroy" => {
+            (Some("onWindow"), Some(page))
+                if with["act"] == "close" || with["act"] == "destroy" =>
+            {
                 let _ = self.tell.send(json!({ "close": page }));
             }
             (Some("pane"), _) => {

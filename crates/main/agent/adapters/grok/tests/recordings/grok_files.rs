@@ -13,7 +13,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use crate::computer::{Computer, LIMITS, LINUX, Printed, Record, WINDOWS, place_of, stored_place_of};
+use crate::computer::{
+    Computer, LIMITS, LINUX, Printed, Record, WINDOWS, place_of, stored_place_of,
+};
 use crate::fake_disk::FakeDisk;
 use crate::inputs::{
     Launch, files_without_programs, first_page, page_summary, pages_of, session_of, waits_since,
@@ -40,7 +42,8 @@ fn reads_a_conversation() {
     each_case("grok-transcript-windows", |case| {
         let machine = Computer::of(LINUX, case).machine;
         let windows: Vec<(u64, u64)> = case.argument(1);
-        let read = |(start, bytes)| parse_grok_transcript_window(&machine, "c-1", FILE, start, bytes);
+        let read =
+            |(start, bytes)| parse_grok_transcript_window(&machine, "c-1", FILE, start, bytes);
         case.assert_returns(&windows.into_iter().map(read).collect::<Vec<_>>());
     });
     each_case("grok-transcript-pages", |case| {
@@ -67,7 +70,10 @@ fn check_reads(case: &Case, platform: Platform) {
         agent_session_id: None,
         ..source
     };
-    let without_folder = TranscriptSource { cwd: None, ..source };
+    let without_folder = TranscriptSource {
+        cwd: None,
+        ..source
+    };
     case.assert_returns(&json!({
         "located": adapter.locate_session_history_file(&id, &cwd, place),
         "parsed": [json!(parsed.source_path), json!(parsed.entries.len())],
@@ -111,8 +117,14 @@ fn waits_for_the_file_of_a_session() {
             let (located, waits) = finish_paused(async {
                 let started = Instant::now();
                 let located = match attempts {
-                    None => adapter.locate_new_session_history(&id, cwd, place.as_ref()).await,
-                    _ => locate_grok_updates_file(&machine, &id, cwd, place.as_ref(), attempts).await,
+                    None => {
+                        adapter
+                            .locate_new_session_history(&id, cwd, place.as_ref())
+                            .await
+                    }
+                    _ => {
+                        locate_grok_updates_file(&machine, &id, cwd, place.as_ref(), attempts).await
+                    }
                 };
                 (located, waits_since(started))
             });
@@ -276,7 +288,10 @@ fn trusts_the_folder_of_a_task() {
             case.assert_files(&computer.disk.files());
         });
     }
-    for (fixture, platform) in [("grok-trusted-linux", LINUX), ("grok-trusted-win32", WINDOWS)] {
+    for (fixture, platform) in [
+        ("grok-trusted-linux", LINUX),
+        ("grok-trusted-win32", WINDOWS),
+    ] {
         each_case(fixture, |case| {
             if needs_a_drive(platform, case) {
                 return;
@@ -294,7 +309,10 @@ fn trusts_the_folder_of_a_task() {
 
 #[test]
 fn follows_a_project_that_moved() {
-    for (fixture, platform) in [("grok-relocate-linux", LINUX), ("grok-relocate-win32", WINDOWS)] {
+    for (fixture, platform) in [
+        ("grok-relocate-linux", LINUX),
+        ("grok-relocate-win32", WINDOWS),
+    ] {
         each_case(fixture, |case| {
             let computer = Computer::of(platform, case);
             let [before, after]: [String; 2] = [0, 1].map(|index| case.argument(index));
@@ -313,7 +331,10 @@ fn computer_that_answers(platform: Platform, case: &Case, index: usize) -> Compu
 
 #[test]
 fn asks_the_cli_what_it_can_do() {
-    for (fixture, platform) in [("grok-discover-linux", LINUX), ("grok-discover-win32", WINDOWS)] {
+    for (fixture, platform) in [
+        ("grok-discover-linux", LINUX),
+        ("grok-discover-win32", WINDOWS),
+    ] {
         each_case(fixture, |case| {
             let computer = computer_that_answers(platform, case, 1);
             let adapter = grok_on(&computer);
@@ -460,6 +481,8 @@ fn check_name(case: &Case, platform: Platform, cli: &str, cwd: &str, sessions: &
         Ok(title) => json!({ "title": title }),
         Err(error) => json!({ "failed": error.to_string() }),
     };
-    case.assert_returns(&json!({ "result": result, "started": with_recorded_session(&started, "-s") }));
+    case.assert_returns(
+        &json!({ "result": result, "started": with_recorded_session(&started, "-s") }),
+    );
     case.assert_files(&computer.disk.files());
 }

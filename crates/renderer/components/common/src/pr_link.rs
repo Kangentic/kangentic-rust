@@ -59,7 +59,12 @@ struct OpenTip {
 type State = Option<OrUnknown<PRState>>;
 type Readiness = Option<OrUnknown<PRMergeReadiness>>;
 
-fn use_pr_open_tip(pr_url: &str, pr_number: Option<Number>, state: &State, readiness: &Readiness) -> OpenTip {
+fn use_pr_open_tip(
+    pr_url: &str,
+    pr_number: Option<Number>,
+    state: &State,
+    readiness: &Readiness,
+) -> OpenTip {
     let outside = use_outside();
     let label = pr_number.map_or_else(
         || t!("Pull request"),
@@ -84,12 +89,19 @@ fn use_pr_open_tip(pr_url: &str, pr_number: Option<Number>, state: &State, readi
         label,
         detail: detail.or_else(|| Some(state_label).filter(|label| !label.is_empty())),
         head_icon,
-        note: host.map(|host| t!("Connect {hostName} in Backlog > Import Tasks", hostName = host)),
+        note: host.map(|host| {
+            t!(
+                "Connect {hostName} in Backlog > Import Tasks",
+                hostName = host
+            )
+        }),
         recheck: use_callback(move |()| outside.recheck_pr_sign_in(&url)),
     }
 }
 
-fn known<Value: kangentic_shared_types::StringEnum>(value: &Option<OrUnknown<Value>>) -> Option<Value> {
+fn known<Value: kangentic_shared_types::StringEnum>(
+    value: &Option<OrUnknown<Value>>,
+) -> Option<Value> {
     value.as_ref().and_then(OrUnknown::known)
 }
 
@@ -97,7 +109,10 @@ fn text_of<Value: kangentic_shared_types::StringEnum>(
     value: &Option<OrUnknown<Value>>,
     fallback: &str,
 ) -> String {
-    value.as_ref().map_or(fallback, OrUnknown::as_str).to_owned()
+    value
+        .as_ref()
+        .map_or(fallback, OrUnknown::as_str)
+        .to_owned()
 }
 
 /// A pull request as a pill that opens it.
@@ -308,7 +323,8 @@ fn CardPrLink(
         }
     };
     let tone = look.tone_class;
-    let class = format!("w-full min-w-0 whitespace-nowrap transition-colors {tone} hover:brightness-125");
+    let class =
+        format!("w-full min-w-0 whitespace-nowrap transition-colors {tone} hover:brightness-125");
     let recheck = open_tip.recheck;
     let name = open_tip.label.clone();
     let (word_form, icon_form) = (content(PrPillForm::Word), content(PrPillForm::Icon));

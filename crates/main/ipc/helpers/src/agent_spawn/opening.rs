@@ -85,7 +85,11 @@ impl TypedOpening {
                 is_single_submit: false,
             })
             .await;
-        let Some(OpeningFailure { is_cancelled, reason }) = failure else {
+        let Some(OpeningFailure {
+            is_cancelled,
+            reason,
+        }) = failure
+        else {
             return Ok(true);
         };
         let label = || vec![OPENING_PROMPT_LABEL.to_owned()];
@@ -132,7 +136,10 @@ impl TypedOpening {
     async fn wait_out_boot_screen(self) -> Result<bool, Failure> {
         let run = &self.run;
         let superseded = AbortController::new();
-        let _tracked = run.app.passes.track_delivery(&run.request.task.id, &superseded);
+        let _tracked = run
+            .app
+            .passes
+            .track_delivery(&run.request.task.id, &superseded);
         let forwarded = superseded.clone();
         let _forwarding = run.request.signal.on_abort(move || forwarded.abort());
         let signal = superseded.signal();

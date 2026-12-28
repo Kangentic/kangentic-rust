@@ -17,17 +17,18 @@ use kangentic_artifacts::motion_steps::{
     MotionStep, click_script, motion_steps_of, strip_picture, wheel_script,
 };
 use kangentic_artifacts::picture::{
-    DecodedPicture, ENCODE_TIMEOUT, PICTURE_THREAD_TIMEOUT, PictureError, PictureJob, PictureThreads,
-    PictureWork, RgbaPicture, Stop, encode_png,
+    DecodedPicture, ENCODE_TIMEOUT, PICTURE_THREAD_TIMEOUT, PictureError, PictureJob,
+    PictureThreads, PictureWork, RgbaPicture, Stop, encode_png,
 };
 use kangentic_artifacts::picture_size::{PictureCrop, PictureSize, StillPurpose};
 use kangentic_artifacts::pictures::talk::{
-    BOARD_DRAWN_SCRIPT, END_ENTRANCES_SCRIPT, HOLD_LOOPS_SCRIPT, Part, PictureTarget, VIDEOS_LOADED_SCRIPT,
-    board_drawn, picture_part, run_steps, settled_script, show_whole_board,
+    BOARD_DRAWN_SCRIPT, END_ENTRANCES_SCRIPT, HOLD_LOOPS_SCRIPT, Part, PictureTarget,
+    VIDEOS_LOADED_SCRIPT, board_drawn, picture_part, run_steps, settled_script, show_whole_board,
 };
 use kangentic_artifacts::pictures::{
-    ArtifactPictures, CaptureOrder, DrawError, DrawnPicture, KeptStills, LabeledFrame, NotDrawn, PictureFor,
-    PicturePngs, PicturePurpose, Taken, ViewerUrl, drawn_version, frame_name, motion_strip, shown_picture,
+    ArtifactPictures, CaptureOrder, DrawError, DrawnPicture, KeptStills, LabeledFrame, NotDrawn,
+    PictureFor, PicturePngs, PicturePurpose, Taken, ViewerUrl, drawn_version, frame_name,
+    motion_strip, shown_picture,
 };
 use kangentic_shared_types::{LocalArtifact, Number, ViewerVersionRef};
 use serde_json::{Value, json};
@@ -105,9 +106,17 @@ impl ScriptedPage {
                 log: Arc::clone(&log),
             })
         };
-        let frames = page["frames"].as_array().into_iter().flatten().map(|child| {
-            frame(child["url"].as_str().unwrap(), child.get("answers"), Vec::new()) as Arc<dyn PageFrame>
-        });
+        let frames = page["frames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|child| {
+                frame(
+                    child["url"].as_str().unwrap(),
+                    child.get("answers"),
+                    Vec::new(),
+                ) as Arc<dyn PageFrame>
+            });
         Self {
             main: frame("main", page.get("main"), frames.collect()),
             pictures: answers(page.get("pictures")),
@@ -161,7 +170,9 @@ impl StillPage for ScriptedPage {
 
 fn target_of(value: &Value) -> Option<PictureTarget> {
     if let Some(selector) = value.get("selector") {
-        return Some(PictureTarget::Selector(selector.as_str().unwrap().to_owned()));
+        return Some(PictureTarget::Selector(
+            selector.as_str().unwrap().to_owned(),
+        ));
     }
     let side = |name: &str| value.get(name)?.as_f64();
     Some(PictureTarget::Crop(PictureCrop {
@@ -303,7 +314,8 @@ fn names_what_is_drawn_and_keeps_the_newest_as_the_original_does() {
 fn puts_the_pictures_of_a_motion_check_side_by_side() {
     for case in load("motion-strips") {
         let frames: Vec<Value> = case.argument(0);
-        let side = |frame: &Value, name: &str| u32::try_from(frame[name].as_u64().unwrap()).unwrap();
+        let side =
+            |frame: &Value, name: &str| u32::try_from(frame[name].as_u64().unwrap()).unwrap();
         let frames: Vec<RgbaPicture> = frames
             .iter()
             .map(|frame| RgbaPicture {
@@ -313,14 +325,21 @@ fn puts_the_pictures_of_a_motion_check_side_by_side() {
             })
             .collect();
         let strip = strip_picture(&frames).unwrap();
-        let pixels: String = strip.rgba.iter().map(|byte| format!("{byte:02x}")).collect();
-        case.assert_returns(&json!({ "width": strip.width, "height": strip.height, "pixels": pixels }));
+        let pixels: String = strip
+            .rgba
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        case.assert_returns(
+            &json!({ "width": strip.width, "height": strip.height, "pixels": pixels }),
+        );
     }
     let frame = |width, height| LabeledFrame {
         label: "rest".to_owned(),
         image: Arc::new(blank(width, height)),
     };
-    let size = |frames: &[LabeledFrame]| motion_strip(frames).map(|strip| (strip.width, strip.height));
+    let size =
+        |frames: &[LabeledFrame]| motion_strip(frames).map(|strip| (strip.width, strip.height));
     // The sizes of the original's own test.
     assert_eq!(size(&[frame(1312, 4000)]), Some((656 + 32, 2000 + 32)));
     assert_eq!(size(&[frame(800, 600)]), Some((832, 632)));
@@ -523,7 +542,12 @@ impl StillPage for StagePage {
 
 #[async_trait]
 impl StillPages for Browser {
-    async fn with_still_page(&self, url: &str, size: PictureSize, work: StillWork<'_>) -> Result<()> {
+    async fn with_still_page(
+        &self,
+        url: &str,
+        size: PictureSize,
+        work: StillWork<'_>,
+    ) -> Result<()> {
         self.with(|stage| {
             stage.opened.push(url.to_owned());
             stage.size = size;
@@ -531,7 +555,10 @@ impl StillPages for Browser {
             stage.most_open = stage.most_open.max(stage.open);
         });
         sleep(Duration::from_millis(5)).await;
-        let is_refused = self.seen().refused.is_some_and(|refused| url.contains(refused));
+        let is_refused = self
+            .seen()
+            .refused
+            .is_some_and(|refused| url.contains(refused));
         if !is_refused {
             work(Arc::new(StagePage(self.clone()))).await;
         }
@@ -637,7 +664,10 @@ impl Rig {
 
     async fn still(&self, key: &str, version: Option<&ViewerVersionRef>) -> Option<Arc<str>> {
         let url = ready(Ok(url_for("still")));
-        self.pictures.still(key, &artifact(), url, version).await.unwrap()
+        self.pictures
+            .still(key, &artifact(), url, version)
+            .await
+            .unwrap()
     }
 
     fn sent(&self) -> Vec<Value> {
@@ -650,7 +680,10 @@ fn jpeg_size(still: &str) -> (u16, u16) {
     let bytes = BASE64_STANDARD
         .decode(still.strip_prefix("data:image/jpeg;base64,").unwrap())
         .unwrap();
-    let frame = bytes.windows(2).position(|pair| pair == [0xff, 0xc0]).unwrap();
+    let frame = bytes
+        .windows(2)
+        .position(|pair| pair == [0xff, 0xc0])
+        .unwrap();
     let number = |at: usize| u16::from_be_bytes([bytes[at], bytes[at + 1]]);
     (number(frame + 7), number(frame + 5))
 }
@@ -693,8 +726,7 @@ async fn callers_that_ask_at_once_share_one_still_which_outlives_the_first() {
 #[tokio::test(start_paused = true)]
 async fn a_pdf_opens_no_page() {
     let rig = rig(|_| {});
-    let version =
-        json!({ "number": 1, "savedAt": "2026-12-10T10:00:01.000Z", "bytes": 1, "pdf": "report.pdf" });
+    let version = json!({ "number": 1, "savedAt": "2026-12-10T10:00:01.000Z", "bytes": 1, "pdf": "report.pdf" });
     let pdf = artifact_with(json!({ "versions": [version] }));
     for asked in [None, Some(version_one())] {
         let url = async { panic!("nothing is drawn") };
@@ -725,7 +757,10 @@ async fn waits_for_a_board_as_long_as_the_original() {
         let started = Instant::now();
         rig.copy().await.unwrap();
         let waited = started.elapsed().as_millis();
-        assert!(longest.contains(&waited), "{waited} ms is not in {longest:?}");
+        assert!(
+            longest.contains(&waited),
+            "{waited} ms is not in {longest:?}"
+        );
         assert_eq!(rig.browser.seen().settling, ["ended", "held", "drawn"]);
     }
 }
@@ -749,7 +784,10 @@ async fn a_copy_has_the_width_of_its_board_and_names_the_frames_that_did_not_loa
         ["frames/plan card.html", "https://example.com/a"]
     );
     let off = target_of(&json!({ "x": 5000, "y": 50, "width": 40, "height": 40 }));
-    assert_eq!(rig.copy_named("copy", off.as_ref(), None).await.unwrap(), None);
+    assert_eq!(
+        rig.copy_named("copy", off.as_ref(), None).await.unwrap(),
+        None
+    );
     assert_eq!(rig.browser.seen().captures.len(), 1);
     assert!(rig.sent().is_empty());
 }
@@ -819,7 +857,12 @@ async fn a_capture_is_tried_twice_and_one_that_hangs_holds_the_next_for_a_minute
         }
     };
     let second = async {
-        assert!(rig.copy_named("second", None, None).await.unwrap().is_some());
+        assert!(
+            rig.copy_named("second", None, None)
+                .await
+                .unwrap()
+                .is_some()
+        );
         started.elapsed()
     };
     let ((), waited) = tokio::join!(hung, second);
@@ -872,7 +915,11 @@ async fn a_picture_that_did_not_draw_is_reported_for_what_it_was_for() {
         );
         assert_eq!(
             sent[0]["level"],
-            if picture_for == "copy" { "error" } else { "warning" }
+            if picture_for == "copy" {
+                "error"
+            } else {
+                "warning"
+            }
         );
     }
 }
@@ -897,7 +944,10 @@ async fn a_report_holds_no_words_of_the_page_and_a_version_that_is_gone_sends_no
     assert_eq!(written.await, expected("failed", Some("unknown")));
     let late = outcome(|stage| stage.state = "");
     assert_eq!(late.await, expected("timed_out", None));
-    assert_eq!(outcome(|stage| stage.empty = true).await, expected("empty", None));
+    assert_eq!(
+        outcome(|stage| stage.empty = true).await,
+        expected("empty", None)
+    );
     let gone = outcome(|stage| {
         stage.state = "failed";
         "not_found".clone_into(&mut stage.reason);
@@ -912,7 +962,11 @@ struct Encoder {
 }
 
 impl PictureWork for Encoder {
-    fn run(&self, job: PictureJob, _stop: &Stop) -> std::result::Result<DecodedPicture, PictureError> {
+    fn run(
+        &self,
+        job: PictureJob,
+        _stop: &Stop,
+    ) -> std::result::Result<DecodedPicture, PictureError> {
         *self.asked.lock().unwrap() += 1;
         let shape = job.bitmap.unwrap();
         assert_eq!(

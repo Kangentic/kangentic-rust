@@ -72,7 +72,11 @@ pub trait TaskRecords {
     ///
     /// # Errors
     /// When the database does not answer.
-    fn changed_files(&self, connection: &Connection, task_id: &str) -> Result<Vec<String>, IndexError>;
+    fn changed_files(
+        &self,
+        connection: &Connection,
+        task_id: &str,
+    ) -> Result<Vec<String>, IndexError>;
 
     /// The subject line of a commit's record (`subjectForAgents` of `commitSubjectOf`).
     fn commit_subject(&self, record: &str) -> String;

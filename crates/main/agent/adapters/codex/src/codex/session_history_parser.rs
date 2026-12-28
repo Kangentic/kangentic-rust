@@ -18,8 +18,8 @@ use kangentic_agent_launch::launch::next_first_message_scan_delay_ms;
 use kangentic_shared_domain::activity_engine::NO_ACTIVITY_HOLD_FLAG;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentTool, EventType, Number, RateLimitWindow, SessionEvent, SessionIdStoreEvidence, SessionUsageModel,
-    SessionUsagePatch, SessionUsagePatchContextWindow, StoredCliTarget,
+    AgentTool, EventType, Number, RateLimitWindow, SessionEvent, SessionIdStoreEvidence,
+    SessionUsageModel, SessionUsagePatch, SessionUsagePatchContextWindow, StoredCliTarget,
 };
 use serde_json::Value;
 
@@ -104,7 +104,10 @@ impl std::fmt::Debug for CaptureOptions {
 /// Codex writes its rollout at the first message, which can come minutes later. So this looks again and again,
 /// until nobody wants the answer or the time is up. A rollout says when its Codex was launched. A session that was
 /// launched earlier or much later in the same folder is another one.
-pub async fn capture_codex_session_id(machine: &Machine, options: &CaptureOptions) -> Option<String> {
+pub async fn capture_codex_session_id(
+    machine: &Machine,
+    options: &CaptureOptions,
+) -> Option<String> {
     let place = options.cli_target.as_ref().and_then(place_from_stored);
     // The rollouts of a host are not on this computer.
     if matches!(place, Some(CliPlace::Ssh(_))) {
@@ -117,7 +120,10 @@ pub async fn capture_codex_session_id(machine: &Machine, options: &CaptureOption
     let mut scan = RolloutScan::default();
     let mut attempt = 0;
     while options.max_attempts.is_none_or(|most| attempt < most) {
-        let ran_at_ms = options.typed_line_ran_at_ms.as_ref().and_then(|ran_at| ran_at());
+        let ran_at_ms = options
+            .typed_line_ran_at_ms
+            .as_ref()
+            .and_then(|ran_at| ran_at());
         let launched_at_ms = options
             .spawned_at_ms
             .max(ran_at_ms.unwrap_or(options.spawned_at_ms));
@@ -176,7 +182,10 @@ pub struct StoreEvidenceOptions {
 ///
 /// A sibling whose id nobody has yet still counts as this session's.
 #[must_use]
-pub fn codex_store_evidence(machine: &Machine, options: &StoreEvidenceOptions) -> SessionIdStoreEvidence {
+pub fn codex_store_evidence(
+    machine: &Machine,
+    options: &StoreEvidenceOptions,
+) -> SessionIdStoreEvidence {
     let place = options.cli_target.as_ref().and_then(place_from_stored);
     if matches!(place, Some(CliPlace::Ssh(_))) {
         return SessionIdStoreEvidence::Unknown;
@@ -222,7 +231,8 @@ pub async fn locate_codex_rollout(
     let pattern = Arc::new(JsRegex::new(&rollout_file_pattern(agent_session_id), ""));
     for _ in 0..10 {
         let (place, pattern) = (place.clone(), Arc::clone(&pattern));
-        let found = machine.blocking(move |machine| find_recent_rollout(machine, place.as_ref(), &pattern));
+        let found =
+            machine.blocking(move |machine| find_recent_rollout(machine, place.as_ref(), &pattern));
         if let Some(found) = found.await {
             return Some(found);
         }
@@ -310,7 +320,10 @@ impl RolloutScan {
         window: &MatchWindow,
         options: &CaptureOptions,
     ) -> Option<String> {
-        let claimed = options.claimed_session_ids.as_ref().map(|claimed| claimed());
+        let claimed = options
+            .claimed_session_ids
+            .as_ref()
+            .map(|claimed| claimed());
         let is_claimed = |id: &str| claimed.as_ref().is_some_and(|claimed| claimed.contains(id));
         let is_own = |candidate: &FolderScanCandidate| {
             candidate.started_at_ms <= window.created_until_ms
@@ -325,7 +338,8 @@ impl RolloutScan {
             }
         }
         for folder in folders {
-            let names = names_in_order(&*machine.disk, machine.platform, folder).unwrap_or_default();
+            let names =
+                names_in_order(&*machine.disk, machine.platform, folder).unwrap_or_default();
             for name in &names {
                 let Some(id) = session_id_of_name(name).filter(|id| !is_claimed(id)) else {
                     continue;
@@ -346,8 +360,9 @@ impl RolloutScan {
                     SessionMetaRead::Meta(meta) => Some(meta),
                     SessionMetaRead::NotSession => None,
                 };
-                let meta =
-                    meta.filter(|meta| meta.is_made_since(machine, id, &window.cwd, window.spawned_at_ms));
+                let meta = meta.filter(|meta| {
+                    meta.is_made_since(machine, id, &window.cwd, window.spawned_at_ms)
+                });
                 let Some(meta) = meta else {
                     self.ruled_out.insert(path);
                     continue;
@@ -467,7 +482,11 @@ pub(super) enum FirstLine {
 
 /// The first line of a file, read in parts. It can hold the whole instructions of a project, and the file behind
 /// it grows with the session.
-pub(super) fn read_first_line(disk: &dyn Disk, path: &str, cap_bytes: usize) -> io::Result<FirstLine> {
+pub(super) fn read_first_line(
+    disk: &dyn Disk,
+    path: &str,
+    cap_bytes: usize,
+) -> io::Result<FirstLine> {
     const CHUNK_BYTES: usize = 64 * 1024;
     let file = disk.open(path)?;
     let mut line: Vec<u8> = Vec::new();
@@ -592,7 +611,8 @@ impl CodexHistoryReader {
                 continue;
             };
             let time = || {
-                let time = text(&record, "timestamp").and_then(|text| js::parse_date(text, &machine.zone));
+                let time =
+                    text(&record, "timestamp").and_then(|text| js::parse_date(text, &machine.zone));
                 Number::new(time.unwrap_or_else(|| machine.clock.now_ms()) as f64)
             };
             if kind == "turn_aborted" {
@@ -611,7 +631,8 @@ impl CodexHistoryReader {
                 "token_usage_record" => {
                     let thread = text(payload, "thread_id").zip(text(payload, "session_id"));
                     // One of another thread is of a turn inside this one.
-                    let is_own = thread.is_none_or(|(thread_id, session_id)| thread_id == session_id);
+                    let is_own =
+                        thread.is_none_or(|(thread_id, session_id)| thread_id == session_id);
                     if let Some(response) = object(payload, "usage").filter(|_| is_own) {
                         usage.take_tokens(response);
                     }
@@ -640,7 +661,9 @@ impl CodexHistoryReader {
                 }
                 "response_item" => match text(payload, "type") {
                     Some("function_call") => self.remember_call(payload),
-                    Some("function_call_output") => events.extend(self.background_event(payload, time())),
+                    Some("function_call_output") => {
+                        events.extend(self.background_event(payload, time()))
+                    }
                     _ => {}
                 },
                 _ => {}
@@ -705,7 +728,8 @@ impl CodexHistoryReader {
                 ..event(time, EventType::BackgroundShellEnd)
             });
         }
-        let running = js_regex!(r"^Process running with session ID (\d+)\r?$", "m").group(status, 1)?;
+        let running =
+            js_regex!(r"^Process running with session ID (\d+)\r?$", "m").group(status, 1)?;
         Some(SessionEvent {
             tool: Some(AgentTool::Bash.as_str().to_owned()),
             tool_id: call_id.map(str::to_owned),

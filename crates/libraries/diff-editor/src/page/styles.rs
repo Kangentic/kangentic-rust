@@ -126,9 +126,14 @@ pub(super) fn add_swatches<'color>(colors: impl Iterator<Item = &'color str>) ->
     }
     let document = document()?;
     let old = document.get_element_by_id(SWATCHES);
-    let mut rules = old.and_then(|style| style.text_content()).unwrap_or_default();
+    let mut rules = old
+        .and_then(|style| style.text_content())
+        .unwrap_or_default();
     let known: HashSet<&str> = rules.lines().collect();
-    let new: Vec<&String> = new.iter().filter(|rule| !known.contains(rule.as_str())).collect();
+    let new: Vec<&String> = new
+        .iter()
+        .filter(|rule| !known.contains(rule.as_str()))
+        .collect();
     for rule in new {
         rules.push_str(rule);
         rules.push('\n');

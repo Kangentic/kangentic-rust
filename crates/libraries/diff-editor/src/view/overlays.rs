@@ -72,7 +72,9 @@ impl Decoration {
             let end = rows.to_rows(text, end, Side::Right);
             // A hidden first line stands for the next one that is shown.
             let shown = (start.line..=text.count()).find(|line| rows.is_shown(*line));
-            let start = shown.map_or(end, |line| rows.to_rows(text, Position::new(line, 1), Side::Left));
+            let start = shown.map_or(end, |line| {
+                rows.to_rows(text, Position::new(line, 1), Side::Left)
+            });
             Range::new(start, end)
         } else {
             rows.range_to_rows(text, self.range, Side::Right)
@@ -114,7 +116,9 @@ impl Marks {
     #[must_use]
     pub fn near(&self, first: usize, last: usize) -> &[Decoration] {
         let start = self.reaches.partition_point(|reach| *reach < first);
-        let end = self.all.partition_point(|mark| mark.range.start.line <= last);
+        let end = self
+            .all
+            .partition_point(|mark| mark.range.start.line <= last);
         self.all.get(start..end).unwrap_or_default()
     }
 
@@ -281,7 +285,12 @@ impl Frame<'_> {
     }
 
     /// `linesVisibleRangesForRange`
-    fn pieces(&self, range: Range, with_breaks: bool, measure: &mut impl Measure) -> Vec<RowPieces> {
+    fn pieces(
+        &self,
+        range: Range,
+        with_breaks: bool,
+        measure: &mut impl Measure,
+    ) -> Vec<RowPieces> {
         let from = range.start.line.max(self.first);
         let to = range.end.line.min(self.last);
         (from..=to)
@@ -340,7 +349,11 @@ impl Frame<'_> {
             .iter()
             .all(|selection| selection.range().is_empty());
         let margin = |is_empty: bool| {
-            let both = if is_empty { " current-line-margin-both" } else { "" };
+            let both = if is_empty {
+                " current-line-margin-both"
+            } else {
+                ""
+            };
             format!(
                 "<div class=\"current-line{both}\" style=\"width:{}px\"></div>",
                 self.widths.margin
@@ -379,7 +392,12 @@ impl Frame<'_> {
         }
     }
 
-    fn draw_selection(&self, edges: &mut SelectionEdges, measure: &mut impl Measure, texts: &mut [String]) {
+    fn draw_selection(
+        &self,
+        edges: &mut SelectionEdges,
+        measure: &mut impl Measure,
+        texts: &mut [String],
+    ) {
         let has_several = self.selections.len() > 1;
         // The inner corners of all selections are below the rest of all, or one would cover another.
         let mut above = vec![String::new(); if has_several { texts.len() } else { 0 }];
@@ -403,7 +421,9 @@ impl Frame<'_> {
                     has_several && index == 0,
                     has_several && index == last && index > 0,
                 ];
-                let mut above = row.checked_sub(self.first).and_then(|index| above.get_mut(index));
+                let mut above = row
+                    .checked_sub(self.first)
+                    .and_then(|index| above.get_mut(index));
                 let Some(text) = self.at(texts, *row) else {
                     continue;
                 };
@@ -491,7 +511,9 @@ impl Frame<'_> {
             last,
         );
         let size = self.text.tab_size();
-        let furthest = self.wraps_at.map(|column| as_float(column) * self.widths.half);
+        let furthest = self
+            .wraps_at
+            .map(|column| as_float(column) * self.widths.half);
         for ((row, text), level) in (self.first..).zip(texts).zip(levels) {
             if level == 0 {
                 continue;
@@ -504,7 +526,8 @@ impl Frame<'_> {
                 {
                     break;
                 }
-                let is_active = (active.first..=active.last).contains(&row) && guide + 1 == active.level;
+                let is_active =
+                    (active.first..=active.last).contains(&row) && guide + 1 == active.level;
                 let active = if is_active { " indent-active" } else { "" };
                 push(
                     text,
@@ -528,12 +551,16 @@ impl Frame<'_> {
             let place = |decoration: &Decoration| (decoration.range.start, decoration.range.end);
             (one.look.order, class, place(one)).cmp(&(other.look.order, other_class, place(other)))
         });
-        for (class, Decoration { range, .. }) in marks.iter().filter(|(_, mark)| mark.look.is_whole_line) {
+        for (class, Decoration { range, .. }) in
+            marks.iter().filter(|(_, mark)| mark.look.is_whole_line)
+        {
             for row in range.start.line.max(self.first)..=range.end.line.min(self.last) {
                 if let Some(text) = self.at(texts, row) {
                     push(
                         text,
-                        format_args!("<div class=\"cdr {class}\" style=\"left:0;width:100%;\"></div>"),
+                        format_args!(
+                            "<div class=\"cdr {class}\" style=\"left:0;width:100%;\"></div>"
+                        ),
                     );
                 }
             }
@@ -603,7 +630,9 @@ impl Frame<'_> {
                 };
                 push(
                     text,
-                    format_args!("<div class=\"cdr {class}\" style=\"left:{left}px;width:{width};\"></div>"),
+                    format_args!(
+                        "<div class=\"cdr {class}\" style=\"left:{left}px;width:{width};\"></div>"
+                    ),
                 );
             }
         }
@@ -619,7 +648,13 @@ impl Frame<'_> {
         let mut marks: Vec<(&str, usize, usize)> = self
             .decorations
             .iter()
-            .filter_map(|mark| Some((class_of(&mark.look)?, mark.range.start.line, mark.range.end.line)))
+            .filter_map(|mark| {
+                Some((
+                    class_of(&mark.look)?,
+                    mark.range.start.line,
+                    mark.range.end.line,
+                ))
+            })
             .collect();
         marks.sort_unstable();
         // The class drawn last, and the row after its last one.
@@ -651,7 +686,8 @@ impl Frame<'_> {
             let place = self.rows.row(row);
             let mut classes = String::new();
             let marks = self.decorations.iter();
-            let marks = marks.filter(|mark| (mark.range.start.line..=mark.range.end.line).contains(&row));
+            let marks =
+                marks.filter(|mark| (mark.range.start.line..=mark.range.end.line).contains(&row));
             for class in marks.filter_map(|mark| mark.look.number_class.as_deref()) {
                 push(&mut classes, format_args!(" {class}"));
             }
@@ -701,7 +737,10 @@ impl Frame<'_> {
                 let left = |offset: usize| self.left(row, offset + 1, *measure.borrow_mut());
                 text.push_str(&draw_spaces(line, spaces, left));
             }
-            if let Some(column) = self.wraps_at.filter(|_| self.shows_wrapping && line.goes_on) {
+            if let Some(column) = self
+                .wraps_at
+                .filter(|_| self.shows_wrapping && line.goes_on)
+            {
                 push(
                     text,
                     format_args!(
@@ -778,7 +817,10 @@ fn draw_inner_corners(
         return;
     };
     // An inner corner is a selected piece with the background over it, which leaves the corner.
-    for (corners, left, side) in [(start, left - CORNER_WIDTH, "right"), (end, left + width, "left")] {
+    for (corners, left, side) in [
+        (start, left - CORNER_WIDTH, "right"),
+        (end, left + width, "left"),
+    ] {
         let class = |is_there: bool, edge: &str| {
             if is_there {
                 format!(" {edge}-{side}-radius")

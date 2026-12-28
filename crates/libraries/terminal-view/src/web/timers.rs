@@ -13,9 +13,17 @@ extern "C" {
     pub(super) type Timers;
 
     #[wasm_bindgen(method, catch, js_name = setTimeout)]
-    pub(super) fn set_timeout(this: &Timers, call: &Function, milliseconds: i32) -> Result<f64, JsValue>;
+    pub(super) fn set_timeout(
+        this: &Timers,
+        call: &Function,
+        milliseconds: i32,
+    ) -> Result<f64, JsValue>;
     #[wasm_bindgen(method, catch, js_name = setInterval)]
-    pub(super) fn set_interval(this: &Timers, call: &Function, milliseconds: i32) -> Result<f64, JsValue>;
+    pub(super) fn set_interval(
+        this: &Timers,
+        call: &Function,
+        milliseconds: i32,
+    ) -> Result<f64, JsValue>;
     /// Ends one that repeats too.
     #[wasm_bindgen(method, js_name = clearTimeout)]
     pub(super) fn clear_timeout(this: &Timers, id: f64);

@@ -69,7 +69,11 @@ impl CellRange {
     #[must_use]
     pub const fn columns_on(&self, row: u32, columns: u32) -> (u32, u32) {
         let first = if row == self.start.y { self.start.x } else { 1 };
-        let last = if row == self.end.y { self.end.x } else { columns };
+        let last = if row == self.end.y {
+            self.end.x
+        } else {
+            columns
+        };
         (first, last)
     }
 
@@ -139,7 +143,9 @@ impl RowCell {
 }
 
 fn read_row(line: TerminalLine) -> Vec<RowCell> {
-    let cells = (0_u32..).zip(line.cells).filter(|(_, cell)| cell.width != 0);
+    let cells = (0_u32..)
+        .zip(line.cells)
+        .filter(|(_, cell)| cell.width != 0);
     let read = |(column, cell): (u32, TerminalCell)| RowCell {
         text: if cell.text.is_empty() {
             " ".to_owned()
@@ -215,7 +221,9 @@ fn continues_on_next_row(buffer: &dyn TerminalBuffer, row: u32, rows_back: u32) 
     {
         return false;
     }
-    let next_word = next_cells[first..].iter().take_while(|cell| !cell.is_frame());
+    let next_word = next_cells[first..]
+        .iter()
+        .take_while(|cell| !cell.is_frame());
     i64::try_from(next_word.count()).is_ok_and(|length| length > gap)
 }
 
@@ -226,7 +234,8 @@ pub fn read_logical_line(buffer: &dyn TerminalBuffer, row: u32) -> LogicalLine {
     let joins_next = |row: u32| is_wrapped(row + 1) || continues_on_next_row(buffer, row, 0);
 
     let mut first_row = row;
-    while row - first_row < MAX_WRAPPED_ROWS_EACH_WAY && first_row > 0 && joins_next(first_row - 1) {
+    while row - first_row < MAX_WRAPPED_ROWS_EACH_WAY && first_row > 0 && joins_next(first_row - 1)
+    {
         first_row -= 1;
     }
     let mut last_row = row;

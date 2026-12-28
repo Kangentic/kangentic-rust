@@ -40,9 +40,10 @@ fn settings_call(context: &ProjectContext, method: &str, values: &Values<'_>) ->
     Some(match method {
         "getProjectPath" => json!(context.project_path()),
         "agentFolder" => json!(context.agent_paths().to_agent("/work/p1/src")),
-        "hostAccess" => context
-            .host_access()
-            .map_or(Value::Null, |access| json!({ "accessTo": access.host_id() })),
+        "hostAccess" => context.host_access().map_or(
+            Value::Null,
+            |access| json!({ "accessTo": access.host_id() }),
+        ),
         "getBacklogDisplayConfig" => {
             let display = context.backlog_display();
             json!({ "priorities": display.priorities, "labelColors": display.label_colors })
@@ -58,7 +59,9 @@ fn settings_call(context: &ProjectContext, method: &str, values: &Values<'_>) ->
             present(json!({ "bypassCountsAsReady": options.bypass_counts_as_ready }))
         }
         "getPrRepollInFlight" => json!(context.pr_repoll_in_flight()),
-        "getSessionTurnStartedAt" => json!(context.session_turn_started_at(&values.get::<String>(0))),
+        "getSessionTurnStartedAt" => {
+            json!(context.session_turn_started_at(&values.get::<String>(0)))
+        }
         "readAgentSlots" => {
             let slots = AgentSlots::read(context);
             json!({ "running": slots.running, "queued": slots.queued, "cap": slots.cap })
@@ -106,7 +109,12 @@ fn board_call(context: &ProjectContext, method: &str, values: &Values<'_>) -> Op
     })
 }
 
-fn task_call(context: &ProjectContext, log: &Log, method: &str, values: &Values<'_>) -> Option<Answer> {
+fn task_call(
+    context: &ProjectContext,
+    log: &Log,
+    method: &str,
+    values: &Values<'_>,
+) -> Option<Answer> {
     Some(match method {
         "onTaskUpdated" => {
             context.task_updated(&task(&values.raw(0)));
@@ -138,13 +146,21 @@ fn task_call(context: &ProjectContext, log: &Log, method: &str, values: &Values<
             Answer::Nothing
         }
         "readTaskAgentState" => {
-            let state =
-                context.task_agent_state(&task(&values.raw(0)), values.get::<Option<SwimlaneRole>>(1));
-            Answer::Now(state.map(|state| json!(state_name(state))).map_err(Into::into))
+            let state = context
+                .task_agent_state(&task(&values.raw(0)), values.get::<Option<SwimlaneRole>>(1));
+            Answer::Now(
+                state
+                    .map(|state| json!(state_name(state)))
+                    .map_err(Into::into),
+            )
         }
         "notifyTaskAgentOfEdit" => {
             let state = context.note_task_edit(&task(&values.raw(0)), &values.get::<String>(1));
-            Answer::Now(state.map(|state| json!(state_name(state))).map_err(Into::into))
+            Answer::Now(
+                state
+                    .map(|state| json!(state_name(state)))
+                    .map_err(Into::into),
+            )
         }
         "onTaskMove" => {
             let options = values.raw(1);
@@ -187,7 +203,9 @@ fn read_call(context: &Rc<ProjectContext>, method: &str, values: &Values<'_>) ->
                 Ok(match context.owner_approval(&session, &tasks).await {
                     OwnerApproval::Approved => json!({ "kind": "approved" }),
                     OwnerApproval::Refused => json!({ "kind": "refused" }),
-                    OwnerApproval::Unapproved { reply } => json!({ "kind": "unapproved", "reply": reply }),
+                    OwnerApproval::Unapproved { reply } => {
+                        json!({ "kind": "unapproved", "reply": reply })
+                    }
                 })
             })
         }
@@ -214,7 +232,9 @@ fn service_call(context: &Rc<ProjectContext>, method: &str, values: &Values<'_>)
                 commit_limit: Some(usize::try_from(commit_limit).unwrap()),
                 ..TaskReportOptions::default()
             };
-            Answer::later(async move { Ok(json!(context.task_report(&task, options).await?.started_at)) })
+            Answer::later(async move {
+                Ok(json!(context.task_report(&task, options).await?.started_at))
+            })
         }
         "onRunAutomation" => {
             let (automation, task): (String, String) = (values.get(0), values.get(1));
@@ -225,7 +245,9 @@ fn service_call(context: &Rc<ProjectContext>, method: &str, values: &Values<'_>)
         }
         "readTaskRunningWork" => {
             // The commands always name the project, and the original leaves out the context's own.
-            let owner = values.get::<Option<String>>(1).unwrap_or_else(|| "p1".to_owned());
+            let owner = values
+                .get::<Option<String>>(1)
+                .unwrap_or_else(|| "p1".to_owned());
             let task = task(&values.raw(0));
             Answer::later(async move {
                 let work = context.task_running_work(&task, &owner).await?;
@@ -241,7 +263,12 @@ fn service_call(context: &Rc<ProjectContext>, method: &str, values: &Values<'_>)
     })
 }
 
-pub fn context_call(context: &Rc<ProjectContext>, log: &Log, method: &str, values: &Values<'_>) -> Answer {
+pub fn context_call(
+    context: &Rc<ProjectContext>,
+    log: &Log,
+    method: &str,
+    values: &Values<'_>,
+) -> Answer {
     settings_call(context, method, values)
         .map(|value| Answer::Now(Ok(value)))
         .or_else(|| board_call(context, method, values))

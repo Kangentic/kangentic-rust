@@ -10,8 +10,8 @@ use kangentic_retrieval_index::remote_targets::RemoteTargets;
 use kangentic_retrieval_index::store::ProjectIndexSummary;
 use kangentic_retrieval_index::task_knowledge::{TaskKnowledge, TaskKnowledgeLimits};
 use kangentic_shared_types::{
-    Number, StoredCliTarget, TranscriptLocateRequest, TranscriptPageRequest, TranscriptTimelineRequest,
-    TranscriptTimelineResponse, TranscriptToolCounts, TranscriptUsage,
+    Number, StoredCliTarget, TranscriptLocateRequest, TranscriptPageRequest,
+    TranscriptTimelineRequest, TranscriptTimelineResponse, TranscriptToolCounts, TranscriptUsage,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -39,7 +39,12 @@ pub enum UsageRead {
     Totals(Option<String>, Option<String>),
     /// Since, until, and the same in milliseconds.
     #[serde(rename = "listUsageRollup")]
-    Rollup(Option<String>, Option<String>, Option<Number>, Option<Number>),
+    Rollup(
+        Option<String>,
+        Option<String>,
+        Option<Number>,
+        Option<Number>,
+    ),
     /// Since, until, and how long a group is.
     #[serde(rename = "listUsageCostGroups")]
     CostGroups(Option<String>, Option<String>, Number),
@@ -71,7 +76,12 @@ pub enum UsageRead {
     BackgroundCallGroups(Option<String>, Option<String>, Number),
     /// Since, until, and the same in milliseconds.
     #[serde(rename = "listDesignAgentGroups")]
-    DesignAgentGroups(Option<String>, Option<String>, Option<Number>, Option<Number>),
+    DesignAgentGroups(
+        Option<String>,
+        Option<String>,
+        Option<Number>,
+        Option<Number>,
+    ),
 }
 
 /// The answer is what the read of that name gives (`kangentic_usage_stats`).

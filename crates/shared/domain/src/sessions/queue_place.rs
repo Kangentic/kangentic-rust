@@ -52,11 +52,13 @@ pub fn queue_places_of(snapshot: &QueueSnapshot) -> IndexMap<&str, QueuePlace<'_
         .collect();
     for (index, task) in tasks.iter().enumerate() {
         if let Some(session_id) = task.session_id.as_deref() {
-            places.entry(session_id).or_insert_with(|| QueuePlace::Global {
-                position: index + 1,
-                total: tasks.len(),
-                tasks: Arc::clone(&tasks),
-            });
+            places
+                .entry(session_id)
+                .or_insert_with(|| QueuePlace::Global {
+                    position: index + 1,
+                    total: tasks.len(),
+                    tasks: Arc::clone(&tasks),
+                });
         }
     }
     places
@@ -69,7 +71,9 @@ pub fn queue_place_of<'a>(snapshot: &'a QueueSnapshot, session_id: &str) -> Opti
 
 /// The first queued session of each task and its place, by task id.
 #[must_use]
-pub fn queue_places_by_task_id(snapshot: &QueueSnapshot) -> IndexMap<&str, (&QueueTask, QueuePlace<'_>)> {
+pub fn queue_places_by_task_id(
+    snapshot: &QueueSnapshot,
+) -> IndexMap<&str, (&QueueTask, QueuePlace<'_>)> {
     let places = queue_places_of(snapshot);
     let mut by_task_id = IndexMap::new();
     for queued in &snapshot.global {

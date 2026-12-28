@@ -181,7 +181,10 @@ where
         let on_settled = Rc::clone(&self.parts.on_submit_settled);
         self.parts.spawner.spawn(Box::pin(async move {
             if let Err(error) = sending.await {
-                tracing::warn!("dictated text did not reach its terminal: {}", error.message);
+                tracing::warn!(
+                    "dictated text did not reach its terminal: {}",
+                    error.message
+                );
             }
             on_settled();
         }));
@@ -217,5 +220,10 @@ fn write_guest(webview: &impl GuestView, anchor: &GuestAnchor, text: &str, previ
         anchor_end: anchor.anchor_end,
         text,
     });
-    drop(write_guest_field(webview, &composed.value, composed.caret, 0));
+    drop(write_guest_field(
+        webview,
+        &composed.value,
+        composed.caret,
+        0,
+    ));
 }

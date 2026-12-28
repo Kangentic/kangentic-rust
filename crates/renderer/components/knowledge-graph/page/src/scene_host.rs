@@ -11,8 +11,8 @@ use kangentic_graph_view::math::Vector3;
 use kangentic_graph_view::web::Input;
 
 use crate::knowledge_graph_scene::{
-    Framing, KnowledgeGraphScene, ViewportInsets, WORLD_SIZE, default_view_direction, describe_viewport,
-    fit_default_view,
+    Framing, KnowledgeGraphScene, ViewportInsets, WORLD_SIZE, default_view_direction,
+    describe_viewport, fit_default_view,
 };
 
 /// So near that one can fly into a region.
@@ -190,7 +190,8 @@ impl SceneHost {
             fitted: (pane.width.round(), pane.height.round()),
         });
         // A new map inside an open graph is flown to and never cut to. The same map again takes its place back.
-        self.fly_on_arrival = remembered.is_some_and(|remembered| remembered.signature != signature);
+        self.fly_on_arrival =
+            remembered.is_some_and(|remembered| remembered.signature != signature);
         if remembered.is_none_or(|remembered| remembered.view_was_default) {
             self.apply_default_view(self.fly_on_arrival, pane, now);
         } else {
@@ -408,9 +409,13 @@ impl SceneHost {
         let positions = live.scene.positions();
         let scope = self.inputs.framing_indices.as_deref().unwrap_or_default();
         let subset = places_of(positions, scope);
-        let framed = if subset.is_empty() { positions } else { &subset };
-        let framing =
-            fit_default_view(framed, live.scene.camera.fov, &viewport, None).unwrap_or_else(|| Framing {
+        let framed = if subset.is_empty() {
+            positions
+        } else {
+            &subset
+        };
+        let framing = fit_default_view(framed, live.scene.camera.fov, &viewport, None)
+            .unwrap_or_else(|| Framing {
                 center: Vector3::ZERO,
                 direction: default_view_direction(),
                 distance: WORLD_SIZE * 1.6,
@@ -438,7 +443,9 @@ impl SceneHost {
         let Some(live) = &self.live else {
             return;
         };
-        let position = index.and_then(|index| live.scene.positions().get(index)).copied();
+        let position = index
+            .and_then(|index| live.scene.positions().get(index))
+            .copied();
         if position.is_none() && self.orbit_anchor.is_none() {
             return;
         }

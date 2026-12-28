@@ -99,7 +99,8 @@ struct Main {
 pub async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
@@ -148,7 +149,10 @@ impl PartialEq for Told {
 impl Told {
     /// Is heard after the step.
     pub fn tell(&self, name: &str, value: &Value) {
-        self.0.heard.borrow_mut().push(json!(["told", [name, value]]));
+        self.0
+            .heard
+            .borrow_mut()
+            .push(json!(["told", [name, value]]));
     }
 
     /// Draws the component again with these in place of the same ones of the walk.
@@ -245,7 +249,9 @@ fn written() -> Vec<String> {
 }
 
 fn heard() -> String {
-    let mut asked = shown_main().map(|main| main.heard.take()).unwrap_or_default();
+    let mut asked = shown_main()
+        .map(|main| main.heard.take())
+        .unwrap_or_default();
     let written = written();
     let heard = if let Some(layout) = shown_layout() {
         asked.extend(layout.asked());
@@ -291,7 +297,8 @@ fn offer() {
     offer(
         "answers",
         Box::new(|text| {
-            if let (Some(main), Ok(answers)) = (shown_main(), serde_json::from_str::<Answers>(text)) {
+            if let (Some(main), Ok(answers)) = (shown_main(), serde_json::from_str::<Answers>(text))
+            {
                 if let Some(layout) = shown_layout() {
                     layout.answer(&answers);
                 }
@@ -362,11 +369,18 @@ impl Outside for Around {
         self.layout.as_ref().and_then(Layout::automation_config)
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        _: &CaughtError,
+    ) {
         // The app sends one of a kind in a run.
         if self.main.reported.borrow_mut().insert((area, operation)) {
             let heard = &self.main.heard;
-            heard.borrow_mut().push(json!(["report", [area, operation]]));
+            heard
+                .borrow_mut()
+                .push(json!(["report", [area, operation]]));
         }
     }
 }

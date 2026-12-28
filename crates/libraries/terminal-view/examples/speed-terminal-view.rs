@@ -55,8 +55,8 @@ fn without_colors(text: &str) -> String {
 fn main() {
     let speed = Speed::start();
     let output: serde_json::Value = serde_json::from_str(&speed.read("output.json")).unwrap();
-    let [agent, log] =
-        ["agent", "log"].map(|name| serde_json::from_value::<Vec<String>>(output[name].clone()).unwrap());
+    let [agent, log] = ["agent", "log"]
+        .map(|name| serde_json::from_value::<Vec<String>>(output[name].clone()).unwrap());
 
     speed.case_from(
         "read 1 MB of an agent",

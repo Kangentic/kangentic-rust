@@ -10,7 +10,9 @@ use kangentic_ui_common::launch_overlay::LaunchOverlay;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{Frame, Timeout};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
+use kangentic_ui_hooks::use_deferred_terminal_init::{
+    TerminalInitCallbacks, use_deferred_terminal_init,
+};
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::SessionState;
@@ -37,8 +39,14 @@ impl PartialEq for LinkBrowser {
 }
 
 /// `sessions.find((session) => session.id === sessionId)`
-pub(crate) fn session_of<'a>(state: &'a SessionState, session_id: &str) -> Option<&'a Shared<Session>> {
-    state.sessions.iter().find(|session| session.id == session_id)
+pub(crate) fn session_of<'a>(
+    state: &'a SessionState,
+    session_id: &str,
+) -> Option<&'a Shared<Session>> {
+    state
+        .sessions
+        .iter()
+        .find(|session| session.id == session_id)
 }
 
 /// The label of `useTerminalOverlay`. The text follows the language, so it is made at each drawing.
@@ -49,13 +57,18 @@ fn use_overlay_label(task_id: &str, session_id: &str) -> String {
         (pending_command, session_of(state, session_id).cloned())
     });
     let (task, swimlane) = use_shown(&BOARD, session_id.to_owned(), |state, session_id| {
-        let has_session = |task: &&Shared<Task>| task.session_id.as_deref() == Some(session_id.as_str());
+        let has_session =
+            |task: &&Shared<Task>| task.session_id.as_deref() == Some(session_id.as_str());
         let task = state.tasks.iter().find(has_session);
-        let is_lane = |lane: &&Shared<Swimlane>| task.is_some_and(|task| task.swimlane_id == lane.id);
+        let is_lane =
+            |lane: &&Shared<Swimlane>| task.is_some_and(|task| task.swimlane_id == lane.id);
         (task.cloned(), state.swimlanes.iter().find(is_lane).cloned())
     });
     let one = |label: String| IndexMap::from([(task_id.to_owned(), label)]);
-    let sessions: Vec<Session> = session.iter().map(|session| Session::clone(session)).collect();
+    let sessions: Vec<Session> = session
+        .iter()
+        .map(|session| Session::clone(session))
+        .collect();
     let tasks: Vec<Task> = task.iter().map(|task| Task::clone(task)).collect();
     let swimlanes: Vec<Swimlane> = swimlane.iter().map(|lane| Swimlane::clone(lane)).collect();
     let state = TaskSessions {
@@ -124,7 +137,10 @@ pub fn TerminalTab(
     let may_focus = use_may_focus_on_arrival(&session_id);
     let pane = use_pane_element();
     let on_scrollback_settled = use_callback(move |()| replay_settled.set(true));
-    let UsedTerminal { terminal, made_with } = others.use_terminal(TerminalOptions {
+    let UsedTerminal {
+        terminal,
+        made_with,
+    } = others.use_terminal(TerminalOptions {
         session_id: session_id.clone(),
         font_family: look.font_family,
         font_size: look.font_size,
@@ -180,7 +196,8 @@ pub fn TerminalTab(
     // was asked for before that would come before the terminal is made.
     let is_shown = active && pane.shown().is_some();
     use_effect_on((is_shown, session_id.clone()), {
-        let (terminal, is_initialized, pane) = (terminal.clone(), Rc::clone(&is_initialized), pane.clone());
+        let (terminal, is_initialized, pane) =
+            (terminal.clone(), Rc::clone(&is_initialized), pane.clone());
         move |(is_shown, _)| {
             is_shown.then(|| {
                 let fit = {
@@ -194,7 +211,9 @@ pub fn TerminalTab(
                 let delayed_fit = Timeout::new(FIT_DELAY_MS, fit.clone());
                 let first_frame = Frame::new(move || {
                     fit();
-                    if is_initialized.get() && may_focus(ArrivalFocusSite::TabInit, pane.now().as_ref()) {
+                    if is_initialized.get()
+                        && may_focus(ArrivalFocusSite::TabInit, pane.now().as_ref())
+                    {
                         terminal.focus();
                     }
                 });
@@ -216,7 +235,12 @@ pub fn TerminalTab(
         immediate_panel_resize,
         on_deferred_resize_settled: Some(on_deferred_resize_settled),
     });
-    let drop = others.use_terminal_file_drop(&session_id, &terminal, session.shell, paste_image_capability);
+    let drop = others.use_terminal_file_drop(
+        &session_id,
+        &terminal,
+        session.shell,
+        paste_image_capability,
+    );
 
     let background = use_outside().terminal_colors().background;
     let element = pane.element.clone();

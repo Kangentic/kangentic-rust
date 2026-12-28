@@ -10,8 +10,9 @@ use kangentic_shared_domain::dictation::{
     DictationPreset, NO_MODEL, effective_mode, license_links, order_languages, preset_slots,
 };
 use kangentic_shared_types::{
-    AppConfig, DictationAccuracyLabel, DictationConfig, DictationEngineMode, DictationInfo, DictationMode,
-    DictationModelOption, DictationModelProgress, DictationModelProgressStatus, Number, OrUnknown,
+    AppConfig, DictationAccuracyLabel, DictationConfig, DictationEngineMode, DictationInfo,
+    DictationMode, DictationModelOption, DictationModelProgress, DictationModelProgressStatus,
+    Number, OrUnknown,
 };
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on, use_life};
 use kangentic_ui_common::messages::open_external;
@@ -24,8 +25,8 @@ use kangentic_ui_kit::icon::{AUDIO_LINES, MIC, PENCIL};
 use kangentic_ui_kit::{Icon, use_core};
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
 use kangentic_ui_settings_panel::settings::settings_card::{
-    CardChoiceRow, CardLink, CardLinkRow, CardRow, CardSource, CardSourceList, CardSourceTone, CardTile,
-    CardToggleRow, InfoTip, SettingsCard,
+    CardChoiceRow, CardLink, CardLinkRow, CardRow, CardSource, CardSourceList, CardSourceTone,
+    CardTile, CardToggleRow, InfoTip, SettingsCard,
 };
 use kangentic_ui_settings_panel::settings::shared::{
     Select, SelectOption, SettingTextInput, SettingTextInputKind,
@@ -41,8 +42,9 @@ use crate::tile::{change, choice, glyph, ids, saves, tile, typed};
 
 const LIVE_MODEL_DESCRIPTION: Message =
     msg!("Preview while you speak: streaming is instant, chunked is accurate.");
-const REFINEMENT_MODEL_DESCRIPTION: Message =
-    msg!("Refines the live draft into the accurate result on release. None keeps the live text as-is.");
+const REFINEMENT_MODEL_DESCRIPTION: Message = msg!(
+    "Refines the live draft into the accurate result on release. None keeps the live text as-is."
+);
 const NO_MODEL_TEXT: Message = msg!("None", context: "no dictation model");
 const CLOUD_ENDPOINT_TEXT: Message = msg!("Cloud endpoint");
 
@@ -65,8 +67,16 @@ fn model_options(
     language: &str,
     others: &[(&str, Message)],
 ) -> Vec<SelectOption> {
-    let mut models: Vec<_> = models.iter().filter(|model| speaks(model, language)).collect();
-    models.sort_by(|first, second| second.accuracy_rank.get().total_cmp(&first.accuracy_rank.get()));
+    let mut models: Vec<_> = models
+        .iter()
+        .filter(|model| speaks(model, language))
+        .collect();
+    models.sort_by(|first, second| {
+        second
+            .accuracy_rank
+            .get()
+            .total_cmp(&first.accuracy_rank.get())
+    });
     let named = models.into_iter().map(|model| {
         let text = t!(
             "{displayName} - {accuracyLabel} ({sizeMb} MB)",
@@ -370,7 +380,8 @@ fn TranscriptionRows(
 ) -> Element {
     let core = use_core();
     let update_global = use_scoped_update(SettingScope::Global);
-    let save = move |change_of: serde_json::Value| update_global.save(change("dictation", change_of));
+    let save =
+        move |change_of: serde_json::Value| update_global.save(change("dictation", change_of));
     let is_cloud = dictation.engine_mode == Some(DictationEngineMode::Remote.into());
     let picked = |model: &Option<Option<String>>, selected: &Option<String>| {
         let model = model.clone().flatten().or_else(|| selected.clone());
@@ -393,7 +404,10 @@ fn TranscriptionRows(
     let languages: Vec<_> = order_languages(&codes)
         .map(|language| SelectOption::new(language.code, language.label.show()))
         .collect();
-    let language = dictation.language.clone().unwrap_or_else(|| "en".to_owned());
+    let language = dictation
+        .language
+        .clone()
+        .unwrap_or_else(|| "en".to_owned());
     let mode = effective_mode(&asked_config(&dictation), info.tier);
     let is_custom = mode == DictationMode::Custom;
 
@@ -418,7 +432,8 @@ fn TranscriptionRows(
         }
     };
     let apply_language = {
-        let (info, live_value, final_value) = (info.clone(), live_value.clone(), final_value.clone());
+        let (info, live_value, final_value) =
+            (info.clone(), live_value.clone(), final_value.clone());
         move |next: String| {
             if !is_custom {
                 save(json!({ "language": next, "engineMode": "auto" }));
@@ -470,14 +485,16 @@ fn TranscriptionRows(
     let running = running
         .into_iter()
         .filter_map(|model_id| model_of(&info, model_id));
-    let licenses = license_links(&running.map(|model| model.license).collect::<Vec<_>>()).into_iter();
+    let licenses =
+        license_links(&running.map(|model| model.license).collect::<Vec<_>>()).into_iter();
     let licenses: Vec<_> = licenses
         .map(|license| CardLink {
             label: license.name.to_owned(),
             href: license.url.to_owned(),
         })
         .collect();
-    let lines = [live_slot, refinement_slot].map(|slot| model_line(slot, &info, progress.as_deref()));
+    let lines =
+        [live_slot, refinement_slot].map(|slot| model_line(slot, &info, progress.as_deref()));
 
     let preset = |mode: DictationMode, preset: DictationPreset| SegmentedControlOption {
         test_id: Some(format!("dictation-preset-{}", mode.as_str())),
@@ -500,7 +517,10 @@ fn TranscriptionRows(
     let final_options = model_options(
         &info.final_models,
         &language,
-        &[(NO_MODEL, NO_MODEL_TEXT), (CLOUD_REFINEMENT, CLOUD_ENDPOINT_TEXT)],
+        &[
+            (NO_MODEL, NO_MODEL_TEXT),
+            (CLOUD_REFINEMENT, CLOUD_ENDPOINT_TEXT),
+        ],
     );
     let remote = dictation.remote.unwrap_or_default();
     rsx! {

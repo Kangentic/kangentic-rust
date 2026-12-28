@@ -141,7 +141,9 @@ impl Future for Held {
         }
         let is_next = {
             let mut held = self.state.held.borrow_mut();
-            let is_first = held.front().is_some_and(|(number, ..)| *number == self.number);
+            let is_first = held
+                .front()
+                .is_some_and(|(number, ..)| *number == self.number);
             if let Some(own) = held.iter_mut().find(|(number, ..)| *number == self.number) {
                 own.2 = Some(context.waker().clone());
             }
@@ -218,7 +220,11 @@ pub struct FirstLink<Link> {
 impl<Link: CoreLink + 'static> FirstLink<Link> {
     /// Asks for the first board at once. Without an answer nothing is held any more, because there may be no core and
     /// so no board. `say` hears why.
-    pub fn new(link: Link, spawn: impl Fn(Work) + 'static, say: impl FnOnce(String) + 'static) -> Self {
+    pub fn new(
+        link: Link,
+        spawn: impl Fn(Work) + 'static,
+        say: impl FnOnce(String) + 'static,
+    ) -> Self {
         let first = Self {
             link: Rc::new(link),
             state: Rc::default(),
@@ -318,7 +324,12 @@ impl<Link: CoreLink + 'static> CoreLink for FirstLink<Link> {
         self.link.follow(topic, Box::new(hear))
     }
 
-    fn join(&self, terminal: TerminalId, from: JoinFrom, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+    fn join(
+        &self,
+        terminal: TerminalId,
+        from: JoinFrom,
+        hear: Box<dyn FnMut(TerminalUpdate)>,
+    ) -> Joined {
         self.link.join(terminal, from, hear)
     }
 }
@@ -445,7 +456,10 @@ mod tests {
         let mut asked = page.ask_tasks();
         assert!(poll(&mut asked).is_pending());
         page.first_board_arrives();
-        assert_eq!(poll(&mut asked), Poll::Ready(Ok(json!("from the first board"))));
+        assert_eq!(
+            poll(&mut asked),
+            Poll::Ready(Ok(json!("from the first board")))
+        );
         assert!(page.asked().is_empty());
         // The second time it wants to know what is new. So does one with other parameters.
         assert!(poll(&mut page.ask_tasks()).is_ready());
@@ -506,11 +520,15 @@ mod tests {
                 .filter(|(name, _)| *name == BoardCanBeUsed::NAME)
                 .count()
         };
-        page.core.publish::<AppPushes>(&AppStarted::default()).unwrap();
+        page.core
+            .publish::<AppPushes>(&AppStarted::default())
+            .unwrap();
         page.spawned_work_runs();
         assert_eq!(told(&page), 0, "it cannot be used yet");
         page.link.gate().open();
-        page.core.publish::<AppPushes>(&AppStarted::default()).unwrap();
+        page.core
+            .publish::<AppPushes>(&AppStarted::default())
+            .unwrap();
         page.spawned_work_runs();
         assert_eq!(told(&page), 2);
     }
@@ -547,9 +565,16 @@ mod tests {
         let names = page.link.gate().open();
         assert_eq!(
             names,
-            [sessions::List::NAME, sessions::GetUsage::NAME, config::Set::NAME]
+            [
+                sessions::List::NAME,
+                sessions::GetUsage::NAME,
+                config::Set::NAME
+            ]
         );
-        assert!(poll(&mut last).is_pending(), "one before it has not gone yet");
+        assert!(
+            poll(&mut last).is_pending(),
+            "one before it has not gone yet"
+        );
         // Asked after them, so it goes after them.
         let mut newest = ask(sessions::GetActivity::NAME);
         assert!(poll(&mut newest).is_pending());
@@ -571,7 +596,9 @@ mod tests {
         // The core hears it once.
         page.spawned_work_runs();
         let asked = page.core.asked();
-        let told = asked.iter().filter(|(name, _)| *name == BoardCanBeUsed::NAME);
+        let told = asked
+            .iter()
+            .filter(|(name, _)| *name == BoardCanBeUsed::NAME);
         assert_eq!(told.count(), 1);
     }
 

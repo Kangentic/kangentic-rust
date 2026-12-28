@@ -20,6 +20,6 @@ pub use client::{GhNamedRepository, GhPlace, GitHubClient, GitHubParts};
 pub use issues::{GitHubIssuesAdapter, URL_PARSER as ISSUES_URL_PARSER};
 pub use projects::{GitHubProjectsAdapter, URL_PARSER as PROJECTS_URL_PARSER};
 pub use pull_requests::{
-    GhBranchRules, GhMergeBypass, GhPrChecks, GhPrListItem, GhRequiredStatusChecks, GhRulesetBypass,
-    GhRulesetBypassMode, GhStatusCheck, NewPullRequest,
+    GhBranchRules, GhMergeBypass, GhPrChecks, GhPrListItem, GhRequiredStatusChecks,
+    GhRulesetBypass, GhRulesetBypassMode, GhStatusCheck, NewPullRequest,
 };

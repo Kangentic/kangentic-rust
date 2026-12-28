@@ -42,7 +42,9 @@ fn WholeImage(image: ArtifactNoteImage) -> Element {
         life.end_on_drop()
     });
     let (width, height) = (image.width.get(), image.height.get());
-    let scale = (PREVIEW_WIDTH / width).min(PREVIEW_HEIGHT / height).min(1.0);
+    let scale = (PREVIEW_WIDTH / width)
+        .min(PREVIEW_HEIGHT / height)
+        .min(1.0);
     let side = |size: f64| js::round(size * scale).max(1.0);
     let whole = source();
     rsx! {

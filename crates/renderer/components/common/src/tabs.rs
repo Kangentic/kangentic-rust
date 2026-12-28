@@ -111,9 +111,9 @@ pub fn Tabs(
             let count = ids.len();
             let next = match event.key() {
                 Key::ArrowRight => current.map_or(0, |current| current + 1) % count.max(1),
-                Key::ArrowLeft => {
-                    current.map_or(count.saturating_sub(2), |current| (current + count - 1) % count)
-                }
+                Key::ArrowLeft => current.map_or(count.saturating_sub(2), |current| {
+                    (current + count - 1) % count
+                }),
                 Key::Home => 0,
                 Key::End => count.saturating_sub(1),
                 _ => return,

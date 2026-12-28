@@ -46,7 +46,10 @@ fn remove_at(object: &mut Map<String, Value>, parts: &[&str]) -> bool {
     let [key, rest @ ..] = parts else {
         return false;
     };
-    let is_removed = rest.is_empty() || object.get_mut(*key).is_some_and(|child| remove_in(child, rest));
+    let is_removed = rest.is_empty()
+        || object
+            .get_mut(*key)
+            .is_some_and(|child| remove_in(child, rest));
     if !is_removed {
         return false;
     }
@@ -177,7 +180,10 @@ fn in_javascript_order(members: Map<String, Value>) -> Map<String, Value> {
 
 /// [`deep_merge`] for settings: a file over the defaults, or a project's settings over the global ones.
 #[must_use]
-pub fn deep_merge_config(base: Map<String, Value>, overrides: &Map<String, Value>) -> Map<String, Value> {
+pub fn deep_merge_config(
+    base: Map<String, Value>,
+    overrides: &Map<String, Value>,
+) -> Map<String, Value> {
     deep_merge(
         base,
         overrides,
@@ -209,9 +215,9 @@ pub fn deep_equal(left: &Value, right: &Value) -> bool {
                 _ => right.as_object().map_or(0, Map::len),
             };
             left.len() == right_size
-                && left
-                    .iter()
-                    .all(|(key, value)| member(right, key).is_some_and(|other| deep_equal(value, other)))
+                && left.iter().all(|(key, value)| {
+                    member(right, key).is_some_and(|other| deep_equal(value, other))
+                })
         }
         (Value::Number(left), Value::Number(right)) => left.as_f64() == right.as_f64(),
         _ => left == right,

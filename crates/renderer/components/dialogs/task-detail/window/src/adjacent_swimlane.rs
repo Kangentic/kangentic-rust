@@ -20,9 +20,13 @@ pub fn adjacent_swimlane<'a>(
 ) -> Option<&'a Shared<Swimlane>> {
     let mut ordered: Vec<_> = swimlanes.iter().collect();
     ordered.sort_by(|first, second| first.position.get().total_cmp(&second.position.get()));
-    let current = ordered.iter().position(|lane| lane.id == current_swimlane_id)?;
+    let current = ordered
+        .iter()
+        .position(|lane| lane.id == current_swimlane_id)?;
     let takes_a_task = |lane: &&'a Shared<Swimlane>| {
-        lane.role != Some(OrUnknown::Known(SwimlaneRole::Done)) && !lane.is_archived && !lane.is_ghost
+        lane.role != Some(OrUnknown::Known(SwimlaneRole::Done))
+            && !lane.is_archived
+            && !lane.is_ghost
     };
     match direction {
         ColumnStepDirection::Left => ordered[..current].iter().copied().rev().find(takes_a_task),

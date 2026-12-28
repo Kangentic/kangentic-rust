@@ -155,7 +155,10 @@ impl<'a> ProjectRepository<'a> {
             expected: false,
         };
         let projects = softly(self.log, access, Vec::new(), self.list());
-        let paths: Vec<&str> = projects.iter().map(|project| project.path.as_str()).collect();
+        let paths: Vec<&str> = projects
+            .iter()
+            .map(|project| project.path.as_str())
+            .collect();
         self.roots.remember(&paths);
     }
 
@@ -185,7 +188,11 @@ impl<'a> ProjectRepository<'a> {
         };
         let remote = project.remote.as_ref().and_then(Option::as_ref);
         write_transaction(connection, |connection| {
-            run(connection, "UPDATE projects SET position = position + 1", [])?;
+            run(
+                connection,
+                "UPDATE projects SET position = position + 1",
+                [],
+            )?;
             run(
                 connection,
                 "INSERT INTO projects (id, name, path, github_url, default_agent, default_model, default_effort, group_id, position, remote_host_id, remote_path, last_opened, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -214,7 +221,11 @@ impl<'a> ProjectRepository<'a> {
     /// When the database does not open, or `SQLite` fails.
     pub fn update_last_opened(&self, id: &str) -> Result<()> {
         let sql = "UPDATE projects SET last_opened = ? WHERE id = ?";
-        run(self.database.connection()?, sql, [self.stamps.now().as_str(), id])?;
+        run(
+            self.database.connection()?,
+            sql,
+            [self.stamps.now().as_str(), id],
+        )?;
         Ok(())
     }
 
@@ -224,9 +235,17 @@ impl<'a> ProjectRepository<'a> {
     /// When the database does not open, or `SQLite` fails.
     pub fn delete(&self, id: &str) -> Result<()> {
         write_transaction(self.database.connection()?, |connection| {
-            run(connection, "DELETE FROM dev_ports WHERE project_id = ?", [id])?;
+            run(
+                connection,
+                "DELETE FROM dev_ports WHERE project_id = ?",
+                [id],
+            )?;
             run(connection, "DELETE FROM projects WHERE id = ?", [id])?;
-            let left = column_of_all(connection, "SELECT id FROM projects ORDER BY position ASC", [])?;
+            let left = column_of_all(
+                connection,
+                "SELECT id FROM projects ORDER BY position ASC",
+                [],
+            )?;
             number_positions(connection, "projects", &left)?;
             Ok::<_, RepositoryError>(())
         })?;
@@ -246,7 +265,11 @@ impl<'a> ProjectRepository<'a> {
     /// When there is no such project, the database does not open, or `SQLite` fails.
     pub fn update_path(&self, id: &str, new_path: &str) -> Result<Project> {
         self.roots.remember(&[new_path]);
-        self.change("UPDATE projects SET path = ? WHERE id = ?", [new_path, id], id)
+        self.change(
+            "UPDATE projects SET path = ? WHERE id = ?",
+            [new_path, id],
+            id,
+        )
     }
 
     /// Points a project at a folder on a host, or back at this computer.
@@ -319,7 +342,12 @@ impl<'a> ProjectRepository<'a> {
     fn change(&self, sql: &str, values: impl Params, id: &str) -> Result<Project> {
         let connection = self.database.connection()?;
         run(connection, sql, values)?;
-        match first(connection, "SELECT * FROM projects WHERE id = ?", [id], read)? {
+        match first(
+            connection,
+            "SELECT * FROM projects WHERE id = ?",
+            [id],
+            read,
+        )? {
             Some(project) => Ok(project),
             None => refused(format!("Project {id} is not registered.")),
         }

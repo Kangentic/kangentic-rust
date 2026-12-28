@@ -28,7 +28,9 @@ fn place_global(speed: &Speed, data: &Data) {
 
 /// How many tables, indexes and triggers a database has, and how many rows one of its tables.
 fn held(connection: &Connection, table: &str) -> String {
-    let sql = format!("SELECT (SELECT count(*) FROM sqlite_master) || ' ' || (SELECT count(*) FROM {table})");
+    let sql = format!(
+        "SELECT (SELECT count(*) FROM sqlite_master) || ' ' || (SELECT count(*) FROM {table})"
+    );
     connection.query_row(&sql, [], |row| row.get(0)).unwrap()
 }
 

@@ -29,7 +29,8 @@ mod tests {
 
     #[test]
     fn reads_the_line_as_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "git-dir-pointer-in") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "git-dir-pointer-in")
+        {
             case.assert_returns(&git_dir_pointer_in(&case.argument::<String>(0)));
         }
     }

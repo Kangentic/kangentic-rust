@@ -16,12 +16,17 @@ pub fn is_design_agent_session(session: &impl SessionOwner) -> bool {
 
 #[must_use]
 pub fn is_working_design_agent(session: &impl SessionRow, activity: Option<ActivityState>) -> bool {
-    is_design_agent_session(session) && session.status() == SessionStatus::Running && is_active(activity)
+    is_design_agent_session(session)
+        && session.status() == SessionStatus::Running
+        && is_active(activity)
 }
 
 /// Whether the agent ended its turn and is still there.
 #[must_use]
-pub fn waits_after_its_turn(status: Option<SessionStatus>, activity: Option<ActivityState>) -> bool {
+pub fn waits_after_its_turn(
+    status: Option<SessionStatus>,
+    activity: Option<ActivityState>,
+) -> bool {
     status == Some(SessionStatus::Running) && activity == Some(ActivityState::Idle)
 }
 

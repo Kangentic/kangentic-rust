@@ -46,10 +46,13 @@ use kangentic_pty_host::report::{PTY_HOST_STALL_AT_QUIT_FILE_NAME, PtyHostReport
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::WslHooks;
-use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{MCP_RELAY_TIMEOUT, McpRelay, SystemRelayHttp};
+use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{
+    MCP_RELAY_TIMEOUT, McpRelay, SystemRelayHttp,
+};
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use kangentic_pty_sessions::manager::{
-    ManagerParts, OffMainDistroReaper, RESTING_GRID_DELAY, SessionManager, TaskFoldersOnDisk, WslPrograms,
+    ManagerParts, OffMainDistroReaper, RESTING_GRID_DELAY, SessionManager, TaskFoldersOnDisk,
+    WslPrograms,
 };
 use kangentic_pty_sessions::reports::history_view::HistoryViewReports;
 use kangentic_pty_sessions::reports::launch::{LaunchParts, LaunchReporter, describe_timeout};
@@ -245,7 +248,9 @@ impl SessionSide {
                 // The original runs the terminals in the app itself when no host stays up. Here nothing would keep
                 // a crash of theirs away from the databases, and a start that failed says so.
                 start_fallback: None,
-                report_ping_failure: Box::new(|error| tracing::error!("[pty-host] ping failed: {error}")),
+                report_ping_failure: Box::new(|error| {
+                    tracing::error!("[pty-host] ping failed: {error}")
+                }),
             },
             link.clone(),
         );

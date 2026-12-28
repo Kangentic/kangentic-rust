@@ -7,7 +7,8 @@ use kangentic_artifact_viewer::bridge::messages::monitor::RevealTask;
 use kangentic_shared_content::automations::manifest::AutomationColumnFacts;
 use kangentic_shared_content::board::prompts::BoardPrompt;
 use kangentic_shared_types::{
-    ColumnAutomation, ImportSource, Number, OrUnknown, Swimlane, Task, WorkflowViewLink, WorkflowViewTask,
+    ColumnAutomation, ImportSource, Number, OrUnknown, Swimlane, Task, WorkflowViewLink,
+    WorkflowViewTask,
 };
 use kangentic_ui_app::hooks::use_now::use_now;
 use kangentic_ui_app::hooks::use_project_board_prompts::use_project_board_prompts;
@@ -69,7 +70,11 @@ impl BoardOthers for Links {
         })
     }
 
-    fn use_project_board_prompts(&self, project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>> {
+    fn use_project_board_prompts(
+        &self,
+        project_path: Option<&str>,
+        is_on: bool,
+    ) -> Rc<Vec<BoardPrompt>> {
         Rc::new(use_project_board_prompts(project_path, is_on))
     }
 
@@ -124,7 +129,11 @@ impl BoardOthers for Links {
         can_wait(task)
     }
 
-    fn transitive_reduction(&self, keys: &[String], links: &[WorkflowViewLink]) -> Vec<WorkflowViewLink> {
+    fn transitive_reduction(
+        &self,
+        keys: &[String],
+        links: &[WorkflowViewLink],
+    ) -> Vec<WorkflowViewLink> {
         transitive_reduction(keys, links)
     }
 

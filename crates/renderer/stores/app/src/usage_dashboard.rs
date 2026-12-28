@@ -355,11 +355,22 @@ impl UsageDashboard {
             if let Some(fetch) = under_way {
                 return fetch.await;
             }
-            let answer =
-                this.window()
-                    .dashboard_stats(&scope, &state.period, state.drill, state.custom_window);
-            let fetch = this.clone().fetch(key.clone(), answer).boxed_local().shared();
-            this.0.memory.in_flight.borrow_mut().insert(key, fetch.clone());
+            let answer = this.window().dashboard_stats(
+                &scope,
+                &state.period,
+                state.drill,
+                state.custom_window,
+            );
+            let fetch = this
+                .clone()
+                .fetch(key.clone(), answer)
+                .boxed_local()
+                .shared();
+            this.0
+                .memory
+                .in_flight
+                .borrow_mut()
+                .insert(key, fetch.clone());
             fetch.await;
         })
     }
@@ -376,7 +387,13 @@ impl UsageDashboard {
                 Ok(payload) => {
                     let payload = Shared::new(payload);
                     let fetched_at = now;
-                    state.keep(&key, DashboardCacheEntry { payload, fetched_at });
+                    state.keep(
+                        &key,
+                        DashboardCacheEntry {
+                            payload,
+                            fetched_at,
+                        },
+                    );
                 }
                 Err(error) => message = Some(rejection_message(&error).to_owned()),
             }

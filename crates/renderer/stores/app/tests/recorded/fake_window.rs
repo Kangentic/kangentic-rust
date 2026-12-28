@@ -64,7 +64,11 @@ impl FakeWindow {
     }
 
     /// A call whose last arguments are left out when they are `null`, as `undefined` ones are.
-    pub fn call<T: DeserializeOwned + 'static>(&self, name: &str, mut arguments: Vec<Value>) -> Answer<T> {
+    pub fn call<T: DeserializeOwned + 'static>(
+        &self,
+        name: &str,
+        mut arguments: Vec<Value>,
+    ) -> Answer<T> {
         while arguments.last().is_some_and(Value::is_null) {
             arguments.pop();
         }
@@ -118,7 +122,8 @@ impl FakeWindow {
             .filter(|(_, (waits, _))| waits == name)
             .map(|(place, _)| place)
             .collect();
-        let index = usize::try_from(nth).unwrap_or_else(|_| places.len() - usize::try_from(-nth).unwrap());
+        let index =
+            usize::try_from(nth).unwrap_or_else(|_| places.len() - usize::try_from(-nth).unwrap());
         let place = *places
             .get(index)
             .unwrap_or_else(|| panic!("nothing waits for {name}"));
@@ -133,7 +138,12 @@ impl FakeWindow {
             let work = std::mem::take(&mut *self.work.borrow_mut());
             let unfinished: Vec<_> = work
                 .into_iter()
-                .filter_map(|mut work| work.as_mut().poll(&mut context).is_pending().then_some(work))
+                .filter_map(|mut work| {
+                    work.as_mut()
+                        .poll(&mut context)
+                        .is_pending()
+                        .then_some(work)
+                })
                 .collect();
             self.work.borrow_mut().splice(0..0, unfinished);
         }

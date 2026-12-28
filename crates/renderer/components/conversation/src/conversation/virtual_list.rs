@@ -265,7 +265,9 @@ impl<Rows: ListRows> VirtualList<Rows> {
     fn lay_out(&mut self) {
         let changed = std::mem::take(&mut self.pending);
         let first = if std::mem::take(&mut self.is_stale) {
-            self.heights = (0..self.count()).map(|index| self.height_of(index)).collect();
+            self.heights = (0..self.count())
+                .map(|index| self.height_of(index))
+                .collect();
             self.starts.clear();
             0
         } else {
@@ -381,11 +383,16 @@ impl<Rows: ListRows> VirtualList<Rows> {
     fn reader_place(&mut self, next: &Shared<Rows>, options: ListOptions) -> Option<ReaderPlace> {
         self.lay_out();
         let (count, next_count) = (self.count(), next.count());
-        let is_other_row = |index: usize, next_index: usize| self.rows.key(index) != next.key(next_index);
+        let is_other_row =
+            |index: usize, next_index: usize| self.rows.key(index) != next.key(next_index);
         let has_other_ends = count != next_count
             || (count > 0 && (is_other_row(0, 0) || is_other_row(count - 1, next_count - 1)));
-        let is_at_rest = self.way.is_none() && self.pending_shift.is_none() && self.clamped.is_none();
-        if !has_other_ends && is_same(options.padding_start, self.options.padding_start) && !is_at_rest {
+        let is_at_rest =
+            self.way.is_none() && self.pending_shift.is_none() && self.clamped.is_none();
+        if !has_other_ends
+            && is_same(options.padding_start, self.options.padding_start)
+            && !is_at_rest
+        {
             return None;
         }
         let mut index = self.index_at(self.offset)?;
@@ -515,7 +522,8 @@ impl<Rows: ListRows> VirtualList<Rows> {
         if let Some(shift) = self.pending_shift.take() {
             self.clamped = self.clamped_by(self.offset, page);
             let is_gliding = self.way.is_some_and(|way| {
-                let had_landed = way.stable_frames > 0 || is_about(self.offset - shift, way.last_target);
+                let had_landed =
+                    way.stable_frames > 0 || is_about(self.offset - shift, way.last_target);
                 way.is_smooth() && !had_landed
             });
             if !self.can_write() {
@@ -579,7 +587,11 @@ impl<Rows: ListRows> VirtualList<Rows> {
             .is_some_and(|clamped| is_read_back(offset, clamped.max_at_write))
         {
             Scrolled::ClampedAgain
-        } else if !is_scrolling && self.own_write_at.is_some_and(|own| is_read_back(offset, own)) {
+        } else if !is_scrolling
+            && self
+                .own_write_at
+                .is_some_and(|own| is_read_back(offset, own))
+        {
             Scrolled::RestAfterOwn
         } else {
             Scrolled::External
@@ -593,7 +605,8 @@ impl<Rows: ListRows> VirtualList<Rows> {
         };
         let max = self.max_offset(page);
         let target = max.max(0.0);
-        let is_pushed_up = self.offset > offset && !is_about(self.offset, offset) && is_about(offset, max);
+        let is_pushed_up =
+            self.offset > offset && !is_about(self.offset, offset) && is_about(offset, max);
         matches!(way.phase, Phase::Instant | Phase::SmoothLanded)
             && !is_about(offset, way.last_target)
             && !is_about(offset, target)
@@ -742,7 +755,10 @@ impl<Rows: ListRows> VirtualList<Rows> {
         if (self.is_scrolling && self.way.is_none()) || !self.may_measure(index) {
             return;
         }
-        if self.resize(index, known.unwrap_or(height), false, false, page).0 {
+        if self
+            .resize(index, known.unwrap_or(height), false, false, page)
+            .0
+        {
             self.after_resize(page);
         }
     }
@@ -755,7 +771,8 @@ impl<Rows: ListRows> VirtualList<Rows> {
                 continue;
             }
             let is_remounted = self.remounted.remove(self.rows.key(*index));
-            let (changed, scrolled) = self.resize(*index, *height, is_remounted, has_scrolled, page);
+            let (changed, scrolled) =
+                self.resize(*index, *height, is_remounted, has_scrolled, page);
             has_changed |= changed;
             has_scrolled |= scrolled;
         }
@@ -837,13 +854,18 @@ impl<Rows: ListRows> VirtualList<Rows> {
 
     fn clamped_by(&self, target: f64, page: &impl ScrollPage) -> Option<Clamped> {
         let max_at_write = self.max_offset(page);
-        (target > max_at_write + 0.5).then_some(Clamped { target, max_at_write })
+        (target > max_at_write + 0.5).then_some(Clamped {
+            target,
+            max_at_write,
+        })
     }
 
     /// Scrolls the rest of the way once the page is higher. The answer is whether it did.
     fn retry_clamped(&mut self, page: &impl ScrollPage) -> bool {
         let max = self.max_offset(page);
-        let clamped = self.clamped.filter(|clamped| max > clamped.max_at_write + 0.5);
+        let clamped = self
+            .clamped
+            .filter(|clamped| max > clamped.max_at_write + 0.5);
         let Some(clamped) = clamped.filter(|_| self.can_write()) else {
             return false;
         };
@@ -865,7 +887,10 @@ impl<Rows: ListRows> VirtualList<Rows> {
         let max = page.max_offset().max(0.0) + self.hold;
         if let Some(write) = &mut self.pending_write
             && max < write.target
-            && write.low_maxes.last().is_none_or(|last| !is_same(*last, max))
+            && write
+                .low_maxes
+                .last()
+                .is_none_or(|last| !is_same(*last, max))
         {
             write.low_maxes.push(max);
         }
@@ -955,7 +980,10 @@ impl<Rows: ListRows> VirtualList<Rows> {
                 };
                 self.clamped = None;
                 self.write(target, 0.0, glides_on, page);
-            } else if way.phase == Phase::Instant && self.pending_write.is_none() && self.can_write() {
+            } else if way.phase == Phase::Instant
+                && self.pending_write.is_none()
+                && self.can_write()
+            {
                 self.clamped = None;
                 self.write(target, 0.0, false, page);
             }

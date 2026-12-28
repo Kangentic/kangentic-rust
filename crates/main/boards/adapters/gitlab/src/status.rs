@@ -11,7 +11,9 @@ pub(super) fn board_for_source<'boards>(
     named: Option<&str>,
 ) -> Option<&'boards Value> {
     let named = named.filter(|named| !named.is_empty());
-    if let Some(board) = named.and_then(|named| boards.iter().find(|board| id_text(&board["id"]) == named)) {
+    if let Some(board) =
+        named.and_then(|named| boards.iter().find(|board| id_text(&board["id"]) == named))
+    {
         return Some(board);
     }
     let id = |board: &Value| board["id"].as_f64().unwrap_or_default();
@@ -34,7 +36,10 @@ pub(super) fn label_lists_in_order(board: Option<&Value>) -> Vec<String> {
 }
 
 /// `statusFor`: the name of the list, and its place.
-pub(super) fn status_for<'lists>(issue: &Value, label_lists: &'lists [String]) -> (&'lists str, usize) {
+pub(super) fn status_for<'lists>(
+    issue: &Value,
+    label_lists: &'lists [String],
+) -> (&'lists str, usize) {
     if issue["state"] == "closed" {
         return ("Closed", label_lists.len() + 1);
     }

@@ -4,7 +4,8 @@ use kangentic_i18n::{Message, msg};
 
 pub const SUGGESTION_QUESTION: Message =
     msg!("Change the display language to {language}?", context: "Display language prompt");
-pub const CHANGE_AND_RESTART: Message = msg!("Change and restart", context: "Display language prompt");
+pub const CHANGE_AND_RESTART: Message =
+    msg!("Change and restart", context: "Display language prompt");
 pub const SWITCH_TITLE: Message = msg!("Switch to {language}?", context: "Display language prompt");
 pub const RESTART_MESSAGE: Message =
     msg!("Kangentic restarts to change the language.", context: "Display language prompt");

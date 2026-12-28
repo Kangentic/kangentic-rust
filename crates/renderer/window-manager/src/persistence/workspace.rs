@@ -5,15 +5,15 @@ use std::collections::HashMap;
 use indexmap::IndexMap;
 use kangentic_shared_types::{
     Number, OrUnknown, SerializedTileNode, SerializedWorkspace, SerializedWorkspaceTileTreeRect,
-    SerializedWorkspaceWindow, SerializedWorkspaceWindowGeometry, SerializedWorkspaceWindowRestoreGeometry,
-    WORKSPACE_SCHEMA_VERSION,
+    SerializedWorkspaceWindow, SerializedWorkspaceWindowGeometry,
+    SerializedWorkspaceWindowRestoreGeometry, WORKSPACE_SCHEMA_VERSION,
 };
 use kangentic_ui_stores_board::Shared;
 
 use crate::store::geometry::clamp_to_overlay;
 use crate::store::types::{
-    FractionalRect, ManagedWindow, SplitDirection, TileNode, TileTree, WindowContentKind, WindowMap,
-    WindowSessionStatus, WindowState,
+    FractionalRect, ManagedWindow, SplitDirection, TileNode, TileTree, WindowContentKind,
+    WindowMap, WindowSessionStatus, WindowState,
 };
 use crate::tiling::host_arrangement::{NextTileId, TileIdKind};
 
@@ -47,7 +47,9 @@ saved_rect!(
 
 fn sanitize_rect(rect: impl Into<FractionalRect>) -> Option<FractionalRect> {
     let rect = rect.into();
-    let is_finite = [rect.x, rect.y, rect.w, rect.h].into_iter().all(f64::is_finite);
+    let is_finite = [rect.x, rect.y, rect.w, rect.h]
+        .into_iter()
+        .all(f64::is_finite);
     is_finite.then(|| clamp_to_overlay(rect, MIN_WINDOW_FRACTION))
 }
 
@@ -144,7 +146,8 @@ pub fn deserialize_workspace(
         if !(context.is_known_anchor)(&window.task_id, kind) {
             continue;
         }
-        let (Some(geometry), Some(state)) = (sanitize_rect(window.geometry), window.state.known()) else {
+        let (Some(geometry), Some(state)) = (sanitize_rect(window.geometry), window.state.known())
+        else {
             continue;
         };
         let id = (context.make_window_id)();
@@ -178,10 +181,9 @@ pub fn deserialize_workspace(
         return None;
     }
     let mut leaf_by_window = IndexMap::new();
-    let tile_tree = saved
-        .tile_tree
-        .as_ref()
-        .and_then(|node| rebuild_node(node, &id_by_task, context.make_tile_id, &mut leaf_by_window));
+    let tile_tree = saved.tile_tree.as_ref().and_then(|node| {
+        rebuild_node(node, &id_by_task, context.make_tile_id, &mut leaf_by_window)
+    });
     if tile_tree.is_some() {
         for (window_id, leaf_id) in leaf_by_window {
             if let Some(window) = windows.get_mut(&window_id) {

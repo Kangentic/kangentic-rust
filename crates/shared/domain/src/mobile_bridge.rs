@@ -4,7 +4,9 @@
 //! original only exports again.
 
 use kangentic_i18n::{Text, text};
-use kangentic_protocol::pairing::relay_address::{MAX_RELAY_ADDRESS_LENGTH, is_secure_relay_address};
+use kangentic_protocol::pairing::relay_address::{
+    MAX_RELAY_ADDRESS_LENGTH, is_secure_relay_address,
+};
 use kangentic_shared_types::{AppConfigMobileBridge, AppConfigMobileBridgeRelayMode, OrUnknown};
 use url::Url;
 
@@ -40,7 +42,9 @@ pub fn validate_relay_url(raw: &str) -> Result<String, Text> {
         ));
     }
     if !url.username().is_empty() || url.password().is_some_and(|password| !password.is_empty()) {
-        return Err(text!("Relay address cannot include a username or password."));
+        return Err(text!(
+            "Relay address cannot include a username or password."
+        ));
     }
     let normalized = String::from(url);
     if normalized.len() > MAX_RELAY_ADDRESS_LENGTH {
@@ -56,7 +60,9 @@ pub fn validate_relay_url(raw: &str) -> Result<String, Text> {
 
 /// Which relay the settings name. Settings from before the choice existed name one by its address alone.
 #[must_use]
-pub fn infer_relay_mode(bridge: Option<&AppConfigMobileBridge>) -> OrUnknown<AppConfigMobileBridgeRelayMode> {
+pub fn infer_relay_mode(
+    bridge: Option<&AppConfigMobileBridge>,
+) -> OrUnknown<AppConfigMobileBridgeRelayMode> {
     let saved = bridge
         .and_then(|bridge| bridge.relay_mode.as_ref())
         .filter(|mode| !mode.as_str().is_empty());
@@ -98,7 +104,9 @@ pub fn resolve_relay_url(bridge: Option<&AppConfigMobileBridge>, is_dev_build: b
                 .unwrap_or_default();
             validate_relay_url(saved).unwrap_or_else(|_| KANGENTIC_HOSTED_RELAY_URL.to_owned())
         }
-        Some(AppConfigMobileBridgeRelayMode::Hosted) | None => KANGENTIC_HOSTED_RELAY_URL.to_owned(),
+        Some(AppConfigMobileBridgeRelayMode::Hosted) | None => {
+            KANGENTIC_HOSTED_RELAY_URL.to_owned()
+        }
     }
 }
 
@@ -106,7 +114,11 @@ pub fn resolve_relay_url(bridge: Option<&AppConfigMobileBridge>, is_dev_build: b
 #[must_use]
 pub fn relay_health_url(relay_url: &str) -> Option<String> {
     let mut url = Url::parse(relay_url).ok()?;
-    let scheme = if url.scheme() == "wss" { "https" } else { "http" };
+    let scheme = if url.scheme() == "wss" {
+        "https"
+    } else {
+        "http"
+    };
     // Refused for an address that is not a web one, which keeps its scheme in the original too.
     let _ = url.set_scheme(scheme);
     if !url.cannot_be_a_base() {

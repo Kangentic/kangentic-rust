@@ -99,7 +99,11 @@ pub fn office_html(blocks: &[OfficeBlock], format: OfficeFormat) -> String {
                 while lists.depth() < depth {
                     lists.open(list.ordered, &mut html);
                 }
-                if lists.0.last().is_some_and(|ordered| *ordered != list.ordered) {
+                if lists
+                    .0
+                    .last()
+                    .is_some_and(|ordered| *ordered != list.ordered)
+                {
                     lists.close(&mut html);
                     lists.open(list.ordered, &mut html);
                 }
@@ -122,7 +126,10 @@ pub fn office_html(blocks: &[OfficeBlock], format: OfficeFormat) -> String {
                 html.push(format!("<p><img src=\"{source}\" alt=\"\"></p>"));
             }
             OfficeBlock::Notes { text } => {
-                html.push(format!("<aside class=\"notes\">{}</aside>", html_text(text)));
+                html.push(format!(
+                    "<aside class=\"notes\">{}</aside>",
+                    html_text(text)
+                ));
             }
             OfficeBlock::More { shown, total, .. } => {
                 let (shown, total) = (grouped(*shown), grouped(*total));
@@ -187,7 +194,9 @@ pub fn office_markdown(blocks: &[OfficeBlock], file_name: &str) -> String {
         name.push(character);
     }
     let mut lines = vec![
-        format!("<!-- A readable copy of {name}, made by Kangentic. The file itself is beside it. -->"),
+        format!(
+            "<!-- A readable copy of {name}, made by Kangentic. The file itself is beside it. -->"
+        ),
         String::new(),
     ];
     let blank = String::new;
@@ -224,7 +233,9 @@ pub fn office_markdown(blocks: &[OfficeBlock], file_name: &str) -> String {
             OfficeBlock::Table { rows, cut_at, .. } => {
                 let (header, rest) = rows
                     .split_first()
-                    .map_or((&[][..], &[][..]), |(header, rest)| (header.as_slice(), rest));
+                    .map_or((&[][..], &[][..]), |(header, rest)| {
+                        (header.as_slice(), rest)
+                    });
                 lines.push(markdown_row(header));
                 let marks = repeat_n(" --- ", header.len()).collect::<Vec<_>>();
                 lines.push(format!("|{}|", marks.join("|")));

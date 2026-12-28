@@ -37,7 +37,9 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
 
 use crate::app::Caught;
-use crate::calls::{CallError, CallTimeout, RetrievalCalls, RetrievalRequest, WorkerFailure, call, request};
+use crate::calls::{
+    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, WorkerFailure, call, request,
+};
 use crate::connection::lock;
 use crate::worker_messages::{
     EventMessage, FromWorkerMessage, LogLevel, ReplyMessage, RetrievalEventName, ToWorkerMessage,
@@ -369,7 +371,12 @@ impl Inner {
         ))
     }
 
-    fn record_crash(&self, exit_code: Option<i64>, stderr: Option<StderrTail>, detail: UtilityCrashDetail) {
+    fn record_crash(
+        &self,
+        exit_code: Option<i64>,
+        stderr: Option<StderrTail>,
+        detail: UtilityCrashDetail,
+    ) {
         // The report waits for the last of the worker's stderr on a task.
         let _runtime = self.runtime.enter();
         let stderr = stderr.map(|tail| Arc::new(tail) as Arc<dyn StderrSource>);
@@ -393,7 +400,11 @@ impl Inner {
             Ok(started) => started,
             Err(error) => {
                 tracing::warn!("[retrieval] retrieval worker fork failed: {error}");
-                self.record_crash(None, None, UtilityCrashDetail::new(UtilityCrashCause::ForkFailed));
+                self.record_crash(
+                    None,
+                    None,
+                    UtilityCrashDetail::new(UtilityCrashCause::ForkFailed),
+                );
                 return false;
             }
         };
@@ -499,8 +510,8 @@ impl Inner {
         }
         let not_scheduled = stderr.not_scheduled_lines_seen() > 0;
         // A worker that has not run its first task cannot say so itself. The one before it did.
-        let left_unrun =
-            (not_scheduled || wait.not_scheduled_before_this_start) && self.parts.app.may_be_descheduled();
+        let left_unrun = (not_scheduled || wait.not_scheduled_before_this_start)
+            && self.parts.app.may_be_descheduled();
         if left_unrun {
             if !wait.waited_in_background {
                 tracing::info!(
@@ -575,7 +586,13 @@ impl Inner {
                 queued.sort_by_key(|call| call.timeout.is_some());
                 for call in queued {
                     stop(call.timer);
-                    self.post(&mut state, call.method, call.params, call.timeout, call.answer);
+                    self.post(
+                        &mut state,
+                        call.method,
+                        call.params,
+                        call.timeout,
+                        call.answer,
+                    );
                 }
                 state.untold.push_back(RetrievalEvent::Ready);
                 if replaces_another {
@@ -612,14 +629,19 @@ impl Inner {
                         .push_back(RetrievalEvent::GraphChanged { project_id });
                 }
                 (RetrievalEventName::GraphProgress, Some(progress)) => {
-                    let event = RetrievalEvent::GraphProgress { project_id, progress };
+                    let event = RetrievalEvent::GraphProgress {
+                        project_id,
+                        progress,
+                    };
                     state.untold.push_back(event);
                 }
                 (RetrievalEventName::GraphProgress, None) => {}
             },
             FromWorkerMessage::SlowSpan { label, ms } => {
                 drop(state);
-                self.parts.app.record_sync_span(&format!("worker:{label}"), ms);
+                self.parts
+                    .app
+                    .record_sync_span(&format!("worker:{label}"), ms);
             }
             FromWorkerMessage::WriteHold { held_ms } => {
                 drop(state);
@@ -655,7 +677,9 @@ impl Inner {
                 };
                 self.record_crash(code, Some(worker.stderr), detail);
             }
-            state.fail_queued(&unavailable("The retrieval worker exited before it was ready"));
+            state.fail_queued(&unavailable(
+                "The retrieval worker exited before it was ready",
+            ));
             state.fail_pending(&unavailable("The retrieval worker exited"));
             state.mark_down();
         }
@@ -780,7 +804,8 @@ impl Inner {
     fn on_timeout(self: &Arc<Self>, worker_id: u64, call_id: u64, timer: CallTimer, late_ms: f64) {
         let (method, app_nap_state) = {
             let mut state = lock(&self.state);
-            let Some(app_nap_state) = state.current(worker_id).map(|worker| worker.app_nap_state) else {
+            let Some(app_nap_state) = state.current(worker_id).map(|worker| worker.app_nap_state)
+            else {
                 return;
             };
             let Some(method) = state.pending.get(&call_id).map(|call| call.method) else {
@@ -840,10 +865,15 @@ impl Inner {
             tracing::warn!(
                 "[retrieval] {method} did not answer in time; the retrieval worker is checkpointing, left running"
             );
-            state.settle(call_id, Err(unavailable("The retrieval worker is checkpointing")));
+            state.settle(
+                call_id,
+                Err(unavailable("The retrieval worker is checkpointing")),
+            );
             return;
         }
-        tracing::warn!("[retrieval] {method} did not answer in time; restarting the retrieval worker");
+        tracing::warn!(
+            "[retrieval] {method} did not answer in time; restarting the retrieval worker"
+        );
         let others = state.pending.iter().filter(|(id, _)| **id != call_id);
         let detail = UtilityCrashDetail {
             method: Some(method.to_owned()),
@@ -860,7 +890,13 @@ impl Inner {
         )));
     }
 
-    fn arm_again(self: &Arc<Self>, state: &mut State, worker_id: u64, call_id: u64, timer: CallTimer) {
+    fn arm_again(
+        self: &Arc<Self>,
+        state: &mut State,
+        worker_id: u64,
+        call_id: u64,
+        timer: CallTimer,
+    ) {
         let armed = self.arm(worker_id, call_id, timer);
         if let Some(call) = state.pending.get_mut(&call_id) {
             call.timer = Some(armed);
@@ -961,7 +997,9 @@ impl RetrievalClient {
             };
             let (worker_id, exited) = (worker.id, worker.exited.clone());
             let timeout = CallTimeout::After(CLOSE_PROJECT_TIMEOUT);
-            let closed = self.0.ask(&mut state, CloseProject::METHOD, params, timeout);
+            let closed = self
+                .0
+                .ask(&mut state, CloseProject::METHOD, params, timeout);
             (worker_id, exited, closed)
         };
         let Err(error) = closed.await else {
@@ -983,7 +1021,11 @@ impl RetrievalClient {
         }
         self.0.tell();
         // One that does not end in time is left to the system.
-        let _ = tokio::time::timeout(CLOSE_PROJECT_TIMEOUT, exited.wait_for(|has_exited| *has_exited)).await;
+        let _ = tokio::time::timeout(
+            CLOSE_PROJECT_TIMEOUT,
+            exited.wait_for(|has_exited| *has_exited),
+        )
+        .await;
     }
 
     /// `requestRetrievalWorkerAppNapCheck`. None when the worker is not there.
@@ -991,7 +1033,10 @@ impl RetrievalClient {
     /// # Errors
     /// When the worker could not check.
     #[must_use]
-    pub fn check_app_nap(&self, timeout: Duration) -> Later<Result<Option<AppNapCheckResult>, CaughtError>> {
+    pub fn check_app_nap(
+        &self,
+        timeout: Duration,
+    ) -> Later<Result<Option<AppNapCheckResult>, CaughtError>> {
         let client = self.clone();
         Box::pin(async move {
             match call(&client, &CheckWorkerAppNap {}, CallTimeout::After(timeout)).await {
@@ -1042,7 +1087,10 @@ impl RetrievalCalls for RetrievalClient {
     fn notify_running(&self, method: &'static str, params: Value) {
         let mut state = lock(&self.0.state);
         if state.worker.is_some() {
-            drop(self.0.ask(&mut state, method, params, CallTimeout::Interactive));
+            drop(
+                self.0
+                    .ask(&mut state, method, params, CallTimeout::Interactive),
+            );
         }
     }
 
@@ -1057,7 +1105,11 @@ impl RetrievalClient {
         let mut state = lock(&self.0.state);
         if !self.0.ensure_started(&mut state) {
             let reason = self.0.unavailable_reason(&state);
-            let error = unavailable(reason.as_deref().unwrap_or("The retrieval worker is unavailable"));
+            let error = unavailable(
+                reason
+                    .as_deref()
+                    .unwrap_or("The retrieval worker is unavailable"),
+            );
             return Box::pin(std::future::ready(Err(error)));
         }
         self.0.ask(&mut state, method, params, timeout)

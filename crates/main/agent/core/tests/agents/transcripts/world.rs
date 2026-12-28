@@ -15,8 +15,8 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 use kangentic_agent_core::adapter::{
-    AgentAdapter, AgentFacts, Asked, Conversation, Feature, ParsedTranscript, ParsedTranscriptWindow,
-    QueuedUserMessage, SpawnCommandOptions, WindowRequest,
+    AgentAdapter, AgentFacts, Asked, Conversation, Feature, ParsedTranscript,
+    ParsedTranscriptWindow, QueuedUserMessage, SpawnCommandOptions, WindowRequest,
 };
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::disk::{Disk, OpenFile};
@@ -50,7 +50,9 @@ impl OpenFile for Opened {
     }
 
     fn read_at(&self, position: u64, length: usize) -> io::Result<Vec<u8>> {
-        let start = usize::try_from(position).unwrap_or(usize::MAX).min(self.0.len());
+        let start = usize::try_from(position)
+            .unwrap_or(usize::MAX)
+            .min(self.0.len());
         let end = start.saturating_add(length).min(self.0.len());
         Ok(self.0[start..end].to_vec())
     }
@@ -139,7 +141,9 @@ impl Files for Conversations {
     fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
         let name = key(prefix);
         let parent = &name[..=name.rfind('/').unwrap_or_default()];
-        let is_there = held(&self.files).keys().any(|file| file.starts_with(parent));
+        let is_there = held(&self.files)
+            .keys()
+            .any(|file| file.starts_with(parent));
         if is_there {
             Ok(format!("{prefix}000001"))
         } else {
@@ -354,24 +358,32 @@ impl AgentAdapter for ScriptedAgent {
         conversation: Conversation,
         mut window: WindowRequest,
     ) -> Option<Asked<ParsedTranscriptWindow>> {
-        self.answer(Feature::ParsesTranscriptWindow, move |world, transcripts| {
-            let (start, bytes) = (window.start_byte, window.max_bytes);
-            world.ask("window", &conversation, &[json!(start), json!(bytes)]);
-            let path = path_of(&conversation);
-            if let Some(left) = held(&world.shrink_to).take() {
-                world.files.cut(&path, left);
-            }
-            let parsed = transcripts.parse_window(&path, start, bytes, &mut window.attributed_message_ids);
-            ParsedTranscriptWindow {
-                entries: parsed.entries,
-                source_path: Some(path),
-                next_byte_offset: parsed.next_byte_offset,
-                total_bytes: parsed.total_bytes,
-                first_byte_offset: parsed.first_byte_offset,
-                end_byte: parsed.end_byte,
-                attributed_message_ids: window.attributed_message_ids,
-            }
-        })
+        self.answer(
+            Feature::ParsesTranscriptWindow,
+            move |world, transcripts| {
+                let (start, bytes) = (window.start_byte, window.max_bytes);
+                world.ask("window", &conversation, &[json!(start), json!(bytes)]);
+                let path = path_of(&conversation);
+                if let Some(left) = held(&world.shrink_to).take() {
+                    world.files.cut(&path, left);
+                }
+                let parsed = transcripts.parse_window(
+                    &path,
+                    start,
+                    bytes,
+                    &mut window.attributed_message_ids,
+                );
+                ParsedTranscriptWindow {
+                    entries: parsed.entries,
+                    source_path: Some(path),
+                    next_byte_offset: parsed.next_byte_offset,
+                    total_bytes: parsed.total_bytes,
+                    first_byte_offset: parsed.first_byte_offset,
+                    end_byte: parsed.end_byte,
+                    attributed_message_ids: window.attributed_message_ids,
+                }
+            },
+        )
     }
 
     fn read_queued_user_messages(
@@ -387,7 +399,8 @@ impl AgentAdapter for ScriptedAgent {
             }
             let path = path_of(&conversation);
             let zone = jiff::tz::TimeZone::UTC;
-            let queued = read_claude_queued_user_messages(&*world.files, Some(&path), start_byte, &zone)?;
+            let queued =
+                read_claude_queued_user_messages(&*world.files, Some(&path), start_byte, &zone)?;
             let messages = queued.into_iter().map(|queued| QueuedUserMessage {
                 text: queued.text,
                 ts: queued.ts,
@@ -416,18 +429,28 @@ impl AgentAdapter for ScriptedAgent {
                 json!(request.probe),
             ];
             world.ask("page", &conversation, if says_all { &asked } else { &[] });
-            request.max_bytes = request.max_bytes.min(world.page_bytes.load(Ordering::SeqCst));
+            request.max_bytes = request
+                .max_bytes
+                .min(world.page_bytes.load(Ordering::SeqCst));
             transcripts.read_page(&path_of(&conversation), &request)
         })
     }
 
-    fn detect(&self, _override_path: Option<&str>, _options: DetectOptions) -> Asked<Arc<AgentInfo>> {
+    fn detect(
+        &self,
+        _override_path: Option<&str>,
+        _options: DetectOptions,
+    ) -> Asked<Arc<AgentInfo>> {
         unreachable!("no CLI is looked for")
     }
 
     fn invalidate_detection_cache(&self) {}
 
-    fn discover_capabilities(&self, _cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        _cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         unreachable!("no CLI is asked")
     }
 

@@ -101,7 +101,9 @@ impl FitMeasurements {
     /// wrapped at that width.
     pub fn describe_proposed_dimensions(&self) -> Result<TerminalDimensions, FitBailReason> {
         let inputs = self.fit_inputs()?;
-        inputs.grid_of(inputs.cell).ok_or(FitBailReason::NonFiniteDims)
+        inputs
+            .grid_of(inputs.cell)
+            .ok_or(FitBailReason::NonFiniteDims)
     }
 
     /// The largest type size at which a fixed grid fits the box, or `None` when the box cannot be measured or
@@ -111,7 +113,12 @@ impl FitMeasurements {
     /// scaled. A cell grows evenly enough with the type that one measurement does. The caller measures again
     /// afterwards, and steps down when rounding left the grid a pixel over.
     #[must_use]
-    pub fn propose_font_size_for_grid(&self, cols: u32, rows: u32, current_font_size: f64) -> Option<f64> {
+    pub fn propose_font_size_for_grid(
+        &self,
+        cols: u32,
+        rows: u32,
+        current_font_size: f64,
+    ) -> Option<f64> {
         let inputs = self.fit_inputs().ok()?;
         if cols == 0 || rows == 0 || current_font_size.is_nan() || current_font_size <= 0.0 {
             return None;
@@ -119,7 +126,11 @@ impl FitMeasurements {
         let across = inputs.width / (f64::from(cols) * inputs.cell.width);
         let down = inputs.height / (f64::from(rows) * inputs.cell.height);
         // One that is no number makes the whole no number, which `f64::min` would hide.
-        let scale = if across.is_nan() { across } else { down.min(across) };
+        let scale = if across.is_nan() {
+            across
+        } else {
+            down.min(across)
+        };
         if down.is_nan() || !scale.is_finite() || scale <= 0.0 {
             return None;
         }
@@ -146,7 +157,10 @@ impl FitMeasurements {
             return Err(FitBailReason::NoElement);
         }
         let is_measured = |cell: &CellSize| cell.width != 0.0 && cell.height != 0.0;
-        let cell = self.cell.filter(is_measured).ok_or(FitBailReason::ZeroCell)?;
+        let cell = self
+            .cell
+            .filter(is_measured)
+            .ok_or(FitBailReason::ZeroCell)?;
         let parent_width = self.parent_width.trunc();
         let parent_height = self.parent_height.trunc();
         // A box in the middle of a change can be empty. The least grid would then reach the process and

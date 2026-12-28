@@ -99,7 +99,9 @@ pub fn ConfirmDialog(
         }
         let target = event.target();
         // With three buttons, Enter is for the one that has the keyboard.
-        if has_secondary_action && target.is_some_and(|target| target.has_type::<HtmlButtonElement>()) {
+        if has_secondary_action
+            && target.is_some_and(|target| target.has_type::<HtmlButtonElement>())
+        {
             return;
         }
         event.prevent_default();

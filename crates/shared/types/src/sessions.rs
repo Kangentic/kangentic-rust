@@ -43,7 +43,11 @@ string_enum! {
 
 /// What a shell pane belongs to (#1302): a task, or a Command Terminal's slot in a project.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum ShellPaneOwner {
     Task { task_id: String },
     CommandTerminal { slot: String },
@@ -503,7 +507,11 @@ pub struct SessionSummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum SessionDisplayState {
     None,
     Preparing {

@@ -83,12 +83,22 @@ fn sum_of(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<Vec<f64>>> {
     Ok(blob.and_then(|bytes| {
         let (values, rest) = bytes.as_chunks::<8>();
         let whole = !values.is_empty() && rest.is_empty();
-        whole.then(|| values.iter().map(|value| f64::from_le_bytes(*value)).collect())
+        whole.then(|| {
+            values
+                .iter()
+                .map(|value| f64::from_le_bytes(*value))
+                .collect()
+        })
     }))
 }
 
 fn sum_bytes(sum: Option<&Vec<f64>>) -> Option<Vec<u8>> {
-    sum.map(|values| values.iter().flat_map(|value| value.to_le_bytes()).collect())
+    sum.map(|values| {
+        values
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect()
+    })
 }
 
 impl RetrievalStore<'_> {
@@ -176,7 +186,11 @@ impl RetrievalStore<'_> {
     ///
     /// # Errors
     /// When the database cannot be written.
-    pub fn write_doc_sums(&self, corpus: IndexCorpus, writes: &[DocSumWrite]) -> Result<usize, IndexError> {
+    pub fn write_doc_sums(
+        &self,
+        corpus: IndexCorpus,
+        writes: &[DocSumWrite],
+    ) -> Result<usize, IndexError> {
         let mut written = 0;
         let mut rest = writes;
         while let Some(first) = rest.first() {
@@ -192,7 +206,11 @@ impl RetrievalStore<'_> {
         Ok(written)
     }
 
-    fn write_doc_sums_batch(&self, corpus: &str, writes: &[DocSumWrite]) -> Result<usize, IndexError> {
+    fn write_doc_sums_batch(
+        &self,
+        corpus: &str,
+        writes: &[DocSumWrite],
+    ) -> Result<usize, IndexError> {
         self.write(|| {
             let mut written = 0;
             for write in writes {

@@ -5,14 +5,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_automations::app::{ErrorFacts, Failure, InjectionOutcome, InjectionReport, PasteErrors};
+use kangentic_automations::app::{
+    ErrorFacts, Failure, InjectionOutcome, InjectionReport, PasteErrors,
+};
 use kangentic_automations::held_messages::{
     HeldMessages, HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target,
 };
 use kangentic_automations::turn_app::{AgentSessions, PasteOptions, TerminalPaste};
 use kangentic_automations::turn_end::{AgentMessages, BackgroundPaste, PasteSource};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
-use kangentic_shared_types::{ChangesCommentResultOutcome, PrChecksSendResult, PrChecksSendResultOutcome};
+use kangentic_shared_types::{
+    ChangesCommentResultOutcome, PrChecksSendResult, PrChecksSendResultOutcome,
+};
 use kangentic_workflows::agent_app::Background;
 
 use crate::git_actions::action_target::{GitActionError, refused};
@@ -149,7 +153,10 @@ impl AgentDelivery {
         let count = checks.count;
         let session_id = match task_send_target(&*self.sessions, task_id) {
             TaskSendTarget::Paste { session_id } => session_id,
-            TaskSendTarget::Hold { session_id, outcome } => {
+            TaskSendTarget::Hold {
+                session_id,
+                outcome,
+            } => {
                 let message = HoldTaskMessage {
                     project_id: checks.project_id,
                     task_id: task_id.to_owned(),

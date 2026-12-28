@@ -47,10 +47,14 @@ fn the_hooks_end_a_projects_command_terminals() {
         session_id: session.to_owned(),
         branch: None,
     };
-    let entries = [entry("alpha", "slot-1", "c1"), entry("beta", "slot-1", "c2")];
+    let entries = [
+        entry("alpha", "slot-1", "c1"),
+        entry("beta", "slot-1", "c2"),
+    ];
     stage.sessions.set(|state| {
         let keyed = |entry: TransientSessionEntry| {
-            let key = kangentic_ui_stores_board::sessions::transient_key(&entry.project_id, &entry.slot);
+            let key =
+                kangentic_ui_stores_board::sessions::transient_key(&entry.project_id, &entry.slot);
             (key, Shared::new(entry))
         };
         state.transient_sessions = Shared::new(entries.into_iter().map(keyed).collect());
@@ -81,7 +85,10 @@ fn a_chosen_tab_claims_the_focus_for_its_terminal() {
     for session_id in [Some("s1"), Some(ACTIVITY_TAB), None] {
         stage.sessions.select_active_session(session_id);
     }
-    assert_eq!(window.focus_claims.take(), [Some("s1".to_owned()), None, None]);
+    assert_eq!(
+        window.focus_claims.take(),
+        [Some("s1".to_owned()), None, None]
+    );
 }
 
 pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
@@ -89,13 +96,15 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
     Some(match name.strip_prefix("sessions.")? {
         "syncSessions" => later(sessions.sync_sessions()),
         "cancelSync" => nothing(sessions.cancel_sync()),
-        "reasonStart" => now(stage.reasons.peek_reason_start(given.text(0), Some(&given.at(1)))),
+        "reasonStart" => now(stage
+            .reasons
+            .peek_reason_start(given.text(0), Some(&given.at(1)))),
         "getRunningCount" => now(sessions.running_count()),
         "getQueuedCount" => now(sessions.queued_count()),
         "syncQueueSnapshot" => or_error(sessions.sync_queue_snapshot()),
-        "setQueueSnapshot" => {
-            nothing(sessions.set(|state| state.queue_snapshot = Shared::new(given.at::<QueueSnapshot>(0))))
-        }
+        "setQueueSnapshot" => nothing(
+            sessions.set(|state| state.queue_snapshot = Shared::new(given.at::<QueueSnapshot>(0))),
+        ),
         _ => {
             return act_on_task(sessions, name, given)
                 .or_else(|| act_on_push(sessions, name, given))
@@ -109,12 +118,20 @@ fn act_on_task(sessions: &SessionReplica, name: &str, given: &Arguments) -> Opti
     Some(match name {
         "sessions.spawnSession" => or_error(sessions.spawn_session(given.at(0))),
         "sessions.killSession" => or_error(sessions.kill_session(given.text(0))),
-        "sessions.resetSession" => or_error(sessions.reset_session(given.text(0), given.maybe_text(1))),
-        "sessions.suspendSession" => or_error(sessions.suspend_session(given.text(0), given.maybe_text(1))),
-        "sessions.resumeSession" => {
-            or_error(sessions.resume_session(given.text(0), given.maybe_text(1), given.maybe_text(2)))
+        "sessions.resetSession" => {
+            or_error(sessions.reset_session(given.text(0), given.maybe_text(1)))
         }
-        "sessions.resumeOnOpen" => nothing(sessions.resume_on_open(given.text(0), given.maybe_text(1))),
+        "sessions.suspendSession" => {
+            or_error(sessions.suspend_session(given.text(0), given.maybe_text(1)))
+        }
+        "sessions.resumeSession" => or_error(sessions.resume_session(
+            given.text(0),
+            given.maybe_text(1),
+            given.maybe_text(2),
+        )),
+        "sessions.resumeOnOpen" => {
+            nothing(sessions.resume_on_open(given.text(0), given.maybe_text(1)))
+        }
         "sessions.reconcileSession" => {
             or_error(sessions.reconcile_session(given.text(0), given.maybe_text(1)))
         }
@@ -147,17 +164,26 @@ fn act_on_push(sessions: &SessionReplica, name: &str, given: &Arguments) -> Opti
         "sessions.updateActivity" => {
             nothing(sessions.update_activity(given.text(0), given.at(1), given.at(2)))
         }
-        "sessions.updateMessageTrail" => nothing(sessions.update_message_trail(given.text(0), given.at(1))),
+        "sessions.updateMessageTrail" => {
+            nothing(sessions.update_message_trail(given.text(0), given.at(1)))
+        }
         "sessions.addEvent" => nothing(sessions.add_event(given.text(0), given.at(1))),
         "sessions.batchAddEvents" => {
-            let pair = |entry: Value| (read(entry["sessionId"].clone()), read(entry["event"].clone()));
+            let pair = |entry: Value| {
+                (
+                    read(entry["sessionId"].clone()),
+                    read(entry["event"].clone()),
+                )
+            };
             nothing(sessions.batch_add_events(given.at::<Vec<Value>>(0).into_iter().map(pair)))
         }
         "sessions.clearEvents" => nothing(sessions.clear_events(given.text(0))),
         "sessions.setPendingCommandLabel" => {
             nothing(sessions.set_pending_command_label(given.text(0), given.text(1)))
         }
-        "sessions.clearPendingCommandLabel" => nothing(sessions.clear_pending_command_label(given.text(0))),
+        "sessions.clearPendingCommandLabel" => {
+            nothing(sessions.clear_pending_command_label(given.text(0)))
+        }
         "sessions.setSpawnProgress" => {
             nothing(sessions.set_spawn_progress(given.text(0), given.maybe_text(1)))
         }
@@ -168,8 +194,12 @@ fn act_on_push(sessions: &SessionReplica, name: &str, given: &Arguments) -> Opti
 /// What a window or the bottom panel shows.
 fn act_on_screen(sessions: &SessionReplica, name: &str, given: &Arguments) -> Option<Gave> {
     Some(match name {
-        "sessions.setActiveSession" => nothing(sessions.set(|state| state.active_session_id = given.at(0))),
-        "sessions.selectActiveSession" => nothing(sessions.select_active_session(given.maybe_text(0))),
+        "sessions.setActiveSession" => {
+            nothing(sessions.set(|state| state.active_session_id = given.at(0)))
+        }
+        "sessions.selectActiveSession" => {
+            nothing(sessions.select_active_session(given.maybe_text(0)))
+        }
         "sessions.setDetailTaskId" => {
             let options: Value = given.at(1);
             let options = DetailOptions {
@@ -179,7 +209,9 @@ fn act_on_screen(sessions: &SessionReplica, name: &str, given: &Arguments) -> Op
             nothing(sessions.set_detail_task_id(given.maybe_text(0), options))
         }
         "sessions.requestTaskEdit" => nothing(sessions.request_task_edit(given.text(0))),
-        "sessions.takeArtifactsViewRequest" => nothing(sessions.take_artifacts_view_request(given.text(0))),
+        "sessions.takeArtifactsViewRequest" => {
+            nothing(sessions.take_artifacts_view_request(given.text(0)))
+        }
         "sessions.claimDialogSession" => nothing(sessions.claim_dialog_session(given.text(0))),
         "sessions.releaseDialogSession" => nothing(sessions.release_dialog_session(given.text(0))),
         "sessions.setConversationSessionId" => {
@@ -192,7 +224,8 @@ fn act_on_screen(sessions: &SessionReplica, name: &str, given: &Arguments) -> Op
 }
 
 pub fn session_rows(now: &SessionState, before: &SessionState, field: &str) -> Option<Value> {
-    (field == "sessions").then(|| rows_since(&now.sessions, &before.sessions, |session| &session.id))
+    (field == "sessions")
+        .then(|| rows_since(&now.sessions, &before.sessions, |session| &session.id))
 }
 
 impl SessionReplicaWindow for FakeWindow {
@@ -212,7 +245,10 @@ impl SessionReplicaWindow for FakeWindow {
         self.call("sessions.getActivityReasons", Vec::new())
     }
 
-    fn session_events(&self, project_id: Option<&str>) -> Answer<IndexMap<String, Vec<SessionEvent>>> {
+    fn session_events(
+        &self,
+        project_id: Option<&str>,
+    ) -> Answer<IndexMap<String, Vec<SessionEvent>>> {
         self.call("sessions.getEventsCache", vec![json!(project_id)])
     }
 
@@ -259,11 +295,17 @@ impl SessionReplicaWindow for FakeWindow {
     }
 
     fn resume_session_on_open(&self, task_id: &str, project_id: Option<&str>) -> Answer<()> {
-        self.call_with_null("sessions.resumeOnOpen", vec![json!(task_id), json!(project_id)])
+        self.call_with_null(
+            "sessions.resumeOnOpen",
+            vec![json!(task_id), json!(project_id)],
+        )
     }
 
     fn live_session(&self, task_id: &str, project_id: Option<&str>) -> Answer<Option<Session>> {
-        self.call_with_null("sessions.reconcile", vec![json!(task_id), json!(project_id)])
+        self.call_with_null(
+            "sessions.reconcile",
+            vec![json!(task_id), json!(project_id)],
+        )
     }
 
     /// The original's reporter sends one failure of a kind, whichever call it was, and none that the main
@@ -280,7 +322,9 @@ impl SessionReplicaWindow for FakeWindow {
     }
 
     fn claim_terminal_focus(&self, session_id: Option<&str>) {
-        self.focus_claims.borrow_mut().push(session_id.map(str::to_owned));
+        self.focus_claims
+            .borrow_mut()
+            .push(session_id.map(str::to_owned));
     }
 }
 
@@ -296,7 +340,10 @@ impl SessionWindow for FakeWindow {
         self.call("sessions.killTransient", vec![json!(session_id)])
     }
 
-    fn spawn_transient(&self, _: SpawnTransientSessionInput) -> Answer<SpawnTransientSessionResult> {
+    fn spawn_transient(
+        &self,
+        _: SpawnTransientSessionInput,
+    ) -> Answer<SpawnTransientSessionResult> {
         not_asked()
     }
 
@@ -304,7 +351,10 @@ impl SessionWindow for FakeWindow {
         not_asked()
     }
 
-    fn inject_settings(&self, _: SessionInjectSettingsInput) -> Answer<SessionInjectSettingsResult> {
+    fn inject_settings(
+        &self,
+        _: SessionInjectSettingsInput,
+    ) -> Answer<SessionInjectSettingsResult> {
         not_asked()
     }
 
@@ -316,7 +366,12 @@ impl SessionWindow for FakeWindow {
         not_asked()
     }
 
-    fn save_detail_view_state(&self, _: &str, _: &TaskDetailViewState, _: Option<&str>) -> Answer<()> {
+    fn save_detail_view_state(
+        &self,
+        _: &str,
+        _: &TaskDetailViewState,
+        _: Option<&str>,
+    ) -> Answer<()> {
         not_asked()
     }
 

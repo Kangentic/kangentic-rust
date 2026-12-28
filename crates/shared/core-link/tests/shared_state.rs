@@ -138,7 +138,8 @@ async fn a_window_that_falls_behind_gets_the_whole_state_again() {
                 wholes += 1;
             }
             Update::Change {
-                change: (number, _), ..
+                change: (number, _),
+                ..
             } => {
                 assert_eq!(number, held + 1);
                 held = number;
@@ -362,7 +363,10 @@ async fn each_way_a_request_can_fail_has_its_own_error() {
         "{panicked:?}"
     );
     let unheard = soon(window.request(&Unheard)).await.unwrap_err();
-    assert!(matches!(unheard, LinkError::UnknownName { .. }), "{unheard:?}");
+    assert!(
+        matches!(unheard, LinkError::UnknownName { .. }),
+        "{unheard:?}"
+    );
     let mut unknown_topic = window.follow::<Text>().await.unwrap();
     assert!(matches!(
         soon(unknown_topic.next()).await,
@@ -393,7 +397,10 @@ async fn requests_start_in_the_order_they_were_sent() {
     let window = Window::connect(&guard, Role::Core).await.unwrap();
     // Sent without waiting for an answer. Polling each once sends it.
     let requests: Vec<_> = (0..50).map(Add).collect();
-    let mut waiting: Vec<_> = requests.iter().map(|add| Box::pin(window.request(add))).collect();
+    let mut waiting: Vec<_> = requests
+        .iter()
+        .map(|add| Box::pin(window.request(add)))
+        .collect();
     std::future::poll_fn(|context| {
         for request in &mut waiting {
             assert!(request.as_mut().poll(context).is_pending());

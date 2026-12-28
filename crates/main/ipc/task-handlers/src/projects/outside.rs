@@ -25,8 +25,8 @@ use kangentic_i18n::Text;
 use kangentic_ipc_helpers::spare_worktrees::SpareSweeps;
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
-    BoardProfile, BoardProfileEntry, ConversationExpiredNotice, LaunchStartPath, Project, ProjectFolderLeft,
-    ProjectGroup, Task,
+    BoardProfile, BoardProfileEntry, ConversationExpiredNotice, LaunchStartPath, Project,
+    ProjectFolderLeft, ProjectGroup, Task,
 };
 use kangentic_transition_engine_session_startup::{
     FirstAgent, LostSessionScope, MessagesOwed, OwedPromptReplay,
@@ -57,9 +57,17 @@ pub trait ProjectRows: Projects {
 
     fn set_default_agent(&self, project_id: &str, agent: &str) -> Result<Project, WorkflowError>;
 
-    fn set_default_model(&self, project_id: &str, model: Option<&str>) -> Result<Project, WorkflowError>;
+    fn set_default_model(
+        &self,
+        project_id: &str,
+        model: Option<&str>,
+    ) -> Result<Project, WorkflowError>;
 
-    fn set_default_effort(&self, project_id: &str, effort: Option<&str>) -> Result<Project, WorkflowError>;
+    fn set_default_effort(
+        &self,
+        project_id: &str,
+        effort: Option<&str>,
+    ) -> Result<Project, WorkflowError>;
 
     fn reorder(&self, project_ids: &[String]) -> Result<(), WorkflowError>;
 
@@ -174,8 +182,10 @@ pub trait ProjectGit {
     fn ensure<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, EnsureGitRepoResult>;
 
     /// `probeGitOnHost(remoteGitRunnerFor(folder))`. `None` for a folder of this computer.
-    fn probe_on_host<'a>(&'a self, folder: &str)
-    -> Option<LocalBoxFuture<'a, Result<HostGitProbe, Failure>>>;
+    fn probe_on_host<'a>(
+        &'a self,
+        folder: &str,
+    ) -> Option<LocalBoxFuture<'a, Result<HostGitProbe, Failure>>>;
 
     /// `readFileTracking`
     fn tracking<'a>(&'a self, folder: &'a str, file: &'a str) -> LocalBoxFuture<'a, FileTracking>;
@@ -188,7 +198,10 @@ pub trait ProjectGit {
     ) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// `discardProjectSpares(.., null)`
-    fn discard_spares<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>>;
+    fn discard_spares<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>>;
 
     /// `removeWithRetry(folder, { budgetMs })`
     fn remove_folder<'a>(
@@ -234,7 +247,11 @@ impl ProjectGit for AppProjectGit {
 
     fn branch<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, Option<String>> {
         Box::pin(async move {
-            let head = self.worktrees.git().read_worktree_head_unqueued(folder).await;
+            let head = self
+                .worktrees
+                .git()
+                .read_worktree_head_unqueued(folder)
+                .await;
             head.branch
         })
     }
@@ -248,12 +265,20 @@ impl ProjectGit for AppProjectGit {
         folder: &str,
     ) -> Option<LocalBoxFuture<'a, Result<HostGitProbe, Failure>>> {
         let runner = self.worktrees.git().remote_git_runner_for(folder)?;
-        Some(Box::pin(async move { Ok(probe_git_on_host(&*runner).await?) }))
+        Some(Box::pin(
+            async move { Ok(probe_git_on_host(&*runner).await?) },
+        ))
     }
 
     fn tracking<'a>(&'a self, folder: &'a str, file: &'a str) -> LocalBoxFuture<'a, FileTracking> {
         let (off_main, files) = (&self.off_main, &self.files);
-        Box::pin(read_file_tracking(off_main, files, self.platform, folder, file))
+        Box::pin(read_file_tracking(
+            off_main,
+            files,
+            self.platform,
+            folder,
+            file,
+        ))
     }
 
     fn remove_worktree(
@@ -284,7 +309,10 @@ impl ProjectGit for AppProjectGit {
         })
     }
 
-    fn discard_spares<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+    fn discard_spares<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
         Box::pin(async move { Ok(self.spares.discard(project_path, None).await?) })
     }
 
@@ -353,7 +381,8 @@ pub struct AppProjectBoard {
 impl ProjectBoard for AppProjectBoard {
     fn attach(&self, project_id: &str, project_path: &str) {
         let window = Arc::clone(&self.window);
-        self.board.attach(project_id, Path::new(project_path), window);
+        self.board
+            .attach(project_id, Path::new(project_path), window);
     }
 
     fn ready_for_reconcile(&self) -> Option<LocalBoxFuture<'static, ()>> {
@@ -400,7 +429,8 @@ impl ProjectBoard for AppProjectBoard {
     }
 
     fn default_base_branch(&self, project_path: &str) -> Option<String> {
-        self.board.default_base_branch_for_path(Path::new(project_path))
+        self.board
+            .default_base_branch_for_path(Path::new(project_path))
     }
 }
 
@@ -520,7 +550,10 @@ impl OpenedProjects {
 
     /// Whether the project's board is counted now for the first time.
     pub(crate) fn add_snapshotted(&self, project_id: &str) -> bool {
-        self.0.borrow_mut().snapshotted.insert(project_id.to_owned())
+        self.0
+            .borrow_mut()
+            .snapshotted
+            .insert(project_id.to_owned())
     }
 
     /// Takes the project out of both, as [`ProjectWork::forget_that_it_was_opened`] does.
@@ -603,14 +636,19 @@ pub struct ProjectAutoSpawn {
 /// What brings a project's agents and leftovers in order after the app started.
 pub trait RecoveryPasses {
     /// `verifyProjectOwnership`. It begins with this call.
-    fn verify_ownership(&self, project: &Project) -> LocalBoxFuture<'static, Result<Standing, Failure>>;
+    fn verify_ownership(
+        &self,
+        project: &Project,
+    ) -> LocalBoxFuture<'static, Result<Standing, Failure>>;
 
     /// `sweepAutomationRuns`: how many runs were cut short.
     fn sweep_automation_runs(&self, project: &Project) -> usize;
 
     /// `refreshIssueLinkTitles`: the tasks whose links got a title.
-    fn refresh_issue_titles(&self, project_id: &str)
-    -> LocalBoxFuture<'static, Result<Vec<String>, Failure>>;
+    fn refresh_issue_titles(
+        &self,
+        project_id: &str,
+    ) -> LocalBoxFuture<'static, Result<Vec<String>, Failure>>;
 
     /// `resumeSuspendedSessions`
     fn resume_suspended(
@@ -642,7 +680,10 @@ pub trait RecoveryPasses {
         &self,
         sessions_folder: &str,
         session_ids: &[String],
-    ) -> LocalBoxFuture<'static, Result<kangentic_activity_tracking::ToolBreakdownReplayResult, Failure>>;
+    ) -> LocalBoxFuture<
+        'static,
+        Result<kangentic_activity_tracking::ToolBreakdownReplayResult, Failure>,
+    >;
 }
 
 /// A Command Terminal that runs on a host.
@@ -682,7 +723,10 @@ pub trait ProjectHosts {
     fn is_connected(&self, host_id: &str) -> bool;
 
     /// `hostService.snapshot`: the sessions the host has.
-    fn snapshot(&self, host_id: &str) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, Failure>>;
+    fn snapshot(
+        &self,
+        host_id: &str,
+    ) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, Failure>>;
 
     /// `considerProgramUpdate`
     fn consider_program_update(&self, host_id: &str);
@@ -719,13 +763,17 @@ pub trait ProjectHosts {
 
 impl fmt::Debug for AppProjectGit {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppProjectGit").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppProjectGit")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for AppProjectBoard {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppProjectBoard").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppProjectBoard")
+            .finish_non_exhaustive()
     }
 }
 
@@ -733,9 +781,10 @@ impl fmt::Debug for Standing {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Owned(_) => formatter.write_str("Owned"),
-            Self::Foreign { owner_database } => {
-                formatter.debug_tuple("Foreign").field(owner_database).finish()
-            }
+            Self::Foreign { owner_database } => formatter
+                .debug_tuple("Foreign")
+                .field(owner_database)
+                .finish(),
             Self::Unclaimed => formatter.write_str("Unclaimed"),
         }
     }

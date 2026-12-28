@@ -18,9 +18,9 @@ use kangentic_pty_lifecycle::spawn::typed_launch::TypedLaunchRoute;
 use kangentic_shared_domain::sessions::{self, SessionOwner};
 use kangentic_shared_types::{
     AgentAccountKind, ExitSequenceStep, LaunchStartPath, Number, OpeningPromptDelivery, OrUnknown,
-    PermissionMode, ProgramStatusFacts, ResumeEvidenceSummary, Secret, Session, SessionIdCreationOutcome,
-    SessionStatus, ShellPaneOwner, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartBlockedReason,
-    StoredCliTarget, SuspendedBy,
+    PermissionMode, ProgramStatusFacts, ResumeEvidenceSummary, Secret, Session,
+    SessionIdCreationOutcome, SessionStatus, ShellPaneOwner, SpawnFolderTrust, SpawnHookTrust,
+    SpawnPluginMajor, StartBlockedReason, StoredCliTarget, SuspendedBy,
 };
 
 use crate::agent::SessionAgent;
@@ -86,7 +86,10 @@ pub struct ManagedSession {
     /// The same agent, with what the session manager asks of it.
     #[cfg_attr(
         test,
-        serde(rename = "agentParser", deserialize_with = "crate::testing::agent::recorded")
+        serde(
+            rename = "agentParser",
+            deserialize_with = "crate::testing::agent::recorded"
+        )
     )]
     pub agent: Option<Rc<dyn SessionAgent>>,
 
@@ -110,7 +113,10 @@ pub struct ManagedSession {
     /// Holds the task's prompt, so no report sends it.
     pub typed_line: Option<String>,
     pub launcher_used: bool,
-    #[cfg_attr(test, serde(deserialize_with = "crate::testing::agent::recorded_route"))]
+    #[cfg_attr(
+        test,
+        serde(deserialize_with = "crate::testing::agent::recorded_route")
+    )]
     pub typed_route: Option<TypedLaunchRoute>,
     pub launcher_path: Option<String>,
     pub start_path: Option<LaunchStartPath>,
@@ -421,7 +427,9 @@ impl From<NewSession> for ManagedSession {
         };
         let running = match session.state {
             NewSessionState::Running(running) => *running,
-            NewSessionState::Failed { start_blocked_reason } => {
+            NewSessionState::Failed {
+                start_blocked_reason,
+            } => {
                 return Self {
                     status: Cell::new(SessionStatus::Exited),
                     exit_code: Cell::new(Some(-1)),

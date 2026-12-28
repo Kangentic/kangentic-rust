@@ -14,7 +14,8 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::{
-    self, ElementRef, Listener, SizeWatch, WebEvent, is_key, stop, use_document_capture, use_element_ref,
+    self, ElementRef, Listener, SizeWatch, WebEvent, is_key, stop, use_document_capture,
+    use_element_ref,
 };
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
@@ -23,8 +24,8 @@ use kangentic_ui_kit::icon::{MAXIMIZE, MINIMIZE, SQUARE_ARROW_UP_RIGHT_EXIT, SQU
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_utils_board::command_terminal_panel::{
-    PanelAreaSize, PanelPlaceInput, PanelPlaceSource, ResolvedPanelPlace, command_terminal_panel_shape,
-    read_panel_places, resolve_panel_place,
+    PanelAreaSize, PanelPlaceInput, PanelPlaceSource, ResolvedPanelPlace,
+    command_terminal_panel_shape, read_panel_places, resolve_panel_place,
 };
 use kangentic_ui_utils_text::tooltip::tip_label;
 use kangentic_ui_window_manager::dnd::gesture_page::Pointer;
@@ -54,7 +55,10 @@ const NO_FLOOR: ContainerSize = ContainerSize {
 
 /// The panel around one terminal of the released size, in the middle.
 #[must_use]
-fn default_panel_geometry(area: ContainerSize, chrome: ContainerSize) -> CommandTerminalPanelGeometry {
+fn default_panel_geometry(
+    area: ContainerSize,
+    chrome: ContainerSize,
+) -> CommandTerminalPanelGeometry {
     let place = |x: f64, y: f64, w: f64, h: f64| CommandTerminalPanelGeometry {
         x: x.into(),
         y: y.into(),
@@ -65,7 +69,8 @@ fn default_panel_geometry(area: ContainerSize, chrome: ContainerSize) -> Command
     if area.width <= 0.0 || area.height <= 0.0 {
         return place(0.0, 0.0, 1.0, 1.0);
     }
-    let share = |released: f64, whole: f64, around: f64| ((released * whole + around) / whole).min(1.0);
+    let share =
+        |released: f64, whole: f64, around: f64| ((released * whole + around) / whole).min(1.0);
     let width = share(RELEASED_TERMINAL_SHARE.width, area.width, chrome.width);
     let height = share(RELEASED_TERMINAL_SHARE.height, area.height, chrome.height);
     place((1.0 - width) / 2.0, (1.0 - height) / 2.0, width, height)
@@ -166,11 +171,14 @@ fn to_pixels(
         };
         return to_whole_pixels(whole, size);
     }
-    let width = size.width.min(min_size.width.max(geometry.w.get() * size.width));
+    let width = size
+        .width
+        .min(min_size.width.max(geometry.w.get() * size.width));
     let height = size
         .height
         .min(min_size.height.max(geometry.h.get() * size.height));
-    let start = |start: f64, whole: f64, taken: f64| (start * whole).max(0.0).min((whole - taken).max(0.0));
+    let start =
+        |start: f64, whole: f64, taken: f64| (start * whole).max(0.0).min((whole - taken).max(0.0));
     let rect = PixelRect {
         left: start(geometry.x.get(), size.width, width),
         top: start(geometry.y.get(), size.height, height),
@@ -273,8 +281,8 @@ impl Drawn {
         if !self.has_area() || !self.has_room_for(floor) {
             return None;
         }
-        let is_large_enough =
-            own.w.get() * self.area.width >= floor.width && own.h.get() * self.area.height >= floor.height;
+        let is_large_enough = own.w.get() * self.area.width >= floor.width
+            && own.h.get() * self.area.height >= floor.height;
         (!is_large_enough).then(|| to_geometry(self.rect, self.area))
     }
 }
@@ -344,8 +352,12 @@ impl PanelGesture {
     fn offset(&self, (delta_x, delta_y): (f64, f64)) -> (f64, f64) {
         let Drawn { rect, area, .. } = self.from;
         (
-            delta_x.max(-rect.left).min(area.width - rect.left - rect.width),
-            delta_y.max(-rect.top).min(area.height - rect.top - rect.height),
+            delta_x
+                .max(-rect.left)
+                .min(area.width - rect.left - rect.width),
+            delta_y
+                .max(-rect.top)
+                .min(area.height - rect.top - rect.height),
         )
     }
 
@@ -376,7 +388,10 @@ impl PanelBox {
 
     fn write(&self, properties: &[(&str, String)]) {
         let panel = self.panel.get();
-        let Some(panel) = panel.as_ref().and_then(|panel| panel.dyn_ref::<HtmlElement>()) else {
+        let Some(panel) = panel
+            .as_ref()
+            .and_then(|panel| panel.dyn_ref::<HtmlElement>())
+        else {
             return;
         };
         for (name, value) in properties {
@@ -396,13 +411,18 @@ impl PanelBox {
 
     fn save(&self, shape: CommandTerminalPanelShape, geometry: CommandTerminalPanelGeometry) {
         let entries = std::iter::once((OrUnknown::Known(shape), geometry)).collect();
-        self.page.configs.save_command_terminal_panel_places(entries);
+        self.page
+            .configs
+            .save_command_terminal_panel_places(entries);
     }
 
     /// Changes the size of the panel, and has the terminals keep their picture over it.
     fn change_layout(&self, change: impl FnOnce()) {
         let area = self.area.get().map(PageElement);
-        self.page.windows.layouts.run_layout_change(area.as_ref(), change);
+        self.page
+            .windows
+            .layouts
+            .run_layout_change(area.as_ref(), change);
     }
 
     fn toggle_maximized(&self) {
@@ -750,7 +770,10 @@ pub fn CommandTerminalPanel(
             }
             let entries = places_to_keep(&places, &resolved, shape, before);
             if !entries.is_empty() {
-                panel.page.configs.save_command_terminal_panel_places(entries);
+                panel
+                    .page
+                    .configs
+                    .save_command_terminal_panel_places(entries);
             }
         }
     });
@@ -994,7 +1017,8 @@ mod tests {
     fn a_floor_that_is_no_larger_or_has_no_room_saves_nothing() {
         let own = place(0.25, 0.25, 0.5, 0.5);
         let same = drawn(&own, size(700.0, 300.0)).grown_place(size(700.0, 300.0), Some(&own));
-        let too_large = drawn(&own, size(1100.0, 300.0)).grown_place(size(400.0, 300.0), Some(&own));
+        let too_large =
+            drawn(&own, size(1100.0, 300.0)).grown_place(size(400.0, 300.0), Some(&own));
         let fits = drawn(&own, size(450.0, 300.0)).grown_place(size(400.0, 300.0), Some(&own));
         let not_saved = drawn(&own, size(700.0, 300.0)).grown_place(size(400.0, 300.0), None);
         assert_eq!([same, too_large, fits, not_saved], [None; 4]);
@@ -1009,10 +1033,18 @@ mod tests {
             source,
         };
         let keep = |source, shown| {
-            let kept = places_to_keep(&CommandTerminalPanelPlaces::new(), &resolved(source), Two, shown);
+            let kept = places_to_keep(
+                &CommandTerminalPanelPlaces::new(),
+                &resolved(source),
+                Two,
+                shown,
+            );
             kept.into_iter().collect::<Vec<_>>()
         };
-        let both = vec![(OrUnknown::Known(Two), second), (OrUnknown::Known(One), first)];
+        let both = vec![
+            (OrUnknown::Known(Two), second),
+            (OrUnknown::Known(One), first),
+        ];
         assert_eq!(keep(PanelPlaceSource::Default, Some((One, first))), both);
         assert_eq!(keep(PanelPlaceSource::Default, None), Vec::new());
         assert_eq!(keep(PanelPlaceSource::Legacy, None), both[..1]);

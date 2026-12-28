@@ -151,7 +151,11 @@ pub fn DeleteWorkflowDialog(
             }
         }
     } else {
-        let taken = if deletes_never_started { never_started } else { 0 };
+        let taken = if deletes_never_started {
+            never_started
+        } else {
+            0
+        };
         let unfinished = task_count - count(summary.done_count) - taken;
         rsx! {
             p {

@@ -2,8 +2,8 @@
 
 use kangentic_database::DatabaseKind::Project;
 use kangentic_db_repositories::{
-    SUPERSEDED_MOVE_REASON_PREFIX, UNTITLED_WORKFLOW, WORKFLOW_COLOR_SLOTS, WorkflowAgentConversation,
-    WorkflowRepository, parse_draft,
+    SUPERSEDED_MOVE_REASON_PREFIX, UNTITLED_WORKFLOW, WORKFLOW_COLOR_SLOTS,
+    WorkflowAgentConversation, WorkflowRepository, parse_draft,
 };
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{Number, WorkflowReopenedTask};
@@ -41,7 +41,9 @@ fn workflows() {
             "rename" => answer(workflows.rename(&id(), &values.text(1))),
             "markStarted" => answer(workflows.mark_started(&id())),
             "setState" => answer(workflows.set_state(&id(), values.get(1), reopened(2).as_deref())),
-            "setReopenedTasks" => answer(workflows.set_reopened_tasks(&id(), reopened(1).as_deref())),
+            "setReopenedTasks" => {
+                answer(workflows.set_reopened_tasks(&id(), reopened(1).as_deref()))
+            }
             "bumpRevision" => answer(workflows.bump_revision(&id())),
             "setAgentConversation" => {
                 let conversation: Option<WorkflowAgentConversation> = values.get(1);
@@ -52,7 +54,9 @@ fn workflows() {
             "clearLegacyPlanApproval" => answer(workflows.clear_legacy_plan_approval(&id())),
             "setAgentGrid" => answer(workflows.set_agent_grid(&id(), values.get(1))),
             "getAgentGrid" => answer(workflows.get_agent_grid(&id())),
-            "addAgentReadProject" => answer(workflows.add_agent_read_project(&id(), &values.text(1))),
+            "addAgentReadProject" => {
+                answer(workflows.add_agent_read_project(&id(), &values.text(1)))
+            }
             "delete" => answer(workflows.delete(&id())),
             other => panic!("{other}"),
         }

@@ -35,4 +35,6 @@ pub use commit_selection_bar::CommitSelectionBar;
 pub use dictation::{
     BrowserMouseNavigation, DictationHost, DictationSurface, LiveDictationChip, WindowDictation,
 };
-pub use file_tree_panel::{FileTreePanel, FileTreeStaging, PickedFiles, SelectedHistoryCommit, SelectedPath};
+pub use file_tree_panel::{
+    FileTreePanel, FileTreeStaging, PickedFiles, SelectedHistoryCommit, SelectedPath,
+};

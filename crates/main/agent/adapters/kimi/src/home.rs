@@ -78,25 +78,32 @@ impl KimiHome {
 
     #[must_use]
     pub fn config_path(&self, place: Option<&CliPlace>) -> String {
-        self.platform().join(&[&self.directory(place), "config.toml"])
+        self.platform()
+            .join(&[&self.directory(place), "config.toml"])
     }
 
     #[must_use]
     pub fn credentials_directory(&self, place: Option<&CliPlace>) -> String {
-        self.platform().join(&[&self.directory(place), "credentials"])
+        self.platform()
+            .join(&[&self.directory(place), "credentials"])
     }
 
     /// `readKimiCodeConfig(place)`
     #[must_use]
     pub fn config(&self, place: Option<&CliPlace>) -> Arc<KimiCodeConfig> {
-        self.configs.read(&*self.machine.disk, &self.config_path(place))
+        self.configs
+            .read(&*self.machine.disk, &self.config_path(place))
     }
 
     /// `kimiModelByAlias(alias)`, which reads the config of this computer only.
     #[must_use]
     pub fn model_by_alias(&self, alias: &str) -> Option<KimiModelEntry> {
         let config = self.config(None);
-        config.models.iter().find(|model| model.alias == alias).cloned()
+        config
+            .models
+            .iter()
+            .find(|model| model.alias == alias)
+            .cloned()
     }
 
     /// `readKimiSessionIndex(place)`

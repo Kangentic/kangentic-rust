@@ -141,7 +141,10 @@ pub const OUTSIDE_READ_ROUTING_LINE: &str = concat!(
 /// The line at the end of a tool's answer about an artifact. `saved_design` is whether the caller just
 /// saved a design itself.
 #[must_use]
-pub const fn artifact_routing_line(role: Option<DesignRole>, saved_design: bool) -> Option<&'static str> {
+pub const fn artifact_routing_line(
+    role: Option<DesignRole>,
+    saved_design: bool,
+) -> Option<&'static str> {
     match (role, saved_design) {
         (Some(DesignRole::TaskAgent), true) => Some(DESIGN_SAVED_ROUTING_LINE),
         (Some(DesignRole::TaskAgent), false) => Some(ARTIFACT_ROUTING_LINE),
@@ -174,7 +177,9 @@ pub enum DesignSendArrival {
 #[must_use]
 pub fn design_send_reply(display_id: Number, arrival: DesignSendArrival) -> String {
     let when = match arrival {
-        DesignSendArrival::Starting => "is starting, and gets your message when it is at its input box.",
+        DesignSendArrival::Starting => {
+            "is starting, and gets your message when it is at its input box."
+        }
         DesignSendArrival::AfterTurn => "gets your message when its turn ends.",
         DesignSendArrival::Delivered => "has your message.",
     };
@@ -215,7 +220,9 @@ pub enum DesignSendRefusal {
         "Task #{0} is in To Do, where it has no folder for a Design agent to draw in. Move it out of To Do, then send again."
     )]
     InToDo(Number),
-    #[error("Task #{0} is done, so its Design agent is not started. Move it out of Done, then send again.")]
+    #[error(
+        "Task #{0} is done, so its Design agent is not started. Move it out of Done, then send again."
+    )]
     InDone(Number),
 }
 
@@ -413,7 +420,12 @@ pub const NOTES_FOR_EVALUATION_PARAMETER: &str = "For testing and evaluation run
 
 /// The answer to notes that reached the Design agent.
 #[must_use]
-pub fn notes_relay_reply(display_id: Number, version: Number, artifact_name: &str, starting: bool) -> String {
+pub fn notes_relay_reply(
+    display_id: Number,
+    version: Number,
+    artifact_name: &str,
+    starting: bool,
+) -> String {
     let when = if starting {
         format!(
             "is starting, and gets the owner's words as notes on v{version} of \"{artifact_name}\" when it is at its input box."

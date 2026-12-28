@@ -63,7 +63,8 @@ impl SystemProxy for ReadSystemProxy {
             if origin.host().is_some_and(is_never_proxied) {
                 return Ok(None);
             }
-            let found = tokio::task::spawn_blocking(move || Matcher::from_system().intercept(&origin));
+            let found =
+                tokio::task::spawn_blocking(move || Matcher::from_system().intercept(&origin));
             Ok(found.await?.map(|proxy| Proxy {
                 address: proxy.uri().clone(),
                 authorization: proxy.basic_auth().cloned(),
@@ -77,9 +78,16 @@ impl SystemProxy for ReadSystemProxy {
 pub fn proxy_origin(relay_url: &str) -> Option<String> {
     let url = Url::parse(relay_url).ok()?;
     let host = url.host_str()?;
-    let scheme = if url.scheme() == "ws" { "http" } else { "https" };
+    let scheme = if url.scheme() == "ws" {
+        "http"
+    } else {
+        "https"
+    };
     let origin = Url::parse(&format!("{scheme}://{host}")).ok()?;
-    let port = url.port().map(|port| format!(":{port}")).unwrap_or_default();
+    let port = url
+        .port()
+        .map(|port| format!(":{port}"))
+        .unwrap_or_default();
     Some(format!("{}{port}", origin.origin().ascii_serialization()))
 }
 
@@ -125,7 +133,9 @@ impl ProxyDecisions {
         let is_proxied = {
             let mut decisions = locked(&self.decisions);
             let decision = decisions.entry(origin.clone()).or_default();
-            if decision.is_in_flight || self.clock.now() - decision.checked_at < PROXY_DECISION_TTL_MS {
+            if decision.is_in_flight
+                || self.clock.now() - decision.checked_at < PROXY_DECISION_TTL_MS
+            {
                 return decision.is_proxied;
             }
             decision.is_in_flight = true;

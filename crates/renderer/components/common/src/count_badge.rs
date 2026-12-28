@@ -39,7 +39,9 @@ pub fn CountBadge(
 ) -> Element {
     let size_class = match size {
         CountBadgeSize::Xs => "h-3.5 min-w-3.5 px-[3px] text-[10px] font-semibold tabular-nums",
-        CountBadgeSize::Pill => "h-[18px] min-w-[18px] px-1 text-[11px] font-semibold proportional-nums",
+        CountBadgeSize::Pill => {
+            "h-[18px] min-w-[18px] px-1 text-[11px] font-semibold proportional-nums"
+        }
     };
     let is_tinted = variant == CountBadgeVariant::Tinted;
     let variant_class = match (is_tinted, tone) {
@@ -47,8 +49,8 @@ pub fn CountBadge(
         (false, CountBadgeTone::Accent) => "bg-accent-emphasis text-accent-on",
         (false, CountBadgeTone::Danger) => "bg-red-600 text-white",
     };
-    let style =
-        is_tinted.then(|| format!("background-color:{TINTED_PILL_FILL};border-color:{TINTED_PILL_EDGE}"));
+    let style = is_tinted
+        .then(|| format!("background-color:{TINTED_PILL_FILL};border-color:{TINTED_PILL_EDGE}"));
     rsx! {
         span {
             class: "inline-flex items-center justify-center rounded-full leading-none select-none {size_class} {variant_class} {class}",

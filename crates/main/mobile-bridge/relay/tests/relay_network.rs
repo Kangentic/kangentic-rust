@@ -14,7 +14,9 @@ use http::HeaderValue;
 use kangentic_analytics::outside::SystemClock;
 use kangentic_mobile_bridge_relay::pairing::service::{PairingEvent, PairingParts, PairingService};
 use kangentic_mobile_bridge_relay::transport::factory::TransportFactory;
-use kangentic_mobile_bridge_relay::transport::proxy::{Proxy, ProxyDecisions, ProxyLookup, SystemProxy};
+use kangentic_mobile_bridge_relay::transport::proxy::{
+    Proxy, ProxyDecisions, ProxyLookup, SystemProxy,
+};
 use kangentic_mobile_bridge_relay::transport::relay_client::{
     NODE_STACK, NamedStack, RedialOptions, RelayClient, RelayClientParts, RelayDialOutcome,
 };
@@ -22,7 +24,9 @@ use kangentic_mobile_bridge_relay::transport::socket::{
     AddressError, RelaySocket, SocketEvent, WebSocketStack,
 };
 use kangentic_mobile_bridge_relay::transport::web_socket::NetworkSockets;
-use kangentic_protocol::crypto::handshake::{PairingInitiatorOptions, create_pairing_initiator_handshake};
+use kangentic_protocol::crypto::handshake::{
+    PairingInitiatorOptions, create_pairing_initiator_handshake,
+};
 use kangentic_protocol::crypto::primitives::X25519KeyPair;
 use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_protocol::crypto::slot::derive_pairing_slot_id;
@@ -163,7 +167,11 @@ fn system(proxy: Option<&str>, authorization: Option<&'static str>) -> Arc<dyn W
     Arc::new(NetworkSockets::system(Handle::current(), Arc::new(Settings(proxy))).unwrap())
 }
 
-fn client(relay_url: &str, slot_id: &str, max_bytes_per_session: Option<usize>) -> Arc<RelayClient> {
+fn client(
+    relay_url: &str,
+    slot_id: &str,
+    max_bytes_per_session: Option<usize>,
+) -> Arc<RelayClient> {
     Arc::new(RelayClient::new(RelayClientParts {
         relay_url: relay_url.to_owned(),
         slot_id: slot_id.to_owned(),
@@ -255,7 +263,10 @@ async fn carries_frames_and_connects_again_after_a_drop() {
 
     server.order(Order::Drop);
     until("the second connection", || server.opened() == 2).await;
-    until("the client knows", || client.state() == TransportState::Connected).await;
+    until("the client knows", || {
+        client.state() == TransportState::Connected
+    })
+    .await;
     client.send(b"still alive").unwrap();
     until("the second echo", || frames.lock().unwrap().len() == 2).await;
     assert_eq!(
@@ -337,7 +348,9 @@ async fn ends_as_the_sockets_of_node_do() {
 async fn says_why_a_dial_failed_only_where_the_original_does() {
     let (listener, nobody) = listen().await;
     drop(listener);
-    let refused = Watched::dial(&direct(), &format!("ws://{nobody}")).ended().await;
+    let refused = Watched::dial(&direct(), &format!("ws://{nobody}"))
+        .ended()
+        .await;
     assert_eq!(refused, abnormal());
 
     let (listener, busy) = listen().await;
@@ -366,8 +379,14 @@ async fn refuses_an_address_no_web_socket_has() {
             .err()
             .and_then(|error| error.downcast::<AddressError>().ok())
     };
-    assert_eq!(dial("ftp://127.0.0.1/"), Some(Box::new(AddressError::Scheme)));
-    assert_eq!(dial("ws://127.0.0.1/#x"), Some(Box::new(AddressError::Fragment)));
+    assert_eq!(
+        dial("ftp://127.0.0.1/"),
+        Some(Box::new(AddressError::Scheme))
+    );
+    assert_eq!(
+        dial("ws://127.0.0.1/#x"),
+        Some(Box::new(AddressError::Fragment))
+    );
 }
 
 #[tokio::test]
@@ -406,7 +425,10 @@ async fn a_secure_dial_starts_tls_and_names_the_relay() {
         let ended = watched.ended().await;
         assert!(matches!(
             ended[..],
-            [SocketEvent::Error(None), SocketEvent::Closed { code: 1006, .. }]
+            [
+                SocketEvent::Error(None),
+                SocketEvent::Closed { code: 1006, .. }
+            ]
         ));
     }
 }
@@ -447,7 +469,10 @@ async fn dials_through_the_proxy_of_the_computer() {
     assert_eq!(requests.len(), 1);
     assert!(requests[0].starts_with(&format!("CONNECT {} HTTP/1.1\r\n", server.address)));
     let authorization = "proxy-authorization: basic dxnlcjpwyxnz\r\n";
-    assert!(requests[0].to_lowercase().contains(authorization), "{requests:?}");
+    assert!(
+        requests[0].to_lowercase().contains(authorization),
+        "{requests:?}"
+    );
 }
 
 #[tokio::test]
@@ -462,7 +487,11 @@ async fn the_app_uses_the_proxy_once_it_knows_of_one() {
     let outcomes = Arc::new(Mutex::new(Vec::<RelayDialOutcome>::new()));
     let kept = Arc::clone(&outcomes);
     let runtime = Handle::current();
-    let proxies = ProxyDecisions::new(Arc::clone(&settings), Arc::new(SystemClock), runtime.clone());
+    let proxies = ProxyDecisions::new(
+        Arc::clone(&settings),
+        Arc::new(SystemClock),
+        runtime.clone(),
+    );
     let proxies = Arc::new(proxies);
     let factory = TransportFactory {
         direct: direct(),
@@ -476,13 +505,21 @@ async fn the_app_uses_the_proxy_once_it_knows_of_one() {
     };
     let client = factory.create(&server.url(), "test-slot", Some("abcd1234"));
     client.connect().await.unwrap();
-    until("the settings are read", || proxies.is_proxied(&server.url())).await;
+    until("the settings are read", || {
+        proxies.is_proxied(&server.url())
+    })
+    .await;
     client.redial_now(RedialOptions {
         force: true,
         reason: None,
     });
     until("the second dial", || outcomes.lock().unwrap().len() == 2).await;
-    let stacks: Vec<_> = outcomes.lock().unwrap().iter().map(|dial| dial.stack).collect();
+    let stacks: Vec<_> = outcomes
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|dial| dial.stack)
+        .collect();
     assert_eq!(stacks, ["node", "chromium"]);
     assert_eq!(requests.lock().unwrap().len(), 1);
     client.close();
@@ -538,7 +575,9 @@ async fn pairs_a_phone_over_a_relay_and_ignores_a_wrong_token() {
     let slot = derive_pairing_slot_id(&token.token);
     let desktop = client(&relay, &slot, None);
     desktop.connect().await.unwrap();
-    service.start(Arc::clone(&desktop) as Arc<dyn Transport>).unwrap();
+    service
+        .start(Arc::clone(&desktop) as Arc<dyn Transport>)
+        .unwrap();
 
     let phone = client(&relay, &slot, None);
     let answers = keep_frames(&phone);
@@ -558,7 +597,10 @@ async fn pairs_a_phone_over_a_relay_and_ignores_a_wrong_token() {
     let mut handshake = handshake_with(&token.token);
     let first = handshake.write_message("Real Relay Phone".as_bytes());
     phone.send(&first.unwrap()).unwrap();
-    until("the desktop's answer", || !answers.lock().unwrap().is_empty()).await;
+    until("the desktop's answer", || {
+        !answers.lock().unwrap().is_empty()
+    })
+    .await;
     let answer = answers.lock().unwrap()[0].clone();
     handshake.read_message(&answer).unwrap();
     let mut finished = handshake.take_finished().unwrap();

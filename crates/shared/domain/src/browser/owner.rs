@@ -55,7 +55,8 @@ pub fn parse_command_terminal_browser_owner(owner_key: &str) -> Option<CommandTe
     let (project_id, slot) = owner_key
         .strip_prefix(COMMAND_TERMINAL_OWNER_PREFIX)?
         .rsplit_once("::")?;
-    (!project_id.is_empty() && !slot.is_empty()).then_some(CommandTerminalOwner { project_id, slot })
+    (!project_id.is_empty() && !slot.is_empty())
+        .then_some(CommandTerminalOwner { project_id, slot })
 }
 
 #[must_use]

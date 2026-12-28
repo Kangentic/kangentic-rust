@@ -29,7 +29,9 @@ fn normalize_uri(url: &str) -> String {
     let mut characters = url.char_indices();
     while let Some((index, character)) = characters.next() {
         let escaped = url.as_bytes().get(index + 1..index + 3);
-        if character == '%' && escaped.is_some_and(|pair| pair.iter().all(u8::is_ascii_alphanumeric)) {
+        if character == '%'
+            && escaped.is_some_and(|pair| pair.iter().all(u8::is_ascii_alphanumeric))
+        {
             normalized.push_str(&url[index..index + 3]);
             characters.nth(1);
         } else if character.is_ascii_alphanumeric() || "!#$&'()*+,-./:;=?@_~".contains(character) {
@@ -50,7 +52,11 @@ fn sanitize_uri(url: &str, protocols: &[&str]) -> String {
         .filter(|at| value[*at..].starts_with(':'))
         .map(|at| &value[..at]);
     match protocol {
-        Some(protocol) if !protocols.iter().any(|known| known.eq_ignore_ascii_case(protocol)) => {
+        Some(protocol)
+            if !protocols
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(protocol)) =>
+        {
             String::new()
         }
         _ => value,
@@ -100,7 +106,9 @@ impl BracketScan {
             };
         }
         while self.line <= line {
-            let text = source.get(self.line).map_or(&b""[..], |line| line.as_bytes());
+            let text = source
+                .get(self.line)
+                .map_or(&b""[..], |line| line.as_bytes());
             let end = if self.line == line {
                 column.min(text.len())
             } else {
@@ -206,11 +214,13 @@ impl Writer<'_> {
     fn line_end(&mut self, block: Node<'_>) {
         let is_last = block.next_sibling().is_none();
         let is_written_later = is_last
-            && block.parent().is_some_and(|parent| match &parent.data().value {
-                NodeValue::Item(_) | NodeValue::TaskItem(_) => parent.next_sibling().is_none(),
-                NodeValue::Document => false,
-                _ => true,
-            });
+            && block
+                .parent()
+                .is_some_and(|parent| match &parent.data().value {
+                    NodeValue::Item(_) | NodeValue::TaskItem(_) => parent.next_sibling().is_none(),
+                    NodeValue::Document => false,
+                    _ => true,
+                });
         if !is_written_later && !self.drops_line_ends {
             self.raw("\n");
             self.after_line_end = true;
@@ -262,7 +272,11 @@ impl Writer<'_> {
         let missed = self.missed_indent(node, code);
         if missed > 0 {
             let lines = code.literal.split_inclusive('\n').map(|line| {
-                let spaces = line.bytes().take(missed).take_while(|byte| *byte == b' ').count();
+                let spaces = line
+                    .bytes()
+                    .take(missed)
+                    .take_while(|byte| *byte == b' ')
+                    .count();
                 &line[spaces..]
             });
             self.lines(&lines.collect::<String>());
@@ -339,7 +353,9 @@ impl Writer<'_> {
         });
         let is_plain = !self.source_at(node).starts_with(['[', '<']);
         is_plain
-            && (is_other || (link.url.starts_with("mailto:") && follows_slash()) || self.is_in_brackets(node))
+            && (is_other
+                || (link.url.starts_with("mailto:") && follows_slash())
+                || self.is_in_brackets(node))
     }
 
     /// HTML in a line of text, with the spaces its later lines start with, which the reader drops.
@@ -377,8 +393,14 @@ impl Writer<'_> {
         if self.tight.last() == Some(&false) {
             self.open_block("<p>");
         }
-        let checked = if symbol.is_some() { "checked=\"\" " } else { "" };
-        self.tag(&format!("<input type=\"checkbox\" disabled=\"\" {checked}/>"));
+        let checked = if symbol.is_some() {
+            "checked=\"\" "
+        } else {
+            ""
+        };
+        self.tag(&format!(
+            "<input type=\"checkbox\" disabled=\"\" {checked}/>"
+        ));
         let starts_on_next_line = first
             .first_child()
             .is_some_and(|text| matches!(text.data().value, NodeValue::SoftBreak));
@@ -387,7 +409,11 @@ impl Writer<'_> {
                 .source_at(node)
                 .split_once(&format!("[{mark}]"))
                 .map_or("", |(_, after)| after);
-            let space = if after_mark.starts_with('\t') { "\t" } else { " " };
+            let space = if after_mark.starts_with('\t') {
+                "\t"
+            } else {
+                " "
+            };
             self.raw(space);
         }
         self.drops_line_ends = false;
@@ -443,7 +469,10 @@ impl Writer<'_> {
             self.new_line();
             if LAST_PARAGRAPH.is_match(&content) {
                 let content = LAST_PARAGRAPH.replace_all_with(&content, |found| {
-                    format!(" {references}{}", found.get(0).map_or("", |end| end.as_str()))
+                    format!(
+                        " {references}{}",
+                        found.get(0).map_or("", |end| end.as_str())
+                    )
                 });
                 self.tag(&content);
             } else {
@@ -463,7 +492,9 @@ impl Writer<'_> {
         let first = lines.start.saturating_sub(1);
         let lines = self.source.iter().skip(first).take(lines.len());
         lines
-            .map(|line| line.trim_start_matches(|character: char| " \t>*+-.)0123456789".contains(character)))
+            .map(|line| {
+                line.trim_start_matches(|character: char| " \t>*+-.)0123456789".contains(character))
+            })
             .any(|line| line.starts_with('['))
     }
 
@@ -765,14 +796,20 @@ fn document_of<'arena>(arena: &'arena Arena<'arena>, text: &str) -> Node<'arena>
 fn look_up_apart(text: &str, labels: IndexSet<String>, known: &mut References) {
     let mut waiting: Vec<String> = labels.into_iter().collect();
     while !waiting.is_empty() {
-        let mut probe: String = waiting.iter().map(|label| format!("[{label}]\n\n")).collect();
+        let mut probe: String = waiting
+            .iter()
+            .map(|label| format!("[{label}]\n\n"))
+            .collect();
         probe.push_str(text);
         let arena = Arena::new();
         let document = parse_document(&arena, &probe, &options());
         let count = waiting.len();
         let mut unfound = Vec::new();
         for (label, paragraph) in waiting.into_iter().zip(document.children()) {
-            match paragraph.first_child().map(|link| link.data().value.clone()) {
+            match paragraph
+                .first_child()
+                .map(|link| link.data().value.clone())
+            {
                 Some(NodeValue::Link(link)) => {
                     let NodeLink { url, title } = *link;
                     known.insert(label, Some(ResolvedReference { url, title }));

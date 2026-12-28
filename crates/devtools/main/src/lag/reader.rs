@@ -25,7 +25,10 @@ pub const KEEP_LAUNCHES: usize = 30;
 const DEFAULT_MAX_RECORDS: usize = 500;
 
 static LAUNCH_ID: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2})-([0-9]{2})-([0-9]{2})-([0-9]{3})Z-[0-9]+$").ok()
+    Regex::new(
+        r"^([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2})-([0-9]{2})-([0-9]{2})-([0-9]{3})Z-[0-9]+$",
+    )
+    .ok()
 });
 
 /// One launch that left a journal.
@@ -88,7 +91,9 @@ fn launch_id_of_file(name: &str) -> Option<&str> {
 }
 
 fn started_at_of(launch_id: &str) -> String {
-    let parts = LAUNCH_ID.as_ref().and_then(|pattern| pattern.captures(launch_id));
+    let parts = LAUNCH_ID
+        .as_ref()
+        .and_then(|pattern| pattern.captures(launch_id));
     parts.map_or_else(String::new, |parts| {
         format!(
             "{}T{}:{}:{}.{}Z",
@@ -103,7 +108,8 @@ fn journal_line(text: &str) -> Option<Map<String, Value>> {
         return None;
     };
     // An array counts as a record too.
-    let is_record = |name: &str| (line.get(name)).is_some_and(|value| value.is_object() || value.is_array());
+    let is_record =
+        |name: &str| (line.get(name)).is_some_and(|value| value.is_object() || value.is_array());
     let is_number = |name: &str| line.get(name).is_some_and(Value::is_number);
     let is_text = |name: &str| line.get(name).is_some_and(Value::is_string);
     let is_whole = is_text("at")
@@ -147,7 +153,8 @@ impl LagJournalReport {
         {
             return;
         }
-        if (self.first_record_at.as_ref()).is_none_or(|first| js::compare_units(&at, first).is_lt()) {
+        if (self.first_record_at.as_ref()).is_none_or(|first| js::compare_units(&at, first).is_lt())
+        {
             self.first_record_at = Some(at.clone());
         }
         if (self.last_record_at.as_ref()).is_none_or(|last| js::compare_units(&at, last).is_gt()) {
@@ -243,7 +250,10 @@ impl LagJournals {
         };
         let rotated = format!("{RUN_FILE_SUFFIX}{ROTATED_FILE_SUFFIX}");
         for suffix in [LAUNCH_FILE_SUFFIX, &rotated, RUN_FILE_SUFFIX] {
-            let text = match self.files.read_text(&self.path(&format!("{launch_id}{suffix}"))) {
+            let text = match self
+                .files
+                .read_text(&self.path(&format!("{launch_id}{suffix}")))
+            {
                 Err(error) if is_not_found(&error) => continue,
                 text => text?,
             };
@@ -260,7 +270,10 @@ impl LagJournals {
     /// `pruneLaunches(directory, keep)`: removes the oldest launches, and answers with the ids that are gone.
     pub fn prune(&self, keep: usize) -> io::Result<Vec<String>> {
         let names = self.names()?;
-        let ids: BTreeSet<&str> = names.iter().filter_map(|name| launch_id_of_file(name)).collect();
+        let ids: BTreeSet<&str> = names
+            .iter()
+            .filter_map(|name| launch_id_of_file(name))
+            .collect();
         let old: BTreeSet<&str> = ids.into_iter().rev().skip(keep).collect();
         let mut gone = old.clone();
         for name in &names {

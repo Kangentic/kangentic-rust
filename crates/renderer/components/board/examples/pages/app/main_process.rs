@@ -97,7 +97,8 @@ async fn wait(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
             // Fails only for a handler that is no function.
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;

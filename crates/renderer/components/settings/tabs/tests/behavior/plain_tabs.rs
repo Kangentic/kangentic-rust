@@ -139,8 +139,7 @@ fn what_a_development_build_logs_unless_told_otherwise() {
     const LOGS: &str = "setting-row-developer.persistConsoleLogs";
     const TRAFFIC: &str = "setting-row-developer.recordIpcTraffic";
     let never = json!({});
-    let refused =
-        json!({ "global": { "developer": { "persistConsoleLogs": false, "recordIpcTraffic": false } } });
+    let refused = json!({ "global": { "developer": { "persistConsoleLogs": false, "recordIpcTraffic": false } } });
     for (state, build, logs, traffic) in [
         (&never, json!({}), false, false),
         (&never, json!({ "isDev": true }), true, false),
@@ -158,7 +157,10 @@ fn what_a_development_build_logs_unless_told_otherwise() {
         ),
     ] {
         let page = TabPage::open("developer", with(state.clone(), build), json!({}));
-        assert_eq!((page.is_checked(LOGS), page.is_checked(TRAFFIC)), (logs, traffic));
+        assert_eq!(
+            (page.is_checked(LOGS), page.is_checked(TRAFFIC)),
+            (logs, traffic)
+        );
     }
 }
 
@@ -176,8 +178,13 @@ fn moving_a_project_names_the_one_whose_settings_show() {
 fn each_switch_saves_its_own_setting() {
     let flat = |keys: &[&str]| -> Vec<(String, Vec<String>)> {
         let keys = keys.iter();
-        keys.map(|key| ((*key).to_owned(), key.split('.').map(str::to_owned).collect()))
-            .collect()
+        keys.map(|key| {
+            (
+                (*key).to_owned(),
+                key.split('.').map(str::to_owned).collect(),
+            )
+        })
+        .collect()
     };
     for (tab, state, keys) in [
         (
@@ -266,7 +273,11 @@ fn each_switch_saves_its_own_setting() {
                 .fold(json!(!was), |value, key| json!({ key: value }));
             assert_eq!(page.asked()[0], saved(change), "{id}");
             if let Some(shown) = page.find(&row) {
-                assert_eq!(shown.attribute("aria-checked") == Some("true"), !was, "{id}");
+                assert_eq!(
+                    shown.attribute("aria-checked") == Some("true"),
+                    !was,
+                    "{id}"
+                );
             }
         }
     }
@@ -351,7 +362,11 @@ fn each_choice_saves_what_it_says() {
                 .expect("two options");
             let mut page = TabPage::open(tab, json!({ "global": { setting: other } }), json!({}));
             page.click(&format!("text:{text}"));
-            assert_eq!(page.asked(), [saved(json!({ setting: value }))], "{setting}");
+            assert_eq!(
+                page.asked(),
+                [saved(json!({ setting: value }))],
+                "{setting}"
+            );
         }
     }
 }
@@ -368,5 +383,8 @@ fn the_settings_follow_a_project_that_was_moved() {
     });
     let configs = page.tabs().app.configs.get();
     assert_eq!(configs.project_settings_path.as_deref(), Some("D:\\two"));
-    assert_eq!(configs.project_settings_initial_tab.as_deref(), Some("general"));
+    assert_eq!(
+        configs.project_settings_initial_tab.as_deref(),
+        Some("general")
+    );
 }

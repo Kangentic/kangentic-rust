@@ -18,8 +18,8 @@ use kangentic_pty_sessions::agent::{
     BackgroundMove, Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, StoreQuery,
 };
 use kangentic_shared_types::{
-    Number, SessionIdHookLoadEvidence, SessionIdLoginEvidence, SessionIdStoreEvidence, SessionStartReport,
-    StoredCliTarget,
+    Number, SessionIdHookLoadEvidence, SessionIdLoginEvidence, SessionIdStoreEvidence,
+    SessionStartReport, StoredCliTarget,
 };
 
 pub trait AgentRuntime {
@@ -42,7 +42,10 @@ pub trait AgentRuntime {
     }
 
     /// `statusFile.confirmsBackgroundMove`
-    fn confirm_background_move(&self, _moved: BackgroundMove) -> Option<LocalBoxFuture<'static, bool>> {
+    fn confirm_background_move(
+        &self,
+        _moved: BackgroundMove,
+    ) -> Option<LocalBoxFuture<'static, bool>> {
         None
     }
 
@@ -92,7 +95,11 @@ pub trait AgentRuntime {
     }
 
     /// `backgroundShells.reportTerminatedShells`
-    fn terminated_shells(&self, _conversation: Conversation<'_>, _shell_ids: &[String]) -> Vec<String> {
+    fn terminated_shells(
+        &self,
+        _conversation: Conversation<'_>,
+        _shell_ids: &[String],
+    ) -> Vec<String> {
         Vec::new()
     }
 

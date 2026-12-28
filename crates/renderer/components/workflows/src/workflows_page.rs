@@ -16,7 +16,8 @@ use crate::workflows_page_body::WorkflowsPageBody;
 /// Whether what is typed in has a use for Escape of its own.
 fn keeps_escape(event: &web_sys::Event) -> bool {
     let target = event.target();
-    let Some(target) = target.and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) else {
+    let Some(target) = target.and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
+    else {
         return false;
     };
     let field = target.closest("input, textarea, select, .xterm");
@@ -31,7 +32,10 @@ fn go_back(app: &WorkflowsApp, event: &web_sys::Event) {
         return;
     }
     let workflows_page = &app.board.workflows_page;
-    if matches!(workflows_page.get().view, WorkflowsPageView::Workflow { .. }) {
+    if matches!(
+        workflows_page.get().view,
+        WorkflowsPageView::Workflow { .. }
+    ) {
         workflows_page.show_list();
     } else {
         workflows_page.close();
@@ -41,7 +45,9 @@ fn go_back(app: &WorkflowsApp, event: &web_sys::Event) {
 #[component]
 pub fn WorkflowsPage() -> Element {
     let app = use_workflows_app();
-    let status_bar_visible = use_store(app.board.configs.store(), |state| state.config.status_bar_visible);
+    let status_bar_visible = use_store(app.board.configs.store(), |state| {
+        state.config.status_bar_visible
+    });
     let bottom = if status_bar_visible {
         "bottom-9"
     } else {

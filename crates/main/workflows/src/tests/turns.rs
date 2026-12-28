@@ -11,9 +11,9 @@ use super::app::{TestApp, Values, replay};
 use super::cases;
 use crate::turn_app::EndedTaskTurn;
 use crate::{
-    HeldMoveKind, LandedSibling, NudgeInput, OpenShellFact, RecoveryTarget, RecoveryVerdict, ReleasedMove,
-    RowConditionAnswer, RowMove, StepInput, StepOutcome, StepPlace, WorkflowBlocker, WorkflowError,
-    WorkflowStepResult, WorkflowStepVerdict, nudge_message,
+    HeldMoveKind, LandedSibling, NudgeInput, OpenShellFact, RecoveryTarget, RecoveryVerdict,
+    ReleasedMove, RowConditionAnswer, RowMove, StepInput, StepOutcome, StepPlace, WorkflowBlocker,
+    WorkflowError, WorkflowStepResult, WorkflowStepVerdict, nudge_message,
 };
 
 type Answer = Result<Value, WorkflowError>;
@@ -60,7 +60,9 @@ struct StepOptions {
 }
 
 /// Tells `null` from a missing member.
-fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Option<String>>, D::Error> {
+fn present<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error> {
     Deserialize::deserialize(deserializer).map(Some)
 }
 
@@ -99,7 +101,9 @@ fn step(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
         log(json!(["read"]));
         app.meanwhile("read");
         app.fail_if_told("read")?;
-        Ok(options.reply.unwrap_or_else(|| Some("I am done.".to_owned())))
+        Ok(options
+            .reply
+            .unwrap_or_else(|| Some("I am done.".to_owned())))
     };
     let judged = app.run(workflows.run_step(StepInput {
         turn: &turn,
@@ -289,8 +293,11 @@ fn recover(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
         "drained" => workflows.note_held_turn_drained(&target(values.get(0))),
         "repeats" => {
             let line = values.get::<Option<String>>(2);
-            let repeats =
-                workflows.repeats_working_verdict(&values.text(0), &values.text(1), line.as_deref());
+            let repeats = workflows.repeats_working_verdict(
+                &values.text(0),
+                &values.text(1),
+                line.as_deref(),
+            );
             return Ok(json!(repeats));
         }
         "turnEnded" => workflows.note_recovery_turn_ended(&values.text(0)),

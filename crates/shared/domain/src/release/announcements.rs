@@ -7,8 +7,8 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use kangentic_i18n::compare_text;
 use kangentic_shared_types::{
-    Announcement, AnnouncementArchiveEntry, AnnouncementLink, AnnouncementPlatform, AnnouncementSection,
-    Number, OrUnknown, StringEnum,
+    Announcement, AnnouncementArchiveEntry, AnnouncementLink, AnnouncementPlatform,
+    AnnouncementSection, Number, OrUnknown, StringEnum,
 };
 use serde_json::{Map, Value};
 
@@ -28,7 +28,10 @@ fn filled_text(object: &Map<String, Value>, key: &str) -> Option<String> {
 }
 
 /// The objects of a list. Everything else in it is left out.
-fn objects<'a>(object: &'a Map<String, Value>, key: &str) -> impl Iterator<Item = &'a Map<String, Value>> {
+fn objects<'a>(
+    object: &'a Map<String, Value>,
+    key: &str,
+) -> impl Iterator<Item = &'a Map<String, Value>> {
     let list = object.get(key).and_then(Value::as_array);
     list.into_iter().flatten().filter_map(Value::as_object)
 }
@@ -83,7 +86,10 @@ pub fn parse_announcement(raw: &Value) -> Option<Announcement> {
         }),
         published_at: filled_text(object, "publishedAt"),
         expires_at: filled_text(object, "expiresAt"),
-        priority: object.get("priority").and_then(Value::as_f64).map(Number::new),
+        priority: object
+            .get("priority")
+            .and_then(Value::as_f64)
+            .map(Number::new),
     })
 }
 
@@ -140,7 +146,9 @@ fn is_active(announcement: &Announcement, context: AnnouncementTargetContext<'_>
                 .iter()
                 .any(|platform| platform.as_str() == context.platform)
         })
-        && time(&announcement.published_at, |published, now| published <= now)
+        && time(&announcement.published_at, |published, now| {
+            published <= now
+        })
         && time(&announcement.expires_at, |expires, now| expires > now)
 }
 
@@ -231,5 +239,8 @@ pub fn mark_archive_entry_read(
 
 #[must_use]
 pub fn count_unread_announcements(entries: &[AnnouncementArchiveEntry]) -> usize {
-    entries.iter().filter(|entry| entry.read_at.is_none()).count()
+    entries
+        .iter()
+        .filter(|entry| entry.read_at.is_none())
+        .count()
 }

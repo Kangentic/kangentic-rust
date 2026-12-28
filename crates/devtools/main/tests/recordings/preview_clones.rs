@@ -14,12 +14,16 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_common::process::SystemProcesses;
-use kangentic_agent_common::shared::child_env::{child_process_env_over, process_environment, variable};
+use kangentic_agent_common::shared::child_env::{
+    child_process_env_over, process_environment, variable,
+};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
     ExecCommand, ExecError, ExecOutput, HostExecRequest,
 };
-use kangentic_devtools::preview::clones::{PreviewAgents, PreviewCloneParts, PreviewClones, PreviewGit};
+use kangentic_devtools::preview::clones::{
+    PreviewAgents, PreviewCloneParts, PreviewClones, PreviewGit,
+};
 use kangentic_shared_types::Project;
 use tokio::time::{Instant, sleep, timeout};
 
@@ -36,14 +40,21 @@ pub struct Agents {
 #[async_trait]
 impl PreviewAgents for Agents {
     async fn ensure_trust(&self, agent: &str, folder: &str) -> Result<(), String> {
-        self.told.lock().unwrap().push(format!("trust {agent} {folder}"));
+        self.told
+            .lock()
+            .unwrap()
+            .push(format!("trust {agent} {folder}"));
         match self.refuse.load(Ordering::SeqCst) {
             true => Err("the settings are locked".to_owned()),
             false => Ok(()),
         }
     }
 
-    async fn decline_external_instruction_imports(&self, agent: &str, folder: &str) -> Result<(), String> {
+    async fn decline_external_instruction_imports(
+        &self,
+        agent: &str,
+        folder: &str,
+    ) -> Result<(), String> {
         self.told
             .lock()
             .unwrap()
@@ -159,7 +170,10 @@ impl Rig {
     }
 
     fn projects(&self) -> Vec<Project> {
-        self.test.data.with_projects(|projects| projects.list()).unwrap()
+        self.test
+            .data
+            .with_projects(|projects| projects.list())
+            .unwrap()
     }
 }
 
@@ -222,7 +236,10 @@ async fn makes_a_project_of_a_clone_and_fills_it_once() {
     // The next launch takes the clone and its project, and removes the rows an earlier one left twice.
     let input = serde_json::json!({ "name": "Project 1", "path": first.path });
     let input = serde_json::from_value(input).unwrap();
-    let twice = rig.test.data.with_projects(|projects| projects.create(&input));
+    let twice = rig
+        .test
+        .data
+        .with_projects(|projects| projects.create(&input));
     let twice = twice.unwrap();
     let relaunched = rig.clones_with(Arc::new(SystemFiles));
     let adopted = relaunched.create(&worktree).await.unwrap();
@@ -250,7 +267,10 @@ async fn never_reaches_a_repository_above_the_clone() {
 
     rig.clones.fill(&text(&bare)).await;
     assert_eq!(read(outer.join("tracked.txt")), "uncommitted work\n");
-    assert_eq!(git(outer, &["diff", "--cached", "--name-only"]), "staged.txt");
+    assert_eq!(
+        git(outer, &["diff", "--cached", "--name-only"]),
+        "staged.txt"
+    );
     let find = ["rev-parse", "--show-toplevel"];
     assert!(rig.git.run(&text(&bare), &find, &[]).await.is_err());
     // A caller cannot lift it.
@@ -312,7 +332,11 @@ async fn tries_a_clone_three_times_with_a_wait_between() {
     });
     let project = rig.clones.create(&text(&rig.worktree)).await.unwrap();
     assert_eq!(project.name, "Project 2");
-    assert!(!Path::new(&project.path).join("kangentic.local.json").exists());
+    assert!(
+        !Path::new(&project.path)
+            .join("kangentic.local.json")
+            .exists()
+    );
 }
 
 // runs-here: it starts only git, in repositories of its own.
@@ -323,7 +347,11 @@ async fn fills_a_new_project_in_the_background() {
     fs::create_dir_all(rig.clones.root().unwrap()).unwrap();
     fs::write(rig.folder("project-1"), "a file").unwrap();
     rig.agents.refuse.store(true, Ordering::SeqCst);
-    let project = rig.clones.create_and_fill(&text(&rig.worktree)).await.unwrap();
+    let project = rig
+        .clones
+        .create_and_fill(&text(&rig.worktree))
+        .await
+        .unwrap();
     // One that refuses is asked nothing more.
     let told = [format!("trust claude {}", project.path)];
     assert_eq!(*rig.agents.told.lock().unwrap(), told);
@@ -336,7 +364,10 @@ async fn fills_a_new_project_in_the_background() {
         }
     };
     timeout(Duration::from_secs(60), filled).await.unwrap();
-    assert_eq!(read(Path::new(&project.path).join("tracked.txt")), "committed\n");
+    assert_eq!(
+        read(Path::new(&project.path).join("tracked.txt")),
+        "committed\n"
+    );
 }
 
 // runs-here: git is a closure here, and only the repository of the test is made with a real one.

@@ -8,7 +8,10 @@ use crate::app::RunGroupOf;
 use crate::context::CommandContext;
 
 /// `runGroupsForColumn`. `None` for a column that shows its tasks in their own order.
-pub(crate) fn run_groups_for_column(context: &CommandContext, swimlane: &Swimlane) -> Option<RunGroupOf> {
+pub(crate) fn run_groups_for_column(
+    context: &CommandContext,
+    swimlane: &Swimlane,
+) -> Option<RunGroupOf> {
     sorts_by_run_order(swimlane.max_agents).then(|| context.app.agents.run_groups())
 }
 

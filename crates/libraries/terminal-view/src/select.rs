@@ -77,8 +77,9 @@ fn is_separator(line: &Line, column: i32) -> bool {
 }
 
 fn is_blank(text: &[u16]) -> bool {
-    char::decode_utf16(text.iter().copied())
-        .all(|code| code.is_ok_and(|code| (code.is_whitespace() && code != '\u{85}') || code == '\u{feff}'))
+    char::decode_utf16(text.iter().copied()).all(|code| {
+        code.is_ok_and(|code| (code.is_whitespace() && code != '\u{85}') || code == '\u{feff}')
+    })
 }
 
 /// Whether a word that reaches the end of the line above a row goes on in the row.
@@ -131,7 +132,11 @@ fn word_on_line(content: &Content, at: Point, allows_blank: bool) -> Option<Word
     let buffer = content.buffer();
     let line = buffer.line_at(at.y)?;
     let text: Vec<u16> = line.text(false, 0, None).encode_utf16().collect();
-    let letter = |index: i32| usize::try_from(index).ok().and_then(|index| text.get(index));
+    let letter = |index: i32| {
+        usize::try_from(index)
+            .ok()
+            .and_then(|index| text.get(index))
+    };
     let units = |column: i32| line.units(column as usize) as i32;
     let width = |column: i32| line.width(column as usize);
     let count = text.len() as i32;
@@ -235,7 +240,10 @@ impl Selection {
     fn last(&self, content: &Content) -> Option<Place> {
         let columns = content.columns() as i32;
         if self.is_all {
-            return Some(place(columns, content.buffer().base + content.rows() as i32 - 1));
+            return Some(place(
+                columns,
+                content.buffer().base + content.rows() as i32 - 1,
+            ));
         }
         let start = self.start.as_ref()?.get();
         let reach = start.x.saturating_add(self.length);
@@ -290,10 +298,17 @@ impl Selection {
             let (left, right) = (start.x.min(end.x), start.x.max(end.x));
             lines.extend((start.y..=end.y).map(|row| line_text(row, left, Some(right))));
         } else {
-            lines.push(line_text(start.y, start.x, (start.y == end.y).then_some(end.x)));
+            lines.push(line_text(
+                start.y,
+                start.x,
+                (start.y == end.y).then_some(end.x),
+            ));
             for row in start.y + 1..=end.y {
                 let text = line_text(row, 0, (row == end.y).then_some(end.x));
-                let is_wrapped = content.buffer().line_at(row).is_some_and(|line| line.is_wrapped);
+                let is_wrapped = content
+                    .buffer()
+                    .line_at(row)
+                    .is_some_and(|line| line.is_wrapped);
                 match lines.last_mut() {
                     Some(last) if is_wrapped => last.push_str(&text),
                     _ => lines.push(text),
@@ -370,7 +385,11 @@ impl Selection {
         let had_selection = self.range(content).is_some();
         self.length = 0;
         self.is_all = false;
-        self.unit = if is_box { Unit::Column } else { Unit::Character };
+        self.unit = if is_box {
+            Unit::Column
+        } else {
+            Unit::Character
+        };
         let start = place(at.x, at.y);
         self.start = Some(Rc::clone(&start));
         self.end = None;
@@ -382,7 +401,10 @@ impl Selection {
             && line.len() as i32 != at.x
             && line.width(at.x as usize) == 0
         {
-            start.set(Point { x: at.x + 1, y: at.y });
+            start.set(Point {
+                x: at.x + 1,
+                y: at.y,
+            });
         }
         had_selection
     }
@@ -397,7 +419,13 @@ impl Selection {
         }
     }
 
-    pub(crate) fn select_word(&mut self, content: &Content, at: Point, allows_blank: bool, by_word: bool) {
+    pub(crate) fn select_word(
+        &mut self,
+        content: &Content,
+        at: Point,
+        allows_blank: bool,
+        by_word: bool,
+    ) {
         if let Some(mut word) = word_at(content, at, allows_blank) {
             let mut row = at.y;
             while word.start < 0 {
@@ -486,7 +514,11 @@ impl Selection {
         let buffer = content.buffer();
         let mut at = end.get();
         if self.unit != Unit::Column {
-            at.x = if scroll > 0 { content.columns() as i32 } else { 0 };
+            at.x = if scroll > 0 {
+                content.columns() as i32
+            } else {
+                0
+            };
         }
         at.y = if scroll > 0 {
             (buffer.display_top + content.rows() as i32 - 1).min(buffer.lines.len() as i32 - 1)

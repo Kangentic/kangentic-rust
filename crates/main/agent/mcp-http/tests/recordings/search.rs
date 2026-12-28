@@ -49,7 +49,12 @@ fn failure(fails: &Value) -> CallError {
 }
 
 impl RetrievalCalls for Worker {
-    fn send(&self, method: &'static str, params: Value, _: CallTimeout) -> Later<Result<Value, CallError>> {
+    fn send(
+        &self,
+        method: &'static str,
+        params: Value,
+        _: CallTimeout,
+    ) -> Later<Result<Value, CallError>> {
         self.log.push(json!({ "ask": method, "params": params }));
         let answer = match self.index.get(method) {
             Some(Value::Null) => Err(CallError::Unavailable("gone".to_owned())),
@@ -76,8 +81,9 @@ pub struct Model {
 
 impl Embedder for Model {
     fn embed(&self, texts: Vec<String>, options: EmbedOptions) -> Later<Embedded> {
-        self.log
-            .push(json!({ "embed": texts, "wait": options.timeout_ms, "isQuery": options.is_query }));
+        self.log.push(
+            json!({ "embed": texts, "wait": options.timeout_ms, "isQuery": options.is_query }),
+        );
         let vector = |text: &String| vec![text.encode_utf16().count() as f32 + 0.5, 0.25];
         let answer = match self.answers.as_str() {
             "fails" => Err(EmbedError("no model".to_owned())),
@@ -122,7 +128,12 @@ impl AgentPaths for Folder {
 }
 
 /// The search of one caller, with the rows of the world in databases of their own in `folder`.
-pub fn search_tools_of(world: &World, index: Value, caller: Option<&str>, folder: &TempDir) -> SearchTools {
+pub fn search_tools_of(
+    world: &World,
+    index: Value,
+    caller: Option<&str>,
+    folder: &TempDir,
+) -> SearchTools {
     let folder = folder.path().to_str().unwrap();
     let paths = AppPaths::new(&LaunchEnvironment {
         arguments: Vec::new(),
@@ -139,7 +150,9 @@ pub fn search_tools_of(world: &World, index: Value, caller: Option<&str>, folder
     for (project, statements) in world.app.world["sql"].as_object().into_iter().flatten() {
         let connection = databases.project(project).unwrap();
         for statement in statements.as_array().unwrap() {
-            connection.execute_batch(statement.as_str().unwrap()).unwrap();
+            connection
+                .execute_batch(statement.as_str().unwrap())
+                .unwrap();
         }
     }
     let worker = Worker {

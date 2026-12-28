@@ -178,7 +178,8 @@ impl StreamFeed {
         });
         let wants_terminal = seed.is_some();
         if let Some(seed) = seed {
-            feed.tap.replace(Some(app.sessions.tap_output(&feed.session_id)));
+            feed.tap
+                .replace(Some(app.sessions.tap_output(&feed.session_id)));
             feed.listen(&[EventKind::DataTap, EventKind::PtyResize]);
             feed.send_raced(&seed);
         }
@@ -217,11 +218,16 @@ impl StreamFeed {
         self.is_over.set(true);
         drop(self.listening.take());
         drop(self.tap.take());
-        for timer in [&self.output_timer, &self.usage_timer, &self.transcript_timer] {
+        for timer in [
+            &self.output_timer,
+            &self.usage_timer,
+            &self.transcript_timer,
+        ] {
             timer.stop(&self.app.timers);
         }
         self.app.transcripts.release(&self.sync_id);
-        self.subscriptions.remove(&terminal_stream_key(&self.session_id));
+        self.subscriptions
+            .remove(&terminal_stream_key(&self.session_id));
     }
 
     fn hear(self: &Rc<Self>, event: &ManagerEvent) {
@@ -232,9 +238,14 @@ impl StreamFeed {
                 intentional,
                 ..
             } => self.hear_exit(session_id, *intentional),
-            ManagerEvent::SessionChanged { session_id, session } => self.hear_change(session_id, session),
+            ManagerEvent::SessionChanged {
+                session_id,
+                session,
+            } => self.hear_change(session_id, session),
             _ if !is_own => {}
-            ManagerEvent::DataTap { data, end_offset, .. } => self.hear_output(data, *end_offset),
+            ManagerEvent::DataTap {
+                data, end_offset, ..
+            } => self.hear_output(data, *end_offset),
             ManagerEvent::PtyResize { grid, .. } => self.hear_resize(*grid),
             // The original fails on an activity without a reason, so it sends none either.
             ManagerEvent::Activity {
@@ -247,9 +258,9 @@ impl StreamFeed {
                 self.send_prompt_if_changed(at);
             }
             // Only the mark of a stopped task is worth it. Every other reason comes with an activity.
-            ManagerEvent::ActivityReason { activity, reason, .. }
-                if is_stopped_idle(Some(reason)) != self.sent_stopped.get() =>
-            {
+            ManagerEvent::ActivityReason {
+                activity, reason, ..
+            } if is_stopped_idle(Some(reason)) != self.sent_stopped.get() => {
                 self.send_activity(*activity, reason, self.now());
             }
             ManagerEvent::Usage { usage, .. } => self.hear_usage(usage),
@@ -380,7 +391,10 @@ impl StreamFeed {
             return;
         }
         let feed = Rc::clone(self);
-        let timer = self.app.timers.after(USAGE_COALESCE, move || feed.flush_usage());
+        let timer = self
+            .app
+            .timers
+            .after(USAGE_COALESCE, move || feed.flush_usage());
         self.usage_timer.0.set(Some(timer));
     }
 
@@ -444,7 +458,10 @@ impl StreamFeed {
         let Some(owner) = self.owner.clone() else {
             return;
         };
-        let asked = self.app.transcripts.sync(&self.sync_id, owner, SyncMode::Seed);
+        let asked = self
+            .app
+            .transcripts
+            .sync(&self.sync_id, owner, SyncMode::Seed);
         let feed = Rc::clone(self);
         let seeding = async move {
             let changes = asked.await;
@@ -453,7 +470,10 @@ impl StreamFeed {
             }
             match changes {
                 Ok(changes) => feed.send_preview_if_changed(changes.preview),
-                Err(error) => feed.app.reports.failed(&*error, &[("stage", "transcript_seed")]),
+                Err(error) => feed
+                    .app
+                    .reports
+                    .failed(&*error, &[("stage", "transcript_seed")]),
             }
         };
         self.app.background.spawn(seeding.boxed_local());
@@ -480,7 +500,10 @@ impl StreamFeed {
             return;
         };
         self.is_reading_transcript.set(true);
-        let asked = self.app.transcripts.sync(&self.sync_id, owner, SyncMode::Diff);
+        let asked = self
+            .app
+            .transcripts
+            .sync(&self.sync_id, owner, SyncMode::Diff);
         let feed = Rc::clone(self);
         let reading = async move {
             let changes = asked.await;
@@ -498,7 +521,10 @@ impl StreamFeed {
                     }
                     feed.send_preview_if_changed(changes.preview);
                 }
-                Err(error) => feed.app.reports.failed(&*error, &[("stage", "transcript_read")]),
+                Err(error) => feed
+                    .app
+                    .reports
+                    .failed(&*error, &[("stage", "transcript_read")]),
             }
             feed.is_reading_transcript.set(false);
             if feed.reads_transcript_again.take() {
@@ -550,7 +576,11 @@ impl StreamFeed {
             self.end(ending(intentional));
             return;
         }
-        let task = self.app.sessions.session(exited).map(|session| session.task_id);
+        let task = self
+            .app
+            .sessions
+            .session(exited)
+            .map(|session| session.task_id);
         if self.tracks_successor && task.as_ref() == Some(&self.task_id) && self.own_row_is_gone() {
             self.end(ending(true));
         }

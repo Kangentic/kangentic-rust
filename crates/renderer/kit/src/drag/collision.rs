@@ -81,7 +81,9 @@ fn nearest_first(mut found: Vec<Collision>) -> Vec<Collision> {
 #[must_use]
 pub fn closest_center(input: &CollisionInput) -> Vec<Collision> {
     let center = input.dragged.center();
-    nearest_first(collisions(input, |rect| Some(rect.center().distance(center))))
+    nearest_first(collisions(input, |rect| {
+        Some(rect.center().distance(center))
+    }))
 }
 
 #[must_use]
@@ -122,8 +124,9 @@ pub fn rect_intersection(input: &CollisionInput) -> Vec<Collision> {
             return None;
         }
         let shared = width * height;
-        let share =
-            four_decimals(shared / (dragged.width * dragged.height + rect.width * rect.height - shared));
+        let share = four_decimals(
+            shared / (dragged.width * dragged.height + rect.width * rect.height - shared),
+        );
         (share > 0.0).then_some(share)
     });
     found.sort_by(|left, right| right.value.total_cmp(&left.value));

@@ -39,7 +39,9 @@ use kangentic_ui_terminal::monitor_page::MonitorPage;
 use kangentic_ui_terminal::terminal_panel::TerminalPanel;
 use kangentic_ui_terminal::use_monitor_detail_ownership::use_monitor_detail_ownership;
 use kangentic_ui_workflows::search_palette::SearchPalette as Search;
-use kangentic_ui_workflows::update_state::{UpdateStateIcon, update_needs_attention, update_state_tip};
+use kangentic_ui_workflows::update_state::{
+    UpdateStateIcon, update_needs_attention, update_state_tip,
+};
 use kangentic_ui_workflows::updates_page::UpdatesPage;
 use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
 use kangentic_ui_workflows::workflows_page::WorkflowsPage;

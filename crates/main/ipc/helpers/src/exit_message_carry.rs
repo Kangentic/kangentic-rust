@@ -118,7 +118,9 @@ impl CarriedExitMessages {
                     );
                     self.rewrite_detail(to, &run_id, &detail);
                 } else {
-                    tracing::info!("[TASK_MOVE] Held an exit message for the restarted agent of task {task}");
+                    tracing::info!(
+                        "[TASK_MOVE] Held an exit message for the restarted agent of task {task}"
+                    );
                 }
                 continue;
             };

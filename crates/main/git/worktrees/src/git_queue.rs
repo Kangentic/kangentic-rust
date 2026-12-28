@@ -266,8 +266,13 @@ impl Worktrees {
                 self.run_job(&key, queue, job, now);
                 return;
             }
-            let place = queue.waiting.iter().position(|other| priority < other.priority);
-            queue.waiting.insert(place.unwrap_or(queue.waiting.len()), job);
+            let place = queue
+                .waiting
+                .iter()
+                .position(|other| priority < other.priority);
+            queue
+                .waiting
+                .insert(place.unwrap_or(queue.waiting.len()), job);
             (job_id, queue.progress_of(job_id, priority, now))
         };
         if let Some(on_progress) = options.on_wait_progress {
@@ -288,19 +293,25 @@ impl Worktrees {
         let mut queues = lock(&self.git_queues().0);
         let queue = queues.projects.get_mut(&key);
         // It may run already.
-        let Some(job) = queue.and_then(|queue| queue.waiting.iter_mut().find(|job| job.id == job_id)) else {
+        let Some(job) =
+            queue.and_then(|queue| queue.waiting.iter_mut().find(|job| job.id == job_id))
+        else {
             return;
         };
         let started = job.started.clone();
         let timer = tokio::spawn(carry_project_log(async move {
-            let mut ticks = interval_at(Instant::now() + WAIT_PROGRESS_INTERVAL, WAIT_PROGRESS_INTERVAL);
+            let mut ticks = interval_at(
+                Instant::now() + WAIT_PROGRESS_INTERVAL,
+                WAIT_PROGRESS_INTERVAL,
+            );
             loop {
                 ticks.tick().await;
                 let now = worktrees.now_ms();
                 let progress = {
                     let queues = lock(&worktrees.git_queues().0);
                     let queue = queues.projects.get(&key);
-                    let queue = queue.filter(|queue| queue.waiting.iter().any(|job| job.id == job_id));
+                    let queue =
+                        queue.filter(|queue| queue.waiting.iter().any(|job| job.id == job_id));
                     queue.map(|queue| queue.progress_of(job_id, priority, now))
                 };
                 let Some(progress) = progress else { return };
@@ -357,7 +368,10 @@ impl Worktrees {
         let elapsed = self.now_ms() - started_at;
         let waiting = {
             let queues = lock(&self.git_queues().0);
-            queues.projects.get(key).map_or(0, |queue| queue.waiting.len())
+            queues
+                .projects
+                .get(key)
+                .map_or(0, |queue| queue.waiting.len())
         };
         let seconds = (elapsed + 500) / 1000;
         if elapsed >= SLOW_WARNING_MS {
@@ -396,7 +410,11 @@ impl Worktrees {
 
     /// No job that runs or waits can change a file in the project's own folder. An agent may start there beside them.
     pub(crate) fn queue_leaves_project_folder(&self, project_path: &str) -> bool {
-        let leaves_it = |label: &str| LEAVES_PROJECT_FOLDER.iter().any(|start| label.starts_with(start));
+        let leaves_it = |label: &str| {
+            LEAVES_PROJECT_FOLDER
+                .iter()
+                .any(|start| label.starts_with(start))
+        };
         let key = queue_key(self.platform(), project_path);
         let queues = lock(&self.git_queues().0);
         queues.projects.get(&key).is_none_or(|queue| {
@@ -414,7 +432,10 @@ impl Worktrees {
     pub(crate) fn waiting_git_jobs(&self, project_path: &str) -> usize {
         let key = queue_key(self.platform(), project_path);
         let queues = lock(&self.git_queues().0);
-        queues.projects.get(&key).map_or(0, |queue| queue.waiting.len())
+        queues
+            .projects
+            .get(&key)
+            .map_or(0, |queue| queue.waiting.len())
     }
 
     /// `WorktreeManager.scheduleBackgroundPrune(projectPath)`: at most once in ten minutes.
@@ -444,7 +465,11 @@ impl Worktrees {
     }
 
     /// `git worktree prune`: git forgets the worktrees whose folder is gone.
-    pub(crate) async fn prune(&self, project_path: &str, timeout: Duration) -> Result<(), WorktreeError> {
+    pub(crate) async fn prune(
+        &self,
+        project_path: &str,
+        timeout: Duration,
+    ) -> Result<(), WorktreeError> {
         let options = GitSpawnOptions::within(timeout);
         self.git()
             .run_git_with_timeout(project_path, &["worktree", "prune"], options)
@@ -528,7 +553,8 @@ mod tests {
             ..GitLockOptions::default()
         };
         let (user, background) = (at(GitQueuePriority::User), at(GitQueuePriority::Background));
-        let _running = worktrees.with_git_lock("/dev/one", background.clone(), job(&log, "running", &go));
+        let _running =
+            worktrees.with_git_lock("/dev/one", background.clone(), job(&log, "running", &go));
         let mut waiting = Vec::new();
         for (name, options) in [
             ("background 1", &background),
@@ -536,7 +562,11 @@ mod tests {
             ("background 2", &background),
             ("user 2", &user),
         ] {
-            waiting.push(worktrees.with_git_lock("/dev/one", options.clone(), job(&log, name, &go)));
+            waiting.push(worktrees.with_git_lock(
+                "/dev/one",
+                options.clone(),
+                job(&log, name, &go),
+            ));
         }
         for _ in 0..5 {
             settle().await;
@@ -550,7 +580,13 @@ mod tests {
             .into_iter()
             .filter(|line| line.ends_with("starts"))
             .collect();
-        let expected = ["running", "user 1", "user 2", "background 1", "background 2"];
+        let expected = [
+            "running",
+            "user 1",
+            "user 2",
+            "background 1",
+            "background 2",
+        ];
         assert_eq!(starts, expected.map(|name| format!("{name} starts")));
     }
 
@@ -565,12 +601,14 @@ mod tests {
         let runs = Arc::new(AtomicUsize::new(0));
         for _ in 0..2 {
             let runs = Arc::clone(&runs);
-            drop(
-                worktrees.with_git_lock("/dev/one", GitLockOptions::default(), move || async move {
+            drop(worktrees.with_git_lock(
+                "/dev/one",
+                GitLockOptions::default(),
+                move || async move {
                     runs.fetch_add(1, Ordering::SeqCst);
                     Ok::<_, WorktreeError>(())
-                }),
-            );
+                },
+            ));
         }
         let last = worktrees.with_git_lock("/dev/one", GitLockOptions::default(), || async {
             Ok::<_, WorktreeError>("last")
@@ -614,7 +652,8 @@ mod tests {
             }
         };
         let (user, background) = (GitQueuePriority::User, GitQueuePriority::Background);
-        let first = worktrees.with_git_lock("/dev/one", options(user, "fetch"), job(&log, "first", &go));
+        let first =
+            worktrees.with_git_lock("/dev/one", options(user, "fetch"), job(&log, "first", &go));
         settle().await;
         assert!(told.take().is_empty(), "it never waited");
 
@@ -624,9 +663,13 @@ mod tests {
             GitLockOptions::background("prune"),
             job(&log, "behind", &go),
         );
-        let second = worktrees.with_git_lock("/dev/one", options(user, "add"), job(&log, "second", &go));
-        let _third =
-            worktrees.with_git_lock("/dev/one", options(background, "sweep"), job(&log, "third", &go));
+        let second =
+            worktrees.with_git_lock("/dev/one", options(user, "add"), job(&log, "second", &go));
+        let _third = worktrees.with_git_lock(
+            "/dev/one",
+            options(background, "sweep"),
+            job(&log, "third", &go),
+        );
         assert_eq!(
             told.take(),
             ["1 fetch 1200", "3 fetch 1200"],
@@ -641,14 +684,21 @@ mod tests {
         first.await.unwrap();
         settle().await;
         tokio::time::sleep(Duration::from_millis(5_001)).await;
-        assert_eq!(told.take(), ["2 add 0"], "only the last one waits and tells");
+        assert_eq!(
+            told.take(),
+            ["2 add 0"],
+            "only the last one waits and tells"
+        );
         go.notify_waiters();
         second.await.unwrap();
         worktrees.clear_git_queue("/dev/one");
         settle().await;
         told.take();
         tokio::time::sleep(Duration::from_secs(20)).await;
-        assert!(told.take().is_empty(), "a job that was called off tells nothing");
+        assert!(
+            told.take().is_empty(),
+            "a job that was called off tells nothing"
+        );
     }
 
     #[tokio::test]
@@ -658,11 +708,15 @@ mod tests {
         let leaves = || worktrees.queue_leaves_project_folder("/dev/one");
         assert!(leaves(), "nothing runs");
         let start = |options| worktrees.with_git_lock("/dev/one", options, job(&log, "a job", &go));
-        for (label, leaves_it) in LEAVES_PROJECT_FOLDER.iter().map(|label| (*label, true)).chain([
-            ("checkout-branch:1", false),
-            ("pull-pull-request:1", false),
-            ("git-op", false),
-        ]) {
+        for (label, leaves_it) in LEAVES_PROJECT_FOLDER
+            .iter()
+            .map(|label| (*label, true))
+            .chain([
+                ("checkout-branch:1", false),
+                ("pull-pull-request:1", false),
+                ("git-op", false),
+            ])
+        {
             let running = start(GitLockOptions::labeled(label));
             assert_eq!(leaves(), leaves_it, "{label} runs");
             let waiting = start(GitLockOptions::background("auto-fetch"));
@@ -688,7 +742,8 @@ mod tests {
     async fn a_job_from_before_the_project_was_closed_hides_no_switch_of_its_branch() {
         let worktrees = real_worktrees();
         let (log, go) = (Log::default(), Arc::new(Notify::new()));
-        let old = worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "old", &go));
+        let old =
+            worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "old", &go));
         settle().await;
         worktrees.clear_git_queue("/dev/one");
         let go_on = Arc::new(Notify::new());
@@ -708,17 +763,31 @@ mod tests {
     async fn a_closed_project_calls_off_what_waits_and_starts_again() {
         let worktrees = real_worktrees();
         let (log, go) = (Log::default(), Arc::new(Notify::new()));
-        let running =
-            worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "running", &go));
-        let waiting =
-            worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "waiting", &go));
+        let running = worktrees.with_git_lock(
+            "/dev/one",
+            GitLockOptions::default(),
+            job(&log, "running", &go),
+        );
+        let waiting = worktrees.with_git_lock(
+            "/dev/one",
+            GitLockOptions::default(),
+            job(&log, "waiting", &go),
+        );
         worktrees.clear_git_queue("/dev/one");
         let error = waiting.await.unwrap_err();
         assert_eq!(error.to_string(), "Git queue cleared (project closed)");
         assert!(matches!(error, WorktreeError::QueueCleared(_)));
 
-        let next = worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "next", &go));
-        let later = worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "later", &go));
+        let next = worktrees.with_git_lock(
+            "/dev/one",
+            GitLockOptions::default(),
+            job(&log, "next", &go),
+        );
+        let later = worktrees.with_git_lock(
+            "/dev/one",
+            GitLockOptions::default(),
+            job(&log, "later", &go),
+        );
         settle().await;
         assert_eq!(log.take(), ["running starts", "next starts"]);
 
@@ -793,7 +862,8 @@ mod tests {
                 .projects
                 .get("/dev/one")
                 .and_then(|queue| queue.running.as_ref());
-            self.1.note(running.map_or("nothing", |running| &running.label));
+            self.1
+                .note(running.map_or("nothing", |running| &running.label));
         }
     }
 
@@ -810,7 +880,8 @@ mod tests {
             }),
         );
         let options = GitLockOptions::labeled("second");
-        let second = worktrees.with_git_lock("/dev/one", options, || async { Ok::<_, WorktreeError>(()) });
+        let second =
+            worktrees.with_git_lock("/dev/one", options, || async { Ok::<_, WorktreeError>(()) });
         second.await.unwrap();
         assert_eq!(log.take(), ["second"]);
     }
@@ -820,7 +891,11 @@ mod tests {
     async fn tells_of_waiting_only_before_the_job_starts() {
         let worktrees = real_worktrees();
         let (log, go) = (Log::default(), Arc::new(Notify::new()));
-        let first = worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "first", &go));
+        let first = worktrees.with_git_lock(
+            "/dev/one",
+            GitLockOptions::default(),
+            job(&log, "first", &go),
+        );
         let (told, release) = (log.clone(), Arc::clone(&go));
         let options = GitLockOptions {
             on_wait_progress: Some(Arc::new(move |_| {

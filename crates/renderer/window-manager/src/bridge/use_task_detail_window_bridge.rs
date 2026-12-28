@@ -23,8 +23,8 @@ use crate::store::window_store::{OpenWindow, WindowManager};
 pub(crate) fn find_task_window(layer: &WindowManager, task_id: &str) -> Option<String> {
     let state = layer.get();
     let mut windows = state.windows.values();
-    let window =
-        windows.find(|window| window.kind == WindowContentKind::TaskDetail && window.anchor == task_id);
+    let window = windows
+        .find(|window| window.kind == WindowContentKind::TaskDetail && window.anchor == task_id);
     window.map(|window| window.id.clone())
 }
 
@@ -39,7 +39,9 @@ pub fn request_detail_open_from_main(app: &WindowsApp, project_id: &str, task_id
     let work = async move {
         match answer.await {
             // Another window shows it. Without this, the next click on the card would change nothing.
-            Ok(TaskDetailDestination::FocusedExisting { .. }) => asker.host.set_detail_task_id(None),
+            Ok(TaskDetailDestination::FocusedExisting { .. }) => {
+                asker.host.set_detail_task_id(None)
+            }
             Ok(TaskDetailDestination::OpenHere { .. }) => {}
             Err(error) => {
                 tracing::error!(error = error.message, "a task's window did not open");
@@ -103,7 +105,8 @@ impl TaskDetailWindowBridge {
             return;
         }
         let loaded = app.host.load_archived_tasks();
-        let (bridge, project_id, task_id) = (Rc::clone(self), project_id.to_owned(), task_id.to_owned());
+        let (bridge, project_id, task_id) =
+            (Rc::clone(self), project_id.to_owned(), task_id.to_owned());
         let work = async move {
             loaded.await;
             if bridge.app.current_project_id().as_deref() == Some(project_id.as_str()) {

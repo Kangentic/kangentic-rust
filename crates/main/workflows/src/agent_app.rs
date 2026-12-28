@@ -13,8 +13,8 @@ use kangentic_agent_launch::launch::{
     FreshAgentSessionId, ShimLaunch, ShimLaunchStrategy, WorkflowAgentFacts,
 };
 use kangentic_shared_types::{
-    AgentAccountKind, AgentDetectionInfo, AppConfig, ExitSequenceStep, OrUnknown, PermissionMode, Project,
-    Secret, Session, SpawnRemote, StoredCliTarget,
+    AgentAccountKind, AgentDetectionInfo, AppConfig, ExitSequenceStep, OrUnknown, PermissionMode,
+    Project, Secret, Session, SpawnRemote, StoredCliTarget,
 };
 
 use crate::error::Result;
@@ -171,7 +171,12 @@ pub trait AgentAdapters {
     ) -> LocalBoxFuture<'a, Result<Vec<AgentDetectionInfo>>>;
 
     /// `kangenticMcpBlockedReason`: why the app's tools cannot reach the agent in this folder.
-    fn mcp_blocked_reason(&self, agent: &str, folder: &str, target: Option<&CliTarget>) -> Option<String>;
+    fn mcp_blocked_reason(
+        &self,
+        agent: &str,
+        folder: &str,
+        target: Option<&CliTarget>,
+    ) -> Option<String>;
 
     /// `createSessionId`, for an agent whose facts say that it has it.
     fn create_session_id<'a>(
@@ -203,13 +208,18 @@ pub trait AgentAdapters {
     ///
     /// # Errors
     /// When the adapter cannot make them.
-    fn session_env(&self, agent: &str, command: &AgentCommand) -> Result<Option<IndexMap<String, Secret>>>;
+    fn session_env(
+        &self,
+        agent: &str,
+        command: &AgentCommand,
+    ) -> Result<Option<IndexMap<String, Secret>>>;
 
     /// `getExitSequence`
     fn exit_sequence(&self, agent: &str) -> Option<Vec<ExitSequenceStep>>;
 
     /// `describeStartupFailure`: what the output says of a start that failed.
-    fn describe_startup_failure(&self, agent: &str, output: &str, exit_code: i64) -> Option<String>;
+    fn describe_startup_failure(&self, agent: &str, output: &str, exit_code: i64)
+    -> Option<String>;
 
     /// `releaseCommandHold`: takes back what a command that will not run wrote for its session.
     fn release_command_hold(&self, agent: &str, folder: &str, session_id: &str);

@@ -9,8 +9,9 @@ use kangentic_agent_common::agent::host_files as place;
 use kangentic_agent_common::process::NodeError;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
-    HostCommandRequest, HostFileWrite, HostWriteResult, JsonPatchOp, JsonPatchRefusal, JsonPatchRequest,
-    JsonPatchResult, PathPresence, ReadFileResult, RemoveFilesResult, is_host_command_not_started,
+    HostCommandRequest, HostFileWrite, HostWriteResult, JsonPatchOp, JsonPatchRefusal,
+    JsonPatchRequest, JsonPatchResult, PathPresence, ReadFileResult, RemoveFilesResult,
+    is_host_command_not_started,
 };
 use kangentic_shared_types::Number;
 
@@ -130,23 +131,31 @@ fn link_command(request: place::HostCommandRequest) -> HostCommandRequest {
 }
 
 impl place::SshPlaceFiles for FilesOfPlace {
-    fn read_file<'a>(&'a self, host_path: &'a str) -> place::HostAnswer<'a, place::HostFileContent> {
+    fn read_file<'a>(
+        &'a self,
+        host_path: &'a str,
+    ) -> place::HostAnswer<'a, place::HostFileContent> {
         answer(self.0.read_file(host_path), |read| place::HostFileContent {
             exists: read.exists,
             content: read.content,
         })
     }
 
-    fn json_patch(&self, request: place::JsonPatchRequest) -> place::HostAnswer<'_, place::JsonPatchResult> {
+    fn json_patch(
+        &self,
+        request: place::JsonPatchRequest,
+    ) -> place::HostAnswer<'_, place::JsonPatchResult> {
         let request = JsonPatchRequest {
             path: request.path,
             ops: request.ops.into_iter().map(link_operation).collect(),
             lock_directory: request.lock_directory,
         };
-        answer(self.0.json_patch(&request), |result| place::JsonPatchResult {
-            applied: result.applied,
-            changed: result.changed,
-            reason: result.reason.map(|reason| refusal_text(reason).to_owned()),
+        answer(self.0.json_patch(&request), |result| {
+            place::JsonPatchResult {
+                applied: result.applied,
+                changed: result.changed,
+                reason: result.reason.map(|reason| refusal_text(reason).to_owned()),
+            }
         })
     }
 

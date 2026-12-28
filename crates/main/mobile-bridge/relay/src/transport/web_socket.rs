@@ -93,7 +93,11 @@ impl NetworkSockets {
         Ok(Self::with(runtime, config, Some(proxy)))
     }
 
-    fn with(runtime: Handle, mut config: ClientConfig, proxy: Option<Arc<dyn SystemProxy>>) -> Self {
+    fn with(
+        runtime: Handle,
+        mut config: ClientConfig,
+        proxy: Option<Arc<dyn SystemProxy>>,
+    ) -> Self {
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
         Self {
             runtime,
@@ -280,13 +284,20 @@ impl Dialed {
 
     async fn secure(&self, line: Line, host: &str) -> Result<Line, BoxError> {
         // An IPv6 address is in brackets in a URL, and without them in a certificate.
-        let name = host.trim_start_matches('[').trim_end_matches(']').to_owned();
+        let name = host
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_owned();
         let secured = self.tls.connect(ServerName::try_from(name)?, line).await?;
         Ok(Box::new(secured))
     }
 
     /// Passes frames both ways until the connection ends.
-    async fn carry(&self, socket: WebSocketStream<Line>, mut orders: UnboundedReceiver<Command>) -> Ending {
+    async fn carry(
+        &self,
+        socket: WebSocketStream<Line>,
+        mut orders: UnboundedReceiver<Command>,
+    ) -> Ending {
         let (mut sink, mut stream) = socket.split();
         let sending = async {
             // No order any more means that the client is gone.
@@ -325,7 +336,9 @@ impl Dialed {
             None => Ending::abnormal(String::new()),
             Some(frame) => Ending {
                 code: frame.as_ref().map_or(NO_CODE, |frame| frame.code.into()),
-                reason: frame.map(|frame| frame.reason.to_string()).unwrap_or_default(),
+                reason: frame
+                    .map(|frame| frame.reason.to_string())
+                    .unwrap_or_default(),
                 was_clean: true,
             },
         }

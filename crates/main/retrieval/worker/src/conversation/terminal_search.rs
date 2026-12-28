@@ -35,7 +35,12 @@ fn search(
     match_query: &str,
 ) -> Result<Vec<CommandTerminalHistorySearchHit>, IndexError> {
     let store = RetrievalStore::new(connection);
-    let lexical = store.search_lexical(match_query, CHUNKS_PER_SEARCH, &[COMMAND_TERMINAL_CORPUS], None)?;
+    let lexical = store.search_lexical(
+        match_query,
+        CHUNKS_PER_SEARCH,
+        &[COMMAND_TERMINAL_CORPUS],
+        None,
+    )?;
     let chunk_ids: Vec<i64> = lexical.iter().map(|hit| hit.chunk_id).collect();
     let conversations: HashMap<i64, String> = store
         .chunks(&chunk_ids)?

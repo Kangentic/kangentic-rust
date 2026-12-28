@@ -28,6 +28,9 @@ pub fn resolve_browser_automation_config(
         allow_interaction: flag(|config| config.allow_interaction, true),
         allow_navigation: flag(|config| config.allow_navigation, true),
         allow_eval: flag(|config| config.allow_eval, false),
-        restrict_navigation_to_localhost: flag(|config| config.restrict_navigation_to_localhost, false),
+        restrict_navigation_to_localhost: flag(
+            |config| config.restrict_navigation_to_localhost,
+            false,
+        ),
     }
 }

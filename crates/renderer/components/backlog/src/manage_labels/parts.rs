@@ -24,7 +24,10 @@ pub fn backlog_patch(backlog: &AppConfigBacklog) -> ConfigPatch {
 }
 
 pub fn skip_delete_confirm_patch() -> ConfigPatch {
-    ConfigPatch(Map::from_iter([("skipDeleteConfirm".to_owned(), json!(true))]))
+    ConfigPatch(Map::from_iter([(
+        "skipDeleteConfirm".to_owned(),
+        json!(true),
+    )]))
 }
 
 /// The toolbar button that opens a menu.

@@ -98,7 +98,9 @@ fn moves_the_cursor_as_monaco_does() {
         let steps: Vec<Step> = case.argument(4);
         let answers = steps.into_iter().map(|step| {
             if let Step::Hide(_, hidden) = &step {
-                let hidden = hidden.iter().map(|(start, end)| LineRange::new(*start, *end));
+                let hidden = hidden
+                    .iter()
+                    .map(|(start, end)| LineRange::new(*start, *end));
                 if rows.hide(&hidden.collect::<Vec<_>>()) {
                     cursor = cursor.placed_again(Page {
                         text: &text,
@@ -136,7 +138,9 @@ fn moves_the_cursor_as_monaco_does() {
                         Shown::No => Value::Null,
                         Shown::Down => json!(false),
                         Shown::DownAndAcross => json!(true),
-                        Shown::First | Shown::Last => unreachable!("only a block of columns is shown so"),
+                        Shown::First | Shown::Last => {
+                            unreachable!("only a block of columns is shown so")
+                        }
                     });
                 }
                 Step::Select(_, anchor_line, anchor, line, column) => {
@@ -232,7 +236,9 @@ fn frames_the_brackets_around_the_cursor_as_monaco_does() {
     for case in load(FOLDER, "framed-brackets") {
         let mut pane = pane(&case.argument::<String>(0), &case.argument::<String>(1));
         let selections: Vec<[usize; 4]> = case.argument(2);
-        let framed = selections.into_iter().map(|own| framed(&mut pane, vec![own]));
+        let framed = selections
+            .into_iter()
+            .map(|own| framed(&mut pane, vec![own]));
         case.assert_returns(&framed.collect::<Vec<_>>());
     }
     for case in load(FOLDER, "framed-for-several") {
@@ -260,14 +266,16 @@ fn finds_the_selected_text_elsewhere_as_monaco_does() {
             whole_words: case.argument(2),
         };
         let selections: Vec<[usize; 4]> = case.argument(3);
-        let found = selections.into_iter().map(|[anchor_line, anchor, line, column]| {
-            let selection = Selection {
-                anchor: Position::new(anchor_line, anchor),
-                cursor: Position::new(line, column),
-            };
-            let found = same_texts(&text, selection, matching);
-            found.into_iter().map(ends).collect::<Vec<_>>()
-        });
+        let found = selections
+            .into_iter()
+            .map(|[anchor_line, anchor, line, column]| {
+                let selection = Selection {
+                    anchor: Position::new(anchor_line, anchor),
+                    cursor: Position::new(line, column),
+                };
+                let found = same_texts(&text, selection, matching);
+                found.into_iter().map(ends).collect::<Vec<_>>()
+            });
         case.assert_returns(&found.collect::<Vec<_>>());
     }
 }

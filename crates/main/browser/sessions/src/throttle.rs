@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use kangentic_browser_cdp::{NO_NETWORK_CONDITIONS, NetworkConditions, RequestHoldRule, ThrottleState};
+use kangentic_browser_cdp::{
+    NO_NETWORK_CONDITIONS, NetworkConditions, RequestHoldRule, ThrottleState,
+};
 use kangentic_shared_domain::js;
 use serde::{Deserialize, Serialize};
 
@@ -71,7 +73,11 @@ impl NetworkPreset {
     const fn conditions(self) -> NetworkConditions {
         match self {
             Self::None => NO_NETWORK_CONDITIONS,
-            Self::Fast4g => online(60.0 * 2.75, 9_000_000.0 / 8.0 * 0.9, 1_500_000.0 / 8.0 * 0.9),
+            Self::Fast4g => online(
+                60.0 * 2.75,
+                9_000_000.0 / 8.0 * 0.9,
+                1_500_000.0 / 8.0 * 0.9,
+            ),
             Self::Slow4g => online(150.0 * 3.75, 1_600_000.0 / 8.0 * 0.9, 750_000.0 / 8.0 * 0.9),
             Self::ThreeG => online(400.0 * 5.0, 500_000.0 / 8.0 * 0.8, 500_000.0 / 8.0 * 0.8),
             Self::Offline => NetworkConditions {
@@ -252,7 +258,10 @@ fn accepted(was_accepted: bool, what: &str) -> Result<(), BodyError> {
 }
 
 async fn change(guest: &Guest, request: ThrottleRequest) -> Result<(), BodyError> {
-    let current = guest.driver.throttle_state().and_then(|state| state.network);
+    let current = guest
+        .driver
+        .throttle_state()
+        .and_then(|state| state.network);
     let network = match resolve_network_conditions(&request, current) {
         NetworkChange::Keep => None,
         NetworkChange::Lift => Some(None),
@@ -265,10 +274,16 @@ async fn change(guest: &Guest, request: ThrottleRequest) -> Result<(), BodyError
         )?;
     }
     if let Some(rate) = request.cpu_slowdown {
-        accepted(guest.driver.set_cpu_throttling_rate(rate).await, "CPU slowdown")?;
+        accepted(
+            guest.driver.set_cpu_throttling_rate(rate).await,
+            "CPU slowdown",
+        )?;
     }
     if let Some(delays) = request.delays {
-        accepted(guest.driver.set_request_holds(delays).await, "request holds")?;
+        accepted(
+            guest.driver.set_request_holds(delays).await,
+            "request holds",
+        )?;
     }
     Ok(())
 }

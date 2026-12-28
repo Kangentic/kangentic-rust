@@ -42,9 +42,9 @@ mod outside;
 mod start;
 
 pub use automations::{
-    AutomationGroup, AutomationRunner, CheckConditions, ColumnAutomations, ConditionCall, ConditionGap,
-    ConditionGapCause, ConditionInput, ConditionMove, ConditionRow, ConditionTask, ConditionsUnchecked,
-    GroupColumns, GroupError, GroupOptions, HeldRow, condition_input,
+    AutomationGroup, AutomationRunner, CheckConditions, ColumnAutomations, ConditionCall,
+    ConditionGap, ConditionGapCause, ConditionInput, ConditionMove, ConditionRow, ConditionTask,
+    ConditionsUnchecked, GroupColumns, GroupError, GroupOptions, HeldRow, condition_input,
 };
 pub use early::EarlyStart;
 pub use hosts::ProjectStartHosts;
@@ -306,7 +306,8 @@ impl AgentStarts {
     fn attachment_paths(&self, task_id: &str) -> Result<Vec<String>, RepositoryError> {
         self.parts.rows.read(|connection, stamps| {
             // Only the rows are read, and no file.
-            AttachmentRepository::new(connection, stamps, &LocalAttachmentFiles).get_paths_for_task(task_id)
+            AttachmentRepository::new(connection, stamps, &LocalAttachmentFiles)
+                .get_paths_for_task(task_id)
         })
     }
 }

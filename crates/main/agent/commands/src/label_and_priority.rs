@@ -10,7 +10,8 @@ use serde_json::{Map, Value};
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
 
-pub(crate) const LABELS_NOT_A_LIST: &str = "labels must be a list of names or { name, color } entries.";
+pub(crate) const LABELS_NOT_A_LIST: &str =
+    "labels must be a list of names or { name, color } entries.";
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct LabelEntries {
@@ -66,8 +67,12 @@ pub(crate) fn keep_label_colors(context: &CommandContext, colors: IndexMap<Strin
         .map(|(name, color)| (name, color.into()))
         .collect();
     let in_order = in_property_order(&colors).into_iter();
-    let in_order = in_order.filter_map(|(name, color)| Some((name.clone(), color.as_str()?.to_owned())));
-    context.app.task_changes.label_colors_changed(&in_order.collect());
+    let in_order =
+        in_order.filter_map(|(name, color)| Some((name.clone(), color.as_str()?.to_owned())));
+    context
+        .app
+        .task_changes
+        .label_colors_changed(&in_order.collect());
 }
 
 /// `priorityScaleOf`: the project's priorities, or the ones a new project has.

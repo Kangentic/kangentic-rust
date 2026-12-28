@@ -2,7 +2,9 @@
 
 use std::sync::{Arc, LazyLock};
 
-use kangentic_agent_common::agent::agent_detector::{AgentDetector, AgentDetectorConfig, DetectionServices};
+use kangentic_agent_common::agent::agent_detector::{
+    AgentDetector, AgentDetectorConfig, DetectionServices,
+};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::launch::standard_unix_fallback_paths;
 use kangentic_agent_launch::terminal::{ProgramStatusParser, ProgramStatusParserOptions};
@@ -48,7 +50,8 @@ pub fn clean_goose_transcript(raw_text: &str, handoff: &dyn HandoffText) -> Opti
 pub fn parse_goose_version(raw: &str) -> Option<String> {
     static NAMED: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"^goose(?:-cli)?\s+v?(\d[\w.+-]*)", "i"));
-    static BARE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^v?(\d+\.\d+\.\d+[\w.+-]*)", "i"));
+    static BARE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^v?(\d+\.\d+\.\d+[\w.+-]*)", "i"));
     let banner = crate::js::trim(raw);
     let version = NAMED.group(banner, 1).or_else(|| BARE.group(banner, 1));
     version.map(str::to_owned)
@@ -58,7 +61,8 @@ pub fn parse_goose_version(raw: &str) -> Option<String> {
 #[must_use]
 pub fn goose_detector(services: Arc<DetectionServices>, home: &str) -> AgentDetector {
     let parse_version = Arc::new(|raw: &str| parse_goose_version(raw));
-    let fallback_paths = standard_unix_fallback_paths(&*services.files, services.platform, home, "goose");
+    let fallback_paths =
+        standard_unix_fallback_paths(&*services.files, services.platform, home, "goose");
     let config = AgentDetectorConfig {
         fallback_paths,
         supports_wsl_cli: true,

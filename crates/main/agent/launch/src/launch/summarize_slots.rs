@@ -25,7 +25,10 @@ impl SummarizeSlots {
         while calls.front().is_some_and(|call| *call < cutoff) {
             calls.pop_front();
         }
-        #[expect(clippy::cast_precision_loss, reason = "nobody makes 2^53 calls an hour")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "nobody makes 2^53 calls an hour"
+        )]
         if calls.len() as f64 >= limit_per_hour {
             return false;
         }

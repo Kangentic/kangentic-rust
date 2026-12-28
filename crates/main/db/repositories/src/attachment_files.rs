@@ -247,7 +247,10 @@ pub fn attachment_disk_name(id: &str, filename: &str) -> String {
         .map(|dot| &name[dot..])
         .filter(|extension| extension.len() <= 16)
         .unwrap_or_default();
-    format!("{}{extension}", &name[..MAX_DISK_NAME_LENGTH - extension.len()])
+    format!(
+        "{}{extension}",
+        &name[..MAX_DISK_NAME_LENGTH - extension.len()]
+    )
 }
 
 /// The name with `_` for every character that some file system refuses. A character outside the basic plane
@@ -259,7 +262,11 @@ pub fn sanitize_attachment_filename(filename: &str) -> String {
         if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') {
             name.push(character);
         } else {
-            name.push_str(if character.len_utf16() == 2 { "__" } else { "_" });
+            name.push_str(if character.len_utf16() == 2 {
+                "__"
+            } else {
+                "_"
+            });
         }
     }
     name

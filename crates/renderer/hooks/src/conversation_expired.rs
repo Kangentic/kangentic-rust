@@ -6,7 +6,10 @@ use kangentic_shared_types::ConversationExpiredNotice;
 use crate::datetime::LocalTime;
 
 #[must_use]
-pub fn describe_conversation_expired(notice: &ConversationExpiredNotice, time: &LocalTime) -> String {
+pub fn describe_conversation_expired(
+    notice: &ConversationExpiredNotice,
+    time: &LocalTime,
+) -> String {
     let last_active = notice
         .last_active_at
         .as_ref()

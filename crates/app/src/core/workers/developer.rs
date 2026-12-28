@@ -6,8 +6,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use kangentic_devtools_screens::worker::{
-    DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, TurnLedger, TurnUsageInput as SeededTurn,
-    TurnUsageOwner as SeededOwner,
+    DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, TurnLedger,
+    TurnUsageInput as SeededTurn, TurnUsageOwner as SeededOwner,
 };
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_retrieval_index::connection::IndexError;

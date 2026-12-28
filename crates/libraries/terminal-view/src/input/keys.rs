@@ -86,7 +86,8 @@ pub fn press(key: &Key<'_>, application_cursor_keys: bool, platform: Platform) -
         meta,
         ..
     } = key.held;
-    let modifiers = 1 + u8::from(shift) + 2 * u8::from(alt) + 4 * u8::from(ctrl) + 8 * u8::from(meta);
+    let modifiers =
+        1 + u8::from(shift) + 2 * u8::from(alt) + 4 * u8::from(ctrl) + 8 * u8::from(meta);
     let is_plain = modifiers == 1;
 
     let arrow = |last: char| {
@@ -137,7 +138,11 @@ pub fn press(key: &Key<'_>, application_cursor_keys: bool, platform: Platform) -
                 "UIKeyInputLeftArrow" => Some('D'),
                 _ => None,
             };
-            let start = if application_cursor_keys { "\x1bO" } else { "\x1b[" };
+            let start = if application_cursor_keys {
+                "\x1bO"
+            } else {
+                "\x1b["
+            };
             last.map(|last| format!("{start}{last}"))
         }
         8 => Some(after_escape(if ctrl { "\x08" } else { "\x7f" })),
@@ -242,7 +247,11 @@ fn with_alt(key: &Key<'_>) -> Option<String> {
     let text = if let Some(symbol) = symbol(key.number, shift) {
         String::from(symbol)
     } else if matches!(key.number, 65..=90) {
-        let text = character(if ctrl { key.number - 64 } else { key.number + 32 })?;
+        let text = character(if ctrl {
+            key.number - 64
+        } else {
+            key.number + 32
+        })?;
         if shift { text.to_uppercase() } else { text }
     } else if key.number == 32 {
         String::from(if ctrl { '\0' } else { ' ' })

@@ -31,7 +31,8 @@ pub struct MobileStreamsPage {
 /// So `['a', 'b']` after `['a', 'a']` counts as the same.
 fn apply_if_changed(sessions: &Store<SessionState>, session_ids: Vec<String>) {
     let current = Shared::clone(&sessions.get().mobile_terminal_streamed_session_ids);
-    let is_same = current.len() == session_ids.len() && current.iter().all(|id| session_ids.contains(id));
+    let is_same =
+        current.len() == session_ids.len() && current.iter().all(|id| session_ids.contains(id));
     if !is_same {
         sessions.set(|state| state.mobile_terminal_streamed_session_ids = Shared::new(session_ids));
     }

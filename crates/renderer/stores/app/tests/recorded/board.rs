@@ -2,11 +2,11 @@
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{
-    AutomationRunAgainResult, AutomationWriteInput, BoardArchivedPreview, BoardConfigGetShortcutsResultItem,
-    BoardProfile, ColumnAutomation, GitPendingChangesInput, GitPendingChangesResult, Swimlane,
-    SwimlaneCreateInput, SwimlaneUpdateInput, Task, TaskBulkDeleteProgress, TaskBulkDeleteResult,
-    TaskCreateInput, TaskMoveInput, TaskSetRuntimeOverrideInput, TaskSetRuntimeOverrideResult,
-    TaskUnarchiveInput, TaskUpdateInput,
+    AutomationRunAgainResult, AutomationWriteInput, BoardArchivedPreview,
+    BoardConfigGetShortcutsResultItem, BoardProfile, ColumnAutomation, GitPendingChangesInput,
+    GitPendingChangesResult, Swimlane, SwimlaneCreateInput, SwimlaneUpdateInput, Task,
+    TaskBulkDeleteProgress, TaskBulkDeleteResult, TaskCreateInput, TaskMoveInput,
+    TaskSetRuntimeOverrideInput, TaskSetRuntimeOverrideResult, TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_stores::window::Answer;
 use kangentic_ui_stores::{Shared, Subscription};
@@ -103,7 +103,12 @@ impl BoardWindow for FakeWindow {
         not_asked()
     }
 
-    fn run_automation_again(&self, _: &str, _: &str, _: Option<&str>) -> Answer<AutomationRunAgainResult> {
+    fn run_automation_again(
+        &self,
+        _: &str,
+        _: &str,
+        _: Option<&str>,
+    ) -> Answer<AutomationRunAgainResult> {
         not_asked()
     }
 

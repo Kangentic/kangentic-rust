@@ -98,7 +98,9 @@ impl<Entry: Clone + 'static> Registry<Entry> {
         loop {
             let next = {
                 let entries = self.0.borrow();
-                let mut later = entries.by_key.range((Bound::Excluded(last), Bound::Unbounded));
+                let mut later = entries
+                    .by_key
+                    .range((Bound::Excluded(last), Bound::Unbounded));
                 later.next().map(|(key, entry)| (*key, entry.clone()))
             };
             let Some((key, entry)) = next else { return };

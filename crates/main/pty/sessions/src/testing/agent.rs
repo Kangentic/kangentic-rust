@@ -21,11 +21,13 @@ use kangentic_pty_lifecycle::readers::session_history_reader::{
 };
 use kangentic_pty_lifecycle::readers::status_file_reader::StatusFileHook;
 use kangentic_pty_lifecycle::spawn::typed_launch::TypedLaunchRoute;
-use kangentic_shared_content::error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
+use kangentic_shared_content::error_reporting::user_configuration_error::{
+    UserSetupFailure, UserSetupMatch,
+};
 use kangentic_shared_types::{
     AgentStartupScreen, Number, SessionEvent, SessionIdHookLoadEvidence, SessionIdLoginEvidence,
-    SessionIdStoreEvidence, SessionStartReport, SessionUsage, SessionUsagePatch, StartupScreenFacts,
-    StoredCliTarget,
+    SessionIdStoreEvidence, SessionStartReport, SessionUsage, SessionUsagePatch,
+    StartupScreenFacts, StoredCliTarget,
 };
 use regex::Regex;
 use serde::{Deserialize, Deserializer};
@@ -35,8 +37,8 @@ use super::disk::MemoryDisk;
 use super::outside::after;
 use super::{FakeMain, StoryLog};
 use crate::agent::{
-    BackgroundMove, Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, ReadScreen, SessionAgent,
-    StoreQuery,
+    BackgroundMove, Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, ReadScreen,
+    SessionAgent, StoreQuery,
 };
 
 /// Answers that every clone of an agent takes from.
@@ -132,11 +134,17 @@ impl StatusFileHook for FakeAgent {
 }
 
 impl SessionHistoryHook for FakeAgent {
-    fn locate(&self, lookup: HistoryLookup) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
+    fn locate(
+        &self,
+        lookup: HistoryLookup,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
         self.note(json!(["agent", "locates", {
             "agentSessionId": lookup.agent_session_id, "cwd": lookup.cwd, "cliTarget": lookup.cli_target,
         }]));
-        let there = self.history.clone().filter(|file| self.disk.stat(file).is_ok());
+        let there = self
+            .history
+            .clone()
+            .filter(|file| self.disk.stat(file).is_ok());
         after(self.timers.as_ref().unwrap(), LOOK_ON_DISK_MS, Ok(there))
     }
 
@@ -163,7 +171,9 @@ impl SessionHistoryHook for FakeAgent {
 impl SessionParser for FakeParser {
     fn session_id_from_hook(&self, hook_context: &str) -> Option<String> {
         let id = &read_as::<Value>(hook_context)["agentSessionId"];
-        id.as_str().filter(|_| self.1.reads_hook()).map(str::to_owned)
+        id.as_str()
+            .filter(|_| self.1.reads_hook())
+            .map(str::to_owned)
     }
 
     fn follows_session_start_moves(&self) -> bool {
@@ -339,7 +349,10 @@ impl SessionAgent for FakeAgent {
         !self.history_is_part
     }
 
-    fn confirm_background_move(&self, moved: BackgroundMove) -> Option<LocalBoxFuture<'static, bool>> {
+    fn confirm_background_move(
+        &self,
+        moved: BackgroundMove,
+    ) -> Option<LocalBoxFuture<'static, bool>> {
         let answers = self.moves.as_ref().filter(|_| self.reads)?;
         self.note(json!(["agent", "moved", {
             "cwd": moved.cwd,
@@ -370,7 +383,11 @@ impl SessionAgent for FakeAgent {
         Some(file.into())
     }
 
-    fn terminated_shells(&self, conversation: Conversation<'_>, shell_ids: &[String]) -> Vec<String> {
+    fn terminated_shells(
+        &self,
+        conversation: Conversation<'_>,
+        shell_ids: &[String],
+    ) -> Vec<String> {
         if self.shell_file.is_some() {
             self.note(json!(["agent", "endedShells", {
                 "cwd": conversation.cwd,
@@ -424,7 +441,9 @@ impl SessionAgent for FakeAgent {
     fn screen_blocker(&self) -> Option<ReadScreen<String>> {
         let holding = self.holding.clone()?;
         Some(Rc::new(move |frame| {
-            frame.contains(&holding).then(|| "a dialog is open".to_owned())
+            frame
+                .contains(&holding)
+                .then(|| "a dialog is open".to_owned())
         }))
     }
 
@@ -434,22 +453,33 @@ impl SessionAgent for FakeAgent {
 }
 
 /// The agent of a recorded row.
-pub fn recorded<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Rc<dyn SessionAgent>>, D::Error> {
+pub fn recorded<'de, D: Deserializer<'de>>(
+    value: D,
+) -> Result<Option<Rc<dyn SessionAgent>>, D::Error> {
     let agent = Option::<FakeAgent>::deserialize(value)?;
     Ok(agent.map(|agent| Rc::new(agent) as Rc<dyn SessionAgent>))
 }
 
-pub fn recorded_route<'de, D: Deserializer<'de>>(value: D) -> Result<Option<TypedLaunchRoute>, D::Error> {
+pub fn recorded_route<'de, D: Deserializer<'de>>(
+    value: D,
+) -> Result<Option<TypedLaunchRoute>, D::Error> {
     let word = Option::<String>::deserialize(value)?;
     let routes = [
         TypedLaunchRoute::Typed,
         TypedLaunchRoute::Launcher,
         TypedLaunchRoute::ShimDirect,
     ];
-    Ok(word.map(|word| routes.into_iter().find(|route| route.as_str() == word).unwrap()))
+    Ok(word.map(|word| {
+        routes
+            .into_iter()
+            .find(|route| route.as_str() == word)
+            .unwrap()
+    }))
 }
 
-pub fn recorded_node<'de, D: Deserializer<'de>>(value: D) -> Result<Option<HookNodeState>, D::Error> {
+pub fn recorded_node<'de, D: Deserializer<'de>>(
+    value: D,
+) -> Result<Option<HookNodeState>, D::Error> {
     let word = Option::<String>::deserialize(value)?;
     let states = [
         HookNodeState::Yes,

@@ -4,8 +4,8 @@ use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::agents::List;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AgentDetectionInfoHostStatus, AppConfig, DEFAULT_AGENT, Project, StoredCliTarget,
-    agent_default_permission, default_permissions,
+    AgentDetectionInfo, AgentDetectionInfoHostStatus, AppConfig, DEFAULT_AGENT, Project,
+    StoredCliTarget, agent_default_permission, default_permissions,
 };
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::Tooltip;
@@ -17,7 +17,9 @@ use kangentic_ui_hooks::use_agent_capability_resolution::use_agent_capability_re
 use kangentic_ui_hooks::use_known_models::{
     use_model_aliases, use_model_context_windows, use_model_display_names,
 };
-use kangentic_ui_kit::icon::{BOT, CHECK, CIRCLE_EXCLAMATION_POINT, COPY, REFRESH_CW, SQUARE_TERMINAL};
+use kangentic_ui_kit::icon::{
+    BOT, CHECK, CIRCLE_EXCLAMATION_POINT, COPY, REFRESH_CW, SQUARE_TERMINAL,
+};
 use kangentic_ui_kit::{Icon, use_core};
 use kangentic_ui_settings_panel::app::use_stats_accounts_app;
 use kangentic_ui_settings_panel::setting_props;
@@ -66,7 +68,10 @@ fn use_shown_agents(
     let core = use_core();
     let app = use_stats_accounts_app();
     let current_path = use_store(app.projects.store(), |state| {
-        state.current_project.as_ref().map(|project| project.path.clone())
+        state
+            .current_project
+            .as_ref()
+            .map(|project| project.path.clone())
     });
     let mut listed = use_signal(|| None::<ListedFor>);
     let other_path = project
@@ -193,7 +198,12 @@ fn is_signed_out(agent: &AgentDetectionInfo) -> bool {
 
 /// The command that signs in, to copy.
 #[component]
-fn LoginLine(agent_name: String, command: &'static str, copied: bool, oncopied: EventHandler<()>) -> Element {
+fn LoginLine(
+    agent_name: String,
+    command: &'static str,
+    copied: bool,
+    oncopied: EventHandler<()>,
+) -> Element {
     let copy = move |_| {
         if let Some(window) = page::window() {
             let written = window.navigator().clipboard().write_text(command);
@@ -262,10 +272,9 @@ fn CliPathRow(
             displayName = &agent.display_name
         )
     };
-    let detail = agent
-        .detection_error
-        .clone()
-        .filter(|error| !error.is_empty() && !agent.found && agent.unsupported_target != Some(true));
+    let detail = agent.detection_error.clone().filter(|error| {
+        !error.is_empty() && !agent.found && agent.unsupported_target != Some(true)
+    });
     let login = agent_login_command(Some(&name)).filter(|_| is_signed_out(&agent));
     let save = {
         let (name, value) = (name.clone(), value.clone());
@@ -324,7 +333,10 @@ fn CliPathRow(
 
 /// What new sessions of the project start with.
 #[component]
-fn ProjectDefaultsCard(config: Shared<AppConfig>, agents: Shared<Vec<AgentDetectionInfo>>) -> Element {
+fn ProjectDefaultsCard(
+    config: Shared<AppConfig>,
+    agents: Shared<Vec<AgentDetectionInfo>>,
+) -> Element {
     let app = use_stats_accounts_app();
     let configs = app.configs.store();
     let update_project = use_scoped_update(SettingScope::Project);
@@ -333,7 +345,9 @@ fn ProjectDefaultsCard(config: Shared<AppConfig>, agents: Shared<Vec<AgentDetect
         || DEFAULT_AGENT.to_owned(),
         |project| project.default_agent.clone(),
     );
-    let model = project.as_ref().and_then(|project| project.default_model.clone());
+    let model = project
+        .as_ref()
+        .and_then(|project| project.default_model.clone());
     let effort = project
         .as_ref()
         .and_then(|project| project.default_effort.clone());
@@ -368,7 +382,11 @@ fn ProjectDefaultsCard(config: Shared<AppConfig>, agents: Shared<Vec<AgentDetect
             let changes = permission != config.agent.permission_mode;
             drop(go_on(async move {
                 let projects = &app.projects;
-                if projects.set_default_agent(&project.id, &name).await.is_err() {
+                if projects
+                    .set_default_agent(&project.id, &name)
+                    .await
+                    .is_err()
+                {
                     return;
                 }
                 if changes {
@@ -482,7 +500,12 @@ pub fn AgentTab(
     let project = use_settings_project();
     let mut refreshing = use_signal(|| false);
     let refresh_count = use_signal(|| 0_u32);
-    let agents = use_shown_agents(&global_config, agent_list, project.as_deref(), refresh_count());
+    let agents = use_shown_agents(
+        &global_config,
+        agent_list,
+        project.as_deref(),
+        refresh_count(),
+    );
     let agent = project
         .as_ref()
         .map_or(DEFAULT_AGENT, |project| project.default_agent.as_str());

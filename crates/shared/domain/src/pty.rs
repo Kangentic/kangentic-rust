@@ -16,7 +16,11 @@ pub const PTY_HOST_LOST_NOTICE_WINDOW_MS: u64 = 5_000;
 
 /// From a window.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ToPtyHostPortMessage {
     Write {
         session_id: String,
@@ -31,7 +35,11 @@ pub enum ToPtyHostPortMessage {
 
 /// To a window.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum FromPtyHostPortMessage {
     Data { session_id: String, data: String },
     Scrollback { request_id: Number, data: String },
@@ -42,8 +50,13 @@ pub enum FromPtyHostPortMessage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged, rename_all_fields = "camelCase")]
 pub enum ScrollbackInvokeResult {
-    SentToPort { sent_to_port: Is<true> },
-    Returned { sent_to_port: Is<false>, data: String },
+    SentToPort {
+        sent_to_port: Is<true>,
+    },
+    Returned {
+        sent_to_port: Is<false>,
+        data: String,
+    },
 }
 
 /// Input that is timed until the terminal answers it.

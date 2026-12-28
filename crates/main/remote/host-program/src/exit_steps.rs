@@ -22,7 +22,8 @@ pub fn write_exit_steps(runtime: &Handle, write: Write, steps: Vec<ExitSequenceS
             ExitSequenceStep::Pause(pause) => pause,
         };
         if steps.len() > 0 {
-            let pause = Duration::try_from_secs_f64(pause.delay_ms.get() / 1000.0).unwrap_or_default();
+            let pause =
+                Duration::try_from_secs_f64(pause.delay_ms.get() / 1000.0).unwrap_or_default();
             let later = runtime.clone();
             runtime.spawn(async move {
                 sleep(pause).await;
@@ -79,7 +80,13 @@ mod tests {
         );
         sleep(Duration::from_secs(1)).await;
         let typed = typed.lock().unwrap();
-        let told: Vec<_> = typed.iter().map(|(text, at)| (text.as_str(), *at)).collect();
-        assert_eq!(told, [("\u{1b}", 0), ("\u{3}", 0), ("/exit", 300), ("\r", 350)]);
+        let told: Vec<_> = typed
+            .iter()
+            .map(|(text, at)| (text.as_str(), *at))
+            .collect();
+        assert_eq!(
+            told,
+            [("\u{1b}", 0), ("\u{3}", 0), ("/exit", 300), ("\r", 350)]
+        );
     }
 }

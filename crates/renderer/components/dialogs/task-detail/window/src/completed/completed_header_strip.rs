@@ -156,7 +156,10 @@ fn use_metrics(
     let opener = use_outside().use_link_opener(Some(&task.id));
     let time = app.window.local_time();
     let summary = report.summary.as_ref();
-    let started_at = report.started_at.as_ref().filter(|moment| !moment.is_empty());
+    let started_at = report
+        .started_at
+        .as_ref()
+        .filter(|moment| !moment.is_empty());
     let ended_at = report.ended_at.as_ref().filter(|moment| !moment.is_empty());
     let mut metrics = Vec::new();
 
@@ -166,7 +169,11 @@ fn use_metrics(
             t!("Started", context: "completed task metric"),
             started_at,
         ),
-        ("ended", t!("Ended", context: "completed task metric"), ended_at),
+        (
+            "ended",
+            t!("Ended", context: "completed task metric"),
+            ended_at,
+        ),
     ];
     for (key, label, moment) in moments {
         if let Some(moment) = moment {
@@ -193,7 +200,11 @@ fn use_metrics(
         };
         metrics.push(Metric {
             tip,
-            ..Metric::new("elapsed", t!("Elapsed", context: "completed task metric"), value)
+            ..Metric::new(
+                "elapsed",
+                t!("Elapsed", context: "completed task metric"),
+                value,
+            )
         });
     }
     if let Some(activity) = &report.activity {
@@ -208,7 +219,11 @@ fn use_metrics(
         };
         metrics.push(Metric {
             tip,
-            ..Metric::new("active", t!("Active", context: "completed task metric"), value)
+            ..Metric::new(
+                "active",
+                t!("Active", context: "completed task metric"),
+                value,
+            )
         });
         let waiting = format_span(waiting_ms);
         let tip = if activity.approval_ms.get() > 0.0 {
@@ -225,7 +240,11 @@ fn use_metrics(
         };
         metrics.push(Metric {
             tip,
-            ..Metric::new("waiting", t!("Waiting", context: "completed task metric"), value)
+            ..Metric::new(
+                "waiting",
+                t!("Waiting", context: "completed task metric"),
+                value,
+            )
         });
     } else if let Some(summary) = summary.filter(|summary| summary.duration_ms.get() > 0.0) {
         metrics.push(Metric::new(
@@ -237,10 +256,18 @@ fn use_metrics(
     let changes = git_totals
         .map(|totals| [totals.insertions, totals.deletions, totals.files_changed])
         .or_else(|| {
-            summary.map(|summary| [summary.lines_added, summary.lines_removed, summary.files_changed])
+            summary.map(|summary| {
+                [
+                    summary.lines_added,
+                    summary.lines_removed,
+                    summary.files_changed,
+                ]
+            })
         })
         .map(|changes| changes.map(|count| count.get()));
-    if let Some([added, removed, files]) = changes.filter(|counts| counts.iter().any(|count| *count > 0.0)) {
+    if let Some([added, removed, files]) =
+        changes.filter(|counts| counts.iter().any(|count| *count > 0.0))
+    {
         let value = rsx! {
             Tooltip {
                 label: t!("{linesAdded, plural, one {# line added} other {# lines added}}", linesAdded = added),
@@ -270,7 +297,11 @@ fn use_metrics(
         };
         metrics.push(Metric {
             tip,
-            ..Metric::new("changes", t!("Changes", context: "completed task metric"), value)
+            ..Metric::new(
+                "changes",
+                t!("Changes", context: "completed task metric"),
+                value,
+            )
         });
     }
     if let Some(number) = task.pr_number {
@@ -348,7 +379,11 @@ fn use_metrics(
         };
         metrics.push(Metric {
             shows: Shows::Link,
-            ..Metric::new("issues", t!("Issues", context: "completed task metric"), value)
+            ..Metric::new(
+                "issues",
+                t!("Issues", context: "completed task metric"),
+                value,
+            )
         });
     }
     if app.elsewhere.task_artifact_count(task) > 0 {
@@ -393,7 +428,10 @@ fn use_metrics(
 #[component]
 fn MomentValue(value: String) -> Element {
     let time = use_task_detail_app().window.local_time();
-    let (wide, narrow) = (time.format_month_day_time(&value), time.format_month_day(&value));
+    let (wide, narrow) = (
+        time.format_month_day_time(&value),
+        time.format_month_day(&value),
+    );
     rsx! {
         Tooltip {
             label: time.format_date_time(&value),

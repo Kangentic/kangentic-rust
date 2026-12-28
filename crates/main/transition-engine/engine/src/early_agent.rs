@@ -32,11 +32,9 @@ pub fn launch_key_of(agent_name: &str, options: &impl Serialize) -> serde_json::
     entries.sort_by(|(left, _), (right, _)| left.encode_utf16().cmp(right.encode_utf16()));
     let mut deciding = Map::new();
     deciding.insert("agentName".to_owned(), agent_name.into());
-    deciding.extend(
-        entries
-            .into_iter()
-            .filter(|(key, value)| !LEFT_OUT_OF_THE_LAUNCH_KEY.contains(&key.as_str()) && !value.is_null()),
-    );
+    deciding.extend(entries.into_iter().filter(|(key, value)| {
+        !LEFT_OUT_OF_THE_LAUNCH_KEY.contains(&key.as_str()) && !value.is_null()
+    }));
     serde_json::to_string(&deciding)
 }
 

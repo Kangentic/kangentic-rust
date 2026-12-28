@@ -54,7 +54,8 @@ async fn copies_what_the_host_lacks() {
         let project: Option<String> = case.argument(0);
         let (disk, paths) = (disk_of(case.files()), case.argument::<Vec<String>>(1));
         let failures =
-            copy_attachments_to_host(&hosts, &disk, project.as_deref(), &paths, None, COPY_BUDGET).await;
+            copy_attachments_to_host(&hosts, &disk, project.as_deref(), &paths, None, COPY_BUDGET)
+                .await;
         let mut result = outcome_of(&failures);
         result.insert("asked".to_owned(), asked(access));
         case.assert_returns(&result);
@@ -69,7 +70,8 @@ async fn a_prompt_says_which_file_is_not_there() {
         let paths = [format!("{PROJECT}/.app/a.png")];
         let disk = disk_of(case.files());
         let text =
-            with_attachments_on_host(&hosts, &disk, Some(PROJECT), &paths, case.argument(0), None).await;
+            with_attachments_on_host(&hosts, &disk, Some(PROJECT), &paths, case.argument(0), None)
+                .await;
         let variables = text
             .unwrap()
             .map_or_else(|| json!({}), |text| json!({ "attachments": text }));
@@ -107,7 +109,8 @@ async fn copies_three_files_at_a_time() {
     let access = slow_host(Duration::from_millis(20));
     let hosts = ProjectHosts::for_tests(Some(access.clone()));
     let (disk, paths) = four_files();
-    let failures = copy_attachments_to_host(&hosts, &disk, Some(PROJECT), &paths, None, COPY_BUDGET).await;
+    let failures =
+        copy_attachments_to_host(&hosts, &disk, Some(PROJECT), &paths, None, COPY_BUDGET).await;
     assert_eq!(failures.unwrap(), []);
     assert_eq!(access.0.asked().len(), 9);
     assert_eq!(lock(&access.0.at_once).1, 3);
@@ -119,7 +122,8 @@ async fn a_copy_that_runs_out_of_time_names_every_file_left() {
     let hosts = ProjectHosts::for_tests(Some(access));
     let (disk, paths) = four_files();
     let budget = Duration::from_millis(30);
-    let failures = copy_attachments_to_host(&hosts, &disk, Some(PROJECT), &paths, None, budget).await;
+    let failures =
+        copy_attachments_to_host(&hosts, &disk, Some(PROJECT), &paths, None, budget).await;
     // The first three have one chunk each on its way as the time ends, and only a chunk is ever stopped.
     let failures = failures.unwrap();
     let late: Vec<_> = failures
@@ -135,9 +139,16 @@ async fn a_callers_stop_fails_every_file() {
     let hosts = ProjectHosts::for_tests(Some(slow_host(Duration::ZERO)));
     let (disk, paths) = four_files();
     let stop = || Some(HostError::refusal("The move was replaced."));
-    let failures = copy_attachments_to_host(&hosts, &disk, Some(PROJECT), &paths, Some(&stop), COPY_BUDGET)
-        .await
-        .unwrap();
+    let failures = copy_attachments_to_host(
+        &hosts,
+        &disk,
+        Some(PROJECT),
+        &paths,
+        Some(&stop),
+        COPY_BUDGET,
+    )
+    .await
+    .unwrap();
     assert_eq!(failures.len(), 4);
     assert!(
         failures

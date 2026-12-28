@@ -4,15 +4,19 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::payloads::{
-    ActivityReason, ActivityState, SessionEvent, SessionUsage, TerminalDimensions, TranscriptEventPayload,
-    parse_activity_reason, parse_session_event, parse_session_usage, parse_terminal_dimensions,
-    parse_transcript_event_payload,
+    ActivityReason, ActivityState, SessionEvent, SessionUsage, TerminalDimensions,
+    TranscriptEventPayload, parse_activity_reason, parse_session_event, parse_session_usage,
+    parse_terminal_dimensions, parse_transcript_event_payload,
 };
 use crate::wire::payloads::SessionStatus;
 use crate::wire::record::{Fields, PayloadError, named, record, text, texts};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum ActivityEventPayload {
     Activity {
         state: ActivityState,
@@ -75,13 +79,21 @@ pub fn parse_activity_event_payload(payload: &Value) -> Result<ActivityEventPayl
             event: parse_session_event(part("event"))?,
         },
         Some("permission") => ActivityEventPayload::Permission {
-            prompt_id: payload.required("promptId", text, "permission payload is missing \"promptId\"")?,
+            prompt_id: payload.required(
+                "promptId",
+                text,
+                "permission payload is missing \"promptId\"",
+            )?,
             pending: payload.required(
                 "pending",
                 Value::as_bool,
                 "permission payload is missing \"pending\"",
             )?,
-            options: payload.optional("options", texts, "permission payload has an invalid \"options\"")?,
+            options: payload.optional(
+                "options",
+                texts,
+                "permission payload has an invalid \"options\"",
+            )?,
         },
         Some("session-ended") => ActivityEventPayload::SessionEnded {
             intentional: payload.required(
@@ -120,7 +132,11 @@ pub fn parse_activity_event_payload(payload: &Value) -> Result<ActivityEventPayl
         Some("message-preview") => ActivityEventPayload::MessagePreview {
             text: payload.required("text", text, "message-preview payload is missing \"text\"")?,
         },
-        _ => return Err(PayloadError::new("activity payload has an unknown \"type\"")),
+        _ => {
+            return Err(PayloadError::new(
+                "activity payload has an unknown \"type\"",
+            ));
+        }
     })
 }
 
@@ -157,7 +173,11 @@ pub enum DiffSubject {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum BridgeEvent {
     Transcript {
         session_id: String,
@@ -197,7 +217,10 @@ pub enum BridgeEvent {
 }
 
 /// A member that may be missing, or `None` when it is there and `read` refuses it.
-fn if_present<T>(value: Option<&Value>, read: impl FnOnce(&Value) -> Option<T>) -> Option<Option<T>> {
+fn if_present<T>(
+    value: Option<&Value>,
+    read: impl FnOnce(&Value) -> Option<T>,
+) -> Option<Option<T>> {
     value.map_or(Some(None), |value| read(value).map(Some))
 }
 
@@ -216,7 +239,12 @@ fn board_payload(payload: &Value) -> Option<BoardEventPayload> {
 #[must_use]
 pub fn parse_bridge_event(value: &Value) -> Option<BridgeEvent> {
     let event = value.as_object()?;
-    let session = || Some((event.lenient("sessionId", text)?, event.lenient("taskId", text)?));
+    let session = || {
+        Some((
+            event.lenient("sessionId", text)?,
+            event.lenient("taskId", text)?,
+        ))
+    };
     let payload = event.get("payload").unwrap_or(&Value::Null);
     let task_id = || if_present(event.get("taskId"), text);
     let project_id = || if_present(event.get("projectId"), text);
@@ -271,7 +299,10 @@ pub fn parse_bridge_event(value: &Value) -> Option<BridgeEvent> {
                 (None, Some(project_id)) => DiffSubject::Project { project_id },
                 _ => return None,
             };
-            BridgeEvent::Diff { subject, payload: () }
+            BridgeEvent::Diff {
+                subject,
+                payload: (),
+            }
         }
         _ => return None,
     })

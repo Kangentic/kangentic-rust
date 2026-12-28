@@ -58,7 +58,10 @@ impl Stand {
             root,
             RootProps {
                 stage: stage.clone(),
-                outside: Rc::new(SceneOutside(stage.fake.toasts.clone(), Rc::clone(&stage.scene))),
+                outside: Rc::new(SceneOutside(
+                    stage.fake.toasts.clone(),
+                    Rc::clone(&stage.scene),
+                )),
                 subject,
                 drawn: drawn.clone(),
                 signals: signals.clone(),
@@ -108,14 +111,22 @@ impl Stand {
     fn step(&mut self, step: &[Value]) {
         let scene = Rc::clone(&self.stage.scene);
         let (name, values) = (step[0].as_str().unwrap(), &step[1..]);
-        let Signals { mut props, mut host } = self.signals;
+        let Signals {
+            mut props,
+            mut host,
+        } = self.signals;
         match name {
             "wait" => self.wait(values[0].as_f64().unwrap()),
-            "answer" => scene.settle_call(&values[0], Ok(values.get(1).cloned().unwrap_or_default())),
+            "answer" => {
+                scene.settle_call(&values[0], Ok(values.get(1).cloned().unwrap_or_default()))
+            }
             "fail" => scene.settle_call(
                 &values[0],
                 // A rejection with no words has none here either.
-                Err(Failure::new("Error", values[1].as_str().unwrap_or_default())),
+                Err(Failure::new(
+                    "Error",
+                    values[1].as_str().unwrap_or_default(),
+                )),
             ),
             "draw" | "show" => self
                 .dom
@@ -131,8 +142,9 @@ impl Stand {
             }
             "do" => {
                 let (_, act) = self.drawn.borrow().clone().unwrap();
-                self.dom
-                    .in_scope(ScopeId::ROOT, || act(values[0].as_str().unwrap(), &values[1..]));
+                self.dom.in_scope(ScopeId::ROOT, || {
+                    act(values[0].as_str().unwrap(), &values[1..])
+                });
             }
             "click" => drawn::click(&self.dom, values[0].as_str().unwrap(), values.get(1)),
             "type" => {
@@ -219,7 +231,8 @@ fn without_missing(mut line: Vec<Value>) -> Vec<Value> {
 /// Plays every scene of a component, and compares what it asked and what it shows after each step.
 pub fn check_drawn(fixture: &str, shown: Shown) {
     let file = format!("{}/fixtures/{fixture}.json", env!("CARGO_MANIFEST_DIR"));
-    let recording: Recording = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let recording: Recording =
+        serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     let cases = load(env!("CARGO_MANIFEST_DIR"), fixture);
     let mut differences = Vec::new();
     for (index, (case, recorded)) in cases.iter().zip(recording.cases).enumerate() {
@@ -255,7 +268,8 @@ pub fn check_drawn(fixture: &str, shown: Shown) {
                     ));
                     break;
                 }
-                if let Some(difference) = drawn::difference(&Page::of(&stand.dom).lines, &original) {
+                if let Some(difference) = drawn::difference(&Page::of(&stand.dom).lines, &original)
+                {
                     differences.push(format!("{at}: {difference}"));
                     break;
                 }

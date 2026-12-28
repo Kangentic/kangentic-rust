@@ -92,7 +92,8 @@ async fn unsaved_work_of(
     let pending = match within_check_timeout(app, probe).await {
         Some(Ok(pending)) => pending,
         Some(Err(error)) => {
-            app.reports.failed(&*error, &[("stage", "move_unsaved_work")]);
+            app.reports
+                .failed(&*error, &[("stage", "move_unsaved_work")]);
             return Some(COULD_NOT_CHECK);
         }
         None => {
@@ -137,7 +138,8 @@ fn start_probe(
         return None;
     }
     let name = filled(task.branch_name.as_ref())?.clone();
-    let base_branch = filled(task.resolved_base_branch.as_ref()).or(filled(task.base_branch.as_ref()));
+    let base_branch =
+        filled(task.resolved_base_branch.as_ref()).or(filled(task.base_branch.as_ref()));
     let branch = LocalBranch {
         name,
         base_branch: base_branch
@@ -194,7 +196,8 @@ fn refusal_text(unsaved: &UnsavedWorkRefusal) -> String {
     .flatten()
     .collect();
     if items.is_empty() {
-        return "Could not check this task for unsaved work. Finish the move on the desktop.".to_owned();
+        return "Could not check this task for unsaved work. Finish the move on the desktop."
+            .to_owned();
     }
     format!(
         "This task has {}. Finish the move on the desktop.",

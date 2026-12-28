@@ -402,7 +402,11 @@ impl Group<'_> {
         let joined = options.join_condition.as_ref().filter(|_| !has_no_agent);
         asked.extend(joined.map(|joined| joined.row.clone()));
         let mut joined_answer = None;
-        if let Some(check) = options.check_conditions.as_ref().filter(|_| !asked.is_empty()) {
+        if let Some(check) = options
+            .check_conditions
+            .as_ref()
+            .filter(|_| !asked.is_empty())
+        {
             let left = self.time_left();
             let limits = ConditionCheckLimits {
                 signal: Some(options.signal.clone()),
@@ -434,7 +438,10 @@ impl Group<'_> {
         &self,
         work: impl FnOnce(&AutomationRunRepository<'_>) -> Result<T, RepositoryError>,
     ) -> Result<T, Failure> {
-        let database = self.runner.databases.get(&self.options.context.project_id)?;
+        let database = self
+            .runner
+            .databases
+            .get(&self.options.context.project_id)?;
         Ok(work(&AutomationRunRepository::new(
             &database,
             &*self.runner.stamps,
@@ -453,11 +460,17 @@ impl Group<'_> {
         })
     }
 
-    async fn run_row(&mut self, row: &ColumnAutomation, conditions: &Conditions) -> Result<Next, Failure> {
+    async fn run_row(
+        &mut self,
+        row: &ColumnAutomation,
+        conditions: &Conditions,
+    ) -> Result<Next, Failure> {
         let options = self.options;
         let delivered = options.already_delivered.get(&row.id);
         let mut run = Run {
-            id: delivered.cloned().unwrap_or_else(|| self.runner.stamps.new_id()),
+            id: delivered
+                .cloned()
+                .unwrap_or_else(|| self.runner.stamps.new_id()),
             row,
             condition: None,
             final_line: None,
@@ -496,8 +509,14 @@ impl Group<'_> {
                 return self.skip(&run, &reason);
             }
         }
-        if self.budget_for(&*adapter).is_some_and(|budget| budget <= 0.0) {
-            return self.skip(&run, "Exit automations are capped so the board stays responsive.");
+        if self
+            .budget_for(&*adapter)
+            .is_some_and(|budget| budget <= 0.0)
+        {
+            return self.skip(
+                &run,
+                "Exit automations are capped so the board stays responsive.",
+            );
         }
         self.execute(&run, &*adapter).await
     }
@@ -516,7 +535,8 @@ impl Group<'_> {
         }
         if adapter.manifest().needs_agent {
             if options.suppress_agent_messages {
-                let reason = "Restoring a task from Done does not message the agent. The next move does.";
+                let reason =
+                    "Restoring a task from Done does not message the agent. The next move does.";
                 return Ok(Some(reason.to_owned()));
             }
             if let Some(reason) = agent_unavailable(options) {
@@ -575,7 +595,8 @@ impl Group<'_> {
             AgentState::Untouched => {}
         }
         let Some(start) = &self.options.start_agent else {
-            let reason = "The agent is not running, and only a move into this column can start one.";
+            let reason =
+                "The agent is not running, and only a move into this column can start one.";
             return Some(reason.to_owned());
         };
         let fields = adapter.manifest().fields;
@@ -596,7 +617,11 @@ impl Group<'_> {
     }
 
     /// Runs the row, again when it failed in a way that may pass.
-    async fn execute(&mut self, run: &Run<'_>, adapter: &dyn AutomationAdapter) -> Result<Next, Failure> {
+    async fn execute(
+        &mut self,
+        run: &Run<'_>,
+        adapter: &dyn AutomationAdapter,
+    ) -> Result<Next, Failure> {
         let options = self.options;
         self.with_runs(|runs| runs.start(&run.as_input(&options.context.task.id)))?;
         if let Some(on_progress) = &options.context.on_progress {
@@ -637,7 +662,8 @@ impl Group<'_> {
                 break AutomationError::Timeout(format!("Gave up after {seconds}s.")).into();
             }
             let Some(AutomationError::Retryable {
-                retry_after_seconds, ..
+                retry_after_seconds,
+                ..
             }) = error.downcast_ref().filter(|_| attempt < limit)
             else {
                 break error;
@@ -691,7 +717,12 @@ impl Group<'_> {
             automation_name: run.row.name.clone(),
         };
         let outcome = adapter.execute(config, context).await?;
-        self.finish(run, AutomationRunStatus::Succeeded, &outcome.detail, attempt)?;
+        self.finish(
+            run,
+            AutomationRunStatus::Succeeded,
+            &outcome.detail,
+            attempt,
+        )?;
         self.record(run, AutomationRunStatus::Succeeded, &outcome.detail);
         self.apply_parked(run)
     }
@@ -699,10 +730,13 @@ impl Group<'_> {
     /// Waits for the next try. The error is what the group was called off with.
     async fn wait(&self, milliseconds: f64) -> Result<(), Failure> {
         let (sender, time_is_up) = oneshot::channel();
-        let timer = self.runner.timers.after(timer_delay(milliseconds), move || {
-            // The wait may be over already.
-            let _ = sender.send(());
-        });
+        let timer = self
+            .runner
+            .timers
+            .after(timer_delay(milliseconds), move || {
+                // The wait may be over already.
+                let _ = sender.send(());
+            });
         let signal = &self.options.signal;
         if let Either::Left(_) = select(time_is_up, pin!(signal.aborted())).await {
             return Ok(());

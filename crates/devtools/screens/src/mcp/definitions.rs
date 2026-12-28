@@ -462,12 +462,9 @@ fn screenshot() -> PreviewTool {
                     )
                     .field(
                         "quality",
-                        number()
-                            .int()
-                            .min(1)
-                            .max(100)
-                            .optional()
-                            .describe("JPEG quality 1-100. Ignored for PNG. Default 80 (75 fullPage)."),
+                        number().int().min(1).max(100).optional().describe(
+                            "JPEG quality 1-100. Ignored for PNG. Default 80 (75 fullPage).",
+                        ),
                     )
                     .field(
                         "fullPage",
@@ -711,7 +708,8 @@ fn bounding_box_all() -> PreviewTool {
 
 fn accessibility_tree() -> PreviewTool {
     PreviewTool {
-        request: Request::get("/accessibility-tree", &[]).wait(Wait::Up(Duration::from_millis(10_000))),
+        request: Request::get("/accessibility-tree", &[])
+            .wait(Wait::Up(Duration::from_millis(10_000))),
         definition: Definition::new("kangentic_devtools_accessibility_tree")
             .description(
                 "Return the full accessibility tree for the inspected preview window. Semantic \
@@ -862,14 +860,22 @@ fn click() -> PreviewTool {
             )
             .arguments(instance_field(
                 object()
-                    .field("selector", string().optional().describe("CSS selector to click."))
+                    .field(
+                        "selector",
+                        string().optional().describe("CSS selector to click."),
+                    )
                     .field(
                         "x",
                         number()
                             .optional()
                             .describe("X coordinate (alternative to selector). See coordSpace."),
                     )
-                    .field("y", number().optional().describe("Y coordinate. See coordSpace."))
+                    .field(
+                        "y",
+                        number()
+                            .optional()
+                            .describe("Y coordinate. See coordSpace."),
+                    )
                     .field(
                         "coordSpace",
                         one_of(["viewport", "image"]).optional().describe(
@@ -989,7 +995,10 @@ fn drag() -> PreviewTool {
 
 fn drop_files() -> PreviewTool {
     PreviewTool {
-        request: Request::post("/drop-files", &[Sent::Given("selector"), Sent::Given("paths")]),
+        request: Request::post(
+            "/drop-files",
+            &[Sent::Given("selector"), Sent::Given("paths")],
+        ),
         definition: Definition::new("kangentic_devtools_drop_files")
             .description(
                 "Drop OS files on an element, the way a drag out of the file manager lands: \
@@ -1002,7 +1011,10 @@ fn drop_files() -> PreviewTool {
             )
             .arguments(instance_field(
                 object()
-                    .field("selector", string().describe("CSS selector of the drop target."))
+                    .field(
+                        "selector",
+                        string().describe("CSS selector of the drop target."),
+                    )
                     .field(
                         "paths",
                         array(string())
@@ -1037,7 +1049,9 @@ fn wait() -> PreviewTool {
                 object()
                     .field(
                         "selector",
-                        string().optional().describe("CSS selector that must resolve."),
+                        string()
+                            .optional()
+                            .describe("CSS selector that must resolve."),
                     )
                     .field(
                         "domText",
@@ -1258,7 +1272,10 @@ fn inject_session_event() -> PreviewTool {
             )
             .arguments(instance_field(
                 object()
-                    .field("sessionId", string().describe("Kangentic session id to target."))
+                    .field(
+                        "sessionId",
+                        string().describe("Kangentic session id to target."),
+                    )
                     .field(
                         "event",
                         unknown().describe("SessionEvent shape (see src/shared/types.ts)."),

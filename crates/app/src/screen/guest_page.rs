@@ -26,10 +26,20 @@ impl PaneTells {
         Some(match *self {
             Self::DomReady => GuestEvent::DomReady,
             Self::DidNavigate => GuestEvent::Navigated,
-            Self::DidNavigateInPage { is_main_frame } => GuestEvent::NavigatedInPage { is_main_frame },
-            Self::DidFrameNavigate { is_main_frame } => GuestEvent::FrameNavigated { is_main_frame },
+            Self::DidNavigateInPage { is_main_frame } => {
+                GuestEvent::NavigatedInPage { is_main_frame }
+            }
+            Self::DidFrameNavigate { is_main_frame } => {
+                GuestEvent::FrameNavigated { is_main_frame }
+            }
             Self::DidStopLoading => GuestEvent::StoppedLoading,
-            Self::DidFailLoad { code, is_main_frame } => GuestEvent::LoadFailed { code, is_main_frame },
+            Self::DidFailLoad {
+                code,
+                is_main_frame,
+            } => GuestEvent::LoadFailed {
+                code,
+                is_main_frame,
+            },
             Self::HistoryChanged
             | Self::RenderProcessGone { .. }
             | Self::Close

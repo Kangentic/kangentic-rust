@@ -14,7 +14,9 @@ use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::messages::{OpenCodeRemoteMessageEntry, open_code_v2_created_ms, open_code_v2_message_entry};
+use super::messages::{
+    OpenCodeRemoteMessageEntry, open_code_v2_created_ms, open_code_v2_message_entry,
+};
 use super::remote::message_entry;
 use super::version::is_open_code_v2;
 use crate::js;
@@ -40,7 +42,8 @@ pub struct DistroOpenCodeSession {
 #[must_use]
 pub fn is_open_code_session_id(value: &str) -> bool {
     let is_word = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
-    value.bytes().next().is_some_and(is_word) && value.bytes().all(|byte| is_word(byte) || byte == b'-')
+    value.bytes().next().is_some_and(is_word)
+        && value.bytes().all(|byte| is_word(byte) || byte == b'-')
 }
 
 /// `parseOpenCodeSessionList(stdout)`. A CLI without a session prints nothing.
@@ -96,7 +99,11 @@ fn is_same_directory(left: &str, right: &str) -> bool {
 /// `distroSessionListArgs(openCode2)`
 #[must_use]
 pub fn distro_session_list_args(open_code_2: bool) -> Vec<String> {
-    let own_flag = if open_code_2 { "--standalone" } else { "--pure" };
+    let own_flag = if open_code_2 {
+        "--standalone"
+    } else {
+        "--pure"
+    };
     ["session", "list", "--format", "json", "-n", "25", own_flag]
         .map(str::to_owned)
         .into()
@@ -237,10 +244,12 @@ impl DistroSessions {
         for attempt in 1..=CAPTURE_ATTEMPTS {
             let sessions = self.sessions(target, cwd).await;
             let own = sessions.into_iter().filter(|session| {
-                window.contains(&session.created.get()) && is_same_directory(&session.directory, &directory)
+                window.contains(&session.created.get())
+                    && is_same_directory(&session.directory, &directory)
             });
             // The first of the newest.
-            let newest = own.min_by(|left, right| right.created.get().total_cmp(&left.created.get()));
+            let newest =
+                own.min_by(|left, right| right.created.get().total_cmp(&left.created.get()));
             if let Some(session) = newest.filter(|session| is_open_code_session_id(&session.id)) {
                 return Some(session.id);
             }

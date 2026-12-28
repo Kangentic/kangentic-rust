@@ -35,8 +35,11 @@ impl PendingAsk {
     }
 
     fn joins(&self, tasks: &[ApprovalTask], now_ms: i64) -> bool {
-        let shares_a_number =
-            |task: &ApprovalTask| self.tasks.values().any(|held| held.display_id == task.display_id);
+        let shares_a_number = |task: &ApprovalTask| {
+            self.tasks
+                .values()
+                .any(|held| held.display_id == task.display_id)
+        };
         !self.answered
             && now_ms - self.last_added_at <= ASK_JOIN_WINDOW_MS
             && !tasks.iter().any(shares_a_number)
@@ -61,7 +64,9 @@ impl PendingAsks {
     ) -> Option<&PendingAsk> {
         self.0.get(session_id)?.iter().find(|ask| {
             ask.agent_session_id == agent_session_id
-                && tasks.iter().all(|task| ask.tasks.contains_key(&task.task_id))
+                && tasks
+                    .iter()
+                    .all(|task| ask.tasks.contains_key(&task.task_id))
         })
     }
 

@@ -170,7 +170,10 @@ pub fn read_trust_level<'line>(
             }
             let level = js_regex!(r#"^\s*trust_level\s*=\s*(?:'([^']*)'|"((?:[^"\\]|\\.)*)")"#);
             if let Some(found) = level.captures(line) {
-                return found.get(1).or_else(|| found.get(2)).map(|level| level.as_str());
+                return found
+                    .get(1)
+                    .or_else(|| found.get(2))
+                    .map(|level| level.as_str());
             }
         }
     }

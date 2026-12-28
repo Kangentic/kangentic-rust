@@ -72,7 +72,10 @@ impl CommandTerminals {
 
     /// The start of a fresh terminal, as far as its shell sees it. The command names only the agent's program, because
     /// the rest of it changes nothing for the shell.
-    async fn ready_request(&self, project: &Project) -> Result<Option<(ReadyStart, SpawnRequest)>, Failure> {
+    async fn ready_request(
+        &self,
+        project: &Project,
+    ) -> Result<Option<(ReadyStart, SpawnRequest)>, Failure> {
         let parts = &self.parts;
         let project_root = resolve_project_root(&project.path);
         let config = parts.settings.effective(project_root);
@@ -97,7 +100,11 @@ impl CommandTerminals {
             project_path: &project.path,
             cwd: project_root,
             agent: &*agent,
-            chosen: config.agent.cli_paths.get(agent_name).and_then(Option::as_deref),
+            chosen: config
+                .agent
+                .cli_paths
+                .get(agent_name)
+                .and_then(Option::as_deref),
             require_remote: false,
         };
         let Some(cli) = parts.clis.find(search).await? else {
@@ -143,7 +150,9 @@ impl CommandTerminals {
         let own_env = agent.build_env(&options)?;
         let command = TerminalCommand {
             command: quote_arg(&options.agent_path, Some(&shell), platform),
-            env: parts.accounts.session_env(own_env, options.account.as_ref()),
+            env: parts
+                .accounts
+                .session_env(own_env, options.account.as_ref()),
             options,
             typed_opening: None,
             input_in_alternate_screen: false,

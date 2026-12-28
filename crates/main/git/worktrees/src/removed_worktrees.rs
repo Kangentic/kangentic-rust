@@ -68,7 +68,8 @@ pub fn assert_removed_worktree_entry(
     if is_direct_child {
         Ok(())
     } else {
-        let message = format!("Refusing to delete {entry_path}: it is not a direct child of {root}.");
+        let message =
+            format!("Refusing to delete {entry_path}: it is not a direct child of {root}.");
         Err(WorktreeError::plain(message))
     }
 }
@@ -166,7 +167,11 @@ fn with_writable_parent(
 }
 
 /// How an entry goes, or `None` for a folder, which has to be emptied first.
-fn way_to_remove(disk: &dyn WorktreeDisk, platform: Platform, path: &str) -> DiskResult<Option<Remove>> {
+fn way_to_remove(
+    disk: &dyn WorktreeDisk,
+    platform: Platform,
+    path: &str,
+) -> DiskResult<Option<Remove>> {
     let stat = disk.lstat(path)?;
     let is_directory = stat.kind == EntryKind::Directory;
     Ok(if is_link_entry(disk, platform, path, &stat)? {
@@ -234,7 +239,10 @@ impl Drains {
 }
 
 fn forget(drains: &mut HashMap<String, Arc<Drain>>, key: &str, drain: &Arc<Drain>) {
-    if drains.get(key).is_some_and(|known| Arc::ptr_eq(known, drain)) {
+    if drains
+        .get(key)
+        .is_some_and(|known| Arc::ptr_eq(known, drain))
+    {
         drains.remove(key);
     }
 }
@@ -297,7 +305,8 @@ impl RunningDrain {
             name,
             waited_ms: AtomicI64::new(0),
         };
-        let checked = assert_removed_worktree_entry(&self.drain.project_path, &entry_path, platform);
+        let checked =
+            assert_removed_worktree_entry(&self.drain.project_path, &entry_path, platform);
         let outcome = match checked {
             Ok(()) => {
                 let deletion = self
@@ -333,7 +342,9 @@ struct DrainWatch<'a> {
 impl DeletionWatch for DrainWatch<'_> {
     fn before_batch(&self) -> BoxFuture<'_, bool> {
         Box::pin(async {
-            let RunningDrain { worktrees, drain, .. } = self.running;
+            let RunningDrain {
+                worktrees, drain, ..
+            } = self.running;
             if self.running.should_stop() {
                 return false;
             }
@@ -408,7 +419,9 @@ impl Worktrees {
         loop {
             let target = path.to_owned();
             let removed = self
-                .on_disk(move |disk| with_writable_parent(disk, platform, &target, position, remove))
+                .on_disk(move |disk| {
+                    with_writable_parent(disk, platform, &target, position, remove)
+                })
                 .await;
             let error = match removed {
                 Err(error) if !error.is("ENOENT") => error,
@@ -433,7 +446,10 @@ impl Worktrees {
             .await;
         match way {
             Ok(None) => Ok(false),
-            Ok(Some(remove)) => self.remove_entry(path, position, remove).await.map(|()| true),
+            Ok(Some(remove)) => self
+                .remove_entry(path, position, remove)
+                .await
+                .map(|()| true),
             Err(error) if error.is("ENOENT") => Ok(true),
             // Nobody can tell whether it is a link, so it stays.
             Err(error) => Err(error),
@@ -449,7 +465,10 @@ impl Worktrees {
         Box::pin(async move {
             let platform = self.platform();
             let path = folder.clone();
-            let names = match self.on_disk(move |disk| disk.readdir(&path, platform)).await {
+            let names = match self
+                .on_disk(move |disk| disk.readdir(&path, platform))
+                .await
+            {
                 Ok(names) => names,
                 Err(error) if error.is("ENOENT") => return Ok(true),
                 Err(error) => return Err(error),
@@ -461,13 +480,16 @@ impl Worktrees {
                 // Each one is waited for, so nothing of the batch still runs when this ends with an error.
                 let outcomes = join_all(batch.iter().map(async |name| {
                     let path = platform.join(&[&folder, name]);
-                    let is_removed = self.remove_unless_directory(&path, Position::Inside).await?;
+                    let is_removed = self
+                        .remove_unless_directory(&path, Position::Inside)
+                        .await?;
                     if is_removed {
                         watch.on_removed();
                     }
                     Ok((!is_removed).then_some(path))
                 }));
-                let folders: Vec<Option<String>> = outcomes.await.into_iter().collect::<DiskResult<_>>()?;
+                let folders: Vec<Option<String>> =
+                    outcomes.await.into_iter().collect::<DiskResult<_>>()?;
                 for folder in folders.into_iter().flatten() {
                     if !self.delete_contents(folder.clone(), watch).await? {
                         return Ok(false);
@@ -493,7 +515,8 @@ impl Worktrees {
         if !self.delete_contents(root.to_owned(), watch).await? {
             return Ok(TreeDeletion::Stopped);
         }
-        self.remove_entry(root, Position::Root, remove_directory).await?;
+        self.remove_entry(root, Position::Root, remove_directory)
+            .await?;
         Ok(TreeDeletion::Deleted)
     }
 
@@ -540,7 +563,10 @@ impl Worktrees {
         let drain = {
             let drains = lock(&self.drains().0);
             // Under the lock, so that no other delete starts between the look and the stop.
-            drains.get(&key).inspect(|drain| drain.stop.cancel()).cloned()
+            drains
+                .get(&key)
+                .inspect(|drain| drain.stop.cancel())
+                .cloned()
         };
         if let Some(drain) = drain {
             drain.done.cancelled().await;
@@ -580,7 +606,9 @@ impl Worktrees {
     async fn list_removed_worktrees(&self, root: &str) -> Vec<String> {
         let platform = self.platform();
         let folder = root.to_owned();
-        let names = self.on_disk(move |disk| disk.readdir(&folder, platform)).await;
+        let names = self
+            .on_disk(move |disk| disk.readdir(&folder, platform))
+            .await;
         names.unwrap_or_else(|error| {
             if !error.is("ENOENT") {
                 tracing::warn!(
@@ -608,7 +636,9 @@ fn may_hold_link(disk: &dyn WorktreeDisk, platform: Platform, root: String) -> b
     let mut pending = vec![root];
     while let Some(current) = pending.pop() {
         match look(&current) {
-            Ok(Some(names)) => pending.extend(names.iter().map(|name| platform.join(&[&current, name]))),
+            Ok(Some(names)) => {
+                pending.extend(names.iter().map(|name| platform.join(&[&current, name])))
+            }
             Err(error) if error.is("ENOENT") => {}
             Ok(None) | Err(_) => return true,
         }
@@ -626,7 +656,9 @@ impl SweepOutside for Worktrees {
         Box::pin(async move {
             let watch = While(|| !Self::is_shutting_down(self));
             let folder = folder.to_string_lossy();
-            Ok(self.delete_tree_without_following_links(&folder, &watch).await?)
+            Ok(self
+                .delete_tree_without_following_links(&folder, &watch)
+                .await?)
         })
     }
 }
@@ -635,7 +667,9 @@ impl SweepOutside for Worktrees {
 mod tests {
     use super::*;
     use crate::disk::LinkKind;
-    use crate::test_support::{FakeWorktrees, FaultyDisk, TempFolder, fake_worktrees_on, make_link};
+    use crate::test_support::{
+        FakeWorktrees, FaultyDisk, TempFolder, fake_worktrees_on, make_link,
+    };
     use kangentic_port_fixtures::load;
 
     const ASIDE: &str = ".kangentic/removed-worktrees";
@@ -733,7 +767,10 @@ mod tests {
 
     impl Drop for Project {
         fn drop(&mut self) {
-            assert!(self.folder.exists("live/kept.txt"), "it went through the link");
+            assert!(
+                self.folder.exists("live/kept.txt"),
+                "it went through the link"
+            );
         }
     }
 
@@ -778,7 +815,10 @@ mod tests {
         assert!(project.has(&format!("{name}/a.txt")) && !project.folder.exists("worktrees/5"));
         project.folder.write("worktrees/5/a.txt", "a");
         project.disk.fail_always("rename", "5", "EBUSY");
-        assert_eq!(worktrees.move_into_removed_worktrees(&root, &source).await, None);
+        assert_eq!(
+            worktrees.move_into_removed_worktrees(&root, &source).await,
+            None
+        );
         assert!(project.folder.exists("worktrees/5/a.txt"));
     }
 
@@ -801,7 +841,10 @@ mod tests {
         assert_eq!(project.state(), Some((Phase::WaitingForInitScript, 0)));
         // One that comes while it stops starts nothing.
         let ((), ()) = tokio::join!(project.stop(), async { project.schedule() });
-        assert_eq!((project.state(), project.left()), (None, vec!["a".to_owned()]));
+        assert_eq!(
+            (project.state(), project.left()),
+            (None, vec!["a".to_owned()])
+        );
         // And one after that does.
         project.schedule();
         project.waits_for_a_script().await;
@@ -851,7 +894,12 @@ mod tests {
     #[tokio::test]
     async fn a_copy_that_is_a_link_itself_goes_without_what_it_names() {
         let project = Project::new(&[]);
-        make_link(&project.folder, "live", &format!("{ASIDE}/a"), LinkKind::Junction);
+        make_link(
+            &project.folder,
+            "live",
+            &format!("{ASIDE}/a"),
+            LinkKind::Junction,
+        );
         assert_eq!(project.delete("a").await, Ok(TreeDeletion::Deleted));
         assert!(!project.has("a") && project.folder.exists("live/kept.txt"));
     }
@@ -862,9 +910,9 @@ mod tests {
         let project = Project::new(&["a"]);
         project.disk.fail_always("unlink", "4.txt", "ENOENT");
         let gone = project.folder.at(&format!("{ASIDE}/a/src/4.txt"));
-        project
-            .disk
-            .on("unlink", "4.txt", move || std::fs::remove_file(gone).unwrap());
+        project.disk.on("unlink", "4.txt", move || {
+            std::fs::remove_file(gone).unwrap()
+        });
         assert_eq!(project.delete("a").await, Ok(TreeDeletion::Deleted));
         assert!(!project.has("a"));
     }
@@ -971,7 +1019,9 @@ mod tests {
         project.disk.heal();
         // A file that stays leads nowhere.
         project.folder.write(&format!("{ASIDE}/c/held.txt"), "x");
-        project.disk.fail_always("unlink", "held.txt", "ENAMETOOLONG");
+        project
+            .disk
+            .fail_always("unlink", "held.txt", "ENAMETOOLONG");
         assert!(!now().await);
         assert_eq!(project.left(), ["c"]);
         project.disk.fail_always("lstat", "held.txt", "EACCES");
@@ -999,7 +1049,9 @@ mod tests {
     async fn a_folder_that_cannot_be_listed_is_left_whole() {
         let project = Project::new(&["a"]);
         let folder = project.folder.path();
-        project.disk.fail_always("scandir", "removed-worktrees", "EACCES");
+        project
+            .disk
+            .fail_always("scandir", "removed-worktrees", "EACCES");
         project.schedule();
         project.idle().await;
         let worktrees = &project.fake.worktrees;

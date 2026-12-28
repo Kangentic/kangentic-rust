@@ -10,8 +10,8 @@ use kangentic_i18n::{compare_text, t};
 use kangentic_shared_domain::activity_engine::requires_user_interaction;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ActivityReason, MonitorGroupBy, MonitorSessionRow, MonitorSort, MonitorStateBucket, MonitorView,
-    OrUnknown, SessionStatus,
+    ActivityReason, MonitorGroupBy, MonitorSessionRow, MonitorSort, MonitorStateBucket,
+    MonitorView, OrUnknown, SessionStatus,
 };
 use kangentic_ui_board::activity_line::{ActivityLineInput, activity_line_sort_value};
 use kangentic_ui_board::agent_wait::agent_activity_mark;
@@ -84,7 +84,10 @@ pub fn monitor_activity_mark(row: &MonitorSessionRow, needs_you: bool) -> Activi
 /// Whether an agent is on it now. One that waits for the person is.
 #[must_use]
 pub fn is_live_bucket(bucket: MonitorStateBucket) -> bool {
-    matches!(bucket, MonitorStateBucket::Working | MonitorStateBucket::NeedsYou)
+    matches!(
+        bucket,
+        MonitorStateBucket::Working | MonitorStateBucket::NeedsYou
+    )
 }
 
 /// What a card has under its title.
@@ -113,7 +116,11 @@ impl MonitorSlotKind {
 /// `shows_trail` is whether the Card Preview is one of the two that show the agent. What an agent said stays after it
 /// is gone, so a row without an agent shows what its task is.
 #[must_use]
-pub fn monitor_slot_kind(row: &MonitorSessionRow, shows_trail: bool, has_trail: bool) -> MonitorSlotKind {
+pub fn monitor_slot_kind(
+    row: &MonitorSessionRow,
+    shows_trail: bool,
+    has_trail: bool,
+) -> MonitorSlotKind {
     if shows_trail && is_live_bucket(bucket_of(row)) {
         return if has_trail {
             MonitorSlotKind::Trail
@@ -166,7 +173,10 @@ fn millis(time: &str) -> Option<i64> {
 }
 
 fn matches_text(row: &MonitorSessionRow, needle: &str) -> bool {
-    let number = row.display_id.map(|id| format!("#{id}")).unwrap_or_default();
+    let number = row
+        .display_id
+        .map(|id| format!("#{id}"))
+        .unwrap_or_default();
     let mut fields = vec![
         row.task_title.as_str(),
         row.project_name.as_str(),
@@ -186,7 +196,8 @@ pub fn filter_rows(rows: &[MonitorRow], view: &MonitorView) -> Vec<MonitorRow> {
     let is_left = |row: &&MonitorRow| {
         let bucket = bucket_of(row);
         (!view.live_only || is_live_bucket(bucket))
-            && (view.state_filter.is_empty() || view.state_filter.iter().any(|state| *state == bucket))
+            && (view.state_filter.is_empty()
+                || view.state_filter.iter().any(|state| *state == bucket))
             && (view.project_filter.is_empty() || view.project_filter.contains(&row.project_id))
             && (needle.is_empty() || matches_text(row, &needle))
     };
@@ -195,7 +206,10 @@ pub fn filter_rows(rows: &[MonitorRow], view: &MonitorView) -> Vec<MonitorRow> {
 
 /// The rows of the picked projects, for the numbers above the list, which follow no other filter.
 #[must_use]
-pub fn apply_project_scope<'a>(rows: &'a [MonitorRow], project_filter: &[String]) -> Cow<'a, [MonitorRow]> {
+pub fn apply_project_scope<'a>(
+    rows: &'a [MonitorRow],
+    project_filter: &[String],
+) -> Cow<'a, [MonitorRow]> {
     if project_filter.is_empty() {
         return Cow::Borrowed(rows);
     }
@@ -277,7 +291,9 @@ pub fn group_rows(rows: &[MonitorRow], group_by: &OrUnknown<MonitorGroupBy>) -> 
     }
     let mut ordered: Vec<MonitorGroup> = groups.into_values().collect();
     ordered.sort_by(|left, right| match (&left.label, &right.label) {
-        (GroupLabel::State(left), GroupLabel::State(right)) => place_of(*left).cmp(&place_of(*right)),
+        (GroupLabel::State(left), GroupLabel::State(right)) => {
+            place_of(*left).cmp(&place_of(*right))
+        }
         (left, right) => compare_text(&left.text(), &right.text()),
     });
     ordered
@@ -362,12 +378,14 @@ pub fn summarize(rows: &[MonitorRow]) -> MonitorSummary {
         match bucket_of(row) {
             MonitorStateBucket::NeedsYou => {
                 summary.needs_you += 1;
-                if let Some(ActivityReason::Idle { since, .. } | ActivityReason::Permission { since, .. }) =
-                    &row.activity_reason
+                if let Some(
+                    ActivityReason::Idle { since, .. } | ActivityReason::Permission { since, .. },
+                ) = &row.activity_reason
                 {
                     let since = since.get();
                     let oldest = summary.oldest_needs_you_since;
-                    summary.oldest_needs_you_since = Some(oldest.map_or(since, |oldest| oldest.min(since)));
+                    summary.oldest_needs_you_since =
+                        Some(oldest.map_or(since, |oldest| oldest.min(since)));
                     summary.last_active_at = later(summary.last_active_at, since);
                 }
             }
@@ -379,7 +397,10 @@ pub fn summarize(rows: &[MonitorRow]) -> MonitorSummary {
             MonitorStateBucket::Finished => {
                 summary.finished += 1;
                 if let Some(exited) = row.exited_at.as_deref().and_then(millis) {
-                    #[expect(clippy::cast_precision_loss, reason = "a time of today is far below 2^53")]
+                    #[expect(
+                        clippy::cast_precision_loss,
+                        reason = "a time of today is far below 2^53"
+                    )]
                     let exited = exited as f64;
                     summary.last_active_at = later(summary.last_active_at, exited);
                 }

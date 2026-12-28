@@ -7,7 +7,8 @@ use tokio::runtime::Handle;
 
 use super::proxy::ProxyDecisions;
 use super::relay_client::{
-    CHROMIUM_STACK, FallbackStack, NODE_STACK, NamedStack, RelayClient, RelayClientParts, RelayDialOutcome,
+    CHROMIUM_STACK, FallbackStack, NODE_STACK, NamedStack, RelayClient, RelayClientParts,
+    RelayDialOutcome,
 };
 use super::socket::WebSocketStack;
 use crate::report::BridgeReports;

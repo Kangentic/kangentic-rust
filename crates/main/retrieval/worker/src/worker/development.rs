@@ -82,7 +82,8 @@ impl DevelopmentParts {
         &self,
         project_id: &str,
         embedding: EmbeddingSignature,
-    ) -> impl Future<Output = Result<Option<KnowledgeGraphProjection>, IndexError>> + Send + 'static {
+    ) -> impl Future<Output = Result<Option<KnowledgeGraphProjection>, IndexError>> + Send + 'static
+    {
         let (parts, project_id) = (self.clone(), project_id.to_owned());
         async move {
             let pass = spawn_local(async move { parts.run_pass(&project_id, &embedding).await });
@@ -110,7 +111,9 @@ impl DevelopmentParts {
             database: &database,
             model_tag: &embedding.model_tag,
             // 0 when it is no width at all, which a pass refuses.
-            dimensions: width.and_then(|width| usize::try_from(width).ok()).unwrap_or(0),
+            dimensions: width
+                .and_then(|width| usize::try_from(width).ok())
+                .unwrap_or(0),
             duty_cycle: 1.0,
             scan_batch: SCAN_BATCH,
             clock: &*self.clock,

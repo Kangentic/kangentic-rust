@@ -66,7 +66,10 @@ impl SessionManager {
         true
     }
 
-    pub(super) fn without_hidden<T>(&self, mut entries: IndexMap<String, T>) -> IndexMap<String, T> {
+    pub(super) fn without_hidden<T>(
+        &self,
+        mut entries: IndexMap<String, T>,
+    ) -> IndexMap<String, T> {
         let hidden = self.hidden.borrow();
         entries.retain(|session_id, _| !hidden.contains(session_id));
         entries
@@ -198,7 +201,13 @@ impl SessionManager {
                 until: None,
                 floor: Duration::ZERO,
             };
-            wait_for_output_settle(&self.parts.main.timers, &**self, session_id, options, signal)
+            wait_for_output_settle(
+                &self.parts.main.timers,
+                &**self,
+                session_id,
+                options,
+                signal,
+            )
         });
         async move {
             if let Some(drawn) = drawn {
@@ -241,7 +250,9 @@ impl SessionManager {
                     return false;
                 };
                 if session.status.get() != SessionStatus::Queued {
-                    if session.status.get() != SessionStatus::Running || session.pty.borrow().is_none() {
+                    if session.status.get() != SessionStatus::Running
+                        || session.pty.borrow().is_none()
+                    {
                         return false;
                     }
                     if !manager.is_agent_launching(&id) {
@@ -265,7 +276,10 @@ impl SessionManager {
             session.status.get(),
             SessionStatus::Exited | SessionStatus::Suspended
         );
-        if session.intentional_exit.get() || has_ended || !self.first_output.mark_emitted(session_id) {
+        if session.intentional_exit.get()
+            || has_ended
+            || !self.first_output.mark_emitted(session_id)
+        {
             return;
         }
         self.emit(&ManagerEvent::FirstOutput {

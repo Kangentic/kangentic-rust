@@ -44,7 +44,9 @@ impl IconBadgeKind {
             (Self::Uncommitted | Self::Unpushed, IconBadgePlacement::Overlay) => {
                 "bg-fg-secondary text-surface-raised"
             }
-            (Self::Uncommitted | Self::Unpushed, IconBadgePlacement::Tip) => "bg-surface-hover text-fg",
+            (Self::Uncommitted | Self::Unpushed, IconBadgePlacement::Tip) => {
+                "bg-surface-hover text-fg"
+            }
             (Self::Running | Self::Idle, _) => "bg-active text-surface-raised",
             (Self::Attention, _) => "bg-attention text-surface-raised",
         }

@@ -13,14 +13,14 @@ use kangentic_shared_content::automations::final_line_match::{
     StoredConditionKinds, condition_kinds_as_stored, text_match_source_of,
 };
 use kangentic_shared_content::automations::manifest::{
-    AutomationColumnFacts, AutomationFieldKind, AutomationRunnability, FieldDefault, automation_manifest,
-    can_column_run, is_type_offered_on_trigger, stable_automation_types,
+    AutomationColumnFacts, AutomationFieldKind, AutomationRunnability, FieldDefault,
+    automation_manifest, can_column_run, is_type_offered_on_trigger, stable_automation_types,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::templates::TEMPLATE_VARIABLE;
 use kangentic_shared_types::{
-    AutomationConfig, AutomationTaskFilter, AutomationTrigger, AutomationType, AutomationWriteInput,
-    ColumnAutomation, Number, OrUnknown, Secret, Swimlane, TextMatchSource,
+    AutomationConfig, AutomationTaskFilter, AutomationTrigger, AutomationType,
+    AutomationWriteInput, ColumnAutomation, Number, OrUnknown, Secret, Swimlane, TextMatchSource,
 };
 use kangentic_ui_common::outside::{SplicedText, TemplateSegment, TemplateVariableTrigger};
 use kangentic_ui_stores_board::board::AutomationCounts;
@@ -102,7 +102,11 @@ pub fn drafts_by_column(automations: &[ColumnAutomation]) -> AutomationDraftsByC
         }
     }
     for drafts in by_column.values_mut() {
-        drafts.sort_by_key(|draft| TRIGGERS.iter().position(|trigger| *trigger == draft.trigger));
+        drafts.sort_by_key(|draft| {
+            TRIGGERS
+                .iter()
+                .position(|trigger| *trigger == draft.trigger)
+        });
     }
     by_column
 }
@@ -171,8 +175,13 @@ pub fn default_config_for_type(automation_type: AutomationType) -> AutomationCon
 
 /// A row of a type, named for it. The name is saved, so it is English in every language.
 #[must_use]
-pub fn make_new_automation(automation_type: AutomationType, trigger: AutomationTrigger) -> AutomationDraft {
-    let label = automation_manifest(automation_type).label.in_language(Locale::En);
+pub fn make_new_automation(
+    automation_type: AutomationType,
+    trigger: AutomationTrigger,
+) -> AutomationDraft {
+    let label = automation_manifest(automation_type)
+        .label
+        .in_language(Locale::En);
     AutomationDraft {
         id: new_draft_id(),
         name: format!("New {}", label.to_lowercase()),
@@ -209,7 +218,11 @@ fn folded(name: &str) -> String {
 }
 
 fn unique_name(wanted: &str, taken: &[String]) -> String {
-    let is_taken = |name: &str| taken.iter().any(|other| folded(other) == name.to_lowercase());
+    let is_taken = |name: &str| {
+        taken
+            .iter()
+            .any(|other| folded(other) == name.to_lowercase())
+    };
     let base = match js::trim(wanted) {
         "" => "Automation",
         name => name,
@@ -234,12 +247,17 @@ pub fn append_row(drafts: &[AutomationDraft], row: AutomationDraft) -> Vec<Autom
 
 #[must_use]
 pub fn remove_row(drafts: &[AutomationDraft], id: &str) -> Vec<AutomationDraft> {
-    drafts.iter().filter(|draft| draft.id != id).cloned().collect()
+    drafts
+        .iter()
+        .filter(|draft| draft.id != id)
+        .cloned()
+        .collect()
 }
 
 #[must_use]
 pub fn replace_row(drafts: &[AutomationDraft], row: &AutomationDraft) -> Vec<AutomationDraft> {
-    let kept_or_new = |draft: &AutomationDraft| if draft.id == row.id { row } else { draft }.clone();
+    let kept_or_new =
+        |draft: &AutomationDraft| if draft.id == row.id { row } else { draft }.clone();
     drafts.iter().map(kept_or_new).collect()
 }
 
@@ -345,7 +363,10 @@ pub fn column_facts(
 /// # Errors
 ///
 /// The reason it does not run.
-pub fn can_run_row(draft: &AutomationDraft, column: &AutomationColumnFacts) -> AutomationRunnability {
+pub fn can_run_row(
+    draft: &AutomationDraft,
+    column: &AutomationColumnFacts,
+) -> AutomationRunnability {
     let source = draft_condition_kinds(draft).text_match_source;
     can_column_run(draft.r#type, column, draft.trigger, Some(source))
 }
@@ -356,7 +377,9 @@ pub fn automation_counts(drafts: &[AutomationDraft]) -> AutomationCounts {
     count_by_trigger(drafts.iter())
 }
 
-fn count_by_trigger<'drafts>(drafts: impl Iterator<Item = &'drafts AutomationDraft>) -> AutomationCounts {
+fn count_by_trigger<'drafts>(
+    drafts: impl Iterator<Item = &'drafts AutomationDraft>,
+) -> AutomationCounts {
     let mut counts = AutomationCounts::default();
     for draft in drafts {
         match draft.trigger {
@@ -437,7 +460,9 @@ fn declared_members(draft: &AutomationDraft) -> impl Iterator<Item = (String, Va
 /// A blank Condition is none.
 #[must_use]
 pub fn normalize_draft_condition(condition: Option<&str>) -> Option<&str> {
-    condition.map(js::trim).filter(|condition| !condition.is_empty())
+    condition
+        .map(js::trim)
+        .filter(|condition| !condition.is_empty())
 }
 
 /// The Condition's text kinds as they are saved. A Text match away from a turn end is dropped.
@@ -454,15 +479,25 @@ pub fn draft_condition_kinds(draft: &AutomationDraft) -> StoredConditionKinds {
 /// A Frequency below 1 is no limit, and a part of a run does not count.
 #[must_use]
 pub fn normalize_draft_max_runs(max_runs: Option<Number>) -> Option<Number> {
-    let whole = max_runs.map(Number::get).filter(|runs| runs.is_finite())?.floor();
+    let whole = max_runs
+        .map(Number::get)
+        .filter(|runs| runs.is_finite())?
+        .floor();
     (whole >= 1.0).then(|| Number::new(whole))
 }
 
 /// Whether saving a column's rows would change them. A column with no list is one with no rows.
 #[must_use]
-pub fn is_column_dirty(original: Option<&Vec<AutomationDraft>>, next: Option<&Vec<AutomationDraft>>) -> bool {
+pub fn is_column_dirty(
+    original: Option<&Vec<AutomationDraft>>,
+    next: Option<&Vec<AutomationDraft>>,
+) -> bool {
     let rows = |drafts: Option<&Vec<AutomationDraft>>| -> Vec<String> {
-        drafts.into_iter().flatten().map(serialize_automation).collect()
+        drafts
+            .into_iter()
+            .flatten()
+            .map(serialize_automation)
+            .collect()
     };
     rows(original) != rows(next)
 }
@@ -499,8 +534,9 @@ pub fn describe_automation_changes(
     drafts: &AutomationDraftsByColumn,
     name_of_column: impl Fn(&str) -> String,
 ) -> Vec<String> {
-    let rows_of =
-        |lists: &AutomationDraftsByColumn, column_id: &str| lists.get(column_id).map_or(0, Vec::len);
+    let rows_of = |lists: &AutomationDraftsByColumn, column_id: &str| {
+        lists.get(column_id).map_or(0, Vec::len)
+    };
     dirty_column_ids(originals, drafts)
         .into_iter()
         .map(|column_id| {
@@ -609,7 +645,10 @@ pub fn to_write_input(draft: &AutomationDraft) -> AutomationWriteInput {
 
 /// The drafts without a column that is about to be deleted.
 #[must_use]
-pub fn prune_column_rows(drafts: &AutomationDraftsByColumn, column_id: &str) -> AutomationDraftsByColumn {
+pub fn prune_column_rows(
+    drafts: &AutomationDraftsByColumn,
+    column_id: &str,
+) -> AutomationDraftsByColumn {
     let mut next = drafts.clone();
     next.shift_remove(column_id);
     next
@@ -700,7 +739,10 @@ pub fn detect_template_variable_trigger(
     if !query.iter().all(is_name) {
         return None;
     }
-    let rest_of_name = after.iter().take_while(|character| is_name(character)).count();
+    let rest_of_name = after
+        .iter()
+        .take_while(|character| is_name(character))
+        .count();
     let is_closed = after[rest_of_name..].starts_with(&['}', '}']);
     Some(TemplateVariableTrigger {
         query: query.iter().collect(),
@@ -711,7 +753,10 @@ pub fn detect_template_variable_trigger(
 
 /// The lines with something in them, trimmed.
 pub fn parse_line_list(value: &str) -> impl Iterator<Item = &str> {
-    value.split('\n').map(js::trim).filter(|line| !line.is_empty())
+    value
+        .split('\n')
+        .map(js::trim)
+        .filter(|line| !line.is_empty())
 }
 
 /// `Name: Value`, one a line. In the order of a JavaScript object, where names that are whole numbers come first, and

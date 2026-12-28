@@ -53,7 +53,11 @@ impl FakeTasks {
         let waker = Waker::from(self.woken.clone());
         while self.woken.0.swap(false, Ordering::Relaxed) {
             let mut running = self.tasks.take();
-            running.retain_mut(|task| task.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
+            running.retain_mut(|task| {
+                task.as_mut()
+                    .poll(&mut Context::from_waker(&waker))
+                    .is_pending()
+            });
             // A task can have started others.
             let started = self.tasks.replace(running);
             self.tasks.borrow_mut().extend(started);
@@ -142,7 +146,11 @@ impl FakeWatches {
 
     /// An event of the last watch on this path.
     pub fn fire_at(&self, path: &str) {
-        let index = self.paths.borrow().iter().rposition(|watched| watched == path);
+        let index = self
+            .paths
+            .borrow()
+            .iter()
+            .rposition(|watched| watched == path);
         let listener = index.map(|index| self.listeners.borrow()[index].clone());
         assert!(listener.is_some(), "nothing watches {path}");
         self.tell(listener, WatchEvent::Changed(None));

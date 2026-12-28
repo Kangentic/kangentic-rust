@@ -22,7 +22,11 @@ fn Separator() -> Element {
 }
 
 #[component]
-fn OriginCrumb(crumb: FirstCrumb, collapse: BreadcrumbCollapse, onclick: EventHandler<()>) -> Element {
+fn OriginCrumb(
+    crumb: FirstCrumb,
+    collapse: BreadcrumbCollapse,
+    onclick: EventHandler<()>,
+) -> Element {
     let (kind, word, icon) = match crumb {
         FirstCrumb::Monitor => ("monitor", t!("Agent Monitor"), SQUARE_ACTIVITY),
         FirstCrumb::Project { name, .. } => ("project", name, FOLDER),

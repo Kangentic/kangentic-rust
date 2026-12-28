@@ -20,7 +20,8 @@ use serde_json::Value;
 pub use notices::{AppNotices, NoticeAnswers, NoticeSources};
 pub use projects::{ClosedProjects, OpenRecords, RecordsInApp};
 pub use terminals::{
-    HistoryAnswers, HistoryPlaces, LeftoverAnswers, TaskReaps, TerminalIndex, TerminalReaps, TerminalTags,
+    HistoryAnswers, HistoryPlaces, LeftoverAnswers, TaskReaps, TerminalIndex, TerminalReaps,
+    TerminalTags,
 };
 
 use crate::app::{Failure, HANDLER_STEP, OpenProject, Reports};
@@ -65,7 +66,9 @@ pub fn naming_project_path(
 /// How many names an hour the user allows (`readRateLimit`). 0 allows none.
 #[must_use]
 pub fn name_rate_limit(settings: &Values) -> f64 {
-    let limit = settings.get("autoNameRateLimitPerHour").and_then(Value::as_f64);
+    let limit = settings
+        .get("autoNameRateLimitPerHour")
+        .and_then(Value::as_f64);
     limit.unwrap_or(60.0)
 }
 
@@ -100,7 +103,9 @@ impl OpenTaskWindows {
 
 impl fmt::Debug for OpenTaskWindows {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("OpenTaskWindows").finish_non_exhaustive()
+        formatter
+            .debug_struct("OpenTaskWindows")
+            .finish_non_exhaustive()
     }
 }
 

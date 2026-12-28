@@ -19,8 +19,8 @@ use crate::process_tag::connections::{listening_pids_of, pair_local_connections}
 use crate::process_tag::label::{is_file_from, label_process, split_windows_command_line};
 use crate::process_tag::paths::{Files, Platform};
 use crate::process_tag::scan::{
-    CommitRead, KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessRole, ProcessScan,
-    ReaderError, ScanOptions, ScanStep, ScannedProcess, seeds_and_descendants,
+    CommitRead, KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessRole,
+    ProcessScan, ReaderError, ScanOptions, ScanStep, ScannedProcess, seeds_and_descendants,
 };
 
 /// What a process is opened for. The names are Windows' own.
@@ -201,7 +201,9 @@ fn epoch_ms(ticks: u64) -> i64 {
 fn user_id(record: &[u8]) -> Option<&[u8]> {
     const ID_OFFSET: usize = 16;
     const HEADER_BYTES: usize = 8;
-    let id = record.get(ID_OFFSET..).filter(|id| id.len() >= HEADER_BYTES)?;
+    let id = record
+        .get(ID_OFFSET..)
+        .filter(|id| id.len() >= HEADER_BYTES)?;
     let (revision, part_count) = (id[0], usize::from(id[1]));
     if revision != 1 || part_count > 15 {
         return None;
@@ -237,13 +239,19 @@ impl OwnUser {
 
 /// Ends the process that was scanned. The handle is checked and then used, so it cannot become another
 /// process in between.
-fn terminate<Api: WindowsApi>(api: Api, terminator: &impl Terminator, pid: u32, start_key: &str) -> bool {
+fn terminate<Api: WindowsApi>(
+    api: Api,
+    terminator: &impl Terminator,
+    pid: u32,
+    start_key: &str,
+) -> bool {
     if start_key.is_empty() {
         return false;
     }
     let access = PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION;
-    OpenProcess::open(api, access, pid)
-        .is_some_and(|process| process.was_created_at(start_key) && terminator.terminate(pid, process.handle))
+    OpenProcess::open(api, access, pid).is_some_and(|process| {
+        process.was_created_at(start_key) && terminator.terminate(pid, process.handle)
+    })
 }
 
 /// A listing of the processes, kept for [`LISTING_REUSE_MS`].
@@ -331,7 +339,12 @@ impl<Api: WindowsApi, End: Terminator, Disk: Files> WindowsReader<Api, End, Disk
         {
             return Some(listing.pids.contains(&pid));
         }
-        let pids: HashSet<u32> = self.api.list_processes().iter().map(|row| row.pid).collect();
+        let pids: HashSet<u32> = self
+            .api
+            .list_processes()
+            .iter()
+            .map(|row| row.pid)
+            .collect();
         let listing = (!pids.is_empty()).then(|| Listing {
             pids,
             taken_at_ms: self.api.now_ms(),
@@ -356,7 +369,9 @@ impl<Api: WindowsApi, End: Terminator, Disk: Files> WindowsReader<Api, End, Disk
     }
 }
 
-impl<Api: WindowsApi, End: Terminator, Disk: Files> ProcessReader for WindowsReader<Api, End, Disk> {
+impl<Api: WindowsApi, End: Terminator, Disk: Files> ProcessReader
+    for WindowsReader<Api, End, Disk>
+{
     fn scan(&self, options: ScanOptions) -> Result<ProcessScan, ReaderError> {
         let own = OwnUser::read(self.api)?;
         let rows = self.api.list_processes();
@@ -407,8 +422,9 @@ impl<Api: WindowsApi, End: Terminator, Disk: Files> ProcessReader for WindowsRea
         if session.is_some() && session != own_session {
             return Some(false);
         }
-        let process =
-            session.and_then(|_| OpenProcess::open(self.api, PROCESS_QUERY_LIMITED_INFORMATION, target.pid));
+        let process = session.and_then(|_| {
+            OpenProcess::open(self.api, PROCESS_QUERY_LIMITED_INFORMATION, target.pid)
+        });
         let Some(process) = process else {
             // One that is listed and cannot be opened may be the process or not.
             return (!self.is_listed(target.pid)?).then_some(false);

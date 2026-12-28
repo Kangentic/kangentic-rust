@@ -43,7 +43,13 @@ fn short(id: &str) -> &str {
 }
 
 /// One line for each session that started again on another account. It has only ids, never an email.
-pub(super) fn log_restart(cause: &str, session_id: &str, from: Option<&str>, to: &str, has_moved: bool) {
+pub(super) fn log_restart(
+    cause: &str,
+    session_id: &str,
+    from: Option<&str>,
+    to: &str,
+    has_moved: bool,
+) {
     let what = if has_moved {
         "restarted"
     } else {
@@ -131,10 +137,15 @@ impl AccountMessages {
             project_id,
         } = session;
         // It was decided before the lock was taken, and a move or a restart may have replaced the session since.
-        let task = parts.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?;
+        let task = parts
+            .repos
+            .of(Some(project_id))?
+            .tasks()
+            .get_by_id(task_id)?;
         let project = parts.repos.projects.get(project_id)?;
         let project_path = project.map(|project| project.path);
-        let (Some(task), Some(project_path)) = (task, project_path.filter(|path| !path.is_empty())) else {
+        let (Some(task), Some(project_path)) = (task, project_path.filter(|path| !path.is_empty()))
+        else {
             return Ok(false);
         };
         if task.session_id.as_ref() != Some(session_id) {
@@ -178,7 +189,9 @@ impl AccountMessages {
         // When the account is not usable the session comes back on the agent's own login.
         if self.live_account_of(task_id).as_deref() != Some(account_id) {
             let task = short(task_id);
-            tracing::warn!("[ACCOUNTS] Task {task} restarted, but not on the account it was moved to");
+            tracing::warn!(
+                "[ACCOUNTS] Task {task} restarted, but not on the account it was moved to"
+            );
             return Ok(false);
         }
         Ok(true)
@@ -251,7 +264,8 @@ impl AccountMessages {
         let ended = self.last_tool_end.borrow();
         let ended = ended.get(session_id)?;
         let age = self.outside.clock.now_ms() - ended.ended_at;
-        let is_fresh = u128::try_from(age).map_or(true, |age| age <= BETWEEN_TOOLS_SAFE_FOR.as_millis());
+        let is_fresh =
+            u128::try_from(age).map_or(true, |age| age <= BETWEEN_TOOLS_SAFE_FOR.as_millis());
         is_fresh.then(|| ended.tool_use_id.clone())
     }
 
@@ -303,7 +317,9 @@ impl AccountMessages {
         let timeout = CallTimeout::After(TOOL_RESULTS_READ_TIMEOUT);
         // A transcript that was not read is no safe point. The next tool, or the turn's end, asks again.
         let written = call(&*self.parts.retrieval, &request, timeout).await.ok()?;
-        if written != Some(true) || !self.still_at(session_id, SafePoint::BetweenTools, Some(&tool_use_id)) {
+        if written != Some(true)
+            || !self.still_at(session_id, SafePoint::BetweenTools, Some(&tool_use_id))
+        {
             return None;
         }
         let mut results_written = self.results_written.borrow_mut();
@@ -330,7 +346,9 @@ impl AccountMessages {
                     task_id: running.owner_id.clone(),
                     project_id: running.project_id.clone(),
                 };
-                let has_moved = self.restart_task_in_lock(&session, account_id, prompt).await?;
+                let has_moved = self
+                    .restart_task_in_lock(&session, account_id, prompt)
+                    .await?;
                 if has_moved {
                     RestartOutcome::Moved
                 } else {

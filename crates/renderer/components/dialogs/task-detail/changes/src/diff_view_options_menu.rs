@@ -4,7 +4,9 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::ConfigPatch;
-use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuCheckItem, KebabMenuDivider, KebabMenuItem};
+use kangentic_ui_common::kebab_menu::{
+    KebabMenu, KebabMenuCheckItem, KebabMenuDivider, KebabMenuItem,
+};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{SETTINGS, SLIDERS_HORIZONTAL};
@@ -55,7 +57,8 @@ pub fn DiffViewOptionsMenu(blame: Option<BlameToggle>) -> Element {
         use_callback(move |(key, value): (&'static str, bool)| save_setting(&app, key, value))
     };
     let open_settings = use_callback(move |()| {
-        app.configs.set(|state| state.set_last_settings_tab("changes"));
+        app.configs
+            .set(|state| state.set_last_settings_tab("changes"));
         app.configs.set_settings_open(true);
     });
     rsx! {

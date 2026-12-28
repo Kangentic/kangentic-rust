@@ -35,7 +35,9 @@ pub fn read_transcript_slug(machine: &Machine, transcript_path: &str) -> Option<
     let size = file.size().ok()?;
     for window in TAIL_WINDOWS {
         let length = size.min(window);
-        let bytes = file.read_at(size - length, usize::try_from(length).ok()?).ok()?;
+        let bytes = file
+            .read_at(size - length, usize::try_from(length).ok()?)
+            .ok()?;
         let text = String::from_utf8_lossy(&bytes);
         // A part that starts in the middle of the file starts in the middle of a line.
         let cut_lines = usize::from(length < size);
@@ -67,15 +69,22 @@ fn is_plan_file_of(slug: &str, file_name: &str) -> bool {
 ///
 /// # Errors
 /// When a plan cannot be copied.
-pub fn carry_claude_plan_files(machine: &Machine, input: &ConversationCarryInput) -> io::Result<()> {
+pub fn carry_claude_plan_files(
+    machine: &Machine,
+    input: &ConversationCarryInput,
+) -> io::Result<()> {
     let (disk, platform) = (&*machine.disk, machine.platform);
     let is_target = |home: &str| is_same_path(home, &input.to_home, platform);
     // With one login there is nowhere to copy from, and the conversation is not read for nothing.
     if !is_plain_name(&input.agent_session_id) || input.homes.iter().all(|home| is_target(home)) {
         return Ok(());
     }
-    let transcript =
-        find_transcript_in_home(machine, &input.default_home, &input.cwd, &input.agent_session_id);
+    let transcript = find_transcript_in_home(
+        machine,
+        &input.default_home,
+        &input.cwd,
+        &input.agent_session_id,
+    );
     let Some(slug) = transcript.and_then(|path| read_transcript_slug(machine, &path)) else {
         return Ok(());
     };
@@ -86,7 +95,11 @@ pub fn carry_claude_plan_files(machine: &Machine, input: &ConversationCarryInput
         for name in names.filter(|name| is_plan_file_of(&slug, name)) {
             let path = machine.join(&[&plans, &name]);
             // It can be gone since the folder was read.
-            let Some(stat) = disk.stat(&path).ok().filter(|stat| stat.kind == EntryKind::File) else {
+            let Some(stat) = disk
+                .stat(&path)
+                .ok()
+                .filter(|stat| stat.kind == EntryKind::File)
+            else {
                 continue;
             };
             let is_newer = newest
@@ -106,7 +119,10 @@ pub fn carry_claude_plan_files(machine: &Machine, input: &ConversationCarryInput
     for (name, (modified_ns, source)) in newest {
         let target = machine.join(&[&target_folder, &name]);
         let is_kept = |there_ns| into_default_home || there_ns >= modified_ns;
-        if disk.stat(&target).is_ok_and(|stat| is_kept(stat.modified_ns)) {
+        if disk
+            .stat(&target)
+            .is_ok_and(|stat| is_kept(stat.modified_ns))
+        {
             continue;
         }
         let copied = if into_default_home {

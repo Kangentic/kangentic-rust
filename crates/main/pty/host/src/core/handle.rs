@@ -88,16 +88,24 @@ async fn answer_calls<G: Grid + 'static>(
         let answer = || answer_call(&core, &calls, call);
         if let Err(panic) = catch_unwind(AssertUnwindSafe(answer)) {
             let message = message_of(&*panic);
-            tracing::error!("[pty-host] a call to the terminals panicked, and nothing came of it: {message}");
+            tracing::error!(
+                "[pty-host] a call to the terminals panicked, and nothing came of it: {message}"
+            );
         }
     }
 }
 
-fn answer_call<G: Grid + 'static>(core: &Rc<Core<G>>, calls: &mpsc::WeakUnboundedSender<Call>, call: Call) {
+fn answer_call<G: Grid + 'static>(
+    core: &Rc<Core<G>>,
+    calls: &mpsc::WeakUnboundedSender<Call>,
+    call: Call,
+) {
     match call {
         Call::Command(command) => core.handle_command(command),
         Call::Request(request, reply) => core.handle_request(request, reply),
-        Call::JsonRequest(method, params, reply) => core.handle_json_request(&method, params, reply),
+        Call::JsonRequest(method, params, reply) => {
+            core.handle_json_request(&method, params, reply)
+        }
         Call::Attach(renderer_id, port) => {
             let number = core.attach_port(renderer_id, Arc::clone(&port));
             let calls = calls.clone();
@@ -129,7 +137,9 @@ fn answer_call<G: Grid + 'static>(core: &Rc<Core<G>>, calls: &mpsc::WeakUnbounde
             });
         }
         Call::LiveChildCount(reply) => drop(reply.send(core.live_child_count())),
-        Call::RemoteActivity(session_id, activity) => core.note_remote_activity(&session_id, activity),
+        Call::RemoteActivity(session_id, activity) => {
+            core.note_remote_activity(&session_id, activity)
+        }
         Call::RemoteSessionEnded(session_id) => core.note_session_gone(&session_id),
         Call::FinalizeTranscripts(done) => {
             core.finalize_transcripts();
@@ -291,7 +301,11 @@ impl PtyCore for PtyHostCore {
     fn handle_request(&self, method: &str, params: Value) -> Later<Answer> {
         let (sender, answered) = oneshot::channel();
         let reply = move |answer| drop(sender.send(answer));
-        self.call(Call::JsonRequest(method.to_owned(), params, Box::new(reply)));
+        self.call(Call::JsonRequest(
+            method.to_owned(),
+            params,
+            Box::new(reply),
+        ));
         Box::pin(async move {
             answered
                 .await

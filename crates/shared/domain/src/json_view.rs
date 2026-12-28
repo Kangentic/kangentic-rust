@@ -39,7 +39,10 @@ pub fn read_json<Answer>(text: &str, read: impl FnOnce(&JsonView<'_>) -> Answer)
 }
 
 /// [`read_json`] for a text that has to hold an object.
-pub fn read_record<Answer>(text: &str, read: impl FnOnce(&RecordView<'_>) -> Answer) -> Option<Answer> {
+pub fn read_record<Answer>(
+    text: &str,
+    read: impl FnOnce(&RecordView<'_>) -> Answer,
+) -> Option<Answer> {
     read_json(text, |value| value.as_object().map(read)).flatten()
 }
 
@@ -222,7 +225,10 @@ impl<'de> Visitor<'de> for ViewVisitor {
         Ok(JsonView::Text(Cow::Owned(value.to_owned())))
     }
 
-    fn visit_seq<Items: SeqAccess<'de>>(self, mut items: Items) -> Result<Self::Value, Items::Error> {
+    fn visit_seq<Items: SeqAccess<'de>>(
+        self,
+        mut items: Items,
+    ) -> Result<Self::Value, Items::Error> {
         let mut list = Vec::new();
         while let Some(item) = items.next_element()? {
             list.push(item);
@@ -230,7 +236,10 @@ impl<'de> Visitor<'de> for ViewVisitor {
         Ok(JsonView::List(list))
     }
 
-    fn visit_map<Members: MapAccess<'de>>(self, mut members: Members) -> Result<Self::Value, Members::Error> {
+    fn visit_map<Members: MapAccess<'de>>(
+        self,
+        mut members: Members,
+    ) -> Result<Self::Value, Members::Error> {
         let mut record = Vec::new();
         while let Some((Key(key), value)) = members.next_entry()? {
             record.push((key, value));
@@ -340,14 +349,18 @@ mod tests {
         assert_eq!(record.text("b"), Some("two\nlines"));
         assert_eq!(
             record.to_map(),
-            *json!({ "a": "last", "b": "two\nlines" }).as_object().unwrap()
+            *json!({ "a": "last", "b": "two\nlines" })
+                .as_object()
+                .unwrap()
         );
     }
 
     #[test]
     fn reads_half_an_emoji_wherever_it_is() {
-        let halves = r#"["\ud83d", "\ud83d\ude00", "\\ud83d", "\ude00x", "\ud83d\u0041", {"\ud83d": 1}]"#;
-        let read = json!(["\u{fffd}", "😀", "\\ud83d", "\u{fffd}x", "\u{fffd}A", { "\u{fffd}": 1 }]);
+        let halves =
+            r#"["\ud83d", "\ud83d\ude00", "\\ud83d", "\ude00x", "\ud83d\u0041", {"\ud83d": 1}]"#;
+        let read =
+            json!(["\u{fffd}", "😀", "\\ud83d", "\u{fffd}x", "\u{fffd}A", { "\u{fffd}": 1 }]);
         assert_eq!(read_json(halves, |value| value.to_value()), Some(read));
     }
 }

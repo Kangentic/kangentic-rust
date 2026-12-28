@@ -7,8 +7,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    AgentProjectExecution, BoardProfile, GitResolveRefResultOkKind, OrUnknown, PermissionMode, Project,
-    Swimlane,
+    AgentProjectExecution, BoardProfile, GitResolveRefResultOkKind, OrUnknown, PermissionMode,
+    Project, Swimlane,
 };
 use kangentic_ui_hooks::use_add_project::AddProjectWindow;
 use kangentic_ui_pop_out::app::ChangesPanel;
@@ -93,7 +93,12 @@ pub struct SelectField {
 /// `open` in `Cargo.toml` names each original.
 pub trait Pieces {
     /// `<BaseKindIcon>`: what a base names. A branch has an icon only with `shows_branch`.
-    fn base_kind_icon(&self, kind: GitResolveRefResultOkKind, size: f64, shows_branch: bool) -> Element;
+    fn base_kind_icon(
+        &self,
+        kind: GitResolveRefResultOkKind,
+        size: f64,
+        shows_branch: bool,
+    ) -> Element;
 
     /// `<Select>`
     fn select(&self, field: SelectField) -> Element;

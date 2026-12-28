@@ -7,7 +7,9 @@
 
 use std::io::Write as _;
 
-use kangentic_artifact_viewer::bridge::messages::{accounts, config, handoffs, knowledge_graph, sessions};
+use kangentic_artifact_viewer::bridge::messages::{
+    accounts, config, handoffs, knowledge_graph, sessions,
+};
 
 use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
 use super::columns::heard;
@@ -26,7 +28,11 @@ const HOMES: &str = r#"{
 }"#;
 
 /// The task's agent, once it has a conversation, and its way to the tools.
-async fn agent_of(core: &AgentRun, project: &kangentic_shared_types::Project, task: &Task) -> Caller {
+async fn agent_of(
+    core: &AgentRun,
+    project: &kangentic_shared_types::Project,
+    task: &Task,
+) -> Caller {
     found("the agent has a conversation", async || {
         let live = serde_json::to_value(core.send::<sessions::List>(json!({})).await).unwrap();
         let mut live = live.as_array().unwrap().iter();
@@ -89,7 +95,9 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
     // An agent in a turn would move only at its end.
     found("the agent has ended its first turn", async || {
         let id = session_of(&core, &project.id, &task);
-        let events = core.send::<sessions::GetEvents>(json!({ "sessionId": id })).await;
+        let events = core
+            .send::<sessions::GetEvents>(json!({ "sessionId": id }))
+            .await;
         let events = serde_json::to_value(events).unwrap();
         events
             .as_array()?
@@ -185,7 +193,10 @@ async fn an_agent_has_the_home_that_the_login_shell_names_and_not_an_inherited_a
     core.working_task().await;
     let folder = core.folder.path().to_owned();
     let conversations = folder.join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
     core.finish_run().await;
     // The home that the shell names is one that Claude has used. No agent starts with a home that is not there.
     fs::rename(folder.join("home/.claude"), folder.join("own-claude")).unwrap();
@@ -224,7 +235,10 @@ async fn an_agent_has_the_home_that_the_login_shell_names_and_not_an_inherited_a
         let seen: Value = serde_json::from_str(&fs::read_to_string(&seen).unwrap()).unwrap();
         assert_eq!(seen["CLAUDE_CONFIG_DIR"], json!(folder.join("own-claude")));
         let path = seen["PATH"].as_str().unwrap();
-        assert!(path.split(':').any(|part| part == "/opt/of-the-shell"), "{path}");
+        assert!(
+            path.split(':').any(|part| part == "/opt/of-the-shell"),
+            "{path}"
+        );
     }
     // The one before the restart too. The pass that brings an agent back begins before the tool server listens.
     let starts = fs::read_to_string(folder.join(STARTS)).unwrap();
@@ -264,7 +278,11 @@ async fn another_kind_of_agent_takes_a_task_over_and_is_told_of_the_conversation
     agent_of(&core, &project, &task).await;
     let owner = Caller::of(Path::new(&project.path), None).await;
     let of_task = json!({ "taskId": task.id });
-    let asked = async || owner.does("kangentic_get_handoff_context", of_task.clone()).await;
+    let asked = async || {
+        owner
+            .does("kangentic_get_handoff_context", of_task.clone())
+            .await
+    };
     assert_eq!(asked().await, "No handoff history for this task.");
 
     let live = serde_json::to_value(core.send::<sessions::List>(json!({})).await).unwrap();
@@ -296,7 +314,10 @@ async fn another_kind_of_agent_takes_a_task_over_and_is_told_of_the_conversation
 /// Runs the commands that a Claude has for an event, as it does, and gives back what they answered.
 pub(super) fn tell_hooks(folder: &Path, settings: &Value, event: &Value) -> Vec<Value> {
     let mut answers = Vec::new();
-    for command in commands_of(&settings["hooks"], event["hook_event_name"].as_str().unwrap()) {
+    for command in commands_of(
+        &settings["hooks"],
+        event["hook_event_name"].as_str().unwrap(),
+    ) {
         let mut process = Command::new("sh")
             .args(["-c", &command])
             .current_dir(folder)
@@ -324,8 +345,7 @@ async fn the_end_of_a_plan_moves_the_task_to_the_column_that_its_own_names() {
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     let target = core.column("Code Review").await;
     change_column(&core, "Planning", json!({ "plan_exit_target_id": target })).await;
-    let input =
-        json!({ "title": "Fix the door", "description": "", "swimlane_id": core.column("To Do").await });
+    let input = json!({ "title": "Fix the door", "description": "", "swimlane_id": core.column("To Do").await });
     let task = core
         .send::<tasks::Create>(json!({ "input": input, "projectId": null }))
         .await;
@@ -356,8 +376,7 @@ async fn a_plan_approves_itself_while_its_column_says_so() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     change_column(&core, "Planning", json!({ "plan_approval": "automatic" })).await;
-    let input =
-        json!({ "title": "Fix the door", "description": "", "swimlane_id": core.column("To Do").await });
+    let input = json!({ "title": "Fix the door", "description": "", "swimlane_id": core.column("To Do").await });
     let task = core
         .send::<tasks::Create>(json!({ "input": input, "projectId": null }))
         .await;
@@ -421,7 +440,9 @@ async fn a_tool_starts_a_task_and_an_agent_reads_the_shell_beside_it() {
     let owner = Caller::of(Path::new(&project.path), None).await;
     let input = json!({ "title": "Paint the door", "column": "Executing" });
     owner.does("kangentic_create_task", input).await;
-    let made = core.send::<tasks::List>(json!({ "swimlaneId": null })).await;
+    let made = core
+        .send::<tasks::List>(json!({ "swimlaneId": null }))
+        .await;
     let task = made
         .into_iter()
         .find(|task| task.title == "Paint the door")
@@ -512,14 +533,21 @@ async fn a_question_of_search_is_answered_by_the_agent_that_was_chosen() {
     core.send::<config::Set>(json!({ "config": chosen })).await;
     let chats = || fs::read_to_string(core.folder.path().join("chats.txt")).unwrap_or_default();
     let mut started = Vec::new();
-    for context in [Value::Null, json!({ "chatId": "c" }), json!({ "chatId": "c" })] {
+    for context in [
+        Value::Null,
+        json!({ "chatId": "c" }),
+        json!({ "chatId": "c" }),
+    ] {
         let answer = ask(context).await;
         assert_eq!(answer["answer"], json!("The door is blue."), "{answer}");
         assert_eq!(answer["agentName"], json!("Claude Code"), "{answer}");
         started.push(chats());
     }
     // The agent of a chat stays for the next question.
-    assert!(!started[1].is_empty() && started[1] == started[2], "{started:?}");
+    assert!(
+        !started[1].is_empty() && started[1] == started[2],
+        "{started:?}"
+    );
     let asked = fs::read_to_string(core.folder.path().join("asked.txt")).unwrap();
     assert!(asked.contains("What color is the door?"), "{asked}");
     core.send::<knowledge_graph::EndChat>(json!({ "chatId": "c" }))

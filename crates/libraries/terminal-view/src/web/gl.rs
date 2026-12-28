@@ -6,8 +6,8 @@
 
 use wasm_bindgen::JsCast;
 use web_sys::{
-    HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlBuffer, WebGlContextAttributes, WebGlProgram,
-    WebGlTexture, WebGlUniformLocation, WebGlVertexArrayObject,
+    HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlBuffer, WebGlContextAttributes,
+    WebGlProgram, WebGlTexture, WebGlUniformLocation, WebGlVertexArrayObject,
 };
 
 use super::Error;
@@ -73,7 +73,9 @@ void main() {{
 
 fn glyph_fragment() -> String {
     let pages: String = (1..MOST_PAGES)
-        .map(|page| format!(" else if (v_page == {page}) color = texture(u_pages[{page}], v_from);\n"))
+        .map(|page| {
+            format!(" else if (v_page == {page}) color = texture(u_pages[{page}], v_from);\n")
+        })
         .collect();
     format!(
         "#version 300 es
@@ -91,7 +93,9 @@ void main() {{
 fn build(gl: &Gl, vertex: &str, fragment: &str) -> Result<WebGlProgram, Error> {
     let program = gl.create_program().ok_or(Error::Missing("WebGL program"))?;
     for (kind, source) in [(Gl::VERTEX_SHADER, vertex), (Gl::FRAGMENT_SHADER, fragment)] {
-        let shader = gl.create_shader(kind).ok_or(Error::Missing("WebGL shader"))?;
+        let shader = gl
+            .create_shader(kind)
+            .ok_or(Error::Missing("WebGL shader"))?;
         gl.shader_source(&shader, source);
         gl.compile_shader(&shader);
         gl.attach_shader(&program, &shader);

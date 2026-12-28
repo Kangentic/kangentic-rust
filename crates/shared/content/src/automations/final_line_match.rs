@@ -6,8 +6,8 @@
 
 use kangentic_i18n::{Message, msg};
 use kangentic_shared_types::{
-    AutomationTrigger, BoardAutomationCondition, BoardTextMatch, BoardTextMatchCondition, BoardTextPatterns,
-    OrUnknown, TextMatchSource,
+    AutomationTrigger, BoardAutomationCondition, BoardTextMatch, BoardTextMatchCondition,
+    BoardTextPatterns, OrUnknown, TextMatchSource,
 };
 use serde::Serialize;
 
@@ -57,17 +57,20 @@ pub const TEXT_MATCH_EXAMPLES: &[TextMatchExample] = &[
     },
 ];
 
-pub const TEXT_MATCH_UNAVAILABLE_REASON: Message = msg!("Matching a message runs on agent turn end only.");
+pub const TEXT_MATCH_UNAVAILABLE_REASON: Message =
+    msg!("Matching a message runs on agent turn end only.");
 
 // The reasons a run stores. An agent reads them, so they are English.
-pub const TEXT_MATCH_NO_REPLY_REASON: &str = "The turn ended without a message Kangentic could read.";
+pub const TEXT_MATCH_NO_REPLY_REASON: &str =
+    "The turn ended without a message Kangentic could read.";
 pub const USER_TEXT_MATCH_UNREADABLE_REASON: &str =
     "Kangentic couldn't read your messages for this turn, so the row did not run.";
 
 /// A shown line of a reason has at most this many UTF-16 units.
 const REASON_LINE_MAX: usize = 120;
 
-static SEPARATORS: Pattern = Pattern::with_flags(r"[\s\p{P}\p{S}\p{C}\p{Me}\p{Variation_Selector}]+", "u");
+static SEPARATORS: Pattern =
+    Pattern::with_flags(r"[\s\p{P}\p{S}\p{C}\p{Me}\p{Variation_Selector}]+", "u");
 
 /// Whether a condition is met, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -181,7 +184,9 @@ pub fn board_condition_of(
             })
         }
         (TextMatchSource::Agent, BoardTextPatterns::Text(pattern)) => BoardTextMatch::Text(pattern),
-        (TextMatchSource::Agent, BoardTextPatterns::List(patterns)) => BoardTextMatch::List(patterns),
+        (TextMatchSource::Agent, BoardTextPatterns::List(patterns)) => {
+            BoardTextMatch::List(patterns)
+        }
     };
     Some(BoardAutomationCondition::Text { text, agent })
 }
@@ -262,7 +267,8 @@ pub fn text_match_verdict(value: Option<&str>, line: &str) -> TextMatchVerdict {
 /// A pattern an older build wrote, whose leading `!` meant nothing. One that is only that stays.
 #[must_use]
 pub fn legacy_text_match(value: &str) -> &str {
-    let stripped = value.trim_start_matches(|character| character == '!' || js::is_space(character));
+    let stripped =
+        value.trim_start_matches(|character| character == '!' || js::is_space(character));
     if stripped.is_empty() { value } else { stripped }
 }
 
@@ -289,7 +295,8 @@ pub fn condition_kinds_as_stored(
     final_line: Option<&str>,
     source: Option<&OrUnknown<TextMatchSource>>,
 ) -> StoredConditionKinds {
-    let final_line = normalize_text_match(final_line.filter(|_| *trigger == AutomationTrigger::TurnEnd));
+    let final_line =
+        normalize_text_match(final_line.filter(|_| *trigger == AutomationTrigger::TurnEnd));
     StoredConditionKinds {
         condition: js::filled(condition.map(js::trim)).map(str::to_owned),
         text_match_source: if final_line.is_some() {
@@ -411,7 +418,9 @@ fn user_no_match_reason(count: usize, carried: bool) -> String {
         (1, true) => "Your message in the turn a restart cut off matched no pattern.".to_owned(),
         (_, false) => format!("None of your {count} messages in this turn matched a pattern."),
         (_, true) => {
-            format!("None of your {count} messages since the turn a restart cut off matched a pattern.")
+            format!(
+                "None of your {count} messages since the turn a restart cut off matched a pattern."
+            )
         }
     }
 }
@@ -481,8 +490,9 @@ mod tests {
             let (first, last): (u32, u32) = (case.argument(0), case.argument(1));
             let kept: Vec<u32> = (first..=last)
                 .filter(|code| {
-                    char::from_u32(*code)
-                        .is_some_and(|character| !normalize_for_match(&character.to_string()).is_empty())
+                    char::from_u32(*code).is_some_and(|character| {
+                        !normalize_for_match(&character.to_string()).is_empty()
+                    })
                 })
                 .collect();
             let mut ranges: Vec<[u32; 2]> = Vec::new();

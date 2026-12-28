@@ -101,7 +101,9 @@ pub fn measure_deleted_lines(input: &DeletedLines<'_>) -> DeletedSize {
         for index in 0..count {
             let start_of = |index| start_of(units, breaks.as_ref(), index);
             let row = &units[start_of(index)..start_of(index + 1)];
-            let row = &row[..input.longest.map_or(row.len(), |longest| longest.min(row.len()))];
+            let row = &row[..input
+                .longest
+                .map_or(row.len(), |longest| longest.min(row.len()))];
             let columns = columns_of(row, input.tab_size, input.shows_control_characters);
             size.columns = size.columns.max(columns);
         }
@@ -117,7 +119,11 @@ fn on_line(deleted: &[Range], line: usize) -> Vec<(usize, usize)> {
         .filter(|range| range.start.line <= line && line <= range.end.line && !range.is_empty())
         .map(|Range { start, end }| {
             (
-                if start.line == line { start.column - 1 } else { 0 },
+                if start.line == line {
+                    start.column - 1
+                } else {
+                    0
+                },
                 if end.line == line {
                     end.column - 1
                 } else {
@@ -138,7 +144,11 @@ fn decoration(start: usize, end: usize) -> LineDecoration {
 }
 
 /// The part of the tokens between two offsets.
-fn tokens_between(tokens: &[(usize, TokenStyle)], from: usize, to: usize) -> Vec<(usize, TokenStyle)> {
+fn tokens_between(
+    tokens: &[(usize, TokenStyle)],
+    from: usize,
+    to: usize,
+) -> Vec<(usize, TokenStyle)> {
     let mut found = Vec::new();
     for (end, style) in tokens {
         if *end > from {
@@ -172,10 +182,14 @@ pub fn draw_deleted_lines(input: &DeletedLines<'_>) -> DrawnDeletedLines {
                 let decorations = decorations
                     .iter()
                     .filter(|(start, end)| *end > from && *start < to)
-                    .map(|(start, end)| decoration(start.saturating_sub(from), (*end).min(to) - from));
+                    .map(|(start, end)| {
+                        decoration(start.saturating_sub(from), (*end).min(to) - from)
+                    });
                 (tokens_between(&tokens, from, to), decorations.collect())
             } else {
-                let decorations = decorations.iter().map(|(start, end)| decoration(*start, *end));
+                let decorations = decorations
+                    .iter()
+                    .map(|(start, end)| decoration(*start, *end));
                 (tokens.clone(), decorations.collect())
             };
             let row = draw_line(LineInput {

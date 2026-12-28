@@ -43,8 +43,12 @@ pub trait UsageCaptures {
     ///
     /// # Errors
     /// When it cannot be written.
-    fn session(&self, database: &Connection, session_id: &str, record: &SessionRecord)
-    -> Result<(), Failure>;
+    fn session(
+        &self,
+        database: &Connection,
+        session_id: &str,
+        record: &SessionRecord,
+    ) -> Result<(), Failure>;
 }
 
 /// `metricsSnapshotReporter`
@@ -56,7 +60,9 @@ pub trait SnapshotReports {
 impl SnapshotReports for ChokepointReporter {
     fn report(&self, error: &Caught, stage: &'static str, level: ReportLevel) {
         let details = ChokepointDetails {
-            tags: [("stage".to_owned(), stage.to_owned())].into_iter().collect(),
+            tags: [("stage".to_owned(), stage.to_owned())]
+                .into_iter()
+                .collect(),
             level,
             ..ChokepointDetails::default()
         };
@@ -157,7 +163,8 @@ impl MetricsSnapshotParts {
             self.captures.design_agent(database, session);
             return Ok(());
         }
-        let record = SessionRepository::new(database, &*self.repos.stamps).find_by_any_id(&session.id)?;
+        let record =
+            SessionRepository::new(database, &*self.repos.stamps).find_by_any_id(&session.id)?;
         match record.filter(|record| record.status == SessionRecordStatus::Running) {
             Some(record) => self.captures.session(database, &session.id, &record),
             None => Ok(()),
@@ -181,6 +188,8 @@ impl fmt::Debug for MetricsSnapshotParts {
 
 impl fmt::Debug for MetricsSnapshots {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("MetricsSnapshots").finish_non_exhaustive()
+        formatter
+            .debug_struct("MetricsSnapshots")
+            .finish_non_exhaustive()
     }
 }

@@ -69,7 +69,9 @@ impl From<OpenError> for RepositoryError {
         match error {
             OpenError::Open(failure) => Self::Open(failure),
             // The failure stays inside, so the dialog can still say that it is the folder.
-            OpenError::Folder(error) => Self::File(io::Error::new(error.error.source.kind(), error)),
+            OpenError::Folder(error) => {
+                Self::File(io::Error::new(error.error.source.kind(), error))
+            }
             // Inside as well, so a report still has its class and its code.
             OpenError::Initialize(error) => Self::File(io::Error::other(error)),
         }
@@ -81,7 +83,9 @@ impl From<OpenError> for RepositoryError {
 pub fn describe_failure(error: &(dyn Error + 'static)) -> String {
     let caught = caught_error(error);
     match caught.code {
-        Some(ErrorCode::Text(code)) if code.starts_with("SQLITE_") => format!("{} ({code})", caught.message),
+        Some(ErrorCode::Text(code)) if code.starts_with("SQLITE_") => {
+            format!("{} ({code})", caught.message)
+        }
         _ if caught.message.is_empty() => "Error".to_owned(),
         _ => caught.message,
     }
@@ -106,7 +110,10 @@ mod tests {
         assert_eq!(open.step(), Some((DatabaseKind::Global, OpenStep::Pragma)));
         assert_eq!(describe_failure(&open), "disk I/O error (SQLITE_IOERR)");
         let repository = RepositoryError::from(open);
-        assert_eq!(describe_failure(&repository), "disk I/O error (SQLITE_IOERR)");
+        assert_eq!(
+            describe_failure(&repository),
+            "disk I/O error (SQLITE_IOERR)"
+        );
         assert_eq!(
             describe_failure(&sqlite(10, "disk I/O error")),
             "disk I/O error (SQLITE_IOERR)"
@@ -117,7 +124,10 @@ mod tests {
     fn a_refused_initializer_keeps_its_code() {
         let refused = OpenError::Initialize(Box::new(sqlite(10, "disk I/O error")));
         let repository = RepositoryError::from(refused);
-        assert_eq!(describe_failure(&repository), "disk I/O error (SQLITE_IOERR)");
+        assert_eq!(
+            describe_failure(&repository),
+            "disk I/O error (SQLITE_IOERR)"
+        );
         let caught = caught_error(&repository);
         assert_eq!(caught.name.as_deref(), Some("SqliteError"));
     }
@@ -130,6 +140,9 @@ mod tests {
             describe_failure(&RepositoryError::Failed("words".to_owned())),
             "words"
         );
-        assert_eq!(describe_failure(&RepositoryError::Failed(String::new())), "Error");
+        assert_eq!(
+            describe_failure(&RepositoryError::Failed(String::new())),
+            "Error"
+        );
     }
 }

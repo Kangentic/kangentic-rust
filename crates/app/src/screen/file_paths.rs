@@ -38,10 +38,12 @@ fn ask_program(file: &File) -> LocalBoxFuture<'static, String> {
     let (answers, answered) = oneshot::channel();
     // At once, and not when somebody waits for it: the window knows only the last drop.
     spawn_local(async move {
-        let path = ask_window("file_path", &given).await.unwrap_or_else(|error| {
-            tracing::debug!(%error, "the window does not say where a file is");
-            String::new()
-        });
+        let path = ask_window("file_path", &given)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::debug!(%error, "the window does not say where a file is");
+                String::new()
+            });
         // Nobody waits any more when the terminal has gone.
         let _ = answers.send(path);
     });
@@ -73,9 +75,15 @@ type Answers = Rc<Cell<Option<oneshot::Sender<String>>>>;
 
 /// `chrome.webview` is there in a window of WebView2 alone.
 fn ask(file: &File) -> Option<(oneshot::Receiver<String>, Answers, Listener)> {
-    let read = |of: &JsValue, name: &str| Reflect::get(of, &name.into()).ok().filter(JsValue::is_truthy);
+    let read = |of: &JsValue, name: &str| {
+        Reflect::get(of, &name.into())
+            .ok()
+            .filter(JsValue::is_truthy)
+    };
     let view = read(&read(&web_sys::window()?.into(), "chrome")?, "webview")?;
-    let post: Function = read(&view, "postMessageWithAdditionalObjects")?.dyn_into().ok()?;
+    let post: Function = read(&view, "postMessageWithAdditionalObjects")?
+        .dyn_into()
+        .ok()?;
     let view: EventTarget = view.dyn_into().ok()?;
 
     // Each window asks for itself, so a number that is not the same twice in two seconds is enough.

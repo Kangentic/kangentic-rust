@@ -12,8 +12,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_kit::link::{Core, FakeCore};
 use kangentic_ui_pop_out::app::{
-    AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, PopOutApp, PopOutParts,
-    Pushes, TaskChanges, TaskWindowLayer, TaskWindows,
+    AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, PopOutApp,
+    PopOutParts, Pushes, TaskChanges, TaskWindowLayer, TaskWindows,
 };
 use kangentic_ui_pop_out::page::BrowserPage;
 use kangentic_ui_stores_board::board::BoardWindow;
@@ -405,12 +405,15 @@ impl Timers for Quiet {
 /// real one yet.
 fn is_escape_owned_elsewhere(event: &web_sys::KeyboardEvent) -> bool {
     let document = web_sys::window().and_then(|window| window.document());
-    let active = document.as_ref().and_then(web_sys::Document::active_element);
+    let active = document
+        .as_ref()
+        .and_then(web_sys::Document::active_element);
     let active = active.and_then(|active| active.dyn_into::<web_sys::HtmlElement>().ok());
     let is_typing = active.is_some_and(|active| {
         matches!(active.tag_name().as_str(), "INPUT" | "TEXTAREA") || active.is_content_editable()
     });
-    let layer = document.and_then(|document| document.query_selector("[data-dismissable-layer]").ok()?);
+    let layer =
+        document.and_then(|document| document.query_selector("[data-dismissable-layer]").ok()?);
     let target = event
         .target()
         .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok());

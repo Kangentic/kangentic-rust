@@ -163,7 +163,11 @@ impl PlanApprovalGate {
     pub fn dispose(&self) {
         let state = self.state.take();
         let held = state.held.into_values().map(|held| held.timer);
-        let held_tools = state.held_tools.into_values().flatten().map(|held| held.timer);
+        let held_tools = state
+            .held_tools
+            .into_values()
+            .flatten()
+            .map(|held| held.timer);
         for timer in held.chain(held_tools) {
             self.timers.clear(timer);
         }
@@ -200,7 +204,9 @@ impl PlanApprovalGate {
             self.hold(session_id, event);
         } else if self.take_fresh_tool_marker(session_id, &tool) {
             self.hold_tool(session_id, tool, event, ToolHoldPhase::AwaitingToolEnd);
-        } else if self.host.approves_plans(session_id) && self.host.may_approve_tool(session_id, &tool) {
+        } else if self.host.approves_plans(session_id)
+            && self.host.may_approve_tool(session_id, &tool)
+        {
             self.hold_tool(session_id, tool, event, ToolHoldPhase::AwaitingMarker);
         } else {
             return vec![event];
@@ -229,7 +235,10 @@ impl PlanApprovalGate {
             }
         });
         let held = Held { event, timer };
-        self.state.borrow_mut().held.insert(session_id.to_owned(), held);
+        self.state
+            .borrow_mut()
+            .held
+            .insert(session_id.to_owned(), held);
     }
 
     /// The plan tool did not end in time. The marker is spent too, because the agent never acted on it.
@@ -339,7 +348,8 @@ impl PlanApprovalGate {
 
     /// The tool ended. Its oldest answered report waits on nobody, or else its oldest one.
     fn drop_held_tool(&self, session_id: &str, tool: &str) {
-        let answered = |held: &HeldTool| held.tool == tool && held.phase == ToolHoldPhase::AwaitingToolEnd;
+        let answered =
+            |held: &HeldTool| held.tool == tool && held.phase == ToolHoldPhase::AwaitingToolEnd;
         let held = self
             .take_held_tool(session_id, answered)
             .or_else(|| self.take_held_tool(session_id, |held| held.tool == tool));
@@ -348,7 +358,11 @@ impl PlanApprovalGate {
         }
     }
 
-    fn take_held_tool(&self, session_id: &str, wanted: impl Fn(&HeldTool) -> bool) -> Option<HeldTool> {
+    fn take_held_tool(
+        &self,
+        session_id: &str,
+        wanted: impl Fn(&HeldTool) -> bool,
+    ) -> Option<HeldTool> {
         let mut state = self.state.borrow_mut();
         let held_tools = state.held_tools.get_mut(session_id)?;
         let index = held_tools.iter().position(wanted)?;

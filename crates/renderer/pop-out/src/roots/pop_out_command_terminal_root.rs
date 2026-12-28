@@ -20,17 +20,25 @@ enum LoadState {
 }
 
 /// Opens the project in this window, and loads its terminals. `None` when the window went away meanwhile.
-async fn seed(app: &PopOutApp, project_id: String, life: &Life) -> Result<Option<LoadState>, CaughtError> {
+async fn seed(
+    app: &PopOutApp,
+    project_id: String,
+    life: &Life,
+) -> Result<Option<LoadState>, CaughtError> {
     let projects = app.ask(projects::List {}).await?;
     if life.is_over() {
         return Ok(None);
     }
-    let Some(project) = projects.into_iter().find(|project| project.id == project_id) else {
+    let Some(project) = projects
+        .into_iter()
+        .find(|project| project.id == project_id)
+    else {
         return Ok(Some(LoadState::Missing));
     };
     let stores = &app.stores;
     stores.set_current_project(project);
-    app.ask(WaitForCommandTerminalRestore { project_id }).await?;
+    app.ask(WaitForCommandTerminalRestore { project_id })
+        .await?;
     if life.is_over() {
         return Ok(None);
     }
@@ -79,7 +87,9 @@ fn use_publish_command_terminal_focus(project_id: &str) {
         let state = SESSIONS.read();
         let slots = windows.command_terminal_slots();
         let of_slot = |slot: &String| {
-            let entry = state.transient_sessions.get(&transient_key(project_id, slot))?;
+            let entry = state
+                .transient_sessions
+                .get(&transient_key(project_id, slot))?;
             Some(entry.session_id.clone()).filter(|id| !id.is_empty())
         };
         let terminals: Vec<String> = slots.iter().filter_map(of_slot).collect();

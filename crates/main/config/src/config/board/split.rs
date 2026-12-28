@@ -96,7 +96,10 @@ impl<'a> Files<'a> {
             let index = local.iter().enumerate().position(|(index, entry)| {
                 !is_truthy(entry.get("id"))
                     && text(entry.get("name")) == Some(&lane.name)
-                    && !files.entry_by_lane.values().any(|claimed| *claimed == index)
+                    && !files
+                        .entry_by_lane
+                        .values()
+                        .any(|claimed| *claimed == index)
             });
             if let Some(index) = index {
                 files.entry_by_lane.insert(&lane.id, index);
@@ -135,7 +138,9 @@ impl<'a> Files<'a> {
     /// The team's name for a column, which the local file may rename.
     fn team_name(&self, id: &str) -> Option<String> {
         let lane = self.board.lane(id)?;
-        let is_renamed = self.entry(lane).is_some_and(|entry| entry.contains_key("name"));
+        let is_renamed = self
+            .entry(lane)
+            .is_some_and(|entry| entry.contains_key("name"));
         match self.team_column(id) {
             Some(column) if is_renamed => text(column.get("name")).map(str::to_owned),
             _ => Some(lane.name.clone()),
@@ -208,7 +213,8 @@ impl<'a> Files<'a> {
         let all_keys = keys(local_entry).map(String::as_str);
         let mut entry = self.merge_local_entry(local_entry.clone(), lane, all_keys);
         for (key, value) in serialized {
-            let is_default = column_field_default(&key).is_some_and(|default| json_equal(&default, &value));
+            let is_default =
+                column_field_default(&key).is_some_and(|default| json_equal(&default, &value));
             if !entry.contains_key(&key) && !is_default {
                 entry.insert(key, value);
             }
@@ -252,7 +258,9 @@ impl<'a> Files<'a> {
     /// Gives each row that moves a task the team's name of its column. Answers whether any row moves one to a
     /// column that only the local file has, which the team's file cannot name.
     fn rename_row_targets(&self, team_column: &mut Values) -> bool {
-        let automations = team_column.get_mut("automations").and_then(Value::as_object_mut);
+        let automations = team_column
+            .get_mut("automations")
+            .and_then(Value::as_object_mut);
         let Some(automations) = automations else {
             return false;
         };
@@ -263,12 +271,15 @@ impl<'a> Files<'a> {
                 let Some(name) = text(row.get("targetColumn")) else {
                     continue;
                 };
-                let Some(target) = self.board.lanes.iter().rev().find(|lane| lane.name == name) else {
+                let Some(target) = self.board.lanes.iter().rev().find(|lane| lane.name == name)
+                else {
                     continue;
                 };
                 if self.is_local_only(target) {
                     points_local = true;
-                } else if let Some(team_name) = self.team_name(&target.id).filter(|name| !name.is_empty()) {
+                } else if let Some(team_name) =
+                    self.team_name(&target.id).filter(|name| !name.is_empty())
+                {
                     row.insert("targetColumn".to_owned(), team_name.into());
                 }
             }
@@ -278,7 +289,11 @@ impl<'a> Files<'a> {
 }
 
 /// Puts the automations in the entry, in the place of what older builds wrote.
-fn write_owned_automations(entry: &mut Values, existing: Option<&Values>, automations: Option<Values>) {
+fn write_owned_automations(
+    entry: &mut Values,
+    existing: Option<&Values>,
+    automations: Option<Values>,
+) {
     let previous = existing.and_then(|existing| existing.get("automations"));
     let has_legacy_message = existing.is_some_and(|existing| existing.contains_key("autoCommand"));
     if automations.is_none() && previous.is_none() && !has_legacy_message {

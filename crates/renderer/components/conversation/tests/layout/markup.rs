@@ -81,7 +81,9 @@ fn part(name: &str, props: &Value) -> Element {
                 });
             }
             match props["bottomOffsetPx"].as_u64() {
-                Some(offset) => rsx! { ToastContainer { bottom_offset_px: u32::try_from(offset).unwrap() } },
+                Some(offset) => {
+                    rsx! { ToastContainer { bottom_offset_px: u32::try_from(offset).unwrap() } }
+                }
                 None => rsx! { ToastContainer {} },
             }
         }
@@ -166,9 +168,11 @@ fn a_part_that_fails_says_so() {
 fn says_what_is_missing_to_run_a_task() {
     each_case("welcome-readiness", |case| {
         let input: Value = case.argument(0);
-        let agents: Vec<AgentDetectionInfo> = serde_json::from_value(input["agentList"].clone()).unwrap();
+        let agents: Vec<AgentDetectionInfo> =
+            serde_json::from_value(input["agentList"].clone()).unwrap();
         let is_loaded = input["agentListLoaded"].as_bool().unwrap();
-        let readiness = derive_welcome_readiness(input["gitInfo"]["found"].as_bool(), &agents, is_loaded);
+        let readiness =
+            derive_welcome_readiness(input["gitInfo"]["found"].as_bool(), &agents, is_loaded);
         case.assert_returns(&readiness);
     });
 }

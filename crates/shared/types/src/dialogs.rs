@@ -46,7 +46,11 @@ pub struct NotificationInput {
 
 /// The answer to a Custom file choice in the sound picker.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "status", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "status",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum CustomSoundPick {
     Picked { file_name: String },
     Cancelled,

@@ -10,7 +10,8 @@ use kangentic_activity_tracking::EngineState;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ActivityStatsSnapshotCompensationCounters,
     ActivityStatsSnapshotRecentPtyChunk, ActivityStatsSnapshotRecentTransition,
-    ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, Number, OrUnknown, PermissionWaitKind,
+    ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, Number, OrUnknown,
+    PermissionWaitKind,
 };
 
 /// How many transitions a session keeps.
@@ -245,7 +246,8 @@ impl SessionState {
     pub(super) fn has_shape_of(&self, previous: &ActivityReason) -> bool {
         match previous {
             ActivityReason::Permission { wait_kind, .. } => {
-                self.reason_kind() == ReasonKind::Permission && wait_kind.as_ref() == self.wait_kind()
+                self.reason_kind() == ReasonKind::Permission
+                    && wait_kind.as_ref() == self.wait_kind()
             }
             _ => self.reason_kind() == kind_of(previous),
         }
@@ -324,14 +326,19 @@ impl SessionState {
         let bucket = (now / PTY_CHUNK_BUCKET_MS).floor() * PTY_CHUNK_BUCKET_MS;
         match self.recent_pty_chunks.last_mut() {
             Some(last) if last.ts_bucket == bucket => count(&mut last.count),
-            _ => self.recent_pty_chunks.push(ActivityStatsSnapshotRecentPtyChunk {
-                ts_bucket: Number::new(bucket),
-                count: Number::new(1.0),
-            }),
+            _ => self
+                .recent_pty_chunks
+                .push(ActivityStatsSnapshotRecentPtyChunk {
+                    ts_bucket: Number::new(bucket),
+                    count: Number::new(1.0),
+                }),
         }
         let oldest = now - PTY_CHUNK_WINDOW_MS;
         let chunks = &self.recent_pty_chunks;
-        let old = chunks.iter().take_while(|chunk| chunk.ts_bucket < oldest).count();
+        let old = chunks
+            .iter()
+            .take_while(|chunk| chunk.ts_bucket < oldest)
+            .count();
         self.recent_pty_chunks.drain(..old);
     }
 
@@ -386,7 +393,10 @@ impl Counters {
         let mut changes = String::new();
         let mut separator = "";
         // Writing to a text cannot fail.
-        for (name, before, after) in counted.into_iter().filter(|(_, before, after)| before != after) {
+        for (name, before, after) in counted
+            .into_iter()
+            .filter(|(_, before, after)| before != after)
+        {
             let _ = write!(
                 changes,
                 "{separator}{name} {:+}",
@@ -394,8 +404,15 @@ impl Counters {
             );
             separator = ", ";
         }
-        for (name, _, after) in flags.into_iter().filter(|(_, before, after)| before != after) {
-            let _ = write!(changes, "{separator}{name} {}", if after { "yes" } else { "no" });
+        for (name, _, after) in flags
+            .into_iter()
+            .filter(|(_, before, after)| before != after)
+        {
+            let _ = write!(
+                changes,
+                "{separator}{name} {}",
+                if after { "yes" } else { "no" }
+            );
             separator = ", ";
         }
         (!changes.is_empty()).then_some(changes)

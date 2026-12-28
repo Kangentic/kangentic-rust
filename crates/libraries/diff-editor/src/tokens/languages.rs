@@ -30,8 +30,9 @@ pub struct LanguageId(u8);
 /// Every language, in monaco's order.
 #[must_use]
 pub fn languages() -> &'static [Language] {
-    static LANGUAGES: LazyLock<Vec<Language>> =
-        LazyLock::new(|| recorded(include_str!("../../fixtures/languages.json")).unwrap_or_default());
+    static LANGUAGES: LazyLock<Vec<Language>> = LazyLock::new(|| {
+        recorded(include_str!("../../fixtures/languages.json")).unwrap_or_default()
+    });
     &LANGUAGES
 }
 
@@ -125,22 +126,23 @@ impl LanguageId {
 
     /// The language a grammar means by a name, a kind of file (`text/javascript`) or an id.
     pub(super) fn named(name: &str) -> Self {
-        static NAMES: LazyLock<(HashMap<String, usize>, HashMap<String, usize>)> = LazyLock::new(|| {
-            let (mut names, mut mimetypes) = (HashMap::new(), HashMap::new());
-            // A later language takes a name from an earlier one.
-            for (index, language) in languages().iter().enumerate() {
-                names.insert(language.id.to_lowercase(), index);
-                for alias in language.aliases.iter().flatten() {
-                    names.insert(alias.to_lowercase(), index);
+        static NAMES: LazyLock<(HashMap<String, usize>, HashMap<String, usize>)> =
+            LazyLock::new(|| {
+                let (mut names, mut mimetypes) = (HashMap::new(), HashMap::new());
+                // A later language takes a name from an earlier one.
+                for (index, language) in languages().iter().enumerate() {
+                    names.insert(language.id.to_lowercase(), index);
+                    for alias in language.aliases.iter().flatten() {
+                        names.insert(alias.to_lowercase(), index);
+                    }
+                    let own = language.mimetypes.clone().unwrap_or_default();
+                    if own.is_empty() {
+                        mimetypes.insert(format!("text/x-{}", language.id), index);
+                    }
+                    mimetypes.extend(own.into_iter().map(|name| (name, index)));
                 }
-                let own = language.mimetypes.clone().unwrap_or_default();
-                if own.is_empty() {
-                    mimetypes.insert(format!("text/x-{}", language.id), index);
-                }
-                mimetypes.extend(own.into_iter().map(|name| (name, index)));
-            }
-            (names, mimetypes)
-        });
+                (names, mimetypes)
+            });
         let (names, mimetypes) = &*NAMES;
         names
             .get(&name.to_lowercase())
@@ -158,7 +160,9 @@ impl LanguageId {
         let index = usize::from(self.0).checked_sub(1)?;
         GRAMMARS
             .get(index)?
-            .get_or_init(|| Grammar::compile(&language.id, &recorded_for(&language.id)?["grammar"]).ok())
+            .get_or_init(|| {
+                Grammar::compile(&language.id, &recorded_for(&language.id)?["grammar"]).ok()
+            })
             .as_ref()
             .map(Support::Grammar)
     }
@@ -174,8 +178,11 @@ impl LanguageId {
             return &UNKNOWN;
         };
         place.get_or_init(|| {
-            let read = |mut recorded: Value| serde_json::from_value(recorded["configuration"].take()).ok();
-            let configuration: Configuration = recorded_for(&language.id).and_then(read).unwrap_or_default();
+            let read =
+                |mut recorded: Value| serde_json::from_value(recorded["configuration"].take()).ok();
+            let configuration: Configuration = recorded_for(&language.id)
+                .and_then(read)
+                .unwrap_or_default();
             Settings {
                 brackets: BracketKinds::new(
                     &configuration.brackets,
@@ -222,7 +229,12 @@ mod tests {
         {
             let recorded = recorded_for(&language.id).expect("a language with no recording");
             let grammar = Grammar::compile(&language.id, &recorded["grammar"]).expect("a grammar");
-            assert_eq!(grammar.unreadable(), Vec::<String>::new(), "{}", language.id);
+            assert_eq!(
+                grammar.unreadable(),
+                Vec::<String>::new(),
+                "{}",
+                language.id
+            );
             let has_word = recorded["configuration"]["wordPattern"].is_string();
             let settings = LanguageId::new(&language.id).settings();
             assert_eq!(settings.word.is_some(), has_word, "{}", language.id);

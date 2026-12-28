@@ -5,7 +5,9 @@ use std::collections::HashSet;
 
 use indexmap::{IndexMap, IndexSet};
 use kangentic_i18n::compare_text;
-use kangentic_shared_domain::sessions::{SessionRow, is_command_terminal_session, is_live_session_status};
+use kangentic_shared_domain::sessions::{
+    SessionRow, is_command_terminal_session, is_live_session_status,
+};
 use kangentic_shared_types::Session;
 
 use super::state::TransientSessionEntry;
@@ -17,7 +19,8 @@ fn is_live_transient(session: &Shared<Session>) -> bool {
 }
 
 fn by_started_at_then_id(first: &Shared<Session>, second: &Shared<Session>) -> Ordering {
-    compare_text(&first.started_at, &second.started_at).then_with(|| compare_text(&first.id, &second.id))
+    compare_text(&first.started_at, &second.started_at)
+        .then_with(|| compare_text(&first.id, &second.id))
 }
 
 /// The first of `slot-1`, `slot-2` and so on that is free.
@@ -62,7 +65,10 @@ pub fn plan_transient_recovery(
         .iter()
         .filter(|session| is_live_transient(session))
         .collect();
-    let projects: IndexSet<&str> = live.iter().map(|session| session.project_id.as_str()).collect();
+    let projects: IndexSet<&str> = live
+        .iter()
+        .map(|session| session.project_id.as_str())
+        .collect();
     let mut found: Vec<(String, String, &Shared<Session>)> = Vec::new();
 
     for project_id in projects {
@@ -75,7 +81,9 @@ pub fn plan_transient_recovery(
         let mut paired: HashSet<&str> = HashSet::new();
         for entry in transient_sessions.values() {
             if entry.project_id == project_id
-                && of_project.iter().any(|session| session.id == entry.session_id)
+                && of_project
+                    .iter()
+                    .any(|session| session.id == entry.session_id)
             {
                 claimed_slots.insert(entry.slot.clone());
                 paired.insert(&entry.session_id);

@@ -177,7 +177,10 @@ pub fn count_newlines_before(disk: &dyn Disk, path: &str, end_byte: u64) -> u64 
         let mut position = 0;
         let mut newlines = 0;
         while position < end_byte {
-            let bytes = file.read_at(position, length_of((end_byte - position).min(COUNT_CHUNK_BYTES)))?;
+            let bytes = file.read_at(
+                position,
+                length_of((end_byte - position).min(COUNT_CHUNK_BYTES)),
+            )?;
             if bytes.is_empty() {
                 break;
             }
@@ -197,7 +200,11 @@ pub fn read_jsonl_window(disk: &dyn Disk, path: &str, options: JsonlWindowOption
     jsonl_window(disk, path, options).unwrap_or_default()
 }
 
-fn jsonl_window(disk: &dyn Disk, path: &str, options: JsonlWindowOptions) -> io::Result<JsonlWindow> {
+fn jsonl_window(
+    disk: &dyn Disk,
+    path: &str,
+    options: JsonlWindowOptions,
+) -> io::Result<JsonlWindow> {
     let file = disk.open(path)?;
     let size = file.size()?;
     if size == 0 {
@@ -292,7 +299,11 @@ pub fn stream_jsonl_views(
     })
 }
 
-fn stream_lines(disk: &dyn Disk, path: &str, mut read: impl FnMut(&str, u64) -> ControlFlow<()>) -> bool {
+fn stream_lines(
+    disk: &dyn Disk,
+    path: &str,
+    mut read: impl FnMut(&str, u64) -> ControlFlow<()>,
+) -> bool {
     let Ok(file) = disk.open(path) else {
         return false;
     };
@@ -356,11 +367,15 @@ pub fn read_whole_file(disk: &dyn Disk, path: &str) -> String {
 #[must_use]
 pub fn parse_jsonl_records(text: &str, drop_last_partial_line: bool) -> Vec<Map<String, Value>> {
     let whole_lines = if drop_last_partial_line {
-        text.rsplit_once('\n').map_or("", |(whole_lines, _)| whole_lines)
+        text.rsplit_once('\n')
+            .map_or("", |(whole_lines, _)| whole_lines)
     } else {
         text
     };
-    whole_lines.split('\n').filter_map(parse_json_line).collect()
+    whole_lines
+        .split('\n')
+        .filter_map(parse_json_line)
+        .collect()
 }
 
 /// A length that is at most one read, as the memory it takes.

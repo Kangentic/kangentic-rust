@@ -129,8 +129,12 @@ fn show_answers(viewers: &Rc<Viewers>, shown: &Object) {
         ("isComparing", |viewer, _| is_comparing(viewer).into()),
         ("fontFamily", |viewer, _| font_family(viewer).into()),
         ("element", |viewer, side| viewer.element(side).into()),
-        ("scrollTop", |viewer, side| pixels(viewer.scroll_position(side).1)),
-        ("scrollHeight", |viewer, side| pixels(viewer.scroll_height(side))),
+        ("scrollTop", |viewer, side| {
+            pixels(viewer.scroll_position(side).1)
+        }),
+        ("scrollHeight", |viewer, side| {
+            pixels(viewer.scroll_height(side))
+        }),
         ("lineCount", |viewer, side| count(viewer.line_count(side))),
         ("text", |viewer, side| viewer.text(side).into()),
         ("visibleLines", visible_lines),
@@ -142,8 +146,9 @@ fn show_answers(viewers: &Rc<Viewers>, shown: &Object) {
     ];
     for (name, read) in reads {
         let viewers = Rc::clone(viewers);
-        let answer =
-            move |id: u32, is_modified: bool| viewers.with(id, |viewer| read(viewer, side(is_modified)));
+        let answer = move |id: u32, is_modified: bool| {
+            viewers.with(id, |viewer| read(viewer, side(is_modified)))
+        };
         put(shown, name, &forever(Closure::<Reads>::new(answer)));
     }
 
@@ -155,7 +160,11 @@ fn show_answers(viewers: &Rc<Viewers>, shown: &Object) {
 
     let live = viewers.live.clone();
     let ids = move || list(live.ids().into_iter().map(JsValue::from));
-    put(shown, "ids", &forever(Closure::<dyn Fn() -> JsValue>::new(ids)));
+    put(
+        shown,
+        "ids",
+        &forever(Closure::<dyn Fn() -> JsValue>::new(ids)),
+    );
 }
 
 fn show_acts(viewers: &Rc<Viewers>, shown: &Object) {
@@ -165,23 +174,40 @@ fn show_acts(viewers: &Rc<Viewers>, shown: &Object) {
             viewer.scroll_to(side(is_modified), None, Some(down.into()))
         })
     };
-    put(shown, "scrollTo", &forever(Closure::<Scrolls>::new(scroll_to)));
+    put(
+        shown,
+        "scrollTo",
+        &forever(Closure::<Scrolls>::new(scroll_to)),
+    );
 
     let selects = Rc::clone(viewers);
-    let select =
-        move |id: u32, is_modified: bool, line: usize, column: usize, to_line: usize, to_column: usize| {
-            let (from, to) = (Position::new(line, column), Position::new(to_line, to_column));
-            selects.with(id, |viewer| viewer.select(side(is_modified), from, to))
-        };
+    let select = move |id: u32,
+                       is_modified: bool,
+                       line: usize,
+                       column: usize,
+                       to_line: usize,
+                       to_column: usize| {
+        let (from, to) = (
+            Position::new(line, column),
+            Position::new(to_line, to_column),
+        );
+        selects.with(id, |viewer| viewer.select(side(is_modified), from, to))
+    };
     put(shown, "select", &forever(Closure::<Selects>::new(select)));
 
     let focuses = Rc::clone(viewers);
-    let focus = move |id: u32, is_modified: bool| focuses.with(id, |viewer| viewer.focus(side(is_modified)));
+    let focus = move |id: u32, is_modified: bool| {
+        focuses.with(id, |viewer| viewer.focus(side(is_modified)))
+    };
     put(shown, "focus", &forever(Closure::<Focuses>::new(focus)));
 
     let live = viewers.live.clone();
     let hears = move |hears: Function| listen(&live, hears);
-    put(shown, "listen", &forever(Closure::<dyn Fn(Function)>::new(hears)));
+    put(
+        shown,
+        "listen",
+        &forever(Closure::<dyn Fn(Function)>::new(hears)),
+    );
 }
 
 /// Call it once, where the screens run.

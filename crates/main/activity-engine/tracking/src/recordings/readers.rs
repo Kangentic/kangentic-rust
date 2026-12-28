@@ -27,7 +27,9 @@ impl KnownCommands {
                 "git push -u origin other-branch" => Some("other-branch"),
                 "git push origin HEAD:été-🙂" => Some("été-🙂"),
                 long if long.starts_with("git push origin whole") => Some("whole"),
-                long if long.ends_with(" origin edge") && long.encode_utf16().count() < 2000 => Some("edge"),
+                long if long.ends_with(" origin edge") && long.encode_utf16().count() < 2000 => {
+                    Some("edge")
+                }
                 _ => None,
             }
             .map(str::to_owned);
@@ -97,7 +99,11 @@ fn plan_mode_trail() {
         let session = step.text(0);
         match step.method.as_str() {
             "note" => {
-                trail.note(&session, &step.argument::<SessionEvent>(1), step.argument(2));
+                trail.note(
+                    &session,
+                    &step.argument::<SessionEvent>(1),
+                    step.argument(2),
+                );
                 Value::Null
             }
             "reportedPlanMode" => answer(trail.reported_plan_mode(&session)),

@@ -206,7 +206,11 @@ impl OpenWorkLedger {
         ledger.shells.insert(shell_id.to_owned(), shell);
     }
 
-    pub fn close_shells<'id>(&mut self, session_id: &str, shell_ids: impl IntoIterator<Item = &'id str>) {
+    pub fn close_shells<'id>(
+        &mut self,
+        session_id: &str,
+        shell_ids: impl IntoIterator<Item = &'id str>,
+    ) {
         let Some(ledger) = self.sessions.get_mut(session_id) else {
             return;
         };
@@ -242,8 +246,11 @@ impl OpenWorkLedger {
         let Some(ledger) = self.sessions.get(session_id) else {
             return OpenWork::default();
         };
-        let ran_past_the_turn =
-            |subagent: &&OpenSubagent| ledger.last_turn_end_at.is_some_and(|end| subagent.since <= end);
+        let ran_past_the_turn = |subagent: &&OpenSubagent| {
+            ledger
+                .last_turn_end_at
+                .is_some_and(|end| subagent.since <= end)
+        };
         OpenWork {
             tool_calls: ledger.tool_calls.clone(),
             background_shells: ledger.shells.values().cloned().collect(),

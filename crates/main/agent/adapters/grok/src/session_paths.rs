@@ -26,7 +26,11 @@ pub fn grok_home_directory(machine: &Machine, place: Option<&CliPlace>) -> Strin
     match place {
         Some(CliPlace::Ssh(host)) => platform.join(&[&host.local_home, ".grok"]),
         Some(CliPlace::Wsl(distro)) => {
-            let set = distro.facts.env.get(HOME_VARIABLE).map(|home| js::trim(home));
+            let set = distro
+                .facts
+                .env
+                .get(HOME_VARIABLE)
+                .map(|home| js::trim(home));
             match set.filter(|home| home.starts_with('/')) {
                 Some(home) => host_path_for_target(home, place, platform),
                 None => platform.join(&[&distro.facts.home_unc, ".grok"]),
@@ -54,7 +58,11 @@ fn seen_by_cli(machine: &Machine, folder: &str, place: Option<&CliPlace>) -> Str
 
 /// `cwdToSessionsDirName(cwd, place)`: how Grok names a project's folder of sessions.
 #[must_use]
-pub fn grok_sessions_directory_name(machine: &Machine, cwd: &str, place: Option<&CliPlace>) -> String {
+pub fn grok_sessions_directory_name(
+    machine: &Machine,
+    cwd: &str,
+    place: Option<&CliPlace>,
+) -> String {
     js::encode_uri_component(&seen_by_cli(machine, cwd, place))
 }
 

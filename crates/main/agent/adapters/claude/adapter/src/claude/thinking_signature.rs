@@ -30,7 +30,11 @@ fn decode_base64(text: &str) -> Option<Vec<u8>> {
         .filter(|character| !matches!(character, ' ' | '\t' | '\n' | '\x0C' | '\r'))
         .collect();
     if compact.len().is_multiple_of(4) {
-        let padding = compact.bytes().rev().take(2).take_while(|byte| *byte == b'=');
+        let padding = compact
+            .bytes()
+            .rev()
+            .take(2)
+            .take_while(|byte| *byte == b'=');
         compact.truncate(compact.len() - padding.count());
     }
     FORGIVING.decode(compact).ok()
@@ -101,7 +105,10 @@ pub fn is_narration_signature(signature: Option<&Value>) -> bool {
 }
 
 pub(super) fn is_narration(signature: Option<&str>) -> bool {
-    signature.and_then(decode_thinking_signature_kind).as_deref() == Some(NARRATION_BLOCK_KIND)
+    signature
+        .and_then(decode_thinking_signature_kind)
+        .as_deref()
+        == Some(NARRATION_BLOCK_KIND)
 }
 
 /// Says once in the log that a thinking block has a text and is no narration.
@@ -143,7 +150,10 @@ mod tests {
     fn warns_once() {
         let report = UnrecognizedThinkingReport::default();
         let warning = report.warning(None).unwrap();
-        assert!(warning.contains("(kind: undecodable, signature length: 0). It is kept as thinking, so"));
+        assert!(
+            warning
+                .contains("(kind: undecodable, signature length: 0). It is kept as thinking, so")
+        );
         assert_eq!(report.warning(Some("sig")), None);
     }
 }

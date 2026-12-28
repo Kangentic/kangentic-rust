@@ -18,7 +18,9 @@ fn search_reads_the_texts_as_they_show() {
     };
     let german = |text: String| text.to_lowercase();
     let label = german(row.label.in_language(Locale::De));
-    let section = row.section.map(|section| german(section.in_language(Locale::De)));
+    let section = row
+        .section
+        .map(|section| german(section.in_language(Locale::De)));
     let section = section.unwrap_or_default();
     assert_ne!(label, "language");
     assert_ne!(section, "display language");

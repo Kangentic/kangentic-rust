@@ -27,7 +27,11 @@ pub struct MenuPlacement {
 }
 
 #[must_use]
-pub fn place_context_menu(pointer: Pointer, menu_size: MenuSize, viewport: MenuSize) -> MenuPlacement {
+pub fn place_context_menu(
+    pointer: Pointer,
+    menu_size: MenuSize,
+    viewport: MenuSize,
+) -> MenuPlacement {
     let margin = CONTEXT_MENU_VIEWPORT_MARGIN;
     let available_height = viewport.height - margin * 2.0;
     let height = menu_size.height.min(available_height);

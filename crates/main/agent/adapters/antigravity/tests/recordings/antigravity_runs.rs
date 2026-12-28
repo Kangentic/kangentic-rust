@@ -93,7 +93,8 @@ impl Agy {
 
 fn result(response: &str) -> String {
     let usage = json!({ "input_tokens": 2230, "output_tokens": 317, "cache_read_tokens": 14972 });
-    json!({ "conversation_id": ID, "status": "SUCCESS", "response": response, "usage": usage }).to_string()
+    json!({ "conversation_id": ID, "status": "SUCCESS", "response": response, "usage": usage })
+        .to_string()
 }
 
 /// `antigravity-print-runner.test.ts`
@@ -130,8 +131,14 @@ async fn titles_a_task_in_a_terminal() {
         panic!("no prompt")
     };
     assert_eq!(flag, "-p");
-    assert!(prompt.contains("the task") && !prompt.contains('\n'), "{prompt}");
-    assert_eq!(rest, ["--output-format", "json", "--model", "gemini-3-5-flash"]);
+    assert!(
+        prompt.contains("the task") && !prompt.contains('\n'),
+        "{prompt}"
+    );
+    assert_eq!(
+        rest,
+        ["--output-format", "json", "--model", "gemini-3-5-flash"]
+    );
     let settings = &agy.disk.files()["/home/dev/.gemini/antigravity-cli/settings.json"];
     let settings: Value = serde_json::from_str(settings).unwrap();
     assert_eq!(settings, json!({ "trustedWorkspaces": [scratch] }));
@@ -280,7 +287,10 @@ async fn titles_a_task_with_an_effort() {
     run.prints(&result("A title"));
     run.exits(0);
     assert_eq!(title.await.unwrap().unwrap(), "A title");
-    assert_eq!(run.args[2..], ["--output-format", "json", "--effort", "high"]);
+    assert_eq!(
+        run.args[2..],
+        ["--output-format", "json", "--effort", "high"]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -288,7 +298,8 @@ async fn starts_a_batch_file_through_cmd() {
     let bench = Bench::new(Platform::Windows, Environment::new());
     let adapter = Arc::new(AntigravityAdapter::new(bench.services));
     let path = r"C:\tools\agy.CMD";
-    let title = tokio::spawn(async move { adapter.summarize("x", path, AnswerOptions::default()).await });
+    let title =
+        tokio::spawn(async move { adapter.summarize("x", path, AnswerOptions::default()).await });
     let run = bench.runs.next().await;
     run.prints(&result("A title"));
     run.exits(0);
@@ -322,10 +333,13 @@ async fn answers_a_question() {
         let options = AnswerOptions {
             model: Some("m"),
             effort: Some("low"),
-            on_event: Some(Box::new(move |event| told.lock().unwrap().push(json!(event)))),
+            on_event: Some(Box::new(move |event| {
+                told.lock().unwrap().push(json!(event))
+            })),
             on_usage: None,
         };
-        let asked = adapter.answer_from_context("first\nsecond", "/usr/bin/agy", "/answers", options);
+        let asked =
+            adapter.answer_from_context("first\nsecond", "/usr/bin/agy", "/answers", options);
         asked.await.map_err(|error| error.to_string())
     });
     let run = agy.runs.next().await;
@@ -370,7 +384,10 @@ async fn cleans_up_after_an_answer_that_failed() {
         run.prints(&text("Be"));
         if is_answered {
             let usage = json!({ "input_tokens": 3, "output_tokens": 4 });
-            run.prints(&event("result", json!({ "response": "Because", "usage": usage })));
+            run.prints(&event(
+                "result",
+                json!({ "response": "Because", "usage": usage }),
+            ));
         }
         run.exits(exit_code);
         assert_eq!(answer.await.unwrap().is_ok(), is_answered);
@@ -413,7 +430,9 @@ async fn keeps_a_session_for_answers() {
 async fn opens_no_session_in_a_distro_that_was_not_read() {
     let agy = agy(Platform::Windows);
     let path = r"\\wsl.localhost\Gone\home\dev\.local\bin\agy";
-    let session = agy.adapter.open_answer_session(path, r"C:\answers", None, None);
+    let session = agy
+        .adapter
+        .open_answer_session(path, r"C:\answers", None, None);
     assert!(matches!(session, Err(OpenAnswerError::DistroNotRead(_))));
     assert!(agy.runs.started().is_empty());
 }
@@ -490,8 +509,14 @@ async fn asks_whether_someone_is_signed_in() {
     let signed_out = "Error: not signed in; run '/agy login' to sign in\r\n";
     for (answer, evidence) in [
         (printed("dev@example.com"), SessionIdLoginEvidence::SignedIn),
-        (Err(failed(1, "", signed_out)), SessionIdLoginEvidence::SignedOut),
-        (Err(failed(2, "", signed_out)), SessionIdLoginEvidence::Unknown),
+        (
+            Err(failed(1, "", signed_out)),
+            SessionIdLoginEvidence::SignedOut,
+        ),
+        (
+            Err(failed(2, "", signed_out)),
+            SessionIdLoginEvidence::Unknown,
+        ),
         (
             Err(failed(1, "", "Error: offline")),
             SessionIdLoginEvidence::Unknown,
@@ -521,7 +546,9 @@ async fn finds_agy() {
     );
     adapter.invalidate_detection_cache();
     bench.programs.answer(printed("agy: not a version"));
-    let other = adapter.detect(Some(program), DetectOptions::default()).await;
+    let other = adapter
+        .detect(Some(program), DetectOptions::default())
+        .await;
     assert_eq!(other.version, None);
 
     let nowhere = Bench::new(Platform::Windows, Environment::new());
@@ -565,9 +592,13 @@ async fn readies_a_folder_for_a_launch() {
 #[tokio::test(start_paused = true)]
 async fn waits_for_the_file_of_a_conversation() {
     let agy = agy(Platform::Linux);
-    let path =
-        format!("/home/dev/.gemini/antigravity-cli/brain/{ID}/.system_generated/logs/transcript.jsonl");
-    assert_eq!(agy.adapter.locate_session_history_file(ID, None).await, None);
+    let path = format!(
+        "/home/dev/.gemini/antigravity-cli/brain/{ID}/.system_generated/logs/transcript.jsonl"
+    );
+    assert_eq!(
+        agy.adapter.locate_session_history_file(ID, None).await,
+        None
+    );
     assert_eq!(agy.disk.count("stat"), 10);
     let (adapter, disk) = (Arc::clone(&agy.adapter), Arc::clone(&agy.disk));
     let found = tokio::spawn(async move { adapter.locate_session_history_file(ID, None).await });
@@ -578,7 +609,9 @@ async fn waits_for_the_file_of_a_conversation() {
     // One on a host is looked for once.
     let looks = agy.disk.count("stat");
     let host = crate::support::place_of("host");
-    let elsewhere = agy.adapter.locate_session_history_file("gone", host.as_ref());
+    let elsewhere = agy
+        .adapter
+        .locate_session_history_file("gone", host.as_ref());
     assert_eq!(elsewhere.await, None);
     assert_eq!(agy.disk.count("stat"), looks + 1);
 }
@@ -588,9 +621,12 @@ async fn waits_for_the_file_of_a_conversation() {
 fn counts_the_calls_of_a_conversation() {
     let agy = agy(Platform::Linux);
     let call = |tool: &str| {
-        json!({ "step_index": 0, "type": "PLANNER_RESPONSE", "tool_calls": [{ "name": tool }] }).to_string()
+        json!({ "step_index": 0, "type": "PLANNER_RESPONSE", "tool_calls": [{ "name": tool }] })
+            .to_string()
     };
-    let own = format!("/home/dev/.gemini/antigravity-cli/brain/{ID}/.system_generated/logs/transcript.jsonl");
+    let own = format!(
+        "/home/dev/.gemini/antigravity-cli/brain/{ID}/.system_generated/logs/transcript.jsonl"
+    );
     agy.disk.put(&own, call("own") + "\n");
     agy.disk.put("/given.jsonl", call("given"));
     agy.disk.put(
@@ -603,11 +639,15 @@ fn counts_the_calls_of_a_conversation() {
     };
     assert_eq!(tool(None, Some(ID)).as_deref(), Some("own"));
     let request = first_page();
-    let TranscriptPageRead::Page(page) = agy.adapter.read_transcript_page(ID, &request, None) else {
+    let TranscriptPageRead::Page(page) = agy.adapter.read_transcript_page(ID, &request, None)
+    else {
         panic!("no page")
     };
     assert_eq!(page.entries.len(), 1);
-    assert_eq!(tool(Some("/given.jsonl"), Some(ID)).as_deref(), Some("given"));
+    assert_eq!(
+        tool(Some("/given.jsonl"), Some(ID)).as_deref(),
+        Some("given")
+    );
     for (path, id) in [
         (Some(""), Some(ID)),
         (Some("/gone.jsonl"), Some(ID)),

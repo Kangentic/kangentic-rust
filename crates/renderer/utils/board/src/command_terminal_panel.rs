@@ -1,7 +1,8 @@
 //! Where the Command Terminal panel opens. Each grid shape has a place of its own.
 
 use kangentic_shared_types::{
-    CommandTerminalPanelGeometry, CommandTerminalPanelPlaces, CommandTerminalPanelShape, Number, OrUnknown,
+    CommandTerminalPanelGeometry, CommandTerminalPanelPlaces, CommandTerminalPanelShape, Number,
+    OrUnknown,
 };
 use serde::Serialize;
 use serde_json::Value;

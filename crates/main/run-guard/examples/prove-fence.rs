@@ -140,13 +140,16 @@ mod proof {
     fn number_from(child: &mut Child) -> u32 {
         let mut line = String::new();
         let output = child.stdout.as_mut().unwrap();
-        BufReader::with_capacity(1, output).read_line(&mut line).unwrap();
+        BufReader::with_capacity(1, output)
+            .read_line(&mut line)
+            .unwrap();
         line.trim().parse().unwrap()
     }
 
     /// Asks Windows to let a child out, by the flag of its start and by a job around this program that allows it.
     fn break_away() {
-        let by_flag = another_of_this_with(&["wait"], CREATE_NO_WINDOW.0 | CREATE_BREAKAWAY_FROM_JOB.0);
+        let by_flag =
+            another_of_this_with(&["wait"], CREATE_NO_WINDOW.0 | CREATE_BREAKAWAY_FROM_JOB.0);
         let by_flag = by_flag.unwrap_or_else(|_| another_of_this(&["wait"]));
         // SAFETY: the job stays open, because nothing closes it, and the structure is the one of this class, with its size.
         unsafe {
@@ -169,7 +172,8 @@ mod proof {
         let process = HANDLE(child.as_raw_handle());
         let (start_at, exit_at) = (&raw mut start, &raw mut exit);
         // SAFETY: the child holds the handle, and the call writes one time into each of the four.
-        unsafe { GetProcessTimes(process, start_at, exit_at, &raw mut kernel, &raw mut user) }.unwrap();
+        unsafe { GetProcessTimes(process, start_at, exit_at, &raw mut kernel, &raw mut user) }
+            .unwrap();
         (u64::from(start.dwHighDateTime) << 32) | u64::from(start.dwLowDateTime)
     }
 
@@ -198,7 +202,9 @@ mod proof {
     }
 
     fn is_listed(pid: u32) -> bool {
-        use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+        use windows::Win32::System::Threading::{
+            OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+        };
         // SAFETY: the handle is asked while it is open, and closed once.
         unsafe {
             let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else {
@@ -272,14 +278,20 @@ mod proof {
         assert_eq!(fence.hold_tree(stranger).unwrap_err(), NotEnded::Outside);
         let done = fence.hold_tree(child.id()).unwrap().end();
         // Windows gives each of the two a console host. That is inside too, and may leave before it is ended.
-        assert!((2..=4).contains(&done.ended) && done.refused == 0, "{done:?}");
+        assert!(
+            (2..=4).contains(&done.ended) && done.refused == 0,
+            "{done:?}"
+        );
         assert!(done.is_root_gone);
         assert!(is_gone(&mut child) && has_ended(fence, grandchild));
         bench.show("with all it started");
 
         let mut child = bench.inside(&["wait"]);
         let started = start_of(&child);
-        assert_eq!(fence.end(child.id(), Some(started + 1)), Err(NotEnded::Gone));
+        assert_eq!(
+            fence.end(child.id(), Some(started + 1)),
+            Err(NotEnded::Gone)
+        );
         assert!(child.try_wait().unwrap().is_none());
         assert_eq!(fence.end(child.id(), Some(started)), Ok(()));
         assert!(is_gone(&mut child));
@@ -290,7 +302,10 @@ mod proof {
         let mut parent = bench.inside(&["gone-parent"]);
         let orphan = number_from(&mut parent);
         assert!(is_gone(&mut parent));
-        assert!(is_listed(orphan), "the child of a parent that is gone has to run");
+        assert!(
+            is_listed(orphan),
+            "the child of a parent that is gone has to run"
+        );
         assert_eq!(fence.end(orphan, None), Ok(()));
         assert!(has_ended(fence, orphan));
         let mut parent = another_of_this(&["gone-parent"]);
@@ -326,7 +341,9 @@ mod proof {
         }
         assert_eq!(fence.end(child.id(), None), Ok(()));
         assert!(is_gone(&mut child));
-        bench.show("a child that asks to leave the job stays in it, by the flag and by a job of its own");
+        bench.show(
+            "a child that asks to leave the job stays in it, by the flag and by a job of its own",
+        );
 
         let mut child = bench.inside(&["own-tree", &folder.path().to_string_lossy()]);
         let below = number_from(&mut child);
@@ -389,7 +406,9 @@ mod proof {
             next.wait().unwrap();
         }
         let Some(mut second) = second else {
-            println!("--  Windows did not give a number out again. The wrong start above stands for it");
+            println!(
+                "--  Windows did not give a number out again. The wrong start above stands for it"
+            );
             return;
         };
         assert_eq!(fence.end(number, Some(started)), Err(NotEnded::Gone));

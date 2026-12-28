@@ -58,19 +58,31 @@ fn every_alias_of_the_store_is_found() {
 // runs-here: PowerShell prints its version, and ends by itself.
 #[tokio::test]
 async fn powershell_of_the_store_is_the_default_and_opens_as_version_7() {
-    let aliases = folder_of_aliases().filter(|folder| folder.join("pwsh.exe").symlink_metadata().is_ok());
+    let aliases =
+        folder_of_aliases().filter(|folder| folder.join("pwsh.exe").symlink_metadata().is_ok());
     let Some(aliases) = aliases else {
         return;
     };
     let windows = std::env::var("SystemRoot").unwrap();
-    let path = format!(r"{windows}\System32\WindowsPowerShell\v1.0;{}", aliases.display());
+    let path = format!(
+        r"{windows}\System32\WindowsPowerShell\v1.0;{}",
+        aliases.display()
+    );
     let variables = [("PATH", path.as_str()), ("PATHEXT", ".EXE")];
     let variables = variables.map(|(name, value)| (name.to_owned(), value.to_owned()));
     let environment = Environment::from_iter(variables);
     let read_environment = Arc::new(move || environment.clone());
     let resolver = ShellResolver::new(
-        look_up_on_path(Arc::new(SystemFiles), read_environment.clone(), Platform::Windows),
-        Arc::new(OffMain::new(Arc::new(SystemProcesses), Platform::Windows, None)),
+        look_up_on_path(
+            Arc::new(SystemFiles),
+            read_environment.clone(),
+            Platform::Windows,
+        ),
+        Arc::new(OffMain::new(
+            Arc::new(SystemProcesses),
+            Platform::Windows,
+            None,
+        )),
         read_environment,
         Platform::Windows,
     );

@@ -164,7 +164,11 @@ fn fits_a_terminal() {
     }
     for case in cases("fit-font-size") {
         let measured = FitMeasurements::from(case.argument::<Measured>(0));
-        let size = measured.propose_font_size_for_grid(case.argument(1), case.argument(2), case.argument(3));
+        let size = measured.propose_font_size_for_grid(
+            case.argument(1),
+            case.argument(2),
+            case.argument(3),
+        );
         case.assert_returns(&size);
     }
     for case in cases("fit-dimensions-for-cell") {
@@ -187,7 +191,10 @@ fn plans_link_actions() {
             case.argument(1),
             case.argument(2),
         );
-        let targets: Vec<_> = clicks.clone().map(|click| plan.target_for(&click)).collect();
+        let targets: Vec<_> = clicks
+            .clone()
+            .map(|click| plan.target_for(&click))
+            .collect();
         case.assert_returns(&json!({ "actions": plan.actions(), "targets": targets }));
     }
 }

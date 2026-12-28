@@ -73,10 +73,14 @@ impl From<QueryVectors> for PrecomputedEmbedder {
 
 impl Embedder for PrecomputedEmbedder {
     fn embed(&self, texts: Vec<String>, options: EmbedOptions) -> Later<Embedded> {
-        let vectors: Option<Vec<Vec<f32>>> =
-            texts.iter().map(|text| self.by_text.get(text).cloned()).collect();
+        let vectors: Option<Vec<Vec<f32>>> = texts
+            .iter()
+            .map(|text| self.by_text.get(text).cloned())
+            .collect();
         let answer = match vectors {
-            _ if !options.is_query => Err("the retrieval worker embeds queries only, from vectors main sent"),
+            _ if !options.is_query => {
+                Err("the retrieval worker embeds queries only, from vectors main sent")
+            }
             Some(vectors) => Ok(Some(vectors)),
             None => Err("no query vector was sent for this text"),
         };

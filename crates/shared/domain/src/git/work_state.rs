@@ -1,6 +1,8 @@
 //! What a checkout has to commit, push or open, and the next step to offer.
 
-use kangentic_shared_types::{GitWorkPrHead, GitWorkState, PRCreateBlock, PRCreateBlockKind, PRState, Task};
+use kangentic_shared_types::{
+    GitWorkPrHead, GitWorkState, PRCreateBlock, PRCreateBlockKind, PRState, Task,
+};
 use serde::Serialize;
 
 use crate::text_enum::text_enum;
@@ -133,7 +135,10 @@ fn push_action(state: &GitWorkState) -> Option<GitPushAction> {
 
 /// None of them while the checkout is on no branch.
 #[must_use]
-pub fn available_git_actions(state: Option<&GitWorkState>, has_pull_request: bool) -> GitActionsAvailable {
+pub fn available_git_actions(
+    state: Option<&GitWorkState>,
+    has_pull_request: bool,
+) -> GitActionsAvailable {
     let Some(state) = state.filter(|state| state.branch.is_some()) else {
         return GitActionsAvailable::default();
     };

@@ -9,9 +9,14 @@ use crate::context::CommandContext;
 use crate::error::{Result, decline};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::running_work_guard::{RunningWorkTeardown, needs_running_work_check, refuse_running_work};
+use crate::running_work_guard::{
+    RunningWorkTeardown, needs_running_work_check, refuse_running_work,
+};
 
-pub(crate) async fn delete_task(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn delete_task(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(task_id) = params.filled("taskId") else {
         return decline("taskId is required");
     };
@@ -23,7 +28,8 @@ pub(crate) async fn delete_task(params: Params<'_>, context: &CommandContext) ->
         return delete(&task, context);
     }
     let teardown = RunningWorkTeardown::Delete;
-    if let Some(refusal) = refuse_running_work(context, &task, &teardown, &context.project_id).await {
+    if let Some(refusal) = refuse_running_work(context, &task, &teardown, &context.project_id).await
+    {
         return decline(refusal);
     }
     let current = {
@@ -52,7 +58,9 @@ fn delete(task: &Task, context: &CommandContext) -> Result<CommandResponse> {
     changes.deleted(task, &session_ids);
     {
         let database = context.database()?;
-        context.app.delete_row(&context.tasks(&database), &task.id)?;
+        context
+            .app
+            .delete_row(&context.tasks(&database), &task.id)?;
     }
     start(changes.remove_artifacts(context.project_path(), &task.id));
     Ok(CommandResponse::told(
@@ -61,7 +69,10 @@ fn delete(task: &Task, context: &CommandContext) -> Result<CommandResponse> {
     ))
 }
 
-pub(crate) fn remove_attachment(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn remove_attachment(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(id) = params.id("attachmentId") else {
         return decline("attachmentId is required");
     };

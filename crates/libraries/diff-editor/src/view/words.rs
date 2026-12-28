@@ -76,13 +76,18 @@ fn after(line: &[u16], offset: usize) -> Option<Word> {
     let first = line[offset..]
         .iter()
         .position(|unit| Class::of(*unit) != Class::Blank)?;
-    Some(around(line, offset + first, |_, end| line.get(end).copied()))
+    Some(around(line, offset + first, |_, end| {
+        line.get(end).copied()
+    }))
 }
 
 fn around(line: &[u16], at: usize, next: impl FnOnce(usize, usize) -> Option<u16>) -> Word {
     let class = Class::of(line[at]);
     let is_other = |unit: &u16| Class::of(*unit) != class;
-    let start = line[..at].iter().rposition(is_other).map_or(0, |index| index + 1);
+    let start = line[..at]
+        .iter()
+        .rposition(is_other)
+        .map_or(0, |index| index + 1);
     let end = line[at..]
         .iter()
         .position(is_other)
@@ -181,8 +186,9 @@ fn is_between_parts(line: &[u16], offset: usize, sign_starts: bool) -> bool {
             is_left && !is_right
         }
     };
-    let is_small =
-        |unit: Option<u8>| unit.is_some_and(|unit| unit.is_ascii_lowercase() || unit.is_ascii_digit());
+    let is_small = |unit: Option<u8>| {
+        unit.is_some_and(|unit| unit.is_ascii_lowercase() || unit.is_ascii_digit())
+    };
     let is_large = |unit: Option<u8>| unit.is_some_and(|unit| unit.is_ascii_uppercase());
     is_sign(b'_')
         || is_sign(b'-')

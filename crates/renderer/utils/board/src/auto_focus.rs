@@ -34,7 +34,8 @@ pub fn resolve_auto_focus_target<'a>(input: &AutoFocusInput<'a>) -> Option<&'a s
             && !input.owned_session_ids.contains(&session.id)
             && requires_user_interaction(Some(activity.unwrap_or(ActivityState::Idle)))
     };
-    let is_active = |session: &&Session| Some(session.id.as_str()) == input.current_active_session_id;
+    let is_active =
+        |session: &&Session| Some(session.id.as_str()) == input.current_active_session_id;
     if requires_user_interaction(Some(input.new_state)) {
         let is_viewing_paused = input
             .sessions
@@ -45,6 +46,9 @@ pub fn resolve_auto_focus_target<'a>(input: &AutoFocusInput<'a>) -> Option<&'a s
     if input.current_active_session_id != Some(session_id) {
         return None;
     }
-    let mut others = input.sessions.iter().filter(|session| session.id != session_id);
+    let mut others = input
+        .sessions
+        .iter()
+        .filter(|session| session.id != session_id);
     others.find(is_paused).map(|session| session.id.as_str())
 }

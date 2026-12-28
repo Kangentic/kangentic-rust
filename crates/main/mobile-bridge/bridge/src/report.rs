@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_automations::app::{ErrorFacts, FixedTags};
 use kangentic_ipc_handlers::command_terminals::CommandTerminalStartError;
 use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure};
@@ -69,7 +71,9 @@ pub fn caught_error(error: &(dyn Error + 'static), facts: &dyn ErrorFacts) -> Ca
         return user_configuration(AgentCliNotFoundError::NAME, error);
     }
     match error.downcast_ref::<CallError>() {
-        Some(CallError::Unavailable(message)) => return Caught::named("RetrievalUnavailableError", message),
+        Some(CallError::Unavailable(message)) => {
+            return Caught::named("RetrievalUnavailableError", message);
+        }
         Some(CallError::Failed(failure)) => {
             let error = CaughtError {
                 name: Some(failure.name.clone().unwrap_or_else(|| "Error".to_owned())),

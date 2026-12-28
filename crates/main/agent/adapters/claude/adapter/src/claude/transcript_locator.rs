@@ -15,7 +15,9 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, host_path_for_target};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, cli_path_for_target, host_path_for_target,
+};
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_agent_launch::folders::list_project_folders;
 use kangentic_shared_domain::js;
@@ -169,7 +171,9 @@ impl ClaudeTranscriptLocator {
         if let Some(path) = shared.without_a_search(&points) {
             return path;
         }
-        if !shared.is_miss_remembered(&points.key) && locked(&shared.started).insert(points.key.clone()) {
+        if !shared.is_miss_remembered(&points.key)
+            && locked(&shared.started).insert(points.key.clone())
+        {
             let (locator, query, key) = (self.clone(), query.clone(), points.key.clone());
             let search = move || {
                 let _ = locator.find(&query);
@@ -215,7 +219,9 @@ impl ClaudeTranscriptLocator {
             folders.extend(parents);
         }
         let slug = |folder: &String| match place {
-            Some(place) => claude_project_slug(&cli_path_for_target(folder, Some(place), machine.platform)),
+            Some(place) => {
+                claude_project_slug(&cli_path_for_target(folder, Some(place), machine.platform))
+            }
             None => claude_project_slug(folder),
         };
         folders.iter().map(slug).collect()
@@ -247,7 +253,10 @@ impl Shared {
     /// before `/clear` names another conversation.
     fn reported_candidate(&self, query: &ClaudeTranscriptQuery) -> Option<String> {
         let platform = self.machine.platform;
-        let reported = query.reported_path.as_deref().filter(|path| !path.is_empty())?;
+        let reported = query
+            .reported_path
+            .as_deref()
+            .filter(|path| !path.is_empty())?;
         let path = host_path_for_target(reported, query.place.as_ref(), platform);
         let is_its_file = platform.is_absolute(&path)
             && platform.basename(&path) == format!("{}.jsonl", query.agent_session_id)
@@ -284,7 +293,11 @@ impl Shared {
     }
 
     /// The last two places. Whoever waited for the same search takes what it left.
-    fn search_elsewhere(&self, query: &ClaudeTranscriptQuery, points: &StartingPoints) -> Option<String> {
+    fn search_elsewhere(
+        &self,
+        query: &ClaudeTranscriptQuery,
+        points: &StartingPoints,
+    ) -> Option<String> {
         if let Some(Located::Found(path)) = locked(&self.located).get(&points.key) {
             return Some(path.clone());
         }
@@ -309,7 +322,12 @@ impl Shared {
             },
             min_retained: 0,
         };
-        touch_bounded(&mut locked(&self.located), points.key.clone(), located, &options);
+        touch_bounded(
+            &mut locked(&self.located),
+            points.key.clone(),
+            located,
+            &options,
+        );
         found
     }
 
@@ -348,7 +366,9 @@ impl Shared {
             let now_ms = self.machine.clock.now_ms();
             let forgotten_before = {
                 let mut listings = locked(&self.listings);
-                listings.by_root.retain(|_, listed| listed.expires_at_ms > now_ms);
+                listings
+                    .by_root
+                    .retain(|_, listed| listed.expires_at_ms > now_ms);
                 if let Some(listed) = listings.by_root.get(projects_root) {
                     return listed.files.clone();
                 }

@@ -57,7 +57,10 @@ async fn a_file_that_holds_no_identity_loads_as_none() {
     files.push(Some(json!({ "someOtherKey": "value" }).to_string()));
     let mut no_secret = stored("");
     files.push(Some(envelope(&no_secret.to_string()).await));
-    no_secret.as_object_mut().unwrap().remove("staticSecretKeyHex");
+    no_secret
+        .as_object_mut()
+        .unwrap()
+        .remove("staticSecretKeyHex");
     files.push(Some(envelope(&no_secret.to_string()).await));
     files.push(Some(envelope("not json").await));
     files.push(Some(envelope(&stored("zz").to_string()).await));
@@ -122,7 +125,10 @@ async fn an_identity_in_plain_text_is_written_again_only_with_encryption() {
 
 #[tokio::test]
 async fn an_old_identity_never_takes_the_place_of_a_change_made_meanwhile() {
-    for change in [None, Some(envelope(&stored(&"55".repeat(32)).to_string()).await)] {
+    for change in [
+        None,
+        Some(envelope(&stored(&"55".repeat(32)).to_string()).await),
+    ] {
         let disk = disk_with(&stored(&"11".repeat(32)).to_string()).await;
         let changed = Arc::clone(&disk);
         let secrets = FakeSecretStore {
@@ -151,7 +157,10 @@ async fn makes_an_identity_once_and_reads_it_back() {
     assert_eq!(wrote(&disk), 1);
 
     let file: Value = serde_json::from_str(&disk.files()[PATH]).unwrap();
-    let plaintext = vault.decrypt(file["encrypted"].as_str().unwrap()).await.unwrap();
+    let plaintext = vault
+        .decrypt(file["encrypted"].as_str().unwrap())
+        .await
+        .unwrap();
     let written: Value = serde_json::from_str(&plaintext.plaintext).unwrap();
     // The members and their order are those of `toStored`.
     let names: Vec<&String> = written.as_object().unwrap().keys().collect();

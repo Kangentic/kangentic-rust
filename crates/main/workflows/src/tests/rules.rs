@@ -15,9 +15,9 @@ use crate::{
     AgentEfforts, GateHold, GateMemoryReading, HeldMove, HeldMoveKind, MAX_WORKFLOW_TASKS, PACE_MS,
     RecoveryEntry, RecoveryStates, StepExitConditionHold, StepExitRow, TURN_WAIT_MS,
     WORKFLOW_NEEDS_OWNER_LINE, WORKFLOW_NO_CHANGES_LINE, WORKING_WAIT_MS, WorkflowMemoryGate,
-    column_exit_rows, describe_step_route, forward_move_row_names, is_send_back_only, needs_owner_question,
-    no_changes_reason, step_exit_verdict, workflow_agent_session_record, workflow_blocker_conditions,
-    workflow_step_condition,
+    column_exit_rows, describe_step_route, forward_move_row_names, is_send_back_only,
+    needs_owner_question, no_changes_reason, step_exit_verdict, workflow_agent_session_record,
+    workflow_blocker_conditions, workflow_step_condition,
 };
 
 /// The columns the recordings are about: the default board, with an id that reads as the name.
@@ -241,11 +241,13 @@ fn the_memory_gate_lets_one_start_go_at_a_time() {
             match event[0].as_str().unwrap() {
                 "wait" => now += event[1].as_f64().unwrap(),
                 "ask" => {
-                    answers.push(match gate.try_acquire(first, event[2].as_str().unwrap(), now) {
-                        Ok(()) => json!({ "go": true }),
-                        Err(GateHold::MemoryLow) => json!({ "go": false, "why": "memory-low" }),
-                        Err(GateHold::Queued) => json!({ "go": false, "why": "queued" }),
-                    });
+                    answers.push(
+                        match gate.try_acquire(first, event[2].as_str().unwrap(), now) {
+                            Ok(()) => json!({ "go": true }),
+                            Err(GateHold::MemoryLow) => json!({ "go": false, "why": "memory-low" }),
+                            Err(GateHold::Queued) => json!({ "go": false, "why": "queued" }),
+                        },
+                    );
                     continue;
                 }
                 "thinking" => gate.note_thinking(first),

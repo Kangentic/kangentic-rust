@@ -9,7 +9,9 @@ use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
 use kangentic_diff_editor::page::Error;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_ui_app::browser_page::deep_stack;
 use kangentic_ui_app::diff_viewer::monaco_error_funnel::MonacoErrorFunnel;
 use kangentic_ui_app::error_reporting::{BoundaryReportTags, ErrorReporting};
@@ -89,7 +91,10 @@ impl ChangesApp {
     }
 
     /// Asks the core at once. Drop what comes back when no answer is needed.
-    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    pub fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.window.spawn(rest), message)
     }
 
@@ -120,7 +125,13 @@ pub trait Elsewhere {
     fn diff_boundary_caught(&self, _error: &CapturedError) {}
 
     /// `reportRendererFailure(area, op, error)`
-    fn report_renderer_failure(&self, _area: &'static str, _operation: &'static str, _error: &CaughtError) {}
+    fn report_renderer_failure(
+        &self,
+        _area: &'static str,
+        _operation: &'static str,
+        _error: &CaughtError,
+    ) {
+    }
 }
 
 /// Hands the failures to the reports of the window.
@@ -133,7 +144,8 @@ pub struct WindowReports {
 impl Elsewhere for WindowReports {
     fn register_snapshot_reader(&self, reader: SnapshotReader) -> Subscription {
         let read = move || Ok(reader().map(|snapshot| snapshot.into_iter().collect()));
-        self.funnel.register_diff_viewer_snapshot_reader(Rc::new(read))
+        self.funnel
+            .register_diff_viewer_snapshot_reader(Rc::new(read))
     }
 
     fn viewer_failed(&self, error: &Error) {
@@ -145,10 +157,20 @@ impl Elsewhere for WindowReports {
     }
 
     fn diff_boundary_caught(&self, error: &CapturedError) {
-        report_boundary_error(&self.reporting, error, &BoundaryReportTags::DIFF, &deep_stack());
+        report_boundary_error(
+            &self.reporting,
+            error,
+            &BoundaryReportTags::DIFF,
+            &deep_stack(),
+        );
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+    ) {
         self.failures
             .report_renderer_failure(area, operation, error, HandledErrorContexts::new());
     }

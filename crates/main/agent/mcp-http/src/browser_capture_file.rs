@@ -96,19 +96,25 @@ pub struct CaptureCaller {
 
 /// `text`, when it can be a folder's name as it is.
 fn safe_segment(text: &str) -> Option<&str> {
-    let is_safe = |character: char| character.is_ascii_alphanumeric() || matches!(character, '_' | '-');
+    let is_safe =
+        |character: char| character.is_ascii_alphanumeric() || matches!(character, '_' | '-');
     filled(Some(text)).filter(|text| text.chars().all(is_safe))
 }
 
 /// Where the captures of `caller` go: inside the folder it works in when it has one, because an agent may read
 /// there without asking.
 #[must_use]
-pub fn browser_capture_directory(caller: &CaptureCaller, platform: Platform, temp_folder: &str) -> String {
+pub fn browser_capture_directory(
+    caller: &CaptureCaller,
+    platform: Platform,
+    temp_folder: &str,
+) -> String {
     let project_path = filled(caller.project_path.as_deref());
     let session = caller.session_id.as_deref().and_then(safe_segment);
     if let (Some(session), Some(cwd)) = (session, filled(caller.session_cwd.as_deref())) {
         if let Some(project_path) = project_path {
-            let captures = platform.join(&[project_path, ".kangentic", "sessions", session, "captures"]);
+            let captures =
+                platform.join(&[project_path, ".kangentic", "sessions", session, "captures"]);
             let relative = platform.relative(cwd, &captures);
             if relative.is_empty() || relative_stays_inside(&relative, platform) {
                 return captures;
@@ -290,7 +296,9 @@ impl Captures {
         let names = || -> Result<Vec<String>, HostError> {
             let files = shots.files(folder);
             let files = files.map_err(|error| HostError::file(&error, "scandir", &directory))?;
-            let names = files.iter().map(|file| file.name.to_string_lossy().into_owned());
+            let names = files
+                .iter()
+                .map(|file| file.name.to_string_lossy().into_owned());
             Ok(names.collect())
         };
         shots
@@ -303,7 +311,11 @@ impl Captures {
         let mut pruned = before;
         pruned.retain(|name| !remaining.contains(name));
         let stamp = to_iso_string(now).replace([':', '.'], "-");
-        let name = format!("{}-{stamp}-{}.{extension}", prefix.as_str(), hex(shots.random()));
+        let name = format!(
+            "{}-{stamp}-{}.{extension}",
+            prefix.as_str(),
+            hex(shots.random())
+        );
         let file_path = self.platform().join(&[&directory, &name]);
         shots
             .write(Path::new(&file_path), content)
@@ -359,7 +371,8 @@ impl Captures {
             .await
             .map_err(|error| thrown(&error))?;
         if !saved.pruned.is_empty() {
-            let on_host = |name: &String| paths.to_agent(&self.platform().join(&[&saved.directory, name]));
+            let on_host =
+                |name: &String| paths.to_agent(&self.platform().join(&[&saved.directory, name]));
             let removing = access.remove_files(saved.pruned.iter().map(on_host).collect());
             // One left on the host only takes up room there.
             tokio::spawn(async move { drop(removing.await) });
@@ -420,19 +433,24 @@ impl Captures {
         let image = shot.image.clone();
         let copied = self.on_disk(move |captures| {
             let bytes = match image {
-                ScreenshotImage::Inline { base64 } => {
-                    STANDARD.decode(base64).ok().filter(|bytes| !bytes.is_empty())
-                }
+                ScreenshotImage::Inline { base64 } => STANDARD
+                    .decode(base64)
+                    .ok()
+                    .filter(|bytes| !bytes.is_empty()),
                 ScreenshotImage::File { file_path, .. } => {
                     let folder = platform.dirname(&file_path);
                     let is_shot = platform.basename(&folder) == "devtools-shots";
-                    is_shot.then(|| captures.0.files.read(&file_path).ok()).flatten()
+                    is_shot
+                        .then(|| captures.0.files.read(&file_path).ok())
+                        .flatten()
                 }
             };
             let Some(bytes) = bytes else {
                 return Ok(None);
             };
-            captures.write(directory, prefix, extension, &bytes).map(Some)
+            captures
+                .write(directory, prefix, extension, &bytes)
+                .map(Some)
         });
         // The agent has the picture itself.
         let saved = copied.await.ok().flatten();
@@ -449,9 +467,9 @@ impl Captures {
         for name in files.names_in(directory).unwrap_or_default() {
             let folder = self.platform().join(&[directory, &name]);
             let is_old_drop = name.starts_with("drop-")
-                && files
-                    .link_stat(&folder)
-                    .is_ok_and(|stat| stat.kind == EntryKind::Directory && stat.modified_ns < oldest);
+                && files.link_stat(&folder).is_ok_and(|stat| {
+                    stat.kind == EntryKind::Directory && stat.modified_ns < oldest
+                });
             if is_old_drop {
                 // Tried again before the next ones.
                 let _ = files.remove_tree(&folder);
@@ -516,7 +534,9 @@ impl Captures {
                 )));
             }
         };
-        let local_path = self.platform().join(&[&folder, &dropped_file_name(host_path)]);
+        let local_path = self
+            .platform()
+            .join(&[&folder, &dropped_file_name(host_path)]);
         self.on_disk(move |captures| {
             let files = &captures.0.files;
             files

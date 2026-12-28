@@ -95,13 +95,19 @@ impl SessionUpdates {
 
     /// Takes a session's usage. The last one before the change counts.
     pub fn enqueue_usage(&self, session_id: &str, usage: SessionUsage) {
-        self.0.usage.borrow_mut().insert(session_id.to_owned(), usage);
+        self.0
+            .usage
+            .borrow_mut()
+            .insert(session_id.to_owned(), usage);
         self.schedule();
     }
 
     /// Takes one line of a session's activity log.
     pub fn enqueue_event(&self, session_id: &str, event: SessionEvent) {
-        self.0.events.borrow_mut().push((session_id.to_owned(), event));
+        self.0
+            .events
+            .borrow_mut()
+            .push((session_id.to_owned(), event));
         self.schedule();
     }
 

@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use kangentic_agent_codex::codex::config_toml::*;
 use kangentic_agent_codex::codex::model_catalog::CodexModelCatalog;
-use kangentic_agent_codex::codex::model_command::{codex_model_command, takes_model_command_arguments};
+use kangentic_agent_codex::codex::model_command::{
+    codex_model_command, takes_model_command_arguments,
+};
 use kangentic_agent_codex::codex::permissions::codex_permissions;
 use kangentic_agent_codex::codex::program_status_parser::{
     codex_open_startup_dialog, codex_program_status_parser, codex_records_every_turn,
@@ -84,8 +86,12 @@ fn finds_the_config_of_each_computer() {
         let place = target.as_ref().map(CliTarget::place);
         case.assert_returns(&config_toml_path(&computer.machine, place));
     };
-    each_case("codex-config-path-win32", |case| check(case, Platform::Windows));
-    each_case("codex-config-path-linux", |case| check(case, Platform::Linux));
+    each_case("codex-config-path-win32", |case| {
+        check(case, Platform::Windows)
+    });
+    each_case("codex-config-path-linux", |case| {
+        check(case, Platform::Linux)
+    });
 }
 
 #[test]
@@ -139,7 +145,10 @@ fn says_why_codex_did_not_start() {
         let facts = StartupScreenFacts {
             hook_trust: case.argument(1),
         };
-        case.assert_returns(&codex_startup_screen_waits_on_user(case.argument(0), &facts));
+        case.assert_returns(&codex_startup_screen_waits_on_user(
+            case.argument(0),
+            &facts,
+        ));
     });
 }
 

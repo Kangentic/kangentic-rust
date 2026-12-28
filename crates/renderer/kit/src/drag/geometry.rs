@@ -69,7 +69,10 @@ impl Rect {
 
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
-        self.top <= point.y && point.y <= self.bottom() && self.left <= point.x && point.x <= self.right()
+        self.top <= point.y
+            && point.y <= self.bottom()
+            && self.left <= point.x
+            && point.x <= self.right()
     }
 
     pub(crate) fn corners(&self) -> [Point; 4] {

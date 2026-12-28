@@ -15,7 +15,8 @@ use crate::error::Result;
 use crate::outside::{FailureLog, GlobalDatabase, SoftAccess, softly};
 use crate::sql::{Row, all, column, first, run};
 
-type Listener = Arc<dyn Fn() -> std::result::Result<(), Box<dyn Error + Send + Sync>> + Send + Sync>;
+type Listener =
+    Arc<dyn Fn() -> std::result::Result<(), Box<dyn Error + Send + Sync>> + Send + Sync>;
 
 /// Who is told when a port is claimed or released. The app has one, which outlives every repository.
 #[derive(Default)]
@@ -38,7 +39,10 @@ impl DevPortListeners {
     /// committed when the caller has a transaction open.
     pub fn on_change(
         &self,
-        listener: impl Fn() -> std::result::Result<(), Box<dyn Error + Send + Sync>> + Send + Sync + 'static,
+        listener: impl Fn() -> std::result::Result<(), Box<dyn Error + Send + Sync>>
+        + Send
+        + Sync
+        + 'static,
     ) -> DevPortListener {
         let mut listeners = self.lock();
         listeners.last += 1;
@@ -70,7 +74,9 @@ impl DevPortListeners {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Listeners> {
-        self.listeners.lock().unwrap_or_else(PoisonError::into_inner)
+        self.listeners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -173,7 +179,12 @@ impl<'a> DevPortRepository<'a> {
         self.listeners.notify(self.log);
     }
 
-    fn softly<T>(&self, operation: &'static str, fallback: T, run: impl FnOnce() -> Result<T>) -> T {
+    fn softly<T>(
+        &self,
+        operation: &'static str,
+        fallback: T,
+        run: impl FnOnce() -> Result<T>,
+    ) -> T {
         softly(self.log, access(operation), fallback, run())
     }
 }

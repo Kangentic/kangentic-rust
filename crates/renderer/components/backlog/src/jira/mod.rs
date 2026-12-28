@@ -35,9 +35,9 @@ use crate::import_providers::ProviderSetupDialogProps;
 use crate::messages::{AskJiraAuthStatus, ConnectJira, DetectJiraSite, SignInToJira};
 use crate::rich::with_bright_words;
 
-const ATLASSIAN_API_TOKENS_URL: &str = "https://id.atlassian.com/manage-profile/security/api-tokens";
-const DATA_CENTER_TOKENS_PATH: &str =
-    "/secure/ViewProfile.jspa?selectedTab=com.atlassian.pats.pats-plugin:jira-user-personal-access-tokens";
+const ATLASSIAN_API_TOKENS_URL: &str =
+    "https://id.atlassian.com/manage-profile/security/api-tokens";
+const DATA_CENTER_TOKENS_PATH: &str = "/secure/ViewProfile.jspa?selectedTab=com.atlassian.pats.pats-plugin:jira-user-personal-access-tokens";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TokenMethod {
@@ -198,7 +198,12 @@ impl JiraConnect {
         }));
     }
 
-    fn apply_detection(&self, detected: JiraDetectSiteResult, opened_on_site: bool, can_sign_in: bool) {
+    fn apply_detection(
+        &self,
+        detected: JiraDetectSiteResult,
+        opened_on_site: bool,
+        can_sign_in: bool,
+    ) {
         self.site_base.show(Some(detected.site.clone()));
         self.deployment.show(Some(detected.deployment));
         self.sign_in_available.show(can_sign_in);
@@ -280,8 +285,9 @@ impl JiraConnect {
         self.reopen_reason.show(None);
         let site = self.site.peek().clone();
         let method = *self.method.peek();
-        let only_for =
-            |wanted: TokenMethod, text: &Signal<String>| (method == wanted).then(|| text.peek().clone());
+        let only_for = |wanted: TokenMethod, text: &Signal<String>| {
+            (method == wanted).then(|| text.peek().clone())
+        };
         let input = JiraConnectInput {
             site: site.clone(),
             method: match method {
@@ -682,7 +688,9 @@ pub fn JiraConnectDialog(props: ProviderSetupDialogProps) -> Element {
         }
         Phase::Choices if connect.is_cloud_with_sign_in() => connect.cloud_choices(),
         Phase::Choices => connect.data_center_choices(),
-        Phase::Steps if *connect.method.read() == TokenMethod::Password => connect.password_fields(),
+        Phase::Steps if *connect.method.read() == TokenMethod::Password => {
+            connect.password_fields()
+        }
         Phase::Steps => rsx! {
             ConnectSteps { steps: connect.steps() }
         },

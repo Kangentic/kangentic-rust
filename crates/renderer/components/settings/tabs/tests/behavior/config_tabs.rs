@@ -33,7 +33,10 @@ fn git(answers: Value) -> TabPage {
 }
 
 pub fn value(page: &TabPage, name: &str) -> String {
-    page.get(name).attribute("value").unwrap_or_default().to_owned()
+    page.get(name)
+        .attribute("value")
+        .unwrap_or_default()
+        .to_owned()
 }
 
 pub fn answer(page: &mut TabPage, answers: Value) {
@@ -44,8 +47,7 @@ pub fn answer(page: &mut TabPage, answers: Value) {
 #[test]
 fn the_stop_script_is_read_and_saved_for_the_project_whose_settings_show() {
     let state = with(open_project(), json!({ "settingsPath": BETA }));
-    let answers =
-        json!({ "config.get": project_config(json!(null)), "boardConfig.setStopScript": { "ok": null } });
+    let answers = json!({ "config.get": project_config(json!(null)), "boardConfig.setStopScript": { "ok": null } });
     let mut page = TabPage::open("git", state, answers);
     assert_eq!(page.asked(), [json!(["config.get", ["two"]])]);
     assert_eq!(value(&page, STOP_SCRIPT), "");
@@ -115,7 +117,9 @@ fn the_stop_script_shows_with_worktrees_off() {
     page.click("setting-row-git.worktreesEnabled");
     assert_eq!(
         page.asked(),
-        [saved_in_alpha(json!({ "git": { "worktreesEnabled": false } }))]
+        [saved_in_alpha(
+            json!({ "git": { "worktreesEnabled": false } })
+        )]
     );
     assert!(page.find(INIT_SCRIPT).is_none());
     assert!(page.find(STOP_SCRIPT).is_some());
@@ -176,7 +180,10 @@ fn the_lists_of_files_and_folders_are_taken_apart_when_they_are_saved() {
         assert!(page.asked().is_empty());
         page.type_in(field, typed);
         page.leave(field);
-        assert_eq!(page.asked(), [saved_in_alpha(json!({ "git": { key: list } }))]);
+        assert_eq!(
+            page.asked(),
+            [saved_in_alpha(json!({ "git": { key: list } }))]
+        );
     }
 }
 
@@ -194,7 +201,10 @@ fn each_switch_of_the_git_tab_saves_for_the_project() {
         let row = format!("setting-row-git.{key}");
         assert_eq!(page.is_checked(&row), was, "{key}");
         page.click(&row);
-        assert_eq!(page.asked(), [saved_in_alpha(json!({ "git": { key: !was } }))]);
+        assert_eq!(
+            page.asked(),
+            [saved_in_alpha(json!({ "git": { key: !was } }))]
+        );
     }
 }
 
@@ -222,7 +232,10 @@ fn each_language_is_offered_by_its_own_name() {
     let options = page.elements().into_iter();
     let options = options.filter(|element| element.attribute("role") == Some("option"));
     let options: Vec<_> = options.map(|option| option.text).collect();
-    assert_eq!(options, ["English (en)", "中文(简体) (zh-cn)", "Français (fr)"]);
+    assert_eq!(
+        options,
+        ["English (en)", "中文(简体) (zh-cn)", "Français (fr)"]
+    );
 }
 
 #[test]
@@ -243,7 +256,10 @@ fn a_second_yes_closes_the_question_and_restarts_nothing() {
     let mut page = languages(json!({}));
     choose_french(&mut page);
     page.click(RESTART_NOW);
-    assert_eq!(page.asked(), [json!(["language.setLanguageAndRestart", ["fr"]])]);
+    assert_eq!(
+        page.asked(),
+        [json!(["language.setLanguageAndRestart", ["fr"]])]
+    );
     assert!(page.find(QUESTION).is_some());
     // One restart at a time.
     page.click(RESTART_NOW);
@@ -313,8 +329,11 @@ fn a_tool_opens_its_documentation_and_a_group_closes() {
     let asked = page.asked();
     assert_eq!(asked[0][0], json!("shell.openExternal"));
     assert_eq!(asked.len(), 1);
-    let shown =
-        |page: &TabPage| page.get("mcp-tool-group-tasks-toggle").attribute("aria-expanded") == Some("true");
+    let shown = |page: &TabPage| {
+        page.get("mcp-tool-group-tasks-toggle")
+            .attribute("aria-expanded")
+            == Some("true")
+    };
     assert!(shown(&page));
     page.click("mcp-tool-group-tasks-toggle");
     assert!(!shown(&page));
@@ -468,7 +487,9 @@ fn a_prompt_still_being_written_is_saved_when_the_tab_goes() {
     page.close();
     assert_eq!(
         page.asked(),
-        [saved(json!({ "workflows": { "agentPrompt": "Not left yet" } }))]
+        [saved(
+            json!({ "workflows": { "agentPrompt": "Not left yet" } })
+        )]
     );
 }
 
@@ -489,7 +510,9 @@ fn the_large_field_edits_a_copy() {
     page.click("workflow-agent-prompt-dialog-save");
     assert_eq!(
         page.asked(),
-        [saved(json!({ "workflows": { "agentPrompt": "Plan it small." } }))]
+        [saved(
+            json!({ "workflows": { "agentPrompt": "Plan it small." } })
+        )]
     );
     assert_eq!(value(&page, PROMPT), "Plan it small.");
 }
@@ -501,8 +524,7 @@ const EFFORT: &str = "workflow-agent-setting-effort";
 
 fn workflow_agents() -> Value {
     let levels = json!(["low", "high"]);
-    let answers =
-        json!({ "streaming": true, "search": true, "model": true, "effort": true, "defaultEffort": "low" });
+    let answers = json!({ "streaming": true, "search": true, "model": true, "effort": true, "defaultEffort": "low" });
     json!([
         agent(
             "claude",
@@ -525,7 +547,10 @@ fn workflow_agents() -> Value {
             json!({ "supportsAnswerFromContext": true, "capabilities": { "effortLevels": levels } })
         ),
         agent("aider", json!({})),
-        agent("gone", json!({ "supportsWorkflowAgent": true, "found": false })),
+        agent(
+            "gone",
+            json!({ "supportsWorkflowAgent": true, "found": false })
+        ),
     ])
 }
 
@@ -537,10 +562,14 @@ fn workflows(global: Value) -> TabPage {
 #[test]
 fn an_agent_is_offered_for_what_it_can_do() {
     let mut page = workflows(json!({}));
-    assert_eq!(page.get(AGENT).attribute("placeholder"), Some("Choose an agent"));
+    assert_eq!(
+        page.get(AGENT).attribute("placeholder"),
+        Some("Choose an agent")
+    );
     assert!(page.find(MODEL).is_none() && page.find(EFFORT).is_none());
     page.click(AGENT_MENU);
-    let offered = |page: &TabPage, name: &str| page.find(&format!("{AGENT}-option-{name}")).is_some();
+    let offered =
+        |page: &TabPage, name: &str| page.find(&format!("{AGENT}-option-{name}")).is_some();
     let names = ["claude", "codex", "kimi", "aider", "gone"];
     assert_eq!(
         names.map(|name| offered(&page, name)),
@@ -560,7 +589,10 @@ fn an_agent_is_offered_for_what_it_can_do() {
 fn only_a_background_job_names_the_effort_it_starts_with() {
     let choice = json!({ "agent": "claude", "model": "haiku", "effort": null });
     let mut page = workflows(json!({ "workflows": choice, "automation": choice }));
-    assert_eq!(page.get(EFFORT).attribute("placeholder"), Some("Agent default"));
+    assert_eq!(
+        page.get(EFFORT).attribute("placeholder"),
+        Some("Agent default")
+    );
     assert_eq!(
         page.get("automation-agent-effort").attribute("placeholder"),
         Some("low")
@@ -575,10 +607,14 @@ fn only_a_background_job_names_the_effort_it_starts_with() {
 
 #[test]
 fn an_agent_that_cannot_plan_reads_as_none() {
-    let mut page =
-        workflows(json!({ "workflows": { "agent": "kimi", "model": "kimi-pro", "effort": "low" } }));
+    let mut page = workflows(
+        json!({ "workflows": { "agent": "kimi", "model": "kimi-pro", "effort": "low" } }),
+    );
     assert_eq!(value(&page, AGENT), "");
-    assert_eq!(page.get(AGENT).attribute("placeholder"), Some("Choose an agent"));
+    assert_eq!(
+        page.get(AGENT).attribute("placeholder"),
+        Some("Choose an agent")
+    );
     assert!(page.find(MODEL).is_none() && page.find(EFFORT).is_none());
     page.click(AGENT_MENU);
     assert!(page.find(&format!("{AGENT}-option-kimi")).is_none());
@@ -592,7 +628,11 @@ fn the_analytics_id_shows_when_there_is_one() {
         (json!({ "ok": null }), None),
         (json!({ "error": "no" }), None),
     ] {
-        let page = TabPage::open("privacy", json!({}), json!({ "analytics.getClientId": answer }));
+        let page = TabPage::open(
+            "privacy",
+            json!({}),
+            json!({ "analytics.getClientId": answer }),
+        );
         assert_eq!(page.find(ID).map(|id| id.text).as_deref(), shown);
     }
     let mut page = TabPage::open("privacy", json!({}), json!({}));
@@ -600,7 +640,10 @@ fn the_analytics_id_shows_when_there_is_one() {
     page.click("privacy-contact-email");
     assert_eq!(
         page.asked(),
-        [json!(["shell.openExternal", ["mailto:support@kangentic.com"]])]
+        [json!([
+            "shell.openExternal",
+            ["mailto:support@kangentic.com"]
+        ])]
     );
 }
 
@@ -610,8 +653,7 @@ fn a_field_that_was_left_saves_nothing_and_one_being_written_saves_when_the_pane
     page.asked();
     page.type_in(INIT_SCRIPT, "npm run lint");
     page.close();
-    let kept =
-        json!(["config.setProjectOverridesByPath", [ALPHA, { "git": { "initScript": "npm run lint" } }]]);
+    let kept = json!(["config.setProjectOverridesByPath", [ALPHA, { "git": { "initScript": "npm run lint" } }]]);
     assert_eq!(page.asked(), [kept]);
 }
 

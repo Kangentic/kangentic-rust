@@ -64,7 +64,11 @@ pub fn sort_by_run_order<Card: RunOrderTask>(
 
 /// Where a card goes, by the card it goes next to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum RunOrderAnchor {
     Before { task_id: String },
     After { task_id: String },
@@ -96,7 +100,12 @@ pub fn run_drop_at<Card: RunOrderTask>(
     slot: usize,
     moved_group: RunGroup,
 ) -> RunDrop {
-    let count = |group| others.iter().filter(|card| group_of(card.id()) == group).count();
+    let count = |group| {
+        others
+            .iter()
+            .filter(|card| group_of(card.id()) == group)
+            .count()
+    };
     let holding = count(RunGroup::Holding);
     let line_end = holding + count(RunGroup::InLine);
     let (first, last) = match moved_group {
@@ -127,7 +136,11 @@ pub fn anchor_to_raw_position<Card: RunOrderTask>(
     moved_from: Option<Number>,
 ) -> Option<Number> {
     let task_id = anchor.task_id()?;
-    let mut position = others.iter().find(|card| card.id() == task_id)?.position().get();
+    let mut position = others
+        .iter()
+        .find(|card| card.id() == task_id)?
+        .position()
+        .get();
     if moved_from.is_some_and(|from| position > from.get()) {
         position -= 1.0;
     }
@@ -139,7 +152,11 @@ pub fn anchor_to_raw_position<Card: RunOrderTask>(
 
 /// The ids with the task at the anchor, or last when the anchor's card is not there.
 #[must_use]
-pub fn ids_with_task_at_anchor(ids: &[String], task_id: &str, anchor: &RunOrderAnchor) -> Vec<String> {
+pub fn ids_with_task_at_anchor(
+    ids: &[String],
+    task_id: &str,
+    anchor: &RunOrderAnchor,
+) -> Vec<String> {
     let mut placed: Vec<String> = ids.iter().filter(|id| *id != task_id).cloned().collect();
     let named = anchor
         .task_id()

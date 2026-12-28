@@ -1,10 +1,14 @@
 //! The agent, model, branch and worktree a planned task asks for.
 
-use kangentic_db_repositories::{ExclusiveFields, RequestedExclusiveFields, apply_profile_exclusivity};
+use kangentic_db_repositories::{
+    ExclusiveFields, RequestedExclusiveFields, apply_profile_exclusivity,
+};
 use kangentic_shared_domain::git::is_valid_git_branch_name;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{default_run_settings, permission_modes, todo_column};
-use kangentic_shared_types::{Number, PermissionMode, TaskCreateInput, TaskRunMode, WorkflowTaskRunSettings};
+use kangentic_shared_types::{
+    Number, PermissionMode, TaskCreateInput, TaskRunMode, WorkflowTaskRunSettings,
+};
 use serde_json::{Map, Value};
 
 use super::plan::PlannedTaskInput;
@@ -83,7 +87,11 @@ pub fn run_settings_create_input(
         description,
         swimlane_id,
         base_branch: settings.base_branch.filter(|branch| !branch.is_empty()),
-        use_worktree: Some(settings.use_worktree.map(|use_worktree| use_worktree == 1.0)),
+        use_worktree: Some(
+            settings
+                .use_worktree
+                .map(|use_worktree| use_worktree == 1.0),
+        ),
         run_mode: Some(settings.run_mode),
         profile_id: Some(settings.profile_id),
         agent_override: Some(settings.agent_override),
@@ -150,7 +158,10 @@ impl Workflows {
         if let Some(profile) = self.app.selectors.profile(&profiles, selector) {
             return Ok(profile.id.clone());
         }
-        let names: Vec<&str> = profiles.iter().map(|profile| profile.name.as_str()).collect();
+        let names: Vec<&str> = profiles
+            .iter()
+            .map(|profile| profile.name.as_str())
+            .collect();
         let names = Some(names.join(", ")).filter(|names| !names.is_empty());
         Err(WorkflowError::request(format!(
             "{prefix}no Board Profile matches \"{selector}\" on that task's board. Its profiles: {}. Omit \
@@ -170,7 +181,8 @@ impl Workflows {
         let model_override = setting_text(entry.model_override.as_deref());
         let effort_override = setting_text(entry.effort_override.as_deref());
         let profile = setting_text(entry.profile.as_deref());
-        let known_run_mode = |mode: &str| RUN_MODES.into_iter().find(|known| known.as_str() == mode);
+        let known_run_mode =
+            |mode: &str| RUN_MODES.into_iter().find(|known| known.as_str() == mode);
         let run_mode = match &entry.run_mode {
             Some(mode) => Some(known_run_mode(mode.as_str()).ok_or_else(|| {
                 WorkflowError::request(format!(
@@ -212,7 +224,11 @@ impl Workflows {
         let profile = profile.map(|selector| self.planned_profile(project_id, &selector, prefix));
         let requested = RunSettingsChange {
             base_branch: Some(base_branch),
-            use_worktree: Some(entry.use_worktree.map(|wanted| Number::new(f64::from(wanted)))),
+            use_worktree: Some(
+                entry
+                    .use_worktree
+                    .map(|wanted| Number::new(f64::from(wanted))),
+            ),
             run_mode,
             profile_id: Some(profile.transpose()?),
             agent_override: Some(agent_override),
@@ -329,7 +345,9 @@ impl Workflows {
             model: model.as_deref(),
             effort: effort.as_deref(),
             column_agent: todo_column(&columns).and_then(|column| column.agent_override.as_deref()),
-            project_agent: project.as_ref().map(|project| project.default_agent.as_str()),
+            project_agent: project
+                .as_ref()
+                .map(|project| project.default_agent.as_str()),
             cli_paths: &settings.agent.cli_paths,
             discovered_models: &settings.discovered_models_by_agent,
         });
@@ -342,7 +360,11 @@ impl Workflows {
     }
 
     /// `requireProfileOnBoard`
-    pub(crate) fn require_profile_on_board(&self, project_id: &str, profile_id: Option<&str>) -> Result<()> {
+    pub(crate) fn require_profile_on_board(
+        &self,
+        project_id: &str,
+        profile_id: Option<&str>,
+    ) -> Result<()> {
         let Some(profile_id) = profile_id.filter(|profile_id| !profile_id.is_empty()) else {
             return Ok(());
         };

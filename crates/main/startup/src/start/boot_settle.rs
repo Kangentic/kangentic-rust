@@ -151,13 +151,14 @@ impl BootSettle {
             if let Some(timer) = boot.quiet_timer.take() {
                 self.timers.clear(timer);
             }
-            let Some(window_loaded_at) = boot.window_loaded_at.filter(|_| boot.pending_work == 0) else {
+            let Some(window_loaded_at) = boot.window_loaded_at.filter(|_| boot.pending_work == 0)
+            else {
                 return;
             };
             let floor_at = window_loaded_at + milliseconds(BOOT_SETTLE_FLOOR);
-            let quiet_at = boot
-                .last_agent_start_at
-                .map_or(0.0, |started_at| started_at + milliseconds(BOOT_SETTLE_QUIET));
+            let quiet_at = boot.last_agent_start_at.map_or(0.0, |started_at| {
+                started_at + milliseconds(BOOT_SETTLE_QUIET)
+            });
             floor_at.max(quiet_at) - self.timers.now_ms()
         };
         if remaining <= 0.0 {
@@ -191,7 +192,8 @@ impl BootSettle {
     pub fn note_window_loaded(self: &Rc<Self>) {
         let is_first = {
             let boot = self.boot.borrow();
-            boot.as_ref().is_some_and(|boot| boot.window_loaded_at.is_none())
+            boot.as_ref()
+                .is_some_and(|boot| boot.window_loaded_at.is_none())
         };
         if is_first && self.change(|boot, now| boot.window_loaded_at = Some(now)) {
             self.evaluate();

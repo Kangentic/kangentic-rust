@@ -4,15 +4,17 @@ use std::sync::{Arc, Mutex, Weak};
 
 use kangentic_agent_common::agent::cli_target::place_of_record;
 use kangentic_agent_common::clock::Clock;
-use kangentic_agent_launch::conversation::{JsonlCursor, TruncatedHistory, prepend_truncation_marker};
+use kangentic_agent_launch::conversation::{
+    JsonlCursor, TruncatedHistory, prepend_truncation_marker,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SessionRepository;
 use kangentic_retrieval_index::connection::IndexDatabase;
 use kangentic_retrieval_index::store::RetrievalStore;
 use kangentic_retrieval_index::types::StoredChunk;
 use kangentic_shared_types::{
-    ConversationExtent, Number, SessionRecord, TranscriptBlock, TranscriptEarlierHistory, TranscriptEntry,
-    TranscriptSource, TranscriptSystemSubtype, TranscriptUnavailableReason,
+    ConversationExtent, Number, SessionRecord, TranscriptBlock, TranscriptEarlierHistory,
+    TranscriptEntry, TranscriptSource, TranscriptSystemSubtype, TranscriptUnavailableReason,
 };
 use kangentic_workflows::{AgentRecordInput, workflow_agent_session_record};
 use rusqlite::{Connection, OptionalExtension};
@@ -74,7 +76,11 @@ pub struct Transcripts {
 
 impl Transcripts {
     #[must_use]
-    pub fn new(registry: Arc<AgentRegistry>, cache: Arc<TranscriptCache>, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(
+        registry: Arc<AgentRegistry>,
+        cache: Arc<TranscriptCache>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         Self::with_stitch_budget(registry, cache, clock, STITCH_MEMO_BYTE_BUDGET)
     }
 
@@ -111,7 +117,10 @@ impl Transcripts {
             Ok(SessionRepository::new(connection, &SystemStamps).find_by_any_id(any_id))
         })??;
         if let Some(record) = found {
-            return Ok(Some(TranscriptRecord { record, title: None }));
+            return Ok(Some(TranscriptRecord {
+                record,
+                title: None,
+            }));
         }
         // A database without the table has no workflow.
         let workflow = database.with(|connection| Ok(workflow_agent(connection, any_id)?));
@@ -122,7 +131,8 @@ impl Transcripts {
             .agent_name
             .as_deref()
             .and_then(|name| self.registry.get(name));
-        let (Some(adapter), Some(cwd)) = (adapter, workflow.cwd.filter(|cwd| !cwd.is_empty())) else {
+        let (Some(adapter), Some(cwd)) = (adapter, workflow.cwd.filter(|cwd| !cwd.is_empty()))
+        else {
             return Ok(None);
         };
         Ok(Some(TranscriptRecord {
@@ -147,7 +157,9 @@ impl Transcripts {
         store: &Store,
         session_id: &str,
     ) -> Result<Option<ResolvedTranscript>, TranscriptError> {
-        let Some(TranscriptRecord { record, title }) = self.find_record(store.database(), session_id)? else {
+        let Some(TranscriptRecord { record, title }) =
+            self.find_record(store.database(), session_id)?
+        else {
             return Ok(None);
         };
         let task_title = title_of_task(store.database(), &record.task_id)?;
@@ -173,7 +185,10 @@ impl Transcripts {
             reported_path: record.transcript_path.clone(),
         });
         let parse = adapter.zip(conversation).and_then(|(adapter, asked)| {
-            Some((asked.agent_session_id.clone(), adapter.parse_transcript(asked)?))
+            Some((
+                asked.agent_session_id.clone(),
+                adapter.parse_transcript(asked)?,
+            ))
         });
         let is_parsed = parse.is_some();
         let mut saved_id = record
@@ -182,7 +197,11 @@ impl Transcripts {
             .unwrap_or_else(|| record.id.clone());
         if let Some((agent_session_id, parse)) = parse {
             let session_type = record.session_type.clone();
-            match self.cache.get(&session_type, &agent_session_id, || parse).await {
+            match self
+                .cache
+                .get(&session_type, &agent_session_id, || parse)
+                .await
+            {
                 Ok(read) => {
                     resolved.source_path = read.source_path;
                     if !read.entries.is_empty() {
@@ -192,14 +211,17 @@ impl Transcripts {
                             agent_session_id,
                             &read.entries,
                             read.total_position.unwrap_or(Number::ZERO),
-                            adapter.is_some_and(|adapter| adapter.has(Feature::ReadsTranscriptPage)),
+                            adapter
+                                .is_some_and(|adapter| adapter.has(Feature::ReadsTranscriptPage)),
                         ));
                         resolved.entries = read.entries;
                         return Ok(Some(resolved));
                     }
                 }
                 Err(error) => {
-                    tracing::warn!("transcript live-parse failed for session {agent_session_id}: {error}");
+                    tracing::warn!(
+                        "transcript live-parse failed for session {agent_session_id}: {error}"
+                    );
                 }
             }
             saved_id = agent_session_id;
@@ -211,7 +233,8 @@ impl Transcripts {
                 if saved.source == TranscriptSource::Archive {
                     let total = saved.total_position.unwrap_or(Number::ZERO);
                     let adapter = adapter.map(AsRef::as_ref);
-                    resolved.extent = Some(extent_of(adapter, saved_id, &saved.entries, total, true));
+                    resolved.extent =
+                        Some(extent_of(adapter, saved_id, &saved.entries, total, true));
                 }
                 resolved.entries = saved.entries;
             }
@@ -263,7 +286,11 @@ impl Transcripts {
     }
 
     /// `archivedDisplayEntries(archived, agentSessionId)`: with the notice for what comes before, and long texts cut.
-    fn shown_archive(&self, archived: &Arc<ArchivedConversation>, agent_session_id: &str) -> Entries {
+    fn shown_archive(
+        &self,
+        archived: &Arc<ArchivedConversation>,
+        agent_session_id: &str,
+    ) -> Entries {
         let mut shown = lock(&self.shown_archives);
         shown.retain(|(read, _)| read.strong_count() > 0);
         if let Some((_, entries)) = shown
@@ -284,7 +311,12 @@ impl Transcripts {
             };
             let (starts_at, total) = (archived.starts_at, archived.total_bytes);
             let rest = Arc::unwrap_or_clone(entries);
-            entries = Arc::new(prepend_truncation_marker(rest, starts_at, total, Some(&history)));
+            entries = Arc::new(prepend_truncation_marker(
+                rest,
+                starts_at,
+                total,
+                Some(&history),
+            ));
         }
         shown.push((Arc::downgrade(archived), Arc::clone(&entries)));
         entries
@@ -296,10 +328,15 @@ pub(super) fn agent_name(adapter: Option<&dyn AgentAdapter>, session_type: &str)
     name.to_owned()
 }
 
-pub(super) fn title_of_task(database: &impl IndexDatabase, task_id: &str) -> Result<String, TranscriptError> {
+pub(super) fn title_of_task(
+    database: &impl IndexDatabase,
+    task_id: &str,
+) -> Result<String, TranscriptError> {
     let title = database.with(|connection| {
         let mut statement = connection.prepare_cached("SELECT title FROM tasks WHERE id = ?")?;
-        Ok(statement.query_row([task_id], |row| row.get(0)).optional()?)
+        Ok(statement
+            .query_row([task_id], |row| row.get(0))
+            .optional()?)
     })?;
     Ok(title.unwrap_or_else(|| UNKNOWN_TASK.to_owned()))
 }

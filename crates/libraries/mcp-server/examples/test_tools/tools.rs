@@ -1,7 +1,9 @@
 //! The tools `testServer` in `fixtures/record.ts` registers, one for one.
 
 use kangentic_mcp_server::schema::{ObjectSchema, SchemaExt, number, object, one_of, string};
-use kangentic_mcp_server::{Access, Content, Definition, ResourceLink, Tool, ToolFailure, ToolResult, Tools};
+use kangentic_mcp_server::{
+    Access, Content, Definition, ResourceLink, Tool, ToolFailure, ToolResult, Tools,
+};
 use serde_json::{Map, Value, json};
 
 fn input() -> ObjectSchema {
@@ -73,21 +75,24 @@ pub fn all() -> Tools {
         ("big", text("\u{e9}".repeat(2000))),
     ];
     let mut tools = Tools::new("Test tools.");
-    let others = [
-        Definition::new("throws")
-            .description("Throws.")
-            .arguments(object())
-            .access(Access::Mutating)
-            .run(|_| async { Err(ToolFailure::new("the tool broke")) }),
-        Definition::new("bare")
-            .title("Bare")
-            .always_loaded()
-            .run(|_| async { Ok(ToolResult::text("bare")) }),
-        Definition::new("echo")
-            .description("Echo.")
-            .arguments(input())
-            .run(|call| async move { Ok(ToolResult::text(Value::Object(call.arguments).to_string())) }),
-    ];
+    let others =
+        [
+            Definition::new("throws")
+                .description("Throws.")
+                .arguments(object())
+                .access(Access::Mutating)
+                .run(|_| async { Err(ToolFailure::new("the tool broke")) }),
+            Definition::new("bare")
+                .title("Bare")
+                .always_loaded()
+                .run(|_| async { Ok(ToolResult::text("bare")) }),
+            Definition::new("echo")
+                .description("Echo.")
+                .arguments(input())
+                .run(|call| async move {
+                    Ok(ToolResult::text(Value::Object(call.arguments).to_string()))
+                }),
+        ];
     for tool in results
         .into_iter()
         .map(|(name, result)| answering(name, result))

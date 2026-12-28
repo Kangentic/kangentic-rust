@@ -172,7 +172,9 @@ pub(crate) mod tests {
             Value::Array(items) => Loose::List(items.iter().map(loose).collect()),
             Value::Object(entries) => match entries.get("$js").and_then(Value::as_str) {
                 Some("undefined") => Loose::Missing,
-                Some("number") => Loose::Number(entries["value"].as_str().unwrap().parse().unwrap()),
+                Some("number") => {
+                    Loose::Number(entries["value"].as_str().unwrap().parse().unwrap())
+                }
                 Some(other) => panic!("no such value here: {other}"),
                 None => Loose::Record(
                     entries

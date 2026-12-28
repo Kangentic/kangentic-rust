@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use kangentic_config::databases::ConnectionClosed;
 use kangentic_config::outside::{Later, SyncWorkTimer};
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call};
+use kangentic_retrieval_index::calls::{
+    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
+};
 use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use kangentic_retrieval_index::store::{
     EmbeddingWrite, RetrievalStore, VEC_DIMENSIONS_KEY, VEC_MODEL_KEY, reset_vec,
@@ -48,7 +50,10 @@ impl RetrievalRequest for EmbedWrite {
 
 /// The two steps, wherever they run.
 pub trait EmbedStoreAccess: Send + Sync {
-    fn next_batch(&self, request: EmbedNextBatch) -> Later<Result<Option<Vec<StoredChunk>>, CallError>>;
+    fn next_batch(
+        &self,
+        request: EmbedNextBatch,
+    ) -> Later<Result<Option<Vec<StoredChunk>>, CallError>>;
     fn write(&self, request: EmbedWrite) -> Later<Result<(), CallError>>;
 }
 
@@ -57,7 +62,10 @@ pub struct WorkerEmbedStore(pub Arc<dyn RetrievalCalls>);
 
 impl EmbedStoreAccess for WorkerEmbedStore {
     /// It waits as long as it takes. The first batch of another model empties the tables of vectors.
-    fn next_batch(&self, request: EmbedNextBatch) -> Later<Result<Option<Vec<StoredChunk>>, CallError>> {
+    fn next_batch(
+        &self,
+        request: EmbedNextBatch,
+    ) -> Later<Result<Option<Vec<StoredChunk>>, CallError>> {
         Box::pin(call(&*self.0, &request, CallTimeout::Never))
     }
 
@@ -82,7 +90,10 @@ impl<Projects: ProjectDatabases> LocalEmbedStore<Projects> {
 
     /// # Errors
     /// When the database does not answer, or was closed meanwhile.
-    pub async fn next_batch(&self, request: &EmbedNextBatch) -> Result<Option<Vec<StoredChunk>>, IndexError> {
+    pub async fn next_batch(
+        &self,
+        request: &EmbedNextBatch,
+    ) -> Result<Option<Vec<StoredChunk>>, IndexError> {
         let database = self.open(&request.project_id)?;
         if !database.with(|connection| Ok(has_vec_support(connection)))? {
             return Ok(None);

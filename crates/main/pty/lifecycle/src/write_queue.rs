@@ -61,7 +61,11 @@ impl WriteQueue {
     ///
     /// # Errors
     /// When that write failed, which closes the queue.
-    pub fn enqueue(&mut self, data: &str, target: Option<&mut dyn PtyWriteTarget>) -> io::Result<()> {
+    pub fn enqueue(
+        &mut self,
+        data: &str,
+        target: Option<&mut dyn PtyWriteTarget>,
+    ) -> io::Result<()> {
         if self.closed || data.is_empty() {
             return Ok(());
         }

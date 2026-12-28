@@ -14,7 +14,9 @@ use indexmap::IndexMap;
 use kangentic_accounts::task_switch::TaskAccountSwitchResult;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_launch::issue_links::{IssueLinkHost, ready_issue_link_servers, resolve_issue_link};
+use kangentic_agent_launch::issue_links::{
+    IssueLinkHost, ready_issue_link_servers, resolve_issue_link,
+};
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_artifacts::artifacts::outside::Agents;
 use kangentic_artifacts::design_kit::is_ancestor_of_head;
@@ -23,8 +25,8 @@ use kangentic_config::config::{PriorityLevel, PrunedReferences};
 use kangentic_config::databases::LentGlobal;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
-    AttachmentFiles, DevPortListeners, DevPortRepository, FailureLog, RepositoryError, TaskRepository,
-    WorkflowHomeLinks,
+    AttachmentFiles, DevPortListeners, DevPortRepository, FailureLog, RepositoryError,
+    TaskRepository, WorkflowHomeLinks,
 };
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
@@ -40,8 +42,9 @@ use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
     AppConfigBacklogPriority, AutomationRunAgainResult, BoardPromptChange, BoardPromptChangeResult,
-    BoardPromptFiles, GitTaskChangesResult, PlanApproval, ResolveIssueLinkResult, Swimlane, SwimlaneRole,
-    Task, TaskMoveInput, TaskReport, UsageDashboardStats, UsageStatsScope, UsageTimePeriod, Workflow,
+    BoardPromptFiles, GitTaskChangesResult, PlanApproval, ResolveIssueLinkResult, Swimlane,
+    SwimlaneRole, Task, TaskMoveInput, TaskReport, UsageDashboardStats, UsageStatsScope,
+    UsageTimePeriod, Workflow,
 };
 use kangentic_usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
 use kangentic_workflows::app::Databases;
@@ -365,20 +368,27 @@ pub struct TaskRemoval {
 
 impl fmt::Debug for TaskRemoval {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TaskRemoval").finish_non_exhaustive()
+        formatter
+            .debug_struct("TaskRemoval")
+            .finish_non_exhaustive()
     }
 }
 
 impl App {
     /// `TaskRepository.delete`
-    pub(crate) fn delete_row(&self, tasks: &TaskRepository<'_>, id: &str) -> Result<(), RepositoryError> {
+    pub(crate) fn delete_row(
+        &self,
+        tasks: &TaskRepository<'_>,
+        id: &str,
+    ) -> Result<(), RepositoryError> {
         let TaskRemoval {
             global,
             dev_ports,
             home_links,
         } = &self.task_removal;
         global.lend(&mut |global| {
-            let ports = DevPortRepository::new(global, &*self.stamps, dev_ports, &*self.failure_log);
+            let ports =
+                DevPortRepository::new(global, &*self.stamps, dev_ports, &*self.failure_log);
             tasks.delete(id, ports, home_links)
         })
     }
@@ -636,7 +646,12 @@ pub trait SessionFiles {
     ///
     /// # Errors
     /// When it cannot be read.
-    fn read<'a>(&'a self, path: &'a str, start: u64, most: u64) -> LocalBoxFuture<'a, io::Result<Vec<u8>>>;
+    fn read<'a>(
+        &'a self,
+        path: &'a str,
+        start: u64,
+        most: u64,
+    ) -> LocalBoxFuture<'a, io::Result<Vec<u8>>>;
 }
 
 /// The disk itself.
@@ -652,7 +667,12 @@ impl SessionFiles for ThisDisk {
         Box::pin(async move { Ok(tokio::fs::metadata(path).await?.len()) })
     }
 
-    fn read<'a>(&'a self, path: &'a str, start: u64, most: u64) -> LocalBoxFuture<'a, io::Result<Vec<u8>>> {
+    fn read<'a>(
+        &'a self,
+        path: &'a str,
+        start: u64,
+        most: u64,
+    ) -> LocalBoxFuture<'a, io::Result<Vec<u8>>> {
         Box::pin(async move {
             let mut file = tokio::fs::File::open(path).await?;
             file.seek(io::SeekFrom::Start(start)).await?;

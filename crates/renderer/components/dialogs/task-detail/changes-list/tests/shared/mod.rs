@@ -12,7 +12,9 @@ use kangentic_shared_types::{
 use kangentic_ui_hooks::audio_capture::Microphone;
 use kangentic_ui_hooks::input::{Handler, InputKind, InputPage, InputTarget};
 use kangentic_ui_hooks::use_dictation::DictationPlace;
-use kangentic_ui_hooks::use_dictation::{DictationActions, DictationCore, DictationPage, HearsText};
+use kangentic_ui_hooks::use_dictation::{
+    DictationActions, DictationCore, DictationPage, HearsText,
+};
 use kangentic_ui_hooks::use_dictation_chip_position::ChipPositionPage;
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::window::Answer;
@@ -48,7 +50,12 @@ fn unheard() -> Subscription {
 
 impl DictationTerminal for Silence {
     fn live_write(&self, _: &str, _: &str) {}
-    fn submit(&self, _: &str, _: &str, _: usize) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+    fn submit(
+        &self,
+        _: &str,
+        _: &str,
+        _: usize,
+    ) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
         never()
     }
 }

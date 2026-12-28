@@ -11,7 +11,9 @@ use serde_json::{Value, json};
 
 use super::adapter::first_line_of;
 use super::parse_output::parse_script_output;
-use super::runner::{OUTPUT_TOO_LARGE, ScriptRun, TIME_LIMIT, run_local, run_on_host, stderr_tail_lines};
+use super::runner::{
+    OUTPUT_TOO_LARGE, ScriptRun, TIME_LIMIT, run_local, run_on_host, stderr_tail_lines,
+};
 use super::*;
 use crate::error::BoardError;
 use crate::fake_scripts::FakeScripts;
@@ -63,9 +65,9 @@ fn reads_output_as_the_original_does() {
 
 /// A recorded result as a run on this computer, or on a host for what only a host answers.
 fn play(scripts: &mut FakeScripts, results: &[Value]) {
-    scripts.is_remote = results
-        .iter()
-        .any(|result| result["code"].is_null() && result["timedOut"] == false || !result["error"].is_null());
+    scripts.is_remote = results.iter().any(|result| {
+        result["code"].is_null() && result["timedOut"] == false || !result["error"].is_null()
+    });
     for result in results {
         let text = |key: &str| result[key].as_str().map(str::to_owned);
         if result["startFailed"] == true {
@@ -100,7 +102,10 @@ fn play(scripts: &mut FakeScripts, results: &[Value]) {
 async fn runs_a_script_as_the_original_does() {
     for case in cases("script-runs") {
         let mut scripts = FakeScripts::default();
-        play(&mut scripts, case.raw_argument(1).unwrap().as_array().unwrap());
+        play(
+            &mut scripts,
+            case.raw_argument(1).unwrap().as_array().unwrap(),
+        );
         let scripts = Arc::new(scripts);
         let now = parse_date("2026-11-17T12:00:00.000Z", &TimeZone::UTC).unwrap();
         let clock = Arc::new(FixedClock(now));
@@ -116,11 +121,13 @@ async fn runs_a_script_as_the_original_does() {
                 ids.unwrap().await.map(to_json)
             } else {
                 let page = step[3].as_u64().unwrap_or(1);
-                let input =
-                    json!({ "source": "script", "repository": repository, "page": page, "perPage": 100 });
+                let input = json!({ "source": "script", "repository": repository, "page": page, "perPage": 100 });
                 let input: ImportFetchInput = serde_json::from_value(input).unwrap();
                 let find: FindImported = Arc::new(|_, _| Ok(HashSet::from(["b".to_owned()])));
-                adapter.fetch(&input, find, project.as_ref()).await.map(to_json)
+                adapter
+                    .fetch(&input, find, project.as_ref())
+                    .await
+                    .map(to_json)
             };
             outcomes.push(outcome(done));
         }
@@ -148,7 +155,10 @@ async fn collects_what_a_script_prints() {
     let started = scripts.started.lock().unwrap().remove(0);
     assert_eq!(
         started,
-        (scripts.invocation("/bin/zsh", "node list.js"), "/p".to_owned())
+        (
+            scripts.invocation("/bin/zsh", "node list.js"),
+            "/p".to_owned()
+        )
     );
     assert_eq!(*scripts.stopped.lock().unwrap(), 0);
 }
@@ -188,7 +198,10 @@ async fn stops_a_script_that_prints_too_much_or_takes_too_long() {
 
     let scripts = doing([printed("[")]);
     let begun = tokio::time::Instant::now();
-    assert_eq!(run_local(&scripts, "x", "/p").await, Ok(ScriptRun::TimedOut));
+    assert_eq!(
+        run_local(&scripts, "x", "/p").await,
+        Ok(ScriptRun::TimedOut)
+    );
     assert_eq!(
         (begun.elapsed().as_secs(), *scripts.stopped.lock().unwrap()),
         (15, 1)
@@ -252,7 +265,10 @@ async fn runs_a_script_of_a_remote_project_on_its_host() {
     };
     assert_eq!(run(Ok(printed_too_much)).await.0, too_large);
     let reply = "a 300000 byte JSON body is over the 262144 byte limit";
-    assert_eq!(run(Err(BoardError::Other(reply.to_owned()))).await.0, too_large);
+    assert_eq!(
+        run(Err(BoardError::Other(reply.to_owned()))).await.0,
+        too_large
+    );
     let lost = BoardError::Other("connection lost after 256 ms".to_owned());
     assert_eq!(run(Err(lost.clone())).await.0, Err(lost));
 

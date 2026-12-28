@@ -7,7 +7,9 @@ use std::time::Duration;
 use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_pty_sessions::events::ManagerEvent;
-use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, SafePointReader, quick_safe_point};
+use kangentic_pty_sessions::typing::safe_point::{
+    QuickSafePoint, SafePointReader, quick_safe_point,
+};
 use kangentic_shared_types::UpdatePhase;
 
 /// The sessions, for [`count_working_local_agents`].
@@ -18,7 +20,10 @@ pub trait WorkingAgentReader: SafePointReader {
 
 /// `countWorkingLocalAgents(reader, startsInFlight)`: the agents a restart would cut off, and those that start now. A
 /// session the activity engine never heard of does not count, or it would hold the restart for good.
-pub fn count_working_local_agents(reader: &dyn WorkingAgentReader, starts_in_flight: usize) -> usize {
+pub fn count_working_local_agents(
+    reader: &dyn WorkingAgentReader,
+    starts_in_flight: usize,
+) -> usize {
     let working = reader
         .local_running_session_ids()
         .into_iter()
@@ -279,7 +284,12 @@ mod tests {
             let timers = Rc::new(Timers::new(clock.clone()));
             let agents = Rc::new(Agents::default());
             let tasks = Rc::new(QueuedTasks::default());
-            let waiter = RestartWaiter::new(timers.clone(), tasks.clone(), agents.clone(), agents.clone());
+            let waiter = RestartWaiter::new(
+                timers.clone(),
+                tasks.clone(),
+                agents.clone(),
+                agents.clone(),
+            );
             let mut seen = Vec::new();
             for (action, value) in case.argument::<Vec<(String, u64)>>(0) {
                 match action.as_str() {

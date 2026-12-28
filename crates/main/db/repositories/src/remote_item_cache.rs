@@ -56,7 +56,8 @@ impl<'a> RemoteItemCacheRepository<'a> {
         repository: &str,
     ) -> Result<Vec<OrValue<ExternalIssue>>> {
         let sql = "SELECT payload FROM remote_item_cache WHERE external_source = ? AND repository = ? ORDER BY remote_updated_at DESC";
-        let payloads: Vec<String> = column_of_all(self.connection, sql, [source.as_str(), repository])?;
+        let payloads: Vec<String> =
+            column_of_all(self.connection, sql, [source.as_str(), repository])?;
         let mut issues = Vec::with_capacity(payloads.len());
         for payload in payloads {
             let Ok(issue) = parse_json::<Value>(&payload) else {
@@ -66,7 +67,9 @@ impl<'a> RemoteItemCacheRepository<'a> {
                 let read = serde_json::from_value(issue.clone());
                 issues.push(read.map_or(OrValue::Unknown(issue), OrValue::Read));
             } else {
-                tracing::warn!("[RemoteItemCacheRepository] skipping a cached row with an unusable shape");
+                tracing::warn!(
+                    "[RemoteItemCacheRepository] skipping a cached row with an unusable shape"
+                );
             }
         }
         Ok(issues)
@@ -76,9 +79,12 @@ impl<'a> RemoteItemCacheRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn get_oldest_fetched_at(&self, source: ExternalSource, repository: &str) -> Result<Option<String>> {
-        let sql =
-            "SELECT MIN(fetched_at) FROM remote_item_cache WHERE external_source = ? AND repository = ?";
+    pub fn get_oldest_fetched_at(
+        &self,
+        source: ExternalSource,
+        repository: &str,
+    ) -> Result<Option<String>> {
+        let sql = "SELECT MIN(fetched_at) FROM remote_item_cache WHERE external_source = ? AND repository = ?";
         self.one(sql, source, repository)
     }
 
@@ -86,7 +92,11 @@ impl<'a> RemoteItemCacheRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn get_watermark(&self, source: ExternalSource, repository: &str) -> Result<Option<String>> {
+    pub fn get_watermark(
+        &self,
+        source: ExternalSource,
+        repository: &str,
+    ) -> Result<Option<String>> {
         let sql = "SELECT MAX(remote_updated_at) FROM remote_item_cache WHERE external_source = ? AND repository = ?";
         self.one(sql, source, repository)
     }
@@ -94,7 +104,8 @@ impl<'a> RemoteItemCacheRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn count(&self, source: ExternalSource, repository: &str) -> Result<Number> {
-        let sql = "SELECT COUNT(*) FROM remote_item_cache WHERE external_source = ? AND repository = ?";
+        let sql =
+            "SELECT COUNT(*) FROM remote_item_cache WHERE external_source = ? AND repository = ?";
         let count = first(self.connection, sql, [source.as_str(), repository], |row| {
             at(row, 0)
         })?;
@@ -116,7 +127,8 @@ impl<'a> RemoteItemCacheRepository<'a> {
         if issues.is_empty() {
             return Ok(counts);
         }
-        let mut existing: HashSet<String> = self.cached_ids(source, repository)?.into_iter().collect();
+        let mut existing: HashSet<String> =
+            self.cached_ids(source, repository)?.into_iter().collect();
         write_transaction(self.connection, |connection| {
             for issue in issues {
                 if existing.insert(issue.external_id.clone()) {

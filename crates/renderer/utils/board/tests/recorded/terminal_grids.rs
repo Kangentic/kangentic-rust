@@ -10,7 +10,9 @@ use std::rc::Rc;
 use indexmap::IndexSet;
 use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_board::page::Element;
-use kangentic_ui_utils_board::terminal_capture_registry::{ReadableTerminal, TerminalBuffer, TerminalLine};
+use kangentic_ui_utils_board::terminal_capture_registry::{
+    ReadableTerminal, TerminalBuffer, TerminalLine,
+};
 use kangentic_ui_utils_board::terminal_grid_registry::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -99,12 +101,20 @@ fn reads_the_terminals() {
             let session_id = given.session_id.clone();
             grids.register(mounted(&page, given), session_id.as_deref())
         };
-        let _registrations: Vec<_> = case.argument::<Vec<Given>>(1).into_iter().map(register).collect();
+        let _registrations: Vec<_> = case
+            .argument::<Vec<Given>>(1)
+            .into_iter()
+            .map(register)
+            .collect();
         let sessions: Vec<String> = case.argument(2);
         let targets: Vec<Option<String>> = case.argument(3);
         let rows = sessions.iter().map(|id| grids.read_terminal_grid_rows(id));
-        let regions = sessions.iter().map(|id| grids.read_session_scroll_region(id));
-        let rects = sessions.iter().map(|id| grids.read_session_terminal_rect(id));
+        let regions = sessions
+            .iter()
+            .map(|id| grids.read_session_scroll_region(id));
+        let rects = sessions
+            .iter()
+            .map(|id| grids.read_session_terminal_rect(id));
         let holders = targets
             .iter()
             .map(|id| grids.session_id_of_terminal_target(page.find(id.as_deref()).as_ref()));
@@ -186,7 +196,13 @@ fn logs_a_terminal_that_comes_and_goes() {
 fn logs_which_terminals_leave_and_come_into_view() {
     let (trace, _) = trace(true);
     let terminals = FocusedTerminals::new(Rc::clone(&trace));
-    let sync = |ids: &[&str]| terminals.sync(&ids.iter().map(|id| (*id).to_owned()).collect::<IndexSet<_>>());
+    let sync = |ids: &[&str]| {
+        terminals.sync(
+            &ids.iter()
+                .map(|id| (*id).to_owned())
+                .collect::<IndexSet<_>>(),
+        )
+    };
     sync(&["a", "b"]);
     sync(&["c", "b"]);
     let events = trace.read();

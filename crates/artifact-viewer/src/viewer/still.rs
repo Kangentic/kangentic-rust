@@ -15,7 +15,9 @@ const STILL_HEIGHT_WAIT_MS: f64 = 700.0;
 
 impl<P: Page> Viewer<P> {
     pub(super) fn place_still(&self) {
-        let Some(entry) = self.mounted.first() else { return };
+        let Some(entry) = self.mounted.first() else {
+            return;
+        };
         let zoom = self.viewport().width / entry.page.width;
         let Origin { left, top } = entry.page_origin();
         self.page
@@ -24,7 +26,9 @@ impl<P: Page> Viewer<P> {
     }
 
     pub(super) fn report_still(&self, height_known: bool) {
-        let Some(entry) = self.mounted.first() else { return };
+        let Some(entry) = self.mounted.first() else {
+            return;
+        };
         let width = entry.page.width;
         let height = entry.page.sizing.get().height * self.viewport().width / width;
         self.page
@@ -49,7 +53,8 @@ impl<P: Page> Viewer<P> {
                 return;
             }
         };
-        self.page.set_attribute(&self.root, "data-still-reason", reason);
+        self.page
+            .set_attribute(&self.root, "data-still-reason", reason);
         self.page.set_attribute(&self.root, "data-still", "failed");
     }
 
@@ -61,6 +66,7 @@ impl<P: Page> Viewer<P> {
         let heard = board.page.heard.get();
         self.still.loaded = true;
         self.report_still(heard);
-        self.page.start_timer(Timer::StillHeight, STILL_HEIGHT_WAIT_MS);
+        self.page
+            .start_timer(Timer::StillHeight, STILL_HEIGHT_WAIT_MS);
     }
 }

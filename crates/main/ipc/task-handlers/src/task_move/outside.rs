@@ -53,10 +53,18 @@ pub trait MoveWorkflows: WorkflowHolds {
     ) -> bool;
 
     /// `pauseForReopen`, for one task.
-    fn pause_for_reopen<'a>(&'a self, project_id: &'a str, task: &'a Task) -> Work<'a, Vec<ReopenRecord>>;
+    fn pause_for_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        task: &'a Task,
+    ) -> Work<'a, Vec<ReopenRecord>>;
 
     /// `undoReopen`
-    fn undo_reopen<'a>(&'a self, project_id: &'a str, records: &'a [ReopenRecord]) -> LocalBoxFuture<'a, ()>;
+    fn undo_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        records: &'a [ReopenRecord],
+    ) -> LocalBoxFuture<'a, ()>;
 
     /// `taskWorkflowState`
     fn state_of(&self, task: &Task, project_id: &str) -> Option<OrUnknown<WorkflowState>>;
@@ -84,13 +92,21 @@ impl MoveWorkflows for Workflows {
         Self::is_reopen_move(self, project_id, task, to_swimlane_id, origin)
     }
 
-    fn pause_for_reopen<'a>(&'a self, project_id: &'a str, task: &'a Task) -> Work<'a, Vec<ReopenRecord>> {
-        Box::pin(
-            async move { Ok(Self::pause_for_reopen(self, project_id, std::slice::from_ref(task)).await?) },
-        )
+    fn pause_for_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        task: &'a Task,
+    ) -> Work<'a, Vec<ReopenRecord>> {
+        Box::pin(async move {
+            Ok(Self::pause_for_reopen(self, project_id, std::slice::from_ref(task)).await?)
+        })
     }
 
-    fn undo_reopen<'a>(&'a self, project_id: &'a str, records: &'a [ReopenRecord]) -> LocalBoxFuture<'a, ()> {
+    fn undo_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        records: &'a [ReopenRecord],
+    ) -> LocalBoxFuture<'a, ()> {
         Box::pin(Self::undo_reopen(self, project_id, records))
     }
 
@@ -127,7 +143,12 @@ pub trait SessionNumbers {
     ///
     /// # Errors
     /// When the board cannot be read or written.
-    fn capture(&self, project_id: &str, session_id: &str, record: &SessionRecord) -> Result<(), Failure>;
+    fn capture(
+        &self,
+        project_id: &str,
+        session_id: &str,
+        record: &SessionRecord,
+    ) -> Result<(), Failure>;
 
     /// `refineTranscriptTokens`
     fn refine_tokens(&self, project_id: &str, session_id: &str, record_id: &str);
@@ -174,7 +195,12 @@ impl Keystrokes for TerminalSubmitScheduler {
 pub trait CommandOutcomes {
     /// # Errors
     /// When the page is gone.
-    fn report(&self, project_id: &str, task: &Task, report: &InjectionReport) -> Result<(), Failure>;
+    fn report(
+        &self,
+        project_id: &str,
+        task: &Task,
+        report: &InjectionReport,
+    ) -> Result<(), Failure>;
 }
 
 /// The rows of a column that run as a task goes in or out.
@@ -317,7 +343,11 @@ pub trait StaleWorktrees {
     fn prune<'a>(&'a self, project_path: &'a str) -> Work<'a, ()>;
 
     /// `removeBranchIfNothingLost`
-    fn remove_branch_if_nothing_lost<'a>(&'a self, project_path: &'a str, branch: &'a str) -> Work<'a, bool>;
+    fn remove_branch_if_nothing_lost<'a>(
+        &'a self,
+        project_path: &'a str,
+        branch: &'a str,
+    ) -> Work<'a, bool>;
 
     /// `scheduleBackgroundPrune`
     fn schedule_prune(&self, project_path: &str);
@@ -385,7 +415,12 @@ pub trait MoveStarts {
     ) -> Option<String>;
 
     /// `ensureTaskBranchCheckout`
-    fn ensure_branch(&self, project: &TaskProject, task: &SharedTask, told: StartTold) -> Work<'static, ()>;
+    fn ensure_branch(
+        &self,
+        project: &TaskProject,
+        task: &SharedTask,
+        told: StartTold,
+    ) -> Work<'static, ()>;
 
     /// `spawnAgent`
     fn start(&self, start: MoveStart) -> Work<'static, ()>;

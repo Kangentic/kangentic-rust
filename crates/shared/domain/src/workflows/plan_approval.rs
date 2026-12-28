@@ -112,7 +112,9 @@ pub fn task_plan_approval_sentence(view: Option<&TaskPlanApproval>) -> String {
     let own_column = format!("its {column} column is {}", label(&view.column_value));
     let unable = named(view.agent_name.as_ref()).filter(|_| !view.can_approve);
     let mut sentence = if let Some(agent_name) = unable {
-        format!("Plan approval: Manual, because Kangentic can't approve {agent_name}'s plans ({own_column}).")
+        format!(
+            "Plan approval: Manual, because Kangentic can't approve {agent_name}'s plans ({own_column})."
+        )
     } else if view.set.is_some() {
         let still_waits = named(view.waiting_agent_name.as_ref())
             .filter(|_| view.value == PlanApproval::Automatic)
@@ -126,7 +128,9 @@ pub fn task_plan_approval_sentence(view: Option<&TaskPlanApproval>) -> String {
         )
     };
     if view.passed {
-        sentence.push_str(&format!(" It has passed {column}, so it can no longer change."));
+        sentence.push_str(&format!(
+            " It has passed {column}, so it can no longer change."
+        ));
     }
     sentence
 }

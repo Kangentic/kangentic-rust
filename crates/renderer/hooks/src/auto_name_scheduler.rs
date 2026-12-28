@@ -87,7 +87,11 @@ pub struct AutoNames(Rc<Inner>);
 /// Whether the agent for background jobs is chosen, installed and able to write a title.
 #[must_use]
 pub fn automation_agent_can_name(config: &ConfigState) -> bool {
-    naming_agent_ready(&config.agent_list, config.global_config.automation.as_ref(), true)
+    naming_agent_ready(
+        &config.agent_list,
+        config.global_config.automation.as_ref(),
+        true,
+    )
 }
 
 fn can_be_named(task: &Task) -> bool {
@@ -96,7 +100,11 @@ fn can_be_named(task: &Task) -> bool {
 
 impl AutoNames {
     #[must_use]
-    pub fn new(stores: AutoNameStores, window: Rc<dyn AutoNameWindow>, timers: Rc<dyn Timers>) -> Self {
+    pub fn new(
+        stores: AutoNameStores,
+        window: Rc<dyn AutoNameWindow>,
+        timers: Rc<dyn Timers>,
+    ) -> Self {
         Self(Rc::new(Inner {
             stores,
             window,
@@ -117,7 +125,11 @@ impl AutoNames {
     }
 
     /// The task as its own project has it.
-    async fn read_task(&self, project_id: &str, task_id: &str) -> Result<Option<Shared<Task>>, CaughtError> {
+    async fn read_task(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<Shared<Task>>, CaughtError> {
         if self.is_open_project(project_id) {
             return Ok(self.task_on_board(task_id));
         }
@@ -213,13 +225,18 @@ impl AutoNames {
         }
         let asked: Vec<&str> = asked.iter().map(String::as_str).chain([task_id]).collect();
         let mut patch = ConfigPatch::default();
-        patch.0.insert("autoNameAskedTaskIds".to_owned(), json!(asked));
+        patch
+            .0
+            .insert("autoNameAskedTaskIds".to_owned(), json!(asked));
         self.0.window.update_config(patch);
     }
 
     fn idle_edge(&self, session_id: &str) -> IdleEdge {
         let state = self.0.stores.sessions.get();
-        let session = state.sessions.iter().find(|session| session.id == session_id);
+        let session = state
+            .sessions
+            .iter()
+            .find(|session| session.id == session_id);
         if session.is_none_or(|session| session.status != SessionStatus::Running) {
             IdleEdge::Drop
         } else if requires_user_interaction(state.session_activity.get(session_id).copied()) {
@@ -280,7 +297,12 @@ impl AutoNames {
                 return;
             }
         }
-        let saved = match self.0.window.rename_task(&task_id, &title, &project_id).await {
+        let saved = match self
+            .0
+            .window
+            .rename_task(&task_id, &title, &project_id)
+            .await
+        {
             Ok(saved) => Shared::new(saved),
             Err(error) => {
                 self.tell_failure(&project_id, &error);
@@ -310,7 +332,9 @@ impl AutoNames {
             stay: ToastStay::Timed {
                 duration_ms: Some(Number::from(RENAMED_TOAST_MS)),
             },
-            on_open: Some(Callback::new(move || window.open_task(&project_id, &task_id))),
+            on_open: Some(Callback::new(move || {
+                window.open_task(&project_id, &task_id)
+            })),
             ..NewToast::timed(ToastVariant::Info, t!("Task renamed"), message)
         });
     }
@@ -328,7 +352,11 @@ impl AutoNames {
         let text = ipc_failure_toast_fields_or(error, Some(""), Some(&sentence));
         self.0.window.add_toast(NewToast {
             reported: text.reported,
-            ..NewToast::timed(ToastVariant::Error, t!("Couldn't rename task"), text.message)
+            ..NewToast::timed(
+                ToastVariant::Error,
+                t!("Couldn't rename task"),
+                text.message,
+            )
         });
     }
 }

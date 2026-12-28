@@ -167,7 +167,12 @@ impl RowWrites {
     }
 
     fn open_detail(&self, initial_edit: bool) {
-        request_monitor_detail(&self.page, &self.row.project_id, &self.row.task_id, initial_edit);
+        request_monitor_detail(
+            &self.page,
+            &self.row.project_id,
+            &self.row.task_id,
+            initial_edit,
+        );
     }
 
     fn skips_confirm(&self) -> bool {
@@ -331,13 +336,14 @@ pub fn MonitorRowContextMenu(
         .iter()
         .find(|lane| lane_role(lane) == Some(SwimlaneRole::Done))
         .map(|lane| lane.id.clone());
-    let session_toggle = session_toggle_row_for(&display_state, lane_role_now, &task).map(|toggle| {
-        let writes = writes.clone();
-        MenuSessionToggle {
-            row: toggle,
-            ontoggle: EventHandler::new(move |direction| writes.toggle_session(direction)),
-        }
-    });
+    let session_toggle =
+        session_toggle_row_for(&display_state, lane_role_now, &task).map(|toggle| {
+            let writes = writes.clone();
+            MenuSessionToggle {
+                row: toggle,
+                ontoggle: EventHandler::new(move |direction| writes.toggle_session(direction)),
+            }
+        });
     let ontoggleautomations = offers_automations_switch(&task, row.workflow.is_some()).then(|| {
         let (writes, task) = (writes.clone(), task.clone());
         EventHandler::new(move |()| writes.toggle_automations(&task))

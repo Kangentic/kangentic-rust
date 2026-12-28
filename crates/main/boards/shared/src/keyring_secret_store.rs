@@ -68,7 +68,14 @@ impl KeyringSecretStore {
     /// The store whose password is in this keyring.
     #[must_use]
     pub fn new(keyring: Arc<dyn Keyring>) -> Self {
-        Self::on(keyring, if cfg!(target_os = "macos") { MACOS } else { LINUX })
+        Self::on(
+            keyring,
+            if cfg!(target_os = "macos") {
+                MACOS
+            } else {
+                LINUX
+            },
+        )
     }
 
     fn on(keyring: Arc<dyn Keyring>, kind: Kind) -> Self {
@@ -181,7 +188,9 @@ mod on_linux {
         async fn password(&self) -> Result<String, BoardError> {
             // The error of the bus names no secret.
             let password = find_or_make(self.0).await;
-            password.map_err(|error| BoardError::Other(format!("the keyring gave no password: {error}")))?
+            password.map_err(|error| {
+                BoardError::Other(format!("the keyring gave no password: {error}"))
+            })?
         }
     }
 
@@ -197,9 +206,8 @@ mod on_linux {
             .await?;
         if let Some(item) = found.first() {
             let password = String::from_utf8(item.get_secret().await?);
-            return Ok(
-                password.map_err(|_| BoardError::Other("the keyring's password is no text".to_owned()))
-            );
+            return Ok(password
+                .map_err(|_| BoardError::Other("the keyring's password is no text".to_owned())));
         }
         let password = match new_password() {
             Ok(password) => password,
@@ -217,9 +225,15 @@ mod on_linux {
     }
 
     /// A person who never saved a password has none yet. The desktop asks them for the password of the new one.
-    async fn default_collection<'a>(service: &'a SecretService<'_>) -> Result<Collection<'a>, Error> {
+    async fn default_collection<'a>(
+        service: &'a SecretService<'_>,
+    ) -> Result<Collection<'a>, Error> {
         match service.get_default_collection().await {
-            Err(Error::NoResult) => service.create_collection("Default keyring", "default").await,
+            Err(Error::NoResult) => {
+                service
+                    .create_collection("Default keyring", "default")
+                    .await
+            }
             found => found,
         }
     }
@@ -304,7 +318,10 @@ mod tests {
                 assert_eq!(secret.is_empty(), text.is_empty());
                 assert!(text.is_empty() || secret.starts_with(tag.as_bytes()));
                 let opened = later.decrypt(&secret).await.unwrap();
-                assert_eq!((opened.text.as_str(), opened.should_re_encrypt), (text, false));
+                assert_eq!(
+                    (opened.text.as_str(), opened.should_re_encrypt),
+                    (text, false)
+                );
             }
             for broken in [&b"v11"[..], b"v10short", b"v12aaaaaaaaaaaaaaaa", b"x"] {
                 assert!(later.decrypt(broken).await.is_err());
@@ -335,7 +352,10 @@ mod tests {
 
         let with = store(Some("cGFzc3dvcmQ="), LINUX);
         let opened = with.decrypt(&secret).await.unwrap();
-        assert_eq!((opened.text.as_str(), opened.should_re_encrypt), ("token", true));
+        assert_eq!(
+            (opened.text.as_str(), opened.should_re_encrypt),
+            ("token", true)
+        );
         let better = with.encrypt("token").await.unwrap();
         assert!(without.decrypt(&better).await.is_err());
     }
@@ -357,6 +377,9 @@ mod tests {
         assert_eq!(vault.is_genuine_encryption_available().await, Ok(true));
         let secret = vault.encrypt("ghp_abc123").await.unwrap();
         assert!(secret.starts_with("edjEx"));
-        assert_eq!(vault.decrypt(&secret).await.unwrap().plaintext, "ghp_abc123");
+        assert_eq!(
+            vault.decrypt(&secret).await.unwrap().plaintext,
+            "ghp_abc123"
+        );
     }
 }

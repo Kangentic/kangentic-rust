@@ -204,7 +204,11 @@ impl Worktrees {
         Ok(full.filter(|full| is_sha_shaped(full)))
     }
 
-    async fn read_fork_target(&self, directory: &str, head: Option<&GitWorkPrHead>) -> Option<ForkTarget> {
+    async fn read_fork_target(
+        &self,
+        directory: &str,
+        head: Option<&GitWorkPrHead>,
+    ) -> Option<ForkTarget> {
         let head = head?;
         let repository = filled(head.repository.as_ref())?;
         let pull_requests = &self.parts().pull_requests;
@@ -231,15 +235,20 @@ impl Worktrees {
     ) -> Result<PushTarget, GitError> {
         let remote = primary_of(remotes);
         let (Some(primary), Some(own_name)) = (&remote, &status.branch) else {
-            return Ok(PushTarget { remote, branch: None });
+            return Ok(PushTarget {
+                remote,
+                branch: None,
+            });
         };
         let cut_from = input.cut_from_branch.as_ref().and_then(Option::as_deref);
         // Both, because a worktree still follows the branch it was cut from after its task got another base.
         let is_base = |remote: &str, branch: &str| {
-            names_branch(Some(&input.base_branch), remote, branch) || names_branch(cut_from, remote, branch)
+            names_branch(Some(&input.base_branch), remote, branch)
+                || names_branch(cut_from, remote, branch)
         };
         let upstream = status.upstream.as_deref();
-        if let Some((remote, branch)) = upstream.and_then(|upstream| split_upstream(upstream, remotes))
+        if let Some((remote, branch)) =
+            upstream.and_then(|upstream| split_upstream(upstream, remotes))
             && (on_base_branch || !is_base(&remote, &branch))
         {
             return Ok(PushTarget {
@@ -255,12 +264,18 @@ impl Worktrees {
             .filter(|name| on_base_branch || !is_base(primary, name))
             .collect();
         if names.is_empty() {
-            return Ok(PushTarget { remote, branch: None });
+            return Ok(PushTarget {
+                remote,
+                branch: None,
+            });
         }
         let reference_of = |name: &str| format!("refs/remotes/{primary}/{name}");
         let mut args = vec!["for-each-ref".to_owned(), "--format=%(refname)".to_owned()];
         args.extend(names.iter().map(|name| reference_of(name)));
-        let output = self.try_read_work(directory, &args).await?.unwrap_or_default();
+        let output = self
+            .try_read_work(directory, &args)
+            .await?
+            .unwrap_or_default();
         // Git also lists everything under a name.
         let published = names
             .iter()
@@ -269,7 +284,11 @@ impl Worktrees {
         Ok(PushTarget { remote, branch })
     }
 
-    async fn count_ahead_of_base(&self, directory: &str, base_branch: &str) -> Result<u32, GitError> {
+    async fn count_ahead_of_base(
+        &self,
+        directory: &str,
+        base_branch: &str,
+    ) -> Result<u32, GitError> {
         if is_option_shaped_ref(base_branch) {
             return Ok(0);
         }
@@ -287,8 +306,14 @@ impl Worktrees {
     ///
     /// # Errors
     /// When git cannot read the folder, or the project's computer did not answer.
-    pub async fn read_git_work_detail(&self, input: &GitWorkStateInput) -> Result<GitWorkDetail, GitError> {
-        let directory = input.worktree_path.as_deref().unwrap_or(&input.project_path);
+    pub async fn read_git_work_detail(
+        &self,
+        input: &GitWorkStateInput,
+    ) -> Result<GitWorkDetail, GitError> {
+        let directory = input
+            .worktree_path
+            .as_deref()
+            .unwrap_or(&input.project_path);
         let args = [
             "--no-optional-locks",
             "status",
@@ -409,7 +434,8 @@ impl Worktrees {
         let (worktrees, directory) = (self.clone(), directory.to_owned());
         let read_git: ReadGit = Arc::new(move |args: Vec<String>| {
             let (worktrees, directory) = (worktrees.clone(), directory.clone());
-            Box::pin(async move { worktrees.try_read_work(&directory, &args).await }) as BoxFuture<'static, _>
+            Box::pin(async move { worktrees.try_read_work(&directory, &args).await })
+                as BoxFuture<'static, _>
         });
         self.git()
             .branch_adds_nothing(read_git, base_branch, "HEAD")
@@ -447,8 +473,10 @@ fn aim_at_fork(detail: &mut GitWorkDetail, fork: ForkTarget, head: &GitWorkPrHea
     }
     detail.push_remote = fork.remote;
     detail.pull_request_head_sha = head.sha.clone().filter(|sha| is_sha_shaped(sha));
-    state.pull_request_ahead =
-        detail.pull_request_head_sha.is_some() && is_reachable && state.branch.is_some() && !has_head;
+    state.pull_request_ahead = detail.pull_request_head_sha.is_some()
+        && is_reachable
+        && state.branch.is_some()
+        && !has_head;
 }
 
 /// The cases of `tests/unit/git-work-state.test.ts` and `git-work-state-remotes.test.ts`.
@@ -456,7 +484,8 @@ fn aim_at_fork(detail: &mut GitWorkDetail, fork: ForkTarget, head: &GitWorkPrHea
 mod tests {
     use super::*;
     use crate::test_support::{
-        FakeWorktrees, FaultyDisk, Repository, Said, ScriptedRemote, fake_worktrees, fake_worktrees_at_host,
+        FakeWorktrees, FaultyDisk, Repository, Said, ScriptedRemote, fake_worktrees,
+        fake_worktrees_at_host,
     };
     use kangentic_shared_types::PRCreateBlockKind;
 
@@ -505,7 +534,11 @@ mod tests {
             change(&mut input);
             // The tests add remotes as they go.
             self.fake.worktrees.invalidate_remote_urls_cache(None);
-            self.fake.worktrees.read_git_work_detail(&input).await.unwrap()
+            self.fake
+                .worktrees
+                .read_git_work_detail(&input)
+                .await
+                .unwrap()
         }
 
         async fn read(&self) -> GitWorkDetail {
@@ -513,11 +546,13 @@ mod tests {
         }
 
         async fn read_on(&self, base: &str) -> GitWorkDetail {
-            self.read_with(|input| input.base_branch = base.to_owned()).await
+            self.read_with(|input| input.base_branch = base.to_owned())
+                .await
         }
 
         async fn read_pushed(&self, branch: &str) -> Option<String> {
-            let detail = self.read_with(|input| input.pushed_branch = Some(Some(branch.to_owned())));
+            let detail =
+                self.read_with(|input| input.pushed_branch = Some(Some(branch.to_owned())));
             detail.await.state.push_target
         }
 
@@ -537,7 +572,10 @@ mod tests {
     /// Unpushed, and ahead of the base.
     fn commits(detail: &GitWorkDetail) -> (f64, f64) {
         let state = &detail.state;
-        (state.unpushed_commit_count.get(), state.ahead_of_base_count.get())
+        (
+            state.unpushed_commit_count.get(),
+            state.ahead_of_base_count.get(),
+        )
     }
 
     /// Changed, staged, and with a conflict.
@@ -556,15 +594,24 @@ mod tests {
         let gone = "# branch.oid abc\0# branch.head topic\0# branch.upstream origin/topic\0\
                     2 R. N... 100644 100644 100644 a b R100 new.txt\0? not-a-file.txt\0";
         let status = parse_porcelain_status(gone);
-        assert_eq!((status.uncommitted_file_count, status.staged_file_count), (1, 1));
-        assert_eq!((status.upstream, status.branch.as_deref()), (None, Some("topic")));
+        assert_eq!(
+            (status.uncommitted_file_count, status.staged_file_count),
+            (1, 1)
+        );
+        assert_eq!(
+            (status.upstream, status.branch.as_deref()),
+            (None, Some("topic"))
+        );
     }
 
     #[tokio::test]
     async fn counts_the_changed_files() {
         let fixture = Checkout::new();
         let fresh = fixture.read().await;
-        assert_eq!((files(&fresh), commits(&fresh)), ((0.0, 0.0, 0.0), (0.0, 0.0)));
+        assert_eq!(
+            (files(&fresh), commits(&fresh)),
+            ((0.0, 0.0, 0.0), (0.0, 0.0))
+        );
         assert_eq!(fresh.state.branch.as_deref(), Some("task-branch"));
         assert!(!fresh.state.on_base_branch && fresh.state.has_remote);
         assert_eq!(
@@ -587,7 +634,9 @@ mod tests {
         let long_name = "n".repeat(110);
         fixture.checkout.make_folder("vendor");
         for number in 0..9_000 {
-            let path = fixture.checkout.at(&format!("vendor/{long_name}-{number:05}"));
+            let path = fixture
+                .checkout
+                .at(&format!("vendor/{long_name}-{number:05}"));
             std::fs::File::create(path).unwrap();
         }
         assert_eq!(files(&fixture.read().await).0, 9_000.0);
@@ -616,7 +665,10 @@ mod tests {
         fixture.checkout.commit_file("one");
         fixture.checkout.commit_file("two");
         let local = fixture.read().await;
-        assert_eq!((commits(&local), local.state.push_target), ((2.0, 2.0), None));
+        assert_eq!(
+            (commits(&local), local.state.push_target),
+            ((2.0, 2.0), None)
+        );
         fixture.git(&["push", "-q", "origin", "HEAD:feature/renamed"]);
         assert_eq!(commits(&fixture.read().await), (0.0, 2.0));
         assert_eq!(
@@ -626,7 +678,9 @@ mod tests {
         fixture.checkout.commit_file("three");
         assert_eq!(commits(&fixture.read().await), (1.0, 3.0));
         // No remote branch may have what a merged pull request had.
-        let merged = fixture.read_with(|input| input.pr_merged = Some(true)).await;
+        let merged = fixture
+            .read_with(|input| input.pr_merged = Some(true))
+            .await;
         assert_eq!(commits(&merged).0, 0.0);
     }
 
@@ -643,15 +697,22 @@ mod tests {
         fixture.git(&["push", "-q", "origin", "HEAD:task-branch"]);
         assert_eq!(target().await.as_deref(), Some("task-branch"));
         fixture.git(&["update-ref", "refs/remotes/origin/-evil", "HEAD"]);
-        assert_eq!(fixture.read_pushed("-evil").await.as_deref(), Some("task-branch"));
+        assert_eq!(
+            fixture.read_pushed("-evil").await.as_deref(),
+            Some("task-branch")
+        );
         fixture.git(&["push", "-q", "origin", "HEAD:renamed"]);
-        assert_eq!(fixture.read_pushed("renamed").await.as_deref(), Some("renamed"));
+        assert_eq!(
+            fixture.read_pushed("renamed").await.as_deref(),
+            Some("renamed")
+        );
         fixture.git(&["push", "-q", "-u", "origin", "HEAD:elsewhere"]);
         assert_eq!(target().await.as_deref(), Some("elsewhere"));
 
         fixture.git(&["push", "-q", "origin", "main:develop"]);
         fixture.git(&["checkout", "-q", "-b", "cut-from-develop", "origin/develop"]);
-        let cut = fixture.read_with(|input| input.cut_from_branch = Some(Some("develop".to_owned())));
+        let cut =
+            fixture.read_with(|input| input.cut_from_branch = Some(Some("develop".to_owned())));
         assert_eq!(cut.await.state.push_target, None);
     }
 
@@ -735,19 +796,28 @@ mod tests {
         fixture.checkout.commit_file("one");
         fixture.git(&["checkout", "-q", "--detach"]);
         let detached = fixture.read().await;
-        assert_eq!((detached.state.branch, detached.state.push_target), (None, None));
+        assert_eq!(
+            (detached.state.branch, detached.state.push_target),
+            (None, None)
+        );
         fixture.git(&["checkout", "-q", "task-branch"]);
         fixture.git(&["remote", "remove", "origin"]);
         let alone = fixture.read().await;
         assert!(!alone.state.has_remote);
         assert_eq!(
-            (commits(&alone).0, alone.push_remote, alone.state.push_target),
+            (
+                commits(&alone).0,
+                alone.push_remote,
+                alone.state.push_target
+            ),
             (0.0, None, None)
         );
 
         let empty = Repository::new();
         empty.write("file.txt", "a");
-        let unborn = fixture.read_with(|input| input.project_path = empty.path()).await;
+        let unborn = fixture
+            .read_with(|input| input.project_path = empty.path())
+            .await;
         assert_eq!(unborn.state.branch.as_deref(), Some("main"));
         assert_eq!((files(&unborn).0, commits(&unborn)), (1.0, (0.0, 0.0)));
 
@@ -757,7 +827,12 @@ mod tests {
             ..fixture.input()
         };
         assert_eq!(
-            fixture.fake.worktrees.read_git_work_state(&input).await.unwrap(),
+            fixture
+                .fake
+                .worktrees
+                .read_git_work_state(&input)
+                .await
+                .unwrap(),
             None
         );
     }
@@ -787,7 +862,10 @@ mod tests {
                 state.create_pull_request_blocked,
             )
         };
-        assert_eq!(offer().await, (Some("origin".to_owned()), true, Some(block)));
+        assert_eq!(
+            offer().await,
+            (Some("origin".to_owned()), true, Some(block))
+        );
         let fork = Repository::new_bare();
         fixture.git(&["remote", "add", "fork", &fork.path()]);
         fixture.git(&["push", "-q", "-u", "fork", "HEAD:topic"]);
@@ -807,7 +885,11 @@ mod tests {
             let fork = Repository::new_bare();
             let head = checkout.checkout.commit_file("one");
             checkout.git(&["push", "-q", &fork.path(), "HEAD:refs/heads/contrib"]);
-            let forked = Self { checkout, fork, head };
+            let forked = Self {
+                checkout,
+                fork,
+                head,
+            };
             forked.locate(Some(PullRequestHeadLocation::Url(forked.fork.path())));
             forked
         }
@@ -847,13 +929,23 @@ mod tests {
             can_create: true,
             blocked: None,
         };
-        forked.checkout.fake.pull_requests.set_availability(availability);
+        forked
+            .checkout
+            .fake
+            .pull_requests
+            .set_availability(availability);
         let detail = forked.read_with(|_| {}).await;
         assert_eq!(commits(&detail).0, 0.0);
         assert_eq!(detail.push_url, Some(forked.fork.path()));
-        assert_eq!((detail.push_remote, detail.state.push_blocked_by), (None, None));
+        assert_eq!(
+            (detail.push_remote, detail.state.push_blocked_by),
+            (None, None)
+        );
         assert_eq!(detail.state.push_target.as_deref(), Some("contrib"));
-        assert_eq!(detail.state.push_repository.as_deref(), Some("contributor/repo"));
+        assert_eq!(
+            detail.state.push_repository.as_deref(),
+            Some("contributor/repo")
+        );
         assert!(!detail.state.pull_request_ahead && !detail.state.can_create_pull_request);
         forked.checkout.checkout.commit_file("two");
         assert_eq!(commits(&forked.read_with(|_| {}).await).0, 1.0);
@@ -872,13 +964,19 @@ mod tests {
         forked
             .checkout
             .git(&["remote", "add", "contributor", &forked.fork.path()]);
-        forked.locate(Some(PullRequestHeadLocation::Remote("contributor".to_owned())));
+        forked.locate(Some(PullRequestHeadLocation::Remote(
+            "contributor".to_owned(),
+        )));
         let own = forked
             .read_with(|head| head.maintainer_can_push = Some(false))
             .await;
         assert_eq!(own.push_remote.as_deref(), Some("contributor"));
         assert_eq!(own.state.push_target.as_deref(), Some("contrib"));
-        let address = (own.push_url, own.state.push_repository, own.state.push_blocked_by);
+        let address = (
+            own.push_url,
+            own.state.push_repository,
+            own.state.push_blocked_by,
+        );
         assert_eq!(address, (None, None, None));
     }
 
@@ -902,7 +1000,10 @@ mod tests {
         let same_repository = read(None).await;
         assert!(!same_repository.state.pull_request_ahead);
         assert_eq!(
-            (same_repository.pull_request_head_sha, same_repository.push_url),
+            (
+                same_repository.pull_request_head_sha,
+                same_repository.push_url
+            ),
             (None, None)
         );
         forked.locate(None);
@@ -918,14 +1019,21 @@ mod tests {
         );
         forked.locate(Some(PullRequestHeadLocation::Url(forked.fork.path())));
         forked.checkout.git(&["checkout", "-q", "--detach"]);
-        assert!(!read(Some("contributor/repo")).await.state.pull_request_ahead);
+        assert!(
+            !read(Some("contributor/repo"))
+                .await
+                .state
+                .pull_request_ahead
+        );
     }
 
     #[tokio::test]
     async fn another_computer_that_does_not_answer_is_no_empty_checkout() {
         let is_down = |down: bool| {
             ScriptedRemote::playing(move |line| match line.split(' ').next() {
-                Some("--no-optional-locks") if !down => Said::Prints("# branch.head topic\0".to_owned()),
+                Some("--no-optional-locks") if !down => {
+                    Said::Prints("# branch.head topic\0".to_owned())
+                }
                 _ if down => Said::Down("host is down"),
                 _ => Said::Refuses,
             })
@@ -975,12 +1083,16 @@ mod tests {
     async fn the_head_of_a_fork_is_asked_for_only_by_a_whole_id() {
         let forked = Forked::new();
         for sha in ["--all", "HEAD"] {
-            let detail = forked.read_with(|head| head.sha = Some(sha.to_owned())).await;
+            let detail = forked
+                .read_with(|head| head.sha = Some(sha.to_owned()))
+                .await;
             // So the commit counts as one nobody has.
             assert_eq!(commits(&detail).0, 1.0, "{sha}");
         }
         // A checkout with no commit yet has no work on the pull request.
-        forked.checkout.git(&["checkout", "-q", "--orphan", "unborn"]);
+        forked
+            .checkout
+            .git(&["checkout", "-q", "--orphan", "unborn"]);
         let unborn = forked.read_with(|_| {}).await;
         assert_eq!(commits(&unborn), (0.0, 0.0));
         assert_eq!(unborn.state.push_target.as_deref(), Some("contrib"));

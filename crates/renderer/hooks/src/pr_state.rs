@@ -125,15 +125,18 @@ pub fn pr_card_presentation(
                     Some(CIRCLE_X),
                     msg!("Conflicts", context: "PR state on a board card"),
                 ),
-                Some(PRMergeReadiness::Blocked) => {
-                    (Some(BAN), msg!("Blocked", context: "PR state on a board card"))
-                }
-                Some(PRMergeReadiness::Queued) => {
-                    (Some(CLOCK), msg!("Queued", context: "PR state on a board card"))
-                }
-                Some(PRMergeReadiness::Running) => {
-                    (Some(CLOCK), msg!("Running", context: "PR state on a board card"))
-                }
+                Some(PRMergeReadiness::Blocked) => (
+                    Some(BAN),
+                    msg!("Blocked", context: "PR state on a board card"),
+                ),
+                Some(PRMergeReadiness::Queued) => (
+                    Some(CLOCK),
+                    msg!("Queued", context: "PR state on a board card"),
+                ),
+                Some(PRMergeReadiness::Running) => (
+                    Some(CLOCK),
+                    msg!("Running", context: "PR state on a board card"),
+                ),
                 Some(PRMergeReadiness::Unknown) | None => {
                     (None, msg!("Open", context: "PR state on a board card"))
                 }
@@ -143,7 +146,12 @@ pub fn pr_card_presentation(
         }
         Some(PRState::Draft) => {
             let word = msg!("Draft", context: "PR state on a board card");
-            (GIT_PULL_REQUEST_DRAFT, NEUTRAL_BADGE_CLASS, None, Some(word))
+            (
+                GIT_PULL_REQUEST_DRAFT,
+                NEUTRAL_BADGE_CLASS,
+                None,
+                Some(word),
+            )
         }
         Some(PRState::Merged) => {
             let word = msg!("Merged", context: "PR state on a board card");
@@ -151,7 +159,12 @@ pub fn pr_card_presentation(
         }
         Some(PRState::Closed) => {
             let word = msg!("Closed", context: "PR state on a board card");
-            (GIT_PULL_REQUEST_CLOSED, NEUTRAL_BADGE_CLASS, None, Some(word))
+            (
+                GIT_PULL_REQUEST_CLOSED,
+                NEUTRAL_BADGE_CLASS,
+                None,
+                Some(word),
+            )
         }
         None => (GIT_PULL_REQUEST, NEUTRAL_BADGE_CLASS, None, None),
     };

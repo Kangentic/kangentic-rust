@@ -51,7 +51,10 @@ pub trait PasteSessions: Send + Sync {
 
 /// What a paste asks the [`UploadStore`] for.
 pub trait PastedUploads: Sync {
-    fn agent_path_for(&self, upload: &StagedUpload) -> impl Future<Output = AgentPathOutcome> + Send;
+    fn agent_path_for(
+        &self,
+        upload: &StagedUpload,
+    ) -> impl Future<Output = AgentPathOutcome> + Send;
 
     fn mark_pasted(&self, upload: &StagedUpload) -> impl Future<Output = ()> + Send;
 }
@@ -123,7 +126,9 @@ pub async fn upload_packets_for_session(
     for upload in uploads {
         let agent_path = match store.agent_path_for(upload).await {
             AgentPathOutcome::Path(path) => path,
-            AgentPathOutcome::NotOnHost { reason } => return Err(PasteRefusal::NotOnHost { reason }),
+            AgentPathOutcome::NotOnHost { reason } => {
+                return Err(PasteRefusal::NotOnHost { reason });
+            }
         };
         let agent_path = match &place {
             Some((target, PastePlace::Wsl)) => {
@@ -156,7 +161,8 @@ pub async fn paste_uploads_into_session(
     paste_text: Option<Box<dyn FnOnce(Vec<String>) -> Pasting + Send>>,
 ) -> Result<(), PasteError> {
     let platform = Platform::current();
-    let packets = upload_packets_for_session(sessions, store, session_id, uploads, platform).await?;
+    let packets =
+        upload_packets_for_session(sessions, store, session_id, uploads, platform).await?;
     for upload in uploads {
         store.mark_pasted(upload).await;
     }

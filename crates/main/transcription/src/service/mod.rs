@@ -13,8 +13,8 @@ use std::time::Duration;
 use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
-    DictationConfig, DictationEngineTier, DictationHardwareProfile, DictationInfo, DictationModelProgress,
-    DictationStartOptions, DictationStartResult,
+    DictationConfig, DictationEngineTier, DictationHardwareProfile, DictationInfo,
+    DictationModelProgress, DictationStartOptions, DictationStartResult,
 };
 use tokio::runtime::Handle;
 use tokio::sync::watch;
@@ -169,7 +169,10 @@ impl TranscriptionService {
     }
 
     /// Starts a session. A warm engine makes it instant. It downloads a missing model first.
-    pub async fn start(&self, options: DictationStartOptions) -> Result<DictationStartResult, StartError> {
+    pub async fn start(
+        &self,
+        options: DictationStartOptions,
+    ) -> Result<DictationStartResult, StartError> {
         let config = config_of(options);
         let profile = self.0.hardware.detect().await;
         let selected = select_engine(&profile, &config);
@@ -221,7 +224,10 @@ impl TranscriptionService {
     /// Loads the live engine these settings name, for the next press. It never fails: a failed download
     /// shows on the bar, and anything else is logged. `None` means dictation was turned off, and ends
     /// the worker. What is asked for counts from the call on, and the rest happens as it is awaited.
-    pub fn prewarm(&self, config: Option<DictationConfig>) -> impl Future<Output = ()> + Send + use<> {
+    pub fn prewarm(
+        &self,
+        config: Option<DictationConfig>,
+    ) -> impl Future<Output = ()> + Send + use<> {
         let generation = self.0.lock().begin_warm(config.clone());
         if config.is_none() {
             self.cancel_all();
@@ -280,7 +286,9 @@ impl TranscriptionService {
                 self.show_download_failure(failure);
                 report::report_download(&*self.0.reports, failure);
             }
-            PrepareFailure::Engine(error) => report::report_engine(&*self.0.reports, error, is_remote),
+            PrepareFailure::Engine(error) => {
+                report::report_engine(&*self.0.reports, error, is_remote)
+            }
         }
         StartError(failure.to_string())
     }
@@ -329,7 +337,13 @@ impl TranscriptionService {
                 self.0.runtime.spawn(async move {
                     if let Some(late) = late.outcome().await {
                         let reports = &*service.0.reports;
-                        report::report_late_finalize(reports, late, facts, frame_count, has_partial);
+                        report::report_late_finalize(
+                            reports,
+                            late,
+                            facts,
+                            frame_count,
+                            has_partial,
+                        );
                     }
                 });
                 if has_partial {
@@ -367,7 +381,13 @@ impl TranscriptionService {
 
     /// Drops a session without a text.
     pub fn cancel(&self, dictation_session_id: &str) {
-        if self.0.lock().active.shift_remove(dictation_session_id).is_some() {
+        if self
+            .0
+            .lock()
+            .active
+            .shift_remove(dictation_session_id)
+            .is_some()
+        {
             self.0.client.cancel(dictation_session_id);
         }
     }
@@ -442,7 +462,9 @@ fn on_client_event(inner: &Weak<Inner>, event: ClientEvent) {
                     .spawn(async move { service.warm(config, generation, true).await });
             }
         }
-        ClientEvent::ModelLoadFailed { model_id } => TranscriptionService(inner).replace_model(&model_id),
+        ClientEvent::ModelLoadFailed { model_id } => {
+            TranscriptionService(inner).replace_model(&model_id)
+        }
     }
 }
 

@@ -148,7 +148,12 @@ impl ReaderError {
 pub trait ToolRunner {
     /// # Errors
     /// How the program failed. It has `timeout_ms` to finish.
-    fn run(&self, program: &str, arguments: &[&str], timeout_ms: u64) -> Result<String, ToolFailureCause>;
+    fn run(
+        &self,
+        program: &str,
+        arguments: &[&str],
+        timeout_ms: u64,
+    ) -> Result<String, ToolFailureCause>;
 }
 
 /// A client on this computer and the listener it is connected to.

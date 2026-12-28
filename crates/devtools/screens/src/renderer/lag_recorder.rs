@@ -251,7 +251,11 @@ impl Recorded {
     fn saw(&mut self, entries: Vec<LongAnimationFrameTiming>, time_origin: f64) {
         for entry in entries {
             let frame = to_long_frame(entry, time_origin);
-            keep(&mut self.recent_long_frames, frame.clone(), LONG_FRAME_RING_SIZE);
+            keep(
+                &mut self.recent_long_frames,
+                frame.clone(),
+                LONG_FRAME_RING_SIZE,
+            );
             keep(&mut self.uncollected_long_frames, frame, UNCOLLECTED_LIMIT);
         }
     }

@@ -14,7 +14,10 @@ fn reads_an_answer_while_it_is_written() {
             ANSWER_JSON_OUTPUT_BUDGET,
         ),
     );
-    assert_eq!(ANSWER_DEFAULTS.timeout.as_millis(), u128::from(ANSWER_TIMEOUT_MS));
+    assert_eq!(
+        ANSWER_DEFAULTS.timeout.as_millis(),
+        u128::from(ANSWER_TIMEOUT_MS)
+    );
     assert_eq!(ANSWER_DEFAULTS.output_budget * 2, ANSWER_JSON_OUTPUT_BUDGET);
     each_case("answer-stream", |case| {
         let mut reducer = AnswerStreamReducer::default();
@@ -44,7 +47,9 @@ fn outcome(answer: Result<String, AnswerFailed>, usage: &[AgentCallUsage]) -> Va
 #[test]
 fn takes_the_answer_out_of_the_output() {
     each_case("answer-usage", |case| {
-        case.assert_returns(&usage_from_result_record(&case.argument::<Map<String, Value>>(0)));
+        case.assert_returns(&usage_from_result_record(
+            &case.argument::<Map<String, Value>>(0),
+        ));
     });
     each_case("answer-json-result", |case| {
         let mut seen = Vec::new();

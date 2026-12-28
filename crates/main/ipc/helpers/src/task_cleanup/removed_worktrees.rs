@@ -27,8 +27,8 @@ fn project_path_of_worktree(platform: Platform, worktree_path: &str) -> Option<S
     let resolved = platform.resolve(&[worktree_path]);
     let worktrees = platform.dirname(&resolved);
     let kangentic = platform.dirname(&worktrees);
-    let is_worktree =
-        platform.basename(&worktrees) == "worktrees" && platform.basename(&kangentic) == ".kangentic";
+    let is_worktree = platform.basename(&worktrees) == "worktrees"
+        && platform.basename(&kangentic) == ".kangentic";
     is_worktree.then(|| platform.dirname(&kangentic))
 }
 
@@ -46,12 +46,18 @@ impl RemovedWorktrees {
                 tracing::warn!("[WORKTREE] {name} onWorktreeRemoved failed (non-fatal): {error}");
             }
             if let Err(error) = self.forget_in_wsl(&*agent, worktree_path).await {
-                tracing::warn!("[WORKTREE] {name} onWorktreeRemoved in WSL failed (non-fatal): {error}");
+                tracing::warn!(
+                    "[WORKTREE] {name} onWorktreeRemoved in WSL failed (non-fatal): {error}"
+                );
             }
         }
     }
 
-    async fn forget_in_wsl(&self, agent: &dyn ServiceAgent, worktree_path: &str) -> Result<(), Failure> {
+    async fn forget_in_wsl(
+        &self,
+        agent: &dyn ServiceAgent,
+        worktree_path: &str,
+    ) -> Result<(), Failure> {
         if let Some(place) = self.wsl_place(agent, worktree_path).await?
             && let Some(forgetting) = agent.on_worktree_removed(worktree_path, Some(&place))
         {
@@ -99,12 +105,16 @@ impl RemovedWorktrees {
             match sweeping.await {
                 Ok(count) => {
                     if count > 0 {
-                        tracing::info!("[WORKTREE] {name} dropped {count} entries for removed folders");
+                        tracing::info!(
+                            "[WORKTREE] {name} dropped {count} entries for removed folders"
+                        );
                     }
                     dropped += count;
                 }
                 Err(error) => {
-                    tracing::warn!("[WORKTREE] {name} removed-folder sweep failed (non-fatal): {error}");
+                    tracing::warn!(
+                        "[WORKTREE] {name} removed-folder sweep failed (non-fatal): {error}"
+                    );
                 }
             }
         }
@@ -114,6 +124,8 @@ impl RemovedWorktrees {
 
 impl fmt::Debug for RemovedWorktrees {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("RemovedWorktrees").finish_non_exhaustive()
+        formatter
+            .debug_struct("RemovedWorktrees")
+            .finish_non_exhaustive()
     }
 }

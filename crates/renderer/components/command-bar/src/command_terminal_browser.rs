@@ -7,12 +7,13 @@ use kangentic_artifact_viewer::bridge::messages::browser::{
     GetCommandTerminalState, OnPaneCloseRequest, OnPaneOpenRequest, SetCommandTerminalState,
 };
 use kangentic_shared_domain::browser::{
-    command_terminal_browser_owner, is_command_terminal_browser_owner, parse_command_terminal_browser_owner,
+    command_terminal_browser_owner, is_command_terminal_browser_owner,
+    parse_command_terminal_browser_owner,
 };
 use kangentic_shared_domain::sessions::find_live_command_terminal_session;
 use kangentic_shared_types::{
-    BrowserCrashKind, CommandTerminalBrowserState, PopOutDescriptor, PopOutProjectParams, PopOutTaskParams,
-    ShellPaneOwner,
+    BrowserCrashKind, CommandTerminalBrowserState, PopOutDescriptor, PopOutProjectParams,
+    PopOutTaskParams, ShellPaneOwner,
 };
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::reactive::use_store;
@@ -37,7 +38,10 @@ pub const COMMAND_TERMINAL_BROWSER_SLOT_ATTRIBUTE: &str = "data-command-terminal
 
 /// Has the panes look for their places again.
 pub fn announce_command_terminal_browser_slot() {
-    if let (Some(window), Ok(event)) = (page::window(), Event::new(COMMAND_TERMINAL_BROWSER_SLOT_EVENT)) {
+    if let (Some(window), Ok(event)) = (
+        page::window(),
+        Event::new(COMMAND_TERMINAL_BROWSER_SLOT_EVENT),
+    ) {
         // Fails only for an event that is on its way already.
         let _ = window.dispatch_event(&event);
     }
@@ -68,7 +72,12 @@ enum Side {
     Shell,
 }
 
-fn toggle_command_terminal_side(page: &CommandTerminalPage, project_id: &str, slot: &str, side: Side) {
+fn toggle_command_terminal_side(
+    page: &CommandTerminalPage,
+    project_id: &str,
+    slot: &str,
+    side: Side,
+) {
     let sessions = &page.sessions;
     let owner_key = command_terminal_browser_owner(project_id, slot);
     let changes_id = command_terminal_changes_entity_id(project_id, slot);
@@ -107,7 +116,8 @@ fn toggle_command_terminal_side(page: &CommandTerminalPage, project_id: &str, sl
 
 /// Closes the Browser pane of a terminal that did not start. One that runs in the slot keeps its own.
 pub fn drop_browser_of_failed_start(page: &CommandTerminalPage, project_id: &str, slot: &str) {
-    if find_live_command_terminal_session(&page.sessions.get().sessions, project_id, slot).is_some() {
+    if find_live_command_terminal_session(&page.sessions.get().sessions, project_id, slot).is_some()
+    {
         return;
     }
     let owner_key = command_terminal_browser_owner(project_id, slot);
@@ -135,7 +145,8 @@ pub fn show_command_terminal_browser(page: &CommandTerminalPage, project_id: &st
         page.sessions.toggle_changes_open(&changes_id);
     }
     let shell_id = shell_pane_entity_id(project_id, &shell_owner(slot));
-    page.sessions.set(|state| state.set_shell_open(&shell_id, false));
+    page.sessions
+        .set(|state| state.set_shell_open(&shell_id, false));
     set_browser_open(page, &owner_key, true);
 }
 
@@ -155,7 +166,11 @@ pub fn hydrate_command_terminal_browser(
     slot: &str,
 ) -> Running<()> {
     let owner_key = command_terminal_browser_owner(project_id, slot);
-    let is_first = page.memory.hydrated_owners.borrow_mut().insert(owner_key.clone());
+    let is_first = page
+        .memory
+        .hydrated_owners
+        .borrow_mut()
+        .insert(owner_key.clone());
     let saved = is_first.then(|| {
         page.ask(GetCommandTerminalState {
             project_id: project_id.to_owned(),
@@ -177,8 +192,8 @@ pub fn hydrate_command_terminal_browser(
             let ratio = clamp_split_ratio(ratio.get());
             page.sessions.set_divider_ratio(&owner_key, ratio.into());
         }
-        let is_known =
-            state.browser_open_tasks.contains(&owner_key) || state.browser_held_tasks.contains(&owner_key);
+        let is_known = state.browser_open_tasks.contains(&owner_key)
+            || state.browser_held_tasks.contains(&owner_key);
         if saved.open && !is_known {
             set_browser_open(&page, &owner_key, true);
         }
@@ -205,7 +220,10 @@ fn subscribe_command_terminal_browser_saves(page: &CommandTerminalPage) -> Subsc
     page.sessions.store().subscribe(move |state, changed| {
         let previous = previous.replace(saves.sessions.get());
         let is_about_panes = |field: &SessionField| {
-            matches!(field, SessionField::BrowserOpenTasks | SessionField::DividerRatio)
+            matches!(
+                field,
+                SessionField::BrowserOpenTasks | SessionField::DividerRatio
+            )
         };
         // A window that closes takes its panes along, and that is no choice of the person.
         if !changed.iter().any(is_about_panes) || saves.windows.closing.is_closing() {
@@ -215,7 +233,9 @@ fn subscribe_command_terminal_browser_saves(page: &CommandTerminalPage) -> Subsc
             let Some(owner) = parse_command_terminal_browser_owner(&owner_key) else {
                 continue;
             };
-            if find_live_command_terminal_session(&state.sessions, owner.project_id, owner.slot).is_none() {
+            if find_live_command_terminal_session(&state.sessions, owner.project_id, owner.slot)
+                .is_none()
+            {
                 continue;
             }
             let ratio = state.divider_ratio.get(&owner_key).copied();
@@ -236,12 +256,14 @@ fn subscribe_command_terminal_browser_saves(page: &CommandTerminalPage) -> Subsc
 pub fn use_command_terminal_browser_alive(project_id: Option<&str>, slot: &str) -> bool {
     let page = use_command_terminal_page();
     let owner_key = project_id.map(|project_id| command_terminal_browser_owner(project_id, slot));
-    let pop_out = project_id.zip(owner_key.clone()).map(|(project_id, task_id)| {
-        PopOutDescriptor::Browser(PopOutTaskParams {
-            task_id,
-            project_id: project_id.to_owned(),
-        })
-    });
+    let pop_out = project_id
+        .zip(owner_key.clone())
+        .map(|(project_id, task_id)| {
+            PopOutDescriptor::Browser(PopOutTaskParams {
+                task_id,
+                project_id: project_id.to_owned(),
+            })
+        });
     let in_store = use_store(page.sessions.store(), move |state| {
         owner_key.as_ref().is_some_and(|owner_key| {
             state.browser_guest_tasks.contains_key(owner_key)
@@ -256,7 +278,10 @@ pub fn use_command_terminal_browser_alive(project_id: Option<&str>, slot: &str) 
 
 /// How the page of the terminal's browser crashed, when it did.
 #[must_use]
-pub fn use_command_terminal_browser_crash(project_id: Option<&str>, slot: &str) -> Option<BrowserCrashKind> {
+pub fn use_command_terminal_browser_crash(
+    project_id: Option<&str>,
+    slot: &str,
+) -> Option<BrowserCrashKind> {
     let page = use_command_terminal_page();
     let owner_key = project_id.map(|project_id| command_terminal_browser_owner(project_id, slot));
     use_store(page.sessions.store(), move |state| {
@@ -290,7 +315,8 @@ pub fn start_command_terminal_browser_bridge(
     scope_project_id: Option<&str>,
 ) -> [Subscription; 3] {
     let scope = scope_project_id.map(str::to_owned);
-    let is_elsewhere = move |project_id: &str| scope.as_deref().is_some_and(|scope| scope != project_id);
+    let is_elsewhere =
+        move |project_id: &str| scope.as_deref().is_some_and(|scope| scope != project_id);
     let opens = page.hear({
         let (page, is_elsewhere) = (page.clone(), is_elsewhere.clone());
         let is_main_window = scope_project_id.is_none();
@@ -318,7 +344,11 @@ pub fn start_command_terminal_browser_bridge(
             }
         }
     });
-    [opens, closes, subscribe_command_terminal_browser_saves(page)]
+    [
+        opens,
+        closes,
+        subscribe_command_terminal_browser_saves(page),
+    ]
 }
 
 /// [`start_command_terminal_browser_bridge`] for as long as the component is there.

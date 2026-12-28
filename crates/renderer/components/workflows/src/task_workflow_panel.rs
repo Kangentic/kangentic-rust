@@ -33,7 +33,8 @@ fn open_linked(app: &WorkflowsApp, detail: Option<&WorkflowDetail>, own_key: &st
         return;
     }
     let linked = detail.and_then(|detail| find_task(detail, key));
-    let Some((linked, card)) = linked.and_then(|linked| Some((linked, linked.task.as_ref()?))) else {
+    let Some((linked, card)) = linked.and_then(|linked| Some((linked, linked.task.as_ref()?)))
+    else {
         return;
     };
     let board = &app.board;
@@ -42,7 +43,9 @@ fn open_linked(app: &WorkflowsApp, detail: Option<&WorkflowDetail>, own_key: &st
         return;
     }
     let pending = Some(card.id.clone());
-    board.sessions.set(|state| state.pending_open_task_id = pending);
+    board
+        .sessions
+        .set(|state| state.pending_open_task_id = pending);
     drop(board.projects.open_project(&linked.project_id));
 }
 
@@ -98,14 +101,24 @@ fn PanelInspector(
             let workflows = workflows.clone();
             use_callback(move |(key, columns): (String, Vec<String>)| {
                 let shown = shown_now.peek();
-                drop(workflows.set_route_in(&shown.home_project_id, &shown.workflow_id, &key, &columns));
+                drop(workflows.set_route_in(
+                    &shown.home_project_id,
+                    &shown.workflow_id,
+                    &key,
+                    &columns,
+                ));
             })
         },
         onsetwait: {
             let workflows = workflows.clone();
             use_callback(move |(key, columns): (String, Vec<String>)| {
                 let shown = shown_now.peek();
-                drop(workflows.set_wait_in(&shown.home_project_id, &shown.workflow_id, &key, &columns));
+                drop(workflows.set_wait_in(
+                    &shown.home_project_id,
+                    &shown.workflow_id,
+                    &key,
+                    &columns,
+                ));
             })
         },
         onsetlink: {
@@ -139,7 +152,12 @@ fn PanelInspector(
         onopenworkflow: {
             let open = use_callback(move |()| {
                 let shown = shown_now.peek();
-                open_workflow(&app, &shown.home_project_id, &shown.workflow_id, &shown.task.key);
+                open_workflow(
+                    &app,
+                    &shown.home_project_id,
+                    &shown.workflow_id,
+                    &shown.task.key,
+                );
             });
             (!in_pop_out).then_some(open)
         },
@@ -179,7 +197,10 @@ pub fn TaskWorkflowPanel(
         (detail, watched.and_then(|watched| watched.read_failure))
     });
     let board_project_id = use_store(app.board.projects.store(), |state| {
-        state.current_project.as_ref().map(|project| project.id.clone())
+        state
+            .current_project
+            .as_ref()
+            .map(|project| project.id.clone())
     });
     let is_open_board = home_project_id == board_project_id;
     let open_board_color = use_shown(&BOARD, is_open_board, |state, is_open_board| {
@@ -195,17 +216,21 @@ pub fn TaskWorkflowPanel(
         .unwrap_or_else(|| DONE_COLOR_FALLBACK.to_owned());
 
     let workflows = app.board.workflows.clone();
-    use_effect_on((workflow_id.clone(), home_project_id.clone(), in_pop_out), {
-        let workflows = workflows.clone();
-        move |(workflow_id, home_project_id, in_pop_out)| {
-            let watch = workflows.watch_detail(home_project_id.as_ref()?, workflow_id.as_ref()?);
-            if *in_pop_out {
-                // A detached window loads no projects, and the bar at the top takes its color from this list.
-                drop(workflows.load_all_workflows());
+    use_effect_on(
+        (workflow_id.clone(), home_project_id.clone(), in_pop_out),
+        {
+            let workflows = workflows.clone();
+            move |(workflow_id, home_project_id, in_pop_out)| {
+                let watch =
+                    workflows.watch_detail(home_project_id.as_ref()?, workflow_id.as_ref()?);
+                if *in_pop_out {
+                    // A detached window loads no projects, and the bar at the top takes its color from this list.
+                    drop(workflows.load_all_workflows());
+                }
+                Some(watch)
             }
-            Some(watch)
-        }
-    });
+        },
+    );
 
     let view_task = detail
         .as_ref()

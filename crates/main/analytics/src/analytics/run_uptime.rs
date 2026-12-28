@@ -177,7 +177,10 @@ impl RunUptime {
             return UmamiProps::new();
         };
         UmamiProps::from([
-            ("lastRunUptimeSeconds".to_owned(), previous.uptime_seconds.into()),
+            (
+                "lastRunUptimeSeconds".to_owned(),
+                previous.uptime_seconds.into(),
+            ),
             (
                 "lastRunUptime".to_owned(),
                 bucket_uptime_seconds(previous.uptime_seconds.get()).into(),
@@ -209,10 +212,16 @@ impl RunUptime {
     /// How long this run has lasted.
     #[must_use]
     pub fn current_bucket(&self, now: i64) -> &'static str {
-        #[expect(clippy::cast_precision_loss, reason = "a run lasts far under 2^53 seconds")]
-        self.state().run.as_ref().map_or("unknown", |(_, started_at)| {
-            bucket_uptime_seconds(elapsed_seconds(*started_at, now) as f64)
-        })
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a run lasts far under 2^53 seconds"
+        )]
+        self.state()
+            .run
+            .as_ref()
+            .map_or("unknown", |(_, started_at)| {
+                bucket_uptime_seconds(elapsed_seconds(*started_at, now) as f64)
+            })
     }
 }
 

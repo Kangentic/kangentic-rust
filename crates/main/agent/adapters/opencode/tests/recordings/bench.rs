@@ -6,21 +6,30 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_adapters_shared::opencode_goose::spawn::{AdapterServices, PluginFolders};
-use kangentic_agent_adapters_shared::opencode_goose::store::{AgentDatabases, StoreAccess, untimed};
+use kangentic_agent_adapters_shared::opencode_goose::store::{
+    AgentDatabases, StoreAccess, untimed,
+};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, CliTargets, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTarget, CliTargets, WslShellSpec, WslTags,
+};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
-use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts, WslDistros, WslExec};
+use kangentic_agent_common::agent::wsl_distro::{
+    NetworkingMode, WslDistroFacts, WslDistros, WslExec,
+};
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget,
+    SpawnOptions,
 };
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput, HostExecRequest};
+use kangentic_agent_common::utility_process::off_main_exec::{
+    ExecError, ExecOutput, HostExecRequest,
+};
 use rusqlite::Connection;
 
 use crate::fake_disk::FakeDisk;
@@ -234,7 +243,11 @@ impl Bench {
                 Arc::new(SystemClock),
                 platform,
                 None,
-                if platform.is_windows() { r"C:\Temp" } else { "/tmp" },
+                if platform.is_windows() {
+                    r"C:\Temp"
+                } else {
+                    "/tmp"
+                },
             )),
             http: server.clone(),
             hook: AgentHook::new(hook, platform),
@@ -268,7 +281,8 @@ impl Programs {
         let shell = format!(
             "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/usr/bin\n{variables}\n__KANGENTIC_ENV_END__\n"
         );
-        let paths = "\\\\wsl.localhost\\Ubuntu\\home\\dev\n\\\\wsl.localhost\\Ubuntu\\\nnat\n".to_owned();
+        let paths =
+            "\\\\wsl.localhost\\Ubuntu\\home\\dev\n\\\\wsl.localhost\\Ubuntu\\\nnat\n".to_owned();
         self.distro.lock().unwrap().extend([shell, paths]);
     }
 }

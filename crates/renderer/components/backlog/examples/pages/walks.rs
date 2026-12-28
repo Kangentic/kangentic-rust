@@ -24,7 +24,10 @@ fn offer(core: &HeldCore) {
             Err(error) => tracing::error!(%error, "a walk could not be read"),
         }
     };
-    offer("show", Closure::<dyn FnMut(String)>::new(show).into_js_value());
+    offer(
+        "show",
+        Closure::<dyn FnMut(String)>::new(show).into_js_value(),
+    );
     let answers = core.clone();
     let answer = move |channel: String, value: String| {
         let answer = serde_json::from_str(&value);

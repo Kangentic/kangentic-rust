@@ -55,7 +55,13 @@ impl Events {
 }
 
 impl ErrorReports for Events {
-    fn report(&self, source: &'static str, error: &CaughtError, tags: ReportTags, level: ReportLevel) {
+    fn report(
+        &self,
+        source: &'static str,
+        error: &CaughtError,
+        tags: ReportTags,
+        level: ReportLevel,
+    ) {
         assert!(["app_nap", "stay_awake"].contains(&source));
         assert_eq!(level, ReportLevel::Error);
         self.push(json!(["report", error.name, tags["stage"]]));
@@ -97,7 +103,8 @@ fn knows_the_states_of_another_process() {
 fn holds_one_activity_until_a_call_fails() {
     for case in load(CRATE, "app-nap-activity") {
         let events = Events::default();
-        let calls = (case.argument::<String>(0) == "darwin").then(|| Box::new(events.clone()) as Box<_>);
+        let calls =
+            (case.argument::<String>(0) == "darwin").then(|| Box::new(events.clone()) as Box<_>);
         let told = events.clone();
         let activity = AppNapActivity::new(
             calls,
@@ -172,7 +179,9 @@ struct Listening(Arc<Mutex<Vec<Listener>>>, Listener);
 
 impl Drop for Listening {
     fn drop(&mut self) {
-        self.0.lock().retain(|listener| !Arc::ptr_eq(listener, &self.1));
+        self.0
+            .lock()
+            .retain(|listener| !Arc::ptr_eq(listener, &self.1));
     }
 }
 
@@ -182,7 +191,10 @@ impl SessionEvents for Sessions {
         self.list.lock().clone()
     }
 
-    fn listen(&self, listener: Box<dyn Fn(SessionEvent<'_>) + Send + Sync>) -> Box<dyn Send + Sync> {
+    fn listen(
+        &self,
+        listener: Box<dyn Fn(SessionEvent<'_>) + Send + Sync>,
+    ) -> Box<dyn Send + Sync> {
         let listener: Listener = listener.into();
         self.listeners.lock().push(Arc::clone(&listener));
         Box::new(Listening(Arc::clone(&self.listeners), listener))
@@ -240,7 +252,11 @@ async fn holds_the_activity_while_a_session_works() {
             },
             reporter: app_nap_reporter(Arc::new(events.clone())),
         };
-        let holder = Arc::new(AppNapHolder::new(Box::new(mirrored), TAIL, Handle::current()));
+        let holder = Arc::new(AppNapHolder::new(
+            Box::new(mirrored),
+            TAIL,
+            Handle::current(),
+        ));
         let sessions = Sessions::default();
         let mut listening = Some(attach_app_nap(Arc::clone(&holder), &sessions));
         let mut steps = Vec::new();
@@ -281,7 +297,8 @@ fn requester(
     events: &Events,
     process: &'static str,
     answer: Value,
-) -> Option<impl Fn(Duration) -> Later<Result<Option<AppNapCheckResult>, CaughtError>> + Send + Sync> {
+) -> Option<impl Fn(Duration) -> Later<Result<Option<AppNapCheckResult>, CaughtError>> + Send + Sync>
+{
     let events = events.clone();
     if answer == "absent" {
         return None;
@@ -545,7 +562,9 @@ fn windows_shows_a_window_minimized_without_taking_the_focus() {
 fn other_systems_minimize_a_window() {
     for case in load(CRATE, "show-minimized-elsewhere") {
         let window = Arc::new(Window::default());
-        window.is_destroyed.store(case.argument(0), Ordering::Relaxed);
+        window
+            .is_destroyed
+            .store(case.argument(0), Ordering::Relaxed);
         show_through(&window, None);
         case.assert_returns(&window.restore());
     }

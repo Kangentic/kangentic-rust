@@ -32,6 +32,8 @@ pub fn has_auto_branch_shape(name: &str) -> bool {
         return false;
     };
     rest.ends_with(b"-")
-        && id.iter().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        && id
+            .iter()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
         && id.iter().any(u8::is_ascii_lowercase)
 }

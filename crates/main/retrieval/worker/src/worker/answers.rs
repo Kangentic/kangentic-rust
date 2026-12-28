@@ -15,13 +15,16 @@ use kangentic_retrieval_index::calls::RetrievalRequest;
 use kangentic_retrieval_index::connection::{IndexDatabase, ProjectDatabases};
 use kangentic_retrieval_index::query_vectors::{PrecomputedEmbedder, QueryVectors};
 use kangentic_retrieval_index::related_work::{
-    ProjectNodes, ProjectRelatedWork, RelatedQuestion, RelatedWorkNode, RelatedWorkTools, board_record_tasks,
-    read_board_task_facts, search_related_work, search_related_work_across, to_project_related_work,
+    ProjectNodes, ProjectRelatedWork, RelatedQuestion, RelatedWorkNode, RelatedWorkTools,
+    board_record_tasks, read_board_task_facts, search_related_work, search_related_work_across,
+    to_project_related_work,
 };
 use kangentic_retrieval_index::timed_slices::time_sync_work;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_retrieval_index::write_budget::WorkClock;
-use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphProjection};
+use kangentic_shared_types::{
+    KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphProjection,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::WorkerError;
@@ -130,7 +133,10 @@ impl<Databases: ProjectDatabases> AnswerTools<'_, Databases> {
         let mut parts = Vec::new();
         for project in &request.projects {
             let projection = read_projection(&project.id)?;
-            parts.push(Part { project, projection });
+            parts.push(Part {
+                project,
+                projection,
+            });
         }
         let nothing = |status, table| PreparedAnswer {
             status,
@@ -155,8 +161,11 @@ impl<Databases: ProjectDatabases> AnswerTools<'_, Databases> {
         if table.rows.is_empty() && !request.primed {
             return Ok(nothing(PreparedStatus::NoRows, table));
         }
-        let is_in_scope =
-            |node: &&KnowledgeGraphNode| scope.as_ref().is_none_or(|scope| scope.contains(&node.doc_key));
+        let is_in_scope = |node: &&KnowledgeGraphNode| {
+            scope
+                .as_ref()
+                .is_none_or(|scope| scope.contains(&node.doc_key))
+        };
         let projects: Vec<ProjectNodes> = parts
             .iter()
             .map(|part| ProjectNodes {
@@ -215,7 +224,13 @@ impl<Databases: ProjectDatabases> AnswerTools<'_, Databases> {
                     .map_or(&[][..], |projection| &projection.clusterings);
                 AnswerTablePart {
                     table: time_sync_work(self.timer, "answer:table", || {
-                        build_answer_task_table(part.nodes(), clusterings, request.granularity, scope, &board)
+                        build_answer_task_table(
+                            part.nodes(),
+                            clusterings,
+                            request.granularity,
+                            scope,
+                            &board,
+                        )
                     }),
                     project_id: part.project.id.clone(),
                     name: part.project.name.clone(),
@@ -230,7 +245,11 @@ impl<Databases: ProjectDatabases> AnswerTools<'_, Databases> {
         }
     }
 
-    async fn related(&self, request: &PrepareAnswer, projects: &[ProjectNodes]) -> ProjectRelatedWork {
+    async fn related(
+        &self,
+        request: &PrepareAnswer,
+        projects: &[ProjectNodes],
+    ) -> ProjectRelatedWork {
         let embedder = request.query_vectors.clone().map(PrecomputedEmbedder::from);
         let vectors: Vec<Vec<f32>> = request
             .query_vectors

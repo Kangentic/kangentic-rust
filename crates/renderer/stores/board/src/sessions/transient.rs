@@ -10,16 +10,16 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::activity_engine::{is_active, requires_user_interaction};
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{
-    ActivityState, Number, Session, SessionInjectSettingsInput, SessionInjectSettingsResult, SessionStatus,
-    SpawnTransientSessionInput, SpawnTransientSessionResult,
+    ActivityState, Number, Session, SessionInjectSettingsInput, SessionInjectSettingsResult,
+    SessionStatus, SpawnTransientSessionInput, SpawnTransientSessionResult,
 };
 use serde::Serialize;
 
 use super::Sessions;
 use super::session_index::remove_sessions;
 use super::state::{
-    CommandTerminalPromptLaunch, CommandTerminalResume, CommandTerminalReveal, CommandTerminalWindowAction,
-    RequestedWindowAction, SessionState, TransientSessionEntry,
+    CommandTerminalPromptLaunch, CommandTerminalResume, CommandTerminalReveal,
+    CommandTerminalWindowAction, RequestedWindowAction, SessionState, TransientSessionEntry,
 };
 use crate::flow::Running;
 use crate::window::{Toast, ToastVariant};
@@ -137,7 +137,11 @@ pub fn select_command_terminal_summary(
 }
 
 /// Forgets what waits for a slot of this project that has no window.
-fn drop_orphaned_slots<T: Clone>(pending: &mut ById<T>, project_id: &str, window_slots: &IndexSet<String>) {
+fn drop_orphaned_slots<T: Clone>(
+    pending: &mut ById<T>,
+    project_id: &str,
+    window_slots: &IndexSet<String>,
+) {
     let prefix = transient_key(project_id, "");
     let is_kept = |key: &str| {
         key.strip_prefix(&prefix)
@@ -154,7 +158,12 @@ impl SessionState {
     }
 
     /// Asks the window of a slot to take up an ended conversation.
-    pub fn request_command_terminal_resume(&mut self, project_id: &str, slot: &str, agent_session_id: &str) {
+    pub fn request_command_terminal_resume(
+        &mut self,
+        project_id: &str,
+        slot: &str,
+        agent_session_id: &str,
+    ) {
         let key = transient_key(project_id, slot);
         let nonce = self
             .pending_command_terminal_resumes
@@ -193,7 +202,12 @@ impl SessionState {
         });
     }
 
-    pub fn request_command_terminal_prompt(&mut self, project_id: &str, slot: &str, prompt_id: &str) {
+    pub fn request_command_terminal_prompt(
+        &mut self,
+        project_id: &str,
+        slot: &str,
+        prompt_id: &str,
+    ) {
         self.pending_command_terminal_prompts.change(|pending| {
             pending.insert(transient_key(project_id, slot), prompt_id.to_owned());
         });
@@ -222,9 +236,10 @@ impl SessionState {
             .pending_command_terminal_window_actions
             .get(&key)
             .map_or(1, |pending| pending.nonce + 1);
-        self.pending_command_terminal_window_actions.change(|pending| {
-            pending.insert(key, Shared::new(RequestedWindowAction { action, nonce }));
-        });
+        self.pending_command_terminal_window_actions
+            .change(|pending| {
+                pending.insert(key, Shared::new(RequestedWindowAction { action, nonce }));
+            });
     }
 
     /// Puts a session that runs already in a slot.
@@ -251,7 +266,10 @@ impl SessionState {
     pub fn clear_transient_session_by_id(&mut self, session_id: &str) {
         remove_sessions(self, &[session_id.to_owned()]);
         self.transient_sessions.change(|entries| {
-            if let Some(index) = entries.values().position(|entry| entry.session_id == session_id) {
+            if let Some(index) = entries
+                .values()
+                .position(|entry| entry.session_id == session_id)
+            {
                 entries.shift_remove_index(index);
             }
         });
@@ -301,17 +319,22 @@ impl Sessions {
                 return Err(RefusalError::new(t!("No project is currently open")).into());
             };
             let has_text = |text: &String| !text.is_empty();
-            let answer = sessions.window().spawn_transient(SpawnTransientSessionInput {
-                project_id: project_id.clone(),
-                slot: Some(slot.clone()),
-                branch: options.branch,
-                cols: options.grid.map(|(columns, _)| columns),
-                rows: options.grid.map(|(_, rows)| rows),
-                resume_agent_session_id: options.resume_agent_session_id.filter(has_text),
-                board_prompt_id: options.board_prompt_id.filter(has_text),
-            });
+            let answer = sessions
+                .window()
+                .spawn_transient(SpawnTransientSessionInput {
+                    project_id: project_id.clone(),
+                    slot: Some(slot.clone()),
+                    branch: options.branch,
+                    cols: options.grid.map(|(columns, _)| columns),
+                    rows: options.grid.map(|(_, rows)| rows),
+                    resume_agent_session_id: options.resume_agent_session_id.filter(has_text),
+                    board_prompt_id: options.board_prompt_id.filter(has_text),
+                });
             let result = answer.await.map_err(TransientSpawnError::Failed)?;
-            if options.has_moved_on.is_some_and(|has_moved_on| has_moved_on()) {
+            if options
+                .has_moved_on
+                .is_some_and(|has_moved_on| has_moved_on())
+            {
                 return Ok(result);
             }
             sessions
@@ -338,7 +361,11 @@ impl Sessions {
     #[must_use]
     pub fn take_command_terminal_resume(&self, project_id: &str, slot: &str) -> Option<String> {
         let key = transient_key(project_id, slot);
-        let pending = self.get().pending_command_terminal_resumes.get(&key).cloned()?;
+        let pending = self
+            .get()
+            .pending_command_terminal_resumes
+            .get(&key)
+            .cloned()?;
         self.set(|state| {
             state.pending_command_terminal_resumes.change(|pending| {
                 pending.shift_remove(&key);
@@ -401,9 +428,11 @@ impl Sessions {
             .get(&key)
             .map(|pending| pending.action)?;
         self.set(|state| {
-            state.pending_command_terminal_window_actions.change(|pending| {
-                pending.shift_remove(&key);
-            });
+            state
+                .pending_command_terminal_window_actions
+                .change(|pending| {
+                    pending.shift_remove(&key);
+                });
         });
         Some(action)
     }
@@ -441,7 +470,11 @@ impl Sessions {
                 return TransientKillOutcome::NoSession;
             };
             sessions.set(|state| state.clear_transient_session_by_id(&entry.session_id));
-            match sessions.window().kill_transient(&entry.session_id, respawn).await {
+            match sessions
+                .window()
+                .kill_transient(&entry.session_id, respawn)
+                .await
+            {
                 Ok(()) => TransientKillOutcome::Killed,
                 Err(_) => TransientKillOutcome::Failed,
             }
@@ -475,7 +508,11 @@ impl Sessions {
     /// Reads which branch the project's folder is on, for the title of its terminals.
     ///
     /// A call while one is under way makes that one read again, because the branch may have changed since.
-    pub fn refresh_transient_branches_from_head(&self, project_id: &str, project_path: &str) -> Running<()> {
+    pub fn refresh_transient_branches_from_head(
+        &self,
+        project_id: &str,
+        project_path: &str,
+    ) -> Running<()> {
         let (sessions, project_id, project_path) =
             (self.clone(), project_id.to_owned(), project_path.to_owned());
         self.start(async move {
@@ -515,7 +552,9 @@ impl Sessions {
             .get()
             .transient_sessions
             .iter()
-            .filter(|(_, entry)| entry.project_id == project_id && entry.branch.as_deref() != Some(branch))
+            .filter(|(_, entry)| {
+                entry.project_id == project_id && entry.branch.as_deref() != Some(branch)
+            })
             .map(|(key, entry)| (key.clone(), entry.clone()))
             .collect();
         if stale.is_empty() {
@@ -533,7 +572,10 @@ impl Sessions {
         });
         for (_, entry) in stale {
             // Nobody waits for it: the main process only keeps a copy.
-            drop(self.window().set_transient_branch(&entry.session_id, branch));
+            drop(
+                self.window()
+                    .set_transient_branch(&entry.session_id, branch),
+            );
         }
     }
 
@@ -544,12 +586,16 @@ impl Sessions {
             let window = sessions.window();
             match window.inject_settings(input).await {
                 Ok(SessionInjectSettingsResult::Ok { .. }) => {}
-                Ok(SessionInjectSettingsResult::Failed { reason, .. }) => window.add_toast(Toast::new(
-                    ToastVariant::Error,
-                    t!("Couldn't apply model or effort"),
-                    window.as_sentence(&reason),
-                )),
-                Err(error) => window.toast_failure(t!("Couldn't apply model or effort"), &error, Some("")),
+                Ok(SessionInjectSettingsResult::Failed { reason, .. }) => {
+                    window.add_toast(Toast::new(
+                        ToastVariant::Error,
+                        t!("Couldn't apply model or effort"),
+                        window.as_sentence(&reason),
+                    ))
+                }
+                Err(error) => {
+                    window.toast_failure(t!("Couldn't apply model or effort"), &error, Some(""))
+                }
             }
         })
     }

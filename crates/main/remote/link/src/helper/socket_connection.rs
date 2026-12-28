@@ -27,9 +27,19 @@ pub fn connection_over(socket: impl AsyncRead + AsyncWrite + Send + 'static) -> 
     let (writer, writes) = ProgramWriter::new();
     let cut = Arc::new(Notify::new());
     let runtime = Handle::current();
-    runtime.spawn(carry(socket, events, writer.clone(), writes, Arc::clone(&cut)));
+    runtime.spawn(carry(
+        socket,
+        events,
+        writer.clone(),
+        writes,
+        Arc::clone(&cut),
+    ));
     Connection {
-        output: Box::new(SocketOutput { writer, cut, runtime }),
+        output: Box::new(SocketOutput {
+            writer,
+            cut,
+            runtime,
+        }),
         input,
     }
 }
@@ -73,7 +83,8 @@ async fn carry(
 ) {
     let (from_peer, to_peer) = tokio::io::split(socket);
     let failure = {
-        let both = async { tokio::try_join!(read(from_peer, &events, &writer), write(to_peer, writes)) };
+        let both =
+            async { tokio::try_join!(read(from_peer, &events, &writer), write(to_peer, writes)) };
         tokio::select! {
             biased;
             () = cut.notified() => None,
@@ -108,7 +119,10 @@ async fn read(
     }
 }
 
-async fn write(mut to_peer: impl AsyncWrite + Unpin, mut writes: ProgramWrites) -> Result<(), RemoteError> {
+async fn write(
+    mut to_peer: impl AsyncWrite + Unpin,
+    mut writes: ProgramWrites,
+) -> Result<(), RemoteError> {
     let failed = |error| stream_error(&error, "write");
     while let Some(ProgramWrite::Bytes(bytes)) = writes.next().await {
         to_peer.write_all(&bytes).await.map_err(failed)?;
@@ -178,7 +192,9 @@ mod tests {
 
         let (near, far) = duplex(8);
         let mut connection = connection_over(near);
-        connection.output.write(Bytes::from_static(b"nobody reads this"));
+        connection
+            .output
+            .write(Bytes::from_static(b"nobody reads this"));
         drop(far);
         let mut told = Vec::new();
         while let Some(event) = connection.input.recv().await {

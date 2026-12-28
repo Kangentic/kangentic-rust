@@ -15,10 +15,11 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{
-    Number, PlanApproval, Workflow, WorkflowAgentFailure, WorkflowAgentStatus, WorkflowCanvasPosition,
-    WorkflowChangedEvent, WorkflowDeleteFailure, WorkflowDeleteOptions, WorkflowDeleteReport, WorkflowDetail,
-    WorkflowFinishedTakeIn, WorkflowJoinCandidate, WorkflowListEntry, WorkflowPauseReport,
-    WorkflowResumeReport, WorkflowStartReport, WorkflowSummary, WorkflowSupersession, WorkflowTaskInput,
+    Number, PlanApproval, Workflow, WorkflowAgentFailure, WorkflowAgentStatus,
+    WorkflowCanvasPosition, WorkflowChangedEvent, WorkflowDeleteFailure, WorkflowDeleteOptions,
+    WorkflowDeleteReport, WorkflowDetail, WorkflowFinishedTakeIn, WorkflowJoinCandidate,
+    WorkflowListEntry, WorkflowPauseReport, WorkflowResumeReport, WorkflowStartReport,
+    WorkflowSummary, WorkflowSupersession, WorkflowTaskInput,
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -45,7 +46,8 @@ pub trait WorkflowWindow: Window {
     /// `create`
     fn create_workflow(&self, project_id: &str, source_task_id: Option<&str>) -> Answer<Workflow>;
     /// `rename`
-    fn rename_workflow(&self, project_id: &str, workflow_id: &str, title: &str) -> Answer<Workflow>;
+    fn rename_workflow(&self, project_id: &str, workflow_id: &str, title: &str)
+    -> Answer<Workflow>;
     /// `delete`
     fn delete_workflow(
         &self,
@@ -270,7 +272,10 @@ impl WorkflowsState {
                 }
             });
         }
-        let reason = status.unavailable.clone().filter(|reason| !reason.is_empty());
+        let reason = status
+            .unavailable
+            .clone()
+            .filter(|reason| !reason.is_empty());
         put(&mut self.agent_unavailable, workflow_id, reason);
         put(
             &mut self.agent_setup_needed,
@@ -286,7 +291,9 @@ impl WorkflowsState {
 
     /// Puts cards where hands dropped them, before the main process has saved it. `None` clears every place.
     fn place_cards(&mut self, positions: Option<&[WorkflowCanvasPosition]>) {
-        let Some(detail) = &mut self.detail else { return };
+        let Some(detail) = &mut self.detail else {
+            return;
+        };
         detail.change(|detail| {
             for task in &mut detail.tasks {
                 let place = match positions {
@@ -332,10 +339,12 @@ pub fn share_entries(
         .collect();
     let shared: Vec<_> = next
         .into_iter()
-        .map(|entry| match before.get(entry.summary.workflow.id.as_str()) {
-            Some(old) if ***old == entry => (*old).clone(),
-            _ => Shared::new(entry),
-        })
+        .map(
+            |entry| match before.get(entry.summary.workflow.id.as_str()) {
+                Some(old) if ***old == entry => (*old).clone(),
+                _ => Shared::new(entry),
+            },
+        )
         .collect();
     if !previous.is_empty() && shared == **previous {
         previous.clone()
@@ -474,7 +483,10 @@ impl Workflows {
     }
 
     /// The same change, of the workflow that is open.
-    fn in_selected(&self, change: impl FnOnce(&Self, &str, &str) -> Running<bool>) -> Running<bool> {
+    fn in_selected(
+        &self,
+        change: impl FnOnce(&Self, &str, &str) -> Running<bool>,
+    ) -> Running<bool> {
         match self.selected() {
             Some(open) => change(self, &open.project_id, &open.workflow_id),
             None => self.start(future::ready(false)),
@@ -641,7 +653,8 @@ impl Workflows {
                 .filter(|id| !id.is_empty() && Some(id) != own.as_ref())
                 .collect();
             let call = this.memory().home.next();
-            let loaded: RefCell<IndexMap<String, Shared<Vec<WorkflowSummary>>>> = RefCell::default();
+            let loaded: RefCell<IndexMap<String, Shared<Vec<WorkflowSummary>>>> =
+                RefCell::default();
             join_all(wanted.into_iter().map(|project_id| {
                 let (this, loaded) = (&this, &loaded);
                 async move {
@@ -670,7 +683,9 @@ impl Workflows {
             let open = this.selected();
             let call = this.memory().detail.next();
             let Some(open) = open else { return };
-            let asked = this.window().workflow_detail(&open.project_id, &open.workflow_id);
+            let asked = this
+                .window()
+                .workflow_detail(&open.project_id, &open.workflow_id);
             let Ok(detail) = asked.await else { return };
             let still_open = this.get().selected_workflow_id.as_ref() == Some(&open.workflow_id);
             if !this.memory().detail.is(call) || !still_open {
@@ -737,7 +752,12 @@ impl Workflows {
             // A read of another card's links is not to be replaced by this one.
             if pending.is_none_or(|(same_card, _)| same_card) {
                 let kept = pending.map_or(focus.kept, |(_, kept)| kept);
-                drop(self.load_links(&focus.task_id, &focus.home_project_id, &event.workflow_id, kept));
+                drop(self.load_links(
+                    &focus.task_id,
+                    &focus.home_project_id,
+                    &event.workflow_id,
+                    kept,
+                ));
             }
         }
         drop(self.refresh_watched(&event.workflow_id));
@@ -745,7 +765,13 @@ impl Workflows {
 
     // The links of a card on the board.
 
-    fn load_links(&self, task_id: &str, home_project_id: &str, workflow_id: &str, kept: bool) -> Running<()> {
+    fn load_links(
+        &self,
+        task_id: &str,
+        home_project_id: &str,
+        workflow_id: &str,
+        kept: bool,
+    ) -> Running<()> {
         let call = self.memory().links.next();
         self.memory().pending_links.replace(Some(PendingLinks {
             task_id: task_id.to_owned(),
@@ -753,7 +779,8 @@ impl Workflows {
         }));
         self.set(|state| state.link_focus_loading = true);
         let asked = self.window().workflow_detail(home_project_id, workflow_id);
-        let (this, task_id, home_project_id) = (self.clone(), task_id.to_owned(), home_project_id.to_owned());
+        let (this, task_id, home_project_id) =
+            (self.clone(), task_id.to_owned(), home_project_id.to_owned());
         self.start(async move {
             let detail = asked.await;
             if !this.memory().links.is(call) {
@@ -775,12 +802,22 @@ impl Workflows {
     }
 
     /// Shows a card's links until they are closed.
-    pub fn show_links(&self, task_id: &str, home_project_id: &str, workflow_id: &str) -> Running<()> {
+    pub fn show_links(
+        &self,
+        task_id: &str,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Running<()> {
         self.load_links(task_id, home_project_id, workflow_id, true)
     }
 
     /// Shows a card's links while the pointer is on them. It changes nothing while links are kept.
-    pub fn preview_links(&self, task_id: &str, home_project_id: &str, workflow_id: &str) -> Running<()> {
+    pub fn preview_links(
+        &self,
+        task_id: &str,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Running<()> {
         let state = self.get();
         let shown = state
             .link_focus
@@ -967,12 +1004,15 @@ impl Workflows {
 
     pub fn delete_workflow(&self, options: Option<&WorkflowDeleteOptions>) -> Running<bool> {
         let open = self.get().selected_workflow_id.clone();
-        let deleted = self.on_selected(t!("Couldn't delete the workflow"), |window, project, id| {
-            window.delete_workflow(project, id, options)
-        });
+        let deleted = self
+            .on_selected(t!("Couldn't delete the workflow"), |window, project, id| {
+                window.delete_workflow(project, id, options)
+            });
         let this = self.clone();
         self.start(async move {
-            let Some(report) = deleted.await else { return false };
+            let Some(report) = deleted.await else {
+                return false;
+            };
             this.tell_not_deleted(&report.failed);
             this.set(|state| {
                 if state.selected_workflow_id == open {
@@ -1009,7 +1049,9 @@ impl Workflows {
         });
         let this = self.clone();
         self.start(async move {
-            let Some(report) = paused.await else { return false };
+            let Some(report) = paused.await else {
+                return false;
+            };
             this.tell_still_running(&report.failed);
             true
         })
@@ -1055,7 +1097,9 @@ impl Workflows {
     }
 
     pub fn set_link(&self, blocker_key: &str, blocked_key: &str, linked: bool) -> Running<bool> {
-        self.in_selected(|this, project, id| this.set_link_in(project, id, blocker_key, blocked_key, linked))
+        self.in_selected(|this, project, id| {
+            this.set_link_in(project, id, blocker_key, blocked_key, linked)
+        })
     }
 
     pub fn set_route(&self, key: &str, swimlane_ids: &[String]) -> Running<bool> {
@@ -1066,8 +1110,14 @@ impl Workflows {
         self.in_selected(|this, project, id| this.set_wait_in(project, id, key, swimlane_ids))
     }
 
-    pub fn set_task_plan_approval(&self, key: &str, plan_approval: Option<PlanApproval>) -> Running<bool> {
-        self.in_selected(|this, project, id| this.set_task_plan_approval_in(project, id, key, plan_approval))
+    pub fn set_task_plan_approval(
+        &self,
+        key: &str,
+        plan_approval: Option<PlanApproval>,
+    ) -> Running<bool> {
+        self.in_selected(|this, project, id| {
+            this.set_task_plan_approval_in(project, id, key, plan_approval)
+        })
     }
 
     /// Puts cards where hands dropped them, at once. `None` goes back to the automatic layout.
@@ -1102,7 +1152,12 @@ impl Workflows {
         )
     }
 
-    pub fn remove_task_in(&self, home_project_id: &str, workflow_id: &str, key: &str) -> Running<bool> {
+    pub fn remove_task_in(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+        key: &str,
+    ) -> Running<bool> {
         self.on_workflow(
             t!("Couldn't remove the task"),
             self.window()
@@ -1125,8 +1180,13 @@ impl Workflows {
         };
         self.on_workflow(
             failure,
-            self.window()
-                .set_workflow_link(home_project_id, workflow_id, blocker_key, blocked_key, linked),
+            self.window().set_workflow_link(
+                home_project_id,
+                workflow_id,
+                blocker_key,
+                blocked_key,
+                linked,
+            ),
         )
     }
 
@@ -1137,9 +1197,9 @@ impl Workflows {
         workflow_id: &str,
         board_project_id: &str,
     ) -> Running<Vec<WorkflowJoinCandidate>> {
-        let found = self
-            .window()
-            .list_join_candidates(home_project_id, workflow_id, board_project_id);
+        let found =
+            self.window()
+                .list_join_candidates(home_project_id, workflow_id, board_project_id);
         let this = self.clone();
         self.start(async move {
             found.await.unwrap_or_else(|error| {

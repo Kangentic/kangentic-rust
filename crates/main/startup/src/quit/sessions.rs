@@ -41,7 +41,8 @@ fn write_exit_steps(timers: &Rc<Timers>, pty: &Rc<dyn PtyHandle>, steps: &[ExitS
         };
         let rest = steps.as_slice().to_vec();
         if !rest.is_empty() {
-            let delay = Duration::try_from_secs_f64(pause.delay_ms.get() / 1000.0).unwrap_or_default();
+            let delay =
+                Duration::try_from_secs_f64(pause.delay_ms.get() / 1000.0).unwrap_or_default();
             let (pty, later) = (pty.clone(), timers.clone());
             timers.after(delay, move || write_exit_steps(&later, &pty, &rest));
         }

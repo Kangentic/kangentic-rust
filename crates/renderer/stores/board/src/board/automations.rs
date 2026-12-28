@@ -1,7 +1,9 @@
 //! The automations of the board's columns.
 
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{AutomationRunAgainResult, AutomationWriteInput, ColumnAutomation, Swimlane};
+use kangentic_shared_types::{
+    AutomationRunAgainResult, AutomationWriteInput, ColumnAutomation, Swimlane,
+};
 use serde::{Deserialize, Serialize};
 
 use super::Board;
@@ -43,7 +45,8 @@ impl Board {
         self.start(async move {
             let project_id = board.window().current_project_id();
             // When it fails, the last list stays.
-            let Ok(automations) = board.window().list_automations(project_id.as_deref()).await else {
+            let Ok(automations) = board.window().list_automations(project_id.as_deref()).await
+            else {
                 return;
             };
             if board.is_open(project_id.as_deref()) {

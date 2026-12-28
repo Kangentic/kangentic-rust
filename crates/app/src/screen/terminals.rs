@@ -10,23 +10,32 @@ use dioxus::prelude::*;
 use kangentic_shared_types::{AgentDetectionInfo, MonitorRowTrack, Number, PastedImageCapability};
 use kangentic_ui_app::hooks::use_terminal::{self as app_terminal, ReloadOptions, use_terminal};
 use kangentic_ui_app::hooks::use_terminal_file_drop::{DropTarget, use_terminal_file_drop};
-use kangentic_ui_app::hooks::use_terminal_refit::{RefitOptions, RefitTerminal, use_terminal_refit};
+use kangentic_ui_app::hooks::use_terminal_refit::{
+    RefitOptions, RefitTerminal, use_terminal_refit,
+};
 use kangentic_ui_app::hooks::use_value_pulse::{PulseLook, ValuePulse};
 use kangentic_ui_app::use_frame;
 use kangentic_ui_command_bar::elsewhere as command;
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
+use kangentic_ui_hooks::use_deferred_terminal_init::{
+    TerminalInitCallbacks, use_deferred_terminal_init,
+};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
 use kangentic_ui_terminal::open::{
-    FileDrop, TerminalControl, TerminalHandle, TerminalOptions, TerminalRefit, TerminalsOthers, UsedTerminal,
+    FileDrop, TerminalControl, TerminalHandle, TerminalOptions, TerminalRefit, TerminalsOthers,
+    UsedTerminal,
 };
 use kangentic_ui_terminal::terminal_find_bar::TerminalFindBar;
-use kangentic_ui_terminal::terminal_look::{use_may_focus_on_arrival, use_pane_element, use_terminal_look};
+use kangentic_ui_terminal::terminal_look::{
+    use_may_focus_on_arrival, use_pane_element, use_terminal_look,
+};
 use kangentic_ui_terminal::terminals_page::use_terminals_page;
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_text::terminal_find::TerminalFind;
-use kangentic_ui_workflows::workflow_strip::{ProjectStripLabel, WorkflowStepTrack, WorkflowStripLabel};
+use kangentic_ui_workflows::workflow_strip::{
+    ProjectStripLabel, WorkflowStepTrack, WorkflowStripLabel,
+};
 use web_sys::HtmlElement;
 
 use super::app::Links;
@@ -260,7 +269,12 @@ pub fn use_pulse<T: Clone + PartialEq + 'static>(value: T, reset_key: String) ->
         let (element, pulse) = (element.clone(), Rc::clone(&pulse));
         move |(value, reset_key)| {
             pulse.set_element(element.get());
-            pulse.show(&frame, value.clone(), reset_key.clone(), PulseLook::default());
+            pulse.show(
+                &frame,
+                value.clone(),
+                reset_key.clone(),
+                PulseLook::default(),
+            );
         }
     });
     use_drop(move || pulse.end());
@@ -439,7 +453,10 @@ pub fn DrawerTerminal(
     let shell_name = (!shell.is_empty()).then_some(shell);
     let may_focus = use_may_focus_on_arrival(&session_id);
     let pane = use_pane_element();
-    let UsedTerminal { terminal, made_with } = others.use_terminal(TerminalOptions {
+    let UsedTerminal {
+        terminal,
+        made_with,
+    } = others.use_terminal(TerminalOptions {
         session_id: session_id.clone(),
         font_family: look.font_family,
         font_size: look.font_size,
@@ -453,7 +470,8 @@ pub fn DrawerTerminal(
         may_take_arrival_focus: Rc::clone(&may_focus),
         link_browser: None,
     });
-    let drop = others.use_terminal_file_drop(&session_id, &terminal, shell_name, paste_image_capability);
+    let drop =
+        others.use_terminal_file_drop(&session_id, &terminal, shell_name, paste_image_capability);
     let is_initialized = use_deferred_terminal_init(
         pane.shown(),
         made_with,

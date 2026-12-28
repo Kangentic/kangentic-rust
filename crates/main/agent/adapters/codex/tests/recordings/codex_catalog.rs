@@ -52,7 +52,10 @@ fn runs_on(
 /// What one read gives, and the app-server it asked.
 async fn read_from(
     reply: impl Fn(&str, &Value) -> Vec<Value> + Send + Sync + 'static,
-) -> (Result<Option<CodexModelCatalog>, AppServerError>, AppServers) {
+) -> (
+    Result<Option<CodexModelCatalog>, AppServerError>,
+    AppServers,
+) {
     let computer = Computer::with(FakeDisk::default(), Platform::Linux);
     let (runs, servers) = runs_on(&computer, reply);
     let catalog = read_codex_model_catalog(&runs, &computer.machine, CODEX, None).await;
@@ -76,7 +79,10 @@ async fn follows_the_pages_of_the_list_and_stops_the_server() {
         (CODEX, &["app-server".to_owned()][..])
     );
     assert_eq!(server.options.cwd.as_deref(), Some("/tmp"));
-    assert!(server.options.env.is_empty(), "the list is the account's own");
+    assert!(
+        server.options.env.is_empty(),
+        "the list is the account's own"
+    );
     let client = json!({ "name": "kangentic", "title": "Kangentic", "version": "0" });
     let sent = [
         json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "clientInfo": client } }),
@@ -107,7 +113,13 @@ async fn asks_for_five_pages_at_most() {
     let (catalog, servers) = read_from(listing(more)).await;
     assert_eq!(catalog.unwrap().unwrap().models, ["same"]);
     let methods = servers.started()[0].methods();
-    assert_eq!(methods.iter().filter(|method| *method == "model/list").count(), 5);
+    assert_eq!(
+        methods
+            .iter()
+            .filter(|method| *method == "model/list")
+            .count(),
+        5
+    );
 }
 
 #[tokio::test]

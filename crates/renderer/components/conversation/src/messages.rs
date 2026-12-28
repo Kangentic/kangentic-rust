@@ -3,8 +3,8 @@
 use kangentic_core_link::Request;
 use kangentic_shared_types::{
     TaskReportRouteColumn, TranscriptGetRequest, TranscriptLocateRequest, TranscriptLocateResponse,
-    TranscriptPageRequest, TranscriptPageResponse, TranscriptTimelineRequest, TranscriptTimelineResponse,
-    TranscriptsGetResult, ipc,
+    TranscriptPageRequest, TranscriptPageResponse, TranscriptTimelineRequest,
+    TranscriptTimelineResponse, TranscriptsGetResult, ipc,
 };
 use serde::{Deserialize, Serialize};
 

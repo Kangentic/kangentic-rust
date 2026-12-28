@@ -22,7 +22,8 @@ pub fn PopOutShellRoot(params: PopOutTaskParams) -> Element {
     let mut load_state = use_signal(|| LoadState::Loading);
     let session_id = use_shown(&SESSIONS, params, |state, params| {
         let owner = shell_pane_owner_from_pop_out_params(params);
-        let session = select_shell_pane_session(&state.sessions, Some(&params.project_id), Some(&owner))?;
+        let session =
+            select_shell_pane_session(&state.sessions, Some(&params.project_id), Some(&owner))?;
         Some(session.id.clone())
     });
     use_effect_on((), {
@@ -33,7 +34,8 @@ pub fn PopOutShellRoot(params: PopOutTaskParams) -> Element {
             drop(app.start(async move {
                 let load = async {
                     let stores = &window.stores;
-                    let ((), synced) = try_join(stores.load_config(), stores.sync_sessions()).await?;
+                    let ((), synced) =
+                        try_join(stores.load_config(), stores.sync_sessions()).await?;
                     Ok(synced || stores.sync_sessions().await?)
                 };
                 let loaded = load.await.unwrap_or_else(|error| {
@@ -57,7 +59,9 @@ pub fn PopOutShellRoot(params: PopOutTaskParams) -> Element {
         move |session_id| publish_focused_terminals(&app, session_id.iter().cloned().collect())
     });
     match (load_state(), session_id) {
-        (LoadState::Loading, _) => app.screens.centered_spinner(None, Some("popout-shell-loading")),
+        (LoadState::Loading, _) => app
+            .screens
+            .centered_spinner(None, Some("popout-shell-loading")),
         (LoadState::Ready, Some(session_id)) => app.screens.shell_pane(session_id),
         (state, _) => rsx! {
             div {

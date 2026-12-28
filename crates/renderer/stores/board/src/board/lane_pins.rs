@@ -28,11 +28,14 @@ pub fn reconcile_lane_pins(
     if pins.is_empty() {
         return pins.clone();
     }
-    let by_id: HashMap<&str, &Shared<Task>> = payload.iter().map(|task| (task.id.as_str(), task)).collect();
+    let by_id: HashMap<&str, &Shared<Task>> = payload
+        .iter()
+        .map(|task| (task.id.as_str(), task))
+        .collect();
     let still_before_the_move = |task_id: &String, pin: &LanePin| {
-        by_id
-            .get(task_id.as_str())
-            .is_some_and(|row| row.swimlane_id == pin.from_lane_id && row.updated_at == pin.from_updated_at)
+        by_id.get(task_id.as_str()).is_some_and(|row| {
+            row.swimlane_id == pin.from_lane_id && row.updated_at == pin.from_updated_at
+        })
     };
     if pins
         .iter()

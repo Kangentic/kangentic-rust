@@ -31,7 +31,8 @@ pub trait TranscriptStore {
     /// Gets the project's store ready. False when it has none, and then the text is dropped.
     fn open(&mut self, project_id: &str) -> Result<bool, Self::Error>;
 
-    fn append(&mut self, project_id: &str, session_id: &str, text: &str) -> Result<(), Self::Error>;
+    fn append(&mut self, project_id: &str, session_id: &str, text: &str)
+    -> Result<(), Self::Error>;
 
     /// Text was lost. This is where the failure is reported.
     fn flush_failed(&mut self, error: &Self::Error);
@@ -131,13 +132,17 @@ impl<S: TranscriptStore> TranscriptWriter<S> {
 
     pub fn on_data(&mut self, session_id: &str, data: &str, now_ms: i64) {
         if !self.readings.contains_key(session_id) {
-            self.readings.insert(session_id.to_owned(), Reading::default());
+            self.readings
+                .insert(session_id.to_owned(), Reading::default());
         }
         let Some(reading) = self.readings.get_mut(session_id) else {
             return;
         };
         if reading.project_id.is_none() {
-            reading.project_id = self.store.project_of(session_id).filter(|id| !id.is_empty());
+            reading.project_id = self
+                .store
+                .project_of(session_id)
+                .filter(|id| !id.is_empty());
         }
         let (content, in_alt_screen) = normal_screen_content(data, reading.in_alt_screen);
         reading.in_alt_screen = in_alt_screen;
@@ -155,7 +160,8 @@ impl<S: TranscriptStore> TranscriptWriter<S> {
             return;
         }
         if !self.waiting.contains_key(session_id) {
-            self.waiting.insert(session_id.to_owned(), Waiting::default());
+            self.waiting
+                .insert(session_id.to_owned(), Waiting::default());
         }
         let Some(waiting) = self.waiting.get_mut(session_id) else {
             return;
@@ -234,12 +240,19 @@ impl<S: TranscriptStore> TranscriptWriter<S> {
         self.readings.remove(session_id);
     }
 
-    fn store_text(store: &mut S, project_id: &str, session_id: &str, text: &str) -> Result<(), S::Error> {
-        let is_open = tracing::trace_span!("transcript:open").in_scope(|| store.open(project_id))?;
+    fn store_text(
+        store: &mut S,
+        project_id: &str,
+        session_id: &str,
+        text: &str,
+    ) -> Result<(), S::Error> {
+        let is_open =
+            tracing::trace_span!("transcript:open").in_scope(|| store.open(project_id))?;
         if !is_open {
             return Ok(());
         }
-        tracing::trace_span!("transcript:flush").in_scope(|| store.append(project_id, session_id, text))
+        tracing::trace_span!("transcript:flush")
+            .in_scope(|| store.append(project_id, session_id, text))
     }
 }
 
@@ -254,7 +267,8 @@ mod tests {
     use crate::text::pattern;
 
     /// The pattern of the original.
-    static SCREEN_SWITCH: LazyLock<Regex> = LazyLock::new(|| pattern(r"\x1b\[\?(?:1049|1047|47)([hl])"));
+    static SCREEN_SWITCH: LazyLock<Regex> =
+        LazyLock::new(|| pattern(r"\x1b\[\?(?:1049|1047|47)([hl])"));
 
     fn filter_by_pattern(data: &str, mut in_alt_screen: bool) -> (String, bool) {
         let mut content = String::new();

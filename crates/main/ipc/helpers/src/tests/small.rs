@@ -19,9 +19,9 @@ use kangentic_git_core::worktree_head::WorktreeWork;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{
-    AppConfig, AutomationRunFailure, AutomationRunStatus, AutomationTrigger, ConversationExpiredNotice,
-    LeftoverProcessOutcome, LeftoverProcessPlace, McpConnectionCheck, Number, OrUnknown, SessionRecord,
-    StopScriptFailedEvent, Task,
+    AppConfig, AutomationRunFailure, AutomationRunStatus, AutomationTrigger,
+    ConversationExpiredNotice, LeftoverProcessOutcome, LeftoverProcessPlace, McpConnectionCheck,
+    Number, OrUnknown, SessionRecord, StopScriptFailedEvent, Task,
 };
 use kangentic_workflows::agent_app::Settings;
 use serde::Deserialize;
@@ -40,7 +40,9 @@ use crate::idle_pause_lift::{WorkflowHolds, is_liftable_idle_pause};
 use crate::idle_restart::{SettingsRestart, restart_idle_keeping_recap};
 use crate::mcp_connection_watch::{McpConnectionWatch, McpConnectionWatchParts, McpConnections};
 use crate::paste_error_message::{PasteFailure, translate_paste_submit_error};
-use crate::pending_conversation_expired::{PendingConversationExpired, keep_notices_for_live_tasks};
+use crate::pending_conversation_expired::{
+    PendingConversationExpired, keep_notices_for_live_tasks,
+};
 use crate::picker_start_folder::resolve_picker_start_folder;
 use crate::project_list_changed::notify_project_list_changed;
 use crate::project_repos::ProjectRepos;
@@ -60,10 +62,16 @@ impl ProjectWork for FakeApp {
     }
 
     fn end_workflow_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, ()> {
-        Box::pin(self.later("end-workflow-agents", json!([project_id])).map(drop))
+        Box::pin(
+            self.later("end-workflow-agents", json!([project_id]))
+                .map(drop),
+        )
     }
 
-    fn end_design_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+    fn end_design_agents<'a>(
+        &'a self,
+        project_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
         let ended = self.later("end-design-agents", json!([project_id]));
         Box::pin(async { ended.await.map(drop) })
     }
@@ -181,7 +189,8 @@ impl McpConnections for FakeApp {
 
 impl BoardEvents for FakeApp {
     fn board_changed(&self, project_id: &str, change: &TaskBoardChange) -> Result<(), Failure> {
-        let event = json!([{ "projectId": project_id, "change": change.change, "ids": change.ids }]);
+        let event =
+            json!([{ "projectId": project_id, "change": change.change, "ids": change.ids }]);
         self.ask("board-changed", event).map(drop)
     }
 }
@@ -297,7 +306,10 @@ fn recovery_pass(name: &str) -> RecoveryPass {
         IssueTitles,
         AttachmentHeal,
     ];
-    passes.into_iter().find(|pass| pass.as_str() == name).unwrap()
+    passes
+        .into_iter()
+        .find(|pass| pass.as_str() == name)
+        .unwrap()
 }
 
 #[derive(Deserialize)]
@@ -323,7 +335,11 @@ struct Change {
     ids: Vec<String>,
 }
 
-async fn restart(app: (Rc<FakeApp>, Rc<RecapTurns>), project_id: String, task_id: String) -> Restarted {
+async fn restart(
+    app: (Rc<FakeApp>, Rc<RecapTurns>),
+    project_id: String,
+    task_id: String,
+) -> Restarted {
     let (fake, recaps) = app;
     let asked = json!([project_id, "/p", task_id, "restarting"]);
     let answer = fake.later("restart", asked).await?;
@@ -501,10 +517,12 @@ fn call(app: &Small, method: &str, values: &Values<'_>) -> Answer {
                 id: page.id,
                 is_destroyed: page.gone.unwrap_or_default(),
             });
-            let change = values.get::<Option<Change>>(2).map(|change| TaskBoardChange {
-                change: change.change,
-                ids: change.ids,
-            });
+            let change = values
+                .get::<Option<Change>>(2)
+                .map(|change| TaskBoardChange {
+                    change: change.change,
+                    ids: change.ids,
+                });
             app.writes
                 .task_write(page, optional(1).as_deref(), change.as_ref());
         }
@@ -557,7 +575,12 @@ fn names_the_captures_of_a_session() {
     for (system, platform) in [("windows", Platform::Windows), ("linux", Platform::Linux)] {
         for case in cases(&format!("capture-folder-{system}")) {
             let (project, session): (String, String) = (case.argument(0), case.argument(1));
-            case.assert_result(&session_capture_dir(&RecordedRules, platform, &project, &session));
+            case.assert_result(&session_capture_dir(
+                &RecordedRules,
+                platform,
+                &project,
+                &session,
+            ));
         }
         for case in cases(&format!("path-for-agent-{system}")) {
             let (folder, path): (String, String) = (case.argument(0), case.argument(1));
@@ -574,7 +597,9 @@ fn opens_the_picker_in_a_folder_that_exists() {
             let there: Vec<String> = case.argument(2);
             let exists = |path: &str| there.iter().any(|known| known == path);
             let home: String = case.argument(1);
-            case.assert_returns(&resolve_picker_start_folder(platform, requested, &home, exists));
+            case.assert_returns(&resolve_picker_start_folder(
+                platform, requested, &home, exists,
+            ));
         }
     }
 }
@@ -659,7 +684,9 @@ impl WorktreeLook for RecordedWorktree {
         worktree_path: &'a str,
         base_branch: &'a str,
     ) -> LocalBoxFuture<'a, Option<WorktreeWork>> {
-        self.asked.borrow_mut().push(json!([worktree_path, base_branch]));
+        self.asked
+            .borrow_mut()
+            .push(json!([worktree_path, base_branch]));
         Box::pin(async { self.work.clone() })
     }
 }
@@ -686,9 +713,14 @@ fn reads_what_a_reset_would_lose() {
             }),
             asked: RefCell::default(),
         };
-        let read = read_task_running_work(&worktree, &task, |_| "main".to_owned(), |_| case.argument(3))
-            .now_or_never()
-            .unwrap();
+        let read = read_task_running_work(
+            &worktree,
+            &task,
+            |_| "main".to_owned(),
+            |_| case.argument(3),
+        )
+        .now_or_never()
+        .unwrap();
         let read_worktree = read.worktree.map(|read| match read {
             TaskWorktreeRead::Unreadable => json!({ "readable": false }),
             TaskWorktreeRead::Read {

@@ -8,7 +8,9 @@ use std::rc::Rc;
 use indexmap::IndexSet;
 use kangentic_agent_common::agent::agent_reply::TurnUserMessages;
 use kangentic_database::Stamps;
-use kangentic_db_repositories::{RepositoryError, SessionTypedMessageRepository, typed_message_key};
+use kangentic_db_repositories::{
+    RepositoryError, SessionTypedMessageRepository, typed_message_key,
+};
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_domain::sessions::{is_command_terminal_session, is_design_agent_session};
 use kangentic_shared_types::Session;
@@ -81,12 +83,15 @@ impl TypedMessages {
 
     /// `recordKangenticTypedFailed`
     pub fn record_failed(&self, session_id: &str, text: &str) {
-        let Some(observer) = self.observer().filter(|_| typed_message_key(text).is_some()) else {
+        let Some(observer) = self
+            .observer()
+            .filter(|_| typed_message_key(text).is_some())
+        else {
             return;
         };
         let session = self.sessions.get(session_id);
-        let of_task =
-            session.filter(|session| !is_command_terminal_session(session) && !session.task_id.is_empty());
+        let of_task = session
+            .filter(|session| !is_command_terminal_session(session) && !session.task_id.is_empty());
         if let Some(session) = of_task {
             observer.not_delivered(&session.project_id, session_id, text);
         }
@@ -103,7 +108,10 @@ impl TypedMessages {
         };
         if is_command_terminal_session(&session) {
             let mut terminals = self.command_terminals.borrow_mut();
-            terminals.entry(session_id.to_owned()).or_default().insert(key);
+            terminals
+                .entry(session_id.to_owned())
+                .or_default()
+                .insert(key);
         } else if session.task_id.is_empty() {
             // It is no agent's.
         } else if is_design_agent_session(&session) {
@@ -128,9 +136,8 @@ impl TypedMessages {
         self.note_given(project_id, session_id, text);
         let short_id = short(session_id);
         let recorded = match self.databases.open(project_id) {
-            Some(connection) => {
-                SessionTypedMessageRepository::new(&connection, &*self.stamps).record(session_id, text)
-            }
+            Some(connection) => SessionTypedMessageRepository::new(&connection, &*self.stamps)
+                .record(session_id, text),
             None => {
                 self.mark_unreliable(session_id);
                 tracing::warn!(

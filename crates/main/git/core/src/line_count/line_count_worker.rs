@@ -68,16 +68,28 @@ pub enum LineCountReply {
 #[serde(default, rename_all = "camelCase")]
 pub struct LineCountHandledError {
     /// The class of the error.
-    #[serde(deserialize_with = "when_it_fits", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        deserialize_with = "when_it_fits",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub error_name: Option<String>,
     /// Its code, such as `EMFILE`.
-    #[serde(deserialize_with = "when_it_fits", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        deserialize_with = "when_it_fits",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub error_code: Option<String>,
     /// Its number, when no code names it.
-    #[serde(deserialize_with = "when_it_fits", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        deserialize_with = "when_it_fits",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub errno: Option<i64>,
     /// The call that failed.
-    #[serde(deserialize_with = "when_it_fits", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        deserialize_with = "when_it_fits",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub syscall: Option<String>,
 }
 
@@ -139,7 +151,9 @@ impl LineCountWorker {
     async fn count(&self, id: u64, paths: &[String]) {
         let counts = count_lines_in_files(&self.files, paths, |error| {
             if self.told.is_first(error) {
-                (self.post)(LineCountReply::HandledError(LineCountHandledError::of(error)));
+                (self.post)(LineCountReply::HandledError(LineCountHandledError::of(
+                    error,
+                )));
             }
         })
         .await;
@@ -166,7 +180,10 @@ mod tests {
     fn worker(files: ScriptedFiles) -> (LineCountWorker, UnboundedReceiver<Value>) {
         let (sender, replies) = unbounded_channel();
         let post = move |reply| sender.send(serde_json::to_value(reply).unwrap()).unwrap();
-        (LineCountWorker::new(Arc::new(files), Arc::new(post)), replies)
+        (
+            LineCountWorker::new(Arc::new(files), Arc::new(post)),
+            replies,
+        )
     }
 
     fn count(id: u64, paths: &[&str]) -> LineCountRequest {
@@ -189,7 +206,8 @@ mod tests {
             .collect();
         let (sender, mut replies) = unbounded_channel();
         let post: PostReply = Arc::new(move |reply| sender.send(reply).unwrap());
-        let worker = LineCountWorker::new(Arc::new(kangentic_agent_common::files::SystemFiles), post);
+        let worker =
+            LineCountWorker::new(Arc::new(kangentic_agent_common::files::SystemFiles), post);
         assert!(
             worker
                 .receive(LineCountRequest::Count { id: 6, paths })
@@ -214,8 +232,7 @@ mod tests {
             .failing("locked.txt", ScriptedFiles::denied());
         let (worker, mut replies) = worker(files);
         let _ = worker.receive(count(2, &["held.txt"]));
-        let relayed =
-            json!({ "type": "handledError", "errorName": "Error", "errorCode": "EBUSY", "syscall": "open" });
+        let relayed = json!({ "type": "handledError", "errorName": "Error", "errorCode": "EBUSY", "syscall": "open" });
         assert_eq!(replies.recv().await.unwrap(), relayed);
         assert_eq!(replies.recv().await.unwrap(), empty(2));
         // The next request finds the same, which was told.
@@ -237,8 +254,9 @@ mod tests {
     /// A failure with no code and no call is its class alone, with no empty keys.
     #[test]
     fn leaves_out_what_an_error_does_not_have() {
-        let reply =
-            LineCountReply::HandledError(LineCountHandledError::of(&crate::error::PlainError::new("x")));
+        let reply = LineCountReply::HandledError(LineCountHandledError::of(
+            &crate::error::PlainError::new("x"),
+        ));
         let expected = json!({ "type": "handledError", "errorName": "Error" });
         assert_eq!(serde_json::to_value(reply).unwrap(), expected);
     }

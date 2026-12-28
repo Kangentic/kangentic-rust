@@ -6,8 +6,8 @@ use super::motion::use_motion;
 use super::number::{round4, text};
 use super::shapes::bar_outline;
 use super::stage::{
-    BarCursor, Format, Layers, Spots, Stage, TipText, Tips, axes, grid, labels, use_chart, use_room,
-    use_text_sizes,
+    BarCursor, Format, Layers, Spots, Stage, TipText, Tips, axes, grid, labels, use_chart,
+    use_room, use_text_sizes,
 };
 use crate::use_stats_data::{ModelStackRow, ModelStackSeries};
 

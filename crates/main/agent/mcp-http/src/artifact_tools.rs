@@ -9,11 +9,14 @@ use kangentic_artifacts::artifacts::design_roles::{
     design_guide_description, notes_description,
 };
 use kangentic_artifacts::design_kit::FRAGMENT_NAME;
-use kangentic_artifacts::motion_steps::{MAX_STEP_PICTURES, MAX_STEP_WAIT_MS, MAX_STEPS, MAX_TOTAL_WAIT_MS};
+use kangentic_artifacts::motion_steps::{
+    MAX_STEP_PICTURES, MAX_STEP_WAIT_MS, MAX_STEPS, MAX_TOTAL_WAIT_MS,
+};
 use kangentic_artifacts::originals::pane::{CallerBrowser, kit_from_pane, original_from_pane};
 use kangentic_artifacts::page_copy::MAX_KIT_FRAGMENTS;
 use kangentic_mcp_server::schema::{
-    Schema, SchemaExt, array, boolean, literal, number, object, one_of, record, string, union, unknown,
+    Schema, SchemaExt, array, boolean, literal, number, object, one_of, record, string, union,
+    unknown,
 };
 use kangentic_mcp_server::{Access, Definition, ToolCall, ToolResult};
 use kangentic_shared_domain::js::{in_property_order, trim};
@@ -82,7 +85,12 @@ impl ArtifactTools {
         }
         let params = pick(&call.arguments, &["path", "name", "artifactId", "taskId"]);
         let result = project
-            .call("artifact_original", params, facts, "Failed to save the Original")
+            .call(
+                "artifact_original",
+                params,
+                facts,
+                "Failed to save the Original",
+            )
             .await;
         Ok(with_note(result, note.as_deref()))
     }
@@ -123,7 +131,12 @@ impl ArtifactTools {
             Err(refusal) => Err(refusal.detail),
         });
         let result = project
-            .call("artifact_kit", params, facts, "Failed to capture the design kit")
+            .call(
+                "artifact_kit",
+                params,
+                facts,
+                "Failed to capture the design kit",
+            )
             .await;
         Ok(with_note(result, note.as_deref()))
     }
@@ -232,7 +245,10 @@ impl Descriptions {
     }
 
     fn original(&self) -> String {
-        let lead = self.0.as_ref().map(|texts| format!("{} ", texts.original_lead));
+        let lead = self
+            .0
+            .as_ref()
+            .map(|texts| format!("{} ", texts.original_lead));
         lead.unwrap_or_default() + ORIGINAL_DESCRIPTION
     }
 
@@ -356,10 +372,15 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, artifacts:
         .access(Access::Mutating);
     let own = artifacts.clone();
     let kit = drawing(definition);
-    tools.add_in_project(resolver, kit, Annotate::OtherProjects, move |call, project| {
-        let own = own.clone();
-        async move { own.kit(call, project).await }
-    });
+    tools.add_in_project(
+        resolver,
+        kit,
+        Annotate::OtherProjects,
+        move |call, project| {
+            let own = own.clone();
+            async move { own.kit(call, project).await }
+        },
+    );
 
     let definition = Definition::new("kangentic_artifact_list")
         .description(describe.list())
@@ -493,7 +514,9 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, artifacts:
     tools.forward(resolver, drawing(definition), picture);
 
     let definition = Definition::new("kangentic_artifact_rename")
-        .description("Rename an artifact: the short title its card shows. Its versions do not change.")
+        .description(
+            "Rename an artifact: the short title its card shows. Its versions do not change.",
+        )
         .arguments(
             object()
                 .field(

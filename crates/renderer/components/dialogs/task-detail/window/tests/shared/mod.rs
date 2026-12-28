@@ -133,10 +133,13 @@ impl Window for FakeWindow {
 
     fn current_project(&self) -> Option<OpenProject> {
         let projects = self.projects.get();
-        projects.current_project.as_ref().map(|project| OpenProject {
-            id: project.id.clone(),
-            path: project.path.clone(),
-        })
+        projects
+            .current_project
+            .as_ref()
+            .map(|project| OpenProject {
+                id: project.id.clone(),
+                path: project.path.clone(),
+            })
     }
 
     fn add_toast(&self, toast: Toast) {
@@ -215,7 +218,9 @@ impl WindowFocus for FakeWindow {
 
 impl GitWorkWindow for FakeWindow {
     fn work_state(&self, input: &GitWorkStateInput) -> Answer<Option<GitWorkState>> {
-        Box::pin(self.ask(messages::git::WorkState { input: input.clone() }))
+        Box::pin(self.ask(messages::git::WorkState {
+            input: input.clone(),
+        }))
     }
 
     fn subscribe_diff(&self, folder: &str) {
@@ -265,7 +270,10 @@ impl BranchSource for FakeWindow {
 }
 
 impl ProjectPaths for FakeWindow {
-    fn probe_path(&self, path: &str) -> LocalBoxFuture<'static, Result<ProjectPathProbe, CaughtError>> {
+    fn probe_path(
+        &self,
+        path: &str,
+    ) -> LocalBoxFuture<'static, Result<ProjectPathProbe, CaughtError>> {
         self.ask(messages::projects::ProbePath {
             path: path.to_owned(),
         })
@@ -327,7 +335,11 @@ impl UpdaterWindow for FakeWindow {
 }
 
 impl BacklogWindow for FakeWindow {
-    fn demote_task(&self, input: &BacklogDemoteInput, project_id: Option<&str>) -> Answer<BacklogTask> {
+    fn demote_task(
+        &self,
+        input: &BacklogDemoteInput,
+        project_id: Option<&str>,
+    ) -> Answer<BacklogTask> {
         self.ask(messages::backlog::Demote {
             input: input.clone(),
             project_id: owned(project_id),
@@ -364,7 +376,10 @@ impl SessionWindow for FakeWindow {
         })
     }
 
-    fn inject_settings(&self, input: SessionInjectSettingsInput) -> Answer<SessionInjectSettingsResult> {
+    fn inject_settings(
+        &self,
+        input: SessionInjectSettingsInput,
+    ) -> Answer<SessionInjectSettingsResult> {
         self.ask(messages::sessions::InjectSettings { input })
     }
 
@@ -502,8 +517,13 @@ impl BoardWindow for FakeWindow {
         })
     }
 
-    fn check_pending_changes(&self, input: &GitPendingChangesInput) -> Answer<GitPendingChangesResult> {
-        self.ask(messages::git::CheckPendingChanges { input: input.clone() })
+    fn check_pending_changes(
+        &self,
+        input: &GitPendingChangesInput,
+    ) -> Answer<GitPendingChangesResult> {
+        self.ask(messages::git::CheckPendingChanges {
+            input: input.clone(),
+        })
     }
 
     never_asked! {
@@ -730,9 +750,12 @@ impl Queue {
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         for _ in 0..30 {
             let work = self.work.take();
-            let unfinished = work
-                .into_iter()
-                .filter_map(|mut work| work.as_mut().poll(&mut context).is_pending().then_some(work));
+            let unfinished = work.into_iter().filter_map(|mut work| {
+                work.as_mut()
+                    .poll(&mut context)
+                    .is_pending()
+                    .then_some(work)
+            });
             let unfinished: Vec<_> = unfinished.collect();
             self.work.borrow_mut().splice(0..0, unfinished);
         }
@@ -814,7 +837,10 @@ pub fn asked(core: &FakeCore) -> Vec<Value> {
 pub fn call_line(name: &str, params: &Value) -> Vec<Value> {
     let methods = methods();
     let method = methods.iter().find(|(channel, _)| *channel == name);
-    let mut line = vec!["call".into(), method.map_or(name, |(_, method)| method).into()];
+    let mut line = vec![
+        "call".into(),
+        method.map_or(name, |(_, method)| method).into(),
+    ];
     for (key, value) in params.as_object().into_iter().flatten() {
         if key == "descriptor" {
             line.extend([value["kind"].clone(), sorted(value["params"].clone())]);
@@ -835,7 +861,9 @@ pub fn sorted(value: Value) -> Value {
         Value::Array(items) => items.into_iter().map(sorted).collect(),
         Value::Object(members) => {
             let members: std::collections::BTreeMap<String, Value> = members.into_iter().collect();
-            let members = members.into_iter().map(|(key, member)| (key, sorted(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, sorted(member)));
             members.collect()
         }
         other => other,

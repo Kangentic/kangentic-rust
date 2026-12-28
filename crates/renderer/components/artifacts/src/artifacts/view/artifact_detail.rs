@@ -14,16 +14,17 @@ use kangentic_shared_content::artifacts::local_artifacts::{
 };
 use kangentic_shared_content::artifacts::marks::mark_box;
 use kangentic_shared_content::artifacts::viewer_protocol::{
-    ViewerInsets, ViewerMarkPlaces, ViewerPoint, ViewerPressedTool, ViewerTheme, ViewerTool, ViewerToolKeys,
-    ViewerViewState, ViewerZoomKey,
+    ViewerInsets, ViewerMarkPlaces, ViewerPoint, ViewerPressedTool, ViewerTheme, ViewerTool,
+    ViewerToolKeys, ViewerViewState, ViewerZoomKey,
 };
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ArtifactBoardSize, ArtifactPickedElement, ArtifactSendInput, ArtifactSendInputKind, ArtifactSendResult,
-    ArtifactSendResultOutcome, LocalArtifact, LocalArtifactOriginalKind, LocalArtifactVersion, Number,
-    OrUnknown, ThemeBase, ThemeMode, ViewerFit, ViewerRect, ViewerVersionRef,
+    ArtifactBoardSize, ArtifactPickedElement, ArtifactSendInput, ArtifactSendInputKind,
+    ArtifactSendResult, ArtifactSendResultOutcome, LocalArtifact, LocalArtifactOriginalKind,
+    LocalArtifactVersion, Number, OrUnknown, ThemeBase, ThemeMode, ViewerFit, ViewerRect,
+    ViewerVersionRef,
 };
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::outside::use_outside;
@@ -52,20 +53,23 @@ use super::artifact_agent::ArtifactAgent;
 use super::artifact_card::ArtifactSourceIcon;
 use super::artifact_no_agent_row::ArtifactNoAgentRow;
 use super::artifact_notes_model::{
-    MAX_VIEW_IMAGES, add_image_note, add_note, add_stroke, can_add_note, clear_pending, image_numbers,
-    images_to_send, note_pick, notes_to_send, notes_version, place_pick, remove_note, update_note,
-    viewer_marks, without_notes,
+    MAX_VIEW_IMAGES, add_image_note, add_note, add_stroke, can_add_note, clear_pending,
+    image_numbers, images_to_send, note_pick, notes_to_send, notes_version, place_pick,
+    remove_note, update_note, viewer_marks, without_notes,
 };
 use super::artifact_notes_panel::ArtifactNotesPanel;
 use super::artifact_picture_menu::ArtifactPictureMenu;
 use super::artifact_publish_button::{ArtifactPublishButton, use_publish_button_state};
 use super::artifact_timeline::ArtifactTimeline;
 use super::artifact_tool_choice::{
-    artifact_tool_key, artifact_zoom_key, next_artifact_tool, read_artifact_tool, store_artifact_tool,
+    artifact_tool_key, artifact_zoom_key, next_artifact_tool, read_artifact_tool,
+    store_artifact_tool,
 };
 use super::artifact_toolbar::ArtifactToolbar;
 use super::artifact_version_menu::{ArtifactDeleteRequest, ArtifactNameMenu, ArtifactVersionMenu};
-use super::artifact_viewer_frame::{ArtifactViewerFrame, ArtifactViewerHandle, ShownMarks, ViewerSays};
+use super::artifact_viewer_frame::{
+    ArtifactViewerFrame, ArtifactViewerHandle, ShownMarks, ViewerSays,
+};
 use super::artifacts_view_model::{
     Building, ORIGINAL, artifact_bytes, building_version_of, shown_version, versions_bytes,
 };
@@ -75,7 +79,8 @@ use super::mark_note_field::MarkNoteField;
 use super::message_image::save_message_image;
 use super::open_in_default_browser::open_in_default_browser;
 use super::use_artifact_picture_menu::{
-    ArtifactPictureMenuHandle, ArtifactPictureTarget, copy_artifact_picture, use_artifact_picture_menu,
+    ArtifactPictureMenuHandle, ArtifactPictureTarget, copy_artifact_picture,
+    use_artifact_picture_menu,
 };
 use super::use_artifact_timeline::{ArtifactTimelineState, use_artifact_timeline};
 use super::zoom_control::ZoomControl;
@@ -167,7 +172,13 @@ struct Detail {
 
 impl Detail {
     fn sends_now(&self) -> Vec<ArtifactSendOnItsWay> {
-        let sends = self.app.local_artifacts.get().sends.get(&self.send_key).cloned();
+        let sends = self
+            .app
+            .local_artifacts
+            .get()
+            .sends
+            .get(&self.send_key)
+            .cloned();
         sends.unwrap_or_default()
     }
 
@@ -197,7 +208,11 @@ impl Detail {
         js::trim(&self.mark_text).is_empty()
     }
 
-    fn picture_target(&self, board: Number, crop: Option<ViewerRect>) -> Option<ArtifactPictureTarget> {
+    fn picture_target(
+        &self,
+        board: Number,
+        crop: Option<ViewerRect>,
+    ) -> Option<ArtifactPictureTarget> {
         let version = self.shown.clone()?;
         let version_label = match &version {
             ViewerVersionRef::Original(_) => t!("Original"),
@@ -265,7 +280,10 @@ impl Detail {
     /// What a new mark on this board is added to. A mark that waits on another board becomes a note first.
     fn draft_for_mark(&self, board: Number) -> Shared<ArtifactNotesDraft> {
         let now = self.current_draft();
-        let waits_elsewhere = now.pending.as_ref().is_some_and(|pending| pending.board != board);
+        let waits_elsewhere = now
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.board != board);
         if self.editing.is_some() || waits_elsewhere {
             return self.keep_typed();
         }
@@ -464,7 +482,8 @@ impl Detail {
             for file in files {
                 let image = save_message_image(this.app.clone(), file).await;
                 let before = this.current_draft();
-                let after = image.map(|image| add_image_note(&before, image, shown, &this.new_id()));
+                let after =
+                    image.map(|image| add_image_note(&before, image, shown, &this.new_id()));
                 match after.filter(|after| *after != before) {
                     Some(after) => this.set_draft(after),
                     None => missed += 1,
@@ -515,7 +534,11 @@ impl Detail {
             .set(|state| state.end_send(&self.send_key, send_id));
     }
 
-    fn send_notes(self: &Rc<Self>, outgoing: Shared<ArtifactNotesDraft>, shown_at_send: &ViewerVersionRef) {
+    fn send_notes(
+        self: &Rc<Self>,
+        outgoing: Shared<ArtifactNotesDraft>,
+        shown_at_send: &ViewerVersionRef,
+    ) {
         let version = notes_version(&outgoing, shown_at_send);
         let kind = if self.latest.is_none() {
             ArtifactSendInputKind::Edit
@@ -691,7 +714,11 @@ impl Detail {
                     );
                 }
                 (
-                    t!("Delete v{first} through v{last}?", first = first, last = last),
+                    t!(
+                        "Delete v{first} through v{last}?",
+                        first = first,
+                        last = last
+                    ),
                     t!(
                         "Removes every version before v{version} ({bytes}). This can't be undone.",
                         version = version.to_string(),
@@ -712,14 +739,18 @@ impl Detail {
                         bytes = bytes
                     )
                 };
-                (t!("Delete {name}?", name = self.artifact.name.clone()), message)
+                (
+                    t!("Delete {name}?", name = self.artifact.name.clone()),
+                    message,
+                )
             }
         }
     }
 
     async fn delete(&self, request: ArtifactDeleteRequest) -> Result<(), CaughtError> {
         let store = &self.app.local_artifacts;
-        let (project_id, task_id, artifact_id) = (&self.project_id, &self.task_id, &self.artifact.id);
+        let (project_id, task_id, artifact_id) =
+            (&self.project_id, &self.task_id, &self.artifact.id);
         match request {
             ArtifactDeleteRequest::Version { version } => {
                 store
@@ -735,7 +766,9 @@ impl Detail {
                     .await?;
             }
             ArtifactDeleteRequest::Artifact => {
-                store.delete_artifact(project_id, task_id, artifact_id).await?;
+                store
+                    .delete_artifact(project_id, task_id, artifact_id)
+                    .await?;
                 self.set_draft(ArtifactNotesDraft::empty());
                 if !self.life.is_over() {
                     self.clear_typed();
@@ -790,13 +823,19 @@ fn use_marks(
 ) -> ShownMarks {
     let draft = without_notes(saved_draft, &sends.note_ids);
     let taken = (draft != *saved_draft).then(|| sends.note_ids.clone());
-    let of = (saved_draft.clone(), taken, sends.pictured.clone(), shown.cloned());
+    let of = (
+        saved_draft.clone(),
+        taken,
+        sends.pictured.clone(),
+        shown.cloned(),
+    );
     let kept = use_hook(|| Rc::new(RefCell::new(None)));
     let mut kept = kept.borrow_mut();
     match &*kept {
         Some((kept_of, marks)) if *kept_of == of => ShownMarks::clone(marks),
         _ => {
-            let marks = shown.map(|shown| viewer_marks(sends.pictured.as_ref().unwrap_or(&draft), shown));
+            let marks =
+                shown.map(|shown| viewer_marks(sends.pictured.as_ref().unwrap_or(&draft), shown));
             let marks = ShownMarks::new(marks.unwrap_or_default());
             *kept = Some((of, marks.clone()));
             marks
@@ -860,7 +899,9 @@ pub(super) fn ArtifactDetail(
             };
             sessions.set(|state| state.set_artifacts_picked(task_id, Some(version)));
             let task_id = task_id.clone();
-            Subscription::new(move || drop(sessions.set(|state| state.set_artifacts_picked(&task_id, None))))
+            Subscription::new(move || {
+                drop(sessions.set(|state| state.set_artifacts_picked(&task_id, None)))
+            })
         }
     });
     let of_task = task_id.clone();
@@ -879,9 +920,10 @@ pub(super) fn ArtifactDetail(
             let is_held = match &request.version {
                 None => true,
                 Some(ViewerVersionRef::Original(_)) => artifact.original.is_some(),
-                Some(ViewerVersionRef::Number(number)) => {
-                    artifact.versions.iter().any(|entry| entry.number == *number)
-                }
+                Some(ViewerVersionRef::Number(number)) => artifact
+                    .versions
+                    .iter()
+                    .any(|entry| entry.number == *number),
             };
             if is_held {
                 put(picked, request.version.clone());
@@ -896,7 +938,10 @@ pub(super) fn ArtifactDetail(
         _ => None,
     };
     let shown_revision = shown_number.and_then(|number| {
-        let version = artifact.versions.iter().find(|entry| entry.number == number)?;
+        let version = artifact
+            .versions
+            .iter()
+            .find(|entry| entry.number == number)?;
         version_revision(&version.saved_at)
     });
     let has_agent = agent.available;
@@ -964,7 +1009,11 @@ pub(super) fn ArtifactDetail(
     let of_artifact = (task_id.clone(), artifact_id.clone());
     let saved_draft = use_store(app.sessions.store(), move |state| {
         let (task_id, artifact_id) = &of_artifact;
-        state.artifacts_notes.get(task_id)?.get(artifact_id).cloned()
+        state
+            .artifacts_notes
+            .get(task_id)?
+            .get(artifact_id)
+            .cloned()
     });
     let send_key = artifact_send_key(&project_id, &task_id, &artifact_id);
     let sends = use_store(app.local_artifacts.store(), {
@@ -993,7 +1042,12 @@ pub(super) fn ArtifactDetail(
         mark_text: mark_text(),
         editing: editing(),
     };
-    let of_typed = (task_id.clone(), artifact_id.clone(), project_id.clone(), typed);
+    let of_typed = (
+        task_id.clone(),
+        artifact_id.clone(),
+        project_id.clone(),
+        typed,
+    );
     use_effect_on(of_typed, {
         let sessions = app.sessions.clone();
         move |(task_id, artifact_id, project_id, typed)| {
@@ -1120,12 +1174,15 @@ pub(super) fn ArtifactDetail(
             .filter(|_| tools_up)
             .map(|tool| (tool, combo(artifact_tool_key(tool))))
             .collect();
-    let zoom_combos: IndexMap<ViewerZoomKey, String> =
-        [ViewerZoomKey::Reset, ViewerZoomKey::Width, ViewerZoomKey::View]
-            .into_iter()
-            .filter(|_| zoom_keys_up)
-            .map(|key| (key, combo(artifact_zoom_key(key))))
-            .collect();
+    let zoom_combos: IndexMap<ViewerZoomKey, String> = [
+        ViewerZoomKey::Reset,
+        ViewerZoomKey::Width,
+        ViewerZoomKey::View,
+    ]
+    .into_iter()
+    .filter(|_| zoom_keys_up)
+    .map(|key| (key, combo(artifact_zoom_key(key))))
+    .collect();
     let toggle_view = (showing && owns_keys).then(|| combo("taskDetail.toggleArtifacts"));
     let tool_keys = ViewerToolKeys {
         combos: tool_combos,
@@ -1133,7 +1190,11 @@ pub(super) fn ArtifactDetail(
         toggle_view: toggle_view.filter(|combo| !combo.is_empty()),
         is_mac,
     };
-    let mut insets = if pdf_showing { PDF_INSETS } else { VIEWER_INSETS };
+    let mut insets = if pdf_showing {
+        PDF_INSETS
+    } else {
+        VIEWER_INSETS
+    };
     if timeline_open {
         insets.bottom = if short() {
             SHORT_TIMELINE_BOTTOM
@@ -1145,8 +1206,11 @@ pub(super) fn ArtifactDetail(
     let building_version = building
         .as_ref()
         .map(|building| building_version_of(&artifact, building.latest_at_send));
-    let shows_edit =
-        has_agent && latest.is_none() && artifact.original.is_some() && building.is_none() && !sending;
+    let shows_edit = has_agent
+        && latest.is_none()
+        && artifact.original.is_some()
+        && building.is_none()
+        && !sending;
     let has_versions = !artifact.versions.is_empty();
     let shows_versions = has_versions || building_version.is_some();
     let beside_original = building.is_some_and(|building| building.latest_at_send.is_none())
@@ -1319,9 +1383,12 @@ pub(super) fn ArtifactDetail(
     };
     let places = (state.places)().filter(|_| showing && takes_notes);
     let edited = editing();
-    let editing_place = edited
-        .as_ref()
-        .and_then(|editing| draft.notes.iter().position(|note| note.id == editing.note_id));
+    let editing_place = edited.as_ref().and_then(|editing| {
+        draft
+            .notes
+            .iter()
+            .position(|note| note.id == editing.note_id)
+    });
     let send_all = {
         let detail = Rc::clone(&detail);
         move |()| detail.send_all()
@@ -1394,8 +1461,12 @@ pub(super) fn ArtifactDetail(
     let bottom_row = shown.map(|shown| {
         let (tools, removes) = (Rc::clone(&detail), Rc::clone(&detail));
         let images = Rc::clone(&detail);
-        let (glides, resets, fits_width, fits_view) =
-            (viewer.clone(), viewer.clone(), viewer.clone(), viewer.clone());
+        let (glides, resets, fits_width, fits_view) = (
+            viewer.clone(),
+            viewer.clone(),
+            viewer.clone(),
+            viewer.clone(),
+        );
         rsx! {
             div { class: row_class,
                 if takes_notes && !pdf_showing {

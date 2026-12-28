@@ -6,10 +6,12 @@ use std::sync::Arc;
 use kangentic_shared_content::automations::manifest::can_task_run_automations;
 use kangentic_shared_types::{PermissionMode, PlanApproval, Swimlane, Task, Workflow};
 
-use super::workflow::{PlanBoards, WorkflowStore, adopt_legacy_plan_approval, read_task_plan_approval};
+use super::workflow::{
+    PlanBoards, WorkflowStore, adopt_legacy_plan_approval, read_task_plan_approval,
+};
 use super::{
-    DecisionColumn, PlanApprovalDecision, PlanApprovalDecisionInput, ResolveEffectiveMode, StoredMode,
-    resolve_plan_approval_decision,
+    DecisionColumn, PlanApprovalDecision, PlanApprovalDecisionInput, ResolveEffectiveMode,
+    StoredMode, resolve_plan_approval_decision,
 };
 
 /// What a decision reads, beyond the boards and the workflows on them.
@@ -28,7 +30,11 @@ pub trait DecisionHost: PlanBoards + WorkflowStore {
     ///
     /// # Errors
     /// When the database the workflow lives in cannot be read.
-    fn workflow_of_task(&self, task: &Task, project_id: &str) -> Result<Option<Workflow>, Self::Failure>;
+    fn workflow_of_task(
+        &self,
+        task: &Task,
+        project_id: &str,
+    ) -> Result<Option<Workflow>, Self::Failure>;
 
     /// `readBoardWaits`: the columns of the task's route that only a person moves a card out of.
     ///
@@ -88,7 +94,8 @@ impl DecisionReadCache {
             columns: host.board_columns(project_id)?,
             project_path: host.project(project_id).map(|project| project.path),
         });
-        self.boards.insert(project_id.to_owned(), Arc::clone(&board));
+        self.boards
+            .insert(project_id.to_owned(), Arc::clone(&board));
         Ok(board)
     }
 }
@@ -150,7 +157,12 @@ pub fn read_plan_approval_decision<Host: DecisionHost>(
             .as_ref()
             .is_some_and(|mode| *mode == PermissionMode::Plan);
         // Only a person moves a card out of such a column, and an approved plan would.
-        if would_approve && plans && host.board_waits(project_id, columns, &task)?.contains(&column.id) {
+        if would_approve
+            && plans
+            && host
+                .board_waits(project_id, columns, &task)?
+                .contains(&column.id)
+        {
             workflow_task_value = Some(PlanApproval::Manual.into());
         }
     }
@@ -163,8 +175,8 @@ pub fn read_plan_approval_decision<Host: DecisionHost>(
         .entry(project_path.unwrap_or_default().to_owned())
         .or_insert_with(|| host.global_permission_mode(project_path))
         .clone();
-    let automations_disabled =
-        !session.ignore_disabled_automations && can_task_run_automations(task.automations_disabled).is_err();
+    let automations_disabled = !session.ignore_disabled_automations
+        && can_task_run_automations(task.automations_disabled).is_err();
     let input = PlanApprovalDecisionInput {
         agent_can_approve: session.agent_can_approve,
         automations_disabled,

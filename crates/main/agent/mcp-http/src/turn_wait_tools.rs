@@ -89,7 +89,9 @@ pub fn describe_turn_wait(who: &str, result: &TurnWaitResult) -> String {
         TurnWaitOutcome::NotRunning => {
             format!("{who} is not running, and no start or message is on its way to it.")
         }
-        TurnWaitOutcome::Timeout if result.is_aborted => format!("The wait for {who} was cancelled."),
+        TurnWaitOutcome::Timeout if result.is_aborted => {
+            format!("The wait for {who} was cancelled.")
+        }
         TurnWaitOutcome::Timeout => {
             let progress = if result.turn_started {
                 "one is in progress"

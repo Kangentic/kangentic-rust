@@ -142,7 +142,9 @@ pub static KEYBINDINGS: &[KeybindingDefinition] = &[
         )
     },
     KeybindingDefinition {
-        description: Some(msg!("Open the Workflows page; pressed there, go to its list.")),
+        description: Some(msg!(
+            "Open the Workflows page; pressed there, go to its list."
+        )),
         ..KeybindingDefinition::new(
             "view.toggleWorkflows",
             msg!("Open workflows"),
@@ -437,7 +439,9 @@ pub static KEYBINDINGS: &[KeybindingDefinition] = &[
         )
     },
     KeybindingDefinition {
-        description: Some(msg!("Show or hide the Kangentic browser in the task window.")),
+        description: Some(msg!(
+            "Show or hide the Kangentic browser in the task window."
+        )),
         ..KeybindingDefinition::new(
             "taskDetail.toggleBrowser",
             msg!("Toggle Kangentic browser"),
@@ -945,7 +949,11 @@ pub fn mouse_combo_to_button(combo: &str) -> Option<u8> {
 #[must_use]
 pub fn normalize_combo(combo: &str) -> String {
     if is_mouse_combo(combo) {
-        let mut tokens: Vec<&str> = combo.split('+').collect::<IndexSet<_>>().into_iter().collect();
+        let mut tokens: Vec<&str> = combo
+            .split('+')
+            .collect::<IndexSet<_>>()
+            .into_iter()
+            .collect();
         // A button with no number goes last.
         tokens.sort_by_key(|token| mouse_combo_to_button(token).unwrap_or(u8::MAX));
         return tokens.join("+");
@@ -970,7 +978,10 @@ fn has_name(modifier: &str, token: &str) -> bool {
 
 /// The combo the action has now: the user's own, or the default one.
 #[must_use]
-pub fn effective_combo<'combo>(id: &str, overrides: Option<&'combo IndexMap<String, String>>) -> &'combo str {
+pub fn effective_combo<'combo>(
+    id: &str,
+    overrides: Option<&'combo IndexMap<String, String>>,
+) -> &'combo str {
     let Some(definition) = get_keybinding(id) else {
         return "";
     };
@@ -983,7 +994,9 @@ pub fn effective_combo<'combo>(id: &str, overrides: Option<&'combo IndexMap<Stri
 /// Whether two shortcuts with one combo would both answer it.
 #[must_use]
 pub fn scopes_overlap(first: KeyScope, second: KeyScope) -> bool {
-    use KeyScope::{Board, BrowserPane, CommandBar, Dialog, Global, Panel, TaskDialog, TerminalFocused};
+    use KeyScope::{
+        Board, BrowserPane, CommandBar, Dialog, Global, Panel, TaskDialog, TerminalFocused,
+    };
     let overlap = |pair: (KeyScope, KeyScope)| {
         matches!(
             pair,
@@ -1041,8 +1054,15 @@ pub fn detect_conflicts(
     let comparable = |combo: &str| comparable_combo(combo, options.mod_is_ctrl);
     let resolved: Vec<(&'static KeybindingDefinition, String)> = KEYBINDINGS
         .iter()
-        .filter(|definition| definition.rebindable && (!definition.dev_only || options.include_dev_only))
-        .map(|definition| (definition, comparable(effective_combo(definition.id, overrides))))
+        .filter(|definition| {
+            definition.rebindable && (!definition.dev_only || options.include_dev_only)
+        })
+        .map(|definition| {
+            (
+                definition,
+                comparable(effective_combo(definition.id, overrides)),
+            )
+        })
         .filter(|(_, combo)| !combo.is_empty())
         .collect();
 

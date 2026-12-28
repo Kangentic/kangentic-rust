@@ -7,8 +7,8 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use kangentic_config::platform::{
-    AppNapActivity, AppNapActivityState, AppNapCheckResult, AppNapFailureStage, AppNapReporter, AppNapSwitch,
-    ProcessAppNapState,
+    AppNapActivity, AppNapActivityState, AppNapCheckResult, AppNapFailureStage, AppNapReporter,
+    AppNapSwitch, ProcessAppNapState,
 };
 use kangentic_retrieval_index::worker_messages::{FromWorkerMessage, HandledErrorMessage};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -45,7 +45,10 @@ pub struct WorkerAppNap(AppNapActivity);
 impl WorkerAppNap {
     /// `create` makes the activity with the two who hear of it.
     #[must_use]
-    pub fn new(create: impl FnOnce(AppNapReporter, OnState) -> AppNapActivity, post: &Post) -> Self {
+    pub fn new(
+        create: impl FnOnce(AppNapReporter, OnState) -> AppNapActivity,
+        post: &Post,
+    ) -> Self {
         let relayed = Mutex::new(HashSet::new());
         let tell = Arc::clone(post);
         let reporter: AppNapReporter = Arc::new(move |error: &CaughtError, stage| {
@@ -149,7 +152,8 @@ mod tests {
                 report(&error, stage);
             }
         });
-        let failure = |code| json!({ "type": "handledError", "code": code, "errorName": "TypeError" });
+        let failure =
+            |code| json!({ "type": "handledError", "code": code, "errorName": "TypeError" });
         assert_eq!(
             failures,
             [

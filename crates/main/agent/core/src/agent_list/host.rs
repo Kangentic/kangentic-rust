@@ -56,7 +56,11 @@ impl AgentList {
     }
 }
 
-async fn build(registry: &AgentRegistry, host_id: &str, probe: &HostProbe) -> Result<Inventory, Caught> {
+async fn build(
+    registry: &AgentRegistry,
+    host_id: &str,
+    probe: &HostProbe,
+) -> Result<Inventory, Caught> {
     let at_once = registry.adapters().count().max(1);
     let entries = map_with_concurrency(registry.adapters(), at_once, |adapter, _| async move {
         let declared = AgentDetectionInfo {

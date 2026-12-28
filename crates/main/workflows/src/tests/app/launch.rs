@@ -18,8 +18,8 @@ use kangentic_agent_launch::launch::{
     can_be_workflow_agent,
 };
 use kangentic_shared_types::{
-    AgentAccountKind, AgentDetectionInfo, AppConfig, AppConfigWorkflows, ExitSequenceStep, OrUnknown,
-    Project, ProjectRemote, Secret, Session, SessionIdCreationOutcome, SpawnRemote,
+    AgentAccountKind, AgentDetectionInfo, AppConfig, AppConfigWorkflows, ExitSequenceStep,
+    OrUnknown, Project, ProjectRemote, Secret, Session, SessionIdCreationOutcome, SpawnRemote,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -28,9 +28,9 @@ use super::FakeApp;
 use super::turns::Turns;
 use crate::WorkflowError;
 use crate::agent_app::{
-    AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage, Background,
-    BuiltCommand, Folders, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages,
-    OffTaskAgentTurns, PromptLaunch, Settings, SpawnCli, Spending,
+    AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage,
+    Background, BuiltCommand, Folders, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection,
+    McpServer, Messages, OffTaskAgentTurns, PromptLaunch, Settings, SpawnCli, Spending,
 };
 use crate::error::Result;
 use crate::turn_app::HungTurn;
@@ -150,7 +150,8 @@ impl Jobs {
 
 impl FakeApp {
     fn changes_of(&self, agent: &str) -> Option<&AgentChanges> {
-        static NONE: std::sync::LazyLock<AgentChanges> = std::sync::LazyLock::new(AgentChanges::default);
+        static NONE: std::sync::LazyLock<AgentChanges> =
+            std::sync::LazyLock::new(AgentChanges::default);
         let is_known = AGENTS.iter().any(|(name, ..)| *name == agent);
         let changes = self.world.agents.get(agent).unwrap_or(&NONE);
         (is_known && !changes.gone).then_some(changes)
@@ -161,7 +162,9 @@ impl FakeApp {
     }
 
     pub(super) fn registered_agents(&self) -> Vec<String> {
-        let known = AGENTS.iter().filter(|(name, ..)| self.changes_of(name).is_some());
+        let known = AGENTS
+            .iter()
+            .filter(|(name, ..)| self.changes_of(name).is_some());
         known.map(|(name, ..)| (*name).to_owned()).collect()
     }
 
@@ -175,7 +178,11 @@ impl FakeApp {
 
 fn kind_of(target: Option<&CliTarget>) -> Value {
     target.map_or(Value::Null, |target| {
-        json!(if target.place().is_ssh() { "ssh" } else { "wsl" })
+        json!(if target.place().is_ssh() {
+            "ssh"
+        } else {
+            "wsl"
+        })
     })
 }
 
@@ -350,8 +357,13 @@ impl AgentAdapters for FakeApp {
         folder: &'a str,
         target: Option<&'a CliTarget>,
     ) -> LocalBoxFuture<'a, Result<FreshAgentSessionId>> {
-        self.log
-            .push(json!(["create-id", agent, cli_path, folder, kind_of(target)]));
+        self.log.push(json!([
+            "create-id",
+            agent,
+            cli_path,
+            folder,
+            kind_of(target)
+        ]));
         let changes = self.changes_of(agent).unwrap();
         let creates = changes.creates.as_ref().unwrap();
         soon(Ok(FreshAgentSessionId {
@@ -366,7 +378,8 @@ impl AgentAdapters for FakeApp {
         folder: &'a str,
         target: Option<&'a CliTarget>,
     ) -> LocalBoxFuture<'a, Result<()>> {
-        self.log.push(json!(["trust", agent, folder, kind_of(target)]));
+        self.log
+            .push(json!(["trust", agent, folder, kind_of(target)]));
         self.meanwhile("trust");
         soon(if self.changes_of(agent).unwrap().trust_fails {
             Err(Self::failure("The folder cannot be trusted."))
@@ -385,7 +398,11 @@ impl AgentAdapters for FakeApp {
         Ok(format!("{agent} {what}"))
     }
 
-    fn session_env(&self, agent: &str, command: &AgentCommand) -> Result<Option<IndexMap<String, Secret>>> {
+    fn session_env(
+        &self,
+        agent: &str,
+        command: &AgentCommand,
+    ) -> Result<Option<IndexMap<String, Secret>>> {
         let changes = self.changes_of(agent).unwrap();
         if changes.env_fails {
             return Err(Self::failure("The environment cannot be built."));
@@ -404,7 +421,12 @@ impl AgentAdapters for FakeApp {
         self.changes_of(agent)?.exit_keys.clone()
     }
 
-    fn describe_startup_failure(&self, agent: &str, output: &str, exit_code: i64) -> Option<String> {
+    fn describe_startup_failure(
+        &self,
+        agent: &str,
+        output: &str,
+        exit_code: i64,
+    ) -> Option<String> {
         self.log
             .push(json!(["startup-failure", agent, output, exit_code]));
         let changes = self.changes_of(agent)?;
@@ -431,8 +453,13 @@ impl AgentAdapters for FakeApp {
             reported_path,
             ..
         } = history;
-        self.log
-            .push(json!(["locate", agent, agent_session_id, cwd, reported_path]));
+        self.log.push(json!([
+            "locate",
+            agent,
+            agent_session_id,
+            cwd,
+            reported_path
+        ]));
         self.meanwhile("locate");
         let failure = self.fail_if_told("locate");
         soon(failure.map(|()| self.turns.of("histories", agent_session_id)))
@@ -450,8 +477,8 @@ impl Accounts for FakeApp {
         account_id: Option<&'a str>,
         resume: Option<AccountResume<'a>>,
     ) -> LocalBoxFuture<'a, Option<AgentLogin>> {
-        let resumed =
-            resume.map(|resume| json!({ "agentSessionId": resume.agent_session_id, "cwd": resume.cwd }));
+        let resumed = resume
+            .map(|resume| json!({ "agentSessionId": resume.agent_session_id, "cwd": resume.cwd }));
         self.log
             .push(json!(["account", agent, account_id, null, resumed]));
         let account = self.world.accounts.get(agent).map(|account| AgentLogin {

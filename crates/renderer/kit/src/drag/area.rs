@@ -237,7 +237,9 @@ impl Drag {
             mut late_listeners,
         } = pressed;
         if let Some(document) = dom::document() {
-            late_listeners.push(self.listener(&document, "click", true, |_, event| event.stop_propagation()));
+            late_listeners.push(self.listener(&document, "click", true, |_, event| {
+                event.stop_propagation()
+            }));
             late_listeners.push(self.listener(&document, "selectionchange", false, |_, _| {
                 dom::clear_selection();
             }));
@@ -314,7 +316,13 @@ impl Drag {
                     drag.key_while_held(event);
                 }
             });
-            if let Some(run) = drag.engine.borrow_mut().run.as_mut().filter(|run| run.keyboard) {
+            if let Some(run) = drag
+                .engine
+                .borrow_mut()
+                .run
+                .as_mut()
+                .filter(|run| run.keyboard)
+            {
                 run.listeners.push(keys);
             }
         });
@@ -574,11 +582,17 @@ impl Drag {
             DragNews::Dropped(event.over.clone())
         });
         let rules = self.rules();
-        let handler = if cancelled { rules.on_cancel } else { rules.on_end };
+        let handler = if cancelled {
+            rules.on_cancel
+        } else {
+            rules.on_end
+        };
         if let Some(handler) = handler {
             handler.call(event);
         }
-        self.engine.borrow().redraw([Some(&run.id), event_over.as_ref()]);
+        self.engine
+            .borrow()
+            .redraw([Some(&run.id), event_over.as_ref()]);
         let (mut active, mut dropped) = (self.active, self.dropped);
         active.set(None);
         dropped.set(Some(run.id));
@@ -646,7 +660,9 @@ impl Drag {
             .and_then(|style| style.get_property_value("opacity").ok())
             .unwrap_or_default();
         dom::set_style(&node, "opacity", Some("0"));
-        self.motions.borrow_mut().insert(serial, Motion { node, opacity });
+        self.motions
+            .borrow_mut()
+            .insert(serial, Motion { node, opacity });
         let drag = self.clone();
         dom::slide(&overlay, &from, &to, move || {
             drag.enter(|drag| drag.end_motion(serial));

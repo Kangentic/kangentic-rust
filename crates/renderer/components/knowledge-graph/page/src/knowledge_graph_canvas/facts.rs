@@ -67,7 +67,12 @@ pub fn format_cost(usd: Number) -> String {
 #[must_use]
 pub fn format_cost_with_tokens(usd: Option<Number>, tokens: Option<Number>) -> Option<String> {
     let Some(usd) = usd else {
-        return tokens.map(|tokens| t!("{tokenText} tokens", tokenText = format_compact_count(tokens)));
+        return tokens.map(|tokens| {
+            t!(
+                "{tokenText} tokens",
+                tokenText = format_compact_count(tokens)
+            )
+        });
     };
     let cost = format_cost(usd);
     Some(match tokens.filter(|tokens| *tokens != 0.0) {
@@ -89,7 +94,10 @@ pub fn format_compact_count(value: Number) -> String {
     if count < 1000.0 {
         value.to_string()
     } else if count < 1_000_000.0 {
-        format!("{}k", js::to_fixed(count / 1000.0, u8::from(count < 10_000.0)))
+        format!(
+            "{}k",
+            js::to_fixed(count / 1000.0, u8::from(count < 10_000.0))
+        )
     } else {
         format!("{}M", js::to_fixed(count / 1_000_000.0, 1))
     }

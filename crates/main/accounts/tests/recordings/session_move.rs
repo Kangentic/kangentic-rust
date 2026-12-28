@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_accounts::session_move::{
-    BETWEEN_TOOLS_SAFE_FOR, MoveOrigin, RECHECK_AFTER_TOOL_END, RestartOutcome, RunningSession, SafePoint,
-    SessionAccountMover, SessionAccountMoverHost,
+    BETWEEN_TOOLS_SAFE_FOR, MoveOrigin, RECHECK_AFTER_TOOL_END, RestartOutcome, RunningSession,
+    SafePoint, SessionAccountMover, SessionAccountMoverHost,
 };
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_config::outside::Later;
@@ -56,7 +56,10 @@ impl SessionAccountMoverHost for World {
 
     fn accounts_of(&self, agent: &str) -> Result<Vec<AgentAccount>, AnyError> {
         self.outside.outcome("accountsOf")?;
-        let of_agent = self.accounts.iter().filter(|account| account.agent == agent);
+        let of_agent = self
+            .accounts
+            .iter()
+            .filter(|account| account.agent == agent);
         Ok(of_agent.cloned().collect())
     }
 
@@ -69,23 +72,25 @@ impl SessionAccountMoverHost for World {
 
     fn safe_point(&self, session_id: &str) -> Later<Result<Option<SafePoint>, AnyError>> {
         let (sessions, id) = (Arc::clone(&self.sessions), session_id.to_owned());
-        self.outside.later(json!(["safePoint", session_id]), move || {
-            let sessions = lock(&sessions);
-            let point = sessions.get(&id).and_then(|sample| sample.get("point"));
-            point.map_or(Some(SafePoint::Idle), |point| {
-                serde_json::from_value(point.clone()).unwrap()
+        self.outside
+            .later(json!(["safePoint", session_id]), move || {
+                let sessions = lock(&sessions);
+                let point = sessions.get(&id).and_then(|sample| sample.get("point"));
+                point.map_or(Some(SafePoint::Idle), |point| {
+                    serde_json::from_value(point.clone()).unwrap()
+                })
             })
-        })
     }
 
     fn has_draft(&self, session_id: &str) -> Later<Result<bool, AnyError>> {
         let (sessions, id) = (Arc::clone(&self.sessions), session_id.to_owned());
-        self.outside.later(json!(["hasDraft", session_id]), move || {
-            let sessions = lock(&sessions);
-            sessions
-                .get(&id)
-                .is_some_and(|sample| sample["draft"] == json!(true))
-        })
+        self.outside
+            .later(json!(["hasDraft", session_id]), move || {
+                let sessions = lock(&sessions);
+                sessions
+                    .get(&id)
+                    .is_some_and(|sample| sample["draft"] == json!(true))
+            })
     }
 
     fn restart_on(
@@ -107,14 +112,19 @@ impl SessionAccountMoverHost for World {
             let Some(sample) = sessions.get(&session.session_id).cloned() else {
                 return RestartOutcome::Moved;
             };
-            let outcome = sample.get("restarts").map_or(RestartOutcome::Moved, |outcome| {
-                serde_json::from_value(outcome.clone()).unwrap()
-            });
+            let outcome = sample
+                .get("restarts")
+                .map_or(RestartOutcome::Moved, |outcome| {
+                    serde_json::from_value(outcome.clone()).unwrap()
+                });
             if outcome == RestartOutcome::Moved {
                 sessions.shift_remove(&session.session_id);
                 let id = format!("{}+", session.session_id);
                 let mut moved = sample;
-                assign(&mut moved, &json!({ "sessionId": id, "accountId": account_id }));
+                assign(
+                    &mut moved,
+                    &json!({ "sessionId": id, "accountId": account_id }),
+                );
                 sessions.insert(id, moved);
             }
             outcome
@@ -167,7 +177,12 @@ async fn run(accounts: Vec<AgentAccount>, samples: Vec<Value>, steps: &[Value]) 
         } else if step.get("dispose").is_some() {
             mover.dispose();
         } else if let Some(total) = step["wait"].as_u64() {
-            wait(Duration::from_millis(total), Duration::from_millis(50), || {}).await;
+            wait(
+                Duration::from_millis(total),
+                Duration::from_millis(50),
+                || {},
+            )
+            .await;
         } else {
             assert!(outside.step(step), "an unknown step: {step}");
         }

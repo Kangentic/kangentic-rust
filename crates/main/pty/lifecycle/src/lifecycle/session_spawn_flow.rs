@@ -26,7 +26,9 @@ use tokio::sync::oneshot;
 
 use self::environment::{LocalEnvironment, local_environment};
 use self::grid::{MIN_COLS, MIN_ROWS, spawn_grid, usable};
-use super::adapter_lifecycle::{CommandHolds, SessionContext, attach_adapter, dispose_adapter_attachment};
+use super::adapter_lifecycle::{
+    CommandHolds, SessionContext, attach_adapter, dispose_adapter_attachment,
+};
 use super::pty_kill::safe_kill_pty;
 use super::session_id_manager::SessionIdStart;
 use super::session_parts::SessionParts;
@@ -44,14 +46,18 @@ use crate::remote_sessions::{
 };
 use crate::session_host::{PtyExit, SessionHost, SpawnParams, SpawnSessions};
 use crate::session_row::{Grid, NewSessionState, RunningSession, SessionRow, SessionRows};
-use crate::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal, assert_agent_cwd_exists};
+use crate::spawn::agent_start_refused::{
+    AgentStartRefusedError, StartRefusal, assert_agent_cwd_exists,
+};
 use crate::spawn::pty_spawn::failure::RemoteSpawnStep;
 use crate::spawn::pty_spawn::{
-    ShellInvocation, SpawnCwdResolution, resolve_agent_shell_args, resolve_shell_args, resolve_spawn_cwd,
+    ShellInvocation, SpawnCwdResolution, resolve_agent_shell_args, resolve_shell_args,
+    resolve_spawn_cwd,
 };
 use crate::spawn::remote_spawn::{REMOTE_HOST_PLATFORM, RemoteSpawnPlan, plan_remote_spawn};
 use crate::spawn::spawn_failure_handler::{
-    SpawnAttempt, SpawnFailureContext, SpawnRequest, exit_sequence_of, handle_spawn_failure, new_session,
+    SpawnAttempt, SpawnFailureContext, SpawnRequest, exit_sequence_of, handle_spawn_failure,
+    new_session,
 };
 use crate::spawn::start_error::{LiveRefusal, LiveRefusalOutcome, SpawnFailure, StartError};
 use crate::spawn::start_gate::{AskedStart, StartGate};
@@ -184,7 +190,10 @@ fn is_shell_pane(input: &SpawnSessionInput) -> bool {
 
 fn own_environment(input: &SpawnSessionInput) -> Option<Environment> {
     let own = input.env.as_ref()?.iter();
-    Some(own.map(|(name, value)| (name.clone(), value.0.clone())).collect())
+    Some(
+        own.map(|(name, value)| (name.clone(), value.0.clone()))
+            .collect(),
+    )
 }
 
 /// `refusedAgentOf(input)`
@@ -238,7 +247,10 @@ impl SpawnFlow {
             self.check_not_ended(&start.id)?;
         }
         let registration = match &start.hold {
-            Some(_) => self.register_on_host(&request, &start, rejoin.is_some()).await?,
+            Some(_) => {
+                self.register_on_host(&request, &start, rejoin.is_some())
+                    .await?
+            }
             None => Ok(()),
         };
         self.write_local_launcher(&request, &mut start).await?;
@@ -349,7 +361,13 @@ impl SpawnFlow {
                 let environment = batch_shim_environment_of(own_env.as_ref());
                 shims.batch_shim_give_up_detail_of(shim_path, &environment)
             };
-            let refusal = launch_refusal(command, &shell, platform, typed_launch.as_ref(), give_up_detail);
+            let refusal = launch_refusal(
+                command,
+                &shell,
+                platform,
+                typed_launch.as_ref(),
+                give_up_detail,
+            );
             if let Some(refusal) = refusal {
                 return Err(refused(refusal).into());
             }
@@ -399,7 +417,9 @@ impl SpawnFlow {
                 shim: typed_launch
                     .as_ref()
                     .and_then(|launch| launch.environment.as_ref()),
-                shim_unset: typed_launch.as_ref().and_then(|launch| launch.unset.as_deref()),
+                shim_unset: typed_launch
+                    .as_ref()
+                    .and_then(|launch| launch.unset.as_deref()),
                 events_path: events_path(input),
                 process_tag: input.process_tag.as_deref().unwrap_or(&input.task_id),
                 is_wsl_shell,
@@ -479,7 +499,9 @@ impl SpawnFlow {
                 .and_then(|path| root_path_to_host(&platform.dirname(path), place, platform));
             if let Some(path) = events_path(input) {
                 let folder = local_path_to_host(&platform.dirname(path), &place.roots, platform);
-                let hooks = wsl_hook_paths(&folder, platform).directory.replace('\\', "/");
+                let hooks = wsl_hook_paths(&folder, platform)
+                    .directory
+                    .replace('\\', "/");
                 plan.env.insert(WSL_HOOK_DIRECTORY_ENV.to_owned(), hooks);
             }
         }
@@ -526,15 +548,20 @@ impl SpawnFlow {
         }
     }
 
-    fn grid_of(&self, input: &SpawnSessionInput, id: &str, source: Option<&Rc<dyn SessionRow>>) -> Grid {
+    fn grid_of(
+        &self,
+        input: &SpawnSessionInput,
+        id: &str,
+        source: Option<&Rc<dyn SessionRow>>,
+    ) -> Grid {
         let pending = self.sessions.take_pending_resize(id);
         let inherited = source
             .filter(|source| source.id() != id)
             .and_then(|source| self.sessions.inherited_grid(source));
-        let restored = input
-            .restored_grid
-            .as_ref()
-            .and_then(|grid| self.sessions.restored_grid(grid.cols.get(), grid.rows.get()));
+        let restored = input.restored_grid.as_ref().and_then(|grid| {
+            self.sessions
+                .restored_grid(grid.cols.get(), grid.rows.get())
+        });
         let requested = (usable(input.cols, MIN_COLS), usable(input.rows, MIN_ROWS));
         spawn_grid(pending, requested, inherited, restored)
     }
@@ -618,12 +645,17 @@ impl SpawnFlow {
                 })
             }
         };
-        let line_bytes = start.typed_launch.as_ref().map(|launch| launch.typed_line_bytes);
+        let line_bytes = start
+            .typed_launch
+            .as_ref()
+            .map(|launch| launch.typed_line_bytes);
         let registered = if line_bytes.is_some_and(|bytes| bytes > TYPED_LINE_BYTE_BUDGET) {
-            const TOO_LONG: &str = "The SSH agent launcher invocation is too long for the host terminal.";
+            const TOO_LONG: &str =
+                "The SSH agent launcher invocation is too long for the host terminal.";
             Err(RemoteError::new(TOO_LONG).into())
         } else {
-            let resumed = agent_session_id(input).filter(|_| !is_rejoin && input.resuming == Some(true));
+            let resumed =
+                agent_session_id(input).filter(|_| !is_rejoin && input.resuming == Some(true));
             let resume_seed = agent.zip(resumed).and_then(|(agent, agent_session_id)| {
                 agent.remote_resume_seed(agent_session_id, cli_target, &local_session_directory)
             });
@@ -632,7 +664,9 @@ impl SpawnFlow {
                 session_id: start.id.clone(),
                 place: place.clone(),
                 status_output_path: status.to_owned(),
-                extra_files: agent.map(AgentParser::remote_session_files).unwrap_or_default(),
+                extra_files: agent
+                    .map(AgentParser::remote_session_files)
+                    .unwrap_or_default(),
                 launcher,
                 transcripts: TranscriptRequest {
                     agent_name: agent.and_then(|_| agent_name_of(request)),
@@ -682,7 +716,10 @@ impl SpawnFlow {
 
     /// `writeLauncher(launcher, sessionId)`
     async fn write_launcher(&self, launcher: Launcher, session_id: &str) -> bool {
-        let Launcher { file_path, contents } = launcher;
+        let Launcher {
+            file_path,
+            contents,
+        } = launcher;
         let folder = self.platform().dirname(&file_path);
         let write = move |files: &dyn SessionFiles| {
             files.create_directories(&folder)?;
@@ -784,7 +821,10 @@ impl SpawnFlow {
             agent_session_id_known: agent_session_id(input).is_some(),
             exit_sequence: exit_sequence_of(input),
             task_id: input.task_id.clone(),
-            host_id: start.remote.as_ref().map(|remote| remote.plan.host_id.clone()),
+            host_id: start
+                .remote
+                .as_ref()
+                .map(|remote| remote.plan.host_id.clone()),
         }
     }
 
@@ -802,9 +842,11 @@ impl SpawnFlow {
             if id == start.id {
                 continue;
             }
-            let removal = held.as_ref().map_or(SiblingHostRemoval::Now, |(held, live)| {
-                self.refusals.sibling_host_removal(&id, held, *live)
-            });
+            let removal = held
+                .as_ref()
+                .map_or(SiblingHostRemoval::Now, |(held, live)| {
+                    self.refusals.sibling_host_removal(&id, held, *live)
+                });
             match removal {
                 SiblingHostRemoval::Now => self.host.remove_session(&id),
                 SiblingHostRemoval::AtExit => sibling.remove_from_host_at_exit(),
@@ -829,9 +871,12 @@ impl SpawnFlow {
         let agent_name = running.agent_name.clone();
         let started_at = iso_text(self.main.timers.now_ms());
         let state = NewSessionState::Running(running);
-        let row = self
-            .rows
-            .add(new_session(attempt, start.project_id.clone(), started_at, state));
+        let row = self.rows.add(new_session(
+            attempt,
+            start.project_id.clone(),
+            started_at,
+            state,
+        ));
         // One that came while the host started the terminal was for the size it was asked with.
         self.sessions.discard_pending_resize(id);
         self.sessions.set_buffer_cols(id, start.grid.cols);
@@ -839,7 +884,8 @@ impl SpawnFlow {
         if !is_shell_pane(input) {
             let has_work = input.resuming != Some(true) && input.transient != Some(true);
             let is_turn_active = has_work && input.seed_idle != Some(true);
-            self.parts.init_telemetry(id, agent.as_deref(), is_turn_active);
+            self.parts
+                .init_telemetry(id, agent.as_deref(), is_turn_active);
         }
         self.sessions.load_earlier_runs(id);
         self.attach_readers(attempt.request, start, &row, &agent_name, is_rejoin);
@@ -873,26 +919,35 @@ impl SpawnFlow {
         RunningSession {
             pty,
             command_terminal_label: promoted.and_then(|row| row.command_terminal_label()),
-            command_terminal_named_by_user: promoted.and_then(|row| row.command_terminal_named_by_user()),
+            command_terminal_named_by_user: promoted
+                .and_then(|row| row.command_terminal_named_by_user()),
             has_user_input: input.has_user_input == Some(true),
             design_agent_last_turn_ms: input.design_agent_last_turn_ms.flatten(),
             console_close_is_graceful: match &start.remote {
                 Some(remote) => remote.plan.console_close_is_graceful,
                 None => {
                     !start.is_wsl_shell
-                        && agent.is_some_and(|agent| agent.console_close_is_graceful(self.platform()))
+                        && agent
+                            .is_some_and(|agent| agent.console_close_is_graceful(self.platform()))
                 }
             },
             idle_pause_loses_conversation: agent.is_some_and(AgentParser::pause_loses_conversation),
-            host_id: start.remote.as_ref().map(|remote| remote.plan.host_id.clone()),
-            reports_background_commands: agent.is_some_and(AgentParser::reports_background_commands),
+            host_id: start
+                .remote
+                .as_ref()
+                .map(|remote| remote.plan.host_id.clone()),
+            reports_background_commands: agent
+                .is_some_and(AgentParser::reports_background_commands),
             reports_agent_start: agent.is_some_and(AgentParser::reports_agent_start),
             hooks_run_node: agent.is_some_and(AgentParser::hooks_run_node),
             hook_trust: agent.and_then(|agent| agent.take_spawn_hook_trust(id)),
             folder_trust: agent.and_then(|agent| agent.take_spawn_folder_trust(id)),
             plugin_major: agent.and_then(|agent| agent.take_spawn_plugin_major(id)),
             node_on_path_at_spawn: start.node_on_path,
-            agent_name: input.agent_name.clone().unwrap_or_else(|| "agent".to_owned()),
+            agent_name: input
+                .agent_name
+                .clone()
+                .unwrap_or_else(|| "agent".to_owned()),
             home_account_id: account_id.clone(),
             account_id,
             account_kind: input.account_kind.clone().flatten(),
@@ -950,7 +1005,9 @@ impl SpawnFlow {
                 wsl_hook_session_directory: hook_folder.as_deref(),
             });
         }
-        self.reports.launches.note_session_id_capture_window_opened(row);
+        self.reports
+            .launches
+            .note_session_id_capture_window_opened(row);
         if start.remote.is_some() {
             // The agent's own files are on the host.
             return;
@@ -975,7 +1032,8 @@ impl SpawnFlow {
                 hook,
                 agent_name: Some(agent_name.to_owned()),
                 cli_target: cli_target(input).cloned(),
-                reports_background_commands: agent.is_some_and(AgentParser::reports_background_commands),
+                reports_background_commands: agent
+                    .is_some_and(AgentParser::reports_background_commands),
                 start_at_end: input.resuming == Some(true),
                 wait_for_file: None,
             });
@@ -999,7 +1057,8 @@ impl SpawnFlow {
             },
         );
         let agent = request.agent.as_deref();
-        let configured = agent.and_then(|agent| agent.configured_model_from_command(&request.input.command));
+        let configured =
+            agent.and_then(|agent| agent.configured_model_from_command(&request.input.command));
         if let Some(SessionUsageModel {
             id: model,
             display_name,

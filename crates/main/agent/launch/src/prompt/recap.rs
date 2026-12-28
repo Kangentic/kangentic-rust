@@ -4,7 +4,9 @@ use std::fmt::Display;
 use std::future::{Future, ready};
 
 use super::budget::units_i64;
-use super::{INLINE_PROMPT_BUDGET, KeptPart, TaskXmlInput, build_task_xml, escape_xml, fit_command_line};
+use super::{
+    INLINE_PROMPT_BUDGET, KeptPart, TaskXmlInput, build_task_xml, escape_xml, fit_command_line,
+};
 use crate::js;
 
 const DESCRIPTION_MAX_CHARS: i64 = 1_800;
@@ -14,7 +16,8 @@ const TAIL_MIN_CHARS: i64 = 400;
 const MAX_DESCRIPTION_CUTS: usize = 3;
 const ESCAPE_SLACK: i64 = 16;
 /// The length of the tail's element and the blank line after it.
-const TAIL_WRAPPER: i64 = "<previous_conversation_tail>\n\n</previous_conversation_tail>\n\n".len() as i64;
+const TAIL_WRAPPER: i64 =
+    "<previous_conversation_tail>\n\n</previous_conversation_tail>\n\n".len() as i64;
 
 /// The state of the task's branch.
 #[derive(Debug, Clone, Default)]
@@ -126,7 +129,10 @@ pub async fn build_expired_conversation_recap<Sources: ExpiredConversationRecapS
 ) -> String {
     let whole_prompt = input.mode == RecapMode::WholePrompt;
     let budget = (INLINE_PROMPT_BUDGET as i64 - input.reserved_chars).max(0);
-    let title = truncate_end(&without_control_characters(&input.task.title), TITLE_MAX_CHARS);
+    let title = truncate_end(
+        &without_control_characters(&input.task.title),
+        TITLE_MAX_CHARS,
+    );
     let description = without_control_characters(&input.task.description);
     let task_block = |description_cap: i64| {
         whole_prompt.then(|| {
@@ -168,7 +174,8 @@ pub async fn build_expired_conversation_recap<Sources: ExpiredConversationRecapS
     let read_tail = async {
         match usize::try_from(tail_room) {
             Ok(room) if tail_room >= TAIL_MIN_CHARS => {
-                read_safely(sources.read_conversation_tail(&input.previous_agent_session_id, room)).await
+                read_safely(sources.read_conversation_tail(&input.previous_agent_session_id, room))
+                    .await
             }
             _ => None,
         }
@@ -231,7 +238,11 @@ fn header(input: &ExpiredConversationRecapInput) -> String {
     )
 }
 
-fn git_block(state: Option<&RecapGitState>, base_branch: &str, pr_url: Option<&str>) -> Option<String> {
+fn git_block(
+    state: Option<&RecapGitState>,
+    base_branch: &str,
+    pr_url: Option<&str>,
+) -> Option<String> {
     let mut lines: Vec<String> = Vec::new();
     let branch = state.and_then(|state| state.branch.as_deref());
     if let Some(branch) = branch.filter(|branch| !branch.is_empty()) {

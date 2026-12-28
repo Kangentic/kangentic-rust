@@ -7,7 +7,9 @@ use std::collections::HashSet;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::place_of_record;
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
-use kangentic_agent_launch::conversation::{JsonlCursor, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    JsonlCursor, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SessionRepository;
 use kangentic_retrieval_index::connection::IndexDatabase;
@@ -22,7 +24,9 @@ use rusqlite::{OptionalExtension, params_from_iter};
 use super::cache::clamp_entry;
 use super::resolve::{Transcripts, agent_name, earlier_history};
 use super::stitch::stamp_agent;
-use super::{ConversationStore, TranscriptError, number, origin_position, position, time_of, uuid_of};
+use super::{
+    ConversationStore, TranscriptError, number, origin_position, position, time_of, uuid_of,
+};
 use crate::adapter::{Conversation, Feature};
 use crate::lock;
 
@@ -154,7 +158,8 @@ fn position_for_time(samples: &[Sample], ts: Number) -> Option<u64> {
     } else {
         0.0
     };
-    let place = previous.position.get() + fraction * (next.position.get() - previous.position.get());
+    let place =
+        previous.position.get() + fraction * (next.position.get() - previous.position.get());
     Some(position(Number::new((place + 0.5).floor())))
 }
 
@@ -179,15 +184,14 @@ impl Transcripts {
                 .unwrap_or_else(|| conversation_id.to_owned()),
             agent_name: agent_name(adapter, &record.session_type),
             adapter,
-            conversation: record
-                .agent_session_id
-                .filter(|id| !id.is_empty())
-                .map(|agent_session_id| Conversation {
+            conversation: record.agent_session_id.filter(|id| !id.is_empty()).map(
+                |agent_session_id| Conversation {
                     agent_session_id,
                     cwd: record.cwd,
                     place: place_of_record(record.cli_target.as_deref()),
                     reported_path: record.transcript_path,
-                }),
+                },
+            ),
         }))
     }
 
@@ -214,7 +218,10 @@ impl Transcripts {
                 until_position: request.until_position,
                 max_bytes: request.max_bytes,
                 // The archive's token says nothing of the file.
-                source_token: request.source_token.clone().filter(|token| !of_archive(token)),
+                source_token: request
+                    .source_token
+                    .clone()
+                    .filter(|token| !of_archive(token)),
                 probe: false,
             };
             adapter.read_transcript_page(conversation, request)
@@ -233,12 +240,12 @@ impl Transcripts {
             TranscriptPageRead::Reset => TranscriptPageResponse::Reset {
                 conversation_id: found.conversation_id,
             },
-            TranscriptPageRead::Unavailable(reason @ (Reason::FileMissing | Reason::UnsupportedAgent)) => {
-                match self.read_archive_page(store, found, request).await? {
-                    TranscriptPageResponse::Unavailable { .. } => unavailable(reason),
-                    archived => archived,
-                }
-            }
+            TranscriptPageRead::Unavailable(
+                reason @ (Reason::FileMissing | Reason::UnsupportedAgent),
+            ) => match self.read_archive_page(store, found, request).await? {
+                TranscriptPageResponse::Unavailable { .. } => unavailable(reason),
+                archived => archived,
+            },
             TranscriptPageRead::Unavailable(reason) => unavailable(reason),
         })
     }
@@ -352,7 +359,8 @@ impl Transcripts {
         };
         let cached = lock(&self.timelines).get(&found.conversation_id).cloned();
         // Until the file is a quarter larger: what is added moves no earlier sample.
-        let is_near = |held: &Timeline| total >= held.total_position && total * 4 < held.total_position * 5;
+        let is_near =
+            |held: &Timeline| total >= held.total_position && total * 4 < held.total_position * 5;
         if let Some(held) = cached.filter(is_near)
             && let Some(check) = probe(0, None, Some(held.source_token.clone()))
             && check.await? != TranscriptPageRead::Reset
@@ -367,7 +375,10 @@ impl Transcripts {
 
         let mut samples: Vec<Sample> = Vec::new();
         let mut add = |sample: Sample| {
-            if samples.last().is_none_or(|last| sample.position > last.position) {
+            if samples
+                .last()
+                .is_none_or(|last| sample.position > last.position)
+            {
                 samples.push(sample);
             }
         };
@@ -445,7 +456,8 @@ impl Transcripts {
             return Ok(vec![anchor]);
         }
         Ok(database.with(|connection| {
-            Ok(SessionRepository::new(connection, &SystemStamps).list_for_task_newest_first(&anchor.task_id))
+            Ok(SessionRepository::new(connection, &SystemStamps)
+                .list_for_task_newest_first(&anchor.task_id))
         })??)
     }
 
@@ -479,8 +491,11 @@ impl Transcripts {
         );
         let ids = sessions.iter().map(|session| session.id.as_str());
         let values = params_from_iter(ids.chain([turn_uuid]));
-        let facts =
-            database.with(|connection| Ok(connection.query_row(&sql, values, turn_facts_of).optional()?));
+        let facts = database.with(|connection| {
+            Ok(connection
+                .query_row(&sql, values, turn_facts_of)
+                .optional()?)
+        });
         facts.ok().flatten().flatten()
     }
 
@@ -500,7 +515,9 @@ impl Transcripts {
             Some(chunk_id) => Self::chunk_facts(database, chunk_id),
             None => self.turn_facts(database, &request.session_id, &request.turn_uuid),
         };
-        let turn_ts = request.turn_ts.or(facts.as_ref().and_then(|facts| facts.ts));
+        let turn_ts = request
+            .turn_ts
+            .or(facts.as_ref().and_then(|facts| facts.ts));
         let conversations = match facts {
             Some(facts) => vec![facts.conversation_id],
             None => {
@@ -517,7 +534,13 @@ impl Transcripts {
                 break;
             }
             let answer = self
-                .locate_in(store, conversation_id, &request.turn_uuid, turn_ts, deadline)
+                .locate_in(
+                    store,
+                    conversation_id,
+                    &request.turn_uuid,
+                    turn_ts,
+                    deadline,
+                )
                 .await?;
             if let Some(answer) = answer {
                 return Ok(answer);
@@ -537,7 +560,11 @@ impl Transcripts {
         let Some(resolved) = self.resolve_session(store, conversation_id).await? else {
             return Ok(None);
         };
-        if resolved.entries.iter().any(|entry| uuid_of(entry) == turn_uuid) {
+        if resolved
+            .entries
+            .iter()
+            .any(|entry| uuid_of(entry) == turn_uuid)
+        {
             return Ok(Some(TranscriptLocateResponse::InTail));
         }
         let extent = resolved.extent.filter(|extent| extent.pageable);
@@ -552,7 +579,10 @@ impl Transcripts {
         let is_late = || self.clock.now_ms() >= deadline;
 
         if let Some(ts) = turn_ts.filter(|_| extent.has_timestamps) {
-            let place = match self.timeline_until(store, conversation_id, deadline).await? {
+            let place = match self
+                .timeline_until(store, conversation_id, deadline)
+                .await?
+            {
                 TranscriptTimelineResponse::Ok { samples, .. } => position_for_time(&samples, ts),
                 _ => None,
             };

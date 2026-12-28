@@ -24,10 +24,10 @@ use kangentic_db_repositories::{AutomationRunRepository, FailureLog, RepositoryE
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{Route, is_forward_of, is_on_route, next_on_route};
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AutomationTrigger, BoardProfile, ColumnAutomation, Project, Session,
-    SessionStatus, SessionTarget, SpawnSessionInput, StoredCliTarget, Swimlane, SwimlaneRole, Task,
-    WorkflowChangedEvent, WorkflowCompletedEvent, WorkflowReopenNoticeEvent, WorkflowStalledEvent,
-    WorkflowStepPlan,
+    ActivityReason, ActivityState, AutomationTrigger, BoardProfile, ColumnAutomation, Project,
+    Session, SessionStatus, SessionTarget, SpawnSessionInput, StoredCliTarget, Swimlane,
+    SwimlaneRole, Task, WorkflowChangedEvent, WorkflowCompletedEvent, WorkflowReopenNoticeEvent,
+    WorkflowStalledEvent, WorkflowStepPlan,
 };
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
@@ -40,7 +40,8 @@ use self::launch::{AgentChanges, Jobs, MemoryFolders, WorldAccount, WorldConfig,
 use self::turns::{Controller, Turns};
 use super::{TestClock, cases, whole_milliseconds};
 use crate::app::{
-    Agents, App, AutomationRules, BoardProfiles, Databases, Deliveries, Notices, Projects, Reports, Sessions,
+    Agents, App, AutomationRules, BoardProfiles, Databases, Deliveries, Notices, Projects, Reports,
+    Sessions,
 };
 use crate::error::Result;
 use crate::turn_app::{PhoneTaskNotice, TaskNotice};
@@ -107,7 +108,10 @@ struct TestStamps {
 
 impl Stamps for TestStamps {
     fn now(&self) -> String {
-        #[expect(clippy::cast_possible_truncation, reason = "a whole number of milliseconds")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a whole number of milliseconds"
+        )]
         let now = self.clock.now_ms() as i64;
         js::to_iso_string(jiff::Timestamp::from_millisecond(now).unwrap())
     }
@@ -211,7 +215,9 @@ impl FakeApp {
 
     fn open(&self, project_id: &str) -> Rc<Connection> {
         match self.databases.get(project_id) {
-            Some(Database::Open(connection) | Database::Unopened(connection, _)) => connection.clone(),
+            Some(Database::Open(connection) | Database::Unopened(connection, _)) => {
+                connection.clone()
+            }
             _ => panic!("no open database for {project_id}"),
         }
     }
@@ -290,7 +296,9 @@ impl Projects for FakeApp {
     fn list(&self) -> Result<Vec<Project>> {
         let mut projects =
             self.projects_that(|entry| !entry.hidden && !self.world.unlisted.contains(&entry.id));
-        projects.extend(self.projects_that(|entry| entry.hidden && self.turns.lists("shown", &entry.id)));
+        projects.extend(
+            self.projects_that(|entry| entry.hidden && self.turns.lists("shown", &entry.id)),
+        );
         Ok(projects)
     }
 
@@ -306,7 +314,10 @@ impl Projects for FakeApp {
     }
 
     fn is_hidden(&self, project_id: &str) -> Result<bool> {
-        Ok(self.list_hidden()?.iter().any(|project| project.id == project_id))
+        Ok(self
+            .list_hidden()?
+            .iter()
+            .any(|project| project.id == project_id))
     }
 
     fn list_including_hidden(&self) -> Result<Vec<Project>> {
@@ -365,9 +376,13 @@ impl Databases for FakeApp {
     fn existing(&self, project_id: &str) -> Result<Option<crate::app::Database>> {
         match self.databases.get(project_id) {
             Some(Database::Open(connection)) => Ok(Some(self.hold(connection))),
-            Some(Database::Closed) => Err(WorkflowError::App("The database connection is not open".into())),
+            Some(Database::Closed) => Err(WorkflowError::App(
+                "The database connection is not open".into(),
+            )),
             Some(Database::Shut) => Err(WorkflowError::DatabaseClosed),
-            Some(Database::Unopened(connection, is_open)) if is_open.get() => Ok(Some(self.hold(connection))),
+            Some(Database::Unopened(connection, is_open)) if is_open.get() => {
+                Ok(Some(self.hold(connection)))
+            }
             Some(Database::Unopened(connection, is_open)) => {
                 self.log.push(json!(["open", project_id]));
                 let database = self.read_unopened(project_id, connection)?;
@@ -378,7 +393,11 @@ impl Databases for FakeApp {
         }
     }
 
-    fn peek(&self, project_id: &str, read: &mut dyn FnMut(&Connection) -> Result<()>) -> Result<()> {
+    fn peek(
+        &self,
+        project_id: &str,
+        read: &mut dyn FnMut(&Connection) -> Result<()>,
+    ) -> Result<()> {
         if let Some(Database::Unopened(connection, is_open)) = self.databases.get(project_id)
             && !is_open.get()
         {
@@ -443,7 +462,10 @@ impl Sessions for FakeApp {
     fn find_live_by_task(&self, task_id: &str) -> Option<Session> {
         let is_live = |session: &&Session| {
             session.task_id == task_id
-                && matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
+                && matches!(
+                    session.status,
+                    SessionStatus::Running | SessionStatus::Queued
+                )
         };
         self.sessions.borrow().iter().find(is_live).cloned()
     }
@@ -458,7 +480,10 @@ impl Sessions for FakeApp {
 
     fn get(&self, session_id: &str) -> Option<Session> {
         let sessions = self.sessions.borrow();
-        sessions.iter().find(|session| session.id == session_id).cloned()
+        sessions
+            .iter()
+            .find(|session| session.id == session_id)
+            .cloned()
     }
 
     fn agent_name(&self, session_id: &str) -> Option<String> {
@@ -505,7 +530,9 @@ impl Sessions for FakeApp {
         let started: Session = serde_json::from_value(started).unwrap();
         self.sessions.borrow_mut().push(started.clone());
         let agent = input.agent_name.unwrap();
-        self.session_agents.borrow_mut().insert(started.id.clone(), agent);
+        self.session_agents
+            .borrow_mut()
+            .insert(started.id.clone(), agent);
         soon(Ok(started))
     }
 
@@ -647,7 +674,8 @@ impl Notices for FakeApp {
     }
 
     fn workflow_completed(&self, event: &WorkflowCompletedEvent) {
-        self.log.push(json!(["window", "workflow:completed", event]));
+        self.log
+            .push(json!(["window", "workflow:completed", event]));
         self.log.push(json!(["phone", event]));
     }
 
@@ -675,7 +703,8 @@ impl Notices for FakeApp {
     }
 
     fn workflow_reopened(&self, event: &WorkflowReopenNoticeEvent) {
-        self.log.push(json!(["window", "workflow:reopenNotice", event]));
+        self.log
+            .push(json!(["window", "workflow:reopenNotice", event]));
     }
 }
 
@@ -732,7 +761,12 @@ impl AutomationRules for FakeApp {
             if let Some(route) = route {
                 return next_on_route(columns, route, &from.id)
                     .cloned()
-                    .ok_or_else(|| format!("There is no column after {} on this task's route.", from.name));
+                    .ok_or_else(|| {
+                        format!(
+                            "There is no column after {} on this task's route.",
+                            from.name
+                        )
+                    });
             }
             let next = board
                 .iter()
@@ -757,7 +791,9 @@ impl AutomationRules for FakeApp {
             && is_forward_of(named, from.position)
             && !is_on_route(columns, route, &named.id)
         {
-            return Ok(next_on_route(columns, route, &from.id).unwrap_or(named).clone());
+            return Ok(next_on_route(columns, route, &from.id)
+                .unwrap_or(named)
+                .clone());
         }
         Ok((*named).clone())
     }
@@ -768,7 +804,12 @@ impl BoardProfiles for FakeApp {
         Ok(self.world.profiles.clone())
     }
 
-    fn task_profile(&self, _: &str, profile_id: Option<&str>, _: Option<&str>) -> Option<BoardProfile> {
+    fn task_profile(
+        &self,
+        _: &str,
+        profile_id: Option<&str>,
+        _: Option<&str>,
+    ) -> Option<BoardProfile> {
         let mut profiles = self.world.profiles.iter();
         profiles
             .find(|profile| Some(profile.id.as_str()) == profile_id)
@@ -811,7 +852,10 @@ impl BoardProfiles for FakeApp {
 
 impl Agents for FakeApp {
     fn target(&self, choice: AgentChoice<'_>) -> String {
-        let set = choice.task_override.or(choice.column).or(choice.project_default);
+        let set = choice
+            .task_override
+            .or(choice.column)
+            .or(choice.project_default);
         set.unwrap_or("claude").to_owned()
     }
 
@@ -971,20 +1015,25 @@ impl TestApp {
     }
 
     pub(super) fn show_window(&self, is_shown: bool) {
-        self.workflows.set_changed_window(is_shown.then(|| self.window()));
+        self.workflows
+            .set_changed_window(is_shown.then(|| self.window()));
     }
 
     /// The app's windows, which note what they are sent.
     pub(super) fn window(&self) -> crate::ChangedWindow {
         let log = self.fake.log.clone();
-        Rc::new(move |event: &WorkflowChangedEvent| log.push(json!(["window", "workflow:changed", event])))
+        Rc::new(move |event: &WorkflowChangedEvent| {
+            log.push(json!(["window", "workflow:changed", event]))
+        })
     }
 
     /// What was asked since the last look, by its first word.
     pub(super) fn asked(&self) -> Vec<String> {
         self.settle();
         let events = self.fake.log.0.take();
-        let names = events.iter().map(|event| event[0].as_str().unwrap().to_owned());
+        let names = events
+            .iter()
+            .map(|event| event[0].as_str().unwrap().to_owned());
         names.collect()
     }
 
@@ -996,7 +1045,11 @@ impl TestApp {
 
     pub(super) fn task(&self, project_id: &str, task_id: &str) -> Task {
         let database = self.fake.open(project_id);
-        let task = self.workflows.tasks_in(&database).get_by_id(task_id).unwrap();
+        let task = self
+            .workflows
+            .tasks_in(&database)
+            .get_by_id(task_id)
+            .unwrap();
         task.unwrap_or_else(|| panic!("no task {task_id}"))
     }
 
@@ -1066,7 +1119,10 @@ fn tick(clock: &TestClock, timers: &Timers, milliseconds: f64) {
     let last = whole_milliseconds(end);
     // Node's mocked clock is at the end of the tick before the first timer runs.
     clock.0.set(end);
-    while timers.next_deadline().is_some_and(|deadline| deadline <= last) {
+    while timers
+        .next_deadline()
+        .is_some_and(|deadline| deadline <= last)
+    {
         timers.run_due();
     }
 }
@@ -1143,7 +1199,10 @@ pub(super) fn replay(
                     entry.insert("answer".to_owned(), value);
                 }
                 Err(error) => {
-                    entry.insert("threw".to_owned(), json!([name_of(&error), error.to_string()]));
+                    entry.insert(
+                        "threw".to_owned(),
+                        json!([name_of(&error), error.to_string()]),
+                    );
                 }
             }
             app.settle();
@@ -1175,7 +1234,9 @@ type Tables = BTreeMap<String, Rows>;
 fn tables(connection: &Connection) -> Tables {
     let sql = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memory_chunks_fts%'";
     let mut statement = connection.prepare(sql).unwrap();
-    let names = statement.query_map([], |row| row.get::<_, String>(0)).unwrap();
+    let names = statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap();
     names
         .map(|name| {
             let name = name.unwrap();
@@ -1198,7 +1259,8 @@ fn rows(connection: &Connection, table: &str) -> Rows {
                 ValueRef::Real(number) => json!(number),
                 // A plan is compared as data: its keys are stored in another order.
                 ValueRef::Text(text) if columns[index] == "draft_json" => {
-                    serde_json::from_slice(text).unwrap_or_else(|_| json!(std::str::from_utf8(text).unwrap()))
+                    serde_json::from_slice(text)
+                        .unwrap_or_else(|_| json!(std::str::from_utf8(text).unwrap()))
                 }
                 ValueRef::Text(text) => json!(std::str::from_utf8(text).unwrap()),
                 ValueRef::Blob(bytes) => json!(bytes),
@@ -1207,7 +1269,9 @@ fn rows(connection: &Connection, table: &str) -> Rows {
         }
         Ok((row.get(0)?, values))
     });
-    rows.unwrap().collect::<std::result::Result<_, _>>().unwrap()
+    rows.unwrap()
+        .collect::<std::result::Result<_, _>>()
+        .unwrap()
 }
 
 /// Per table, the number of each row that changed with its new values.
@@ -1248,7 +1312,9 @@ fn sorted(value: Value) -> Value {
         Value::Array(items) => Value::Array(items.into_iter().map(sorted).collect()),
         Value::Object(members) => {
             let members: BTreeMap<String, Value> = members.into_iter().collect();
-            let members = members.into_iter().map(|(key, member)| (key, sorted(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, sorted(member)));
             Value::Object(members.collect())
         }
         other => other,

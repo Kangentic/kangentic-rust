@@ -6,8 +6,8 @@ use serde_json::{Map, Value};
 
 use crate::json::present;
 use crate::{
-    ActionConfig, ActionType, AutoCommandMode, Number, OrUnknown, OrValue, PermissionMode, PlanApproval,
-    SessionSpawnStrategy, SessionTarget, SwimlaneRole, TextMatchSource,
+    ActionConfig, ActionType, AutoCommandMode, Number, OrUnknown, OrValue, PermissionMode,
+    PlanApproval, SessionSpawnStrategy, SessionTarget, SwimlaneRole, TextMatchSource,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

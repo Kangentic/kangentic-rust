@@ -63,7 +63,9 @@ impl ZoneNodes {
         let element = &self.node.element;
         // It only tells tools which zones are seen.
         if place.is_some() {
-            element.set_attribute("monaco-visible-view-zone", "true").ok();
+            element
+                .set_attribute("monaco-visible-view-zone", "true")
+                .ok();
         } else {
             element.remove_attribute("monaco-visible-view-zone").ok();
         }
@@ -261,7 +263,12 @@ fn attach(
 }
 
 impl SideView {
-    pub(super) fn new(side: Side, pane: Pane, font: &FontStyle, theme: Theme) -> Result<Self, Error> {
+    pub(super) fn new(
+        side: Side,
+        pane: Pane,
+        font: &FontStyle,
+        theme: Theme,
+    ) -> Result<Self, Error> {
         let name = side.name();
         let mut outer = Node::new("div", &format!("editor {name}"))?;
         outer.styles(&[
@@ -424,8 +431,9 @@ impl SideView {
         self.editor.class(&format!(
             "monaco-editor {name}-in-monaco-diff-editor no-user-select  showUnused showDeprecated{focus} {theme}{drag}"
         ));
-        self.scrolled
-            .class(&format!("monaco-scrollable-element editor-scrollable {theme}"));
+        self.scrolled.class(&format!(
+            "monaco-scrollable-element editor-scrollable {theme}"
+        ));
     }
 
     /// Adds a zone and gives it a name.
@@ -434,7 +442,10 @@ impl SideView {
         Ok(self.last_zone)
     }
 
-    pub(super) fn add_zones(&mut self, zones: impl IntoIterator<Item = ViewZone>) -> Result<(), Error> {
+    pub(super) fn add_zones(
+        &mut self,
+        zones: impl IntoIterator<Item = ViewZone>,
+    ) -> Result<(), Error> {
         for mut zone in zones {
             self.last_zone += 1;
             zone.id = self.last_zone;
@@ -664,11 +675,15 @@ impl SideView {
             };
             self.texts.push_back(text);
         }
-        let contents = self.texts.iter().zip(&view.tops).map(|(text, top)| RowContent {
-            top: *top,
-            html: std::rc::Rc::clone(&text.html),
-            is_right_to_left: text.row.is_right_to_left,
-        });
+        let contents = self
+            .texts
+            .iter()
+            .zip(&view.tops)
+            .map(|(text, top)| RowContent {
+                top: *top,
+                html: std::rc::Rc::clone(&text.html),
+                is_right_to_left: text.row.is_right_to_left,
+            });
         let contents = contents.collect();
         self.lines.show(view.first, contents)
     }
@@ -682,7 +697,8 @@ impl SideView {
         if across != reveal.across || down < reveal.down.0 || down > reveal.down.1 {
             return;
         }
-        let is_in_view = |range: &Range| view.first <= range.start.line && range.end.line <= view.last;
+        let is_in_view =
+            |range: &Range| view.first <= range.start.line && range.end.line <= view.last;
         if !reveal.pieces.iter().all(is_in_view) {
             self.reveal = Some(reveal);
             return;
@@ -776,7 +792,10 @@ impl SideView {
             signs.extend(rows.map(|row| (row, class)));
         }
         signs.sort_by_key(|(row, _)| *row);
-        for gone in self.glyph_signs.drain(signs.len().min(self.glyph_signs.len())..) {
+        for gone in self
+            .glyph_signs
+            .drain(signs.len().min(self.glyph_signs.len())..)
+        {
             gone.element.remove();
         }
         while self.glyph_signs.len() < signs.len() {
@@ -797,7 +816,10 @@ impl SideView {
     fn draw_zones(&mut self, view: &VisibleRows) {
         let sizes = self.pane.sizes();
         let mut seen = self.zones_in_view();
-        seen.retain(|placed| self.zone(placed.zone.id).is_some_and(|zone| !zone.is_hidden));
+        seen.retain(|placed| {
+            self.zone(placed.zone.id)
+                .is_some_and(|zone| !zone.is_hidden)
+        });
         let new = seen.iter().map(|placed| placed.zone.id).collect();
         for gone in std::mem::replace(&mut self.seen_zones, new) {
             if !self.seen_zones.contains(&gone)
@@ -862,13 +884,16 @@ impl SideView {
         self.need_cursors()?;
         let is_selected = !self.pane.selection().range().is_empty();
         let selected = if is_selected { " has-selection" } else { "" };
-        self.cursors
-            .class(&format!("cursors-layer{selected} cursor-line-style cursor-solid"));
+        self.cursors.class(&format!(
+            "cursors-layer{selected} cursor-line-style cursor-solid"
+        ));
         let place = self.pane.cursor_in_rows();
         let measured = self.measure_cursor(view, place);
-        let note = |place, cursor: DrawnCursor| (place, cursor.left, as_float(cursor.top + view.shift));
+        let note =
+            |place, cursor: DrawnCursor| (place, cursor.left, as_float(cursor.top + view.shift));
         self.cursors_at.clear();
-        self.cursors_at.extend(measured.map(|cursor| note(place, cursor)));
+        self.cursors_at
+            .extend(measured.map(|cursor| note(place, cursor)));
         let is_focused = self.is_focused;
         show_cursor(&mut self.cursor, measured, is_focused);
         if !self.others.is_empty() {
@@ -902,7 +927,9 @@ impl SideView {
             .checked_sub(view.first)
             .and_then(|index| view.tops.get(index));
         let top = *at?;
-        let measured = self.reader().pieces(place.line, place.column, place.column)?;
+        let measured = self
+            .reader()
+            .pieces(place.line, place.column, place.column)?;
         // On a whole pixel, as the original's `HorizontalPosition` is.
         let left = measured.pieces.first()?.left.round();
         if measured.is_past_end {
@@ -912,7 +939,11 @@ impl SideView {
         let ratio = window().map_or(1.0, |window| window.device_pixel_ratio());
         let width = (ratio * 2.0).floor().max(1.0) / ratio;
         // It stands a bit between the characters.
-        let padding = if width >= 2.0 && left >= 1.0 { 1.0 } else { 0.0 };
+        let padding = if width >= 2.0 && left >= 1.0 {
+            1.0
+        } else {
+            0.0
+        };
         Some(DrawnCursor {
             top,
             left: left - padding,
@@ -939,7 +970,11 @@ impl SideView {
             if !rows.is_empty() {
                 let marks = ruler.decorations(&rows);
                 let is_whole = color == RulerColor::Previewed;
-                let width = if is_whole { width } else { (width / 2.0).floor() };
+                let width = if is_whole {
+                    width
+                } else {
+                    (width / 2.0).floor()
+                };
                 self.ruler.fill(name, &marks, 1.0, width);
             }
         }

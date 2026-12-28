@@ -21,4 +21,8 @@ pub use styles::Styles;
 ///
 /// Dioxus writes an empty one into the page, but its writer of plain HTML, which only our tests use, takes every
 /// value but `true` for off and leaves the attribute out.
-pub const INERT: &str = if cfg!(target_arch = "wasm32") { "" } else { "true" };
+pub const INERT: &str = if cfg!(target_arch = "wasm32") {
+    ""
+} else {
+    "true"
+};

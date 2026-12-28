@@ -5,13 +5,15 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    FailedLook, ReapError, Surroundings, TaggedReapTask, UNNAMED_LABEL, describe, live_root_pids, scan,
-    scopes_of,
+    FailedLook, ReapError, Surroundings, TaggedReapTask, UNNAMED_LABEL, describe, live_root_pids,
+    scan, scopes_of,
 };
 use crate::process_tag::census::{HostMemoryCensus, HostMemoryCensusRequest, sum_census};
 use crate::process_tag::paths::Platform;
 use crate::process_tag::plan::{ProcessTable, protected_pids};
-use crate::process_tag::probe::{has_outside_client, running_in_task_folders, task_tree_of, top_of_running};
+use crate::process_tag::probe::{
+    has_outside_client, running_in_task_folders, task_tree_of, top_of_running,
+};
 use crate::process_tag::scan::{ProcessReader, ScanOptions};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,7 +89,8 @@ fn probe(
     let protected = protected_pids(table);
     let mut entries = Vec::new();
     for (task_id, scope) in &scopes {
-        let running = running_in_task_folders(table, &protected, task_id, scope, case_insensitive_paths);
+        let running =
+            running_in_task_folders(table, &protected, task_id, scope, case_insensitive_paths);
         let tops = top_of_running(&running);
         let labels = describe(reader, &tops);
         let connected = !running.is_empty() && request.read_connections && {
@@ -136,7 +139,12 @@ fn census(
     reader.ready()?;
     let scan = scan(reader, ScanOptions { read_commit: true })?;
     let own_pid = surroundings.own_pid();
-    let electron_pids: HashSet<u32> = request.electron_pids.iter().copied().chain([own_pid]).collect();
+    let electron_pids: HashSet<u32> = request
+        .electron_pids
+        .iter()
+        .copied()
+        .chain([own_pid])
+        .collect();
     let summed = sum_census(&scan.processes, &electron_pids, &surroundings.live_roots());
     let labels = describe(reader, &summed.label_targets());
     Ok(summed.named(&labels, &request.agent_process_names))

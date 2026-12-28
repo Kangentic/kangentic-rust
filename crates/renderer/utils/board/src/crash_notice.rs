@@ -31,7 +31,8 @@ pub fn crash_notice_toast(
         ),
         CrashNoticeKind::App => {
             let crashed_today = notice.crashed_at.as_deref();
-            let crashed_today = crashed_today.filter(|value| is_same_local_day(value, now, time_zone));
+            let crashed_today =
+                crashed_today.filter(|value| is_same_local_day(value, now, time_zone));
             let crashed_at = crashed_today.map(format_clock_time).unwrap_or_default();
             let message = if crashed_at.is_empty() {
                 t!("The last run ended in a crash.")

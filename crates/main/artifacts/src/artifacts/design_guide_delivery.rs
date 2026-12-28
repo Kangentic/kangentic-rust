@@ -7,7 +7,9 @@
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DesignGuideDeliveryRepository, RepositoryError};
 use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_effect;
@@ -108,7 +110,10 @@ impl DesignGuideDeliveries {
     }
 
     /// `guideConversationOf(context, sessionId)`
-    pub(super) fn conversation(&self, session_id: &str) -> Result<GuideConversation, ArtifactError> {
+    pub(super) fn conversation(
+        &self,
+        session_id: &str,
+    ) -> Result<GuideConversation, ArtifactError> {
         (self.conversation_of)(session_id)
     }
 
@@ -128,7 +133,10 @@ impl DesignGuideDeliveries {
         work: impl Fn(&DesignGuideDeliveryRepository<'_>) -> Result<T, RepositoryError>,
     ) -> Option<T> {
         let answer = self.databases.in_existing(project_id, |connection| {
-            work(&DesignGuideDeliveryRepository::new(connection, &SystemStamps))
+            work(&DesignGuideDeliveryRepository::new(
+                connection,
+                &SystemStamps,
+            ))
         });
         answer.unwrap_or_else(|error| {
             self.report(&error, stage);
@@ -192,7 +200,9 @@ impl DesignGuideDeliveries {
             }
         }
         if let Some(kept) = conversation.kept() {
-            let has_guide = self.stored(project_id, "guide_read", |deliveries| deliveries.has_guide(kept));
+            let has_guide = self.stored(project_id, "guide_read", |deliveries| {
+                deliveries.has_guide(kept)
+            });
             if has_guide == Some(true) {
                 let known = GuideSent {
                     conversation: Some(kept.to_owned()),
@@ -216,7 +226,11 @@ impl DesignGuideDeliveries {
 
     fn compactions_of(&self, session_id: &str) -> u64 {
         let state = lock(&self.state);
-        state.compactions.get(session_id).copied().unwrap_or_default()
+        state
+            .compactions
+            .get(session_id)
+            .copied()
+            .unwrap_or_default()
     }
 
     /// `GuideDelivery.delivered()`: the message went in. One that crossed a compaction does not count.
@@ -267,11 +281,18 @@ impl DesignGuideDeliveries {
         let _step = lock(&self.step);
         let sent = {
             let mut state = lock(&self.state);
-            let count = state.compactions.get(session_id).copied().unwrap_or_default() + 1;
+            let count = state
+                .compactions
+                .get(session_id)
+                .copied()
+                .unwrap_or_default()
+                + 1;
             remember(&mut state.compactions, session_id, count);
             state.sent.shift_remove(session_id)
         };
-        let (sent_project, sent_conversation) = sent.map(|sent| (sent.project_id, sent.conversation)).unzip();
+        let (sent_project, sent_conversation) = sent
+            .map(|sent| (sent.project_id, sent.conversation))
+            .unzip();
         let conversation = session_conversation
             .flatten()
             .or_else(|| sent_conversation.flatten());
@@ -297,7 +318,8 @@ impl DesignGuideDeliveries {
         };
         if let Some(guide) = guide_in_text(text) {
             let _step = lock(&self.step);
-            let delivery = self.delivery_in_step(project_id, Some(session_id), &guide, &conversation);
+            let delivery =
+                self.delivery_in_step(project_id, Some(session_id), &guide, &conversation);
             self.delivered_in_step(&delivery);
         }
     }
@@ -314,7 +336,12 @@ impl DesignGuideDeliveries {
     }
 
     /// `guideNotDelivered(projectId, sessionId, conversation)`
-    pub fn guide_not_delivered(&self, project_id: &str, session_id: &str, conversation: &GuideConversation) {
+    pub fn guide_not_delivered(
+        &self,
+        project_id: &str,
+        session_id: &str,
+        conversation: &GuideConversation,
+    ) {
         let _step = lock(&self.step);
         lock(&self.state).sent.shift_remove(session_id);
         if let Some(kept) = conversation.kept() {

@@ -41,10 +41,14 @@ pub fn exit_agent_ending_reason(
         ),
         (None, _) => return None,
         (Some(MoveEndsAgent::Todo), _) => {
-            format!("Not sent: moving to {column} ends the agent, so it could not act on the message.")
+            format!(
+                "Not sent: moving to {column} ends the agent, so it could not act on the message."
+            )
         }
         (Some(MoveEndsAgent::Done), _) => {
-            format!("Not sent: moving to {column} stops the agent, so it could not act on the message.")
+            format!(
+                "Not sent: moving to {column} stops the agent, so it could not act on the message."
+            )
         }
         (Some(MoveEndsAgent::Parked), _) => {
             format!(

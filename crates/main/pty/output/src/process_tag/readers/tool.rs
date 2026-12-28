@@ -27,7 +27,12 @@ impl SystemTools {
 }
 
 impl ToolRunner for SystemTools {
-    fn run(&self, program: &str, arguments: &[&str], timeout_ms: u64) -> Result<String, ToolFailureCause> {
+    fn run(
+        &self,
+        program: &str,
+        arguments: &[&str],
+        timeout_ms: u64,
+    ) -> Result<String, ToolFailureCause> {
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
         let mut child = Command::new(program)
             .args(arguments)
@@ -80,7 +85,9 @@ fn read_to_end(child: &mut Child) -> Receiver<String> {
             stdout.read_to_end(&mut bytes).ok();
         }
         // Nobody waits for it any more after the time limit.
-        sender.send(String::from_utf8_lossy(&bytes).into_owned()).ok();
+        sender
+            .send(String::from_utf8_lossy(&bytes).into_owned())
+            .ok();
     });
     output
 }

@@ -67,7 +67,12 @@ const NOTHING: Quad = [0; 16];
 /// A rectangle in screen pixels.
 fn rect(x: f64, y: f64, width: f64, height: f64, color: Color) -> Rect {
     let mut bytes = [0; 20];
-    for (place, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([x, y, width, height]) {
+    for (place, value) in bytes
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip([x, y, width, height])
+    {
         *place = (value as f32).to_le_bytes();
     }
     bytes[16..].copy_from_slice(&color.channels());
@@ -126,7 +131,11 @@ struct Shown {
 
 const EMPTY: Shown = Shown {
     code: Some(0),
-    paint: Paint { bg: 0, fg: 0, ext: 0 },
+    paint: Paint {
+        bg: 0,
+        fg: 0,
+        ext: 0,
+    },
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -284,7 +293,9 @@ impl Scene {
         let columns = self.columns;
         let marks: Vec<Mark> = setting.find.map_or_else(Vec::new, |_| {
             let lines = buffer.display_top + rows.first..=buffer.display_top + rows.last;
-            view.marks().filter(|mark| lines.contains(&mark.line)).collect()
+            view.marks()
+                .filter(|mark| lines.contains(&mark.line))
+                .collect()
         });
 
         let (style, _) = content.cursor();
@@ -293,7 +304,8 @@ impl Scene {
         } else {
             setting.unfocused_cursor
         };
-        let is_cursor_there = view.is_cursor_started() && !content.is_cursor_hidden() && setting.is_cursor_on;
+        let is_cursor_there =
+            view.is_cursor_started() && !content.is_cursor_hidden() && setting.is_cursor_on;
         let cursor_line = buffer.base + buffer.y;
         let cursor_column = (buffer.x.max(0) as usize).min(columns.saturating_sub(1));
         // As in xterm the cursor is only there when its row is among the ones drawn.
@@ -309,7 +321,10 @@ impl Scene {
                 self.stretched.clear();
                 continue;
             };
-            let on_line = marks.iter().copied().filter(|mark| mark.line == line_number);
+            let on_line = marks
+                .iter()
+                .copied()
+                .filter(|mark| mark.line == line_number);
             let found = Found {
                 marks: on_line.collect(),
             };
@@ -346,7 +361,8 @@ impl Scene {
                         });
                         cursor_end = column + line.width(column) as usize;
                     }
-                    if shape == CursorShape::Block && (cursor_column..cursor_end).contains(&column) {
+                    if shape == CursorShape::Block && (cursor_column..cursor_end).contains(&column)
+                    {
                         paint.fg = color::RGB | setting.colors.cursor_accent.packed();
                         paint.bg = color::RGB | setting.colors.cursor.packed();
                     }
@@ -487,7 +503,11 @@ impl Scene {
                 if !(0..last).contains(&row) {
                     continue;
                 }
-                let start = if line == link.start.y { link.start.x - 1 } else { 0 };
+                let start = if line == link.start.y {
+                    link.start.x - 1
+                } else {
+                    0
+                };
                 let end = if line == link.end.y {
                     link.end.x
                 } else {
@@ -546,7 +566,11 @@ fn place_glyph(size: &CellSize, column: usize, row: i32, glyph: &Glyph, is_edge:
     // Next to another background, what leaves the cell on its left is cut off.
     let room = (size.cell_width.cast_signed() - size.char_width.cast_signed()).div_euclid(2);
     let left = i32::from(glyph.left);
-    let clip = if is_edge && left > room { left - room } else { 0 };
+    let clip = if is_edge && left > room {
+        left - room
+    } else {
+        0
+    };
     if clip >= i32::from(glyph.width) {
         return NOTHING;
     }

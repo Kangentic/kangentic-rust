@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::utility_process::late_timer::MAIN_TIMER_LATE_MS;
-use kangentic_agent_common::utility_process::restart_policy::{ProcessAppNapState, STDERR_DRAIN_BOUND};
+use kangentic_agent_common::utility_process::restart_policy::{
+    ProcessAppNapState, STDERR_DRAIN_BOUND,
+};
 use kangentic_agent_common::utility_process::stderr_tail::{StderrSource, StderrTail};
 use kangentic_shared_types::Number;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep};
@@ -90,7 +92,8 @@ struct Ending {
 impl Ending {
     fn of(ended: EndedStall) -> Self {
         let host_app_nap = ended.stall.host_app_nap;
-        let may_be_os = ended.outcome == StallOutcome::Answered && is_held_or_none(host_app_nap.as_str());
+        let may_be_os =
+            ended.outcome == StallOutcome::Answered && is_held_or_none(host_app_nap.as_str());
         let drained = match &ended.stderr {
             Some(stderr) if ended.outcome == StallOutcome::HostExited => {
                 stderr.when_drained(STDERR_DRAIN_BOUND)
@@ -150,7 +153,9 @@ impl EndedStall {
         HeartbeatStall {
             unanswered_ms: Number::new(HEARTBEAT_UNRESPONSIVE.as_millis() as f64),
             outcome: self.outcome,
-            answered_after_ms: self.answered_after_ms.map(|elapsed| Number::new(elapsed as f64)),
+            answered_after_ms: self
+                .answered_after_ms
+                .map(|elapsed| Number::new(elapsed as f64)),
             timer_late_ms: Number::new(self.stall.timer_late_ms as f64),
             in_flight: self.stall.in_flight.clone(),
             stderr_tail: self
@@ -227,7 +232,9 @@ impl UtilityHostTransport {
             state.beat = Some(Beat {
                 number,
                 started_at_ms: now_ms,
-                held_lines_kept: stderr.as_ref().map_or(0, |stderr| stderr.watchdog_line_count()),
+                held_lines_kept: stderr
+                    .as_ref()
+                    .map_or(0, |stderr| stderr.watchdog_line_count()),
                 lines: Lines::of(stderr.as_ref()),
                 stderr,
                 stall: None,
@@ -334,20 +341,27 @@ impl UtilityHostTransport {
             });
         } else if settles {
             let waits_for_line = may_be_os
-                && self
-                    .parts
-                    .reports
-                    .stall_may_be_os_scheduling(ended.stall.host_app_nap, ended.stall.is_agent_working);
+                && self.parts.reports.stall_may_be_os_scheduling(
+                    ended.stall.host_app_nap,
+                    ended.stall.is_agent_working,
+                );
             let started_at_ms = self.parts.clock.now_ms();
             self.runtime.spawn(async move {
                 loop {
                     sleep(LATE_BEAT_SETTLE).await;
                     let Some(this) = this.upgrade() else { return };
                     let waited_ms = this.parts.clock.now_ms() - started_at_ms;
-                    if waits_for_line && !ended.has_host_line() && waited_ms < millis(HOST_GAP_LINE_WAIT) {
+                    if waits_for_line
+                        && !ended.has_host_line()
+                        && waited_ms < millis(HOST_GAP_LINE_WAIT)
+                    {
                         continue;
                     }
-                    this.change(|state| state.settling.take_if(|settling| Arc::ptr_eq(settling, &ended)));
+                    this.change(|state| {
+                        state
+                            .settling
+                            .take_if(|settling| Arc::ptr_eq(settling, &ended))
+                    });
                     this.tell_stall(&ended, settles);
                     return;
                 }
@@ -410,8 +424,14 @@ impl UtilityHostTransport {
         let Some(file) = &self.parts.stall_at_quit_file else {
             return;
         };
-        if let Err(error) = self.parts.reports.record_stall_at_quit(file, &ended.report()) {
-            tracing::warn!("[pty-host] could not record a heartbeat stall for the next launch: {error}");
+        if let Err(error) = self
+            .parts
+            .reports
+            .record_stall_at_quit(file, &ended.report())
+        {
+            tracing::warn!(
+                "[pty-host] could not record a heartbeat stall for the next launch: {error}"
+            );
         }
     }
 

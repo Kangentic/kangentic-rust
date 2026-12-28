@@ -27,7 +27,9 @@ fn tile(theme: &str) -> String {
 
 fn picked(page: &TabPage) -> Vec<&'static str> {
     let ids = NAMED_THEMES.map(|theme| theme.id.as_str());
-    ids.into_iter().filter(|id| page.is_checked(&tile(id))).collect()
+    ids.into_iter()
+        .filter(|id| page.is_checked(&tile(id)))
+        .collect()
 }
 
 /// The theme the app shows.
@@ -38,10 +40,16 @@ fn shown(page: &TabPage) -> String {
 #[test]
 fn a_tile_saves_the_theme_for_the_project() {
     let mut page = theme(json!(null));
-    assert_eq!((picked(&page), shown(&page)), (vec!["dark"], "dark".to_owned()));
+    assert_eq!(
+        (picked(&page), shown(&page)),
+        (vec!["dark"], "dark".to_owned())
+    );
     page.click(&tile("moon"));
     assert_eq!(page.asked(), [saved_in_alpha(json!({ "theme": "moon" }))]);
-    assert_eq!((picked(&page), shown(&page)), (vec!["moon"], "moon".to_owned()));
+    assert_eq!(
+        (picked(&page), shown(&page)),
+        (vec!["moon"], "moon".to_owned())
+    );
     // Nothing is previewed any more once it is saved.
     assert_eq!(page.tabs().app.configs.get().theme_preview, None);
 }
@@ -50,9 +58,18 @@ fn a_tile_saves_the_theme_for_the_project() {
 fn only_the_picked_tile_is_a_stop_of_the_tab_key() {
     let page = theme(json!({ "theme": "moon" }));
     for theme in NAMED_THEMES {
-        let expected = if theme.id == ThemeMode::Moon { "0" } else { "-1" };
+        let expected = if theme.id == ThemeMode::Moon {
+            "0"
+        } else {
+            "-1"
+        };
         let tile = page.get(&tile(theme.id.as_str()));
-        assert_eq!(tile.attribute("tabindex"), Some(expected), "{}", theme.label);
+        assert_eq!(
+            tile.attribute("tabindex"),
+            Some(expected),
+            "{}",
+            theme.label
+        );
         assert_eq!(tile.attribute("aria-label"), Some(theme.label));
     }
 }
@@ -138,7 +155,9 @@ fn each_side_of_the_pair_is_picked_by_itself() {
     assert_eq!(picked(&page), ["ocean", "mint"]);
     assert_eq!(shown(&page), "mint");
     page.inside(|tabs| {
-        tabs.app.configs.set(|configs| configs.system_prefers_dark = true);
+        tabs.app
+            .configs
+            .set(|configs| configs.system_prefers_dark = true);
     });
     assert_eq!(shown(&page), "ocean");
     assert!(page.asked().is_empty());
@@ -159,8 +178,7 @@ fn each_side_of_the_pair_is_picked_by_itself() {
     );
     page.asked();
     page.click(FOLLOW);
-    let off =
-        json!({ "themeFollowsSystem": false, "theme": "ember", "themeDark": "ember", "themeLight": "sky" });
+    let off = json!({ "themeFollowsSystem": false, "theme": "ember", "themeDark": "ember", "themeLight": "sky" });
     assert_eq!(page.asked()[0], saved_in_alpha(off));
 }
 
@@ -191,8 +209,7 @@ fn terminal(own: Value, holds: bool) -> TabPage {
         json!({})
     };
     let shells = json!([{ "name": "PowerShell 7", "path": "C:\\pwsh.exe" }]);
-    let state =
-        json!({ "global": { "terminal": own }, "shells": shells, "fonts": ["Consolas", "Fira Code"] });
+    let state = json!({ "global": { "terminal": own }, "shells": shells, "fonts": ["Consolas", "Fira Code"] });
     TabPage::open("terminal", state, answers)
 }
 
@@ -240,7 +257,10 @@ fn a_size_is_saved_with_each_key_while_it_is_in_the_range() {
     }
     for accepted in [8, 32] {
         page.type_in(SIZE, &accepted.to_string());
-        assert_eq!(page.asked()[0], saves_terminal(json!({ "fontSize": accepted })));
+        assert_eq!(
+            page.asked()[0],
+            saves_terminal(json!({ "fontSize": accepted }))
+        );
         assert!(page.find(RANGE).is_none());
         page.leave(SIZE);
         assert_eq!(value(&page, SIZE), accepted.to_string());
@@ -318,7 +338,8 @@ fn the_colors_are_saved_together_and_can_be_reset() {
 
 #[test]
 fn a_theme_nobody_knows_has_no_color_to_pick() {
-    let state = json!({ "global": { "theme": "gone", "terminal": { "colors": { "cursor": "#00ff00" } } } });
+    let state =
+        json!({ "global": { "theme": "gone", "terminal": { "colors": { "cursor": "#00ff00" } } } });
     let mut page = TabPage::open("terminal", state, json!({}));
     page.click("terminal-color-swatch-cursor");
     page.click("background-color=");
@@ -379,18 +400,22 @@ fn the_combos_are_probed_again_after_any_setting_was_saved() {
     let patch = serde_json::from_value(json!({ "autoUpdate": false })).expect("a change");
     page.inside(|tabs| drop(tabs.app.configs.update_config(patch)));
     let asked = page.asked();
-    let probes = asked.iter().filter(|asked| asked[0] == "keybindings.probeGlobal");
+    let probes = asked
+        .iter()
+        .filter(|asked| asked[0] == "keybindings.probeGlobal");
     assert_eq!(probes.count(), 1, "{asked:?}");
 }
 
 #[test]
 fn a_combo_of_another_program_is_marked() {
-    let answers =
-        json!({ "keybindings.probeGlobal": { "ok": { "Mod+Shift+P": "taken", "Mod+B": "available" } } });
+    let answers = json!({ "keybindings.probeGlobal": { "ok": { "Mod+Shift+P": "taken", "Mod+B": "available" } } });
     let page = hotkeys(json!({}), answers);
     assert!(page.find("hotkey-taken-commandBar.toggle").is_some());
     assert!(page.find(&format!("hotkey-taken-{SIDEBAR}")).is_none());
-    let page = hotkeys(json!({}), json!({ "keybindings.probeGlobal": { "error": "no" } }));
+    let page = hotkeys(
+        json!({}),
+        json!({ "keybindings.probeGlobal": { "error": "no" } }),
+    );
     assert!(page.find("hotkey-taken-commandBar.toggle").is_none());
     assert!(page.toasts().is_empty());
 }
@@ -399,15 +424,25 @@ fn a_combo_of_another_program_is_marked() {
 fn two_actions_with_one_combo_are_in_conflict() {
     let page = hotkeys(json!({ SIDEBAR: "Mod+Shift+P" }), json!({}));
     for id in [SIDEBAR, "commandBar.toggle"] {
-        assert!(page.find(&format!("hotkey-conflict-{id}")).is_some(), "{id}");
+        assert!(
+            page.find(&format!("hotkey-conflict-{id}")).is_some(),
+            "{id}"
+        );
     }
-    assert_eq!(page.get("hotkey-conflict-summary").text, "Conflict detected1");
+    assert_eq!(
+        page.get("hotkey-conflict-summary").text,
+        "Conflict detected1"
+    );
     // Off macOS the two names of Ctrl are one key.
     let page = hotkeys(json!({ SIDEBAR: "Mod+Tab" }), json!({}));
     for id in [SIDEBAR, "session.cycleNext"] {
-        assert!(page.find(&format!("hotkey-conflict-{id}")).is_some(), "{id}");
+        assert!(
+            page.find(&format!("hotkey-conflict-{id}")).is_some(),
+            "{id}"
+        );
     }
-    let mac = json!({ "platform": "darwin", "global": { "hotkeyOverrides": { SIDEBAR: "Mod+Tab" } } });
+    let mac =
+        json!({ "platform": "darwin", "global": { "hotkeyOverrides": { SIDEBAR: "Mod+Tab" } } });
     let page = TabPage::open("hotkeys", mac, json!({}));
     assert!(page.find("hotkey-conflict-summary").is_none());
 }
@@ -477,7 +512,10 @@ fn a_combo_that_is_still_checked_is_saved_after_the_panel_closed_unless_it_was_c
         page.asked();
         page.inside(|tabs| tabs.main.release(probe, answer.clone()));
         let asked = page.asked();
-        let saved: Vec<_> = asked.iter().filter(|asked| asked[0] == "config.set").collect();
+        let saved: Vec<_> = asked
+            .iter()
+            .filter(|asked| asked[0] == "config.set")
+            .collect();
         assert_eq!(saved.len(), saves, "cancels {cancels}, {answer}: {asked:?}");
         if let Some(saved) = saved.first() {
             let overrides = &saved[1][0]["hotkeyOverrides"];

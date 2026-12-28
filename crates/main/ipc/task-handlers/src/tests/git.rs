@@ -21,17 +21,20 @@ use kangentic_git_worktrees::remote_worktree::{
     RemoteWorktreeRemoval, WorktreeOwner,
 };
 use kangentic_git_worktrees::task_changes::{TaskChangesResolution, TaskChangesResolveInput};
-use kangentic_git_worktrees::worktree_manager::{CreationOptions, EnsureWorktreeResult, WorktreeGitConfig};
+use kangentic_git_worktrees::worktree_manager::{
+    CreationOptions, EnsureWorktreeResult, WorktreeGitConfig,
+};
 use kangentic_ipc_helpers::task_write_announce::BoardEvents;
 use kangentic_pr::git_actions::action_target::{GitActionError, ResolvedGitTarget};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
-    AppConfig, GitActionResult, GitActionTarget, GitBlameInput, GitBlameResult, GitBranchSummaryInput,
-    GitBranchSummaryResult, GitCommitGraphInput, GitCommitGraphResult, GitCommitInput,
-    GitCreatePullRequestInput, GitDiffFilesInput, GitDiffFilesResult, GitDiscardFileInput, GitDraftInput,
-    GitDraftResult, GitFileContentInput, GitFileContentResult, GitFileHistoryInput, GitFileHistoryResult,
-    GitFileImageInput, GitFileSnapshot, GitImageContentResult, GitStageFilesInput, GitTaskChangesInput,
-    GitWorkState, GitWorkStateInput, Task,
+    AppConfig, GitActionResult, GitActionTarget, GitBlameInput, GitBlameResult,
+    GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphInput, GitCommitGraphResult,
+    GitCommitInput, GitCreatePullRequestInput, GitDiffFilesInput, GitDiffFilesResult,
+    GitDiscardFileInput, GitDraftInput, GitDraftResult, GitFileContentInput, GitFileContentResult,
+    GitFileHistoryInput, GitFileHistoryResult, GitFileImageInput, GitFileSnapshot,
+    GitImageContentResult, GitStageFilesInput, GitTaskChangesInput, GitWorkState,
+    GitWorkStateInput, Task,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -42,11 +45,14 @@ use super::sendable::{self, FakeIndex, later};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, SenderPage, Settings, TaskBoardChange, TaskWriteAnnouncer};
 use crate::git_actions::{GitActionMessages, TargetActions};
-use crate::git_diff::{Checkouts, DiffReads, GitDiffMessages, GitDiffParts, ProbeOptions, WebLinks};
+use crate::git_diff::{
+    Checkouts, DiffReads, GitDiffMessages, GitDiffParts, ProbeOptions, WebLinks,
+};
 
 impl BoardEvents for FakeApp {
     fn board_changed(&self, project_id: &str, change: &TaskBoardChange) -> Result<(), Failure> {
-        let event = json!([{ "projectId": project_id, "change": change.change, "ids": change.ids }]);
+        let event =
+            json!([{ "projectId": project_id, "change": change.change, "ids": change.ids }]);
         self.ask("board-changed", event).map(drop)
     }
 }
@@ -109,7 +115,9 @@ impl TargetActions for FakeApp {
         target: GitActionTarget,
         project_id: Option<&str>,
     ) -> Result<ResolvedGitTarget, GitActionError> {
-        let resolved = self.ask("resolve", json!([target, project_id])).map_err(failed)?;
+        let resolved = self
+            .ask("resolve", json!([target, project_id]))
+            .map_err(failed)?;
         Ok(ResolvedGitTarget {
             target,
             project_id: resolved["projectId"].as_str().unwrap().to_owned(),
@@ -133,7 +141,10 @@ impl TargetActions for FakeApp {
         act(self, "push", target, &[]).await
     }
 
-    async fn pull_pull_request(&self, target: &ResolvedGitTarget) -> Result<GitActionResult, GitActionError> {
+    async fn pull_pull_request(
+        &self,
+        target: &ResolvedGitTarget,
+    ) -> Result<GitActionResult, GitActionError> {
         act(self, "pull", target, &[]).await
     }
 
@@ -339,7 +350,9 @@ impl Checkouts for FakeApp {
     }
 
     async fn fetch_all_remotes(&self, folder: &str, non_interactive: bool) {
-        asked("fetch", json!([folder, non_interactive])).await.unwrap();
+        asked("fetch", json!([folder, non_interactive]))
+            .await
+            .unwrap();
     }
 
     async fn count_local_only(
@@ -355,7 +368,10 @@ impl Checkouts for FakeApp {
         Ok(usize::try_from(count.as_u64().unwrap_or(0)).unwrap())
     }
 
-    async fn task_changes(&self, input: &TaskChangesResolveInput) -> Result<TaskChangesResolution, GitError> {
+    async fn task_changes(
+        &self,
+        input: &TaskChangesResolveInput,
+    ) -> Result<TaskChangesResolution, GitError> {
         let question = json!([{
             "repoPath": input.repo_path, "baseBranch": input.base_branch, "branchName": input.branch_name,
             "headSha": input.head_sha, "forkPointSha": input.fork_point_sha,
@@ -381,7 +397,11 @@ impl Checkouts for FakeApp {
         })
     }
 
-    async fn missing_from_remotes(&self, folder: &str, shas: &[String]) -> Option<IndexSet<String>> {
+    async fn missing_from_remotes(
+        &self,
+        folder: &str,
+        shas: &[String],
+    ) -> Option<IndexSet<String>> {
         let missing = asked("missing", json!([folder, shas])).await.unwrap();
         serde_json::from_value(missing).unwrap()
     }
@@ -397,7 +417,10 @@ impl Checkouts for FakeApp {
         read("summary", input).await
     }
 
-    async fn work_state(&self, input: &GitWorkStateInput) -> Result<Option<GitWorkState>, GitError> {
+    async fn work_state(
+        &self,
+        input: &GitWorkStateInput,
+    ) -> Result<Option<GitWorkState>, GitError> {
         read("work-state", input).await
     }
 
@@ -477,7 +500,9 @@ fn shown(error: Failure) -> Failure {
     format!("refused: {refusal}{}", cause.unwrap_or_default()).into()
 }
 
-fn answer<T: Serialize, E: Into<Failure>>(work: impl Future<Output = Result<T, E>> + 'static) -> Answer {
+fn answer<T: Serialize, E: Into<Failure>>(
+    work: impl Future<Output = Result<T, E>> + 'static,
+) -> Answer {
     Answer::later(async move {
         let answer = work.await.map_err(|error| shown(error.into()))?;
         Ok(serde_json::to_value(answer)?)
@@ -517,7 +542,8 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
     // The project comes after the target, or after what is to be done with it.
     macro_rules! action {
         (|$target:ident, $project:ident| $work:expr) => {{
-            let ($target, project): (GitActionTarget, Option<String>) = (values.get(2), values.get(3));
+            let ($target, project): (GitActionTarget, Option<String>) =
+                (values.get(2), values.get(3));
             answer(async move {
                 let $project = project.as_deref();
                 $work.await
@@ -544,7 +570,8 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
     }
     match channel.as_str() {
         "git:commit" => {
-            action!(|target, input: GitCommitInput, project| actions.commit(sender, target, &input, project))
+            action!(|target, input: GitCommitInput, project| actions
+                .commit(sender, target, &input, project))
         }
         "git:push" => action!(|target, project| actions.push(sender, target, project)),
         "git:pullPullRequest" => {
@@ -555,18 +582,20 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
                 .create_pull_request(sender, target, &input, project))
         }
         "git:stageFiles" => {
-            action!(|target, input: GitStageFilesInput, project| actions.stage_files(target, &input, project))
+            action!(|target, input: GitStageFilesInput, project| actions
+                .stage_files(target, &input, project))
         }
         "git:fileSnapshot" => {
             action!(|target, input: String, project| actions.file_snapshot(target, &input, project))
         }
         "git:discardFile" => {
-            action!(
-                |target, input: GitDiscardFileInput, project| actions.discard_file(target, &input, project)
-            )
+            action!(|target, input: GitDiscardFileInput, project| actions
+                .discard_file(target, &input, project))
         }
         "git:draftText" => {
-            action!(|target, input: GitDraftInput, project| actions.draft_text(target, &input, project))
+            action!(
+                |target, input: GitDraftInput, project| actions.draft_text(target, &input, project)
+            )
         }
         "git:diffFiles" => read!(diff_files),
         "git:fileContent" => read!(file_content),

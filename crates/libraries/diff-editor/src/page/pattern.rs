@@ -29,11 +29,18 @@ pub(super) fn problem(source: &str) -> Option<String> {
     )
 }
 
-pub(super) fn compile(source: &str, matches_case: bool, goes_over_lines: bool) -> Option<Rc<dyn Pattern>> {
+pub(super) fn compile(
+    source: &str,
+    matches_case: bool,
+    goes_over_lines: bool,
+) -> Option<Rc<dyn Pattern>> {
     let case = if matches_case { "" } else { "i" };
     let lines = if goes_over_lines { "m" } else { "" };
     let pattern = made(source, &format!("g{case}{lines}u")).ok()?;
-    let exec = Reflect::get(&pattern, &"exec".into()).ok()?.dyn_into().ok()?;
+    let exec = Reflect::get(&pattern, &"exec".into())
+        .ok()?
+        .dyn_into()
+        .ok()?;
     Some(Rc::new(PagePattern { pattern, exec }))
 }
 

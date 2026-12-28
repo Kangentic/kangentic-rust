@@ -46,7 +46,12 @@ impl BacklogMessages {
     }
 
     /// The task, unless it is in a workflow, which it would drop out of.
-    fn demotable(&self, repos: &Repos<'_>, project: &ProjectOf, task_id: &str) -> Result<Task, Failure> {
+    fn demotable(
+        &self,
+        repos: &Repos<'_>,
+        project: &ProjectOf,
+        task_id: &str,
+    ) -> Result<Task, Failure> {
         let task = repos.tasks().get_by_id(task_id)?;
         let task = task.ok_or_else(|| RefusalError::new(format!("Task {task_id} not found")))?;
         if let Some(title) = self.workflows.title(&task, &project.id) {
@@ -64,7 +69,9 @@ impl BacklogMessages {
         let task = self.demotable(&self.repos.kept(&project.id)?, project, &input.task_id)?;
         self.typed_messages.cancel(&input.task_id);
         self.deliveries.supersede(&input.task_id);
-        self.ends.clean_up(&task, &project.id, &project.path).await?;
+        self.ends
+            .clean_up(&task, &project.id, &project.path)
+            .await?;
 
         let backlog = self.kept_backlog(&project.id)?;
         let repos = self.repos.kept(&project.id)?;
@@ -90,7 +97,10 @@ impl BacklogMessages {
                     base64_data,
                     media_type: &file.media_type,
                 };
-                backlog.attachments().add(&project.path, &item.id, copy).map(drop)
+                backlog
+                    .attachments()
+                    .add(&project.path, &item.id, copy)
+                    .map(drop)
             });
             match copied {
                 Copied::Done => {}

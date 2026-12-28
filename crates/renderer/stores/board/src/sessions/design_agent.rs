@@ -75,10 +75,13 @@ pub fn idle_toast_subject(
     activity: ActivityState,
     reason: Option<Shared<ActivityReason>>,
 ) -> Option<IdleToastSubject> {
-    let session = state.sessions.iter().find(|session| session.id == session_id)?;
+    let session = state
+        .sessions
+        .iter()
+        .find(|session| session.id == session_id)?;
     let Some(task_id) = session.design_agent_for().filter(|id| !id.is_empty()) else {
-        let held =
-            activity == ActivityState::Idle && working_design_agent_id(state, &session.task_id).is_some();
+        let held = activity == ActivityState::Idle
+            && working_design_agent_id(state, &session.task_id).is_some();
         return (!held).then(|| IdleToastSubject {
             session: session.clone(),
             state: activity,

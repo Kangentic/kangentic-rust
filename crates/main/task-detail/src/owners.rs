@@ -163,8 +163,8 @@ impl DetailOwnerRegistry {
         requester: TaskDetailOwner,
     ) -> TaskDetailDestination {
         let existing = self.owners.get(detail).copied();
-        let focused =
-            existing.filter(|owner| *owner == requester || owner.host == TaskDetailHost::TaskPopOut);
+        let focused = existing
+            .filter(|owner| *owner == requester || owner.host == TaskDetailHost::TaskPopOut);
         let (web_contents_id, host) = (requester.web_contents_id, Some(requester.host));
         if let Some(owner) = focused {
             self.record(
@@ -190,7 +190,11 @@ impl DetailOwnerRegistry {
     }
 
     /// Takes over the complete set of details `reporter` has mounted.
-    pub fn sync_owned(&mut self, reporter: TaskDetailOwner, entries: &[OwnedDetail]) -> SyncOwnedResult {
+    pub fn sync_owned(
+        &mut self,
+        reporter: TaskDetailOwner,
+        entries: &[OwnedDetail],
+    ) -> SyncOwnedResult {
         let reported: HashSet<&OwnedDetail> = entries.iter().collect();
         let mut result = SyncOwnedResult::default();
         self.owners.retain(|detail, owner| {
@@ -223,8 +227,11 @@ impl DetailOwnerRegistry {
             reporter.web_contents_id,
             Some(reporter.host),
             || {
-                let displaced: Vec<String> =
-                    result.displaced.iter().map(|entry| entry.detail.key()).collect();
+                let displaced: Vec<String> = result
+                    .displaced
+                    .iter()
+                    .map(|entry| entry.detail.key())
+                    .collect();
                 let mut seen = HashSet::new();
                 let reported = entries.iter().filter(|entry| seen.insert(*entry));
                 json!({

@@ -1,7 +1,10 @@
 //! What the app asks of the search worker in the background: the cases of the original's
 //! `checkpoint-driver.test.ts` and `graph-facade.test.ts`. The test plays the worker's side.
 
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -13,7 +16,9 @@ use kangentic_retrieval_index::checkpoint_driver::{
     CHECKPOINT_INTERVAL, CheckpointDatabases, CheckpointDriver,
 };
 use kangentic_retrieval_index::graph_facade::GraphService;
-use kangentic_retrieval_index::retrieval_client::{RetrievalEvent, RetrievalEvents, RetrievalListener};
+use kangentic_retrieval_index::retrieval_client::{
+    RetrievalEvent, RetrievalEvents, RetrievalListener,
+};
 use kangentic_shared_content::retrieval::index_summary::{NO_SUMMARY_ACTIVITY, SummaryActivity};
 use kangentic_shared_types::{
     KnowledgeGraphBuildProgress, KnowledgeGraphSummaryCountsState, Number, SummaryChoice,
@@ -142,7 +147,10 @@ async fn has_the_worker_checkpoint_while_it_runs() {
 
     advance(CHECKPOINT_INTERVAL).await;
     let params = json!({ "projectIds": ["project-1", "project-2"] });
-    assert_eq!(worker.calls(), [("db.checkpoint", params, CallTimeout::Never)]);
+    assert_eq!(
+        worker.calls(),
+        [("db.checkpoint", params, CallTimeout::Never)]
+    );
     advance(CHECKPOINT_INTERVAL).await;
     assert_eq!(worker.call_count(), 2);
 
@@ -226,7 +234,10 @@ impl Map {
         self.service
             .set_on_build_progress(Arc::new(move |project_id, progress| {
                 let progress = serde_json::to_string(progress).unwrap();
-                heard.lock().unwrap().push(format!("{project_id} {progress}"));
+                heard
+                    .lock()
+                    .unwrap()
+                    .push(format!("{project_id} {progress}"));
             }));
     }
 
@@ -267,8 +278,9 @@ async fn passes_on_what_happens_to_a_map() {
     // Every map is read again after a restart.
     map.worker.tells(&RetrievalEvent::Respawned);
     assert!(map.heard().is_empty());
-    map.service
-        .set_project_ids(Arc::new(|| vec!["project-a".to_owned(), "project-b".to_owned()]));
+    map.service.set_project_ids(Arc::new(|| {
+        vec!["project-a".to_owned(), "project-b".to_owned()]
+    }));
     map.worker.tells(&RetrievalEvent::Ready);
     map.worker.tells(&RetrievalEvent::Respawned);
     assert_eq!(map.heard(), ["changed project-a", "changed project-b"]);
@@ -284,7 +296,10 @@ async fn passes_on_what_happens_to_a_map() {
 async fn asks_for_a_map_to_be_built_again() {
     let map = Map::new(Ok(first_build()));
     let dimensions = Number::from(384_u32);
-    let progress = map.service.mark_dirty(PROJECT_ID, "test-model", dimensions).await;
+    let progress = map
+        .service
+        .mark_dirty(PROJECT_ID, "test-model", dimensions)
+        .await;
     let expected: KnowledgeGraphBuildProgress = serde_json::from_value(first_build()).unwrap();
     assert_eq!(progress, Some(expected));
 
@@ -295,7 +310,10 @@ async fn asks_for_a_map_to_be_built_again() {
         .set_summary_names_on(Arc::new(move || read.load(Ordering::Relaxed)));
     for answer in [Ok(Value::Null), Err(restarting())] {
         map.worker.answers(answer);
-        let progress = map.service.mark_dirty(PROJECT_ID, "test-model", dimensions).await;
+        let progress = map
+            .service
+            .mark_dirty(PROJECT_ID, "test-model", dimensions)
+            .await;
         assert_eq!(progress, None);
         names_on.store(false, Ordering::Relaxed);
     }
@@ -354,17 +372,18 @@ async fn adds_what_the_scheduler_does_to_a_snapshot() {
     map.service.set_summary_names_on(Arc::new(|| true));
     let choice = json!({ "agent": "claude", "model": "claude-sonnet-5-5", "effort": "low" });
     let chosen: SummaryChoice = serde_json::from_value(choice.clone()).unwrap();
-    map.service.set_summary_activity(Arc::new(move |project_id| {
-        if project_id != PROJECT_ID {
-            return NO_SUMMARY_ACTIVITY;
-        }
-        SummaryActivity {
-            skipped: Number::from(7_u32),
-            state: KnowledgeGraphSummaryCountsState::Writing,
-            retry_in_ms: None,
-            choice: Some(chosen.clone()),
-        }
-    }));
+    map.service
+        .set_summary_activity(Arc::new(move |project_id| {
+            if project_id != PROJECT_ID {
+                return NO_SUMMARY_ACTIVITY;
+            }
+            SummaryActivity {
+                skipped: Number::from(7_u32),
+                state: KnowledgeGraphSummaryCountsState::Writing,
+                retry_in_ms: None,
+                choice: Some(chosen.clone()),
+            }
+        }));
     let snapshot = map
         .service
         .snapshot_wire(PROJECT_ID, "test-model", Some("key-1"))
@@ -383,7 +402,10 @@ async fn adds_what_the_scheduler_does_to_a_snapshot() {
     );
 
     map.worker.answers(Err(restarting()));
-    let refused = map.service.snapshot_wire(PROJECT_ID, "test-model", None).await;
+    let refused = map
+        .service
+        .snapshot_wire(PROJECT_ID, "test-model", None)
+        .await;
     assert_eq!(refused, Err(restarting()));
     assert_eq!(map.worker.calls()[1].1["knownProjectionKey"], Value::Null);
 }

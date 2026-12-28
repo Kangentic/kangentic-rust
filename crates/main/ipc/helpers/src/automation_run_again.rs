@@ -16,7 +16,8 @@ use kangentic_automations::{
 use kangentic_shared_content::automations::manifest::{automation_moves_task, is_exit_agent_row};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AutoCommandMode, AutomationRunAgainResult, AutomationTrigger, ColumnAutomation, Is, Swimlane, Task,
+    AutoCommandMode, AutomationRunAgainResult, AutomationTrigger, ColumnAutomation, Is, Swimlane,
+    Task,
 };
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
 
@@ -66,7 +67,10 @@ fn failed(error: impl Into<String>) -> AutomationRunAgainResult {
 
 impl Row<'_> {
     fn moves_task(self) -> bool {
-        self.automation.r#type.known().is_some_and(automation_moves_task)
+        self.automation
+            .r#type
+            .known()
+            .is_some_and(automation_moves_task)
     }
 
     fn is_at_turn_end(self) -> bool {
@@ -122,7 +126,12 @@ impl AutomationsAgain {
             None
         };
         let lock = self.locks.lock(task_id).await;
-        let task = self.engines.repos.kept(project_id)?.tasks().get_by_id(task_id)?;
+        let task = self
+            .engines
+            .repos
+            .kept(project_id)?
+            .tasks()
+            .get_by_id(task_id)?;
         let Some(task) = task else {
             return Ok(failed(TASK_IS_GONE));
         };
@@ -143,7 +152,11 @@ impl AutomationsAgain {
     }
 
     /// `readLatestReply`
-    async fn latest_reply(&self, project_id: &str, session_id: Option<String>) -> Option<LatestReply> {
+    async fn latest_reply(
+        &self,
+        project_id: &str,
+        session_id: Option<String>,
+    ) -> Option<LatestReply> {
         let session_id = session_id.filter(|id| !id.is_empty())?;
         let turn = TurnOfSession {
             project_id: project_id.to_owned(),
@@ -163,7 +176,8 @@ impl AutomationsAgain {
         reply: Option<LatestReply>,
     ) -> Result<AutomationRunAgainResult, Failure> {
         // A reply of another session than the task has now is as good as unreadable.
-        let of_this_session = |reply: &LatestReply| Some(&reply.session_id) == task.session_id.as_ref();
+        let of_this_session =
+            |reply: &LatestReply| Some(&reply.session_id) == task.session_id.as_ref();
         let agent_reply = row
             .is_at_turn_end()
             .then(|| reply.filter(of_this_session).and_then(|reply| reply.text));
@@ -179,7 +193,13 @@ impl AutomationsAgain {
             ran_out.abort_with("The operation was aborted due to timeout");
         });
         let ran = self
-            .execute(row, &task, &project_path, agent_reply, budget.signal().clone())
+            .execute(
+                row,
+                &task,
+                &project_path,
+                agent_reply,
+                budget.signal().clone(),
+            )
             .await;
         timers.clear(timer);
         let answer = match ran {
@@ -220,7 +240,9 @@ impl AutomationsAgain {
         let options = RowOptions {
             group_budget_ms: Some(budget_ms),
             on_progress: Some(self.progress.callback(&task.id)),
-            move_task: row.moves_task().then(|| self.mover(row, task, project_path)),
+            move_task: row
+                .moves_task()
+                .then(|| self.mover(row, task, project_path)),
             ..RowOptions::new(
                 signal,
                 self.deliverer(row.project_id, task),
@@ -253,7 +275,12 @@ impl AutomationsAgain {
         })
     }
 
-    fn deliver(&self, project_id: &str, task: &Rc<Task>, delivery: MessageDelivery) -> Result<(), Failure> {
+    fn deliver(
+        &self,
+        project_id: &str,
+        task: &Rc<Task>,
+        delivery: MessageDelivery,
+    ) -> Result<(), Failure> {
         let Some(session_id) = task.session_id.clone().filter(|id| !id.is_empty()) else {
             return Ok(());
         };
@@ -267,7 +294,8 @@ impl AutomationsAgain {
                 .resolve(project_id, task.agent.as_deref(), &task.id)?,
             freshly_spawned: false,
         };
-        let (outcomes, project_id, task) = (self.outcomes.clone(), project_id.to_owned(), task.clone());
+        let (outcomes, project_id, task) =
+            (self.outcomes.clone(), project_id.to_owned(), task.clone());
         let on_outcome = move |report| {
             let task = MessagedTask {
                 project_id: Some(&project_id),
@@ -299,6 +327,8 @@ impl AutomationsAgain {
 
 impl fmt::Debug for AutomationsAgain {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AutomationsAgain").finish_non_exhaustive()
+        formatter
+            .debug_struct("AutomationsAgain")
+            .finish_non_exhaustive()
     }
 }

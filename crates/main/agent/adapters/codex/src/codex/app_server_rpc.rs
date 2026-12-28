@@ -102,12 +102,17 @@ impl<'run> AppServer<'run> {
                 Ok(Some(ChildEvent::Exit(_) | ChildEvent::Close(_)) | None) => {
                     return Err(AppServerError::Exited);
                 }
-                Ok(Some(ChildEvent::Spawned | ChildEvent::Stderr(_) | ChildEvent::StdinFailed(_))) => {}
+                Ok(Some(
+                    ChildEvent::Spawned | ChildEvent::Stderr(_) | ChildEvent::StdinFailed(_),
+                )) => {}
             }
         }
     }
 
     fn send(&self, message: &Value) {
-        self.run.child.handle.write_stdin(line_of(message).as_bytes());
+        self.run
+            .child
+            .handle
+            .write_stdin(line_of(message).as_bytes());
     }
 }

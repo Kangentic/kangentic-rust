@@ -12,9 +12,9 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::{
-    Announced, CARD_NAME_WORDS, Content, Routing, announce_save, emit_changed, has_version, lane_of,
-    long_card_name_refusal, named_artifact, no_artifact, no_version, place_of, routed, store_of, task_of,
-    version_label, version_of, version_value,
+    Announced, CARD_NAME_WORDS, Content, Routing, announce_save, emit_changed, has_version,
+    lane_of, long_card_name_refusal, named_artifact, no_artifact, no_version, place_of, routed,
+    store_of, task_of, version_label, version_of, version_value,
 };
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
@@ -22,7 +22,10 @@ use crate::params::Params;
 use crate::response::CommandResponse;
 
 /// `handleArtifactRename`
-pub(crate) async fn rename_artifact(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn rename_artifact(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(name) = params.text("name").and_then(clean_artifact_name) else {
         return decline(format!("Pass name: {CARD_NAME_WORDS}."));
     };
@@ -58,7 +61,10 @@ fn version_number(value: &Value) -> Option<Number> {
 }
 
 /// `handleArtifactDelete`
-pub(crate) async fn delete_artifact(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn delete_artifact(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let (version, older_than) = (params.value("version"), params.value("olderThan"));
     if version.is_some() && older_than.is_some() {
         return decline("Pass version or olderThan, not both.");
@@ -138,7 +144,8 @@ pub(crate) async fn delete_artifact(params: Params<'_>, context: &CommandContext
             )
         }
         ArtifactRemoved::Versions(numbers) if numbers.is_empty() => {
-            let before = older_than.map_or_else(|| "undefined".to_owned(), |number| number.to_string());
+            let before =
+                older_than.map_or_else(|| "undefined".to_owned(), |number| number.to_string());
             CommandResponse::told(
                 format!("\"{name}\" has no version before v{before}, so nothing was deleted."),
                 json!({ "artifactId": id, "deleted": [] }),
@@ -159,12 +166,17 @@ pub(crate) async fn delete_artifact(params: Params<'_>, context: &CommandContext
 }
 
 /// `handleArtifactOpen`: the task's window shows the artifact, now or when it opens.
-pub(crate) async fn open_artifact(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn open_artifact(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let task = task_of(params, context)?;
     let number = task.display_id;
     let lane = lane_of(context, &task)?;
     let runs_no_agent = |role| matches!(role, Some(SwimlaneRole::Todo | SwimlaneRole::Done));
-    if let Some(lane) = lane.filter(|lane| runs_no_agent(lane.role.as_ref().and_then(OrUnknown::known))) {
+    if let Some(lane) =
+        lane.filter(|lane| runs_no_agent(lane.role.as_ref().and_then(OrUnknown::known)))
+    {
         return decline(format!(
             "Task #{number} is in {}, which runs no agent, so nothing switches its window to the Artifacts view. The owner opens its artifacts from the Artifacts chip on its card. Tell the owner which artifact to look at instead.",
             lane.name

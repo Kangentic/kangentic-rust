@@ -290,7 +290,10 @@ impl Ranked for RelatedWorkTask {
 /// The tasks an answer gets: those near enough to the best, at least [`MIN_HANDED`] and at most
 /// [`MAX_HANDED`], and then those the user picked.
 #[must_use]
-pub fn select_handed_tasks<Task: Ranked>(ranked: &[Task], pinned_keys: &HashSet<String>) -> Vec<Task> {
+pub fn select_handed_tasks<Task: Ranked>(
+    ranked: &[Task],
+    pinned_keys: &HashSet<String>,
+) -> Vec<Task> {
     let top = ranked.first().map_or(0.0, Ranked::score);
     let near = ranked
         .iter()

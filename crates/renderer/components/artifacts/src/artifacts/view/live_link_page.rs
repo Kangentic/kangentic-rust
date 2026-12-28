@@ -222,11 +222,14 @@ pub fn LiveLinkPage(
             let target: Rc<dyn BrowserNavigationTarget> = live.clone();
             let registration = live.app.navigation_targets.register(target);
             let escaped = Rc::clone(&live);
-            let hearing = live.app.elsewhere.on_live_link_escape(Box::new(move |guest| {
-                if escaped.guest_id.get().map(Number::from) == Some(guest) {
-                    escaped.leave();
-                }
-            }));
+            let hearing = live
+                .app
+                .elsewhere
+                .on_live_link_escape(Box::new(move |guest| {
+                    if escaped.guest_id.get().map(Number::from) == Some(guest) {
+                        escaped.leave();
+                    }
+                }));
             (registration, hearing)
         }
     });

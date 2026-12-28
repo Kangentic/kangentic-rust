@@ -11,14 +11,15 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, place_from_stored};
 use kangentic_agent_common::agent::host_files::{
-    HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite, HostFilesChanged,
-    JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,
+    HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite,
+    HostFilesChanged, JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,
 };
 use kangentic_agent_opencode::opencode::*;
 use kangentic_agent_opencode::spawn::{ParsedTranscript, RemoteProgramRun, SpawnOptions};
 use kangentic_agent_opencode::store::TimeWindow;
 use kangentic_shared_types::{
-    AgentExecutionServer, Number, PermissionMode, ResolvedExecutionTarget, StoredCliTarget, SubmissionContext,
+    AgentExecutionServer, Number, PermissionMode, ResolvedExecutionTarget, StoredCliTarget,
+    SubmissionContext,
 };
 use serde_json::{Value, json};
 
@@ -32,7 +33,8 @@ const EVENTS: &str = "/projects/my-app/.kangentic/sessions/s1/events.jsonl";
 const SESSION: &str = "ses_2349b5c91ffeKd6qajuUTR4clq";
 const DATABASE: &str = "/home/dev/.local/share/opencode/opencode.db";
 const LOGINS: &str = "/home/dev/.local/share/opencode/auth.json";
-const EXPORT_1: &str = include_str!("../../../../../../../tests/fixtures/opencode-1.19.5-export.json");
+const EXPORT_1: &str =
+    include_str!("../../../../../../../tests/fixtures/opencode-1.19.5-export.json");
 const URL: &str = "http://10.0.0.5:4096";
 
 #[test]
@@ -113,7 +115,12 @@ fn reads_events_and_session_ids() {
 }
 
 fn prints(bench: &Bench, text: &str) {
-    bench.programs.answers.lock().unwrap().push_back(printed(text));
+    bench
+        .programs
+        .answers
+        .lock()
+        .unwrap()
+        .push_back(printed(text));
 }
 
 /// An OpenCode at [`CLI`] that prints this version, already detected.
@@ -241,7 +248,10 @@ async fn remembers_which_folders_are_on_a_server() {
         ..terminal("pty-1")
     };
     adapter.build_command(&remote).unwrap();
-    assert_eq!(adapter.known_targets(), [(FOLDER.to_owned(), server.clone())]);
+    assert_eq!(
+        adapter.known_targets(),
+        [(FOLDER.to_owned(), server.clone())]
+    );
     adapter.build_command(&terminal("pty-1")).unwrap();
     assert!(adapter.known_targets().is_empty());
     let targets = ["/b", "/a"].map(|cwd| (cwd.to_owned(), server.clone()));
@@ -268,7 +278,11 @@ async fn makes_a_session_id_only_for_a_version_that_takes_one() {
             "{version}"
         );
         let id = made["agentSessionId"].as_str();
-        assert_eq!(id.is_some_and(|id| id.starts_with("ses_")), takes, "{version}");
+        assert_eq!(
+            id.is_some_and(|id| id.starts_with("ses_")),
+            takes,
+            "{version}"
+        );
 
         let target = server(Some("/srv/app"));
         if takes {
@@ -290,7 +304,11 @@ async fn makes_a_session_id_only_for_a_version_that_takes_one() {
         assert_eq!(bench.server.asked().len(), 2);
     }
     let (bench, adapter) = not_installed(Platform::Linux);
-    let made = json!(adapter.create_session_id("/gone/opencode", None, None).await);
+    let made = json!(
+        adapter
+            .create_session_id("/gone/opencode", None, None)
+            .await
+    );
     assert_eq!(made["outcome"], "not_asked");
     assert!(bench.programs.asked.lock().unwrap().is_empty());
 }
@@ -315,9 +333,14 @@ async fn asks_a_server_as_the_version_here_would() {
 fn credentials() -> Vec<String> {
     let held = |case: kangentic_port_fixtures::Case| {
         let sql: Vec<String> = case.argument(0);
-        sql.iter().any(|line| line.starts_with("INSERT")).then_some(sql)
+        sql.iter()
+            .any(|line| line.starts_with("INSERT"))
+            .then_some(sql)
     };
-    load("opencode-credentials").into_iter().find_map(held).unwrap()
+    load("opencode-credentials")
+        .into_iter()
+        .find_map(held)
+        .unwrap()
 }
 
 #[tokio::test]
@@ -363,7 +386,9 @@ async fn knows_whether_somebody_is_signed_in_to_a_distro() {
         let (bench, adapter) = not_installed(Platform::Windows);
         bench.programs.have_a_distro(variable);
         *bench.databases.0.lock().unwrap() = credentials();
-        bench.disk.put(&format!("{folder}/opencode/opencode.db"), "");
+        bench
+            .disk
+            .put(&format!("{folder}/opencode/opencode.db"), "");
         assert_eq!(adapter.probe_auth(cli).await, Some(false), "{variable}");
         bench
             .disk
@@ -421,20 +446,21 @@ async fn lists_the_models_and_drops_a_level_the_model_has_not() {
 /// The levels come from the catalog the plugin of OpenCode 2 writes.
 #[tokio::test]
 async fn passes_a_level_the_model_has() {
-    let catalog =
-        json!({ "kangenticOpenCodeCatalog": 1, "models": [{ "id": "a/one", "variants": ["high"] }] });
+    let catalog = json!({ "kangenticOpenCodeCatalog": 1, "models": [{ "id": "a/one", "variants": ["high"] }] });
     let bench = Bench::new(Platform::Linux, variables([]));
     bench.disk.put(CLI, "");
     let disk = Arc::clone(&bench.disk);
     let answers = Mutex::new(VecDeque::from(["v2.4.5", "a/one\n"]));
-    let write = move |request: kangentic_agent_common::utility_process::off_main_exec::HostExecRequest, _| {
-        let env = request.options.env.unwrap_or_default();
-        if let Some(path) = env.get("KANGENTIC_OPENCODE_CATALOG_PATH") {
-            disk.put(path, catalog.to_string());
-        }
-        let answer = printed(answers.lock().unwrap().pop_front().unwrap());
-        Box::pin(async move { answer }) as _
-    };
+    let write =
+        move |request: kangentic_agent_common::utility_process::off_main_exec::HostExecRequest,
+              _| {
+            let env = request.options.env.unwrap_or_default();
+            if let Some(path) = env.get("KANGENTIC_OPENCODE_CATALOG_PATH") {
+                disk.put(path, catalog.to_string());
+            }
+            let answer = printed(answers.lock().unwrap().pop_front().unwrap());
+            Box::pin(async move { answer }) as _
+        };
     bench
         .services
         .detection
@@ -550,11 +576,13 @@ async fn finds_the_session_of_a_terminal_in_the_database() {
             continue;
         }
         let (bench, adapter) = not_installed(Platform::Linux);
-        *bench.databases.0.lock().unwrap() = serde_json::from_value(capture["sql"].clone()).unwrap();
+        *bench.databases.0.lock().unwrap() =
+            serde_json::from_value(capture["sql"].clone()).unwrap();
         bench.disk.put(DATABASE, "");
         let started = tokio::time::Instant::now();
         let cwd = capture["cwd"].as_str().unwrap_or("/repo");
-        let id = adapter.session_id_from_filesystem(1_798_081_200_000, cwd, None, Arc::new(|| true));
+        let id =
+            adapter.session_id_from_filesystem(1_798_081_200_000, cwd, None, Arc::new(|| true));
         let id = id.await;
         found += usize::from(id.is_some());
         let waited = u64::try_from(started.elapsed().as_millis()).unwrap();
@@ -608,7 +636,10 @@ async fn a_text_without_a_time_counts_as_sent_after_the_export() {
             "info": { "id": "m1", "role": "user", "time": { "created": created } },
             "parts": [{ "type": "text", "text": "/compact" }],
         });
-        prints(&bench, &json!({ "info": {}, "messages": [message] }).to_string());
+        prints(
+            &bench,
+            &json!({ "info": {}, "messages": [message] }).to_string(),
+        );
         adapter.verify_submission(&typed).await
     };
     assert_eq!(verify(2000).await, Some(true));
@@ -643,7 +674,8 @@ async fn never_looks_here_for_a_session_that_is_elsewhere() {
     let distro = distro_target("/usr/bin/opencode");
     let remote = "/srv/remote";
     adapter.adopt_targets([(remote.to_owned(), server(None))]);
-    let asked = serde_json::from_value::<crate::support::PageRequest>(json!({ "maxBytes": 200 })).unwrap();
+    let asked =
+        serde_json::from_value::<crate::support::PageRequest>(json!({ "maxBytes": 200 })).unwrap();
     let asked = asked.into();
     for (cwd, place) in [(FOLDER, Some(distro.place())), (remote, None)] {
         let input = OpenCodeTranscriptInput {
@@ -663,7 +695,10 @@ async fn never_looks_here_for_a_session_that_is_elsewhere() {
         assert_eq!(read.source_path, None);
         let offsets = (read.window.next_byte_offset, read.window.end_byte);
         assert_eq!((offsets, read.window.total_bytes), ((50, 50), 0));
-        assert_eq!(adapter.locate_session_history_file(&session, cwd, place), None);
+        assert_eq!(
+            adapter.locate_session_history_file(&session, cwd, place),
+            None
+        );
         assert_eq!(
             page_answer(adapter.read_transcript_page(&session, cwd, &asked, place)),
             json!({ "status": "unavailable", "reason": "unsupported_agent" })
@@ -763,7 +798,10 @@ fn on_host<'a>(target: &'a CliTarget, pty_session_id: &'a str) -> SpawnOptions<'
 #[tokio::test]
 async fn starts_the_version_a_host_has() {
     for (version, plugin) in [
-        ("1.18.31\n", "/shell/.opencode/plugins/kangentic-activity.js"),
+        (
+            "1.18.31\n",
+            "/shell/.opencode/plugins/kangentic-activity.js",
+        ),
         (
             "welcome\n opencode v2.2.5\r\n",
             "/shell/.opencode/plugins/kangentic-activity/index.js",
@@ -775,7 +813,11 @@ async fn starts_the_version_a_host_has() {
         adapter.ensure_trust(Some(target.place())).await;
         adapter.ensure_trust(None).await;
         let made = adapter.create_session_id("opencode", Some(target.place()), None);
-        let outcome = if version.contains("v2") { "ok" } else { "not_asked" };
+        let outcome = if version.contains("v2") {
+            "ok"
+        } else {
+            "not_asked"
+        };
         assert_eq!(json!(made.await)["outcome"], outcome);
         let asked = std::mem::take(&mut *host.asked.lock().unwrap());
         assert_eq!(asked.len(), 1);
@@ -846,7 +888,10 @@ async fn reads_the_copy_of_a_hosts_export() {
         let (adapter, stored) = (&adapter, &stored);
         async move {
             let run = |file: String, args: Vec<String>| {
-                assert_eq!((&*file, &*args), ("opencode", &["--version".to_owned()][..]));
+                assert_eq!(
+                    (&*file, &*args),
+                    ("opencode", &["--version".to_owned()][..])
+                );
                 let stdout = version.to_owned();
                 async move {
                     Some(RemoteProgramRun {
@@ -889,7 +934,10 @@ async fn reads_the_copy_of_a_hosts_export() {
         assert_eq!(parsed, ParsedTranscript::default());
         assert!(adapter.transcript_usage(&input).is_none());
         let empty = read(7);
-        assert_eq!((empty.source_path, empty.window.next_byte_offset), (None, 7));
+        assert_eq!(
+            (empty.source_path, empty.window.next_byte_offset),
+            (None, 7)
+        );
     }
     bench.disk.put(&copy, EXPORT_1);
     let located = adapter.locate_session_history_file(SESSION, "/shell", place);
@@ -911,7 +959,12 @@ async fn reads_the_copy_of_a_hosts_export() {
         json!({ "inputTokens": 2468, "outputTokens": 112 })
     );
     assert!(adapter.transcript_tool_counts(&input).is_some());
-    assert!(!adapter.transcript_tool_result_tokens(&input).unwrap().is_empty());
+    assert!(
+        !adapter
+            .transcript_tool_result_tokens(&input)
+            .unwrap()
+            .is_empty()
+    );
     let later = OpenCodeTranscriptInput {
         window: TimeWindow {
             since_ms: Some(Number::new(9_007_199_254_740_991.0)),
@@ -943,7 +996,8 @@ async fn reads_a_server_as_its_major_version_does() {
     let v1 = json!([{ "info": { "id": "m1", "role": "user", "time": { "created": 5 } }, "parts": [{ "type": "text", "text": "hi" }] }]);
     let v2 = json!({ "data": [{ "id": "m1", "type": "user", "text": "hi", "time": { "created": 5 } }], "cursor": {} });
     let nothing = json!({ "data": [], "cursor": {} });
-    let read = async |adapter: &OpenCodeAdapter| adapter.parse_transcript(SESSION, FOLDER, None).await;
+    let read =
+        async |adapter: &OpenCodeAdapter| adapter.parse_transcript(SESSION, FOLDER, None).await;
     let on_server = |adapter: &OpenCodeAdapter| {
         adapter.adopt_targets([(FOLDER.to_owned(), server(None))]);
     };
@@ -1017,11 +1071,20 @@ async fn looks_for_a_typed_text_where_the_session_is() {
         serde_json::from_value(context).unwrap()
     };
     let (bench, adapter) = not_installed(Platform::Windows);
-    assert_eq!(adapter.verify_submission(&SubmissionContext::Paste).await, None);
+    assert_eq!(
+        adapter.verify_submission(&SubmissionContext::Paste).await,
+        None
+    );
     let nobody = json!({ "agentSessionId": "" });
-    assert_eq!(adapter.verify_submission(&context(nobody)).await, Some(false));
+    assert_eq!(
+        adapter.verify_submission(&context(nobody)).await,
+        Some(false)
+    );
     // No database here.
-    assert_eq!(adapter.verify_submission(&context(json!({}))).await, Some(false));
+    assert_eq!(
+        adapter.verify_submission(&context(json!({}))).await,
+        Some(false)
+    );
 
     let distro = json!(stored_distro());
     // No CLI is known there, and then no folder.
@@ -1034,7 +1097,10 @@ async fn looks_for_a_typed_text_where_the_session_is() {
     assert!(bench.programs.asked.lock().unwrap().is_empty());
 
     prints(&bench, "1.19.5");
-    prints(&bench, &json!({ "info": {}, "messages": [message] }).to_string());
+    prints(
+        &bench,
+        &json!({ "info": {}, "messages": [message] }).to_string(),
+    );
     let typed = context(json!({ "cliTarget": distro }));
     let found = adapter.verify_submission(&typed).await;
     let asked = bench.programs.asked.lock().unwrap().len();
@@ -1068,7 +1134,8 @@ async fn finds_the_session_a_terminal_made() {
     assert_eq!(before.elapsed(), std::time::Duration::ZERO);
 
     let claimed = HashSet::new();
-    let store = |cwd, target| json!(adapter.session_id_store_evidence(cwd, target, Some(1000), &claimed));
+    let store =
+        |cwd, target| json!(adapter.session_id_store_evidence(cwd, target, Some(1000), &claimed));
     assert_eq!(store(FOLDER, None), "unknown");
     assert_eq!(store("/elsewhere", Some(&host)), "unknown");
     for case in load("opencode-evidence") {

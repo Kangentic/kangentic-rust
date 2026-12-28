@@ -48,8 +48,8 @@ use tokio::runtime::Handle;
 use crate::background::begin_at_once;
 use crate::error::AccountError;
 use crate::folder::{
-    AccountFolderProblemCode, AccountFolderReport, FolderDisk, FolderError, KnownHomes, ProvisionInput,
-    accounts_root_of,
+    AccountFolderProblemCode, AccountFolderReport, FolderDisk, FolderError, KnownHomes,
+    ProvisionInput, accounts_root_of,
 };
 use crate::identity::filled;
 use crate::inherited_home::DefaultHomeOrigin;
@@ -64,7 +64,8 @@ pub use login::{AddKeyFileRefusal, SignInEnd};
 pub use plan::{DoubtCause, PlanOutcome};
 pub use spawn::{
     BackgroundRunAccount, ResolvedAccount, SpawnRequest, SpawnResume, conversation_account_of,
-    note_launch_not_signed_in, resolve_background_run_account, resolve_spawn_account, resume_account_match,
+    note_launch_not_signed_in, resolve_background_run_account, resolve_spawn_account,
+    resume_account_match,
 };
 
 /// Failures in a row of a kind that also happens once, before one is reported.
@@ -115,14 +116,21 @@ pub trait AccountServiceHost: Send + Sync + 'static {
     fn write_config(&self, next: AgentAccountsConfig);
     fn disk(&self) -> &dyn FolderDisk;
     /// `provisionAccountFolder`, which is [`AccountFolders::provision`](crate::folder::AccountFolders::provision).
-    fn refresh_folder(&self, input: ProvisionInput) -> Later<Result<AccountFolderReport, FolderError>>;
+    fn refresh_folder(
+        &self,
+        input: ProvisionInput,
+    ) -> Later<Result<AccountFolderReport, FolderError>>;
     /// Where the agent's CLI is, or `None` when it is not there.
     fn cli_path(&self, agent: &str) -> Later<Result<Option<String>, AnyError>>;
     /// The same for the list, which starts no CLI. An earlier run of the app may have found the answer.
     fn listed_cli_path(&self, agent: &str) -> Later<Result<Option<String>, AnyError>>;
     fn cli_version(&self, agent: &str) -> Later<Result<Option<String>, AnyError>>;
     /// Whether the CLI runs where the account folders of this computer do not reach, such as in WSL.
-    fn uses_remote_target(&self, agent: &str, known_cli_path: Option<&str>) -> Later<Result<bool, AnyError>>;
+    fn uses_remote_target(
+        &self,
+        agent: &str,
+        known_cli_path: Option<&str>,
+    ) -> Later<Result<bool, AnyError>>;
     /// Called when the provider newly refuses an account.
     ///
     /// # Errors
@@ -149,7 +157,11 @@ pub trait AccountServiceHost: Send + Sync + 'static {
     ///
     /// # Errors
     /// When they could not be moved. That is reported here.
-    fn repoint_sessions(&self, home_account_id: &str, to_account_id: &str) -> Result<usize, AnyError>;
+    fn repoint_sessions(
+        &self,
+        home_account_id: &str,
+        to_account_id: &str,
+    ) -> Result<usize, AnyError>;
     /// Whether no window of the app had the focus since then.
     fn app_unfocused_since(&self, since_ms: Number) -> bool;
     fn now_ms(&self) -> Number;
@@ -204,7 +216,9 @@ pub struct AccountService(Arc<Inner>);
 
 impl fmt::Debug for AccountService {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AccountService").finish_non_exhaustive()
+        formatter
+            .debug_struct("AccountService")
+            .finish_non_exhaustive()
     }
 }
 
@@ -442,7 +456,11 @@ impl Inner {
     }
 
     /// The variables of a run on the account, or `None` when it cannot run.
-    fn env_for(&self, account: &AgentAccount, support: Option<&AgentAccountSupport>) -> Option<Environment> {
+    fn env_for(
+        &self,
+        account: &AgentAccount,
+        support: Option<&AgentAccountSupport>,
+    ) -> Option<Environment> {
         let Some(support) = support.filter(|_| account.kind != AgentAccountKind::Default) else {
             return Some(Environment::new());
         };
@@ -464,7 +482,8 @@ impl Inner {
     }
 
     fn report(&self, problem: AccountProblem, agent: &str, facts: AccountProblemFacts) {
-        self.reports.problem(problem, agent, facts, None, &Tags::new());
+        self.reports
+            .problem(problem, agent, facts, None, &Tags::new());
     }
 
     fn report_error(
@@ -552,7 +571,9 @@ impl Inner {
         let mut tags = Tags::new();
         let kind = run_failure.map_or("unknown", |failure| failure.kind.as_str());
         tags.insert("run_failure".to_owned(), kind.to_owned());
-        if let Some(failure) = run_failure.filter(|failure| failure.kind == ExecFailureKind::ExitCode) {
+        if let Some(failure) =
+            run_failure.filter(|failure| failure.kind == ExecFailureKind::ExitCode)
+        {
             let code = failure.exit_code.filter(|code| (0..=255).contains(code));
             let code = code.map_or_else(|| "other".to_owned(), |code| code.to_string());
             tags.insert("run_exit".to_owned(), code);
@@ -565,7 +586,9 @@ impl Inner {
     }
 
     async fn add_cli_version(&self, tags: &mut Tags, agent: &str) {
-        let version = host_answer(self.host.cli_version(agent)).await.unwrap_or(None);
+        let version = host_answer(self.host.cli_version(agent))
+            .await
+            .unwrap_or(None);
         let version = cli_version_tag(version.as_deref()).to_owned();
         tags.insert("agent_cli_version".to_owned(), version);
     }
@@ -615,8 +638,8 @@ impl Inner {
 
     fn switch_to(&self, account_id: &str) -> Result<bool, AccountError> {
         let account = self.account(account_id)?;
-        let Some(account) =
-            account.filter(|account| !is_hidden_account(account) && has_room(account, self.now_seconds()))
+        let Some(account) = account
+            .filter(|account| !is_hidden_account(account) && has_room(account, self.now_seconds()))
         else {
             return Ok(false);
         };
@@ -663,8 +686,8 @@ impl Inner {
             return Ok(vec![None]);
         };
         let mut candidates = self.accounts_of(agent)?;
-        let is_known =
-            filled(account_id).is_some_and(|wanted| candidates.iter().any(|account| account.id == wanted));
+        let is_known = filled(account_id)
+            .is_some_and(|wanted| candidates.iter().any(|account| account.id == wanted));
         if is_known {
             candidates.retain(|account| Some(account.id.as_str()) == account_id);
         } else {
@@ -719,7 +742,10 @@ impl AccountService {
     }
 
     /// Starts a method that answers later.
-    fn start<Answer: Send + 'static, Work>(&self, work: impl FnOnce(Arc<Inner>) -> Work) -> Later<Answer>
+    fn start<Answer: Send + 'static, Work>(
+        &self,
+        work: impl FnOnce(Arc<Inner>) -> Work,
+    ) -> Later<Answer>
     where
         Work: Future<Output = Answer> + Send + 'static,
     {
@@ -759,7 +785,10 @@ impl AccountService {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn ensure_default_account(&self, agent: &str) -> Result<Option<AgentAccount>, AccountError> {
+    pub fn ensure_default_account(
+        &self,
+        agent: &str,
+    ) -> Result<Option<AgentAccount>, AccountError> {
         let _turn = self.0.turn.lock();
         self.0.ensure_default_account(agent)
     }
@@ -847,13 +876,18 @@ impl AccountService {
 
     /// One card for each agent whose CLI is there.
     #[must_use]
-    pub fn cards(&self) -> Later<Result<Vec<kangentic_shared_types::AgentAccountsCard>, AccountError>> {
+    pub fn cards(
+        &self,
+    ) -> Later<Result<Vec<kangentic_shared_types::AgentAccountsCard>, AccountError>> {
         self.start(|inner| async move { inner.cards().await })
     }
 
     /// Asks the CLI who is signed in to the account, and keeps the list in step with the answer.
     #[must_use]
-    pub fn refresh_identity(&self, account_id: &str) -> Later<Result<Option<AgentAccount>, AccountError>> {
+    pub fn refresh_identity(
+        &self,
+        account_id: &str,
+    ) -> Later<Result<Option<AgentAccount>, AccountError>> {
         let account_id = account_id.to_owned();
         self.start(|inner| async move { inner.refresh_identity(&account_id).await })
     }
@@ -904,7 +938,10 @@ impl AccountService {
     /// Adds an account with a folder of its own, which waits for its sign-in. `None` for an agent whose accounts
     /// are not folders.
     #[must_use]
-    pub fn create_folder_account(&self, agent: &str) -> Later<Result<Option<AgentAccount>, AccountError>> {
+    pub fn create_folder_account(
+        &self,
+        agent: &str,
+    ) -> Later<Result<Option<AgentAccount>, AccountError>> {
         let agent = agent.to_owned();
         self.start(|inner| async move { inner.create_folder_account(&agent).await })
     }
@@ -997,7 +1034,9 @@ impl AccountService {
 impl Inner {
     fn is_readable_file(&self, path: &str) -> bool {
         let disk = self.host.disk();
-        let is_file = disk.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File);
+        let is_file = disk
+            .stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File);
         // Node's check of the right to read says yes to every file on Windows.
         is_file && (self.platform.is_windows() || disk.read_start(path, 1).is_ok())
     }

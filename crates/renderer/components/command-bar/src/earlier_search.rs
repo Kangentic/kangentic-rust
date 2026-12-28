@@ -89,7 +89,8 @@ pub fn match_earlier_entries(
             return Some(found);
         };
         let prompt = entry.first_prompt.as_deref();
-        let name = command_terminal_history_name(entry.label.as_deref(), prompt).unwrap_or_default();
+        let name =
+            command_terminal_history_name(entry.label.as_deref(), prompt).unwrap_or_default();
         let prompt = prompt.unwrap_or_default();
         let (lower_name, lower_prompt) = (name.to_lowercase(), prompt.to_lowercase());
         let is_here = |word: &String| lower_name.contains(word) || lower_prompt.contains(word);

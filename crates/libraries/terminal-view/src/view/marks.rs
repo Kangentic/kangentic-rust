@@ -200,7 +200,11 @@ impl Marks {
             self.remove_with_line(number);
         }
         self.settle();
-        for placed in self.placed.values_mut().filter(|placed| placed.on_alternate) {
+        for placed in self
+            .placed
+            .values_mut()
+            .filter(|placed| placed.on_alternate)
+        {
             placed.on_alternate = false;
             placed.line += self.trimmed[0] - self.trimmed[1];
         }
@@ -221,7 +225,10 @@ impl Marks {
                 content.normal_buffer()
             };
             let line = i32::try_from(placed.line - buffer.trimmed as i64).ok()?;
-            (line >= 0).then_some(Mark { line, ..placed.mark })
+            (line >= 0).then_some(Mark {
+                line,
+                ..placed.mark
+            })
         })
     }
 }

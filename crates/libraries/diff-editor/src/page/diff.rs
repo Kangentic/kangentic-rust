@@ -264,7 +264,10 @@ impl Inner {
 }
 
 /// Runs something on the state of a viewer that is still there.
-pub(super) fn act(inner: &Weak<Inner>, work: impl FnOnce(&mut State) -> Result<(), Error> + 'static) {
+pub(super) fn act(
+    inner: &Weak<Inner>,
+    work: impl FnOnce(&mut State) -> Result<(), Error> + 'static,
+) {
     if let Some(inner) = inner.upgrade() {
         inner.act(work);
     }
@@ -342,7 +345,10 @@ impl DiffEditor {
             let pane = Pane::new(Text::new(text), coloring, measured, PaneOptions::default());
             SideView::new(side, pane, &font, options.theme)
         };
-        let sides = [side(Side::Original, original)?, side(Side::Modified, modified)?];
+        let sides = [
+            side(Side::Original, original)?,
+            side(Side::Modified, modified)?,
+        ];
         let mut sash = Node::new(
             "div",
             if platform == Platform::Mac {
@@ -506,7 +512,10 @@ impl Overview {
             root.add(&canvas.node)?;
             Ok::<_, Error>(canvas)
         };
-        let canvases = [canvas(Side::Original, ONE_OVERVIEW)?, canvas(Side::Modified, 0)?];
+        let canvases = [
+            canvas(Side::Original, ONE_OVERVIEW)?,
+            canvas(Side::Modified, 0)?,
+        ];
         Ok(Self {
             root,
             viewport,
@@ -598,9 +607,12 @@ impl State {
             )?;
         }
         let overview = self.overview.root.element.clone();
-        self.listen(&overview, "wheel", Order::Holding, |state, event: &WheelEvent| {
-            state.wheel(Side::Modified, event)
-        })?;
+        self.listen(
+            &overview,
+            "wheel",
+            Order::Holding,
+            |state, event: &WheelEvent| state.wheel(Side::Modified, event),
+        )?;
         self.listen_to_resizes()?;
         self.listen_to_mouse()?;
         self.listen_to_keys()?;
@@ -700,7 +712,11 @@ impl State {
     fn choose_sides(&mut self) {
         let is_narrow = self.options.is_inline_when_narrow && self.size.0 <= INLINE_UP_TO;
         self.is_side_by_side = self.options.is_side_by_side && !is_narrow && !self.stays_inline;
-        let beside = if self.is_side_by_side { " side-by-side" } else { "" };
+        let beside = if self.is_side_by_side {
+            " side-by-side"
+        } else {
+            ""
+        };
         self.root
             .class(&format!("monaco-diff-editor has-diff-overview{beside}"));
     }
@@ -747,7 +763,9 @@ impl State {
             float(sizes.glyphs + sizes.numbers_width).max(5.0)
         };
         let widths = [left, width - left - float(OVERVIEW)];
-        for (side, (place, own_width)) in BOTH.into_iter().zip([(0.0, widths[0]), (left, widths[1])]) {
+        for (side, (place, own_width)) in
+            BOTH.into_iter().zip([(0.0, widths[0]), (left, widths[1])])
+        {
             let banner = self.bannering[at(side)].height();
             let view = self.side(side);
             view.outer.pixels("left", place);
@@ -934,7 +952,8 @@ impl State {
         }
         self.is_comparing = false;
         let counts = BOTH.map(|side| self.pane(side).text().count());
-        self.folds.update(&diff.changes, counts[0], counts[1], FOLDS);
+        self.folds
+            .update(&diff.changes, counts[0], counts[1], FOLDS);
         if !self.options.hides_unchanged {
             self.folds.hide_all();
         }
@@ -962,7 +981,10 @@ impl State {
             let pane = &side.pane;
             let others = side.other_zones();
             let zones = pane.layout().zones().iter();
-            let others: Vec<Zone> = zones.filter(|zone| others.contains(&zone.id)).copied().collect();
+            let others: Vec<Zone> = zones
+                .filter(|zone| others.contains(&zone.id))
+                .copied()
+                .collect();
             added_heights(pane.rows(), pane.text().count(), &others, ROW_HEIGHT)
         };
         let [original, modified] = &self.sides;
@@ -1024,7 +1046,10 @@ impl State {
 
     pub(super) fn top_of(&self, side: Side, place: Position) -> i64 {
         let pane = self.pane(side);
-        let row = pane.rows().to_rows(pane.text(), place, BreakSide::Either).line;
+        let row = pane
+            .rows()
+            .to_rows(pane.text(), place, BreakSide::Either)
+            .line;
         i64::try_from(pane.layout().top(row)).unwrap_or(0)
     }
 
@@ -1058,7 +1083,10 @@ impl State {
     fn with_deleted<T>(&self, change: &Change, work: impl FnOnce(&DeletedLines<'_>) -> T) -> T {
         let [original, modified] = &self.sides;
         let (original, pane) = (&original.pane, &modified.pane);
-        let coloring = self.deleted_coloring.as_ref().unwrap_or(original.coloring());
+        let coloring = self
+            .deleted_coloring
+            .as_ref()
+            .unwrap_or(original.coloring());
         let font = pane.font();
         let widths = CharacterWidths {
             half: font.half,
@@ -1077,7 +1105,13 @@ impl State {
             tokens: &|line| coloring.tokens(original.text(), line),
             breaks: &|line| {
                 let column = pane.sizes().wraps_at;
-                Breaks::new(original.text().line(line), Vec::new(), tab_size, column, widths)
+                Breaks::new(
+                    original.text().line(line),
+                    Vec::new(),
+                    tab_size,
+                    column,
+                    widths,
+                )
             },
             deleted: &deleted,
             tab_size,
@@ -1109,7 +1143,8 @@ impl State {
                 margin: Some(Node::new("div", "gutter-delete")?),
             },
             Filling::DeletedLines(change) => {
-                let class = "view-lines line-delete line-delete-selectable monaco-mouse-cursor-text";
+                let class =
+                    "view-lines line-delete line-delete-selectable monaco-mouse-cursor-text";
                 let mut lines = Node::new("div", class)?;
                 self.font.apply(&mut lines);
                 let mut margin = Node::new("div", "inline-deleted-margin-view-zone")?;
@@ -1218,7 +1253,10 @@ impl State {
         // They are known from now on.
         self.mark_brackets(side);
         self.events.push(Event::Colored(side));
-        if side == Side::Original && !std::mem::take(&mut self.keeps_deleted) && !self.is_side_by_side {
+        if side == Side::Original
+            && !std::mem::take(&mut self.keeps_deleted)
+            && !self.is_side_by_side
+        {
             // The deleted lines are drawn from it.
             self.align()?;
         }
@@ -1255,7 +1293,11 @@ impl State {
                 injections.entry(place.line).or_default().push(Injected {
                     offset: place.column - 1,
                     text: [0xA0].into(),
-                    class: format!("{} colorpicker-color-decoration", styles::swatch_class(&color)).into(),
+                    class: format!(
+                        "{} colorpicker-color-decoration",
+                        styles::swatch_class(&color)
+                    )
+                    .into(),
                     affects_letter_spacing: true,
                     width: Some(SWATCH_WIDTH * f64::from(FONT_SIZE)),
                 });
@@ -1344,7 +1386,9 @@ impl State {
             let pane = &self.sides[index].pane;
             let row_of = |line: usize| {
                 let place = Position::new(line, 1);
-                pane.rows().to_rows(pane.text(), place, BreakSide::Either).line
+                pane.rows()
+                    .to_rows(pane.text(), place, BreakSide::Either)
+                    .line
             };
             let ranges = changes
                 .iter()
@@ -1435,7 +1479,9 @@ impl State {
         event.stop_propagation();
         let (across, down) = wheel.distances(self.platform == Platform::Mac);
         let pane = self.pane(side);
-        let to = |axis: Axis, distance: i64| (distance != 0).then(|| axis.valid(axis.position() + distance));
+        let to = |axis: Axis, distance: i64| {
+            (distance != 0).then(|| axis.valid(axis.position() + distance))
+        };
         self.scroll(side, to(pane.across(), across), to(pane.down(), down));
         Ok(())
     }
@@ -1462,7 +1508,8 @@ impl State {
         self.hiding[at(side)] = Some(Timer::after(BAR_WAIT, move || {
             act(&itself, move |state| {
                 let view = &mut state.sides[at(side)];
-                if !state.is_over[at(side)] && !view.across.is_dragged() && !view.down.is_dragged() {
+                if !state.is_over[at(side)] && !view.across.is_dragged() && !view.down.is_dragged()
+                {
                     view.across.want(false)?;
                     view.down.want(false)?;
                 }

@@ -4,7 +4,9 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{BacklogTask, ImportSource};
-use kangentic_ui_common::data_table::{DATA_TABLE_GRIP_WIDTH_PX, DataTable, TableFn, column_cell_props};
+use kangentic_ui_common::data_table::{
+    DATA_TABLE_GRIP_WIDTH_PX, DataTable, TableFn, column_cell_props,
+};
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_hooks::use_backlog_drag_drop::use_backlog_drag_drop;
@@ -18,7 +20,9 @@ use kangentic_ui_stores::backlog::{Backlog, BacklogState};
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::{Rows, Shared};
 use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
-use web_sys::{Element as WebElement, ScrollBehavior, ScrollIntoViewOptions, ScrollLogicalPosition};
+use web_sys::{
+    Element as WebElement, ScrollBehavior, ScrollIntoViewOptions, ScrollLogicalPosition,
+};
 
 use crate::backlog_bulk_toolbar::BacklogBulkToolbar;
 use crate::backlog_context_menu::{BacklogContextMenu, MENU_TRIGGER_GAP_PX, MenuAlign};
@@ -91,8 +95,11 @@ fn use_scroll_to_item(backlog: &Backlog) {
             }
         });
         page::next_frame(move || {
-            let row = page::document()
-                .and_then(|document| document.query_selector(&format!("[data-row-id=\"{id}\"]")).ok()?);
+            let row = page::document().and_then(|document| {
+                document
+                    .query_selector(&format!("[data-row-id=\"{id}\"]"))
+                    .ok()?
+            });
             if let Some(row) = row {
                 let options = ScrollIntoViewOptions::new();
                 options.set_block(ScrollLogicalPosition::Center);
@@ -196,7 +203,12 @@ pub fn BacklogView() -> Element {
     let edit = use_callback({
         let backlog = backlog.clone();
         move |id: String| {
-            let item = backlog.get().items.iter().find(|item| item.id == id).cloned();
+            let item = backlog
+                .get()
+                .items
+                .iter()
+                .find(|item| item.id == id)
+                .cloned();
             if let Some(item) = item {
                 backlog.set(|state| state.editing_item = Some(item));
             }
@@ -208,7 +220,9 @@ pub fn BacklogView() -> Element {
             if stores.configs.get().config.skip_delete_confirm {
                 drop(stores.backlog.delete_item(&id));
             } else {
-                stores.backlog.set(|state| state.pending_delete_id = Some(id));
+                stores
+                    .backlog
+                    .set(|state| state.pending_delete_id = Some(id));
             }
         }
     });
@@ -256,7 +270,13 @@ pub fn BacklogView() -> Element {
     let open_row_menu = use_callback({
         let backlog = backlog.clone();
         move |(id, button): (String, WebElement)| {
-            let Some(item) = backlog.get().items.iter().find(|item| item.id == id).cloned() else {
+            let Some(item) = backlog
+                .get()
+                .items
+                .iter()
+                .find(|item| item.id == id)
+                .cloned()
+            else {
                 return;
             };
             let anchor = button.get_bounding_client_rect();
@@ -308,7 +328,10 @@ pub fn BacklogView() -> Element {
             }
         }
     } else {
-        let ids: Vec<DragId> = shown_items.iter().map(|item| item.id.as_str().into()).collect();
+        let ids: Vec<DragId> = shown_items
+            .iter()
+            .map(|item| item.id.as_str().into())
+            .collect();
         let (starts, ends, cancels, shows) = (drag.clone(), drag.clone(), drag.clone(), drag);
         let (dropped_items, dragged_items) = (shown_items.clone(), shown_items.clone());
         let dragged_columns = columns.clone();

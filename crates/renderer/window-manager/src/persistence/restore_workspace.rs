@@ -80,7 +80,8 @@ pub fn resume_restored_tasks(app: &WindowsApp, project_id: &str) {
     let board = app.board.get();
     let on_board: HashSet<&str> = board.tasks.iter().map(|task| task.id.as_str()).collect();
     for window in app.layers.board.get().live_windows() {
-        if window.kind == WindowContentKind::TaskDetail && on_board.contains(window.anchor.as_str()) {
+        if window.kind == WindowContentKind::TaskDetail && on_board.contains(window.anchor.as_str())
+        {
             app.host.resume_on_open(&window.anchor, project_id);
         }
     }

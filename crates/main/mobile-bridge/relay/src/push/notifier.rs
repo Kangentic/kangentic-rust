@@ -19,7 +19,9 @@ use regex::Regex;
 use serde::Serialize;
 use tokio::runtime::Handle;
 
-use super::clear_ledger::{OutstandingNotification, PickedClear, PushClearIdentity, PushClearLedger};
+use super::clear_ledger::{
+    OutstandingNotification, PickedClear, PushClearIdentity, PushClearLedger,
+};
 use super::registration_store::{PushRegistration, PushRegistrationEntry, Registrations};
 use super::wake_channel::{DataKey, Sending, WakeChannel, WakeMessage, WakePriority, WakeResult};
 use crate::queue::Queue;
@@ -170,7 +172,10 @@ pub fn collect_connected_device_ids<'a>(
         .collect()
 }
 
-#[expect(clippy::expect_used, reason = "the pattern is fixed, and a test runs it")]
+#[expect(
+    clippy::expect_used,
+    reason = "the pattern is fixed, and a test runs it"
+)]
 static PUSH_TOKEN: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"Expo(?:nent)?PushToken\[[^\]]*\]").expect("a fixed pattern"));
 
@@ -198,7 +203,11 @@ fn fits_budget(plaintext: &impl Serialize) -> bool {
 
 /// Halves the body until the message fits. The body is sent twice, because older phones read it as the
 /// detail.
-fn fit_automation_text(mut plaintext: PushEnvelopePlaintext, title: &str, body: &str) -> (String, String) {
+fn fit_automation_text(
+    mut plaintext: PushEnvelopePlaintext,
+    title: &str,
+    body: &str,
+) -> (String, String) {
     let title = truncate_text(title, AUTOMATION_TITLE_MAX_CHARS);
     plaintext.title = Some(title.clone());
     let mut max_body_chars = body.chars().count();
@@ -214,7 +223,10 @@ fn fit_automation_text(mut plaintext: PushEnvelopePlaintext, title: &str, body: 
     }
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a time in milliseconds is exact")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a time in milliseconds is exact"
+)]
 const fn wire_time(milliseconds: i64) -> f64 {
     milliseconds as f64
 }
@@ -286,7 +298,12 @@ impl Notice {
         }
     }
 
-    fn record(&self, task_id: &str, now: i64, bound_at_resolution: bool) -> OutstandingNotification {
+    fn record(
+        &self,
+        task_id: &str,
+        now: i64,
+        bound_at_resolution: bool,
+    ) -> OutstandingNotification {
         OutstandingNotification {
             identity: PushClearIdentity {
                 category: self.category,
@@ -432,8 +449,15 @@ impl PushNotifier {
 
     /// The session manager's `session-changed`. A task that runs again settles that it did not.
     pub fn session_changed(&self, session_id: &str, session: &Session) {
-        let is_workflow_agent = session.workflow_id.iter().flatten().any(|id| !id.is_empty());
-        if session.status != SessionStatus::Running || session.transient == Some(true) || is_workflow_agent {
+        let is_workflow_agent = session
+            .workflow_id
+            .iter()
+            .flatten()
+            .any(|id| !id.is_empty());
+        if session.status != SessionStatus::Running
+            || session.transient == Some(true)
+            || is_workflow_agent
+        {
             return;
         }
         let (project_id, task_id) = (session.project_id.clone(), session.task_id.clone());
@@ -501,7 +525,13 @@ impl PushNotifier {
             session_kind: None,
             swimlane_id: None,
         };
-        let mut sent = Notice::new(context, &subject, "", PushCategory::InputRequired, String::new());
+        let mut sent = Notice::new(
+            context,
+            &subject,
+            "",
+            PushCategory::InputRequired,
+            String::new(),
+        );
         let now = self.0.parts.clock.now();
         let (title, body) = fit_automation_text(sent.plaintext(now), &notice.title, &notice.body);
         sent.detail.clone_from(&body);
@@ -651,7 +681,12 @@ impl Shared {
                 wait_kind: snapshot.permission_wait_kind,
                 written: None,
             };
-            self.notify_session(session_id, PushCategory::InputRequired, String::new(), dispatch);
+            self.notify_session(
+                session_id,
+                PushCategory::InputRequired,
+                String::new(),
+                dispatch,
+            );
         }
     }
 
@@ -767,8 +802,9 @@ impl Shared {
         let accepts_clears = registration.accepts_clears == Some(true);
         let subject = &notice.cooldown_subject;
         // Nothing settles a finished workflow, and what the user asked for stays until they dismiss it.
-        let clear_key = (accepts_clears && category != PushCategory::WorkflowComplete && !user_requested)
-            .then(|| format!("{subject}|{category}"));
+        let clear_key =
+            (accepts_clears && category != PushCategory::WorkflowComplete && !user_requested)
+                .then(|| format!("{subject}|{category}"));
         let cooldown_key = format!("{device_id}|{subject}|{category}");
         if !user_requested {
             if let Some(categories) = &registration.categories
@@ -779,8 +815,13 @@ impl Shared {
             if is_connected {
                 if let Some(clear_key) = &clear_key {
                     // The phone posts this one itself. It gives a Command Terminal's no task.
-                    let is_terminal = notice.context.session_kind == Some(PushSessionKind::CommandTerminal);
-                    let task_id = if is_terminal { "" } else { &notice.context.task_id };
+                    let is_terminal =
+                        notice.context.session_kind == Some(PushSessionKind::CommandTerminal);
+                    let task_id = if is_terminal {
+                        ""
+                    } else {
+                        &notice.context.task_id
+                    };
                     let record = notice.record(task_id, now, true);
                     state.ledger.record_dispatched(device_id, clear_key, record);
                 }
@@ -904,16 +945,20 @@ impl Shared {
         );
         let (shared, removed_id) = (Arc::clone(self), device_id.clone());
         let removing =
-            tokio::task::spawn_blocking(move || shared.parts.registrations.remove(&removed_id)).await;
+            tokio::task::spawn_blocking(move || shared.parts.registrations.remove(&removed_id))
+                .await;
         if let Err(error) = removing {
             tracing::warn!(%error, "dropping a push registration failed");
         }
-        Self::run(self, move |shared| shared.state().ledger.drop_device(&device_id));
+        Self::run(self, move |shared| {
+            shared.state().ledger.drop_device(&device_id)
+        });
     }
 
     fn resolve_session_category(self: &Arc<Self>, session_id: &str, category: PushCategory) {
         self.resolve_clears(|notification| {
-            notification.identity.category == category && notification.identity.session_id == session_id
+            notification.identity.category == category
+                && notification.identity.session_id == session_id
         });
     }
 
@@ -930,7 +975,11 @@ impl Shared {
         });
     }
 
-    fn reconcile_task_placement(self: &Arc<Self>, project_id: &str, task_id: &str) -> Result<(), BoxError> {
+    fn reconcile_task_placement(
+        self: &Arc<Self>,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<(), BoxError> {
         let lanes: Vec<String> = self
             .state()
             .ledger
@@ -996,12 +1045,18 @@ impl Shared {
 
     fn find_registration(&self, device_id: &str) -> Option<PushRegistration> {
         let entries = self.parts.registrations.list();
-        let entry = entries.into_iter().find(|entry| entry.device_id == device_id)?;
+        let entry = entries
+            .into_iter()
+            .find(|entry| entry.device_id == device_id)?;
         Some(entry.registration)
     }
 
     fn schedule_clear_flush(shared: &Arc<Self>, device_id: &str) {
-        let last_standalone_at = shared.state().last_standalone_clear_at.get(device_id).copied();
+        let last_standalone_at = shared
+            .state()
+            .last_standalone_clear_at
+            .get(device_id)
+            .copied();
         let is_ios = |registration: PushRegistration| registration.platform == PushPlatform::Ios;
         let delay_ms = match last_standalone_at {
             Some(last) if shared.find_registration(device_id).is_some_and(is_ios) => {
@@ -1092,8 +1147,13 @@ impl Shared {
         let sending = self.parts.wake_channel.send(delivery.message.clone());
         let shared = Arc::clone(self);
         self.parts.runtime.spawn(async move {
-            if let Some(result) = shared.sent(sending, &delivery.device_id, "push_clear").await {
-                Self::run(&shared, move |shared| shared.clear_delivered(&delivery, result));
+            if let Some(result) = shared
+                .sent(sending, &delivery.device_id, "push_clear")
+                .await
+            {
+                Self::run(&shared, move |shared| {
+                    shared.clear_delivered(&delivery, result)
+                });
             }
         });
     }

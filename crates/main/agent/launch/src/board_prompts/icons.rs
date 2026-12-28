@@ -12,7 +12,8 @@ static ICON_NAMES: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("icon_names.json")).expect("a list of names")
 });
 
-static KNOWN: LazyLock<HashSet<&'static str>> = LazyLock::new(|| ICON_NAMES.iter().copied().collect());
+static KNOWN: LazyLock<HashSet<&'static str>> =
+    LazyLock::new(|| ICON_NAMES.iter().copied().collect());
 
 pub const ICON_NAME_MAX_CHARS: usize = 64;
 
@@ -42,15 +43,22 @@ fn edit_distance(left: &[u16], right: &[u16]) -> i64 {
 #[must_use]
 pub fn closest_icon_names(name: &str, limit: usize) -> Vec<&'static str> {
     let query = hyphenated(&js::trim(name).to_lowercase());
-    let words: Vec<&str> = query.split('-').filter(|word| js::length(word) > 1).collect();
+    let words: Vec<&str> = query
+        .split('-')
+        .filter(|word| js::length(word) > 1)
+        .collect();
     let units: Vec<u16> = query.encode_utf16().collect();
     let mut scored: Vec<(i64, &'static str)> = ICON_NAMES
         .iter()
         .map(|candidate| {
             let candidate_units: Vec<u16> = candidate.encode_utf16().collect();
-            let hits = words.iter().filter(|word| candidate.contains(**word)).count();
+            let hits = words
+                .iter()
+                .filter(|word| candidate.contains(**word))
+                .count();
             let contains = units.len() > 1 && candidate.contains(&query);
-            let bonus = if contains { 100 } else { 0 } + (0..).step_by(10).nth(hits).unwrap_or_default();
+            let bonus =
+                if contains { 100 } else { 0 } + (0..).step_by(10).nth(hits).unwrap_or_default();
             (edit_distance(&units, &candidate_units) - bonus, *candidate)
         })
         .collect();

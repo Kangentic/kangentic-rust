@@ -57,7 +57,10 @@ fn set_list(config: &mut Values, key: &str, entries: Vec<Value>) {
 
 impl Turn<'_> {
     fn sign(&self, config: &mut Values) {
-        config.insert(MODIFIED_BY.to_owned(), self.inner.fingerprint.clone().into());
+        config.insert(
+            MODIFIED_BY.to_owned(),
+            self.inner.fingerprint.clone().into(),
+        );
     }
 
     /// Has a file on this computer written, and answers the hash of its text.
@@ -68,9 +71,9 @@ impl Turn<'_> {
         config: &Values,
         is_active: bool,
     ) -> Result<String, BoardFileError> {
-        let path = self
-            .path_of(project, file)
-            .map_err(|refused| BoardFileError::unreadable(file.name(), &refused.to_string(), false))?;
+        let path = self.path_of(project, file).map_err(|refused| {
+            BoardFileError::unreadable(file.name(), &refused.to_string(), false)
+        })?;
         Ok(self.write_soon((project, file), path, config, is_active))
     }
 
@@ -173,7 +176,9 @@ impl Turn<'_> {
         mut profiles: Vec<Values>,
         project: Option<&Path>,
     ) -> Result<(), BoardFileError> {
-        let project = project.map(Path::to_path_buf).or_else(|| self.active_project());
+        let project = project
+            .map(Path::to_path_buf)
+            .or_else(|| self.active_project());
         let Some(project) = project else {
             return Ok(());
         };
@@ -282,7 +287,12 @@ impl Turn<'_> {
     }
 
     /// Writes a project's board to its files. The answer is why it did not, in English.
-    pub(super) fn write_back(&mut self, project_id: &str, project: &Path, attempt: u32) -> Option<String> {
+    pub(super) fn write_back(
+        &mut self,
+        project_id: &str,
+        project: &Path,
+        attempt: u32,
+    ) -> Option<String> {
         let is_active = self.is_active(project_id, project);
         // The open project's file is polled. Any other is read first, so that no newer text is written over.
         if !is_active
@@ -372,7 +382,9 @@ impl Turn<'_> {
         // A file that cannot be applied would lose what a hand can still repair.
         let checked = team.as_deref().filter(|team| carries_columns(team));
         if let Some(problem) = checked.and_then(|team| validate_board_config(team, Text::english)) {
-            tracing::warn!("[BOARD_CONFIG] Write-back skipped: {TEAM_FILE} was left as it is. {problem}");
+            tracing::warn!(
+                "[BOARD_CONFIG] Write-back skipped: {TEAM_FILE} was left as it is. {problem}"
+            );
             return Ok(Some(problem));
         }
         if let Some(effective) = self.effective(project)
@@ -396,7 +408,12 @@ impl Turn<'_> {
             let outside = &self.inner.outside;
             let connection = outside.databases.project(project_id)?;
             let levels = self.priority_levels(project_id);
-            let board = BoardLanes::read(&connection, outside.databases.stamps(), &*outside.log, levels)?;
+            let board = BoardLanes::read(
+                &connection,
+                outside.databases.stamps(),
+                &*outside.log,
+                levels,
+            )?;
             split_board_config(
                 &board,
                 team.as_deref(),
@@ -482,7 +499,9 @@ impl Turn<'_> {
         let dropped = self.drop_local_entry(project_id, project, column_id);
         self.writer = Writer::Setting;
         if let Err(error) = dropped {
-            tracing::warn!("[BOARD_CONFIG] Removing a deleted column from the local file failed: {error}");
+            tracing::warn!(
+                "[BOARD_CONFIG] Removing a deleted column from the local file failed: {error}"
+            );
         }
         if self.is_active(project_id, project) {
             self.forget_files();

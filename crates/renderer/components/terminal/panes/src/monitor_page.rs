@@ -74,7 +74,9 @@ fn is_covered() -> bool {
 #[component]
 pub fn MonitorPage() -> Element {
     let (page, app) = (use_terminals_page(), use_windows_app());
-    let status_bar_visible = use_store(page.configs.store(), |state| state.config.status_bar_visible);
+    let status_bar_visible = use_store(page.configs.store(), |state| {
+        state.config.status_bar_visible
+    });
     use_document_bubble(true, "keydown", {
         let (page, windows) = (page.clone(), app.layers.monitor.clone());
         move |event| {

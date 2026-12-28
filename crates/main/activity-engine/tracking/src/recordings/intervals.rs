@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 use jiff::tz::TimeZone;
 use kangentic_database::{SystemStamps, project_in_memory};
-use kangentic_shared_types::{ActivityReason, ActivityState, ActivityStatsSnapshotRecentTransition, Session};
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, ActivityStatsSnapshotRecentTransition, Session,
+};
 use rusqlite::{Connection, params};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -15,7 +17,8 @@ use serde_json::{Value, json};
 use super::{Step, json as answer, load, steps};
 use crate::timers::ManualClock;
 use crate::{
-    ActivityIntervalRecorder, ActivityIntervalStore, IntervalError, IntervalHost, IntervalSweep, StoreWork,
+    ActivityIntervalRecorder, ActivityIntervalStore, IntervalError, IntervalHost, IntervalSweep,
+    StoreWork,
 };
 
 fn project_database() -> Connection {
@@ -90,7 +93,11 @@ fn reads_a_row_of_another_version() {
                 [],
             )
             .unwrap();
-        case.assert_returns(&ActivityIntervalStore::new(&database).for_session("one").unwrap());
+        case.assert_returns(
+            &ActivityIntervalStore::new(&database)
+                .for_session("one")
+                .unwrap(),
+        );
     }
 }
 
@@ -127,7 +134,12 @@ fn sweeps_a_project_once() {
     assert!(is_open("live"));
 
     open("two");
-    sweep.run("project", &database, &HashSet::<String>::new(), &TimeZone::UTC);
+    sweep.run(
+        "project",
+        &database,
+        &HashSet::<String>::new(),
+        &TimeZone::UTC,
+    );
     assert!(is_open("two"));
     sweep.run(
         "another project",
@@ -145,7 +157,12 @@ fn does_not_sweep_again_after_a_failure() {
     let database = project_database();
     let store = ActivityIntervalStore::new(&database);
     let mut sweep = IntervalSweep::default();
-    sweep.run("project", &broken, &HashSet::<String>::new(), &TimeZone::UTC);
+    sweep.run(
+        "project",
+        &broken,
+        &HashSet::<String>::new(),
+        &TimeZone::UTC,
+    );
     let step = Step {
         method: "openInterval".to_owned(),
         values: vec![
@@ -157,7 +174,12 @@ fn does_not_sweep_again_after_a_failure() {
         ],
     };
     run_store(&database, &step, &TimeZone::UTC);
-    sweep.run("project", &database, &HashSet::<String>::new(), &TimeZone::UTC);
+    sweep.run(
+        "project",
+        &database,
+        &HashSet::<String>::new(),
+        &TimeZone::UTC,
+    );
     assert!(store.has_open_interval("one").unwrap());
 }
 
@@ -221,7 +243,9 @@ fn records_when_each_session_worked() {
                     facts.insert(step.text(0), step.argument(1));
                 }
                 "advance" => clock.advance(&timers, step.argument(0)),
-                "activity" => recorder.on_activity(&step.text(0), step.argument::<ActivityState>(1)),
+                "activity" => {
+                    recorder.on_activity(&step.text(0), step.argument::<ActivityState>(1))
+                }
                 "reason" => {
                     let reason: ActivityReason = step.argument(2);
                     recorder.on_reason(&step.text(0), step.argument(1), &reason);

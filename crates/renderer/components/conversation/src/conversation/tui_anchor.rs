@@ -42,7 +42,10 @@ pub fn match_tui_viewport_to_row(visible_lines: &[String], rows: &[Row]) -> Opti
     let mut best = (0, None);
     for row in rows {
         let text = normalize_for_match(row.search_text());
-        let score = lines.iter().filter(|line| text.contains(line.as_str())).count();
+        let score = lines
+            .iter()
+            .filter(|line| text.contains(line.as_str()))
+            .count();
         if score > 0 && score >= best.0 {
             best = (score, Some(row));
         }

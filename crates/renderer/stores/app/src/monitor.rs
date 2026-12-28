@@ -9,8 +9,8 @@ use futures_util::future::{LocalBoxFuture, Shared as SharedWork};
 use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AppConfig, ConfigPatch, MonitorGroupBy, MonitorLayout, MonitorSessionRow,
-    MonitorSnapshot, MonitorSort, MonitorView, OrUnknown,
+    ActivityReason, ActivityState, AppConfig, ConfigPatch, MonitorGroupBy, MonitorLayout,
+    MonitorSessionRow, MonitorSnapshot, MonitorSort, MonitorView, OrUnknown,
 };
 use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
 use serde_json::{Map, Value, json};
@@ -125,7 +125,9 @@ impl MonitorState {
     }
 
     fn place_of(&self, session_id: &str) -> Option<usize> {
-        self.rows.iter().position(|row| row.session_id == session_id)
+        self.rows
+            .iter()
+            .position(|row| row.session_id == session_id)
     }
 }
 
@@ -203,7 +205,12 @@ impl Monitor {
     }
 
     /// Takes a snapshot in unless a newer one was asked for meanwhile.
-    fn end_fetch(&self, call: u64, snapshot: Result<MonitorSnapshot, CaughtError>, operation: &'static str) {
+    fn end_fetch(
+        &self,
+        call: u64,
+        snapshot: Result<MonitorSnapshot, CaughtError>,
+        operation: &'static str,
+    ) {
         match snapshot {
             Ok(snapshot) if self.0.memory.fetches.is(call) => self.apply_snapshot(snapshot),
             Ok(_) => {}
@@ -217,7 +224,11 @@ impl Monitor {
         for row in &snapshot.rows {
             reasons.note_reason_start(&row.session_id, row.activity_reason.as_ref(), now);
         }
-        let present: HashSet<&str> = snapshot.rows.iter().map(|row| row.session_id.as_str()).collect();
+        let present: HashSet<&str> = snapshot
+            .rows
+            .iter()
+            .map(|row| row.session_id.as_str())
+            .collect();
         let before = self.get();
         let gone = before.rows.iter().map(|row| row.session_id.as_str());
         reasons.forget_reason_starts(gone.filter(|session_id| !present.contains(session_id)));
@@ -239,7 +250,11 @@ impl Monitor {
         if state.rows.is_empty() {
             return;
         }
-        let present: HashSet<&str> = state.rows.iter().map(|row| row.project_id.as_str()).collect();
+        let present: HashSet<&str> = state
+            .rows
+            .iter()
+            .map(|row| row.project_id.as_str())
+            .collect();
         let filter = &state.view.project_filter;
         if !filter
             .iter()
@@ -252,7 +267,12 @@ impl Monitor {
         }
     }
 
-    pub fn apply_activity(&self, session_id: &str, activity: ActivityState, reason: Option<ActivityReason>) {
+    pub fn apply_activity(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+        reason: Option<ActivityReason>,
+    ) {
         let Some(place) = self.get().place_of(session_id) else {
             return;
         };
@@ -282,7 +302,8 @@ impl Monitor {
             drop(this.window().set_config(&patch));
         };
         timer.set(Some(
-            self.window().set_timer(VIEW_PERSIST_DEBOUNCE_MS, Box::new(save)),
+            self.window()
+                .set_timer(VIEW_PERSIST_DEBOUNCE_MS, Box::new(save)),
         ));
     }
 }

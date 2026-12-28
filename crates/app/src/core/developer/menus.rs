@@ -43,7 +43,10 @@ impl OpenMenus {
                 labels: told.labels,
                 opened_at: told.opened_at,
             });
-        } else if open.as_ref().is_some_and(|menu| menu.opened_at == told.opened_at) {
+        } else if open
+            .as_ref()
+            .is_some_and(|menu| menu.opened_at == told.opened_at)
+        {
             // Another one may have opened since.
             *open = None;
         }

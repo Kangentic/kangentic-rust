@@ -20,8 +20,8 @@ use super::world::{FakeApp, World};
 use crate::app::{Failure, Sessions};
 use crate::attachment_open::{AttachmentPlace, OpenableAttachment, open_attachment_file};
 use crate::clipboard_image::{
-    CLIPBOARD_TEMP_MAX_AGE_MS, CLIPBOARD_TEMP_MAX_FILES, Clipboard, ClipboardEntry, PastedImages, Picture,
-    cap_clipboard_image, read_clipboard_image, write_clipboard_image,
+    CLIPBOARD_TEMP_MAX_AGE_MS, CLIPBOARD_TEMP_MAX_FILES, Clipboard, ClipboardEntry, PastedImages,
+    Picture, cap_clipboard_image, read_clipboard_image, write_clipboard_image,
 };
 use crate::open_path::{PathOpener, SystemShell};
 use crate::project_setup::{ensure_local_ignores, remove_local_ignores};
@@ -48,7 +48,10 @@ fn does_not_bring_back_a_project_that_is_gone() {
     let disk = FakeDisk::default();
     disk.put("/elsewhere/README.md", "");
     ensure_local_ignores(&disk, Platform::Linux, "/p");
-    assert_eq!(Vec::from_iter(disk.files().into_keys()), ["/elsewhere/README.md"]);
+    assert_eq!(
+        Vec::from_iter(disk.files().into_keys()),
+        ["/elsewhere/README.md"]
+    );
 }
 
 impl FolderRemoval for FakeDisk {
@@ -97,7 +100,8 @@ impl Opening {
     /// `answer` is what the system says of the file.
     fn new(answer: Value) -> Self {
         let bench = Bench::new();
-        let world: World = serde_json::from_value(json!({ "answers": { "open": answer } })).unwrap();
+        let world: World =
+            serde_json::from_value(json!({ "answers": { "open": answer } })).unwrap();
         let fake = FakeApp::new(&bench, world);
         let disk = FakeDisk::default();
         disk.put(STORED, "contents");
@@ -191,7 +195,10 @@ fn stops_waiting_for_a_program_and_shows_a_file_that_fails_later() {
 
 #[test]
 fn a_system_that_refuses_answers_at_once_and_never_with_nothing() {
-    let cases = [("It broke", "It broke"), ("", "The file could not be opened.")];
+    let cases = [
+        ("It broke", "It broke"),
+        ("", "The file could not be opened."),
+    ];
     for (thrown, answer) in cases {
         let opening = Opening::new(json!({ "$throws": thrown }));
         let tags = json!({ "area": "system", "step": "open_path_rejected" });
@@ -225,7 +232,9 @@ fn windows_opens_a_copy() {
 
     // A program may hold the copy.
     opening.disk.put(COPY, "old");
-    opening.disk.fail("write", COPY, ErrorKind::PermissionDenied);
+    opening
+        .disk
+        .fail("write", COPY, ErrorKind::PermissionDenied);
     assert_eq!(
         opening.open(Platform::Windows, "report.pdf"),
         [json!(["open", STORED])]
@@ -284,10 +293,28 @@ impl Picture for FakePicture {
 #[test]
 fn caps_a_picture_by_its_long_edge() {
     let cases = [
-        (3840.0, 2160.0, false, Some((2000.0, 1125.0)), (2000.0, 1125.0)),
-        (1500.0, 4000.0, false, Some((750.0, 2000.0)), (750.0, 2000.0)),
+        (
+            3840.0,
+            2160.0,
+            false,
+            Some((2000.0, 1125.0)),
+            (2000.0, 1125.0),
+        ),
+        (
+            1500.0,
+            4000.0,
+            false,
+            Some((750.0, 2000.0)),
+            (750.0, 2000.0),
+        ),
         (1200.0, 800.0, false, None, (1200.0, 800.0)),
-        (3840.0, 2160.0, true, Some((2000.0, 1125.0)), (3840.0, 2160.0)),
+        (
+            3840.0,
+            2160.0,
+            true,
+            Some((2000.0, 1125.0)),
+            (3840.0, 2160.0),
+        ),
     ];
     for (width, height, resizes_to_nothing, asked, size) in cases {
         let grabbed = FakePicture {
@@ -400,7 +427,11 @@ fn writes_a_pasted_picture_and_reads_only_those() {
     // When the disk of the test says that a new file was written.
     let now = 1_767_225_600_000.0;
     let (disk, pictures) = pasted(&[("pasted-image-old.png", 9999)]);
-    let paths = [(); 2].map(|()| pictures.write(Rc::new(picture(4000.0, 2000.0)), now).unwrap());
+    let paths = [(); 2].map(|()| {
+        pictures
+            .write(Rc::new(picture(4000.0, 2000.0)), now)
+            .unwrap()
+    });
     let names = [
         "pasted-image-1767225600000-0.png",
         "pasted-image-1767225600000-1.png",
@@ -424,7 +455,9 @@ fn writes_a_pasted_picture_and_reads_only_those() {
         assert!(!pictures.is_pasted_image(path), "{path}");
     }
     assert!(
-        pictures.is_pasted_image("/tmp/kangentic-clipboard/../kangentic-clipboard/pasted-image-a_B-1.png")
+        pictures.is_pasted_image(
+            "/tmp/kangentic-clipboard/../kangentic-clipboard/pasted-image-a_B-1.png"
+        )
     );
     let next = format!("{}/pasted-image-1767225600000-2.png", pictures.folder());
     disk.fail("write", &next, ErrorKind::StorageFull);
@@ -442,8 +475,15 @@ impl ClipboardEntry for FakeEntry {
         self.0.iter().map(|(name, _)| (*name).to_owned()).collect()
     }
 
-    fn bytes<'a>(&'a self, content_type: &'a str) -> LocalBoxFuture<'a, Result<Option<Vec<u8>>, Failure>> {
-        let (name, bytes) = self.0.iter().find(|(name, _)| *name == content_type).unwrap();
+    fn bytes<'a>(
+        &'a self,
+        content_type: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<Vec<u8>>, Failure>> {
+        let (name, bytes) = self
+            .0
+            .iter()
+            .find(|(name, _)| *name == content_type)
+            .unwrap();
         self.1.borrow_mut().push(name);
         let answer = match *bytes {
             Some("broken") => Err("The clipboard changed".into()),
@@ -520,7 +560,9 @@ fn reads_the_first_picture_that_decodes() {
         ..FakePicture::default()
     };
     for picture in [&nothing, &picture(2.0, 1.0)] {
-        write_clipboard_image(&target, picture).now_or_never().unwrap();
+        write_clipboard_image(&target, picture)
+            .now_or_never()
+            .unwrap();
     }
     assert_eq!(target.written.take(), [b"2x1"]);
 }

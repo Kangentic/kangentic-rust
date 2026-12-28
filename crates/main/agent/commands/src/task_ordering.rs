@@ -23,15 +23,27 @@ pub(crate) fn compute_reordered_ids(current: &[String], requested: &[String]) ->
 }
 
 /// `computeIdsWithTaskAtSlot`
-pub(crate) fn compute_ids_with_task_at_slot(current: &[String], task_id: &str, slot: f64) -> Vec<String> {
-    let mut ids: Vec<String> = current.iter().filter(|id| *id != task_id).cloned().collect();
+pub(crate) fn compute_ids_with_task_at_slot(
+    current: &[String],
+    task_id: &str,
+    slot: f64,
+) -> Vec<String> {
+    let mut ids: Vec<String> = current
+        .iter()
+        .filter(|id| *id != task_id)
+        .cloned()
+        .collect();
     let target = clamp_slot(slot, ids.len());
     ids.insert(target, task_id.to_owned());
     ids
 }
 
 /// `resolveRawPosition`: the position of the task that has this place now.
-pub(crate) fn resolve_raw_position(ordered: &[Number], ordinal: f64, append_position: Number) -> Number {
+pub(crate) fn resolve_raw_position(
+    ordered: &[Number],
+    ordinal: f64,
+    append_position: Number,
+) -> Number {
     let slot = clamp_slot(ordinal, ordered.len());
     ordered.get(slot).copied().unwrap_or(append_position)
 }

@@ -24,15 +24,24 @@ pub fn mobile_permission_label(verb: MobileCapabilityVerb) -> MobilePermissionLa
             msg!("Task details"),
             msg!("Search and read tasks, workflows and stats"),
         ),
-        Verb::RegisterPush => (msg!("Notifications"), msg!("Get a push when an agent needs you")),
+        Verb::RegisterPush => (
+            msg!("Notifications"),
+            msg!("Get a push when an agent needs you"),
+        ),
         Verb::SendUserMessage => (msg!("Messages"), msg!("Send an agent a message")),
         Verb::AnswerPermissionPrompt => (
             msg!("Permission prompts"),
             msg!("Allow or deny what an agent asks to run"),
         ),
-        Verb::InteractiveTerminal => (msg!("Terminal input"), msg!("Type keys into an agent's terminal")),
+        Verb::InteractiveTerminal => (
+            msg!("Terminal input"),
+            msg!("Type keys into an agent's terminal"),
+        ),
         Verb::MoveTask => (msg!("Moving tasks"), msg!("Move a task to another column")),
-        Verb::StartSession => (msg!("Starting agents"), msg!("Start or resume a task's agent")),
+        Verb::StartSession => (
+            msg!("Starting agents"),
+            msg!("Start or resume a task's agent"),
+        ),
         Verb::PauseSession => (
             msg!("Pausing agents"),
             msg!("Pause a task's agent, keeping its conversation"),
@@ -133,9 +142,15 @@ mod tests {
             let (name, scope) = group.labels();
             json!([group.as_str(), name.show(), scope.show()])
         });
-        let levels = mobile_access_level_options()
-            .map(|option| json!([option.level.as_str(), option.label.show(), option.tip.show()]));
-        let labels = json!({ "verbs": verbs.collect::<Vec<_>>(), "groups": groups, "levels": levels });
+        let levels = mobile_access_level_options().map(|option| {
+            json!([
+                option.level.as_str(),
+                option.label.show(),
+                option.tip.show()
+            ])
+        });
+        let labels =
+            json!({ "verbs": verbs.collect::<Vec<_>>(), "groups": groups, "levels": levels });
         load(env!("CARGO_MANIFEST_DIR"), "permission-labels")[0].assert_returns(&labels);
     }
 }

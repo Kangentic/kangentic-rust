@@ -49,7 +49,12 @@ impl CoreLink for InView {
     }
 
     /// Output comes from the window, where no screen runs.
-    fn join(&self, terminal: TerminalId, from: JoinFrom, mut hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+    fn join(
+        &self,
+        terminal: TerminalId,
+        from: JoinFrom,
+        mut hear: Box<dyn FnMut(TerminalUpdate)>,
+    ) -> Joined {
         let screens = self.screens.clone();
         let hear = move |update| {
             let _here = screens.enter();

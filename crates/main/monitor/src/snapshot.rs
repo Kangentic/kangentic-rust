@@ -15,8 +15,8 @@ use kangentic_shared_domain::sessions::{
 };
 use kangentic_shared_domain::workflows::{board_ends, route_steps, task_place};
 use kangentic_shared_types::{
-    MonitorLastEvent, MonitorRowTrack, MonitorRowWorkflow, MonitorSessionRow, MonitorSnapshot, Number,
-    Project, SessionStatus, SessionUsage, Swimlane, Task, WorkflowState,
+    MonitorLastEvent, MonitorRowTrack, MonitorRowWorkflow, MonitorSessionRow, MonitorSnapshot,
+    Number, Project, SessionStatus, SessionUsage, Swimlane, Task, WorkflowState,
 };
 
 use super::{ManagedSession, MonitorProjects, MonitorSessions};
@@ -190,7 +190,9 @@ impl Rows<'_> {
             Some(task)
         };
         let task = task.as_ref();
-        let record = self.projects.session_record(&session.project_id, &session.id)?;
+        let record = self
+            .projects
+            .session_record(&session.project_id, &session.id)?;
         let record = record.as_ref();
         let exited_at = record.and_then(|record| record.exited_at.clone());
         if session.status == SessionStatus::Exited
@@ -217,7 +219,12 @@ impl Rows<'_> {
                 .map(|description| first_units(description, DESCRIPTION_MAX_UNITS).to_owned()),
             display_id: task.map(|task| task.display_id),
             column_name: task
-                .and_then(|task| board.columns.iter().rfind(|column| column.id == task.swimlane_id))
+                .and_then(|task| {
+                    board
+                        .columns
+                        .iter()
+                        .rfind(|column| column.id == task.swimlane_id)
+                })
                 .map(|column| column.name.clone())
                 .unwrap_or_default(),
             command_terminal_branch: session.command_terminal_branch.clone(),
@@ -269,16 +276,26 @@ fn filled(text: Option<&str>) -> Option<&str> {
 }
 
 fn terminal_name(session: &ManagedSession) -> String {
-    let (label, slot) = (&session.command_terminal_label, &session.command_terminal_slot);
-    command_terminal_display_name(label.as_deref(), slot.as_deref(), kangentic_i18n::language())
+    let (label, slot) = (
+        &session.command_terminal_label,
+        &session.command_terminal_slot,
+    );
+    command_terminal_display_name(
+        label.as_deref(),
+        slot.as_deref(),
+        kangentic_i18n::language(),
+    )
 }
 
 /// `resolveContextPercent`. `None` while nobody knows how much the agent can hold.
 fn context_percent(usage: &SessionUsage) -> Option<Number> {
     let window = &usage.context_window;
     let used = window.used_percentage.get();
-    let is_known =
-        is_context_occupancy_known(window.context_window_size.get(), window.used_tokens.get(), used);
+    let is_known = is_context_occupancy_known(
+        window.context_window_size.get(),
+        window.used_tokens.get(),
+        used,
+    );
     // The zero turns a -0 into a 0.
     (used.is_finite() && is_known).then(|| Number::new(round(used).clamp(0.0, 100.0) + 0.0))
 }

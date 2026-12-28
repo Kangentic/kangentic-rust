@@ -10,13 +10,14 @@ use kangentic_shared_content::retrieval::index_summary::{
     NO_SOURCE, source_status_of, sum_index_counts, summary_status_of, waiting_corpora_of,
 };
 use kangentic_shared_types::{
-    KnowledgeGraphCodeStatus, KnowledgeGraphIndexCorpus, KnowledgeGraphIndexCounts, KnowledgeGraphModelState,
-    KnowledgeGraphModelStatus, KnowledgeGraphSemanticState, KnowledgeGraphSourcesStatus,
-    KnowledgeGraphStatus, KnowledgeGraphSummaryStatus, Number,
+    KnowledgeGraphCodeStatus, KnowledgeGraphIndexCorpus, KnowledgeGraphIndexCounts,
+    KnowledgeGraphModelState, KnowledgeGraphModelStatus, KnowledgeGraphSemanticState,
+    KnowledgeGraphSourcesStatus, KnowledgeGraphStatus, KnowledgeGraphSummaryStatus, Number,
 };
 
 use super::{
-    BranchReading, CodeStatusInput, DownloadProgress, IndexStatus, Inner, ProjectIndexRead, ReadIndexStatus,
+    BranchReading, CodeStatusInput, DownloadProgress, IndexStatus, Inner, ProjectIndexRead,
+    ReadIndexStatus,
 };
 use crate::calls::{CallTimeout, call};
 use crate::connection::lock;
@@ -156,9 +157,15 @@ impl Inner {
         }
     }
 
-    fn summary_status(self: &Arc<Self>, summed: &KnowledgeGraphIndexCounts) -> KnowledgeGraphSummaryStatus {
+    fn summary_status(
+        self: &Arc<Self>,
+        summed: &KnowledgeGraphIndexCounts,
+    ) -> KnowledgeGraphSummaryStatus {
         self.ensure_summary_choice();
-        summary_status_of(&summed.summaries, self.summary_scheduler.written_per_minute())
+        summary_status_of(
+            &summed.summaries,
+            self.summary_scheduler.written_per_minute(),
+        )
     }
 
     fn sources_status(
@@ -167,8 +174,9 @@ impl Inner {
         semantic_available: bool,
     ) -> KnowledgeGraphSourcesStatus {
         let per_minute = self.parts.embed_engine.state().chunks_per_minute;
-        let source =
-            |corpus| source_status_of(summed, corpus, semantic_available, per_minute).unwrap_or(NO_SOURCE);
+        let source = |corpus| {
+            source_status_of(summed, corpus, semantic_available, per_minute).unwrap_or(NO_SOURCE)
+        };
         KnowledgeGraphSourcesStatus {
             conversations: source(KnowledgeGraphIndexCorpus::Conversation),
             tasks: source(KnowledgeGraphIndexCorpus::Task),
@@ -182,9 +190,10 @@ impl Inner {
             .corpora
             .iter()
             .find(|entry| on && entry.corpus == KnowledgeGraphIndexCorpus::Code);
-        let (documents, chunks, embedded) = code.map_or((Number::ZERO, Number::ZERO, Number::ZERO), |code| {
-            (code.documents, code.chunks, code.embedded_chunks)
-        });
+        let (documents, chunks, embedded) = code
+            .map_or((Number::ZERO, Number::ZERO, Number::ZERO), |code| {
+                (code.documents, code.chunks, code.embedded_chunks)
+            });
         // While nothing of any project is indexed, the open one says how much there would be.
         let branch_size = if documents == 0.0 {
             let open = self.open_project_id().filter(|open| !open.is_empty())?;
@@ -203,7 +212,11 @@ impl Inner {
         })
     }
 
-    async fn read_index_status(&self, model: &EmbeddingModelDef, semantic_on: bool) -> Option<IndexStatus> {
+    async fn read_index_status(
+        &self,
+        model: &EmbeddingModelDef,
+        semantic_on: bool,
+    ) -> Option<IndexStatus> {
         let project_ids = self.registered_project_ids();
         if project_ids.is_empty() {
             return None;

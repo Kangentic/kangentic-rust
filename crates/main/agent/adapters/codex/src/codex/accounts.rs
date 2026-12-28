@@ -16,8 +16,8 @@ use kangentic_agent_common::agent::cli_print::{CliRuns, CliStart, stop_cli};
 use kangentic_agent_common::process::{ChildEvent, ExitStatus, NodeError};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecFailureKind, ExecRunFailure};
 use kangentic_agent_launch::accounts::{
-    AccountIdentity, AccountSupportBase, CopyFile, FolderAccountSupport, HardlinkHolds, IdentifyError,
-    IdentityReadError, IdentityReadReason, SharedEntry, SharedHow,
+    AccountIdentity, AccountSupportBase, CopyFile, FolderAccountSupport, HardlinkHolds,
+    IdentifyError, IdentityReadError, IdentityReadReason, SharedEntry, SharedHow,
 };
 use kangentic_agent_launch::bounded::bounded_wait;
 use kangentic_shared_domain::js;
@@ -120,7 +120,9 @@ fn from_base64(text: &str) -> Vec<u8> {
 /// `jwtClaims(token)`: what a login token says. It is never kept or logged.
 fn jwt_claims(token: Option<&Value>) -> Option<Record> {
     let payload = token?.as_str()?.split('.').nth(1)?;
-    parse_record(&String::from_utf8_lossy(&from_base64(filled(Some(payload))?)))
+    parse_record(&String::from_utf8_lossy(&from_base64(filled(Some(
+        payload,
+    ))?)))
 }
 
 /// `planName(planType)`: `edu_plus` is shown as "Edu plus".
@@ -136,7 +138,11 @@ fn plan_name(plan_type: Option<&str>) -> Option<String> {
     Some(first.unwrap_or_default() + letters.as_str())
 }
 
-const fn signed_in(is_signed_in: bool, email: Option<String>, plan: Option<String>) -> AccountIdentity {
+const fn signed_in(
+    is_signed_in: bool,
+    email: Option<String>,
+    plan: Option<String>,
+) -> AccountIdentity {
     AccountIdentity {
         signed_in: is_signed_in,
         email,
@@ -154,7 +160,9 @@ pub fn identify_codex_auth_file(auth_file: &str) -> Option<AccountIdentity> {
     let tokens = object(&parsed, "tokens");
     if let Some(claims) = tokens.and_then(|tokens| jwt_claims(tokens.get("id_token"))) {
         let of_profile = || text(object(&claims, "https://api.openai.com/profile")?, "email");
-        let email = text(&claims, "email").or_else(of_profile).map(str::to_owned);
+        let email = text(&claims, "email")
+            .or_else(of_profile)
+            .map(str::to_owned);
         let auth = object(&claims, "https://api.openai.com/auth");
         let plan = plan_name(auth.and_then(|auth| text(auth, "chatgpt_plan_type")));
         return Some(signed_in(true, email, plan));
@@ -206,13 +214,19 @@ pub struct CodexAccounts {
 
 impl std::fmt::Debug for CodexAccounts {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("CodexAccounts").finish_non_exhaustive()
+        formatter
+            .debug_struct("CodexAccounts")
+            .finish_non_exhaustive()
     }
 }
 
 impl CodexAccounts {
     /// `codexLoginStatus(cliPath, home)`: for a login that is not in `auth.json`, such as one in a keyring.
-    async fn login_status(&self, cli_path: &str, home: Option<&str>) -> Result<LoginStatus, IdentifyError> {
+    async fn login_status(
+        &self,
+        cli_path: &str,
+        home: Option<&str>,
+    ) -> Result<LoginStatus, IdentifyError> {
         let home_variables = filled(home)
             .into_iter()
             .flat_map(|home| HOME_VARIABLES.map(|name| (name.to_owned(), Some(home.to_owned()))));
@@ -265,7 +279,10 @@ impl CodexAccounts {
                 .read_text(&machine.platform.join(&[&home, "auth.json"]))
         };
         let auth_file = self.machine.blocking(read).await;
-        if let Some(identity) = auth_file.ok().and_then(|text| identify_codex_auth_file(&text)) {
+        if let Some(identity) = auth_file
+            .ok()
+            .and_then(|text| identify_codex_auth_file(&text))
+        {
             return Ok(identity);
         }
         match self.login_status(cli_path, home).await? {
@@ -305,8 +322,9 @@ impl CodexAccounts {
     #[must_use]
     pub fn support(&self) -> FolderAccountSupport {
         let (machine, accounts) = (self.machine.clone(), self.clone());
-        let is_refusal =
-            |detail: &str| js_regex!("encrypted content|organization_id did not match", "i").is_match(detail);
+        let is_refusal = |detail: &str| {
+            js_regex!("encrypted content|organization_id did not match", "i").is_match(detail)
+        };
         FolderAccountSupport {
             base: AccountSupportBase {
                 // Codex takes these ahead of a login.

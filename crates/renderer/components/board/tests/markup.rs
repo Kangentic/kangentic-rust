@@ -47,8 +47,8 @@ use kangentic_ui_board::send_to_backlog_dialog::SendToBacklogDialog;
 use kangentic_ui_board::swimlane::Swimlane;
 use kangentic_ui_board::task_card::TaskCard;
 use kangentic_ui_board::task_card_view::{
-    BrowserAliveGlobe, BrowserHost, CardStatusBar, NoModelFooter, PendingFooter, PendingFooterState,
-    TicketNumber, WorkflowWaitingBar, use_task_card_view_model,
+    BrowserAliveGlobe, BrowserHost, CardStatusBar, NoModelFooter, PendingFooter,
+    PendingFooterState, TicketNumber, WorkflowWaitingBar, use_task_card_view_model,
 };
 use kangentic_ui_board::task_context_menu::{MenuSessionToggle, TaskContextMenu};
 use kangentic_ui_board::view_toggle::ViewToggle;
@@ -62,7 +62,9 @@ use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_utils_board::board_workflow::BoardWorkflow;
-use kangentic_ui_utils_text::session_toggle::{SessionToggleDirection, SessionToggleRow, SessionToggleState};
+use kangentic_ui_utils_text::session_toggle::{
+    SessionToggleDirection, SessionToggleRow, SessionToggleState,
+};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -86,7 +88,11 @@ impl Given {
     }
 
     fn or<T: DeserializeOwned>(&self, name: &str, default: T) -> T {
-        if self.has(name) { self.get(name) } else { default }
+        if self.has(name) {
+            self.get(name)
+        } else {
+            default
+        }
     }
 
     /// A class of the original, which a component takes as a word in the source.
@@ -263,8 +269,9 @@ fn task_menu(props: &Given) -> Element {
         is_offered.then(|| EventHandler::new(|()| {}))
     };
     let refusals = props.has("refuses").then(|| Given(props.get("refuses")));
-    let move_refusal = refusals
-        .map(|refusals| Callback::new(move |lane_id: String| refusals.or::<Option<String>>(&lane_id, None)));
+    let move_refusal = refusals.map(|refusals| {
+        Callback::new(move |lane_id: String| refusals.or::<Option<String>>(&lane_id, None))
+    });
     let session_toggle = props.has("toggles").then(|| {
         let row = Given(props.get("toggles"));
         let (direction, state): (String, String) = (row.get("direction"), row.get("sessionState"));
@@ -502,12 +509,16 @@ fn originals(name: &str) -> Vec<Vec<String>> {
 
 /// Shows where the two part, with a few pieces around it.
 fn assert_same(original: &[String], drawn: &[String]) {
-    let Some(at) = (0..original.len().max(drawn.len())).find(|&at| original.get(at) != drawn.get(at)) else {
+    let Some(at) =
+        (0..original.len().max(drawn.len())).find(|&at| original.get(at) != drawn.get(at))
+    else {
         return;
     };
     let around = |pieces: &[String]| {
         let shown = pieces.iter().skip(at).take(4);
-        shown.map(|piece| format!("\n    {piece}")).collect::<String>()
+        shown
+            .map(|piece| format!("\n    {piece}"))
+            .collect::<String>()
     };
     panic!(
         "piece {at}\n  original:{}\n  port:{}",
@@ -522,36 +533,42 @@ fn as_shown(piece: &str) -> String {
     if !piece.starts_with('<') {
         return piece.to_owned();
     }
-    let parts = piece.split(" | ").filter_map(|part| match part.split_once('=') {
-        Some(("class" | "aria-describedby", "")) => None,
-        Some(("aria-describedby", id)) if id.starts_with("DndDescribedBy-") => {
-            Some("aria-describedby=help".to_owned())
-        }
-        Some(("class", words)) => {
-            let mut words: Vec<&str> = words.split(' ').collect();
-            words.sort_unstable();
-            Some(format!("class={}", words.join(" ")))
-        }
-        Some(("style", styles)) => {
-            let mut styles: Vec<String> = styles
-                .split(';')
-                .filter_map(|style| {
-                    let (name, value) = style.split_once(':')?;
-                    (!value.trim().is_empty()).then(|| format!("{}:{}", name.trim(), value.trim()))
-                })
-                .collect();
-            styles.sort_unstable();
-            (!styles.is_empty()).then(|| format!("style={}", styles.join(";")))
-        }
-        _ => Some(part.to_owned()),
-    });
+    let parts = piece
+        .split(" | ")
+        .filter_map(|part| match part.split_once('=') {
+            Some(("class" | "aria-describedby", "")) => None,
+            Some(("aria-describedby", id)) if id.starts_with("DndDescribedBy-") => {
+                Some("aria-describedby=help".to_owned())
+            }
+            Some(("class", words)) => {
+                let mut words: Vec<&str> = words.split(' ').collect();
+                words.sort_unstable();
+                Some(format!("class={}", words.join(" ")))
+            }
+            Some(("style", styles)) => {
+                let mut styles: Vec<String> = styles
+                    .split(';')
+                    .filter_map(|style| {
+                        let (name, value) = style.split_once(':')?;
+                        (!value.trim().is_empty())
+                            .then(|| format!("{}:{}", name.trim(), value.trim()))
+                    })
+                    .collect();
+                styles.sort_unstable();
+                (!styles.is_empty()).then(|| format!("style={}", styles.join(";")))
+            }
+            _ => Some(part.to_owned()),
+        });
     parts.collect::<Vec<_>>().join(" | ")
 }
 
 /// The texts a drag has for a screen reader. The original adds them after its first drawing.
 fn without_drag_help(mut pieces: Vec<String>) -> Vec<String> {
     for id in ["id=DndDescribedBy-", "id=DndLiveRegion-"] {
-        while let Some(start) = pieces.iter().position(|piece| piece.contains(&format!("| {id}"))) {
+        while let Some(start) = pieces
+            .iter()
+            .position(|piece| piece.contains(&format!("| {id}")))
+        {
             let length = pieces[start..].iter().position(|piece| piece == "</div");
             pieces.drain(start..=start + length.expect("a closed help"));
         }
@@ -604,14 +621,19 @@ fn drawn_parts(page: &VirtualDom) -> Vec<(ScopeId, VNode)> {
 #[test]
 fn a_card_drawn_again_keeps_its_content() {
     let cases = load(env!("CARGO_MANIFEST_DIR"), "draw-cards");
-    let scenario: Value = cases.get(1).expect("the card of a working agent").argument(0);
+    let scenario: Value = cases
+        .get(1)
+        .expect("the card of a working agent")
+        .argument(0);
     let mut page = VirtualDom::new_with_props(Shows, ShowsProps { scenario });
     page.rebuild_in_place();
     page.render_immediate(&mut NoOpMutations);
 
     let has = |part: &VNode, name: &str| {
         let attributes = part.dynamic_attrs.iter().flat_map(|some| some.iter());
-        attributes.into_iter().any(|attribute| attribute.name == name)
+        attributes
+            .into_iter()
+            .any(|attribute| attribute.name == name)
     };
     let before = drawn_parts(&page);
     let (card, _) = before
@@ -635,8 +657,14 @@ fn a_card_drawn_again_keeps_its_content() {
 /// The example pages are what a person looks at, and a page whose data no longer reads shows nothing.
 #[test]
 fn the_example_pages_draw_their_cards() {
-    for name in ["board", "session-states", "board-workflow", "activity-overlay"] {
-        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("examples/pages/{name}.json"));
+    for name in [
+        "board",
+        "session-states",
+        "board-workflow",
+        "activity-overlay",
+    ] {
+        let file =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("examples/pages/{name}.json"));
         let data = fs::read_to_string(file).expect("the data of a page");
         let mut scenario: Value = serde_json::from_str(&data).expect("the data of a page");
         let count = |name: &str| scenario["board"][name].as_array().expect("its tasks").len();

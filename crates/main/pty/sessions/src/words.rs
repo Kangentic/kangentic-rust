@@ -42,7 +42,9 @@ pub(crate) use words;
 macro_rules! fixed_pattern {
     ($source:expr) => {{
         static PATTERN: ::std::sync::LazyLock<::kangentic_agent_common::js_regex::JsRegex> =
-            ::std::sync::LazyLock::new(|| ::kangentic_agent_common::js_regex::JsRegex::new($source, ""));
+            ::std::sync::LazyLock::new(|| {
+                ::kangentic_agent_common::js_regex::JsRegex::new($source, "")
+            });
         &*PATTERN
     }};
 }

@@ -130,7 +130,8 @@ impl ReplayedEngine {
                 }
                 "arm" => self.arm(&read::<String>(&entry[1]), read(&entry[2])),
                 "clear" => {
-                    if let Some(timer) = self.armed.borrow_mut().remove(entry[1].as_str().unwrap()) {
+                    if let Some(timer) = self.armed.borrow_mut().remove(entry[1].as_str().unwrap())
+                    {
                         self.timers.clear(timer);
                     }
                 }
@@ -173,7 +174,9 @@ impl ReplayedEngine {
                     .on_reason_change(&session_id, read(&values[1]), &read(&values[2]));
             }
             "onSyntheticEvent" => self.host.on_synthetic_event(&session_id, &read(&values[1])),
-            "onTurnEnded" => self.host.on_turn_ended(&session_id, ended(), read(&values[3])),
+            "onTurnEnded" => self
+                .host
+                .on_turn_ended(&session_id, ended(), read(&values[3])),
             "onTurnEndedHeld" => self.host.on_turn_ended_held(&session_id, ended()),
             "onTurnStarted" => {
                 self.host
@@ -261,7 +264,10 @@ impl ActivityEngine for ReplayedEngine {
         shell_id: Option<&str>,
         source: Option<ShellEndSource>,
     ) {
-        self.call("markBackgroundShellEnded", json!([session_id, shell_id, source]));
+        self.call(
+            "markBackgroundShellEnded",
+            json!([session_id, shell_id, source]),
+        );
     }
 
     fn mark_background_shells_alive(&self, session_id: &str) {
@@ -273,7 +279,10 @@ impl ActivityEngine for ReplayedEngine {
         session_id: &str,
         shell_ids: &[String],
     ) -> Option<Vec<BackgroundShellServiceOutcome>> {
-        read(&self.call("markBackgroundShellsAsServices", json!([session_id, shell_ids])))
+        read(&self.call(
+            "markBackgroundShellsAsServices",
+            json!([session_id, shell_ids]),
+        ))
     }
 
     fn mark_permission_rejected(&self, session_id: &str, tool_id: &str) {

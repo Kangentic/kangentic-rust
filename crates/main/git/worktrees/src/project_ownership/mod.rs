@@ -197,7 +197,8 @@ impl OwnerDatabase for ProjectDatabase {
 
     fn set_token(&self, token: &str) -> Result<(), DatabaseFailure> {
         let statement = "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)";
-        self.connection()?.execute(statement, [OWNER_TOKEN_KEY, token])?;
+        self.connection()?
+            .execute(statement, [OWNER_TOKEN_KEY, token])?;
         Ok(())
     }
 
@@ -252,7 +253,10 @@ impl Worktrees {
         let worktree_folders = (self.parts().worktree_folders_of)(&tasks);
         let has_tasks = !tasks.is_empty();
         let task_ids: HashSet<String> = tasks.into_iter().map(|task| task.id).collect();
-        let sessions = session_ids.into_iter().chain(task_ids.iter().cloned()).collect();
+        let sessions = session_ids
+            .into_iter()
+            .chain(task_ids.iter().cloned())
+            .collect();
         let known = [
             ("sessions", sessions),
             ("worktrees", worktree_folders),
@@ -332,7 +336,9 @@ impl Worktrees {
         let mut resolved_marker = None;
         if let Some((marker, _)) = &marker {
             let marker_database = marker.database.clone();
-            marker_database_exists = self.on_disk(move |disk| disk.exists(&marker_database)).await;
+            marker_database_exists = self
+                .on_disk(move |disk| disk.exists(&marker_database))
+                .await;
             resolved_marker = Some(ProjectOwnerMarker {
                 token: marker.token.clone(),
                 database: self.resolved_path(&marker.database).await,
@@ -340,10 +346,11 @@ impl Worktrees {
             });
         }
         let rows = Arc::clone(&database);
-        let (database_token, tasks, session_ids) = blocking(move || -> Result<_, DatabaseFailure> {
-            Ok((rows.token()?, rows.tasks()?, rows.session_ids()?))
-        })
-        .await?;
+        let (database_token, tasks, session_ids) =
+            blocking(move || -> Result<_, DatabaseFailure> {
+                Ok((rows.token()?, rows.tasks()?, rows.session_ids()?))
+            })
+            .await?;
         let facts = OwnershipFacts {
             marker: resolved_marker,
             project_path: resolved_project_path,
@@ -357,9 +364,9 @@ impl Worktrees {
         let owned = || ProjectStanding::Owned(grant_ownership(project_path));
         match decide_ownership(&facts, platform) {
             OwnershipDecision::Owned => {
-                let has_moved = facts
-                    .marker
-                    .is_some_and(|marker| !is_same_path(&marker.project_path, &facts.project_path, platform));
+                let has_moved = facts.marker.is_some_and(|marker| {
+                    !is_same_path(&marker.project_path, &facts.project_path, platform)
+                });
                 if let Some((_, mut fields)) = marker.filter(|_| has_moved) {
                     fields.insert("projectPath".to_owned(), project_path.into());
                     // The token is the proof, so it does not matter when this fails.
@@ -388,7 +395,9 @@ impl Worktrees {
                 })
             }
             OwnershipDecision::Foreign => Ok(ProjectStanding::Foreign {
-                owner_database: marker.map(|(marker, _)| marker.database).unwrap_or_default(),
+                owner_database: marker
+                    .map(|(marker, _)| marker.database)
+                    .unwrap_or_default(),
             }),
             OwnershipDecision::Unclaimed => Ok(ProjectStanding::Unclaimed),
         }
@@ -418,7 +427,9 @@ impl Worktrees {
 mod tests {
     use super::*;
     use crate::disk::LinkKind;
-    use crate::test_support::{FakeWorktrees, FaultyDisk, TempFolder, fake_worktrees, make_link, task};
+    use crate::test_support::{
+        FakeWorktrees, FaultyDisk, TempFolder, fake_worktrees, make_link, task,
+    };
     use kangentic_config::config::{AppPaths, LaunchEnvironment};
     use kangentic_config::databases::ProjectAccess;
     use kangentic_config::disk::LocalDisk;
@@ -495,7 +506,8 @@ mod tests {
         }
 
         fn has(&self, entry: &str) {
-            self.folder.make_folder(&format!("project/.kangentic/{entry}"));
+            self.folder
+                .make_folder(&format!("project/.kangentic/{entry}"));
         }
 
         async fn verify_at(
@@ -542,7 +554,10 @@ mod tests {
             let computer = Self::new();
             let owner = Arc::new(with_task("one"));
             computer.has("tasks/one");
-            assert_eq!(computer.verify("owner", &owner).await, computer.owned("project"));
+            assert_eq!(
+                computer.verify("owner", &owner).await,
+                computer.owned("project")
+            );
             (computer, owner)
         }
     }
@@ -555,12 +570,14 @@ mod tests {
         ] {
             for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {
                 let all: Vec<OwnershipFacts> = case.argument(0);
-                let decisions = all.iter().map(|facts| match decide_ownership(facts, platform) {
-                    OwnershipDecision::Owned => "owned",
-                    OwnershipDecision::Foreign => "foreign",
-                    OwnershipDecision::Claim => "claim",
-                    OwnershipDecision::Unclaimed => "unclaimed",
-                });
+                let decisions = all
+                    .iter()
+                    .map(|facts| match decide_ownership(facts, platform) {
+                        OwnershipDecision::Owned => "owned",
+                        OwnershipDecision::Foreign => "foreign",
+                        OwnershipDecision::Claim => "claim",
+                        OwnershipDecision::Unclaimed => "unclaimed",
+                    });
                 case.assert_returns(&decisions.collect::<Vec<_>>());
             }
         }
@@ -570,10 +587,19 @@ mod tests {
     async fn an_empty_database_claims_nothing() {
         let computer = Computer::new();
         let empty = Arc::new(FakeDatabase::default());
-        assert_eq!(computer.verify("empty", &empty).await, ProjectStanding::Unclaimed);
+        assert_eq!(
+            computer.verify("empty", &empty).await,
+            ProjectStanding::Unclaimed
+        );
         computer.has("worktrees/5");
-        assert_eq!(computer.verify("empty", &empty).await, ProjectStanding::Unclaimed);
-        assert_eq!((computer.marker("project"), empty.token().unwrap()), (None, None));
+        assert_eq!(
+            computer.verify("empty", &empty).await,
+            ProjectStanding::Unclaimed
+        );
+        assert_eq!(
+            (computer.marker("project"), empty.token().unwrap()),
+            (None, None)
+        );
     }
 
     #[tokio::test]
@@ -612,9 +638,15 @@ mod tests {
                 "{{\n  \"token\": \"{token}\",\n  \"database\": {database},\n  \"projectPath\": {project}\n}}\n"
             )
         );
-        assert_eq!(computer.verify("owner", &owner).await, computer.owned("project"));
+        assert_eq!(
+            computer.verify("owner", &owner).await,
+            computer.owned("project")
+        );
         let copy = Arc::new(owner.copy());
-        assert_eq!(computer.verify("copy", &copy).await, computer.foreign("owner"));
+        assert_eq!(
+            computer.verify("copy", &copy).await,
+            computer.foreign("owner")
+        );
         let own_tasks = Arc::new(with_task("two"));
         computer.has("tasks/two");
         assert_eq!(
@@ -623,11 +655,17 @@ mod tests {
         );
         // Put in the owner's place, an empty one has nothing.
         let empty = Arc::new(FakeDatabase::default());
-        assert_eq!(computer.verify("owner", &empty).await, ProjectStanding::Unclaimed);
+        assert_eq!(
+            computer.verify("owner", &empty).await,
+            ProjectStanding::Unclaimed
+        );
         assert_eq!(computer.marker("project").unwrap(), marker);
         // Once the owner is gone, the copy takes over.
         std::fs::remove_file(computer.folder.at("data/owner.db")).unwrap();
-        assert_eq!(computer.verify("copy", &copy).await, computer.owned("project"));
+        assert_eq!(
+            computer.verify("copy", &copy).await,
+            computer.owned("project")
+        );
     }
 
     #[tokio::test]
@@ -644,7 +682,10 @@ mod tests {
             .write("project/.kangentic/project-owner.json", &marker);
         let other = Arc::new(with_task("two"));
         computer.has("tasks/two");
-        assert_eq!(computer.verify("other", &other).await, computer.owned("project"));
+        assert_eq!(
+            computer.verify("other", &other).await,
+            computer.owned("project")
+        );
     }
 
     #[tokio::test]
@@ -661,9 +702,15 @@ mod tests {
                 .write("project/.kangentic/project-owner.json", torn);
             computer.has("tasks/one");
             let empty = Arc::new(FakeDatabase::default());
-            assert_eq!(computer.verify("empty", &empty).await, ProjectStanding::Unclaimed);
+            assert_eq!(
+                computer.verify("empty", &empty).await,
+                ProjectStanding::Unclaimed
+            );
             let owner = Arc::new(with_task("one"));
-            assert_eq!(computer.verify("owner", &owner).await, computer.owned("project"));
+            assert_eq!(
+                computer.verify("owner", &owner).await,
+                computer.owned("project")
+            );
         }
     }
 
@@ -681,10 +728,16 @@ mod tests {
         // A marker that could not be written leaves the token, and the next open uses it.
         let owner = Arc::new(with_task("one"));
         computer.fake.app_files.refuse_writes(true);
-        assert_eq!(computer.verify("owner", &owner).await, ProjectStanding::Unclaimed);
+        assert_eq!(
+            computer.verify("owner", &owner).await,
+            ProjectStanding::Unclaimed
+        );
         let token = owner.token().unwrap();
         computer.fake.app_files.refuse_writes(false);
-        assert_eq!(computer.verify("owner", &owner).await, computer.owned("project"));
+        assert_eq!(
+            computer.verify("owner", &owner).await,
+            computer.owned("project")
+        );
         assert!(token.is_some() && owner.token().unwrap() == token);
     }
 
@@ -694,8 +747,14 @@ mod tests {
         let computer = Computer::new();
         computer.folder.write("project/.kangentic/tasks", "a file");
         let owner = Arc::new(with_task("one"));
-        assert_eq!(computer.verify("owner", &owner).await, ProjectStanding::Unclaimed);
-        assert_eq!((computer.marker("project"), owner.token().unwrap()), (None, None));
+        assert_eq!(
+            computer.verify("owner", &owner).await,
+            ProjectStanding::Unclaimed
+        );
+        assert_eq!(
+            (computer.marker("project"), owner.token().unwrap()),
+            (None, None)
+        );
     }
 
     /// Whose folder it is cannot be told, so nobody gets it.
@@ -705,7 +764,10 @@ mod tests {
         computer.has("project-owner.json");
         computer.has("tasks/one");
         let owner = Arc::new(with_task("one"));
-        assert_eq!(computer.verify("owner", &owner).await, ProjectStanding::Unclaimed);
+        assert_eq!(
+            computer.verify("owner", &owner).await,
+            ProjectStanding::Unclaimed
+        );
         assert_eq!(owner.token().unwrap(), None);
     }
 
@@ -718,7 +780,10 @@ mod tests {
         make_link(&computer.folder, "elsewhere", link, LinkKind::Junction);
         let owner = Arc::new(with_task("one"));
         // Nothing of another's is there, so the folder is free to claim.
-        assert_eq!(computer.verify("owner", &owner).await, computer.owned("project"));
+        assert_eq!(
+            computer.verify("owner", &owner).await,
+            computer.owned("project")
+        );
     }
 
     #[tokio::test]
@@ -748,8 +813,10 @@ mod tests {
         let computer = Computer::new();
         computer.has("tasks/one");
         let owner = Arc::new(with_task("one"));
-        let (first, second) =
-            tokio::join!(computer.verify("owner", &owner), computer.verify("owner", &owner));
+        let (first, second) = tokio::join!(
+            computer.verify("owner", &owner),
+            computer.verify("owner", &owner)
+        );
         assert_eq!((&first, &second), (&computer.owned("project"), &first));
         let token = owner.token().unwrap().unwrap();
         assert!(computer.marker("project").unwrap().contains(&token));
@@ -796,7 +863,8 @@ mod tests {
             Arc::new(SystemStamps),
             ProjectAccess::Owner,
         );
-        let database: Box<dyn OwnerDatabase> = Box::new(ProjectDatabase::new(Arc::new(databases), "one"));
+        let database: Box<dyn OwnerDatabase> =
+            Box::new(ProjectDatabase::new(Arc::new(databases), "one"));
         assert_eq!(database.token().unwrap(), None);
         database.set_token("first").unwrap();
         database.set_token("second").unwrap();

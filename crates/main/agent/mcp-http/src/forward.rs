@@ -20,7 +20,10 @@ pub(crate) fn project_selector() -> Schema {
 
 /// The answer when a command failed. An error it does not give is JavaScript's `undefined` in the text.
 pub(crate) fn failed(words: &str, error: Option<String>) -> ToolResult {
-    ToolResult::error(format!("{words}: {}", error.as_deref().unwrap_or("undefined")))
+    ToolResult::error(format!(
+        "{words}: {}",
+        error.as_deref().unwrap_or("undefined")
+    ))
 }
 
 /// What a command gets for an argument the agent left out or gave as `null`.
@@ -64,7 +67,8 @@ impl Forward {
 
     /// `name`, for each of these.
     pub(crate) fn pass<const COUNT: usize>(mut self, names: [&'static str; COUNT]) -> Self {
-        self.params.extend(names.map(|name| (name, Missing::AsGiven)));
+        self.params
+            .extend(names.map(|name| (name, Missing::AsGiven)));
         self
     }
 

@@ -102,8 +102,10 @@ pub trait AnswerAgent {
     fn has_folder_accounts(&self) -> bool;
 
     /// `detect`
-    fn detect<'a>(&'a self, override_path: Option<&'a str>)
-    -> LocalBoxFuture<'a, Result<AgentInfo, Failure>>;
+    fn detect<'a>(
+        &'a self,
+        override_path: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, Result<AgentInfo, Failure>>;
 
     /// `discoverCapabilities`, for an agent that has it.
     fn discover_capabilities<'a>(

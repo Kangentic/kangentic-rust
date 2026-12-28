@@ -8,12 +8,14 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::local_fonts::LocalFontList;
 use kangentic_artifact_viewer::bridge::messages::{
-    accounts, analytics, board_config, config, dialog, git, keybindings, mobile, pop_out, projects, sessions,
-    shell,
+    accounts, analytics, board_config, config, dialog, git, keybindings, mobile, pop_out, projects,
+    sessions, shell,
 };
 use kangentic_artifact_viewer::bridge::web_fonts::WebFonts;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_types::*;
 use kangentic_ui_app::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_app::terminal_page::PageClipboard;
@@ -32,7 +34,9 @@ use kangentic_ui_hooks::use_mobile_terminal_streams_sync::MobileStreamsWindow;
 use kangentic_ui_hooks::use_terminal_resize::TerminalPanelWindow;
 use kangentic_ui_hooks::window::{HooksWindow, WindowFocus};
 use kangentic_ui_settings_panel::app::SettingsWindow;
-use kangentic_ui_settings_panel::settings::accounts::login_terminal::{HearLoginOutput, LoginWindow};
+use kangentic_ui_settings_panel::settings::accounts::login_terminal::{
+    HearLoginOutput, LoginWindow,
+};
 use kangentic_ui_sidebar::sidebar::project_sidebar::sidebar_project_order::{
     group_sidebar_projects, sidebar_visual_order,
 };
@@ -95,7 +99,9 @@ impl Focused {
                 content: match window.kind {
                     SerializedWorkspaceWindowKind::Conversation => WindowContent::Conversation,
                     SerializedWorkspaceWindowKind::CommandTerminal => {
-                        WindowContent::CommandTerminal { slot: &window.anchor }
+                        WindowContent::CommandTerminal {
+                            slot: &window.anchor,
+                        }
                     }
                     SerializedWorkspaceWindowKind::TaskDetail => WindowContent::Task {
                         task_id: &self.task_id,
@@ -168,7 +174,11 @@ impl PageAround {
         let knowledge_graph = self.focused(&layers.knowledge_graph);
         let workflows = self.focused(&layers.workflows);
         let state = self.stores.replica.get();
-        let rows: Vec<Session> = state.sessions.iter().map(|session| (**session).clone()).collect();
+        let rows: Vec<Session> = state
+            .sessions
+            .iter()
+            .map(|session| (**session).clone())
+            .collect();
         let transient_sessions: IndexMap<String, TransientSessionEntry> = state
             .transient_sessions
             .iter()
@@ -327,7 +337,9 @@ impl CommandBarWindow for PageAround {
     }
 
     fn save_command_terminal_open_project(&self, project_id: Option<&str>) {
-        self.stores.configs.save_command_terminal_open_project(project_id);
+        self.stores
+            .configs
+            .save_command_terminal_open_project(project_id);
     }
 
     fn reconcile_command_terminal_windows(&self) {
@@ -339,7 +351,9 @@ impl CommandBarWindow for PageAround {
     }
 
     fn take_prompt_launch(&self) -> Option<Shared<CommandTerminalPromptLaunch>> {
-        self.stores.sessions.take_command_terminal_prompt_launch(None)
+        self.stores
+            .sessions
+            .take_command_terminal_prompt_launch(None)
     }
 
     fn start_board_prompt_in_background(
@@ -391,7 +405,10 @@ impl CycleHost for PageAround {
     }
 
     fn expand_command_window(&self, window_id: &str) {
-        self.windows.layers.command.set_expanded_window(Some(window_id));
+        self.windows
+            .layers
+            .command
+            .set_expanded_window(Some(window_id));
     }
 
     fn is_command_layer_mounted(&self) -> bool {
@@ -458,7 +475,9 @@ impl TerminalPanelWindow for PageAround {
                 found.ok().flatten()
             })
             .map(PageElement);
-        self.windows.layouts.run_layout_change(panel.as_ref(), change);
+        self.windows
+            .layouts
+            .run_layout_change(panel.as_ref(), change);
     }
 
     fn refit_terminals(&self) {
@@ -543,7 +562,10 @@ impl AddProjectWindow for PageAround {
             name: Some(name.to_owned()),
             ..ProjectOpenByPathOverrides::default()
         };
-        let opened = self.stores.projects.open_project_by_path(path, Some(overrides));
+        let opened = self
+            .stores
+            .projects
+            .open_project_by_path(path, Some(overrides));
         Box::pin(async move { opened.await.map(|project| project.is_some()) })
     }
 }
@@ -572,7 +594,10 @@ impl BaseRefWindow for PageAround {
 }
 
 impl ProjectPaths for PageAround {
-    fn probe_path(&self, path: &str) -> LocalBoxFuture<'static, Result<ProjectPathProbe, CaughtError>> {
+    fn probe_path(
+        &self,
+        path: &str,
+    ) -> LocalBoxFuture<'static, Result<ProjectPathProbe, CaughtError>> {
         AddProjectWindow::probe_path(self, path)
     }
 }

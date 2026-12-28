@@ -14,7 +14,8 @@ use kangentic_ipc_helpers::command_terminal_background_session::{
 use kangentic_ipc_helpers::command_terminal_browser::TerminalStarts;
 use kangentic_ipc_helpers::command_terminal_history::TerminalHistoryApp;
 use kangentic_ipc_helpers::command_terminal_leftovers::{
-    CommandTerminalLeftovers, LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold, RespawnOutcome,
+    CommandTerminalLeftovers, LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold,
+    RespawnOutcome,
 };
 use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
 use kangentic_ipc_helpers::task_cleanup::{ReapOptions, TaskCleanup};
@@ -89,7 +90,9 @@ impl LostTerminalReaps for TerminalReaps {
             report_hold: Some(hold),
             ..ReapOptions::of(self.caller)
         };
-        let reaping = self.reaps.reap(leftovers.project_path.clone(), task, options);
+        let reaping = self
+            .reaps
+            .reap(leftovers.project_path.clone(), task, options);
         Box::pin(async move {
             reaping.await;
             // Nothing else ever reaps under this tag, so whoever asked has to try again.
@@ -126,8 +129,13 @@ pub struct LeftoverAnswers {
 impl LeftoverAnswers {
     /// Whether a start holds the slot of that session. It does so before its own session is there.
     fn is_slot_starting(&self, session: &Session) -> bool {
-        let slot = session.command_terminal_slot.as_ref().and_then(Option::as_deref);
-        slot.is_some_and(|slot| !slot.is_empty() && self.starts.is_slot_starting(&session.project_id, slot))
+        let slot = session
+            .command_terminal_slot
+            .as_ref()
+            .and_then(Option::as_deref);
+        slot.is_some_and(|slot| {
+            !slot.is_empty() && self.starts.is_slot_starting(&session.project_id, slot)
+        })
     }
 }
 
@@ -142,7 +150,11 @@ impl LeftoverApp for LeftoverAnswers {
         self.reaps.hold_reports()
     }
 
-    fn hold_outcome_after_reap(&self, attempt: ReapAttempt, finished: bool) -> Option<LaterReapOutcome> {
+    fn hold_outcome_after_reap(
+        &self,
+        attempt: ReapAttempt,
+        finished: bool,
+    ) -> Option<LaterReapOutcome> {
         let outcome = task_reap::hold_outcome_after_reap(attempt == ReapAttempt::Later, finished)?;
         Some(match outcome {
             task_reap::LaterReapOutcome::Failed => LaterReapOutcome::Failed,
@@ -199,7 +211,9 @@ impl LeftoverApp for LeftoverAnswers {
 
 impl fmt::Debug for LeftoverAnswers {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("LeftoverAnswers").finish_non_exhaustive()
+        formatter
+            .debug_struct("LeftoverAnswers")
+            .finish_non_exhaustive()
     }
 }
 
@@ -259,7 +273,8 @@ impl TerminalHistoryApp for HistoryAnswers {
             if !may_read.await {
                 return Ok(true);
             }
-            let located = agent.locate_session_history_file(&conversation, &cwd, place.as_ref(), None);
+            let located =
+                agent.locate_session_history_file(&conversation, &cwd, place.as_ref(), None);
             match located.await {
                 Ok(file) => Ok(file.is_some()),
                 // A look that failed does not show it gone, and the history deletes the row of one that is.
@@ -300,7 +315,9 @@ impl TerminalHistoryApp for HistoryAnswers {
                 return Ok(Vec::new());
             }
             let held = self.remote.conversations(project_id)?.into_iter().flatten();
-            Ok(held.filter(|conversation| !conversation.is_empty()).collect())
+            Ok(held
+                .filter(|conversation| !conversation.is_empty())
+                .collect())
         };
         // The original throws here, into whoever asked for the list. The history of the port asks for one that is
         // always there.
@@ -313,6 +330,8 @@ impl TerminalHistoryApp for HistoryAnswers {
 
 impl fmt::Debug for HistoryAnswers {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("HistoryAnswers").finish_non_exhaustive()
+        formatter
+            .debug_struct("HistoryAnswers")
+            .finish_non_exhaustive()
     }
 }

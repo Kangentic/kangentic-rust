@@ -12,7 +12,9 @@ use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep};
 
-use super::journal::{LagJournal, LagJournalLaunchFacts, LagJournalOptions, RendererLagRecords, StartupMark};
+use super::journal::{
+    LagJournal, LagJournalLaunchFacts, LagJournalOptions, RendererLagRecords, StartupMark,
+};
 use super::reader::{KEEP_LAUNCHES, LagJournals};
 use super::stall_profiler::StallProfiler;
 use crate::{MainPage, lock};
@@ -72,7 +74,10 @@ impl LagJournalHost {
     pub fn location(&self) -> Option<(LagJournals, String)> {
         let running = lock(&self.running);
         let running = running.as_ref()?;
-        Some((running.location.clone(), running.journal.launch_id().to_owned()))
+        Some((
+            running.location.clone(),
+            running.journal.launch_id().to_owned(),
+        ))
     }
 
     /// `startLagJournal(options)`. Call it inside a tokio runtime. Does nothing when it runs.
@@ -101,11 +106,15 @@ impl LagJournalHost {
             Ok(())
         })));
         let target = Arc::clone(&journal);
-        (self.parts.stall_profiler).set_listener(Some(Arc::new(move |summary| target.record_stall(summary))));
+        (self.parts.stall_profiler)
+            .set_listener(Some(Arc::new(move |summary| target.record_stall(summary))));
         let target = Arc::clone(&journal);
         (self.parts.startup).set_sink(Some(Arc::new(move |marks| target.record_startup(marks))));
         let timers = [
-            tokio::spawn(poll_renderer(Arc::clone(&journal), Arc::clone(&self.parts.page))),
+            tokio::spawn(poll_renderer(
+                Arc::clone(&journal),
+                Arc::clone(&self.parts.page),
+            )),
             tokio::spawn(prune_later(location.clone())),
         ];
         *running = Some(Running {
@@ -131,7 +140,10 @@ impl LagJournalHost {
 }
 
 async fn poll_renderer(journal: Arc<LagJournal>, page: MainPage) {
-    let mut timer = interval_at(Instant::now() + RENDERER_POLL_INTERVAL, RENDERER_POLL_INTERVAL);
+    let mut timer = interval_at(
+        Instant::now() + RENDERER_POLL_INTERVAL,
+        RENDERER_POLL_INTERVAL,
+    );
     timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         timer.tick().await;

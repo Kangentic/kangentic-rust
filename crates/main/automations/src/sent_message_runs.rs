@@ -11,7 +11,8 @@ use kangentic_shared_types::AutomationRunStatus;
 use crate::app::{Failure, InjectionOutcome, InjectionReport, Reports};
 
 pub const SUPERSEDED_BEFORE_SENT: &str = "The move was superseded before the message was sent.";
-pub const SUPERSEDED_WHILE_SENDING: &str = "The move was superseded while the message was being sent.";
+pub const SUPERSEDED_WHILE_SENDING: &str =
+    "The move was superseded while the message was being sent.";
 const FAILED_FALLBACK: &str = "The message could not be delivered.";
 const PARKED_REVISION_CAP: usize = 50;
 const SOURCE: &str = "sent_message_run";
@@ -37,7 +38,10 @@ pub fn sent_run_revision(report: &InjectionReport) -> Option<RunRevision> {
         }
         InjectionOutcome::Failed => {
             let reason = report.reason.as_deref();
-            (AutomationRunStatus::Failed, reason.unwrap_or(FAILED_FALLBACK))
+            (
+                AutomationRunStatus::Failed,
+                reason.unwrap_or(FAILED_FALLBACK),
+            )
         }
         InjectionOutcome::Confirmed | InjectionOutcome::Unconfirmed => return None,
     };
@@ -66,7 +70,12 @@ impl SentMessageRuns {
     }
 
     /// `reviseSentRun`
-    pub fn revise(&self, runs: &AutomationRunRepository<'_>, run_id: &str, report: &InjectionReport) {
+    pub fn revise(
+        &self,
+        runs: &AutomationRunRepository<'_>,
+        run_id: &str,
+        report: &InjectionReport,
+    ) {
         if let Some(revision) = sent_run_revision(report) {
             self.write(runs, run_id, revision);
         }
@@ -77,7 +86,8 @@ impl SentMessageRuns {
             Ok(RunRevisionResult::NotFinished) => {}
             Ok(_) => return,
             Err(error) => {
-                self.reports.report(SOURCE, &error, &[("stage", "revise")], &[]);
+                self.reports
+                    .report(SOURCE, &error, &[("stage", "revise")], &[]);
                 return;
             }
         }
@@ -128,7 +138,8 @@ impl SentMessageRuns {
 }
 
 /// Lends the runs of a project to its argument, once.
-pub type WithRuns = Box<dyn Fn(&mut dyn FnMut(&AutomationRunRepository<'_>)) -> Result<(), Failure>>;
+pub type WithRuns =
+    Box<dyn Fn(&mut dyn FnMut(&AutomationRunRepository<'_>)) -> Result<(), Failure>>;
 
 impl fmt::Debug for SentMessageRuns {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

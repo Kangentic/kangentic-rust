@@ -13,7 +13,9 @@ use kangentic_agent_common::agent::wsl_hook_transport::{
 };
 use kangentic_agent_common::shared::paths::{quote_arg, quote_multiline_arg, to_forward_slash};
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;
-use kangentic_agent_launch::hooks::{KangenticMcpRelay, kangentic_mcp_relay, kangentic_mcp_relay_env};
+use kangentic_agent_launch::hooks::{
+    KangenticMcpRelay, kangentic_mcp_relay, kangentic_mcp_relay_env,
+};
 use kangentic_shared_domain::utils::is_unix_like_shell;
 use kangentic_shared_types::PermissionMode;
 use serde_json::{Map, Value, json};
@@ -115,7 +117,11 @@ impl CommandLines {
         let transport = match session_file.filter(|_| place.is_some()) {
             Some(path) => {
                 let folder = platform.dirname(path);
-                Some(prepare_wsl_hook_transport(&*services.disk, &folder, platform)?)
+                Some(prepare_wsl_hook_transport(
+                    &*services.disk,
+                    &folder,
+                    platform,
+                )?)
             }
             None => None,
         };
@@ -128,12 +134,17 @@ impl CommandLines {
         }
 
         match options.permission_mode.known() {
-            Some(PermissionMode::Plan | PermissionMode::DontAsk) => parts.extend(words(["--mode", "plan"])),
+            Some(PermissionMode::Plan | PermissionMode::DontAsk) => {
+                parts.extend(words(["--mode", "plan"]))
+            }
             Some(PermissionMode::Auto) => {
                 let features = launch.capabilities.help_features(options.agent_path);
-                let has_auto =
-                    features.is_some_and(|features| features.modes.iter().any(|mode| mode == "auto"));
-                parts.extend(words(["--mode", if has_auto { "auto" } else { "accept-edits" }]));
+                let has_auto = features
+                    .is_some_and(|features| features.modes.iter().any(|mode| mode == "auto"));
+                parts.extend(words([
+                    "--mode",
+                    if has_auto { "auto" } else { "accept-edits" },
+                ]));
             }
             Some(PermissionMode::AcceptEdits) => parts.extend(words(["--mode", "accept-edits"])),
             Some(PermissionMode::BypassPermissions) => {
@@ -141,8 +152,9 @@ impl CommandLines {
             }
             Some(PermissionMode::Default) | None => {}
         }
-        let settings = status_path
-            .and_then(|path| launch.write_session_settings(path, transport.as_ref(), relay.is_some()));
+        let settings = status_path.and_then(|path| {
+            launch.write_session_settings(path, transport.as_ref(), relay.is_some())
+        });
         if let Some(settings) = settings {
             let settings = if place.is_some() {
                 cli_path_for_target(&settings, place, platform)
@@ -152,7 +164,10 @@ impl CommandLines {
             parts.extend(["--settings".to_owned(), quoted(&settings)]);
         }
         let flags = [
-            ("--conversation", options.session_id.filter(|_| options.resume)),
+            (
+                "--conversation",
+                options.session_id.filter(|_| options.resume),
+            ),
             ("--model", options.model.map(js::trim)),
             ("--effort", options.effort.map(js::trim)),
         ];
@@ -162,7 +177,8 @@ impl CommandLines {
             }
         }
         if let Some(prompt) = full(options.prompt) {
-            let keeps_double_quotes = full(options.shell).map_or(!platform.is_windows(), is_unix_like_shell);
+            let keeps_double_quotes =
+                full(options.shell).map_or(!platform.is_windows(), is_unix_like_shell);
             let prompt = if keeps_double_quotes {
                 prompt.to_owned()
             } else {
@@ -195,7 +211,11 @@ impl Launch<'_> {
 
     /// `seedGitExcludes(options)`: the user's own hooks file stays in sight of git.
     fn seed_git_excludes(&self) {
-        let (disk, platform, cwd) = (&*self.services.disk, self.services.platform, self.options.cwd);
+        let (disk, platform, cwd) = (
+            &*self.services.disk,
+            self.services.platform,
+            self.options.cwd,
+        );
         let mut patterns = Vec::new();
         if full(self.options.events_output_path).is_some() {
             patterns.push(".kangentic/");
@@ -213,7 +233,11 @@ impl Launch<'_> {
 
     /// How the folder's hooks call the app, when a bare word can say it.
     fn hook_call(&self) -> Result<Option<HookCall>, WslHookCopyError> {
-        let (disk, platform, cwd) = (&*self.services.disk, self.services.platform, self.options.cwd);
+        let (disk, platform, cwd) = (
+            &*self.services.disk,
+            self.services.platform,
+            self.options.cwd,
+        );
         if self.place().is_none() {
             return Ok(HookCall::deploy_program(
                 disk,
@@ -232,7 +256,9 @@ impl Launch<'_> {
     fn write_merged_hooks(&self) -> Result<(), HooksError> {
         let (disk, platform) = (&*self.services.disk, self.services.platform);
         let call = self.hook_call().unwrap_or_else(|error| {
-            tracing::error!("[antigravity] Could not put the hook program into the folder: {error}");
+            tracing::error!(
+                "[antigravity] Could not put the hook program into the folder: {error}"
+            );
             None
         });
         let Some(call) = call else {
@@ -243,14 +269,19 @@ impl Launch<'_> {
         };
         let path = hooks_path(platform, self.options.cwd);
         let existing = disk.read_text(&path).ok();
-        let existing = existing.as_deref().and_then(js::parse_object).unwrap_or_default();
+        let existing = existing
+            .as_deref()
+            .and_then(js::parse_object)
+            .unwrap_or_default();
         let merged = Value::Object(build_hooks(&self.services.hook, &call, &existing)?);
         let written = disk
             .create_directories(&platform.dirname(&path))
             .and_then(|()| disk.write(&path, js::stringify_pretty(&merged).as_bytes()));
         match written {
             Ok(()) => tracing::info!("[antigravity] Wrote hooks to {path}"),
-            Err(error) => tracing::error!("[antigravity] Failed to write hooks file: {path}: {error}"),
+            Err(error) => {
+                tracing::error!("[antigravity] Failed to write hooks file: {path}: {error}")
+            }
         }
         Ok(())
     }
@@ -298,7 +329,9 @@ impl Launch<'_> {
             });
         match written {
             Ok(()) => tracing::info!("[antigravity] Wrote MCP plugin to {folder}"),
-            Err(error) => tracing::error!("[antigravity] Failed to write MCP plugin: {folder}: {error}"),
+            Err(error) => {
+                tracing::error!("[antigravity] Failed to write MCP plugin: {folder}: {error}")
+            }
         }
     }
 
@@ -334,7 +367,8 @@ impl Launch<'_> {
             wsl_status_line_command(transport, place, status_path, platform)
         } else {
             let hook = &self.services.hook;
-            let status_path = hook.quote_path(&to_forward_slash(status_path), AGY_STATUS_LINE_SHELL)?;
+            let status_path =
+                hook.quote_path(&to_forward_slash(status_path), AGY_STATUS_LINE_SHELL)?;
             hook.command(AGY_STATUS_LINE_SHELL, HookScript::Status, &[status_path])?
         };
         let saved = self.trust.settings(self.place());
@@ -348,13 +382,17 @@ impl Launch<'_> {
             let permissions = with_kangentic_tools_allowed(saved.get("permissions"));
             settings.insert("permissions".to_owned(), permissions);
         }
-        let status_line = json!({ "type": "command", "command": command, "stack_with_default": true });
+        let status_line =
+            json!({ "type": "command", "command": command, "stack_with_default": true });
         settings.insert("statusLine".to_owned(), status_line);
 
         let folder = platform.dirname(status_path);
         let path = platform.join(&[&folder, AGY_SESSION_SETTINGS_FILE]);
         disk.create_directories(&folder)?;
-        disk.write(&path, js::stringify_pretty(&Value::Object(settings)).as_bytes())?;
+        disk.write(
+            &path,
+            js::stringify_pretty(&Value::Object(settings)).as_bytes(),
+        )?;
         Ok(Some(path))
     }
 }

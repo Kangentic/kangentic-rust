@@ -69,7 +69,9 @@ pub fn act(manager: &WindowManager, step: &Step) -> Value {
         }
         "untileWindow" => manager.untile_window(&step.text(0)),
         "arrangeTiles" => manager.arrange_tiles(&step.value::<Vec<String>>(0)),
-        "setExpandedWindow" => manager.set_expanded_window(step.value::<Option<String>>(0).as_deref()),
+        "setExpandedWindow" => {
+            manager.set_expanded_window(step.value::<Option<String>>(0).as_deref())
+        }
         "swapWindows" => manager.swap_windows(&step.text(0), &step.text(1)),
         "toggleMaximizeWindow" => manager.toggle_maximize_window(&step.text(0)),
         "restoreWindow" => manager.restore_window(&step.text(0)),
@@ -86,9 +88,9 @@ pub fn act(manager: &WindowManager, step: &Step) -> Value {
                 &|anchor, _| sessions.get(anchor).cloned(),
                 &|anchor, kind| {
                     known.as_ref().is_none_or(|known| {
-                        known
-                            .iter()
-                            .any(|known| known == anchor || *known == format!("{}/{anchor}", kind.as_str()))
+                        known.iter().any(|known| {
+                            known == anchor || *known == format!("{}/{anchor}", kind.as_str())
+                        })
                     })
                 },
             );
@@ -119,7 +121,9 @@ fn every_action() {
                 });
                 // An action that gives nothing back gives `undefined`, which leaves no key.
                 if answer.is_null() {
-                    left.as_object_mut().expect("an object").shift_remove("answer");
+                    left.as_object_mut()
+                        .expect("an object")
+                        .shift_remove("answer");
                 }
                 left
             })
@@ -194,7 +198,13 @@ fn a_layer_is_its_own() {
     let tasks = layers.all().map(|layer| layer.task_id_of("project:task"));
     assert_eq!(
         tasks,
-        ["project:task", "project:task", "task", "project:task", "task"]
+        [
+            "project:task",
+            "project:task",
+            "task",
+            "project:task",
+            "task"
+        ]
     );
 }
 

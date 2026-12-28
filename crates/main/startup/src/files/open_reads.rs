@@ -110,7 +110,8 @@ impl AskOpenReads for OpenReads {
                 drop(reading);
                 content
             });
-            read.await.unwrap_or_else(|error| Err(io::Error::other(error)))
+            read.await
+                .unwrap_or_else(|error| Err(io::Error::other(error)))
         })
     }
 
@@ -168,7 +169,9 @@ mod tests {
         (held.clone(), OpenReads::new(platform, held))
     }
 
-    async fn started(read: Later<io::Result<Vec<u8>>>) -> tokio::task::JoinHandle<io::Result<Vec<u8>>> {
+    async fn started(
+        read: Later<io::Result<Vec<u8>>>,
+    ) -> tokio::task::JoinHandle<io::Result<Vec<u8>>> {
         let read = tokio::spawn(read);
         tokio::task::yield_now().await;
         read

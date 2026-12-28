@@ -2,7 +2,9 @@
 
 use futures_util::future::{LocalBoxFuture, join_all};
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 
 use crate::renderer_failure::RendererFailures;
 

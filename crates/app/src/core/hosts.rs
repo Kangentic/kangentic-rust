@@ -60,8 +60,8 @@ use kangentic_remote_hosts::host_git::{HostGitLookup, RemoteProjectFolder};
 use kangentic_remote_hosts::host_transfer::{HostAccess, ProjectHosts, ServiceAccess};
 use kangentic_remote_hosts::port_forward_plan::PortLease;
 use kangentic_remote_hosts::remote_board_config::{
-    HostTeamSnapshot, HostTeamWriteResult, RemoteTeamFileHost, host_team_file_path, read_host_team_file,
-    write_host_team_file,
+    HostTeamSnapshot, HostTeamWriteResult, RemoteTeamFileHost, host_team_file_path,
+    read_host_team_file, write_host_team_file,
 };
 use kangentic_remote_hosts::remote_host_service::SendToLinks;
 use kangentic_remote_hosts::remote_hosting::{
@@ -264,7 +264,10 @@ fn read_projects(
 
 /// `kangentic.json` of a project on a host.
 impl HostTeamFiles for HostsLater {
-    fn place_of(&self, project: &Path) -> std::result::Result<Option<HostTeamFile>, Box<CaughtError>> {
+    fn place_of(
+        &self,
+        project: &Path,
+    ) -> std::result::Result<Option<HostTeamFile>, Box<CaughtError>> {
         let remote = self.remote_of(&project.to_string_lossy());
         let remote = remote.map_err(|error| Box::new(caught(&error)))?;
         Ok(remote.map(|remote| HostTeamFile {
@@ -311,7 +314,9 @@ impl HostTeamFiles for HostsLater {
             match writing.await {
                 HostTeamWriteResult::Written => HostTeamWrite::Written,
                 HostTeamWriteResult::Conflict => HostTeamWrite::Conflict,
-                HostTeamWriteResult::Error(error) => HostTeamWrite::Failed(error.map(|error| caught(&error))),
+                HostTeamWriteResult::Error(error) => {
+                    HostTeamWrite::Failed(error.map(|error| caught(&error)))
+                }
             }
         })
     }
@@ -447,7 +452,8 @@ fn download(http: Arc<dyn Http>) -> Download {
         Box::pin(async move {
             let failed = |error: String| HostError::new(error);
             let until = tokio::time::Instant::now() + limit;
-            let late = || HostError::named("TimeoutError", "The operation was aborted due to timeout");
+            let late =
+                || HostError::named("TimeoutError", "The operation was aborted due to timeout");
             let sent = tokio::time::timeout_at(until, http.send(HttpRequest::get(url)));
             let answer = sent.await.map_err(|_| late())?;
             let mut answer = answer.map_err(|error| failed(error.to_string()))?;
@@ -546,7 +552,8 @@ impl HostSide {
             download(Arc::clone(from.http)),
         );
         let folder = programs_folder();
-        let (of_hosts, of_projects, updates) = (MadeLater::new(), MadeLater::new(), MadeLater::new());
+        let (of_hosts, of_projects, updates) =
+            (MadeLater::new(), MadeLater::new(), MadeLater::new());
         let hosting = Arc::new(RemoteHosting::new(RemoteHostingDeps {
             platform,
             disk: Arc::clone(&disk),
@@ -597,9 +604,10 @@ impl HostSide {
         let root = variables
             .iter()
             .find(|(name, _)| name.eq_ignore_ascii_case("SystemRoot"));
-        let clients = default_ssh_client_paths(platform, root.map(|(_, value)| value.as_str()), |path| {
-            disk.stat(path).is_ok()
-        });
+        let clients =
+            default_ssh_client_paths(platform, root.map(|(_, value)| value.as_str()), |path| {
+                disk.stat(path).is_ok()
+            });
         let removing = from.worktrees.clone();
         let admin = SshHostAdmin::new(SshHostAdminDeps {
             rows,
@@ -775,7 +783,8 @@ impl HostSide {
 fn leases(projects: AppProjects) -> kangentic_remote_hosts::port_forward_plan::ListLeases {
     Arc::new(move || {
         let database = projects.databases.global_when_needed();
-        let ports = DevPortRepository::new(&database, &SystemStamps, &projects.dev_ports, &Log).list_all();
+        let ports =
+            DevPortRepository::new(&database, &SystemStamps, &projects.dev_ports, &Log).list_all();
         let leases = ports.into_iter().filter_map(|lease| {
             Some(PortLease {
                 port: u16::try_from(lease.port.as_i64()?).ok()?,

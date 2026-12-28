@@ -62,7 +62,8 @@ impl Inner {
     ) -> Result<(), AccountError> {
         let code = js::trim(raw_code);
         let account = self.account(account_id)?;
-        let Some(account) = account.filter(|account| account.kind != AgentAccountKind::KeyFile) else {
+        let Some(account) = account.filter(|account| account.kind != AgentAccountKind::KeyFile)
+        else {
             return Ok(());
         };
         let has_folders = matches!(
@@ -77,10 +78,19 @@ impl Inner {
         );
         let known = facts([("reason", json!(code.replace('_', "-")))]);
         let tags = Tags::from([("error_code".to_owned(), code.to_owned())]);
-        self.reports
-            .problem(AccountProblem::PlanRefused, &account.agent, known, None, &tags);
+        self.reports.problem(
+            AccountProblem::PlanRefused,
+            &account.agent,
+            known,
+            None,
+            &tags,
+        );
         let (inner, account_id) = (Arc::clone(self), account_id.to_owned());
-        drop(self.begin(async move { inner.check_in_background(&account_id, "after_refusal").await }));
+        drop(self.begin(async move {
+            inner
+                .check_in_background(&account_id, "after_refusal")
+                .await
+        }));
         Ok(())
     }
 
@@ -102,7 +112,9 @@ impl Inner {
             })
             .shared();
         let mut state = self.state();
-        state.plan_checks.insert(account_id.to_owned(), check.clone());
+        state
+            .plan_checks
+            .insert(account_id.to_owned(), check.clone());
         check
     }
 
@@ -127,8 +139,8 @@ impl Inner {
         } else {
             None
         };
-        let is_remote =
-            account.kind == AgentAccountKind::Folder && self.uses_remote_target(&account.agent, None).await;
+        let is_remote = account.kind == AgentAccountKind::Folder
+            && self.uses_remote_target(&account.agent, None).await;
         let (Some(check_plan), Some(cli_path), false) = (check_plan, cli_path, is_remote) else {
             let read = self.refresh_identity(account_id).await?;
             let is_ok = read.is_some_and(|read| read.status == AgentAccountStatus::Ok);
@@ -140,7 +152,9 @@ impl Inner {
         };
 
         let checked = check_plan(&cli_path, account.folder_path.as_deref()).await;
-        if let PlanCheck::Refused { text } = checked.map_err(|error| AccountError::Outside(error.into()))? {
+        if let PlanCheck::Refused { text } =
+            checked.map_err(|error| AccountError::Outside(error.into()))?
+        {
             if self.apply_refusal(account_id, text.as_deref())? {
                 tracing::warn!(
                     "[ACCOUNTS] A check turn found account {account_id} refused; it takes no session until one is answered"
@@ -149,7 +163,9 @@ impl Inner {
             return Ok(PlanOutcome::Refused);
         }
         // A refusal that came while the check ran is newer than its answer.
-        let marked_now = self.account(account_id)?.and_then(|account| account.refused_at);
+        let marked_now = self
+            .account(account_id)?
+            .and_then(|account| account.refused_at);
         if marked_now.is_some() && marked_now != account.refused_at {
             return Ok(PlanOutcome::Refused);
         }
@@ -161,7 +177,8 @@ impl Inner {
             self.changed();
         }
         let after = self.refresh_identity(account_id).await?;
-        let has_no_plan = after.is_some_and(|after| after.status == AgentAccountStatus::NoSubscription);
+        let has_no_plan =
+            after.is_some_and(|after| after.status == AgentAccountStatus::NoSubscription);
         Ok(if has_no_plan {
             PlanOutcome::Refused
         } else {
@@ -195,7 +212,9 @@ impl Inner {
         cause: DoubtCause,
     ) -> Result<DoubtCheckOutcome, AccountError> {
         let account = self.account(account_id)?;
-        if account.is_none_or(|account| is_refused(&account) || account.kind == AgentAccountKind::KeyFile) {
+        if account
+            .is_none_or(|account| is_refused(&account) || account.kind == AgentAccountKind::KeyFile)
+        {
             return Ok(DoubtCheckOutcome::SkippedMarked);
         }
         let now = self.host.now_ms();
@@ -215,12 +234,18 @@ impl Inner {
         Ok(self.check_in_background(account_id, stage).await)
     }
 
-    async fn check_in_background(self: &Arc<Self>, account_id: &str, stage: &str) -> DoubtCheckOutcome {
+    async fn check_in_background(
+        self: &Arc<Self>,
+        account_id: &str,
+        stage: &str,
+    ) -> DoubtCheckOutcome {
         match self.check_plan(account_id).await {
             Ok(PlanOutcome::Answered) => DoubtCheckOutcome::AnsweredOk,
             Ok(PlanOutcome::Refused) => DoubtCheckOutcome::Refused,
             Err(error) if error.error().name.as_deref() == Some("PlanCheckError") => {
-                tracing::warn!("[ACCOUNTS] A check turn gave no answer; the next pass checks again");
+                tracing::warn!(
+                    "[ACCOUNTS] A check turn gave no answer; the next pass checks again"
+                );
                 DoubtCheckOutcome::NoAnswer
             }
             Err(error) => {

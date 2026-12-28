@@ -10,8 +10,8 @@ use kangentic_agent_common::agent::cli_target::{
     CliPlace, SshCliPlace, SshRoot, WslCliPlace, place_identity,
 };
 use kangentic_agent_common::agent::host_files::{
-    HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite, HostFilesChanged,
-    JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,
+    HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite,
+    HostFilesChanged, JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,
 };
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts};
 use kangentic_agent_launch::prompt::ExpiredConversationRecapSources;
@@ -22,11 +22,12 @@ use kangentic_db_repositories::{RepositoryError, SessionRepository};
 use kangentic_port_fixtures::Case;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_shared_types::{
-    ConversationGoneRefusal, Number, ResumeTranscriptFacts, SessionRecord, SessionStartReport, SessionUsage,
-    StoredCliTarget, SuspendedBy,
+    ConversationGoneRefusal, Number, ResumeTranscriptFacts, SessionRecord, SessionStartReport,
+    SessionUsage, StoredCliTarget, SuspendedBy,
 };
 use kangentic_transition_engine::agent::{
-    Agent, Asked, BackgroundMove, ConversationProof, GoneConversation, ResumePromptDelivery, StatusFile,
+    Agent, Asked, BackgroundMove, ConversationProof, GoneConversation, ResumePromptDelivery,
+    StatusFile,
 };
 use kangentic_transition_engine::expired_recap_sources::{ExpiredRecapSources, GitRuns};
 use kangentic_transition_engine::project_rows::ProjectRows;
@@ -34,14 +35,17 @@ use kangentic_transition_engine::resume_conversation_guard::{
     Lineage, LineageRecord, ResumeConversation, ResumeConversationVerdict,
     assess_resume_conversation_with_evidence, owed_prompt_of, resolve_resume_lineage,
 };
-use kangentic_transition_engine::resume_cwd_migration::{ResumeFolders, migrate_resume_cwd_if_renamed};
+use kangentic_transition_engine::resume_cwd_migration::{
+    ResumeFolders, migrate_resume_cwd_if_renamed,
+};
 use kangentic_transition_engine::resume_id_reconcile::{
     RecordedConversation, ResumeTarget, background_session_holding_conversation,
     reconcile_resume_agent_session_id,
 };
 use kangentic_transition_engine::session_disk::SessionDisk;
 use kangentic_transition_engine::session_lifecycle::{
-    BrowserHolds, QueuedFreshStartFate, QueuedRecordKind, SessionEnd, SessionRows, queued_record_kind,
+    BrowserHolds, QueuedFreshStartFate, QueuedRecordKind, SessionEnd, SessionRows,
+    queued_record_kind,
 };
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -83,7 +87,8 @@ fn change_record(
     values: &[Value],
 ) -> Result<bool, RepositoryError> {
     let text = |index: usize| values[index].as_str().unwrap();
-    let by = |index: usize| -> SuspendedBy { serde_json::from_value(values[index].clone()).unwrap() };
+    let by =
+        |index: usize| -> SuspendedBy { serde_json::from_value(values[index].clone()).unwrap() };
     let record = || -> SessionRecord { serde_json::from_value(values[0].clone()).unwrap() };
     match method {
         "exit" => {
@@ -175,7 +180,9 @@ fn takes_a_session_record_from_state_to_state() {
             let (answer, changed) = rows.read(change).unwrap();
             // Only a session that ends here gives its panes back.
             let let_go = browser.0.take();
-            if matches!(method, "exit" | "settle") && json!(changed).to_string().contains("\"exited\"") {
+            if matches!(method, "exit" | "settle")
+                && json!(changed).to_string().contains("\"exited\"")
+            {
                 let id = call[1].get("id").unwrap_or(&call[1]);
                 let expected = ["lanes", "reasons", "overrides"].map(|what| json!([what, id]));
                 assert_eq!(let_go, expected);
@@ -318,7 +325,10 @@ impl StatusFile for MovingAgent {
         serde_json::from_str(hook_context).ok()
     }
 
-    fn confirms_background_move<'a>(&'a self, moved: BackgroundMove<'a>) -> Option<Asked<'a, bool>> {
+    fn confirms_background_move<'a>(
+        &'a self,
+        moved: BackgroundMove<'a>,
+    ) -> Option<Asked<'a, bool>> {
         if self.facts.confirms.is_null() {
             return None;
         }
@@ -327,7 +337,8 @@ impl StatusFile for MovingAgent {
                 .cli_target
                 .map(|target| serde_json::to_string(target).unwrap());
             let (from, to) = (moved.from_agent_session_id, moved.to_agent_session_id);
-            self.log.push(json!(["confirm", moved.cwd, from, to, target]));
+            self.log
+                .push(json!(["confirm", moved.cwd, from, to, target]));
             match self.facts.confirms.as_array() {
                 Some(confirmed) => Ok(confirmed.contains(&json!(to))),
                 None => no_answer(),
@@ -357,8 +368,12 @@ impl Agent for MovingAgent {
     ) -> Option<Asked<'a, String>> {
         let resolved = self.facts.resolves.clone()?;
         Some(Box::pin(async move {
-            self.log
-                .push(json!(["resolve", agent_session_id, cwd, identity_of(place)]));
+            self.log.push(json!([
+                "resolve",
+                agent_session_id,
+                cwd,
+                identity_of(place)
+            ]));
             if resolved == THROWS {
                 no_answer()
             } else {
@@ -375,7 +390,13 @@ impl Agent for MovingAgent {
         reported_path: Option<&'a str>,
     ) -> Asked<'a, Option<String>> {
         Box::pin(async move {
-            let asked = json!(["locate", agent_session_id, cwd, identity_of(place), reported_path]);
+            let asked = json!([
+                "locate",
+                agent_session_id,
+                cwd,
+                identity_of(place),
+                reported_path
+            ]);
             self.log.push(asked);
             match &self.facts.located {
                 Some(located) if located == THROWS => no_answer(),
@@ -504,7 +525,11 @@ impl Agent for RenamedAgent {
         reported_path: Option<&'a str>,
     ) -> Asked<'a, Option<String>> {
         assert_eq!(reported_path, None);
-        self.locate("locate", &self.facts["located"], (agent_session_id, cwd, place))
+        self.locate(
+            "locate",
+            &self.facts["located"],
+            (agent_session_id, cwd, place),
+        )
     }
 
     fn locate_resume_history_file<'a>(
@@ -514,14 +539,26 @@ impl Agent for RenamedAgent {
         place: Option<&'a CliPlace>,
     ) -> Option<Asked<'a, Option<String>>> {
         let located = self.facts.get("locatesForResume")?;
-        Some(self.locate("locate for a resume", located, (agent_session_id, cwd, place)))
+        Some(self.locate(
+            "locate for a resume",
+            located,
+            (agent_session_id, cwd, place),
+        ))
     }
 
-    fn on_project_relocated<'a>(&'a self, old_path: &'a str, new_path: &'a str) -> Option<Asked<'a, ()>> {
+    fn on_project_relocated<'a>(
+        &'a self,
+        old_path: &'a str,
+        new_path: &'a str,
+    ) -> Option<Asked<'a, ()>> {
         let relocates = self.facts.get("relocates")?;
         Some(Box::pin(async move {
             self.log.push(json!(["relocate", old_path, new_path]));
-            if relocates == THROWS { no_answer() } else { Ok(()) }
+            if relocates == THROWS {
+                no_answer()
+            } else {
+                Ok(())
+            }
         }))
     }
 }
@@ -583,15 +620,17 @@ fn finds_the_background_session_of_a_conversation() {
         let target: Option<StoredCliTarget> = place
             .as_ref()
             .map(kangentic_agent_common::agent::cli_target::to_stored_cli_target);
-        let answer = wait_for(background_session_holding_conversation(RecordedConversation {
-            agent: &agent,
-            disk: &disk_of(&case, Platform::Linux),
-            project_path: PROJECT,
-            record_id: "record-1",
-            agent_session_id: &input.agent_session_id,
-            cwd: input.cwd.as_deref(),
-            cli_target: target.as_ref(),
-        }));
+        let answer = wait_for(background_session_holding_conversation(
+            RecordedConversation {
+                agent: &agent,
+                disk: &disk_of(&case, Platform::Linux),
+                project_path: PROJECT,
+                record_id: "record-1",
+                agent_session_id: &input.agent_session_id,
+                cwd: input.cwd.as_deref(),
+                cli_target: target.as_ref(),
+            },
+        ));
         let story = answer.map(|answer| json!({ "answer": answer, "asked": agent.log.take() }));
         case.assert_result(&story.map_err(|error| error.error().message.clone()));
     }
@@ -644,14 +683,18 @@ impl Agent for GuardAgent {
     ) -> Option<Asked<'a, ConversationProof>> {
         let gone = self.facts.gone.clone()?;
         Some(Box::pin(async move {
-            let (id, paths, place) = (of.agent_session_id, of.reported_paths, identity_of(of.place));
+            let (id, paths, place) = (
+                of.agent_session_id,
+                of.reported_paths,
+                identity_of(of.place),
+            );
             self.log.push(json!(["gone", id, paths, of.cwd, place]));
             if gone == THROWS {
                 return no_answer();
             }
-            let refused_by = gone
-                .get("refusedBy")
-                .map(|step| serde_json::from_value::<ConversationGoneRefusal>(step.clone()).unwrap());
+            let refused_by = gone.get("refusedBy").map(|step| {
+                serde_json::from_value::<ConversationGoneRefusal>(step.clone()).unwrap()
+            });
             let is_gone = gone.get("gone").unwrap_or(&gone) == true;
             Ok(if is_gone {
                 ConversationProof::Gone
@@ -797,16 +840,18 @@ fn keeps_a_conversation_whose_file_cannot_be_looked_at() {
             }),
             platform: Platform::Linux,
         };
-        let assessed = wait_for(assess_resume_conversation_with_evidence(ResumeConversation {
-            agent: &agent,
-            disk: &disk,
-            agent_session_id: "conversation-1",
-            records: &records,
-            cwd: CWD,
-            project_path: Some(PROJECT),
-            place: None,
-            resume_from_cwd: None,
-        }));
+        let assessed = wait_for(assess_resume_conversation_with_evidence(
+            ResumeConversation {
+                agent: &agent,
+                disk: &disk,
+                agent_session_id: "conversation-1",
+                records: &records,
+                cwd: CWD,
+                project_path: Some(PROJECT),
+                place: None,
+                resume_from_cwd: None,
+            },
+        ));
         assert_eq!(assessed.verdict, verdict);
     }
 }
@@ -814,7 +859,8 @@ fn keeps_a_conversation_whose_file_cannot_be_looked_at() {
 #[test]
 fn collects_the_sessions_of_a_conversation() {
     for case in cases("resume-lineage") {
-        let (records, retiring): (Vec<SessionRecord>, Option<String>) = (case.argument(0), case.argument(1));
+        let (records, retiring): (Vec<SessionRecord>, Option<String>) =
+            (case.argument(0), case.argument(1));
         let resumed: String = case.argument(2);
         let found = resolve_resume_lineage(&records, retiring.as_deref(), &resumed);
         let lineage = found.lineage.iter().map(|record| match record {
@@ -880,7 +926,9 @@ impl GitRuns for Slow {
 
     async fn run(&self, _: &str, args: &[&str]) -> Result<String, String> {
         if args.contains(&"HEAD") {
-            self.answer(json!(args)).await.map(Option::unwrap_or_default)
+            self.answer(json!(args))
+                .await
+                .map(Option::unwrap_or_default)
         } else {
             Ok(String::new())
         }
@@ -890,14 +938,16 @@ impl GitRuns for Slow {
 #[test]
 fn stops_waiting_for_a_recap_read() {
     for case in cases("recap-wait") {
-        let (after, wait, fails): (u64, u64, bool) = (case.argument(0), case.argument(1), case.argument(2));
+        let (after, wait, fails): (u64, u64, bool) =
+            (case.argument(0), case.argument(1), case.argument(2));
         let slow = Slow {
             after: Duration::from_millis(after),
             read: Some("read".to_owned()),
             fails,
             ..Slow::default()
         };
-        let sources = ExpiredRecapSources::new(Arc::new(slow.clone()), slow.clone(), "project-1".to_owned());
+        let sources =
+            ExpiredRecapSources::new(Arc::new(slow.clone()), slow.clone(), "project-1".to_owned());
         wait_for(async {
             let started = Instant::now();
             let is_git = wait == 3_000;
@@ -922,8 +972,11 @@ fn asks_the_search_worker_for_a_recap() {
             fails: case.argument(2),
             ..Slow::default()
         };
-        let sources =
-            ExpiredRecapSources::new(Arc::new(worker.clone()), worker.clone(), "project-1".to_owned());
+        let sources = ExpiredRecapSources::new(
+            Arc::new(worker.clone()),
+            worker.clone(),
+            "project-1".to_owned(),
+        );
         wait_for(async {
             let answers = [
                 sources.read_task_summary("task-1").await.unwrap(),

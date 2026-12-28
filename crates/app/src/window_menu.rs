@@ -6,7 +6,8 @@ use base64::engine::general_purpose::STANDARD;
 use kangentic_i18n::{Locale, set_language};
 use kangentic_shared_types::Number;
 use kangentic_startup::windows::{
-    ImageMenuAction, ImageMenuEntry, TextMenuAction, TextMenuEntry, TextMenuPage, image_menu, text_menu,
+    ImageMenuAction, ImageMenuEntry, TextMenuAction, TextMenuEntry, TextMenuPage, image_menu,
+    text_menu,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::{AppHandle, Manager as _, WebviewWindow};
@@ -37,15 +38,17 @@ fn entries(click: &MenuClick) -> Vec<Entry> {
         });
         return entries.collect();
     }
-    let entries = text_menu(click.can_paste).into_iter().map(|entry| match entry {
-        TextMenuEntry::Separator => None,
-        TextMenuEntry::Item {
-            action,
-            label,
-            accelerator,
-            is_enabled,
-        } => Some((Pick::Text(action), label, Some(accelerator), is_enabled)),
-    });
+    let entries = text_menu(click.can_paste)
+        .into_iter()
+        .map(|entry| match entry {
+            TextMenuEntry::Separator => None,
+            TextMenuEntry::Item {
+                action,
+                label,
+                accelerator,
+                is_enabled,
+            } => Some((Pick::Text(action), label, Some(accelerator), is_enabled)),
+        });
     entries.collect()
 }
 
@@ -95,12 +98,18 @@ use crate::webkit::paste;
 /// `nativeImage.createFromDataURL`. None for an address that is no picture in itself.
 fn picture_in(address: &str) -> Option<Vec<u8>> {
     let (about, data) = address.strip_prefix("data:")?.split_once(',')?;
-    about.ends_with(";base64").then(|| STANDARD.decode(data).ok())?
+    about
+        .ends_with(";base64")
+        .then(|| STANDARD.decode(data).ok())?
 }
 
 fn run(pick: Pick, page: &WebviewWindow, click: &MenuClick) {
     match pick {
-        Pick::Text(action) => action.run(&ClickedPage(page), Number::new(click.x), Number::new(click.y)),
+        Pick::Text(action) => action.run(
+            &ClickedPage(page),
+            Number::new(click.x),
+            Number::new(click.y),
+        ),
         Pick::Picture(action) => match action.script() {
             Some(script) => ClickedPage(page).run_script(script),
             None => {

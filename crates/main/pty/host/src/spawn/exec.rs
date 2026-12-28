@@ -37,7 +37,13 @@ pub async fn run_host_exec(request: ExecRequest, starter: &ProgramStarter) -> Ex
         } => {
             let is_own = starter.own.is_started_by_line(&command);
             let executable = leading_executable(&command);
-            (is_own, executable, ExecCommand::Line(command), options, caller)
+            (
+                is_own,
+                executable,
+                ExecCommand::Line(command),
+                options,
+                caller,
+            )
         }
         ExecRequest::ExecFile {
             file,
@@ -262,7 +268,8 @@ mod tests {
     #[tokio::test]
     async fn a_start_node_refuses_names_no_command() {
         // Node gives a program that is not there an exit code, and throws for any other failure.
-        for (code, exit_code, cmd) in [("EINVAL", None, None), ("ENOENT", Some(-2), Some("git x"))] {
+        for (code, exit_code, cmd) in [("EINVAL", None, None), ("ENOENT", Some(-2), Some("git x"))]
+        {
             let processes = Arc::new(FakeProcesses::default());
             processes.refuse_next("spawn git", code, exit_code);
             let starter = starter_over(&processes, Platform::Linux);

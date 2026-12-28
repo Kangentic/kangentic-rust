@@ -13,8 +13,8 @@ use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_automations::app::{InjectionReport, PasteErrors};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts, HoldOutcome, HoldTaskMessage};
 use kangentic_automations::turn_app::{
-    AgentMessage, AgentSessions, InjectionVerifiers, KeyScheduler, KeysIdle, MessageRules, OnReport,
-    PasteOptions, PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
+    AgentMessage, AgentSessions, InjectionVerifiers, KeyScheduler, KeysIdle, MessageRules,
+    OnReport, PasteOptions, PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
 use kangentic_automations::turn_end::{
     AbandonedTurns, AgentMessages, MessageParts, RecapKind, RecapTurns, TurnEndPasses,
@@ -27,8 +27,8 @@ use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BoardProfile, LaunchStartPath, Project, Session, SessionRecord, SessionStatus, SuspendedBy, Swimlane,
-    SwimlaneRole, Task,
+    BoardProfile, LaunchStartPath, Project, Session, SessionRecord, SessionStatus, SuspendedBy,
+    Swimlane, SwimlaneRole, Task,
 };
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
@@ -47,7 +47,9 @@ use crate::session_resume::{
     PlainResume, ResumeAcceptance, ResumeOptions, ResumeWithoutStart, SessionResumes,
 };
 use crate::session_resume_controllers::ResumesInFlight;
-use crate::session_resume_for_agent::{AgentResumeParts, OwnersCalls, ResumeForAgent, ResumesForAgents};
+use crate::session_resume_for_agent::{
+    AgentResumeParts, OwnersCalls, ResumeForAgent, ResumesForAgents,
+};
 use crate::session_resume_on_open::{OpenResumeOutcome, ResumeOnOpenOptions, ResumesOnOpen};
 use crate::session_start::{SessionStarts, TaskOpen, TaskStart};
 
@@ -59,7 +61,11 @@ impl TaskSessions for RowTasks {
         self.0.lock(task_id)
     }
 
-    fn reconcile(&self, project_id: &str, task_id: &str) -> Result<(Task, Option<Session>), Failure> {
+    fn reconcile(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<(Task, Option<Session>), Failure> {
         let fake = &self.0.fake;
         let live_session = fake.ask("reconcile", json!([project_id, task_id]))?;
         let database = Databases::get(&**fake, project_id)?;
@@ -90,7 +96,10 @@ impl AgentSessions for Terminals {
         let mut sessions = Sessions::list(&*self.fake).into_iter();
         sessions.find(|session| {
             session.task_id == task_id
-                && matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
+                && matches!(
+                    session.status,
+                    SessionStatus::Running | SessionStatus::Queued
+                )
         })
     }
 
@@ -119,7 +128,12 @@ impl AgentSessions for Terminals {
         false
     }
 
-    fn agent_launched(&self, session_id: &str, _: f64, _: &AbortSignal) -> LocalBoxFuture<'static, bool> {
+    fn agent_launched(
+        &self,
+        session_id: &str,
+        _: f64,
+        _: &AbortSignal,
+    ) -> LocalBoxFuture<'static, bool> {
         self.pastes.borrow_mut().push(session_id.to_owned());
         let Some(wait) = self.fake.quiet("launches-after", "") else {
             return Box::pin(ready(false));
@@ -141,7 +155,10 @@ impl AgentSessions for Terminals {
         unreachable!()
     }
 
-    fn read_pending_draft(&self, _: &str) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
+    fn read_pending_draft(
+        &self,
+        _: &str,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
         unreachable!()
     }
 
@@ -196,7 +213,12 @@ impl KeyScheduler for Terminals {
 }
 
 impl TerminalPaste for Terminals {
-    fn submit(&self, _: &str, _: &str, _: PasteOptions) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn submit(
+        &self,
+        _: &str,
+        _: &str,
+        _: PasteOptions,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         unreachable!()
     }
 }
@@ -277,7 +299,10 @@ impl WorkflowHolds for FakeApp {
 }
 
 impl OwnersCalls for FakeApp {
-    fn is_owners_call<'a>(&'a self, caller_session_id: Option<&'a str>) -> LocalBoxFuture<'a, bool> {
+    fn is_owners_call<'a>(
+        &'a self,
+        caller_session_id: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, bool> {
         let answer = self.later("owner", json!([caller_session_id]));
         Box::pin(async move { answer.await.unwrap() == json!(true) })
     }
@@ -316,7 +341,10 @@ impl StartFailures for FakeApp {
         agent: Option<&str>,
         start_path: LaunchStartPath,
     ) {
-        self.tell("preflight", json!([cause, error.to_string(), agent, start_path]))
+        self.tell(
+            "preflight",
+            json!([cause, error.to_string(), agent, start_path]),
+        )
     }
 
     fn spawn_blocked(
@@ -327,7 +355,13 @@ impl StartFailures for FakeApp {
         project_id: &str,
         start_path: LaunchStartPath,
     ) -> Result<(), Failure> {
-        let asked = json!([task.id, step.as_str(), error.to_string(), project_id, start_path]);
+        let asked = json!([
+            task.id,
+            step.as_str(),
+            error.to_string(),
+            project_id,
+            start_path
+        ]);
         self.ask("blocked", asked).map(drop)
     }
 }
@@ -378,7 +412,12 @@ impl AgentLaunches for Launches {
         self.0.tell("profile", json!([task.id, project.path]))
     }
 
-    fn overrides(&self, task: &Task, lane: Option<&Swimlane>, project: Option<&Project>) -> SpawnOverrides {
+    fn overrides(
+        &self,
+        task: &Task,
+        lane: Option<&Swimlane>,
+        project: Option<&Project>,
+    ) -> SpawnOverrides {
         let model = lane.and_then(|lane| lane.model_override.as_ref());
         let asked = json!([
             task.id,
@@ -717,7 +756,11 @@ fn open(app: &App, values: &Values<'_>) -> Answer {
     let options = ResumeOnOpenOptions {
         start_path: serde_json::from_value(asked["path"].clone()).unwrap(),
         on_decided: (asked["hooks"] == true).then(|| {
-            Box::new(move |outcome| tells.ask("decided", json!([outcome_name(outcome)])).map(drop)) as _
+            Box::new(move |outcome| {
+                tells
+                    .ask("decided", json!([outcome_name(outcome)]))
+                    .map(drop)
+            }) as _
         }),
     };
     let opened = app
@@ -753,7 +796,9 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "close" => app.fake.close(&values.text(0)),
         "rows" => return now(app.fake.rows(&values.text(0), &values.text(1))),
         "refusal" => {
-            let refusal = app.resumes.refusal_before_lock(&values.text(0), &values.text(1));
+            let refusal = app
+                .resumes
+                .refusal_before_lock(&values.text(0), &values.text(1));
             return now(json!(refusal));
         }
         "entered" => {
@@ -773,7 +818,9 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "resume" => {
             let options = asked_options(&app.fake, &values.get(1));
             let resume = app.resumes.resume(&values.text(0), options);
-            return Answer::later(async move { Ok(json!(resume.await?.map(|session| session.id))) });
+            return Answer::later(
+                async move { Ok(json!(resume.await?.map(|session| session.id))) },
+            );
         }
         "call-off" => app.resumes.resumes.abort(&values.text(0)),
         "resuming" => return now(json!(app.resumes.resumes.is_in_flight(&values.text(0)))),

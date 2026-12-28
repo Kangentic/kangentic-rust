@@ -8,7 +8,9 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_artifact_viewer::bridge::messages::sessions::SearchCommandTerminalHistory;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{CommandTerminalHistoryEntry, CommandTerminalHistorySearchResult, Number};
+use kangentic_shared_types::{
+    CommandTerminalHistoryEntry, CommandTerminalHistorySearchResult, Number,
+};
 use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_memo_with};
 use kangentic_ui_hooks::search_as_typed::SearchAsTyped;
 use kangentic_ui_stores_board::screen::use_effect_on;
@@ -49,7 +51,13 @@ fn text_search(page: CommandTerminalPage, answer: Live<Option<TextAnswer>>) -> T
             });
         });
     };
-    SearchAsTyped::new(TEXT_SEARCH_REST_MS, timers, work, Box::new(ask), Box::new(hear))
+    SearchAsTyped::new(
+        TEXT_SEARCH_REST_MS,
+        timers,
+        work,
+        Box::new(ask),
+        Box::new(hear),
+    )
 }
 
 #[derive(Clone, PartialEq)]

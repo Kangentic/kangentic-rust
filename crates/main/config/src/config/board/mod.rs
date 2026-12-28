@@ -31,8 +31,8 @@ pub use host::{
     HostTeamProblem, HostTeamRead, HostTeamWrite, log_has_details_reason, team_not_applied_warning,
 };
 pub use manager::{
-    BoardApplied, BoardConfigManager, BoardConfigOutside, BoardContentApplied, BoardFile, BoardPromptLists,
-    BoardWindow, FileWatching,
+    BoardApplied, BoardConfigManager, BoardConfigOutside, BoardContentApplied, BoardFile,
+    BoardPromptLists, BoardWindow, FileWatching,
 };
 pub use merge::merge_board_configs;
 pub use priorities::{PriorityLevel, PriorityLevelLookup, board_priority_levels};

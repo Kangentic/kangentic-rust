@@ -84,8 +84,10 @@ pub fn ArtifactsField(
                 )));
                 return false;
             }
-            let shown_keys: HashSet<String> =
-                shown.iter().map(|artifact| artifact_key(&artifact.url)).collect();
+            let shown_keys: HashSet<String> = shown
+                .iter()
+                .map(|artifact| artifact_key(&artifact.url))
+                .collect();
             let new_keys: HashSet<String> = links
                 .iter()
                 .map(|link| artifact_key(link))
@@ -98,9 +100,9 @@ pub fn ArtifactsField(
                 )));
                 return false;
             }
-            let next = links
-                .iter()
-                .fold(changes.clone(), |next, link| draft_add_artifact(&next, link));
+            let next = links.iter().fold(changes.clone(), |next, link| {
+                draft_add_artifact(&next, link)
+            });
             onchange.call(next);
             add_text.set(String::new());
             add_error.set(None);

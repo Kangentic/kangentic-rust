@@ -88,11 +88,15 @@ pub fn LinkOpeningView(
             OnLivePageClosed::new(move || {
                 let key = artifact_link_copy_key(&project_id, &task_id, &url);
                 let copies = app.local_artifacts.get().link_copies.clone();
-                if !matches!(copies.get(&key), Some(ArtifactLinkCopyState::Unopened { .. })) {
+                if !matches!(
+                    copies.get(&key),
+                    Some(ArtifactLinkCopyState::Unopened { .. })
+                ) {
                     return;
                 }
                 if app.sessions.get().artifacts_link.get(&task_id) == Some(&url) {
-                    app.sessions.set(|state| state.set_artifacts_link(&task_id, None));
+                    app.sessions
+                        .set(|state| state.set_artifacts_link(&task_id, None));
                 }
             })
         }
@@ -103,7 +107,8 @@ pub fn LinkOpeningView(
             if moved {
                 drop(copy_artifact_link(&app, &project_id, &task_id, &url, false));
             } else {
-                app.sessions.set(|state| state.set_artifacts_link(&task_id, None));
+                app.sessions
+                    .set(|state| state.set_artifacts_link(&task_id, None));
             }
         }
     };

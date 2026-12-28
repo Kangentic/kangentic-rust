@@ -157,7 +157,8 @@ impl Records {
     pub fn hear(&self) {
         let mirror = Mirror(Arc::clone(&self.diagnostics));
         // Fails when this process logs somewhere already, and then that goes on.
-        let _ = tracing::subscriber::set_global_default(tracing_subscriber::registry().with(mirror));
+        let _ =
+            tracing::subscriber::set_global_default(tracing_subscriber::registry().with(mirror));
         self.diagnostics.crashes.install_panic_hook();
         let previous = take_hook();
         set_hook(Box::new(move |panic| {

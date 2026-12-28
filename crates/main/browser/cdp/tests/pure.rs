@@ -1,5 +1,9 @@
 //! The parts that decide without a page, against what the original answered.
-#![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,13 +19,15 @@ use kangentic_browser_cdp::capture_bounds::{
 use kangentic_browser_cdp::key_combo::{chord_key_identity, parse_key_combo};
 use kangentic_browser_cdp::page_read::{ReadDeadline, answer_or_none_before, answered_before};
 use kangentic_browser_cdp::selector::{
-    actionable_matches_expression, parse_selector_spec, selector_all_expression, selector_expression,
+    actionable_matches_expression, parse_selector_spec, selector_all_expression,
+    selector_expression,
 };
 use kangentic_browser_cdp::{
-    CaptureHoldDiagnostics, CommandError, DevTools, DriveTier, EventListener, FocusedFrame, FrameOptions,
-    FrameReply, Host, HostGapMark, KeyboardFocusNotInGuestError, Page, Reply, ScreenshotNotCompositedError,
-    Subscription, Surface, WindowState, assert_may_act_on_page, decode_image_dimensions,
-    keyboard_focus_is_in_host, run_with_drive_tier, start, viewport_capture_of,
+    CaptureHoldDiagnostics, CommandError, DevTools, DriveTier, EventListener, FocusedFrame,
+    FrameOptions, FrameReply, Host, HostGapMark, KeyboardFocusNotInGuestError, Page, Reply,
+    ScreenshotNotCompositedError, Subscription, Surface, WindowState, assert_may_act_on_page,
+    decode_image_dimensions, keyboard_focus_is_in_host, run_with_drive_tier, start,
+    viewport_capture_of,
 };
 use kangentic_port_fixtures::{Case, load};
 use serde_json::{Value, json};
@@ -36,7 +42,13 @@ fn cases(fixture: &str) -> Vec<Case> {
 fn number(value: &Value) -> f64 {
     value
         .as_f64()
-        .or_else(|| value["value"].as_str()?.replace("Infinity", "inf").parse().ok())
+        .or_else(|| {
+            value["value"]
+                .as_str()?
+                .replace("Infinity", "inf")
+                .parse()
+                .ok()
+        })
         .unwrap_or_else(|| panic!("not a number: {value}"))
 }
 
@@ -133,7 +145,10 @@ fn writes_the_expressions_the_page_runs() {
         ));
     }
     for case in cases("selector-all-expression") {
-        case.assert_returns(&selector_all_expression(&case.argument(0), &case.argument(1)));
+        case.assert_returns(&selector_all_expression(
+            &case.argument(0),
+            &case.argument(1),
+        ));
     }
 }
 
@@ -169,25 +184,33 @@ fn bounds_a_capture_by_the_pane() {
 fn plans_a_capture() {
     for case in cases("plan-capture") {
         let state = page_state(case.raw_argument(0).unwrap());
-        let surface = case.raw_argument(2).filter(|value| !value.is_null()).map(surface);
+        let surface = case
+            .raw_argument(2)
+            .filter(|value| !value.is_null())
+            .map(surface);
         let density_scale = case
             .raw_argument(3)
             .map_or(1.0, |options| number(&options["densityScale"]));
         let target = target(case.raw_argument(1).unwrap());
-        case.assert_returns(&plan_capture(&state, &target, surface.as_ref(), density_scale));
+        case.assert_returns(&plan_capture(
+            &state,
+            &target,
+            surface.as_ref(),
+            density_scale,
+        ));
     }
 }
 
 #[test]
 fn knows_when_the_page_took_its_zoom() {
     for case in cases("page-has-zoom") {
-        let viewport_override = case
-            .raw_argument(1)
-            .filter(|value| !value.is_null())
-            .map(|value| ViewportOverride {
-                width: number(&value["width"]),
-                device_scale_factor: number(&value["deviceScaleFactor"]),
-            });
+        let viewport_override =
+            case.raw_argument(1)
+                .filter(|value| !value.is_null())
+                .map(|value| ViewportOverride {
+                    width: number(&value["width"]),
+                    device_scale_factor: number(&value["deviceScaleFactor"]),
+                });
         case.assert_returns(&page_has_zoom(
             &page_state(case.raw_argument(0).unwrap()),
             viewport_override,

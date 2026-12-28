@@ -220,7 +220,11 @@ impl Inspector {
         let own_trace = self.app.terminal_trace(None);
         trace.splice(0..0, own_trace.iter().map(|entry| json!(entry)));
         let at = |entry: &Value| entry["ts"].as_f64().unwrap_or(0.0);
-        trace.sort_by(|first, second| at(first).partial_cmp(&at(second)).unwrap_or(Ordering::Equal));
+        trace.sort_by(|first, second| {
+            at(first)
+                .partial_cmp(&at(second))
+                .unwrap_or(Ordering::Equal)
+        });
         Ok(Reply::ok(&TerminalState {
             ts,
             terminals,
@@ -240,7 +244,9 @@ impl Inspector {
         };
         let tail_units = ask.limit("rawTailBytes", RAW_TAIL_UNITS, RAW_TAIL_MAX_UNITS);
         let dimensions = sessions.terminal_dimensions().await?.into_iter();
-        let pty = dimensions.into_iter().find(|row| row.session_id == session_id);
+        let pty = dimensions
+            .into_iter()
+            .find(|row| row.session_id == session_id);
         let main_grid = match sessions.serialized_frame(&session_id).await {
             Ok(frame) => {
                 let cols = pty.as_ref().and_then(|pty| pty.pty_cols).unwrap_or(80);

@@ -243,7 +243,8 @@ impl App {
     }
 
     fn save_theme(&self, theme: &str) -> bool {
-        self.settings.save_project_overrides(&self.project, themed(theme))
+        self.settings
+            .save_project_overrides(&self.project, themed(theme))
     }
 
     /// More than a second goes by, and the settings are asked for.
@@ -266,7 +267,10 @@ impl App {
         self.a_second_later();
         self.until(|| {
             let turn = self.settings.inner.turn.lock();
-            turn.borrow().projects.values().all(|known| !known.is_checking)
+            turn.borrow()
+                .projects
+                .values()
+                .all(|known| !known.is_checking)
         })
         .await;
     }
@@ -323,7 +327,10 @@ async fn saves_what_the_original_saves() {
         let app = app("linux");
         app.place(&case);
         let changes: Vec<Values> = case.argument(1);
-        let saved: Vec<bool> = changes.iter().map(|changes| app.settings.save(changes)).collect();
+        let saved: Vec<bool> = changes
+            .iter()
+            .map(|changes| app.settings.save(changes))
+            .collect();
         case.assert_returns(&json!([saved, *app.settings.load()]));
         case.assert_files(&app.left());
     }
@@ -361,7 +368,10 @@ async fn a_change_of_the_apps_settings_reaches_a_project_that_was_asked_before()
     app.write(&app.project, r#"{ "theme": "forest" }"#);
     let shown = || {
         let effective = app.settings.effective_config(Some(&app.project));
-        (effective["theme"].clone(), effective["sidebar"]["width"].clone())
+        (
+            effective["theme"].clone(),
+            effective["sidebar"]["width"].clone(),
+        )
     };
     assert_ne!(shown().1, json!(300));
     let wider = values::members(json!({ "sidebar": { "width": 300 } })).unwrap();
@@ -373,12 +383,17 @@ async fn a_change_of_the_apps_settings_reaches_a_project_that_was_asked_before()
 async fn a_data_folder_that_cannot_be_made_is_told_and_the_settings_still_hold() {
     let app = app("linux");
     fs::write(app.paths.config_dir(), "in the way").unwrap();
-    assert_eq!(app.settings.load()["theme"], platform_defaults("linux")["theme"]);
+    assert_eq!(
+        app.settings.load()["theme"],
+        platform_defaults("linux")["theme"]
+    );
     assert!(!app.settings.save(&themed("ember")));
     assert_eq!(app.settings.load()["theme"], "ember");
     let sources: Vec<String> = {
         let sent = app.reports.sent.lock().unwrap();
-        sent.iter().map(|report| report.tags["source"].clone()).collect()
+        sent.iter()
+            .map(|report| report.tags["source"].clone())
+            .collect()
     };
     assert_eq!(sources, ["config_dirs", "config"]);
 
@@ -426,7 +441,11 @@ async fn a_change_by_another_program_is_seen_after_a_second() {
 
     app.write(&app.project, r#"{ "theme": "sk"#);
     app.checked().await;
-    assert_eq!(app.theme(), "ember", "a file that is being typed changes nothing");
+    assert_eq!(
+        app.theme(),
+        "ember",
+        "a file that is being typed changes nothing"
+    );
 
     app.write(&app.project, "[1,2]");
     app.checked().await;
@@ -629,7 +648,10 @@ async fn spellings_of_one_folder_are_one_project() {
     let project = &app.project;
     let key = project_key(project, "linux");
     assert_eq!(project_key(&project.join(""), "linux"), key);
-    assert_eq!(project_key(&project.join(".").join("x").join(".."), "linux"), key);
+    assert_eq!(
+        project_key(&project.join(".").join("x").join(".."), "linux"),
+        key
+    );
     let upper = project.with_file_name("ONE");
     assert_ne!(project_key(&upper, "linux"), key);
     assert_eq!(project_key(&upper, "win32"), project_key(project, "win32"));
@@ -778,7 +800,8 @@ async fn a_read_on_another_thread_never_undoes_a_save() {
     let slow = app.disk.slow.hold();
     let read = tokio::spawn(app.settings.load_project_overrides_later(&app.project));
     let file = config_file(&app.project);
-    app.until(|| app.disk.reads.lock().unwrap().contains(&file)).await;
+    app.until(|| app.disk.reads.lock().unwrap().contains(&file))
+        .await;
     app.settings
         .save_project_overrides_later(&app.project, themed("sky"));
     drop(slow);

@@ -170,7 +170,8 @@ fn failed<T: 'static>(message: &str) -> Answer<T> {
 async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
@@ -391,7 +392,9 @@ impl Webview for Page {
     }
 
     fn url(&self) -> Option<String> {
-        self.0.answers_calls().then(|| self.0.guest.url.borrow().clone())
+        self.0
+            .answers_calls()
+            .then(|| self.0.guest.url.borrow().clone())
     }
 
     fn web_contents_id(&self) -> Option<i64> {
@@ -429,7 +432,9 @@ impl Webview for Page {
             return failed(NOT_READY);
         }
         let last = script.trim().rsplit('\n').next().unwrap_or_default().trim();
-        let (_, rest) = script.split_once("var el = elementAtPoint(").unwrap_or_default();
+        let (_, rest) = script
+            .split_once("var el = elementAtPoint(")
+            .unwrap_or_default();
         let point = rest.split_once(')').map(|(point, _)| point);
         self.0
             .tell_guest("run", json!([last, point, script.encode_utf16().count()]));
@@ -584,7 +589,10 @@ impl Window for Stage {
     }
 
     fn now(&self) -> i64 {
-        #[expect(clippy::cast_possible_truncation, reason = "milliseconds since 1970 fit")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "milliseconds since 1970 fit"
+        )]
         let now = Date::parse(NOW) as i64;
         now
     }
@@ -605,7 +613,9 @@ impl Window for Stage {
 
     fn report_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
         if self.reported.borrow_mut().insert((area, operation)) {
-            self.heard.borrow_mut().push(json!(["report", [area, operation]]));
+            self.heard
+                .borrow_mut()
+                .push(json!(["report", [area, operation]]));
         }
     }
 
@@ -675,7 +685,9 @@ fn fill(stage: &Stage, app: &BrowserApp, state: &Value) {
             sessions.session_activity = Shared::new(activity);
         }
         if let Some(links) = given::<IndexMap<String, _>>(state, "link") {
-            let links = links.into_iter().map(|(owner, link)| (owner, Shared::new(link)));
+            let links = links
+                .into_iter()
+                .map(|(owner, link)| (owner, Shared::new(link)));
             sessions.browser_navigate_requests = Shared::new(links.collect());
         }
         if let Some(tokens) = given(state, "refreshTokens") {
@@ -692,7 +704,8 @@ fn fill(stage: &Stage, app: &BrowserApp, state: &Value) {
         }
     }
     if let Some(session_id) = given::<String>(state, "interrupted") {
-        app.drives.set(|drives| drives.note_user_interrupt(&session_id));
+        app.drives
+            .set(|drives| drives.note_user_interrupt(&session_id));
     }
     if let Some(guest) = state.get("guest") {
         stage.move_guest(guest);
@@ -717,7 +730,9 @@ fn new_app(stage: &Rc<Stage>) -> (BrowserApp, Configs) {
         drives: Store::default(),
         toasts,
         closing: Rc::default(),
-        targets: kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets::default(),
+        targets:
+            kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets::default(
+            ),
         keyboard: Rc::new(NoKeyboard),
         last_focused: Rc::default(),
         write_to_session: Box::new(|_, _| {}),
@@ -893,7 +908,8 @@ fn OneWalk(shown: Shown) -> Element {
         None => Some("p1".to_owned()),
         Some(project_id) => project_id.as_str().map(str::to_owned),
     };
-    let text = |name: &str, default: &str| given(&props, name).unwrap_or_else(|| default.to_owned());
+    let text =
+        |name: &str, default: &str| given(&props, name).unwrap_or_else(|| default.to_owned());
     rsx! {
         BrowserPane {
             session_id: text("sessionId", "s1"),

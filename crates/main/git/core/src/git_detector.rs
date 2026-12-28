@@ -51,7 +51,10 @@ pub fn git_binary_kind_of(git_path: Option<&str>, platform: Platform) -> GitBina
 impl Git {
     /// `which('git')`
     async fn git_on_path(&self) -> Option<String> {
-        (self.parts().look_up)("git".to_owned()).await.into_iter().next()
+        (self.parts().look_up)("git".to_owned())
+            .await
+            .into_iter()
+            .next()
     }
 
     /// `gitBinaryOnPath()`
@@ -78,7 +81,11 @@ impl GitDetector {
 
     /// `detect()`
     pub async fn detect(&self) -> GitInfo {
-        let cached = self.cached.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let cached = self
+            .cached
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
         if let Some(cached) = cached {
             return cached;
         }

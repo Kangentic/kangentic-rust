@@ -72,7 +72,11 @@ pub fn legacy_auto_branch_name_for(task: &Task) -> String {
 
 /// `candidateWorktreePathsFor(task, projectPath)`: everywhere its worktree can be, the likeliest first.
 #[must_use]
-pub fn candidate_worktree_paths_for(task: &Task, project_path: &str, platform: Platform) -> Vec<String> {
+pub fn candidate_worktree_paths_for(
+    task: &Task,
+    project_path: &str,
+    platform: Platform,
+) -> Vec<String> {
     let worktrees_root = worktrees_root_for(project_path, platform);
     let filled = |value: &Option<String>| value.clone().filter(|value| !value.is_empty());
     let has_number = task.display_id.as_i64().is_some_and(|number| number > 0);
@@ -111,7 +115,8 @@ mod tests {
 
     #[test]
     fn names_the_folders_of_a_task() {
-        let stored = serde_json::to_value(stored_task(&project_in_memory(&SystemStamps).unwrap())).unwrap();
+        let stored =
+            serde_json::to_value(stored_task(&project_in_memory(&SystemStamps).unwrap())).unwrap();
         for (fixture, platform) in [
             ("task-folders-win32", Platform::Windows),
             ("task-folders-linux", Platform::Linux),

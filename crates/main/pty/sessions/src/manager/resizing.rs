@@ -51,11 +51,17 @@ impl SessionManager {
         };
         let is_desktop = origin == PtyResizeOrigin::Desktop;
         // A desktop pane too low for the phone that shows the same terminal.
-        let is_too_low_for_phone =
-            || is_desktop && grid.rows < MOBILE_USABLE_MIN_ROWS && self.has_stream_subscriber(session_id);
+        let is_too_low_for_phone = || {
+            is_desktop
+                && grid.rows < MOBILE_USABLE_MIN_ROWS
+                && self.has_stream_subscriber(session_id)
+        };
         let session = self.registry.get(session_id);
         let status = session.as_ref().map(|session| session.status.get());
-        if matches!(status, Some(SessionStatus::Queued | SessionStatus::Suspended)) {
+        if matches!(
+            status,
+            Some(SessionStatus::Queued | SessionStatus::Suspended)
+        ) {
             let stashed = origin != PtyResizeOrigin::Mobile && !is_too_low_for_phone();
             if stashed {
                 self.pending_resizes

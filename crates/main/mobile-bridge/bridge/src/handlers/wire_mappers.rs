@@ -4,7 +4,8 @@
 
 use kangentic_protocol::events::payloads::{
     self as wire, BOARD_TASK_ARTIFACT_URL_MAX_LENGTH, BOARD_TASK_ARTIFACTS_MAX,
-    BOARD_TASK_ISSUE_LINK_URL_MAX_LENGTH, BOARD_TASK_ISSUE_LINKS_MAX, BoardTaskQueuePlace, PausedBy,
+    BOARD_TASK_ISSUE_LINK_URL_MAX_LENGTH, BOARD_TASK_ISSUE_LINKS_MAX, BoardTaskQueuePlace,
+    PausedBy,
 };
 use kangentic_protocol::wire::payloads::{
     PullRequestCheck, PullRequestCheckStatus, PullRequestChecks, SignInRequired,
@@ -14,9 +15,9 @@ use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::QueuePlace;
 use kangentic_shared_domain::terminal::strip_ansi_control_codes;
 use kangentic_shared_types::{
-    ActivityReason, BacklogTask, Number, OrUnknown, PRChecks, SessionEvent, SessionSummary, SessionUsage,
-    StartBlockedReason, SuspendedBy, Swimlane, Task, TaskArtifact, TaskIssueLink, TranscriptBlock,
-    TranscriptEntry,
+    ActivityReason, BacklogTask, Number, OrUnknown, PRChecks, SessionEvent, SessionSummary,
+    SessionUsage, StartBlockedReason, SuspendedBy, Swimlane, Task, TaskArtifact, TaskIssueLink,
+    TranscriptBlock, TranscriptEntry,
 };
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -110,7 +111,9 @@ fn transcript_block_wire(block: &TranscriptBlock) -> Option<wire::TranscriptBloc
             text: text.clone(),
             unknown,
         },
-        TranscriptBlock::ToolUse { id, name, input, .. } => wire::TranscriptBlock::ToolUse {
+        TranscriptBlock::ToolUse {
+            id, name, input, ..
+        } => wire::TranscriptBlock::ToolUse {
             id: id.clone(),
             name: name.clone(),
             input: clamp_tool_input(input),
@@ -385,7 +388,11 @@ pub fn spawn_progress_label_wire(label: &str) -> Option<String> {
     if cleaned.is_empty() {
         return None;
     }
-    if cleaned.chars().nth(SPAWN_PROGRESS_LABEL_MAX_LENGTH).is_none() {
+    if cleaned
+        .chars()
+        .nth(SPAWN_PROGRESS_LABEL_MAX_LENGTH)
+        .is_none()
+    {
         return Some(cleaned.to_owned());
     }
     let head = cleaned
@@ -469,7 +476,10 @@ pub const fn paused_by_wire(suspended_by: Option<SuspendedBy>) -> PausedBy {
 /// Where a queued task is in line. `global_max_agents` is the limit the line of all projects waits under. A
 /// column has its own.
 #[must_use]
-pub fn queue_place_wire(place: &QueuePlace<'_>, global_max_agents: Option<f64>) -> BoardTaskQueuePlace {
+pub fn queue_place_wire(
+    place: &QueuePlace<'_>,
+    global_max_agents: Option<f64>,
+) -> BoardTaskQueuePlace {
     let count = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
     match place {
         QueuePlace::Column {
@@ -483,7 +493,9 @@ pub fn queue_place_wire(place: &QueuePlace<'_>, global_max_agents: Option<f64>) 
             column_name: Some(line.column_name.clone()),
             max_agents: Some(line.max_agents.get()),
         },
-        QueuePlace::Global { position, total, .. } => BoardTaskQueuePlace {
+        QueuePlace::Global {
+            position, total, ..
+        } => BoardTaskQueuePlace {
             kind: "global".to_owned(),
             position: count(*position),
             total: count(*total),

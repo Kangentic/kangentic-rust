@@ -54,7 +54,11 @@ pub struct WorkflowRepository<'a> {
 
 impl<'a> WorkflowRepository<'a> {
     #[must_use]
-    pub fn new(connection: &'a Connection, stamps: &'a dyn Stamps, log: &'a dyn FailureLog) -> Self {
+    pub fn new(
+        connection: &'a Connection,
+        stamps: &'a dyn Stamps,
+        log: &'a dyn FailureLog,
+    ) -> Self {
         Self {
             connection,
             stamps,
@@ -83,7 +87,8 @@ impl<'a> WorkflowRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_open(&self) -> Result<Vec<Workflow>> {
-        let sql = "SELECT * FROM workflows WHERE state != 'done' ORDER BY created_at DESC, rowid DESC";
+        let sql =
+            "SELECT * FROM workflows WHERE state != 'done' ORDER BY created_at DESC, rowid DESC";
         Ok(all(self.connection, sql, [], |row| self.read(row))?)
     }
 
@@ -108,14 +113,19 @@ impl<'a> WorkflowRepository<'a> {
               AND substr(moves.reason, 1, length(?1)) = ?1
               AND moves.at >= w.started_at
             ORDER BY w.started_at DESC, w.rowid DESC";
-        let rows = all(self.connection, sql, [SUPERSEDED_MOVE_REASON_PREFIX], |row| {
-            Ok(WorkflowSupersession {
-                source_task_id: at(row, 0)?,
-                workflow_id: at(row, 1)?,
-                title: at(row, 2)?,
-                color_slot: at(row, 3)?,
-            })
-        })?;
+        let rows = all(
+            self.connection,
+            sql,
+            [SUPERSEDED_MOVE_REASON_PREFIX],
+            |row| {
+                Ok(WorkflowSupersession {
+                    source_task_id: at(row, 0)?,
+                    workflow_id: at(row, 1)?,
+                    title: at(row, 2)?,
+                    color_slot: at(row, 3)?,
+                })
+            },
+        )?;
         let mut by_source: IndexMap<String, WorkflowSupersession> = IndexMap::new();
         for row in rows {
             by_source.entry(row.source_task_id.clone()).or_insert(row);
@@ -174,7 +184,9 @@ impl<'a> WorkflowRepository<'a> {
             return refused(format!("Workflow {id} not found"));
         };
         if existing.state != WorkflowState::Draft {
-            return refused("Only a workflow that has not started has a plan to replace.".to_owned());
+            return refused(
+                "Only a workflow that has not started has a plan to replace.".to_owned(),
+            );
         }
         if expected_revision.is_some_and(|expected| expected != existing.revision) {
             return Err(RepositoryError::StaleWorkflowRevision {
@@ -186,7 +198,11 @@ impl<'a> WorkflowRepository<'a> {
         }
         self.change(
             "UPDATE workflows SET title = ?, draft_json = ?, revision = revision + 1 WHERE id = ?",
-            [trimmed(title).unwrap_or(&existing.title), &as_json(draft)?, id],
+            [
+                trimmed(title).unwrap_or(&existing.title),
+                &as_json(draft)?,
+                id,
+            ],
         )?;
         self.saved(id)
     }
@@ -275,7 +291,10 @@ impl<'a> WorkflowRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn bump_revision(&self, id: &str) -> Result<()> {
-        self.change("UPDATE workflows SET revision = revision + 1 WHERE id = ?", [id])
+        self.change(
+            "UPDATE workflows SET revision = revision + 1 WHERE id = ?",
+            [id],
+        )
     }
 
     /// # Errors
@@ -300,7 +319,10 @@ impl<'a> WorkflowRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn forget_agent_session_id(&self, id: &str) -> Result<()> {
-        self.change("UPDATE workflows SET agent_session_id = NULL WHERE id = ?", [id])
+        self.change(
+            "UPDATE workflows SET agent_session_id = NULL WHERE id = ?",
+            [id],
+        )
     }
 
     /// Stores a plan that the app itself changed, with no new revision. Answers whether it did: not when the
@@ -319,7 +341,10 @@ impl<'a> WorkflowRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn clear_legacy_plan_approval(&self, id: &str) -> Result<()> {
-        self.change("UPDATE workflows SET plan_approval = NULL WHERE id = ?", [id])
+        self.change(
+            "UPDATE workflows SET plan_approval = NULL WHERE id = ?",
+            [id],
+        )
     }
 
     /// # Errors
@@ -336,7 +361,9 @@ impl<'a> WorkflowRepository<'a> {
     pub fn get_agent_grid(&self, id: &str) -> Result<Option<TerminalGrid>> {
         let sql = "SELECT agent_pty_cols, agent_pty_rows FROM workflows WHERE id = ?";
         let grid: Option<(Option<Number>, Option<Number>)> =
-            first(self.connection, sql, [id], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
+            first(self.connection, sql, [id], |row| {
+                Ok((at(row, 0)?, at(row, 1)?))
+            })?;
         Ok(match grid {
             Some((Some(cols), Some(rows))) => Some(TerminalGrid { cols, rows }),
             _ => None,
@@ -468,7 +495,11 @@ fn read_draft_task(entry: &Map<String, Value>) -> Option<WorkflowDraftTask> {
     let filled = |name: &str| text(name).filter(|text| !text.is_empty());
     let number = |name: &str| entry.get(name).and_then(Value::as_f64).map(Number::new);
     let list = |name: &str| -> Vec<String> {
-        let entries = entry.get(name).and_then(Value::as_array).into_iter().flatten();
+        let entries = entry
+            .get(name)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten();
         entries
             .filter_map(|entry| entry.as_str().map(str::to_owned))
             .collect()

@@ -11,13 +11,15 @@ use dioxus::prelude::{GlobalSignal, ReadableExt, Signal};
 use kangentic_shared_types::{ConversationTabRequest, SerializedWorkspace};
 use kangentic_ui_stores_board::{Shared, Store, Subscription};
 
-use super::geometry::{ContainerSize, PixelRect, clamp_geometry, default_window_geometry, max, min};
+use super::geometry::{
+    ContainerSize, PixelRect, clamp_geometry, default_window_geometry, max, min,
+};
 use super::layer_mount_registry::LayerMounts;
 use super::monitor_anchor::monitor_anchor_to_task_id;
 use super::tree_invariants::find_window_tree_violations;
 use super::types::{
-    FractionalRect, ManagedWindow, SplitDirection, TileNode, TileTree, WindowContentKind, WindowMap,
-    WindowSessionStatus, WindowState,
+    FractionalRect, ManagedWindow, SplitDirection, TileNode, TileTree, WindowContentKind,
+    WindowMap, WindowSessionStatus, WindowState,
 };
 use super::window_close_registry::WindowClosers;
 use crate::bridge::retained_task_snapshots::RetainedTasks;
@@ -76,7 +78,8 @@ impl WindowStoreState {
     }
 
     fn change_window(&mut self, id: &str, change: impl FnOnce(&mut ManagedWindow)) {
-        self.windows.change(|windows| change_in(windows, id, change));
+        self.windows
+            .change(|windows| change_in(windows, id, change));
     }
 
     /// Takes a window out of the order, and gives the focus it had to the one now in front.
@@ -284,7 +287,10 @@ impl DockEdge {
             Self::Right => place.x < PARTNER_EDGE_TOLERANCE,
         };
         !candidate.is_dormant()
-            && matches!(candidate.state, WindowState::Snapped | WindowState::Floating)
+            && matches!(
+                candidate.state,
+                WindowState::Snapped | WindowState::Floating
+            )
             && is_full_height
             && is_across
             && place.w < 0.9
@@ -347,7 +353,8 @@ impl WindowManager {
         let store = Store::<WindowStoreState>::default();
         let watch = cfg!(debug_assertions).then(|| {
             store.subscribe(move |state, _| {
-                let violations = find_window_tree_violations(&state.windows, state.tile_tree.as_ref());
+                let violations =
+                    find_window_tree_violations(&state.windows, state.tile_tree.as_ref());
                 if !violations.is_empty() {
                     tracing::error!(
                         layer = options.id_prefix,
@@ -568,7 +575,10 @@ impl WindowManager {
     pub fn extend_guest_grace(&self, id: &str, until: i64) {
         self.set(|state| {
             let waits_shorter = state.window(id).is_some_and(|window| {
-                window.parked && window.guest_pending_until.is_some_and(|known| known < until)
+                window.parked
+                    && window
+                        .guest_pending_until
+                        .is_some_and(|known| known < until)
             });
             if waits_shorter {
                 state.change_window(id, |window| window.guest_pending_until = Some(until));
@@ -579,7 +589,8 @@ impl WindowManager {
     /// Lets go of the windows that were kept for a project.
     pub fn release_retained_windows(&self, project_id: &str) {
         self.set(|state| {
-            let is_kept = |window: &ManagedWindow| window.retained_project_id.as_deref() == Some(project_id);
+            let is_kept =
+                |window: &ManagedWindow| window.retained_project_id.as_deref() == Some(project_id);
             if !state.windows.values().any(|window| is_kept(window)) {
                 return;
             }
@@ -672,7 +683,12 @@ impl WindowManager {
     }
 
     /// A split of two windows, and the id of each one's leaf.
-    fn pair(&self, direction: SplitDirection, first: &str, second: &str) -> (TileTree, [String; 2]) {
+    fn pair(
+        &self,
+        direction: SplitDirection,
+        first: &str,
+        second: &str,
+    ) -> (TileTree, [String; 2]) {
         let leaf_ids = [
             self.next_tile_id(TileIdKind::Leaf),
             self.next_tile_id(TileIdKind::Leaf),
@@ -691,7 +707,8 @@ impl WindowManager {
     /// Tiles a window beside another one.
     pub fn dock_into_window(&self, dragged_id: &str, target_id: &str, side: TileInsertSide) {
         let current = self.get();
-        let (Some(dragged), Some(target)) = (current.window(dragged_id), current.window(target_id)) else {
+        let (Some(dragged), Some(target)) = (current.window(dragged_id), current.window(target_id))
+        else {
             return;
         };
         if dragged_id == target_id || dragged.is_dormant() || target.is_dormant() {
@@ -703,7 +720,14 @@ impl WindowManager {
         {
             let leaf_id = self.next_tile_id(TileIdKind::Leaf);
             let split_id = self.next_tile_id(TileIdKind::Split);
-            let next = insert_window_into_tree(tree, target_id, dragged_id, leaf_id.clone(), split_id, side);
+            let next = insert_window_into_tree(
+                tree,
+                target_id,
+                dragged_id,
+                leaf_id.clone(),
+                split_id,
+                side,
+            );
             self.set(|state| {
                 state.tile_tree = Some(next);
                 state.change_window(dragged_id, |window| mark_window_tiled(window, leaf_id));
@@ -788,7 +812,10 @@ impl WindowManager {
                 ),
             );
             let rects = layout.rects.values();
-            let narrowest = rects.clone().map(|rect| rect.width).fold(f64::INFINITY, min);
+            let narrowest = rects
+                .clone()
+                .map(|rect| rect.width)
+                .fold(f64::INFINITY, min);
             let shortest = rects.map(|rect| rect.height).fold(f64::INFINITY, min);
             if !narrowest.is_finite() {
                 return;
@@ -867,7 +894,10 @@ impl WindowManager {
             match ids.as_slice() {
                 [] => {
                     // `expandedWindowId` counts as none when it is empty.
-                    let is_expanded = state.expanded_window_id.as_ref().is_some_and(|id| !id.is_empty());
+                    let is_expanded = state
+                        .expanded_window_id
+                        .as_ref()
+                        .is_some_and(|id| !id.is_empty());
                     if state.tile_tree.is_some() || is_expanded {
                         state.clear_tiles();
                         state.expanded_window_id = None;
@@ -879,7 +909,9 @@ impl WindowManager {
                     state.expanded_window_id = None;
                 }
                 ids => {
-                    let Some(tree) = host_arrangement_tree(ids, &mut |kind| self.next_tile_id(kind)) else {
+                    let Some(tree) =
+                        host_arrangement_tree(ids, &mut |kind| self.next_tile_id(kind))
+                    else {
                         return;
                     };
                     state.windows.change(|windows| {
@@ -1003,7 +1035,10 @@ impl WindowManager {
                     }
                 }
             });
-            let focused = state.focused_window_id.as_deref().and_then(|id| state.window(id));
+            let focused = state
+                .focused_window_id
+                .as_deref()
+                .and_then(|id| state.window(id));
             if focused.is_some_and(|window| window.retained_project_id.is_some()) {
                 state.focused_window_id = None;
             }
@@ -1092,7 +1127,12 @@ impl WindowManager {
 
             let new_id = |id: String| adopted.get(&id).cloned().unwrap_or(id);
             let is_there = |id: &String| !copies_of_parked.contains(id);
-            let mut order: Vec<String> = restored.order.into_iter().filter(is_there).map(new_id).collect();
+            let mut order: Vec<String> = restored
+                .order
+                .into_iter()
+                .filter(is_there)
+                .map(new_id)
+                .collect();
             order.extend(
                 kept.iter()
                     .filter(|window| !is_adopted(window))
@@ -1102,7 +1142,9 @@ impl WindowManager {
             state.windows = Shared::new(windows);
             state.order = Shared::new(order);
             state.focused_window_id = restored.focused_window_id.filter(is_there).map(new_id);
-            state.tile_tree = restored.tile_tree.map(|tree| remap_window_ids(&tree, &adopted));
+            state.tile_tree = restored
+                .tile_tree
+                .map(|tree| remap_window_ids(&tree, &adopted));
             state.tile_tree_rect = restored.tile_tree_rect;
         });
     }

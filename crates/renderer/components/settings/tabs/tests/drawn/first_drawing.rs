@@ -84,10 +84,13 @@ fn with_numbered_ids(piece: &str, made_up: &mut Vec<String>) -> String {
         }) else {
             return part.to_owned();
         };
-        let place = made_up.iter().position(|known| known == id).unwrap_or_else(|| {
-            made_up.push(id.to_owned());
-            made_up.len() - 1
-        });
+        let place = made_up
+            .iter()
+            .position(|known| known == id)
+            .unwrap_or_else(|| {
+                made_up.push(id.to_owned());
+                made_up.len() - 1
+            });
         part.replace(id, &format!("made-up-{place}"))
     });
     parts.collect::<Vec<_>>().join(" | ")
@@ -148,7 +151,8 @@ fn in_this_zone(original: String, state: &Value) -> String {
     let accounts = cards.iter().flat_map(|card| list(&card["accounts"]));
     let moments = accounts.flat_map(|account| {
         let windows = list(&account["lastUsage"]).into_iter();
-        let resets = windows.filter_map(|window| Some(write(window["resetsAt"].as_f64()? * 1000.0)));
+        let resets =
+            windows.filter_map(|window| Some(write(window["resetsAt"].as_f64()? * 1000.0)));
         resets
             .chain(account["refusedAt"].as_str().map(write))
             .collect::<Vec<_>>()

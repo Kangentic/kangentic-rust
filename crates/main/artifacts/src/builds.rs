@@ -87,6 +87,7 @@ impl ArtifactBuilds {
 
     /// Ends every build of a task.
     pub fn close_task(&self, project_id: &str, task_id: &str) {
-        crate::lock(&self.0).retain(|key, _| key.project_id != project_id || key.task_id != task_id);
+        crate::lock(&self.0)
+            .retain(|key, _| key.project_id != project_id || key.task_id != task_id);
     }
 }

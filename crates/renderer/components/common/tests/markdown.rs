@@ -38,7 +38,11 @@ fn every_case(recording: &str, compare: impl Fn(&Case)) {
 #[test]
 fn markdown_is_read_as_react_markdown_reads_it() {
     every_case("markdown-nodes", |case| {
-        let prefix = if case.argument(1) { "" } else { "user-content-" };
+        let prefix = if case.argument(1) {
+            ""
+        } else {
+            "user-content-"
+        };
         case.assert_returns(&markdown_nodes(&case.argument::<String>(0), prefix));
     });
 }
@@ -152,13 +156,19 @@ fn a_picture_follows_the_theme_of_the_app() {
         document(README_HEADER),
         drawn(README_HEADER, Some(ColorScheme::Light)),
     );
-    assert!(has(&dark, "<source | srcset=https://example.com/board-dark.png"));
+    assert!(has(
+        &dark,
+        "<source | srcset=https://example.com/board-dark.png"
+    ));
     assert!(!mentions(&dark, "board-light.png"));
     assert!(has(
         &light,
         "<source | srcset=https://example.com/board-light.png"
     ));
-    assert!(!mentions(&light, "srcset=https://example.com/board-dark.png"));
+    assert!(!mentions(
+        &light,
+        "srcset=https://example.com/board-dark.png"
+    ));
 }
 
 #[test]
@@ -317,7 +327,8 @@ fn a_middle_click_on_a_listed_link_opens_nothing() {
     let press: SerializedPointerData = serde_json::from_value(press).expect("a press");
     let data = PlatformEventData::new(Box::new(press));
     let event = Event::new(Rc::new(data) as Rc<dyn std::any::Any>, true);
-    page.runtime().handle_event("auxclick", event.clone(), hears[0]);
+    page.runtime()
+        .handle_event("auxclick", event.clone(), hears[0]);
     assert!(!event.default_action_enabled());
 }
 

@@ -128,8 +128,17 @@ pub fn programs_of_host(
     data_folder: &Path,
     previewed: Option<String>,
 ) -> Arc<dyn Processes> {
-    let git = OnlyGit::new(guard.clone(), texts_of(data_folder), Arc::new(SystemProcesses));
-    in_job(git.previews(previewed), agents, guard, Arc::new(SystemProcesses))
+    let git = OnlyGit::new(
+        guard.clone(),
+        texts_of(data_folder),
+        Arc::new(SystemProcesses),
+    );
+    in_job(
+        git.previews(previewed),
+        agents,
+        guard,
+        Arc::new(SystemProcesses),
+    )
 }
 
 fn in_job(
@@ -160,7 +169,8 @@ impl Starting {
         let may_start = MayStart::of_core(guard);
         if let Some(MayStart::InTestBox(_)) = may_start {
             let environment: ReadEnvironment = Arc::new(process_environment);
-            let look_up = look_up_on_path(Arc::new(SystemFiles), Arc::clone(&environment), platform);
+            let look_up =
+                look_up_on_path(Arc::new(SystemFiles), Arc::clone(&environment), platform);
             return Ok(Self {
                 may_start,
                 off_main: Arc::new(OffMain::new(
@@ -194,7 +204,10 @@ impl Starting {
                 in_job(git, agents, guard, processes),
                 SeenByAgents::in_preview(guard, agents, home)?,
             ),
-            _ => (Arc::new(git) as Arc<dyn Processes>, SeenByAgents::nothing(home)),
+            _ => (
+                Arc::new(git) as Arc<dyn Processes>,
+                SeenByAgents::nothing(home),
+            ),
         };
         Ok(Self {
             may_start,
@@ -236,7 +249,11 @@ mod tests {
 
         let mock = see(PreviewAgents::Mock);
         assert_eq!(mock.home, "own");
-        assert!((mock.look_up)(cheap_start::PROGRAM.to_owned()).await.is_empty());
+        assert!(
+            (mock.look_up)(cheap_start::PROGRAM.to_owned())
+                .await
+                .is_empty()
+        );
     }
 
     #[test]
@@ -251,7 +268,10 @@ mod tests {
         ];
         let of_user = names.map(|name| (name.to_owned(), "of-the-user".to_owned()));
         let seen = at_home(Environment::from_iter(of_user), "own");
-        let left: Vec<_> = seen.iter().filter(|(_, value)| *value == "of-the-user").collect();
+        let left: Vec<_> = seen
+            .iter()
+            .filter(|(_, value)| *value == "of-the-user")
+            .collect();
         assert_eq!(left.len(), 1, "{left:?}");
         assert_eq!(seen["PATH"], "of-the-user");
         assert_eq!(seen["USERPROFILE"], "own");

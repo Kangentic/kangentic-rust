@@ -9,7 +9,9 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc;
-use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, SerializedWorkspace, Swimlane, Task};
+use kangentic_shared_types::{
+    BoardConfigGetShortcutsResultItem, SerializedWorkspace, Swimlane, Task,
+};
 use kangentic_ui_browser::close_browser::close_browser_for_task;
 use kangentic_ui_common::outside::{Outside as _, use_outside};
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
@@ -141,7 +143,12 @@ impl World {
             keyboard: Rc::new(Keyboard::new(Rc::clone(&scene))),
             detail: quiet_detail(&fake.app, page),
             overlay: overlays.create_overlay_entry(),
-            links: links(&app, &fake.app.replica, &scene, Rc::new(Quiet(Rc::clone(&scene)))),
+            links: links(
+                &app,
+                &fake.app.replica,
+                &scene,
+                Rc::new(Quiet(Rc::clone(&scene))),
+            ),
             views,
             scene,
             app,
@@ -473,7 +480,8 @@ fn step(stage: &Stage, name: &str, values: &[Value]) {
     match name {
         "hits" => {
             let (key, held) = (text(0), text(1));
-            let is_letter = key.len() == 1 && key.starts_with(|key: char| key.is_ascii_alphabetic());
+            let is_letter =
+                key.len() == 1 && key.starts_with(|key: char| key.is_ascii_alphabetic());
             let code = if is_letter {
                 format!("Key{}", key.to_uppercase())
             } else {
@@ -509,7 +517,11 @@ fn step(stage: &Stage, name: &str, values: &[Value]) {
             }
             "dockWindow" => {
                 let is_left = text(2) == "left";
-                let edge = if is_left { DockEdge::Left } else { DockEdge::Right };
+                let edge = if is_left {
+                    DockEdge::Left
+                } else {
+                    DockEdge::Right
+                };
                 world.manager.dock_window(text(1), edge);
             }
             "untileWindow" => world.manager.untile_window(text(1)),

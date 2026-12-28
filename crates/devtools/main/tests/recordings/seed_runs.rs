@@ -64,7 +64,11 @@ async fn seeds_the_usage_of_the_original() {
                         usage.cache_read_input_tokens,
                     ])
                 });
-                json!([session.session_id, session.indexed_at, turns.collect::<Vec<_>>()])
+                json!([
+                    session.session_id,
+                    session.indexed_at,
+                    turns.collect::<Vec<_>>()
+                ])
             });
             json!(["dev.recordTurns", project_id, sessions.collect::<Vec<_>>()])
         });
@@ -87,7 +91,8 @@ async fn seeds_the_graph_of_the_original() {
         let ids = |query: &str| -> Vec<String> {
             let rows = rig.rows(&project.id, query);
             let rows = rows.as_array().unwrap().iter();
-            rows.map(|row| row[0].as_str().unwrap().to_owned()).collect()
+            rows.map(|row| row[0].as_str().unwrap().to_owned())
+                .collect()
         };
         let task_ids = ids("SELECT id FROM tasks ORDER BY display_id");
         let session_ids = ids("SELECT id FROM sessions ORDER BY rowid");
@@ -95,7 +100,9 @@ async fn seeds_the_graph_of_the_original() {
         let place = |ids: &[String], id: &str| ids.iter().position(|other| other == id).unwrap();
 
         let writes = rig.index.documents.lock().unwrap();
-        let [write] = &writes[..] else { panic!("one write") };
+        let [write] = &writes[..] else {
+            panic!("one write")
+        };
         assert_eq!(write.project_id, project.id);
         let documents = write.documents.iter().map(|document| {
             let chunks = document.chunks.iter().map(|chunk| {
@@ -207,7 +214,9 @@ async fn tells_git_what_the_original_does() {
             if !folders.contains(folder) {
                 folders.push(folder.clone());
             }
-            let fails = failing.as_ref().is_some_and(|failing| place.ends_with(failing));
+            let fails = failing
+                .as_ref()
+                .is_some_and(|failing| place.ends_with(failing));
             let answer = if fails {
                 Err(ExecError::Other("git failed".to_owned()))
             } else {
@@ -218,13 +227,20 @@ async fn tells_git_what_the_original_does() {
         rig.off_main.set_executor(Some(Arc::new(executor)));
 
         let targets: Vec<String> = case.argument(0);
-        let targets: Vec<String> = targets.iter().map(|target| format!("{root}{target}")).collect();
+        let targets: Vec<String> = targets
+            .iter()
+            .map(|target| format!("{root}{target}"))
+            .collect();
         let seeded = rig.seeds.git_changes(&targets).await;
         let left = folders.lock().unwrap();
         let left = left.iter();
         let left = left.map(|folder| (folder.replace(&root, ""), files_in(Path::new(folder))));
         let answer = seeded.map(|seeded: DevSeedGitChangesResult| {
-            (seeded, told.lock().unwrap().clone(), left.collect::<Vec<_>>())
+            (
+                seeded,
+                told.lock().unwrap().clone(),
+                left.collect::<Vec<_>>(),
+            )
         });
         case.assert_result(&answer);
     }

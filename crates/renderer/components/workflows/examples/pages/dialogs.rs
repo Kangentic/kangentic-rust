@@ -49,7 +49,8 @@ impl WalkDialogs {
     /// Its stores are its own, so they take what the page's hold.
     pub fn follow(&self, page: &BoardPage) {
         let own = &self.app.app;
-        let (projects, board, configs) = (page.projects.get(), page.board.get(), page.configs.get());
+        let (projects, board, configs) =
+            (page.projects.get(), page.board.get(), page.configs.get());
         own.projects.set(|state| {
             state.projects = projects.projects.clone();
             state.current_project = projects.current_project.clone();

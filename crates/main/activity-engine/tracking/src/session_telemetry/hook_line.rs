@@ -25,7 +25,10 @@ impl<'de> Visitor<'de> for LineVisitor {
         formatter.write_str("an object")
     }
 
-    fn visit_map<Members: MapAccess<'de>>(self, mut members: Members) -> Result<Self::Value, Members::Error> {
+    fn visit_map<Members: MapAccess<'de>>(
+        self,
+        mut members: Members,
+    ) -> Result<Self::Value, Members::Error> {
         let mut context = None;
         while let Some(Text(name)) = members.next_key()? {
             if name == "hookContext" {
@@ -75,7 +78,8 @@ mod tests {
 
     #[test]
     fn reads_the_payload_and_nothing_else() {
-        let line = r#"{"ts":1,"type":"session_start","hookContext":"{\"a\":\"\u00e9\"}","detail":null}"#;
+        let line =
+            r#"{"ts":1,"type":"session_start","hookContext":"{\"a\":\"\u00e9\"}","detail":null}"#;
         assert_eq!(hook_context_of(line).as_deref(), Some(r#"{"a":"é"}"#));
         for other in [
             r#"{"ts":1}"#,

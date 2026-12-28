@@ -10,7 +10,8 @@ use kangentic_shared_domain::utils::{
     quote_for_nushell,
 };
 pub use kangentic_shared_domain::utils::{
-    is_cmd_shell, is_fish_shell, is_nushell_shell, is_powershell_shell, is_unix_like_shell, sanitize_for_pty,
+    is_cmd_shell, is_fish_shell, is_nushell_shell, is_powershell_shell, is_unix_like_shell,
+    sanitize_for_pty,
 };
 
 use crate::{Platform, pattern};
@@ -45,7 +46,11 @@ pub fn is_same_path(left: &str, right: &str, platform: Platform) -> bool {
 #[must_use]
 pub fn is_unc_path(path: &str) -> bool {
     let mut characters = path.chars();
-    let mut is_slash = || characters.next().map(|character| matches!(character, '\\' | '/'));
+    let mut is_slash = || {
+        characters
+            .next()
+            .map(|character| matches!(character, '\\' | '/'))
+    };
     (is_slash(), is_slash(), is_slash()) == (Some(true), Some(true), Some(false))
 }
 
@@ -58,7 +63,9 @@ pub struct WslUncPath {
 }
 
 static WSL_UNC_PATH: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"^[\\/]{2}(?i-u:wsl\$|wsl\.localhost)[\\/]+([^\\/]+)(?:[\\/]+([^\n\r\x{2028}\x{2029}]*))?$")
+    pattern(
+        r"^[\\/]{2}(?i-u:wsl\$|wsl\.localhost)[\\/]+([^\\/]+)(?:[\\/]+([^\n\r\x{2028}\x{2029}]*))?$",
+    )
 });
 static SLASHES: LazyLock<Regex> = LazyLock::new(|| pattern(r"[\\/]+"));
 
@@ -93,7 +100,8 @@ pub fn replace_path_prefix(
     (!outside).then(|| platform.join(&[new_prefix, &relative]))
 }
 
-static DRIVE_PATH: LazyLock<Regex> = LazyLock::new(|| pattern(r"^([A-Za-z]):([^\n\r\x{2028}\x{2029}]*)"));
+static DRIVE_PATH: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"^([A-Za-z]):([^\n\r\x{2028}\x{2029}]*)"));
 
 /// The path with its drive written as a folder, such as `/c`. A path with no drive stays as it is.
 fn with_drive_folder(windows_path: &str, before_drive: &str) -> String {
@@ -246,7 +254,11 @@ pub fn convert_windows_exe_path(command: &str, is_wsl: bool) -> String {
             .replace(command, |found: &Captures<'_>| {
                 let path = &found[1];
                 let converted = if is_network {
-                    let inside = if is_wsl { parse_wsl_unc_path(path) } else { None };
+                    let inside = if is_wsl {
+                        parse_wsl_unc_path(path)
+                    } else {
+                        None
+                    };
                     inside.map_or_else(|| to_forward_slash(path), |inside| inside.linux_path)
                 } else if is_wsl {
                     to_wsl_path(path)
@@ -308,12 +320,19 @@ mod tests {
                     .collect();
                 case.assert_returns(&(quote_arg_keeps_newlines(shell), quoted));
             }
-            for case in load(env!("CARGO_MANIFEST_DIR"), &format!("adapt-command-{platform}")) {
+            for case in load(
+                env!("CARGO_MANIFEST_DIR"),
+                &format!("adapt-command-{platform}"),
+            ) {
                 let shell: String = case.argument(0);
                 let commands: Vec<String> = case.argument(1);
                 let adapted = commands.iter();
-                let adapted = adapted.map(|command| adapt_command_for_shell(command, &shell, platform));
-                case.assert_returns(&(build_spawn_clear_prelude(&shell), adapted.collect::<Vec<_>>()));
+                let adapted =
+                    adapted.map(|command| adapt_command_for_shell(command, &shell, platform));
+                case.assert_returns(&(
+                    build_spawn_clear_prelude(&shell),
+                    adapted.collect::<Vec<_>>(),
+                ));
             }
         }
     }
@@ -321,7 +340,10 @@ mod tests {
     #[test]
     fn compares_and_moves_paths_as_the_original_on_each_platform() {
         for platform in [Platform::Windows, Platform::Linux] {
-            for case in load(env!("CARGO_MANIFEST_DIR"), &format!("path-pairs-{platform}")) {
+            for case in load(
+                env!("CARGO_MANIFEST_DIR"),
+                &format!("path-pairs-{platform}"),
+            ) {
                 let (left, right): (String, String) = (case.argument(0), case.argument(1));
                 case.assert_returns(&(
                     is_same_path(&left, &right, platform),

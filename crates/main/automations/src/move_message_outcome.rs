@@ -31,9 +31,15 @@ pub fn move_message_outcome_detail(column_name: &str, outcome: &MoveMessageOutco
         MoveMessageOutcome::NotHeld { reason } => {
             &format!("; its message was not delivered and could not be held: {reason}")
         }
-        MoveMessageOutcome::Superseded => "; its message was not delivered, because the task moved on first.",
-        MoveMessageOutcome::SentByRecovery => "; workflow recovery sent its message in place of a nudge.",
-        MoveMessageOutcome::Failed { reason } => &format!("; its message was not delivered: {reason}"),
+        MoveMessageOutcome::Superseded => {
+            "; its message was not delivered, because the task moved on first."
+        }
+        MoveMessageOutcome::SentByRecovery => {
+            "; workflow recovery sent its message in place of a nudge."
+        }
+        MoveMessageOutcome::Failed { reason } => {
+            &format!("; its message was not delivered: {reason}")
+        }
         MoveMessageOutcome::PasteFailed { detail } => &format!(". {detail}"),
     };
     format!("Moved to {column_name}{rest}")

@@ -133,7 +133,8 @@ pub trait RemoteWorktreeBackend: Send + Sync {
 
 /// `RemoteWorktreeResolver`: the backend for a project's folder on this computer, or `None` for a project that
 /// is here.
-pub type RemoteWorktreeResolver = Arc<dyn Fn(&str) -> Option<Arc<dyn RemoteWorktreeBackend>> + Send + Sync>;
+pub type RemoteWorktreeResolver =
+    Arc<dyn Fn(&str) -> Option<Arc<dyn RemoteWorktreeBackend>> + Send + Sync>;
 
 const MARKER: &str = "/.kangentic/worktrees/";
 
@@ -148,7 +149,10 @@ impl Worktrees {
 
     /// `remoteWorktreeBackendFor(projectPath)`
     #[must_use]
-    pub fn remote_worktree_backend_for(&self, project_path: &str) -> Option<Arc<dyn RemoteWorktreeBackend>> {
+    pub fn remote_worktree_backend_for(
+        &self,
+        project_path: &str,
+    ) -> Option<Arc<dyn RemoteWorktreeBackend>> {
         let resolver = self
             .remote_resolver()
             .read()
@@ -307,7 +311,9 @@ mod tests {
         assert!(is_worktree_not_ours(&WorktreeError::from(refusal.clone())));
         let wrapped = WorktreeError::caused_by("no worktree", WorktreeError::from(refusal));
         assert!(is_worktree_not_ours(&wrapped));
-        assert!(!is_worktree_not_ours(&WorktreeError::caused_by("twice", wrapped)));
+        assert!(!is_worktree_not_ours(&WorktreeError::caused_by(
+            "twice", wrapped
+        )));
         assert!(!is_worktree_not_ours(&WorktreeError::plain("not yours")));
     }
 
@@ -397,7 +403,10 @@ mod tests {
 
     #[tokio::test]
     async fn hands_a_removal_over_and_tells_the_listeners_around_it() {
-        for removal in [RemoteWorktreeRemoval::Removed, RemoteWorktreeRemoval::NotOurs] {
+        for removal in [
+            RemoteWorktreeRemoval::Removed,
+            RemoteWorktreeRemoval::NotOurs,
+        ] {
             let remote = Remote::new(removal).await;
             assert!(
                 remote
@@ -413,7 +422,10 @@ mod tests {
                     .await
                     .unwrap()
             );
-            assert_eq!(remote.told(), ["removing", "removed", "removing", "removed"]);
+            assert_eq!(
+                remote.told(),
+                ["removing", "removed", "removing", "removed"]
+            );
             assert_eq!(remote.backend.asked().len(), 2);
         }
         let remote = Remote::new(RemoteWorktreeRemoval::Failed).await;
@@ -448,7 +460,12 @@ mod tests {
             .try_hold_worktree_creation(&worktree)
             .unwrap();
         assert!(!manager.remove_worktree(&worktree, &owned()).await.unwrap());
-        assert!(!manager.move_worktree_aside(&worktree, &owned()).await.unwrap());
+        assert!(
+            !manager
+                .move_worktree_aside(&worktree, &owned())
+                .await
+                .unwrap()
+        );
         assert!(remote.backend.asked().is_empty());
         assert!(remote.told().is_empty());
         let own = WorktreeRemovalOptions {

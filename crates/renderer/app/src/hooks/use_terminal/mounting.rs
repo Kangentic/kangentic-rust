@@ -22,7 +22,9 @@ use kangentic_ui_utils_text::terminal_link_handler::TerminalLinkHandler;
 use kangentic_ui_utils_text::terminal_links::link_gesture::{
     TerminalLinkGesture, held_press_after_report, is_button_report,
 };
-use kangentic_ui_utils_text::terminal_links::link_targets::{TerminalLinkTargets, read_link_click_target};
+use kangentic_ui_utils_text::terminal_links::link_targets::{
+    TerminalLinkTargets, read_link_click_target,
+};
 use kangentic_ui_utils_text::terminal_links::register_terminal_links::link_opens_on;
 use kangentic_ui_utils_text::terminal_repaint_wait::TerminalRepaintWait;
 use kangentic_ui_utils_text::terminal_webgl::{
@@ -104,14 +106,19 @@ impl TerminalPane {
                 let options = pane.options.borrow();
                 options.link_browser.clone()
             }),
-            open_external: Box::new(move |url| frame.ask_unhandled(OpenExternal { url: url.to_owned() })),
+            open_external: Box::new(move |url| {
+                frame.ask_unhandled(OpenExternal {
+                    url: url.to_owned(),
+                })
+            }),
             read_click_target: Box::new(move || {
                 read_link_click_target(configs.get().config.link_click_target.as_ref())
             }),
             is_mac,
         });
         let opens_on = link_opens_on(Rc::clone(&targets));
-        let gesture = TerminalLinkGesture::new(Rc::clone(&self.frame.timers), is_mac, Some(opens_on));
+        let gesture =
+            TerminalLinkGesture::new(Rc::clone(&self.frame.timers), is_mac, Some(opens_on));
         let program = Rc::new(TerminalLinkHandler {
             targets: Rc::clone(&targets),
             gesture: Some(Rc::clone(&gesture)),
@@ -139,7 +146,8 @@ impl TerminalPane {
             };
             if input.is_some() {
                 let length = Some(js::length(&typed));
-                page.probe.note_stage(session_id, NotedStage::Send, length, input);
+                page.probe
+                    .note_stage(session_id, NotedStage::Send, length, input);
             }
             page.line.write(session_id, &typed);
         })
@@ -428,7 +436,10 @@ impl TerminalPane {
         let Some(session_id) = self.session_id() else {
             return;
         };
-        let (pane, reset) = (Rc::clone(self), self.frame.ask(ResetTerminal { session_id }));
+        let (pane, reset) = (
+            Rc::clone(self),
+            self.frame.ask(ResetTerminal { session_id }),
+        );
         drop(self.start(async move {
             if reset.await.is_ok() {
                 pane.reload_scrollback(ReloadOptions::QUIET);

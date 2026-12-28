@@ -5,7 +5,9 @@ use std::sync::LazyLock;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliTarget;
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::hooks::mcp_bridge_script_env;
@@ -57,7 +59,8 @@ pub(super) fn build_cursor_command(
     let quoted = |argument: &str| quote_arg(argument, shell, platform);
     let there = options.cli_target.as_ref().map(CliTarget::linux_cli_path);
     let mut parts = vec![quoted(there.unwrap_or(&options.agent_path))];
-    let mut push = |arguments: &[&str]| parts.extend(arguments.iter().map(|argument| (*argument).to_owned()));
+    let mut push =
+        |arguments: &[&str]| parts.extend(arguments.iter().map(|argument| (*argument).to_owned()));
 
     if approves_mcps {
         push(&["--approve-mcps"]);
@@ -108,7 +111,10 @@ pub(super) fn cursor_env(
     }
     if let Some(connection) = options.mcp_connection() {
         env.insert(KANGENTIC_MCP_URL_ENV.to_owned(), connection.url.to_owned());
-        env.insert(KANGENTIC_MCP_TOKEN_ENV.to_owned(), connection.token.to_owned());
+        env.insert(
+            KANGENTIC_MCP_TOKEN_ENV.to_owned(),
+            connection.token.to_owned(),
+        );
         if let Some(place) = place
             && let Some(events_path) = filled(options.events_output_path.as_deref())
         {
@@ -125,8 +131,7 @@ pub(super) fn cursor_env(
 /// The model a command names as its last option.
 pub(super) fn model_of_command(command: &str) -> Option<String> {
     static MODEL_FLAG: LazyLock<JsRegex> = LazyLock::new(|| {
-        let source =
-            r#"\s--model\s+(?:"([^"]*)"|'([^']*)'|([^\s"']+))(?:\s+--output-format\s+stream-json)?\s*$"#;
+        let source = r#"\s--model\s+(?:"([^"]*)"|'([^']*)'|([^\s"']+))(?:\s+--output-format\s+stream-json)?\s*$"#;
         JsRegex::new(source, "")
     });
     let found = MODEL_FLAG.captures(command)?;

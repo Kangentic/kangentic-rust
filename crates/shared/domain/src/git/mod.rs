@@ -50,7 +50,9 @@ pub fn is_worktree_path(project_path: &str) -> bool {
     let mut segments = project_path
         .rsplit(['/', '\\'])
         .filter(|segment| !segment.is_empty());
-    segments.next().is_some() && segments.next() == Some("worktrees") && segments.next() == Some(".kangentic")
+    segments.next().is_some()
+        && segments.next() == Some("worktrees")
+        && segments.next() == Some(".kangentic")
 }
 
 /// The project a worktree belongs to, and any other folder as it is.

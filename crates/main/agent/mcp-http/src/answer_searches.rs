@@ -23,7 +23,10 @@ pub fn search_doc_keys(
     doc_keys_by_session: &HashMap<String, Vec<String>>,
     doc_keys_by_task: &HashMap<String, Vec<String>>,
 ) -> Vec<String> {
-    let of_sessions = event.session_ids.iter().map(|id| doc_keys_by_session.get(id));
+    let of_sessions = event
+        .session_ids
+        .iter()
+        .map(|id| doc_keys_by_session.get(id));
     let of_tasks = event.task_ids.iter().map(|id| doc_keys_by_task.get(id));
     let keys: IndexSet<&String> = of_sessions.chain(of_tasks).flatten().flatten().collect();
     keys.into_iter().cloned().collect()

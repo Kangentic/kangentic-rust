@@ -34,7 +34,11 @@ pub struct WalkWindow {
 }
 
 impl WalkWindow {
-    fn ask<T: serde::de::DeserializeOwned + 'static>(&self, name: &'static str, asked: Value) -> Answer<T> {
+    fn ask<T: serde::de::DeserializeOwned + 'static>(
+        &self,
+        name: &'static str,
+        asked: Value,
+    ) -> Answer<T> {
         let answer = self.main.answer(name, asked);
         answer.unwrap_or_else(|| Box::pin(pending()))
     }
@@ -137,7 +141,10 @@ impl WorkflowWindow for WalkWindow {
         size: Option<TerminalGrid>,
     ) -> Answer<WorkflowAgentStatus> {
         let [cols, rows] = grid(size);
-        self.ask("workflows.agentOpen", json!([project, workflow, cols, rows]))
+        self.ask(
+            "workflows.agentOpen",
+            json!([project, workflow, cols, rows]),
+        )
     }
 
     fn resume_workflow_agent(
@@ -147,7 +154,10 @@ impl WorkflowWindow for WalkWindow {
         size: Option<TerminalGrid>,
     ) -> Answer<WorkflowAgentStatus> {
         let [cols, rows] = grid(size);
-        self.ask("workflows.agentResume", json!([project, workflow, cols, rows]))
+        self.ask(
+            "workflows.agentResume",
+            json!([project, workflow, cols, rows]),
+        )
     }
 }
 

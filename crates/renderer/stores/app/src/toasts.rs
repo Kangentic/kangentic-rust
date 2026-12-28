@@ -141,10 +141,15 @@ impl Toast {
     #[must_use]
     pub fn resolve(input: NewToast, id: String, default_duration_ms: Number, now: Number) -> Self {
         let (persistent, duration_ms, action, on_dismiss) = match input.stay {
-            ToastStay::Timed { duration_ms } => {
-                (false, duration_ms.unwrap_or(default_duration_ms), None, None)
+            ToastStay::Timed { duration_ms } => (
+                false,
+                duration_ms.unwrap_or(default_duration_ms),
+                None,
+                None,
+            ),
+            ToastStay::Persistent { action, on_dismiss } => {
+                (true, Number::ZERO, action, on_dismiss)
             }
-            ToastStay::Persistent { action, on_dismiss } => (true, Number::ZERO, action, on_dismiss),
         };
         Self {
             id,
@@ -250,7 +255,8 @@ impl ToastsState {
     }
 
     pub fn dismiss_toast(&mut self, id: &str) {
-        self.toasts.change(|toasts| toasts.retain(|toast| toast.id != id));
+        self.toasts
+            .change(|toasts| toasts.retain(|toast| toast.id != id));
     }
 
     /// Stops the countdown while the pointer is over the toast.

@@ -103,8 +103,9 @@ fn check_value(
             let beside = fields.iter().filter(|(name, _)| is_folder(name));
             let beside = beside.filter_map(|(_, value)| value.as_str().map(Path::new));
             folders.extend(beside.filter(|path| path.is_absolute()));
-            let has =
-                |name: &str| allowed.has_hosts && fields.get(name).is_some_and(|value| !value.is_null());
+            let has = |name: &str| {
+                allowed.has_hosts && fields.get(name).is_some_and(|value| !value.is_null())
+            };
             let (is_on_a_host, is_of_a_remote) = (has(HOST_FIELD), has(REMOTE_FIELD));
             fields.iter().try_for_each(|(name, value)| {
                 if value.is_string() && (is_on_a_host || is_of_a_remote && value == "") {
@@ -180,7 +181,11 @@ pub mod tests {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(&folder.path().join("data")).unwrap();
         let paths = app_paths(&guard).unwrap();
-        let inside = guard.test_projects_dir().join("sample").display().to_string();
+        let inside = guard
+            .test_projects_dir()
+            .join("sample")
+            .display()
+            .to_string();
         let outside = folder.path().join("real").display().to_string();
 
         let probe = |path: &str| {
@@ -191,7 +196,9 @@ pub mod tests {
         };
         assert!(probe(&inside));
         // The folder in the port's own data that stands in for a project on a host.
-        assert!(probe(&paths.remote_project_shell("one").display().to_string()));
+        assert!(probe(
+            &paths.remote_project_shell("one").display().to_string()
+        ));
         assert!(!probe(&paths.projects_dir().display().to_string()));
         // Both would be the folder that this program was started in.
         for refused in ["", "src", outside.as_str(), "../real", "/real", r"C:\real"] {
@@ -209,7 +216,8 @@ pub mod tests {
         assert!(!prefetch("src"));
 
         let diff = |worktree: &str| {
-            let input = json!({ "projectPath": inside, "worktreePath": worktree, "baseBranch": "main" });
+            let input =
+                json!({ "projectPath": inside, "worktreePath": worktree, "baseBranch": "main" });
             let input: GitDiffFilesInput = serde_json::from_value(input).unwrap();
             is_allowed(&paths, &git::DiffFiles { input })
         };
@@ -277,8 +285,7 @@ pub mod tests {
         }
         link(&outside, &project.join("away"));
         let reads = |file: &str| {
-            let input =
-                json!({ "projectPath": project, "baseBranch": "main", "filePath": file, "status": "M" });
+            let input = json!({ "projectPath": project, "baseBranch": "main", "filePath": file, "status": "M" });
             let input: GitFileContentInput = serde_json::from_value(input).unwrap();
             is_allowed(&paths, &git::FileContent { input })
         };

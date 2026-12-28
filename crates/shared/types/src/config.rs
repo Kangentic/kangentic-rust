@@ -9,12 +9,12 @@ use serde_json::{Map, Value};
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
 use crate::{
-    AgentAccountsConfig, AgentExecutionServer, AgentProjectExecution, COMMAND_RAIL_DEFAULT_WIDTH_PX,
-    CommandTerminalPanelGeometry, CommandTerminalPanelPlaces, CommandTerminalRailState,
-    DEFAULT_PRIORITY_CONFIG, DictationEngineMode, DictationMode, DictationRemoteEndpoint, GitDiffScope,
-    KnowledgeGraphAcceleration, LegacyBoardPromptLibrary, MonitorGroupBy, MonitorLayout, MonitorSort,
-    MonitorView, Number, OrUnknown, PermissionMode, TerminalColorOverrides, ThemeMode, UsageStatsScopeKind,
-    UsageTimePeriod,
+    AgentAccountsConfig, AgentExecutionServer, AgentProjectExecution,
+    COMMAND_RAIL_DEFAULT_WIDTH_PX, CommandTerminalPanelGeometry, CommandTerminalPanelPlaces,
+    CommandTerminalRailState, DEFAULT_PRIORITY_CONFIG, DictationEngineMode, DictationMode,
+    DictationRemoteEndpoint, GitDiffScope, KnowledgeGraphAcceleration, LegacyBoardPromptLibrary,
+    MonitorGroupBy, MonitorLayout, MonitorSort, MonitorView, Number, OrUnknown, PermissionMode,
+    TerminalColorOverrides, ThemeMode, UsageStatsScopeKind, UsageTimePeriod,
 };
 
 string_enum! {
@@ -1026,7 +1026,11 @@ string_enum! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum SerializedTileNode {
     Leaf {
         task_id: String,
@@ -1429,7 +1433,8 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/../content/fixtures/stored-guide-changes.json"
         );
-        let recorded: Value = serde_json::from_str(&std::fs::read_to_string(recorded).unwrap()).unwrap();
+        let recorded: Value =
+            serde_json::from_str(&std::fs::read_to_string(recorded).unwrap()).unwrap();
         let cases = recorded["cases"].as_array().unwrap();
         // The first case has no settings at all.
         for case in &cases[1..] {

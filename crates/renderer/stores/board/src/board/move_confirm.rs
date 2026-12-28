@@ -45,7 +45,9 @@ impl Board {
                 *pin.map_or(&task.swimlane_id, |pin| &pin.lane_id) == input.target_swimlane_id
             });
             if !is_still_there {
-                board.set(|state| state.drop_task_lane_pin(&input.task_id, &input.target_swimlane_id));
+                board.set(|state| {
+                    state.drop_task_lane_pin(&input.task_id, &input.target_swimlane_id)
+                });
                 board.set(BoardState::shift_move_confirms);
                 board.load_board().await;
                 return;

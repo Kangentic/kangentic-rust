@@ -1,7 +1,9 @@
 //! `answer-stream.ts`: what `--output-format stream-json` prints, and the chat such a run leaves behind.
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, cli_platform_for_target};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, cli_path_for_target, cli_platform_for_target,
+};
 use kangentic_agent_launch::answer::{AnswerFailed, AnswerStreamEvent};
 use kangentic_shared_domain::js;
 use serde_json::Value;
@@ -32,7 +34,8 @@ pub fn gemini_answer_events(line: &str) -> Vec<AnswerStreamEvent> {
         let text = said.to_owned();
         return vec![AnswerStreamEvent::Text { text }];
     }
-    let tool = filled_text(&record, "tool_name").filter(|_| text(&record, "type") == Some("tool_use"));
+    let tool =
+        filled_text(&record, "tool_name").filter(|_| text(&record, "type") == Some("tool_use"));
     let event = tool.map(|name| AnswerStreamEvent::Tool {
         name: name.to_owned(),
     });
@@ -84,7 +87,12 @@ fn registered_slug(registry: &Record, cwd: &str, platform: Platform) -> Option<O
 }
 
 /// `removeGeminiChat(cwd, sessionId, place)`: takes away the chat of a run that only answered a question.
-pub fn remove_gemini_chat(machine: &Machine, cwd: &str, session_id: &str, place: Option<&CliPlace>) {
+pub fn remove_gemini_chat(
+    machine: &Machine,
+    cwd: &str,
+    session_id: &str,
+    place: Option<&CliPlace>,
+) {
     let (disk, platform) = (&*machine.disk, machine.platform);
     let home = gemini_home_directory(machine, place);
     let registry = disk.read_text(&platform.join(&[&home, "projects.json"]));
@@ -104,8 +112,9 @@ pub fn remove_gemini_chat(machine: &Machine, cwd: &str, session_id: &str, place:
     let chats = platform.join(&[&home, "tmp", &slug, "chats"]);
     let short_id = js::first_units(session_id, 8);
     let names = names_in(disk, platform, &chats).unwrap_or_default();
-    let is_of_run =
-        |name: &String| name == session_id || name.starts_with("session-") && name.contains(short_id);
+    let is_of_run = |name: &String| {
+        name == session_id || name.starts_with("session-") && name.contains(short_id)
+    };
     for name in names.iter().filter(|name| is_of_run(name)) {
         // The answer is already there, so a chat that stays does no harm.
         let _ = remove_file_or_tree(disk, &platform.join(&[&chats, name]));

@@ -66,7 +66,10 @@ impl Counted {
                     start.line, start.column
                 );
                 if (1..=text.count()).contains(&start.line) {
-                    format!("{}, {told}", String::from_utf16_lossy(text.line(start.line)))
+                    format!(
+                        "{}, {told}",
+                        String::from_utf16_lossy(text.line(start.line))
+                    )
                 } else {
                     told
                 }
@@ -85,7 +88,8 @@ pub struct Flags {
 
 /// Makes a regular expression, or nothing from what is none. Every one takes whole characters, and one that goes over
 /// lines has `^` and `$` at each line.
-pub type Compile = fn(source: &str, matches_case: bool, goes_over_lines: bool) -> Option<Rc<dyn Pattern>>;
+pub type Compile =
+    fn(source: &str, matches_case: bool, goes_over_lines: bool) -> Option<Rc<dyn Pattern>>;
 
 /// What the text to look for is taken from when the widget opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,7 +191,9 @@ fn matches_in(search: &Search, text: &Text, scopes: &[Range], most: usize) -> Ve
     if apart.is_empty() {
         apart.push(Range::new(Position::new(1, 1), text.end()));
     }
-    let found = apart.into_iter().map(|scope| search.within(text, scope, most));
+    let found = apart
+        .into_iter()
+        .map(|scope| search.within(text, scope, most));
     found
         .reduce(|mut all, more| {
             all.extend(more);
@@ -225,7 +231,8 @@ impl Found {
 
     /// Marks a match as the current one, or none. Says which one it is, from 1.
     fn set_current(&mut self, current: Option<Range>) -> usize {
-        let index = current.and_then(|current| self.matches.iter().position(|found| *found == current));
+        let index =
+            current.and_then(|current| self.matches.iter().position(|found| *found == current));
         if let Some(old) = self.current {
             self.left.insert(old);
         }
@@ -256,7 +263,10 @@ fn step(text: &Text, place: Position, by_lines: bool, way: Way) -> Position {
 fn without_last_start(text: &Text, selection: Range) -> Range {
     let Range { start, end } = selection;
     if end.column == 1 && end.line > start.line {
-        Range::new(start, Position::new(end.line - 1, text.last_column(end.line - 1)))
+        Range::new(
+            start,
+            Position::new(end.line - 1, text.last_column(end.line - 1)),
+        )
     } else {
         selection
     }
@@ -418,7 +428,8 @@ impl Find {
                 Position::new(last, text.last_column(last)),
             );
         }
-        found.matches = search.map_or_else(Vec::new, |search| matches_in(&search, text, &scopes, LIMIT));
+        found.matches =
+            search.map_or_else(Vec::new, |search| matches_in(&search, text, &scopes, LIMIT));
         found.scopes = scopes;
         found.is_current_marked = false;
         found.current = found.current.filter(|index| *index < found.matches.len());
@@ -626,7 +637,10 @@ impl Find {
         }
         // It means to leave out the start of a last line and what is empty, and does not. Kept.
         let selections = pane.cursors().selections();
-        self.look_in(pane, selections.map(|selection| selection.range()).collect())
+        self.look_in(
+            pane,
+            selections.map(|selection| selection.range()).collect(),
+        )
     }
 
     fn look_in(&mut self, pane: &Pane, scopes: Vec<Range>) -> Option<Range> {
@@ -730,7 +744,8 @@ impl Find {
             // The first press selects the words at the cursors.
             let to_word = |selection: Selection| {
                 let place = selection.range().start;
-                let word = word_at(text, pane.coloring(), place).filter(|_| selection.range().is_empty());
+                let word =
+                    word_at(text, pane.coloring(), place).filter(|_| selection.range().is_empty());
                 word.map_or(selection, selection_of)
             };
             return Several {
@@ -794,7 +809,8 @@ impl Find {
             return Vec::new();
         };
         let search = self.search();
-        let matches = search.map(|search| matches_in(&search, pane.text(), &found.scopes, usize::MAX));
+        let matches =
+            search.map(|search| matches_in(&search, pane.text(), &found.scopes, usize::MAX));
         let mut matches: Vec<Selection> = matches
             .unwrap_or_default()
             .into_iter()
@@ -833,7 +849,11 @@ impl Find {
 
     /// Ends the adding of matches: `_endSession`.
     pub fn end_session(&mut self, pane: &Pane) {
-        if self.session.take().is_some_and(|session| session.is_for_word) {
+        if self
+            .session
+            .take()
+            .is_some_and(|session| session.is_for_word)
+        {
             self.change(pane, Change::default(), false);
         }
     }
@@ -842,7 +862,10 @@ impl Find {
     /// the original then takes a pattern for a text. Kept.
     #[must_use]
     pub fn same_texts(&self, pane: &Pane, is_in_text: bool) -> Vec<Range> {
-        let Flags { matching, is_pattern } = self.flags();
+        let Flags {
+            matching,
+            is_pattern,
+        } = self.flags();
         let (text, own) = (pane.text(), pane.selection().range());
         if own.start.line != own.end.line {
             return Vec::new();
@@ -869,7 +892,11 @@ impl Find {
                 text.to_lowercase()
             }
         };
-        if self.is_open && !is_pattern && by == matching && in_case(&searched) == in_case(&self.text) {
+        if self.is_open
+            && !is_pattern
+            && by == matching
+            && in_case(&searched) == in_case(&self.text)
+        {
             // The matches show it.
             return Vec::new();
         }
@@ -956,7 +983,9 @@ fn rough_places(matches: &[Range], pane: &Pane) -> Vec<Range> {
     let mut lines: Vec<(usize, usize)> = Vec::new();
     for Range { start, end } in matches {
         match lines.last_mut() {
-            Some((_, last)) if as_float(*last) + gap >= as_float(start.line) => *last = end.line.max(*last),
+            Some((_, last)) if as_float(*last) + gap >= as_float(start.line) => {
+                *last = end.line.max(*last)
+            }
             _ => lines.push((start.line, end.line)),
         }
     }

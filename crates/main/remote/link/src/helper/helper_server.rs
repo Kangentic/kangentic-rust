@@ -37,7 +37,9 @@ use super::host_files::{HostFiles, on_disk};
 use super::json_patch::JsonFilePatcher;
 use super::listening_ports::read_listening_ports;
 use super::program_versions::{list_installed_versions, prune_old_versions};
-use crate::connection::{Clock, Connection, ConnectionOwner, Outbox, StreamEvent, drive, feed, iso_time};
+use crate::connection::{
+    Clock, Connection, ConnectionOwner, Outbox, StreamEvent, drive, feed, iso_time,
+};
 use crate::error::RemoteError;
 use crate::host_path::{base_name, folder_of, resolve};
 use crate::json::{js_string, text_of};
@@ -52,16 +54,17 @@ use crate::protocol::message_parts::{
 };
 use crate::protocol::messages::{
     HOST_LOGIN_SHELL, HelperMethod, HelperSessionRecord, HelperSnapshot, HelperToLinkMessage,
-    HostCommandRequest, HostFileWrite, HostInfo, HostProgramInfo, JsonPatchRequest, LinkToHelperMessage,
-    ListeningPortsResult, PathsParams, PortMessage, PruneVersionsParams, PruneVersionsResult, PtyCommand,
-    PtyEvent, ReadFileParams, RebindParams, RebindResult, RemoveFilesParams, ReplyOutcome,
-    RetireIfIdleParams, RetireIfIdleResult, SPAWN_REFUSED_LIVE_CODE, SPAWN_REFUSED_RETIRING_CODE,
-    SessionParams, SuspendAllParams, SuspendAllResult, WatchFilesParams, WatchFilesResult, WatchHooksParams,
-    WatchingResult, WriteFileRawParams, WriteFilesParams, count, join_port_message, split_port_message,
+    HostCommandRequest, HostFileWrite, HostInfo, HostProgramInfo, JsonPatchRequest,
+    LinkToHelperMessage, ListeningPortsResult, PathsParams, PortMessage, PruneVersionsParams,
+    PruneVersionsResult, PtyCommand, PtyEvent, ReadFileParams, RebindParams, RebindResult,
+    RemoveFilesParams, ReplyOutcome, RetireIfIdleParams, RetireIfIdleResult,
+    SPAWN_REFUSED_LIVE_CODE, SPAWN_REFUSED_RETIRING_CODE, SessionParams, SuspendAllParams,
+    SuspendAllResult, WatchFilesParams, WatchFilesResult, WatchHooksParams, WatchingResult,
+    WriteFileRawParams, WriteFilesParams, count, join_port_message, split_port_message,
 };
 use crate::protocol::resume_endpoint::{
-    ConnectionId, EndpointLimits, EndpointOptions, Event, GapCause, GapDirection, GapInfo, PeerHello,
-    ProtocolRange, ResumeEndpoint, Role,
+    ConnectionId, EndpointLimits, EndpointOptions, Event, GapCause, GapDirection, GapInfo,
+    PeerHello, ProtocolRange, ResumeEndpoint, Role,
 };
 use crate::{Later, Millis, lock, timer_delay};
 
@@ -103,7 +106,8 @@ pub type CoreEvents = Arc<dyn Fn(PtyEvent) + Send + Sync>;
 
 /// `writeExitSteps`: types the texts of an agent's exit sequence, with its pauses between them. The first text
 /// is typed in the call.
-pub type WriteExitSteps = Arc<dyn Fn(Box<dyn Fn(&str) + Send + Sync>, Vec<ExitSequenceStep>) + Send + Sync>;
+pub type WriteExitSteps =
+    Arc<dyn Fn(Box<dyn Fn(&str) + Send + Sync>, Vec<ExitSequenceStep>) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct HelperServerOptions {
@@ -431,7 +435,10 @@ impl State {
     }
 
     fn live_ledger_count(&self) -> usize {
-        self.ledger.values().filter(|entry| entry.is_alive()).count()
+        self.ledger
+            .values()
+            .filter(|entry| entry.is_alive())
+            .count()
     }
 
     /// The starts the app's ids lead to, and that were not ended.
@@ -461,7 +468,9 @@ impl State {
     fn take_events(&mut self, now: Millis) {
         while let Some(event) = self.endpoint.next_event(now) {
             match event {
-                Event::Message { json, raw } => self.on_link_message(json.unwrap_or_default(), &raw),
+                Event::Message { json, raw } => {
+                    self.on_link_message(json.unwrap_or_default(), &raw)
+                }
                 Event::Vet(peer) => {
                     let refusal = self.vet_peer(&peer);
                     self.endpoint.answer_vet(refusal, now);
@@ -618,7 +627,10 @@ impl State {
     /// Send a message that has to fit one frame.
     fn send_whole(&mut self, message: HelperToLinkMessage, raw: &[u8], now: Millis) {
         if let Err(error) = self.endpoint.send(&message.into_json(), raw, now) {
-            self.log(format!("a handler threw: {}: {error}", FrameTooLargeError::NAME));
+            self.log(format!(
+                "a handler threw: {}: {error}",
+                FrameTooLargeError::NAME
+            ));
         }
     }
 
@@ -710,7 +722,8 @@ impl State {
             Some(LinkToHelperMessage::Port(message)) => {
                 if let Some(port) = &self.port {
                     let message = join_port_message(message, raw);
-                    self.effects.push(Effect::Deliver(Arc::clone(port), message));
+                    self.effects
+                        .push(Effect::Deliver(Arc::clone(port), message));
                 }
             }
             None => {}
@@ -804,7 +817,9 @@ impl State {
                 }
             }
             (_, Some(HelperMethod::Rebind)) => read(params).and_then(|params| self.rebind(&params)),
-            (_, Some(HelperMethod::SuspendAll)) => read(params).and_then(|params| self.suspend_all(&params)),
+            (_, Some(HelperMethod::SuspendAll)) => {
+                read(params).and_then(|params| self.suspend_all(&params))
+            }
             (_, Some(HelperMethod::RetireIfIdle)) => {
                 read(params).and_then(|params| self.retire_if_idle(params))
             }
@@ -830,7 +845,10 @@ impl State {
             }
             (_, Some(HelperMethod::ProgramInfo)) => {
                 let live_sessions = self.live_sessions();
-                self.effects.push(Effect::ProgramInfo { asked, live_sessions });
+                self.effects.push(Effect::ProgramInfo {
+                    asked,
+                    live_sessions,
+                });
                 return;
             }
             (_, Some(method)) => {
@@ -939,7 +957,9 @@ impl State {
             ));
         }
         self.pending()
-            .any(|pending| pending.task_id.as_deref() == Some(task_id) && pending.session_id != session_id)
+            .any(|pending| {
+                pending.task_id.as_deref() == Some(task_id) && pending.session_id != session_id
+            })
             .then(|| format!("refused: task {task_id} already has a PTY starting here"))
     }
 
@@ -977,7 +997,8 @@ impl State {
     fn finish_spawn(&mut self, asked: &Asked, spawn: Spawn, answer: Answer, now: Millis) {
         self.pending_spawns.shift_remove(&spawn.wire_pty_id);
         let pending = self.starting.shift_remove(&spawn.entry.core_pty_id);
-        let (ended, held) = pending.map_or_else(Default::default, |pending| (pending.ended, pending.held));
+        let (ended, held) =
+            pending.map_or_else(Default::default, |pending| (pending.ended, pending.held));
         let started = match &answer {
             Ok(Some(result)) if result.get("ok") == Some(&Value::Bool(true)) => Some(result),
             _ => None,
@@ -987,7 +1008,10 @@ impl State {
             if ended {
                 self.command(json!({ "type": "kill", "ptyId": core_pty_id }));
             } else {
-                let pid = result.get("pid").and_then(Value::as_i64).unwrap_or_default();
+                let pid = result
+                    .get("pid")
+                    .and_then(Value::as_i64)
+                    .unwrap_or_default();
                 // As in the original, also when another start of the app took over meanwhile, whose id this is not.
                 self.wire_to_core.insert(spawn.wire_pty_id, core_pty_id);
                 self.core_to_wire.insert(core_pty_id, spawn.wire_pty_id);
@@ -1061,7 +1085,10 @@ impl State {
     fn retire_if_idle(&mut self, params: RetireIfIdleParams) -> Answer {
         let live_sessions = self.live_sessions();
         if params.daemon_pid != i64::from(self.process_id) {
-            self.log(format!("ignored a retireIfIdle for pid {}", params.daemon_pid));
+            self.log(format!(
+                "ignored a retireIfIdle for pid {}",
+                params.daemon_pid
+            ));
             return answer_with(RetireIfIdleResult {
                 retired: false,
                 live_sessions,
@@ -1096,7 +1123,13 @@ impl State {
     }
 
     /// The last look at a session's hooks is over. As in the original, a watch that began meanwhile ends too.
-    fn hooks_unwatched(&mut self, session_id: &str, was_watched: bool, after: AfterHooks, now: Millis) {
+    fn hooks_unwatched(
+        &mut self,
+        session_id: &str,
+        was_watched: bool,
+        after: AfterHooks,
+        now: Millis,
+    ) {
         if was_watched {
             self.hook_watches.remove(session_id);
         }
@@ -1247,7 +1280,10 @@ impl HelperServer {
     /// `make_core` makes the pty host core, which tells its events to what it is given. An event told before
     /// `make_core` returns is lost. It needs a Tokio runtime, and runs in the one it is made in.
     #[must_use]
-    pub fn new(options: HelperServerOptions, make_core: impl FnOnce(CoreEvents) -> Arc<dyn PtyCore>) -> Self {
+    pub fn new(
+        options: HelperServerOptions,
+        make_core: impl FnOnce(CoreEvents) -> Arc<dyn PtyCore>,
+    ) -> Self {
         Self(Arc::new_cyclic(|own: &Weak<Shared>| {
             let sink: Arc<dyn EventSink> = Arc::new(Sink(own.clone()));
             let server = own.clone();
@@ -1284,7 +1320,13 @@ impl HelperServer {
         let shared = &self.0;
         let id = shared.with(|state, now| state.endpoint.attach(connection.output, now));
         let every = shared.options.endpoint.tick_interval();
-        drive(&shared.runtime, Arc::clone(shared), id, connection.input, every);
+        drive(
+            &shared.runtime,
+            Arc::clone(shared),
+            id,
+            connection.input,
+            every,
+        );
     }
 
     #[must_use]
@@ -1354,7 +1396,9 @@ impl Shared {
                 let server = Arc::clone(self);
                 self.runtime.spawn(async move {
                     unwatched.await;
-                    server.with(|state, now| state.hooks_unwatched(&session_id, was_watched, after, now));
+                    server.with(|state, now| {
+                        state.hooks_unwatched(&session_id, was_watched, after, now)
+                    });
                 });
             }
             Effect::DetachFiles => self.tail.mark_detached(),
@@ -1396,14 +1440,20 @@ impl Shared {
                 Ok(work) => self.answer_later(asked, work),
                 Err(error) => self.with(|state, now| state.answer(&asked, Err(error), now)),
             },
-            Effect::Snapshot { asked, mut snapshot } => {
+            Effect::Snapshot {
+                asked,
+                mut snapshot,
+            } => {
                 let in_alt_screen = self.core.sessions_in_alt_screen();
                 for record in &mut snapshot.sessions {
                     record.in_alt_screen = in_alt_screen.contains(&record.session_id);
                 }
                 self.with(|state, now| state.answer_snapshot(&asked, snapshot, now));
             }
-            Effect::ProgramInfo { asked, live_sessions } => {
+            Effect::ProgramInfo {
+                asked,
+                live_sessions,
+            } => {
                 self.answer_later(asked, self.program_info(live_sessions));
             }
             Effect::TypeExit {
@@ -1436,7 +1486,9 @@ impl Shared {
             let answer = answer.await;
             server.with(|state, now| match after {
                 AfterCore::Answer(asked) => state.answer(&asked, answer, now),
-                AfterCore::Spawn { asked, spawn } => state.finish_spawn(&asked, *spawn, answer, now),
+                AfterCore::Spawn { asked, spawn } => {
+                    state.finish_spawn(&asked, *spawn, answer, now)
+                }
                 AfterCore::Scrollback { asked, request_id } => {
                     let failure = state.failed_scrollbacks.remove(&request_id);
                     state.answer(&asked, failure.map_or(answer, Err), now);
@@ -1498,11 +1550,15 @@ impl Shared {
             }
             HelperMethod::RemoveFiles => {
                 let request: RemoveFilesParams = read(params)?;
-                self.change_files(move |home, files| answer_with(home.remove_files(files, &request)?))
+                self.change_files(move |home, files| {
+                    answer_with(home.remove_files(files, &request)?)
+                })
             }
             HelperMethod::RemoveEmptyDirectories => {
                 let PathsParams { paths } = read(params)?;
-                self.change_files(move |home, files| answer_with(home.remove_empty_folders(files, &paths)?))
+                self.change_files(move |home, files| {
+                    answer_with(home.remove_empty_folders(files, &paths)?)
+                })
             }
             HelperMethod::ReadFile => {
                 let request: ReadFileParams = read(params)?;
@@ -1540,12 +1596,18 @@ impl Shared {
             | HelperMethod::WatchHooks
             | HelperMethod::UnwatchHooks
             | HelperMethod::RetireIfIdle => {
-                return Err(RemoteError::new(format!("{} was not taken", method.as_str())));
+                return Err(RemoteError::new(format!(
+                    "{} was not taken",
+                    method.as_str()
+                )));
             }
         })
     }
 
-    fn on_disk(&self, work: impl FnOnce(&Home, &dyn HostFiles) -> Answer + Send + 'static) -> Later<Answer> {
+    fn on_disk(
+        &self,
+        work: impl FnOnce(&Home, &dyn HostFiles) -> Answer + Send + 'static,
+    ) -> Later<Answer> {
         let (home, files) = (Arc::clone(&self.home), Arc::clone(&self.options.files));
         Box::pin(async move { on_disk(&files, move |files| work(&home, files)).await })
     }
@@ -1580,9 +1642,9 @@ impl Shared {
             lock_directory: self.optional_path(request.lock_directory)?,
         };
         let patcher = Arc::clone(&self.patcher);
-        Ok(Box::pin(
-            async move { answer_with(patcher.patch(request).await?) },
-        ))
+        Ok(Box::pin(async move {
+            answer_with(patcher.patch(request).await?)
+        }))
     }
 
     /// A path in the home folder. An empty one counts as none.
@@ -1620,7 +1682,8 @@ impl Shared {
         for search in &mut searches {
             search.directory = self.home.path(&search.directory)?;
         }
-        self.tail.watch(&params.session_id, &params.files, &searches)?;
+        self.tail
+            .watch(&params.session_id, &params.files, &searches)?;
         Ok(self.tail.sizes(&params.session_id))
     }
 
@@ -1628,7 +1691,10 @@ impl Shared {
     fn versions(&self) -> Option<(String, String)> {
         let directory = self.options.program_directory.as_deref()?;
         let directory = resolve("/", directory);
-        Some((folder_of(&directory).to_owned(), base_name(&directory).to_owned()))
+        Some((
+            folder_of(&directory).to_owned(),
+            base_name(&directory).to_owned(),
+        ))
     }
 
     fn program_info(&self, live_sessions: u64) -> Later<Answer> {
@@ -1636,20 +1702,27 @@ impl Shared {
         let versions = self.versions();
         self.on_disk(move |_, files| {
             let (root, version) = versions.unzip();
-            let installed =
-                root.map_or_else(|| Ok(Vec::new()), |root| list_installed_versions(files, &root))?;
+            let installed = root.map_or_else(
+                || Ok(Vec::new()),
+                |root| list_installed_versions(files, &root),
+            )?;
             answer_with(HostProgramInfo {
                 version,
                 started_at,
                 live_sessions,
-                installed_versions: installed.into_iter().map(|installed| installed.version).collect(),
+                installed_versions: installed
+                    .into_iter()
+                    .map(|installed| installed.version)
+                    .collect(),
             })
         })
     }
 
     fn prune_versions(self: &Arc<Self>, params: PruneVersionsParams) -> Later<Answer> {
         let Some((root, running)) = self.versions() else {
-            let answer = answer_with(PruneVersionsResult { removed: Vec::new() });
+            let answer = answer_with(PruneVersionsResult {
+                removed: Vec::new(),
+            });
             return Box::pin(async move { answer });
         };
         let mut keep: HashSet<String> = params.keep.into_iter().collect();
@@ -1659,7 +1732,9 @@ impl Shared {
         self.on_disk(move |_, files| {
             let removed = prune_old_versions(files, &root, &keep, older_than_days, files.now_ms())?;
             if !removed.is_empty() {
-                server.with(|state, _| state.log(format!("pruned program versions: {}", removed.join(", "))));
+                server.with(|state, _| {
+                    state.log(format!("pruned program versions: {}", removed.join(", ")))
+                });
             }
             answer_with(PruneVersionsResult { removed })
         })

@@ -6,8 +6,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_i18n::msg;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, BrowserCrashKind, GitDiffStatus, OrUnknown, PermissionMode, Task,
-    TaskArtifactChanges, TaskRunMode,
+    ActivityReason, ActivityState, BrowserCrashKind, GitDiffStatus, OrUnknown, PermissionMode,
+    Task, TaskArtifactChanges, TaskRunMode,
 };
 use kangentic_ui_common::activity_mark::ActivityMarkName;
 use kangentic_ui_common::icon_badge::IconBadgeKind;
@@ -16,10 +16,11 @@ use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, MINUS, PENCI
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::sessions::PaneViewMode;
 use kangentic_ui_task_detail::elsewhere::{
-    AdvancedOverrides, ArtifactsField, BranchName, ChangesSplit, CompletedConversation, DesignerState,
-    Elsewhere, FileStatusLook, OpenWindow, PromptsFlyout, PromptsPopover, SourceRequirementsInput,
-    SubtitleBranchPicker, TaskBranchRow, TaskBrowserPane, TaskChangesPanel, TaskOverrides, TaskShellPane,
-    TaskSplitResize, TaskTerminal, ToggleSwitch, ToolBreakdown,
+    AdvancedOverrides, ArtifactsField, BranchName, ChangesSplit, CompletedConversation,
+    DesignerState, Elsewhere, FileStatusLook, OpenWindow, PromptsFlyout, PromptsPopover,
+    SourceRequirementsInput, SubtitleBranchPicker, TaskBranchRow, TaskBrowserPane,
+    TaskChangesPanel, TaskOverrides, TaskShellPane, TaskSplitResize, TaskTerminal, ToggleSwitch,
+    ToolBreakdown,
 };
 use serde_json::{Value, json};
 
@@ -138,15 +139,31 @@ impl Elsewhere for FakeElsewhere {
 
     fn file_status(&self, status: GitDiffStatus) -> FileStatusLook {
         let (icon, color_class, label) = match status {
-            GitDiffStatus::A => (PLUS, "text-green-400", msg!("Added", context: "file status")),
-            GitDiffStatus::M => (PENCIL, "text-modified", msg!("Modified", context: "file status")),
-            GitDiffStatus::D => (MINUS, "text-red-400", msg!("Deleted", context: "file status")),
+            GitDiffStatus::A => (
+                PLUS,
+                "text-green-400",
+                msg!("Added", context: "file status"),
+            ),
+            GitDiffStatus::M => (
+                PENCIL,
+                "text-modified",
+                msg!("Modified", context: "file status"),
+            ),
+            GitDiffStatus::D => (
+                MINUS,
+                "text-red-400",
+                msg!("Deleted", context: "file status"),
+            ),
             GitDiffStatus::R => (
                 ARROW_RIGHT,
                 "text-blue-400",
                 msg!("Renamed", context: "file status"),
             ),
-            GitDiffStatus::C => (COPY, "text-blue-400", msg!("Copied", context: "file status")),
+            GitDiffStatus::C => (
+                COPY,
+                "text-blue-400",
+                msg!("Copied", context: "file status"),
+            ),
             GitDiffStatus::U => (
                 FILE_QUESTION_MARK,
                 "text-green-300",
@@ -229,7 +246,8 @@ impl Elsewhere for FakeElsewhere {
         let ToggleSwitch {
             checked, onchange, ..
         } = switch;
-        let with = json!({ "checked": checked, "ariaLabel": switch.aria_label, "testId": switch.test_id });
+        let with =
+            json!({ "checked": checked, "ariaLabel": switch.aria_label, "testId": switch.test_id });
         let click = Callback::new(move |()| onchange.call(!checked));
         part("ToggleSwitch", with, Some(click))
     }
@@ -342,7 +360,8 @@ impl Elsewhere for FakeElsewhere {
     }
 
     fn use_pr_fix_count(&self, task: &Shared<Task>, project_id: Option<&str>) -> usize {
-        let is_known = project_id == Some("p1") && task.pr_number.is_some_and(|number| number.get() == 45.0);
+        let is_known =
+            project_id == Some("p1") && task.pr_number.is_some_and(|number| number.get() == 45.0);
         if is_known { 2 } else { 0 }
     }
 
@@ -369,7 +388,8 @@ impl Elsewhere for FakeElsewhere {
     }
 
     fn prompts_flyout(&self, flyout: PromptsFlyout) -> Element {
-        let with = json!({ "projectPath": flyout.project_path, "testIdPrefix": flyout.test_id_prefix });
+        let with =
+            json!({ "projectPath": flyout.project_path, "testIdPrefix": flyout.test_id_prefix });
         let onpick = flyout.onpick;
         let pick = Callback::new(move |()| onpick.call("prompt-1".to_owned()));
         rsx! {

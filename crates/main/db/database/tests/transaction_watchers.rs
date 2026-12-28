@@ -1,13 +1,17 @@
 //! What a transaction tells its watchers: the after-commit cases of
 //! `tests/unit/transaction-helper.test.ts`, and the same for the lock observer and the timer. The watchers are
 //! set for the whole process, so these tests have a file of their own and take turns.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use kangentic_database::{
-    TransactionSpan, set_after_commit_hook, set_transaction_timer, set_write_hold_observer, write_transaction,
+    TransactionSpan, set_after_commit_hook, set_transaction_timer, set_write_hold_observer,
+    write_transaction,
 };
 use rusqlite::Connection;
 
@@ -111,7 +115,11 @@ fn an_inner_transaction_is_told_only_to_the_timer() {
     .unwrap();
     assert_eq!(
         watching.told(&["db:transaction", "hold, committed: true"]),
-        ["db:transaction", "hold, committed: true", "hook, committed: true"]
+        [
+            "db:transaction",
+            "hold, committed: true",
+            "hook, committed: true"
+        ]
     );
 }
 

@@ -51,10 +51,12 @@ impl PathOpener {
     ) -> String {
         let opening = self.shell.open_path(path);
         let (over, wait) = oneshot::channel::<()>();
-        let timer = self.timers.after(timeout.unwrap_or(OPEN_PATH_TIMEOUT), move || {
-            // Nobody waits any more when it opened first.
-            let _ = over.send(());
-        });
+        let timer = self
+            .timers
+            .after(timeout.unwrap_or(OPEN_PATH_TIMEOUT), move || {
+                // Nobody waits any more when it opened first.
+                let _ = over.send(());
+            });
         match select(opening, wait.fuse()).await {
             Either::Left((opened, _)) => {
                 self.timers.clear(timer);

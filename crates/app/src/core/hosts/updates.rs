@@ -59,7 +59,9 @@ pub struct UpdatesAfar {
 /// Work that begins with this call, on the desk's thread.
 fn begin<App: 'static, Answer: Send + 'static>(
     app: &AppThread<App>,
-    work: impl FnOnce(&Rc<App>) -> LocalBoxFuture<'static, std::result::Result<Answer, Failure>> + Send + 'static,
+    work: impl FnOnce(&Rc<App>) -> LocalBoxFuture<'static, std::result::Result<Answer, Failure>>
+    + Send
+    + 'static,
 ) -> Later<Result<Answer>> {
     let (tell, told) = oneshot::channel();
     app.tell(move |app| {
@@ -127,7 +129,9 @@ impl UpdateSessions for UpdatesAfar {
 
     /// Without the desk nothing may be stopped, so it answers as if one were on its way.
     fn has_start_in_flight(&self) -> bool {
-        let asked = self.desk.ask(|updates| updates.sessions.has_start_in_flight());
+        let asked = self
+            .desk
+            .ask(|updates| updates.sessions.has_start_in_flight());
         asked.unwrap_or(true)
     }
 
@@ -145,7 +149,9 @@ impl UpdateSessions for UpdatesAfar {
     ) -> Later<Result<SuspendOutcome>> {
         let session = session.clone();
         begin(&self.desk, move |updates| {
-            updates.sessions.suspend_task(&session, on_desk(still_eligible))
+            updates
+                .sessions
+                .suspend_task(&session, on_desk(still_eligible))
         })
     }
 
@@ -196,11 +202,15 @@ impl UpdateSessions for UpdatesAfar {
 
     fn end_shell(&self, session: &HeldRemoteSession) -> Later<Result<()>> {
         let session = session.clone();
-        begin(&self.desk, move |updates| updates.sessions.end_shell(&session))
+        begin(&self.desk, move |updates| {
+            updates.sessions.end_shell(&session)
+        })
     }
 
     fn resume_tasks(&self, sessions: SessionsByProject) -> Later<Result<()>> {
-        begin(&self.desk, move |updates| updates.sessions.resume_tasks(sessions))
+        begin(&self.desk, move |updates| {
+            updates.sessions.resume_tasks(sessions)
+        })
     }
 
     /// `SAFE_POINT_EVENTS`. The listener looks at the sessions again, so it is called once per burst of events, from
@@ -250,7 +260,12 @@ pub fn live_remote_ptys(sessions: &SessionsAfar, host_id: &str) -> Vec<RemoteSes
 
 impl HostedSessions for LiveSessions {
     fn live_on_host(&self, host_id: &str) -> Vec<String> {
-        let routes = self.terminals.0.host().live_remote_ptys(host_id).into_iter();
+        let routes = self
+            .terminals
+            .0
+            .host()
+            .live_remote_ptys(host_id)
+            .into_iter();
         routes.map(|route| route.session_id).collect()
     }
 
@@ -316,7 +331,9 @@ impl SessionRestarts for Restarts {
         session_id: &str,
         still_eligible: desk::StillEligible,
     ) -> std::result::Result<RestartEnd, Failure> {
-        let ended = self.terminals.end_for_restart(session_id, &*still_eligible)?;
+        let ended = self
+            .terminals
+            .end_for_restart(session_id, &*still_eligible)?;
         Ok(ended.into())
     }
 

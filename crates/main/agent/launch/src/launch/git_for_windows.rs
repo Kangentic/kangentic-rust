@@ -14,7 +14,8 @@ pub fn git_for_windows_bin_candidates(
 ) -> Vec<String> {
     let windows = Platform::Windows;
     let mut is_git_folder = |folder: &&String| {
-        windows.basename(folder).to_lowercase() == "cmd" && exists(&windows.join(&[folder, "git.exe"]))
+        windows.basename(folder).to_lowercase() == "cmd"
+            && exists(&windows.join(&[folder, "git.exe"]))
     };
     let on_path = path_folders.iter().filter(&mut is_git_folder);
     let mut candidates: Vec<String> = on_path
@@ -37,7 +38,10 @@ pub fn git_for_windows_bin_candidates(
 #[must_use]
 pub fn path_key_of(environment: &Environment) -> &str {
     let is_path = |name: &&String| name.to_uppercase() == "PATH";
-    environment.keys().find(is_path).map_or("Path", String::as_str)
+    environment
+        .keys()
+        .find(is_path)
+        .map_or("Path", String::as_str)
 }
 
 /// The folders of a PATH of Windows, where one may stand in quotes.

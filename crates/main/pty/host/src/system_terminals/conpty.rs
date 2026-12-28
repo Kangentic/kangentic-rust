@@ -31,10 +31,10 @@ use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
 use windows::Win32::System::Console::{COORD, HPCON, SetConsoleCtrlHandler};
 use windows::Win32::System::Pipes::CreatePipe;
 use windows::Win32::System::Threading::{
-    CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
-    GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST,
-    PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW,
-    UpdateProcThreadAttribute, WaitForSingleObject,
+    CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
+    EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
+    LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_INFORMATION,
+    STARTF_USESTDHANDLES, STARTUPINFOEXW, UpdateProcThreadAttribute, WaitForSingleObject,
 };
 use windows::core::{Error as WindowsError, HSTRING, PCWSTR, PWSTR};
 
@@ -72,7 +72,9 @@ impl Shell {
     fn end(&self) {
         if console_process_to_end(self.pid, self.has_exited.load(Ordering::SeqCst)).is_some() {
             // A program that is gone already is what this wants.
-            Fence::here().end_held(self.pid, self.process.as_handle()).ok();
+            Fence::here()
+                .end_held(self.pid, self.process.as_handle())
+                .ok();
         }
     }
 }
@@ -317,7 +319,9 @@ impl Terminal for ConsoleTerminal {
     fn resize(&self, columns: u32, rows: u32) -> io::Result<()> {
         check_size(columns, rows)?;
         if self.shell.has_exited.load(Ordering::SeqCst) {
-            return Err(io::Error::other("Cannot resize a pty that has already exited"));
+            return Err(io::Error::other(
+                "Cannot resize a pty that has already exited",
+            ));
         }
         if let Some(console) = &*self.console.borrow() {
             console.resize(console_size(columns, rows));
@@ -369,14 +373,16 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     let (console_input, input) = pipe().map_err(no_console)?;
     let (output, console_output) = pipe().map_err(no_console)?;
     let size = console_size(columns, rows);
-    let console = Console::new(size, raw(&console_input), raw(&console_output)).map_err(no_console)?;
+    let console =
+        Console::new(size, raw(&console_input), raw(&console_output)).map_err(no_console)?;
     // A program that ignores Ctrl+C hands that on to what it starts.
     // SAFETY: it takes no pointer.
     unsafe { SetConsoleCtrlHandler(None, false) }.ok();
-    let shell =
-        start_shell(&console, &line, &folder, start.env).map_err(|error| StartFailure::NotStarted {
+    let shell = start_shell(&console, &line, &folder, start.env).map_err(|error| {
+        StartFailure::NotStarted {
             code: code_of(&error),
-        })?;
+        }
+    })?;
     drop((console_input, console_output));
     // Windows takes a program of its Store out of every job. Nothing could end such a shell later. Closing its console, which the
     // way out does, ends it now.
@@ -405,7 +411,10 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     let (exit, exited) = oneshot::channel();
     let (failure, input_failed) = oneshot::channel();
     let no_thread = |error: io::Error| refused(error.to_string());
-    on_a_thread("read", move || read_output(File::from(output), &chunk, asking)).map_err(no_thread)?;
+    on_a_thread("read", move || {
+        read_output(File::from(output), &chunk, asking)
+    })
+    .map_err(no_thread)?;
     on_a_thread("write", move || {
         write_input(File::from(input), &texts, &is_open, failure);
     })

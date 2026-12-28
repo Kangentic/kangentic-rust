@@ -50,9 +50,16 @@ pub fn carry_claude_transcript(
         .stat(&source_folder)
         .is_ok_and(|stat| stat.kind == EntryKind::Directory)
     {
-        copy_what_is_missing(machine, &source_folder, &machine.join(&[&target_folder, id]))?;
+        copy_what_is_missing(
+            machine,
+            &source_folder,
+            &machine.join(&[&target_folder, id]),
+        )?;
     }
-    let partial = machine.join(&[&target_folder, &format!("{id}.{}.partial", uuid::Uuid::new_v4())]);
+    let partial = machine.join(&[
+        &target_folder,
+        &format!("{id}.{}.partial", uuid::Uuid::new_v4()),
+    ]);
     let target = machine.join(&[&target_folder, platform.basename(&source)]);
     let carried = disk
         .copy(&source, &partial)

@@ -115,7 +115,9 @@ impl PtyHostReports {
         if code.is_app_nap_failure() {
             (self.parts.note_app_nap_process_failure)();
         }
-        let mut facts = Caught::named(&error.0.name, &error.0.message).facts().clone();
+        let mut facts = Caught::named(&error.0.name, &error.0.message)
+            .facts()
+            .clone();
         facts.error.code = error.0.code.clone().map(ErrorCode::Text);
         facts.error.errno = error.0.errno;
         let caught = Caught::new(facts, None);
@@ -139,7 +141,8 @@ impl PtyHostReports {
             "The pty host did not answer a heartbeat",
         );
         let stderr_tail = (self.parts.redact_event_text)(&stall.stderr_tail);
-        let has_new_line = Number::from(watchdog_line_count(&stderr_tail)) > stall.watchdog_lines_before;
+        let has_new_line =
+            Number::from(watchdog_line_count(&stderr_tail)) > stall.watchdog_lines_before;
         let held_step = has_new_line.then(|| watchdog_line(&stderr_tail)).flatten();
         let host = IndexMap::from(
             [
@@ -164,7 +167,10 @@ impl PtyHostReports {
             ("stderrTail".to_owned(), json!(captured)),
         ]);
         let details = ReportDetails {
-            tags: tags([("code", "heartbeat_stall"), ("outcome", stall.outcome.as_str())]),
+            tags: tags([
+                ("code", "heartbeat_stall"),
+                ("outcome", stall.outcome.as_str()),
+            ]),
             contexts: IndexMap::from([
                 ("pty_host".to_owned(), host),
                 ("utility_process".to_owned(), process),
@@ -263,8 +269,15 @@ pub(crate) fn is_held_or_none(state: &str) -> bool {
     matches!(state, "held" | "none")
 }
 
-fn os_may_hold(tags: &Tags, host_app_nap_activity: ProcessAppNapState, is_agent_working: bool) -> bool {
-    let (app, host) = (tag(tags, "app_nap_activity"), host_app_nap_activity.as_str());
+fn os_may_hold(
+    tags: &Tags,
+    host_app_nap_activity: ProcessAppNapState,
+    is_agent_working: bool,
+) -> bool {
+    let (app, host) = (
+        tag(tags, "app_nap_activity"),
+        host_app_nap_activity.as_str(),
+    );
     tag(tags, "app_focused") == "no"
         && is_held_or_none(host)
         && is_held_or_none(app)
@@ -272,7 +285,8 @@ fn os_may_hold(tags: &Tags, host_app_nap_activity: ProcessAppNapState, is_agent_
 }
 
 fn os_scheduling_sentence(answered_after_ms: Option<i64>, count: u32) -> String {
-    let after = answered_after_ms.map_or_else(String::new, |elapsed| format!(" after {elapsed} ms"));
+    let after =
+        answered_after_ms.map_or_else(String::new, |elapsed| format!(" after {elapsed} ms"));
     format!(
         "[pty-host] answered a heartbeat{after}; the OS did not run it, with the app in the background and every App Nap activity held or no agent working, so it is not reported ({count} this run)"
     )
@@ -291,7 +305,8 @@ fn recorded_stall(value: &Value) -> Option<HeartbeatStall> {
         return None;
     }
     let is_method_name = |name: &&str| {
-        (1..=MAX_METHOD_NAME).contains(&name.len()) && name.bytes().all(|byte| byte.is_ascii_alphabetic())
+        (1..=MAX_METHOD_NAME).contains(&name.len())
+            && name.bytes().all(|byte| byte.is_ascii_alphabetic())
     };
     let in_flight = record.get("inFlight")?.as_array()?.iter();
     let app_nap = record.get("hostAppNapActivity");
@@ -306,7 +321,8 @@ fn recorded_stall(value: &Value) -> Option<HeartbeatStall> {
             .take(MAX_RECORDED_IN_FLIGHT)
             .map(str::to_owned)
             .collect(),
-        stderr_tail: js::last_units(record.get("stderrTail")?.as_str()?, MAX_RECORDED_STDERR).to_owned(),
+        stderr_tail: js::last_units(record.get("stderrTail")?.as_str()?, MAX_RECORDED_STDERR)
+            .to_owned(),
         watchdog_lines_before: count("watchdogLinesBefore")?,
         host_app_nap_activity: app_nap
             .and_then(|state| ProcessAppNapState::deserialize(state).ok())

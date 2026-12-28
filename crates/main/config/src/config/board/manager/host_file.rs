@@ -131,7 +131,10 @@ impl Turn<'_> {
     /// The project's file, when the project is on a host. While nobody can say, the next question asks again.
     pub(super) fn host_file(&mut self, project: &Path) -> Option<&mut HostFile> {
         self.find_host_file(project).unwrap_or_else(|error| {
-            tracing::error!("[BOARD_CONFIG] The projects cannot be read: {}", error.message);
+            tracing::error!(
+                "[BOARD_CONFIG] The projects cannot be read: {}",
+                error.message
+            );
             None
         })
     }
@@ -178,9 +181,9 @@ impl Turn<'_> {
 
     /// Asks for a file that was never read, but not again right after a try.
     pub(super) fn request_unread_host_file(&mut self, project: &Path) {
-        let is_due = self
-            .host_file(project)
-            .is_some_and(|file| file.content == HostText::Unread && !file.was_asked_within(HOST_TEAM_POLL));
+        let is_due = self.host_file(project).is_some_and(|file| {
+            file.content == HostText::Unread && !file.was_asked_within(HOST_TEAM_POLL)
+        });
         if is_due {
             self.read_host_file(project);
         }
@@ -202,7 +205,10 @@ impl Turn<'_> {
         let project = project.to_path_buf();
         self.inner.outside.runtime.spawn(async move {
             let found = read.await;
-            turn_later(&inner, move |turn| turn.host_file_read(&project, writes, found)).await;
+            turn_later(&inner, move |turn| {
+                turn.host_file_read(&project, writes, found)
+            })
+            .await;
             drop(done);
         });
         Some(reading)
@@ -254,7 +260,8 @@ impl Turn<'_> {
         let inner = Arc::downgrade(self.inner);
         let project = project.to_path_buf();
         self.inner.outside.runtime.spawn(async move {
-            let mut ticks = tokio::time::interval_at(Instant::now() + HOST_TEAM_POLL, HOST_TEAM_POLL);
+            let mut ticks =
+                tokio::time::interval_at(Instant::now() + HOST_TEAM_POLL, HOST_TEAM_POLL);
             ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
             loop {
                 ticks.tick().await;
@@ -298,7 +305,10 @@ impl Turn<'_> {
         if active != project {
             return;
         }
-        let Some(file) = self.host_file(project).filter(|file| file.problem().is_none()) else {
+        let Some(file) = self
+            .host_file(project)
+            .filter(|file| file.problem().is_none())
+        else {
             return;
         };
         if !file.is_applied {
@@ -306,7 +316,10 @@ impl Turn<'_> {
             return;
         }
         if file.has_unsaved_edit {
-            if file.resend_at.is_some_and(|resend_at| Instant::now() < resend_at) {
+            if file
+                .resend_at
+                .is_some_and(|resend_at| Instant::now() < resend_at)
+            {
                 return;
             }
             file.has_unsaved_edit = false;

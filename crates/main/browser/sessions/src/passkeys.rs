@@ -6,7 +6,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use kangentic_shared_domain::browser::{browser_partition_for_owner, is_design_agent_browser_owner};
+use kangentic_shared_domain::browser::{
+    browser_partition_for_owner, is_design_agent_browser_owner,
+};
 
 use crate::agent_input::AgentInputSignal;
 use crate::guests::Guest;

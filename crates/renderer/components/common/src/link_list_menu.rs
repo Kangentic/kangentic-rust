@@ -109,7 +109,9 @@ pub fn LinkListMenu(
         use_reactive!(|open| {
             let menu = menu.clone();
             let focus = move || {
-                let rows = menu.get().map(|menu| page::all_in(&menu, "[role=\"menuitem\"]"));
+                let rows = menu
+                    .get()
+                    .map(|menu| page::all_in(&menu, "[role=\"menuitem\"]"));
                 if let Some(first) = rows.as_deref().and_then(<[_]>::first) {
                     page::focus(first);
                 }

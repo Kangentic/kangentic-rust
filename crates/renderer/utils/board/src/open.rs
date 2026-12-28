@@ -72,7 +72,9 @@ pub struct PersistentToastInput {
 impl fmt::Debug for PersistentToastInput {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut fields = formatter.debug_struct("PersistentToastInput");
-        fields.field("title", &self.title).field("action", &self.action);
+        fields
+            .field("title", &self.title)
+            .field("action", &self.action);
         fields.finish_non_exhaustive()
     }
 }

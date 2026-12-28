@@ -22,7 +22,10 @@ pub fn unknown_session(session_id: &str) -> Answer {
 pub fn not_accepting_input(session: &Session) -> Answer {
     let is_over = !is_live_session_status(session.status);
     Answer::Refused(Refusal {
-        error: format!("Session is not accepting input (not running): {}", session.id),
+        error: format!(
+            "Session is not accepting input (not running): {}",
+            session.id
+        ),
         code: is_over.then_some(CapabilityErrorCode::UnknownSession),
         payload: None,
     })

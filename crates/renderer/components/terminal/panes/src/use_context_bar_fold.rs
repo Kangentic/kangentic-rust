@@ -25,7 +25,9 @@ fn style_of(element: &WebElement) -> Option<CssStyleDeclaration> {
 fn pixels(style: Option<&CssStyleDeclaration>, name: &str) -> f64 {
     let value = style.and_then(|style| style.get_property_value(name).ok());
     let value = value.as_deref().and_then(|value| value.strip_suffix("px"));
-    value.and_then(|value| value.parse().ok()).unwrap_or_default()
+    value
+        .and_then(|value| value.parse().ok())
+        .unwrap_or_default()
 }
 
 fn width_of(element: &WebElement) -> f64 {
@@ -53,9 +55,9 @@ fn meter_comfort_width(meter: &WebElement) -> f64 {
 
 /// The width of a pill's part that folds by itself, with the gap or the margin before it.
 fn inner_part_width(part: &WebElement) -> f64 {
-    let parent_gap = part
-        .parent_element()
-        .map_or(0.0, |parent| pixels(style_of(&parent).as_ref(), "column-gap"));
+    let parent_gap = part.parent_element().map_or(0.0, |parent| {
+        pixels(style_of(&parent).as_ref(), "column-gap")
+    });
     width_of(part) + pixels(style_of(part).as_ref(), "margin-left") + parent_gap
 }
 
@@ -111,7 +113,9 @@ fn measure_context_bar_fold(bar: &WebElement) -> ContextBarFoldInput {
                 width: width + gap,
             });
             if is_meter {
-                measured.meter_comfort.insert(id, meter_comfort_width(&child));
+                measured
+                    .meter_comfort
+                    .insert(id, meter_comfort_width(&child));
             }
         } else {
             measured.fixed_width += width + gap;
@@ -122,7 +126,11 @@ fn measure_context_bar_fold(bar: &WebElement) -> ContextBarFoldInput {
 
 /// The pills that fold. They stay as they are while `frozen`, so that nothing moves under an open list.
 #[must_use]
-pub fn use_context_bar_fold(bar: &ElementRef, active: bool, frozen: bool) -> BTreeSet<ContextBarFoldId> {
+pub fn use_context_bar_fold(
+    bar: &ElementRef,
+    active: bool,
+    frozen: bool,
+) -> BTreeSet<ContextBarFoldId> {
     let mut folded = use_signal(BTreeSet::new);
     let bar = bar.clone();
     use_effect_on((active, frozen), move |&(active, frozen)| {

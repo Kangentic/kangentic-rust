@@ -291,7 +291,9 @@ const SEND_MESSAGE: AutomationManifestEntry = AutomationManifestEntry {
             placeholder: Some(FieldText::Message(msg!(
                 "Review the latest changes and fix any issues you find"
             ))),
-            info: Some(msg!("Sent to the task's agent as if you typed it yourself.")),
+            info: Some(msg!(
+                "Sent to the task's agent as if you typed it yourself."
+            )),
             ..AutomationField::new(
                 "message",
                 msg!("Message", context: "automation field"),
@@ -516,7 +518,9 @@ const SPAWN_AGENT: AutomationManifestEntry = AutomationManifestEntry {
 
 /// `AUTOMATION_MANIFEST[type]`. The types in order are `AutomationType::ALL`.
 #[must_use]
-pub const fn automation_manifest(automation_type: AutomationType) -> &'static AutomationManifestEntry {
+pub const fn automation_manifest(
+    automation_type: AutomationType,
+) -> &'static AutomationManifestEntry {
     match automation_type {
         AutomationType::SendMessage => &SEND_MESSAGE,
         AutomationType::RunScript => &RUN_SCRIPT,
@@ -583,7 +587,9 @@ pub fn can_column_offer_trigger(
     can_trigger_run(column, trigger)?;
     if !is_type_offered_on_trigger(automation_type, trigger) {
         let reason = automation_manifest(automation_type).trigger_unavailable_reason;
-        return Err(reason.unwrap_or(msg!("Not offered on this trigger.")).into());
+        return Err(reason
+            .unwrap_or(msg!("Not offered on this trigger."))
+            .into());
     }
     system_column_enter_refusal(automation_type, column.role, trigger).map_or(Ok(()), Err)
 }
@@ -620,7 +626,9 @@ pub fn system_column_enter_refusal(
     let column = system_column_label(role);
     match answer {
         SystemColumnEnter::Runs => None,
-        SystemColumnEnter::NoAgent => Some(text!("No agent runs in {columnName}.", columnName = column)),
+        SystemColumnEnter::NoAgent => {
+            Some(text!("No agent runs in {columnName}.", columnName = column))
+        }
         SystemColumnEnter::NoWorktree => Some(text!(
             "A task in {columnName} has no worktree to run in.",
             columnName = column
@@ -630,7 +638,10 @@ pub fn system_column_enter_refusal(
 
 fn system_column_turn_end_refusal(role: Option<SwimlaneRole>) -> Option<Text> {
     let column = system_column_label(system_role(role)?);
-    Some(text!("Nothing runs at a turn end in {column}.", column = column))
+    Some(text!(
+        "Nothing runs at a turn end in {column}.",
+        column = column
+    ))
 }
 
 /// Why the type never runs in To Do or Done on this trigger.
@@ -652,7 +663,10 @@ pub fn system_column_never_runs(
 /// # Errors
 ///
 /// The reason nothing does, for the user.
-pub fn can_trigger_run(column: &AutomationColumnFacts, trigger: AutomationTrigger) -> AutomationRunnability {
+pub fn can_trigger_run(
+    column: &AutomationColumnFacts,
+    trigger: AutomationTrigger,
+) -> AutomationRunnability {
     if trigger != AutomationTrigger::TurnEnd {
         return Ok(());
     }
@@ -682,7 +696,10 @@ pub fn can_task_run_automations(automations_disabled: bool) -> AutomationRunnabi
 }
 
 #[must_use]
-pub fn is_type_offered_on_trigger(automation_type: AutomationType, trigger: AutomationTrigger) -> bool {
+pub fn is_type_offered_on_trigger(
+    automation_type: AutomationType,
+    trigger: AutomationTrigger,
+) -> bool {
     automation_manifest(automation_type)
         .triggers
         .is_none_or(|triggers| triggers.contains(&trigger))
@@ -693,7 +710,9 @@ pub fn stable_automation_types() -> impl Iterator<Item = AutomationType> {
     AutomationType::ALL
         .iter()
         .copied()
-        .filter(|automation_type| automation_manifest(*automation_type).status == AutomationStatus::Stable)
+        .filter(|automation_type| {
+            automation_manifest(*automation_type).status == AutomationStatus::Stable
+        })
 }
 
 #[must_use]
@@ -703,7 +722,10 @@ pub const fn automation_needs_agent(automation_type: AutomationType) -> bool {
 
 /// Whether a row talks to an agent as the task leaves the column.
 #[must_use]
-pub fn is_exit_agent_row(trigger: Option<AutomationTrigger>, automation_type: AutomationType) -> bool {
+pub fn is_exit_agent_row(
+    trigger: Option<AutomationTrigger>,
+    automation_type: AutomationType,
+) -> bool {
     trigger == Some(AutomationTrigger::Exit) && automation_needs_agent(automation_type)
 }
 
@@ -748,12 +770,20 @@ mod tests {
 
     /// The field as the original writes it, whose missing keys are missing here too.
     fn field_json(field: &AutomationField) -> Value {
-        let message = |message: Option<Message>| message.map(|message| json!({ "id": message.id() }));
+        let message =
+            |message: Option<Message>| message.map(|message| json!({ "id": message.id() }));
         let flag = |flag: bool| flag.then_some(json!(true));
         let options: Vec<Value> = field
             .options
             .iter()
-            .map(|option| json!([option.value, text_json(option.label), option.icon, option.test_id]))
+            .map(|option| {
+                json!([
+                    option.value,
+                    text_json(option.label),
+                    option.icon,
+                    option.test_id
+                ])
+            })
             .collect();
         let entries = [
             ("key", Some(json!(field.key))),
@@ -770,7 +800,9 @@ mod tests {
                 "defaultValue",
                 field.default_value.map(|value| match value {
                     FieldDefault::Text(text) => json!(text),
-                    FieldDefault::Number(number) => json!(kangentic_shared_types::Number::new(number)),
+                    FieldDefault::Number(number) => {
+                        json!(kangentic_shared_types::Number::new(number))
+                    }
                 }),
             ),
             ("rows", field.rows.map(Value::from)),
@@ -840,7 +872,10 @@ mod tests {
                 RESERVED_AUTOMATION_KEYS,
                 RETIRED_ACTION_TYPES,
                 RETIRED_ACTION_TYPES.map(is_retired_action_type),
-                [EXIT_GROUP_BUDGET_MS, u64::from(DEFAULT_SCRIPT_TIMEOUT_MINUTES)],
+                [
+                    EXIT_GROUP_BUDGET_MS,
+                    u64::from(DEFAULT_SCRIPT_TIMEOUT_MINUTES)
+                ],
                 [
                     USER_MESSAGES_UNREPORTED_REASON.id(),
                     AUTOMATIONS_DISABLED_REASON.id()
@@ -859,7 +894,9 @@ mod tests {
         }
         for case in load(CRATE, "exit-agent-row-with-no-trigger") {
             let types = AutomationType::ALL.iter();
-            let answers: Vec<_> = types.map(|row_type| is_exit_agent_row(None, *row_type)).collect();
+            let answers: Vec<_> = types
+                .map(|row_type| is_exit_agent_row(None, *row_type))
+                .collect();
             case.assert_returns(&answers);
         }
     }

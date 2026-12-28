@@ -55,7 +55,9 @@ fn filename(url: &str, alt_text: &str, now: i64) -> String {
     static HAS_EXTENSION: LazyLock<Regex> = LazyLock::new(|| pattern(r"\.[A-Za-z0-9_]{2,5}$"));
     let own_name = Url::parse(url).ok().and_then(|url| {
         let last = url.path().split('/').rfind(|segment| !segment.is_empty())?;
-        HAS_EXTENSION.is_match(last).then(|| decode_uri_component(last))?
+        HAS_EXTENSION
+            .is_match(last)
+            .then(|| decode_uri_component(last))?
     });
     if let Some(name) = own_name {
         return name;

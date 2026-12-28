@@ -57,7 +57,8 @@ pub fn read_task_ids(project_database: &Path) -> Option<Vec<String>> {
         return Some(Vec::new());
     }
     let read = || -> rusqlite::Result<Vec<String>> {
-        let database = Connection::open_with_flags(project_database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let database =
+            Connection::open_with_flags(project_database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let mut statement = database.prepare("SELECT id FROM tasks")?;
         let ids = statement.query_map([], |row| row.get(0))?;
         ids.collect()
@@ -134,7 +135,10 @@ impl Owners<'_> {
 }
 
 /// The jars to look at, or the summary when there is nothing to do.
-fn find_orphans(jars: &dyn SavedJars, owners: &dyn JarOwners) -> Result<Vec<SavedJar>, JarSweepSummary> {
+fn find_orphans(
+    jars: &dyn SavedJars,
+    owners: &dyn JarOwners,
+) -> Result<Vec<SavedJar>, JarSweepSummary> {
     let Ok(saved) = jars.saved() else {
         return Err(JarSweepSummary::default());
     };
@@ -176,7 +180,9 @@ pub async fn sweep_orphaned_jars(
     let mut summary = JarSweepSummary::default();
     for SavedJar { name, modified_at } in orphans {
         let Some(modified_at) = modified_at else {
-            tracing::warn!("[browser-partition] Skipping orphan jar (its time cannot be read): {name}");
+            tracing::warn!(
+                "[browser-partition] Skipping orphan jar (its time cannot be read): {name}"
+            );
             continue;
         };
         if now - modified_at < JAR_SWEEP_GRACE_PERIOD_MS {

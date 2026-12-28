@@ -84,7 +84,8 @@ fn size_of(value: Option<&Value>) -> Option<f64> {
 /// `boardTitle(...candidates)`: the first that is some text.
 fn board_title<'title>(candidates: impl IntoIterator<Item = Option<&'title str>>) -> String {
     let clean = |candidate: &str| {
-        let words = candidate.split(|character: char| character.is_control() || is_space(character));
+        let words =
+            candidate.split(|character: char| character.is_control() || is_space(character));
         let words: Vec<&str> = words.filter(|word| !word.is_empty()).collect();
         trim(&cut(&words.join(" "), MAX_BOARD_TITLE_LENGTH)).to_owned()
     };
@@ -108,10 +109,17 @@ fn without_board_ending(file: &str) -> &str {
 pub fn canvas_board_list(manifest: &Value, marked: &[MarkedBoard]) -> Vec<ClaudeBoard> {
     let none = Map::new();
     let listed = manifest["boards"].as_object().unwrap_or(&none);
-    let list = |name: &str| manifest[name].as_array().map(Vec::as_slice).unwrap_or_default();
+    let list = |name: &str| {
+        manifest[name]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    };
     let page_ids: Vec<Option<&Value>> = list("pages").iter().map(|page| page.get("id")).collect();
-    let marked: IndexMap<&str, &MarkedBoard> =
-        marked.iter().map(|board| (board.file.as_str(), board)).collect();
+    let marked: IndexMap<&str, &MarkedBoard> = marked
+        .iter()
+        .map(|board| (board.file.as_str(), board))
+        .collect();
 
     let ordered = list("order").iter().filter_map(Value::as_str);
     let files: IndexSet<&str> = ordered
@@ -181,7 +189,8 @@ fn notice_page(title: &str, reason: &Text) -> Vec<u8> {
     wrapper_page(title, &body)
 }
 
-const NOT_READ: Message = msg!("This board could not be copied. claude.ai did not show it in time.");
+const NOT_READ: Message =
+    msg!("This board could not be copied. claude.ai did not show it in time.");
 const TOO_LARGE: Message = msg!("This board could not be copied. It is larger than 25 MB.");
 const NO_ROOM: Message =
     msg!("This board could not be copied. The boards before it fill the 80 MB a copy may hold.");
@@ -272,7 +281,10 @@ pub fn canvas_original_files(
     if let Some((title, reason)) = notice {
         let path = board_file_name(files.len());
         let title = board_title([Some(title.show().as_str())]);
-        files.push(ArtifactFileInput::bytes(&path, notice_page(&title, &reason)));
+        files.push(ArtifactFileInput::bytes(
+            &path,
+            notice_page(&title, &reason),
+        ));
         listed_boards.push(listed(path, title, Number::new(DEFAULT_BOARD_WIDTH)));
     }
 
@@ -282,7 +294,9 @@ pub fn canvas_original_files(
     let is_valid =
         serde_json::to_value(&manifest).is_ok_and(|value| validate_canvas_manifest(&value).is_ok());
     if !is_valid {
-        return Err(failed("The copy of a claude.ai canvas listed its boards wrongly"));
+        return Err(failed(
+            "The copy of a claude.ai canvas listed its boards wrongly",
+        ));
     }
     files.push(canvas_manifest_file(&manifest)?);
     Ok(files)
@@ -290,7 +304,9 @@ pub fn canvas_original_files(
 
 /// `ask(frame, script, milliseconds)`: `null` when the frame fails or takes longer.
 async fn ask(frame: &dyn PageFrame, script: &str, longest: Duration) -> Value {
-    within(longest, frame.evaluate(script)).await.unwrap_or_default()
+    within(longest, frame.evaluate(script))
+        .await
+        .unwrap_or_default()
 }
 
 /// `markedBoards(value)`
@@ -300,7 +316,10 @@ fn marked_boards(value: &Value) -> Vec<MarkedBoard> {
     entries
         .filter_map(|entry| {
             let entry = entry.as_object()?;
-            let file = entry.get("file")?.as_str().filter(|file| !file.is_empty())?;
+            let file = entry
+                .get("file")?
+                .as_str()
+                .filter(|file| !file.is_empty())?;
             Some(MarkedBoard {
                 file: file.to_owned(),
                 title: entry
@@ -365,7 +384,11 @@ impl Reading<'_> {
         longest: Duration,
     ) -> bool {
         let files = page.files();
-        let copy = timeout(longest, saved_frame(&*files, frame, LEAVE_OUT_EDITOR_SCRIPT)).await;
+        let copy = timeout(
+            longest,
+            saved_frame(&*files, frame, LEAVE_OUT_EDITOR_SCRIPT),
+        )
+        .await;
         let Ok(Ok(copy)) = copy else {
             *self.failures.entry(file.to_owned()).or_default() += 1;
             return false;
@@ -382,7 +405,11 @@ impl Reading<'_> {
 }
 
 /// `readBoards(guest, content, all)`
-async fn read_boards(page: &dyn SnapshotPage, content: &dyn PageFrame, all: &[ClaudeBoard]) -> BoardPages {
+async fn read_boards(
+    page: &dyn SnapshotPage,
+    content: &dyn PageFrame,
+    all: &[ClaudeBoard],
+) -> BoardPages {
     let mut reading = Reading {
         wanted: boards_to_read(all)
             .iter()
@@ -480,7 +507,8 @@ pub async fn original_from_claude_canvas(
     )
     .await;
     let manifest = Some(list).filter(|list| list["boards"].is_object());
-    let read_markup = async || marked_boards(&ask(content, READ_MARKUP_SCRIPT, FRAME_ANSWER_TIMEOUT).await);
+    let read_markup =
+        async || marked_boards(&ask(content, READ_MARKUP_SCRIPT, FRAME_ANSWER_TIMEOUT).await);
     let mut marked = read_markup().await;
     if manifest.is_some() {
         let deadline = Instant::now() + MARKUP_WAIT;
@@ -509,8 +537,9 @@ pub async fn original_from_claude_canvas(
         return refused("claude.ai did not show this canvas's boards in time. Try again.");
     }
     let addresses = board_addresses(&boards);
-    let is_missing =
-        |board: &ClaudeBoard| addresses.contains_key(&board.file) && !pages.contains_key(&board.file);
+    let is_missing = |board: &ClaudeBoard| {
+        addresses.contains_key(&board.file) && !pages.contains_key(&board.file)
+    };
     if boards_to_read(&boards).iter().any(is_missing) {
         layout.report(ClaudeLayoutAssumption::BoardsMissing);
     }

@@ -33,14 +33,16 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_activity_tracking::background_shell::{BgShellWatcherOptions, OutputFiles};
 use kangentic_activity_tracking::{
-    ActivityEngine, ActivityEngineHost, CommandReader, DebugSnapshots, SessionTelemetry, ShellWatch,
-    TelemetryParts, TimerId, TraceRecorder,
+    ActivityEngine, ActivityEngineHost, CommandReader, DebugSnapshots, SessionTelemetry,
+    ShellWatch, TelemetryParts, TimerId, TraceRecorder,
 };
 use kangentic_agent_common::process::Processes;
 use kangentic_agent_launch::conversation::TranscriptPositionSource;
 use kangentic_agent_launch::hooks::HookNode;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_pty_host::client::PtyHostClient;
 use kangentic_pty_host::processes::tree_probe::HostProcessProbe;
@@ -88,11 +90,13 @@ pub use self::distros::WslPrograms;
 pub use self::host_events::DataTapHold;
 pub use self::input::AccountHome;
 pub use self::outside::{
-    AllSessions, DistroReaper, EarlierRuns, GracefulEnd, HearSessionId, MobileTerminals, OffMainDistroReaper,
-    PtyKillReport, RemoteRelay, Shutdown, TaskFolders, TaskFoldersOnDisk,
+    AllSessions, DistroReaper, EarlierRuns, GracefulEnd, HearSessionId, MobileTerminals,
+    OffMainDistroReaper, PtyKillReport, RemoteRelay, Shutdown, TaskFolders, TaskFoldersOnDisk,
 };
 pub use self::processes::{ReapOptions, TaskOfReap};
-pub use self::reading::{SessionPathContext, SessionPipelineStats, SessionTerminalDimensions, TaskStop};
+pub use self::reading::{
+    SessionPathContext, SessionPipelineStats, SessionTerminalDimensions, TaskStop,
+};
 pub use self::removal::{CommandTerminalEnd, EndCommandTerminal};
 pub use self::spawning::{CommandSettings, RebuildCommand, RemoteAdoption, StartError, StartInput};
 
@@ -299,8 +303,10 @@ impl SessionManager {
                 },
                 build_engine,
             );
-            let session_ids = SessionIdManager::new(main.timers.clone(), link.clone(), parts.platform);
-            let history = SessionHistoryReader::new(main.clone(), link.clone(), parts.reporter.clone());
+            let session_ids =
+                SessionIdManager::new(main.timers.clone(), link.clone(), parts.platform);
+            let history =
+                SessionHistoryReader::new(main.clone(), link.clone(), parts.reporter.clone());
             let status = StatusFileReader::new(
                 main.clone(),
                 link.clone(),
@@ -333,7 +339,9 @@ impl SessionManager {
                     status: status.clone(),
                     history: history.clone(),
                     traces: parts.traces.clone(),
-                    forget_first_output: Box::new(move |session_id| forgetful.remove_session(session_id)),
+                    forget_first_output: Box::new(move |session_id| {
+                        forgetful.remove_session(session_id)
+                    }),
                 }),
                 telemetry,
                 session_ids,
@@ -580,7 +588,10 @@ impl SessionManager {
     /// The app quits. The host is told last, with how long it may wait.
     pub fn dispose(&self) {
         self.telemetry.dispose();
-        self.parts.host.transport().shut_down(self.host_exit_wait.get());
+        self.parts
+            .host
+            .transport()
+            .shut_down(self.host_exit_wait.get());
         let timers = &self.parts.main.timers;
         for (_, timer) in self.resting_grid_timers.take() {
             timers.clear(timer);

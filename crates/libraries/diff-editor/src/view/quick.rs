@@ -161,7 +161,10 @@ const HELP: [(&str, &str, &str, HelpKeys); 6] = [
         ":",
         ":",
         "Go to Line/Column...",
-        Some([("Control+G", &["\u{2303}", "G"]), ("Control+G", &["Ctrl", "G"])]),
+        Some([
+            ("Control+G", &["\u{2303}", "G"]),
+            ("Control+G", &["Ctrl", "G"]),
+        ]),
     ),
     ("::", "::", "Go to Offset...", None),
     (
@@ -183,7 +186,8 @@ const HELP: [(&str, &str, &str, HelpKeys); 6] = [
 ];
 
 const NO_NAMES: &str = "The active text editor does not provide symbol information.";
-const LINE_LABEL: &str = "Go to line. Type a line number, optionally followed by colon and column number.";
+const LINE_LABEL: &str =
+    "Go to line. Type a line number, optionally followed by colon and column number.";
 const USUAL_LABEL: &str = "Type to narrow down results.";
 const FROM_ZERO: &str = "Toggle Zero-Based Offset";
 
@@ -268,7 +272,10 @@ impl QuickBox {
         }
         let mut value = typed.to_owned();
         if was_open && !keeps_typed {
-            let rest = self.value.strip_prefix(self.topic.prefix()).unwrap_or_default();
+            let rest = self
+                .value
+                .strip_prefix(self.topic.prefix())
+                .unwrap_or_default();
             if !rest.is_empty() {
                 value = format!("{prefix}{rest}");
             }
@@ -559,7 +566,12 @@ impl QuickBox {
 
     /// Hears a press on a row. One that was chosen already is not chosen again. Kept.
     pub fn press(&mut self, row: usize, stays: bool, text: &Text) {
-        let Some(item) = self.rows.get(row).map(|row| row.item).filter(|_| self.is_open) else {
+        let Some(item) = self
+            .rows
+            .get(row)
+            .map(|row| row.item)
+            .filter(|_| self.is_open)
+        else {
             return;
         };
         self.focused = Some(row);
@@ -659,7 +671,10 @@ impl QuickBox {
         let bar = if self.topic == Topic::Choice {
             String::new()
         } else {
-            format!("<div class=\"monaco-action-bar\">{}</div>", self.buttons_markup())
+            format!(
+                "<div class=\"monaco-action-bar\">{}</div>",
+                self.buttons_markup()
+            )
         };
         let mac = if system == System::Mac { " mac" } else { "" };
         let label = self.label();
@@ -780,7 +795,11 @@ impl QuickBox {
         } else {
             ""
         };
-        let parity = if index.is_multiple_of(2) { "even" } else { "odd" };
+        let parity = if index.is_multiple_of(2) {
+            "even"
+        } else {
+            "odd"
+        };
         let description = if item.description.is_empty() {
             String::new()
         } else {

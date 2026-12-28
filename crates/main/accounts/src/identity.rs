@@ -30,15 +30,19 @@ pub fn filled(text: Option<&str>) -> Option<&str> {
 /// Whether both name one login. An organization only tells them apart when both name one.
 #[must_use]
 pub fn same_login(first: &LoginIdentity, second: &LoginIdentity) -> bool {
-    let (Some(first_email), Some(second_email)) =
-        (filled(first.email.as_deref()), filled(second.email.as_deref()))
-    else {
+    let (Some(first_email), Some(second_email)) = (
+        filled(first.email.as_deref()),
+        filled(second.email.as_deref()),
+    ) else {
         return false;
     };
     if first_email.to_lowercase() != second_email.to_lowercase() {
         return false;
     }
-    match (filled(first.org_id.as_deref()), filled(second.org_id.as_deref())) {
+    match (
+        filled(first.org_id.as_deref()),
+        filled(second.org_id.as_deref()),
+    ) {
         (Some(first_org), Some(second_org)) => first_org == second_org,
         _ => true,
     }
@@ -90,7 +94,11 @@ pub fn prefer_signed_in<'rows>(
 
 /// What a read of an account's home means for the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum IdentityDecision {
     /// The home holds the row's own login.
     Unchanged,
@@ -117,8 +125,14 @@ pub fn decide_identity(
     found: &LoginIdentity,
     may_take_listed: bool,
 ) -> IdentityDecision {
-    let holds_found = |other: &&AgentAccount| other.id != account.id && same_login(&login_of(other), found);
-    let live = prefer_signed_in(others.iter().filter(|other| is_live(other)).filter(holds_found));
+    let holds_found =
+        |other: &&AgentAccount| other.id != account.id && same_login(&login_of(other), found);
+    let live = prefer_signed_in(
+        others
+            .iter()
+            .filter(|other| is_live(other))
+            .filter(holds_found),
+    );
     let taken = live.filter(|live| may_take_listed && !is_signed_in(live));
     let is_replaced = account.status == AgentAccountStatus::Replaced;
 
@@ -158,8 +172,10 @@ pub fn decide_identity(
         .iter()
         .filter(|other| !is_live(other))
         .find(holds_found)
-        .map_or(IdentityDecision::ToNew, |set_aside| IdentityDecision::Merged {
-            replaced_id: set_aside.id.clone(),
+        .map_or(IdentityDecision::ToNew, |set_aside| {
+            IdentityDecision::Merged {
+                replaced_id: set_aside.id.clone(),
+            }
         })
 }
 
@@ -192,7 +208,10 @@ pub fn one_row_per_login<'rows>(
     let mut kept: Vec<&AgentAccount> = Vec::new();
     for account in ordered {
         let login = login_of(account);
-        if !kept.iter().any(|other| same_login(&login_of(other), &login)) {
+        if !kept
+            .iter()
+            .any(|other| same_login(&login_of(other), &login))
+        {
             kept.push(account);
         }
     }

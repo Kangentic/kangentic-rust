@@ -71,15 +71,21 @@ fn result_toast(result: Result<AutomationRunAgainResult, CaughtError>) -> NewToa
             NewToast::timed(variant, t!("Ran again"), message)
         }
         // It did not even start: the automation is gone, or its project is closed.
-        Ok(AutomationRunAgainResult::Failed { error, .. }) => {
-            NewToast::timed(ToastVariant::Error, t!("Couldn't run again"), as_sentence(&error))
-        }
+        Ok(AutomationRunAgainResult::Failed { error, .. }) => NewToast::timed(
+            ToastVariant::Error,
+            t!("Couldn't run again"),
+            as_sentence(&error),
+        ),
         Err(error) => {
             let fallback = t!("The automation did not start.");
             let fields = ipc_failure_toast_fields_or(&error, Some(""), Some(&fallback));
             NewToast {
                 reported: fields.reported,
-                ..NewToast::timed(ToastVariant::Error, t!("Couldn't run again"), fields.message)
+                ..NewToast::timed(
+                    ToastVariant::Error,
+                    t!("Couldn't run again"),
+                    fields.message,
+                )
             }
         }
     };

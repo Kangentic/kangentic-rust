@@ -184,7 +184,9 @@ mod system {
     use kangentic_pty_output::process_tag::readers::windows::{RootPin, WindowsOrphans};
     use kangentic_pty_output::process_tag::scan::ReaderError;
 
-    use super::{LocalBoxFuture, OrphanApi, PinnedRoot, ProcessIdentity, ProcessStart, WindowsProcessRow};
+    use super::{
+        LocalBoxFuture, OrphanApi, PinnedRoot, ProcessIdentity, ProcessStart, WindowsProcessRow,
+    };
     use crate::processes::process_table::list_windows_processes;
 
     /// The processes of this computer.
@@ -381,7 +383,8 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn ends_only_what_is_left_once_the_grace_runs_out_whether_or_not_the_console_took_the_keys() {
+    async fn ends_only_what_is_left_once_the_grace_runs_out_whether_or_not_the_console_took_the_keys()
+     {
         for asked in [true, false] {
             locally(async {
                 let table = agent_tree();

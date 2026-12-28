@@ -50,7 +50,11 @@ impl Server {
                 tokio::spawn(answer(stream, Arc::clone(&seen), holding.clone()));
             }
         });
-        Self { base, requests, held }
+        Self {
+            base,
+            requests,
+            held,
+        }
     }
 
     fn requests_for(&self, path: &str) -> usize {
@@ -71,7 +75,10 @@ async fn read_request(stream: &mut TcpStream) -> Option<Vec<u8>> {
         }
         // The start of a TLS connection.
         if request[0] == 0x16 {
-            stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n").await.ok()?;
+            stream
+                .write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n")
+                .await
+                .ok()?;
             return None;
         }
         let Some(head) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") else {
@@ -87,7 +94,11 @@ async fn read_request(stream: &mut TcpStream) -> Option<Vec<u8>> {
     }
 }
 
-async fn answer(mut stream: TcpStream, seen: Arc<Mutex<Vec<Vec<u8>>>>, mut held: watch::Receiver<Held>) {
+async fn answer(
+    mut stream: TcpStream,
+    seen: Arc<Mutex<Vec<Vec<u8>>>>,
+    mut held: watch::Receiver<Held>,
+) {
     let Some(request) = read_request(&mut stream).await else {
         return;
     };
@@ -103,7 +114,8 @@ async fn answer(mut stream: TcpStream, seen: Arc<Mutex<Vec<Vec<u8>>>>, mut held:
             body.len()
         )
     };
-    let redirect = |to: &str| format!("HTTP/1.1 302 X\r\nlocation: {to}\r\ncontent-length: 0\r\n\r\n");
+    let redirect =
+        |to: &str| format!("HTTP/1.1 302 X\r\nlocation: {to}\r\ncontent-length: 0\r\n\r\n");
     let half = "HTTP/1.1 200 X\r\ncontent-length: 100\r\n\r\nsome";
     let text = match path.as_str() {
         "/drop-before" => return,
@@ -116,7 +128,9 @@ async fn answer(mut stream: TcpStream, seen: Arc<Mutex<Vec<Vec<u8>>>>, mut held:
         "/drop-mid" => half.to_owned(),
         "/drop-mid-401" => half.replace("200", "401"),
         "/moved" => redirect("/transcribe").replace("302", "307"),
-        "/chunked-drop" => "HTTP/1.1 200 X\r\ntransfer-encoding: chunked\r\n\r\n4\r\nsome\r\n".to_owned(),
+        "/chunked-drop" => {
+            "HTTP/1.1 200 X\r\ntransfer-encoding: chunked\r\n\r\n4\r\nsome\r\n".to_owned()
+        }
         "/reset-mid" | "/silent-mid" => {
             stream.write_all(half.as_bytes()).await.unwrap();
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -137,7 +151,9 @@ async fn answer(mut stream: TcpStream, seen: Arc<Mutex<Vec<Vec<u8>>>>, mut held:
         "/transcribe" => whole("200", r#"{"text":" hello "}"#),
         _ => match path.rsplit_once('/').unwrap() {
             ("/status", status) => whole(status, "body"),
-            ("/hops", left) if left != "0" => redirect(&(left.parse::<u32>().unwrap() - 1).to_string()),
+            ("/hops", left) if left != "0" => {
+                redirect(&(left.parse::<u32>().unwrap() - 1).to_string())
+            }
             _ => whole("200", "data"),
         },
     };
@@ -176,7 +192,11 @@ async fn failure_of(url: &str) -> NodeError {
         .download(&one_file(url), folder.path(), &|_| {})
         .await
         .unwrap_err();
-    assert_eq!(names_in(folder.path()), Vec::<String>::new(), "{url} left a file");
+    assert_eq!(
+        names_in(folder.path()),
+        Vec::<String>::new(),
+        "{url} left a file"
+    );
     failure
 }
 
@@ -197,7 +217,11 @@ fn error(name: &'static str, code: Option<&'static str>, message: impl Into<Stri
 }
 
 /// An error of the system, with the call that met it.
-fn system_error(code: &'static str, syscall: &'static str, message: impl Into<String>) -> NodeError {
+fn system_error(
+    code: &'static str,
+    syscall: &'static str,
+    message: impl Into<String>,
+) -> NodeError {
     NodeError {
         syscall: Some(syscall),
         ..error("Error", Some(code), message)
@@ -315,7 +339,10 @@ async fn each_failure_reads_as_in_the_original() {
 
     // The TLS library's own words follow the code.
     let failure = failure_of(&base.replace("http:", "https:")).await;
-    assert_eq!((failure.code, failure.syscall), (Some("EPROTO"), Some("write")));
+    assert_eq!(
+        (failure.code, failure.syscall),
+        (Some("EPROTO"), Some("write"))
+    );
     assert!(failure.message.starts_with("write EPROTO "), "{failure}");
 }
 
@@ -348,7 +375,8 @@ async fn a_file_on_the_disk_is_not_fetched_again() {
         approx_size_mb: 0.5,
     };
     let reports = Mutex::new(Vec::new());
-    let on_progress = |progress: DownloadProgress| reports.lock().unwrap().push(progress.downloaded_bytes);
+    let on_progress =
+        |progress: DownloadProgress| reports.lock().unwrap().push(progress.downloaded_bytes);
     downloader()
         .download(&model, folder.path(), &on_progress)
         .await
@@ -383,7 +411,10 @@ async fn start_held(
         };
         downloader.download(&model, &folder, &on_progress).await
     });
-    reported.wait_for(|reports| !reports.is_empty()).await.unwrap();
+    reported
+        .wait_for(|reports| !reports.is_empty())
+        .await
+        .unwrap();
     (running, reported)
 }
 
@@ -408,7 +439,10 @@ async fn two_downloads_of_one_file_make_one_request() {
     assert_eq!(names_in(folder.path()), ["model.bin"]);
     // The last report is the estimate, so the one before it is the last count of real bytes.
     for reports in [first_reports, second_reports] {
-        assert_eq!(reports.borrow().iter().rev().nth(1), Some(&(body.len() as u64)));
+        assert_eq!(
+            reports.borrow().iter().rev().nth(1),
+            Some(&(body.len() as u64))
+        );
     }
 }
 
@@ -490,7 +524,10 @@ async fn a_failed_rename_leaves_no_part_behind() {
     assert_eq!(failure, system_error("EBUSY", "rename", expected));
     assert_eq!(names_in(folder.path()), Vec::<String>::new());
 
-    downloader.download(&model, folder.path(), &|_| {}).await.unwrap();
+    downloader
+        .download(&model, folder.path(), &|_| {})
+        .await
+        .unwrap();
     assert_eq!(names_in(folder.path()), ["model.bin"]);
 }
 
@@ -575,13 +612,20 @@ async fn a_cloud_that_does_not_answer_reads_as_nodes_fetch() {
         ),
         (format!("{}/drop-mid", server.base), "terminated"),
     ] {
-        assert_eq!(HttpCloud.post(cloud_request(url)).await.unwrap_err(), expected);
+        assert_eq!(
+            HttpCloud.post(cloud_request(url)).await.unwrap_err(),
+            expected
+        );
     }
     // The body of a failure is not read, so one that breaks off changes nothing.
     for (path, status) in [("status/401", 401), ("drop-mid-401", 401), ("moved", 307)] {
         let url = format!("{}/{path}", server.base);
         let answer = HttpCloud.post(cloud_request(url)).await.unwrap();
-        assert_eq!((answer.status, answer.body.as_str()), (status, ""), "{path}");
+        assert_eq!(
+            (answer.status, answer.body.as_str()),
+            (status, ""),
+            "{path}"
+        );
     }
 }
 
@@ -594,7 +638,9 @@ async fn a_cloud_key_is_sent_as_nodes_fetch_sends_it() {
         HttpCloud.post(request).await?;
         let sent = server.requests.lock().unwrap().pop().unwrap();
         let sent = String::from_utf8(sent).unwrap();
-        let key = sent.lines().find_map(|line| line.strip_prefix("authorization: "));
+        let key = sent
+            .lines()
+            .find_map(|line| line.strip_prefix("authorization: "));
         Ok::<_, String>(key.unwrap().trim_end().to_owned())
     };
     assert_eq!(post("sk-x\r\n").await.unwrap(), "Bearer sk-x");

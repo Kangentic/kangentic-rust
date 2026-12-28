@@ -41,7 +41,9 @@ pub fn clamp_span(text: &str) -> Cow<'_, str> {
 /// The texts of an entry that may be cut. What a tool was called with stays whole.
 fn spans(entry: &TranscriptEntry) -> impl Iterator<Item = &str> {
     let (text, blocks): (Option<&str>, &[TranscriptBlock]) = match entry {
-        TranscriptEntry::User { text, .. } | TranscriptEntry::System { text, .. } => (Some(text), &[]),
+        TranscriptEntry::User { text, .. } | TranscriptEntry::System { text, .. } => {
+            (Some(text), &[])
+        }
         TranscriptEntry::ToolResult { content, .. } => (Some(content), &[]),
         TranscriptEntry::Assistant { blocks, .. } => (None, blocks),
         TranscriptEntry::Unknown(_) => (None, &[]),
@@ -239,8 +241,14 @@ impl TranscriptCache {
 
     /// `peekCachedFileSignature(sessionType, agentSessionId)`
     #[must_use]
-    pub fn signature_of(&self, session_type: &str, agent_session_id: &str) -> Option<FileSignature> {
+    pub fn signature_of(
+        &self,
+        session_type: &str,
+        agent_session_id: &str,
+    ) -> Option<FileSignature> {
         let key = (session_type.to_owned(), agent_session_id.to_owned());
-        lock(&self.records).get(&key).map(|record| record.file.clone())
+        lock(&self.records)
+            .get(&key)
+            .map(|record| record.file.clone())
     }
 }

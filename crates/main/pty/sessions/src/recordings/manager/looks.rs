@@ -28,7 +28,12 @@ pub fn anchor(anchor: Option<TranscriptAnchor>) -> Value {
 }
 
 fn names_of<T>(manager: &SessionManager, cache: IndexMap<String, T>) -> Value {
-    plain(manager.of_project(cache, PROJECT).into_keys().collect::<Vec<_>>())
+    plain(
+        manager
+            .of_project(cache, PROJECT)
+            .into_keys()
+            .collect::<Vec<_>>(),
+    )
 }
 
 fn of_manager(manager: &SessionManager) -> Vec<(&'static str, Value)> {
@@ -67,7 +72,10 @@ fn of_manager(manager: &SessionManager) -> Vec<(&'static str, Value)> {
         ("events", plain(manager.events_cache())),
         ("firstOutputs", plain(manager.first_output_cache())),
         ("usagesOfProject", names_of(manager, manager.usage_cache())),
-        ("activitiesOfProject", names_of(manager, manager.activity_cache())),
+        (
+            "activitiesOfProject",
+            names_of(manager, manager.activity_cache()),
+        ),
         (
             "reasonsOfProject",
             names_of(manager, manager.activity_reasons_cache()),
@@ -103,7 +111,10 @@ fn of_session(manager: &SessionManager, id: &str) -> Vec<(&'static str, Value)> 
         ("reason", plain(manager.activity_reason(id))),
         ("turnAnchor", anchor(manager.current_turn_anchor(id))),
         ("workStartedAt", plain(manager.work_turn_started_at(id))),
-        ("reportsCommands", plain(manager.reports_background_commands(id))),
+        (
+            "reportsCommands",
+            plain(manager.reports_background_commands(id)),
+        ),
         ("permissionOpen", plain(manager.permission_prompt_open(id))),
         ("keysBlocker", plain(manager.automated_keys_blocker(id))),
         ("openWork", plain(telemetry.open_work(id))),
@@ -122,8 +133,14 @@ fn of_session(manager: &SessionManager, id: &str) -> Vec<(&'static str, Value)> 
         ("cliTarget", plain(manager.cli_target(id))),
         ("pathContext", plain(manager.path_context(id))),
         ("pasteMode", plain(manager.bracketed_paste_mode(id))),
-        ("permissionMode", plain(sessions.session_permission_mode(id))),
-        ("tearingDown", plain(sessions.is_session_teardown_in_flight(id))),
+        (
+            "permissionMode",
+            plain(sessions.session_permission_mode(id)),
+        ),
+        (
+            "tearingDown",
+            plain(sessions.is_session_teardown_in_flight(id)),
+        ),
     ]
 }
 
@@ -143,7 +160,10 @@ fn of_task(manager: &SessionManager, id: &str) -> Vec<(&'static str, Value)> {
         ("has", plain(sessions.has_session_for_task(id))),
         ("live", plain(live.map(|session| session.id))),
         ("hasLive", plain(sessions.has_live_session_for_task(id))),
-        ("liveOrStarting", plain(manager.has_live_or_starting_session(id))),
+        (
+            "liveOrStarting",
+            plain(manager.has_live_or_starting_session(id)),
+        ),
         ("panes", plain(panes)),
     ]
 }
@@ -153,7 +173,10 @@ fn as_recorded(value: Value) -> Value {
     match value {
         Value::Number(number) => match number.as_f64() {
             Some(float) if number.is_f64() && float.fract() == 0.0 && float.abs() < 9e15 => {
-                #[expect(clippy::cast_possible_truncation, reason = "it is a whole number in range")]
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "it is a whole number in range"
+                )]
                 let whole = float as i64;
                 json!(whole)
             }
@@ -173,7 +196,12 @@ fn as_recorded(value: Value) -> Value {
 pub struct Looks(RefCell<HashMap<String, String>>);
 
 impl Looks {
-    pub fn changes(&self, manager: &SessionManager, session_ids: &[String], task_ids: &[String]) -> Value {
+    pub fn changes(
+        &self,
+        manager: &SessionManager,
+        session_ids: &[String],
+        task_ids: &[String],
+    ) -> Value {
         let mut changed = Map::new();
         let mut note = |key: String, value: Value| {
             let value = as_recorded(value);

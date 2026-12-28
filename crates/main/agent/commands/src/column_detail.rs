@@ -6,11 +6,13 @@ use kangentic_shared_content::automations::describe::{
 };
 use kangentic_shared_content::automations::filter::task_filter_to_board;
 use kangentic_shared_content::automations::first_message::FirstMessageGuard;
-use kangentic_shared_content::automations::manifest::{AUTOMATION_TRIGGERS, automation_trigger_label};
+use kangentic_shared_content::automations::manifest::{
+    AUTOMATION_TRIGGERS, automation_trigger_label,
+};
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
-    AutomationTrigger, ColumnAutomation, PermissionMode, SessionSpawnStrategy, SessionTarget, SwimlaneRole,
-    TextMatchSource,
+    AutomationTrigger, ColumnAutomation, PermissionMode, SessionSpawnStrategy, SessionTarget,
+    SwimlaneRole, TextMatchSource,
 };
 use serde_json::{Value, json};
 
@@ -42,7 +44,9 @@ fn guards_of(row: &ColumnAutomation) -> Vec<String> {
             guards.push(format!("only if {text} {rule}"));
         }
         None => {
-            guards.extend(filled(row.condition.as_ref()).map(|condition| format!("only if: {condition}")));
+            guards.extend(
+                filled(row.condition.as_ref()).map(|condition| format!("only if: {condition}")),
+            );
         }
     }
     guards.extend(row.max_runs.map(|most| format!("at most {most} per task")));
@@ -62,7 +66,10 @@ fn automation_line(row: &ColumnAutomation) -> String {
 }
 
 /// `get_column_detail`
-pub(crate) fn get_column_detail(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn get_column_detail(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(name) = params.filled("column") else {
         return decline("column name is required");
     };
@@ -82,7 +89,9 @@ pub(crate) fn get_column_detail(params: Params<'_>, context: &CommandContext) ->
     } else {
         column_tasks_in_order(context, &all_tasks, &column)?
     };
-    let completed = is_done(&column).then(|| all_tasks.count_archived()).transpose()?;
+    let completed = is_done(&column)
+        .then(|| all_tasks.count_archived())
+        .transpose()?;
     let plan_exit_target = match filled(column.plan_exit_target_id.as_ref()) {
         Some(id) => swimlanes.get_by_id(id)?.map(|target| target.name),
         None => None,
@@ -157,7 +166,11 @@ pub(crate) fn get_column_detail(params: Params<'_>, context: &CommandContext) ->
             || format!("default ({DEFAULT_SPAWN_PROMPT_TEMPLATE})"),
             Clone::clone,
         );
-        let on = if column.first_message_enabled { "on" } else { "off" };
+        let on = if column.first_message_enabled {
+            "on"
+        } else {
+            "off"
+        };
         lines.push(format!("  Send first message: {on}, {message}"));
         let guard = FirstMessageGuard {
             filter: column.first_message_filter.clone(),
@@ -171,12 +184,18 @@ pub(crate) fn get_column_detail(params: Params<'_>, context: &CommandContext) ->
         lines.push(format!("  Message to agent: {message}"));
     }
     for trigger in AUTOMATION_TRIGGERS {
-        let mut group: Vec<_> = automations.iter().filter(|row| row.trigger == *trigger).collect();
+        let mut group: Vec<_> = automations
+            .iter()
+            .filter(|row| row.trigger == *trigger)
+            .collect();
         if group.is_empty() {
             continue;
         }
         group.sort_by(|left, right| left.position.get().total_cmp(&right.position.get()));
-        lines.push(format!("  {}:", automation_trigger_label(*trigger).english()));
+        lines.push(format!(
+            "  {}:",
+            automation_trigger_label(*trigger).english()
+        ));
         lines.extend(group.into_iter().map(automation_line));
     }
     for (what, value) in [

@@ -106,7 +106,11 @@ pub fn turn(value: &Value) -> Option<Shared<ChatTurn>> {
         },
         related: read("related", &value["related"])?,
         handed_count: read::<Number>("handedCount", &value["handedCount"])?,
-        searches: value["searches"].as_array()?.iter().filter_map(search).collect(),
+        searches: value["searches"]
+            .as_array()?
+            .iter()
+            .filter_map(search)
+            .collect(),
         text: read("text", &value["text"])?,
         rows: read("rows", &value["rows"])?,
         reason: read("reason", &value["reason"])?,
@@ -121,19 +125,30 @@ fn fill_graph(state: &mut KnowledgeGraphState, data: &Map<String, Value>) {
             "projectId" => state.project_id = value.as_str().map(str::to_owned),
             "projects" => state.projects = read::<Vec<_>>(name, value).unwrap_or_default().into(),
             "scopeProjectIds" => {
-                state.scope_project_ids = read::<Option<Vec<String>>>(name, value).flatten().map(Into::into);
+                state.scope_project_ids = read::<Option<Vec<String>>>(name, value)
+                    .flatten()
+                    .map(Into::into);
             }
             "scopeSnapshots" => state.scope_snapshots.change(|snapshots| {
                 let given = value.as_object().into_iter().flatten();
-                *snapshots = given.map(|(id, value)| (id.clone(), snapshot(value))).collect();
+                *snapshots = given
+                    .map(|(id, value)| (id.clone(), snapshot(value)))
+                    .collect();
             }),
             "loaded" => state.loaded = value == &json!(true),
             "thread" => state.thread.change(|thread| {
-                *thread = value.as_array().into_iter().flatten().filter_map(turn).collect();
+                *thread = value
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(turn)
+                    .collect();
             }),
             "focusedTurnId" => state.focused_turn_id = value.as_str().map(str::to_owned),
             "draftQuestion" => state.draft_question = value.as_str().unwrap_or_default().to_owned(),
-            "followUpDraft" => state.follow_up_draft = value.as_str().unwrap_or_default().to_owned(),
+            "followUpDraft" => {
+                state.follow_up_draft = value.as_str().unwrap_or_default().to_owned()
+            }
             "queuedQuestion" => state.queued_question = value.as_str().map(str::to_owned),
             _ => tracing::error!(name, "nothing fills this"),
         }
@@ -164,7 +179,8 @@ impl QuietApp {
             updater: Updater::new(Store::default(), quiet.clone()),
             reasons: Rc::new(ReasonStarts::default()),
         };
-        let computer = |name: &str, usual: &str| data["computer"][name].as_str().unwrap_or(usual).to_owned();
+        let computer =
+            |name: &str, usual: &str| data["computer"][name].as_str().unwrap_or(usual).to_owned();
         let app = KnowledgeGraphApp::new(KnowledgeGraphParts {
             graph: KnowledgeGraph::new(Store::default(), quiet.clone()),
             projects: Projects::new(project_store, quiet.clone(), configs.clone()),
@@ -212,13 +228,19 @@ impl QuietApp {
         if let Some(config) = data.get("config") {
             fill_config(&app.configs, config);
         }
-        if let Some(agents) = data.get("agentList").and_then(|agents| read("agentList", agents)) {
+        if let Some(agents) = data
+            .get("agentList")
+            .and_then(|agents| read("agentList", agents))
+        {
             drop(app.configs.set(|state| state.agent_list = agents));
         }
         if let Some(is_open) = data["settingsOpen"].as_bool() {
             drop(app.configs.set(|state| state.settings_open = is_open));
         }
-        if let Some(project) = data.get("project").and_then(|project| read("project", project)) {
+        if let Some(project) = data
+            .get("project")
+            .and_then(|project| read("project", project))
+        {
             drop(app.projects.set(|state| state.current_project = project));
         }
     }

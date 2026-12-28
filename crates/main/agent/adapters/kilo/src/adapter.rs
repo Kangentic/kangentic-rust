@@ -21,7 +21,9 @@ use kangentic_agent_common::agent::agent_detector::{AgentDetector, AgentInfo, De
 use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, title_from_answer};
 use kangentic_agent_common::agent::cli_print::{CliStart, RunCliPrintOptions};
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_launch::answer::{ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer};
+use kangentic_agent_launch::answer::{
+    ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer,
+};
 use kangentic_agent_launch::conversation::{
     MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest, cap_to_newest_entries,
 };
@@ -30,15 +32,18 @@ use kangentic_agent_launch::hooks::{
 };
 use kangentic_agent_launch::launch::FreshLaunch;
 use kangentic_agent_opencode::opencode::*;
-use kangentic_agent_opencode::spawn::{AdapterServices, AgentRunError, AnswerOptions, ParsedTranscript};
+use kangentic_agent_opencode::spawn::{
+    AdapterServices, AgentRunError, AnswerOptions, ParsedTranscript,
+};
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentExecutionServer, AgentLiveTelemetryUnsupported,
-    AgentPermissionEntry, AgentRemoteExecutionInfo, AgentRemoteExecutionInfoAuthKind,
-    AgentRemoteExecutionInfoWorkingDirectoryScope, AnswerCapabilities, Number, PermissionMode,
-    RemoteServerStatus, ResolvedExecutionTarget, SessionIdCreation, SessionIdHookLoadEvidence,
-    SessionIdStoreEvidence, TranscriptPageUnavailableReason, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentExecutionServer,
+    AgentLiveTelemetryUnsupported, AgentPermissionEntry, AgentRemoteExecutionInfo,
+    AgentRemoteExecutionInfoAuthKind, AgentRemoteExecutionInfoWorkingDirectoryScope,
+    AnswerCapabilities, Number, PermissionMode, RemoteServerStatus, ResolvedExecutionTarget,
+    SessionIdCreation, SessionIdHookLoadEvidence, SessionIdStoreEvidence,
+    TranscriptPageUnavailableReason, TranscriptToolCounts, TranscriptUsage,
 };
 use serde_json::{Map, Value, json};
 use tokio::task::spawn_blocking;
@@ -95,7 +100,9 @@ pub struct KiloAdapter {
 
 impl fmt::Debug for KiloAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("KiloAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("KiloAdapter")
+            .finish_non_exhaustive()
     }
 }
 
@@ -108,7 +115,8 @@ impl KiloAdapter {
     pub const SUPPORTS_CALLER_SESSION_ID: bool = false;
     pub const RESUME_PROMPT_DELIVERY: &'static str = "typed";
     pub const CAPTURES_INTERACTIVE_SESSION_ID: bool = true;
-    pub const KANGENTIC_MCP: AgentDetectionInfoKangenticMcp = AgentDetectionInfoKangenticMcp::PerSession;
+    pub const KANGENTIC_MCP: AgentDetectionInfoKangenticMcp =
+        AgentDetectionInfoKangenticMcp::PerSession;
     pub const DEFAULT_PERMISSION: PermissionMode = PermissionMode::AcceptEdits;
     pub const RESTORES_PERMISSION_MODE_ON_RESUME: bool = true;
     pub const STATED_PERMISSION_MODE_WINS_ON_RESUME: bool = true;
@@ -150,7 +158,10 @@ impl KiloAdapter {
     pub fn new(services: AdapterServices) -> Self {
         let detector = kilo_detector(Arc::clone(&services.detection), &services.home);
         Self {
-            store: Arc::new(OpenCodeStore::new(services.store.clone(), services.platform)),
+            store: Arc::new(OpenCodeStore::new(
+                services.store.clone(),
+                services.platform,
+            )),
             detector: Arc::new(detector),
             discovery: OpenCodeDiscovery::new(services.clone()),
             models: OpenCodeModelInventoryCache::default(),
@@ -249,11 +260,18 @@ impl KiloAdapter {
     }
 
     /// `remoteExecution.adoptTargets(targets)`
-    pub fn adopt_targets(&self, targets: impl IntoIterator<Item = (String, ResolvedExecutionTarget)>) {
+    pub fn adopt_targets(
+        &self,
+        targets: impl IntoIterator<Item = (String, ResolvedExecutionTarget)>,
+    ) {
         *held(&self.remote_targets) = targets.into_iter().collect();
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -270,7 +288,9 @@ impl KiloAdapter {
         launch: Option<&FreshLaunch>,
     ) -> SessionIdCreation {
         let Some(target) = execution_target else {
-            return SessionIdCreation::NotAsked { agent_session_id: () };
+            return SessionIdCreation::NotAsked {
+                agent_session_id: (),
+            };
         };
         let created = create_kilo_server_session(&*self.services.http, target, launch).await;
         let mut failures = held(&self.remote_failures);
@@ -281,17 +301,25 @@ impl KiloAdapter {
             }
             Err(failure) => {
                 failures.insert(working_directory.to_owned(), failure);
-                SessionIdCreation::Failed { agent_session_id: () }
+                SessionIdCreation::Failed {
+                    agent_session_id: (),
+                }
             }
         }
     }
 
     /// `abandonFreshSession(sessionId, executionTarget)`. It does not wait for the server. Has to be called inside a
     /// tokio runtime.
-    pub fn abandon_fresh_session(&self, session_id: &str, execution_target: &ResolvedExecutionTarget) {
+    pub fn abandon_fresh_session(
+        &self,
+        session_id: &str,
+        execution_target: &ResolvedExecutionTarget,
+    ) {
         let http = Arc::clone(&self.services.http);
         let (target, session_id) = (execution_target.clone(), session_id.to_owned());
-        tokio::spawn(async move { abandon_kilo_server_session(&*http, &target, &session_id).await });
+        tokio::spawn(
+            async move { abandon_kilo_server_session(&*http, &target, &session_id).await },
+        );
     }
 
     /// `probeAuth(cliPath)`: `true` with a login. Without one it is not known, because Kilo's own gateway needs none.
@@ -311,7 +339,8 @@ impl KiloAdapter {
         let failure = held(&self.remote_failures).get(&options.cwd).cloned();
         let failure = failure.as_deref();
         // A refusal leaves what is known of the folder as it was.
-        let command = build_kilo_command(options, version.as_deref(), failure, self.services.platform)?;
+        let command =
+            build_kilo_command(options, version.as_deref(), failure, self.services.platform)?;
         held(&self.remote_failures).remove(&options.cwd);
         let mut targets = held(&self.remote_targets);
         match &options.execution_target {
@@ -382,7 +411,8 @@ impl KiloAdapter {
         spawned_at_ms: Option<i64>,
         events_output_path: Option<&str>,
     ) -> SessionIdHookLoadEvidence {
-        let Some(events_output_path) = filled(events_output_path).filter(|_| !self.is_remote(cwd)) else {
+        let Some(events_output_path) = filled(events_output_path).filter(|_| !self.is_remote(cwd))
+        else {
             return SessionIdHookLoadEvidence::Unknown;
         };
         read_plugin_load_evidence(
@@ -464,7 +494,8 @@ impl KiloAdapter {
     #[must_use]
     pub fn transcript_usage(&self, input: &OpenCodeTranscriptInput<'_>) -> Option<TranscriptUsage> {
         let agent_session_id = self.local_session_id(input)?;
-        self.store.transcript_usage(&self.database(), agent_session_id)
+        self.store
+            .transcript_usage(&self.database(), agent_session_id)
     }
 
     /// `transcriptToolCounts(input)`
@@ -497,7 +528,8 @@ impl KiloAdapter {
         cwd: &str,
     ) -> Option<SubagentTranscriptSignature> {
         let agent_session_id = self.local_session_of(agent_session_id, cwd)?;
-        self.store.subagent_signature(&self.database(), agent_session_id)
+        self.store
+            .subagent_signature(&self.database(), agent_session_id)
     }
 
     /// `parseSubagentUsage(agentSessionId, cwd)`: whole and empty for a session on a server.
@@ -556,13 +588,19 @@ impl KiloAdapter {
         request: &TranscriptPageReadRequest,
     ) -> TranscriptPageRead {
         if self.is_remote(cwd) {
-            return TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::UnsupportedAgent);
+            return TranscriptPageRead::Unavailable(
+                TranscriptPageUnavailableReason::UnsupportedAgent,
+            );
         }
         self.store.page(&self.database(), agent_session_id, request)
     }
 
     /// `discoverCapabilities(cliPath, forceRefresh)`: waits for the models only when it is forced to.
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         let capabilities = self.discovery.capabilities(cli_path, None).await;
         if capabilities.supports_model_override != Some(true) {
             return capabilities;
@@ -571,7 +609,9 @@ impl KiloAdapter {
             let (discovery, cli_path) = (self.discovery.clone(), cli_path.to_owned());
             async move { discovery.models(&cli_path, None).await }
         };
-        let inventory = self.models.inventory_for(cli_path, force_refresh, read_models);
+        let inventory = self
+            .models
+            .inventory_for(cli_path, force_refresh, read_models);
         match inventory.await {
             Some(inventory) => AgentCapabilities {
                 models: Some(inventory.models.clone()),
@@ -650,9 +690,12 @@ impl KiloAdapter {
             }
             None => None,
         };
-        let relay = start_run_mcp_relay(directory, platform, server.as_ref(), |directory, events_path| {
-            (self.services.start_hook_inbox)(directory, events_path)
-        });
+        let relay = start_run_mcp_relay(
+            directory,
+            platform,
+            server.as_ref(),
+            |directory, events_path| (self.services.start_hook_inbox)(directory, events_path),
+        );
         let variables = |environment: IndexMap<String, String>| {
             let given = environment.into_iter();
             given.map(|(name, value)| (name, Some(value))).collect()
@@ -675,7 +718,9 @@ impl KiloAdapter {
                     *seen = open_code_session_id(line);
                 }
                 drop(seen);
-                if let (Some(on_event), Some(event)) = (&mut on_event, open_code_answer_events(line)) {
+                if let (Some(on_event), Some(event)) =
+                    (&mut on_event, open_code_answer_events(line))
+                {
                     on_event(event);
                 }
             });

@@ -87,7 +87,11 @@ impl AppSessions {
     }
 
     /// Where the session's task goes. `None` when it stays.
-    fn plan_exit_move(&self, session_id: &str, project_id: &str) -> Result<Option<PlanExitMove>, Failure> {
+    fn plan_exit_move(
+        &self,
+        session_id: &str,
+        project_id: &str,
+    ) -> Result<Option<PlanExitMove>, Failure> {
         let parts = &self.parts;
         if parts.sessions.get(session_id).is_none() {
             return Ok(None);
@@ -118,7 +122,11 @@ impl AppSessions {
     }
 
     /// `performPlanExitMove`
-    fn move_after_plan(&self, planned: &PlanExitMove, expected_from: Option<&str>) -> Work<'static, ()> {
+    fn move_after_plan(
+        &self,
+        planned: &PlanExitMove,
+        expected_from: Option<&str>,
+    ) -> Work<'static, ()> {
         let target = &planned.target_name;
         self.parts.moves.move_task(SessionMove {
             task_id: planned.task_id.clone(),
@@ -144,7 +152,13 @@ impl AppSessions {
 
     /// `retryPlanExitMove`
     async fn retry_plan_exit(&self, planned: &PlanExitMove, first_error: &(dyn Error + 'static)) {
-        if self.parts.repos.databases.open(&planned.project_id).is_none() {
+        if self
+            .parts
+            .repos
+            .databases
+            .open(&planned.project_id)
+            .is_none()
+        {
             return;
         }
         let lock = self.parts.locks.lock(&planned.task_id).await;

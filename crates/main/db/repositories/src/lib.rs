@@ -56,30 +56,38 @@ pub use agent_accounts::{
     AccountUsageSource, AgentAccountIdentityUpdate, AgentAccountInsert, AgentAccountRepository,
 };
 pub use attachment_files::{
-    AttachmentFiles, FileToAttach, LocalAttachmentFiles, MAX_ATTACHMENT_BYTES, attachment_disk_name,
-    attachment_from_bytes, attachment_too_large_message, media_type_for_filename, read_file_as_attachment,
-    sanitize_attachment_filename,
+    AttachmentFiles, FileToAttach, LocalAttachmentFiles, MAX_ATTACHMENT_BYTES,
+    attachment_disk_name, attachment_from_bytes, attachment_too_large_message,
+    media_type_for_filename, read_file_as_attachment, sanitize_attachment_filename,
 };
-pub use attachments::{AttachmentRepository, BacklogAttachmentRepository, NewAttachment, ReplacePathPrefix};
+pub use attachments::{
+    AttachmentRepository, BacklogAttachmentRepository, NewAttachment, ReplacePathPrefix,
+};
 pub use automation_runs::{
-    AUTOMATION_RUN_RETENTION, AUTOMATION_RUNS_LISTED, AutomationRunRepository, ColumnStop, ColumnStopCause,
-    RunAutomation, RunConditionAnswer, RunFinalLineAnswer, RunRevisionResult, StartRunInput,
-    TASK_RUNS_LISTED, WORKFLOW_RUNS_KEPT_AFTER_DONE_MS, WorkflowRecovery, WorkflowStall, WorkflowStepCheck,
-    WorkflowTask, workflow_keeps_runs,
+    AUTOMATION_RUN_RETENTION, AUTOMATION_RUNS_LISTED, AutomationRunRepository, ColumnStop,
+    ColumnStopCause, RunAutomation, RunConditionAnswer, RunFinalLineAnswer, RunRevisionResult,
+    StartRunInput, TASK_RUNS_LISTED, WORKFLOW_RUNS_KEPT_AFTER_DONE_MS, WorkflowRecovery,
+    WorkflowStall, WorkflowStepCheck, WorkflowTask, workflow_keeps_runs,
 };
 pub use automations::{
-    AutomationRepository, column_name_key, is_whole_max_runs, normalize_condition, normalize_final_line,
-    normalize_max_runs, rename_automation_column_references,
+    AutomationRepository, column_name_key, is_whole_max_runs, normalize_condition,
+    normalize_final_line, normalize_max_runs, rename_automation_column_references,
 };
 pub use background_calls::{
-    BackgroundCallGroupRow, BackgroundCallRepository, RecordBackgroundCallInput, TaskBackgroundCallRow,
+    BackgroundCallGroupRow, BackgroundCallRepository, RecordBackgroundCallInput,
+    TaskBackgroundCallRow,
 };
 pub use backlog::{BacklogRepository, ExternalOrigin};
 pub use command_terminal_history::{
-    CommandTerminalHistoryRepository, CommandTerminalHistoryRow, RecordConversationInput, TerminalGrid,
+    CommandTerminalHistoryRepository, CommandTerminalHistoryRow, RecordConversationInput,
+    TerminalGrid,
 };
-pub use design_agent_usage::{DesignAgentUsageRepository, DesignAgentUsageRow, RecordDesignAgentUsageInput};
-pub use design_guide_deliveries::{DesignGuideDeliveryRepository, GUIDE_DELIVERY_KEPT_MS, design_guide_key};
+pub use design_agent_usage::{
+    DesignAgentUsageRepository, DesignAgentUsageRow, RecordDesignAgentUsageInput,
+};
+pub use design_guide_deliveries::{
+    DesignGuideDeliveryRepository, GUIDE_DELIVERY_KEPT_MS, design_guide_key,
+};
 pub use dev_ports::{DevPortListener, DevPortListeners, DevPortRepository};
 pub use error::RepositoryError;
 pub use handoffs::{HandoffInput, HandoffRepository};
@@ -96,8 +104,8 @@ pub use sent_session_messages::{
     HeldMessageCaller, HeldSessionMessage, MessageTarget, SentSessionMessageRepository,
 };
 pub use session_marks::{
-    CarriedOwnerTurn, HELD_PAUSE_SOURCES, OwedMessage, StoredTurnPosition, parse_carried_owner_turn,
-    parse_stored_turn_position, serialize_owed_messages,
+    CarriedOwnerTurn, HELD_PAUSE_SOURCES, OwedMessage, StoredTurnPosition,
+    parse_carried_owner_turn, parse_stored_turn_position, serialize_owed_messages,
 };
 pub use session_typed_messages::{
     SessionTypedMessageRepository, TYPED_MESSAGES_KEPT_PER_SESSION, typed_message_key,
@@ -120,10 +128,11 @@ pub use tool_breakdowns::{MergeToolBreakdowns, ToolCallTotals, parse_tool_breakd
 pub use transcripts::{TranscriptRepository, TranscriptTail};
 pub use usage_history::{
     DesignAgentGroupRow, RecordSessionUsageInput, RepresentedUsage, TurnWindow, UsageCostGroupRow,
-    UsageHistoryGitStatsInput, UsageHistoryRepository, UsageRollupRow, UsageWindow, UsageWindowTotals,
+    UsageHistoryGitStatsInput, UsageHistoryRepository, UsageRollupRow, UsageWindow,
+    UsageWindowTotals,
 };
 pub use workflow_home_links::WorkflowHomeLinks;
 pub use workflows::{
-    SUPERSEDED_MOVE_REASON_PREFIX, UNTITLED_WORKFLOW, WORKFLOW_COLOR_SLOTS, WorkflowAgentConversation,
-    WorkflowCreateInput, WorkflowRepository, parse_draft,
+    SUPERSEDED_MOVE_REASON_PREFIX, UNTITLED_WORKFLOW, WORKFLOW_COLOR_SLOTS,
+    WorkflowAgentConversation, WorkflowCreateInput, WorkflowRepository, parse_draft,
 };

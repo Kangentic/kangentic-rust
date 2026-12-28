@@ -17,7 +17,9 @@ fn file() -> Option<&'static OsString> {
 /// Writes down that `step` is done now. The window and its core write to the same file, a line at a time.
 pub fn mark(step: &str) {
     let Some(file) = file() else { return };
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     let line = format!("{step} {:.3}\n", now.as_secs_f64() * 1000.0);
     // A step that is missing in the file is missing in the table, which says so.
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(file) {

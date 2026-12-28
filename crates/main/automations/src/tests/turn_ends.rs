@@ -31,8 +31,9 @@ use crate::condition_check::{
 use crate::move_message_outcome::MoveMessageOutcome;
 use crate::turn_app::{AgentMessage, AgentSessions, InjectionVerifiers, RowMove, RowMoves};
 use crate::turn_end::{
-    CarriedTurns, ColumnStopJudgment, MessageToSession, MoveFromRow, MoveParts, MovesFromRows, OwnerTurns,
-    StoppedTurn, TextObserver, TurnAnchored, TurnOfSession, TurnReader, TypedMessages, reads_carried_turn,
+    CarriedTurns, ColumnStopJudgment, MessageToSession, MoveFromRow, MoveParts, MovesFromRows,
+    OwnerTurns, StoppedTurn, TextObserver, TurnAnchored, TurnOfSession, TurnReader, TypedMessages,
+    reads_carried_turn,
 };
 
 const FIRST_COLUMN: &str = "00000000-0000-4000-8000-000000000001";
@@ -111,8 +112,15 @@ pub(super) struct TestVerifiers {
 }
 
 impl InjectionVerifiers for TestVerifiers {
-    fn for_agent(&self, project_id: &str, agent: Option<&str>, task_id: &str) -> Option<CommandVerifier> {
-        self.asked.borrow_mut().push(json!([project_id, agent, task_id]));
+    fn for_agent(
+        &self,
+        project_id: &str,
+        agent: Option<&str>,
+        task_id: &str,
+    ) -> Option<CommandVerifier> {
+        self.asked
+            .borrow_mut()
+            .push(json!([project_id, agent, task_id]));
         self.has_one.get().then(any_verifier)
     }
 }
@@ -326,7 +334,9 @@ impl App {
             "owners" => {
                 let session = self.terminal().get(&values.text(0)).unwrap();
                 let database = self.state.open(&values.text(1));
-                let owners = typed.owners_messages(&session, database.as_deref()).unwrap();
+                let owners = typed
+                    .owners_messages(&session, database.as_deref())
+                    .unwrap();
                 let messages: Vec<String> = values.get(2);
                 return Some(now(json!(owners.map(|owners| {
                     let is_owners = messages.iter().map(|message| owners.is_owners(message));
@@ -369,10 +379,15 @@ impl App {
                 })
             }
             "user-messages" => {
-                let (turn, earlier) = (turn_of(&values.get(0)), values.get::<Option<Vec<String>>>(1));
+                let (turn, earlier) = (
+                    turn_of(&values.get(0)),
+                    values.get::<Option<Vec<String>>>(1),
+                );
                 Answer::later(async move {
                     let earlier = earlier.unwrap_or_default();
-                    Ok(read_json(&reader.user_messages(&turn, 3_000.0, &earlier).await))
+                    Ok(read_json(
+                        &reader.user_messages(&turn, 3_000.0, &earlier).await,
+                    ))
                 })
             }
             "reports-user" => match reader.reports_user_messages("project", &values.text(0)) {
@@ -385,7 +400,9 @@ impl App {
             }
             "owners-call" => {
                 let session_id = values.get::<Option<String>>(0);
-                Answer::later(async move { Ok(json!(owners.is_owners_call(session_id.as_deref()).await)) })
+                Answer::later(async move {
+                    Ok(json!(owners.is_owners_call(session_id.as_deref()).await))
+                })
             }
             _ => return None,
         })
@@ -428,9 +445,9 @@ impl App {
                 let from = values.get::<Option<String>>(1);
                 let from = from.as_deref().unwrap_or(FIRST_COLUMN);
                 let asked = self.asked(&values.get(0), from);
-                Some(Answer::later(
-                    async move { Ok(json!(moves.move_task(asked).await?)) },
-                ))
+                Some(Answer::later(async move {
+                    Ok(json!(moves.move_task(asked).await?))
+                }))
             }
             "follow" => {
                 let project = values.get::<Option<String>>(3);
@@ -460,7 +477,10 @@ impl App {
                     idle_without_quiet_ms: options["idleWithoutQuietMs"].as_f64(),
                 };
                 Some(Answer::later(async move {
-                    moves.deliver_to_session(message).await.map(|()| Value::Null)
+                    moves
+                        .deliver_to_session(message)
+                        .await
+                        .map(|()| Value::Null)
                 }))
             }
             "supersede" => {
@@ -716,7 +736,10 @@ fn the_message_of_a_move_goes_on_without_its_blanks() {
 #[test]
 fn a_message_of_a_workflows_task_does_not_wait_for_background_work() {
     for (is_step, detail) in [
-        (true, "Moved to Testing, with a message the agent there received."),
+        (
+            true,
+            "Moved to Testing, with a message the agent there received.",
+        ),
         (false, "Moved"),
     ] {
         let bench = Bench::new();

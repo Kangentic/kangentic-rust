@@ -5,8 +5,7 @@ pub const PLAIN_CONTEXT_BAR_CLASS: &str = "min-h-8 bg-surface/80 border-t border
 
 pub const PILL: &str =
     "px-2 py-0.5 rounded border border-transparent bg-surface-raised whitespace-nowrap select-none";
-const PROVISIONAL_PILL: &str =
-    "px-2 py-0.5 rounded border border-dashed border-edge bg-transparent whitespace-nowrap select-none";
+const PROVISIONAL_PILL: &str = "px-2 py-0.5 rounded border border-dashed border-edge bg-transparent whitespace-nowrap select-none";
 
 /// A dashed pill is a value from the settings that the agent has not confirmed.
 #[must_use]

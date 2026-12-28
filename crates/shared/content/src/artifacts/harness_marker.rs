@@ -8,7 +8,9 @@ pub const HARNESS_STYLE_ATTRIBUTE: &str = "data-kangentic-harness";
 mod tests {
     #[test]
     fn is_the_same_name() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "harness-style-attribute") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "harness-style-attribute")
+        {
             case.assert_returns(&super::HARNESS_STYLE_ATTRIBUTE);
         }
     }

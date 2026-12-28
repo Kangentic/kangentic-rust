@@ -118,7 +118,10 @@ fn a_heading_of_what_was_found_goes_to_its_tab() {
         went.push(panel.open_tab());
     }
     went.sort_unstable();
-    assert_eq!(went, ["agent", "general", "general", "git", "notifications"]);
+    assert_eq!(
+        went,
+        ["agent", "general", "general", "git", "notifications"]
+    );
 }
 
 #[test]

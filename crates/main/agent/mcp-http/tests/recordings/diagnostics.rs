@@ -64,7 +64,8 @@ impl RunningApp for Running {
             let paths = AgentPaths::for_project(&project.path, remote, Platform::Linux);
             ProjectWorktrees {
                 location: paths.location(),
-                shell_folder: (paths.location() == ValueLocation::Host).then_some(paths.shell_folder),
+                shell_folder: (paths.location() == ValueLocation::Host)
+                    .then_some(paths.shell_folder),
                 project_path: paths.project_folder,
                 project_id: project.id,
                 project_name: project.name,
@@ -134,8 +135,14 @@ async fn says_that_the_load_is_of_this_computer() {
     let world = World::new(json!({}));
     let read = diagnostics(&world, None);
     give(&agent, world, read);
-    let answer = agent.call("kangentic_get_process_metrics", &json!({})).await;
-    let names: Vec<_> = answer["structuredContent"].as_object().unwrap().keys().collect();
+    let answer = agent
+        .call("kangentic_get_process_metrics", &json!({}))
+        .await;
+    let names: Vec<_> = answer["structuredContent"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .collect();
     assert_eq!(names[..2], ["location", "ts"]);
     let mut expected = json!(metrics());
     expected["location"] = json!("local");

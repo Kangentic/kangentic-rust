@@ -21,7 +21,11 @@ const MAX_RECORDED_LAUNCHES: usize = 8;
 ///
 /// # Errors
 /// When the file cannot be written.
-pub fn record_abandoned_launches(disk: &dyn Disk, file: &Path, launches: &[Tags]) -> Result<(), DiskError> {
+pub fn record_abandoned_launches(
+    disk: &dyn Disk,
+    file: &Path,
+    launches: &[Tags],
+) -> Result<(), DiskError> {
     if launches.is_empty() {
         return Ok(());
     }
@@ -45,13 +49,21 @@ fn safe_tags_of(value: &Value) -> Option<Tags> {
 ///
 /// # Errors
 /// When the file cannot be deleted. Nothing is reported then.
-pub fn report_abandoned_launches(files: &dyn Files, file: &str, reporter: &LaunchReporter) -> io::Result<()> {
+pub fn report_abandoned_launches(
+    files: &dyn Files,
+    file: &str,
+    reporter: &LaunchReporter,
+) -> io::Result<()> {
     let Ok(contents) = files.read_text(file) else {
         return Ok(());
     };
-    files
-        .remove_file(file)
-        .or_else(|error| if is_not_found(&error) { Ok(()) } else { Err(error) })?;
+    files.remove_file(file).or_else(|error| {
+        if is_not_found(&error) {
+            Ok(())
+        } else {
+            Err(error)
+        }
+    })?;
     let Ok(Value::Array(launches)) = serde_json::from_str(&contents) else {
         return Ok(());
     };

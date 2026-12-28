@@ -22,8 +22,12 @@ pub fn arrange_start<'a>(
     places: impl IntoIterator<Item = (&'a str, Point)>,
     edges: &[LaidOutEdge],
 ) -> ArrangeStart {
-    let places = places.into_iter().map(|(key, place)| (key.to_owned(), place));
-    let edge_shapes = edges.iter().map(|edge| (edge.id.clone(), edge.waypoints.clone()));
+    let places = places
+        .into_iter()
+        .map(|(key, place)| (key.to_owned(), place));
+    let edge_shapes = edges
+        .iter()
+        .map(|edge| (edge.id.clone(), edge.waypoints.clone()));
     ArrangeStart {
         places: places.collect(),
         edge_shapes: edge_shapes.collect(),
@@ -49,7 +53,11 @@ pub fn arrange_change<'a>(
             || moved_keys.contains(&edge.blocked_key)
             || start.edge_shapes.get(&edge.id) != Some(&edge.waypoints)
     };
-    let hidden_edge_ids = edges.iter().filter(hides).map(|edge| edge.id.clone()).collect();
+    let hidden_edge_ids = edges
+        .iter()
+        .filter(hides)
+        .map(|edge| edge.id.clone())
+        .collect();
     Some(ArrangeChange {
         moved_keys,
         hidden_edge_ids,

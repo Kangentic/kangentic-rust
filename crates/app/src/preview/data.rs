@@ -94,7 +94,10 @@ fn trash_name(data: &Path) -> io::Result<OsString> {
 /// over by then. When it does not start, the next preview starts one.
 pub fn start_sweeper() -> io::Result<()> {
     let mut sweeper = plain(&std::env::current_exe()?, &std::env::temp_dir());
-    sweeper.arg(SWEEPER).env_remove(TASK_TAG).env_remove(DATA_DIR);
+    sweeper
+        .arg(SWEEPER)
+        .env_remove(TASK_TAG)
+        .env_remove(DATA_DIR);
     start_detached(&mut sweeper).map(drop)
 }
 
@@ -112,7 +115,13 @@ pub fn sweep(data: &Path) {
 
 /// What the original's `dev.js` writes, so the board shows at once: the first steps are done, and nothing is new. `agent` is
 /// the program of the mock agent, when the preview has that one.
-pub fn seed(data: &Path, checkout: &Path, version: &str, now: &str, agent: Option<&Path>) -> io::Result<()> {
+pub fn seed(
+    data: &Path,
+    checkout: &Path,
+    version: &str,
+    now: &str,
+    agent: Option<&Path>,
+) -> io::Result<()> {
     let mut config = json!({
         "hasCompletedFirstRun": true,
         "lastWhatsNewShownVersion": version,
@@ -124,7 +133,10 @@ pub fn seed(data: &Path, checkout: &Path, version: &str, now: &str, agent: Optio
     write(&data.join("config.json"), &config)?;
     let feed = fs::read(checkout.join("announcements.json"))?;
     let feed: Value = serde_json::from_slice(&feed)?;
-    write(&data.join("announcements-archive.json"), &archive_of(&feed, now))
+    write(
+        &data.join("announcements-archive.json"),
+        &archive_of(&feed, now),
+    )
 }
 
 fn write(file: &Path, value: &Value) -> io::Result<()> {
@@ -134,10 +146,9 @@ fn write(file: &Path, value: &Value) -> io::Result<()> {
 /// Every announcement, as read.
 fn archive_of(feed: &Value, now: &str) -> Value {
     let announcements = feed.get("announcements").and_then(Value::as_array);
-    let read = announcements
-        .into_iter()
-        .flatten()
-        .map(|announcement| json!({ "announcement": announcement, "firstSeenAt": now, "readAt": now }));
+    let read = announcements.into_iter().flatten().map(
+        |announcement| json!({ "announcement": announcement, "firstSeenAt": now, "readAt": now }),
+    );
     Value::Array(read.collect())
 }
 

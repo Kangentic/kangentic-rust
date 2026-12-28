@@ -70,7 +70,9 @@ fn session_permission_flags(mode: PermissionMode, has_reviewer: bool) -> Vec<&'s
         PermissionMode::AcceptEdits => ("workspace-write", "never"),
         PermissionMode::Auto if has_reviewer => return vec![APPROVE_FOR_ME_FLAG],
         PermissionMode::Default | PermissionMode::Auto => ("workspace-write", "on-request"),
-        PermissionMode::BypassPermissions => return vec!["--dangerously-bypass-approvals-and-sandbox"],
+        PermissionMode::BypassPermissions => {
+            return vec!["--dangerously-bypass-approvals-and-sandbox"];
+        }
     };
     let mut flags = vec!["--sandbox", sandbox, "--ask-for-approval", approval];
     if has_reviewer && approval == "on-request" {
@@ -95,7 +97,9 @@ fn exec_permission_flags(
         }
         PermissionMode::Auto if has_reviewer => return (Some(APPROVE_FOR_ME_FLAG), Vec::new()),
         PermissionMode::Plan | PermissionMode::DontAsk => "read-only",
-        PermissionMode::Default | PermissionMode::AcceptEdits | PermissionMode::Auto => "workspace-write",
+        PermissionMode::Default | PermissionMode::AcceptEdits | PermissionMode::Auto => {
+            "workspace-write"
+        }
     };
     // `codex exec resume` has no flag for the sandbox.
     let flags = if is_resume {
@@ -110,7 +114,8 @@ fn exec_permission_flags(
 fn effort_override(effort: Option<&str>) -> Option<String> {
     let level = js::trim(effort?);
     let is_plain = |unit: u8| unit.is_ascii_alphanumeric() || matches!(unit, b'_' | b'-');
-    (!level.is_empty() && level.bytes().all(is_plain)).then(|| format!("model_reasoning_effort={level}"))
+    (!level.is_empty() && level.bytes().all(is_plain))
+        .then(|| format!("model_reasoning_effort={level}"))
 }
 
 /// `codexEffortExecArgs(effort)`: the effort for a `codex exec` that no shell starts.
@@ -202,7 +207,11 @@ impl Builder<'_> {
         // Each part is quoted by itself. One that is a plain word stays as it is.
         let mut parts = vec![program.to_owned()];
         let (before_resume, permission_flags) = if is_exec {
-            exec_permission_flags(options.permission_mode, resumed.is_some(), self.has_reviewer())
+            exec_permission_flags(
+                options.permission_mode,
+                resumed.is_some(),
+                self.has_reviewer(),
+            )
         } else {
             let flags = session_permission_flags(options.permission_mode, self.has_reviewer());
             (None, flags.into_iter().map(str::to_owned).collect())
@@ -295,13 +304,19 @@ impl Builder<'_> {
                 return Vec::new();
             }
         };
-        if !is_safe_literal(&launch.command) || !launch.args.iter().all(|value| is_safe_literal(value)) {
+        if !is_safe_literal(&launch.command)
+            || !launch.args.iter().all(|value| is_safe_literal(value))
+        {
             tracing::warn!(
                 "[codex] The WSL MCP bridge path holds a character Codex cannot be passed safely; the session runs without Kangentic tools"
             );
             return Vec::new();
         }
-        let args: Vec<String> = launch.args.iter().map(|value| format!("'{value}'")).collect();
+        let args: Vec<String> = launch
+            .args
+            .iter()
+            .map(|value| format!("'{value}'"))
+            .collect();
         vec![
             format!("mcp_servers.kangentic.command='{}'", launch.command),
             format!("mcp_servers.kangentic.args=[{}]", args.join(",")),
@@ -313,7 +328,8 @@ impl Builder<'_> {
     /// down only a part of its environment, and what the task left running could then not be found.
     fn task_tag_override(&self) -> Option<String> {
         let tag = self.options.task_process_tag.as_deref()?;
-        is_valid_task_tag(tag).then(|| format!("shell_environment_policy.set.{TASK_PROCESS_TAG_ENV}={tag}"))
+        is_valid_task_tag(tag)
+            .then(|| format!("shell_environment_policy.set.{TASK_PROCESS_TAG_ENV}={tag}"))
     }
 
     /// `buildHookArgs(options)`: the hooks and Codex's trust in them, or nothing when one of the two is missing.
@@ -343,7 +359,8 @@ impl Builder<'_> {
             CodexHookRunner::Program
         };
         // Nobody waits for the user when Codex's own reviewer answers.
-        let user_answers = !(self.options.permission_mode == PermissionMode::Auto && self.has_reviewer());
+        let user_answers =
+            !(self.options.permission_mode == PermissionMode::Auto && self.has_reviewer());
         let mut values = build_codex_hook_overrides(
             self.machine.platform,
             runner,

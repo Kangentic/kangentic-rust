@@ -16,11 +16,16 @@ use kangentic_agent_common::utility_process::commit_ceiling::{
     HEAVY_IDLE_SHUTDOWN_MS, ProcessMemory, WORKER_COMMIT_CEILING_BYTES, read_process_commit_bytes,
 };
 use kangentic_agent_common::utility_process::restart_policy::{
-    UtilityCrashCause, UtilityCrashDetail, UtilityCrashRun, UtilityRestartPolicy, UtilityRestartPolicyOptions,
+    UtilityCrashCause, UtilityCrashDetail, UtilityCrashRun, UtilityRestartPolicy,
+    UtilityRestartPolicyOptions,
 };
-use kangentic_agent_common::utility_process::stderr_tail::{StderrSource, StderrTail, capture_worker_stderr};
+use kangentic_agent_common::utility_process::stderr_tail::{
+    StderrSource, StderrTail, capture_worker_stderr,
+};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails, send_handled_failure};
+use kangentic_analytics::analytics::handled_report::{
+    ErrorReports, ReportDetails, send_handled_failure,
+};
 use kangentic_config::outside::Later;
 use kangentic_retrieval_index::types::{EmbedOptions, Embedded, Embedder};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -81,7 +86,14 @@ pub fn resolve_device_chain(
     if acceleration == KnowledgeGraphAcceleration::Cpu {
         return vec!["cpu"];
     }
-    vec![if platform.is_windows() { "dml" } else { "webgpu" }, "cpu"]
+    vec![
+        if platform.is_windows() {
+            "dml"
+        } else {
+            "webgpu"
+        },
+        "cpu",
+    ]
 }
 
 /// The app around the clients.
@@ -371,7 +383,11 @@ impl Inner {
             dtype: self.model.dtype,
             pooling: self.model.pooling,
             query_prefix: self.model.query_prefix.to_owned(),
-            devices: self.devices.iter().map(|device| (*device).to_owned()).collect(),
+            devices: self
+                .devices
+                .iter()
+                .map(|device| (*device).to_owned())
+                .collect(),
         }));
         state.worker = Some(Worker {
             number,
@@ -420,7 +436,9 @@ impl Inner {
         if state.worker_mut(number).is_none() {
             return;
         }
-        let Some(worker) = state.worker.take() else { return };
+        let Some(worker) = state.worker.take() else {
+            return;
+        };
         state.idle_timer = None;
         state.active_device = None;
         state.fail_pending();
@@ -472,7 +490,11 @@ impl Inner {
         }
         match step {
             IdleStep::Look if !self.is_over_ceiling(&state) => {
-                self.start_idle_timer(&mut state, IDLE_SHUTDOWN - HEAVY_IDLE_SHUTDOWN, IdleStep::End);
+                self.start_idle_timer(
+                    &mut state,
+                    IDLE_SHUTDOWN - HEAVY_IDLE_SHUTDOWN,
+                    IdleStep::End,
+                );
             }
             IdleStep::Look | IdleStep::End => state.kill_worker(),
         }
@@ -499,16 +521,26 @@ fn set_ready(ready: &watch::Sender<Option<bool>>, is_ready: bool) {
 
 impl State {
     fn worker_mut(&mut self, number: u64) -> Option<&mut Worker> {
-        self.worker.as_mut().filter(|worker| worker.number == number)
+        self.worker
+            .as_mut()
+            .filter(|worker| worker.number == number)
     }
 
-    fn send(&mut self, texts: Vec<String>, is_query: bool) -> Option<(u64, oneshot::Receiver<Vectors>)> {
+    fn send(
+        &mut self,
+        texts: Vec<String>,
+        is_query: bool,
+    ) -> Option<(u64, oneshot::Receiver<Vectors>)> {
         let worker = self.worker.as_ref()?;
         self.last_request += 1;
         let id = self.last_request;
         let (settle, answer) = oneshot::channel();
         self.pending.insert(id, settle);
-        worker.process.send(EmbedRequest::Embed { id, texts, is_query });
+        worker.process.send(EmbedRequest::Embed {
+            id,
+            texts,
+            is_query,
+        });
         Some((id, answer))
     }
 
@@ -535,7 +567,9 @@ impl Shared {
             ..Facts::default()
         };
         let details = ReportDetails {
-            tags: [("stage".to_owned(), "init".to_owned())].into_iter().collect(),
+            tags: [("stage".to_owned(), "init".to_owned())]
+                .into_iter()
+                .collect(),
             fingerprint: Some(vec!["embed-worker".to_owned(), "init".to_owned()]),
             ..ReportDetails::default()
         };
@@ -549,12 +583,18 @@ impl Shared {
 }
 
 /// Passes on what one worker says until it is gone.
-async fn follow(client: Weak<Inner>, number: u64, mut events: mpsc::UnboundedReceiver<EmbedWorkerEvent>) {
+async fn follow(
+    client: Weak<Inner>,
+    number: u64,
+    mut events: mpsc::UnboundedReceiver<EmbedWorkerEvent>,
+) {
     let mut exit_code = None;
     while let Some(event) = events.recv().await {
         match event {
             EmbedWorkerEvent::Reply(reply) => {
-                let Some(client) = client.upgrade() else { return };
+                let Some(client) = client.upgrade() else {
+                    return;
+                };
                 client.on_reply(number, reply);
             }
             EmbedWorkerEvent::Exited(code) => {
@@ -570,7 +610,9 @@ async fn follow(client: Weak<Inner>, number: u64, mut events: mpsc::UnboundedRec
 
 impl Embedder for EmbedClient {
     fn embed(&self, texts: Vec<String>, options: EmbedOptions) -> Later<Embedded> {
-        let limit = options.timeout_ms.map_or(DEFAULT_TIMEOUT, Duration::from_millis);
+        let limit = options
+            .timeout_ms
+            .map_or(DEFAULT_TIMEOUT, Duration::from_millis);
         self.0.embed(texts, limit, options.is_query, false)
     }
 

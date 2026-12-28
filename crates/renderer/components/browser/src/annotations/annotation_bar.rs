@@ -24,7 +24,12 @@ pub enum AnnotationBarCorner {
 }
 
 impl AnnotationBarCorner {
-    const ALL: [Self; 4] = [Self::TopRight, Self::TopLeft, Self::BottomRight, Self::BottomLeft];
+    const ALL: [Self; 4] = [
+        Self::TopRight,
+        Self::TopLeft,
+        Self::BottomRight,
+        Self::BottomLeft,
+    ];
 
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -53,7 +58,8 @@ fn storage_key(project_id: Option<&str>) -> String {
 /// Where the bar was in this project. The top right corner when nothing says so.
 #[must_use]
 pub fn read_bar_corner(project_id: Option<&str>) -> AnnotationBarCorner {
-    let kept = local_storage().and_then(|storage| storage.get_item(&storage_key(project_id)).ok()?);
+    let kept =
+        local_storage().and_then(|storage| storage.get_item(&storage_key(project_id)).ok()?);
     let is_kept = |corner: &AnnotationBarCorner| kept.as_deref() == Some(corner.as_str());
     AnnotationBarCorner::ALL
         .into_iter()

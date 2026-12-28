@@ -66,7 +66,8 @@ pub fn stored_upload_name(filename: &str) -> String {
 
 /// The phone's name to show: one line, without a folder, and not too long.
 pub(super) fn display_name(filename: &str) -> String {
-    let one_line = module_basename(filename).replace(|character: char| character.is_ascii_control(), "");
+    let one_line =
+        module_basename(filename).replace(|character: char| character.is_ascii_control(), "");
     match js::trim(&one_line) {
         "" => "upload".to_owned(),
         name => js::first_units(name, MAX_DISPLAY_NAME_LENGTH),

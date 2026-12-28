@@ -70,7 +70,11 @@ impl Named {
             Some(Color::from_packed(self.0 & color::RGB_MASK))
         } else {
             let index = (self.0 & 0xFF) as usize;
-            let index = if is_bold && index < 8 { index + 8 } else { index };
+            let index = if is_bold && index < 8 {
+                index + 8
+            } else {
+                index
+            };
             Some(colors.palette[index])
         }
     }
@@ -152,7 +156,10 @@ pub(super) fn draw<P: Pen>(
 
     let only = {
         let mut units = text.encode_utf16();
-        units.next().filter(|_| units.next().is_none()).map(u32::from)
+        units
+            .next()
+            .filter(|_| units.next().is_none())
+            .map(u32::from)
     };
     // These fill their cell to its edge, so nothing is left around them.
     let is_tight = only.is_some_and(|code| matches!(code, 0xE0B0..=0xE0B7));
@@ -181,7 +188,11 @@ pub(super) fn draw<P: Pen>(
         background,
         foreground,
         line_width,
-        half: if style.line_width() % 2 == 1 { 0.5 } else { 0.0 },
+        half: if style.line_width() % 2 == 1 {
+            0.5
+        } else {
+            0.0
+        },
         cells,
     };
     let is_custom = custom::draw(
@@ -375,7 +386,8 @@ impl<P: Pen> Drawing<'_, P> {
             [(5.5, 0.0), (2.5, 3.0), (1.1, 3.0), (4.1, 0.0)],
             [(4.0, 0.0), (6.0, 2.0), (6.0, 0.6), (5.4, 0.0)],
         ];
-        self.pen.clip_rect(left, top, self.cell_width(), bottom - top);
+        self.pen
+            .clip_rect(left, top, self.cell_width(), bottom - top);
         let across = self.cell_width() / 6.0;
         let down = (bottom - top) / 3.0;
         for shape in SHAPES {
@@ -441,7 +453,9 @@ impl<P: Pen> Drawing<'_, P> {
                 self.pen.restore();
                 self.pen.fill_text(text, self.padding, base - f64::from(up));
             }
-            let mut pixels = self.pen.pixels(corner, corner, cell.cell_width, cell.cell_height);
+            let mut pixels = self
+                .pen
+                .pixels(corner, corner, cell.cell_width, cell.cell_height);
             if !clear(&mut pixels, self.background, self.foreground, clears_near) {
                 break;
             }

@@ -45,7 +45,9 @@ pub fn clean_antigravity_transcript(raw_text: &str, handoff: &dyn HandoffText) -
     static BLANK_LINES: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\n{3,}", "g"));
     static PROMPT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\s*>\s+\S", ""));
 
-    let text = FOOTER.replace_all(raw_text, "").replace("esc to cancel", "");
+    let text = FOOTER
+        .replace_all(raw_text, "")
+        .replace("esc to cancel", "");
     let kept = handoff.filter_noise_lines(text.split('\n').collect(), &NOISE_PATTERNS);
     let text = BLANK_LINES.replace_all(&kept.join("\n"), "\n\n");
     let lines: Vec<&str> = text.split('\n').collect();

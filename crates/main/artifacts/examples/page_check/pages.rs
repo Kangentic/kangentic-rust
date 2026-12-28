@@ -56,7 +56,8 @@ impl Pages {
         let request = String::from_utf8_lossy(&request);
         let path = request.split(' ').nth(1).unwrap_or("/");
         let is_signed_in = request.contains("login=secret");
-        let page = |name: &str, more: &str| format!("<!doctype html><title>{name}</title><body>{more}");
+        let page =
+            |name: &str, more: &str| format!("<!doctype html><title>{name}</title><body>{more}");
         let (status, header, body) = match path {
             "/still" => (
                 "200 OK",

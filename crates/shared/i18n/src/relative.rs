@@ -36,9 +36,17 @@ pub(crate) struct RelativePattern {
 
 /// Writes how far a moment is from now. Below zero is in the past, above it in the future.
 #[must_use]
-pub fn format_relative_time(locale: Locale, style: RelativeStyle, count: i64, unit: RelativeUnit) -> String {
-    let RelativePattern { words, past, future } =
-        &RELATIVE_TIMES[locale as usize][style as usize][unit as usize];
+pub fn format_relative_time(
+    locale: Locale,
+    style: RelativeStyle,
+    count: i64,
+    unit: RelativeUnit,
+) -> String {
+    let RelativePattern {
+        words,
+        past,
+        future,
+    } = &RELATIVE_TIMES[locale as usize][style as usize][unit as usize];
     if let Some((_, word)) = words.iter().find(|(at, _)| *at == count) {
         return (*word).to_owned();
     }

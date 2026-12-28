@@ -8,7 +8,9 @@ use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_retrieval_index::calls::CallError;
-use kangentic_shared_types::{AutoCommandMode, Session, SessionRecord, StoredCliTarget, SwimlaneRole, Task};
+use kangentic_shared_types::{
+    AutoCommandMode, Session, SessionRecord, StoredCliTarget, SwimlaneRole, Task,
+};
 
 use crate::abort::AbortSignal;
 use crate::app::{Failure, InjectionReport};
@@ -97,7 +99,11 @@ pub struct TurnWait {
 /// `turn-completion.ts` and `turn-settled.ts`
 pub trait TurnWaits {
     /// `waitForTurnCompletion`. It listens from the call on.
-    fn completion(&self, session_id: &str, wait: TurnWait) -> LocalBoxFuture<'static, TurnCompletion>;
+    fn completion(
+        &self,
+        session_id: &str,
+        wait: TurnWait,
+    ) -> LocalBoxFuture<'static, TurnCompletion>;
 
     /// `PAINT_GIVE_UP_MS`
     fn paint_give_up_ms(&self) -> f64;
@@ -140,8 +146,12 @@ pub trait KeyScheduler {
     fn has_pending(&self, task_id: &str) -> bool;
 
     /// `awaitIdle`: until no keys for the task are left.
-    fn idle(&self, task_id: &str, timeout_ms: f64, signal: &AbortSignal)
-    -> LocalBoxFuture<'static, KeysIdle>;
+    fn idle(
+        &self,
+        task_id: &str,
+        timeout_ms: f64,
+        signal: &AbortSignal,
+    ) -> LocalBoxFuture<'static, KeysIdle>;
 }
 
 /// `ContentSubmitOptions`, as far as this crate sets them. What is `None` is up to the paste.
@@ -233,7 +243,8 @@ pub trait CommentHost {
     fn path_for_agent(&self, agent_folder: &str, file: &str) -> String;
 
     /// Makes the folder of the file when it is missing, and writes the file.
-    fn write_capture(&self, file: &str, text: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn write_capture(&self, file: &str, text: &str)
+    -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// Takes the file away again. A failure changes nothing.
     fn remove_capture(&self, file: &str) -> LocalBoxFuture<'static, ()>;
@@ -298,5 +309,10 @@ pub trait RowMoves {
 /// `resolveInjectionVerifier`
 pub trait InjectionVerifiers {
     /// `None` for no agent, and for one the app does not know.
-    fn for_agent(&self, project_id: &str, agent: Option<&str>, task_id: &str) -> Option<CommandVerifier>;
+    fn for_agent(
+        &self,
+        project_id: &str,
+        agent: Option<&str>,
+        task_id: &str,
+    ) -> Option<CommandVerifier>;
 }

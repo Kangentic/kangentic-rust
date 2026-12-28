@@ -15,7 +15,8 @@ const fn is_decorative_glyph(character: char) -> bool {
 
 /// Takes banner art off the front, and keeps the text beside it. Plain indentation stays.
 fn strip_decorative_prefix(text: &str) -> &str {
-    let remainder = text.trim_start_matches(|character| character == ' ' || is_decorative_glyph(character));
+    let remainder =
+        text.trim_start_matches(|character| character == ' ' || is_decorative_glyph(character));
     let has_glyph = text[..text.len() - remainder.len()].contains(is_decorative_glyph);
     if has_glyph && !remainder.is_empty() {
         remainder

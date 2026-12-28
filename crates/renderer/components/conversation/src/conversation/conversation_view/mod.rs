@@ -153,7 +153,11 @@ fn places_of(window: &PagingWindow, rows: &DisplayRows) -> Vec<f64> {
 /// The row that shows a turn, and what has to be open in it. The result of a tool call is in the row of its call.
 /// After a slash command, the turn it started is meant.
 #[must_use]
-pub fn row_of_turn(rows: &DisplayRows, entries: &Tail, uuid: &str) -> Option<(usize, Option<String>)> {
+pub fn row_of_turn(
+    rows: &DisplayRows,
+    entries: &Tail,
+    uuid: &str,
+) -> Option<(usize, Option<String>)> {
     if let Some(mut index) = rows.iter().position(|row| row.uuid == uuid) {
         let mut skipped = 0;
         while index + 1 < rows.len() && is_slash_command_row(&rows[index].entry) && skipped < 4 {
@@ -167,8 +171,7 @@ pub fn row_of_turn(rows: &DisplayRows, entries: &Tail, uuid: &str) -> Option<(us
     let TranscriptEntry::ToolResult { tool_use_id, .. } = answered else {
         return None;
     };
-    let is_the_call =
-        |block: &TranscriptBlock| matches!(block, TranscriptBlock::ToolUse { id, .. } if id == tool_use_id);
+    let is_the_call = |block: &TranscriptBlock| matches!(block, TranscriptBlock::ToolUse { id, .. } if id == tool_use_id);
     let index = rows.iter().position(|row| {
         let entry: &TranscriptEntry = &row.entry;
         matches!(entry, TranscriptEntry::Assistant { blocks, .. } if blocks.iter().any(is_the_call))
@@ -255,22 +258,24 @@ pub fn ConversationView(
     // `true` when the turn has a row.
     let navigate_to_uuid = {
         let (view, rows, entries) = (Rc::clone(&view), rows.clone(), entries.clone());
-        use_callback(move |(uuid, flashes, is_instant): (String, bool, bool)| -> bool {
-            let Some((index, expand_key)) = row_of_turn(&rows, &entries, &uuid) else {
-                return false;
-            };
-            if let Some(key) = expand_key {
-                expanded_keys.write().insert(key);
-            }
-            let row_uuid = rows[index].uuid.clone();
-            view.settle_to(SettleTarget::Row(row_uuid.clone()), is_instant);
-            if flashes {
-                highlighted_uuid.set(Some(row_uuid));
-                let timer = Timeout::new(HIGHLIGHT_MS, move || highlighted_uuid.set(None));
-                drop(highlight_timer.replace(timer));
-            }
-            true
-        })
+        use_callback(
+            move |(uuid, flashes, is_instant): (String, bool, bool)| -> bool {
+                let Some((index, expand_key)) = row_of_turn(&rows, &entries, &uuid) else {
+                    return false;
+                };
+                if let Some(key) = expand_key {
+                    expanded_keys.write().insert(key);
+                }
+                let row_uuid = rows[index].uuid.clone();
+                view.settle_to(SettleTarget::Row(row_uuid.clone()), is_instant);
+                if flashes {
+                    highlighted_uuid.set(Some(row_uuid));
+                    let timer = Timeout::new(HIGHLIGHT_MS, move || highlighted_uuid.set(None));
+                    drop(highlight_timer.replace(timer));
+                }
+                true
+            },
+        )
     };
     let navigate_from_search = use_callback(move |uuid: String| {
         navigate_to_uuid.call((uuid, true, true));
@@ -297,8 +302,8 @@ pub fn ConversationView(
             when: Some(Rc::new(|event| {
                 let target = event.page_event().and_then(web_sys::Event::target);
                 let element = target.and_then(|target| target.dyn_into::<web_sys::Element>().ok());
-                let terminal =
-                    element.and_then(|element| element.closest("[data-terminal-host]").ok().flatten());
+                let terminal = element
+                    .and_then(|element| element.closest("[data-terminal-host]").ok().flatten());
                 terminal.is_none()
             })),
             ..KeybindingOptions::default()
@@ -379,28 +384,35 @@ pub fn ConversationView(
             }))
         }
     });
-    let reaches_tail = paging.as_ref().is_none_or(|paging| paging.window.reaches_tail());
+    let reaches_tail = paging
+        .as_ref()
+        .is_none_or(|paging| paging.window.reaches_tail());
     let tail_uuid = rows
         .last()
         .filter(|_| is_paging && reaches_tail)
         .map(|row| row.uuid.clone());
     let last_seen = use_hook(|| Rc::new(RefCell::new(None::<(usize, Option<String>)>)));
-    use_effect_on((rows.len(), tail_uuid, is_paging, auto_follow_new_messages), {
-        let view = Rc::clone(&view);
-        move |(count, tail_uuid, is_paging, follows)| {
-            let previous = last_seen.replace(Some((*count, tail_uuid.clone())));
-            let has_new = previous.is_some_and(|(previous_count, previous_tail)| {
-                if *is_paging {
-                    previous_tail.is_some() && tail_uuid.is_some() && *tail_uuid != previous_tail
-                } else {
-                    *count > previous_count
+    use_effect_on(
+        (rows.len(), tail_uuid, is_paging, auto_follow_new_messages),
+        {
+            let view = Rc::clone(&view);
+            move |(count, tail_uuid, is_paging, follows)| {
+                let previous = last_seen.replace(Some((*count, tail_uuid.clone())));
+                let has_new = previous.is_some_and(|(previous_count, previous_tail)| {
+                    if *is_paging {
+                        previous_tail.is_some()
+                            && tail_uuid.is_some()
+                            && *tail_uuid != previous_tail
+                    } else {
+                        *count > previous_count
+                    }
+                });
+                if has_new && *follows && view.is_at_bottom.get() && !view.is_settling() {
+                    view.scroll_to_end(true);
                 }
-            });
-            if has_new && *follows && view.is_at_bottom.get() && !view.is_settling() {
-                view.scroll_to_end(true);
             }
-        }
-    });
+        },
+    );
     use_effect_on((has_rows, is_paging), {
         let view = Rc::clone(&view);
         move |(_, is_paging)| {
@@ -444,9 +456,14 @@ pub fn ConversationView(
             has_scrollbar.set(shows_rail);
         }
     });
-    let places_key = (paging.as_ref().map(|paging| paging.window.clone()), rows.clone());
+    let places_key = (
+        paging.as_ref().map(|paging| paging.window.clone()),
+        rows.clone(),
+    );
     let row_logical = use_memo_with(places_key, |(window, rows)| {
-        window.as_ref().map(|window| Rc::new(places_of(window, rows)))
+        window
+            .as_ref()
+            .map(|window| Rc::new(places_of(window, rows)))
     });
     let logical = paging
         .clone()
@@ -676,7 +693,9 @@ fn empty_reason_text(reason: Option<TranscriptUnavailableReason>) -> String {
         Some(TranscriptUnavailableReason::NoAgentSessionId) => {
             t!("This session's history hasn't been written yet.")
         }
-        Some(TranscriptUnavailableReason::FileMissing) => t!("The transcript file no longer exists."),
+        Some(TranscriptUnavailableReason::FileMissing) => {
+            t!("The transcript file no longer exists.")
+        }
         None => t!("No conversation is available for this session."),
     }
 }

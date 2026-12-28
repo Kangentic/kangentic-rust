@@ -47,7 +47,11 @@ impl Story {
         let known = world["answers"].as_object_mut().unwrap();
         known.extend(answers.as_object().unwrap().clone());
         let bench = Bench::new();
-        let app = app(&bench, serde_json::from_value(world).unwrap(), Platform::Linux);
+        let app = app(
+            &bench,
+            serde_json::from_value(world).unwrap(),
+            Platform::Linux,
+        );
         Self { bench, app }
     }
 
@@ -63,7 +67,10 @@ impl Story {
             .as_object_mut()
             .unwrap()
             .extend(more.as_object().unwrap().clone());
-        let (terminals, asked) = (self.app.terminals.clone(), serde_json::from_value(input).unwrap());
+        let (terminals, asked) = (
+            self.app.terminals.clone(),
+            serde_json::from_value(input).unwrap(),
+        );
         let start = Box::pin(async move { drop(terminals.spawn_transient(asked).await.unwrap()) });
         self.bench.spawn_asking(&self.app, start);
     }
@@ -71,7 +78,8 @@ impl Story {
     fn start_that_fails(&self) {
         let asked = serde_json::from_value(json!({ "projectId": "p" })).unwrap();
         let terminals = self.app.terminals.clone();
-        let start = Box::pin(async move { drop(terminals.spawn_transient(asked).await.unwrap_err()) });
+        let start =
+            Box::pin(async move { drop(terminals.spawn_transient(asked).await.unwrap_err()) });
         self.bench.spawn_asking(&self.app, start);
     }
 

@@ -71,7 +71,10 @@ impl BoardSource for Files {
 }
 
 fn shown_board(board: FlatBoard) -> Value {
-    let files = board.files.iter().map(|file| (&file.path, latin1(&file.bytes)));
+    let files = board
+        .files
+        .iter()
+        .map(|file| (&file.path, latin1(&file.bytes)));
     json!({
         "title": board.title,
         "width": Number::new(board.width),
@@ -218,13 +221,19 @@ impl Viewer {
     /// Each board's height, and its frame's answer. `None` is a frame that is gone.
     fn of(boards: Vec<(f64, Option<Answer>)>) -> Self {
         let listed = boards.iter().enumerate();
-        let listed =
-            listed.map(|(index, (height, _))| json!({ "address": address(index + 1), "height": height }));
+        let listed = listed
+            .map(|(index, (height, _))| json!({ "address": address(index + 1), "height": height }));
         let listed = listed.collect();
-        let frames = boards.into_iter().enumerate().filter_map(|(index, (_, answer))| {
-            let url = address(index + 1);
-            Some(Arc::new(BoardFrame { url, answer: answer? }) as Arc<dyn PageFrame>)
-        });
+        let frames = boards
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, (_, answer))| {
+                let url = address(index + 1);
+                Some(Arc::new(BoardFrame {
+                    url,
+                    answer: answer?,
+                }) as Arc<dyn PageFrame>)
+            });
         Self(Arc::new(ViewerFrame {
             state: "laid-out",
             children: frames.collect(),
@@ -266,7 +275,12 @@ impl StillPage for Viewer {
 
 #[async_trait]
 impl StillPages for Viewer {
-    async fn with_still_page(&self, _url: &str, _size: PictureSize, work: StillWork<'_>) -> Result<()> {
+    async fn with_still_page(
+        &self,
+        _url: &str,
+        _size: PictureSize,
+        work: StillWork<'_>,
+    ) -> Result<()> {
         work(Arc::new(self.clone())).await;
         Ok(())
     }
@@ -374,7 +388,8 @@ impl ArtifactPublishing for Host {
         let files = input.files.iter();
         let files = files.map(|file| json!({ "path": file.path, "bytes": file.bytes }));
         let previous = input.previous.as_ref();
-        let previous = previous.map(|page| json!({ "url": page.url, "removedFiles": page.removed_files }));
+        let previous =
+            previous.map(|page| json!({ "url": page.url, "removedFiles": page.removed_files }));
         let call = json!({
             "form": input.form, "folder": input.folder, "title": input.title,
             "files": files.collect::<Vec<_>>(), "previous": previous,
@@ -442,7 +457,10 @@ async fn a_publish_is_written_as_in_the_original() {
             );
         }
         let drawings = MemoryFs::default();
-        drawings.put(&format!("{ROOT}/{TASK}-publish/{ARTIFACT}-v1/old.html"), "old");
+        drawings.put(
+            &format!("{ROOT}/{TASK}-publish/{ARTIFACT}-v1/old.html"),
+            "old",
+        );
         drawings.put(&format!("{ROOT}/{TASK}/draft.html"), "draft");
         let asked = Asked::default();
         let host = Host {
@@ -479,6 +497,8 @@ async fn a_publish_is_written_as_in_the_original() {
             Err(error) => json!({ "refused": error.to_string() }),
         };
         let asked = asked.lock().unwrap().clone();
-        case.assert_returns(&json!({ "outcome": outcome, "asked": asked, "drawings": drawings.tree() }));
+        case.assert_returns(
+            &json!({ "outcome": outcome, "asked": asked, "drawings": drawings.tree() }),
+        );
     }
 }

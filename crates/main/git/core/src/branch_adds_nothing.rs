@@ -75,7 +75,11 @@ async fn resolve_commits(
 }
 
 /// The answer, and whether it holds for these two commits for good.
-async fn check_content(read_git: &ReadGit, base_ref: &str, tip: &str) -> Result<(bool, bool), GitError> {
+async fn check_content(
+    read_git: &ReadGit,
+    base_ref: &str,
+    tip: &str,
+) -> Result<(bool, bool), GitError> {
     let merge_base = ask(read_git, &["merge-base", base_ref, tip]).await?;
     let merge_base = merge_base.as_deref().map(js::trim).unwrap_or_default();
     if merge_base.is_empty() {
@@ -187,7 +191,10 @@ mod tests {
 
     fn script(base: &str, tip: &str, trees: &str) -> BTreeMap<String, String> {
         [
-            ("rev-parse origin/main^{commit} HEAD", format!("{base}\n{tip}\n")),
+            (
+                "rev-parse origin/main^{commit} HEAD",
+                format!("{base}\n{tip}\n"),
+            ),
             ("merge-base origin/main HEAD", "fork\n".to_owned()),
             (
                 "rev-parse HEAD^{tree} origin/main^{tree} fork^{tree}",
@@ -220,7 +227,11 @@ mod tests {
             let before = asked.lock().unwrap().len();
             let second = git.branch_adds_nothing(read, "main", "HEAD").await;
             assert_eq!(first.unwrap(), second.unwrap());
-            assert_eq!(asked.lock().unwrap().len() - before, asks_again, "{trees:?}");
+            assert_eq!(
+                asked.lock().unwrap().len() - before,
+                asks_again,
+                "{trees:?}"
+            );
         }
     }
 

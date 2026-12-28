@@ -27,10 +27,17 @@ fn starts_gemini_without_a_settings_folder() {
         &lines,
         &["[gemini] Failed to create .gemini directory: /p/.gemini "],
     );
-    assert!(!computer.disk.files().contains_key("/p/.gemini/settings.json"));
+    assert!(
+        !computer
+            .disk
+            .files()
+            .contains_key("/p/.gemini/settings.json")
+    );
 
     computer.disk.repair();
-    computer.disk.fail("write", "/p/.gemini/settings.json", DENIED);
+    computer
+        .disk
+        .fail("write", "/p/.gemini/settings.json", DENIED);
     assert!(adapter.build_command(&session()).is_err());
 }
 
@@ -65,7 +72,9 @@ fn moves_the_worktrees_of_a_gemini_project_that_cannot_move() {
         format!("{NEW}/.kangentic/worktrees/task-a"),
     );
     let projects = json!({ "projects": { OLD: "old-project", &old_worktree: "task-a" } });
-    computer.disk.put(&gemini("projects.json"), projects.to_string());
+    computer
+        .disk
+        .put(&gemini("projects.json"), projects.to_string());
     computer
         .disk
         .put(&gemini("tmp/old-project/chats/one.json"), "chat");
@@ -73,14 +82,20 @@ fn moves_the_worktrees_of_a_gemini_project_that_cannot_move() {
         .disk
         .put(&gemini("tmp/task-a/.project_root"), &old_worktree);
     computer.disk.put_folder(&new_worktree);
-    computer.disk.fail("rename", &gemini("tmp/old-project"), DENIED);
+    computer
+        .disk
+        .fail("rename", &gemini("tmp/old-project"), DENIED);
     let adapter = GeminiAdapter::new(computer.services());
     let (_, lines) = logged(|| adapter.on_project_relocated(OLD, NEW));
-    assert_logged(&lines, &[&format!("[GEMINI_RELOCATE] Failed to migrate {OLD}: ")]);
+    assert_logged(
+        &lines,
+        &[&format!("[GEMINI_RELOCATE] Failed to migrate {OLD}: ")],
+    );
     let files = computer.disk.files();
     assert!(files.contains_key(&gemini("tmp/old-project/chats/one.json")));
     assert_eq!(files[&gemini("tmp/task-a/.project_root")], new_worktree);
-    let registry: serde_json::Value = serde_json::from_str(&files[&gemini("projects.json")]).unwrap();
+    let registry: serde_json::Value =
+        serde_json::from_str(&files[&gemini("projects.json")]).unwrap();
     let expected = json!({ "projects": { OLD: "old-project", new_worktree: "task-a" } });
     assert_eq!(registry, expected);
 }

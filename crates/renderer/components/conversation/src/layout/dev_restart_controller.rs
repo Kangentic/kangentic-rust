@@ -16,7 +16,11 @@ use kangentic_ui_utils_board::dev_restart::count_working_agents;
 use crate::app::{RestartRequests, use_layout_app};
 
 fn working_agents(state: &SessionState) -> usize {
-    let sessions: Vec<Session> = state.sessions.iter().map(|session| (**session).clone()).collect();
+    let sessions: Vec<Session> = state
+        .sessions
+        .iter()
+        .map(|session| (**session).clone())
+        .collect();
     count_working_agents(&sessions, |id| state.session_activity.get(id).copied())
 }
 

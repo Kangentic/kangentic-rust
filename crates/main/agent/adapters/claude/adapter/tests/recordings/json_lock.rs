@@ -47,11 +47,18 @@ impl Locked {
 #[tokio::test(start_paused = true)]
 async fn holds_the_folder_while_the_work_runs() {
     let locked = on(Platform::Linux);
-    let answer = locked.lock.with_lock(None, async { locked.is_there() }).await;
+    let answer = locked
+        .lock
+        .with_lock(None, async { locked.is_there() })
+        .await;
     assert!(answer.unwrap());
     assert!(!locked.is_there());
     // Work that fails gives it back too.
-    let failed: Result<(), &str> = locked.lock.with_lock(None, async { Err("no") }).await.unwrap();
+    let failed: Result<(), &str> = locked
+        .lock
+        .with_lock(None, async { Err("no") })
+        .await
+        .unwrap();
     assert_eq!(failed, Err("no"));
     assert!(!locked.is_there());
 }
@@ -96,11 +103,15 @@ async fn writers_go_one_after_the_other() {
     // The file of an account waits in the same line.
     let (first, second, third) = tokio::join!(
         locked.lock.with_lock(None, work("a")),
-        locked.lock.with_file_lock("/accounts/2/.claude.json", work("b")),
+        locked
+            .lock
+            .with_file_lock("/accounts/2/.claude.json", work("b")),
         locked.lock.with_lock(None, work("c")),
     );
     first.and(second).and(third).unwrap();
-    let expected = ["a starts", "a ends", "b starts", "b ends", "c starts", "c ends"];
+    let expected = [
+        "a starts", "a ends", "b starts", "b ends", "c starts", "c ends",
+    ];
     assert_eq!(*timeline.lock().unwrap(), expected);
 }
 
@@ -178,7 +189,11 @@ async fn any_other_failure_is_returned_at_once() {
 async fn a_writer_that_stops_waiting_leaves_no_lock() {
     let locked = on(Platform::Linux);
     let work = locked.lock.with_lock(None, sleep(Duration::from_secs(60)));
-    assert!(tokio::time::timeout(Duration::from_secs(1), work).await.is_err());
+    assert!(
+        tokio::time::timeout(Duration::from_secs(1), work)
+            .await
+            .is_err()
+    );
     assert!(!locked.is_there());
 }
 

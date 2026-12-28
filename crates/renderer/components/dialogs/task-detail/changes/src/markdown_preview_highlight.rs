@@ -12,7 +12,10 @@ pub fn language_for_fence<'a>(languages: &'a [Language], fence: &str) -> Option<
     }
     let extension = format!(".{wanted}");
     let has = |names: &Option<Vec<String>>, wanted: &str| {
-        names.iter().flatten().any(|name| name.to_lowercase() == wanted)
+        names
+            .iter()
+            .flatten()
+            .any(|name| name.to_lowercase() == wanted)
     };
     let by_id = |language: &&Language| language.id.to_lowercase() == wanted;
     let by_alias = |language: &&Language| has(&language.aliases, &wanted);

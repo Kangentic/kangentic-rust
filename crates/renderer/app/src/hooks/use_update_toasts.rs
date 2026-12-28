@@ -3,7 +3,9 @@
 use kangentic_i18n::t;
 use kangentic_shared_types::{ConfigPatch, UpdatePhase};
 use kangentic_ui_hooks::reactive::{use_effect_with, use_store};
-use kangentic_ui_hooks::update_notices::{NewUpdateToast, NewUpdateToastState, new_update_toast_decision};
+use kangentic_ui_hooks::update_notices::{
+    NewUpdateToast, NewUpdateToastState, new_update_toast_decision,
+};
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastAction, ToastPatch, ToastStay};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::start;
@@ -66,7 +68,9 @@ fn tell(frame: &Frame, version: &str) {
             None,
         )
     });
-    frame.updater.set(|state| state.set_new_update_toast_id(Some(id)));
+    frame
+        .updater
+        .set(|state| state.set_new_update_toast_id(Some(id)));
 }
 
 /// `useUpdateToasts`. One component calls it, the layout around every page.
@@ -109,11 +113,17 @@ pub fn use_update_toasts() {
                 landing: *landing,
             });
             let version = is_set(pending_version).filter(|_| decision != NewUpdateToast::None)?;
-            tells.memory.told_pending_version.replace(Some(version.clone()));
+            tells
+                .memory
+                .told_pending_version
+                .replace(Some(version.clone()));
             if decision == NewUpdateToast::Toast {
                 tell(&tells, version);
             }
-            let seen = [("lastSeenReleaseNotesVersion".to_owned(), version.clone().into())];
+            let seen = [(
+                "lastSeenReleaseNotesVersion".to_owned(),
+                version.clone().into(),
+            )];
             remember(&tells, seen.into_iter().collect(), "seen_update_version");
             None
         },
@@ -125,7 +135,9 @@ pub fn use_update_toasts() {
         let id = closes.updater.get().new_update_toast_id.clone();
         let id = id.filter(|_| *page_open)?;
         closes.toasts.set(|toasts| toasts.dismiss_toast(&id));
-        closes.updater.set(|state| state.set_new_update_toast_id(None));
+        closes
+            .updater
+            .set(|state| state.set_new_update_toast_id(None));
         None
     });
 

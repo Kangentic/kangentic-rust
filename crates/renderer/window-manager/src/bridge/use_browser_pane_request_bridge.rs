@@ -10,7 +10,9 @@ use std::rc::Rc;
 use dioxus::prelude::use_hook;
 use kangentic_artifact_viewer::bridge::messages::browser::{OnPaneCloseRequest, OnPaneOpenRequest};
 use kangentic_shared_domain::browser::is_command_terminal_browser_owner;
-use kangentic_shared_types::{BROWSER_PANE_OPEN_TIMEOUT_MS, PopOutDescriptor, PopOutTaskParams, Task};
+use kangentic_shared_types::{
+    BROWSER_PANE_OPEN_TIMEOUT_MS, PopOutDescriptor, PopOutTaskParams, Task,
+};
 use kangentic_ui_hooks::reactive::use_effect_with;
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::{BoardField, Subscription};
@@ -101,8 +103,12 @@ impl BoardWaits {
         let (waits, hosts, wanted) = (self.clone(), app.clone(), of.clone());
         let board = app.board.subscribe(move |_, fields| {
             let (project_id, task_id) = &wanted;
-            let has_news = fields.contains(&BoardField::Tasks) || fields.contains(&BoardField::ArchivedTasks);
-            if has_news && hosts.board_task(task_id).is_some() && host_pane(&hosts, project_id, task_id) {
+            let has_news =
+                fields.contains(&BoardField::Tasks) || fields.contains(&BoardField::ArchivedTasks);
+            if has_news
+                && hosts.board_task(task_id).is_some()
+                && host_pane(&hosts, project_id, task_id)
+            {
                 waits.end(task_id);
             }
         });
@@ -146,7 +152,8 @@ impl BrowserPaneRequests {
     fn open(&self, request: &OnPaneOpenRequest) {
         let (app, project_id, task_id) = (&self.app, &request.project_id, &request.task_id);
         // The Command Terminal and a task's own window see to their own panes.
-        if is_command_terminal_browser_owner(task_id) || app.is_task_popped_out(project_id, task_id) {
+        if is_command_terminal_browser_owner(task_id) || app.is_task_popped_out(project_id, task_id)
+        {
             return;
         }
         // Before the window, so that the window has the pane from its first drawing on.

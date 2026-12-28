@@ -8,12 +8,15 @@ use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
-use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead};
+use kangentic_agent_launch::launch::{
+    ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead,
+};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
     ActivityState, AgentAccountKind, AgentPermissionEntry, AppConfig, AppConfigBrowserAutomation,
-    ArtifactsConfig, ExitSequenceStep, Number, OrUnknown, PermissionMode, Project, ResolvedExecutionTarget,
-    Secret, Session, SessionUsage, SpawnRemote, SpawnSessionInput, StoredCliTarget, Task,
+    ArtifactsConfig, ExitSequenceStep, Number, OrUnknown, PermissionMode, Project,
+    ResolvedExecutionTarget, Secret, Session, SessionUsage, SpawnRemote, SpawnSessionInput,
+    StoredCliTarget, Task,
 };
 use rusqlite::Connection;
 use serde_json::Value;
@@ -28,8 +31,11 @@ pub trait ProjectDatabases: Send + Sync {
     /// # Errors
     ///
     /// When the database does not open.
-    fn with_existing(&self, project_id: &str, work: &mut dyn FnMut(&Connection))
-    -> Result<(), ArtifactError>;
+    fn with_existing(
+        &self,
+        project_id: &str,
+        work: &mut dyn FnMut(&Connection),
+    ) -> Result<(), ArtifactError>;
 
     /// `getProjectRepos(context, projectId)`: does `work` on a project's database, and makes one where there
     /// is none.
@@ -37,7 +43,11 @@ pub trait ProjectDatabases: Send + Sync {
     /// # Errors
     ///
     /// When the database does not open.
-    fn with_project(&self, project_id: &str, work: &mut dyn FnMut(&Connection)) -> Result<(), ArtifactError>;
+    fn with_project(
+        &self,
+        project_id: &str,
+        work: &mut dyn FnMut(&Connection),
+    ) -> Result<(), ArtifactError>;
 }
 
 impl dyn ProjectDatabases {
@@ -370,8 +380,10 @@ pub trait DesignAdapter: ArtifactAgent {
     /// # Errors
     ///
     /// When a file it needs cannot be written.
-    fn session_env(&self, command: &DesignCommand)
-    -> Result<Option<IndexMap<String, Secret>>, ArtifactError>;
+    fn session_env(
+        &self,
+        command: &DesignCommand,
+    ) -> Result<Option<IndexMap<String, Secret>>, ArtifactError>;
 
     /// `releaseCommandHold(adapter, cwd, sessionId)`: takes back what [`Self::build_command`] left in the
     /// folder, for a command that is never run.
@@ -551,7 +563,11 @@ pub trait DesignAgentHost: Send + Sync {
     /// # Errors
     ///
     /// When the file cannot be written.
-    async fn write_canvas_sheet(&self, project_path: &str, task: &Task) -> Result<(), ArtifactError>;
+    async fn write_canvas_sheet(
+        &self,
+        project_path: &str,
+        task: &Task,
+    ) -> Result<(), ArtifactError>;
 
     /// `reportPreflightFailure({ cause: 'design_agent', error, startPath: 'design_agent' })`
     fn report_preflight_failure(&self, error: &ArtifactError);

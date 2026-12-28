@@ -27,19 +27,31 @@ pub trait BootSettle {
 
 /// Counts an agent as starting when its session first runs, and again when it first draws, until the start of the app
 /// has settled. So that is not before the last agent that came back is up.
-pub fn count_starting_agents(events: &Events, boot: &Rc<dyn BootSettle>, background: &dyn Background) {
+pub fn count_starting_agents(
+    events: &Events,
+    boot: &Rc<dyn BootSettle>,
+    background: &dyn Background,
+) {
     let started: RefCell<HashSet<String>> = RefCell::default();
     let counting = Rc::clone(boot);
     let changed = events.on(EventKind::SessionChanged, move |event| {
-        let ManagerEvent::SessionChanged { session_id, session } = event else {
+        let ManagerEvent::SessionChanged {
+            session_id,
+            session,
+        } = event
+        else {
             return;
         };
-        if session.status == SessionStatus::Running && started.borrow_mut().insert(session_id.clone()) {
+        if session.status == SessionStatus::Running
+            && started.borrow_mut().insert(session_id.clone())
+        {
             counting.note_agent_starting();
         }
     });
     let counting = Rc::clone(boot);
-    let drew = events.on(EventKind::FirstOutput, move |_| counting.note_agent_starting());
+    let drew = events.on(EventKind::FirstOutput, move |_| {
+        counting.note_agent_starting()
+    });
     let settled = boot.settled();
     background.spawn(Box::pin(async move {
         settled.await;
@@ -116,7 +128,9 @@ impl RemoteRows for RowsOfHosts {
 
 impl fmt::Debug for RowsOfHosts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("RowsOfHosts").finish_non_exhaustive()
+        formatter
+            .debug_struct("RowsOfHosts")
+            .finish_non_exhaustive()
     }
 }
 
@@ -146,7 +160,11 @@ impl RemoteTerminalRows {
             }
         });
         let removed = events.on(EventKind::SessionRemoved, move |event| {
-            if let ManagerEvent::SessionRemoved { session_id, session } = event {
+            if let ManagerEvent::SessionRemoved {
+                session_id,
+                session,
+            } = event
+            {
                 this.removed(session_id, session);
             }
         });
@@ -163,12 +181,14 @@ impl RemoteTerminalRows {
         if !session.is_some_and(|session| is_command_terminal_session(&session)) {
             return;
         }
-        let noted = self.remote_project(project_id).and_then(|project| match project {
-            Some(_) => self
-                .rows
-                .set_conversation(project_id, session_id, agent_session_id),
-            None => Ok(()),
-        });
+        let noted = self
+            .remote_project(project_id)
+            .and_then(|project| match project {
+                Some(_) => self
+                    .rows
+                    .set_conversation(project_id, session_id, agent_session_id),
+                None => Ok(()),
+            });
         self.report("remote_conversation", noted);
     }
 

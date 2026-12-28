@@ -11,7 +11,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
-    AccountFolderProblemCode, FolderError, FolderHost, Refresh, UserOwnedShape, kind_if_present, reads_closed,
+    AccountFolderProblemCode, FolderError, FolderHost, Refresh, UserOwnedShape, kind_if_present,
+    reads_closed,
 };
 use crate::home_record::{
     EntryRecord, account_own_parts, count_replaced, file_parts, hash_parts, whole_file_hash,
@@ -36,7 +37,11 @@ struct JsonFile {
 impl FolderHost {
     /// False when the file does not hold the text now.
     fn write_if_changed(&self, target: &str, content: &str) -> bool {
-        if self.disk.read_text(target).is_ok_and(|held| held == content) {
+        if self
+            .disk
+            .read_text(target)
+            .is_ok_and(|held| held == content)
+        {
             return true;
         }
         let temporary = format!("{target}.tmp.{}.{}", std::process::id(), Uuid::new_v4());
@@ -105,7 +110,12 @@ impl Refresh<'_> {
             return Ok(());
         }
         if kind_if_present(&*host.disk, &target)? == Some(EntryKind::Link) {
-            self.user_owned(name, format!("{target} is a link"), UserOwnedShape::Link, None);
+            self.user_owned(
+                name,
+                format!("{target} is a link"),
+                UserOwnedShape::Link,
+                None,
+            );
             self.report.conversation_link_failed |= copy.required;
             return Ok(());
         }
@@ -143,7 +153,8 @@ impl Refresh<'_> {
             return Ok(());
         };
         if replaced > 0 {
-            let detail = format!("A change made in {target} was replaced by the default home's copy");
+            let detail =
+                format!("A change made in {target} was replaced by the default home's copy");
             self.problem(name, AccountFolderProblemCode::ChangeReplaced, detail);
         }
         self.record.set(name, Some(hash_parts(&next_parts)));
@@ -203,7 +214,8 @@ impl Refresh<'_> {
         let held = host.disk.read_text(target)?;
         // Without a record, any text of the account's is one a person may have written.
         let recorded = self.record.get(name).cloned().flatten();
-        if held != content && count_replaced(Some(&recorded), &file_parts(&held), content_parts) > 0 {
+        if held != content && count_replaced(Some(&recorded), &file_parts(&held), content_parts) > 0
+        {
             let aside = host.set_aside(target)?;
             let detail = format!("The account's own {name} was kept at {aside}");
             self.problem(name, AccountFolderProblemCode::KeptAside, detail);
@@ -211,7 +223,11 @@ impl Refresh<'_> {
         Ok(true)
     }
 
-    pub(super) async fn derive_json(&mut self, name: &str, entry: &DeriveJson) -> Result<(), FolderError> {
+    pub(super) async fn derive_json(
+        &mut self,
+        name: &str,
+        entry: &DeriveJson,
+    ) -> Result<(), FolderError> {
         let source = match &entry.source_path {
             Some(source_path) => source_path(&self.input.default_home),
             None => self.home_entry(name),
@@ -252,7 +268,12 @@ impl Refresh<'_> {
         let user_parts = entry.user_parts.as_ref();
         let keeps_account_parts = entry.keep_account_parts && user_parts.is_some();
         if keeps_account_parts && host.is_link(target)? {
-            self.user_owned(name, format!("{target} is a link"), UserOwnedShape::Link, None);
+            self.user_owned(
+                name,
+                format!("{target} is a link"),
+                UserOwnedShape::Link,
+                None,
+            );
             return Ok(());
         }
         if keeps_account_parts && !home.answered {
@@ -272,7 +293,9 @@ impl Refresh<'_> {
         let current_parts = parts_of(account.answered, &current);
         let stored = user_parts.and_then(|_| self.record.get(name).cloned());
         let recorded = match &home_parts {
-            Some(home_parts) if keeps_account_parts => recorded_for_parts(stored, &home.value, home_parts),
+            Some(home_parts) if keeps_account_parts => {
+                recorded_for_parts(stored, &home.value, home_parts)
+            }
             _ => stored,
         };
         let mut context = DeriveContext::default();
@@ -303,7 +326,8 @@ impl Refresh<'_> {
             }
         }
         if replaced > 0 {
-            let detail = format!("{replaced} parts changed in {target} were replaced by the default home's");
+            let detail =
+                format!("{replaced} parts changed in {target} were replaced by the default home's");
             self.problem(name, AccountFolderProblemCode::ChangeReplaced, detail);
         }
         if let Some(home_parts) = home_parts {

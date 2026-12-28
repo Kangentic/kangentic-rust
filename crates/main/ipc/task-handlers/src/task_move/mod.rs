@@ -52,17 +52,17 @@ use kangentic_workflows::turn_app as workflow_app;
 use kangentic_workflows::{ReopenRecord, WorkflowError, WorkflowMove};
 
 use crate::app::{
-    AppState, Background, Failure, KeptRepos, ProjectRepos, Reports, SenderPage, Settings, TaskBoardChange,
-    TaskSessions, TaskWriteAnnouncer, Timers, filled,
+    AppState, Background, Failure, KeptRepos, ProjectRepos, Reports, SenderPage, Settings,
+    TaskBoardChange, TaskSessions, TaskWriteAnnouncer, Timers, filled,
 };
 use crate::launches::{AgentLaunches, TokenOf, detach};
 use crate::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
 use crate::task_move_controllers::{MoveInFlight, MovesInFlight};
 use columns::EnterGroup;
 use outside::{
-    AgentFates, ColumnGroups, CommandOutcomes, Keystrokes, MoveAnalytics, MovePush, MoveSessions, MoveStarts,
-    MoveVariables, MoveWindow, MoveWorkflows, SessionNumbers, SettingsRestarts, StaleWorktrees,
-    TaskBelongings, TaskCleanups,
+    AgentFates, ColumnGroups, CommandOutcomes, Keystrokes, MoveAnalytics, MovePush, MoveSessions,
+    MoveStarts, MoveVariables, MoveWindow, MoveWorkflows, SessionNumbers, SettingsRestarts,
+    StaleWorktrees, TaskBelongings, TaskCleanups,
 };
 use start::StartPlan;
 
@@ -169,7 +169,8 @@ impl MoveParts {
     }
 
     fn report(&self, stage: &'static str, error: &(dyn Error + 'static)) {
-        self.reports.report(TASK_MOVE, error, &[("stage", stage)], &[]);
+        self.reports
+            .report(TASK_MOVE, error, &[("stage", stage)], &[]);
     }
 
     /// `workflowCheck`: whether workflows let the task go there.
@@ -309,7 +310,9 @@ impl Move {
             WorkflowMoveOrigin::Renderer => return Ok(()),
             WorkflowMoveOrigin::Agent | WorkflowMoveOrigin::AutoMove => MovePush::Reload,
             WorkflowMoveOrigin::Mobile => MovePush::MovedByMobile,
-            WorkflowMoveOrigin::Automation | WorkflowMoveOrigin::Workflow => MovePush::MovedByAutomation,
+            WorkflowMoveOrigin::Automation | WorkflowMoveOrigin::Workflow => {
+                MovePush::MovedByAutomation
+            }
         };
         self.parts.window.push(project_id, push)
     }
@@ -326,7 +329,9 @@ impl Move {
                 to_swimlane_id: &self.asked.input.target_swimlane_id,
                 title,
             },
-            WorkflowMoveOrigin::Automation | WorkflowMoveOrigin::Workflow => MovePush::MovedByAutomation,
+            WorkflowMoveOrigin::Automation | WorkflowMoveOrigin::Workflow => {
+                MovePush::MovedByAutomation
+            }
         };
         self.parts.window.push(project_id, push)
     }
@@ -379,7 +384,8 @@ impl Move {
     /// What every move does at its end, however it ended.
     fn settle(&self, has_succeeded: bool) {
         let committed = self.committed.borrow();
-        let (Some(title), Some(project_id)) = (committed.as_deref(), self.announced_to.as_deref()) else {
+        let (Some(title), Some(project_id)) = (committed.as_deref(), self.announced_to.as_deref())
+        else {
             return;
         };
         if self.is_shutting_down() {
@@ -392,7 +398,9 @@ impl Move {
             tracing::error!("[TASK_MOVE] Announce failed for task {task}: {error}");
         }
         if has_succeeded {
-            self.parts.belongings.auto_link_pr(project_id, self.task_id());
+            self.parts
+                .belongings
+                .auto_link_pr(project_id, self.task_id());
         }
     }
 }
@@ -407,7 +415,8 @@ impl TaskMover {
     #[must_use = "the answer says whether the task was moved"]
     pub fn move_task(&self, request: MoveRequest) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let mover = self.clone();
-        let mut work: LocalBoxFuture<'static, _> = Box::pin(async move { mover.carry_out(request).await });
+        let mut work: LocalBoxFuture<'static, _> =
+            Box::pin(async move { mover.carry_out(request).await });
         // The original runs up to its first wait before it returns.
         match (&mut work).now_or_never() {
             Some(answer) => Box::pin(ready(answer)),
@@ -464,7 +473,9 @@ impl TaskMover {
         };
         let run = this.run(owner_requested, in_flight);
         let ended = match project.filter(|project| !project.name.is_empty()) {
-            Some(project) => with_project_log(ProjectLogTarget::new(&project.name, None), run).await,
+            Some(project) => {
+                with_project_log(ProjectLogTarget::new(&project.name, None), run).await
+            }
             None => run.await,
         };
         if let Some(project_id) = checked.filter(|_| !reopened.is_empty()) {
@@ -475,8 +486,15 @@ impl TaskMover {
     }
 
     /// Refuses what workflows do not allow before anything changes. A move out of Done pauses the workflow first.
-    async fn check_first(&self, asked: &Asked, project_id: &str) -> Result<Vec<ReopenRecord>, Failure> {
-        let Some(task) = self.workflows.task_for_precheck(project_id, &asked.input.task_id) else {
+    async fn check_first(
+        &self,
+        asked: &Asked,
+        project_id: &str,
+    ) -> Result<Vec<ReopenRecord>, Failure> {
+        let Some(task) = self
+            .workflows
+            .task_for_precheck(project_id, &asked.input.task_id)
+        else {
             return Ok(Vec::new());
         };
         self.check_workflow(asked, &task, project_id)?;
@@ -543,7 +561,10 @@ impl TaskMover {
 
     /// `IPC.TASK_TAKE_CONVERSATION_EXPIRED`: what the project's window has not been told yet.
     #[must_use]
-    pub fn take_conversation_expired(&self, project_id: Option<&str>) -> Vec<ConversationExpiredNotice> {
+    pub fn take_conversation_expired(
+        &self,
+        project_id: Option<&str>,
+    ) -> Vec<ConversationExpiredNotice> {
         let Some(project_id) = project_id else {
             return Vec::new();
         };

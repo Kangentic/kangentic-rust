@@ -53,7 +53,12 @@ fn add_folders(world: &World, kind: &str, names: &[&str], age_ms: u64) {
 }
 
 fn prune(world: &Rc<World>) -> Vec<Value> {
-    wait_for(world.cleanup().prune_orphaned_folders(PROJECT, &HashSet::new())).unwrap();
+    wait_for(
+        world
+            .cleanup()
+            .prune_orphaned_folders(PROJECT, &HashSet::new()),
+    )
+    .unwrap();
     world.log.take()
 }
 
@@ -207,7 +212,8 @@ fn a_report_says_how_old_the_newest_orphan_is() {
     for (age_ms, bucket) in ages {
         let world = World::with_rows(&[]);
         add_folders(&world, "tasks", &FIVE, age_ms);
-        let expected = json!({ "orphans": 5, "directories": 5, "newest_orphan_age": bucket, "tasks": "0" });
+        let expected =
+            json!({ "orphans": 5, "directories": 5, "newest_orphan_age": bucket, "tasks": "0" });
         assert_eq!(reported_sweep(&world), expected);
     }
     let world = World::with_rows(&[]);
@@ -308,14 +314,20 @@ fn worktrees_marked_for_another_board_count_on_neither_side() {
         (&json!(5), &json!(11))
     );
     assert_eq!(
-        (&sweep["kept_marked_elsewhere"], &sweep["kept_mark_unreadable"]),
+        (
+            &sweep["kept_marked_elsewhere"],
+            &sweep["kept_mark_unreadable"]
+        ),
         (&json!(6), &json!(0))
     );
 
     // With no more of them than that, the marked ones stay and the rest goes.
     let world = world_with(&[], "worktrees", &["mine", "theirs"]);
     mark(&world, "theirs", "task-of-another-board");
-    assert_eq!(prune(&world), [cleared("mine"), set_aside("worktrees", "mine")]);
+    assert_eq!(
+        prune(&world),
+        [cleared("mine"), set_aside("worktrees", "mine")]
+    );
 }
 
 #[test]
@@ -402,7 +414,10 @@ fn a_fresh_folder_and_one_that_cannot_be_read_stay() {
     add_folders(&world, "sessions", &["fresh"], 10 * 60_000 - 1);
     add_folders(&world, "sessions", &["just-old-enough"], 10 * 60_000);
     world.disk.refuse_stat(&path_of("sessions", "vanished"));
-    assert_eq!(prune(&world), [deleted("just-old-enough"), deleted("stale")]);
+    assert_eq!(
+        prune(&world),
+        [deleted("just-old-enough"), deleted("stale")]
+    );
 }
 
 #[test]
@@ -421,7 +436,13 @@ fn clean_to_do(world: &Rc<World>) -> Vec<Value> {
 }
 
 fn removed_by_git(name: &str) -> Value {
-    json!(["git", "worktree", "remove", "--force", path_of("worktrees", name)])
+    json!([
+        "git",
+        "worktree",
+        "remove",
+        "--force",
+        path_of("worktrees", name)
+    ])
 }
 
 /// The end of a pass over the task `one`, which recorded no branch.
@@ -476,7 +497,10 @@ fn whole_task() -> [String; 2] {
 #[test]
 fn a_worktree_whose_link_stays_is_left_but_the_task_is_reset() {
     let world = world_with(&whole_task(), "worktrees", &["5"]);
-    world.stuck_links.borrow_mut().insert(path_of("worktrees", "5"));
+    world
+        .stuck_links
+        .borrow_mut()
+        .insert(path_of("worktrees", "5"));
     let log = clean_to_do(&world);
     assert!(log.contains(&cleared("5")));
     assert!(!log.contains(&removed_by_git("5")));
@@ -490,9 +514,15 @@ fn a_setup_that_starts_while_links_come_out_stops_the_reset() {
     let world = world_with(&whole_task(), "worktrees", &["5"]);
     add_folders(&world, "sessions", &["s"], DAY_MS);
     let folder = path_of("worktrees", "5");
-    world.held_while_clearing.borrow_mut().insert(folder.clone());
+    world
+        .held_while_clearing
+        .borrow_mut()
+        .insert(folder.clone());
     let log = clean_to_do(&world);
-    assert_eq!(log[log.len() - 2..], [cleared("5"), json!(["remove-folders"])]);
+    assert_eq!(
+        log[log.len() - 2..],
+        [cleared("5"), json!(["remove-folders"])]
+    );
     assert!(world.disk.holds(&folder));
     // The session's row had gone by then, so its folder goes too.
     assert!(world.ids_left("sessions").is_empty());
@@ -503,7 +533,8 @@ fn a_setup_that_starts_while_links_come_out_stops_the_reset() {
 #[test]
 fn a_task_is_read_again_once_it_is_locked() {
     let world = world_with(&whole_task(), "worktrees", &["5"]);
-    let left_to_do = "UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role IS NULL LIMIT 1)";
+    let left_to_do =
+        "UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role IS NULL LIMIT 1)";
     world.before_lock.replace(Some(left_to_do.to_owned()));
     assert_eq!(clean_to_do(&world), Vec::<Value>::new());
     assert_eq!(world.ids_left("sessions"), ["s"]);
@@ -531,8 +562,7 @@ fn a_project_is_cleaned_in_order() {
         ", archived_at, worktree_path",
         ", 't', '/repo/.kangentic/worktrees/9'",
     );
-    let into_done =
-        "UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role = 'done') WHERE id = 'done'";
+    let into_done = "UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role = 'done') WHERE id = 'done'";
     let rows = [
         to_do("one", ", branch_name", ", 'b'"),
         done,
@@ -551,7 +581,12 @@ fn a_project_is_cleaned_in_order() {
     let keep = HashSet::from(["kept".to_owned()]);
     let interrupted = wait_for(world.cleanup().clean(&owned(), &keep)).unwrap();
     assert_eq!(interrupted, 1);
-    let steps: Vec<Value> = world.log.take().iter().map(|entry| entry[0].clone()).collect();
+    let steps: Vec<Value> = world
+        .log
+        .take()
+        .iter()
+        .map(|entry| entry[0].clone())
+        .collect();
     let expected = [
         "distros",
         "reap",

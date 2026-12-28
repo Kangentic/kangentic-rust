@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use kangentic_shared_types::{DictationEngineId, DictationModelEngineKind};
 use kangentic_transcription::engines::{
-    BoxFuture, EngineError, EngineSession, FinalizeStep, ResolvedModel, SessionOptions, TranscriptionEngine,
+    BoxFuture, EngineError, EngineSession, FinalizeStep, ResolvedModel, SessionOptions,
+    TranscriptionEngine,
 };
 use kangentic_transcription::messages::{EnsureEngine, WorkerReply, WorkerRequest};
 use kangentic_transcription::selection::{EngineSelection, engine_info};
@@ -69,7 +70,10 @@ impl TranscriptionEngine for FakeEngine {
         })
     }
 
-    fn create_session(&self, options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError> {
+    fn create_session(
+        &self,
+        options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError> {
         if *self.gates.refuse_session.lock().unwrap() {
             return Err(EngineError::NotLoaded("Fake engine"));
         }
@@ -380,7 +384,10 @@ async fn a_failure_at_each_stage_is_an_error() {
     *worker.gates.refuse_text.lock().unwrap() = true;
     worker.send([create(4, "d1", "a"), finalize(5, "d1")]).await;
     let step = step("d1", FinalizeStep::Decode);
-    assert_eq!(worker.replies(), [result(4), step, failed(5, "decode blew up")]);
+    assert_eq!(
+        worker.replies(),
+        [result(4), step, failed(5, "decode blew up")]
+    );
     assert_eq!(worker.calls(), ["session a2", "end session"]);
 }
 
@@ -397,7 +404,9 @@ async fn what_waits_for_nothing_ends_before_the_next_request() {
         pcm: vec![1],
     };
     worker.replies();
-    worker.send([create(2, "d2", "a"), finalize(3, "d2"), push]).await;
+    worker
+        .send([create(2, "d2", "a"), finalize(3, "d2"), push])
+        .await;
     assert_eq!(worker.calls(), ["session a1", "end session"]);
     let step = step("d2", FinalizeStep::Decode);
     assert_eq!(worker.replies(), [result(2), step, text(3, "words of a1")]);
@@ -435,7 +444,10 @@ async fn past_the_cap_the_engine_used_longest_ago_goes() {
     worker.send([prewarm(2, "b")]).await;
     worker.send([prewarm(3, "a")]).await;
     worker.send([prewarm(4, "c")]).await;
-    assert_eq!(worker.calls(), ["load a1", "load b2", "load c3", "dispose b2"]);
+    assert_eq!(
+        worker.calls(),
+        ["load a1", "load b2", "load c3", "dispose b2"]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -463,7 +475,9 @@ async fn letting_go_waits_for_the_session_and_its_last_decode() {
 async fn an_engine_let_go_of_during_its_load_is_not_kept() {
     let worker = start();
     worker.gates.load.send_replace(false);
-    worker.send([prewarm(1, "a"), WorkerRequest::DisposeWarm]).await;
+    worker
+        .send([prewarm(1, "a"), WorkerRequest::DisposeWarm])
+        .await;
     worker.open(&worker.gates.load).await;
     assert_eq!(worker.replies(), [result(1)]);
     assert_eq!(worker.calls(), ["load a1", "dispose a1"]);
@@ -475,7 +489,11 @@ async fn an_engine_let_go_of_during_its_load_is_not_kept() {
 async fn a_session_keeps_an_engine_let_go_of_during_its_load() {
     for requests in [
         vec![create(1, "d1", "a"), WorkerRequest::DisposeWarm],
-        vec![prewarm(7, "a"), create(1, "d1", "a"), WorkerRequest::DisposeWarm],
+        vec![
+            prewarm(7, "a"),
+            create(1, "d1", "a"),
+            WorkerRequest::DisposeWarm,
+        ],
     ] {
         let worker = start();
         worker.gates.load.send_replace(false);
@@ -562,11 +580,17 @@ fn messages_read_back() {
     for request in requests {
         let line = serde_json::to_string(&request).unwrap();
         assert!(!line.contains('\n'), "{line}");
-        assert_eq!(serde_json::from_str::<WorkerRequest>(&line).unwrap(), request);
+        assert_eq!(
+            serde_json::from_str::<WorkerRequest>(&line).unwrap(),
+            request
+        );
     }
     for (reply, expected) in [
         (result(1), json!({"type": "result", "id": 1})),
-        (text(1, "hi"), json!({"type": "result", "id": 1, "text": "hi"})),
+        (
+            text(1, "hi"),
+            json!({"type": "result", "id": 1, "text": "hi"}),
+        ),
         (
             failed(1, "no"),
             json!({"type": "error", "id": 1, "message": "no"}),
@@ -583,6 +607,9 @@ fn messages_read_back() {
         ),
     ] {
         assert_eq!(serde_json::to_value(&reply).unwrap(), expected);
-        assert_eq!(serde_json::from_value::<WorkerReply>(expected).unwrap(), reply);
+        assert_eq!(
+            serde_json::from_value::<WorkerReply>(expected).unwrap(),
+            reply
+        );
     }
 }

@@ -11,12 +11,21 @@ pub fn clamp_split_ratio(value: f64) -> f64 {
 
 /// The share for a pointer over a container. `None` for one with no width, where a move changes nothing.
 #[must_use]
-pub fn split_ratio_from_pointer(pointer_x: f64, container_left: f64, container_width: f64) -> Option<f64> {
-    (container_width != 0.0).then(|| clamp_split_ratio((pointer_x - container_left) / container_width))
+pub fn split_ratio_from_pointer(
+    pointer_x: f64,
+    container_left: f64,
+    container_width: f64,
+) -> Option<f64> {
+    (container_width != 0.0)
+        .then(|| clamp_split_ratio((pointer_x - container_left) / container_width))
 }
 
 /// The share to draw. A drag shows its own, so nothing that is saved meanwhile moves the divider.
 #[must_use]
 pub fn displayed_split_ratio(is_resizing: bool, live_ratio: f64, stored_ratio: f64) -> f64 {
-    if is_resizing { live_ratio } else { stored_ratio }
+    if is_resizing {
+        live_ratio
+    } else {
+        stored_ratio
+    }
 }

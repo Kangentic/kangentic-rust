@@ -1,5 +1,8 @@
 //! The parts of the worker that keep something between two requests, against the original.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -122,7 +125,8 @@ async fn ask(
     let started = Instant::now();
     let note = move |name: &str, what: &str| {
         let at = u64::try_from(started.elapsed().as_millis()).unwrap();
-        log.borrow_mut().push((at, name.to_owned(), what.to_owned()));
+        log.borrow_mut()
+            .push((at, name.to_owned(), what.to_owned()));
     };
     sleep(Duration::from_millis(at)).await;
     let (began, reading) = (note.clone(), name.clone());
@@ -197,7 +201,9 @@ fn the_small_answers_are_the_ones_of_the_original() {
             _ => WorkerError::Read("x".to_owned()),
         };
         let method: String = case.argument(1);
-        let judged = closed_project_failure(error, &method, case.raw_argument(2).unwrap(), |id| id == "a");
+        let judged = closed_project_failure(error, &method, case.raw_argument(2).unwrap(), |id| {
+            id == "a"
+        });
         case.assert_returns(&judged.to_string());
     }
 }

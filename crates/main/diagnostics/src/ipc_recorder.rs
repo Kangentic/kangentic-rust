@@ -249,7 +249,9 @@ fn entry_line(mut entry: IpcLogEntry) -> String {
     }
     // The count is the least a payload can take, so one can still be too long.
     entry.args = replace_args(entry.args, cap_oversized_payload);
-    entry.result = entry.result.map(|result| replace(result, cap_oversized_payload));
+    entry.result = entry
+        .result
+        .map(|result| replace(result, cap_oversized_payload));
     line_of(&entry)
 }
 
@@ -262,7 +264,10 @@ fn replace(value: Value, marker: fn(&Value) -> Option<IpcPayloadTruncated>) -> V
     marker.unwrap_or(value)
 }
 
-fn replace_args(args: IpcLogEntryArgs, marker: fn(&Value) -> Option<IpcPayloadTruncated>) -> IpcLogEntryArgs {
+fn replace_args(
+    args: IpcLogEntryArgs,
+    marker: fn(&Value) -> Option<IpcPayloadTruncated>,
+) -> IpcLogEntryArgs {
     let IpcLogEntryArgs::List(list) = args else {
         return args;
     };
@@ -300,7 +305,8 @@ fn serialized_chars_up_to(value: &Value, limit: usize) -> usize {
                 if depth >= MAX_MEASURE_DEPTH {
                     return;
                 }
-                for (index, (key, member)) in js::in_property_order(members).into_iter().enumerate() {
+                for (index, (key, member)) in js::in_property_order(members).into_iter().enumerate()
+                {
                     if *counted > limit {
                         return;
                     }

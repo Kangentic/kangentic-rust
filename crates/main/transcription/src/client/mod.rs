@@ -17,8 +17,8 @@ use tokio::time::{Instant, timeout};
 
 pub use late::{FinalizeTimeout, LateFinalize, LateOutcome};
 pub use parts::{
-    ClientParts, RestartPolicy, StartedWorker, WorkerEvent, WorkerLauncher, WorkerMemory, WorkerProcess,
-    WorkerRun, WorkerStderr,
+    ClientParts, RestartPolicy, StartedWorker, WorkerEvent, WorkerLauncher, WorkerMemory,
+    WorkerProcess, WorkerRun, WorkerStderr,
 };
 pub use process::WorkerProgram;
 
@@ -215,7 +215,9 @@ impl State {
     }
 
     fn settle(&mut self, pending: Pending, answer: Result<Option<String>, DictationError>) {
-        let step = pending.finalizing.and_then(|session| self.take_step(&session));
+        let step = pending
+            .finalizing
+            .and_then(|session| self.take_step(&session));
         // Nobody waits for a request whose caller gave up.
         let _ = pending.settle.send(Settled { answer, step });
     }
@@ -346,7 +348,9 @@ impl DictationClient {
                 .map_err(Into::into),
             Err(_) => {
                 let session = dictation_session_id.to_owned();
-                Err(FinalizeError::Late(self.watch_late(id, session, answer, watch)))
+                Err(FinalizeError::Late(
+                    self.watch_late(id, session, answer, watch),
+                ))
             }
         };
         let mut state = self.0.lock();
@@ -414,7 +418,9 @@ impl State {
 }
 
 /// What a request was answered. The sender is only dropped after it answered.
-fn answer_of(settled: Result<Settled, oneshot::error::RecvError>) -> Result<Option<String>, DictationError> {
+fn answer_of(
+    settled: Result<Settled, oneshot::error::RecvError>,
+) -> Result<Option<String>, DictationError> {
     settled.map_or(Err(DictationError::WorkerExited), |settled| settled.answer)
 }
 
@@ -498,7 +504,11 @@ impl Inner {
         })
     }
 
-    async fn answer(&self, id: u64, answer: oneshot::Receiver<Settled>) -> Result<(), DictationError> {
+    async fn answer(
+        &self,
+        id: u64,
+        answer: oneshot::Receiver<Settled>,
+    ) -> Result<(), DictationError> {
         match timeout(LOAD_LIMIT, answer).await {
             Ok(settled) => answer_of(settled).map(|_| ()),
             Err(_) => {
@@ -571,7 +581,9 @@ impl Inner {
 
     fn start_idle_timer(self: &Arc<Self>, state: &mut State, wait: Duration, step: IdleStep) {
         let number = state.next_number();
-        let Some(worker) = &mut state.worker else { return };
+        let Some(worker) = &mut state.worker else {
+            return;
+        };
         let client = Arc::downgrade(self);
         let until = Instant::now() + wait;
         let task = self.runtime.spawn(async move {
@@ -612,7 +624,8 @@ impl Inner {
         let committed_mebibytes = self
             .committed_bytes(&state)
             .map(|bytes| (bytes + 512 * 1024) / (1024 * 1024));
-        let commit = committed_mebibytes.map_or_else(|| "unknown".to_owned(), |size| format!("{size} MB"));
+        let commit =
+            committed_mebibytes.map_or_else(|| "unknown".to_owned(), |size| format!("{size} MB"));
         tracing::info!(
             "[transcription] recycling the dictation worker ({}, commit {commit})",
             reason.as_str()
@@ -646,7 +659,9 @@ async fn follow(
     while let Some(event) = events.recv().await {
         match event {
             WorkerEvent::Reply(reply) => {
-                let Some(client) = client.upgrade() else { return };
+                let Some(client) = client.upgrade() else {
+                    return;
+                };
                 client.on_reply(reply);
             }
             WorkerEvent::Exited(code) => {

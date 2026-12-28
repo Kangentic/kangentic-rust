@@ -87,7 +87,11 @@ pub fn between_brackets(brackets: &Brackets, place: Position) -> Option<Selectio
 /// What is between two quotes, for a place right after the first or right before the last. The tokens are given by
 /// where they end.
 #[must_use]
-pub fn between_quotes(line: &[u16], tokens: &[(usize, TokenStyle)], place: Position) -> Option<Selection> {
+pub fn between_quotes(
+    line: &[u16],
+    tokens: &[(usize, TokenStyle)],
+    place: Position,
+) -> Option<Selection> {
     let offset = place.column - 1;
     let after = tokens.iter().position(|(end, _)| offset < *end);
     let at = after.or(tokens.len().checked_sub(1))?;

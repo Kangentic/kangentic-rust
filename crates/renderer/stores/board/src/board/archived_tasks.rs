@@ -11,7 +11,8 @@ use kangentic_shared_content::board::restore_lane_order::restored_lane_order;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BoardArchivedPreview, Number, Swimlane, SwimlaneRole, Task, TaskBulkDeleteProgress, TaskUnarchiveInput,
+    BoardArchivedPreview, Number, Swimlane, SwimlaneRole, Task, TaskBulkDeleteProgress,
+    TaskUnarchiveInput,
 };
 
 use super::Board;
@@ -60,7 +61,8 @@ impl BoardState {
     pub fn apply_archive_payload(&mut self, payload: BoardArchivedPreview) {
         self.archived_tasks = Shared::new(share_tasks(&self.archived_tasks, rows(payload.tasks)));
         self.archived_total_count = payload.total_count;
-        self.older_label_counts = keep_if_same_json(&self.older_label_counts, payload.older_label_counts);
+        self.older_label_counts =
+            keep_if_same_json(&self.older_label_counts, payload.older_label_counts);
     }
 
     #[must_use]
@@ -98,7 +100,10 @@ impl BoardState {
         let before = self.archived_tasks.len();
         self.archived_tasks
             .change(|tasks| tasks.retain(|task| !leaves(&task.id)));
-        self.archived_total_count = fewer(self.archived_total_count, before - self.archived_tasks.len());
+        self.archived_total_count = fewer(
+            self.archived_total_count,
+            before - self.archived_tasks.len(),
+        );
     }
 
     /// Takes one task out. The count goes down by one even when the task is not loaded.
@@ -146,7 +151,9 @@ fn restored_tasks_message(count: usize, column: Option<&Swimlane>) -> String {
 impl Board {
     /// The newest tasks in Done, or all of them once the board holds all: also when that comes true while the
     /// newest are read.
-    pub(super) fn fetch_archived_reconcile(&self) -> Running<Result<BoardArchivedPreview, CaughtError>> {
+    pub(super) fn fetch_archived_reconcile(
+        &self,
+    ) -> Running<Result<BoardArchivedPreview, CaughtError>> {
         let board = self.clone();
         self.start(async move {
             if !board.get().archived_fully_loaded {
@@ -192,7 +199,10 @@ impl Board {
                 }
             });
             let mut current = board.0.archive_load.current.borrow_mut();
-            if current.as_ref().is_some_and(|current| current.number == number) {
+            if current
+                .as_ref()
+                .is_some_and(|current| current.number == number)
+            {
                 *current = None;
             }
             result
@@ -217,7 +227,9 @@ impl Board {
             state
                 .tasks
                 .change(|tasks| tasks.retain(|task| task.id != task_id));
-            state.archived_tasks.change(|tasks| tasks.insert(0, archived));
+            state
+                .archived_tasks
+                .change(|tasks| tasks.insert(0, archived));
             state.archived_total_count += Number::from(1);
         });
     }
@@ -234,7 +246,11 @@ impl Board {
             let before = board.get();
             let archive_before = before.snapshot_archive();
             let window = board.window();
-            let Some(record) = before.archived_tasks.iter().find(|task| task.id == input.id) else {
+            let Some(record) = before
+                .archived_tasks
+                .iter()
+                .find(|task| task.id == input.id)
+            else {
                 window.add_toast(Toast::new(
                     ToastVariant::Error,
                     t!("Couldn't restore task"),
@@ -301,7 +317,8 @@ impl Board {
         project_id: Option<&str>,
     ) -> Result<Vec<Shared<Task>>, CaughtError> {
         self.window().unarchive_task(input, project_id).await?;
-        let (tasks, archive) = try_join(self.window().list_tasks(), self.fetch_archived_reconcile()).await?;
+        let (tasks, archive) =
+            try_join(self.window().list_tasks(), self.fetch_archived_reconcile()).await?;
         let tasks = rows(tasks);
         self.set(|state| {
             state.apply_task_list(tasks.clone());
@@ -310,7 +327,12 @@ impl Board {
         Ok(tasks)
     }
 
-    fn follow_resumed_agent(&self, tasks: &[Shared<Task>], task_id: &str, opens: Option<ToastTask>) {
+    fn follow_resumed_agent(
+        &self,
+        tasks: &[Shared<Task>],
+        task_id: &str,
+        opens: Option<ToastTask>,
+    ) {
         let Some(task) = tasks.iter().find(|task| task.id == task_id) else {
             return;
         };
@@ -394,7 +416,11 @@ impl Board {
         })
     }
 
-    pub fn bulk_unarchive_tasks(&self, task_ids: Vec<String>, target_swimlane_id: &str) -> Running<()> {
+    pub fn bulk_unarchive_tasks(
+        &self,
+        task_ids: Vec<String>,
+        target_swimlane_id: &str,
+    ) -> Running<()> {
         let (board, target_id) = (self.clone(), target_swimlane_id.to_owned());
         self.start(async move {
             let before = board.get();
@@ -438,7 +464,11 @@ impl Board {
         })
     }
 
-    async fn save_bulk_unarchive(&self, task_ids: &[String], target_id: &str) -> Result<(), CaughtError> {
+    async fn save_bulk_unarchive(
+        &self,
+        task_ids: &[String],
+        target_id: &str,
+    ) -> Result<(), CaughtError> {
         let window = self.window();
         let project_id = window.current_project_id();
         window
@@ -468,11 +498,12 @@ impl BoardState {
             .collect();
         lane.sort_by(|left, right| by_position(left, right));
         let lane_ids: Vec<String> = lane.iter().map(|task| task.id.clone()).collect();
-        let positions: HashMap<String, Number> = restored_lane_order(&lane_ids, &input.id, input.position)
-            .into_iter()
-            .enumerate()
-            .map(|(index, task_id)| (task_id, Number::from(index)))
-            .collect();
+        let positions: HashMap<String, Number> =
+            restored_lane_order(&lane_ids, &input.id, input.position)
+                .into_iter()
+                .enumerate()
+                .map(|(index, task_id)| (task_id, Number::from(index)))
+                .collect();
         let restored = record.with(|task| {
             task.archived_at = None;
             task.swimlane_id.clone_from(&input.target_swimlane_id);

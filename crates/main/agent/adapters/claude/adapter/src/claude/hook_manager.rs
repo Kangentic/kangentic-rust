@@ -13,8 +13,8 @@ use kangentic_agent_common::agent::hook_utils::{
     AgentHook, HookCommandError, HookShell, safely_update_settings_file,
 };
 use kangentic_agent_launch::hooks::{
-    DesignEditHookSpec, DesignEditInput, PLAN_APPROVAL_MODE, PLAN_APPROVAL_TOOL_INPUT, PlanApprovalHookSpec,
-    design_edit_spec,
+    DesignEditHookSpec, DesignEditInput, PLAN_APPROVAL_MODE, PLAN_APPROVAL_TOOL_INPUT,
+    PlanApprovalHookSpec, design_edit_spec,
 };
 use kangentic_shared_domain::activity_engine::NO_ACTIVITY_HOLD_FLAG;
 use kangentic_shared_domain::agent::{BackgroundCallMatch, BackgroundIdSource};
@@ -126,7 +126,10 @@ pub fn claude_background_shell_hint_spec() -> BackgroundShellHintSpec {
 }
 
 #[must_use]
-pub fn claude_browser_policy_spec(servers: Vec<String>, config_path: &str) -> BrowserPolicyHookSpec {
+pub fn claude_browser_policy_spec(
+    servers: Vec<String>,
+    config_path: &str,
+) -> BrowserPolicyHookSpec {
     browser_policy_spec(BrowserPolicyInput {
         tool_field: "tool_name".to_owned(),
         tool_prefix: None,
@@ -163,7 +166,9 @@ pub fn claude_event_command<'a>(
     hook: &'a AgentHook,
     events_path: &'a str,
 ) -> impl Fn(EventType, &[String]) -> Result<String, HookCommandError> + 'a {
-    move |event, directives| hook.event_command(CLAUDE_BRIDGE_SHELL, events_path, event.as_str(), directives)
+    move |event, directives| {
+        hook.event_command(CLAUDE_BRIDGE_SHELL, events_path, event.as_str(), directives)
+    }
 }
 
 /// The start of a tool, with its id and the agent that ran it. A command started in the background and the end of one are
@@ -224,7 +229,12 @@ fn tool_end_directives() -> Vec<String> {
             Some("tool_response"),
             Some("Monitor"),
         )),
-        extract_holder_timeout("timeoutMs", "Monitor", Some("tool_response"), Some("persistent")),
+        extract_holder_timeout(
+            "timeoutMs",
+            "Monitor",
+            Some("tool_response"),
+            Some("persistent"),
+        ),
         fixed(extract_tool_urls(&artifact_publish_spec())),
         set_type_when_detail_matches(r"^[\w-]{1,64}$", EventType::BackgroundShellStart),
         // The only sign that a command was stopped. Claude runs no hook for a stop that failed.
@@ -261,8 +271,13 @@ fn failed_tool_directives() -> Vec<String> {
 /// A turn that ended with an error. Claude tries again after some of them, and then the turn goes on.
 fn failed_turn_directives() -> Vec<String> {
     let retried = ["overloaded", "server_error", "rate_limit", "api_error"];
-    let retried = retried.map(|error| set_type_when_detail_contains(error, EventType::TurnRetrying));
-    let mut directives = vec![fixed(extract_detail(&["error", "error_details"], None, None))];
+    let retried =
+        retried.map(|error| set_type_when_detail_contains(error, EventType::TurnRetrying));
+    let mut directives = vec![fixed(extract_detail(
+        &["error", "error_details"],
+        None,
+        None,
+    ))];
     directives.extend(retried);
     directives
 }
@@ -300,7 +315,11 @@ pub fn build_hooks(
         Some(entry(matcher, command))
     };
     // A subagent has a mode of its own, and its stop runs the same hook as the main agent's.
-    let plan_mode = fixed(extract_plan_mode("permission_mode", &["plan"], Some("agent_id")));
+    let plan_mode = fixed(extract_plan_mode(
+        "permission_mode",
+        &["plan"],
+        Some("agent_id"),
+    ));
     let prompt = if options.capture_prompt_text {
         vec![detail(&["prompt"]), plan_mode.clone()]
     } else {
@@ -326,7 +345,10 @@ pub fn build_hooks(
             "PreToolUse",
             Event::ToolStart,
             tool_start_directives(),
-            vec![matched(&options.browser_policy), matched(&options.design_edit)],
+            vec![
+                matched(&options.browser_policy),
+                matched(&options.design_edit),
+            ],
         ),
         (
             "PostToolUse",
@@ -346,7 +368,12 @@ pub fn build_hooks(
         ("UserPromptSubmit", Event::Prompt, prompt, vec![]),
         ("Stop", Event::Idle, vec![plan_mode], vec![]),
         // Claude runs this one instead of `Stop`.
-        ("StopFailure", Event::TurnFailed, failed_turn_directives(), vec![]),
+        (
+            "StopFailure",
+            Event::TurnFailed,
+            failed_turn_directives(),
+            vec![],
+        ),
         (
             "PermissionRequest",
             Event::Idle,
@@ -421,12 +448,17 @@ fn commands_of(entry: &Value) -> Result<Vec<String>, BrokenHookEntry> {
     if hooks.iter().any(Value::is_null) {
         return Err(BrokenHookEntry);
     }
-    let commands = hooks.iter().filter_map(|hook| hook.get("command")?.as_str());
+    let commands = hooks
+        .iter()
+        .filter_map(|hook| hook.get("command")?.as_str());
     Ok(commands.map(str::to_owned).collect())
 }
 
 /// The settings without the app's hooks, or `None` when there is nothing to change.
-fn without_our_hooks(hook: &AgentHook, mut settings: Value) -> Result<Option<Value>, BrokenHookEntry> {
+fn without_our_hooks(
+    hook: &AgentHook,
+    mut settings: Value,
+) -> Result<Option<Value>, BrokenHookEntry> {
     let Some(events) = settings.get_mut("hooks").and_then(Value::as_object_mut) else {
         return Ok(None);
     };
@@ -469,5 +501,11 @@ pub fn remove_hooks(machine: &Machine, hook: &AgentHook, directory: &str) {
             None
         })
     };
-    safely_update_settings_file(&*machine.disk, machine.platform, &path, transform, "removeHooks");
+    safely_update_settings_file(
+        &*machine.disk,
+        machine.platform,
+        &path,
+        transform,
+        "removeHooks",
+    );
 }

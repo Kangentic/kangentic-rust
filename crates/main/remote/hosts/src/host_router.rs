@@ -8,9 +8,13 @@ use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::{Clock, Connect};
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::RendererPort;
-use kangentic_remote_link::link::host_unreachable::{HOST_NOT_CONNECTED_SENTENCE, HostUnreachableError};
+use kangentic_remote_link::link::host_unreachable::{
+    HOST_NOT_CONNECTED_SENTENCE, HostUnreachableError,
+};
 use kangentic_remote_link::link::link_hub::{CommandRoute, HubOutput, LinkHub};
-use kangentic_remote_link::link::port_forward::{ForwardNotice, PortForwarder, PortForwarderOptions};
+use kangentic_remote_link::link::port_forward::{
+    ForwardNotice, PortForwarder, PortForwarderOptions,
+};
 use kangentic_remote_link::link::remote_link::{
     Reconnect, RemoteLink, RemoteLinkIdentity, RemoteLinkOptions, RemoteLinkState,
 };
@@ -19,7 +23,8 @@ use kangentic_remote_link::link::ssh_run::SshTarget;
 use kangentic_remote_link::process::{ProgramEnv, ProgramStarter};
 use kangentic_remote_link::protocol::frame_codec::FrameTooLargeError;
 use kangentic_remote_link::protocol::messages::{
-    HelperMethod, ListeningPortsResult, PtyCommand, PtyEvent, RemoteHostConnection, RemoteHostRequest,
+    HelperMethod, ListeningPortsResult, PtyCommand, PtyEvent, RemoteHostConnection,
+    RemoteHostRequest,
 };
 use kangentic_shared_domain::js::first_units;
 use serde_json::{Value, json};
@@ -104,7 +109,8 @@ impl Shared {
         match output {
             HubOutput::Event(event) => {
                 if event.kind() == "remoteLink"
-                    && let (Some(host_id), Some(state)) = (event.text("hostId"), event.text("state"))
+                    && let (Some(host_id), Some(state)) =
+                        (event.text("hostId"), event.text("state"))
                 {
                     let is_up = state == RemoteLinkState::Connected.as_str();
                     self.forwarder.set_link_up(host_id, is_up);
@@ -119,7 +125,9 @@ impl Shared {
     }
 
     fn link_of(&self, host_id: &str) -> Result<RemoteLink, RemoteError> {
-        self.hub.link_of(host_id).ok_or_else(|| not_connected(host_id))
+        self.hub
+            .link_of(host_id)
+            .ok_or_else(|| not_connected(host_id))
     }
 }
 
@@ -202,7 +210,9 @@ impl HostRouter {
     /// When it goes to a host and does not fit a frame.
     pub fn handle_command(&self, command: &PtyCommand) -> Result<(), FrameTooLargeError> {
         let Shared { hub, core, .. } = &*self.0;
-        if let Some(CommandRoute::EveryHost | CommandRoute::CoreAndSession) = command_route(command.kind()) {
+        if let Some(CommandRoute::EveryHost | CommandRoute::CoreAndSession) =
+            command_route(command.kind())
+        {
             core.handle_command(command);
             return hub.post(command);
         }
@@ -212,7 +222,8 @@ impl HostRouter {
         }
         hub.post(command)?;
         if command.kind() == "setActivity"
-            && let (Some(session_id), Some(activity)) = (command.text("sessionId"), command.text("activity"))
+            && let (Some(session_id), Some(activity)) =
+                (command.text("sessionId"), command.text("activity"))
             && hub.has_live_pty(session_id)
         {
             core.note_remote_activity(session_id, activity);
@@ -221,7 +232,12 @@ impl HostRouter {
     }
 
     /// Ask wherever the request belongs. It goes out in this call. Waiting only takes the answer.
-    pub fn handle_request(&self, method: &str, params: Value, timeout: Option<Duration>) -> Later<Answer> {
+    pub fn handle_request(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Option<Duration>,
+    ) -> Later<Answer> {
         if method == "remote" {
             return match serde_json::from_value(params) {
                 Ok(request) => self.remote(request),
@@ -279,7 +295,9 @@ impl HostRouter {
                 forwarder.set_ports(&host_id, &ports);
                 done()
             }
-            RemoteHostRequest::ListForwards { host_id } => ready(Ok(Some(json!(forwarder.list(&host_id))))),
+            RemoteHostRequest::ListForwards { host_id } => {
+                ready(Ok(Some(json!(forwarder.list(&host_id)))))
+            }
             RemoteHostRequest::Helper {
                 host_id,
                 method,
@@ -292,7 +310,9 @@ impl HostRouter {
                     Err(error) => return ready(Err(error)),
                 };
                 let Some(method) = HelperMethod::from_name(&method) else {
-                    return ready(Err(RemoteError::new(format!("unknown helper method: {method}"))));
+                    return ready(Err(RemoteError::new(format!(
+                        "unknown helper method: {method}"
+                    ))));
                 };
                 let timeout = timeout_ms.map(Duration::from_millis);
                 Box::pin(match raw {

@@ -39,7 +39,8 @@ fn browser(project_id: &str, task_id: &str) -> PopOutDescriptor {
 }
 
 fn read_rect(value: &Value) -> Rect {
-    let [x, y, width, height] = ["x", "y", "width", "height"].map(|name| value[name].as_f64().unwrap());
+    let [x, y, width, height] =
+        ["x", "y", "width", "height"].map(|name| value[name].as_f64().unwrap());
     rect(x, y, width, height)
 }
 

@@ -20,25 +20,30 @@ use kangentic_shared_content::automations::final_line_match::{
 use kangentic_shared_content::automations::manifest::{
     AUTOMATION_TRIGGERS, AutomationColumnFacts, AutomationStatus, automation_manifest,
     automation_move_target_name, automation_moves_task, automation_trigger_label, can_column_run,
-    is_retired_action_type, is_type_offered_on_trigger, stable_automation_types, system_column_never_runs,
+    is_retired_action_type, is_type_offered_on_trigger, stable_automation_types,
+    system_column_never_runs,
 };
 use kangentic_shared_domain::js::{in_property_order, length, stringify, to_fixed, trim};
 use kangentic_shared_types::{
-    AutomationConfig, AutomationRun, AutomationRunAgainResult, AutomationRunCheck, AutomationTrigger,
-    AutomationType, AutomationWriteInput, BackgroundCallOutcome, ColumnAutomation, Number, OrUnknown,
-    StringEnum, Swimlane, SwimlaneRole, Task, TextMatchSource,
+    AutomationConfig, AutomationRun, AutomationRunAgainResult, AutomationRunCheck,
+    AutomationTrigger, AutomationType, AutomationWriteInput, BackgroundCallOutcome,
+    ColumnAutomation, Number, OrUnknown, StringEnum, Swimlane, SwimlaneRole, Task, TextMatchSource,
 };
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
-use crate::column_resolver::{ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of};
+use crate::column_resolver::{
+    ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of,
+};
 use crate::columns::board_file_note;
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{entries, number_of, quoted_cut, to_text};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::running_work_guard::{needs_running_work_check, refuse_running_work, teardown_of_column};
+use crate::running_work_guard::{
+    needs_running_work_check, refuse_running_work, teardown_of_column,
+};
 use crate::task_resolver::resolve_task;
 
 const RUN_HISTORY_LIMIT: u32 = 50;
@@ -59,13 +64,18 @@ fn words<T: StringEnum>(all: impl Iterator<Item = T>, between: &str) -> String {
 }
 
 /// `list_automations`
-pub(crate) fn list_automations(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn list_automations(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
     let automations = context.automations(&database);
     let columns = match params.value("column") {
         None => list_active_swimlanes(&swimlanes)?,
-        Some(name) => vec![resolve_column(&swimlanes, Some(&to_text(Some(name))), ANY_COLUMN)?.swimlane],
+        Some(name) => {
+            vec![resolve_column(&swimlanes, Some(&to_text(Some(name))), ANY_COLUMN)?.swimlane]
+        }
     };
     let levels = context.app.settings.priority_levels();
     let mut lines = Vec::new();
@@ -84,19 +94,28 @@ pub(crate) fn list_automations(params: Params<'_>, context: &CommandContext) -> 
                 continue;
             }
             group.sort_by(|left, right| left.position.get().total_cmp(&right.position.get()));
-            lines.push(format!("  {}:", automation_trigger_label(trigger).english()));
+            lines.push(format!(
+                "  {}:",
+                automation_trigger_label(trigger).english()
+            ));
             for row in group {
                 lines.push(described(row, trigger, column, &levels)?);
             }
         }
-        data.extend(rows.iter().map(|row| serialize_row(row, &column.name, &levels)));
+        data.extend(
+            rows.iter()
+                .map(|row| serialize_row(row, &column.name, &levels)),
+        );
     }
     let message = if lines.is_empty() {
         "This board has no automations.".to_owned()
     } else {
         lines.join("\n")
     };
-    Ok(CommandResponse::told(message, json!({ "automations": data })))
+    Ok(CommandResponse::told(
+        message,
+        json!({ "automations": data }),
+    ))
 }
 
 /// One row, in a line.
@@ -165,7 +184,10 @@ fn serialize_row(row: &ColumnAutomation, column_name: &str, levels: &[PriorityLe
         ("position", json!(row.position)),
         ("enabled", json!(row.enabled)),
         ("condition", json!(condition)),
-        ("filter", json!(task_filter_to_board(row.filter.as_ref(), levels))),
+        (
+            "filter",
+            json!(task_filter_to_board(row.filter.as_ref(), levels)),
+        ),
         ("maxRuns", json!(row.max_runs)),
     ] {
         shown.insert(name.to_owned(), value);
@@ -180,7 +202,10 @@ pub(crate) fn config_in_order(row: &ColumnAutomation) -> Map<String, Value> {
         return Map::new();
     };
     let mut in_order = Map::new();
-    let fields = row.r#type.known().map(|known| automation_manifest(known).fields);
+    let fields = row
+        .r#type
+        .known()
+        .map(|known| automation_manifest(known).fields);
     for field in fields.unwrap_or_default() {
         if let Some(value) = config.shift_remove(field.key) {
             in_order.insert(field.key.to_owned(), value);
@@ -191,12 +216,16 @@ pub(crate) fn config_in_order(row: &ColumnAutomation) -> Map<String, Value> {
 }
 
 /// `set_automations`
-pub(crate) fn set_automations(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn set_automations(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(column_name) = params.filled("column") else {
         return decline("column is required");
     };
     let database = context.database()?;
-    let column = resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN)?.swimlane;
+    let column =
+        resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN)?.swimlane;
     let Some(raw_rows) = params.given("automations").and_then(Value::as_array) else {
         return decline(
             "automations is required and must be an array. Pass [] to remove every automation on this column.",
@@ -217,7 +246,9 @@ pub(crate) fn set_automations(params: Params<'_>, context: &CommandContext) -> R
     for (index, raw) in raw_rows.iter().enumerate() {
         match read.row(raw) {
             Ok(row) => rows.push(row),
-            Err(error) => return decline(format!("automations[{index}]{error} Nothing was saved.")),
+            Err(error) => {
+                return decline(format!("automations[{index}]{error} Nothing was saved."));
+            }
         }
     }
     let saved = automations.replace_for_column(&column.id, &rows)?;
@@ -299,22 +330,27 @@ impl<'a> RowReader<'a> {
                 Some(count) if is_whole_max_runs(count) => Some(count),
                 _ => {
                     return Err(
-                        ": maxRuns must be a whole number of at least 1 (or null for no limit).".to_owned(),
+                        ": maxRuns must be a whole number of at least 1 (or null for no limit)."
+                            .to_owned(),
                     );
                 }
             },
         };
-        let condition = read_condition_param(entry.get("condition"), entry.get("finalLine"), trigger)
-            .map_err(|error| format!(": {error}"))?;
+        let condition =
+            read_condition_param(entry.get("condition"), entry.get("finalLine"), trigger)
+                .map_err(|error| format!(": {error}"))?;
         let filter = task_filter_from_board(entry.get("filter"), self.levels);
         if let Some(problem) = task_filter_read_problem(&filter, self.levels, "filter") {
             return Err(format!(": {problem}"));
         }
-        if let Some(reason) = system_column_never_runs(automation_type, role_of(self.column), trigger) {
+        if let Some(reason) =
+            system_column_never_runs(automation_type, role_of(self.column), trigger)
+        {
             let refusal = system_column_refusal(automation_type, self.column, trigger, &reason);
             return Err(format!(": {refusal}"));
         }
-        if let Err(reason) = can_column_run(automation_type, &facts_of(self.column), trigger, None) {
+        if let Err(reason) = can_column_run(automation_type, &facts_of(self.column), trigger, None)
+        {
             self.warnings.push(format!(
                 "\"{name}\" will not run as things stand. {}",
                 reason.english()
@@ -351,7 +387,10 @@ fn read_type(raw: &str) -> std::result::Result<AutomationType, String> {
         raw
     };
     let Some(automation_type) = OrUnknown::<AutomationType>::from_text(known).known() else {
-        return Err(format!(": unknown type \"{raw}\". Valid types: {}.", valid()));
+        return Err(format!(
+            ": unknown type \"{raw}\". Valid types: {}.",
+            valid()
+        ));
     };
     if automation_manifest(automation_type).status == AutomationStatus::Legacy {
         return Err(format!(
@@ -487,12 +526,16 @@ pub(crate) fn read_condition_param(
         Some(Value::String(text)) => condition = sentence(text, "condition")?,
         Some(Value::Object(kinds)) => {
             if kinds.is_empty() || kinds.keys().any(|kind| kind != "text" && kind != "agent") {
-                return Err("condition must hold \"text\", \"agent\", or both, and no other key.".to_owned());
+                return Err(
+                    "condition must hold \"text\", \"agent\", or both, and no other key."
+                        .to_owned(),
+                );
             }
             if let Some(agent) = kinds.get("agent") {
                 let Some(text) = agent.as_str() else {
                     return Err(
-                        "condition.agent must be a sentence for the Automation agent to judge.".to_owned(),
+                        "condition.agent must be a sentence for the Automation agent to judge."
+                            .to_owned(),
                     );
                 };
                 condition = sentence(text, "condition.agent")?;
@@ -628,14 +671,21 @@ fn clamp_limit(raw: Option<&Value>) -> u32 {
 }
 
 /// `get_automation_runs`
-pub(crate) fn get_automation_runs(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn get_automation_runs(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let database = context.database()?;
     let run_log = AutomationRunRepository::new(&database, &*context.app.stamps);
     let limit = clamp_limit(params.given("limit"));
     if let Some(selector) = params.value("task") {
         let task = named_task(selector, context, &database)?;
         let runs = run_log.list_for_task(&task.id, limit)?;
-        return Ok(render_runs(&runs, &format!("task #{}", task.display_id), context));
+        return Ok(render_runs(
+            &runs,
+            &format!("task #{}", task.display_id),
+            context,
+        ));
     }
     let Some(name) = params.value("column") else {
         return decline(
@@ -728,7 +778,9 @@ fn check_line(check: &AutomationRunCheck, context: &CommandContext) -> String {
     let usage = if check.input_tokens.is_none() {
         "usage not reported".to_owned()
     } else {
-        let cost = check.cost_usd.map(|cost| format!(", {}", call_cost(cost.get())));
+        let cost = check
+            .cost_usd
+            .map(|cost| format!(", {}", call_cost(cost.get())));
         format!(
             "{} fresh input + {} output, {} cache write, {} cache read{}",
             tokens(check.input_tokens),
@@ -756,8 +808,12 @@ fn check_line(check: &AutomationRunCheck, context: &CommandContext) -> String {
 }
 
 /// `run_automation`
-pub(crate) async fn run_automation(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
-    let (Some(column_name), Some(automation_name)) = (params.filled("column"), params.filled("automation"))
+pub(crate) async fn run_automation(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
+    let (Some(column_name), Some(automation_name)) =
+        (params.filled("column"), params.filled("automation"))
     else {
         return decline(
             "column and automation are both required, naming the column and the automation on it.",

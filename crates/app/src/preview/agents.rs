@@ -118,7 +118,10 @@ pub fn write_mock_agent(data: &Path, checkout: &Path) -> io::Result<PathBuf> {
         let script = script.to_string().replace('%', "%%");
         fs::write(&program, format!("@echo off\r\nnode \"{script}\" %*\r\n"))?;
     } else {
-        fs::write(&program, format!("#!/bin/sh\nexec node \"{script}\" \"$@\"\n"))?;
+        fs::write(
+            &program,
+            format!("#!/bin/sh\nexec node \"{script}\" \"$@\"\n"),
+        )?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
@@ -144,8 +147,15 @@ mod tests {
         let git = Path::new("programs").join("git");
         let git = git.to_str().unwrap();
         let aliases = Path::new("local").join("Microsoft").join("WindowsApps");
-        let packages = Path::new("programs").join("windowsapps").join("PowerShell_7");
-        let all = path(&[aliases.to_str().unwrap(), git, packages.to_str().unwrap(), "last"]);
+        let packages = Path::new("programs")
+            .join("windowsapps")
+            .join("PowerShell_7");
+        let all = path(&[
+            aliases.to_str().unwrap(),
+            git,
+            packages.to_str().unwrap(),
+            "last",
+        ]);
         assert_eq!(without_the_store(&all), Some(path(&[git, "last"])));
         assert_eq!(without_the_store(&path(&[git, "last"])), None);
     }
@@ -191,7 +201,10 @@ mod tests {
     fn the_app_can_read_the_program_of_the_mock_agent() {
         let folder = tempfile::tempdir().unwrap();
         let checkout = folder.path().join("a checkout");
-        let script = checkout.join("tests").join("fixtures").join("mock-claude.js");
+        let script = checkout
+            .join("tests")
+            .join("fixtures")
+            .join("mock-claude.js");
         fs::create_dir_all(script.parent().unwrap()).unwrap();
         fs::write(&script, "").unwrap();
         let program = write_mock_agent(&folder.path().join("data"), &checkout).unwrap();
@@ -200,7 +213,8 @@ mod tests {
         if cfg!(windows) {
             let shims = NpmShims::new(&SystemFiles, Platform::current());
             let environment = batch_shim_environment_of(None);
-            let direct = shims.direct_launch_of_batch_shim(&program.to_string_lossy(), &environment);
+            let direct =
+                shims.direct_launch_of_batch_shim(&program.to_string_lossy(), &environment);
             assert_eq!(direct.unwrap().script.as_deref(), script.to_str());
         }
     }

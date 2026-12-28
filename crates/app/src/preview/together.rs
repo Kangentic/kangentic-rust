@@ -47,7 +47,8 @@ impl Together {
 
 /// The window's first step. It reads one line, and leaves the rest to `hear_the_supervisor`.
 pub fn wait_until_inside(guard: &RunGuard) -> Result<(), AppError> {
-    is_told(&mut io::stdin().lock()).map_err(AppError::io("the window of the preview was not let in"))?;
+    is_told(&mut io::stdin().lock())
+        .map_err(AppError::io("the window of the preview was not let in"))?;
     Fence::enter(guard);
     Ok(())
 }

@@ -30,7 +30,12 @@ pub struct Alignment {
 /// The wrapped rows of each line and the zones that are not of the comparison: `getAdditionalLineHeights`. `zones` are
 /// in the order they stand in.
 #[must_use]
-pub fn added_heights(rows: &Rows, line_count: usize, zones: &[Zone], row_height: usize) -> Vec<Added> {
+pub fn added_heights(
+    rows: &Rows,
+    line_count: usize,
+    zones: &[Zone],
+    row_height: usize,
+) -> Vec<Added> {
     let in_zones: Vec<Added> = zones
         .iter()
         .map(|zone| Added {
@@ -58,10 +63,13 @@ pub fn added_heights(rows: &Rows, line_count: usize, zones: &[Zone], row_height:
             (Some(zone), Some(row)) => match zone.line.cmp(&row.line) {
                 Ordering::Less => in_zones.next(),
                 Ordering::Greater => in_rows.next(),
-                Ordering::Equal => in_zones.next().zip(in_rows.next()).map(|(zone, row)| Added {
-                    line: zone.line,
-                    height: zone.height + row.height,
-                }),
+                Ordering::Equal => in_zones
+                    .next()
+                    .zip(in_rows.next())
+                    .map(|(zone, row)| Added {
+                        line: zone.line,
+                        height: zone.height + row.height,
+                    }),
             },
             (Some(_), None) => in_zones.next(),
             (None, _) => in_rows.next(),
@@ -277,7 +285,9 @@ pub fn zones(
             zones.original.push(fill(original_end, height));
         } else {
             let height = alignment.original_height - alignment.modified_height;
-            zones.modified.push(fill(alignment.modified.end - 1, height));
+            zones
+                .modified
+                .push(fill(alignment.modified.end - 1, height));
         }
     }
     zones

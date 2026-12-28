@@ -22,8 +22,11 @@ mod extension {
 
     use rusqlite::{Connection, ffi};
 
-    type EntryPoint =
-        unsafe extern "C" fn(*mut ffi::sqlite3, *mut *mut c_char, *const ffi::sqlite3_api_routines) -> c_int;
+    type EntryPoint = unsafe extern "C" fn(
+        *mut ffi::sqlite3,
+        *mut *mut c_char,
+        *const ffi::sqlite3_api_routines,
+    ) -> c_int;
 
     /// Adds `vec0` and its functions to this connection, and to no other.
     pub(super) fn load(connection: &Connection) -> rusqlite::Result<()> {
@@ -38,7 +41,9 @@ mod extension {
         let code = unsafe { entry_point(connection.handle(), &raw mut message, ptr::null()) };
         let text = (!message.is_null()).then(|| {
             // SAFETY: SQLite's own allocator made this text and ended it with a zero.
-            let text = unsafe { CStr::from_ptr(message) }.to_string_lossy().into_owned();
+            let text = unsafe { CStr::from_ptr(message) }
+                .to_string_lossy()
+                .into_owned();
             // SAFETY: it is the caller's to free, once, and is not read again.
             unsafe { ffi::sqlite3_free(message.cast()) };
             text
@@ -67,7 +72,9 @@ pub fn load_vec_extension(connection: &Connection) -> Result<(), IndexError> {
 
 /// Says that the connection can open the tables of vectors.
 pub fn mark_vec_capable(connection: &Connection) {
-    state_of(connection).vec_capable.store(true, Ordering::Relaxed);
+    state_of(connection)
+        .vec_capable
+        .store(true, Ordering::Relaxed);
 }
 
 #[must_use]
@@ -243,7 +250,10 @@ mod tests {
         let error = app
             .execute_batch("CREATE VIRTUAL TABLE t USING vec0(embedding float[4])")
             .unwrap_err();
-        assert!(error.to_string().contains("no such module: vec0"), "{error}");
+        assert!(
+            error.to_string().contains("no such module: vec0"),
+            "{error}"
+        );
     }
 
     #[test]

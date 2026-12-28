@@ -49,7 +49,12 @@ pub trait OpenWatch: Send {}
 /// `fs.watch`
 pub trait FolderWatches: Send + Sync {
     /// Opens a watch. It blocks: on Linux it reads the whole tree.
-    fn open(&self, path: &str, scope: &WatchScope, tell: TellWatch) -> Result<Box<dyn OpenWatch>, NodeError>;
+    fn open(
+        &self,
+        path: &str,
+        scope: &WatchScope,
+        tell: TellWatch,
+    ) -> Result<Box<dyn OpenWatch>, NodeError>;
 }
 
 /// The watches of this computer.
@@ -57,7 +62,12 @@ pub trait FolderWatches: Send + Sync {
 pub struct SystemFolderWatches;
 
 impl FolderWatches for SystemFolderWatches {
-    fn open(&self, path: &str, scope: &WatchScope, tell: TellWatch) -> Result<Box<dyn OpenWatch>, NodeError> {
+    fn open(
+        &self,
+        path: &str,
+        scope: &WatchScope,
+        tell: TellWatch,
+    ) -> Result<Box<dyn OpenWatch>, NodeError> {
         let opened = match scope {
             // Linux has no watch of a tree, and a watch of each folder is a cost that `ignore` saves.
             WatchScope::Tree(ignore) if cfg!(target_os = "linux") => {
@@ -83,7 +93,8 @@ fn node_error_of(error: notify::Error, path: &str) -> NodeError {
         ErrorKind::PathNotFound => io::ErrorKind::NotFound.into(),
         ErrorKind::MaxFilesWatch => {
             // Node words the end of the watches in its own way.
-            let message = format!("ENOSPC: System limit for number of file watchers reached, watch '{path}'");
+            let message =
+                format!("ENOSPC: System limit for number of file watchers reached, watch '{path}'");
             return NodeError {
                 message,
                 code: Some("ENOSPC".to_owned()),
@@ -115,7 +126,10 @@ impl Translator {
 
     /// The path inside the folder, which is empty for the folder itself.
     fn name_of(&self, path: &Path) -> Option<String> {
-        let name = self.roots.iter().find_map(|root| path.strip_prefix(root).ok())?;
+        let name = self
+            .roots
+            .iter()
+            .find_map(|root| path.strip_prefix(root).ok())?;
         Some(name.to_string_lossy().into_owned())
     }
 
@@ -157,7 +171,11 @@ impl Drop for OneWatch {
     }
 }
 
-fn open_one(path: &str, mode: RecursiveMode, tell: TellWatch) -> notify::Result<Box<dyn OpenWatch>> {
+fn open_one(
+    path: &str,
+    mode: RecursiveMode,
+    tell: TellWatch,
+) -> notify::Result<Box<dyn OpenWatch>> {
     let translator = Translator::new(path, tell);
     let mut watcher = RecommendedWatcher::new(move |event| translator.translate(event), config())?;
     let path = PathBuf::from(path);
@@ -199,7 +217,11 @@ struct Tree {
     is_closed: Arc<AtomicBool>,
 }
 
-fn open_each_folder(path: &str, ignore: Ignore, tell: TellWatch) -> notify::Result<Box<dyn OpenWatch>> {
+fn open_each_folder(
+    path: &str,
+    ignore: Ignore,
+    tell: TellWatch,
+) -> notify::Result<Box<dyn OpenWatch>> {
     let (to_thread, told) = mpsc::channel();
     let from_library = to_thread.clone();
     let watcher = RecommendedWatcher::new(
@@ -235,7 +257,9 @@ fn is_passed_over(error: &notify::Error) -> bool {
         ErrorKind::PathNotFound => true,
         ErrorKind::Io(error) => matches!(
             error.kind(),
-            io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied | io::ErrorKind::NotADirectory
+            io::ErrorKind::NotFound
+                | io::ErrorKind::PermissionDenied
+                | io::ErrorKind::NotADirectory
         ),
         _ => false,
     }
@@ -304,7 +328,10 @@ impl Tree {
         if !is_folder || path.file_name() == Some(OsStr::new("")) || self.is_ignored(path) {
             return Ok(());
         }
-        match self.watch_folder(path).and_then(|()| self.watch_below(path)) {
+        match self
+            .watch_folder(path)
+            .and_then(|()| self.watch_below(path))
+        {
             Err(error) if is_passed_over(&error) => Ok(()),
             added => added,
         }
@@ -432,8 +459,7 @@ mod tests {
                 event => heard.push(event),
             }
         }
-        let is_deep =
-            |event: &WatchEvent| matches!(event, WatchEvent::Changed(name) if name.contains("deep"));
+        let is_deep = |event: &WatchEvent| matches!(event, WatchEvent::Changed(name) if name.contains("deep"));
         assert!(!heard.iter().any(is_deep), "{heard:?}");
     }
 
@@ -488,7 +514,9 @@ mod tests {
     #[cfg(target_os = "linux")]
     fn hears_the_rest_of_a_tree_with_a_folder_it_may_not_read() {
         use std::os::unix::fs::PermissionsExt;
-        let lock = |path: &Path, mode| fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        let lock = |path: &Path, mode| {
+            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap()
+        };
         let (outside, root) = folder();
         fs::create_dir(root.join("locked")).unwrap();
         lock(&root.join("locked"), 0o000);

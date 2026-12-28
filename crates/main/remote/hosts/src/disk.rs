@@ -129,7 +129,11 @@ impl Disk for SystemFiles {
 
     fn open_to_write(&self, path: &str, create: bool) -> io::Result<Box<dyn WritableFile>> {
         let mut options = OpenOptions::new();
-        options.read(true).write(true).create(create).truncate(false);
+        options
+            .read(true)
+            .write(true)
+            .create(create)
+            .truncate(false);
         Ok(Box::new(options.open(path)?))
     }
 }

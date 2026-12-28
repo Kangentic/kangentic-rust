@@ -29,8 +29,8 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     AttachmentsAddInput, AutomationRun, AutomationRunAgainResult, AutomationWriteInput,
     BoardConfigSetShortcutsTarget, BoardProfile, BoardProfileEntry, BoardPromptChangeResult,
-    BoardPromptEntry, BoardPromptFiles, BoardPromptScope, ColumnAutomation, Is, Project, ShortcutConfig,
-    Swimlane, SwimlaneCreateInput, SwimlaneUpdateInput, TaskAttachment, ipc,
+    BoardPromptEntry, BoardPromptFiles, BoardPromptScope, ColumnAutomation, Is, Project,
+    ShortcutConfig, Swimlane, SwimlaneCreateInput, SwimlaneUpdateInput, TaskAttachment, ipc,
 };
 use serde::Deserialize as _;
 use serde_json::{Value, json};
@@ -62,7 +62,11 @@ pub trait BoardFiles {
     ///
     /// # Errors
     /// When the board cannot be written.
-    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, FileFailure>;
+    fn apply_file_change(
+        &self,
+        project_id: &str,
+        project_path: &str,
+    ) -> Result<Vec<String>, FileFailure>;
 
     /// `getLastWarnings`
     fn last_warnings(&self, project_id: &str) -> Vec<String>;
@@ -74,7 +78,11 @@ pub trait BoardFiles {
     ///
     /// # Errors
     /// When the file cannot be read or written, as in what is below.
-    fn set_profiles(&self, profiles: Vec<Values>, project_path: Option<&str>) -> Result<(), FileFailure>;
+    fn set_profiles(
+        &self,
+        profiles: Vec<Values>,
+        project_path: Option<&str>,
+    ) -> Result<(), FileFailure>;
 
     /// `pruneDeletedColumnFromProfiles`, which reports its own failure.
     fn prune_deleted_column(&self, column_id: &str, column_name: &str);
@@ -153,7 +161,9 @@ async fn try_apart<T: Send + 'static>(
     files: &dyn BoardFiles,
     work: impl FnOnce(&dyn BoardFiles) -> Result<T, FileFailure> + Send + 'static,
 ) -> Result<T, Failure> {
-    apart(files, work).await?.map_err(|failure| failure as Failure)
+    apart(files, work)
+        .await?
+        .map_err(|failure| failure as Failure)
 }
 
 impl BoardFiles for BoardConfigManager {
@@ -169,8 +179,16 @@ impl BoardFiles for BoardConfigManager {
         self.export_from_database();
     }
 
-    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, FileFailure> {
-        Ok(Self::apply_file_change(self, project_id, project_path.as_ref())?)
+    fn apply_file_change(
+        &self,
+        project_id: &str,
+        project_path: &str,
+    ) -> Result<Vec<String>, FileFailure> {
+        Ok(Self::apply_file_change(
+            self,
+            project_id,
+            project_path.as_ref(),
+        )?)
     }
 
     fn last_warnings(&self, project_id: &str) -> Vec<String> {
@@ -181,7 +199,11 @@ impl BoardFiles for BoardConfigManager {
         self.board_profiles(project_path.map(str::as_ref))
     }
 
-    fn set_profiles(&self, profiles: Vec<Values>, project_path: Option<&str>) -> Result<(), FileFailure> {
+    fn set_profiles(
+        &self,
+        profiles: Vec<Values>,
+        project_path: Option<&str>,
+    ) -> Result<(), FileFailure> {
         Ok(self.set_board_profiles(profiles, project_path.map(str::as_ref))?)
     }
 
@@ -231,7 +253,12 @@ impl BoardFiles for BoardConfigManager {
             .iter()
             .map(|entry| Values::deserialize(json!(entry)))
             .collect::<Result<_, _>>()?;
-        Ok(Self::set_prompts(self, entries, file, project_path.as_ref())?)
+        Ok(Self::set_prompts(
+            self,
+            entries,
+            file,
+            project_path.as_ref(),
+        )?)
     }
 
     fn set_default_base_branch(&self, branch: &str) -> Result<(), FileFailure> {
@@ -297,8 +324,9 @@ fn typed_entry(entry: &Value) -> Option<BoardProfileEntry> {
             *setting = json!(*setting == json!(true));
         }
     }
-    settings
-        .retain(|name, setting| BoardProfileEntry::deserialize(json!({ name.as_str(): setting })).is_ok());
+    settings.retain(|name, setting| {
+        BoardProfileEntry::deserialize(json!({ name.as_str(): setting })).is_ok()
+    });
     BoardProfileEntry::deserialize(Value::Object(settings)).ok()
 }
 
@@ -331,7 +359,8 @@ impl AutomationReruns for AutomationsAgain {
         automation_id: &str,
     ) -> LocalBoxFuture<'static, Result<AutomationRunAgainResult, Failure>> {
         let again = self.clone();
-        let [project_id, task_id, automation_id] = [project_id, task_id, automation_id].map(str::to_owned);
+        let [project_id, task_id, automation_id] =
+            [project_id, task_id, automation_id].map(str::to_owned);
         Box::pin(async move { Self::run(&again, &project_id, &task_id, &automation_id).await })
     }
 }
@@ -404,7 +433,9 @@ impl BoardMessages {
             media_type: &input.media_type,
         };
         let repos = self.repos.of(None)?;
-        let added = repos.attachments().add(&project_path, &input.task_id, file)?;
+        let added = repos
+            .attachments()
+            .add(&project_path, &input.task_id, file)?;
         drop(repos);
         self.task_changed(sender, input.task_id.clone());
         Ok(added)
@@ -478,7 +509,9 @@ impl BoardMessages {
             change: BoardChange::SwimlaneUpdated,
             ids,
         };
-        self.announcer.board_events.board_changed(project_id, &change)
+        self.announcer
+            .board_events
+            .board_changed(project_id, &change)
     }
 
     /// `IPC.SWIMLANE_CREATE`
@@ -493,7 +526,9 @@ impl BoardMessages {
     ) -> Result<Swimlane, Failure> {
         let project_id = self.refuse_unless_open(expected_project_id)?;
         let repos = self.repos.of(project_id.as_deref())?;
-        let created = repos.swimlanes().create(input, SwimlanePlacement::default())?;
+        let created = repos
+            .swimlanes()
+            .create(input, SwimlanePlacement::default())?;
         drop(repos);
         self.files.write_back();
         self.columns_changed(project_id.as_deref(), vec![created.id.clone()])?;
@@ -529,7 +564,11 @@ impl BoardMessages {
     ///
     /// # Errors
     /// See [`Self::create_column`].
-    pub async fn delete_column(&self, id: &str, expected_project_id: Option<&str>) -> Result<(), Failure> {
+    pub async fn delete_column(
+        &self,
+        id: &str,
+        expected_project_id: Option<&str>,
+    ) -> Result<(), Failure> {
         let project_id = self.refuse_unless_open(expected_project_id)?;
         let project_id = project_id.as_deref();
         let repos = self.repos.of(project_id)?;
@@ -576,7 +615,10 @@ impl BoardMessages {
     ///
     /// # Errors
     /// See [`Self::list_attachments`].
-    pub fn list_automations(&self, project_id: Option<&str>) -> Result<Vec<ColumnAutomation>, Failure> {
+    pub fn list_automations(
+        &self,
+        project_id: Option<&str>,
+    ) -> Result<Vec<ColumnAutomation>, Failure> {
         if let Some(other) = self.other(project_id)
             && self.project(other)?.is_none()
         {
@@ -604,8 +646,9 @@ impl BoardMessages {
         };
         match other {
             Some(other) => {
-                let write =
-                    move |files: &dyn BoardFiles| files.write_back_for_project(&other.id, &other.path);
+                let write = move |files: &dyn BoardFiles| {
+                    files.write_back_for_project(&other.id, &other.path)
+                };
                 apart(&*self.files, write).await?;
             }
             None => self.files.write_back(),
@@ -670,7 +713,8 @@ impl BoardMessages {
     /// A refusal when there is no such project. Otherwise when its board cannot be written.
     pub async fn apply_board_file(&self, project_id: &str) -> Result<Vec<String>, Failure> {
         let project = self.project(project_id)?;
-        let project = project.ok_or_else(|| RefusalError::new(format!("Project {project_id} not found")))?;
+        let project =
+            project.ok_or_else(|| RefusalError::new(format!("Project {project_id} not found")))?;
         let log = ProjectLogTarget::new(&project.name, None);
         let (id, log_there) = (project.id, log.clone());
         let applied = try_apart(&*self.files, move |files| {
@@ -712,12 +756,15 @@ impl BoardMessages {
     pub async fn change_board_profiles(
         &self,
         project_id: Option<&str>,
-        change: impl FnOnce(&dyn Fn() -> Vec<Values>) -> Result<Vec<Values>, FileFailure> + Send + 'static,
+        change: impl FnOnce(&dyn Fn() -> Vec<Values>) -> Result<Vec<Values>, FileFailure>
+        + Send
+        + 'static,
     ) -> Result<(), Failure> {
         if let Some(other) = self.other(project_id) {
             let path = self.project(other)?.map(|project| project.path);
             let path = path.filter(|path| !path.is_empty());
-            let path = path.ok_or_else(|| RefusalError::new(format!("Project {other} not found")))?;
+            let path =
+                path.ok_or_else(|| RefusalError::new(format!("Project {other} not found")))?;
             let set = try_apart(&*self.files, move |files| {
                 files.set_profiles(change(&|| files.profiles(Some(&path)))?, Some(&path))
             });
@@ -757,7 +804,10 @@ impl BoardMessages {
         shortcuts: Vec<ShortcutConfig>,
         target: BoardConfigSetShortcutsTarget,
     ) -> Result<(), Failure> {
-        try_apart(&*self.files, move |files| files.set_shortcuts(&shortcuts, target)).await
+        try_apart(&*self.files, move |files| {
+            files.set_shortcuts(&shortcuts, target)
+        })
+        .await
     }
 
     /// Prompts are read and written for the project a menu names, which need not be the open one.
@@ -821,25 +871,35 @@ impl BoardMessages {
     /// When the file cannot be read or written.
     pub async fn set_default_base_branch(&self, branch: &str) -> Result<(), Failure> {
         let branch = branch.to_owned();
-        try_apart(&*self.files, move |files| files.set_default_base_branch(&branch)).await
+        try_apart(&*self.files, move |files| {
+            files.set_default_base_branch(&branch)
+        })
+        .await
     }
 
     /// `IPC.BOARD_CONFIG_SET_STOP_SCRIPT`
     ///
     /// # Errors
     /// A refusal when there is no such project. Otherwise when the file cannot be read or written.
-    pub async fn set_stop_script(&self, project_id: &str, script: Option<&str>) -> Result<(), Failure> {
+    pub async fn set_stop_script(
+        &self,
+        project_id: &str,
+        script: Option<&str>,
+    ) -> Result<(), Failure> {
         let project = self.project(project_id)?;
         let project = project.ok_or_else(|| RefusalError::new("Unknown project"))?;
         let script = script.map(str::to_owned);
-        let set = move |files: &dyn BoardFiles| files.set_stop_script(&project.path, script.as_deref());
+        let set =
+            move |files: &dyn BoardFiles| files.set_stop_script(&project.path, script.as_deref());
         try_apart(&*self.files, set).await
     }
 }
 
 impl fmt::Debug for BoardMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("BoardMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("BoardMessages")
+            .finish_non_exhaustive()
     }
 }
 

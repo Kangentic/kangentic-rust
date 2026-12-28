@@ -11,9 +11,9 @@ use kangentic_shared_content::artifacts::task_artifacts::artifact_display_name;
 use kangentic_shared_content::board::prompts::BoardPrompt;
 use kangentic_shared_domain::sessions::{QueuePlace, queue_place_of};
 use kangentic_shared_types::{
-    AutomationTrigger, ColumnAutomation, ImportSource, Number, OrUnknown, Swimlane, Task, WorkflowBoardEnds,
-    WorkflowColumnEnd, WorkflowRouteStep, WorkflowRouteStepState, WorkflowTaskPlace, WorkflowViewLink,
-    WorkflowViewTask,
+    AutomationTrigger, ColumnAutomation, ImportSource, Number, OrUnknown, Swimlane, Task,
+    WorkflowBoardEnds, WorkflowColumnEnd, WorkflowRouteStep, WorkflowRouteStepState,
+    WorkflowTaskPlace, WorkflowViewLink, WorkflowViewTask,
 };
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_board::card_strip::CardStrip;
@@ -200,8 +200,10 @@ fn ToolbarTrigger(
     }
 }
 
-const POPOVER_TRIGGER: &str = "flex items-center gap-1.5 py-1.5 text-sm border rounded transition-colors";
-const POPOVER_TRIGGER_REST: &str = "text-fg-muted hover:text-fg border-edge/50 hover:bg-surface-hover/40";
+const POPOVER_TRIGGER: &str =
+    "flex items-center gap-1.5 py-1.5 text-sm border rounded transition-colors";
+const POPOVER_TRIGGER_REST: &str =
+    "text-fg-muted hover:text-fg border-edge/50 hover:bg-surface-hover/40";
 
 #[component]
 fn ArtifactsChip(names: Vec<String>, test_id: &'static str) -> Element {
@@ -274,29 +276,38 @@ impl BoardOthers for Others {
         // Each new time sets the next timer.
         use_effect_on((is_running, now()), move |(is_running, _)| {
             let delay = i32::try_from(tick_ms).unwrap_or(i32::MAX);
-            let next = is_running.then(|| Timeout::new(delay, move || now.set(LocalTime::now().now)));
+            let next =
+                is_running.then(|| Timeout::new(delay, move || now.set(LocalTime::now().now)));
             next.flatten()
         });
         now()
     }
 
     fn use_queue_place(&self, session_id: Option<&str>) -> Option<QueuedPlace> {
-        use_shown(&SESSIONS, session_id.map(str::to_owned), |state, session_id| {
-            let place = queue_place_of(&state.queue_snapshot, session_id.as_deref()?)?;
-            Some(match place {
-                QueuePlace::Column { position, line, .. } => QueuedPlace {
-                    position: Number::from(position as f64),
-                    column_name: Some(line.column_name.clone()),
-                },
-                QueuePlace::Global { position, .. } => QueuedPlace {
-                    position: Number::from(position as f64),
-                    column_name: None,
-                },
-            })
-        })
+        use_shown(
+            &SESSIONS,
+            session_id.map(str::to_owned),
+            |state, session_id| {
+                let place = queue_place_of(&state.queue_snapshot, session_id.as_deref()?)?;
+                Some(match place {
+                    QueuePlace::Column { position, line, .. } => QueuedPlace {
+                        position: Number::from(position as f64),
+                        column_name: Some(line.column_name.clone()),
+                    },
+                    QueuePlace::Global { position, .. } => QueuedPlace {
+                        position: Number::from(position as f64),
+                        column_name: None,
+                    },
+                })
+            },
+        )
     }
 
-    fn use_project_board_prompts(&self, project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>> {
+    fn use_project_board_prompts(
+        &self,
+        project_path: Option<&str>,
+        is_on: bool,
+    ) -> Rc<Vec<BoardPrompt>> {
         if is_on && project_path.is_some_and(|path| !path.is_empty()) {
             Rc::clone(&self.prompts)
         } else {
@@ -367,22 +378,36 @@ impl BoardOthers for Others {
     }
 
     fn can_wait(&self, task: &WorkflowViewTask) -> bool {
-        matches!(task.place, WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo)
+        matches!(
+            task.place,
+            WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo
+        )
     }
 
-    fn transitive_reduction(&self, keys: &[String], links: &[WorkflowViewLink]) -> Vec<WorkflowViewLink> {
+    fn transitive_reduction(
+        &self,
+        keys: &[String],
+        links: &[WorkflowViewLink],
+    ) -> Vec<WorkflowViewLink> {
         let is_known = |key: &String| keys.contains(key);
         let valid = links.iter().filter(|link| {
-            is_known(&link.blocker_key) && is_known(&link.blocked_key) && link.blocker_key != link.blocked_key
+            is_known(&link.blocker_key)
+                && is_known(&link.blocked_key)
+                && link.blocker_key != link.blocked_key
         });
         let valid: Vec<&WorkflowViewLink> = valid.collect();
         let mut next: HashMap<&str, Vec<&str>> = HashMap::new();
         for link in &valid {
-            next.entry(&link.blocker_key).or_default().push(&link.blocked_key);
+            next.entry(&link.blocker_key)
+                .or_default()
+                .push(&link.blocked_key);
         }
         let after = |key: &str| next.get(key).cloned().unwrap_or_default();
         let is_said_already = |from: &str, to: &str| {
-            let mut waiting: Vec<&str> = after(from).into_iter().filter(|middle| *middle != to).collect();
+            let mut waiting: Vec<&str> = after(from)
+                .into_iter()
+                .filter(|middle| *middle != to)
+                .collect();
             let mut seen = HashSet::new();
             while let Some(current) = waiting.pop() {
                 if current == to {
@@ -495,7 +520,9 @@ impl BoardOthers for Others {
         test_id_prefix: &'static str,
     ) -> Element {
         let (mark, tone, class) = match control.tone {
-            CommandTerminalTone::Thinking => (ActivityMarkName::TerminalWorking, "thinking", "text-active"),
+            CommandTerminalTone::Thinking => {
+                (ActivityMarkName::TerminalWorking, "thinking", "text-active")
+            }
             CommandTerminalTone::Idle => (ActivityMarkName::TerminalIdle, "idle", "text-attention"),
             CommandTerminalTone::Rest => (ActivityMarkName::TerminalIdle, "rest", ""),
         };
@@ -534,14 +561,16 @@ impl BoardOthers for Others {
             },
             conversation_tab: None,
         };
-        page.sessions.set(|state| state.request_completed_view(request));
+        page.sessions
+            .set(|state| state.request_completed_view(request));
         page.open_detail(task_id, false);
     }
 
     /// No page here has another project's board to forget.
     fn resync_board_after_monitor_write(&self, project_id: &str) {
         let page = self.page.borrow().clone();
-        let Some(page) = page.filter(|page| page.project_id().as_deref() == Some(project_id)) else {
+        let Some(page) = page.filter(|page| page.project_id().as_deref() == Some(project_id))
+        else {
             return;
         };
         let (board, backlog) = (page.board.clone(), page.backlog.clone());

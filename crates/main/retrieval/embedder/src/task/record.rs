@@ -40,7 +40,11 @@ pub struct TaskRecordSource {
 
 /// When a record last changed: when it was edited, or when a summary of it was written.
 #[must_use]
-pub fn record_changed_ms(updated_at: &str, summary_at: Option<&str>, zone: &TimeZone) -> Option<Number> {
+pub fn record_changed_ms(
+    updated_at: &str,
+    summary_at: Option<&str>,
+    zone: &TimeZone,
+) -> Option<Number> {
     [Some(updated_at), summary_at]
         .into_iter()
         .flatten()
@@ -117,9 +121,12 @@ pub fn task_record_chunks(record: &TaskRecordSource, zone: &TimeZone) -> Vec<Chu
 #[must_use]
 pub fn parse_labels(raw: Option<&str>) -> Vec<String> {
     let parsed = raw.and_then(|raw| serde_json::from_str::<Vec<Value>>(raw).ok());
-    let labels = parsed.into_iter().flatten().filter_map(|label| match label {
-        Value::String(label) => Some(label),
-        _ => None,
-    });
+    let labels = parsed
+        .into_iter()
+        .flatten()
+        .filter_map(|label| match label {
+            Value::String(label) => Some(label),
+            _ => None,
+        });
     labels.collect()
 }

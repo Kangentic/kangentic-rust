@@ -32,7 +32,9 @@ where
         loop {
             let next = {
                 let (items, mapper) = &mut *lock(&waiting);
-                items.next().map(|(index, item)| (index, mapper(item, index)))
+                items
+                    .next()
+                    .map(|(index, item)| (index, mapper(item, index)))
             };
             let Some((index, call)) = next else {
                 return Ok(answers);
@@ -53,7 +55,9 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn starts_ends_and_answers_in_the_order_of_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "map-with-concurrency") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "map-with-concurrency")
+        {
             let delays: Vec<u64> = case.argument(0);
             let concurrency: usize = case.argument(1);
             let failing: Vec<usize> = case.argument(2);

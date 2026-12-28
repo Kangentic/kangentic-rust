@@ -33,9 +33,9 @@ use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
 use kangentic_pty_sessions::reports::output_class::LaunchOutputClass;
 use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, LaunchStartPath, Number, OrUnknown, PermissionMode, QueueSnapshot,
-    Session, SessionEvent, SessionUsage, SpawnSessionInput, StartBlockedReason, StoredCliTarget, SuspendedBy,
-    Task, TaskArtifactSource,
+    ActivityReason, ActivityState, LaunchStartPath, Number, OrUnknown, PermissionMode,
+    QueueSnapshot, Session, SessionEvent, SessionUsage, SpawnSessionInput, StartBlockedReason,
+    StoredCliTarget, SuspendedBy, Task, TaskArtifactSource,
 };
 use kangentic_transition_engine::terminal_submit_scheduler::TerminalSubmitScheduler;
 use kangentic_workflows::{RecoveryStates, SessionRefresh};
@@ -356,7 +356,10 @@ impl StartedAgent for AppAgent {
         Box::pin(async move { Ok(locating.await?) })
     }
 
-    fn locate_resume_history(&self, conversation: Conversation) -> Option<Work<'static, Option<String>>> {
+    fn locate_resume_history(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Work<'static, Option<String>>> {
         let locating = self.0.locate_resume_history_file(conversation)?;
         Some(Box::pin(async move { Ok(locating.await?) }))
     }
@@ -396,7 +399,11 @@ impl LaunchAccounts for AppLaunchAccounts {
         account_id: Option<&str>,
     ) -> Result<(), Failure> {
         let output_class = output_class.map(LaunchOutputClass::as_str);
-        Ok(note_launch_not_signed_in(self.0.get(), output_class, account_id)?)
+        Ok(note_launch_not_signed_in(
+            self.0.get(),
+            output_class,
+            account_id,
+        )?)
     }
 }
 
@@ -461,7 +468,11 @@ impl QueueReads for AppQueue {
 pub struct AppLinkPaths(pub Rc<dyn LinkPathDependencies>);
 
 impl LinkPaths for AppLinkPaths {
-    fn present(&self, printed_paths: Vec<String>, facts: SessionLinkFacts) -> Work<'static, Vec<bool>> {
+    fn present(
+        &self,
+        printed_paths: Vec<String>,
+        facts: SessionLinkFacts,
+    ) -> Work<'static, Vec<bool>> {
         let paths = self.0.clone();
         Box::pin(async move { Ok(present_link_paths(&printed_paths, &facts, &*paths).await) })
     }
@@ -487,10 +498,20 @@ impl ArtifactNews for AppArtifactNews {
         self.0.published(session_id, &published);
     }
 
-    fn turn_ended(&self, session_id: &str, task_id: &str, project_id: &str) -> LocalBoxFuture<'static, ()> {
+    fn turn_ended(
+        &self,
+        session_id: &str,
+        task_id: &str,
+        project_id: &str,
+    ) -> LocalBoxFuture<'static, ()> {
         let detection = self.0.clone();
-        let [session_id, task_id, project_id] = [session_id, task_id, project_id].map(str::to_owned);
-        Box::pin(async move { detection.turn_ended(&session_id, &task_id, &project_id).await })
+        let [session_id, task_id, project_id] =
+            [session_id, task_id, project_id].map(str::to_owned);
+        Box::pin(async move {
+            detection
+                .turn_ended(&session_id, &task_id, &project_id)
+                .await
+        })
     }
 }
 

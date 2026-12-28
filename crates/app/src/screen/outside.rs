@@ -23,9 +23,9 @@ use kangentic_ui_app::hooks::{use_spinner_wait, use_suggestion_menu};
 use kangentic_ui_app::index;
 use kangentic_ui_board_manager::automation_drafts;
 use kangentic_ui_common::outside::{
-    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, PrCardLook,
-    PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions, SuggestionMenuState,
-    TemplateSegment, TemplateVariableTrigger, TerminalColors,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside,
+    PrCardLook, PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions,
+    SuggestionMenuState, TemplateSegment, TemplateVariableTrigger, TerminalColors,
 };
 use kangentic_ui_common::page::{self, ElementRef};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
@@ -37,7 +37,9 @@ use kangentic_ui_hooks::use_description_mentions::{
     MentionField, MentionInputs, MentionPage, use_description_mentions,
 };
 use kangentic_ui_hooks::use_label_usage::LabelledItems;
-use kangentic_ui_hooks::{ipc_error, pr_state, use_device_pixel_ratio, use_keybinding, use_link_opener};
+use kangentic_ui_hooks::{
+    ipc_error, pr_state, use_device_pixel_ratio, use_keybinding, use_link_opener,
+};
 use kangentic_ui_settings_panel::settings::settings_card::InfoTip;
 use kangentic_ui_settings_panel::settings::shared::INPUT_CLASS;
 use kangentic_ui_stores::backlog::BacklogState;
@@ -169,7 +171,12 @@ impl Outside for Links {
         ipc_error::ipc_failure_toast_fields_or(error, Some(reason_fallback), None)
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+    ) {
         Window::report_failure(&*self.app().stores.window, area, operation, error);
     }
 
@@ -230,11 +237,17 @@ impl Outside for Links {
         });
         LinkOpener {
             rows: rows.collect(),
-            open: use_callback(move |(url, click): (String, ClickModifiers)| opener.open(&url, &click)),
+            open: use_callback(move |(url, click): (String, ClickModifiers)| {
+                opener.open(&url, &click)
+            }),
         }
     }
 
-    fn pr_state_label(&self, state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> String {
+    fn pr_state_label(
+        &self,
+        state: Option<PRState>,
+        readiness: Option<PRMergeReadiness>,
+    ) -> String {
         let label = pr_state::pr_state_presentation(state, readiness).label;
         label.map(|label| label.show()).unwrap_or_default()
     }
@@ -282,7 +295,12 @@ impl Outside for Links {
     }
 
     fn missing_pr_sign_in(&self, pr_url: &str) -> Option<String> {
-        PR_SIGN_INS.read().missing_by_url.get(pr_url).cloned().flatten()
+        PR_SIGN_INS
+            .read()
+            .missing_by_url
+            .get(pr_url)
+            .cloned()
+            .flatten()
     }
 
     fn request_pr_sign_in(&self, pr_url: &str) {
@@ -331,7 +349,13 @@ impl Outside for Links {
         automation_drafts::detect_template_variable_trigger(value, start, end)
     }
 
-    fn splice_at_range(&self, value: &str, start: usize, end: usize, inserted: &str) -> SplicedText {
+    fn splice_at_range(
+        &self,
+        value: &str,
+        start: usize,
+        end: usize,
+        inserted: &str,
+    ) -> SplicedText {
         automation_drafts::splice_at_range(value, start, end, inserted)
     }
 
@@ -369,7 +393,8 @@ impl Outside for Links {
                 let Some(area) = text_area(&textarea) else {
                     return;
                 };
-                let place = |place: Result<Option<u32>, _>| place.ok().flatten().unwrap_or(0) as usize;
+                let place =
+                    |place: Result<Option<u32>, _>| place.ok().flatten().unwrap_or(0) as usize;
                 follows.on_selection(
                     &area.value(),
                     place(area.selection_start()),

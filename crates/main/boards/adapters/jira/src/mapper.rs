@@ -47,7 +47,10 @@ pub(super) fn board_columns(configuration: &Value) -> Result<Vec<JiraBoardColumn
 fn absolutize_urls(html: &str, site: &str) -> String {
     static ROOTED: LazyLock<Regex> =
         LazyLock::new(|| pattern(&format!(r#"({SPACE}(?i-u:src|href)=["'])/(/?)"#)));
-    let origin = Url::parse(site).map_or_else(|_| site.to_owned(), |url| url.origin().ascii_serialization());
+    let origin = Url::parse(site).map_or_else(
+        |_| site.to_owned(),
+        |url| url.origin().ascii_serialization(),
+    );
     let absolute = |found: &Captures<'_>| {
         if &found[2] == "/" {
             // An address without a scheme names its own site.
@@ -80,8 +83,9 @@ fn to_iso(moment: &Value, own_zone: &TimeZone) -> String {
 
 /// `inlineAttachmentIds`: the files the description shows already.
 fn inline_attachment_ids(html: &str) -> HashSet<&str> {
-    static SHOWN: LazyLock<Regex> =
-        LazyLock::new(|| pattern("(?:attachment/(?:content/|thumbnail/)?|secure/thumbnail/)([0-9]+)"));
+    static SHOWN: LazyLock<Regex> = LazyLock::new(|| {
+        pattern("(?:attachment/(?:content/|thumbnail/)?|secure/thumbnail/)([0-9]+)")
+    });
     let shown = SHOWN.captures_iter(html).filter_map(|found| found.get(1));
     shown.map(|id| id.as_str()).collect()
 }
@@ -95,7 +99,9 @@ pub(super) fn to_external_issue(
     own_zone: &TimeZone,
 ) -> Result<ExternalIssue, BoardError> {
     let fields = field(raw, "fields")?;
-    let html = raw["renderedFields"]["description"].as_str().unwrap_or_default();
+    let html = raw["renderedFields"]["description"]
+        .as_str()
+        .unwrap_or_default();
     let html = absolutize_urls(html, site);
     let status = &fields["status"];
     let column = filled(&status["id"]).and_then(|id| {
@@ -131,10 +137,17 @@ pub(super) fn to_external_issue(
             Some(key) => format!("{site}/browse/{key}"),
             None => site.to_owned(),
         },
-        title: if title.is_empty() { "(untitled)" } else { title }.to_owned(),
+        title: if title.is_empty() {
+            "(untitled)"
+        } else {
+            title
+        }
+        .to_owned(),
         body: convert_html_to_markdown(&html),
         labels: items(&fields["labels"]).iter().filter_map(known).collect(),
-        assignee: fields["assignee"]["displayName"].as_str().map(str::to_owned),
+        assignee: fields["assignee"]["displayName"]
+            .as_str()
+            .map(str::to_owned),
         state: match column {
             Some(column) => columns[column].name.clone(),
             None => status["name"].as_str().unwrap_or("unknown").to_owned(),

@@ -123,7 +123,9 @@ impl Previews {
         match files.names_in(&root) {
             Ok(names) => (in_node_order(names, platform).iter())
                 .map(|name| platform.join(&[&root, name]))
-                .filter(|path| (files.link_stat(path)).is_ok_and(|stat| stat.kind == EntryKind::Directory))
+                .filter(|path| {
+                    (files.link_stat(path)).is_ok_and(|stat| stat.kind == EntryKind::Directory)
+                })
                 .collect(),
             Err(error) => {
                 if !is_not_found(&error) {

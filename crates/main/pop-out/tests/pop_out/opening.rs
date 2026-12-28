@@ -77,7 +77,9 @@ fn builds_a_window_that_knows_what_it_is() {
         panic!("{:?}", window.arguments())
     };
     let who = who.strip_prefix("--kangentic-popout=").unwrap();
-    let who = base64::engine::general_purpose::STANDARD.decode(who).unwrap();
+    let who = base64::engine::general_purpose::STANDARD
+        .decode(who)
+        .unwrap();
     assert_eq!(
         serde_json::from_slice::<PopOutDescriptor>(&who).unwrap(),
         descriptor
@@ -125,7 +127,9 @@ fn opens_as_many_of_a_kind_as_may_be() {
         bench.open(file(&format!("src/{index}.tsx")));
     }
     assert_eq!(bench.desk.opens.get(), 8);
-    let ninth = bench.manager.open(file("src/8.tsx"), OpenOptions::default());
+    let ninth = bench
+        .manager
+        .open(file("src/8.tsx"), OpenOptions::default());
     assert!(ninth.unwrap().is_none());
     // One that is open already is only focused, and not counted again.
     bench.open(file("src/3.tsx"));
@@ -151,8 +155,14 @@ fn refuses_what_it_cannot_open() {
     );
     let window = bench.open(terminal("project-1", "Kangentic"));
     assert_eq!(window.built.title, "Command Terminal - Kangentic");
-    assert!(Rc::ptr_eq(&window, &bench.open(terminal("project-1", "Renamed"))));
-    assert_eq!(bench.manager.list_open_keys(), ["command-terminal:project-1"]);
+    assert!(Rc::ptr_eq(
+        &window,
+        &bench.open(terminal("project-1", "Renamed"))
+    ));
+    assert_eq!(
+        bench.manager.list_open_keys(),
+        ["command-terminal:project-1"]
+    );
 
     let bench = Bench::unconfigured(Platform::Linux, false);
     let refused = bench.manager.open(file("a"), OpenOptions::default());
@@ -171,7 +181,10 @@ fn shows_a_window_once_its_page_is_there() {
     window.tell(WindowEvent::FinishedLoading);
     assert_eq!(window.took(), ["show", "focus"]);
 
-    bench.desk.saved.set(saved(rect(10.0, 10.0, 900.0, 700.0), true));
+    bench
+        .desk
+        .saved
+        .set(saved(rect(10.0, 10.0, 900.0, 700.0), true));
     let window = bench.open_with(file("agent.tsx"), by_agent());
     assert_eq!(window.took(), ["icon /app/icon.png", "set position"]);
     window.tell(WindowEvent::FinishedLoading);
@@ -253,7 +266,12 @@ fn stays_in_the_background_of_a_preview() {
         (shown, window.took())
     };
     assert_eq!(of(true), (vec!["show minimized".to_owned()], vec![]));
-    let texts = |lines: &[&str]| lines.iter().map(|line| (*line).to_owned()).collect::<Vec<_>>();
+    let texts = |lines: &[&str]| {
+        lines
+            .iter()
+            .map(|line| (*line).to_owned())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
         of(false),
         (
@@ -346,7 +364,10 @@ fn finds_a_window_until_it_closes() {
     assert_eq!(found.web_contents_id(), 1);
     window.tell(WindowEvent::Closed);
     assert!(!bench.manager.has(&file("a.tsx")));
-    let sets = [vec!["changes-file:project-1:task-1:a.tsx".to_owned()], vec![]];
+    let sets = [
+        vec!["changes-file:project-1:task-1:a.tsx".to_owned()],
+        vec![],
+    ];
     assert_eq!(*bench.desk.open_sets.borrow(), sets);
 }
 
@@ -376,7 +397,11 @@ fn counts_no_window_that_is_gone() {
     let manager = &bench.manager;
     assert!(!manager.has(&file("a.tsx")) && !manager.focus(&file("a.tsx"), None));
     assert!(manager.window_for(&file("a.tsx")).is_none() && manager.list_open_keys().is_empty());
-    assert!(manager.windows_for_channel(ipc::GIT_DIFF_CHANGED).is_empty());
+    assert!(
+        manager
+            .windows_for_channel(ipc::GIT_DIFF_CHANGED)
+            .is_empty()
+    );
     // Eight others still fit.
     for index in 0..8 {
         bench.open(file(&format!("{index}.tsx")));
@@ -386,8 +411,7 @@ fn counts_no_window_that_is_gone() {
 }
 
 fn task_window(project_id: &str, task_id: &str) -> PopOutDescriptor {
-    let params =
-        json!({ "projectId": project_id, "taskId": task_id, "taskDisplayId": 1, "taskTitle": "Sample task" });
+    let params = json!({ "projectId": project_id, "taskId": task_id, "taskDisplayId": 1, "taskTitle": "Sample task" });
     serde_json::from_value(json!({ "kind": "task-detail", "params": params })).unwrap()
 }
 
@@ -485,7 +509,10 @@ fn puts_a_clicked_window_on_the_other_display() {
     let window = bench.open_with(PopOutDescriptor::Stats {}, clicked());
     assert!(is_on(SECONDARY, window.built_at()));
     // At once, before its page is there.
-    assert_eq!(window.took(), ["icon /app/icon.png", "maximize", "show", "focus"]);
+    assert_eq!(
+        window.took(),
+        ["icon /app/icon.png", "maximize", "show", "focus"]
+    );
     window.tell(WindowEvent::ReadyToShow);
     assert!(window.took().is_empty());
 
@@ -513,14 +540,19 @@ fn goes_back_to_where_the_kind_was_left() {
     let there = rect(2000.0, 100.0, 1000.0, 700.0);
     bench.desk.saved.set(saved(there, false));
     assert_eq!(
-        bench.open_with(PopOutDescriptor::Stats {}, clicked()).built_at(),
+        bench
+            .open_with(PopOutDescriptor::Stats {}, clicked())
+            .built_at(),
         there
     );
     // No display can be read.
     bench.desk.displays.replace(vec![]);
     let window = bench.open_with(PopOutDescriptor::Monitor {}, clicked());
     assert_eq!(window.built_at(), there);
-    assert_eq!(window.took(), ["icon /app/icon.png", "maximize", "show", "focus"]);
+    assert_eq!(
+        window.took(),
+        ["icon /app/icon.png", "maximize", "show", "focus"]
+    );
     // An agent's open stays hidden until its page is there.
     let window = bench.open_with(browser("project-1", "task-1"), by_agent());
     assert_eq!(window.built_at(), there);

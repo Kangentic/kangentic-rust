@@ -5,7 +5,9 @@ use std::future::ready;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_commands::app::{RunGroupOf, TaskReportOptions, TaskRunningWork, TaskWorktreeRead};
+use kangentic_agent_commands::app::{
+    RunGroupOf, TaskReportOptions, TaskRunningWork, TaskWorktreeRead,
+};
 use kangentic_agent_core::project_context::{ContextError, TaskEnds, TaskServices, WorktreeEnds};
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_git_worktrees::worktree_removal::WorktreeRemovalOptions;
@@ -62,11 +64,13 @@ impl TaskEnds for World {
     }
 
     fn reap<'a>(&'a self, project_path: &'a str, task: &'a TerminalStopTask) -> Step<'a, bool> {
-        let named = json!({ "id": task.id, "worktree_path": task.worktree_path, "title": task.title });
+        let named =
+            json!({ "id": task.id, "worktree_path": task.worktree_path, "title": task.title });
         let question = json!(["reap", project_path, [named], { "caller": "mcp_delete" }]);
         let task_id = task.id.clone();
         self.step(question, move |left| {
-            left.as_array().is_some_and(|left| left.contains(&json!(task_id)))
+            left.as_array()
+                .is_some_and(|left| left.contains(&json!(task_id)))
         })
     }
 
@@ -75,7 +79,10 @@ impl TaskEnds for World {
         project_path: &'a str,
         session_ids: &'a [String],
     ) -> Step<'a, ()> {
-        self.step(json!(["remove session folders", project_path, session_ids]), drop)
+        self.step(
+            json!(["remove session folders", project_path, session_ids]),
+            drop,
+        )
     }
 
     fn wait_for_churn_read<'a>(&'a self, worktree_path: &'a str) -> Step<'a, ()> {
@@ -86,7 +93,11 @@ impl TaskEnds for World {
         self.step(json!(["prepare worktree", worktree_path, "thorough"]), drop)
     }
 
-    fn lock_git<'a>(&'a self, project_path: &'a str, label: String) -> Step<'a, Box<dyn WorktreeEnds>> {
+    fn lock_git<'a>(
+        &'a self,
+        project_path: &'a str,
+        label: String,
+    ) -> Step<'a, Box<dyn WorktreeEnds>> {
         let asked = self.ask(json!(["git queue", project_path, { "label": label }]));
         asked.unwrap();
         let turn = GitTurn {
@@ -127,7 +138,11 @@ impl Drop for GitTurn {
 }
 
 impl WorktreeEnds for GitTurn {
-    fn remove<'a>(&'a self, worktree_path: &'a str, options: &'a WorktreeRemovalOptions) -> Step<'a, bool> {
+    fn remove<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        options: &'a WorktreeRemovalOptions,
+    ) -> Step<'a, bool> {
         let owner = options.owner.as_ref().unwrap();
         let asked = json!({
             "caller": options.caller.unwrap().as_str(),
@@ -220,9 +235,14 @@ impl TaskServices for World {
         let live = self.ask(json!(["live session", task.id])).unwrap();
         let is_there = |text: &&String| !text.is_empty();
         let worktree = task.worktree_path.as_ref().filter(is_there).map(|_| {
-            let own = task.resolved_base_branch.clone().filter(|base| is_there(&base));
+            let own = task
+                .resolved_base_branch
+                .clone()
+                .filter(|base| is_there(&base));
             let base_branch = own.unwrap_or_else(|| {
-                let base = self.ask(json!(["base branch", task.id, project_path])).unwrap();
+                let base = self
+                    .ask(json!(["base branch", task.id, project_path]))
+                    .unwrap();
                 base.as_str().unwrap().to_owned()
             });
             TaskWorktreeRead::Read {

@@ -26,7 +26,11 @@ pub struct DevtoolsApp(Rc<DevtoolsParts>);
 impl DevtoolsApp {
     /// `page` is [`crate::renderer::web::WebPage`], or a fake.
     #[must_use]
-    pub fn new(stores: PreviewStores, terminals: Rc<dyn InspectedTerminals>, page: Rc<dyn LagPage>) -> Self {
+    pub fn new(
+        stores: PreviewStores,
+        terminals: Rc<dyn InspectedTerminals>,
+        page: Rc<dyn LagPage>,
+    ) -> Self {
         Self(Rc::new(DevtoolsParts {
             mirror: Rc::new(StateMirror::new(stores)),
             lag: LagRecorder::new(Rc::clone(&page)),

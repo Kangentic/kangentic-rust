@@ -66,7 +66,10 @@ impl<'connection> SummaryStore<'connection> {
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn summaries_for(&self, task_ids: &[String]) -> Result<IndexMap<String, String>, IndexError> {
+    pub fn summaries_for(
+        &self,
+        task_ids: &[String],
+    ) -> Result<IndexMap<String, String>, IndexError> {
         let entries = self.entries_for(task_ids)?;
         Ok(entries
             .into_iter()
@@ -78,10 +81,13 @@ impl<'connection> SummaryStore<'connection> {
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn entries_for(&self, task_ids: &[String]) -> Result<IndexMap<String, TaskSummary>, IndexError> {
-        let mut statement = self
-            .0
-            .prepare_cached("SELECT summary, created_at FROM memory_task_summaries WHERE task_id = ?")?;
+    pub fn entries_for(
+        &self,
+        task_ids: &[String],
+    ) -> Result<IndexMap<String, TaskSummary>, IndexError> {
+        let mut statement = self.0.prepare_cached(
+            "SELECT summary, created_at FROM memory_task_summaries WHERE task_id = ?",
+        )?;
         let mut entries = IndexMap::new();
         for task_id in task_ids {
             let entry = statement
@@ -143,10 +149,11 @@ impl<'connection> SummaryStore<'connection> {
             "UPDATE memory_task_summaries SET input_hash = '' ",
             not_written_with!()
         );
-        Ok(self
-            .0
-            .prepare_cached(SQL)?
-            .execute(params![choice.agent, choice.model, choice.effort])?)
+        Ok(self.0.prepare_cached(SQL)?.execute(params![
+            choice.agent,
+            choice.model,
+            choice.effort
+        ])?)
     }
 
     /// How many [`mark_for_rewrite`](Self::mark_for_rewrite) would mark.
@@ -154,7 +161,10 @@ impl<'connection> SummaryStore<'connection> {
     /// # Errors
     /// When the database does not answer.
     pub fn count_not_written_with(&self, choice: &SummaryChoice) -> Result<i64, IndexError> {
-        const SQL: &str = concat!("SELECT COUNT(*) FROM memory_task_summaries ", not_written_with!());
+        const SQL: &str = concat!(
+            "SELECT COUNT(*) FROM memory_task_summaries ",
+            not_written_with!()
+        );
         self.count_of(SQL, params![choice.agent, choice.model, choice.effort])
     }
 
@@ -165,7 +175,9 @@ impl<'connection> SummaryStore<'connection> {
     pub fn remove_orphans(&self) -> Result<usize, IndexError> {
         Ok(self
             .0
-            .prepare_cached("DELETE FROM memory_task_summaries WHERE task_id NOT IN (SELECT id FROM tasks)")?
+            .prepare_cached(
+                "DELETE FROM memory_task_summaries WHERE task_id NOT IN (SELECT id FROM tasks)",
+            )?
             .execute([])?)
     }
 
@@ -243,7 +255,11 @@ impl TaskRecords for IndexedTaskRecords {
         Ok(entries.into_iter().collect())
     }
 
-    fn changed_files(&self, connection: &Connection, task_id: &str) -> Result<Vec<String>, IndexError> {
+    fn changed_files(
+        &self,
+        connection: &Connection,
+        task_id: &str,
+    ) -> Result<Vec<String>, IndexError> {
         Ok(rank_changed_files(&task_change_texts(connection, task_id)?))
     }
 

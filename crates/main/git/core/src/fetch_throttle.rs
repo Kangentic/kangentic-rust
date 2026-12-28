@@ -187,7 +187,9 @@ impl Git {
     #[must_use]
     pub fn has_fetched_lately(&self, project_path: &str, branch: &str) -> bool {
         let key = self.fetch_cache_key(project_path, branch);
-        self.fetches().lock().is_fresh(&key, self.parts().clock.now_ms())
+        self.fetches()
+            .lock()
+            .is_fresh(&key, self.parts().clock.now_ms())
     }
 
     /// `fetchIfStale(git, projectPath, branch, options)`, without the client, which it never uses.
@@ -208,11 +210,16 @@ impl Git {
         }
         let run_options = GitSpawnOptions {
             signal: options.signal,
-            env: options.non_interactive.then(|| self.non_interactive_git_env()),
+            env: options
+                .non_interactive
+                .then(|| self.non_interactive_git_env()),
             ..GitSpawnOptions::within(FETCH_TIMEOUT)
         };
         let args = ["fetch", "--no-auto-gc", "origin", branch];
-        match self.run_git_with_timeout(project_path, &args, run_options).await {
+        match self
+            .run_git_with_timeout(project_path, &args, run_options)
+            .await
+        {
             Ok(_) => {
                 self.fetches().lock().fetched_at.insert(key, clock.now_ms());
                 on_origin(FetchIfStaleOutcome::Fetched)
@@ -220,7 +227,9 @@ impl Git {
             Err(error) => {
                 if is_git_timeout_error(&error) {
                     let limit = FETCH_TIMEOUT.as_secs();
-                    tracing::warn!("[FETCH] timed out after {limit}s, falling back to local branch {branch}");
+                    tracing::warn!(
+                        "[FETCH] timed out after {limit}s, falling back to local branch {branch}"
+                    );
                 }
                 FetchedBranch {
                     start_point: branch.to_owned(),
@@ -276,7 +285,9 @@ impl Git {
             }
             Err(error) if is_git_timeout_error(&error) => {
                 let limit = PROBE_FETCH_TIMEOUT.as_secs();
-                tracing::warn!("[FETCH] all-remotes refresh timed out after {limit}s; using existing refs");
+                tracing::warn!(
+                    "[FETCH] all-remotes refresh timed out after {limit}s; using existing refs"
+                );
             }
             Err(_) => {}
         }
@@ -380,7 +391,10 @@ mod tests {
             (origin.clone(), FetchIfStaleOutcome::Fetched)
         );
         fake.clock.advance(FETCH_THROTTLE_MS - 1);
-        assert_eq!(fetch("c:\\P").await, (origin, FetchIfStaleOutcome::Throttled));
+        assert_eq!(
+            fetch("c:\\P").await,
+            (origin, FetchIfStaleOutcome::Throttled)
+        );
         fake.clock.advance(1);
         assert_eq!(fetch("C:\\p").await.1, FetchIfStaleOutcome::Fetched);
         assert_eq!(fetch("C:\\p-two").await.1, FetchIfStaleOutcome::Fetched);
@@ -402,7 +416,8 @@ mod tests {
                 non_interactive,
                 ..FetchOptions::default()
             };
-            let running = tokio::spawn(async move { git.fetch_if_stale("/p", "main", options).await });
+            let running =
+                tokio::spawn(async move { git.fetch_if_stale("/p", "main", options).await });
             tokio::task::yield_now().await;
             let child = fake.processes.last();
             child.exits(0);
@@ -431,7 +446,8 @@ mod tests {
             fake.processes.last()
         };
         let git = fake.git.clone();
-        let refresh = tokio::spawn(async move { git.fetch_all_remotes_if_stale("/repo/a", true).await });
+        let refresh =
+            tokio::spawn(async move { git.fetch_all_remotes_if_stale("/repo/a", true).await });
         for count in 1..=2 {
             has_started(count).await.exits(0);
         }
@@ -442,8 +458,14 @@ mod tests {
         assert_eq!(asking.await.unwrap(), Some(0));
         for child in fake.processes.started() {
             let env = &child.options.env;
-            assert_eq!(env.get("GIT_TERMINAL_PROMPT").map(String::as_str), Some("0"));
-            assert_eq!(env.get("GCM_INTERACTIVE").map(String::as_str), Some("never"));
+            assert_eq!(
+                env.get("GIT_TERMINAL_PROMPT").map(String::as_str),
+                Some("0")
+            );
+            assert_eq!(
+                env.get("GCM_INTERACTIVE").map(String::as_str),
+                Some("never")
+            );
         }
     }
 
@@ -485,7 +507,12 @@ mod tests {
     async fn a_folder_git_cannot_name_goes_by_its_own_path() {
         let (fake, remote) = remote_git(Platform::Linux);
         let no_repository = || refused("fatal: not a git repository");
-        for answer in [no_repository(), worked(""), no_repository(), no_repository()] {
+        for answer in [
+            no_repository(),
+            worked(""),
+            no_repository(),
+            no_repository(),
+        ] {
             remote.answer(answer);
         }
         for _ in 0..2 {

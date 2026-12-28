@@ -23,8 +23,8 @@ use crate::identity::BridgeIdentity;
 use crate::request_spans::BlockWatch;
 use crate::roster_store::PairedRosterDevice;
 use crate::session::bridge_session::{
-    BridgeSession, BridgeSessionParts, RekeyHoldReleaseReason, ResumeOutcome, SendError, SessionEvent,
-    response_too_large_refusal,
+    BridgeSession, BridgeSessionParts, RekeyHoldReleaseReason, ResumeOutcome, SendError,
+    SessionEvent, response_too_large_refusal,
 };
 
 /// A connection that comes and goes several times in this time is told of once.
@@ -297,7 +297,10 @@ impl MobileBridge {
     }
 
     fn answer(&self, session: &Rc<BridgeSession>, request: CapabilityRequest) {
-        let action = request.payload.get("action").and_then(|action| action.as_str());
+        let action = request
+            .payload
+            .get("action")
+            .and_then(|action| action.as_str());
         let action = action.map_or_else(String::new, |action| format!("/{action}"));
         let watch = RequestWatch {
             described: format!(
@@ -338,7 +341,12 @@ impl MobileBridge {
         not_granted(verb).into_response(watch.request_id.clone())
     }
 
-    fn send_response(&self, session: &BridgeSession, watch: RequestWatch, response: &BridgeMessage) {
+    fn send_response(
+        &self,
+        session: &BridgeSession,
+        watch: RequestWatch,
+        response: &BridgeMessage,
+    ) {
         let clock = &self.parts.app_clock;
         let handled_at = clock.elapsed();
         let RequestWatch {
@@ -383,7 +391,10 @@ impl MobileBridge {
             parts.push(format!("{} kB still buffered", buffered.div_ceil(1024)));
         }
         parts.push(format!("longest main-loop block {longest_block} ms"));
-        tracing::warn!("[mobile-bridge] slow request {described}: {}", parts.join(", "));
+        tracing::warn!(
+            "[mobile-bridge] slow request {described}: {}",
+            parts.join(", ")
+        );
     }
 
     fn all_sessions(&self) -> Vec<Rc<BridgeSession>> {
@@ -400,7 +411,12 @@ impl MobileBridge {
             .iter()
             .map(|session| session.resume_from_sleep(reason))
             .collect();
-        let count = |wanted| outcomes.iter().filter(|outcome| **outcome == wanted).count();
+        let count = |wanted| {
+            outcomes
+                .iter()
+                .filter(|outcome| **outcome == wanted)
+                .count()
+        };
         tracing::info!(
             "[mobile-bridge] {reason}: redialed {}, probed {}, skipped {} of {} device session(s)",
             count(ResumeOutcome::Redialed),
@@ -426,8 +442,14 @@ impl MobileBridge {
     /// The best link any phone has.
     pub(super) fn relay_state(&self) -> MobileBridgeTransportState {
         const BEST_FIRST: [(TransportState, MobileBridgeTransportState); 4] = [
-            (TransportState::Connected, MobileBridgeTransportState::Connected),
-            (TransportState::Connecting, MobileBridgeTransportState::Connecting),
+            (
+                TransportState::Connected,
+                MobileBridgeTransportState::Connected,
+            ),
+            (
+                TransportState::Connecting,
+                MobileBridgeTransportState::Connecting,
+            ),
             (
                 TransportState::Reconnecting,
                 MobileBridgeTransportState::Reconnecting,
@@ -435,7 +457,11 @@ impl MobileBridge {
             (TransportState::Closed, MobileBridgeTransportState::Closed),
         ];
         let sessions = self.all_sessions();
-        let has = |state| sessions.iter().any(|session| session.relay_link_state() == state);
+        let has = |state| {
+            sessions
+                .iter()
+                .any(|session| session.relay_link_state() == state)
+        };
         let best = BEST_FIRST.iter().find(|(state, _)| has(*state));
         best.map_or(MobileBridgeTransportState::Idle, |(_, shown)| *shown)
     }
@@ -444,7 +470,13 @@ impl MobileBridge {
         let sessions = self.all_sessions();
         let mut of_devices: Vec<String> = sessions
             .iter()
-            .map(|session| format!("{}:{}", session.device_id(), session.connection_state().as_str()))
+            .map(|session| {
+                format!(
+                    "{}:{}",
+                    session.device_id(),
+                    session.connection_state().as_str()
+                )
+            })
             .collect();
         of_devices.sort();
         format!("{}|{}", self.relay_state().as_str(), of_devices.join(","))

@@ -36,7 +36,8 @@ fn without_nulls(value: Value) -> Value {
     match value {
         Value::Object(members) => {
             let kept = members.into_iter().filter(|(_, member)| !member.is_null());
-            kept.map(|(key, member)| (key, without_nulls(member))).collect()
+            kept.map(|(key, member)| (key, without_nulls(member)))
+                .collect()
         }
         Value::Array(items) => items.into_iter().map(without_nulls).collect(),
         other => other,
@@ -114,7 +115,8 @@ struct RecordedPause {
 
 fn plans(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     let workflows = &app.workflows;
-    let settings = |input: Value| workflows.parse_run_settings(&serde_json::from_value(input).unwrap());
+    let settings =
+        |input: Value| workflows.parse_run_settings(&serde_json::from_value(input).unwrap());
     Ok(match method {
         "create" => {
             let input: Value = values.get(1);
@@ -128,11 +130,17 @@ fn plans(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
                 },
             )?)
         }
-        "save" => workflow_json(&workflows.save_plan("a", &values.text(0), &plan(values.get(1)))?),
+        "save" => {
+            workflow_json(&workflows.save_plan("a", &values.text(0), &plan(values.get(1)))?)
+        }
         "createPlan" => {
             let input: Value = values.get(0);
             let brief = input["brief"].as_str().map(str::to_owned);
-            workflow_json(&workflows.create_workflow_with_plan("a", brief.as_deref(), &plan(input))?)
+            workflow_json(&workflows.create_workflow_with_plan(
+                "a",
+                brief.as_deref(),
+                &plan(input),
+            )?)
         }
         "models" => {
             let tasks: Vec<PlannedTaskInput> = values.get(0);
@@ -145,11 +153,20 @@ fn plans(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
             // Only the members that the input names.
             let all = [
                 ("base_branch", parsed.base_branch.map(|value| json!(value))),
-                ("use_worktree", parsed.use_worktree.map(|value| json!(value))),
+                (
+                    "use_worktree",
+                    parsed.use_worktree.map(|value| json!(value)),
+                ),
                 ("run_mode", parsed.run_mode.map(|value| json!(value))),
                 ("profile_id", parsed.profile_id.map(|value| json!(value))),
-                ("agent_override", parsed.agent_override.map(|value| json!(value))),
-                ("model_override", parsed.model_override.map(|value| json!(value))),
+                (
+                    "agent_override",
+                    parsed.agent_override.map(|value| json!(value)),
+                ),
+                (
+                    "model_override",
+                    parsed.model_override.map(|value| json!(value)),
+                ),
                 (
                     "effort_override",
                     parsed.effort_override.map(|value| json!(value)),
@@ -181,7 +198,10 @@ fn starts(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     }
     let reset_task_ids: Option<Vec<String>> = values.get(1);
     let reset_task_ids = reset_task_ids.unwrap_or_default();
-    let started = app.run(app.workflows.start_workflow("a", &workflow_id, &reset_task_ids))?;
+    let started = app.run(
+        app.workflows
+            .start_workflow("a", &workflow_id, &reset_task_ids),
+    )?;
     Ok(json!({
         "workflow": workflow_json(&started.workflow), "createdCount": Number::from(started.created_count),
         "linkCount": Number::from(started.link_count), "supersededSource": started.superseded_source,
@@ -205,7 +225,10 @@ fn pauses(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
         caller_session_id: options.caller_session_id.as_deref(),
         reopened_tasks: &options.reopened_tasks,
     };
-    let paused = app.run(app.workflows.pause_workflow("a", &workflow_id, "a test", options))?;
+    let paused = app.run(
+        app.workflows
+            .pause_workflow("a", &workflow_id, "a test", options),
+    )?;
     let report = &paused.report;
     Ok(json!({
         "workflow": workflow_json(&paused.workflow), "callerPausesAfterTurn": paused.caller_pauses_after_turn,
@@ -224,7 +247,9 @@ fn members(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
             json!({ "link": linked.link, "joined": joined })
         }
         "unlink" => json!(workflows.unlink_tasks("a", &workflow_id, &linked(&values.get(1)))?),
-        "route" => task_json(&workflows.set_task_route("a", &workflow_id, &route_input(&values.get(1)))?),
+        "route" => {
+            task_json(&workflows.set_task_route("a", &workflow_id, &route_input(&values.get(1)))?)
+        }
         "waits" => {
             let (project_id, task_id) = ids();
             let on_board = TaskOnBoard {
@@ -247,7 +272,9 @@ fn members(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
             };
             task_json(&workflows.set_task_route_by_ids("a", &workflow_id, on_board, &route)?)
         }
-        "add" => task_json(&workflows.add_workflow_task("a", &workflow_id, added(values.get(1)))?),
+        "add" => {
+            task_json(&workflows.add_workflow_task("a", &workflow_id, added(values.get(1)))?)
+        }
         "remove" => {
             let input: Value = values.get(1);
             let task = selected(&input["task"], &input["project"]);
@@ -284,7 +311,9 @@ fn members(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
             workflows.arm_recovery_on_idle(&workflow_id);
             Value::Null
         }
-        "rename" => workflow_json(&workflows.rename_workflow("a", &workflow_id, &values.text(1))?),
+        "rename" => {
+            workflow_json(&workflows.rename_workflow("a", &workflow_id, &values.text(1))?)
+        }
         "resolve" => workflow_json(&workflows.resolve_workflow("a", &workflow_id)?),
         _ => panic!("no method {method}"),
     })
@@ -304,7 +333,10 @@ fn reopens(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
     match method {
         "reopen" => {
             let task_ids: Vec<String> = values.get(1);
-            let tasks: Vec<Task> = task_ids.iter().map(|task_id| app.task(&id, task_id)).collect();
+            let tasks: Vec<Task> = task_ids
+                .iter()
+                .map(|task_id| app.task(&id, task_id))
+                .collect();
             let records = app.run(workflows.pause_for_reopen(&id, &tasks))?;
             let records = records.iter().map(|record| {
                 json!({

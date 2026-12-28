@@ -14,7 +14,9 @@ use kangentic_ui_common::page::Timeout;
 use kangentic_ui_settings_panel::app::{
     NoOpenParts, OpenParts, SettingsWindow, StatsAccountsApp, StatsAccountsParts,
 };
-use kangentic_ui_settings_panel::settings::accounts::login_terminal::{HearLoginOutput, LoginWindow};
+use kangentic_ui_settings_panel::settings::accounts::login_terminal::{
+    HearLoginOutput, LoginWindow,
+};
 use kangentic_ui_stores::accounts::{Accounts, AccountsWindow};
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
 use kangentic_ui_stores::features::FeatureWindow;
@@ -147,7 +149,11 @@ impl QuietWindow {
     }
 
     /// Asks what a walk says, where a walk plays. What it has no answer for waits for good.
-    fn ask<T: DeserializeOwned + 'static>(&self, name: &'static str, asked: Value) -> Option<Answer<T>> {
+    fn ask<T: DeserializeOwned + 'static>(
+        &self,
+        name: &'static str,
+        asked: Value,
+    ) -> Option<Answer<T>> {
         let talk = self.answers.talk.as_ref()?;
         talk.asked.borrow_mut().push((name, asked));
         let Some(given) = talk.says.borrow().get(name).cloned() else {
@@ -234,7 +240,11 @@ impl ConfigWindow for QuietWindow {
         answered(self.answers.agents.clone())
     }
 
-    fn set_project_overrides(&self, path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult> {
+    fn set_project_overrides(
+        &self,
+        path: &str,
+        overrides: &ConfigPatch,
+    ) -> Answer<ConfigSetResult> {
         let asked = json!([path, overrides]);
         let answer = self.ask("config.setProjectOverridesByPath", asked);
         answer.unwrap_or_else(failed)
@@ -249,7 +259,8 @@ impl ConfigWindow for QuietWindow {
     }
 
     fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
-        self.ask("config.set", json!([patch])).unwrap_or_else(failed)
+        self.ask("config.set", json!([patch]))
+            .unwrap_or_else(failed)
     }
 
     fn save_design_guide(&self, edit: &DesignGuideEdit) -> Answer<ConfigSetResult> {
@@ -363,7 +374,13 @@ impl LoginWindow for QuietWindow {
 
     fn login_backlog(&self, login_id: &str) -> Answer<String> {
         let answer = self.ask("accounts.loginBacklog", json!([login_id]));
-        let backlog = || self.answers.login.backlog.clone().map_or_else(failed, answered);
+        let backlog = || {
+            self.answers
+                .login
+                .backlog
+                .clone()
+                .map_or_else(failed, answered)
+        };
         answer.unwrap_or_else(backlog)
     }
 
@@ -392,7 +409,10 @@ impl LoginWindow for QuietWindow {
 
 impl SettingsWindow for QuietWindow {
     /// Another program has one combo, and every other one is free.
-    fn probe_global(&self, combos: &[String]) -> Answer<IndexMap<String, KeybindingsProbeGlobalResultValue>> {
+    fn probe_global(
+        &self,
+        combos: &[String],
+    ) -> Answer<IndexMap<String, KeybindingsProbeGlobalResultValue>> {
         let probe = |combo: &String| {
             let status = if combo == "Mod+Shift+K" {
                 KeybindingsProbeGlobalResultValue::Taken

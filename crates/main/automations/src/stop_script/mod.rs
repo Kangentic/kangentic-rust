@@ -18,13 +18,17 @@ use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_db_repositories::{SessionRepository, TaskRepository};
 use kangentic_pty_output::process_tag::reap::TaskProbe;
-use kangentic_shared_types::{SessionRecordStatus, StopScriptFailedEvent, StopScriptFailure, SuspendedBy};
+use kangentic_shared_types::{
+    SessionRecordStatus, StopScriptFailedEvent, StopScriptFailure, SuspendedBy,
+};
 use kangentic_workflows::agent_app::{Background, Settings};
 use kangentic_workflows::app::{Databases, Projects};
 
 pub use self::computer::{StopScriptComputer, TaskProbes};
 use self::held_off::HeldOffStops;
-use self::parked::{ParkedStopDeps, ParkedStopResult, ParkedStopTarget, ParkedTaskFacts, stop_parked_task};
+use self::parked::{
+    ParkedStopDeps, ParkedStopResult, ParkedStopTarget, ParkedTaskFacts, stop_parked_task,
+};
 use self::run::{RunStopScript, StopScriptOutcome, StopScriptRuns};
 use crate::abort::AbortSignal;
 use crate::app::{AppState, Failure};
@@ -153,9 +157,10 @@ impl StopScripts {
     /// `tickHeldOffStops`: the clock of the stops that something connected holds off.
     pub fn tick_held_off(self: &Rc<Self>) {
         let scripts = self.clone();
-        self.held_off.on_tick(&*self.parts.background, move |target| {
-            Box::pin(scripts.clone().attempt(target))
-        });
+        self.held_off
+            .on_tick(&*self.parts.background, move |target| {
+                Box::pin(scripts.clone().attempt(target))
+            });
     }
 
     /// `attemptStop`
@@ -174,7 +179,9 @@ impl StopScripts {
             }
             Err(error) => {
                 let task = short(&target.task_id);
-                tracing::warn!("[STOP-SCRIPT] parked stop failed for task {task} (non-fatal): {error}");
+                tracing::warn!(
+                    "[STOP-SCRIPT] parked stop failed for task {task} (non-fatal): {error}"
+                );
                 ParkedStopResult::Unknown
             }
         }
@@ -187,7 +194,8 @@ impl StopScripts {
         tasks: &[TerminalStopTask],
         signal: Option<&AbortSignal>,
     ) {
-        let Some(project_path) = project_path.filter(|path| !path.is_empty() && !tasks.is_empty()) else {
+        let Some(project_path) = project_path.filter(|path| !path.is_empty() && !tasks.is_empty())
+        else {
             return;
         };
         if let Err(error) = self.stop_each_folder(project_path, tasks, signal).await {
@@ -203,8 +211,12 @@ impl StopScripts {
         tasks: &[TerminalStopTask],
         signal: Option<&AbortSignal>,
     ) -> Result<(), Failure> {
-        let script = self.script_of(project_path).filter(|script| !script.is_empty());
-        let Some(script) = script.filter(|_| !self.is_shutting_down() && self.is_stopping_enabled()) else {
+        let script = self
+            .script_of(project_path)
+            .filter(|script| !script.is_empty());
+        let Some(script) =
+            script.filter(|_| !self.is_shutting_down() && self.is_stopping_enabled())
+        else {
             return Ok(());
         };
         let probed = tasks.iter().map(|task| ProbedTask {
@@ -218,7 +230,10 @@ impl StopScripts {
         let running = entries.iter().filter(|entry| !entry.processes.is_empty());
         let running: HashSet<&str> = running.map(|entry| entry.task_id.as_str()).collect();
         let mut task_by_folder = IndexMap::new();
-        for task in tasks.iter().filter(|task| running.contains(task.id.as_str())) {
+        for task in tasks
+            .iter()
+            .filter(|task| running.contains(task.id.as_str()))
+        {
             let folder = self
                 .runs
                 .folder(task.worktree_path.as_deref(), project_path)
@@ -229,7 +244,9 @@ impl StopScripts {
             return Ok(());
         }
         let projects = self.parts.projects.list()?;
-        let project = projects.into_iter().find(|project| project.path == project_path);
+        let project = projects
+            .into_iter()
+            .find(|project| project.path == project_path);
         let project_id = project.map(|project| project.id);
         let deadline = self.parts.timers.now_ms() + STOP_SCRIPT_TERMINAL_TIMEOUT_MS;
         let stops = task_by_folder.into_iter().map(|(folder, task)| {
@@ -247,7 +264,9 @@ impl StopScripts {
                     signal: signal.cloned(),
                 };
                 let outcome = self.runs.run(run).await;
-                if let (StopScriptOutcome::Failed(failure), Some(project_id)) = (outcome, project_id) {
+                if let (StopScriptOutcome::Failed(failure), Some(project_id)) =
+                    (outcome, project_id)
+                {
                     let title = task.title.as_deref().unwrap_or_else(|| short(&task.id));
                     self.show_failure(project_id, &task.id, title, failure);
                 }
@@ -259,7 +278,13 @@ impl StopScripts {
     }
 
     /// `reportStopScriptFailure`: tells the window, once a minute for each project.
-    fn show_failure(&self, project_id: &str, task_id: &str, title: &str, failure: StopScriptFailure) {
+    fn show_failure(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        title: &str,
+        failure: StopScriptFailure,
+    ) {
         if self.parts.window.is_destroyed() {
             return;
         }
@@ -268,13 +293,17 @@ impl StopScripts {
         if last_toast.is_some_and(|last_toast| now - last_toast < FAILURE_TOAST_COOLDOWN_MS) {
             return;
         }
-        self.last_toasts.borrow_mut().insert(project_id.to_owned(), now);
-        self.parts.window.stop_script_failed(&StopScriptFailedEvent {
-            project_id: project_id.to_owned(),
-            task_id: task_id.to_owned(),
-            task_title: title.to_owned(),
-            failure,
-        });
+        self.last_toasts
+            .borrow_mut()
+            .insert(project_id.to_owned(), now);
+        self.parts
+            .window
+            .stop_script_failed(&StopScriptFailedEvent {
+                project_id: project_id.to_owned(),
+                task_id: task_id.to_owned(),
+                task_title: title.to_owned(),
+                failure,
+            });
     }
 }
 
@@ -301,8 +330,8 @@ impl ParkedStopDeps for StopScripts {
         if sessions.find_live_by_task(&target.task_id).is_some() {
             return Ok(None);
         }
-        let record =
-            SessionRepository::new(&connection, &*held.stamps).get_latest_for_task(&target.task_id)?;
+        let record = SessionRepository::new(&connection, &*held.stamps)
+            .get_latest_for_task(&target.task_id)?;
         let is_idle_pause = record.is_some_and(|record| {
             let paused_by = record.suspended_by;
             record.status == SessionRecordStatus::Suspended
@@ -392,7 +421,12 @@ impl ParkedStopDeps for StopScripts {
         Ok(())
     }
 
-    fn report_failure(&self, target: &ParkedStopTarget, task_title: &str, failure: StopScriptFailure) {
+    fn report_failure(
+        &self,
+        target: &ParkedStopTarget,
+        task_title: &str,
+        failure: StopScriptFailure,
+    ) {
         self.show_failure(&target.project_id, &target.task_id, task_title, failure);
     }
 
@@ -407,6 +441,8 @@ impl ParkedStopDeps for StopScripts {
 
 impl fmt::Debug for StopScripts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("StopScripts").finish_non_exhaustive()
+        formatter
+            .debug_struct("StopScripts")
+            .finish_non_exhaustive()
     }
 }

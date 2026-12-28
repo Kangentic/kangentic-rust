@@ -9,8 +9,8 @@ use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     TaskReportRouteColumn, TranscriptGetRequest, TranscriptLocateRequest, TranscriptLocateResponse,
-    TranscriptPageRequest, TranscriptPageResponse, TranscriptTimelineRequest, TranscriptTimelineResponse,
-    TranscriptsGetResult,
+    TranscriptPageRequest, TranscriptPageResponse, TranscriptTimelineRequest,
+    TranscriptTimelineResponse, TranscriptsGetResult,
 };
 use kangentic_ui_common::outside::{Outside, use_outside};
 use kangentic_ui_common::tab_focus::PageTimers;
@@ -31,7 +31,8 @@ pub trait ConversationWindow: Spawn + Timers {
     fn transcript_page(&self, input: TranscriptPageRequest) -> Answer<TranscriptPageResponse>;
     fn locate_turn(&self, input: TranscriptLocateRequest) -> Answer<TranscriptLocateResponse>;
     fn timeline(&self, input: TranscriptTimelineRequest) -> Answer<TranscriptTimelineResponse>;
-    fn task_route(&self, project_id: String, task_id: String) -> Answer<Vec<TaskReportRouteColumn>>;
+    fn task_route(&self, project_id: String, task_id: String)
+    -> Answer<Vec<TaskReportRouteColumn>>;
     /// Puts a text in the clipboard. `false` when the browser refused.
     fn copy_text(&self, text: String) -> LocalBoxFuture<'static, bool>;
     /// `reportRendererFailure`
@@ -112,8 +113,15 @@ impl ConversationWindow for PageWindow {
         self.ask(GetTranscriptTimeline { input })
     }
 
-    fn task_route(&self, project_id: String, task_id: String) -> Answer<Vec<TaskReportRouteColumn>> {
-        self.ask(GetTaskRoute { project_id, task_id })
+    fn task_route(
+        &self,
+        project_id: String,
+        task_id: String,
+    ) -> Answer<Vec<TaskReportRouteColumn>> {
+        self.ask(GetTaskRoute {
+            project_id,
+            task_id,
+        })
     }
 
     fn copy_text(&self, text: String) -> LocalBoxFuture<'static, bool> {

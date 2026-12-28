@@ -82,7 +82,11 @@ fn IssuesFlyout(
     };
     let placement = use_popover_position(&trigger, &flyout, open(), options);
     let is_left = placement.horizontal == PopoverHorizontal::Left;
-    let pressed = if open() { "bg-surface-hover text-fg" } else { "" };
+    let pressed = if open() {
+        "bg-surface-hover text-fg"
+    } else {
+        ""
+    };
     let open_link = opener.open;
     rsx! {
         div {

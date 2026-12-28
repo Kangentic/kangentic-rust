@@ -19,7 +19,10 @@ pub const KEEP_ALIVE_REPORT_SOURCE: &str = "board-sign-in-keep-alive";
 
 /// `runSignInKeepAlivePass`: asks every service that can renew, one after the other. A failure of one does
 /// not stop the others.
-pub async fn run_sign_in_keep_alive_pass(adapters: &[Arc<dyn BoardAdapter>], reporter: &dyn Reporter) {
+pub async fn run_sign_in_keep_alive_pass(
+    adapters: &[Arc<dyn BoardAdapter>],
+    reporter: &dyn Reporter,
+) {
     for adapter in adapters {
         let Some(renewal) = adapter.keep_sign_in_alive(None) else {
             continue;
@@ -87,7 +90,11 @@ impl SignInKeepAlive {
             tokio::time::sleep(delay).await;
             {
                 let mut state = lock(&this.state);
-                if state.timer.as_ref().is_none_or(|(current, _)| *current != number) {
+                if state
+                    .timer
+                    .as_ref()
+                    .is_none_or(|(current, _)| *current != number)
+                {
                     return;
                 }
                 state.timer = None;
@@ -114,7 +121,11 @@ mod tests {
 
     type Asked = Arc<Mutex<Vec<ExternalSource>>>;
 
-    fn renewing(id: ExternalSource, asked: &Asked, failure: Option<BoardError>) -> Arc<dyn BoardAdapter> {
+    fn renewing(
+        id: ExternalSource,
+        asked: &Asked,
+        failure: Option<BoardError>,
+    ) -> Arc<dyn BoardAdapter> {
         let asked = asked.clone();
         Arc::new(NamedAdapter {
             renew: Box::new(move || {
@@ -142,7 +153,10 @@ mod tests {
             renewing(ExternalSource::Jira, &asked, None),
         ];
         run_sign_in_keep_alive_pass(&adapters, &reports).await;
-        assert_eq!(*lock(&asked), [ExternalSource::Linear, ExternalSource::Jira]);
+        assert_eq!(
+            *lock(&asked),
+            [ExternalSource::Linear, ExternalSource::Jira]
+        );
         let report = HandledReport {
             tags: vec![("provider", "linear".to_owned())],
             detail_tags: Vec::new(),

@@ -9,7 +9,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use common::{Core, DataFolder, soon};
-use kangentic_core_link::{JoinFrom, OpenTerminal, OutputLimits, Role, Services, TerminalEvent, Window};
+use kangentic_core_link::{
+    JoinFrom, OpenTerminal, OutputLimits, Role, Services, TerminalEvent, Window,
+};
 
 const FLOOD: usize = 100 * 1024 * 1024;
 const PIECE: usize = 32 * 1024;
@@ -28,7 +30,10 @@ async fn a_flood_does_not_hold_up_a_key() {
         output,
         input: mut flooded_keys,
     } = core.terminals.open(OutputLimits::default());
-    let (mut view, flooded_input) = window.join_terminal(flooded, JoinFrom::Oldest).await.unwrap();
+    let (mut view, flooded_input) = window
+        .join_terminal(flooded, JoinFrom::Oldest)
+        .await
+        .unwrap();
     let pressed_keys = Arc::new(AtomicUsize::new(0));
     let flooding = tokio::spawn({
         let pressed_keys = Arc::clone(&pressed_keys);
@@ -69,7 +74,10 @@ async fn a_flood_does_not_hold_up_a_key() {
             echo.append(&keys);
         }
     });
-    let (mut quiet_view, quiet_input) = window.join_terminal(quiet.id, JoinFrom::Oldest).await.unwrap();
+    let (mut quiet_view, quiet_input) = window
+        .join_terminal(quiet.id, JoinFrom::Oldest)
+        .await
+        .unwrap();
 
     let mut echoed = Vec::new();
     let mut arrived = Vec::new();
@@ -112,7 +120,10 @@ async fn a_window_that_reads_nothing_holds_up_only_that_terminal() {
     let core = Core::start(&guard, Role::Terminals, Services::new());
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
     let mut stuck = core.terminals.open(OutputLimits::default());
-    let (_view, input) = window.join_terminal(stuck.id, JoinFrom::Oldest).await.unwrap();
+    let (_view, input) = window
+        .join_terminal(stuck.id, JoinFrom::Oldest)
+        .await
+        .unwrap();
 
     let limits = OutputLimits::default();
     let mut written = 0;
@@ -131,7 +142,10 @@ async fn a_window_that_reads_nothing_holds_up_only_that_terminal() {
     assert_eq!(soon(stuck.input.recv()).await.unwrap(), b"^C");
 
     let other = core.terminals.open(limits);
-    let (mut other_view, _input) = window.join_terminal(other.id, JoinFrom::Oldest).await.unwrap();
+    let (mut other_view, _input) = window
+        .join_terminal(other.id, JoinFrom::Oldest)
+        .await
+        .unwrap();
     other.output.append(b"still here");
     let event = soon(other_view.next()).await.unwrap();
     assert_eq!(
@@ -150,7 +164,10 @@ async fn what_is_typed_arrives_whole_and_in_order() {
     let core = Core::start(&guard, Role::Terminals, Services::new());
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
     let mut terminal = core.terminals.open(OutputLimits::default());
-    let (_view, input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
+    let (_view, input) = window
+        .join_terminal(terminal.id, JoinFrom::Oldest)
+        .await
+        .unwrap();
     // Raw bytes: a zero, bytes that are no text, and a paste larger than the pipe.
     let typed = [
         b"a".to_vec(),
@@ -175,7 +192,10 @@ async fn what_was_typed_still_arrives_when_the_window_leaves_at_once() {
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
     for flooded in [false, true] {
         let mut terminal = core.terminals.open(OutputLimits::default());
-        let (view, input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
+        let (view, input) = window
+            .join_terminal(terminal.id, JoinFrom::Oldest)
+            .await
+            .unwrap();
         if flooded {
             // More than the pipe holds, so the other end is still writing when the window goes.
             terminal.output.append(&[b'x'; 1024 * 1024]);
@@ -205,7 +225,10 @@ async fn what_a_slow_program_has_yet_to_take_outlives_the_window() {
     let core = Core::start(&guard, Role::Terminals, Services::new());
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
     let mut terminal = core.terminals.open(OutputLimits::default());
-    let (view, input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
+    let (view, input) = window
+        .join_terminal(terminal.id, JoinFrom::Oldest)
+        .await
+        .unwrap();
     // More than the pipe holds, so that writing it fails once the window has gone.
     terminal.output.append(&[b'x'; 1024 * 1024]);
     // More than waits for the program, so that some are still in the pipe by then.
@@ -220,6 +243,9 @@ async fn what_a_slow_program_has_yet_to_take_outlives_the_window() {
     })
     .await;
     for key in 0..400_u32 {
-        assert_eq!(soon(terminal.input.recv()).await.unwrap(), key.to_be_bytes());
+        assert_eq!(
+            soon(terminal.input.recv()).await.unwrap(),
+            key.to_be_bytes()
+        );
     }
 }

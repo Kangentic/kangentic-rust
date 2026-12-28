@@ -16,7 +16,14 @@ use serde_json::{Value, json};
 use super::board::read;
 use super::play::TerminalPlay;
 
-const WRITES: [&str; 6] = ["update", "delete", "move", "unarchive", "backlog", "refresh"];
+const WRITES: [&str; 6] = [
+    "update",
+    "delete",
+    "move",
+    "unarchive",
+    "backlog",
+    "refresh",
+];
 
 /// Tells how a write ended.
 async fn tell<T: Serialize>(
@@ -65,7 +72,8 @@ pub fn TaskWindow(of: BoardTaskDetail) -> Element {
                 screens.spawn(tell(play, name, writes.delete_task(id)));
             }
             "move" => {
-                let input = json!({ "taskId": id, "targetSwimlaneId": "lane-review", "targetPosition": 0 });
+                let input =
+                    json!({ "taskId": id, "targetSwimlaneId": "lane-review", "targetPosition": 0 });
                 screens.spawn(tell(play, name, writes.move_task(read(&input), false)));
             }
             "unarchive" => {

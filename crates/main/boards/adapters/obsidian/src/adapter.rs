@@ -8,8 +8,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use kangentic_browser_cdp::file_url;
 use kangentic_shared_types::{
-    ExternalIssue, ExternalIssueStateCategory, ExternalSource, FileAttachmentRef, ImportCheckCliResult,
-    ImportFetchInput, ImportFetchResult, Number,
+    ExternalIssue, ExternalIssueStateCategory, ExternalSource, FileAttachmentRef,
+    ImportCheckCliResult, ImportFetchInput, ImportFetchResult, Number,
 };
 use url::Url;
 
@@ -18,9 +18,12 @@ use super::vault::{SystemVaultFiles, VaultFiles, find_vault_root, from_vault_pat
 use crate::error::BoardError;
 use crate::outside::{Clock, Http};
 use crate::shared::adapter::{
-    BoardAdapter, DownloadedAttachment, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    BoardAdapter, DownloadedAttachment, Downloads, FindImported, PrerequisiteResult, SourceProject,
+    Supported,
 };
-use crate::shared::download_file::{MAX_ATTACHMENT_SIZE, download_all_or_fail, media_type_from_filename};
+use crate::shared::download_file::{
+    MAX_ATTACHMENT_SIZE, download_all_or_fail, media_type_from_filename,
+};
 use crate::shared::in_order::blocking;
 use crate::shared::mapping::extract_inline_image_urls;
 use crate::shared::recent::Recent;
@@ -86,7 +89,11 @@ impl ObsidianAdapter {
 
     /// `ObsidianChecklistAdapter`: every checkbox is an item.
     #[must_use]
-    pub fn checklist(http: Arc<dyn Http>, clock: Arc<dyn Clock>, files: Arc<dyn VaultFiles>) -> Self {
+    pub fn checklist(
+        http: Arc<dyn Http>,
+        clock: Arc<dyn Clock>,
+        files: Arc<dyn VaultFiles>,
+    ) -> Self {
         Self {
             id: ExternalSource::ObsidianChecklist,
             kind: VaultItemKind::Checklist,
@@ -110,13 +117,19 @@ fn to_issue(
     already_imported: bool,
     now: i64,
 ) -> ExternalIssue {
-    let address = |vault_path: &str| file_url(&from_vault_path(vault_root, vault_path).to_string_lossy());
+    let address =
+        |vault_path: &str| file_url(&from_vault_path(vault_root, vault_path).to_string_lossy());
     let files: Vec<FileAttachmentRef> = item
         .embedded_files
         .iter()
         .map(|file| FileAttachmentRef {
             url: address(&file.vault_path),
-            filename: file.vault_path.rsplit('/').next().unwrap_or_default().to_owned(),
+            filename: file
+                .vault_path
+                .rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .to_owned(),
             size_bytes: Number::new(file.size_bytes as f64),
             external_ref: Some(file.vault_path.clone()),
         })
@@ -174,7 +187,10 @@ fn embedded_file_path(files: &dyn VaultFiles, address: &str) -> Option<PathBuf> 
 }
 
 /// `readEmbeddedFile`
-fn read_embedded_file(files: &dyn VaultFiles, reference: &FileAttachmentRef) -> Option<DownloadedAttachment> {
+fn read_embedded_file(
+    files: &dyn VaultFiles,
+    reference: &FileAttachmentRef,
+) -> Option<DownloadedAttachment> {
     let path = embedded_file_path(files, &reference.url)?;
     if files.stats(&path).ok()?.size > MAX_ATTACHMENT_SIZE as u64 {
         return None;
@@ -203,7 +219,10 @@ impl BoardAdapter for ObsidianAdapter {
         "obsidian"
     }
 
-    async fn check_prerequisites(&self, _repository: Option<&str>) -> Result<PrerequisiteResult, BoardError> {
+    async fn check_prerequisites(
+        &self,
+        _repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError> {
         Ok(PrerequisiteResult {
             cli_ok: true,
             auth_ok: true,
@@ -251,7 +270,11 @@ impl BoardAdapter for ObsidianAdapter {
         let (source, now) = (self.id, self.clock.now_ms());
         // A vault can have thousands of notes, and each is searched for its images.
         blocking(move || {
-            let ids: Vec<String> = read.items.iter().map(|item| item.external_id.clone()).collect();
+            let ids: Vec<String> = read
+                .items
+                .iter()
+                .map(|item| item.external_id.clone())
+                .collect();
             let already_imported = find_already_imported(source, &ids)?;
             let issue_of = |item: &VaultItem| {
                 let is_imported = already_imported.contains(&item.external_id);
@@ -275,15 +298,20 @@ impl BoardAdapter for ObsidianAdapter {
     ) -> Supported<'call, Vec<String>> {
         Some(Box::pin(async move {
             let read = self.read(repository).await?;
-            Ok(read.items.iter().map(|item| item.external_id.clone()).collect())
+            Ok(read
+                .items
+                .iter()
+                .map(|item| item.external_id.clone())
+                .collect())
         }))
     }
 
     async fn download_images(&self, markdown_body: &str) -> Result<Downloads, BoardError> {
-        let images: Vec<(String, String)> = extract_inline_image_urls(markdown_body, self.clock.now_ms())
-            .into_iter()
-            .map(|image| (image.url, image.filename))
-            .collect();
+        let images: Vec<(String, String)> =
+            extract_inline_image_urls(markdown_body, self.clock.now_ms())
+                .into_iter()
+                .map(|image| (image.url, image.filename))
+                .collect();
         download_all_or_fail(&*self.http, &images, &[]).await
     }
 

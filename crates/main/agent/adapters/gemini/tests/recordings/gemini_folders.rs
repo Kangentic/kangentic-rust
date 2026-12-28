@@ -43,7 +43,11 @@ fn usage_of(computer: &Computer, reported: Option<&str>) -> ParsedSubagentUsage 
 }
 
 fn turn_names(usage: &ParsedSubagentUsage) -> Vec<&str> {
-    usage.turns.iter().map(|turn| turn.turn_uuid.as_str()).collect()
+    usage
+        .turns
+        .iter()
+        .map(|turn| turn.turn_uuid.as_str())
+        .collect()
 }
 
 /// `gemini-subagent-usage.test.ts`: turns each subagent reply's last tokens into one ledger row.
@@ -116,11 +120,16 @@ fn reads_the_files_of_subagents_alone() {
         .disk
         .put(&format!("{folder}/file-name.jsonl"), lines(&records));
     let without_header = lines(&[json!({ "id": "g1", "type": "gemini", "tokens": tokens })]);
-    computer.disk.put(&format!("{folder}/one.jsonl"), without_header);
+    computer
+        .disk
+        .put(&format!("{folder}/one.jsonl"), without_header);
     let usage = usage_of(&computer, None);
     assert!(usage.complete);
     let named = ["1.0", "keep", "2"].map(|name| format!("{SUBAGENT_ID}:{name}"));
-    assert_eq!(turn_names(&usage), [&*named[0], &*named[1], &*named[2], "one:g1"]);
+    assert_eq!(
+        turn_names(&usage),
+        [&*named[0], &*named[1], &*named[2], "one:g1"]
+    );
 }
 
 /// `follows the reported chat path to its folder`
@@ -128,7 +137,8 @@ fn reads_the_files_of_subagents_alone() {
 fn reads_subagents_beside_the_reported_chat() {
     let computer = computer();
     let moved = format!("{GEMINI}/tmp/moved-project/chats");
-    let answer = json!({ "id": "g1", "type": "gemini", "tokens": { "input": 5, "output": 2, "cached": 0 } });
+    let answer =
+        json!({ "id": "g1", "type": "gemini", "tokens": { "input": 5, "output": 2, "cached": 0 } });
     computer
         .disk
         .put(&format!("{moved}/{ID}/one.jsonl"), lines(&[answer]));
@@ -177,7 +187,9 @@ fn proves_nothing_from_a_locked_folder() {
         .disk
         .put_link(&format!("{GEMINI}/tmp/linked-project"), elsewhere);
     assert!(is_gone());
-    computer.disk.fail("list", &locked, ErrorKind::PermissionDenied);
+    computer
+        .disk
+        .fail("list", &locked, ErrorKind::PermissionDenied);
     assert!(!is_gone());
     computer.disk.repair();
     computer.disk.put(&format!("{elsewhere}/chats/{CHAT}"), "");
@@ -190,10 +202,13 @@ fn proves_nothing_from_a_locked_folder() {
 fn says_that_a_subagent_could_not_be_read() {
     let computer = computer();
     let folder = format!("{}/a_b__c", chats());
-    let answer = json!({ "id": "g1", "type": "gemini", "tokens": { "input": 5, "output": 2, "cached": 0 } });
+    let answer =
+        json!({ "id": "g1", "type": "gemini", "tokens": { "input": 5, "output": 2, "cached": 0 } });
     for name in ["one", "two"] {
         let path = format!("{folder}/{name}.jsonl");
-        computer.disk.put(&path, lines(std::slice::from_ref(&answer)));
+        computer
+            .disk
+            .put(&path, lines(std::slice::from_ref(&answer)));
     }
     let id = "a.b\u{1F680}c";
     let usage = || parse_gemini_subagent_usage(&computer.machine, id, CWD, None, None);
@@ -246,7 +261,11 @@ fn reads_a_chat_again_that_was_written_anew() {
         assert_eq!(input_tokens(&cursors, &computer, path), Some(100.0));
         computer.disk.put_at(path, text, changed_at_ms, inode);
         let read = input_tokens(&cursors, &computer, path);
-        assert_eq!(read, Some(expected), "changed at {changed_at_ms}, file {inode}");
+        assert_eq!(
+            read,
+            Some(expected),
+            "changed at {changed_at_ms}, file {inode}"
+        );
     }
 }
 
@@ -259,7 +278,9 @@ fn takes_an_endless_window_as_an_open_one() {
     computer.disk.put(path, lines(&[call]));
     let count = |since_ms, until_ms| {
         let window = CallWindow { since_ms, until_ms };
-        cursors.tool_counts(&computer.machine, path, window).is_some()
+        cursors
+            .tool_counts(&computer.machine, path, window)
+            .is_some()
     };
     assert!(count(None, None));
     assert!(count(Some(f64::NAN), Some(f64::INFINITY)));
@@ -302,7 +323,10 @@ fn renames_the_folders_of_a_project_that_moved() {
     for is_taken in [false, true] {
         let computer = computer();
         let put = |path: &str, text: &str| computer.disk.put(&format!("{GEMINI}/{path}"), text);
-        put("projects.json", r#"{"projects":{"/projects/old-app":"old-app"}}"#);
+        put(
+            "projects.json",
+            r#"{"projects":{"/projects/old-app":"old-app"}}"#,
+        );
         put("tmp/old-app/.project_root", "/projects/old-app");
         put("tmp/old-app/chats/session-1.json", "chat");
         put("history/old-app/.project_root", "/projects/old-app");
@@ -315,15 +339,22 @@ fn renames_the_folders_of_a_project_that_moved() {
         let slug = if is_taken { "old-app" } else { "new-app" };
         let files = computer.disk.files();
         let text = |path: String| files.get(&format!("{GEMINI}/{path}")).map(String::as_str);
-        assert_eq!(text(format!("tmp/{slug}/chats/session-1.json")), Some("chat"));
+        assert_eq!(
+            text(format!("tmp/{slug}/chats/session-1.json")),
+            Some("chat")
+        );
         for root in ["tmp", "history"] {
             assert_eq!(
                 text(format!("{root}/{slug}/.project_root")),
                 Some("/projects/new-app")
             );
         }
-        let registry: Value = serde_json::from_str(text("projects.json".to_owned()).unwrap()).unwrap();
-        assert_eq!(registry, json!({ "projects": { "/projects/new-app": slug } }));
+        let registry: Value =
+            serde_json::from_str(text("projects.json".to_owned()).unwrap()).unwrap();
+        assert_eq!(
+            registry,
+            json!({ "projects": { "/projects/new-app": slug } })
+        );
         if !is_taken {
             assert!(files.keys().all(|path| !path.contains("old-app")));
         }
@@ -372,7 +403,9 @@ fn waits_for_the_chat_of_a_session() {
         // One that never comes is given up on after 60 looks.
         let started = Instant::now();
         assert_eq!(
-            adapter.locate_new_session_history("other-id", CWD, None).await,
+            adapter
+                .locate_new_session_history("other-id", CWD, None)
+                .await,
             None
         );
         assert_eq!(started.elapsed(), Duration::from_secs(30));

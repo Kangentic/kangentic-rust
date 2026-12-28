@@ -21,7 +21,9 @@ use kangentic_agent_claude_sessions::claude::model_picker_probe::ProbeTimings;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliTargets, ReadEnvironment, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::cli_target::{
+    CliTargets, ReadEnvironment, WslShellSpec, WslTags,
+};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::{Clock, SystemClock};
@@ -62,7 +64,12 @@ impl Processes for NoProcesses {
 struct NoTags;
 
 impl WslTags for NoTags {
-    fn list_in_wsl_env(&self, environment: Environment, _: &[String], _: Option<&str>) -> Environment {
+    fn list_in_wsl_env(
+        &self,
+        environment: Environment,
+        _: &[String],
+        _: Option<&str>,
+    ) -> Environment {
         environment
     }
 
@@ -98,7 +105,12 @@ impl Computer {
             Arc::new(|_, _| unreachable!("a test asked a distro")),
             clock.clone(),
         ));
-        let targets = CliTargets::new(off_main.clone(), distros.clone(), Arc::new(NoTags), platform);
+        let targets = CliTargets::new(
+            off_main.clone(),
+            distros.clone(),
+            Arc::new(NoTags),
+            platform,
+        );
         let targets = Arc::new(targets.with_environment(environment.clone()));
         let files = Arc::new(SystemFiles);
         let mut detection = DetectionServices::new(
@@ -153,12 +165,18 @@ impl Computer {
             probe_timings: ProbeTimings::default(),
             machine: machine.clone(),
         });
-        let runtime: Rc<dyn AgentRuntime> =
-            Rc::new(ClaudeRuntime::new(Arc::clone(claude.adapter()), machine.clone()));
+        let runtime: Rc<dyn AgentRuntime> = Rc::new(ClaudeRuntime::new(
+            Arc::clone(claude.adapter()),
+            machine.clone(),
+        ));
         let mut registry = AgentRegistry::default();
         registry.register(Arc::new(claude));
-        registry.register(Arc::new(WarpAgent::new(WarpAdapter::new(machine, detection))));
-        let agents = BridgedAgents::new(&registry, |name| (name == "claude").then(|| Rc::clone(&runtime)));
+        registry.register(Arc::new(WarpAgent::new(WarpAdapter::new(
+            machine, detection,
+        ))));
+        let agents = BridgedAgents::new(&registry, |name| {
+            (name == "claude").then(|| Rc::clone(&runtime))
+        });
         Self { agents, folder }
     }
 
@@ -169,7 +187,10 @@ impl Computer {
     }
 
     fn options(&self, session: &str) -> SpawnCommandOptions {
-        let session_folder = self.made("project").join(".kangentic/sessions").join(session);
+        let session_folder = self
+            .made("project")
+            .join(".kangentic/sessions")
+            .join(session);
         std::fs::create_dir_all(&session_folder).unwrap();
         let text = |path: PathBuf| path.display().to_string();
         SpawnCommandOptions {
@@ -204,7 +225,10 @@ impl Computer {
     }
 
     fn settings_of(&self, session: &str) -> String {
-        let folder = self.made("project").join(".kangentic/sessions").join(session);
+        let folder = self
+            .made("project")
+            .join(".kangentic/sessions")
+            .join(session);
         std::fs::read_to_string(folder.join("settings.json")).unwrap()
     }
 }
@@ -225,7 +249,10 @@ fn an_agent_whose_output_nothing_reads_cannot_be_started() {
 fn a_start_hands_its_options_to_the_adapter() {
     let computer = Computer::new();
     let claude = computer.agents.find("claude").unwrap();
-    assert_eq!(claude.resume_prompt_delivery(), ResumePromptDelivery::CommandLine);
+    assert_eq!(
+        claude.resume_prompt_delivery(),
+        ResumePromptDelivery::CommandLine
+    );
     assert!(claude.supports_caller_session_id() && claude.resumes_by_id());
     assert!(claude.has_tools_on_first_turn());
 
@@ -250,7 +277,9 @@ fn a_start_hands_its_options_to_the_adapter() {
     );
 
     // Only a Command Terminal's hooks keep what the user typed.
-    claude.build_terminal_command(&computer.options("three")).unwrap();
+    claude
+        .build_terminal_command(&computer.options("three"))
+        .unwrap();
     let (task, terminal) = (computer.settings_of("one"), computer.settings_of("three"));
     assert_ne!(task.replace("one", "three"), terminal);
 }

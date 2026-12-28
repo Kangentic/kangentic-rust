@@ -11,8 +11,8 @@ use kangentic_agent_commands::CommandError;
 use kangentic_agent_commands::app::{
     Accounts, App, ArtifactTools, Automations, Branches, CommandReports, DesignGuide, IssueLinks,
     MovedSettings, RunGroupOf, RunningWork, SessionFiles, TaskAgents, TaskChanges, TaskMoveOptions,
-    TaskRemoval, TaskReportOptions, TaskReports, TaskRunningWork, TaskWorkflows, Usage, WorkflowCalls,
-    WorkflowChecks,
+    TaskRemoval, TaskReportOptions, TaskReports, TaskRunningWork, TaskWorkflows, Usage,
+    WorkflowCalls, WorkflowChecks,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_artifacts::artifacts::outside::ProjectDatabases;
@@ -22,7 +22,8 @@ use kangentic_database::Stamps;
 use kangentic_db_repositories::{AttachmentFiles, FailureLog};
 use kangentic_pty_host::dev_ports::{DevPortLedger, PortProbe};
 use kangentic_shared_types::{
-    AutomationRunAgainResult, GitTaskChangesResult, Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskReport,
+    AutomationRunAgainResult, GitTaskChangesResult, Swimlane, SwimlaneRole, Task, TaskMoveInput,
+    TaskReport,
 };
 use kangentic_workflows::app::Databases;
 
@@ -183,7 +184,9 @@ pub struct CommandParts {
 
 impl fmt::Debug for CommandParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("CommandParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("CommandParts")
+            .finish_non_exhaustive()
     }
 }
 

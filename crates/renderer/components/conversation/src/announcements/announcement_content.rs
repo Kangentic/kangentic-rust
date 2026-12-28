@@ -23,7 +23,8 @@ fn AnnouncementLinkList(links: Vec<AnnouncementLink>) -> Element {
     if links.is_empty() {
         return VNode::empty();
     }
-    let (qr_links, plain_links): (Vec<_>, Vec<_>) = links.into_iter().partition(|link| link.qr == Some(true));
+    let (qr_links, plain_links): (Vec<_>, Vec<_>) =
+        links.into_iter().partition(|link| link.qr == Some(true));
     let keys = |links: &[AnnouncementLink]| unique_keys(links.iter().map(|link| link.url.as_str()));
     let (qr_keys, plain_keys) = (keys(&qr_links), keys(&plain_links));
     rsx! {

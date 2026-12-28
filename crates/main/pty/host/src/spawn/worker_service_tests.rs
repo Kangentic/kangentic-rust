@@ -9,7 +9,9 @@ use kangentic_agent_common::Platform;
 use super::*;
 use crate::lock;
 use crate::protocol::{ExecPrinted, ExecRequestOptions, Outcome};
-use crate::spawn::testing::{DEADLY_PROGRAM, FakeProcesses, cli_params, on_local_set, settle, starter_over};
+use crate::spawn::testing::{
+    DEADLY_PROGRAM, FakeProcesses, cli_params, on_local_set, settle, starter_over,
+};
 
 #[derive(Default)]
 struct FakeWorker {
@@ -67,9 +69,15 @@ fn bench_that(starts: bool) -> Bench {
         Arc::new(move |event| lock(&events).push(event))
     };
     let pin_run: PinRun = {
-        let (workers, pins, released) = (Arc::clone(&workers), Arc::clone(&pins), Arc::clone(&released));
+        let (workers, pins, released) = (
+            Arc::clone(&workers),
+            Arc::clone(&pins),
+            Arc::clone(&released),
+        );
         Arc::new(move |pid| {
-            let sent = lock(&workers).last().map_or(0, |worker| lock(&worker.sent).len());
+            let sent = lock(&workers)
+                .last()
+                .map_or(0, |worker| lock(&worker.sent).len());
             lock(&pins).push((pid, sent));
             let released: Arc<Mutex<Vec<u32>>> = Arc::clone(&released);
             Some(Box::new(move || lock(&released).push(pid)))
@@ -221,7 +229,10 @@ async fn each_answer_goes_to_its_request() {
     on_local_set(async {
         let bench = bench();
         let runs = (bench.service.exec(git()), bench.service.exec(git()));
-        let lists = (bench.service.list_processes(), bench.service.list_processes());
+        let lists = (
+            bench.service.list_processes(),
+            bench.service.list_processes(),
+        );
         let row = |pid| ProcessInfo {
             pid,
             ppid: 1,
@@ -233,7 +244,9 @@ async fn each_answer_goes_to_its_request() {
             match message {
                 ToWorker::Exec { answer, .. } => answer.send(printed(&index.to_string())).unwrap(),
                 ToWorker::ListProcesses { answer } => {
-                    answer.send(vec![row(u32::try_from(index).unwrap())]).unwrap();
+                    answer
+                        .send(vec![row(u32::try_from(index).unwrap())])
+                        .unwrap();
                 }
                 other => panic!("{}", line_of(&other)),
             }
@@ -260,7 +273,11 @@ async fn events_are_passed_on_and_a_run_is_live_until_it_exits() {
         // One that did not start is over with its close.
         bench.tells(close(2)).await;
         assert_eq!(bench.service.live_cli_count(), 0);
-        let passed: Vec<_> = bench.events().into_iter().map(FromWorker::CliEvent).collect();
+        let passed: Vec<_> = bench
+            .events()
+            .into_iter()
+            .map(FromWorker::CliEvent)
+            .collect();
         assert_eq!(passed, [&told[..], &[close(2)]].concat());
     })
     .await;
@@ -354,7 +371,10 @@ async fn nothing_is_pinned_for_one_process_or_for_a_run_that_exited() {
         bench.service.stop_cli(1, CliStopMode::Process);
         bench.tells(exit(1)).await;
         bench.service.stop_cli(1, TREE_NOW);
-        assert_eq!(bench.sent(), ["spawn 1", "stop 1 process", "stop 1 treeNow"]);
+        assert_eq!(
+            bench.sent(),
+            ["spawn 1", "stop 1 process", "stop 1 treeNow"]
+        );
         assert_eq!(bench.pins(), []);
     })
     .await;
@@ -413,7 +433,10 @@ async fn a_dead_worker_takes_its_work_along_and_a_new_one_starts() {
         assert_eq!((run.await, list.await), (not_run(EXITED), Vec::new()));
         // Only the first runs, has a process and ends with the app.
         assert_eq!(bench.processes.lines(), ["taskkill /pid 6161 /T /F"]);
-        assert_eq!(bench.events()[1..], [lost(1), lost(2), lost(3), lost(4)].concat());
+        assert_eq!(
+            bench.events()[1..],
+            [lost(1), lost(2), lost(3), lost(4)].concat()
+        );
         assert_eq!(bench.service.live_cli_count(), 0);
 
         drop(bench.service.exec(git()));
@@ -428,7 +451,10 @@ async fn a_worker_that_keeps_dying_is_done_without() {
     on_local_set(async {
         let bench = bench();
         bench.gives_the_worker_up().await;
-        let error = RemoteError::named("SpawnWorkerExitedError", "The spawn worker exited with code 1");
+        let error = RemoteError::named(
+            "SpawnWorkerExitedError",
+            "The spawn worker exited with code 1",
+        );
         let told = HostEvent::HandledError {
             code: HandledErrorCode::SpawnWorkerFallback,
             error: error.into(),
@@ -445,7 +471,10 @@ async fn a_worker_that_keeps_dying_is_done_without() {
         let child = bench.processes.last();
         bench.service.write_cli(20, "hello");
         bench.service.end_cli_input(20, Some("tail"));
-        assert_eq!((child.asked().len(), bench.service.live_cli_count()), (3, 1));
+        assert_eq!(
+            (child.asked().len(), bench.service.live_cli_count()),
+            (3, 1)
+        );
         bench.service.stop_cli(20, TREE);
         bench.service.start_cli(cli_params(21));
         bench.service.stop_all_cli();
@@ -470,7 +499,10 @@ async fn a_worker_that_cannot_start_is_done_without_at_once() {
         let bench = bench_that(false);
         bench.service.start_cli(cli_params(1));
         assert_eq!(bench.processes.lines(), ["agent-cli"]);
-        assert!(matches!(bench.events()[..], [HostEvent::HandledError { .. }]));
+        assert!(matches!(
+            bench.events()[..],
+            [HostEvent::HandledError { .. }]
+        ));
     })
     .await;
 }

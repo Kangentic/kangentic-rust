@@ -21,7 +21,9 @@ use kangentic_ui_utils_text::fit_addon::{CellSize, FitMeasurements, ScrollViewpo
 use kangentic_ui_utils_text::terminal_clipboard::{
     Clipboard, ClipboardTerminal, copy_selection_to_clipboard,
 };
-use kangentic_ui_utils_text::terminal_font::{resolve_terminal_font_size, resolve_terminal_line_height};
+use kangentic_ui_utils_text::terminal_font::{
+    resolve_terminal_font_size, resolve_terminal_line_height,
+};
 use web_sys::{Element as WebElement, KeyboardEvent as WebKeyboardEvent};
 
 use crate::app::{StatsAccountsApp, use_stats_accounts_app};
@@ -141,8 +143,9 @@ fn measure(terminal: &Terminal) -> Option<FitMeasurements> {
 /// A click on a link that the program wrote as one. Kept bug: the original asks, and then opens nothing, because
 /// its main process refuses the empty window the terminal opens first.
 fn ask_about_link(address: &str) {
-    let question =
-        format!("Do you want to navigate to {address}?\n\nWARNING: This link could potentially be dangerous");
+    let question = format!(
+        "Do you want to navigate to {address}?\n\nWARNING: This link could potentially be dangerous"
+    );
     let answer = page::window().map(|window| window.confirm_with_message(&question));
     if matches!(answer, Some(Ok(true))) {
         tracing::warn!("Opening link blocked as opener could not be cleared");
@@ -214,13 +217,21 @@ impl LoginScreen {
             TerminalEvent::Open(hit, _) => ask_about_link(&hit.link.text),
             _ => {}
         };
-        let terminal = Terminal::mount(host, (80, 24), options, keys_platform, 0, Box::new(handler))
-            .inspect_err(|error| tracing::error!(%error, "a sign-in's terminal could not be shown"))
-            .ok()?;
+        let terminal =
+            Terminal::mount(host, (80, 24), options, keys_platform, 0, Box::new(handler))
+                .inspect_err(
+                    |error| tracing::error!(%error, "a sign-in's terminal could not be shown"),
+                )
+                .ok()?;
         let slot = Slot(Rc::new(RefCell::new(Some(terminal.clone()))));
 
         let fit = {
-            let (slot, window, host, id) = (slot.clone(), window.clone(), host.clone(), login_id.to_owned());
+            let (slot, window, host, id) = (
+                slot.clone(),
+                window.clone(),
+                host.clone(),
+                login_id.to_owned(),
+            );
             move || {
                 let Some(terminal) = slot
                     .get()
@@ -228,7 +239,9 @@ impl LoginScreen {
                 else {
                     return;
                 };
-                if let Some(Ok(grid)) = measure(&terminal).map(|box_| box_.describe_proposed_dimensions()) {
+                if let Some(Ok(grid)) =
+                    measure(&terminal).map(|box_| box_.describe_proposed_dimensions())
+                {
                     terminal.resize(grid.cols as usize, grid.rows as usize);
                 }
                 let (columns, rows) = terminal.size();
@@ -359,7 +372,10 @@ mod tests {
         let mut output = LoginOutput::default();
         assert_eq!(output.hear("first"), None);
         assert_eq!(output.hear("second"), None);
-        assert_eq!(output.receive(Err(CaughtError::default())), ["first", "second"]);
+        assert_eq!(
+            output.receive(Err(CaughtError::default())),
+            ["first", "second"]
+        );
         assert_eq!(output.hear("live"), Some("live"));
     }
 

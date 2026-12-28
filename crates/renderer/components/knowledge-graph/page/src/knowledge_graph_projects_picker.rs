@@ -45,7 +45,8 @@ pub fn KnowledgeGraphProjectsPicker(
     pending_ids: Vec<String>,
     onchange: EventHandler<Vec<String>>,
 ) -> Element {
-    let is_indexed = |project: &&KnowledgeGraphProjectSummary| is_indexed_project(project.conversations);
+    let is_indexed =
+        |project: &&KnowledgeGraphProjectSummary| is_indexed_project(project.conversations);
     let indexed: HashSet<String> = projects
         .iter()
         .filter(is_indexed)

@@ -14,8 +14,8 @@ use kangentic_accounts::listed_agents::{
 };
 use kangentic_accounts::move_notice::{account_move_delivery, account_move_notice};
 use kangentic_accounts::order::{
-    automatic_order, first_reset, frees_at, has_room, is_near_full, keep_full_windows, multi_account_agents,
-    next_account_with_room, ordering_reset, top_account_with_room,
+    automatic_order, first_reset, frees_at, has_room, is_near_full, keep_full_windows,
+    multi_account_agents, next_account_with_room, ordering_reset, top_account_with_room,
 };
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
@@ -149,7 +149,10 @@ fn contents(values: &KeyFileValues) -> Value {
 #[test]
 fn reads_a_key_file_as_the_original() {
     each_case("parse-key-file", |case| {
-        let values = parse_key_file_text(&case.argument::<String>(0), &case.argument::<Vec<String>>(1));
+        let values = parse_key_file_text(
+            &case.argument::<String>(0),
+            &case.argument::<Vec<String>>(1),
+        );
         case.assert_returns(&contents(&values));
     });
     each_case("read-key-file", |case| {
@@ -187,7 +190,10 @@ fn keeps_the_listed_agents_as_the_original() {
         if let Some(text) = case.argument::<Option<String>>(0) {
             std::fs::write(&path, text).unwrap();
         }
-        case.assert_returns(&read_listed_agents_file(&SystemFiles, path.to_str().unwrap()));
+        case.assert_returns(&read_listed_agents_file(
+            &SystemFiles,
+            path.to_str().unwrap(),
+        ));
     });
     for (fixture, platform) in [
         ("listed-agents-path-win32", Platform::Windows),
@@ -204,7 +210,11 @@ fn keeps_the_listed_agents_as_the_original() {
         agent: "claude".to_owned(),
         unsupported_target: true,
     };
-    assert!(write_listed_agents_file(&written, "/config/list.json", &[agent]));
+    assert!(write_listed_agents_file(
+        &written,
+        "/config/list.json",
+        &[agent]
+    ));
     assert_eq!(
         *lock(&written.0),
         [(

@@ -46,13 +46,18 @@ impl Source {
 
     /// How far the page has moved it since the first reading.
     pub fn shift(&self) -> Point {
-        Point::new(self.now.left - self.first.left, self.now.top - self.first.top)
+        Point::new(
+            self.now.left - self.first.left,
+            self.now.top - self.first.top,
+        )
     }
 
     /// What its lists scrolled since the last reading that was news. The original counts from the first scroll
     /// after it, so that scroll itself is lost.
     pub fn scrolled(&mut self, offset: Point) -> Point {
-        let by = self.scroll_start.map_or(Point::default(), |start| offset - start);
+        let by = self
+            .scroll_start
+            .map_or(Point::default(), |start| offset - start);
         if self.scroll_seen != Some(offset) {
             self.scroll_seen = Some(offset);
             self.scroll_start.get_or_insert(offset);

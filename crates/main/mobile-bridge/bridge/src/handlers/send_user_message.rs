@@ -17,7 +17,9 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::pull_request_checks::SharedChecks;
-use super::session_refusals::{not_accepting_input, paste_refused, session_starting, unknown_session};
+use super::session_refusals::{
+    not_accepting_input, paste_refused, session_starting, unknown_session,
+};
 use crate::app::{Asked, PhoneApp};
 use crate::capability_router::{Answer, Refusal};
 use crate::phone_tasks::{Held, MessageToHold};
@@ -55,7 +57,9 @@ pub async fn send_user_message(
     let message = match request {
         SendUserMessageRequest::Message(message) => message,
         SendUserMessageRequest::PullRequestProblems(asked) => {
-            return checks.answer_send(app, &asked.project_id, &asked.task_id).await;
+            return checks
+                .answer_send(app, &asked.project_id, &asked.task_id)
+                .await;
         }
     };
     let session_id = &message.session_id;
@@ -112,7 +116,8 @@ pub async fn send_user_message(
             Box::pin(async { Ok(()) }) as _
         });
         let sessions = &*app.actions.uploads.sessions;
-        let paste = paste_uploads_into_session(sessions, store, session_id, &uploads, Some(take_packets));
+        let paste =
+            paste_uploads_into_session(sessions, store, session_id, &uploads, Some(take_packets));
         match paste.await {
             Ok(()) => leading_packets = pasted.try_recv().unwrap_or_default(),
             Err(PasteError::Refused(refusal)) => return Ok(paste_refused(&refusal)),

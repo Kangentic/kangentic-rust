@@ -17,7 +17,10 @@ use serde_json::{Value, json};
 /// `initMainI18n`: starts in the language of the settings, and in English for one that is not shipped.
 pub fn init_language(config: &AppConfig) -> Locale {
     let display_language = config.display_language.as_ref();
-    let locale = resolve_active_locale(display_language.map(|locale| locale.as_str()), &SHIPPED_LOCALES);
+    let locale = resolve_active_locale(
+        display_language.map(|locale| locale.as_str()),
+        &SHIPPED_LOCALES,
+    );
     set_language(locale);
     tracing::info!("[I18N] locale={} catalog=compiled", locale.code());
     locale

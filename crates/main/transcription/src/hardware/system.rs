@@ -11,8 +11,11 @@ use crate::engines::BoxFuture;
 
 /// Runs a program: the app's `execFileAsync`, with no window. It gives what was printed, or `None` when
 /// the run failed.
-pub type RunProgram =
-    Arc<dyn Fn(&'static str, &'static [&'static str], Duration) -> BoxFuture<Option<String>> + Send + Sync>;
+pub type RunProgram = Arc<
+    dyn Fn(&'static str, &'static [&'static str], Duration) -> BoxFuture<Option<String>>
+        + Send
+        + Sync,
+>;
 
 pub struct SystemComputer {
     pub run_program: RunProgram,
@@ -72,12 +75,18 @@ impl Computer for SystemComputer {
 
     fn gl_renderer(&self) -> BoxFuture<Option<String>> {
         // It reads files.
-        Box::pin(async { tokio::task::spawn_blocking(graphics_name).await.ok().flatten() })
+        Box::pin(async {
+            tokio::task::spawn_blocking(graphics_name)
+                .await
+                .ok()
+                .flatten()
+        })
     }
 }
 
 fn processors() -> Processors {
-    let system = System::new_with_specifics(RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing()));
+    let system =
+        System::new_with_specifics(RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing()));
     let processors = system.cpus();
     Processors {
         count: u32::try_from(processors.len()).unwrap_or(u32::MAX),
@@ -107,7 +116,10 @@ fn graphics_name() -> Option<String> {
     let cards = std::fs::read_dir("/proc/driver/nvidia/gpus").ok()?;
     cards.flatten().find_map(|card| {
         let about = std::fs::read_to_string(card.path().join("information")).ok()?;
-        let name = about.lines().find_map(|line| line.strip_prefix("Model:"))?.trim();
+        let name = about
+            .lines()
+            .find_map(|line| line.strip_prefix("Model:"))?
+            .trim();
         Some(name.to_owned())
     })
 }

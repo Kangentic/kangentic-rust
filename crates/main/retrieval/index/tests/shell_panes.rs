@@ -1,6 +1,9 @@
 //! The shell beside an agent: the cases of the original's `shell-pane-service.test.ts`. No shell starts.
 
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 #[path = "common/folders.rs"]
 mod folders;
@@ -75,7 +78,8 @@ impl ShellSessions for App {
     }
 
     fn live_shell_pane(&self, project_id: &str, owner: &ShellPaneOwner) -> Option<Session> {
-        let live = find_live_shell_pane_session(&ShellSessions::list(self), project_id, owner).cloned();
+        let live =
+            find_live_shell_pane_session(&ShellSessions::list(self), project_id, owner).cloned();
         self.sessions
             .lock()
             .unwrap()
@@ -148,7 +152,11 @@ impl ShellSessions for App {
 
 impl ShellPlaces for App {
     fn project_path(&self, _: &str) -> Result<Option<String>, Caught> {
-        Ok(self.is_open.lock().unwrap().then(|| PROJECT_PATH.to_owned()))
+        Ok(self
+            .is_open
+            .lock()
+            .unwrap()
+            .then(|| PROJECT_PATH.to_owned()))
     }
 
     fn task(&self, _: &str, task_id: &str) -> Result<Option<ShellTask>, Caught> {
@@ -159,7 +167,11 @@ impl ShellPlaces for App {
         }))
     }
 
-    fn shell_remote(&self, project_path: &str, cwd: &str) -> Later<Result<Option<SpawnRemote>, Caught>> {
+    fn shell_remote(
+        &self,
+        project_path: &str,
+        cwd: &str,
+    ) -> Later<Result<Option<SpawnRemote>, Caught>> {
         let asked_for = [project_path, cwd].map(str::to_owned);
         self.asked_for.lock().unwrap().push(asked_for);
         let place = self.place.lock().unwrap().clone();
@@ -229,7 +241,10 @@ impl App {
 
     fn set_worktree(&self, worktree: Option<&str>) {
         let worktree = worktree.map(str::to_owned);
-        self.tasks.lock().unwrap().insert("task-1".to_owned(), worktree);
+        self.tasks
+            .lock()
+            .unwrap()
+            .insert("task-1".to_owned(), worktree);
     }
 }
 
@@ -279,8 +294,14 @@ async fn starts_in_the_project_when_the_worktree_is_gone() {
     *app.place.lock().unwrap() = Some(place.clone());
     service.start(PROJECT, &task("task-1")).await.unwrap();
     let input = app.spawned().remove(0);
-    assert_eq!((input.cwd.as_str(), input.remote), ("/mock/missing", Some(place)));
-    assert_eq!(*app.asked_for.lock().unwrap(), [[PROJECT_PATH, "/mock/missing"]]);
+    assert_eq!(
+        (input.cwd.as_str(), input.remote),
+        ("/mock/missing", Some(place))
+    );
+    assert_eq!(
+        *app.asked_for.lock().unwrap(),
+        [[PROJECT_PATH, "/mock/missing"]]
+    );
 }
 
 #[tokio::test]
@@ -347,7 +368,10 @@ async fn starts_one_shell_for_two_presses() {
     );
     assert_eq!(first.unwrap().id, second.unwrap().id);
     assert_eq!(app.spawned().len(), 1);
-    assert_eq!(service.start(PROJECT, &task("task-2")).await.unwrap().id, "live");
+    assert_eq!(
+        service.start(PROJECT, &task("task-2")).await.unwrap().id,
+        "live"
+    );
     assert_eq!(app.spawned().len(), 1);
 }
 
@@ -362,7 +386,10 @@ async fn finds_a_shell_whose_start_ended_just_now() {
 
 #[tokio::test]
 async fn an_end_waits_for_a_shell_that_starts() {
-    let terminals = vec![session("terminal-1", json!({ "commandTerminalSlot": "slot-1" }))];
+    let terminals = vec![session(
+        "terminal-1",
+        json!({ "commandTerminalSlot": "slot-1" }),
+    )];
     let (app, service) = app(terminals);
     app.may_start.send_replace(false);
     let (of_task, of_terminal) = (task("task-1"), terminal("slot-1"));
@@ -397,7 +424,10 @@ async fn an_end_waits_for_a_shell_that_starts() {
 /// Two projects may each have a Command Terminal in the same slot.
 #[tokio::test]
 async fn an_end_waits_for_no_start_of_another_project() {
-    let terminals = vec![session("terminal-1", json!({ "commandTerminalSlot": "slot-1" }))];
+    let terminals = vec![session(
+        "terminal-1",
+        json!({ "commandTerminalSlot": "slot-1" }),
+    )];
     let (app, service) = app(terminals);
     app.may_start.send_replace(false);
     let _starting = service.start(PROJECT, &terminal("slot-1"));
@@ -420,7 +450,12 @@ async fn an_end_finds_a_start_nobody_waits_for() {
 /// The first failure is the answer, and it does not wait for a shell that takes its time.
 #[tokio::test]
 async fn an_end_that_fails_says_so_at_once() {
-    let shell = |id: &str| session(id, json!({ "shellFor": { "kind": "task", "taskId": "task-1" } }));
+    let shell = |id: &str| {
+        session(
+            id,
+            json!({ "shellFor": { "kind": "task", "taskId": "task-1" } }),
+        )
+    };
     let (app, service) = app(vec![shell("slow"), shell("stuck"), shell("last")]);
     app.ends
         .lock()
@@ -442,7 +477,10 @@ async fn ends_the_shell_of_a_task_that_was_deleted_meanwhile() {
         app.tasks.lock().unwrap().clear();
         app.may_start.send_replace(true);
     });
-    assert_eq!(started.unwrap_err().to_string(), "This task no longer exists.");
+    assert_eq!(
+        started.unwrap_err().to_string(),
+        "This task no longer exists."
+    );
     assert_eq!(app.ended(), ["shell-1"]);
 }
 
@@ -462,8 +500,14 @@ async fn ends_only_the_shells_of_their_owner() {
     ]);
     service.end_of_task("task-1").await.unwrap();
     assert_eq!(app.ended(), ["task"]);
-    service.end_of_command_terminal(PROJECT, "slot-1").await.unwrap();
+    service
+        .end_of_command_terminal(PROJECT, "slot-1")
+        .await
+        .unwrap();
     assert_eq!(app.ended(), ["task", "terminal"]);
-    service.end_of_command_terminal(PROJECT, "slot-9").await.unwrap();
+    service
+        .end_of_command_terminal(PROJECT, "slot-9")
+        .await
+        .unwrap();
     assert_eq!(app.ended().len(), 2);
 }

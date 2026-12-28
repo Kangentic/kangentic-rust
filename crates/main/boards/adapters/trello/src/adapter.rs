@@ -17,7 +17,8 @@ use super::mapper::map_cards;
 use crate::error::BoardError;
 use crate::js::{pattern, trim};
 use crate::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported, look_up_imported,
+    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    look_up_imported,
 };
 use crate::shared::mapping::extract_inline_image_urls;
 use crate::shared::source_store::SourceUrlParser;
@@ -103,7 +104,10 @@ impl BoardAdapter for TrelloAdapter {
         "trello"
     }
 
-    async fn check_prerequisites(&self, _repository: Option<&str>) -> Result<PrerequisiteResult, BoardError> {
+    async fn check_prerequisites(
+        &self,
+        _repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError> {
         let message = if self.trello.credential().await.is_none() {
             Some(NOT_CONNECTED.show())
         } else {
@@ -124,7 +128,10 @@ impl BoardAdapter for TrelloAdapter {
         _project: Option<&SourceProject>,
     ) -> Result<ImportFetchResult, BoardError> {
         let page = input.page.get().max(1.0);
-        let board = self.trello.load_board(&input.repository, page == 1.0).await?;
+        let board = self
+            .trello
+            .load_board(&input.repository, page == 1.0)
+            .await?;
         let category = match input.state {
             None | Some(ImportFetchInputState::All) => None,
             Some(ImportFetchInputState::Open) => Some(ExternalIssueStateCategory::Open),
@@ -148,7 +155,10 @@ impl BoardAdapter for TrelloAdapter {
             .skip(start as usize)
             .take(per_page as usize)
             .copied();
-        let ids: Vec<String> = shown.clone().map(|issue| issue.external_id.clone()).collect();
+        let ids: Vec<String> = shown
+            .clone()
+            .map(|issue| issue.external_id.clone())
+            .collect();
         let already_imported = look_up_imported(find_already_imported, self.id(), ids).await?;
         Ok(ImportFetchResult {
             issues: shown
@@ -176,12 +186,19 @@ impl BoardAdapter for TrelloAdapter {
         Some(Box::pin(self.trello.download_all(files.collect())))
     }
 
-    fn resolve_label<'call>(&'call self, repository: &'call str) -> Supported<'call, Option<String>> {
+    fn resolve_label<'call>(
+        &'call self,
+        repository: &'call str,
+    ) -> Supported<'call, Option<String>> {
         Some(Box::pin(async {
-            Ok(self.trello.board_name(repository).await.unwrap_or_else(|error| {
-                tracing::warn!(error = error.name(), "[trello/adapter] resolveLabel failed");
-                None
-            }))
+            Ok(self
+                .trello
+                .board_name(repository)
+                .await
+                .unwrap_or_else(|error| {
+                    tracing::warn!(error = error.name(), "[trello/adapter] resolveLabel failed");
+                    None
+                }))
         }))
     }
 }

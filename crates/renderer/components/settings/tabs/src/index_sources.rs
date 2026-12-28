@@ -4,8 +4,9 @@
 use kangentic_i18n::{Locale, Message, format_number, msg, t};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AnswerSetupGap, KnowledgeGraphCodeStatus, KnowledgeGraphCodeStatusState, KnowledgeGraphSourceStatus,
-    KnowledgeGraphSummaryCountsState, KnowledgeGraphSummaryStatus, Number, SummaryChoice, SummaryChoiceCount,
+    AnswerSetupGap, KnowledgeGraphCodeStatus, KnowledgeGraphCodeStatusState,
+    KnowledgeGraphSourceStatus, KnowledgeGraphSummaryCountsState, KnowledgeGraphSummaryStatus,
+    Number, SummaryChoice, SummaryChoiceCount,
 };
 use kangentic_ui_hooks::knowledge_graph_support::knowledge_graph_unavailable_tag;
 use kangentic_ui_settings_panel::settings::settings_card::{CardSource, CardSourceTone};
@@ -96,7 +97,11 @@ pub fn source_requirements(input: SourceRequirementInput) -> SourceRequirements 
 pub fn time_left(minutes: Number) -> String {
     let minutes = minutes.get();
     if minutes < 90.0 {
-        let minutes = if minutes < 1.5 { 1.0 } else { js::round(minutes) };
+        let minutes = if minutes < 1.5 {
+            1.0
+        } else {
+            js::round(minutes)
+        };
         t!(
             "{minutes, plural, one {# min left} other {# min left}}",
             minutes = minutes
@@ -119,7 +124,11 @@ fn share(part: Number, whole: Number) -> Number {
     }
 }
 
-fn running_line(percent: Number, minutes_left: Option<Number>, progress_label: String) -> SourceLineState {
+fn running_line(
+    percent: Number,
+    minutes_left: Option<Number>,
+    progress_label: String,
+) -> SourceLineState {
     let value = match minutes_left {
         None => format!("{percent}%"),
         Some(minutes) => t!(
@@ -180,7 +189,8 @@ pub fn always_on_line(
 }
 
 fn is_same_choice(written: &SummaryChoiceCount, choice: &SummaryChoice) -> bool {
-    (&written.agent, &written.model, &written.effort) == (&choice.agent, &choice.model, &choice.effort)
+    (&written.agent, &written.model, &written.effort)
+        == (&choice.agent, &choice.model, &choice.effort)
 }
 
 #[must_use]
@@ -264,7 +274,10 @@ pub fn summaries_line(
 }
 
 #[must_use]
-pub fn code_line(code: Option<&KnowledgeGraphCodeStatus>, requirement: Option<&str>) -> SourceLineState {
+pub fn code_line(
+    code: Option<&KnowledgeGraphCodeStatus>,
+    requirement: Option<&str>,
+) -> SourceLineState {
     if let Some(requirement) = requirement.filter(|text| !text.is_empty()) {
         return required(requirement);
     }

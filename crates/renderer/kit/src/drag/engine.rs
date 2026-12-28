@@ -84,7 +84,11 @@ impl Item {
     fn write_transition(&mut self) {
         if let (true, Some(node)) = (self.slides != self.slides_written, &self.node) {
             let text = self.slides.then_some(SLIDE);
-            dom::set_style(node, "transition", text.or(self.move_style.transition_at_rest()));
+            dom::set_style(
+                node,
+                "transition",
+                text.or(self.move_style.transition_at_rest()),
+            );
         }
         self.slides_written = self.slides;
     }
@@ -219,7 +223,11 @@ impl Engine {
     pub fn register(&mut self, id: &DragId, mut item: Item) -> bool {
         let key = item.key;
         item.drawing = self.drawing;
-        if let Some((_, known)) = self.displaced.get_mut(&key).filter(|(known, _)| known == id) {
+        if let Some((_, known)) = self
+            .displaced
+            .get_mut(&key)
+            .filter(|(known, _)| known == id)
+        {
             // The original takes an id back only from a component that comes anew.
             known.update(item);
             return false;
@@ -299,18 +307,26 @@ impl Engine {
     }
 
     pub fn is_over(&self, id: &DragId) -> bool {
-        self.run.as_ref().is_some_and(|run| run.over.as_ref() == Some(id))
+        self.run
+            .as_ref()
+            .is_some_and(|run| run.over.as_ref() == Some(id))
     }
 
     /// Draws the items again whose own answer to [`Self::holds`] or [`Self::is_over`] changed.
     pub fn redraw(&self, ids: [Option<&DragId>; 2]) {
-        for item in ids.into_iter().flatten().filter_map(|id| self.items.get(id)) {
+        for item in ids
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.items.get(id))
+        {
             (item.redraw)();
         }
     }
 
     pub fn is_measured(&self) -> bool {
-        self.run.as_ref().is_some_and(|run| !run.measured.is_empty())
+        self.run
+            .as_ref()
+            .is_some_and(|run| !run.measured.is_empty())
     }
 
     /// Picks `id` up. The targets are measured once the screen is drawn for the drag. `None` when its element is gone.
@@ -761,7 +777,8 @@ impl Engine {
             // An edge of no width gives a speed that is no number. The browser takes that for none.
             (by.x.abs() > 0.0 || by.y.abs() > 0.0).then(|| (element.clone(), by))
         });
-        run.edge = wanted.and_then(|(scroller, by)| Every::new(5, move || dom::scroll_by(&scroller, by)));
+        run.edge =
+            wanted.and_then(|(scroller, by)| Every::new(5, move || dom::scroll_by(&scroller, by)));
     }
 
     /// An arrow key. True when the item moved, and false when a list scrolls under it instead.
@@ -812,7 +829,9 @@ impl Engine {
                 false
             }
             KeyStep::Move { scroll, correction } => {
-                if let Some((element, by)) = scroll.and_then(|(index, by)| Some((elements.get(index)?, by))) {
+                if let Some((element, by)) =
+                    scroll.and_then(|(index, by)| Some((elements.get(index)?, by)))
+                {
                     dom::glide_to(element, dom::scroll_offset(element) + by);
                 }
                 run.translate = wanted - reference + correction;
@@ -840,7 +859,8 @@ impl Engine {
     /// The place each item of a list is sliding to.
     fn sliding_to(&self, list: usize, items: &[DragId]) -> HashMap<DragId, usize> {
         let held = self.run.as_ref().filter(|_| self.lists.contains_key(&list));
-        let place = |id: Option<&DragId>| id.and_then(|id| items.iter().position(|item| item == id));
+        let place =
+            |id: Option<&DragId>| id.and_then(|id| items.iter().position(|item| item == id));
         let (active, over) = (
             place(held.map(|run| &run.id)),
             place(held.and_then(|run| run.over.as_ref())),
@@ -857,7 +877,12 @@ impl Engine {
     }
 
     /// Items that are not where they were sliding to start at their old place and slide from it.
-    fn slide_from(&mut self, list: usize, places: &HashMap<DragId, usize>, rects: &HashMap<DragId, Rect>) {
+    fn slide_from(
+        &mut self,
+        list: usize,
+        places: &HashMap<DragId, usize>,
+        rects: &HashMap<DragId, Rect>,
+    ) {
         let Some(items) = self.lists.get(&list).map(|list| list.items.clone()) else {
             return;
         };
@@ -899,7 +924,9 @@ impl Engine {
         self.ended = Some(Ended {
             id: run.id.clone(),
             focused: run.focused.clone(),
-            held_focus: node.filter(|_| run.focused.is_none()).and_then(dom::focus_in),
+            held_focus: node
+                .filter(|_| run.focused.is_none())
+                .and_then(dom::focus_in),
             rects: run
                 .measured
                 .keys()
@@ -940,7 +967,9 @@ impl Engine {
     /// Once the slides of [`Engine::settle`] are over.
     pub fn end_slides(&mut self) {
         if self.run.is_none() {
-            self.items.iter_mut().for_each(|(_, item)| item.slides = false);
+            self.items
+                .iter_mut()
+                .for_each(|(_, item)| item.slides = false);
         }
     }
 
@@ -964,7 +993,11 @@ impl Engine {
 fn measured_child(overlay: &Element) -> Element {
     let children = overlay.children();
     match children.item(0) {
-        Some(child) if children.length() == 1 && child.dyn_ref::<web_sys::HtmlElement>().is_some() => child,
+        Some(child)
+            if children.length() == 1 && child.dyn_ref::<web_sys::HtmlElement>().is_some() =>
+        {
+            child
+        }
         _ => overlay.clone(),
     }
 }
@@ -1017,7 +1050,11 @@ mod tests {
     }
 
     fn order(engine: &Engine) -> Vec<(&str, usize)> {
-        engine.items.iter().map(|(id, item)| (&**id, item.key)).collect()
+        engine
+            .items
+            .iter()
+            .map(|(id, item)| (&**id, item.key))
+            .collect()
     }
 
     #[test]

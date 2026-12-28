@@ -78,7 +78,10 @@ impl MeanPool {
         for (doc_key, (sum, count)) in documents {
             #[expect(clippy::cast_precision_loss, reason = "a count of pieces")]
             let means: Vec<f64> = sum.iter().map(|total| total / count as f64).collect();
-            let norm = means.iter().fold(0.0, |total, mean| total + mean * mean).sqrt();
+            let norm = means
+                .iter()
+                .fold(0.0, |total, mean| total + mean * mean)
+                .sqrt();
             let has_direction = norm > 0.0 && norm.is_finite();
             pooled.matrix.extend(means.iter().map(|mean| {
                 if has_direction {
@@ -95,7 +98,10 @@ impl MeanPool {
 }
 
 /// What a `Float32Array` keeps of a number.
-#[expect(clippy::cast_possible_truncation, reason = "the original rounds here too")]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the original rounds here too"
+)]
 pub(super) const fn narrow(value: f64) -> f32 {
     value as f32
 }
@@ -148,7 +154,12 @@ pub fn fit_layout_to_percentile_box(points: &[f32], components: usize) -> Vec<f3
     let mut extent = 0.0_f64;
     let lower_bounds: Vec<f64> = (0..components)
         .map(|axis| {
-            let mut values: Vec<f32> = points.iter().skip(axis).step_by(components).copied().collect();
+            let mut values: Vec<f32> = points
+                .iter()
+                .skip(axis)
+                .step_by(components)
+                .copied()
+                .collect();
             values.sort_by(f32::total_cmp);
             let low = f64::from(values[share_of(row_count, LOW)]);
             let high = f64::from(values[share_of(row_count, HIGH).min(row_count - 1)]);
@@ -244,7 +255,8 @@ impl LayoutSteps {
     fn difference(&self, left: usize, right: usize, delta: &mut [f64]) -> f64 {
         let mut squared = 0.0;
         for (axis, difference) in delta.iter_mut().enumerate() {
-            *difference = f64::from(self.positions[left + axis]) - f64::from(self.positions[right + axis]);
+            *difference =
+                f64::from(self.positions[left + axis]) - f64::from(self.positions[right + axis]);
             squared += *difference * *difference;
         }
         squared
@@ -316,11 +328,15 @@ const fn clamp_gradient(value: f64) -> f64 {
     value.clamp(-GRADIENT_CLAMP, GRADIENT_CLAMP)
 }
 
-fn first_positions(row_count: usize, options: &LayoutOptions<'_>, random: &mut SeededRandom) -> Vec<f32> {
+fn first_positions(
+    row_count: usize,
+    options: &LayoutOptions<'_>,
+    random: &mut SeededRandom,
+) -> Vec<f32> {
     let components = options.components;
-    let initial = options
-        .initial
-        .filter(|initial| initial.components > 0 && initial.points.len() >= row_count * initial.components);
+    let initial = options.initial.filter(|initial| {
+        initial.components > 0 && initial.points.len() >= row_count * initial.components
+    });
     let Some(initial) = initial else {
         return (0..row_count * components)
             .map(|_| narrow((random.share() - 0.5) * 10.0))
@@ -344,7 +360,8 @@ fn weighted_edges(lists: &[NeighborList]) -> Vec<WeightedEdge> {
     let mut seen = HashSet::new();
     let mut edges = Vec::new();
     for list in lists {
-        let (Some(strongest), Some(weakest)) = (list.neighbors.first(), list.neighbors.last()) else {
+        let (Some(strongest), Some(weakest)) = (list.neighbors.first(), list.neighbors.last())
+        else {
             continue;
         };
         let range = (strongest.similarity - weakest.similarity).max(1e-6);

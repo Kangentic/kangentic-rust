@@ -41,7 +41,11 @@ pub fn goose_config_path(environment: &Environment, platform: Platform, home: &s
 
 /// `gooseSessionsDatabasePath()`
 #[must_use]
-pub fn goose_sessions_database_path(environment: &Environment, platform: Platform, home: &str) -> String {
+pub fn goose_sessions_database_path(
+    environment: &Environment,
+    platform: Platform,
+    home: &str,
+) -> String {
     let directory = goose_data_directory(environment, platform, home);
     platform.join(&[&directory, "sessions", "sessions.db"])
 }
@@ -64,12 +68,16 @@ fn goose_directory(
         return platform.join(&[root, kind]);
     }
     if platform.is_windows() {
-        let app_data =
-            setting("APPDATA").map_or_else(|| platform.join(&[home, "AppData", "Roaming"]), str::to_owned);
+        let app_data = setting("APPDATA").map_or_else(
+            || platform.join(&[home, "AppData", "Roaming"]),
+            str::to_owned,
+        );
         return platform.join(&[&app_data, "Block", "goose", kind]);
     }
-    let parent =
-        folder(xdg_variable).map_or_else(|| platform.join(&[&[home], below_home].concat()), str::to_owned);
+    let parent = folder(xdg_variable).map_or_else(
+        || platform.join(&[&[home], below_home].concat()),
+        str::to_owned,
+    );
     platform.join(&[&parent, "goose"])
 }
 
@@ -120,10 +128,12 @@ impl GooseSessionRow {
                     .or(Some(Number::ZERO)),
                 context_window_size: Some(context_window_size),
             }),
-            cost: self.accumulated_cost.map(|total_cost_usd| SessionUsageCost {
-                total_cost_usd,
-                total_duration_ms: Number::ZERO,
-            }),
+            cost: self
+                .accumulated_cost
+                .map(|total_cost_usd| SessionUsageCost {
+                    total_cost_usd,
+                    total_duration_ms: Number::ZERO,
+                }),
             model: self.model_name.as_ref().map(|model| SessionUsageModel {
                 id: model.clone(),
                 display_name: model.clone(),
@@ -155,7 +165,8 @@ fn session_of(row: &Row<'_>) -> rusqlite::Result<Option<GooseSessionRow>> {
     let Some(id) = text_column(row, "id")? else {
         return Ok(None);
     };
-    let full = |name| Ok::<_, rusqlite::Error>(text_column(row, name)?.filter(|text| !text.is_empty()));
+    let full =
+        |name| Ok::<_, rusqlite::Error>(text_column(row, name)?.filter(|text| !text.is_empty()));
     let config = text_column(row, "model_config_json")?.and_then(|text| js::parse_json(&text));
     let config = |name| config.as_ref().and_then(|config| config.get(name));
     Ok(Some(GooseSessionRow {
@@ -196,12 +207,19 @@ pub(crate) fn parse_saved_extensions(extension_data: &str) -> Option<Vec<GooseSa
     let extensions = state.get("extensions")?.as_array()?;
     let saved = extensions.iter().map(|extension| {
         let texts = |value: &Value| {
-            let texts = value.as_array().into_iter().flatten().filter_map(Value::as_str);
+            let texts = value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str);
             texts.map(str::to_owned).collect()
         };
         Some(GooseSavedExtension {
             name: extension.get("name")?.as_str()?.to_owned(),
-            command: extension.get("cmd").and_then(Value::as_str).map(str::to_owned),
+            command: extension
+                .get("cmd")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             args: extension.get("args").map(texts).unwrap_or_default(),
         })
     });
@@ -233,18 +251,19 @@ impl GooseStore {
         fallback: T,
         read: impl FnOnce(&Connection) -> rusqlite::Result<T>,
     ) -> T {
-        self.access.timed("transcript:read-goose", fallback.clone(), || {
-            if !self.access.files.exists(db_path) {
-                return fallback;
-            }
-            let database = self.access.databases.open_read_only(db_path);
-            database
-                .and_then(|database| read(&database))
-                .unwrap_or_else(|error| {
-                    self.log_failure(db_path, &error.to_string());
-                    fallback
-                })
-        })
+        self.access
+            .timed("transcript:read-goose", fallback.clone(), || {
+                if !self.access.files.exists(db_path) {
+                    return fallback;
+                }
+                let database = self.access.databases.open_read_only(db_path);
+                database
+                    .and_then(|database| read(&database))
+                    .unwrap_or_else(|error| {
+                        self.log_failure(db_path, &error.to_string());
+                        fallback
+                    })
+            })
     }
 
     /// Says each failure of a database once.
@@ -264,10 +283,15 @@ impl GooseStore {
 
     /// `readGooseSavedExtensions(dbPath, sessionName)`: what a resume of the session starts by itself.
     #[must_use]
-    pub fn saved_extensions(&self, db_path: &str, session_name: &str) -> Option<Vec<GooseSavedExtension>> {
+    pub fn saved_extensions(
+        &self,
+        db_path: &str,
+        session_name: &str,
+    ) -> Option<Vec<GooseSavedExtension>> {
         let extension_data = self.with_database(db_path, None, |database| {
             let mut statement = database.prepare(FIND_SESSION)?;
-            let data = statement.query_row([session_name], |row| text_column(row, "extension_data"));
+            let data =
+                statement.query_row([session_name], |row| text_column(row, "extension_data"));
             Ok(data.optional()?.flatten())
         });
         let extension_data = extension_data?;

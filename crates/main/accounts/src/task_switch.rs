@@ -194,10 +194,11 @@ impl Inner {
             return;
         }
         let name = &switch.account_name;
-        let prompt = format!("Continue. This session now runs as {name}, the account you switched to.");
-        let restarted = self
-            .host
-            .restart_on(switch.session.clone(), switch.account_id.clone(), prompt);
+        let prompt =
+            format!("Continue. This session now runs as {name}, the account you switched to.");
+        let restarted =
+            self.host
+                .restart_on(switch.session.clone(), switch.account_id.clone(), prompt);
         let host = Arc::clone(&self.host);
         self.runtime.spawn(async move {
             if let Err(error) = restarted.await {
@@ -273,7 +274,10 @@ impl Inner {
         let movable = host
             .agent_of(&live.id)
             .filter(|agent| !agent.is_empty())
-            .and_then(|agent| host.sessions_can_move(&agent).map(|can_move| (agent, can_move)));
+            .and_then(|agent| {
+                host.sessions_can_move(&agent)
+                    .map(|can_move| (agent, can_move))
+            });
         let Some((agent, can_move)) = movable else {
             return refuse_early(SwitchRefusal::NoAccounts);
         };
@@ -317,7 +321,12 @@ impl Inner {
         // The original compares an account that has no name as an empty one, so an empty request finds it.
         let named: Vec<&AgentAccount> = accounts
             .iter()
-            .filter(|account| account_display_name(account).unwrap_or_default().to_lowercase() == wanted)
+            .filter(|account| {
+                account_display_name(account)
+                    .unwrap_or_default()
+                    .to_lowercase()
+                    == wanted
+            })
             .collect();
         let is_current_login = |account: &AgentAccount| {
             is_current_row(account)
@@ -359,7 +368,10 @@ impl Inner {
             project_id: live.project_id,
         };
         self.wait(session, target.id.clone(), account_name.clone());
-        Ok(TaskAccountSwitchResult::Switched { account_name, agent })
+        Ok(TaskAccountSwitchResult::Switched {
+            account_name,
+            agent,
+        })
     }
 }
 

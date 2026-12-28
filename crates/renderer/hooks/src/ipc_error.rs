@@ -13,7 +13,10 @@ use regex::Regex;
 
 pub use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 
-#[expect(clippy::expect_used, reason = "every pattern here is a constant a test runs")]
+#[expect(
+    clippy::expect_used,
+    reason = "every pattern here is a constant a test runs"
+)]
 pub(crate) fn pattern(text: &str) -> Regex {
     // `\s` of JavaScript, which has U+FEFF and not U+0085.
     Regex::new(&text.replace(r"\s", js::SPACE)).expect("a constant pattern")
@@ -22,8 +25,10 @@ pub(crate) fn pattern(text: &str) -> Regex {
 /// What Electron puts in front of an error that crossed from the main process.
 static REMOTE_METHOD_PREFIX: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"^Error invoking remote method '[^']*':\s*"));
-static ERROR_CLASS_PREFIX: LazyLock<Regex> = LazyLock::new(|| pattern(r"^(?:[A-Z][A-Za-z0-9_$]*)?Error:\s*"));
-static ERROR_CLASS_NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"^((?:[A-Z][A-Za-z0-9_$]*)?Error):\s"));
+static ERROR_CLASS_PREFIX: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"^(?:[A-Z][A-Za-z0-9_$]*)?Error:\s*"));
+static ERROR_CLASS_NAME: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"^((?:[A-Z][A-Za-z0-9_$]*)?Error):\s"));
 static LOWERCASE_FIRST_WORD: LazyLock<Regex> = LazyLock::new(|| pattern(r"^[a-z]+(?:\s|[,:;]|$)"));
 
 /// `None` for a thrown value that is no error, and for an error that says nothing.
@@ -56,7 +61,10 @@ pub fn ipc_failure_toast_fields_or(
     sentence_fallback: Option<&str>,
 ) -> FailureFields {
     FailureFields {
-        message: as_sentence_or(&describe_ipc_error(error, reason_fallback), sentence_fallback),
+        message: as_sentence_or(
+            &describe_ipc_error(error, reason_fallback),
+            sentence_fallback,
+        ),
         reported: ipc_error_was_reported(error),
     }
 }

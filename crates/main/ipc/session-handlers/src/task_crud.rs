@@ -30,22 +30,22 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    LaunchStartPath, OrUnknown, ResolveIssueLinkResult, SessionStatus, Swimlane, Task, TaskArtifactChanges,
-    TaskArtifactInput, TaskArtifactSource, TaskBulkDeleteFailure, TaskBulkDeleteProgress,
-    TaskBulkDeleteResult, TaskCreateInput, TaskCreateInputPendingAttachment, TaskIssueLinkChanges,
-    TaskUpdateInput,
+    LaunchStartPath, OrUnknown, ResolveIssueLinkResult, SessionStatus, Swimlane, Task,
+    TaskArtifactChanges, TaskArtifactInput, TaskArtifactSource, TaskBulkDeleteFailure,
+    TaskBulkDeleteProgress, TaskBulkDeleteResult, TaskCreateInput,
+    TaskCreateInputPendingAttachment, TaskIssueLinkChanges, TaskUpdateInput,
 };
 use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
 use serde_json::Value;
 
 use crate::app::{
-    Background, Failure, HANDLER_STEP, KeptRepos, MainWindow, ProjectContext, ProjectRepos, Reports,
-    SenderPage, Sessions, TaskBoardChange, TaskLocks, TaskWriteAnnouncer,
+    Background, Failure, HANDLER_STEP, KeptRepos, MainWindow, ProjectContext, ProjectRepos,
+    Reports, SenderPage, Sessions, TaskBoardChange, TaskLocks, TaskWriteAnnouncer,
 };
 use crate::task_parts::{
-    AddedArtifacts, BranchRenames, BulkDeletePage, IssueLinks, LinkedPullRequests, TaskAgents, TaskCounts,
-    TaskEnds, TaskStarts, TaskWorkflows, detach, filled,
+    AddedArtifacts, BranchRenames, BulkDeletePage, IssueLinks, LinkedPullRequests, TaskAgents,
+    TaskCounts, TaskEnds, TaskStarts, TaskWorkflows, detach, filled,
 };
 
 /// How many tasks are deleted at once.
@@ -107,8 +107,12 @@ fn chosen_artifact_inputs(inputs: Vec<TaskArtifactInput>) -> Vec<TaskArtifactInp
 }
 
 /// `assertDescriptionFits`
-fn check_description(description: Option<&str>, previous: Option<&str>) -> Result<(), RefusalError> {
-    let refusal = description.and_then(|description| task_description_refusal(description, previous));
+fn check_description(
+    description: Option<&str>,
+    previous: Option<&str>,
+) -> Result<(), RefusalError> {
+    let refusal =
+        description.and_then(|description| task_description_refusal(description, previous));
     refusal.map_or(Ok(()), |refusal| Err(RefusalError::new(refusal)))
 }
 
@@ -116,7 +120,8 @@ fn check_description(description: Option<&str>, previous: Option<&str>) -> Resul
 fn links_pull_request(input: &TaskUpdateInput) -> bool {
     let url = input.pr_url.as_ref().and_then(Option::as_deref);
     let number = input.pr_number.flatten();
-    url.is_some_and(|url| !js::trim(url).is_empty()) || number.is_some_and(|number| number.get().is_finite())
+    url.is_some_and(|url| !js::trim(url).is_empty())
+        || number.is_some_and(|number| number.get().is_finite())
 }
 
 /// Whether JavaScript takes a value for true.
@@ -238,10 +243,12 @@ impl TaskCrudMessages {
                 task.profile_id.as_deref(),
                 project.project_path.as_deref(),
             );
-            apply_profile_to_lane(lane.as_ref(), profile.as_ref(), None).map(std::borrow::Cow::into_owned)
+            apply_profile_to_lane(lane.as_ref(), profile.as_ref(), None)
+                .map(std::borrow::Cow::into_owned)
         };
         let shared: SharedTask = Rc::new(RefCell::new(task.clone()));
-        let starts = |lane: &Swimlane| lane.auto_spawn && path.is_some() && project.project_id.is_some();
+        let starts =
+            |lane: &Swimlane| lane.auto_spawn && path.is_some() && project.project_id.is_some();
         if let Some(lane) = lane.filter(starts) {
             let _lock = self.locks.lock(&task.id).await;
             self.start(project, project_id, &shared, lane).await;
@@ -252,7 +259,13 @@ impl TaskCrudMessages {
     }
 
     /// The worktree, the branch and the agent of a new task. What fails is told on the task's card.
-    async fn start(&self, project: &ProjectContext, project_id: &str, shared: &SharedTask, lane: Swimlane) {
+    async fn start(
+        &self,
+        project: &ProjectContext,
+        project_id: &str,
+        shared: &SharedTask,
+        lane: Swimlane,
+    ) {
         let blocked = |step, error: &Failure| {
             let (task, start) = (shared.borrow().clone(), LaunchStartPath::Board);
             self.notices
@@ -320,9 +333,11 @@ impl TaskCrudMessages {
         {
             return Err(RefusalError::new(refusal).into());
         }
-        if let (Some(title), Some(existing), Some(path)) =
-            (&input.title, &existing, filled(project.project_path.as_deref()))
-            && let Some(branch_name) = self.rename_branch(path, existing, title).await?
+        if let (Some(title), Some(existing), Some(path)) = (
+            &input.title,
+            &existing,
+            filled(project.project_path.as_deref()),
+        ) && let Some(branch_name) = self.rename_branch(path, existing, title).await?
         {
             input.branch_name = Some(Some(branch_name));
         }
@@ -384,11 +399,15 @@ impl TaskCrudMessages {
             .iter()
             .find(|session| session.task_id == task.id && runs(session.status));
         if session.is_some_and(|session| is_active(self.agents.activity(&session.id))) {
-            tracing::info!("[TASK_UPDATE] Skipping branch rename - task {short_id} agent is thinking");
+            tracing::info!(
+                "[TASK_UPDATE] Skipping branch rename - task {short_id} agent is thinking"
+            );
             return Ok(None);
         }
         if !self.files.exists(worktree_path) {
-            tracing::info!("[TASK_UPDATE] Skipping branch rename - worktree path missing: {worktree_path}");
+            tracing::info!(
+                "[TASK_UPDATE] Skipping branch rename - worktree path missing: {worktree_path}"
+            );
             return Ok(None);
         }
         let label = format!("rename-branch:{short_id}");
@@ -401,7 +420,9 @@ impl TaskCrudMessages {
                 tracing::info!("[TASK_UPDATE] Branch renamed: {branch_name} -> {new_name}");
             }
             None => {
-                tracing::info!("[TASK_UPDATE] Branch rename skipped (same slug or failed) for {branch_name}")
+                tracing::info!(
+                    "[TASK_UPDATE] Branch rename skipped (same slug or failed) for {branch_name}"
+                )
             }
         }
         Ok(renamed)
@@ -420,11 +441,15 @@ impl TaskCrudMessages {
 
     /// It goes on by itself.
     fn look_up_pull_request(&self, project: &ProjectContext, task_id: &str) {
-        let looking = self.pull_requests.look_up(project.project_id.as_deref(), task_id);
+        let looking = self
+            .pull_requests
+            .look_up(project.project_id.as_deref(), task_id);
         let short_id = js::first_units(task_id, 8).to_owned();
         self.background.spawn(Box::pin(async move {
             if let Err(error) = looking.await {
-                tracing::error!("[pr-linking] link-time resolve failed for task {short_id}: {error}");
+                tracing::error!(
+                    "[pr-linking] link-time resolve failed for task {short_id}: {error}"
+                );
             }
         }));
     }
@@ -468,9 +493,9 @@ impl TaskCrudMessages {
             _ => None,
         };
         let own = own.and_then(|task| task.pr_url);
-        let resolving = self
-            .issue_links
-            .resolve(text, project.project_path.as_deref(), own.as_deref());
+        let resolving =
+            self.issue_links
+                .resolve(text, project.project_path.as_deref(), own.as_deref());
         Ok(resolving.await)
     }
 
@@ -561,10 +586,14 @@ impl TaskCrudMessages {
         tracing::info!("[TASK_BULK_DELETE] start {short_id}");
         let mut has_cleanup_failure = false;
         match self.delete_locked(project, project_id, task_id).await {
-            Ok(Deleted { task, cleanup_error }) => {
+            Ok(Deleted {
+                task,
+                cleanup_error,
+            }) => {
                 if task.is_some() {
                     let path = project.project_path.as_deref();
-                    self.background.spawn(self.ends.remove_artifacts(path, task_id));
+                    self.background
+                        .spawn(self.ends.remove_artifacts(path, task_id));
                 }
                 self.workflows.wake();
                 self.workflows
@@ -575,7 +604,9 @@ impl TaskCrudMessages {
                     .and_then(|task| filled(task.worktree_path.as_deref()));
                 if let Some(error) = cleanup_error {
                     deleting.fail(task_id, error.to_string());
-                } else if let Some(worktree) = worktree.filter(|worktree| self.files.exists(worktree)) {
+                } else if let Some(worktree) =
+                    worktree.filter(|worktree| self.files.exists(worktree))
+                {
                     let error = format!("Worktree directory could not be removed: {worktree}");
                     deleting.fail(task_id, error);
                 }
@@ -596,7 +627,9 @@ impl TaskCrudMessages {
             "done"
         };
         let elapsed = now - started_at;
-        tracing::info!("[TASK_BULK_DELETE] {status} {short_id} in {elapsed}ms ({completed}/{total})");
+        tracing::info!(
+            "[TASK_BULK_DELETE] {status} {short_id} in {elapsed}ms ({completed}/{total})"
+        );
         if now - deleting.last_sent_at.get() >= PROGRESS_THROTTLE_MS {
             self.send_progress(deleting);
         }
@@ -628,7 +661,10 @@ impl TaskCrudMessages {
         drop(repos);
         let database = self.repos.databases.get(project_id)?;
         self.ends.delete_row(&database, task_id)?;
-        Ok(Deleted { task, cleanup_error })
+        Ok(Deleted {
+            task,
+            cleanup_error,
+        })
     }
 
     /// `withDeadline`. The cleanup goes on after it.
@@ -659,6 +695,8 @@ impl TaskCrudMessages {
 
 impl fmt::Debug for TaskCrudMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TaskCrudMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("TaskCrudMessages")
+            .finish_non_exhaustive()
     }
 }

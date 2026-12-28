@@ -16,7 +16,10 @@ use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 pub fn HostChip(host_id: String) -> Element {
     let app = use_sidebar_app();
     let status = use_store(app.hosts.store(), move |ssh| {
-        ssh.hosts.iter().find(|status| status.host.id == host_id).cloned()
+        ssh.hosts
+            .iter()
+            .find(|status| status.host.id == host_id)
+            .cloned()
     });
     let Some(status) = status else {
         return VNode::empty();

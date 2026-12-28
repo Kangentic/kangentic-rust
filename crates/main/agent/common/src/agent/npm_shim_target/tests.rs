@@ -49,7 +49,10 @@ fn knows_a_shim_by_its_name() {
 fn finds_the_target_and_the_shape_as_the_original() {
     for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "npm-shim-parse") {
         let content: String = case.argument(0);
-        case.assert_returns(&(parse_npm_shim_target(&content), batch_shim_shape_of(&content)));
+        case.assert_returns(&(
+            parse_npm_shim_target(&content),
+            batch_shim_shape_of(&content),
+        ));
     }
 }
 
@@ -93,7 +96,10 @@ fn does_not_judge_a_program_that_is_no_exe() {
         &[(r"C:\shims\pkg\bin\testcli.js", "#!/usr/bin/env node\n")],
     );
     assert_eq!(state_of(&files), (true, ShimProgramState::Whole));
-    let files = MemoryFiles::new(&BTreeMap::from([(SHIM.to_owned(), "echo 1.2.3\r\n".to_owned())]));
+    let files = MemoryFiles::new(&BTreeMap::from([(
+        SHIM.to_owned(),
+        "echo 1.2.3\r\n".to_owned(),
+    )]));
     assert_eq!(state_of(&files), (true, ShimProgramState::Unknown));
     files.remove_file(SHIM).unwrap();
     assert_eq!(state_of(&files), (false, ShimProgramState::Unknown));
@@ -103,13 +109,20 @@ fn does_not_judge_a_program_that_is_no_exe() {
 fn finds_the_copy_an_updater_set_aside() {
     let target = r"pkg\bin\testcli.exe";
     let beside = |name: &str| format!(r"C:\shims\pkg\bin\{name}");
-    for name in ["testcli.exe.old.17", "TESTCLI.EXE.OLD.17", "TestCli.Exe.Old.17"] {
+    for name in [
+        "testcli.exe.old.17",
+        "TESTCLI.EXE.OLD.17",
+        "TestCli.Exe.Old.17",
+    ] {
         let files = disk(target, &[(&beside(name), "MZ")]);
         assert_eq!(state_of(&files), (false, ShimProgramState::SetAside));
     }
     let files = disk(target, &[(&beside("other.exe.old.1"), "MZ")]);
     assert_eq!(state_of(&files), (false, ShimProgramState::Missing));
-    assert_eq!(state_of(&disk(target, &[])), (false, ShimProgramState::Missing));
+    assert_eq!(
+        state_of(&disk(target, &[])),
+        (false, ShimProgramState::Missing)
+    );
 }
 
 #[test]
@@ -123,6 +136,7 @@ fn does_not_read_a_file_too_large_to_be_a_shim() {
     shim.push(b'\n');
     files.write(SHIM, &shim).unwrap();
     assert_eq!(state_of(&files), (true, ShimProgramState::Unknown));
-    let given_up = NpmShims::new(&files, Platform::Windows).batch_shim_give_up_of(SHIM, &Environment::new());
+    let given_up =
+        NpmShims::new(&files, Platform::Windows).batch_shim_give_up_of(SHIM, &Environment::new());
     assert_eq!(given_up, Some(BatchShimGiveUp::Unreadable));
 }

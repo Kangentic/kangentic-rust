@@ -19,7 +19,9 @@ use kangentic_ui_stores_board::screen::{BOARD, use_shown};
 use kangentic_ui_utils_board::format_tokens::{
     DisplayNames, alias_row_view, model_context_badge_label, model_row_label,
 };
-use kangentic_ui_utils_text::pill_provenance::{PillSources, resolve_effort_display, resolve_model_display};
+use kangentic_ui_utils_text::pill_provenance::{
+    PillSources, resolve_effort_display, resolve_model_display,
+};
 
 use crate::context_bar_pill::pill_for_provenance;
 use crate::context_bar_popover::{AliasPopoverOption, ContextBarPopover, PopoverOption};
@@ -37,7 +39,9 @@ pub enum ModelEffortTarget {
     /// A pick is saved on the task.
     Task { task_id: String },
     /// A terminal with no task. A pick is typed into it.
-    Session { oninject: EventHandler<RuntimePatch> },
+    Session {
+        oninject: EventHandler<RuntimePatch>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,17 +138,25 @@ pub fn ModelEffortPicker(
         let lane = lane_id
             .as_ref()
             .and_then(|lane_id| state.swimlanes.iter().find(|lane| lane.id == *lane_id));
-        let overrides = lane.map(|lane| (lane.model_override.clone(), lane.effort_override.clone()));
+        let overrides =
+            lane.map(|lane| (lane.model_override.clone(), lane.effort_override.clone()));
         overrides.unwrap_or_default()
     });
     let (project_model, project_effort) = use_store(page.projects.store(), |state| {
         let project = state.current_project.as_ref();
-        let defaults = project.map(|project| (project.default_model.clone(), project.default_effort.clone()));
+        let defaults = project.map(|project| {
+            (
+                project.default_model.clone(),
+                project.default_effort.clone(),
+            )
+        });
         defaults.unwrap_or_default()
     });
     let configs = page.configs.store();
     let agents = use_store(configs, |state| state.agent_list.clone());
-    let info = agents.iter().find(|info| agent.as_ref() == Some(&info.name));
+    let info = agents
+        .iter()
+        .find(|info| agent.as_ref() == Some(&info.name));
     let capabilities = info.and_then(|info| info.capabilities.as_ref());
     let models = use_known_models(configs, agent.as_deref());
     let aliases = use_model_aliases(configs, agent.as_deref());
@@ -159,11 +171,14 @@ pub fn ModelEffortPicker(
             open_list.set(None);
             match &target {
                 ModelEffortTarget::Task { task_id } => {
-                    drop(page.board.set_task_runtime_override(TaskSetRuntimeOverrideInput {
-                        task_id: task_id.clone(),
-                        model: patch.model,
-                        effort: patch.effort,
-                    }));
+                    drop(
+                        page.board
+                            .set_task_runtime_override(TaskSetRuntimeOverrideInput {
+                                task_id: task_id.clone(),
+                                model: patch.model,
+                                effort: patch.effort,
+                            }),
+                    );
                 }
                 ModelEffortTarget::Session { oninject } => oninject.call(patch),
             }

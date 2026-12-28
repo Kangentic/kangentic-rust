@@ -11,7 +11,8 @@ use js_sys::Float32Array;
 use wasm_bindgen::JsCast;
 use web_sys::{
     Event, HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlBuffer, WebGlContextAttributes,
-    WebGlPowerPreference, WebGlProgram, WebGlUniformLocation, WebGlVertexArrayObject, WebglLoseContext,
+    WebGlPowerPreference, WebGlProgram, WebGlUniformLocation, WebGlVertexArrayObject,
+    WebglLoseContext,
 };
 
 use super::listener::Listener;
@@ -150,7 +151,11 @@ impl Surface for GlSurface {
         let Some(layer) = layers.get(layer) else {
             return;
         };
-        let Some(at) = layer.numbers.iter().position(|numbers| numbers.name == attribute) else {
+        let Some(at) = layer
+            .numbers
+            .iter()
+            .position(|numbers| numbers.name == attribute)
+        else {
             return;
         };
         let kept = &layer.numbers[at].data;
@@ -210,7 +215,9 @@ impl Surface for GlSurface {
 
     fn lose_context(&self) {
         if let Ok(Some(extension)) = self.inner.borrow().gl.get_extension("WEBGL_lose_context") {
-            extension.unchecked_into::<WebglLoseContext>().lose_context();
+            extension
+                .unchecked_into::<WebglLoseContext>()
+                .lose_context();
         }
     }
 }
@@ -274,7 +281,11 @@ impl Built {
         for numbers in &layer.numbers {
             let buffer = gl.create_buffer().ok_or_else(missing)?;
             gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&buffer));
-            gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &numbers.data, Gl::DYNAMIC_DRAW);
+            gl.buffer_data_with_array_buffer_view(
+                Gl::ARRAY_BUFFER,
+                &numbers.data,
+                Gl::DYNAMIC_DRAW,
+            );
             // -1 for one that the shader does not use.
             if let Ok(at) = u32::try_from(gl.get_attrib_location(&program, numbers.name)) {
                 gl.enable_vertex_attrib_array(at);

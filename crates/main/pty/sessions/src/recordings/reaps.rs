@@ -13,8 +13,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::reports::task_reap::{
-    LaterReapOutcome, TaskReapCaller, TaskReapFailure, TaskReapFailureSettlement, TaskReapFailureToSettle,
-    TaskReapReport, TaskReapReportHold, TaskReapReporter, TaskReapStage, hold_outcome_after_reap,
+    LaterReapOutcome, TaskReapCaller, TaskReapFailure, TaskReapFailureSettlement,
+    TaskReapFailureToSettle, TaskReapReport, TaskReapReportHold, TaskReapReporter, TaskReapStage,
+    hold_outcome_after_reap,
 };
 use crate::testing::FakeMain;
 use crate::testing::outside::{FakeOutside, Step};
@@ -142,16 +143,21 @@ fn a_clean_up_that_failed_is_reported_as_the_original_does() {
 
 #[test]
 fn the_words_of_a_clean_up() {
-    let outcomes =
-        [(false, true), (false, false), (true, true), (true, false)].map(|(is_later, is_finished)| {
-            hold_outcome_after_reap(is_later, is_finished).map_or("reap_later", |outcome| outcome.as_str())
-        });
+    let outcomes = [(false, true), (false, false), (true, true), (true, false)].map(
+        |(is_later, is_finished)| {
+            hold_outcome_after_reap(is_later, is_finished)
+                .map_or("reap_later", |outcome| outcome.as_str())
+        },
+    );
     let failures = [
         HostRequestError::timeout("reap"),
         HostRequestError::exited(),
         RemoteError::new("no").into(),
     ];
     for case in super::load("task-reap-words") {
-        case.assert_returns(&json!([outcomes, failures.each_ref().map(TaskReapFailure::from)]));
+        case.assert_returns(&json!([
+            outcomes,
+            failures.each_ref().map(TaskReapFailure::from)
+        ]));
     }
 }

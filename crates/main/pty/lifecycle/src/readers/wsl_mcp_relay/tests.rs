@@ -80,9 +80,10 @@ impl RelayHttp for FakeHttp {
             None => Ok(RelayAnswer {
                 status: outcome.status,
                 content_type: outcome.content_type,
-                body: outcome
-                    .body_throws
-                    .map_or_else(|| Ok(outcome.body.into_bytes()), |failure| Err(failure.into())),
+                body: outcome.body_throws.map_or_else(
+                    || Ok(outcome.body.into_bytes()),
+                    |failure| Err(failure.into()),
+                ),
             }),
         };
         Box::pin(std::future::ready(answer))
@@ -108,10 +109,12 @@ fn a_message_is_relayed_as_in_the_original() {
             posts: RefCell::default(),
             timeout,
         });
-        let server = case.argument::<Option<Server>>(2).map(|server| McpRelayServer {
-            base_url: server.base_url,
-            token: server.token,
-        });
+        let server = case
+            .argument::<Option<Server>>(2)
+            .map(|server| McpRelayServer {
+                base_url: server.base_url,
+                token: server.token,
+            });
         let relay = McpRelay {
             http: http.clone(),
             server: Rc::new(move || server.clone()),
@@ -164,7 +167,10 @@ async fn serve(listener: TcpListener, answer: &str) -> String {
 
 fn post_to(listener: &TcpListener, timeout: Duration) -> RelayPost {
     RelayPost {
-        url: format!("http://{}/mcp/project?caller=a", listener.local_addr().unwrap()),
+        url: format!(
+            "http://{}/mcp/project?caller=a",
+            listener.local_addr().unwrap()
+        ),
         token: "secret".to_owned(),
         body: "the message".to_owned(),
         timeout,
@@ -178,8 +184,7 @@ async fn a_real_post_has_the_headers_of_the_original() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let post = post_to(&listener, LONG);
     let http = SystemRelayHttp::new().unwrap();
-    let response =
-        "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
+    let response = "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
     let (answer, request) = tokio::join!(http.post(post), serve(listener, response));
     let answer = answer.unwrap();
     assert_eq!(
@@ -217,7 +222,8 @@ async fn a_url_with_credentials_is_refused_as_by_node() {
         };
         let refused = http.post(post).await.err().unwrap();
         assert_eq!(refused.error().name.as_deref(), Some("TypeError"));
-        let expected = format!("Request cannot be constructed from a URL that includes credentials: {url}");
+        let expected =
+            format!("Request cannot be constructed from a URL that includes credentials: {url}");
         assert_eq!(describe_failure(&refused), expected);
     }
 }
@@ -236,7 +242,9 @@ async fn a_real_failure_reads_as_the_one_of_node() {
 
     // It never comes.
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let slow = http.post(post_to(&listener, Duration::from_millis(50))).await;
+    let slow = http
+        .post(post_to(&listener, Duration::from_millis(50)))
+        .await;
     assert!(is_timeout(&slow.err().unwrap()));
 
     // Nobody listens.

@@ -100,7 +100,8 @@ pub fn AnswerAgentRows(
     let of_choice = |agent: &&AgentDetectionInfo| Some(&agent.name) == choice.agent.as_ref();
     let agent = capable_agents.iter().find(of_choice);
     let agent_name = agent.map(|agent| agent.name.as_str());
-    let choice_unread = !use_store(config, |state| state.agent_list_loaded) && choice.agent.is_some();
+    let choice_unread =
+        !use_store(config, |state| state.agent_list_loaded) && choice.agent.is_some();
     let resolution = use_agent_capability_resolution(config, agent_name, None);
     let capabilities = resolution
         .info
@@ -155,7 +156,9 @@ pub fn AnswerAgentRows(
         .map(|agent| ComboboxOption::new(&agent.name, &agent.display_name))
         .collect();
     let levels = effort_levels.iter();
-    let levels: Vec<_> = levels.map(|level| ComboboxOption::new(level, level)).collect();
+    let levels: Vec<_> = levels
+        .map(|level| ComboboxOption::new(level, level))
+        .collect();
     let configs = app.configs.clone();
     rsx! {
         CardRow {

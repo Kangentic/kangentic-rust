@@ -21,7 +21,8 @@ use kangentic_remote_link::helper::helper_server::{
 use kangentic_remote_link::helper::host_files::HostFiles;
 use kangentic_remote_link::link::link_hub::{CommandRoute, LinkHub, RequestRoute, Routes};
 use kangentic_remote_link::link::remote_link::{
-    Answer, LinkOutput, Reconnect, RemoteLink, RemoteLinkIdentity, RemoteLinkOptions, RemoteLinkState,
+    Answer, LinkOutput, Reconnect, RemoteLink, RemoteLinkIdentity, RemoteLinkOptions,
+    RemoteLinkState,
 };
 use kangentic_remote_link::link::{PortListener, RendererPort};
 use kangentic_remote_link::process::{ProgramEvent, ProgramExit};
@@ -105,7 +106,9 @@ impl PtyCore for FakeCore {
             let mut may_start = self.may_start.subscribe();
             return Box::pin(async move {
                 may_start.wait_for(|may| *may).await.unwrap();
-                Ok(Some(json!({ "ok": true, "pid": 4242, "previousScrollback": "" })))
+                Ok(Some(
+                    json!({ "ok": true, "pid": 4242, "previousScrollback": "" }),
+                ))
             });
         }
         let text = self.scrollback.lock().unwrap().clone();
@@ -156,8 +159,13 @@ fn helper(
         write_exit_steps: Arc::new(type_exit_steps),
         fish_start_args: Vec::new(),
     };
-    let mut options =
-        HelperServerOptions::new("/home/dev", IndexMap::from(env), 4242, clock_of(disk), outside);
+    let mut options = HelperServerOptions::new(
+        "/home/dev",
+        IndexMap::from(env),
+        4242,
+        clock_of(disk),
+        outside,
+    );
     options.endpoint = limits;
     options.program_directory = Some("/home/dev/.kangentic/host/2.0.0".to_owned());
     let core = Arc::clone(core);
@@ -271,7 +279,10 @@ impl Linked {
     async fn start(options: RemoteLinkOptions) -> Self {
         let told: Arc<Mutex<Vec<LinkOutput>>> = Arc::default();
         let into = Arc::clone(&told);
-        let link = RemoteLink::new(options, Arc::new(move |output| into.lock().unwrap().push(output)));
+        let link = RemoteLink::new(
+            options,
+            Arc::new(move |output| into.lock().unwrap().push(output)),
+        );
         link.start();
         pass(20).await;
         Self { link, told }
@@ -338,7 +349,10 @@ async fn a_terminal_survives_a_dropped_connection() {
     let window = Arc::new(Shown::default());
     linked.link.attach_renderer_port(1, window.clone());
     let focus = json!({ "type": "setRendererFocus", "rendererId": 1, "sessionIds": ["s1"] });
-    linked.link.post(serde_json::from_value(focus).unwrap()).unwrap();
+    linked
+        .link
+        .post(serde_json::from_value(focus).unwrap())
+        .unwrap();
     assert_eq!(linked.spawn("s1", 41).await["pid"], 4242);
     host.core.print("s1", "hello");
     pass(5).await;
@@ -445,7 +459,9 @@ async fn a_restarted_app_writes_to_the_terminal_it_left() {
     second.add_host("host", host.options("install-a", "boot-2"), &[route]);
     pass(20).await;
     let write = json!({ "type": "write", "ptyId": 90, "data": "typed after the restart" });
-    second.post(&serde_json::from_value(write).unwrap()).unwrap();
+    second
+        .post(&serde_json::from_value(write).unwrap())
+        .unwrap();
     pass(5).await;
     let written = json!({ "type": "write", "ptyId": 1, "data": "typed after the restart" });
     assert_eq!(host.core.commands_of("write"), [written]);
@@ -459,7 +475,10 @@ async fn an_agent_whose_start_nobody_waited_for_is_ended() {
     let mut options = host.options("install-a", "boot-1");
     options.request_timeout = Duration::from_millis(200);
     hub.add_host("host", options, &[]);
-    let error = hub.request("spawn", spawn("s1", 41), None).await.unwrap_err();
+    let error = hub
+        .request("spawn", spawn("s1", 41), None)
+        .await
+        .unwrap_err();
     assert_eq!(error.code.as_deref(), Some("HOST_NO_ANSWER"));
     pass(5).await;
     host.core.may_start.send_replace(true);
@@ -484,7 +503,8 @@ async fn an_agent_that_ends_as_it_starts_is_told_of_after_its_start() {
 
 /// Box drawing and color, as a full-screen agent prints it: far larger in bytes and in JSON than in letters.
 fn screen() -> String {
-    "\u{1b}[38;5;208m\u{250c}\u{2500}\u{2500}\u{2510}\u{1b}[0m \u{2502} working \u{2502}\r\n".repeat(30_000)
+    "\u{1b}[38;5;208m\u{250c}\u{2500}\u{2500}\u{2510}\u{1b}[0m \u{2502} working \u{2502}\r\n"
+        .repeat(30_000)
 }
 
 #[tokio::test(start_paused = true)]
@@ -516,7 +536,8 @@ async fn a_long_transcript_leaves_room_for_every_answer_on_a_slow_link() {
         ..EndpointLimits::default()
     });
     let transcript = "a line of a conversation\n".repeat(48_000);
-    host.disk.write_text("/home/dev/transcript.jsonl", &transcript);
+    host.disk
+        .write_text("/home/dev/transcript.jsonl", &transcript);
     let dials: Arc<Mutex<usize>> = Arc::default();
     let mut options = host.options("install-a", "boot-1");
     options.connect = {
@@ -569,9 +590,15 @@ async fn old_versions_go_and_the_running_one_stays() {
     }
     let linked = host.link("install-a", "boot-1").await;
     let prune = json!({ "keep": ["1.5.0"], "olderThanDays": 30 });
-    let pruned = linked.ask(HelperMethod::PruneVersions, prune).await.unwrap();
+    let pruned = linked
+        .ask(HelperMethod::PruneVersions, prune)
+        .await
+        .unwrap();
     assert_eq!(pruned, json!({ "removed": ["1.0.0"] }));
-    let info = linked.ask(HelperMethod::ProgramInfo, json!({})).await.unwrap();
+    let info = linked
+        .ask(HelperMethod::ProgramInfo, json!({}))
+        .await
+        .unwrap();
     assert_eq!(info["version"], "2.0.0");
     assert_eq!(info["installedVersions"], json!(["1.5.0", "2.0.0"]));
 }
@@ -593,7 +620,9 @@ async fn a_command_runs_in_the_home_folder_without_the_ssh_session() {
     program
         .prints("__KANGENTIC_BEGIN__\n1.2.3\n__KANGENTIC_END__ 0\n")
         .await;
-    program.does(ProgramEvent::Closed(ProgramExit::Code(0))).await;
+    program
+        .does(ProgramEvent::Closed(ProgramExit::Code(0)))
+        .await;
     let answer = answer.await.unwrap().unwrap();
     assert_eq!(answer["stdout"], "1.2.3");
 }
@@ -619,8 +648,14 @@ async fn a_core_with_threads_of_its_own_never_locks_the_helper_up() {
         .collect();
     for _ in 0..50 {
         let write = json!({ "type": "write", "ptyId": 41, "data": "x" });
-        linked.link.post(serde_json::from_value(write).unwrap()).unwrap();
-        linked.ask(HelperMethod::WatchHooks, hooks.clone()).await.unwrap();
+        linked
+            .link
+            .post(serde_json::from_value(write).unwrap())
+            .unwrap();
+        linked
+            .ask(HelperMethod::WatchHooks, hooks.clone())
+            .await
+            .unwrap();
         linked.ask(HelperMethod::Snapshot, json!({})).await.unwrap();
         linked
             .ask(HelperMethod::UnwatchHooks, hooks.clone())

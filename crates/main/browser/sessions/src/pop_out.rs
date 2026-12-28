@@ -59,7 +59,10 @@ pub fn relay_link_to_pop_out(
         project_id: project_id.to_owned(),
         owner_key: owner_key.to_owned(),
     };
-    let Some(window) = windows.window_for(&owner).filter(|window| !window.is_destroyed()) else {
+    let Some(window) = windows
+        .window_for(&owner)
+        .filter(|window| !window.is_destroyed())
+    else {
         return false;
     };
     if window.is_loading() {

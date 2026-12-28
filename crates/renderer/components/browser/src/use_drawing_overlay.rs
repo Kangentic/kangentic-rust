@@ -324,7 +324,8 @@ impl DrawingCanvas for PageOverlay {
             return;
         };
         let context = canvas.get_context("2d").ok().flatten();
-        let Some(context) = context.and_then(|context| context.dyn_into::<CanvasRenderingContext2d>().ok())
+        let Some(context) =
+            context.and_then(|context| context.dyn_into::<CanvasRenderingContext2d>().ok())
         else {
             return;
         };

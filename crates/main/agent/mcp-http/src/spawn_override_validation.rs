@@ -101,7 +101,10 @@ pub async fn validate_spawn_overrides(
         let discovered = config.discovered_models_by_agent.get(agent);
         let models: IndexSet<&String> = listed.chain(discovered.into_iter().flatten()).collect();
         let base_of = |model: &str| parse_model_id(model).base_id;
-        let known: HashSet<String> = models.iter().map(|model| base_of(model).to_lowercase()).collect();
+        let known: HashSet<String> = models
+            .iter()
+            .map(|model| base_of(model).to_lowercase())
+            .collect();
         let wanted = base_of(model);
         // `opus` follows the newest one, so no list names it.
         let is_floating = parse_model_family(&wanted).version.is_empty();

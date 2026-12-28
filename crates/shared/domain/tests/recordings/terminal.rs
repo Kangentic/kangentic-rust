@@ -97,7 +97,10 @@ fn finds_and_escapes_template_variables() {
             .captures_iter(&template)
             .map(|found| found[1].to_owned())
             .collect();
-        case.assert_returns(&(names, template_uses_var(&template, TaskTemplateVarName::Title)));
+        case.assert_returns(&(
+            names,
+            template_uses_var(&template, TaskTemplateVarName::Title),
+        ));
     });
     each_case("template-escapes", |case| {
         let value: String = case.argument(0);
@@ -244,7 +247,10 @@ fn writes_the_terminal_messages_as_the_original_does() {
         ]
     );
     let sent: ScrollbackInvokeResult = serde_json::from_str(r#"{"sentToPort":true}"#).unwrap();
-    assert_eq!(sent, ScrollbackInvokeResult::SentToPort { sent_to_port: Is });
+    assert_eq!(
+        sent,
+        ScrollbackInvokeResult::SentToPort { sent_to_port: Is }
+    );
 }
 
 proptest! {

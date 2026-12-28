@@ -104,7 +104,9 @@ pub struct EmbeddingModelFile {
 
 #[must_use]
 pub fn embedding_model_files(model: &EmbeddingModelDef) -> Vec<EmbeddingModelFile> {
-    let EmbeddingModelDef { hf_id, revision, .. } = model;
+    let EmbeddingModelDef {
+        hf_id, revision, ..
+    } = model;
     let names = [
         "config.json",
         "tokenizer.json",
@@ -114,7 +116,11 @@ pub fn embedding_model_files(model: &EmbeddingModelDef) -> Vec<EmbeddingModelFil
     ];
     names
         .into_iter()
-        .chain(model.external_data.then_some("onnx/model_quantized.onnx_data"))
+        .chain(
+            model
+                .external_data
+                .then_some("onnx/model_quantized.onnx_data"),
+        )
         .map(|name| EmbeddingModelFile {
             url: format!("https://huggingface.co/{hf_id}/resolve/{revision}/{name}"),
             file: format!("{hf_id}/{name}"),

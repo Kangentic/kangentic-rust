@@ -9,7 +9,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_launch::launch::ShimLauncher;
 use kangentic_agent_launch::prompt::{
-    ExpiredConversationRecapInput, ExpiredConversationRecapSources, build_expired_conversation_recap,
+    ExpiredConversationRecapInput, ExpiredConversationRecapSources,
+    build_expired_conversation_recap,
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::umami::UmamiProps;
@@ -19,8 +20,8 @@ use kangentic_db_repositories::SessionRepository;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_shared_types::{
-    AppConfig, BoardProfile, OrUnknown, Secret, SessionStatus, StartBlockedReason, SuspendedBy, Task,
-    Workflow,
+    AppConfig, BoardProfile, OrUnknown, Secret, SessionStatus, StartBlockedReason, SuspendedBy,
+    Task, Workflow,
 };
 use kangentic_transition_engine::cleanup_outside::TaskLock;
 use kangentic_transition_engine::project_rows::ProjectRows;
@@ -76,7 +77,10 @@ pub trait StartupSessions {
 
     /// # Errors
     /// When it cannot be shown.
-    fn register_suspended_placeholder(&self, placeholder: SuspendedPlaceholder) -> Result<(), Caught>;
+    fn register_suspended_placeholder(
+        &self,
+        placeholder: SuspendedPlaceholder,
+    ) -> Result<(), Caught>;
 
     /// Tells of a turn that began before the session had a row.
     ///

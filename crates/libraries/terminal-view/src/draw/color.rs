@@ -149,8 +149,9 @@ impl Default for Theme {
             selection_inactive: None,
             selection_foreground: None,
             palette: [
-                0x2E_3436, 0xCC_0000, 0x4E_9A06, 0xC4_A000, 0x34_65A4, 0x75_507B, 0x06_989A, 0xD3_D7CF,
-                0x55_5753, 0xEF_2929, 0x8A_E234, 0xFC_E94F, 0x72_9FCF, 0xAD_7FA8, 0x34_E2E2, 0xEE_EEEC,
+                0x2E_3436, 0xCC_0000, 0x4E_9A06, 0xC4_A000, 0x34_65A4, 0x75_507B, 0x06_989A,
+                0xD3_D7CF, 0x55_5753, 0xEF_2929, 0x8A_E234, 0xFC_E94F, 0x72_9FCF, 0xAD_7FA8,
+                0x34_E2E2, 0xEE_EEEC,
             ]
             .map(Color::from_packed),
         }
@@ -185,7 +186,8 @@ impl From<&Theme> for Colors {
             cursor: background.under(theme.cursor),
             cursor_accent: background.under(theme.cursor_accent),
             selection: background.under(theme.selection),
-            selection_inactive: background.under(theme.selection_inactive.unwrap_or(theme.selection)),
+            selection_inactive: background
+                .under(theme.selection_inactive.unwrap_or(theme.selection)),
             selection_foreground: theme.selection_foreground,
             slider: [0.2, 0.4, 0.5].map(|opacity| foreground.with_opacity(opacity)),
             palette: std::array::from_fn(|index| {
@@ -204,7 +206,9 @@ const fn fixed(index: u32) -> Color {
     const STEPS: [u32; 6] = [0, 0x5F, 0x87, 0xAF, 0xD7, 0xFF];
     if index < 232 {
         let index = (index - 16) as usize;
-        Color::from_packed((STEPS[index / 36] << 16) | (STEPS[index / 6 % 6] << 8) | STEPS[index % 6])
+        Color::from_packed(
+            (STEPS[index / 36] << 16) | (STEPS[index / 6 % 6] << 8) | STEPS[index % 6],
+        )
     } else {
         Color::from_packed((8 + (index - 232) * 10) * 0x01_0101)
     }
@@ -228,7 +232,9 @@ impl Colors {
         for request in requests {
             match *request {
                 ColorRequest::Report(index) => {
-                    let Some(color) = self.at(index) else { continue };
+                    let Some(color) = self.at(index) else {
+                        continue;
+                    };
                     let [red, green, blue, _] = color.channels();
                     let name = match index {
                         slot::FOREGROUND => "10".to_owned(),

@@ -21,11 +21,19 @@ async fn registry(world: Arc<World>, git: Git) -> PullRequestRegistry {
         gitlab: gitlab::tests::connector(world.clone(), git.clone()).await,
         bitbucket: bitbucket::tests::connector(world.clone(), git).await,
     };
-    PullRequestRegistry::new(platforms, world, Arc::new(PrReporter::new(Arc::new(NoReports))))
+    PullRequestRegistry::new(
+        platforms,
+        world,
+        Arc::new(PrReporter::new(Arc::new(NoReports))),
+    )
 }
 
 /// `step` of the recorder.
-async fn answer(registry: &PullRequestRegistry, step: &Step, world: &World) -> Result<Value, PrError> {
+async fn answer(
+    registry: &PullRequestRegistry,
+    step: &Step,
+    world: &World,
+) -> Result<Value, PrError> {
     let here = world.repository();
     let text = || step.given::<String>(0);
     let input = PrCreateInput {
@@ -39,9 +47,11 @@ async fn answer(registry: &PullRequestRegistry, step: &Step, world: &World) -> R
         "text" => {
             let text = text();
             let detected = registry.detect_pr(&text);
-            let detected = detected.map(|found| json!({ "url": found.url, "number": found.number }));
+            let detected =
+                detected.map(|found| json!({ "url": found.url, "number": found.number }));
             let promoted = registry.promoted_pull_request_fields(Some(&text));
-            let fields = |found: DetectedPr| json!({ "pr_url": found.url, "pr_number": found.number });
+            let fields =
+                |found: DetectedPr| json!({ "pr_url": found.url, "pr_number": found.number });
             json!({
                 "command": registry.matches_pr_command(&text),
                 "detected": detected,
@@ -69,7 +79,10 @@ async fn answer(registry: &PullRequestRegistry, step: &Step, world: &World) -> R
             Some(PullRequestHeadLocation::Remote(name)) => json!({ "remote": name }),
             Some(PullRequestHeadLocation::Url(url)) => json!({ "url": url }),
         },
-        "belongs" => registry.pull_request_belongs_to_repo(here, &text()).await.into(),
+        "belongs" => registry
+            .pull_request_belongs_to_repo(here, &text())
+            .await
+            .into(),
         "checks" => {
             let url = step.given::<Option<String>>(1);
             json!(

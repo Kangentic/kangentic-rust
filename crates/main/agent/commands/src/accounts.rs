@@ -20,7 +20,10 @@ fn runnable_line(runnable: &[String]) -> String {
 
 /// A time in seconds as text, when it is one.
 fn time_text(seconds: Number) -> Option<String> {
-    #[expect(clippy::cast_possible_truncation, reason = "JavaScript cuts a time off too")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "JavaScript cuts a time off too"
+    )]
     let milliseconds = (seconds.get() * 1000.0) as i64;
     let time = jiff::Timestamp::from_millisecond(milliseconds).ok()?;
     Some(to_iso_string(time))
@@ -32,13 +35,18 @@ fn refusal_message(
     current: Option<&String>,
     requested: &str,
 ) -> String {
-    let current =
-        filled(current).map_or_else(String::new, |current| format!(" This session runs as {current}."));
+    let current = filled(current).map_or_else(String::new, |current| {
+        format!(" This session runs as {current}.")
+    });
     let runnable = runnable_line(runnable);
     match reason {
-        SwitchRefusal::Unavailable => "Accounts are not available in this Kangentic process.".to_owned(),
+        SwitchRefusal::Unavailable => {
+            "Accounts are not available in this Kangentic process.".to_owned()
+        }
         SwitchRefusal::NoSession => "This task has no running agent session to switch.".to_owned(),
-        SwitchRefusal::NoAccounts => "This agent has no accounts to switch between in Kangentic.".to_owned(),
+        SwitchRefusal::NoAccounts => {
+            "This agent has no accounts to switch between in Kangentic.".to_owned()
+        }
         SwitchRefusal::StaysOnAccount => format!(
             "This agent's conversations stay on the account that started them, so the session cannot move.{current}"
         ),
@@ -67,10 +75,15 @@ fn refusal_message(
 }
 
 /// `switch_account`
-pub(crate) async fn switch_account(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn switch_account(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let requested = params.text("account").map_or("", trim);
     if requested.is_empty() {
-        return decline("Name the account to switch to: its email as Settings > Accounts lists it.");
+        return decline(
+            "Name the account to switch to: its email as Settings > Accounts lists it.",
+        );
     }
     let Some(task_id) = context.caller.task_id.as_ref().filter(|id| !id.is_empty()) else {
         return decline(
@@ -78,13 +91,20 @@ pub(crate) async fn switch_account(params: Params<'_>, context: &CommandContext)
         );
     };
     match context.app.accounts.switch_task(task_id, requested).await? {
-        TaskAccountSwitchResult::Switched { account_name, .. } => Ok(CommandResponse::message(format!(
-            "Switching to {account_name}. End your turn now: when it ends, Kangentic restarts this session on that account and resumes this conversation with a message that names the account."
-        ))),
+        TaskAccountSwitchResult::Switched { account_name, .. } => {
+            Ok(CommandResponse::message(format!(
+                "Switching to {account_name}. End your turn now: when it ends, Kangentic restarts this session on that account and resumes this conversation with a message that names the account."
+            )))
+        }
         TaskAccountSwitchResult::Refused {
             reason,
             runnable,
             current,
-        } => decline(refusal_message(reason, &runnable, current.as_ref(), requested)),
+        } => decline(refusal_message(
+            reason,
+            &runnable,
+            current.as_ref(),
+            requested,
+        )),
     }
 }

@@ -5,8 +5,9 @@
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{
-    Announcement, AnnouncementArchiveEntry, AnnouncementLink, AnnouncementSection, AppConfig, ConfigPatch,
-    DOCS_GETTING_STARTED_URL, DOCS_MOBILE_URL, UpdateBlockedInfo, UpdatePhase, UpdateStatus,
+    Announcement, AnnouncementArchiveEntry, AnnouncementLink, AnnouncementSection, AppConfig,
+    ConfigPatch, DOCS_GETTING_STARTED_URL, DOCS_MOBILE_URL, UpdateBlockedInfo, UpdatePhase,
+    UpdateStatus,
 };
 use kangentic_ui_common::page;
 use kangentic_ui_common::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
@@ -263,7 +264,8 @@ pub fn DevToolsSections(global_config: AppConfig) -> Element {
     let shows = actions.clone();
     let show_update = use_callback(move |status: UpdateStatus| shows.show_update(status));
     let seeds = actions.clone();
-    let seed_feed = use_callback(move |()| seeds.receive_announcements(announcement_history_fixture(now())));
+    let seed_feed =
+        use_callback(move |()| seeds.receive_announcements(announcement_history_fixture(now())));
     let restart = use_callback(move |()| {
         let Some(project) = actions.current_project() else {
             return;

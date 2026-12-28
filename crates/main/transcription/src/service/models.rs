@@ -7,7 +7,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use kangentic_shared_types::{DictationConfig, DictationModelProgress, DictationModelProgressStatus, Number};
+use kangentic_shared_types::{
+    DictationConfig, DictationModelProgress, DictationModelProgressStatus, Number,
+};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -72,7 +74,8 @@ impl ModelWork {
 
 impl State {
     fn show_progress(&mut self, progress: DictationModelProgress, is_preparation: bool) {
-        let is_unfinished = is_preparation && progress.status == DictationModelProgressStatus::Downloading;
+        let is_unfinished =
+            is_preparation && progress.status == DictationModelProgressStatus::Downloading;
         self.models.unfinished = is_unfinished.then(|| progress.clone());
         self.events
             .push_back(super::ServiceEvent::ModelProgress(progress));
@@ -147,7 +150,8 @@ impl TranscriptionService {
             .models
             .preparing
             .insert(engine_key.to_owned(), preparation.clone());
-        let (service, selected, engine_key) = (self.clone(), selected.clone(), engine_key.to_owned());
+        let (service, selected, engine_key) =
+            (self.clone(), selected.clone(), engine_key.to_owned());
         self.0.runtime.spawn(async move {
             let outcome = service.download_and_resolve(&selected, &engine_key).await;
             service.0.lock().models.preparing.remove(&engine_key);
@@ -306,7 +310,11 @@ impl TranscriptionService {
             let warm = {
                 let mut state = service.0.lock();
                 state.models.replacing.remove(model.id);
-                if is_replaced { state.warm_again() } else { None }
+                if is_replaced {
+                    state.warm_again()
+                } else {
+                    None
+                }
             };
             finish.send_replace(Some(()));
             if let Some((config, generation)) = warm {
@@ -331,7 +339,10 @@ impl TranscriptionService {
                 true
             }
             Err(failure) => {
-                tracing::warn!("[transcription] could not download {} again: {failure}", model.id);
+                tracing::warn!(
+                    "[transcription] could not download {} again: {failure}",
+                    model.id
+                );
                 self.prepare_failed(&failure.into(), false);
                 false
             }

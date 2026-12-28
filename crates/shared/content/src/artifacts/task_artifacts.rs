@@ -13,7 +13,8 @@ use serde_json::Value;
 use thiserror::Error;
 
 use super::platforms::{
-    artifact_key, artifact_name_from_url, artifact_platform_of, artifact_short_link, parse_artifact_url,
+    artifact_key, artifact_name_from_url, artifact_platform_of, artifact_short_link,
+    parse_artifact_url,
 };
 use crate::js;
 
@@ -46,12 +47,14 @@ pub struct ArtifactMergeResult {
 #[must_use]
 pub fn clean_artifact_name(name: Option<&str>) -> Option<String> {
     let one_line = js::collapse_spaces(name.unwrap_or_default());
-    js::filled(Some(js::trim(&one_line))).map(|name| js::first_units(name, MAX_ARTIFACT_NAME_LENGTH))
+    js::filled(Some(js::trim(&one_line)))
+        .map(|name| js::first_units(name, MAX_ARTIFACT_NAME_LENGTH))
 }
 
 /// Names a row. Where the name came from is only kept for a name nobody chose, and an empty text is no place.
 fn set_name(artifact: &mut TaskArtifact, name: Option<String>, name_from: Option<NameFrom>) {
-    artifact.name_from = name_from.filter(|name_from| name.is_some() && !name_from.as_str().is_empty());
+    artifact.name_from =
+        name_from.filter(|name_from| name.is_some() && !name_from.as_str().is_empty());
     artifact.name = name;
 }
 
@@ -80,7 +83,10 @@ pub fn apply_artifact_changes(
     changes: &TaskArtifactChanges,
     now: &str,
 ) -> ArtifactMergeResult {
-    let source = changes.source.clone().unwrap_or(TaskArtifactSource::User.into());
+    let source = changes
+        .source
+        .clone()
+        .unwrap_or(TaskArtifactSource::User.into());
     let ArtifactState {
         mut artifacts,
         mut dismissed,
@@ -89,7 +95,8 @@ pub fn apply_artifact_changes(
         .iter()
         .map(|artifact| artifact_key(&artifact.url))
         .collect();
-    let mut dismissed_keys: HashSet<String> = dismissed.iter().map(|link| artifact_key(link)).collect();
+    let mut dismissed_keys: HashSet<String> =
+        dismissed.iter().map(|link| artifact_key(link)).collect();
     let mut changed = false;
     let mut added = Vec::new();
 
@@ -149,7 +156,9 @@ pub fn apply_artifact_changes(
             continue;
         }
         let is_dismissed = dismissed_keys.contains(&key);
-        if (is_dismissed && source == TaskArtifactSource::Detected) || artifacts.len() >= MAX_TASK_ARTIFACTS {
+        if (is_dismissed && source == TaskArtifactSource::Detected)
+            || artifacts.len() >= MAX_TASK_ARTIFACTS
+        {
             continue;
         }
         let mut artifact = TaskArtifact {
@@ -171,7 +180,10 @@ pub fn apply_artifact_changes(
     }
 
     ArtifactMergeResult {
-        state: ArtifactState { artifacts, dismissed },
+        state: ArtifactState {
+            artifacts,
+            dismissed,
+        },
         changed,
         added,
     }
@@ -202,7 +214,13 @@ pub fn fold_artifacts(state: &ArtifactState) -> (ArtifactState, bool) {
     keep_newest(&mut dismissed);
     let changed = rows.len() != state.artifacts.len() || dismissed != state.dismissed;
     let artifacts = rows.into_values().collect();
-    (ArtifactState { artifacts, dismissed }, changed)
+    (
+        ArtifactState {
+            artifacts,
+            dismissed,
+        },
+        changed,
+    )
 }
 
 /// The first name the lists give each of the links with these keys.
@@ -228,9 +246,15 @@ pub fn artifact_names_by_key<'lists>(
 }
 
 /// Gives each row with no name the one another task gave the same link. Whether any row got one.
-pub fn borrow_artifact_names(artifacts: &mut [TaskArtifact], names: &IndexMap<String, String>) -> bool {
+pub fn borrow_artifact_names(
+    artifacts: &mut [TaskArtifact],
+    names: &IndexMap<String, String>,
+) -> bool {
     let mut borrowed = false;
-    for artifact in artifacts.iter_mut().filter(|artifact| artifact.name.is_none()) {
+    for artifact in artifacts
+        .iter_mut()
+        .filter(|artifact| artifact.name.is_none())
+    {
         if let Some(name) = names.get(&artifact_key(&artifact.url)) {
             set_name(
                 artifact,
@@ -258,7 +282,8 @@ fn read_artifact(entry: &Value) -> Option<TaskArtifact> {
         added_at: text("added_at").unwrap_or_default().to_owned(),
         account_id: text("account_id").map(str::to_owned),
     };
-    let name_from = text("name_from").and_then(|name_from| name_from.parse::<TaskArtifactNameFrom>().ok());
+    let name_from =
+        text("name_from").and_then(|name_from| name_from.parse::<TaskArtifactNameFrom>().ok());
     set_name(
         &mut artifact,
         text("name").map(str::to_owned),
@@ -271,7 +296,11 @@ fn read_artifact(entry: &Value) -> Option<TaskArtifact> {
 #[must_use]
 pub fn parse_stored_artifacts(raw: Option<&str>) -> Vec<TaskArtifact> {
     let value = js::filled(raw).and_then(js::parse_json);
-    let entries = value.as_ref().and_then(Value::as_array).into_iter().flatten();
+    let entries = value
+        .as_ref()
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten();
     entries.filter_map(read_artifact).collect()
 }
 
@@ -314,8 +343,14 @@ pub fn artifact_display_name(artifact: &TaskArtifact) -> String {
 pub fn has_artifact_changes(changes: Option<&TaskArtifactChanges>) -> bool {
     changes.is_some_and(|changes| {
         changes.add.as_ref().is_some_and(|add| !add.is_empty())
-            || changes.remove.as_ref().is_some_and(|remove| !remove.is_empty())
-            || changes.rename.as_ref().is_some_and(|rename| !rename.is_empty())
+            || changes
+                .remove
+                .as_ref()
+                .is_some_and(|remove| !remove.is_empty())
+            || changes
+                .rename
+                .as_ref()
+                .is_some_and(|rename| !rename.is_empty())
     })
 }
 
@@ -420,14 +455,23 @@ pub fn list_artifacts(
             *count += 1;
             if *count > 1 {
                 let mut query = url.iter().flat_map(|url| url.query_pairs());
-                let frame = query.find(|(key, _)| key == "node-id").map(|(_, frame)| frame);
+                let frame = query
+                    .find(|(key, _)| key == "node-id")
+                    .map(|(_, frame)| frame);
                 name = match frame.filter(|frame| !frame.is_empty()) {
-                    Some(frame) => t!("{baseName}, frame {frame}", baseName = base_name, frame = frame),
+                    Some(frame) => t!(
+                        "{baseName}, frame {frame}",
+                        baseName = base_name,
+                        frame = frame
+                    ),
                     None => format!("{base_name} ({count})"),
                 };
             }
         }
-        let host = url.as_ref().and_then(|url| url.host_str()).unwrap_or_default();
+        let host = url
+            .as_ref()
+            .and_then(|url| url.host_str())
+            .unwrap_or_default();
         ArtifactListItem {
             artifact: artifact.clone(),
             name,

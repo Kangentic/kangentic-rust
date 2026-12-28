@@ -15,8 +15,9 @@ use kangentic_artifacts::error::{ArtifactError, Result};
 use kangentic_artifacts::publish::build::{PublishBuild, UnfinishedPage};
 use kangentic_artifacts::publish::buttons::PublishButtonsShown;
 use kangentic_artifacts::publish::publisher::{
-    AGENT_BUSY_PUBLISHING, ALREADY_PUBLISHING, ArtifactPublisher, BoundPublish, NO_PUBLISHING_AGENT,
-    PUBLISH_DEADLINE, PUBLISH_LINK_GRACE, PublishHost, PublishRequest, WritePublish,
+    AGENT_BUSY_PUBLISHING, ALREADY_PUBLISHING, ArtifactPublisher, BoundPublish,
+    NO_PUBLISHING_AGENT, PUBLISH_DEADLINE, PUBLISH_LINK_GRACE, PublishHost, PublishRequest,
+    WritePublish,
 };
 use kangentic_artifacts::publish::report::{PublishReports, PublishToolOutcome};
 use kangentic_artifacts::publish::wiring::{AppPublishHost, AppPublishParts};
@@ -24,8 +25,8 @@ use kangentic_artifacts::store::{ArtifactFileInput, LocalArtifactStore, SaveVers
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_content::artifacts::local_artifacts::publish_button_key;
 use kangentic_shared_types::{
-    ArtifactPublishEndedEvent, ArtifactPublishEndedEventOutcome, ArtifactPublishFailure, ArtifactPublishing,
-    LocalArtifactPublishedForm, LocalArtifactsChangedEvent, Number,
+    ArtifactPublishEndedEvent, ArtifactPublishEndedEventOutcome, ArtifactPublishFailure,
+    ArtifactPublishing, LocalArtifactPublishedForm, LocalArtifactsChangedEvent, Number,
 };
 use serde_json::json;
 use tokio::sync::oneshot;
@@ -33,7 +34,8 @@ use tokio::task::{JoinHandle, yield_now};
 use tokio::time::{Instant, sleep};
 
 use crate::app::{
-    FakeDatabases, FakeReports, FakeSessions, FakeTerminals, FakeWindows, PasteEnd, Pasted, local_artifacts,
+    FakeDatabases, FakeReports, FakeSessions, FakeTerminals, FakeWindows, PasteEnd, Pasted,
+    local_artifacts,
 };
 use crate::support::{MemoryFs, ROOT, machine, plain_error};
 
@@ -133,7 +135,13 @@ impl PublishHost for Host {
         Ok(Some("Redesign the checkout".to_owned()))
     }
 
-    fn button_shown(&self, project_id: &str, task_id: &str, artifact_id: &str, version: Number) -> bool {
+    fn button_shown(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        artifact_id: &str,
+        version: Number,
+    ) -> bool {
         let key = format!("{project_id}:{task_id}:{artifact_id}:{version}");
         self.shown_button == Some(key.as_str())
     }
@@ -160,7 +168,11 @@ impl PublishHost for Host {
         failure: ArtifactPublishFailure,
         publish_tool: PublishToolOutcome,
     ) {
-        let report = format!("{session_id} {} {}", failure.as_str(), publish_tool.as_str());
+        let report = format!(
+            "{session_id} {} {}",
+            failure.as_str(),
+            publish_tool.as_str()
+        );
         self.no_link.lock().unwrap().push(report);
     }
 }
@@ -200,7 +212,10 @@ impl Rig {
                 "nextVersion": 3,
                 "createdAt": "2026-12-08T00:00:00.000Z", "updatedAt": "2026-12-09T00:00:00.000Z",
             });
-            memory.put(&format!("{ROOT}/task-1/{id}/artifact.json"), &record.to_string());
+            memory.put(
+                &format!("{ROOT}/task-1/{id}/artifact.json"),
+                &record.to_string(),
+            );
         }
         Self {
             publisher: ArtifactPublisher::new(host.clone(), host.order.clone()),
@@ -319,7 +334,9 @@ async fn is_refused_when_no_design_agent_can_publish_or_the_version_is_gone() {
         .refusal(|request| request.design_agent_session = Box::pin(ready(Ok(None))))
         .await;
     assert_eq!(refused.as_deref(), Some(NO_PUBLISHING_AGENT));
-    let refused = rig.refusal(|request| request.version = Number::from(5)).await;
+    let refused = rig
+        .refusal(|request| request.version = Number::from(5))
+        .await;
     assert_eq!(refused.as_deref(), Some("That version is gone."));
     let refused = rig
         .refusal(|request| "art000000009".clone_into(&mut request.artifact_id))
@@ -412,7 +429,10 @@ async fn asks_nothing_of_an_agent_that_exited_before_its_turn_or_its_files() {
     rig.publisher.on_session_gone(AGENT, false);
     drop(note);
     publishing.await.unwrap().unwrap();
-    assert_eq!((rig.pasted(), rig.ends()), (0, vec!["agent-exited".to_owned()]));
+    assert_eq!(
+        (rig.pasted(), rig.ends()),
+        (0, vec!["agent-exited".to_owned()])
+    );
 
     let rig = Rig::new();
     let (finish, build) = writes_later();
@@ -420,7 +440,10 @@ async fn asks_nothing_of_an_agent_that_exited_before_its_turn_or_its_files() {
     rig.publisher.on_session_gone(AGENT, false);
     assert!(finish.send(Ok(page_build())).is_ok());
     publishing.await.unwrap().unwrap();
-    assert_eq!((rig.pasted(), rig.ends()), (0, vec!["agent-exited".to_owned()]));
+    assert_eq!(
+        (rig.pasted(), rig.ends()),
+        (0, vec!["agent-exited".to_owned()])
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -485,7 +508,11 @@ async fn the_link_becomes_the_artifacts_page_and_never_a_link_of_the_task() {
     rig.links(&[PAGE]).await;
     let bound = rig.host.bound.lock().unwrap()[0].clone();
     assert_eq!(
-        (bound.artifact_id.as_str(), bound.version, bound.url.as_str()),
+        (
+            bound.artifact_id.as_str(),
+            bound.version,
+            bound.url.as_str()
+        ),
         ("art000000001", Number::from(2), PAGE)
     );
     assert_eq!(bound.account_id.as_deref(), Some("account-1"));
@@ -606,7 +633,10 @@ async fn takes_no_other_publish_until_the_turn_it_timed_out_in_ends() {
     assert_eq!(rig.ends(), ["timed-out"]);
 
     let second = |request: &mut PublishRequest| "art000000002".clone_into(&mut request.artifact_id);
-    assert_eq!(rig.refusal(second).await.as_deref(), Some(AGENT_BUSY_PUBLISHING));
+    assert_eq!(
+        rig.refusal(second).await.as_deref(),
+        Some(AGENT_BUSY_PUBLISHING)
+    );
     rig.links(&[PAGE]).await;
     assert_eq!(rig.bound(), NONE);
     rig.turn_ended(1_000);
@@ -706,7 +736,9 @@ fn a_failed_publish_is_reported_once_for_each_kind() {
 
 #[test]
 fn the_publish_button_is_found_in_whichever_window_shows_it() {
-    let key = |version: u32| publish_button_key("project-1", "task-1", "art000000001", Number::from(version));
+    let key = |version: u32| {
+        publish_button_key("project-1", "task-1", "art000000001", Number::from(version))
+    };
     let shown = PublishButtonsShown::default();
     shown.sync(1, vec![]);
     shown.sync(7, vec![key(2)]);
@@ -739,7 +771,8 @@ impl App {
     async fn new() -> Self {
         let databases = FakeDatabases::new();
         let task_id = databases.add_task("Redesign the checkout");
-        let store = LocalArtifactStore::new(Arc::new(MemoryFs::default()), Arc::default(), machine());
+        let store =
+            LocalArtifactStore::new(Arc::new(MemoryFs::default()), Arc::default(), machine());
         let page = SaveVersionInput {
             task_id: task_id.clone(),
             name: Some("Pricing page".to_owned()),
@@ -821,7 +854,9 @@ async fn a_published_link_is_kept_with_the_artifact_and_on_the_board() {
     let heard = events.clone();
     let _listening = app
         .changed
-        .listen(move |event: &LocalArtifactsChangedEvent| heard.lock().unwrap().push(event.clone()));
+        .listen(move |event: &LocalArtifactsChangedEvent| {
+            heard.lock().unwrap().push(event.clone())
+        });
     app.host.bind(app.bound(&app.artifact_id)).await.unwrap();
     let artifact = app
         .store
@@ -889,8 +924,14 @@ async fn the_app_says_what_a_publish_asks_it() {
         is_entered: true,
         failure: Some(failure),
     });
-    let refused = app.host.submit(AGENT, "Publish it".to_owned()).await.unwrap_err();
-    assert!(matches!(refused, ArtifactError::Refused(message) if message == "The agent never took it."));
+    let refused = app
+        .host
+        .submit(AGENT, "Publish it".to_owned())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(refused, ArtifactError::Refused(message) if message == "The agent never took it.")
+    );
     let pasted = Pasted {
         session_id: AGENT.to_owned(),
         text: "Publish it".to_owned(),

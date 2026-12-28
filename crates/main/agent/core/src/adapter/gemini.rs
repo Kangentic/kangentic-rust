@@ -7,11 +7,14 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_gemini as shared;
 use kangentic_agent_gemini::AgentServices;
 use kangentic_agent_gemini::gemini::GeminiAdapter;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, TranscriptToolCounts,
+    TranscriptUsage,
 };
 
 use super::convert::usage_model;
@@ -20,10 +23,10 @@ use super::errors::Failure;
 use super::facts::keys;
 use super::run::{blocking, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, ConversationProof,
-    Feature, GoneConversation, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, PromptDelivery,
-    RunTranscript, SettingsChangeSpec, SpawnCommandOptions, SubagentTranscriptSignature, Variables,
-    WindowRequest,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation,
+    ConversationProof, Feature, GoneConversation, ParsedSubagentUsage, ParsedTranscript,
+    ParsedTranscriptWindow, PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
+    SubagentTranscriptSignature, Variables, WindowRequest,
 };
 
 pub struct GeminiAgent {
@@ -138,7 +141,11 @@ pub(super) fn spawn_options(options: &SpawnCommandOptions) -> shared::SpawnComma
 impl AgentAdapter for GeminiAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
         waits(async move { adapter.discover_capabilities(&cli_path).await })
     }
@@ -196,7 +203,10 @@ impl AgentAdapter for GeminiAgent {
         })
     }
 
-    fn prove_conversation_gone(&self, conversation: GoneConversation) -> Option<Asked<ConversationProof>> {
+    fn prove_conversation_gone(
+        &self,
+        conversation: GoneConversation,
+    ) -> Option<Asked<ConversationProof>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             adapter
@@ -258,7 +268,10 @@ impl AgentAdapter for GeminiAgent {
         }))
     }
 
-    fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
+    fn stat_subagent_transcripts(
+        &self,
+        conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
         subagent_signature!(self.adapter.stat_subagent_transcripts(
             &conversation.agent_session_id,
             &conversation.cwd,
@@ -267,7 +280,10 @@ impl AgentAdapter for GeminiAgent {
         ))
     }
 
-    fn parse_subagent_usage(&self, conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             subagent_usage!(adapter.parse_subagent_usage(
@@ -344,7 +360,11 @@ impl AgentAdapter for GeminiAgent {
         }))
     }
 
-    fn on_worktree_removed(&self, worktree_path: &str, place: Option<&CliPlace>) -> Option<Asked<()>> {
+    fn on_worktree_removed(
+        &self,
+        worktree_path: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<Asked<()>> {
         let adapter = self.adapter.clone();
         let (path, place) = (worktree_path.to_owned(), place.cloned());
         Some(blocking(move || {

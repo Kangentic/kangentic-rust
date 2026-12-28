@@ -63,7 +63,10 @@ pub type IsSynthetic = fn(&SessionEvent) -> bool;
 
 /// `agentTurnEventOf(event)`: `None` for an event that says nothing of the agent's own turns.
 #[must_use]
-pub fn agent_turn_event_of(event: &SessionEvent, is_synthetic: IsSynthetic) -> Option<AgentTurnEvent> {
+pub fn agent_turn_event_of(
+    event: &SessionEvent,
+    is_synthetic: IsSynthetic,
+) -> Option<AgentTurnEvent> {
     // What a subagent does carries no paste in.
     if event.subagent_id.is_some() || is_synthetic(event) {
         return None;
@@ -74,7 +77,9 @@ pub fn agent_turn_event_of(event: &SessionEvent, is_synthetic: IsSynthetic) -> O
         EventType::ToolEnd => Some(AgentTurnEvent::ToolEnd),
         // The turn goes on once a permission is given.
         EventType::Idle if event.detail.as_deref() == Some(IdleReason::Permission.as_str()) => None,
-        EventType::Idle | EventType::Interrupted | EventType::TurnFailed => Some(AgentTurnEvent::Stop),
+        EventType::Idle | EventType::Interrupted | EventType::TurnFailed => {
+            Some(AgentTurnEvent::Stop)
+        }
         _ => None,
     }
 }
@@ -123,7 +128,11 @@ impl State {
     }
 
     /// Takes out the sends of a session that are answered.
-    fn end(&mut self, session_id: &str, is_answered: impl Fn(&WaitingSend) -> bool) -> Vec<AnswerSend> {
+    fn end(
+        &mut self,
+        session_id: &str,
+        is_answered: impl Fn(&WaitingSend) -> bool,
+    ) -> Vec<AnswerSend> {
         let answered = self.waiting.extract_if(.., |_, waiting| {
             waiting.send.session_id == session_id && is_answered(waiting)
         });
@@ -235,13 +244,17 @@ impl AnswerTurns {
         if reads_hooks {
             match event {
                 AgentTurnEvent::Prompt | AgentTurnEvent::ToolEnd => {
-                    for waiting in state.sends_of(session_id).filter(|waiting| waiting.is_landed) {
+                    for waiting in state
+                        .sends_of(session_id)
+                        .filter(|waiting| waiting.is_landed)
+                    {
                         waiting.has_work_after_landing = true;
                     }
                 }
                 AgentTurnEvent::Stop => {
                     answered = state.end(session_id, |waiting| {
-                        waiting.is_landed && (!waiting.has_unread_turn || waiting.has_work_after_landing)
+                        waiting.is_landed
+                            && (!waiting.has_unread_turn || waiting.has_work_after_landing)
                     });
                     // The turn ended without the paste, which the agent runs next.
                     for waiting in state.sends_of(session_id) {

@@ -20,8 +20,8 @@ pub use refusal::Caller;
 pub use server::{McpServer, NetworkConfig, StartError, ToolHost};
 pub use tokio_util::sync::CancellationToken;
 pub use tool::{
-    Access, Content, Definition, DuplicateTool, Next, ResourceLink, Tool, ToolCall, ToolFailure, ToolResult,
-    Tools,
+    Access, Content, Definition, DuplicateTool, Next, ResourceLink, Tool, ToolCall, ToolFailure,
+    ToolResult, Tools,
 };
 
 // The unit tests share the example's tools, which name this crate from the outside.

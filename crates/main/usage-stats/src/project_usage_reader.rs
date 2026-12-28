@@ -146,7 +146,8 @@ type Read<Answer> = Result<Answer, UsageReadError>;
 pub trait UsageReader {
     fn usage_totals(&self, window: &UsageWindow) -> impl Future<Output = Read<UsageWindowTotals>>;
 
-    fn usage_rollup(&self, window: &UsageWindow) -> impl Future<Output = Read<Vec<UsageRollupRow>>>;
+    fn usage_rollup(&self, window: &UsageWindow)
+    -> impl Future<Output = Read<Vec<UsageRollupRow>>>;
 
     fn usage_cost_groups(
         &self,
@@ -174,7 +175,10 @@ pub trait UsageReader {
         session_record_ids: &[String],
     ) -> impl Future<Output = Read<RepresentedSums>>;
 
-    fn subagent_totals(&self, window: &UsageWindow) -> impl Future<Output = Read<Vec<SubagentUsageTotals>>>;
+    fn subagent_totals(
+        &self,
+        window: &UsageWindow,
+    ) -> impl Future<Output = Read<Vec<SubagentUsageTotals>>>;
 
     /// The time of the oldest turn there is, in any window.
     fn earliest_turn_ms(&self) -> impl Future<Output = Read<Option<Number>>>;

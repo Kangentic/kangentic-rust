@@ -8,7 +8,8 @@ use std::collections::HashSet;
 use indexmap::IndexMap;
 use kangentic_i18n::{Message, msg};
 use kangentic_shared_types::{
-    Number, OrUnknown, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype, TranscriptToolApproval,
+    Number, OrUnknown, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype,
+    TranscriptToolApproval,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -83,7 +84,9 @@ pub fn build_results_by_use_id<Entry: Borrow<TranscriptEntry>>(
                 content,
                 is_error: is_error.unwrap_or(false),
                 ts: Some(*ts),
-                approval: approval.as_ref().filter(|approval| !approval.as_str().is_empty()),
+                approval: approval
+                    .as_ref()
+                    .filter(|approval| !approval.as_str().is_empty()),
                 plan: plan.as_deref().filter(|plan| !plan.is_empty()),
             };
             results.insert(tool_use_id.as_str(), result);
@@ -94,7 +97,10 @@ pub fn build_results_by_use_id<Entry: Borrow<TranscriptEntry>>(
 
 /// The plan a tool call shows: its own, or its result's.
 #[must_use]
-pub fn presented_plan<'a>(input: &'a Value, result: Option<&ToolResultForUse<'a>>) -> Option<&'a str> {
+pub fn presented_plan<'a>(
+    input: &'a Value,
+    result: Option<&ToolResultForUse<'a>>,
+) -> Option<&'a str> {
     parse_plan_tool(input).or_else(|| result?.plan.filter(|plan| !plan.is_empty()))
 }
 
@@ -105,7 +111,9 @@ fn clean(text: &str) -> String {
 fn render_system_entry(subtype: &OrUnknown<TranscriptSystemSubtype>, text: &str) -> String {
     let clean = clean(text);
     match subtype.known() {
-        Some(TranscriptSystemSubtype::Compaction) => format!("## Conversation compacted\n\n{clean}"),
+        Some(TranscriptSystemSubtype::Compaction) => {
+            format!("## Conversation compacted\n\n{clean}")
+        }
         Some(TranscriptSystemSubtype::Command) => format!("`[command: {clean}]`"),
         Some(TranscriptSystemSubtype::Truncated) => format!("_{clean}_"),
         Some(TranscriptSystemSubtype::SessionBoundary) => format!("## {clean}"),
@@ -117,7 +125,11 @@ fn render_system_entry(subtype: &OrUnknown<TranscriptSystemSubtype>, text: &str)
 
 /// A tool call with its input and result, or the plan it shows.
 #[must_use]
-pub fn render_tool_call_markdown(name: &str, input: &Value, result: Option<&ToolResultForUse<'_>>) -> String {
+pub fn render_tool_call_markdown(
+    name: &str,
+    input: &Value,
+    result: Option<&ToolResultForUse<'_>>,
+) -> String {
     if let Some(plan) = presented_plan(input, result) {
         let approval = result
             .and_then(|result| result.approval)
@@ -147,12 +159,17 @@ pub fn render_assistant_blocks_markdown(
         .iter()
         .filter_map(|block| match block {
             TranscriptBlock::Text { text } => Some(clean(text)),
-            TranscriptBlock::Thinking { text } => {
-                Some(format!("> _thinking_\n\n> {}", clean(text).replace('\n', "\n> ")))
-            }
-            TranscriptBlock::ToolUse { id, name, input, .. } => {
-                Some(render_tool_call_markdown(name, input, results.get(id.as_str())))
-            }
+            TranscriptBlock::Thinking { text } => Some(format!(
+                "> _thinking_\n\n> {}",
+                clean(text).replace('\n', "\n> ")
+            )),
+            TranscriptBlock::ToolUse {
+                id, name, input, ..
+            } => Some(render_tool_call_markdown(
+                name,
+                input,
+                results.get(id.as_str()),
+            )),
             TranscriptBlock::Unknown(_) => None,
         })
         .collect();
@@ -183,14 +200,18 @@ pub fn transcript_to_markdown<Entry: Borrow<TranscriptEntry>>(entries: &[Entry])
     let mut orphans = String::new();
     for entry in entries {
         match entry.borrow() {
-            TranscriptEntry::User { text, .. } => sections.push(format!("## User\n\n{}", clean(text))),
+            TranscriptEntry::User { text, .. } => {
+                sections.push(format!("## User\n\n{}", clean(text)))
+            }
             TranscriptEntry::System { subtype, text, .. } => {
                 sections.push(render_system_entry(subtype, text));
             }
             TranscriptEntry::Assistant { model, blocks, .. } => {
                 let blocks = render_assistant_blocks_markdown(blocks, &results);
                 sections.push(match model.as_deref() {
-                    Some(model) if !model.is_empty() => format!("## Assistant ({model})\n\n{blocks}"),
+                    Some(model) if !model.is_empty() => {
+                        format!("## Assistant ({model})\n\n{blocks}")
+                    }
                     _ => format!("## Assistant\n\n{blocks}"),
                 });
             }
@@ -211,7 +232,9 @@ pub fn transcript_to_markdown<Entry: Borrow<TranscriptEntry>>(entries: &[Entry])
                     format!("`{tool_use_id}`")
                 };
                 let content = strip_ansi_escapes(content);
-                orphans.push_str(&format!("\n\n**{label} for {call}:**\n\n```\n{content}\n```"));
+                orphans.push_str(&format!(
+                    "\n\n**{label} for {call}:**\n\n```\n{content}\n```"
+                ));
             }
             TranscriptEntry::ToolResult { .. } | TranscriptEntry::Unknown(_) => {}
         }
@@ -263,7 +286,12 @@ pub fn filter_transcript_view(
     match view {
         TranscriptView::Full => Cow::Borrowed(entries),
         TranscriptView::Responses => entries.iter().filter_map(only_text).collect(),
-        TranscriptView::Result => entries.iter().rev().find_map(only_text).into_iter().collect(),
+        TranscriptView::Result => entries
+            .iter()
+            .rev()
+            .find_map(only_text)
+            .into_iter()
+            .collect(),
     }
 }
 
@@ -277,7 +305,9 @@ fn entry_contains(
         TranscriptEntry::ToolResult { content, .. } => contains(content),
         TranscriptEntry::Assistant { blocks, .. } => blocks.iter().any(|block| match block {
             TranscriptBlock::Text { text } | TranscriptBlock::Thinking { text } => contains(text),
-            TranscriptBlock::ToolUse { id, name, input, .. } => {
+            TranscriptBlock::ToolUse {
+                id, name, input, ..
+            } => {
                 contains(name)
                     || contains(&js::stringify_pretty(input))
                     || results
@@ -308,7 +338,8 @@ impl Term {
     /// `text.toLowerCase().includes(term)`
     fn is_in(&mut self, text: &str) -> bool {
         // The only two characters outside ASCII whose lowercase has an ASCII letter in it.
-        let is_plain = self.lowercase.is_ascii() && !text.contains('\u{130}') && !text.contains('\u{212a}');
+        let is_plain =
+            self.lowercase.is_ascii() && !text.contains('\u{130}') && !text.contains('\u{212a}');
         if !is_plain {
             return text.to_lowercase().contains(&self.lowercase);
         }
@@ -321,7 +352,10 @@ impl Term {
 
 /// The entries with the term in them, in capitals or not. A tool call that matches keeps its result.
 #[must_use]
-pub fn search_transcript<'a>(entries: &'a [TranscriptEntry], term: &str) -> Vec<&'a TranscriptEntry> {
+pub fn search_transcript<'a>(
+    entries: &'a [TranscriptEntry],
+    term: &str,
+) -> Vec<&'a TranscriptEntry> {
     let mut term = Term::new(term);
     if term.lowercase.is_empty() {
         return entries.iter().collect();
@@ -366,7 +400,10 @@ pub fn slice_transcript_around_uuid<'a>(
     uuid: &str,
     context: usize,
 ) -> &'a [TranscriptEntry] {
-    match entries.iter().position(|entry| uuid_of(entry) == Some(uuid)) {
+    match entries
+        .iter()
+        .position(|entry| uuid_of(entry) == Some(uuid))
+    {
         Some(index) => {
             let end = index.saturating_add(context).saturating_add(1);
             &entries[index.saturating_sub(context)..end.min(entries.len())]
@@ -391,7 +428,10 @@ const SCAFFOLD_PER_ENTRY: usize = 20;
 const SCAFFOLD_PER_BLOCK: usize = 40;
 
 /// About how long an entry is once rendered, in UTF-16 units. A result counts with its call.
-fn estimate_entry_cost(entry: &TranscriptEntry, results: &IndexMap<&str, ToolResultForUse<'_>>) -> usize {
+fn estimate_entry_cost(
+    entry: &TranscriptEntry,
+    results: &IndexMap<&str, ToolResultForUse<'_>>,
+) -> usize {
     match entry {
         TranscriptEntry::User { text, .. } | TranscriptEntry::System { text, .. } => {
             js::length(text) + SCAFFOLD_PER_ENTRY
@@ -399,8 +439,12 @@ fn estimate_entry_cost(entry: &TranscriptEntry, results: &IndexMap<&str, ToolRes
         TranscriptEntry::Assistant { blocks, .. } => {
             let blocks = blocks.iter().map(|block| {
                 let length = match block {
-                    TranscriptBlock::Text { text } | TranscriptBlock::Thinking { text } => js::length(text),
-                    TranscriptBlock::ToolUse { id, name, input, .. } => {
+                    TranscriptBlock::Text { text } | TranscriptBlock::Thinking { text } => {
+                        js::length(text)
+                    }
+                    TranscriptBlock::ToolUse {
+                        id, name, input, ..
+                    } => {
                         js::length(name)
                             + js::length(&js::stringify_pretty(input))
                             + results
@@ -431,7 +475,10 @@ pub fn render_transcript_budgeted<Entry: Borrow<TranscriptEntry>>(
         Some(tail) if tail > 0 => entries.len().saturating_sub(tail),
         _ => 0,
     };
-    let tailed: Vec<&TranscriptEntry> = entries[omitted_by_tail..].iter().map(Borrow::borrow).collect();
+    let tailed: Vec<&TranscriptEntry> = entries[omitted_by_tail..]
+        .iter()
+        .map(Borrow::borrow)
+        .collect();
     let results = build_results_by_use_id(&tailed);
 
     let mut cost = 0;
@@ -508,8 +555,8 @@ mod tests {
 
     #[test]
     fn only_two_characters_have_an_ascii_letter_as_lowercase() {
-        let others =
-            ('\u{80}'..=char::MAX).filter(|other| other.to_lowercase().any(|lower| lower.is_ascii()));
+        let others = ('\u{80}'..=char::MAX)
+            .filter(|other| other.to_lowercase().any(|lower| lower.is_ascii()));
         assert_eq!(others.collect::<String>(), "\u{130}\u{212a}");
     }
 

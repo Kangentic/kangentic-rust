@@ -14,7 +14,9 @@ use kangentic_git_worktrees::work_state::GitWorkDetail;
 use kangentic_pty_lifecycle::turn_settled::{SessionTurns, is_turn_settled};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::git::{task_git_base, task_pr_head};
-use kangentic_shared_domain::sessions::{find_live_command_terminal_session, is_design_agent_session};
+use kangentic_shared_domain::sessions::{
+    find_live_command_terminal_session, is_design_agent_session,
+};
 use kangentic_shared_types::{
     GitActionTarget, GitWorkStateInput, PRState, Session, SessionStatus, SwimlaneRole, Task,
 };
@@ -173,11 +175,17 @@ impl GitActions {
 
     fn running(&self) -> MutexGuard<'_, HashSet<String>> {
         // Nothing here panics halfway a change.
-        self.inner.running.lock().unwrap_or_else(PoisonError::into_inner)
+        self.inner
+            .running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(super) fn staging(&self) -> MutexGuard<'_, HashMap<String, Arc<tokio::sync::Mutex<()>>>> {
-        self.inner.staging.lock().unwrap_or_else(PoisonError::into_inner)
+        self.inner
+            .staging
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// `path.resolve(directory)`, by which a folder is known here.
@@ -218,9 +226,8 @@ impl GitActions {
         let (task, role) = links.open_board(&project_id, |connection| {
             let task = TaskRepository::new(connection, &SystemStamps).get_by_id(task_id)?;
             let lane = match &task {
-                Some(task) => {
-                    SwimlaneRepository::new(connection, &SystemStamps).get_by_id(&task.swimlane_id)?
-                }
+                Some(task) => SwimlaneRepository::new(connection, &SystemStamps)
+                    .get_by_id(&task.swimlane_id)?,
                 None => None,
             };
             Ok((task, lane.and_then(|lane| lane.role)))
@@ -234,7 +241,10 @@ impl GitActions {
             return Err(refused("This task has not started"));
         }
         Ok(ResolvedGitTarget {
-            directory: task.worktree_path.clone().unwrap_or_else(|| project_path.clone()),
+            directory: task
+                .worktree_path
+                .clone()
+                .unwrap_or_else(|| project_path.clone()),
             base_branch: task_git_base(&task, &default_base).to_owned(),
             session_id: self.parts().sessions.live_session_of_task(&task.id),
             target,
@@ -248,7 +258,10 @@ impl GitActions {
     ///
     /// # Errors
     /// When git cannot read the checkout.
-    pub async fn read_target_work(&self, resolved: &ResolvedGitTarget) -> Result<GitWorkDetail, GitError> {
+    pub async fn read_target_work(
+        &self,
+        resolved: &ResolvedGitTarget,
+    ) -> Result<GitWorkDetail, GitError> {
         let task = resolved.task.as_ref();
         let input = GitWorkStateInput {
             worktree_path: Some(resolved.directory.clone()),
@@ -309,8 +322,11 @@ impl GitActions {
         let sessions = &self.parts().sessions;
         let platform = self.git().parts().platform;
         let is_busy = sessions.list().into_iter().any(|session| {
-            let is_of_workflow = filled(session.workflow_id.as_ref().and_then(Option::as_deref)).is_some();
-            if session.status != SessionStatus::Running || is_of_workflow || is_design_agent_session(&session)
+            let is_of_workflow =
+                filled(session.workflow_id.as_ref().and_then(Option::as_deref)).is_some();
+            if session.status != SessionStatus::Running
+                || is_of_workflow
+                || is_design_agent_session(&session)
             {
                 return false;
             }
@@ -322,7 +338,9 @@ impl GitActions {
                 && !is_turn_settled(&**sessions, &session.id, true)
         });
         if is_busy {
-            return Err(refused("The agent is working. Try again when its turn ends."));
+            return Err(refused(
+                "The agent is working. Try again when its turn ends.",
+            ));
         }
         Ok(())
     }

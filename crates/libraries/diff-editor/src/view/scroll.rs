@@ -167,7 +167,11 @@ impl Wheel {
         if self.shift && !is_mac && across == 0.0 {
             (across, down) = (down, 0.0);
         }
-        let speed = if self.alt { FAST * WHEEL_STEP } else { WHEEL_STEP };
+        let speed = if self.alt {
+            FAST * WHEEL_STEP
+        } else {
+            WHEEL_STEP
+        };
         let distance = |notches: f64| {
             // Less than a pixel still moves it by one.
             let distance = notches * speed;
@@ -270,7 +274,14 @@ pub fn fits_across(axis: Axis, room: i64, left: f64, right: f64) -> bool {
 /// Where to scroll across to for a piece of a row to be seen. `covered` is the bar over the right end, and `room` what is
 /// kept free to the right of the piece. A place that is pressed gets no room.
 #[must_use]
-pub fn reveal_across(axis: Axis, covered: i64, room: i64, left: f64, right: f64, by_mouse: bool) -> i64 {
+pub fn reveal_across(
+    axis: Axis,
+    covered: i64,
+    room: i64,
+    left: f64,
+    right: f64,
+    by_mouse: bool,
+) -> i64 {
     let start = float(axis.position());
     let (left, right) = with_room_across(room, left, right, by_mouse);
     nearest(start, start + float(axis.size - covered), left, right)

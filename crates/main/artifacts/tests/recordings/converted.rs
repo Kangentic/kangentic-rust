@@ -10,13 +10,13 @@ use kangentic_artifacts::error::Result;
 use kangentic_artifacts::files::ArtifactCopySource;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::originals::file::{
-    ConvertedFile, FileAtPath, convert_file, convert_file_at, convert_file_with_pictures, decode_text,
-    format_file_size, parse_delimited, safe_file_name, wrapper_page,
+    ConvertedFile, FileAtPath, convert_file, convert_file_at, convert_file_with_pictures,
+    decode_text, format_file_size, parse_delimited, safe_file_name, wrapper_page,
 };
 use kangentic_artifacts::originals::markdown::markdown_html;
 use kangentic_artifacts::picture::{
-    DecodedPicture, ENCODE_TIMEOUT, PICTURE_THREAD_TIMEOUT, PictureError, PictureJob, PictureThreads,
-    PictureWork, Stop,
+    DecodedPicture, ENCODE_TIMEOUT, PICTURE_THREAD_TIMEOUT, PictureError, PictureJob,
+    PictureThreads, PictureWork, Stop,
 };
 use kangentic_artifacts::store::{ArtifactFileInput, FileContent};
 use kangentic_port_fixtures::Case;
@@ -45,7 +45,10 @@ pub fn shown_files(files: &[ArtifactFileInput]) -> Vec<Value> {
         .iter()
         .map(|file| match &file.content {
             FileContent::Bytes(bytes) => {
-                json!([file.path, shortened(String::from_utf8_lossy(bytes).into_owned())])
+                json!([
+                    file.path,
+                    shortened(String::from_utf8_lossy(bytes).into_owned())
+                ])
             }
             FileContent::CopyFrom(source) => {
                 json!([file.path, format!("copy of {}", source.path), source.size])
@@ -72,7 +75,11 @@ fn latin1(text: &str) -> Vec<u8> {
 struct FakeWork(String);
 
 impl PictureWork for FakeWork {
-    fn run(&self, _job: PictureJob, _stop: &Stop) -> std::result::Result<DecodedPicture, PictureError> {
+    fn run(
+        &self,
+        _job: PictureJob,
+        _stop: &Stop,
+    ) -> std::result::Result<DecodedPicture, PictureError> {
         match self.0.as_str() {
             "good" => Ok(DecodedPicture {
                 png: b"png".to_vec(),
@@ -132,10 +139,14 @@ fn a_sample_of_each_kind_becomes_the_page_the_original_makes() {
 async fn an_heic_gets_a_png_beside_it_or_its_card() {
     for case in load("converted-pictures") {
         let (name, answer): (String, String) = (case.argument(0), case.argument(1));
-        let converted =
-            convert_file_with_pictures(Platform::Windows, &name, b"heic".to_vec(), &pictures(&answer))
-                .await
-                .unwrap();
+        let converted = convert_file_with_pictures(
+            Platform::Windows,
+            &name,
+            b"heic".to_vec(),
+            &pictures(&answer),
+        )
+        .await
+        .unwrap();
         case.assert_returns(&shown(&converted));
     }
 }
@@ -150,8 +161,11 @@ struct FakeFile {
 impl FakeFile {
     fn of(case: &Case) -> Self {
         let name: String = case.argument(0);
-        let source =
-            ArtifactCopySource::new(ValueLocation::Local, format!("/files/{name}"), case.argument(1));
+        let source = ArtifactCopySource::new(
+            ValueLocation::Local,
+            format!("/files/{name}"),
+            case.argument(1),
+        );
         Self {
             name,
             source,
@@ -213,13 +227,16 @@ async fn a_picture_thread_that_failed_is_reported_and_a_bad_picture_is_not() {
     for (answer, expected) in [
         (
             "broken",
-            vec![json!({ "file_kind": "heic", "thread_outcome": "failed", "thread_error": "Error" })],
+            vec![
+                json!({ "file_kind": "heic", "thread_outcome": "failed", "thread_error": "Error" }),
+            ],
         ),
         ("unreadable", vec![]),
         ("good", vec![]),
     ] {
         let reports = Arc::new(Reports::default());
-        let conversions = FileConversions::new(Platform::Linux, Arc::new(pictures(answer)), reports.clone());
+        let conversions =
+            FileConversions::new(Platform::Linux, Arc::new(pictures(answer)), reports.clone());
         for _ in 0..2 {
             let converted = conversions.convert("Family photo.heic", b"heic".to_vec());
             assert_eq!(converted.await.unwrap().files[0].path, "Family photo.heic");

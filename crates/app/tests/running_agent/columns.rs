@@ -4,7 +4,10 @@
 //!
 //! The words are those of the adapters in `src/main/automations/adapters` of 0.74.0.
 
-#![expect(clippy::panic, reason = "a test that waits for nothing says what there was")]
+#![expect(
+    clippy::panic,
+    reason = "a test that waits for nothing says what there was"
+)]
 
 use kangentic_artifact_viewer::bridge::messages::automations;
 use kangentic_core_link::Follower;
@@ -38,18 +41,23 @@ impl AgentRun {
     }
 
     pub(super) async fn give_rows(&self, column: &str, rows: &[Value]) {
-        let asked = json!({ "swimlaneId": self.column(column).await, "rows": rows, "projectId": null });
+        let asked =
+            json!({ "swimlaneId": self.column(column).await, "rows": rows, "projectId": null });
         self.ask("automation:replaceForColumn", asked).await;
     }
 
     async fn change_column(&self, column: &str, mut fields: Value) {
         fields["id"] = json!(self.column(column).await);
-        self.ask("swimlane:update", json!({ "input": fields, "projectId": null }))
-            .await;
+        self.ask(
+            "swimlane:update",
+            json!({ "input": fields, "projectId": null }),
+        )
+        .await;
     }
 
     pub(super) async fn new_task(&self, title: &str) -> String {
-        let input = json!({ "title": title, "description": "", "swimlane_id": self.column("To Do").await });
+        let input =
+            json!({ "title": title, "description": "", "swimlane_id": self.column("To Do").await });
         let task = self
             .ask("task:create", json!({ "input": input, "projectId": null }))
             .await;
@@ -80,8 +88,8 @@ impl AgentRun {
             )
             .await;
         let words = |run: &Value| {
-            let [name, status, detail] =
-                ["automation_name", "status", "detail"].map(|key| run[key].as_str().unwrap_or("nothing"));
+            let [name, status, detail] = ["automation_name", "status", "detail"]
+                .map(|key| run[key].as_str().unwrap_or("nothing"));
             format!("{name}: {status}, {detail}")
         };
         runs.as_array().unwrap().iter().map(words).collect()
@@ -175,7 +183,12 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
             "enter",
             json!({ "message": "Look at {{title}}" }),
         ),
-        row("Left", "notify", "exit", json!({ "title": "Left", "body": "" })),
+        row(
+            "Left",
+            "notify",
+            "exit",
+            json!({ "title": "Left", "body": "" }),
+        ),
         row(
             "Go on",
             "move_to_column",
@@ -187,7 +200,12 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
     let script = format!("test -e {}", allowed.display());
     core.give_rows(
         "Testing",
-        &[row("Check", "run_script", "enter", json!({ "script": script }))],
+        &[row(
+            "Check",
+            "run_script",
+            "enter",
+            json!({ "script": script }),
+        )],
     )
     .await;
 
@@ -203,7 +221,10 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
     core.ran(&task, "Hook: succeeded, HTTP 204").await;
     let request = request.await.unwrap();
     assert!(request.starts_with("PUT /hook HTTP/1.1\r\n"), "{request}");
-    assert!(request.to_lowercase().contains("\r\nx-one: 1\r\n"), "{request}");
+    assert!(
+        request.to_lowercase().contains("\r\nx-one: 1\r\n"),
+        "{request}"
+    );
     let (_, body) = request.split_once("\r\n\r\n").unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(body).unwrap(),
@@ -211,22 +232,29 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
     );
     core.ran(&task, "Notice: succeeded, Shown").await;
     let message = format!("Look at {TITLE}");
-    until("the agent has the message", LIMIT, || core.has_read(&message)).await;
-    core.ran(&task, "Message: succeeded, Sent with the move.").await;
+    until("the agent has the message", LIMIT, || {
+        core.has_read(&message)
+    })
+    .await;
+    core.ran(&task, "Message: succeeded, Sent with the move.")
+        .await;
 
     // The message starts a turn, and at its end the card goes on.
     core.ran(&task, "Go on: succeeded, Moved to Testing.").await;
     core.ran(&task, "Left: succeeded, Shown").await;
     assert!(core.is_in(&task, "Testing").await);
 
-    core.ran(&task, "Check: failed, Script exited with code 1.").await;
+    core.ran(&task, "Check: failed, Script exited with code 1.")
+        .await;
     let failed = heard(&mut pushes, automations::OnRunFailed::METHOD).await["notice"].clone();
-    let facts = ["automationName", "columnName", "taskTitle", "status"].map(|key| failed[key].clone());
+    let facts =
+        ["automationName", "columnName", "taskTitle", "status"].map(|key| failed[key].clone());
     assert_eq!(
         facts,
         ["Check", "Testing", TITLE, "failed"].map(|word| json!(word))
     );
-    let again = json!({ "automationId": failed["automationId"], "taskId": task, "projectId": null });
+    let again =
+        json!({ "automationId": failed["automationId"], "taskId": task, "projectId": null });
     let answer = core.ask("automation:runAgain", again.clone()).await;
     assert_eq!(
         (&answer["ok"], &answer["status"]),
@@ -335,17 +363,22 @@ async fn a_column_gives_its_message_and_settings_to_a_new_agent_and_to_one_that_
     assert!(!core.has_read("/model") && !core.has_read("/effort"));
     assert_eq!(core.started_with("--session-id"), 1, "{starts}");
 
-    let paused = json!({ "input": { "id": task, "automations_disabled": true }, "projectId": null });
+    let paused =
+        json!({ "input": { "id": task, "automations_disabled": true }, "projectId": null });
     core.ask("task:update", paused).await;
     core.move_to(&task, "Testing").await;
-    core.ran(&task, "Notice: skipped, Automations are paused for this task.")
-        .await;
+    core.ran(
+        &task,
+        "Notice: skipped, Automations are paused for this task.",
+    )
+    .await;
     core.finish_run().await;
 }
 
 #[tokio::test]
 #[ignore = "needs the VM"]
-async fn an_agent_starts_from_the_backlog_and_in_a_column_that_begins_to_and_moves_with_its_project() {
+async fn an_agent_starts_from_the_backlog_and_in_a_column_that_begins_to_and_moves_with_its_project()
+ {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let item = core
         .ask(
@@ -353,9 +386,9 @@ async fn an_agent_starts_from_the_backlog_and_in_a_column_that_begins_to_and_mov
             json!({ "input": { "title": "From the backlog" } }),
         )
         .await;
-    let promoted =
-        json!({ "backlogTaskIds": [item["id"]], "targetSwimlaneId": core.column("Executing").await });
-    core.ask("backlog:promote", json!({ "input": promoted })).await;
+    let promoted = json!({ "backlogTaskIds": [item["id"]], "targetSwimlaneId": core.column("Executing").await });
+    core.ask("backlog:promote", json!({ "input": promoted }))
+        .await;
     core.agent_with("From the backlog").await;
 
     core.change_column("Testing", json!({ "auto_spawn": false }))
@@ -363,8 +396,14 @@ async fn an_agent_starts_from_the_backlog_and_in_a_column_that_begins_to_and_mov
     let task = core.new_task("Waits for its column").await;
     core.move_to(&task, "Testing").await;
     sleep(TURN_OVER).await;
-    assert_eq!(core.started_with("Waits for its column"), 0, "{}", core.starts());
-    core.change_column("Testing", json!({ "auto_spawn": true })).await;
+    assert_eq!(
+        core.started_with("Waits for its column"),
+        0,
+        "{}",
+        core.starts()
+    );
+    core.change_column("Testing", json!({ "auto_spawn": true }))
+        .await;
     core.agent_with("Waits for its column").await;
 
     // Claude keeps the conversations of a project in a folder that is named after the project's path.

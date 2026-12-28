@@ -26,7 +26,10 @@ fn keeps_the_variables_that_fit() {
             };
             json!([name, value])
         };
-        case.assert_returns(&json!([fits.iter().map(shown).collect::<Vec<_>>(), omitted]));
+        case.assert_returns(&json!([
+            fits.iter().map(shown).collect::<Vec<_>>(),
+            omitted
+        ]));
     }
 }
 

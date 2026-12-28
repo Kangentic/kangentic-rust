@@ -52,7 +52,10 @@ pub fn push_destination(work: &GitWorkDetail) -> Option<PushDestination> {
     if let Some(url) = filled(work.push_url.as_deref()) {
         return Some(PushDestination {
             branch: filled(state.push_target.as_deref())?.to_owned(),
-            label: state.push_repository.clone().unwrap_or_else(|| url.to_owned()),
+            label: state
+                .push_repository
+                .clone()
+                .unwrap_or_else(|| url.to_owned()),
             target: url.to_owned(),
             publish: false,
             by_url: true,
@@ -98,14 +101,17 @@ impl GitActions {
         let mut has_head = true;
         if stage_all {
             has_head = self.has_head(directory, CaptureOptions::default()).await?;
-            let added = self.action_run(directory, &["add", "-A", "--", ":/"]).await?;
+            let added = self
+                .action_run(directory, &["add", "-A", "--", ":/"])
+                .await?;
             if !added.worked() {
                 return Ok(Some(failure_of(GitActionStep::Commit, &added)));
             }
         }
         let git = self.git();
         let committed = if git.remote_git_runner_for(directory).is_some() {
-            self.action_run(directory, &["commit", "-m", message]).await?
+            self.action_run(directory, &["commit", "-m", message])
+                .await?
         } else {
             let files = Arc::clone(&git.parts().files);
             let temp_directory = &self.parts().temp_directory;
@@ -148,7 +154,10 @@ impl GitActions {
             return Ok(Some(for_user(step, message)));
         };
         if !is_passable_target(&destination.target, &destination.branch) {
-            let message = format!("Git cannot push to {}/{}", destination.label, destination.branch);
+            let message = format!(
+                "Git cannot push to {}/{}",
+                destination.label, destination.branch
+            );
             return Ok(Some(for_user(step, message)));
         }
         let mut args = vec!["push".to_owned()];
@@ -195,7 +204,9 @@ impl GitActions {
             }));
         }
         before_merge()?;
-        let merged = self.action_run(directory, &["merge", "--ff-only", sha]).await?;
+        let merged = self
+            .action_run(directory, &["merge", "--ff-only", sha])
+            .await?;
         if merged.worked() {
             return Ok(None);
         }

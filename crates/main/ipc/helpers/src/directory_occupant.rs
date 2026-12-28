@@ -80,7 +80,10 @@ pub fn find_live_session_in_directory(
         exclude_task_id != Some(designs_for.unwrap_or(&session.task_id))
             && workflow_id.is_none_or(str::is_empty)
             && !is_shell_pane_session(session)
-            && matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
+            && matches!(
+                session.status,
+                SessionStatus::Running | SessionStatus::Queued
+            )
             && !session.cwd.is_empty()
             && is_same_directory(platform, &session.cwd, directory)
     };
@@ -112,7 +115,9 @@ pub(crate) fn assert_no_other_agent(
     task_id: &str,
     directory: &str,
 ) -> Result<(), WorktreeError> {
-    let Some(occupant) = find_live_session_in_directory(sessions, platform, directory, Some(task_id)) else {
+    let Some(occupant) =
+        find_live_session_in_directory(sessions, platform, directory, Some(task_id))
+    else {
         return Ok(());
     };
     let blocker = if occupant.is_transient {
@@ -120,14 +125,17 @@ pub(crate) fn assert_no_other_agent(
     } else {
         // Kept from the original: it looks in the project that is open, which need not be the task's.
         let repos = repos.of(None).ok();
-        let task = repos.and_then(|repos| repos.tasks().get_by_id(&occupant.task_id).ok().flatten());
+        let task =
+            repos.and_then(|repos| repos.tasks().get_by_id(&occupant.task_id).ok().flatten());
         Blocker::Task {
             title: task.map(|task| task.title),
         }
     };
-    Err(WorktreeError::Outside(Arc::new(BranchCheckoutBlockedError {
-        directory: directory.to_owned(),
-        blocking_task_id: occupant.task_id,
-        blocker,
-    })))
+    Err(WorktreeError::Outside(Arc::new(
+        BranchCheckoutBlockedError {
+            directory: directory.to_owned(),
+            blocking_task_id: occupant.task_id,
+            blocker,
+        },
+    )))
 }

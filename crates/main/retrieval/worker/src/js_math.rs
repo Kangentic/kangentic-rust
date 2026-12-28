@@ -29,8 +29,9 @@ pub fn log(value: f64) -> f64 {
     // Halves the number when it is above the square root of 2.
     let halved = (mantissa + 0x0009_5f64) & 0x0010_0000;
     let exponent = f64::from(high >> 20) - 1023.0 + f64::from(halved >> 20);
-    let reduced =
-        f64::from_bits(u64::from(mantissa | (halved ^ 0x3ff0_0000)) << 32 | (bits & u64::from(u32::MAX)));
+    let reduced = f64::from_bits(
+        u64::from(mantissa | (halved ^ 0x3ff0_0000)) << 32 | (bits & u64::from(u32::MAX)),
+    );
     let part = reduced - 1.0;
     let whole_high = exponent * LN2_HIGH;
     let whole_low = exponent * LN2_LOW;
@@ -51,7 +52,8 @@ pub fn log(value: f64) -> f64 {
     let square = ratio * ratio;
     let fourth = square * square;
     let odd = fourth * (FACTORS[1] + fourth * (FACTORS[3] + fourth * FACTORS[5]));
-    let even = square * (FACTORS[0] + fourth * (FACTORS[2] + fourth * (FACTORS[4] + fourth * FACTORS[6])));
+    let even =
+        square * (FACTORS[0] + fourth * (FACTORS[2] + fourth * (FACTORS[4] + fourth * FACTORS[6])));
     let rest = even + odd;
     if (0x0006_147a..=0x0006_b851).contains(&mantissa) {
         let half = 0.5 * part * part;

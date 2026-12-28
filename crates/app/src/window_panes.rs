@@ -23,11 +23,19 @@ use crate::window_messages::PanesSaid;
 pub const BROWSER_FOLDER: &str = "browser";
 
 /// The folder of the browser that draws the panes. On Windows it is the app's own.
-const PANES_FOLDER: &str = if cfg!(windows) { BROWSER_FOLDER } else { "panes" };
+const PANES_FOLDER: &str = if cfg!(windows) {
+    BROWSER_FOLDER
+} else {
+    "panes"
+};
 
 /// The panes of a window. This is the one function that names their browser: on Windows the app's own, and elsewhere our
 /// Chromium. On macOS that is in this program, and on Linux in one that lies with the app's other files.
-fn panes_of(opening: &Opening, guard: &RunGuard, thread: Arc<dyn WindowThread>) -> Arc<dyn PaneSystem> {
+fn panes_of(
+    opening: &Opening,
+    guard: &RunGuard,
+    thread: Arc<dyn WindowThread>,
+) -> Arc<dyn PaneSystem> {
     #[cfg(windows)]
     {
         let _ = guard;
@@ -78,7 +86,10 @@ impl WindowThread for NoWindows {
 pub fn panes_without_windows(guard: &RunGuard) -> Arc<dyn PaneSystem> {
     #[cfg(windows)]
     {
-        kangentic_browser_pane::browser_panes(Arc::new(NoWindows), guard.data_dir().join(PANES_FOLDER))
+        kangentic_browser_pane::browser_panes(
+            Arc::new(NoWindows),
+            guard.data_dir().join(PANES_FOLDER),
+        )
     }
     #[cfg(not(windows))]
     chromium_panes(guard, Arc::new(NoWindows), false)
@@ -188,7 +199,9 @@ fn own_pages(app: &AppHandle) -> kangentic_browser_pane_link::OwnPages {
             // SAFETY: Tauri runs this on the thread of the web view.
             match unsafe { webview.controller().CoreWebView2() } {
                 Ok(view) => work(&view),
-                Err(error) => eprintln!("kangentic-app: the page of the window cannot be driven: {error}"),
+                Err(error) => {
+                    eprintln!("kangentic-app: the page of the window cannot be driven: {error}")
+                }
             }
         });
     });
@@ -205,7 +218,11 @@ impl WindowPanes {
     pub fn new(app: &AppHandle, pages: &Arc<Pages>, opening: &Opening) -> Self {
         let handles = pages.handles.clone();
         let server = PaneServer::new(
-            panes_of(opening, &pages.main.guard, Arc::new(ThreadOfWindows(app.clone()))),
+            panes_of(
+                opening,
+                &pages.main.guard,
+                Arc::new(ThreadOfWindows(app.clone())),
+            ),
             Arc::new(move |window| handles.get(window)),
             Arc::new(ToCore(Arc::downgrade(pages))),
             pages.main.runtime.inner().clone(),
@@ -262,7 +279,11 @@ impl WindowPanes {
             }));
         }
         if before.is_none_or(|before| before.is_shown != now.is_shown) {
-            drop(if now.is_shown { there.show() } else { there.hide() });
+            drop(if now.is_shown {
+                there.show()
+            } else {
+                there.hide()
+            });
         }
     }
 
@@ -284,7 +305,12 @@ impl WindowPanes {
 
 /// It does its work at once, so two of one page keep their order.
 #[tauri::command]
-pub fn pane_place(pane: u64, place: PagePanePlace, page: WebviewWindow, pages: State<'_, Arc<Pages>>) {
+pub fn pane_place(
+    pane: u64,
+    place: PagePanePlace,
+    page: WebviewWindow,
+    pages: State<'_, Arc<Pages>>,
+) {
     if let Some(panes) = pages.panes.get() {
         panes.place(pane, page.label(), place);
     }

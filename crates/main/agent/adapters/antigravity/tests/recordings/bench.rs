@@ -13,8 +13,8 @@ use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::{WslDistros, WslExec};
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError, SignalTarget,
-    SpawnOptions,
+    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError,
+    SignalTarget, SpawnOptions,
 };
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -80,7 +80,9 @@ impl Programs {
     pub fn asked(&self) -> Vec<String> {
         let line = |request: &HostExecRequest| match &request.command {
             ExecCommand::Line(line) => line.clone(),
-            ExecCommand::File { file, args } => [std::slice::from_ref(file), args].concat().join(" "),
+            ExecCommand::File { file, args } => {
+                [std::slice::from_ref(file), args].concat().join(" ")
+            }
         };
         self.asked.lock().unwrap().iter().map(line).collect()
     }
@@ -109,7 +111,9 @@ impl Run {
 
     pub fn prints(&self, text: &str) {
         if let Some(child) = &self.child {
-            child.send(ChildEvent::Stdout(text.as_bytes().to_vec())).ok();
+            child
+                .send(ChildEvent::Stdout(text.as_bytes().to_vec()))
+                .ok();
         }
         if let Some(terminal) = &*self.terminal.lock().unwrap() {
             terminal.send(PtyEvent::Data(text.to_owned())).ok();
@@ -300,7 +304,8 @@ impl Bench {
             let terminal = opened.open(file, args, options);
             Box::pin(async move { Ok(terminal) })
         })));
-        let run: WslExec = Arc::new(|args, _| Box::pin(async move { printed(answer_of_the_distro(&args)) }));
+        let run: WslExec =
+            Arc::new(|args, _| Box::pin(async move { printed(answer_of_the_distro(&args)) }));
         let distros = Arc::new(WslDistros::new(run, Arc::new(SystemClock)));
         let targets = CliTargets::new(
             Arc::clone(&off_main),

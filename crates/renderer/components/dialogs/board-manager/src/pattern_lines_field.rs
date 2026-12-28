@@ -83,8 +83,12 @@ impl Lines {
     fn selection(&self, line: usize) -> (usize, usize) {
         let place = |end: Result<Option<u32>, _>| end.ok().flatten().map(|end| end as usize);
         let input = self.input(line);
-        let start = input.as_ref().and_then(|input| place(input.selection_start()));
-        let end = input.as_ref().and_then(|input| place(input.selection_end()));
+        let start = input
+            .as_ref()
+            .and_then(|input| place(input.selection_start()));
+        let end = input
+            .as_ref()
+            .and_then(|input| place(input.selection_end()));
         let start = start.unwrap_or_default();
         (start, end.unwrap_or(start))
     }
@@ -142,7 +146,13 @@ fn edit_of_key(
         }
         Key::Delete if start == end && start == js::length(text) => {
             next.splice(line..=line + 1, [format!("{text}{}", below?)]);
-            Some(Edit::Change(next, Caret { line, offset: start }))
+            Some(Edit::Change(
+                next,
+                Caret {
+                    line,
+                    offset: start,
+                },
+            ))
         }
         Key::ArrowUp if is_plain_arrow => Some(Edit::Move(Caret {
             offset: start.min(js::length(above?)),
@@ -163,7 +173,10 @@ fn pasted(
     selection: (usize, usize),
     text: &str,
 ) -> Option<(Vec<String>, Caret)> {
-    let mut pasted: Vec<String> = split_pattern_lines(text).into_iter().map(str::to_owned).collect();
+    let mut pasted: Vec<String> = split_pattern_lines(text)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
     if pasted.len() < 2 {
         return None;
     }

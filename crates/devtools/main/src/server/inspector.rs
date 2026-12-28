@@ -224,7 +224,11 @@ impl Inspector {
         let Some(root) = self.app.project_root().filter(|root| !root.is_empty()) else {
             return Ok(Reply::ok(&json!([])));
         };
-        let (files, platform, now) = (Arc::clone(&self.parts.files), self.parts.platform, self.now());
+        let (files, platform, now) = (
+            Arc::clone(&self.parts.files),
+            self.parts.platform,
+            self.now(),
+        );
         let ask = ask.clone();
         blocking(move || {
             let logs = Logs {

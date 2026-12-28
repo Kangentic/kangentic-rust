@@ -13,7 +13,9 @@ use kangentic_accounts::folder::{AccountFolders, FolderHost};
 use kangentic_accounts::login::LoginMachine;
 use kangentic_accounts::report::AccountReports;
 use kangentic_accounts::service::SpawnRequest;
-use kangentic_accounts::task_switch::{SwitchRefusal, TaskAccountSwitchResult, switch_task_account};
+use kangentic_accounts::task_switch::{
+    SwitchRefusal, TaskAccountSwitchResult, switch_task_account,
+};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_pty::PtyEvent;
@@ -27,8 +29,8 @@ use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
 use super::account_world::{
-    Agents, HeldRefreshes, Homes, JsonOn, LiveSessions, NothingRead, OfThisThread, Rows, Starts, Terminals,
-    Time, Watches, boot_settled, lock, use_app,
+    Agents, HeldRefreshes, Homes, JsonOn, LiveSessions, NothingRead, OfThisThread, Rows, Starts,
+    Terminals, Time, Watches, boot_settled, lock, use_app,
 };
 use super::bench::{Answer, Bench, NOW, Values, sorted};
 use super::board::{quiet_when_nothing, said, soon};
@@ -59,7 +61,11 @@ impl Names {
         } else {
             "login"
         };
-        let count = self.0.iter().filter(|(_, name)| name.starts_with(kind)).count();
+        let count = self
+            .0
+            .iter()
+            .filter(|(_, name)| name.starts_with(kind))
+            .count();
         let name = format!("{kind}-{}", count + 1);
         self.0.push((id, name.clone()));
         name
@@ -71,14 +77,21 @@ impl Names {
             Value::Array(items) => items.into_iter().map(|item| self.named(item)).collect(),
             Value::Object(members) => {
                 let members = members.into_iter();
-                Value::Object(members.map(|(key, member)| (key, self.named(member))).collect())
+                Value::Object(
+                    members
+                        .map(|(key, member)| (key, self.named(member)))
+                        .collect(),
+                )
             }
             other => other,
         }
     }
 
     fn id_of(&self, value: &Value) -> Value {
-        let known = self.0.iter().find(|(_, name)| Some(&**name) == value.as_str());
+        let known = self
+            .0
+            .iter()
+            .find(|(_, name)| Some(&**name) == value.as_str());
         known.map_or_else(|| value.clone(), |(id, _)| json!(id))
     }
 }
@@ -174,7 +187,9 @@ fn app(bench: &Rc<Bench>, case: &Case) -> App {
         platform: Platform::Linux,
         home_folder: "/home/dev".to_owned(),
         environment: Arc::new(Environment::new),
-        open_terminal: Arc::new(move |file, arguments, options| opened.open(file, arguments, options)),
+        open_terminal: Arc::new(move |file, arguments, options| {
+            opened.open(file, arguments, options)
+        }),
     };
     let watch = Box::new(move |path: &str, on_change| Ok(watching.watch(path, on_change)));
     App {
@@ -195,7 +210,10 @@ fn app(bench: &Rc<Bench>, case: &Case) -> App {
 
 fn switched(answer: TaskAccountSwitchResult) -> Value {
     match answer {
-        TaskAccountSwitchResult::Switched { account_name, agent } => {
+        TaskAccountSwitchResult::Switched {
+            account_name,
+            agent,
+        } => {
             json!({ "ok": true, "accountName": account_name, "agent": agent })
         }
         TaskAccountSwitchResult::Refused {
@@ -203,8 +221,7 @@ fn switched(answer: TaskAccountSwitchResult) -> Value {
             runnable,
             current,
         } => {
-            let mut told =
-                json!({ "ok": false, "reason": reason.as_str(), "runnable": runnable, "current": current });
+            let mut told = json!({ "ok": false, "reason": reason.as_str(), "runnable": runnable, "current": current });
             if let SwitchRefusal::Full { frees_at } = reason {
                 told["freesAt"] = json!(frees_at);
             }
@@ -313,7 +330,9 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             app.fake.now_answers("account-settings", values.get(0));
             app.config_changes.note_accounts_config_changed();
         }
-        "printed" => app.terminals.send(values.get(0), PtyEvent::Data(values.text(1))),
+        "printed" => app
+            .terminals
+            .send(values.get(0), PtyEvent::Data(values.text(1))),
         "exited" => {
             let exit = PtyEvent::Exit {
                 exit_code: 0,
@@ -340,9 +359,10 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "removed" => {
             let session_id = values.text(0);
             let session = Box::new(any_session(&session_id));
-            app.sessions
-                .events
-                .emit(&ManagerEvent::SessionRemoved { session_id, session });
+            app.sessions.events.emit(&ManagerEvent::SessionRemoved {
+                session_id,
+                session,
+            });
         }
         "lock" => {
             let place = TaskLocks::lock(&*app.locks, &values.text(0));
@@ -393,7 +413,11 @@ async fn settle(app: &App, happened: &Rc<RefCell<Happened>>) {
         app.fake.bench.settle();
         let mut happened = happened.borrow_mut();
         let events = app.fake.bench.events();
-        quiet_rounds = if events.is_empty() { quiet_rounds + 1 } else { 0 };
+        quiet_rounds = if events.is_empty() {
+            quiet_rounds + 1
+        } else {
+            0
+        };
         for event in events {
             let event = happened.names.named(event);
             happened.events.push(event);
@@ -430,7 +454,9 @@ async fn step(app: &App, index: usize, step: &[Value], happened: &Rc<RefCell<Hap
         return;
     }
     let values = step[1..].iter();
-    let values: Vec<Value> = values.map(|value| happened.borrow().names.id_of(value)).collect();
+    let values: Vec<Value> = values
+        .map(|value| happened.borrow().names.id_of(value))
+        .collect();
     let answers = happened.clone();
     let ended = move |result: Result<Value, Failure>| {
         let mut happened = answers.borrow_mut();

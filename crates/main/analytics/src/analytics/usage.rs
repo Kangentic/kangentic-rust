@@ -75,7 +75,9 @@ impl UsageFlags {
             Some(Value::Object(flags)) => flags.clone(),
             _ => Map::new(),
         };
-        let domains = file.get("reportedArtifactDomains").and_then(Value::as_array);
+        let domains = file
+            .get("reportedArtifactDomains")
+            .and_then(Value::as_array);
         Self {
             milestones: flags("milestones"),
             feature_first_use: flags("featureFirstUse"),
@@ -90,7 +92,10 @@ impl UsageFlags {
     }
 
     fn to_json(&self) -> String {
-        let version = ("lastRunVersion", self.last_run_version.clone().map(Value::from));
+        let version = (
+            "lastRunVersion",
+            self.last_run_version.clone().map(Value::from),
+        );
         let domains = self.reported_artifact_domains.clone();
         let domains = ("reportedArtifactDomains", domains.map(Value::from));
         let (third, fourth) = if self.domains_come_first {
@@ -227,7 +232,8 @@ impl UsageAnalytics {
     pub fn init(&self, flags_file: &Path) {
         let read = self.files.read(flags_file);
         let mut state = self.state();
-        state.file_was_missing = matches!(&read, Err(error) if error.kind() == io::ErrorKind::NotFound);
+        state.file_was_missing =
+            matches!(&read, Err(error) if error.kind() == io::ErrorKind::NotFound);
         let flags = read.ok().and_then(|bytes| json_from(&bytes));
         let flags = flags.as_ref().map(UsageFlags::read).unwrap_or_default();
         state.flags = Some((flags, flags_file.to_owned()));
@@ -239,8 +245,13 @@ impl UsageAnalytics {
         let Some((flags, _)) = &mut state.flags else {
             return false;
         };
-        let reported = flags.reported_artifact_domains.as_deref().unwrap_or_default();
-        if reported.iter().any(|known| known == domain) || reported.len() >= MAX_REPORTED_ARTIFACT_DOMAINS {
+        let reported = flags
+            .reported_artifact_domains
+            .as_deref()
+            .unwrap_or_default();
+        if reported.iter().any(|known| known == domain)
+            || reported.len() >= MAX_REPORTED_ARTIFACT_DOMAINS
+        {
             return false;
         }
         if !flags.has_every_member

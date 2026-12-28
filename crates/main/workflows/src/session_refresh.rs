@@ -62,7 +62,10 @@ impl SessionRefresh {
         let Some(database) = self.workflows.existing_database(&session.project_id)? else {
             return Ok(());
         };
-        let task = self.workflows.tasks_in(&database).get_by_id(&session.task_id)?;
+        let task = self
+            .workflows
+            .tasks_in(&database)
+            .get_by_id(&session.task_id)?;
         self.workflows
             .notify_workflow_of_task(task.as_ref(), Some(&session.project_id));
         Ok(())

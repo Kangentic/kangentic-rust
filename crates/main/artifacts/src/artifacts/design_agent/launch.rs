@@ -18,19 +18,24 @@ use kangentic_shared_content::artifacts::design_agent_choice::{
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_types::{
     ExitSequenceStep, LaunchStartPath, OpeningPromptDelivery, OrUnknown, PermissionMode, Project,
-    ResolvedExecutionTarget, SessionIdCreationOutcome, SessionStatus, SpawnSessionInput, SwimlaneRole, Task,
+    ResolvedExecutionTarget, SessionIdCreationOutcome, SessionStatus, SpawnSessionInput,
+    SwimlaneRole, Task,
 };
 use uuid::Uuid;
 
-use super::{Abort, DesignAgents, EXITED_AS_IT_STARTED, START_WAITS_ON_YOU, TaskRow, refused, short};
+use super::{
+    Abort, DesignAgents, EXITED_AS_IT_STARTED, START_WAITS_ON_YOU, TaskRow, refused, short,
+};
 use crate::artifacts::ArtifactError;
 use crate::artifacts::design_agent_conversation::{DesignAgentConversation, report_warning};
 use crate::artifacts::design_agent_prompt::DESIGN_AGENT_PROMPT;
-use crate::artifacts::design_agent_resume_report::{DesignAgentResumeCause, DesignAgentResumeRejected};
+use crate::artifacts::design_agent_resume_report::{
+    DesignAgentResumeCause, DesignAgentResumeRejected,
+};
 use crate::artifacts::drawing_folder::drawing_folder_for;
 use crate::artifacts::outside::{
-    CliQuestion, CommandConversation, DesignAdapter, DesignCommand, HostFiles, ResumedOnAccount, SpawnCli,
-    ToolServer,
+    CliQuestion, CommandConversation, DesignAdapter, DesignCommand, HostFiles, ResumedOnAccount,
+    SpawnCli, ToolServer,
 };
 use crate::lock;
 
@@ -115,7 +120,9 @@ impl DesignAgents {
             Err(LaunchError::ResumeFailed(rejected)) => rejected,
         };
         let task = short(task_id);
-        tracing::warn!("[DESIGN-AGENT] Resume for task {task} found no conversation; starting a new one.");
+        tracing::warn!(
+            "[DESIGN-AGENT] Resume for task {task} found no conversation; starting a new one."
+        );
         self.parts.resume_reports.report(&rejected);
         self.parts.conversations.store(project_id, task_id, None);
         let launched = self.launch(project_id, task_id, abort, true).await;
@@ -195,8 +202,8 @@ impl DesignAgents {
         let config = parts.settings.effective(Some(&project_root));
         let choice = design_agent_choice(config.artifacts.as_ref());
         let agent = choice.agent.filter(|agent| !agent.is_empty());
-        let agent =
-            agent.ok_or_else(|| refused("No Design agent is set. Choose one in Settings, Artifacts."))?;
+        let agent = agent
+            .ok_or_else(|| refused("No Design agent is set. Choose one in Settings, Artifacts."))?;
         let adapter = parts.designers.designer(&agent).ok_or_else(|| {
             refused(format!(
                 "Kangentic does not know the agent \"{agent}\". Choose another Design agent in Settings, Artifacts."
@@ -209,7 +216,10 @@ impl DesignAgents {
                 "The Design agent saves its pages through Kangentic's MCP server, which is off. Turn it on in Settings, MCP Server.",
             )
         })?;
-        let cwd = task.worktree_path.clone().unwrap_or_else(|| project_root.clone());
+        let cwd = task
+            .worktree_path
+            .clone()
+            .unwrap_or_else(|| project_root.clone());
         let remote = project.remote.clone().flatten();
         let question = CliQuestion {
             agent: agent.clone(),
@@ -286,23 +296,33 @@ impl DesignAgents {
         place: Option<&CliPlace>,
     ) -> Result<Option<DesignAgentConversation>, ArtifactError> {
         let mut stored = Ok(None);
-        self.parts.databases.with_project(project_id, &mut |connection| {
-            let tasks = TaskRepository::new(connection, &SystemStamps);
-            stored = tasks.get_design_agent_conversation(task_id);
-        })?;
+        self.parts
+            .databases
+            .with_project(project_id, &mut |connection| {
+                let tasks = TaskRepository::new(connection, &SystemStamps);
+                stored = tasks.get_design_agent_conversation(task_id);
+            })?;
         let Some(conversation) = DesignAgentConversation::parse(stored?.as_deref()) else {
             return Ok(None);
         };
         let conversations = &self.parts.conversations;
-        let resumes = conversations.can_resume(&conversation, adapter, cwd, place).await;
+        let resumes = conversations
+            .can_resume(&conversation, adapter, cwd, place)
+            .await;
         Ok(resumes.then_some(conversation))
     }
 
     /// The stylesheet the agent draws with. Nobody waits for it.
     fn write_canvas_sheet(self: &Arc<Self>, project_path: &str, task: &Task) {
-        let (agents, project_path, task) = (Arc::clone(self), project_path.to_owned(), task.clone());
+        let (agents, project_path, task) =
+            (Arc::clone(self), project_path.to_owned(), task.clone());
         self.parts.runtime.spawn(async move {
-            if let Err(error) = agents.parts.host.write_canvas_sheet(&project_path, &task).await {
+            if let Err(error) = agents
+                .parts
+                .host
+                .write_canvas_sheet(&project_path, &task)
+                .await
+            {
                 report_warning(&agents.parts.reporter, &error, "canvas_sheet");
             }
         });
@@ -320,7 +340,9 @@ impl DesignAgents {
         undo.was_spawned = true;
         let session = sessions.spawn(input).await?;
         undo.host_files = None;
-        self.parts.usage.record_effort(&session.id, plan.effort.clone());
+        self.parts
+            .usage
+            .record_effort(&session.id, plan.effort.clone());
         if !plan.adapter.takes_system_prompt() && plan.resumed.is_none() {
             self.parts.briefs.brief_in_first_message(&session.id);
         }
@@ -336,7 +358,9 @@ impl DesignAgents {
             return Err(refused(refusal).into());
         }
         let mut is_stalled = false;
-        let ready = self.until_ready(plan, &session.id, abort, &mut is_stalled).await;
+        let ready = self
+            .until_ready(plan, &session.id, abort, &mut is_stalled)
+            .await;
         if ready.is_err() && !is_stalled {
             self.end_session(&session.id).await?;
         }
@@ -361,7 +385,10 @@ impl DesignAgents {
             ..
         } = plan;
         let place = cli.cli_target.as_ref().map(CliTarget::place);
-        undo.host_files = parts.places.pull_host_files(adapter.name(), cwd, place).await?;
+        undo.host_files = parts
+            .places
+            .pull_host_files(adapter.name(), cwd, place)
+            .await?;
         adapter.ensure_trust(cwd, place).await?;
         let launch = parts.shims.resolve(&cli.cli_path, Some(shell), None).await;
         let resumed = plan.resumed.as_ref();
@@ -432,7 +459,10 @@ impl DesignAgents {
             pushed.inspect_err(|_| adapter.release_command_hold(cwd, session_id))?;
         }
         let input_in_alternate_screen = adapter.first_prompt_may_be_typed(&command);
-        let (account_id, account_kind) = command.account.map(|account| (account.id, account.kind)).unzip();
+        let (account_id, account_kind) = command
+            .account
+            .map(|account| (account.id, account.kind))
+            .unzip();
         let interrupt = || vec![ExitSequenceStep::Keys("\x03".to_owned())];
         Ok(SpawnSessionInput {
             id: Some(session_id.clone()),
@@ -516,7 +546,10 @@ impl DesignAgents {
         if has_exited() {
             return Err(exited_as_it_started().into());
         }
-        if abort.until_ended(sessions.has_agent_left(session_id)).await? {
+        if abort
+            .until_ended(sessions.has_agent_left(session_id))
+            .await?
+        {
             return Err(match plan.resumed {
                 Some(_) => plan.resume_failed(DesignAgentResumeCause::Exited),
                 None => exited_as_it_started().into(),
@@ -539,7 +572,12 @@ impl DesignAgents {
     }
 
     /// `failResume()`: fails when the agent could not go on in its conversation.
-    async fn check_resume(&self, plan: &Plan, session_id: &str, abort: &Abort) -> Result<(), LaunchError> {
+    async fn check_resume(
+        &self,
+        plan: &Plan,
+        session_id: &str,
+        abort: &Abort,
+    ) -> Result<(), LaunchError> {
         let Some(resumed) = &plan.resumed else {
             // As the original does, whose wait for nothing still ends when the start is called off.
             return Ok(abort.check()?);

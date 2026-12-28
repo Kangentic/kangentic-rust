@@ -83,7 +83,9 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     File::create(files.log()).map_err(AppError::io("cannot write the log of the preview"))?;
 
     let program = program_of_supervisor(place)?;
-    println!("[preview] Starting the preview in the background (no terminal; the window opens minimized)...");
+    println!(
+        "[preview] Starting the preview in the background (no terminal; the window opens minimized)..."
+    );
     let mut supervisor = plain(&program, &std::env::temp_dir());
     // The app whose terminal this is has set some for its own agent.
     without_the_session(&mut supervisor);
@@ -105,8 +107,8 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
         .arg(NO_ACTIVITY_HOLD)
         .envs(open.env.iter().map(|(name, value)| (name, value)))
         .env(COPIED_FROM, &app);
-    let started =
-        start_detached(&mut supervisor).map_err(AppError::io("cannot start the preview's supervisor"))?;
+    let started = start_detached(&mut supervisor)
+        .map_err(AppError::io("cannot start the preview's supervisor"))?;
 
     println!("[preview]   Port:    {port}");
     if !open.env.is_empty() {
@@ -135,7 +137,9 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
         ),
     }
     if !started.free_of_job {
-        println!("[preview]   It ends together with the program that started it, which lets nothing out.");
+        println!(
+            "[preview]   It ends together with the program that started it, which lets nothing out."
+        );
     }
     if !open.without_watcher {
         // From the copy, so cargo can build this program while somebody watches.
@@ -176,7 +180,8 @@ fn project_of(worktree: &Path) -> Option<PathBuf> {
     let kangentic = worktrees.parent()?;
     let is = |folder: &Path, name: &str| folder.file_name().is_some_and(|found| found == name);
     let [outer, inner] = WORKTREES;
-    (is(worktrees, inner) && is(kangentic, outer)).then(|| kangentic.parent().map(Path::to_owned))?
+    (is(worktrees, inner) && is(kangentic, outer))
+        .then(|| kangentic.parent().map(Path::to_owned))?
 }
 
 /// The checkout's own data folder keeps the copy, because the preview's goes with it.
@@ -185,7 +190,12 @@ fn program_of_supervisor(place: &Place) -> Result<PathBuf, AppError> {
     let copy = || {
         let this = original_program()?;
         let part = format!("part-{}", std::process::id());
-        copy_of(&this, &build_of(&this)?, &folder_in(&guard, "preview")?, &part)
+        copy_of(
+            &this,
+            &build_of(&this)?,
+            &folder_in(&guard, "preview")?,
+            &part,
+        )
     };
     copy().map_err(AppError::io("cannot copy this program for the preview"))
 }
@@ -201,7 +211,12 @@ fn wait_for(
     is_alive: impl Fn(u32) -> bool,
     patience: Duration,
 ) -> Result<(), AppError> {
-    for Running { port, pid, is_ending } in others {
+    for Running {
+        port,
+        pid,
+        is_ending,
+    } in others
+    {
         let files = Files::new(worktree, port);
         if !is_ending {
             return Err(AppError::Preview(format!(
@@ -209,7 +224,9 @@ fn wait_for(
                 files.pid().display()
             )));
         }
-        println!("[preview] Waiting for the preview on port {port} (PID {pid}) to finish shutting down...");
+        println!(
+            "[preview] Waiting for the preview on port {port} (PID {pid}) to finish shutting down..."
+        );
         let end = Instant::now() + patience;
         while files.runs(pid, &is_alive) {
             if Instant::now() > end {
@@ -324,13 +341,21 @@ mod tests {
                 .contains("already running on port 5174")
         );
         let refused = wait_for(other(true), worktree.path(), |_| true, Duration::ZERO);
-        assert!(refused.unwrap_err().to_string().contains("still shutting down"));
+        assert!(
+            refused
+                .unwrap_err()
+                .to_string()
+                .contains("still shutting down")
+        );
         wait_for(other(true), worktree.path(), |_| false, SHUTDOWN).unwrap();
         let files = Files::new(worktree.path(), 5174);
         fs::create_dir_all(files.pid().parent().unwrap()).unwrap();
         // Of its own process, so it counts as no other one.
         files.write_pid().unwrap();
         wait_for_the_last_one(worktree.path()).unwrap();
-        assert_eq!(wait_for_pid(&files, std::process::id()), Some(std::process::id()));
+        assert_eq!(
+            wait_for_pid(&files, std::process::id()),
+            Some(std::process::id())
+        );
     }
 }

@@ -9,17 +9,21 @@ use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BacklogTask, BacklogTaskCreateInput, BacklogTaskCreateInputPendingAttachment, BacklogTaskUpdateInput,
-    BacklogTaskUpdateInputPendingAttachment, Number,
+    BacklogTask, BacklogTaskCreateInput, BacklogTaskCreateInputPendingAttachment,
+    BacklogTaskUpdateInput, BacklogTaskUpdateInputPendingAttachment, Number,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::description_editor::DescriptionEditor;
-use kangentic_ui_common::dialogs::attachment_chip_strip::{AttachmentChipItem, AttachmentChipStrip};
+use kangentic_ui_common::dialogs::attachment_chip_strip::{
+    AttachmentChipItem, AttachmentChipStrip,
+};
 use kangentic_ui_common::dialogs::attachment_utils::is_image_media_type;
 use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogSaveAction};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::dialogs::dialog_footer_actions::DialogFooterActions;
-use kangentic_ui_common::dialogs::dialog_maximize::{MaximizeToggleButton, maximized_dialog_layout};
+use kangentic_ui_common::dialogs::dialog_maximize::{
+    MaximizeToggleButton, maximized_dialog_layout,
+};
 use kangentic_ui_common::dialogs::priority_labels_row::PriorityLabelsRow;
 use kangentic_ui_common::name_from_prompt_button::NameFromPromptButton;
 use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside};
@@ -64,7 +68,10 @@ fn priority_of(task: &BacklogTask) -> i64 {
 fn use_fields(task: Option<&BacklogTask>) -> Fields {
     Fields {
         title: use_signal(|| task.map(|task| task.title.clone()).unwrap_or_default()),
-        description: use_signal(|| task.map(|task| task.description.clone()).unwrap_or_default()),
+        description: use_signal(|| {
+            task.map(|task| task.description.clone())
+                .unwrap_or_default()
+        }),
         priority: use_signal(|| task.map(priority_of).unwrap_or_default()),
         labels: use_signal(|| task.map(|task| task.labels.clone()).unwrap_or_default()),
     }
@@ -142,14 +149,13 @@ impl Dialog {
         });
         match (&self.edit_task, self.onupdate) {
             (Some(task), Some(onupdate)) => {
-                let files =
-                    pending.map(
-                        |(filename, data, media_type)| BacklogTaskUpdateInputPendingAttachment {
-                            filename: filename.clone(),
-                            data: data.clone(),
-                            media_type: media_type.clone(),
-                        },
-                    );
+                let files = pending.map(|(filename, data, media_type)| {
+                    BacklogTaskUpdateInputPendingAttachment {
+                        filename: filename.clone(),
+                        data: data.clone(),
+                        media_type: media_type.clone(),
+                    }
+                });
                 let files: Vec<_> = files.collect();
                 onupdate.call(BacklogTaskUpdateInput {
                     id: task.id.clone(),
@@ -161,14 +167,13 @@ impl Dialog {
                 })
             }
             _ => {
-                let files =
-                    pending.map(
-                        |(filename, data, media_type)| BacklogTaskCreateInputPendingAttachment {
-                            filename: filename.clone(),
-                            data: data.clone(),
-                            media_type: media_type.clone(),
-                        },
-                    );
+                let files = pending.map(|(filename, data, media_type)| {
+                    BacklogTaskCreateInputPendingAttachment {
+                        filename: filename.clone(),
+                        data: data.clone(),
+                        media_type: media_type.clone(),
+                    }
+                });
                 let files: Vec<_> = files.collect();
                 self.oncreate.call(BacklogTaskCreateInput {
                     title,
@@ -193,7 +198,10 @@ impl Dialog {
 
     fn submit(&self) {
         // The confirms stand beside the form, so Enter in one of them would save over a delete.
-        if self.is_confirm_open() || self.fields.trimmed_title().is_empty() || *self.submitting.peek() {
+        if self.is_confirm_open()
+            || self.fields.trimmed_title().is_empty()
+            || *self.submitting.peek()
+        {
             return;
         }
         self.submitting.show(true);
@@ -227,7 +235,11 @@ impl Dialog {
                 Ok(()) => {
                     // Only now: after a delete that failed, the next one still has to ask.
                     if is_quiet {
-                        drop(this.stores.configs.update_config(skip_delete_confirm_patch()));
+                        drop(
+                            this.stores
+                                .configs
+                                .update_config(skip_delete_confirm_patch()),
+                        );
                     }
                     this.confirm_delete.show(false);
                     this.onclose.call(());
@@ -278,7 +290,9 @@ pub fn NewBacklogTaskDialog(
     let is_maximized = use_store(&stores.sessions, |state| {
         state.maximized_tasks.contains(ENTITY_ID)
     });
-    let skip_delete_confirm = use_store(stores.configs.store(), |state| state.config.skip_delete_confirm);
+    let skip_delete_confirm = use_store(stores.configs.store(), |state| {
+        state.config.skip_delete_confirm
+    });
 
     let sessions = stores.sessions.clone();
     let toggle_maximized = use_callback(move |()| {
@@ -426,7 +440,10 @@ fn DialogTitle(edit_task: Option<Shared<BacklogTask>>) -> Element {
         t!("New Backlog Task")
     };
     let link = edit_task.and_then(|task| {
-        let source = task.external_source.clone().filter(|source| !source.is_empty());
+        let source = task
+            .external_source
+            .clone()
+            .filter(|source| !source.is_empty());
         source.zip(task.external_url.clone().filter(|url| !url.is_empty()))
     });
     let link = link.map(|(source, url)| {
@@ -483,7 +500,10 @@ fn draw_body(dialog: &Dialog, title_input: ElementRef) -> Element {
     let mut is_drag_over = use_signal(|| false);
     let projects = &dialog.stores.projects;
     let mention_search_cwd = use_store(projects, |state| {
-        state.current_project.as_ref().map(|project| project.path.clone())
+        state
+            .current_project
+            .as_ref()
+            .map(|project| project.path.clone())
     });
     let Fields {
         mut title,

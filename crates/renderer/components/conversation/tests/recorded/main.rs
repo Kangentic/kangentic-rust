@@ -11,7 +11,10 @@ mod paging;
 #[path = "../../../common/tests/pieces/mod.rs"]
 mod pieces;
 #[path = "../../../../hooks/tests/recorded/play.rs"]
-#[expect(dead_code, reason = "a conversation needs only some of what the hooks do")]
+#[expect(
+    dead_code,
+    reason = "a conversation needs only some of what the hooks do"
+)]
 mod play;
 mod rows;
 mod state;

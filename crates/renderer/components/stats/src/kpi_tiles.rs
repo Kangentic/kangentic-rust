@@ -10,8 +10,8 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_live_usage_aggregate::use_live_usage_aggregate;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    CIRCLE_DOLLAR_SIGN, FILE_DIFF, FILES, FLAME, HASH, HOURGLASS, IconData, LIST_COLLAPSE, ORBIT, RECYCLE,
-    SQUARE_TERMINAL, TRENDING_DOWN, TRENDING_UP, WRENCH,
+    CIRCLE_DOLLAR_SIGN, FILE_DIFF, FILES, FLAME, HASH, HOURGLASS, IconData, LIST_COLLAPSE, ORBIT,
+    RECYCLE, SQUARE_TERMINAL, TRENDING_DOWN, TRENDING_UP, WRENCH,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::usage_dashboard::UsageMetricMode;
@@ -23,8 +23,9 @@ use super::charts::kng_sparkline::KngSparkline;
 use super::charts::number::text;
 use super::compact_tile::{CompactTile, signed_percent};
 use super::use_stats_data::{
-    DisplayCost, LiveScope, TimePoint, delta_percent, resolve_cache_read_share, resolve_covered_average_ms,
-    resolve_display_cost, resolve_token_buckets, select_live_session_ids,
+    DisplayCost, LiveScope, TimePoint, delta_percent, resolve_cache_read_share,
+    resolve_covered_average_ms, resolve_display_cost, resolve_token_buckets,
+    select_live_session_ids,
 };
 use kangentic_ui_settings_panel::app::use_stats_accounts_app;
 
@@ -92,7 +93,9 @@ fn HeroTile(
     animate: bool,
     loading: bool,
 ) -> Element {
-    let pulse = use_stats_accounts_app().open.use_value_pulse(&value, &reset_key);
+    let pulse = use_stats_accounts_app()
+        .open
+        .use_value_pulse(&value, &reset_key);
     let value_suffix = value_suffix.filter(|_| !loading);
     let (sub, delta) = (sub.filter(|_| !loading), delta.filter(|_| !loading));
     rsx! {
@@ -233,14 +236,16 @@ pub fn KpiTiles(
     let display_cost = resolve_display_cost(DisplayCost {
         is_live_period: is_live,
         ledger_cost_usd: of(|kpis| kpis.total_cost_usd),
-        live_ledger_baseline_cost_usd: stats.map_or(0.0, |stats| stats.live_ledger_baseline.cost_usd.get()),
+        live_ledger_baseline_cost_usd: stats
+            .map_or(0.0, |stats| stats.live_ledger_baseline.cost_usd.get()),
         live_overlay_cost_usd: live.cost,
     });
     let cost_known = kpis.is_some_and(|kpis| kpis.cost_known) || live.cost > 0.0;
     let design_agents = stats
         .filter(|_| !is_live)
         .and_then(|stats| stats.design_agents.as_ref());
-    let design_agent_cost = design_agents.map_or(0.0, |design_agents| design_agents.totals.cost_usd.get());
+    let design_agent_cost =
+        design_agents.map_or(0.0, |design_agents| design_agents.totals.cost_usd.get());
     let cost_sub = if design_agent_cost > 0.0 {
         let designers = format_cost(design_agent_cost);
         Some(t!(
@@ -295,7 +300,8 @@ pub fn KpiTiles(
         let suffix = t!("/hr", context: "per hour, after a cost");
         (format_cost(usd), Some(suffix), sub)
     } else {
-        let sub = usd_per_hour.map(|usd| t!("{usdPerHourText}/hr", usdPerHourText = format_cost(usd)));
+        let sub =
+            usd_per_hour.map(|usd| t!("{usdPerHourText}/hr", usdPerHourText = format_cost(usd)));
         let suffix = tokens_per_hour_text.as_ref().map(|_| t!("tokens/hr"));
         (
             tokens_per_hour_text.unwrap_or_else(|| "-".to_owned()),
@@ -327,7 +333,8 @@ pub fn KpiTiles(
         ),
     };
 
-    let subagent_tokens = of(|kpis| kpis.subagent_input_tokens) + of(|kpis| kpis.subagent_output_tokens);
+    let subagent_tokens =
+        of(|kpis| kpis.subagent_input_tokens) + of(|kpis| kpis.subagent_output_tokens);
     let has_subagent_turns = of(|kpis| kpis.subagent_turn_count) > 0.0;
     let subagent_count = of(|kpis| kpis.subagent_count);
     let subagent_sub = has_subagent_turns.then(|| {

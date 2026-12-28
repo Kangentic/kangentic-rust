@@ -60,8 +60,10 @@ enum Block {
 #[must_use]
 pub fn parse_droid_exec_help_models(help_text: &str) -> DroidModelList {
     static LINE_END: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\r?\n", ""));
-    static MODEL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\s+(\S+)\s{2,}(\S.*?)\s*$", ""));
-    static DEFAULT_MARK: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s*\(default\)\s*$", "i"));
+    static MODEL: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^\s+(\S+)\s{2,}(\S.*?)\s*$", ""));
+    static DEFAULT_MARK: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"\s*\(default\)\s*$", "i"));
     static DETAIL: LazyLock<JsRegex> = LazyLock::new(|| {
         let row = r"^\s*-\s+(.+?):\s+supports reasoning:\s*(Yes|No)\b.*?supported:\s*\[([^\]]*)\]";
         JsRegex::new(row, "i")
@@ -111,7 +113,12 @@ pub fn parse_droid_exec_help_models(help_text: &str) -> DroidModelList {
     }
     // The details name a model as it is shown. Two models with one name take no efforts, because the row does not say
     // which of them it is for.
-    let models_named = |name: &String| display_names.values().filter(|other| *other == name).count();
+    let models_named = |name: &String| {
+        display_names
+            .values()
+            .filter(|other| *other == name)
+            .count()
+    };
     let effort_levels = display_names
         .iter()
         .filter(|(_, name)| models_named(name) == 1)
@@ -147,7 +154,11 @@ async fn read_help(
     cli_path: &str,
 ) -> Option<String> {
     let arguments = ["exec".to_owned(), "--help".to_owned()];
-    if let Some(target) = targets.resolve_cli_target(Some(cli_path), true).await.ok()? {
+    if let Some(target) = targets
+        .resolve_cli_target(Some(cli_path), true)
+        .await
+        .ok()?
+    {
         let options = ExecCliOptions {
             timeout: HELP_TIMEOUT,
             max_buffer: Some(HELP_MAX_BUFFER),
@@ -166,7 +177,9 @@ async fn read_help(
         let line = format!("{} {}", quote_cmd_executable(cli_path), arguments.join(" "));
         off_main.exec_async(&line, options).await
     } else {
-        off_main.exec_file_async(cli_path, &arguments, options).await
+        off_main
+            .exec_file_async(cli_path, &arguments, options)
+            .await
     };
     Some(output.ok()?.stdout)
 }

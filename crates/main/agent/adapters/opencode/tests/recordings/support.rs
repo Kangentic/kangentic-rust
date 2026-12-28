@@ -31,13 +31,19 @@ impl TestDatabase {
     }
 
     pub fn path(&self) -> String {
-        self.folder.path().join("store.db").to_string_lossy().into_owned()
+        self.folder
+            .path()
+            .join("store.db")
+            .to_string_lossy()
+            .into_owned()
     }
 
     pub fn connect(&self) -> Connection {
         let connection = Connection::open(self.path()).unwrap();
         // Nothing here has to outlive a power cut, and waiting for the drive takes most of the tests' time.
-        connection.pragma_update(None, "synchronous", "OFF").unwrap();
+        connection
+            .pragma_update(None, "synchronous", "OFF")
+            .unwrap();
         connection
     }
 }
@@ -119,6 +125,8 @@ pub fn page_answer(read: TranscriptPageRead) -> Value {
             "entries": page.entries,
         } }),
         TranscriptPageRead::Reset => json!({ "status": "reset" }),
-        TranscriptPageRead::Unavailable(reason) => json!({ "status": "unavailable", "reason": reason }),
+        TranscriptPageRead::Unavailable(reason) => {
+            json!({ "status": "unavailable", "reason": reason })
+        }
     }
 }

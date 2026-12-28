@@ -184,7 +184,8 @@ impl TaskArchiveMessages {
             change: BoardChange::TaskUpdated,
             ids,
         };
-        self.announcer.task_write(sender, Some(&place.id), Some(&change));
+        self.announcer
+            .task_write(sender, Some(&place.id), Some(&change));
     }
 
     /// `guardRestore`: refuses what workflows do not allow before anything changes. A workflow whose finished task
@@ -198,11 +199,15 @@ impl TaskArchiveMessages {
         let mut reopened = Vec::new();
         for task_id in task_ids {
             let task = self.rows(place)?.tasks().get_by_id(task_id)?;
-            let Some(task) = task.filter(|task| filled(task.workflow_id.as_deref()).is_some()) else {
+            let Some(task) = task.filter(|task| filled(task.workflow_id.as_deref()).is_some())
+            else {
                 continue;
             };
             self.refuse_locked(place, Some(&task), to_swimlane_id)?;
-            if self.workflows.is_reopen_move(&place.id, &task, to_swimlane_id) {
+            if self
+                .workflows
+                .is_reopen_move(&place.id, &task, to_swimlane_id)
+            {
                 reopened.push(task);
             }
         }
@@ -213,7 +218,12 @@ impl TaskArchiveMessages {
     }
 
     /// `refuseLockedRestore`
-    fn refuse_locked(&self, place: &Place, task: Option<&Task>, to_swimlane_id: &str) -> Result<(), Failure> {
+    fn refuse_locked(
+        &self,
+        place: &Place,
+        task: Option<&Task>,
+        to_swimlane_id: &str,
+    ) -> Result<(), Failure> {
         let Some(task) = task.filter(|task| filled(task.workflow_id.as_deref()).is_some()) else {
             return Ok(());
         };
@@ -257,14 +267,22 @@ impl TaskArchiveMessages {
     }
 
     /// The task in its column, and that column with the task's profile on it.
-    fn put_back(&self, place: &Place, restore: Restore<'_>) -> Result<(Task, Option<Swimlane>), Failure> {
+    fn put_back(
+        &self,
+        place: &Place,
+        restore: Restore<'_>,
+    ) -> Result<(Task, Option<Swimlane>), Failure> {
         let repos = self.repos.kept(&place.id)?;
         let tasks = repos.tasks();
         let before = tasks.get_by_id(restore.task_id)?;
         self.refuse_locked(place, before.as_ref(), restore.to_swimlane_id)?;
         let in_lane = tasks.list(Some(restore.to_swimlane_id))?;
         let in_lane: Vec<String> = in_lane.into_iter().map(|task| task.id).collect();
-        let task = tasks.unarchive(restore.task_id, restore.to_swimlane_id, in_lane.len().into())?;
+        let task = tasks.unarchive(
+            restore.task_id,
+            restore.to_swimlane_id,
+            in_lane.len().into(),
+        )?;
         let order = restored_lane_order(&in_lane, restore.task_id, restore.position);
         tasks.reorder_within_swimlane(restore.to_swimlane_id, &order)?;
         let read;
@@ -282,7 +300,8 @@ impl TaskArchiveMessages {
             task.profile_id.as_deref(),
             place.context.project_path.as_deref(),
         );
-        let lane = apply_profile_to_lane(lane, profile.as_ref(), None).map(std::borrow::Cow::into_owned);
+        let lane =
+            apply_profile_to_lane(lane, profile.as_ref(), None).map(std::borrow::Cow::into_owned);
         Ok((task, lane))
     }
 
@@ -351,8 +370,9 @@ impl TaskArchiveMessages {
         let Some(path) = filled(place.context.project_path.as_deref()) else {
             return Ok(());
         };
-        let is_done =
-            |lane: &Swimlane| lane.role.as_ref().and_then(OrUnknown::known) == Some(SwimlaneRole::Done);
+        let is_done = |lane: &Swimlane| {
+            lane.role.as_ref().and_then(OrUnknown::known) == Some(SwimlaneRole::Done)
+        };
         let lanes = self.repos.kept(&place.id)?.swimlanes().list()?;
         let Some(done) = lanes.into_iter().find(is_done) else {
             return Ok(());

@@ -89,12 +89,15 @@ impl Preview {
         }
         self.hovering.set(true);
         let this = Rc::clone(self);
-        self.timer.replace(Timeout::new(LINKS_PREVIEW_DWELL_MS, move || {
-            let shown = this
-                .workflows
-                .preview_links(&this.task_id, &this.home_project_id, &this.workflow_id);
-            drop(shown);
-        }));
+        self.timer
+            .replace(Timeout::new(LINKS_PREVIEW_DWELL_MS, move || {
+                let shown = this.workflows.preview_links(
+                    &this.task_id,
+                    &this.home_project_id,
+                    &this.workflow_id,
+                );
+                drop(shown);
+            }));
     }
 
     fn leave(&self) {
@@ -130,7 +133,12 @@ pub fn use_card_links_preview(
     let page = use_board_page();
     let links = workflow
         .filter(|workflow| workflow.has_links)
-        .map(|workflow| (workflow.home_project_id.clone(), workflow.workflow_id.clone()));
+        .map(|workflow| {
+            (
+                workflow.home_project_id.clone(),
+                workflow.workflow_id.clone(),
+            )
+        });
     let anchor = anchor.clone();
     let of = (task_id.to_owned(), is_on, links);
     use_effect_on(of, move |(task_id, is_on, links)| {

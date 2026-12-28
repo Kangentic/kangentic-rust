@@ -9,10 +9,12 @@ use kangentic_transition_engine::StoredMode;
 use kangentic_transition_engine::agent::Agent;
 use kangentic_transition_engine::agent_resolver::{AgentResolutionInput, resolve_target_agent};
 use kangentic_transition_engine::injection_plan::{
-    EffortReports, InjectionPlanInput, InjectionRestartReason, PlanModeFacts, prepare_injection_plan,
-    resolve_reported_effort,
+    EffortReports, InjectionPlanInput, InjectionRestartReason, PlanModeFacts,
+    prepare_injection_plan, resolve_reported_effort,
 };
-use kangentic_transition_engine::session_isolation::{resolve_force_fresh, resolve_isolated_swimlane_id};
+use kangentic_transition_engine::session_isolation::{
+    resolve_force_fresh, resolve_isolated_swimlane_id,
+};
 use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
 
 use crate::app::{Agents, ColumnSlots, Failure, Sessions};
@@ -146,7 +148,8 @@ impl LiveSessionFates {
         let mut facts = LiveSessionFateFacts {
             sessions: to_lane.is_some().then(|| SessionChange {
                 active_isolated_swimlane_id: active.and_then(|record| record.isolated_swimlane_id),
-                target_isolated_swimlane_id: resolve_isolated_swimlane_id(to_lane).map(str::to_owned),
+                target_isolated_swimlane_id: resolve_isolated_swimlane_id(to_lane)
+                    .map(str::to_owned),
                 target_force_fresh: resolve_force_fresh(to_lane),
             }),
             target_agent: resolution.agent,
@@ -161,7 +164,10 @@ impl LiveSessionFates {
         Ok(facts.decide())
     }
 
-    fn restart_reason(&self, live: LiveMove<'_>) -> Result<Option<InjectionRestartReason>, Failure> {
+    fn restart_reason(
+        &self,
+        live: LiveMove<'_>,
+    ) -> Result<Option<InjectionRestartReason>, Failure> {
         let agent_name = live.task.agent.as_deref().filter(|name| !name.is_empty());
         let agent = agent_name.and_then(|name| self.agents.get(name));
         let plan_mode = self.sessions.reported_plan_mode(live.live_session_id);
@@ -198,6 +204,8 @@ impl LiveSessionFates {
 
 impl fmt::Debug for LiveSessionFates {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("LiveSessionFates").finish_non_exhaustive()
+        formatter
+            .debug_struct("LiveSessionFates")
+            .finish_non_exhaustive()
     }
 }

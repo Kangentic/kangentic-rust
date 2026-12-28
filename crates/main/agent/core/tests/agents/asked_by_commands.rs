@@ -26,7 +26,8 @@ use crate::transcripts::world::{World, agents};
 #[test]
 fn the_commands_hear_of_an_agent_what_the_original_declares() {
     let recording: Value =
-        serde_json::from_str(include_str!("../../fixtures/adapter-members.json")).expect("a recording");
+        serde_json::from_str(include_str!("../../fixtures/adapter-members.json"))
+            .expect("a recording");
     let app = AppAgents(Arc::new(Computer::new().agents));
     let mut seen = Vec::new();
     let cases = load(env!("CARGO_MANIFEST_DIR"), "adapter-members");
@@ -77,12 +78,20 @@ async fn an_agent_is_looked_for_where_the_settings_say() {
     let app = AppAgents(Arc::new(registry));
     let asked = Agents::get(&app, "one").expect("an agent");
 
-    assert!(asked.is_installed(Some("/my/one")).await.expect("an answer"));
+    assert!(
+        asked
+            .is_installed(Some("/my/one"))
+            .await
+            .expect("an answer")
+    );
     held(&agent.now).cli = None;
     assert!(!asked.is_installed(None).await.expect("an answer"));
     // An answer an earlier launch kept does not do: the program may be gone since.
     let detections = held(&agent.heard).detections.clone();
-    assert_eq!(detections, [(Some("/my/one".to_owned()), false), (None, false)]);
+    assert_eq!(
+        detections,
+        [(Some("/my/one".to_owned()), false), (None, false)]
+    );
 
     held(&agent.now).detection_fails = Some(Caught::named("Error", "spawn EACCES"));
     let error = asked.is_installed(None).await.expect_err("a failure");
@@ -141,9 +150,14 @@ async fn a_conversation_is_looked_for_with_all_that_is_known_of_it() {
     let found = app.locate("whole_agent", &known).await.expect("an answer");
     assert_eq!(found.as_deref(), Some("/s/one.jsonl"));
     let gone = conversation("two", host, Some("/s/three.jsonl"));
-    assert_eq!(app.locate("mute_agent", &gone).await.expect("an answer"), None);
     assert_eq!(
-        app.locate("no_such_agent", &known).await.expect("an answer"),
+        app.locate("mute_agent", &gone).await.expect("an answer"),
+        None
+    );
+    assert_eq!(
+        app.locate("no_such_agent", &known)
+            .await
+            .expect("an answer"),
         None
     );
     let asked = held(&world.asked).clone();

@@ -24,7 +24,12 @@ pub struct SshTarget {
 }
 
 impl SshTarget {
-    pub(crate) fn start(&self, args: Vec<String>, env: &ProgramEnv, input: ProgramInput) -> ProgramStart {
+    pub(crate) fn start(
+        &self,
+        args: Vec<String>,
+        env: &ProgramEnv,
+        input: ProgramInput,
+    ) -> ProgramStart {
         ProgramStart {
             program: self.ssh_path.clone(),
             args,
@@ -162,7 +167,11 @@ pub async fn collect_run(
 
 /// Runs commands on this host.
 #[must_use]
-pub fn create_ssh_runner(target: SshTarget, env: ProgramEnv, programs: Arc<dyn ProgramStarter>) -> SshRunner {
+pub fn create_ssh_runner(
+    target: SshTarget,
+    env: ProgramEnv,
+    programs: Arc<dyn ProgramStarter>,
+) -> SshRunner {
     Arc::new(move |remote_command, options| {
         let args = target.args_for(&remote_command);
         let input = match &options.stdin {

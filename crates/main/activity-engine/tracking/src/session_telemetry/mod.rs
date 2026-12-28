@@ -18,9 +18,9 @@ use std::time::Duration;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_domain::sessions::is_context_occupancy_known;
 use kangentic_shared_types::{
-    Activity, ActivityReason, ActivityState, ActivityStatsSnapshot, AgentTool, EventType, IdleReason, Number,
-    PerToolStat, PromptReason, SessionEvent, SessionUsage, SessionUsageModel, SessionUsagePatch,
-    SessionUsagePatchContextWindow,
+    Activity, ActivityReason, ActivityState, ActivityStatsSnapshot, AgentTool, EventType,
+    IdleReason, Number, PerToolStat, PromptReason, SessionEvent, SessionUsage, SessionUsageModel,
+    SessionUsagePatch, SessionUsagePatchContextWindow,
 };
 
 pub use host::{
@@ -29,7 +29,8 @@ pub use host::{
 };
 
 use crate::background_shell::{
-    BACKGROUND_HOLD_ID, BgShellWatcher, BgShellWatcherOptions, OutputFiles, ProcessProbe, looks_like_shell_id,
+    BACKGROUND_HOLD_ID, BgShellWatcher, BgShellWatcherOptions, OutputFiles, ProcessProbe,
+    looks_like_shell_id,
 };
 use crate::command_detectors::{CommandReader, PrCommandDetector, PushCommandDetector};
 use crate::conversation_switch_gate::{ConversationSwitchGate, StatusIdVerdict};
@@ -220,7 +221,9 @@ impl SessionTelemetry {
         initial_turn_active: bool,
     ) {
         if let Some(parser) = parser {
-            self.parsers.borrow_mut().insert(session_id.to_owned(), parser);
+            self.parsers
+                .borrow_mut()
+                .insert(session_id.to_owned(), parser);
         }
         self.open_work.borrow_mut().forget(session_id);
         self.engine.init_session(session_id, initial_turn_active);
@@ -252,7 +255,9 @@ impl SessionTelemetry {
         self.parsers.borrow_mut().remove(session_id);
         self.agent_id_checked.borrow_mut().remove(session_id);
         self.reported_agent_ids.borrow_mut().remove(session_id);
-        self.conversation_switches.borrow_mut().remove_session(session_id);
+        self.conversation_switches
+            .borrow_mut()
+            .remove_session(session_id);
         self.status_seen.borrow_mut().remove(session_id);
         self.pull_requests.borrow_mut().remove_session(session_id);
         self.pushes.borrow_mut().remove_session(session_id);
@@ -374,7 +379,9 @@ impl SessionTelemetry {
                 continue;
             }
             if self.host.is_task_open(&session_id) {
-                self.last_seen_open_at_ms.borrow_mut().insert(session_id, now);
+                self.last_seen_open_at_ms
+                    .borrow_mut()
+                    .insert(session_id, now);
                 continue;
             }
             let Some(idle_since) = is_set(state.idle_timestamp) else {
@@ -434,7 +441,12 @@ impl SessionTelemetry {
 
     /// No hook says that the user refused a tool call, and the transcript does.
     fn check_rejected_permission_prompts(&self) {
-        let waiting: Vec<String> = self.waiting_for_permission.borrow().iter().cloned().collect();
+        let waiting: Vec<String> = self
+            .waiting_for_permission
+            .borrow()
+            .iter()
+            .cloned()
+            .collect();
         for session_id in waiting {
             let state = self.engine.state(&session_id);
             let Some(state) = state.filter(|state| state.permission_pending) else {
@@ -473,7 +485,8 @@ impl SessionTelemetry {
         let output_grew = !is_first_status && !conversation_switched && {
             let held = self.usage.borrow();
             let previous = held.session_usage(session_id);
-            previous.is_some_and(|previous| output_tokens > previous.context_window.total_output_tokens)
+            previous
+                .is_some_and(|previous| output_tokens > previous.context_window.total_output_tokens)
         };
         self.replace_usage(session_id, usage);
         self.follow_output_tokens(session_id, output_grew);
@@ -500,7 +513,9 @@ impl SessionTelemetry {
     /// hook that says so.
     fn capture_status_id(&self, session_id: &str, usage: &SessionUsage) -> Option<bool> {
         let Some(status_id) = set_text(usage.session_id.as_deref()) else {
-            self.agent_id_checked.borrow_mut().insert(session_id.to_owned());
+            self.agent_id_checked
+                .borrow_mut()
+                .insert(session_id.to_owned());
             return Some(false);
         };
         let previous_id = self.reported_agent_id(session_id);
@@ -532,10 +547,10 @@ impl SessionTelemetry {
         self.host.on_usage_change(session_id, &held);
         let caught_up = self.usage.borrow_mut().take_sessions_caught_up_to_reset();
         self.report_usage_again(&caught_up);
-        let refilled = self
-            .usage
-            .borrow_mut()
-            .record_known_window(Some(&held.model.id), held.context_window.context_window_size);
+        let refilled = self.usage.borrow_mut().record_known_window(
+            Some(&held.model.id),
+            held.context_window.context_window_size,
+        );
         self.report_usage_again(&refilled);
     }
 
@@ -550,7 +565,9 @@ impl SessionTelemetry {
             }
             ActivityState::Idle if !state.idle_authoritative => {
                 let idle_since = is_set(state.idle_timestamp);
-                if idle_since.is_some_and(|idle_since| self.timers.now_ms() - idle_since.get() > 1_000.0) {
+                if idle_since
+                    .is_some_and(|idle_since| self.timers.now_ms() - idle_since.get() > 1_000.0)
+                {
                     self.engine.force_thinking(session_id, true);
                 }
             }
@@ -578,8 +595,15 @@ impl SessionTelemetry {
             .adopt(session_id, agent_session_id);
     }
 
-    fn report_agent_id(&self, session_id: &str, agent_session_id: &str, report: AgentSessionIdReport) {
-        self.agent_id_checked.borrow_mut().insert(session_id.to_owned());
+    fn report_agent_id(
+        &self,
+        session_id: &str,
+        agent_session_id: &str,
+        report: AgentSessionIdReport,
+    ) {
+        self.agent_id_checked
+            .borrow_mut()
+            .insert(session_id.to_owned());
         self.record_agent_id(session_id, agent_session_id);
         self.host
             .on_agent_session_id(session_id, agent_session_id, report);
@@ -616,7 +640,8 @@ impl SessionTelemetry {
             inferred: true,
             ..AgentSessionIdReport::from_source(SessionIdCaptureSource::Index)
         };
-        self.host.on_agent_session_id(session_id, inferred_id, report);
+        self.host
+            .on_agent_session_id(session_id, inferred_id, report);
     }
 
     /// Looks for the agent's session id on new lines of the hook log.
@@ -628,7 +653,8 @@ impl SessionTelemetry {
             if self.has_agent_session_id(session_id) {
                 return;
             }
-            let context = hook_line::hook_context_of(line.as_ref()).filter(|context| !context.is_empty());
+            let context =
+                hook_line::hook_context_of(line.as_ref()).filter(|context| !context.is_empty());
             let captured = context
                 .and_then(|context| parser.session_id_from_hook(&context))
                 .filter(|id| !id.is_empty());
@@ -702,7 +728,11 @@ impl SessionTelemetry {
     /// A background session started. It is the conversation gone on, or a copy beside it, and the files that
     /// tell the two apart come a little later.
     fn check_background_move(&self, background_move: Rc<BackgroundMove>, attempt: usize) {
-        let BackgroundMove { session_id, from, to } = &*background_move;
+        let BackgroundMove {
+            session_id,
+            from,
+            to,
+        } = &*background_move;
         let is_followed = self.parsers.borrow().contains_key(session_id);
         if !is_followed || self.reported_agent_id(session_id).as_ref() != Some(from) {
             return;
@@ -713,12 +743,22 @@ impl SessionTelemetry {
                 telemetry.background_move_checked(answered, attempt, moved);
             }
         });
-        self.host.confirm_background_move(session_id, from, to, done);
+        self.host
+            .confirm_background_move(session_id, from, to, done);
     }
 
-    fn background_move_checked(&self, background_move: Rc<BackgroundMove>, attempt: usize, moved: bool) {
+    fn background_move_checked(
+        &self,
+        background_move: Rc<BackgroundMove>,
+        attempt: usize,
+        moved: bool,
+    ) {
         if moved {
-            let BackgroundMove { session_id, from, to } = &*background_move;
+            let BackgroundMove {
+                session_id,
+                from,
+                to,
+            } = &*background_move;
             if self.reported_agent_id(session_id).as_ref() == Some(from) {
                 self.confirm_conversation_move(session_id, to);
             }
@@ -767,8 +807,10 @@ impl SessionTelemetry {
         let source = self
             .parser(session_id)
             .and_then(|parser| parser.activity_source());
-        matches!(source, Some(ActivitySource::Pty | ActivitySource::HooksAndPty))
-            && !self.pty_tracker.is_suppressed(session_id)
+        matches!(
+            source,
+            Some(ActivitySource::Pty | ActivitySource::HooksAndPty)
+        ) && !self.pty_tracker.is_suppressed(session_id)
     }
 
     /// The session's output is not read any more.
@@ -783,7 +825,11 @@ impl SessionTelemetry {
     }
 
     fn pty_shows_thinking(&self, session_id: &str) {
-        self.push_new_event(session_id, EventType::Prompt, PromptReason::PtyActivity.as_str());
+        self.push_new_event(
+            session_id,
+            EventType::Prompt,
+            PromptReason::PtyActivity.as_str(),
+        );
         self.engine.force_thinking(session_id, false);
     }
 
@@ -825,7 +871,10 @@ impl SessionTelemetry {
     }
 
     /// The sizes of context windows that were learned before this run, by model id.
-    pub fn hydrate_known_windows<'model>(&self, entries: impl IntoIterator<Item = (&'model str, Number)>) {
+    pub fn hydrate_known_windows<'model>(
+        &self,
+        entries: impl IntoIterator<Item = (&'model str, Number)>,
+    ) {
         let refilled = self.usage.borrow_mut().hydrate_known_windows(entries);
         self.report_usage_again(&refilled);
     }
@@ -876,7 +925,9 @@ impl SessionTelemetry {
         }
         let is_known = {
             let held = self.usage.borrow();
-            let window = held.session_usage(session_id).map(|usage| usage.context_window);
+            let window = held
+                .session_usage(session_id)
+                .map(|usage| usage.context_window);
             window.is_some_and(|window| {
                 is_context_occupancy_known(
                     window.context_window_size.get(),
@@ -934,7 +985,12 @@ impl SessionTelemetry {
         self.process_admitted_events(session_id, admitted, suppresses_pty);
     }
 
-    fn process_admitted_events(&self, session_id: &str, events: Vec<SessionEvent>, suppresses_pty: bool) {
+    fn process_admitted_events(
+        &self,
+        session_id: &str,
+        events: Vec<SessionEvent>,
+        suppresses_pty: bool,
+    ) {
         if events.is_empty() {
             return;
         }
@@ -942,9 +998,9 @@ impl SessionTelemetry {
         // log is no longer its own by then.
         let log = self.event_log(session_id);
         let reads_output_first = suppresses_pty
-            && self
-                .parser(session_id)
-                .is_some_and(|parser| parser.activity_source() == Some(ActivitySource::HooksAndPty));
+            && self.parser(session_id).is_some_and(|parser| {
+                parser.activity_source() == Some(ActivitySource::HooksAndPty)
+            });
         for event in events {
             if self.ends_a_hold_that_never_opened(session_id, &event) {
                 continue;
@@ -971,7 +1027,9 @@ impl SessionTelemetry {
             return;
         }
         let mut logs = self.events.borrow_mut();
-        let is_kept = logs.get(session_id).is_some_and(|kept| Rc::ptr_eq(kept, log));
+        let is_kept = logs
+            .get(session_id)
+            .is_some_and(|kept| Rc::ptr_eq(kept, log));
         // The caller has the other one.
         if is_kept && Rc::strong_count(log) == 2 {
             log.borrow_mut().drain(..excess);
@@ -1001,10 +1059,10 @@ impl SessionTelemetry {
         {
             self.host.on_plan_exit(session_id);
         }
-        let is_pull_request = self
-            .pull_requests
-            .borrow_mut()
-            .detect(session_id, event, &*self.commands);
+        let is_pull_request =
+            self.pull_requests
+                .borrow_mut()
+                .detect(session_id, event, &*self.commands);
         if is_pull_request {
             self.host.on_pull_request_candidate(session_id);
         }
@@ -1114,12 +1172,16 @@ impl SessionTelemetry {
     }
 
     fn close_shell(&self, session_id: &str, shell_id: &str) {
-        self.open_work.borrow_mut().close_shells(session_id, [shell_id]);
+        self.open_work
+            .borrow_mut()
+            .close_shells(session_id, [shell_id]);
     }
 
     fn expired_holders(&self, session_id: &str) -> Vec<String> {
         let latest = self.timers.now_ms() - HOLDER_EXPIRY_GRACE_MS;
-        self.open_work.borrow().expired_shell_ids(session_id, latest)
+        self.open_work
+            .borrow()
+            .expired_shell_ids(session_id, latest)
     }
 
     fn end_expired_holders(&self, session_id: &str) {
@@ -1185,7 +1247,9 @@ impl SessionTelemetry {
 
     #[must_use]
     pub fn had_left_plan_mode_by(&self, session_id: &str, at_ms: f64) -> bool {
-        self.plan_modes.borrow().had_left_plan_mode_by(session_id, at_ms)
+        self.plan_modes
+            .borrow()
+            .had_left_plan_mode_by(session_id, at_ms)
     }
 
     #[must_use]
@@ -1330,7 +1394,10 @@ impl SessionTelemetry {
         let Some(snapshots) = &self.debug_snapshots else {
             return;
         };
-        let Some(folder) = snapshots.folder().filter(|folder| !folder.as_os_str().is_empty()) else {
+        let Some(folder) = snapshots
+            .folder()
+            .filter(|folder| !folder.as_os_str().is_empty())
+        else {
             return;
         };
         if let Some(mut snapshot) = self.engine.stats_snapshot(session_id) {

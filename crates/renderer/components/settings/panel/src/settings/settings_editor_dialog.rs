@@ -1,6 +1,8 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogFooterActions, DialogSaveAction};
+use kangentic_ui_common::dialogs::base_dialog::{
+    BaseDialog, DialogFooterActions, DialogSaveAction,
+};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::dialogs::dialog_maximize::{
     MaximizeToggleButton, MaximizedDialogLayout, maximized_dialog_layout,

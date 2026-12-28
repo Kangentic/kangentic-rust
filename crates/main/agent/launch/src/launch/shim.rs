@@ -30,7 +30,9 @@ const POLICY_TIMEOUT: Duration = Duration::from_secs(5);
 static EXTENSION: Pattern = Pattern::new(r"\.[^.\/\\]+$");
 
 fn extension(path: &str) -> &str {
-    EXTENSION.find(path).map_or("", |found| &path[found.start()..])
+    EXTENSION
+        .find(path)
+        .map_or("", |found| &path[found.start()..])
 }
 
 /// The path with another ending, which is another of npm's scripts for the same CLI.
@@ -43,7 +45,8 @@ pub fn shim_sibling(path: &str, ending: &str) -> String {
 /// found again under the path a launch used.
 #[must_use]
 pub fn shim_family_key(path: &str, platform: Platform) -> String {
-    let is_script = [".cmd", ".bat", ".ps1"].contains(&extension(path).to_ascii_lowercase().as_str());
+    let is_script =
+        [".cmd", ".bat", ".ps1"].contains(&extension(path).to_ascii_lowercase().as_str());
     let family = if is_script {
         shim_sibling(path, "")
     } else {
@@ -58,7 +61,11 @@ pub fn shim_family_key(path: &str, platform: Platform) -> String {
 
 /// The path to start a CLI by without a shell, from the one a session was started with. Neither of npm's other
 /// scripts starts outside its shell, so the `.cmd` beside it is the one.
-pub fn headless_cli_path(files: &(impl Files + ?Sized), platform: Platform, launch_path: &str) -> String {
+pub fn headless_cli_path(
+    files: &(impl Files + ?Sized),
+    platform: Platform,
+    launch_path: &str,
+) -> String {
     let ending = extension(launch_path).to_lowercase();
     if platform.is_windows() && (ending.is_empty() || ending == ".ps1") {
         for ending in [".cmd", ".bat"] {
@@ -90,14 +97,23 @@ pub async fn probe_execution_policy(
     mut environment: Environment,
 ) -> Option<String> {
     environment.retain(|name, _| !name.eq_ignore_ascii_case("PSModulePath"));
-    let arguments = ["-NoProfile", "-NonInteractive", "-Command", "Get-ExecutionPolicy"].map(str::to_owned);
+    let arguments = [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Get-ExecutionPolicy",
+    ]
+    .map(str::to_owned);
     let options = ExecOptions {
         env: Some(environment),
         timeout: Some(POLICY_TIMEOUT),
         windows_hide: true,
         ..ExecOptions::default()
     };
-    let output = off_main.exec_file_async(shell, &arguments, options).await.ok()?;
+    let output = off_main
+        .exec_file_async(shell, &arguments, options)
+        .await
+        .ok()?;
     let policy = js::trim(&output.stdout);
     (!policy.is_empty()).then(|| policy.to_owned())
 }
@@ -165,7 +181,12 @@ impl ShimLauncher {
     }
 
     /// How the shell of a session starts this CLI. A resume has no prompt.
-    pub async fn resolve(&self, agent_path: &str, shell: Option<&str>, prompt: Option<&str>) -> ShimLaunch {
+    pub async fn resolve(
+        &self,
+        agent_path: &str,
+        shell: Option<&str>,
+        prompt: Option<&str>,
+    ) -> ShimLaunch {
         let launch = |agent_path: String, strategy| ShimLaunch {
             agent_path,
             prompt: prompt.map(str::to_owned),
@@ -248,7 +269,12 @@ fn no_sibling_message(agent_path: &str, script: &str) -> String {
     )
 }
 
-fn blocked_policy_message(agent_path: &str, script: &str, shell: &str, policy: Option<&str>) -> String {
+fn blocked_policy_message(
+    agent_path: &str,
+    script: &str,
+    shell: &str,
+    policy: Option<&str>,
+) -> String {
     let policy = policy.unwrap_or("unknown");
     format!(
         "[shim-launch] {script} exists but {shell} reports execution policy \

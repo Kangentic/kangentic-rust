@@ -10,8 +10,8 @@ use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_agent_launch::launch::{
-    CreateSessionRequest, FreshAgentSessionId, FreshLaunch, FreshSessionAgent, RemoteFileDeclaration,
-    SessionIdRead, resolve_fresh_agent_session_id,
+    CreateSessionRequest, FreshAgentSessionId, FreshLaunch, FreshSessionAgent,
+    RemoteFileDeclaration, SessionIdRead, resolve_fresh_agent_session_id,
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::outside::Later;
@@ -22,7 +22,9 @@ use kangentic_shared_types::{
 use kangentic_transition_engine::agent::{
     Agent, Asked, ConversationProof, GoneConversation, ResumePromptDelivery, StatusFile,
 };
-use kangentic_transition_engine::transition_engine::{FreshConversation, LaunchAgent, SpawnCommandOptions};
+use kangentic_transition_engine::transition_engine::{
+    FreshConversation, LaunchAgent, SpawnCommandOptions,
+};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -50,7 +52,9 @@ pub fn sorted(value: Value) -> Value {
         Value::Object(members) => {
             let mut members: Vec<_> = members.into_iter().collect();
             members.sort_by(|(left, _), (right, _)| left.cmp(right));
-            let members = members.into_iter().map(|(name, value)| (name, sorted(value)));
+            let members = members
+                .into_iter()
+                .map(|(name, value)| (name, sorted(value)));
             Value::Object(members.collect())
         }
         value => value,
@@ -119,18 +123,19 @@ impl FreshSessionAgent for AgentCore {
     }
 
     fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<AnyError> {
-        let (server, launch) = request
-            .server
-            .map_or((Value::Null, Value::Null), |(server, launch)| {
-                let mut shown = json!({ "permissionMode": launch.permission_mode });
-                if let Some(non_interactive) = launch.non_interactive {
-                    shown["nonInteractive"] = json!(non_interactive);
-                }
-                if let Some(prompt) = launch.prompt {
-                    shown["prompt"] = json!(prompt);
-                }
-                (json!(server.url), sorted(shown))
-            });
+        let (server, launch) =
+            request
+                .server
+                .map_or((Value::Null, Value::Null), |(server, launch)| {
+                    let mut shown = json!({ "permissionMode": launch.permission_mode });
+                    if let Some(non_interactive) = launch.non_interactive {
+                        shown["nonInteractive"] = json!(non_interactive);
+                    }
+                    if let Some(prompt) = launch.prompt {
+                        shown["prompt"] = json!(prompt);
+                    }
+                    (json!(server.url), sorted(shown))
+                });
         let asked = [
             json!(request.cli_path),
             json!(request.working_directory),
@@ -172,7 +177,8 @@ impl AgentParser for Parser {
     }
 
     fn remove_hooks(&self, directory: &str, session_id: &str) -> Result<(), Caught> {
-        self.0.now("release", &[json!(directory), json!(session_id)])
+        self.0
+            .now("release", &[json!(directory), json!(session_id)])
     }
 }
 
@@ -215,7 +221,10 @@ pub fn agent_that_stops(name: &str, stops: bool) -> Rc<dyn LaunchAgent> {
         facts: std::sync::Mutex::default(),
         disk: Arc::default(),
     });
-    FakeAgent::new(&world, json!({ "name": name, "stopsBackgroundSessions": stops }))
+    FakeAgent::new(
+        &world,
+        json!({ "name": name, "stopsBackgroundSessions": stops }),
+    )
 }
 
 impl Agent for FakeAgent {
@@ -232,7 +241,9 @@ impl Agent for FakeAgent {
     }
 
     fn status_file(&self) -> Option<&dyn StatusFile> {
-        self.core.has("readsStatus").then_some(&Status as &dyn StatusFile)
+        self.core
+            .has("readsStatus")
+            .then_some(&Status as &dyn StatusFile)
     }
 
     fn locate_session_history_file<'a>(
@@ -260,14 +271,16 @@ impl Agent for FakeAgent {
             json!(conversation.agent_session_id),
             json!(conversation.reported_paths),
         ];
-        let proven = self.core.later("gone", &asked, move || match says.as_bool() {
-            Some(true) => ConversationProof::Gone,
-            Some(false) => ConversationProof::NotProven(None),
-            None => ConversationProof::NotProven(Some(read(json!("root_unreadable")))),
-        });
-        Some(Box::pin(
-            async move { proven.await.map_err(|error| caught(&error)) },
-        ))
+        let proven = self
+            .core
+            .later("gone", &asked, move || match says.as_bool() {
+                Some(true) => ConversationProof::Gone,
+                Some(false) => ConversationProof::NotProven(None),
+                None => ConversationProof::NotProven(Some(read(json!("root_unreadable")))),
+            });
+        Some(Box::pin(async move {
+            proven.await.map_err(|error| caught(&error))
+        }))
     }
 }
 
@@ -366,7 +379,10 @@ impl LaunchAgent for FakeAgent {
         let members = shown.as_object_mut().unwrap();
         // The original leaves it out for a session on the board.
         assert_eq!(members.shift_remove("nonInteractive"), Some(json!(false)));
-        if let Some(target) = members.get_mut("cliTarget").filter(|target| !target.is_null()) {
+        if let Some(target) = members
+            .get_mut("cliTarget")
+            .filter(|target| !target.is_null())
+        {
             *target = target["kind"].clone();
         }
         self.core.now("command", &[sorted(shown)])?;
@@ -374,7 +390,11 @@ impl LaunchAgent for FakeAgent {
             let disk = &self.core.world.disk;
             disk.put(&format!("{MIRROR}/{file}"), "{\"trusted\":true}");
         }
-        let verb = if options.resume { "--resume" } else { "--start" };
+        let verb = if options.resume {
+            "--resume"
+        } else {
+            "--start"
+        };
         let id = options.session_id.as_deref().unwrap_or("-");
         Ok(format!("{} {verb} {id}", options.agent_path))
     }

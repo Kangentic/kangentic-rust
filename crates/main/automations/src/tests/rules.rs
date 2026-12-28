@@ -8,17 +8,17 @@ use kangentic_db_repositories::{
 use kangentic_shared_content::automations::manifest::automation_manifest;
 use kangentic_shared_domain::workflows::{Route, RouteFields};
 use kangentic_shared_types::{
-    AutoCommandMode, AutomationConfig, AutomationType, AutomationWriteInput, ColumnAutomation, Number,
-    Swimlane, Task,
+    AutoCommandMode, AutomationConfig, AutomationType, AutomationWriteInput, ColumnAutomation,
+    Number, Swimlane, Task,
 };
 use serde_json::{Value, json};
 
 use super::{NoFailures, TestStamps, cases};
 use crate::interpolate::text_of;
 use crate::{
-    build_condition_prompt, interpolate_automation_config, interpolate_text_match, parse_condition_reply,
-    resolve_move_target, route_of, row_guards as guards, set_column_message, set_column_message_mode,
-    unique_name,
+    build_condition_prompt, interpolate_automation_config, interpolate_text_match,
+    parse_condition_reply, resolve_move_target, route_of, row_guards as guards, set_column_message,
+    set_column_message_mode, unique_name,
 };
 
 const NOW_MS: f64 = 1_798_016_887_654.0;
@@ -55,7 +55,8 @@ fn rows_have_the_same_guards() {
     }
 }
 
-const TASK: &str = "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at)
+const TASK: &str =
+    "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at)
     VALUES ('task', 'T', 1, '00000000-0000-4000-8000-000000000001', 0, 't', 't')";
 
 /// The recording says how often the row ran. Here it runs that often.

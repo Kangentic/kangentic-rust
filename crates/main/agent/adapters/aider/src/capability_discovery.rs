@@ -95,7 +95,12 @@ impl std::fmt::Debug for AiderCapabilityDiscovery {
 
 impl Probe {
     async fn read(&self, cli_path: &str) -> AgentCapabilities {
-        let Ok(target) = self.runs.targets.resolve_cli_target(Some(cli_path), true).await else {
+        let Ok(target) = self
+            .runs
+            .targets
+            .resolve_cli_target(Some(cli_path), true)
+            .await
+        else {
             return capabilities(false);
         };
         let Ok(help) = self.runs.read(cli_path, target.as_ref(), &[]).await else {

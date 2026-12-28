@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::{Toolbox, artifact_tools, browser_tools, steering_tools, turn_wait_tools};
+use kangentic_agent_mcp_http::{
+    Toolbox, artifact_tools, browser_tools, steering_tools, turn_wait_tools,
+};
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use serde_json::{Value, json};
 
@@ -89,7 +91,12 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
         agent.give(move || make(&world).finish().unwrap());
         let listed = agent.list().await;
         let expected = case["output"]["list"]["tools"].as_array().unwrap();
-        let names = |tools: &[Value]| tools.iter().map(|tool| tool["name"].clone()).collect::<Vec<_>>();
+        let names = |tools: &[Value]| {
+            tools
+                .iter()
+                .map(|tool| tool["name"].clone())
+                .collect::<Vec<_>>()
+        };
         assert_eq!(names(&listed), names(expected));
         // As text, because two objects are equal whatever the order of their keys.
         for (tool, expected) in listed.iter().zip(expected) {

@@ -55,7 +55,11 @@ impl DeveloperFlagKey {
 
 /// `defaultDeveloperFlag(key, isDevBuild, isEphemeralPreview)`: the value of a switch nobody set.
 #[must_use]
-pub fn default_developer_flag(key: DeveloperFlagKey, is_dev_build: bool, is_ephemeral_preview: bool) -> bool {
+pub fn default_developer_flag(
+    key: DeveloperFlagKey,
+    is_dev_build: bool,
+    is_ephemeral_preview: bool,
+) -> bool {
     match key {
         DeveloperFlagKey::PreviewInspectionServer
         | DeveloperFlagKey::PreviewEvalEnabled

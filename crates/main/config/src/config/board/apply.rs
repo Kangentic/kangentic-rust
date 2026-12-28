@@ -18,14 +18,16 @@ use kangentic_shared_content::automations::first_message::{
 use kangentic_shared_domain::js::stringify;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
-    ActionCreateInput, ActionUpdateInput, AutoCommandMode, Number, OrUnknown, PermissionMode, PlanApproval,
-    SessionSpawnStrategy, SessionTarget, Swimlane, SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput,
+    ActionCreateInput, ActionUpdateInput, AutoCommandMode, Number, OrUnknown, PermissionMode,
+    PlanApproval, SessionSpawnStrategy, SessionTarget, Swimlane, SwimlaneCreateInput, SwimlaneRole,
+    SwimlaneUpdateInput,
 };
 use rusqlite::{Connection, ffi};
 use serde_json::{Value, json};
 
 use super::automations::{
-    AutomationReading, UniqueName, declares_automations, is_automation_aware, plan_column_automations,
+    AutomationReading, UniqueName, declares_automations, is_automation_aware,
+    plan_column_automations,
 };
 use super::check::validate_board_config;
 use super::columns::column_field_default;
@@ -225,18 +227,21 @@ impl Apply<'_> {
             column
         };
         if place(&self.columns, "todo").is_none() {
-            let column = json!({ "name": "To Do", "role": "todo", "icon": "layers", "color": "#6b7280" });
+            let column =
+                json!({ "name": "To Do", "role": "todo", "icon": "layers", "color": "#6b7280" });
             self.columns
                 .insert(0, made(with_role(SwimlaneRole::Todo), column));
-            self.warnings
-                .push(&text!("kangentic.json is missing a To Do column. Added default."));
+            self.warnings.push(&text!(
+                "kangentic.json is missing a To Do column. Added default."
+            ));
         }
         if place(&self.columns, "done").is_none() {
-            let column =
-                json!({ "name": "Done", "role": "done", "icon": "circle-check-big", "color": "#10b981" });
-            self.columns.push(made(with_role(SwimlaneRole::Done), column));
-            self.warnings
-                .push(&text!("kangentic.json is missing a done column. Added default."));
+            let column = json!({ "name": "Done", "role": "done", "icon": "circle-check-big", "color": "#10b981" });
+            self.columns
+                .push(made(with_role(SwimlaneRole::Done), column));
+            self.warnings.push(&text!(
+                "kangentic.json is missing a done column. Added default."
+            ));
         }
         if let Some(index) = place(&self.columns, "todo").filter(|index| *index > 0) {
             let column = self.columns.remove(index);
@@ -260,8 +265,12 @@ impl Apply<'_> {
             let lane = existing
                 .iter()
                 .find(|lane| id.is_some_and(|id| !id.is_empty() && id == lane.id));
-            let first_message =
-                first_message_of(column, lane, self.context.priority_levels, &mut self.warnings);
+            let first_message = first_message_of(
+                column,
+                lane,
+                self.context.priority_levels,
+                &mut self.warnings,
+            );
             let fields = ColumnFields {
                 column,
                 lane,
@@ -280,7 +289,8 @@ impl Apply<'_> {
                         role: fields.role(),
                         position: Some(position),
                     };
-                    self.swimlanes.create(fields.create(first_message), placement)?;
+                    self.swimlanes
+                        .create(fields.create(first_message), placement)?;
                 }
             }
         }
@@ -288,7 +298,11 @@ impl Apply<'_> {
     }
 
     /// The column with each of its texts as the database stores it.
-    fn stored_texts(&self, column: &Values, existing: &[Swimlane]) -> Result<Values, RepositoryError> {
+    fn stored_texts(
+        &self,
+        column: &Values,
+        existing: &[Swimlane],
+    ) -> Result<Values, RepositoryError> {
         let is_custom = !column.contains_key("role");
         let is_new = !existing
             .iter()
@@ -311,29 +325,40 @@ impl Apply<'_> {
                 continue;
             }
             // A new column takes its default for a color or an icon that is nothing to JavaScript.
-            *value = if is_new && matches!(key.as_str(), "color" | "icon") && !is_truthy(Some(value)) {
-                if value.is_null() { Value::Null } else { "".into() }
-            } else {
-                stored_text(self.context.connection, value)?.into()
-            };
+            *value =
+                if is_new && matches!(key.as_str(), "color" | "icon") && !is_truthy(Some(value)) {
+                    if value.is_null() {
+                        Value::Null
+                    } else {
+                        "".into()
+                    }
+                } else {
+                    stored_text(self.context.connection, value)?.into()
+                };
         }
         Ok(stored)
     }
 
     fn is_reset(&self, column_id: &str, key: &str) -> bool {
-        self.resets.get(column_id).is_some_and(|keys| keys.contains(key))
+        self.resets
+            .get(column_id)
+            .is_some_and(|keys| keys.contains(key))
     }
 
     fn write_automations(&mut self) -> Result<(), RepositoryError> {
-        let has_reset =
-            |column: &Values| text(column.get("id")).is_some_and(|id| self.is_reset(id, "automations"));
+        let has_reset = |column: &Values| {
+            text(column.get("id")).is_some_and(|id| self.is_reset(id, "automations"))
+        };
         if !declares_automations(&self.columns) && !self.columns.iter().any(has_reset) {
             return Ok(());
         }
         let lanes = self.swimlanes.list()?;
         let is_aware = is_automation_aware(&self.columns);
-        let automations =
-            AutomationRepository::new(self.context.connection, self.context.stamps, self.context.log);
+        let automations = AutomationRepository::new(
+            self.context.connection,
+            self.context.stamps,
+            self.context.log,
+        );
         let reading = AutomationReading {
             format_version: self.version,
             priority_levels: self.context.priority_levels,
@@ -344,7 +369,8 @@ impl Apply<'_> {
             let Some(lane) = named(&lanes, column.get("name")) else {
                 continue;
             };
-            let says_some = column.contains_key("autoCommand") || column.contains_key("automations");
+            let says_some =
+                column.contains_key("autoCommand") || column.contains_key("automations");
             if !is_aware && !says_some && !self.is_reset(&lane.id, "automations") {
                 continue;
             }
@@ -395,9 +421,9 @@ impl Apply<'_> {
         };
         for action in file_actions {
             let config_json = action.get("config").map(stringify);
-            let known = existing
-                .iter()
-                .find(|existing| text(action.get("id")) == Some(&existing.id) && !existing.id.is_empty());
+            let known = existing.iter().find(|existing| {
+                text(action.get("id")) == Some(&existing.id) && !existing.id.is_empty()
+            });
             let id = if known.is_none() {
                 stored(action, "id")?.flatten()
             } else {
@@ -468,9 +494,12 @@ impl Apply<'_> {
                 "DELETE FROM swimlane_transitions WHERE from_swimlane_id = ? AND to_swimlane_id = ?",
                 [from_id, to_id],
             )?;
-            for (order, name) in (0_i64..).zip(list(transition.get("actions")).into_iter().flatten()) {
+            for (order, name) in
+                (0_i64..).zip(list(transition.get("actions")).into_iter().flatten())
+            {
                 let mut same_name = actions.iter().rev();
-                let Some(action) = same_name.find(|action| Some(action.name.as_str()) == name.as_str())
+                let Some(action) =
+                    same_name.find(|action| Some(action.name.as_str()) == name.as_str())
                 else {
                     self.warnings.push(&text!(
                         "Transition references unknown action \"{actionName}\". Skipped.",
@@ -554,7 +583,8 @@ fn first_message_of(
         return FirstMessageFields::default();
     }
     let automations = column.get("automations");
-    let read = read_first_message_config(automations, priority_levels, DEFAULT_SPAWN_PROMPT_TEMPLATE);
+    let read =
+        read_first_message_config(automations, priority_levels, DEFAULT_SPAWN_PROMPT_TEMPLATE);
     let Some(problem) = read.condition_problem else {
         return read.fields;
     };
@@ -642,11 +672,18 @@ impl ColumnFields<'_> {
 
     /// The value of a field that To Do and Done do not have.
     fn custom(&self, key: &str, current: impl Fn(&Swimlane) -> Option<String>) -> Option<String> {
-        self.role().is_none().then(|| self.text(key, current)).flatten()
+        self.role()
+            .is_none()
+            .then(|| self.text(key, current))
+            .flatten()
     }
 
     fn permission_mode(&self) -> Option<OrUnknown<PermissionMode>> {
-        let current = |lane: &Swimlane| lane.permission_mode.as_ref().map(|mode| mode.as_str().to_owned());
+        let current = |lane: &Swimlane| {
+            lane.permission_mode
+                .as_ref()
+                .map(|mode| mode.as_str().to_owned())
+        };
         self.custom("permissionMode", current)
             .map(|mode| OrUnknown::from_text(&mode))
     }
@@ -674,7 +711,9 @@ impl ColumnFields<'_> {
     fn session_target(&self) -> OrUnknown<SessionTarget> {
         let current = |lane: &Swimlane| Some(lane.session_target.as_str().to_owned());
         self.custom("sessionTarget", current)
-            .map_or(SessionTarget::Main.into(), |target| OrUnknown::from_text(&target))
+            .map_or(SessionTarget::Main.into(), |target| {
+                OrUnknown::from_text(&target)
+            })
     }
 
     fn session_spawn_strategy(&self) -> OrUnknown<SessionSpawnStrategy> {
@@ -687,7 +726,8 @@ impl ColumnFields<'_> {
 
     /// A column whose file does not say `automatic` asks the user, whatever it did before.
     fn plan_approval(&self) -> OrUnknown<PlanApproval> {
-        let is_automatic = text(self.column.get("planApproval")) == Some(PlanApproval::Automatic.as_str());
+        let is_automatic =
+            text(self.column.get("planApproval")) == Some(PlanApproval::Automatic.as_str());
         if is_automatic && self.role().is_none() {
             PlanApproval::Automatic.into()
         } else {
@@ -705,7 +745,12 @@ impl ColumnFields<'_> {
         text(self.column.get("name")).unwrap_or_default().to_owned()
     }
 
-    fn update(&self, id: &str, position: Number, first_message: FirstMessageFields) -> SwimlaneUpdateInput {
+    fn update(
+        &self,
+        id: &str,
+        position: Number,
+        first_message: FirstMessageFields,
+    ) -> SwimlaneUpdateInput {
         SwimlaneUpdateInput {
             name: Some(self.name()),
             description: Some(self.description()),

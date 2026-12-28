@@ -134,7 +134,9 @@ impl FileWatching for Watches {
         assert_eq!(debounce, Duration::from_millis(300));
         drop(self.1.lock());
         let on_change: OnChange = on_change.into();
-        self.0.lock().push((file.to_path_buf(), Arc::clone(&on_change)));
+        self.0
+            .lock()
+            .push((file.to_path_buf(), Arc::clone(&on_change)));
         Box::new(Watch {
             watches: self.clone(),
             on_change,
@@ -186,10 +188,12 @@ impl HostTeamFiles for Host {
                 "the database is locked",
             ))));
         }
-        Ok((self.project.as_deref() == Some(project)).then(|| HostTeamFile {
-            host_id: "host".to_owned(),
-            file: "/home/dev/app/kangentic.json".to_owned(),
-        }))
+        Ok(
+            (self.project.as_deref() == Some(project)).then(|| HostTeamFile {
+                host_id: "host".to_owned(),
+                file: "/home/dev/app/kangentic.json".to_owned(),
+            }),
+        )
     }
 
     fn read(&self, place: &HostTeamFile) -> Later<HostTeamRead> {
@@ -214,9 +218,16 @@ impl HostTeamFiles for Host {
         })
     }
 
-    fn write(&self, _: &HostTeamFile, content: String, expected: Option<String>) -> Later<HostTeamWrite> {
+    fn write(
+        &self,
+        _: &HostTeamFile,
+        content: String,
+        expected: Option<String>,
+    ) -> Later<HostTeamWrite> {
         let mut state = self.state.lock();
-        state.asked.push(json!(["write", self.now(), expected, content]));
+        state
+            .asked
+            .push(json!(["write", self.now(), expected, content]));
         if matches!(&*state.answers, "nothing" | "no writes") {
             return Box::pin(async { HostTeamWrite::Failed(link_is_down()) });
         }
@@ -398,8 +409,7 @@ impl Setup {
     /// The answer of the original's method, whose shapes differ here and there from the port's.
     fn call(&self, method: &str, values: &[Value]) -> Result<Value, BoardFileError> {
         let (manager, project) = (&self.manager, &*self.project);
-        let applied =
-            |applied: BoardApplied| json!({ "warnings": applied.warnings, "applied": applied.is_applied });
+        let applied = |applied: BoardApplied| json!({ "warnings": applied.warnings, "applied": applied.is_applied });
         let text = |index: usize| values.get(index).and_then(Value::as_str);
         let file = || match values.get(1).and_then(Value::as_str) {
             Some("team") => BoardFile::Team,
@@ -514,7 +524,11 @@ impl Setup {
 }
 
 fn file_name(name: &str) -> &'static str {
-    if name == "team" { TEAM_FILE } else { LOCAL_FILE }
+    if name == "team" {
+        TEAM_FILE
+    } else {
+        LOCAL_FILE
+    }
 }
 
 fn parsed<T: DeserializeOwned>(value: &Value) -> T {
@@ -587,7 +601,11 @@ fn does_with_a_boards_files_what_the_original_does() {
     let cases = load(env!("CARGO_MANIFEST_DIR"), "board-manager");
     std::thread::scope(|scope| {
         for cases in cases.chunks(cases.len().div_ceil(4)) {
-            scope.spawn(|| cases.iter().for_each(|case| runtime().block_on(replay(case))));
+            scope.spawn(|| {
+                cases
+                    .iter()
+                    .for_each(|case| runtime().block_on(replay(case)))
+            });
         }
     });
 }
@@ -612,9 +630,20 @@ async fn refuses_a_project_outside_the_test_folder() {
     let setup = setup_with("{}");
     let outside = tempfile::tempdir().unwrap();
     let manager = &setup.manager;
-    manager.set_stop_script(outside.path(), Some("x")).unwrap_err();
-    assert!(manager.write_back_for_project(PROJECT, outside.path()).is_some());
-    assert!(!manager.apply_config(PROJECT, outside.path()).unwrap().is_applied);
+    manager
+        .set_stop_script(outside.path(), Some("x"))
+        .unwrap_err();
+    assert!(
+        manager
+            .write_back_for_project(PROJECT, outside.path())
+            .is_some()
+    );
+    assert!(
+        !manager
+            .apply_config(PROJECT, outside.path())
+            .unwrap()
+            .is_applied
+    );
     assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
 }
 
@@ -641,7 +670,10 @@ async fn a_deleted_column_leaves_the_profiles_in_the_file() {
     let setup = setup_with(&content.to_string());
     let project = Some(&*setup.project);
     let pruned = setup.manager.prune_deleted_column("gone", "Gone", project);
-    assert_eq!((pruned.removed_entries, pruned.cleared_plan_exit_targets), (1, 1));
+    assert_eq!(
+        (pruned.removed_entries, pruned.cleared_plan_exit_targets),
+        (1, 1)
+    );
     let expected = json!([{ "id": "fast", "columns": { "build": { "later": 1 } } }]);
     let written: Value = serde_json::from_str(&setup.read_both()[0].take().unwrap()).unwrap();
     assert_eq!(written["profiles"], expected);
@@ -665,7 +697,10 @@ async fn a_project_nobody_could_look_up_is_not_taken_for_a_local_one() {
     assert_eq!(watched, [setup.file("local")]);
 
     setup.host.lock().answers.clear();
-    manager.remember_host_team_file(&setup.project, Some(r#"{ "stopScript": "there" }"#.to_owned()));
+    manager.remember_host_team_file(
+        &setup.project,
+        Some(r#"{ "stopScript": "there" }"#.to_owned()),
+    );
     let stop_script = manager.stop_script_for_path(&setup.project);
     assert_eq!(stop_script.as_deref(), Some("there"));
 }
@@ -682,7 +717,11 @@ async fn a_board_applied_early_is_applied_again_only_after_another_project() {
     assert_eq!(setup.take_told(), applied);
     attach(PROJECT);
     manager.apply_config_on_open().unwrap();
-    assert_eq!(setup.take_told(), [Value::Null; 0], "its files are the same");
+    assert_eq!(
+        setup.take_told(),
+        [Value::Null; 0],
+        "its files are the same"
+    );
 
     manager.apply_config_early().unwrap();
     setup.take_told();
@@ -711,7 +750,10 @@ async fn nobody_waits_for_a_slow_disk_to_read_what_was_set() {
     let first = manager.later(move |manager| manager.set_stop_script(&folder, Some("first")));
     until_writing(&setup, 1).await;
     // Each of these would wait for the disk, were anything held while the file is written.
-    assert_eq!(manager.stop_script_for_path(&project).as_deref(), Some("first"));
+    assert_eq!(
+        manager.stop_script_for_path(&project).as_deref(),
+        Some("first")
+    );
     assert!(manager.exists());
     drop(setup.databases.project(PROJECT).unwrap());
     let folder = project.clone();
@@ -722,7 +764,11 @@ async fn nobody_waits_for_a_slow_disk_to_read_what_was_set() {
     });
     drop(slow);
     assert!(first.await.unwrap().is_ok());
-    assert_eq!(second.await.unwrap().as_deref(), Some("first"), "in their order");
+    assert_eq!(
+        second.await.unwrap().as_deref(),
+        Some("first"),
+        "in their order"
+    );
     let team = setup.read_both()[0].take().unwrap();
     assert!(team.contains(r#""stopScript": "second""#), "{team}");
 }
@@ -735,7 +781,10 @@ async fn a_change_before_the_watch_is_there_is_heard() {
     let not_yet = setup.watches.1.lock();
     manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
     manager.apply_config_on_open().unwrap();
-    assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("before"));
+    assert_eq!(
+        manager.stop_script_for_path(project).as_deref(),
+        Some("before")
+    );
     setup.take_told();
     std::fs::write(setup.file("team"), STOPS.replace("before", "after")).unwrap();
     drop(not_yet);
@@ -752,7 +801,10 @@ async fn a_change_before_the_watch_is_there_is_heard() {
         [json!(["changed", PROJECT])],
         "and only of that file"
     );
-    assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("after"));
+    assert_eq!(
+        manager.stop_script_for_path(project).as_deref(),
+        Some("after")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -760,7 +812,9 @@ async fn files_that_a_write_overtook_are_read_again_before_the_turn() {
     let setup = setup_with(STOPS);
     let (inner, project) = (&setup.manager.inner, &*setup.project);
     let ahead = inner.read_ahead(Some(project), false);
-    let written = setup.manager.set_stop_script(project, Some("written meanwhile"));
+    let written = setup
+        .manager
+        .set_stop_script(project, Some("written meanwhile"));
     written.unwrap();
     let (text, _) = inner.turn_with(None, ahead, |turn| {
         let ahead = turn.ahead.as_ref().unwrap();
@@ -777,11 +831,17 @@ async fn a_write_that_fails_leaves_the_text_of_the_file() {
     manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
     setup.disk.is_full.store(true, Ordering::Relaxed);
     manager.set_stop_script(project, Some("lost")).unwrap_err();
-    assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("before"));
+    assert_eq!(
+        manager.stop_script_for_path(project).as_deref(),
+        Some("before")
+    );
     assert_eq!(setup.read_both()[0].as_deref(), Some(STOPS));
     setup.disk.is_full.store(false, Ordering::Relaxed);
     manager.set_stop_script(project, Some("kept")).unwrap();
-    assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("kept"));
+    assert_eq!(
+        manager.stop_script_for_path(project).as_deref(),
+        Some("kept")
+    );
 }
 
 /// The original does the work before another message can open a project.
@@ -807,10 +867,16 @@ async fn work_for_later_is_for_the_project_that_was_open() {
     assert_eq!(second.await.unwrap().as_deref(), Some("second"));
     {
         let state = manager.inner.state.lock();
-        assert!(!state.is_writing_back, "nothing of the open project was written");
+        assert!(
+            !state.is_writing_back,
+            "nothing of the open project was written"
+        );
         assert_eq!((&state.team_hash, &state.local_hash), (&None, &None));
     }
-    assert_eq!(std::fs::read_to_string(other.join(TEAM_FILE)).unwrap(), STOPS);
+    assert_eq!(
+        std::fs::read_to_string(other.join(TEAM_FILE)).unwrap(),
+        STOPS
+    );
     assert_eq!(std::fs::read_dir(&other).unwrap().count(), 1);
     let [team, local] = setup.read_both();
     assert!(team.unwrap().contains(r#""defaultBaseBranch": "second""#));
@@ -919,7 +985,9 @@ async fn files_that_another_program_changed_are_read_again_before_the_turn() {
     tokio::time::timeout(Duration::from_secs(30), heard)
         .await
         .unwrap();
-    let (text, _) = inner.turn_with(None, ahead, |turn| turn.text_at(&setup.file("team")).unwrap());
+    let (text, _) = inner.turn_with(None, ahead, |turn| {
+        turn.text_at(&setup.file("team")).unwrap()
+    });
     assert!(text.contains("after"), "{text}");
 }
 

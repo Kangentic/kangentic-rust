@@ -99,7 +99,11 @@ fn held_by(recorded: &EntryRecord) -> PartHashes {
 
 /// How many parts the account changed that the refresh writes over. Nothing is judged without a record.
 #[must_use]
-pub fn count_replaced(recorded: Option<&EntryRecord>, current: &JsonRecord, next: &JsonRecord) -> usize {
+pub fn count_replaced(
+    recorded: Option<&EntryRecord>,
+    current: &JsonRecord,
+    next: &JsonRecord,
+) -> usize {
     let Some(recorded) = recorded else {
         return 0;
     };
@@ -168,7 +172,10 @@ impl HomeRecord {
                 .as_str()
                 .filter(|home| platform.is_absolute(home))
                 .map(str::to_owned);
-            record.entries = parsed["entries"].as_object().map(entries_of).unwrap_or_default();
+            record.entries = parsed["entries"]
+                .as_object()
+                .map(entries_of)
+                .unwrap_or_default();
         }
         record.loaded = record.signature();
         record

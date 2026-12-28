@@ -75,14 +75,18 @@ pub fn PopOutTaskDetailRoot(params: PopOutTaskDetailParams) -> Element {
     });
     // The task's agent, and the terminals of its panes.
     let shown = use_shown(&SESSIONS, task_id, |state, task_id| {
-        let agent = find_session_for_task(&state.sessions, task_id).map(|session| session.id.clone());
+        let agent =
+            find_session_for_task(&state.sessions, task_id).map(|session| session.id.clone());
         (agent, mounted_shell_pane_ids(state))
     });
     use_effect_on(shown, {
         let app = app.clone();
         move |(agent, shells)| {
             let mut focused = shells.clone();
-            if let Some(agent) = agent.as_ref().filter(|id| !id.is_empty() && !shells.contains(id)) {
+            if let Some(agent) = agent
+                .as_ref()
+                .filter(|id| !id.is_empty() && !shells.contains(id))
+            {
                 focused.push(agent.clone());
             }
             publish_focused_terminals(&app, focused);

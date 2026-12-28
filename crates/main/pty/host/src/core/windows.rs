@@ -85,7 +85,11 @@ pub(super) fn read_into_screen<'data, G: Grid, L: OutputListener>(
 
 /// The bytes of `data` up to the end of the clear, which may have begun at the end of what came `before`.
 fn handoff_end(before: &str, data: &str) -> usize {
-    let is_cut = |rest: &&str| rest[1..].chars().all(|unit| "[0123456789;?!".contains(unit));
+    let is_cut = |rest: &&str| {
+        rest[1..]
+            .chars()
+            .all(|unit| "[0123456789;?!".contains(unit))
+    };
     let cut = before.rfind('\x1b').map(|start| &before[start..]);
     let cut = cut.filter(is_cut).unwrap_or_default();
     let clear = find_spawn_handoff_clear(&format!("{cut}{data}"), has_printable_output(before));
@@ -113,7 +117,9 @@ impl<G: Grid + 'static> Core<G> {
                 .barrier_offset
         };
         let before = written();
-        self.with_buffers(|buffers, now| buffers.reset_terminal_modes(session_id, keep_input_modes, now));
+        self.with_buffers(|buffers, now| {
+            buffers.reset_terminal_modes(session_id, keep_input_modes, now)
+        });
         let units = written().saturating_sub(before);
         let codes = {
             let buffers = self.buffers.borrow();

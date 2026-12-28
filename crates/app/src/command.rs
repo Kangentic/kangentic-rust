@@ -25,7 +25,10 @@ pub enum Command {
     /// The next window, which shows nothing until the core says so. The core starts it.
     WaitingWindow { unfocused: bool },
     /// The window with live updates, or the example pages of one crate.
-    Live { pages: Option<String>, unfocused: bool },
+    Live {
+        pages: Option<String>,
+        unfocused: bool,
+    },
     /// Opens a preview of this worktree, stops it, or watches it.
     Preview(preview::Asked),
     /// The process that holds a preview together. `preview` starts it.
@@ -191,7 +194,11 @@ fn supervisor(arguments: impl Iterator<Item = String>) -> Result<Command, AppErr
     let port = port.ok_or_else(|| AppError::UnknownArgument {
         argument: preview::SUPERVISOR.to_owned(),
     })?;
-    Ok(Command::PreviewServer { port, fresh, agents })
+    Ok(Command::PreviewServer {
+        port,
+        fresh,
+        agents,
+    })
 }
 
 #[cfg(test)]
@@ -211,7 +218,10 @@ mod tests {
         };
         assert_eq!(parse("").unwrap(), window(false, false));
         assert_eq!(parse("--unfocused").unwrap(), window(true, false));
-        assert_eq!(parse("--minimized").ok(), IS_DEV.then(|| window(true, true)));
+        assert_eq!(
+            parse("--minimized").ok(),
+            IS_DEV.then(|| window(true, true))
+        );
         let like_a_person = Command::Open {
             unfocused: true,
             minimized: false,
@@ -232,8 +242,14 @@ mod tests {
             built_screens,
         };
         assert_eq!(parse("package").unwrap(), package(false, false));
-        assert_eq!(parse("package --without-runtime").unwrap(), package(true, false));
-        assert_eq!(parse("package --built-screens").unwrap(), package(false, true));
+        assert_eq!(
+            parse("package --without-runtime").unwrap(),
+            package(true, false)
+        );
+        assert_eq!(
+            parse("package --built-screens").unwrap(),
+            package(false, true)
+        );
         assert_eq!(parse("stop").unwrap(), Command::Stop);
         assert_eq!(parse("empty").unwrap(), Command::Empty);
         let asked = |dry_run, only_here| Command::Clean { dry_run, only_here };
@@ -244,7 +260,10 @@ mod tests {
         assert_eq!(parse("terminals").unwrap(), Command::Terminals);
         assert_eq!(parse("search-worker").unwrap(), Command::SearchWorker);
         assert_eq!(parse("embed-worker").unwrap(), Command::EmbedWorker);
-        for (line, unfocused) in [("waiting-window", false), ("waiting-window --unfocused", true)] {
+        for (line, unfocused) in [
+            ("waiting-window", false),
+            ("waiting-window --unfocused", true),
+        ] {
             assert_eq!(parse(line).unwrap(), Command::WaitingWindow { unfocused });
         }
         assert_eq!(parse("dictation-worker").unwrap(), Command::DictationWorker);
@@ -275,7 +294,10 @@ mod tests {
             pages: Some("kangentic-ui-kit".to_owned()),
             unfocused: true,
         };
-        assert_eq!(parse("live --pages kangentic-ui-kit --unfocused").unwrap(), live);
+        assert_eq!(
+            parse("live --pages kangentic-ui-kit --unfocused").unwrap(),
+            live
+        );
     }
 
     #[test]

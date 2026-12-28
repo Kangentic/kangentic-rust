@@ -220,7 +220,10 @@ impl SessionSends {
                 Some(std::mem::replace(&mut queue.last, last))
             }
             None => {
-                let queue = Queue { unfinished: 1, last };
+                let queue = Queue {
+                    unfinished: 1,
+                    last,
+                };
                 state.queues.insert(session_id.to_owned(), queue);
                 None
             }
@@ -379,7 +382,11 @@ impl SessionSends {
             };
             sending.hop_depth_before = state.hop_depths.insert(target.clone(), hop_depth);
             if deliver_when == DeliverWhen::Idle && !is_ready_for_prompt(target_activity) {
-                state.waiting.entry(target.clone()).or_default().push(sending);
+                state
+                    .waiting
+                    .entry(target.clone())
+                    .or_default()
+                    .push(sending);
                 drop(state);
                 // The turn may have ended, or the session with it, since its state was read. The original
                 // reads and queues in one step.
@@ -442,7 +449,9 @@ impl SessionSends {
                         let detail = error.to_string();
                         sends.failed(&sending, &detail);
                         let target = &sending.request.target_session_id;
-                        tracing::error!("[session-send] Deferred delivery to {target} failed: {detail}");
+                        tracing::error!(
+                            "[session-send] Deferred delivery to {target} failed: {detail}"
+                        );
                     }
                 }
             }));
@@ -452,7 +461,10 @@ impl SessionSends {
     /// A session ended. What waited for it does not arrive, and what was counted for it is forgotten. Writes
     /// down what did not arrive before it returns.
     pub fn on_exit(&self, session_id: &str) {
-        let abandoned = lock(&self.state).waiting.remove(session_id).unwrap_or_default();
+        let abandoned = lock(&self.state)
+            .waiting
+            .remove(session_id)
+            .unwrap_or_default();
         for sending in &abandoned {
             self.failed(
                 sending,
@@ -463,7 +475,9 @@ impl SessionSends {
         state.hop_depths.remove(session_id);
         state.windows.remove(session_id);
         state.entered_at.remove(session_id);
-        state.refusals.retain(|(refused, _), _| refused != session_id);
+        state
+            .refusals
+            .retain(|(refused, _), _| refused != session_id);
     }
 
     /// Counts one more message held for a task, or answers `false` when its window is full.
@@ -471,9 +485,9 @@ impl SessionSends {
     pub fn reserve_hold_slot(&self, task_id: &str) -> bool {
         let cutoff = self.clock.now_ms() - self.limits.window_ms;
         let mut state = lock(&self.state);
-        state
-            .windows
-            .retain(|key, sent_at| !key.starts_with("task:") || sent_at.iter().any(|at| *at > cutoff));
+        state.windows.retain(|key, sent_at| {
+            !key.starts_with("task:") || sent_at.iter().any(|at| *at > cutoff)
+        });
         self.reserve_slot(&mut state, &format!("task:{task_id}"))
     }
 
@@ -482,7 +496,10 @@ impl SessionSends {
     pub fn pending_for(&self, session_id: &str) -> usize {
         let state = lock(&self.state);
         let waiting = state.waiting.get(session_id).map_or(0, Vec::len);
-        let unfinished = state.queues.get(session_id).map_or(0, |queue| queue.unfinished);
+        let unfinished = state
+            .queues
+            .get(session_id)
+            .map_or(0, |queue| queue.unfinished);
         waiting + unfinished
     }
 

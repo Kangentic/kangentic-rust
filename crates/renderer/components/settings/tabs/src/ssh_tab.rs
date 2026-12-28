@@ -7,8 +7,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     Project, ProjectRemote, Secret, SelectFileOptions, SshClientStatus, SshConfigHost,
-    SshDetectClientOptions, SshHostAddInput, SshHostConnectionState, SshHostKeyProbe, SshHostProgram,
-    SshHostStatus, SshHostUpdateInput, SshSignIn,
+    SshDetectClientOptions, SshHostAddInput, SshHostConnectionState, SshHostKeyProbe,
+    SshHostProgram, SshHostStatus, SshHostUpdateInput, SshSignIn,
 };
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
@@ -23,7 +23,8 @@ use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{
-    CHECK, CIRCLE_EXCLAMATION_POINT, KEY_ROUND, LOADER_CIRCLE, PENCIL, PLUS, REFRESH_CW, SERVER, TRASH_2, X,
+    CHECK, CIRCLE_EXCLAMATION_POINT, KEY_ROUND, LOADER_CIRCLE, PENCIL, PLUS, REFRESH_CW, SERVER,
+    TRASH_2, X,
 };
 use kangentic_ui_kit::{Core, Icon, IconData, use_core};
 use kangentic_ui_settings_panel::app::use_stats_accounts_app;
@@ -164,7 +165,9 @@ struct Adding {
 
 impl Adding {
     fn is_current(self, session: u32) -> bool {
-        self.session.try_peek().is_ok_and(|current| *current == session)
+        self.session
+            .try_peek()
+            .is_ok_and(|current| *current == session)
     }
 
     fn reset(self) {
@@ -201,7 +204,11 @@ impl Adding {
     }
 
     fn add(self, hosts: &SshHosts) {
-        let Some(expected_fingerprint) = self.probe.peek().as_ref().map(|probe| probe.fingerprint.clone())
+        let Some(expected_fingerprint) = self
+            .probe
+            .peek()
+            .as_ref()
+            .map(|probe| probe.fingerprint.clone())
         else {
             return;
         };
@@ -272,7 +279,9 @@ impl Editing {
     /// The key the app made is on the old address.
     fn needs_sign_in(self) -> bool {
         let target = self.target.read();
-        let has_own_key = target.as_ref().is_some_and(|target| target.host.key_created);
+        let has_own_key = target
+            .as_ref()
+            .is_some_and(|target| target.host.key_created);
         self.has_new_address() && has_own_key && (self.sign_in.method)() == SignInMethod::Keep
     }
 
@@ -286,13 +295,22 @@ impl Editing {
 
     /// Saves. For a new address the first call only shows its key.
     fn save(self, hosts: &SshHosts) {
-        let Some(host) = self.target.peek().as_ref().map(|target| target.host.clone()) else {
+        let Some(host) = self
+            .target
+            .peek()
+            .as_ref()
+            .map(|target| target.host.clone())
+        else {
             return;
         };
         let destination = js::trim(&self.destination.peek()).to_owned();
         self.busy.show(true);
         self.error.show(None);
-        let trusted = self.probe.peek().as_ref().map(|probe| probe.fingerprint.clone());
+        let trusted = self
+            .probe
+            .peek()
+            .as_ref()
+            .map(|probe| probe.fingerprint.clone());
         if destination != host.destination && trusted.is_none() {
             let learned = hosts.probe_host_key(&destination);
             drop(go_on(async move {
@@ -350,7 +368,11 @@ impl Rows {
     }
 
     /// `runRowAction`: the answer, or its failure on the row.
-    async fn run<T: 'static>(self, host_id: String, action: Running<Result<T, CaughtError>>) -> Option<T> {
+    async fn run<T: 'static>(
+        self,
+        host_id: String,
+        action: Running<Result<T, CaughtError>>,
+    ) -> Option<T> {
         self.error.show(None);
         match action.await {
             Ok(answer) => Some(answer),
@@ -429,7 +451,9 @@ pub fn SshTab() -> Element {
     use_effect_after_children((), move |()| {
         drop(ssh.load_hosts());
         // Main keeps its first answer, and `ssh` may have been installed since.
-        let options = SshDetectClientOptions { refresh: Some(true) };
+        let options = SshDetectClientOptions {
+            refresh: Some(true),
+        };
         drop(ssh.load_client(Some(options)));
         let found = ssh.list_config_hosts();
         drop(go_on(async move {
@@ -439,7 +463,8 @@ pub fn SshTab() -> Element {
         }));
     });
     let step = (adding.step)();
-    let is_empty = hosts_loaded && hosts_error.is_none() && hosts.is_empty() && step == AddStep::Closed;
+    let is_empty =
+        hosts_loaded && hosts_error.is_none() && hosts.is_empty() && step == AddStep::Closed;
     let hosts_props = setting_props!("ssh.hosts");
     let client_props = setting_props!("ssh.client");
     rsx! {
@@ -505,7 +530,11 @@ pub fn SshTab() -> Element {
 
 fn client_row(client: Option<&SshClientStatus>) -> Element {
     let (label, value, tone) = match client {
-        None => (t!("Checking"), t!("Looking for ssh…"), CardStatusTone::Neutral),
+        None => (
+            t!("Checking"),
+            t!("Looking for ssh…"),
+            CardStatusTone::Neutral,
+        ),
         Some(client) if client.found => {
             let version = client.version.clone().unwrap_or_default();
             (t!("ssh found"), version, CardStatusTone::Ready)
@@ -554,7 +583,9 @@ fn HostRow(
     let host_id = status.host.id.clone();
     let is_edited = {
         let target = editing.target.read();
-        target.as_ref().is_some_and(|target| target.host.id == host_id)
+        target
+            .as_ref()
+            .is_some_and(|target| target.host.id == host_id)
     };
     let raw_detail = status.detail.as_deref();
     let raw_detail = raw_detail.filter(|_| status.state == SshHostConnectionState::Unreachable);
@@ -720,10 +751,9 @@ fn HostFacts(status: SshHostStatus, rows: Rows) -> Element {
     let host_id = status.host.id.clone();
     let clear = move |_| {
         let projects = app.projects.get();
-        let of_host = projects
-            .projects
-            .iter()
-            .filter(|project| remote_of(project).is_some_and(|remote| remote.host_id == status.host.id));
+        let of_host = projects.projects.iter().filter(|project| {
+            remote_of(project).is_some_and(|remote| remote.host_id == status.host.id)
+        });
         let of_host = of_host.cloned().collect();
         rows.clearing.show(Some((status.clone(), of_host)));
     };
@@ -870,7 +900,8 @@ fn KeyFacts(probe: SshHostKeyProbe, #[props(into)] test_id: String) -> Element {
 /// `is_edit` is the form of a host that is there, which can also keep what it has.
 #[component]
 fn SignInChoice(draft: SignInDraft, is_edit: bool) -> Element {
-    let of_form = |edit: &'static str, add: &'static str| Some(if is_edit { edit } else { add }.to_owned());
+    let of_form =
+        |edit: &'static str, add: &'static str| Some(if is_edit { edit } else { add }.to_owned());
     let options = [
         SegmentedControlOption {
             test_id: of_form("ssh-edit-signin-keep", ""),
@@ -895,7 +926,9 @@ fn SignInChoice(draft: SignInDraft, is_edit: bool) -> Element {
             ..choice(
                 SignInMethod::KeyFile,
                 t!("Key file"),
-                Some(t!("A private key file; Kangentic keeps a copy in its own folder")),
+                Some(t!(
+                    "A private key file; Kangentic keeps a copy in its own folder"
+                )),
             )
         },
         SegmentedControlOption {

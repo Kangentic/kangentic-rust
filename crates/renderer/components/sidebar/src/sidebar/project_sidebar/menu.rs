@@ -57,7 +57,10 @@ pub(super) fn use_menu_that_closes(onclose: EventHandler<()>) -> ElementRef {
         let menu = menu.clone();
         move |event| {
             let target = target_node(&event);
-            if menu.get().is_some_and(|menu| !menu.contains(target.as_ref())) {
+            if menu
+                .get()
+                .is_some_and(|menu| !menu.contains(target.as_ref()))
+            {
                 onclose.call(());
             }
         }

@@ -78,7 +78,9 @@ pub fn format_date(locale: Locale, form: DateForm, moment: DateTime) -> String {
     let mut written = String::with_capacity(pattern.len());
     let mut rest = *pattern;
     while let Some((before, field_and_rest)) = rest.split_once('{') {
-        let (field, after) = field_and_rest.split_once('}').unwrap_or((field_and_rest, ""));
+        let (field, after) = field_and_rest
+            .split_once('}')
+            .unwrap_or((field_and_rest, ""));
         written.push_str(before);
         rest = after;
         // Writing to a `String` cannot fail.
@@ -90,7 +92,10 @@ pub fn format_date(locale: Locale, form: DateForm, moment: DateTime) -> String {
             "MMM" => written.write_str(name(months, moment.month() - 1)),
             "d" => write!(written, "{}", moment.day()),
             "dd" => write!(written, "{:02}", moment.day()),
-            "E" => written.write_str(name(weekdays, moment.date().weekday().to_sunday_zero_offset())),
+            "E" => written.write_str(name(
+                weekdays,
+                moment.date().weekday().to_sunday_zero_offset(),
+            )),
             "H" => write!(written, "{}", moment.hour()),
             "HH" => write!(written, "{:02}", moment.hour()),
             "h" => write!(written, "{twelve}"),

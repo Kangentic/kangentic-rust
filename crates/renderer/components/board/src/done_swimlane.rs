@@ -110,7 +110,8 @@ pub fn DoneSwimlane(swimlane: Shared<Swimlane>, tasks: Rows<Task>) -> Element {
         "border-transparent"
     };
     let previews = archived_tasks.iter().take(ARCHIVED_PREVIEW_LIMIT as usize);
-    let completed_dialog = shows_completed().then(|| page.others.completed_tasks_dialog(close_completed));
+    let completed_dialog =
+        shows_completed().then(|| page.others.completed_tasks_dialog(close_completed));
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

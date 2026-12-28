@@ -72,20 +72,32 @@ pub fn remote_url_with_segments<Segment: AsRef<str>>(
     let replacement: Vec<&str> = replacement.iter().map(AsRef::as_ref).collect();
     let is_unusable = |segment: &&str| {
         matches!(*segment, "" | "." | "..")
-            || segment.contains(|character: char| js::is_space(character) || matches!(character, '\\' | ':'))
+            || segment.contains(|character: char| {
+                js::is_space(character) || matches!(character, '\\' | ':')
+            })
     };
     if replacement.iter().any(is_unusable) {
         return None;
     }
     parts.segments.truncate(kept);
-    parts.segments.extend(replacement.into_iter().map(str::to_owned));
+    parts
+        .segments
+        .extend(replacement.into_iter().map(str::to_owned));
     Some(join_remote_url(&parts))
 }
 
 /// `remoteUrlWithRepository`: the same, with a repository named `owner/name`.
 #[must_use]
-pub fn remote_url_with_repository(origin_url: &str, replaced: usize, repository: &str) -> Option<String> {
-    remote_url_with_segments(origin_url, replaced, &repository.split('/').collect::<Vec<_>>())
+pub fn remote_url_with_repository(
+    origin_url: &str,
+    replaced: usize,
+    repository: &str,
+) -> Option<String> {
+    remote_url_with_segments(
+        origin_url,
+        replaced,
+        &repository.split('/').collect::<Vec<_>>(),
+    )
 }
 
 #[cfg(test)]

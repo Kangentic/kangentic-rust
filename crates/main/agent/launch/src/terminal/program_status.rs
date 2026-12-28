@@ -3,8 +3,8 @@
 use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_types::{
     AgentStartupScreen, EventType, IdleReason, Number, PermissionWaitKind, ProgramStatusFacts,
-    ProgramStatusFactsLastScreen, ProgramStatusFactsWorking, ProgramStatusState, PromptReason, SessionEvent,
-    StringEnum,
+    ProgramStatusFactsLastScreen, ProgramStatusFactsWorking, ProgramStatusState, PromptReason,
+    SessionEvent, StringEnum,
 };
 
 use crate::js;

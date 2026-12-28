@@ -2,9 +2,9 @@
 
 use kangentic_database::DatabaseKind::Project;
 use kangentic_db_repositories::{
-    ActionRepository, BackgroundCallRepository, DesignAgentUsageRepository, DesignGuideDeliveryRepository,
-    GUIDE_DELIVERY_KEPT_MS, HandoffRepository, RemoteCommandTerminalRepository, TaskLinkRepository,
-    design_guide_key,
+    ActionRepository, BackgroundCallRepository, DesignAgentUsageRepository,
+    DesignGuideDeliveryRepository, GUIDE_DELIVERY_KEPT_MS, HandoffRepository,
+    RemoteCommandTerminalRepository, TaskLinkRepository, design_guide_key,
 };
 use kangentic_port_fixtures::load;
 use serde_json::Value;
@@ -25,7 +25,9 @@ fn actions() {
             "update" => answer(actions.update(&values.get(0))),
             "delete" => answer(actions.delete(&values.text(0))),
             "listTransitions" => answer(actions.list_transitions()),
-            "getTransitionsFor" => answer(actions.get_transitions_for(&values.text(0), &values.text(1))),
+            "getTransitionsFor" => {
+                answer(actions.get_transitions_for(&values.text(0), &values.text(1)))
+            }
             "getAgentSwimlaneIds" => answer(actions.get_agent_swimlane_ids()),
             "setTransitions" => {
                 let ids: Vec<String> = values.get(2);
@@ -42,7 +44,9 @@ fn handoffs() {
         let handoffs = HandoffRepository::new(&world.connection, &world.stamps);
         match method {
             "insert" => answer(handoffs.insert(values.get(0))),
-            "updateToSession" => answer(handoffs.update_to_session(&values.text(0), &values.text(1))),
+            "updateToSession" => {
+                answer(handoffs.update_to_session(&values.text(0), &values.text(1)))
+            }
             "listByTaskId" => answer(handoffs.list_by_task_id(&values.text(0))),
             "getLatestForTask" => answer(handoffs.get_latest_for_task(&values.text(0))),
             "getByFromSession" => answer(handoffs.get_by_from_session(&values.text(0))),
@@ -54,15 +58,19 @@ fn handoffs() {
 
 #[test]
 fn design_guide_deliveries() {
-    replay("design-guide-deliveries", Project, |world, method, values| {
-        let deliveries = DesignGuideDeliveryRepository::new(&world.connection, &world.stamps);
-        match method {
-            "hasGuide" => answer(deliveries.has_guide(&values.text(0))),
-            "record" => answer(deliveries.record(&values.text(0), &values.text(1))),
-            "forget" => answer(deliveries.forget(&values.text(0))),
-            other => panic!("{other}"),
-        }
-    });
+    replay(
+        "design-guide-deliveries",
+        Project,
+        |world, method, values| {
+            let deliveries = DesignGuideDeliveryRepository::new(&world.connection, &world.stamps);
+            match method {
+                "hasGuide" => answer(deliveries.has_guide(&values.text(0))),
+                "record" => answer(deliveries.record(&values.text(0), &values.text(1))),
+                "forget" => answer(deliveries.forget(&values.text(0))),
+                other => panic!("{other}"),
+            }
+        },
+    );
     for case in load(CRATE, "design-guide-key") {
         case.assert_returns(&design_guide_key(&case.argument::<String>(0)));
     }
@@ -73,16 +81,22 @@ fn design_guide_deliveries() {
 
 #[test]
 fn remote_command_terminals() {
-    replay("remote-command-terminals", Project, |world, method, values| {
-        let terminals = RemoteCommandTerminalRepository::new(&world.connection);
-        match method {
-            "record" => answer(terminals.record(&values.get(0))),
-            "list" => answer(terminals.list()),
-            "setConversation" => answer(terminals.set_conversation(&values.text(0), &values.text(1))),
-            "end" => answer(terminals.end(&values.text(0))),
-            other => panic!("{other}"),
-        }
-    });
+    replay(
+        "remote-command-terminals",
+        Project,
+        |world, method, values| {
+            let terminals = RemoteCommandTerminalRepository::new(&world.connection);
+            match method {
+                "record" => answer(terminals.record(&values.get(0))),
+                "list" => answer(terminals.list()),
+                "setConversation" => {
+                    answer(terminals.set_conversation(&values.text(0), &values.text(1)))
+                }
+                "end" => answer(terminals.end(&values.text(0))),
+                other => panic!("{other}"),
+            }
+        },
+    );
 }
 
 #[test]

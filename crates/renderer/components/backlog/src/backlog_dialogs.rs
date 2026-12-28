@@ -28,9 +28,11 @@ pub fn BacklogDialogs() -> Element {
     // A dialog calls these after it is gone, and after this component is.
     use_context_provider(|| Host(Life::default()));
     let created = backlog.clone();
-    let oncreate = use_lasting_callback(move |input: BacklogTaskCreateInput| created.create_item(&input));
+    let oncreate =
+        use_lasting_callback(move |input: BacklogTaskCreateInput| created.create_item(&input));
     let updated = backlog.clone();
-    let onupdate = use_lasting_callback(move |input: BacklogTaskUpdateInput| updated.update_item(&input));
+    let onupdate =
+        use_lasting_callback(move |input: BacklogTaskUpdateInput| updated.update_item(&input));
     let deleted = backlog.clone();
     let ondelete = use_lasting_callback(move |id: String| deleted.delete_item(&id));
     let closed = backlog.clone();

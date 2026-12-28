@@ -7,7 +7,9 @@ use std::time::Duration;
 use kangentic_agent_common::SharedAnswer;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_remote_link::Later;
-use kangentic_shared_types::{Number, RemoteTranscriptFile, RemoteTranscriptSnapshot, StoredCliTarget};
+use kangentic_shared_types::{
+    Number, RemoteTranscriptFile, RemoteTranscriptSnapshot, StoredCliTarget,
+};
 use serde::Serialize;
 
 use super::tails::staged_path;
@@ -59,11 +61,15 @@ pub struct ProgramAnswer {
 }
 
 /// Runs a program on the host to its end: the program, then its arguments.
-pub type RemoteProgramRunner = Arc<dyn Fn(String, Vec<String>) -> Later<Result<ProgramAnswer>> + Send + Sync>;
+pub type RemoteProgramRunner =
+    Arc<dyn Fn(String, Vec<String>) -> Later<Result<ProgramAnswer>> + Send + Sync>;
 
 /// From an agent's session to its export, asking the host with a program where that takes one.
-pub type SnapshotOf =
-    Arc<dyn Fn(String, RemoteProgramRunner) -> Later<Result<Option<RemoteTranscriptSnapshot>>> + Send + Sync>;
+pub type SnapshotOf = Arc<
+    dyn Fn(String, RemoteProgramRunner) -> Later<Result<Option<RemoteTranscriptSnapshot>>>
+        + Send
+        + Sync,
+>;
 
 /// Where the transcript of a session is on its host.
 #[derive(Clone)]
@@ -93,7 +99,10 @@ pub trait TranscriptParser: Send + Sync {
         Vec::new()
     }
 
-    fn remote_transcript_index(&self, _request: &TranscriptRequest) -> Option<RemoteTranscriptIndex> {
+    fn remote_transcript_index(
+        &self,
+        _request: &TranscriptRequest,
+    ) -> Option<RemoteTranscriptIndex> {
         None
     }
 
@@ -128,7 +137,9 @@ pub fn remote_transcript_source(
     let index = parser.remote_transcript_index(&request);
     let (files_of, asked) = (parser.clone(), request.clone());
     let snapshot = parser.exports_transcripts().then(|| -> SnapshotOf {
-        Arc::new(move |id, run_program| parser.remote_transcript_snapshot(id, &request, run_program))
+        Arc::new(move |id, run_program| {
+            parser.remote_transcript_snapshot(id, &request, run_program)
+        })
     });
     RemoteTranscriptSource {
         files: Arc::new(move |id| files_of.remote_transcript_files(id, &asked)),
@@ -193,8 +204,9 @@ impl Relay {
     async fn snapshot_tick(self: Arc<Self>, entry: &Arc<Entry>) {
         let running = {
             let mut state = lock(&entry.state);
-            let is_due =
-                !state.closed && state.agent_session_id.is_some() && state.snapshot_running.is_none();
+            let is_due = !state.closed
+                && state.agent_session_id.is_some()
+                && state.snapshot_running.is_none();
             is_due.then(|| self.start_snapshot(entry, &mut state))
         };
         let bytes = match running {
@@ -333,7 +345,8 @@ impl Relay {
         for other in earlier {
             let is_in_the_way = {
                 let state = lock(&other.state);
-                state.release_done.is_some() && state.agent_session_id.as_deref() == Some(agent_session_id)
+                state.release_done.is_some()
+                    && state.agent_session_id.as_deref() == Some(agent_session_id)
             };
             if is_in_the_way && other.host_id() == entry.host_id() {
                 other.released.wait().await;
@@ -433,7 +446,9 @@ impl Relay {
         };
         let baseline_of = |entry: &Entry| {
             let state = lock(&entry.state);
-            state.index_baseline.filter(|_| state.agent_session_id.is_none())
+            state
+                .index_baseline
+                .filter(|_| state.agent_session_id.is_none())
         };
         let (Some(index), Some(_)) = (index_of(entry), baseline_of(entry)) else {
             return;
@@ -452,7 +467,10 @@ impl Relay {
         };
         let others: Vec<_> = {
             let sessions = lock(&self.sessions);
-            let others = sessions.held.values().filter(|other| !Arc::ptr_eq(other, entry));
+            let others = sessions
+                .held
+                .values()
+                .filter(|other| !Arc::ptr_eq(other, entry));
             others
                 .filter(|other| other.host_id() == entry.host_id())
                 .cloned()
@@ -460,7 +478,8 @@ impl Relay {
         };
         let mut claimed = Vec::new();
         for other in others {
-            let Some(other_index) = index_of(&other).filter(|other| other.path == index.path) else {
+            let Some(other_index) = index_of(&other).filter(|other| other.path == index.path)
+            else {
                 continue;
             };
             match lock(&other.state).agent_session_id.clone() {
@@ -471,7 +490,10 @@ impl Relay {
             }
         }
         let named = (index.session_ids_in)(&String::from_utf8_lossy(added));
-        let candidates: Vec<_> = named.into_iter().filter(|id| !claimed.contains(id)).collect();
+        let candidates: Vec<_> = named
+            .into_iter()
+            .filter(|id| !claimed.contains(id))
+            .collect();
         if let [found] = candidates.as_slice()
             && lock(&entry.state).agent_session_id.is_none()
         {

@@ -20,7 +20,9 @@ fn share_by_contents<T>(
     let by_id: HashMap<&str, &Shared<T>> = previous.iter().map(|row| (id_of(row), row)).collect();
     next.into_iter()
         .map(|candidate| match by_id.get(id_of(&candidate)) {
-            Some(prior) if **prior == candidate || contents_match(prior, &candidate) => Shared::clone(prior),
+            Some(prior) if **prior == candidate || contents_match(prior, &candidate) => {
+                Shared::clone(prior)
+            }
             _ => candidate,
         })
         .collect()
@@ -58,11 +60,18 @@ pub fn keep_if_unchanged<T>(
 /// `previous` when `next` writes the same JSON.
 #[must_use]
 pub fn keep_if_same_json<T: Serialize>(previous: &Shared<T>, next: T) -> Shared<T> {
-    let same = match (serde_json::to_string(&**previous), serde_json::to_string(&next)) {
+    let same = match (
+        serde_json::to_string(&**previous),
+        serde_json::to_string(&next),
+    ) {
         (Ok(previous), Ok(next)) => previous == next,
         _ => false,
     };
-    if same { previous.clone() } else { Shared::new(next) }
+    if same {
+        previous.clone()
+    } else {
+        Shared::new(next)
+    }
 }
 
 macro_rules! same_fields {

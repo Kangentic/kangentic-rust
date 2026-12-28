@@ -11,7 +11,8 @@ use kangentic_agent_core::adapter as core;
 use kangentic_agent_core::adapter::{AgentAdapter, Feature};
 use kangentic_agent_launch::launch::{
     ConversationResume, CreateSessionRequest, FreshAgentSessionId, FreshLaunch, FreshSessionAgent,
-    RemoteFileDeclaration, SessionIdRead, can_resume_conversation_by_id, resolve_fresh_agent_session_id,
+    RemoteFileDeclaration, SessionIdRead, can_resume_conversation_by_id,
+    resolve_fresh_agent_session_id,
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_ipc_handlers::command_terminals::TerminalAgent;
@@ -19,14 +20,17 @@ use kangentic_ipc_helpers::app::{BackgroundStop, BackgroundStopper, ServiceAgent
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_sessions::agent as sessions;
 use kangentic_shared_types::{
-    AgentLaunchOptionInfo, ExitSequenceStep, PermissionMode, ResolvedExecutionTarget, ResumeTranscriptFacts,
-    SessionIdCreation, SessionStartReport, SessionUsage, SubmissionContextType,
+    AgentLaunchOptionInfo, ExitSequenceStep, PermissionMode, ResolvedExecutionTarget,
+    ResumeTranscriptFacts, SessionIdCreation, SessionStartReport, SessionUsage,
+    SubmissionContextType,
 };
 use kangentic_transition_engine::agent::{
-    Agent, Asked, BackgroundMove, ConversationProof, GoneConversation, ResumePromptDelivery, StatusFile,
-    SubmissionVerifier,
+    Agent, Asked, BackgroundMove, ConversationProof, GoneConversation, ResumePromptDelivery,
+    StatusFile, SubmissionVerifier,
 };
-use kangentic_transition_engine::transition_engine::{FreshConversation, LaunchAgent, SpawnCommandOptions};
+use kangentic_transition_engine::transition_engine::{
+    FreshConversation, LaunchAgent, SpawnCommandOptions,
+};
 
 use crate::runtime::AgentRuntime;
 use crate::session_side::SessionSide;
@@ -63,7 +67,11 @@ impl AppAgent {
         &self.side
     }
 
-    fn command(&self, options: &SpawnCommandOptions, capture_prompt_text: bool) -> Result<String, Caught> {
+    fn command(
+        &self,
+        options: &SpawnCommandOptions,
+        capture_prompt_text: bool,
+    ) -> Result<String, Caught> {
         let mut options = whole_options(options);
         options.capture_prompt_text = capture_prompt_text;
         self.adapter.build_command(&options)
@@ -86,7 +94,10 @@ impl StatusFile for StatusFiles {
         self.0.session_start_parser()?(hook_context)
     }
 
-    fn confirms_background_move<'a>(&'a self, moved: BackgroundMove<'a>) -> Option<Asked<'a, bool>> {
+    fn confirms_background_move<'a>(
+        &'a self,
+        moved: BackgroundMove<'a>,
+    ) -> Option<Asked<'a, bool>> {
         let looked = self.0.confirm_background_move(sessions::BackgroundMove {
             cwd: moved.cwd.to_owned(),
             from_agent_session_id: moved.from_agent_session_id.to_owned(),
@@ -172,7 +183,10 @@ impl Agent for AppAgent {
     }
 
     fn can_verify_slash_submission(&self) -> bool {
-        self.adapter.facts().can_verify_slash_submission.unwrap_or(true)
+        self.adapter
+            .facts()
+            .can_verify_slash_submission
+            .unwrap_or(true)
     }
 
     fn can_escalate_on_verification_failure(&self) -> bool {
@@ -195,7 +209,9 @@ impl Agent for AppAgent {
     }
 
     fn status_file(&self) -> Option<&dyn StatusFile> {
-        self.status_file.as_ref().map(|files| files as &dyn StatusFile)
+        self.status_file
+            .as_ref()
+            .map(|files| files as &dyn StatusFile)
     }
 
     fn stops_background_sessions(&self) -> bool {
@@ -208,9 +224,9 @@ impl Agent for AppAgent {
         cwd: &'a str,
         place: Option<&'a CliPlace>,
     ) -> Option<Asked<'a, String>> {
-        let asked = self
-            .adapter
-            .resolve_resumable_session_id(conversation(agent_session_id, cwd, place));
+        let asked =
+            self.adapter
+                .resolve_resumable_session_id(conversation(agent_session_id, cwd, place));
         asked.map(|asked| asked as _)
     }
 
@@ -221,10 +237,11 @@ impl Agent for AppAgent {
         place: Option<&'a CliPlace>,
         reported_path: Option<&'a str>,
     ) -> Asked<'a, Option<String>> {
-        self.adapter.locate_session_history_file(core::Conversation {
-            reported_path: reported_path.map(str::to_owned),
-            ..conversation(agent_session_id, cwd, place)
-        })
+        self.adapter
+            .locate_session_history_file(core::Conversation {
+                reported_path: reported_path.map(str::to_owned),
+                ..conversation(agent_session_id, cwd, place)
+            })
     }
 
     fn locate_resume_history_file<'a>(
@@ -233,13 +250,17 @@ impl Agent for AppAgent {
         cwd: &'a str,
         place: Option<&'a CliPlace>,
     ) -> Option<Asked<'a, Option<String>>> {
-        let asked = self
-            .adapter
-            .locate_resume_history_file(conversation(agent_session_id, cwd, place));
+        let asked =
+            self.adapter
+                .locate_resume_history_file(conversation(agent_session_id, cwd, place));
         asked.map(|asked| asked as _)
     }
 
-    fn on_project_relocated<'a>(&'a self, old_path: &'a str, new_path: &'a str) -> Option<Asked<'a, ()>> {
+    fn on_project_relocated<'a>(
+        &'a self,
+        old_path: &'a str,
+        new_path: &'a str,
+    ) -> Option<Asked<'a, ()>> {
         let asked = self.adapter.on_project_relocated(old_path, new_path);
         asked.map(|asked| asked as _)
     }
@@ -248,16 +269,20 @@ impl Agent for AppAgent {
         &'a self,
         gone: GoneConversation<'a>,
     ) -> Option<Asked<'a, ConversationProof>> {
-        let asked = self.adapter.prove_conversation_gone(core::GoneConversation {
-            agent_session_id: gone.agent_session_id.to_owned(),
-            reported_paths: gone.reported_paths.to_vec(),
-            cwd: gone.cwd.to_owned(),
-            place: gone.place.cloned(),
-        })?;
+        let asked = self
+            .adapter
+            .prove_conversation_gone(core::GoneConversation {
+                agent_session_id: gone.agent_session_id.to_owned(),
+                reported_paths: gone.reported_paths.to_vec(),
+                cwd: gone.cwd.to_owned(),
+                place: gone.place.cloned(),
+            })?;
         Some(Box::pin(async move {
             Ok(match asked.await? {
                 core::ConversationProof::Gone => ConversationProof::Gone,
-                core::ConversationProof::NotProven(refusal) => ConversationProof::NotProven(refusal),
+                core::ConversationProof::NotProven(refusal) => {
+                    ConversationProof::NotProven(refusal)
+                }
             })
         }))
     }
@@ -316,7 +341,8 @@ impl FreshSessionAgent for Naming {
 
     fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<Caught> {
         self.0.create_session_id(request).unwrap_or_else(|| {
-            let none: Result<SessionIdCreation, _> = Err(Caught::named("Error", "no createSessionId"));
+            let none: Result<SessionIdCreation, _> =
+                Err(Caught::named("Error", "no createSessionId"));
             Box::pin(std::future::ready(none))
         })
     }
@@ -364,7 +390,8 @@ impl LaunchAgent for AppAgent {
     }
 
     fn first_prompt_may_be_typed(&self, options: &SpawnCommandOptions) -> bool {
-        self.adapter.first_prompt_may_be_typed(&whole_options(options))
+        self.adapter
+            .first_prompt_may_be_typed(&whole_options(options))
     }
 
     fn launch_options(&self) -> &[AgentLaunchOptionInfo] {
@@ -477,7 +504,9 @@ impl ServiceAgent for AppAgent {
     }
 
     fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
-        self.adapter.sweep_removed_folder_trust().map(|asked| asked as _)
+        self.adapter
+            .sweep_removed_folder_trust()
+            .map(|asked| asked as _)
     }
 
     fn has_tools_on_first_turn(&self) -> bool {
@@ -490,7 +519,9 @@ impl TerminalAgent for AppAgent {
     fn resumes_by_id(&self) -> bool {
         can_resume_conversation_by_id(ConversationResume {
             supports_caller_session_id: self.adapter.has(Feature::SupportsCallerSessionId),
-            captures_interactive_session_id: self.adapter.has(Feature::CapturesInteractiveSessionId),
+            captures_interactive_session_id: self
+                .adapter
+                .has(Feature::CapturesInteractiveSessionId),
             creates_session_id: self.adapter.has(Feature::CreatesSessionId),
         })
     }

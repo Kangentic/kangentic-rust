@@ -47,7 +47,9 @@ pub fn CompactTile(
     test_id: String,
     #[props(default)] loading: bool,
 ) -> Element {
-    let pulse = use_stats_accounts_app().open.use_value_pulse(&value, &reset_key);
+    let pulse = use_stats_accounts_app()
+        .open
+        .use_value_pulse(&value, &reset_key);
     let sub = sub.filter(|sub| !sub.is_empty());
     rsx! {
         Tooltip {

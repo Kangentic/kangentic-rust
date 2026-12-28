@@ -16,8 +16,7 @@ use regex::Regex;
 use crate::js_date::{CYCLE_MS, LAST_MS};
 
 /// JavaScript's `\S`.
-pub const NOT_SPACE: &str =
-    r"[^\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
+pub const NOT_SPACE: &str = r"[^\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
 
 /// `Number(text)`. `None` for `NaN`.
 pub fn to_number(text: &str) -> Option<f64> {
@@ -53,7 +52,8 @@ pub fn to_iso_string(milliseconds: i64) -> Option<String> {
     }
     // Read in the years 2000 to 2399, because `Timestamp` ends before JavaScript does.
     let cycles = (milliseconds - YEAR_2000_MS).div_euclid(CYCLE_MS);
-    let written = js::to_iso_string(Timestamp::from_millisecond(milliseconds - cycles * CYCLE_MS).ok()?);
+    let written =
+        js::to_iso_string(Timestamp::from_millisecond(milliseconds - cycles * CYCLE_MS).ok()?);
     let (year, rest) = written.split_at(4);
     let year = year.parse::<i64>().ok()? + cycles * 400;
     Some(match year {

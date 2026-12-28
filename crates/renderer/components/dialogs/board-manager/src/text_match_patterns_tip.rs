@@ -62,7 +62,8 @@ pub fn TextMatchPatternsTip() -> Element {
 
 const KEY_CLASS: &str = "flex h-5 min-w-5 items-center justify-center justify-self-start rounded border border-edge-input bg-surface-control px-1 font-mono text-[13px] font-bold text-fg";
 const CHIP_CLASS: &str = "justify-self-start whitespace-pre rounded border border-edge-input bg-surface-control px-1.5 font-mono text-xs text-fg-secondary";
-const SECTION_LABEL_CLASS: &str = "text-[11px] font-semibold uppercase tracking-wide text-tooltip-rich-muted";
+const SECTION_LABEL_CLASS: &str =
+    "text-[11px] font-semibold uppercase tracking-wide text-tooltip-rich-muted";
 
 #[component]
 fn PatternsTipBody() -> Element {

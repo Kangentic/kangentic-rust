@@ -8,7 +8,9 @@ fn cases(name: &str) -> impl Iterator<Item = Case> {
 }
 
 pub(crate) fn platform_named(name: &str) -> Platform {
-    let named = Platform::ALL.iter().find(|platform| platform.as_str() == name);
+    let named = Platform::ALL
+        .iter()
+        .find(|platform| platform.as_str() == name);
     *named.unwrap()
 }
 
@@ -118,7 +120,10 @@ fn spells_the_program_for_each_shell() {
     assert_eq!(windows(copy, HookShell::ShOrPowerShell), ok(copy));
     assert_eq!(
         windows("a b/agent-hook.exe", HookShell::ShOrPowerShell),
-        Err("Cannot quote a Windows bridge path with no drive for PowerShell: a b/agent-hook.exe".to_owned())
+        Err(
+            "Cannot quote a Windows bridge path with no drive for PowerShell: a b/agent-hook.exe"
+                .to_owned()
+        )
     );
     for shell in HookShell::ALL {
         assert_eq!(
@@ -175,7 +180,8 @@ fn starts_in_the_real_shells() {
 #[test]
 fn recognizes_a_hook_of_0_74_0_as_the_original() {
     for case in cases("hook-recognition") {
-        let is_ours = hook_on(Platform::Windows).is_kangentic_hook_command(&case.argument::<String>(0));
+        let is_ours =
+            hook_on(Platform::Windows).is_kangentic_hook_command(&case.argument::<String>(0));
         case.assert_returns(&is_ours);
     }
 }
@@ -195,7 +201,9 @@ fn recognizes_the_hooks_it_writes_itself() {
         .event_command(shell, EVENTS_PATH_FROM_ENVIRONMENT, "idle", &[])
         .unwrap();
     let spec = encode_hook_spec(&json!({ "reply": DESIGN_EDIT_SAVE_TOOL }));
-    let edit = hook.command(shell, HookScript::DesignEdit, &[spec]).unwrap();
+    let edit = hook
+        .command(shell, HookScript::DesignEdit, &[spec])
+        .unwrap();
     for command in [&events, &edit] {
         assert!(hook.is_kangentic_hook_command(command));
         assert!(elsewhere.is_kangentic_hook_command(command));
@@ -208,7 +216,9 @@ fn recognizes_the_hooks_it_writes_itself() {
     assert!(!elsewhere.is_kangentic_hook_command(&approval));
     let windows = hook_on(Platform::Windows);
     for shell in HookShell::ALL {
-        let approval = windows.command(*shell, HookScript::PlanApproval, &[]).unwrap();
+        let approval = windows
+            .command(*shell, HookScript::PlanApproval, &[])
+            .unwrap();
         assert!(windows.is_kangentic_hook_command(&approval), "{approval}");
     }
 

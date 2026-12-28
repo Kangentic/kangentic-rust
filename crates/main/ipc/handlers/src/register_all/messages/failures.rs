@@ -73,10 +73,11 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
             SearchMessageError::Projects(error) => of_facts((**error).clone()),
             SearchMessageError::Everything(SearchError::Open(error)) => caught(error),
             SearchMessageError::Everything(SearchError::Read(error)) => caught(error),
-            SearchMessageError::Rebuild(RebuildError::Projects(error)) => of_facts((**error).clone()),
-            SearchMessageError::Rebuild(RebuildError::Worker(error)) | SearchMessageError::Index(error) => {
-                caught(error)
+            SearchMessageError::Rebuild(RebuildError::Projects(error)) => {
+                of_facts((**error).clone())
             }
+            SearchMessageError::Rebuild(RebuildError::Worker(error))
+            | SearchMessageError::Index(error) => caught(error),
         };
     }
     if let Some(error) = error.downcast_ref::<WorkflowError>() {
@@ -195,16 +196,28 @@ fn known_to_the_user(error: &(dyn Error + 'static)) -> Option<Caught> {
         return Some(of_the_users(SignInRefusedError::NAME, &error.to_string()));
     }
     if let Some(error) = error.downcast_ref::<UserConfigurationError>() {
-        return Some(of_the_users(UserConfigurationError::NAME, &error.to_string()));
+        return Some(of_the_users(
+            UserConfigurationError::NAME,
+            &error.to_string(),
+        ));
     }
     if let Some(error) = error.downcast_ref::<AgentCliNotFoundError>() {
-        return Some(of_the_users(AgentCliNotFoundError::NAME, &error.to_string()));
+        return Some(of_the_users(
+            AgentCliNotFoundError::NAME,
+            &error.to_string(),
+        ));
     }
     if let Some(error) = error.downcast_ref::<BranchCheckoutBlockedError>() {
-        return Some(of_the_users(BranchCheckoutBlockedError::NAME, &error.to_string()));
+        return Some(of_the_users(
+            BranchCheckoutBlockedError::NAME,
+            &error.to_string(),
+        ));
     }
     if let Some(BoardFileError::Unreadable(error)) = error.downcast_ref() {
-        return Some(of_the_users("BoardConfigUnreadableError", &error.to_string()));
+        return Some(of_the_users(
+            "BoardConfigUnreadableError",
+            &error.to_string(),
+        ));
     }
     let is_refusal = error.is::<RefusalError>()
         || matches!(error.downcast_ref(), Some(RepositoryError::Refused(_)))

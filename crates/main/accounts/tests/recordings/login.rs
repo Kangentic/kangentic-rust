@@ -88,7 +88,10 @@ impl Rig {
             home_folder: "/home/dev".to_owned(),
             environment: Arc::new(|| {
                 let entry = |name: &str, value: &str| (name.to_owned(), value.to_owned());
-                Environment::from_iter([entry("PATH", "/usr/bin"), entry("AGENT_HOME", "/home/dev/.agent")])
+                Environment::from_iter([
+                    entry("PATH", "/usr/bin"),
+                    entry("AGENT_HOME", "/home/dev/.agent"),
+                ])
             }),
             open_terminal: Arc::new(move |file, arguments, options| {
                 lock(&opened).push((file.to_owned(), arguments.clone(), options.clone()));
@@ -223,7 +226,9 @@ fn tries_again_after_a_terminal_that_did_not_open() {
     replay(async {
         let runner = rig.runner(Platform::Linux);
         rig.refuses.store(true, Ordering::Relaxed);
-        let refused = runner.start("account-1", command("/usr/bin/agent", &[])).await;
+        let refused = runner
+            .start("account-1", command("/usr/bin/agent", &[]))
+            .await;
         assert_eq!(refused.unwrap_err().to_string(), "no terminal");
         rig.refuses.store(false, Ordering::Relaxed);
         runner
@@ -237,7 +242,11 @@ fn tries_again_after_a_terminal_that_did_not_open() {
 #[test]
 fn ends_a_cancelled_sign_in_once_and_passes_on_what_it_still_prints() {
     let rig = Rig::default();
-    let cancelled = ["kill", "ended account-2 cancelled=true", "output after the kill"];
+    let cancelled = [
+        "kill",
+        "ended account-2 cancelled=true",
+        "output after the kill",
+    ];
     replay(async {
         let runner = rig.runner(Platform::Linux);
         let start = || runner.start("account-2", command("/usr/bin/agent", &[]));
@@ -286,7 +295,10 @@ fn passes_on_keys_and_a_size_a_screen_can_have() {
         ] {
             runner.resize(&login_id, Number::new(cols), Number::new(rows));
         }
-        assert_eq!(rig.take(), ["write code\r", "resize 20x5", "resize 500x200"]);
+        assert_eq!(
+            rig.take(),
+            ["write code\r", "resize 20x5", "resize 500x200"]
+        );
     });
 }
 
@@ -324,7 +336,11 @@ fn watches_the_files_it_is_given_and_no_others() {
     let refuses = Arc::new(AtomicBool::new(false));
     let watch = {
         let changed = Arc::clone(&told);
-        let (told, watches, refuses) = (Arc::clone(&told), Arc::clone(&watches), Arc::clone(&refuses));
+        let (told, watches, refuses) = (
+            Arc::clone(&told),
+            Arc::clone(&watches),
+            Arc::clone(&refuses),
+        );
         AccountLoginWatch::new(
             Arc::new(move |account_id| lock(&changed).push(format!("changed {account_id}"))),
             Box::new(move |file_path, on_change| {

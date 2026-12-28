@@ -14,21 +14,22 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, FILETIME, GetLastError, HANDLE, SetLastError, WAIT_OBJECT_0,
-    WIN32_ERROR,
+    ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, FILETIME, GetLastError, HANDLE, SetLastError,
+    WAIT_OBJECT_0, WIN32_ERROR,
 };
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT,
-    JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, OpenJobObjectW,
-    QueryInformationJobObject, SetInformationJobObject,
+    JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectExtendedLimitInformation, OpenJobObjectW, QueryInformationJobObject,
+    SetInformationJobObject,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
-    PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject,
+    GetCurrentProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject,
 };
 use windows::core::{BOOL, HSTRING};
 
@@ -58,7 +59,9 @@ impl JobName {
             .trim_start_matches(r"\\?\")
             .replace('\\', "/")
             .to_lowercase();
-        Self(HSTRING::from(format!(r"Local\kangentic-rust-preview:{folder}")))
+        Self(HSTRING::from(format!(
+            r"Local\kangentic-rust-preview:{folder}"
+        )))
     }
 
     /// The job, for one question. `None` when there is none.
@@ -107,7 +110,9 @@ impl PreviewJobHolder {
         let end = Instant::now() + NAME_IS_FREE_WITHIN;
         loop {
             match Self::named(&name) {
-                Err(JobError::Taken) if Instant::now() < end => thread::sleep(Duration::from_millis(100)),
+                Err(JobError::Taken) if Instant::now() < end => {
+                    thread::sleep(Duration::from_millis(100))
+                }
                 made => return made,
             }
         }
@@ -145,7 +150,8 @@ impl PreviewJobHolder {
     /// When Windows refuses. The program is outside then, and has to be ended by whoever started it.
     pub fn take_in(&self, process: BorrowedHandle<'_>) -> io::Result<()> {
         // SAFETY: both handles are open through the call.
-        unsafe { AssignProcessToJobObject(raw(self.job.as_handle()), raw(process)) }.map_err(Into::into)
+        unsafe { AssignProcessToJobObject(raw(self.job.as_handle()), raw(process)) }
+            .map_err(Into::into)
     }
 }
 
@@ -162,7 +168,9 @@ pub(super) fn is_in_job_of(guard: &RunGuard) -> Result<(), NotInAPreview> {
     }
     let limits = limits_of(&job).ok_or_else(|| missing("the job does not say what it allows"))?;
     if !holds_all(limits) {
-        return Err(missing("a program could leave the job, or live longer than it"));
+        return Err(missing(
+            "a program could leave the job, or live longer than it",
+        ));
     }
     Ok(())
 }
@@ -459,7 +467,8 @@ fn processes() -> Vec<(u32, u32)> {
     };
     let mut found = Vec::new();
     // SAFETY: the list is open, and `entry` lives through the call and says its own size.
-    let mut is_filled = unsafe { Process32FirstW(raw(snapshot.as_handle()), &raw mut entry) }.is_ok();
+    let mut is_filled =
+        unsafe { Process32FirstW(raw(snapshot.as_handle()), &raw mut entry) }.is_ok();
     while is_filled {
         found.push((entry.th32ProcessID, entry.th32ParentProcessID));
         // SAFETY: as above.

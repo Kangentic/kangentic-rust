@@ -180,7 +180,10 @@ impl ArtifactsApp {
     }
 
     /// Asks the core at once.
-    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    pub fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.ids.spawn(rest), message)
     }
 

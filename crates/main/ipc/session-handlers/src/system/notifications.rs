@@ -9,7 +9,9 @@ use kangentic_shared_domain::notifications::{
     COMMAND_TERMINAL_NOTIFICATION_TASK_ID, desktop_sound_plan, effective_notification_config,
     resolve_event_sound,
 };
-use kangentic_shared_types::{CustomSoundPick, NotificationEventKey, NotificationInput, OrUnknown, ipc};
+use kangentic_shared_types::{
+    CustomSoundPick, NotificationEventKey, NotificationInput, OrUnknown, ipc,
+};
 use kangentic_workflows::agent_app::Settings;
 use serde_json::json;
 
@@ -108,13 +110,17 @@ impl EventSounds for AppEventSounds {
         event: OrUnknown<NotificationEventKey>,
     ) -> LocalBoxFuture<'static, Result<Option<Vec<u8>>, Failure>> {
         let sounds = self.sounds.clone();
-        Box::pin(async move { Ok(tokio::task::spawn_blocking(move || sounds.read(&event)).await??) })
+        Box::pin(
+            async move { Ok(tokio::task::spawn_blocking(move || sounds.read(&event)).await??) },
+        )
     }
 }
 
 impl fmt::Debug for AppEventSounds {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppEventSounds").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppEventSounds")
+            .finish_non_exhaustive()
     }
 }
 
@@ -148,7 +154,9 @@ fn open_from_notice(window: &Rc<dyn AppWindow>, input: &NotificationInput) {
         window.send(ipc::NOTIFICATION_CLICKED, &place);
     } else {
         let page = window.clone();
-        window.once_focused(Box::new(move || page.send(ipc::NOTIFICATION_CLICKED, &place)));
+        window.once_focused(Box::new(move || {
+            page.send(ipc::NOTIFICATION_CLICKED, &place)
+        }));
     }
 }
 
@@ -182,7 +190,8 @@ impl NotificationMessages {
         };
         self.notices.show(notice, Rc::new(heard));
         if plan.play_in_window {
-            self.window.send(ipc::NOTIFICATION_PLAY_SOUND, &[json!(event)]);
+            self.window
+                .send(ipc::NOTIFICATION_PLAY_SOUND, &[json!(event)]);
         }
     }
 

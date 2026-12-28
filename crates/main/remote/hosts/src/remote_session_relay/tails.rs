@@ -193,7 +193,9 @@ impl RemoteSessionRelay {
         };
         match tail.kind {
             TailKind::File => {}
-            TailKind::Snapshot => relay.after_snapshot_chunk(&entry, &tail, event.size, written.size),
+            TailKind::Snapshot => {
+                relay.after_snapshot_chunk(&entry, &tail, event.size, written.size)
+            }
             TailKind::Index => {
                 if event.reset {
                     lock(&entry.state).index_baseline = None;
@@ -206,7 +208,10 @@ impl RemoteSessionRelay {
     }
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a file is smaller than 2^53 bytes")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a file is smaller than 2^53 bytes"
+)]
 const fn as_number(bytes: u64) -> f64 {
     bytes as f64
 }
@@ -246,7 +251,8 @@ impl Relay {
         } else {
             tail.local_path.clone()
         };
-        let failed = |call: &'static str| move |error: io::Error| HostError::open_file(&error, call);
+        let failed =
+            |call: &'static str| move |error: io::Error| HostError::open_file(&error, call);
         let folder = self.deps.platform.dirname(&target);
         let made = disk.create_directories(&folder);
         made.map_err(|error| HostError::file(&error, "mkdir", &folder))?;
@@ -336,7 +342,10 @@ impl Relay {
         let Some(directory) = self.host_path_of(registration, &search.directory) else {
             return false;
         };
-        let depth = search.depth.as_i64().and_then(|depth| u32::try_from(depth).ok());
+        let depth = search
+            .depth
+            .as_i64()
+            .and_then(|depth| u32::try_from(depth).ok());
         request.searches.push(HostFileSearch {
             key,
             directory,
@@ -392,7 +401,8 @@ impl Relay {
             .as_ref()
             .and_then(|source| source.index.as_ref());
         let index = index.map(|index| Tail::new(index.path.clone(), TailKind::Index));
-        let snapshot = snapshot.map(|snapshot| Tail::new(snapshot.spec.local_path, TailKind::Snapshot));
+        let snapshot =
+            snapshot.map(|snapshot| Tail::new(snapshot.spec.local_path, TailKind::Snapshot));
         let tails = index
             .into_iter()
             .chain(files.iter().map(Tail::of_file))
@@ -409,7 +419,11 @@ impl Relay {
             let state = lock(&entry.state);
             (state.tails.clone(), state.next_tail_key)
         };
-        if held.len() == wanted.len() && held.values().all(|tail| wanted.contains_key(&tail.local_path)) {
+        if held.len() == wanted.len()
+            && held
+                .values()
+                .all(|tail| wanted.contains_key(&tail.local_path))
+        {
             return Ok(());
         }
         let mut tails = Tails::new();
@@ -436,10 +450,10 @@ impl Relay {
         }
         let has_searches = !request.searches.is_empty();
         let (host_id, session_id) = (entry.host_id(), entry.session_id());
-        let watched = self
-            .deps
-            .files
-            .watch_files(host_id, session_id, request.files, request.searches);
+        let watched =
+            self.deps
+                .files
+                .watch_files(host_id, session_id, request.files, request.searches);
         let answer = match watched.await {
             Ok(answer) => answer,
             Err(error) => {

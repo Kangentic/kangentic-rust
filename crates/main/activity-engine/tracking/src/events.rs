@@ -32,5 +32,6 @@ pub(crate) fn named_tool(event: &SessionEvent) -> Option<&str> {
 
 /// The agent waits for the user to allow something, or to answer a question.
 pub(crate) fn is_permission_idle(event: &SessionEvent) -> bool {
-    event.r#type == EventType::Idle && event.detail.as_deref() == Some(IdleReason::Permission.as_str())
+    event.r#type == EventType::Idle
+        && event.detail.as_deref() == Some(IdleReason::Permission.as_str())
 }

@@ -22,10 +22,10 @@ use serde_json::{Map, Value};
 pub use commands::{CliSpawnParams, CliStdio, HostCommand, WriteOrigin};
 pub use events::{CliStream, HookFolder, HostEvent, RemoteLinkState};
 pub use requests::{
-    ArmedProbe, DimensionStats, ExecAnswer, ExecPrinted, ExecRequest, ExecRequestOptions, HostDiagnostics,
-    HostExecFailure, HostMethod, HostProcessInfo, HostRequest, PipelineStats, ProcessIdentity, RawArguments,
-    RawSpawnAnswer, RawSpawnParams, RawSpawnRefusal, SeedFrame, SpawnAnswer, SpawnParams, SpawnRefusal,
-    Started,
+    ArmedProbe, DimensionStats, ExecAnswer, ExecPrinted, ExecRequest, ExecRequestOptions,
+    HostDiagnostics, HostExecFailure, HostMethod, HostProcessInfo, HostRequest, PipelineStats,
+    ProcessIdentity, RawArguments, RawSpawnAnswer, RawSpawnParams, RawSpawnRefusal, SeedFrame,
+    SpawnAnswer, SpawnParams, SpawnRefusal, Started,
 };
 
 use crate::words::words;
@@ -100,7 +100,9 @@ impl Serialize for HostError {
 
 impl<'de> Deserialize<'de> for HostError {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(Self(RemoteError::from_wire(&Map::deserialize(deserializer)?)))
+        Ok(Self(RemoteError::from_wire(&Map::deserialize(
+            deserializer,
+        )?)))
     }
 }
 

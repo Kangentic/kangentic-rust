@@ -2,13 +2,17 @@
 
 use dioxus::prelude::*;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::sessions::{GetToolBreakdown, GetToolResultTokens};
+use kangentic_artifact_viewer::bridge::messages::sessions::{
+    GetToolBreakdown, GetToolResultTokens,
+};
 use kangentic_i18n::t;
 use kangentic_shared_types::{Number, PerToolStat};
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::overlay_popover::OverlayPopover;
 use kangentic_ui_common::page::{ElementRef, use_element_ref, use_escape, use_outside_press};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverVertical, use_popover_position};
+use kangentic_ui_common::popover_position::{
+    PopoverOptions, PopoverVertical, use_popover_position,
+};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::WRENCH;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
@@ -100,7 +104,10 @@ pub fn ToolBreakdownPopover(
                 if let Ok(Some(by_tool)) = tokens.await
                     && !life.is_over()
                 {
-                    result_tokens.set(Some(ResultTokens { session_id, by_tool }));
+                    result_tokens.set(Some(ResultTokens {
+                        session_id,
+                        by_tool,
+                    }));
                 }
             }
         });

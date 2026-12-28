@@ -60,7 +60,12 @@ impl EntryReader<'_> {
             .into()
     }
 
-    fn read_assistant(&mut self, record: &RecordView<'_>, uuid: &str, ts: Number) -> Option<TranscriptEntry> {
+    fn read_assistant(
+        &mut self,
+        record: &RecordView<'_>,
+        uuid: &str,
+        ts: Number,
+    ) -> Option<TranscriptEntry> {
         let message = record.object("message")?;
         let blocks: Vec<TranscriptBlock> = message
             .list("content")?
@@ -72,10 +77,12 @@ impl EntryReader<'_> {
         }
         // Claude writes one line for each block, and the usage of the whole message on every one.
         let message_id = message.filled_text("id");
-        let is_attributed = message_id.is_some_and(|id| self.usage_attributed_message_ids.contains(id));
+        let is_attributed =
+            message_id.is_some_and(|id| self.usage_attributed_message_ids.contains(id));
         let usage = (!is_attributed).then(|| turn_usage_of(message)).flatten();
         if let (Some(_), Some(message_id)) = (&usage, message_id) {
-            self.usage_attributed_message_ids.insert(message_id.to_owned());
+            self.usage_attributed_message_ids
+                .insert(message_id.to_owned());
         }
         Some(TranscriptEntry::Assistant {
             uuid: uuid.to_owned(),
@@ -123,7 +130,12 @@ impl EntryReader<'_> {
     }
 }
 
-fn system(uuid: &str, ts: Number, subtype: TranscriptSystemSubtype, text: String) -> TranscriptEntry {
+fn system(
+    uuid: &str,
+    ts: Number,
+    subtype: TranscriptSystemSubtype,
+    text: String,
+) -> TranscriptEntry {
     TranscriptEntry::System {
         uuid: uuid.to_owned(),
         ts,
@@ -169,13 +181,23 @@ fn read_user(record: &RecordView<'_>, uuid: &str, ts: Number, entries: &mut Vec<
         return;
     }
     if record.is_true("isCompactSummary") {
-        entries.push(system(uuid, ts, TranscriptSystemSubtype::Compaction, user_text));
+        entries.push(system(
+            uuid,
+            ts,
+            TranscriptSystemSubtype::Compaction,
+            user_text,
+        ));
         return;
     }
     match command_of(&user_text) {
         Some(Command::Typed(label)) => entries.push(user(uuid, ts, label, false)),
         Some(Command::Printed(output)) => {
-            entries.push(system(uuid, ts, TranscriptSystemSubtype::CommandOutput, output));
+            entries.push(system(
+                uuid,
+                ts,
+                TranscriptSystemSubtype::CommandOutput,
+                output,
+            ));
         }
         Some(Command::PrintedNothing) => {}
         None => {
@@ -240,7 +262,9 @@ fn tool_approval_of(record: &RecordView<'_>) -> Option<TranscriptToolApproval> {
     }
     match decision.text("source")? {
         "hook" => Some(TranscriptToolApproval::Automatic),
-        source => source.starts_with("user").then_some(TranscriptToolApproval::User),
+        source => source
+            .starts_with("user")
+            .then_some(TranscriptToolApproval::User),
     }
 }
 
@@ -349,7 +373,9 @@ fn strip_system_reminders(text: &str) -> String {
 }
 
 fn describe_compact_boundary(record: &RecordView<'_>) -> String {
-    let content = record.filled_text("content").unwrap_or("Conversation compacted");
+    let content = record
+        .filled_text("content")
+        .unwrap_or("Conversation compacted");
     let Some(details) = record.object("compactMetadata") else {
         return content.to_owned();
     };
@@ -379,7 +405,11 @@ fn stringify_tool_result_content(content: Option<&JsonView<'_>>) -> String {
     };
     match content {
         Some(JsonView::Text(text)) => text.clone().into_owned(),
-        Some(JsonView::List(blocks)) => blocks.iter().filter_map(part).collect::<Vec<_>>().join("\n"),
+        Some(JsonView::List(blocks)) => blocks
+            .iter()
+            .filter_map(part)
+            .collect::<Vec<_>>()
+            .join("\n"),
         _ => String::new(),
     }
 }

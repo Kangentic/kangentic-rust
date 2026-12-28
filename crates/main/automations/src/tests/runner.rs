@@ -8,9 +8,9 @@ use kangentic_db_repositories::SwimlaneRepository;
 use kangentic_shared_content::automations::manifest::is_exit_agent_row;
 use kangentic_shared_domain::workflows::next_on_route;
 use kangentic_shared_types::{
-    ActivityState, AutoCommandMode, AutomationRunFailure, AutomationRunFailureStatus, AutomationRunStatus,
-    AutomationTrigger, AutomationType, NotificationInput, OrUnknown, SessionEvent, SessionResumer,
-    StopScriptFailedEvent, StringEnum, Task,
+    ActivityState, AutoCommandMode, AutomationRunFailure, AutomationRunFailureStatus,
+    AutomationRunStatus, AutomationTrigger, AutomationType, NotificationInput, OrUnknown,
+    SessionEvent, SessionResumer, StopScriptFailedEvent, StringEnum, Task,
 };
 use kangentic_workflows::ResumedSession;
 use kangentic_workflows::turn_app::EndedTaskTurn;
@@ -116,12 +116,16 @@ async fn run_group(ran: Value, run: EngineRun, bench: Rc<Bench>) -> AutomationRu
 }
 
 impl ColumnEngine for TestEngine {
-    fn check(&self, check: EngineCheck) -> LocalBoxFuture<'static, Result<ConditionCheckOutcome, Failure>> {
-        let rows = check
-            .rows
-            .iter()
-            .map(|row| json!({ "automationId": row.id, "name": row.name, "condition": row.condition }));
-        let rows: Vec<Value> = rows.chain(check.extra.iter().map(|row| json!(row))).collect();
+    fn check(
+        &self,
+        check: EngineCheck,
+    ) -> LocalBoxFuture<'static, Result<ConditionCheckOutcome, Failure>> {
+        let rows = check.rows.iter().map(
+            |row| json!({ "automationId": row.id, "name": row.name, "condition": row.condition }),
+        );
+        let rows: Vec<Value> = rows
+            .chain(check.extra.iter().map(|row| json!(row)))
+            .collect();
         let (task, column) = (&check.subject.task.id, &check.subject.column.name);
         let asked = [
             json!(task),
@@ -141,7 +145,10 @@ impl ColumnEngine for TestEngine {
         })
     }
 
-    fn run(&self, run: EngineRun) -> LocalBoxFuture<'static, Result<AutomationRunSummary, Failure>> {
+    fn run(
+        &self,
+        run: EngineRun,
+    ) -> LocalBoxFuture<'static, Result<AutomationRunSummary, Failure>> {
         let mut ids: Vec<&String> = run.only_ids.iter().collect();
         ids.sort();
         let given = json!({
@@ -220,7 +227,8 @@ impl TurnEndHost for TestHost {
                 detail: Some(failure.detail.clone()),
                 run_again_offered: is_refused.then_some(false),
             };
-            self.failures.notify(Some(&*self.bench), Some(project_id), &told);
+            self.failures
+                .notify(Some(&*self.bench), Some(project_id), &told);
         }
     }
 }
@@ -275,8 +283,12 @@ impl App {
             webhooks: Rc::new(terminal.parts.clone()),
         };
         let mut registry = AutomationRegistry::new();
-        registry.register(Rc::new(adapters::SendMessageAdapter)).unwrap();
-        registry.register(Rc::new(adapters::MoveToColumnAdapter)).unwrap();
+        registry
+            .register(Rc::new(adapters::SendMessageAdapter))
+            .unwrap();
+        registry
+            .register(Rc::new(adapters::MoveToColumnAdapter))
+            .unwrap();
         registry
             .register(Rc::new(adapters::LegacySpawnAgentAdapter))
             .unwrap();

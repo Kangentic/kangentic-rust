@@ -188,7 +188,8 @@ impl Watcher {
         let count = self.native_event_count.get() + 1;
         self.native_event_count.set(count);
         if count == 1 {
-            self.native_event_window_start_ms.set(self.main.timers.now_ms());
+            self.native_event_window_start_ms
+                .set(self.main.timers.now_ms());
             return;
         }
         if count < STORM_EVENT_THRESHOLD {
@@ -207,12 +208,15 @@ impl Watcher {
         }
         // The file is not there yet, so its folder tells when it comes.
         let expected = last_segment(&self.options.file_path).to_owned();
-        self.arm(parent_folder(&self.options.file_path), move |this, entry| {
-            this.on_raw_event();
-            if entry.as_ref() == Some(&expected) {
-                this.on_watcher_event();
-            }
-        });
+        self.arm(
+            parent_folder(&self.options.file_path),
+            move |this, entry| {
+                this.on_raw_event();
+                if entry.as_ref() == Some(&expected) {
+                    this.on_watcher_event();
+                }
+            },
+        );
         // With neither, the poll does the work.
     }
 

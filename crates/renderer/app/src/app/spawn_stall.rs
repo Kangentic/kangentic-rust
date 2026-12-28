@@ -68,15 +68,25 @@ impl Watch {
             app.sounds()
                 .play_event_sound(NotificationEventKey::OnSpawnStalled);
             let message = if label.starts_with("Waiting") || tells_a_wait(label) {
-                t!("\"{taskTitle}\" is waiting on the git queue.", taskTitle = title)
+                t!(
+                    "\"{taskTitle}\" is waiting on the git queue.",
+                    taskTitle = title
+                )
             } else {
                 let phase = phase_of(label);
-                t!("\"{taskTitle}\" is {phase}.", taskTitle = title, phase = phase)
+                t!(
+                    "\"{taskTitle}\" is {phase}.",
+                    taskTitle = title,
+                    phase = phase
+                )
             };
             // It stays until the agent has started, or a slow start would look like a good one.
-            let toast = NewToast::persistent(ToastVariant::Warning, t!("Still preparing"), message, None);
+            let toast =
+                NewToast::persistent(ToastVariant::Warning, t!("Still preparing"), message, None);
             let toast_id = app.toast(opening(toast, app.opens_task(Some(&project_id), task_id)));
-            self.toasts.borrow_mut().insert(task_id.to_owned(), toast_id);
+            self.toasts
+                .borrow_mut()
+                .insert(task_id.to_owned(), toast_id);
         }
         if settings.desktop.on_spawn_stalled && !project_id.is_empty() {
             self.notifier.notify(Notice {

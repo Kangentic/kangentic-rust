@@ -202,19 +202,28 @@ impl TrelloClient {
             token,
             saved_at: to_iso_string(self.clock.now_ms()).unwrap_or_default(),
         };
-        let text = serde_json::to_string(&credential).map_err(|error| BoardError::unreadable_json(&error))?;
+        let text = serde_json::to_string(&credential)
+            .map_err(|error| BoardError::unreadable_json(&error))?;
         let saved = self.saved.clone();
-        self.file.write_and(&text, move || lock(&saved).changed()).await
+        self.file
+            .write_and(&text, move || lock(&saved).changed())
+            .await
     }
 
     /// `clearTrelloCredential`
     pub(super) async fn clear_credential(&self) -> Result<(), BoardError> {
         let saved = self.saved.clone();
-        self.file.remove_if(|| true, move || lock(&saved).changed()).await
+        self.file
+            .remove_if(|| true, move || lock(&saved).changed())
+            .await
     }
 
     /// `validate`: asks Trello whether it takes this key and token, which are not saved yet.
-    pub(super) async fn validate(&self, api_key: &Secret, token: &Secret) -> Result<(), BoardError> {
+    pub(super) async fn validate(
+        &self,
+        api_key: &Secret,
+        token: &Secret,
+    ) -> Result<(), BoardError> {
         let answer = self
             .get("/members/me/boards?filter=open&fields=id", api_key, token)
             .await?;
@@ -238,20 +247,24 @@ impl TrelloClient {
             .append_pair("organization", "true")
             .append_pair("organization_fields", "displayName")
             .finish();
-        let boards = self.request_list(&format!("/members/me/boards?{query}")).await?;
+        let boards = self
+            .request_list(&format!("/members/me/boards?{query}"))
+            .await?;
         let mut summaries = Vec::with_capacity(boards.len());
         for board in &boards {
             let Some(short_link) = filled(field(board, "shortLink")?) else {
                 continue;
             };
-            let trimmed =
-                |value: &Value| Some(trim(value.as_str()?).to_owned()).filter(|text| !text.is_empty());
+            let trimmed = |value: &Value| {
+                Some(trim(value.as_str()?).to_owned()).filter(|text| !text.is_empty())
+            };
             summaries.push(TrelloBoardSummary {
                 id: text(&board["id"]),
                 name: trimmed(&board["name"]).unwrap_or_else(|| short_link.to_owned()),
-                url: board["url"]
-                    .as_str()
-                    .map_or_else(|| format!("https://trello.com/b/{short_link}"), str::to_owned),
+                url: board["url"].as_str().map_or_else(
+                    || format!("https://trello.com/b/{short_link}"),
+                    str::to_owned,
+                ),
                 workspace_name: trimmed(&board["organization"]["displayName"]),
                 short_link: short_link.to_owned(),
             });
@@ -270,7 +283,9 @@ impl TrelloClient {
         if name.is_empty() {
             return Ok(None);
         }
-        lock(&self.saved).names.insert(board.to_owned(), name.to_owned());
+        lock(&self.saved)
+            .names
+            .insert(board.to_owned(), name.to_owned());
         Ok(Some(name.to_owned()))
     }
 
@@ -299,7 +314,9 @@ impl TrelloClient {
             cards,
             issues: OnceLock::new(),
         });
-        lock(&self.saved).boards.insert(board.to_owned(), loaded.clone());
+        lock(&self.saved)
+            .boards
+            .insert(board.to_owned(), loaded.clone());
         Ok(loaded)
     }
 
@@ -326,7 +343,10 @@ impl TrelloClient {
     }
 
     /// `downloadAll`, one after the other. Only Trello's own files need the sign-in.
-    pub(super) async fn download_all(&self, files: Vec<(&str, &str)>) -> Result<Downloads, BoardError> {
+    pub(super) async fn download_all(
+        &self,
+        files: Vec<(&str, &str)>,
+    ) -> Result<Downloads, BoardError> {
         let mut downloads = Downloads::default();
         for (url, filename) in files {
             let headers = match self.credential().await {
@@ -388,7 +408,10 @@ impl TrelloClient {
         let path = path_of(path_and_query);
         if !answer.is_ok() {
             let text = body_text(&answer);
-            let message = format!("Trello GET {path} failed ({status}): {}", first_units(&text, 300));
+            let message = format!(
+                "Trello GET {path} failed ({status}): {}",
+                first_units(&text, 300)
+            );
             return Err(trello_error(message, status, None));
         }
         answer.json().map_err(|_| {

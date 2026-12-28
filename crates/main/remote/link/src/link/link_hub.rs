@@ -19,7 +19,9 @@ use crate::connection::{Awaited, Outbox, event, run_to_end};
 use crate::error::RemoteError;
 use crate::lock;
 use crate::protocol::frame_codec::FrameTooLargeError;
-use crate::protocol::messages::{HelperSessionRecord, PtyCommand, PtyEvent, RemoteSessionRoute, count};
+use crate::protocol::messages::{
+    HelperSessionRecord, PtyCommand, PtyEvent, RemoteSessionRoute, count,
+};
 
 /// Where a command of the pty host goes when hosts are connected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,7 +133,9 @@ impl State {
     }
 
     fn link_of_session(&self, session_id: Option<&str>) -> Option<RemoteLink> {
-        self.links.get(self.session_hosts.get(session_id?)?).cloned()
+        self.links
+            .get(self.session_hosts.get(session_id?)?)
+            .cloned()
     }
 
     /// Give a link that was not started yet what every host was told before it.
@@ -142,8 +146,8 @@ impl State {
         let focus = self.renderer_focus.iter().map(|(renderer_id, session_ids)| {
             json!({ "type": "setRendererFocus", "rendererId": renderer_id, "sessionIds": session_ids })
         });
-        let tapped =
-            (!self.tapped.is_empty()).then(|| json!({ "type": "setTapped", "sessionIds": self.tapped }));
+        let tapped = (!self.tapped.is_empty())
+            .then(|| json!({ "type": "setTapped", "sessionIds": self.tapped }));
         for command in focus.chain(tapped) {
             // These are lists of session ids. One of thousands, past a frame, would throw in the original.
             let _ = link.post(PtyCommand(event(command).0));
@@ -161,7 +165,9 @@ impl State {
         };
         match output {
             LinkOutput::Event(event) => {
-                let exited = (event.kind() == "exit").then(|| event.count("ptyId")).flatten();
+                let exited = (event.kind() == "exit")
+                    .then(|| event.count("ptyId"))
+                    .flatten();
                 let session_id = event.text("sessionId").map(str::to_owned);
                 self.tell(HubOutput::Event(event));
                 let forget = |pty_id| Output::ForgetExited { pty_id, session_id };
@@ -297,7 +303,11 @@ impl LinkHub {
     ///
     /// # Errors
     /// When the host is not connected here, or did not say what it holds.
-    pub fn adopt(&self, host_id: &str, sessions: Vec<RemoteSessionRoute>) -> Awaited<Vec<Rejoined>> {
+    pub fn adopt(
+        &self,
+        host_id: &str,
+        sessions: Vec<RemoteSessionRoute>,
+    ) -> Awaited<Vec<Rejoined>> {
         let answer = self
             .0
             .with(|state| {
@@ -420,7 +430,12 @@ impl LinkHub {
     }
 
     /// Ask wherever the request belongs. It goes out in this call. Awaiting it only waits for the answer.
-    pub fn request(&self, method: &str, params: Value, timeout: Option<Duration>) -> Awaited<Option<Value>> {
+    pub fn request(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Option<Duration>,
+    ) -> Awaited<Option<Value>> {
         match method {
             "spawn" => self.spawn(params, timeout),
             "ping" => Awaited::ready(Ok(Some("pong".into()))),
@@ -447,7 +462,10 @@ impl LinkHub {
     /// A start that gave no answer can still be running there, so the host is told to end it. That happens when
     /// nobody awaits the start any more too.
     fn spawn(&self, params: Value, timeout: Option<Duration>) -> Awaited<Option<Value>> {
-        let host_id = params.get("hostId").and_then(Value::as_str).unwrap_or_default();
+        let host_id = params
+            .get("hostId")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let session = RemoteSessionRoute {
             session_id: params
                 .get("sessionId")
@@ -504,7 +522,9 @@ impl LinkHub {
         let state = lock(&self.0.state);
         match (self.0.routes.request)(method)? {
             RequestRoute::ByPty => state.link_of_pty(params.get("ptyId").and_then(count)),
-            RequestRoute::BySession => state.link_of_session(params.get("sessionId").and_then(Value::as_str)),
+            RequestRoute::BySession => {
+                state.link_of_session(params.get("sessionId").and_then(Value::as_str))
+            }
             RequestRoute::Router | RequestRoute::Spawn | RequestRoute::Core => None,
         }
     }

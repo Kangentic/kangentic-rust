@@ -129,7 +129,10 @@ impl kangentic_artifacts::outside::TaskLocks for TaskLifecycleLocks {
 }
 
 impl kangentic_pr::linking::TaskLocks for TaskLifecycleLocks {
-    fn lock<'call>(&'call self, task_id: &'call str) -> BoxFuture<'call, kangentic_pr::linking::TaskLock> {
+    fn lock<'call>(
+        &'call self,
+        task_id: &'call str,
+    ) -> BoxFuture<'call, kangentic_pr::linking::TaskLock> {
         let place = self.place(task_id);
         Box::pin(async move { Box::new(place.await) as kangentic_pr::linking::TaskLock })
     }
@@ -147,7 +150,10 @@ impl fmt::Debug for TaskLifecycleLocks {
 
 impl fmt::Debug for HeldTask {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_tuple("HeldTask").field(&self.task_id).finish()
+        formatter
+            .debug_tuple("HeldTask")
+            .field(&self.task_id)
+            .finish()
     }
 }
 

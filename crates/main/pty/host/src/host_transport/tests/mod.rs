@@ -58,10 +58,11 @@ async fn what_held_the_host_up_goes_to_the_lag_monitor_and_not_to_the_listener()
     rig.monitor.start();
     let heard = Arc::<Mutex<Vec<(LagRecord, Option<String>)>>>::default();
     let kept = Arc::clone(&heard);
-    rig.monitor.set_record_sink(Some(Arc::new(move |record, from| {
-        lock(&kept).push((record.clone(), from.map(str::to_owned)));
-        Ok(())
-    })));
+    rig.monitor
+        .set_record_sink(Some(Arc::new(move |record, from| {
+            lock(&kept).push((record.clone(), from.map(str::to_owned)));
+            Ok(())
+        })));
     let spike: EventLoopLagSpike =
         serde_json::from_value(json!({ "at": "2026-11-23T19:22:34.471Z", "lagMs": 95 })).unwrap();
     rig.host()
@@ -248,7 +249,10 @@ async fn after_five_crashes_the_terminals_run_in_the_app_itself() {
     assert_eq!(pong.answer(), "pong");
     assert_eq!(rig.transport.host_pid(), None);
     let window = Duration::from_secs(30);
-    assert_eq!(rig.transport.host_held_within(window), SchedulingGap::Unknown);
+    assert_eq!(
+        rig.transport.host_held_within(window),
+        SchedulingGap::Unknown
+    );
     assert_eq!(rig.transport.since(&mark), SchedulingGap::Unknown);
     assert_eq!(rig.transport.mark().host_run, None);
     rig.transport.shut_down(None);
@@ -260,7 +264,9 @@ async fn without_a_fallback_the_terminals_stay_away() {
     let rig = Rig::started();
     rig.exhaust().await;
     assert_eq!(rig.starts(), 5);
-    assert!(has_logged("gave up restarting and has no in-process fallback"));
+    assert!(has_logged(
+        "gave up restarting and has no in-process fallback"
+    ));
     let waiting = rig.ask(peek(), SHORT);
     pass(101).await;
     assert!(waiting.has_exited());
@@ -410,7 +416,8 @@ async fn an_answer_after_the_timeout_is_told_once() {
     let last = rig.host().last_request();
     rig.host().answers(last - 2, json!({ "killedPids": [] }));
     rig.host().answers(last - 2, json!({ "killedPids": [] }));
-    rig.host().refuses(last - 1, RemoteError::new("the scan failed"));
+    rig.host()
+        .refuses(last - 1, RemoteError::new("the scan failed"));
     rig.host().exits(1);
     pass(1).await;
     rig.host().answers(last, json!({}));
@@ -422,7 +429,9 @@ async fn an_answer_after_the_timeout_is_told_once() {
 #[tokio::test(start_paused = true)]
 async fn only_the_newest_late_answers_are_waited_for() {
     let rig = Rig::started();
-    let asked: Vec<_> = (0..=MAX_LATE_RESULTS).map(|_| rig.ask(reap(), SHORT)).collect();
+    let asked: Vec<_> = (0..=MAX_LATE_RESULTS)
+        .map(|_| rig.ask(reap(), SHORT))
+        .collect();
     let last = rig.host().last_request();
     pass(100).await;
     for id in last - 64..=last {
@@ -438,7 +447,9 @@ async fn the_first_late_answer_to_be_forgotten_is_the_one_waited_for_longest() {
     let rig = Rig::started();
     let slow = rig.ask(reap(), 2 * SHORT);
     let first = rig.host().last_request();
-    let quick: Vec<_> = (0..MAX_LATE_RESULTS).map(|_| rig.ask(reap(), SHORT)).collect();
+    let quick: Vec<_> = (0..MAX_LATE_RESULTS)
+        .map(|_| rig.ask(reap(), SHORT))
+        .collect();
     pass(200).await;
     slow.timeout();
     for id in first..=first + 64 {
@@ -548,7 +559,10 @@ async fn a_hold_counts_from_the_heartbeat_that_saw_it() {
     rig.host().writes(HELD);
     pass(5_000).await;
     let short_window = Duration::from_secs(8);
-    assert_eq!(rig.transport.host_held_within(short_window), SchedulingGap::Yes);
+    assert_eq!(
+        rig.transport.host_held_within(short_window),
+        SchedulingGap::Yes
+    );
 }
 
 #[tokio::test(start_paused = true)]

@@ -65,7 +65,11 @@ pub struct CoreWorkflow {
 
 /// What the host of the engine does next.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum CoreIntent {
     Start {
         workflow_id: String,
@@ -103,10 +107,9 @@ pub fn blockers_of<'workflow>(
     project_id: &str,
     task_id: &str,
 ) -> impl Iterator<Item = &'workflow CoreLink> {
-    workflow
-        .links
-        .iter()
-        .filter(move |link| link.blocked_task_id == task_id && link.blocked_project_id == project_id)
+    workflow.links.iter().filter(move |link| {
+        link.blocked_task_id == task_id && link.blocked_project_id == project_id
+    })
 }
 
 /// Whether every task this one waits for is in Done. A blocker the snapshot lacks is not.
@@ -115,11 +118,18 @@ pub fn blockers_done(workflow: &CoreWorkflow, project_id: &str, task_id: &str) -
     let places: HashMap<_, _> = workflow
         .tasks
         .iter()
-        .map(|task| ((task.project_id.as_str(), task.task_id.as_str()), task.place))
+        .map(|task| {
+            (
+                (task.project_id.as_str(), task.task_id.as_str()),
+                task.place,
+            )
+        })
         .collect();
     blockers_of(workflow, project_id, task_id).all(|link| {
-        places.get(&(link.blocker_project_id.as_str(), link.blocker_task_id.as_str()))
-            == Some(&CorePlace::Done)
+        places.get(&(
+            link.blocker_project_id.as_str(),
+            link.blocker_task_id.as_str(),
+        )) == Some(&CorePlace::Done)
     })
 }
 
@@ -148,7 +158,11 @@ pub fn ready_tasks(workflow: &CoreWorkflow) -> Vec<&CoreTask> {
 /// Whether every task is in Done. A workflow with no task never is.
 #[must_use]
 pub fn is_complete(workflow: &CoreWorkflow) -> bool {
-    !workflow.tasks.is_empty() && workflow.tasks.iter().all(|task| task.place == CorePlace::Done)
+    !workflow.tasks.is_empty()
+        && workflow
+            .tasks
+            .iter()
+            .all(|task| task.place == CorePlace::Done)
 }
 
 /// How many more agents a column has room for, by project and column.
@@ -169,7 +183,10 @@ pub fn plan_pass(
     let mut ordered: Vec<_> = workflows.iter().collect();
     ordered.sort_by(|left, right| compare_text(&started_at(left), &started_at(right)));
     for workflow in ordered {
-        if !matches!(workflow.state, WorkflowState::Running | WorkflowState::Paused) {
+        if !matches!(
+            workflow.state,
+            WorkflowState::Running | WorkflowState::Paused
+        ) {
             continue;
         }
         let workflow_id = || workflow.workflow_id.clone();
@@ -201,7 +218,9 @@ pub fn plan_pass(
                     continue;
                 }
                 let spent = spent_room.entry((&task.project_id, column_id)).or_default();
-                if column_room.is_some_and(|room| f64::from(*spent) >= room(&task.project_id, column_id)) {
+                if column_room
+                    .is_some_and(|room| f64::from(*spent) >= room(&task.project_id, column_id))
+                {
                     continue;
                 }
                 *spent += 1;
@@ -231,7 +250,11 @@ pub fn reopen_resume(workflow: &CoreWorkflow) -> Option<CoreIntent> {
     if workflow.state != WorkflowState::Paused {
         return None;
     }
-    let by_id: HashMap<_, _> = workflow.tasks.iter().map(|task| (&task.task_id, task)).collect();
+    let by_id: HashMap<_, _> = workflow
+        .tasks
+        .iter()
+        .map(|task| (&task.task_id, task))
+        .collect();
     let mut task_ids = Vec::new();
     for reopened in waited_on {
         let Some(task) = by_id.get(&reopened.task_id) else {
@@ -298,7 +321,12 @@ mod tests {
                 rooms.copied().unwrap_or(f64::INFINITY)
             };
             let column_room = rooms.is_some().then_some(&room as ColumnRoom<'_>);
-            case.assert_returns(&plan_pass(&workflows, case.argument(1), &in_flight, column_room));
+            case.assert_returns(&plan_pass(
+                &workflows,
+                case.argument(1),
+                &in_flight,
+                column_room,
+            ));
         }
     }
 
@@ -310,13 +338,26 @@ mod tests {
                 .tasks
                 .iter()
                 .map(|task| {
-                    let blockers: Vec<_> = blockers_of(&workflow, &task.project_id, &task.task_id).collect();
+                    let blockers: Vec<_> =
+                        blockers_of(&workflow, &task.project_id, &task.task_id).collect();
                     let is_free = blockers_done(&workflow, &task.project_id, &task.task_id);
-                    (in_flight_key(&task.project_id, &task.task_id), blockers, is_free)
+                    (
+                        in_flight_key(&task.project_id, &task.task_id),
+                        blockers,
+                        is_free,
+                    )
                 })
                 .collect();
-            let ready: Vec<_> = ready_tasks(&workflow).iter().map(|task| &task.task_id).collect();
-            case.assert_returns(&(of_each, ready, is_complete(&workflow), reopen_resume(&workflow)));
+            let ready: Vec<_> = ready_tasks(&workflow)
+                .iter()
+                .map(|task| &task.task_id)
+                .collect();
+            case.assert_returns(&(
+                of_each,
+                ready,
+                is_complete(&workflow),
+                reopen_resume(&workflow),
+            ));
         }
     }
 

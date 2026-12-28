@@ -29,7 +29,9 @@ pub const MAX_CHECKED_PROCESSES: usize = RETAINED_PROCESS_IDS;
 pub fn leftover_report_counts(report: &LeftoverProcessReport) -> UmamiProps {
     let count = |outcome: LeftoverProcessOutcome| {
         let processes = report.processes.iter();
-        let count = processes.filter(|process| process.outcome == outcome).count();
+        let count = processes
+            .filter(|process| process.outcome == outcome)
+            .count();
         PropValue::Number(Number::from(u32::try_from(count).unwrap_or(u32::MAX)))
     };
     IndexMap::from([
@@ -79,7 +81,11 @@ impl DoneWorktreeRemovals for TaskCleanup {
         let cleanup = self.clone();
         Box::pin(async move {
             cleanup
-                .retry_done_worktree_removal(project_path.as_deref(), &task_id, DoneRetry::of(caller))
+                .retry_done_worktree_removal(
+                    project_path.as_deref(),
+                    &task_id,
+                    DoneRetry::of(caller),
+                )
                 .await;
         })
     }
@@ -129,9 +135,11 @@ impl LeftoverProcessMessages {
     #[must_use]
     pub fn new(parts: LeftoverProcessParts) -> Self {
         let usage = parts.usage;
-        parts.reports.set_report_listener(Some(Rc::new(move |report| {
-            usage.track_event("leftover_processes", Some(leftover_report_counts(report)));
-        })));
+        parts
+            .reports
+            .set_report_listener(Some(Rc::new(move |report| {
+                usage.track_event("leftover_processes", Some(leftover_report_counts(report)));
+            })));
         Self {
             reports: parts.reports,
             processes: parts.processes,
@@ -146,14 +154,19 @@ impl LeftoverProcessMessages {
     /// `IPC.LEFTOVER_PROCESSES_STOP`. An id that no report has given reads as ended, and so does what is no id.
     pub async fn stop(&self, process_id: &Value) -> LeftoverStopOutcome {
         let asked = process_id.as_str();
-        let Some((process_id, identity)) = asked.and_then(|id| Some((id, self.reports.resolve(id)?))) else {
+        let Some((process_id, identity)) =
+            asked.and_then(|id| Some((id, self.reports.resolve(id)?)))
+        else {
             return LeftoverStopOutcome::Ended;
         };
         let on_late: OnLateOutcome = {
             let (settled, removals) = (self.settled.clone(), self.removals.clone());
             let (process_id, identity) = (process_id.to_owned(), identity.clone());
             Box::new(move |outcome| {
-                settled(&LeftoverStopSettled { process_id, outcome });
+                settled(&LeftoverStopSettled {
+                    process_id,
+                    outcome,
+                });
                 removals.retry_once_gone(&identity, outcome);
             })
         };
@@ -169,7 +182,9 @@ impl LeftoverProcessMessages {
         let asked: IndexSet<&str> = asked.filter_map(Value::as_str).collect();
         let known: Vec<(String, ReportedIdentity)> = asked
             .into_iter()
-            .filter_map(|process_id| Some((process_id.to_owned(), self.reports.resolve(process_id)?)))
+            .filter_map(|process_id| {
+                Some((process_id.to_owned(), self.reports.resolve(process_id)?))
+            })
             .collect();
         if known.is_empty() {
             return Vec::new();

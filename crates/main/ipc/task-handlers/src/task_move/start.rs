@@ -6,7 +6,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use kangentic_agent_common::shared::abort_utils::AbortError;
-use kangentic_git_core::task_worktree_folder::{candidate_worktree_paths_for, legacy_auto_branch_name_for};
+use kangentic_git_core::task_worktree_folder::{
+    candidate_worktree_paths_for, legacy_auto_branch_name_for,
+};
 use kangentic_git_core::worktree_errors::is_project_folder_missing;
 use kangentic_git_worktrees::git_queue::GitWaitProgress;
 use kangentic_git_worktrees::remote_worktree::is_worktree_not_ours;
@@ -14,8 +16,8 @@ use kangentic_ipc_helpers::task_git::SharedTask;
 use kangentic_ipc_helpers::task_git::outside::EarlyStart;
 use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
 use kangentic_shared_types::{
-    Number, Swimlane, Task, TaskMoveInput, TaskMoveProvenance, TaskMoveRecordOrigin, TaskUpdateInput,
-    WorkflowState,
+    Number, Swimlane, Task, TaskMoveInput, TaskMoveProvenance, TaskMoveRecordOrigin,
+    TaskUpdateInput, WorkflowState,
 };
 use kangentic_transition_engine::spawn_progress::{RunningJob, SpawnPhase};
 
@@ -68,7 +70,10 @@ impl Move {
         self.roll_back(&plan, is_aborted).await;
         self.parts.sessions.drain_queue();
         if is_aborted {
-            tracing::info!("[TASK_MOVE] Aborted stale move for task {}", short(&task_id));
+            tracing::info!(
+                "[TASK_MOVE] Aborted stale move for task {}",
+                short(&task_id)
+            );
             return Ok(());
         }
         self.parts.starts.report_failure(&task.borrow(), &*error);
@@ -84,7 +89,9 @@ impl Move {
                 let label = filled(waited.running_label.as_deref());
                 let running = label.map(|label| RunningJob {
                     label,
-                    elapsed: Duration::from_millis(u64::try_from(waited.running_elapsed_ms).unwrap_or(0)),
+                    elapsed: Duration::from_millis(
+                        u64::try_from(waited.running_elapsed_ms).unwrap_or(0),
+                    ),
                 });
                 progress.emit_waiting(&waiting, waited.jobs_ahead, running);
             }),
@@ -110,7 +117,8 @@ impl Move {
         };
         let made = async {
             let init_script = starts.init_script_mode(launch)?;
-            let making = starts.ensure_worktree(&plan.project, task, init_script.clone(), told.clone());
+            let making =
+                starts.ensure_worktree(&plan.project, task, init_script.clone(), told.clone());
             *early_agent = making.await?;
             let new_worktree = if had_worktree.is_some() {
                 None
@@ -118,12 +126,20 @@ impl Move {
                 task.borrow().worktree_path.clone()
             };
             let project_path = plan.project.path.as_deref();
-            Ok(starts.setup_still_running(project_path, init_script.as_ref(), new_worktree.as_deref()))
+            Ok(starts.setup_still_running(
+                project_path,
+                init_script.as_ref(),
+                new_worktree.as_deref(),
+            ))
         }
         .await;
         let setup_still_running = match made {
             Ok(setup_still_running) => setup_still_running,
-            Err(error) => return Err(self.after_failed_worktree(plan, task, had_folder, error).await),
+            Err(error) => {
+                return Err(self
+                    .after_failed_worktree(plan, task, had_folder, error)
+                    .await);
+            }
         };
         starts.ensure_branch(&plan.project, task, told).await?;
         let _lock = self.parts.tasks.lock(self.task_id()).await;
@@ -146,7 +162,8 @@ impl Move {
             return error;
         }
         let cause = thrown(&*error);
-        let is_cleaned = !had_folder && !is_project_folder_missing(cause) && !is_worktree_not_ours(cause);
+        let is_cleaned =
+            !had_folder && !is_project_folder_missing(cause) && !is_worktree_not_ours(cause);
         if let Some(project_path) = filled(plan.project.path.as_deref()).filter(|_| is_cleaned) {
             let task = task.borrow().clone();
             let had_branch = filled(plan.task.branch_name.as_deref()).is_some();
@@ -159,7 +176,12 @@ impl Move {
         WorktreeSetupError::new(error).into()
     }
 
-    async fn clean_stale(&self, project_path: &str, task: &Task, had_branch: bool) -> Result<(), Failure> {
+    async fn clean_stale(
+        &self,
+        project_path: &str,
+        task: &Task,
+        had_branch: bool,
+    ) -> Result<(), Failure> {
         let worktrees = &self.parts.worktrees;
         let short_id = short(&task.id);
         let candidates = candidate_worktree_paths_for(task, project_path, self.parts.platform);
@@ -177,10 +199,14 @@ impl Move {
             return Ok(());
         }
         for path in &candidates {
-            if !worktrees.exists(path) || worktrees.is_marked_for_another_task(path, &task.id).await {
+            if !worktrees.exists(path) || worktrees.is_marked_for_another_task(path, &task.id).await
+            {
                 continue;
             }
-            if let Err(error) = worktrees.remove(project_path, path, &task.id, &branch).await {
+            if let Err(error) = worktrees
+                .remove(project_path, path, &task.id, &branch)
+                .await
+            {
                 tracing::warn!("[TASK_MOVE] Skipped stale worktree candidate {path}: {error}");
                 continue;
             }
@@ -256,13 +282,17 @@ impl Move {
             .tasks()
             .get_by_id(&plan.task.id)?;
         let Some(current) = current else {
-            tracing::info!("[TASK_MOVE] Task {short_id} was deleted during Phase 2 - skipping spawn");
+            tracing::info!(
+                "[TASK_MOVE] Task {short_id} was deleted during Phase 2 - skipping spawn"
+            );
             return Ok(());
         };
         if self.is_overtaken(plan, &current) {
             return Ok(());
         }
-        self.parts.progress.emit(&plan.task.id, SpawnPhase::StartingAgent);
+        self.parts
+            .progress
+            .emit(&plan.task.id, SpawnPhase::StartingAgent);
         let start = MoveStart {
             project: plan.project.clone(),
             task: current,

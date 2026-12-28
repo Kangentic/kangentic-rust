@@ -16,7 +16,11 @@ pub enum CycleDirection {
 
 /// A terminal to step to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum CycleTarget {
     /// A task's agent.
     Agent {
@@ -51,7 +55,11 @@ impl CycleTarget {
 /// The place one step on, around the end. From no place, or one past the end, a step goes to the first or the
 /// last.
 #[must_use]
-pub fn cycle_index(length: usize, current: Option<usize>, direction: CycleDirection) -> Option<usize> {
+pub fn cycle_index(
+    length: usize,
+    current: Option<usize>,
+    direction: CycleDirection,
+) -> Option<usize> {
     let last = length.checked_sub(1)?;
     let current = current.filter(|current| *current < length);
     Some(match (direction, current) {
@@ -73,7 +81,9 @@ pub fn project_cycle_order(
 ) -> Vec<Project> {
     let mut order = sidebar_order(projects, groups);
     let listed: HashSet<String> = order.iter().map(|project| project.id.clone()).collect();
-    let missing = projects.iter().filter(|project| !listed.contains(&project.id));
+    let missing = projects
+        .iter()
+        .filter(|project| !listed.contains(&project.id));
     order.extend(missing.cloned());
     order
 }
@@ -93,7 +103,9 @@ pub struct TerminalCycleListInput<'a> {
 /// The number at the end of a slot's name. A name with none counts as `Number.MAX_SAFE_INTEGER`.
 fn slot_number(slot: &str) -> f64 {
     let name = slot.trim_end_matches(|character: char| character.is_ascii_digit());
-    slot[name.len()..].parse().unwrap_or(9_007_199_254_740_991.0)
+    slot[name.len()..]
+        .parse()
+        .unwrap_or(9_007_199_254_740_991.0)
 }
 
 /// The terminals to step through: for each project its agents, then its Command Terminals by slot.
@@ -108,7 +120,8 @@ pub fn build_terminal_cycle_list(input: &TerminalCycleListInput<'_>) -> Vec<Cycl
             })
         };
         let agents = running().filter(|session| {
-            session.transient != Some(true) && !input.remote_detail_task_ids.contains(&session.task_id)
+            session.transient != Some(true)
+                && !input.remote_detail_task_ids.contains(&session.task_id)
         });
         list.extend(agents.map(|session| CycleTarget::Agent {
             project_id: project_id.clone(),
@@ -125,7 +138,8 @@ pub fn build_terminal_cycle_list(input: &TerminalCycleListInput<'_>) -> Vec<Cycl
                 (!slot.is_empty()).then_some((slot, session.id.as_str()))
             })
             .collect();
-        terminals.sort_by(|(first, _), (second, _)| slot_number(first).total_cmp(&slot_number(second)));
+        terminals
+            .sort_by(|(first, _), (second, _)| slot_number(first).total_cmp(&slot_number(second)));
         list.extend(
             terminals
                 .into_iter()
@@ -153,7 +167,9 @@ pub struct CycleStepInput<'a> {
 /// of the current project or of the projects on that side of it.
 #[must_use]
 pub fn cycle_step(input: &CycleStepInput<'_>) -> Option<usize> {
-    let CycleStepInput { list, direction, .. } = *input;
+    let CycleStepInput {
+        list, direction, ..
+    } = *input;
     let current = input.current_session_id;
     let place = current.and_then(|id| list.iter().position(|target| target.session_id() == id));
     let ranks: HashMap<&str, usize> = input

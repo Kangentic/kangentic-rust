@@ -82,7 +82,11 @@ pub fn failure_line(run: &CapturedGitRun) -> String {
 
 /// `classifyGitRun(step, run, output)`
 #[must_use]
-pub fn classify_git_run(step: GitActionStep, run: &CapturedGitRun, output: String) -> GitActionFailure {
+pub fn classify_git_run(
+    step: GitActionStep,
+    run: &CapturedGitRun,
+    output: String,
+) -> GitActionFailure {
     let user = |message: String| GitActionFailure::User { step, message };
     match run.unfinished {
         Some(Unfinished::Timeout) => return user("Git did not finish".to_owned()),

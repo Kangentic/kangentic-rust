@@ -144,7 +144,9 @@ pub fn transitive_reduction(keys: &[String], links: &[WorkflowViewLink]) -> Vec<
     let valid: Vec<&WorkflowViewLink> = links.iter().filter(is_valid).collect();
     let mut next: HashMap<&str, Vec<&str>> = HashMap::new();
     for link in &valid {
-        next.entry(&link.blocker_key).or_default().push(&link.blocked_key);
+        next.entry(&link.blocker_key)
+            .or_default()
+            .push(&link.blocked_key);
     }
     let mut seen_pairs = HashSet::new();
     let drawn = valid.into_iter().filter(|link| {
@@ -184,7 +186,10 @@ fn stack_height(column: &Column) -> f64 {
     heights.sum()
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a column holds a few hundred items")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a column holds a few hundred items"
+)]
 const fn as_number(index: usize) -> f64 {
     index as f64
 }
@@ -315,7 +320,10 @@ pub fn layout_workflow(tasks: &[LayoutTask], links: &[WorkflowViewLink]) -> Work
             placed_by_hand.insert(task.key.as_str());
             Point { x, y }
         } else {
-            automatic_positions.get(&task.key).copied().unwrap_or_default()
+            automatic_positions
+                .get(&task.key)
+                .copied()
+                .unwrap_or_default()
         };
         positions.insert(task.key.clone(), place);
     }
@@ -329,7 +337,13 @@ pub fn layout_workflow(tasks: &[LayoutTask], links: &[WorkflowViewLink]) -> Work
             .flat_map(|(layer, line)| {
                 let x = column_x(*layer);
                 let y = lane_y.get(line.as_str()).copied().unwrap_or(0.0);
-                [Point { x, y }, Point { x: x + CARD_WIDTH, y }]
+                [
+                    Point { x, y },
+                    Point {
+                        x: x + CARD_WIDTH,
+                        y,
+                    },
+                ]
             });
         LaidOutEdge {
             id: way.id.clone(),

@@ -71,10 +71,15 @@ where
     let catalog = catalog.as_deref();
     let mut models = Vec::new();
     if supports_model_override {
-        let scan =
-            move |machine: &Machine| scan_session_history(machine, target.as_ref().map(CliTarget::place));
+        let scan = move |machine: &Machine| {
+            scan_session_history(machine, target.as_ref().map(CliTarget::place))
+        };
         let in_rollouts = machine.blocking(scan).await;
-        models.extend(catalog.iter().flat_map(|catalog| catalog.models.iter().cloned()));
+        models.extend(
+            catalog
+                .iter()
+                .flat_map(|catalog| catalog.models.iter().cloned()),
+        );
         let listed = models.len();
         for model in in_rollouts {
             if !models[..listed].contains(&model) {

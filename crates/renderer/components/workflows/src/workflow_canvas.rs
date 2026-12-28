@@ -184,7 +184,12 @@ fn cards(of: &CardsOf, view_tasks: &[Shared<WorkflowViewTask>]) -> Vec<FlowNode>
         .collect();
     let nodes = view_tasks.iter().map(|task| FlowNode {
         id: Rc::from(task.key.as_str()),
-        position: of.layout.positions.get(&task.key).copied().unwrap_or_default(),
+        position: of
+            .layout
+            .positions
+            .get(&task.key)
+            .copied()
+            .unwrap_or_default(),
         selected: of.selected_task_key.as_ref() == Some(&task.key),
         hidden: !is_seen(of.visible_keys.as_deref(), &task.key),
         draggable: of.editable,
@@ -252,7 +257,8 @@ fn lines(of: &LinesOf) -> Rc<Vec<Rc<FlowEdge>>> {
             hidden: ![blocker_key, blocked_key]
                 .into_iter()
                 .all(|key| is_seen(of.visible_keys.as_deref(), key)),
-            is_arranging: arranging.is_some_and(|arranged| arranged.0.hidden_edge_ids.contains(&edge.id)),
+            is_arranging: arranging
+                .is_some_and(|arranged| arranged.0.hidden_edge_ids.contains(&edge.id)),
             waypoints: edge.waypoints.clone(),
             satisfied: is_done,
             relation: selected.map(|selected| {
@@ -264,8 +270,9 @@ fn lines(of: &LinesOf) -> Rc<Vec<Rc<FlowEdge>>> {
                     WorkflowLinkRelation::Muted
                 }
             }),
-            fresh: fresh
-                .is_some_and(|(blocker, blocked)| **blocker == *blocker_key && **blocked == *blocked_key),
+            fresh: fresh.is_some_and(|(blocker, blocked)| {
+                **blocker == *blocker_key && **blocked == *blocked_key
+            }),
         })
     });
     Rc::new(edges.collect())
@@ -273,10 +280,9 @@ fn lines(of: &LinesOf) -> Rc<Vec<Rc<FlowEdge>>> {
 
 /// Shows the ports a link from `blocker_key` may end at. `None` when there is none.
 fn link_targets_rule(detail: &WorkflowDetail, blocker_key: &str) -> Option<String> {
-    let targets = detail
-        .tasks
-        .iter()
-        .filter(|task| task.key != blocker_key && link_refusal(detail, blocker_key, &task.key).is_none());
+    let targets = detail.tasks.iter().filter(|task| {
+        task.key != blocker_key && link_refusal(detail, blocker_key, &task.key).is_none()
+    });
     let selectors: Vec<String> = targets
         .map(|task| {
             let key = escape_selector(&task.key);
@@ -314,7 +320,9 @@ pub fn WorkflowCanvas(
     done_column_color: String,
 ) -> Element {
     let page = use_board_page();
-    let density = use_store(page.configs.store(), |state| state.config.card_density.clone());
+    let density = use_store(page.configs.store(), |state| {
+        state.config.card_density.clone()
+    });
     let density = density.known().unwrap_or(AppConfigCardDensity::Default);
     let language = language_changes();
     use_workflow_detail_provider(&detail);
@@ -446,7 +454,11 @@ pub fn WorkflowCanvas(
             let is_animated = arranged.as_ref()?.1;
             let duration = if is_animated { CANVAS_MOTION_MS } else { 0 };
             flow.fit_view(f64::from(duration));
-            let rest = if is_animated { CANVAS_MOTION_MS + 40 } else { 0 };
+            let rest = if is_animated {
+                CANVAS_MOTION_MS + 40
+            } else {
+                0
+            };
             Timeout::new(rest, move || drawing.change(|held| held.arranged = None))
         }
     });
@@ -522,7 +534,10 @@ pub fn WorkflowCanvas(
         }),
         on_measured: use_callback(move |heights: Vec<(Rc<str>, f64)>| {
             let before = measured_heights.borrow().clone();
-            let after = with_measured_heights(&before, heights.iter().map(|(key, height)| (&**key, *height)));
+            let after = with_measured_heights(
+                &before,
+                heights.iter().map(|(key, height)| (&**key, *height)),
+            );
             if Rc::ptr_eq(&before, &after) {
                 return;
             }
@@ -535,7 +550,8 @@ pub fn WorkflowCanvas(
     flow.hear(events);
 
     let onkeydown = {
-        let (flow, key_moves, selected) = (flow.clone(), key_moves.clone(), selected_task_key.clone());
+        let (flow, key_moves, selected) =
+            (flow.clone(), key_moves.clone(), selected_task_key.clone());
         move |event: KeyboardEvent| {
             let Some(selected) = &selected else {
                 return;

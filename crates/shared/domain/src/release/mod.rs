@@ -19,7 +19,10 @@ pub const RELEASES_PAGE_URL: &str = "https://github.com/Kangentic/kangentic/rele
 pub fn release_page_url(version: Option<&str>) -> String {
     match version {
         None | Some("") => RELEASES_PAGE_URL.to_owned(),
-        Some(version) => format!("{RELEASES_PAGE_URL}/tag/v{}", js::encode_uri_component(version)),
+        Some(version) => format!(
+            "{RELEASES_PAGE_URL}/tag/v{}",
+            js::encode_uri_component(version)
+        ),
     }
 }
 

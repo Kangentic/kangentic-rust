@@ -3,7 +3,9 @@
 use futures_util::future::LocalBoxFuture;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_domain::sessions::{ResumeBlockReason, SessionToggleOffer, session_toggle_offer};
+use kangentic_shared_domain::sessions::{
+    ResumeBlockReason, SessionToggleOffer, session_toggle_offer,
+};
 use kangentic_shared_types::{Session, SessionDisplayState, SessionStatus, SwimlaneRole, Task};
 use kangentic_ui_utils_board::open::{TimedToastInput, ToastVariant, Toasts};
 use kangentic_ui_utils_board::task_progress::session_lifecycle_phase;

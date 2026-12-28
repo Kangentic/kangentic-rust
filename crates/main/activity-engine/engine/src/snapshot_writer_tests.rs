@@ -57,7 +57,9 @@ fn snapshot(pending_tools: u32) -> ActivityStatsSnapshot {
 }
 
 fn in_a_folder<Work: Future<Output = ()>>(work: impl FnOnce(TempDir, Arc<Watched>) -> Work) {
-    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
     let work = work(tempfile::tempdir().unwrap(), Arc::default());
     runtime.block_on(LocalSet::new().run_until(work));
 }
@@ -82,7 +84,11 @@ fn writes_the_newest_snapshot_and_makes_the_folder() {
         }
         writer.flush().await;
         assert_eq!(pending_tools_in(&folder.join("one.json")), 4);
-        assert_eq!(files.written.lock().unwrap().len(), 1, "one file for one moment");
+        assert_eq!(
+            files.written.lock().unwrap().len(),
+            1,
+            "one file for one moment"
+        );
         writer.write("one", snapshot(9));
         writer.flush().await;
         assert_eq!(pending_tools_in(&folder.join("one.json")), 9);

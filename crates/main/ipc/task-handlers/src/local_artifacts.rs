@@ -186,7 +186,8 @@ pub trait ArtifactWork: Send + Sync {
     ) -> Result<OriginalInput>;
 
     /// `originalFromFile(fileName, dataBase64)`
-    async fn original_from_file(&self, file_name: &str, data_base64: &str) -> Result<OriginalInput>;
+    async fn original_from_file(&self, file_name: &str, data_base64: &str)
+    -> Result<OriginalInput>;
 
     /// `originalFromAnyLink(link)`
     async fn original_from_link(&self, link: &LinkRequest) -> Result<LinkOriginal>;
@@ -307,7 +308,13 @@ fn check_version(version: Number) -> Result<()> {
 
 /// `cropOf`
 fn check_crop(crop: Option<PictureCrop>) -> Result<()> {
-    let Some(PictureCrop { x, y, width, height }) = crop else {
+    let Some(PictureCrop {
+        x,
+        y,
+        width,
+        height,
+    }) = crop
+    else {
         return Ok(());
     };
     let is_finite = [x, y, width, height].into_iter().all(f64::is_finite);
@@ -328,9 +335,11 @@ impl Shelf {
     /// `getProjectDb(projectId)` and `tasks.getById(taskId)`
     fn task(&self, project_id: &str, task_id: &str) -> Result<Option<Task>> {
         let mut read = Ok(None);
-        self.parts.databases.with_project(project_id, &mut |connection| {
-            read = TaskRepository::new(connection, &SystemStamps).get_by_id(task_id);
-        })?;
+        self.parts
+            .databases
+            .with_project(project_id, &mut |connection| {
+                read = TaskRepository::new(connection, &SystemStamps).get_by_id(task_id);
+            })?;
         Ok(read?)
     }
 
@@ -364,7 +373,8 @@ impl Shelf {
         let count = |bytes: u64| Number::new(bytes as f64);
         Arc::new(move |sent, total| {
             let now = clock.now_ms();
-            if sent < total && now - last_push.load(Ordering::Relaxed) < IMPORT_PROGRESS_INTERVAL_MS {
+            if sent < total && now - last_push.load(Ordering::Relaxed) < IMPORT_PROGRESS_INTERVAL_MS
+            {
                 return;
             }
             last_push.store(now, Ordering::Relaxed);
@@ -395,7 +405,12 @@ impl Scope {
         let Some(artifact) = self.artifacts.get(artifact_id).await? else {
             return refused(ARTIFACT_GONE);
         };
-        let has = |version| artifact.versions.iter().any(|entry| entry.number == version);
+        let has = |version| {
+            artifact
+                .versions
+                .iter()
+                .any(|entry| entry.number == version)
+        };
         if version.is_some_and(|version| !has(version)) {
             return refused(VERSION_GONE);
         }
@@ -433,7 +448,11 @@ impl Scope {
 
     /// `saveOriginalOf`: a new artifact from what the person brought. The copy runs before the task's lock is taken,
     /// because a large file can take minutes.
-    async fn save_original(&self, original: OriginalInput, stop: Option<&CopyStop>) -> Result<LocalArtifact> {
+    async fn save_original(
+        &self,
+        original: OriginalInput,
+        stop: Option<&CopyStop>,
+    ) -> Result<LocalArtifact> {
         let staged = self.artifacts.stage_original(original).await?;
         let _held = self.parts().locks.lock(&self.task_id).await;
         // It was called off after the last piece.
@@ -508,10 +527,13 @@ impl Scope {
             return Ok(ArtifactLinkCopy::Saved { artifact });
         }
         // The page takes seconds to load, so nothing holds the task meanwhile.
-        let LinkOriginal::Opened(original) = self.parts().work.original_from_link(&link).await? else {
+        let LinkOriginal::Opened(original) = self.parts().work.original_from_link(&link).await?
+        else {
             return Ok(ArtifactLinkCopy::Unopened);
         };
-        let name = self.link_name(url)?.unwrap_or_else(|| original.name.clone());
+        let name = self
+            .link_name(url)?
+            .unwrap_or_else(|| original.name.clone());
         // Asked again, because of those seconds.
         let held = if is_stand_in {
             self.copy_of_link(&key).await?
@@ -529,7 +551,11 @@ impl Scope {
     }
 
     /// Writes the files of a Publish for the Design agent.
-    fn publish_writer(&self, version: Number, publishing: Arc<dyn ArtifactPublishing>) -> WritePublish {
+    fn publish_writer(
+        &self,
+        version: Number,
+        publishing: Arc<dyn ArtifactPublishing>,
+    ) -> WritePublish {
         let scope = self.clone();
         Box::new(move |artifact, unfinished| {
             Box::pin(async move {
@@ -656,7 +682,11 @@ impl LocalArtifactMessages {
         let artifact = scope.recorded(artifact_id, number).await?;
         // No canvas has that many boards.
         let board = board.unwrap_or(u32::MAX);
-        let Some(picture) = scope.artifacts.picture(&artifact, version, board, crop).await? else {
+        let Some(picture) = scope
+            .artifacts
+            .picture(&artifact, version, board, crop)
+            .await?
+        else {
             return Ok(false);
         };
         if picture.image.width > 0 && picture.image.height > 0 {
@@ -678,7 +708,9 @@ impl LocalArtifactMessages {
     pub async fn new_canvas(&self, task_id: &str, project_id: &str) -> Result<LocalArtifact> {
         let scope = self.scope(project_id, task_id)?;
         let _held = scope.parts().locks.lock(task_id).await;
-        let saved = scope.artifacts.save_new(BLANK_CANVAS_NAME, blank_canvas_files());
+        let saved = scope
+            .artifacts
+            .save_new(BLANK_CANVAS_NAME, blank_canvas_files());
         let artifact = saved.await?;
         scope.after_change(&artifact.id).await?;
         Ok(artifact)
@@ -698,7 +730,9 @@ impl LocalArtifactMessages {
         let scope = self.scope(project_id, task_id)?;
         check_artifact_id(artifact_id)?;
         check_version(version)?;
-        scope.remove(artifact_id, ArtifactRemoval::Version(version)).await
+        scope
+            .remove(artifact_id, ArtifactRemoval::Version(version))
+            .await
     }
 
     /// `IPC.ARTIFACTS_DELETE_PREVIOUS_VERSIONS`
@@ -715,7 +749,9 @@ impl LocalArtifactMessages {
         let scope = self.scope(project_id, task_id)?;
         check_artifact_id(artifact_id)?;
         check_version(version)?;
-        scope.remove(artifact_id, ArtifactRemoval::Before(version)).await
+        scope
+            .remove(artifact_id, ArtifactRemoval::Before(version))
+            .await
     }
 
     /// `IPC.ARTIFACTS_DELETE`
@@ -732,12 +768,19 @@ impl LocalArtifactMessages {
     ///
     /// # Errors
     /// See [`list`](Self::list), and when the message is not one or does not go in.
-    pub async fn send(&self, task_id: &str, input: Value, project_id: &str) -> Result<ArtifactSendResult> {
+    pub async fn send(
+        &self,
+        task_id: &str,
+        input: Value,
+        project_id: &str,
+    ) -> Result<ArtifactSendResult> {
         let scope = self.scope(project_id, task_id)?;
         let session_scope = scope.clone();
         let design_session: DesignSession = Box::new(move || {
             Box::pin(async move {
-                let Scope { project, task_id, .. } = &session_scope;
+                let Scope {
+                    project, task_id, ..
+                } = &session_scope;
                 let designer = &session_scope.parts().designer;
                 designer.session_for(&project.id, task_id).await
             })
@@ -748,10 +791,18 @@ impl LocalArtifactMessages {
             let task = folder_scope.task()?;
             Ok(task.map(|task| {
                 let project_path = &folder_scope.project.path;
-                drawing_folder_for(platform, &task.id, task.worktree_path.as_deref(), project_path)
+                drawing_folder_for(
+                    platform,
+                    &task.id,
+                    task.worktree_path.as_deref(),
+                    project_path,
+                )
             }))
         });
-        scope.artifacts.send(design_session, drawing_folder, input).await
+        scope
+            .artifacts
+            .send(design_session, drawing_folder, input)
+            .await
     }
 
     /// `IPC.ARTIFACTS_PUBLISH`: over once the request is in the Design agent's terminal. The start of the agent takes
@@ -777,7 +828,9 @@ impl LocalArtifactMessages {
             build: publishing.map(|publishing| scope.publish_writer(version, publishing)),
             // Its place in the line is taken when the publisher asks for the session.
             design_session: Box::pin(async move {
-                let Scope { project, task_id, .. } = &session_scope;
+                let Scope {
+                    project, task_id, ..
+                } = &session_scope;
                 let parts = session_scope.parts();
                 let session = parts.designer.session_for(&project.id, task_id);
                 parts.order.run(&project.id, task_id, session).await
@@ -842,7 +895,9 @@ impl LocalArtifactMessages {
             on_progress: import_id.map(|id| self.shelf.progress_to(page_id, id)),
         };
         let saved = async {
-            let original = work.original_from_path(file_name, source_path, transfer).await?;
+            let original = work
+                .original_from_path(file_name, source_path, transfer)
+                .await?;
             scope.save_original(original, Some(&stop)).await
         };
         let saved = saved.await;
@@ -916,7 +971,8 @@ impl LocalArtifactMessages {
         check_artifact_id(artifact_id)?;
         let artifact = scope.recorded(artifact_id, None).await?;
         let source = artifact.original.as_ref();
-        let source = source.filter(|source| source.captured != Some(true) && artifact.versions.is_empty());
+        let source =
+            source.filter(|source| source.captured != Some(true) && artifact.versions.is_empty());
         let source = source.and_then(|source| source.url.as_deref());
         let Some(source) = source.filter(|url| !url.is_empty()) else {
             return Ok(artifact);
@@ -928,7 +984,8 @@ impl LocalArtifactMessages {
             url,
             kind,
         };
-        let LinkOriginal::Opened(original) = scope.parts().work.original_from_link(&link).await? else {
+        let LinkOriginal::Opened(original) = scope.parts().work.original_from_link(&link).await?
+        else {
             // The copy that was taken while the link opened stays.
             return Ok(artifact);
         };
@@ -942,7 +999,12 @@ impl LocalArtifactMessages {
     /// # Errors
     /// A refusal for a page that window does not show.
     pub fn live_link_guest(&self, page_id: u32, guest_id: u32) -> Result<()> {
-        if self.windows.viewers.shown_in(page_id, guest_id.into()).is_none() {
+        if self
+            .windows
+            .viewers
+            .shown_in(page_id, guest_id.into())
+            .is_none()
+        {
             return refused("That page is not in this window.");
         }
         self.windows.guests.mark(guest_id);

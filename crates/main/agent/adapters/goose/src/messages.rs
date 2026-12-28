@@ -60,8 +60,12 @@ fn tool_name(block: &Map<String, Value>) -> &str {
 
 fn tool_input(block: &Map<String, Value>) -> Value {
     let value = js::record(js::record(block, "toolCall"), "value");
-    let arguments = value.get("arguments").filter(|arguments| !arguments.is_null());
-    arguments.cloned().unwrap_or_else(|| Value::Object(Map::new()))
+    let arguments = value
+        .get("arguments")
+        .filter(|arguments| !arguments.is_null());
+    arguments
+        .cloned()
+        .unwrap_or_else(|| Value::Object(Map::new()))
 }
 
 struct ToolResult {
@@ -73,7 +77,9 @@ fn tool_result(block: &Map<String, Value>) -> ToolResult {
     let result = js::record(block, "toolResult");
     if text_of(result, "status") == Some("error") {
         return ToolResult {
-            content: text_of(result, "error").unwrap_or("Tool call failed").to_owned(),
+            content: text_of(result, "error")
+                .unwrap_or("Tool call failed")
+                .to_owned(),
             is_error: true,
         };
     }
@@ -106,7 +112,10 @@ pub struct MapGooseRowsOptions<'a> {
 
 /// `mapGooseRows(rows, options)`. It leaves out what Goose keeps from the user, and blocks the app has no row for.
 #[must_use]
-pub fn map_goose_rows(rows: &[GooseMessageRow], options: &MapGooseRowsOptions<'_>) -> Vec<TranscriptEntry> {
+pub fn map_goose_rows(
+    rows: &[GooseMessageRow],
+    options: &MapGooseRowsOptions<'_>,
+) -> Vec<TranscriptEntry> {
     let mut entries = Vec::new();
     for row in rows.iter().filter(|row| row.is_user_visible()) {
         let origin = options.origin.and_then(|(conversation_id, positions)| {
@@ -179,9 +188,13 @@ fn map_assistant_row(
         .iter()
         .filter_map(|block| match text_of(block, "type")? {
             "text" => shown(text_of(block, "text")?).map(|text| TranscriptBlock::Text { text }),
-            "thinking" => shown(text_of(block, "thinking")?).map(|text| TranscriptBlock::Thinking { text }),
+            "thinking" => {
+                shown(text_of(block, "thinking")?).map(|text| TranscriptBlock::Thinking { text })
+            }
             // An older Goose stored its thinking so.
-            "reasoning" => shown(text_of(block, "text")?).map(|text| TranscriptBlock::Thinking { text }),
+            "reasoning" => {
+                shown(text_of(block, "text")?).map(|text| TranscriptBlock::Thinking { text })
+            }
             "toolRequest" => Some(TranscriptBlock::ToolUse {
                 id: text_of(block, "id")?.to_owned(),
                 name: tool_name(block).to_owned(),
@@ -229,7 +242,9 @@ pub fn tally_tool_rows<'row>(
     for (content_json, created_timestamp) in rows {
         let in_window = window.holds(goose_timestamp_ms(created_timestamp));
         for block in content_blocks(content_json) {
-            let Some(id) = text_of(&block, "id") else { continue };
+            let Some(id) = text_of(&block, "id") else {
+                continue;
+            };
             match text_of(&block, "type") {
                 Some("toolRequest") => {
                     let named = tool_by_id.entry(id.to_owned());

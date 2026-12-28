@@ -43,7 +43,9 @@ pub fn wcwidth_v11(character: char) -> u8 {
 /// Whether one of the ranges, which are in order, has the code point.
 fn is_in(ranges: &[(u32, u32)], code_point: u32) -> bool {
     let after = ranges.partition_point(|(_, last)| *last < code_point);
-    ranges.get(after).is_some_and(|(first, _)| *first <= code_point)
+    ranges
+        .get(after)
+        .is_some_and(|(first, _)| *first <= code_point)
 }
 
 /// Combining marks and characters that show nothing.

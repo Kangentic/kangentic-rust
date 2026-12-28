@@ -114,7 +114,9 @@ pub fn use_breadcrumb_collapse(nav: &ElementRef) -> BreadcrumbCollapse {
             let (group, mut choose) = (group.clone(), choose.clone());
             move || {
                 let rendered = nav.get_attribute(CRUMB_STEP_ATTRIBUTE);
-                let rendered = rendered.and_then(|step| step.parse().ok()).unwrap_or_default();
+                let rendered = rendered
+                    .and_then(|step| step.parse().ok())
+                    .unwrap_or_default();
                 measurement.set(measure(&nav, &group));
                 apply_step_attributes(&nav, rendered);
                 choose();

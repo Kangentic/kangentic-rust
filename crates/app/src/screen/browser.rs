@@ -110,7 +110,9 @@ pub fn expect_browser(windows: &WindowsApp, owner_key: &str, project_id: &str) -
             drop(ask(&core, spawn_local, asked));
         }
     };
-    let timer = windows.timers.set_timeout(IN_FRONT_AFTER_MS, Box::new(expect));
+    let timer = windows
+        .timers
+        .set_timeout(IN_FRONT_AFTER_MS, Box::new(expect));
     let timers = Rc::clone(&windows.timers);
     Subscription::new(move || {
         timers.clear_timeout(timer);
@@ -150,7 +152,11 @@ impl TaskBrowserStores for Panes {
     }
 
     fn is_popped_out(&self, instance_key: &str) -> bool {
-        self.0.pop_outs.get().open_instance_keys.contains(instance_key)
+        self.0
+            .pop_outs
+            .get()
+            .open_instance_keys
+            .contains(instance_key)
     }
 
     fn set_detail_task_id(&self, task_id: &str) {

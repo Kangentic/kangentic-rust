@@ -47,7 +47,11 @@ impl AutomationFailureNotices {
         let Some(window) = window.filter(|window| !window.is_destroyed()) else {
             return false;
         };
-        let key = format!("{}:{}", project_id.unwrap_or("ambient"), failure.automation_id);
+        let key = format!(
+            "{}:{}",
+            project_id.unwrap_or("ambient"),
+            failure.automation_id
+        );
         let now = self.timers.now_ms();
         let last_sent = self.sent.borrow().get(&key).copied();
         if last_sent.is_some_and(|last_sent| now - last_sent < FAILURE_COOLDOWN_MS) {

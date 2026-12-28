@@ -63,7 +63,9 @@ impl<'url> AddressParts<'url> {
                 path: found.get(4)?.as_str(),
             });
         }
-        let found = SSH_REMOTES.iter().find_map(|pattern| pattern.captures(url))?;
+        let found = SSH_REMOTES
+            .iter()
+            .find_map(|pattern| pattern.captures(url))?;
         Some(Self {
             scheme: None,
             host: found.get(1)?.as_str(),
@@ -114,7 +116,10 @@ impl GitLabRemote {
 
     /// `parseGitLabMergeRequestUrl`: the project and the number.
     #[must_use]
-    pub fn of_merge_request(url: &str, connected_hosts: &IndexSet<String>) -> Option<(Self, Number)> {
+    pub fn of_merge_request(
+        url: &str,
+        connected_hosts: &IndexSet<String>,
+    ) -> Option<(Self, Number)> {
         let found = MERGE_REQUEST_URL.captures(js::trim(url))?;
         let remote = Self::parse(found.get(1)?.as_str(), connected_hosts)?;
         Some((remote, number_of(found.get(2)?.as_str())?))
@@ -182,7 +187,8 @@ mod tests {
 
     #[test]
     fn takes_the_first_like_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-gitlab-remote") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-gitlab-remote")
+        {
             let first = GitLabRemote::first_of(&case.argument::<Vec<String>>(0), &IndexSet::new());
             case.assert_returns(&first.map(|remote| remote.web_url()));
         }

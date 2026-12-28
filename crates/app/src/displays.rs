@@ -107,7 +107,10 @@ fn corner(screens: &[Screen], place: Place, border: impl Fn(f64) -> Border) -> O
     // As the library looks: the display whose own corner is nearest, of those that hold it.
     let far = |other: &Screen| {
         let whole = other.whole;
-        let at = ((corner.0 * other.scale).round(), (corner.1 * other.scale).round());
+        let at = (
+            (corner.0 * other.scale).round(),
+            (corner.1 * other.scale).round(),
+        );
         let holds = whole.x <= at.0 + f64::from(border.left)
             && at.0 <= whole.x + whole.width
             && whole.y <= at.1
@@ -141,7 +144,10 @@ pub fn restore_at(window: &WebviewWindow, place: Place) -> tauri::Result<()> {
         to.x - (screen.work.x - screen.whole.x),
         to.y - (screen.work.y - screen.whole.y),
     );
-    #[expect(clippy::cast_possible_truncation, reason = "a display has far fewer pixels")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a display has far fewer pixels"
+    )]
     let around = RECT {
         left: x.round() as i32 - border.left,
         top: y.round() as i32 - border.top,
@@ -184,8 +190,9 @@ fn screens(app: &AppHandle) -> tauri::Result<Vec<Screen>> {
         })
         .collect();
     screens.sort_by_key(|screen| {
-        let is_primary =
-            primary.is_some_and(|at| screen.whole.x == f64::from(at.x) && screen.whole.y == f64::from(at.y));
+        let is_primary = primary.is_some_and(|at| {
+            screen.whole.x == f64::from(at.x) && screen.whole.y == f64::from(at.y)
+        });
         !is_primary
     });
     Ok(screens)
@@ -399,7 +406,10 @@ mod tests {
             screen(1920.0, 3840.0, 2160.0, 2.0),
         ];
         assert_eq!(corner(&turned, at(1000.0, 60.0), border), None);
-        assert_eq!(corner(&turned, at(200.0, 60.0), border), Some((192.0, 59.0)));
+        assert_eq!(
+            corner(&turned, at(200.0, 60.0), border),
+            Some((192.0, 59.0))
+        );
     }
 
     #[test]

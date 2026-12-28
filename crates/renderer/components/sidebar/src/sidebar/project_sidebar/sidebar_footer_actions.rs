@@ -18,7 +18,10 @@ const MENU_OPTIONS: PopoverOptions = PopoverOptions {
 
 /// The button that adds a project, and beside it a menu with a new group.
 #[component]
-pub fn SidebarFooterActions(onaddproject: EventHandler<()>, onnewgroup: EventHandler<()>) -> Element {
+pub fn SidebarFooterActions(
+    onaddproject: EventHandler<()>,
+    onnewgroup: EventHandler<()>,
+) -> Element {
     let mut menu_open = use_signal(|| false);
     let container = use_element_ref();
     let caret = use_element_ref();

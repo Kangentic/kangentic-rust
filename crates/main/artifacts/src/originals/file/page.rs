@@ -106,4 +106,5 @@ pub(super) fn file_card(platform: Platform, file_name: &str, bytes: u64, hidden:
 }
 
 /// What a picture, a video or a sound does when the browser cannot play it: it gives way to the card.
-pub(super) const SHOW_CARD: &str = "this.remove();document.getElementById('file-card').hidden=false";
+pub(super) const SHOW_CARD: &str =
+    "this.remove();document.getElementById('file-card').hidden=false";

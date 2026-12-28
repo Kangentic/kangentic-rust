@@ -4,7 +4,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use wasm_bindgen::JsValue;
-use web_sys::{Element as WebElement, KeyboardEvent as WebKeyboardEvent, PointerEvent as WebPointerEvent};
+use web_sys::{
+    Element as WebElement, KeyboardEvent as WebKeyboardEvent, PointerEvent as WebPointerEvent,
+};
 
 use super::DragHelp;
 use super::area::{AreaContext, Drag, ListContext};
@@ -161,29 +163,36 @@ impl DragItem {
 
     fn mounted(&self, is_node: bool, is_handle: bool) -> Option<Attribute> {
         let (drag, key) = (self.drag.clone()?, self.key);
-        Some(dioxus_elements::events::onmounted(move |event: MountedEvent| {
-            let Some(element) = event.downcast::<WebElement>() else {
-                return;
-            };
-            if let Some(item) = drag.engine.borrow_mut().item_of(key) {
-                if is_node {
-                    item.node = Some(element.clone());
+        Some(dioxus_elements::events::onmounted(
+            move |event: MountedEvent| {
+                let Some(element) = event.downcast::<WebElement>() else {
+                    return;
+                };
+                if let Some(item) = drag.engine.borrow_mut().item_of(key) {
+                    if is_node {
+                        item.node = Some(element.clone());
+                    }
+                    if is_handle {
+                        item.handle = Some(element.clone());
+                    }
                 }
-                if is_handle {
-                    item.handle = Some(element.clone());
-                }
-            }
-        }))
+            },
+        ))
     }
 
     fn handle_attributes(&self, mounted: Option<Attribute>) -> Vec<Attribute> {
-        let plain = |name: &'static str, value: &str| Attribute::new(name, value.to_owned(), None, false);
+        let plain =
+            |name: &'static str, value: &str| Attribute::new(name, value.to_owned(), None, false);
         let mut attributes = vec![
             plain("role", "button"),
             plain("tabindex", "0"),
             plain(
                 "aria-disabled",
-                if self.options.can_drag { "false" } else { "true" },
+                if self.options.can_drag {
+                    "false"
+                } else {
+                    "true"
+                },
             ),
         ];
         if let Some(role_description) = &self.role_description {
@@ -214,7 +223,11 @@ impl DragItem {
                 let Some(event) = event.downcast::<WebPointerEvent>() else {
                     return;
                 };
-                if event.is_primary() && event.button() == 0 && !event.default_prevented() && take(event) {
+                if event.is_primary()
+                    && event.button() == 0
+                    && !event.default_prevented()
+                    && take(event)
+                {
                     drag.press(&id, event);
                 }
             }

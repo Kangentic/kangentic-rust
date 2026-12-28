@@ -26,7 +26,8 @@ pub fn normalize_entry(entry: &str) -> Option<String> {
     let slashed = LEADING_DOTS.replace(&slashed, "");
     let slashed = slashed.trim_end_matches('/');
     let bytes = slashed.as_bytes();
-    let has_drive = bytes.first().is_some_and(u8::is_ascii_alphabetic) && bytes.get(1) == Some(&b':');
+    let has_drive =
+        bytes.first().is_some_and(u8::is_ascii_alphabetic) && bytes.get(1) == Some(&b':');
     if slashed.is_empty() || slashed.starts_with('/') || has_drive {
         return None;
     }
@@ -75,7 +76,10 @@ pub fn is_claude_path(relative: &str) -> bool {
 
 /// `linkedFoldersOf(setup)`
 #[must_use]
-pub fn linked_folders_of(link_node_modules: Option<bool>, link_folders: Option<&[String]>) -> Vec<String> {
+pub fn linked_folders_of(
+    link_node_modules: Option<bool>,
+    link_folders: Option<&[String]>,
+) -> Vec<String> {
     let node_modules = link_node_modules
         .unwrap_or(true)
         .then(|| "node_modules".to_owned());

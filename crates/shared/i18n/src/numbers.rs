@@ -114,24 +114,29 @@ type ByLocale<Made> = [OnceLock<Made>; Locale::COUNT];
 fn number_formatter(locale: Locale) -> &'static DecimalFormatter {
     static MADE: ByLocale<DecimalFormatter> = [const { OnceLock::new() }; Locale::COUNT];
     MADE[locale as usize].get_or_init(|| {
-        DecimalFormatter::try_new(icu_locale(locale).into(), Default::default()).expect("number data")
+        DecimalFormatter::try_new(icu_locale(locale).into(), Default::default())
+            .expect("number data")
     })
 }
 
 #[expect(clippy::expect_used, reason = "the data is compiled in")]
 fn plural_rules(locale: Locale) -> &'static PluralRules {
     static MADE: ByLocale<PluralRules> = [const { OnceLock::new() }; Locale::COUNT];
-    MADE[locale as usize]
-        .get_or_init(|| PluralRules::try_new_cardinal(icu_locale(locale).into()).expect("plural data"))
+    MADE[locale as usize].get_or_init(|| {
+        PluralRules::try_new_cardinal(icu_locale(locale).into()).expect("plural data")
+    })
 }
 
 #[expect(clippy::expect_used, reason = "the data is compiled in")]
 fn list_formatter(locale: Locale, form: ListForm) -> &'static ListFormatter {
-    static MADE: [ByLocale<ListFormatter>; 3] = [const { [const { OnceLock::new() }; Locale::COUNT] }; 3];
+    static MADE: [ByLocale<ListFormatter>; 3] =
+        [const { [const { OnceLock::new() }; Locale::COUNT] }; 3];
     MADE[form as usize][locale as usize].get_or_init(|| {
         let preferences = icu_locale(locale).into();
         match form {
-            ListForm::And => ListFormatter::try_new_and(preferences, ListFormatterOptions::default()),
+            ListForm::And => {
+                ListFormatter::try_new_and(preferences, ListFormatterOptions::default())
+            }
             ListForm::Or => ListFormatter::try_new_or(preferences, ListFormatterOptions::default()),
             ListForm::Short => ListFormatter::try_new_unit(
                 preferences,

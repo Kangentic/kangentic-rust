@@ -54,18 +54,25 @@ pub fn ToolbarSearchFilter(
             .filter(|sizing| has_active_filters && !sizing.is_empty())
             .unwrap_or(collapse.button)
     });
-    page::use_outside_press(shows_filter(), [&filter_popover, &filter_button], move || {
-        shows_filter.set(false)
-    });
+    page::use_outside_press(
+        shows_filter(),
+        [&filter_popover, &filter_button],
+        move || shows_filter.set(false),
+    );
     let look = if has_active_filters {
         "text-accent-fg border-accent/50 bg-accent-bg/10"
     } else {
         "text-fg-muted hover:text-fg border-edge/50 hover:bg-surface-hover/40"
     };
-    let button_class =
-        format!("flex items-center gap-1.5 py-1.5 text-sm border rounded transition-colors {sizing} {look}");
+    let button_class = format!(
+        "flex items-center gap-1.5 py-1.5 text-sm border rounded transition-colors {sizing} {look}"
+    );
     let button_test_id = filter_test_id.clone();
-    let room = if search_value.is_empty() { "pr-2.5" } else { "pr-8" };
+    let room = if search_value.is_empty() {
+        "pr-2.5"
+    } else {
+        "pr-8"
+    };
     rsx! {
         div { class: "flex items-center gap-2 flex-1 min-w-0",
             div { class: "relative flex-1 min-w-0 max-w-[21rem]", "data-toolbar-search": "",

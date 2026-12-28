@@ -10,7 +10,11 @@ use super::missing_worktree::StartupWorktrees;
 use kangentic_accounts::report::caught_of;
 
 impl StartupWorktrees for Worktrees {
-    fn is_taken<'a>(&'a self, cwd: &'a str, task: &'a Task) -> LocalBoxFuture<'a, Result<bool, Caught>> {
+    fn is_taken<'a>(
+        &'a self,
+        cwd: &'a str,
+        task: &'a Task,
+    ) -> LocalBoxFuture<'a, Result<bool, Caught>> {
         Box::pin(async move {
             let Some(backend) = self.remote_worktree_backend_for_worktree(cwd) else {
                 return Ok(false);

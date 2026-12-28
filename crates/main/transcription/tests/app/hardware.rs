@@ -157,13 +157,19 @@ async fn the_vendor_decides_the_kind() {
         })
     };
     for vendor in [0x1002, 0x8086, 0x1414] {
-        assert_eq!(with(Some(vec![vendor])).await, described(Gpu::None, "Some card"));
+        assert_eq!(
+            with(Some(vec![vendor])).await,
+            described(Gpu::None, "Some card")
+        );
     }
     assert_eq!(
         with(Some(vec![0x5143])).await,
         described(Gpu::Unknown, "Some card")
     );
-    assert_eq!(with(Some(vec![])).await, described(Gpu::Unknown, "Some card"));
+    assert_eq!(
+        with(Some(vec![])).await,
+        described(Gpu::Unknown, "Some card")
+    );
     assert_eq!(with(None).await, described(Gpu::Unknown, "Some card"));
 }
 
@@ -219,7 +225,10 @@ async fn elsewhere_the_graphics_driver_names_the_card() {
 
 #[tokio::test]
 async fn avx2_is_a_whole_word_among_the_flags() {
-    for (flags, expected) in [("flags : sse avx2 bmi", true), ("flags : avx avx2x avx_2", false)] {
+    for (flags, expected) in [
+        ("flags : sse avx2 bmi", true),
+        ("flags : avx avx2x avx_2", false),
+    ] {
         let computer = Made {
             flags: Some(flags),
             ..Made::new("linux")

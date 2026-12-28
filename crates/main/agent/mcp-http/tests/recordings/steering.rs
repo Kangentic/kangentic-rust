@@ -15,11 +15,13 @@ use kangentic_agent_mcp_http::session_send::{
     DeliverWhen, MessagePaste, SendLimits, SendOutcome, SendRequest, SessionSends,
 };
 use kangentic_agent_mcp_http::steering_tools::{
-    self, DesignAgent, DesignPaste, HeldMessages, PasteDesign, ResumeEnd, ResumeOutcome, ResumeRefusal,
-    ResumeRequest, SteeringTools, TaskResumes, held_message_reply, resume_task_reply,
+    self, DesignAgent, DesignPaste, HeldMessages, PasteDesign, ResumeEnd, ResumeOutcome,
+    ResumeRefusal, ResumeRequest, SteeringTools, TaskResumes, held_message_reply,
+    resume_task_reply,
 };
 use kangentic_agent_mcp_http::turn_wait::{
-    TurnTarget, TurnWaitOptions, TurnWaitOutcome, TurnWaitResult, clamp_turn_wait_timeout, wait_for_turn_end,
+    TurnTarget, TurnWaitOptions, TurnWaitOutcome, TurnWaitResult, clamp_turn_wait_timeout,
+    wait_for_turn_end,
 };
 use kangentic_agent_mcp_http::turn_wait_tools::{self, describe_turn_wait};
 use kangentic_agent_mcp_http::{ToolError, Toolbox};
@@ -66,7 +68,11 @@ struct Sessions {
 impl Sessions {
     fn new(known: &Value, live: &Value) -> Arc<Self> {
         Arc::new(Self {
-            known: Mutex::new(if known.is_null() { json!({}) } else { known.clone() }),
+            known: Mutex::new(if known.is_null() {
+                json!({})
+            } else {
+                known.clone()
+            }),
             live: live.clone(),
             changes: broadcast::channel(16).0,
         })
@@ -133,7 +139,12 @@ impl AgentSessions for Sessions {
             }))
             .unwrap()
         };
-        changes.as_array().into_iter().flatten().map(transition).collect()
+        changes
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(transition)
+            .collect()
     }
 
     fn changes(&self) -> broadcast::Receiver<SessionChange> {
@@ -219,7 +230,8 @@ async fn sends(script: &Value) -> Value {
     let usual = SendLimits::default();
     let limit = |name: &str| script["limits"][name].as_u64();
     let limits = SendLimits {
-        sends_per_window: limit("maxSendsPerWindow").map_or(usual.sends_per_window, |most| most as usize),
+        sends_per_window: limit("maxSendsPerWindow")
+            .map_or(usual.sends_per_window, |most| most as usize),
         window_ms: limit("windowMs").map_or(usual.window_ms, |window| window as i64),
         hop_depth: limit("maxHopDepth").map_or(usual.hop_depth, |most| most as u32),
     };
@@ -267,7 +279,11 @@ async fn sends(script: &Value) -> Value {
                 let now = Arc::clone(&step);
                 tokio::spawn(async move {
                     let outcome = coordinator.send(request).await;
-                    answers.push(json!([now.load(Ordering::SeqCst), at, outcome_json(&outcome)]));
+                    answers.push(json!([
+                        now.load(Ordering::SeqCst),
+                        at,
+                        outcome_json(&outcome)
+                    ]));
                 });
             }
             "set" => merge(&mut lock(&sessions.known)[name], &given[2]),
@@ -280,7 +296,9 @@ async fn sends(script: &Value) -> Value {
                 coordinator.on_exit(name);
             }
             "tick" => {
-                clock.0.fetch_add(given[1].as_i64().unwrap(), Ordering::SeqCst);
+                clock
+                    .0
+                    .fetch_add(given[1].as_i64().unwrap(), Ordering::SeqCst);
             }
             "hold" => reads.push(json!([at, coordinator.reserve_hold_slot(name)])),
             "end" => {
@@ -289,7 +307,10 @@ async fn sends(script: &Value) -> Value {
                 }
             }
             "read" => {
-                let (pending, entered) = (coordinator.pending_for(name), coordinator.last_entered_at(name));
+                let (pending, entered) = (
+                    coordinator.pending_for(name),
+                    coordinator.last_entered_at(name),
+                );
                 reads.push(json!([at, pending, entered]));
             }
             "sizes" => reads.push(json!([at, coordinator.state_sizes()])),
@@ -334,7 +355,9 @@ impl TurnTarget for Target {
     }
 
     fn last_entered_at(&self, _: &str) -> Option<i64> {
-        lock(&self.0)["entered"].as_i64().map(|entered| NOW + entered)
+        lock(&self.0)["entered"]
+            .as_i64()
+            .map(|entered| NOW + entered)
     }
 }
 
@@ -424,7 +447,9 @@ fn resume_end(outcome: &Value) -> ResumeEnd {
         },
         "refused" => ResumeEnd::Refused(match refusal["reason"].as_str().unwrap() {
             "not_owner" => ResumeRefusal::NotOwner,
-            "column" => ResumeRefusal::Column(serde_json::from_value(refusal["column"].clone()).unwrap()),
+            "column" => {
+                ResumeRefusal::Column(serde_json::from_value(refusal["column"].clone()).unwrap())
+            }
             "not_paused" => ResumeRefusal::NotPaused,
             "workflow_paused" => ResumeRefusal::WorkflowPaused,
             "workflow_recovery" => ResumeRefusal::WorkflowRecovery,
@@ -523,7 +548,10 @@ impl HeldMessages for Parts {
 }
 
 impl TaskResumes for Parts {
-    fn resume(&self, request: ResumeRequest) -> BoxFuture<'static, Result<ResumeOutcome, ToolError>> {
+    fn resume(
+        &self,
+        request: ResumeRequest,
+    ) -> BoxFuture<'static, Result<ResumeOutcome, ToolError>> {
         self.log.push(json!({
             "resume": {
                 "projectId": request.project_id, "taskId": request.task_id,
@@ -640,7 +668,9 @@ pub fn steering_tools_of(
         sessions,
         held: Arc::<Parts>::clone(&parts),
         resumes: (!is_starting).then(|| -> Arc<dyn TaskResumes> { Arc::<Parts>::clone(&parts) }),
-        design_agent: app["design"].is_object().then_some(parts as Arc<dyn DesignAgent>),
+        design_agent: app["design"]
+            .is_object()
+            .then_some(parts as Arc<dyn DesignAgent>),
         design_role,
         caller_session_id: caller,
     };
@@ -697,10 +727,14 @@ async fn steers_other_agents_as_the_original_does() {
         let mut result = Value::Null;
         for _ in 0..call["times"].as_u64().unwrap_or(1) {
             log.take();
-            result = agent.call(call["tool"].as_str().unwrap(), &call["args"]).await;
+            result = agent
+                .call(call["tool"].as_str().unwrap(), &call["args"])
+                .await;
             settle().await;
         }
-        case.assert_returns(&json!({ "result": result, "log": log.take(), "rows": sent_messages(&world) }));
+        case.assert_returns(
+            &json!({ "result": result, "log": log.take(), "rows": sent_messages(&world) }),
+        );
     }
 }
 
@@ -758,7 +792,8 @@ async fn writes_down_a_message_that_waited_when_its_session_ends_anywhere() {
         "sessions": { "own": { "task": TASK, "project": OWN }, "mate": { "project": OWN, "state": "thinking" } },
         "live": {},
     });
-    let (tools, clock) = steering_tools_of(&app, &world.log, DesignRole::Unset, Some("own".to_owned()));
+    let (tools, clock) =
+        steering_tools_of(&app, &world.log, DesignRole::Unset, Some("own".to_owned()));
     let sends = Arc::clone(&tools.sends);
     give(&agent, &world, tools, clock);
     let message = json!({ "sessionId": "mate", "message": "Go.", "deliverWhen": "idle" });

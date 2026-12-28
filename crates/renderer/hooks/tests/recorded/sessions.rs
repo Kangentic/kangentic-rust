@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    AgentSummarizeInput, AgentSummarizeResult, AppConfig, ConfigPatch, ConversationExpiredNotice, Session,
-    SessionEvent, SessionUsage, Task, TaskDetailBundle,
+    AgentSummarizeInput, AgentSummarizeResult, AppConfig, ConfigPatch, ConversationExpiredNotice,
+    Session, SessionEvent, SessionUsage, Task, TaskDetailBundle,
 };
 use kangentic_ui_hooks::auto_name_scheduler::{AutoNameStores, AutoNameWindow, AutoNames};
 use kangentic_ui_hooks::conversation_expired_toast::{
@@ -112,7 +112,8 @@ fn holds_back_what_disturbs_a_drag() {
                         .for_each(|update| take(&update[0], &update[1], &update[2]));
                     window.note(json!(["taken"]));
                 }
-                "reload" => updates.enqueue_reload(reload_key(&values[0]), reload(&window, &values[1])),
+                "reload" =>
+                    updates.enqueue_reload(reload_key(&values[0]), reload(&window, &values[1])),
                 "reload that drags" => {
                     let (again, drags) = (updates.clone(), reload(&window, &json!("drags")));
                     let late = reload(&window, &json!("late"));
@@ -155,7 +156,10 @@ fn holds_back_what_disturbs_a_drag() {
 
 impl AutoNameWindow for FakeWindow {
     fn task_detail(&self, project_id: &str, task_id: &str) -> Answer<Option<TaskDetailBundle>> {
-        self.call("monitor.getTaskDetail", &[json!(project_id), json!(task_id)])
+        self.call(
+            "monitor.getTaskDetail",
+            &[json!(project_id), json!(task_id)],
+        )
     }
 
     fn summarize(&self, input: &AgentSummarizeInput) -> Answer<AgentSummarizeResult> {
@@ -247,7 +251,9 @@ fn names_a_task_whose_title_says_nothing() {
                     stores.board.set(|state| state.tasks = tasks(&values[0]));
                 }
                 "sessions" => {
-                    stores.sessions.set(|state| state.sessions = sessions(&values[0]));
+                    stores
+                        .sessions
+                        .set(|state| state.sessions = sessions(&values[0]));
                 }
                 "activity" => {
                     let activity = json!({ "session-1": values[0] });
@@ -284,7 +290,10 @@ fn names_a_task_whose_title_says_nothing() {
 }
 
 impl ConversationExpiredWindow for FakeWindow {
-    fn take_conversation_expired(&self, project_id: &str) -> Answer<Vec<ConversationExpiredNotice>> {
+    fn take_conversation_expired(
+        &self,
+        project_id: &str,
+    ) -> Answer<Vec<ConversationExpiredNotice>> {
         self.call("tasks.takeConversationExpired", &[json!(project_id)])
     }
 }
@@ -300,7 +309,8 @@ fn tells_of_expired_conversations() {
             |name, values| match name {
                 "show" => {
                     let shows = Rc::clone(&window) as Rc<dyn ConversationExpiredWindow>;
-                    let shown = show_conversation_expired_notices(&shows, values[0].as_str().unwrap());
+                    let shown =
+                        show_conversation_expired_notices(&shows, values[0].as_str().unwrap());
                     let notes = Rc::clone(&window);
                     window.spawn(Box::pin(async move {
                         shown.await;

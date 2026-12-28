@@ -66,7 +66,9 @@ impl Inspector {
         let renderer = match window.filter(|window| window.page.is_attached()) {
             None => unavailable("cdp-not-attached"),
             Some(window) => {
-                let read = window.page.evaluate(READ_RENDERER_REPORT, Default::default());
+                let read = window
+                    .page
+                    .evaluate(READ_RENDERER_REPORT, Default::default());
                 match read.await {
                     Ok(Value::Null) => unavailable("recorder-not-installed"),
                     Ok(report) => report,
@@ -78,13 +80,16 @@ impl Inspector {
             running: self.parts.stall_profiler.is_running(),
             profiles: self.parts.stall_profiler.summaries(),
         };
-        let diagnostics = evaluate_diagnostics_budget(&JudgedReport::from(&main), &stall_profiler.profiles);
+        let diagnostics =
+            evaluate_diagnostics_budget(&JudgedReport::from(&main), &stall_profiler.profiles);
         let launches = match self.parts.journal.location() {
             None => unavailable("journal-not-started"),
-            Some((journals, launch_id)) => match blocking(move || journals.list(Some(&launch_id))).await {
-                Ok(launches) => json!(launches),
-                Err(error) => failed(error),
-            },
+            Some((journals, launch_id)) => {
+                match blocking(move || journals.list(Some(&launch_id))).await {
+                    Ok(launches) => json!(launches),
+                    Err(error) => failed(error),
+                }
+            }
         };
         let worker = match self.app.retrieval_sync_work().await {
             None => unavailable("not-running"),
@@ -157,8 +162,7 @@ impl Inspector {
             Some(census) => census.measure().await.map_err(Unexpected::from)?,
         };
         let Some(reading) = reading else {
-            let detail =
-                "No census could start: not Windows, no pty host yet, or a census is already running.";
+            let detail = "No census could start: not Windows, no pty host yet, or a census is already running.";
             return Err(Reply::error(503, "census-unavailable", detail));
         };
         Ok(Reply::ok(&json!({
@@ -170,14 +174,18 @@ impl Inspector {
 
     /// `POST /cpu-profile` with `{ durationMs }`
     pub(super) async fn cpu_profile(&self, body: RequestBody) -> Answer {
-        let duration_ms = number(body, "durationMs").await.unwrap_or(DEFAULT_PROFILE_MS);
+        let duration_ms = number(body, "durationMs")
+            .await
+            .unwrap_or(DEFAULT_PROFILE_MS);
         let capture = self.parts.stall_profiler.capture(duration_ms).await;
         Ok(Reply::ok(&capture.map_err(Unexpected::from)?))
     }
 
     /// `POST /block-main` with `{ ms }`: freezes the app, so that a stall can be made on demand.
     pub(super) async fn block_main(&self, body: RequestBody) -> Answer {
-        let requested_ms = number(body, "ms").await.map_or(DEFAULT_BLOCK_MAIN_MS, js::round);
+        let requested_ms = number(body, "ms")
+            .await
+            .map_or(DEFAULT_BLOCK_MAIN_MS, js::round);
         let requested_ms = requested_ms.clamp(1.0, MAX_BLOCK_MAIN_MS);
         let wanted = Duration::from_secs_f64(requested_ms / 1000.0);
         let (tell, told) = oneshot::channel();

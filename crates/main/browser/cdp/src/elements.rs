@@ -14,8 +14,8 @@ use crate::evaluate::{EvaluateOptions, EvaluationError, threw};
 use crate::js;
 use crate::page::CommandError;
 use crate::selector::{
-    QueryAllFields, SelectorKind, SelectorMatch, actionable_matches_expression, parse_selector_spec,
-    selector_all_expression, selector_expression,
+    QueryAllFields, SelectorKind, SelectorMatch, actionable_matches_expression,
+    parse_selector_spec, selector_all_expression, selector_expression,
 };
 use crate::started::Started;
 
@@ -85,7 +85,10 @@ pub struct LayoutMetrics {
 
 impl PageDriver {
     /// Looks up the first match, for a caller that reads one element more than once.
-    pub fn resolve_selector(&self, selector: &str) -> Started<Result<Option<NodeId>, CommandError>> {
+    pub fn resolve_selector(
+        &self,
+        selector: &str,
+    ) -> Started<Result<Option<NodeId>, CommandError>> {
         let selector = selector.to_owned();
         self.run(|driver| async move { driver.find(&selector).await })
     }
@@ -124,8 +127,10 @@ impl PageDriver {
         if which == SelectorMatch::First {
             return Ok(self.find(selector).await?);
         }
-        let expression =
-            actionable_matches_expression(&parse_selector_spec(selector), AMBIGUOUS_CANDIDATE_LIMIT);
+        let expression = actionable_matches_expression(
+            &parse_selector_spec(selector),
+            AMBIGUOUS_CANDIDATE_LIMIT,
+        );
         let evaluated = self.evaluate_object(&expression).await?;
         let Some(object_id) = object_id(&evaluated) else {
             // One the page cannot evaluate fails the way a first match would.
@@ -176,7 +181,8 @@ impl PageDriver {
     }
 
     async fn document(&self) -> Result<Value, CommandError> {
-        self.send("DOM.getDocument", Some(json!({ "depth": 0 }))).await
+        self.send("DOM.getDocument", Some(json!({ "depth": 0 })))
+            .await
     }
 
     /// Evaluates to an object that stays in the page.
@@ -260,7 +266,9 @@ impl PageDriver {
                 return Ok(None);
             };
             let params = json!({ "nodeId": node });
-            let reply = driver.send("CSS.getComputedStyleForNode", Some(params)).await;
+            let reply = driver
+                .send("CSS.getComputedStyleForNode", Some(params))
+                .await;
             Ok(reply.ok().and_then(|reply| {
                 let entries = reply["computedStyle"].as_array()?;
                 let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
@@ -276,7 +284,9 @@ impl PageDriver {
 
     /// The page as assistive technology sees it, in the protocol's own shape.
     pub fn accessibility_tree(&self) -> Started<Option<Value>> {
-        self.run(|driver| async move { driver.send("Accessibility.getFullAXTree", None).await.ok() })
+        self.run(
+            |driver| async move { driver.send("Accessibility.getFullAXTree", None).await.ok() },
+        )
     }
 
     /// The page's viewport, density and size, or `None` when it will not say.

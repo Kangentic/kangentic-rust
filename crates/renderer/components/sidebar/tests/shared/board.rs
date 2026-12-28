@@ -69,7 +69,11 @@ fn held_time() -> Option<LocalTime> {
 
 fn board_page(app: &FakeApp) -> BoardPage {
     let window = app.dialogs.window.clone();
-    let quiet = Rc::new(Quiet::here(0.0, Vec::new(), Rc::new(MainProcess(window.clone()))));
+    let quiet = Rc::new(Quiet::here(
+        0.0,
+        Vec::new(),
+        Rc::new(MainProcess(window.clone())),
+    ));
     let stores = &app.app;
     let sessions = stores.sessions.clone();
     let pop_outs = PopOuts::new(Store::default(), quiet.clone());

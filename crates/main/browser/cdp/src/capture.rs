@@ -108,7 +108,8 @@ impl CaptureHoldDiagnostics {
     #[must_use]
     pub fn is_cpu_limited(&self) -> bool {
         self.cpu_speed_limit == CpuSpeedLimit::Under50
-            && (self.host_state == CaptureHostState::Visible || self.hold == CaptureHoldOutcome::NoHost)
+            && (self.host_state == CaptureHostState::Visible
+                || self.hold == CaptureHoldOutcome::NoHost)
     }
 
     /// What the agent reads. The page's own state comes ahead of its navigations, its window and the
@@ -238,7 +239,11 @@ impl Attempts {
     }
 
     /// Read while the hold still runs, at the moment the capture is given up on.
-    fn timed_out(&self, hold: &GuestCaptureHold, host_gap_mark: HostGapMark) -> ScreenshotNotCompositedError {
+    fn timed_out(
+        &self,
+        hold: &GuestCaptureHold,
+        host_gap_mark: HostGapMark,
+    ) -> ScreenshotNotCompositedError {
         let settlement = hold.settlement();
         let state = self.lock();
         let page_loading = match self.driver.page().is_loading_main_frame() {
@@ -247,18 +252,19 @@ impl Attempts {
             // A page being torn down cannot say. The agent still gets the timeout.
             Err(_) => CapturePageFact::Unknown,
         };
-        let page_answered =
-            state
-                .question
-                .as_ref()
-                .map_or(CapturePageFact::Unknown, |question| {
-                    match question.answered.get() {
-                        Some(true) => CapturePageFact::Yes,
-                        Some(false) => CapturePageFact::Unknown,
-                        None if question.asked_at.elapsed() >= PAGE_ANSWER_MIN_WAIT => CapturePageFact::No,
-                        None => CapturePageFact::Unknown,
+        let page_answered = state
+            .question
+            .as_ref()
+            .map_or(CapturePageFact::Unknown, |question| {
+                match question.answered.get() {
+                    Some(true) => CapturePageFact::Yes,
+                    Some(false) => CapturePageFact::Unknown,
+                    None if question.asked_at.elapsed() >= PAGE_ANSWER_MIN_WAIT => {
+                        CapturePageFact::No
                     }
-                });
+                    None => CapturePageFact::Unknown,
+                }
+            });
         ScreenshotNotCompositedError {
             diagnostics: CaptureHoldDiagnostics {
                 hold: hold.outcome,
@@ -277,7 +283,10 @@ impl Attempts {
 
 impl PageDriver {
     /// Takes one picture and answers with its base64 text, or `None` when the page sent none.
-    pub(crate) async fn capture(&self, request: CaptureRequest) -> Result<Option<String>, DriverError> {
+    pub(crate) async fn capture(
+        &self,
+        request: CaptureRequest,
+    ) -> Result<Option<String>, DriverError> {
         let host_gap_mark = self.machine().host_gap_mark();
         let hold = self.hold_guest_rendering();
         let mut params = json!({ "format": request.format });
@@ -344,8 +353,9 @@ pub fn decode_image_dimensions(format: ImageFormat, image: &[u8]) -> Option<Imag
         let bytes = image.get(offset..offset + 2)?;
         Some(u16::from_be_bytes([bytes[0], bytes[1]]))
     };
-    let four_bytes =
-        |offset: usize| Some((u32::from(two_bytes(offset)?) << 16) | u32::from(two_bytes(offset + 2)?));
+    let four_bytes = |offset: usize| {
+        Some((u32::from(two_bytes(offset)?) << 16) | u32::from(two_bytes(offset + 2)?))
+    };
     if format == ImageFormat::Png {
         if !image.starts_with(&[0x89, b'P', b'N', b'G']) {
             return None;
@@ -361,7 +371,9 @@ pub fn decode_image_dimensions(format: ImageFormat, image: &[u8]) -> Option<Imag
     let mut offset = 2;
     while offset + 9 < image.len() && image[offset] == 0xFF {
         // Every marker from C0 to CF starts a frame, except these three.
-        if matches!(image[offset + 1], 0xC0..=0xCF) && !matches!(image[offset + 1], 0xC4 | 0xC8 | 0xCC) {
+        if matches!(image[offset + 1], 0xC0..=0xCF)
+            && !matches!(image[offset + 1], 0xC4 | 0xC8 | 0xCC)
+        {
             return Some(ImageDimensions {
                 width: two_bytes(offset + 7)?.into(),
                 height: two_bytes(offset + 5)?.into(),

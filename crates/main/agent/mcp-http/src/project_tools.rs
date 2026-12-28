@@ -7,10 +7,16 @@ use kangentic_mcp_server::{Access, Definition, ToolResult};
 use serde_json::{Map, Value, json};
 
 use crate::project_resolver::{ProjectSummary, RequestResolver};
-use crate::register_project::{BoardSource, RegisterProjectInput, RegisterProjectOutcome, Registrations};
+use crate::register_project::{
+    BoardSource, RegisterProjectInput, RegisterProjectOutcome, Registrations,
+};
 use crate::toolbox::Toolbox;
 
-pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, registrations: &Arc<Registrations>) {
+pub fn register(
+    tools: &mut Toolbox,
+    resolver: &Arc<RequestResolver>,
+    registrations: &Arc<Registrations>,
+) {
     let projects = Arc::clone(resolver);
     tools.add(
         Definition::new("kangentic_list_projects")
@@ -142,7 +148,9 @@ pub fn describe_registration(outcome: &RegisterProjectOutcome) -> String {
             project.name
         ),
         match board.source {
-            BoardSource::TeamFile => format!("Board: set up from kangentic.json. Columns: {columns}."),
+            BoardSource::TeamFile => {
+                format!("Board: set up from kangentic.json. Columns: {columns}.")
+            }
             BoardSource::DefaultColumns => format!("Board: the default columns ({columns})."),
         },
         format!(
@@ -183,5 +191,7 @@ fn registration_data(outcome: &RegisterProjectOutcome) -> Map<String, Value> {
         ("board", json!(outcome.board)),
         ("baseBranch", json!(outcome.base_branch)),
     ]);
-    members.map(|(name, value)| (name.to_owned(), value)).collect()
+    members
+        .map(|(name, value)| (name.to_owned(), value))
+        .collect()
 }

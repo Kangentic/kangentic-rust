@@ -1,10 +1,14 @@
-use kangentic_artifact_viewer::bridge::messages::{browser, local_artifacts, monitor, sessions, tasks};
+use kangentic_artifact_viewer::bridge::messages::{
+    browser, local_artifacts, monitor, sessions, tasks,
+};
 use kangentic_shared_types::PopOutTaskDetailParams;
 use kangentic_ui_utils_board::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
 
 use super::command_terminal_surface::{follow_activity, follow_first_output};
 use super::monitor_surface::{follow_artifact_work, follow_queue, follow_watched_workflows};
-use super::{follow_agent_list, follow_browser_panes, follow_exits, follow_sessions, load_browser_panes};
+use super::{
+    follow_agent_list, follow_browser_panes, follow_exits, follow_sessions, load_browser_panes,
+};
 use crate::app::PopOutApp;
 use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
@@ -64,7 +68,10 @@ pub(crate) fn bootstrap(app: &PopOutApp, params: &PopOutTaskDetailParams, life: 
     });
     let window = app.clone();
     app.hear(life, move |trail: sessions::OnMessageTrail| {
-        window.enqueue(move |app| app.stores.update_message_trail(&trail.session_id, trail.entries));
+        window.enqueue(move |app| {
+            app.stores
+                .update_message_trail(&trail.session_id, trail.entries)
+        });
     });
     follow_queue(app, life);
     let window = app.clone();
@@ -113,7 +120,9 @@ fn follow_pane_requests(app: &PopOutApp, params: &PopOutTaskDetailParams, life: 
                 project_id: Some(task.project_id.clone()),
                 ..BrowserOpenOptions::default()
             };
-            window.sessions.set_browser_open(&task.task_id, false, &options);
+            window
+                .sessions
+                .set_browser_open(&task.task_id, false, &options);
         }
     });
 }

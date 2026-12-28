@@ -2,8 +2,8 @@
 
 use jiff::tz::TimeZone;
 use kangentic_agent_launch::accounts::{
-    AccountIdentity, EmptyUsageReadError, EmptyUsageReadReason, HomeIdentity, IdleUsageReading, PlanCheck,
-    UnreadableUsageError, UsageReadError, unreadable_usage_keys_of, usage_cache_age_of,
+    AccountIdentity, EmptyUsageReadError, EmptyUsageReadReason, HomeIdentity, IdleUsageReading,
+    PlanCheck, UnreadableUsageError, UsageReadError, unreadable_usage_keys_of, usage_cache_age_of,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
@@ -19,16 +19,23 @@ pub const IDLE_USAGE_MAX_AGE_MS: f64 = 10.0 * 60.0 * 1000.0;
 const SPENT_LIMIT_WINDOW: (&str, &str) = ("weekly_all", "seven_day");
 
 /// The failures of a turn that refuse the account itself. None of them ends by waiting.
-const PLAN_REFUSAL_HOOK_ERRORS: [&str; 3] = ["oauth_org_not_allowed", "account_on_hold", "billing_error"];
+const PLAN_REFUSAL_HOOK_ERRORS: [&str; 3] =
+    ["oauth_org_not_allowed", "account_on_hold", "billing_error"];
 
 /// The same in the answer of a check turn. Another refusal, such as of one model, says nothing about the account.
-const PLAN_REFUSAL_API_CODES: [&str; 2] = ["oauth_not_allowed_for_organization", "oauth_org_not_allowed"];
+const PLAN_REFUSAL_API_CODES: [&str; 2] = [
+    "oauth_not_allowed_for_organization",
+    "oauth_org_not_allowed",
+];
 
 const REFUSAL_TEXT_MAX_LENGTH: usize = 300;
 
 /// `max_20x` as a user reads it: `Max 20x`.
 fn plan_words(plan: &str) -> Option<String> {
-    let words: Vec<&str> = plan.split(['_', '-']).filter(|word| !word.is_empty()).collect();
+    let words: Vec<&str> = plan
+        .split(['_', '-'])
+        .filter(|word| !word.is_empty())
+        .collect();
     Some(js::capitalize(js::trim(&words.join(" ")))).filter(|words| !words.is_empty())
 }
 
@@ -39,8 +46,8 @@ pub fn parse_claude_auth_status(output: &str) -> Option<AccountIdentity> {
     let answer = json::parse_record(output)?;
     let signed_in = answer.get("loggedIn")?.as_bool()?;
     let owned = |key| json::filled_text(&answer, key).map(str::to_owned);
-    let plan =
-        json::filled_text(&answer, "planTier").or_else(|| json::filled_text(&answer, "subscriptionType"));
+    let plan = json::filled_text(&answer, "planTier")
+        .or_else(|| json::filled_text(&answer, "subscriptionType"));
     let plan = plan.and_then(plan_words);
     let uses_subscription = answer
         .get("authMethod")
@@ -114,10 +121,14 @@ pub fn read_claude_cached_usage(
     };
     let cache = json::object(state, "cachedUsageUtilization");
     let fetched_at = |cache: &Record| cache.get("fetchedAtMs").and_then(Value::as_f64);
-    let Some((cache, fetched_at_ms)) = cache.and_then(|cache| Some((cache, fetched_at(cache)?))) else {
+    let Some((cache, fetched_at_ms)) = cache.and_then(|cache| Some((cache, fetched_at(cache)?)))
+    else {
         return empty(EmptyUsageReadReason::NoCache);
     };
-    #[expect(clippy::cast_precision_loss, reason = "a time of today is far below 2^53")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a time of today is far below 2^53"
+    )]
     let age_ms = now_ms as f64 - fetched_at_ms;
     if age_ms > max_age_ms {
         return Err(EmptyUsageReadError {
@@ -157,8 +168,12 @@ pub fn read_claude_cached_usage(
         } else {
             used.clamp(0.0, 100.0)
         };
-        let resets_at_ms = json::text(window, "resets_at").and_then(|time| js::parse_date(time, zone));
-        #[expect(clippy::cast_precision_loss, reason = "a date in seconds is far below 2^53")]
+        let resets_at_ms =
+            json::text(window, "resets_at").and_then(|time| js::parse_date(time, zone));
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a date in seconds is far below 2^53"
+        )]
         let resets_at = resets_at_ms.map_or(0.0, |time| time.div_euclid(1000) as f64);
         windows.push(shape.used(Number::new(used), Number::new(resets_at)));
     }

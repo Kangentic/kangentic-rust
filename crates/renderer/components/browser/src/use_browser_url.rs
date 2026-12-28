@@ -8,7 +8,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::browser::{ClearTaskUrl, GetUrls, SetTaskUrl};
-use kangentic_artifact_viewer::bridge::messages::config::{GetProjectOverrides, SetProjectOverrides};
+use kangentic_artifact_viewer::bridge::messages::config::{
+    GetProjectOverrides, SetProjectOverrides,
+};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores_board::Running;
@@ -46,7 +48,10 @@ impl BrowserUrlState {
     /// The address, and where it is from.
     #[must_use]
     pub fn resolved(&self) -> ResolvedBrowserUrl {
-        resolve_browser_url(self.task_override.as_deref(), self.project_default.as_deref())
+        resolve_browser_url(
+            self.task_override.as_deref(),
+            self.project_default.as_deref(),
+        )
     }
 }
 
@@ -63,14 +68,20 @@ struct Inner {
 fn members_of(value: Value) -> Map<String, Value> {
     let numbered = |items: Vec<Value>| {
         let named = items.into_iter().enumerate();
-        named.map(|(place, item)| (place.to_string(), item)).collect()
+        named
+            .map(|(place, item)| (place.to_string(), item))
+            .collect()
     };
     match value {
         Value::Object(members) => members,
         Value::Array(items) => numbered(items),
         Value::String(text) => {
             let characters = text.chars();
-            numbered(characters.map(|character| character.to_string().into()).collect())
+            numbered(
+                characters
+                    .map(|character| character.to_string().into())
+                    .collect(),
+            )
         }
         _ => Map::new(),
     }
@@ -131,7 +142,8 @@ impl BrowserUrls {
             }
             // One that finds nothing says nothing about a page that shows.
             let answer = answer.filter(|urls_found| {
-                let is_empty = urls_found.project_default.is_none() && urls_found.task_override.is_none();
+                let is_empty =
+                    urls_found.project_default.is_none() && urls_found.task_override.is_none();
                 !(urls.0.has_resolved.get() && is_empty)
             });
             if answer.is_some() {
@@ -165,7 +177,10 @@ impl BrowserUrls {
     }
 
     pub fn save_for_task(&self, url: String) -> Running<Result<(), CaughtError>> {
-        let PaneOwner { task_id, project_id } = self.owner();
+        let PaneOwner {
+            task_id,
+            project_id,
+        } = self.owner();
         let urls = self.clone();
         self.0.app.start(async move {
             let message = SetTaskUrl {
@@ -180,10 +195,19 @@ impl BrowserUrls {
     }
 
     pub fn clear_task_override(&self) -> Running<Result<(), CaughtError>> {
-        let PaneOwner { task_id, project_id } = self.owner();
+        let PaneOwner {
+            task_id,
+            project_id,
+        } = self.owner();
         let urls = self.clone();
         self.0.app.start(async move {
-            urls.0.app.ask(ClearTaskUrl { task_id, project_id }).await?;
+            urls.0
+                .app
+                .ask(ClearTaskUrl {
+                    task_id,
+                    project_id,
+                })
+                .await?;
             urls.set(|state| state.task_override = None);
             Ok(())
         })

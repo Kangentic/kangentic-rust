@@ -80,7 +80,8 @@ impl IssueLinkHost for IssueHost {
 
     fn report(&self, stage: IssueLinkStage, failure: BoardError) {
         let mut details = ReportDetails::default();
-        let mut tag = |name: &str, value: &str| details.tags.insert(name.to_owned(), value.to_owned());
+        let mut tag =
+            |name: &str, value: &str| details.tags.insert(name.to_owned(), value.to_owned());
         tag("source", "issue_link");
         match stage {
             IssueLinkStage::ServersWarm => tag("stage", "servers_warm"),
@@ -108,8 +109,8 @@ impl TitlesOf {
         let (databases, project_id) = (Arc::clone(&self.databases), self.project_id.clone());
         let reading = tokio::task::spawn_blocking(move || {
             let connection = databases.open_project(&project_id);
-            let done =
-                connection.map(|connection| work(&IssueLinkRepository::new(&connection, &SystemStamps)));
+            let done = connection
+                .map(|connection| work(&IssueLinkRepository::new(&connection, &SystemStamps)));
             done.transpose()
         });
         Ok(reading.await??)
@@ -154,7 +155,11 @@ pub fn issue_titles(host: IssueHost, databases: Arc<Databases>) -> IssueTitles {
             databases: Arc::clone(&databases),
             project_id: project_id.to_owned(),
         };
-        Box::pin(async move { Ok(refresher.refresh(&host, &titles.project_id, &titles).await?) })
+        Box::pin(async move {
+            Ok(refresher
+                .refresh(&host, &titles.project_id, &titles)
+                .await?)
+        })
     })
 }
 
@@ -191,7 +196,10 @@ mod tests {
         };
         assert_eq!(untitled(&[]).await, [url]);
         assert!(untitled(&[url]).await.is_empty());
-        assert_eq!(titles.set_title(url, "Too sweet").await.unwrap().unwrap(), ["t"]);
+        assert_eq!(
+            titles.set_title(url, "Too sweet").await.unwrap().unwrap(),
+            ["t"]
+        );
         assert!(untitled(&[]).await.is_empty());
 
         let closed = TitlesOf {

@@ -37,7 +37,12 @@ impl TerminalStops for Rc<StopScripts> {
         tasks: &'a [TerminalStopTask],
         signal: Option<&'a AbortSignal>,
     ) -> LocalBoxFuture<'a, ()> {
-        Box::pin(StopScripts::stop_before_reap(self, project_path, tasks, signal))
+        Box::pin(StopScripts::stop_before_reap(
+            self,
+            project_path,
+            tasks,
+            signal,
+        ))
     }
 }
 
@@ -107,14 +112,19 @@ impl BackgroundStops for AccountStops {
                 })
             };
             let service = self.0.get();
-            Ok(stop_background_session_on_account(service, agent.name(), account_id, &stop).await?)
+            Ok(
+                stop_background_session_on_account(service, agent.name(), account_id, &stop)
+                    .await?,
+            )
         })
     }
 }
 
 impl fmt::Debug for AccountStops {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AccountStops").finish_non_exhaustive()
+        formatter
+            .debug_struct("AccountStops")
+            .finish_non_exhaustive()
     }
 }
 
@@ -156,7 +166,9 @@ impl RemovableWorktrees for Worktrees {
     }
 
     fn remover<'a>(&'a self, project_path: &'a str) -> Work<'a, Rc<dyn WorktreeRemover>> {
-        Box::pin(async move { Ok(Rc::new(self.manager(project_path).await?) as Rc<dyn WorktreeRemover>) })
+        Box::pin(async move {
+            Ok(Rc::new(self.manager(project_path).await?) as Rc<dyn WorktreeRemover>)
+        })
     }
 
     fn lock_in_background(&self, project_path: &str, label: String) -> Work<'static, Held> {
@@ -174,7 +186,11 @@ impl RemovableWorktrees for Worktrees {
 }
 
 impl WorktreeRemover for WorktreeManager {
-    fn remove<'a>(&'a self, worktree_path: &'a str, options: &'a WorktreeRemovalOptions) -> Work<'a, bool> {
+    fn remove<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        options: &'a WorktreeRemovalOptions,
+    ) -> Work<'a, bool> {
         Box::pin(self.remove_worktree(worktree_path, options))
     }
 

@@ -60,7 +60,11 @@ pub trait LaunchReports {
     fn claim_spawn_report(&self, cause: &str, tags: Tags) -> Option<Tags>;
 
     /// `sendAtOutcome(settled, send)`: calls `send` at once when there is nothing to wait for.
-    fn send_at_outcome(&self, settled: Option<LocalBoxFuture<'static, Tags>>, send: Box<dyn FnOnce(Tags)>);
+    fn send_at_outcome(
+        &self,
+        settled: Option<LocalBoxFuture<'static, Tags>>,
+        send: Box<dyn FnOnce(Tags)>,
+    );
 
     /// `noteSessionIdCaptureWindowOpened(session)`
     fn note_session_id_capture_window_opened(&self, row: &Rc<dyn SessionRow>);

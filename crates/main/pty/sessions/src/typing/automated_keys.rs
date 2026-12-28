@@ -63,7 +63,12 @@ impl AutomatedKeys {
     }
 
     /// Why the app may not type now.
-    pub fn refusal(&self, sessions: &dyn TypingSessions, session_id: &str, source: &str) -> Option<String> {
+    pub fn refusal(
+        &self,
+        sessions: &dyn TypingSessions,
+        session_id: &str,
+        source: &str,
+    ) -> Option<String> {
         // An empty reason is none, as in JavaScript, but it is still the answer.
         let reason = sessions.automated_keys_blocker(session_id);
         match reason.as_deref().filter(|reason| !reason.is_empty()) {
@@ -140,7 +145,8 @@ impl AutomatedKeys {
         let started_at = main.timers.now_ms();
         loop {
             let (signal, limit) = (signal.clone(), AUTOMATED_KEYS_HOLD_LOG);
-            let waited = self.wait_for_clearance(&main, &sessions, &session_id, &source, signal, limit);
+            let waited =
+                self.wait_for_clearance(&main, &sessions, &session_id, &source, signal, limit);
             match waited.await {
                 Clearance::Timeout => {}
                 cleared => return cleared,
@@ -262,11 +268,14 @@ impl Holding {
         self.clear_timer(&self.screen_timer);
         let reason = self.sessions.automated_keys_blocker(&self.session_id);
         if let Some(reason) = reason.filter(|reason| !reason.is_empty()) {
-            self.keys.log_refusal(&self.session_id, &reason, &self.source);
+            self.keys
+                .log_refusal(&self.session_id, &reason, &self.source);
             return;
         }
         self.is_reading_screen.set(true);
-        let read = self.sessions.automated_keys_screen_blocker(&self.session_id);
+        let read = self
+            .sessions
+            .automated_keys_screen_blocker(&self.session_id);
         let this = self.clone();
         self.main.spawn(async move {
             let reason = read.await;
@@ -280,7 +289,8 @@ impl Holding {
             return;
         }
         if let Some(reason) = reason.filter(|reason| !reason.is_empty()) {
-            self.keys.log_refusal(&self.session_id, &reason, &self.source);
+            self.keys
+                .log_refusal(&self.session_id, &reason, &self.source);
             let this = Rc::downgrade(self);
             let timer = self.main.timers.after(SCREEN_RECHECK, move || {
                 if let Some(this) = this.upgrade() {
@@ -290,7 +300,9 @@ impl Holding {
             self.screen_timer.set(Some(timer));
             return;
         }
-        let refusal = self.keys.refusal(&*self.sessions, &self.session_id, &self.source);
+        let refusal = self
+            .keys
+            .refusal(&*self.sessions, &self.session_id, &self.source);
         if refusal.is_none() {
             self.finish(Clearance::Clear);
         }

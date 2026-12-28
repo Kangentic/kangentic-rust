@@ -89,7 +89,8 @@ impl NetworkCheck {
             } else {
                 this.look_up().await
             };
-            this.last_answer.set(Some((state, this.main.timers.now_ms())));
+            this.last_answer
+                .set(Some((state, this.main.timers.now_ms())));
             drop(this.in_flight.take());
             state
         });
@@ -140,7 +141,9 @@ impl NetworkCheck {
 fn state_of(found: &Result<(), LookupError>) -> NetworkState {
     match found {
         Ok(()) => NetworkState::Online,
-        Err(LookupError(Some(code))) if NAME_FAILURE_CODES.contains(&code.as_str()) => NetworkState::NoDns,
+        Err(LookupError(Some(code))) if NAME_FAILURE_CODES.contains(&code.as_str()) => {
+            NetworkState::NoDns
+        }
         Err(_) => NetworkState::Unknown,
     }
 }

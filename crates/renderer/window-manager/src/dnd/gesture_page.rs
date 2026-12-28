@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use kangentic_ui_common::page::{self, ElementRef};
-use kangentic_ui_utils_text::terminal_layout_transition::{TerminalLayouts, terminal_layout_scope_of};
+use kangentic_ui_utils_text::terminal_layout_transition::{
+    TerminalLayouts, terminal_layout_scope_of,
+};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Event, HtmlElement, PointerEvent};
 
@@ -181,7 +183,8 @@ pub(crate) struct LayoutPanes {
 impl LayoutPanes {
     /// Those on the page now.
     pub(crate) fn find(page: &dyn GesturePage, layout: &TileLayout) -> Self {
-        let frame = |id: &String| Some((id.clone(), page.by_test_id(&format!("window-frame-{id}"))?));
+        let frame =
+            |id: &String| Some((id.clone(), page.by_test_id(&format!("window-frame-{id}"))?));
         let seam = |seam: &TileSeam| {
             let key = seam.key();
             let pane = page.by_test_id(&format!("tile-splitter-{key}"))?;

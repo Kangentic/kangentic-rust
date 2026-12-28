@@ -87,7 +87,8 @@ impl Shown {
         change(&mut options, given);
         let handler = move |event: Event| {
             // What the page's script throws is its own matter, and the browser shows it.
-            told.call1(&JsValue::NULL, &format!("{event:?}").into()).ok();
+            told.call1(&JsValue::NULL, &format!("{event:?}").into())
+                .ok();
         };
         let texts = (original, modified);
         let language = LanguageId::new(language);
@@ -101,7 +102,8 @@ impl Shown {
     }
 
     pub fn replace(&self, original: &str, modified: &str, language: &str) {
-        self.0.replace(original, modified, LanguageId::new(language));
+        self.0
+            .replace(original, modified, LanguageId::new(language));
     }
 
     /// How many changes there are, or nothing before the texts were compared.
@@ -154,7 +156,10 @@ impl Shown {
     }
 
     pub fn select(&self, side: &str, line: usize, column: usize, to_line: usize, to_column: usize) {
-        let (anchor, cursor) = (Position::new(line, column), Position::new(to_line, to_column));
+        let (anchor, cursor) = (
+            Position::new(line, column),
+            Position::new(to_line, to_column),
+        );
         self.0.select(side_of(side), anchor, cursor);
     }
 
@@ -194,7 +199,9 @@ impl Shown {
             self.0.scroll_height(side),
         ];
         #[expect(clippy::cast_precision_loss, reason = "a page is far smaller")]
-        let numbers = numbers.iter().map(|number| JsValue::from_f64(*number as f64));
+        let numbers = numbers
+            .iter()
+            .map(|number| JsValue::from_f64(*number as f64));
         numbers.collect()
     }
 

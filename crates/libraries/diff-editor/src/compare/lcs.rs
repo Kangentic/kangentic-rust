@@ -96,7 +96,8 @@ impl Side<'_> {
     fn is_region_boundary(&self, start: i64, length: i64) -> bool {
         self.is_boundary(start)
             || self.is_boundary(start - 1)
-            || (length > 0 && (self.is_boundary(start + length - 1) || self.is_boundary(start + length)))
+            || (length > 0
+                && (self.is_boundary(start + length - 1) || self.is_boundary(start + length)))
     }
 }
 
@@ -189,7 +190,9 @@ impl Advance<'_> {
         let place = |value: i32| usize::try_from(value).unwrap_or(usize::MAX);
         let (first, last) = (narrow(self.diagonals.0), narrow(self.diagonals.1));
         let (original_stop, modified_stop) = (narrow(self.stop.0), narrow(self.stop.1));
-        let (meets_from, meets_to) = self.meets.map_or((1, 0), |(from, to)| (narrow(from), narrow(to)));
+        let (meets_from, meets_to) = self
+            .meets
+            .map_or((1, 0), |(from, to)| (narrow(from), narrow(to)));
         let shift = narrow(self.shift);
         let mut diagonal = first;
         while diagonal <= last {
@@ -221,7 +224,8 @@ impl Advance<'_> {
                 }
             };
             while is_inside(original, modified)
-                && self.originals.get(place(original + ahead)) == self.modifieds.get(place(modified + ahead))
+                && self.originals.get(place(original + ahead))
+                    == self.modifieds.get(place(modified + ahead))
             {
                 let by = if IS_FORWARD { 1 } else { -1 };
                 original += by;
@@ -290,7 +294,8 @@ impl<P: Pace> Lcs<'_, P> {
     }
 
     fn strictly_equal(&self, original: i64, modified: i64) -> bool {
-        self.equal(original, modified) && self.original.whole(original) == self.modified.whole(modified)
+        self.equal(original, modified)
+            && self.original.whole(original) == self.modified.whole(modified)
     }
 
     fn differences<'f>(
@@ -372,7 +377,8 @@ impl<P: Pace> Lcs<'_, P> {
 
     async fn middle(&self, bounds: Bounds, quit: &mut bool) -> Middle {
         // The start is the place before the first element.
-        let (original_start, modified_start) = (bounds.original_start - 1, bounds.modified_start - 1);
+        let (original_start, modified_start) =
+            (bounds.original_start - 1, bounds.modified_start - 1);
         let (original_end, modified_end) = (bounds.original_end, bounds.modified_end);
         let most = (original_end - original_start) + (modified_end - modified_start);
         let diagonals = most + 1;
@@ -388,7 +394,9 @@ impl<P: Pace> Lcs<'_, P> {
             (&mut forward, forward_base, original_start),
             (&mut reverse, reverse_base, original_end),
         ] {
-            let point = usize::try_from(base).ok().and_then(|base| points.get_mut(base));
+            let point = usize::try_from(base)
+                .ok()
+                .and_then(|base| points.get_mut(base));
             if let Some(point) = point {
                 *point = narrow(place);
             }
@@ -475,8 +483,12 @@ impl<P: Pace> Lcs<'_, P> {
         let forward_pieces = walk_forward(&from_start, middle);
         let reverse_pieces = if *quit {
             let last = forward_pieces.last();
-            let original = last.map_or(middle.0 + 1, |piece| max(middle.0 + 1, piece.original_end()));
-            let modified = last.map_or(middle.1 + 1, |piece| max(middle.1 + 1, piece.modified_end()));
+            let original = last.map_or(middle.0 + 1, |piece| {
+                max(middle.0 + 1, piece.original_end())
+            });
+            let modified = last.map_or(middle.1 + 1, |piece| {
+                max(middle.1 + 1, piece.modified_end())
+            });
             vec![Piece::new(
                 original,
                 original_end - original + 1,
@@ -516,9 +528,13 @@ impl<P: Pace> Lcs<'_, P> {
             while piece.original_end() < original_stop
                 && piece.modified_end() < modified_stop
                 && (piece.original_length <= 0
-                    || self.original.equal(piece.original_start, piece.original_end()))
+                    || self
+                        .original
+                        .equal(piece.original_start, piece.original_end()))
                 && (piece.modified_length <= 0
-                    || self.modified.equal(piece.modified_start, piece.modified_end()))
+                    || self
+                        .modified
+                        .equal(piece.modified_start, piece.modified_end()))
             {
                 // Down stops where it would trade lines that are equal to the space for lines that are not.
                 if self.strictly_equal(piece.original_end(), piece.modified_end())
@@ -561,13 +577,18 @@ impl<P: Pace> Lcs<'_, P> {
                 if moved.original_start < original_stop
                     || moved.modified_start < modified_stop
                     || (piece.original_length > 0
-                        && !self.original.equal(moved.original_start, moved.original_end()))
+                        && !self
+                            .original
+                            .equal(moved.original_start, moved.original_end()))
                     || (piece.modified_length > 0
-                        && !self.modified.equal(moved.modified_start, moved.modified_end()))
+                        && !self
+                            .modified
+                            .equal(moved.modified_start, moved.modified_end()))
                 {
                     break;
                 }
-                let touches = moved.original_start == original_stop && moved.modified_start == modified_stop;
+                let touches =
+                    moved.original_start == original_stop && moved.modified_start == modified_stop;
                 let score = 5 * i64::from(touches) + self.boundary_score(&moved);
                 if score > best_score {
                     best_score = score;

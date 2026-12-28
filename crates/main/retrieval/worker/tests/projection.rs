@@ -1,5 +1,8 @@
 //! Whole maps against what the original builds, with the order of its work and the length of every rest.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -13,11 +16,13 @@ use kangentic_retrieval_index::vec::mark_vec_capable;
 use kangentic_retrieval_index::write_budget::WorkClock;
 use kangentic_retrieval_worker::graph::neighbors::{Neighbor, NeighborList};
 use kangentic_retrieval_worker::graph::projection::{
-    DUTY_CYCLE, ProjectionPass, SCAN_BATCH, is_projection_fresh, node_neighbor_lists, projection_sleep_ms,
-    read_cached_projection,
+    DUTY_CYCLE, ProjectionPass, SCAN_BATCH, is_projection_fresh, node_neighbor_lists,
+    projection_sleep_ms, read_cached_projection,
 };
 use kangentic_retrieval_worker::graph::service::{GraphDeps, GraphService, build_percent};
-use kangentic_shared_types::{KnowledgeGraphBuildProgressStage as Stage, KnowledgeGraphProjection, Number};
+use kangentic_shared_types::{
+    KnowledgeGraphBuildProgressStage as Stage, KnowledgeGraphProjection, Number,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -160,11 +165,17 @@ impl World {
                 abort.store(true, Ordering::Relaxed);
             }
             if let Some((_, sql)) = options.sql_at.as_ref().filter(|(at, _)| *at == count) {
-                database.on(|connection| connection.execute_batch(sql)).unwrap();
+                database
+                    .on(|connection| connection.execute_batch(sql))
+                    .unwrap();
             }
         }));
         let answer: Rc<RefCell<Option<Value>>> = Rc::default();
-        let (database, clock, result) = (self.database.clone(), self.clock.clone(), Rc::clone(&answer));
+        let (database, clock, result) = (
+            self.database.clone(),
+            self.clock.clone(),
+            Rc::clone(&answer),
+        );
         tokio::task::spawn_local(async move {
             let ran = ProjectionPass {
                 database: &database,
@@ -220,14 +231,19 @@ impl World {
 
     async fn step(&self, name: &str, arguments: &[Value]) -> Value {
         let text = |index: usize| arguments[index].as_str().unwrap();
-        let answered =
-            |result: Result<Value, String>| result.unwrap_or_else(|error| json!({ "error": error }));
+        let answered = |result: Result<Value, String>| {
+            result.unwrap_or_else(|error| json!({ "error": error }))
+        };
         match name {
             "sql" => self
                 .database
                 .on(|connection| connection.execute_batch(text(0)))
                 .unwrap(),
-            "query" => return self.database.on(|connection| query(connection, text(0)).unwrap()),
+            "query" => {
+                return self
+                    .database
+                    .on(|connection| query(connection, text(0)).unwrap());
+            }
             "vectors" => {
                 self.database.on(|connection| {
                     mark_vec_capable(connection);
@@ -248,7 +264,9 @@ impl World {
             }
             "advance" => self.clock.timeline.advance(arguments[0].as_f64().unwrap()),
             "settle" => self.clock.timeline.run(|| false).await,
-            "namesOn" => self.graph.set_summary_names_on(arguments[0].as_bool().unwrap()),
+            "namesOn" => self
+                .graph
+                .set_summary_names_on(arguments[0].as_bool().unwrap()),
             "refresh" => {
                 let dimensions = Number::new(arguments[1].as_f64().unwrap());
                 return json!(self.graph.mark_dirty("p", text(0), dimensions));
@@ -267,7 +285,10 @@ impl World {
                 return answered(wire.map(|wire| json!(wire)));
             }
             "projection" => {
-                let projection = self.graph.projection("p").map_err(|error| error.to_string());
+                let projection = self
+                    .graph
+                    .projection("p")
+                    .map_err(|error| error.to_string());
                 return answered(projection.map(|projection| json!(projection)));
             }
             "requestNames" => self
@@ -297,7 +318,9 @@ async fn replay(fixture: &str) {
 
 #[tokio::test]
 async fn a_pass_builds_the_map_of_the_original_in_its_order() {
-    tokio::task::LocalSet::new().run_until(replay("map-pass")).await;
+    tokio::task::LocalSet::new()
+        .run_until(replay("map-pass"))
+        .await;
 }
 
 #[tokio::test]
@@ -327,12 +350,12 @@ fn a_map_is_fresh_while_its_signature_holds() {
     let map = r#"{"nodes":[],"clusterings":[],"edges":[],"nodeNeighbors":[],"signature":"","modelTag":"m","dimensions":1,"storageBytes":0,"builtAt":""}"#;
     let map: KnowledgeGraphProjection = serde_json::from_str(map).unwrap();
     for case in recorded("map-fresh") {
-        let projection = case
-            .argument::<Option<String>>(0)
-            .map(|signature| KnowledgeGraphProjection {
-                signature,
-                ..map.clone()
-            });
+        let projection =
+            case.argument::<Option<String>>(0)
+                .map(|signature| KnowledgeGraphProjection {
+                    signature,
+                    ..map.clone()
+                });
         let tag: String = case.argument(1);
         case.assert_returns(&is_projection_fresh(
             projection.as_ref(),

@@ -68,7 +68,9 @@ impl ProjectRepos {
     /// # Errors
     /// When the project's database was closed since.
     pub(crate) fn kept(&self, project_id: &str) -> Result<Repos<'_>, Failure> {
-        Ok(self.when_open(project_id).ok_or(WorkflowError::DatabaseClosed)?)
+        Ok(self
+            .when_open(project_id)
+            .ok_or(WorkflowError::DatabaseClosed)?)
     }
 
     /// The tables of a project whose database is open: `getOpenProjectDb`.
@@ -150,7 +152,11 @@ impl Repos<'_> {
 
     #[must_use]
     pub fn automations(&self) -> AutomationRepository<'_> {
-        AutomationRepository::new(&self.database, &*self.parts.stamps, &*self.parts.failure_log)
+        AutomationRepository::new(
+            &self.database,
+            &*self.parts.stamps,
+            &*self.parts.failure_log,
+        )
     }
 
     #[must_use]
@@ -160,7 +166,11 @@ impl Repos<'_> {
 
     #[must_use]
     pub fn attachments(&self) -> AttachmentRepository<'_> {
-        AttachmentRepository::new(&self.database, &*self.parts.stamps, &*self.parts.attachment_files)
+        AttachmentRepository::new(
+            &self.database,
+            &*self.parts.stamps,
+            &*self.parts.attachment_files,
+        )
     }
 
     #[must_use]
@@ -170,7 +180,11 @@ impl Repos<'_> {
 
     #[must_use]
     pub fn workflows(&self) -> WorkflowRepository<'_> {
-        WorkflowRepository::new(&self.database, &*self.parts.stamps, &*self.parts.failure_log)
+        WorkflowRepository::new(
+            &self.database,
+            &*self.parts.stamps,
+            &*self.parts.failure_log,
+        )
     }
 
     #[must_use]
@@ -186,7 +200,9 @@ impl Repos<'_> {
 
 impl fmt::Debug for ProjectRepos {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectRepos").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectRepos")
+            .finish_non_exhaustive()
     }
 }
 

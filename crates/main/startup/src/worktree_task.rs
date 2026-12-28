@@ -23,7 +23,10 @@ pub fn find_task_by_worktree_path(config_dir: &Path, worktree_path: &str) -> Opt
     }
     let worktree = to_forward_slash(&Platform::current().resolve(&[worktree_path]));
     let (parent_root, inside) = worktree.split_once(WORKTREE_MARKER)?;
-    let folder = inside.split('/').next().filter(|folder| !folder.is_empty())?;
+    let folder = inside
+        .split('/')
+        .next()
+        .filter(|folder| !folder.is_empty())?;
     let project_id = find_project_id(&config_dir.join("index.db"), parent_root).ok()??;
     find_task(
         &config_dir.join("projects").join(format!("{project_id}.db")),
@@ -58,7 +61,11 @@ fn find_project_id(database: &Path, parent_root: &str) -> rusqlite::Result<Optio
         .map(|(id, _)| id))
 }
 
-fn find_task(database: &Path, folder: &str, worktree_root: &str) -> rusqlite::Result<Option<WorktreeTask>> {
+fn find_task(
+    database: &Path,
+    folder: &str,
+    worktree_root: &str,
+) -> rusqlite::Result<Option<WorktreeTask>> {
     static SHORT_ID: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new("-([0-9a-f]{8})$").ok());
 
     let Some(connection) = open(database)? else {
@@ -72,8 +79,9 @@ fn find_task(database: &Path, folder: &str, worktree_root: &str) -> rusqlite::Re
     };
     let has_title = |task: &WorktreeTask| !task.title.is_empty();
 
-    let mut statement = connection
-        .prepare("SELECT display_id, title, worktree_path FROM tasks WHERE worktree_path IS NOT NULL")?;
+    let mut statement = connection.prepare(
+        "SELECT display_id, title, worktree_path FROM tasks WHERE worktree_path IS NOT NULL",
+    )?;
     let rows: Vec<(WorktreeTask, String)> = statement
         .query_map([], |row| Ok((task(row)?, row.get(2)?)))?
         .collect::<Result<_, _>>()?;
@@ -164,7 +172,9 @@ mod tests {
             .unwrap();
         let project = Connection::open(world.config_dir.join("projects/project.db")).unwrap();
         project
-            .execute_batch("CREATE TABLE tasks (id TEXT, title TEXT, display_id INTEGER, worktree_path TEXT)")
+            .execute_batch(
+                "CREATE TABLE tasks (id TEXT, title TEXT, display_id INTEGER, worktree_path TEXT)",
+            )
             .unwrap();
         for (id, title, display_id, folder) in tasks {
             let path = folder.map(|folder| world.worktree(folder));
@@ -228,7 +238,12 @@ mod tests {
 
     #[test]
     fn a_path_is_the_same_in_capitals_on_windows_only() {
-        let world = world(&[("aaaaaaaa-001", "Adopted a spare", Some(1), Some("Spare_One"))]);
+        let world = world(&[(
+            "aaaaaaaa-001",
+            "Adopted a spare",
+            Some(1),
+            Some("Spare_One"),
+        )]);
         assert_eq!(world.find("Spare_One"), found(1, "Adopted a spare"));
         let in_small_letters = (Platform::current() == Platform::Windows)
             .then(|| found(1, "Adopted a spare"))
@@ -258,7 +273,8 @@ mod tests {
         let world = world(&[("aaaaaaaa-001", "A task", Some(1), Some("1"))]);
         assert_eq!(world.find("1"), found(1, "A task"));
         assert_eq!(world.find(""), None);
-        let find = |path: &Path| find_task_by_worktree_path(&world.config_dir, path.to_str().unwrap());
+        let find =
+            |path: &Path| find_task_by_worktree_path(&world.config_dir, path.to_str().unwrap());
         assert!(find(Path::new("")).is_none());
         assert!(find(&world.root.join("not/a/worktree")).is_none());
         assert!(find(&world.root.join(".kangentic/worktrees-old/1")).is_none());

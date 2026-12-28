@@ -28,7 +28,9 @@ pub(super) fn use_task_pop_out_ownership(project_id: &str, task_id: &str, ready:
             let is_here = {
                 let (own_project, own_task) = task.clone();
                 move |host: &TaskDetailHost, project_id: &str, task_id: &str| {
-                    *host == TaskDetailHost::TaskPopOut && own_project == project_id && own_task == task_id
+                    *host == TaskDetailHost::TaskPopOut
+                        && own_project == project_id
+                        && own_task == task_id
                 }
             };
             let (window, opens_here) = (app.clone(), is_here.clone());

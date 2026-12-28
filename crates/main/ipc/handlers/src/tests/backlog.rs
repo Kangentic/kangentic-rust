@@ -33,8 +33,8 @@ use kangentic_ipc_helpers::app::OpenProject;
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
-    ExternalSource, FileAttachmentRef, ImportCheckCliResult, ImportExecuteInputIssue, ImportFetchInput,
-    ImportFetchResult, OrUnknown, Task, ipc,
+    ExternalSource, FileAttachmentRef, ImportCheckCliResult, ImportExecuteInputIssue,
+    ImportFetchInput, ImportFetchResult, OrUnknown, Task, ipc,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::Databases;
@@ -242,7 +242,10 @@ impl BoardAdapter for FakeBoard {
         self.able.files.then(|| downloaded.boxed())
     }
 
-    fn resolve_label<'call>(&'call self, repository: &'call str) -> Supported<'call, Option<String>> {
+    fn resolve_label<'call>(
+        &'call self,
+        repository: &'call str,
+    ) -> Supported<'call, Option<String>> {
         let resolving = asked("resolve", json!([repository]));
         let resolved = async move { Ok(serde_json::from_value(resolving.await?).unwrap()) };
         self.able.resolves.then(|| resolved.boxed())
@@ -367,7 +370,12 @@ impl PromotedStarts for Starts {
     fn checkout(&self, start: &PromotedStart) -> LocalBoxFuture<'static, Result<(), Failure>> {
         (start.on_progress)("checkout...");
         let task = start.task.borrow();
-        let asked = json!([task.id, task.worktree_path, start.project_path, start.project_id]);
+        let asked = json!([
+            task.id,
+            task.worktree_path,
+            start.project_path,
+            start.project_id
+        ]);
         let checked_out = self.0.later("checkout", asked);
         Box::pin(step(checked_out, start.signal.clone()))
     }
@@ -385,7 +393,13 @@ impl PromotedStarts for Starts {
         Box::pin(step(self.0.later("spawn", asked), request.signal))
     }
 
-    fn blocked(&self, task: &Task, step: SpawnFailureStep, error: &(dyn Error + 'static), project_id: &str) {
+    fn blocked(
+        &self,
+        task: &Task,
+        step: SpawnFailureStep,
+        error: &(dyn Error + 'static),
+        project_id: &str,
+    ) {
         let asked = json!([task.id, step.as_str(), error.to_string(), project_id]);
         self.0.tell("blocked", asked)
     }
@@ -403,7 +417,11 @@ impl PromotedPullRequests for FakeApp {
         Box::pin(async move { Ok(!linked.await?.is_null()) })
     }
 
-    fn read(&self, project_id: &str, task_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn read(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let read = self.later("read-pr", json!([project_id, task_id]));
         Box::pin(async move { read.await.map(drop) })
     }
@@ -502,10 +520,14 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
         is_left: Cell::new(false),
     });
     repos.open = shown.clone();
-    let mut boards = BoardRegistry::new(Box::new(|feature| self::fake().tell("feature", json!([feature]))));
+    let mut boards = BoardRegistry::new(Box::new(|feature| {
+        self::fake().tell("feature", json!([feature]))
+    }));
     let listed: IndexMap<ExternalSource, Able> = fake.quiet("boards", "").unwrap_or_default();
     for (source, able) in listed {
-        boards.register(Arc::new(FakeBoard { source, able })).unwrap();
+        boards
+            .register(Arc::new(FakeBoard { source, able }))
+            .unwrap();
     }
     let messages = BacklogMessages {
         repos,
@@ -585,9 +607,11 @@ fn message(messages: &BacklogMessages, values: &Values<'_>) -> Answer {
             let input = values.get(2);
             soon(async move { this.import_issues(input).await })
         }
-        ipc::BACKLOG_IMPORT_SOURCES_LIST => {
-            said(messages.list_sources().map(|sources| tidy_all(&json!(sources))))
-        }
+        ipc::BACKLOG_IMPORT_SOURCES_LIST => said(
+            messages
+                .list_sources()
+                .map(|sources| tidy_all(&json!(sources))),
+        ),
         ipc::BACKLOG_IMPORT_SOURCES_ADD => {
             let input = values.get(2);
             soon(async move { Ok(tidy(json!(this.add_source(&input).await?))) })

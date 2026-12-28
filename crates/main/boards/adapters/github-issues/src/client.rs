@@ -21,7 +21,8 @@ use crate::shared::download_file::download_all;
 use crate::shared::in_order::{OnceFound, lock};
 use crate::shared::mapping::extract_inline_image_urls;
 use crate::shared::unclassified_defect::{
-    DefectReports, PrReadProvider, PrReadRun, exec_failure_without_command_line, report_unclassified_defect,
+    DefectReports, PrReadProvider, PrReadRun, exec_failure_without_command_line,
+    report_unclassified_defect,
 };
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
@@ -59,7 +60,9 @@ pub(super) struct GhRun<'call> {
 }
 
 impl<'call> GhRun<'call> {
-    pub(super) fn new<Argument: Into<String>>(arguments: impl IntoIterator<Item = Argument>) -> Self {
+    pub(super) fn new<Argument: Into<String>>(
+        arguments: impl IntoIterator<Item = Argument>,
+    ) -> Self {
         Self {
             arguments: arguments.into_iter().map(Into::into).collect(),
             place: None,
@@ -83,8 +86,13 @@ impl<'call> GhRun<'call> {
         self
     }
 
-    fn into_request(self, program: String, mut environment: Vec<(String, String)>) -> CommandRequest {
-        environment.retain(|(name, _)| !VARIABLES_GH_MUST_NOT_SEE.contains(&name.to_uppercase().as_str()));
+    fn into_request(
+        self,
+        program: String,
+        mut environment: Vec<(String, String)>,
+    ) -> CommandRequest {
+        environment
+            .retain(|(name, _)| !VARIABLES_GH_MUST_NOT_SEE.contains(&name.to_uppercase().as_str()));
         let (mut arguments, mut folder) = (self.arguments, None);
         match self.place {
             Some(GhPlace::Named(named)) => {
@@ -285,7 +293,11 @@ impl GitHubClient {
             .ok_or_else(|| failures::unavailable(NOT_INSTALLED))
     }
 
-    pub(super) async fn run(&self, program: &str, run: GhRun<'_>) -> Result<CommandOutput, BoardError> {
+    pub(super) async fn run(
+        &self,
+        program: &str,
+        run: GhRun<'_>,
+    ) -> Result<CommandOutput, BoardError> {
         let commands = &self.parts.commands;
         let request = run.into_request(program.to_owned(), commands.environment());
         commands.run(request).await
@@ -331,7 +343,10 @@ impl GitHubClient {
         let Some(program) = self.detect().await else {
             return Some(not_installed());
         };
-        let error = self.run(program, GhRun::new(["auth", "status"])).await.err()?;
+        let error = self
+            .run(program, GhRun::new(["auth", "status"]))
+            .await
+            .err()?;
         let advice = text!("gh CLI not authenticated. Run: gh auth login").show();
         Some(format!("{advice}\n{error}"))
     }
@@ -381,8 +396,8 @@ impl GitHubClient {
         repository: &str,
         issue_number: &str,
     ) -> Result<Option<String>, BoardError> {
-        let is_number =
-            (1..=9).contains(&issue_number.len()) && issue_number.bytes().all(|digit| digit.is_ascii_digit());
+        let is_number = (1..=9).contains(&issue_number.len())
+            && issue_number.bytes().all(|digit| digit.is_ascii_digit());
         if !is_number || repository.starts_with('-') {
             return Ok(None);
         }
@@ -399,14 +414,22 @@ impl GitHubClient {
         let run = GhRun::new(arguments).taking(PR_MAX_BUFFER);
         let (error, output) = match self.run(program, run).await {
             Ok(CommandOutput { stdout, .. }) => match parse_json(&stdout) {
-                Ok(Value::Null) => (BoardError::unexpected_shape("the answer is empty"), Some(stdout)),
+                Ok(Value::Null) => (
+                    BoardError::unexpected_shape("the answer is empty"),
+                    Some(stdout),
+                ),
                 Ok(issue) => return Ok(issue["title"].as_str().map(str::to_owned)),
                 Err(error) => (error, Some(stdout)),
             },
             // Only what `gh` said counts here, because a repository can be named `oauth-app`.
             Err(error) => (exec_failure_without_command_line(error), None),
         };
-        self.read_failure(&error, "issue_by_number", output.as_deref(), PrReadRun::default())
+        self.read_failure(
+            &error,
+            "issue_by_number",
+            output.as_deref(),
+            PrReadRun::default(),
+        )
     }
 
     async fn run_for_import(&self, run: GhRun<'_>) -> Result<Value, BoardError> {
@@ -414,7 +437,10 @@ impl GitHubClient {
             .detect()
             .await
             .ok_or_else(|| BoardError::refusal("gh CLI not found"))?;
-        let output = self.run(program, run).await.map_err(failures::import_failure)?;
+        let output = self
+            .run(program, run)
+            .await
+            .map_err(failures::import_failure)?;
         parse_json(&output.stdout)
     }
 
@@ -433,8 +459,17 @@ impl GitHubClient {
                 format!("is:{state}")
             };
             let words = format!("repo:{} is:issue {state} {search}", query.repository);
-            let parameters = query_string(&[("q", trim(&words)), ("page", &page), ("per_page", &per_page)]);
-            GhRun::new(["api", &format!("search/issues?{parameters}"), "--jq", ".items"])
+            let parameters = query_string(&[
+                ("q", trim(&words)),
+                ("page", &page),
+                ("per_page", &per_page),
+            ]);
+            GhRun::new([
+                "api",
+                &format!("search/issues?{parameters}"),
+                "--jq",
+                ".items",
+            ])
         } else {
             let since = query
                 .since
@@ -449,7 +484,10 @@ impl GitHubClient {
             ];
             parameters.extend(since.as_deref().map(|since| ("since", since)));
             let parameters = query_string(&parameters);
-            GhRun::new(["api", &format!("repos/{}/issues?{parameters}", query.repository)])
+            GhRun::new([
+                "api",
+                &format!("repos/{}/issues?{parameters}", query.repository),
+            ])
         };
         let parsed = self.run_for_import(run).await?;
         let listed = rows(&parsed)?;
@@ -484,7 +522,9 @@ impl GitHubClient {
             "--limit",
             "500",
         ]);
-        let parsed = self.run_for_import(run.within(PROJECT_ITEMS_TIMEOUT)).await?;
+        let parsed = self
+            .run_for_import(run.within(PROJECT_ITEMS_TIMEOUT))
+            .await?;
         Ok(rows(&parsed["items"])?
             .iter()
             .filter(|item| item["content"]["type"] != "PullRequest")

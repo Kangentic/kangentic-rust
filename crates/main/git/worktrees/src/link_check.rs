@@ -105,14 +105,20 @@ mod tests {
         let disk = FaultyDisk::default();
         disk.fail_always("lstat", "real", "EACCES");
         assert!(may_be_link(&disk, platform, &folder.at("real")));
-        assert!(has_link_on_path(&disk, platform, &folder.path(), "real/inner"));
+        assert!(has_link_on_path(
+            &disk,
+            platform,
+            &folder.path(),
+            "real/inner"
+        ));
     }
 
     #[test]
     fn finds_a_link_anywhere_on_the_way() {
         let folder = folder_with_a_link();
-        let on_path =
-            |relative| has_link_on_path(&SystemFiles, Platform::current(), &folder.path(), relative);
+        let on_path = |relative| {
+            has_link_on_path(&SystemFiles, Platform::current(), &folder.path(), relative)
+        };
         for relative in ["linked", "linked/inner", "linked/inner/not-there-yet"] {
             assert!(on_path(relative), "{relative}");
         }

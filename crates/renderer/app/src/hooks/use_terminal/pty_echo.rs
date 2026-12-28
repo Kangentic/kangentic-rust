@@ -60,7 +60,11 @@ impl EchoSkipReason {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "action", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "action",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ReassertDecision {
     Reassert {
         signature: String,
@@ -92,7 +96,10 @@ pub struct EchoFacts<'attempts> {
 #[must_use]
 pub fn resolve_pty_echo_reassert(facts: EchoFacts<'_>) -> ReassertDecision {
     let EchoFacts { echo, own, now, .. } = facts;
-    let signature = format!("{}x{}<-{}x{}", echo.grid.cols, echo.grid.rows, own.cols, own.rows);
+    let signature = format!(
+        "{}x{}<-{}x{}",
+        echo.grid.cols, echo.grid.rows, own.cols, own.rows
+    );
     let is_recent = |at: f64| now - at < REASSERT_BUDGET_WINDOW_MS;
     let attempts = facts
         .previous_attempts

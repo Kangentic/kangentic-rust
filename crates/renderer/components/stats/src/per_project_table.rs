@@ -2,7 +2,9 @@ use dioxus::prelude::*;
 use kangentic_i18n::{Locale, format_number, language_changes, t};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, ProjectUsageSummary};
-use kangentic_ui_common::data_table::{ColumnAlign, DataTable, DataTableColumn, SortValue, TableFn};
+use kangentic_ui_common::data_table::{
+    ColumnAlign, DataTable, DataTableColumn, SortValue, TableFn,
+};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores::usage_dashboard::UsageMetricMode;
@@ -91,7 +93,11 @@ fn number_column(
     }
 }
 
-fn share_column(label: String, header_tip: String, share: fn(&ProjectComparisonRow) -> f64) -> Column {
+fn share_column(
+    label: String,
+    header_tip: String,
+    share: fn(&ProjectComparisonRow) -> f64,
+) -> Column {
     DataTableColumn {
         align: ColumnAlign::Right,
         header_tip: Some(header_tip),
@@ -206,7 +212,9 @@ fn trailing_columns() -> [Column; 8] {
             header_tip: Some(t!(
                 "Lines added / removed by agent sessions (git diff vs the base branch)"
             )),
-            sort_value: by_number(|row| row.usage.lines_added.get() + row.usage.lines_removed.get()),
+            sort_value: by_number(|row| {
+                row.usage.lines_added.get() + row.usage.lines_removed.get()
+            }),
             ..DataTableColumn::new("lines", t!("Lines"), |row: &ProjectComparisonRow| {
                 let added = format_token_count(row.usage.lines_added.get());
                 let removed = format_token_count(row.usage.lines_removed.get());
@@ -253,26 +261,36 @@ fn trailing_columns() -> [Column; 8] {
         ),
         DataTableColumn {
             align: ColumnAlign::Right,
-            header_tip: Some(t!("Agent with the most tokens in this project over the range")),
+            header_tip: Some(t!(
+                "Agent with the most tokens in this project over the range"
+            )),
             sort_value: by_text(move |row| short_name(row).unwrap_or_default()),
-            ..DataTableColumn::new("topAgent", t!("Top Agent"), move |row: &ProjectComparisonRow| {
-                rsx! {
-                    span { class: "text-fg-secondary", {short_name(row).unwrap_or_else(|| "-".to_owned())} }
-                }
-            })
+            ..DataTableColumn::new(
+                "topAgent",
+                t!("Top Agent"),
+                move |row: &ProjectComparisonRow| {
+                    rsx! {
+                        span { class: "text-fg-secondary", {short_name(row).unwrap_or_else(|| "-".to_owned())} }
+                    }
+                },
+            )
         },
         DataTableColumn {
             align: ColumnAlign::Right,
             header_tip: Some(t!("Most recent session start in the range")),
             sort_value: by_number(|row| row.usage.last_active_ms.map_or(0.0, Number::get)),
-            ..DataTableColumn::new("lastActive", t!("Last Active"), |row: &ProjectComparisonRow| {
-                let last_active = row.usage.last_active_ms;
-                let last_active =
-                    last_active.map(|moment| LocalTime::now().format_relative_time(moment.get()));
-                rsx! {
-                    span { class: "text-fg-muted", {last_active.unwrap_or_else(|| "-".to_owned())} }
-                }
-            })
+            ..DataTableColumn::new(
+                "lastActive",
+                t!("Last Active"),
+                |row: &ProjectComparisonRow| {
+                    let last_active = row.usage.last_active_ms;
+                    let last_active = last_active
+                        .map(|moment| LocalTime::now().format_relative_time(moment.get()));
+                    rsx! {
+                        span { class: "text-fg-muted", {last_active.unwrap_or_else(|| "-".to_owned())} }
+                    }
+                },
+            )
         },
         number_column(
             "sessions",
@@ -305,9 +323,12 @@ pub fn PerProjectTable(
     /// Gets the id of the project.
     onprojectclick: Option<EventHandler<String>>,
 ) -> Element {
-    let columns = use_memo_with((metric, language_changes()), |(metric, _)| build_columns(*metric));
+    let columns = use_memo_with((metric, language_changes()), |(metric, _)| {
+        build_columns(*metric)
+    });
     let rows = use_memo_with(projects, |projects| compare(projects));
-    let row_key = use_hook(|| TableFn::new(|row: &ProjectComparisonRow| row.usage.project_id.clone()));
+    let row_key =
+        use_hook(|| TableFn::new(|row: &ProjectComparisonRow| row.usage.project_id.clone()));
     let click = use_callback(move |row: ProjectComparisonRow| {
         if let Some(onprojectclick) = onprojectclick {
             onprojectclick.call(row.usage.project_id);

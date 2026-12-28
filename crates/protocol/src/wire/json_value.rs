@@ -64,7 +64,11 @@ fn replace_half_emoji_escapes(text: &str) -> Cow<'_, str> {
             continue;
         }
         match escaped_unit(bytes, at) {
-            Some(0xD800..=0xDBFF) if matches!(escaped_unit(bytes, at + 6), Some(0xDC00..=0xDFFF)) => at += 12,
+            Some(0xD800..=0xDBFF)
+                if matches!(escaped_unit(bytes, at + 6), Some(0xDC00..=0xDFFF)) =>
+            {
+                at += 12
+            }
             Some(0xD800..=0xDFFF) => {
                 replaced.push_str(&text[copied..at]);
                 replaced.push_str(REPLACEMENT_ESCAPE);
@@ -135,7 +139,9 @@ pub fn javascript_number(value: f64) -> String {
                 format!("{sign}{}.{}", &digits[..=whole], &digits[whole + 1..])
             }
         }
-        (_, Ok(zeros)) if (1..=6).contains(&zeros) => format!("{sign}0.{}{digits}", "0".repeat(zeros - 1)),
+        (_, Ok(zeros)) if (1..=6).contains(&zeros) => {
+            format!("{sign}0.{}{digits}", "0".repeat(zeros - 1))
+        }
         _ => {
             let direction = if exponent < 0 { "-" } else { "+" };
             format!("{sign}{mantissa}e{direction}{}", exponent.abs())

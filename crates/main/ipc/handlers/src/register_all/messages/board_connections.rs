@@ -26,7 +26,9 @@ pub struct BoardConnections {
 
 impl fmt::Debug for BoardConnections {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("BoardConnections").finish_non_exhaustive()
+        formatter
+            .debug_struct("BoardConnections")
+            .finish_non_exhaustive()
     }
 }
 
@@ -90,7 +92,10 @@ fn linear(to: &mut impl Answers, part: &impl Has<BoardConnections>) {
         Ok(part.linear.auth_status().await)
     });
     later(to, part, |part, _, asked: SetApiKey| async move {
-        part.linear.set_api_key(&asked.input).await.map_err(Failure::from)
+        part.linear
+            .set_api_key(&asked.input)
+            .await
+            .map_err(Failure::from)
     });
     later(to, part, |part, _, _: SignIn| async move {
         part.linear.sign_in().await.map_err(Failure::from)
@@ -114,7 +119,10 @@ fn trello(to: &mut impl Answers, part: &impl Has<BoardConnections>) {
         Ok(part.trello.auth_status().await)
     });
     later(to, part, |part, _, asked: Connect| async move {
-        part.trello.connect(&asked.input).await.map_err(Failure::from)
+        part.trello
+            .connect(&asked.input)
+            .await
+            .map_err(Failure::from)
     });
     later(to, part, |part, _, asked: OpenApproval| async move {
         part.trello
@@ -162,7 +170,10 @@ fn gitlab(to: &mut impl Answers, part: &impl Has<BoardConnections>) {
             .map_err(Failure::from)
     });
     later(to, part, |part, _, asked: SignIn| async move {
-        part.gitlab.sign_in(&asked.site).await.map_err(Failure::from)
+        part.gitlab
+            .sign_in(&asked.site)
+            .await
+            .map_err(Failure::from)
     });
     later(to, part, |part, _, _: ReopenSignIn| async move {
         part.gitlab.reopen_sign_in().await.map_err(Failure::from)

@@ -140,7 +140,11 @@ impl Rows {
     /// The first row of a shown line, or the one it would have.
     #[must_use]
     pub fn first_row(&self, line: usize) -> usize {
-        1 + self.before.get(line.saturating_sub(1)).copied().unwrap_or(0)
+        1 + self
+            .before
+            .get(line.saturating_sub(1))
+            .copied()
+            .unwrap_or(0)
     }
 
     /// The first column of a row that is the text's own.
@@ -172,7 +176,10 @@ impl Rows {
 
     #[must_use]
     pub fn range_to_text(&self, text: &Text, range: Range) -> Range {
-        Range::new(self.to_text(text, range.start), self.to_text(text, range.end))
+        Range::new(
+            self.to_text(text, range.start),
+            self.to_text(text, range.end),
+        )
     }
 
     /// Where a place of the text is shown, or `None` when it is hidden and nothing before it is shown. A hidden place
@@ -258,7 +265,11 @@ impl Rows {
 
 /// `normalizeLineRanges`: sorted, and those that overlap or touch as one.
 fn joined(ranges: &[LineRange]) -> Vec<LineRange> {
-    let mut sorted: Vec<LineRange> = ranges.iter().filter(|range| !range.is_empty()).copied().collect();
+    let mut sorted: Vec<LineRange> = ranges
+        .iter()
+        .filter(|range| !range.is_empty())
+        .copied()
+        .collect();
     sorted.sort_by_key(|range| (range.start, range.end));
     let mut joined: Vec<LineRange> = Vec::with_capacity(sorted.len());
     for range in sorted {

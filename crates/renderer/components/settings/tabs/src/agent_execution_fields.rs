@@ -5,8 +5,8 @@ use kangentic_artifact_viewer::bridge::messages::agents::ProbeExecutionServer;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     AgentDetectionInfo, AgentExecutionServer, AgentExecutionServerAuth, AgentProjectExecution,
-    AgentProjectExecutionMode, AgentRemoteExecutionInfoAuthKind, AppConfig, OrUnknown, RemoteServerStatus,
-    SecretValue,
+    AgentProjectExecutionMode, AgentRemoteExecutionInfoAuthKind, AppConfig, OrUnknown,
+    RemoteServerStatus, SecretValue,
 };
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::Tooltip;

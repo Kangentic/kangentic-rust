@@ -28,7 +28,10 @@ pub fn ProfileBar(
     let has_active = active_profile_id.is_some();
     // The original's bug: a profile that is gone marks no option, not even "Default".
     let chosen = active_profile_id.unwrap_or_default();
-    let mut options = vec![SelectOption::new("", t!("Default", context: "board profile"))];
+    let mut options = vec![SelectOption::new(
+        "",
+        t!("Default", context: "board profile"),
+    )];
     options.extend(
         profiles
             .iter()

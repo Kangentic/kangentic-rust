@@ -46,7 +46,11 @@ impl Workflows {
 
     /// `taskWorkflowState`: `None` for a task in no workflow, and when it cannot be read.
     #[must_use]
-    pub fn task_workflow_state(&self, task: &Task, project_id: &str) -> Option<OrUnknown<WorkflowState>> {
+    pub fn task_workflow_state(
+        &self,
+        task: &Task,
+        project_id: &str,
+    ) -> Option<OrUnknown<WorkflowState>> {
         match self.workflow_of_task(task, project_id) {
             Ok(workflow) => workflow.map(|workflow| workflow.state),
             Err(error) => {
@@ -108,7 +112,12 @@ impl Workflows {
     }
 
     /// `isNeverStarted`: the task waits in To Do, and no agent ever worked on it.
-    pub(crate) fn is_never_started(&self, project_id: &str, task: &Task, columns: &[Swimlane]) -> bool {
+    pub(crate) fn is_never_started(
+        &self,
+        project_id: &str,
+        task: &Task,
+        columns: &[Swimlane],
+    ) -> bool {
         let has_worked = [&task.session_id, &task.worktree_path]
             .into_iter()
             .any(|value| given(value.as_ref()).is_some());

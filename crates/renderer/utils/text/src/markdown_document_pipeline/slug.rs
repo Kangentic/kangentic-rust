@@ -63,9 +63,15 @@ pub(super) fn add_heading_ids(children: &mut [Node]) {
 
 fn visit(children: &mut [Node], slugger: &mut Slugger) {
     for child in children {
-        let Node::Element(element) = child else { continue };
-        let is_heading = matches!(element.tag_name.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6");
-        let has_id = |value: &PropertyValue| !matches!(value, PropertyValue::Text(text) if text.is_empty());
+        let Node::Element(element) = child else {
+            continue;
+        };
+        let is_heading = matches!(
+            element.tag_name.as_str(),
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+        );
+        let has_id =
+            |value: &PropertyValue| !matches!(value, PropertyValue::Text(text) if text.is_empty());
         if is_heading && !element.properties.get("id").is_some_and(has_id) {
             let id = slugger.slug(&element.text_content());
             element

@@ -13,7 +13,9 @@ const PLAINTEXT: &[u8] = b"kangentic-pairing-confirm-v1";
 ///
 /// # Errors
 /// When the nonces are used up, which one frame never does.
-pub fn seal_pairing_confirm(initiator_to_responder: &mut CipherState) -> Result<Vec<u8>, CryptoError> {
+pub fn seal_pairing_confirm(
+    initiator_to_responder: &mut CipherState,
+) -> Result<Vec<u8>, CryptoError> {
     initiator_to_responder.encrypt_with_ad(&[], PLAINTEXT)
 }
 

@@ -4,7 +4,9 @@
 
 use jiff::tz::TimeZone;
 use kangentic_shared_domain::js::parse_date;
-use kangentic_shared_types::{TaskReportActivityBand, TaskReportActivityKind, TaskReportRouteColumn};
+use kangentic_shared_types::{
+    TaskReportActivityBand, TaskReportActivityKind, TaskReportRouteColumn,
+};
 use serde::{Deserialize, Serialize};
 
 /// A gap shorter than this belongs to the band before it.
@@ -223,7 +225,10 @@ pub fn layout_route_timeline(
         return None;
     }
     let stretches = stretches_of(bands, start_ms, end_ms, zone);
-    if stretches.iter().all(|stretch| stretch.kind == TimelineKind::None) {
+    if stretches
+        .iter()
+        .all(|stretch| stretch.kind == TimelineKind::None)
+    {
         return None;
     }
 

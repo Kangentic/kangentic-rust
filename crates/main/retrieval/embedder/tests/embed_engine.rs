@@ -18,14 +18,16 @@ use kangentic_database::SystemStamps;
 use kangentic_retrieval_embedder::embedder::messages::{EmbedInit, EmbedReply, EmbedRequest};
 use kangentic_retrieval_embedder::embedder::worker::{EmbedWorker, LibraryFailure};
 use kangentic_retrieval_embedder::embedder::{
-    CentralEmbedEngine, EmbedEngineParts, EmbedNextBatch, EmbedPacing, EmbedStoreAccess, EmbedWorkerClient,
-    EmbedWrite, LocalEmbedStore, ModelError, RATE_MIN_BATCHES, RECORD_PROGRESS_INTERVAL, SentenceModel,
-    compute_embed_sleep_ms,
+    CentralEmbedEngine, EmbedEngineParts, EmbedNextBatch, EmbedPacing, EmbedStoreAccess,
+    EmbedWorkerClient, EmbedWrite, LocalEmbedStore, ModelError, RATE_MIN_BATCHES,
+    RECORD_PROGRESS_INTERVAL, SentenceModel, compute_embed_sleep_ms,
 };
 use kangentic_retrieval_index::app::{Caught, KnownProjects, SearchSettings};
 use kangentic_retrieval_index::calls::{CallError, WorkerFailure};
 use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
-use kangentic_retrieval_index::retrieval_service::{EmbedEngine as _, EmbeddingModels, OnDownloadProgress};
+use kangentic_retrieval_index::retrieval_service::{
+    EmbedEngine as _, EmbeddingModels, OnDownloadProgress,
+};
 use kangentic_retrieval_index::store::{EmbeddingWrite, RetrievalStore};
 use kangentic_retrieval_index::types::{
     ChunkInput, CorpusDocumentRef, EmbedError, EmbedOptions, Embedded, Embedder, StoredChunk,
@@ -253,16 +255,27 @@ impl EmbeddingModels for App {
         self.0.is_present.load(Ordering::Relaxed)
     }
 
-    fn download(&self, _: &'static EmbeddingModelDef, _: OnDownloadProgress) -> Later<Result<(), Caught>> {
+    fn download(
+        &self,
+        _: &'static EmbeddingModelDef,
+        _: OnDownloadProgress,
+    ) -> Later<Result<(), Caught>> {
         panic!("the engine downloads nothing");
     }
 }
 
 impl EmbedStoreAccess for App {
-    fn next_batch(&self, request: EmbedNextBatch) -> Later<Result<Option<Vec<StoredChunk>>, CallError>> {
+    fn next_batch(
+        &self,
+        request: EmbedNextBatch,
+    ) -> Later<Result<Option<Vec<StoredChunk>>, CallError>> {
         let mut errors = self.0.read_errors.lock().unwrap();
         let answer = if errors.is_empty() {
-            self.0.visits.lock().unwrap().push(request.project_id.clone());
+            self.0
+                .visits
+                .lock()
+                .unwrap()
+                .push(request.project_id.clone());
             let waiting = self.0.waiting.lock().unwrap();
             // A project that is not in the list cannot keep vectors.
             Ok(waiting
@@ -326,7 +339,11 @@ fn setup(options: Options) -> Setup {
         is_supported: options.is_supported,
         is_present: AtomicBool::new(true),
         during_look: Mutex::default(),
-        waiting: Mutex::new(projects.map(|(id, chunks)| (id.to_owned(), chunks)).collect()),
+        waiting: Mutex::new(
+            projects
+                .map(|(id, chunks)| (id.to_owned(), chunks))
+                .collect(),
+        ),
         visits: Mutex::default(),
         written: Mutex::default(),
         read_errors: Mutex::default(),
@@ -390,16 +407,19 @@ impl Setup {
     fn listens(&self) -> Arc<Mutex<Vec<(String, usize)>>> {
         let heard: Arc<Mutex<Vec<(String, usize)>>> = Arc::default();
         let (told, app) = (Arc::clone(&heard), Arc::clone(&self.app));
-        self.engine.set_on_records_embedded(Arc::new(move |project| {
-            let left = app.waiting.lock().unwrap()[project].len();
-            told.lock().unwrap().push((project.to_owned(), left));
-        }));
+        self.engine
+            .set_on_records_embedded(Arc::new(move |project| {
+                let left = app.waiting.lock().unwrap()[project].len();
+                told.lock().unwrap().push((project.to_owned(), left));
+            }));
         heard
     }
 }
 
 fn conversation(ids: impl IntoIterator<Item = i64>) -> Vec<StoredChunk> {
-    ids.into_iter().map(|id| chunk(id, "conversation")).collect()
+    ids.into_iter()
+        .map(|id| chunk(id, "conversation"))
+        .collect()
 }
 
 fn records(ids: impl IntoIterator<Item = i64>) -> Vec<StoredChunk> {
@@ -473,7 +493,10 @@ async fn knows_its_speed_after_three_batches() {
         embed_time: Duration::from_millis(100),
         ..FakeClient::new(model)
     };
-    for (batches, expected) in [(RATE_MIN_BATCHES - 1, None), (RATE_MIN_BATCHES, Some(240.0))] {
+    for (batches, expected) in [
+        (RATE_MIN_BATCHES - 1, None),
+        (RATE_MIN_BATCHES, Some(240.0)),
+    ] {
         let setup = setup(Options {
             projects: vec![("a", conversation(1..=2 * i64::try_from(batches).unwrap()))],
             batch_size: 2,
@@ -482,7 +505,11 @@ async fn knows_its_speed_after_three_batches() {
         });
         setup.drains(&["a"]).await;
         // Two passages in 100 ms and 400 ms of rest.
-        let rate = setup.engine.state().chunks_per_minute.map(|rate| rate.get());
+        let rate = setup
+            .engine
+            .state()
+            .chunks_per_minute
+            .map(|rate| rate.get());
         assert_eq!(rate, expected);
     }
 }
@@ -516,7 +543,10 @@ async fn waits_two_seconds_after_a_batch_that_got_no_answer() {
     tokio::time::sleep(Duration::from_millis(1_999)).await;
     assert_eq!(setup.client(0).batches().len(), 1);
     tokio::time::sleep(Duration::from_millis(2)).await;
-    assert_eq!(setup.client(0).batches(), ["text-10 text-11", "text-10 text-11"]);
+    assert_eq!(
+        setup.client(0).batches(),
+        ["text-10 text-11", "text-10 text-11"]
+    );
     setup.goes_on().await;
     assert_eq!(setup.written(), [10, 11]);
 }
@@ -570,7 +600,10 @@ async fn leaves_a_project_when_vectors_are_missing() {
         ..Options::default()
     });
     setup.drains(&["a"]).await;
-    assert_eq!((setup.client(0).batches().len(), setup.written().len()), (1, 0));
+    assert_eq!(
+        (setup.client(0).batches().len(), setup.written().len()),
+        (1, 0)
+    );
     setup.drains(&["a"]).await;
     assert_eq!(setup.written(), [1]);
 }
@@ -621,7 +654,8 @@ async fn goes_by_the_settings_after_the_look_at_the_model() {
     });
     let (app, engine) = (Arc::clone(&other.app), other.engine.clone());
     *other.app.during_look.lock().unwrap() = Some(Box::new(move || {
-        app.settings.lock().unwrap().acceleration = Some(OrUnknown::Known(KnowledgeGraphAcceleration::Cpu));
+        app.settings.lock().unwrap().acceleration =
+            Some(OrUnknown::Known(KnowledgeGraphAcceleration::Cpu));
         engine.embedder().unwrap();
     }));
     other.drains(&["a"]).await;
@@ -730,7 +764,12 @@ async fn tells_how_far_a_long_run_is() {
     });
     let heard = setup.listens();
     setup.drains(&["a"]).await;
-    let left: Vec<usize> = heard.lock().unwrap().iter().map(|(_, left)| *left).collect();
+    let left: Vec<usize> = heard
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(_, left)| *left)
+        .collect();
     assert_eq!(left, [3, 1, 0]);
 }
 
@@ -775,7 +814,10 @@ async fn gives_a_question_the_client_and_warms_it() {
     assert_eq!(one.clients(), 0);
 
     one.app.is_present.store(true, Ordering::Relaxed);
-    assert_eq!(one.engine.embedder().unwrap().model_tag(), "granite-r2@q8-cls");
+    assert_eq!(
+        one.engine.embedder().unwrap().model_tag(),
+        "granite-r2@q8-cls"
+    );
     one.engine.prewarm();
     one.goes_on().await;
     assert_eq!(one.client(0).prewarms.load(Ordering::Relaxed), 1);
@@ -863,7 +905,10 @@ struct OneProject {
 struct SharedConnection(Arc<Mutex<Connection>>);
 
 impl IndexDatabase for SharedConnection {
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
         work(&self.0.lock().unwrap())
     }
 }
@@ -947,7 +992,10 @@ async fn keeps_vectors_of_one_model_only() {
         assert_eq!(store.next_batch(&request).await.unwrap(), Some(Vec::new()));
         let connection = store.projects.connection.lock().unwrap();
         let index = RetrievalStore::new(&connection);
-        let (model, width) = (index.meta("vec_model").unwrap(), index.meta("vec_dims").unwrap());
+        let (model, width) = (
+            index.meta("vec_model").unwrap(),
+            index.meta("vec_dims").unwrap(),
+        );
         assert_eq!(model.as_deref(), Some(model_tag));
         assert_eq!(width, Some(dimensions.to_string()));
     }
@@ -956,7 +1004,10 @@ async fn keeps_vectors_of_one_model_only() {
 #[tokio::test(start_paused = true)]
 async fn an_index_without_vectors_has_no_batch() {
     let store = index_with_two_passages(false);
-    assert_eq!(store.next_batch(&next_batch(4, "one@4")).await.unwrap(), None);
+    assert_eq!(
+        store.next_batch(&next_batch(4, "one@4")).await.unwrap(),
+        None
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -1048,8 +1099,14 @@ fn the_worker_takes_the_first_device_that_works() {
     );
 
     let failed = "Error: webgpu unavailable";
-    assert_eq!(worker.answer(init(&["dml", "webgpu"], "")), error(None, failed));
-    assert_eq!(worker.answer(embed(8, "hello", false)), error(Some(8), failed));
+    assert_eq!(
+        worker.answer(init(&["dml", "webgpu"], "")),
+        error(None, failed)
+    );
+    assert_eq!(
+        worker.answer(embed(8, "hello", false)),
+        error(Some(8), failed)
+    );
     assert_eq!(
         worker.answer(init(&[], "")),
         error(None, "Error: no embedding execution provider available")
@@ -1059,7 +1116,10 @@ fn the_worker_takes_the_first_device_that_works() {
         let device = device.to_owned();
         Ok(Some(EmbedReply::Ready { device }))
     };
-    assert_eq!(worker.answer(init(&["dml", "cpu"], "query: ")), ready("cpu"));
+    assert_eq!(
+        worker.answer(init(&["dml", "cpu"], "query: ")),
+        ready("cpu")
+    );
     let vectors = vec![vec![1.0]];
     assert_eq!(
         worker.answer(embed(9, "alpha", true)),
@@ -1072,7 +1132,10 @@ fn the_worker_takes_the_first_device_that_works() {
 
     // A batch that fails is one answer, and the next one works.
     let broken = "Error: the model's answer has no sentence in it";
-    assert_eq!(worker.answer(embed(12, "bad", false)), error(Some(12), broken));
+    assert_eq!(
+        worker.answer(embed(12, "bad", false)),
+        error(Some(12), broken)
+    );
     assert!(matches!(
         worker.answer(embed(13, "good", false)),
         Ok(Some(EmbedReply::Result { .. }))

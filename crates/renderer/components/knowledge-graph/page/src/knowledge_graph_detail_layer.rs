@@ -10,7 +10,9 @@ use kangentic_ui_window_manager::bridge::use_click_outside_to_close::{
     DismissScope, use_click_outside_to_close,
 };
 use kangentic_ui_window_manager::context::{RevealTask, WindowManagerLayerOptions};
-use kangentic_ui_window_manager::dnd::use_window_resize::{DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX};
+use kangentic_ui_window_manager::dnd::use_window_resize::{
+    DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX,
+};
 use kangentic_ui_window_manager::store::geometry::ContainerSize;
 
 use crate::app::use_knowledge_graph_app;

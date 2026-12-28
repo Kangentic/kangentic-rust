@@ -141,7 +141,9 @@ fn message_config(message: &str, mode: OrUnknown<AutoCommandMode>) -> Automation
 
 fn first_message_row(rows: &[ColumnAutomation]) -> Option<&ColumnAutomation> {
     rows.iter()
-        .filter(|row| row.r#type == AutomationType::SendMessage && row.trigger == AutomationTrigger::Enter)
+        .filter(|row| {
+            row.r#type == AutomationType::SendMessage && row.trigger == AutomationTrigger::Enter
+        })
         .min_by(|left, right| left.position.get().total_cmp(&right.position.get()))
 }
 

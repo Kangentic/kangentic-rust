@@ -8,9 +8,9 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use kangentic_accounts::folder::{
-    AccountFolderProblemCode, AccountFolderReport, AccountFolders, ExistingFolderRefusal, FolderDisk,
-    FolderError, FolderHost, KnownHomes, LinkTargetClass, ProvisionInput, UserOwnedShape, WritePrivateJson,
-    check_existing_folder, is_inside_or_same,
+    AccountFolderProblemCode, AccountFolderReport, AccountFolders, ExistingFolderRefusal,
+    FolderDisk, FolderError, FolderHost, KnownHomes, LinkTargetClass, ProvisionInput,
+    UserOwnedShape, WritePrivateJson, check_existing_folder, is_inside_or_same,
 };
 use kangentic_accounts::home_record::HOME_RECORD_FILE;
 use kangentic_agent_common::Platform;
@@ -47,7 +47,10 @@ impl Disk {
 
     fn ask(&self, call: &'static str, path: &str) -> io::Result<()> {
         let refused = lock(&self.refused);
-        if refused.iter().any(|(name, about)| *name == call && about == path) {
+        if refused
+            .iter()
+            .any(|(name, about)| *name == call && about == path)
+        {
             return Err(io::Error::other("resource busy"));
         }
         Ok(())
@@ -159,7 +162,8 @@ struct Writer {
 impl WritePrivateJson for Writer {
     fn write_private_json(&self, path: &str, value: &Value, source: &str) -> bool {
         lock(&self.sources).push((name_of(path), source.to_owned()));
-        lock(&self.refused).as_deref() != Some(path) && self.json.write_private_json(path, value, source)
+        lock(&self.refused).as_deref() != Some(path)
+            && self.json.write_private_json(path, value, source)
     }
 }
 
@@ -177,7 +181,9 @@ struct Bench {
 
 fn bench_with(open_reads: Arc<dyn OpenReads>, environment: Environment) -> Bench {
     let temporary = tempfile::tempdir().unwrap();
-    let root = SystemFiles.real_path(temporary.path().to_str().unwrap()).unwrap();
+    let root = SystemFiles
+        .real_path(temporary.path().to_str().unwrap())
+        .unwrap();
     let disk = Arc::new(Disk::default());
     let writer = Arc::new(Writer {
         json: JsonOn(disk.clone()),
@@ -260,7 +266,9 @@ impl Bench {
         SystemFiles
             .create_directories(&Platform::current().dirname(&link))
             .unwrap();
-        SystemFiles.link_directory(&self.path(target), &link).unwrap();
+        SystemFiles
+            .link_directory(&self.path(target), &link)
+            .unwrap();
     }
 
     fn kind(&self, inside: &str) -> EntryKind {
@@ -301,7 +309,12 @@ impl Bench {
         }
     }
 
-    fn input(&self, home: &str, entries: &[SharedEntry], known_homes: KnownHomes) -> ProvisionInput {
+    fn input(
+        &self,
+        home: &str,
+        entries: &[SharedEntry],
+        known_homes: KnownHomes,
+    ) -> ProvisionInput {
         ProvisionInput {
             account_folder: self.path(ACCOUNT),
             default_home: self.path(home),
@@ -322,7 +335,8 @@ impl Bench {
     }
 
     async fn provision(&self, entries: &[SharedEntry]) -> AccountFolderReport {
-        self.provision_with("home", entries, KnownHomes::default()).await
+        self.provision_with("home", entries, KnownHomes::default())
+            .await
     }
 
     fn recorded_home(&self) -> Value {
@@ -426,8 +440,14 @@ async fn shares_conversations_and_history_with_the_home() {
     ];
     assert_eq!(bench.provision(&entries).await, CLEAN);
     // A session of the account writes into the home. A folder the home lacked is made there.
-    bench.write(&format!("{ACCOUNT}/projects/C--repo/session-2.jsonl"), "two");
-    bench.write(&format!("{ACCOUNT}/skills/review.md"), "made from the account");
+    bench.write(
+        &format!("{ACCOUNT}/projects/C--repo/session-2.jsonl"),
+        "two",
+    );
+    bench.write(
+        &format!("{ACCOUNT}/skills/review.md"),
+        "made from the account",
+    );
     assert_eq!(bench.read("home/projects/C--repo/session-2.jsonl"), "two");
     assert_eq!(bench.read("home/skills/review.md"), "made from the account");
     let history = format!("{ACCOUNT}/history.jsonl");
@@ -466,17 +486,35 @@ async fn moves_what_the_account_had_into_the_home_and_keeps_a_clash_aside() {
     assert_eq!(codes(&report), [AccountFolderProblemCode::KeptAside]);
     assert_eq!(report.problems[0].entry, "projects");
     assert!(!report.conversation_link_failed);
-    assert_eq!(bench.read("home/projects/repo/session-1.jsonl"), "of the home");
-    assert_eq!(bench.read("home/projects/repo/session-9.jsonl"), "account own");
+    assert_eq!(
+        bench.read("home/projects/repo/session-1.jsonl"),
+        "of the home"
+    );
+    assert_eq!(
+        bench.read("home/projects/repo/session-9.jsonl"),
+        "account own"
+    );
     assert_eq!(bench.read("home/projects/file"), "a file in the home");
-    assert_eq!(bench.read("home/agents/reviewer.md"), "made before the link");
+    assert_eq!(
+        bench.read("home/agents/reviewer.md"),
+        "made before the link"
+    );
     assert!(bench.leads_to(&format!("{ACCOUNT}/agents"), "home/agents"));
     let aside = format!("{ACCOUNT}/{}", bench.aside("projects").unwrap());
-    assert_eq!(aside, format!("{ACCOUNT}/projects.kangentic-kept-1767323045678"));
+    assert_eq!(
+        aside,
+        format!("{ACCOUNT}/projects.kangentic-kept-1767323045678")
+    );
     let clash = bench.read(&format!("{aside}/repo/session-1.jsonl"));
     assert_eq!(clash, "clashing copy");
-    assert_eq!(bench.read(&format!("{aside}/file/session.jsonl")), "in a folder");
-    assert_eq!(bench.read("home/history.jsonl"), "shared\nfirst\nfrom account\n");
+    assert_eq!(
+        bench.read(&format!("{aside}/file/session.jsonl")),
+        "in a folder"
+    );
+    assert_eq!(
+        bench.read("home/history.jsonl"),
+        "shared\nfirst\nfrom account\n"
+    );
 }
 
 #[tokio::test]
@@ -543,7 +581,9 @@ async fn follows_the_default_home_without_touching_the_one_before() {
     *lock(&bench.disk.link_prefix) = "";
     // The recorded home is enough from here on.
     for home in ["home", "inherited", "home"] {
-        let report = bench.provision_with(home, &entries, KnownHomes::default()).await;
+        let report = bench
+            .provision_with(home, &entries, KnownHomes::default())
+            .await;
         assert_eq!(report, CLEAN);
         assert!(bench.leads_to(&link, &format!("{home}/projects")));
         assert_eq!(bench.recorded_home(), json!(bench.path(home)));
@@ -562,7 +602,10 @@ async fn follows_the_default_home_without_touching_the_one_before() {
 #[tokio::test]
 async fn takes_only_a_link_of_the_app_for_its_own() {
     let link = format!("{ACCOUNT}/projects");
-    let (account, builtin) = (LinkTargetClass::KangenticAccount, LinkTargetClass::BuiltinHome);
+    let (account, builtin) = (
+        LinkTargetClass::KangenticAccount,
+        LinkTargetClass::BuiltinHome,
+    );
     for (target, expected) in [
         ("accounts/claude/3/projects", None),
         ("accounts/claude/3/notes", Some(account)),
@@ -639,11 +682,15 @@ async fn reports_what_the_disk_refuses() {
     bench.disk.refuse("remove", &bench.path(&link));
     bench.disk.refuse("remove", &bench.path(&plan_link));
     let known = bench.known(Some("home"));
-    let report = bench.provision_with("inherited", &[plans()], known.clone()).await;
+    let report = bench
+        .provision_with("inherited", &[plans()], known.clone())
+        .await;
     assert_eq!(codes(&report), failed);
     assert!(report.problems[0].detail.contains("resource busy"));
     assert!(!report.conversation_link_failed);
-    let report = bench.provision_with("inherited", &[projects()], known).await;
+    let report = bench
+        .provision_with("inherited", &[projects()], known)
+        .await;
     assert_eq!(codes(&report), failed);
     assert!(report.conversation_link_failed);
     assert!(bench.leads_to(&link, "home/projects") && bench.leads_to(&plan_link, "home/plans"));
@@ -714,18 +761,29 @@ async fn never_writes_a_file_through_a_link_or_over_a_folder() {
         bench.link("elsewhere", &format!("{ACCOUNT}/{name}"));
     }
     for required in [false, true] {
-        let report = bench.provision(&[copied("settings.json", required, false)]).await;
-        assert_eq!(user_owned(&report), ("settings.json", UserOwnedShape::Link, None));
+        let report = bench
+            .provision(&[copied("settings.json", required, false)])
+            .await;
+        assert_eq!(
+            user_owned(&report),
+            ("settings.json", UserOwnedShape::Link, None)
+        );
         assert_eq!(report.conversation_link_failed, required);
     }
     let report = bench.provision(&[imported("NOTES.md")]).await;
-    assert_eq!(user_owned(&report), ("NOTES.md", UserOwnedShape::NotAFile, None));
+    assert_eq!(
+        user_owned(&report),
+        ("NOTES.md", UserOwnedShape::NotAFile, None)
+    );
     let kept = derived("state.json", |derived| {
         derived.keep_account_parts = true;
         derived.user_parts = Some(Arc::new(JsonRecord::clone));
     });
     let report = bench.provision(&[kept]).await;
-    assert_eq!(user_owned(&report), ("state.json", UserOwnedShape::Link, None));
+    assert_eq!(
+        user_owned(&report),
+        ("state.json", UserOwnedShape::Link, None)
+    );
     assert!(bench.names_in("elsewhere").is_empty());
 
     bench.write("home/folder.json", "{}");
@@ -736,7 +794,9 @@ async fn never_writes_a_file_through_a_link_or_over_a_folder() {
         ("folder.json", UserOwnedShape::NotAFile, None)
     );
     assert_eq!(
-        bench.provision(&[copied("folder.json", false, false)]).await,
+        bench
+            .provision(&[copied("folder.json", false, false)])
+            .await,
         CLEAN
     );
     let report = bench.provision(&[copied("folder.json", true, false)]).await;
@@ -812,7 +872,9 @@ async fn writes_each_file_under_a_source_of_its_own() {
         derived.user_parts = Some(Arc::new(JsonRecord::clone));
     });
     assert_eq!(
-        bench.provision(&[derived("state.json", |_| {}), named]).await,
+        bench
+            .provision(&[derived("state.json", |_| {}), named])
+            .await,
         CLEAN
     );
     let sources = lock(&bench.writer.sources).clone();
@@ -969,7 +1031,8 @@ async fn refuses_a_folder_of_the_user_that_overlaps_the_home() {
     bench.link("home/projects", "linking/projects");
     bench.write("a-file", "");
     let home = bench.path("home");
-    let check = |folder: &str| check_existing_folder(&SystemFiles, platform, folder, &home).unwrap();
+    let check =
+        |folder: &str| check_existing_folder(&SystemFiles, platform, folder, &home).unwrap();
     assert_eq!(check(&home), Some(ExistingFolderRefusal::IsDefaultHome));
     for (inside, expected) in [
         ("home/inner", Some(ExistingFolderRefusal::InsideDefaultHome)),
@@ -985,7 +1048,10 @@ async fn refuses_a_folder_of_the_user_that_overlaps_the_home() {
         Some(ExistingFolderRefusal::ContainsDefaultHome)
     );
     // A link counts as the place it leads to.
-    let (link, target) = (bench.path("linking/projects/x/.."), bench.path("home/projects"));
+    let (link, target) = (
+        bench.path("linking/projects/x/.."),
+        bench.path("home/projects"),
+    );
     assert!(is_inside_or_same(&SystemFiles, platform, &link, &target));
 }
 
@@ -1006,7 +1072,9 @@ async fn keeps_a_test_run_away_from_the_home_of_the_user() {
             refuses,
             "{name}={value}"
         );
-        host.refuse_real_home_under_test(&bench.path("tmp/home")).unwrap();
-        host.refuse_real_home_under_test(&bench.path("other")).unwrap();
+        host.refuse_real_home_under_test(&bench.path("tmp/home"))
+            .unwrap();
+        host.refuse_real_home_under_test(&bench.path("other"))
+            .unwrap();
     }
 }

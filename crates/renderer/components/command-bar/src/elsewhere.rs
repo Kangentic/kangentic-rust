@@ -9,8 +9,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use indexmap::IndexSet;
 use kangentic_shared_types::{
-    AgentCommand, BrowserCrashKind, BrowserPaneVisibility, Number, OrUnknown, PastedImageCapability,
-    PopOutTaskParams, TerminalColorOverrides, TerminalCursorStyle,
+    AgentCommand, BrowserCrashKind, BrowserPaneVisibility, Number, OrUnknown,
+    PastedImageCapability, PopOutTaskParams, TerminalColorOverrides, TerminalCursorStyle,
 };
 use kangentic_ui_common::icon_badge::IconBadgeKind;
 use kangentic_ui_common::page::ElementRef;
@@ -248,7 +248,12 @@ pub trait CommandTerminalOthers {
         paste_image_capability: Option<PastedImageCapability>,
     ) -> Element;
     /// `TerminalFindBar`
-    fn terminal_find_bar(&self, terminal: &TerminalHandle, session_id: &str, pane: &ElementRef) -> Element;
+    fn terminal_find_bar(
+        &self,
+        terminal: &TerminalHandle,
+        session_id: &str,
+        pane: &ElementRef,
+    ) -> Element;
     /// `CommandPalettePopover`
     fn command_palette(&self, palette: CommandPalette) -> Element;
     /// `ChangesPanel`

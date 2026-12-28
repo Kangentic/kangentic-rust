@@ -1,7 +1,10 @@
 //! The app's end of the embedding worker. The cases are those of the original's `embed-client.test.ts`. No process
 //! starts: the test plays the worker.
 
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::io;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
@@ -11,14 +14,16 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
-use kangentic_agent_common::utility_process::commit_ceiling::{ProcessMemory, WORKER_COMMIT_CEILING_BYTES};
+use kangentic_agent_common::utility_process::commit_ceiling::{
+    ProcessMemory, WORKER_COMMIT_CEILING_BYTES,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_retrieval_embedder::embedder::messages::{EmbedReply, EmbedRequest};
 use kangentic_retrieval_embedder::embedder::{
     EmbedClient, EmbedClientParts, EmbedClients, EmbedWorkerClient as _, EmbedWorkerEvent,
-    EmbedWorkerLauncher, EmbedWorkerProcess, HEAVY_IDLE_SHUTDOWN, IDLE_SHUTDOWN, StartedEmbedWorker,
-    resolve_device_chain,
+    EmbedWorkerLauncher, EmbedWorkerProcess, HEAVY_IDLE_SHUTDOWN, IDLE_SHUTDOWN,
+    StartedEmbedWorker, resolve_device_chain,
 };
 use kangentic_retrieval_index::types::{EmbedOptions, Embedder as _};
 use kangentic_shared_content::retrieval::embedding_models::resolve_embedding_model;
@@ -92,7 +97,11 @@ impl FakeWorker {
         let sent = self.sent.lock().unwrap();
         sent.iter()
             .filter_map(|request| match request {
-                EmbedRequest::Embed { id, texts, is_query } => Some((*id, texts.clone(), *is_query)),
+                EmbedRequest::Embed {
+                    id,
+                    texts,
+                    is_query,
+                } => Some((*id, texts.clone(), *is_query)),
                 _ => None,
             })
             .collect()
@@ -128,7 +137,9 @@ impl EmbedWorkerLauncher for Outer {
     fn launch(&self) -> io::Result<StartedEmbedWorker> {
         let failing = self.0.failing_launches.load(Ordering::Relaxed);
         if failing > 0 {
-            self.0.failing_launches.store(failing - 1, Ordering::Relaxed);
+            self.0
+                .failing_launches
+                .store(failing - 1, Ordering::Relaxed);
             return Err(io::Error::other("spawn ENOENT"));
         }
         let (events, received) = unbounded_channel();
@@ -163,7 +174,11 @@ impl ProcessMemory for Outer {
 
 impl Telemetry for Outer {
     fn track_event(&self, _name: &str, properties: Map<String, Value>) {
-        self.0.crashes.lock().unwrap().push(Value::Object(properties));
+        self.0
+            .crashes
+            .lock()
+            .unwrap()
+            .push(Value::Object(properties));
     }
 
     fn report_handled_error(&self, report: HandledError) {
@@ -321,7 +336,12 @@ async fn starts_and_loads_the_worker_and_passes_its_vectors_on() {
     settle().await;
     assert_eq!(worker.requests()[1], (2, vec!["passage".to_owned()], false));
     let message = "Error: x".to_owned();
-    worker.says(EmbedReply::Error { id: Some(2), message }).await;
+    worker
+        .says(EmbedReply::Error {
+            id: Some(2),
+            message,
+        })
+        .await;
     assert_eq!(batch.await.unwrap(), None);
     assert_eq!(setup.starts(), 1);
     assert!(setup.outside.init_reports.lock().unwrap().is_empty());
@@ -490,7 +510,10 @@ async fn lets_go_of_an_idle_worker_and_never_takes_it_for_a_crash() {
     // Its own exit is a crash.
     live.exits(Some(1)).await;
     assert_eq!(setup.outside.crashes.lock().unwrap().len(), 1);
-    assert_eq!(setup.client.crash_reason().as_deref(), Some("exited with code 1"));
+    assert_eq!(
+        setup.client.crash_reason().as_deref(),
+        Some("exited with code 1")
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -684,7 +707,9 @@ async fn a_library_that_does_not_load_is_not_tried_again_in_this_run() {
     let worker = setup.worker();
     let mut stderr = worker.stderr.lock().await.take().unwrap();
     stderr
-        .write_all(b"Error: The specified module could not be found.\n  code: 'ERR_DLOPEN_FAILED'\n")
+        .write_all(
+            b"Error: The specified module could not be found.\n  code: 'ERR_DLOPEN_FAILED'\n",
+        )
         .await
         .unwrap();
     drop(stderr);

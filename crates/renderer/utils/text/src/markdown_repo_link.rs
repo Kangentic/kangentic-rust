@@ -43,8 +43,13 @@ fn resolve_path(path: &str, base_file_path: &str) -> Option<String> {
     let mut segments: Vec<&str> = if path.starts_with('/') {
         Vec::new()
     } else {
-        let folder = base_file_path.rsplit_once('/').map_or("", |(folder, _)| folder);
-        folder.split('/').filter(|segment| !segment.is_empty()).collect()
+        let folder = base_file_path
+            .rsplit_once('/')
+            .map_or("", |(folder, _)| folder);
+        folder
+            .split('/')
+            .filter(|segment| !segment.is_empty())
+            .collect()
     };
     for segment in path.split('/') {
         match segment {
@@ -62,7 +67,9 @@ fn resolve_path(path: &str, base_file_path: &str) -> Option<String> {
 fn split_href(href: &str) -> (&str, Option<String>) {
     let (address, fragment) = href
         .split_once('#')
-        .map_or((href, None), |(address, fragment)| (address, Some(fragment)));
+        .map_or((href, None), |(address, fragment)| {
+            (address, Some(fragment))
+        });
     let path = address.split_once('?').map_or(address, |(path, _)| path);
     let fragment = fragment.filter(|fragment| !fragment.is_empty());
     (path, fragment.map(decode_part))
@@ -84,7 +91,9 @@ pub fn resolve_markdown_href(href: Option<&str>, base_file_path: &str) -> Markdo
             .iter()
             .any(|allowed| allowed.eq_ignore_ascii_case(scheme));
         return if is_allowed {
-            MarkdownHrefTarget::External { url: href.to_owned() }
+            MarkdownHrefTarget::External {
+                url: href.to_owned(),
+            }
         } else {
             MarkdownHrefTarget::None
         };

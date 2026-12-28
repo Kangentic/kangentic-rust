@@ -6,7 +6,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_shared_domain::browser::{is_design_agent_browser_owner, parse_command_terminal_browser_owner};
+use kangentic_shared_domain::browser::{
+    is_design_agent_browser_owner, parse_command_terminal_browser_owner,
+};
 use kangentic_shared_types::{BrowserPaneOpenPurpose, BrowserPaneVisibility};
 use serde::Serialize;
 
@@ -61,11 +63,15 @@ fn describe_recovered(pane: &BrowserPaneStatus) -> String {
         return format!("offscreen as {handle}, which the user cannot see");
     }
     match pane.visibility {
-        BrowserPaneVisibility::Offscreen => format!("offscreen as {handle}, which the user cannot see"),
+        BrowserPaneVisibility::Offscreen => {
+            format!("offscreen as {handle}, which the user cannot see")
+        }
         BrowserPaneVisibility::Hidden => {
             format!("back in the task window as {handle}, hidden behind the terminal")
         }
-        BrowserPaneVisibility::Parked => format!("back in the task window as {handle}, which is closed"),
+        BrowserPaneVisibility::Parked => {
+            format!("back in the task window as {handle}, which is closed")
+        }
         BrowserPaneVisibility::Showing => format!("back in the task window as {handle}"),
     }
 }
@@ -131,7 +137,10 @@ impl PaneDetacher {
                 .collect();
             if !detached.is_empty() {
                 // Or a hidden page would take the place of the one that goes.
-                let handles: Vec<_> = detached.iter().map(|entry| entry.session_id.as_str()).collect();
+                let handles: Vec<_> = detached
+                    .iter()
+                    .map(|entry| entry.session_id.as_str())
+                    .collect();
                 registry.mark_deliberate_close(&handles);
             }
             gone.extend(detached.iter().map(|entry| entry.guest));
@@ -243,7 +252,9 @@ impl PaneDetacher {
             )
         })?;
         // The new page is guarded before its first load.
-        parts.passkeys.mark_agent_control(Some(project), Some(owner));
+        parts
+            .passkeys
+            .mark_agent_control(Some(project), Some(owner));
         let window = parts.pop_outs.open(&window_owner).map_err(|error| {
             refusal(
                 "detach-failed",
@@ -263,7 +274,13 @@ impl PaneDetacher {
             "The detached Browser window's pane did not come up within {}s.",
             DETACH_TIMEOUT.as_secs()
         );
-        let ready = self.successor(caller, owner, vec![previous.guest], DETACH_TIMEOUT, timed_out);
+        let ready = self.successor(
+            caller,
+            owner,
+            vec![previous.guest],
+            DETACH_TIMEOUT,
+            timed_out,
+        );
         let sized = match ready.await {
             Ok(pane) => self.size(&input, &window_owner, pane).await,
             Err(cause) => Err(cause),
@@ -274,7 +291,9 @@ impl PaneDetacher {
                 note: DETACHED_NOTE,
                 ..data
             }),
-            Err(cause) => Err(self.abandon(caller, &window_owner, previous.guest, cause).await),
+            Err(cause) => Err(self
+                .abandon(caller, &window_owner, previous.guest, cause)
+                .await),
         }
     }
 
@@ -290,7 +309,8 @@ impl PaneDetacher {
             session_id: pane.session_id.clone(),
             pane,
             viewport: None,
-            display: window.and_then(|window| display_for_window(window.as_ref() as &dyn AppWindow)),
+            display: window
+                .and_then(|window| display_for_window(window.as_ref() as &dyn AppWindow)),
             note: "A detached Browser window was already open for this task.",
         };
         if input.width.is_none() && input.height.is_none() && input.position.is_none() {
@@ -342,7 +362,9 @@ impl PaneDetacher {
             ));
         }
         let detached = self.opener.live_pane(owner, project);
-        parts.passkeys.mark_agent_control(Some(project), Some(owner));
+        parts
+            .passkeys
+            .mark_agent_control(Some(project), Some(owner));
         parts.pop_outs.close(&window);
         let timed_out = format!(
             "The Browser pane did not come back into the task window within {}s. It may be that the task's detail \

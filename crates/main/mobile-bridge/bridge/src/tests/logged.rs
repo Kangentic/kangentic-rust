@@ -44,7 +44,10 @@ impl Subscriber for LogLines {
     fn event(&self, event: &Event<'_>) {
         let mut message = Message::default();
         event.record(&mut message);
-        let text = message.0.strip_prefix("[mobile-bridge] ").unwrap_or_default();
+        let text = message
+            .0
+            .strip_prefix("[mobile-bridge] ")
+            .unwrap_or_default();
         if self.starts.iter().any(|start| text.starts_with(start)) {
             self.log.note(json!({ "logs": message.0 }));
         }

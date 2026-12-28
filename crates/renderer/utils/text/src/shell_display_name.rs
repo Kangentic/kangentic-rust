@@ -12,7 +12,8 @@ use crate::js;
 #[must_use]
 pub fn shell_display_name(shell_path: Option<&str>, on_host: bool, platform: &str) -> String {
     // \x53 is a capital S and \x44 a capital D, which stand for other things in a pattern.
-    static WSL: LazyLock<Regex> = LazyLock::new(|| js::pattern(r"^[wW][s\x53][lL]S+-[d\x44]S+(D+)"));
+    static WSL: LazyLock<Regex> =
+        LazyLock::new(|| js::pattern(r"^[wW][s\x53][lL]S+-[d\x44]S+(D+)"));
     let Some(shell_path) = shell_path.filter(|path| !path.is_empty()) else {
         return t!("Unknown");
     };
@@ -20,8 +21,8 @@ pub fn shell_display_name(shell_path: Option<&str>, on_host: bool, platform: &st
         return format!("WSL: {}", js::trim(&wsl[1]));
     }
     let file_name = shell_path.rsplit(['/', '\\']).next().unwrap_or_default();
-    let is_exe =
-        file_name.len() >= 4 && file_name.as_bytes()[file_name.len() - 4..].eq_ignore_ascii_case(b".exe");
+    let is_exe = file_name.len() >= 4
+        && file_name.as_bytes()[file_name.len() - 4..].eq_ignore_ascii_case(b".exe");
     let base = if is_exe {
         &file_name[..file_name.len() - 4]
     } else {

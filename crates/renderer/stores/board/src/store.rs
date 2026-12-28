@@ -212,8 +212,9 @@ mod tests {
         let store = Store::<Sample>::default();
         let heard = Rc::new(RefCell::new(Vec::new()));
         let hears = Rc::clone(&heard);
-        let subscription =
-            store.subscribe(move |state, changed| hears.borrow_mut().push((state.open, changed.to_vec())));
+        let subscription = store.subscribe(move |state, changed| {
+            hears.borrow_mut().push((state.open, changed.to_vec()))
+        });
 
         assert_eq!(store.set(|state| state.open = true), [SampleField::Open]);
         assert!(store.set(|state| state.open = true).is_empty());
@@ -224,7 +225,10 @@ mod tests {
         );
         assert_eq!(
             *heard.borrow(),
-            [(true, vec![SampleField::Open]), (true, vec![SampleField::Names])]
+            [
+                (true, vec![SampleField::Open]),
+                (true, vec![SampleField::Names])
+            ]
         );
 
         drop(subscription);
@@ -245,7 +249,9 @@ mod tests {
         let heard = Rc::new(RefCell::new(Vec::new()));
         let hears = Rc::clone(&heard);
         let _later = store.subscribe(move |state, changed| {
-            hears.borrow_mut().push((state.names.len(), changed.to_vec()));
+            hears
+                .borrow_mut()
+                .push((state.names.len(), changed.to_vec()));
         });
         store.set(|state| state.open = true);
         assert_eq!(*store.get().names, ["a"]);

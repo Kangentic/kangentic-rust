@@ -139,7 +139,9 @@ pub fn wait_for_turn_completion(
         options,
     });
     wait.listening.set(Some(wait.listen()));
-    let hard_timer = wait.after(wait.options.timeout, |wait| wait.finish(TurnCompletion::Timeout));
+    let hard_timer = wait.after(wait.options.timeout, |wait| {
+        wait.finish(TurnCompletion::Timeout)
+    });
     wait.hard_timer.set(Some(hard_timer));
     wait.evaluate();
     Box::pin(async move {
@@ -196,10 +198,10 @@ impl Wait {
         }
         self.clear(&self.quiet_timer);
         let now = self.main.timers.now_ms();
-        let verdict = self
-            .turn
-            .borrow_mut()
-            .verdict(now, &self.options, &*self.sessions, &self.session_id);
+        let verdict =
+            self.turn
+                .borrow_mut()
+                .verdict(now, &self.options, &*self.sessions, &self.session_id);
         match verdict {
             Verdict::Over => self.finish(TurnCompletion::Completed),
             Verdict::Working => {}

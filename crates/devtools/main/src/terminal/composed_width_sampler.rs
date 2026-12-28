@@ -41,7 +41,10 @@ pub trait ComposedSampleSource: Send + Sync {
     ) -> Result<Vec<ComposedSampleDimensions>, Box<dyn Error + Send + Sync>>;
 
     /// `getRawScrollback(sessionId)`
-    async fn raw_scrollback(&self, session_id: &str) -> Result<String, Box<dyn Error + Send + Sync>>;
+    async fn raw_scrollback(
+        &self,
+        session_id: &str,
+    ) -> Result<String, Box<dyn Error + Send + Sync>>;
 }
 
 /// The detail of a `composed-sample` in the trace.
@@ -84,7 +87,12 @@ pub struct ComposedWidthSampler {
 
 impl ComposedWidthSampler {
     #[must_use]
-    pub fn new(source: SampleSource, record: RecordSample, delay: Duration, runtime: Handle) -> Self {
+    pub fn new(
+        source: SampleSource,
+        record: RecordSample,
+        delay: Duration,
+        runtime: Handle,
+    ) -> Self {
         Self {
             source,
             record,
@@ -110,7 +118,8 @@ impl ComposedWidthSampler {
             tokio::time::sleep(delay).await;
             {
                 let mut timers = lock(&all_timers);
-                if (timers.waiting.get(&session_id)).is_none_or(|waiting| waiting.resize != resize) {
+                if (timers.waiting.get(&session_id)).is_none_or(|waiting| waiting.resize != resize)
+                {
                     return;
                 }
                 // From here on nothing can stop it.
@@ -228,12 +237,16 @@ mod tests {
                 .collect())
         }
 
-        async fn raw_scrollback(&self, session_id: &str) -> Result<String, Box<dyn Error + Send + Sync>> {
+        async fn raw_scrollback(
+            &self,
+            session_id: &str,
+        ) -> Result<String, Box<dyn Error + Send + Sync>> {
             lock(&self.raw_reads).push(session_id.to_owned());
             if let Some(gate) = &self.gate {
                 gate.notified().await;
             }
-            let session = (self.sessions.iter()).find(|(dimensions, _)| dimensions.session_id == session_id);
+            let session =
+                (self.sessions.iter()).find(|(dimensions, _)| dimensions.session_id == session_id);
             let raw = session.and_then(|(_, raw)| raw.clone());
             if raw.is_some() {
                 self.answered.fetch_add(1, Ordering::Relaxed);
@@ -255,7 +268,9 @@ mod tests {
             let (given, kept) = (Arc::clone(&source), Arc::clone(&recorded));
             let sampler = ComposedWidthSampler::new(
                 Arc::new(move || Some(Arc::clone(&given) as Arc<dyn ComposedSampleSource>)),
-                Arc::new(move |session_id, sample| lock(&kept).push((session_id.to_owned(), sample))),
+                Arc::new(move |session_id, sample| {
+                    lock(&kept).push((session_id.to_owned(), sample))
+                }),
                 COMPOSED_SAMPLE_DELAY,
                 Handle::current(),
             );
@@ -342,10 +357,11 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn waits_for_the_last_resize_of_each_session() {
-        let source =
-            Fake::default()
-                .with("a", PANEL, Some(rows(306, 6)))
-                .with("b", PANEL, Some(rows(210, 6)));
+        let source = Fake::default().with("a", PANEL, Some(rows(306, 6))).with(
+            "b",
+            PANEL,
+            Some(rows(210, 6)),
+        );
         let run = Run::new(source);
         run.traced("a", "pty-resize");
         run.wait(999).await;

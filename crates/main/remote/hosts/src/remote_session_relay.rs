@@ -12,7 +12,9 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_agent_common::agent::cli_target::{SshCliPlace, local_path_to_host, root_path_to_host};
+use kangentic_agent_common::agent::cli_target::{
+    SshCliPlace, local_path_to_host, root_path_to_host,
+};
 use kangentic_agent_common::agent::wsl_hook_transport::{WslHookPaths, wsl_hook_paths};
 use kangentic_agent_common::shared::paths::to_forward_slash;
 use kangentic_agent_common::{Platform, SharedAnswer};
@@ -20,8 +22,8 @@ use kangentic_agent_launch::launch::is_plain_relative_path;
 use kangentic_pty_lifecycle::remote_sessions::RemoteLauncher;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
-    HostCommandRequest, HostCommandResult, HostFileSearch, HostFileWrite, HostWriteResult, RemoveFilesResult,
-    WatchedFile,
+    HostCommandRequest, HostCommandResult, HostFileSearch, HostFileWrite, HostWriteResult,
+    RemoveFilesResult, WatchedFile,
 };
 use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_types::{RemoteResumeSeed, RemoteTranscriptFile};
@@ -40,9 +42,9 @@ mod hooks;
 mod tails;
 
 pub use exports::{
-    ProgramAnswer, RemoteProgramRunner, RemoteTranscriptIndex, RemoteTranscriptSource, SnapshotAnswer,
-    TranscriptParser, TranscriptRequest, next_snapshot_delay_ms, read_snapshot_answer,
-    remote_transcript_source,
+    ProgramAnswer, RemoteProgramRunner, RemoteTranscriptIndex, RemoteTranscriptSource,
+    SnapshotAnswer, TranscriptParser, TranscriptRequest, next_snapshot_delay_ms,
+    read_snapshot_answer, remote_transcript_source,
 };
 pub use hooks::{HookFileEvent, HookFolder};
 pub use tails::FileChunkEvent;
@@ -74,7 +76,13 @@ pub trait RemoteSessionFiles: Send + Sync {
         files: Vec<HostFileWrite>,
         directories: Option<Vec<String>>,
     ) -> Later<Result<HostWriteResult>>;
-    fn write_file_raw(&self, host_id: &str, path: &str, content: String, mode: u32) -> Later<Result<()>>;
+    fn write_file_raw(
+        &self,
+        host_id: &str,
+        path: &str,
+        content: String,
+        mode: u32,
+    ) -> Later<Result<()>>;
     fn watch_hooks(
         &self,
         host_id: &str,
@@ -99,7 +107,11 @@ pub trait RemoteSessionFiles: Send + Sync {
         expect: Option<IndexMap<String, String>>,
     ) -> Later<Result<RemoveFilesResult>>;
     fn remove_empty_directories(&self, host_id: &str, paths: Vec<String>) -> Later<Result<()>>;
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>>;
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>>;
 }
 
 fn done<T: Send + 'static>(answer: Later<Result<T>>) -> Later<Result<()>> {
@@ -116,8 +128,20 @@ impl RemoteSessionFiles for RemoteHostService {
         Self::write_files(self, host_id, files, directories)
     }
 
-    fn write_file_raw(&self, host_id: &str, path: &str, content: String, mode: u32) -> Later<Result<()>> {
-        done(Self::write_file_raw(self, host_id, path, &content, Some(mode)))
+    fn write_file_raw(
+        &self,
+        host_id: &str,
+        path: &str,
+        content: String,
+        mode: u32,
+    ) -> Later<Result<()>> {
+        done(Self::write_file_raw(
+            self,
+            host_id,
+            path,
+            &content,
+            Some(mode),
+        ))
     }
 
     fn watch_hooks(
@@ -167,7 +191,11 @@ impl RemoteSessionFiles for RemoteHostService {
         done(Self::remove_empty_directories(self, host_id, paths))
     }
 
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>> {
         Self::run_command(self, host_id, request)
     }
 }
@@ -363,7 +391,9 @@ impl RemoteSessionRelay {
         };
         {
             let mut state = lock(&entry.state);
-            if state.release_done.is_some() || state.agent_session_id.as_deref() == Some(agent_session_id) {
+            if state.release_done.is_some()
+                || state.agent_session_id.as_deref() == Some(agent_session_id)
+            {
                 return;
             }
             state.agent_session_id = Some(agent_session_id.to_owned());
@@ -380,7 +410,9 @@ impl RemoteSessionRelay {
         let pending = Arc::new(Pending::default());
         let earlier = {
             let mut sessions = lock(&relay.sessions);
-            let earlier = sessions.registering.insert(session_id.clone(), pending.clone());
+            let earlier = sessions
+                .registering
+                .insert(session_id.clone(), pending.clone());
             if let Some(earlier) = &earlier {
                 lock(&earlier.state).released = true;
             }
@@ -559,7 +591,10 @@ impl Relay {
         if let Some(earlier) = earlier {
             earlier.settled.wait().await;
         }
-        let held = lock(&self.sessions).held.get(&registration.session_id).cloned();
+        let held = lock(&self.sessions)
+            .held
+            .get(&registration.session_id)
+            .cloned();
         if let Some(held) = held {
             self.release(&held).await;
         }
@@ -639,7 +674,8 @@ impl Relay {
                 closed: false,
                 release_done: None,
                 pushed_paths: pushed.paths,
-                agent_session_id: agent_session_id.or_else(|| registration.agent_session_id.clone()),
+                agent_session_id: agent_session_id
+                    .or_else(|| registration.agent_session_id.clone()),
                 forwarding: false,
                 last_failure: None,
                 stored_records: IndexSet::new(),
@@ -659,11 +695,18 @@ impl Relay {
             }),
             registration,
         });
-        sessions.held.insert(entry.session_id().to_owned(), entry.clone());
+        sessions
+            .held
+            .insert(entry.session_id().to_owned(), entry.clone());
         Ok(entry)
     }
     /// Undoes a registration that failed, or that was released on its way.
-    async fn take_back(&self, registration: &RemoteSessionRegistration, pushed: Pushed, was_whole: bool) {
+    async fn take_back(
+        &self,
+        registration: &RemoteSessionRegistration,
+        pushed: Pushed,
+        was_whole: bool,
+    ) {
         let (host_id, session_id) = (&registration.host_id, &registration.session_id);
         // The host may be out of reach, and then there is nothing more to do for it.
         let _ = self.deps.files.unwatch_hooks(host_id, session_id).await;
@@ -688,7 +731,8 @@ impl Relay {
         let (host_id, session_id) = (&registration.host_id, &registration.session_id);
         let folder = &registration.local_session_directory;
         let to_host = |path: &str| local_path_to_host(path, &registration.place.roots, platform);
-        pushed.hooks_directory = to_forward_slash(&wsl_hook_paths(&to_host(folder), platform).directory);
+        pushed.hooks_directory =
+            to_forward_slash(&wsl_hook_paths(&to_host(folder), platform).directory);
 
         let mut files = Vec::new();
         for name in ["settings.json", "mcp.json"] {
@@ -711,10 +755,19 @@ impl Relay {
             );
         }
         let script = to_forward_slash(&to_host(&local_hooks.script));
-        files.extend(self.file_to_send(&local_hooks.script, script, 0o755).await?);
-        pushed.paths.extend(files.iter().map(|file| file.path.clone()));
+        files.extend(
+            self.file_to_send(&local_hooks.script, script, 0o755)
+                .await?,
+        );
+        pushed
+            .paths
+            .extend(files.iter().map(|file| file.path.clone()));
         let folders = HOOK_FOLDERS.map(|name| format!("{}/{name}", pushed.hooks_directory));
-        let sent = if registration.reattach { Vec::new() } else { files };
+        let sent = if registration.reattach {
+            Vec::new()
+        } else {
+            files
+        };
         self.deps
             .files
             .write_files(host_id, sent, Some(folders.to_vec()))
@@ -730,10 +783,10 @@ impl Relay {
             }
         }
         let status_file = to_forward_slash(&to_host(&registration.status_output_path));
-        let watched = self
-            .deps
-            .files
-            .watch_hooks(host_id, session_id, &pushed.hooks_directory, &status_file);
+        let watched =
+            self.deps
+                .files
+                .watch_hooks(host_id, session_id, &pushed.hooks_directory, &status_file);
         watched.await?;
         if let Some(seed) = &registration.resume_seed {
             self.copy_resume_seed(registration, seed).await;
@@ -766,10 +819,10 @@ impl Relay {
         }
         let (host_id, session_id) = (&registration.host_id, &registration.session_id);
         let has_searches = !request.searches.is_empty();
-        let watched = self
-            .deps
-            .files
-            .watch_files(host_id, session_id, request.files, request.searches);
+        let watched =
+            self.deps
+                .files
+                .watch_files(host_id, session_id, request.files, request.searches);
         match watched.await {
             Ok(answer) => {
                 let mut tails = pushed.tails.iter();
@@ -800,7 +853,12 @@ impl Relay {
     }
 
     /// A file of the session folder as it is sent. `None` when it is not there.
-    async fn file_to_send(&self, local_path: &str, path: String, mode: u32) -> Result<Option<HostFileWrite>> {
+    async fn file_to_send(
+        &self,
+        local_path: &str,
+        path: String,
+        mode: u32,
+    ) -> Result<Option<HostFileWrite>> {
         let (disk, asked) = (self.deps.disk.clone(), local_path.to_owned());
         match blocking(move || disk.read_text(&asked)).await {
             Ok(content) => Ok(Some(HostFileWrite {
@@ -824,7 +882,12 @@ impl Relay {
             expect: Some(None),
             keep_existing_mode: None,
         };
-        match self.deps.files.write_files(host_id, vec![launcher], None).await {
+        match self
+            .deps
+            .files
+            .write_files(host_id, vec![launcher], None)
+            .await
+        {
             Ok(result) if result.written == 1 => Ok(()),
             Ok(_) => Err(HostError::new(
                 "The SSH agent launcher could not be staged because its file is already present.",
@@ -832,10 +895,10 @@ impl Relay {
             Err(error) => {
                 // It holds a secret, and the write may have landed though its answer did not.
                 let expect = IndexMap::from([(file_path.to_owned(), contents.to_owned())]);
-                let removed = self
-                    .deps
-                    .files
-                    .remove_files(host_id, vec![file_path.to_owned()], Some(expect));
+                let removed =
+                    self.deps
+                        .files
+                        .remove_files(host_id, vec![file_path.to_owned()], Some(expect));
                 if let Err(error) = removed.await {
                     self.log(&format!(
                         "could not remove the SSH agent launcher: {}",
@@ -847,7 +910,11 @@ impl Relay {
         }
     }
 
-    async fn copy_resume_seed(&self, registration: &RemoteSessionRegistration, seed: &RemoteResumeSeed) {
+    async fn copy_resume_seed(
+        &self,
+        registration: &RemoteSessionRegistration,
+        seed: &RemoteResumeSeed,
+    ) {
         if let Err(error) = self.run_resume_seed(registration, seed).await {
             self.report(&error, "resume_seed");
             self.log(&format!(
@@ -915,7 +982,10 @@ impl Relay {
             .collect();
         let removed = async {
             self.deps.files.remove_files(host_id, files, None).await?;
-            self.deps.files.remove_empty_directories(host_id, folders).await
+            self.deps
+                .files
+                .remove_empty_directories(host_id, folders)
+                .await
         };
         if let Err(error) = removed.await {
             self.log(&format!(

@@ -9,7 +9,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_analytics::analytics::{caught::Caught, run_state::Tags};
 
 use crate::app::{ErrorFacts, FixedTags, Reports};

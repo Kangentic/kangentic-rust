@@ -26,7 +26,8 @@ impl<PageElement> Default for TerminalAnchors<PageElement> {
 impl<PageElement: Element> TerminalAnchors<PageElement> {
     /// Adds an element for a session. Without either, it does nothing.
     pub fn register(&self, session_id: Option<&str>, element: Option<PageElement>) -> Registration {
-        let (Some(session_id), Some(element)) = (session_id.filter(|id| !id.is_empty()), element) else {
+        let (Some(session_id), Some(element)) = (session_id.filter(|id| !id.is_empty()), element)
+        else {
             return Registration::default();
         };
         let session_id = session_id.to_owned();

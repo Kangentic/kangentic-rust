@@ -51,7 +51,9 @@ pub struct StatFields {
 }
 
 fn words(text: &str) -> impl Iterator<Item = &str> {
-    js::trim(text).split(js::is_space).filter(|word| !word.is_empty())
+    js::trim(text)
+        .split(js::is_space)
+        .filter(|word| !word.is_empty())
 }
 
 /// Reads `/proc/<pid>/stat`. The name of the command stands in parentheses and can hold spaces and
@@ -72,12 +74,20 @@ fn has_zygote_flags(files: &dyn Files, proc_root: &str, pid: i64) -> bool {
     };
     // A process that wrote its own title has spaces where the others have a zero byte.
     let is_break = |character| character == '\0' || js::is_space(character);
-    let has = |flag| command_line.split(is_break).any(|argument| argument == flag);
+    let has = |flag| {
+        command_line
+            .split(is_break)
+            .any(|argument| argument == flag)
+    };
     has("--type=zygote") && has("--no-zygote-sandbox")
 }
 
 /// The browser's children, as each of its threads lists them. `None` where the kernel has no such lists.
-fn children_from_tasks(files: &dyn Files, proc_root: &str, browser_pid: u32) -> Option<IndexSet<i64>> {
+fn children_from_tasks(
+    files: &dyn Files,
+    proc_root: &str,
+    browser_pid: u32,
+) -> Option<IndexSet<i64>> {
     let tasks = format!("{proc_root}/{browser_pid}/task");
     let mut children = None;
     for task in files.names_in(&tasks).ok()? {
@@ -109,7 +119,11 @@ fn children_by_scan(files: &dyn Files, proc_root: &str, browser_pid: u32) -> Ind
 /// The browser's zygote that runs with no sandbox. The GPU process has the same flags, but is the zygote's
 /// child and not the browser's.
 #[must_use]
-pub fn find_unsandboxed_zygote_pid(files: &dyn Files, proc_root: &str, browser_pid: u32) -> Option<i64> {
+pub fn find_unsandboxed_zygote_pid(
+    files: &dyn Files,
+    proc_root: &str,
+    browser_pid: u32,
+) -> Option<i64> {
     let children = children_from_tasks(files, proc_root, browser_pid)
         .unwrap_or_else(|| children_by_scan(files, proc_root, browser_pid));
     children
@@ -143,7 +157,11 @@ fn scheduling_entities(files: &dyn Files, proc_root: &str) -> Option<Number> {
     let load_average = files.read_text(&format!("{proc_root}/loadavg")).ok()?;
     let total = words(&load_average).nth(3)?.split('/').nth(1)?;
     // `Number('')` is 0.
-    let total: i64 = if total.is_empty() { 0 } else { total.parse().ok()? };
+    let total: i64 = if total.is_empty() {
+        0
+    } else {
+        total.parse().ok()?
+    };
     Some(total.into())
 }
 

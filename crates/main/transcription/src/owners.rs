@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, SystemTime};
 
 use kangentic_shared_types::{
-    DictationStartOutcome, DictationStartRefusal, DictationStartRefusalRefused, DictationStartResult,
+    DictationStartOutcome, DictationStartRefusal, DictationStartRefusalRefused,
+    DictationStartResult,
 };
 
 use crate::locks::lock;
@@ -208,7 +209,11 @@ struct Starting<'owners, Window: DictationWindow> {
 impl<Window: DictationWindow> Drop for Starting<'_, Window> {
     fn drop(&mut self) {
         let mut state = lock(self.state);
-        if let Some(position) = state.starting.iter().position(|window| window == self.window) {
+        if let Some(position) = state
+            .starting
+            .iter()
+            .position(|window| window == self.window)
+        {
             state.starting.remove(position);
         }
     }

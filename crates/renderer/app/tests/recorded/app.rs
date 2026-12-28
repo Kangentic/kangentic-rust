@@ -59,7 +59,8 @@ fn as_late_as_the_original(steps: &[Vec<Value>], lines: Vec<Vec<Value>>) -> Vec<
     for (step, lines) in steps.iter().zip(lines) {
         moved.push(match step[0].as_str().unwrap() {
             "push" => {
-                let (loads, others): (Vec<Value>, Vec<Value>) = lines.into_iter().partition(is_load);
+                let (loads, others): (Vec<Value>, Vec<Value>) =
+                    lines.into_iter().partition(is_load);
                 waited = 0.0;
                 early.extend(loads);
                 others

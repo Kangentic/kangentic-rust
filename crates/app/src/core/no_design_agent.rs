@@ -8,7 +8,8 @@ use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_artifacts::error::{ArtifactError, Result};
 use kangentic_artifacts::outside::{
-    AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles, TaskAgents,
+    AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles,
+    TaskAgents,
 };
 use kangentic_ipc_task_handlers::local_artifacts::TaskDesigner;
 use kangentic_shared_types::BoardPromptSendResultOutcome;
@@ -79,7 +80,10 @@ impl TaskAgents for NoDesignAgent {
 
 #[async_trait]
 impl AgentTerminals for NoDesignAgent {
-    async fn paste(&self, _paste: AgentPaste) -> std::result::Result<(), PasteFailure<ArtifactError>> {
+    async fn paste(
+        &self,
+        _paste: AgentPaste,
+    ) -> std::result::Result<(), PasteFailure<ArtifactError>> {
         Err(PasteFailure::Other(no_session()))
     }
 }

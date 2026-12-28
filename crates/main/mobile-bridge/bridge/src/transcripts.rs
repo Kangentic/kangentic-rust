@@ -6,8 +6,12 @@ use std::sync::Arc;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_protocol::events::payloads::{TranscriptEventPayload, parse_transcript_event_payload};
-use kangentic_retrieval_index::calls::{CallTimeout, RetrievalCalls, RetrievalRequest, call, notify};
+use kangentic_protocol::events::payloads::{
+    TranscriptEventPayload, parse_transcript_event_payload,
+};
+use kangentic_retrieval_index::calls::{
+    CallTimeout, RetrievalCalls, RetrievalRequest, call, notify,
+};
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, RemoteTargets, collect_remote_targets,
 };
@@ -69,7 +73,9 @@ pub struct TranscriptSyncRequest {
     pub remote_targets: RemoteTargets,
 }
 
-fn payloads<'de, From: Deserializer<'de>>(from: From) -> Result<Vec<TranscriptEventPayload>, From::Error> {
+fn payloads<'de, From: Deserializer<'de>>(
+    from: From,
+) -> Result<Vec<TranscriptEventPayload>, From::Error> {
     let payloads = Vec::<Value>::deserialize(from)?;
     let read = payloads.iter().map(parse_transcript_event_payload);
     read.collect::<Result<_, _>>().map_err(From::Error::custom)

@@ -37,8 +37,10 @@ pub trait TerminalHosts {
     fn is_connected(&self, host_id: &str) -> bool;
 
     /// `hostService.snapshot(hostId)`: the sessions the host has.
-    fn sessions(&self, host_id: &str)
-    -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, HostError>>;
+    fn sessions(
+        &self,
+        host_id: &str,
+    ) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, HostError>>;
 
     /// `resolveRemoteLaunch`
     fn resolve_launch<'a>(
@@ -155,12 +157,19 @@ impl RemoteCommandTerminals {
         let Some(remote) = &input.remote else {
             return Ok(None);
         };
-        let slot = input.command_terminal_slot.as_ref().and_then(Option::as_ref);
+        let slot = input
+            .command_terminal_slot
+            .as_ref()
+            .and_then(Option::as_ref);
         let slot = slot.filter(|slot| is_command_terminal_slot_id(slot));
-        let (Some(id), Some(slot), Some(agent_name)) =
-            (given(input.id.as_ref()), slot, given(input.agent_name.as_ref()))
-        else {
-            return Err("A remote Command Terminal needs a persistent session id, slot and agent.".into());
+        let (Some(id), Some(slot), Some(agent_name)) = (
+            given(input.id.as_ref()),
+            slot,
+            given(input.agent_name.as_ref()),
+        ) else {
+            return Err(
+                "A remote Command Terminal needs a persistent session id, slot and agent.".into(),
+            );
         };
         let grid = input.restored_grid.as_ref();
         let record = RemoteCommandTerminalRecord {
@@ -224,7 +233,8 @@ impl RemoteCommandTerminals {
         agent_session_id: &str,
     ) -> Result<(), Failure> {
         if let Some(database) = self.parts.repos.databases.existing(project_id)? {
-            RemoteCommandTerminalRepository::new(&database).set_conversation(session_id, agent_session_id)?;
+            RemoteCommandTerminalRepository::new(&database)
+                .set_conversation(session_id, agent_session_id)?;
         }
         Ok(())
     }
@@ -291,7 +301,9 @@ impl RemoteCommandTerminals {
             terminals.recoveries.borrow_mut().remove(&project.id);
         };
         let recovery = recovery.boxed_local().shared();
-        self.recoveries.borrow_mut().insert(project_id, recovery.clone());
+        self.recoveries
+            .borrow_mut()
+            .insert(project_id, recovery.clone());
         detach(&*self.parts.background, recovery.clone());
         recovery.boxed_local()
     }
@@ -353,8 +365,9 @@ impl RemoteCommandTerminals {
         if parts.app.is_shutting_down() {
             return Ok(());
         }
-        let launch = launch
-            .filter(|launch| launch.remote.host_id == record.host_id && launch.remote.cwd == record.host_cwd);
+        let launch = launch.filter(|launch| {
+            launch.remote.host_id == record.host_id && launch.remote.cwd == record.host_cwd
+        });
         let Some(launch) = launch else {
             return end();
         };
@@ -421,7 +434,9 @@ impl RemoteCommandTerminals {
                         .sessions
                         .rename_command_terminal(&session.id, known.label.as_deref());
                 } else if let Some(label) = given(known.label.as_ref()) {
-                    parts.sessions.set_command_terminal_label(&session.id, label);
+                    parts
+                        .sessions
+                        .set_command_terminal_label(&session.id, label);
                 }
             }
             let now = parts.sessions.get(&session.id);
@@ -429,12 +444,14 @@ impl RemoteCommandTerminals {
                 .and_then(|session| session.agent_session_id)
                 .or(session.agent_session_id);
             if let Some(agent_session_id) = given(agent_session_id.as_ref()) {
-                parts.sessions.announce_agent_session_id(AgentSessionReport {
-                    session_id: &session.id,
-                    task_id: &session.task_id,
-                    project_id: &project.id,
-                    agent_session_id,
-                });
+                parts
+                    .sessions
+                    .announce_agent_session_id(AgentSessionReport {
+                        session_id: &session.id,
+                        task_id: &session.task_id,
+                        project_id: &project.id,
+                        agent_session_id,
+                    });
             }
             return Ok(());
         }
@@ -447,12 +464,18 @@ impl RemoteCommandTerminals {
     }
 }
 
-fn find_alive<'a>(sessions: &'a [HelperSessionRecord], session_id: &str) -> Option<&'a HelperSessionRecord> {
+fn find_alive<'a>(
+    sessions: &'a [HelperSessionRecord],
+    session_id: &str,
+) -> Option<&'a HelperSessionRecord> {
     let mut sessions = sessions.iter();
     sessions.find(|session| session.session_id == session_id && session.alive)
 }
 
-fn restored_grid(cols: Option<Number>, rows: Option<Number>) -> Option<SpawnSessionInputRestoredGrid> {
+fn restored_grid(
+    cols: Option<Number>,
+    rows: Option<Number>,
+) -> Option<SpawnSessionInputRestoredGrid> {
     let is_size = |size: &Number| size.get() != 0.0;
     Some(SpawnSessionInputRestoredGrid {
         cols: cols.filter(is_size)?,

@@ -3,8 +3,8 @@
 use kangentic_shared_types::PastedImageCapability;
 
 use crate::utils::{
-    escape_for_double_quoted_shell, is_bare_shell_token, is_cmd_shell, is_fish_shell, is_nushell_shell,
-    is_unix_like_shell, quote_for_fish, quote_for_nushell,
+    escape_for_double_quoted_shell, is_bare_shell_token, is_cmd_shell, is_fish_shell,
+    is_nushell_shell, is_unix_like_shell, quote_for_fish, quote_for_nushell,
 };
 
 /// A Windows path as the shell names it: `/mnt/c/x` in WSL, `/c/x` in Git Bash.
@@ -99,17 +99,24 @@ pub fn resolve_image_paste_text(
     };
     match &capability.pasted_image_native_extensions {
         Some(extensions) if is_native_image(file_path, extensions) => quoted_path.to_owned(),
-        _ => format_image_reference(quoted_path, capability.pasted_image_reference_template.as_deref()),
+        _ => format_image_reference(
+            quoted_path,
+            capability.pasted_image_reference_template.as_deref(),
+        ),
     }
 }
 
 /// Whether to turn the image into a PNG first, because the agent attaches that and not this.
 #[must_use]
-pub fn needs_image_normalization(file_path: &str, capability: Option<&PastedImageCapability>) -> bool {
+pub fn needs_image_normalization(
+    file_path: &str,
+    capability: Option<&PastedImageCapability>,
+) -> bool {
     capability
         .and_then(|capability| capability.pasted_image_native_extensions.as_ref())
         .is_some_and(|extensions| {
-            extensions.iter().any(|extension| extension == "png") && !is_native_image(file_path, extensions)
+            extensions.iter().any(|extension| extension == "png")
+                && !is_native_image(file_path, extensions)
         })
 }
 

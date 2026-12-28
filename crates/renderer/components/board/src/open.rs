@@ -67,7 +67,11 @@ pub trait BoardOthers {
     /// `useQueuePlace`
     fn use_queue_place(&self, session_id: Option<&str>) -> Option<QueuedPlace>;
     /// `useProjectBoardPrompts`
-    fn use_project_board_prompts(&self, project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>>;
+    fn use_project_board_prompts(
+        &self,
+        project_path: Option<&str>,
+        is_on: bool,
+    ) -> Rc<Vec<BoardPrompt>>;
 
     /// `isPopOutWindow`
     fn is_pop_out_window(&self) -> bool {
@@ -93,7 +97,11 @@ pub trait BoardOthers {
     /// `canWait`: whether a task can be made to wait for another.
     fn can_wait(&self, task: &WorkflowViewTask) -> bool;
     /// `transitiveReduction`: the links without those that others already say.
-    fn transitive_reduction(&self, keys: &[String], links: &[WorkflowViewLink]) -> Vec<WorkflowViewLink>;
+    fn transitive_reduction(
+        &self,
+        keys: &[String],
+        links: &[WorkflowViewLink],
+    ) -> Vec<WorkflowViewLink>;
     /// `currentWorkflowOrigin`
     fn current_workflow_origin(&self) -> Option<WorkflowOrigin>;
 

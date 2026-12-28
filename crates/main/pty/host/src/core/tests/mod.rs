@@ -46,7 +46,8 @@ use self::screen::ScreenGrid;
 use super::agent::TerminalAgent;
 use super::handle::PtyHostCore;
 use super::terminal::{
-    StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart, TerminalStarter,
+    StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart,
+    TerminalStarter,
 };
 use super::{
     Core, CoreDeps, CoreParts, CreateAppNap, CreateReaper, ListAll, LoadOrphanApi, PromptDrafts,
@@ -135,9 +136,13 @@ impl Terminal for FakeTerminal {
 
     fn resize(&self, columns: u32, rows: u32) -> io::Result<()> {
         if self.has_ended.get() {
-            return Err(io::Error::other("Cannot resize a pty that has already exited"));
+            return Err(io::Error::other(
+                "Cannot resize a pty that has already exited",
+            ));
         }
-        self.called.borrow_mut().push(format!("resize {columns}x{rows}"));
+        self.called
+            .borrow_mut()
+            .push(format!("resize {columns}x{rows}"));
         Ok(())
     }
 
@@ -312,7 +317,10 @@ impl PromptDrafts for Drafts {
     }
 
     fn get(&self, session_id: &str) -> Option<String> {
-        self.0.get(session_id).filter(|draft| !draft.is_empty()).cloned()
+        self.0
+            .get(session_id)
+            .filter(|draft| !draft.is_empty())
+            .cloned()
     }
 
     fn clear(&mut self, session_id: &str) {
@@ -339,13 +347,19 @@ impl KeptTranscripts {
 
 impl Transcripts for KeptTranscripts {
     fn append(&self, project_id: &str, session_id: &str, text: &str) {
-        let kept = (project_id.to_owned(), session_id.to_owned(), text.to_owned());
+        let kept = (
+            project_id.to_owned(),
+            session_id.to_owned(),
+            text.to_owned(),
+        );
         self.kept.borrow_mut().push(kept);
     }
 
     fn close_project(&self, project_id: &str) -> LocalBoxFuture<'static, ()> {
         let (closed, is_closed) = oneshot::channel();
-        self.closing.borrow_mut().push((project_id.to_owned(), closed));
+        self.closing
+            .borrow_mut()
+            .push((project_id.to_owned(), closed));
         is_closed.map(|_| ()).boxed_local()
     }
 
@@ -366,7 +380,8 @@ impl SetClock {
     }
 
     fn set(&self, now_ms: i64) {
-        self.start_ms.store(now_ms - self.elapsed_ms(), Ordering::Relaxed);
+        self.start_ms
+            .store(now_ms - self.elapsed_ms(), Ordering::Relaxed);
     }
 }
 
@@ -613,7 +628,8 @@ impl Rig {
     }
 
     async fn show(&self, session_ids: &[&str]) {
-        let show = json!({ "type": "setRendererFocus", "rendererId": WINDOW, "sessionIds": session_ids });
+        let show =
+            json!({ "type": "setRendererFocus", "rendererId": WINDOW, "sessionIds": session_ids });
         self.command(show).await;
     }
 
@@ -663,7 +679,10 @@ impl Rig {
 
     /// Everything the windows were shown.
     fn shown(&self) -> String {
-        self.of("data").iter().map(|event| text(&event["data"])).collect()
+        self.of("data")
+            .iter()
+            .map(|event| text(&event["data"]))
+            .collect()
     }
 
     /// The numbers of the pipeline of a session.
@@ -671,7 +690,11 @@ impl Rig {
         let diagnostics = self.answer("getDiagnostics", json!({})).await;
         let pipeline = diagnostics["pipeline"].as_array().unwrap();
         let of_session = |entry: &&Value| entry["sessionId"] == session_id;
-        pipeline.iter().find(of_session).cloned().unwrap_or_default()
+        pipeline
+            .iter()
+            .find(of_session)
+            .cloned()
+            .unwrap_or_default()
     }
 
     async fn raw_scrollback(&self, session_id: &str) -> String {

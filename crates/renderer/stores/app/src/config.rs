@@ -10,9 +10,9 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::agent::{has_model_id_shape, parse_model_id};
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfig, CommandTerminalPanelPlaces, CommandTerminalRailState, ConfigPatch,
-    ConfigSetResult, DesignGuideEdit, GitDetectResult, Number, OnboardingBaseline, OnboardingStepKey,
-    OrUnknown, SerializedWorkspace, ThemeChoice, ThemeMode,
+    AgentDetectionInfo, AppConfig, CommandTerminalPanelPlaces, CommandTerminalRailState,
+    ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult, Number, OnboardingBaseline,
+    OnboardingStepKey, OrUnknown, SerializedWorkspace, ThemeChoice, ThemeMode,
 };
 use kangentic_ui_utils_board::command_terminal_panel::read_panel_places;
 use serde_json::{Map, Value, json};
@@ -38,7 +38,11 @@ pub trait ConfigWindow: Window {
     /// `config.getProjectOverridesByPath`
     fn project_overrides(&self, project_path: &str) -> Answer<Option<ConfigPatch>>;
     /// `config.setProjectOverridesByPath`
-    fn set_project_overrides(&self, project_path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult>;
+    fn set_project_overrides(
+        &self,
+        project_path: &str,
+        overrides: &ConfigPatch,
+    ) -> Answer<ConfigSetResult>;
     /// `localArtifacts.saveDesignGuide`
     fn save_design_guide(&self, edit: &DesignGuideEdit) -> Answer<ConfigSetResult>;
     /// `app.getVersion`
@@ -104,7 +108,8 @@ impl ConfigState {
                 fetched.workspace_by_project = held.workspace_by_project.clone();
                 fetched.command_terminal_workspace = held.command_terminal_workspace.clone();
                 fetched.command_terminal_panel = held.command_terminal_panel;
-                fetched.command_terminal_panel_by_shape = held.command_terminal_panel_by_shape.clone();
+                fetched.command_terminal_panel_by_shape =
+                    held.command_terminal_panel_by_shape.clone();
             }
         }
         self.config = config.into();
@@ -245,7 +250,10 @@ impl Configs {
         })
     }
 
-    pub fn update_config(&self, patch: ConfigPatch) -> Running<Result<ConfigSetResult, CaughtError>> {
+    pub fn update_config(
+        &self,
+        patch: ConfigPatch,
+    ) -> Running<Result<ConfigSetResult, CaughtError>> {
         let this = self.clone();
         self.start(async move {
             let result = this.window().set_config(&patch).await?;
@@ -258,7 +266,10 @@ impl Configs {
         })
     }
 
-    pub fn save_design_guide(&self, edit: &DesignGuideEdit) -> Running<Result<ConfigSetResult, CaughtError>> {
+    pub fn save_design_guide(
+        &self,
+        edit: &DesignGuideEdit,
+    ) -> Running<Result<ConfigSetResult, CaughtError>> {
         let this = self.clone();
         let saved = self.window().save_design_guide(edit);
         self.start(async move {
@@ -270,16 +281,29 @@ impl Configs {
 
     pub fn mark_project_onboarded(&self, project_id: &str) {
         let state = self.get();
-        let onboarded = state.config.onboarded_project_ids.as_deref().unwrap_or_default();
+        let onboarded = state
+            .config
+            .onboarded_project_ids
+            .as_deref()
+            .unwrap_or_default();
         if !onboarded.iter().any(|known| known == project_id) {
-            let onboarded: Vec<&str> = onboarded.iter().map(String::as_str).chain([project_id]).collect();
+            let onboarded: Vec<&str> = onboarded
+                .iter()
+                .map(String::as_str)
+                .chain([project_id])
+                .collect();
             drop(self.update_config(patch("onboardedProjectIds", json!(onboarded))));
         }
     }
 
     /// Keeps how a project was set up when it was new, once, so that the first steps see what changed.
     pub fn capture_onboarding_baseline(&self, project_id: &str, baseline: OnboardingBaseline) {
-        let mut baselines = self.get().config.onboarding_baseline.clone().unwrap_or_default();
+        let mut baselines = self
+            .get()
+            .config
+            .onboarding_baseline
+            .clone()
+            .unwrap_or_default();
         if !baselines.contains_key(project_id) {
             baselines.insert(project_id.to_owned(), baseline);
             drop(self.update_config(patch("onboardingBaseline", json!(baselines))));
@@ -302,7 +326,9 @@ impl Configs {
             let mut baselines = config.onboarding_baseline.clone().unwrap_or_default();
             baselines.shift_remove(&project_id);
             let mut patch = patch("onboardedProjectIds", json!(onboarded));
-            patch.0.insert("onboardingBaseline".to_owned(), json!(baselines));
+            patch
+                .0
+                .insert("onboardingBaseline".to_owned(), json!(baselines));
             this.update_config(patch).await.map(drop)
         })
     }
@@ -310,7 +336,9 @@ impl Configs {
     fn place_workspace(&self, project_id: &str, workspace: SerializedWorkspace) -> ConfigPatch {
         let mut workspaces = self.get().global_config.workspace_by_project.clone();
         workspaces.insert(project_id.to_owned(), workspace);
-        self.set(|state| state.change_both(|config| config.workspace_by_project.clone_from(&workspaces)));
+        self.set(|state| {
+            state.change_both(|config| config.workspace_by_project.clone_from(&workspaces))
+        });
         patch("workspaceByProject", json!(workspaces))
     }
 
@@ -393,18 +421,27 @@ impl Configs {
     }
 
     pub fn save_command_terminal_open_project(&self, project_id: Option<&str>) {
-        self.save_both("commandTerminalOpenProjectId", json!(project_id), |config| {
-            config.command_terminal_open_project_id = project_id.map(str::to_owned);
-        });
+        self.save_both(
+            "commandTerminalOpenProjectId",
+            json!(project_id),
+            |config| {
+                config.command_terminal_open_project_id = project_id.map(str::to_owned);
+            },
+        );
     }
 
     fn place_monitor_workspace(&self, workspace: &SerializedWorkspace) -> ConfigPatch {
-        self.set(|state| state.change_both(|config| config.monitor_workspace = Some(workspace.clone())));
+        self.set(|state| {
+            state.change_both(|config| config.monitor_workspace = Some(workspace.clone()))
+        });
         patch("monitorWorkspace", json!(workspace))
     }
 
     pub fn save_monitor_workspace(&self, workspace: &SerializedWorkspace) {
-        drop(self.window().set_config(&self.place_monitor_workspace(workspace)));
+        drop(
+            self.window()
+                .set_config(&self.place_monitor_workspace(workspace)),
+        );
     }
 
     pub fn flush_monitor_workspace(&self, workspace: &SerializedWorkspace) {
@@ -457,7 +494,12 @@ impl Configs {
         drop(self.update_config(patch("discoveredModelsByAgent", json!(by_agent))));
     }
 
-    pub fn remember_model_context_window(&self, agent: &str, model: &str, context_window_size: Number) {
+    pub fn remember_model_context_window(
+        &self,
+        agent: &str,
+        model: &str,
+        context_window_size: Number,
+    ) {
         if agent.is_empty() || model.is_empty() {
             return;
         }
@@ -466,7 +508,11 @@ impl Configs {
             return;
         }
         let base_id = parse_model_id(model).base_id;
-        let mut by_agent = self.get().config.discovered_context_windows_by_agent.clone();
+        let mut by_agent = self
+            .get()
+            .config
+            .discovered_context_windows_by_agent
+            .clone();
         let windows = by_agent.entry(agent.to_owned()).or_default();
         if windows.get(&base_id) == Some(&context_window_size) {
             return;
@@ -480,13 +526,18 @@ impl Configs {
         let rescan = &self.0.memory.rescan;
         match rescan.get() {
             Rescan::UnderWay => return,
-            Rescan::EndedAt(ended) if self.window().now() - ended < MODEL_RESCAN_COOLDOWN_MS => return,
+            Rescan::EndedAt(ended) if self.window().now() - ended < MODEL_RESCAN_COOLDOWN_MS => {
+                return;
+            }
             Rescan::Never | Rescan::EndedAt(_) => rescan.set(Rescan::UnderWay),
         }
         let this = self.clone();
         drop(self.start(async move {
             drop(this.load_agent_list(Some(true)).await);
-            this.0.memory.rescan.set(Rescan::EndedAt(this.window().now()));
+            this.0
+                .memory
+                .rescan
+                .set(Rescan::EndedAt(this.window().now()));
         }));
     }
 
@@ -515,7 +566,12 @@ impl Configs {
         open
     }
 
-    pub fn open_project_settings(&self, project_path: &str, project_name: &str, initial_tab: Option<&str>) {
+    pub fn open_project_settings(
+        &self,
+        project_path: &str,
+        project_name: &str,
+        initial_tab: Option<&str>,
+    ) {
         self.set(|state| {
             if state.project_settings_path.as_deref() != Some(project_path) {
                 state.project_overrides = None;
@@ -523,7 +579,8 @@ impl Configs {
             state.settings_open = true;
             state.project_settings_path = Some(project_path.to_owned());
             state.project_settings_project_name = Some(project_name.to_owned());
-            state.project_settings_initial_tab = initial_tab.filter(|tab| !tab.is_empty()).map(str::to_owned);
+            state.project_settings_initial_tab =
+                initial_tab.filter(|tab| !tab.is_empty()).map(str::to_owned);
         });
         let this = self.clone();
         drop(self.start(async move {
@@ -577,11 +634,17 @@ impl Configs {
         }
         .boxed_local()
         .shared();
-        self.0.memory.last_override_write.replace(Some(write.clone()));
+        self.0
+            .memory
+            .last_override_write
+            .replace(Some(write.clone()));
         self.start(write)
     }
 
-    async fn write_project_override(&self, asked: AskedOverride) -> Result<ConfigSetResult, CaughtError> {
+    async fn write_project_override(
+        &self,
+        asked: AskedOverride,
+    ) -> Result<ConfigSetResult, CaughtError> {
         let from_saved = matches!(asked.edit, OverrideEdit::FromSaved(_));
         let path = match &asked.target {
             Some(target) => Some(target.clone()),
@@ -593,7 +656,10 @@ impl Configs {
         };
         let shown = self.get().project_overrides.clone();
         let current = if from_saved {
-            self.window().project_overrides(&path).await?.unwrap_or_default()
+            self.window()
+                .project_overrides(&path)
+                .await?
+                .unwrap_or_default()
         } else if asked.target.is_none() {
             shown
                 .or(asked.overrides)
@@ -602,7 +668,10 @@ impl Configs {
         } else if let Some(shown) = shown.filter(|_| self.shows(&path)) {
             ConfigPatch::clone(&shown)
         } else {
-            self.window().project_overrides(&path).await?.unwrap_or_default()
+            self.window()
+                .project_overrides(&path)
+                .await?
+                .unwrap_or_default()
         };
         let patch = match asked.edit {
             OverrideEdit::Patch(patch) => patch,
@@ -677,8 +746,11 @@ fn with_overrides(global: &AppConfig, overrides: &ConfigPatch) -> Option<AppConf
     let over_global = |overrides: &Map<String, Value>| -> Option<AppConfig> {
         serde_json::from_value(deep_merge_config(global.clone(), overrides).into()).ok()
     };
-    over_global(&overrides.0)
-        .or_else(|| over_global(&fitting_part(&overrides.0, &|part| over_global(part).is_some())))
+    over_global(&overrides.0).or_else(|| {
+        over_global(&fitting_part(&overrides.0, &|part| {
+            over_global(part).is_some()
+        }))
+    })
 }
 
 /// The values that fit, each tried with those before it. Of an object that does not fit, the part that does.

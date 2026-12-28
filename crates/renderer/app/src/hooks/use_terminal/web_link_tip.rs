@@ -12,8 +12,8 @@ use kangentic_ui_utils_text::terminal_links::link_tip::{
 };
 use kangentic_ui_utils_text::tooltip::{
     KEY_CHIP_CLASS, LABEL_TIP_ROW_CLASS, LABEL_TIP_TEXT_CLASS, STACK_TIP_HEAD_CLASS,
-    STACK_TIP_ROW_KEYS_CLASS, STACK_TIP_ROWS_CLASS, STACK_TIP_RULE_CLASS, TIP_KEYS_CLASS, TipSide, TipSize,
-    place_tip,
+    STACK_TIP_ROW_KEYS_CLASS, STACK_TIP_ROWS_CLASS, STACK_TIP_RULE_CLASS, TIP_KEYS_CLASS, TipSide,
+    TipSize, place_tip,
 };
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Document, Element, HtmlElement, KeyboardEvent};
@@ -91,7 +91,10 @@ impl WebLinkTip {
         let missing = || JsValue::from("the page has no document");
         let document = self.terminal.root().owner_document().ok_or_else(missing)?;
         let element = element_of(&document, tip)?;
-        document.body().ok_or_else(missing)?.append_child(&element)?;
+        document
+            .body()
+            .ok_or_else(missing)?
+            .append_child(&element)?;
         place(&element, tip)?;
         Ok(element.into())
     }

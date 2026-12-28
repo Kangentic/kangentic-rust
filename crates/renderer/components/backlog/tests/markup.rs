@@ -214,7 +214,10 @@ fn component(name: &str) -> Element {
         "issue items one" => kebab(vec![linear()]),
         "issue items two" => kebab(vec![github(1, None), linear()]),
         "issues empty" => issues(vec![], TaskIssueLinkChanges::default()),
-        "issues saved" => issues(vec![github(1, None), linear()], TaskIssueLinkChanges::default()),
+        "issues saved" => issues(
+            vec![github(1, None), linear()],
+            TaskIssueLinkChanges::default(),
+        ),
         "issues changed" => issues(
             vec![github(1, None), linear()],
             TaskIssueLinkChanges {

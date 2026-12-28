@@ -2,7 +2,8 @@
 //! `workflow-step-condition.ts`.
 
 use kangentic_shared_content::automations::final_line_match::{
-    final_match_line, shown_final_line, text_match_can_match, text_match_matches, text_match_source_of,
+    final_match_line, shown_final_line, text_match_can_match, text_match_matches,
+    text_match_source_of,
 };
 use kangentic_shared_content::automations::manifest::{
     AutomationColumnFacts, automation_move_target_name, automation_moves_task, can_column_run,
@@ -29,7 +30,11 @@ pub struct StepRoute {
 }
 
 #[must_use]
-pub fn describe_step_route(columns: &[Swimlane], route: Route<'_>, current_column_id: &str) -> StepRoute {
+pub fn describe_step_route(
+    columns: &[Swimlane],
+    route: Route<'_>,
+    current_column_id: &str,
+) -> StepRoute {
     let on_route = route_columns(columns, route);
     let next = next_on_route(columns, route, current_column_id);
     let names = on_route.iter().copied().chain(done_column(columns));
@@ -134,7 +139,10 @@ impl WorkflowBlocker {
 
 /// The question for each blocker, in the order they are asked.
 #[must_use]
-pub fn workflow_blocker_conditions(column_name: &str, base_branch: &str) -> [(WorkflowBlocker, String); 2] {
+pub fn workflow_blocker_conditions(
+    column_name: &str,
+    base_branch: &str,
+) -> [(WorkflowBlocker, String); 2] {
     [
         (
             WorkflowBlocker::Resource,
@@ -163,7 +171,11 @@ pub struct StepExitRow {
 
 /// Why a row whose line matches does not move the task.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum StepExitConditionHold {
     /// Its Condition answered no.
     NotMet {
@@ -202,7 +214,10 @@ impl StepExitVerdict {
     };
 
     fn refused(reason: String) -> Self {
-        Self::Refused { accepted: Is, reason }
+        Self::Refused {
+            accepted: Is,
+            reason,
+        }
     }
 }
 
@@ -217,7 +232,11 @@ pub fn column_exit_rows(
 ) -> Vec<StepExitRow> {
     let mut exit_rows = Vec::new();
     for row in turn_end_rows {
-        let Some(final_line) = row.final_line.as_ref().filter(|_| rules.has_final_line(row)) else {
+        let Some(final_line) = row
+            .final_line
+            .as_ref()
+            .filter(|_| rules.has_final_line(row))
+        else {
             continue;
         };
         let Some(target) = turn_end_move_target(rules, row, columns, column, route) else {
@@ -262,7 +281,10 @@ fn turn_end_move_target(
     column: &Swimlane,
     route: Option<Route<'_>>,
 ) -> Option<Result<Swimlane, String>> {
-    let automation_type = row.r#type.known().filter(|kind| automation_moves_task(*kind))?;
+    let automation_type = row
+        .r#type
+        .known()
+        .filter(|kind| automation_moves_task(*kind))?;
     let facts = AutomationColumnFacts {
         auto_spawn: column.auto_spawn,
         role: role_of(column),

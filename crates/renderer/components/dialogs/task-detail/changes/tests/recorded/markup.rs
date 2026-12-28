@@ -67,7 +67,9 @@ fn as_react(part: &str) -> String {
             let properties = style
                 .split(';')
                 .map(|property| property.trim().replace(": ", ":"));
-            let set: Vec<String> = properties.filter(|property| !property.ends_with(':')).collect();
+            let set: Vec<String> = properties
+                .filter(|property| !property.ends_with(':'))
+                .collect();
             format!("style={}", set.join(";"))
         }
         Some((name, value)) => format!("{}={value}", name.to_lowercase()),
@@ -77,7 +79,12 @@ fn as_react(part: &str) -> String {
 
 /// What a component draws first, taken apart as the recording is.
 fn drawn(draw: impl Fn() -> Element + 'static) -> Vec<String> {
-    let mut page = VirtualDom::new_with_props(Drawn, DrawnProps { draw: Rc::new(draw) });
+    let mut page = VirtualDom::new_with_props(
+        Drawn,
+        DrawnProps {
+            draw: Rc::new(draw),
+        },
+    );
     page.rebuild_in_place();
     let pieces = pieces::pieces(&dioxus_ssr::render(&page)).into_iter();
     pieces
@@ -87,7 +94,9 @@ fn drawn(draw: impl Fn() -> Element + 'static) -> Vec<String> {
             }
             let is_area = piece.starts_with("<textarea");
             // React writes the text of an area into it, and an empty one not at all.
-            let parts = piece.split(" | ").filter(|part| !(is_area && *part == "value="));
+            let parts = piece
+                .split(" | ")
+                .filter(|part| !(is_area && *part == "value="));
             parts.map(as_react).collect::<Vec<_>>().join(" | ")
         })
         .collect()
@@ -100,7 +109,10 @@ fn cases(name: &str) -> Vec<Case> {
 #[test]
 fn draws_two_pictures_as_the_original_does() {
     for case in cases("image-diff-view") {
-        let side = |index: usize| case.argument::<Option<DiffImageSide>>(index).map(Shared::new);
+        let side = |index: usize| {
+            case.argument::<Option<DiffImageSide>>(index)
+                .map(Shared::new)
+        };
         let image = DiffImageContent {
             original: side(0),
             modified: side(1),

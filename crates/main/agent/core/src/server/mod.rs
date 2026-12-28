@@ -15,8 +15,8 @@ mod tools_of_caller;
 
 pub use live_app::{LiveApp, ServerSessions};
 pub use tools_of_caller::{
-    AgentServerParts, BrowserConfigReader, BrowserParts, CapturePlaces, DevtoolsRegister, LiveAppReader,
-    ProjectsOfRequest,
+    AgentServerParts, BrowserConfigReader, BrowserParts, CapturePlaces, DevtoolsRegister,
+    LiveAppReader, ProjectsOfRequest,
 };
 
 use tools_of_caller::ToolsOfCaller;
@@ -50,7 +50,10 @@ impl AgentServer {
     /// # Errors
     /// When the address cannot be listened on. The app goes on without the server, and keeps why in
     /// [`McpServerStartFailure`](crate::server_start_failure::McpServerStartFailure).
-    pub async fn start(parts: AgentServerParts, network: &NetworkConfig) -> Result<Self, StartError> {
+    pub async fn start(
+        parts: AgentServerParts,
+        network: &NetworkConfig,
+    ) -> Result<Self, StartError> {
         let tools = Arc::new(ToolsOfCaller::new(parts, Handle::current()));
         let server = McpServer::start(Arc::clone(&tools) as _, network).await?;
         Ok(Self { server, tools })
@@ -90,6 +93,8 @@ impl std::fmt::Debug for McpServerAddress {
     /// The token stays out of a log.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut shown = formatter.debug_struct("McpServerAddress");
-        shown.field("base_url", &self.base_url).finish_non_exhaustive()
+        shown
+            .field("base_url", &self.base_url)
+            .finish_non_exhaustive()
     }
 }

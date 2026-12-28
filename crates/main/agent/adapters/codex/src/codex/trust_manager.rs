@@ -15,8 +15,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::SpawnFolderTrust;
 
 use super::config_toml::{
-    CodexConfig, ConfigPaths, config_toml_path, normalize_for_compare, parse_header_line, read_trust_level,
-    strip_long_path_prefix,
+    CodexConfig, ConfigPaths, config_toml_path, normalize_for_compare, parse_header_line,
+    read_trust_level, strip_long_path_prefix,
 };
 use crate::Machine;
 use crate::shared::js_regex;
@@ -107,8 +107,9 @@ fn remove_trust_tables(machine: &Machine, folders: &[&str], place: Option<&CliPl
     let mut lines = content.split('\n').peekable();
     while let Some(line) = lines.next() {
         let is_target = |line| {
-            parse_header_line(line)
-                .is_some_and(|header| targets.contains(&normalize_for_compare(&header.inner_path, paths)))
+            parse_header_line(line).is_some_and(|header| {
+                targets.contains(&normalize_for_compare(&header.inner_path, paths))
+            })
         };
         if !is_target(line) {
             kept.push(line);
@@ -120,8 +121,8 @@ fn remove_trust_tables(machine: &Machine, folders: &[&str], place: Option<&CliPl
         }
         let mut meaningful = body.iter().filter(|line| !js::trim(line).is_empty());
         let trusted = js_regex!(r#"^\s*trust_level\s*=\s*(?:"trusted"|'trusted')\s*(#.*)?$"#);
-        let is_ours =
-            meaningful.next().is_some_and(|line| trusted.is_match(line)) && meaningful.next().is_none();
+        let is_ours = meaningful.next().is_some_and(|line| trusted.is_match(line))
+            && meaningful.next().is_none();
         if !is_ours {
             kept.push(line);
             kept.append(&mut body);
@@ -144,7 +145,11 @@ fn remove_trust_tables(machine: &Machine, folders: &[&str], place: Option<&CliPl
 }
 
 /// `ensureWorktreeTrustSync(workingDirectory, place)`
-fn ensure_trust(machine: &Machine, working_directory: &str, place: Option<&CliPlace>) -> SpawnFolderTrust {
+fn ensure_trust(
+    machine: &Machine,
+    working_directory: &str,
+    place: Option<&CliPlace>,
+) -> SpawnFolderTrust {
     let platform = machine.platform;
     let path = config_toml_path(machine, place);
     let paths = paths_of(machine, place);
@@ -163,7 +168,9 @@ fn ensure_trust(machine: &Machine, working_directory: &str, place: Option<&CliPl
     let marker = ["", ".kangentic", "worktrees", ""].join(platform.separator());
     let project = local_folder.split_once(&marker).map(|(project, _)| project);
     let project = project.filter(|project| !project.is_empty());
-    if project.is_some_and(|project| level_of(&seen_by_cli(machine, project, place)) == Some("untrusted")) {
+    if project
+        .is_some_and(|project| level_of(&seen_by_cli(machine, project, place)) == Some("untrusted"))
+    {
         return SpawnFolderTrust::UntrustedRoot;
     }
     // The table's name is in single quotes, which cannot hold one.

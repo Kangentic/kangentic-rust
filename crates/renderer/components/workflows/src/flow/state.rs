@@ -15,8 +15,8 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
 
 use super::geometry::{
-    CardPorts, Glide, HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Rect, Side, Size, Viewport, bounds_of,
-    ease_in_out, is_in_view, viewport_for_bounds,
+    CardPorts, Glide, HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Rect, Side, Size, Viewport,
+    bounds_of, ease_in_out, is_in_view, viewport_for_bounds,
 };
 use super::gestures::{CanvasHold, CardHold, LinkHold, SwallowedClick, has_touch_screen};
 use super::touches::TouchesEnded;
@@ -77,7 +77,11 @@ impl FlowNode {
     }
 
     /// The first port of this kind, or the one with this id.
-    pub(super) fn handle(&self, handle_type: HandleType, id: Option<&str>) -> Option<&HandleBounds> {
+    pub(super) fn handle(
+        &self,
+        handle_type: HandleType,
+        id: Option<&str>,
+    ) -> Option<&HandleBounds> {
         let mut handles = self
             .handles()
             .iter()
@@ -267,7 +271,11 @@ impl Flow {
     }
 
     pub(super) fn peek_node(&self, id: &str) -> Option<FlowNode> {
-        self.nodes.peek().iter().find(|node| &*node.id == id).cloned()
+        self.nodes
+            .peek()
+            .iter()
+            .find(|node| &*node.id == id)
+            .cloned()
     }
 
     #[must_use]
@@ -587,12 +595,14 @@ fn handles_of(card: &WebElement, zoom: f64) -> Vec<HandleBounds> {
     let place = card.get_bounding_client_rect();
     let of_type = |handle_type: HandleType, selector: &str| {
         let handles = page::all_in(card, selector).into_iter();
-        handles.filter_map(move |handle| Some((handle_type, handle.dyn_into::<HtmlElement>().ok()?)))
+        handles
+            .filter_map(move |handle| Some((handle_type, handle.dyn_into::<HtmlElement>().ok()?)))
     };
     let all = of_type(HandleType::Source, ".source").chain(of_type(HandleType::Target, ".target"));
     let bounds = all.map(|(handle_type, handle)| {
         let rect = handle.get_bounding_client_rect();
-        let is_right = handle.get_attribute("data-handlepos").as_deref() == Some(Side::Right.as_str());
+        let is_right =
+            handle.get_attribute("data-handlepos").as_deref() == Some(Side::Right.as_str());
         HandleBounds {
             id: handle.get_attribute("data-handleid"),
             handle_type,

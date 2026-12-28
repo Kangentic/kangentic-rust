@@ -55,7 +55,9 @@ impl RequestBody {
         if js::trim(&text).is_empty() {
             return Some(Value::Object(Map::new()));
         }
-        parse_json(&text).ok().filter(|value: &Value| !value.is_null())
+        parse_json(&text)
+            .ok()
+            .filter(|value: &Value| !value.is_null())
     }
 
     pub(super) async fn json(self) -> Result<Value, Reply> {
@@ -110,7 +112,13 @@ impl Ask {
 
     /// The selector a route cannot do without.
     pub fn selector(&self) -> Result<String, Reply> {
-        let missing = || Reply::error(400, "missing-selector", "selector query parameter is required.");
+        let missing = || {
+            Reply::error(
+                400,
+                "missing-selector",
+                "selector query parameter is required.",
+            )
+        };
         self.text("selector").ok_or_else(missing)
     }
 }
@@ -151,7 +159,10 @@ pub(crate) fn given_words(body: &Value, name: &str) -> Option<String> {
 }
 
 /// `value.name` of a value that can be `null`, which throws.
-pub(crate) fn member<'value>(value: &'value Value, name: &str) -> Result<Option<&'value Value>, Unexpected> {
+pub(crate) fn member<'value>(
+    value: &'value Value,
+    name: &str,
+) -> Result<Option<&'value Value>, Unexpected> {
     if value.is_null() {
         let error = format!("Cannot read properties of null (reading '{name}')");
         return Err(Unexpected(error));

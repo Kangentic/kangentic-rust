@@ -14,8 +14,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_browser_cdp::{
-    CommandError, CpuSpeedLimit, DevTools, EventListener, FrameOptions, FrameReply, Host, HostGapMark,
-    Machine, Page, PageDriver, PageEvent, Reply as PageReply, ShotFolder, Subscription, Surface, WindowState,
+    CommandError, CpuSpeedLimit, DevTools, EventListener, FrameOptions, FrameReply, Host,
+    HostGapMark, Machine, Page, PageDriver, PageEvent, Reply as PageReply, ShotFolder,
+    Subscription, Surface, WindowState,
 };
 use kangentic_browser_sessions::cookies::{CookieJar, CookieJarError};
 use kangentic_devtools::cookie_jars::{BrowserProfiles, CookieJars};
@@ -26,8 +27,8 @@ use kangentic_devtools::lag::stall_profiler::{StallProfiler, StallProfilerParts}
 use kangentic_devtools::reply::{Reply, Unexpected};
 use kangentic_devtools::scroll_latency::{HostDiagnostics, HostError, ProcessorTimes};
 use kangentic_devtools::server::app::{
-    AppCommands, AppContext, CommandOutcome, InspectedApp, InspectedSessions, MainWindow, NativeMenu,
-    NativeMenuKind, SessionDimensions, SessionPipelineStats,
+    AppCommands, AppContext, CommandOutcome, InspectedApp, InspectedSessions, MainWindow,
+    NativeMenu, NativeMenuKind, SessionDimensions, SessionPipelineStats,
 };
 use kangentic_devtools::server::{InspectionParts, Inspector, frame_rows};
 use kangentic_devtools::terminal::trace::TerminalTraceEvent;
@@ -174,8 +175,9 @@ impl ScenePage {
     fn rule(&self, method: &str, params: &Value) -> Option<Rule> {
         let text = params.to_string();
         let mut rules = self.rules.lock().unwrap();
-        let fits =
-            |rule: &&mut Rule| rule.times != Some(0) && rule.on == method && text.contains(&rule.holds);
+        let fits = |rule: &&mut Rule| {
+            rule.times != Some(0) && rule.on == method && text.contains(&rule.holds)
+        };
         let rule = rules.iter_mut().find(fits)?;
         rule.times = rule.times.map(|times| times - 1);
         Some(rule.clone())
@@ -311,7 +313,10 @@ impl InspectedSessions for Sessions {
     }
 
     async fn raw_scrollback(&self, session_id: &str) -> Result<String, Unexpected> {
-        self.read("raw", self.held.raw.get(session_id).cloned().unwrap_or_default())
+        self.read(
+            "raw",
+            self.held.raw.get(session_id).cloned().unwrap_or_default(),
+        )
     }
 
     async fn serialized_frame(&self, session_id: &str) -> Result<String, Unexpected> {
@@ -327,11 +332,18 @@ impl InspectedSessions for Sessions {
     }
 
     fn activity_stats(&self, session_id: &str) -> Value {
-        self.held.activity.get(session_id).cloned().unwrap_or_default()
+        self.held
+            .activity
+            .get(session_id)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn ingest_event(&self, session_id: &str, event: Value) -> Result<(), Unexpected> {
-        self.ingested.lock().unwrap().push(json!([session_id, [event]]));
+        self.ingested
+            .lock()
+            .unwrap()
+            .push(json!([session_id, [event]]));
         Ok(())
     }
 
@@ -379,7 +391,9 @@ impl AppCommands for Commands {
             return CommandOutcome::UnknownProject;
         }
         match command {
-            "echo" => CommandOutcome::Answered(Some(json!({ "project": project_id, "params": params }))),
+            "echo" => {
+                CommandOutcome::Answered(Some(json!({ "project": project_id, "params": params })))
+            }
             "nothing" => CommandOutcome::Answered(None),
             "fail" => CommandOutcome::Failed("database is locked".to_owned()),
             _ => CommandOutcome::UnknownCommand,
@@ -642,7 +656,8 @@ impl InspectedApp for SceneApp {
     }
 
     fn terminal_trace(&self, session_id: Option<&str>) -> Vec<TerminalTraceEvent> {
-        let is_asked = |entry: &&TerminalTraceEvent| session_id.is_none_or(|id| entry.session_id == id);
+        let is_asked =
+            |entry: &&TerminalTraceEvent| session_id.is_none_or(|id| entry.session_id == id);
         self.scene.trace.iter().filter(is_asked).cloned().collect()
     }
 }
@@ -684,7 +699,11 @@ impl Stage {
             clock,
             files: Arc::clone(&files),
         });
-        let driver = PageDriver::new(Arc::clone(&page) as Arc<dyn Page>, machine, Handle::current());
+        let driver = PageDriver::new(
+            Arc::clone(&page) as Arc<dyn Page>,
+            machine,
+            Handle::current(),
+        );
         assert!(driver.attach());
         page.commands.lock().unwrap().clear();
         for line in &scene.console {
@@ -723,7 +742,10 @@ impl Stage {
             times_quit: AtomicUsize::new(0),
             times_context_asked: AtomicUsize::new(0),
         });
-        let queue = AppendQueue::new(Arc::clone(&files) as Arc<dyn AppendFiles>, Handle::current());
+        let queue = AppendQueue::new(
+            Arc::clone(&files) as Arc<dyn AppendFiles>,
+            Handle::current(),
+        );
         Self {
             parts: parts(&files, clock, &queue),
             app,
@@ -742,7 +764,9 @@ impl Stage {
     pub async fn ask(&self, ask: &str, body: &str) -> Reply {
         let (method, target) = ask.split_once(' ').unwrap();
         let inspector = Inspector::new(self.inspected(), self.parts.clone(), 4321);
-        inspector.answer(method, target, body.as_bytes().to_vec()).await
+        inspector
+            .answer(method, target, body.as_bytes().to_vec())
+            .await
     }
 
     /// Asks what the scene asks, and says what the recording says about it.
@@ -797,7 +821,9 @@ fn parts(files: &Arc<MemoryFiles>, clock: Virtual, queue: &AppendQueue) -> Inspe
         journal: Arc::new(journal),
         census: None,
         processor_times: Arc::new(NoTimes),
-        frame_rows: Arc::new(|frame, columns, rows| frame_rows(PlainGrid::new, frame, columns, rows)),
+        frame_rows: Arc::new(|frame, columns, rows| {
+            frame_rows(PlainGrid::new, frame, columns, rows)
+        }),
         files: on_disk(),
         clock: Arc::new(clock),
         platform: Platform::Linux,

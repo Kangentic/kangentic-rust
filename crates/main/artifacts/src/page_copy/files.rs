@@ -57,7 +57,9 @@ async fn a_few_at_a_time<Work: Future<Output = ()>>(
     items: impl IntoIterator<Item = String>,
     work: impl Fn(String) -> Work,
 ) {
-    let work = stream::iter(items).map(work).buffer_unordered(FETCHES_AT_ONCE);
+    let work = stream::iter(items)
+        .map(work)
+        .buffer_unordered(FETCHES_AT_ONCE);
     work.collect::<()>().await;
 }
 
@@ -93,7 +95,11 @@ type FontRange = Vec<[Option<u64>; 2]>;
 fn leading_hex(text: &str) -> Option<u64> {
     let text = trim(text);
     let text = text.strip_prefix('+').unwrap_or(text);
-    let text = if has_prefix(text, "0x") { &text[2..] } else { text };
+    let text = if has_prefix(text, "0x") {
+        &text[2..]
+    } else {
+        text
+    };
     let digits = text.chars().map_while(|character| character.to_digit(16));
     digits.fold(None, |number: Option<u64>, digit| {
         Some(
@@ -109,7 +115,11 @@ fn leading_hex(text: &str) -> Option<u64> {
 fn font_range(text: &str) -> FontRange {
     let parts = text.split(',').map(|part| {
         let part = trim(part);
-        let part = if has_prefix(part, "u+") { &part[2..] } else { part };
+        let part = if has_prefix(part, "u+") {
+            &part[2..]
+        } else {
+            part
+        };
         let mut ends = part.split('-');
         let first = ends.next().unwrap_or_default();
         let last = ends.next().unwrap_or(first);
@@ -124,18 +134,26 @@ fn font_range(text: &str) -> FontRange {
 /// `withoutUnusedFontSlices(css, used)`: a font comes in many slices, and the page drew with a few.
 #[must_use]
 pub fn without_unused_font_slices(css: &str, used_ranges: &[String]) -> String {
-    drawn_slices(css, &used_ranges.iter().map(|range| font_range(range)).collect())
+    drawn_slices(
+        css,
+        &used_ranges.iter().map(|range| font_range(range)).collect(),
+    )
 }
 
 fn drawn_slices(css: &str, used: &HashSet<FontRange>) -> String {
     static FACE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"@font-face\s*\{[^}]*\}", "i"));
-    static RANGE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"unicode-range\s*:([^;}]+)", "i"));
+    static RANGE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"unicode-range\s*:([^;}]+)", "i"));
     FACE.replace_all_with(css, |found| {
         let face = found.get(0).map_or("", |face| face.as_str());
         let is_used = RANGE
             .group(face, 1)
             .is_none_or(|range| used.contains(&font_range(range)));
-        if is_used { face.to_owned() } else { String::new() }
+        if is_used {
+            face.to_owned()
+        } else {
+            String::new()
+        }
     })
 }
 
@@ -175,15 +193,17 @@ pub fn import_conditions(condition: &str) -> Vec<String> {
 
 /// `underConditions(css, conditions)`
 pub(super) fn under_conditions(css: String, conditions: &[String]) -> String {
-    conditions
-        .iter()
-        .rev()
-        .fold(css, |inner, condition| format!("{condition} {{\n{inner}\n}}"))
+    conditions.iter().rev().fold(css, |inner, condition| {
+        format!("{condition} {{\n{inner}\n}}")
+    })
 }
 
 /// `withImportsRead` with the texts at hand. A future that holds its reader across an await cannot be shown to be
 /// `Send`, so the caller lists the imports with it, fetches them, and then writes them in.
-pub(crate) fn with_imports(sheet: &[CssPiece], mut read: impl FnMut(&str, &str) -> String) -> Vec<CssPiece> {
+pub(crate) fn with_imports(
+    sheet: &[CssPiece],
+    mut read: impl FnMut(&str, &str) -> String,
+) -> Vec<CssPiece> {
     let read = async |address: &str, condition: &str| Ok::<_, Infallible>(read(address, condition));
     match with_imports_read(sheet, read).now_or_never() {
         Some(Ok(pieces)) => pieces,
@@ -267,8 +287,9 @@ impl Downloads<'_> {
             });
             let mut read = VecDeque::new();
             for (file, conditions) in imports {
-                let file =
-                    file.filter(|file| !chain.contains(&file.address) && chain.len() <= MAX_IMPORT_DEPTH);
+                let file = file.filter(|file| {
+                    !chain.contains(&file.address) && chain.len() <= MAX_IMPORT_DEPTH
+                });
                 read.push_back(match file {
                     Some(file) => {
                         let css = self.fetched_sheet(file.address, chain.clone()).await;
@@ -294,7 +315,13 @@ impl Downloads<'_> {
 fn media_type(header: Option<&str>) -> String {
     static PLAIN: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$", "i"));
-    let declared = trim(header.unwrap_or_default().split(';').next().unwrap_or_default());
+    let declared = trim(
+        header
+            .unwrap_or_default()
+            .split(';')
+            .next()
+            .unwrap_or_default(),
+    );
     let declared = if PLAIN.is_match(declared) {
         declared
     } else {
@@ -312,7 +339,11 @@ pub(super) async fn fetch_page_files(files: &dyn PageFiles, page: &SerializedPag
     let downloads = Downloads {
         files,
         total: AtomicU64::new(0),
-        used_ranges: page.font_ranges.iter().map(|range| font_range(range)).collect(),
+        used_ranges: page
+            .font_ranges
+            .iter()
+            .map(|range| font_range(range))
+            .collect(),
         sheets: Mutex::default(),
     };
 

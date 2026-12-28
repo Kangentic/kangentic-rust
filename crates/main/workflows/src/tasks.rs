@@ -56,14 +56,20 @@ impl Workflows {
         home_project_id: &str,
         workflow_id: &str,
     ) -> Result<Vec<WorkflowTask>> {
-        Ok(self.read_workflow_tasks(home_project_id, workflow_id)?.tasks)
+        Ok(self
+            .read_workflow_tasks(home_project_id, workflow_id)?
+            .tasks)
     }
 
     /// `readWorkflowTasks`
     ///
     /// # Errors
     /// When something other than one board's database failed.
-    pub fn read_workflow_tasks(&self, home_project_id: &str, workflow_id: &str) -> Result<WorkflowTasksRead> {
+    pub fn read_workflow_tasks(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Result<WorkflowTasksRead> {
         let mut read = WorkflowTasksRead::default();
         for project in self.app.projects.list()? {
             for task in self.tasks_on(&project, home_project_id, workflow_id, &mut read)? {
@@ -99,8 +105,9 @@ impl Workflows {
                 return Ok(Vec::new());
             };
             let mut tasks = self.tasks_in(&database).list_by_workflow(workflow_id)?;
-            tasks
-                .retain(|task| task.workflow_project_id.as_deref().unwrap_or(&project.id) == home_project_id);
+            tasks.retain(|task| {
+                task.workflow_project_id.as_deref().unwrap_or(&project.id) == home_project_id
+            });
             Ok(tasks)
         };
         list().or_else(|error| {
@@ -159,7 +166,8 @@ impl Workflows {
                 return Ok(LinkEndState::Held);
             };
             let task = self.tasks_in(&database).get_by_id(task_id)?;
-            let is_member = task.is_some_and(|task| task.workflow_id.as_deref() == Some(workflow_id));
+            let is_member =
+                task.is_some_and(|task| task.workflow_id.as_deref() == Some(workflow_id));
             Ok(if is_member {
                 LinkEndState::Held
             } else {

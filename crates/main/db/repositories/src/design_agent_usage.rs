@@ -108,7 +108,9 @@ impl<'a> DesignAgentUsageRepository<'a> {
     /// When `SQLite` fails.
     pub fn task_of_session(&self, any_id: &str) -> Result<Option<String>> {
         let sql = "SELECT task_id FROM design_agent_usage WHERE session_id = ? OR conversation_id = ? ORDER BY session_started_at DESC LIMIT 1";
-        Ok(first(self.connection, sql, [any_id, any_id], |row| at(row, 0))?)
+        Ok(first(self.connection, sql, [any_id, any_id], |row| {
+            at(row, 0)
+        })?)
     }
 
     /// A task's sessions, oldest first.
@@ -116,8 +118,7 @@ impl<'a> DesignAgentUsageRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_for_task(&self, task_id: &str) -> Result<Vec<DesignAgentUsageRow>> {
-        let sql =
-            "SELECT * FROM design_agent_usage WHERE task_id = ? ORDER BY session_started_at, session_id";
+        let sql = "SELECT * FROM design_agent_usage WHERE task_id = ? ORDER BY session_started_at, session_id";
         Ok(all(self.connection, sql, [task_id], |row| {
             Ok(DesignAgentUsageRow {
                 usage: RecordDesignAgentUsageInput {

@@ -22,7 +22,9 @@ use crate::error::{CommandError, Result, decline};
 use crate::js::{count, to_text};
 use crate::params::Params;
 use crate::response::CommandResponse;
-use crate::running_work_guard::{approve_running_work, needs_running_work_check, teardown_of_column};
+use crate::running_work_guard::{
+    approve_running_work, needs_running_work_check, teardown_of_column,
+};
 use crate::task_ordering::{
     clamp_slot, compute_ids_with_task_at_slot, compute_reordered_ids, resolve_raw_position,
 };
@@ -35,7 +37,10 @@ fn slot_of(value: Option<&Value>) -> Result<Option<f64>> {
     let Some(value) = value else {
         return Ok(None);
     };
-    match value.as_f64().filter(|slot| slot.fract() == 0.0 && *slot >= 0.0) {
+    match value
+        .as_f64()
+        .filter(|slot| slot.fract() == 0.0 && *slot >= 0.0)
+    {
         Some(slot) => Ok(Some(slot)),
         None => decline(format!(
             "Invalid position \"{}\". Provide a whole number >= 0, or omit it to place the task at the end of the column.",
@@ -72,7 +77,10 @@ struct Move<'a> {
     is_own: bool,
 }
 
-pub(crate) async fn move_task(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn move_task(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(task_id) = params.filled("taskId") else {
         return decline("taskId is required");
     };
@@ -85,13 +93,14 @@ pub(crate) async fn move_task(params: Params<'_>, context: &CommandContext) -> R
         let database = context.database()?;
         let task = task_named(&context.tasks(&database), task_id)?;
         let is_own = context.caller.task_id.as_ref() == Some(&task.id);
-        let column = match resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN) {
-            Ok(resolution) => resolution.swimlane,
-            Err(CommandError::Declined(_)) if trim(column_name).to_lowercase() == "next" => {
-                next_column(&task, is_own, context, &database)?
-            }
-            Err(error) => return Err(error),
-        };
+        let column =
+            match resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN) {
+                Ok(resolution) => resolution.swimlane,
+                Err(CommandError::Declined(_)) if trim(column_name).to_lowercase() == "next" => {
+                    next_column(&task, is_own, context, &database)?
+                }
+                Err(error) => return Err(error),
+            };
         (task, is_own, column)
     };
     let wanted = Move {
@@ -137,7 +146,9 @@ impl Move<'_> {
 
     /// The task is in the column already, so only its place can change.
     fn within_column(&self, task: &Task) -> Result<CommandResponse> {
-        let Self { context, column, .. } = self;
+        let Self {
+            context, column, ..
+        } = self;
         if self.message.is_some() && !self.is_own {
             return decline(format!(
                 "Task \"{}\" is already in {}, so there is no agent to hand the message to on arrival. To message the agent working on it, use kangentic_send_session_message.",
@@ -151,7 +162,10 @@ impl Move<'_> {
         };
         let Some(slot) = self.slot else {
             return Ok(CommandResponse::told(
-                format!("Task \"{}\" is already in {}.{unsent}", task.title, column.name),
+                format!(
+                    "Task \"{}\" is already in {}.{unsent}",
+                    task.title, column.name
+                ),
                 json!({ "id": task.id, "displayId": task.display_id, "column": column.name }),
             ));
         };
@@ -178,7 +192,8 @@ impl Move<'_> {
                 Some(group_of) => {
                     let drawn = column_tasks_in_order(context, &tasks, column)?;
                     let place = drawn.iter().position(|drawn| drawn.id == task.id);
-                    let others: Vec<&Task> = drawn.iter().filter(|drawn| drawn.id != task.id).collect();
+                    let others: Vec<&Task> =
+                        drawn.iter().filter(|drawn| drawn.id != task.id).collect();
                     let drop = run_drop_at(&others, &group_of, slot, group_of(&task.id));
                     let ordered = if place == Some(drop.slot) {
                         ids
@@ -208,7 +223,9 @@ impl Move<'_> {
 
     /// The place in the column, and the position that gives the task that place.
     fn place_in_column(&self) -> Result<(usize, Option<Number>)> {
-        let Self { context, column, .. } = self;
+        let Self {
+            context, column, ..
+        } = self;
         let database = context.database()?;
         let tasks = context.tasks(&database);
         let listed = column_tasks_in_order(context, &tasks, column)?;
@@ -218,7 +235,10 @@ impl Move<'_> {
         Ok(match run_groups_for_column(context, column) {
             Some(group_of) => {
                 let drop = run_drop_at(&listed, &group_of, slot, RunGroup::InLine);
-                (drop.slot, anchor_to_raw_position(&listed, &drop.anchor, None))
+                (
+                    drop.slot,
+                    anchor_to_raw_position(&listed, &drop.anchor, None),
+                )
             }
             None => {
                 let positions: Vec<Number> = listed.iter().map(|task| task.position).collect();
@@ -233,9 +253,15 @@ impl Move<'_> {
 
     /// Starts the move, which goes on after the answer.
     fn start(&self, task: &Task) -> Result<CommandResponse> {
-        let Self { context, column, .. } = self;
+        let Self {
+            context, column, ..
+        } = self;
         let (slot, target_position) = self.place_in_column()?;
-        let caller_session_id = context.caller.session_id.clone().filter(|id| !id.is_empty());
+        let caller_session_id = context
+            .caller
+            .session_id
+            .clone()
+            .filter(|id| !id.is_empty());
         let own_session_id = caller_session_id
             .clone()
             .filter(|_| self.is_own && task.session_id == caller_session_id);
@@ -266,7 +292,8 @@ impl Move<'_> {
         let hand_off = if self.message.is_none() {
             String::new()
         } else if is_done(column) {
-            " Done runs no agent and holds no messages, so your message is not delivered.".to_owned()
+            " Done runs no agent and holds no messages, so your message is not delivered."
+                .to_owned()
         } else if column.auto_spawn {
             " Its agent there gets your message once it is ready.".to_owned()
         } else {
@@ -329,30 +356,43 @@ fn stale_next_refusal(
     context: &CommandContext,
     database: &Connection,
 ) -> Result<Option<String>> {
-    let session_id = context.caller.session_id.as_ref().filter(|id| !id.is_empty());
+    let session_id = context
+        .caller
+        .session_id
+        .as_ref()
+        .filter(|id| !id.is_empty());
     let Some(started_at) = session_id.and_then(|id| context.app.agents.turn_started_at(id)) else {
         return Ok(None);
     };
     let started_at = jiff::Timestamp::from_millisecond(started_at)
         .map_err(|error| CommandError::App(error.to_string().into()))?;
-    let turn_column = TaskMoveRepository::new(database).column_at(&task.id, &to_iso_string(started_at))?;
-    let Some(turn_column) = turn_column.filter(|id| !id.is_empty() && *id != task.swimlane_id) else {
+    let turn_column =
+        TaskMoveRepository::new(database).column_at(&task.id, &to_iso_string(started_at))?;
+    let Some(turn_column) = turn_column.filter(|id| !id.is_empty() && *id != task.swimlane_id)
+    else {
         return Ok(None);
     };
     let column_with = |id: &str| columns.iter().find(|column| column.id == id);
-    let name_of = |id: &str| column_with(id).map_or("another column", |column| column.name.as_str());
+    let name_of =
+        |id: &str| column_with(id).map_or("another column", |column| column.name.as_str());
     let moved = format!(
         "#{} already moved from {} to {}",
         task.display_id,
         name_of(&turn_column),
         name_of(&task.swimlane_id)
     );
-    let Some(current) = column_with(&task.swimlane_id).filter(|column| carries_session_on(column)) else {
-        return Ok(Some(format!("{moved}. Your session ends when this turn does.")));
+    let Some(current) = column_with(&task.swimlane_id).filter(|column| carries_session_on(column))
+    else {
+        return Ok(Some(format!(
+            "{moved}. Your session ends when this turn does."
+        )));
     };
     let next = resolve_move_target(columns, &current.id, None, route_of(task)).ok();
     let move_it = next.map(|next| format!("move it with column \"{}\"", next.name));
-    let step_now = format!("{moved}, so this turn is doing {}'s step now.", current.name);
+    let step_now = format!(
+        "{moved}, so this turn is doing {}'s step now.",
+        current.name
+    );
     if task.workflow_id.as_ref().is_some_and(|id| !id.is_empty()) {
         let or_move_it = move_it.map_or_else(String::new, |move_it| format!(", or {move_it}"));
         return Ok(Some(format!(
@@ -374,7 +414,10 @@ fn carries_session_on(column: &Swimlane) -> bool {
         && !resolve_force_fresh(Some(column))
 }
 
-pub(crate) fn reorder_tasks(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn reorder_tasks(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(column_name) = params.filled("column") else {
         return decline("column is required");
     };
@@ -385,7 +428,8 @@ pub(crate) fn reorder_tasks(params: Params<'_>, context: &CommandContext) -> Res
     let (column, ordered) = {
         let database = context.database()?;
         let tasks = context.tasks(&database);
-        let column = resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN)?.swimlane;
+        let column =
+            resolve_column(&context.swimlanes(&database), Some(column_name), ANY_COLUMN)?.swimlane;
         let ids: Vec<String> = tasks
             .list(Some(&column.id))?
             .into_iter()
@@ -426,7 +470,9 @@ pub(crate) fn reorder_tasks(params: Params<'_>, context: &CommandContext) -> Res
         column_tasks_in_order(context, &context.tasks(&database), &column)?
     };
     let numbers = shown.iter().take(REORDER_ECHO_LIMIT);
-    let numbers: Vec<String> = numbers.map(|task| format!("#{}", task.display_id)).collect();
+    let numbers: Vec<String> = numbers
+        .map(|task| format!("#{}", task.display_id))
+        .collect();
     let more = match shown.len().saturating_sub(REORDER_ECHO_LIMIT) {
         0 => String::new(),
         more => format!(", and {more} more"),

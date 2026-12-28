@@ -75,7 +75,10 @@ fn data_dir_argument(arguments: &[String]) -> Option<&str> {
 
 /// The system's folder for the app's settings, whatever else was asked for.
 fn platform_folder(environment: &LaunchEnvironment, name: &str) -> ResolvedFolder {
-    let set = environment.app_data.as_deref().filter(|value| !value.is_empty());
+    let set = environment
+        .app_data
+        .as_deref()
+        .filter(|value| !value.is_empty());
     let home = Path::new(&environment.home);
     let (base, origin) = match set {
         Some(folder) => (PathBuf::from(folder), DataFolderOrigin::AppData),
@@ -93,7 +96,11 @@ fn platform_folder(environment: &LaunchEnvironment, name: &str) -> ResolvedFolde
 }
 
 fn data_folder(environment: &LaunchEnvironment, name: &str) -> ResolvedFolder {
-    if let Some(folder) = environment.data_dir.as_deref().filter(|value| !value.is_empty()) {
+    if let Some(folder) = environment
+        .data_dir
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
         return ResolvedFolder {
             folder: PathBuf::from(folder),
             origin: DataFolderOrigin::Environment,
@@ -355,7 +362,10 @@ mod tests {
             (data.join("test-projects").join("one"), true),
             (paths.remote_project_shell("id"), true),
             (data.join("remote-projects"), false),
-            (data.join("remote-projects").join("..").join("projects"), false),
+            (
+                data.join("remote-projects").join("..").join("projects"),
+                false,
+            ),
             (data.join("projects"), false),
             (root.path().join("one"), false),
             (PathBuf::from("one"), false),

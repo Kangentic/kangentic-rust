@@ -52,13 +52,19 @@ pub trait LayoutElement: Clone + PartialEq + 'static {
 }
 
 /// The scope that a layout change at `element` lands in.
-pub fn terminal_layout_scope_of<Element: LayoutElement>(element: Option<&Element>) -> Option<Element> {
+pub fn terminal_layout_scope_of<Element: LayoutElement>(
+    element: Option<&Element>,
+) -> Option<Element> {
     element?.closest_layout_scope()
 }
 
 /// Runs `run` on the next frame with the frame's time, which everything in one frame shares. A window that
 /// draws no frame gets `None` after 50 ms.
-pub fn next_frame(timers: &Rc<dyn Timers>, frames: &dyn Frames, run: impl FnOnce(Option<f64>) + 'static) {
+pub fn next_frame(
+    timers: &Rc<dyn Timers>,
+    frames: &dyn Frames,
+    run: impl FnOnce(Option<f64>) + 'static,
+) {
     let run = Rc::new(Cell::new(Some(run)));
     let fallback = {
         let run = Rc::clone(&run);
@@ -175,7 +181,10 @@ impl<Element: LayoutElement> TerminalLayouts<Element> {
         };
         let open = {
             let landings = self.landings.borrow();
-            landings.iter().find(|landing| landing.scope == *scope).cloned()
+            landings
+                .iter()
+                .find(|landing| landing.scope == *scope)
+                .cloned()
         };
         if let Some(open) = open {
             open.activity.set(open.activity.get() + 1);
@@ -237,13 +246,21 @@ impl<Element: LayoutElement> TerminalLayouts<Element> {
     #[must_use]
     pub fn is_landing_for(&self, element: Option<&Element>) -> bool {
         let landings = self.landings.borrow();
-        element.is_some_and(|element| landings.iter().any(|landing| landing.scope.contains(element)))
+        element.is_some_and(|element| {
+            landings
+                .iter()
+                .any(|landing| landing.scope.contains(element))
+        })
     }
 }
 
 impl Settling {
     /// Takes one frame in and says whether the landing is over.
-    fn is_over<Element: LayoutElement>(&mut self, landing: &Landing<Element>, elapsed: f64) -> bool {
+    fn is_over<Element: LayoutElement>(
+        &mut self,
+        landing: &Landing<Element>,
+        elapsed: f64,
+    ) -> bool {
         let has_fit = landing.fits.get() > 0;
         let may_end = has_fit
             || self.drawn_frames >= LAYOUT_LANDING_MIN_FRAMES
@@ -274,7 +291,10 @@ impl Settling {
 
 /// A number of milliseconds as the trace writes it.
 pub(crate) fn whole(ms: f64) -> Value {
-    #[expect(clippy::cast_possible_truncation, reason = "a time in one run of the app")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a time in one run of the app"
+    )]
     let whole = js::round(ms) as i64;
     whole.into()
 }

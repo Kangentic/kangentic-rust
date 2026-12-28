@@ -10,8 +10,8 @@ use kangentic_ui_common::page;
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_utils_board::terminal_grid_registry::{
-    MountedTerminal, RendererTraceEvent, TerminalGridReport, TerminalGridRows, TerminalGrids, TerminalRect,
-    TerminalTrace,
+    MountedTerminal, RendererTraceEvent, TerminalGridReport, TerminalGridRows, TerminalGrids,
+    TerminalRect, TerminalTrace,
 };
 use kangentic_ui_utils_text::scroll_latency_probe::{
     ArmedWindow, RendererRoundTripReading, ScrollLatencyProbe,
@@ -97,7 +97,11 @@ pub fn note_toasts(mirror: &Rc<StateMirror>, now: impl Fn() -> f64 + 'static) ->
     let mirror = Rc::clone(mirror);
     store.subscribe(move |state, _| {
         let before = known.replace(ids(state));
-        for toast in state.toasts.iter().filter(|toast| !before.contains(&toast.id)) {
+        for toast in state
+            .toasts
+            .iter()
+            .filter(|toast| !before.contains(&toast.id))
+        {
             mirror.push_toast_entry(json!({
                 "ts": iso(now()),
                 "id": toast.id,
@@ -125,7 +129,12 @@ fn active_element() -> ActiveElement {
     let body = page::document().and_then(|document| document.body());
     let is_body = body.is_some_and(|body| *body == element);
     let test_id = element.get_attribute("data-testid");
-    ActiveElement::describe(element.tag_name(), &element.id(), test_id.as_deref(), is_body)
+    ActiveElement::describe(
+        element.tag_name(),
+        &element.id(),
+        test_id.as_deref(),
+        is_body,
+    )
 }
 
 fn text(value: &JsValue) -> String {
@@ -153,17 +162,25 @@ impl Installed {
         });
         let mirror = Rc::clone(&app.mirror);
         globals.call("__kangenticPreviewStoreState", move |name, path| {
-            answer(&mirror.stores.read(&text(&name), path.as_string().as_deref()))
+            answer(
+                &mirror
+                    .stores
+                    .read(&text(&name), path.as_string().as_deref()),
+            )
         });
 
         let terminals = Rc::clone(&app.terminals);
-        globals.call("__kangenticTerminalGrids", move |_, _| answer(&terminals.grids()));
+        globals.call("__kangenticTerminalGrids", move |_, _| {
+            answer(&terminals.grids())
+        });
         let terminals = Rc::clone(&app.terminals);
         globals.call("__kangenticTerminalGridRows", move |session_id, _| {
             answer(&terminals.grid_rows(&text(&session_id)))
         });
         let terminals = Rc::clone(&app.terminals);
-        globals.call("__kangenticTerminalTrace", move |_, _| answer(&terminals.trace()));
+        globals.call("__kangenticTerminalTrace", move |_, _| {
+            answer(&terminals.trace())
+        });
         let [arms, reads, finds, focuses] = std::array::from_fn(|_| Rc::clone(&app.terminals));
         let lag_page = Rc::clone(&app.page);
         globals.methods(

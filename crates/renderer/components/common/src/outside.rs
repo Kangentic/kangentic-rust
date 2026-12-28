@@ -83,7 +83,13 @@ pub trait Outside {
     }
 
     /// Reports a failure the user may not see, under two fixed words: `reportRendererFailure`.
-    fn report_renderer_failure(&self, _area: &'static str, _operation: &'static str, _error: &CaughtError) {}
+    fn report_renderer_failure(
+        &self,
+        _area: &'static str,
+        _operation: &'static str,
+        _error: &CaughtError,
+    ) {
+    }
 
     /// Reports an error a boundary caught: `reportCaughtRenderError`, which reads `boundaryReportTags`.
     fn report_boundary_error(&self, _error: &CapturedError, _tags: &RendererErrorContext) {}
@@ -160,7 +166,11 @@ pub trait Outside {
     }
 
     /// The state of a pull request in a word: `prStatePresentation(state, readiness).label`.
-    fn pr_state_label(&self, _state: Option<PRState>, _readiness: Option<PRMergeReadiness>) -> String {
+    fn pr_state_label(
+        &self,
+        _state: Option<PRState>,
+        _readiness: Option<PRMergeReadiness>,
+    ) -> String {
         String::new()
     }
 
@@ -252,7 +262,13 @@ pub trait Outside {
     }
 
     /// The text with this in place of a part of it: `spliceAtRange`.
-    fn splice_at_range(&self, value: &str, _start: usize, end: usize, _inserted: &str) -> SplicedText {
+    fn splice_at_range(
+        &self,
+        value: &str,
+        _start: usize,
+        end: usize,
+        _inserted: &str,
+    ) -> SplicedText {
         SplicedText {
             text: value.to_owned(),
             cursor: end,
@@ -269,7 +285,10 @@ pub trait Outside {
     }
 
     /// The menu of files behind an `@` in a description. A hook: `useDescriptionMentions`.
-    fn use_description_mentions(&self, _options: DescriptionMentionsOptions) -> DescriptionMentions {
+    fn use_description_mentions(
+        &self,
+        _options: DescriptionMentionsOptions,
+    ) -> DescriptionMentions {
         DescriptionMentions {
             menu_open: false,
             items: Vec::new(),

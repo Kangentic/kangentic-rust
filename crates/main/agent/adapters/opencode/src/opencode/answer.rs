@@ -78,7 +78,10 @@ pub fn extract_open_code_answer(stdout: &str) -> Result<String, OpenCodeRunFailu
             }
             Some("tool_use") => since_last_tool.clear(),
             Some("error") => {
-                let message = record.get("error").and_then(error_message).map(str::to_owned);
+                let message = record
+                    .get("error")
+                    .and_then(error_message)
+                    .map(str::to_owned);
                 let unnamed = || "the agent reported an error".to_owned();
                 failure = message.or(failure).or_else(|| Some(unnamed()));
             }

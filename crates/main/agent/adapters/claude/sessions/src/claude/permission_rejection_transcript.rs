@@ -7,7 +7,9 @@ use std::io;
 use indexmap::IndexSet;
 use kangentic_agent_claude::Machine;
 use kangentic_agent_claude::claude::subagent_usage_parser::locate_claude_subagent_dir;
-use kangentic_agent_claude::claude::transcript_locator::{ClaudeTranscriptLocator, ClaudeTranscriptQuery};
+use kangentic_agent_claude::claude::transcript_locator::{
+    ClaudeTranscriptLocator, ClaudeTranscriptQuery,
+};
 use kangentic_shared_domain::js;
 use serde_json::Value;
 
@@ -27,12 +29,18 @@ fn read_tail(machine: &Machine, path: &str) -> io::Result<String> {
     if start == 0 {
         return Ok(text.into_owned());
     }
-    let whole_lines = text.split_once('\n').map_or("", |(_, whole_lines)| whole_lines);
+    let whole_lines = text
+        .split_once('\n')
+        .map_or("", |(_, whole_lines)| whole_lines);
     Ok(whole_lines.to_owned())
 }
 
 /// The conversations of the agents this one started, those written to since then.
-fn subagent_transcripts_written_since(machine: &Machine, directory: &str, since_ms: i64) -> Vec<String> {
+fn subagent_transcripts_written_since(
+    machine: &Machine,
+    directory: &str,
+    since_ms: i64,
+) -> Vec<String> {
     let mut names = machine.disk.names_in(directory).unwrap_or_default();
     if !machine.platform.is_windows() {
         // As Node lists a folder. Windows gives them in its own order in both.
@@ -65,11 +73,16 @@ pub fn report_rejected_prompt_tools(
     }
     let mut files = vec![locator.peek(query)];
     let directory = locate_claude_subagent_dir(locator, query);
-    files.extend(subagent_transcripts_written_since(machine, &directory, since_ms));
+    files.extend(subagent_transcripts_written_since(
+        machine, &directory, since_ms,
+    ));
     let tracked: HashSet<&str> = tool_ids.iter().map(String::as_str).collect();
     let settled_by = machine.clock.now_ms() - HOOK_SETTLE_MS;
     let mut rejected = IndexSet::new();
-    for text in files.iter().filter_map(|file| read_tail(machine, file).ok()) {
+    for text in files
+        .iter()
+        .filter_map(|file| read_tail(machine, file).ok())
+    {
         for line in text.split('\n') {
             if !tracked.iter().any(|tool_id| line.contains(tool_id)) {
                 continue;
@@ -83,12 +96,16 @@ pub fn report_rejected_prompt_tools(
             if text_of("type") != Some("user") || stamped_at < since_ms || stamped_at > settled_by {
                 continue;
             }
-            let content = record.get("message").and_then(|message| message.get("content"));
+            let content = record
+                .get("message")
+                .and_then(|message| message.get("content"));
             for block in content.and_then(Value::as_array).into_iter().flatten() {
                 let is_error = block.get("is_error") == Some(&Value::Bool(true));
                 let is_result = block.get("type").and_then(Value::as_str) == Some("tool_result");
                 let tool_id = block.get("tool_use_id").and_then(Value::as_str);
-                if let Some(tool_id) = tool_id.filter(|id| is_error && is_result && tracked.contains(id)) {
+                if let Some(tool_id) =
+                    tool_id.filter(|id| is_error && is_result && tracked.contains(id))
+                {
                     rejected.insert(tool_id.to_owned());
                 }
             }

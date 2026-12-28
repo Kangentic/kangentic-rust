@@ -5,7 +5,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use kangentic_analytics::analytics::renderer_classification::RendererClassification;
-use kangentic_browser_sessions::sign_in_refusal::{EmbeddedSignInRefusal, detect_embedded_sign_in_refusal};
+use kangentic_browser_sessions::sign_in_refusal::{
+    EmbeddedSignInRefusal, detect_embedded_sign_in_refusal,
+};
 use kangentic_shared_domain::browser::{EMBEDDED_BROWSER_SCHEMES, is_allowed_external_url};
 use kangentic_shared_domain::browser::{ZoomDirection, step_zoom, wheel_zoom_target};
 
@@ -98,7 +100,8 @@ impl HardenedPopup {
         if self.has_prompted.get() || self.window.is_destroyed() {
             return;
         }
-        if let Some(refusal) = detect_embedded_sign_in_refusal(&self.window.url(), &self.opened_url) {
+        if let Some(refusal) = detect_embedded_sign_in_refusal(&self.window.url(), &self.opened_url)
+        {
             self.has_prompted.set(true);
             self.pane.show_sign_in_refusal(&self.window, refusal);
         }
@@ -259,7 +262,11 @@ mod tests {
                 .push(json!(["opened", popup.web_contents_id()]));
         }
 
-        fn show_sign_in_refusal(&self, popup: &Rc<dyn PopupWindow>, refusal: EmbeddedSignInRefusal) {
+        fn show_sign_in_refusal(
+            &self,
+            popup: &Rc<dyn PopupWindow>,
+            refusal: EmbeddedSignInRefusal,
+        ) {
             let entry = json!(["refused", popup.web_contents_id(), refusal]);
             self.0.borrow_mut().push(entry);
         }
@@ -357,7 +364,12 @@ mod tests {
         let marks = Rc::new(RendererClassification::default());
         let window = FakePopup::new(1, &log);
         window.destroyed.set(true);
-        let popup = HardenedPopup::new(window, String::new(), Rc::new(Pane(log.clone())), marks.clone());
+        let popup = HardenedPopup::new(
+            window,
+            String::new(),
+            Rc::new(Pane(log.clone())),
+            marks.clone(),
+        );
         assert!(popup.is_none());
         assert!(log.borrow().is_empty());
         assert!(marks.renderer_name(Some(1), None).is_none());

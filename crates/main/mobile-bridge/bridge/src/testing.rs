@@ -29,7 +29,8 @@ use kangentic_protocol::capabilities::verbs::CapabilitySet;
 use kangentic_protocol::crypto::primitives::{Ed25519KeyPair, X25519KeyPair};
 use kangentic_protocol::crypto::random::{RandomError, RandomSource, SystemRandom};
 use kangentic_protocol::transport::{
-    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState, Unsubscribe,
+    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState,
+    Unsubscribe,
 };
 use kangentic_retrieval_index::calls::CallError;
 use kangentic_workflows::WorkflowError;
@@ -109,7 +110,9 @@ impl MemoryDisk {
         if let Some(text) = files.get(&path) {
             return Ok(text.clone());
         }
-        let is_folder = files.keys().any(|file| file.starts_with(&format!("{path}/")));
+        let is_folder = files
+            .keys()
+            .any(|file| file.starts_with(&format!("{path}/")));
         Err(if is_folder {
             io::ErrorKind::IsADirectory.into()
         } else {
@@ -503,7 +506,10 @@ impl SessionTransport for StillTransport {
 }
 
 /// The session of `phone-1`, which may do what is named here.
-pub(crate) fn session_over(transport: Arc<dyn SessionTransport>, granted: &[&str]) -> Rc<BridgeSession> {
+pub(crate) fn session_over(
+    transport: Arc<dyn SessionTransport>,
+    granted: &[&str],
+) -> Rc<BridgeSession> {
     let (_, timers) = ManualClock::with_timers();
     BridgeSession::new(BridgeSessionParts {
         device_id: "phone-1".to_owned(),

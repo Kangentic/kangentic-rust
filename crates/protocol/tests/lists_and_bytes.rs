@@ -8,12 +8,16 @@ use kangentic_protocol::capabilities::levels::{
     level_for_capabilities, same_verb_set,
 };
 use kangentic_protocol::capabilities::verbs::{CapabilitySet, CapabilityVerb};
-use kangentic_protocol::pairing::relay_address::{MAX_RELAY_ADDRESS_LENGTH, is_secure_relay_address};
+use kangentic_protocol::pairing::relay_address::{
+    MAX_RELAY_ADDRESS_LENGTH, is_secure_relay_address,
+};
 use kangentic_protocol::roster::fingerprint::format_key_fingerprint;
 use kangentic_protocol::version::{PROTOCOL_VERSION, encode_protocol_version};
 use kangentic_protocol::wire::base64url::{base64_url_decode, base64_url_encode};
 use kangentic_protocol::wire::json_value::{decode_text, parse_json, to_json_bytes};
-use kangentic_protocol::wire::session_frame::{SessionFrameKind, unwrap_session_frame, wrap_session_frame};
+use kangentic_protocol::wire::session_frame::{
+    SessionFrameKind, unwrap_session_frame, wrap_session_frame,
+};
 use serde_json::json;
 
 fn cases(name: &str) -> Vec<Case> {
@@ -107,7 +111,9 @@ fn capability_lists() {
         case.assert_returns(&CapabilitySet::from_names(case.argument::<Vec<String>>(0)).to_vec());
     }
     for case in cases("capabilities-for-level") {
-        case.assert_returns(&capabilities_for_level(case.argument::<MobileAccessLevel>(0)));
+        case.assert_returns(&capabilities_for_level(
+            case.argument::<MobileAccessLevel>(0),
+        ));
     }
     for case in cases("same-verb-set") {
         case.assert_returns(&same_verb_set(

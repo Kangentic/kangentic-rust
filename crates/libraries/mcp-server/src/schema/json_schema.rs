@@ -6,7 +6,10 @@ use super::{Kind, Pattern, Rest, Rule, Schema};
 use crate::javascript::{MAX_SAFE_INTEGER, number_of, object};
 
 pub(super) fn root(schema: &Schema) -> Value {
-    let mut json = object([("$schema", Value::from("http://json-schema.org/draft-07/schema#"))]);
+    let mut json = object([(
+        "$schema",
+        Value::from("http://json-schema.org/draft-07/schema#"),
+    )]);
     json.append(&mut of(schema));
     Value::Object(json)
 }
@@ -24,7 +27,10 @@ fn of(schema: &Schema) -> Map<String, Value> {
         Kind::Unknown => {}
         // No tool's schema has one, because only the protocol's own shapes use them.
         Kind::AnyObject | Kind::Both(..) => {}
-        Kind::Values { allowed, is_literal } => values(allowed, *is_literal, &mut json),
+        Kind::Values {
+            allowed,
+            is_literal,
+        } => values(allowed, *is_literal, &mut json),
         Kind::Array { element, .. } => {
             let lengths = Lengths::of(schema);
             lengths.write(&mut json, "minItems", "maxItems");
@@ -63,7 +69,11 @@ fn of(schema: &Schema) -> Map<String, Value> {
             }
         }
         Kind::Union(options) => {
-            set(&mut json, "anyOf", options.iter().map(nested).collect::<Value>());
+            set(
+                &mut json,
+                "anyOf",
+                options.iter().map(nested).collect::<Value>(),
+            );
         }
         Kind::Nullable(inner) => {
             let null = Value::Object(object([("type", Value::from("null"))]));
@@ -231,10 +241,12 @@ fn number(schema: &Schema, json: &mut Map<String, Value>) {
     let mut is_whole = false;
     let mut steps: Vec<f64> = Vec::new();
     let (mut least, mut above, mut most, mut below) = (None, None, None, None);
-    let raise =
-        |current: &mut Option<f64>, bound: f64| *current = Some(current.map_or(bound, |old| old.max(bound)));
-    let lower =
-        |current: &mut Option<f64>, bound: f64| *current = Some(current.map_or(bound, |old| old.min(bound)));
+    let raise = |current: &mut Option<f64>, bound: f64| {
+        *current = Some(current.map_or(bound, |old| old.max(bound)))
+    };
+    let lower = |current: &mut Option<f64>, bound: f64| {
+        *current = Some(current.map_or(bound, |old| old.min(bound)))
+    };
     for check in &schema.checks {
         match check.rule {
             Rule::Whole => {
@@ -245,18 +257,24 @@ fn number(schema: &Schema, json: &mut Map<String, Value>) {
             Rule::AtLeast { bound, inclusive } => {
                 raise(if inclusive { &mut least } else { &mut above }, bound)
             }
-            Rule::AtMost { bound, inclusive } => lower(if inclusive { &mut most } else { &mut below }, bound),
+            Rule::AtMost { bound, inclusive } => {
+                lower(if inclusive { &mut most } else { &mut below }, bound)
+            }
             Rule::MultipleOf(step) if !steps.contains(&step.abs()) => steps.push(step.abs()),
             _ => {}
         }
     }
     set(json, "type", if is_whole { "integer" } else { "number" });
     let least = match (above, least) {
-        (Some(above), least) if least.is_none_or(|least| above >= least) => Some(("exclusiveMinimum", above)),
+        (Some(above), least) if least.is_none_or(|least| above >= least) => {
+            Some(("exclusiveMinimum", above))
+        }
         (_, least) => least.map(|least| ("minimum", least)),
     };
     let most = match (below, most) {
-        (Some(below), most) if most.is_none_or(|most| below <= most) => Some(("exclusiveMaximum", below)),
+        (Some(below), most) if most.is_none_or(|most| below <= most) => {
+            Some(("exclusiveMaximum", below))
+        }
         (_, most) => most.map(|most| ("maximum", most)),
     };
     for (key, bound) in [least, most].into_iter().flatten() {

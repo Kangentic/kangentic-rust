@@ -10,8 +10,8 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{PLUS, TAGS};
 
 use super::parts::{
-    ColorButton, DeleteButton, GRAY, MenuButton, NameField, RenameButton, TintedPill, backlog_patch,
-    skip_delete_confirm_patch, use_focus_later, use_renaming, use_ways_out,
+    ColorButton, DeleteButton, GRAY, MenuButton, NameField, RenameButton, TintedPill,
+    backlog_patch, skip_delete_confirm_patch, use_focus_later, use_renaming, use_ways_out,
 };
 use super::popover_shell::PopoverShell;
 use crate::asking::{Show, go_on};
@@ -46,13 +46,21 @@ impl Labels {
         drop(go_on(async move {
             let configs = &labels.stores.configs;
             let mut backlog = configs.get().config.backlog.clone();
-            let renamed = labels.stores.backlog.rename_label(&old_name, &new_name).await;
+            let renamed = labels
+                .stores
+                .backlog
+                .rename_label(&old_name, &new_name)
+                .await;
             // The core reports what it refused, and the original leaves it at that.
             if renamed.is_err() {
                 return;
             }
             let colors = &mut backlog.label_colors;
-            if let Some(color) = colors.get(&old_name).filter(|color| !color.is_empty()).cloned() {
+            if let Some(color) = colors
+                .get(&old_name)
+                .filter(|color| !color.is_empty())
+                .cloned()
+            {
                 colors.insert(new_name, color);
                 colors.shift_remove(&old_name);
                 drop(configs.update_config(backlog_patch(&backlog)));
@@ -68,7 +76,10 @@ impl Labels {
             let color = backlog.label_colors.shift_remove(&name);
             // The color goes first, or a label that is on nothing would still be listed for it.
             if color.is_some_and(|color| !color.is_empty())
-                && configs.update_config(backlog_patch(&backlog)).await.is_err()
+                && configs
+                    .update_config(backlog_patch(&backlog))
+                    .await
+                    .is_err()
             {
                 return;
             }
@@ -82,7 +93,8 @@ impl Labels {
         if self.stores.configs.get().config.skip_delete_confirm {
             self.delete(name);
         } else {
-            self.pending_delete.show(Some(PendingDelete { name, count }));
+            self.pending_delete
+                .show(Some(PendingDelete { name, count }));
         }
     }
 }
@@ -123,7 +135,8 @@ pub fn LabelsPopover(
         let color = label_colors
             .get(&name)
             .map_or_else(|| GRAY.to_owned(), Clone::clone);
-        let (key, recolored, renamed, deleted) = (name.clone(), name.clone(), name.clone(), name.clone());
+        let (key, recolored, renamed, deleted) =
+            (name.clone(), name.clone(), name.clone(), name.clone());
         let (recolor, rename, delete) = (labels.clone(), labels.clone(), labels.clone());
         rsx! {
             LabelRow {
@@ -214,7 +227,11 @@ pub fn LabelsPopover(
 
 /// The button for a new label, or the field for its name. What is typed stays when the menu closes.
 #[component]
-fn AddLabel(mut adding: Signal<bool>, mut name: Signal<String>, onadd: EventHandler<String>) -> Element {
+fn AddLabel(
+    mut adding: Signal<bool>,
+    mut name: Signal<String>,
+    onadd: EventHandler<String>,
+) -> Element {
     let field = use_element_ref();
     let focus = use_focus_later(&field);
     let mut close = move || {

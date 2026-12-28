@@ -7,8 +7,9 @@ use std::error::Error;
 use kangentic_database::DatabaseKind::Global;
 use kangentic_database::{DatabaseError, DatabaseKind, OpenFailure, OpenStage};
 use kangentic_db_repositories::{
-    AgentAccountRepository, DevPortListener, DevPortListeners, DevPortRepository, FailureLog, GlobalDatabase,
-    ProjectGroupRepository, ProjectRepository, RepositoryError, SoftAccess, SshHostRepository,
+    AgentAccountRepository, DevPortListener, DevPortListeners, DevPortRepository, FailureLog,
+    GlobalDatabase, ProjectGroupRepository, ProjectRepository, RepositoryError, SoftAccess,
+    SshHostRepository,
 };
 use kangentic_shared_types::{Number, ProjectRemote, RateLimitWindow};
 use rusqlite::Connection;
@@ -112,12 +113,14 @@ fn projects() {
             "delete" => answer(projects.delete(&first())),
             "rename" => answer(projects.rename(&first(), &values.text(1))),
             "updatePath" => answer(projects.update_path(&first(), &values.text(1))),
-            "setRemote" => {
-                answer(projects.set_remote(&first(), values.get::<Option<ProjectRemote>>(1).as_ref()))
-            }
+            "setRemote" => answer(
+                projects.set_remote(&first(), values.get::<Option<ProjectRemote>>(1).as_ref()),
+            ),
             "setDefaultAgent" => answer(projects.set_default_agent(&first(), &values.text(1))),
             "setDefaultModel" => answer(projects.set_default_model(&first(), second().as_deref())),
-            "setDefaultEffort" => answer(projects.set_default_effort(&first(), second().as_deref())),
+            "setDefaultEffort" => {
+                answer(projects.set_default_effort(&first(), second().as_deref()))
+            }
             "reorder" => answer(projects.reorder(&values.get::<Vec<String>>(0))),
             "setGroup" => answer(projects.set_group(&first(), second().as_deref())),
             other => panic!("{other}"),
@@ -129,14 +132,17 @@ fn projects() {
 fn ssh_hosts() {
     replay("ssh-hosts", Global, |world, method, values| {
         let listeners = listeners(&world.asked);
-        let hosts = SshHostRepository::new(&world.connection, &world.stamps, &listeners, &world.asked);
+        let hosts =
+            SshHostRepository::new(&world.connection, &world.stamps, &listeners, &world.asked);
         let first = || values.text(0);
         match method {
             "list" => answer(hosts.list()),
             "listRemoved" => answer(hosts.list_removed()),
             "getById" => answer(hosts.get_by_id(&first())),
             "create" => answer(hosts.create(&values.get(0))),
-            "setKey" => answer(hosts.set_key(&first(), values.optional_text(1).as_deref(), values.get(2))),
+            "setKey" => {
+                answer(hosts.set_key(&first(), values.optional_text(1).as_deref(), values.get(2)))
+            }
             "rename" => answer(hosts.rename(&first(), &values.text(1))),
             "setDestination" => answer(hosts.set_destination(&first(), &values.text(1))),
             "markRemoved" => answer(hosts.mark_removed(&first())),
@@ -151,7 +157,8 @@ fn ssh_hosts() {
 #[test]
 fn dev_ports() {
     // The listeners of one list of calls, which end with it.
-    let current: RefCell<Option<(DevPortListeners, HashMap<String, DevPortListener>)>> = RefCell::default();
+    let current: RefCell<Option<(DevPortListeners, HashMap<String, DevPortListener>)>> =
+        RefCell::default();
     replay("dev-ports", Global, |world, method, values| {
         if method == "listAll" && world.connection.total_changes() == 0 {
             current.replace(None);
@@ -159,7 +166,8 @@ fn dev_ports() {
         let mut current = current.borrow_mut();
         let (listeners, named) =
             current.get_or_insert_with(|| (self::listeners(&world.asked), HashMap::new()));
-        let ports = DevPortRepository::new(&world.connection, &world.stamps, listeners, &world.asked);
+        let ports =
+            DevPortRepository::new(&world.connection, &world.stamps, listeners, &world.asked);
         match method {
             "listAll" => sure(ports.list_all()),
             "listForTask" => sure(ports.list_for_task(&values.text(0))),
@@ -218,7 +226,11 @@ fn a_database_that_does_not_open_holds_no_ports() {
     assert_eq!(ports.get_by_port(Number::new(5173.0)), None);
     assert!(!ports.claim(Number::new(5173.0), "p-1", "task-1"));
     ports.release_by_task_id("task-1");
-    assert!(ProjectGroupRepository::new(&Unreachable, &stamps).list().is_err());
+    assert!(
+        ProjectGroupRepository::new(&Unreachable, &stamps)
+            .list()
+            .is_err()
+    );
 }
 
 /// Keeps how each failed access is to be logged. The recordings have only that it was reported.
@@ -239,7 +251,8 @@ fn projects_that_cannot_be_read_do_not_stop_the_start() {
     let (asked, log) = (Asked::default(), Accesses::default());
     let listeners = listeners(&asked);
     let stamps = kangentic_database::SystemStamps;
-    ProjectRepository::new(&Unreachable, &stamps, &listeners, &asked, &log).remember_registered_roots();
+    ProjectRepository::new(&Unreachable, &stamps, &listeners, &asked, &log)
+        .remember_registered_roots();
     assert!(asked.take().is_empty());
     let access = SoftAccess {
         operation: "rememberRegisteredRoots",

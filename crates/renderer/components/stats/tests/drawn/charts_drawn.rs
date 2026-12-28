@@ -104,7 +104,9 @@ fn after_number(id: &str) -> &str {
         return number.split_once('_').map_or("", |(_, after)| after);
     }
     let after = id.trim_start_matches(is_digit);
-    let part = after.strip_prefix('-').filter(|part| part.starts_with(is_digit));
+    let part = after
+        .strip_prefix('-')
+        .filter(|part| part.starts_with(is_digit));
     part.map_or(after, |part| part.trim_start_matches(is_digit))
 }
 
@@ -152,10 +154,12 @@ impl Under {
     fn new(input: &Input) -> Self {
         let size = size_of(input);
         match &input.drawing {
-            Drawing::Bar { series, rows, .. } => Self::Field(BarLayout::new(size, series, rows).field),
-            Drawing::Area { points, y_domain, .. } => {
-                Self::Field(LineLayout::new(size, points, *y_domain).field)
+            Drawing::Bar { series, rows, .. } => {
+                Self::Field(BarLayout::new(size, series, rows).field)
             }
+            Drawing::Area {
+                points, y_domain, ..
+            } => Self::Field(LineLayout::new(size, points, *y_domain).field),
             Drawing::Spark { points } => Self::Field(LineLayout::bare(size, points).field),
             Drawing::Donut { slices, .. } => Self::Ring(RingLayout::new(size, slices)),
         }
@@ -274,5 +278,10 @@ fn the_charts_draw_what_the_original_drew() {
             check(&played.step.name, start(pointing, tip), &played.markup);
         }
     }
-    assert!(wrong.is_empty(), "{} differ\n{}", wrong.len(), wrong.join("\n\n"));
+    assert!(
+        wrong.is_empty(),
+        "{} differ\n{}",
+        wrong.len(),
+        wrong.join("\n\n")
+    );
 }

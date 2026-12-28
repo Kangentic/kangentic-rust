@@ -12,8 +12,9 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{
-    ConfigPatch, PlanApproval, SwimlaneRole, Task, WorkflowDeleteOptions, WorkflowDetail, WorkflowDraftTask,
-    WorkflowSummary, WorkflowTaskInput, WorkflowTaskPlace, WorkflowTaskRunSettings,
+    ConfigPatch, PlanApproval, SwimlaneRole, Task, WorkflowDeleteOptions, WorkflowDetail,
+    WorkflowDraftTask, WorkflowSummary, WorkflowTaskInput, WorkflowTaskPlace,
+    WorkflowTaskRunSettings,
 };
 use kangentic_ui_board::board_page::lane_role;
 use kangentic_ui_board::context_menu_placement::Pointer;
@@ -111,10 +112,16 @@ fn report_delete_failure(app: &WorkflowsApp, gone: &TaskToDelete, error: &Caught
         taskTitle = gone.task.title.as_str(),
         reason = as_sentence(&describe_ipc_error(error, None))
     );
-    let (page, project_id, task_id) = (app.board.clone(), gone.project_id.clone(), gone.task.id.clone());
+    let (page, project_id, task_id) = (
+        app.board.clone(),
+        gone.project_id.clone(),
+        gone.task.id.clone(),
+    );
     app.board.toasts.add_toast(NewToast {
         reported: ipc_error_was_reported(error),
-        on_open: Some(ToastCallback::new(move || page.open_task(&project_id, &task_id))),
+        on_open: Some(ToastCallback::new(move || {
+            page.open_task(&project_id, &task_id)
+        })),
         ..NewToast::timed(ToastVariant::Warning, t!("Couldn't delete task"), message)
     });
 }
@@ -183,7 +190,10 @@ fn as_edit(input: &WorkflowTaskInput) -> Map<String, Value> {
 
 /// Whether the agent's pane lies over the canvas, because the view is too narrow for both. It is drawn again only
 /// when that changes, not for each pixel.
-fn use_pane_floats(row: &kangentic_ui_common::page::ElementRef, docked_min: f64) -> (bool, Callback<()>) {
+fn use_pane_floats(
+    row: &kangentic_ui_common::page::ElementRef,
+    docked_min: f64,
+) -> (bool, Callback<()>) {
     let mut floats = use_signal(|| false);
     let row_width = use_hook(|| Rc::new(Cell::new(f64::INFINITY)));
     let needed = use_hook(|| Rc::new(Cell::new(docked_min)));
@@ -298,7 +308,10 @@ fn use_on_board(workflow_id: Option<String>, source_task_id: Option<String>) -> 
             OnBoard {
                 source_task_label: source.map(|task| format!("#{}", task.display_id)),
                 done_color: lane(SwimlaneRole::Done).map(|lane| lane.color.clone()),
-                has_task: state.tasks.iter().any(|task| task.workflow_id == *workflow_id),
+                has_task: state
+                    .tasks
+                    .iter()
+                    .any(|task| task.workflow_id == *workflow_id),
                 todo_lane_id,
             }
         },
@@ -313,11 +326,15 @@ pub fn WorkflowsView() -> Element {
     let selected = use_store(workflows.store(), |state| {
         summary_of(&state.entries, state.selected_workflow_id.as_deref()).cloned()
     });
-    let selected_id = use_store(workflows.store(), |state| state.selected_workflow_id.clone());
+    let selected_id = use_store(workflows.store(), |state| {
+        state.selected_workflow_id.clone()
+    });
     let selected_id = selected_id.filter(|id| !id.is_empty());
     let home_project_id = use_store(workflows.store(), |state| state.view_project_id.clone());
     let selected_task_key = use_store(workflows.store(), |state| state.selected_task_key.clone());
-    let origin = use_store(app.board.workflows_page.store(), |state| state.origin.clone());
+    let origin = use_store(app.board.workflows_page.store(), |state| {
+        state.origin.clone()
+    });
     let current_project_id = use_store(app.board.projects.store(), |state| {
         state.current_id().map(str::to_owned)
     });
@@ -335,11 +352,14 @@ pub fn WorkflowsView() -> Element {
     let mut find = use_signal(|| (selected_id.clone(), String::new()));
     let mut dialog = use_signal(|| None::<ViewDialog>);
     let mut card_menu = use_signal(|| None::<(String, Pointer)>);
-    let plan_held = app.others.use_workflow_agent_working(selected_id.as_deref());
+    let plan_held = app
+        .others
+        .use_workflow_agent_working(selected_id.as_deref());
 
     let pane_width = workflow_agent_pane_width(use_stored_width());
     let body_row = use_element_ref();
-    let (pane_floats, watch_row) = use_pane_floats(&body_row, workflow_agent_pane_docked_min(pane_width));
+    let (pane_floats, watch_row) =
+        use_pane_floats(&body_row, workflow_agent_pane_docked_min(pane_width));
 
     use_effect_on((), {
         let workflows = workflows.clone();
@@ -355,7 +375,9 @@ pub fn WorkflowsView() -> Element {
     use_effect_on((selected.is_some(), selected_id.clone()), {
         let page = app.board.workflows_page.clone();
         move |(is_listed, selected_id)| {
-            let Some(selected_id) = selected_id else { return };
+            let Some(selected_id) = selected_id else {
+                return;
+            };
             if *is_listed {
                 seen_in_list.set(Some(selected_id.clone()));
                 return;
@@ -392,9 +414,10 @@ pub fn WorkflowsView() -> Element {
         .done_color
         .clone()
         .unwrap_or_else(|| DONE_COLOR_FALLBACK.to_owned());
-    let visible_keys = use_memo_with((detail.clone(), trimmed_find(&find_query)), |(detail, find)| {
-        detail.as_ref().and_then(|detail| keys_found(detail, find))
-    });
+    let visible_keys = use_memo_with(
+        (detail.clone(), trimmed_find(&find_query)),
+        |(detail, find)| detail.as_ref().and_then(|detail| keys_found(detail, find)),
+    );
 
     let picking = use_hook(|| Rc::new(RefCell::new(Picking::default())));
     let select_task_by_hand = use_callback({
@@ -425,7 +448,8 @@ pub fn WorkflowsView() -> Element {
             let workflows = workflows.clone();
             move |(detail, selected_id, selected_task_key, visible_keys)| {
                 let detail = detail.as_ref();
-                let detail = detail.filter(|detail| Some(&detail.workflow.id) == selected_id.as_ref());
+                let detail =
+                    detail.filter(|detail| Some(&detail.workflow.id) == selected_id.as_ref());
                 let Some(detail) = detail else { return };
                 let picks = picking
                     .borrow_mut()
@@ -444,7 +468,11 @@ pub fn WorkflowsView() -> Element {
         let app = app.clone();
         move |key: String| {
             let state = app.board.workflows.get();
-            let Some(view_task) = state.detail.as_ref().and_then(|detail| find_task(detail, &key)) else {
+            let Some(view_task) = state
+                .detail
+                .as_ref()
+                .and_then(|detail| find_task(detail, &key))
+            else {
                 return;
             };
             match &view_task.task {
@@ -492,7 +520,11 @@ pub fn WorkflowsView() -> Element {
             if is_shown {
                 drop(workflows.set_positions(Some(&positions)));
             } else {
-                drop(workflows.set_positions_in(&target.home_project_id, &target.workflow_id, &positions));
+                drop(workflows.set_positions_in(
+                    &target.home_project_id,
+                    &target.workflow_id,
+                    &positions,
+                ));
             }
         })
     });
@@ -578,7 +610,10 @@ pub fn WorkflowsView() -> Element {
                 }
                 let known = this.board.projects.get();
                 let target = page_back_target(page.origin.as_ref(), detached, |project_id| {
-                    known.projects.iter().any(|project| project.id == project_id)
+                    known
+                        .projects
+                        .iter()
+                        .any(|project| project.id == project_id)
                 });
                 go_to_workflow_back_target(&this, &target);
                 true
@@ -592,7 +627,9 @@ pub fn WorkflowsView() -> Element {
     } else {
         "pointer-events-none absolute inset-0 z-10 transition-opacity duration-200 opacity-0"
     };
-    let is_empty = detail.as_ref().is_some_and(|detail| detail.tasks.is_empty());
+    let is_empty = detail
+        .as_ref()
+        .is_some_and(|detail| detail.tasks.is_empty());
     rsx! {
         div { class: "flex h-full min-h-0 flex-col", "data-testid": "workflows-view",
             WorkflowHeader {
@@ -731,7 +768,9 @@ fn CardMenu(
     let app = use_workflows_app();
     // The same card for as long as the workflow is not read again, so its menu is not drawn again either.
     let card = use_memo_with((detail, task_key), |(detail, task_key)| {
-        let view_task = detail.as_ref().and_then(|detail| find_task(detail, task_key))?;
+        let view_task = detail
+            .as_ref()
+            .and_then(|detail| find_task(detail, task_key))?;
         let task: Shared<Task> = Shared::new(view_task.task.clone()?);
         Some((Rc::new(view_task.clone()), task))
     });
@@ -795,18 +834,24 @@ fn OpenDialog(
                 return VNode::empty();
             };
             let shown = detail.filter(|detail| Some(&detail.workflow.id) == selected_id.as_ref());
-            let waiters = shown.as_ref().map(|detail| detail.started_waiters.as_slice());
+            let waiters = shown
+                .as_ref()
+                .map(|detail| detail.started_waiters.as_slice());
             let waiters = waiters.unwrap_or_default();
             let lines: Vec<WaiterLine> = waiters
                 .iter()
                 .map(|waiter| {
                     let names = shown.as_ref().map(|detail| &detail.project_names);
-                    let names = names.filter(|_| Some(&waiter.project_id) != home_project_id.as_ref());
+                    let names =
+                        names.filter(|_| Some(&waiter.project_id) != home_project_id.as_ref());
                     let name = names.and_then(|names| names.get(&waiter.project_id));
                     WaiterLine::new(waiter, name.cloned())
                 })
                 .collect();
-            let reset: Vec<String> = waiters.iter().map(|waiter| waiter.task_id.clone()).collect();
+            let reset: Vec<String> = waiters
+                .iter()
+                .map(|waiter| waiter.task_id.clone())
+                .collect();
             rsx! {
                 StartWorkflowDialog {
                     summary,

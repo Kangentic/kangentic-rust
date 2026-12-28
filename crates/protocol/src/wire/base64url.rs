@@ -37,7 +37,8 @@ pub fn base64_url_decode(encoded: &str) -> Result<Vec<u8>, Base64UrlError> {
     if encoded.encode_utf16().count() % 4 == 1 {
         return Err(Base64UrlError::Length);
     }
-    let outside = |character: &char| !(character.is_ascii_alphanumeric() || matches!(character, '-' | '_'));
+    let outside =
+        |character: &char| !(character.is_ascii_alphanumeric() || matches!(character, '-' | '_'));
     if let Some(character) = encoded.chars().find(outside) {
         return Err(Base64UrlError::Character(character));
     }

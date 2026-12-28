@@ -10,7 +10,9 @@ pub use kangentic_ipc_helpers::app::{
     SessionPathContext, Sessions, ToolServer,
 };
 pub use kangentic_ipc_helpers::project_repos::{ProjectContext, ProjectRepos, Repos};
-pub use kangentic_ipc_helpers::task_write_announce::{SenderPage, TaskBoardChange, TaskWriteAnnouncer};
+pub use kangentic_ipc_helpers::task_write_announce::{
+    SenderPage, TaskBoardChange, TaskWriteAnnouncer,
+};
 use kangentic_shared_types::{Project, Session, SuspendedBy, Task};
 pub use kangentic_transition_engine::main_thread::MainThread;
 use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
@@ -101,7 +103,11 @@ pub trait TaskSessions {
     ///
     /// # Errors
     /// A refusal when there is no such task. Otherwise why its project cannot be read.
-    fn reconcile(&self, project_id: &str, task_id: &str) -> Result<(Task, Option<Session>), Failure>;
+    fn reconcile(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<(Task, Option<Session>), Failure>;
 
     /// `applySuspendDbWrites`. The caller holds the task's lock.
     ///

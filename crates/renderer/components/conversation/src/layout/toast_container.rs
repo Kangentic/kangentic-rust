@@ -5,7 +5,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::outside::use_outside;
-use kangentic_ui_common::page::{ElementRef, Frame, Listener, all_in, document, use_element_ref, window};
+use kangentic_ui_common::page::{
+    ElementRef, Frame, Listener, all_in, document, use_element_ref, window,
+};
 use kangentic_ui_hooks::reactive::{use_followed, use_store};
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores_board::screen::use_effect_on;
@@ -37,8 +39,10 @@ impl HoverHold {
         {
             for card in all_in(&container, "[data-toast-id]") {
                 let around = card.get_bounding_client_rect();
-                let is_over =
-                    x >= around.left() && x <= around.right() && y >= around.top() && y <= around.bottom();
+                let is_over = x >= around.left()
+                    && x <= around.right()
+                    && y >= around.top()
+                    && y <= around.bottom();
                 if is_over {
                     now_hovered.push(card.get_attribute("data-toast-id").unwrap_or_default());
                 }
@@ -47,7 +51,9 @@ impl HoverHold {
         let now = self.app.clock.now().into();
         let before = self.hovered.replace(now_hovered.clone());
         for id in before.iter().filter(|id| !now_hovered.contains(id)) {
-            self.app.toasts.set(|toasts| toasts.release_countdown(id, now));
+            self.app
+                .toasts
+                .set(|toasts| toasts.release_countdown(id, now));
         }
         for id in now_hovered.iter().filter(|id| !before.contains(id)) {
             self.app.toasts.set(|toasts| toasts.hold_countdown(id, now));

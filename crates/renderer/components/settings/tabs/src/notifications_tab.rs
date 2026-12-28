@@ -27,7 +27,9 @@ fn channels(config: &NotificationConfig, event: NotificationEventKey) -> (bool, 
         NotificationEventKey::OnWorkflowComplete => {
             (toasts.on_workflow_complete, desktop.on_workflow_complete)
         }
-        NotificationEventKey::OnWorkflowStalled => (toasts.on_workflow_stalled, desktop.on_workflow_stalled),
+        NotificationEventKey::OnWorkflowStalled => {
+            (toasts.on_workflow_stalled, desktop.on_workflow_stalled)
+        }
         NotificationEventKey::OnSpawnStalled => (toasts.on_spawn_stalled, desktop.on_spawn_stalled),
     }
 }
@@ -121,7 +123,9 @@ pub fn NotificationsTab(global_config: Shared<AppConfig>) -> Element {
             setting_props!("notifications.onSpawnStalled"),
         ),
     ];
-    let search_ids = events.iter().map(|(_, setting)| setting.search_id.to_owned());
+    let search_ids = events
+        .iter()
+        .map(|(_, setting)| setting.search_id.to_owned());
     let search_ids: Vec<String> = search_ids.collect();
     rsx! {
         div { class: "space-y-4",

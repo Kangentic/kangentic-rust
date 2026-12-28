@@ -10,7 +10,9 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_artifact_viewer::board_script::{before_body_end, board_height_reporter};
 use kangentic_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_shared_content::artifacts::local_artifacts::{
@@ -20,8 +22,8 @@ use sha2::{Digest, Sha256};
 
 use super::request::{
     ArtifactRequest, PDF, RequestedRange, Served, VIEWER_CSP, artifact_file_csp, artifact_pdf_csp,
-    content_type_of, entity_tag_of, is_allowed_host, is_media, is_page, parse_artifact_request_path,
-    requested_range,
+    content_type_of, entity_tag_of, is_allowed_host, is_media, is_page,
+    parse_artifact_request_path, requested_range,
 };
 use crate::blocking;
 use crate::error::{ArtifactError, Result, failed};
@@ -51,7 +53,11 @@ pub trait ServedArtifact: Send + Sync {
         false
     }
     /// `None` for a file that is not there.
-    async fn open(&self, _content: Served, _file: &str) -> Result<Option<Arc<dyn ArtifactReadHandle>>> {
+    async fn open(
+        &self,
+        _content: Served,
+        _file: &str,
+    ) -> Result<Option<Arc<dyn ArtifactReadHandle>>> {
         Ok(None)
     }
     /// `None` for a version that is gone, or an artifact that lists no files.
@@ -83,7 +89,11 @@ impl ViewerFolder {
             let is_file = files
                 .link_stat(&target)
                 .is_ok_and(|stat| stat.kind == EntryKind::File);
-            Ok(if is_file { files.read(&target).ok() } else { None })
+            Ok(if is_file {
+                files.read(&target).ok()
+            } else {
+                None
+            })
         })
         .await
     }
@@ -202,13 +212,21 @@ impl Answer {
         words.on(answer, length)
     }
 
-    async fn pieces(head: &Head, handle: Arc<dyn ArtifactReadHandle>, words: &FileWords<'_>) -> Result<Self> {
+    async fn pieces(
+        head: &Head,
+        handle: Arc<dyn ArtifactReadHandle>,
+        words: &FileWords<'_>,
+    ) -> Result<Self> {
         let size = handle.size();
         let is_changed = match (&head.if_range, &words.entity_tag) {
             (Some(asked), Some(tag)) => !asked.is_empty() && asked != tag,
             _ => false,
         };
-        let range = if is_changed { None } else { head.range.as_deref() };
+        let range = if is_changed {
+            None
+        } else {
+            head.range.as_deref()
+        };
         let (answer, span) = match requested_range(range, size) {
             RequestedRange::Unsatisfiable => return Ok(Self::unsatisfiable(size)),
             RequestedRange::Whole => (Self::empty(200), (size > 0).then(|| 0..=size - 1)),
@@ -217,7 +235,9 @@ impl Answer {
                 (Self::empty(206).with("content-range", range), Some(span))
             }
         };
-        let length = span.as_ref().map_or(0, |span| span.end() - span.start() + 1);
+        let length = span
+            .as_ref()
+            .map_or(0, |span| span.end() - span.start() + 1);
         let mut answer = words.on(answer.with("accept-ranges", "bytes"), length);
         if let Some(span) = span.filter(|_| head.method != "HEAD") {
             answer.body = AnswerBody::Pieces(Pieces::open(handle, span).await?);
@@ -333,7 +353,12 @@ pub struct ArtifactSite {
 
 impl ArtifactSite {
     #[must_use]
-    pub fn new(port: u16, viewer: ViewerFolder, machine: Machine, reports: Arc<dyn ErrorReports>) -> Self {
+    pub fn new(
+        port: u16,
+        viewer: ViewerFolder,
+        machine: Machine,
+        reports: Arc<dyn ErrorReports>,
+    ) -> Self {
         let origin = format!("http://127.0.0.1:{port}");
         Self {
             port,
@@ -373,7 +398,10 @@ impl ArtifactSite {
             .get(&token)
             .map_or(0, |registration| registration.generation);
         state.tokens.insert(key.to_owned(), token.clone());
-        let registration = Registration { artifact, generation };
+        let registration = Registration {
+            artifact,
+            generation,
+        };
         state.registrations.insert(token.clone(), registration);
         Ok(token)
     }
@@ -463,7 +491,13 @@ impl ArtifactSite {
     }
 
     /// `None` for a file that is gone, or that ends before its size.
-    async fn hash_of(&self, visit: &Visit, version: u32, file: &str, size: u64) -> Result<Option<String>> {
+    async fn hash_of(
+        &self,
+        visit: &Visit,
+        version: u32,
+        file: &str,
+        size: u64,
+    ) -> Result<Option<String>> {
         if size <= STREAM_THRESHOLD_BYTES {
             let key = CacheKey {
                 token: visit.token.clone(),
@@ -552,7 +586,11 @@ impl ArtifactSite {
                 };
                 self.digest(head, &visit, version).await
             }
-            Some(ArtifactRequest::Artifact { token, content, file }) => {
+            Some(ArtifactRequest::Artifact {
+                token,
+                content,
+                file,
+            }) => {
                 let Some(visit) = self.visit(&token) else {
                     return Ok(Answer::empty(404));
                 };
@@ -586,7 +624,8 @@ impl ArtifactSite {
         let Some(digest) = self.digest_of(visit, version).await? else {
             return Ok(Answer::empty(404));
         };
-        let text = serde_json::to_string(digest.as_ref()).map_err(|error| failed(&error.to_string()))?;
+        let text =
+            serde_json::to_string(digest.as_ref()).map_err(|error| failed(&error.to_string()))?;
         let words = FileWords {
             content_type: content_type_of("digest.json"),
             csp: &self.file_csp,
@@ -597,7 +636,13 @@ impl ArtifactSite {
         Ok(Answer::whole(head, text.into(), &words))
     }
 
-    async fn artifact_file(&self, head: &Head, visit: &Visit, content: Served, file: &str) -> Result<Answer> {
+    async fn artifact_file(
+        &self,
+        head: &Head,
+        visit: &Visit,
+        content: Served,
+        file: &str,
+    ) -> Result<Answer> {
         let content_type = content_type_of(file);
         let mut words = FileWords {
             content_type,

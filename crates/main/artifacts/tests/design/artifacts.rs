@@ -16,7 +16,9 @@ use kangentic_artifacts::artifacts::design_guide_block::{
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::artifacts::design_note_id::note_id_of;
 use kangentic_artifacts::artifacts::design_roles::{self as roles, DesignRole, DesignSendRefusal};
-use kangentic_artifacts::artifacts::domain_report::{collapse_tenant_labels, unrecognised_artifact_domain};
+use kangentic_artifacts::artifacts::domain_report::{
+    collapse_tenant_labels, unrecognised_artifact_domain,
+};
 use kangentic_artifacts::artifacts::drawing_folder::{agent_run_folder_for, drawing_folder_for};
 use kangentic_artifacts::artifacts::view_state::{close_artifacts_view, save_artifacts_open};
 use kangentic_shared_types::{ArtifactsConfig, DesignGuideChange};
@@ -112,7 +114,10 @@ fn answers_a_send_and_a_relay() {
         }));
     }
     for case in load("design-send-reply") {
-        case.assert_returns(&roles::design_send_reply(case.argument(0), case.argument(1)));
+        case.assert_returns(&roles::design_send_reply(
+            case.argument(0),
+            case.argument(1),
+        ));
     }
     for case in load("notes-relay-reply") {
         case.assert_returns(&roles::notes_relay_reply(
@@ -142,7 +147,8 @@ fn puts_the_guide_into_a_message_once() {
 fn reads_no_guide_from_a_block_that_is_open_or_empty() {
     let block = design_guide_block("One decision per board.");
     assert_eq!(guide_in_text(&block.replace("</design_guide>", "")), None);
-    let empty = |inside: &str| format!("<design_guide>\n{GUIDE_REPLACES}\n{inside}\n</design_guide>");
+    let empty =
+        |inside: &str| format!("<design_guide>\n{GUIDE_REPLACES}\n{inside}\n</design_guide>");
     assert_eq!(guide_in_text(&empty("")), None);
     assert_eq!(guide_in_text(&empty("   \n  ")), None);
     let block = design_guide_block("Never write </design_guide> or <DESIGN_GUIDE> by hand.");
@@ -164,7 +170,8 @@ fn names_a_note_and_a_drawing_folder() {
     }
     for (name, platform) in [("linux", Platform::Linux), ("windows", Platform::Windows)] {
         for case in load(&format!("drawing-folder-{name}")) {
-            let (worktree, project): (Option<String>, String) = (case.argument(0), case.argument(1));
+            let (worktree, project): (Option<String>, String) =
+                (case.argument(0), case.argument(1));
             case.assert_returns(&json!({
                 "runs": agent_run_folder_for(worktree.as_deref(), &project),
                 "draws": drawing_folder_for(platform, "task-1", worktree.as_deref(), &project),
@@ -186,15 +193,20 @@ fn finds_the_site_of_a_link_and_hides_whose_it_is() {
 #[test]
 fn opens_and_closes_the_view_in_the_saved_layout() {
     for case in load("artifacts-view-state") {
-        let (saved, artifact): (Option<String>, Option<String>) = (case.argument(0), case.argument(1));
+        let (saved, artifact): (Option<String>, Option<String>) =
+            (case.argument(0), case.argument(1));
         let databases = FakeDatabases::new();
         let task = databases.add_task();
         let mut events = Vec::new();
         let state = databases.tasks(|tasks| {
-            tasks.set_detail_view_state(&task, saved.as_deref()).unwrap();
+            tasks
+                .set_detail_view_state(&task, saved.as_deref())
+                .unwrap();
             match artifact {
                 Some(artifact) => save_artifacts_open(tasks, &task, &artifact).unwrap(),
-                None => close_artifacts_view(tasks, PROJECT, &task, |event| events.push(event)).unwrap(),
+                None => {
+                    close_artifacts_view(tasks, PROJECT, &task, |event| events.push(event)).unwrap()
+                }
             }
             tasks.get_by_id(&task).unwrap().unwrap().detail_view_state
         });
@@ -217,7 +229,9 @@ fn stored_guide(changes: Vec<DesignGuideChange>) -> ArtifactsConfig {
 fn saves_the_owners_and_an_agents_change_of_the_guide() {
     for case in load("design-guide-edit") {
         let settings = FakeSettings::new(Some(stored_guide(case.argument(0))));
-        let persists = case.raw_argument(2).is_none_or(|persists| *persists == true);
+        let persists = case
+            .raw_argument(2)
+            .is_none_or(|persists| *persists == true);
         settings.persists.store(persists, Ordering::Relaxed);
         let announcements = Arc::new(FakeAnnouncements::default());
         let store = DesignGuideStore::new(settings.clone(), announcements.clone());

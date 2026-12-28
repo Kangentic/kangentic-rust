@@ -11,7 +11,8 @@ use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
 use kangentic_artifacts::artifacts::outside as artifacts;
 use kangentic_automations::app::{AnswerAgents, BackgroundAccounts, PasteErrors, StoppedTasks};
 use kangentic_automations::turn_app::{
-    AgentSessions, CommentHost, KeyScheduler, MessageRules, PromptVariables, TerminalPaste, TurnWaits,
+    AgentSessions, CommentHost, KeyScheduler, MessageRules, PromptVariables, TerminalPaste,
+    TurnWaits,
 };
 use kangentic_config::config::RuntimeSettings;
 use kangentic_ipc_handlers::app::RestartedSessions;

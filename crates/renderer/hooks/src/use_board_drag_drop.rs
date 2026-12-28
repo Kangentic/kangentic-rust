@@ -11,10 +11,12 @@ use kangentic_shared_domain::sessions::{
     RunDrop, RunGroup, RunOrderAnchor, anchor_to_raw_position, run_drop_at,
 };
 use kangentic_shared_types::{
-    GitPendingChangesInput, GitPendingChangesResult, Number, Swimlane, SwimlaneRole, Task, TaskMoveInput,
-    TaskUnarchiveInput,
+    GitPendingChangesInput, GitPendingChangesResult, Number, Swimlane, SwimlaneRole, Task,
+    TaskMoveInput, TaskUnarchiveInput,
 };
-use kangentic_ui_kit::drag::collision::{closest_center, closest_corners, pointer_within, rect_intersection};
+use kangentic_ui_kit::drag::collision::{
+    closest_center, closest_corners, pointer_within, rect_intersection,
+};
 use kangentic_ui_kit::drag::sorting::array_move;
 use kangentic_ui_kit::drag::{Collision, CollisionInput, DragEvent, DropMotion, Point, Rect};
 use kangentic_ui_stores::sessions::SessionState;
@@ -22,12 +24,15 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::workflows::WorkflowsState;
 use kangentic_ui_stores::{Rows, Shared, Store, Subscription};
-use kangentic_ui_stores_board::board::{Board, BoardState, CardRect, CompletingTask, PendingChangesInfo};
+use kangentic_ui_stores_board::board::{
+    Board, BoardState, CardRect, CompletingTask, PendingChangesInfo,
+};
 use kangentic_ui_stores_board::window::InProject;
 use kangentic_ui_utils_board::board_drop_preview::{
-    CARD_GAP_PX, DropCollision, DropGapInput, DropMoment, VerticalPlace, apply_drop_gap, clear_drop_gap_dom,
-    close_drop_gap, drop_gap_target, get_insertion_index, lane_task_list, lane_tasks_for_drop,
-    place_drop_slot, raw_drop_position, release_drop_settle, restore_position, settle_drop_gap,
+    CARD_GAP_PX, DropCollision, DropGapInput, DropMoment, VerticalPlace, apply_drop_gap,
+    clear_drop_gap_dom, close_drop_gap, drop_gap_target, get_insertion_index, lane_task_list,
+    lane_tasks_for_drop, place_drop_slot, raw_drop_position, release_drop_settle, restore_position,
+    settle_drop_gap,
 };
 use kangentic_ui_utils_board::board_workflow::is_locked_on_board;
 use kangentic_ui_utils_board::column_run_groups::{
@@ -37,8 +42,8 @@ use kangentic_ui_utils_board::page::{Page, StyledElement};
 use kangentic_ui_utils_text::open::OpeningToasts;
 use kangentic_ui_utils_text::page::{Frames, TimerId, Timers};
 use kangentic_ui_utils_text::workflow_refusal::{
-    WorkflowStores, board_workflow_now, refuse_restore_if_locked, refused_board_move, refused_restore,
-    show_workflow_refusal, task_stopped_now,
+    WorkflowStores, board_workflow_now, refuse_restore_if_locked, refused_board_move,
+    refused_restore, show_workflow_refusal, task_stopped_now,
 };
 
 use crate::reactive::{Live, use_effect_with, use_live};
@@ -56,7 +61,10 @@ pub trait BoardDragWindow: HooksWindow {
     /// `git.prefetchRemotes`, whose answer nobody reads.
     fn prefetch_remotes(&self, worktree_path: &str);
     /// `git.checkPendingChanges`
-    fn check_pending_changes(&self, input: &GitPendingChangesInput) -> Answer<GitPendingChangesResult>;
+    fn check_pending_changes(
+        &self,
+        input: &GitPendingChangesInput,
+    ) -> Answer<GitPendingChangesResult>;
     /// `config.git.autoCleanup`
     fn is_auto_cleanup_on(&self) -> bool;
     /// `Configs::set_column_collapsed(project_id, lane_id, false)`
@@ -97,7 +105,12 @@ impl DropBoard for Board {
         drop(self.load_board());
     }
     fn move_task(&self, input: TaskMoveInput, project_id: Option<String>) {
-        drop(Board::move_task(self, input, false, InProject::Named(project_id)));
+        drop(Board::move_task(
+            self,
+            input,
+            false,
+            InProject::Named(project_id),
+        ));
     }
     fn unarchive_task(&self, input: TaskUnarchiveInput) {
         drop(Board::unarchive_task(self, input));
@@ -282,7 +295,8 @@ impl Drawn {
     /// The column that a column's id or a task's is of.
     fn find_lane(&self, id: &str) -> Option<&str> {
         let own = self.lane_ids.get(id);
-        own.or_else(|| self.lane_of_task.get(id)).map(String::as_str)
+        own.or_else(|| self.lane_of_task.get(id))
+            .map(String::as_str)
     }
 
     fn lane(&self, id: &str) -> Option<&Swimlane> {
@@ -291,7 +305,10 @@ impl Drawn {
     }
 
     fn index_of(&self, lane_id: &str) -> Option<usize> {
-        self.given.swimlanes.iter().position(|lane| lane.id == lane_id)
+        self.given
+            .swimlanes
+            .iter()
+            .position(|lane| lane.id == lane_id)
     }
 }
 
@@ -361,7 +378,10 @@ fn lane_tasks(
     active_id: &str,
     groups: Option<&ColumnRunGroups>,
 ) -> Vec<Task> {
-    let in_lane = state.tasks.iter().filter(|task| task.swimlane_id == lane_id);
+    let in_lane = state
+        .tasks
+        .iter()
+        .filter(|task| task.swimlane_id == lane_id);
     let in_lane: Vec<Task> = in_lane.map(|task| Task::clone(task)).collect();
     let group_of = groups.and_then(|groups| run_group_of_column(groups, lane_id));
     let group_of = group_of
@@ -499,7 +519,8 @@ impl BoardDrag {
         // First the column it covers most, then the nearest card in that column.
         let from_lane = drawn.find_lane(&input.active);
         let columns = input.only(|id| {
-            column_id(id).is_some_and(|lane_id| drawn.is_lane(lane_id) && Some(lane_id) != done_lane_id)
+            column_id(id)
+                .is_some_and(|lane_id| drawn.is_lane(lane_id) && Some(lane_id) != done_lane_id)
         });
         let hits = rect_intersection(&columns);
         if let Some(target_id) = hits.first().and_then(|hit| column_id(&hit.id)) {
@@ -546,7 +567,12 @@ impl BoardDrag {
     }
 
     /// The cards of a column in the order a drop counts them.
-    fn lane_tasks(&self, lane_id: &str, active_id: &str, groups: &ColumnRunGroups) -> Rc<Vec<Task>> {
+    fn lane_tasks(
+        &self,
+        lane_id: &str,
+        active_id: &str,
+        groups: &ColumnRunGroups,
+    ) -> Rc<Vec<Task>> {
         let state = self.page().board.state();
         if let Some(known) = &*self.0.lane_tasks.borrow()
             && known.tasks == state.tasks
@@ -582,7 +608,12 @@ impl BoardDrag {
         let page = self.page();
         let (task_id, sessions) = (&*event.active.id, page.sessions.get());
         // One restored from Done starts its agent whatever paused it.
-        let is_restored = !page.board.state().tasks.iter().any(|task| task.id == task_id);
+        let is_restored = !page
+            .board
+            .state()
+            .tasks
+            .iter()
+            .any(|task| task.id == task_id);
         let session = sessions.session_by_task_id.get(task_id);
         let progress = sessions.spawn_progress.get(task_id).map(String::as_str);
         let run_state = card_run_state(session.map(|session| &**session), progress);
@@ -630,7 +661,10 @@ impl BoardDrag {
         let drawn = self.drawn();
         let active_id = &*event.active.id;
         let origin = self.0.origin.borrow().clone();
-        let target = event.over.as_ref().and_then(|over| drawn.find_lane(&over.id));
+        let target = event
+            .over
+            .as_ref()
+            .and_then(|over| drawn.find_lane(&over.id));
         // Only a column that could part at all is asked about.
         let is_refused = target.is_some_and(|target| {
             origin.as_deref().is_some_and(|origin| origin != target)
@@ -682,7 +716,10 @@ impl BoardDrag {
             this.0.fallback_timer.set(None);
             this.clear_drop_gap();
         });
-        let timer = self.page().timers.set_timeout(DROP_HANDOFF_FALLBACK_MS, give_up);
+        let timer = self
+            .page()
+            .timers
+            .set_timeout(DROP_HANDOFF_FALLBACK_MS, give_up);
         self.0.fallback_timer.set(Some(timer));
     }
 
@@ -691,7 +728,11 @@ impl BoardDrag {
     ///
     /// `shows(lane_id, task_id)` says whether the column draws the card. `board_tasks` has every task, also the
     /// ones a filter hides.
-    pub fn settle_drop_handoff(&self, shows: impl FnOnce(&str, &str) -> bool, board_tasks: &[Shared<Task>]) {
+    pub fn settle_drop_handoff(
+        &self,
+        shows: impl FnOnce(&str, &str) -> bool,
+        board_tasks: &[Shared<Task>],
+    ) {
         let handoff = self.0.handoff.borrow().clone();
         let Some(Handoff { lane_id, task_id }) = handoff else {
             return;
@@ -768,7 +809,10 @@ impl BoardDrag {
         let on_board = find(&state.tasks);
         // An archived card shows in Done, whatever column it names.
         let role = if let Some(task) = &on_board {
-            let lane = state.swimlanes.iter().find(|lane| lane.id == task.swimlane_id);
+            let lane = state
+                .swimlanes
+                .iter()
+                .find(|lane| lane.id == task.swimlane_id);
             role_of(lane.map(|lane| &**lane))
         } else {
             Some(SwimlaneRole::Done)
@@ -827,7 +871,10 @@ impl BoardDrag {
         self.set_active_task(None);
         self.mark_column(None);
         let active_id = &*event.active.id;
-        let target = event.over.as_ref().and_then(|over| drawn.find_lane(&over.id));
+        let target = event
+            .over
+            .as_ref()
+            .and_then(|over| drawn.find_lane(&over.id));
         // The cards stay parted until the card is among them. They would close up for a moment otherwise.
         let gap = self.0.gap.borrow().clone();
         match gap {
@@ -915,7 +962,8 @@ impl BoardDrag {
             let group_of = group_of
                 .as_ref()
                 .map(|group_of| group_of as &dyn Fn(&str) -> RunGroup);
-            page.board.reorder_task(task_id, target_id, over_id, group_of);
+            page.board
+                .reorder_task(task_id, target_id, over_id, group_of);
             return;
         }
         let task = state.tasks.iter().find(|task| task.id == task_id);
@@ -970,7 +1018,12 @@ impl BoardDrag {
         let arrival = self.arrival_at(event, &cards.iter().collect::<Vec<_>>(), lane, &groups);
         let by_position = lane_tasks(&state, target_id, &task.id, None);
         let by_position: Vec<&Task> = by_position.iter().collect();
-        let position = restore_position(&by_position, &task.id, arrival.slot, arrival.anchor.as_ref());
+        let position = restore_position(
+            &by_position,
+            &task.id,
+            arrival.slot,
+            arrival.anchor.as_ref(),
+        );
         page.board.unarchive_task(TaskUnarchiveInput {
             id: task.id.clone(),
             target_swimlane_id: target_id.to_owned(),
@@ -1016,7 +1069,8 @@ impl BoardDrag {
             project_id,
         });
         let worktree_path = task.worktree_path.clone().filter(|path| !path.is_empty());
-        page.board.begin_completion(&completing, worktree_path.is_some());
+        page.board
+            .begin_completion(&completing, worktree_path.is_some());
         let Some(check_path) = worktree_path else {
             return;
         };
@@ -1074,6 +1128,8 @@ pub fn use_board_drag_drop(drawn: BoardDragDrawn, run_groups: &DrawnRunGroups) -
     drag.draw(drawn);
     let _ = use_live(&drag.0.active_task);
     let leaves = drag.clone();
-    use_effect_with((), move |()| Some(Subscription::new(move || leaves.leave())));
+    use_effect_with((), move |()| {
+        Some(Subscription::new(move || leaves.leave()))
+    });
     drag
 }

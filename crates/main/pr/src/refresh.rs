@@ -14,7 +14,8 @@ use crate::shared::connector::PrLookupCaller;
 /// `isEligibleForRefresh(task, laneRole)`
 fn is_eligible_for_refresh(task: &Task, role: Option<&OrUnknown<SwimlaneRole>>) -> bool {
     let is_in = |wanted: SwimlaneRole| role.is_some_and(|role| *role == wanted);
-    let is_over = |state: &OrUnknown<PRState>| *state == PRState::Merged || *state == PRState::Closed;
+    let is_over =
+        |state: &OrUnknown<PRState>| *state == PRState::Merged || *state == PRState::Closed;
     if is_in(SwimlaneRole::Todo) || task.pr_state.as_ref().is_some_and(is_over) {
         return false;
     }
@@ -35,7 +36,9 @@ pub fn pick_next_due_pr(
     eligible_task_ids
         .iter()
         .map(|task_id| (task_id.as_str(), last_checked_at(task_id)))
-        .filter(|(_, checked_at)| checked_at.is_none_or(|checked_at| now - checked_at >= interval_ms))
+        .filter(|(_, checked_at)| {
+            checked_at.is_none_or(|checked_at| now - checked_at >= interval_ms)
+        })
         .min_by_key(|(_, checked_at)| *checked_at)
         .map(|(task_id, _)| task_id)
 }
@@ -78,7 +81,8 @@ impl PrLinks {
     /// does not stop the rest.
     pub async fn refresh_project_prs(&self, project_id: &str) {
         for task in self.list_refresh_eligible_tasks(project_id) {
-            let options = LinkPrOptions::for_task(Some(project_id), &task.id, PrLookupCaller::RefreshPoll);
+            let options =
+                LinkPrOptions::for_task(Some(project_id), &task.id, PrLookupCaller::RefreshPoll);
             // A defect is one that fails too.
             drop(AssertUnwindSafe(self.link_pr(options)).catch_unwind().await);
         }

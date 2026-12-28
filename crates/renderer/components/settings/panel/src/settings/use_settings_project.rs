@@ -9,8 +9,14 @@ use crate::app::use_stats_accounts_app;
 #[must_use]
 pub fn use_settings_project() -> Option<Shared<Project>> {
     let app = use_stats_accounts_app();
-    let path = use_store(app.configs.store(), |state| state.project_settings_path.clone());
+    let path = use_store(app.configs.store(), |state| {
+        state.project_settings_path.clone()
+    });
     use_store(app.projects.store(), move |state| {
-        resolve_settings_project(path.as_deref(), state.current_project.as_ref(), &state.projects)
+        resolve_settings_project(
+            path.as_deref(),
+            state.current_project.as_ref(),
+            &state.projects,
+        )
     })
 }

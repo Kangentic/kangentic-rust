@@ -15,7 +15,10 @@ use crate::project_repos::ProjectRepos;
 /// What the launch of a session printed last.
 pub trait LaunchOutputs {
     /// Whether `launchOutputClass(sessionId)` is `conversation_missing`. It waits for the output to be read.
-    fn is_conversation_missing(&self, session_id: &str) -> LocalBoxFuture<'static, Result<bool, Failure>>;
+    fn is_conversation_missing(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<bool, Failure>>;
 }
 
 /// `ResumeMissOutcome`, which decides whether the launch is tried again.
@@ -57,7 +60,9 @@ impl ResumeMisses {
         self.judge(failed).await.unwrap_or_else(|error| {
             let tags = [("area", "session_resume"), ("step", "resume_miss_mark")];
             self.reports.report(HANDLER_STEP, &*error, &tags, &[]);
-            tracing::warn!("[AGENT-LAUNCH] Could not mark a resume that found no conversation: {error}");
+            tracing::warn!(
+                "[AGENT-LAUNCH] Could not mark a resume that found no conversation: {error}"
+            );
             ResumeMissOutcome::NotAMiss
         })
     }
@@ -130,6 +135,8 @@ impl ResumeMisses {
 
 impl fmt::Debug for ResumeMisses {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ResumeMisses").finish_non_exhaustive()
+        formatter
+            .debug_struct("ResumeMisses")
+            .finish_non_exhaustive()
     }
 }

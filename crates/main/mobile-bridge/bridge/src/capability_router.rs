@@ -6,7 +6,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_automations::app::{ErrorFacts, Failure};
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::wire::messages::{BridgeMessage, CapabilityErrorCode};
@@ -130,7 +132,11 @@ impl CapabilityRouter {
     }
 
     /// The answer, whatever goes wrong.
-    pub async fn dispatch(&self, request: CapabilityRequest, session: &Rc<BridgeSession>) -> BridgeMessage {
+    pub async fn dispatch(
+        &self,
+        request: CapabilityRequest,
+        session: &Rc<BridgeSession>,
+    ) -> BridgeMessage {
         let (request_id, verb) = (request.request_id.clone(), request.verb);
         self.answer(request, verb, session)
             .await
@@ -161,7 +167,9 @@ impl CapabilityRouter {
                 let error = caught_error(&*error, &*self.facts);
                 let message = error.error().message.clone();
                 let mut details = ChokepointDetails::default();
-                details.tags.insert("verb".to_owned(), verb.as_str().to_owned());
+                details
+                    .tags
+                    .insert("verb".to_owned(), verb.as_str().to_owned());
                 // An empty id counts as none, as in the original.
                 if let Some(dial_id) = dial_id.filter(|dial_id| !dial_id.is_empty()) {
                     details

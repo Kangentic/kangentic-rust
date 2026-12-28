@@ -11,15 +11,18 @@ use kangentic_boards_shared::shared::adapter::{
     PrerequisiteResult, SourceProject, Supported, look_up_imported,
 };
 use kangentic_boards_shared::shared::comments_section::{ImportedComment, format_comments_section};
-use kangentic_boards_shared::shared::connect_messages::{not_connected_message, rejected_token_message};
+use kangentic_boards_shared::shared::connect_messages::{
+    not_connected_message, rejected_token_message,
+};
 use kangentic_boards_shared::shared::download_file::download_file;
 use kangentic_boards_shared::shared::mapping::extract_inline_image_urls;
 use kangentic_boards_shared::shared::network_error::{is_no_answer_status, network_code};
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{
-    BoardConnectPrefill, ExternalSource, FileAttachmentRef, ImportExecuteInputIssue, ImportFetchInput,
-    ImportFetchResult, IssueTracker, JiraAuthStatus, JiraAuthStatusReason, Number,
+    BoardConnectPrefill, ExternalSource, FileAttachmentRef, ImportExecuteInputIssue,
+    ImportFetchInput, ImportFetchResult, IssueTracker, JiraAuthStatus, JiraAuthStatusReason,
+    Number,
 };
 use serde_json::{Value, json};
 use url::Url;
@@ -58,7 +61,9 @@ fn note_next<T>(starts: &Starts<T>, list: String, page: Number, next: Option<T>,
 
 fn asked_too_early(page: Number) -> BoardError {
     let before = Number::new(page.get() - 1.0);
-    BoardError::refusal(format!("Jira page {page} was asked for before page {before}."))
+    BoardError::refusal(format!(
+        "Jira page {page} was asked for before page {before}."
+    ))
 }
 
 /// A page of issues, and the columns of the board they are on.
@@ -158,14 +163,19 @@ fn source_refusal(error: BoardError, source: &JiraSource, client: &JiraClient) -
             sign_in_refused("This token's scopes can't read boards.")
         }
         401 => rejected_saved_token(),
-        403 if is(SourceKind::Board) => BoardError::refusal("This account has no Jira Software access."),
+        403 if is(SourceKind::Board) => {
+            BoardError::refusal("This account has no Jira Software access.")
+        }
         status if status == 404 || (is(SourceKind::Filter) && status == 400) => {
             let noun = match source.kind {
                 SourceKind::Board => "board",
                 SourceKind::Filter => "filter",
                 SourceKind::Project | SourceKind::Jql => "project",
             };
-            BoardError::refusal(format!("No {noun} {} that this account can open.", source.value))
+            BoardError::refusal(format!(
+                "No {noun} {} that this account can open.",
+                source.value
+            ))
         }
         400 if is(SourceKind::Jql) => {
             let message = refusal.code.as_deref().unwrap_or_default();
@@ -221,7 +231,9 @@ impl JiraAdapter {
                 .next()
                 .ok_or_else(|| BoardError::refusal(not_connected_message("Jira").english()))?;
             if sites.next().is_some() {
-                return Err(BoardError::refusal("Paste a search link so the site is known."));
+                return Err(BoardError::refusal(
+                    "Paste a search link so the site is known.",
+                ));
             }
         }
         let client = self.client_for(&source.site).await?;
@@ -329,13 +341,16 @@ impl JiraAdapter {
         if let Some(known) = known.filter(|_| !is_first) {
             return Ok(known);
         }
-        let configuration = client.board_configuration(board).await.unwrap_or_else(|error| {
-            tracing::warn!(
-                error = error.name(),
-                "[jira/adapter] board configuration unavailable; showing Jira statuses"
-            );
-            json!({})
-        });
+        let configuration = client
+            .board_configuration(board)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(
+                    error = error.name(),
+                    "[jira/adapter] board configuration unavailable; showing Jira statuses"
+                );
+                json!({})
+            });
         let columns = board_columns(&configuration)?;
         lock(&self.columns).insert(key, columns.clone());
         Ok(columns)
@@ -349,7 +364,9 @@ impl JiraAdapter {
     ) -> Result<String, BoardError> {
         let value = &source.value;
         match source.kind {
-            SourceKind::Project => return Ok(format!("project = \"{value}\" ORDER BY updated DESC")),
+            SourceKind::Project => {
+                return Ok(format!("project = \"{value}\" ORDER BY updated DESC"));
+            }
             SourceKind::Jql => return Ok(value.clone()),
             SourceKind::Board | SourceKind::Filter => {}
         }
@@ -368,7 +385,11 @@ impl JiraAdapter {
     }
 
     /// The zone Jira reads the dates of this user's searches in.
-    async fn time_zone_for(&self, client: &JiraClient, is_first: bool) -> Result<Option<String>, BoardError> {
+    async fn time_zone_for(
+        &self,
+        client: &JiraClient,
+        is_first: bool,
+    ) -> Result<Option<String>, BoardError> {
         let site = client.site();
         let known = lock(&self.time_zones).get(&site).cloned();
         if let Some(known) = known.filter(|_| !is_first) {
@@ -397,7 +418,9 @@ impl JiraAdapter {
         };
         let mut ids = Vec::new();
         loop {
-            let page = client.list(&listing, ids.len(), ID_PAGE_SIZE, Some("id")).await?;
+            let page = client
+                .list(&listing, ids.len(), ID_PAGE_SIZE, Some("id"))
+                .await?;
             ids.extend(page.ids()?);
             let is_done = |total: f64| ids.len() as f64 >= total;
             if page.issues.is_empty() || page.total.is_some_and(is_done) {
@@ -413,7 +436,10 @@ impl JiraAdapter {
     ) -> Result<Vec<ImportExecuteInputIssue>, BoardError> {
         let source = JiraSource::decode(repository)?;
         let client = self.client_for(&source.site).await?;
-        let ids: Vec<String> = issues.iter().map(|issue| issue.external_id.clone()).collect();
+        let ids: Vec<String> = issues
+            .iter()
+            .map(|issue| issue.external_id.clone())
+            .collect();
         let reads: Vec<_> = ids.iter().map(|id| self.comments_of(&client, id)).collect();
         let sections: Vec<_> = stream::iter(reads)
             .buffer_unordered(COMMENT_CONCURRENCY)
@@ -439,7 +465,9 @@ impl JiraAdapter {
         id: &str,
     ) -> Result<Option<(String, String)>, BoardError> {
         let comments = match client.comments(id).await {
-            Err(error) if as_http_error(&error).is_some_and(|error| matches!(error.status, 403 | 404)) => {
+            Err(error)
+                if as_http_error(&error).is_some_and(|error| matches!(error.status, 403 | 404)) =>
+            {
                 return Ok(None);
             }
             comments => comments?,
@@ -494,7 +522,10 @@ impl JiraAdapter {
         owner: Option<&JiraClient>,
     ) -> Result<Option<DownloadedAttachment>, BoardError> {
         let headers = match owner {
-            Some(owner) => vec![("Authorization".to_owned(), owner.fresh_authorization().await?)],
+            Some(owner) => vec![(
+                "Authorization".to_owned(),
+                owner.fresh_authorization().await?,
+            )],
             None => Vec::new(),
         };
         download_file(&*self.accounts.http, &url, &filename, &headers).await
@@ -541,7 +572,10 @@ impl BoardAdapter for JiraAdapter {
         true
     }
 
-    async fn check_prerequisites(&self, repository: Option<&str>) -> Result<PrerequisiteResult, BoardError> {
+    async fn check_prerequisites(
+        &self,
+        repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError> {
         let mut credentials = self.accounts.load().await;
         let result = |message: Option<String>| PrerequisiteResult {
             cli_ok: true,
@@ -550,7 +584,9 @@ impl BoardAdapter for JiraAdapter {
         };
         let Some(repository) = repository.filter(|repository| !repository.is_empty()) else {
             let missing = credentials.is_empty();
-            return Ok(result(missing.then(|| not_connected_message("Jira").show())));
+            return Ok(result(
+                missing.then(|| not_connected_message("Jira").show()),
+            ));
         };
         let source = JiraSource::decode(repository)?;
         let Some(credential) = credentials.shift_remove(&source.site) else {
@@ -563,7 +599,9 @@ impl BoardAdapter for JiraAdapter {
             .myself()
             .await
             .is_err_and(|error| as_http_error(&error).is_some_and(|error| error.status == 401));
-        Ok(result(is_refused.then(|| rejected_token_message("Jira").show())))
+        Ok(result(
+            is_refused.then(|| rejected_token_message("Jira").show()),
+        ))
     }
 
     fn prepare_source<'call>(
@@ -587,11 +625,20 @@ impl BoardAdapter for JiraAdapter {
             Some(refusal) => BoardError::refusal(refusal.code.as_ref().unwrap_or(&refusal.message)),
             None => error,
         };
-        let Fetched { page, columns } = self.fetch_page(&client, &source, input).await.map_err(shown)?;
-        let already_imported = look_up_imported(find_already_imported, self.id(), page.ids()?).await?;
+        let Fetched { page, columns } = self
+            .fetch_page(&client, &source, input)
+            .await
+            .map_err(shown)?;
+        let already_imported =
+            look_up_imported(find_already_imported, self.id(), page.ids()?).await?;
         let own_zone = self.accounts.clock.zone();
-        let issue = |raw| to_external_issue(raw, &source.site, &columns, &already_imported, &own_zone);
-        let issues = page.issues.iter().map(issue).collect::<Result<Vec<_>, _>>()?;
+        let issue =
+            |raw| to_external_issue(raw, &source.site, &columns, &already_imported, &own_zone);
+        let issues = page
+            .issues
+            .iter()
+            .map(issue)
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(ImportFetchResult {
             total_count: Number::new(page.total.unwrap_or(issues.len() as f64)),
             has_next_page: page.has_next(),
@@ -658,7 +705,10 @@ impl BoardAdapter for JiraAdapter {
         Some(Box::pin(self.accounts.keep_alive(now)))
     }
 
-    fn get_issue<'call>(&'call self, link: &'call ParsedIssueLink) -> Supported<'call, IssueLookupResult> {
+    fn get_issue<'call>(
+        &'call self,
+        link: &'call ParsedIssueLink,
+    ) -> Supported<'call, IssueLookupResult> {
         Some(Box::pin(self.look_up(link)))
     }
 }

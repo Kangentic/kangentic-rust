@@ -432,13 +432,20 @@ impl Breaks {
     #[must_use]
     pub fn shown_text(&self, line: &[u16], index: usize) -> Vec<u16> {
         let mut text = vec![SPACE; self.first_offset(index)];
-        text.extend_from_slice(&with_injected(line, &self.injected)[self.start(index)..self.end(index)]);
+        text.extend_from_slice(
+            &with_injected(line, &self.injected)[self.start(index)..self.end(index)],
+        );
         text
     }
 
     /// One of the shown lines: `getViewLineData`.
     #[must_use]
-    pub fn shown_line(&self, line: &[u16], tokens: &[(usize, TokenStyle)], index: usize) -> ShownLine {
+    pub fn shown_line(
+        &self,
+        line: &[u16],
+        tokens: &[(usize, TokenStyle)],
+        index: usize,
+    ) -> ShownLine {
         let (start, end) = (self.start(index), self.end(index));
         let first = self.first_offset(index);
         ShownLine {

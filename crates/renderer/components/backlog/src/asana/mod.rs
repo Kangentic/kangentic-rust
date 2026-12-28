@@ -50,7 +50,10 @@ pub fn AsanaSetupDialog(props: ProviderSetupDialogProps) -> Element {
             drop(go_on(async move {
                 let url = ASANA_APPS_URL.to_owned();
                 if let Err(error) = ask(&core, OpenExternal { url }).await {
-                    tracing::warn!(error = error.message, "[AsanaSetupDialog] openExternal failed");
+                    tracing::warn!(
+                        error = error.message,
+                        "[AsanaSetupDialog] openExternal failed"
+                    );
                 }
             }));
         }
@@ -76,7 +79,9 @@ pub fn AsanaSetupDialog(props: ProviderSetupDialogProps) -> Element {
                     }
                 }
                 Ok(result) => {
-                    let message = result.error.unwrap_or_else(|| t!("Could not save the token."));
+                    let message = result
+                        .error
+                        .unwrap_or_else(|| t!("Could not save the token."));
                     error.show(Some(message));
                 }
                 Err(thrown) => error.show(Some(if thrown.name.is_some() {

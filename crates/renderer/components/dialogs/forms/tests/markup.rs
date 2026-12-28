@@ -21,7 +21,9 @@ use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
 use kangentic_ui_dialogs::leftover_processes_dialog::LeftoverProcessesDialog;
 use kangentic_ui_dialogs::project_path_missing_dialog::ProjectPathMissingDialog;
 use kangentic_ui_dialogs::task_changes_dialog::TaskChangesDialog;
-use kangentic_ui_dialogs::worktree_placement_control::{WorktreePlacement, WorktreePlacementControl};
+use kangentic_ui_dialogs::worktree_placement_control::{
+    WorktreePlacement, WorktreePlacementControl,
+};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_stores::open::LeftoverStopState;
 use kangentic_ui_stores::{Shared, put};
@@ -54,7 +56,12 @@ fn task(worktree_path: Option<&str>, base_branch: Option<&str>) -> Shared<Task> 
     )
 }
 
-fn changes(app: &FakeApp, task: Shared<Task>, path: Option<&str>, default_base_branch: &str) -> Element {
+fn changes(
+    app: &FakeApp,
+    task: Shared<Task>,
+    path: Option<&str>,
+    default_base_branch: &str,
+) -> Element {
     app.app.projects.set(|projects| {
         projects.current_project = path.map(|path| project("p", "Sample \"one\"", path));
     });
@@ -117,8 +124,7 @@ fn picker(selected_icon: Option<&str>, accent_color: &str, hide_none: bool) -> E
 
 fn component(name: &str, app: &FakeApp) -> Element {
     let kept = || json!({ "outcome": "kept", "reason": "shared" });
-    let menu =
-        || json!({ "taskId": "b", "taskTitle": "Add \"menu\"", "outcome": "kept", "reason": "shared" });
+    let menu = || json!({ "taskId": "b", "taskTitle": "Add \"menu\"", "outcome": "kept", "reason": "shared" });
     match name {
         "limit -1" => rsx! {
             DescriptionLimitNote { overage: -1 }
@@ -139,7 +145,12 @@ fn component(name: &str, app: &FakeApp) -> Element {
         "missing" => missing(app, Some("/work/gone")),
         "changes no project" => changes(app, task(None, None), None, "main"),
         "changes empty path" => changes(app, task(None, None), Some(""), "main"),
-        "changes" => changes(app, task(Some("/work/tree"), Some("dev")), Some("/work"), "main"),
+        "changes" => changes(
+            app,
+            task(Some("/work/tree"), Some("dev")),
+            Some("/work"),
+            "main",
+        ),
         "changes default base" => changes(app, task(None, Some("")), Some("/work"), "trunk"),
         "changes no base" => changes(app, task(None, None), Some("/work"), ""),
         "leftovers none" => rsx! {

@@ -64,31 +64,34 @@ fn as_shown(piece: &str) -> String {
         return piece.to_owned();
     }
     let is_select = piece.starts_with("<select ");
-    let parts = piece.split(" | ").filter_map(|part| match part.split_once('=') {
-        Some(("value", _)) if is_select => None,
-        Some(("class", "")) => None,
-        Some(("class", words)) => {
-            let mut words: Vec<&str> = words.split(' ').collect();
-            words.sort_unstable();
-            Some(format!("class={}", words.join(" ")))
-        }
-        Some(("style", styles)) => {
-            let mut styles: Vec<String> = styles
-                .split(';')
-                .filter_map(|style| {
-                    let (name, value) = style.split_once(':')?;
-                    (!value.trim().is_empty()).then(|| format!("{}:{}", name.trim(), value.trim()))
-                })
-                .collect();
-            styles.sort_unstable();
-            (!styles.is_empty()).then(|| format!("style={}", styles.join(";")))
-        }
-        // An attribute that is there or not. React writes no value for it.
-        Some(("inert", "true")) => Some("inert=".to_owned()),
-        // HTML reads both.
-        Some(("colSpan", columns)) => Some(format!("colspan={columns}")),
-        _ => Some(part.to_owned()),
-    });
+    let parts = piece
+        .split(" | ")
+        .filter_map(|part| match part.split_once('=') {
+            Some(("value", _)) if is_select => None,
+            Some(("class", "")) => None,
+            Some(("class", words)) => {
+                let mut words: Vec<&str> = words.split(' ').collect();
+                words.sort_unstable();
+                Some(format!("class={}", words.join(" ")))
+            }
+            Some(("style", styles)) => {
+                let mut styles: Vec<String> = styles
+                    .split(';')
+                    .filter_map(|style| {
+                        let (name, value) = style.split_once(':')?;
+                        (!value.trim().is_empty())
+                            .then(|| format!("{}:{}", name.trim(), value.trim()))
+                    })
+                    .collect();
+                styles.sort_unstable();
+                (!styles.is_empty()).then(|| format!("style={}", styles.join(";")))
+            }
+            // An attribute that is there or not. React writes no value for it.
+            Some(("inert", "true")) => Some("inert=".to_owned()),
+            // HTML reads both.
+            Some(("colSpan", columns)) => Some(format!("colspan={columns}")),
+            _ => Some(part.to_owned()),
+        });
     parts.collect::<Vec<_>>().join(" | ")
 }
 
@@ -101,7 +104,9 @@ fn difference(original: &[String], drawn: &[String]) -> Option<String> {
     let at = (0..original.len().max(drawn.len())).find(|&at| original.get(at) != drawn.get(at))?;
     let around = |pieces: &[String]| {
         let shown = pieces.iter().skip(at).take(4);
-        shown.map(|piece| format!("\n    {piece}")).collect::<String>()
+        shown
+            .map(|piece| format!("\n    {piece}"))
+            .collect::<String>()
     };
     Some(format!(
         "piece {at}\n  original:{}\n  port:{}",
@@ -114,7 +119,11 @@ fn difference(original: &[String], drawn: &[String]) -> Option<String> {
 fn draws_as_the_original(name: &str) {
     let mut different = Vec::new();
     let cases = load(env!("CARGO_MANIFEST_DIR"), name);
-    for (index, (case, original)) in cases.into_iter().zip(originals::<Vec<String>>(name)).enumerate() {
+    for (index, (case, original)) in cases
+        .into_iter()
+        .zip(originals::<Vec<String>>(name))
+        .enumerate()
+    {
         let scenario: Value = case.argument(0);
         let drawn = std::panic::catch_unwind(AssertUnwindSafe(|| {
             let mut page = VirtualDom::new_with_props(Shows, ShowsProps { scenario });

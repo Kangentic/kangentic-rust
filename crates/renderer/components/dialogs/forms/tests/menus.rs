@@ -1,7 +1,10 @@
 //! What the menus of the fields hold for a typed text, beside the originals' menus. `fixtures/record/menus.ts` has
 //! the same options, fonts and models.
 
-#![expect(clippy::expect_used, reason = "markup that does not read fails its test")]
+#![expect(
+    clippy::expect_used,
+    reason = "markup that does not read fails its test"
+)]
 
 use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
@@ -110,7 +113,9 @@ fn names() -> DisplayNames {
         ("opus", "Opus"),
         ("sonnet", "Sonnet"),
     ];
-    names.map(|(id, name)| (id.to_owned(), name.to_owned())).into()
+    names
+        .map(|(id, name)| (id.to_owned(), name.to_owned()))
+        .into()
 }
 
 fn aliases() -> Vec<ModelAliasOption> {
@@ -157,7 +162,11 @@ fn fonts_with_the_typed_text_show() {
 fn models_with_the_typed_text_show() {
     compare("model-menu", |case| {
         let (value, filter_text): (String, String) = (case.argument(0), case.argument(1));
-        let model_aliases = if case.argument(3) { aliases() } else { Vec::new() };
+        let model_aliases = if case.argument(3) {
+            aliases()
+        } else {
+            Vec::new()
+        };
         let more: Option<Vec<String>> = case.argument(4);
         let windows = json!({ "claude-sonnet-5-5": 200_000, "claude-haiku-4-5": 1_000_000, "claude-opus-5-5": 200_000 });
         rsx! {

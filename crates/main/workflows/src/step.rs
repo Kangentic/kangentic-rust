@@ -12,7 +12,8 @@ use kangentic_shared_content::automations::final_line_match::final_match_line;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{WorkflowMoveOrigin, done_column, next_on_route};
 use kangentic_shared_types::{
-    AutomationRunStatus, AutomationTrigger, ColumnAutomation, Swimlane, SwimlaneRole, Task, WorkflowState,
+    AutomationRunStatus, AutomationTrigger, ColumnAutomation, Swimlane, SwimlaneRole, Task,
+    WorkflowState,
 };
 use rusqlite::Connection;
 use tokio_util::sync::CancellationToken;
@@ -24,21 +25,22 @@ use crate::no_changes::no_changes_reason;
 use crate::recovery_state::WorkflowStepVerdict;
 use crate::step_condition::{
     StepExitConditionHold, StepExitRow, StepExitVerdict, WorkflowBlocker, column_exit_rows,
-    describe_step_route, has_role, step_exit_verdict, workflow_blocker_conditions, workflow_step_condition,
+    describe_step_route, has_role, step_exit_verdict, workflow_blocker_conditions,
+    workflow_step_condition,
 };
 use crate::turn_app::{
-    ConditionAnswers, ConditionGap, ConditionGapCause, ConditionQuestion, EndedTaskTurn, StepQuestions,
-    TaskMove,
+    ConditionAnswers, ConditionGap, ConditionGapCause, ConditionQuestion, EndedTaskTurn,
+    StepQuestions, TaskMove,
 };
 use crate::wait::waits_at;
 use crate::workflows::Workflows;
 
 /// The key of the step's own question.
 pub const WORKFLOW_STEP_CHECK_ID: &str = "workflow-step";
-pub const HELD_MOVE_RELEASED_REASON: &str =
-    "The step was judged done when its move was held, and the background work that held it has ended.";
+pub const HELD_MOVE_RELEASED_REASON: &str = "The step was judged done when its move was held, and the background work that held it has ended.";
 const HELD_NO_CHANGES_RELEASED_REASON: &str = "The agent said no change was needed when its move was held, and the background work that held it has ended.";
-const STOPPED_FOR_A_PERSON_DETAIL: &str = "Finished what it can do alone. Only a person moves this card on.";
+const STOPPED_FOR_A_PERSON_DETAIL: &str =
+    "Finished what it can do alone. Only a person moves this card on.";
 const HELD_MOVE_SHELLS_NAMED: usize = 3;
 const RUN_LOG_COMMAND_CHARS: usize = 80;
 
@@ -189,7 +191,9 @@ impl Workflows {
             return false;
         }
         match self.workflow_of_task(task, project_id) {
-            Ok(workflow) => workflow.is_some_and(|workflow| workflow.state == WorkflowState::Running),
+            Ok(workflow) => {
+                workflow.is_some_and(|workflow| workflow.state == WorkflowState::Running)
+            }
             Err(error) => {
                 self.report(&error, "step_applies_read");
                 false
@@ -253,7 +257,11 @@ impl Workflows {
             .iter()
             .take(HELD_MOVE_SHELLS_NAMED)
             .map(|shell| match given(shell.command.as_ref()) {
-                Some(command) => format!("{} ({})", shell.id, short_command(command, RUN_LOG_COMMAND_CHARS)),
+                Some(command) => format!(
+                    "{} ({})",
+                    shell.id,
+                    short_command(command, RUN_LOG_COMMAND_CHARS)
+                ),
                 None => shell.id.clone(),
             })
             .collect();
@@ -287,7 +295,11 @@ impl Workflows {
     }
 
     /// `noChangesBlocker`: why an agent that says no change was needed cannot be taken at its word.
-    pub(crate) async fn no_changes_blocker(&self, project_path: Option<&str>, task: &Task) -> Option<String> {
+    pub(crate) async fn no_changes_blocker(
+        &self,
+        project_path: Option<&str>,
+        task: &Task,
+    ) -> Option<String> {
         let worktree = given(task.worktree_path.as_ref())?;
         let named = given(task.resolved_base_branch.as_ref()).or(given(task.base_branch.as_ref()));
         let base = match (named, project_path.filter(|path| !path.is_empty())) {
@@ -308,7 +320,11 @@ impl Workflows {
             facts.push(format!("{commits} {noun} that {base} does not have"));
         }
         if uncommitted_files > 0 {
-            let noun = if uncommitted_files == 1 { "file" } else { "files" };
+            let noun = if uncommitted_files == 1 {
+                "file"
+            } else {
+                "files"
+            };
             facts.push(format!("{uncommitted_files} uncommitted {noun}"));
         }
         if facts.is_empty() {
@@ -325,7 +341,11 @@ impl StepCheck<'_> {
     /// The task and its column, while the turn is still the one that task waits for.
     fn current(&self) -> Result<Option<(Task, Swimlane)>> {
         let database = self.workflows.database(&self.turn.project_id)?;
-        let Some(task) = self.workflows.tasks_in(&database).get_by_id(&self.turn.task_id)? else {
+        let Some(task) = self
+            .workflows
+            .tasks_in(&database)
+            .get_by_id(&self.turn.task_id)?
+        else {
             return Ok(None);
         };
         let is_ours = task.session_id.as_deref() == Some(&self.turn.session_id)
@@ -439,7 +459,11 @@ impl StepCheck<'_> {
         self.judge(&subject).await
     }
 
-    async fn finish_without_changes(&self, subject: &Subject, reason: String) -> Checked<WorkflowStepResult> {
+    async fn finish_without_changes(
+        &self,
+        subject: &Subject,
+        reason: String,
+    ) -> Checked<WorkflowStepResult> {
         let blocker = self
             .workflows
             .no_changes_blocker(subject.project_path.as_deref(), &subject.task)
@@ -519,7 +543,9 @@ impl StepCheck<'_> {
                     answer.met = false;
                     answer.reason = Some(reason);
                 }
-                Some(StepExitVerdict::Accepted { stops_here: true, .. }) => {
+                Some(StepExitVerdict::Accepted {
+                    stops_here: true, ..
+                }) => {
                     return self.stop_for_a_person(subject, answer);
                 }
                 Some(StepExitVerdict::Accepted { .. }) | None => {}
@@ -746,7 +772,11 @@ impl StepCheck<'_> {
             next.cloned()
         };
         let Some(next) = next else {
-            self.record_done(subject, &answer, "Done, with nowhere left to go on this board.");
+            self.record_done(
+                subject,
+                &answer,
+                "Done, with nowhere left to go on this board.",
+            );
             return Ok(self.result(WorkflowStepVerdict::Done, answer.reason));
         };
         if let Some(held) = self.workflows.held_move_reason(&self.turn.session_id) {
@@ -817,8 +847,15 @@ impl StepCheck<'_> {
         })
     }
 
-    async fn judge_why_not_done(&self, subject: &Subject, answer: Answer) -> Checked<WorkflowStepResult> {
-        let not_done = answer.reason.as_deref().unwrap_or("the agent is not finished.");
+    async fn judge_why_not_done(
+        &self,
+        subject: &Subject,
+        answer: Answer,
+    ) -> Checked<WorkflowStepResult> {
+        let not_done = answer
+            .reason
+            .as_deref()
+            .unwrap_or("the agent is not finished.");
         let reply = subject.agent_reply.as_deref();
         if let Some(running) = self.workflows.open_background_work(&self.turn.session_id) {
             self.record_not_done(
@@ -835,7 +872,8 @@ impl StepCheck<'_> {
             self.record_not_done(subject, &answer, &format!("Not done yet: {not_done}"));
             return Ok(self.result(WorkflowStepVerdict::Stopped, answer.reason));
         }
-        let conditions = workflow_blocker_conditions(&subject.column.name, task_base_branch(&subject.task));
+        let conditions =
+            workflow_blocker_conditions(&subject.column.name, task_base_branch(&subject.task));
         let questions = conditions.map(|(blocker, condition)| {
             let question = ConditionQuestion {
                 automation_id: format!("workflow-step-blocker:{}", blocker.as_str()),
@@ -867,7 +905,11 @@ impl StepCheck<'_> {
             let names: Vec<&str> = blockers.iter().map(|blocker| blocker.as_str()).collect();
             format!(" Stuck on: {}.", names.join(", "))
         };
-        self.record_not_done(subject, &answer, &format!("Not done yet: {not_done}{stuck_on}"));
+        self.record_not_done(
+            subject,
+            &answer,
+            &format!("Not done yet: {not_done}{stuck_on}"),
+        );
         Ok(WorkflowStepResult {
             blockers,
             ..self.result(WorkflowStepVerdict::Stopped, answer.reason)

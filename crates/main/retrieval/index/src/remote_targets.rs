@@ -30,10 +30,13 @@ pub trait RemoteExecutionAgents {
 
 #[must_use]
 pub fn collect_remote_targets(agents: &dyn RemoteExecutionAgents) -> RemoteTargets {
-    let entries = agents.names().into_iter().map(|adapter| AgentRemoteTargets {
-        targets: agents.known_targets(&adapter),
-        adapter,
-    });
+    let entries = agents
+        .names()
+        .into_iter()
+        .map(|adapter| AgentRemoteTargets {
+            targets: agents.known_targets(&adapter),
+            adapter,
+        });
     entries.filter(|entry| !entry.targets.is_empty()).collect()
 }
 

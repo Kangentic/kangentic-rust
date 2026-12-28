@@ -61,7 +61,9 @@ impl CoreUpdates {
             // Fails once the other end is gone, and then nobody has to know.
             let tell = |path| drop(tell.send(path));
             match event {
-                Ok(event) if !event.need_rescan() => event.paths.into_iter().map(Some).for_each(tell),
+                Ok(event) if !event.need_rescan() => {
+                    event.paths.into_iter().map(Some).for_each(tell)
+                }
                 _ => tell(None),
             }
         };
@@ -87,7 +89,10 @@ impl CoreUpdates {
     }
 
     /// Returns at once. Called again and again while the window is open.
-    pub fn look(&mut self, start: impl FnOnce() -> Result<Builder, AppError>) -> Result<Found, AppError> {
+    pub fn look(
+        &mut self,
+        start: impl FnOnce() -> Result<Builder, AppError>,
+    ) -> Result<Found, AppError> {
         let saved = self.saved.try_iter().filter_map(|path| match path {
             Some(path) => Some(comparable(&path)).filter(|path| self.concerns(path)),
             None => Some(self.crates.clone()),
@@ -96,7 +101,9 @@ impl CoreUpdates {
             self.due = Some((path, Instant::now() + SETTLES));
         }
         if let Some(build) = &mut self.build {
-            let ended = build.ended().map_err(AppError::io("cannot wait for a builder"));
+            let ended = build
+                .ended()
+                .map_err(AppError::io("cannot wait for a builder"));
             if matches!(ended, Ok(None)) {
                 return Ok(Found::Nothing);
             }
@@ -183,7 +190,9 @@ mod tests {
     #[test]
     fn the_sources_are_read_from_the_list_of_cargo() {
         let folder = tempfile::tempdir().unwrap();
-        let program = folder.path().join(if cfg!(windows) { "app.exe" } else { "app" });
+        let program = folder
+            .path()
+            .join(if cfg!(windows) { "app.exe" } else { "app" });
         assert!(sources_of(&program).is_empty(), "there is no list");
         let list = if cfg!(windows) {
             "C:\\my\\ work\\app.exe: C:\\my\\ work\\one.rs C:\\Work\\two.rs\n"
@@ -231,7 +240,11 @@ mod tests {
         fs::write(&program, "of another command").unwrap();
         std::thread::sleep(SETTLES * 3);
         let nothing = updates.look(|| Err(AppError::NoCheckout)).unwrap();
-        assert_eq!(nothing, Found::Nothing, "neither is a change of the program");
+        assert_eq!(
+            nothing,
+            Found::Nothing,
+            "neither is a change of the program"
+        );
 
         fs::write(&source, "changed").unwrap();
         assert!(next(&mut updates).is_err(), "it asked for a build");

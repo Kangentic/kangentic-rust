@@ -5,7 +5,8 @@
 use std::fmt;
 
 use kangentic_shared_domain::dictation::preset_models::{
-    NEMOTRON_ENGLISH, NEMOTRON_MULTILINGUAL, PARAKEET_V3, WHISPER_BASE_MULTI, WHISPER_SMALL_MULTI, ZIPFORMER,
+    NEMOTRON_ENGLISH, NEMOTRON_MULTILINGUAL, PARAKEET_V3, WHISPER_BASE_MULTI, WHISPER_SMALL_MULTI,
+    ZIPFORMER,
 };
 use kangentic_shared_domain::dictation::{
     COHERE_TRANSCRIBE_LANGUAGE_CODES, MULTILINGUAL_LANGUAGE_CODES, PARAKEET_V3_LANGUAGE_CODES,
@@ -93,10 +94,16 @@ impl ModelFiles {
 }
 
 impl Serialize for ModelFiles {
-    fn serialize<Target: Serializer>(&self, serializer: Target) -> Result<Target::Ok, Target::Error> {
+    fn serialize<Target: Serializer>(
+        &self,
+        serializer: Target,
+    ) -> Result<Target::Ok, Target::Error> {
         struct Files<'files>(&'files ModelFiles);
         impl Serialize for Files<'_> {
-            fn serialize<Target: Serializer>(&self, serializer: Target) -> Result<Target::Ok, Target::Error> {
+            fn serialize<Target: Serializer>(
+                &self,
+                serializer: Target,
+            ) -> Result<Target::Ok, Target::Error> {
                 #[derive(Serialize)]
                 struct File {
                     url: String,
@@ -114,7 +121,10 @@ impl Serialize for ModelFiles {
         }
         struct Roles<'files>(&'files ModelFiles);
         impl Serialize for Roles<'_> {
-            fn serialize<Target: Serializer>(&self, serializer: Target) -> Result<Target::Ok, Target::Error> {
+            fn serialize<Target: Serializer>(
+                &self,
+                serializer: Target,
+            ) -> Result<Target::Ok, Target::Error> {
                 serializer.collect_map(
                     self.0
                         .list
@@ -232,9 +242,12 @@ impl ModelDef {
     }
 }
 
-use DictationAccuracyLabel::{BasicAccuracy, BestAccuracy, FairAccuracy, GoodAccuracy, HighAccuracy};
+use DictationAccuracyLabel::{
+    BasicAccuracy, BestAccuracy, FairAccuracy, GoodAccuracy, HighAccuracy,
+};
 use DictationModelEngineKind::{
-    OfflineCohereTranscribe, OfflineMoonshine, OfflineNemoTransducer, OfflineWhisper, OnlineTransducer,
+    OfflineCohereTranscribe, OfflineMoonshine, OfflineNemoTransducer, OfflineWhisper,
+    OnlineTransducer,
 };
 use ModelLicenseId::{Apache20, CcBy40, Mit, NvidiaOpenModelLicense, OpenMdw11};
 

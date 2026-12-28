@@ -171,7 +171,10 @@ fn session_turns(window: TurnWindow, only_design_agents: bool) -> (String, Vec<V
     turns.add("subagent_id IS NULL", []);
     turns.add("ts IS NOT NULL", []);
     if only_design_agents {
-        turns.add("session_id IN (SELECT session_id FROM design_agent_usage)", []);
+        turns.add(
+            "session_id IN (SELECT session_id FROM design_agent_usage)",
+            [],
+        );
     }
     for (bound, clause) in [(window.since_ms, "ts >= ?"), (window.until_ms, "ts < ?")] {
         if let Some(time) = bound {
@@ -282,7 +285,11 @@ impl<'a> UsageHistoryRepository<'a> {
 
     /// # Errors
     /// When `SQLite` fails.
-    pub fn update_git_stats(&self, session_record_id: &str, stats: UsageHistoryGitStatsInput) -> Result<()> {
+    pub fn update_git_stats(
+        &self,
+        session_record_id: &str,
+        stats: UsageHistoryGitStatsInput,
+    ) -> Result<()> {
         set_git_stats(self.connection, session_record_id, stats)?;
         Ok(())
     }
@@ -378,7 +385,12 @@ impl<'a> UsageHistoryRepository<'a> {
             conditions.to_sql()
         );
         values.extend(conditions.values);
-        Ok(all(self.connection, &sql, params_from_iter(values), read_rollup)?)
+        Ok(all(
+            self.connection,
+            &sql,
+            params_from_iter(values),
+            read_rollup,
+        )?)
     }
 
     /// The same for the sessions of Design agents. Empty for a database that has no table for them yet, which
@@ -418,12 +430,17 @@ impl<'a> UsageHistoryRepository<'a> {
             conditions.to_sql()
         );
         values.extend(conditions.values);
-        Ok(all(self.connection, &sql, params_from_iter(values), |row| {
-            Ok(DesignAgentGroupRow {
-                usage: read_rollup(row)?,
-                tool_call_count: column(row, "tool_call_count")?,
-            })
-        })?)
+        Ok(all(
+            self.connection,
+            &sql,
+            params_from_iter(values),
+            |row| {
+                Ok(DesignAgentGroupRow {
+                    usage: read_rollup(row)?,
+                    tool_call_count: column(row, "tool_call_count")?,
+                })
+            },
+        )?)
     }
 
     /// The sessions of a stretch of time by model, in stretches of `group_ms` counted from 1970.
@@ -456,11 +473,16 @@ impl<'a> UsageHistoryRepository<'a> {
         );
         let mut values = vec![Value::Real(group_ms.get()); 2];
         values.extend(conditions.values);
-        Ok(all(self.connection, &sql, params_from_iter(values), |row| {
-            crate::sql::from_row!(row => UsageCostGroupRow {
-                bucket_start_ms, model_id, cost_usd, input_tokens, output_tokens, session_count
-            })
-        })?)
+        Ok(all(
+            self.connection,
+            &sql,
+            params_from_iter(values),
+            |row| {
+                crate::sql::from_row!(row => UsageCostGroupRow {
+                    bucket_start_ms, model_id, cost_usd, input_tokens, output_tokens, session_count
+                })
+            },
+        )?)
     }
 
     /// How many of these sessions have a row in the stretch of time.

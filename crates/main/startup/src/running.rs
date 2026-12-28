@@ -22,7 +22,9 @@ use std::time::Duration;
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_accounts::folder::accounts_root_of;
-use kangentic_accounts::inherited_home::{HomeVariables, InheritedHomes, folder_home_variable_names};
+use kangentic_accounts::inherited_home::{
+    HomeVariables, InheritedHomes, folder_home_variable_names,
+};
 use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::Processes;
@@ -34,7 +36,9 @@ use kangentic_analytics::analytics::client::{Analytics, AppFacts};
 use kangentic_analytics::analytics::client_id::{MACHINE_ID_TIMEOUT, resolve_client_id};
 use kangentic_analytics::analytics::crash_notice::CrashNoticeHolder;
 use kangentic_analytics::analytics::error_reporting::ErrorReporting;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_analytics::analytics::machine_id::read_hashed_machine_id;
 use kangentic_analytics::analytics::os_props::{ThisSystem, read_operating_system_props};
 use kangentic_analytics::analytics::run_state::RunState;
@@ -58,8 +62,9 @@ use kangentic_config::config::{
 use kangentic_config::databases::{GlobalDatabaseDialog, SoftDatabase, SoftlyOptions};
 use kangentic_config::outside::{SessionEvents, caught_error};
 use kangentic_config::platform::{
-    AppNapActivity, AppNapCheckResult, AppNapHolder, AppNapReporter, AppNapSelfChecks, MirroredAppNap,
-    StayAwake, StayAwakeHolder, StayAwakeReporter, TAIL, attach_app_nap, system_stay_awake_blocker,
+    AppNapActivity, AppNapCheckResult, AppNapHolder, AppNapReporter, AppNapSelfChecks,
+    MirroredAppNap, StayAwake, StayAwakeHolder, StayAwakeReporter, TAIL, attach_app_nap,
+    system_stay_awake_blocker,
 };
 use kangentic_devtools::app_data::AppData;
 use kangentic_devtools::preview::clones::PreviewClones;
@@ -109,8 +114,8 @@ use uuid::Uuid;
 use crate::announcements::Announcements;
 use crate::lock;
 use crate::program::{
-    DatabaseFailures, Later, MainWindow, NewMainWindow, PopOutHooks, Program, ProgramApp, ProgramFacts,
-    SessionTotals, Step, ToolServerAddress, WindowEvents, WindowStep, Work,
+    DatabaseFailures, Later, MainWindow, NewMainWindow, PopOutHooks, Program, ProgramApp,
+    ProgramFacts, SessionTotals, Step, ToolServerAddress, WindowEvents, WindowStep, Work,
 };
 use crate::quit::ShutdownFlag;
 use crate::quit::app_parts::ProgramSlot;
@@ -129,8 +134,9 @@ use crate::windows::{
 use crate::worktree_task::find_task_by_worktree_path;
 use hops::{Hops, Landing, hops};
 use outside::{
-    AppMessages, DatabaseDialogWindows, DatabaseJarOwners, Desktop, DeveloperTools, GlobalOpenFailure,
-    MenuItem, SettingsReports, ThisApp, ThisMachine, ToolServer, WindowSlot, WindowState, caught,
+    AppMessages, DatabaseDialogWindows, DatabaseJarOwners, Desktop, DeveloperTools,
+    GlobalOpenFailure, MenuItem, SettingsReports, ThisApp, ThisMachine, ToolServer, WindowSlot,
+    WindowState, caught,
 };
 use sessions::SessionMirror;
 
@@ -338,7 +344,10 @@ pub fn developer_flag(
 
 /// The CLIs a project chose, for [`RemovedWorktrees`]. None before the parts of an open project are there.
 #[must_use]
-pub fn cli_paths_of_open_app(settings: ConfigManager, messages: Rc<dyn AppMessages>) -> ProjectCliPaths {
+pub fn cli_paths_of_open_app(
+    settings: ConfigManager,
+    messages: Rc<dyn AppMessages>,
+) -> ProjectCliPaths {
     Rc::new(move |project_path| {
         if !messages.is_registered() {
             return None;
@@ -489,7 +498,11 @@ impl RunningApp {
 
     fn settings_file(&self) -> Option<String> {
         let file = self.parts.machine.paths.config_file();
-        self.parts.machine.files.read_text(&file.to_string_lossy()).ok()
+        self.parts
+            .machine
+            .files
+            .read_text(&file.to_string_lossy())
+            .ok()
     }
 
     fn install_diagnostics(&self) {
@@ -531,7 +544,10 @@ impl RunningApp {
     }
 
     fn listen_to_databases(&self) {
-        let (failures, seen) = (self.database_failures.clone(), self.global_open_failure.clone());
+        let (failures, seen) = (
+            self.database_failures.clone(),
+            self.global_open_failure.clone(),
+        );
         let databases = &self.parts.saved.data.databases;
         databases.set_open_failure_notifier(Some(Arc::new(move |error| {
             // Without a step no file was tried, and nobody is told of that.
@@ -551,30 +567,43 @@ impl RunningApp {
                 runtime.spawn(shown);
             }
         };
-        self.parts.saved.soft.set_failure_notifier(Arc::new(notifier));
+        self.parts
+            .saved
+            .soft
+            .set_failure_notifier(Arc::new(notifier));
     }
 
     fn listen_to_write_failures(&self) {
         let (windows, shutdown) = (self.windows.clone(), self.parts.shutdown.clone());
-        self.parts.saved.write_failures.set_notifier(window_notifier(
-            move || windows.get(),
-            move || shutdown.is_set(),
-            |window, source| window.0.send(ipc::CONFIG_WRITE_FAILED, &[json!(source)]),
-        ));
+        self.parts
+            .saved
+            .write_failures
+            .set_notifier(window_notifier(
+                move || windows.get(),
+                move || shutdown.is_set(),
+                |window, source| window.0.send(ipc::CONFIG_WRITE_FAILED, &[json!(source)]),
+            ));
     }
 
     fn sample_memory(&self) {
-        let (mirror, on_low, on_sample) = (self.mirror.clone(), self.hops.clone(), self.hops.clone());
+        let (mirror, on_low, on_sample) =
+            (self.mirror.clone(), self.hops.clone(), self.hops.clone());
         let options = HostMemoryOptions {
             processes: self.parts.reporting.processes.clone(),
-            live_session_count: Box::new(move || mirror.counts().map(|counts| count(counts.active))),
-            on_spell_start: Box::new(move |_| on_low.tell(|main| main.with_program(Program::memory_is_low))),
+            live_session_count: Box::new(move || {
+                mirror.counts().map(|counts| count(counts.active))
+            }),
+            on_spell_start: Box::new(move |_| {
+                on_low.tell(|main| main.with_program(Program::memory_is_low))
+            }),
             on_sample: Box::new(move |sample| {
                 let sample = sample.clone();
-                on_sample.tell(move |main| main.with_program(|program| program.memory_sampled(&sample)));
+                on_sample
+                    .tell(move |main| main.with_program(|program| program.memory_sampled(&sample)));
             }),
         };
-        self.running.borrow_mut().memory_sampler = Some(self.parts.reporting.host_memory.start(options));
+        self.running.borrow_mut().memory_sampler =
+            Some(self.parts.reporting.host_memory.start(options));
     }
 
     fn attach_checkpoints(&self) {
@@ -600,7 +629,8 @@ impl RunningApp {
             reporter: awake.app_nap_reporter.clone(),
         };
         let holder = AppNapHolder::new(Box::new(mirrored), TAIL, self.parts.runtime.clone());
-        self.running.borrow_mut().app_nap = Some(attach_app_nap(Arc::new(holder), &*self.session_events()));
+        self.running.borrow_mut().app_nap =
+            Some(attach_app_nap(Arc::new(holder), &*self.session_events()));
     }
 
     fn start_stay_awake(&self) {
@@ -611,7 +641,11 @@ impl RunningApp {
             .start_once(&self.session_events(), || {
                 let reporter = self.parts.awake.stay_awake_reporter.clone();
                 let blocker = system_stay_awake_blocker(self.parts.runtime.clone(), reporter);
-                StayAwakeHolder::new(blocker, is_enabled, Box::new(|line| tracing::info!("{line}")))
+                StayAwakeHolder::new(
+                    blocker,
+                    is_enabled,
+                    Box::new(|line| tracing::info!("{line}")),
+                )
             });
     }
 
@@ -638,7 +672,11 @@ impl RunningApp {
         .await;
     }
 
-    fn register_messages(&self, program: &Rc<Program>, window: &Rc<dyn MainWindow>) -> Result<(), StepError> {
+    fn register_messages(
+        &self,
+        program: &Rc<Program>,
+        window: &Rc<dyn MainWindow>,
+    ) -> Result<(), StepError> {
         self.parts.messages.register(program, window)?;
         let mut running = self.running.borrow_mut();
         if running.mirrored.is_empty() {
@@ -863,11 +901,16 @@ impl ProgramApp for RunningApp {
                     let listener = move |level: &str, message: &str| {
                         diagnostics.mirror.write_renderer(level, message);
                     };
-                    self.parts.desktop.on_console_message(window, Box::new(listener));
+                    self.parts
+                        .desktop
+                        .on_console_message(window, Box::new(listener));
                 }
             }
             WindowStep::ApplyDevTaskbarIdentity => {
-                if needs_dev_taskbar_identity(self.parts.facts.platform, self.parts.facts.is_packaged) {
+                if needs_dev_taskbar_identity(
+                    self.parts.facts.platform,
+                    self.parts.facts.is_packaged,
+                ) {
                     self.parts.desktop.apply_dev_taskbar_identity(window);
                 }
             }
@@ -880,7 +923,11 @@ impl ProgramApp for RunningApp {
         Ok(())
     }
 
-    fn begin(&self, _program: &Rc<Program>, work: Work) -> LocalBoxFuture<'static, Result<(), Caught>> {
+    fn begin(
+        &self,
+        _program: &Rc<Program>,
+        work: Work,
+    ) -> LocalBoxFuture<'static, Result<(), Caught>> {
         let RunningParts {
             messages,
             machine,
@@ -900,7 +947,8 @@ impl ProgramApp for RunningApp {
             }
             Work::CheckAppNap => {
                 let (activity, reporter) = (awake.app_nap.clone(), awake.app_nap_reporter.clone());
-                let (retrieval, run_state) = (services.retrieval.clone(), reporting.run_state.clone());
+                let (retrieval, run_state) =
+                    (services.retrieval.clone(), reporting.run_state.clone());
                 let pty_host = services.pty_host.clone();
                 Box::pin(async move {
                     Self::check_app_nap(activity, reporter, pty_host, retrieval, run_state).await;
@@ -969,10 +1017,15 @@ impl ProgramApp for RunningApp {
     fn init_error_reporting(&self, previous_run: Option<&PreviousRun>) {
         let [telemetry, reporting] = {
             let environment = lock(&self.parts.machine.environment);
-            ["KANGENTIC_TELEMETRY", "KANGENTIC_ERROR_REPORTING"].map(|name| environment.get(name).cloned())
+            ["KANGENTIC_TELEMETRY", "KANGENTIC_ERROR_REPORTING"]
+                .map(|name| environment.get(name).cloned())
         };
         let errors = &self.parts.reporting.errors;
-        errors.init(previous_run.cloned(), telemetry.as_deref(), reporting.as_deref());
+        errors.init(
+            previous_run.cloned(),
+            telemetry.as_deref(),
+            reporting.as_deref(),
+        );
     }
 
     fn append_switch(&self, name: &str) {
@@ -1003,7 +1056,9 @@ impl ProgramApp for RunningApp {
             let names: Vec<&str> = names.iter().map(String::as_str).collect();
             let find_helper = || find_executable_spawn_helper(&*files, &helpers);
             let run = |program: String, arguments: Vec<String>, options| async move {
-                off_main.exec_file_async(&program, &arguments, options).await
+                off_main
+                    .exec_file_async(&program, &arguments, options)
+                    .await
             };
             Ok(restore_shell_env(&names, &environment, platform, find_helper, run).await)
         })
@@ -1012,22 +1067,31 @@ impl ProgramApp for RunningApp {
     fn adopt_shell_env(&self, shell: ShellEnv) -> Result<(), StepError> {
         let machine = &self.parts.machine;
         let mut homes = lock(&machine.inherited_homes);
-        take_shell(&mut lock(&machine.environment), shell, |environment, values| {
-            homes.adopt_shell_homes(
-                &*machine.files,
-                self.parts.facts.platform,
-                environment,
-                values,
-                &self.accounts_root(),
-                &self.parts.services.agent_homes,
-            );
-        });
+        take_shell(
+            &mut lock(&machine.environment),
+            shell,
+            |environment, values| {
+                homes.adopt_shell_homes(
+                    &*machine.files,
+                    self.parts.facts.platform,
+                    environment,
+                    values,
+                    &self.accounts_root(),
+                    &self.parts.services.agent_homes,
+                );
+            },
+        );
         Ok(())
     }
 
     fn ensure_global_database_readable(&self) -> Later<()> {
         let dialog = self.database_dialog.clone();
-        Box::pin(async move { dialog.ensure_readable().await.map_err(|error| error as StepError) })
+        Box::pin(async move {
+            dialog
+                .ensure_readable()
+                .await
+                .map_err(|error| error as StepError)
+        })
     }
 
     fn start_tool_server(&self, program: &Rc<Program>, address: ToolServerAddress) -> Later<()> {
@@ -1047,11 +1111,15 @@ impl ProgramApp for RunningApp {
 
     fn resolve_client_id(&self) -> Later<String> {
         let machine = &self.parts.machine;
-        let (home, facts) = (machine.home_folder.clone(), ThisMachine(machine.off_main.clone()));
+        let (home, facts) = (
+            machine.home_folder.clone(),
+            ThisMachine(machine.off_main.clone()),
+        );
         let cache = self.file(CLIENT_ID_FILE);
         Box::pin(async move {
             let platform = analytics_outside::Platform::current();
-            let machine_id = read_hashed_machine_id(platform, &facts, &SystemFiles, MACHINE_ID_TIMEOUT);
+            let machine_id =
+                read_hashed_machine_id(platform, &facts, &SystemFiles, MACHINE_ID_TIMEOUT);
             Ok(resolve_client_id(&home, &cache, &SystemFiles, machine_id, Uuid::new_v4).await)
         })
     }
@@ -1096,7 +1164,10 @@ impl ProgramApp for RunningApp {
     }
 
     fn record_exit(&self, exit: RecordedExit) {
-        self.parts.reporting.run_uptime.record_exit(exit, self.now());
+        self.parts
+            .reporting
+            .run_uptime
+            .record_exit(exit, self.now());
     }
 
     fn pending_gpu_escalation(&self) -> Option<GpuEscalationRecord> {
@@ -1125,7 +1196,10 @@ impl ProgramApp for RunningApp {
     }
 
     fn saved_window_bounds(&self) -> Option<SavedBounds> {
-        saved_window_bounds(self.settings_file().as_deref(), &self.parts.desktop.displays())
+        saved_window_bounds(
+            self.settings_file().as_deref(),
+            &self.parts.desktop.displays(),
+        )
     }
 
     fn window_background_color(&self) -> String {
@@ -1173,7 +1247,8 @@ impl ProgramApp for RunningApp {
                 let items = entries.iter().map(MenuItem::from).collect();
                 let desktop = self.parts.desktop.clone();
                 let copy_image = move |source: &str| desktop.copy_image(source);
-                let on_pick = move |index| pick_of_image(&entries, index, &click, &*page, &copy_image);
+                let on_pick =
+                    move |index| pick_of_image(&entries, index, &click, &*page, &copy_image);
                 self.show_menu(window, kind, items, Box::new(on_pick));
             }
             NativeMenuKind::Edit => {
@@ -1207,7 +1282,10 @@ impl ProgramApp for RunningApp {
     }
 
     fn start_retrieval(&self, project: &Project) -> Result<(), StepError> {
-        self.parts.services.retrieval_service.start_for_project(project);
+        self.parts
+            .services
+            .retrieval_service
+            .start_for_project(project);
         Ok(())
     }
 
@@ -1235,7 +1313,10 @@ impl ProgramApp for RunningApp {
     }
 
     fn create_preview_clone(&self, folder: &str) -> Later<String> {
-        let (clones, folder) = (self.parts.services.preview_clones.clone(), folder.to_owned());
+        let (clones, folder) = (
+            self.parts.services.preview_clones.clone(),
+            folder.to_owned(),
+        );
         Box::pin(async move { Ok(clones.create(&folder).await?.path) })
     }
 
@@ -1346,7 +1427,10 @@ impl ProgramApp for RunningApp {
     }
 
     fn drain_pty_exits(&self, report: PtyKillReport) -> LocalBoxFuture<'static, ()> {
-        let (timers, processes) = (self.parts.timers.clone(), self.parts.machine.processes.clone());
+        let (timers, processes) = (
+            self.parts.timers.clone(),
+            self.parts.machine.processes.clone(),
+        );
         Box::pin(async move {
             let is_alive = move |pid| is_process_alive(&*processes, pid);
             drain_pty_exits(timers, report, is_alive, |line| tracing::info!("{line}")).await;
@@ -1380,7 +1464,9 @@ mod tests {
         let click = json!({ "x": 12, "y": 34.5, "editFlags": { "canPaste": true } });
         pick_of_text(&entries, 1, &click, &page);
         let done = page.0.take();
-        assert!(done[0].contains("terminal-paste") && done[0].contains("elementFromPoint(12, 34.5)"));
+        assert!(
+            done[0].contains("terminal-paste") && done[0].contains("elementFromPoint(12, 34.5)")
+        );
         assert_eq!(done[1], "paste");
         // The line between two entries, and a place that is no entry.
         pick_of_text(&entries, 2, &click, &page);
@@ -1438,9 +1524,12 @@ mod tests {
         }];
         let shell = ShellEnv {
             path: Some("/opt/bin:/usr/bin".to_owned()),
-            variables: [("CLAUDE_CONFIG_DIR".to_owned(), "/home/dev/claude".to_owned())]
-                .into_iter()
-                .collect(),
+            variables: [(
+                "CLAUDE_CONFIG_DIR".to_owned(),
+                "/home/dev/claude".to_owned(),
+            )]
+            .into_iter()
+            .collect(),
         };
         let mut homes = InheritedHomes::default();
         take_shell(&mut environment, shell, |environment, values| {
@@ -1471,6 +1560,9 @@ mod tests {
         let settings = |value: Value| value.as_object().unwrap().clone();
         assert!(is_on(&settings(json!({})), "stayAwake"));
         assert!(is_on(&settings(json!({ "stayAwake": null })), "stayAwake"));
-        assert!(!is_on(&settings(json!({ "stayAwake": false })), "stayAwake"));
+        assert!(!is_on(
+            &settings(json!({ "stayAwake": false })),
+            "stayAwake"
+        ));
     }
 }

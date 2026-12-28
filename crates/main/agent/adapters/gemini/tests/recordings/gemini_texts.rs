@@ -21,7 +21,12 @@ fn plain_machine(platform: Platform) -> Machine {
 fn reads_what_the_cli_prints() {
     each_case("gemini-answer-events", |case| {
         let text: String = case.argument(0);
-        case.assert_returns(&text.split('\n').map(gemini_answer_events).collect::<Vec<_>>());
+        case.assert_returns(
+            &text
+                .split('\n')
+                .map(gemini_answer_events)
+                .collect::<Vec<_>>(),
+        );
     });
     each_case("gemini-answer", |case| {
         case.assert_result(&extract_gemini_answer(&case.argument::<String>(0)));
@@ -45,7 +50,8 @@ fn reads_what_the_cli_prints() {
     ] {
         each_case(fixture, |case| {
             let [output, settings]: [String; 2] = [0, 1].map(|index| case.argument(index));
-            let adapter = GeminiAdapter::new(Computer::new(platform, FakeDisk::default()).services());
+            let adapter =
+                GeminiAdapter::new(Computer::new(platform, FakeDisk::default()).services());
             case.assert_returns(&[
                 adapter.identify_user_setup_failure(&output),
                 identify_rejected_home_settings(&output, &settings, platform),
@@ -143,16 +149,17 @@ fn knows_the_file_of_a_session_by_its_name() {
         each_case(fixture, |case| {
             let (machine, place) = (plain_machine(platform), place_of(case, 0));
             let (id, paths): (String, Vec<Option<String>>) = (case.argument(1), case.argument(2));
-            let found = paths
-                .iter()
-                .map(|path| reported_gemini_chat_file(&machine, &id, path.as_deref(), place.as_ref()));
+            let found = paths.iter().map(|path| {
+                reported_gemini_chat_file(&machine, &id, path.as_deref(), place.as_ref())
+            });
             case.assert_returns(&found.collect::<Vec<_>>());
         });
     }
     each_case("gemini-host-search", |case| {
         let computer = Computer::new(WINDOWS, FakeDisk::default());
         let [id, cwd]: [String; 2] = [0, 1].map(|index| case.argument(index));
-        let search = gemini_host_chat_search(&computer.machine, &id, &cwd, &place_of(case, 2).unwrap());
+        let search =
+            gemini_host_chat_search(&computer.machine, &id, &cwd, &place_of(case, 2).unwrap());
         let adapter = GeminiAdapter::new(computer.services());
         let files = adapter.remote_transcript_files(&id, &cwd, &stored_place_of(case, 2).unwrap());
         case.assert_returns(&(search, files));
@@ -166,7 +173,8 @@ fn shared_entry_json(entry: &SharedEntry) -> Value {
             conversation_bearing,
             only_on,
         } => {
-            let mut link = json!({ "how": "link-dir", "conversationBearing": conversation_bearing });
+            let mut link =
+                json!({ "how": "link-dir", "conversationBearing": conversation_bearing });
             if let Some(platforms) = only_on {
                 assert_eq!(platforms, &[Platform::MacOs]);
                 link["onlyOn"] = json!(["darwin"]);
@@ -316,7 +324,8 @@ fn finds_the_cli() {
     ] {
         let disk = FakeDisk::default();
         disk.put(path, "#!");
-        let computer = Computer::with_programs(LINUX, disk, |_| crate::outside::printed("0.66.0\n"));
+        let computer =
+            Computer::with_programs(LINUX, disk, |_| crate::outside::printed("0.66.0\n"));
         let adapter = GeminiAdapter::new(computer.services());
         let info = finish(adapter.detect(given, DetectOptions::default()));
         let found = (info.found, info.path.as_deref(), info.version.as_deref());

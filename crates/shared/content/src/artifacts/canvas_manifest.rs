@@ -99,7 +99,9 @@ fn is_windows_device_name(segment: &str) -> bool {
         [_, _, _] => ["con", "prn", "aux", "nul"]
             .iter()
             .any(|device| name.eq_ignore_ascii_case(device)),
-        [port @ .., b'0'..=b'9'] => port.eq_ignore_ascii_case(b"com") || port.eq_ignore_ascii_case(b"lpt"),
+        [port @ .., b'0'..=b'9'] => {
+            port.eq_ignore_ascii_case(b"com") || port.eq_ignore_ascii_case(b"lpt")
+        }
         _ => false,
     };
     is_device && !extension.contains(['\n', '\r', '\u{2028}', '\u{2029}'])
@@ -136,7 +138,10 @@ fn optional_flag(option: &Map<String, Value>, key: &str) -> Option<Option<Is<tru
     }
 }
 
-fn read_options(options: &Value, place: &str) -> Result<Vec<CanvasBoardOption>, CanvasManifestError> {
+fn read_options(
+    options: &Value,
+    place: &str,
+) -> Result<Vec<CanvasBoardOption>, CanvasManifestError> {
     let Some(options) = options
         .as_array()
         .filter(|options| options.len() <= MAX_BOARD_OPTIONS)
@@ -159,7 +164,9 @@ fn read_options(options: &Value, place: &str) -> Result<Vec<CanvasBoardOption>, 
             ));
         };
         let Some(picked) = optional_flag(option, "picked") else {
-            return refuse(format!("{place}.options[{index}].picked must be true or false."));
+            return refuse(format!(
+                "{place}.options[{index}].picked must be true or false."
+            ));
         };
         parsed.push(CanvasBoardOption {
             label: label.to_owned(),
@@ -223,7 +230,11 @@ fn read_board(
     let fidelity = match candidate.get("fidelity").map(Value::as_str) {
         None | Some(Some("real")) => None,
         Some(Some("wireframe")) => Some(CanvasBoardFidelity::Wireframe),
-        Some(_) => return refuse(format!("{place}.fidelity must be \"wireframe\" or \"real\".")),
+        Some(_) => {
+            return refuse(format!(
+                "{place}.fidelity must be \"wireframe\" or \"real\"."
+            ));
+        }
     };
     Ok(CanvasBoard {
         file: file.to_owned(),
@@ -239,7 +250,9 @@ fn read_board(
 /// # Errors
 /// On the first thing that is wrong, in words for the agent that wrote it.
 pub fn validate_canvas_manifest(value: &Value) -> Result<CanvasManifest, CanvasManifestError> {
-    let boards = value.as_object().and_then(|manifest| manifest.get("boards"));
+    let boards = value
+        .as_object()
+        .and_then(|manifest| manifest.get("boards"));
     let Some(boards) = boards.and_then(Value::as_array) else {
         return refuse(format!(
             "{CANVAS_MANIFEST_FILE} must be an object with a \"boards\" array."
@@ -258,7 +271,8 @@ pub fn validate_canvas_manifest(value: &Value) -> Result<CanvasManifest, CanvasM
     }
     let mut seen_files = HashSet::new();
     let boards = boards.iter().enumerate();
-    let boards = boards.map(|(index, board)| read_board(board, &format!("boards[{index}]"), &mut seen_files));
+    let boards = boards
+        .map(|(index, board)| read_board(board, &format!("boards[{index}]"), &mut seen_files));
     Ok(CanvasManifest {
         boards: boards.collect::<Result<_, _>>()?,
     })

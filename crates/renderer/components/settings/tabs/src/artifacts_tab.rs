@@ -5,7 +5,9 @@ use kangentic_i18n::t;
 use kangentic_shared_content::artifacts::design_agent_choice::{
     design_agent_choice, design_agent_permission,
 };
-use kangentic_shared_types::{AgentDetectionInfo, AppConfig, ArtifactsOnDone, DesignGuideEdit, OrUnknown};
+use kangentic_shared_types::{
+    AgentDetectionInfo, AppConfig, ArtifactsOnDone, DesignGuideEdit, OrUnknown,
+};
 use kangentic_ui_dialogs::combobox::{Combobox, ComboboxOption};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{BOT, HISTORY};

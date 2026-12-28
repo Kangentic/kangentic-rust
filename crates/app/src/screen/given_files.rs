@@ -18,8 +18,8 @@ use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{
-    ClipboardEvent, ClipboardEventInit, DataTransfer, DragEvent, DragEventInit, Event, EventTarget, File,
-    FilePropertyBag,
+    ClipboardEvent, ClipboardEventInit, DataTransfer, DragEvent, DragEventInit, Event, EventTarget,
+    File, FilePropertyBag,
 };
 
 use crate::messages::{Given, GivenFile};
@@ -286,7 +286,10 @@ fn made(given: &GivenFile, bytes: Option<&js_sys::Uint8Array>) -> Option<File> {
     let file = File::new_with_u8_array_sequence_and_options(&parts, &given.name, &about).ok()?;
     set_own(&file, PATH, &given.path.as_str().into());
     if bytes.is_none() {
-        #[expect(clippy::cast_precision_loss, reason = "a file is far smaller than 8 PiB")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a file is far smaller than 8 PiB"
+        )]
         set_own(&file, "size", &(given.size as f64).into());
     }
     Some(file)

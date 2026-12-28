@@ -115,7 +115,9 @@ fn automation_runs() {
         match method {
             "start" => answer(runs.start(&start().as_input())),
             "finish" => {
-                let attempts = values.get::<Option<Number>>(3).unwrap_or_else(|| 1_i64.into());
+                let attempts = values
+                    .get::<Option<Number>>(3)
+                    .unwrap_or_else(|| 1_i64.into());
                 answer(runs.finish(&text(0), values.get(1), since(2).as_deref(), attempts))
             }
             "updateDetail" => answer(runs.update_detail(&text(0), &text(1))),
@@ -135,10 +137,15 @@ fn automation_runs() {
                 };
                 answer(runs.record_workflow_step(engine.task(), &check))
             }
-            "hasWorkflowStepSince" => answer(runs.has_workflow_step_since(&text(0), &text(1), &text(2))),
-            "hasWorkflowStepDetailSince" => {
-                answer(runs.has_workflow_step_detail_since(&text(0), &text(1), since(2).as_deref(), &text(3)))
+            "hasWorkflowStepSince" => {
+                answer(runs.has_workflow_step_since(&text(0), &text(1), &text(2)))
             }
+            "hasWorkflowStepDetailSince" => answer(runs.has_workflow_step_detail_since(
+                &text(0),
+                &text(1),
+                since(2).as_deref(),
+                &text(3),
+            )),
             "recordWorkflowRecovery" => {
                 let engine = engine();
                 let status = engine.status.unwrap();
@@ -186,13 +193,15 @@ fn automation_runs() {
                 let (at, detail) = (engine.at.as_deref(), engine.detail.as_deref());
                 answer(runs.record_workflow_recovery_start(engine.task(), at, detail))
             }
-            "latestWorkflowRecoveryBoundaryAt" => {
-                answer(runs.latest_workflow_recovery_boundary_at(&text(0), &text(1), since(2).as_deref()))
-            }
+            "latestWorkflowRecoveryBoundaryAt" => answer(
+                runs.latest_workflow_recovery_boundary_at(&text(0), &text(1), since(2).as_deref()),
+            ),
             "latestWorkflowWaitingAt" => {
                 answer(runs.latest_workflow_waiting_at(&text(0), &text(1), since(2).as_deref()))
             }
-            "isWaitingOnUser" => answer(runs.is_waiting_on_user(&text(0), &text(1), since(2).as_deref())),
+            "isWaitingOnUser" => {
+                answer(runs.is_waiting_on_user(&text(0), &text(1), since(2).as_deref()))
+            }
             "workflowRecoverySince" => {
                 answer(runs.workflow_recovery_since(&text(0), &text(1), since(2).as_deref()))
             }
@@ -203,31 +212,46 @@ fn automation_runs() {
             }
             "isStalled" => answer(runs.is_stalled(&text(0))),
             "hasRunSince" => answer(runs.has_run_since(&text(0), &text(1), since(2).as_deref())),
-            "hasEnterRunSince" => answer(runs.has_enter_run_since(&text(0), &text(1), since(2).as_deref())),
-            "hasSkipSince" => answer(runs.has_skip_since(&text(0), &text(1), since(2).as_deref(), &text(3))),
-            "countRuns" => answer(runs.count_runs(&text(0), &text(1))),
-            "listForTask" => {
-                answer(runs.list_for_task(&text(0), values.get::<Option<u32>>(1).unwrap_or(TASK_RUNS_LISTED)))
+            "hasEnterRunSince" => {
+                answer(runs.has_enter_run_since(&text(0), &text(1), since(2).as_deref()))
             }
-            "listForAutomation" => answer(runs.list_for_automation(
+            "hasSkipSince" => {
+                answer(runs.has_skip_since(&text(0), &text(1), since(2).as_deref(), &text(3)))
+            }
+            "countRuns" => answer(runs.count_runs(&text(0), &text(1))),
+            "listForTask" => answer(runs.list_for_task(
                 &text(0),
-                values.get::<Option<u32>>(1).unwrap_or(AUTOMATION_RUNS_LISTED),
+                values.get::<Option<u32>>(1).unwrap_or(TASK_RUNS_LISTED),
             )),
-            "listedByDefault" => answer(runs.list_for_task("a", TASK_RUNS_LISTED).and_then(|of_task| {
-                let of_automation = runs.list_for_automation("auto", AUTOMATION_RUNS_LISTED)?;
-                Ok([of_task.len(), of_automation.len()])
-            })),
+            "listForAutomation" => answer(
+                runs.list_for_automation(
+                    &text(0),
+                    values
+                        .get::<Option<u32>>(1)
+                        .unwrap_or(AUTOMATION_RUNS_LISTED),
+                ),
+            ),
+            "listedByDefault" => answer(runs.list_for_task("a", TASK_RUNS_LISTED).and_then(
+                |of_task| {
+                    let of_automation = runs.list_for_automation("auto", AUTOMATION_RUNS_LISTED)?;
+                    Ok([of_task.len(), of_automation.len()])
+                },
+            )),
             "markStaleRunsInterrupted" => answer(runs.mark_stale_runs_interrupted(&text(0))),
             "pruneTo" => {
-                let limit = values.get::<Option<u32>>(0).unwrap_or(AUTOMATION_RUN_RETENTION);
+                let limit = values
+                    .get::<Option<u32>>(0)
+                    .unwrap_or(AUTOMATION_RUN_RETENTION);
                 let keep = values.get::<Option<Vec<String>>>(1).unwrap_or_default();
                 answer(runs.prune_to(limit, &keep))
             }
             "workflowIdsKeepingRuns" => {
                 let elsewhere: Vec<String> = values.get(1);
-                answer(runs.workflow_ids_keeping_runs(values.get(0), |home, workflow| {
-                    elsewhere.contains(&format!("{home}/{workflow}"))
-                }))
+                answer(
+                    runs.workflow_ids_keeping_runs(values.get(0), |home, workflow| {
+                        elsewhere.contains(&format!("{home}/{workflow}"))
+                    }),
+                )
             }
             other => panic!("{other}"),
         }
@@ -239,7 +263,10 @@ fn how_long_runs_are_kept() {
     for case in load(CRATE, "workflow-keeps-runs") {
         let finished_at: Option<String> = case.argument(1);
         // The recording's largest time is written as a float.
-        #[expect(clippy::cast_possible_truncation, reason = "a whole number of milliseconds")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a whole number of milliseconds"
+        )]
         let now = case.argument::<f64>(2) as i64;
         case.assert_returns(&workflow_keeps_runs(
             &case.argument::<String>(0),

@@ -7,7 +7,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::workflows::{normalize_task_plan_approval, refusals, workflow_shown_state};
+use kangentic_shared_domain::workflows::{
+    normalize_task_plan_approval, refusals, workflow_shown_state,
+};
 use kangentic_shared_types::{
     Number, OrUnknown, PlanApproval, SwimlaneRole, Task, WorkflowBoardEnds, WorkflowDetail,
     WorkflowJoinCandidate, WorkflowJoinCandidatePlace, WorkflowRouteStep, WorkflowRouteStepState,
@@ -24,7 +26,9 @@ use kangentic_ui_common::field::FIELD_CONTROL_CLASS;
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::overlay_popover::OverlayPopover;
 use kangentic_ui_common::page::{self, WebEvent, use_element_ref};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverVertical, use_popover_position};
+use kangentic_ui_common::popover_position::{
+    PopoverOptions, PopoverVertical, use_popover_position,
+};
 use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_store;
@@ -44,8 +48,8 @@ use web_sys::HtmlInputElement;
 use crate::app::use_workflows_app;
 use crate::plan_step_wait::{PlanStepWait, plan_step_wait, step_plan, wait_marker};
 use crate::workflow_graph::{
-    add_blocker_refusal, blocker_candidates, find_task, other_board_done_color, remove_refusal, run_order,
-    step_refusal, toggled_route, unlink_refusal, workflow_color,
+    add_blocker_refusal, blocker_candidates, find_task, other_board_done_color, remove_refusal,
+    run_order, step_refusal, toggled_route, unlink_refusal, workflow_color,
 };
 use crate::workflow_state_chip::WorkflowStateChip;
 use crate::workflow_track::is_at_to_do;
@@ -219,7 +223,13 @@ fn Rail(
 
 /// The first or the last column of a board, which is on every route.
 #[component]
-fn EndRow(is_todo: bool, current: bool, color: String, icon: Option<String>, name: String) -> Element {
+fn EndRow(
+    is_todo: bool,
+    current: bool,
+    color: String,
+    icon: Option<String>,
+    name: String,
+) -> Element {
     let kind = match (current, is_todo) {
         (true, _) => NodeKind::Current,
         (false, true) => NodeKind::Done,
@@ -351,7 +361,9 @@ fn WaitCheckbox(
     let checked = plan_wait
         .as_ref()
         .map_or(step.wait.is_some(), |plan_wait| plan_wait.checked);
-    let tip = plan_wait.as_ref().and_then(|plan_wait| plan_wait.tip.clone());
+    let tip = plan_wait
+        .as_ref()
+        .and_then(|plan_wait| plan_wait.tip.clone());
     let marker = wait_marker(&step, plan_wait.as_ref()).as_str();
     let is_plan_step = plan_wait.is_some();
     let label = t!("Wait in {columnName}", columnName = step.name.as_str());
@@ -392,10 +404,9 @@ fn WaitCheckbox(
 
 /// The date a task finished a step, and how long ago that was.
 fn finished_texts(step: &WorkflowRouteStep, time: &LocalTime) -> Option<(String, String)> {
-    let finished_at = step
-        .finished_at
-        .as_ref()
-        .filter(|finished_at| step.state == WorkflowRouteStepState::Done && !finished_at.is_empty())?;
+    let finished_at = step.finished_at.as_ref().filter(|finished_at| {
+        step.state == WorkflowRouteStepState::Done && !finished_at.is_empty()
+    })?;
     Some((
         time.format_date_time(finished_at),
         time.format_relative_time(finished_at),
@@ -546,27 +557,33 @@ fn RouteRows(
     let has_todo = todo.is_some();
     let rail_from = if has_todo { Some(0) } else { first_on };
     let keys = unique_keys(steps.iter().map(|step| step.swimlane_id.as_str()));
-    let rows = steps.iter().enumerate().zip(keys).map(|((index, step), key)| {
-        let has_above = rail_from.is_some_and(|from| index > from || (has_todo && index == 0));
-        let has_below = rail_from.is_some_and(|from| index >= from);
-        let color_until = |passed: bool| if passed { RAIL_DONE } else { RAIL_AHEAD };
-        let above = has_above.then(|| color_until(reached.is_some_and(|reached| index <= reached)));
-        let below = has_below.then(|| color_until(reached.is_some_and(|reached| index < reached)));
-        rsx! {
-            RouteRow {
-                key: "{key}",
-                step: step.clone(),
-                finished: finished_texts(step, &time),
-                above,
-                below,
-                refusal: when_held(held, || step_refusal(&task, index)),
-                plan_wait: step_plan(step).map(|_| plan_step_wait(&task, step, held)),
-                can_set_plan_approval,
-                ontoggle,
-                ontogglewait,
+    let rows = steps
+        .iter()
+        .enumerate()
+        .zip(keys)
+        .map(|((index, step), key)| {
+            let has_above = rail_from.is_some_and(|from| index > from || (has_todo && index == 0));
+            let has_below = rail_from.is_some_and(|from| index >= from);
+            let color_until = |passed: bool| if passed { RAIL_DONE } else { RAIL_AHEAD };
+            let above =
+                has_above.then(|| color_until(reached.is_some_and(|reached| index <= reached)));
+            let below =
+                has_below.then(|| color_until(reached.is_some_and(|reached| index < reached)));
+            rsx! {
+                RouteRow {
+                    key: "{key}",
+                    step: step.clone(),
+                    finished: finished_texts(step, &time),
+                    above,
+                    below,
+                    refusal: when_held(held, || step_refusal(&task, index)),
+                    plan_wait: step_plan(step).map(|_| plan_step_wait(&task, step, held)),
+                    can_set_plan_approval,
+                    ontoggle,
+                    ontogglewait,
+                }
             }
-        }
-    });
+        });
     let (done_icon, done_name) = done.map_or((None, None), |done| (done.icon, Some(done.name)));
     rsx! {
         div { class: "-mx-2",
@@ -735,7 +752,8 @@ pub fn matches_find(query: &str, title: &str, display_id: Option<Number>) -> boo
         return true;
     }
     let number = wanted.strip_prefix('#').unwrap_or(&wanted);
-    display_id.is_some_and(|display_id| !number.is_empty() && display_id.to_string().starts_with(number))
+    display_id
+        .is_some_and(|display_id| !number.is_empty() && display_id.to_string().starts_with(number))
 }
 
 const ADD_BLOCKER_ROW_CLASS: &str =
@@ -804,11 +822,13 @@ fn AddBlocker(
         .cloned()
         .collect();
     let has_board_tasks = board_tasks.read().is_some();
-    let from_board: Vec<WorkflowJoinCandidate> = board_tasks.read().as_ref().map_or_else(Vec::new, |found| {
-        let shown = found.iter();
-        let shown = shown.filter(|card| matches_find(&wanted, &card.title, Some(card.display_id)));
-        shown.cloned().collect()
-    });
+    let from_board: Vec<WorkflowJoinCandidate> =
+        board_tasks.read().as_ref().map_or_else(Vec::new, |found| {
+            let shown = found.iter();
+            let shown =
+                shown.filter(|card| matches_find(&wanted, &card.title, Some(card.display_id)));
+            shown.cloned().collect()
+        });
     let is_refused = refusal.is_some();
     let make_wait = t!("Make this task wait for another");
     let tip = tip_label(is_refused, refusal.as_deref(), Some(&make_wait)).to_owned();
@@ -1074,8 +1094,11 @@ fn RunOrderPanel(
     visible_keys: Option<Rc<HashSet<String>>>,
     onselecttask: Callback<String>,
 ) -> Element {
-    let is_shown =
-        |task: &&WorkflowViewTask| visible_keys.as_ref().is_none_or(|keys| keys.contains(&task.key));
+    let is_shown = |task: &&WorkflowViewTask| {
+        visible_keys
+            .as_ref()
+            .is_none_or(|keys| keys.contains(&task.key))
+    };
     let groups: Vec<Vec<&WorkflowViewTask>> = run_order(&detail)
         .into_iter()
         .map(|group| group.into_iter().filter(is_shown).collect::<Vec<_>>())
@@ -1250,8 +1273,8 @@ fn TaskPanel(
     let open_label = if !is_canvas {
         t!("Open workflow")
     } else if task.project_id != detail.home_project_id {
-        let name =
-            known_board_name.unwrap_or_else(|| t!("its board", context: "stand-in for a project name"));
+        let name = known_board_name
+            .unwrap_or_else(|| t!("its board", context: "stand-in for a project name"));
         t!("Open on {otherBoardName}", otherBoardName = name)
     } else {
         t!("Open task")
@@ -1295,9 +1318,11 @@ fn TaskPanel(
     });
     let is_remove_refused = remove_reason.is_some();
     let take_out = t!("Take this task out of the workflow");
-    let remove_tip = tip_label(is_remove_refused, remove_reason.as_deref(), Some(&take_out)).to_owned();
+    let remove_tip =
+        tip_label(is_remove_refused, remove_reason.as_deref(), Some(&take_out)).to_owned();
     let is_open_refused = open_refusal.is_some();
-    let open_tip = tip_label(is_open_refused, open_refusal.as_deref(), Some(&open_label)).to_owned();
+    let open_tip =
+        tip_label(is_open_refused, open_refusal.as_deref(), Some(&open_label)).to_owned();
     let done_color = other_board_done_color(&detail, &task.project_id).unwrap_or(done_column_color);
     let ends = detail.board_ends.get(&task.project_id).cloned();
     let blocker_count = blocked_by.len();
@@ -1486,10 +1511,9 @@ fn toggle_wait_of(task: &WorkflowViewTask, step: &WorkflowRouteStep, actions: &I
         }
         return;
     }
-    let asked = task
-        .steps
-        .iter()
-        .filter(|step| step.wait == Some(WorkflowStepWaitValue::Asked) && step_plan(step).is_none());
+    let asked = task.steps.iter().filter(|step| {
+        step.wait == Some(WorkflowStepWaitValue::Asked) && step_plan(step).is_none()
+    });
     let mut next: Vec<String> = asked.map(|step| step.swimlane_id.clone()).collect();
     if next.contains(&step.swimlane_id) {
         next.retain(|id| *id != step.swimlane_id);

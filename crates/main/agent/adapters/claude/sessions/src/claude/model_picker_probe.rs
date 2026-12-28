@@ -16,7 +16,9 @@ use futures_util::future::{BoxFuture, Shared};
 use indexmap::IndexMap;
 use kangentic_agent_claude::Machine;
 use kangentic_agent_claude::claude::model_display_name::{claude_alias_word, is_claude_model_id};
-use kangentic_agent_claude::claude::safe_mode::{ClaudeCliVersions, SAFE_MODE_FLAG, SAFE_MODE_SINCE};
+use kangentic_agent_claude::claude::safe_mode::{
+    ClaudeCliVersions, SAFE_MODE_FLAG, SAFE_MODE_SINCE,
+};
 use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, RunVariables};
 use kangentic_agent_common::agent::npm_shim_target::is_windows_batch_shim;
@@ -115,7 +117,11 @@ pub fn is_select_dialog_showing(frame: &str) -> bool {
 /// `probeScreenTail(screenText)`: the last lines of the screen for the log, without what tells who the user is.
 #[must_use]
 pub fn probe_screen_tail(screen_text: &str) -> Vec<String> {
-    pattern!(EMAIL, r#"[^\s@<>"'()[\]]+@[^\s@<>"'()[\]]+\.[A-Za-z]{2,}"#, "u");
+    pattern!(
+        EMAIL,
+        r#"[^\s@<>"'()[\]]+@[^\s@<>"'()[\]]+\.[A-Za-z]{2,}"#,
+        "u"
+    );
     pattern!(WELCOME_NAME, r"(\bWelcome back)\s+[^!│]+", "u");
     pattern!(API_KEY, r"\bsk-\S+", "u");
     pattern!(API_KEY_VALUE, r"(\b[A-Z][A-Z0-9_]*_API_KEY:\s*)\S+", "u");
@@ -182,7 +188,10 @@ pub fn merge_picker_frames(frames: &[String]) -> String {
     if rows.is_empty() {
         return frames.first().cloned().unwrap_or_default();
     }
-    let lines: Vec<&str> = [PICKER_TITLE].into_iter().chain(rows.into_values()).collect();
+    let lines: Vec<&str> = [PICKER_TITLE]
+        .into_iter()
+        .chain(rows.into_values())
+        .collect();
     lines.join("\n")
 }
 
@@ -236,7 +245,9 @@ pub fn parse_model_picker_screen(screen_text: &str) -> ClaudeModelList {
         };
         if let Some((word, family)) = row_family(row, &model_id) {
             let known = newest.get(&word);
-            if known.is_none_or(|known| compare_model_version(&family.version, &known.version).is_gt()) {
+            if known
+                .is_none_or(|known| compare_model_version(&family.version, &known.version).is_gt())
+            {
                 newest.insert(word, family);
             }
         }
@@ -295,7 +306,12 @@ impl KnownModels {
         )]
         let fetched_at_ms = record.get("fetchedAtMs")?.as_f64()?.ceil() as i64;
         let scan = record.get("scan")?;
-        let models: Option<Vec<_>> = scan.get("models")?.as_array()?.iter().map(model_id).collect();
+        let models: Option<Vec<_>> = scan
+            .get("models")?
+            .as_array()?
+            .iter()
+            .map(model_id)
+            .collect();
         let aliases = scan.get("aliases")?.as_array()?.iter().map(|alias| {
             let id = alias
                 .get("id")?
@@ -377,7 +393,9 @@ pub struct ClaudeModels {
 
 impl fmt::Debug for ClaudeModels {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ClaudeModels").finish_non_exhaustive()
+        formatter
+            .debug_struct("ClaudeModels")
+            .finish_non_exhaustive()
     }
 }
 
@@ -408,7 +426,8 @@ impl ClaudeModels {
         state.has_read_file = true;
         let text = self.machine.disk.read_text(path).ok();
         let known = text.and_then(|text| KnownModels::parse(&text, self.machine.clock.now_ms()));
-        state.known = known.filter(|known| cli_path.is_none_or(|path| is_same_cli(&known.cli_path, path)));
+        state.known =
+            known.filter(|known| cli_path.is_none_or(|path| is_same_cli(&known.cli_path, path)));
     }
 
     async fn seed(self: &Arc<Self>, cli_path: &str) {
@@ -422,7 +441,8 @@ impl ClaudeModels {
         self.seed_from_last_scan(cli_path);
         let state = held(&self.state);
         let known = state.known.as_ref();
-        let known = known.filter(|known| cli_path.is_none_or(|path| is_same_cli(&known.cli_path, path)));
+        let known =
+            known.filter(|known| cli_path.is_none_or(|path| is_same_cli(&known.cli_path, path)));
         let aliases = known
             .and_then(|known| known.list.as_ref())
             .map(|list| list.aliases.iter());
@@ -440,11 +460,17 @@ impl ClaudeModels {
     }
 
     /// The list there is, and the search that runs.
-    fn cached_or_running(self: &Arc<Self>, cli_path: &str) -> (Option<ClaudeModelList>, Option<Search>) {
+    fn cached_or_running(
+        self: &Arc<Self>,
+        cli_path: &str,
+    ) -> (Option<ClaudeModelList>, Option<Search>) {
         // A failure that still holds starts none, and yet one can run that the user asked for.
         let _ = self.start(cli_path, false);
         let state = held(&self.state);
-        let known = state.known.as_ref().filter(|known| known.cli_path == cli_path);
+        let known = state
+            .known
+            .as_ref()
+            .filter(|known| known.cli_path == cli_path);
         let running = state.running.as_ref().filter(|(path, _)| path == cli_path);
         (
             known.and_then(|known| known.list.clone()),
@@ -476,7 +502,11 @@ impl ClaudeModels {
     }
 
     /// `probeModelPickerModels(cliPath, forceRefresh)`: searches, unless the last answer is new enough.
-    pub async fn probe(self: &Arc<Self>, cli_path: &str, force_refresh: bool) -> Option<ClaudeModelList> {
+    pub async fn probe(
+        self: &Arc<Self>,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Option<ClaudeModelList> {
         self.seed(cli_path).await;
         match self.start(cli_path, force_refresh) {
             Ok(list) => list,
@@ -492,7 +522,10 @@ impl ClaudeModels {
         force_refresh: bool,
     ) -> Result<Option<ClaudeModelList>, Search> {
         let mut state = held(&self.state);
-        let known = state.known.as_ref().filter(|known| known.cli_path == cli_path);
+        let known = state
+            .known
+            .as_ref()
+            .filter(|known| known.cli_path == cli_path);
         if let Some(known) = known.filter(|_| !force_refresh)
             && known.holds_at(self.machine.clock.now_ms())
         {
@@ -506,7 +539,9 @@ impl ClaudeModels {
         let (models, path) = (Arc::clone(self), cli_path.to_owned());
         let search = tokio::spawn(async move {
             // A search that breaks off is one that failed. Without this it would count as running for good.
-            let outcome = AssertUnwindSafe(models.discover(&path)).catch_unwind().await;
+            let outcome = AssertUnwindSafe(models.discover(&path))
+                .catch_unwind()
+                .await;
             models.keep(&path, outcome.unwrap_or_default())
         });
         let search = search.map(Result::unwrap_or_default).boxed().shared();
@@ -545,13 +580,20 @@ impl ClaudeModels {
     }
 
     fn scratch_directory(&self) -> String {
-        let parts = [self.machine.temp_directory.as_str(), "kangentic-model-probe"];
+        let parts = [
+            self.machine.temp_directory.as_str(),
+            "kangentic-model-probe",
+        ];
         self.machine.platform.join(&parts)
     }
 
     /// Makes the folder Claude starts in, and says where that Claude is.
     async fn prepare(&self, cli_path: &str) -> Result<(Option<CliTarget>, String), String> {
-        let target = self.parts.targets.resolve_cli_target(Some(cli_path), true).await;
+        let target = self
+            .parts
+            .targets
+            .resolve_cli_target(Some(cli_path), true)
+            .await;
         let target = target.map_err(|error| describe_error(&error))?;
         let folder = self.scratch_directory();
         let (disk, path) = (Arc::clone(&self.machine.disk), folder.clone());
@@ -567,7 +609,8 @@ impl ClaudeModels {
     /// `discoverModelScan(cliPath)`: asks Claude, and reads the picker when it does not answer.
     async fn discover(&self, cli_path: &str) -> Option<ProbeOutcome> {
         if !self.parts.versions.takes_safe_mode(cli_path) {
-            let headline = format!("not run: {SAFE_MODE_FLAG} needs Claude Code {SAFE_MODE_SINCE} or later");
+            let headline =
+                format!("not run: {SAFE_MODE_FLAG} needs Claude Code {SAFE_MODE_SINCE} or later");
             write_log(&headline, None);
             return None;
         }
@@ -588,17 +631,21 @@ impl ClaudeModels {
                 handshake_exit_grace,
             );
             list.await.map_err(|error| match &error {
-                ModelListError::Failed(NodeError { code: Some(code), .. }) => {
-                    describe_named(&format!("Error({code})"), &error)
-                }
+                ModelListError::Failed(NodeError {
+                    code: Some(code), ..
+                }) => describe_named(&format!("Error({code})"), &error),
                 _ => describe_error(&error),
             })
         };
         match asked.await {
-            Ok(list) => Some(ProbeOutcome { list, complete: true }),
+            Ok(list) => Some(ProbeOutcome {
+                list,
+                complete: true,
+            }),
             Err(why) => {
                 let ms = started_at.elapsed().as_millis();
-                let headline = format!("handshake failed after {ms} ms ({why}), reading the /model picker");
+                let headline =
+                    format!("handshake failed after {ms} ms ({why}), reading the /model picker");
                 write_log(&headline, None);
                 self.read_picker(cli_path).await
             }
@@ -667,7 +714,8 @@ impl ClaudeModels {
                 let own = own.map(|(name, value)| (name.to_owned(), Some(value.to_owned())));
                 let variables = RunVariables::from_iter(own);
                 let targets = &self.parts.targets;
-                let invocation = targets.cli_invocation_for_target(target, &[safe_mode], &variables);
+                let invocation =
+                    targets.cli_invocation_for_target(target, &[safe_mode], &variables);
                 let invocation = invocation.map_err(|error| describe_error(&error))?;
                 environment.extend(invocation.env);
                 (invocation.file, invocation.args)
@@ -697,7 +745,10 @@ impl ClaudeModels {
 
 fn log_stop(stage: &str, started_at: Instant, why: &str, screen_text: Option<&str>) {
     let ms = started_at.elapsed().as_millis();
-    write_log(&format!("failed at {stage} after {ms} ms ({why})"), screen_text);
+    write_log(
+        &format!("failed at {stage} after {ms} ms ({why})"),
+        screen_text,
+    );
 }
 
 /// Where the reading of the picker stopped, and why.
@@ -830,14 +881,17 @@ impl PickerRun {
         self.write("/model");
         self.delay(self.timings.type_delay).await;
 
-        let is_typed =
-            |frame: &str| input_box_prompt_line(frame).is_some_and(|line| MODEL_COMMAND_ECHO.is_match(line));
+        let is_typed = |frame: &str| {
+            input_box_prompt_line(frame).is_some_and(|line| MODEL_COMMAND_ECHO.is_match(line))
+        };
         let typed = self.wait_for(true, is_typed).await;
         typed.map_err(|missed| self.stop_of(missed, "input-not-echoed", "before Enter"))?;
         self.has_submitted = true;
         self.write("\r");
 
-        let picker = self.wait_for(false, |frame| frame.contains(PICKER_TITLE)).await;
+        let picker = self
+            .wait_for(false, |frame| frame.contains(PICKER_TITLE))
+            .await;
         if let Err(missed) = picker {
             if missed == Missed::TrustDialog || is_select_dialog_showing(&self.screen.text()) {
                 self.has_submitted = false;
@@ -861,7 +915,10 @@ impl PickerRun {
         }
         let list = parse_model_picker_screen(&merge_picker_frames(&frames));
         if list.models.is_empty() {
-            return Err(Stop::new("no-rows", format!("{} frames read", frames.len())));
+            return Err(Stop::new(
+                "no-rows",
+                format!("{} frames read", frames.len()),
+            ));
         }
         let complete = !ROWS_BELOW.is_match(&latest);
         if !complete {

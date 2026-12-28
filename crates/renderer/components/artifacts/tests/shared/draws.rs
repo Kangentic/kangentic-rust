@@ -1,6 +1,9 @@
 //! Each component by the name `examples/original/draws.tsx` has for it, with the same props and stores. The markup
 //! tests and the example pages both draw from here.
-#![allow(dead_code, reason = "the tests and the example pages each use a part of it")]
+#![allow(
+    dead_code,
+    reason = "the tests and the example pages each use a part of it"
+)]
 
 use std::collections::HashMap;
 
@@ -11,8 +14,8 @@ use kangentic_i18n::Locale;
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerTool;
 use kangentic_shared_types::ipc;
 use kangentic_shared_types::{
-    LocalArtifact, OnboardingStepKey, OrUnknown, PermissionMode, Swimlane, TaskArtifact, TaskArtifactChanges,
-    ViewerFit, ViewerVersionRef,
+    LocalArtifact, OnboardingStepKey, OrUnknown, PermissionMode, Swimlane, TaskArtifact,
+    TaskArtifactChanges, ViewerFit, ViewerVersionRef,
 };
 use kangentic_ui_artifacts::app::use_artifacts_app;
 use kangentic_ui_artifacts::artifacts::artifacts_chip::{ArtifactsCardChip, ArtifactsChip};
@@ -114,7 +117,8 @@ pub fn given<T: DeserializeOwned + Default>(props: &Value, name: &str) -> T {
     let Some(value) = props.get(name) else {
         return T::default();
     };
-    serde_json::from_value(value.clone()).unwrap_or_else(|error| panic!("{name} could not be read: {error}"))
+    serde_json::from_value(value.clone())
+        .unwrap_or_else(|error| panic!("{name} could not be read: {error}"))
 }
 
 /// One that is always there.
@@ -146,7 +150,8 @@ pub fn fill(app: &FakeApp, state: &Value) {
         }
         if has("permissionMode") {
             let mut config = (*configs.config).clone();
-            config.agent.permission_mode = needed::<OrUnknown<PermissionMode>>(state, "permissionMode");
+            config.agent.permission_mode =
+                needed::<OrUnknown<PermissionMode>>(state, "permissionMode");
             configs.config = Shared::new(config);
         }
         if has("onboardingBaseline") {
@@ -172,8 +177,11 @@ pub fn fill(app: &FakeApp, state: &Value) {
             configs.onboarding_checklist_open = given(state, "onboardingChecklistOpen");
         }
         if has("onboardingStepsCompleted") {
-            configs.onboarding_steps_completed =
-                given::<IndexMap<String, Vec<OnboardingStepKey>>>(state, "onboardingStepsCompleted").into();
+            configs.onboarding_steps_completed = given::<IndexMap<String, Vec<OnboardingStepKey>>>(
+                state,
+                "onboardingStepsCompleted",
+            )
+            .into();
         }
         if has("settingsOpen") {
             configs.settings_open = given(state, "settingsOpen");
@@ -199,9 +207,14 @@ pub fn fill(app: &FakeApp, state: &Value) {
         });
     }
     stores.local_artifacts.store().set(|local| {
-        for (key, data_url) in given::<indexmap::IndexMap<String, Option<String>>>(state, "stills") {
+        for (key, data_url) in given::<indexmap::IndexMap<String, Option<String>>>(state, "stills")
+        {
             let saved_at = String::new();
-            kangentic_ui_stores::put(&mut local.stills, &key, ArtifactStill { saved_at, data_url });
+            kangentic_ui_stores::put(
+                &mut local.stills,
+                &key,
+                ArtifactStill { saved_at, data_url },
+            );
         }
         if has("publishing") {
             local.publishing = given::<indexmap::IndexMap<_, _>>(state, "publishing").into();
@@ -214,12 +227,15 @@ pub fn fill(app: &FakeApp, state: &Value) {
             sessions.sessions = Shared::new(rows.into_iter().map(Shared::new).collect());
         }
         if has("sessionActivity") {
-            sessions.session_activity = given::<indexmap::IndexMap<_, _>>(state, "sessionActivity").into();
+            sessions.session_activity =
+                given::<indexmap::IndexMap<_, _>>(state, "sessionActivity").into();
         }
         if has("sessionActivityReason") {
             let reasons: indexmap::IndexMap<String, kangentic_shared_types::ActivityReason> =
                 given(state, "sessionActivityReason");
-            let reasons = reasons.into_iter().map(|(id, reason)| (id, Shared::new(reason)));
+            let reasons = reasons
+                .into_iter()
+                .map(|(id, reason)| (id, Shared::new(reason)));
             sessions.session_activity_reason = reasons.collect::<indexmap::IndexMap<_, _>>().into();
         }
         fill_panels(sessions, state);
@@ -318,7 +334,8 @@ fn fill_panels(sessions: &mut SessionState, state: &Value) {
         sessions.sessions_hydrated = given(state, "sessionsHydrated");
     }
     if has("artifactsSelected") {
-        sessions.artifacts_selected = given::<IndexMap<String, String>>(state, "artifactsSelected").into();
+        sessions.artifacts_selected =
+            given::<IndexMap<String, String>>(state, "artifactsSelected").into();
     }
     if has("artifactsLink") {
         sessions.artifacts_link = given::<IndexMap<String, String>>(state, "artifactsLink").into();
@@ -680,7 +697,9 @@ fn ShownLanguageSuggestion() -> Element {
 #[component]
 fn ShownWelcome() -> Element {
     let app = use_artifacts_app();
-    let is_open = use_store(app.configs.store(), |configs| configs.onboarding_checklist_open);
+    let is_open = use_store(app.configs.store(), |configs| {
+        configs.onboarding_checklist_open
+    });
     rsx! {
         if is_open {
             WelcomeChecklistDialog {}

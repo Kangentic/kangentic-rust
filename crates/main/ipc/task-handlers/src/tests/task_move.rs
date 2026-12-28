@@ -14,8 +14,8 @@ use kangentic_automations::app::{AutomationNotices, ErrorFacts, StoppedTasks, Ta
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::Tracked;
 use kangentic_automations::{
-    AbortController, AbortSignal, AutomationFailureNotices, AutomationRunOutcome, AutomationRunSummary,
-    FailureWindow, MessageDelivery, SentMessageRuns, StoppedMarks,
+    AbortController, AbortSignal, AutomationFailureNotices, AutomationRunOutcome,
+    AutomationRunSummary, FailureWindow, MessageDelivery, SentMessageRuns, StoppedMarks,
 };
 use kangentic_db_repositories::TaskRepository;
 use kangentic_git_core::worktree_errors::ProjectFolderMissingError;
@@ -32,8 +32,8 @@ use kangentic_ipc_helpers::task_git::{InitScriptMode, SharedTask};
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
-    AutomationRunFailure, NotificationInput, OrUnknown, SessionRecord, SessionUsage, StopScriptFailedEvent,
-    Swimlane, Task, TaskMoveInput, WorkflowState,
+    AutomationRunFailure, NotificationInput, OrUnknown, SessionRecord, SessionUsage,
+    StopScriptFailedEvent, Swimlane, Task, TaskMoveInput, WorkflowState,
 };
 use kangentic_transition_engine::early_agent::{EarlyAgent, EarlyAgentHandle};
 use kangentic_transition_engine::injection_plan::{EffortReports, InjectionRestartReason};
@@ -50,16 +50,19 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::bench::{Answer, Bench, Values, replay};
-use super::resumes::{HeldOnes, Launches, RowTasks, Terminals, held_message, held_ones, throw_if_called_off};
+use super::resumes::{
+    HeldOnes, Launches, RowTasks, Terminals, held_message, held_ones, throw_if_called_off,
+};
 use super::sessions::{FakeTasks, FakeTurns, Signals};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Held, MainThread, MainWindow, SenderPage, TaskWriteAnnouncer};
 use crate::launches::TaskProject;
 use crate::own_call_turn_wait::{OwnCalls, OwnTurns};
 use crate::task_move::outside::{
-    AgentFates, ColumnGroup, ColumnGroups, CommandOutcomes, EarlyLaunch, Keystrokes, MoveAnalytics, MovePush,
-    MoveSessions, MoveStart, MoveStarts, MoveVariables, MoveWindow, MoveWorkflows, SessionNumbers,
-    SettingsRestarts, StaleWorktrees, StartTold, TaskBelongings, TaskCleanups, Work,
+    AgentFates, ColumnGroup, ColumnGroups, CommandOutcomes, EarlyLaunch, Keystrokes, MoveAnalytics,
+    MovePush, MoveSessions, MoveStart, MoveStarts, MoveVariables, MoveWindow, MoveWorkflows,
+    SessionNumbers, SettingsRestarts, StaleWorktrees, StartTold, TaskBelongings, TaskCleanups,
+    Work,
 };
 use crate::task_move::{MoveOptions, MoveParts, MoveRequest, TaskMover};
 use crate::task_move_controllers::MovesInFlight;
@@ -110,10 +113,15 @@ impl MoveWorkflows for FakeApp {
         origin: WorkflowMoveOrigin,
     ) -> bool {
         let asked = json!([project_id, task.id, to_swimlane_id, origin]);
-        self.tell::<Option<bool>>("reopens", asked).unwrap_or_default()
+        self.tell::<Option<bool>>("reopens", asked)
+            .unwrap_or_default()
     }
 
-    fn pause_for_reopen<'a>(&'a self, project_id: &'a str, task: &'a Task) -> Work<'a, Vec<ReopenRecord>> {
+    fn pause_for_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        task: &'a Task,
+    ) -> Work<'a, Vec<ReopenRecord>> {
         let records = self.later("pause-for-reopen", json!([project_id, task.id]));
         Box::pin(async move {
             let records = records.await?;
@@ -128,11 +136,18 @@ impl MoveWorkflows for FakeApp {
         })
     }
 
-    fn undo_reopen<'a>(&'a self, project_id: &'a str, records: &'a [ReopenRecord]) -> LocalBoxFuture<'a, ()> {
+    fn undo_reopen<'a>(
+        &'a self,
+        project_id: &'a str,
+        records: &'a [ReopenRecord],
+    ) -> LocalBoxFuture<'a, ()> {
         let records = records.iter().map(|record| {
             json!({ "homeProjectId": record.home_project_id, "workflowId": record.workflow_id, "entries": [] })
         });
-        let undone = self.later("undo-reopen", json!([project_id, records.collect::<Value>()]));
+        let undone = self.later(
+            "undo-reopen",
+            json!([project_id, records.collect::<Value>()]),
+        );
         Box::pin(async move { drop(undone.await.unwrap()) })
     }
 
@@ -171,7 +186,12 @@ impl StoppedTasks for FakeApp {
 
 impl SessionNumbers for FakeApp {
     fn capture(&self, _: &str, session_id: &str, record: &SessionRecord) -> Result<(), Failure> {
-        let asked = json!([session_id, record.id, record.started_at, record.session_type]);
+        let asked = json!([
+            session_id,
+            record.id,
+            record.started_at,
+            record.session_type
+        ]);
         self.ask("capture", asked).map(drop)
     }
 
@@ -183,8 +203,17 @@ impl SessionNumbers for FakeApp {
         self.tell("refine-tool-counts", json!([session_id, record_id]))
     }
 
-    fn capture_churn(&self, project: &TaskProject, task: &Task, record_id: &str, base_branch: &str) {
-        self.tell("churn", json!([task.id, record_id, project.path, base_branch]))
+    fn capture_churn(
+        &self,
+        project: &TaskProject,
+        task: &Task,
+        record_id: &str,
+        base_branch: &str,
+    ) {
+        self.tell(
+            "churn",
+            json!([task.id, record_id, project.path, base_branch]),
+        )
     }
 }
 
@@ -211,7 +240,12 @@ struct Keys {
 }
 
 impl Keys {
-    fn typed(&self, event: Value, on_outcome: OnMessageOutcome, escalate: Option<EscalationHandler>) {
+    fn typed(
+        &self,
+        event: Value,
+        on_outcome: OnMessageOutcome,
+        escalate: Option<EscalationHandler>,
+    ) {
         let index = self.outcomes.borrow().len();
         let mut keys = vec![json!("keys"), json!(index)];
         keys.extend(event.as_array().unwrap().clone());
@@ -273,7 +307,12 @@ impl BackgroundMessages for Keys {
 }
 
 impl CommandOutcomes for FakeApp {
-    fn report(&self, project_id: &str, task: &Task, report: &InjectionReport) -> Result<(), Failure> {
+    fn report(
+        &self,
+        project_id: &str,
+        task: &Task,
+        report: &InjectionReport,
+    ) -> Result<(), Failure> {
         let asked = json!([project_id, task.id, report.outcome, report.reason]);
         self.ask("outcome", asked).map(drop)
     }
@@ -479,7 +518,10 @@ impl MoveVariables for FakeApp {
         mut vars: TemplateVars,
         _: &'a CancellationToken,
     ) -> Work<'a, TemplateVars> {
-        let there = self.later("attachments-on-host", json!([project_path, attachment_paths]));
+        let there = self.later(
+            "attachments-on-host",
+            json!([project_path, attachment_paths]),
+        );
         Box::pin(async move {
             if let Some(there) = there.await?.as_str() {
                 vars.insert("attachments".to_owned(), there.to_owned());
@@ -641,7 +683,12 @@ fn early_agent(fake: &Rc<FakeApp>, session_id: &str, task_id: &str) -> EarlyAgen
         },
         Box::new(move || {
             let discarded = fake.later("discard-early", json!([agent]));
-            Box::pin(async move { discarded.await.map(drop).map_err(|error| fake.caught(&*error)) })
+            Box::pin(async move {
+                discarded
+                    .await
+                    .map(drop)
+                    .map_err(|error| fake.caught(&*error))
+            })
         }),
     )
 }
@@ -650,7 +697,13 @@ impl MoveStarts for Starts {
     fn init_script_mode(&self, launch: EarlyLaunch) -> Result<Option<InitScriptMode>, Failure> {
         let lane = launch.settings_source_lane.map(|lane| lane.id);
         let project = launch.project;
-        let asked = json!([project.id, project.path, launch.task_id, launch.to_lane.id, lane]);
+        let asked = json!([
+            project.id,
+            project.path,
+            launch.task_id,
+            launch.to_lane.id,
+            lane
+        ]);
         let mode = self.0.ask("init-script", asked)?;
         Ok(mode.as_str().map(|mode| match mode {
             "background" => InitScriptMode::Background,
@@ -668,7 +721,11 @@ impl MoveStarts for Starts {
         (told.on_progress)("creating-worktree");
         let mode = mode_name(init_script.as_ref());
         let asked = json!([project.id, project.path, task.borrow().id, mode]);
-        let (making, fake, task) = (later(&self.0, "worktree", asked), self.0.clone(), task.clone());
+        let (making, fake, task) = (
+            later(&self.0, "worktree", asked),
+            self.0.clone(),
+            task.clone(),
+        );
         Box::pin(async move {
             let made = making.await?;
             if let Some(waits) = made.get("waits") {
@@ -703,7 +760,12 @@ impl MoveStarts for Starts {
         self.0.tell("setup-runs", asked)
     }
 
-    fn ensure_branch(&self, project: &TaskProject, task: &SharedTask, told: StartTold) -> Work<'static, ()> {
+    fn ensure_branch(
+        &self,
+        project: &TaskProject,
+        task: &SharedTask,
+        told: StartTold,
+    ) -> Work<'static, ()> {
         let asked = json!([project.id, project.path, task.borrow().id]);
         let checked_out = later(&self.0, "checkout", asked);
         Box::pin(async move {
@@ -729,7 +791,9 @@ impl MoveStarts for Starts {
                 assert!(start.early_agent.unwrap().mark_adopted());
             }
             throw_if_called_off(&start.signal)?;
-            started["fails"].as_str().map_or(Ok(()), |why| Err(why.into()))
+            started["fails"]
+                .as_str()
+                .map_or(Ok(()), |why| Err(why.into()))
         })
     }
 
@@ -773,11 +837,15 @@ impl TaskBelongings for FakeApp {
     }
 
     fn remove_artifacts(&self, project: &TaskProject, task_id: &str) {
-        self.tell("remove-artifacts", json!([project.id, project.path, task_id]))
+        self.tell(
+            "remove-artifacts",
+            json!([project.id, project.path, task_id]),
+        )
     }
 
     fn forget_pr_link(&self, project_id: &str, snapshot: &Task) -> Result<(), Failure> {
-        self.ask("forget-pr", json!([project_id, snapshot.id])).map(drop)
+        self.ask("forget-pr", json!([project_id, snapshot.id]))
+            .map(drop)
     }
 
     fn auto_link_pr(&self, project_id: &str, task_id: &str) {
@@ -995,7 +1063,8 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
     let mover = app.mover.clone();
     match values.text(1).as_str() {
         "move" => {
-            let (input, project_id): (TaskMoveInput, Option<String>) = (values.get(2), values.get(3));
+            let (input, project_id): (TaskMoveInput, Option<String>) =
+                (values.get(2), values.get(3));
             Answer::later(async move {
                 let moved = mover.move_from_page(Some(sender), input, project_id.as_deref());
                 moved.await.map(|()| Value::Null)
@@ -1068,7 +1137,9 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             let escalate = app.keys.escalations.borrow()[values.get::<usize>(0)].clone();
             let resent = escalate.unwrap()(values.get(1));
             return Answer::later(async move {
-                let resent = resent.await.map_err(|error| error.error().message.clone())?;
+                let resent = resent
+                    .await
+                    .map_err(|error| error.error().message.clone())?;
                 Ok(json!(resent))
             });
         }

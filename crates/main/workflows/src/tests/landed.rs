@@ -20,7 +20,12 @@ fn databases(folder: &Path) -> AppDatabases {
         home: text(folder),
     });
     let stamps = Arc::new(SystemStamps);
-    AppDatabases::new(paths.unwrap(), Arc::new(LocalDisk), stamps, ProjectAccess::Owner)
+    AppDatabases::new(
+        paths.unwrap(),
+        Arc::new(LocalDisk),
+        stamps,
+        ProjectAccess::Owner,
+    )
 }
 
 fn count_workflows(database: &rusqlite::Connection) -> rusqlite::Result<i64> {

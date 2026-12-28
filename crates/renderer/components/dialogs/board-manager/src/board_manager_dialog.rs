@@ -16,9 +16,13 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{AgentDetectionInfo, AutomationType, Swimlane};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::column_picker::ColumnPickerChoice;
-use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogFooterActions, DialogSaveAction};
+use kangentic_ui_common::dialogs::base_dialog::{
+    BaseDialog, DialogFooterActions, DialogSaveAction,
+};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
-use kangentic_ui_common::dialogs::dialog_maximize::{MaximizeToggleButton, maximized_dialog_layout};
+use kangentic_ui_common::dialogs::dialog_maximize::{
+    MaximizeToggleButton, maximized_dialog_layout,
+};
 use kangentic_ui_common::outside::{self, use_outside};
 use kangentic_ui_common::page::{self, use_document_bubble, use_element_ref};
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
@@ -140,7 +144,9 @@ pub fn BoardManagerDialog(
     // The edits belong to it, also when another project is open before a save is over.
     let edited_project_id = use_hook(|| app.projects.get().current_id().map(str::to_owned));
 
-    let project = use_store(app.projects.store(), |projects| projects.current_project.clone());
+    let project = use_store(app.projects.store(), |projects| {
+        projects.current_project.clone()
+    });
     let agents = use_store(app.configs.store(), |configs| configs.agent_list.clone());
     let config = use_store(app.configs.store(), |configs| configs.config.clone());
     let are_profiles_loaded = use_store(app.board.store(), |board| board.board_profiles_loaded);
@@ -166,29 +172,35 @@ pub fn BoardManagerDialog(
     let draft = state.active_column();
     let is_overview = state.is_overview();
     let has_changes = state.has_changes();
-    use_effect_on((state.auto_focus_name_id.clone(), state.active_id.clone()), {
-        let name_field = name_field.clone();
-        move |(wanted, active)| {
-            let is_due = wanted.as_ref() == Some(active);
-            is_due.then(|| {
-                page::Frame::new(move || {
-                    if let Some(field) = name_field.get() {
-                        page::focus(&field);
-                        if let Some(field) = field.dyn_ref::<HtmlInputElement>() {
-                            field.select();
+    use_effect_on(
+        (state.auto_focus_name_id.clone(), state.active_id.clone()),
+        {
+            let name_field = name_field.clone();
+            move |(wanted, active)| {
+                let is_due = wanted.as_ref() == Some(active);
+                is_due.then(|| {
+                    page::Frame::new(move || {
+                        if let Some(field) = name_field.get() {
+                            page::focus(&field);
+                            if let Some(field) = field.dyn_ref::<HtmlInputElement>() {
+                                field.select();
+                            }
                         }
-                    }
-                    manager.write().auto_focus_name_id = None;
+                        manager.write().auto_focus_name_id = None;
+                    })
                 })
-            })
-        }
-    });
+            }
+        },
+    );
     // Only another color takes away what is being typed there.
-    use_effect_on(draft.as_ref().map(|draft| draft.color.clone()), move |color| {
-        if let Some(color) = color {
-            hex_input.set(color.to_lowercase());
-        }
-    });
+    use_effect_on(
+        draft.as_ref().map(|draft| draft.color.clone()),
+        move |color| {
+            if let Some(color) = color {
+                hex_input.set(color.to_lowercase());
+            }
+        },
+    );
 
     let toggle_maximized = use_callback({
         let sessions = app.sessions.clone();
@@ -219,7 +231,8 @@ pub fn BoardManagerDialog(
                     let mut manager = manager.write();
                     manager.active_id.clone_from(&column_id);
                     manager.auto_focus_name_id = Some(column_id);
-                    let toast = error_toast(t!("Column needs a name"), t!("Name it before saving."));
+                    let toast =
+                        error_toast(t!("Column needs a name"), t!("Name it before saving."));
                     app.toasts.add_toast(toast);
                     return;
                 }
@@ -230,7 +243,8 @@ pub fn BoardManagerDialog(
                         row_id,
                         is_new: false,
                     }));
-                    let toast = error_toast(t!("Automation needs a name"), t!("Name it before saving."));
+                    let toast =
+                        error_toast(t!("Automation needs a name"), t!("Name it before saving."));
                     app.toasts.add_toast(toast);
                     return;
                 }
@@ -389,7 +403,9 @@ pub fn BoardManagerDialog(
         let board = app.board.clone();
         move |()| {
             let created_at = js::to_iso_string(jiff::Timestamp::now());
-            manager.write().add_column(&board.get().swimlanes, created_at);
+            manager
+                .write()
+                .add_column(&board.get().swimlanes, created_at);
         }
     });
     rsx! {
@@ -536,7 +552,9 @@ fn icons_of_others(state: &ManagerState) -> HashSet<String> {
     let saved = state.drafts.values();
     let saved = saved.filter(|column| !state.new_draft_ids.contains(&column.id));
     let saved: Vec<Swimlane> = saved.cloned().collect();
-    used_icons(&saved, Some(&state.active_id)).into_iter().collect()
+    used_icons(&saved, Some(&state.active_id))
+        .into_iter()
+        .collect()
 }
 
 #[component]
@@ -664,7 +682,10 @@ fn EditedAutomation(
         &agents,
         column.agent_override.as_deref().unwrap_or(&default_agent),
     );
-    let others = state.lane_order.iter().filter(|id| **id != edited.column_id);
+    let others = state
+        .lane_order
+        .iter()
+        .filter(|id| **id != edited.column_id);
     let others = others.filter_map(|id| {
         let lane = state.drafts.get(id)?;
         let is_named = !js::trim(&lane.name).is_empty();
@@ -753,7 +774,10 @@ fn EditedFirstMessage(mut manager: Signal<ManagerState>, mut overlays: Overlays)
 
 /// Asks for the name of a new profile, or for another one of the profile that shows.
 #[component]
-fn NamedProfile(mut manager: Signal<ManagerState>, mut naming: Signal<Option<ProfileNaming>>) -> Element {
+fn NamedProfile(
+    mut manager: Signal<ManagerState>,
+    mut naming: Signal<Option<ProfileNaming>>,
+) -> Element {
     let Some(ProfileNaming { mode, value }) = naming() else {
         return rsx! {};
     };

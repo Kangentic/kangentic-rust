@@ -7,8 +7,12 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use kangentic_agent_common::process::{Child, ChildEvent, ChildStdio, CliStopMode, Signal, SpawnOptions};
-use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions, HostExecRequest};
+use kangentic_agent_common::process::{
+    Child, ChildEvent, ChildStdio, CliStopMode, Signal, SpawnOptions,
+};
+use kangentic_agent_common::utility_process::off_main_exec::{
+    ExecError, ExecOptions, HostExecRequest,
+};
 use kangentic_agent_common::utility_process::off_main_pty::{
     OffMainPtyOptions, PtyArguments, PtyError, PtyEvent,
 };
@@ -200,7 +204,10 @@ fn params(session_id: &str, host_id: Option<&str>) -> SpawnParams {
         args: Vec::new(),
         cwd: "/mock/project".to_owned(),
         env: IndexMap::default(),
-        grid: Grid { cols: 100, rows: 40 },
+        grid: Grid {
+            cols: 100,
+            rows: 40,
+        },
         carryover_from_session_id: None,
         agent_session_id_known: false,
         exit_sequence: Vec::new(),
@@ -247,7 +254,11 @@ impl Rig {
     }
 
     async fn start(&self, session_id: &str, host_id: Option<&str>) -> Rc<RemotePty> {
-        self.client.start(params(session_id, host_id)).await.ok().unwrap()
+        self.client
+            .start(params(session_id, host_id))
+            .await
+            .ok()
+            .unwrap()
     }
 
     fn posted(&self) -> Vec<Value> {
@@ -394,7 +405,12 @@ async fn a_start_the_host_refused_has_its_error_and_the_scrollback() {
             "error": { "message": "File not found: agy", "code": "ENOENT" },
             "previousScrollback": "earlier",
         })));
-        let failure = rig.client.spawn(params("session-1", None)).await.err().unwrap();
+        let failure = rig
+            .client
+            .spawn(params("session-1", None))
+            .await
+            .err()
+            .unwrap();
         assert_eq!(failure.error.error.message, "File not found: agy");
         assert!(failure.error.error.has_code("ENOENT"));
         assert!(failure.error.host_request.is_none());
@@ -409,7 +425,12 @@ async fn a_start_nobody_answered_fails_and_ends_what_may_still_start() {
     on_local_set(async {
         let rig = rig(Answers::Fails(HostRequestError::exited()));
         for pty_id in 1..=2 {
-            let failure = rig.client.start(params("session-1", None)).await.err().unwrap();
+            let failure = rig
+                .client
+                .start(params("session-1", None))
+                .await
+                .err()
+                .unwrap();
             assert_eq!(failure.error.error.message, "The pty host exited");
             assert!(matches!(
                 failure.error.host_request,
@@ -470,7 +491,12 @@ fn timed_out() -> Answers {
 /// Starts a session on a host too slow for it, waits, ends the request, and gives what the report hears.
 async fn late_answer_after(waited: Duration, end: LateEnd) -> LateAnswer {
     let rig = rig(timed_out());
-    let failure = rig.client.start(params("session-1", None)).await.err().unwrap();
+    let failure = rig
+        .client
+        .start(params("session-1", None))
+        .await
+        .err()
+        .unwrap();
     assert!(matches!(
         failure.error.host_request,
         Some(HostRequestCause::Timeout(Some(_)))
@@ -498,7 +524,10 @@ async fn the_report_of_a_start_that_timed_out_hears_what_came_of_it() {
         for (waited_ms, end, outcome, answered_after_ms) in cases {
             let heard = late_answer_after(Duration::from_millis(waited_ms), end).await;
             assert_eq!(heard.outcome, outcome);
-            assert_eq!(heard.answered_after_ms.is_some(), answered_after_ms.is_some());
+            assert_eq!(
+                heard.answered_after_ms.is_some(),
+                answered_after_ms.is_some()
+            );
             if let (Some(heard), Some(expected)) = (heard.answered_after_ms, answered_after_ms) {
                 assert!((expected..expected + 10).contains(&heard), "{heard}");
             }
@@ -518,9 +547,17 @@ async fn a_host_far_away_gets_longer_to_start_a_terminal() {
         assert_eq!(on_host.host_id(), Some("host-a"));
 
         let sent = tokio::time::Instant::now();
-        let failure = rig.client.start(params("local-1", None)).await.err().unwrap();
+        let failure = rig
+            .client
+            .start(params("local-1", None))
+            .await
+            .err()
+            .unwrap();
         let waited = sent.elapsed();
-        assert!(waited >= SPAWN_REQUEST_TIMEOUT && waited < SPAWN_REQUEST_TIMEOUT + Duration::from_millis(5));
+        assert!(
+            waited >= SPAWN_REQUEST_TIMEOUT
+                && waited < SPAWN_REQUEST_TIMEOUT + Duration::from_millis(5)
+        );
         assert_eq!(failure.error.error.name, "PtyHostTimeoutError");
     })
     .await;
@@ -551,7 +588,11 @@ async fn a_question_about_a_session_far_away_outlasts_the_link() {
         };
         let waits = ask_all("remote-1", remote.pty_id());
         assert_eq!(waits.len(), 10);
-        assert!(waits.iter().all(|wait| wait.unwrap() > LINK_REQUEST_TIMEOUT));
+        assert!(
+            waits
+                .iter()
+                .all(|wait| wait.unwrap() > LINK_REQUEST_TIMEOUT)
+        );
         assert_eq!(ask_all("local-1", local.pty_id()), [None; 10]);
 
         let own = RawScrollbackOptions {
@@ -613,7 +654,10 @@ async fn only_the_sessions_a_host_gives_back_are_kept() {
         let (method, params, timeout) = rig.last_asked();
         assert_eq!(method, "remote");
         assert_eq!(params["op"], "adopt");
-        assert_eq!(params["sessions"][1], json!({ "sessionId": "s2", "ptyId": 2 }));
+        assert_eq!(
+            params["sessions"][1],
+            json!({ "sessionId": "s2", "ptyId": 2 })
+        );
         assert!(timeout.unwrap() > 2 * LINK_REQUEST_TIMEOUT);
         let is_back: Vec<_> = adopted
             .iter()
@@ -782,8 +826,10 @@ async fn who_hears_of_a_lost_session_can_stop_waiting_for_the_next() {
         let stop_waiting = Box::new(move |_| keep());
         let _keep = rig.client.on_pty_exit(first.pty_id(), stop_waiting);
         let lost = ["remote-1", "remote-2"];
-        rig.emit(json!({ "type": "remoteSessions", "hostId": "host-a", "lost": lost, "adoptable": [] }))
-            .await;
+        rig.emit(
+            json!({ "type": "remoteSessions", "hostId": "host-a", "lost": lost, "adoptable": [] }),
+        )
+        .await;
         assert!(second.has_exited());
         assert!(exits.borrow().is_empty());
     })
@@ -812,7 +858,9 @@ async fn an_exit_can_have_only_a_signal() {
 #[tokio::test]
 async fn an_answer_about_processes_is_told_when_it_comes_too_late() {
     on_local_set(async {
-        let rig = rig(Answers::Fails(HostRequestError::timeout("reapTaggedProcesses")));
+        let rig = rig(Answers::Fails(HostRequestError::timeout(
+            "reapTaggedProcesses",
+        )));
         let transport = rig.client.transport();
         let wait = Duration::from_millis(5_000);
         let killed = Arc::<Mutex<Vec<Value>>>::default();
@@ -826,7 +874,10 @@ async fn an_answer_about_processes_is_told_when_it_comes_too_late() {
         .unwrap();
         for (end, is_told) in [
             (LateEnd::Answered(Some(answer)), true),
-            (LateEnd::Answered(Some(json!("no answer of this kind"))), false),
+            (
+                LateEnd::Answered(Some(json!("no answer of this kind"))),
+                false,
+            ),
             (LateEnd::Failed, false),
             (LateEnd::Lost, false),
         ] {
@@ -840,7 +891,8 @@ async fn an_answer_about_processes_is_told_when_it_comes_too_late() {
         }
 
         let stop: StopProcessRequest =
-            serde_json::from_value(json!({ "pid": 4242, "startKey": "start-4242", "mainPid": 1 })).unwrap();
+            serde_json::from_value(json!({ "pid": 4242, "startKey": "start-4242", "mainPid": 1 }))
+                .unwrap();
         let kept = Arc::clone(&killed);
         let hear = Box::new(move |late| lock(&kept).push(serde_json::to_value(late).unwrap()));
         assert!(
@@ -852,7 +904,12 @@ async fn an_answer_about_processes_is_told_when_it_comes_too_late() {
         assert_eq!(rig.last_asked().0, "stopReportedProcess");
         assert!(lock(&rig.transport.on_late).is_some());
         // Nobody who wants to hear of it, nothing to keep.
-        assert!(transport.stop_reported_process(stop, wait, None).await.is_err());
+        assert!(
+            transport
+                .stop_reported_process(stop, wait, None)
+                .await
+                .is_err()
+        );
         assert!(lock(&rig.transport.on_late).is_none());
     })
     .await;
@@ -865,7 +922,10 @@ async fn a_screen_can_be_asked_for_as_it_is_now() {
         let params = json!({ "sessionId": "s", "settle": false });
         assert_eq!(rig.client.scrollback("s", false).await.unwrap(), "SCREEN");
         assert_eq!(rig.last_asked(), ("getScrollback", params.clone(), None));
-        assert_eq!(rig.client.serialized_frame("s", false).await.unwrap(), "SCREEN");
+        assert_eq!(
+            rig.client.serialized_frame("s", false).await.unwrap(),
+            "SCREEN"
+        );
         assert_eq!(rig.last_asked(), ("getSerializedFrame", params, None));
     })
     .await;
@@ -887,7 +947,10 @@ async fn the_raw_output_is_asked_for_with_what_was_set_and_nothing_else() {
         };
         let wait = Some(Duration::from_millis(5));
         assert_eq!(ask(None, None).await, (json!({ "sessionId": "s" }), None));
-        assert_eq!(ask(Some(5), None).await, (json!({ "sessionId": "s" }), wait));
+        assert_eq!(
+            ask(Some(5), None).await,
+            (json!({ "sessionId": "s" }), wait)
+        );
         let with_tail = |tail: u32| json!({ "sessionId": "s", "tailChars": tail });
         assert_eq!(ask(None, Some(10.0)).await, (with_tail(10), None));
         assert_eq!(ask(None, Some(0.0)).await, (with_tail(0), None));
@@ -896,7 +959,10 @@ async fn the_raw_output_is_asked_for_with_what_was_set_and_nothing_else() {
         assert_eq!(rig.client.own_raw_output("s").await.unwrap(), "ring");
         let own = json!({ "sessionId": "s", "ownOutputOnly": true });
         assert_eq!(rig.last_asked().1, own);
-        assert_eq!(rig.client.raw_scrollback("s").await.as_deref(), Some("ring"));
+        assert_eq!(
+            rig.client.raw_scrollback("s").await.as_deref(),
+            Some("ring")
+        );
         *lock(&rig.transport.answers) = Answers::Fails(HostRequestError::exited());
         assert_eq!(rig.client.raw_scrollback("s").await, None);
     })
@@ -906,7 +972,8 @@ async fn the_raw_output_is_asked_for_with_what_was_set_and_nothing_else() {
 #[tokio::test]
 async fn a_screen_is_asked_for_with_its_depth() {
     on_local_set(async {
-        let answer = json!({ "frame": "GRID", "barrierOffset": 42, "settleMs": 5, "serializeMs": 2 });
+        let answer =
+            json!({ "frame": "GRID", "barrierOffset": 42, "settleMs": 5, "serializeMs": 2 });
         let rig = rig(Answers::Always(answer));
         let cases = [
             (
@@ -970,7 +1037,11 @@ async fn the_questions_about_tasks_keep_the_time_they_are_given() {
         assert_eq!(serde_json::to_value(checked).unwrap(), unsupported);
         assert_eq!(
             rig.last_asked(),
-            ("appNapSelfCheck", json!({}), Some(Duration::from_millis(3_000)))
+            (
+                "appNapSelfCheck",
+                json!({}),
+                Some(Duration::from_millis(3_000))
+            )
         );
 
         *lock(&rig.transport.answers) = Answers::Always(json!([]));
@@ -998,10 +1069,13 @@ async fn a_terminal_without_a_session_fails_as_unreachable_only_when_nobody_answ
         assert_eq!(rig.last_asked().2, Some(SPAWN_REQUEST_TIMEOUT));
         assert_eq!(rig.posted(), [json!({ "type": "kill", "ptyId": 1 })]);
 
-        let refusal = json!({ "ok": false, "error": { "message": "File not found: agy", "code": "ENOENT" } });
+        let refusal =
+            json!({ "ok": false, "error": { "message": "File not found: agy", "code": "ENOENT" } });
         *lock(&rig.transport.answers) = Answers::Always(refusal);
         let programs = rig.client.programs();
-        let failure = programs.spawn_raw("agy", &no_arguments(), &raw_options()).await;
+        let failure = programs
+            .spawn_raw("agy", &no_arguments(), &raw_options())
+            .await;
         let Err(RawSpawnError::Refused(error)) = failure else {
             panic!("the host refused");
         };
@@ -1046,7 +1120,9 @@ async fn a_terminal_without_a_session_loses_nothing_that_comes_right_behind_its_
 fn cli_options() -> SpawnOptions {
     SpawnOptions {
         cwd: Some("/work".to_owned()),
-        env: [("PATH".to_owned(), "/bin".to_owned())].into_iter().collect(),
+        env: [("PATH".to_owned(), "/bin".to_owned())]
+            .into_iter()
+            .collect(),
         ..SpawnOptions::default()
     }
 }
@@ -1066,7 +1142,9 @@ fn told(child: &mut Child) -> Vec<String> {
             ChildEvent::Stdout(data) => format!("stdout {}", String::from_utf8(data).unwrap()),
             ChildEvent::Stderr(data) => format!("stderr {}", String::from_utf8(data).unwrap()),
             ChildEvent::StdinFailed(error) => format!("stdin {}", error.message),
-            ChildEvent::Failed(error) => format!("error {} {:?}", error.message, error.code.as_deref()),
+            ChildEvent::Failed(error) => {
+                format!("error {} {:?}", error.message, error.code.as_deref())
+            }
             ChildEvent::Exit(status) => format!("exit {}", ended(&status)),
             ChildEvent::Close(status) => format!("close {}", ended(&status)),
         });
@@ -1095,7 +1173,10 @@ async fn a_program_is_there_before_the_host_has_started_it() {
             "processId": 1, "command": "claude", "args": ["-p"], "cwd": "/work", "shell": false,
             "env": { "PATH": "/bin" }, "detached": false,
         });
-        assert_eq!(rig.posted(), [json!({ "type": "cliSpawn", "params": params })]);
+        assert_eq!(
+            rig.posted(),
+            [json!({ "type": "cliSpawn", "params": params })]
+        );
 
         rig.forget_posted();
         let asked = SpawnOptions {
@@ -1116,7 +1197,12 @@ async fn a_program_is_there_before_the_host_has_started_it() {
         assert_eq!(params["windowsHide"], false);
         assert_eq!(params["outlivesApp"], true);
         assert_eq!(params["stdinFile"], "/work/input.bin");
-        for set in ["userCommand", "windowsVerbatimArguments", "detached", "shell"] {
+        for set in [
+            "userCommand",
+            "windowsVerbatimArguments",
+            "detached",
+            "shell",
+        ] {
             assert_eq!(params[set], true, "{set}");
         }
         assert_eq!(params["caller"], "script");
@@ -1315,7 +1401,10 @@ async fn a_program_run_to_its_end_answers_what_it_printed_or_why_it_failed() {
         let Err(ExecError::Failed(failure)) = exec(request(), wait).await else {
             panic!("the program failed");
         };
-        assert_eq!((failure.exit_code, failure.stderr.as_str()), (Some(1), "fatal"));
+        assert_eq!(
+            (failure.exit_code, failure.stderr.as_str()),
+            (Some(1), "fatal")
+        );
 
         *lock(&rig.transport.answers) = Answers::Fails(HostRequestError::timeout("exec"));
         assert!(matches!(

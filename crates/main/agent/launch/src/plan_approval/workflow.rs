@@ -8,8 +8,9 @@ use kangentic_shared_domain::workflows::{
     Route, WorkflowPlanColumn, route_candidates, route_columns, task_place, task_plan_approval,
 };
 use kangentic_shared_types::{
-    BoardProfile, OrUnknown, PermissionMode, PlanApproval, Project, Swimlane, Task, TaskPlanApproval,
-    Workflow, WorkflowDraft, WorkflowDraftTask, WorkflowState, WorkflowStepPlan, WorkflowTaskPlace,
+    BoardProfile, OrUnknown, PermissionMode, PlanApproval, Project, Swimlane, Task,
+    TaskPlanApproval, Workflow, WorkflowDraft, WorkflowDraftTask, WorkflowState, WorkflowStepPlan,
+    WorkflowTaskPlace,
 };
 
 use crate::js;
@@ -90,7 +91,11 @@ pub trait WorkflowStore {
     ///
     /// # Errors
     /// When the database cannot be read.
-    fn workflow(&self, home_project_id: &str, workflow_id: &str) -> Result<Option<Workflow>, Self::Failure>;
+    fn workflow(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Result<Option<Workflow>, Self::Failure>;
 
     /// `readWorkflowTasks`
     ///
@@ -217,7 +222,12 @@ struct PlanStep<'a> {
 }
 
 impl<'a, Boards: PlanBoards> RoutedTask<'a, Boards> {
-    fn started(boards: &'a Boards, project_id: &str, task: &'a Task, columns: &'a [Swimlane]) -> Self {
+    fn started(
+        boards: &'a Boards,
+        project_id: &str,
+        task: &'a Task,
+        columns: &'a [Swimlane],
+    ) -> Self {
         Self {
             boards,
             columns,
@@ -261,7 +271,9 @@ impl<'a, Boards: PlanBoards> RoutedTask<'a, Boards> {
             .boards
             .task_profile(self.profile_owner, self.profile_id, project_path);
         let step = |column: &'a Swimlane| {
-            let settings = self.boards.with_profile(column, profile.as_ref(), self.columns);
+            let settings = self
+                .boards
+                .with_profile(column, profile.as_ref(), self.columns);
             let plans = settings
                 .permission_mode
                 .is_some_and(|mode| mode == PermissionMode::Plan);
@@ -453,7 +465,9 @@ pub fn adopt_legacy_plan_approval<Store: WorkflowStore>(
         return Ok(workflow);
     }
     match copy_to_tasks(store, home_project_id, &workflow, &legacy) {
-        Ok(true) => Ok(store.workflow(home_project_id, &workflow.id)?.unwrap_or(workflow)),
+        Ok(true) => Ok(store
+            .workflow(home_project_id, &workflow.id)?
+            .unwrap_or(workflow)),
         Ok(false) => Ok(workflow),
         Err(failure) if Store::is_database_failure(&failure) => {
             store.report_adoption(&failure);
@@ -486,7 +500,8 @@ fn copy_to_tasks<Store: WorkflowStore>(
             return Ok(false);
         }
     } else if workflow.state != WorkflowState::Done {
-        let WorkflowTasks { tasks, is_partial } = store.workflow_tasks(home_project_id, &workflow.id)?;
+        let WorkflowTasks { tasks, is_partial } =
+            store.workflow_tasks(home_project_id, &workflow.id)?;
         if is_partial {
             return Ok(false);
         }
@@ -527,13 +542,17 @@ pub fn notify_workflows_reading_board(host: &impl WorkflowNotices, board_project
             }
         }
         Err(failure) => {
-            tracing::warn!("[plan-approval] Could not read the workflows with a task on a board: {failure}");
+            tracing::warn!(
+                "[plan-approval] Could not read the workflows with a task on a board: {failure}"
+            );
         }
     }
     let project_ids = match host.project_ids() {
         Ok(project_ids) => project_ids,
         Err(failure) => {
-            tracing::warn!("[plan-approval] Could not list the projects for a board change: {failure}");
+            tracing::warn!(
+                "[plan-approval] Could not list the projects for a board change: {failure}"
+            );
             return;
         }
     };
@@ -552,7 +571,9 @@ pub fn notify_workflows_reading_board(host: &impl WorkflowNotices, board_project
             let is_on_board = |planned: &WorkflowDraftTask| {
                 planned.project_id.as_deref().unwrap_or(&project_id) == board_project_id
             };
-            let draft = workflow.draft.filter(|_| workflow.state == WorkflowState::Draft);
+            let draft = workflow
+                .draft
+                .filter(|_| workflow.state == WorkflowState::Draft);
             if draft.is_some_and(|draft| draft.tasks.iter().any(is_on_board)) {
                 notify(&project_id, workflow.id);
             }

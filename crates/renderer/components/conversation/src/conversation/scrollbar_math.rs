@@ -141,7 +141,10 @@ pub fn logical_at_offset(
         return logical_end;
     };
     let from = row_logical.get(item.index).copied().unwrap_or(logical_end);
-    let to = row_logical.get(item.index + 1).copied().unwrap_or(logical_end);
+    let to = row_logical
+        .get(item.index + 1)
+        .copied()
+        .unwrap_or(logical_end);
     let fraction = if item.size > 0.0 {
         clamp01((offset - item.start) / item.size)
     } else {
@@ -186,7 +189,10 @@ pub fn offset_at_logical(
     }
     let item = item_at(low)?;
     let from = row_logical[low];
-    let to = row_logical.get(low + 1).copied().unwrap_or(rows.logical_end);
+    let to = row_logical
+        .get(low + 1)
+        .copied()
+        .unwrap_or(rows.logical_end);
     let fraction = if to > from {
         clamp01((logical - from) / (to - from))
     } else {

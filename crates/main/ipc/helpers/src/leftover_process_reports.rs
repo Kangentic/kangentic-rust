@@ -113,7 +113,9 @@ impl Drop for ReapInFlight {
 
 impl fmt::Debug for ReapInFlight {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ReapInFlight").finish_non_exhaustive()
+        formatter
+            .debug_struct("ReapInFlight")
+            .finish_non_exhaustive()
     }
 }
 
@@ -179,12 +181,16 @@ impl LeftoverProcessReports {
         let processes: Vec<_> = processes.collect();
         {
             let mut pending = self.pending.borrow_mut();
-            let report = pending.entry(stopping_enabled).or_insert_with(|| PendingReport {
-                processes: Vec::new(),
-                send: send.clone(),
-                quiet_timer: None,
-                max_timer: self.later(self.max_wait, move |reports| reports.flush(stopping_enabled)),
-            });
+            let report = pending
+                .entry(stopping_enabled)
+                .or_insert_with(|| PendingReport {
+                    processes: Vec::new(),
+                    send: send.clone(),
+                    quiet_timer: None,
+                    max_timer: self.later(self.max_wait, move |reports| {
+                        reports.flush(stopping_enabled)
+                    }),
+                });
             report.processes.extend(processes);
             report.send = send;
         }
@@ -205,7 +211,8 @@ impl LeftoverProcessReports {
         for entry in entries {
             if is_left_in_worktree(entry.outcome, entry.place) {
                 let identity = ReportedIdentity::of(entry, Some(project_path));
-                self.unreported_left.retain(identity.process.clone(), identity);
+                self.unreported_left
+                    .retain(identity.process.clone(), identity);
             }
         }
     }
@@ -241,11 +248,14 @@ impl LeftoverProcessReports {
     pub fn left_in_worktree(&self, project_path: &str, task_id: &str) -> Vec<ProcessIdentity> {
         let reported = self.identities.0.borrow();
         let unreported = self.unreported_left.0.borrow();
-        let left = reported.values().chain(unreported.values()).filter(|identity| {
-            identity.task_id == task_id
-                && identity.project_path.as_deref() == Some(project_path)
-                && is_left_in_worktree(identity.outcome, identity.place)
-        });
+        let left = reported
+            .values()
+            .chain(unreported.values())
+            .filter(|identity| {
+                identity.task_id == task_id
+                    && identity.project_path.as_deref() == Some(project_path)
+                    && is_left_in_worktree(identity.outcome, identity.place)
+            });
         let left: indexmap::IndexSet<_> = left.map(|identity| identity.process.clone()).collect();
         left.into_iter().collect()
     }
@@ -267,7 +277,9 @@ impl LeftoverProcessReports {
         if let Err(error) = (report.send)(&outgoing) {
             let tags = [("area", "task_cleanup"), ("step", "leftover_report_send")];
             self.reports.report(HANDLER_STEP, &*error, &tags, &[]);
-            tracing::warn!("[TASK-REAP] Could not send the leftover-process report (non-fatal): {error}");
+            tracing::warn!(
+                "[TASK-REAP] Could not send the leftover-process report (non-fatal): {error}"
+            );
         }
         let listener = self.listener.borrow().clone();
         if let Some(listener) = listener {

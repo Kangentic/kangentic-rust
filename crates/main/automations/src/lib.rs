@@ -42,8 +42,8 @@ mod tests;
 
 pub use abort::{AbortController, AbortListener, AbortReason, AbortSignal, Aborted};
 pub use adapter::{
-    AutomationAdapter, AutomationContext, AutomationOutcome, Call, MessageDelivery, MoveRequest, OnProgress,
-    PendingPrompt, RunContext,
+    AutomationAdapter, AutomationContext, AutomationOutcome, Call, MessageDelivery, MoveRequest,
+    OnProgress, PendingPrompt, RunContext,
 };
 pub use automation_agent::{
     AutomationAgent, AutomationAgentGap, AutomationAgentGapCause, AutomationAgentJob, NamingCall,
@@ -51,12 +51,12 @@ pub use automation_agent::{
 };
 pub use background_calls::{BackgroundCallMeta, BackgroundCalls, RecordedCall};
 pub use column_message::{
-    ColumnMessageWriteAction, ColumnMessageWriteResult, set_column_message, set_column_message_mode,
-    unique_name,
+    ColumnMessageWriteAction, ColumnMessageWriteResult, set_column_message,
+    set_column_message_mode, unique_name,
 };
 pub use condition_check::{
-    ConditionAnswers, ConditionCheckCall, ConditionCheckGap, ConditionCheckGapCause, ConditionCheckJob,
-    ConditionCheckLimits, ConditionCheckOutcome, ConditionChecks,
+    ConditionAnswers, ConditionCheckCall, ConditionCheckGap, ConditionCheckGapCause,
+    ConditionCheckJob, ConditionCheckLimits, ConditionCheckOutcome, ConditionChecks,
 };
 pub use condition_prompt::{
     ConditionAnswer, ConditionMove, ConditionPromptInput, ConditionPromptRow, ConditionTask,
@@ -64,8 +64,8 @@ pub use condition_prompt::{
 };
 pub use errors::AutomationError;
 pub use first_message_gate::{
-    FirstMessageGate, FirstMessageGateInput, FirstMessageTask, GateFailure, create_first_message_gate,
-    first_message_condition_id,
+    FirstMessageGate, FirstMessageGateInput, FirstMessageTask, GateFailure,
+    create_first_message_gate, first_message_condition_id,
 };
 pub use interpolate::{interpolate_automation_config, interpolate_text_match};
 pub use move_message_outcome::{
@@ -76,14 +76,14 @@ pub use registry::{AlreadyRegistered, AutomationRegistry};
 pub use reports::ChokepointReports;
 pub use run_outcome::{AutomationFailureNotices, FailureWindow};
 pub use runner::{
-    AGENT_PAUSED_REASON, AgentStartReport, AutomationRunOutcome, AutomationRunSummary, AutomationRunner,
-    CONDITION_CHECK_WAIT_MS, CheckConditions, ConditionCheckResult, ConditionsUnchecked, JoinedCondition,
-    RunAutomations, SENT_WITH_THE_MOVE, StartAgent, TEXT_MATCH_NO_TURN_REASON, condition_not_met_reason,
-    text_match_not_met_reason,
+    AGENT_PAUSED_REASON, AgentStartReport, AutomationRunOutcome, AutomationRunSummary,
+    AutomationRunner, CONDITION_CHECK_WAIT_MS, CheckConditions, ConditionCheckResult,
+    ConditionsUnchecked, JoinedCondition, RunAutomations, SENT_WITH_THE_MOVE, StartAgent,
+    TEXT_MATCH_NO_TURN_REASON, condition_not_met_reason, text_match_not_met_reason,
 };
 pub use sent_message_runs::{
-    OnOutcome, RunRevision, SUPERSEDED_BEFORE_SENT, SUPERSEDED_WHILE_SENDING, SentMessageRuns, WithRuns,
-    sent_run_revision,
+    OnOutcome, RunRevision, SUPERSEDED_BEFORE_SENT, SUPERSEDED_WHILE_SENDING, SentMessageRuns,
+    WithRuns, sent_run_revision,
 };
 pub use started::Started;
 pub use stopped_mark::{StoppedMarks, show_automation_notification};

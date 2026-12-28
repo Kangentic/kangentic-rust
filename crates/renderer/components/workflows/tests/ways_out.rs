@@ -3,12 +3,21 @@
 //! after a late answer of the main process is in the walks of the example, because the answer waits by the browser's
 //! timer.
 
-#![expect(clippy::expect_used, reason = "a case that does not run fails its test")]
+#![expect(
+    clippy::expect_used,
+    reason = "a case that does not run fails its test"
+)]
 
-#[allow(dead_code, reason = "the app of the example, of which a test takes a part")]
+#[allow(
+    dead_code,
+    reason = "the app of the example, of which a test takes a part"
+)]
 #[path = "../../board/examples/pages/app/mod.rs"]
 mod app;
-#[allow(dead_code, reason = "the app of the example, of which a test takes a part")]
+#[allow(
+    dead_code,
+    reason = "the app of the example, of which a test takes a part"
+)]
 #[path = "../examples/pages/dialogs.rs"]
 mod dialogs;
 #[path = "../examples/pages/others.rs"]
@@ -17,10 +26,16 @@ mod others;
 mod outside;
 #[path = "../../../pop-out/examples/pages/quiet_app.rs"]
 mod quiet_app;
-#[allow(dead_code, reason = "the app of the example, of which a test takes a part")]
+#[allow(
+    dead_code,
+    reason = "the app of the example, of which a test takes a part"
+)]
 #[path = "../../common/examples/pages/outside.rs"]
 mod shared_outside;
-#[allow(dead_code, reason = "the app of the example, of which a test takes a part")]
+#[allow(
+    dead_code,
+    reason = "the app of the example, of which a test takes a part"
+)]
 #[path = "../examples/pages/walk_app.rs"]
 mod walk_app;
 #[path = "../examples/pages/window.rs"]
@@ -37,7 +52,9 @@ use kangentic_ui_window_manager::store::window_store::OpenWindow;
 use kangentic_ui_workflows::app::WorkflowsApp;
 use kangentic_ui_workflows::show_project_board::show_project_board;
 use kangentic_ui_workflows::update_state::update_needs_attention;
-use kangentic_ui_workflows::workflow_back::{go_to_workflow_back_target, workflows_page_back_blocked};
+use kangentic_ui_workflows::workflow_back::{
+    go_to_workflow_back_target, workflows_page_back_blocked,
+};
 use kangentic_ui_workflows::workflow_breadcrumb::WorkflowBackTarget;
 use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use serde_json::{Value, json};
@@ -75,7 +92,12 @@ fn Stage(state: Value, runs: Runs) -> Element {
     let app = use_walk_app(&page, &state, &json!({}), &main);
     use_hook(|| {
         let answer = (runs.0.does)(&app.app);
-        let asked = main.asked.take().into_iter().map(|asked| json!(asked)).collect();
+        let asked = main
+            .asked
+            .take()
+            .into_iter()
+            .map(|asked| json!(asked))
+            .collect();
         runs.0.told.replace(Some((answer, asked)));
     });
     VNode::empty()
@@ -194,14 +216,18 @@ fn a_monitor_with_no_window_opens_in_place_of_the_page() {
         place(app)
     });
     assert_eq!((&at["page"], &at["monitor"]), (&json!(false), &json!(true)));
-    assert!(!asked.iter().any(|asked| asked[0] == "popOut.focus"), "{asked:?}");
+    assert!(
+        !asked.iter().any(|asked| asked[0] == "popOut.focus"),
+        "{asked:?}"
+    );
 }
 
 /// Against what the original answers. `fixtures/record/parts.ts` has the inputs.
 #[test]
 fn a_workflow_knows_what_it_was_opened_from() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "workflow-origin") {
-        let [page_open, monitor_open, monitor_out] = [0, 1, 2].map(|place| case.argument::<bool>(place));
+        let [page_open, monitor_open, monitor_out] =
+            [0, 1, 2].map(|place| case.argument::<bool>(place));
         let mut state = json!({
             "flowsPage": { "pageOpen": page_open },
             "monitor": { "monitorOpen": monitor_open },

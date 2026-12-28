@@ -21,7 +21,11 @@ use crate::started::timer_delay;
 
 /// `sessionManager.probeTaskProcesses`
 pub type TaskProbes = Rc<
-    dyn Fn(&str, Vec<ProbedTask>, bool) -> LocalBoxFuture<'static, Result<Option<Vec<TaskProbe>>, Failure>>,
+    dyn Fn(
+        &str,
+        Vec<ProbedTask>,
+        bool,
+    ) -> LocalBoxFuture<'static, Result<Option<Vec<TaskProbe>>, Failure>>,
 >;
 
 /// The parts of the app that a Stop script runs with.

@@ -2,10 +2,12 @@
 //!
 //! It only decides. [`crate::engines::build_engine`] makes the engine, in the worker.
 
-use kangentic_shared_domain::dictation::{DictationPreset, NO_MODEL, preset_slots, resolve_dictation_slots};
+use kangentic_shared_domain::dictation::{
+    DictationPreset, NO_MODEL, preset_slots, resolve_dictation_slots,
+};
 use kangentic_shared_types::{
-    DictationConfig, DictationEngineId, DictationEngineInfo, DictationEngineMode, DictationHardwareProfile,
-    DictationModelEngineKind,
+    DictationConfig, DictationEngineId, DictationEngineInfo, DictationEngineMode,
+    DictationHardwareProfile, DictationModelEngineKind,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -48,14 +50,34 @@ fn models_by_id<'de, Source: Deserializer<'de>>(
 /// What each engine says about itself.
 pub fn engine_info(id: DictationEngineId) -> DictationEngineInfo {
     let (display_name, streaming, punctuation, license, requires_model_download) = match id {
-        DictationEngineId::Hybrid => ("Hybrid (live + accurate)", true, true, "Apache-2.0 + MIT", true),
-        DictationEngineId::SherpaOnnx => ("sherpa-onnx (streaming)", true, false, "Apache-2.0", true),
-        DictationEngineId::WhisperCpp => ("Accurate (offline)", false, true, "CC-BY-4.0 / MIT", true),
-        DictationEngineId::ChunkedOffline => ("Accurate live (chunked)", true, true, "CC-BY-4.0 / MIT", true),
-        // The local live model still shows the text as it comes, so this streams and downloads too.
-        DictationEngineId::RemoteOpenai => {
-            ("Cloud (live preview + remote final)", true, true, "remote", true)
+        DictationEngineId::Hybrid => (
+            "Hybrid (live + accurate)",
+            true,
+            true,
+            "Apache-2.0 + MIT",
+            true,
+        ),
+        DictationEngineId::SherpaOnnx => {
+            ("sherpa-onnx (streaming)", true, false, "Apache-2.0", true)
         }
+        DictationEngineId::WhisperCpp => {
+            ("Accurate (offline)", false, true, "CC-BY-4.0 / MIT", true)
+        }
+        DictationEngineId::ChunkedOffline => (
+            "Accurate live (chunked)",
+            true,
+            true,
+            "CC-BY-4.0 / MIT",
+            true,
+        ),
+        // The local live model still shows the text as it comes, so this streams and downloads too.
+        DictationEngineId::RemoteOpenai => (
+            "Cloud (live preview + remote final)",
+            true,
+            true,
+            "remote",
+            true,
+        ),
         DictationEngineId::Stub => ("Stub (test)", true, true, "none", false),
     };
     DictationEngineInfo {
@@ -91,13 +113,17 @@ fn slot_model(model_id: &str, fallback_id: &str) -> Option<&'static ModelDef> {
 /// The wanted language when every model in use understands it, and English when one does not.
 fn resolve_language(requested: &str, slots: [Option<&ModelDef>; 2]) -> String {
     let mut active = slots.into_iter().flatten().peekable();
-    let understood = active.peek().is_some() && active.all(|model| model.languages().contains(&requested));
+    let understood =
+        active.peek().is_some() && active.all(|model| model.languages().contains(&requested));
     if understood { requested } else { "en" }.to_owned()
 }
 
 /// Picks the engine and models for a session: a live model that shows text while the user speaks,
 /// and a final one that writes the text to keep. Either can be missing, but not both.
-pub fn select_engine(profile: &DictationHardwareProfile, config: &DictationConfig) -> EngineSelection {
+pub fn select_engine(
+    profile: &DictationHardwareProfile,
+    config: &DictationConfig,
+) -> EngineSelection {
     let tier = select_tier(profile);
     let is_remote = config
         .engine_mode

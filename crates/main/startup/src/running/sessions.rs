@@ -58,7 +58,9 @@ impl Drop for Listening {
     fn drop(&mut self) {
         if let Some(listeners) = self.listeners.upgrade() {
             let mut listeners = lock(&listeners);
-            let index = listeners.iter().position(|(number, _)| *number == self.number);
+            let index = listeners
+                .iter()
+                .position(|(number, _)| *number == self.number);
             let removed = index.map(|index| listeners.remove(index));
             drop(listeners);
             // What it held may ask the mirror while it goes.
@@ -79,12 +81,20 @@ const KINDS: [EventKind; 6] = [
 fn told(event: &ManagerEvent) -> Option<SessionEvent<'_>> {
     Some(match event {
         ManagerEvent::Activity {
-            session_id, activity, ..
+            session_id,
+            activity,
+            ..
         } => SessionEvent::Activity {
             session_id,
             activity: *activity,
         },
-        ManagerEvent::SessionChanged { session_id, session } => SessionEvent::Changed { session_id, session },
+        ManagerEvent::SessionChanged {
+            session_id,
+            session,
+        } => SessionEvent::Changed {
+            session_id,
+            session,
+        },
         ManagerEvent::Exit { session_id, .. } => SessionEvent::Exit { session_id },
         ManagerEvent::SessionRemoved { session_id, .. } => SessionEvent::Removed { session_id },
         ManagerEvent::HostLost { .. } => SessionEvent::PtyHostLost,
@@ -125,7 +135,10 @@ impl SessionMirror {
         // A listener may listen, stop, or read the list, so no lock is held while it runs.
         let listeners: Vec<Listener> = {
             let listeners = lock(&self.0.listeners);
-            listeners.iter().map(|(_, listener)| listener.clone()).collect()
+            listeners
+                .iter()
+                .map(|(_, listener)| listener.clone())
+                .collect()
         };
         for listener in listeners {
             listener(event);
@@ -151,7 +164,10 @@ impl SessionEvents for Shared {
         lock(&self.sessions).clone()
     }
 
-    fn listen(&self, listener: Box<dyn Fn(SessionEvent<'_>) + Send + Sync>) -> Box<dyn Send + Sync> {
+    fn listen(
+        &self,
+        listener: Box<dyn Fn(SessionEvent<'_>) + Send + Sync>,
+    ) -> Box<dyn Send + Sync> {
         let number = {
             let mut listened = lock(&self.listened);
             *listened += 1;
@@ -168,7 +184,9 @@ impl SessionEvents for Shared {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kangentic_config::platform::{StayAwake, StayAwakeBlocker, StayAwakeBlockerState, StayAwakeHolder};
+    use kangentic_config::platform::{
+        StayAwake, StayAwakeBlocker, StayAwakeBlockerState, StayAwakeHolder,
+    };
     use kangentic_shared_types::ActivityState;
     use serde_json::json;
     use std::cell::RefCell;
@@ -254,9 +272,9 @@ mod tests {
             session_id: id(),
             session: row(),
         });
-        sessions
-            .events
-            .emit(&ManagerEvent::HostLost { session_ids: vec![] });
+        sessions.events.emit(&ManagerEvent::HostLost {
+            session_ids: vec![],
+        });
         sessions.events.emit(&ManagerEvent::HostRestarted);
         let expected = [
             ("changed", 1),

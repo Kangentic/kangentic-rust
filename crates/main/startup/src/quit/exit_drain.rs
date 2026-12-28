@@ -49,7 +49,11 @@ impl<'a> Sleep<'a> {
             // Nobody waits any more when this fails.
             let _ = end.send(());
         });
-        Self { timers, timer, over }
+        Self {
+            timers,
+            timer,
+            over,
+        }
     }
 }
 
@@ -108,7 +112,10 @@ pub async fn drain_pty_exits(
     };
     // Set before the first look, so that it is the one that counts when both come at once.
     let mut deadline = Sleep::new(&timers, EXIT_DRAIN_DEADLINE + grace);
-    let timed_out = matches!(select(&mut deadline.over, pin!(looks)).await, Either::Left(_));
+    let timed_out = matches!(
+        select(&mut deadline.over, pin!(looks)).await,
+        Either::Left(_)
+    );
 
     let elapsed_ms = timers.now_ms() - started_at;
     let lingering_pids: Vec<u32> = pending.into_iter().collect();

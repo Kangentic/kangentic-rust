@@ -17,24 +17,28 @@ use kangentic_automations as rows;
 use kangentic_automations::turn_app::InjectionVerifiers;
 use kangentic_automations::turn_end::{ColumnEngine, EngineCheck, EngineRun, EngineSubject};
 use kangentic_automations::{
-    AbortSignal, AutomationContext, AutomationRunOutcome, AutomationRunSummary, Call, ConditionAnswer,
-    ConditionCheckCall, ConditionCheckGapCause, ConditionCheckJob, ConditionCheckLimits,
-    ConditionCheckOutcome, ConditionChecks, ConditionPromptInput, ConditionPromptRow, JoinedCondition,
-    MessageDelivery, MoveRequest, OnProgress, RunAutomations, StartAgent,
+    AbortSignal, AutomationContext, AutomationRunOutcome, AutomationRunSummary, Call,
+    ConditionAnswer, ConditionCheckCall, ConditionCheckGapCause, ConditionCheckJob,
+    ConditionCheckLimits, ConditionCheckOutcome, ConditionChecks, ConditionPromptInput,
+    ConditionPromptRow, JoinedCondition, MessageDelivery, MoveRequest, OnProgress, RunAutomations,
+    StartAgent,
 };
 use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_effect;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
-use kangentic_shared_types::{AutomationConfig, AutomationTrigger, DEFAULT_AGENT, NotificationInput};
+use kangentic_shared_types::{
+    AutomationConfig, AutomationTrigger, DEFAULT_AGENT, NotificationInput,
+};
 use kangentic_transition_engine::injection_plan::build_command_injection_verifier;
 use kangentic_transition_engine::resume_prompt_delivery::IsSlashCommand;
 use kangentic_transition_engine::session_disk::SessionDisk;
 use kangentic_transition_engine::transition_engine::{
     AgentStarts, AutomationGroup, AutomationRunner, ColumnAutomations, ConditionCall, ConditionGap,
-    ConditionGapCause, ConditionInput, ConditionsUnchecked, GroupColumns, GroupOptions, HeldRow, LaunchAgent,
-    StartAccounts, StartApp, StartHosts, StartParts, StartSessions, TransitionEngineConfig, condition_input,
+    ConditionGapCause, ConditionInput, ConditionsUnchecked, GroupColumns, GroupOptions, HeldRow,
+    LaunchAgent, StartAccounts, StartApp, StartHosts, StartParts, StartSessions,
+    TransitionEngineConfig, condition_input,
 };
 use kangentic_workflows::agent_app::Settings;
 
@@ -148,7 +152,8 @@ impl ProjectEngines {
             });
             let board_branch = services.board.default_base_branch();
             let artifacts = config.artifacts.as_ref();
-            let guide_changes = artifacts.and_then(|artifacts| artifacts.design_guide_changes.as_deref());
+            let guide_changes =
+                artifacts.and_then(|artifacts| artifacts.design_guide_changes.as_deref());
             let connection = services.tools.connection(&project_id);
             let (url, token) = connection.map(|server| (server.url, server.token)).unzip();
             TransitionEngineConfig {
@@ -183,13 +188,17 @@ impl ProjectEngines {
 
 impl fmt::Debug for ProjectEngines {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectEngines").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectEngines")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for ProjectEngine {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectEngine").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectEngine")
+            .finish_non_exhaustive()
     }
 }
 
@@ -228,7 +237,12 @@ impl ProjectVerifiers {
 }
 
 impl InjectionVerifiers for ProjectVerifiers {
-    fn for_agent(&self, project_id: &str, agent: Option<&str>, task_id: &str) -> Option<CommandVerifier> {
+    fn for_agent(
+        &self,
+        project_id: &str,
+        agent: Option<&str>,
+        task_id: &str,
+    ) -> Option<CommandVerifier> {
         // After a start of the app, this can be the first to open the project.
         let opened = self.repos.of(Some(project_id)).map(drop);
         let verifier = opened.and_then(|()| self.resolve(project_id, agent, task_id));
@@ -241,7 +255,9 @@ impl InjectionVerifiers for ProjectVerifiers {
 
 impl fmt::Debug for ProjectVerifiers {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectVerifiers").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectVerifiers")
+            .finish_non_exhaustive()
     }
 }
 
@@ -388,7 +404,8 @@ impl RowRunner {
             run_on_host: group.run_on_host.take().map(|runner| {
                 let run = move |script| {
                     let runner = runner.clone();
-                    Box::pin(async move { Ok(runner.run(script).await?) }) as LocalBoxFuture<'static, _>
+                    Box::pin(async move { Ok(runner.run(script).await?) })
+                        as LocalBoxFuture<'static, _>
                 };
                 Rc::new(run) as Call<_, _>
             }),
@@ -430,7 +447,8 @@ impl AutomationRunner for RowRunner {
         let check_conditions = check_conditions.map(|check| {
             let check = move |rows, limits| {
                 let answered = check(rows, limits);
-                Box::pin(async move { Ok(answered.await.map_err(unchecked)) }) as LocalBoxFuture<'static, _>
+                Box::pin(async move { Ok(answered.await.map_err(unchecked)) })
+                    as LocalBoxFuture<'static, _>
             };
             Rc::new(check) as rows::CheckConditions
         });
@@ -478,7 +496,9 @@ impl AutomationRunner for RowRunner {
                 let sent_runs = &self.runner.sent_runs;
                 sent_runs.apply_parked(&repos.automation_runs(), run_id);
             }
-            Err(error) => tracing::error!("[automations] The run of a sent message cannot be read: {error}"),
+            Err(error) => {
+                tracing::error!("[automations] The run of a sent message cannot be read: {error}")
+            }
         }
     }
 
@@ -518,7 +538,10 @@ impl fmt::Debug for RowRunner {
 }
 
 impl ColumnEngine for ProjectEngines {
-    fn check(&self, check: EngineCheck) -> LocalBoxFuture<'static, Result<ConditionCheckOutcome, Failure>> {
+    fn check(
+        &self,
+        check: EngineCheck,
+    ) -> LocalBoxFuture<'static, Result<ConditionCheckOutcome, Failure>> {
         let this = self.clone();
         Box::pin(async move {
             let EngineSubject {
@@ -543,7 +566,10 @@ impl ColumnEngine for ProjectEngines {
         })
     }
 
-    fn run(&self, run: EngineRun) -> LocalBoxFuture<'static, Result<AutomationRunSummary, Failure>> {
+    fn run(
+        &self,
+        run: EngineRun,
+    ) -> LocalBoxFuture<'static, Result<AutomationRunSummary, Failure>> {
         let automations = self.engine_of(&run.subject).automations;
         let rest = RowOptions {
             user_message: run.user_message,

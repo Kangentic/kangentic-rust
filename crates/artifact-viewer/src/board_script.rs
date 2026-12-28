@@ -27,7 +27,9 @@ fn script_string(text: &str) -> String {
 /// nobody plays.
 #[must_use]
 pub fn board_height_reporter(origin: &str, gestures: bool) -> String {
-    let lines = REPORTER.lines().chain(GESTURES.lines().filter(|_| gestures));
+    let lines = REPORTER
+        .lines()
+        .chain(GESTURES.lines().filter(|_| gestures));
     let script: String = lines.collect();
     let script = script.replace("__TARGET__", &script_string(origin));
     format!("<script>(()=>{{{script}}})();</script>")

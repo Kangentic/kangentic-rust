@@ -7,7 +7,8 @@ use kangentic_agent_launch::launch::{
     unhealthy_server_status, wrong_username_or_password_status,
 };
 use kangentic_agent_opencode::opencode::{
-    OPENCODE_REQUEST_TIMEOUT, RequestHeaders, ask_server, open_code_auth_headers, trim_trailing_slash,
+    OPENCODE_REQUEST_TIMEOUT, RequestHeaders, ask_server, open_code_auth_headers,
+    trim_trailing_slash,
 };
 use kangentic_boards_shared::error::NetworkFailure;
 use kangentic_boards_shared::outside::{Fetched, Http, HttpMethod, HttpRequest};
@@ -59,7 +60,10 @@ const fn is_refused(answer: &Fetched) -> bool {
 }
 
 /// `probeKiloServer(server)`: what the connection test says.
-pub async fn probe_kilo_server(http: &dyn Http, server: &AgentExecutionServer) -> RemoteServerStatus {
+pub async fn probe_kilo_server(
+    http: &dyn Http,
+    server: &AgentExecutionServer,
+) -> RemoteServerStatus {
     let Some(url) = filled(server.url.as_deref()) else {
         return no_server_url_status();
     };
@@ -92,7 +96,10 @@ pub async fn probe_kilo_server(http: &dyn Http, server: &AgentExecutionServer) -
     }
     RemoteServerStatus::Reachable {
         reachable: Is,
-        version: body.get("version").and_then(Value::as_str).map(str::to_owned),
+        version: body
+            .get("version")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         latency_ms: None,
     }
 }
@@ -115,7 +122,12 @@ impl<'a> FolderRequests<'a> {
         }
     }
 
-    async fn ask(&self, method: HttpMethod, route: &str, body: Option<String>) -> Result<Fetched, String> {
+    async fn ask(
+        &self,
+        method: HttpMethod,
+        route: &str,
+        body: Option<String>,
+    ) -> Result<Fetched, String> {
         let mut url = format!("{}{route}", self.base);
         if let Some(folder) = self.folder {
             // As in the original, a `?` in the server's own address counts too.
@@ -198,7 +210,10 @@ pub async fn create_kilo_server_session(
     if let Some(agent) = kilo_agent_for(&mode.into()) {
         turn = json!({ "agent": agent, "parts": turn["parts"] });
     }
-    let route = format!("/session/{}/prompt_async", js::encode_uri_component(session_id));
+    let route = format!(
+        "/session/{}/prompt_async",
+        js::encode_uri_component(session_id)
+    );
     let started = requests.ask(HttpMethod::Post, &route, Some(js::stringify(&turn)));
     let started = started.await.map_err(unreached)?;
     if !started.is_ok() {

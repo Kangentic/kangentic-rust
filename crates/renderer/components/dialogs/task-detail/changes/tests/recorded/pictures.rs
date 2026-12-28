@@ -11,7 +11,10 @@ use serde_json::json;
 type Recorded = (usize, usize, String);
 
 /// The picture as the canvas of a comparison holds it: from the top left, with nothing beside it.
-#[expect(clippy::unwrap_used, reason = "a recording that does not read fails its test")]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a recording that does not read fails its test"
+)]
 fn on_canvas((width, height, bytes): &Recorded, canvas: (usize, usize)) -> Picture {
     let bytes = STANDARD.decode(bytes).unwrap();
     let mut pixels = vec![0; canvas.0 * canvas.1 * 4];

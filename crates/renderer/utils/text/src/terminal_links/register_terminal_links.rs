@@ -12,7 +12,8 @@ use super::link_path_cache::{LinkPathCache, PathAnswers};
 use super::link_providers::{PathLinkProvider, UrlLinkProvider};
 use super::link_targets::TerminalLinkTargets;
 use super::link_tip::{
-    LinkHover, LinkTip, LinkTipView, TerminalLinkKind, TerminalLinkTip, link_tip_content, osc8_destination,
+    LinkHover, LinkTip, LinkTipView, TerminalLinkKind, TerminalLinkTip, link_tip_content,
+    osc8_destination,
 };
 use crate::link_open::is_link_open_gesture;
 use crate::page::Timers;

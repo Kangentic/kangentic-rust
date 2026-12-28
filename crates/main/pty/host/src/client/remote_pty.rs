@@ -112,14 +112,17 @@ impl PtyHandle for RemotePty {
                 message: "kill ESRCH".to_owned(),
             });
         }
-        self.transport.post(HostCommand::Kill { pty_id: self.pty_id });
+        self.transport.post(HostCommand::Kill {
+            pty_id: self.pty_id,
+        });
         Ok(())
     }
 
     fn seal_user_input(&self) {
         if !self.has_exited() {
-            self.transport
-                .post(HostCommand::SealUserInput { pty_id: self.pty_id });
+            self.transport.post(HostCommand::SealUserInput {
+                pty_id: self.pty_id,
+            });
         }
     }
 }

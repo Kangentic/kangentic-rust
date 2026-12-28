@@ -25,7 +25,9 @@ use crate::error::RemoteError;
 pub type JsonObject = Map<String, Value>;
 
 /// Reads a key that is there, `null` included, so a missing key stays apart from a `null` one.
-fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<Option<T>, D::Error> {
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
     T::deserialize(deserializer).map(Some)
 }
 
@@ -251,8 +253,11 @@ pub struct HostCommandResult {
 /// they say nothing about whether it is installed.
 #[must_use]
 pub fn is_host_command_not_started(error: &str) -> bool {
-    static NOT_FOUND: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"(?-u:\b)ENOENT(?-u:\b)").ok());
-    NOT_FOUND.as_ref().is_some_and(|pattern| pattern.is_match(error))
+    static NOT_FOUND: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"(?-u:\b)ENOENT(?-u:\b)").ok());
+    NOT_FOUND
+        .as_ref()
+        .is_some_and(|pattern| pattern.is_match(error))
 }
 
 /// Whether a `pathPresence` ask failed because a folder in one of its paths is a file on the host.
@@ -719,7 +724,9 @@ impl LinkToHelperMessage {
                 method: json.get("method")?.as_str()?.to_owned(),
                 params: json.swap_remove("params").unwrap_or_default(),
             }),
-            "port" => Some(Self::Port(PortMessage(object(json.swap_remove("message")?)?))),
+            "port" => Some(Self::Port(PortMessage(object(
+                json.swap_remove("message")?,
+            )?))),
             _ => None,
         }
     }
@@ -763,7 +770,9 @@ impl HelperToLinkMessage {
                     json!({ "t": "reply", "id": id, "ok": true, "result": result })
                 }
                 ReplyOutcome::Result(None) => json!({ "t": "reply", "id": id, "ok": true }),
-                ReplyOutcome::RawResult => json!({ "t": "reply", "id": id, "ok": true, "rawResult": true }),
+                ReplyOutcome::RawResult => {
+                    json!({ "t": "reply", "id": id, "ok": true, "rawResult": true })
+                }
                 ReplyOutcome::Failed(error) => {
                     json!({ "t": "reply", "id": id, "ok": false, "error": error.to_wire() })
                 }

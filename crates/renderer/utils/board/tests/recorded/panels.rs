@@ -30,7 +30,9 @@ fn command_terminal_panel() {
     check("command-terminal-panel-shape", |case| {
         command_terminal_panel_shape(case.argument(0))
     });
-    check("read-panel-places", |case| read_panel_places(&case.argument(0)));
+    check("read-panel-places", |case| {
+        read_panel_places(&case.argument(0))
+    });
     // The original keeps what `maximized` was saved as, or that it was not, and the port reads both as
     // `false`. So that one value is this test's own. The rest of the place is the original's.
     for case in cases("read-panel-places-without-maximized") {
@@ -105,7 +107,9 @@ fn diff_scroll() {
         let starts: Option<Vec<u32>> = changes.map(|changes| {
             changes
                 .iter()
-                .map(|change| u32::try_from(change["modifiedStartLineNumber"].as_u64().unwrap()).unwrap())
+                .map(|change| {
+                    u32::try_from(change["modifiedStartLineNumber"].as_u64().unwrap()).unwrap()
+                })
                 .collect()
         });
         resolve_diff_scroll_action(case.argument(0), starts.as_deref())

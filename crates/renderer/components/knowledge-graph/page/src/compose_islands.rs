@@ -106,7 +106,11 @@ pub fn place_islands(sizes: &[usize]) -> (Vec<Placement>, Number) {
             center_x: Number::new(left + (column + 0.5) * cell),
             // The first row is at the top, and up is more in this world.
             center_y: Number::new(top - (row + 0.5) * cell),
-            scale: Number::new(((*size).max(1) as f64 / largest).sqrt().max(MIN_ISLAND_SCALE)),
+            scale: Number::new(
+                ((*size).max(1) as f64 / largest)
+                    .sqrt()
+                    .max(MIN_ISLAND_SCALE),
+            ),
         }
     };
     let placements = sizes.iter().enumerate().map(placement).collect();
@@ -126,7 +130,9 @@ fn own_clustering(
     granularity: KnowledgeGraphGranularity,
 ) -> Option<&KnowledgeGraphClustering> {
     let clusterings = &projection.clusterings;
-    let own = clusterings.iter().find(|entry| entry.granularity == granularity);
+    let own = clusterings
+        .iter()
+        .find(|entry| entry.granularity == granularity);
     own.or_else(|| clusterings.first())
 }
 
@@ -188,11 +194,12 @@ pub fn compose_islands(sources: &[IslandSource]) -> ComposedIslands {
             similarity: edge.similarity,
         }));
         node_neighbors.extend(projection.node_neighbors.iter().map(|list| {
-            let neighbor =
-                |entry: &KnowledgeGraphProjectionNodeNeighborItem| KnowledgeGraphProjectionNodeNeighborItem {
+            let neighbor = |entry: &KnowledgeGraphProjectionNodeNeighborItem| {
+                KnowledgeGraphProjectionNodeNeighborItem {
                     index: moved(entry.index),
                     similarity: entry.similarity,
-                };
+                }
+            };
             list.iter().map(neighbor).collect::<Vec<_>>()
         }));
         // A projection may bring fewer lists of neighbors than nodes.
@@ -230,7 +237,9 @@ pub fn compose_islands(sources: &[IslandSource]) -> ComposedIslands {
         .map(|source| format!("{}={}", source.project_id, source.projection.signature))
         .collect();
     let first = sources.first().map(|source| &source.projection);
-    let built_at = sources.iter().map(|source| source.projection.built_at.as_str());
+    let built_at = sources
+        .iter()
+        .map(|source| source.projection.built_at.as_str());
     let region_project_names = regions
         .iter_mut()
         .map(|(granularity, regions)| (*granularity, std::mem::take(&mut regions.project_names)))
@@ -249,9 +258,14 @@ pub fn compose_islands(sources: &[IslandSource]) -> ComposedIslands {
             node_neighbors,
             // Another one only when the map of a project is another one, so that the scene is not built again.
             signature: format!("islands:{}", signatures.join("|")),
-            model_tag: first.map(|first| first.model_tag.clone()).unwrap_or_default(),
+            model_tag: first
+                .map(|first| first.model_tag.clone())
+                .unwrap_or_default(),
             dimensions: first.map_or(Number::ZERO, |first| first.dimensions),
-            storage_bytes: sources.iter().map(|source| source.projection.storage_bytes).sum(),
+            storage_bytes: sources
+                .iter()
+                .map(|source| source.projection.storage_bytes)
+                .sum(),
             built_at: built_at.max().unwrap_or_default().to_owned(),
         }),
         islands: Shared::new(islands),

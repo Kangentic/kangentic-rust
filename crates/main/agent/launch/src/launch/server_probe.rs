@@ -17,7 +17,9 @@ pub fn no_server_url_status() -> RemoteServerStatus {
 
 #[must_use]
 pub fn wrong_username_or_password_status() -> RemoteServerStatus {
-    not_reachable(t!("Authentication failed - check the username and password"))
+    not_reachable(t!(
+        "Authentication failed - check the username and password"
+    ))
 }
 
 #[must_use]

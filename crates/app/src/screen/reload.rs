@@ -27,13 +27,23 @@ pub fn reload_lists(app: &App, screens: &Screens) {
     drop(stores.workflows.load_supersessions());
     drop(stores.workflows.load_detail());
     drop(stores.workflows.load_watched_details());
-    let home_projects = stores.workflows.get().home_summaries.keys().cloned().collect();
+    let home_projects = stores
+        .workflows
+        .get()
+        .home_summaries
+        .keys()
+        .cloned()
+        .collect();
     drop(stores.workflows.load_home_summaries(home_projects));
     drop(stores.mobile.load_status());
     drop(stores.mobile.load_devices());
     drop(stores.ssh_hosts.load_hosts());
     drop(stores.ssh_hosts.load_client(None));
-    drop(stores.usage_dashboard.load_dashboard_stats(LoadStats::default()));
+    drop(
+        stores
+            .usage_dashboard
+            .load_dashboard_stats(LoadStats::default()),
+    );
     if stores.monitor.get().monitor_open {
         drop(stores.monitor.load_snapshot());
     }

@@ -13,8 +13,9 @@ use kangentic_ui_utils_board::format_tokens::format_token_count;
 use wasm_bindgen::JsCast as _;
 
 use super::background_display::{
-    Calls as _, LegendColumnStep, background_calls_title, background_job_title, background_metric_text,
-    background_tokens, format_call_count, legend_columns, rank_background_jobs,
+    Calls as _, LegendColumnStep, background_calls_title, background_job_title,
+    background_metric_text, background_tokens, format_call_count, legend_columns,
+    rank_background_jobs,
 };
 use super::charts::number::text;
 
@@ -138,7 +139,11 @@ fn BackgroundLegend(jobs: Vec<DrawnJob>) -> Element {
                         widths.push(f64::from(element.offset_width()));
                     }
                 }
-                let next = legend_columns(&widths, f64::from(measured.client_width()), LEGEND_COLUMN_GAP_PX);
+                let next = legend_columns(
+                    &widths,
+                    f64::from(measured.client_width()),
+                    LEGEND_COLUMN_GAP_PX,
+                );
                 if *step.peek() != next {
                     step.set(next);
                 }

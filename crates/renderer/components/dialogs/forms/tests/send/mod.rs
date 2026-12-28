@@ -29,12 +29,16 @@ fn find_in(
             DynamicNode::Fragment(nodes) => nodes.iter().find_map(|node| find(dom, node, wanted)),
             DynamicNode::Text(_) | DynamicNode::Placeholder(_) => None,
         },
-        TemplateNode::Element { attrs, children, .. } => {
+        TemplateNode::Element {
+            attrs, children, ..
+        } => {
             let mut is_it = false;
             let mut element = None;
             for attribute in *attrs {
                 match attribute {
-                    TemplateAttribute::Static { name, value, .. } => is_it |= (*name, *value) == wanted,
+                    TemplateAttribute::Static { name, value, .. } => {
+                        is_it |= (*name, *value) == wanted
+                    }
                     TemplateAttribute::Dynamic { id } => {
                         element = element.or_else(|| node.mounted_dynamic_attribute(*id, dom));
                         is_it |= node.dynamic_attrs[*id].iter().any(|attribute| {
@@ -54,11 +58,15 @@ fn find_in(
 }
 
 /// Sends `name` to the element whose attribute has this value.
-#[expect(clippy::panic, reason = "a test that sends to nobody fails, and says to whom")]
+#[expect(
+    clippy::panic,
+    reason = "a test that sends to nobody fails, and says to whom"
+)]
 pub fn send<Data: 'static>(dom: &VirtualDom, wanted: (&str, &str), name: &str, data: Data) {
     let element = find(dom, dom.base_scope().root_node(), wanted)
         .unwrap_or_else(|| panic!("no element that listens has {wanted:?}"));
     set_event_converter(Box::new(SerializedHtmlEventConverter));
     let data = Rc::new(PlatformEventData::new(Box::new(data))) as Rc<dyn Any>;
-    dom.runtime().handle_event(name, Event::new(data, true), element);
+    dom.runtime()
+        .handle_event(name, Event::new(data, true), element);
 }

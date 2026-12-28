@@ -249,7 +249,13 @@ const DONE_ELSEWHERE: [&str; 3] = [
 
 /// Numbers written `1` in the recording are `1.0` here.
 fn with_plain_numbers(notes: Vec<Value>) -> Value {
-    serde_json::from_str::<Value>(&json!(notes).to_string().replace(".0}", "}").replace(".0,", ",")).unwrap()
+    serde_json::from_str::<Value>(
+        &json!(notes)
+            .to_string()
+            .replace(".0}", "}")
+            .replace(".0,", ","),
+    )
+    .unwrap()
 }
 
 fn run(platform: Platform, recording: &str) {
@@ -281,7 +287,10 @@ fn run(platform: Platform, recording: &str) {
         for action in case.argument::<Vec<Vec<Value>>>(1) {
             let first = action.get(1).cloned().unwrap_or_default();
             let second = action.get(2).cloned().unwrap_or_default();
-            match (action[0].as_str().unwrap(), first.as_str().unwrap_or_default()) {
+            match (
+                action[0].as_str().unwrap(),
+                first.as_str().unwrap_or_default(),
+            ) {
                 ("page", "input-event") => {
                     if let Some(input) = pointer(&second) {
                         rules.pointer(input);
@@ -340,7 +349,12 @@ fn run(platform: Platform, recording: &str) {
                 !name.is_some_and(|name| DONE_ELSEWHERE.contains(&name))
             });
         }
-        assert_eq!(json!(seen), json!(expected), "{:?}", case.argument::<Value>(0));
+        assert_eq!(
+            json!(seen),
+            json!(expected),
+            "{:?}",
+            case.argument::<Value>(0)
+        );
     }
 }
 
@@ -448,8 +462,14 @@ fn knows_the_shortcuts_of_a_windows_page() {
     };
     let inspect = json!(["send", 1, "browser:paneShortcut", PAGE, "browser.inspect"]);
     assert_eq!(done(&press(0x43, true, true)), (true, inspect));
-    assert_eq!(done(&press(0x52, true, false)), (true, json!(["reload", PAGE])));
-    assert_eq!(done(&press(0x74, false, false)), (true, json!(["reload", PAGE])));
+    assert_eq!(
+        done(&press(0x52, true, false)),
+        (true, json!(["reload", PAGE]))
+    );
+    assert_eq!(
+        done(&press(0x74, false, false)),
+        (true, json!(["reload", PAGE]))
+    );
     // Ctrl+C, and a key that has no name here.
     assert_eq!(
         done(&press(0x43, true, false)),

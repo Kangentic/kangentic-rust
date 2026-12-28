@@ -108,7 +108,8 @@ impl WindowsHost for AppHost {
     }
 
     fn set_detail_task_id(&self, task_id: Option<&str>) {
-        self.replica.set_detail_task_id(task_id, DetailOptions::default());
+        self.replica
+            .set_detail_task_id(task_id, DetailOptions::default());
     }
 
     fn clear_conversation(&self) {
@@ -135,11 +136,13 @@ impl WindowsHost for AppHost {
     }
 
     fn save_workspace_for_project(&self, project_id: &str, workspace: SerializedWorkspace) {
-        self.configs.save_workspace_for_project(project_id, workspace);
+        self.configs
+            .save_workspace_for_project(project_id, workspace);
     }
 
     fn flush_workspace_for_project(&self, project_id: &str, workspace: SerializedWorkspace) {
-        self.configs.flush_workspace_for_project(project_id, workspace);
+        self.configs
+            .flush_workspace_for_project(project_id, workspace);
     }
 }
 
@@ -202,7 +205,10 @@ impl WindowsApp {
     }
 
     /// Asks the core at once. Drop what comes back when no answer is needed.
-    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    pub fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.host.spawn(rest), message)
     }
 
@@ -210,7 +216,9 @@ impl WindowsApp {
     pub fn hear<Message: Push>(&self, listener: impl Fn(Message) + 'static) -> Subscription {
         let hear = move |push: Value| match serde_json::from_value(push) {
             Ok(push) => listener(push),
-            Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),
+            Err(error) => {
+                tracing::error!(method = Message::METHOD, %error, "a push could not be read")
+            }
         };
         self.pushes.hear(Message::CHANNEL, Box::new(hear))
     }

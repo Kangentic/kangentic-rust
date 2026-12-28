@@ -15,7 +15,11 @@ use crate::parts::{Runtime, SessionId, StatusFile, look, whole_ms};
 use crate::terminal::Reader;
 
 pub(crate) fn runtime(adapter: &Arc<KiloAdapter>) -> Runtime {
-    let (scans, stores, hooks) = (Arc::clone(adapter), Arc::clone(adapter), Arc::clone(adapter));
+    let (scans, stores, hooks) = (
+        Arc::clone(adapter),
+        Arc::clone(adapter),
+        Arc::clone(adapter),
+    );
     Runtime {
         status_file: Some(StatusFile {
             parse_status: Some(parse_open_code_status),
@@ -27,21 +31,30 @@ pub(crate) fn runtime(adapter: &Arc<KiloAdapter>) -> Runtime {
             from_filesystem: Some(scan_with(move |search| {
                 let (adapter, wanted) = (Arc::clone(&scans), search.asks.should_continue());
                 Box::pin(async move {
-                    let looking =
-                        adapter.session_id_from_filesystem(search.spawned_at_ms, &search.cwd, wanted);
+                    let looking = adapter.session_id_from_filesystem(
+                        search.spawned_at_ms,
+                        &search.cwd,
+                        wanted,
+                    );
                     looking.await
                 })
             })),
             conversation_starts_at_first_prompt: KiloAdapter::CONVERSATION_STARTS_AT_FIRST_PROMPT,
             follows_session_start_moves: KiloAdapter::FOLLOWS_SESSION_START_MOVES,
-            store_evidence: Some(look(SessionIdStoreEvidence::Unknown, move |query: StoreQuery| {
-                let (since, claimed) = (whole_ms(query.spawned_at), &query.claimed_session_ids);
-                stores.session_id_store_evidence(&query.cwd, since, claimed)
-            })),
+            store_evidence: Some(look(
+                SessionIdStoreEvidence::Unknown,
+                move |query: StoreQuery| {
+                    let (since, claimed) = (whole_ms(query.spawned_at), &query.claimed_session_ids);
+                    stores.session_id_store_evidence(&query.cwd, since, claimed)
+                },
+            )),
             hook_load_evidence: Some(look(
                 SessionIdHookLoadEvidence::Unknown,
                 move |query: HookLoadQuery| {
-                    let (since, events) = (whole_ms(query.spawned_at), query.events_output_path.as_deref());
+                    let (since, events) = (
+                        whole_ms(query.spawned_at),
+                        query.events_output_path.as_deref(),
+                    );
                     hooks.session_id_hook_load_evidence(&query.cwd, since, events)
                 },
             )),

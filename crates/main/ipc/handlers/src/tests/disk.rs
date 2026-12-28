@@ -42,7 +42,10 @@ impl AttachmentFiles for Disk {
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         let files = self.0.borrow();
-        files.get(path).cloned().ok_or_else(|| missing("open", path))
+        files
+            .get(path)
+            .cloned()
+            .ok_or_else(|| missing("open", path))
     }
 
     fn size(&self, path: &str) -> io::Result<u64> {

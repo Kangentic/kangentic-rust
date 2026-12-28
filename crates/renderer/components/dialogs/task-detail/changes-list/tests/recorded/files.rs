@@ -17,9 +17,9 @@ use kangentic_ui_changes_list::file_tree_panel::rows::{
     DirectoryRowView, FileRowView, GroupRowView, SectionRowView,
 };
 use kangentic_ui_changes_list::file_tree_panel::tree::{
-    Chosen, Expansion, ExpansionCommand, FileEntry, FlatDirectoryRow, FlatFileRow, FlatGroupRow, FlatRow,
-    FlatSectionRow, PickAnchor, RowPress, all_directory_keys, build_directory_tree, compare_files, flat_rows,
-    flatten_tree, pick, section_trees, sections_of, sort_directory_tree,
+    Chosen, Expansion, ExpansionCommand, FileEntry, FlatDirectoryRow, FlatFileRow, FlatGroupRow,
+    FlatRow, FlatSectionRow, PickAnchor, RowPress, all_directory_keys, build_directory_tree,
+    compare_files, flat_rows, flatten_tree, pick, section_trees, sections_of, sort_directory_tree,
 };
 use kangentic_ui_changes_list::{FileTreePanel, FileTreeStaging, PickedFiles};
 use kangentic_ui_stores::Shared;
@@ -141,7 +141,8 @@ fn draws_each_kind_of_row() {
             depth: read(&row["depth"]),
             group: read(&row["group"]),
         };
-        let [is_selected, is_picked, viewed, flat] = [1, 2, 3, 4].map(|index| case.argument::<bool>(index));
+        let [is_selected, is_picked, viewed, flat] =
+            [1, 2, 3, 4].map(|index| case.argument::<bool>(index));
         case.assert_returns(&drawn(move || {
             rsx! {
                 FileRowView {
@@ -294,7 +295,8 @@ fn place(
     group: Option<ChangesFileGroup>,
     (x, y): (f64, f64),
 ) -> MenuPlace {
-    let file = json!({ "path": path, "status": status, "insertions": 1, "deletions": 0, "binary": false });
+    let file =
+        json!({ "path": path, "status": status, "insertions": 1, "deletions": 0, "binary": false });
     MenuPlace {
         file: read(&file),
         group,
@@ -373,7 +375,12 @@ fn heads_the_files_by_status_and_by_group() {
     let status = AppConfigDiffFileSort::Status;
     let rows = |staged: Option<&[FileEntry]>, query: &str, is_flat| {
         let trees = section_trees(&sections_of(&files, staged, query), status);
-        lines(&flat_rows(&trees, is_flat, status, &all_directory_keys(&trees)))
+        lines(&flat_rows(
+            &trees,
+            is_flat,
+            status,
+            &all_directory_keys(&trees),
+        ))
     };
     let by_status = [
         "# A 1",
@@ -399,7 +406,13 @@ fn heads_the_files_by_status_and_by_group() {
 
 #[test]
 fn a_new_list_opens_every_folder_again() {
-    let all = |keys: &[&str]| Shared::new(keys.iter().map(|key| (*key).to_owned()).collect::<HashSet<_>>());
+    let all = |keys: &[&str]| {
+        Shared::new(
+            keys.iter()
+                .map(|key| (*key).to_owned())
+                .collect::<HashSet<_>>(),
+        )
+    };
     let command = |expand, nonce| ExpansionCommand { expand, nonce };
     let first = all(&[":src", ":docs"]);
     let mut expansion = Expansion::new(&first, command(false, 3));
@@ -490,7 +503,11 @@ fn ctrl_picks_one_more_and_shift_picks_up_to_it() {
         &mut anchor,
         &rows,
     );
-    assert_eq!(next, Some(picked(&["b.ts", "c.ts"])), "from the file that shows");
+    assert_eq!(
+        next,
+        Some(picked(&["b.ts", "c.ts"])),
+        "from the file that shows"
+    );
 
     let only = picked(&["a.ts"]);
     let next = pick(

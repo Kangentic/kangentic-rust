@@ -28,7 +28,10 @@ pub struct PaneReasons {
 
 /// One line: each run of white space becomes one space.
 fn one_line(text: &str) -> String {
-    let words: Vec<&str> = text.split(js::is_space).filter(|word| !word.is_empty()).collect();
+    let words: Vec<&str> = text
+        .split(js::is_space)
+        .filter(|word| !word.is_empty())
+        .collect();
     words.join(" ")
 }
 

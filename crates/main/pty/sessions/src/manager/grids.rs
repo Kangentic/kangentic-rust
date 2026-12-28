@@ -20,7 +20,10 @@ pub const TERMINAL_REPAINT_LEG_GAP: Duration = Duration::from_millis(60);
 const RESTING_COLS: u32 = 210;
 const RESTING_ROWS: u32 = 48;
 /// `DEFAULT_PTY_COLS` and `DEFAULT_PTY_ROWS`: the size a terminal starts with when nobody named one.
-pub(super) const DEFAULT_PTY_GRID: Grid = Grid { cols: 120, rows: 30 };
+pub(super) const DEFAULT_PTY_GRID: Grid = Grid {
+    cols: 120,
+    rows: 30,
+};
 /// A phone shows nothing useful in fewer rows.
 pub(super) const MOBILE_USABLE_MIN_ROWS: u32 = 20;
 
@@ -87,14 +90,16 @@ impl SessionManager {
             return;
         };
         let pty = session.pty.borrow().clone();
-        let keep_input_modes =
-            pty.is_some() && session.status.get() != SessionStatus::Exited && session.agent.is_some();
+        let keep_input_modes = pty.is_some()
+            && session.status.get() != SessionStatus::Exited
+            && session.agent.is_some();
         self.post(HostCommand::ResetTerminalModes {
             session_id: session_id.to_owned(),
             keep_input_modes,
         });
         let is_in_alt_screen = self.in_alt_screen.borrow().get(session_id) == Some(&true);
-        let Some(pty) = pty.filter(|_| session.status.get() == SessionStatus::Running && is_in_alt_screen)
+        let Some(pty) =
+            pty.filter(|_| session.status.get() == SessionStatus::Running && is_in_alt_screen)
         else {
             return;
         };
@@ -229,7 +234,10 @@ impl SessionManager {
 
     /// `detachRendererPort(rendererId)`
     pub fn detach_renderer(&self, renderer_id: u64) {
-        let was_connected = self.connected_renderers.borrow_mut().shift_remove(&renderer_id);
+        let was_connected = self
+            .connected_renderers
+            .borrow_mut()
+            .shift_remove(&renderer_id);
         if was_connected {
             self.post(HostCommand::ForgetRenderer { renderer_id });
         }
@@ -262,7 +270,10 @@ impl SessionManager {
     }
 
     pub(super) fn cancel_resting_grid(&self, session_id: &str) {
-        let timer = self.resting_grid_timers.borrow_mut().shift_remove(session_id);
+        let timer = self
+            .resting_grid_timers
+            .borrow_mut()
+            .shift_remove(session_id);
         if let Some(timer) = timer {
             self.parts.main.timers.clear(timer);
         }
@@ -285,7 +296,8 @@ impl SessionManager {
             let is_too_low = pty
                 .as_ref()
                 .is_some_and(|pty| pty.rows() < MOBILE_USABLE_MIN_ROWS);
-            let may_park = options.for_subscribing_phone && (is_too_low || !self.mounted.has(session_id));
+            let may_park =
+                options.for_subscribing_phone && (is_too_low || !self.mounted.has(session_id));
             if !may_park {
                 return;
             }

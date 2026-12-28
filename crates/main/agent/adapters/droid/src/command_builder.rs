@@ -16,7 +16,8 @@ use kangentic_agent_common::agent::wsl_hook_transport::{
 use kangentic_agent_common::shared::paths::{quote_arg, to_forward_slash};
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;
 use kangentic_agent_launch::hooks::{
-    KangenticMcpRelay, design_edit_command, design_edit_matcher, kangentic_mcp_relay, kangentic_mcp_relay_env,
+    KangenticMcpRelay, design_edit_command, design_edit_matcher, kangentic_mcp_relay,
+    kangentic_mcp_relay_env,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::PermissionMode;
@@ -193,7 +194,13 @@ impl DroidCommandLines {
             command: match &elsewhere {
                 Some((place, paths)) => {
                     let spec = encode_hook_spec(&browser_spec);
-                    wsl_hook_reply_command(paths, place, WslHookReplyKind::BrowserPolicy, &spec, platform)
+                    wsl_hook_reply_command(
+                        paths,
+                        place,
+                        WslHookReplyKind::BrowserPolicy,
+                        &spec,
+                        platform,
+                    )
                 }
                 None => browser_policy_command(&self.hook, DROID_HOOK_SHELL, &browser_spec)?,
             },
@@ -229,13 +236,18 @@ impl DroidCommandLines {
             Some((place, paths)) => build_droid_hook_settings(
                 &|event, directives| {
                     let event = event.as_str();
-                    Ok(wsl_hook_event_command(paths, place, event, directives, platform))
+                    Ok(wsl_hook_event_command(
+                        paths, place, event, directives, platform,
+                    ))
                 },
                 &hook_options,
             )?,
             None => {
                 let events_path = to_forward_slash(events_path);
-                build_droid_hook_settings(&droid_event_command(&self.hook, &events_path), &hook_options)?
+                build_droid_hook_settings(
+                    &droid_event_command(&self.hook, &events_path),
+                    &hook_options,
+                )?
             }
         };
         disk.create_directories(folder)?;
@@ -326,7 +338,11 @@ impl DroidCommandLines {
     pub fn remove_mcp_config(&self, folder: &str) {
         let path = self.mcp_file(folder);
         let disk = &*self.machine.disk;
-        let config = disk.read_text(&path).ok().as_deref().and_then(json::parse_record);
+        let config = disk
+            .read_text(&path)
+            .ok()
+            .as_deref()
+            .and_then(json::parse_record);
         let Some(mut config) = config else {
             return;
         };

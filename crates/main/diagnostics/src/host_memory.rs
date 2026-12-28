@@ -141,7 +141,9 @@ pub fn sample_host_memory(
         swap_total_bytes: Some(on(Platform::Linux, info.swap_total)),
         swap_free_bytes: Some(on(Platform::Linux, info.swap_free)),
         memory_pressure_level: Some(level.filter(|level| *level >= 0).map(Number::from)),
-        memory_free_percent: Some((percent.filter(|percent| (0..=100).contains(percent))).map(Number::from)),
+        memory_free_percent: Some(
+            (percent.filter(|percent| (0..=100).contains(percent))).map(Number::from),
+        ),
         app_commit_bytes: Some(app_commit_bytes(platform, processes)),
         live_session_count: Some(live_session_count),
     })
@@ -256,7 +258,9 @@ fn gigabytes(bytes: f64) -> String {
 
 fn spell_start_line(headroom: MemoryHeadroom) -> String {
     match headroom {
-        MemoryHeadroom::Level { .. } => "Memory reads low: the system reports critical pressure.".to_owned(),
+        MemoryHeadroom::Level { .. } => {
+            "Memory reads low: the system reports critical pressure.".to_owned()
+        }
         MemoryHeadroom::Bytes { remaining, limit } => {
             format!(
                 "Memory reads low: {} left of {}.",
@@ -268,7 +272,10 @@ fn spell_start_line(headroom: MemoryHeadroom) -> String {
 }
 
 fn spell_end_line(spell: &LowMemorySpell, now_ms: i64) -> String {
-    #[expect(clippy::cast_precision_loss, reason = "a spell lasts far under 2^53 ms")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a spell lasts far under 2^53 ms"
+    )]
     let minutes = js::round((now_ms - spell.started_at) as f64 / 60_000.0).max(1.0);
     let line = format!("Memory recovered after {} min", Number::new(minutes));
     let (Some(lowest), Some(first), Some(last)) =
@@ -320,7 +327,9 @@ impl LowMemorySpells {
         if is_low {
             return None;
         }
-        self.spell.take().map(|spell| spell_end_line(&spell, now_ms))
+        self.spell
+            .take()
+            .map(|spell| spell_end_line(&spell, now_ms))
     }
 }
 
@@ -418,13 +427,14 @@ impl HostMemory {
         let now_ms = self.clock.now_ms();
         let count = (options.live_session_count)();
         let pressure = lock(&self.mac).current(now_ms);
-        let sample = match sample_host_memory(&*self.source, pressure, now_ms, &*options.processes, count) {
-            Ok(sample) => sample,
-            Err(error) => {
-                tracing::error!("[host-memory] Sampling tick failed: {error}");
-                return;
-            }
-        };
+        let sample =
+            match sample_host_memory(&*self.source, pressure, now_ms, &*options.processes, count) {
+                Ok(sample) => sample,
+                Err(error) => {
+                    tracing::error!("[host-memory] Sampling tick failed: {error}");
+                    return;
+                }
+            };
         *lock(&self.last) = Some(sample.clone());
         let was_in_spell = spells.is_in_spell();
         if let Some(line) = spells.track(memory_headroom(&self.as_read(&sample)), now_ms) {
@@ -445,7 +455,8 @@ impl HostMemory {
         let memory = Arc::clone(self);
         HostMemorySampler(tokio::spawn(async move {
             let mut spells = LowMemorySpells::default();
-            let mut interval = tokio::time::interval_at(Instant::now() + SAMPLE_INTERVAL, SAMPLE_INTERVAL);
+            let mut interval =
+                tokio::time::interval_at(Instant::now() + SAMPLE_INTERVAL, SAMPLE_INTERVAL);
             interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
             loop {
                 interval.tick().await;

@@ -6,7 +6,9 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::{config, knowledge_graph};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_types::*;
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_changed;
 use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;
@@ -27,8 +29,8 @@ use kangentic_ui_conversation::layout::toast_container::ToastContainer;
 use kangentic_ui_knowledge_graph::knowledge_graph_detail_layer::KnowledgeGraphDetailLayer;
 use kangentic_ui_knowledge_graph::lazy_knowledge_graph::LazyKnowledgeGraph;
 use kangentic_ui_pop_out::app::{
-    AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, TaskChanges, TaskWindowLayer,
-    TaskWindows,
+    AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, TaskChanges,
+    TaskWindowLayer, TaskWindows,
 };
 use kangentic_ui_stats::lazy_stats_dashboard::LazyStatsDashboard;
 use kangentic_ui_stores::config::ConfigState;
@@ -49,11 +51,17 @@ use kangentic_ui_terminal::use_monitor_detail_ownership::use_monitor_detail_owne
 use kangentic_ui_window_manager::bridge::use_detail_ownership_sync::{
     DetailOwnership, use_detail_ownership_sync,
 };
-use kangentic_ui_window_manager::dnd::use_window_resize::{DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX};
+use kangentic_ui_window_manager::dnd::use_window_resize::{
+    DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX,
+};
 use kangentic_ui_window_manager::store::geometry::ContainerSize;
-use kangentic_ui_window_manager::store::monitor_anchor::{monitor_detail_anchor, parse_monitor_anchor};
+use kangentic_ui_window_manager::store::monitor_anchor::{
+    monitor_detail_anchor, parse_monitor_anchor,
+};
 use kangentic_ui_window_manager::store::window_store::{OpenWindow, WindowStoreState};
-use kangentic_ui_window_manager::{TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions};
+use kangentic_ui_window_manager::{
+    TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions,
+};
 use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
 use kangentic_ui_workflows::workflows_detail_layer::WorkflowsDetailLayer;
 use kangentic_ui_workflows::workflows_page_body::WorkflowsPageBody;
@@ -130,13 +138,17 @@ pub fn follow_knowledge_graph(app: &App) -> Vec<Subscription> {
     let (streams, builds, changes, configs) = (graph(), graph(), graph(), graph());
     vec![
         app.windows
-            .hear(move |push: knowledge_graph::OnAnswerStream| streams.apply_answer_stream(push.event)),
+            .hear(move |push: knowledge_graph::OnAnswerStream| {
+                streams.apply_answer_stream(push.event)
+            }),
         app.windows
             .hear(move |push: knowledge_graph::OnGraphBuildProgress| {
                 builds.apply_build_progress(&push.project_id, push.progress);
             }),
         app.windows
-            .hear(move |push: knowledge_graph::OnGraphChanged| changes.apply_graph_changed(&push.project_id)),
+            .hear(move |push: knowledge_graph::OnGraphChanged| {
+                changes.apply_graph_changed(&push.project_id)
+            }),
         app.windows
             .hear(move |_: config::OnChanged| configs.apply_config_changed()),
     ]
@@ -223,10 +235,13 @@ impl AppStores for Links {
     }
 
     fn mark_session_exited(&self, session_id: &str, exit_code: Number) {
-        self.app().stores.replica.update_session(session_id, |session| {
-            session.status = SessionStatus::Exited;
-            session.exit_code = Some(exit_code);
-        });
+        self.app()
+            .stores
+            .replica
+            .update_session(session_id, |session| {
+                session.status = SessionStatus::Exited;
+                session.exit_code = Some(exit_code);
+            });
     }
 
     fn mark_first_output(&self, session_id: &str) {
@@ -285,7 +300,12 @@ impl AppStores for Links {
             .set(|state| state.hydrate_view(saved.as_object()));
     }
 
-    fn apply_monitor_activity(&self, session_id: &str, state: ActivityState, reason: ActivityReason) {
+    fn apply_monitor_activity(
+        &self,
+        session_id: &str,
+        state: ActivityState,
+        reason: ActivityReason,
+    ) {
         self.app()
             .stores
             .monitor
@@ -421,14 +441,17 @@ impl TaskWindows for Links {
 
     fn use_task_pop_out_sync(&self) {
         let app = &self.app().windows;
-        let ownership =
-            DetailOwnership::new(app.layers.monitor.clone(), TaskDetailHost::TaskPopOut, |anchor| {
+        let ownership = DetailOwnership::new(
+            app.layers.monitor.clone(),
+            TaskDetailHost::TaskPopOut,
+            |anchor| {
                 let detail = parse_monitor_anchor(anchor)?;
                 Some(TaskDetailOwnershipSyncOwnedEntry {
                     project_id: detail.project_id.to_owned(),
                     task_id: detail.task_id.to_owned(),
                 })
-            });
+            },
+        );
         use_detail_ownership_sync(app, ownership);
     }
 
@@ -499,7 +522,11 @@ impl AppScreens for Links {
         }
     }
 
-    fn centered_spinner(&self, class: Option<&'static str>, test_id: Option<&'static str>) -> Element {
+    fn centered_spinner(
+        &self,
+        class: Option<&'static str>,
+        test_id: Option<&'static str>,
+    ) -> Element {
         let test_id = test_id.map(str::to_owned);
         rsx! {
             CenteredSpinner { class: class.unwrap_or("h-full"), test_id }
@@ -512,7 +539,12 @@ impl AppScreens for Links {
         }
     }
 
-    fn panel_error_boundary(&self, panel: &'static str, message: String, children: Element) -> Element {
+    fn panel_error_boundary(
+        &self,
+        panel: &'static str,
+        message: String,
+        children: Element,
+    ) -> Element {
         rsx! {
             PanelErrorBoundary { panel, message, {children} }
         }
@@ -674,7 +706,12 @@ impl AppScreens for Links {
         }
     }
 
-    fn warm_diff(&self, original: &'static str, modified: &'static str, on_drawn: Callback) -> Element {
+    fn warm_diff(
+        &self,
+        original: &'static str,
+        modified: &'static str,
+        on_drawn: Callback,
+    ) -> Element {
         rsx! {
             WarmDiff { original, modified, on_drawn }
         }

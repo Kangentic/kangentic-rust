@@ -35,15 +35,25 @@ fn paired<'copies>(
 
 /// How many artifacts a task has. A link and its local copy are one.
 #[must_use]
-pub fn task_artifact_count(links: &[TaskArtifact], local_artifacts: &[LocalArtifactSummary]) -> usize {
+pub fn task_artifact_count(
+    links: &[TaskArtifact],
+    local_artifacts: &[LocalArtifactSummary],
+) -> usize {
     paired(links, local_artifacts).own_cards.len() + links.len()
 }
 
 /// The local artifact the view opens on when a task has one artifact. `None` for a link with no copy.
 #[must_use]
-pub fn only_artifact_id(links: &[TaskArtifact], local_artifacts: &[LocalArtifactSummary]) -> Option<String> {
+pub fn only_artifact_id(
+    links: &[TaskArtifact],
+    local_artifacts: &[LocalArtifactSummary],
+) -> Option<String> {
     let pairs = paired(links, local_artifacts);
-    let copy = || links.first().and_then(|link| pairs.copy_by_link.get(&link.url));
+    let copy = || {
+        links
+            .first()
+            .and_then(|link| pairs.copy_by_link.get(&link.url))
+    };
     pairs
         .own_cards
         .first()
@@ -148,7 +158,9 @@ fn ArtifactRowText(name: String, version: Option<Number>, published: bool, age: 
 }
 
 fn open_link_in_default_browser(app: &ArtifactsApp, url: &str) {
-    drop(app.ask(OpenExternal { url: url.to_owned() }));
+    drop(app.ask(OpenExternal {
+        url: url.to_owned(),
+    }));
 }
 
 /// A row of the chip's menu, before it is sorted.
@@ -198,7 +210,8 @@ pub fn ArtifactsCardChip(task: Shared<Task>, #[props(into)] test_id: String) -> 
             let link_items = list_artifacts(links, name_of.as_ref().map(|name_of| name_of as _));
             let pairs = paired(links, local_of(task));
             let own = pairs.own_cards.iter().map(|artifact| {
-                let (app, task_id, artifact_id) = (app.clone(), task_id.clone(), artifact.id.clone());
+                let (app, task_id, artifact_id) =
+                    (app.clone(), task_id.clone(), artifact.id.clone());
                 MenuRow {
                     sort_time: artifact.updated_at.clone(),
                     item: LinkListItem {

@@ -14,7 +14,8 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_core::adapter::{
     AgentAdapter, AgentFacts, Asked, Conversation, Feature, ParsedSubagentUsage, ParsedTranscript,
     ParsedTranscriptWindow, PromptDelivery, QueuedUserMessage, RemoteExecution, RunTranscript,
-    SpawnCommandOptions, SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, WindowRequest,
+    SpawnCommandOptions, SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn,
+    WindowRequest,
 };
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::conversation::{
@@ -26,8 +27,8 @@ use kangentic_retrieval_worker::agents::{Places, WorkerAgents};
 use kangentic_retrieval_worker::archive::{ArchiveFiles, SourceStat};
 use kangentic_shared_types::{
     AgentCapabilities, AgentExecutionServer, AgentRemoteExecutionInfo, Number, PermissionMode,
-    RemoteServerStatus, ResolvedExecutionTarget, TranscriptPageUnavailableReason, TranscriptToolCounts,
-    TranscriptUsage,
+    RemoteServerStatus, ResolvedExecutionTarget, TranscriptPageUnavailableReason,
+    TranscriptToolCounts, TranscriptUsage,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -164,11 +165,19 @@ fn question(name: &str, conversation: &Conversation) -> Value {
         reported_path,
         ..
     } = conversation;
-    json!([name, agent_session_id, kind_of(place.as_ref()), reported_path])
+    json!([
+        name,
+        agent_session_id,
+        kind_of(place.as_ref()),
+        reported_path
+    ])
 }
 
 fn path_of(conversation: &Conversation) -> String {
-    let reported = conversation.reported_path.clone().filter(|path| !path.is_empty());
+    let reported = conversation
+        .reported_path
+        .clone()
+        .filter(|path| !path.is_empty());
     reported.unwrap_or_else(|| format!("/t/{}.jsonl", conversation.agent_session_id))
 }
 
@@ -238,7 +247,11 @@ impl Places for World {
 }
 
 /// The facts of an agent that declares nothing it can leave out.
-fn plain_facts(name: &'static str, display_name: &'static str, session_type: &'static str) -> AgentFacts {
+fn plain_facts(
+    name: &'static str,
+    display_name: &'static str,
+    session_type: &'static str,
+) -> AgentFacts {
     AgentFacts {
         name,
         display_name,
@@ -427,8 +440,13 @@ impl AgentAdapter for ScriptedAgent {
             place,
             reported_path,
         } = &conversation;
-        self.world
-            .ask(json!(["locate", id, cwd, kind_of(place.as_ref()), reported_path]));
+        self.world.ask(json!([
+            "locate",
+            id,
+            cwd,
+            kind_of(place.as_ref()),
+            reported_path
+        ]));
         let is_there = id == "vanished" || self.world.files.bytes(&path_of(&conversation)).is_ok();
         let located = match id.as_str() {
             "broken" => Err(Caught::named("Error", "no home")),
@@ -470,8 +488,13 @@ impl AgentAdapter for ScriptedAgent {
         }
         let id = &conversation.agent_session_id;
         let seen = &window.attributed_message_ids;
-        self.world
-            .ask(json!(["window", id, window.start_byte, window.max_bytes, seen]));
+        self.world.ask(json!([
+            "window",
+            id,
+            window.start_byte,
+            window.max_bytes,
+            seen
+        ]));
         let path = path_of(&conversation);
         let parsed = match self.world.files.bytes(&path) {
             Ok(bytes) => window_of(&bytes, id, window).map(|parsed| ParsedTranscriptWindow {
@@ -499,7 +522,11 @@ impl AgentAdapter for ScriptedAgent {
             conversation.reported_path
         ]));
         let path = format!("{}.queued", path_of(&conversation));
-        let held = self.world.files.bytes(&path).unwrap_or_else(|_| b"[]".to_vec());
+        let held = self
+            .world
+            .files
+            .bytes(&path)
+            .unwrap_or_else(|_| b"[]".to_vec());
         let messages: Vec<Value> = serde_json::from_slice(&held).unwrap();
         let message = |message: &Value| QueuedUserMessage {
             text: member(message, "text"),
@@ -610,7 +637,10 @@ impl AgentAdapter for ScriptedAgent {
         )
     }
 
-    fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
+    fn stat_subagent_transcripts(
+        &self,
+        conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
         self.ask("stats", conversation);
         let (path, _) = self.subagent_file(conversation);
         let stat = ArchiveFiles::stat(&self.world.files, &path).ok()?;
@@ -623,7 +653,10 @@ impl AgentAdapter for ScriptedAgent {
         })
     }
 
-    fn parse_subagent_usage(&self, conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         self.ask("subagents", &conversation);
         let (_, contents) = self.subagent_file(&conversation);
         let parsed = contents.map_or_else(
@@ -641,13 +674,21 @@ impl AgentAdapter for ScriptedAgent {
         Some(Box::pin(std::future::ready(parsed)))
     }
 
-    fn detect(&self, _override_path: Option<&str>, _options: DetectOptions) -> Asked<Arc<AgentInfo>> {
+    fn detect(
+        &self,
+        _override_path: Option<&str>,
+        _options: DetectOptions,
+    ) -> Asked<Arc<AgentInfo>> {
         unreachable!("no CLI is looked for")
     }
 
     fn invalidate_detection_cache(&self) {}
 
-    fn discover_capabilities(&self, _cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        _cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         unreachable!("no CLI is asked")
     }
 

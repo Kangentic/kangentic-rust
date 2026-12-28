@@ -36,8 +36,12 @@ impl Listeners {
         // One of them can start or end another, so none is held while they run.
         let hears: Vec<_> = {
             let list = self.list.borrow();
-            let on_channel = list.iter().filter(|listener| listener.channel == push.channel);
-            on_channel.map(|listener| Rc::clone(&listener.hear)).collect()
+            let on_channel = list
+                .iter()
+                .filter(|listener| listener.channel == push.channel);
+            on_channel
+                .map(|listener| Rc::clone(&listener.hear))
+                .collect()
         };
         for hear in hears {
             hear(push.params.clone());

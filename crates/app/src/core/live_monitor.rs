@@ -21,7 +21,10 @@ use tokio::sync::oneshot;
 use super::live_sessions::{LiveSessions, SessionsAfar};
 
 /// When a row of the monitor may be another one: `schedulePush` of `monitor.ts`, for the events of the sessions.
-pub fn hear_for_the_monitor(manager: &SessionManager, monitor: &MonitorMessages) -> Vec<Subscription> {
+pub fn hear_for_the_monitor(
+    manager: &SessionManager,
+    monitor: &MonitorMessages,
+) -> Vec<Subscription> {
     let kinds = [
         EventKind::SessionChanged,
         EventKind::SessionRemoved,
@@ -75,7 +78,9 @@ impl MonitorSessions for SessionsAfar {
     }
 
     fn usage(&self, session_id: &str) -> Option<SessionUsage> {
-        self.of(session_id, |manager, id| manager.telemetry().usage_of_session(id))
+        self.of(session_id, |manager, id| {
+            manager.telemetry().usage_of_session(id)
+        })
     }
 
     async fn output_peek(&self, session_id: &str) -> Result<Vec<String>, BoardError> {
@@ -84,7 +89,9 @@ impl MonitorSessions for SessionsAfar {
         self.0.tell(move |manager| {
             let peek = manager.output_peek(&id);
             tokio::task::spawn_local(async move {
-                let lines = peek.await.map_err(|error| BoardError::Other(error.to_string()));
+                let lines = peek
+                    .await
+                    .map_err(|error| BoardError::Other(error.to_string()));
                 // Nobody waits any more when this fails.
                 let _ = answer.send(lines);
             });
@@ -102,7 +109,9 @@ impl MonitorSessions for SessionsAfar {
                         ManagerEvent::OutputSeen { session_id } => {
                             SessionSignal::OutputSeen(session_id.clone())
                         }
-                        ManagerEvent::Exit { session_id, .. } => SessionSignal::Exited(session_id.clone()),
+                        ManagerEvent::Exit { session_id, .. } => {
+                            SessionSignal::Exited(session_id.clone())
+                        }
                         _ => return,
                     };
                     // Fails once nobody listens, and then the task below ends this.

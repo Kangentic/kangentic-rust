@@ -153,9 +153,10 @@ impl ManagerResizeGate {
             window_drag: RefCell::new(None),
             window_resizes: RefCell::new(None),
         });
-        let resizes = gate
-            .page
-            .listen(GateEvent::Resize, gate.calls(|gate, _| gate.on_window_resize()));
+        let resizes = gate.page.listen(
+            GateEvent::Resize,
+            gate.calls(|gate, _| gate.on_window_resize()),
+        );
         gate.window_resizes.replace(Some(resizes));
         Self(gate)
     }
@@ -195,7 +196,12 @@ impl Gate {
         })
     }
 
-    fn begin(&self, owner: &'static str, pointer_id: i32, on_abandoned: Call) -> ManagerResizeGesture {
+    fn begin(
+        &self,
+        owner: &'static str,
+        pointer_id: i32,
+        on_abandoned: Call,
+    ) -> ManagerResizeGesture {
         let gesture = Rc::new(OpenGesture {
             owner,
             pointer_id,
@@ -207,7 +213,10 @@ impl Gate {
             gestures.push(Rc::clone(&gesture));
             gestures.len()
         };
-        self.trace("manager-resize-begin", || json!({ "owner": owner, "open": open }));
+        self.trace(
+            "manager-resize-begin",
+            || json!({ "owner": owner, "open": open }),
+        );
         if self.listeners.borrow().is_empty() {
             let listeners = self.listen_to_pointers();
             self.listeners.replace(listeners);
@@ -286,7 +295,8 @@ impl Gate {
                 gate.sweep(PointerDown, pointer);
             }
         });
-        let on_release = |event| self.calls(move |gate, pointer| gate.after_release(event, pointer));
+        let on_release =
+            |event| self.calls(move |gate, pointer| gate.after_release(event, pointer));
         vec![
             self.page.listen(PointerMove, without_button(PointerMove)),
             self.page.listen(PointerOver, without_button(PointerOver)),
@@ -367,7 +377,8 @@ impl Gate {
 
     fn announce_soon(&self) {
         let announce = self.calls(|gate, ()| gate.announce_window_resize_end());
-        self.microtasks.queue_microtask(Box::new(move || announce(())));
+        self.microtasks
+            .queue_microtask(Box::new(move || announce(())));
     }
 
     /// Resizes the terminals, or does so with the drag that is still open.

@@ -12,8 +12,9 @@ use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BoardConfigGetShortcutsResultItem as SavedShortcut, BoardConfigGetShortcutsResultItemSource as Source,
-    BoardConfigSetShortcutsTarget as Target, ShortcutConfig,
+    BoardConfigGetShortcutsResultItem as SavedShortcut,
+    BoardConfigGetShortcutsResultItemSource as Source, BoardConfigSetShortcutsTarget as Target,
+    ShortcutConfig,
 };
 use kangentic_ui_backlog::asking::{ask, go_on};
 use kangentic_ui_common::segmented_control::SegmentedControl;
@@ -131,7 +132,9 @@ fn with_added(shortcuts: &[Shortcut], added: Shortcut) -> Vec<Shortcut> {
 }
 
 fn count_of(shortcuts: &[SavedShortcut], source: Source) -> usize {
-    let from_it = shortcuts.iter().filter(|shortcut| shortcut.source == source);
+    let from_it = shortcuts
+        .iter()
+        .filter(|shortcut| shortcut.source == source);
     from_it.count()
 }
 
@@ -303,7 +306,10 @@ impl Editor {
 
     /// Saves what is open. `false` when it is not complete.
     fn commit(&self) -> bool {
-        let Some(Draft { shortcut, is_new, .. }) = self.draft() else {
+        let Some(Draft {
+            shortcut, is_new, ..
+        }) = self.draft()
+        else {
             return true;
         };
         let (rows, is_save_failed) = {
@@ -590,7 +596,8 @@ pub fn ShortcutsTab() -> Element {
     let core = use_core();
     let shortcuts = use_store(tabs.board.store(), |board| board.shortcuts.clone());
     let redraw = use_hook(schedule_update);
-    let editor = use_hook(|| Editor::new(shortcuts.clone(), core, tabs, app.toasts.clone(), redraw));
+    let editor =
+        use_hook(|| Editor::new(shortcuts.clone(), core, tabs, app.toasts.clone(), redraw));
     editor.follow(&shortcuts);
     // Taking a field that has the keyboard away tells nobody that it was left.
     use_drop({

@@ -14,8 +14,8 @@ use kangentic_shared_domain::git::{IMAGE_PREVIEW_MAX_BYTES, is_git_lfs_pointer};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     Bytes, GitDiffFileEntry, GitDiffFilesInput, GitDiffFilesResult, GitDiffRange, GitDiffScope,
-    GitDiffStatus, GitFileContentInput, GitFileContentResult, GitFileImageInput, GitImageContentResult,
-    GitImageSide, Number, OrUnknown,
+    GitDiffStatus, GitFileContentInput, GitFileContentResult, GitFileImageInput,
+    GitImageContentResult, GitImageSide, Number, OrUnknown,
 };
 use serde::Serialize;
 
@@ -136,7 +136,9 @@ impl DiffService {
         let parent = js::trim(&output).to_owned();
         // As in the original, an empty answer counts as unknown the next time.
         if !parent.is_empty() {
-            self.known().parents.insert(commit_oid.to_owned(), parent.clone());
+            self.known()
+                .parents
+                .insert(commit_oid.to_owned(), parent.clone());
         }
         parent
     }
@@ -164,10 +166,12 @@ impl DiffService {
         };
         let (ref_base, creation_point) = tokio::join!(ref_base, branch_creation_point(git));
         let mut fork_point = ref_base.clone();
-        if let Some(created_at) = creation_point.filter(|created_at| ref_base.as_ref() != Some(created_at))
+        if let Some(created_at) =
+            creation_point.filter(|created_at| ref_base.as_ref() != Some(created_at))
             && merge_base_of(git, &created_at, "HEAD").await.as_ref() == Some(&created_at)
             && (ref_base.is_none()
-                || merge_base_of(git, ref_base.as_deref().unwrap_or_default(), &created_at).await == ref_base)
+                || merge_base_of(git, ref_base.as_deref().unwrap_or_default(), &created_at).await
+                    == ref_base)
         {
             fork_point = Some(created_at);
         }
@@ -213,7 +217,10 @@ impl DiffService {
     }
 
     /// `getDiffFiles(input)`: the changed files, and then the ones git does not track.
-    pub async fn get_diff_files(&self, input: &GitDiffFilesInput) -> Result<GitDiffFilesResult, GitError> {
+    pub async fn get_diff_files(
+        &self,
+        input: &GitDiffFilesInput,
+    ) -> Result<GitDiffFilesResult, GitError> {
         if !is_safe_revision(input.commit_oid.as_deref(), input.range.as_ref()) {
             let refusal = "Refused a diff request whose commit or range is not a commit hash";
             return Err(PlainError::new(refusal).into());
@@ -253,7 +260,10 @@ impl DiffService {
         })
     }
 
-    async fn count_untracked_entries(&self, paths: Vec<String>) -> Result<Vec<GitDiffFileEntry>, GitError> {
+    async fn count_untracked_entries(
+        &self,
+        paths: Vec<String>,
+    ) -> Result<Vec<GitDiffFileEntry>, GitError> {
         if paths.is_empty() {
             return Ok(Vec::new());
         }
@@ -286,7 +296,12 @@ impl DiffService {
         let counts = count_lines_in_files(&self.git.parts().files, &absolute_paths, |error| {
             if told.is_first(error) {
                 let tags = [("stage", "untracked_count")];
-                report(self.git.worktree_reporter(), error, &tags, ReportLevel::Warning);
+                report(
+                    self.git.worktree_reporter(),
+                    error,
+                    &tags,
+                    ReportLevel::Warning,
+                );
             }
         })
         .await;
@@ -461,7 +476,9 @@ impl DiffService {
                     .await
                     .map(|file| match file {
                         RemoteWorkingFile::Bytes { bytes, .. } => into_text(bytes),
-                        RemoteWorkingFile::TooLarge { .. } | RemoteWorkingFile::Missing => String::new(),
+                        RemoteWorkingFile::TooLarge { .. } | RemoteWorkingFile::Missing => {
+                            String::new()
+                        }
                     }),
                 None => {
                     let read = self.git.on_disk(move |files| {
@@ -513,7 +530,11 @@ impl DiffService {
         }
     }
 
-    async fn read_revision_image(&self, name: &str, known: Option<&str>) -> Result<GitImageSide, GitError> {
+    async fn read_revision_image(
+        &self,
+        name: &str,
+        known: Option<&str>,
+    ) -> Result<GitImageSide, GitError> {
         let known = known.and_then(|known| known.strip_prefix(BLOB_FINGERPRINT_PREFIX));
         let options = GitObjectReadOptions {
             known_object_id: known.map(str::to_owned),
@@ -533,7 +554,9 @@ impl DiffService {
                 size: size.into(),
                 fingerprint: fingerprint(&object_id),
             },
-            GitObjectRead::Blob { object_id, bytes } => side_from_bytes(bytes, fingerprint(&object_id)),
+            GitObjectRead::Blob { object_id, bytes } => {
+                side_from_bytes(bytes, fingerprint(&object_id))
+            }
         })
     }
 
@@ -576,7 +599,9 @@ impl DiffService {
         path: &str,
         known: Option<&str>,
     ) -> Result<GitImageSide, GitError> {
-        let file = remote.read_working_file(path, IMAGE_PREVIEW_MAX_BYTES).await?;
+        let file = remote
+            .read_working_file(path, IMAGE_PREVIEW_MAX_BYTES)
+            .await?;
         let (size, mtime_ms) = match &file {
             RemoteWorkingFile::Missing => return Ok(GitImageSide::Unreadable),
             RemoteWorkingFile::Bytes { bytes, mtime_ms } => (bytes.len() as u64, *mtime_ms),
@@ -608,7 +633,9 @@ impl DiffService {
             return Ok(format!("{settled}{RACY_FINGERPRINT_SUFFIX}"));
         }
         if known == Some(settled.as_str()) {
-            return Err(GitImageSide::Unchanged { fingerprint: settled });
+            return Err(GitImageSide::Unchanged {
+                fingerprint: settled,
+            });
         }
         Ok(settled)
     }
@@ -688,7 +715,10 @@ static CREATED_FROM: LazyLock<JsRegex> =
 
 /// `branchCreationPoint(git)`: the commit the branch was made on, while git still remembers.
 async fn branch_creation_point(git: &GitClient) -> Option<String> {
-    let output = git.raw(&["symbolic-ref", "-q", "--short", "HEAD"]).await.ok()?;
+    let output = git
+        .raw(&["symbolic-ref", "-q", "--short", "HEAD"])
+        .await
+        .ok()?;
     let branch = js::trim(&output);
     if branch.is_empty() {
         return None;
@@ -740,7 +770,8 @@ fn parse_name_status(output: &str) -> HashMap<String, NamedStatus> {
     statuses
 }
 
-static BRACED_RENAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^(.*)\{(.*) => (.*?)\}(.*)$", ""));
+static BRACED_RENAME: LazyLock<JsRegex> =
+    LazyLock::new(|| JsRegex::new(r"^(.*)\{(.*) => (.*?)\}(.*)$", ""));
 static BARE_RENAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^(.+) => (.+)$", ""));
 static SLASHES: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\/{2,}", "g"));
 
@@ -791,7 +822,10 @@ fn entry_of(file: GitDiffFile, statuses: &HashMap<String, NamedStatus>) -> GitDi
     }
 }
 
-fn untracked_entries(paths: Vec<String>, counts: impl Iterator<Item = (u64, bool)>) -> Vec<GitDiffFileEntry> {
+fn untracked_entries(
+    paths: Vec<String>,
+    counts: impl Iterator<Item = (u64, bool)>,
+) -> Vec<GitDiffFileEntry> {
     let entries = paths
         .into_iter()
         .zip(counts)

@@ -27,8 +27,12 @@ impl ResumeBlockReason {
     #[must_use]
     pub const fn message(self) -> Message {
         match self {
-            Self::Todo => msg!("This task is in To Do. Move it to another column to start its agent."),
-            Self::Done => msg!("This task is complete. Move it out of Done to continue working on it."),
+            Self::Todo => {
+                msg!("This task is in To Do. Move it to another column to start its agent.")
+            }
+            Self::Done => {
+                msg!("This task is complete. Move it out of Done to continue working on it.")
+            }
             Self::Archived => {
                 msg!("This task is archived. Restore it to the board to continue working on it.")
             }
@@ -56,7 +60,10 @@ impl ResumeBlockReason {
 }
 
 #[must_use]
-pub fn resume_block_reason(lane_role: Option<SwimlaneRole>, is_archived: bool) -> Option<ResumeBlockReason> {
+pub fn resume_block_reason(
+    lane_role: Option<SwimlaneRole>,
+    is_archived: bool,
+) -> Option<ResumeBlockReason> {
     match lane_role {
         Some(SwimlaneRole::Todo) => Some(ResumeBlockReason::Todo),
         Some(SwimlaneRole::Done) => Some(ResumeBlockReason::Done),
@@ -96,7 +103,9 @@ pub fn task_session_states_of<'a, Row: SessionRow + 'a>(
             continue;
         }
         if is_paused_task_session(session) {
-            states.paused_session_id_by_task_id.insert(task_id, session.id());
+            states
+                .paused_session_id_by_task_id
+                .insert(task_id, session.id());
         } else if is_live_session_status(session.status()) {
             states.live_task_ids.insert(task_id);
         }
@@ -110,7 +119,9 @@ pub fn task_session_states_of<'a, Row: SessionRow + 'a>(
 
 #[must_use]
 pub fn is_task_paused<Row: SessionRow>(sessions: &[Row], task_id: &str) -> bool {
-    let of_task = sessions.iter().filter(|session| session.task_id() == task_id);
+    let of_task = sessions
+        .iter()
+        .filter(|session| session.task_id() == task_id);
     !task_session_states_of(of_task)
         .paused_session_id_by_task_id
         .is_empty()
@@ -126,7 +137,11 @@ text_enum! {
 
 /// What the button that pauses and resumes a task's agent does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(tag = "direction", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "direction",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum SessionToggleOffer {
     Pause,
     Resume {
@@ -163,7 +178,11 @@ pub fn session_toggle_offer(
 }
 
 #[must_use]
-pub fn is_resume_offered(has_paused_session: bool, task: &Task, lane_role: Option<SwimlaneRole>) -> bool {
+pub fn is_resume_offered(
+    has_paused_session: bool,
+    task: &Task,
+    lane_role: Option<SwimlaneRole>,
+) -> bool {
     has_paused_session && resume_block_reason_for_task(task, lane_role).is_none()
 }
 

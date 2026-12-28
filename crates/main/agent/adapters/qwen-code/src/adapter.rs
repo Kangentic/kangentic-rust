@@ -13,8 +13,8 @@ use kangentic_agent_common::agent::cli_print::{CliStart, RunCliPrintOptions};
 use kangentic_agent_common::agent::cli_target::{CliPlace, RunVariables, place_from_stored};
 use kangentic_agent_launch::answer::run_cli_print_answer;
 use kangentic_agent_launch::conversation::{
-    CallWindow, MAX_PARSE_SOURCE_BYTES, RunTranscriptInput, TranscriptPageRead, TranscriptPageReadRequest,
-    resolve_run_transcript_path,
+    CallWindow, MAX_PARSE_SOURCE_BYTES, RunTranscriptInput, TranscriptPageRead,
+    TranscriptPageReadRequest, resolve_run_transcript_path,
 };
 use kangentic_agent_launch::disk::Disk;
 use kangentic_agent_launch::folders::SharedFolderHolds;
@@ -25,8 +25,8 @@ use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_types::{
-    AgentCapabilities, AgentPermissionEntry, AnswerCapabilities, Number, PermissionMode, StoredCliTarget,
-    SubmissionContext, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentPermissionEntry, AnswerCapabilities, Number, PermissionMode,
+    StoredCliTarget, SubmissionContext, TranscriptToolCounts, TranscriptUsage,
 };
 use tokio::task::spawn_blocking;
 
@@ -144,7 +144,12 @@ impl QwenAdapter {
             },
             detector: detector(&services),
             trust: Arc::new(trust),
-            tracking: SettingsTrackingLedger::new(Arc::clone(off_main), Arc::clone(disk), platform, ".qwen"),
+            tracking: SettingsTrackingLedger::new(
+                Arc::clone(off_main),
+                Arc::clone(disk),
+                platform,
+                ".qwen",
+            ),
             hook_holds: SharedFolderHolds::new(platform),
             submissions: QwenSubmissions::default(),
             tool_calls: Arc::default(),
@@ -158,8 +163,14 @@ impl QwenAdapter {
         let entries = [
             (PermissionMode::Plan, "Plan (Read-Only Research)"),
             (PermissionMode::Default, "Default (Confirm Actions)"),
-            (PermissionMode::AcceptEdits, "Auto Edit (Auto-Approve Edits)"),
-            (PermissionMode::Auto, "Auto (Classifier Approves Safe Actions)"),
+            (
+                PermissionMode::AcceptEdits,
+                "Auto Edit (Auto-Approve Edits)",
+            ),
+            (
+                PermissionMode::Auto,
+                "Auto (Classifier Approves Safe Actions)",
+            ),
             (PermissionMode::BypassPermissions, "YOLO (Auto-Approve All)"),
         ];
         let entry = |(mode, label): (PermissionMode, &str)| AgentPermissionEntry {
@@ -223,7 +234,8 @@ impl QwenAdapter {
         cli_target: &StoredCliTarget,
     ) -> Vec<String> {
         let place = place_from_stored(cli_target).filter(CliPlace::is_ssh);
-        let transcript = place.map(|place| self.home.transcript(agent_session_id, cwd, Some(&place)));
+        let transcript =
+            place.map(|place| self.home.transcript(agent_session_id, cwd, Some(&place)));
         transcript.into_iter().collect()
     }
 
@@ -238,7 +250,11 @@ impl QwenAdapter {
         )
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -254,7 +270,11 @@ impl QwenAdapter {
     ///
     /// # Errors
     /// When the file of trusted folders cannot be written.
-    pub async fn ensure_trust(&self, working_directory: &str, place: Option<&CliPlace>) -> io::Result<()> {
+    pub async fn ensure_trust(
+        &self,
+        working_directory: &str,
+        place: Option<&CliPlace>,
+    ) -> io::Result<()> {
         let (trust, folder, owned_place) = (
             Arc::clone(&self.trust),
             working_directory.to_owned(),
@@ -328,7 +348,9 @@ impl QwenAdapter {
         cwd: &str,
         place: Option<&CliPlace>,
     ) -> Option<String> {
-        let path = self.transcript_off_thread(agent_session_id, cwd, place).await?;
+        let path = self
+            .transcript_off_thread(agent_session_id, cwd, place)
+            .await?;
         let exists = || {
             let (disk, path) = (Arc::clone(&self.services.disk), path.clone());
             async move {
@@ -413,7 +435,13 @@ impl QwenAdapter {
     ) -> TranscriptPageRead {
         let path = self.home.transcript(agent_session_id, cwd, place);
         let now_ms = || self.now_ms();
-        read_transcript_page(&*self.services.disk, &now_ms, agent_session_id, &path, request)
+        read_transcript_page(
+            &*self.services.disk,
+            &now_ms,
+            agent_session_id,
+            &path,
+            request,
+        )
     }
 
     /// `parseTranscriptWindow(agentSessionId, cwd, startByte, maxBytes, attributedMessageIds, place)`
@@ -428,7 +456,14 @@ impl QwenAdapter {
     ) -> ParsedTranscriptWindow {
         let path = self.home.transcript(agent_session_id, cwd, place);
         let (disk, now_ms) = (&*self.services.disk, || self.now_ms());
-        parse_transcript_window(disk, &now_ms, agent_session_id, &path, start_byte, max_bytes)
+        parse_transcript_window(
+            disk,
+            &now_ms,
+            agent_session_id,
+            &path,
+            start_byte,
+            max_bytes,
+        )
     }
 
     /// Reads the conversation of a run off the calling thread.
@@ -438,8 +473,9 @@ impl QwenAdapter {
         read: impl FnOnce(&dyn Disk, &str) -> Option<Read> + Send + 'static,
     ) -> Option<Read> {
         let (disk, platform) = (&self.services.disk, self.services.platform);
-        let locate =
-            |id: &str, cwd: &str, place: Option<&CliPlace>| self.transcript_off_thread(id, cwd, place);
+        let locate = |id: &str, cwd: &str, place: Option<&CliPlace>| {
+            self.transcript_off_thread(id, cwd, place)
+        };
         let path = resolve_run_transcript_path(disk, platform, input, locate).await?;
         let disk = Arc::clone(disk);
         spawn_blocking(move || read(&*disk, &path)).await.ok()?
@@ -468,8 +504,10 @@ impl QwenAdapter {
         window: CallWindow,
     ) -> Option<IndexMap<String, Number>> {
         let calls = Arc::clone(&self.tool_calls);
-        self.of_run(input, move |disk, path| calls.result_tokens(disk, path, window))
-            .await
+        self.of_run(input, move |disk, path| {
+            calls.result_tokens(disk, path, window)
+        })
+        .await
     }
 
     /// `proveConversationGone(params)`

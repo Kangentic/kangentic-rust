@@ -21,8 +21,8 @@ mod quietly {
     use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::WindowsAndMessaging::{
-        ASFW_ANY, AllowSetForegroundWindow, CallNextHookEx, HCBT_ACTIVATE, HHOOK, SetWindowsHookExW,
-        UnhookWindowsHookEx, WH_CBT,
+        ASFW_ANY, AllowSetForegroundWindow, CallNextHookEx, HCBT_ACTIVATE, HHOOK,
+        SetWindowsHookExW, UnhookWindowsHookEx, WH_CBT,
     };
 
     /// Windows lets a program come to the front only when the one that a person just started allows it.
@@ -60,7 +60,8 @@ mod quietly {
     impl NoneActivated {
         pub fn new() -> windows::core::Result<Self> {
             // SAFETY: the hook is for this thread alone, so its function needs no library, and lives in this program.
-            let hook = unsafe { SetWindowsHookExW(WH_CBT, Some(refuse), None, GetCurrentThreadId()) };
+            let hook =
+                unsafe { SetWindowsHookExW(WH_CBT, Some(refuse), None, GetCurrentThreadId()) };
             hook.map(Self)
         }
     }
@@ -125,24 +126,32 @@ mod on_windows {
             },
         ))?;
         let closed = tell.clone();
-        toast.Dismissed(
-            &TypedEventHandler::<ToastNotification, ToastDismissedEventArgs>::new(move |_, why| {
-                let timed_out = why.as_ref().map(ToastDismissedEventArgs::Reason).transpose()?;
-                if timed_out != Some(ToastDismissalReason::TimedOut) {
-                    let _ = closed.send(NoticeEnd::Closed);
-                }
-                Ok(())
-            }),
-        )?;
+        toast.Dismissed(&TypedEventHandler::<
+            ToastNotification,
+            ToastDismissedEventArgs,
+        >::new(move |_, why| {
+            let timed_out = why
+                .as_ref()
+                .map(ToastDismissedEventArgs::Reason)
+                .transpose()?;
+            if timed_out != Some(ToastDismissalReason::TimedOut) {
+                let _ = closed.send(NoticeEnd::Closed);
+            }
+            Ok(())
+        }))?;
         toast.Failed(
             &TypedEventHandler::<ToastNotification, ToastFailedEventArgs>::new(move |_, why| {
-                let code = why.as_ref().map(ToastFailedEventArgs::ErrorCode).transpose()?;
+                let code = why
+                    .as_ref()
+                    .map(ToastFailedEventArgs::ErrorCode)
+                    .transpose()?;
                 let why = code.map(|code| code.message()).unwrap_or_default();
                 let _ = tell.send(NoticeEnd::Failed(why));
                 Ok(())
             }),
         )?;
-        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)?;
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?
+            .Show(&toast)?;
         // The notice is held until here, so that it can still be clicked.
         let end = told.recv().await.unwrap_or(NoticeEnd::Closed);
         drop(toast);
@@ -191,21 +200,21 @@ mod on_windows {
 
     /// The part of the page as a JPEG in base64, as sharp as it is on the screen.
     pub async fn capture(window: &WebviewWindow, place: Place) -> Result<Option<String>, Error> {
-        let clip =
-            json!({ "x": place.x, "y": place.y, "width": place.width, "height": place.height, "scale": 1 });
+        let clip = json!({ "x": place.x, "y": place.y, "width": place.width, "height": place.height, "scale": 1 });
         let asked = json!({ "format": "jpeg", "quality": 90, "clip": clip }).to_string();
         let (tell, told) = oneshot::channel();
         let tell = Mutex::new(Some(tell));
         window.with_webview(move |webview| {
-            let answered =
-                CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |code, answer| {
+            let answered = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                move |code, answer| {
                     let answer = code.map(|()| answer);
                     if let Some(tell) = tell.lock().unwrap_or_else(PoisonError::into_inner).take() {
                         // Fails only when nobody waits any more.
                         let _ = tell.send(answer);
                     }
                     Ok(())
-                }));
+                },
+            ));
             // SAFETY: Tauri runs this on the thread of the web view. Both texts outlive the call, and WebView2 keeps
             // its own reference to the handler.
             let sent = unsafe {
@@ -220,7 +229,10 @@ mod on_windows {
             }
         })?;
         let answer: Value = serde_json::from_str(&told.await??)?;
-        Ok(answer.get("data").and_then(Value::as_str).map(str::to_owned))
+        Ok(answer
+            .get("data")
+            .and_then(Value::as_str)
+            .map(str::to_owned))
     }
 }
 
@@ -244,7 +256,10 @@ mod elsewhere {
         // It waits for the person on a thread of its own.
         let waiting = tokio::task::spawn_blocking(move || {
             let mut shown = Notification::new();
-            shown.appname(TITLE).summary(&notice.title).body(&notice.body);
+            shown
+                .appname(TITLE)
+                .summary(&notice.title)
+                .body(&notice.body);
             #[cfg(target_os = "linux")]
             {
                 // The desktop takes the app's picture from there.
@@ -427,10 +442,18 @@ mod on_a_desktop {
         }
 
         #[zbus(signal)]
-        async fn action_invoked(emitter: &SignalEmitter<'_>, id: u32, action: &str) -> zbus::Result<()>;
+        async fn action_invoked(
+            emitter: &SignalEmitter<'_>,
+            id: u32,
+            action: &str,
+        ) -> zbus::Result<()>;
 
         #[zbus(signal)]
-        async fn notification_closed(emitter: &SignalEmitter<'_>, id: u32, reason: u32) -> zbus::Result<()>;
+        async fn notification_closed(
+            emitter: &SignalEmitter<'_>,
+            id: u32,
+            reason: u32,
+        ) -> zbus::Result<()>;
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -447,7 +470,10 @@ mod on_a_desktop {
                 .unwrap();
             let said = String::from_utf8_lossy(&ran.stdout);
             let why = String::from_utf8_lossy(&ran.stderr);
-            assert!(ran.status.success() && said.contains("1 passed"), "{said}{why}");
+            assert!(
+                ran.status.success() && said.contains("1 passed"),
+                "{said}{why}"
+            );
             return;
         }
         let (tell, mut told) = unbounded_channel();
@@ -472,7 +498,9 @@ mod on_a_desktop {
             is_silent,
             entry: "KangenticPort".to_owned(),
         };
-        let end = show_notice(notice("Click me", Some(true)), "").await.unwrap();
+        let end = show_notice(notice("Click me", Some(true)), "")
+            .await
+            .unwrap();
         assert_eq!(end, NoticeEnd::Clicked);
         assert_eq!(told.recv().await.unwrap(), shown("Click me", true));
         let end = show_notice(notice("Put me away", None), "").await.unwrap();

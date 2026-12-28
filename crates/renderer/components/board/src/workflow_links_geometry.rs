@@ -138,7 +138,12 @@ pub fn link_paths(links: &[LinkRequest], end_inset: f64) -> Vec<LinkPath> {
                 x: rim.x + end_inset,
                 y: rim.y,
             };
-            return curve(start, start.x + SAME_COLUMN_BOW, end.x + SAME_COLUMN_BOW, end);
+            return curve(
+                start,
+                start.x + SAME_COLUMN_BOW,
+                end.x + SAME_COLUMN_BOW,
+                end,
+            );
         }
         let direction = match sides.from {
             Side::Right => 1.0,

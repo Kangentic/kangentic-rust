@@ -77,7 +77,9 @@ pub(super) fn read_vault_items(
     for note in &snapshot.notes {
         match kind {
             VaultItemKind::Notes => items.extend(map_note(files, note, &mut index, &vault_root)),
-            VaultItemKind::Checklist => items.extend(map_checklist(files, note, &mut index, &vault_root)),
+            VaultItemKind::Checklist => {
+                items.extend(map_checklist(files, note, &mut index, &vault_root))
+            }
         }
     }
     Ok(VaultRead { vault_root, items })

@@ -12,7 +12,9 @@ use rusqlite::types::ValueRef;
 use serde_json::{Value, json};
 
 use super::apply::{ApplyContext, ColumnFieldResets, apply_board_config};
-use super::automations::{AutomationReading, holds_unreadable_automations, plan_column_automations};
+use super::automations::{
+    AutomationReading, holds_unreadable_automations, plan_column_automations,
+};
 use super::columns::BoardLanes;
 use super::priorities::{PriorityLevel, board_priority_levels};
 use super::split::split_board_config;
@@ -116,7 +118,8 @@ fn rows(connection: &Connection, table: &str) -> BTreeMap<i64, Values> {
             values.insert(column.clone(), value);
         }
         if table == "column_automations" {
-            let config: Value = serde_json::from_str(values["config_json"].as_str().unwrap()).unwrap();
+            let config: Value =
+                serde_json::from_str(values["config_json"].as_str().unwrap()).unwrap();
             values.insert("config_json".to_owned(), sorted(config));
         }
         Ok((row.get(0)?, values))
@@ -153,7 +156,9 @@ pub(crate) fn changes(before: &Tables, after: &Tables) -> Value {
                 .collect();
             let cleared: Vec<&String> = is
                 .iter()
-                .filter(|(column, value)| value.is_null() && old(column).is_some_and(|old| !old.is_null()))
+                .filter(|(column, value)| {
+                    value.is_null() && old(column).is_some_and(|old| !old.is_null())
+                })
                 .map(|(column, _)| column)
                 .collect();
             list.push(json!([number, values, cleared]));
@@ -186,7 +191,11 @@ fn leaves_the_same_board_and_the_same_files() {
         let mut levels = board_priority_levels(None, "p");
         let mut answers = Vec::new();
         for step in case.argument::<Vec<Vec<Value>>>(0) {
-            let texts = || step[1..].iter().map(|value| value.as_str().unwrap().to_owned());
+            let texts = || {
+                step[1..]
+                    .iter()
+                    .map(|value| value.as_str().unwrap().to_owned())
+            };
             let values = |index: usize| step.get(index).and_then(Value::as_object);
             match step[0].as_str().unwrap() {
                 "sql" => {
@@ -196,7 +205,8 @@ fn leaves_the_same_board_and_the_same_files() {
                 }
                 "levels" => levels = texts().map(PriorityLevel).collect(),
                 "split" => {
-                    let board = BoardLanes::read(&connection, &stamps, &log, levels.clone()).unwrap();
+                    let board =
+                        BoardLanes::read(&connection, &stamps, &log, levels.clone()).unwrap();
                     let split = split_board_config(&board, values(1), values(2), "me");
                     answers.push(json!([split.team, split.local_columns]));
                 }
@@ -214,14 +224,15 @@ fn leaves_the_same_board_and_the_same_files() {
                         .get(2)
                         .map(|resets| serde_json::from_value(resets.clone()).unwrap())
                         .unwrap_or_default();
-                    let answer = match apply_board_config(&context, values(1).unwrap().clone(), &resets) {
-                        Ok(applied) => json!([applied.is_applied, applied.warnings]),
-                        // The recording's SQLite takes no missing key, where the real one makes it a null.
-                        Err(error @ RepositoryError::Sqlite(_)) if !misses_a_key(values(1)) => {
-                            json!(["failed", error.to_string()])
-                        }
-                        Err(_) => json!("failed"),
-                    };
+                    let answer =
+                        match apply_board_config(&context, values(1).unwrap().clone(), &resets) {
+                            Ok(applied) => json!([applied.is_applied, applied.warnings]),
+                            // The recording's SQLite takes no missing key, where the real one makes it a null.
+                            Err(error @ RepositoryError::Sqlite(_)) if !misses_a_key(values(1)) => {
+                                json!(["failed", error.to_string()])
+                            }
+                            Err(_) => json!("failed"),
+                        };
                     answers.push(json!([answer, changes(&before, &tables(&connection))]));
                 }
                 step => panic!("no step {step}"),

@@ -201,7 +201,11 @@ impl TipSize {
         let has_size = measured.0 > 0.0 && measured.1 > 0.0;
         Self {
             measured,
-            filled: if has_size { Some(measured) } else { self.filled },
+            filled: if has_size {
+                Some(measured)
+            } else {
+                self.filled
+            },
         }
     }
 }
@@ -285,7 +289,11 @@ impl Chart {
         let element = self.wrapper.get()?;
         let area = element.get_bounding_client_rect();
         let scale = |drawn: f64, size: i32| {
-            if size > 0 { drawn / f64::from(size) } else { 1.0 }
+            if size > 0 {
+                drawn / f64::from(size)
+            } else {
+                1.0
+            }
         };
         let own: Option<&HtmlElement> = element.dyn_ref();
         let (width, height) = own.map_or((0, 0), |own| (own.offset_width(), own.offset_height()));
@@ -637,7 +645,10 @@ impl Stage {
 fn part_under(x: f64, y: f64) -> Option<usize> {
     #[expect(clippy::cast_possible_truncation, reason = "a place on a screen")]
     let element = page::document()?.element_from_point(x as f32, y as f32)?;
-    element.get_attribute("data-recharts-item-index")?.parse().ok()
+    element
+        .get_attribute("data-recharts-item-index")?
+        .parse()
+        .ok()
 }
 
 /// The box a tooltip stands in. It is in the page all the time, so that it can be measured.
@@ -683,7 +694,8 @@ fn TipBox(chart: Chart, tips: Tips, count: usize, room: Area) -> Element {
     };
     let visibility = if is_shown { "visible" } else { "hidden" };
     // An attribute of its own, because dioxus keeps what a changed `style` leaves out.
-    let transform = place.map(|(_, place)| format!("translate({}px, {}px)", text(place.x), text(place.y)));
+    let transform =
+        place.map(|(_, place)| format!("translate({}px, {}px)", text(place.x), text(place.y)));
     let tip = seen.index.map(|index| (tips.0)(index));
     let tip_size = chart.tip_size;
     // Another text is measured at once. The watch below tells only before the next picture.
@@ -755,7 +767,10 @@ fn layout_size(element: &WebElement) -> Option<(f64, f64)> {
         ));
     }
     let own: &HtmlElement = element.dyn_ref()?;
-    Some((f64::from(own.offset_width()), f64::from(own.offset_height())))
+    Some((
+        f64::from(own.offset_width()),
+        f64::from(own.offset_height()),
+    ))
 }
 
 /// The lines behind a chart with axes, at these heights.

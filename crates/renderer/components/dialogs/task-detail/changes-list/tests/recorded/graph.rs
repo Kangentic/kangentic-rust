@@ -30,7 +30,8 @@ fn task(change: &Value) -> Shared<Task> {
 }
 
 fn history(given: &Value) -> Option<StaticCommitHistory> {
-    let commits: Vec<GitCommitGraphCommit> = serde_json::from_value(given.get("commits")?.clone()).unwrap();
+    let commits: Vec<GitCommitGraphCommit> =
+        serde_json::from_value(given.get("commits")?.clone()).unwrap();
     Some(StaticCommitHistory {
         commits: Commits::new(commits),
         truncated: given["truncated"].as_bool().unwrap(),
@@ -120,7 +121,11 @@ impl PartialEq for StandProps {
 
 #[expect(non_snake_case, reason = "a component")]
 fn Stand(props: StandProps) -> Element {
-    let (core, watched, heard) = (props.core.clone(), props.watched.clone(), props.heard.clone());
+    let (core, watched, heard) = (
+        props.core.clone(),
+        props.watched.clone(),
+        props.heard.clone(),
+    );
     use_core_provider(move || core);
     common::use_outside_provider(|| Rc::new(Around));
     use_outside_provider(move || Rc::new(watched));
@@ -201,7 +206,9 @@ impl Page {
     }
 
     fn rows(&self) -> usize {
-        self.html().matches("data-testid=\"commit-graph-row\"").count()
+        self.html()
+            .matches("data-testid=\"commit-graph-row\"")
+            .count()
     }
 
     fn heard(&self) -> Vec<(usize, bool)> {
@@ -228,14 +235,17 @@ fn reads_the_commits_and_marks_the_refs() {
     let mut page = Page::new(Ok(graph(&["a", "b", "c"], true)), None);
     assert!(page.html().contains("commit-graph-skeleton"));
     page.settle();
-    let input =
-        json!({ "worktreePath": "/mock/worktree", "projectPath": "/mock/project", "baseBranch": "main" });
+    let input = json!({ "worktreePath": "/mock/worktree", "projectPath": "/mock/project", "baseBranch": "main" });
     let asked = page.fake.asked();
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].1, json!({ "input": input }));
     assert_eq!((page.rows(), page.heard()), (3, vec![(3, true)]));
     let html = page.html();
-    for mark in ["commit-ref-badge", "commit-ref-dot-base", "commit-ref-dot-pr"] {
+    for mark in [
+        "commit-ref-badge",
+        "commit-ref-dot-base",
+        "commit-ref-dot-pr",
+    ] {
         assert_eq!(html.matches(mark).count(), 1, "{mark}");
     }
     assert!(html.contains("Showing latest 3 commits."));
@@ -255,7 +265,10 @@ fn a_change_reads_again_and_a_failure_keeps_what_shows() {
     let mut page = Page::new(Ok(graph(&["a"], false)), None);
     page.settle();
     page.change(Ok(graph(&["b", "a"], false)));
-    assert_eq!((page.rows(), page.heard()), (2, vec![(1, false), (2, false)]));
+    assert_eq!(
+        (page.rows(), page.heard()),
+        (2, vec![(1, false), (2, false)])
+    );
     page.change(Err(failure()));
     assert_eq!((page.rows(), page.heard()), (2, vec![]));
 

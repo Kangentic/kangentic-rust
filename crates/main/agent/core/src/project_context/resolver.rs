@@ -51,7 +51,10 @@ impl ToolApp for AppTools {
         Ok(app_config(&self.settings.load()))
     }
 
-    fn command_context(&self, project_id: &str) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
+    fn command_context(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
         self.contexts.of(project_id)
     }
 

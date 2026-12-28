@@ -54,7 +54,10 @@ impl SidebarEdge {
     /// Follows the width of the settings, when that is another one than the last time. A drag saves its width past
     /// the store, so the store's older one must not count again.
     pub fn follow_saved(&self, saved_width: f64) {
-        #[expect(clippy::float_cmp, reason = "the original compares the numbers themselves")]
+        #[expect(
+            clippy::float_cmp,
+            reason = "the original compares the numbers themselves"
+        )]
         let is_known = self.0.saved_width.replace(saved_width) == saved_width;
         if !is_known && (MIN_WIDTH..=MAX_WIDTH).contains(&saved_width) {
             self.set_width(saved_width);
@@ -85,7 +88,11 @@ impl SidebarEdge {
             } else {
                 self.0.latest_width.get()
             };
-            self.set_width(if latest >= MIN_WIDTH { latest } else { MAX_WIDTH });
+            self.set_width(if latest >= MIN_WIDTH {
+                latest
+            } else {
+                MAX_WIDTH
+            });
         }
         self.set_open(opens);
         self.save(json!({ "sidebarVisible": opens }));

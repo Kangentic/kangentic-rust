@@ -100,7 +100,8 @@ mod tests {
     #[test]
     fn sends_everything_where_the_original_does() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "host-routes") {
-            let (commands, requests): (Vec<String>, Vec<String>) = (case.argument(0), case.argument(1));
+            let (commands, requests): (Vec<String>, Vec<String>) =
+                (case.argument(0), case.argument(1));
             let commands: IndexMap<_, _> = commands
                 .iter()
                 .map(|kind| (kind, command_route(kind).map(command_name)))

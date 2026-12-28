@@ -4,7 +4,9 @@ use dioxus::prelude::*;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_i18n::t;
 use kangentic_shared_domain::js::first_units;
-use kangentic_shared_types::{ACTIVITY_TAB, ActivityReason, ActivityState, Session, SessionDisplayState};
+use kangentic_shared_types::{
+    ACTIVITY_TAB, ActivityReason, ActivityState, Session, SessionDisplayState,
+};
 use kangentic_ui_board::agent_wait::title_row_mark;
 use kangentic_ui_board::use_activity_reason_tip::use_activity_reason_tip;
 use kangentic_ui_common::Tooltip;
@@ -71,7 +73,12 @@ fn panel_of(lists: &PanelLists, current_project_id: Option<&str>) -> Panel {
         remote_detail_task_ids: &lists.remote_detail_task_ids,
         mobile_terminal_streamed_session_ids: &lists.mobile_terminal_streamed_session_ids,
     });
-    let row = |visible: &&Session| lists.sessions.iter().find(|session| session.id == visible.id);
+    let row = |visible: &&Session| {
+        lists
+            .sessions
+            .iter()
+            .find(|session| session.id == visible.id)
+    };
     let counts = PanelSessionCounts {
         active_session_count: derived.active.len(),
         visible_session_count: derived.visible.len(),
@@ -119,7 +126,11 @@ pub fn TerminalPanel(
     let panel = use_memo_with((lists, project.id.clone()), |(lists, project_id)| {
         Shared::new(panel_of(lists, project_id.as_deref()))
     });
-    let visible_ids: Vec<String> = panel.visible.iter().map(|session| session.id.clone()).collect();
+    let visible_ids: Vec<String> = panel
+        .visible
+        .iter()
+        .map(|session| session.id.clone())
+        .collect();
     let session_activity = use_shown(&SESSIONS, visible_ids.clone(), |state, ids| {
         let activity = |id: &String| Some((id.clone(), *state.session_activity.get(id)?));
         ids.iter()
@@ -145,15 +156,18 @@ pub fn TerminalPanel(
         .as_ref()
         .is_some_and(|id| panel.owned.contains(id))
         || is_detached;
-    use_effect_on((is_selection_detached, shown_id.clone(), active_session_id), {
-        let page = page.clone();
-        move |(is_selection_detached, shown_id, active_session_id)| {
-            if !is_selection_detached && shown_id != active_session_id {
-                page.sessions
-                    .set(|state| state.active_session_id.clone_from(shown_id));
+    use_effect_on(
+        (is_selection_detached, shown_id.clone(), active_session_id),
+        {
+            let page = page.clone();
+            move |(is_selection_detached, shown_id, active_session_id)| {
+                if !is_selection_detached && shown_id != active_session_id {
+                    page.sessions
+                        .set(|state| state.active_session_id.clone_from(shown_id));
+                }
             }
-        }
-    });
+        },
+    );
 
     let tasks = use_shown(&BOARD, (), |board, ()| board.tasks.clone());
     let task_labels = use_memo_with((panel.clone(), tasks), |(panel, tasks)| {
@@ -184,8 +198,13 @@ pub fn TerminalPanel(
         t!("Collapse terminal panel")
     };
     let tab_label = |session: &Session| {
-        let label = task_labels.get(&session.id).filter(|label| !label.is_empty());
-        label.map_or_else(|| first_units(&session.task_id, 8).to_owned(), String::clone)
+        let label = task_labels
+            .get(&session.id)
+            .filter(|label| !label.is_empty());
+        label.map_or_else(
+            || first_units(&session.task_id, 8).to_owned(),
+            String::clone,
+        )
     };
     let is_shown = |session: &&Shared<Session>| {
         shown_id.as_ref() == Some(&session.id) && !panel.owned.contains(&session.id)
@@ -331,7 +350,12 @@ pub(crate) fn task_display_state(state: &SessionState, task_id: &str) -> Session
 }
 
 #[component]
-fn SessionTab(session: Shared<Session>, label: String, selected: bool, shell_name: String) -> Element {
+fn SessionTab(
+    session: Shared<Session>,
+    label: String,
+    selected: bool,
+    shell_name: String,
+) -> Element {
     let page = use_terminals_page();
     let of = (session.task_id.clone(), session.id.clone());
     let facts = use_shown(&SESSIONS, of, |state, (task_id, session_id)| {
@@ -344,7 +368,10 @@ fn SessionTab(session: Shared<Session>, label: String, selected: bool, shell_nam
     } else {
         format!("{}\n{shell_name}", tip.tip_text)
     };
-    let is_isolated = session.isolated_swimlane_id.as_ref().is_some_and(Option::is_some);
+    let is_isolated = session
+        .isolated_swimlane_id
+        .as_ref()
+        .is_some_and(Option::is_some);
     let name = tip.accessible_name;
     rsx! {
         Tooltip {

@@ -13,19 +13,20 @@ use crate::form_layout::{SECTION_FULL_SPAN, SECTION_GRID_CLASS};
 use crate::manager_state::ManagerState;
 
 fn session_target_options() -> Vec<SegmentedControlOption<OrUnknown<SessionTarget>>> {
-    let option = |value: SessionTarget, label: String, icon: Option<Element>, tip: String, test_id: &str| {
-        SegmentedControlOption {
-            value: value.into(),
-            label,
-            aria_label: None,
-            icon,
-            trailing: None,
-            test_id: Some(test_id.to_owned()),
-            tip: Some(tip),
-            disabled: false,
-            disabled_reason: None,
-        }
-    };
+    let option =
+        |value: SessionTarget, label: String, icon: Option<Element>, tip: String, test_id: &str| {
+            SegmentedControlOption {
+                value: value.into(),
+                label,
+                aria_label: None,
+                icon,
+                trailing: None,
+                test_id: Some(test_id.to_owned()),
+                tip: Some(tip),
+                disabled: false,
+                disabled_reason: None,
+            }
+        };
     vec![
         option(
             SessionTarget::Main,
@@ -155,12 +156,20 @@ mod tests {
             ("isolated", "always_spawn_new", Main, "create_or_resume"),
             ("isolated", "create_or_resume", Main, "create_or_resume"),
             ("isolated", "create_or_resume", Isolated, "create_or_resume"),
-            ("main", "from_a_newer_version", Isolated, "from_a_newer_version"),
+            (
+                "main",
+                "from_a_newer_version",
+                Isolated,
+                "from_a_newer_version",
+            ),
         ] {
             let mut column = column(target, strategy);
             pick_target(&mut column, next.into());
             let saved = json!(column);
-            assert_eq!(saved["session_spawn_strategy"], expected, "{target} {strategy}");
+            assert_eq!(
+                saved["session_spawn_strategy"], expected,
+                "{target} {strategy}"
+            );
             assert_eq!(saved["session_target"], json!(next));
         }
     }

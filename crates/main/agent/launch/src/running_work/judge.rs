@@ -18,9 +18,9 @@ pub enum ReplyVerdict {
 /// `/#12(?!\d)/`
 fn names_task(shown: &str, display_id: Number) -> bool {
     let name = format!("#{display_id}");
-    shown
-        .match_indices(&name)
-        .any(|(index, _)| !shown[index + name.len()..].starts_with(|next: char| next.is_ascii_digit()))
+    shown.match_indices(&name).any(|(index, _)| {
+        !shown[index + name.len()..].starts_with(|next: char| next.is_ascii_digit())
+    })
 }
 
 /// `/(?<!\d)12(?!\d)/`
@@ -87,7 +87,10 @@ pub fn judge_owner_replies(
             return ReplyVerdict::Unclear;
         }
         // "yes, but leave #215 running"
-        return if asked_ids.iter().any(|asked_id| mentions_task(said, *asked_id)) {
+        return if asked_ids
+            .iter()
+            .any(|asked_id| mentions_task(said, *asked_id))
+        {
             ReplyVerdict::Unclear
         } else {
             ReplyVerdict::Approved

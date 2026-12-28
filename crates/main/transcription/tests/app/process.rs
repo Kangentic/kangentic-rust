@@ -52,7 +52,10 @@ async fn a_real_worker_answers_and_ends() {
     });
     let answer = next(&mut worker).await;
     assert!(
-        matches!(&answer, WorkerEvent::Reply(WorkerReply::Error { id: 7, .. })),
+        matches!(
+            &answer,
+            WorkerEvent::Reply(WorkerReply::Error { id: 7, .. })
+        ),
         "{answer:?}"
     );
 
@@ -65,7 +68,10 @@ async fn a_real_worker_answers_and_ends() {
 async fn a_real_worker_can_be_killed() {
     let mut worker = launch_real_worker(true);
     worker.process.kill();
-    assert!(matches!(next(&mut worker).await, WorkerEvent::Exited(Some(_))));
+    assert!(matches!(
+        next(&mut worker).await,
+        WorkerEvent::Exited(Some(_))
+    ));
 }
 
 /// Where no agent may start, nothing is killed. That is so outside the test container and a preview.

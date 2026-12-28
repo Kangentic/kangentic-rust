@@ -9,7 +9,9 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{DevSeedLargeConversationResult, Number};
 use serde_json::{Value, json};
 
-use super::{Conversation, CurrentProject, EndedSession, SeedError, Seeds, create_task, pick, refused};
+use super::{
+    Conversation, CurrentProject, EndedSession, SeedError, Seeds, create_task, pick, refused,
+};
 use super::{todo_lane, whole};
 use crate::app_data::AppData;
 use crate::{blocking, iso_string, lock};
@@ -112,8 +114,16 @@ impl Run {
         js::stringify(&line)
     }
 
-    fn assistant(&self, uuid: String, at: i64, id: &str, block: &Value, usage: Option<Value>) -> String {
-        let mut message = json!({ "id": id, "model": MODEL, "role": "assistant", "content": [block] });
+    fn assistant(
+        &self,
+        uuid: String,
+        at: i64,
+        id: &str,
+        block: &Value,
+        usage: Option<Value>,
+    ) -> String {
+        let mut message =
+            json!({ "id": id, "model": MODEL, "role": "assistant", "content": [block] });
         if let (Some(message), Some(usage)) = (message.as_object_mut(), usage) {
             message.insert("usage".to_owned(), usage);
         }
@@ -147,7 +157,13 @@ impl Run {
             let text = format!("{} {}.", one_of(&OPENERS, seq), one_of(&DETAILS, seq + 2));
             let block = json!({ "type": "text", "text": text });
             let usage = usage(1800 + seq, 260 + seq, 4200);
-            lines.push(self.assistant(self.uuid(seq, "thinking-text"), at + 2, &id, &block, Some(usage)));
+            lines.push(self.assistant(
+                self.uuid(seq, "thinking-text"),
+                at + 2,
+                &id,
+                &block,
+                Some(usage),
+            ));
             return;
         }
         if seq.is_multiple_of(3) {
@@ -165,7 +181,13 @@ impl Run {
             let block = json!({ "type": "tool_use", "id": tool_id, "name": name, "input": input });
             let id = format!("msg-{}", self.uuid(seq, "tool"));
             let usage = usage(1200 + seq, 90 + seq, 3100);
-            lines.push(self.assistant(self.uuid(seq, "assistant-tool"), at + 1, &id, &block, Some(usage)));
+            lines.push(self.assistant(
+                self.uuid(seq, "assistant-tool"),
+                at + 1,
+                &id,
+                &block,
+                Some(usage),
+            ));
             let block = json!({ "type": "tool_result", "tool_use_id": tool_id, "content": result, "is_error": false });
             let message = json!({ "message": { "role": "user", "content": [block] } });
             lines.push(self.line("user", self.uuid(seq, "tool-result"), at + 2, message));
@@ -175,7 +197,13 @@ impl Run {
         let block = json!({ "type": "text", "text": text });
         let id = format!("msg-{}", self.uuid(seq, "text"));
         let usage = usage(900 + seq, 140 + seq, 2000);
-        lines.push(self.assistant(self.uuid(seq, "assistant-text"), at + 1, &id, &block, Some(usage)));
+        lines.push(self.assistant(
+            self.uuid(seq, "assistant-text"),
+            at + 1,
+            &id,
+            &block,
+            Some(usage),
+        ));
     }
 }
 
@@ -212,20 +240,34 @@ impl Seeds {
         let project = (self.parts.app.current_project())
             .ok_or_else(|| refused("Open a project first to seed a large conversation"))?;
         let parts = self.parts.clones.parts();
-        let (app, platform, home) = (parts.app.clone(), parts.git.platform, self.parts.home.clone());
+        let (app, platform, home) = (
+            parts.app.clone(),
+            parts.git.platform,
+            self.parts.home.clone(),
+        );
         let (now_ms, conversation) = (parts.clock.now_ms(), Arc::clone(&self.conversation));
         let (files, turns) = (Arc::clone(&self.parts.transcripts), whole(turn_count));
         let turns = u32::try_from(turns).unwrap_or(u32::MAX);
         let seed = blocking(move || {
             let (seed, lines) = {
                 let mut conversation = lock(&conversation);
-                let locate =
-                    |id: &str, cwd: &str| locate_claude_transcript_file(id, cwd, None, &home, platform);
-                let seed = current_seed(&mut conversation, &app, &project, &iso_string(now_ms), locate)?;
+                let locate = |id: &str, cwd: &str| {
+                    locate_claude_transcript_file(id, cwd, None, &home, platform)
+                };
+                let seed = current_seed(
+                    &mut conversation,
+                    &app,
+                    &project,
+                    &iso_string(now_ms),
+                    locate,
+                )?;
                 // Added to only once the lines are written, so two clicks that overlap write the same turn
                 // numbers. The original does.
                 let start = seed.turns.load(Ordering::Relaxed);
-                (seed, conversation_lines(turns, conversation.runs, start, now_ms))
+                (
+                    seed,
+                    conversation_lines(turns, conversation.runs, start, now_ms),
+                )
             };
             files.create_directories(&platform.dirname(&seed.file_path))?;
             let existing = files.read_text(&seed.file_path).unwrap_or_default();
@@ -234,7 +276,10 @@ impl Seeds {
             } else {
                 "\n"
             };
-            files.append(&seed.file_path, &format!("{line_end}{}\n", lines.join("\n")))?;
+            files.append(
+                &seed.file_path,
+                &format!("{line_end}{}\n", lines.join("\n")),
+            )?;
             Ok::<_, SeedError>(seed)
         })
         .await?;
@@ -295,7 +340,9 @@ mod tests {
 
     #[test]
     fn writes_the_lines_of_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "seed-conversation-lines") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "seed-conversation-lines")
+        {
             let (turns, run, start) = (case.argument(0), case.argument(1), case.argument(2));
             // 2026-11-05T12:34:56.789Z, which the recording holds the clock at.
             case.assert_returns(&conversation_lines(turns, run, start, 1_793_882_096_789));

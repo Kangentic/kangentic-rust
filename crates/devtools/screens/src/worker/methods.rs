@@ -12,7 +12,8 @@ use kangentic_diagnostics::event_loop_lag::SyncWorkStats;
 use kangentic_retrieval_index::calls::RetrievalRequest;
 use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use kangentic_retrieval_index::store::{
-    EmbeddingSignature, EmbeddingWrite, RetrievalStore, VEC_DIMENSIONS_KEY, purge_corpora, reset_vec,
+    EmbeddingSignature, EmbeddingWrite, RetrievalStore, VEC_DIMENSIONS_KEY, purge_corpora,
+    reset_vec,
 };
 use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef, IndexStateRow};
 use kangentic_retrieval_index::vec::{load_vec_extension, vec_layout};
@@ -26,8 +27,8 @@ use serde_json::{Value, json};
 use tokio::task::yield_now;
 
 use super::messages::{
-    BuildGraphNow, BuiltGraph, MirrorDocument, MirrorIndex, PurgeCorpora, RecordTurns, SeedDocument,
-    SeedStatus, SyncWork, TurnUsageInput, WriteDocuments, WrittenChunks,
+    BuildGraphNow, BuiltGraph, MirrorDocument, MirrorIndex, PurgeCorpora, RecordTurns,
+    SeedDocument, SeedStatus, SyncWork, TurnUsageInput, WriteDocuments, WrittenChunks,
 };
 
 const CONVERSATION: &str = "conversation";
@@ -132,7 +133,11 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
 
     /// Does what a message asks, and answers as the message's sender reads it. None for a method that is not
     /// one of these.
-    pub async fn handle(&self, method: &str, params: Value) -> Option<Result<Value, DevIndexError>> {
+    pub async fn handle(
+        &self,
+        method: &str,
+        params: Value,
+    ) -> Option<Result<Value, DevIndexError>> {
         Some(match method {
             WriteDocuments::METHOD => match read(params) {
                 Ok(write) => answer(self.write_documents(write).await),
@@ -170,15 +175,19 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
     ///
     /// # Errors
     /// When the project has no tables for vectors, or its database cannot be written.
-    pub async fn write_documents(&self, write: WriteDocuments) -> Result<WrittenChunks, DevIndexError> {
+    pub async fn write_documents(
+        &self,
+        write: WriteDocuments,
+    ) -> Result<WrittenChunks, DevIndexError> {
         let database = self.database(&write.project_id)?;
         vec_tables_at(&database, write.dimensions).await?;
         let now = self.parts.stamps.now();
         let mut written = WrittenChunks::default();
         for document in write.documents {
             yield_now().await;
-            let more = database
-                .with(|connection| self.write_document(connection, &document, &write.model_tag, &now))?;
+            let more = database.with(|connection| {
+                self.write_document(connection, &document, &write.model_tag, &now)
+            })?;
             written.chunks += more.chunks;
             written.pending_chunks += more.pending_chunks;
         }
@@ -262,7 +271,9 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
                 continue;
             }
             let vectors = database
-                .with(|connection| self.write_mirrored(connection, document, &copied, &mirror, &now))?
+                .with(|connection| {
+                    self.write_mirrored(connection, document, &copied, &mirror, &now)
+                })?
                 .ok_or(DevIndexError::TooManyPending)?;
             written.chunks += copied.chunks.len();
             written.pending_chunks += copied.chunks.len() - vectors;
@@ -281,7 +292,8 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
         now: &str,
     ) -> Result<Option<usize>, IndexError> {
         let store = RetrievalStore::new(connection);
-        let meta = json!({ "devSeed": "knowledge-graph-real", "sourceProject": mirror.source_name });
+        let meta =
+            json!({ "devSeed": "knowledge-graph-real", "sourceProject": mirror.source_name });
         let reference = CorpusDocumentRef {
             corpus: CONVERSATION.to_owned(),
             doc_id: document.doc_id.clone(),
@@ -330,7 +342,10 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
     ///
     /// # Errors
     /// When the database cannot be read or written.
-    pub async fn build_graph_now(&self, project_id: &str) -> Result<Option<BuiltGraph>, DevIndexError> {
+    pub async fn build_graph_now(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<BuiltGraph>, DevIndexError> {
         let database = self.database(project_id)?;
         let embedding = database.with(|connection| {
             let store = RetrievalStore::new(connection);
@@ -385,9 +400,12 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
                 task_id: None,
             };
             database.with(|connection| {
-                self.parts
-                    .turns
-                    .record_turns(connection, &owner, &session.turns, &session.indexed_at)
+                self.parts.turns.record_turns(
+                    connection,
+                    &owner,
+                    &session.turns,
+                    &session.indexed_at,
+                )
             })?;
         }
         Ok(())
@@ -398,7 +416,9 @@ fn read<Message: DeserializeOwned>(params: Value) -> Result<Message, DevIndexErr
     Ok(serde_json::from_value(params)?)
 }
 
-fn answer<Answer: Serialize>(answered: Result<Answer, DevIndexError>) -> Result<Value, DevIndexError> {
+fn answer<Answer: Serialize>(
+    answered: Result<Answer, DevIndexError>,
+) -> Result<Value, DevIndexError> {
     Ok(serde_json::to_value(answered?)?)
 }
 
@@ -407,11 +427,17 @@ fn whole(count: usize) -> i64 {
 }
 
 /// Makes the tables for vectors of this size. Those of another size go first, with the vectors in them.
-async fn vec_tables_at(database: &impl IndexDatabase, dimensions: Number) -> Result<(), DevIndexError> {
-    let size = dimensions.as_i64().and_then(|size| usize::try_from(size).ok());
+async fn vec_tables_at(
+    database: &impl IndexDatabase,
+    dimensions: Number,
+) -> Result<(), DevIndexError> {
+    let size = dimensions
+        .as_i64()
+        .and_then(|size| usize::try_from(size).ok());
     let size = size.ok_or(DevIndexError::NoVectors)?;
     let text = dimensions.to_string();
-    let known = database.with(|connection| RetrievalStore::new(connection).meta(VEC_DIMENSIONS_KEY))?;
+    let known =
+        database.with(|connection| RetrievalStore::new(connection).meta(VEC_DIMENSIONS_KEY))?;
     if known.as_deref() != Some(&*text) {
         reset_vec(database, size, yield_now).await?;
     }
@@ -469,8 +495,9 @@ impl SourceDocument {
     ) -> Result<Self, DevIndexError> {
         let mut read_chunks = source.prepare_cached(READ_CHUNKS)?;
         let rows = read_chunks.query_map([&document.doc_id], |row| {
-            let number =
-                |name: &str| Ok::<_, rusqlite::Error>(row.get::<_, Option<f64>>(name)?.map(Number::new));
+            let number = |name: &str| {
+                Ok::<_, rusqlite::Error>(row.get::<_, Option<f64>>(name)?.map(Number::new))
+            };
             let chunk = ChunkInput {
                 seq: row.get("seq")?,
                 text: row.get("text")?,
@@ -490,7 +517,8 @@ impl SourceDocument {
         let mut read_vector = source.prepare_cached(read_vector)?;
         let mut vector_by_hash = HashMap::new();
         for (id, chunk) in ids.iter().zip(&chunks).take(embedded.unwrap_or_default()) {
-            let bytes: Option<Vec<u8>> = read_vector.query_row([id], |row| row.get(0)).optional()?;
+            let bytes: Option<Vec<u8>> =
+                read_vector.query_row([id], |row| row.get(0)).optional()?;
             if let Some(bytes) = bytes {
                 vector_by_hash.insert(chunk.content_hash.clone(), vector_of(&bytes));
             }
@@ -505,5 +533,8 @@ impl SourceDocument {
 
 fn vector_of(bytes: &[u8]) -> Vec<f32> {
     let (values, _) = bytes.as_chunks::<4>();
-    values.iter().map(|value| f32::from_le_bytes(*value)).collect()
+    values
+        .iter()
+        .map(|value| f32::from_le_bytes(*value))
+        .collect()
 }

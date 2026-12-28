@@ -10,7 +10,8 @@ use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_config::config::Values;
 use kangentic_diagnostics::gpu_health::{
     EscalationReportContext, GpuEscalationRecord, GpuReportFacts, build_gpu_process_context,
-    gpu_ended_previous_run, is_escalation_from_current_run, should_report_escalation, summarize_gpu_faults,
+    gpu_ended_previous_run, is_escalation_from_current_run, should_report_escalation,
+    summarize_gpu_faults,
 };
 use kangentic_shared_domain::js;
 use serde::Serialize;
@@ -94,7 +95,10 @@ impl Program {
             self.gpu_notice_waits.set(true);
         }
         app.clear_gpu_escalation(&pending.last_at);
-        let gpu_info = self.within(GPU_INFO_TIMEOUT, app.gpu_info()).await.flatten();
+        let gpu_info = self
+            .within(GPU_INFO_TIMEOUT, app.gpu_info())
+            .await
+            .flatten();
         if !should_report_escalation(&pending, context) {
             return;
         }

@@ -14,8 +14,9 @@ use kangentic_automations::held_messages::{HeldClaim, HeldMessages};
 use kangentic_automations::turn_app::{AgentSessions, PromptVariables};
 use kangentic_automations::turn_end::{AgentMessages, RecapTurns, TurnEndPasses};
 use kangentic_automations::{
-    AbortListener, AbortSignal, AutomationFailureNotices, CheckConditions, FailureWindow, FirstMessageGate,
-    FirstMessageGateInput, FirstMessageTask, create_first_message_gate, show_automation_notification,
+    AbortListener, AbortSignal, AutomationFailureNotices, CheckConditions, FailureWindow,
+    FirstMessageGate, FirstMessageGateInput, FirstMessageTask, create_first_message_gate,
+    show_automation_notification,
 };
 use kangentic_diagnostics::project_log::{ProjectLogTarget, with_project_log};
 use kangentic_git_core::Git;
@@ -68,7 +69,10 @@ impl CommitReads for Git {
         limit: u32,
     ) -> LocalBoxFuture<'static, Option<CommitsSince>> {
         let (git, folder, from_sha) = (self.clone(), folder.to_owned(), from_sha.to_owned());
-        Box::pin(async move { git.read_commits_since(&folder, &from_sha, limit.into()).await })
+        Box::pin(async move {
+            git.read_commits_since(&folder, &from_sha, limit.into())
+                .await
+        })
     }
 }
 
@@ -145,7 +149,12 @@ pub struct SpawnRequest {
 
 impl SpawnRequest {
     #[must_use]
-    pub fn new(project_id: &str, project_path: Option<&str>, task: Task, to_lane: Swimlane) -> Self {
+    pub fn new(
+        project_id: &str,
+        project_path: Option<&str>,
+        task: Task,
+        to_lane: Swimlane,
+    ) -> Self {
         Self {
             task,
             project_id: project_id.to_owned(),
@@ -262,7 +271,12 @@ impl AgentSpawns {
     }
 
     /// The lane as the task's board profile changes it.
-    pub(super) fn lane_for(&self, task: &Task, lane: &Swimlane, project_path: Option<&str>) -> Swimlane {
+    pub(super) fn lane_for(
+        &self,
+        task: &Task,
+        lane: &Swimlane,
+        project_path: Option<&str>,
+    ) -> Swimlane {
         let profile = load_task_profile(
             &*self.profiles,
             &task.id,
@@ -295,7 +309,11 @@ impl AgentSpawns {
     /// When the start was called off, and when the project cannot be read. An agent that did not start has been
     /// reported, and is no error here.
     pub async fn spawn(&self, mut request: SpawnRequest) -> Result<(), Failure> {
-        request.to_lane = self.lane_for(&request.task, &request.to_lane, request.project_path.as_deref());
+        request.to_lane = self.lane_for(
+            &request.task,
+            &request.to_lane,
+            request.project_path.as_deref(),
+        );
         let project = self.engines.repos.projects.get(&request.project_id)?;
         let name = project.as_ref().map(|project| project.name.clone());
         let early = request.early_agent.clone();
@@ -370,14 +388,19 @@ impl AgentSpawns {
                 settings_lane,
                 project: project.as_ref(),
                 global_permission_mode: &|| {
-                    let config =
-                        automation_agent_config(&*self.engines.settings, request.project_path.as_deref());
+                    let config = automation_agent_config(
+                        &*self.engines.settings,
+                        request.project_path.as_deref(),
+                    );
                     config.agent.permission_mode.clone()
                 },
             };
-            run_spawn_preamble(&mut request.task, &facts, Some(&request.to_lane), |update| {
-                repos.tasks().update(update).map(drop)
-            })?
+            run_spawn_preamble(
+                &mut request.task,
+                &facts,
+                Some(&request.to_lane),
+                |update| repos.tasks().update(update).map(drop),
+            )?
         };
         let (target_agent, is_handoff) = (resolution.agent, resolution.is_handoff);
         let request = Rc::new(request);
@@ -420,7 +443,11 @@ impl AgentSpawns {
         }
     }
 
-    fn first_message_gate(&self, request: &Rc<SpawnRequest>, engine: &ProjectEngine) -> FirstMessageGate {
+    fn first_message_gate(
+        &self,
+        request: &Rc<SpawnRequest>,
+        engine: &ProjectEngine,
+    ) -> FirstMessageGate {
         let (app, asked, automations) = (self.clone(), request.clone(), engine.automations.clone());
         let check_alone: CheckConditions = Rc::new(move |rows, limits| {
             let (app, asked, automations) = (app.clone(), asked.clone(), automations.clone());
@@ -431,7 +458,14 @@ impl AgentSpawns {
                     to: Some(to),
                 };
                 let checked = automations
-                    .check_rows(&asked.task, to, AutomationTrigger::Enter, &rows, columns, limits)
+                    .check_rows(
+                        &asked.task,
+                        to,
+                        AutomationTrigger::Enter,
+                        &rows,
+                        columns,
+                        limits,
+                    )
                     .await?;
                 Ok(checked.map_err(unchecked))
             })
@@ -474,7 +508,12 @@ impl AgentSpawns {
         };
         let ran = engine
             .automations
-            .run(&request.task, &request.to_lane, AutomationTrigger::Enter, options)
+            .run(
+                &request.task,
+                &request.to_lane,
+                AutomationTrigger::Enter,
+                options,
+            )
             .await;
         match ran {
             Ok(summary) => self.report_failed_rows(request, &summary),
@@ -511,6 +550,8 @@ impl AgentSpawns {
 
 impl fmt::Debug for AgentSpawns {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AgentSpawns").finish_non_exhaustive()
+        formatter
+            .debug_struct("AgentSpawns")
+            .finish_non_exhaustive()
     }
 }

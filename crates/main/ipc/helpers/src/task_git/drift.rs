@@ -52,7 +52,11 @@ impl TaskGit {
         };
         self.fetch(project_path, fetch, probe.signal.as_ref()).await;
         let base_ref = format!("origin/{base_branch}");
-        if !self.worktrees.ref_resolves_locally(project_path, &base_ref).await {
+        if !self
+            .worktrees
+            .ref_resolves_locally(project_path, &base_ref)
+            .await
+        {
             return Ok(());
         }
         let Some(worktree_path) = probe.task.borrow().worktree_path.clone() else {

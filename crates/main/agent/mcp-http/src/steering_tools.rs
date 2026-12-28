@@ -8,8 +8,8 @@ use kangentic_artifacts::artifacts::design_agent::send::{
     DesignAgentDelivery, DesignAgentGateway, DesignSend,
 };
 use kangentic_artifacts::artifacts::design_roles::{
-    DesignRole, DesignSendArrival, DesignSendRefusal, SEND_FOR_EVALUATION_PARAMETER, design_send_reply,
-    send_agent_parameter, send_description_lead, send_task_id_parameter,
+    DesignRole, DesignSendArrival, DesignSendRefusal, SEND_FOR_EVALUATION_PARAMETER,
+    design_send_reply, send_agent_parameter, send_description_lead, send_task_id_parameter,
 };
 use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
 use kangentic_database::SystemStamps;
@@ -101,7 +101,10 @@ pub enum ResumeOutcome {
 
 /// `resumeTaskForAgent`
 pub trait TaskResumes: Send + Sync {
-    fn resume(&self, request: ResumeRequest) -> BoxFuture<'static, Result<ResumeOutcome, ToolError>>;
+    fn resume(
+        &self,
+        request: ResumeRequest,
+    ) -> BoxFuture<'static, Result<ResumeOutcome, ToolError>>;
 }
 
 /// A message as it is pasted into the session of a Design agent.
@@ -255,7 +258,9 @@ pub fn resume_task_reply(display_id: Number, end: &ResumeEnd) -> String {
             "is held and goes in its opening message, or to the agent once it is up and idle if that opening was already sent",
         ),
         ResumeEnd::Superseded { held } => with_message(
-            format!("The resume of {task} was cancelled: a Pause, a move or another resume took over."),
+            format!(
+                "The resume of {task} was cancelled: a Pause, a move or another resume took over."
+            ),
             *held,
             "is still held for its next agent",
         ),
@@ -361,7 +366,8 @@ impl SteeringTools {
         HeldMessageCaller {
             caller_session_id: self.caller_session_id.clone(),
             caller_task_id: self.caller_task_id(),
-            caller_project_id: session_id.and_then(|session_id| self.sessions.project_of(session_id)),
+            caller_project_id: session_id
+                .and_then(|session_id| self.sessions.project_of(session_id)),
         }
     }
 
@@ -423,7 +429,9 @@ impl SteeringTools {
         }
         if is_outside {
             let session = cut(self.caller_session_id.as_deref().unwrap_or("none"), 8);
-            tracing::info!("[DESIGN-AGENT] outside send for evaluation (task #{number}, session {session})");
+            tracing::info!(
+                "[DESIGN-AGENT] outside send for evaluation (task #{number}, session {session})"
+            );
         }
         let send = DesignSend {
             project_id: project.project_id.clone(),
@@ -466,7 +474,9 @@ impl SteeringTools {
             let error = match delivery.await {
                 Ok(Ok(_)) => return,
                 Ok(Err(error)) => {
-                    tracing::warn!("[DESIGN-AGENT] a message for task #{number} did not go in: {error}");
+                    tracing::warn!(
+                        "[DESIGN-AGENT] a message for task #{number} did not go in: {error}"
+                    );
                     return;
                 }
                 Err(error) => error,
@@ -586,7 +596,10 @@ impl SteeringTools {
         let noted = task.session_id.clone().filter(|noted| !noted.is_empty())?;
         let is_its_own = |noted: &String| {
             self.sessions.is_writable(noted)
-                && self.sessions.task_of(noted).is_none_or(|owner| owner == task.id)
+                && self
+                    .sessions
+                    .task_of(noted)
+                    .is_none_or(|owner| owner == task.id)
         };
         Some(noted).filter(is_its_own)
     }
@@ -634,7 +647,8 @@ impl SteeringTools {
         let target = named.or_else(|| self.writable_session_of(task.as_ref()?));
         if let Some(target) = target {
             let deliver_when = deliver_when(input.deliver_when.as_deref());
-            let sending = self.deliver_to_live_session(&project, target, input.message, deliver_when);
+            let sending =
+                self.deliver_to_live_session(&project, target, input.message, deliver_when);
             return Ok(sending.await);
         }
         let Some(task) = task else {
@@ -651,7 +665,9 @@ impl SteeringTools {
         }
         let held = self.hold(&project.project_id, &task, input.message, self.caller());
         Ok(match held? {
-            HoldOutcome::Held { display_id, .. } => ToolResult::text(held_message_reply(display_id)),
+            HoldOutcome::Held { display_id, .. } => {
+                ToolResult::text(held_message_reply(display_id))
+            }
             HoldOutcome::Refused { error } => ToolResult::error(error),
         })
     }
@@ -660,12 +676,16 @@ impl SteeringTools {
         let selector = call.arguments.text("project").map(str::to_owned);
         let mut input: SendInput = call.parse()?;
         if self.is_design_agent() {
-            return Ok(ToolResult::error(DesignSendRefusal::FromDesignAgent.to_string()));
+            return Ok(ToolResult::error(
+                DesignSendRefusal::FromDesignAgent.to_string(),
+            ));
         }
         input.session_id = input.session_id.filter(|session_id| !session_id.is_empty());
         if input.agent == Some(AgentOfTask::Design) {
             if input.session_id.is_some() {
-                return Ok(ToolResult::error(DesignSendRefusal::TakesNoSession.to_string()));
+                return Ok(ToolResult::error(
+                    DesignSendRefusal::TakesNoSession.to_string(),
+                ));
             }
             return with_project(&resolver, selector.as_deref(), |project| {
                 self.send_to_design_agent(project, input)
@@ -754,7 +774,9 @@ fn deliver_when(given: Option<&str>) -> DeliverWhen {
 }
 
 fn sent_reply(sent: &Sent) -> String {
-    let activity = sent.target_activity.map_or("unknown", |state| state.as_str());
+    let activity = sent
+        .target_activity
+        .map_or("unknown", |state| state.as_str());
     stringify_pretty(&json!({
         "status": sent.status,
         "sessionId": sent.session_id,

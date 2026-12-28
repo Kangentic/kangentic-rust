@@ -29,8 +29,8 @@ use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_pty_sessions::manager::CommandSettings;
 use kangentic_shared_types::{
-    AutomationRunAgainResult, ConversationExpiredNotice, LaunchStartPath, Number, PerToolStat, Project,
-    SessionUsage, StoredCliTarget, SuspendedBy,
+    AutomationRunAgainResult, ConversationExpiredNotice, LaunchStartPath, Number, PerToolStat,
+    Project, SessionUsage, StoredCliTarget, SuspendedBy,
 };
 use kangentic_transition_engine::cleanup_outside::SessionEnds;
 use kangentic_transition_engine::column_capacity::ColumnHolder;
@@ -59,8 +59,8 @@ use kangentic_automations::app::{
     InjectionReport, PasteErrors, StoppedTasks, TaskStop,
 };
 use kangentic_automations::turn_app::{
-    AgentMessage, AgentSessions, CommentHost, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
-    PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
+    AgentMessage, AgentSessions, CommentHost, KeyScheduler, KeysIdle, MessageRules, OnReport,
+    PasteOptions, PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
 use kangentic_config::outside::Later;
 use kangentic_ipc_handlers::browser::PaneSessions;
@@ -68,7 +68,9 @@ use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_pty_sessions::typing::slash_command::is_slash_command;
-use kangentic_retrieval_index::retrieval_service::{IndexedSession, IndexedSessions, SessionListener};
+use kangentic_retrieval_index::retrieval_service::{
+    IndexedSession, IndexedSessions, SessionListener,
+};
 use kangentic_shared_types::{ActivityState, Session, SessionRecord, SwimlaneRole, Task};
 use kangentic_transition_engine::spawn_intent::is_resume_eligible;
 
@@ -127,7 +129,10 @@ impl AgentSessions for NoAgents {
         Box::pin(async { false })
     }
 
-    fn read_pending_draft(&self, _: &str) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
+    fn read_pending_draft(
+        &self,
+        _: &str,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
         Box::pin(async { Ok(None) })
     }
 
@@ -175,7 +180,12 @@ impl KeyScheduler for NoAgents {
 }
 
 impl TerminalPaste for NoAgents {
-    fn submit(&self, _: &str, _: &str, _: PasteOptions) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn submit(
+        &self,
+        _: &str,
+        _: &str,
+        _: PasteOptions,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         Box::pin(async { Err(NO_SESSION.into()) })
     }
 }
@@ -198,7 +208,11 @@ impl CommentHost for NoAgents {
         file.to_owned()
     }
 
-    fn write_capture(&self, _file: &str, _text: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn write_capture(
+        &self,
+        _file: &str,
+        _text: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         Box::pin(async { Err(NO_SESSION.into()) })
     }
 
@@ -262,7 +276,11 @@ impl AnswerAgents for NoAgents {
 }
 
 impl BackgroundAccounts for NoAgents {
-    fn for_run<'a>(&'a self, _: &'a str, _: &'a str) -> LocalBoxFuture<'a, Option<BackgroundRunAccount>> {
+    fn for_run<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> LocalBoxFuture<'a, Option<BackgroundRunAccount>> {
         Box::pin(async { None })
     }
 
@@ -414,7 +432,11 @@ impl RestartedSessions for NoAgents {
         None
     }
 
-    fn suspend(&self, _: &str, _: Option<SuspendedBy>) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn suspend(
+        &self,
+        _: &str,
+        _: Option<SuspendedBy>,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         Box::pin(async { Ok(()) })
     }
 
@@ -451,7 +473,11 @@ impl SessionManager for NoAgents {
         None
     }
 
-    fn suspend(&self, _: &str, _: Option<SuspendedBy>) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn suspend(
+        &self,
+        _: &str,
+        _: Option<SuspendedBy>,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         Box::pin(async { Ok(()) })
     }
 
@@ -603,7 +629,11 @@ impl HostedTerminals for NoAgents {
 }
 
 impl TaskSessions for NoAgents {
-    fn remove_by_task_id(&self, _task_id: &str, _keep_shell_panes: bool) -> LocalBoxFuture<'static, ()> {
+    fn remove_by_task_id(
+        &self,
+        _task_id: &str,
+        _keep_shell_panes: bool,
+    ) -> LocalBoxFuture<'static, ()> {
         Box::pin(async {})
     }
 

@@ -10,15 +10,16 @@ use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfig, BoardPromptChange, BoardPromptChangeResult, ConfigPatch, ConfigSetResult,
-    DesignGuideEdit, Number, Project, ShellGetAvailableResultItem,
+    AgentDetectionInfo, AppConfig, BoardPromptChange, BoardPromptChangeResult, ConfigPatch,
+    ConfigSetResult, DesignGuideEdit, Number, Project, ShellGetAvailableResultItem,
 };
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields_or;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::icon::{
-    BELL, BOT, BRAIN, BUG, FEATHER, FOLDER_COG, GAUGE, GIT_BRANCH, GIT_COMPARE, GLOBE, HAMMER, IconData,
-    KEYBOARD, LANGUAGES, MIC, MOUSE_POINTER_CLICK, PALETTE, PLUG, SERVER, SHIELD_CHECK, SLIDERS_HORIZONTAL,
-    SMARTPHONE, SQUARE_KANBAN, STICKY_NOTE, TERMINAL, USERS, WALLPAPER, WORKFLOW,
+    BELL, BOT, BRAIN, BUG, FEATHER, FOLDER_COG, GAUGE, GIT_BRANCH, GIT_COMPARE, GLOBE, HAMMER,
+    IconData, KEYBOARD, LANGUAGES, MIC, MOUSE_POINTER_CLICK, PALETTE, PLUG, SERVER, SHIELD_CHECK,
+    SLIDERS_HORIZONTAL, SMARTPHONE, SQUARE_KANBAN, STICKY_NOTE, TERMINAL, USERS, WALLPAPER,
+    WORKFLOW,
 };
 use kangentic_ui_stores::config::OverrideEdit;
 use kangentic_ui_stores::toasts::{NewToast, ToastStay};
@@ -73,7 +74,8 @@ pub const fn tab_icon(tab: SettingsTab) -> IconData {
 /// `GLOBAL_ONLY_TABS`: the tabs there are with no project open.
 #[must_use]
 pub fn global_only_tabs() -> &'static [SettingsTab] {
-    let first = SettingsTab::ALL.partition_point(|tab| tab.category() == SettingsTabCategory::Project);
+    let first =
+        SettingsTab::ALL.partition_point(|tab| tab.category() == SettingsTabCategory::Project);
     SettingsTab::ALL.get(first..).unwrap_or_default()
 }
 
@@ -101,7 +103,8 @@ fn effective_config(global: &AppConfig, overrides: &ConfigPatch) -> Option<AppCo
     let Ok(Value::Object(global)) = serde_json::to_value(global) else {
         return None;
     };
-    let read = |members: Map<String, Value>| serde_json::from_value::<AppConfig>(members.into()).ok();
+    let read =
+        |members: Map<String, Value>| serde_json::from_value::<AppConfig>(members.into()).ok();
     let whole = read(deep_merge_config(global.clone(), &overrides.0));
     whole.or_else(|| {
         let mut kept = global;
@@ -145,7 +148,8 @@ pub struct SettingsTabContext {
     /// Saves the design guide. A failure ends in a toast.
     pub save_design_guide: Callback<DesignGuideEdit>,
     /// Saves a change of the prompts of the project with this path. A failure ends in a toast and in `None`.
-    pub save_board_prompt: Callback<(String, BoardPromptChange), Running<Option<BoardPromptChangeResult>>>,
+    pub save_board_prompt:
+        Callback<(String, BoardPromptChange), Running<Option<BoardPromptChangeResult>>>,
 }
 
 /// Saves settings, and says when one was not saved.
@@ -203,8 +207,10 @@ impl SettingWrites {
         let key = setting_cooldown_key(&update.patch);
         let configs = &self.app.configs;
         let write = match update.scope {
-            SettingScope::Project => configs
-                .update_project_override(OverrideEdit::Patch(update.patch), update.project_path.as_deref()),
+            SettingScope::Project => configs.update_project_override(
+                OverrideEdit::Patch(update.patch),
+                update.project_path.as_deref(),
+            ),
             SettingScope::Global => configs.update_config(update.patch),
         };
         self.watch(write, key);
@@ -269,9 +275,10 @@ pub fn SettingsContent(
             writes.watch(write, "artifacts.designGuideChanges".to_owned());
         }
     });
-    let save_board_prompt = use_callback(move |(project_path, change): (String, BoardPromptChange)| {
-        writes.save_board_prompt(project_path, &change)
-    });
+    let save_board_prompt =
+        use_callback(move |(project_path, change): (String, BoardPromptChange)| {
+            writes.save_board_prompt(project_path, &change)
+        });
     let settings = SettingsTabContext {
         config,
         global_config,
@@ -347,7 +354,10 @@ mod tests {
             key(json!({ "terminal": { "fontSize": 14, "shell": "" } })),
             "terminal"
         );
-        assert_eq!(key(json!({ "terminal": { "list": ["a"] } })), "terminal.list");
+        assert_eq!(
+            key(json!({ "terminal": { "list": ["a"] } })),
+            "terminal.list"
+        );
         assert_eq!(key(json!({ "terminal": {} })), "terminal");
         assert_eq!(key(json!({ "a": 1, "b": 2 })), "config");
     }

@@ -22,7 +22,8 @@ use super::sendable::{app as fake, set_app};
 use super::windows::typed;
 use super::world::{FakeApp, World};
 use crate::leftover_processes::{
-    DoneWorktreeRemovals, LeftoverProcessMessages, LeftoverProcessParts, OnLateOutcome, ReportedProcesses,
+    DoneWorktreeRemovals, LeftoverProcessMessages, LeftoverProcessParts, OnLateOutcome,
+    ReportedProcesses,
 };
 
 struct FakeProcesses {
@@ -37,7 +38,9 @@ impl ReportedProcesses for FakeProcesses {
         on_late: OnLateOutcome,
     ) -> LocalBoxFuture<'static, LeftoverStopOutcome> {
         self.late.borrow_mut().push(Some(on_late));
-        let stopped = self.fake.later("stop", json!([process.pid, process.start_key]));
+        let stopped = self
+            .fake
+            .later("stop", json!([process.pid, process.start_key]));
         Box::pin(async move { typed(stopped.await.unwrap()) })
     }
 

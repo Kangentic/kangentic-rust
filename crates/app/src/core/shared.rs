@@ -23,7 +23,9 @@ use kangentic_automations::{ChokepointReports, FailureWindow, SentMessageRuns};
 use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{DevPortListeners, LocalAttachmentFiles, ProjectRepository, RepositoryError};
+use kangentic_db_repositories::{
+    DevPortListeners, LocalAttachmentFiles, ProjectRepository, RepositoryError,
+};
 use kangentic_ipc_handlers::app::Windows;
 use kangentic_ipc_handlers::ipc_context::{AppWindow, IpcContext};
 use kangentic_ipc_handlers::register_all::messages::caught;
@@ -34,7 +36,9 @@ use kangentic_ipc_helpers::app::{AppState, Failure, MainWindow, OpenProject};
 use kangentic_ipc_helpers::default_base_branch::resolve_project_default_base_branch;
 use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::task_write_announce::{BoardEvents, TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_ipc_helpers::task_write_announce::{
+    BoardEvents, TaskBoardChange, TaskWriteAnnouncer,
+};
 use kangentic_ipc_session_handlers::task_parts::BulkDeletePage;
 use kangentic_ipc_task_handlers::projects::{ProjectWindow, ShownProject};
 use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
@@ -43,9 +47,9 @@ use kangentic_pop_out::PopOutWindowManager;
 use kangentic_pr::linking::ProjectContext;
 use kangentic_retrieval_index::app as index;
 use kangentic_shared_types::{
-    AppConfig, ArtifactsConfig, AutoCommandResultNotice, AutomationInterruptedSummary, AutomationRunFailure,
-    ConversationExpiredNotice, LeftoverProcessReport, Number, Project, SpawnWarningKind,
-    StopScriptFailedEvent, TaskBulkDeleteProgress, ipc,
+    AppConfig, ArtifactsConfig, AutoCommandResultNotice, AutomationInterruptedSummary,
+    AutomationRunFailure, ConversationExpiredNotice, LeftoverProcessReport, Number, Project,
+    SpawnWarningKind, StopScriptFailedEvent, TaskBulkDeleteProgress, ipc,
 };
 use kangentic_startup::quit::ShutdownFlag;
 use kangentic_workflows::WorkflowError;
@@ -170,17 +174,23 @@ impl AppProjects {
         work: impl FnOnce(&ProjectRepository<'_>) -> std::result::Result<T, RepositoryError>,
     ) -> Found<T> {
         let global = self.databases.global().map_err(RepositoryError::from)?;
-        let projects = ProjectRepository::new(&*global, &SystemStamps, &self.dev_ports, &NoReports, &Log);
+        let projects =
+            ProjectRepository::new(&*global, &SystemStamps, &self.dev_ports, &NoReports, &Log);
         Ok(work(&projects)?)
     }
 
     /// `resolveProjectContext`: this project, or the open one with none given.
-    pub fn context(&self, project_id: Option<&str>) -> std::result::Result<ProjectContext, ArtifactError> {
+    pub fn context(
+        &self,
+        project_id: Option<&str>,
+    ) -> std::result::Result<ProjectContext, ArtifactError> {
         let project_id = project_id.map(str::to_owned).or_else(|| self.open.id());
         let Some(project_id) = project_id.filter(|id| !id.is_empty()) else {
             return Ok(ProjectContext::default());
         };
-        let path = self.context_path(&project_id).map_err(|error| told(&error))?;
+        let path = self
+            .context_path(&project_id)
+            .map_err(|error| told(&error))?;
         Ok(ProjectContext {
             project_id: Some(project_id),
             project_path: path,
@@ -429,7 +439,11 @@ impl BoardBus {
 }
 
 impl BoardEvents for BoardBus {
-    fn board_changed(&self, project_id: &str, change: &TaskBoardChange) -> std::result::Result<(), Failure> {
+    fn board_changed(
+        &self,
+        project_id: &str,
+        change: &TaskBoardChange,
+    ) -> std::result::Result<(), Failure> {
         // One that listens may add another.
         let listeners = self.0.borrow().clone();
         for listener in listeners {
@@ -726,23 +740,45 @@ impl MainWindow for MainPage {
         Ok(())
     }
 
-    fn leftover_processes(&self, report: &LeftoverProcessReport) -> std::result::Result<(), Failure> {
+    fn leftover_processes(
+        &self,
+        report: &LeftoverProcessReport,
+    ) -> std::result::Result<(), Failure> {
         self.push(ipc::LEFTOVER_PROCESSES_REPORT, &[json!(report)]);
         Ok(())
     }
 
-    fn auto_command_result(&self, notice: &AutoCommandResultNotice) -> std::result::Result<(), Failure> {
+    fn auto_command_result(
+        &self,
+        notice: &AutoCommandResultNotice,
+    ) -> std::result::Result<(), Failure> {
         self.push(ipc::TASK_AUTO_COMMAND_RESULT, &[json!(notice)]);
         Ok(())
     }
 
     fn spawn_blocked(&self, task_id: &str, title: &str, reason: &str, project_id: Option<&str>) {
-        let values = [json!(task_id), json!(title), json!(reason), json!(project_id)];
+        let values = [
+            json!(task_id),
+            json!(title),
+            json!(reason),
+            json!(project_id),
+        ];
         self.push(ipc::TASK_SPAWN_BLOCKED, &values);
     }
 
-    fn spawn_warning(&self, task_id: &str, message: &str, project_id: Option<&str>, kind: SpawnWarningKind) {
-        let values = [json!(task_id), json!(message), json!(project_id), json!(kind)];
+    fn spawn_warning(
+        &self,
+        task_id: &str,
+        message: &str,
+        project_id: Option<&str>,
+        kind: SpawnWarningKind,
+    ) {
+        let values = [
+            json!(task_id),
+            json!(message),
+            json!(project_id),
+            json!(kind),
+        ];
         self.push(ipc::TASK_SPAWN_WARNING, &values);
     }
 

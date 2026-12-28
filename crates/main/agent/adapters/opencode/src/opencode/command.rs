@@ -20,8 +20,9 @@ use serde_json::{Map, Value, json};
 
 use super::plugin::{build_hooks, packaged_plugin_script, remove_leftover_plugin};
 use super::version::{
-    OPENCODE_REMOTE_NEEDS_SERVER_FLAG, OPENCODE_REMOTE_SESSION_NOT_CREATED, OPENCODE_VERSION_UNREADABLE,
-    is_open_code_v2, open_code_has_server_flag, open_code_spawn_wires_v2, open_code_supports_auto_approve,
+    OPENCODE_REMOTE_NEEDS_SERVER_FLAG, OPENCODE_REMOTE_SESSION_NOT_CREATED,
+    OPENCODE_VERSION_UNREADABLE, is_open_code_v2, open_code_has_server_flag,
+    open_code_spawn_wires_v2, open_code_supports_auto_approve,
 };
 use crate::js;
 use crate::spawn::{PluginFolders, SpawnOptions, full, quote_prompt};
@@ -47,7 +48,9 @@ pub fn open_code_kangentic_mcp_entry(server: &KangenticMcpServer) -> Value {
             token_env,
             token,
         } => {
-            let command: Vec<&String> = std::iter::once(&launch.command).chain(&launch.args).collect();
+            let command: Vec<&String> = std::iter::once(&launch.command)
+                .chain(&launch.args)
+                .collect();
             json!({ "type": "local", "command": command, "environment": { token_env: token }, "enabled": true })
         }
         KangenticMcpServer::Http { url, token } => {
@@ -65,7 +68,9 @@ pub fn runs_activity_plugin(options: &SpawnOptions<'_>) -> bool {
 /// `namesActivityPlugin(options)`: whether the config names the app's own copy of the plugin.
 #[must_use]
 pub fn names_activity_plugin(options: &SpawnOptions<'_>, cli_version: Option<&str>) -> bool {
-    let is_on_a_host = options.cli_target.is_some_and(|target| target.place().is_ssh());
+    let is_on_a_host = options
+        .cli_target
+        .is_some_and(|target| target.place().is_ssh());
     runs_activity_plugin(options) && !open_code_spawn_wires_v2(cli_version) && !is_on_a_host
 }
 
@@ -118,9 +123,14 @@ pub fn open_code_v2_model_selection(model: &str, effort: Option<&str>) -> Value 
 /// `openCodeModelFromCommand(command)`: the model a command was built with, never one its prompt mentions.
 #[must_use]
 pub fn open_code_model_from_command(command: &str) -> Option<String> {
-    static PROMPT_FLAG: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s--prompt(?:\s|$)", ""));
-    static MODEL_FLAG: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(r#"(?:^|\s)--model\s+(?:'([^']*)'|"([^"]*)"|([^\s'"]+))"#, ""));
+    static PROMPT_FLAG: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"\s--prompt(?:\s|$)", ""));
+    static MODEL_FLAG: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            r#"(?:^|\s)--model\s+(?:'([^']*)'|"([^"]*)"|([^\s'"]+))"#,
+            "",
+        )
+    });
     let flags = PROMPT_FLAG.split(command).into_iter().next()?;
     let found = MODEL_FLAG.captures(flags)?;
     let model = (1..=3).find_map(|group| found.get(group))?;
@@ -132,7 +142,9 @@ const fn agent_of(mode: Option<PermissionMode>) -> Option<&'static str> {
     match mode {
         Some(PermissionMode::Plan) => Some("plan"),
         Some(PermissionMode::AcceptEdits | PermissionMode::BypassPermissions) => Some("build"),
-        Some(PermissionMode::Default | PermissionMode::DontAsk | PermissionMode::Auto) | None => None,
+        Some(PermissionMode::Default | PermissionMode::DontAsk | PermissionMode::Auto) | None => {
+            None
+        }
     }
 }
 
@@ -178,7 +190,8 @@ impl<'a> Line<'a> {
     fn prompt(&mut self, prompt: Option<&str>) {
         if let Some(prompt) = prompt {
             self.word("--prompt");
-            self.parts.push(quote_prompt(prompt, self.shell, self.platform));
+            self.parts
+                .push(quote_prompt(prompt, self.shell, self.platform));
         }
     }
 
@@ -254,7 +267,11 @@ impl OpenCodeCommandBuilder {
         Ok(line.finish())
     }
 
-    fn attach_command(&self, options: &SpawnOptions<'_>, target: &ResolvedExecutionTarget) -> String {
+    fn attach_command(
+        &self,
+        options: &SpawnOptions<'_>,
+        target: &ResolvedExecutionTarget,
+    ) -> String {
         let mut line = Line::new(options, self.platform);
         line.flag("attach", &target.url);
         if let Some(directory) = full(target.working_directory.as_deref()) {
@@ -340,7 +357,10 @@ impl OpenCodeCommandBuilder {
         if config.is_empty() {
             return Ok(None);
         }
-        Ok(one("OPENCODE_CONFIG_CONTENT", Value::Object(config).to_string()))
+        Ok(one(
+            "OPENCODE_CONFIG_CONTENT",
+            Value::Object(config).to_string(),
+        ))
     }
 
     fn mcp_server(

@@ -6,8 +6,8 @@ use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::HiDpi::GetSystemMetricsForDpi;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowPlacement, SM_CXPADDEDBORDER, SM_CXSIZEFRAME, SetWindowPlacement, USER_DEFAULT_SCREEN_DPI,
-    WINDOWPLACEMENT,
+    GetWindowPlacement, SM_CXPADDEDBORDER, SM_CXSIZEFRAME, SetWindowPlacement,
+    USER_DEFAULT_SCREEN_DPI, WINDOWPLACEMENT,
 };
 use windows::core::w;
 
@@ -67,7 +67,11 @@ pub fn border(scale: f64) -> Border {
         GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi)
     };
     // Windows 11 needs a line at the top, and Windows 10 none.
-    let top = if is_windows_11() { scale.round() as i32 } else { 0 };
+    let top = if is_windows_11() {
+        scale.round() as i32
+    } else {
+        0
+    };
     Border { left, top }
 }
 

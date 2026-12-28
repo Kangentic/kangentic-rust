@@ -72,7 +72,11 @@ impl RowSpan {
     }
 
     /// The compressed content. None when a piece is missing, as it is while the row is written.
-    fn payload(&self, connection: &Connection, agent_session_id: &str) -> rusqlite::Result<Option<Vec<u8>>> {
+    fn payload(
+        &self,
+        connection: &Connection,
+        agent_session_id: &str,
+    ) -> rusqlite::Result<Option<Vec<u8>>> {
         let mut statement = connection.prepare_cached(
             "SELECT payload FROM transcript_archive_rows WHERE agent_session_id = ? AND row_start = ? ORDER BY piece",
         )?;
@@ -133,8 +137,12 @@ fn origin_position(entry: &TranscriptEntry) -> Option<f64> {
         TranscriptEntry::User { origin, .. }
         | TranscriptEntry::Assistant { origin, .. }
         | TranscriptEntry::ToolResult { origin, .. }
-        | TranscriptEntry::System { origin, .. } => origin.as_ref().map(|origin| origin.position.get()),
-        TranscriptEntry::Unknown(entry) => entry.pointer("/origin/position").and_then(Value::as_f64),
+        | TranscriptEntry::System { origin, .. } => {
+            origin.as_ref().map(|origin| origin.position.get())
+        }
+        TranscriptEntry::Unknown(entry) => {
+            entry.pointer("/origin/position").and_then(Value::as_f64)
+        }
     }
 }
 
@@ -182,8 +190,8 @@ impl ArchiveReader {
         agent_session_id: &str,
         max_source_bytes: u64,
     ) -> Result<Option<Arc<ArchivedConversation>>, WorkerError> {
-        let found =
-            database.with(|connection| self.find_end(connection, agent_session_id, max_source_bytes))?;
+        let found = database
+            .with(|connection| self.find_end(connection, agent_session_id, max_source_bytes))?;
         let (key, revision, omitted, total, payloads) = match found {
             None => return Ok(None),
             Some(Found::Kept(conversation)) => return Ok(Some(conversation)),
@@ -197,7 +205,11 @@ impl ArchiveReader {
         };
         let mut entries = Vec::new();
         for payload in payloads {
-            entries.extend(read_row(agent_session_id, payload).await.unwrap_or_default());
+            entries.extend(
+                read_row(agent_session_id, payload)
+                    .await
+                    .unwrap_or_default(),
+            );
         }
         let conversation = Arc::new(ArchivedConversation {
             entries: Arc::new(entries),
@@ -224,8 +236,9 @@ impl ArchiveReader {
             return Ok(None);
         };
         let key = cache_key(connection, agent_session_id);
-        let is_current =
-            |read: &CachedRead| read.revision == revision && read.max_source_bytes == max_source_bytes;
+        let is_current = |read: &CachedRead| {
+            read.revision == revision && read.max_source_bytes == max_source_bytes
+        };
         let kept = self.kept(|kept| {
             if !kept.get(&key).is_some_and(is_current) {
                 return None;

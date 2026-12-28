@@ -26,7 +26,11 @@ pub fn stop(worktree: &Path, only: Option<u16>) -> Result<ExitCode, AppError> {
     for port in found {
         all &= stop_one(&Files::new(worktree, port), port, is_alive, PATIENCE)?;
     }
-    Ok(if all { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+    Ok(if all {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 fn stop_one(
@@ -45,7 +49,8 @@ fn stop_one(
         println!("[preview] Port {port}: PID {pid} is already shutting down, waiting...");
     } else {
         println!("[preview] Port {port}: requesting graceful stop of PID {pid}...");
-        fs::write(files.stop(), now_iso()).map_err(AppError::io("cannot ask the preview to stop"))?;
+        fs::write(files.stop(), now_iso())
+            .map_err(AppError::io("cannot ask the preview to stop"))?;
     }
     let end = Instant::now() + patience;
     while runs(pid) {

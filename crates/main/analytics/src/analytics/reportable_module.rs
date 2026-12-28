@@ -48,7 +48,10 @@ const HOME_INSTALL_FOLDERS: &[&str] = &[
 /// The part after the last separator of either kind.
 #[must_use]
 pub fn module_basename(module_path: &str) -> &str {
-    module_path.rsplit(['/', '\\']).next().unwrap_or(module_path)
+    module_path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(module_path)
 }
 
 /// Lower case with forward slashes, and no drive or long-path prefix.
@@ -75,10 +78,15 @@ fn under_home(path: &str) -> Option<&str> {
 }
 
 fn is_installed_by_installer(path: &str) -> bool {
-    SYSTEM_INSTALL_ROOTS.iter().any(|root| path.starts_with(root))
+    SYSTEM_INSTALL_ROOTS
+        .iter()
+        .any(|root| path.starts_with(root))
         || path.contains("/node_modules/")
-        || under_home(path)
-            .is_some_and(|rest| HOME_INSTALL_FOLDERS.iter().any(|folder| rest.starts_with(folder)))
+        || under_home(path).is_some_and(|rest| {
+            HOME_INSTALL_FOLDERS
+                .iter()
+                .any(|folder| rest.starts_with(folder))
+        })
 }
 
 /// The name a report gives the program at this path.

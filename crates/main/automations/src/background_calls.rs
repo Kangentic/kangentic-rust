@@ -36,7 +36,8 @@ pub struct RecordedCall<T> {
 }
 
 /// What Kangentic's own runners say when the time is up.
-const RUNNER_TIMEOUT_MESSAGES: [&str; 2] = ["the agent timed out", "antigravity print run timed out"];
+const RUNNER_TIMEOUT_MESSAGES: [&str; 2] =
+    ["the agent timed out", "antigravity print run timed out"];
 
 /// Starts runs and writes them down.
 #[derive(Clone)]
@@ -83,7 +84,8 @@ impl BackgroundCalls {
         let (records, timers, id) = (self.records.clone(), self.timers.clone(), call_id.clone());
         let done = Started::new(&*self.background, async move {
             let answer = work.await;
-            let Some(project_id) = meta.project_id.filter(|project_id| !project_id.is_empty()) else {
+            let Some(project_id) = meta.project_id.filter(|project_id| !project_id.is_empty())
+            else {
                 return answer;
             };
             let (outcome, detail) = match &answer {
@@ -116,7 +118,9 @@ impl BackgroundCalls {
 
 impl fmt::Debug for BackgroundCalls {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("BackgroundCalls").finish_non_exhaustive()
+        formatter
+            .debug_struct("BackgroundCalls")
+            .finish_non_exhaustive()
     }
 }
 

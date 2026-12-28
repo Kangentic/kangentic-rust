@@ -40,16 +40,23 @@ impl HeldMessages {
         if let Some(ride) = ride {
             self.commit_once_agent_starts(&ride, session_id);
         }
-        if session.transient == Some(true) || session.task_id.is_empty() || session.project_id.is_empty() {
+        if session.transient == Some(true)
+            || session.task_id.is_empty()
+            || session.project_id.is_empty()
+        {
             return;
         }
         let held = Rc::downgrade(self);
         let (project_id, task_id) = (session.project_id.clone(), session.task_id.clone());
-        self.parts.messages.parts.timers.after(FLUSH_SETTLE, move || {
-            if let Some(held) = held.upgrade() {
-                held.flush(&project_id, &task_id, false);
-            }
-        });
+        self.parts
+            .messages
+            .parts
+            .timers
+            .after(FLUSH_SETTLE, move || {
+                if let Some(held) = held.upgrade() {
+                    held.flush(&project_id, &task_id, false);
+                }
+            });
     }
 
     /// Hears `session-removed` and `exit`.
@@ -68,7 +75,11 @@ impl HeldMessages {
 
     /// Hears `turn-ended`, and with `is_held` also `turn-ended-held`: background work goes on after it.
     pub fn turn_ended(self: &Rc<Self>, turn: &EndedTaskTurn, is_held: bool) {
-        if self.deferred_to_turn_end.borrow_mut().remove(&turn.session_id) {
+        if self
+            .deferred_to_turn_end
+            .borrow_mut()
+            .remove(&turn.session_id)
+        {
             self.flush(&turn.project_id, &turn.task_id, is_held);
         }
     }

@@ -26,8 +26,9 @@ use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_window_manager::{
-    AppHost, BoardTaskDetail, ConversationBodyLook, ConversationInput, ConversationView, ManagedWindow,
-    TaskWorkflowPanelInput, WindowViews, WindowsApp, WindowsParts, use_windows_app_provider, window_managers,
+    AppHost, BoardTaskDetail, ConversationBodyLook, ConversationInput, ConversationView,
+    ManagedWindow, TaskWorkflowPanelInput, WindowViews, WindowsApp, WindowsParts,
+    use_windows_app_provider, window_managers,
 };
 
 use crate::quiet_app::{QuietApp, StoppedClock};

@@ -17,7 +17,8 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_database::{
-    Stamps, attach_project, open_global, open_project, project_database_path, set_wal_auto_checkpoint,
+    Stamps, attach_project, open_global, open_project, project_database_path,
+    set_wal_auto_checkpoint,
 };
 use kangentic_db_repositories::{GlobalDatabase, RepositoryError};
 use parking_lot::{ArcReentrantMutexGuard, RawMutex, RawThreadId, ReentrantMutex};
@@ -276,7 +277,10 @@ impl Databases {
     ///
     /// # Errors
     /// When the file is there and does not open.
-    pub fn existing_project(&self, project_id: &str) -> Result<Option<DatabaseConnection>, OpenError> {
+    pub fn existing_project(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<DatabaseConnection>, OpenError> {
         // Until the file is open, or a removal could take it away in between, and opening would make it again.
         let _turn = self.hold();
         if let Some(connection) = self.open_project(project_id) {

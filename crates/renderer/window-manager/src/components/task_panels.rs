@@ -208,7 +208,9 @@ impl TaskPanels {
     fn change_layout(&self, change: impl FnOnce(&Self) + 'static) {
         let frame = format!("window-frame-{}", self.0.window_id);
         let panels = self.clone();
-        change_layout(self.0.page.by_test_id(&frame).as_ref(), move || change(&panels));
+        change_layout(self.0.page.by_test_id(&frame).as_ref(), move || {
+            change(&panels)
+        });
     }
 
     /// Opens a panel in place of the others, or closes it.
@@ -305,7 +307,8 @@ impl TaskPanels {
     pub fn finish_artifacts_motion(&self, now: &WindowNow) {
         let motion = self.0.own.get().artifacts_motion;
         if motion == Some(ArtifactsViewMotion::Exit) && self.is_open(TaskPanel::Artifacts, now) {
-            let focuses = self.shows_artifacts(now) && now.is_focused && !now.drawer_may_hold_session;
+            let focuses =
+                self.shows_artifacts(now) && now.is_focused && !now.drawer_may_hold_session;
             self.0.focuses_terminal.set(focuses);
             self.change_layout(|panels| panels.0.sessions.toggle_artifacts_open(&panels.0.task_id));
         }

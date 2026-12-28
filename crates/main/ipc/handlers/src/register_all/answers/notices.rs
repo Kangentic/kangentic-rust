@@ -77,7 +77,11 @@ pub struct NoticeAnswers {
 
 impl NoticeAnswers {
     /// A notice without the words that could not be read still goes out.
-    fn or_report(&self, step: &'static str, title: Result<Option<String>, Failure>) -> Option<String> {
+    fn or_report(
+        &self,
+        step: &'static str,
+        title: Result<Option<String>, Failure>,
+    ) -> Option<String> {
         title.unwrap_or_else(|error| {
             let tags = [("area", "system"), ("step", step)];
             self.reports.report(HANDLER_STEP, &*error, &tags, &[]);
@@ -105,7 +109,10 @@ impl NoticeApp for NoticeAnswers {
 
     fn task_title(&self, project_id: &str, task_id: &str) -> Option<String> {
         let task = self.sources.task(project_id, task_id);
-        self.or_report("notification_task_title", task.map(|task| Some(task?.title)))
+        self.or_report(
+            "notification_task_title",
+            task.map(|task| Some(task?.title)),
+        )
     }
 
     fn project_name(&self, project_id: &str) -> Result<Option<String>, Failure> {
@@ -130,6 +137,8 @@ impl NoticeApp for NoticeAnswers {
 
 impl fmt::Debug for NoticeAnswers {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("NoticeAnswers").finish_non_exhaustive()
+        formatter
+            .debug_struct("NoticeAnswers")
+            .finish_non_exhaustive()
     }
 }

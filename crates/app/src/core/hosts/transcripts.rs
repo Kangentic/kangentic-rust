@@ -24,7 +24,9 @@ use kangentic_remote_hosts::remote_session_relay::{
     RemoteProgramRunner, RemoteTranscriptIndex, TranscriptParser, TranscriptRequest,
 };
 use kangentic_remote_link::Later;
-use kangentic_shared_types::{RemoteTranscriptFile, RemoteTranscriptSearch, RemoteTranscriptSnapshot};
+use kangentic_shared_types::{
+    RemoteTranscriptFile, RemoteTranscriptSearch, RemoteTranscriptSnapshot,
+};
 
 /// What each agent says of its conversations on a host, by the name of the agent.
 pub type HostTranscripts = HashMap<String, Arc<dyn TranscriptParser>>;
@@ -49,7 +51,11 @@ pub struct AgentsWithTranscripts<'a> {
 type FilesOf = Box<dyn Fn(&str, &TranscriptRequest) -> Vec<RemoteTranscriptFile> + Send + Sync>;
 type IndexOf = Box<dyn Fn(&TranscriptRequest) -> Option<RemoteTranscriptIndex> + Send + Sync>;
 type ExportOf = Box<
-    dyn Fn(String, &TranscriptRequest, RemoteProgramRunner) -> Later<Result<Option<RemoteTranscriptSnapshot>>>
+    dyn Fn(
+            String,
+            &TranscriptRequest,
+            RemoteProgramRunner,
+        ) -> Later<Result<Option<RemoteTranscriptSnapshot>>>
         + Send
         + Sync,
 >;
@@ -62,14 +68,21 @@ struct OfAgent {
 }
 
 impl TranscriptParser for OfAgent {
-    fn remote_transcript_files(&self, id: &str, request: &TranscriptRequest) -> Vec<RemoteTranscriptFile> {
+    fn remote_transcript_files(
+        &self,
+        id: &str,
+        request: &TranscriptRequest,
+    ) -> Vec<RemoteTranscriptFile> {
         self.files
             .as_ref()
             .map(|files| files(id, request))
             .unwrap_or_default()
     }
 
-    fn remote_transcript_index(&self, request: &TranscriptRequest) -> Option<RemoteTranscriptIndex> {
+    fn remote_transcript_index(
+        &self,
+        request: &TranscriptRequest,
+    ) -> Option<RemoteTranscriptIndex> {
         self.index.as_ref()?(request)
     }
 
@@ -113,7 +126,9 @@ macro_rules! files_of {
 
 fn searches(found: Vec<RemoteTranscriptSearch>) -> Vec<RemoteTranscriptFile> {
     let found = found.into_iter();
-    found.map(RemoteTranscriptFile::RemoteTranscriptSearch).collect()
+    found
+        .map(RemoteTranscriptFile::RemoteTranscriptSearch)
+        .collect()
 }
 
 /// Every agent that says where its conversations are on a host.
@@ -213,7 +228,12 @@ pub fn host_transcripts(of: &AgentsWithTranscripts<'_>) -> HostTranscripts {
                         })
                     }
                 };
-                let asked = exporter.remote_transcript_snapshot(&id, &request.cwd, &request.cli_target, run);
+                let asked = exporter.remote_transcript_snapshot(
+                    &id,
+                    &request.cwd,
+                    &request.cli_target,
+                    run,
+                );
                 Ok(asked.await)
             })
         })),

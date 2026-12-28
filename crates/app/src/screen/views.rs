@@ -44,7 +44,8 @@ impl WindowViews for Links {
             kept.set(of.tab_request.map(Shared::new));
         }
         let tab_request = kept.peek().clone();
-        let (on_scroll_consumed, on_tui_anchor_consumed) = (of.on_scroll_consumed, of.on_tui_anchor_consumed);
+        let (on_scroll_consumed, on_tui_anchor_consumed) =
+            (of.on_scroll_consumed, of.on_tui_anchor_consumed);
         let state = use_conversation_state(ConversationStateOptions {
             project_id: of.project_id,
             anchor_session_id: of.anchor_session_id,

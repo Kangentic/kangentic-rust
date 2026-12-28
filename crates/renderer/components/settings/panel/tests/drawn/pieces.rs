@@ -46,7 +46,10 @@ fn attributes(mut rest: &str) -> Vec<String> {
                 continue;
             }
             let value = if name == "class" {
-                plain(value).split_whitespace().collect::<Vec<_>>().join(" ")
+                plain(value)
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
             } else {
                 plain(value)
             };
@@ -74,7 +77,16 @@ fn properties(style: &str) -> impl Iterator<Item = String> {
     let parts = parts.map(|(name, value)| (name.trim(), plain(value.trim())));
     parts
         .filter(|(_, value)| !value.is_empty())
-        .map(|(name, value)| (name, if value == "0px" { "0".to_owned() } else { value }))
+        .map(|(name, value)| {
+            (
+                name,
+                if value == "0px" {
+                    "0".to_owned()
+                } else {
+                    value
+                },
+            )
+        })
         .map(|(name, value)| format!("{name}: {value}"))
 }
 

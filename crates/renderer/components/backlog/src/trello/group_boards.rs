@@ -15,7 +15,10 @@ pub struct WorkspaceGroup {
 pub fn group_boards_by_workspace(boards: &[TrelloBoardSummary]) -> Vec<WorkspaceGroup> {
     let mut groups: Vec<WorkspaceGroup> = Vec::new();
     for board in boards {
-        match groups.iter_mut().find(|group| group.name == board.workspace_name) {
+        match groups
+            .iter_mut()
+            .find(|group| group.name == board.workspace_name)
+        {
             Some(group) => group.boards.push(board.clone()),
             None => groups.push(WorkspaceGroup {
                 name: board.workspace_name.clone(),

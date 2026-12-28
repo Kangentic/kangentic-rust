@@ -8,8 +8,8 @@ use std::collections::{BTreeSet, HashMap};
 use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ConversationSessionMeta, TaskReportColumn, TaskReportRouteColumn, TranscriptBlock, TranscriptEntry,
-    TranscriptSystemSubtype,
+    ConversationSessionMeta, TaskReportColumn, TaskReportRouteColumn, TranscriptBlock,
+    TranscriptEntry, TranscriptSystemSubtype,
 };
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
@@ -187,7 +187,8 @@ pub fn slice_conversation_by_route(
                     (uuid, time.format_month_day_time(started_at))
                 };
                 let began_before = loaded_from_ms.is_some_and(|from| stay.start_ms < from);
-                pending = (!began_before).then(|| (divider_entry(uuid, stay.start_ms, text), column));
+                pending =
+                    (!began_before).then(|| (divider_entry(uuid, stay.start_ms, text), column));
                 if pending.is_some() && entry.is_session_boundary() {
                     continue;
                 }
@@ -220,15 +221,24 @@ pub fn column_time_ranges(
         .filter(|(_, stay)| stay.column.swimlane_id == swimlane_id)
         .map(|(index, stay)| TimeRange {
             start: stay.start_ms,
-            end: stays.get(index + 1).map_or(f64::INFINITY, |next| next.start_ms),
+            end: stays
+                .get(index + 1)
+                .map_or(f64::INFINITY, |next| next.start_ms),
         })
         .collect()
 }
 
 /// The first turn of a stay in its column's tab.
 #[must_use]
-pub fn first_entry_of_stay(slice: &ConversationSlice, swimlane_id: &str, started_at: &str) -> Option<String> {
+pub fn first_entry_of_stay(
+    slice: &ConversationSlice,
+    swimlane_id: &str,
+    started_at: &str,
+) -> Option<String> {
     let divider = visit_divider_uuid(swimlane_id, started_at);
-    let index = slice.entries.iter().position(|entry| entry.uuid() == divider)?;
+    let index = slice
+        .entries
+        .iter()
+        .position(|entry| entry.uuid() == divider)?;
     Some(slice.entries.get(index + 1)?.uuid().to_owned())
 }

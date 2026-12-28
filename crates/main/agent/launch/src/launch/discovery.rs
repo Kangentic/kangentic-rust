@@ -66,7 +66,8 @@ impl DiscoveryWarmup {
         read: impl Future<Output = Result<Answer, Failure>> + Send + 'static,
     ) -> Running {
         let (end, running) = watch::channel(());
-        let (reads, cli_path, this_read) = (self.reads.clone(), cli_path.to_owned(), running.clone());
+        let (reads, cli_path, this_read) =
+            (self.reads.clone(), cli_path.to_owned(), running.clone());
         tokio::spawn(async move {
             // Dropped last, also when the read panics.
             let _end = end;

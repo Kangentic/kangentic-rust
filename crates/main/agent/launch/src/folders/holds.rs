@@ -84,7 +84,9 @@ impl SharedFolderHolds {
     }
 
     fn sessions(&self) -> MutexGuard<'_, HashMap<String, FolderHold>> {
-        self.by_session.lock().unwrap_or_else(PoisonError::into_inner)
+        self.by_session
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 

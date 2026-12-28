@@ -17,11 +17,13 @@ fn points_at_the_earlier_conversation() {
     }
     each_case("session-history-reference", |case| {
         let asked: Asked = case.argument(0);
-        case.assert_returns(&build_session_history_reference(SessionHistoryReferenceOptions {
-            source_agent: asked.source_agent,
-            session_file_path: asked.session_file_path,
-            target_has_mcp_access: asked.target_has_mcp_access,
-        }));
+        case.assert_returns(&build_session_history_reference(
+            SessionHistoryReferenceOptions {
+                source_agent: asked.source_agent,
+                session_file_path: asked.session_file_path,
+                target_has_mcp_access: asked.target_has_mcp_access,
+            },
+        ));
     });
 }
 
@@ -29,8 +31,14 @@ fn points_at_the_earlier_conversation() {
 fn drops_the_furniture_of_a_terminal() {
     each_case("filter-noise-lines", |case| {
         let (lines, patterns): (Vec<String>, Vec<String>) = (case.argument(0), case.argument(1));
-        let patterns: Vec<JsRegex> = patterns.iter().map(|source| JsRegex::new(source, "")).collect();
-        case.assert_returns(&filter_noise_lines(lines.iter().map(String::as_str), &patterns));
+        let patterns: Vec<JsRegex> = patterns
+            .iter()
+            .map(|source| JsRegex::new(source, ""))
+            .collect();
+        case.assert_returns(&filter_noise_lines(
+            lines.iter().map(String::as_str),
+            &patterns,
+        ));
     });
     each_case("finalize-transcript", |case| {
         case.assert_returns(&finalize_transcript(&case.argument::<String>(0)));
@@ -79,6 +87,9 @@ fn cleans_a_transcript_as_its_agent_does() {
     for agent in others {
         let cleaned = clean_transcript_for_handoff("text", agent, &cleaners());
         assert_eq!(cleaned.as_deref(), Some(agent));
-        assert_eq!(clean_transcript_for_handoff(" \n", agent, &cleaners()), None);
+        assert_eq!(
+            clean_transcript_for_handoff(" \n", agent, &cleaners()),
+            None
+        );
     }
 }

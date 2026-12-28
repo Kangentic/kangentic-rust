@@ -10,7 +10,9 @@ use dioxus::core::use_hook;
 use dioxus::prelude::use_context;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
-use kangentic_shared_types::{PopOutDescriptor, PopOutProjectParams, Project, ProjectGroup, SessionStatus};
+use kangentic_shared_types::{
+    PopOutDescriptor, PopOutProjectParams, Project, ProjectGroup, SessionStatus,
+};
 use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::{OpenProjectOutcome, ProjectsState};
 use kangentic_ui_stores::sessions::SessionState;
@@ -47,14 +49,23 @@ pub enum Cycle {
 
 /// The shortcuts and what each does.
 pub const CYCLE_ACTIONS: [(&str, Cycle); 6] = [
-    ("session.cycleNext", Cycle::Terminals(CycleDirection::Forward)),
+    (
+        "session.cycleNext",
+        Cycle::Terminals(CycleDirection::Forward),
+    ),
     ("session.cyclePrev", Cycle::Terminals(CycleDirection::Back)),
     (
         "session.cycleAllNext",
         Cycle::AllTerminals(CycleDirection::Forward),
     ),
-    ("session.cycleAllPrev", Cycle::AllTerminals(CycleDirection::Back)),
-    ("project.cycleNext", Cycle::Projects(CycleDirection::Forward)),
+    (
+        "session.cycleAllPrev",
+        Cycle::AllTerminals(CycleDirection::Back),
+    ),
+    (
+        "project.cycleNext",
+        Cycle::Projects(CycleDirection::Forward),
+    ),
     ("project.cyclePrev", Cycle::Projects(CycleDirection::Back)),
 ];
 
@@ -135,9 +146,12 @@ impl TerminalFocus for BrowserTerminalFocus {
     }
 
     fn focus_window_terminal(&self, window_id: &str) {
-        let selector = format!(r#"[data-testid="{FRAME_PREFIX}{window_id}"] .xterm-helper-textarea"#);
-        let terminal = page_document().and_then(|document| document.query_selector(&selector).ok()?);
-        if let Some(terminal) = terminal.and_then(|terminal| terminal.dyn_into::<web_sys::HtmlElement>().ok())
+        let selector =
+            format!(r#"[data-testid="{FRAME_PREFIX}{window_id}"] .xterm-helper-textarea"#);
+        let terminal =
+            page_document().and_then(|document| document.query_selector(&selector).ok()?);
+        if let Some(terminal) =
+            terminal.and_then(|terminal| terminal.dyn_into::<web_sys::HtmlElement>().ok())
         {
             // It fails only for an element that is gone, as with the original's `?.focus()`.
             let _ = terminal.focus();
@@ -307,7 +321,11 @@ impl CycleShortcuts {
         landing
     }
 
-    fn on_next_frame(&self, landing: &Rc<Landing>, run: impl FnOnce(&Self, &Rc<Landing>) + 'static) {
+    fn on_next_frame(
+        &self,
+        landing: &Rc<Landing>,
+        run: impl FnOnce(&Self, &Rc<Landing>) + 'static,
+    ) {
         let (this, landing) = (self.clone(), Rc::clone(landing));
         self.page().frames.request_frame(Box::new(move |_| {
             if this.is_pending(&landing) {
@@ -362,7 +380,9 @@ impl CycleShortcuts {
         }
         let page = self.page();
         let focused = page.focus.focused_window_id();
-        if let Some(session_id) = focused.and_then(|window_id| self.session_id_of_window(&window_id)) {
+        if let Some(session_id) =
+            focused.and_then(|window_id| self.session_id_of_window(&window_id))
+        {
             return Some(session_id);
         }
         // The Command Terminal covers the board, so its window counts even before it has the keyboard.
@@ -385,7 +405,9 @@ impl CycleShortcuts {
     fn land(&self, landing: &Rc<Landing>) {
         match &landing.target {
             CycleTarget::Agent {
-                session_id, task_id, ..
+                session_id,
+                task_id,
+                ..
             } => self.land_on_agent(landing, session_id, task_id, false),
             CycleTarget::Command { slot, .. } => self.land_on_command_terminal(landing, slot),
         }
@@ -644,6 +666,10 @@ pub fn use_cycle_shortcuts(options: CycleOptions) {
     use_effect_with((), move |()| Some(Subscription::new(move || ends.cancel())));
     for (action_id, cycle) in CYCLE_ACTIONS {
         let handler = cycles.handler(cycle);
-        use_keybinding(action_id, move |event| handler(event), cycles.binding_options());
+        use_keybinding(
+            action_id,
+            move |event| handler(event),
+            cycles.binding_options(),
+        );
     }
 }

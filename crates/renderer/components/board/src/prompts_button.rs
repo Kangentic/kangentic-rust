@@ -20,7 +20,10 @@ pub struct PromptLaunch {
 }
 
 #[component]
-pub fn PromptsButton(collapse_class: &'static str, onlaunch: EventHandler<PromptLaunch>) -> Element {
+pub fn PromptsButton(
+    collapse_class: &'static str,
+    onlaunch: EventHandler<PromptLaunch>,
+) -> Element {
     let page = use_board_page();
     let project = use_store(page.projects.store(), |state| {
         let project = state.current_project.as_ref();

@@ -79,7 +79,8 @@ impl Rig {
         }
         let locks = Locks::default();
         let locked = locks.0.clone();
-        let servers = ArtifactServers::new(no_viewer(), machine(), Arc::new(FakeReports::default()));
+        let servers =
+            ArtifactServers::new(no_viewer(), machine(), Arc::new(FakeReports::default()));
         Self {
             _folder: folder,
             actions: ArtifactActions {
@@ -99,16 +100,19 @@ impl Rig {
         }
     }
 
-    async fn remove(&self, removal: ArtifactRemoval) -> (std::result::Result<ArtifactRemoved, String>, u32) {
+    async fn remove(
+        &self,
+        removal: ArtifactRemoval,
+    ) -> (std::result::Result<ArtifactRemoved, String>, u32) {
         let ran = Mutex::new(0);
         let after = async {
             assert!(self.locked.load(Ordering::SeqCst));
             *ran.lock().unwrap() += 1;
             Ok(())
         };
-        let removing = self
-            .actions
-            .remove_parts(&self.scope, &self.store, &self.artifact_id, removal, after);
+        let removing =
+            self.actions
+                .remove_parts(&self.scope, &self.store, &self.artifact_id, removal, after);
         let removed = removing.await.map_err(|error| error.to_string());
         assert!(!self.locked.load(Ordering::SeqCst));
         let ran = *ran.lock().unwrap();
@@ -116,15 +120,25 @@ impl Rig {
     }
 
     async fn versions(&self) -> Vec<Number> {
-        let artifact = self.store.get(TASK, &self.artifact_id).await.unwrap().unwrap();
-        artifact.versions.iter().map(|version| version.number).collect()
+        let artifact = self
+            .store
+            .get(TASK, &self.artifact_id)
+            .await
+            .unwrap()
+            .unwrap();
+        artifact
+            .versions
+            .iter()
+            .map(|version| version.number)
+            .collect()
     }
 }
 
 /// The address of a file beside the viewer page, and what the server says about it.
 async fn get(url: &str, target: &str) -> (String, String) {
     let port = url.split(':').nth(2).unwrap().split('/').next().unwrap();
-    let request = format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+    let request =
+        format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
     let (head, body) = sent(port.parse().unwrap(), &request).await;
     let status = head.split(' ').nth(1).unwrap().to_owned();
     (status, String::from_utf8_lossy(&body).into_owned())
@@ -145,7 +159,10 @@ async fn a_served_artifact_answers_until_it_is_deleted() {
         .unwrap();
     let url = viewer_url(&[("v", "2"), ("still", "1")]);
     let token = token_of(&url);
-    assert!(url.ends_with(&format!("?a={token}&keep=1&v=2&still=1")), "{url}");
+    assert!(
+        url.ends_with(&format!("?a={token}&keep=1&v=2&still=1")),
+        "{url}"
+    );
 
     let file = |version: u32| format!("/a/{token}/v{version}/index.html");
     let (status, page) = get(&url, &file(2)).await;
@@ -199,7 +216,10 @@ async fn a_version_on_a_host_that_is_away_has_no_digest() {
     let token = token_of(&url);
     assert_eq!(get(&url, &format!("/d/{token}/v1")).await.0, "404");
     // The original throws for a file.
-    assert_eq!(get(&url, &format!("/a/{token}/v1/index.html")).await.0, "500");
+    assert_eq!(
+        get(&url, &format!("/a/{token}/v1/index.html")).await.0,
+        "500"
+    );
 }
 
 #[tokio::test]
@@ -207,7 +227,10 @@ async fn deletes_only_versions_the_artifact_has() {
     let rig = Rig::new(3).await;
     let gone = Err("That version is gone.".to_owned());
     for removal in [ArtifactRemoval::Version, ArtifactRemoval::Before] {
-        assert_eq!(rig.remove(removal(Number::from(9))).await, (gone.clone(), 0));
+        assert_eq!(
+            rig.remove(removal(Number::from(9))).await,
+            (gone.clone(), 0)
+        );
     }
     // Nothing is before the oldest, so nothing is told.
     let nothing = (Ok(ArtifactRemoved::Versions(Vec::new())), 0);
@@ -252,14 +275,20 @@ async fn files_of_no_artifact_are_served_while_the_work_runs() {
             let (status, page) = get(&url, &target).await;
             assert!(url.ends_with("&v=1") && !url.contains("keep"), "{url}");
             assert!(page.contains("<p>draft</p>"), "{page}");
-            seen_by_work.lock().unwrap().push(json!([url, target, status]));
+            seen_by_work
+                .lock()
+                .unwrap()
+                .push(json!([url, target, status]));
             if fails {
                 Err(plain_error("no picture"))
             } else {
                 Ok(5)
             }
         };
-        let done = rig.actions.with_one_off_viewer_url(Arc::new(Draft), work).await;
+        let done = rig
+            .actions
+            .with_one_off_viewer_url(Arc::new(Draft), work)
+            .await;
         assert_eq!(done.ok(), (!fails).then_some(5));
     }
     let seen = seen.lock().unwrap().clone();

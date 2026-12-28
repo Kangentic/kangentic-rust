@@ -54,7 +54,10 @@ async fn gnome(heard: UnboundedSender<String>) -> Connection {
 
 async fn freedesktop(heard: UnboundedSender<String>) -> Connection {
     let service = Builder::session().name("org.freedesktop.PowerManagement");
-    let service = service.serve_at("/org/freedesktop/PowerManagement/Inhibit", Freedesktop(heard));
+    let service = service.serve_at(
+        "/org/freedesktop/PowerManagement/Inhibit",
+        Freedesktop(heard),
+    );
     service.build().await.unwrap()
 }
 
@@ -84,11 +87,17 @@ async fn asks_the_desktop_not_to_sleep() {
     let other = freedesktop(says.clone()).await;
     let first = gnome(says).await;
     let asked = format!("Inhibit 0 {STAY_AWAKE_REASON:?} 4");
-    assert_eq!(hold_once(&mut heard).await, [asked, "Uninhibit 7".to_owned()]);
+    assert_eq!(
+        hold_once(&mut heard).await,
+        [asked, "Uninhibit 7".to_owned()]
+    );
 
     first.close().await.unwrap();
     let asked = format!("Inhibit {STAY_AWAKE_REASON:?}");
-    assert_eq!(hold_once(&mut heard).await, [asked, "UnInhibit 8".to_owned()]);
+    assert_eq!(
+        hold_once(&mut heard).await,
+        [asked, "UnInhibit 8".to_owned()]
+    );
     drop(other);
     assert!(heard.try_recv().is_err(), "each asked once");
 }

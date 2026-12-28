@@ -19,7 +19,9 @@ use super::read_descriptor::read_pop_out_descriptor;
 use super::roots::PrewarmDiffEditor;
 use super::surface_registry::{draw_root, get_surface};
 use super::use_pop_out_bootstrap::{follow_config, use_pop_out_bootstrap};
-use kangentic_ui_stores_board::screen::{BOARD, Life, SESSIONS, use_effect_after_children, use_shown};
+use kangentic_ui_stores_board::screen::{
+    BOARD, Life, SESSIONS, use_effect_after_children, use_shown,
+};
 
 const TOAST_BOTTOM_OFFSET_PX: u32 = 12;
 
@@ -59,7 +61,10 @@ pub fn PopOutWarmShell(kind: PopOutKind) -> Element {
                         }
                         Ok(None) => {}
                         Err(error) => {
-                            tracing::error!(error = error.message, "could not ask what this window becomes");
+                            tracing::error!(
+                                error = error.message,
+                                "could not ask what this window becomes"
+                            );
                             window.report("adopt", &error);
                         }
                     }
@@ -145,7 +150,9 @@ fn task_of(descriptor: &PopOutDescriptor) -> Option<&str> {
 
 /// The name of the task, or of the terminal, that the window is about.
 fn use_task_title(task_id: Option<&str>) -> Option<String> {
-    let of = task_id.filter(|task_id| !task_id.is_empty()).map(str::to_owned);
+    let of = task_id
+        .filter(|task_id| !task_id.is_empty())
+        .map(str::to_owned);
     let task_title = use_shown(&BOARD, of.clone(), |board, task_id| {
         let task_id = task_id.as_ref()?;
         let task = board.tasks.iter().find(|task| task.id == *task_id)?;
@@ -154,13 +161,15 @@ fn use_task_title(task_id: Option<&str>) -> Option<String> {
     // The language is not in the state, so the name is put together where it is drawn.
     let terminal = use_shown(&SESSIONS, of.clone(), |state, owner| {
         let owner = parse_command_terminal_browser_owner(owner.as_deref()?)?;
-        let session = find_live_command_terminal_session(&state.sessions, owner.project_id, owner.slot)?;
+        let session =
+            find_live_command_terminal_session(&state.sessions, owner.project_id, owner.slot)?;
         Some((
             session.command_terminal_label.clone().flatten(),
             owner.slot.to_owned(),
         ))
     });
-    let terminal_title = terminal
-        .map(|(label, slot)| command_terminal_display_name(label.as_deref(), Some(&slot), language()));
+    let terminal_title = terminal.map(|(label, slot)| {
+        command_terminal_display_name(label.as_deref(), Some(&slot), language())
+    });
     terminal_title.or(task_title)
 }

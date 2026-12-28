@@ -13,8 +13,9 @@ use kangentic_shared_content::automations::first_message::{
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
-    AutoCommandMode, BoardProfile, BoardProfileEntry, KeyOrder, Number, PermissionMode, PlanApproval,
-    SessionSpawnStrategy, SessionTarget, Swimlane, SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput,
+    AutoCommandMode, BoardProfile, BoardProfileEntry, KeyOrder, Number, PermissionMode,
+    PlanApproval, SessionSpawnStrategy, SessionTarget, Swimlane, SwimlaneCreateInput, SwimlaneRole,
+    SwimlaneUpdateInput,
 };
 use kangentic_ui_common::column_picker::ColumnPickerChoice;
 use serde::{Deserialize, Serialize};
@@ -137,7 +138,11 @@ pub fn fold_profile_over_draft(base: &Swimlane, profile: Option<&BoardProfile>) 
 }
 
 #[must_use]
-pub fn profile_sets_field(profile: Option<&BoardProfile>, column_id: &str, field: ProfileField) -> bool {
+pub fn profile_sets_field(
+    profile: Option<&BoardProfile>,
+    column_id: &str,
+    field: ProfileField,
+) -> bool {
     let entry = profile.and_then(|profile| profile.columns.get(column_id));
     entry.is_some_and(|entry| field.is_in(entry))
 }
@@ -173,7 +178,10 @@ pub fn diff_strategy_against_base(edited: &Swimlane, base: &Swimlane) -> BoardPr
         auto_spawn: changed(&edited.auto_spawn, &base.auto_spawn),
         handoff_context: changed(&edited.handoff_context, &base.handoff_context),
         session_target: changed(&edited.session_target, &base.session_target),
-        session_spawn_strategy: changed(&edited.session_spawn_strategy, &base.session_spawn_strategy),
+        session_spawn_strategy: changed(
+            &edited.session_spawn_strategy,
+            &base.session_spawn_strategy,
+        ),
         plan_exit_target: None,
         key_order: KeyOrder::default(),
     }
@@ -292,7 +300,8 @@ fn is_plan_mode(draft: &Swimlane) -> bool {
 #[must_use]
 pub fn build_update_input(draft: &Swimlane, original: &Swimlane) -> SwimlaneUpdateInput {
     let create = build_create_input(draft);
-    let runs_agents = !is_role(original, SwimlaneRole::Todo) && !is_role(original, SwimlaneRole::Done);
+    let runs_agents =
+        !is_role(original, SwimlaneRole::Todo) && !is_role(original, SwimlaneRole::Done);
     SwimlaneUpdateInput {
         id: draft.id.clone(),
         name: Some(create.name),
@@ -324,8 +333,10 @@ pub fn build_update_input(draft: &Swimlane, original: &Swimlane) -> SwimlaneUpda
 
 #[must_use]
 pub fn build_create_input(draft: &Swimlane) -> SwimlaneCreateInput {
-    let first_message =
-        normalize_first_message(draft.first_message.as_deref(), DEFAULT_SPAWN_PROMPT_TEMPLATE);
+    let first_message = normalize_first_message(
+        draft.first_message.as_deref(),
+        DEFAULT_SPAWN_PROMPT_TEMPLATE,
+    );
     let condition = normalize_first_message_condition(draft.first_message_condition.as_deref());
     let is_plan_mode = is_plan_mode(draft);
     SwimlaneCreateInput {

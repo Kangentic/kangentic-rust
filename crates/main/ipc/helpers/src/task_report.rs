@@ -21,8 +21,8 @@ use kangentic_retrieval_index::retrieval_service::ReadTaskSummary;
 use kangentic_retrieval_index::task_knowledge::TaskKnowledge;
 use kangentic_shared_content::retrieval::answer_agent::task_summaries_on;
 use kangentic_shared_types::{
-    AppConfigKnowledgeGraph, Number, StoredCliTarget, TaskLastMessage, TaskReport, TaskReportRouteColumn,
-    TaskReportSummaryState,
+    AppConfigKnowledgeGraph, Number, StoredCliTarget, TaskLastMessage, TaskReport,
+    TaskReportRouteColumn, TaskReportSummaryState,
 };
 use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_workflows::agent_app::{Background, Settings};
@@ -196,8 +196,8 @@ impl TaskReports {
             let repos = self.repos.of(Some(project_id))?;
             let sessions = SessionRepository::new(repos.database(), &*self.repos.stamps)
                 .list_task_report_records(task_id)?;
-            let intervals =
-                ActivityIntervalStore::new(repos.database()).for_task(task_id, IntervalAgent::Task)?;
+            let intervals = ActivityIntervalStore::new(repos.database())
+                .for_task(task_id, IntervalAgent::Task)?;
             let runs = repos
                 .automation_runs()
                 .list_for_task(task_id, AUTOMATION_RUNS_READ)?;
@@ -260,8 +260,11 @@ impl TaskReports {
             conditions,
             background_calls: repos.background_calls().list_for_task(task_id)?,
             ledger,
-            design_agent_usage: DesignAgentUsageRepository::new(repos.database(), &*self.repos.stamps)
-                .list_for_task(task_id)?,
+            design_agent_usage: DesignAgentUsageRepository::new(
+                repos.database(),
+                &*self.repos.stamps,
+            )
+            .list_for_task(task_id)?,
             knowledge,
             summary_state: summary_state(summary_text, is_indexing, knowledge_graph),
             now_ms: self.timers.now_ms(),
@@ -272,11 +275,19 @@ impl TaskReports {
     ///
     /// # Errors
     /// When the project's database cannot be read.
-    pub fn route(&self, project_id: &str, task_id: &str) -> Result<Vec<TaskReportRouteColumn>, Failure> {
+    pub fn route(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Vec<TaskReportRouteColumn>, Failure> {
         let repos = self.repos.of(Some(project_id))?;
         let swimlanes = repos.swimlanes().list()?;
         let moves = repos.task_moves().list_for_task(task_id)?;
-        Ok(assemble_task_route(&swimlanes, &moves, self.timers.now_ms())?)
+        Ok(assemble_task_route(
+            &swimlanes,
+            &moves,
+            self.timers.now_ms(),
+        )?)
     }
 
     /// `readTaskLastMessage`: `None` when there is none, or it cannot be read.
@@ -335,6 +346,8 @@ impl TaskReports {
 
 impl fmt::Debug for TaskReports {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TaskReports").finish_non_exhaustive()
+        formatter
+            .debug_struct("TaskReports")
+            .finish_non_exhaustive()
     }
 }

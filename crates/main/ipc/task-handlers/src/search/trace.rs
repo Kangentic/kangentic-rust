@@ -35,7 +35,10 @@ impl AnswerTraces for AnswerSearches {
         let watch = Self::watch(self, caller_id, tell, Some(project_ids));
         Box::new(move || {
             watch.stop();
-            listening.lock().unwrap_or_else(PoisonError::into_inner).take();
+            listening
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take();
         })
     }
 }

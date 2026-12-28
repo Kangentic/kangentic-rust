@@ -10,8 +10,8 @@ use kangentic_shared_domain::sessions::{
     is_command_terminal_session, is_design_agent_session, is_shell_pane_session,
 };
 use kangentic_shared_types::{
-    LiveSessionRow, Number, Session, SessionStatus, SessionUsage, UsageCustomWindow, UsageDashboardStats,
-    UsageDayDrill, UsageStatsScope, UsageTimePeriod,
+    LiveSessionRow, Number, Session, SessionStatus, SessionUsage, UsageCustomWindow,
+    UsageDashboardStats, UsageDayDrill, UsageStatsScope, UsageTimePeriod,
 };
 use kangentic_usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
 
@@ -57,11 +57,17 @@ impl LiveUsage for SessionManager {
 /// `usageStatsService`
 pub trait DashboardStats {
     /// `getDashboardStats`
-    fn read(&self, request: UsageStatsRequest) -> LocalBoxFuture<'_, Result<UsageDashboardStats, Failure>>;
+    fn read(
+        &self,
+        request: UsageStatsRequest,
+    ) -> LocalBoxFuture<'_, Result<UsageDashboardStats, Failure>>;
 }
 
 impl<Host: UsageStatsHost> DashboardStats for UsageStatsService<Host> {
-    fn read(&self, request: UsageStatsRequest) -> LocalBoxFuture<'_, Result<UsageDashboardStats, Failure>> {
+    fn read(
+        &self,
+        request: UsageStatsRequest,
+    ) -> LocalBoxFuture<'_, Result<UsageDashboardStats, Failure>> {
         Box::pin(async move { Ok(self.dashboard_stats(&request).await?) })
     }
 }
@@ -83,20 +89,28 @@ impl UsageStatsMessages {
         let usage = self.sessions.usage(project_id);
         let sessions = self.sessions.sessions().into_iter();
         let counted = sessions.filter(|session| {
-            matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
-                && !is_command_terminal_session(session)
+            matches!(
+                session.status,
+                SessionStatus::Running | SessionStatus::Queued
+            ) && !is_command_terminal_session(session)
                 && !is_shell_pane_session(session)
                 && !is_design_agent_session(session)
                 && project_id.is_none_or(|project_id| session.project_id == project_id)
         });
-        counted.map(|session| self.live_row(session, &usage)).collect()
+        counted
+            .map(|session| self.live_row(session, &usage))
+            .collect()
     }
 
     fn live_row(&self, session: Session, usage: &IndexMap<String, SessionUsage>) -> LiveSessionRow {
         let usage = usage.get(&session.id);
         LiveSessionRow {
-            input_tokens: usage.map_or(Number::ZERO, |usage| usage.context_window.total_input_tokens),
-            output_tokens: usage.map_or(Number::ZERO, |usage| usage.context_window.total_output_tokens),
+            input_tokens: usage.map_or(Number::ZERO, |usage| {
+                usage.context_window.total_input_tokens
+            }),
+            output_tokens: usage.map_or(Number::ZERO, |usage| {
+                usage.context_window.total_output_tokens
+            }),
             cost_usd: usage.map_or(Number::ZERO, |usage| usage.cost.total_cost_usd),
             total_duration_ms: usage.map(|usage| usage.cost.total_duration_ms),
             tool_call_count: self.sessions.tool_call_count(&session.id),

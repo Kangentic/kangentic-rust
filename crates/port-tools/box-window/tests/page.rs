@@ -7,8 +7,8 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use kangentic_box_window::Windows;
 use kangentic_core_link::{
-    Failure, OpenTerminal, OutputLimits, Request, Role, Services, SharedState, SnapshotOf, TerminalOutput,
-    TerminalPlace, TerminalSnapshot, Topic, Window, claim,
+    Failure, OpenTerminal, OutputLimits, Request, Role, Services, SharedState, SnapshotOf,
+    TerminalOutput, TerminalPlace, TerminalSnapshot, Topic, Window, claim,
 };
 use kangentic_run_guard::RunGuard;
 use serde::{Deserialize, Serialize};
@@ -85,7 +85,9 @@ async fn core() -> Core {
     let numbers = Arc::new(SharedState::<Numbers>::new(Vec::new()));
     let mut services = Services::new();
     services.share(Arc::clone(&numbers)).unwrap();
-    let asks = Arc::new(SharedState::<Asks>::new(json!({ "run": "this", "waiting": [] })));
+    let asks = Arc::new(SharedState::<Asks>::new(
+        json!({ "run": "this", "waiting": [] }),
+    ));
     services.share(Arc::clone(&asks)).unwrap();
     services
         .answer(|_, ClaimPage { run, page }| async move {
@@ -150,7 +152,12 @@ impl Page {
     async fn open(core: &Core) -> Self {
         let stream = TcpStream::connect(("127.0.0.1", core.port)).await.unwrap();
         let address = format!("ws://127.0.0.1:{}/", core.port);
-        Self(tokio_tungstenite::client_async(address, stream).await.unwrap().0)
+        Self(
+            tokio_tungstenite::client_async(address, stream)
+                .await
+                .unwrap()
+                .0,
+        )
     }
 
     async fn call(&mut self, call: u32, command: &str, members: Value) {
@@ -213,7 +220,12 @@ impl Core {
         let mut all = Vec::new();
         while all.len() < count {
             let news = tokio::time::timeout(Duration::from_secs(10), self.news.recv());
-            all.extend(news.await.unwrap().unwrap()["said"].as_array().unwrap().clone());
+            all.extend(
+                news.await.unwrap().unwrap()["said"]
+                    .as_array()
+                    .unwrap()
+                    .clone(),
+            );
         }
         all
     }
@@ -246,7 +258,10 @@ async fn devtools(listener: TcpListener) {
 #[tokio::test]
 async fn the_tools_drive_the_main_page_and_leave_it_open() {
     let mut core = core().await;
-    core.ask_panes(1, &json!({ "Adopt": { "call": 1, "pane": 2, "window": 0 } }));
+    core.ask_panes(
+        1,
+        &json!({ "Adopt": { "call": 1, "pane": 2, "window": 0 } }),
+    );
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("ws://{}/devtools/page/A", listener.local_addr().unwrap());
     let page = tokio::spawn(devtools(listener));
@@ -341,8 +356,12 @@ async fn a_refusal_is_the_text_of_a_failure() {
 async fn a_followed_state_comes_whole_then_by_changes_until_it_is_let_go() {
     let core = core().await;
     let mut page = Page::open(&core).await;
-    page.call(1, "core_follow", json!({ "topic": "numbers", "updates": 5 }))
-        .await;
+    page.call(
+        1,
+        "core_follow",
+        json!({ "topic": "numbers", "updates": 5 }),
+    )
+    .await;
     assert_eq!(page.read().await, json!({ "call": 1, "ok": 1 }));
     let whole = json!({ "whole": { "revision": 0, "state": [] } }).to_string();
     assert_eq!(page.read().await, json!({ "channel": 5, "message": whole }));
@@ -353,7 +372,10 @@ async fn a_followed_state_comes_whole_then_by_changes_until_it_is_let_go() {
         .await;
     other.read().await;
     let change = json!({ "change": { "revision": 1, "change": 4 } }).to_string();
-    assert_eq!(page.read().await, json!({ "channel": 5, "message": change }));
+    assert_eq!(
+        page.read().await,
+        json!({ "channel": 5, "message": change })
+    );
 
     page.call(2, "core_unfollow", json!({ "number": 1 })).await;
     assert_eq!(page.read().await, json!({ "call": 2, "ok": null }));
@@ -388,12 +410,18 @@ async fn a_terminal_sends_more_only_when_the_last_is_drawn() {
     .await;
     assert_eq!(page.read().await, json!({ "call": 1, "ok": 1 }));
     // 258 is 2 and 1, the smallest part first.
-    assert_eq!(page.hear().await.into_data().as_ref(), b"\x02\x01\x00\x00one");
+    assert_eq!(
+        page.hear().await.into_data().as_ref(),
+        b"\x02\x01\x00\x00one"
+    );
     core.output.append(b"two");
     assert!(page.is_quiet().await, "the page still draws");
     page.call(2, "terminal_drawn", json!({ "number": 1 })).await;
     assert_eq!(page.read().await["call"], 2);
-    assert_eq!(page.hear().await.into_data().as_ref(), b"\x02\x01\x00\x00two");
+    assert_eq!(
+        page.hear().await.into_data().as_ref(),
+        b"\x02\x01\x00\x00two"
+    );
 
     page.call(3, "terminal_type", json!({ "number": 1, "text": "hi" }))
         .await;
@@ -403,5 +431,8 @@ async fn a_terminal_sends_more_only_when_the_last_is_drawn() {
     page.call(4, "terminal_drawn", json!({ "number": 1 })).await;
     page.read().await;
     core.output.end();
-    assert_eq!(page.read().await, json!({ "channel": 258, "message": "ended" }));
+    assert_eq!(
+        page.read().await,
+        json!({ "channel": 258, "message": "ended" })
+    );
 }

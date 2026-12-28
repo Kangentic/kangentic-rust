@@ -26,7 +26,10 @@ pub fn TitleBar(
         project.map(|project| (project.name.clone(), is_worktree_path(&project.path)))
     });
     let room = if app.is_mac { "pl-20 pr-3" } else { "px-3" };
-    let preview_title = app.dev.as_ref().and_then(|dev| dev.preview_task_title.clone());
+    let preview_title = app
+        .dev
+        .as_ref()
+        .and_then(|dev| dev.preview_task_title.clone());
     let preview_title = preview_title.filter(|title| !title.is_empty());
     let minimize = {
         let core = core.clone();

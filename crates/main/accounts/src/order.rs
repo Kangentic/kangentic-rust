@@ -31,7 +31,10 @@ fn windows_of(account: &AgentAccount) -> &[RateLimitWindow] {
     account.last_usage.as_deref().unwrap_or_default()
 }
 
-fn live_windows(account: &AgentAccount, now_seconds: Number) -> impl Iterator<Item = &RateLimitWindow> {
+fn live_windows(
+    account: &AgentAccount,
+    now_seconds: Number,
+) -> impl Iterator<Item = &RateLimitWindow> {
     windows_of(account)
         .iter()
         .filter(move |window| is_live_rate_limit_window(window, now_seconds))
@@ -57,7 +60,8 @@ pub fn keep_full_windows(
         .map(|reported| match full_by_id.get(reported.id.as_str()) {
             Some(full)
                 if reported.used_percentage < 100.0
-                    && reported.resets_at.get() <= full.resets_at.get() + SAME_WINDOW_SLACK_SECONDS =>
+                    && reported.resets_at.get()
+                        <= full.resets_at.get() + SAME_WINDOW_SLACK_SECONDS =>
             {
                 (*full).clone()
             }
@@ -84,13 +88,24 @@ pub fn has_room(account: &AgentAccount, now_seconds: Number) -> bool {
 /// When the account's longest window resets, or `None` when its last reading does not say.
 #[must_use]
 pub fn ordering_reset(account: &AgentAccount, now_seconds: Number) -> Option<Number> {
-    let duration_of = |window: &RateLimitWindow| window.window_duration_seconds.unwrap_or(Number::ZERO);
-    let dated = || windows_of(account).iter().filter(|window| window.resets_at > 0.0);
-    let longest = dated()
-        .map(duration_of)
-        .reduce(|longest, duration| if duration > longest { duration } else { longest })?;
+    let duration_of =
+        |window: &RateLimitWindow| window.window_duration_seconds.unwrap_or(Number::ZERO);
+    let dated = || {
+        windows_of(account)
+            .iter()
+            .filter(|window| window.resets_at > 0.0)
+    };
+    let longest = dated().map(duration_of).reduce(|longest, duration| {
+        if duration > longest {
+            duration
+        } else {
+            longest
+        }
+    })?;
     dated()
-        .find(|window| duration_of(window) == longest && is_live_rate_limit_window(window, now_seconds))
+        .find(|window| {
+            duration_of(window) == longest && is_live_rate_limit_window(window, now_seconds)
+        })
         .map(|window| window.resets_at)
 }
 
@@ -99,8 +114,9 @@ fn by_soonest<'rows>(
     accounts: impl Iterator<Item = &'rows AgentAccount>,
     time_of: impl Fn(&AgentAccount) -> Option<Number>,
 ) -> Vec<&'rows AgentAccount> {
-    let mut entries: Vec<(Option<Number>, &AgentAccount)> =
-        accounts.map(|account| (time_of(account), account)).collect();
+    let mut entries: Vec<(Option<Number>, &AgentAccount)> = accounts
+        .map(|account| (time_of(account), account))
+        .collect();
     entries.sort_by(|(left_time, left), (right_time, right)| {
         match (left_time, right_time) {
             (None, None) => Ordering::Equal,
@@ -156,7 +172,9 @@ pub fn top_account_with_room<'rows>(
     ordered: impl IntoIterator<Item = &'rows AgentAccount>,
     now_seconds: Number,
 ) -> Option<&'rows AgentAccount> {
-    ordered.into_iter().find(|account| has_room(account, now_seconds))
+    ordered
+        .into_iter()
+        .find(|account| has_room(account, now_seconds))
 }
 
 /// The next account down that has room, going round, and never another row of the current login.

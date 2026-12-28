@@ -13,11 +13,15 @@ use kangentic_db_repositories::{CommandTerminalHistoryRow, TerminalGrid};
 use kangentic_i18n::Locale;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_shared_types::{
-    CommandTerminalHistorySearchResult, ExitSequenceStep, ResolvedExecutionTarget, Session, SessionEvent,
-    SessionStartReport, SessionUsage, StoredCliTarget,
+    CommandTerminalHistorySearchResult, ExitSequenceStep, ResolvedExecutionTarget, Session,
+    SessionEvent, SessionStartReport, SessionUsage, StoredCliTarget,
 };
-use kangentic_transition_engine::agent::{Agent, Asked, BackgroundMove, ResumePromptDelivery, StatusFile};
-use kangentic_transition_engine::transition_engine::{FreshConversation, LaunchAgent, SpawnCommandOptions};
+use kangentic_transition_engine::agent::{
+    Agent, Asked, BackgroundMove, ResumePromptDelivery, StatusFile,
+};
+use kangentic_transition_engine::transition_engine::{
+    FreshConversation, LaunchAgent, SpawnCommandOptions,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -40,8 +44,8 @@ use crate::command_terminal_history::{
     CommandTerminalHistory, CommandTerminalHistoryParts, TerminalHistoryApp, first_prompt_line,
 };
 use crate::command_terminal_leftovers::{
-    CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, CommandTerminalLeftovers, LaterReapOutcome,
-    LeftoverApp, ReapAttempt, ReapReportHold, RespawnOutcome,
+    CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, CommandTerminalLeftovers,
+    LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold, RespawnOutcome,
 };
 
 /// Who listens to one event.
@@ -172,12 +176,21 @@ impl StatusFile for FakeAgent {
         serde_json::from_str(hook_context).ok()
     }
 
-    fn confirms_background_move<'a>(&'a self, moved: BackgroundMove<'a>) -> Option<Asked<'a, bool>> {
+    fn confirms_background_move<'a>(
+        &'a self,
+        moved: BackgroundMove<'a>,
+    ) -> Option<Asked<'a, bool>> {
         let moves = self.facts.moves.as_ref()?;
         Some(Box::pin(async move {
             let to = moved.to_agent_session_id;
             let target = json!(moved.cli_target)["kind"].clone();
-            let event = json!(["confirm-move", moved.cwd, moved.from_agent_session_id, to, target]);
+            let event = json!([
+                "confirm-move",
+                moved.cwd,
+                moved.from_agent_session_id,
+                to,
+                target
+            ]);
             self.fake.bench.log(event);
             let failed = || Caught::named("Error", "The transcript cannot be read");
             Ok(moves.as_array().ok_or_else(failed)?.contains(&json!(to)))
@@ -287,7 +300,10 @@ impl LaunchAgent for FakeAgent {
         unreachable!()
     }
 
-    fn fresh_session_id<'a>(&'a self, _: FreshConversation<'a>) -> LocalBoxFuture<'a, FreshAgentSessionId> {
+    fn fresh_session_id<'a>(
+        &'a self,
+        _: FreshConversation<'a>,
+    ) -> LocalBoxFuture<'a, FreshAgentSessionId> {
         unreachable!()
     }
 
@@ -320,7 +336,9 @@ impl ServiceAgent for FakeAgent {
     ) -> Option<Asked<'a, ()>> {
         let name = place.map_or("forget-worktree", |_| "forget-in-place");
         let question = json!([self.name, worktree_path, place_name(place)]);
-        self.facts.forgets.then(|| asked(self.fake.later(name, question)))
+        self.facts
+            .forgets
+            .then(|| asked(self.fake.later(name, question)))
     }
 
     fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
@@ -364,7 +382,11 @@ impl BackgroundStops for FakeApp {
 }
 
 impl FakeApp {
-    pub(super) fn done(&self, name: &str, question: Value) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    pub(super) fn done(
+        &self,
+        name: &str,
+        question: Value,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let asked = self.later(name, question);
         Box::pin(async { asked.await.map(drop) })
     }
@@ -393,7 +415,11 @@ struct Pane {
 }
 
 impl TerminalBrowsers for FakeApp {
-    fn end_shell_pane(&self, project_id: &str, slot: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn end_shell_pane(
+        &self,
+        project_id: &str,
+        slot: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         self.done("end-terminal-shell", json!([project_id, slot]))
     }
 
@@ -404,7 +430,9 @@ impl TerminalBrowsers for FakeApp {
             _ => BrowserSurfaceKind::Lane,
         };
         let panes = panes.unwrap_or_default().into_iter();
-        panes.map(|pane| (pane.session_id, kind(&pane.kind))).collect()
+        panes
+            .map(|pane| (pane.session_id, kind(&pane.kind)))
+            .collect()
     }
 
     fn mark_deliberate_close(&self, handles: &[String]) {
@@ -435,7 +463,8 @@ impl TerminalBrowsers for FakeApp {
     }
 
     fn clear_layout(&self, project_path: &str, slot: &str) -> Result<(), Failure> {
-        self.ask("clear-layout", json!([project_path, slot])).map(drop)
+        self.ask("clear-layout", json!([project_path, slot]))
+            .map(drop)
     }
 
     fn discard_draft(
@@ -466,7 +495,11 @@ impl LeftoverApp for FakeApp {
         Rc::new(FakeHold(self.bench.clone()))
     }
 
-    fn hold_outcome_after_reap(&self, attempt: ReapAttempt, finished: bool) -> Option<LaterReapOutcome> {
+    fn hold_outcome_after_reap(
+        &self,
+        attempt: ReapAttempt,
+        finished: bool,
+    ) -> Option<LaterReapOutcome> {
         match (attempt, finished) {
             (ReapAttempt::First, true) => Some(LaterReapOutcome::NoneDue),
             (ReapAttempt::First, false) => None,
@@ -527,7 +560,12 @@ impl TerminalHistoryApp for FakeApp {
         &self,
         row: &CommandTerminalHistoryRow,
     ) -> LocalBoxFuture<'static, Result<bool, Failure>> {
-        let question = json!([row.agent_session_id, row.agent_name, row.cwd, row.cli_target]);
+        let question = json!([
+            row.agent_session_id,
+            row.agent_name,
+            row.cwd,
+            row.cli_target
+        ]);
         let looking = self.later("available", question);
         Box::pin(async { Ok(looking.await? == json!(true)) })
     }
@@ -568,7 +606,10 @@ struct Terminals {
     history: Rc<CommandTerminalHistory>,
 }
 
-pub(super) fn history_of(fake: &Rc<FakeApp>, events: Rc<dyn SessionEvents>) -> Rc<CommandTerminalHistory> {
+pub(super) fn history_of(
+    fake: &Rc<FakeApp>,
+    events: Rc<dyn SessionEvents>,
+) -> Rc<CommandTerminalHistory> {
     CommandTerminalHistory::new(CommandTerminalHistoryParts {
         sessions: fake.clone(),
         events,
@@ -643,7 +684,9 @@ fn of_conversation(app: &Terminals, method: &str, values: &Values<'_>) -> Answer
             account_id: account_id.as_deref(),
         };
         if settles {
-            return Ok(json!(settle_command_terminal_resume(&*fake, &conversation).await));
+            return Ok(json!(
+                settle_command_terminal_resume(&*fake, &conversation).await
+            ));
         }
         Ok(json!(
             stop_command_terminal_background_session(&*fake, &conversation).await
@@ -735,14 +778,19 @@ fn call(app: &Terminals, method: &str, values: &Values<'_>) -> Answer {
         }
         "removed" => {
             let (id, session) = (values.text(0), session());
-            events.removed.each(|listener| listener(&id, session.as_ref()));
+            events
+                .removed
+                .each(|listener| listener(&id, session.as_ref()));
         }
         "changed" => {
             let (id, session) = (values.text(0), session());
-            events.changed.each(|listener| listener(&id, session.as_ref()));
+            events
+                .changed
+                .each(|listener| listener(&id, session.as_ref()));
         }
         "conversation" => {
-            let (session_id, project_id, agent_session_id) = (values.text(0), values.text(1), values.text(2));
+            let (session_id, project_id, agent_session_id) =
+                (values.text(0), values.text(1), values.text(2));
             events.conversations.each(|listener| {
                 listener(AgentSessionReport {
                     session_id: &session_id,
@@ -768,7 +816,9 @@ fn call(app: &Terminals, method: &str, values: &Values<'_>) -> Answer {
         }
         "mark-respawn" => browser().mark_respawn(&values.text(0)),
         "forget-respawn" => browser().forget_respawn(&values.text(0)),
-        "end-if-empty" => browser().end_if_slot_empty(&values.text(0), &values.text(1), &values.text(2)),
+        "end-if-empty" => {
+            browser().end_if_slot_empty(&values.text(0), &values.text(1), &values.text(2))
+        }
         "start-reaper" => app.reaper.start(),
         "dispose-reaper" => app.reaper.dispose(),
         _ => return of_history(app, method, values),

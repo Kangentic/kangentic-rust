@@ -3,14 +3,17 @@
 use std::io;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::agent::wsl_hook_transport::{WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV};
 use kangentic_agent_common::files::{Files, is_not_found};
 use kangentic_agent_launch::folders::{RewriteOptions, atomic_write_file_with_backup};
 use kangentic_agent_launch::hooks::{KANGENTIC_MCP_BRIDGE_SCRIPT_ENV, KangenticMcpServer};
 use kangentic_shared_domain::js;
 
-const BLOCK_BEGIN: &str = "# BEGIN KANGENTIC MANAGED BLOCK (written by Kangentic; removed automatically)";
+const BLOCK_BEGIN: &str =
+    "# BEGIN KANGENTIC MANAGED BLOCK (written by Kangentic; removed automatically)";
 const BLOCK_END: &str = "# END KANGENTIC MANAGED BLOCK";
 const REWRITE: RewriteOptions<'static> = RewriteOptions {
     backup: false,
@@ -39,7 +42,9 @@ impl GrokMcpBlock {
         let (url, token) = (KANGENTIC_MCP_URL_ENV, KANGENTIC_MCP_TOKEN_ENV);
         let server = match self {
             Self::Url => {
-                format!("url = \"${{{url}}}\"\nheaders = {{ \"X-Kangentic-Token\" = \"${{{token}}}\" }}")
+                format!(
+                    "url = \"${{{url}}}\"\nheaders = {{ \"X-Kangentic-Token\" = \"${{{token}}}\" }}"
+                )
             }
             Self::Bridge => format!(
                 "command = \"sh\"\nargs = [\"${{{KANGENTIC_MCP_BRIDGE_SCRIPT_ENV}}}\", \"{WSL_MCP_REQUEST_HEAD}\", \"${{{url}}}\"]\nenv = {{ \"{WSL_MCP_TOKEN_ENV}\" = \"${{{token}}}\" }}"
@@ -72,7 +77,12 @@ fn without_managed_block(content: &str) -> String {
 }
 
 /// `writeMcpConfig(directory, kind)`. A failure is only logged, and Grok then starts without the app's tools.
-pub fn write_grok_mcp_config(files: &dyn Files, platform: Platform, directory: &str, block: GrokMcpBlock) {
+pub fn write_grok_mcp_config(
+    files: &dyn Files,
+    platform: Platform,
+    directory: &str,
+    block: GrokMcpBlock,
+) {
     let path = grok_config_path(platform, directory);
     let base = without_managed_block(&files.read_text(&path).unwrap_or_default());
     let is_whole = base.is_empty() || base.ends_with('\n');

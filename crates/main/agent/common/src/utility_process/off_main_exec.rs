@@ -115,8 +115,11 @@ pub enum ExecError {
 }
 
 /// `OffMainExecutor`: runs a request in the host, which has the time given to answer.
-pub type OffMainExecutor =
-    Arc<dyn Fn(HostExecRequest, Duration) -> BoxFuture<'static, Result<ExecOutput, ExecError>> + Send + Sync>;
+pub type OffMainExecutor = Arc<
+    dyn Fn(HostExecRequest, Duration) -> BoxFuture<'static, Result<ExecOutput, ExecError>>
+        + Send
+        + Sync,
+>;
 
 text_enum! {
     /// `ExecFailureKind`
@@ -174,7 +177,9 @@ pub fn exec_run_failure_of(error: &ExecError) -> ExecRunFailure {
     };
     ExecRunFailure {
         kind,
-        exit_code: failure.exit_code.filter(|_| kind == ExecFailureKind::ExitCode),
+        exit_code: failure
+            .exit_code
+            .filter(|_| kind == ExecFailureKind::ExitCode),
     }
 }
 
@@ -185,8 +190,13 @@ impl OffMain {
     }
 
     /// `execAsync(command, options)`
-    pub async fn exec_async(&self, command: &str, options: ExecOptions) -> Result<ExecOutput, ExecError> {
-        self.run(ExecCommand::Line(command.to_owned()), options).await
+    pub async fn exec_async(
+        &self,
+        command: &str,
+        options: ExecOptions,
+    ) -> Result<ExecOutput, ExecError> {
+        self.run(ExecCommand::Line(command.to_owned()), options)
+            .await
     }
 
     /// `execFileAsync(file, args, options)`
@@ -203,7 +213,11 @@ impl OffMain {
         self.run(command, options).await
     }
 
-    async fn run(&self, command: ExecCommand, options: ExecOptions) -> Result<ExecOutput, ExecError> {
+    async fn run(
+        &self,
+        command: ExecCommand,
+        options: ExecOptions,
+    ) -> Result<ExecOutput, ExecError> {
         let env = without_crashpad_pipe_name(&options.env.unwrap_or_else(process_environment));
         let options = ExecOptions {
             env: Some(env),
@@ -216,7 +230,9 @@ impl OffMain {
         let budget = options
             .timeout
             .filter(|timeout| !timeout.is_zero())
-            .map_or(UNBOUNDED_EXEC_BUDGET, |timeout| timeout + EXEC_BUDGET_MARGIN);
+            .map_or(UNBOUNDED_EXEC_BUDGET, |timeout| {
+                timeout + EXEC_BUDGET_MARGIN
+            });
         let request = HostExecRequest {
             command,
             options,
@@ -225,7 +241,11 @@ impl OffMain {
         executor(request, budget).await
     }
 
-    async fn run_here(&self, command: &ExecCommand, options: ExecOptions) -> Result<ExecOutput, ExecError> {
+    async fn run_here(
+        &self,
+        command: &ExecCommand,
+        options: ExecOptions,
+    ) -> Result<ExecOutput, ExecError> {
         run_exec(command, options, |file, args, options| {
             self.processes().spawn(file, args, options)
         })
@@ -509,7 +529,10 @@ mod tests {
             }));
         });
         let error = failure(error.await);
-        assert_eq!((error.killed, error.signal.as_deref()), (true, Some("SIGTERM")));
+        assert_eq!(
+            (error.killed, error.signal.as_deref()),
+            (true, Some("SIGTERM"))
+        );
         assert_eq!((&*error.stdout, error.exit_code), ("half", None));
         assert_eq!(error.message, "Command failed: git log -1\n");
         let kind = exec_run_failure_of(&ExecError::Failed(Box::new(error)));
@@ -602,8 +625,14 @@ mod tests {
             ..ExecOptions::default()
         };
         let error = off_main.exec_async("git log", options).await.unwrap_err();
-        assert_eq!(error.to_string(), "The pty host did not answer exec in time");
-        assert_eq!(exec_run_failure_of(&error).kind, ExecFailureKind::HostUnavailable);
+        assert_eq!(
+            error.to_string(),
+            "The pty host did not answer exec in time"
+        );
+        assert_eq!(
+            exec_run_failure_of(&error).kind,
+            ExecFailureKind::HostUnavailable
+        );
         let _ = off_main.exec_async("git log", ExecOptions::default()).await;
         let asked = lock(&asked);
         assert_eq!(asked[0].0.command, ExecCommand::Line("git log".to_owned()));

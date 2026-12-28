@@ -8,7 +8,9 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_ipc_helpers::hide_project::ProjectWork;
-use kangentic_shared_types::{Project, ProjectMoveProgress, ProjectRelocateMode, ProjectRelocateOptions};
+use kangentic_shared_types::{
+    Project, ProjectMoveProgress, ProjectRelocateMode, ProjectRelocateOptions,
+};
 use kangentic_workflows::app::Projects;
 use serde_json::{Value, json};
 
@@ -17,7 +19,9 @@ use super::sessions::{FakeTasks, Signals};
 use super::world::FakeApp;
 use crate::app::{Failure, OpenProject};
 use crate::directory_move::{CopyProgress, MovedBy};
-use crate::project_relocate::{ProjectRelocation, RelocatedAgents, RelocatedFolders, RelocatingApp};
+use crate::project_relocate::{
+    ProjectRelocation, RelocatedAgents, RelocatedFolders, RelocatingApp,
+};
 use crate::session_resume_controllers::{ResumeInFlight, ResumesInFlight};
 
 impl ProjectWork for FakeApp {
@@ -29,7 +33,10 @@ impl ProjectWork for FakeApp {
         unreachable!()
     }
 
-    fn end_design_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+    fn end_design_agents<'a>(
+        &'a self,
+        project_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
         let ended = self.later("end-design-agents", json!([project_id]));
         Box::pin(async move { ended.await.map(drop) })
     }
@@ -84,11 +91,15 @@ impl RelocatedFolders for FakeApp {
     }
 
     async fn stop_worktree_deletion(&self, project_path: &str) {
-        self.later("stop-deletion", json!([project_path])).await.unwrap();
+        self.later("stop-deletion", json!([project_path]))
+            .await
+            .unwrap();
     }
 
     async fn stop_spares(&self, project_path: &str) {
-        self.later("stop-spares", json!([project_path])).await.unwrap();
+        self.later("stop-spares", json!([project_path]))
+            .await
+            .unwrap();
     }
 
     async fn move_folder(
@@ -116,7 +127,11 @@ impl RelocatedFolders for FakeApp {
         self.quiet("is-git", "").unwrap_or(false)
     }
 
-    async fn repair_worktrees(&self, project_path: &str, worktrees: &[String]) -> Result<(), Failure> {
+    async fn repair_worktrees(
+        &self,
+        project_path: &str,
+        worktrees: &[String],
+    ) -> Result<(), Failure> {
         let args = ["worktree", "repair"]
             .into_iter()
             .chain(worktrees.iter().map(String::as_str));
@@ -174,7 +189,8 @@ impl RelocatedAgents for FakeApp {
 
 impl RelocatingApp for FakeRelocation {
     fn update_path(&self, project_id: &str, new_path: &str) -> Result<Project, Failure> {
-        self.fake.ask("update-path", json!([project_id, new_path]))?;
+        self.fake
+            .ask("update-path", json!([project_id, new_path]))?;
         let mut project = Projects::get(&*self.fake, project_id)?.unwrap();
         new_path.clone_into(&mut project.path);
         Ok(project)
@@ -189,7 +205,8 @@ impl RelocatingApp for FakeRelocation {
     }
 
     fn move_progress(&self, progress: &ProjectMoveProgress) {
-        self.fake.tell("send", json!(["project:moveProgress", progress]))
+        self.fake
+            .tell("send", json!(["project:moveProgress", progress]))
     }
 
     fn count_relocation(&self, mode: ProjectRelocateMode) {
@@ -205,7 +222,11 @@ struct App {
     relocation: ProjectRelocation,
 }
 
-pub(super) fn relocation(fake: &Rc<FakeApp>, signals: &Rc<Signals>, platform: Platform) -> ProjectRelocation {
+pub(super) fn relocation(
+    fake: &Rc<FakeApp>,
+    signals: &Rc<Signals>,
+    platform: Platform,
+) -> ProjectRelocation {
     let relocating = Rc::new(FakeRelocation {
         open_path: RefCell::new(OpenProject::path(&**fake)),
         fake: fake.clone(),

@@ -69,7 +69,9 @@ impl Hold {
             Self::AnonymousShells => options.bg_shell_only_grace_ms,
             Self::Turn if state.turn_forced_by_heartbeat => options.stale_after_heartbeat_forced_ms,
             Self::Turn => options.stale_thinking_timeout_ms,
-            Self::Tools | Self::Subagents if state.idle_hint_pending => options.stale_after_idle_hint_ms,
+            Self::Tools | Self::Subagents if state.idle_hint_pending => {
+                options.stale_after_idle_hint_ms
+            }
             Self::Tools | Self::Subagents => options.bg_shell_escape_hatch_ms,
         }
     }

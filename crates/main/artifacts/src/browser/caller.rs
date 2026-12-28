@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use kangentic_browser_sessions::guests::GuestPage;
-use kangentic_browser_sessions::pane_driver::{BodyError, DriveRefusal, DriveRequest, DriveTier, PaneDriver};
+use kangentic_browser_sessions::pane_driver::{
+    BodyError, DriveRefusal, DriveRequest, DriveTier, PaneDriver,
+};
 use kangentic_browser_sessions::pane_opener::{OpenPaneInput, PaneCaller, PaneOpener};
 use kangentic_browser_sessions::targets::TargetSelector;
 use kangentic_shared_types::BrowserPaneOpenPurpose;

@@ -1,6 +1,8 @@
 //! A local artifact in the default browser, as a page with no message box.
 
-use kangentic_shared_content::artifacts::local_artifacts::{latest_version, shown_pdf, version_revision};
+use kangentic_shared_content::artifacts::local_artifacts::{
+    latest_version, shown_pdf, version_revision,
+};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{LocalArtifact, ViewerVersionRef};
 use kangentic_ui_common::messages::OpenExternal;
@@ -35,7 +37,10 @@ fn address_of(viewer_url: &str, artifact: &LocalArtifact, shown: &ViewerVersionR
     let (name, saved_at) = match shown {
         ViewerVersionRef::Original(_) => ("original".to_owned(), None),
         ViewerVersionRef::Number(number) => {
-            let version = artifact.versions.iter().find(|entry| entry.number == *number);
+            let version = artifact
+                .versions
+                .iter()
+                .find(|entry| entry.number == *number);
             (
                 number.to_string(),
                 version.map(|version| version.saved_at.as_str()),

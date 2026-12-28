@@ -63,7 +63,10 @@ pub fn background_tokens(totals: &BackgroundCallTotals) -> f64 {
 }
 
 #[must_use]
-pub fn background_metric_text(totals: &BackgroundCallTotals, metric: UsageMetricMode) -> Option<String> {
+pub fn background_metric_text(
+    totals: &BackgroundCallTotals,
+    metric: UsageMetricMode,
+) -> Option<String> {
     match metric {
         UsageMetricMode::Cost => totals.cost_usd.map(|cost| format_cost(cost.get())),
         UsageMetricMode::Tokens => {
@@ -120,7 +123,10 @@ pub fn format_average_call_time(duration_ms: f64, calls: f64) -> String {
 
 /// The tooltip of a set of calls. It names the agents that reported nothing.
 #[must_use]
-pub fn background_calls_title(totals: &BackgroundCallTotals, models: &[BackgroundModelCount]) -> String {
+pub fn background_calls_title(
+    totals: &BackgroundCallTotals,
+    models: &[BackgroundModelCount],
+) -> String {
     if is_zero(totals.calls) {
         return t!("No calls in this range");
     }
@@ -140,7 +146,11 @@ pub fn background_calls_title(totals: &BackgroundCallTotals, models: &[Backgroun
         )
     }];
     if is_zero(totals.reported_calls) {
-        let agents = once_each(models.iter().map(|model| agent_short_name(Some(&model.agent))));
+        let agents = once_each(
+            models
+                .iter()
+                .map(|model| agent_short_name(Some(&model.agent))),
+        );
         parts.push(if agents.is_empty() {
             t!("The agent reported no usage for these calls, so their tokens and cost are not known.")
         } else {
@@ -253,11 +263,15 @@ pub fn legend_columns(
 ) -> Option<LegendColumnStep> {
     let count = item_widths.len();
     let gaps = count.checked_sub(1)?;
-    let one_line = item_widths.iter().fold(0.0, |sum, width| sum + width) + column_gap * gaps as f64;
+    let one_line =
+        item_widths.iter().fold(0.0, |sum, width| sum + width) + column_gap * gaps as f64;
     if one_line <= available_width {
         return None;
     }
-    let widest = item_widths.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let widest = item_widths
+        .iter()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
     let fitting = ((available_width + column_gap) / (widest + column_gap)).floor();
     let rows = count.div_ceil((fitting.max(1.0) as usize).min(count));
     Some(LegendColumnStep {

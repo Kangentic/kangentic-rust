@@ -37,7 +37,12 @@ pub struct SiteService {
 
 impl SiteService {
     /// `GitLabHttpError` or `BitbucketHttpError`. Its code is what the service says is wrong.
-    pub fn http_error(&self, status: u16, said: Option<String>, retry_after_ms: Option<f64>) -> BoardError {
+    pub fn http_error(
+        &self,
+        status: u16,
+        said: Option<String>,
+        retry_after_ms: Option<f64>,
+    ) -> BoardError {
         let name = self.name;
         let message = match said.as_deref() {
             Some(said) if !said.is_empty() => format!("{name} {status}: {said}"),
@@ -75,7 +80,9 @@ impl SiteService {
         };
         let said = refusal.code.clone();
         if refusal.status == 401 {
-            return sign_in_refused(said.unwrap_or_else(|| rejected_token_message(self.name).english()));
+            return sign_in_refused(
+                said.unwrap_or_else(|| rejected_token_message(self.name).english()),
+            );
         }
         BoardError::refusal(said.unwrap_or_else(|| refusal.message.clone()))
     }
@@ -83,8 +90,8 @@ impl SiteService {
     /// Asks a server whether it runs this service. `false` in the second place when the answer can change by
     /// itself.
     pub async fn probe(&self, http: &dyn Http, base: &str) -> Result<(bool, bool), BoardError> {
-        let request =
-            HttpRequest::get(format!("{base}{}", self.probe_path)).header("accept", "application/json");
+        let request = HttpRequest::get(format!("{base}{}", self.probe_path))
+            .header("accept", "application/json");
         let answer = fetch(http, request, PROBE_TIMEOUT).await?;
         let status = answer.status;
         let mut is_served = false;
@@ -119,8 +126,8 @@ impl SiteAnswer {
 
 /// An address of a service, with a query. A name can come more than once.
 pub fn address(base: &str, path: &str, query: &[(&str, String)]) -> Result<Url, BoardError> {
-    let mut url =
-        Url::parse(&format!("{base}{path}")).map_err(|_| BoardError::unexpected_shape("Invalid URL"))?;
+    let mut url = Url::parse(&format!("{base}{path}"))
+        .map_err(|_| BoardError::unexpected_shape("Invalid URL"))?;
     if !query.is_empty() {
         url.query_pairs_mut().extend_pairs(query);
     }
@@ -160,7 +167,8 @@ impl SiteClient {
             .ok()
             .and_then(|body| (self.service.message_in)(&body));
         let now = self.clock.now_ms();
-        let retry_after = retry_after_ms_from(answer.header("retry-after"), now, &self.clock.zone());
+        let retry_after =
+            retry_after_ms_from(answer.header("retry-after"), now, &self.clock.zone());
         self.service.http_error(answer.status, said, retry_after)
     }
 

@@ -42,7 +42,8 @@ impl OwnChildren {
     pub fn note(pid: u32) {
         if let Some(started) = start_of(pid) {
             let mut noted = STARTED.lock().unwrap_or_else(PoisonError::into_inner);
-            noted.retain(|pid, started| start_of(*pid).as_ref() == Some(started) || has_group(*pid));
+            noted
+                .retain(|pid, started| start_of(*pid).as_ref() == Some(started) || has_group(*pid));
             noted.insert(pid, started);
         }
     }
@@ -75,8 +76,15 @@ fn start_of(pid: u32) -> Option<String> {
     let mut about: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
     let size = libc::c_int::try_from(size_of::<libc::proc_bsdinfo>()).ok()?;
     // SAFETY: `about` lives through the call, and its size goes with it.
-    let written =
-        unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, (&raw mut about).cast(), size) };
+    let written = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            (&raw mut about).cast(),
+            size,
+        )
+    };
     (written == size).then(|| format!("{}.{}", about.pbi_start_tvsec, about.pbi_start_tvusec))
 }
 
@@ -239,7 +247,12 @@ mod tests {
     #[test]
     #[ignore = "needs the VM"]
     fn ends_what_it_started_and_no_later_process_of_that_number() {
-        let sleeper = || std::process::Command::new("sleep").arg("60").spawn().unwrap();
+        let sleeper = || {
+            std::process::Command::new("sleep")
+                .arg("60")
+                .spawn()
+                .unwrap()
+        };
         let (mut own, mut stranger) = (sleeper(), sleeper());
         OwnChildren::note(own.id());
         let fence = Fence(Behind::Nothing);
@@ -258,7 +271,10 @@ mod tests {
         assert_eq!(kill(stranger.id()), Err(NotEnded::Gone));
         assert_eq!(kill(own.id()), Ok(()));
         own.wait().unwrap();
-        assert!(stranger.try_wait().unwrap().is_none(), "the stranger still runs");
+        assert!(
+            stranger.try_wait().unwrap().is_none(),
+            "the stranger still runs"
+        );
         stranger.kill().unwrap();
         stranger.wait().unwrap();
     }

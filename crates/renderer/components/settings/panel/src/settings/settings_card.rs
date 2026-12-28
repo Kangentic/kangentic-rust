@@ -10,7 +10,9 @@ use kangentic_ui_common::page::{self, ElementRef, WebEvent as _};
 use kangentic_ui_common::segmented_control::{SegmentedControl, SegmentedControlOption};
 use kangentic_ui_common::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, EXTERNAL_LINK, INFO, TRIANGLE_EXCLAMATION_POINT};
+use kangentic_ui_kit::icon::{
+    CHECK, CHEVRON_DOWN, EXTERNAL_LINK, INFO, TRIANGLE_EXCLAMATION_POINT,
+};
 use wasm_bindgen::JsCast as _;
 
 use super::settings_search::{use_any_setting_visible, use_setting_visible};
@@ -87,14 +89,22 @@ pub fn SettingsCard(
     placeholder: bool,
     #[props(into)] test_id: Option<String>,
 ) -> Element {
-    let ids: Vec<&str> = search_id.iter().chain(&search_ids).map(String::as_str).collect();
+    let ids: Vec<&str> = search_id
+        .iter()
+        .chain(&search_ids)
+        .map(String::as_str)
+        .collect();
     let is_visible = use_any_setting_visible(&ids);
     let row = page::use_element_ref();
     if !is_visible {
         return rsx! {};
     }
     let switch = checked.zip(onchange);
-    let dimmed = if requirement.is_some() { "opacity-50" } else { "" };
+    let dimmed = if requirement.is_some() {
+        "opacity-50"
+    } else {
+        ""
+    };
     let look = if switch.is_some() {
         "cursor-pointer select-none transition-colors hover:bg-surface-hover/40"
     } else {
@@ -773,8 +783,14 @@ pub fn CardToggleRow(
     label_trailing: Option<Element>,
     attached: Option<CardAttachedLine>,
 ) -> Element {
-    let attached_id = attached.as_ref().and_then(|attached| attached.search_id.as_ref());
-    let ids: Vec<&str> = search_id.iter().chain(attached_id).map(String::as_str).collect();
+    let attached_id = attached
+        .as_ref()
+        .and_then(|attached| attached.search_id.as_ref());
+    let ids: Vec<&str> = search_id
+        .iter()
+        .chain(attached_id)
+        .map(String::as_str)
+        .collect();
     let is_visible = use_any_setting_visible(&ids);
     let row = page::use_element_ref();
     if !is_visible {

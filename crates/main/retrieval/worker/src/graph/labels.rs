@@ -15,14 +15,15 @@ use super::stepwise::Stepwise;
 pub const LABELLER_VERSION: i64 = 3;
 
 const FUNCTION_WORDS: &[&str] = &[
-    "a", "an", "the", "and", "or", "but", "if", "then", "else", "for", "of", "to", "in", "on", "at", "by",
-    "with", "from", "as", "is", "are", "was", "were", "be", "been", "it", "its", "this", "that", "these",
-    "those", "we", "i", "you", "they", "not", "no", "do", "does", "did", "can", "will", "should", "would",
-    "when", "while", "into", "out", "up", "down", "over", "under", "via", "per", "only", "just", "still",
-    "now", "also", "more", "most", "some", "any", "each", "every", "than", "after", "before", "again",
-    "back", "around", "through", "without", "within", "across", "about", "between", "during", "against",
-    "because", "where", "their", "them", "our", "your", "his", "her", "what", "which", "who", "whose", "how",
-    "why", "whether", "there", "here", "until", "once", "upon", "being", "toward", "towards",
+    "a", "an", "the", "and", "or", "but", "if", "then", "else", "for", "of", "to", "in", "on",
+    "at", "by", "with", "from", "as", "is", "are", "was", "were", "be", "been", "it", "its",
+    "this", "that", "these", "those", "we", "i", "you", "they", "not", "no", "do", "does", "did",
+    "can", "will", "should", "would", "when", "while", "into", "out", "up", "down", "over",
+    "under", "via", "per", "only", "just", "still", "now", "also", "more", "most", "some", "any",
+    "each", "every", "than", "after", "before", "again", "back", "around", "through", "without",
+    "within", "across", "about", "between", "during", "against", "because", "where", "their",
+    "them", "our", "your", "his", "her", "what", "which", "who", "whose", "how", "why", "whether",
+    "there", "here", "until", "once", "upon", "being", "toward", "towards",
 ];
 const GENERIC_TERMS: &[&str] = &[
     "fix",
@@ -237,16 +238,23 @@ impl Stepwise for ClusterCountSteps<'_> {
 }
 
 fn squared_distance(point: &[f32], centroid: &[f32]) -> f64 {
-    point.iter().zip(centroid).fold(0.0, |total, (left, right)| {
-        let difference = f64::from(*left) - f64::from(*right);
-        total + difference * difference
-    })
+    point
+        .iter()
+        .zip(centroid)
+        .fold(0.0, |total, (left, right)| {
+            let difference = f64::from(*left) - f64::from(*right);
+            total + difference * difference
+        })
 }
 
 /// Cuts the map into `cluster_count` regions around their centers. The first centers are as far from each other as
 /// they can be.
 #[must_use]
-pub fn assign_clusters(points: &[f32], cluster_count: usize, components: usize) -> ClusterAssignment {
+pub fn assign_clusters(
+    points: &[f32],
+    cluster_count: usize,
+    components: usize,
+) -> ClusterAssignment {
     let row_count = points.len() / components;
     let mut cluster_of = vec![0; row_count];
     if row_count == 0 || cluster_count <= 1 {
@@ -337,7 +345,8 @@ fn word_segments(text: &str) -> Vec<Vec<String>> {
         pattern(r"(?-u:\b)(GitHub|OpenCode|TypeScript|JavaScript|WebGL|WebGPU|DirectML)(?-u:\b)")
     });
     static WORD_IN_WORD: LazyLock<Regex> = LazyLock::new(|| pattern("([a-z0-9])([A-Z])"));
-    let named = PRODUCT_NAMES.replace_all(text, |found: &regex::Captures<'_>| found[0].to_lowercase());
+    let named =
+        PRODUCT_NAMES.replace_all(text, |found: &regex::Captures<'_>| found[0].to_lowercase());
     let spaced = WORD_IN_WORD.replace_all(&named, "$1 $2").to_lowercase();
     let is_term_character = |character: char| matches!(character, 'a'..='z' | '0'..='9');
 
@@ -450,7 +459,9 @@ pub fn label_clusters(
         }
         if let Some(secondary) = secondary {
             for term in terms_of(secondary.texts.get(row).copied().unwrap_or_default()) {
-                let is_filler = term.split(' ').any(|part| secondary.stop_words.contains(&part));
+                let is_filler = term
+                    .split(' ')
+                    .any(|part| secondary.stop_words.contains(&part));
                 if !primary.contains(&term) && !is_filler {
                     count(&term, secondary.weight);
                 }
@@ -469,7 +480,13 @@ pub fn label_clusters(
         let documents = corpus_counts.get(term).copied().unwrap_or(1).max(1);
         #[expect(clippy::cast_precision_loss, reason = "a count of conversations")]
         let inverse = crate::js_math::log(1.0 + row_count as f64 / f64::from(documents));
-        count * inverse * if term.contains(' ') { PHRASE_WEIGHT } else { 1.0 }
+        count
+            * inverse
+            * if term.contains(' ') {
+                PHRASE_WEIGHT
+            } else {
+                1.0
+            }
     };
 
     let mut summaries: Vec<KnowledgeGraphCluster> = Vec::new();
@@ -483,7 +500,9 @@ pub fn label_clusters(
             .map(|(term, count)| (term.as_str(), score(term, *count)))
             .collect();
         if scored.is_empty() {
-            scored = telling().map(|(term, count)| (term.as_str(), *count)).collect();
+            scored = telling()
+                .map(|(term, count)| (term.as_str(), *count))
+                .collect();
         }
         scored.sort_by(|left, right| strongest_first(left.1, right.1));
         let terms: Vec<&str> = scored.iter().map(|(term, _)| *term).collect();

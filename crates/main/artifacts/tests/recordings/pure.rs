@@ -19,7 +19,10 @@ use crate::support::load;
 
 fn text_of(file: &ArtifactFileInput) -> [String; 2] {
     let bytes = file.as_bytes().unwrap();
-    [file.path.clone(), String::from_utf8_lossy(bytes).into_owned()]
+    [
+        file.path.clone(),
+        String::from_utf8_lossy(bytes).into_owned(),
+    ]
 }
 
 #[test]
@@ -76,7 +79,9 @@ fn a_canvas_lists_its_boards() {
             boards: boards.clone(),
         };
         let file = canvas_manifest_file(&manifest).unwrap();
-        case.assert_returns(&json!({ "boards": boards, "wireframes": wireframes, "file": text_of(&file) }));
+        case.assert_returns(
+            &json!({ "boards": boards, "wireframes": wireframes, "file": text_of(&file) }),
+        );
     }
 }
 
@@ -124,7 +129,9 @@ fn a_save_is_a_page_or_a_canvas_within_its_limits() {
                     let source = ArtifactCopySource::new(ValueLocation::Local, "/x".to_owned(), 1);
                     ArtifactFileInput::copy_from(path, source)
                 }
-                Some(_) if path == "canvas.json" => ArtifactFileInput::bytes(path, r#"{"boards":[]}"#),
+                Some(_) if path == "canvas.json" => {
+                    ArtifactFileInput::bytes(path, r#"{"boards":[]}"#)
+                }
                 Some(size) => ArtifactFileInput::bytes(path, vec![0; size]),
             })
             .collect();

@@ -102,10 +102,16 @@ fn dearest(mut rows: Vec<AnswerTaskRow>) -> (Vec<AnswerTaskRow>, usize) {
     (rows, dropped)
 }
 
-fn region_label(clustering: Option<&KnowledgeGraphClustering>, node: &KnowledgeGraphNode) -> Option<String> {
+fn region_label(
+    clustering: Option<&KnowledgeGraphClustering>,
+    node: &KnowledgeGraphNode,
+) -> Option<String> {
     let clustering = clustering?;
     let cluster = node.clusters.get(&clustering.granularity)?;
-    let region = clustering.regions.iter().rfind(|region| region.id == *cluster)?;
+    let region = clustering
+        .regions
+        .iter()
+        .rfind(|region| region.id == *cluster)?;
     Some(region.label.clone())
 }
 
@@ -305,7 +311,11 @@ pub fn merge_answer_task_tables(parts: &[AnswerTablePart]) -> AnswerTaskTable {
     let (rows, dropped) = dearest(rows);
     AnswerTaskTable {
         rows,
-        dropped_tasks: dropped + parts.iter().map(|part| part.table.dropped_tasks).sum::<usize>(),
+        dropped_tasks: dropped
+            + parts
+                .iter()
+                .map(|part| part.table.dropped_tasks)
+                .sum::<usize>(),
         conversation_count: parts.iter().map(|part| part.table.conversation_count).sum(),
         scoped: parts.iter().any(|part| part.table.scoped),
         earliest_ms: span.earliest,
@@ -338,7 +348,8 @@ impl AnswerTaskTable {
 
     /// The fields that say the same for every task.
     fn constant_fields(&self) -> Vec<KnowledgeGraphTaskField> {
-        let facts: Vec<KnowledgeGraphTaskFacts> = self.rows.iter().map(|row| row.facts.clone()).collect();
+        let facts: Vec<KnowledgeGraphTaskFacts> =
+            self.rows.iter().map(|row| row.facts.clone()).collect();
         constant_fields(&facts)
     }
 }
@@ -379,7 +390,9 @@ fn top_refs(rows: &[AnswerTaskRow], field: KnowledgeGraphTaskField) -> String {
     let mut ranked: Vec<(f64, String)> = rows
         .iter()
         .enumerate()
-        .filter_map(|(index, row)| Some((field.sort_value(&row.facts)?.get(), row_ref((index, row)))))
+        .filter_map(|(index, row)| {
+            Some((field.sort_value(&row.facts)?.get(), row_ref((index, row))))
+        })
         .collect();
     ranked.sort_by(|left, right| right.0.total_cmp(&left.0));
     let refs: Vec<String> = ranked.into_iter().take(5).map(|(_, name)| name).collect();
@@ -476,7 +489,10 @@ pub fn summarize_task_table(table: &AnswerTaskTable) -> String {
 }
 
 fn summarize_projects(table: &AnswerTaskTable) -> Option<String> {
-    let projects = table.projects.as_ref().filter(|projects| projects.len() >= 2)?;
+    let projects = table
+        .projects
+        .as_ref()
+        .filter(|projects| projects.len() >= 2)?;
     let mut by_prefix: HashMap<&str, (usize, Option<Number>)> = HashMap::new();
     for row in &table.rows {
         let entry = by_prefix
@@ -489,7 +505,10 @@ fn summarize_projects(table: &AnswerTaskTable) -> Option<String> {
         let prefix = project.ref_prefix.as_deref().unwrap_or_default();
         let (tasks, cost) = by_prefix.get(prefix).copied().unwrap_or_default();
         let cost = cost.map_or_else(String::new, |cost| {
-            format!(" cost_usd {}", total_cell(KnowledgeGraphTaskField::CostUsd, cost))
+            format!(
+                " cost_usd {}",
+                total_cell(KnowledgeGraphTaskField::CostUsd, cost)
+            )
         });
         format!("{} {tasks} tasks{cost}, written {prefix}#N", project.name)
     };

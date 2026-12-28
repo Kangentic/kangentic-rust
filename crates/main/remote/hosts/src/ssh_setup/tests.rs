@@ -19,7 +19,9 @@ use serde_json::{Map, Value, json};
 
 use crate::disk::MemoryDisk;
 use crate::lock;
-use crate::ssh_key_prompt::{KeyPromptDeps, capture_askpass_program, capture_key_prompt, prompting_args};
+use crate::ssh_key_prompt::{
+    KeyPromptDeps, capture_askpass_program, capture_key_prompt, prompting_args,
+};
 use crate::testing::outcome_of;
 
 pub(crate) const PLATFORMS: [(&str, Platform); 2] =
@@ -39,7 +41,10 @@ pub(crate) fn place(platform: Platform, name: &str) -> String {
 #[test]
 fn words() {
     for (name, platform) in PLATFORMS {
-        for case in load(env!("CARGO_MANIFEST_DIR"), &format!("ssh-setup-words-{name}")) {
+        for case in load(
+            env!("CARGO_MANIFEST_DIR"),
+            &format!("ssh-setup-words-{name}"),
+        ) {
             let text = |index| case.argument::<String>(index);
             match text(0).as_str() {
                 "parse" => case.assert_result(&parse_ssh_config_dump(&text(1), &text(2), platform)),
@@ -55,7 +60,9 @@ fn words() {
                 "capture" => case.assert_returns(&capture_askpass_program(platform)),
                 "install" => case.assert_result(&install_key_command(&text(1))),
                 "remove" => case.assert_result(&remove_key_command(&text(1))),
-                "prompting" => case.assert_returns(&prompting_args(&case.argument::<Vec<String>>(1))),
+                "prompting" => {
+                    case.assert_returns(&prompting_args(&case.argument::<Vec<String>>(1)))
+                }
                 other => panic!("no such function: {other}"),
             }
         }
@@ -174,14 +181,15 @@ impl Programs {
         match kind {
             "version" => done(0, "", "OpenSSH_9.5p1, OpenSSL 3.2.0\r\nmore\n"),
             "config" => {
-                let usual =
-                    "user dev\nhostname lab.example.test\nport 22\nuserknownhostsfile ~/.ssh/known_hosts\n";
+                let usual = "user dev\nhostname lab.example.test\nport 22\nuserknownhostsfile ~/.ssh/known_hosts\n";
                 done(0, self.setting.dump.as_deref().unwrap_or(usual), "")
             }
             "probe" => {
                 let mut options = args.iter();
-                let file = options.find_map(|argument| argument.strip_prefix("UserKnownHostsFile="));
-                let key = STANDARD_KEY.encode("a real looking public key blob, long enough to hash");
+                let file =
+                    options.find_map(|argument| argument.strip_prefix("UserKnownHostsFile="));
+                let key =
+                    STANDARD_KEY.encode("a real looking public key blob, long enough to hash");
                 let usual = format!("lab.example.test ssh-ed25519 {key}\n");
                 let learns = self.setting.learns.clone().unwrap_or(Some(usual));
                 if let Some(learns) = learns {
@@ -209,7 +217,10 @@ impl Programs {
                 if kind == "remove" {
                     write(
                         &args[3],
-                        &others.iter().map(|line| format!("{line}\n")).collect::<String>(),
+                        &others
+                            .iter()
+                            .map(|line| format!("{line}\n"))
+                            .collect::<String>(),
                     );
                     return done(0, "", "");
                 }
@@ -307,7 +318,11 @@ async fn replay(case: &Case, platform: Platform) {
         "check" => outcome_of(&setup.check_key_file(first).await),
         "import" => outcome_of(&setup.import_host_key(first, second).await),
         "delete" => outcome_of(&setup.delete_host_keys(first).await),
-        "install" => outcome_of(&setup.install_public_key_with_password(first, second, third).await),
+        "install" => outcome_of(
+            &setup
+                .install_public_key_with_password(first, second, third)
+                .await,
+        ),
         "prompt" => {
             let runs = programs.clone();
             let deps = KeyPromptDeps {
@@ -331,7 +346,10 @@ async fn replay(case: &Case, platform: Platform) {
         }
         other => panic!("no such step: {other}"),
     };
-    told.insert("calls".to_owned(), Value::Array(lock(&programs.calls).clone()));
+    told.insert(
+        "calls".to_owned(),
+        Value::Array(lock(&programs.calls).clone()),
+    );
     case.assert_returns(&unnamed(&told));
     case.assert_files(&disk.left());
 }
@@ -339,7 +357,10 @@ async fn replay(case: &Case, platform: Platform) {
 #[tokio::test]
 async fn steps() {
     for (name, platform) in PLATFORMS {
-        for case in load(env!("CARGO_MANIFEST_DIR"), &format!("ssh-setup-steps-{name}")) {
+        for case in load(
+            env!("CARGO_MANIFEST_DIR"),
+            &format!("ssh-setup-steps-{name}"),
+        ) {
             replay(&case, platform).await;
         }
     }
@@ -446,9 +467,10 @@ async fn runs_a_program_to_its_end() {
 async fn finds_the_ssh_of_windows() {
     let disk = Arc::new(kangentic_agent_common::files::SystemFiles);
     let root = std::env::var("SystemRoot").unwrap();
-    let clients = crate::ssh_client::default_ssh_client_paths(Platform::Windows, Some(&root), |path| {
-        disk.stat(path).is_ok()
-    });
+    let clients =
+        crate::ssh_client::default_ssh_client_paths(Platform::Windows, Some(&root), |path| {
+            disk.stat(path).is_ok()
+        });
     assert!(clients.ssh.ends_with(r"\System32\OpenSSH\ssh.exe"));
     let programs = kangentic_remote_link::system_programs::SystemPrograms::new(Arc::new(|_, _| {
         panic!("it ends by itself");

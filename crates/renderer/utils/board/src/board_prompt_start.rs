@@ -3,9 +3,13 @@
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_domain::pop_out::pop_out_instance_key;
-use kangentic_shared_types::{PopOutDescriptor, PopOutProjectParams, Session, SpawnTransientSessionResult};
+use kangentic_shared_types::{
+    PopOutDescriptor, PopOutProjectParams, Session, SpawnTransientSessionResult,
+};
 
 use crate::open::{IpcFailureToastFields, TimedToastInput, ToastVariant, Toasts};
 use crate::renderer_failure::RendererFailures;
@@ -33,14 +37,18 @@ pub trait PromptHost: Toasts {
         prompt_id: &str,
     ) -> LocalBoxFuture<'static, Result<SpawnTransientSessionResult, CaughtError>>;
     /// Brings a window to the front. False when it is gone.
-    fn focus_pop_out(&self, window: PopOutDescriptor) -> LocalBoxFuture<'static, Result<bool, CaughtError>>;
+    fn focus_pop_out(
+        &self,
+        window: PopOutDescriptor,
+    ) -> LocalBoxFuture<'static, Result<bool, CaughtError>>;
     fn is_command_bar_visible(&self) -> bool;
     fn request_command_terminal_reveal(&self, session: &Session);
 }
 
 /// The project, while it is the one the window shows. A toast says nothing about another board.
 fn shown_project(host: &impl PromptHost, project_id: &str) -> Option<OpenProject> {
-    host.current_project().filter(|project| project.id == project_id)
+    host.current_project()
+        .filter(|project| project.id == project_id)
 }
 
 fn warning(title: String, message: String) -> TimedToastInput {
@@ -66,7 +74,11 @@ pub fn toast_board_prompt_start_warnings(
             t!("Prompt delivery uncertain"),
             t!("Check the terminal to see if the opening message arrived."),
         ));
-    } else if let Some(error) = result.checkout_error.as_ref().filter(|error| !error.is_empty()) {
+    } else if let Some(error) = result
+        .checkout_error
+        .as_ref()
+        .filter(|error| !error.is_empty())
+    {
         host.add_toast(warning(t!("Couldn't check out branch"), error.clone()));
     }
 }

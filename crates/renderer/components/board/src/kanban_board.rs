@@ -17,7 +17,8 @@ use kangentic_ui_hooks::use_board_drag_drop::{
 };
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::{
-    Direction, DragArea, DragId, DragItemOptions, DragOverlay, MoveStyle, SortableList, use_drag_item,
+    Direction, DragArea, DragId, DragItemOptions, DragOverlay, MoveStyle, SortableList,
+    use_drag_item,
 };
 use kangentic_ui_kit::icon::{TRIANGLE_EXCLAMATION_POINT, X};
 use kangentic_ui_stores_board::board::{BoardState, CompletingTask, LanePin};
@@ -123,8 +124,12 @@ fn FlyingCard() -> Element {
                 page::next_frame(move || {
                     let _screens = screens.enter();
                     let start = completing.start_rect;
-                    let zone = page::document()
-                        .and_then(|document| document.query_selector("[data-done-drop-zone]").ok().flatten());
+                    let zone = page::document().and_then(|document| {
+                        document
+                            .query_selector("[data-done-drop-zone]")
+                            .ok()
+                            .flatten()
+                    });
                     let zone = zone.map(|zone| zone.get_bounding_client_rect());
                     let by = zone.as_ref().map_or((0.0, 0.0), |zone| {
                         (
@@ -170,7 +175,9 @@ fn FlyingCard() -> Element {
         _ if reduce_motion => None,
         Some((x, y)) => {
             let (x, y) = (Number::new(x), Number::new(y));
-            Some(format!("translate3d({x}px, {y}px, 0) scale(0.6) rotate(0deg)"))
+            Some(format!(
+                "translate3d({x}px, {y}px, 0) scale(0.6) rotate(0deg)"
+            ))
         }
         None => Some("translate3d(0, 0, 0) scale(1) rotate(3deg)".to_owned()),
     };
@@ -211,7 +218,9 @@ fn FlyingCard() -> Element {
 #[component]
 fn ConfigWarningBanner() -> Element {
     let page = use_board_page();
-    let warning = use_shown(&BOARD, (), |state, ()| state.config_warnings.first().cloned());
+    let warning = use_shown(&BOARD, (), |state, ()| {
+        state.config_warnings.first().cloned()
+    });
     let Some(warning) = warning else {
         return VNode::empty();
     };
@@ -312,7 +321,8 @@ fn lanes_of(given: &Given, run_groups: &mut ColumnRunGroups, before: &Lanes) -> 
         if given.completing_task_ids.contains(&task.id) {
             continue;
         }
-        let pinned = pinned_lane(&given.lane_pins, task).filter(|lane_id| lanes.contains_key(lane_id));
+        let pinned =
+            pinned_lane(&given.lane_pins, task).filter(|lane_id| lanes.contains_key(lane_id));
         let lane_id = pinned.unwrap_or(&task.swimlane_id);
         let Some(lane_tasks) = lanes.get_mut(lane_id) else {
             continue;
@@ -325,7 +335,8 @@ fn lanes_of(given: &Given, run_groups: &mut ColumnRunGroups, before: &Lanes) -> 
                 id: task.id.clone(),
                 position: task.position,
                 state,
-                arriving_as: pinned.map(|_| arriving_run_group(lane.auto_spawn, state.paused_by_user)),
+                arriving_as: pinned
+                    .map(|_| arriving_run_group(lane.auto_spawn, state.paused_by_user)),
             });
         }
         if matches_board_task_filter(&FilterableTask::from(&**task), &filter) {
@@ -359,7 +370,10 @@ fn lanes_of(given: &Given, run_groups: &mut ColumnRunGroups, before: &Lanes) -> 
             .get(lane_id)
             .filter(|known| ***known == tasks)
             .cloned();
-        (lane_id.to_owned(), known.unwrap_or_else(|| Shared::new(tasks)))
+        (
+            lane_id.to_owned(),
+            known.unwrap_or_else(|| Shared::new(tasks)),
+        )
     });
     Lanes {
         tasks: Shared::new(stable.collect()),
@@ -390,8 +404,9 @@ fn run_order_task_ids(state: &BoardState) -> Vec<String> {
 }
 
 fn new_task_lane(swimlanes: &[Shared<Lane>]) -> Option<String> {
-    let first =
-        |is_it: fn(Option<SwimlaneRole>) -> bool| swimlanes.iter().find(|lane| is_it(lane_role(lane)));
+    let first = |is_it: fn(Option<SwimlaneRole>) -> bool| {
+        swimlanes.iter().find(|lane| is_it(lane_role(lane)))
+    };
     let lane = first(|role| role == Some(SwimlaneRole::Todo))
         .or_else(|| first(|role| role != Some(SwimlaneRole::Done)))
         .or_else(|| swimlanes.first());
@@ -432,7 +447,11 @@ pub fn KanbanBoard() -> Element {
         state.current_id().map(str::to_owned)
     });
     let (column_width, shrink_empty) = use_store(page.configs.store(), |state| {
-        let width = state.config.column_width.known().unwrap_or(ColumnWidth::Default);
+        let width = state
+            .config
+            .column_width
+            .known()
+            .unwrap_or(ColumnWidth::Default);
         (width, state.config.shrink_empty_columns)
     });
     let collapsed_lanes = use_store(page.configs.store(), {
@@ -572,7 +591,8 @@ pub fn KanbanBoard() -> Element {
         .filter(|_| is_new_task_open)
         .map(|lane_id| page.others.new_task_dialog(&lane_id, close_new_task));
     let columns: Vec<DragId> = column_ids.iter().map(|id| id.as_str().into()).collect();
-    let [for_start, for_move, for_over, for_end] = [drag.clone(), drag.clone(), drag.clone(), drag.clone()];
+    let [for_start, for_move, for_over, for_end] =
+        [drag.clone(), drag.clone(), drag.clone(), drag.clone()];
     let (for_collision, for_modifier, for_motion, for_cancel) =
         (drag.clone(), drag.clone(), drag.clone(), drag);
     rsx! {

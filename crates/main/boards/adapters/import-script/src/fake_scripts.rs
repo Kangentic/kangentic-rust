@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use kangentic_boards_import_script::{
-    HostCommand, HostCommandResult, HostCommands, HostFolder, LocalScripts, ScriptEvent, ScriptHosts,
-    ScriptInvocation, ScriptProcess,
+    HostCommand, HostCommandResult, HostCommands, HostFolder, LocalScripts, ScriptEvent,
+    ScriptHosts, ScriptInvocation, ScriptProcess,
 };
 use kangentic_boards_shared::error::BoardError;
 
@@ -57,7 +57,10 @@ impl LocalScripts for FakeScripts {
     }
 
     fn start(&self, invocation: ScriptInvocation, folder: &str) -> Box<dyn ScriptProcess> {
-        self.started.lock().unwrap().push((invocation, folder.to_owned()));
+        self.started
+            .lock()
+            .unwrap()
+            .push((invocation, folder.to_owned()));
         let events = self.runs.lock().unwrap().pop_front().unwrap();
         Box::new(FakeProcess {
             events: events.into(),
@@ -92,6 +95,9 @@ impl ScriptHosts for FakeScripts {
             return None;
         }
         let answer = self.answers.lock().unwrap().pop_front();
-        Some(Arc::new(FakeHost(Mutex::new(answer), self.commands.clone())))
+        Some(Arc::new(FakeHost(
+            Mutex::new(answer),
+            self.commands.clone(),
+        )))
     }
 }

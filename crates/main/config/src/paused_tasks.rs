@@ -11,7 +11,8 @@ use indexmap::IndexMap;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
 use kangentic_shared_domain::sessions::{is_paused_task_session, prefer_session_for_task};
 use kangentic_shared_types::{
-    Number, OrUnknown, PausedTasksByProject, ProjectPausedTask, Session, SuspendedBy, Swimlane, Task,
+    Number, OrUnknown, PausedTasksByProject, ProjectPausedTask, Session, SuspendedBy, Swimlane,
+    Task,
 };
 
 use crate::databases::Databases;
@@ -85,7 +86,10 @@ impl PausedTasks {
 
         let mut by_project: IndexMap<&str, Vec<&PausedSession>> = IndexMap::new();
         for source in &sources {
-            by_project.entry(&source.project_id).or_default().push(source);
+            by_project
+                .entry(&source.project_id)
+                .or_default()
+                .push(source);
         }
         let mut answer = PausedTasksByProject::new();
         let mut failed = Vec::new();
@@ -131,7 +135,8 @@ fn read_cards(
         }
     }
     let lanes = SwimlaneRepository::new(&connection, databases.stamps()).list()?;
-    let lanes: HashMap<&str, &Swimlane> = lanes.iter().map(|lane| (lane.id.as_str(), lane)).collect();
+    let lanes: HashMap<&str, &Swimlane> =
+        lanes.iter().map(|lane| (lane.id.as_str(), lane)).collect();
     let lane_of = |task: &Task| lanes.get(task.swimlane_id.as_str()).copied();
 
     on_board.retain(|(task, _)| task.archived_at.as_deref().is_none_or(str::is_empty));
@@ -144,13 +149,17 @@ fn read_cards(
         let (left, right) = (place(left), place(right));
         left.0.total_cmp(&right.0).then(left.1.total_cmp(&right.1))
     });
-    let cards = on_board.into_iter().map(|(task, source)| ProjectPausedTask {
-        column_name: lane_of(&task).map(|lane| lane.name.clone()).unwrap_or_default(),
-        task_id: task.id,
-        display_id: task.display_id,
-        title: task.title,
-        suspended_by: source.suspended_by.clone(),
-    });
+    let cards = on_board
+        .into_iter()
+        .map(|(task, source)| ProjectPausedTask {
+            column_name: lane_of(&task)
+                .map(|lane| lane.name.clone())
+                .unwrap_or_default(),
+            task_id: task.id,
+            display_id: task.display_id,
+            title: task.title,
+            suspended_by: source.suspended_by.clone(),
+        });
     Ok(cards.collect())
 }
 
@@ -181,7 +190,8 @@ mod tests {
             })
             .unwrap();
             let stamps = Arc::new(kangentic_database::SystemStamps);
-            let databases = Databases::new(paths, Arc::new(LocalDisk), stamps, ProjectAccess::Owner);
+            let databases =
+                Databases::new(paths, Arc::new(LocalDisk), stamps, ProjectAccess::Owner);
             let mut tracker = PausedTasks::default();
             let mut sessions: Vec<Session> = Vec::new();
             let mut answers = Vec::new();

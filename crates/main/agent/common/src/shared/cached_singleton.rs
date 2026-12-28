@@ -126,7 +126,8 @@ mod tests {
         fn now(
             &self,
             result: Result<&'static str, &'static str>,
-        ) -> impl FnOnce() -> future::Ready<Result<&'static str, &'static str>> + Send + 'static {
+        ) -> impl FnOnce() -> future::Ready<Result<&'static str, &'static str>> + Send + 'static
+        {
             let builds = self.clone();
             move || {
                 builds.0.fetch_add(1, Ordering::SeqCst);
@@ -188,7 +189,10 @@ mod tests {
     #[tokio::test]
     async fn does_not_keep_a_failure() {
         let (cache, builds) = (Cache::new(), Builds::default());
-        assert_eq!(cache.get(builds.now(Err("failed")), false).await, Err("failed"));
+        assert_eq!(
+            cache.get(builds.now(Err("failed")), false).await,
+            Err("failed")
+        );
         assert_eq!(cache.get(builds.now(Ok("7")), false).await, Ok("7"));
     }
 
@@ -212,7 +216,10 @@ mod tests {
         cache.replace("installed");
         release.send(()).unwrap();
         assert_eq!(slow_call.await, Ok("slow"));
-        assert_eq!(cache.get(builds.now(Ok("later")), false).await, Ok("installed"));
+        assert_eq!(
+            cache.get(builds.now(Ok("later")), false).await,
+            Ok("installed")
+        );
     }
 
     #[tokio::test]

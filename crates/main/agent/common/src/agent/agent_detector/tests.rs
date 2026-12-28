@@ -119,7 +119,10 @@ fn timed_out() -> Reply {
 fn host_errors() -> [ExecError; 2] {
     let method = "exec".to_owned();
     let exited = "The pty host exited and did not answer exec in time".to_owned();
-    [ExecError::HostTimeout { method }, ExecError::HostExited(exited)]
+    [
+        ExecError::HostTimeout { method },
+        ExecError::HostExited(exited),
+    ]
 }
 
 /// The CLI a request asks for its version.
@@ -144,7 +147,11 @@ impl Bench {
         let files = Arc::new(MemoryFiles::default());
         let script = Arc::new(Mutex::new(Script::default()));
 
-        let off_main = Arc::new(OffMain::new(Arc::new(FakeProcesses::default()), platform, None));
+        let off_main = Arc::new(OffMain::new(
+            Arc::new(FakeProcesses::default()),
+            platform,
+            None,
+        ));
         let seen = Arc::clone(&script);
         off_main.set_executor(Some(Arc::new(move |request, _budget| {
             let mut script = lock(&seen);
@@ -382,7 +389,9 @@ mod identity {
         let detector = bench.testcli();
         let replaced = Arc::new(Mutex::new(Vec::new()));
         let heard = Arc::clone(&replaced);
-        detector.on_cli_replaced(Some(Arc::new(move |path| lock(&heard).push(path.to_owned()))));
+        detector.on_cli_replaced(Some(Arc::new(move |path| {
+            lock(&heard).push(path.to_owned())
+        })));
         let first = detector.detect(Some(CLI), LIVE).await;
         assert_eq!(*first, found(CLI, "1.2.3"));
         assert!(Arc::ptr_eq(&first, &detector.detect(Some(CLI), LIVE).await));
@@ -723,7 +732,14 @@ mod matches_on_path {
         let is_powershell = name.ends_with(".ps1");
         let target = TARGET.replace('\\', "/");
         let powershell = format!("& \"node$exe\"  \"$basedir/{target}\" $args\n");
-        bench.write(&path, &if is_powershell { powershell } else { cmd_shim() });
+        bench.write(
+            &path,
+            &if is_powershell {
+                powershell
+            } else {
+                cmd_shim()
+            },
+        );
         path
     }
 
@@ -778,8 +794,7 @@ mod matches_on_path {
             code: Some("ENOENT".to_owned()),
             ..failure("spawn ENOENT")
         };
-        let missing_module =
-            "node:internal/modules/cjs/loader:1228\n  throw err;\n  ^\n\nError: Cannot find module 'x'";
+        let missing_module = "node:internal/modules/cjs/loader:1228\n  throw err;\n  ^\n\nError: Cannot find module 'x'";
         let cases = [
             (
                 exit_code(1, missing_module),
@@ -834,7 +849,9 @@ mod matches_on_path {
         let dead: Vec<String> = (0..3)
             .map(|index| dead_shim(&bench, &format!("dead-{index}.cmd")))
             .collect();
-        let bad: Vec<String> = (0..6).map(|index| failing(&bench, &index.to_string())).collect();
+        let bad: Vec<String> = (0..6)
+            .map(|index| failing(&bench, &index.to_string()))
+            .collect();
         let mut paths = Vec::new();
         for index in 0..3 {
             paths.extend([dead[index].clone(), bad[index].clone()]);
@@ -852,7 +869,9 @@ mod matches_on_path {
     #[tokio::test]
     async fn gives_each_name_its_own_four() {
         let bench = a_live_shim();
-        let bad: Vec<String> = (0..5).map(|index| failing(&bench, &index.to_string())).collect();
+        let bad: Vec<String> = (0..5)
+            .map(|index| failing(&bench, &index.to_string()))
+            .collect();
         put(&bench, "gemini", &bad[..4]);
         let dead = dead_shim(&bench, "dead.cmd");
         let of_alias = [dead, bad[4].clone(), LIVE_SHIM.to_owned()];
@@ -874,7 +893,10 @@ mod matches_on_path {
     async fn asks_a_large_file_that_looks_like_a_dead_shim() {
         let bench = a_live_shim();
         let large = r"C:\large\gemini.cmd";
-        bench.write(large, &format!("{}REM {}\r\n", cmd_shim(), "x".repeat(70_000)));
+        bench.write(
+            large,
+            &format!("{}REM {}\r\n", cmd_shim(), "x".repeat(70_000)),
+        );
         bench.answers(large, exit_code(1, ""));
         bench.put_on_path("gemini", &[large, LIVE_SHIM]);
         bench.detector(config("gemini")).detect(None, LIVE).await;
@@ -917,8 +939,9 @@ mod matches_on_path {
                     args: vec!["dump-debug-info".to_owned()],
                 };
                 assert_eq!(first.command, command);
-                let mode =
-                    |request: &HostExecRequest| request.options.env.as_ref()?.get("SOME_MODE").cloned();
+                let mode = |request: &HostExecRequest| {
+                    request.options.env.as_ref()?.get("SOME_MODE").cloned()
+                };
                 assert_eq!(
                     (mode(first), mode(second)),
                     (Some("1".to_owned()), Some("1".to_owned()))
@@ -1008,7 +1031,10 @@ mod places {
                 bench.write(CLI, "a CLI");
                 bench.answers(CLI, reply);
             }
-            let result = bench.detector(with_known_places()).detect(Some(CLI), LIVE).await;
+            let result = bench
+                .detector(with_known_places())
+                .detect(Some(CLI), LIVE)
+                .await;
             match expected {
                 Ok(version) => assert_eq!(*result, found(CLI, version)),
                 Err(detail) => {
@@ -1190,7 +1216,10 @@ mod remembered {
         bench.put_on_path("testcli", &[CLI]);
         bench.services.store.enable(STORE);
         bench.detector(strict("testcli")).detect(None, LIVE).await;
-        bench.detector(strict("testcli")).detect(Some(CLI), LIVE).await;
+        bench
+            .detector(strict("testcli"))
+            .detect(Some(CLI), LIVE)
+            .await;
         relaunch(bench).await
     }
 
@@ -1207,10 +1236,15 @@ mod remembered {
         let started = Arc::new(Mutex::new(0));
         let heard = Arc::clone(&started);
         let listener: FirstLiveDetectionListener = Arc::new(move || *lock(&heard) += 1);
-        bench.services.set_first_live_detection_listener(Some(listener));
+        bench
+            .services
+            .set_first_live_detection_listener(Some(listener));
         let detector = bench.detector(strict("testcli"));
         assert_eq!(*detector.detect(None, LIST).await, remembered(CLI, "1.2.3"));
-        assert_eq!(*detector.detect(Some(CLI), LIST).await, remembered(CLI, "1.2.3"));
+        assert_eq!(
+            *detector.detect(Some(CLI), LIST).await,
+            remembered(CLI, "1.2.3")
+        );
         bench.line("found via PATH at /bin/testcli (1.2.3, remembered from an earlier launch)");
         assert_eq!((bench.times_asked(), *lock(&started)), (0, 0));
         assert_eq!(detector.cached_version(Some(CLI)), None);
@@ -1279,10 +1313,16 @@ mod remembered {
         let bench = a_cli();
         bench.services.store.enable(STORE);
         bench.prints(CLI, "");
-        bench.detector(strict("testcli")).detect(Some(CLI), LIVE).await;
+        bench
+            .detector(strict("testcli"))
+            .detect(Some(CLI), LIVE)
+            .await;
         let bench = relaunch(bench).await;
         bench.prints(CLI, "1.0.0");
-        let result = bench.detector(strict("testcli")).detect(Some(CLI), LIST).await;
+        let result = bench
+            .detector(strict("testcli"))
+            .detect(Some(CLI), LIST)
+            .await;
         assert_eq!(*result, found(CLI, "1.0.0"));
     }
 
@@ -1352,12 +1392,21 @@ mod wsl {
             assert!(file.to_lowercase().ends_with("wsl.exe"));
             let path = "PATH=/node/bin:/usr/bin";
             let program = "/home/dev/.local/bin/claude";
-            assert_eq!(*asked_args, ["-d", "Ubuntu", "-e", "env", path, program, args]);
+            assert_eq!(
+                *asked_args,
+                ["-d", "Ubuntu", "-e", "env", path, program, args]
+            );
             assert_eq!(asked[0].options.timeout, Some(Duration::from_secs(30)));
             let env = asked[0].options.env.as_ref().unwrap();
             assert_eq!(env.get("WSL_UTF8").map(String::as_str), Some("1"));
-            assert!(Arc::ptr_eq(&first, &detector.detect(Some(PATH), LIVE).await));
-            assert_eq!(detector.cached_version(Some(PATH)).as_deref(), Some("2.1.311"));
+            assert!(Arc::ptr_eq(
+                &first,
+                &detector.detect(Some(PATH), LIVE).await
+            ));
+            assert_eq!(
+                detector.cached_version(Some(PATH)).as_deref(),
+                Some("2.1.311")
+            );
             assert_eq!(bench.times_asked(), 1);
             bench.line("[agent-detect] claude: found in WSL Ubuntu at /home/dev/.local/bin/claude (2.1.311)");
         }
@@ -1398,7 +1447,10 @@ mod wsl {
             let detector = bench.detector(claude());
             let first = detector.detect(Some(PATH), LIVE).await;
             assert_eq!(*first, in_distro(not_found(PATH, detail)));
-            assert!(Arc::ptr_eq(&first, &detector.detect(Some(PATH), LIVE).await));
+            assert!(Arc::ptr_eq(
+                &first,
+                &detector.detect(Some(PATH), LIVE).await
+            ));
             assert_eq!(bench.times_asked(), 1);
         }
     }
@@ -1413,7 +1465,10 @@ mod wsl {
             let detector = bench.detector(claude());
             let first = detector.detect(Some(PATH), LIVE).await;
             assert!(!first.found && first.cli_target.is_some());
-            assert_eq!(first.detection_error.as_deref() == Some("empty output"), is_empty);
+            assert_eq!(
+                first.detection_error.as_deref() == Some("empty output"),
+                is_empty
+            );
             let second = detector.detect(Some(PATH), LIVE).await;
             assert_eq!(*second, in_distro(found(PATH, "2.1.311")));
         }
@@ -1423,7 +1478,10 @@ mod wsl {
     async fn answers_a_list_from_an_earlier_answer_without_the_distro() {
         for version in ["2.1.311", "Usage: claude"] {
             let bench = Bench::new(Platform::Windows);
-            bench.services.store.enable(r"C:\config\agent-probe-cache.json");
+            bench
+                .services
+                .store
+                .enable(r"C:\config\agent-probe-cache.json");
             next(&bench, [printed(version, "")]);
             bench.detector(claude()).detect(Some(PATH), LIVE).await;
             let listed = bench.detector(claude()).detect(Some(PATH), LIST).await;
@@ -1444,7 +1502,10 @@ mod wsl {
     #[tokio::test]
     async fn asks_nothing_for_an_agent_that_does_not_run_from_wsl() {
         let bench = Bench::new(Platform::Windows);
-        let result = bench.detector(strict("claude")).detect(Some(PATH), LIVE).await;
+        let result = bench
+            .detector(strict("claude"))
+            .detect(Some(PATH), LIVE)
+            .await;
         let expected = AgentInfo {
             path: Some(PATH.to_owned()),
             unsupported_target: true,

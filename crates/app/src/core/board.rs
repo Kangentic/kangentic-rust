@@ -201,7 +201,11 @@ impl BoardSide {
     }
 }
 
-fn session_metrics(desk: &Desk, shared: &Shared, index: Arc<dyn RetrievalCalls>) -> Rc<SessionMetrics> {
+fn session_metrics(
+    desk: &Desk,
+    shared: &Shared,
+    index: Arc<dyn RetrievalCalls>,
+) -> Rc<SessionMetrics> {
     let agents = &shared.agents;
     SessionMetrics::new(SessionMetricsParts {
         sessions: Rc::clone(&agents.metered),

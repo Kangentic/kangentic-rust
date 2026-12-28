@@ -2,19 +2,26 @@ use std::collections::HashSet;
 
 use kangentic_artifact_viewer::bridge::messages::monitor;
 use kangentic_shared_domain::pop_out::{
-    parse_pop_out_instance_key, parse_project_pop_out_instance_key, shell_pane_owner_from_pop_out_params,
+    parse_pop_out_instance_key, parse_project_pop_out_instance_key,
+    shell_pane_owner_from_pop_out_params,
 };
 use kangentic_shared_types::{PopOutKind, PopOutTaskParams};
 
 use super::app::PopOutApp;
-use kangentic_ui_stores_board::sessions::{select_live_command_terminal_slots, shell_pane_entity_id};
+use kangentic_ui_stores_board::sessions::{
+    select_live_command_terminal_slots, shell_pane_entity_id,
+};
 
 /// Takes in which windows are open now, and brings what a closed one showed back into this window.
 pub fn receive_pop_out_open_set(app: &PopOutApp, open_instance_keys: Vec<String>) {
     let previous = app.stores.open_pop_outs();
     app.stores.set_open_pop_outs(open_instance_keys.clone());
-    for key in open_instance_keys.iter().filter(|key| !previous.contains(*key)) {
-        if let Some((PopOutKind::CommandTerminal, project_id)) = parse_project_pop_out_instance_key(key)
+    for key in open_instance_keys
+        .iter()
+        .filter(|key| !previous.contains(*key))
+    {
+        if let Some((PopOutKind::CommandTerminal, project_id)) =
+            parse_project_pop_out_instance_key(key)
             && is_current_project(app, project_id)
         {
             app.sessions.set(|state| state.command_bar_visible = false);
@@ -22,7 +29,9 @@ pub fn receive_pop_out_open_set(app: &PopOutApp, open_instance_keys: Vec<String>
     }
     let still_open: HashSet<&String> = open_instance_keys.iter().collect();
     for key in previous.iter().filter(|key| !still_open.contains(key)) {
-        if let Some((PopOutKind::CommandTerminal, project_id)) = parse_project_pop_out_instance_key(key) {
+        if let Some((PopOutKind::CommandTerminal, project_id)) =
+            parse_project_pop_out_instance_key(key)
+        {
             bring_command_terminal_back(app, project_id);
             continue;
         }
@@ -36,7 +45,8 @@ pub fn receive_pop_out_open_set(app: &PopOutApp, open_instance_keys: Vec<String>
                     project_id: closed.project_id.to_owned(),
                 });
                 let entity_id = shell_pane_entity_id(closed.project_id, &owner);
-                app.sessions.set(|state| state.set_shell_open(&entity_id, false));
+                app.sessions
+                    .set(|state| state.set_shell_open(&entity_id, false));
             }
             PopOutKind::TaskDetail => read_back_task_view(app, closed.project_id, closed.task_id),
             PopOutKind::Changes => {
@@ -60,7 +70,9 @@ fn read_back_task_view(app: &PopOutApp, project_id: &str, task_id: &str) {
         match bundle.await {
             Ok(bundle) => {
                 let task = bundle.map(|bundle| bundle.task.into());
-                window.sessions.reload_detail_view_state(&task_id, task.as_ref());
+                window
+                    .sessions
+                    .reload_detail_view_state(&task_id, task.as_ref());
             }
             Err(error) => window.report("read_back_task_view", &error),
         }

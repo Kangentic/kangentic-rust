@@ -94,13 +94,16 @@ async fn wait(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = web_sys::window() {
             // Fails only for a handler that is no function.
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
 }
 
-fn entry_of(pair: &kangentic_ui_stores_board::sessions::TransientSessionEntry) -> TransientSessionEntry {
+fn entry_of(
+    pair: &kangentic_ui_stores_board::sessions::TransientSessionEntry,
+) -> TransientSessionEntry {
     TransientSessionEntry {
         project_id: pair.project_id.clone(),
         slot: pair.slot.clone(),
@@ -186,8 +189,9 @@ impl MainProcess {
         let sessions = state.sessions.iter().map(|session| Session::clone(session));
         let sessions: Vec<Session> = sessions.collect();
         let pairs = state.transient_sessions.iter();
-        let pairs: IndexMap<String, TransientSessionEntry> =
-            pairs.map(|(key, pair)| (key.clone(), entry_of(pair))).collect();
+        let pairs: IndexMap<String, TransientSessionEntry> = pairs
+            .map(|(key, pair)| (key.clone(), entry_of(pair)))
+            .collect();
         let layers = &page.windows.layers;
         let command = layers.command.get();
         let focused = command.focused_window_id.as_deref();
@@ -199,7 +203,9 @@ impl MainProcess {
                     is_mounted: layers.mounts.is_mounted(&layers.command),
                     focused_window_id: focused,
                     focused_window: window.map(|window| FocusedWindow {
-                        content: WindowContent::CommandTerminal { slot: &window.anchor },
+                        content: WindowContent::CommandTerminal {
+                            slot: &window.anchor,
+                        },
                         is_dormant: window.is_dormant(),
                     }),
                 },
@@ -221,7 +227,9 @@ impl Outside for MainProcess {
     fn call(&self, method: &'static str, arguments: Vec<Value>) -> RawAnswer {
         // The original gives these two one by one, and the port in one value.
         let given = match arguments.first() {
-            Some(window) if method == "popOut.open" => vec![window["kind"].clone(), window["params"].clone()],
+            Some(window) if method == "popOut.open" => {
+                vec![window["kind"].clone(), window["params"].clone()]
+            }
             _ => arguments,
         };
         self.hear(json!([method, given]));

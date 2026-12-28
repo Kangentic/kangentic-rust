@@ -68,7 +68,11 @@ pub fn derive_panel_session_id<'a>(input: &PanelSessionInput<'a>) -> Option<&'a 
     if !input.panel_shows_terminal || input.active_session_id == Some(ACTIVITY_TAB) {
         return None;
     }
-    let is_owned = |id: &str| input.owned_session_ids.is_some_and(|owned| owned.contains(id));
+    let is_owned = |id: &str| {
+        input
+            .owned_session_ids
+            .is_some_and(|owned| owned.contains(id))
+    };
     let running: Vec<&str> = input
         .sessions
         .iter()

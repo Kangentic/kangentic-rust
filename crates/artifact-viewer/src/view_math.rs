@@ -1,6 +1,8 @@
 //! Where the canvas stands: its fits, how far it moves, and where a board's title and tab are held.
 
-use kangentic_shared_content::artifacts::view_zoom::{MIN_FIT_VIEW_ZOOM, MIN_ZOOM, clamp_zoom, zoom_at};
+use kangentic_shared_content::artifacts::view_zoom::{
+    MIN_FIT_VIEW_ZOOM, MIN_ZOOM, clamp_zoom, zoom_at,
+};
 use kangentic_shared_content::artifacts::viewer_protocol::{ViewerInsets, ViewerViewState};
 use kangentic_shared_types::ViewerFit;
 
@@ -89,7 +91,13 @@ pub fn sanitize_view(value: &Loose) -> Option<ViewerViewState> {
     ))
 }
 
-fn clamp_axis(offset: f64, content_size: f64, viewport_size: f64, padding: f64, fitted: f64) -> f64 {
+fn clamp_axis(
+    offset: f64,
+    content_size: f64,
+    viewport_size: f64,
+    padding: f64,
+    fitted: f64,
+) -> f64 {
     if content_size <= viewport_size {
         return fitted;
     }
@@ -134,7 +142,10 @@ pub fn clamp_pan(
 /// How much larger than the canvas a board's title is drawn, so it stays readable zoomed out.
 #[must_use]
 pub fn header_scale(zoom: f64) -> f64 {
-    js::min(MAX_HEADER_SCALE, js::max(1.0, 1.0 / clamp_zoom(zoom, MIN_ZOOM)))
+    js::min(
+        MAX_HEADER_SCALE,
+        js::max(1.0, 1.0 / clamp_zoom(zoom, MIN_ZOOM)),
+    )
 }
 
 fn clamp_to_range(value: f64, least: f64, most: f64) -> f64 {
@@ -225,7 +236,11 @@ pub fn held_side_tab(
     let held_top = (band_top + SIDE_TAB_TOP_ROOM - view.y.get()) / zoom;
     let tab_right = view.x.get() + (origin.left + board.width + tab.width * scale) * zoom;
     HeldSideTab {
-        shift_y: clamp_to_range(held_top - origin.top, 0.0, board.height - tab.height * scale),
+        shift_y: clamp_to_range(
+            held_top - origin.top,
+            0.0,
+            board.height - tab.height * scale,
+        ),
         shown: tab_right <= viewport_width + SIDE_TAB_FIT_SLOP,
     }
 }
@@ -244,22 +259,35 @@ pub fn insets_at_zoom(insets: &ViewerInsets, zoom: f64) -> ViewerInsets {
 /// Where the rows a fit may use start, and how high they are together.
 fn fit_rows(viewport_height: f64, insets: &ViewerInsets) -> (f64, f64) {
     let top = insets.top.get() + HEADER_TOP_ROOM;
-    (top, viewport_height - top - insets.bottom.get() - FIT_BOTTOM_ROOM)
+    (
+        top,
+        viewport_height - top - insets.bottom.get() - FIT_BOTTOM_ROOM,
+    )
 }
 
 /// The view's `y` that centers the boards between the controls.
 #[must_use]
-pub fn centered_top(content_height: f64, viewport_height: f64, zoom: f64, insets: &ViewerInsets) -> f64 {
+pub fn centered_top(
+    content_height: f64,
+    viewport_height: f64,
+    zoom: f64,
+    insets: &ViewerInsets,
+) -> f64 {
     let (top, height) = fit_rows(viewport_height, insets);
-    let header_top =
-        (CANVAS_PADDING + BOARD_HEADER_HEIGHT - HEADER_MARGIN - HEADER_ROW_HEIGHT * header_scale(zoom))
-            * zoom;
+    let header_top = (CANVAS_PADDING + BOARD_HEADER_HEIGHT
+        - HEADER_MARGIN
+        - HEADER_ROW_HEIGHT * header_scale(zoom))
+        * zoom;
     let bottom = (content_height - CANVAS_PADDING) * zoom;
     js::round(top + (height - (bottom - header_top)) / 2.0 - header_top)
 }
 
 #[must_use]
-pub fn view_between(from: &ViewerViewState, to: &ViewerViewState, progress: f64) -> ViewerViewState {
+pub fn view_between(
+    from: &ViewerViewState,
+    to: &ViewerViewState,
+    progress: f64,
+) -> ViewerViewState {
     let between = |start: f64, end: f64| start + (end - start) * progress;
     view_at(
         between(from.x.get(), to.x.get()),
@@ -320,8 +348,17 @@ pub fn fit_width(
     if content.is_empty() || viewport.is_empty() {
         return None;
     }
-    let zoom = clamp_zoom(js::min(1.0, fit_zooms(content, viewport, insets).width), MIN_ZOOM);
-    let kept = zoom_at(view, zoom, viewport.width / 2.0, viewport.height / 2.0, MIN_ZOOM);
+    let zoom = clamp_zoom(
+        js::min(1.0, fit_zooms(content, viewport, insets).width),
+        MIN_ZOOM,
+    );
+    let kept = zoom_at(
+        view,
+        zoom,
+        viewport.width / 2.0,
+        viewport.height / 2.0,
+        MIN_ZOOM,
+    );
     let fit_insets = insets_at_zoom(insets, zoom);
     let from_zoom = view.zoom.get();
     let y = match hold {
@@ -333,7 +370,13 @@ pub fn fit_width(
     };
     let rest_top = centered_top(content.height, viewport.height, zoom, insets);
     let held = view_at(kept.x.get(), js::round(y), kept.zoom.get());
-    Some(clamp_pan(&held, content, viewport, &fit_insets, Some(rest_top)))
+    Some(clamp_pan(
+        &held,
+        content,
+        viewport,
+        &fit_insets,
+        Some(rest_top),
+    ))
 }
 
 /// The fit a canvas opens in: the whole of it, or its width when the whole would be too small to read.
@@ -350,7 +393,8 @@ pub fn open_fit(content: Size, viewport: Size, insets: &ViewerInsets) -> ViewerF
 /// The furthest out this canvas zooms.
 #[must_use]
 pub fn zoom_floor(content: Size, viewport: Size, insets: &ViewerInsets) -> f64 {
-    fit_view(content, viewport, insets).map_or(MIN_ZOOM, |whole| js::min(MIN_ZOOM, whole.zoom.get()))
+    fit_view(content, viewport, insets)
+        .map_or(MIN_ZOOM, |whole| js::min(MIN_ZOOM, whole.zoom.get()))
 }
 
 #[must_use]
@@ -383,7 +427,11 @@ pub fn board_tops(frame_heights: &[f64]) -> Vec<f64> {
 
 /// The board the view's top edge is on, the last one past them all. `None` when there is no board.
 #[must_use]
-pub fn board_at_view_top(view: &ViewerViewState, tops: &[f64], frame_heights: &[f64]) -> Option<usize> {
+pub fn board_at_view_top(
+    view: &ViewerViewState,
+    tops: &[f64],
+    frame_heights: &[f64],
+) -> Option<usize> {
     let edge = -view.y.get() / view.zoom.get();
     let ends_below = |(index, top): (usize, &f64)| {
         top + BOARD_HEADER_HEIGHT + frame_heights.get(index).copied().unwrap_or(0.0) > edge
@@ -394,7 +442,10 @@ pub fn board_at_view_top(view: &ViewerViewState, tops: &[f64], frame_heights: &[
 
 /// The view's `y` after the board it was kept on moved from `kept_top` to `top`.
 #[must_use]
-#[expect(clippy::float_cmp, reason = "a board that did not move has the very same top")]
+#[expect(
+    clippy::float_cmp,
+    reason = "a board that did not move has the very same top"
+)]
 pub fn y_held_on_board(y: f64, zoom: f64, kept_top: f64, top: f64) -> f64 {
     if top == kept_top {
         y
@@ -562,7 +613,13 @@ mod tests {
                 "top" => FitHold::Top,
                 _ => FitHold::Middle,
             };
-            case.assert_returns(&fit_width(&case.argument(0), content, viewport, &insets, hold));
+            case.assert_returns(&fit_width(
+                &case.argument(0),
+                content,
+                viewport,
+                &insets,
+                hold,
+            ));
         }
     }
 

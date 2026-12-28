@@ -120,7 +120,9 @@ impl ProjectRoots {
         let git_directory = self.platform.resolve(&[directory, pointer]);
         let common_file = self.platform.join(&[&git_directory, "commondir"]);
         let common_directory = match self.files.read_text(&common_file) {
-            Ok(line) if !line.is_empty() => self.platform.resolve(&[&git_directory, js::trim(&line)]),
+            Ok(line) if !line.is_empty() => {
+                self.platform.resolve(&[&git_directory, js::trim(&line)])
+            }
             _ => git_directory,
         };
         let segments: Vec<&str> = common_directory.split(['\\', '/']).collect();
@@ -170,7 +172,10 @@ mod tests {
         list.remember_project_roots(["/work/app"]);
         settle(&list);
         assert_eq!(files.asked(), ["/work/app/.git", "/work/.git"]);
-        assert_eq!(list.known_project_roots(), ["relative/app", "/work/app", "/work"]);
+        assert_eq!(
+            list.known_project_roots(),
+            ["relative/app", "/work/app", "/work"]
+        );
     }
 
     #[test]
@@ -189,6 +194,9 @@ mod tests {
         let list = ProjectRoots::new(Arc::new(files), Platform::Linux);
         list.remember_project_roots(["/broken", "/work/app"]);
         settle(&list);
-        assert_eq!(list.known_project_roots(), ["/broken", "/work/app", "/work"]);
+        assert_eq!(
+            list.known_project_roots(),
+            ["/broken", "/work/app", "/work"]
+        );
     }
 }

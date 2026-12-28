@@ -8,7 +8,11 @@ use super::Error;
 use crate::draw::atlas::Page;
 use crate::draw::scene::{Scene, Setting, read_quad, read_rect};
 
-pub(super) fn new_canvas(document: &Document, width: u32, height: u32) -> Result<HtmlCanvasElement, Error> {
+pub(super) fn new_canvas(
+    document: &Document,
+    width: u32,
+    height: u32,
+) -> Result<HtmlCanvasElement, Error> {
     let canvas: HtmlCanvasElement = document
         .create_element("canvas")?
         .dyn_into()
@@ -88,7 +92,8 @@ impl FlatCanvas {
                     page.size(),
                     rows.1 - rows.0,
                 )?;
-                copy.context.put_image_data(&image, 0.0, f64::from(rows.0))?;
+                copy.context
+                    .put_image_data(&image, 0.0, f64::from(rows.0))?;
                 copy.seen = page.changes();
             }
         }
@@ -103,7 +108,8 @@ impl FlatCanvas {
             if last.replace(color) != Some(color) {
                 self.context.set_fill_style_str(&color.to_string());
             }
-            self.context.fill_rect(place[0], place[1], place[2], place[3]);
+            self.context
+                .fill_rect(place[0], place[1], place[2], place[3]);
         }
     }
 

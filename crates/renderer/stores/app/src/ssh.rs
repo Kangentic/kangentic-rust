@@ -2,9 +2,9 @@
 
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    ProjectFolderLeft, SshClearHostDataResult, SshClientStatus, SshConfigHost, SshDetectClientOptions,
-    SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram, SshHostStatus, SshHostUpdateInput,
-    SshRemoteFolderProbe,
+    ProjectFolderLeft, SshClearHostDataResult, SshClientStatus, SshConfigHost,
+    SshDetectClientOptions, SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram,
+    SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe,
 };
 use serde::Serialize;
 
@@ -16,7 +16,8 @@ use crate::{Running, Shared};
 /// What the hosts need besides [`Window`].
 pub trait SshWindow: Window {
     /// `ssh.detectClient`
-    fn detect_ssh_client(&self, options: Option<SshDetectClientOptions>) -> Answer<SshClientStatus>;
+    fn detect_ssh_client(&self, options: Option<SshDetectClientOptions>)
+    -> Answer<SshClientStatus>;
     /// `ssh.listHosts`
     fn list_ssh_hosts(&self) -> Answer<Vec<SshHostStatus>>;
     /// `ssh.probeHostKey`
@@ -49,7 +50,11 @@ pub trait SshWindow: Window {
 
 /// What the dialog that adds a project shows.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum AddProjectDialog {
     #[default]
     Closed,
@@ -154,7 +159,10 @@ impl SshHosts {
     }
 
     /// Deletes what the app keeps for a host's projects, and tells which folders are still there.
-    pub fn clear_host_data(&self, host_id: &str) -> Running<Result<Vec<ProjectFolderLeft>, CaughtError>> {
+    pub fn clear_host_data(
+        &self,
+        host_id: &str,
+    ) -> Running<Result<Vec<ProjectFolderLeft>, CaughtError>> {
         let (this, cleared) = (self.clone(), self.window().clear_ssh_host_data(host_id));
         self.start(async move {
             let cleared = cleared.await?;
@@ -185,7 +193,10 @@ impl SshHosts {
         self.then_load_hosts(self.window().trust_new_key(host_id, shown_fingerprint))
     }
 
-    fn then_load_hosts(&self, change: Answer<SshHostStatus>) -> Running<Result<SshHostStatus, CaughtError>> {
+    fn then_load_hosts(
+        &self,
+        change: Answer<SshHostStatus>,
+    ) -> Running<Result<SshHostStatus, CaughtError>> {
         let this = self.clone();
         self.start(async move {
             let status = change.await?;

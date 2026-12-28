@@ -6,7 +6,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_ui_kit::drag::collision::{closest_center, closest_corners, pointer_within, rect_intersection};
+use kangentic_ui_kit::drag::collision::{
+    closest_center, closest_corners, pointer_within, rect_intersection,
+};
 use kangentic_ui_kit::drag::sorting::array_move;
 use kangentic_ui_kit::drag::{Collision, CollisionInput, DragEvent, DropMotion, Rect};
 use kangentic_ui_utils_board::board_drop_preview::{CARD_GAP_PX, CardSpan, slot_index_at};
@@ -19,7 +21,10 @@ use super::board::{LANES, Lane};
 pub fn set_theme() {
     let search = web_sys::window().and_then(|window| window.location().search().ok());
     let root = document().and_then(|document| document.document_element());
-    if let (Some(root), true) = (root, search.is_some_and(|search| search.contains("theme=light"))) {
+    if let (Some(root), true) = (
+        root,
+        search.is_some_and(|search| search.contains("theme=light")),
+    ) {
         // Fails only for a class name with a space in it.
         let _ = root.class_list().add_1("theme-light");
     }
@@ -59,7 +64,9 @@ pub fn collision(input: CollisionInput) -> Vec<Collision> {
         return Vec::new();
     };
     let is_own = own.as_deref() == Some(target);
-    closest_center(&input.only(|id| (id == target && !is_own) || lane.cards.iter().any(|card| card.id == id)))
+    closest_center(
+        &input.only(|id| (id == target && !is_own) || lane.cards.iter().any(|card| card.id == id)),
+    )
 }
 
 #[derive(Default)]
@@ -91,11 +98,20 @@ impl BoardDrag {
 
     pub fn moved(&mut self, event: &DragEvent) {
         let lanes = LANES.peek();
-        let target = event.over.as_ref().and_then(|over| lane_of(&over.id, &lanes));
+        let target = event
+            .over
+            .as_ref()
+            .and_then(|over| lane_of(&over.id, &lanes));
         let lane = lanes
             .iter()
             .find(|lane| Some(&lane.id) == target.as_ref())
-            .filter(|lane| !lane.is_done() && self.origin.as_ref().is_some_and(|origin| *origin != lane.id));
+            .filter(|lane| {
+                !lane.is_done()
+                    && self
+                        .origin
+                        .as_ref()
+                        .is_some_and(|origin| *origin != lane.id)
+            });
         let Some(lane) = lane else {
             if let Some((previous, _)) = self.gap.take() {
                 close_gap(&previous);
@@ -123,8 +139,14 @@ impl BoardDrag {
             return;
         }
         let lanes = LANES.peek();
-        let target = event.over.as_ref().and_then(|over| lane_of(&over.id, &lanes));
-        let done = lanes.iter().find(|lane| lane.is_done()).map(|lane| &lane.id);
+        let target = event
+            .over
+            .as_ref()
+            .and_then(|over| lane_of(&over.id, &lanes));
+        let done = lanes
+            .iter()
+            .find(|lane| lane.is_done())
+            .map(|lane| &lane.id);
         self.over_done = target.is_some() && target.as_ref() == done;
         self.light(target.filter(|_| !self.over_done));
     }
@@ -209,7 +231,9 @@ impl BoardDrag {
             let _ = card.remove_attribute("data-drop-shift");
             let _ = card.set_attribute("data-drop-settle", "");
         }
-        every("[data-drop-slot][data-visible]").iter().for_each(hide_slot);
+        every("[data-drop-slot][data-visible]")
+            .iter()
+            .for_each(hide_slot);
         after(50, || next_frame(|| next_frame(release)));
     }
 }
@@ -227,7 +251,10 @@ fn slot_of(event: &DragEvent, lane: &Lane) -> usize {
         .collisions
         .iter()
         .filter_map(|collision| {
-            let index = lane.cards.iter().position(|card| *card.id == *collision.id)?;
+            let index = lane
+                .cards
+                .iter()
+                .position(|card| *card.id == *collision.id)?;
             Some((index, collision.rect))
         })
         .collect();
@@ -272,8 +299,8 @@ fn cards_of(list: &HtmlElement) -> (Vec<(String, HtmlElement)>, Option<HtmlEleme
     let children = list.children();
     let mut slot = None;
     let mut cards = Vec::new();
-    for child in
-        (0..children.length()).filter_map(|index| children.item(index)?.dyn_into::<HtmlElement>().ok())
+    for child in (0..children.length())
+        .filter_map(|index| children.item(index)?.dyn_into::<HtmlElement>().ok())
     {
         if let Some(id) = child.get_attribute("data-task-id") {
             cards.push((id, child));
@@ -309,7 +336,9 @@ fn open_gap(lane: &Lane, slot: usize, height: f64) {
                 let _ = element.append_child(&copy);
             }
         }
-        let _ = element.style().set_property("height", &format!("{height}px"));
+        let _ = element
+            .style()
+            .set_property("height", &format!("{height}px"));
         let _ = element
             .style()
             .set_property("transform", &format!("translate3d(0px, {top}px, 0)"));
@@ -374,8 +403,10 @@ fn clear_gaps() {
 fn after(milliseconds: i32, call: impl FnOnce() + 'static) {
     if let Some(window) = web_sys::window() {
         let call = Closure::once_into_js(call);
-        let _ =
-            window.set_timeout_with_callback_and_timeout_and_arguments_0(call.unchecked_ref(), milliseconds);
+        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+            call.unchecked_ref(),
+            milliseconds,
+        );
     }
 }
 

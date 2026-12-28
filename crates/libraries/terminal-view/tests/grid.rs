@@ -34,7 +34,12 @@ fn line_text(line: &Line, columns: usize, content: &Content) -> String {
             if extended.link != 0 {
                 let link = content.link(extended.link);
                 let id = link.and_then(|link| link.id.as_deref()).unwrap_or_default();
-                write!(attributes, " {id}@{}", link.map_or("", |link| link.uri.as_str())).unwrap();
+                write!(
+                    attributes,
+                    " {id}@{}",
+                    link.map_or("", |link| link.uri.as_str())
+                )
+                .unwrap();
             }
         }
         if attributes != last {
@@ -281,7 +286,8 @@ fn session(name: &str, scrollback: usize, sizes: &[[usize; 2]]) -> Value {
         env!("CARGO_MANIFEST_DIR")
     );
     let recorded: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
-    let size = ["cols", "rows"].map(|side| usize::try_from(recorded[side].as_u64().unwrap()).unwrap());
+    let size =
+        ["cols", "rows"].map(|side| usize::try_from(recorded[side].as_u64().unwrap()).unwrap());
     let mut terminal = open(size, scrollback);
     for chunk in recorded["stream"].as_array().unwrap() {
         terminal.write(chunk["data"].as_str().unwrap());

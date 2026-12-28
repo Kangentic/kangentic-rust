@@ -45,7 +45,8 @@ impl State {
                 "keydown",
                 Order::Usual,
                 move |state, event: &KeyboardEvent| {
-                    let is_held = matches!(event.key().as_str(), "Control" | "Shift" | "Alt" | "Meta");
+                    let is_held =
+                        matches!(event.key().as_str(), "Control" | "Shift" | "Alt" | "Meta");
                     state.link_key_down(side, event);
                     state.key_down(side, event)?;
                     if is_held {
@@ -68,9 +69,12 @@ impl State {
         // Without a selection of its own the browser sends these to the page, not to what has the focus.
         let page = document()?;
         for name in ["copy", "cut"] {
-            self.listen(&page, name, Order::First, |state, event: &ClipboardEvent| {
-                state.copy(event)
-            })?;
+            self.listen(
+                &page,
+                name,
+                Order::First,
+                |state, event: &ClipboardEvent| state.copy(event),
+            )?;
         }
         Ok(())
     }
@@ -211,7 +215,14 @@ impl State {
                 return;
             }
             Command::MovePage { down, selects } => {
-                pane.move_cursor(if down { Move::Down(page) } else { Move::Up(page) }, selects);
+                pane.move_cursor(
+                    if down {
+                        Move::Down(page)
+                    } else {
+                        Move::Up(page)
+                    },
+                    selects,
+                );
             }
             Command::ScrollRow { down } => {
                 let position = further(down, 1);
@@ -244,7 +255,10 @@ impl State {
         }
         let system = self.platform.system();
         let family = self.options.font_family.clone();
-        let Some(side) = BOTH.into_iter().find(|side| self.sides[at(*side)].is_focused) else {
+        let Some(side) = BOTH
+            .into_iter()
+            .find(|side| self.sides[at(*side)].is_focused)
+        else {
             return Ok(());
         };
         let Some(clipboard) = event.clipboard_data() else {

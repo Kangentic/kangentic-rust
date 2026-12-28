@@ -1,6 +1,8 @@
 //! Which tasks of a workflow have an agent at work or waiting for the person.
 
-use kangentic_shared_types::{ActivityReason, ActivityState, Number, OrUnknown, SessionStatus, SuspendedBy};
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, Number, OrUnknown, SessionStatus, SuspendedBy,
+};
 use kangentic_ui_board::activity_line::{
     ActivityLine, ActivityLineInput, ActivityLineState, activity_line, is_live_line,
 };

@@ -71,7 +71,10 @@ pub struct TerminalCaptures {
 impl TerminalCaptures {
     pub fn register(&self, session_id: &str, reader: TerminalCaptureReader) {
         // What a reader holds can come back here when it goes, so it goes after the borrow.
-        let replaced = self.readers.borrow_mut().insert(session_id.to_owned(), reader);
+        let replaced = self
+            .readers
+            .borrow_mut()
+            .insert(session_id.to_owned(), reader);
         drop(replaced);
     }
 

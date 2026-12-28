@@ -22,7 +22,12 @@ type Reports = Rc<RefCell<Vec<(&'static str, &'static str)>>>;
 struct NoIcons(Reports);
 
 impl Outside for NoIcons {
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        _: &CaughtError,
+    ) {
         self.0.borrow_mut().push((area, operation));
     }
 }

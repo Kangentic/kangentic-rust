@@ -26,7 +26,9 @@ pub fn closed_project_failure(
         return error;
     }
     match params.get("projectId").and_then(Value::as_str) {
-        Some(project_id) if is_closed(project_id) => WorkerError::ProjectClosed(project_id.to_owned()),
+        Some(project_id) if is_closed(project_id) => {
+            WorkerError::ProjectClosed(project_id.to_owned())
+        }
         _ => error,
     }
 }
@@ -120,7 +122,9 @@ mod tests {
     #[test]
     fn a_failure_has_the_class_and_the_code_of_the_original() {
         let connection = rusqlite::Connection::open_in_memory().unwrap();
-        let sqlite = connection.execute_batch("SELECT * FROM missing").unwrap_err();
+        let sqlite = connection
+            .execute_batch("SELECT * FROM missing")
+            .unwrap_err();
         let told = |error: WorkerError| {
             let failure = failure_of(&error);
             (failure.name, failure.code, failure.message)
@@ -146,7 +150,11 @@ mod tests {
         assert_eq!(told(gone.into()).1, some("ENOENT"));
         assert_eq!(
             told(WorkerError::UnknownMethod("x.y".to_owned())),
-            (some("Error"), None, "Unknown retrieval method: x.y".to_owned())
+            (
+                some("Error"),
+                None,
+                "Unknown retrieval method: x.y".to_owned()
+            )
         );
     }
 }

@@ -37,7 +37,10 @@ struct Grid {
     rows: Number,
 }
 
-#[expect(clippy::too_many_lines, reason = "a table with one line for each action")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "a table with one line for each action"
+)]
 fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
     let sessions = &stage.sessions;
     let change = |change: &dyn Fn(&mut SessionState)| {
@@ -49,13 +52,19 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
     let options = |index| with.at::<Option<Options>>(index).unwrap_or_default();
     match name {
         "toggleChangesOpen" => Gave::nothing(sessions.toggle_changes_open(first)),
-        "setChangesOpen" => Gave::nothing(sessions.set_changes_open(first, with.flag(1), with.maybe_text(2))),
+        "setChangesOpen" => {
+            Gave::nothing(sessions.set_changes_open(first, with.flag(1), with.maybe_text(2)))
+        }
         "toggleArtifactsOpen" => Gave::nothing(sessions.toggle_artifacts_open(first)),
         "openArtifacts" => Gave::nothing(sessions.open_artifacts(first, second, with.text(2))),
         "closeArtifacts" => Gave::nothing(sessions.close_artifacts(first, second)),
-        "setArtifactsSelected" => Gave::nothing(sessions.set_artifacts_selected(first, with.maybe_text(1))),
+        "setArtifactsSelected" => {
+            Gave::nothing(sessions.set_artifacts_selected(first, with.maybe_text(1)))
+        }
         "setArtifactsLink" => change(&|state| state.set_artifacts_link(first, with.maybe_text(1))),
-        "setArtifactsShowVersion" => change(&|state| state.set_artifacts_show_version(first, with.at(1))),
+        "setArtifactsShowVersion" => {
+            change(&|state| state.set_artifacts_show_version(first, with.at(1)))
+        }
         "setArtifactsPicked" => change(&|state| state.set_artifacts_picked(first, with.at(1))),
         "setArtifactsTyped" => {
             Gave::nothing(sessions.set_artifacts_typed(first, second, with.at(2), with.text(3)))
@@ -70,8 +79,12 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
             Gave::nothing(sessions.set_changes_selected_file(first, with.maybe_text(1), with.at(2)))
         }
         "setChangesScope" => Gave::nothing(sessions.set_changes_scope(first, with.at(1))),
-        "setChangesFileTreeWidth" => Gave::nothing(sessions.set_changes_file_tree_width(first, with.at(1))),
-        "toggleChangesFileViewed" => Gave::nothing(sessions.toggle_changes_file_viewed(first, second)),
+        "setChangesFileTreeWidth" => {
+            Gave::nothing(sessions.set_changes_file_tree_width(first, with.at(1)))
+        }
+        "toggleChangesFileViewed" => {
+            Gave::nothing(sessions.toggle_changes_file_viewed(first, second))
+        }
         "markChangesFileViewed" => Gave::nothing(sessions.mark_changes_file_viewed(first, second)),
         "setChangesViewMode" => Gave::nothing(sessions.set_changes_view_mode(first, with.at(1))),
         "setDividerRatio" => Gave::nothing(sessions.set_divider_ratio(first, with.at(1))),
@@ -89,7 +102,9 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
         "clearBrowserGuest" => change(&|state| state.clear_browser_guest(first, with.at(1))),
         "setBrowserCrashedTasks" => change(&|state| state.set_browser_crashed_tasks(with.at(0))),
         "loadBrowserCrashedTasks" => Gave::later(sessions.load_browser_crashed_tasks()),
-        "setBrowserOffscreenTasks" => change(&|state| state.set_browser_offscreen_tasks(with.at(0))),
+        "setBrowserOffscreenTasks" => {
+            change(&|state| state.set_browser_offscreen_tasks(with.at(0)))
+        }
         "loadBrowserOffscreenTasks" => Gave::later(sessions.load_browser_offscreen_tasks()),
         "refreshBrowserUrl" => change(&|state| state.refresh_browser_url(first)),
         "requestBrowserNavigate" => Gave::nothing(sessions.request_browser_navigate(first, second)),
@@ -97,13 +112,15 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
         "setChangesSelectedCommit" => {
             Gave::nothing(sessions.set_changes_selected_commit(first, with.maybe_text(1)))
         }
-        "setChangesHistoryHeight" => Gave::nothing(sessions.set_changes_history_height(first, with.at(1))),
+        "setChangesHistoryHeight" => {
+            Gave::nothing(sessions.set_changes_history_height(first, with.at(1)))
+        }
         "requestCompletedView" => change(&|state| state.request_completed_view(with.at(0))),
         "clearCompletedViewRequest" => change(&|state| state.clear_completed_view_request(first)),
         "toggleMaximized" => change(&|state| state.toggle_maximized(first)),
-        "hydrateDetailViewStateForTasks" => {
-            Gave::nothing(sessions.hydrate_detail_view_state_for_tasks(&rows(with.at::<Vec<Task>>(0))))
-        }
+        "hydrateDetailViewStateForTasks" => Gave::nothing(
+            sessions.hydrate_detail_view_state_for_tasks(&rows(with.at::<Vec<Task>>(0))),
+        ),
         "reloadDetailViewState" => {
             let task: Option<Shared<Task>> = with.at(1);
             Gave::nothing(sessions.reload_detail_view_state(first, task.as_ref()))
@@ -141,7 +158,9 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
         "requestCommandTerminalResume" => {
             change(&|state| state.request_command_terminal_resume(first, second, with.text(2)))
         }
-        "takeCommandTerminalResume" => Gave::now(sessions.take_command_terminal_resume(first, second)),
+        "takeCommandTerminalResume" => {
+            Gave::now(sessions.take_command_terminal_resume(first, second))
+        }
         "dropCommandTerminalResumesExcept" => {
             change(&|state| state.drop_command_terminal_resumes_except(first, &with.at(1)))
         }
@@ -154,7 +173,9 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
         "requestCommandTerminalPrompt" => {
             change(&|state| state.request_command_terminal_prompt(first, second, with.text(2)))
         }
-        "takeCommandTerminalPrompt" => Gave::now(sessions.take_command_terminal_prompt(first, second)),
+        "takeCommandTerminalPrompt" => {
+            Gave::now(sessions.take_command_terminal_prompt(first, second))
+        }
         "dropCommandTerminalPromptsExcept" => {
             change(&|state| state.drop_command_terminal_prompts_except(first, &with.at(1)))
         }
@@ -164,7 +185,9 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
         "takeCommandTerminalWindowAction" => {
             Gave::now(sessions.take_command_terminal_window_action(first, second))
         }
-        "adoptTransientSession" => change(&|state| state.adopt_transient_session(first, second, &with.at(2))),
+        "adoptTransientSession" => {
+            change(&|state| state.adopt_transient_session(first, second, &with.at(2)))
+        }
         "requestCommandTerminalReveal" => {
             Gave::nothing(sessions.request_command_terminal_reveal(&with.at(0)))
         }
@@ -173,7 +196,9 @@ fn act(stage: &Stage, name: &str, with: &Arguments) -> Gave {
             Gave::later(sessions.kill_transient_session_by_slot(first, second, options(2).respawn))
         }
         "clearTransientSessionById" => change(&|state| state.clear_transient_session_by_id(first)),
-        "killTransientSessionForProject" => Gave::later(sessions.kill_transient_session_for_project(first)),
+        "killTransientSessionForProject" => {
+            Gave::later(sessions.kill_transient_session_for_project(first))
+        }
         "refreshTransientBranchesFromHead" => {
             Gave::later(sessions.refresh_transient_branches_from_head(first, second))
         }
@@ -215,7 +240,12 @@ fn what_is_read_from_the_sessions() {
         let reasons: serde_json::Map<String, Value> = sessions
             .iter()
             .enumerate()
-            .map(|(since, session)| (session.id.clone(), json!({ "kind": "idle", "since": since })))
+            .map(|(since, session)| {
+                (
+                    session.id.clone(),
+                    json!({ "kind": "idle", "since": since }),
+                )
+            })
             .collect();
         let mut state = SessionState {
             session_activity: Shared::new(activity.clone()),
@@ -276,13 +306,20 @@ fn sessions_that_come_and_go() {
             let mut state = SessionState::default();
             set_sessions(&mut state, grown(&case, 0));
             change(&mut state);
-            let ids: Vec<&str> = state.sessions.iter().map(|session| session.id.as_str()).collect();
+            let ids: Vec<&str> = state
+                .sessions
+                .iter()
+                .map(|session| session.id.as_str())
+                .collect();
             let by_task: Vec<(&String, &String)> = state
                 .session_by_task_id
                 .iter()
                 .map(|(task_id, session)| (task_id, &session.id))
                 .collect();
-            let rows = state.sessions.iter().chain(state.session_by_task_id.values());
+            let rows = state
+                .sessions
+                .iter()
+                .chain(state.session_by_task_id.values());
             let is_next: Vec<bool> = rows.map(|row| *row == next).collect();
             json!([ids, by_task, is_next])
         };

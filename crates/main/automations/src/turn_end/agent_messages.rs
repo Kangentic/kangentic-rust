@@ -19,8 +19,8 @@ use super::{TurnEndPasses, short};
 use crate::abort::{AbortController, AbortSignal};
 use crate::app::{Failure, InjectionOutcome, InjectionReport, PasteErrors};
 use crate::turn_app::{
-    AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions, TerminalPaste,
-    TurnCompletion, TurnWait, TurnWaits,
+    AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
+    TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
 
 const PASTE_THRESHOLD_CHARS: usize = 1_000;
@@ -69,7 +69,10 @@ struct QueuedWait(Rc<RefCell<Option<oneshot::Sender<bool>>>>);
 
 impl QueuedWait {
     fn is_waited_for(&self) -> bool {
-        self.0.borrow().as_ref().is_some_and(|wait| !wait.is_closed())
+        self.0
+            .borrow()
+            .as_ref()
+            .is_some_and(|wait| !wait.is_closed())
     }
 
     fn settle(&self, has_started: bool) {
@@ -152,7 +155,10 @@ fn failed(reason: &str) -> PasteEnd {
 }
 
 fn superseded() -> PasteEnd {
-    (InjectionOutcome::Cancelled, Some(SUPERSEDED_REASON.to_owned()))
+    (
+        InjectionOutcome::Cancelled,
+        Some(SUPERSEDED_REASON.to_owned()),
+    )
 }
 
 fn refusal(reason: &str) -> Failure {
@@ -186,8 +192,12 @@ impl AgentMessages {
 
     fn is_live(&self, session_id: &str) -> bool {
         let session = self.parts.sessions.get(session_id);
-        session
-            .is_some_and(|session| matches!(session.status, SessionStatus::Running | SessionStatus::Queued))
+        session.is_some_and(|session| {
+            matches!(
+                session.status,
+                SessionStatus::Running | SessionStatus::Queued
+            )
+        })
     }
 
     fn launch_wait_failure<'a>(
@@ -233,7 +243,10 @@ impl AgentMessages {
             let _ = paste_over.await;
             drop(tail_guard);
             let mut orders = messages.orders.borrow_mut();
-            if orders.get(&task_id).is_some_and(|(current, _)| *current == order) {
+            if orders
+                .get(&task_id)
+                .is_some_and(|(current, _)| *current == order)
+            {
                 orders.remove(&task_id);
             }
         }));
@@ -329,7 +342,10 @@ impl AgentMessages {
             automated: true,
             ..PasteOptions::default()
         };
-        let paste = self.parts.terminal.submit(session_id, &message.message, options);
+        let paste = self
+            .parts
+            .terminal
+            .submit(session_id, &message.message, options);
         paste.await.map_err(|error| {
             if signal.is_aborted() {
                 RefusalError::with_cause(abort_reason, error.to_string()).into()
@@ -341,7 +357,10 @@ impl AgentMessages {
 
     /// `deliverAgentMessageInBackground`
     pub fn deliver_in_background(self: &Rc<Self>, background: BackgroundMessage) {
-        let BackgroundMessage { message, on_outcome } = background;
+        let BackgroundMessage {
+            message,
+            on_outcome,
+        } = background;
         if !self.should_paste(&message.message) {
             self.parts.keys.schedule(message, on_outcome);
             return;
@@ -362,7 +381,12 @@ impl AgentMessages {
 
     /// `pasteMidTurn`: whether the message goes in while the agent works.
     #[must_use]
-    pub fn pastes_mid_turn(&self, session_id: &str, mode: AutoCommandMode, freshly_spawned: bool) -> bool {
+    pub fn pastes_mid_turn(
+        &self,
+        session_id: &str,
+        mode: AutoCommandMode,
+        freshly_spawned: bool,
+    ) -> bool {
         !freshly_spawned
             && mode == AutoCommandMode::Immediate
             && self.parts.sessions.queues_paste_mid_turn(session_id)
@@ -371,10 +395,15 @@ impl AgentMessages {
     /// `pasteAgentMessageInBackground`: the end of the turn first, then the paste. A move of the task stops it.
     pub fn paste_in_background(self: &Rc<Self>, paste: BackgroundPaste) {
         let controller = AbortController::new();
-        let tracked = self.parts.passes.track_delivery(&paste.task_id, &controller);
+        let tracked = self
+            .parts
+            .passes
+            .track_delivery(&paste.task_id, &controller);
         let (messages, task_id) = (self.clone(), paste.task_id.clone());
         let work = self.in_order(&task_id, None, async move {
-            messages.run_background_paste(paste, controller.signal()).await;
+            messages
+                .run_background_paste(paste, controller.signal())
+                .await;
         });
         self.parts.background.spawn(Box::pin(async move {
             work.await;
@@ -400,8 +429,8 @@ impl AgentMessages {
                     let task = short(&paste.task_id);
                     tracing::error!("[agent-message] Paste failed for task {task}: {error}");
                     let detail = self.parts.paste_errors.user_facing_detail(&*error);
-                    let detail =
-                        detail.unwrap_or_else(|| format!("The message could not be pasted: {error}"));
+                    let detail = detail
+                        .unwrap_or_else(|| format!("The message could not be pasted: {error}"));
                     (InjectionOutcome::Failed, Some(detail))
                 }
             }
@@ -499,7 +528,9 @@ impl AgentMessages {
                 match turns.completion(session_id, wait).await {
                     TurnCompletion::Completed => {}
                     TurnCompletion::Aborted => return Ok(superseded()),
-                    completion => return Ok(failed(turn_wait_failure(completion, SUPERSEDED_REASON))),
+                    completion => {
+                        return Ok(failed(turn_wait_failure(completion, SUPERSEDED_REASON)));
+                    }
                 }
                 if !keys.has_pending(task_id) {
                     break;
@@ -518,7 +549,10 @@ impl AgentMessages {
             on_entered,
             ..PasteOptions::default()
         };
-        let submitted = self.parts.terminal.submit(session_id, &paste.message, options);
+        let submitted = self
+            .parts
+            .terminal
+            .submit(session_id, &paste.message, options);
         submitted.await?;
         Ok((InjectionOutcome::Unconfirmed, None))
     }
@@ -529,7 +563,11 @@ impl AgentMessages {
         session_id: &str,
         signal: Option<AbortSignal>,
     ) -> LocalBoxFuture<'static, bool> {
-        let status = self.parts.sessions.get(session_id).map(|session| session.status);
+        let status = self
+            .parts
+            .sessions
+            .get(session_id)
+            .map(|session| session.status);
         let is_aborted = signal.as_ref().is_some_and(AbortSignal::is_aborted);
         if is_aborted || status != Some(SessionStatus::Queued) {
             let has_started = !is_aborted && status == Some(SessionStatus::Running);
@@ -600,18 +638,25 @@ impl AgentMessages {
             }
             Err(_) if signal.is_aborted() => cancelled(),
             Err(_) if is_single_submit => {
-                tracing::warn!("[agent-message] Task {task}: the opening prompt could not be confirmed");
+                tracing::warn!(
+                    "[agent-message] Task {task}: the opening prompt could not be confirmed"
+                );
                 failed("Its first prompt could not be confirmed.")
             }
             Err(error) => {
-                tracing::error!("[agent-message] Task {task}: the opening prompt could not be sent: {error}");
+                tracing::error!(
+                    "[agent-message] Task {task}: the opening prompt could not be sent: {error}"
+                );
                 failed(&format!("Its first prompt could not be sent: {error}"))
             }
         }
     }
 
     /// Why it was not sent, when no part of the app failed.
-    async fn try_opening_prompt(&self, opening: OpeningPrompt) -> Result<Option<&'static str>, Failure> {
+    async fn try_opening_prompt(
+        &self,
+        opening: OpeningPrompt,
+    ) -> Result<Option<&'static str>, Failure> {
         const EXITED: &str = "The agent exited before its first prompt was sent.";
         let sessions = &self.parts.sessions;
         let OpeningPrompt {
@@ -625,7 +670,9 @@ impl AgentMessages {
                 return Ok(Some(EXITED));
             }
             if is_single_submit {
-                return Ok(Some("The agent did not start in time for its first prompt."));
+                return Ok(Some(
+                    "The agent did not start in time for its first prompt.",
+                ));
             }
         }
         if !sessions
@@ -652,10 +699,12 @@ impl AgentMessages {
             TurnCompletion::Exited => return Ok(Some(EXITED)),
             TurnCompletion::Completed | TurnCompletion::Timeout => {}
         }
-        let is_ready =
-            completion == TurnCompletion::Completed && sessions.is_in_bracketed_paste_mode(session_id);
+        let is_ready = completion == TurnCompletion::Completed
+            && sessions.is_in_bracketed_paste_mode(session_id);
         if is_single_submit && !is_ready {
-            return Ok(Some("The terminal did not become ready for its first prompt."));
+            return Ok(Some(
+                "The terminal did not become ready for its first prompt.",
+            ));
         }
         if is_single_submit || self.should_paste(&message.message) {
             let options = PasteOptions {
@@ -666,7 +715,10 @@ impl AgentMessages {
                 without_second_enter: is_single_submit,
                 ..PasteOptions::default()
             };
-            let paste = self.parts.terminal.submit(session_id, &message.message, options);
+            let paste = self
+                .parts
+                .terminal
+                .submit(session_id, &message.message, options);
             paste.await?;
         } else {
             let typed = AgentMessage {
@@ -674,7 +726,10 @@ impl AgentMessages {
                 freshly_spawned: false,
                 ..message
             };
-            let delivery = self.parts.keys.deliver(typed, &signal, OPENING_ABORT_REASON);
+            let delivery = self
+                .parts
+                .keys
+                .deliver(typed, &signal, OPENING_ABORT_REASON);
             delivery.await?;
         }
         Ok(None)
@@ -683,6 +738,8 @@ impl AgentMessages {
 
 impl fmt::Debug for AgentMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AgentMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("AgentMessages")
+            .finish_non_exhaustive()
     }
 }

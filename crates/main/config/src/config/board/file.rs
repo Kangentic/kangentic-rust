@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 use kangentic_protocol::wire::json_value::parse_json;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_domain::js::{are_members_written_the_same, stringify_members_pretty, stringify_pretty};
+use kangentic_shared_domain::js::{
+    are_members_written_the_same, stringify_members_pretty, stringify_pretty,
+};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 

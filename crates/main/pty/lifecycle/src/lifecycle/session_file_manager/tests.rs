@@ -22,7 +22,8 @@ impl SessionReaders for Noted {
     }
 
     fn detach_status_without_cleanup(&self, session_id: &str) {
-        self.0.push(format!("status.detachWithoutCleanup {session_id}"));
+        self.0
+            .push(format!("status.detachWithoutCleanup {session_id}"));
     }
 }
 

@@ -1,7 +1,8 @@
 //! The columns a task goes through, from To Do to Done.
 
 use kangentic_shared_types::{
-    WorkflowBoardEnds, WorkflowColumnEnd, WorkflowRouteStep, WorkflowRouteStepState, WorkflowTaskPlace,
+    WorkflowBoardEnds, WorkflowColumnEnd, WorkflowRouteStep, WorkflowRouteStepState,
+    WorkflowTaskPlace,
 };
 use serde::Serialize;
 

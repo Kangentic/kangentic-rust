@@ -54,7 +54,11 @@ pub trait TaskDetailActions {
     fn update_task(&self, input: TaskUpdateInput) -> Running<Result<Shared<Task>, CaughtError>>;
     fn delete_task(&self, task_id: &str) -> Running<Result<(), CaughtError>>;
     /// Whether it moved. A refusal has told the person already.
-    fn move_task(&self, input: TaskMoveInput, skip_confirmation: bool) -> Running<Result<bool, CaughtError>>;
+    fn move_task(
+        &self,
+        input: TaskMoveInput,
+        skip_confirmation: bool,
+    ) -> Running<Result<bool, CaughtError>>;
     /// Whether it came back to the board.
     fn unarchive_task(&self, input: TaskUnarchiveInput) -> Running<Result<bool, CaughtError>>;
     fn send_to_backlog(&self, task_id: &str) -> Running<Result<(), CaughtError>>;

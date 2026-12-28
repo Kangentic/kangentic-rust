@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{DictationEngineId, DictationRemoteEndpoint};
 use kangentic_transcription::engines::{
-    BoxFuture, CloudAnswer, CloudEngine, CloudHttp, CloudRequest, SessionOptions, TranscriptionEngine,
-    build_offline_config,
+    BoxFuture, CloudAnswer, CloudEngine, CloudHttp, CloudRequest, SessionOptions,
+    TranscriptionEngine, build_offline_config,
 };
 use kangentic_transcription::hardware::select_tier;
 use kangentic_transcription::info::{build_dictation_info, primary_model};
@@ -97,14 +97,23 @@ fn a_selection_is_written_as_in_the_original_and_reads_back() {
         let selected = select_engine(&case.argument(0), &case.argument(1));
         case.assert_returns(&selected);
         let text = serde_json::to_string(&selected).unwrap();
-        assert_eq!(serde_json::from_str::<EngineSelection>(&text).unwrap(), selected);
+        assert_eq!(
+            serde_json::from_str::<EngineSelection>(&text).unwrap(),
+            selected
+        );
     }
 }
 
 #[test]
 fn the_settings_panel_gets_the_same_facts() {
     for case in cases("build-dictation-info") {
-        let info = build_dictation_info(case.argument(0), &case.argument(1), case.argument(2), false, None);
+        let info = build_dictation_info(
+            case.argument(0),
+            &case.argument(1),
+            case.argument(2),
+            false,
+            None,
+        );
         case.assert_returns(&info);
     }
     for case in cases("primary-model") {
@@ -158,7 +167,9 @@ async fn ask_cloud(
     });
     let endpoint: DictationRemoteEndpoint = serde_json::from_value(endpoint).unwrap();
     let engine = CloudEngine::new(http.clone(), endpoint);
-    let session = engine.create_session(SessionOptions::partials(|_| {})).unwrap();
+    let session = engine
+        .create_session(SessionOptions::partials(|_| {}))
+        .unwrap();
     for frame in frames {
         session.push(frame);
     }
@@ -204,7 +215,10 @@ async fn a_cloud_failure_says_what_the_original_says() {
     let no_endpoint = "No cloud endpoint configured. Set it under Settings > Dictation > Cloud.";
     // The missing endpoint is noticed before the missing sound.
     assert_eq!(
-        ask_cloud(json!({}), &[], Ok((200, "{}"))).await.0.unwrap_err(),
+        ask_cloud(json!({}), &[], Ok((200, "{}")))
+            .await
+            .0
+            .unwrap_err(),
         no_endpoint
     );
     let (silent, posted) = ask_cloud(endpoint(), &[], Ok((200, "{}"))).await;

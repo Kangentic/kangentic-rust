@@ -43,7 +43,11 @@ pub struct AppliedTerminalFont {
 
 /// Whether a font differs from the one a terminal applied last. For one that applied none it does.
 #[must_use]
-pub fn terminal_font_moved(previous: Option<&AppliedTerminalFont>, family: &str, size: f64) -> bool {
+pub fn terminal_font_moved(
+    previous: Option<&AppliedTerminalFont>,
+    family: &str,
+    size: f64,
+) -> bool {
     #[expect(clippy::float_cmp, reason = "a size is applied as it was chosen")]
     let is_same = previous.is_some_and(|font| font.family == family && font.size == size);
     !is_same

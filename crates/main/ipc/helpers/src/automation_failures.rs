@@ -2,7 +2,9 @@
 
 use kangentic_automations::{AutomationFailureNotices, AutomationRunSummary, FailureWindow};
 use kangentic_shared_content::automations::manifest::is_exit_agent_row;
-use kangentic_shared_types::{AutomationRunFailure, AutomationRunFailureStatus, AutomationTrigger, Task};
+use kangentic_shared_types::{
+    AutomationRunFailure, AutomationRunFailureStatus, AutomationTrigger, Task,
+};
 
 use crate::app::OpenProject;
 

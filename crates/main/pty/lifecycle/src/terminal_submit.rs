@@ -199,7 +199,11 @@ pub trait SubmitSessions {
     fn on_event(&self, listener: EventListener) -> Box<dyn Any>;
 
     /// `waitForOutputSettle` on `data-tap`, with no floor and no text to wait for.
-    fn wait_for_output_settle(&self, session_id: &str, settle: OutputSettle) -> LocalBoxFuture<'static, ()>;
+    fn wait_for_output_settle(
+        &self,
+        session_id: &str,
+        settle: OutputSettle,
+    ) -> LocalBoxFuture<'static, ()>;
 
     /// `waitUntilAutomatedKeysClear`
     fn wait_until_automated_keys_clear(
@@ -292,13 +296,20 @@ impl<Engine: PasteEngine> TerminalSubmit<Engine> {
         options: SubmitKeystrokesOptions,
     ) -> Result<SubmitKeystrokesResult, Caught> {
         let commands = normalize_commands(commands);
-        let texts: Vec<&str> = commands.iter().map(|command| command.text.as_str()).collect();
+        let texts: Vec<&str> = commands
+            .iter()
+            .map(|command| command.text.as_str())
+            .collect();
         let origin = options.origin;
         self.note_typed(session_id, &texts, origin);
         let typed = self.type_keystrokes(session_id, &commands, options).await;
         match &typed {
             Ok(result) if result.outcome == InjectionOutcome::Failed => {
-                let unconfirmed: Vec<_> = result.unconfirmed_commands.iter().map(String::as_str).collect();
+                let unconfirmed: Vec<_> = result
+                    .unconfirmed_commands
+                    .iter()
+                    .map(String::as_str)
+                    .collect();
                 self.note_not_delivered(session_id, &unconfirmed, origin);
             }
             Ok(_) => {}
@@ -346,7 +357,10 @@ impl<Engine: PasteEngine> TerminalSubmit<Engine> {
             ..burst.result
         };
         let session = short(session_id);
-        let texts: Vec<_> = commands.iter().map(|command| command.text.as_str()).collect();
+        let texts: Vec<_> = commands
+            .iter()
+            .map(|command| command.text.as_str())
+            .collect();
         let (count, all) = (commands.len(), texts.join(" | "));
         match ran {
             Ok(()) => {
@@ -369,8 +383,12 @@ impl<Engine: PasteEngine> TerminalSubmit<Engine> {
                 tracing::warn!(
                     "[terminal-submit] {source}: held before {stage} for session {session}: {SESSION_EXITED_REASON}"
                 );
-                let confirmed = result.deliveries.iter().filter(|delivery| delivery.confirmed);
-                let delivered: HashSet<_> = confirmed.map(|delivery| delivery.text.as_str()).collect();
+                let confirmed = result
+                    .deliveries
+                    .iter()
+                    .filter(|delivery| delivery.confirmed);
+                let delivered: HashSet<_> =
+                    confirmed.map(|delivery| delivery.text.as_str()).collect();
                 let missing = texts.into_iter().filter(|text| !delivered.contains(text));
                 let unconfirmed_commands = missing.map(str::to_owned).collect();
                 Ok(SubmitKeystrokesResult {
@@ -384,7 +402,9 @@ impl<Engine: PasteEngine> TerminalSubmit<Engine> {
             // Any failure that speaks of an abort counts as one, as in the original.
             Err(Stop::Failed(error)) if error.to_string().contains("abort") => {
                 let sent = result.deliveries.iter();
-                let pressed = sent.filter(|delivery| delivery.first_sent_at.is_some()).count();
+                let pressed = sent
+                    .filter(|delivery| delivery.first_sent_at.is_some())
+                    .count();
                 tracing::info!(
                     "[terminal-submit] {source}: aborted - stopped after {pressed} of {count} command(s) to session {session}: {all}"
                 );
@@ -400,20 +420,27 @@ impl<Engine: PasteEngine> TerminalSubmit<Engine> {
     }
 
     fn note_typed(&self, session_id: &str, texts: &[&str], origin: TypedOrigin) {
-        self.note(self.record_typed.as_ref(), session_id, texts, origin, |error| {
-            self.reporter.report(error, at_stage("typed_text_record"));
-            tracing::warn!(
-                "[terminal-submit] could not record typed text for session {}: {}",
-                short(session_id),
-                logged(error)
-            );
-        });
+        self.note(
+            self.record_typed.as_ref(),
+            session_id,
+            texts,
+            origin,
+            |error| {
+                self.reporter.report(error, at_stage("typed_text_record"));
+                tracing::warn!(
+                    "[terminal-submit] could not record typed text for session {}: {}",
+                    short(session_id),
+                    logged(error)
+                );
+            },
+        );
     }
 
     fn note_not_delivered(&self, session_id: &str, texts: &[&str], origin: TypedOrigin) {
         let recorder = self.record_not_delivered.as_ref();
         self.note(recorder, session_id, texts, origin, |error| {
-            self.reporter.report(error, at_stage("typed_text_not_delivered"));
+            self.reporter
+                .report(error, at_stage("typed_text_not_delivered"));
         });
     }
 
@@ -545,7 +572,9 @@ impl Burst<'_> {
             if confirmed {
                 break;
             }
-            if self.hooks.is_prompt_answered_by(sent_at) && !self.hooks.has_prompt_since(first_sent_at) {
+            if self.hooks.is_prompt_answered_by(sent_at)
+                && !self.hooks.has_prompt_since(first_sent_at)
+            {
                 self.result.reached_permission_prompt = true;
                 break;
             }
@@ -570,9 +599,14 @@ impl Burst<'_> {
 
     /// Presses Enter as soon as the agent can take keys, after an Esc that closes the list of commands. An
     /// Esc comes only once: a second one would empty the prompt. Gives when the Enter was pressed.
-    async fn press_enter(&mut self, index: usize, is_first_of_slash_command: bool) -> Result<f64, Stop> {
+    async fn press_enter(
+        &mut self,
+        index: usize,
+        is_first_of_slash_command: bool,
+    ) -> Result<f64, Stop> {
         let sends_esc = is_first_of_slash_command && !self.interrupting_turn;
-        self.until_clear(if sends_esc { "Esc" } else { "Enter" }).await?;
+        self.until_clear(if sends_esc { "Esc" } else { "Enter" })
+            .await?;
         if sends_esc {
             self.write(ESC)?;
             self.settle(ESC_SETTLE_CAP, SETTLE_IDLE).await?;
@@ -589,7 +623,9 @@ impl Burst<'_> {
 
     /// Notes that an Enter most likely answered a permission prompt, when the hooks say so.
     fn note_answered_prompt(&mut self, first_sent_at: f64) {
-        if self.hooks.is_prompt_answered_by(first_sent_at) && !self.hooks.has_prompt_since(first_sent_at) {
+        if self.hooks.is_prompt_answered_by(first_sent_at)
+            && !self.hooks.has_prompt_since(first_sent_at)
+        {
             self.result.reached_permission_prompt = true;
         }
     }
@@ -631,7 +667,9 @@ impl Burst<'_> {
         let _tap = self.sessions.subscribe_data_tap(self.session_id);
         self.sessions.drain(self.session_id).await?;
         let settle = OutputSettle { idle, cap };
-        let quiet = self.sessions.wait_for_output_settle(self.session_id, settle);
+        let quiet = self
+            .sessions
+            .wait_for_output_settle(self.session_id, settle);
         self.unless_aborted(quiet).await
     }
 
@@ -684,7 +722,9 @@ impl HookTimes {
                 if detail != Some(PromptReason::PtyActivity.as_str()) {
                     self.prompts.borrow_mut().push(at);
                 }
-            } else if event.r#type == EventType::Idle && detail == Some(IdleReason::Permission.as_str()) {
+            } else if event.r#type == EventType::Idle
+                && detail == Some(IdleReason::Permission.as_str())
+            {
                 self.permissions.borrow_mut().push((at, timers.now_ms()));
             }
         })
@@ -710,7 +750,9 @@ fn normalize_commands(commands: &[InjectionCommand]) -> Vec<InjectionCommand> {
         text: sanitize_for_pty(&command.text),
         ..command.clone()
     });
-    on_one_line.filter(|command| !command.text.is_empty()).collect()
+    on_one_line
+        .filter(|command| !command.text.is_empty())
+        .collect()
 }
 
 #[cfg(test)]

@@ -2,7 +2,11 @@
 //!
 //! The recordings under `fixtures/session-*.json` hold what the original sent to the same page, command by
 //! command and millisecond by millisecond.
-#![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 mod capture;
 mod fake_page;

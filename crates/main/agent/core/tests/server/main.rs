@@ -1,6 +1,10 @@
 //! The server the agents connect to, over HTTP on this computer. Its app is the made-up one `agent-mcp-http` tests its
 //! tools in, and its browser the one of `browser-sessions`.
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 
 #[path = "../../../../browser/sessions/tests/sessions/app_windows.rs"]
 #[expect(dead_code, reason = "these tests need less of it")]

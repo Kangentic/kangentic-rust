@@ -10,9 +10,10 @@ use futures_util::future::try_join;
 use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    ChangesFileGroup, GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphCommit, GitDiffFileEntry,
-    GitDiffFilesInput, GitDiffRange, GitDiffScope, GitDiffStatus, GitFileContentInput, GitTaskChangesResult,
-    Number, PopOutChangesFileParams, PopOutTaskParams, Task,
+    ChangesFileGroup, GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphCommit,
+    GitDiffFileEntry, GitDiffFilesInput, GitDiffRange, GitDiffScope, GitDiffStatus,
+    GitFileContentInput, GitTaskChangesResult, Number, PopOutChangesFileParams, PopOutTaskParams,
+    Task,
 };
 use kangentic_ui_changes_list::changes_scope::{LiveChangesScope, scope_for_group};
 use kangentic_ui_pop_out::app::DiffContentScope;
@@ -22,8 +23,8 @@ use kangentic_ui_stores_board::{Sessions, Shared};
 
 use crate::app::ChangesApp;
 use crate::diff_content::{
-    DiffContentCache, HoldsDiffContent, changes_file_seed_from, empty_diff_content, fetch_diff_content,
-    is_same_diff_content,
+    DiffContentCache, HoldsDiffContent, changes_file_seed_from, empty_diff_content,
+    fetch_diff_content, is_same_diff_content,
 };
 use crate::diff_viewer::{ChangeDirection, ChangeFocus};
 use crate::open_file_window::open_changes_file_window;
@@ -108,7 +109,8 @@ impl Completed {
         Listed {
             files: self.files.clone(),
             staged: nothing,
-            insertions: totals.map_or_else(|| sum(|file| file.insertions), |totals| totals.insertions),
+            insertions: totals
+                .map_or_else(|| sum(|file| file.insertions), |totals| totals.insertions),
             deletions: totals.map_or_else(|| sum(|file| file.deletions), |totals| totals.deletions),
             loaded: true,
         }
@@ -328,15 +330,20 @@ impl Reader {
             let is_current = generation == this.list_generation.get();
             match read {
                 Ok((files, staged)) if is_current => {
-                    let of_staged = |of: fn(&kangentic_shared_types::GitDiffFilesResult) -> Number| {
-                        staged.as_ref().map_or_else(Number::default, of)
-                    };
+                    let of_staged =
+                        |of: fn(&kangentic_shared_types::GitDiffFilesResult) -> Number| {
+                            staged.as_ref().map_or_else(Number::default, of)
+                        };
                     listed.set(Listed {
-                        insertions: files.total_insertions + of_staged(|staged| staged.total_insertions),
-                        deletions: files.total_deletions + of_staged(|staged| staged.total_deletions),
+                        insertions: files.total_insertions
+                            + of_staged(|staged| staged.total_insertions),
+                        deletions: files.total_deletions
+                            + of_staged(|staged| staged.total_deletions),
                         files: Shared::new(files.files),
-                        staged: staged
-                            .map_or_else(|| this.no_files.clone(), |staged| Shared::new(staged.files)),
+                        staged: staged.map_or_else(
+                            || this.no_files.clone(),
+                            |staged| Shared::new(staged.files),
+                        ),
                         loaded: true,
                     });
                     this.has_list.set(true);
@@ -397,7 +404,9 @@ impl Reader {
             base_branch: scope.base_branch,
             file_path: file_path.to_owned(),
             // A file that left the list is read once more as a changed one.
-            status: entry.as_ref().map_or(GitDiffStatus::M, |entry| entry.status),
+            status: entry
+                .as_ref()
+                .map_or(GitDiffStatus::M, |entry| entry.status),
             old_path: entry.and_then(|entry| entry.old_path),
             scope: scope.scope.map(Into::into),
             commit_oid: scope.commit_oid,
@@ -406,7 +415,8 @@ impl Reader {
         let (this, file_path) = (Rc::clone(self), file_path.to_owned());
         drop(self.app.start(async move {
             let before = cached.map(|cached| cached.content);
-            let read = fetch_diff_content(&this.app.reads(), input, is_binary, before.as_deref()).await;
+            let read =
+                fetch_diff_content(&this.app.reads(), input, is_binary, before.as_deref()).await;
             let content = match read {
                 Ok(content) => Shared::new(content),
                 // What shows of the file stays.
@@ -542,7 +552,9 @@ impl Reader {
         // The staged ones stand above the others.
         let first = match staged.first().filter(|_| with.shows_groups) {
             Some(first) => Some((first, ChangesFileGroup::Staged)),
-            None => files.first().map(|first| (first, ChangesFileGroup::Changes)),
+            None => files
+                .first()
+                .map(|first| (first, ChangesFileGroup::Changes)),
         };
         if let Some((first, group)) = first {
             self.is_restored.set(true);
@@ -564,7 +576,8 @@ impl Reader {
         let hash = commit.hash.clone();
         let mut picked = self.picked_commit;
         picked.set(Some(commit));
-        self.sessions.set_changes_selected_commit(&entity_id, Some(&hash));
+        self.sessions
+            .set_changes_selected_commit(&entity_id, Some(&hash));
     }
 
     pub fn clear_commit(&self) {
@@ -589,8 +602,8 @@ impl Reader {
             let changes = &completed.changes;
             let file = changes.files.iter().find(|file| file.path == file_path);
             let newest = file.and_then(|file| file.newest_commit_sha.as_ref());
-            let commit =
-                newest.and_then(|newest| changes.commits.iter().find(|commit| commit.hash == *newest));
+            let commit = newest
+                .and_then(|newest| changes.commits.iter().find(|commit| commit.hash == *newest));
             if let Some(commit) = commit {
                 self.select(Some(file_path), None);
                 self.select_commit(commit.clone());
@@ -620,12 +633,16 @@ impl Reader {
                 let Some(next) = drawn.files.get(index + 1) else {
                     return;
                 };
-                self.sessions.mark_changes_file_viewed(&drawn.entity_id, &current);
+                self.sessions
+                    .mark_changes_file_viewed(&drawn.entity_id, &current);
                 focus.set(Some(ChangeFocus::First));
                 self.open_file(&next.path, None);
             }
             ChangeDirection::Previous => {
-                let Some(previous) = index.checked_sub(1).and_then(|index| drawn.files.get(index)) else {
+                let Some(previous) = index
+                    .checked_sub(1)
+                    .and_then(|index| drawn.files.get(index))
+                else {
                     return;
                 };
                 focus.set(Some(ChangeFocus::Last));
@@ -641,7 +658,8 @@ impl Reader {
             return;
         };
         let current = drawn.selected_file.as_deref();
-        let index = current.and_then(|current| drawn.files.iter().position(|file| file.path == current));
+        let index =
+            current.and_then(|current| drawn.files.iter().position(|file| file.path == current));
         let target = match (direction, index) {
             (ChangeDirection::Next, None) => 0,
             (ChangeDirection::Next, Some(index)) => (index + 1).min(last),
@@ -663,7 +681,11 @@ impl Reader {
         let Some(entry) = drawn.file(file_path) else {
             return;
         };
-        let cached = self.cache.borrow_mut().get(&drawn.cache_key(file_path)).cloned();
+        let cached = self
+            .cache
+            .borrow_mut()
+            .get(&drawn.cache_key(file_path))
+            .cloned();
         let seed = cached
             .filter(|cached| cached.generation == self.generation.get())
             .and_then(|cached| changes_file_seed_from(file_path, &cached.content));

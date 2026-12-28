@@ -19,7 +19,9 @@
 mod message;
 mod snapshot;
 
-pub use message::{Failure, JoinFrom, PROTOCOL_VERSION, Request, Role, RunId, TerminalId, Topic, Update};
+pub use message::{
+    Failure, JoinFrom, PROTOCOL_VERSION, Request, Role, RunId, TerminalId, Topic, Update,
+};
 pub use snapshot::{SnapshotOf, TerminalPlace, TerminalSnapshot};
 
 #[cfg(not(target_family = "wasm"))]
@@ -46,5 +48,7 @@ pub use self::{
     server::{Claim, OpenTerminal, Services, Terminals, WindowId, claim},
     start::{Detached, find_or_start, start_detached},
     state::SharedState,
-    window::{Follower, FollowerByName, TerminalEvent, TerminalInput, TerminalView, UpdateByName, Window},
+    window::{
+        Follower, FollowerByName, TerminalEvent, TerminalInput, TerminalView, UpdateByName, Window,
+    },
 };

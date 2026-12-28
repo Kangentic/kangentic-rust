@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_transcription::client::{
-    ClientParts, DictationClient, RestartPolicy, StartedWorker, WorkerEvent, WorkerLauncher, WorkerMemory,
-    WorkerProcess, WorkerRun, WorkerStderr,
+    ClientParts, DictationClient, RestartPolicy, StartedWorker, WorkerEvent, WorkerLauncher,
+    WorkerMemory, WorkerProcess, WorkerRun, WorkerStderr,
 };
 use kangentic_transcription::messages::{WorkerReply, WorkerRequest};
 use tokio::sync::mpsc;

@@ -20,8 +20,8 @@ page_wide!(SpinnerWaits);
 
 impl SpinnerWaits {
     fn joinable_streak_start_ms(&self, now_ms: f64) -> Option<f64> {
-        let is_joinable =
-            self.active_count.get() > 0 || now_ms - self.last_ended_at_ms.get() <= SPINNER_STREAK_GAP_MS;
+        let is_joinable = self.active_count.get() > 0
+            || now_ms - self.last_ended_at_ms.get() <= SPINNER_STREAK_GAP_MS;
         self.streak_started_at_ms.get().filter(|_| is_joinable)
     }
 
@@ -45,7 +45,8 @@ impl SpinnerWaits {
     }
 
     pub fn end(&self, now_ms: f64) {
-        self.active_count.set(self.active_count.get().saturating_sub(1));
+        self.active_count
+            .set(self.active_count.get().saturating_sub(1));
         if self.active_count.get() == 0 {
             self.last_ended_at_ms.set(now_ms);
         }

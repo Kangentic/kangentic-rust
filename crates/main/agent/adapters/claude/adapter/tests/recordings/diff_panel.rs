@@ -25,7 +25,9 @@ fn holding(text: Option<&str>) -> Computer {
 /// Every file there is after the panel was closed. A copy or a temporary file would show.
 async fn closed(computer: &Computer) -> Vec<(String, String)> {
     let lock = ClaudeJsonLock::new(computer.machine.clone());
-    ensure_diff_panel_closed(&computer.machine, &lock).await.unwrap();
+    ensure_diff_panel_closed(&computer.machine, &lock)
+        .await
+        .unwrap();
     computer.disk.files().into_iter().collect()
 }
 
@@ -68,7 +70,9 @@ async fn writes_nothing_when_there_is_nothing_to_close_or_to_read() {
         assert_eq!(computer.disk.count("write"), 0, "{text}");
     }
     let computer = holding(Some("{}"));
-    computer.disk.fail("read", STATE, ErrorKind::PermissionDenied);
+    computer
+        .disk
+        .fail("read", STATE, ErrorKind::PermissionDenied);
     assert_eq!(closed(&computer).await, only("{}"));
 }
 
@@ -86,8 +90,14 @@ async fn a_lock_that_stays_held_costs_only_the_write() {
 async fn a_lock_that_cannot_be_made_is_an_error() {
     let computer = holding(Some("{}"));
     let path = claude_json_lock_path(&computer.machine, None);
-    computer.disk.fail("mkdir", &path, ErrorKind::PermissionDenied);
+    computer
+        .disk
+        .fail("mkdir", &path, ErrorKind::PermissionDenied);
     let lock = ClaudeJsonLock::new(computer.machine.clone());
-    assert!(ensure_diff_panel_closed(&computer.machine, &lock).await.is_err());
+    assert!(
+        ensure_diff_panel_closed(&computer.machine, &lock)
+            .await
+            .is_err()
+    );
     assert_eq!(computer.disk.files()[STATE], "{}");
 }

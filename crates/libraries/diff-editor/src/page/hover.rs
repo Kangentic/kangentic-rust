@@ -54,7 +54,10 @@ impl Hint {
         let place = Position::new(line, 1);
         Message {
             range: Range::new(place, place),
-            words: vec![Word::Code(self.code), Word::Plain(format!(" {}", self.text))],
+            words: vec![
+                Word::Code(self.code),
+                Word::Plain(format!(" {}", self.text)),
+            ],
             copied: None,
             is_wider: true,
         }
@@ -123,7 +126,9 @@ impl Card {
     }
 
     fn has_focus(&self) -> bool {
-        let active = document().ok().and_then(|document| document.active_element());
+        let active = document()
+            .ok()
+            .and_then(|document| document.active_element());
         self.holds(active.as_ref())
     }
 }
@@ -132,7 +137,10 @@ impl SideView {
     /// What the pointer rests on, when something can be told about it.
     fn anchor(&self, pointer: &Pointer, target: &Target) -> Option<Anchor> {
         let in_text = |range: Range| {
-            let (start, end) = (self.place_in_text(range.start), self.place_in_text(range.end));
+            let (start, end) = (
+                self.place_in_text(range.start),
+                self.place_in_text(range.end),
+            );
             Some(Anchor::Text(Range::new(start, end)))
         };
         match target {
@@ -162,11 +170,16 @@ impl SideView {
         let pane = &self.pane;
         let (rows, text) = (pane.rows(), pane.text());
         let place = rows.to_rows(text, anchor, BreakSide::Either);
-        let row_start = rows.to_text(text, Position::new(place.line, rows.first_column(place.line)));
+        let row_start = rows.to_text(
+            text,
+            Position::new(place.line, rows.first_column(place.line)),
+        );
         let first = Position::new(anchor.line, first.max(row_start.column));
         let left = |place: Position| {
             let place = rows.to_rows(text, place, BreakSide::Either);
-            let measured = self.reader().pieces(place.line, place.column, place.column)?;
+            let measured = self
+                .reader()
+                .pieces(place.line, place.column, place.column)?;
             Some(measured.pieces.first()?.left.round())
         };
         let (Some(own), Some(first)) = (left(anchor), left(first)) else {
@@ -180,7 +193,8 @@ impl SideView {
         };
         let rect = self.editor.element.get_bounding_client_rect();
         let (window_width, window_height) = window_size()?;
-        let top = rect.top() + as_float(pane.layout().top(place.line)) - float(pane.down().position());
+        let top =
+            rect.top() + as_float(pane.layout().top(place.line)) - float(pane.down().position());
         let bottom = top + as_float(ROW_HEIGHT);
         let above = (top - LEAST_ABOVE).min(height);
         let below = (window_height - bottom - LEAST_BELOW).min(height);
@@ -189,7 +203,8 @@ impl SideView {
         } else {
             bottom
         };
-        let left = rect.left() + left - float(pane.across().position()) + float(pane.sizes().margin);
+        let left =
+            rect.left() + left - float(pane.across().position()) + float(pane.sizes().margin);
         let last = (rect.right() + width).min(window_width - FREE_BESIDE) - width;
         let across = left.min(last).max(FREE_BESIDE.max(rect.left() - width));
         Ok(Some((across, down)))
@@ -353,7 +368,9 @@ impl State {
         let links = self.linking[at(side)].links.iter();
         let links = links.filter(|link| link.range.start.line == place.start.line);
         let links = links.map(|link| link.message(system));
-        let mut messages: Vec<Message> = hints.chain(links.filter(|link| link.is_about(place))).collect();
+        let mut messages: Vec<Message> = hints
+            .chain(links.filter(|link| link.is_about(place)))
+            .collect();
         messages.sort_by_key(|message| (message.range.start, message.range.end));
         let length = self.pane(side).text().line(place.start.line).len();
         messages.splice(..0, long_line_message(length, place));
@@ -361,10 +378,16 @@ impl State {
         messages
     }
 
-    fn show_messages(&mut self, side: Side, anchor: Anchor, told: Vec<Message>) -> Result<(), Error> {
+    fn show_messages(
+        &mut self,
+        side: Side,
+        anchor: Anchor,
+        told: Vec<Message>,
+    ) -> Result<(), Error> {
         let rows: Vec<Node> = told.iter().map(message_row).collect::<Result<_, _>>()?;
         let ranges = told.iter().map(|message| message.range);
-        let all = ranges.reduce(|one, other| Range::new(one.start.min(other.start), one.end.max(other.end)));
+        let all = ranges
+            .reduce(|one, other| Range::new(one.start.min(other.start), one.end.max(other.end)));
         let look = Look {
             class: Some("hoverHighlight".into()),
             ..Look::default()
@@ -448,26 +471,36 @@ impl State {
         let (left, pressed) = (Weak::clone(&self.itself), Weak::clone(&self.itself));
         let element = &outer.element;
         let mut listeners = vec![
-            Listener::new(element, "mouseleave", Order::Usual, move |event: &MouseEvent| {
-                let (across, down) = (f64::from(event.client_x()), f64::from(event.client_y()));
-                act(&left, move |state| {
-                    let editor = &state.sides[at(side)].editor.element;
-                    if is_on(editor, across, down) {
-                        return Ok(());
+            Listener::new(
+                element,
+                "mouseleave",
+                Order::Usual,
+                move |event: &MouseEvent| {
+                    let (across, down) = (f64::from(event.client_x()), f64::from(event.client_y()));
+                    act(&left, move |state| {
+                        let editor = &state.sides[at(side)].editor.element;
+                        if is_on(editor, across, down) {
+                            return Ok(());
+                        }
+                        state.stop_hovering(side)
+                    });
+                },
+            )?,
+            Listener::new(
+                element,
+                "keydown",
+                Order::Usual,
+                move |event: &KeyboardEvent| {
+                    if event.key() == "Escape" {
+                        act(&pressed, move |state| state.stop_hovering(side));
+                    } else if matches!(event.key().as_str(), "Enter" | " ")
+                        && let Some(button) = Button::of(event)
+                    {
+                        event.prevent_default();
+                        act(&pressed, move |state| state.press_in_card(side, button));
                     }
-                    state.stop_hovering(side)
-                });
-            })?,
-            Listener::new(element, "keydown", Order::Usual, move |event: &KeyboardEvent| {
-                if event.key() == "Escape" {
-                    act(&pressed, move |state| state.stop_hovering(side));
-                } else if matches!(event.key().as_str(), "Enter" | " ")
-                    && let Some(button) = Button::of(event)
-                {
-                    event.prevent_default();
-                    act(&pressed, move |state| state.press_in_card(side, button));
-                }
-            })?,
+                },
+            )?,
         ];
         // The middle button follows a link too.
         for name in ["click", "auxclick"] {
@@ -505,12 +538,15 @@ impl State {
             Button::Copy(index) => index,
         };
         let card = self.hovering[at(side)].card.as_ref();
-        let Some((card, message)) = card.and_then(|card| Some((card, card.told.get(index)?))) else {
+        let Some((card, message)) = card.and_then(|card| Some((card, card.told.get(index)?)))
+        else {
             return Ok(());
         };
         let text = message.copied.clone().or_else(|| {
             let row = card.content.children().item(u32::try_from(index).ok()?)?;
-            Some(on_one_line(&row.dyn_into::<HtmlElement>().ok()?.inner_text()))
+            Some(on_one_line(
+                &row.dyn_into::<HtmlElement>().ok()?.inner_text(),
+            ))
         });
         if let Some(text) = text.filter(|text| !text.is_empty()) {
             // The browser tells of a clipboard it may not use, and the original does not either.

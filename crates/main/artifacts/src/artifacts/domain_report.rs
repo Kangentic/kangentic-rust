@@ -45,8 +45,8 @@ pub fn unrecognised_artifact_domain(link: &str) -> Option<String> {
 
 /// Endings of two labels that many sites share.
 const TWO_LABEL_SUFFIXES: [&str; 16] = [
-    "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.nz", "co.jp", "co.in", "co.za",
-    "com.br", "com.mx", "com.cn", "com.tw", "co.kr",
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.nz", "co.jp", "co.in",
+    "co.za", "com.br", "com.mx", "com.cn", "com.tw", "co.kr",
 ];
 
 /// `collapseTenantLabels(host)`: the site without the part in front of it, which often names a customer.
@@ -86,8 +86,16 @@ impl ArtifactDomainReports {
     }
 
     /// `reportAddedArtifactDomains(before, after, source)`: the rows a write added.
-    pub fn report_added(&self, before: &[TaskArtifact], after: &[TaskArtifact], source: TaskArtifactSource) {
-        let known: HashSet<&str> = before.iter().map(|artifact| artifact.url.as_str()).collect();
+    pub fn report_added(
+        &self,
+        before: &[TaskArtifact],
+        after: &[TaskArtifact],
+        source: TaskArtifactSource,
+    ) {
+        let known: HashSet<&str> = before
+            .iter()
+            .map(|artifact| artifact.url.as_str())
+            .collect();
         let added = after.iter().map(|artifact| artifact.url.as_str());
         self.report(added.filter(|url| !known.contains(url)), source);
     }

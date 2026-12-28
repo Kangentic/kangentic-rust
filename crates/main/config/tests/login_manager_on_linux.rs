@@ -27,7 +27,9 @@ struct Login(UnboundedSender<Asked>);
 impl Login {
     fn inhibit(&self, what: &str, _who: &str, why: &str, mode: &str) -> OwnedFd {
         let (end, lock) = pipe().unwrap();
-        self.0.send((format!("{what}, {why:?}, {mode}"), end)).unwrap();
+        self.0
+            .send((format!("{what}, {why:?}, {mode}"), end))
+            .unwrap();
         std::os::fd::OwnedFd::from(lock).into()
     }
 }
@@ -50,7 +52,13 @@ async fn asked(locks: &mut UnboundedReceiver<Asked>, expected: &str) -> PipeRead
 
 async fn is_given_back(mut lock: PipeReader) {
     let read = spawn_blocking(move || lock.read(&mut [0]).unwrap());
-    assert_eq!(timeout(Duration::from_secs(5), read).await.unwrap().unwrap(), 0);
+    assert_eq!(
+        timeout(Duration::from_secs(5), read)
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
 }
 
 #[tokio::test]

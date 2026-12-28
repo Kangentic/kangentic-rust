@@ -34,7 +34,10 @@ fn band_of(card: &WebElement) -> (f64, f64) {
             let bounds = column.get_bounding_client_rect();
             (bounds.top(), bounds.bottom())
         }
-        _ => (FALLBACK_TOP, page::window_size().1 - FALLBACK_BOTTOM_PADDING),
+        _ => (
+            FALLBACK_TOP,
+            page::window_size().1 - FALLBACK_BOTTOM_PADDING,
+        ),
     }
 }
 

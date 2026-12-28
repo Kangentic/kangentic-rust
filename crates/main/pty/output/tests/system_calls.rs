@@ -174,7 +174,10 @@ mod windows {
     fn finds_this_program_with_its_tag_and_folder() {
         if std::env::var_os(TASK_PROCESS_TAG_ENV).is_none() {
             let mut tagged = Command::new(std::env::current_exe().unwrap());
-            tagged.args(["--exact", "windows::finds_this_program_with_its_tag_and_folder"]);
+            tagged.args([
+                "--exact",
+                "windows::finds_this_program_with_its_tag_and_folder",
+            ]);
             tagged.env(TASK_PROCESS_TAG_ENV, "7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7");
             assert!(tagged.output().unwrap().status.success());
             return;
@@ -189,7 +192,11 @@ mod windows {
             .unwrap();
         // Not with `assert_eq`, which would print what it read.
         assert!(own.tag == std::env::var(TASK_PROCESS_TAG_ENV).ok());
-        let folder = own.working_directory.as_deref().unwrap().trim_end_matches('\\');
+        let folder = own
+            .working_directory
+            .as_deref()
+            .unwrap()
+            .trim_end_matches('\\');
         assert!(std::env::current_dir().unwrap().as_os_str() == folder);
         assert!(matches!(own.commit, CommitRead::Bytes(bytes) if bytes > 100_000));
         assert!(!own.exited && !own.environment_unreadable);
@@ -252,7 +259,12 @@ mod windows {
             process.image.eq_ignore_ascii_case("explorer.exe")
                 && SystemWindows.session_of(process.pid) == own_session
         });
-        assert!(!has_desktop || windows.iter().any(|window| window.width > 0 && window.height > 0));
+        assert!(
+            !has_desktop
+                || windows
+                    .iter()
+                    .any(|window| window.width > 0 && window.height > 0)
+        );
     }
 
     // runs-here: it asks Windows for the long form of a path.

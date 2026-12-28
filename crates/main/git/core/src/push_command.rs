@@ -151,9 +151,12 @@ fn is_git_executable(token: &str) -> bool {
 /// have been cut.
 #[must_use]
 pub fn parse_pushed_branch(command: &str, possibly_truncated: Option<bool>) -> Option<String> {
-    let possibly_truncated = possibly_truncated.unwrap_or_else(|| js::length(command) >= HOOK_DETAIL_CAP);
+    let possibly_truncated =
+        possibly_truncated.unwrap_or_else(|| js::length(command) >= HOOK_DETAIL_CAP);
     let segments = split_into_segments(command);
-    let refspec = segments.iter().find_map(|segment| find_push_refspec(segment))??;
+    let refspec = segments
+        .iter()
+        .find_map(|segment| find_push_refspec(segment))??;
     let branch = destination_branch(&refspec.value)?;
     let ends_on_refspec = !command.ends_with(js::is_space) && command.ends_with(&refspec.raw);
     (!(possibly_truncated && ends_on_refspec)).then_some(branch)

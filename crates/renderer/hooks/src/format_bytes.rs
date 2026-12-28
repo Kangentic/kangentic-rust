@@ -15,7 +15,10 @@ pub fn format_bytes(bytes: f64) -> String {
     if megabytes < 1.0 {
         format!("{} KB", to_fixed(bytes / 1024.0, 0))
     } else if megabytes < 1024.0 {
-        format!("{} MB", to_fixed(megabytes, if megabytes < 10.0 { 1 } else { 0 }))
+        format!(
+            "{} MB",
+            to_fixed(megabytes, if megabytes < 10.0 { 1 } else { 0 })
+        )
     } else {
         format!("{} GB", to_fixed(megabytes / 1024.0, 2))
     }

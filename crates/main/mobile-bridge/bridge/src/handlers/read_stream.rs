@@ -9,7 +9,9 @@ use std::rc::Rc;
 use kangentic_automations::app::Failure;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::events::payloads::{Activity, ActivityState, TerminalDimensions};
-use kangentic_protocol::wire::framing::{MAX_DECODED_LENGTH, MAX_FRAME_LENGTH, encode_message_failure};
+use kangentic_protocol::wire::framing::{
+    MAX_DECODED_LENGTH, MAX_FRAME_LENGTH, encode_message_failure,
+};
 use kangentic_protocol::wire::json_value::to_json_bytes;
 use kangentic_protocol::wire::messages::BridgeMessage;
 use kangentic_protocol::wire::payloads::{
@@ -63,9 +65,11 @@ fn project_of_session(app: &PhoneApp, session_id: &str) -> Asked<Option<String>>
         return Ok(Some(live.project_id));
     }
     let projects = app.boards.projects().list()?;
-    let holder = projects
-        .into_iter()
-        .find(|project| app.boards.has_session(&project.id, session_id).unwrap_or(false));
+    let holder = projects.into_iter().find(|project| {
+        app.boards
+            .has_session(&project.id, session_id)
+            .unwrap_or(false)
+    });
     Ok(holder.map(|project| project.id))
 }
 
@@ -79,7 +83,9 @@ fn is_session_resumable(app: &PhoneApp, session: &Session) -> bool {
             return Ok(false);
         };
         let columns = app.boards.columns(project_id)?;
-        let column = columns.into_iter().find(|column| column.id == task.swimlane_id);
+        let column = columns
+            .into_iter()
+            .find(|column| column.id == task.swimlane_id);
         let role = column.and_then(|column| column.role);
         let role = role.as_ref().and_then(OrUnknown::known);
         let has_paused_session = is_task_paused(&app.sessions.list(), task_id);
@@ -195,7 +201,11 @@ impl Subscribing<'_> {
             session_status: Some(status_wire(session.status)),
             resuming: Some(session.resuming),
             resumable: Some(is_resumable),
-            resume_on_open_offered: Some(self.session.capabilities().contains(CapabilityVerb::StartSession)),
+            resume_on_open_offered: Some(
+                self.session
+                    .capabilities()
+                    .contains(CapabilityVerb::StartSession),
+            ),
         })?;
         let snapshot = Snapshot {
             session,
@@ -207,7 +217,9 @@ impl Subscribing<'_> {
 
     fn note(&self, span: String) {
         let device_id = self.session.device_id();
-        self.app.spans.note(device_id, &self.request.request_id, span);
+        self.app
+            .spans
+            .note(device_id, &self.request.request_id, span);
     }
 
     fn milliseconds_since(&self, start: std::time::Duration) -> f64 {
@@ -229,12 +241,18 @@ impl Subscribing<'_> {
     }
 
     fn message(&self, answer: &Answer) -> BridgeMessage {
-        answer.clone().into_response(self.request.request_id.clone())
+        answer
+            .clone()
+            .into_response(self.request.request_id.clone())
     }
 
     /// Takes the screen again with fewer lines above it until the answer fits one frame, and none at all when nothing
     /// fits. Gives where the seed that is sent ends too.
-    async fn shrink(&self, too_long: BridgeMessage, seed: SeedFrame) -> Asked<Option<(Built, u64)>> {
+    async fn shrink(
+        &self,
+        too_long: BridgeMessage,
+        seed: SeedFrame,
+    ) -> Asked<Option<(Built, u64)>> {
         let started_at = self.app.clock.elapsed();
         let characters = length(&seed.frame);
         let scaled = scaled_history_lines(&too_long)?;
@@ -268,7 +286,10 @@ impl Subscribing<'_> {
             };
             (built, 0, "sent an empty seed".to_owned())
         };
-        self.note(format!("seed shrink {} ms", self.milliseconds_since(started_at)));
+        self.note(format!(
+            "seed shrink {} ms",
+            self.milliseconds_since(started_at)
+        ));
         tracing::warn!(
             "[mobile-bridge] read-stream/subscribe {} from {} shrank its terminal seed to fit the wire: {}k chars to {}k chars ({sent})",
             self.request.request_id,
@@ -351,7 +372,9 @@ pub async fn read_stream(
                 task_id: live.map(|live| live.task_id).filter(|id| !id.is_empty()),
                 session_id,
             };
-            let window = app.transcripts.window(owner, payload.before_index, payload.limit);
+            let window = app
+                .transcripts
+                .window(owner, payload.before_index, payload.limit);
             return Ok(Answer::Done(Some(window.await?)));
         }
         ReadStreamAction::Subscribe => {}

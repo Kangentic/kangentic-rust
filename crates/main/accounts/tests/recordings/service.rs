@@ -142,7 +142,12 @@ impl UsageEvents for Shown {
     fn track_event(&self, name: &str, props: Option<UmamiProps>) {
         assert_eq!(name, "app_error");
         let props = json!(props);
-        let shown = json!(["count", props["account_problem"], props["agent"], props["reason"]]);
+        let shown = json!([
+            "count",
+            props["account_problem"],
+            props["agent"],
+            props["reason"]
+        ]);
         lock(&self.0).push(shown);
     }
 
@@ -155,7 +160,11 @@ fn home_name(folder: Option<&str>) -> &str {
     folder.map_or("own", |folder| folder.rsplit('/').next().unwrap())
 }
 
-fn is_word<Word: Copy>(words: &[Word], text: &Value, name: impl Fn(Word) -> &'static str) -> Option<Word> {
+fn is_word<Word: Copy>(
+    words: &[Word],
+    text: &Value,
+    name: impl Fn(Word) -> &'static str,
+) -> Option<Word> {
     let wanted = text.as_str()?;
     words.iter().copied().find(|word| name(*word) == wanted)
 }
@@ -206,7 +215,8 @@ fn identity_of(answer: Result<Value, AnyError>) -> Result<AccountIdentity, Ident
 
 fn usage_of(answer: Result<Value, AnyError>) -> Result<Option<IdleUsageReading>, UsageReadError> {
     let answer = answer.map_err(UsageReadError::Other)?;
-    let windows = |value: &Value| serde_json::from_value::<Vec<RateLimitWindow>>(value.clone()).unwrap();
+    let windows =
+        |value: &Value| serde_json::from_value::<Vec<RateLimitWindow>>(value.clone()).unwrap();
     if answer.is_null() {
         return Ok(None);
     }
@@ -269,8 +279,11 @@ impl Adapters {
         name: &'static str,
         agent: &'static str,
         usual: Value,
-    ) -> impl Fn(Option<&str>, Option<&str>) -> Later<Result<Value, AnyError>> + Send + Sync + 'static + use<>
-    {
+    ) -> impl Fn(Option<&str>, Option<&str>) -> Later<Result<Value, AnyError>>
+    + Send
+    + Sync
+    + 'static
+    + use<> {
         let (facts, outside) = (Arc::clone(&self.facts), Arc::clone(&self.outside));
         move |cli_path, folder| {
             let (facts, usual) = (Arc::clone(&facts), usual.clone());
@@ -295,7 +308,10 @@ impl Adapters {
         );
         FolderAccountSupport {
             base: AccountSupportBase {
-                overriding_credential_env_vars: vec![format!("{upper}_KEY"), format!("{upper}_TOKEN")],
+                overriding_credential_env_vars: vec![
+                    format!("{upper}_KEY"),
+                    format!("{upper}_TOKEN"),
+                ],
                 ..AccountSupportBase::default()
             },
             home_env_vars: vec![variable.clone()],
@@ -400,7 +416,9 @@ impl Adapters {
             { "id": "seven-day", "label": "7d weekly", "iconKind": "period" },
         ]))
         .unwrap();
-        claude.login_email_args = Some(Arc::new(|email| vec!["--email".to_owned(), email.to_owned()]));
+        claude.login_email_args = Some(Arc::new(|email| {
+            vec!["--email".to_owned(), email.to_owned()]
+        }));
         self.add_usage(&mut claude, "claude");
         self.add_plan_and_home(&mut claude, "claude");
         let outside = Arc::clone(&self.outside);
@@ -569,7 +587,10 @@ impl AccountServiceHost for Host {
         &*self.disk
     }
 
-    fn refresh_folder(&self, input: ProvisionInput) -> Later<Result<AccountFolderReport, FolderError>> {
+    fn refresh_folder(
+        &self,
+        input: ProvisionInput,
+    ) -> Later<Result<AccountFolderReport, FolderError>> {
         let refreshing = Arc::clone(&self.refreshing);
         refreshing.fetch_add(1, Ordering::SeqCst);
         self.refreshes_started.fetch_add(1, Ordering::SeqCst);
@@ -599,7 +620,11 @@ impl AccountServiceHost for Host {
         })
     }
 
-    fn uses_remote_target(&self, agent: &str, known_cli_path: Option<&str>) -> Later<Result<bool, AnyError>> {
+    fn uses_remote_target(
+        &self,
+        agent: &str,
+        known_cli_path: Option<&str>,
+    ) -> Later<Result<bool, AnyError>> {
         let name = json!(agent);
         self.fact_later(json!(["remote", agent, known_cli_path]), move |facts| {
             facts["remote"].as_array().unwrap().contains(&name)
@@ -629,7 +654,12 @@ impl AccountServiceHost for Host {
     }
 
     fn default_home_origin(&self, agent: &str, home_variables: &[String]) -> DefaultHomeOrigin {
-        InheritedHomes::default().origin(agent, home_variables, &self.environment(), Platform::Linux)
+        InheritedHomes::default().origin(
+            agent,
+            home_variables,
+            &self.environment(),
+            Platform::Linux,
+        )
     }
 
     fn scheduling_gap(&self) -> &dyn GapSource {
@@ -643,7 +673,11 @@ impl AccountServiceHost for Host {
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "a small number")]
-    fn repoint_sessions(&self, home_account_id: &str, to_account_id: &str) -> Result<usize, AnyError> {
+    fn repoint_sessions(
+        &self,
+        home_account_id: &str,
+        to_account_id: &str,
+    ) -> Result<usize, AnyError> {
         self.outside
             .now(json!(["repoint", home_account_id, to_account_id]))?;
         Ok(self.fact("moved").as_u64().unwrap() as usize)
@@ -661,9 +695,14 @@ impl AccountServiceHost for Host {
 }
 
 fn shown_resolved(account: Option<ResolvedAccount>) -> Value {
-    json!(account.map(|ResolvedAccount { id, agent, kind, env }| {
-        json!({ "id": id, "agent": agent, "kind": kind, "env": env })
-    }))
+    json!(account.map(
+        |ResolvedAccount {
+             id,
+             agent,
+             kind,
+             env,
+         }| { json!({ "id": id, "agent": agent, "kind": kind, "env": env }) }
+    ))
 }
 
 /// The values a call has in a script, where the word `undefined` is a value that is not there.
@@ -671,7 +710,9 @@ struct Values(Vec<Value>);
 
 impl Values {
     fn raw(&self, index: usize) -> Option<&Value> {
-        self.0.get(index).filter(|value| **value != json!("undefined"))
+        self.0
+            .get(index)
+            .filter(|value| **value != json!("undefined"))
     }
 
     fn get<Wanted: DeserializeOwned>(&self, index: usize) -> Wanted {
@@ -713,7 +754,13 @@ fn later<Given: Serialize + 'static>(answer: Later<Result<Given, AccountError>>)
 }
 
 /// Calls a method of the service, or one that takes the service, which `stopService` took away.
-fn call(host: &Host, all: &Arc<AccountService>, running: &mut bool, name: &str, values: Values) -> Answer {
+fn call(
+    host: &Host,
+    all: &Arc<AccountService>,
+    running: &mut bool,
+    name: &str,
+    values: Values,
+) -> Answer {
     let service = Arc::clone(all);
     let given = running.then(|| Arc::clone(all));
     let id = || values.text(0);
@@ -824,7 +871,8 @@ fn call(host: &Host, all: &Arc<AccountService>, running: &mut bool, name: &str, 
         }
         "resolveBackgroundRunAccount" => Box::pin(async move {
             let (agent, cli_path) = (values.text(0), values.text(1));
-            let resolved = resolve_background_run_account(given.as_deref(), &agent, &cli_path).await;
+            let resolved =
+                resolve_background_run_account(given.as_deref(), &agent, &cli_path).await;
             Ok(json!(resolved.map(|account| {
                 json!({ "id": account.id, "env": account.env })
             })))
@@ -835,15 +883,21 @@ fn call(host: &Host, all: &Arc<AccountService>, running: &mut bool, name: &str, 
                 let facts = Arc::clone(&facts);
                 let home = env.and_then(|env| env.values().next()).map(String::as_str);
                 let home = json!(home_name(home));
-                outside.later(json!(["stop", env]), move || lock(&facts)["stopsIn"] == home)
+                outside.later(json!(["stop", env]), move || {
+                    lock(&facts)["stopsIn"] == home
+                })
             };
             let (agent, account): (String, Option<String>) = (values.text(0), values.get(1));
             if account.is_none() {
                 return on_this_thread(stop_for_start(given, agent, stop));
             }
             Box::pin(async move {
-                let stopped =
-                    stop_background_session_on_account(given.as_deref(), &agent, account.as_deref(), &stop);
+                let stopped = stop_background_session_on_account(
+                    given.as_deref(),
+                    &agent,
+                    account.as_deref(),
+                    &stop,
+                );
                 Ok(json!(stopped.await?))
             })
         }
@@ -872,7 +926,10 @@ async fn resolve_for_start(
         ),
         stop: Arc::new(|_| unreachable!("nothing is stopped")),
     };
-    let conversation = request.conversation_account_id.as_ref().map(Option::as_deref);
+    let conversation = request
+        .conversation_account_id
+        .as_ref()
+        .map(Option::as_deref);
     let resume = request.resume.as_ref().map(|resume| ResumedConversation {
         agent_session_id: &resume.agent_session_id,
         cwd: &resume.cwd,
@@ -1004,11 +1061,19 @@ async fn run(disk: Arc<FakeDisk>, sql: &str, start: &Value, steps: Vec<Value>) -
         }
         host.settled().await;
         let after = host.stored();
-        let changed = after.iter().filter(|(id, row)| before.get(*id) != Some(*row));
+        let changed = after
+            .iter()
+            .filter(|(id, row)| before.get(*id) != Some(*row));
         let changed: Vec<&Value> = changed.map(|(_, row)| row).collect();
-        let gone: Vec<&String> = before.keys().filter(|id| !after.contains_key(*id)).collect();
+        let gone: Vec<&String> = before
+            .keys()
+            .filter(|id| !after.contains_key(*id))
+            .collect();
         let mut taken: Map<String, Value> = host.outside.take();
-        taken.insert("reports".to_owned(), json!(std::mem::take(&mut *lock(&shown.0))));
+        taken.insert(
+            "reports".to_owned(),
+            json!(std::mem::take(&mut *lock(&shown.0))),
+        );
         taken.insert("rows".to_owned(), json!(changed));
         taken.insert("gone".to_owned(), json!(gone));
         let names_now = host.removed_names();

@@ -21,9 +21,12 @@ use kangentic_artifact_viewer::bridge::messages::git::CheckPendingChanges;
 use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
 use kangentic_artifact_viewer::bridge::messages::tasks;
 use kangentic_core_link::Failure;
-use kangentic_shared_content::board::prompts::{BoardPrompt, BoardPromptTag, resolve_board_prompts};
+use kangentic_shared_content::board::prompts::{
+    BoardPrompt, BoardPromptTag, resolve_board_prompts,
+};
 use kangentic_shared_types::{
-    ActivityStatsSnapshot, AppConfig, BoardPromptFiles, Session, Task, TaskMoveInput, WorkflowDetail,
+    ActivityStatsSnapshot, AppConfig, BoardPromptFiles, Session, Task, TaskMoveInput,
+    WorkflowDetail,
 };
 use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
 use kangentic_ui_board::browser_page::{BrowserFocus, BrowserMicrotasks};
@@ -52,8 +55,8 @@ use kangentic_ui_stores_board::sessions::{plan_transient_recovery, set_sessions}
 use kangentic_ui_stores_board::{Board, BoardState, SessionState, Sessions, Shared, Store};
 use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_utils_board::dnd_accessibility::{
-    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
-    sortable_role_description,
+    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
+    drag_started_text, sortable_role_description,
 };
 use kangentic_ui_utils_text::rebind_state::RebindCapture;
 use serde::de::DeserializeOwned;
@@ -118,7 +121,9 @@ fn config_state(data: &Value) -> ConfigState {
 
 fn session_state(data: &Value) -> SessionState {
     let mut data = data.clone();
-    let sessions = data.as_object_mut().and_then(|data| data.remove("sessions"));
+    let sessions = data
+        .as_object_mut()
+        .and_then(|data| data.remove("sessions"));
     let mut state = filled!(data, SessionState;
         session_usage "sessionUsage", session_activity "sessionActivity",
         session_activity_reason "sessionActivityReason", session_message_trails "sessionMessageTrails",
@@ -180,7 +185,9 @@ fn pop_out_state(data: &Value) -> PopOutState {
 
 fn workflows_state(data: &Value) -> WorkflowsState {
     let mut data = data.clone();
-    let focus = data.as_object_mut().and_then(|data| data.remove("linkFocus"));
+    let focus = data
+        .as_object_mut()
+        .and_then(|data| data.remove("linkFocus"));
     let mut state = filled!(data, WorkflowsState;
         project_id "projectId", summaries "summaries", home_summaries "homeSummaries",
         superseded_by "supersededBy");
@@ -219,7 +226,12 @@ pub fn board_state(state: BoardState, data: &Value) -> BoardState {
 }
 
 /// The page, with the time held at `now` when there is one.
-fn board_page(data: &Value, now: Option<LocalTime>, core: Core, main: Rc<MainProcess>) -> BoardPage {
+fn board_page(
+    data: &Value,
+    now: Option<LocalTime>,
+    core: Core,
+    main: Rc<MainProcess>,
+) -> BoardPage {
     let part = |name: &str| data.get(name).cloned().unwrap_or(Value::Null);
     // A project that saved none has the built-in ones, as the demo's has.
     let prompts: Vec<BoardPrompt> = data.get("prompts").and_then(Value::as_array).map_or_else(
@@ -238,7 +250,8 @@ fn board_page(data: &Value, now: Option<LocalTime>, core: Core, main: Rc<MainPro
     let details: Vec<WorkflowDetail> = data.get("workflowDetails").map(read).unwrap_or_default();
     let is_held = now.is_some();
     let quiet = Rc::new(Quiet::here(
-        now.as_ref().map_or_else(|| LocalTime::now().now, |now| now.now),
+        now.as_ref()
+            .map_or_else(|| LocalTime::now().now, |now| now.now),
         details,
         main,
     ));

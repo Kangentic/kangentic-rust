@@ -64,7 +64,10 @@ impl BoardAdapter for GitHubProjectsAdapter {
         "kanban-square"
     }
 
-    async fn check_prerequisites(&self, _repository: Option<&str>) -> Result<PrerequisiteResult, BoardError> {
+    async fn check_prerequisites(
+        &self,
+        _repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError> {
         let checked = self.github.check_prerequisites().await;
         if !checked.auth_ok {
             return Ok(checked);
@@ -98,7 +101,9 @@ impl BoardAdapter for GitHubProjectsAdapter {
             .await?;
         let ids: Vec<String> = items.iter().map(|item| item.id.clone()).collect();
         let already_imported = look_up_imported(find_already_imported, self.id(), ids).await?;
-        let issues = self.github.to_external_project_items(items, &already_imported);
+        let issues = self
+            .github
+            .to_external_project_items(items, &already_imported);
         Ok(ImportFetchResult {
             total_count: Number::new(issues.len() as f64),
             issues,

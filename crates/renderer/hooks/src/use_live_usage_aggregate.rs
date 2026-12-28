@@ -26,7 +26,9 @@ impl LiveUsageAggregate {
         session_usage: &IndexMap<String, Shared<SessionUsage>>,
         session_ids: &IndexSet<String>,
     ) -> Self {
-        let of_group = session_usage.iter().filter(|(id, _)| session_ids.contains(*id));
+        let of_group = session_usage
+            .iter()
+            .filter(|(id, _)| session_ids.contains(*id));
         of_group.fold(Self::default(), |sum, (_, usage)| Self {
             cost: sum.cost + usage.cost.total_cost_usd.get(),
             input: sum.input + usage.context_window.total_input_tokens.get(),

@@ -7,7 +7,11 @@ pub const CASCADE_STEP_PX: f64 = 28.0;
 
 /// The top left corner of a window that opens while `live_count_of_kind` others of its kind are open.
 #[must_use]
-pub fn cascade_pop_out_position(base: Rect, live_count_of_kind: u32, work_area: Rect) -> (f64, f64) {
+pub fn cascade_pop_out_position(
+    base: Rect,
+    live_count_of_kind: u32,
+    work_area: Rect,
+) -> (f64, f64) {
     if live_count_of_kind == 0 {
         return (base.x, base.y);
     }

@@ -13,15 +13,18 @@ use std::time::Duration;
 use futures_util::StreamExt as _;
 use futures_util::stream::FuturesUnordered;
 use kangentic_browser_pane::{
-    CdpEvents, DialogAnswer, DialogRequest, DownloadRequest, KeyPress, NavigationRequest, Pane, PaneClient,
-    PaneError, PaneEvent, PaneSetup, PaneSystem, PermissionRequest, Place, PopupRequest, Reply, WindowHandle,
+    CdpEvents, DialogAnswer, DialogRequest, DownloadRequest, KeyPress, NavigationRequest, Pane,
+    PaneClient, PaneError, PaneEvent, PaneSetup, PaneSystem, PermissionRequest, Place,
+    PopupRequest, Reply, WindowHandle,
 };
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::AbortHandle;
 
 use crate::lock;
-use crate::wire::{Answered, Decision, Opening, PaneAct, PaneAsk, PaneAsked, PaneNews, Question, Said};
+use crate::wire::{
+    Answered, Decision, Opening, PaneAct, PaneAsk, PaneAsked, PaneNews, Question, Said,
+};
 
 /// How long the window's thread waits for a decision of the core. It answers in about a millisecond. One that hangs
 /// must not hold up the screen for good.
@@ -41,7 +44,8 @@ pub trait Back: Send + Sync {
 pub type Windows = Arc<dyn Fn(WindowHandle) -> Option<WindowHandle> + Send + Sync>;
 
 /// The page of one of the app's own windows, as a pane. The window goes by its number over the line.
-pub type OwnPages = Arc<dyn Fn(WindowHandle, Arc<dyn PaneClient>) -> Reply<Arc<dyn Pane>> + Send + Sync>;
+pub type OwnPages =
+    Arc<dyn Fn(WindowHandle, Arc<dyn PaneClient>) -> Reply<Arc<dyn Pane>> + Send + Sync>;
 
 type Answering = Pin<Box<dyn Future<Output = Said> + Send>>;
 
@@ -78,7 +82,11 @@ impl Out {
         let question = self.last_question.fetch_add(1, Ordering::Relaxed) + 1;
         let (answer, answered) = mpsc::channel();
         lock(&self.questions).insert(question, answer);
-        self.say(Said::Asks { pane, question, what });
+        self.say(Said::Asks {
+            pane,
+            question,
+            what,
+        });
         let decision = answered.recv_timeout(DECISION_LIMIT);
         lock(&self.questions).remove(&question);
         decision.unwrap_or(least)
@@ -130,14 +138,20 @@ impl PaneClient for Client {
     }
 
     fn dialog(&self, request: &DialogRequest) -> DialogAnswer {
-        match self.out.decide(self.pane, Question::Dialog(request.clone())) {
+        match self
+            .out
+            .decide(self.pane, Question::Dialog(request.clone()))
+        {
             Decision::Dialog(answer) => answer,
             Decision::May(_) | Decision::Download(_) => DialogAnswer::Dismiss,
         }
     }
 
     fn download(&self, request: &DownloadRequest) -> Option<PathBuf> {
-        match self.out.decide(self.pane, Question::Download(request.clone())) {
+        match self
+            .out
+            .decide(self.pane, Question::Download(request.clone()))
+        {
             Decision::Download(path) => path,
             Decision::May(_) | Decision::Dialog(_) => None,
         }
@@ -184,7 +198,12 @@ pub struct PaneServer {
 impl PaneServer {
     /// Nothing starts until the core asks for something.
     #[must_use]
-    pub fn new(system: Arc<dyn PaneSystem>, windows: Windows, back: Arc<dyn Back>, runtime: Handle) -> Self {
+    pub fn new(
+        system: Arc<dyn PaneSystem>,
+        windows: Windows,
+        back: Arc<dyn Back>,
+        runtime: Handle,
+    ) -> Self {
         Self {
             system,
             windows,
@@ -297,7 +316,10 @@ impl PaneServer {
             }
             PaneAsk::Processes { call } => {
                 let processes = self.system.processes();
-                served.answer(call, async move { Ok(Answered::Processes(processes.await?)) });
+                served.answer(
+                    call,
+                    async move { Ok(Answered::Processes(processes.await?)) },
+                );
             }
             PaneAsk::ShutDown { call } => served.when_done(call, self.system.shut_down()),
             PaneAsk::OpenPopup {
@@ -367,7 +389,11 @@ impl PaneServer {
             PaneAct::Events { stream, methods } => {
                 let methods: Vec<&str> = methods.iter().map(String::as_str).collect();
                 let events = pane.events(&methods);
-                return served.look_after(Work::Events { call, stream, events });
+                return served.look_after(Work::Events {
+                    call,
+                    stream,
+                    events,
+                });
             }
         };
         served.when_done(call, done);
@@ -385,7 +411,11 @@ impl Served {
         let _ = self.work.send(work);
     }
 
-    fn answer(&self, call: u64, answer: impl Future<Output = Result<Answered, PaneError>> + Send + 'static) {
+    fn answer(
+        &self,
+        call: u64,
+        answer: impl Future<Output = Result<Answered, PaneError>> + Send + 'static,
+    ) {
         self.look_after(Work::Answer(Box::pin(async move {
             let answer = answer.await;
             Said::Answered { call, answer }
@@ -444,10 +474,16 @@ async fn collect(mut waiting: UnboundedReceiver<Work>, said: UnboundedSender<Sai
             while let Poll::Ready(work) = waiting.poll_recv(context) {
                 match work {
                     Some(Work::Answer(answer)) => answers.push(answer),
-                    Some(Work::Events { call, stream, events }) => {
+                    Some(Work::Events {
+                        call,
+                        stream,
+                        events,
+                    }) => {
                         opening.push(async move { (call, stream, events.await) });
                     }
-                    Some(Work::StopEvents(stopped)) => streams.0.retain(|(stream, _)| *stream != stopped),
+                    Some(Work::StopEvents(stopped)) => {
+                        streams.0.retain(|(stream, _)| *stream != stopped)
+                    }
                     None => return Poll::Ready(()),
                 }
             }
@@ -485,7 +521,9 @@ fn size_of(said: &Said) -> usize {
 
 /// The same news with an error for each answer. `None` when there is no answer in it.
 fn without_answers(said: &[Said]) -> Option<Vec<Said>> {
-    let has_answer = said.iter().any(|said| matches!(said, Said::Answered { .. }));
+    let has_answer = said
+        .iter()
+        .any(|said| matches!(said, Said::Answered { .. }));
     has_answer.then(|| {
         let said = said.iter().map(|said| match said {
             Said::Answered { call, .. } => Said::Answered {
@@ -501,7 +539,12 @@ fn without_answers(said: &[Said]) -> Option<Vec<Said>> {
 }
 
 /// Sends one piece of news after another.
-async fn send_news(name: String, back: Arc<dyn Back>, mut saying: UnboundedReceiver<Said>, out: Arc<Out>) {
+async fn send_news(
+    name: String,
+    back: Arc<dyn Back>,
+    mut saying: UnboundedReceiver<Said>,
+    out: Arc<Out>,
+) {
     while let Some(first) = saying.recv().await {
         let mut bytes = size_of(&first);
         let mut said = vec![first];

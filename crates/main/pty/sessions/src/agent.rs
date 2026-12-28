@@ -8,8 +8,9 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdHookLoadPhase, SessionIdLoginEvidence,
-    SessionIdStoreEvidence, SessionUsagePatch, StartupScreenFacts, StoredCliTarget,
+    AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdHookLoadPhase,
+    SessionIdLoginEvidence, SessionIdStoreEvidence, SessionUsagePatch, StartupScreenFacts,
+    StoredCliTarget,
 };
 use regex::Regex;
 
@@ -96,7 +97,11 @@ pub trait SessionAgent: AgentParser {
     }
 
     /// `startupScreenWaitsOnUser`
-    fn startup_screen_waits_on_user(&self, _screen: AgentStartupScreen, _facts: &StartupScreenFacts) -> bool {
+    fn startup_screen_waits_on_user(
+        &self,
+        _screen: AgentStartupScreen,
+        _facts: &StartupScreenFacts,
+    ) -> bool {
         false
     }
 
@@ -143,7 +148,11 @@ pub trait SessionAgent: AgentParser {
     }
 
     /// `runtime.backgroundShells.reportTerminatedShells`: which of these shells its transcript says ended.
-    fn terminated_shells(&self, _conversation: Conversation<'_>, _shell_ids: &[String]) -> Vec<String> {
+    fn terminated_shells(
+        &self,
+        _conversation: Conversation<'_>,
+        _shell_ids: &[String],
+    ) -> Vec<String> {
         Vec::new()
     }
 
@@ -158,7 +167,10 @@ pub trait SessionAgent: AgentParser {
     }
 
     /// `runtime.statusFile.confirmsBackgroundMove`. A look that fails answers `false`.
-    fn confirm_background_move(&self, _moved: BackgroundMove) -> Option<LocalBoxFuture<'static, bool>> {
+    fn confirm_background_move(
+        &self,
+        _moved: BackgroundMove,
+    ) -> Option<LocalBoxFuture<'static, bool>> {
         None
     }
 

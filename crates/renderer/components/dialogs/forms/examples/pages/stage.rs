@@ -13,8 +13,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation, TaskRunMode};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::outside::{
-    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, Outside, SuggestionMenuOptions,
-    SuggestionMenuState, use_outside_provider,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, Outside,
+    SuggestionMenuOptions, SuggestionMenuState, use_outside_provider,
 };
 use kangentic_ui_common::page;
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
@@ -32,7 +32,9 @@ use kangentic_ui_dialogs::project_path_missing_dialog::ProjectPathMissingDialog;
 use kangentic_ui_dialogs::task_branch_row::TaskBranchRow;
 use kangentic_ui_dialogs::task_changes_dialog::TaskChangesDialog;
 use kangentic_ui_dialogs::workflow_task_form::WorkflowTaskInitial;
-use kangentic_ui_dialogs::worktree_placement_control::{WorktreePlacement, WorktreePlacementControl};
+use kangentic_ui_dialogs::worktree_placement_control::{
+    WorktreePlacement, WorktreePlacementControl,
+};
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{GLOBE, INFO};
@@ -141,7 +143,8 @@ fn fill(app: &FakeApp, state: &Value) {
             projects.groups = rows(state, "groups");
         }
         if has("missingPathProject") {
-            projects.missing_path_project = given::<Option<_>>(state, "missingPathProject").map(Shared::new);
+            projects.missing_path_project =
+                given::<Option<_>>(state, "missingPathProject").map(Shared::new);
         }
     });
     stores.board.set(|board| {
@@ -208,7 +211,8 @@ fn fill(app: &FakeApp, state: &Value) {
 async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
@@ -235,7 +239,9 @@ fn show(walk: Option<Walk>) {
     };
     let screens = Screens::here();
     let app = FakeApp::new(Box::new(move |work| screens.spawn(work)));
-    app.elsewhere.now.set(Date::parse("2026-11-02T09:05:00.000Z"));
+    app.elsewhere
+        .now
+        .set(Date::parse("2026-11-02T09:05:00.000Z"));
     app.app.workflows.set(|workflows| {
         workflows.selected_workflow_id = Some("w".to_owned());
     });
@@ -376,11 +382,18 @@ impl Outside for Around {
         HooksWindow::current_project_id(&*self.app.window)
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        _: &CaughtError,
+    ) {
         // The app sends one of a kind in a run.
         if self.reported.borrow_mut().insert((area, operation)) {
             let asked = &self.app.window.asked;
-            asked.borrow_mut().push(("report", json!([area, operation])));
+            asked
+                .borrow_mut()
+                .push(("report", json!([area, operation])));
         }
     }
 
@@ -438,7 +451,10 @@ pub fn Walks() -> Element {
 struct Told(Callback<(&'static str, Value)>);
 
 /// Keeps the value its field changes, as the screen around it does, and tells of each change.
-fn use_kept<T: Clone + Into<Value> + 'static>(name: &'static str, first: T) -> (T, EventHandler<T>) {
+fn use_kept<T: Clone + Into<Value> + 'static>(
+    name: &'static str,
+    first: T,
+) -> (T, EventHandler<T>) {
     let told = use_context::<Told>().0;
     let mut value = use_signal(|| first);
     let change = use_callback(move |next: T| {
@@ -462,7 +478,10 @@ fn OneWalk(shown: Shown) -> Element {
     app.provide();
     let window = app.window.clone();
     let told = use_callback(move |(name, value): (&'static str, Value)| {
-        window.asked.borrow_mut().push(("told", json!([name, value])));
+        window
+            .asked
+            .borrow_mut()
+            .push(("told", json!([name, value])));
     });
     use_context_provider(|| Told(told));
     let props = walk.props;
@@ -583,7 +602,8 @@ fn ShownModel(walked: Value) -> Element {
 #[component]
 fn ShownIcons(walked: Value) -> Element {
     let told = use_context::<Told>().0;
-    let (selected_icon, onselect) = use_kept("select", given::<Option<String>>(&walked, "selectedIcon"));
+    let (selected_icon, onselect) =
+        use_kept("select", given::<Option<String>>(&walked, "selectedIcon"));
     let accent = given::<Option<String>>(&walked, "accentColor");
     rsx! {
         IconPickerDialog {
@@ -644,7 +664,8 @@ fn ShownBranch(walked: Value) -> Element {
 
 #[component]
 fn ShownBranchRow(walked: Value) -> Element {
-    let (custom_branch_name, set_name) = use_kept("name", given::<String>(&walked, "customBranchName"));
+    let (custom_branch_name, set_name) =
+        use_kept("name", given::<String>(&walked, "customBranchName"));
     let (base_branch, set_base_branch) = use_kept("base", given::<String>(&walked, "baseBranch"));
     let (effective_worktree, set_use_worktree) =
         use_kept("worktree", given::<bool>(&walked, "effectiveWorktree"));

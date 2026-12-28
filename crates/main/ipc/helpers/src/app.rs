@@ -12,8 +12,8 @@ use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_config::outside::Later;
 use kangentic_shared_types::{
-    AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Session, SessionEvent,
-    SessionUsage, SpawnWarningKind, StoredCliTarget,
+    AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Session,
+    SessionEvent, SessionUsage, SpawnWarningKind, StoredCliTarget,
 };
 use kangentic_transition_engine::agent::Asked;
 use kangentic_transition_engine::column_capacity::ColumnHolder;
@@ -69,7 +69,13 @@ pub trait MainWindow {
     fn spawn_blocked(&self, task_id: &str, title: &str, reason: &str, project_id: Option<&str>);
 
     /// Sends `IPC.TASK_SPAWN_WARNING`.
-    fn spawn_warning(&self, task_id: &str, message: &str, project_id: Option<&str>, kind: SpawnWarningKind);
+    fn spawn_warning(
+        &self,
+        task_id: &str,
+        message: &str,
+        project_id: Option<&str>,
+        kind: SpawnWarningKind,
+    );
 
     /// Sends `IPC.TASK_CONVERSATION_EXPIRED`.
     fn conversation_expired(&self, notice: &ConversationExpiredNotice);
@@ -199,7 +205,8 @@ pub struct BackgroundStop {
 }
 
 /// An adapter's `stopBackgroundSession`. True when its CLI stopped one.
-pub type BackgroundStopper = Arc<dyn Fn(BackgroundStop) -> Later<Result<bool, AnyError>> + Send + Sync>;
+pub type BackgroundStopper =
+    Arc<dyn Fn(BackgroundStop) -> Later<Result<bool, AnyError>> + Send + Sync>;
 
 /// An agent's adapter, as far as this crate asks it.
 pub trait ServiceAgent: LaunchAgent {

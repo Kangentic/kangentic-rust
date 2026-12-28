@@ -8,9 +8,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::background_shell_hint_hook::BACKGROUND_SHELL_HINT_TEXT;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::agent::directive_builders::{
-    DirectiveError, ToolWhenRule, TypeWhenRule, WaitKindWhenRule, extract_detail, extract_plan_mode,
-    extract_subagent_id, extract_tool, extract_tool_id, mark_subagent_launch, set_detail, set_tool_when,
-    set_type_when, set_wait_kind, set_wait_kind_when,
+    DirectiveError, ToolWhenRule, TypeWhenRule, WaitKindWhenRule, extract_detail,
+    extract_plan_mode, extract_subagent_id, extract_tool, extract_tool_id, mark_subagent_launch,
+    set_detail, set_tool_when, set_type_when, set_wait_kind, set_wait_kind_when,
 };
 use kangentic_agent_common::agent::hook_utils::{
     AgentHook, HookCommandError, HookShell, safely_update_settings_file,
@@ -21,7 +21,8 @@ use kangentic_agent_launch::hooks::{
     background_launch_directive, background_stop_directives, nested_background_shell_hint_entries,
 };
 use kangentic_shared_domain::agent::{
-    BackgroundCallMatch, BackgroundCommandSpec, BackgroundIdSource, BackgroundLaunchMatch, PayloadCondition,
+    BackgroundCallMatch, BackgroundCommandSpec, BackgroundIdSource, BackgroundLaunchMatch,
+    PayloadCondition,
 };
 use kangentic_shared_types::{AgentTool, EventType, IdleReason, PermissionWaitKind};
 use serde_json::{Map, Value, json};
@@ -100,7 +101,10 @@ pub fn background_command_spec() -> &'static BackgroundCommandSpec {
 #[derive(Debug, Clone)]
 pub enum HookCall<'a> {
     /// The app's program on this computer, with where it reports to.
-    Program { hook: AgentHook, events_path: String },
+    Program {
+        hook: AgentHook,
+        events_path: String,
+    },
     /// The script for a Qwen elsewhere.
     Script {
         paths: WslHookPaths,
@@ -139,7 +143,9 @@ fn filter_our_hooks(hook: &AgentHook, entries: &[Value]) -> Result<Vec<Value>, H
             Some(Value::Array(commands)) => commands,
             Some(_) => return Err(HooksError::Malformed),
         };
-        let mut commands = commands.iter().filter_map(|hook| hook.get("command")?.as_str());
+        let mut commands = commands
+            .iter()
+            .filter_map(|hook| hook.get("command")?.as_str());
         if !commands.any(|command| hook.is_kangentic_hook_command(command)) {
             kept.push(entry.clone());
         }
@@ -149,12 +155,17 @@ fn filter_our_hooks(hook: &AgentHook, entries: &[Value]) -> Result<Vec<Value>, H
 
 /// The entries of an event. `None` for a key that sets the hooks up, and for what is no list.
 fn entries_of<'a>(key: &str, value: &'a Value) -> Option<&'a Vec<Value>> {
-    value.as_array().filter(|_| !HOOK_CONFIG_KEYS.contains(&key))
+    value
+        .as_array()
+        .filter(|_| !HOOK_CONFIG_KEYS.contains(&key))
 }
 
 /// `userHooksOnly(existingHooks)`: our hooks are looked for under every key, because versions before 0.74.0 used
 /// other names of events.
-fn user_hooks_only(hook: &AgentHook, existing_hooks: &Value) -> Result<Map<String, Value>, HooksError> {
+fn user_hooks_only(
+    hook: &AgentHook,
+    existing_hooks: &Value,
+) -> Result<Map<String, Value>, HooksError> {
     let mut user_hooks = Map::new();
     for (key, value) in js::entries_of(existing_hooks) {
         let Some(entries) = entries_of(&key, &value) else {
@@ -212,7 +223,14 @@ pub fn build_hooks(
         to: PermissionWaitKind::Question,
     })?;
     let detail = |fields: &[&str]| extract_detail(fields, None, None);
-    let tool_details = ["file_path", "command", "query", "pattern", "url", "description"];
+    let tool_details = [
+        "file_path",
+        "command",
+        "query",
+        "pattern",
+        "url",
+        "description",
+    ];
     let subagent = [detail(&["agent_type"])?, subagent_id];
     let with_call = |more: Vec<String>| [&tool_call[..], &more].concat();
 
@@ -301,7 +319,8 @@ pub fn strip_kangentic_entries(
         Some(Value::Object(hooks)) => {
             let keys: Vec<String> = hooks.keys().cloned().collect();
             for key in keys {
-                let Some(entries) = hooks.get(&key).and_then(|value| entries_of(&key, value)) else {
+                let Some(entries) = hooks.get(&key).and_then(|value| entries_of(&key, value))
+                else {
                     continue;
                 };
                 let kept = filter_our_hooks(hook, entries)?;

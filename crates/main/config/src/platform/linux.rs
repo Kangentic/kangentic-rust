@@ -107,7 +107,13 @@ impl Inhibitor {
         } = self.service;
         let released = self
             .connection
-            .call_method(Some(*name), *path, Some(*interface), *uninhibit, &(self.cookie,))
+            .call_method(
+                Some(*name),
+                *path,
+                Some(*interface),
+                *uninhibit,
+                &(self.cookie,),
+            )
             .await;
         if let Err(error) = released {
             tracing::warn!("[STAY-AWAKE] {name} did not release: {error}");

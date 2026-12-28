@@ -38,7 +38,11 @@ impl RelayDesigner for Designer {
         self.is_up.load(Ordering::SeqCst)
     }
 
-    fn session(&self, project_id: &str, task_id: &str) -> BoxFuture<'static, Result<Option<String>>> {
+    fn session(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> BoxFuture<'static, Result<Option<String>>> {
         let asked = (project_id.to_owned(), task_id.to_owned());
         self.asked.lock().unwrap().push(asked);
         let session = self.session.lock().unwrap().map(str::to_owned);
@@ -85,7 +89,10 @@ impl Setup {
             let tasks = TaskRepository::new(connection, &SystemStamps);
             tasks.get_by_id(&task_id).unwrap().unwrap()
         });
-        let store = rig.artifacts.store(&rig.artifacts.place_of(&project)).unwrap();
+        let store = rig
+            .artifacts
+            .store(&rig.artifacts.place_of(&project))
+            .unwrap();
         let input = SaveVersionInput {
             task_id,
             name: Some("Pricing page".to_owned()),
@@ -213,7 +220,10 @@ async fn answers_at_once_while_the_design_agent_starts() {
     *setup.designer.session.lock().unwrap() = None;
     assert_eq!(setup.relay().await, Ok(RelayOutcome::Starting));
     until(|| !setup.rig.reports.errors.lock().unwrap().is_empty()).await;
-    assert_eq!(*setup.rig.reports.errors.lock().unwrap(), ["deliver_after_start"]);
+    assert_eq!(
+        *setup.rig.reports.errors.lock().unwrap(),
+        ["deliver_after_start"]
+    );
     assert_eq!(setup.rig.pasted().len(), 1);
 
     // The same failure again is not.

@@ -126,7 +126,11 @@ mod tests {
     }
 
     async fn failed(error: ExecError) -> BoardError {
-        programs(Err(error), &[]).0.run(request()).await.unwrap_err()
+        programs(Err(error), &[])
+            .0
+            .run(request())
+            .await
+            .unwrap_err()
     }
 
     #[tokio::test]
@@ -137,7 +141,10 @@ mod tests {
         };
         let (programs, asked) = programs(Ok(output), &[]);
         let ran = programs.run(request()).await.unwrap();
-        assert_eq!((ran.stdout.as_str(), ran.stderr.as_str()), ("out", "warning"));
+        assert_eq!(
+            (ran.stdout.as_str(), ran.stderr.as_str()),
+            ("out", "warning")
+        );
         let options = ExecOptions {
             cwd: Some("/work".to_owned()),
             env: Some(request().environment.into_iter().collect()),
@@ -218,7 +225,12 @@ mod tests {
 
     #[tokio::test]
     async fn takes_the_first_program_found() {
-        let found = async |paths| programs(Ok(ExecOutput::default()), paths).0.find("az").await;
+        let found = async |paths| {
+            programs(Ok(ExecOutput::default()), paths)
+                .0
+                .find("az")
+                .await
+        };
         assert_eq!(found(&["/a/az", "/b/az"]).await.as_deref(), Some("/a/az"));
         assert_eq!(found(&[]).await, None);
     }

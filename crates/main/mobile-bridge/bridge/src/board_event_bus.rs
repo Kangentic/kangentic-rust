@@ -77,7 +77,10 @@ mod tests {
         bus.emit(&event(BoardChange::TaskUpdated));
         assert_eq!(
             *heard.borrow(),
-            [event(BoardChange::TaskCreated), event(BoardChange::TaskDeleted)]
+            [
+                event(BoardChange::TaskCreated),
+                event(BoardChange::TaskDeleted)
+            ]
         );
     }
 

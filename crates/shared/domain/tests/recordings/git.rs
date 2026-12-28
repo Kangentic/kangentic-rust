@@ -86,7 +86,10 @@ fn knows_pictures() {
 fn reads_a_pull_requests_address() {
     each_case("pr-urls", |case| {
         let url: String = case.argument(0);
-        case.assert_returns(&(pr_number_from_url(&url), pull_request_url_without_suffix(&url)));
+        case.assert_returns(&(
+            pr_number_from_url(&url),
+            pull_request_url_without_suffix(&url),
+        ));
     });
 }
 

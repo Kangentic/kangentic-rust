@@ -9,9 +9,13 @@ use kangentic_ui_utils_text::idle_toast::{IdleToastInput, ends_own_call_turn, re
 use kangentic_ui_utils_text::motion_reduced::motion_reduced;
 use kangentic_ui_utils_text::next_project::next_project_to_open;
 use kangentic_ui_utils_text::panel_sessions::{PanelSessionsInput, derive_panel_sessions};
-use kangentic_ui_utils_text::pill_provenance::{PillSources, resolve_effort_display, resolve_model_display};
+use kangentic_ui_utils_text::pill_provenance::{
+    PillSources, resolve_effort_display, resolve_model_display,
+};
 use kangentic_ui_utils_text::progress_color::progress_color;
-use kangentic_ui_utils_text::push_to_talk_buttons::{push_to_talk_combo, push_to_talk_mouse_buttons};
+use kangentic_ui_utils_text::push_to_talk_buttons::{
+    push_to_talk_combo, push_to_talk_mouse_buttons,
+};
 use kangentic_ui_utils_text::rate_limit_window::{
     RateLimitSnapshot, account_usage_lines, live_rate_limit_windows, merge_rate_limit_snapshot,
     rate_limit_window_label, rate_limit_windows_for_account, rate_limit_windows_for_agent,
@@ -28,7 +32,8 @@ use kangentic_ui_utils_text::template_vars::{
     SHORTCUT_TEMPLATE_VARS, TemplateVariableOption, resolve_shortcut_command,
 };
 use kangentic_ui_utils_text::worktree_placement::{
-    BranchHintInput, HintPart, WorktreeBlocker, WorktreeProbe, compute_branch_hint, resolve_worktree_blocker,
+    BranchHintInput, HintPart, WorktreeBlocker, WorktreeProbe, compute_branch_hint,
+    resolve_worktree_blocker,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -174,17 +179,25 @@ fn sorts_out_usage_windows() {
         case.assert_returns(&live_rate_limit_windows(&windows, case.argument(1)));
     }
     for case in cases("rate-limit-agent") {
-        let (windows, agent): (Vec<RateLimitWindow>, Option<String>) = (case.argument(0), case.argument(1));
+        let (windows, agent): (Vec<RateLimitWindow>, Option<String>) =
+            (case.argument(0), case.argument(1));
         case.assert_returns(&rate_limit_windows_for_agent(&windows, agent.as_deref()));
     }
     for case in cases("rate-limit-account") {
-        let (windows, account): (Vec<RateLimitWindow>, Option<String>) = (case.argument(0), case.argument(1));
-        case.assert_returns(&rate_limit_windows_for_account(&windows, account.as_deref()));
+        let (windows, account): (Vec<RateLimitWindow>, Option<String>) =
+            (case.argument(0), case.argument(1));
+        case.assert_returns(&rate_limit_windows_for_account(
+            &windows,
+            account.as_deref(),
+        ));
     }
     for case in cases("rate-limit-session-agent") {
         let windows: Option<Vec<RateLimitWindow>> = case.argument(0);
         let fallback: Option<String> = case.argument(1);
-        case.assert_returns(&session_rate_limit_agent(windows.as_deref(), fallback.as_deref()));
+        case.assert_returns(&session_rate_limit_agent(
+            windows.as_deref(),
+            fallback.as_deref(),
+        ));
     }
     for case in cases("rate-limit-shortest-first") {
         let windows: Vec<RateLimitWindow> = case.argument(0);
@@ -198,7 +211,12 @@ fn sorts_out_usage_windows() {
         let shapes: Vec<AgentUsageWindowShape> = case.argument(0);
         let windows: Vec<RateLimitWindow> = case.argument(1);
         let absent: Vec<String> = case.argument(3);
-        case.assert_returns(&account_usage_lines(&shapes, &windows, case.argument(2), &absent));
+        case.assert_returns(&account_usage_lines(
+            &shapes,
+            &windows,
+            case.argument(2),
+            &absent,
+        ));
     }
 }
 
@@ -206,7 +224,8 @@ fn sorts_out_usage_windows() {
 fn joins_a_usage_report_with_what_is_known() {
     for case in cases("rate-limit-merge") {
         let current: Option<RateLimitSnapshot> = case.argument(0);
-        let merged = merge_rate_limit_snapshot(current.as_ref(), &case.argument(1), case.argument(2));
+        let merged =
+            merge_rate_limit_snapshot(current.as_ref(), &case.argument(1), case.argument(2));
         // A screen draws again for each `Some`, so one never stands for what is there already.
         assert!(merged.is_none() || merged != current);
         case.assert_returns(&merged.or(current));
@@ -250,7 +269,11 @@ fn decides_on_a_tasks_menu() {
 fn names_shells_and_branches() {
     for case in cases("shell-display-name") {
         let (path, platform): (Option<String>, String) = (case.argument(0), case.argument(2));
-        case.assert_returns(&shell_display_name(path.as_deref(), case.argument(1), &platform));
+        case.assert_returns(&shell_display_name(
+            path.as_deref(),
+            case.argument(1),
+            &platform,
+        ));
     }
     for case in cases("slugify") {
         case.assert_returns(&slugify(&case.argument::<String>(0)));
@@ -266,7 +289,12 @@ fn fills_in_a_shortcuts_command() {
                 "hasAvailability": option.availability.is_some(),
             })
         };
-        case.assert_returns(&SHORTCUT_TEMPLATE_VARS.iter().map(option).collect::<Vec<_>>());
+        case.assert_returns(
+            &SHORTCUT_TEMPLATE_VARS
+                .iter()
+                .map(option)
+                .collect::<Vec<_>>(),
+        );
     }
     for case in cases("shortcut-command") {
         let template: String = case.argument(0);

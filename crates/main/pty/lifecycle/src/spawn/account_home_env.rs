@@ -38,7 +38,9 @@ mod tests {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "account-home-env") {
             let names: Option<Vec<String>> = case.argument(0);
             let agent = FolderAgent(names.filter(|_| case.argument::<String>(1) == "folder"));
-            let agent = case.argument::<bool>(3).then_some(&agent as &dyn AgentParser);
+            let agent = case
+                .argument::<bool>(3)
+                .then_some(&agent as &dyn AgentParser);
             let environment: Option<Environment> = case.argument(2);
             case.assert_returns(&account_home_env_of(agent, environment.as_ref()));
         }

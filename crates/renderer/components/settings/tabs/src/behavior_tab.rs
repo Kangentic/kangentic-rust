@@ -6,7 +6,9 @@ use kangentic_shared_types::{AppConfig, LinkClickTarget, OrUnknown, WindowLightD
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_kit::icon::{APP_WINDOW, BOT, CLOUD_DOWNLOAD, LINK_HORIZONTAL};
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
-use kangentic_ui_settings_panel::settings::settings_card::{CardChoiceRow, CardToggleRow, SettingsCard};
+use kangentic_ui_settings_panel::settings::settings_card::{
+    CardChoiceRow, CardToggleRow, SettingsCard,
+};
 use kangentic_ui_stores::Shared;
 
 use crate::tile::{choice, glyph, ids, saves, tile};

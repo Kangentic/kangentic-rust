@@ -17,17 +17,21 @@ use kangentic_ui_window_manager::context::RevealTask;
 use crate::app::{KnowledgeGraphApp, use_knowledge_graph_app};
 use crate::knowledge_graph_detail_layer::KnowledgeGraphDetailLayer;
 use crate::lazy_knowledge_graph::LazyKnowledgeGraph;
-use crate::open_knowledge_graph_settings::{open_answer_agent_settings, open_knowledge_graph_settings};
+use crate::open_knowledge_graph_settings::{
+    open_answer_agent_settings, open_knowledge_graph_settings,
+};
 
 #[component]
 pub fn KnowledgeGraphPage() -> Element {
     let app = use_knowledge_graph_app();
-    let status_bar_visible = use_store(app.configs.store(), |state| state.config.status_bar_visible);
+    let status_bar_visible =
+        use_store(app.configs.store(), |state| state.config.status_bar_visible);
     {
         let app = app.clone();
         use_document_bubble(true, "keydown", move |event| {
             // The settings lie over this page, and a conversation over the map closes itself on the same key.
-            let is_covered = app.configs.get().settings_open || !app.windows.get().windows.is_empty();
+            let is_covered =
+                app.configs.get().settings_open || !app.windows.get().windows.is_empty();
             if is_key(&event, "Escape") && !is_covered {
                 app.graph.close();
             }

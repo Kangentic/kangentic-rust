@@ -1,6 +1,9 @@
 //! The budget hears of every write. It is told by a watcher of the whole process, so this test has a file of
 //! its own.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -15,7 +18,9 @@ use kangentic_retrieval_index::write_budget::{await_write_turn, install_write_bu
 async fn a_write_is_counted_and_told_once() {
     let heard: Arc<Mutex<Vec<f64>>> = Arc::default();
     let log = Arc::clone(&heard);
-    install_write_budget(Some(Arc::new(move |held_ms| log.lock().unwrap().push(held_ms))));
+    install_write_budget(Some(Arc::new(move |held_ms| {
+        log.lock().unwrap().push(held_ms)
+    })));
     let database = Shared::project();
     heard.lock().unwrap().clear();
     database.on(|connection| {

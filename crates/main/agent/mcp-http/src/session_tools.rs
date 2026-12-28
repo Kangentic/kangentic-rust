@@ -21,7 +21,11 @@ const READ_AGENT_PARAMETER: &str = "Which of the task's agents to read. \"task\"
 
 /// `caller_task_id` is the task whose agent calls. The tools that read an agent's work or reserve ports use
 /// it when a call names no task.
-pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, caller_task_id: Option<&str>) {
+pub fn register(
+    tools: &mut Toolbox,
+    resolver: &Arc<RequestResolver>,
+    caller_task_id: Option<&str>,
+) {
     let caller = CallFacts {
         task_id: caller_task_id.map(str::to_owned),
         ..CallFacts::default()

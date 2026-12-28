@@ -15,7 +15,10 @@ pub enum SettleAlign {
 /// Where a row starts when each one before it is as high as estimated. `estimated_height` is `None` past the
 /// last row.
 #[must_use]
-pub fn estimated_offset_for_index(estimated_height: impl Fn(usize) -> Option<f64>, index: usize) -> f64 {
+pub fn estimated_offset_for_index(
+    estimated_height: impl Fn(usize) -> Option<f64>,
+    index: usize,
+) -> f64 {
     (0..index).map_while(estimated_height).sum()
 }
 

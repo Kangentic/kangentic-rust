@@ -15,7 +15,9 @@ use kangentic_ui_stores_board::screen::{SESSIONS, Screens, use_effect_on, use_sh
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_text::registration::Registration;
-use kangentic_ui_utils_text::terminal_find::{FindDirection, FindResults, TerminalBufferReach, TerminalFind};
+use kangentic_ui_utils_text::terminal_find::{
+    FindDirection, FindResults, TerminalBufferReach, TerminalFind,
+};
 use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_window_manager::{TaskDetailRenderInput, use_windows_app};
 use kangentic_ui_workflows::open::{
@@ -34,9 +36,13 @@ pub struct Others {
 
 /// Its first live or paused session, else the last that ended.
 fn agent_session(sessions: &[Shared<Session>], workflow_id: &str) -> Option<Shared<Session>> {
-    let mut own = sessions
-        .iter()
-        .filter(|session| session.workflow_id.iter().flatten().any(|id| id == workflow_id));
+    let mut own = sessions.iter().filter(|session| {
+        session
+            .workflow_id
+            .iter()
+            .flatten()
+            .any(|id| id == workflow_id)
+    });
     let live = own
         .clone()
         .find(|session| session.status != SessionStatus::Exited);
@@ -81,7 +87,9 @@ fn screen_of(pane: &ElementRef) -> Option<HtmlElement> {
 fn build(pane: &ElementRef, given: &str) -> Option<()> {
     let screen = page::document()?.create_element("div").ok()?;
     screen.set_attribute("tabindex", "0").ok()?;
-    screen.set_attribute("data-testid", "stand-in-terminal").ok()?;
+    screen
+        .set_attribute("data-testid", "stand-in-terminal")
+        .ok()?;
     screen.set_text_content(Some(given));
     let pane = pane.get()?;
     pane.set_text_content(None);
@@ -92,20 +100,28 @@ fn build(pane: &ElementRef, given: &str) -> Option<()> {
 type Init = Rc<dyn Fn()>;
 
 impl WorkflowsOthers for Others {
-    fn agent_session(&self, sessions: &[Shared<Session>], workflow_id: &str) -> Option<Shared<Session>> {
+    fn agent_session(
+        &self,
+        sessions: &[Shared<Session>],
+        workflow_id: &str,
+    ) -> Option<Shared<Session>> {
         agent_session(sessions, workflow_id)
     }
 
     fn use_workflow_agent_working(&self, workflow_id: Option<&str>) -> bool {
-        use_shown(&SESSIONS, workflow_id.map(str::to_owned), |state, workflow_id| {
-            let session = workflow_id
-                .as_ref()
-                .and_then(|workflow_id| agent_session(&state.sessions, workflow_id));
-            session.is_some_and(|session| {
-                let activity = state.session_activity.get(&session.id).copied();
-                session.status == SessionStatus::Running && is_active(activity)
-            })
-        })
+        use_shown(
+            &SESSIONS,
+            workflow_id.map(str::to_owned),
+            |state, workflow_id| {
+                let session = workflow_id
+                    .as_ref()
+                    .and_then(|workflow_id| agent_session(&state.sessions, workflow_id));
+                session.is_some_and(|session| {
+                    let activity = state.session_activity.get(&session.id).copied();
+                    session.status == SessionStatus::Running && is_active(activity)
+                })
+            },
+        )
     }
 
     fn use_terminal(&self, options: TerminalOptions) -> TerminalHandle {
@@ -161,7 +177,10 @@ impl WorkflowsOthers for Others {
     fn use_terminal_refit(&self, refit: TerminalRefit) {
         let main = self.main.clone();
         use_effect_on(refit.immediate_panel_resize, move |immediate| {
-            main.tell("told", json!(["refit", refit.pane.get().is_some(), immediate]));
+            main.tell(
+                "told",
+                json!(["refit", refit.pane.get().is_some(), immediate]),
+            );
         });
     }
 
@@ -175,8 +194,10 @@ impl WorkflowsOthers for Others {
             ArrivalFocusSite::DeferredInit => "deferred-init",
             _ => "another",
         };
-        self.main
-            .tell("told", json!(["may-focus", session_id, site, pane.is_some()]));
+        self.main.tell(
+            "told",
+            json!(["may-focus", session_id, site, pane.is_some()]),
+        );
         true
     }
 
@@ -198,7 +219,12 @@ impl WorkflowsOthers for Others {
         }
     }
 
-    fn terminal_find_bar(&self, _: Rc<dyn TerminalFind>, session_id: &str, _: &ElementRef) -> Element {
+    fn terminal_find_bar(
+        &self,
+        _: Rc<dyn TerminalFind>,
+        session_id: &str,
+        _: &ElementRef,
+    ) -> Element {
         rsx! {
             FindBar { finds: Finds(self.finds.clone()), session_id }
         }

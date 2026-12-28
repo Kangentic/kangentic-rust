@@ -85,7 +85,9 @@ impl InputEvent for SentEvent<'_> {
 pub fn input_kind(event: &dyn InputEvent) -> InputKind {
     match event.input() {
         ComboEvent::Key(_) => InputKind::KeyDown,
-        ComboEvent::Pointer(pointer) if pointer.kind == PointerEventKind::Move => InputKind::PointerMove,
+        ComboEvent::Pointer(pointer) if pointer.kind == PointerEventKind::Move => {
+            InputKind::PointerMove
+        }
         ComboEvent::Pointer(_) => InputKind::PointerDown,
     }
 }
@@ -214,8 +216,9 @@ impl FakeWindow {
             }
             let listeners: Vec<_> = {
                 let inputs = self.inputs.borrow();
-                let hears =
-                    |known: &&InputListener| (known.target, known.kind, known.first) == (target, kind, first);
+                let hears = |known: &&InputListener| {
+                    (known.target, known.kind, known.first) == (target, kind, first)
+                };
                 inputs
                     .iter()
                     .filter(hears)
@@ -257,7 +260,11 @@ impl FakeWindow {
     }
 
     /// Sends a message to the main process, which answers when a step says so.
-    pub fn call<T: DeserializeOwned + 'static>(&self, name: &str, arguments: &[Value]) -> Answer<T> {
+    pub fn call<T: DeserializeOwned + 'static>(
+        &self,
+        name: &str,
+        arguments: &[Value],
+    ) -> Answer<T> {
         let line: Vec<Value> = [json!("call"), json!(name)]
             .into_iter()
             .chain(arguments.iter().cloned())
@@ -291,7 +298,11 @@ impl FakeWindow {
             let microtasks = self.microtasks.take();
             microtasks.into_iter().for_each(|run| run());
             let mut work = self.work.take();
-            work.retain_mut(|work| work.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
+            work.retain_mut(|work| {
+                work.as_mut()
+                    .poll(&mut Context::from_waker(&waker))
+                    .is_pending()
+            });
             self.work.borrow_mut().extend(work);
         }
     }
@@ -301,7 +312,9 @@ impl FakeWindow {
         loop {
             let due = {
                 let mut timers = self.timers.borrow_mut();
-                timers.sort_by(|left, right| left.at.total_cmp(&right.at).then(left.id.cmp(&right.id)));
+                timers.sort_by(|left, right| {
+                    left.at.total_cmp(&right.at).then(left.id.cmp(&right.id))
+                });
                 let is_due = timers.first().is_some_and(|timer| timer.at <= end);
                 is_due.then(|| timers.remove(0))
             };
@@ -373,7 +386,10 @@ const HELD_AT: i64 = 1_791_115_200_000;
 
 impl Clock for FakeWindow {
     fn now(&self) -> i64 {
-        #[expect(clippy::cast_possible_truncation, reason = "a scene waits whole milliseconds")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a scene waits whole milliseconds"
+        )]
         let waited = self.now.get() as i64;
         HELD_AT + waited
     }
@@ -391,7 +407,9 @@ impl Timers for FakeWindow {
     }
 
     fn clear_timeout(&self, timer: TimerId) {
-        self.timers.borrow_mut().retain(|waiting| waiting.id != timer);
+        self.timers
+            .borrow_mut()
+            .retain(|waiting| waiting.id != timer);
     }
 }
 
@@ -410,7 +428,13 @@ impl Spawn for FakeWindow {
 }
 
 impl InputPage for FakeWindow {
-    fn listen(&self, target: InputTarget, kind: InputKind, first: bool, run: Handler) -> Subscription {
+    fn listen(
+        &self,
+        target: InputTarget,
+        kind: InputKind,
+        first: bool,
+        run: Handler,
+    ) -> Subscription {
         let (id, inputs) = (self.id(), Rc::clone(&self.inputs));
         inputs.borrow_mut().push(InputListener {
             id,
@@ -452,7 +476,8 @@ impl HooksWindow for FakeWindow {
     }
 
     fn add_toast(&self, toast: NewToast) {
-        let mut line = json!({ "title": toast.title, "message": toast.message, "variant": toast.variant });
+        let mut line =
+            json!({ "title": toast.title, "message": toast.message, "variant": toast.variant });
         if toast.variant == kangentic_ui_stores::window::ToastVariant::Error {
             line["reported"] = toast.reported.into();
         }
@@ -508,7 +533,11 @@ impl Subscriber for Warnings {
 }
 
 /// Gives the lines written down in each step. `act` does the steps the play has of its own.
-pub fn play(window: &Rc<FakeWindow>, steps: &[Vec<Value>], act: impl Fn(&str, &[Value])) -> Vec<Vec<Value>> {
+pub fn play(
+    window: &Rc<FakeWindow>,
+    steps: &[Vec<Value>],
+    act: impl Fn(&str, &[Value]),
+) -> Vec<Vec<Value>> {
     WARNED.set(Some(Rc::clone(window)));
     let answers: Vec<Vec<Value>> = tracing::subscriber::with_default(Warnings, || {
         let answer = |step: &Vec<Value>| {

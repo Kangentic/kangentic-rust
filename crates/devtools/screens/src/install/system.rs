@@ -6,7 +6,9 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_devtools::lag::host::LagJournalHost;
-use kangentic_devtools::lag::journal::{LagJournalLaunchFacts, LagJournalOptions, lag_journal_directory};
+use kangentic_devtools::lag::journal::{
+    LagJournalLaunchFacts, LagJournalOptions, lag_journal_directory,
+};
 use kangentic_devtools::lag::stall_profiler::StallProfiler;
 use kangentic_devtools::preview::lockfile::{Lockfiles, WriteLockfile};
 use kangentic_devtools::server::InspectionServer;
@@ -14,7 +16,8 @@ use kangentic_devtools::terminal::composed_width_sampler::{
     COMPOSED_SAMPLE_DELAY, ComposedWidthSampler, SampleSource,
 };
 use kangentic_devtools::terminal::trace::{
-    TERMINAL_TRACE_MAX_BYTES, TerminalTraceListener, persist_terminal_trace, terminal_trace_file_path,
+    TERMINAL_TRACE_MAX_BYTES, TerminalTraceListener, persist_terminal_trace,
+    terminal_trace_file_path,
 };
 use kangentic_diagnostics::append_queue::AppendQueue;
 use serde_json::{Map, Value};
@@ -91,7 +94,11 @@ pub struct Launch {
 }
 
 impl Launch {
-    fn facts(&self, ephemeral_preview: bool, diagnostics: IndexMap<String, bool>) -> LagJournalLaunchFacts {
+    fn facts(
+        &self,
+        ephemeral_preview: bool,
+        diagnostics: IndexMap<String, bool>,
+    ) -> LagJournalLaunchFacts {
         let own = ("kangentic".to_owned(), self.version.clone());
         LagJournalLaunchFacts {
             versions: std::iter::once(own).chain(self.runs_on.clone()).collect(),
@@ -143,8 +150,12 @@ impl Machinery for SystemMachinery {
         let _entered = self.runtime.enter();
         let launch = &self.launch;
         let directory = lag_journal_directory(&launch.config_dir, launch.platform);
-        let options = LagJournalOptions::new(directory, launch.platform, launch.started_at_ms, launch.pid);
-        (self.journal).start(options, &launch.facts(is_ephemeral_preview, developer_flags));
+        let options =
+            LagJournalOptions::new(directory, launch.platform, launch.started_at_ms, launch.pid);
+        (self.journal).start(
+            options,
+            &launch.facts(is_ephemeral_preview, developer_flags),
+        );
     }
 
     fn stop_journal(&self, reason: &str) {

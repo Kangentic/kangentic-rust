@@ -5,7 +5,9 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{OrUnknown, PRCheck, PRCheckStatus, PRChecks, PRMergeReadiness, Task};
 use kangentic_ui_app::hooks::use_pr_checks::pr_fix_count;
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant};
+use kangentic_ui_common::count_badge::{
+    CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant,
+};
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::pill::{TINTED_PILL_EDGE, TINTED_PILL_FILL};
@@ -65,7 +67,10 @@ fn LinkRow(
 
 /// The checks with this status, each as a row.
 fn check_rows(checks: &[PRCheck], status: PRCheckStatus, glyph: &Element) -> Element {
-    let checks: Vec<&PRCheck> = checks.iter().filter(|check| check.status == status).collect();
+    let checks: Vec<&PRCheck> = checks
+        .iter()
+        .filter(|check| check.status == status)
+        .collect();
     let keys = unique_keys(checks.iter().map(|check| check.id.as_str()));
     rsx! {
         for (key , check) in keys.into_iter().zip(checks) {
@@ -93,7 +98,8 @@ fn check_rows(checks: &[PRCheck], status: PRCheckStatus, glyph: &Element) -> Ele
 /// A check that runs turns a circle only in a closed section, because an open one has it in its row.
 #[component]
 pub fn ChecksProgressBadge(checks: Vec<PRCheck>, open: bool) -> Element {
-    let count = |status: PRCheckStatus| checks.iter().filter(|check| check.status == status).count();
+    let count =
+        |status: PRCheckStatus| checks.iter().filter(|check| check.status == status).count();
     let counted = checks.len() - count(PRCheckStatus::Skipped);
     if counted == 0 {
         return rsx! {};
@@ -153,12 +159,15 @@ pub fn ChangesPullRequestSection(
         .and_then(|checks| checks.checks_page_url.clone())
         .filter(|url| !url.is_empty());
     let all = checks.map(|checks| checks.checks).unwrap_or_default();
-    let has_failed = all.iter().any(|check| check.status == PRCheckStatus::Failed);
+    let has_failed = all
+        .iter()
+        .any(|check| check.status == PRCheckStatus::Failed);
     let passed_count = all
         .iter()
         .filter(|check| check.status == PRCheckStatus::Passed)
         .count();
-    let conflicting = task.pr_merge_readiness == Some(OrUnknown::Known(PRMergeReadiness::Conflicting));
+    let conflicting =
+        task.pr_merge_readiness == Some(OrUnknown::Known(PRMergeReadiness::Conflicting));
     let base = task.base_branch.filter(|base| !base.is_empty());
     let pr_url = task.pr_url.filter(|url| !url.is_empty());
     let failed_glyph = rsx! {

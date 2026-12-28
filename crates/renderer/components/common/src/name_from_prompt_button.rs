@@ -19,7 +19,8 @@ use crate::outside::use_outside;
 pub fn use_name_from_prompt_available(description: &str) -> bool {
     let outside = use_outside();
     let automation = outside.automation_config();
-    naming_agent_ready(&outside.agent_list(), automation.as_ref(), true) && !trim(description).is_empty()
+    naming_agent_ready(&outside.agent_list(), automation.as_ref(), true)
+        && !trim(description).is_empty()
 }
 
 /// `String(error)`
@@ -34,7 +35,10 @@ fn error_text(error: &CaughtError) -> String {
 
 /// Has an agent write a title from the description. It shows only when one can.
 #[component]
-pub fn NameFromPromptButton(#[props(into)] description: String, ontitle: EventHandler<String>) -> Element {
+pub fn NameFromPromptButton(
+    #[props(into)] description: String,
+    ontitle: EventHandler<String>,
+) -> Element {
     let core = use_core();
     let outside = use_outside();
     let available = use_name_from_prompt_available(&description);
@@ -55,12 +59,14 @@ pub fn NameFromPromptButton(#[props(into)] description: String, ontitle: EventHa
             };
             match core.request(&Summarize { input }).await {
                 Ok(AgentSummarizeResult::Ok { title, .. }) => ontitle.call(title),
-                Ok(AgentSummarizeResult::Failed { reason, .. }) => outside.add_toast(TimedToastInput {
-                    title: t!("Couldn't generate title"),
-                    message: Some(outside.as_sentence(&reason)),
-                    variant: ToastVariant::Warning,
-                    reported: None,
-                }),
+                Ok(AgentSummarizeResult::Failed { reason, .. }) => {
+                    outside.add_toast(TimedToastInput {
+                        title: t!("Couldn't generate title"),
+                        message: Some(outside.as_sentence(&reason)),
+                        variant: ToastVariant::Warning,
+                        reported: None,
+                    })
+                }
                 Err(failure) => {
                     let error = caught(&failure);
                     let fields = outside.failure_toast_fields(&error, &error_text(&error));

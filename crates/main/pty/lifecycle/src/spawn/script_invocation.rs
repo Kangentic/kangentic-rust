@@ -7,7 +7,8 @@ use serde::Serialize;
 use super::pty_spawn::{ShellInvocation, resolve_shell_args};
 
 /// PowerShell ends with 0 after a program that failed, unless the script says otherwise.
-const POWERSHELL_EXIT_CODE_PROPAGATION: &str = "\nif ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }";
+const POWERSHELL_EXIT_CODE_PROPAGATION: &str =
+    "\nif ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }";
 
 /// A program with its arguments.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -27,7 +28,10 @@ pub fn resolve_script_invocation(shell: &str, script: &str) -> ScriptInvocation 
     let with = |arguments: &[&str]| ScriptInvocation {
         shell: ShellInvocation {
             exe: shell.to_owned(),
-            args: arguments.iter().map(|&argument| argument.to_owned()).collect(),
+            args: arguments
+                .iter()
+                .map(|&argument| argument.to_owned())
+                .collect(),
         },
         windows_verbatim_arguments: false,
     };

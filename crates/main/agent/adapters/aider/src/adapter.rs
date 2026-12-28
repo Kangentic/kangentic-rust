@@ -10,7 +10,9 @@ use kangentic_agent_common::agent::agent_detector::{
 use kangentic_agent_common::agent::cli_print::{CliRuns, CliStart, PromptVia, RunCliPrintOptions};
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, cli_path_for_target};
 use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript};
-use kangentic_agent_common::agent::wsl_hook_transport::{prepare_wsl_hook_transport, wsl_hook_event_command};
+use kangentic_agent_common::agent::wsl_hook_transport::{
+    prepare_wsl_hook_transport, wsl_hook_event_command,
+};
 use kangentic_agent_common::shared::paths::{
     is_unix_like_shell, quote_arg, quote_multiline_arg, to_forward_slash,
 };
@@ -22,8 +24,8 @@ use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::utils::is_bare_shell_token;
 use kangentic_shared_types::{
-    AgentCallUsage, AgentCapabilities, AgentPermissionEntry, AnswerCapabilities, ExitSequenceStep, Number,
-    PermissionMode, StoredCliTarget, SubmissionContext, TranscriptUsage,
+    AgentCallUsage, AgentCapabilities, AgentPermissionEntry, AnswerCapabilities, ExitSequenceStep,
+    Number, PermissionMode, StoredCliTarget, SubmissionContext, TranscriptUsage,
 };
 
 use super::capability_discovery::AiderCapabilityDiscovery;
@@ -37,8 +39,8 @@ use super::session_history_parser::{locate_aider_history, parse_aider_history};
 use super::transcript_parser::{aider_transcript_usage, parse_aider_transcript};
 use crate::Machine;
 use crate::launch::{
-    AnswerError, AnswerOptions, ConfiguredModel, HistoryParse, ParsedTranscript, SettingsChangeSpec,
-    SpawnCommandOptions,
+    AnswerError, AnswerOptions, ConfiguredModel, HistoryParse, ParsedTranscript,
+    SettingsChangeSpec, SpawnCommandOptions,
 };
 use crate::shared::{filled, js_regex, lines_of};
 
@@ -62,7 +64,9 @@ pub struct AiderAdapter {
 
 impl fmt::Debug for AiderAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AiderAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("AiderAdapter")
+            .finish_non_exhaustive()
     }
 }
 
@@ -98,7 +102,10 @@ impl AiderAdapter {
             entry(PermissionMode::Plan, "Ask (Read-Only Questions)"),
             entry(PermissionMode::Default, "Code (Confirm Changes)"),
             entry(PermissionMode::AcceptEdits, "Architect (Two-Model Design)"),
-            entry(PermissionMode::BypassPermissions, "Auto Yes (Skip Confirmations)"),
+            entry(
+                PermissionMode::BypassPermissions,
+                "Auto Yes (Skip Confirmations)",
+            ),
         ]
     }
 
@@ -232,7 +239,11 @@ impl AiderAdapter {
     }
 
     /// `detect(overridePath, options)`
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -242,7 +253,11 @@ impl AiderAdapter {
     }
 
     /// `discoverCapabilities(cliPath, forceRefresh)`
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         self.capabilities.discover(cli_path, force_refresh).await
     }
 
@@ -278,7 +293,8 @@ impl AiderAdapter {
         let mut parts = vec![quote(
             target.map_or(options.agent_path.as_str(), CliTarget::linux_cli_path),
         )];
-        let mut push = |arguments: &[&str]| parts.extend(arguments.iter().map(|part| (*part).to_owned()));
+        let mut push =
+            |arguments: &[&str]| parts.extend(arguments.iter().map(|part| (*part).to_owned()));
         if let Some(model) = filled(options.model.as_deref()) {
             push(&["--model", &quote(model)]);
         }
@@ -314,7 +330,11 @@ impl AiderAdapter {
                 None => self.notifications_command(events_path, shell),
             };
             if let Some(command) = command {
-                push(&["--notifications", "--notifications-command", &quote(&command)]);
+                push(&[
+                    "--notifications",
+                    "--notifications-command",
+                    &quote(&command),
+                ]);
             }
         }
         parts.join(" ")
@@ -322,7 +342,10 @@ impl AiderAdapter {
 
     /// Whether the shell that starts Aider reads quotes as sh does.
     fn is_unix_like(&self, shell: Option<&str>) -> bool {
-        filled(shell).map_or(!self.services.machine.platform.is_windows(), is_unix_like_shell)
+        filled(shell).map_or(
+            !self.services.machine.platform.is_windows(),
+            is_unix_like_shell,
+        )
     }
 
     /// `buildNotificationsCommand(...)`: what Aider runs when a turn is over, or `None` when no quoting carries a
@@ -344,7 +367,10 @@ impl AiderAdapter {
         };
         let program = inner_path(self.services.hook.program())?;
         let events_path = inner_path(&to_forward_slash(events_path))?;
-        Some(format!("{program} {} {events_path} idle", HookScript::Event))
+        Some(format!(
+            "{program} {} {events_path} idle",
+            HookScript::Event
+        ))
     }
 
     /// `buildWslNotificationsCommand(...)`
@@ -460,7 +486,11 @@ fn answer_run(
         "--input-history-file",
         &input_history,
     ];
-    args.extend(filled(model).into_iter().flat_map(|model| ["--model", model]));
+    args.extend(
+        filled(model)
+            .into_iter()
+            .flat_map(|model| ["--model", model]),
+    );
     let args = args.into_iter().map(str::to_owned).collect();
 
     let on_usage = options.on_usage;
@@ -616,7 +646,15 @@ mod tests {
                 ..AnswerOptions::default()
             };
             let platform = Platform::Windows;
-            let run = answer_run("q", r"C:\aider.exe", r"C:\p", None, options, target, platform);
+            let run = answer_run(
+                "q",
+                r"C:\aider.exe",
+                r"C:\p",
+                None,
+                options,
+                target,
+                platform,
+            );
             assert_eq!(run.start.cwd, r"C:\p");
             assert_eq!(
                 run.start.args[11..],

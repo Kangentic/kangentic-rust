@@ -19,7 +19,10 @@ use kangentic_ui_kit::link::use_core_provider;
 use outside::Example;
 use shared::Queue;
 
-#[expect(clippy::expect_used, reason = "markup that does not read fails its test")]
+#[expect(
+    clippy::expect_used,
+    reason = "markup that does not read fails its test"
+)]
 #[path = "../../dialogs/forms/tests/drawn/mod.rs"]
 mod drawn;
 #[path = "shared/draws.rs"]

@@ -109,7 +109,11 @@ impl Shown {
     }
 
     /// Starts a sign-in, sees where the browser goes, and calls it off. The answer to that.
-    async fn signs_in<SignIn: Request, Cancel: Request>(&mut self, fields: Value, page: &str) -> Value {
+    async fn signs_in<SignIn: Request, Cancel: Request>(
+        &mut self,
+        fields: Value,
+        page: &str,
+    ) -> Value {
         let fields = serde_json::value::to_raw_value(&fields).unwrap();
         let waiting = self.window.ask_by_name(SignIn::NAME, fields).await.unwrap();
         let url = self.opened_link().await;
@@ -126,21 +130,29 @@ impl Shown {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_file_a_link_and_a_folder_go_through_the_windows_program() {
     let mut shown = shown().await;
-    let columns = shown.send::<swimlanes::List>(json!({ "projectId": null })).await;
+    let columns = shown
+        .send::<swimlanes::List>(json!({ "projectId": null }))
+        .await;
     let input = json!({ "title": "one", "description": "", "swimlane_id": columns[0].id });
     let task = shown
         .send::<task_messages::Create>(json!({ "input": input, "projectId": null }))
         .await;
     let file = json!({ "task_id": task.id, "filename": "a.txt", "data": "YWJj", "media_type": "text/plain" });
-    let added = shown.send::<attachments::Add>(json!({ "input": file })).await;
-    let refused = shown.send::<attachments::Open>(json!({ "id": added.id })).await;
+    let added = shown
+        .send::<attachments::Add>(json!({ "input": file }))
+        .await;
+    let refused = shown
+        .send::<attachments::Open>(json!({ "id": added.id }))
+        .await;
     assert_eq!(refused, "", "an empty answer means that it opened");
     let opened = shown.opened_path().await;
     assert_eq!(std::fs::read_to_string(&opened).unwrap(), "abc", "{opened}");
 
     let pending = json!([{ "filename": "b.txt", "data": "ZGVm", "media_type": "text/plain" }]);
     let input = json!({ "title": "two", "pendingAttachments": pending });
-    let item = shown.send::<backlog::Create>(json!({ "input": input })).await;
+    let item = shown
+        .send::<backlog::Create>(json!({ "input": input }))
+        .await;
     let of_item = shown
         .send::<backlog_attachments::List>(json!({ "backlogTaskId": item.id }))
         .await;
@@ -152,7 +164,9 @@ async fn a_file_a_link_and_a_folder_go_through_the_windows_program() {
     assert_eq!(std::fs::read_to_string(&opened).unwrap(), "def", "{opened}");
 
     let link = "https://example.com/a?b=c";
-    shown.send::<shell::OpenExternal>(json!({ "url": link })).await;
+    shown
+        .send::<shell::OpenExternal>(json!({ "url": link }))
+        .await;
     assert_eq!(shown.opened_link().await, link);
 
     let options = json!({ "title": "Pick one", "defaultPath": shown.chosen });
@@ -175,9 +189,10 @@ async fn a_file_a_link_and_a_folder_go_through_the_windows_program() {
 async fn a_notice_is_shown_by_the_window_and_a_click_on_it_is_told_to_the_pages() {
     let mut shown = shown().await;
     let mut follower = shown.window.follow::<AppPushes>().await.unwrap();
-    let input =
-        json!({ "title": "Fix the door", "body": "It waits for you", "projectId": "p", "taskId": "t" });
-    shown.send::<notifications::Show>(json!({ "input": input })).await;
+    let input = json!({ "title": "Fix the door", "body": "It waits for you", "projectId": "p", "taskId": "t" });
+    shown
+        .send::<notifications::Show>(json!({ "input": input }))
+        .await;
     let notice = shown
         .asked(|call| match call {
             WindowCall::ShowNotice(notice) => Some(notice),

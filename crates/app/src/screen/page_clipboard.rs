@@ -28,7 +28,8 @@ pub fn use_window_clipboard() {
     let read = Closure::<dyn Fn() -> Promise>::new(|| {
         future_to_promise(async {
             let text = ask_window::<String>("clipboard_read", &[]).await;
-            text.map(Into::into).map_err(|error| error.to_string().into())
+            text.map(Into::into)
+                .map_err(|error| error.to_string().into())
         })
     });
     let write = Closure::<dyn Fn(String) -> Promise>::new(|text: String| {

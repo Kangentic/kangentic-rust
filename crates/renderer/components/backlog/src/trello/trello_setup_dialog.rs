@@ -90,7 +90,8 @@ fn use_trello_setup(props: &ProviderSetupDialogProps) -> TrelloSetup {
 
 impl TrelloSetup {
     fn report(&self, operation: &'static str, error: &CaughtError) {
-        self.outside.report_renderer_failure("trello", operation, error);
+        self.outside
+            .report_renderer_failure("trello", operation, error);
     }
 
     /// Asks whether signing in with the browser is offered.
@@ -180,7 +181,9 @@ impl TrelloSetup {
                 }
                 Ok(result) => {
                     let field = result.field.unwrap_or(TrelloConnectResultField::Token);
-                    let message = result.error.unwrap_or_else(|| t!("Couldn't save the token."));
+                    let message = result
+                        .error
+                        .unwrap_or_else(|| t!("Couldn't save the token."));
                     setup.fail(field, message);
                 }
                 Err(error) => {
@@ -215,7 +218,13 @@ impl TrelloSetup {
     fn open_app_admin(&self) {
         let url = TRELLO_APP_ADMIN_URL.to_owned();
         let message = OpenExternal { url };
-        ask_or_report(&self.core, &self.outside, message, "trello", "open-app-admin");
+        ask_or_report(
+            &self.core,
+            &self.outside,
+            message,
+            "trello",
+            "open-app-admin",
+        );
     }
 
     /// The line under a field, when it is the one that is wrong.

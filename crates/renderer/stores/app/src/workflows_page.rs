@@ -18,7 +18,11 @@ pub trait WorkflowsPageWindow: Window {
 
 /// What the page shows.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum WorkflowsPageView {
     #[default]
     List,
@@ -30,7 +34,11 @@ pub enum WorkflowsPageView {
 
 /// Where a workflow was opened from, which is where Back goes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum WorkflowOrigin {
     Board { project_id: String },
     Monitor,
@@ -97,10 +105,9 @@ impl WorkflowsPage {
         origin: Option<WorkflowOrigin>,
     ) {
         let (workflows, pop_outs) = self.others();
-        if pop_outs
-            .get()
-            .is_open(&PopOutDescriptor::Workflows(PopOutWorkflowsParams::default()))
-        {
+        if pop_outs.get().is_open(&PopOutDescriptor::Workflows(
+            PopOutWorkflowsParams::default(),
+        )) {
             drop(self.window().focus_workflows_pop_out());
             return;
         }

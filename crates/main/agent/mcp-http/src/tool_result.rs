@@ -125,7 +125,10 @@ const SHOT_FACTS: [&str; 13] = [
 
 /// `inline_copy` is the file that has the same picture as an answer with the picture in it.
 #[must_use]
-pub fn screenshot_tool_result(answer: ScreenshotAnswer, inline_copy: Option<&CaptureCopy>) -> ToolResult {
+pub fn screenshot_tool_result(
+    answer: ScreenshotAnswer,
+    inline_copy: Option<&CaptureCopy>,
+) -> ToolResult {
     let mut shot = answer.shot;
     let mime_type = match shot.format {
         ImageFormat::Jpeg => "image/jpeg",
@@ -149,7 +152,9 @@ pub fn screenshot_tool_result(answer: ScreenshotAnswer, inline_copy: Option<&Cap
         (
             None,
             ScreenshotImage::File {
-                file_path, file_uri, ..
+                file_path,
+                file_uri,
+                ..
             },
         ) => {
             for name in ["filePath", "fileUri", "reason"] {

@@ -52,7 +52,10 @@ pub fn tail_raw_log(raw: &str, strip_prefix: impl Fn(&str) -> String, max_units:
     while let Some(line) = lines.next() {
         // The last piece has no line end, so a `\r` there is part of the line.
         let has_line_end = lines.peek().is_some();
-        let line = line.strip_suffix('\r').filter(|_| has_line_end).unwrap_or(line);
+        let line = line
+            .strip_suffix('\r')
+            .filter(|_| has_line_end)
+            .unwrap_or(line);
         stripped.push(strip_prefix(line));
     }
     tail_to_last_error(&stripped, max_units)
@@ -66,7 +69,10 @@ pub fn tail_to_last_error<Line: AsRef<str>>(lines: &[Line], max_units: usize) ->
         .map(|line| js::trim_end(&strip_ansi_control_codes(line.as_ref())).to_owned())
         .filter(|line| !line.starts_with("##[group]") && !line.starts_with("##[endgroup]"))
         .collect();
-    if let Some(last_error) = relevant.iter().rposition(|line| line.contains(ERROR_COMMAND)) {
+    if let Some(last_error) = relevant
+        .iter()
+        .rposition(|line| line.contains(ERROR_COMMAND))
+    {
         relevant.truncate(last_error + 1);
     }
     while relevant.last().is_some_and(String::is_empty) {
@@ -95,7 +101,10 @@ pub fn tail_to_last_error<Line: AsRef<str>>(lines: &[Line], max_units: usize) ->
     match (&relevant[first..], relevant.last()) {
         (tail @ [_, ..], _) => format!("{EARLIER_LINES_CUT}\n{}", tail.join("\n")),
         ([], Some(last)) if max_units > marker => {
-            format!("{EARLIER_LINES_CUT}\n{}", js_text::head(last, max_units - marker))
+            format!(
+                "{EARLIER_LINES_CUT}\n{}",
+                js_text::head(last, max_units - marker)
+            )
         }
         _ => String::new(),
     }
@@ -127,7 +136,10 @@ mod tests {
         for case in kangentic_port_fixtures::load(CRATE, "tail-raw-log") {
             // A log is recorded as its pieces and how often each repeats, because some are megabytes.
             let pieces: Vec<(String, usize)> = case.argument(0);
-            let raw: String = pieces.iter().map(|(text, times)| text.repeat(*times)).collect();
+            let raw: String = pieces
+                .iter()
+                .map(|(text, times)| text.repeat(*times))
+                .collect();
             case.assert_returns(&tail_raw_log(&raw, strip_log_timestamp, case.argument(1)));
         }
     }

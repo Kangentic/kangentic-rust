@@ -32,11 +32,12 @@ use super::{ProtectedPids, by_parent};
 pub const AGENT_EXIT_WAIT_MS: u64 = 8_000;
 
 /// How long the app waits for the answer to `awaitAgentExit`.
-pub const AGENT_EXIT_REQUEST_TIMEOUT_MS: u64 = if AGENT_EXIT_WAIT_MS > DEAD_ROOT_ORPHAN_EXIT_GRACE_MS {
-    AGENT_EXIT_WAIT_MS + 5_000
-} else {
-    DEAD_ROOT_ORPHAN_EXIT_GRACE_MS + 5_000
-};
+pub const AGENT_EXIT_REQUEST_TIMEOUT_MS: u64 =
+    if AGENT_EXIT_WAIT_MS > DEAD_ROOT_ORPHAN_EXIT_GRACE_MS {
+        AGENT_EXIT_WAIT_MS + 5_000
+    } else {
+        DEAD_ROOT_ORPHAN_EXIT_GRACE_MS + 5_000
+    };
 
 /// How long a shell that ended stays on the list. Longer than any wait for it.
 pub const EXITED_ROOT_LEDGER_MS: i64 = 30_000;
@@ -103,7 +104,11 @@ const LAUNCHERS: [&str; 10] = [
 ];
 
 fn is_launcher(image: &str) -> bool {
-    let name = image.rsplit(['\\', '/']).next().unwrap_or(image).to_lowercase();
+    let name = image
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or(image)
+        .to_lowercase();
     LAUNCHERS.contains(&name.strip_suffix(".exe").unwrap_or(&name))
 }
 
@@ -339,9 +344,16 @@ mod tests {
             process(600, ROOT, "claude.exe", SPAWNED_AT + 2_000),
             process(610, 600, "node.exe", SPAWNED_AT + 3_000),
         ]);
-        let result = wait_while(Some(&table), killed_root(), &[], &Steps::new(&[]), 300, || {
-            table.exit(600);
-        })
+        let result = wait_while(
+            Some(&table),
+            killed_root(),
+            &[],
+            &Steps::new(&[]),
+            300,
+            || {
+                table.exit(600);
+            },
+        )
         .await;
         assert_eq!(result.found, ["claude.exe"]);
         assert_eq!(result.still_running, Vec::<String>::new());
@@ -362,7 +374,9 @@ mod tests {
             }
         };
         let steps = Steps::new(&[]);
-        let wait = wait_while(Some(&table), killed_root(), &[], &steps, 900, || table.exit(601));
+        let wait = wait_while(Some(&table), killed_root(), &[], &steps, 900, || {
+            table.exit(601)
+        });
         let (result, ()) = futures_util::future::join(wait, after_launcher).await;
         assert_eq!(result.found, ["cmd.exe", "node.exe"]);
         assert_eq!(result.still_running, Vec::<String>::new());
@@ -385,7 +399,15 @@ mod tests {
             process(630, ROOT, "earlier.exe", SPAWNED_AT - 5_000),
             process(640, ROOT, "pwsh.exe", SPAWNED_AT + 1_000),
         ]);
-        let result = wait_while(Some(&table), killed_root(), &[640], &Steps::new(&[]), 0, || {}).await;
+        let result = wait_while(
+            Some(&table),
+            killed_root(),
+            &[640],
+            &Steps::new(&[]),
+            0,
+            || {},
+        )
+        .await;
         assert_eq!(result, AgentExitWait::default());
     }
 
@@ -442,7 +464,10 @@ mod tests {
     async fn waits_by_pid_for_what_was_listed_before_the_kill() {
         let steps = Steps::new(&[700, 710]);
         let root = listed_before_the_kill(&[(700, "claude"), (710, "node"), (720, "gone")]);
-        let result = wait_while(None, root, &[], &steps, 300, || steps.alive.borrow_mut().clear()).await;
+        let result = wait_while(None, root, &[], &steps, 300, || {
+            steps.alive.borrow_mut().clear()
+        })
+        .await;
         assert_eq!(result.found, ["claude", "node", "gone"]);
         assert_eq!(result.still_running, Vec::<String>::new());
         assert_eq!(result.waited_ms, 2 * POLL_MS);

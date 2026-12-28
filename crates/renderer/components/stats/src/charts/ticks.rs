@@ -41,7 +41,11 @@ fn step(range: i128, is_whole: bool) -> i128 {
         power /= 10;
     }
     // A step from 1 to 10 is whole, and any other one goes by half of its first digit.
-    let unit = if power == ONE { power } else { (power / 2).max(1) };
+    let unit = if power == ONE {
+        power
+    } else {
+        (power / 2).max(1)
+    };
     let parts = unit * STEPS;
     let count = (range / parts) as f64 + (range % parts) as f64 / parts as f64;
     let step = count.ceil() as i128 * unit;
@@ -119,7 +123,11 @@ pub fn labels_that_fit(
         Some(second) => (second - ticks[0]).signum(),
         None => 1.0,
     };
-    let (mut start, mut end) = if sign == 1.0 { (0.0, length) } else { (length, 0.0) };
+    let (mut start, mut end) = if sign == 1.0 {
+        (0.0, length)
+    } else {
+        (length, 0.0)
+    };
     let mut shown = Vec::new();
     // The later of two neighbors gives way, whichever end the walk comes from.
     let mut place = |index: usize, from_end: bool, start: &mut f64, end: &mut f64| {

@@ -9,7 +9,8 @@ use serde::Deserialize;
 use super::ffi::{self, Functions};
 use super::{
     OfflineConfig, OfflineModel, OfflineRecognizer, OnlineConfig, OnlineRecognizer, OnlineStream,
-    RecognizerError, SAMPLE_RATE, SpeechLibrary, SpeechLibraryError, TransducerFiles, UnreadableResult,
+    RecognizerError, SAMPLE_RATE, SpeechLibrary, SpeechLibraryError, TransducerFiles,
+    UnreadableResult,
 };
 
 /// The library's file name on this system.
@@ -85,7 +86,10 @@ fn features(config: &super::FeatureConfig) -> ffi::FeatureConfig {
 }
 
 impl SpeechLibrary for SherpaOnnx {
-    fn online_recognizer(&self, config: &OnlineConfig) -> Result<Box<dyn OnlineRecognizer>, RecognizerError> {
+    fn online_recognizer(
+        &self,
+        config: &OnlineConfig,
+    ) -> Result<Box<dyn OnlineRecognizer>, RecognizerError> {
         let functions = self.functions()?;
         let mut texts = Texts::default();
         let mut native = ffi::OnlineRecognizerConfig::zeroed();
@@ -104,7 +108,10 @@ impl SpeechLibrary for SherpaOnnx {
         if handle.is_null() {
             return Err(RecognizerError::refused("online", config));
         }
-        Ok(Box::new(Arc::new(SherpaOnlineRecognizer { functions, handle })))
+        Ok(Box::new(Arc::new(SherpaOnlineRecognizer {
+            functions,
+            handle,
+        })))
     }
 
     fn offline_recognizer(
@@ -236,14 +243,21 @@ impl OnlineStream for SherpaOnlineStream {
     fn set_option(&self, key: &str, value: &str) {
         let (key, value) = (c_text(key), c_text(value));
         // SAFETY: the stream is alive, and the library copies both texts.
-        unsafe { (self.recognizer.functions.online_set_option)(self.handle, key.as_ptr(), value.as_ptr()) };
+        unsafe {
+            (self.recognizer.functions.online_set_option)(self.handle, key.as_ptr(), value.as_ptr())
+        };
     }
 
     fn accept_waveform(&self, samples: &[f32]) {
         let (pointer, count) = (samples.as_ptr(), sample_count(samples));
         // SAFETY: `pointer` holds `count` samples, and the library copies them.
         unsafe {
-            (self.recognizer.functions.online_accept_waveform)(self.handle, SAMPLE_RATE, pointer, count)
+            (self.recognizer.functions.online_accept_waveform)(
+                self.handle,
+                SAMPLE_RATE,
+                pointer,
+                count,
+            )
         };
     }
 
@@ -293,7 +307,11 @@ unsafe impl Send for SherpaOfflineRecognizer {}
 unsafe impl Sync for SherpaOfflineRecognizer {}
 
 impl OfflineRecognizer for SherpaOfflineRecognizer {
-    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> Result<String, UnreadableResult> {
+    fn decode(
+        &self,
+        options: &[(&str, &str)],
+        samples: &[f32],
+    ) -> Result<String, UnreadableResult> {
         let functions = self.functions;
         // SAFETY: the recognizer is alive.
         let stream = unsafe { (functions.create_offline_stream)(self.handle) };
@@ -304,7 +322,12 @@ impl OfflineRecognizer for SherpaOfflineRecognizer {
         }
         // SAFETY: the pointer holds that many samples, and the library copies them.
         unsafe {
-            (functions.offline_accept_waveform)(stream, SAMPLE_RATE, samples.as_ptr(), sample_count(samples))
+            (functions.offline_accept_waveform)(
+                stream,
+                SAMPLE_RATE,
+                samples.as_ptr(),
+                sample_count(samples),
+            )
         };
         // SAFETY: the stream belongs to this recognizer, and both are alive.
         unsafe { (functions.offline_decode)(self.handle, stream) };
@@ -339,7 +362,10 @@ mod tests {
             // SAFETY: a `CStr` ends in a zero byte, and it lives past this call.
             unsafe { result_text(json.as_ptr()) }.ok()
         };
-        assert_eq!(read(c"{\"text\":\" hi\",\"tokens\":[]}").as_deref(), Some(" hi"));
+        assert_eq!(
+            read(c"{\"text\":\" hi\",\"tokens\":[]}").as_deref(),
+            Some(" hi")
+        );
         assert_eq!(read(c"{\"text\":\"cut"), None);
         assert_eq!(read(c""), None);
     }

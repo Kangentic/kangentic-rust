@@ -37,7 +37,9 @@ pub(super) async fn find(
         match accounts.probe(&base).await? {
             Probe::Served => return Ok(Instance::GitLab(base)),
             Probe::Other => has_answered = true,
-            Probe::Unreachable(reason) if !has_answered => return Ok(Instance::Unreachable(reason)),
+            Probe::Unreachable(reason) if !has_answered => {
+                return Ok(Instance::Unreachable(reason));
+            }
             Probe::Unreachable(_) => break,
         }
     }

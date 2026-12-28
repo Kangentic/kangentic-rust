@@ -26,7 +26,9 @@ pub struct Conversation {
 /// Opens it, or brings the window forward that shows it already. `windows` is the graph's layer.
 pub fn open_knowledge_graph_conversation(windows: &WindowManager, conversation: Conversation) {
     let is_some_text = |text: &String| !text.is_empty();
-    WINDOWS_PROJECT_ID.write().clone_from(&conversation.project_id);
+    WINDOWS_PROJECT_ID
+        .write()
+        .clone_from(&conversation.project_id);
     windows.open_window(OpenWindow {
         kind: Some(WindowContentKind::Conversation),
         anchor: conversation.session_id.clone(),

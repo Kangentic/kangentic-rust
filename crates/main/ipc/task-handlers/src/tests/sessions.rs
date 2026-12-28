@@ -19,9 +19,13 @@ use kangentic_database::Stamps;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{ActivityState, PtyResizeOrigin, Session, SessionRecord, SuspendedBy, Task};
+use kangentic_shared_types::{
+    ActivityState, PtyResizeOrigin, Session, SessionRecord, SuspendedBy, Task,
+};
 use kangentic_transition_engine::main_thread::Listening;
-use kangentic_transition_engine::turn_completion::{ActivityListener, SessionListener, TurnSessions};
+use kangentic_transition_engine::turn_completion::{
+    ActivityListener, SessionListener, TurnSessions,
+};
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::{Database, Databases};
 use rusqlite::Connection;
@@ -34,7 +38,9 @@ use crate::app::{
     Background, Failure, Held, MainThread, PauseOutcome, SessionManager, Sessions, TaskSessions,
 };
 use crate::launches::TokenOf;
-use crate::metrics_snapshot_timer::{MetricsSnapshotParts, MetricsSnapshots, SnapshotReports, UsageCaptures};
+use crate::metrics_snapshot_timer::{
+    MetricsSnapshotParts, MetricsSnapshots, SnapshotReports, UsageCaptures,
+};
 use crate::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
 use crate::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
 use crate::session_grid_persistence::{TerminalGridParts, TerminalGrids};
@@ -86,7 +92,9 @@ pub(super) struct Signals(RefCell<IndexMap<String, AbortController>>);
 impl Signals {
     pub(super) fn start(&self, name: &str) -> AbortController {
         let controller = AbortController::new();
-        self.0.borrow_mut().insert(name.to_owned(), controller.clone());
+        self.0
+            .borrow_mut()
+            .insert(name.to_owned(), controller.clone());
         controller
     }
 
@@ -126,7 +134,11 @@ impl TaskSessions for FakeTasks {
         })
     }
 
-    fn reconcile(&self, project_id: &str, task_id: &str) -> Result<(Task, Option<Session>), Failure> {
+    fn reconcile(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<(Task, Option<Session>), Failure> {
         let known = self.fake.ask("reconcile", json!([project_id, task_id]))?;
         let session = known.get("liveSession").cloned().unwrap_or_default();
         Ok((
@@ -240,15 +252,26 @@ impl Databases for FailingDatabases {
 
 impl UsageCaptures for FakeApp {
     fn workflow_agent(&self, _: &Connection, session: &Session) -> Result<(), Failure> {
-        self.ask("capture-workflow-agent", json!([session.id])).map(drop)
+        self.ask("capture-workflow-agent", json!([session.id]))
+            .map(drop)
     }
 
     fn design_agent(&self, _: &Connection, session: &Session) {
         self.tell("capture-design-agent", json!([session.id]))
     }
 
-    fn session(&self, _: &Connection, session_id: &str, record: &SessionRecord) -> Result<(), Failure> {
-        let asked = json!([session_id, record.id, record.started_at, record.session_type]);
+    fn session(
+        &self,
+        _: &Connection,
+        session_id: &str,
+        record: &SessionRecord,
+    ) -> Result<(), Failure> {
+        let asked = json!([
+            session_id,
+            record.id,
+            record.started_at,
+            record.session_type
+        ]);
         self.ask("capture", asked).map(drop)
     }
 }
@@ -399,7 +422,9 @@ fn app(bench: &Rc<Bench>, world: Value) -> App {
             databases: files.clone(),
             sessions: fake.clone(),
             window: fake.clone(),
-            send: Rc::new(move |paused| window.tell("send", json!(["project:pausedTasksChanged", paused]))),
+            send: Rc::new(move |paused| {
+                window.tell("send", json!(["project:pausedTasksChanged", paused]))
+            }),
             timers: bench.timers.clone(),
             reports: fake.clone(),
         }),
@@ -438,7 +463,10 @@ fn grid<T: DeserializeOwned>(grid: &Value, index: usize) -> T {
 
 fn event(app: &App, values: &Values<'_>) {
     let event = values.text(0);
-    if matches!(event.as_str(), "session-changed" | "session-removed" | "exit") {
+    if matches!(
+        event.as_str(),
+        "session-changed" | "session-removed" | "exit"
+    ) {
         app.paused_tasks.sessions_changed();
     }
     if !matches!(event.as_str(), "activity" | "output-seen" | "exit") {
@@ -526,7 +554,9 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "event" => event(app, values),
         "resume" => {
             let name = values.text(0);
-            let resume = app.resumes.register(task_of(&name), app.signals.start(&name));
+            let resume = app
+                .resumes
+                .register(task_of(&name), app.signals.start(&name));
             app.resuming.borrow_mut().insert(name, resume);
         }
         "resume-over" => drop(app.resuming.borrow_mut().swap_remove(&values.text(0))),

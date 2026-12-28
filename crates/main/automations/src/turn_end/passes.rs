@@ -27,7 +27,9 @@ pub struct MoveFollowUp {
 
 impl fmt::Debug for MoveFollowUp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("MoveFollowUp").finish_non_exhaustive()
+        formatter
+            .debug_struct("MoveFollowUp")
+            .finish_non_exhaustive()
     }
 }
 
@@ -88,11 +90,16 @@ impl TurnEndPasses {
     /// `trackTurnEndGroup`
     pub fn track_group(self: &Rc<Self>, task_id: &str, controller: &AbortController) -> Tracked {
         let key = task_id.to_owned();
-        self.groups.borrow_mut().insert(key.clone(), controller.clone());
+        self.groups
+            .borrow_mut()
+            .insert(key.clone(), controller.clone());
         let (passes, controller) = (self.clone(), controller.clone());
         Tracked(Some(Box::new(move || {
             let mut groups = passes.groups.borrow_mut();
-            if groups.get(&key).is_some_and(|current| current.is(&controller)) {
+            if groups
+                .get(&key)
+                .is_some_and(|current| current.is(&controller))
+            {
                 groups.remove(&key);
             }
         })))
@@ -112,7 +119,9 @@ impl TurnEndPasses {
 
     fn abort_follow_up(&self, task_id: &str) {
         let follow_ups = self.follow_ups.borrow();
-        let controller = follow_ups.get(task_id).map(|tracked| tracked.controller.clone());
+        let controller = follow_ups
+            .get(task_id)
+            .map(|tracked| tracked.controller.clone());
         drop(follow_ups);
         if let Some(controller) = controller {
             controller.abort_with(FOLLOW_UP_SUPERSEDED);
@@ -228,6 +237,8 @@ impl TurnEndPasses {
 
 impl fmt::Debug for TurnEndPasses {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TurnEndPasses").finish_non_exhaustive()
+        formatter
+            .debug_struct("TurnEndPasses")
+            .finish_non_exhaustive()
     }
 }

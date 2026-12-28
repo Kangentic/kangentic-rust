@@ -2,8 +2,8 @@
 
 use crate::artifacts::outside::WireframeBoard;
 use kangentic_shared_content::artifacts::canvas_manifest::{
-    CANVAS_MANIFEST_FILE, CanvasBoard, CanvasBoardFidelity, CanvasManifest, MAX_BOARD_WIDTH, MIN_BOARD_WIDTH,
-    parse_canvas_manifest,
+    CANVAS_MANIFEST_FILE, CanvasBoard, CanvasBoardFidelity, CanvasManifest, MAX_BOARD_WIDTH,
+    MIN_BOARD_WIDTH, parse_canvas_manifest,
 };
 use kangentic_shared_content::artifacts::local_artifacts::latest_version;
 use kangentic_shared_domain::js;
@@ -46,10 +46,14 @@ fn newest_save_of(artifact: &LocalArtifact) -> &str {
 ///
 /// # Errors
 /// When the task's artifacts cannot be read.
-pub async fn newest_canvas_boards(store: &LocalArtifactStore, task_id: &str) -> Result<Vec<CanvasBoard>> {
+pub async fn newest_canvas_boards(
+    store: &LocalArtifactStore,
+    task_id: &str,
+) -> Result<Vec<CanvasBoard>> {
     let mut canvases = store.list(task_id).await?;
-    canvases
-        .retain(|artifact| artifact.kind == LocalArtifactKind::Canvas && latest_version(artifact).is_some());
+    canvases.retain(|artifact| {
+        artifact.kind == LocalArtifactKind::Canvas && latest_version(artifact).is_some()
+    });
     canvases.sort_by(|left, right| by_locale(newest_save_of(right), newest_save_of(left)));
     let Some((newest, version)) = canvases
         .first()

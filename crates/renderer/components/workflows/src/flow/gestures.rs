@@ -13,7 +13,8 @@ use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Element as WebElement, EventTarget, MouseEvent, TouchEvent, TouchList, WheelEvent};
 
 use super::geometry::{
-    HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Side, Size, Viewport, Wheel, auto_pan, closest_handle,
+    HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Side, Size, Viewport, Wheel, auto_pan,
+    closest_handle,
 };
 use super::state::{Connection, Flow, PortName};
 use crate::workflow_aria_labels::moved_text;
@@ -124,7 +125,10 @@ fn distance(from: Point, to: Point) -> f64 {
 }
 
 /// Multiplied out as in the original, whose zoom is the root of two of these. Another way gives another last digit.
-#[expect(clippy::suboptimal_flops, reason = "it has to round as the original does")]
+#[expect(
+    clippy::suboptimal_flops,
+    reason = "it has to round as the original does"
+)]
 fn squared_distance(from: Point, to: Point) -> f64 {
     let (x, y) = (to.x - from.x, to.y - from.y);
     x * x + y * y
@@ -213,7 +217,9 @@ pub(super) fn has_touch_screen() -> bool {
     };
     let hears_touches = || {
         let root = page::document().and_then(|document| document.document_element());
-        root.is_some_and(|root| js_sys::Reflect::has(&root, &JsValue::from("ontouchstart")) == Ok(true))
+        root.is_some_and(|root| {
+            js_sys::Reflect::has(&root, &JsValue::from("ontouchstart")) == Ok(true)
+        })
     };
     window.navigator().max_touch_points() > 0 || hears_touches()
 }
@@ -238,7 +244,9 @@ impl Flow {
         let (to_move, to_release) = (self.clone(), self.clone());
         vec![
             Listener::capture(&window, "mousemove", move |event| moved(&to_move, &event)),
-            Listener::capture(&window, "mouseup", move |event| released(&to_release, &event)),
+            Listener::capture(&window, "mouseup", move |event| {
+                released(&to_release, &event)
+            }),
             quiet("dragstart"),
             quiet("selectstart"),
         ]
@@ -301,7 +309,11 @@ impl Flow {
         let mouse = event.dyn_ref::<MouseEvent>();
         let button = mouse.map_or(0, MouseEvent::button);
         let is_ctrl = mouse.map_or_else(
-            || event.dyn_ref::<TouchEvent>().is_some_and(TouchEvent::ctrl_key),
+            || {
+                event
+                    .dyn_ref::<TouchEvent>()
+                    .is_some_and(TouchEvent::ctrl_key)
+            },
             MouseEvent::ctrl_key,
         );
         let card = closest(&target, ".react-flow__node");
@@ -316,7 +328,8 @@ impl Flow {
             return;
         }
 
-        let is_middle_on_card = button == 1 && (card.is_some() || is_in(&target, ".react-flow__edge"));
+        let is_middle_on_card =
+            button == 1 && (card.is_some() || is_in(&target, ".react-flow__edge"));
         let moves_canvas = is_middle_on_card
             || (self.connection.peek().is_none()
                 && !is_in(&target, ".nopan")
@@ -341,7 +354,11 @@ impl Flow {
         let down = pointers_down(event);
         // Fingers that all came down now, or the mouse, begin anew.
         let is_new = !is_touch(event) || pointers_of(event).len() == down.len();
-        let before = if is_new { self.canvas_hold.take() } else { None };
+        let before = if is_new {
+            self.canvas_hold.take()
+        } else {
+            None
+        };
         drop(before);
         let is_first = self.canvas_hold.borrow().is_none();
         if is_first {
@@ -408,8 +425,9 @@ impl Flow {
             if !hold.is_moving {
                 let down = pointers_down(event);
                 let first_now = down.iter().find(|(finger, _)| *finger == hold.first);
-                let is_near = first_now
-                    .is_some_and(|(_, client)| distance(hold.start, *client) <= CLICK_DRAG_THRESHOLD_PX);
+                let is_near = first_now.is_some_and(|(_, client)| {
+                    distance(hold.start, *client) <= CLICK_DRAG_THRESHOLD_PX
+                });
                 if is_near && down.len() < 2 {
                     return;
                 }
@@ -485,7 +503,8 @@ impl Flow {
 
     /// `is_zoom_key_held` is about the key on the keyboard. A pinch on a touchpad says Ctrl as well, with no key.
     pub(super) fn wheel(&self, event: &web_sys::Event, is_zoom_key_held: bool) {
-        let (Some(event), Some(renderer)) = (event.dyn_ref::<WheelEvent>(), self.renderer.get()) else {
+        let (Some(event), Some(renderer)) = (event.dyn_ref::<WheelEvent>(), self.renderer.get())
+        else {
             return;
         };
         if target_of(event).is_some_and(|target| is_in(&target, ".nowheel")) {
@@ -522,7 +541,11 @@ impl Flow {
 
     // A card.
 
-    fn with_card<Found>(&self, key: &str, with: impl FnOnce(&mut CardHold) -> Found) -> Option<Found> {
+    fn with_card<Found>(
+        &self,
+        key: &str,
+        with: impl FnOnce(&mut CardHold) -> Found,
+    ) -> Option<Found> {
         let mut holds = self.card_holds.borrow_mut();
         holds.iter_mut().find(|hold| &*hold.key == key).map(with)
     }
@@ -548,7 +571,8 @@ impl Flow {
         if !before.iter().any(|by| by.is_some() == is_touch) {
             let (to_move, to_release) = (Rc::clone(&node.id), Rc::clone(&node.id));
             let moved = move |this: &Self, event: &web_sys::Event| this.move_card(&to_move, event);
-            let released = move |this: &Self, event: &web_sys::Event| this.release_card(&to_release, event);
+            let released =
+                move |this: &Self, event: &web_sys::Event| this.release_card(&to_release, event);
             listeners.extend(if is_touch {
                 self.finger_listeners(card, moved, released)
             } else {
@@ -577,7 +601,8 @@ impl Flow {
 
     fn move_card(&self, key: &Rc<str>, event: &web_sys::Event) {
         let changed = pointers_of(event);
-        let is_held = |hold: &mut CardHold| changed.iter().any(|(finger, _)| hold.by.contains(finger));
+        let is_held =
+            |hold: &mut CardHold| changed.iter().any(|(finger, _)| hold.by.contains(finger));
         if self.with_card(key, is_held) != Some(true) {
             return;
         }
@@ -666,7 +691,9 @@ impl Flow {
 
     /// Moves the canvas along while a card is held near its edge.
     fn auto_pan_card(&self, key: &Rc<str>) {
-        let step = self.with_card(key, |hold| (auto_pan(hold.pointer, hold.area.size), hold.last));
+        let step = self.with_card(key, |hold| {
+            (auto_pan(hold.pointer, hold.area.size), hold.last)
+        });
         let Some((movement, last)) = step else {
             return;
         };
@@ -693,7 +720,8 @@ impl Flow {
         let gone = pointers_of(event);
         let released = self.with_card(key, |hold| {
             let before = hold.by.len();
-            hold.by.retain(|by| !gone.iter().any(|(finger, _)| finger == by));
+            hold.by
+                .retain(|by| !gone.iter().any(|(finger, _)| finger == by));
             if hold.by.len() == before {
                 return None;
             }
@@ -905,10 +933,11 @@ impl Flow {
         let takes_links = classes.contains("connectable") && classes.contains("connectableend");
         let may_link = takes_links
             && handle_type == HandleType::Target
-            && self
-                .events
-                .get()
-                .is_some_and(|events| events.is_valid_connection.call((Rc::from(from), Rc::clone(&key))));
+            && self.events.get().is_some_and(|events| {
+                events
+                    .is_valid_connection
+                    .call((Rc::from(from), Rc::clone(&key)))
+            });
         let port = PortName {
             key,
             id: port.get_attribute("data-handleid"),
@@ -944,7 +973,9 @@ impl Flow {
             return;
         };
         if let (Some(target), Some(events)) = (&ended.target, self.events.get()) {
-            events.on_connect.call((Rc::clone(&ended.key), Rc::clone(target)));
+            events
+                .on_connect
+                .call((Rc::clone(&ended.key), Rc::clone(target)));
         }
         let mut connection = self.connection;
         if connection.peek().is_some() {
@@ -965,7 +996,9 @@ pub(super) fn listen(flow: &Flow, renderer: &WebElement) -> Vec<Listener> {
     let is_zoom_key_held = Rc::new(Cell::new(false));
     let press = |name: &'static str| {
         let (flow, is_space_held) = (flow.clone(), Rc::clone(&is_space_held));
-        Listener::bubble(target, name, move |event| flow.press(&event, is_space_held.get()))
+        Listener::bubble(target, name, move |event| {
+            flow.press(&event, is_space_held.get())
+        })
     };
     let mut listeners = vec![press("mousedown"), press("touchstart"), {
         let (flow, is_zoom_key_held) = (flow.clone(), Rc::clone(&is_zoom_key_held));
@@ -979,17 +1012,20 @@ pub(super) fn listen(flow: &Flow, renderer: &WebElement) -> Vec<Listener> {
     let Some(window) = page::window() else {
         return listeners;
     };
-    let hear = |name: &'static str, held: &Rc<Cell<bool>>, does: fn(&web_sys::Event) -> Option<bool>| {
-        let held = Rc::clone(held);
-        Listener::bubble(&window, name, move |event| {
-            if let Some(is_held) = does(&event) {
-                held.set(is_held);
-            }
-        })
-    };
+    let hear =
+        |name: &'static str, held: &Rc<Cell<bool>>, does: fn(&web_sys::Event) -> Option<bool>| {
+            let held = Rc::clone(held);
+            Listener::bubble(&window, name, move |event| {
+                if let Some(is_held) = does(&event) {
+                    held.set(is_held);
+                }
+            })
+        };
     listeners.extend([
         hear("keydown", &is_space_held, hold_space),
-        hear("keyup", &is_space_held, |event| is_space(event).then_some(false)),
+        hear("keyup", &is_space_held, |event| {
+            is_space(event).then_some(false)
+        }),
         hear("blur", &is_space_held, |_| Some(false)),
         hear("contextmenu", &is_space_held, |_| Some(false)),
         hear("keydown", &is_zoom_key_held, |event| {
@@ -1033,7 +1069,8 @@ fn hold_space(event: &web_sys::Event) -> Option<bool> {
     if target.as_ref().is_some_and(is_field) {
         return None;
     }
-    let is_control = target.is_some_and(|target| matches!(target.node_name().as_str(), "BUTTON" | "A"));
+    let is_control =
+        target.is_some_and(|target| matches!(target.node_name().as_str(), "BUTTON" | "A"));
     if !is_control {
         event.prevent_default();
     }
@@ -1042,13 +1079,20 @@ fn hold_space(event: &web_sys::Event) -> Option<bool> {
 
 /// Whether the keys belong to this element: something to type in, or what asks for them with `nokey`.
 pub(super) fn is_field(element: &WebElement) -> bool {
-    matches!(element.node_name().as_str(), "INPUT" | "SELECT" | "TEXTAREA")
-        || element.has_attribute("contenteditable")
+    matches!(
+        element.node_name().as_str(),
+        "INPUT" | "SELECT" | "TEXTAREA"
+    ) || element.has_attribute("contenteditable")
         || is_in(element, ".nokey")
 }
 
 /// The port a link that starts at a card comes from, for a port that asks how it stands to it.
-pub(super) fn is_port(port: &PortName, key: &str, id: Option<&str>, handle_type: HandleType) -> bool {
+pub(super) fn is_port(
+    port: &PortName,
+    key: &str,
+    id: Option<&str>,
+    handle_type: HandleType,
+) -> bool {
     &*port.key == key && port.id.as_deref() == id && port.handle_type == handle_type
 }
 

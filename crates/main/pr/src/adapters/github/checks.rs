@@ -49,16 +49,20 @@ fn identity_of(check: &GhStatusCheck) -> Option<[String; 4]> {
             workflow_name.clone().unwrap_or_default(),
             name.clone(),
         ]),
-        GhStatusCheck::StatusContext { context, .. } => {
-            Some(["status".to_owned(), context.clone(), String::new(), String::new()])
-        }
+        GhStatusCheck::StatusContext { context, .. } => Some([
+            "status".to_owned(),
+            context.clone(),
+            String::new(),
+            String::new(),
+        ]),
         GhStatusCheck::Other => None,
     }
 }
 
 fn started_at(check: &GhStatusCheck) -> &str {
     match check {
-        GhStatusCheck::CheckRun { started_at, .. } | GhStatusCheck::StatusContext { started_at, .. } => {
+        GhStatusCheck::CheckRun { started_at, .. }
+        | GhStatusCheck::StatusContext { started_at, .. } => {
             started_at.as_deref().unwrap_or_default()
         }
         GhStatusCheck::Other => "",
@@ -68,7 +72,9 @@ fn started_at(check: &GhStatusCheck) -> &str {
 /// `checkRunStatus`
 fn check_run_status(status: &str, conclusion: Option<&str>) -> PRCheckStatus {
     match (status, conclusion) {
-        ("COMPLETED", Some(conclusion)) if is_failed_conclusion(conclusion) => PRCheckStatus::Failed,
+        ("COMPLETED", Some(conclusion)) if is_failed_conclusion(conclusion) => {
+            PRCheckStatus::Failed
+        }
         ("COMPLETED", Some("SKIPPED" | "STALE")) => PRCheckStatus::Skipped,
         ("COMPLETED", Some(_)) => PRCheckStatus::Passed,
         _ => PRCheckStatus::Pending,
@@ -154,7 +160,9 @@ mod tests {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "actions-job-id") {
             case.assert_returns(&actions_job_id(&case.argument::<String>(0)));
         }
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "strip-actions-log-prefix") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "strip-actions-log-prefix")
+        {
             case.assert_returns(&strip_actions_log_prefix(&case.argument::<String>(0)));
         }
     }

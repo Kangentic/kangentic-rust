@@ -15,8 +15,8 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_automations::{
-    AbortSignal, AutomationFailureNotices, AutomationRunSummary, CheckConditions, ConditionsUnchecked,
-    StoppedMarks,
+    AbortSignal, AutomationFailureNotices, AutomationRunSummary, CheckConditions,
+    ConditionsUnchecked, StoppedMarks,
 };
 use kangentic_database::SystemStamps;
 use kangentic_ipc_handlers::git_stats_capture::GitStatsCapture;
@@ -31,20 +31,28 @@ use kangentic_ipc_helpers::idle_restart::SettingsRestart;
 use kangentic_ipc_helpers::live_session_fate::LiveSessionFates;
 use kangentic_ipc_helpers::spawn_failure::{LaunchReports, report_move_spawn_failure};
 use kangentic_ipc_helpers::task_git::outside::EarlyStart;
-use kangentic_ipc_helpers::task_git::{CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask, TaskGit};
+use kangentic_ipc_helpers::task_git::{
+    CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask, TaskGit,
+};
 use kangentic_ipc_helpers::task_profile::load_task_profile;
 use kangentic_ipc_helpers::task_windows::TaskWindows;
-use kangentic_ipc_task_handlers::launches::{AgentLaunches, ConversationStart, EntryStart, TaskProject};
+use kangentic_ipc_task_handlers::launches::{
+    AgentLaunches, ConversationStart, EntryStart, TaskProject,
+};
 use kangentic_ipc_task_handlers::launches_in_app::AppLaunches;
 use kangentic_ipc_task_handlers::own_call_turn_wait::OwnTurns;
 use kangentic_ipc_task_handlers::task_move::outside::{
-    ColumnGroup, ColumnGroups, EarlyLaunch, MoveAnalytics, MovePush, MoveStart, MoveStarts, MoveWindow,
-    SessionNumbers, SettingsRestarts, StartTold, Work,
+    ColumnGroup, ColumnGroups, EarlyLaunch, MoveAnalytics, MovePush, MoveStart, MoveStarts,
+    MoveWindow, SessionNumbers, SettingsRestarts, StartTold, Work,
 };
-use kangentic_ipc_task_handlers::task_move::parts_in_app::{AppBelongings, AppMoveVariables, ShellPaneEnds};
+use kangentic_ipc_task_handlers::task_move::parts_in_app::{
+    AppBelongings, AppMoveVariables, ShellPaneEnds,
+};
 use kangentic_ipc_task_handlers::task_move::{MoveParts, TaskMover};
 use kangentic_ipc_task_handlers::task_move_controllers::MovesInFlight;
-use kangentic_shared_types::{BoardProfile, LaunchStartPath, Project, SessionRecord, Swimlane, Task, ipc};
+use kangentic_shared_types::{
+    BoardProfile, LaunchStartPath, Project, SessionRecord, Swimlane, Task, ipc,
+};
 use kangentic_transition_engine::main_thread::MainThread;
 use kangentic_transition_engine::spawn_progress::SpawnPhase;
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
@@ -306,7 +314,12 @@ struct Numbers {
 
 impl SessionNumbers for Numbers {
     /// It reports its own failure, as in the original, so it has none to give back.
-    fn capture(&self, project_id: &str, session_id: &str, record: &SessionRecord) -> Result<(), Failure> {
+    fn capture(
+        &self,
+        project_id: &str,
+        session_id: &str,
+        record: &SessionRecord,
+    ) -> Result<(), Failure> {
         self.metrics.capture_session_metrics(
             project_id,
             session_id,
@@ -327,7 +340,13 @@ impl SessionNumbers for Numbers {
             .refine_transcript_tool_counts(project_id, session_id, record_id);
     }
 
-    fn capture_churn(&self, project: &TaskProject, task: &Task, record_id: &str, base_branch: &str) {
+    fn capture_churn(
+        &self,
+        project: &TaskProject,
+        task: &Task,
+        record_id: &str,
+        base_branch: &str,
+    ) {
         let path = project.path.as_deref();
         self.churn
             .capture_git_churn(task, &project.id, record_id, path, Some(base_branch));
@@ -352,9 +371,9 @@ impl SettingsRestarts for Resends {
                 resume_prompt: Some(resume_prompt),
                 ..RestartRequest::idle(SpawnPhase::ResendingCommand)
             };
-            let restarting = self
-                .0
-                .restart_for_settings_change(&project.id, path, task_id, request);
+            let restarting =
+                self.0
+                    .restart_for_settings_change(&project.id, path, task_id, request);
             Ok(restarting.await == SettingsRestart::Restarted)
         })
     }
@@ -417,7 +436,12 @@ impl MoveStarts for WorktreeOnly {
         None
     }
 
-    fn ensure_branch(&self, project: &TaskProject, task: &SharedTask, told: StartTold) -> Work<'static, ()> {
+    fn ensure_branch(
+        &self,
+        project: &TaskProject,
+        task: &SharedTask,
+        told: StartTold,
+    ) -> Work<'static, ()> {
         let (git, project, task) = (self.git.clone(), project.clone(), task.borrow().clone());
         Box::pin(async move {
             let stop = TokenOf::from(&told.signal);
@@ -461,7 +485,12 @@ impl AgentLaunches for WorktreeOnly {
 
     fn profile(&self, project: &TaskProject, task: &Task) -> Option<BoardProfile> {
         let profile_id = task.profile_id.as_deref();
-        load_task_profile(&*self.git.profiles, &task.id, profile_id, project.path.as_deref())
+        load_task_profile(
+            &*self.git.profiles,
+            &task.id,
+            profile_id,
+            project.path.as_deref(),
+        )
     }
 
     fn overrides(&self, _: &Task, _: Option<&Swimlane>, _: Option<&Project>) -> SpawnOverrides {
@@ -536,7 +565,10 @@ mod tests {
             };
             let resends = Resends(reconcile);
             let sent = resends.resend(&project, "task", "Go on".to_owned());
-            timeout(Duration::from_secs(5), sent).await.unwrap().unwrap()
+            timeout(Duration::from_secs(5), sent)
+                .await
+                .unwrap()
+                .unwrap()
         };
         // The task has no session, so nothing stands in the way of its next start.
         assert!(LocalSet::new().run_until(work).await);

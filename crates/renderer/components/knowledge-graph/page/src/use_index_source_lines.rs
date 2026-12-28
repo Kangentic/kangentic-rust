@@ -20,7 +20,10 @@ pub fn use_index_source_lines(
 ) -> Vec<CardSource> {
     let app = use_knowledge_graph_app();
     let (config, agents) = use_store(app.configs.store(), |state| {
-        (state.config.knowledge_graph.clone(), state.agent_list.clone())
+        (
+            state.config.knowledge_graph.clone(),
+            state.agent_list.clone(),
+        )
     });
     let config = config.as_ref();
     let semantic_on = semantic_available && app.computer.knowledge_graph_on(config);

@@ -29,7 +29,10 @@ pub async fn upsert_document_in_turns<Turn: Future<Output = ()>>(
     let (mut written, later) = database.with(|connection| {
         let store = RetrievalStore::new(connection);
         let (deleted_ids, mut tail) = store.keep_the_same(document, chunks, from_seq)?;
-        let at_once = deleted_ids.len().max(1).next_multiple_of(CHUNKS_PER_TRANSACTION);
+        let at_once = deleted_ids
+            .len()
+            .max(1)
+            .next_multiple_of(CHUNKS_PER_TRANSACTION);
         let later = tail.split_off(at_once.min(tail.len()));
         let written = UpsertedDocument {
             inserted_ids: store.insert_chunks(document, &tail, &now)?,

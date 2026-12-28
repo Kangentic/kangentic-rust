@@ -175,9 +175,14 @@ impl Story {
 }
 
 fn reset(main: &FakeMain, status: Option<&str>, events: Option<&str>) {
-    let (thread, status, events) = (main.main(), status.map(str::to_owned), events.map(str::to_owned));
-    main.main()
-        .spawn(async move { reset_status_files(&thread, status.as_deref(), events.as_deref()).await });
+    let (thread, status, events) = (
+        main.main(),
+        status.map(str::to_owned),
+        events.map(str::to_owned),
+    );
+    main.main().spawn(async move {
+        reset_status_files(&thread, status.as_deref(), events.as_deref()).await
+    });
     main.settle();
 }
 
@@ -194,7 +199,10 @@ fn a_reset_skips_a_file_it_cannot_write() {
     let main = FakeMain::with_files(&[(EVENTS, "old")]);
     main.disk.set_broken(STATUS, Some(ErrorKind::NotFound));
     reset(&main, Some(STATUS), Some(EVENTS));
-    assert_eq!(main.disk.texts(), [(EVENTS.to_owned(), String::new())].into());
+    assert_eq!(
+        main.disk.texts(),
+        [(EVENTS.to_owned(), String::new())].into()
+    );
     main.disk.append(EVENTS, "new");
     reset(&main, Some(""), None);
     assert_eq!(main.disk.texts()[EVENTS], "new");
@@ -211,7 +219,10 @@ fn an_attach_writes_nothing_and_reads_what_is_there() {
         json!(["asked", "early usage", null]),
     ];
     assert_eq!(told, usage);
-    assert_eq!(story.after_flush(), [json!(["events", ["early"], ["early"]])]);
+    assert_eq!(
+        story.after_flush(),
+        [json!(["events", ["early"], ["early"]])]
+    );
     assert_eq!(story.main.disk.texts()[STATUS], "early usage");
 }
 
@@ -340,7 +351,11 @@ fn a_status_read_that_lands_after_a_later_one_started_is_dropped() {
     story.attach_with(|options| options.events_output_path = None);
     // The attach's own read has the old text, and waits for its turn on this thread.
     story.reader.on_status_change(SESSION);
-    assert!(story.during(|| assert!(story.main.tasks.run_job())).is_empty());
+    assert!(
+        story
+            .during(|| assert!(story.main.tasks.run_job()))
+            .is_empty()
+    );
     story.write(STATUS, "usage new");
     let told = story.during(|| story.main.settle());
     assert_eq!(told[0], json!(["usage", "usage new"]));
@@ -372,7 +387,10 @@ fn an_events_read_of_an_earlier_attachment_is_dropped() {
         }
         story.reader.detach_without_cleanup(SESSION);
         story.attach_with(|options| options.status_output_path = None);
-        assert!(story.during(|| story.main.settle()).is_empty(), "{jobs_done}");
+        assert!(
+            story.during(|| story.main.settle()).is_empty(),
+            "{jobs_done}"
+        );
         assert_eq!(story.after_flush(), [json!(["events", ["one"], ["one"]])]);
     }
 }
@@ -404,7 +422,10 @@ fn an_agent_taken_back_is_read_from_the_end() {
         options.events_from_end = true;
     });
     assert!(story.after_flush().is_empty());
-    assert_eq!(story.after_events("new\n"), [json!(["events", ["new"], ["new"]])]);
+    assert_eq!(
+        story.after_events("new\n"),
+        [json!(["events", ["new"], ["new"]])]
+    );
 }
 
 #[test]
@@ -431,7 +452,10 @@ fn an_agent_without_a_hook_has_its_lines_passed_on() {
     let story = Story::new(&[(STATUS, "usage"), (EVENTS, "")]);
     story.attach_with(|options| options.hook = None);
     assert_eq!(*story.main.watches.paths.borrow(), [EVENTS]);
-    assert_eq!(story.after_events("raw\n"), [json!(["events", ["raw"], []])]);
+    assert_eq!(
+        story.after_events("raw\n"),
+        [json!(["events", ["raw"], []])]
+    );
 }
 
 #[test]
@@ -441,7 +465,9 @@ fn a_line_that_cannot_be_read_is_reported_and_drops_what_was_read_with_it() {
         story.after_events("one\nbreaks\n"),
         [
             json!("report events_dispatch TypeError"),
-            json!("[status-file-reader] Events for session- failed to dispatch TypeError: cannot read it"),
+            json!(
+                "[status-file-reader] Events for session- failed to dispatch TypeError: cannot read it"
+            ),
         ]
     );
     story.main.disk.append(EVENTS, "breaks\n");
@@ -454,7 +480,10 @@ fn a_line_that_cannot_be_read_is_reported_and_drops_what_was_read_with_it() {
             ),
         ]
     );
-    assert_eq!(story.after_events("two\n"), [json!(["events", ["two"], ["two"]])]);
+    assert_eq!(
+        story.after_events("two\n"),
+        [json!(["events", ["two"], ["two"]])]
+    );
 }
 
 #[test]
@@ -484,7 +513,10 @@ fn the_read_at_the_exit_takes_the_place_of_the_one_under_way() {
             [json!(["events", lines, lines])],
             "{jobs_done}"
         );
-        assert!(story.during(|| story.main.settle()).is_empty(), "{jobs_done}");
+        assert!(
+            story.during(|| story.main.settle()).is_empty(),
+            "{jobs_done}"
+        );
         assert_eq!(
             story.after_events("four\n"),
             [json!(["events", ["four"], ["four"]])]

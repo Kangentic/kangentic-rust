@@ -87,8 +87,13 @@ pub async fn reset_status_files(
     status_output_path: Option<&str>,
     events_output_path: Option<&str>,
 ) {
-    let paths = [status_output_path, events_output_path].into_iter().flatten();
-    let paths: Vec<String> = paths.filter(|path| !path.is_empty()).map(str::to_owned).collect();
+    let paths = [status_output_path, events_output_path]
+        .into_iter()
+        .flatten();
+    let paths: Vec<String> = paths
+        .filter(|path| !path.is_empty())
+        .map(str::to_owned)
+        .collect();
     main.with_files(move |files| {
         for path in paths {
             let _ = files.write(&path, b"");
@@ -218,7 +223,8 @@ impl StatusFileReader {
             && attached.hook.is_some()
         {
             let watcher = self.watch(path, STATUS_DEBOUNCE, &attached, Self::on_status_change);
-            *attached.status_watcher.borrow_mut() = Some(FileWatcher::new(self.main.clone(), watcher));
+            *attached.status_watcher.borrow_mut() =
+                Some(FileWatcher::new(self.main.clone(), watcher));
             self.on_status_change(options.session_id);
         }
         if let Some(path) = &attached.events_output_path {
@@ -233,7 +239,8 @@ impl StatusFileReader {
                     this.has_new_events(&attached).await
                 })
             }));
-            *attached.events_watcher.borrow_mut() = Some(FileWatcher::new(self.main.clone(), watcher));
+            *attached.events_watcher.borrow_mut() =
+                Some(FileWatcher::new(self.main.clone(), watcher));
 
             if let Some(session_directory) = not_empty(options.wsl_hook_session_directory) {
                 let inbox = self.wsl_inbox(session_directory, path, options.session_id);
@@ -243,7 +250,12 @@ impl StatusFileReader {
         }
     }
 
-    fn wsl_inbox(&self, session_directory: String, events_path: &str, session_id: &str) -> Rc<WslHookInbox> {
+    fn wsl_inbox(
+        &self,
+        session_directory: String,
+        events_path: &str,
+        session_id: &str,
+    ) -> Rc<WslHookInbox> {
         let (this, session_id) = (self.this.clone(), session_id.to_owned());
         let options = WslHookInboxOptions {
             session_directory,
@@ -371,7 +383,8 @@ impl StatusFileReader {
         let Some(attached) = self.find(session_id) else {
             return;
         };
-        let (Some(path), Some(hook)) = (attached.status_output_path.clone(), attached.hook.clone()) else {
+        let (Some(path), Some(hook)) = (attached.status_output_path.clone(), attached.hook.clone())
+        else {
             return;
         };
         let sequence = attached.status_read_sequence.get() + 1;
@@ -404,7 +417,8 @@ impl StatusFileReader {
             }
             Ok(None) => {}
             Err(error) => {
-                self.reporter.report(&error, at_stage("status_usage_dispatch"));
+                self.reporter
+                    .report(&error, at_stage("status_usage_dispatch"));
             }
         }
     }
@@ -415,7 +429,11 @@ impl StatusFileReader {
             return;
         }
         let previous = attached.last_status_raw.borrow().clone();
-        let events = match hook.parse_status_events(raw, previous.as_deref(), self.main.timers.now_ms()) {
+        let events = match hook.parse_status_events(
+            raw,
+            previous.as_deref(),
+            self.main.timers.now_ms(),
+        ) {
             Ok(Some(events)) => events,
             Ok(None) => return,
             Err(error) => {
@@ -493,13 +511,18 @@ impl StatusFileReader {
     async fn read_new_events(&self, attached: &Rc<Attached>) {
         let session_id = &attached.session_id;
         let generation = attached.events_generation.get();
-        let is_wanted = || self.is_current(attached) && generation == attached.events_generation.get();
+        let is_wanted =
+            || self.is_current(attached) && generation == attached.events_generation.get();
         let Some(path) = attached.events_output_path.clone().filter(|_| is_wanted()) else {
             return;
         };
         let to_stat = path.clone();
         // A read that fails is made again by the next poll.
-        let Ok(stat) = self.main.with_files(move |files| files.stat(&to_stat)).await else {
+        let Ok(stat) = self
+            .main
+            .with_files(move |files| files.stat(&to_stat))
+            .await
+        else {
             return;
         };
         if !is_wanted() {

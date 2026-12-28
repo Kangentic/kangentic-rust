@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::messages::git::{OnDiffChanged, SubscribeDiff, UnsubscribeDiff};
+use kangentic_artifact_viewer::bridge::messages::git::{
+    OnDiffChanged, SubscribeDiff, UnsubscribeDiff,
+};
 use kangentic_artifact_viewer::bridge::messages::pop_out::Open;
 use kangentic_artifact_viewer::bridge::messages::sessions::OnRemoved;
 use kangentic_i18n::{language, t};
@@ -17,8 +19,8 @@ use kangentic_shared_domain::command_terminal::{
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::sessions::is_live_session_status;
 use kangentic_shared_types::{
-    COMMAND_RAIL_DEFAULT_WIDTH_PX, CommandTerminalHistoryEntry, PopOutDescriptor, PopOutProjectParams,
-    SerializedWorkspace,
+    COMMAND_RAIL_DEFAULT_WIDTH_PX, CommandTerminalHistoryEntry, PopOutDescriptor,
+    PopOutProjectParams, SerializedWorkspace,
 };
 use kangentic_ui_common::page::{self, ElementRef, Listener, WebEvent, use_element_ref};
 use kangentic_ui_hooks::reactive::{use_effect_with, use_store};
@@ -33,9 +35,13 @@ use kangentic_ui_window_manager::components::{WindowManagerLayer, portal_host};
 use kangentic_ui_window_manager::context::WindowManagerLayerOptions;
 use kangentic_ui_window_manager::persistence::workspace_saver::{WorkspaceSaver, WorkspaceTarget};
 use kangentic_ui_window_manager::store::geometry::ContainerSize;
-use kangentic_ui_window_manager::store::window_store::{OpenWindow, WindowManager, WindowStoreState};
+use kangentic_ui_window_manager::store::window_store::{
+    OpenWindow, WindowManager, WindowStoreState,
+};
 use kangentic_ui_window_manager::terminal::browser::PageElement;
-use kangentic_ui_window_manager::tiling::host_arrangement::{is_host_arranged, window_ids_in_reading_order};
+use kangentic_ui_window_manager::tiling::host_arrangement::{
+    is_host_arranged, window_ids_in_reading_order,
+};
 use kangentic_ui_window_manager::tiling::resolve_layout::{TILE_GAP_PX, held_split_sizes};
 use kangentic_ui_window_manager::{ManagedWindow, WindowContentKind};
 use web_sys::Element as WebElement;
@@ -81,7 +87,9 @@ pub(crate) fn change_layout_around(
     change: impl FnOnce(),
 ) {
     let scope = terminal_layout_scope_of(element.map(PageElement).as_ref());
-    page.windows.layouts.run_layout_change(scope.as_ref(), change);
+    page.windows
+        .layouts
+        .run_layout_change(scope.as_ref(), change);
 }
 
 pub(crate) fn find(selector: &str) -> Option<WebElement> {
@@ -162,13 +170,20 @@ pub fn use_close_command_window_on_removal(page: &CommandTerminalPage) {
 pub fn arrange_command_terminals(page: &CommandTerminalPage) {
     let manager = windows_of(page);
     let state = manager.get();
-    if is_host_arranged(&state.windows, state.tile_tree.as_ref(), state.tile_tree_rect) {
+    if is_host_arranged(
+        &state.windows,
+        state.tile_tree.as_ref(),
+        state.tile_tree_rect,
+    ) {
         return;
     }
     let live_ids: Vec<&String> = state.live_windows().map(|window| &window.id).collect();
     let placed = window_ids_in_reading_order(state.tile_tree.as_ref());
     let mut ids: Vec<&String> = placed.iter().filter(|id| live_ids.contains(id)).collect();
-    let rest: Vec<&String> = live_ids.into_iter().filter(|id| !ids.contains(id)).collect();
+    let rest: Vec<&String> = live_ids
+        .into_iter()
+        .filter(|id| !ids.contains(id))
+        .collect();
     ids.extend(rest);
     manager.arrange_tiles(&ids);
 }
@@ -208,7 +223,10 @@ fn in_place_candidate_slot(state: &WindowStoreState) -> Option<String> {
 
 /// Whether nobody typed into the terminal of a slot yet.
 fn is_slot_unused(state: &SessionState, project_id: &str, slot: &str) -> bool {
-    let Some(entry) = state.transient_sessions.get(&transient_key(project_id, slot)) else {
+    let Some(entry) = state
+        .transient_sessions
+        .get(&transient_key(project_id, slot))
+    else {
         return true;
     };
     let session = state
@@ -302,7 +320,9 @@ pub fn restore_command_windows(page: &CommandTerminalPage) {
         return;
     }
     let project_id = page.project_id();
-    if select_live_command_terminal_slots(&page.sessions.get().sessions, project_id.as_deref()).is_empty() {
+    if select_live_command_terminal_slots(&page.sessions.get().sessions, project_id.as_deref())
+        .is_empty()
+    {
         return;
     }
     let configs = page.configs.get();
@@ -330,7 +350,8 @@ pub fn show_landed_start(page: &CommandTerminalPage, project_id: &str, slot: &st
     let is_paired = sessions
         .transient_sessions
         .contains_key(&transient_key(project_id, slot));
-    let is_live = || select_live_command_terminal_slots(&sessions.sessions, Some(project_id)).contains(slot);
+    let is_live =
+        || select_live_command_terminal_slots(&sessions.sessions, Some(project_id)).contains(slot);
     if !is_paired || !is_live() {
         return;
     }
@@ -366,17 +387,19 @@ fn use_adopt_late_terminals(page: &CommandTerminalPage) {
 /// Keeps the windows tiled, and forgets what was asked for a slot that has no window any more.
 fn arrange_on_population_change(page: &CommandTerminalPage) -> Subscription {
     let page = page.clone();
-    windows_of(&page.clone()).store().subscribe(move |state, _| {
-        arrange_command_terminals(&page);
-        let Some(project_id) = page.project_id() else {
-            return;
-        };
-        let window_slots = slots_of(state);
-        page.sessions.set(|sessions| {
-            sessions.drop_command_terminal_resumes_except(&project_id, &window_slots);
-            sessions.drop_command_terminal_prompts_except(&project_id, &window_slots);
-        });
-    })
+    windows_of(&page.clone())
+        .store()
+        .subscribe(move |state, _| {
+            arrange_command_terminals(&page);
+            let Some(project_id) = page.project_id() else {
+                return;
+            };
+            let window_slots = slots_of(state);
+            page.sessions.set(|sessions| {
+                sessions.drop_command_terminal_resumes_except(&project_id, &window_slots);
+                sessions.drop_command_terminal_prompts_except(&project_id, &window_slots);
+            });
+        })
 }
 
 /// The windows in the order the rail lists them, and the one in front.
@@ -425,7 +448,10 @@ impl WorkspaceTarget for CommandWorkspace {
 }
 
 fn persist_command_workspace(page: &CommandTerminalPage) -> Subscription {
-    let saver = WorkspaceSaver::new(CommandWorkspace(page.clone()), Rc::clone(&page.windows.timers));
+    let saver = WorkspaceSaver::new(
+        CommandWorkspace(page.clone()),
+        Rc::clone(&page.windows.timers),
+    );
     let follows = windows_of(page).store().subscribe({
         let saver = saver.clone();
         move |_, _| saver.on_change()
@@ -441,7 +467,11 @@ fn persist_command_workspace(page: &CommandTerminalPage) -> Subscription {
 }
 
 /// Tells when the last window goes.
-fn follow_emptied(page: &CommandTerminalPage, screens: Screens, onemptied: Callback<()>) -> Subscription {
+fn follow_emptied(
+    page: &CommandTerminalPage,
+    screens: Screens,
+    onemptied: Callback<()>,
+) -> Subscription {
     let count = Cell::new(windows_of(page).get().windows.len());
     windows_of(page).store().subscribe(move |state, _| {
         let before = count.replace(state.windows.len());
@@ -453,7 +483,11 @@ fn follow_emptied(page: &CommandTerminalPage, screens: Screens, onemptied: Callb
 }
 
 /// Reads the branch of the project again whenever its files change.
-fn track_head_branch(page: &CommandTerminalPage, project_id: String, project_path: &str) -> Subscription {
+fn track_head_branch(
+    page: &CommandTerminalPage,
+    project_id: String,
+    project_path: &str,
+) -> Subscription {
     let project_root = resolve_project_root(project_path).to_owned();
     let refresh = {
         let (page, project_root) = (page.clone(), project_root.clone());
@@ -633,7 +667,10 @@ impl LayerActions {
         }
     }
 
-    pub(crate) fn start_in_next_slot(&self, refused: &RefusedCommandTerminalStart) -> NextSlotOutcome {
+    pub(crate) fn start_in_next_slot(
+        &self,
+        refused: &RefusedCommandTerminalStart,
+    ) -> NextSlotOutcome {
         let page = &self.page;
         let area = self.terminal_area.as_ref().and_then(ElementRef::get);
         let is_shown = area.is_some_and(|area| area.is_connected());
@@ -696,13 +733,18 @@ impl LayerActions {
         page.sessions
             .set(|state| state.clear_command_terminal_reveal(session_id));
         let state = page.sessions.get();
-        let session = state.sessions.iter().find(|session| session.id == session_id);
+        let session = state
+            .sessions
+            .iter()
+            .find(|session| session.id == session_id);
         let live = session.filter(|session| is_live_session_status(session.status));
         let slot = live.and_then(|session| session.command_terminal_slot.as_ref()?.as_deref());
         let Some(slot) = slot.filter(|slot| !slot.is_empty()) else {
             return;
         };
-        self.change_layout(|| self.bring_to_front(&open_command_terminal_window_in_slot(page, slot)));
+        self.change_layout(|| {
+            self.bring_to_front(&open_command_terminal_window_in_slot(page, slot))
+        });
         page.window.claim_arrival_focus(session_id);
     }
 
@@ -802,7 +844,10 @@ fn use_terminals_starting(page: &CommandTerminalPage, project_id: Option<&str>) 
 /// The windows of the Command Terminal, with their rail. It needs a [`CommandTerminalPage`] and the windows' app
 /// around it.
 #[component]
-pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: CommandTerminalHost) -> Element {
+pub fn CommandTerminalLayer(
+    onhide: Callback<()>,
+    #[props(default)] host: CommandTerminalHost,
+) -> Element {
     let page = use_command_terminal_page();
     let manager = windows_of(&page).clone();
     let layer_root = use_hook(|| {
@@ -830,8 +875,10 @@ pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: Comman
         onhide.call(());
     });
 
-    let grid_minimum = command_terminal_grid_minimum(terminal_count, expanded, COMMAND_TERMINAL_FLOOR);
-    let place_grid_minimum = command_terminal_grid_minimum(terminal_count, false, COMMAND_TERMINAL_FLOOR);
+    let grid_minimum =
+        command_terminal_grid_minimum(terminal_count, expanded, COMMAND_TERMINAL_FLOOR);
+    let place_grid_minimum =
+        command_terminal_grid_minimum(terminal_count, false, COMMAND_TERMINAL_FLOOR);
     let rail_minimum_width = if rail_folded {
         COMMAND_RAIL_COLLAPSED_WIDTH_PX.get()
     } else {
@@ -910,7 +957,9 @@ pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: Comman
             let actions = actions();
             let is_here = project_id.is_some() && actions.page.project_id() == *project_id;
             let reveal = reveal.as_ref().filter(|_| is_here);
-            if let Some(reveal) = reveal.filter(|reveal| Some(&reveal.project_id) == project_id.as_ref()) {
+            if let Some(reveal) =
+                reveal.filter(|reveal| Some(&reveal.project_id) == project_id.as_ref())
+            {
                 actions.reveal(&reveal.session_id);
             }
         }

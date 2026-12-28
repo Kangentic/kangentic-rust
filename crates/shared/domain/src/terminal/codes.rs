@@ -161,7 +161,8 @@ impl Lines {
     }
 
     fn drop_spaces(&mut self) {
-        self.text.truncate(self.text.trim_end_matches([' ', '\t']).len());
+        self.text
+            .truncate(self.text.trim_end_matches([' ', '\t']).len());
     }
 
     pub(super) fn finish(mut self) -> String {

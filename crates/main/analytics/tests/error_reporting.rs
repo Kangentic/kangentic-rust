@@ -12,13 +12,14 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use common::{
-    MemoryFiles, PausedClock, SQLITE_BUSY_REPORT_DELAY_MS, cases, path_patterns, run_uptime, tags, wait,
+    MemoryFiles, PausedClock, SQLITE_BUSY_REPORT_DELAY_MS, cases, path_patterns, run_uptime, tags,
+    wait,
 };
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::crash_notice::CrashNoticeHolder;
 use kangentic_analytics::analytics::error_reporting::{
-    Attachment, AttachmentData, Capture, CaptureLevel, Captured, ErrorReporting, ErrorSink, ErrorSinkOff,
-    ReportSurroundings, ReportedApp, SDK_OPTIONS, SdkOptions, is_ignored_error,
+    Attachment, AttachmentData, Capture, CaptureLevel, Captured, ErrorReporting, ErrorSink,
+    ErrorSinkOff, ReportSurroundings, ReportedApp, SDK_OPTIONS, SdkOptions, is_ignored_error,
 };
 use kangentic_analytics::analytics::error_reporting::{DialResult, RelayDialOutcome};
 use kangentic_analytics::analytics::event::ErrorEvent;
@@ -212,7 +213,9 @@ impl App {
             is_packaged: self.is_packaged,
             home_directory: self.home_directory.to_owned(),
             hard_shutdown_deadline_ms: DEADLINE,
-            sqlite_busy_report_delay: Duration::from_millis(SQLITE_BUSY_REPORT_DELAY_MS.unsigned_abs()),
+            sqlite_busy_report_delay: Duration::from_millis(
+                SQLITE_BUSY_REPORT_DELAY_MS.unsigned_abs(),
+            ),
             folder_patterns: Box::new(path_patterns),
         };
         let reporting = ErrorReporting::new(
@@ -385,7 +388,10 @@ fn messages_that_are_never_sent() {
         ("'Utility' process exited with 'abnormal-exit'", true),
         ("'renderer' process exited with 'crashed'", false),
         ("'browser-guest' process exited with 'abnormal-exit'", true),
-        ("'artifact-viewer' process exited with 'abnormal-exit'", true),
+        (
+            "'artifact-viewer' process exited with 'abnormal-exit'",
+            true,
+        ),
         ("'GPU' process exited with 'abnormal-exit'", true),
         ("'GPU' process exited with 'launch-failed'", false),
         ("'GPU' process exited with 'crashed'", false),
@@ -520,7 +526,9 @@ async fn messages_and_what_later_reports_carry() {
     assert_eq!(world.sink.others(), expected);
 
     let crash = crash_of_the_last_run();
-    world.reporting.on_sent(crash.as_object().unwrap(), Some(200));
+    world
+        .reporting
+        .on_sent(crash.as_object().unwrap(), Some(200));
     // Which events make a notice is the holder's to say, and recorded with it.
     let direct = CrashNoticeHolder::new(PausedClock::start());
     direct.on_sent_event(crash.as_object().unwrap(), Some(200));
@@ -576,7 +584,9 @@ async fn a_report_of_a_locked_database_waits_for_who_held_it() {
     let held = Arc::new(Mutex::new("none"));
     let holder = Arc::clone(&held);
     let source = move || Ok(tags([("retrieval_longest_hold", *holder.lock().unwrap())]));
-    world.reporting.set_sqlite_busy_source(Some(Arc::new(source)));
+    world
+        .reporting
+        .set_sqlite_busy_source(Some(Arc::new(source)));
 
     assert!(report(busy()));
     let mut own_window = busy();
@@ -597,7 +607,10 @@ async fn a_report_of_a_locked_database_waits_for_who_held_it() {
     assert_eq!(sent["app_focused"], "yes");
     assert_eq!(sent["source"], "metrics_snapshot");
     let holders = json!({ "sqlite_busy": { "retrieval_longest_hold": "5-10s" } });
-    assert_eq!(serde_json::to_value(&captures[0].contexts).unwrap(), holders);
+    assert_eq!(
+        serde_json::to_value(&captures[0].contexts).unwrap(),
+        holders
+    );
     assert_eq!(captures[1].tags["main_window"], "caller_value");
 
     // At once, for the database every project shares.
@@ -679,7 +692,10 @@ async fn a_failed_gpu_start_is_dropped_only_while_quitting() {
 
 fn dump(packed: &Value) -> Vec<u8> {
     let mut dump = STANDARD.decode(packed["start"].as_str().unwrap()).unwrap();
-    dump.resize(usize::try_from(packed["length"].as_u64().unwrap()).unwrap(), 0);
+    dump.resize(
+        usize::try_from(packed["length"].as_u64().unwrap()).unwrap(),
+        0,
+    );
     dump
 }
 
@@ -747,8 +763,11 @@ async fn the_dump_of_another_program_stays_here() {
         };
         let mut expected = event.clone();
         restore_own_renderer_process_tag(&mut expected);
-        let owner =
-            correct_native_crash_event(&mut expected, read_minidump_identity(&dump).as_ref(), &context);
+        let owner = correct_native_crash_event(
+            &mut expected,
+            read_minidump_identity(&dump).as_ref(),
+            &context,
+        );
 
         let app = App {
             platform,
@@ -773,7 +792,14 @@ async fn the_dump_of_another_program_stays_here() {
         let sent = world.reporting.before_send(event, &mut attachments);
         assert_eq!(sent.unwrap(), expected);
         let left = attachments.len();
-        assert_eq!(left, if owner == NativeCrashOwner::Foreign { 2 } else { 4 });
+        assert_eq!(
+            left,
+            if owner == NativeCrashOwner::Foreign {
+                2
+            } else {
+                4
+            }
+        );
         owners[usize::from(owner == NativeCrashOwner::Foreign)] += 1;
     }
     assert!(owners[0] > 20 && owners[1] > 20, "{owners:?}");
@@ -800,5 +826,8 @@ async fn a_warning_about_another_program_has_no_folders_of_the_user() {
     assert_eq!(sent["tags"]["working_directory"], "~\\project");
     assert_eq!(sent["contexts"]["app"]["app_path"], "~\\project");
     assert!(dumps.is_empty());
-    assert_eq!(world.reporting.redact_text("in C:\\Users\\dev\\x"), "in ~\\x");
+    assert_eq!(
+        world.reporting.redact_text("in C:\\Users\\dev\\x"),
+        "in ~\\x"
+    );
 }

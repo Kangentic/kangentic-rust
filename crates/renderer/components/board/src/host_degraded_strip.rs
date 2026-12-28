@@ -24,7 +24,8 @@ pub fn HostDegradedStrip(project: Shared<Project>) -> Element {
         .map(|remote| remote.host_id.as_str())
         .filter(|host_id| !host_id.is_empty());
     let status = host_id.and_then(|host_id| hosts.iter().find(|status| status.host.id == host_id));
-    let Some(status) = status.filter(|status| status.state != SshHostConnectionState::Connected) else {
+    let Some(status) = status.filter(|status| status.state != SshHostConnectionState::Connected)
+    else {
         return VNode::empty();
     };
     let host_name = status.host.name.as_str();

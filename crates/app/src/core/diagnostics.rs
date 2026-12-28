@@ -30,12 +30,15 @@ use kangentic_ipc_task_handlers::leftover_processes::{
 use kangentic_ipc_task_handlers::monitor::{
     AppMonitorReads, MonitorMessages, MonitorParts, MonitorPushes, track_peeks,
 };
-use kangentic_monitor::{ManagedSession, MonitorProjects, MonitorSessions, ProjectSettings, SessionSignal};
+use kangentic_monitor::{
+    ManagedSession, MonitorProjects, MonitorSessions, ProjectSettings, SessionSignal,
+};
 use kangentic_pop_out::MessageTarget as _;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AppConfig, LeftoverStopOutcome, MonitorSnapshot, Number, Project,
-    SessionEvent, SessionRecord, SessionUsage, Swimlane, Task, TaskDetailBundleShortcut, Workflow, ipc,
+    ActivityReason, ActivityState, AppConfig, LeftoverStopOutcome, MonitorSnapshot, Number,
+    Project, SessionEvent, SessionRecord, SessionUsage, Swimlane, Task, TaskDetailBundleShortcut,
+    Workflow, ipc,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::{Databases, Projects};
@@ -98,7 +101,12 @@ impl DiagnosticSide {
 }
 
 /// The monitor, which hears of each change of a board and of a workflow.
-fn monitor(desk: &Desk, shared: &Shared, sides: &Sides<'_>, browsers: &BrowserSide) -> MonitorMessages {
+fn monitor(
+    desk: &Desk,
+    shared: &Shared,
+    sides: &Sides<'_>,
+    browsers: &BrowserSide,
+) -> MonitorMessages {
     let sessions = Arc::clone(&shared.agents.monitored);
     let window = Rc::new(shared.window.clone());
     let peeks = track_peeks(sessions.clone(), window.clone(), window.clone(), &OnTheDesk);
@@ -171,7 +179,11 @@ impl MonitorProjects for AppProjects {
         })
     }
 
-    fn workflow(&self, project_id: &str, workflow_id: &str) -> Result<Option<Workflow>, BoardError> {
+    fn workflow(
+        &self,
+        project_id: &str,
+        workflow_id: &str,
+    ) -> Result<Option<Workflow>, BoardError> {
         let existing = Databases::existing(self, project_id).map_err(|error| unread(&error))?;
         let Some(database) = existing else {
             return Ok(None);
@@ -242,7 +254,8 @@ impl MonitorSessions for NoAgents {
 
 impl MonitorPushes for MainPage {
     fn changed(&self, snapshot: &MonitorSnapshot) -> Result<(), Failure> {
-        self.pushes.send_on(ipc::MONITOR_CHANGED, &[json!(snapshot)]);
+        self.pushes
+            .send_on(ipc::MONITOR_CHANGED, &[json!(snapshot)]);
         Ok(())
     }
 
@@ -251,8 +264,10 @@ impl MonitorPushes for MainPage {
     }
 
     fn notification_clicked(&self, project_id: &str, task_id: &str) {
-        self.pushes
-            .send_on(ipc::NOTIFICATION_CLICKED, &[json!(project_id), json!(task_id)]);
+        self.pushes.send_on(
+            ipc::NOTIFICATION_CLICKED,
+            &[json!(project_id), json!(task_id)],
+        );
     }
 }
 
@@ -315,7 +330,8 @@ impl DetailPages for DetailWindows {
     }
 
     fn has_window(&self, page: Number) -> bool {
-        self.window(page).is_some_and(|window| !window.is_destroyed())
+        self.window(page)
+            .is_some_and(|window| !window.is_destroyed())
     }
 
     /// The program of the windows knows whether it may take the keyboard, and leaves a focus out by itself.
@@ -324,7 +340,8 @@ impl DetailPages for DetailWindows {
     }
 
     fn is_minimized(&self, page: Number) -> bool {
-        self.window(page).is_some_and(|window| window.is_minimized())
+        self.window(page)
+            .is_some_and(|window| window.is_minimized())
     }
 
     fn restore(&self, page: Number) {

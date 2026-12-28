@@ -14,10 +14,12 @@ use kangentic_shared_types::{ActivityState, Number, SessionStatus};
 use kangentic_transition_engine::keystrokes::Keystrokes;
 use kangentic_transition_engine::main_thread::Listening;
 use kangentic_transition_engine::terminal_submit_scheduler::{
-    EscalationHandler, ScheduleKeystrokesOptions, SchedulerSessions, StatusListener, TerminalSubmitScheduler,
+    EscalationHandler, ScheduleKeystrokesOptions, SchedulerSessions, StatusListener,
+    TerminalSubmitScheduler,
 };
 use kangentic_transition_engine::turn_completion::{
-    ActivityListener, SessionListener, TurnCompletionOptions, TurnSessions, wait_for_turn_completion,
+    ActivityListener, SessionListener, TurnCompletionOptions, TurnSessions,
+    wait_for_turn_completion,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -101,7 +103,11 @@ impl Sessions {
                 .listeners()
                 .iter()
                 .for_each(|listener| listener(id)),
-            _ => self.on_exit.listeners().iter().for_each(|listener| listener(id)),
+            _ => self
+                .on_exit
+                .listeners()
+                .iter()
+                .for_each(|listener| listener(id)),
         }
     }
 }
@@ -148,8 +154,15 @@ impl SchedulerSessions for Sessions {
         self.log.push(entry);
         let (launched, answer) = oneshot::channel();
         let mut launches = self.launches.borrow_mut();
-        launches.entry(session_id.to_owned()).or_default().push(launched);
-        let (log, timers, session_id) = (self.log.clone(), Rc::clone(&self.timers), session_id.to_owned());
+        launches
+            .entry(session_id.to_owned())
+            .or_default()
+            .push(launched);
+        let (log, timers, session_id) = (
+            self.log.clone(),
+            Rc::clone(&self.timers),
+            session_id.to_owned(),
+        );
         Box::pin(async move {
             tokio::select! {
                 biased;
@@ -216,11 +229,14 @@ struct Delivered {
 
 impl From<Submitted> for SubmitKeystrokesResult {
     fn from(submitted: Submitted) -> Self {
-        let deliveries = submitted.deliveries.into_iter().map(|delivered| CommandDelivery {
-            text: delivered.text,
-            first_sent_at: delivered.first_sent_at,
-            confirmed: delivered.confirmed,
-        });
+        let deliveries = submitted
+            .deliveries
+            .into_iter()
+            .map(|delivered| CommandDelivery {
+                text: delivered.text,
+                first_sent_at: delivered.first_sent_at,
+                confirmed: delivered.confirmed,
+            });
         Self {
             outcome: match submitted.outcome.as_str() {
                 "confirmed" => InjectionOutcome::Confirmed,
@@ -277,7 +293,9 @@ impl Keystrokes for Typing {
         };
         let next = self.submissions.borrow_mut().pop_front();
         let (delay, submission) = match next {
-            Some((delay, Submission::Throws { throws })) => (delay, Err(Caught::named("Error", &throws))),
+            Some((delay, Submission::Throws { throws })) => {
+                (delay, Err(Caught::named("Error", &throws)))
+            }
             Some((delay, Submission::Result(submitted))) => (delay, Ok(submitted.into())),
             None => (0, Ok(result(InjectionOutcome::Confirmed))),
         };
@@ -384,7 +402,8 @@ fn story(steps: &[Vec<Value>]) -> Vec<Value> {
         timers: Rc::clone(&timers),
         submissions: RefCell::default(),
     });
-    let scheduler = TerminalSubmitScheduler::new(thread.main.clone(), sessions.clone(), typing.clone());
+    let scheduler =
+        TerminalSubmitScheduler::new(thread.main.clone(), sessions.clone(), typing.clone());
     let (turn, idle) = (CancellationToken::new(), CancellationToken::new());
     thread.advance(1_000);
     let run = |step: &[Value]| {
@@ -425,7 +444,11 @@ fn story(steps: &[Vec<Value>]) -> Vec<Value> {
             }
             "cancel" => scheduler.cancel(TASK),
             "cancelAll" => scheduler.cancel_all(),
-            "pending" => log.push(json!([thread.now(), "pending", scheduler.has_pending(TASK)])),
+            "pending" => log.push(json!([
+                thread.now(),
+                "pending",
+                scheduler.has_pending(TASK)
+            ])),
             "idle" => {
                 let (scheduler, idle) = (Rc::clone(&scheduler), idle.clone());
                 let (log, timers, timeout) = (log.clone(), Rc::clone(&timers), whole(1));
@@ -440,10 +463,16 @@ fn story(steps: &[Vec<Value>]) -> Vec<Value> {
                 let options = turn_options(&step[1], &turn);
                 let as_turns: Rc<dyn TurnSessions> = sessions.clone();
                 let wait = wait_for_turn_completion(&thread.main, &as_turns, "session-1", options);
-                let (log, timers, sessions) = (log.clone(), Rc::clone(&timers), Rc::clone(&sessions));
+                let (log, timers, sessions) =
+                    (log.clone(), Rc::clone(&timers), Rc::clone(&sessions));
                 (thread.main.spawn)(Box::pin(async move {
                     let answer = wait.await;
-                    log.push(json!([now_of(&timers), "turn", answer, sessions.listening()]));
+                    log.push(json!([
+                        now_of(&timers),
+                        "turn",
+                        answer,
+                        sessions.listening()
+                    ]));
                 }));
             }
             "abortTurn" => turn.cancel(),
@@ -452,7 +481,9 @@ fn story(steps: &[Vec<Value>]) -> Vec<Value> {
     };
     for step in steps {
         if step[0] == "atOnce" {
-            step[1..].iter().for_each(|step| run(step.as_array().unwrap()));
+            step[1..]
+                .iter()
+                .for_each(|step| run(step.as_array().unwrap()));
         } else {
             run(step);
         }

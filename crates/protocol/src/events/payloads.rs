@@ -9,7 +9,9 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::wire::record::{Fields, PayloadError, Record, count_from_one, named, record, text, texts, whole};
+use crate::wire::record::{
+    Fields, PayloadError, Record, count_from_one, named, record, text, texts, whole,
+};
 
 // === Transcript ===
 
@@ -59,7 +61,11 @@ wire_enum! {
 /// so is an optional member of the wrong type, which the original does not check. Only their place among
 /// the other members is lost.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum TranscriptEntry {
     User {
         uuid: String,
@@ -109,7 +115,11 @@ pub struct TranscriptUpsert {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "mode", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "mode",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum TranscriptEventPayload {
     Delta {
         revision: u64,
@@ -190,7 +200,10 @@ fn transcript_entry(value: &Value) -> Option<TranscriptEntry> {
             agent_name: take_text(&mut unknown, "agentName"),
             usage: take(&mut unknown, "usage", turn_usage),
             blocks: match unknown.shift_remove("blocks")? {
-                Value::Array(blocks) => blocks.into_iter().map(transcript_block).collect::<Option<_>>()?,
+                Value::Array(blocks) => blocks
+                    .into_iter()
+                    .map(transcript_block)
+                    .collect::<Option<_>>()?,
                 _ => return None,
             },
             unknown,
@@ -206,7 +219,11 @@ fn transcript_entry(value: &Value) -> Option<TranscriptEntry> {
         "system" => TranscriptEntry::System {
             uuid,
             ts,
-            subtype: take(&mut unknown, "subtype", named(TranscriptSystemSubtype::from_wire))?,
+            subtype: take(
+                &mut unknown,
+                "subtype",
+                named(TranscriptSystemSubtype::from_wire),
+            )?,
             text: take_text(&mut unknown, "text")?,
             unknown,
         },
@@ -221,15 +238,18 @@ pub fn parse_transcript_entries(payload: &Value) -> Result<Vec<TranscriptEntry>,
         .as_array()
         .ok_or_else(|| PayloadError::new("transcript payload must be an array of entries"))?;
     let read = |(index, entry)| {
-        transcript_entry(entry)
-            .ok_or_else(|| PayloadError::new(format!("transcript payload entry {index} is malformed")))
+        transcript_entry(entry).ok_or_else(|| {
+            PayloadError::new(format!("transcript payload entry {index} is malformed"))
+        })
     };
     entries.iter().enumerate().map(read).collect()
 }
 
 /// # Errors
 /// When a part is missing or bad.
-pub fn parse_transcript_event_payload(payload: &Value) -> Result<TranscriptEventPayload, PayloadError> {
+pub fn parse_transcript_event_payload(
+    payload: &Value,
+) -> Result<TranscriptEventPayload, PayloadError> {
     let context = "transcript payload";
     let payload = record(payload, context)?;
     payload.number("revision", context)?;
@@ -252,7 +272,11 @@ pub fn parse_transcript_event_payload(payload: &Value) -> Result<TranscriptEvent
             });
         }
         Some("delta") => {}
-        _ => return Err(PayloadError::new("transcript payload has an invalid \"mode\"")),
+        _ => {
+            return Err(PayloadError::new(
+                "transcript payload has an invalid \"mode\"",
+            ));
+        }
     }
     let upserts = payload
         .get("upserts")
@@ -264,17 +288,24 @@ pub fn parse_transcript_event_payload(payload: &Value) -> Result<TranscriptEvent
                 "transcript delta upsert {position} has an invalid \"index\""
             ))
         })?;
-        let entry = upsert.get("entry").and_then(transcript_entry).ok_or_else(|| {
-            PayloadError::new(format!(
-                "transcript delta upsert {position} has a malformed \"entry\""
-            ))
-        })?;
+        let entry = upsert
+            .get("entry")
+            .and_then(transcript_entry)
+            .ok_or_else(|| {
+                PayloadError::new(format!(
+                    "transcript delta upsert {position} has a malformed \"entry\""
+                ))
+            })?;
         Ok(TranscriptUpsert { index, entry })
     };
     Ok(TranscriptEventPayload::Delta {
         revision,
         total_entries,
-        upserts: upserts.iter().enumerate().map(read).collect::<Result<_, _>>()?,
+        upserts: upserts
+            .iter()
+            .enumerate()
+            .map(read)
+            .collect::<Result<_, _>>()?,
     })
 }
 
@@ -300,8 +331,16 @@ pub fn parse_terminal_dimensions(payload: &Value) -> Result<TerminalDimensions, 
         }
     };
     Ok(TerminalDimensions {
-        cols: dimensions.required("cols", side(2), "terminal dimensions have an invalid \"cols\"")?,
-        rows: dimensions.required("rows", side(1), "terminal dimensions have an invalid \"rows\"")?,
+        cols: dimensions.required(
+            "cols",
+            side(2),
+            "terminal dimensions have an invalid \"cols\"",
+        )?,
+        rows: dimensions.required(
+            "rows",
+            side(1),
+            "terminal dimensions have an invalid \"rows\"",
+        )?,
     })
 }
 
@@ -330,7 +369,11 @@ fn is_false(value: &bool) -> bool {
 /// Why a session is active or idle. Members the original does not know are in `unknown`, as in
 /// [`TranscriptEntry`].
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum ActivityReason {
     Idle {
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -746,9 +789,8 @@ pub struct BoardTask {
 /// The labels, none when they are not a list, or an error when a list holds something else.
 fn labels(row: &Record, context: &str) -> Result<Vec<String>, PayloadError> {
     match row.get("labels") {
-        Some(labels) if labels.is_array() => {
-            texts(labels).ok_or_else(|| PayloadError::new(format!("{context} is not a string array")))
-        }
+        Some(labels) if labels.is_array() => texts(labels)
+            .ok_or_else(|| PayloadError::new(format!("{context} is not a string array"))),
         _ => Ok(Vec::new()),
     }
 }
@@ -810,7 +852,9 @@ pub fn parse_board_task_queue_place(value: &Value) -> Option<BoardTaskQueuePlace
     Some(BoardTaskQueuePlace {
         kind,
         position,
-        total: place.lenient("total", whole).filter(|total| *total >= position)?,
+        total: place
+            .lenient("total", whole)
+            .filter(|total| *total >= position)?,
         column_name: place.lenient("column_name", text),
         max_agents: place.lenient("max_agents", Value::as_f64),
     })
@@ -894,7 +938,8 @@ pub fn parse_command_terminal(value: &Value) -> Result<CommandTerminal, PayloadE
         name: terminal.string("name", context)?,
         named: terminal.boolean("named", context)?,
         activity: Activity {
-            state: activity.and_then(|activity| activity.lenient("state", named(ActivityState::from_wire))),
+            state: activity
+                .and_then(|activity| activity.lenient("state", named(ActivityState::from_wire))),
             reason: activity.and_then(|activity| activity.lenient("reason", parse_activity_reason)),
         },
     })

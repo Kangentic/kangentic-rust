@@ -13,7 +13,9 @@ static VERSION: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(\d+\.\d+\.\
 /// `parseGitVersion(versionOutput)`
 #[must_use]
 pub fn parse_git_version(version_output: &str) -> Option<String> {
-    VERSION.group(js::trim(version_output), 1).map(str::to_owned)
+    VERSION
+        .group(js::trim(version_output), 1)
+        .map(str::to_owned)
 }
 
 /// `Number(text)` for a plain number. No text at all is 0.

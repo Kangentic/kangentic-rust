@@ -11,15 +11,17 @@ use kangentic_shared_content::automations::first_message::{
 };
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
-    AutoCommandMode, Number, OrUnknown, PlanApproval, SessionSpawnStrategy, SessionTarget, Swimlane,
-    SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput,
+    AutoCommandMode, Number, OrUnknown, PlanApproval, SessionSpawnStrategy, SessionTarget,
+    Swimlane, SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput,
 };
 use rusqlite::{Connection, params};
 use serde::Deserialize;
 
 use crate::automations::rename_automation_column_references;
 use crate::error::{RepositoryError, Result, refused};
-use crate::sql::{Row, all, at, column, column_of_all, exists, first, from_row, number_positions, run};
+use crate::sql::{
+    Row, all, at, column, column_of_all, exists, first, from_row, number_positions, run,
+};
 
 /// What only the app itself decides about a new column.
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
@@ -47,8 +49,11 @@ fn first_message_condition(condition: Option<&str>) -> Option<String> {
 fn read(row: &Row<'_>) -> rusqlite::Result<Swimlane> {
     let text = |name| column::<Option<String>>(row, name);
     let filled = |name| Ok::<_, rusqlite::Error>(filled(text(name)?));
-    let is_set =
-        |name| Ok::<_, rusqlite::Error>(column::<Option<Number>>(row, name)?.unwrap_or(Number::ZERO) != 0.0);
+    let is_set = |name| {
+        Ok::<_, rusqlite::Error>(
+            column::<Option<Number>>(row, name)?.unwrap_or(Number::ZERO) != 0.0,
+        )
+    };
     let role: Option<OrUnknown<SwimlaneRole>> = column(row, "role")?;
     let mode: OrUnknown<AutoCommandMode> = column(row, "auto_command_mode")?;
     let first_message_enabled: Option<Number> = column(row, "first_message_enabled")?;
@@ -123,7 +128,11 @@ impl<'a> SwimlaneRepository<'a> {
 
     /// # Errors
     /// When the id is taken, or `SQLite` fails.
-    pub fn create(&self, input: SwimlaneCreateInput, placement: SwimlanePlacement) -> Result<Swimlane> {
+    pub fn create(
+        &self,
+        input: SwimlaneCreateInput,
+        placement: SwimlanePlacement,
+    ) -> Result<Swimlane> {
         let created_at = self.stamps.now();
         let id = placement.id.unwrap_or_else(|| self.stamps.new_id());
         let position = match placement.position {
@@ -148,17 +157,23 @@ impl<'a> SwimlaneRepository<'a> {
                 .unwrap_or_else(|| AutoCommandMode::Immediate.into()),
             first_message_enabled: input.first_message_enabled.unwrap_or(true),
             first_message: first_message(input.first_message.flatten().as_deref()),
-            first_message_filter: normalize_task_filter(input.first_message_filter.flatten().as_ref()),
+            first_message_filter: normalize_task_filter(
+                input.first_message_filter.flatten().as_ref(),
+            ),
             first_message_condition: first_message_condition(
                 input.first_message_condition.flatten().as_deref(),
             ),
             plan_exit_target_id: input.plan_exit_target_id.flatten(),
-            plan_approval: input.plan_approval.unwrap_or_else(|| PlanApproval::Manual.into()),
+            plan_approval: input
+                .plan_approval
+                .unwrap_or_else(|| PlanApproval::Manual.into()),
             agent_override: input.agent_override.flatten(),
             model_override: input.model_override.flatten(),
             effort_override: input.effort_override.flatten(),
             handoff_context: input.handoff_context.unwrap_or_default(),
-            session_target: input.session_target.unwrap_or_else(|| SessionTarget::Main.into()),
+            session_target: input
+                .session_target
+                .unwrap_or_else(|| SessionTarget::Main.into()),
             session_spawn_strategy: input
                 .session_spawn_strategy
                 .unwrap_or_else(|| SessionSpawnStrategy::CreateOrResume.into()),
@@ -176,7 +191,8 @@ impl<'a> SwimlaneRepository<'a> {
 
     /// The place of a new column, with the ones after it moved on.
     fn make_room(&self) -> Result<Number> {
-        let sql = "SELECT position FROM swimlanes WHERE role = 'done' ORDER BY position ASC LIMIT 1";
+        let sql =
+            "SELECT position FROM swimlanes WHERE role = 'done' ORDER BY position ASC LIMIT 1";
         let done: Option<Number> = first(self.connection, sql, [], |row| at(row, 0))?;
         if let Some(position) = done {
             let sql = "UPDATE swimlanes SET position = position + 1 WHERE position >= ?";
@@ -252,8 +268,9 @@ impl<'a> SwimlaneRepository<'a> {
     /// When To Do, or a column of the user's own, would be out of its place, or `SQLite` fails.
     pub fn reorder(&self, ids: &[String]) -> Result<()> {
         let sql = "SELECT id, role FROM swimlanes";
-        let swimlanes: Vec<(String, Option<String>)> =
-            all(self.connection, sql, [], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
+        let swimlanes: Vec<(String, Option<String>)> = all(self.connection, sql, [], |row| {
+            Ok((at(row, 0)?, at(row, 1)?))
+        })?;
         let to_do = swimlanes
             .iter()
             .find(|(_, role)| role.as_deref() == Some(SwimlaneRole::Todo.as_str()));
@@ -278,7 +295,9 @@ impl<'a> SwimlaneRepository<'a> {
             return refused(format!("Cannot delete the {role} column."));
         }
         if self.has_tasks(id)? {
-            return refused("Cannot delete swimlane with tasks. Move or delete tasks first.".to_owned());
+            return refused(
+                "Cannot delete swimlane with tasks. Move or delete tasks first.".to_owned(),
+            );
         }
         delete_swimlane_row_with_references(self.connection, id)
     }
@@ -291,14 +310,20 @@ impl<'a> SwimlaneRepository<'a> {
         &self,
         new_level: impl Fn(Number) -> Option<Number>,
     ) -> Result<()> {
-        let sql = "SELECT id, first_message_filter FROM swimlanes WHERE first_message_filter IS NOT NULL";
-        let rows: Vec<(String, String)> =
-            all(self.connection, sql, [], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
+        let sql =
+            "SELECT id, first_message_filter FROM swimlanes WHERE first_message_filter IS NOT NULL";
+        let rows: Vec<(String, String)> = all(self.connection, sql, [], |row| {
+            Ok((at(row, 0)?, at(row, 1)?))
+        })?;
         for (id, filter) in rows {
             let filter = task_filter_from_json(Some(&filter));
             let remapped = remap_task_filter_priorities(filter.as_ref(), &new_level);
             let sql = "UPDATE swimlanes SET first_message_filter = ? WHERE id = ?";
-            run(self.connection, sql, (task_filter_to_json(remapped.as_ref()), id))?;
+            run(
+                self.connection,
+                sql,
+                (task_filter_to_json(remapped.as_ref()), id),
+            )?;
         }
         Ok(())
     }

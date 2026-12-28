@@ -7,8 +7,8 @@ use kangentic_shared_types::UpdatePhase;
 use kangentic_ui_hooks::commit_graph_layout::layout_commit_graph;
 use kangentic_ui_hooks::format_bytes::format_bytes;
 use kangentic_ui_hooks::ipc_error::{
-    as_sentence_or, capitalize_first_word, describe_ipc_error, ipc_error_class_name, ipc_error_was_reported,
-    ipc_failure_toast_fields_or,
+    as_sentence_or, capitalize_first_word, describe_ipc_error, ipc_error_class_name,
+    ipc_error_was_reported, ipc_failure_toast_fields_or,
 };
 use kangentic_ui_hooks::placeholder_title::is_placeholder_title;
 use kangentic_ui_hooks::pr_pill_fit::choose_pr_pill_form;
@@ -38,13 +38,16 @@ fn reads_the_error_of_a_failed_call() {
     check("describe-ipc-error", |case| {
         describe_ipc_error(&caught(case), text(case, 1).as_deref())
     });
-    check("ipc-error-class-name", |case| ipc_error_class_name(&caught(case)));
+    check("ipc-error-class-name", |case| {
+        ipc_error_class_name(&caught(case))
+    });
     check("ipc-error-was-reported", |case| {
         ipc_error_was_reported(&caught(case))
     });
     check("ipc-failure-toast-fields", |case| {
         let (reason, sentence) = (text(case, 1), text(case, 2));
-        let fields = ipc_failure_toast_fields_or(&caught(case), reason.as_deref(), sentence.as_deref());
+        let fields =
+            ipc_failure_toast_fields_or(&caught(case), reason.as_deref(), sentence.as_deref());
         json!({ "message": fields.message, "reported": fields.reported })
     });
 }
@@ -67,7 +70,10 @@ fn writes_sizes() {
 #[test]
 fn knows_a_placeholder_title() {
     check("is-placeholder-title", |case| {
-        is_placeholder_title(&text(case, 0).unwrap_or_default(), &case.argument::<String>(1))
+        is_placeholder_title(
+            &text(case, 0).unwrap_or_default(),
+            &case.argument::<String>(1),
+        )
     });
 }
 

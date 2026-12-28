@@ -12,7 +12,9 @@ use kangentic_shared_types::{
     BoardProfile, Project, Swimlane, SwimlaneRole, Task, TaskMoveProvenance, TaskMoveRecordOrigin,
     TaskUpdateInput, WorkflowState,
 };
-use kangentic_transition_engine::column_strategy::{apply_profile_to_lane, is_move_between_agent_columns};
+use kangentic_transition_engine::column_strategy::{
+    apply_profile_to_lane, is_move_between_agent_columns,
+};
 use kangentic_transition_engine::held_pause::is_held_pause;
 
 use super::columns::EnterGroup;
@@ -133,7 +135,11 @@ impl Move {
     fn project(&self) -> Result<TaskProject, Failure> {
         let open = &self.parts.repos.open;
         let id = self.asked.project_id.clone().or_else(|| open.id());
-        let path = self.asked.project_path.clone().unwrap_or_else(|| open.path());
+        let path = self
+            .asked
+            .project_path
+            .clone()
+            .unwrap_or_else(|| open.path());
         let id = id
             .filter(|id| !id.is_empty())
             .ok_or_else(|| RefusalError::new("No project is currently open"))?;
@@ -163,7 +169,10 @@ impl Move {
                 let refusal = format!("The task left {name} before it could be moved.");
                 return Err(RefusalError::new(refusal).into());
             }
-            (lanes.get_by_id(&task.swimlane_id)?, lanes.get_by_id(target)?)
+            (
+                lanes.get_by_id(&task.swimlane_id)?,
+                lanes.get_by_id(target)?,
+            )
         };
         let profile = parts.launches.profile(&project, &task);
         parts.check_workflow(&self.asked, &task, &project.id)?;
@@ -301,7 +310,10 @@ impl Move {
     ) {
         let parts = &self.parts;
         let short_id = short(self.task_id());
-        if let Some(announced_to) = self.announced_to.as_deref().filter(|_| !self.is_shutting_down())
+        if let Some(announced_to) = self
+            .announced_to
+            .as_deref()
+            .filter(|_| !self.is_shutting_down())
             && let Err(error) = self.push_commit(announced_to)
         {
             parts.report("commit_push", &*error);
@@ -312,7 +324,9 @@ impl Move {
             && let Err(error) = parts.belongings.close_artifacts_view(project_id, &task.id)
         {
             parts.report("close_artifacts_view", &*error);
-            tracing::error!("[TASK_MOVE] Closing the Artifacts view failed for task {short_id}: {error}");
+            tracing::error!(
+                "[TASK_MOVE] Closing the Artifacts view failed for task {short_id}: {error}"
+            );
         }
         if let Some(on_committed) = &self.asked.on_committed
             && let Err(error) = on_committed()
@@ -370,14 +384,18 @@ impl Move {
         let (short_id, column) = (short(&moved.task.id), &moved.to_lane.name);
         if is_held && !lifts_idle_pause {
             parts.progress.clear(&moved.task.id);
-            tracing::info!("[TASK_MOVE] Task {short_id} stays paused in {column} until the user resumes it");
+            tracing::info!(
+                "[TASK_MOVE] Task {short_id} stays paused in {column} until the user resumes it"
+            );
             return Ok(Planned::Settled(Some(Box::new(EnterGroup {
                 is_agent_paused: true,
                 ..moved.enter()
             }))));
         }
         if lifts_idle_pause {
-            tracing::info!("[TASK_MOVE] Task {short_id}: the owner's move ends its idle pause in {column}");
+            tracing::info!(
+                "[TASK_MOVE] Task {short_id}: the owner's move ends its idle pause in {column}"
+            );
         }
         Ok(Planned::Start(Box::new(StartPlan {
             lifts_idle_pause,

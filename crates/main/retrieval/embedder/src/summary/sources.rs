@@ -51,7 +51,11 @@ pub fn last_assistant_message(text: &str) -> Option<String> {
         let message = js::trim(fragment.strip_prefix("Assistant: ")?);
         (!message.is_empty()).then(|| message.to_owned())
     };
-    FRAGMENT_START.split(&text).into_iter().rev().find_map(message)
+    FRAGMENT_START
+        .split(&text)
+        .into_iter()
+        .rev()
+        .find_map(message)
 }
 
 /// The files a document of changes lists, in its order. Its passages come joined, and each starts with the
@@ -137,7 +141,10 @@ fn change_text_of(connection: &Connection, doc_id: &str) -> Result<String, Index
 ///
 /// # Errors
 /// When the database does not answer.
-pub fn task_change_texts(connection: &Connection, task_id: &str) -> Result<Vec<String>, IndexError> {
+pub fn task_change_texts(
+    connection: &Connection,
+    task_id: &str,
+) -> Result<Vec<String>, IndexError> {
     let sql = "SELECT agent_session_id FROM sessions
                WHERE task_id = ? AND agent_session_id IS NOT NULL
                ORDER BY started_at DESC";
@@ -176,7 +183,9 @@ pub fn read_summary_fingerprint(connection: &Connection) -> Result<String, Index
 }
 
 /// The subjects of each task's commits, the newest first. Read once for all tasks.
-fn read_commit_subjects(connection: &Connection) -> Result<HashMap<String, Vec<String>>, IndexError> {
+fn read_commit_subjects(
+    connection: &Connection,
+) -> Result<HashMap<String, Vec<String>>, IndexError> {
     let mut statement = connection.prepare_cached(
         "SELECT task_id, text FROM memory_chunks
          WHERE corpus = 'commit' AND seq = 0 AND task_id IS NOT NULL
@@ -188,7 +197,10 @@ fn read_commit_subjects(connection: &Connection) -> Result<HashMap<String, Vec<S
         let text: String = row.get(1)?;
         let subject = commit_subject_of(&text);
         if !subject.is_empty() {
-            subjects.entry(row.get(0)?).or_default().push(subject.to_owned());
+            subjects
+                .entry(row.get(0)?)
+                .or_default()
+                .push(subject.to_owned());
         }
     }
     Ok(subjects)

@@ -51,13 +51,21 @@ impl CliIdentities {
 
     /// `compareCliIdentity(cliPath, detected)`
     #[must_use]
-    pub fn compare(&self, cli_path: &str, detected: Option<&FileIdentity>) -> CliIdentitySinceDetection {
+    pub fn compare(
+        &self,
+        cli_path: &str,
+        detected: Option<&FileIdentity>,
+    ) -> CliIdentitySinceDetection {
         let Some(detected) = detected else {
             return CliIdentitySinceDetection::Unknown;
         };
         match self.files.identity(cli_path) {
             Ok(current) if current == *detected => CliIdentitySinceDetection::Same,
-            Err(error) if !(is_not_found(&error) || is_not_a_directory(&error) || is_link_loop(&error)) => {
+            Err(error)
+                if !(is_not_found(&error)
+                    || is_not_a_directory(&error)
+                    || is_link_loop(&error)) =>
+            {
                 CliIdentitySinceDetection::Unknown
             }
             _ => CliIdentitySinceDetection::Changed,

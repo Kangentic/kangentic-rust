@@ -29,7 +29,8 @@ pub struct PaneOpenFacts {
 #[must_use]
 pub fn resolve_pane_open_action(facts: &PaneOpenFacts) -> PaneOpenAction {
     let is_on_board = facts.current_project_id.as_ref() == Some(&facts.project_id);
-    let has_place = facts.has_board_window || facts.browser_popped_out || facts.monitor_mounts_detail;
+    let has_place =
+        facts.has_board_window || facts.browser_popped_out || facts.monitor_mounts_detail;
     if is_on_board && !has_place {
         PaneOpenAction::MountParked
     } else {

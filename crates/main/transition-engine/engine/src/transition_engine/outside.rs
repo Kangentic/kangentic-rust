@@ -313,10 +313,14 @@ pub trait StartApp {
     fn dev_port(&self, task_id: &str) -> Option<u16>;
 
     /// `buildExpiredConversationRecap`, with the project's sources.
-    fn expired_recap<'a>(&'a self, input: &'a ExpiredConversationRecapInput) -> LocalBoxFuture<'a, String>;
+    fn expired_recap<'a>(
+        &'a self,
+        input: &'a ExpiredConversationRecapInput,
+    ) -> LocalBoxFuture<'a, String>;
 
     /// The commit the folder is at.
-    fn start_head<'a>(&'a self, cwd: &'a str) -> LocalBoxFuture<'a, Result<Option<String>, Caught>>;
+    fn start_head<'a>(&'a self, cwd: &'a str)
+    -> LocalBoxFuture<'a, Result<Option<String>, Caught>>;
 
     /// Tells the user that a new conversation took the place of one that is gone.
     fn conversation_expired(&self, notice: ConversationExpiredNotice);

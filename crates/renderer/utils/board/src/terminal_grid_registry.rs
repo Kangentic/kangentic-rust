@@ -54,7 +54,12 @@ impl TerminalTrace {
     }
 
     /// Adds an event with details, which are worked out only when the log is on.
-    pub fn trace_with(&self, session_id: Option<&str>, event: &str, detail: impl FnOnce() -> Value) {
+    pub fn trace_with(
+        &self,
+        session_id: Option<&str>,
+        event: &str,
+        detail: impl FnOnce() -> Value,
+    ) {
         self.add(session_id, event, || Some(detail()));
     }
 
@@ -107,7 +112,10 @@ pub enum TerminalSurface {
 fn resolve_surface(element: Option<&impl Element>) -> TerminalSurface {
     const PLACES: [(&str, TerminalSurface); 4] = [
         ("#monitor-detail-layer-root", TerminalSurface::MonitorWindow),
-        ("#command-terminal-layer-root", TerminalSurface::CommandWindow),
+        (
+            "#command-terminal-layer-root",
+            TerminalSurface::CommandWindow,
+        ),
         ("#window-layer-root", TerminalSurface::BoardWindow),
         (
             "[data-testid=\"terminal-session-pane\"]",
@@ -252,16 +260,26 @@ impl<Terminal: MountedTerminal + 'static> TerminalGrids<Terminal> {
                 rows: Some(entry.terminal.rows()),
             }
         };
-        self.of_session(session_id).next().map(read).unwrap_or_default()
+        self.of_session(session_id)
+            .next()
+            .map(read)
+            .unwrap_or_default()
     }
 
     /// The session whose terminal holds this element.
     #[must_use]
-    pub fn session_id_of_terminal_target(&self, target: Option<&Terminal::Element>) -> Option<String> {
+    pub fn session_id_of_terminal_target(
+        &self,
+        target: Option<&Terminal::Element>,
+    ) -> Option<String> {
         let target = target?;
         self.registered.all().into_iter().find_map(|(_, entry)| {
             let session_id = entry.session_id.filter(|id| !id.is_empty())?;
-            entry.terminal.element()?.contains(target).then_some(session_id)
+            entry
+                .terminal
+                .element()?
+                .contains(target)
+                .then_some(session_id)
         })
     }
 
@@ -298,7 +316,10 @@ impl<Terminal: MountedTerminal + 'static> TerminalGrids<Terminal> {
     pub fn read_terminal_grid_rows(&self, session_id: &str) -> Vec<TerminalGridRows> {
         self.of_session(session_id)
             .map(|(key, entry)| {
-                let Registered { terminal, session_id } = entry;
+                let Registered {
+                    terminal,
+                    session_id,
+                } = entry;
                 let buffer = terminal.buffer();
                 let lines = read_viewport_lines(terminal.as_ref()).unwrap_or_default();
                 TerminalGridRows {
@@ -326,17 +347,27 @@ fn handle(key: u64) -> String {
     format!("term-{key}")
 }
 
-fn grid_report<Terminal: MountedTerminal>(key: u64, entry: Registered<Terminal>) -> TerminalGridReport {
-    let Registered { terminal, session_id } = entry;
+fn grid_report<Terminal: MountedTerminal>(
+    key: u64,
+    entry: Registered<Terminal>,
+) -> TerminalGridReport {
+    let Registered {
+        terminal,
+        session_id,
+    } = entry;
     let element = terminal.element();
     let inside = |selector| element.as_ref()?.query(selector);
-    let host = element.as_ref().and_then(Element::parent).map(|host| host.rect());
+    let host = element
+        .as_ref()
+        .and_then(Element::parent)
+        .map(|host| host.rect());
     let viewport = inside(".xterm-viewport");
     let screen = inside(".xterm-screen").map(|screen| screen.rect());
     let viewport_client_width = viewport.as_ref().map(Element::client_width);
     let buffer = terminal.buffer();
     let columns = terminal.columns();
-    let lines = (0..buffer.map_or(0, |buffer| buffer.length)).filter_map(|row| terminal.line(row, columns));
+    let lines =
+        (0..buffer.map_or(0, |buffer| buffer.length)).filter_map(|row| terminal.line(row, columns));
     let pixels = |size: f64| Number::new(js::round(size));
     let (mut wrapped_lines, mut non_empty_lines) = (0, 0);
     for line in lines {
@@ -352,7 +383,10 @@ fn grid_report<Terminal: MountedTerminal>(key: u64, entry: Registered<Terminal>)
         host_width: host.map(|host| pixels(host.width)),
         host_height: host.map(|host| pixels(host.height)),
         viewport_client_width: viewport_client_width.map(Number::new),
-        viewport_offset_width: viewport.as_ref().map(Element::offset_width).map(Number::new),
+        viewport_offset_width: viewport
+            .as_ref()
+            .map(Element::offset_width)
+            .map(Number::new),
         screen_width: screen.map(|screen| pixels(screen.width)),
         screen_height: screen.map(|screen| pixels(screen.height)),
         grid_overflow_px: screen

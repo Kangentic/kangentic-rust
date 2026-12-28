@@ -68,7 +68,10 @@ pub(super) fn widen_group(group: &mut [Line], old_columns: usize, new_columns: u
             source_column = 0;
         }
         // A wide character cannot start in the last column, so it moves down.
-        if target_column == 0 && target_line != 0 && group[target_line - 1].width(new_columns - 1) == 2 {
+        if target_column == 0
+            && target_line != 0
+            && group[target_line - 1].width(new_columns - 1) == 2
+        {
             copy_cells(
                 group,
                 (target_line - 1, new_columns - 1),
@@ -113,7 +116,11 @@ pub(super) fn narrow_lengths(group: &[Line], old_columns: usize, new_columns: us
         if ends_wide {
             source_column -= 1;
         }
-        let length = if ends_wide { new_columns - 1 } else { new_columns };
+        let length = if ends_wide {
+            new_columns - 1
+        } else {
+            new_columns
+        };
         lengths.push(length);
         available += length;
     }

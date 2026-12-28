@@ -89,7 +89,8 @@ impl Comparison {
             width: self.width,
             height: self.height,
         };
-        let is_in_both = |column| has_one_size || (before.covers(column, row) && after.covers(column, row));
+        let is_in_both =
+            |column| has_one_size || (before.covers(column, row) && after.covers(column, row));
         self.matches.row(pair, row, is_in_both, mark);
         true
     }

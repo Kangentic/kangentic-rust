@@ -96,7 +96,11 @@ pub enum FileReason {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "mode", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "mode",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ScreenshotImage {
     Inline {
         base64: String,
@@ -340,7 +344,11 @@ impl PageDriver {
             let device_pixel_ratio = number("devicePixelRatio")?;
             let zoom = driver.page().zoom_factor();
             Some(PageCaptureState {
-                zoom: if zoom == 0.0 || zoom.is_nan() { 1.0 } else { zoom },
+                zoom: if zoom == 0.0 || zoom.is_nan() {
+                    1.0
+                } else {
+                    zoom
+                },
                 device_pixel_ratio,
                 viewport,
                 scroll: Point {
@@ -396,7 +404,9 @@ impl PageDriver {
             let hold = driver.hold_guest_rendering();
             let settle_by = Instant::now() + PAGE_ZOOM_SETTLE;
             // When the hold cannot arm nothing will draw the page, so there is nothing to wait for.
-            while hold.outcome == CaptureHoldOutcome::Armed && !has_zoom(&state) && Instant::now() < settle_by
+            while hold.outcome == CaptureHoldOutcome::Armed
+                && !has_zoom(&state)
+                && Instant::now() < settle_by
             {
                 sleep(PAGE_ZOOM_POLL).await;
                 state = read().await?.unwrap_or(state);
@@ -470,7 +480,8 @@ impl PageDriver {
             Wanted::Viewport => (CaptureTarget::Viewport, None),
             Wanted::FullPage => (CaptureTarget::FullPage, None),
             Wanted::Element(selector) => {
-                let Some(bounds) = answered_before(deadline, self.element_rect(selector)).await?? else {
+                let Some(bounds) = answered_before(deadline, self.element_rect(selector)).await??
+                else {
                     return Ok(None);
                 };
                 let selector = selector.clone();
@@ -537,7 +548,12 @@ struct Shoot {
 }
 
 impl Shoot {
-    fn new(driver: PageDriver, wanted: Wanted, options: ScreenshotOptions, subject: Subject) -> Self {
+    fn new(
+        driver: PageDriver,
+        wanted: Wanted,
+        options: ScreenshotOptions,
+        subject: Subject,
+    ) -> Self {
         Self {
             driver,
             wanted,
@@ -581,7 +597,13 @@ impl Shoot {
             .as_ref()
             .zip(self.subject.page_state.as_ref())
             .and_then(|(surface, state)| {
-                capture_note(&self.subject.target, &plan, state, surface, attempt.dimensions)
+                capture_note(
+                    &self.subject.target,
+                    &plan,
+                    state,
+                    surface,
+                    attempt.dimensions,
+                )
             });
         let byte_length = attempt.bytes.len();
         let saved = match reason {
@@ -701,7 +723,10 @@ impl Shoot {
     }
 
     /// One capture, and why its image has to be refused.
-    async fn attempt(&self, plan: &CapturePlan) -> Result<Option<(Attempt, Option<Refusal>)>, DriverError> {
+    async fn attempt(
+        &self,
+        plan: &CapturePlan,
+    ) -> Result<Option<(Attempt, Option<Refusal>)>, DriverError> {
         // Read before the capture: the user can turn an override off during one, and a request that had a
         // size would then look like one that had none.
         let emulation = self.driver.emulation();
@@ -722,8 +747,10 @@ impl Shoot {
         // Chromium writes plain base64. The original reads other text as far as it can.
         let bytes = STANDARD.decode(&base64).unwrap_or_default();
         let attempt = Attempt {
-            dimensions: decode_image_dimensions(self.format, &bytes)
-                .unwrap_or(ImageDimensions { width: 0, height: 0 }),
+            dimensions: decode_image_dimensions(self.format, &bytes).unwrap_or(ImageDimensions {
+                width: 0,
+                height: 0,
+            }),
             base64,
             bytes,
         };
@@ -733,7 +760,12 @@ impl Shoot {
 
     /// Checks the image against what the pane was recorded to hold, and not against the bound the planner may
     /// have lowered.
-    fn refusal(&self, plan: &CapturePlan, attempt: &Attempt, emulation: CaptureEmulation) -> Option<Refusal> {
+    fn refusal(
+        &self,
+        plan: &CapturePlan,
+        attempt: &Attempt,
+        emulation: CaptureEmulation,
+    ) -> Option<Refusal> {
         let surface = self.options.surface.as_ref()?;
         let (image, bound) = (attempt.size(), surface_pixel_bound(surface));
         let is_past = image.width > bound.width + SURFACE_BOUND_TOLERANCE_PX
@@ -741,8 +773,9 @@ impl Shoot {
         // A request with no clip, no full page and no override asks Chromium for no size, so nothing can have
         // tiled its image. The recorded size was wrong. A full page with no clip does ask for one, because
         // Chromium builds a clip of the whole page.
-        let asked_for_no_size =
-            plan.clip.is_none() && !plan.capture_beyond_viewport && emulation == CaptureEmulation::Off;
+        let asked_for_no_size = plan.clip.is_none()
+            && !plan.capture_beyond_viewport
+            && emulation == CaptureEmulation::Off;
         if !is_past || asked_for_no_size {
             return None;
         }
@@ -766,7 +799,9 @@ impl Shoot {
 fn asks_for_same_size(first: &CapturePlan, second: &CapturePlan) -> bool {
     match (first.clip, second.clip) {
         (Some(first), Some(second)) => {
-            first.width == second.width && first.height == second.height && first.scale == second.scale
+            first.width == second.width
+                && first.height == second.height
+                && first.scale == second.scale
         }
         (None, None) => true,
         _ => false,
@@ -774,7 +809,11 @@ fn asks_for_same_size(first: &CapturePlan, second: &CapturePlan) -> bool {
 }
 
 /// What to ask for when the page could not describe itself.
-fn unplanned_capture(target: &CaptureTarget, density_scale: f64, device_pixel_ratio: f64) -> CapturePlan {
+fn unplanned_capture(
+    target: &CaptureTarget,
+    density_scale: f64,
+    device_pixel_ratio: f64,
+) -> CapturePlan {
     let clip = match target {
         CaptureTarget::Element { bounds } => Some(CaptureClip {
             x: bounds.x,
@@ -828,7 +867,10 @@ fn capture_note(
             // What the plan aimed for: 1:1, or the page's own density above it.
             let wanted = js::max(1.0, state.device_pixel_ratio);
             let aimed_for = if wanted > 1.005 {
-                format!("the page's own {} image px per CSS px", js::two_decimals(wanted))
+                format!(
+                    "the page's own {} image px per CSS px",
+                    js::two_decimals(wanted)
+                )
             } else {
                 "1:1".to_owned()
             };

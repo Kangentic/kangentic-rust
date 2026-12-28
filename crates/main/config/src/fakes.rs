@@ -23,7 +23,13 @@ impl Reports {
 }
 
 impl ErrorReports for Reports {
-    fn report(&self, source: &'static str, error: &CaughtError, tags: ReportTags, level: ReportLevel) {
+    fn report(
+        &self,
+        source: &'static str,
+        error: &CaughtError,
+        tags: ReportTags,
+        level: ReportLevel,
+    ) {
         let mut line = format!("{source} {}", error.name.as_deref().unwrap_or_default());
         for (tag, value) in tags {
             line.push_str(&format!(" {tag}={value}"));

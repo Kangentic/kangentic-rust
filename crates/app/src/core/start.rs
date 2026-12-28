@@ -137,7 +137,11 @@ fn forget_other_builds(folder: &Path, this: &str) {
 ///
 /// With `replace`, a core of another build is asked to stop first. Only a window that opens does that: later on
 /// the core may be the one another window of a newer build has started.
-pub async fn find_core(guard: &RunGuard, core: &CoreProgram, replace: bool) -> Result<Window, AppError> {
+pub async fn find_core(
+    guard: &RunGuard,
+    core: &CoreProgram,
+    replace: bool,
+) -> Result<Window, AppError> {
     if replace {
         of_build(&core.build, || connect(guard, core)).await
     } else {
@@ -152,7 +156,11 @@ where
 {
     for _ in 0..=REPLACES {
         let window = connect().await?;
-        if window.request(&AskBuild {}).await.is_ok_and(|its| its == build) {
+        if window
+            .request(&AskBuild {})
+            .await
+            .is_ok_and(|its| its == build)
+        {
             return Ok(window);
         }
         ask_to_stop(&window).await?;
@@ -164,7 +172,8 @@ where
 async fn connect(guard: &RunGuard, core: &CoreProgram) -> Result<Window, AppError> {
     let failure = guard.data_dir().join(FAILURE);
     let start = {
-        let (core, data_dir, failure) = (core.clone(), guard.data_dir().to_owned(), failure.clone());
+        let (core, data_dir, failure) =
+            (core.clone(), guard.data_dir().to_owned(), failure.clone());
         move || {
             // What an earlier core wrote there says nothing about this one.
             let _ = fs::remove_file(failure);
@@ -234,7 +243,10 @@ mod tests {
     #[test]
     fn a_copy_takes_the_place_of_earlier_ones_and_of_nothing_else() {
         let home = tempfile::tempdir().unwrap();
-        let (this, folder) = (home.path().join("app"), home.path().join("data").join("core"));
+        let (this, folder) = (
+            home.path().join("app"),
+            home.path().join("data").join("core"),
+        );
         fs::write(&this, "one").unwrap();
         let first = copy_of(&this, "1", &folder, "part-1").unwrap();
         assert_eq!(fs::read_to_string(&first).unwrap(), "one");
@@ -280,7 +292,8 @@ mod tests {
                         Err(_) => tokio::time::sleep(Duration::from_millis(5)).await,
                     }
                 };
-                let desk = crate::core::DeskThread::start(guard, tokio::runtime::Handle::current()).unwrap();
+                let desk = crate::core::DeskThread::start(guard, tokio::runtime::Handle::current())
+                    .unwrap();
                 tokio::spawn(async move { crate::core::serve(claim, &desk, build).await });
                 Ok(Window::connect(guard, Role::Core).await?)
             }

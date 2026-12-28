@@ -110,7 +110,10 @@ impl CodexHelpFeaturesCache {
     /// `featuresFor(cliPath)`: `None` when nothing has read it.
     #[must_use]
     pub fn features_for(&self, cli_path: &str) -> Option<CodexHelpFeatures> {
-        locked(&self.kept).features.get(&self.key(cli_path)).copied()
+        locked(&self.kept)
+            .features
+            .get(&self.key(cli_path))
+            .copied()
     }
 
     /// `featuresForHost(hostId)`
@@ -205,8 +208,9 @@ impl CodexHelpFeaturesCache {
             return;
         };
         let printed = |result: HostCommandResult| {
-            let failed =
-                filled(result.error.as_deref()).is_some() || result.timed_out || result.code != Some(0);
+            let failed = filled(result.error.as_deref()).is_some()
+                || result.timed_out
+                || result.code != Some(0);
             (!failed).then_some(result.stdout)
         };
         let Some(help_text) = printed(help) else {
@@ -214,12 +218,16 @@ impl CodexHelpFeaturesCache {
         };
         let features = CodexHelpFeatures::of(&help_text, &printed(exec_help).unwrap_or_default());
         let entry = (version.to_owned(), features);
-        locked(&self.kept).hosts.insert(place.host_id.clone(), entry);
+        locked(&self.kept)
+            .hosts
+            .insert(place.host_id.clone(), entry);
     }
 
     /// `settle(cliPaths, timeoutMs)`: reads each path that is unread, and waits for them.
     pub async fn settle(&self, cli_paths: &[&str], timeout: Duration) {
-        let unread = cli_paths.iter().filter(|path| self.features_for(path).is_none());
+        let unread = cli_paths
+            .iter()
+            .filter(|path| self.features_for(path).is_none());
         let pending: Vec<_> = unread.map(|path| self.read(path)).collect();
         if !pending.is_empty() {
             bounded_wait(join_all(pending), timeout).await;

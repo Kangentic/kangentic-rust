@@ -84,7 +84,10 @@ fn shown(value: Option<&Value>) -> String {
 }
 
 fn is_sha256(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    text.len() == 64
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -122,14 +125,20 @@ impl HostPrograms {
         let manifest: Value = match self.program.disk.read_text(&manifest_path) {
             Ok(text) => match serde_json::from_str(&text) {
                 Ok(manifest) => manifest,
-                Err(error) => return none(format!("The host program's manifest could not be read: {error}")),
+                Err(error) => {
+                    return none(format!(
+                        "The host program's manifest could not be read: {error}"
+                    ));
+                }
             },
             Err(error) if is_not_found(&error) => {
                 return none(format!("No host program: {manifest_path} does not exist."));
             }
             Err(error) => {
                 let error = HostError::file(&error, "open", &manifest_path);
-                return none(format!("The host program's manifest could not be read: {error}"));
+                return none(format!(
+                    "The host program's manifest could not be read: {error}"
+                ));
             }
         };
         if !(manifest.is_object() || manifest.is_array()) {
@@ -174,9 +183,15 @@ impl HostPrograms {
         let (arch, name) = match text("arch") {
             Some("x64") => (HostArch::X64, "x64"),
             Some("arm64") => (HostArch::Arm64, "arm64"),
-            _ => return Err(format!("an entry names the CPU {}", shown(entry.get("arch")))),
+            _ => {
+                return Err(format!(
+                    "an entry names the CPU {}",
+                    shown(entry.get("arch"))
+                ));
+            }
         };
-        let is_plain = |file: &&str| !matches!(*file, "" | "." | "..") && !file.contains(['\\', '/']);
+        let is_plain =
+            |file: &&str| !matches!(*file, "" | "." | "..") && !file.contains(['\\', '/']);
         let file = text("file")
             .filter(is_plain)
             .ok_or_else(|| format!("the {name} entry's file name is not a plain file name"))?;
@@ -196,7 +211,9 @@ impl HostPrograms {
         }
         let (Some(url), Some(cache)) = (
             text("url"),
-            self.cache_directory.as_deref().filter(|cache| !cache.is_empty()),
+            self.cache_directory
+                .as_deref()
+                .filter(|cache| !cache.is_empty()),
         ) else {
             return Err(format!("{file} is listed but missing"));
         };
@@ -254,7 +271,11 @@ fn sha256_of_file(disk: &dyn Disk, path: &str) -> Option<String> {
     }
 }
 
-async fn fetch_verified(program: &Arc<Program>, platform: Platform, options: &DownloadOptions) -> Result<()> {
+async fn fetch_verified(
+    program: &Arc<Program>,
+    platform: Platform,
+    options: &DownloadOptions,
+) -> Result<()> {
     let (disk, destination, wanted) = (
         program.disk.clone(),
         options.destination.clone(),
@@ -288,7 +309,8 @@ async fn fetch_verified(program: &Arc<Program>, platform: Platform, options: &Do
         )));
     }
     let bytes = answer.body.await?;
-    let mismatch = |message: String| Err(HostError::named(HOST_PROGRAM_MISMATCH_ERROR_NAME, message));
+    let mismatch =
+        |message: String| Err(HostError::named(HOST_PROGRAM_MISMATCH_ERROR_NAME, message));
     let length = bytes.len();
     if let Some(expected) = options
         .expected_size

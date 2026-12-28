@@ -108,7 +108,10 @@ impl Window for Quiet {
         self.screens.spawn(work);
     }
 
-    #[expect(clippy::cast_possible_truncation, reason = "a time in whole milliseconds")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a time in whole milliseconds"
+    )]
     fn now(&self) -> i64 {
         self.now as i64
     }
@@ -213,7 +216,11 @@ impl BoardWindow for Quiet {
         }
         self.with_page(|page| {
             let lanes = page.board.get();
-            lanes.swimlanes.iter().map(|lane| (**lane).clone()).collect()
+            lanes
+                .swimlanes
+                .iter()
+                .map(|lane| (**lane).clone())
+                .collect()
         })
     }
 
@@ -252,7 +259,8 @@ impl BoardWindow for Quiet {
 
     fn set_pending_command_label(&self, task_id: &str, label: &str) {
         if let Some(page) = self.page() {
-            page.session_replica.set_pending_command_label(task_id, label);
+            page.session_replica
+                .set_pending_command_label(task_id, label);
         }
     }
 
@@ -438,7 +446,9 @@ impl IdWindow for Quiet {
     /// The toasts of a page here are few, and each is shown by its own words.
     fn new_id(&self) -> String {
         let page = self.page.borrow();
-        let shown = page.as_ref().map_or(0, |page| page.toasts.get().toasts.len());
+        let shown = page
+            .as_ref()
+            .map_or(0, |page| page.toasts.get().toasts.len());
         format!("toast-{shown}")
     }
 }

@@ -23,7 +23,10 @@ fn is_bash(event: &SessionEvent, event_type: EventType) -> bool {
 
 /// The command a shell call starts with, when the hook passed one on.
 fn started_command(event: &SessionEvent) -> Option<&str> {
-    let command = event.detail.as_deref().filter(|command| !command.is_empty())?;
+    let command = event
+        .detail
+        .as_deref()
+        .filter(|command| !command.is_empty())?;
     is_bash(event, EventType::ToolStart).then_some(command)
 }
 
@@ -35,7 +38,12 @@ pub struct PrCommandDetector {
 
 impl PrCommandDetector {
     /// Whether this event ends such a command, so its output may name a pull request.
-    pub fn detect(&mut self, session_id: &str, event: &SessionEvent, commands: &dyn CommandReader) -> bool {
+    pub fn detect(
+        &mut self,
+        session_id: &str,
+        event: &SessionEvent,
+        commands: &dyn CommandReader,
+    ) -> bool {
         if started_command(event).is_some_and(|command| commands.opens_pull_request(command)) {
             self.pending.insert(session_id.to_owned());
             return false;

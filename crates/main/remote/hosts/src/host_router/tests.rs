@@ -153,14 +153,20 @@ async fn sends_each_message_where_the_original_does() {
                     params,
                     timeout_ms,
                 } => {
-                    let answer =
-                        router.handle_request(&method, params, timeout_ms.map(Duration::from_millis));
+                    let answer = router.handle_request(
+                        &method,
+                        params,
+                        timeout_ms.map(Duration::from_millis),
+                    );
                     let told = answers.clone();
                     tokio::spawn(async move {
                         match answer.await {
                             Ok(answer) => told.tell("answer", json!([r#as, answer])),
                             Err(error) => {
-                                told.tell("refused", json!([r#as, describe_error(&HostError::from(error))]));
+                                told.tell(
+                                    "refused",
+                                    json!([r#as, describe_error(&HostError::from(error))]),
+                                );
                             }
                         }
                     });
@@ -179,7 +185,9 @@ async fn sends_each_message_where_the_original_does() {
             }
             settle().await;
         }
-        case.assert_returns(&json!({ "told": *lock(&told.entries), "answers": *lock(&answers.entries) }));
+        case.assert_returns(
+            &json!({ "told": *lock(&told.entries), "answers": *lock(&answers.entries) }),
+        );
     }
 }
 

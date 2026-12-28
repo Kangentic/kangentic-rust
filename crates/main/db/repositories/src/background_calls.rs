@@ -3,7 +3,9 @@
 //!
 //! Tokens and cost are missing, never 0, when the agent reported none.
 
-use kangentic_shared_types::{AgentCallUsage, BackgroundCallJob, BackgroundCallOutcome, Number, OrUnknown};
+use kangentic_shared_types::{
+    AgentCallUsage, BackgroundCallJob, BackgroundCallOutcome, Number, OrUnknown,
+};
 use rusqlite::{Connection, params, params_from_iter, types::Value};
 use serde::{Deserialize, Serialize};
 
@@ -165,7 +167,10 @@ impl<'a> BackgroundCallRepository<'a> {
         }
         let mut conditions = "CAST(strftime('%s', started_at) AS INTEGER) IS NOT NULL".to_owned();
         let mut values = vec![Value::Real(group_ms.get()), Value::Real(group_ms.get())];
-        for (bound, condition) in [(since, " AND started_at >= ?"), (until, " AND started_at < ?")] {
+        for (bound, condition) in [
+            (since, " AND started_at >= ?"),
+            (until, " AND started_at < ?"),
+        ] {
             if let Some(time) = bound {
                 conditions.push_str(condition);
                 values.push(Value::Text(time.to_owned()));
@@ -191,23 +196,28 @@ impl<'a> BackgroundCallRepository<'a> {
              GROUP BY bucketStartMs, job, agent, modelId
              ORDER BY bucketStartMs ASC, job ASC"
         );
-        Ok(all(self.connection, &sql, params_from_iter(values), |row| {
-            Ok(BackgroundCallGroupRow {
-                bucket_start_ms: column(row, "bucketStartMs")?,
-                job: column(row, "job")?,
-                agent: column(row, "agent")?,
-                model_id: column(row, "modelId")?,
-                calls: column(row, "calls")?,
-                failed_calls: column(row, "failedCalls")?,
-                reported_calls: column(row, "reportedCalls")?,
-                input_tokens: column(row, "inputTokens")?,
-                cache_creation_input_tokens: column(row, "cacheCreationInputTokens")?,
-                cache_read_input_tokens: column(row, "cacheReadInputTokens")?,
-                output_tokens: column(row, "outputTokens")?,
-                cost_usd: column(row, "costUsd")?,
-                duration_ms: column(row, "durationMs")?,
-            })
-        })?)
+        Ok(all(
+            self.connection,
+            &sql,
+            params_from_iter(values),
+            |row| {
+                Ok(BackgroundCallGroupRow {
+                    bucket_start_ms: column(row, "bucketStartMs")?,
+                    job: column(row, "job")?,
+                    agent: column(row, "agent")?,
+                    model_id: column(row, "modelId")?,
+                    calls: column(row, "calls")?,
+                    failed_calls: column(row, "failedCalls")?,
+                    reported_calls: column(row, "reportedCalls")?,
+                    input_tokens: column(row, "inputTokens")?,
+                    cache_creation_input_tokens: column(row, "cacheCreationInputTokens")?,
+                    cache_read_input_tokens: column(row, "cacheReadInputTokens")?,
+                    output_tokens: column(row, "outputTokens")?,
+                    cost_usd: column(row, "costUsd")?,
+                    duration_ms: column(row, "durationMs")?,
+                })
+            },
+        )?)
     }
 
     fn has_table(&self) -> Result<bool> {

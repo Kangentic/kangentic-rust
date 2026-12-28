@@ -114,7 +114,9 @@ impl MovesFromRows {
             .is_some_and(|task| task.swimlane_id == from_column.id);
         if !is_there {
             let name = &from_column.name;
-            return Err(refusal(format!("The task left {name} before it could be moved.")));
+            return Err(refusal(format!(
+                "The task left {name} before it could be moved."
+            )));
         }
         let columns = {
             let connection = self.parts.databases.get(&project_id)?;
@@ -143,7 +145,10 @@ impl MovesFromRows {
             .task(&project_id, &task.id)?
             .is_some_and(|task| task.swimlane_id == target.id);
         if !has_moved {
-            return Err(refusal(format!("The move to {} did not complete.", target.name)));
+            return Err(refusal(format!(
+                "The move to {} did not complete.",
+                target.name
+            )));
         }
         if !message.is_empty() {
             self.follow(FollowingMessage {
@@ -196,7 +201,12 @@ impl MovesFromRows {
             accept_held: message.accept_held,
             idle_without_quiet_ms: message.idle_without_quiet_ms,
         };
-        self.parts.held.parts.messages.deliver_and_wait(waited).await
+        self.parts
+            .held
+            .parts
+            .messages
+            .deliver_and_wait(waited)
+            .await
     }
 
     /// Writes on the run what became of the message.
@@ -207,12 +217,16 @@ impl MovesFromRows {
             column_name,
             ..
         } = following;
-        let Some(run_id) = &following.run_id else { return };
+        let Some(run_id) = &following.run_id else {
+            return;
+        };
         let write = || -> Result<(), Failure> {
             let connection = self.parts.databases.get(project_id)?;
             let detail = move_message_outcome_detail(column_name, outcome);
-            Ok(AutomationRunRepository::new(&connection, &*self.parts.stamps)
-                .update_detail(run_id, &detail)?)
+            Ok(
+                AutomationRunRepository::new(&connection, &*self.parts.stamps)
+                    .update_detail(run_id, &detail)?,
+            )
         };
         if let Err(error) = write() {
             tracing::error!(
@@ -275,7 +289,10 @@ impl MovesFromRows {
             .passes
             .track_follow_up(&following.task_id, &controller, follow_up);
         let mut session_id = None;
-        let Err(error) = self.try_deliver(&following, &controller, &mut session_id).await else {
+        let Err(error) = self
+            .try_deliver(&following, &controller, &mut session_id)
+            .await
+        else {
             return;
         };
         if self.has_ended(&following, controller.signal()) {
@@ -352,9 +369,9 @@ impl MovesFromRows {
             return Ok(());
         }
         let missed = match settled {
-            TurnCompletion::Exited => {
-                Some(format!("The agent in {column_name} exited before its turn ended"))
-            }
+            TurnCompletion::Exited => Some(format!(
+                "The agent in {column_name} exited before its turn ended"
+            )),
             TurnCompletion::Timeout => Some(format!(
                 "The agent in {column_name} did not end its turn within {FOLLOW_UP_WAIT_MINUTES} minutes"
             )),
@@ -394,6 +411,8 @@ impl MovesFromRows {
 
 impl fmt::Debug for MovesFromRows {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("MovesFromRows").finish_non_exhaustive()
+        formatter
+            .debug_struct("MovesFromRows")
+            .finish_non_exhaustive()
     }
 }

@@ -9,8 +9,8 @@ use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AppConfig, Project, SessionEvent, SessionRecord, SessionUsage, Swimlane,
-    Task, TaskDetailBundleShortcut, Workflow,
+    ActivityReason, ActivityState, AppConfig, Project, SessionEvent, SessionRecord, SessionUsage,
+    Swimlane, Task, TaskDetailBundleShortcut, Workflow,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -40,9 +40,17 @@ impl RecordedProjects {
         }
     }
 
-    fn row<T: DeserializeOwned>(&self, project: &str, kind: &str, id: &str) -> Result<Option<T>, BoardError> {
+    fn row<T: DeserializeOwned>(
+        &self,
+        project: &str,
+        kind: &str,
+        id: &str,
+    ) -> Result<Option<T>, BoardError> {
         let row = &self.projects[project][kind][id];
-        self.reads.lock().unwrap().push(format!("{project} {kind} {id}"));
+        self.reads
+            .lock()
+            .unwrap()
+            .push(format!("{project} {kind} {id}"));
         if self.projects[project]["broken"] == true || row["unreadable"] == true {
             return Err(BoardError::Other("the row is broken".to_owned()));
         }
@@ -61,7 +69,10 @@ impl MonitorProjects for RecordedProjects {
     }
 
     fn columns(&self, project_id: &str) -> Result<Vec<Swimlane>, BoardError> {
-        self.reads.lock().unwrap().push(format!("{project_id} columns"));
+        self.reads
+            .lock()
+            .unwrap()
+            .push(format!("{project_id} columns"));
         if self.projects[project_id]["broken"] == true {
             return Err(BoardError::Other("the database is broken".to_owned()));
         }
@@ -80,7 +91,11 @@ impl MonitorProjects for RecordedProjects {
         self.row(project_id, "records", session_id)
     }
 
-    fn workflow(&self, project_id: &str, workflow_id: &str) -> Result<Option<Workflow>, BoardError> {
+    fn workflow(
+        &self,
+        project_id: &str,
+        workflow_id: &str,
+    ) -> Result<Option<Workflow>, BoardError> {
         self.row(project_id, "workflows", workflow_id)
     }
 }
@@ -259,7 +274,10 @@ impl Rig {
         let sent = Arc::new(Mutex::new(Vec::new()));
         let changes = sent.clone();
         let changed = move |peeks: IndexMap<String, Vec<String>>| {
-            changes.lock().unwrap().push(serde_json::to_value(peeks).unwrap());
+            changes
+                .lock()
+                .unwrap()
+                .push(serde_json::to_value(peeks).unwrap());
         };
         let tracker = MonitorPeekTracker::new(sessions.clone(), Box::new(changed));
         Self {
@@ -291,7 +309,10 @@ impl Rig {
     async fn listeners(&self) -> usize {
         self.settle().await;
         let listeners = self.sessions.listeners.lock().unwrap();
-        listeners.iter().filter(|listener| !listener.is_closed()).count()
+        listeners
+            .iter()
+            .filter(|listener| !listener.is_closed())
+            .count()
     }
 
     async fn settle(&self) {

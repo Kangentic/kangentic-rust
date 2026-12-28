@@ -62,7 +62,8 @@ mod platform {
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
     };
 
     /// Closing the handle ends everything in the job. Nothing else has it, and no child gets it.
@@ -86,7 +87,10 @@ mod platform {
                     (&raw const limits).cast::<c_void>(),
                     size,
                 )?;
-                AssignProcessToJobObject(HANDLE(job.as_raw_handle()), HANDLE(child.as_raw_handle()))?;
+                AssignProcessToJobObject(
+                    HANDLE(job.as_raw_handle()),
+                    HANDLE(child.as_raw_handle()),
+                )?;
             }
             Ok(Self(Some(job)))
         }
@@ -184,15 +188,28 @@ mod tests {
             .spawn()
             .unwrap();
 
-        let mut builder = Builder::start(program_that_waits(), &File::create(&log).unwrap()).unwrap();
-        let said = || std::fs::read_to_string(&log).unwrap().trim().parse::<u32>().ok();
+        let mut builder =
+            Builder::start(program_that_waits(), &File::create(&log).unwrap()).unwrap();
+        let said = || {
+            std::fs::read_to_string(&log)
+                .unwrap()
+                .trim()
+                .parse::<u32>()
+                .ok()
+        };
         assert!(within(20, || said().is_some()), "it started its own child");
         let (one, other) = (builder.child.id(), said().unwrap());
         assert!(builder.runs() && is_alive(one) && is_alive(other));
 
         drop(builder);
-        assert!(within(10, || !is_alive(other)), "the child's child has ended");
-        assert!(stranger.try_wait().unwrap().is_none(), "a stranger still runs");
+        assert!(
+            within(10, || !is_alive(other)),
+            "the child's child has ended"
+        );
+        assert!(
+            stranger.try_wait().unwrap().is_none(),
+            "a stranger still runs"
+        );
         // This test started it, and holds its handle.
         stranger.kill().unwrap();
         stranger.wait().unwrap();
@@ -207,7 +224,11 @@ mod tests {
         command.args(["-c", "sleep 60 & echo $!"]);
         let mut builder = Builder::start(command, &File::create(&log).unwrap()).unwrap();
         assert!(within(10, || !builder.runs()));
-        let left: u32 = std::fs::read_to_string(&log).unwrap().trim().parse().unwrap();
+        let left: u32 = std::fs::read_to_string(&log)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
         assert!(within(10, || !is_alive(left)));
     }
 }

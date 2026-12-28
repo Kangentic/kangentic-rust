@@ -100,7 +100,9 @@ fn unless_empty(filter: AutomationTaskFilter) -> Option<AutomationTaskFilter> {
 
 /// The filter with its lists cleaned, or `None` when it asks for nothing.
 #[must_use]
-pub fn normalize_task_filter(filter: Option<&AutomationTaskFilter>) -> Option<AutomationTaskFilter> {
+pub fn normalize_task_filter(
+    filter: Option<&AutomationTaskFilter>,
+) -> Option<AutomationTaskFilter> {
     let AutomationTaskFilter { priorities, labels } = filter?;
     let levels = |list: &[Number]| normalize_levels(list.iter().map(|level| level.get()));
     let names = |list: &[String]| normalize_labels(list.iter().map(String::as_str));
@@ -182,7 +184,10 @@ pub fn task_filter_from_json(json: Option<&str>) -> Option<AutomationTaskFilter>
     normalize_task_filter_json(&js::parse_json(json?)?)
 }
 
-fn level_names<Level: PriorityLevelName>(levels: &[Number], priority_levels: &[Level]) -> Vec<String> {
+fn level_names<Level: PriorityLevelName>(
+    levels: &[Number],
+    priority_levels: &[Level],
+) -> Vec<String> {
     levels
         .iter()
         .filter_map(|level| level_label(priority_levels, *level))
@@ -197,10 +202,12 @@ fn board_list(with: Vec<String>, without: Vec<String>) -> Option<BoardFilterList
     if without.is_empty() {
         return filled(with).map(BoardFilterList::List);
     }
-    Some(BoardFilterList::BoardFilterListObject(BoardFilterListObject {
-        with: filled(with),
-        without: Some(without),
-    }))
+    Some(BoardFilterList::BoardFilterListObject(
+        BoardFilterListObject {
+            with: filled(with),
+            without: Some(without),
+        },
+    ))
 }
 
 /// The filter as `kangentic.json` has it. A level the project does not have is left out.
@@ -240,8 +247,7 @@ pub struct BoardFilterReadResult {
 }
 
 /// The shape a filter has in the file, for a warning.
-pub const BOARD_FILTER_SHAPE: &str =
-    r#"{ "priorities": [...], "labels": [...] }, each a list or { "with": [...], "without": [...] }"#;
+pub const BOARD_FILTER_SHAPE: &str = r#"{ "priorities": [...], "labels": [...] }, each a list or { "with": [...], "without": [...] }"#;
 
 /// What to tell an agent whose filter could not be read, or `None` when it could.
 #[must_use]
@@ -265,7 +271,10 @@ pub fn task_filter_read_problem<Level: PriorityLevelName>(
         .iter()
         .map(|name| Value::from(name.as_str()).to_string())
         .collect();
-    let known: Vec<&str> = priority_levels.iter().map(PriorityLevelName::label).collect();
+    let known: Vec<&str> = priority_levels
+        .iter()
+        .map(PriorityLevelName::label)
+        .collect();
     Some(format!(
         "{field}.priorities has {}, which is not one of this project's priority levels ({}).",
         unknown.join(", "),
@@ -308,7 +317,11 @@ pub fn task_filter_from_board<Level: PriorityLevelName>(
     };
     let lists = value
         .as_object()
-        .filter(|filter| filter.keys().all(|key| key == "priorities" || key == "labels"))
+        .filter(|filter| {
+            filter
+                .keys()
+                .all(|key| key == "priorities" || key == "labels")
+        })
         .and_then(|filter| {
             let priorities = read_board_list(filter.get("priorities"))?;
             Some((priorities, read_board_list(filter.get("labels"))?))
@@ -371,7 +384,10 @@ pub fn remap_task_filter_priorities(
     new_level: impl Fn(Number) -> Option<Number>,
 ) -> Option<AutomationTaskFilter> {
     let mut remapped = normalize_task_filter(filter)?;
-    let lists = [&mut remapped.priorities.with, &mut remapped.priorities.without];
+    let lists = [
+        &mut remapped.priorities.with,
+        &mut remapped.priorities.without,
+    ];
     for level in lists.into_iter().flatten() {
         *level = new_level(*level).unwrap_or(*level);
     }

@@ -139,7 +139,12 @@ impl State {
     }
 
     /// The line of a press that can follow a link.
-    pub(super) fn line_to_press(&self, side: Side, event: &MouseEvent, target: &Target) -> Option<usize> {
+    pub(super) fn line_to_press(
+        &self,
+        side: Side,
+        event: &MouseEvent,
+        target: &Target,
+    ) -> Option<usize> {
         let place = target.place().filter(|_| self.holds_link_key(event))?;
         Some(self.sides[at(side)].place_in_text(place).line)
     }

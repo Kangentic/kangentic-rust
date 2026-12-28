@@ -3,7 +3,9 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_ui_settings_panel::settings::app_settings_panel::{SettingsContent, global_only_tabs};
+use kangentic_ui_settings_panel::settings::app_settings_panel::{
+    SettingsContent, global_only_tabs,
+};
 use kangentic_ui_settings_panel::settings::lazy_settings_panel::SettingsPanel;
 use kangentic_ui_settings_panel::settings::settings_panel_shell::SettingsPanelShell;
 use kangentic_ui_settings_panel::settings::settings_registry::settings_registry;
@@ -113,7 +115,9 @@ fn Searched(query: String, has_project: bool) -> Element {
 
 #[test]
 fn the_settings_panel_is_drawn_the_same_while_somebody_searches() {
-    let opened: Vec<PanelCase> = load("settings-panel").map(|(case, _)| case.argument(0)).collect();
+    let opened: Vec<PanelCase> = load("settings-panel")
+        .map(|(case, _)| case.argument(0))
+        .collect();
     let mut wrong = Vec::new();
     for (case, original) in load("settings-panel-search") {
         let (query, has_project): (String, bool) = (case.argument(0), case.argument(1));

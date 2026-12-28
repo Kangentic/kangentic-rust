@@ -31,7 +31,9 @@ pub fn touch_bounded<Key: Hash + Eq, Held>(
     map.shift_remove(&key);
     map.insert(key, value);
     let mut retained = held_bytes(map, &options.size_of);
-    while map.len() > options.limit || (retained > options.byte_budget && map.len() > options.min_retained) {
+    while map.len() > options.limit
+        || (retained > options.byte_budget && map.len() > options.min_retained)
+    {
         let Some((_, evicted)) = map.shift_remove_index(0) else {
             break;
         };
@@ -53,12 +55,19 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn waits_no_longer_than_the_time() {
-        assert_eq!(bounded_wait(async { 7 }, Duration::from_secs(1)).await, Some(7));
+        assert_eq!(
+            bounded_wait(async { 7 }, Duration::from_secs(1)).await,
+            Some(7)
+        );
         let mut slow = tokio::spawn(async {
             tokio::time::sleep(Duration::from_secs(5)).await;
             7
         });
-        assert!(bounded_wait(&mut slow, Duration::from_secs(1)).await.is_none());
+        assert!(
+            bounded_wait(&mut slow, Duration::from_secs(1))
+                .await
+                .is_none()
+        );
         assert_eq!(slow.await.ok(), Some(7));
     }
 }

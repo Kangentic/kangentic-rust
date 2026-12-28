@@ -28,7 +28,9 @@ use kangentic_agent_droid::transcript_cleanup::{SharedCleanup, clean_droid_trans
 use kangentic_agent_droid::transcript_parser::*;
 use kangentic_agent_droid::{Machine, MatchedCommand};
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
-use kangentic_shared_types::{EventType, StoredCliTarget, TranscriptEntry, TranscriptPageDirection};
+use kangentic_shared_types::{
+    EventType, StoredCliTarget, TranscriptEntry, TranscriptPageDirection,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -45,7 +47,13 @@ fn droid_on(computer: &Computer, outside: &Outside) -> DroidAdapter {
     let hook = AgentHook::new("/app/agent-hook", machine.platform);
     let (services, runs) = (outside.services(computer), outside.cli_runs(computer));
     // The recordings have the settings file here.
-    DroidAdapter::new(machine, services, runs, hook, r"C:\data\config.json".to_owned())
+    DroidAdapter::new(
+        machine,
+        services,
+        runs,
+        hook,
+        r"C:\data\config.json".to_owned(),
+    )
 }
 
 /// A Droid that runs nothing.
@@ -88,7 +96,9 @@ fn reads_what_droid_prints() {
         case.assert_returns(&parse_droid_version(&case.argument::<String>(0)));
     });
     each_case("droid-setup-failure", |case| {
-        case.assert_returns(&identify_droid_user_setup_failure(&case.argument::<String>(0)));
+        case.assert_returns(&identify_droid_user_setup_failure(
+            &case.argument::<String>(0),
+        ));
     });
     each_case("droid-idle-prompt", |case| {
         case.assert_returns(&draws_droid_idle_prompt(&case.argument::<String>(0)));
@@ -173,7 +183,8 @@ fn builds_the_command_of_a_session() {
         case.assert_returns(&droid_permission_flags(case.argument(0)));
     });
     each_case("droid-exec-arguments", |case| {
-        let (model, effort): (Option<String>, Option<String>) = (case.argument(0), case.argument(1));
+        let (model, effort): (Option<String>, Option<String>) =
+            (case.argument(0), case.argument(1));
         let choice = HeadlessModel {
             model: model.as_deref(),
             effort: effort.as_deref(),
@@ -239,7 +250,12 @@ fn reads_a_conversation() {
             let machine = Computer::with(FakeDisk::default(), platform).machine;
             let (id, cwd): (String, String) = (case.argument(0), case.argument(1));
             let place = platform.is_windows().then(|| place_of(case, 2)).flatten();
-            case.assert_returns(&droid_transcript_file_path(&machine, &id, &cwd, place.as_ref()));
+            case.assert_returns(&droid_transcript_file_path(
+                &machine,
+                &id,
+                &cwd,
+                place.as_ref(),
+            ));
         });
     }
     each_case("droid-transcript", |case| {
@@ -262,7 +278,8 @@ fn names_a_message_by_its_line_in_a_file_too_long_to_read() {
     let line = |text: &str| {
         let content = json!([{ "type": "text", "text": text }]);
         let message = json!({ "role": "user", "content": content });
-        json!({ "type": "message", "timestamp": "2026-04-09T00:00:00Z", "message": message }).to_string()
+        json!({ "type": "message", "timestamp": "2026-04-09T00:00:00Z", "message": message })
+            .to_string()
     };
     let long = line(&"q".repeat(20 * 1024 * 1024));
     let computer = linux();
@@ -298,7 +315,10 @@ impl SharedCleanup for Cleanup {
 #[test]
 fn takes_the_conversation_out_of_the_drawings() {
     each_case("droid-cleanup", |case| {
-        case.assert_returns(&clean_droid_transcript(&case.argument::<String>(0), &Cleanup));
+        case.assert_returns(&clean_droid_transcript(
+            &case.argument::<String>(0),
+            &Cleanup,
+        ));
     });
 }
 
@@ -338,14 +358,19 @@ fn a_folder_that_cannot_be_moved_does_not_stop_the_others() {
     let sessions = "/home/dev/.factory/sessions";
     let project = format!("{sessions}/-p-old");
     disk.put(&format!("{project}/a.jsonl"), "a");
-    disk.put(&format!("{project}-.kangentic-worktrees-feat-x/w.jsonl"), "w");
+    disk.put(
+        &format!("{project}-.kangentic-worktrees-feat-x/w.jsonl"),
+        "w",
+    );
     disk.fail("rename", &project, ErrorKind::PermissionDenied);
     let warnings = Warnings::listen();
     droid(&computer).on_project_relocated("/p/old", "/p/new");
     let files: Vec<String> = disk.files().into_keys().collect();
     let worktree = format!("{sessions}/-p-new-.kangentic-worktrees-feat-x/w.jsonl");
     assert_eq!(files, [worktree, format!("{project}/a.jsonl")]);
-    assert!(warnings.all()[0].starts_with("[DROID_RELOCATE] Failed to migrate sessions for /p/old: "));
+    assert!(
+        warnings.all()[0].starts_with("[DROID_RELOCATE] Failed to migrate sessions for /p/old: ")
+    );
 }
 
 const MCP_FILE: &str = "/work/.factory/mcp.json";
@@ -417,7 +442,11 @@ fn a_session_on_this_computer_gets_its_hooks_in_a_file() {
         ] {
             let command = command(entry);
             assert!(command.contains(script), "{command}");
-            let spec = command.split(' ').next_back().unwrap().trim_matches(['"', '\'']);
+            let spec = command
+                .split(' ')
+                .next_back()
+                .unwrap()
+                .trim_matches(['"', '\'']);
             let spec = String::from_utf8(STANDARD.decode(spec).unwrap()).unwrap();
             assert!(held.iter().all(|part| spec.contains(part)), "{spec}");
         }
@@ -436,11 +465,17 @@ fn sessions_of_a_folder_share_one_entry() {
         command,
         "/usr/bin/droid --cwd /work --settings /s/a/droid-settings.json"
     );
-    let entry = json!({ "type": "stdio", "command": "/app/agent-hook", "args": ["mcp-relay-bridge"] });
-    assert_eq!(in_work(&computer).unwrap()["mcpServers"]["kangentic"], entry);
+    let entry =
+        json!({ "type": "stdio", "command": "/app/agent-hook", "args": ["mcp-relay-bridge"] });
+    assert_eq!(
+        in_work(&computer).unwrap()["mcpServers"]["kangentic"],
+        entry
+    );
     // Any write would give the file the time of the recordings again.
     let written = computer.disk.files().remove(MCP_FILE).unwrap();
-    computer.disk.put_at(MCP_FILE, written, RECORDED_AT_MS + 5_000, 1);
+    computer
+        .disk
+        .put_at(MCP_FILE, written, RECORDED_AT_MS + 5_000, 1);
     let _ = adapter.build_command(&session("b"));
     assert_eq!(computer.disk.times()[MCP_FILE], 5);
     let environment = adapter.build_env(&session("b")).unwrap();
@@ -499,9 +534,15 @@ fn starts_without_what_it_cannot_write() {
         options.cli_target = target_of(case, 1);
         let computer = Computer::with(FakeDisk::of(case), Platform::Windows);
         let copy = r"C:\Users\dev\site\.kangentic\droid-wsl-hook.sh";
-        computer.disk.fail("write", copy, ErrorKind::PermissionDenied);
+        computer
+            .disk
+            .fail("write", copy, ErrorKind::PermissionDenied);
         let warnings = Warnings::listen();
-        assert!(droid(&computer).build_command(&options).contains(" --settings "));
+        assert!(
+            droid(&computer)
+                .build_command(&options)
+                .contains(" --settings ")
+        );
         assert!(warnings.all()[0].starts_with(
             "[droid] Could not prepare the MCP relay; the session runs without Kangentic tools: "
         ));
@@ -624,7 +665,10 @@ async fn asks_droid_for_its_models_once() {
     let (first, second) = tokio::join!(ask(false), ask(false));
     assert_eq!(first, second);
     assert_eq!(first, ask(false).await);
-    assert_eq!(outside.runs.lines(), [r#"/usr/bin/droid ["exec", "--help"]"#]);
+    assert_eq!(
+        outside.runs.lines(),
+        [r#"/usr/bin/droid ["exec", "--help"]"#]
+    );
     // One that is forced does not wait for one that runs.
     let _ = tokio::join!(ask(true), ask(true));
     assert_eq!(outside.runs.all().len(), 3);
@@ -660,7 +704,11 @@ async fn asks_a_droid_on_windows_and_in_a_distro() {
         "{}",
         lines[1]
     );
-    assert!(lines[1].contains("/home/dev/.local/bin/droid"), "{}", lines[1]);
+    assert!(
+        lines[1].contains("/home/dev/.local/bin/droid"),
+        "{}",
+        lines[1]
+    );
     for run in outside.runs.all() {
         assert_eq!(run.options.timeout, Some(Duration::from_secs(5)));
         assert_eq!(run.options.max_buffer, Some(1024 * 1024));
@@ -698,14 +746,16 @@ async fn runs_droid_without_a_terminal() {
     };
     let title = adapter.summarize("a long story", "/usr/bin/droid", "/work", choice);
     assert_eq!(title.await.unwrap(), "Fix the login");
-    let answer = adapter.answer_from_context("why?", "/usr/bin/droid", "/work", HeadlessModel::default());
+    let answer =
+        adapter.answer_from_context("why?", "/usr/bin/droid", "/work", HeadlessModel::default());
     assert_eq!(answer.await.unwrap(), "Fix the login");
 
     let started = started.lock().unwrap();
     let [(summary, summary_child), (question, question_child)] = started.as_slice() else {
         unreachable!("two runs")
     };
-    let arguments = r#"/usr/bin/droid ["exec", "-o", "text", "--model", "model-a", "-r", "high", ""#;
+    let arguments =
+        r#"/usr/bin/droid ["exec", "-o", "text", "--model", "model-a", "-r", "high", ""#;
     assert!(summary.starts_with(arguments), "{summary}");
     assert!(summary.contains("a long story"));
     assert_eq!(summary_child.read(), "");
@@ -719,7 +769,9 @@ async fn finds_droid_by_its_path() {
     computer.disk.put("/opt/droid", "");
     let outside = Outside::answering(Platform::Linux, |_| Answer::prints("droid 1.30.0\n"));
     let adapter = droid_on(&computer, &outside);
-    let info = adapter.detect(Some("/opt/droid"), DetectOptions::default()).await;
+    let info = adapter
+        .detect(Some("/opt/droid"), DetectOptions::default())
+        .await;
     assert_eq!(info.version.as_deref(), Some("1.30.0"));
     assert_eq!(outside.runs.lines(), [r#"/opt/droid ["--version"]"#]);
 }
@@ -732,7 +784,12 @@ fn writes_no_secret() {
     options.mcp_server_token = Some("not-for-disk".to_owned());
     let adapter = droid(&computer);
     let command = adapter.build_command(&options);
-    let written: Vec<String> = computer.disk.files().into_values().chain([command]).collect();
+    let written: Vec<String> = computer
+        .disk
+        .files()
+        .into_values()
+        .chain([command])
+        .collect();
     assert!(written.len() > 2);
     for text in written {
         assert!(
@@ -741,7 +798,10 @@ fn writes_no_secret() {
         );
     }
     let expected = IndexMap::from([
-        ("KANGENTIC_MCP_URL".to_owned(), "http://127.0.0.1:1/a".to_owned()),
+        (
+            "KANGENTIC_MCP_URL".to_owned(),
+            "http://127.0.0.1:1/a".to_owned(),
+        ),
         ("KANGENTIC_MCP_TOKEN".to_owned(), "not-for-disk".to_owned()),
     ]);
     assert_eq!(adapter.build_env(&options), Some(expected));

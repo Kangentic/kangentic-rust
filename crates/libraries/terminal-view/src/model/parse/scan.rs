@@ -54,7 +54,8 @@ pub(super) fn end_of_run(bytes: &[u8], start: usize) -> usize {
 
 /// Where the text of a string code meets a byte `is_end` names, or an 8 bit control code.
 pub(super) fn end_of_string(bytes: &[u8], start: usize, is_end: impl Fn(u8) -> bool) -> usize {
-    let end = (start..bytes.len()).find(|index| is_end(bytes[*index]) || is_upper_control(bytes, *index));
+    let end =
+        (start..bytes.len()).find(|index| is_end(bytes[*index]) || is_upper_control(bytes, *index));
     end.unwrap_or(bytes.len())
 }
 
@@ -70,9 +71,15 @@ mod tests {
                     let mut bytes = [b'x'; 24];
                     bytes[place] = byte;
                     bytes[place + 1] = next;
-                    let ends = byte < 0x20 || byte == DELETE || (byte == UPPER_CONTROL_LEAD && next < 0xA0);
+                    let ends = byte < 0x20
+                        || byte == DELETE
+                        || (byte == UPPER_CONTROL_LEAD && next < 0xA0);
                     let expected = if ends { place } else { bytes.len() };
-                    assert_eq!(end_of_run(&bytes, 0), expected, "{byte:#x} {next:#x} at {place}");
+                    assert_eq!(
+                        end_of_run(&bytes, 0),
+                        expected,
+                        "{byte:#x} {next:#x} at {place}"
+                    );
                 }
             }
         }

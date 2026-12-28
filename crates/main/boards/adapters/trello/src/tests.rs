@@ -5,7 +5,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use kangentic_port_fixtures::{Case, load};
-use kangentic_shared_types::{FileAttachmentRef, Number, Secret, TrelloConnectInput, TrelloConnectKind};
+use kangentic_shared_types::{
+    FileAttachmentRef, Number, Secret, TrelloConnectInput, TrelloConnectKind,
+};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -18,9 +20,13 @@ use crate::js_date::parse_date;
 use crate::outside::HttpResponse;
 use crate::seal::seal;
 use crate::shared::adapter::{BoardAdapter, FindImported};
-use crate::shared::loopback_sign_in::{CallbackQuery, LoopbackAnswer, LoopbackSignInResult, LoopbackSignIns};
+use crate::shared::loopback_sign_in::{
+    CallbackQuery, LoopbackAnswer, LoopbackSignInResult, LoopbackSignIns,
+};
 use crate::shared::sealed_token::TRELLO_SEAL_INFO;
-use crate::testing::{FakeBrowser, FakeHttp, ServiceRig, answers_of, outcome, requests_of, to_json};
+use crate::testing::{
+    FakeBrowser, FakeHttp, ServiceRig, answers_of, outcome, requests_of, to_json,
+};
 
 const NOW: &str = "2026-11-17T12:00:00.000Z";
 const FILE: &str = "/config/trello-credentials.json";
@@ -50,7 +56,9 @@ impl Rig {
     async fn answering(answers: impl IntoIterator<Item = (u16, Value)>) -> Self {
         let answers = answers.into_iter().map(|(status, body)| {
             // Trello refuses in plain text.
-            let body = body.as_str().map_or_else(|| body.to_string(), str::to_owned);
+            let body = body
+                .as_str()
+                .map_or_else(|| body.to_string(), str::to_owned);
             HttpResponse::whole(status, Vec::new(), body)
         });
         Self::new(Some(("key-1", "ATTA1")), FakeHttp::answering(answers)).await
@@ -58,7 +66,9 @@ impl Rig {
 
     async fn save(&self, api_key: &str, token: &str) {
         let kind = TrelloConnectKind::OwnKey;
-        let saved = self.trello.save_credential(kind, secret(api_key), secret(token));
+        let saved = self
+            .trello
+            .save_credential(kind, secret(api_key), secret(token));
         saved.await.unwrap();
     }
 
@@ -131,7 +141,10 @@ fn reads_small_things_as_the_original_does() {
     let cases = |name: &str| load(env!("CARGO_MANIFEST_DIR"), name);
     for case in cases("trello-refusals") {
         let refusal: String = case.argument(0);
-        case.assert_returns(&(refused_field(&refusal), is_dead_credential_refusal(&refusal)));
+        case.assert_returns(&(
+            refused_field(&refusal),
+            is_dead_credential_refusal(&refusal),
+        ));
     }
     for case in cases("trello-download-url") {
         case.assert_returns(&is_authed_download_url(&case.argument::<String>(0)));
@@ -220,7 +233,13 @@ async fn forgets_a_dead_sign_in_and_everything_read_with_it() {
                 .unwrap_err()
                 .is_refusal()
         );
-        assert!(rig.trello.board_name("AbC123xy").await.unwrap_err().is_refusal());
+        assert!(
+            rig.trello
+                .board_name("AbC123xy")
+                .await
+                .unwrap_err()
+                .is_refusal()
+        );
         assert_eq!(rig.asked(), 4);
     }
 }
@@ -234,21 +253,29 @@ async fn keeps_a_sign_in_that_is_not_the_refused_one() {
     let (_, asked_with) = rig.trello.credential_and_version().await;
     rig.save("key-2", "ATTA2").await;
     rig.trello.forget_dead_credential(asked_with).await;
-    assert_eq!(rig.trello.credential().await.unwrap().token, secret("ATTA2"));
+    assert_eq!(
+        rig.trello.credential().await.unwrap().token,
+        secret("ATTA2")
+    );
 }
 
 #[tokio::test]
 async fn a_sign_in_that_cannot_be_encrypted_changes_nothing() {
     let rig = Rig::answering((0..2).map(|_| (200, json!([])))).await;
     rig.trello.load_board("AbC123xy", true).await.unwrap();
-    rig.outside.store.set(|state| state.fail_next_encrypt = true);
+    rig.outside
+        .store
+        .set(|state| state.fail_next_encrypt = true);
     let kind = TrelloConnectKind::OwnKey;
     let saved = rig
         .trello
         .save_credential(kind, secret("key-2"), secret("ATTA2"))
         .await;
     assert!(saved.is_err());
-    assert_eq!(rig.trello.credential().await.unwrap().token, secret("ATTA1"));
+    assert_eq!(
+        rig.trello.credential().await.unwrap().token,
+        secret("ATTA1")
+    );
     rig.trello.load_board("AbC123xy", false).await.unwrap();
     assert_eq!(rig.asked(), 2, "the board is still known");
 }
@@ -259,13 +286,17 @@ async fn a_refusal_never_deletes_the_sign_in_saved_meanwhile() {
     for _ in 0..50 {
         let rig = Rig::answering([]).await;
         let (_, asked_with) = rig.trello.credential_and_version().await;
-        let refused = [rig.trello.clone(), rig.trello.clone()]
-            .map(|trello| tokio::spawn(async move { trello.forget_dead_credential(asked_with).await }));
+        let refused = [rig.trello.clone(), rig.trello.clone()].map(|trello| {
+            tokio::spawn(async move { trello.forget_dead_credential(asked_with).await })
+        });
         rig.save("key-2", "ATTA2").await;
         for refused in refused {
             refused.await.unwrap();
         }
-        assert_eq!(rig.trello.credential().await.unwrap().token, secret("ATTA2"));
+        assert_eq!(
+            rig.trello.credential().await.unwrap().token,
+            secret("ATTA2")
+        );
         assert!(rig.outside.files.text(FILE).is_some());
     }
 }
@@ -313,11 +344,26 @@ async fn shows_the_sign_in_only_to_trellos_own_files() {
     let answers = || ["one", "two", "three"].map(|body| (200, json!(body)));
     let rig = Rig::answering(answers()).await;
     let adapter = TrelloAdapter::new(rig.trello.clone());
-    let downloads = adapter.download_file_attachments(&files).unwrap().await.unwrap();
-    assert_eq!((downloads.attachments.len(), downloads.skipped_count), (2, 0));
+    let downloads = adapter
+        .download_file_attachments(&files)
+        .unwrap()
+        .await
+        .unwrap();
+    assert_eq!(
+        (downloads.attachments.len(), downloads.skipped_count),
+        (2, 0)
+    );
     assert_eq!(downloads.attachments[0].media_type, "application/pdf");
     let text = "![chart](https://images.example.com/chart.png)";
-    assert_eq!(adapter.download_images(text).await.unwrap().attachments.len(), 1);
+    assert_eq!(
+        adapter
+            .download_images(text)
+            .await
+            .unwrap()
+            .attachments
+            .len(),
+        1
+    );
     let header = authorization(&secret("key-1"), &secret("ATTA1"));
     assert_eq!(rig.authorizations(), [Some(header), None, None]);
 
@@ -329,7 +375,10 @@ async fn shows_the_sign_in_only_to_trellos_own_files() {
         .unwrap()
         .await
         .unwrap();
-    assert_eq!((downloads.attachments.len(), downloads.skipped_count), (0, 1));
+    assert_eq!(
+        (downloads.attachments.len(), downloads.skipped_count),
+        (0, 1)
+    );
     assert_eq!(rig.authorizations(), [None]);
 }
 
@@ -344,7 +393,10 @@ fn keeps_every_secret_out_of_a_log() {
             saved_at: String::new(),
         }
     );
-    assert!(!shown.contains("key-1") && !shown.contains("ATTA1"), "{shown}");
+    assert!(
+        !shown.contains("key-1") && !shown.contains("ATTA1"),
+        "{shown}"
+    );
 }
 
 fn input(kind: &str, api_key: Option<&str>, token: &str) -> TrelloConnectInput {
@@ -363,7 +415,10 @@ async fn refuses_what_was_not_copied_whole() {
         (Some("key-1"), "", "token", "Paste the token Trello shows."),
         (Some("key-1"), "ATTA one", "token", spaces),
     ] {
-        let answer = rig.connection().connect(&input("own-key", api_key, token)).await;
+        let answer = rig
+            .connection()
+            .connect(&input("own-key", api_key, token))
+            .await;
         let expected = json!({ "ok": false, "field": field, "error": error });
         assert_eq!(to_json(answer.unwrap()), expected);
     }
@@ -391,7 +446,10 @@ async fn saves_a_key_and_token_trello_takes() {
         );
         rig.connection().clear_credential().await.unwrap();
         let status = to_json(rig.connection().auth_status().await);
-        assert_eq!(status, json!({ "connected": false, "signInAvailable": true }));
+        assert_eq!(
+            status,
+            json!({ "connected": false, "signInAvailable": true })
+        );
     }
 }
 
@@ -421,7 +479,10 @@ async fn puts_trellos_refusal_under_the_field_it_blames() {
     }
     let failure = NetworkFailure::Failed { code: None };
     let rig = Rig::new(None, FakeHttp::with([Err(failure.clone())])).await;
-    let answer = rig.connection().connect(&input("own-key", Some("k"), "t")).await;
+    let answer = rig
+        .connection()
+        .connect(&input("own-key", Some("k"), "t"))
+        .await;
     assert_eq!(answer, Err(failure.into()));
 }
 
@@ -447,7 +508,8 @@ async fn opens_the_page_that_shows_a_token() {
             "A key or token has no spaces. Copy it again from Trello.",
         ),
     ] {
-        let approval = serde_json::from_value(json!({ "kind": "own-key", "apiKey": given })).unwrap();
+        let approval =
+            serde_json::from_value(json!({ "kind": "own-key", "apiKey": given })).unwrap();
         assert_eq!(
             connection.open_approval(&approval).await,
             Err(BoardError::refusal(error))
@@ -460,10 +522,16 @@ async fn opens_the_page_that_shows_a_token() {
 async fn answers_only_a_refused_sign_in_when_it_lists_boards() {
     let rig = Rig::answering([(401, json!("invalid token"))]).await;
     let listed = rig.connection().list_boards().await.unwrap();
-    assert_eq!(to_json(listed), json!({ "boards": [], "error": "invalid token" }));
+    assert_eq!(
+        to_json(listed),
+        json!({ "boards": [], "error": "invalid token" })
+    );
     let not_connected = rig.connection().list_boards().await.unwrap();
     let error = "Not connected to Trello. Click \"Connect Trello\" to connect.";
-    assert_eq!(to_json(not_connected), json!({ "boards": [], "error": error }));
+    assert_eq!(
+        to_json(not_connected),
+        json!({ "boards": [], "error": error })
+    );
     let checked = TrelloAdapter::new(rig.trello.clone())
         .check_prerequisites(None)
         .await
@@ -515,7 +583,10 @@ async fn opens_the_token_the_website_sealed() {
     let declined = LoopbackAnswer::Error("Trello sign-in was declined.".to_owned());
     let good = seal(r#"{"token":"ATTAtoken123"}"#, &state, TRELLO_SEAL_INFO);
     let token = secret("ATTAtoken123");
-    assert_eq!(answer("payload", &good), LoopbackAnswer::Done(token.clone()));
+    assert_eq!(
+        answer("payload", &good),
+        LoopbackAnswer::Done(token.clone())
+    );
     let forged = CallbackQuery::from_pairs(&[("nonce", "forged"), ("payload", good.as_str())]);
     assert_eq!((sign_in.handle_callback)(&forged), LoopbackAnswer::Ignore);
     assert_eq!(answer("error", "access_denied"), declined);
@@ -526,20 +597,33 @@ async fn opens_the_token_the_website_sealed() {
             failed
         );
     }
-    let for_jira = seal(r#"{"token":"ATTAtoken123"}"#, &state, "kangentic-jira-oauth-v1");
+    let for_jira = seal(
+        r#"{"token":"ATTAtoken123"}"#,
+        &state,
+        "kangentic-jira-oauth-v1",
+    );
     assert_eq!(answer("payload", &for_jira), failed);
 
     assert_eq!((sign_in.finish)(token.clone()).await, Ok(token.clone()));
     let refused = (options().finish)(token).await;
-    assert_eq!(refused, Err(BoardError::SignInFailed("invalid token".to_owned())));
+    assert_eq!(
+        refused,
+        Err(BoardError::SignInFailed("invalid token".to_owned()))
+    );
 }
 
 #[tokio::test]
 async fn saves_a_browser_sign_in_only_when_it_worked() {
     let rig = Rig::new(None, FakeHttp::default()).await;
     let connection = rig.connection();
-    let cancelled = connection.finish(LoopbackSignInResult::Cancelled).await.unwrap();
-    assert_eq!(to_json(cancelled), json!({ "ok": false, "cancelled": true }));
+    let cancelled = connection
+        .finish(LoopbackSignInResult::Cancelled)
+        .await
+        .unwrap();
+    assert_eq!(
+        to_json(cancelled),
+        json!({ "ok": false, "cancelled": true })
+    );
     let failed = LoopbackSignInResult::Failed("declined".to_owned());
     let failed = connection.finish(failed).await.unwrap();
     let expected = json!({ "ok": false, "cancelled": false, "error": "declined" });

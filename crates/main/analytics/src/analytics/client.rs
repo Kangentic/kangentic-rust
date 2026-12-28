@@ -140,14 +140,17 @@ impl Analytics {
         else {
             return;
         };
-        let Some(client_id) = starting.take() else { return };
+        let Some(client_id) = starting.take() else {
+            return;
+        };
         let user_agent = build_umami_user_agent(
             app.platform,
             &app.arch,
             app.chrome_version.as_deref().unwrap_or("0"),
         );
         let server_url = resolve_umami_url(self.environment.umami_url.as_deref());
-        *destination.lock().unwrap_or_else(PoisonError::into_inner) = Some((server_url, user_agent));
+        *destination.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some((server_url, user_agent));
         let context = UmamiContext {
             client_id,
             version: app.version.clone(),
@@ -183,7 +186,10 @@ pub const fn should_emit_heartbeat(active_sessions: usize) -> bool {
     active_sessions > 0
 }
 
-#[expect(clippy::expect_used, reason = "both patterns are fixed, and a test runs them")]
+#[expect(
+    clippy::expect_used,
+    reason = "both patterns are fixed, and a test runs them"
+)]
 static PATHS: LazyLock<[Regex; 2]> = LazyLock::new(|| {
     let rest = format!("[^{}:;,)]+", js::SPACE);
     [

@@ -47,4 +47,5 @@ pub enum AgentWaitKind {
 }
 
 /// `agentWaitKind` in the same file. `None` for an agent that works or has finished.
-pub type AgentWaitKindOf = fn(Option<ActivityState>, Option<&ActivityReason>) -> Option<AgentWaitKind>;
+pub type AgentWaitKindOf =
+    fn(Option<ActivityState>, Option<&ActivityReason>) -> Option<AgentWaitKind>;

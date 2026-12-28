@@ -128,7 +128,10 @@ fn builds_the_window_around_the_reader() {
                 .map(|value| value.map_or(Value::Null, |value| number(*value)))
                 .collect::<Vec<_>>()
         };
-        let targets = scene.positions.iter().map(|position| window.target_at(*position));
+        let targets = scene
+            .positions
+            .iter()
+            .map(|position| window.target_at(*position));
         let targets = targets.map(|target| {
             target.map_or(
                 Value::Null,
@@ -197,9 +200,13 @@ fn drops_the_page_furthest_from_the_reader() {
         };
         let blocks = shared_blocks(case.argument(0));
         let held = insert_block(&blocks, Shared::new(page.into()), case.argument(2), limits);
-        let spans = held
-            .iter()
-            .map(|block| json!([block.conversation_id, block.start_position, block.end_position]));
+        let spans = held.iter().map(|block| {
+            json!([
+                block.conversation_id,
+                block.start_position,
+                block.end_position
+            ])
+        });
         case.assert_returns(&spans.collect::<Vec<_>>());
     });
 }
@@ -227,7 +234,9 @@ fn keeps_what_a_new_tail_dropped() {
                 "entries": block.entries.iter().map(|entry| entry.uuid()).collect::<Vec<_>>(),
             })
         });
-        case.assert_returns(&json!({ "same": kept == blocks, "blocks": shown.collect::<Vec<_>>() }));
+        case.assert_returns(
+            &json!({ "same": kept == blocks, "blocks": shown.collect::<Vec<_>>() }),
+        );
     });
 }
 

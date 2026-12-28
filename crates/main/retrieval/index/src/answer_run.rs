@@ -7,14 +7,18 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
-use kangentic_agent_common::agent::answer_run_directory::{AnswerDirectories, AnswerDirectoryError};
+use kangentic_agent_common::agent::answer_run_directory::{
+    AnswerDirectories, AnswerDirectoryError,
+};
 use kangentic_agent_common::agent::answer_session::{AnswerSession, OnAnswerEvent};
 use kangentic_config::outside::Later;
 use kangentic_shared_content::retrieval::answer_agent::{
     AgentJob, AnswerAgentCandidate, agent_job_choice, answer_setup_gap, resolve_answer_agent,
 };
 use kangentic_shared_domain::agent::effort_levels_for_model;
-use kangentic_shared_types::{AgentCallUsage, AgentCapabilities, AnswerCapabilities, AnswerSetupGap};
+use kangentic_shared_types::{
+    AgentCallUsage, AgentCapabilities, AnswerCapabilities, AnswerSetupGap,
+};
 
 use crate::app::{Caught, KnownProjects, SearchSettings};
 
@@ -94,7 +98,8 @@ pub type FindAnswerSearch = Arc<dyn Fn(&str, &str) -> Option<AnswerSearch> + Sen
 
 /// The account for a run of an agent, found at a path (`resolveBackgroundRunAccount`). None is the agent's own
 /// login.
-pub type PickRunAccount = Arc<dyn Fn(&str, &str) -> Later<Option<BackgroundRunAccount>> + Send + Sync>;
+pub type PickRunAccount =
+    Arc<dyn Fn(&str, &str) -> Later<Option<BackgroundRunAccount>> + Send + Sync>;
 
 /// How a question is answered.
 #[derive(Clone)]
@@ -254,7 +259,9 @@ impl AnswerRuns {
         let configured_path = cli_paths.get(agent.name()).and_then(Option::as_deref);
         let info = agent.detect(configured_path).await;
         let Some(cli_path) = info.path.filter(|path| info.found && !path.is_empty()) else {
-            return Ok(Err(NoAnswerRun::CliNotFound(agent.display_name().to_owned())));
+            return Ok(Err(NoAnswerRun::CliNotFound(
+                agent.display_name().to_owned(),
+            )));
         };
 
         let capabilities = agent.answer_capabilities();
@@ -272,7 +279,8 @@ impl AnswerRuns {
             }
             None => None,
         };
-        let may_search = wanted.with_search && capabilities.is_some_and(|capabilities| capabilities.search);
+        let may_search =
+            wanted.with_search && capabilities.is_some_and(|capabilities| capabilities.search);
         let search = may_search
             .then(|| (self.search)(wanted.home_project_id, wanted.chat_id))
             .flatten();

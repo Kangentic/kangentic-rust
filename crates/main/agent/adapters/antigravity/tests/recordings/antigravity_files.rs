@@ -40,8 +40,14 @@ fn original_words(text: &str) -> String {
             "../.kangentic/agy-agent-hook event-bridge",
             "node ../.kangentic/agy-event-bridge.cjs",
         ),
-        (".kangentic/agy-agent-hook.exe", ".kangentic/agy-event-bridge.cjs"),
-        (".kangentic/agy-agent-hook", ".kangentic/agy-event-bridge.cjs"),
+        (
+            ".kangentic/agy-agent-hook.exe",
+            ".kangentic/agy-event-bridge.cjs",
+        ),
+        (
+            ".kangentic/agy-agent-hook",
+            ".kangentic/agy-event-bridge.cjs",
+        ),
         (
             "C:/app/kangentic-hook.exe status-bridge",
             "node C:/app/src/main/agent/status-bridge.js",
@@ -54,10 +60,15 @@ fn original_words(text: &str) -> String {
             r#""command": "C:/app/kangentic-hook.exe""#,
             r#""command": "node""#,
         ),
-        (r#""command": "/app/kangentic-hook""#, r#""command": "node""#),
+        (
+            r#""command": "/app/kangentic-hook""#,
+            r#""command": "node""#,
+        ),
     ]
     .into_iter()
-    .fold(text.to_owned(), |text, (ours, theirs)| text.replace(ours, theirs))
+    .fold(text.to_owned(), |text, (ours, theirs)| {
+        text.replace(ours, theirs)
+    })
 }
 
 fn starts_as_the_original_on(platform: Platform, recording: &str) {
@@ -113,7 +124,8 @@ fn trusts_as_the_original_on(platform: Platform, home: &str, recording: &str) {
     for case in load(recording) {
         let disk = std::sync::Arc::new(FakeDisk::of(&case));
         let trust = AntigravityTrust::new(disk.clone(), platform, home.to_owned());
-        let [action, folder, other, place]: [String; 4] = [0, 1, 2, 3].map(|index| case.argument(index));
+        let [action, folder, other, place]: [String; 4] =
+            [0, 1, 2, 3].map(|index| case.argument(index));
         let place = place_of(&place);
         match action.as_str() {
             "ensure" => trust.ensure(&folder, place.as_ref()),
@@ -216,9 +228,13 @@ fn keeps_the_hooks_until_the_last_session_of_the_folder_ends() {
     };
     adapter.build_command(&with_tools_only).unwrap();
     adapter.remove_hooks("/work", Some("a"));
-    assert!(has("/work/.agents/hooks.json") && has("/work/.agents/plugins/kangentic/mcp_config.json"));
+    assert!(
+        has("/work/.agents/hooks.json") && has("/work/.agents/plugins/kangentic/mcp_config.json")
+    );
     adapter.remove_hooks("/work", Some("b"));
-    assert!(!has("/work/.agents/hooks.json") && !has("/work/.agents/plugins/kangentic/mcp_config.json"));
+    assert!(
+        !has("/work/.agents/hooks.json") && !has("/work/.agents/plugins/kangentic/mcp_config.json")
+    );
 }
 
 /// The original starts and ends a session in one go each, so a session never finds the folder's hooks gone.
@@ -284,7 +300,10 @@ fn starts_without_hooks_when_they_cannot_be_written() {
 
 #[test]
 fn names_a_path_as_one_word() {
-    for (recording, platform) in [("agy-space-free-linux", LINUX), ("agy-space-free-win32", WINDOWS)] {
+    for (recording, platform) in [
+        ("agy-space-free-linux", LINUX),
+        ("agy-space-free-win32", WINDOWS),
+    ] {
         for case in load(recording) {
             let [folder, target]: [String; 2] = [case.argument(0), case.argument(1)];
             case.assert_returns(&space_free_agents_token(platform, &folder, &target));
@@ -322,7 +341,11 @@ fn takes_no_conversation_that_is_older_than_the_session() {
     const ID: &str = "6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f";
     #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds fits")]
     let now = crate::fake_disk::RECORDED_AT_MS as f64;
-    for (made, evidence) in [(now - 1_001.0, Absent), (now - 1_000.0, Present), (0.0, Present)] {
+    for (made, evidence) in [
+        (now - 1_001.0, Absent),
+        (now - 1_000.0, Present),
+        (0.0, Present),
+    ] {
         let mut bench = Bench::new(LINUX, Environment::new());
         let data = "/home/dev/.gemini/antigravity-cli";
         bench.disk.put(&format!("{data}/conversations/{ID}.db"), "");

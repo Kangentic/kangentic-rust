@@ -190,7 +190,9 @@ fn is_new_enough_glibc(text: &str) -> bool {
     let found = GLIBC.as_ref().and_then(|pattern| pattern.captures(text));
     let number = |index: usize| found.as_ref()?.get(index)?.as_str().parse::<f64>().ok();
     match (number(1), number(2)) {
-        (Some(major), Some(minor)) => major > MIN_GLIBC.0 || (major == MIN_GLIBC.0 && minor >= MIN_GLIBC.1),
+        (Some(major), Some(minor)) => {
+            major > MIN_GLIBC.0 || (major == MIN_GLIBC.0 && minor >= MIN_GLIBC.1)
+        }
         _ => false,
     }
 }
@@ -243,14 +245,18 @@ struct ProbedHost<'a> {
 }
 
 /// Look at the host, and pick the asset that runs there.
-async fn probe<'a>(run: &SshRunner, assets: &'a [HostAsset]) -> Result<ProbedHost<'a>, InstallHostError> {
+async fn probe<'a>(
+    run: &SshRunner,
+    assets: &'a [HostAsset],
+) -> Result<ProbedHost<'a>, InstallHostError> {
     let probed = run(posix_shell_command(PROBE_SCRIPT)?, SshRunOptions::default()).await?;
     if probed.code != Some(0) {
         let message = format!("Could not read the host's details: {}", why(&probed));
         let failed = HostInstallErrorCode::Failed;
         return Err(refuse(failed, HostInstallStep::Probe, probed.code, message).into());
     }
-    let refuse = |code, message: String| Err(refuse(code, HostInstallStep::Probe, None, message).into());
+    let refuse =
+        |code, message: String| Err(refuse(code, HostInstallStep::Probe, None, message).into());
     let mut lines = probed.stdout.split('\n').map(trim);
     let mut line = || lines.next().unwrap_or_default();
     let (system, machine, home, libc) = (line(), line(), line(), line());
@@ -260,8 +266,9 @@ async fn probe<'a>(run: &SshRunner, assets: &'a [HostAsset]) -> Result<ProbedHos
         } else {
             system
         };
-        let message =
-            format!("Kangentic can run agents only on a Linux host. This one reports {system} {machine}.");
+        let message = format!(
+            "Kangentic can run agents only on a Linux host. This one reports {system} {machine}."
+        );
         return refuse(HostInstallErrorCode::UnsupportedOs, message);
     }
     let arch = HostArch::of_machine(machine);
@@ -272,7 +279,8 @@ async fn probe<'a>(run: &SshRunner, assets: &'a [HostAsset]) -> Result<ProbedHos
         } else {
             carried.join(" and ")
         };
-        let message = format!("This host is {machine}, and this build carries the helper for {carried}.");
+        let message =
+            format!("This host is {machine}, and this build carries the helper for {carried}.");
         return refuse(HostInstallErrorCode::UnsupportedArch, message);
     };
     if !is_new_enough_glibc(libc) {
@@ -300,7 +308,10 @@ async fn probe<'a>(run: &SshRunner, assets: &'a [HostAsset]) -> Result<ProbedHos
 ///
 /// # Errors
 /// When the host cannot run the helper, or a step of the install failed.
-pub async fn install_host(run: &SshRunner, assets: &[HostAsset]) -> Result<InstalledHost, InstallHostError> {
+pub async fn install_host(
+    run: &SshRunner,
+    assets: &[HostAsset],
+) -> Result<InstalledHost, InstallHostError> {
     for asset in assets {
         validate(asset)?;
     }
@@ -333,7 +344,10 @@ pub async fn install_host(run: &SshRunner, assets: &[HostAsset]) -> Result<Insta
     let upload = run(install_script(version, &asset.sha256)?, options).await?;
     let (code, message) = match upload.code {
         Some(0) => return Ok(installed(true)),
-        Some(CHECKSUM_EXIT_CODE) => (HostInstallErrorCode::Checksum, trim(&upload.stderr).to_owned()),
+        Some(CHECKSUM_EXIT_CODE) => (
+            HostInstallErrorCode::Checksum,
+            trim(&upload.stderr).to_owned(),
+        ),
         _ => (
             HostInstallErrorCode::Failed,
             format!("Installing the helper failed: {}", why(&upload)),

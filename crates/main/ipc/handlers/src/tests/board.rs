@@ -25,7 +25,9 @@ use super::settings::{self, call as settings_call};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Windows};
 use crate::attachments::AttachmentOpener;
-use crate::board::{AutomationReruns, BoardFiles, BoardMessages, FileFailure, FileWork, PlanApprovals};
+use crate::board::{
+    AutomationReruns, BoardFiles, BoardMessages, FileFailure, FileWork, PlanApprovals,
+};
 use crate::register_all::messages::{self, Answering, Answers};
 
 impl FakeApp {
@@ -42,14 +44,19 @@ impl BoardFiles for FakeApp {
     }
 
     fn exists(&self) -> bool {
-        self.tell::<Option<bool>>("exists", json!([])).unwrap_or_default()
+        self.tell::<Option<bool>>("exists", json!([]))
+            .unwrap_or_default()
     }
 
     fn export(&self) {
         self.tell("export", json!([]))
     }
 
-    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, FileFailure> {
+    fn apply_file_change(
+        &self,
+        project_id: &str,
+        project_path: &str,
+    ) -> Result<Vec<String>, FileFailure> {
         let warnings = self.ask_files("apply-file", json!([project_id, project_path]))?;
         Ok(serde_json::from_value::<Option<_>>(warnings)?.unwrap_or_default())
     }
@@ -64,7 +71,11 @@ impl BoardFiles for FakeApp {
         profiles.unwrap_or_default()
     }
 
-    fn set_profiles(&self, profiles: Vec<FileValues>, project_path: Option<&str>) -> Result<(), FileFailure> {
+    fn set_profiles(
+        &self,
+        profiles: Vec<FileValues>,
+        project_path: Option<&str>,
+    ) -> Result<(), FileFailure> {
         let asked = json!([project_path, profiles]);
         self.ask_files("set-profiles", asked).map(drop)
     }
@@ -170,10 +181,15 @@ impl AutomationReruns for FakeApp {
 }
 
 impl AttachmentOpener for FakeApp {
-    fn open(&self, attachment: OpenableAttachment<'_>) -> LocalBoxFuture<'static, Result<String, Failure>> {
+    fn open(
+        &self,
+        attachment: OpenableAttachment<'_>,
+    ) -> LocalBoxFuture<'static, Result<String, Failure>> {
         let asked = json!([attachment.id, attachment.filename, attachment.file_path]);
         let opened = self.later("open-attachment", asked);
-        Box::pin(async move { Ok(serde_json::from_value::<Option<_>>(opened.await?)?.unwrap_or_default()) })
+        Box::pin(async move {
+            Ok(serde_json::from_value::<Option<_>>(opened.await?)?.unwrap_or_default())
+        })
     }
 }
 
@@ -234,7 +250,9 @@ fn at_once(work: impl Future<Output = Result<impl Serialize, Failure>>) -> Answe
 }
 
 /// What a message answers that is waited for.
-pub(super) fn soon<Value: Serialize>(work: impl Future<Output = Result<Value, Failure>> + 'static) -> Answer {
+pub(super) fn soon<Value: Serialize>(
+    work: impl Future<Output = Result<Value, Failure>> + 'static,
+) -> Answer {
     Answer::later(async move { Ok(json!(work.await?)) })
 }
 
@@ -270,7 +288,9 @@ fn message(messages: &BoardMessages, values: &Values<'_>) -> Answer {
             let rows: Vec<_> = values.get(3);
             at_once(messages.replace_automations(&first(), &rows, optional(4).as_deref()))
         }
-        ipc::AUTOMATION_RUNS_FOR_TASK => said(messages.automation_runs(&first(), second().as_deref())),
+        ipc::AUTOMATION_RUNS_FOR_TASK => {
+            said(messages.automation_runs(&first(), second().as_deref()))
+        }
         ipc::AUTOMATION_RUN_AGAIN => {
             let (messages, id, task_id, project_id) =
                 (messages.clone(), first(), values.text(3), optional(4));
@@ -281,12 +301,18 @@ fn message(messages: &BoardMessages, values: &Values<'_>) -> Answer {
         }
         ipc::BOARD_CONFIG_EXISTS => at_once(messages.has_board_file()),
         ipc::BOARD_CONFIG_EXPORT => {
-            messages.export_board_file().now_or_never().unwrap().unwrap();
+            messages
+                .export_board_file()
+                .now_or_never()
+                .unwrap()
+                .unwrap();
             Answer::Nothing
         }
         ipc::BOARD_CONFIG_APPLY => at_once(messages.apply_board_file(&first())),
         ipc::BOARD_CONFIG_GET_LAST_WARNINGS => said(Ok(messages.last_warnings(&first()))),
-        ipc::BOARD_CONFIG_GET_BOARD_PROFILES => at_once(messages.board_profiles(optional(2).as_deref())),
+        ipc::BOARD_CONFIG_GET_BOARD_PROFILES => {
+            at_once(messages.board_profiles(optional(2).as_deref()))
+        }
         ipc::BOARD_CONFIG_SET_BOARD_PROFILES => {
             let profiles = values.get(2);
             at_once(messages.change_board_profiles(second().as_deref(), move |_| Ok(profiles)))
@@ -300,8 +326,12 @@ fn message(messages: &BoardMessages, values: &Values<'_>) -> Answer {
         ipc::BOARD_CONFIG_APPLY_PROMPT_CHANGE => {
             at_once(messages.apply_prompt_change(&values.get(2), &values.get(3)))
         }
-        ipc::BOARD_CONFIG_SET_DEFAULT_BASE_BRANCH => at_once(messages.set_default_base_branch(&first())),
-        ipc::BOARD_CONFIG_SET_STOP_SCRIPT => at_once(messages.set_stop_script(&first(), second().as_deref())),
+        ipc::BOARD_CONFIG_SET_DEFAULT_BASE_BRANCH => {
+            at_once(messages.set_default_base_branch(&first()))
+        }
+        ipc::BOARD_CONFIG_SET_STOP_SCRIPT => {
+            at_once(messages.set_stop_script(&first(), second().as_deref()))
+        }
         other => unreachable!("{other}"),
     }
 }
@@ -343,7 +373,10 @@ struct AskOne {
 }
 
 impl Answers for AskOne {
-    fn answer<R: Request>(&mut self, handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static) {
+    fn answer<R: Request>(
+        &mut self,
+        handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static,
+    ) {
         if R::NAME == self.name {
             let page = sender(Some(1)).unwrap();
             let asked = serde_json::from_value(self.asked.clone()).unwrap();
@@ -383,7 +416,10 @@ fn a_window_gets_and_saves_a_file_that_somebody_broke() {
         ask(ipc::BOARD_CONFIG_GET_SHORTCUTS, json!({})),
         json!([{ "label": "Open", "command": "", "source": "team" }, { "label": "Go", "command": "go", "source": "team" }])
     );
-    ask(ipc::BOARD_CONFIG_SET_BOARD_PROFILES, json!({ "profiles": [] }));
+    ask(
+        ipc::BOARD_CONFIG_SET_BOARD_PROFILES,
+        json!({ "profiles": [] }),
+    );
     // The window saves the list that it got, with one more.
     let all = json!([{ "label": "Open", "command": "" }, { "label": "Go", "command": "go" }, { "label": "New", "command": "new" }]);
     ask(

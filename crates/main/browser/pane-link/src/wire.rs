@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use kangentic_browser_pane::{
-    DialogAnswer, DialogRequest, DownloadRequest, KeyPress, NavigationRequest, PaneError, PaneEvent,
-    PaneProcess, PermissionRequest, Place, ProfileName, RawCdpEvent, Rect, WindowHandle,
+    DialogAnswer, DialogRequest, DownloadRequest, KeyPress, NavigationRequest, PaneError,
+    PaneEvent, PaneProcess, PermissionRequest, Place, ProfileName, RawCdpEvent, Rect, WindowHandle,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

@@ -10,7 +10,10 @@ const SLOT_LENGTH: usize = 16;
 /// The slot of a paired phone's sessions. Both sides know both static keys, so each works it out alone.
 /// It never changes for a pairing.
 #[must_use]
-pub fn derive_session_slot_id(desktop_static_public_key: &[u8], phone_static_public_key: &[u8]) -> String {
+pub fn derive_session_slot_id(
+    desktop_static_public_key: &[u8],
+    phone_static_public_key: &[u8],
+) -> String {
     let material = [desktop_static_public_key, phone_static_public_key].concat();
     bytes_to_hex(&derive_labeled_key::<SLOT_LENGTH>(
         &material,

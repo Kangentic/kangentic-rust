@@ -20,7 +20,11 @@ extern "C" {
     type CaretDocument;
 
     #[wasm_bindgen(method, catch, js_name = caretRangeFromPoint)]
-    fn caret_range_from_point(this: &CaretDocument, x: f64, y: f64) -> Result<Option<PageRange>, JsValue>;
+    fn caret_range_from_point(
+        this: &CaretDocument,
+        x: f64,
+        y: f64,
+    ) -> Result<Option<PageRange>, JsValue>;
 }
 
 /// Where the pointer is.
@@ -103,7 +107,8 @@ fn is_row(node: Option<&PageNode>) -> bool {
 }
 
 fn length_of(node: &PageNode) -> usize {
-    node.text_content().map_or(0, |text| text.encode_utf16().count())
+    node.text_content()
+        .map_or(0, |text| text.encode_utf16().count())
 }
 
 impl SideView {
@@ -115,7 +120,11 @@ impl SideView {
         let element = &self.editor.element;
         let rect = element.get_bounding_client_rect();
         let scale = |shown: f64, own: i32| {
-            if own == 0 { 1.0 } else { shown / f64::from(own) }
+            if own == 0 {
+                1.0
+            } else {
+                shown / f64::from(own)
+            }
         };
         Pointer {
             across,
@@ -148,7 +157,8 @@ impl SideView {
     /// `getZoneAtCoord`
     pub(super) fn zone_at(&self, height: f64) -> Option<AtZone> {
         let PlacedZone { zone, top } = self.pane.layout().zone_at(from_top(height))?;
-        let after = (zone.after != self.pane.rows().count()).then(|| Position::new(zone.after + 1, 1));
+        let after =
+            (zone.after != self.pane.rows().count()).then(|| Position::new(zone.after + 1, 1));
         let before = (zone.after > 0).then(|| self.end_of_row(zone.after));
         let is_upper_half = height < as_float(top) + as_float(zone.height) / 2.0;
         let place = match (before, after) {
@@ -189,9 +199,9 @@ impl SideView {
             Hit::Text {
                 place, is_injected, ..
             } => self.near(pointer, place, is_injected),
-            Hit::Other(Some(other)) if other != element => {
-                self.target_in(pointer, &other, None).unwrap_or(Target::Unknown)
-            }
+            Hit::Other(Some(other)) if other != element => self
+                .target_in(pointer, &other, None)
+                .unwrap_or(Target::Unknown),
             Hit::Other(_) => Target::Unknown,
         }
     }
@@ -234,7 +244,8 @@ impl SideView {
         }
         let across = self.across_text(pointer);
         let is_on = |(_, left, top): &&(Position, f64, f64)| {
-            (*left..=left + 2.0).contains(&across) && (*top..=top + as_float(ROW_HEIGHT)).contains(&height)
+            (*left..=left + 2.0).contains(&across)
+                && (*top..=top + as_float(ROW_HEIGHT)).contains(&height)
         };
         if let Some((place, ..)) = self.cursor_places().iter().find(is_on) {
             let place = *place;
@@ -363,7 +374,8 @@ impl SideView {
             let document: CaretDocument = JsValue::from(document).unchecked_into();
             document.caret_range_from_point(across, down).ok()?
         });
-        let start = range.and_then(|range| Some((range.start_container().ok()?, range.start_offset().ok()?)));
+        let start = range
+            .and_then(|range| Some((range.start_container().ok()?, range.start_offset().ok()?)));
         let Some((node, offset)) = start else {
             return Hit::Other(None);
         };
@@ -375,7 +387,9 @@ impl SideView {
             Some(node.clone())
         };
         let row = parent(parent(span.as_ref()).as_ref());
-        let element = span.as_ref().and_then(|span| span.dyn_ref::<Element>().cloned());
+        let element = span
+            .as_ref()
+            .and_then(|span| span.dyn_ref::<Element>().cloned());
         let Some(element) = element else {
             return Hit::Other(None);
         };
@@ -401,7 +415,12 @@ impl SideView {
     }
 
     /// `getPositionFromDOMInfo`
-    fn place_of(&self, span: &Element, row: Option<&PageNode>, character: usize) -> Option<Position> {
+    fn place_of(
+        &self,
+        span: &Element,
+        row: Option<&PageNode>,
+        character: usize,
+    ) -> Option<Position> {
         let row = self.row_of(row?.dyn_ref()?)?;
         if self.end_of_row(row).column == 1 {
             return Some(Position::new(row, 1));
@@ -414,7 +433,10 @@ impl SideView {
         }
         let places = self.places_of(row)?;
         let column = places.offset_of(Place { part, character }, length_of(span)) + 1;
-        Some(Position::new(row, column.max(self.pane.rows().first_column(row))))
+        Some(Position::new(
+            row,
+            column.max(self.pane.rows().first_column(row)),
+        ))
     }
 }
 

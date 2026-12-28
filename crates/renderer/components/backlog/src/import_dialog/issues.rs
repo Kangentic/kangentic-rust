@@ -26,8 +26,9 @@ pub fn display_id(issue: &ExternalIssue) -> String {
         .external_url
         .rsplit_once("/issues/")
         .map(|(_, number)| number);
-    let number = number
-        .filter(|number| !number.is_empty() && number.bytes().all(|character| character.is_ascii_digit()));
+    let number = number.filter(|number| {
+        !number.is_empty() && number.bytes().all(|character| character.is_ascii_digit())
+    });
     number.map_or_else(String::new, |number| format!("#{number}"))
 }
 
@@ -46,7 +47,10 @@ pub fn search_haystack(issue: &ExternalIssue) -> String {
         state.to_owned(),
     ];
     parts.extend(issue.labels.iter().cloned());
-    let assignee = issue.assignee.as_ref().filter(|assignee| !assignee.is_empty());
+    let assignee = issue
+        .assignee
+        .as_ref()
+        .filter(|assignee| !assignee.is_empty());
     parts.push(assignee.map_or_else(String::new, |assignee| format!("@{assignee}")));
     parts.join("\n").to_lowercase()
 }
@@ -80,7 +84,9 @@ impl LoadedIssue {
     }
 
     fn haystack(&self) -> &str {
-        self.0.haystack.get_or_init(|| search_haystack(&self.0.issue))
+        self.0
+            .haystack
+            .get_or_init(|| search_haystack(&self.0.issue))
     }
 }
 
@@ -182,7 +188,8 @@ impl IssueFilters {
                 && has(&self.statuses, Some(&issue.state))
                 && has(&self.assignees, issue.assignee.as_ref())
                 && has(&self.types, issue.work_item_type.as_ref())
-                && (self.labels.is_empty() || issue.labels.iter().any(|label| self.labels.contains(label)))
+                && (self.labels.is_empty()
+                    || issue.labels.iter().any(|label| self.labels.contains(label)))
         };
         issues.iter().filter(stays).cloned().collect()
     }
@@ -244,5 +251,8 @@ fn statuses(issues: &[LoadedIssue]) -> Vec<String> {
             .total_cmp(other_place)
             .then_with(|| js::compare_units(one, other))
     });
-    places.into_iter().map(|(state, _)| state.to_owned()).collect()
+    places
+        .into_iter()
+        .map(|(state, _)| state.to_owned())
+        .collect()
 }

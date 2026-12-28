@@ -199,12 +199,12 @@ pub fn StatsDashboardBody() -> Element {
     let effective_project_id = viewed_project_id
         .or(current_project_id)
         .filter(|id| !id.is_empty());
-    let effective_scope_kind = if scope_kind == UsageStatsScopeKind::Project && effective_project_id.is_some()
-    {
-        UsageStatsScopeKind::Project
-    } else {
-        UsageStatsScopeKind::All
-    };
+    let effective_scope_kind =
+        if scope_kind == UsageStatsScopeKind::Project && effective_project_id.is_some() {
+            UsageStatsScopeKind::Project
+        } else {
+            UsageStatsScopeKind::All
+        };
     let cost_known = cost_state == CostKnown::Known;
     let metric = if cost_known {
         metric
@@ -218,7 +218,9 @@ pub fn StatsDashboardBody() -> Element {
     let is_live = period == UsageTimePeriod::Live && drill.is_none() && custom_window.is_none();
 
     let bucket_size_ms = payload.as_ref().map(|payload| payload.bucket_size_ms.get());
-    let cost_bucket_size_ms = payload.as_ref().map(|payload| payload.cost_bucket_size_ms.get());
+    let cost_bucket_size_ms = payload
+        .as_ref()
+        .map(|payload| payload.cost_bucket_size_ms.get());
     let x_format = use_bucket_format(bucket_size_ms.unwrap_or(HOUR_MS));
     let cost_x_format = use_bucket_format(cost_bucket_size_ms.unwrap_or(DAY_MS));
     let (cost_format, token_format, percent_format) = use_hook(|| {
@@ -337,7 +339,11 @@ pub fn StatsDashboardBody() -> Element {
             points: points.clone(),
             y_domain: None,
             y_format: y_format.clone(),
-            x_format: if is_live { x_format.clone() } else { cost_x_format },
+            x_format: if is_live {
+                x_format.clone()
+            } else {
+                cost_x_format
+            },
             series_label: t!("cumulative cost"),
             aria_label: t!("Cumulative cost over the selected range"),
         }
@@ -370,7 +376,9 @@ pub fn StatsDashboardBody() -> Element {
     };
     let by_time_click = drills_by_time.then_some(drill_day);
 
-    let background = payload.as_ref().and_then(|payload| payload.background.clone());
+    let background = payload
+        .as_ref()
+        .and_then(|payload| payload.background.clone());
     let background_days = background
         .as_ref()
         .map(|background| background.by_day.clone())
@@ -402,8 +410,16 @@ pub fn StatsDashboardBody() -> Element {
         .collect();
     let has_subagents = !data.by_subagent_slices.is_empty();
     // One for each handler below.
-    let [all, one, toggled, by_period, by_window, whole, undrilled, retried] =
-        std::array::from_fn(|_| dashboard.clone());
+    let [
+        all,
+        one,
+        toggled,
+        by_period,
+        by_window,
+        whole,
+        undrilled,
+        retried,
+    ] = std::array::from_fn(|_| dashboard.clone());
     rsx! {
         div { class: "flex items-center gap-3 flex-wrap px-4 pt-3 pb-2 flex-shrink-0",
             StatsScopePicker {
@@ -629,7 +645,9 @@ fn AboutTheseNumbers() -> Element {
         t!(
             "Cost is API-equivalent list price for the tokens each agent reported, not what a subscription was billed; subscription sessions may report $0."
         ),
-        t!("Cost covers finalized sessions plus any currently running, refreshed live as they progress."),
+        t!(
+            "Cost covers finalized sessions plus any currently running, refreshed live as they progress."
+        ),
         t!(
             "Tokens are counted per turn and kept apart by type, because cache reads are far larger and far cheaper than fresh input. Per-turn counting started later than cost, so a long range covers less of it."
         ),

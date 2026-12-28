@@ -11,7 +11,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::answer_run_directory::{ANSWER_RUN_DIRECTORY_PREFIX, AnswerDirectories};
+use kangentic_agent_common::agent::answer_run_directory::{
+    ANSWER_RUN_DIRECTORY_PREFIX, AnswerDirectories,
+};
 use kangentic_agent_common::agent::answer_session::AnswerSession;
 use kangentic_agent_common::files::Files;
 use kangentic_config::outside::{Later, caught_error};
@@ -256,12 +258,21 @@ fn ends_of<Primed>(state: &State<Primed>, chat_id: &str) -> u64 {
 }
 
 fn position<Primed>(state: &State<Primed>, chat_id: &str) -> Option<usize> {
-    state.sessions.iter().position(|pooled| pooled.chat_id == chat_id)
+    state
+        .sessions
+        .iter()
+        .position(|pooled| pooled.chat_id == chat_id)
 }
 
 /// Where this very session is. Another one of the same chat is not it.
-fn index_of<Primed>(state: &State<Primed>, pooled: &Arc<PooledAnswerSession<Primed>>) -> Option<usize> {
-    state.sessions.iter().position(|known| Arc::ptr_eq(known, pooled))
+fn index_of<Primed>(
+    state: &State<Primed>,
+    pooled: &Arc<PooledAnswerSession<Primed>>,
+) -> Option<usize> {
+    state
+        .sessions
+        .iter()
+        .position(|known| Arc::ptr_eq(known, pooled))
 }
 
 impl<Primed: Send + 'static> Pool<Primed> {

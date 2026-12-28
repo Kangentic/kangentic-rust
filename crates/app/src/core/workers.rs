@@ -108,7 +108,8 @@ fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
         let agents = AgentSide::new(&starting, &folder, Arc::new(NothingStarts))?;
         Ok((starting, agents))
     });
-    let (starting, agents) = started.map_err(AppError::io("the search cannot open its data folder"))?;
+    let (starting, agents) =
+        started.map_err(AppError::io("the search cannot open its data folder"))?;
     Ok(WorkerSetup {
         agents: WorkerAgents {
             registry: agents.registry,

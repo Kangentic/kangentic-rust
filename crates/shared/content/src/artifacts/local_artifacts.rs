@@ -38,7 +38,10 @@ pub const MAX_MESSAGE_IMAGES: usize = 10;
 /// Whether a text is an artifact's id, so it can name a folder.
 #[must_use]
 pub fn is_local_artifact_id(text: &str) -> bool {
-    text.len() == 12 && text.bytes().all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9'))
+    text.len() == 12
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9'))
 }
 
 /// Whether a text can be a task's id, so it can name a folder.
@@ -77,7 +80,9 @@ pub fn version_revision(saved_at: &str) -> Option<String> {
     let midnight = || {
         let is_plain_date = saved_at.len() == "2026-01-02".len();
         let day: Date = is_plain_date.then(|| saved_at.parse().ok())??;
-        TimeZone::UTC.to_timestamp(day.to_datetime(Time::midnight())).ok()
+        TimeZone::UTC
+            .to_timestamp(day.to_datetime(Time::midnight()))
+            .ok()
     };
     let time = saved_at.parse::<Timestamp>().ok().or_else(midnight)?;
     u64::try_from(time.as_millisecond()).ok().map(base_36)
@@ -175,7 +180,12 @@ fn is_web_address(url: &str) -> bool {
 
 /// What tells one Publish button from another.
 #[must_use]
-pub fn publish_button_key(project_id: &str, task_id: &str, artifact_id: &str, version: Number) -> String {
+pub fn publish_button_key(
+    project_id: &str,
+    task_id: &str,
+    artifact_id: &str,
+    version: Number,
+) -> String {
     format!("{project_id}:{task_id}:{artifact_id}:{version}")
 }
 
@@ -200,7 +210,10 @@ pub fn shown_pdf<'artifact>(
         }
         ViewerVersionRef::Number(number) => {
             let mut versions = artifact.versions.iter();
-            versions.find(|version| version.number == *number)?.pdf.as_deref()
+            versions
+                .find(|version| version.number == *number)?
+                .pdf
+                .as_deref()
         }
     }
 }
@@ -233,7 +246,8 @@ pub fn summarize_local_artifact(artifact: &LocalArtifact) -> LocalArtifactSummar
 pub fn never_copied(artifact: &LocalArtifact) -> bool {
     let original = artifact.original.as_ref();
     artifact.versions.is_empty()
-        && original.is_some_and(|original| original.stand_in == Some(true) && original.url.is_some())
+        && original
+            .is_some_and(|original| original.stand_in == Some(true) && original.url.is_some())
 }
 
 /// A link as the browser writes it, so two spellings of one address are the same text.
@@ -327,7 +341,8 @@ fn read_summary(candidate: &Value) -> Option<LocalArtifactSummary> {
         name: text_of(candidate, "name")?,
         kind: known_of::<LocalArtifactKind>(candidate, "kind")?.into(),
         latest_version: candidate.get("latestVersion").and_then(version_number),
-        original_kind: known_of::<LocalArtifactOriginalKind>(candidate, "originalKind").map(Into::into),
+        original_kind: known_of::<LocalArtifactOriginalKind>(candidate, "originalKind")
+            .map(Into::into),
         original_url: text_of(candidate, "originalUrl"),
         published: candidate.get("published").and_then(parse_published),
         created_at: text_of(candidate, "createdAt").unwrap_or_default(),
@@ -339,14 +354,20 @@ fn read_summary(candidate: &Value) -> Option<LocalArtifactSummary> {
 #[must_use]
 pub fn parse_local_artifact_summaries(text: Option<&str>) -> Vec<LocalArtifactSummary> {
     let value = js::filled(text).and_then(js::parse_json);
-    let entries = value.as_ref().and_then(Value::as_array).into_iter().flatten();
+    let entries = value
+        .as_ref()
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten();
     entries.filter_map(read_summary).collect()
 }
 
 /// A name an agent or a person gave an artifact, on one line and cut to its most, or `None` for no name.
 #[must_use]
 pub fn clean_artifact_name(name: &str) -> Option<String> {
-    let one_line = js::collapse(name, |character| character.is_control() || is_space(character));
+    let one_line = js::collapse(name, |character| {
+        character.is_control() || is_space(character)
+    });
     let cut = js::first_units(js::trim(&one_line), MAX_ARTIFACT_NAME_LENGTH);
     js::filled(Some(js::trim(&cut))).map(str::to_owned)
 }
@@ -470,7 +491,10 @@ mod tests {
             let links: Vec<String> = case.argument(0);
             let copies: Vec<LocalArtifactSummary> = case.argument(1);
             let paired = pair_links_with_copies(&links, &copies);
-            let ids = paired.copy_by_link.iter().map(|(link, copy)| (link, &copy.id));
+            let ids = paired
+                .copy_by_link
+                .iter()
+                .map(|(link, copy)| (link, &copy.id));
             let own = paired.own_cards.iter().map(|copy| &copy.id);
             case.assert_returns(&json!({
                 "copyByLink": ids.collect::<IndexMap<_, _>>(),

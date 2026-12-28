@@ -38,7 +38,10 @@ pub fn compute_search_results(
         let mut fields = vec![
             entry.label.show(),
             entry.description.show(),
-            entry.section.map(|section| section.show()).unwrap_or_default(),
+            entry
+                .section
+                .map(|section| section.show())
+                .unwrap_or_default(),
             entry.tab.label().show(),
         ];
         fields.extend(entry.keywords.iter().map(|&keyword| keyword.to_owned()));
@@ -75,7 +78,8 @@ impl SettingsSearch {
     /// Whether a tile shows. One with no id always does.
     #[must_use]
     pub fn shows(&self, search_id: Option<&str>) -> bool {
-        !self.is_searching || search_id.is_none_or(|id| id.is_empty() || self.matching_ids.contains(id))
+        !self.is_searching
+            || search_id.is_none_or(|id| id.is_empty() || self.matching_ids.contains(id))
     }
 
     /// Whether a group shows: when one of its settings does. A group with no ids always does.
@@ -94,9 +98,10 @@ pub fn SettingsSearchProvider(
     matching_ids: Rc<HashSet<&'static str>>,
     children: Element,
 ) -> Element {
-    let search = use_memo(use_reactive((&query, &matching_ids), |(query, matching_ids)| {
-        SettingsSearch::new(query, matching_ids)
-    }));
+    let search = use_memo(use_reactive(
+        (&query, &matching_ids),
+        |(query, matching_ids)| SettingsSearch::new(query, matching_ids),
+    ));
     use_context_provider(|| search);
     children
 }

@@ -88,7 +88,11 @@ impl AgentAdapter for WarpAgent {
         Some(self.adapter.live_telemetry_unsupported())
     }
 
-    fn discover_capabilities(&self, _cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        _cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         ready(self.adapter.capabilities())
     }
 

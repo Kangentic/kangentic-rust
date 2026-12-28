@@ -56,17 +56,22 @@ const PLAIN_VERBS: [(CapabilityVerb, Handle); 7] = [
         async move { pause_session(&app, &payload).await }.boxed_local()
     }),
     (CapabilityVerb::BoardToolRead, |app, device_id, payload| {
-        async move { board_tool(&app, &device_id, BoardToolAccess::Read, &payload).await }.boxed_local()
+        async move { board_tool(&app, &device_id, BoardToolAccess::Read, &payload).await }
+            .boxed_local()
     }),
     (CapabilityVerb::BoardToolWrite, |app, device_id, payload| {
-        async move { board_tool(&app, &device_id, BoardToolAccess::Mutate, &payload).await }.boxed_local()
+        async move { board_tool(&app, &device_id, BoardToolAccess::Mutate, &payload).await }
+            .boxed_local()
     }),
     (CapabilityVerb::CommandTerminal, |app, _, payload| {
         async move { command_terminal(&app, &payload).await }.boxed_local()
     }),
-    (CapabilityVerb::UploadAttachment, |app, device_id, payload| {
-        async move { upload_attachment(&app, &device_id, &payload).await }.boxed_local()
-    }),
+    (
+        CapabilityVerb::UploadAttachment,
+        |app, device_id, payload| {
+            async move { upload_attachment(&app, &device_id, &payload).await }.boxed_local()
+        },
+    ),
 ];
 
 /// `registerCapabilityHandlers`
@@ -94,7 +99,14 @@ pub fn register_capability_handlers(router: &CapabilityRouter, parts: HandlerPar
                 queue_places: &queue_places,
             };
             let own = own(session.device_id());
-            let answer = read_board(&board_app, feeds, &of_board, &own, &session, &request.payload);
+            let answer = read_board(
+                &board_app,
+                feeds,
+                &of_board,
+                &own,
+                &session,
+                &request.payload,
+            );
             async { answer }.boxed_local()
         }),
     );
@@ -104,7 +116,8 @@ pub fn register_capability_handlers(router: &CapabilityRouter, parts: HandlerPar
         Rc::new(move |request, session| {
             let (app, checks) = (diff_app.clone(), Rc::clone(&diff_checks));
             let own = subscriptions_of(session.device_id());
-            async move { read_diff(&app, &checks, &own, &session, &request.payload).await }.boxed_local()
+            async move { read_diff(&app, &checks, &own, &session, &request.payload).await }
+                .boxed_local()
         }),
     );
     let prompt_app = app.clone();
@@ -128,7 +141,12 @@ pub fn register_capability_handlers(router: &CapabilityRouter, parts: HandlerPar
     router.register(
         CapabilityVerb::RegisterPush,
         Rc::new(move |request, session| {
-            let answer = register_push(&push_app, &registrations, session.device_id(), &request.payload);
+            let answer = register_push(
+                &push_app,
+                &registrations,
+                session.device_id(),
+                &request.payload,
+            );
             async { answer }.boxed_local()
         }),
     );
@@ -144,7 +162,11 @@ pub fn register_capability_handlers(router: &CapabilityRouter, parts: HandlerPar
 }
 
 /// The two verbs that follow a session.
-fn register_watching_verbs(router: &CapabilityRouter, app: &PhoneApp, subscriptions_of: &SubscriptionsOf) {
+fn register_watching_verbs(
+    router: &CapabilityRouter,
+    app: &PhoneApp,
+    subscriptions_of: &SubscriptionsOf,
+) {
     let (stream_app, own) = (app.clone(), Rc::clone(subscriptions_of));
     router.register(
         CapabilityVerb::ReadStream,

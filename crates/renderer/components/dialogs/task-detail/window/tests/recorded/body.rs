@@ -4,12 +4,14 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{
-    AgentCommand, AppConfig, OrUnknown, Session, StartBlockedReason, SuspendedBy, Swimlane, SwimlaneRole,
-    Task, TaskAttachment,
+    AgentCommand, AppConfig, OrUnknown, Session, StartBlockedReason, SuspendedBy, Swimlane,
+    SwimlaneRole, Task, TaskAttachment,
 };
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_task_detail::artifacts_header_button::{ArtifactsHeaderButton, TaskArtifactsButton};
+use kangentic_ui_task_detail::artifacts_header_button::{
+    ArtifactsHeaderButton, TaskArtifactsButton,
+};
 use kangentic_ui_task_detail::command_palette_popover::CommandPalettePopover;
 use kangentic_ui_task_detail::command_search_list::CommandSearchList;
 use kangentic_ui_task_detail::elsewhere::DesignerState;
@@ -122,10 +124,12 @@ fn Body(with: Value) -> Element {
     }
     let host = use_same_host(host);
     let hears = Rc::clone(&scene);
-    let previews =
-        use_callback(move |one: AttachmentWithPreview| hears.note(json!(["previews", one.file.id])));
+    let previews = use_callback(move |one: AttachmentWithPreview| {
+        hears.note(json!(["previews", one.file.id]))
+    });
     let hears = Rc::clone(&scene);
-    let opens = use_callback(move |one: AttachmentWithPreview| hears.note(json!(["opens", one.file.id])));
+    let opens =
+        use_callback(move |one: AttachmentWithPreview| hears.note(json!(["opens", one.file.id])));
     let toggled = says(json!(["toggled"]));
     let reset = says(json!(["reset"]));
     let browser = use_callback(move |url: String| scene.note(json!(["browser", url])));
@@ -189,15 +193,19 @@ fn step(stage: &Stage, name: &str, values: &[Value]) {
         })),
         "modes" => {
             let state = app.replica.get();
-            stage
-                .scene
-                .note(json!(["modes", *state.changes_view_mode, *state.shell_view_mode]));
+            stage.scene.note(json!([
+                "modes",
+                *state.changes_view_mode,
+                *state.shell_view_mode
+            ]));
         }
         "settings" => {
             let state = app.configs.store().get();
-            stage
-                .scene
-                .note(json!(["settings", state.settings_open, state.last_settings_tab]));
+            stage.scene.note(json!([
+                "settings",
+                state.settings_open,
+                state.last_settings_tab
+            ]));
         }
         "popOuts" => drop(app.pages.pop_outs.set(|state| {
             let keys: Vec<String> = read(&values[0]);

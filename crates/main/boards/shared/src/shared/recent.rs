@@ -102,7 +102,9 @@ impl<T: Send + Sync + 'static> Recent<T> {
             .map(|read| read.unwrap_or_else(|error| Err(unfinished(&error))))
             .boxed()
             .shared();
-        reads.by_key.insert(key.to_owned(), (number, reading.clone()));
+        reads
+            .by_key
+            .insert(key.to_owned(), (number, reading.clone()));
         reading
     }
 }
@@ -120,7 +122,10 @@ mod tests {
 
     impl Source {
         /// A read that takes this long and answers with its number.
-        fn read(&self, delay: u64) -> impl Future<Output = Result<u32, BoardError>> + Send + 'static {
+        fn read(
+            &self,
+            delay: u64,
+        ) -> impl Future<Output = Result<u32, BoardError>> + Send + 'static {
             let reads = self.reads.clone();
             async move {
                 let number = reads.fetch_add(1, Ordering::SeqCst) + 1;
@@ -130,7 +135,11 @@ mod tests {
         }
 
         async fn ask(&self) -> u32 {
-            *self.recent.get_or_read("key", self.read(100)).await.unwrap()
+            *self
+                .recent
+                .get_or_read("key", self.read(100))
+                .await
+                .unwrap()
         }
     }
 
@@ -154,7 +163,11 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(100)).await;
             Err(BoardError::refusal("no"))
         };
-        let left = tokio::time::timeout(Duration::from_millis(50), source.recent.read("key", failing)).await;
+        let left = tokio::time::timeout(
+            Duration::from_millis(50),
+            source.recent.read("key", failing),
+        )
+        .await;
         assert!(left.is_err());
         tokio::time::sleep(Duration::from_millis(60)).await;
         assert_eq!(source.ask().await, 2);

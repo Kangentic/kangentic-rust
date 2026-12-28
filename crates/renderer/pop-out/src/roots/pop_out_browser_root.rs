@@ -14,9 +14,15 @@ use kangentic_ui_stores_board::sessions::find_session_for_task;
 #[component]
 pub fn PopOutBrowserRoot(params: PopOutTaskParams) -> Element {
     let app = use_pop_out_app();
-    let PopOutTaskParams { task_id, project_id } = params;
+    let PopOutTaskParams {
+        task_id,
+        project_id,
+    } = params;
     let is_command_terminal = parse_command_terminal_browser_owner(&task_id).is_some();
-    let row = use_pop_out_task_row(&project_id, (!is_command_terminal).then_some(task_id.as_str()));
+    let row = use_pop_out_task_row(
+        &project_id,
+        (!is_command_terminal).then_some(task_id.as_str()),
+    );
     let session_id = use_shown(&SESSIONS, task_id.clone(), |state, task_id| {
         if parse_command_terminal_browser_owner(task_id).is_some() {
             return None;
@@ -53,7 +59,9 @@ pub fn PopOutBrowserRoot(params: PopOutTaskParams) -> Element {
             let (window, owner_key) = (app.clone(), owner_key.clone());
             app.hear(&life, move |request: OnNavigateRequest| {
                 if request.owner_key == owner_key {
-                    window.sessions.request_browser_navigate(&owner_key, &request.url);
+                    window
+                        .sessions
+                        .request_browser_navigate(&owner_key, &request.url);
                 }
             });
             life.end_on_drop()
@@ -80,7 +88,9 @@ pub fn PopOutBrowserRoot(params: PopOutTaskParams) -> Element {
         });
     }
     if row.is_loading || !sessions_synced() {
-        return app.screens.centered_spinner(None, Some("popout-browser-loading"));
+        return app
+            .screens
+            .centered_spinner(None, Some("popout-browser-loading"));
     }
     rsx! {
         div { class: "flex items-center justify-center h-full text-sm text-fg-disabled",

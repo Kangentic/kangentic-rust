@@ -160,7 +160,8 @@ impl Walk<'_> {
         }
         if size > MAX_ARTIFACT_FILE_BYTES || is_kit_asset(&relative) {
             let source = ArtifactCopySource::new(ValueLocation::Local, path, size);
-            self.files.push(ArtifactFileInput::copy_from(relative, source));
+            self.files
+                .push(ArtifactFileInput::copy_from(relative, source));
             return Ok(());
         }
         if self.total + size > MAX_ARTIFACT_VERSION_BYTES {
@@ -203,7 +204,11 @@ pub async fn read_local_source(
             let file = LocalFile {
                 disk: disk.clone(),
                 name: base_name(source_path).to_owned(),
-                source: ArtifactCopySource::new(ValueLocation::Local, source_path.to_owned(), stat.size),
+                source: ArtifactCopySource::new(
+                    ValueLocation::Local,
+                    source_path.to_owned(),
+                    stat.size,
+                ),
             };
             Ok(conversions.convert_at(&file).await?.files)
         }
@@ -246,7 +251,9 @@ pub async fn read_host_source(
     let answered = ["ok", "single", "missing", "refused"].into_iter().any(says);
     let has_failed = listing.lines.iter().any(|line| line.starts_with("error:"));
     if has_failed || listing.code != Some(0) || !answered {
-        return Err(transfer_failed(format!("The host could not list {source_path}.")));
+        return Err(transfer_failed(format!(
+            "The host could not list {source_path}."
+        )));
     }
     if says("refused") {
         return refused(format!(
@@ -267,9 +274,15 @@ pub async fn read_host_source(
         };
         return Ok(conversions.convert_at(&file).await?.files);
     }
-    let relatives = listing.lines.iter().filter_map(|line| line.strip_prefix("file:"));
+    let relatives = listing
+        .lines
+        .iter()
+        .filter_map(|line| line.strip_prefix("file:"));
     let relatives: Vec<&str> = relatives.collect();
-    if let Some(unsafe_name) = relatives.iter().find(|relative| !is_safe_relative_file(relative)) {
+    if let Some(unsafe_name) = relatives
+        .iter()
+        .find(|relative| !is_safe_relative_file(relative))
+    {
         return refused(format!(
             "\"{unsafe_name}\" in {source_path} is not a name an artifact can hold. Rename it or leave it out."
         ));

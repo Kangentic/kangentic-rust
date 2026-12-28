@@ -17,7 +17,8 @@ use tokio::task::JoinHandle;
 use crate::endpoint::{self, ClientStream};
 use crate::error::LinkError;
 use crate::frame::{
-    AnyVersion, FrameReader, Hello, Kind, Outcome, Purpose, ToCore, ToWindow, Welcome, encode, encode_json,
+    AnyVersion, FrameReader, Hello, Kind, Outcome, Purpose, ToCore, ToWindow, Welcome, encode,
+    encode_json,
 };
 use crate::message::{JoinFrom, PROTOCOL_VERSION, Request, Role, RunId, TerminalId, Topic, Update};
 
@@ -82,14 +83,18 @@ impl Waiting {
 
     fn deliver(&self, message: ToWindow) {
         match message {
-            ToWindow::Answer { id, .. } | ToWindow::Failed { id, .. } | ToWindow::UnknownName { id } => {
+            ToWindow::Answer { id, .. }
+            | ToWindow::Failed { id, .. }
+            | ToWindow::UnknownName { id } => {
                 let asker = lock(&self.answers)
                     .as_mut()
                     .and_then(|answers| answers.remove(&id));
                 if let Some(asker) = asker {
                     // It fails when the caller stopped waiting.
                     let _ = asker.send(message);
-                } else if let Some(follower) = lock(&self.followers).as_mut().and_then(|all| all.remove(&id))
+                } else if let Some(follower) = lock(&self.followers)
+                    .as_mut()
+                    .and_then(|all| all.remove(&id))
                 {
                     // With no room it follows again, and is told then.
                     let _ = follower.try_send(message);
@@ -205,7 +210,8 @@ impl Window {
         &self,
         name: &str,
         params: Box<RawValue>,
-    ) -> Result<impl Future<Output = Result<Box<RawValue>, LinkError>> + Send + use<>, LinkError> {
+    ) -> Result<impl Future<Output = Result<Box<RawValue>, LinkError>> + Send + use<>, LinkError>
+    {
         let id = self.waiting.new_id();
         let name = name.to_owned();
         let message = encode_json(
@@ -323,7 +329,11 @@ fn follow_message(id: u64, name: &str) -> Result<Vec<u8>, LinkError> {
 }
 
 /// Write what is typed until the view is dropped, which `left` tells, and then what was typed before.
-async fn write_typed(mut writer: Writer, mut typed: mpsc::Receiver<Vec<u8>>, mut left: watch::Receiver<()>) {
+async fn write_typed(
+    mut writer: Writer,
+    mut typed: mpsc::Receiver<Vec<u8>>,
+    mut left: watch::Receiver<()>,
+) {
     let mut also_left = left.clone();
     let writing = async {
         loop {
@@ -440,8 +450,14 @@ impl<T: Topic> Follower<T> {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum UpdateByName {
-    Whole { revision: u64, state: Box<RawValue> },
-    Change { revision: u64, change: Box<RawValue> },
+    Whole {
+        revision: u64,
+        state: Box<RawValue>,
+    },
+    Change {
+        revision: u64,
+        change: Box<RawValue>,
+    },
 }
 
 /// [`Follower`] of a state without a type.
@@ -472,8 +488,12 @@ impl FollowerByName {
         };
         self.over = !matches!(update, ToWindow::Whole { .. } | ToWindow::Change { .. });
         match update {
-            ToWindow::Whole { revision, state, .. } => Ok(UpdateByName::Whole { revision, state }),
-            ToWindow::Change { revision, change, .. } => Ok(UpdateByName::Change { revision, change }),
+            ToWindow::Whole {
+                revision, state, ..
+            } => Ok(UpdateByName::Whole { revision, state }),
+            ToWindow::Change {
+                revision, change, ..
+            } => Ok(UpdateByName::Change { revision, change }),
             ToWindow::Failed { failure, .. } => Err(failure.into()),
             ToWindow::Answer { .. } | ToWindow::UnknownName { .. } => Err(LinkError::UnknownName {
                 name: self.name.clone(),

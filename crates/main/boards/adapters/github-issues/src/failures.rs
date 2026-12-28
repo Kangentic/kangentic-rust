@@ -45,7 +45,10 @@ impl<'error> Run<'error> {
     fn of(error: &'error BoardError) -> Self {
         match error {
             BoardError::Command(CommandFailure {
-                stderr, code, killed, ..
+                stderr,
+                code,
+                killed,
+                ..
             }) => Self {
                 stderr: stderr.as_deref().unwrap_or_default(),
                 code: code.as_ref(),
@@ -71,7 +74,12 @@ impl<'error> Run<'error> {
     /// The line that says why: the first that starts with `error`, or else the first.
     fn reason(&self) -> Option<&'error str> {
         static ERROR_LINE: LazyLock<Regex> = LazyLock::new(|| pattern(r"^(?i-u:error\b)"));
-        let lines = || self.stderr.split('\n').map(trim).filter(|line| !line.is_empty());
+        let lines = || {
+            self.stderr
+                .split('\n')
+                .map(trim)
+                .filter(|line| !line.is_empty())
+        };
         lines()
             .find(|line| ERROR_LINE.is_match(line))
             .or_else(|| lines().next())
@@ -104,9 +112,12 @@ impl<'error> Run<'error> {
 /// The original searches the command line too, so a branch named `network` counts as a failed connection.
 pub(super) fn read_failure(error: &BoardError) -> Option<BoardError> {
     static OTHER_HOST: LazyLock<Regex> = LazyLock::new(|| {
-        pattern("(?i-u:none of the git remotes|no git remotes (?:found|configured)|known GitHub host)")
+        pattern(
+            "(?i-u:none of the git remotes|no git remotes (?:found|configured)|known GitHub host)",
+        )
     });
-    static NO_REPOSITORY: LazyLock<Regex> = LazyLock::new(|| pattern("(?i-u:not a git repository)"));
+    static NO_REPOSITORY: LazyLock<Regex> =
+        LazyLock::new(|| pattern("(?i-u:not a git repository)"));
     static USAGE: LazyLock<Regex> = LazyLock::new(|| pattern("(?i-u:unknown flag|Usage:)"));
     let (message, run) = (error.to_string(), Run::of(error));
     let text = format!("{message}\n{}", run.stderr);

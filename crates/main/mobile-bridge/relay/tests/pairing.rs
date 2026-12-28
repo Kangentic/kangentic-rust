@@ -25,7 +25,8 @@ use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_protocol::crypto::sas::derive_short_authentication_string;
 use kangentic_protocol::pairing::confirm::seal_pairing_confirm;
 use kangentic_protocol::transport::{
-    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState, Unsubscribe,
+    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState,
+    Unsubscribe,
 };
 use kangentic_protocol::version::PROTOCOL_VERSION;
 use tokio::runtime::Handle;
@@ -86,7 +87,12 @@ impl Transport for LineEnd {
         let id = self.here.next.fetch_add(1, Ordering::SeqCst);
         self.here.all.lock().unwrap().push((id, Arc::new(listener)));
         let here = Arc::clone(&self.here);
-        Box::new(move || here.all.lock().unwrap().retain(|(listener, _)| *listener != id))
+        Box::new(move || {
+            here.all
+                .lock()
+                .unwrap()
+                .retain(|(listener, _)| *listener != id)
+        })
     }
 
     fn on_state_change(&self, _listener: StateListener) -> Unsubscribe {
@@ -187,7 +193,8 @@ impl Phone {
             pairing_token: token,
             protocol_version: PROTOCOL_VERSION,
         };
-        let handshake = create_pairing_initiator_handshake(&options, Arc::new(SystemRandom)).unwrap();
+        let handshake =
+            create_pairing_initiator_handshake(&options, Arc::new(SystemRandom)).unwrap();
         let handshake = Arc::new(Mutex::new(handshake));
         let confirm_cipher = Arc::new(Mutex::new(None));
         let (reading, cipher) = (Arc::clone(&handshake), Arc::clone(&confirm_cipher));
@@ -362,10 +369,16 @@ async fn starts_once_and_only_with_a_token() {
     let desktop = Desktop::new();
     let line = || Arc::clone(&desktop.here) as Arc<dyn Transport>;
     let error = desktop.service.start(line()).unwrap_err();
-    assert_eq!(error.to_string(), "mintToken() must be called before start()");
+    assert_eq!(
+        error.to_string(),
+        "mintToken() must be called before start()"
+    );
     desktop.start();
     let error = desktop.service.mint_token().unwrap_err();
-    assert_eq!(error.to_string(), "mintToken() already called for this ceremony");
+    assert_eq!(
+        error.to_string(),
+        "mintToken() already called for this ceremony"
+    );
     let error = desktop.service.start(line()).unwrap_err();
     assert_eq!(
         error.to_string(),
@@ -390,7 +403,10 @@ async fn tells_of_a_cancel_once() {
 
 #[tokio::test]
 async fn refuses_a_token_that_is_too_old_and_takes_one_that_is_almost() {
-    for (age, is_taken) in [(PAIRING_TOKEN_TTL_MS - 1, true), (PAIRING_TOKEN_TTL_MS, false)] {
+    for (age, is_taken) in [
+        (PAIRING_TOKEN_TTL_MS - 1, true),
+        (PAIRING_TOKEN_TTL_MS, false),
+    ] {
         let desktop = Desktop::new();
         let token = desktop.start();
         desktop.clock.wait(age);
@@ -411,7 +427,10 @@ async fn gives_up_on_a_phone_that_does_not_come() {
     wait(PAIRING_TOKEN_TTL_MS - 1, PAIRING_TOKEN_TTL_MS).await;
     assert_eq!(desktop.take_events(), []);
     wait(1, 1).await;
-    assert_eq!(desktop.failure(), "Timed out waiting for your phone. Pair again.");
+    assert_eq!(
+        desktop.failure(),
+        "Timed out waiting for your phone. Pair again."
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -424,7 +443,10 @@ async fn gives_up_on_a_phone_that_never_says_yes() {
     wait(SAS_PENDING_TIMEOUT_MS - 1, SAS_PENDING_TIMEOUT_MS).await;
     assert_eq!(desktop.take_events(), []);
     wait(1, 1).await;
-    assert_eq!(desktop.failure(), "Timed out waiting for your phone. Pair again.");
+    assert_eq!(
+        desktop.failure(),
+        "Timed out waiting for your phone. Pair again."
+    );
 }
 
 /// The phone's yes may come inside `send`, before the desktop has shown the code.

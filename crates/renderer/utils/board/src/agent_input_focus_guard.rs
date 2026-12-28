@@ -138,7 +138,9 @@ impl<PageElement: Element> AgentInputFocusGuard<PageElement> {
             active_is_guest: active
                 .as_ref()
                 .is_some_and(|active| active.tag_name() == "WEBVIEW"),
-            active_inside_pane: active.as_ref().is_some_and(|active| is_inside(pane, active)),
+            active_inside_pane: active
+                .as_ref()
+                .is_some_and(|active| is_inside(pane, active)),
         });
         if should_restore {
             self.restore_target.replace(None);

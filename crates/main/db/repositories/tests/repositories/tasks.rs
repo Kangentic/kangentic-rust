@@ -38,7 +38,11 @@ fn folder_under_root(root: &str, path: &str) -> Option<String> {
 fn delete(world: &World, id: &str, without_remover: bool) -> Answer {
     let global = global_in_memory(&world.stamps).unwrap();
     let silent = DevPortListeners::default();
-    DevPortRepository::new(&global, &world.stamps, &silent, &world.asked).claim(5173_i64.into(), "p-1", id);
+    DevPortRepository::new(&global, &world.stamps, &silent, &world.asked).claim(
+        5173_i64.into(),
+        "p-1",
+        id,
+    );
     let listeners = listeners(&world.asked);
     let ports = DevPortRepository::new(&global, &world.stamps, &listeners, &world.asked);
     let home_links = WorkflowHomeLinks::default();
@@ -118,7 +122,9 @@ fn tasks() {
                 ))
             }
             "setWaits" => answer(tasks.set_waits(&id(), &ids(1))),
-            "setCanvasPosition" => answer(tasks.set_canvas_position(&id(), values.get(1), values.get(2))),
+            "setCanvasPosition" => {
+                answer(tasks.set_canvas_position(&id(), values.get(1), values.get(2)))
+            }
             "setPlanApproval" => answer(tasks.set_plan_approval(&id(), values.get(1))),
             "workflowIdsOnBoard" => answer(tasks.workflow_ids_on_board()),
             "listByWorkflow" => answer(tasks.list_by_workflow(&id())),
@@ -135,7 +141,9 @@ fn tasks() {
                 };
                 answer(tasks.update_overrides(&id(), overrides))
             }
-            "setDetailViewState" => answer(tasks.set_detail_view_state(&id(), optional(1).as_deref())),
+            "setDetailViewState" => {
+                answer(tasks.set_detail_view_state(&id(), optional(1).as_deref()))
+            }
             "move" => answer(tasks.move_to(&values.get(0), &values.get(1))),
             "listCappedColumnTasks" => answer(tasks.list_capped_column_tasks()),
             "reorderWithinSwimlane" => answer(tasks.reorder_within_swimlane(&id(), &ids(1))),
@@ -157,12 +165,14 @@ fn tasks() {
             "listArchivedPage" => {
                 answer(tasks.list_archived_page(values.get::<Number>(0), values.get::<Number>(1)))
             }
-            "archivePageSizes" => answer(tasks.list_archived_page(values.get(0), Number::ZERO).and_then(
-                |page| {
-                    let preview = tasks.list_archived_preview(values.get(0))?;
-                    Ok([page.tasks.len(), preview.tasks.len()])
-                },
-            )),
+            "archivePageSizes" => answer(
+                tasks
+                    .list_archived_page(values.get(0), Number::ZERO)
+                    .and_then(|page| {
+                        let preview = tasks.list_archived_preview(values.get(0))?;
+                        Ok([page.tasks.len(), preview.tasks.len()])
+                    }),
+            ),
             "listAllInSwimlane" => answer(tasks.list_all_in_swimlane(&id())),
             "renameLabel" => answer(tasks.rename_label(&id(), &text(1))),
             "deleteLabel" => answer(tasks.delete_label(&id())),
@@ -177,7 +187,11 @@ fn tasks() {
 fn profile_exclusivity() {
     for case in load(CRATE, "profile-exclusivity") {
         let requested: Map<String, Value> = case.argument(1);
-        let sets = |name| requested.get(name).is_some_and(|value: &Value| !value.is_null());
+        let sets = |name| {
+            requested
+                .get(name)
+                .is_some_and(|value: &Value| !value.is_null())
+        };
         let own = [
             "agent_override",
             "model_override",

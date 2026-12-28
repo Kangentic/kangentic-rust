@@ -5,7 +5,9 @@ mod program_status;
 mod startup_screen;
 mod status_bar;
 
-pub use last_lines::{FINAL_LINES, FINAL_OUTPUT_TAIL_CHARACTERS, final_lines_of, identify_login_failure};
+pub use last_lines::{
+    FINAL_LINES, FINAL_OUTPUT_TAIL_CHARACTERS, final_lines_of, identify_login_failure,
+};
 pub use program_status::{
     ProgramStatusFields, ProgramStatusParser, ProgramStatusParserOptions, program_status_records,
 };

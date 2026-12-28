@@ -330,7 +330,9 @@ impl OutputReader {
                 return;
             }
             // After a stall this also takes off bytes that were let go of, as the original does.
-            reader.behind = reader.behind.saturating_sub(self.position - reader.position);
+            reader.behind = reader
+                .behind
+                .saturating_sub(self.position - reader.position);
             reader.position = self.position;
             reader.progress = Instant::now();
             reader.stalled = false;
@@ -473,7 +475,10 @@ mod tests {
         output.append(b"x");
         assert!(waits(&output).await);
         reader.next(29).await;
-        assert!(waits(&output).await, "a piece on its way is not delivered yet");
+        assert!(
+            waits(&output).await,
+            "a piece on its way is not delivered yet"
+        );
         reader.next(1).await;
         assert!(waits(&output).await, "11 behind, over the 10 it goes on at");
         reader.next(1).await;
@@ -602,7 +607,13 @@ mod tests {
             1000,
             "and not for more than there is room for"
         );
-        assert_eq!(slow.next(2000).await, Chunk::Gap { from: 5000, to: 5200 });
+        assert_eq!(
+            slow.next(2000).await,
+            Chunk::Gap {
+                from: 5000,
+                to: 5200
+            }
+        );
         while slow.position() < 6200 {
             slow.next(400).await;
         }
@@ -694,7 +705,11 @@ mod tests {
             }
         );
         slow.delivered();
-        assert_eq!(output.held().1.len(), 100, "and the terminal wrote nothing since");
+        assert_eq!(
+            output.held().1.len(),
+            100,
+            "and the terminal wrote nothing since"
+        );
         assert!(output.lock().bytes.capacity() <= 200);
     }
 

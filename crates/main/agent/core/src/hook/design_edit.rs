@@ -14,8 +14,7 @@ use super::{is_longer_than, spec};
 pub(super) const MAX_DRAWING_UNITS: usize = 64 * 1024 * 1024;
 
 /// Why a call is refused when the hook could not check it.
-pub(super) const UNCHECKED_TEXT: &str =
-    "Kangentic could not check this edit, so it was refused. You only draw: write in your drawing folder.";
+pub(super) const UNCHECKED_TEXT: &str = "Kangentic could not check this edit, so it was refused. You only draw: write in your drawing folder.";
 
 /// The refusal for a spec it cannot read, in the shape both Claude Code and Droid take.
 fn unreadable_spec_reply() -> String {
@@ -82,11 +81,15 @@ fn may_run(spec: &Json, input: &str) -> Option<bool> {
 #[must_use]
 pub fn design_edit_reply(encoded_spec: &str, input: Option<&str>) -> Option<String> {
     let spec = spec::decode(encoded_spec).ok();
-    let reply = spec.as_ref().and_then(|spec| Some((spec, spec.named("reply")?)));
+    let reply = spec
+        .as_ref()
+        .and_then(|spec| Some((spec, spec.named("reply")?)));
     let Some((spec, reply)) = reply.filter(|(_, reply)| reply.is_truthy()) else {
         return Some(unreadable_spec_reply());
     };
     let input = input.filter(|input| !is_longer_than(input, MAX_DRAWING_UNITS));
-    let runs = input.and_then(|input| may_run(spec, input)).unwrap_or(false);
+    let runs = input
+        .and_then(|input| may_run(spec, input))
+        .unwrap_or(false);
     (!runs).then(|| reply.stringify())
 }

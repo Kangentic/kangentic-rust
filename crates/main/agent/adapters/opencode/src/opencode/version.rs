@@ -2,7 +2,9 @@
 
 use std::sync::{Arc, LazyLock};
 
-use kangentic_agent_common::agent::agent_detector::{AgentDetector, AgentDetectorConfig, DetectionServices};
+use kangentic_agent_common::agent::agent_detector::{
+    AgentDetector, AgentDetectorConfig, DetectionServices,
+};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::launch::standard_unix_fallback_paths;
 
@@ -13,8 +15,7 @@ pub const OPENCODE_VERSION_UNREADABLE: &str =
     "Kangentic could not read the OpenCode version, so it cannot tell OpenCode 1 from OpenCode 2.";
 pub const OPENCODE_REMOTE_NEEDS_SERVER_FLAG: &str =
     "OpenCode remote mode needs OpenCode 1, or OpenCode 2.2.5 or later.";
-pub const OPENCODE_REMOTE_SESSION_NOT_CREATED: &str =
-    "The OpenCode server made no session for this task, so check its URL and password with Test connection.";
+pub const OPENCODE_REMOTE_SESSION_NOT_CREATED: &str = "The OpenCode server made no session for this task, so check its URL and password with Test connection.";
 
 /// `/^opencode\s+/i`, which some releases print before their version.
 static PROGRAM_NAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^opencode\s+", "i"));
@@ -30,7 +31,8 @@ pub fn parse_open_code_version(raw: &str) -> Option<String> {
 #[must_use]
 pub fn open_code_detector(services: Arc<DetectionServices>, home: &str) -> AgentDetector {
     let parse_version = Arc::new(|raw: &str| parse_open_code_version(raw));
-    let fallback_paths = standard_unix_fallback_paths(&*services.files, services.platform, home, "opencode");
+    let fallback_paths =
+        standard_unix_fallback_paths(&*services.files, services.platform, home, "opencode");
     let config = AgentDetectorConfig {
         fallback_paths,
         supports_wsl_cli: true,

@@ -9,7 +9,9 @@ use kangentic_db_repositories::{SessionRepository, TerminalGrid, WorkflowReposit
 use kangentic_shared_domain::sessions::{is_command_terminal_session, is_shell_pane_session};
 use kangentic_shared_types::PtyResizeOrigin;
 
-use crate::app::{AppState, Background, Failure, HANDLER_STEP, ProjectRepos, Reports, SessionManager};
+use crate::app::{
+    AppState, Background, Failure, HANDLER_STEP, ProjectRepos, Reports, SessionManager,
+};
 
 /// `commandTerminalHistory.recordGrid`
 pub type RecordGrid = Rc<dyn Fn(&str, TerminalGrid)>;
@@ -64,7 +66,10 @@ impl TerminalGrids {
         }
         let number = shared.count.get() + 1;
         shared.count.set(number);
-        shared.pending.borrow_mut().insert(session_id.to_owned(), number);
+        shared
+            .pending
+            .borrow_mut()
+            .insert(session_id.to_owned(), number);
         let (waiting, session_id) = (Rc::clone(shared), session_id.to_owned());
         shared.parts.background.spawn(Box::pin(async move {
             let is_wanted = waiting.pending.borrow().get(&session_id) == Some(&number);
@@ -87,13 +92,20 @@ impl Shared {
         }
     }
 
-    fn try_write(&self, project_id: &str, session_id: &str, grid: TerminalGrid) -> Result<(), Failure> {
+    fn try_write(
+        &self,
+        project_id: &str,
+        session_id: &str,
+        grid: TerminalGrid,
+    ) -> Result<(), Failure> {
         let repos = &self.parts.repos;
         let Some(database) = repos.databases.open(project_id) else {
             return Ok(());
         };
         let session = self.parts.sessions.get(session_id);
-        let workflow_id = session.as_ref().and_then(|session| session.workflow_id.clone());
+        let workflow_id = session
+            .as_ref()
+            .and_then(|session| session.workflow_id.clone());
         if let Some(workflow_id) = workflow_id.flatten().filter(|id| !id.is_empty()) {
             let workflows = WorkflowRepository::new(&database, &*repos.stamps, &*repos.failure_log);
             workflows.set_agent_grid(&workflow_id, grid)?;
@@ -116,6 +128,8 @@ impl fmt::Debug for TerminalGridParts {
 
 impl fmt::Debug for TerminalGrids {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TerminalGrids").finish_non_exhaustive()
+        formatter
+            .debug_struct("TerminalGrids")
+            .finish_non_exhaustive()
     }
 }

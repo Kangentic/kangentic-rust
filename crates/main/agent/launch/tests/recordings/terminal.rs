@@ -64,9 +64,15 @@ fn reads_what_a_real_agent_wrote() {
 
 #[test]
 fn reads_the_last_lines() {
-    assert_constant("terminal-limits", &(FINAL_OUTPUT_TAIL_CHARACTERS, FINAL_LINES));
+    assert_constant(
+        "terminal-limits",
+        &(FINAL_OUTPUT_TAIL_CHARACTERS, FINAL_LINES),
+    );
     each_case("final-lines-of", |case| {
-        case.assert_returns(&final_lines_of(&case.argument::<String>(0), case.argument(1)));
+        case.assert_returns(&final_lines_of(
+            &case.argument::<String>(0),
+            case.argument(1),
+        ));
     });
     each_case("identify-login-failure", |case| {
         let sentences = [
@@ -76,7 +82,8 @@ fn reads_the_last_lines() {
         let found = identify_login_failure(&case.argument::<String>(0), |line| {
             sentences.iter().any(|sentence| sentence.is_match(line))
         });
-        let as_json = |UserSetupMatch { failure, line }| json!({ "failure": failure.as_str(), "line": line });
+        let as_json =
+            |UserSetupMatch { failure, line }| json!({ "failure": failure.as_str(), "line": line });
         case.assert_returns(&found.map(as_json));
     });
 }
@@ -107,7 +114,10 @@ fn names_a_first_screen() {
     each_case("screen-ends-with-prompt", |case| {
         let words: Vec<String> = case.argument(1);
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        case.assert_returns(&screen_ends_with_prompt(&case.argument::<String>(0), &words));
+        case.assert_returns(&screen_ends_with_prompt(
+            &case.argument::<String>(0),
+            &words,
+        ));
     });
 }
 

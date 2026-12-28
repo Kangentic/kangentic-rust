@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use indexmap::IndexMap;
 use kangentic_database::DatabaseKind::Project;
 use kangentic_db_repositories::{
-    AppliedSettings, HELD_PAUSE_SOURCES, SessionRepository, StatusChange, StoredTurnPosition, ToolCallTotals,
-    parse_carried_owner_turn, parse_stored_turn_position, parse_tool_breakdown, resolve_own_session_record,
-    serialize_owed_messages,
+    AppliedSettings, HELD_PAUSE_SOURCES, SessionRepository, StatusChange, StoredTurnPosition,
+    ToolCallTotals, parse_carried_owner_turn, parse_stored_turn_position, parse_tool_breakdown,
+    resolve_own_session_record, serialize_owed_messages,
 };
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{Number, PerToolStat, SessionRecordStatus, SuspendedBy};
@@ -101,7 +101,10 @@ fn compare_and_update_status(
     let extra: Value = values.get(3);
     let text = |name: &str| extra.get(name).and_then(Value::as_str);
     let change = StatusChange {
-        exit_code: extra.get("exit_code").and_then(Value::as_f64).map(Number::new),
+        exit_code: extra
+            .get("exit_code")
+            .and_then(Value::as_f64)
+            .map(Number::new),
         suspended_at: text("suspended_at"),
         exited_at: text("exited_at"),
         suspended_by: extra
@@ -153,23 +156,38 @@ fn sessions() {
             "getLatestForTask" => answer(sessions.get_latest_for_task(&text(0))),
             "listForTaskNewestFirst" => answer(sessions.list_for_task_newest_first(&text(0))),
             "listTaskReportRecords" => answer(sessions.list_task_report_records(&text(0))),
-            "listCliTargetsOfTasks" => answer(sessions.list_cli_targets_of_tasks(&values.get::<Vec<_>>(0))),
-            "getLatestAgentSessionForTask" => answer(sessions.get_latest_agent_session_for_task(&text(0))),
+            "listCliTargetsOfTasks" => {
+                answer(sessions.list_cli_targets_of_tasks(&values.get::<Vec<_>>(0)))
+            }
+            "getLatestAgentSessionForTask" => {
+                answer(sessions.get_latest_agent_session_for_task(&text(0)))
+            }
             "getLatestForTaskByTypeAndIsolation" => {
                 let lane = optional(2);
                 let (task, kind) = (text(0), text(1));
-                answer(sessions.get_latest_for_task_by_type_and_isolation(&task, &kind, lane.as_deref()))
+                answer(sessions.get_latest_for_task_by_type_and_isolation(
+                    &task,
+                    &kind,
+                    lane.as_deref(),
+                ))
             }
             "listIsolatedSince" => answer(sessions.list_isolated_since(&text(0), &text(1))),
-            "listEarlierRunRecords" => {
-                answer(sessions.list_earlier_run_records(&text(0), optional(1).as_deref(), &text(2)))
-            }
+            "listEarlierRunRecords" => answer(sessions.list_earlier_run_records(
+                &text(0),
+                optional(1).as_deref(),
+                &text(2),
+            )),
             "hasEarlierRecordOfConversation" => {
                 answer(sessions.has_earlier_record_of_conversation(&text(0), &text(1)))
             }
             "getEarlierRunToolTotals" => {
                 let lane = optional(1);
-                answer(sessions.get_earlier_run_tool_totals(&text(0), lane.as_deref(), &text(2), &merge))
+                answer(sessions.get_earlier_run_tool_totals(
+                    &text(0),
+                    lane.as_deref(),
+                    &text(2),
+                    &merge,
+                ))
             }
             "findByAnyId" => answer(sessions.find_by_any_id(&text(0))),
             "resolveOwnSessionRecord" => answer(resolve_own_session_record(
@@ -193,7 +211,9 @@ fn sessions() {
             "updatePtyGrid" => answer(sessions.update_pty_grid(&text(0), values.get(1))),
             "markLaunchFailed" => answer(sessions.mark_launch_failed(&text(0))),
             "markConversationMissing" => answer(sessions.mark_conversation_missing(&text(0))),
-            "setStartBlockedReason" => answer(sessions.set_start_blocked_reason(&text(0), values.get(1))),
+            "setStartBlockedReason" => {
+                answer(sessions.set_start_blocked_reason(&text(0), values.get(1)))
+            }
             "updateTranscriptTokens" => {
                 let tokens: Tokens = values.get(1);
                 let (input, output) = (tokens.total_input_tokens, tokens.total_output_tokens);

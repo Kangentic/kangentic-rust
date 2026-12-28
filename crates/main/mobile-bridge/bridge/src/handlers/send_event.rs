@@ -27,8 +27,9 @@ pub fn send_event(session: &BridgeSession, reports: &dyn PhoneReports, event: Br
     }
     let kind = kind_of(&event);
     let sent = session.send_message(&BridgeMessage::Event { event });
-    if let Err(SendError::Encode(error @ (EncodeError::TooLong | EncodeError::TooLongBeforeCompression))) =
-        sent
+    if let Err(SendError::Encode(
+        error @ (EncodeError::TooLong | EncodeError::TooLongBeforeCompression),
+    )) = sent
     {
         reports.failed(&error, &[("stage", "event_oversize"), ("event_kind", kind)]);
         tracing::warn!(%error, "[mobile-bridge/send-event] dropped oversize {kind} event");

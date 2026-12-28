@@ -8,7 +8,9 @@ use kangentic_pty_output::buffer::grid::Grid;
 use kangentic_pty_output::buffer::manager::SessionStart;
 use kangentic_pty_output::buffer::output_peek::PEEK_LINE_COUNT;
 use kangentic_pty_output::process_tag::census::HostMemoryCensus;
-use kangentic_pty_output::process_tag::reap::{StopProcessResult, TaggedReapResult, TaskProbeResult};
+use kangentic_pty_output::process_tag::reap::{
+    StopProcessResult, TaggedReapResult, TaskProbeResult,
+};
 use kangentic_pty_output::process_tag::scan::ProcessIdentity as ScannedIdentity;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::remote_link::Answer;
@@ -23,8 +25,8 @@ use super::Core;
 use super::history_view::HistoryViews;
 use super::input::Port;
 use crate::protocol::{
-    DimensionStats, HostCommand, HostDiagnostics, HostMethod, HostRequest, PipelineStats, SeedFrame,
-    object_of,
+    DimensionStats, HostCommand, HostDiagnostics, HostMethod, HostRequest, PipelineStats,
+    SeedFrame, object_of,
 };
 
 /// Takes the answer of a request, on the thread of the core.
@@ -37,7 +39,10 @@ fn answer(value: &impl Serialize) -> Answer {
 
 /// Answers once `work` is done. Its first step is taken in this call, as an async function of the original
 /// takes it.
-fn answer_later<T: Serialize>(reply: Reply, work: impl Future<Output = Result<T, RemoteError>> + 'static) {
+fn answer_later<T: Serialize>(
+    reply: Reply,
+    work: impl Future<Output = Result<T, RemoteError>> + 'static,
+) {
     let mut work = Box::pin(async move { reply(work.await.and_then(|value| answer(&value))) });
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     if work.as_mut().poll(&mut context).is_pending() {
@@ -77,10 +82,9 @@ impl<G: Grid + 'static> Core<G> {
             }
             HostRequest::GetScrollback { session_id, settle } => {
                 let core = Rc::clone(self);
-                answer_later(
-                    reply,
-                    async move { Ok(core.scrollback(&session_id, settle).await) },
-                );
+                answer_later(reply, async move {
+                    Ok(core.scrollback(&session_id, settle).await)
+                });
             }
             HostRequest::GetScrollbackForRenderer {
                 session_id,
@@ -138,11 +142,15 @@ impl<G: Grid + 'static> Core<G> {
                 reply(tail);
             }
             HostRequest::GetOutputPeek { session_id } => {
-                let lines = self.buffers.borrow().output_peek(&session_id, PEEK_LINE_COUNT);
+                let lines = self
+                    .buffers
+                    .borrow()
+                    .output_peek(&session_id, PEEK_LINE_COUNT);
                 reply(answer(&lines));
             }
             HostRequest::OpenHistoryView { session_id } => {
-                let opening = HistoryViews::open(Rc::clone(&self.history_views), Rc::clone(self), session_id);
+                let opening =
+                    HistoryViews::open(Rc::clone(&self.history_views), Rc::clone(self), session_id);
                 answer_later(reply, async move { Ok(opening.await) });
             }
             HostRequest::GetDiagnostics {} => reply(answer(&self.diagnostics())),
@@ -167,7 +175,10 @@ impl<G: Grid + 'static> Core<G> {
             }
             HostRequest::ReapTaggedProcesses(request) => {
                 let without = TaggedReapResult::default();
-                answer_later(reply, self.ask_reaper(without, |reaper| reaper.reap(request)));
+                answer_later(
+                    reply,
+                    self.ask_reaper(without, |reaper| reaper.reap(request)),
+                );
             }
             HostRequest::StopReportedProcess(request) => {
                 let without = StopProcessResult::answer(LeftoverStopOutcome::Failed);
@@ -183,7 +194,8 @@ impl<G: Grid + 'static> Core<G> {
                     start_key: identity.start_key,
                 });
                 let identities: Vec<_> = identities.collect();
-                let check = self.ask_reaper(without, move |reaper| reaper.check_running(&identities));
+                let check =
+                    self.ask_reaper(without, move |reaper| reaper.check_running(&identities));
                 answer_later(reply, check);
             }
             HostRequest::ProbeTaskProcesses(request) => {
@@ -256,7 +268,10 @@ impl<G: Grid + 'static> Core<G> {
                 data,
             };
         };
-        #[expect(clippy::cast_precision_loss, reason = "a window counts its requests from one")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a window counts its requests from one"
+        )]
         let request_id = Number::new(request_id as f64);
         port.post(&FromPtyHostPortMessage::Scrollback { request_id, data });
         ScrollbackInvokeResult::SentToPort { sent_to_port: Is }
@@ -296,7 +311,9 @@ impl<G: Grid + 'static> Core<G> {
                     session_id: session_id.to_owned(),
                     last_cols: u32::try_from(state.columns).unwrap_or(u32::MAX),
                     last_rows: u32::try_from(state.rows).unwrap_or(u32::MAX),
-                    pending_repaint_at: state.pending_repaint_at_ms.and_then(|at| u64::try_from(at).ok()),
+                    pending_repaint_at: state
+                        .pending_repaint_at_ms
+                        .and_then(|at| u64::try_from(at).ok()),
                     pending_repaint_stacked: state.is_repaint_stacked,
                     in_alt_screen: state.in_alt_screen,
                     geometry_changed_at_ring_index: state.geometry_changed_at.map(|at| at as u64),
@@ -328,7 +345,11 @@ impl<G: Grid + 'static> Core<G> {
                     let _ = pty.root.terminal.write(&data);
                 }
             }
-            HostCommand::EnqueueWrite { pty_id, data, origin } => {
+            HostCommand::EnqueueWrite {
+                pty_id,
+                data,
+                origin,
+            } => {
                 if let Some(pty) = self.running_pty(pty_id)
                     && !pty.typing.is_sealed.get()
                 {
@@ -360,7 +381,9 @@ impl<G: Grid + 'static> Core<G> {
                 session_id,
                 keep_input_modes,
             } => self.reset_terminal_modes(&session_id, keep_input_modes),
-            HostCommand::CloseHistoryView { session_id } => self.history_views.close(&**self, &session_id),
+            HostCommand::CloseHistoryView { session_id } => {
+                self.history_views.close(&**self, &session_id)
+            }
             HostCommand::Kill { pty_id } => {
                 if !self.kill_raw(pty_id) {
                     self.kill(pty_id);
@@ -379,7 +402,10 @@ impl<G: Grid + 'static> Core<G> {
                     self.backpressure.borrow_mut().release(&session_id);
                 }
             }
-            HostCommand::SetActivity { session_id, activity } => {
+            HostCommand::SetActivity {
+                session_id,
+                activity,
+            } => {
                 if let Some(session) = self.session(&session_id) {
                     session.activity.set(Some(activity));
                     if session.pty.borrow().is_some() {
@@ -412,9 +438,13 @@ impl<G: Grid + 'static> Core<G> {
                 self.mirror_alt_screen(&session_id);
             }
             HostCommand::CliSpawn { params } => self.deps.programs.start_cli(params),
-            HostCommand::CliWrite { process_id, data } => self.deps.programs.write_cli(process_id, &data),
+            HostCommand::CliWrite { process_id, data } => {
+                self.deps.programs.write_cli(process_id, &data)
+            }
             HostCommand::CliEndInput { process_id, data } => {
-                self.deps.programs.end_cli_input(process_id, data.as_deref());
+                self.deps
+                    .programs
+                    .end_cli_input(process_id, data.as_deref());
             }
             HostCommand::CliStop { process_id, mode } => {
                 self.deps

@@ -61,7 +61,10 @@ impl RosterDevice {
         ];
         let mut bytes = Vec::new();
         for part in parts {
-            #[expect(clippy::cast_possible_truncation, reason = "the original keeps 32 bits too")]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the original keeps 32 bits too"
+            )]
             bytes.extend_from_slice(&(part.len() as u32).to_be_bytes());
             bytes.extend_from_slice(part);
         }

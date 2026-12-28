@@ -23,7 +23,9 @@ fn picture_under(event: &MouseEvent) -> Option<String> {
 /// Hears it for as long as what comes back is kept. A pop-out has no menu for pictures.
 pub fn open_system_menu(is_main_window: bool) -> Option<[Listener; 2]> {
     let window = page::window()?;
-    let usual = Listener::bubble(&window, "contextmenu", move |event| open(&event, is_main_window));
+    let usual = Listener::bubble(&window, "contextmenu", move |event| {
+        open(&event, is_main_window)
+    });
     // One that an element keeps from the rest of the page.
     let left_over = Listener::bubble(&window, SYSTEM_MENU_EVENT, move |left| {
         let click = left.dyn_ref::<CustomEvent>().map(CustomEvent::detail);

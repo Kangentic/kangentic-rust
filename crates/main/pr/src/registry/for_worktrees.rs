@@ -63,7 +63,10 @@ impl PullRequests for WorktreePullRequests {
         })
     }
 
-    fn create_availability<'a>(&'a self, repo_cwd: &'a str) -> BoxFuture<'a, CreatePullRequestAvailability> {
+    fn create_availability<'a>(
+        &'a self,
+        repo_cwd: &'a str,
+    ) -> BoxFuture<'a, CreatePullRequestAvailability> {
         Box::pin(async move {
             match self.registry() {
                 Some(registry) => registry.create_pull_request_availability(repo_cwd).await,
@@ -79,7 +82,9 @@ impl PullRequests for WorktreePullRequests {
     ) -> BoxFuture<'a, Option<PullRequestHeadLocation>> {
         Box::pin(async move {
             let registry = self.registry()?;
-            registry.pull_request_head_location(repo_cwd, repository).await
+            registry
+                .pull_request_head_location(repo_cwd, repository)
+                .await
         })
     }
 }
@@ -101,7 +106,10 @@ mod tests {
         let links = links_of(&world, ScriptedGit::local(|line| panic!("{line}")).git);
         let pull_requests = WorktreePullRequests::default();
         let elsewhere = "https://git.test/fork/app/pull/7";
-        assert_eq!(pull_requests.state_by_number("/repo", 7.0).await.unwrap(), None);
+        assert_eq!(
+            pull_requests.state_by_number("/repo", 7.0).await.unwrap(),
+            None
+        );
         assert!(!pull_requests.is_foreign_to(elsewhere, "/repo").await);
         assert!(!pull_requests.create_availability("/repo").await.can_create);
         assert_eq!(pull_requests.head_location("/repo", "fork/app").await, None);
@@ -109,7 +117,10 @@ mod tests {
         pull_requests.bind(&links.parts().registry);
         let state = pull_requests.state_by_number("/repo", 7.0).await;
         assert_eq!(state.unwrap(), Some(PRState::Merged));
-        let failure = pull_requests.state_by_number("/repo", 7.0).await.unwrap_err();
+        let failure = pull_requests
+            .state_by_number("/repo", 7.0)
+            .await
+            .unwrap_err();
         assert_eq!(failure.to_string(), "later");
         assert!(pull_requests.is_foreign_to(elsewhere, "/repo").await);
         assert!(pull_requests.create_availability("/repo").await.can_create);

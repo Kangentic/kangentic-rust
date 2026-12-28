@@ -7,7 +7,9 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_types::{AutomationTrigger, AutomationType, BoardProfile, ColumnAutomation, Swimlane};
+use kangentic_shared_types::{
+    AutomationTrigger, AutomationType, BoardProfile, ColumnAutomation, Swimlane,
+};
 use kangentic_ui_board_manager::automation_drafts::make_new_automation;
 use kangentic_ui_board_manager::manager_save::BoardSave;
 use kangentic_ui_board_manager::manager_state::ManagerState;
@@ -66,7 +68,10 @@ fn a_profile_changed_and_changed_back_is_dirty_when_its_keys_were_in_another_ord
         assert!(!state.are_profiles_dirty());
         state.update_active(|_| {});
         let kept = state.active_profile().unwrap().columns.get(&lane_id);
-        let kept = kept.map_or_else(|| "{}".to_owned(), |entry| serde_json::to_string(entry).unwrap());
+        let kept = kept.map_or_else(
+            || "{}".to_owned(),
+            |entry| serde_json::to_string(entry).unwrap(),
+        );
         case.assert_returns(&kept);
         // An entry with nothing in it is taken out.
         assert_eq!(
@@ -92,7 +97,10 @@ fn a_new_column_is_there_once_whoever_brings_it_first() {
         if !is_store_first {
             state.follow_columns(&saved);
         }
-        assert_eq!(state.lane_order.iter().filter(|id| *id == "made").count(), 1);
+        assert_eq!(
+            state.lane_order.iter().filter(|id| *id == "made").count(),
+            1
+        );
         assert_eq!(state.lane_order.len(), 4);
         assert_eq!(state.drafts.len(), 4);
         assert_eq!(state.active_id, "made");
@@ -137,7 +145,9 @@ fn save_of(app: &FakeApp) -> BoardSave {
 
 /// Runs one save with these answers, and gives whether all is saved and what the dialog holds then.
 fn save(queue: &Queue, app: &FakeApp, start: &ManagerState) -> (bool, ManagerState) {
-    app.app.board.set(|state| state.swimlanes = Shared::new(board()));
+    app.app
+        .board
+        .set(|state| state.swimlanes = Shared::new(board()));
     let state = RefCell::new(start.clone());
     let take = |change: Box<dyn FnOnce(&mut ManagerState)>| change(&mut state.borrow_mut());
     let is_saved = run(queue, save_of(app).run(start, &take));
@@ -165,7 +175,9 @@ fn refuse_after_first(app: &FakeApp, method: &'static str, message: &'static str
 }
 
 fn automation(id: &str, column_id: &str, automation_type: &str) -> ColumnAutomation {
-    let mut row = load("drafts-by-column")[0].argument::<Vec<Value>>(0).remove(0);
+    let mut row = load("drafts-by-column")[0]
+        .argument::<Vec<Value>>(0)
+        .remove(0);
     row["id"] = json!(id);
     row["name"] = json!(id);
     row["swimlane_id"] = json!(column_id);
@@ -185,8 +197,13 @@ fn an_automation_of_a_newer_version_is_never_saved_away() {
     for is_followed in [true, false] {
         let queue = Queue::default();
         let app = queue.app();
-        app.window.answer("automations.replaceForColumn", Value::Null);
-        let known = if is_followed { &[][..] } else { &automations[..] };
+        app.window
+            .answer("automations.replaceForColumn", Value::Null);
+        let known = if is_followed {
+            &[][..]
+        } else {
+            &automations[..]
+        };
         let mut start = ManagerState::new(None, &board(), &[], known);
         if is_followed {
             start.follow_automations(&automations);
@@ -214,7 +231,8 @@ fn a_column_goes_with_an_automation_of_a_newer_version() {
     let app = queue.app();
     app.window.answer("swimlanes.delete", Value::Null);
     app.window.answer("swimlanes.reorder", Value::Null);
-    app.window.answer("automations.replaceForColumn", Value::Null);
+    app.window
+        .answer("automations.replaceForColumn", Value::Null);
     let automations = [
         automation("old", "plan", "webhook"),
         automation("newer", "plan", "from_a_newer_version"),
@@ -233,7 +251,8 @@ fn the_automations_of_a_new_column_go_under_the_id_it_got() {
     app.window.answer("swimlanes.reorder", Value::Null);
     app.window
         .answer("swimlanes.create", json!(column("made", "Review", None)));
-    app.window.answer("automations.replaceForColumn", Value::Null);
+    app.window
+        .answer("automations.replaceForColumn", Value::Null);
     let (mut start, draft_id) = with_new_column();
     let row = make_new_automation(AutomationType::Notify, AutomationTrigger::Enter);
     start.update_rows(&draft_id, |_| vec![row]);
@@ -283,8 +302,10 @@ fn a_new_column_that_is_refused_keeps_the_one_before_it() {
 fn a_refused_column_holds_back_the_automations_and_the_profiles() {
     let queue = Queue::default();
     let app = queue.app();
-    app.window
-        .answer("swimlanes.update", json!(column("todo", "Inbox", Some("todo"))));
+    app.window.answer(
+        "swimlanes.update",
+        json!(column("todo", "Inbox", Some("todo"))),
+    );
     refuse_after_first(&app, "swimlanes.update", "The name is taken.");
     let mut start = ManagerState::new(None, &board(), &[], &[]);
     start.update_column("todo", |column| "Inbox".clone_into(&mut column.name));
@@ -333,7 +354,12 @@ fn a_save_that_stops_leaves_the_rest_to_the_next() {
     window.answer("swimlanes.update", json!(column("plan", "Plans", None)));
     let start = state.borrow().clone();
     assert!(run(&queue, save.run(&start, &take)));
-    let asked: Vec<&str> = window.asked.borrow().iter().map(|(name, _)| *name).collect();
+    let asked: Vec<&str> = window
+        .asked
+        .borrow()
+        .iter()
+        .map(|(name, _)| *name)
+        .collect();
     assert!(asked.contains(&"swimlanes.update"));
     assert!(!asked.contains(&"swimlanes.create"));
     assert!(state.borrow().dirty_ids().is_empty());

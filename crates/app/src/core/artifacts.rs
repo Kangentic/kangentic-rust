@@ -16,7 +16,9 @@ use kangentic_artifacts::actions::ArtifactActions;
 use kangentic_artifacts::answer_turns::AnswerTurns;
 use kangentic_artifacts::artifacts::design_agent::send::DesignAgentGateway;
 use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
-use kangentic_artifacts::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
+use kangentic_artifacts::artifacts::design_guide_delivery::{
+    DesignGuideDeliveries, GuideConversation,
+};
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_artifacts::artifacts::linking::{ArtifactLinks, ArtifactLinksParts};
@@ -31,7 +33,9 @@ use kangentic_artifacts::notes_relay::{AppDesigner, NotesRelay, RelayDesigner, r
 use kangentic_artifacts::originals::claude::ClaudeLayoutReports;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::originals::link::LinkOriginals;
-use kangentic_artifacts::outside::{self as store, HeldFor, Machine, ProjectArtifactIndex, ViewWindows};
+use kangentic_artifacts::outside::{
+    self as store, HeldFor, Machine, ProjectArtifactIndex, ViewWindows,
+};
 use kangentic_artifacts::picture::{
     ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
 };
@@ -186,7 +190,9 @@ impl ArtifactSide {
             buttons: Arc::clone(&buttons),
             briefs: Arc::clone(&briefs),
             artifacts: artifacts.clone(),
-            announce: Box::new(move |project_id, task_id| announcing.announce_changed(project_id, task_id)),
+            announce: Box::new(move |project_id, task_id| {
+                announcing.announce_changed(project_id, task_id)
+            }),
             machine: machine(),
             reports: log.clone(),
             messages: log.clone(),
@@ -297,7 +303,9 @@ impl ArtifactSide {
                 clock: Arc::new(SystemClock),
                 platform,
                 changed: artifacts.changed().clone(),
-                announce: Arc::new(move |project_id, task_id| links.announce_changed(project_id, task_id)),
+                announce: Arc::new(move |project_id, task_id| {
+                    links.announce_changed(project_id, task_id)
+                }),
             },
             ArtifactWindows {
                 views,
@@ -480,7 +488,10 @@ struct GonePages(Arc<Mutex<HashSet<u32>>>);
 
 impl GonePages {
     fn add(&self, page: u32) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(page);
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(page);
     }
 
     fn has(&self, page: u32) -> bool {
@@ -610,7 +621,9 @@ impl store::HeldMessages for HeldOnTheDesk {
 
     fn is_claimed(&self, task_id: &str, row_id: &str) -> bool {
         let (task_id, row_id) = (task_id.to_owned(), row_id.to_owned());
-        let is_claimed = self.0.ask(move |held| held.is_row_claimed(&task_id, &row_id));
+        let is_claimed = self
+            .0
+            .ask(move |held| held.is_row_claimed(&task_id, &row_id));
         is_claimed.unwrap_or(false)
     }
 }

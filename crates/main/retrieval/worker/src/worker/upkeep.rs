@@ -82,14 +82,16 @@ pub fn plan_rebuild(
     let mut to_rewrite = 0;
     for project_id in project_ids {
         let counted = databases.open_or_fail(project_id).and_then(|database| {
-            let counted =
-                database.with(|connection| SummaryStore::new(connection).count_not_written_with(choice));
+            let counted = database
+                .with(|connection| SummaryStore::new(connection).count_not_written_with(choice));
             Ok(counted?)
         });
         match counted {
             Ok(count) => to_rewrite += count,
             Err(error) => {
-                tracing::warn!("[retrieval] rebuild plan could not read project={project_id}: {error}");
+                tracing::warn!(
+                    "[retrieval] rebuild plan could not read project={project_id}: {error}"
+                );
             }
         }
     }
@@ -132,12 +134,18 @@ struct LegacyTranscript {
     updated_at: Value,
 }
 
-fn read_legacy(connection: &Connection, session_id: &str) -> rusqlite::Result<Option<LegacyTranscript>> {
-    let sql = "SELECT transcript, created_at, updated_at FROM session_transcripts WHERE session_id = ?";
+fn read_legacy(
+    connection: &Connection,
+    session_id: &str,
+) -> rusqlite::Result<Option<LegacyTranscript>> {
+    let sql =
+        "SELECT transcript, created_at, updated_at FROM session_transcripts WHERE session_id = ?";
     connection
         .query_row(sql, [session_id], |row| {
             let text = match row.get_ref(0)? {
-                ValueRef::Text(bytes) | ValueRef::Blob(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+                ValueRef::Text(bytes) | ValueRef::Blob(bytes) => {
+                    String::from_utf8_lossy(bytes).into_owned()
+                }
                 _ => row.get(0)?,
             };
             Ok(LegacyTranscript {
@@ -162,19 +170,29 @@ impl Progress {
         let sql = "INSERT INTO memory_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value";
         let Self { base, written } = self;
         let value = format!(r#"{{"base":{base},"written":{written}}}"#);
-        connection.prepare_cached(sql)?.execute([key, value.as_str()])?;
+        connection
+            .prepare_cached(sql)?
+            .execute([key, value.as_str()])?;
         Ok(())
     }
 
     /// What was saved. The first time the pieces get the numbers before the rows there are, because they are older.
-    fn load(connection: &Connection, key: &str, session_id: &str, count: usize) -> Result<Self, WorkerError> {
+    fn load(
+        connection: &Connection,
+        key: &str,
+        session_id: &str,
+        count: usize,
+    ) -> Result<Self, WorkerError> {
         let saved: Option<String> = connection
-            .query_row("SELECT value FROM memory_meta WHERE key = ?", [key], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT value FROM memory_meta WHERE key = ?",
+                [key],
+                |row| row.get(0),
+            )
             .optional()?;
         if let Some(saved) = saved {
-            return serde_json::from_str(&saved).map_err(|error| WorkerError::Read(error.to_string()));
+            return serde_json::from_str(&saved)
+                .map_err(|error| WorkerError::Read(error.to_string()));
         }
         let sql = "SELECT MIN(seq) FROM session_transcript_chunks WHERE session_id = ?";
         let lowest: Option<i64> = connection.query_row(sql, [session_id], |row| row.get(0))?;
@@ -198,13 +216,20 @@ pub struct LegacyTranscripts<'a, Databases> {
 
 impl<Databases: WorkerDatabases> LegacyTranscripts<'_, Databases> {
     /// The project that has the session, when this one does not.
-    fn home_of(&self, session_id: &str, others: &[String]) -> Option<(String, Databases::Database)> {
+    fn home_of(
+        &self,
+        session_id: &str,
+        others: &[String],
+    ) -> Option<(String, Databases::Database)> {
         others.iter().find_map(|other_id| {
             let database = self.databases.open(other_id)?;
-            let is_home = database
-                .with(|connection| Ok(has_session(connection, session_id)? && can_hold_pieces(connection)?));
+            let is_home = database.with(|connection| {
+                Ok(has_session(connection, session_id)? && can_hold_pieces(connection)?)
+            });
             // A project that cannot be read is not the one.
-            is_home.unwrap_or(false).then(|| (other_id.clone(), database))
+            is_home
+                .unwrap_or(false)
+                .then(|| (other_id.clone(), database))
         })
     }
 
@@ -351,8 +376,9 @@ pub async fn migrate_vec_layout(
         if !should_continue() {
             return Ok(result);
         }
-        let covered = database
-            .with(|connection| RetrievalStore::new(connection).copy_conversation_vec_batch(VEC_COPY_BATCH))?;
+        let covered = database.with(|connection| {
+            RetrievalStore::new(connection).copy_conversation_vec_batch(VEC_COPY_BATCH)
+        })?;
         if covered == 0 {
             break;
         }
@@ -369,7 +395,9 @@ pub async fn migrate_vec_layout(
         })?;
     }
     while should_continue()
-        && database.with(|connection| RetrievalStore::new(connection).free_legacy_conversation_vec_step())?
+        && database.with(|connection| {
+            RetrievalStore::new(connection).free_legacy_conversation_vec_step()
+        })?
     {
         result.freed_blocks += 1;
         await_write_turn(&database, clock).await;

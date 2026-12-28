@@ -17,8 +17,8 @@ use kangentic_protocol::capabilities::levels::MobileAccessLevel;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::crypto::CryptoError;
 use kangentic_protocol::crypto::primitives::{
-    ED25519_KEY_LENGTH, ED25519_SIGNATURE_LENGTH, bytes_to_hex, ed25519_sign, ed25519_verify, exact_length,
-    hex_to_bytes,
+    ED25519_KEY_LENGTH, ED25519_SIGNATURE_LENGTH, bytes_to_hex, ed25519_sign, ed25519_verify,
+    exact_length, hex_to_bytes,
 };
 use kangentic_protocol::roster::entry::{RosterDevice, RosterDeviceEntry};
 use kangentic_protocol::wire::json_value::parse_json;
@@ -89,7 +89,9 @@ impl PairedDeviceRoster {
     /// `findRosterDevice`
     #[must_use]
     pub fn find(&self, device_id: &str) -> Option<&PairedRosterDevice> {
-        self.devices.iter().find(|device| device.device_id() == device_id)
+        self.devices
+            .iter()
+            .find(|device| device.device_id() == device_id)
     }
 }
 
@@ -129,12 +131,23 @@ impl From<EnrolledDevice> for AddDevice {
 }
 
 fn names_of(capabilities: &[CapabilityVerb]) -> Vec<String> {
-    capabilities.iter().map(|verb| verb.as_str().to_owned()).collect()
+    capabilities
+        .iter()
+        .map(|verb| verb.as_str().to_owned())
+        .collect()
 }
 
 /// `encodeAccessForSigning`
-fn access_signing_bytes(device_id: &str, static_public_key: &[u8], access: DeviceAccess) -> Vec<u8> {
-    let mark = if access.added_by_dev_rig { DEV_RIG_MARK } else { "" };
+fn access_signing_bytes(
+    device_id: &str,
+    static_public_key: &[u8],
+    access: DeviceAccess,
+) -> Vec<u8> {
+    let mark = if access.added_by_dev_rig {
+        DEV_RIG_MARK
+    } else {
+        ""
+    };
     let parts: [&[u8]; 5] = [
         ACCESS_SIGNATURE_DOMAIN.as_bytes(),
         device_id.as_bytes(),
@@ -144,7 +157,10 @@ fn access_signing_bytes(device_id: &str, static_public_key: &[u8], access: Devic
     ];
     let mut bytes = Vec::new();
     for part in parts {
-        #[expect(clippy::cast_possible_truncation, reason = "the original keeps 32 bits too")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the original keeps 32 bits too"
+        )]
         bytes.extend_from_slice(&(part.len() as u32).to_be_bytes());
         bytes.extend_from_slice(part);
     }
@@ -217,9 +233,14 @@ fn read_entry(stored: &Value, public_key: &[u8]) -> Result<Option<PairedRosterDe
             },
         })
     };
-    let Some(device) = read() else { return Ok(None) };
+    let Some(device) = read() else {
+        return Ok(None);
+    };
     let entry = RosterDeviceEntry { device, signature };
-    if !entry.verify(public_key).map_err(|error| Failure::of(&error))? {
+    if !entry
+        .verify(public_key)
+        .map_err(|error| Failure::of(&error))?
+    {
         return Ok(None);
     }
     let access = read_access(stored, &entry.device, public_key);
@@ -227,7 +248,11 @@ fn read_entry(stored: &Value, public_key: &[u8]) -> Result<Option<PairedRosterDe
 }
 
 /// `readStoredAccess`
-fn read_access(stored: &Map<String, Value>, device: &RosterDevice, public_key: &[u8]) -> DeviceAccess {
+fn read_access(
+    stored: &Map<String, Value>,
+    device: &RosterDevice,
+    public_key: &[u8],
+) -> DeviceAccess {
     if !["accessLevel", "addedBy", "accessSignatureHex"]
         .iter()
         .any(|name| stored.contains_key(*name))
@@ -250,7 +275,8 @@ fn read_access(stored: &Map<String, Value>, device: &RosterDevice, public_key: &
 }
 
 fn parse_roster(raw: &str) -> Result<PairedDeviceRoster, Failure> {
-    let stored = parse_json(raw).map_err(|error| Failure::named("SyntaxError", &error.to_string()))?;
+    let stored =
+        parse_json(raw).map_err(|error| Failure::named("SyntaxError", &error.to_string()))?;
     let stored = stored
         .as_object()
         .ok_or_else(|| wrong_shape("the roster is no object"))?;
@@ -377,7 +403,11 @@ impl RosterStore {
         }
     }
 
-    fn save(&self, identity: &BridgeIdentity, roster: &PairedDeviceRoster) -> Result<(), CryptoError> {
+    fn save(
+        &self,
+        identity: &BridgeIdentity,
+        roster: &PairedDeviceRoster,
+    ) -> Result<(), CryptoError> {
         let secret_key = &identity.master_signing_key_pair.secret_key;
         let devices: Result<Vec<Value>, CryptoError> = roster
             .devices
@@ -398,7 +428,10 @@ impl RosterStore {
     fn replace(
         &self,
         identity: &BridgeIdentity,
-        ToChange { mut roster, may_save }: ToChange,
+        ToChange {
+            mut roster,
+            may_save,
+        }: ToChange,
         device: RosterDevice,
         access: DeviceAccess,
     ) -> Result<PairedDeviceRoster, RosterError> {
@@ -520,8 +553,13 @@ impl RosterStore {
         device_id: &str,
     ) -> Result<PairedDeviceRoster, RosterError> {
         let _changing = self.lock();
-        let ToChange { mut roster, may_save } = self.to_change(identity);
-        roster.devices.retain(|device| device.device_id() != device_id);
+        let ToChange {
+            mut roster,
+            may_save,
+        } = self.to_change(identity);
+        roster
+            .devices
+            .retain(|device| device.device_id() != device_id);
         if may_save {
             self.save(identity, &roster)?;
         }

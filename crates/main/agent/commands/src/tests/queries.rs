@@ -17,7 +17,10 @@ fn a_query_that_fails_says_why() {
     for (sql, reason) in [
         ("SELECT 1; SELECT 2", more_than_one),
         ("SELECT 1; nonsense", more_than_one),
-        ("-- nothing", "The supplied SQL string contains no statements"),
+        (
+            "-- nothing",
+            "The supplied SQL string contains no statements",
+        ),
         ("DELETE FROM tasks", no_data),
         ("PRAGMA query_only = OFF", no_data),
         ("SELECT * FROM nope", "no such table: nope"),
@@ -99,7 +102,10 @@ fn a_second_statement_is_refused_before_it_does_anything() {
 fn a_query_has_the_functions_that_the_original_was_built_with() {
     for (sql, value) in [
         ("SELECT sqrt(16) AS n", json!(4)),
-        ("SELECT median(value) AS n FROM json_each('[1, 2, 9]')", json!(2)),
+        (
+            "SELECT median(value) AS n FROM json_each('[1, 2, 9]')",
+            json!(2),
+        ),
         (
             "SELECT percentile_cont(value, 0.5) AS n FROM json_each('[1, 3]')",
             json!(2),

@@ -228,7 +228,11 @@ impl<'message> Parser<'message> {
             return false;
         };
         // What follows a closing brace is the message's own text.
-        self.rest = if character == '}' { rest } else { rest.trim_start() };
+        self.rest = if character == '}' {
+            rest
+        } else {
+            rest.trim_start()
+        };
         true
     }
 }
@@ -238,7 +242,11 @@ fn syntax(at: &str) -> MessageError {
 }
 
 /// Lingui marks a count with the text `#`, so a text of only that is a count as well, quoted or not.
-fn end_text<'message>(parts: &mut Vec<Part<'message>>, text: &mut Option<Cow<'message, str>>, body: Body) {
+fn end_text<'message>(
+    parts: &mut Vec<Part<'message>>,
+    text: &mut Option<Cow<'message, str>>,
+    body: Body,
+) {
     if let Some(text) = text.take() {
         parts.push(if body == Body::Plural && text == "#" {
             Part::Count

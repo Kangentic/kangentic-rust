@@ -14,12 +14,14 @@ use kangentic_ipc_helpers::recovery_report::RecoveryPass;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ConversationExpiredNotice, LaunchStartPath, Project};
-use kangentic_transition_engine_session_startup::{LostSessionScope, MessagesOwed, OwedPromptReplay};
+use kangentic_transition_engine_session_startup::{
+    LostSessionScope, MessagesOwed, OwedPromptReplay,
+};
 
 use super::open::log_of;
 use super::{
-    FirstAgentStarter, HostSnapshots, ProjectAutoSpawn, ProjectHosts, ProjectMessages, ProjectResume,
-    ResumeListener, Standing, host_of,
+    FirstAgentStarter, HostSnapshots, ProjectAutoSpawn, ProjectHosts, ProjectMessages,
+    ProjectResume, ResumeListener, Standing, host_of,
 };
 use crate::app::Failure;
 
@@ -109,14 +111,18 @@ impl ProjectMessages {
         let (parts, project_id) = (self.parts.clone(), project_id.to_owned());
         Rc::new(move |agent| {
             let start_path = LaunchStartPath::StartupRecovery;
-            parts.passes.start_first_agent(&project_id, agent, start_path)
+            parts
+                .passes
+                .start_first_agent(&project_id, agent, start_path)
         })
     }
 
     /// `recoverRemoteProjectsOnHost`: a host connected for the first time since the app started.
     pub async fn recover_on_host(&self, host_id: &str) {
         if let Err(error) = self.recover_projects_on(host_id).await {
-            tracing::error!("[remote] recovering the projects on a host that connected failed: {error}");
+            tracing::error!(
+                "[remote] recovering the projects on a host that connected failed: {error}"
+            );
             self.parts.report_pass(RecoveryPass::RemoteProjects, &error);
         }
     }
@@ -127,8 +133,9 @@ impl ProjectMessages {
             return self.start_revealed(host_id).await;
         }
         let mut projects = parts.rows.list()?;
-        projects
-            .retain(|project| host_of(project) == Some(host_id) && parts.opened.is_recovered(&project.id));
+        projects.retain(|project| {
+            host_of(project) == Some(host_id) && parts.opened.is_recovered(&project.id)
+        });
         for project in &projects {
             let recovering = with_project_log(log_of(project), self.recover_connected(project));
             if let Err(error) = recovering.await {
@@ -193,13 +200,21 @@ impl ProjectMessages {
                     continue;
                 };
                 let sessions = SessionRepository::new(&database, &*parts.repos.stamps);
-                keep.extend(sessions.get_running_remote()?.into_iter().map(|record| record.id));
+                keep.extend(
+                    sessions
+                        .get_running_remote()?
+                        .into_iter()
+                        .map(|record| record.id),
+                );
             }
             let terminals = parts.hosted_terminals.list(&project.id)?.into_iter();
             let here = terminals.filter(|terminal| terminal.host_id == host_id);
             keep.extend(here.map(|terminal| terminal.session_id));
         }
-        Ok((projects.into_iter().map(|project| project.id).collect(), keep))
+        Ok((
+            projects.into_iter().map(|project| project.id).collect(),
+            keep,
+        ))
     }
 
     /// `endUnownedHostSessions`: ends the agents on a host that no project of this app knows. It begins with this call.
@@ -224,10 +239,14 @@ impl ProjectMessages {
             match ended {
                 Ok(0) => {}
                 Ok(ended) => {
-                    tracing::info!("[remote] ended {ended} agent(s) on host {host} that nothing owned");
+                    tracing::info!(
+                        "[remote] ended {ended} agent(s) on host {host} that nothing owned"
+                    );
                 }
                 Err(error) => {
-                    tracing::warn!("[remote] could not check host {host} for agents nothing owns: {error}");
+                    tracing::warn!(
+                        "[remote] could not check host {host} for agents nothing owns: {error}"
+                    );
                 }
             }
         })
@@ -311,7 +330,10 @@ impl ProjectMessages {
     ///
     /// # Errors
     /// The first failure, once every project had its turn. When the projects cannot be read, at once.
-    pub async fn resume_after_program_update(&self, sessions: &SessionsByProject) -> Result<(), Failure> {
+    pub async fn resume_after_program_update(
+        &self,
+        sessions: &SessionsByProject,
+    ) -> Result<(), Failure> {
         let parts = &self.parts;
         let mut first_failure = None;
         for (project_id, session_ids) in sessions {
@@ -358,7 +380,9 @@ impl ProjectMessages {
             return Ok(());
         }
         parts.started.ensure_local_ignores(&project.path).await;
-        time_sync_work("project:activate-open-db", || parts.open_database(&project.id))?;
+        time_sync_work("project:activate-open-db", || {
+            parts.open_database(&project.id)
+        })?;
         parts.terminals.claim(&project.id);
         self.cold_open(project, true).await?;
         parts.opened.add_recovered(&project.id);
@@ -378,7 +402,8 @@ impl ProjectMessages {
                     "[PROJECT_OPEN] Failed to activate project {}: {error}",
                     project.name
                 );
-                self.parts.report_pass(RecoveryPass::ActivateProject, &error);
+                self.parts
+                    .report_pass(RecoveryPass::ActivateProject, &error);
             }
         }
     }

@@ -186,7 +186,10 @@ fn carries_kangentic_spec(command: &str, tool: &str) -> bool {
             .with_decode_padding_mode(DecodePaddingMode::RequireNone)
             .with_decode_allow_trailing_bits(true),
     );
-    let last = js::trim(command).rsplit(js::is_space).next().unwrap_or_default();
+    let last = js::trim(command)
+        .rsplit(js::is_space)
+        .next()
+        .unwrap_or_default();
     let encoded = last.trim_end_matches('=');
     if last.len() - encoded.len() > 2 {
         return false;
@@ -274,7 +277,11 @@ impl AgentHook {
     ///
     /// # Errors
     /// When the shell cannot carry the path.
-    pub fn quote_path(&self, path: &str, windows_shell: HookShell) -> Result<String, HookCommandError> {
+    pub fn quote_path(
+        &self,
+        path: &str,
+        windows_shell: HookShell,
+    ) -> Result<String, HookCommandError> {
         quote_bridge_path(path, windows_shell, self.platform)
     }
 
@@ -319,7 +326,10 @@ impl AgentHook {
             return true;
         }
         let specs = [
-            (HookScript::BackgroundShellHint, MARK_BACKGROUND_SERVICE_TOOL),
+            (
+                HookScript::BackgroundShellHint,
+                MARK_BACKGROUND_SERVICE_TOOL,
+            ),
             (HookScript::BrowserPolicy, BROWSER_POLICY_REPLACEMENT_TOOL),
             (HookScript::DesignEdit, DESIGN_EDIT_SAVE_TOOL),
         ];
@@ -351,7 +361,10 @@ impl AgentHook {
                 .iter()
                 .any(|command| self.is_kangentic_hook_command(command))
         };
-        entries.into_iter().filter(|entry| !is_ours(entry)).collect()
+        entries
+            .into_iter()
+            .filter(|entry| !is_ours(entry))
+            .collect()
     }
 }
 

@@ -13,7 +13,9 @@ use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{use_effect_after_children, use_effect_on};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
-use web_sys::{Element as WebElement, MutationObserver, MutationObserverInit, MutationRecord, Node};
+use web_sys::{
+    Element as WebElement, MutationObserver, MutationObserverInit, MutationRecord, Node,
+};
 
 use crate::app::BrowserApp;
 use crate::page_cover::{Cover, CoverPlaces, CoverState, cover};
@@ -31,7 +33,8 @@ const GRID: u8 = 5;
 
 /// What is too small for the grid to be sure to hit. Everything else that covers a pane is a dialog or a page of the
 /// app, and those are large.
-const FLOATS: &str = r#"[role="tooltip"], [role="menu"], [data-dismissable-layer], [data-toast-id]"#;
+const FLOATS: &str =
+    r#"[role="tooltip"], [role="menu"], [data-dismissable-layer], [data-toast-id]"#;
 const WINDOW_FRAMES: &str = r#"[data-testid^="window-frame-"]"#;
 
 /// A page that has a box in the app's page.
@@ -145,10 +148,14 @@ fn covers_over(container: &WebElement, area: &Rect) -> Vec<Rect> {
     covers.extend(windows_over(&body, container));
     let steps = || (0..GRID).map(|step| (f64::from(step) + 0.5) / f64::from(GRID));
     for (across, down) in steps().flat_map(|across| steps().map(move |down| (across, down))) {
-        let point = (area.left + area.width * across, area.top + area.height * down);
+        let point = (
+            area.left + area.width * across,
+            area.top + area.height * down,
+        );
         #[expect(clippy::cast_possible_truncation, reason = "a place on the screen")]
         let hit = document.element_from_point(point.0 as f32, point.1 as f32);
-        let hit = hit.filter(|hit| !container.contains(Some(hit)) && !hit.contains(Some(container)));
+        let hit =
+            hit.filter(|hit| !container.contains(Some(hit)) && !hit.contains(Some(container)));
         if let Some(hit) = hit {
             let whole = whole_cover(hit, container, point);
             if !covers.contains(&whole) {
@@ -230,7 +237,9 @@ impl PagePlace {
         let label = in_page(&elements.drive_label).filter(|_| self.0.is_driving.get());
         let own = [in_page(&elements.bar), label];
         let CoverState {
-            is_there, is_marking, ..
+            is_there,
+            is_marking,
+            ..
         } = self.0.state.get();
         CoverPlaces {
             page: Some(area),
@@ -373,7 +382,9 @@ impl PagePlace {
             }
         });
         let observer = MutationObserver::new(changed.as_ref().unchecked_ref()).ok();
-        if let (Some(observer), Some(body)) = (&observer, page::document().and_then(|page| page.body())) {
+        if let (Some(observer), Some(body)) =
+            (&observer, page::document().and_then(|page| page.body()))
+        {
             let wanted = MutationObserverInit::new();
             wanted.set_child_list(true);
             wanted.set_subtree(true);

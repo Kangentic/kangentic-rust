@@ -206,11 +206,14 @@ impl SessionRows for FakeRows {
     fn list_by_task_id(&self, task_id: &str) -> Vec<Rc<dyn SessionRow>> {
         let rows = self.rows.borrow();
         let of_task = rows.iter().filter(|row| row.task_id == task_id);
-        of_task.map(|row| row.clone() as Rc<dyn SessionRow>).collect()
+        of_task
+            .map(|row| row.clone() as Rc<dyn SessionRow>)
+            .collect()
     }
 
     fn add(&self, session: NewSession) -> Rc<dyn SessionRow> {
-        self.log.push(json!(["add", session.id, plain_row(&session)]));
+        self.log
+            .push(json!(["add", session.id, plain_row(&session)]));
         let (status, pty, exit_code) = match session.state {
             NewSessionState::Running(running) => (SessionStatus::Running, Some(running.pty), None),
             NewSessionState::Failed { .. } => (SessionStatus::Exited, None, Some(-1)),

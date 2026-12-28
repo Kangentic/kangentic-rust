@@ -4,7 +4,9 @@ use std::io;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, cli_home_dir};
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::agent::wsl_hook_transport::{WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_launch::hooks::{KANGENTIC_MCP_BRIDGE_SCRIPT_ENV, KangenticMcpServer};
@@ -36,7 +38,10 @@ impl CursorMcpEntry {
     #[must_use]
     pub fn to_json(self) -> Value {
         let variable = |name: &str| format!("${{env:{name}}}");
-        let (url, token) = (variable(KANGENTIC_MCP_URL_ENV), variable(KANGENTIC_MCP_TOKEN_ENV));
+        let (url, token) = (
+            variable(KANGENTIC_MCP_URL_ENV),
+            variable(KANGENTIC_MCP_TOKEN_ENV),
+        );
         match self {
             Self::Address => json!({ "url": url, "headers": { "X-Kangentic-Token": token } }),
             Self::Bridge => json!({
@@ -48,8 +53,16 @@ impl CursorMcpEntry {
     }
 }
 
-fn write_if_changed(files: &dyn Files, platform: Platform, path: &str, content: &str) -> io::Result<()> {
-    if files.read_text(path).is_ok_and(|existing| existing == content) {
+fn write_if_changed(
+    files: &dyn Files,
+    platform: Platform,
+    path: &str,
+    content: &str,
+) -> io::Result<()> {
+    if files
+        .read_text(path)
+        .is_ok_and(|existing| existing == content)
+    {
         return Ok(());
     }
     files.create_directories(&platform.dirname(path))?;

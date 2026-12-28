@@ -50,7 +50,9 @@ impl SpawnStallWatcher {
         }
         let shared = Arc::downgrade(&self.0);
         timers.arm(task_id.clone(), STALL_THRESHOLD_MS, move |timer| {
-            let Some(shared) = shared.upgrade() else { return };
+            let Some(shared) = shared.upgrade() else {
+                return;
+            };
             let counts = shared
                 .timers()
                 .as_mut()

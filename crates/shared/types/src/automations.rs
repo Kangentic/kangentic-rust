@@ -108,7 +108,10 @@ impl<'de> Deserialize<'de> for AutomationConfig {
         let members = Map::deserialize(deserializer)?;
         let key_order = KeyOrder::of(&members);
         let config = Self::deserialize(Value::Object(members)).map_err(serde::de::Error::custom)?;
-        Ok(Self { key_order, ..config })
+        Ok(Self {
+            key_order,
+            ..config
+        })
     }
 }
 
@@ -379,8 +382,7 @@ mod tests {
         // What comes later stands behind the rest, and what is taken away is gone.
         config.url = None;
         config.message = Some("Go on".to_owned());
-        let changed =
-            r#"{"title":"Look","body":"It is ready.","fromALaterVersion":{"b":1,"a":2},"message":"Go on"}"#;
+        let changed = r#"{"title":"Look","body":"It is ready.","fromALaterVersion":{"b":1,"a":2},"message":"Go on"}"#;
         assert_eq!(serde_json::to_string(&config).unwrap(), changed);
     }
 }

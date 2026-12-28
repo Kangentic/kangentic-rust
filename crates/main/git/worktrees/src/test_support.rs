@@ -38,7 +38,9 @@ use serde_json::Value;
 use crate::disk::{DiskError, LinkKind, WorktreeDisk};
 use crate::local_only_commits::PullRequests;
 use crate::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
-use crate::worktree_copy::worktree_copy_client::{WorktreeCopyClient, worktree_copy_policy_options};
+use crate::worktree_copy::worktree_copy_client::{
+    WorktreeCopyClient, worktree_copy_policy_options,
+};
 use crate::worktree_removal::WorktreeProcesses;
 use crate::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 
@@ -54,7 +56,9 @@ impl TempFolder {
             .prefix("git-worktrees-")
             .tempdir()
             .unwrap();
-        let path = SystemFiles.real_path(folder.path().to_str().unwrap()).unwrap();
+        let path = SystemFiles
+            .real_path(folder.path().to_str().unwrap())
+            .unwrap();
         Self {
             path,
             _folder: folder,
@@ -104,7 +108,9 @@ impl TempFolder {
 pub(crate) fn make_link(folder: &TempFolder, target: &str, link: &str, kind: LinkKind) {
     let link = folder.at(link);
     std::fs::create_dir_all(Path::new(&link).parent().unwrap()).unwrap();
-    SystemFiles.make_link(&folder.at(target), &link, kind).unwrap();
+    SystemFiles
+        .make_link(&folder.at(target), &link, kind)
+        .unwrap();
 }
 
 /// A repository on the branch `main`, in a temp folder.
@@ -459,13 +465,17 @@ impl Reports {
     }
 
     pub fn set_shutting_down(&self, is_shutting_down: bool) {
-        self.is_shutting_down.store(is_shutting_down, Ordering::SeqCst);
+        self.is_shutting_down
+            .store(is_shutting_down, Ordering::SeqCst);
     }
 }
 
 impl ErrorReports for Reports {
     fn report_handled_error(&self, _error: &Caught, details: ReportDetails) -> bool {
-        let tags = details.tags.iter().map(|(tag, value)| format!("{tag}={value}"));
+        let tags = details
+            .tags
+            .iter()
+            .map(|(tag, value)| format!("{tag}={value}"));
         let level = match details.level {
             ReportLevel::Error => "error",
             ReportLevel::Warning => "warning",
@@ -551,7 +561,11 @@ impl WorktreeProcesses for FakeProcesses {
         Box::pin(async move { reaped })
     }
 
-    fn holders<'a>(&'a self, path: &'a str, timeout: Duration) -> BoxFuture<'a, Vec<WorktreeHolder>> {
+    fn holders<'a>(
+        &'a self,
+        path: &'a str,
+        timeout: Duration,
+    ) -> BoxFuture<'a, Vec<WorktreeHolder>> {
         self.paths.lock().unwrap().push(path.to_owned());
         let call = format!("holders {}", timeout.as_millis());
         self.calls.lock().unwrap().push(call);
@@ -629,7 +643,10 @@ impl PullRequests for FakePullRequests {
         Box::pin(async move { url.contains("foreign") })
     }
 
-    fn create_availability<'a>(&'a self, _repo_cwd: &'a str) -> BoxFuture<'a, CreatePullRequestAvailability> {
+    fn create_availability<'a>(
+        &'a self,
+        _repo_cwd: &'a str,
+    ) -> BoxFuture<'a, CreatePullRequestAvailability> {
         let availability = self.availability.lock().unwrap().clone();
         Box::pin(async { availability })
     }
@@ -648,7 +665,11 @@ impl PullRequests for FakePullRequests {
 struct OneMove(FaultyDisk);
 
 impl DirectoryMoves for OneMove {
-    fn rename_with_retry<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<(), DiskError>> {
+    fn rename_with_retry<'a>(
+        &'a self,
+        from: &'a str,
+        to: &'a str,
+    ) -> BoxFuture<'a, Result<(), DiskError>> {
         let disk: &dyn WorktreeDisk = &self.0;
         let moved = disk.rename_path(from, to);
         Box::pin(async { moved })
@@ -729,8 +750,11 @@ pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWor
     let files = Arc::new(SystemFiles);
     let clock = Arc::new(FakeClock::default());
     let reports = Arc::new(Reports::default());
-    let policy =
-        UtilityRestartPolicy::new(line_count_policy_options(), Arc::new(NoTelemetry), Arc::default());
+    let policy = UtilityRestartPolicy::new(
+        line_count_policy_options(),
+        Arc::new(NoTelemetry),
+        Arc::default(),
+    );
     let git = Git::new(GitParts {
         off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
         files: files.clone(),
@@ -763,7 +787,9 @@ pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWor
         git,
         processes: Arc::clone(&processes) as _,
         telemetry: Arc::clone(&counted) as _,
-        copy_client: Arc::new(WorktreeCopyClient::new(no_worker, policy, copy_disk, platform)),
+        copy_client: Arc::new(WorktreeCopyClient::new(
+            no_worker, policy, copy_disk, platform,
+        )),
         directory_moves: Arc::new(OneMove(disk.clone())),
         disk: Arc::new(disk),
         pull_requests: Arc::clone(&pull_requests) as _,
@@ -793,7 +819,10 @@ pub(crate) fn fake_worktrees_at_host(host: &Arc<ScriptedRemote>) -> FakeWorktree
 }
 
 /// The same, where this disk has the folders.
-pub(crate) fn fake_worktrees_at_host_on(host: &Arc<ScriptedRemote>, disk: FaultyDisk) -> FakeWorktrees {
+pub(crate) fn fake_worktrees_at_host_on(
+    host: &Arc<ScriptedRemote>,
+    disk: FaultyDisk,
+) -> FakeWorktrees {
     let fake = fake_worktrees(disk);
     let root = fake.host.path();
     let host = Arc::clone(host);
@@ -888,11 +917,17 @@ impl ScriptedRemote {
 }
 
 impl RemoteGitRunner for ScriptedRemote {
-    fn run<'a>(&'a self, args: &'a [String], timeout: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult> {
+    fn run<'a>(
+        &'a self,
+        args: &'a [String],
+        timeout: Option<Duration>,
+    ) -> RemoteAnswer<'a, RemoteGitResult> {
         self.timeouts.lock().unwrap().push(timeout);
         self.asked.lock().unwrap().push(args.join(" "));
         let answer = (self.answer)(args);
-        Box::pin(async move { answer.map_err(|reason| RemoteGitUnavailableError::new(reason, None).into()) })
+        Box::pin(async move {
+            answer.map_err(|reason| RemoteGitUnavailableError::new(reason, None).into())
+        })
     }
 
     fn read_object<'a>(

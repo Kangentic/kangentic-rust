@@ -24,10 +24,17 @@ impl Caller {
     pub(super) async fn of(project: &Path, session: Option<&str>) -> Self {
         let file = project.join(".kangentic/mcp-config.json");
         let read = || serde_json::from_str::<Value>(&fs::read_to_string(&file).ok()?).ok();
-        until("the address for agents is written", LIMIT, || read().is_some()).await;
+        until("the address for agents is written", LIMIT, || {
+            read().is_some()
+        })
+        .await;
         let written = read().unwrap();
         let server = &written["mcpServers"]["kangentic"];
-        let address = server["url"].as_str().unwrap().strip_prefix("http://").unwrap();
+        let address = server["url"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("http://")
+            .unwrap();
         let (host, path) = address.split_once('/').unwrap();
         let session = session.map(|id| format!("/{id}")).unwrap_or_default();
         Self {
@@ -64,7 +71,9 @@ impl Caller {
         let answer: Value = serde_json::from_str(body).unwrap_or_else(|_| panic!("{answer}"));
         let result = &answer["result"];
         let text = result["content"][0]["text"].as_str();
-        let text = text.unwrap_or_else(|| panic!("{tool}: {answer}")).to_owned();
+        let text = text
+            .unwrap_or_else(|| panic!("{tool}: {answer}"))
+            .to_owned();
         if result["isError"] == json!(true) {
             return Err(text);
         }
@@ -79,7 +88,9 @@ impl Caller {
     /// The messages that were sent to a task's agents: the state of each, its text, and the task that sent it.
     async fn sent_to(&self, task: &Task) -> Vec<(String, String, Option<String>)> {
         let asked = json!({ "taskId": task.id });
-        let log = self.does("kangentic_get_session_messages_sent", asked).await;
+        let log = self
+            .does("kangentic_get_session_messages_sent", asked)
+            .await;
         let log: Value = serde_json::from_str(&log).unwrap();
         let text = |message: &Value, name: &str| message[name].as_str().map(str::to_owned);
         let messages = log["messages"].as_array().unwrap().iter();
@@ -98,10 +109,15 @@ impl Caller {
 
 /// The id of a task's newest session.
 pub(super) fn session_of(core: &AgentRun, project_id: &str, task: &Task) -> String {
-    let file = core.folder.path().join(format!("data/projects/{project_id}.db"));
+    let file = core
+        .folder
+        .path()
+        .join(format!("data/projects/{project_id}.db"));
     let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     let sql = "SELECT id FROM sessions WHERE task_id = ? ORDER BY rowid DESC LIMIT 1";
-    database.query_row(sql, [&task.id], |row| row.get(0)).unwrap()
+    database
+        .query_row(sql, [&task.id], |row| row.get(0))
+        .unwrap()
 }
 
 /// How a wait ended, from the JSON under its sentence.
@@ -153,7 +169,9 @@ async fn an_agent_steers_another_through_the_tools() {
     );
     assert_eq!(agent.sent_to(&other).await, std::slice::from_ref(&blue));
     let to_itself = json!({ "taskId": one.id, "message": "Go on." });
-    let refused = agent.call("kangentic_send_session_message", to_itself).await;
+    let refused = agent
+        .call("kangentic_send_session_message", to_itself)
+        .await;
     assert!(refused.is_err(), "{refused:?}");
 
     // A shell that the app has not seen yet.
@@ -165,7 +183,9 @@ async fn an_agent_steers_another_through_the_tools() {
         marked.starts_with("shell_1: Kangentic has not seen this shell start yet."),
         "{marked}"
     );
-    let nobody = owner.call("kangentic_mark_background_service", shells).await;
+    let nobody = owner
+        .call("kangentic_mark_background_service", shells)
+        .await;
     assert!(nobody.is_err(), "{nobody:?}");
 
     // What the tools read of an agent that runs.
@@ -179,7 +199,10 @@ async fn an_agent_steers_another_through_the_tools() {
     for (tool, words) in [
         ("kangentic_get_session_history", "The door is blue now."),
         ("kangentic_get_transcript", "The door is blue now."),
-        ("kangentic_get_session_files", session["id"].as_str().unwrap()),
+        (
+            "kangentic_get_session_files",
+            session["id"].as_str().unwrap(),
+        ),
         ("kangentic_get_session_events", "mock turn"),
     ] {
         let read = agent.does(tool, json!({ "taskId": other.id })).await;
@@ -222,8 +245,7 @@ async fn an_agent_steers_another_through_the_tools() {
     // Only the owner ends an agent that runs, from the board.
     let done = json!({ "taskId": other.id, "column": "Done" });
     let refused = agent.call("kangentic_move_task", done).await.unwrap_err();
-    let words =
-        "has running work: a live agent. Moving it to Done would end that work, so nothing was changed.";
+    let words = "has running work: a live agent. Moving it to Done would end that work, so nothing was changed.";
     assert!(refused.contains(words), "{refused}");
     let input = json!({ "taskId": other.id, "targetSwimlaneId": core.column("Done").await });
     core.send::<tasks::Move>(json!({ "input": input, "projectId": null }))
@@ -282,7 +304,8 @@ async fn a_message_reaches_an_agent_at_work_at_once_or_when_its_turn_ends() {
     assert_eq!(outcome_of(&waited), "idle", "{waited}");
 
     begins_a_turn().await;
-    let later = json!({ "taskId": other.id, "message": "Take the white paint.", "deliverWhen": "idle" });
+    let later =
+        json!({ "taskId": other.id, "message": "Take the white paint.", "deliverWhen": "idle" });
     let answer = agent.does("kangentic_send_session_message", later).await;
     assert!(answer.contains("\"queued\""), "{answer}");
     sleep(Duration::from_secs(2)).await;
@@ -303,7 +326,10 @@ async fn the_design_agent_of_a_task_starts_for_its_first_message() {
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     let task = core.working_task().await;
     let conversations = core.folder.path().join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
     let session = session_of(&core, &project.id, &task);
     let agent = Caller::of(Path::new(&project.path), Some(&session)).await;
 
@@ -315,7 +341,8 @@ async fn the_design_agent_of_a_task_starts_for_its_first_message() {
     assert!(refused.starts_with("No Design agent is set"), "{refused}");
 
     let designer = json!({ "artifacts": { "designAgent": { "agent": "claude" } } });
-    core.send::<config::Set>(json!({ "config": designer })).await;
+    core.send::<config::Set>(json!({ "config": designer }))
+        .await;
     let answer = agent.does("kangentic_send_session_message", message).await;
     assert!(answer.contains("Design agent is starting"), "{answer}");
     until("the Design agent has the message", LIMIT, || {

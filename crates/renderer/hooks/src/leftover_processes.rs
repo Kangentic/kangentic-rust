@@ -8,7 +8,8 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::{Message, msg, t};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    LeftoverKeptReason, LeftoverProcess, LeftoverProcessOutcome, LeftoverProcessPlace, LeftoverProcessReport,
+    LeftoverKeptReason, LeftoverProcess, LeftoverProcessOutcome, LeftoverProcessPlace,
+    LeftoverProcessReport,
 };
 use kangentic_ui_stores::leftover_processes::LeftoverProcessesState;
 use kangentic_ui_stores::open::LeftoverStopState;
@@ -38,7 +39,10 @@ enum Source<'a> {
 }
 
 fn source_of(processes: &[LeftoverProcess]) -> Source<'_> {
-    let task_ids: HashSet<&str> = processes.iter().map(|entry| entry.task_id.as_str()).collect();
+    let task_ids: HashSet<&str> = processes
+        .iter()
+        .map(|entry| entry.task_id.as_str())
+        .collect();
     match processes {
         [first, ..] if task_ids.len() == 1 => Source::Task(&first.task_title),
         _ => Source::Tasks(task_ids.len()),
@@ -145,7 +149,12 @@ pub fn describe_leftover_report(report: &LeftoverProcessReport) -> Option<Leftov
             left_running_message(&source, processes.len()),
         ));
     }
-    let count = |outcome| processes.iter().filter(|entry| entry.outcome == outcome).count();
+    let count = |outcome| {
+        processes
+            .iter()
+            .filter(|entry| entry.outcome == outcome)
+            .count()
+    };
     let failed = count(LeftoverProcessOutcome::Failed);
     let kept = count(LeftoverProcessOutcome::Kept);
     Some(if failed > 0 {
@@ -196,7 +205,10 @@ pub enum LeftoverRowState {
 
 /// What the user's Stop made of a row, or what the report says.
 #[must_use]
-pub fn row_state_of(entry: &LeftoverProcess, stop_state: Option<LeftoverStopState>) -> LeftoverRowState {
+pub fn row_state_of(
+    entry: &LeftoverProcess,
+    stop_state: Option<LeftoverStopState>,
+) -> LeftoverRowState {
     match (stop_state, entry.outcome) {
         (Some(LeftoverStopState::Stopping), _) => LeftoverRowState::Stopping,
         (Some(LeftoverStopState::Ended), _) => LeftoverRowState::Ended,
@@ -258,7 +270,10 @@ pub struct Recheck {
 
 /// The rows that say a program runs, in the reports the user can see: through a toast, or in the open list.
 #[must_use]
-pub fn rows_to_recheck(leftover: &LeftoverProcessesState, visible_toast_ids: &IndexSet<String>) -> Recheck {
+pub fn rows_to_recheck(
+    leftover: &LeftoverProcessesState,
+    visible_toast_ids: &IndexSet<String>,
+) -> Recheck {
     let mut recheck = Recheck::default();
     for (report_id, report) in leftover.reports.iter() {
         let toast = leftover.report_toasts.get(report_id);
@@ -272,15 +287,20 @@ pub fn rows_to_recheck(leftover: &LeftoverProcessesState, visible_toast_ids: &In
             matches!(state, LeftoverRowState::Running | LeftoverRowState::Failed)
         });
         let before = recheck.process_ids.len();
-        recheck.process_ids.extend(watched.map(|entry| entry.id.clone()));
+        recheck
+            .process_ids
+            .extend(watched.map(|entry| entry.id.clone()));
         if recheck.process_ids.len() == before {
             continue;
         }
-        let is_younger = recheck.youngest_reported_at.as_ref().is_none_or(|youngest| {
-            reported_at_ms(&report.reported_at)
-                .zip(reported_at_ms(youngest))
-                .is_some_and(|(reported_at, youngest)| reported_at > youngest)
-        });
+        let is_younger = recheck
+            .youngest_reported_at
+            .as_ref()
+            .is_none_or(|youngest| {
+                reported_at_ms(&report.reported_at)
+                    .zip(reported_at_ms(youngest))
+                    .is_some_and(|(reported_at, youngest)| reported_at > youngest)
+            });
         if is_younger {
             recheck.youngest_reported_at = Some(report.reported_at.clone());
         }
@@ -295,7 +315,10 @@ pub fn row_detail_of(entry: &LeftoverProcess, state: LeftoverRowState) -> (Messa
     let text = match (state, entry.reason) {
         (LeftoverRowState::Ended, _) => msg!("No longer running."),
         (LeftoverRowState::Failed, _) => {
-            return (msg!("Couldn't stop it. Try again, or close it yourself."), true);
+            return (
+                msg!("Couldn't stop it. Try again, or close it yourself."),
+                true,
+            );
         }
         (LeftoverRowState::Stopped, _) if in_worktree => msg!("Ran in the worktree."),
         (LeftoverRowState::Stopped, _) => msg!("Ran in the project folder."),
@@ -317,7 +340,9 @@ pub fn row_detail_of(entry: &LeftoverProcess, state: LeftoverRowState) -> (Messa
 
 /// The rows of a report in the two parts of the list: still running, and stopped.
 #[must_use]
-pub fn sections_of(report: &LeftoverProcessReport) -> (Vec<&LeftoverProcess>, Vec<&LeftoverProcess>) {
+pub fn sections_of(
+    report: &LeftoverProcessReport,
+) -> (Vec<&LeftoverProcess>, Vec<&LeftoverProcess>) {
     report
         .processes
         .iter()
@@ -334,7 +359,9 @@ pub struct TaskGroup<'a> {
 }
 
 #[must_use]
-pub fn group_by_task<'a>(processes: impl IntoIterator<Item = &'a LeftoverProcess>) -> Vec<TaskGroup<'a>> {
+pub fn group_by_task<'a>(
+    processes: impl IntoIterator<Item = &'a LeftoverProcess>,
+) -> Vec<TaskGroup<'a>> {
     let mut groups: IndexMap<&str, TaskGroup<'_>> = IndexMap::new();
     for entry in processes {
         let group = groups.entry(&entry.task_id).or_insert_with(|| TaskGroup {

@@ -73,7 +73,8 @@ async fn write_link(
     task: &Task,
     context: &CommandContext,
 ) -> Result<Option<Task>> {
-    let number = pr_number_from_url(pr_url).filter(|_| context.app.pull_requests.is_pull_request_url(pr_url));
+    let number = pr_number_from_url(pr_url)
+        .filter(|_| context.app.pull_requests.is_pull_request_url(pr_url));
     let Some(number) = number else {
         return decline(format!(
             "prUrl {} is not a pull request link Kangentic can read. Pass a GitHub, GitLab, Azure DevOps or Bitbucket pull request URL, such as https://github.com/owner/repo/pull/123.",
@@ -99,7 +100,10 @@ async fn write_link(
     Ok(Some(context.tasks(&database).update(update)?))
 }
 
-pub(crate) async fn link_pr(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn link_pr(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(task_id) = params.filled("taskId") else {
         return decline("taskId is required");
     };
@@ -148,17 +152,19 @@ pub(crate) async fn link_pr(params: Params<'_>, context: &CommandContext) -> Res
     };
     let title = &task.title;
     match result.status {
-        PRLinkStatus::Linked | PRLinkStatus::Unchanged => Ok(linked_answer(title, result.task.as_ref())),
+        PRLinkStatus::Linked | PRLinkStatus::Unchanged => {
+            Ok(linked_answer(title, result.task.as_ref()))
+        }
         PRLinkStatus::ResolverUnavailable => decline(
             result
                 .message
                 .unwrap_or_else(|| "No PR resolver available for this repository".to_owned()),
         ),
-        PRLinkStatus::TransientError => decline(
-            result
-                .message
-                .unwrap_or_else(|| "Temporary error while resolving the PR - try again.".to_owned()),
-        ),
+        PRLinkStatus::TransientError => {
+            decline(result.message.unwrap_or_else(|| {
+                "Temporary error while resolving the PR - try again.".to_owned()
+            }))
+        }
         PRLinkStatus::NoAnchor => decline(format!(
             "\"{title}\" has nothing recorded to search by: no pull request number, worktree, branch, commit, or pushed branch. Pass branch (the remote branch the work was pushed to) to kangentic_link_pr, or set prUrl or prNumber with kangentic_update_task, then call kangentic_link_pr again."
         )),
@@ -222,7 +228,10 @@ fn issues_of(task: &Task) -> Value {
     json!({ "id": task.id, "displayId": task.display_id, "issueLinks": task.issue_links })
 }
 
-pub(crate) async fn link_issue(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn link_issue(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let issue = trim(params.text("issue").unwrap_or_default());
     let Some(task_id) = params.filled("taskId") else {
         return decline("taskId is required");
@@ -238,10 +247,11 @@ pub(crate) async fn link_issue(params: Params<'_>, context: &CommandContext) -> 
         return unlink_issue(issue, &task, context).await;
     }
     let own_pull_request = task.pr_url.as_deref();
-    let resolving = context
-        .app
-        .issue_links
-        .resolve(issue, context.project_path(), own_pull_request);
+    let resolving =
+        context
+            .app
+            .issue_links
+            .resolve(issue, context.project_path(), own_pull_request);
     let link = match resolving.await {
         ResolveIssueLinkResult::Ok { link, .. } => link,
         ResolveIssueLinkResult::Failed { message, .. } => return decline(message),
@@ -261,7 +271,10 @@ pub(crate) async fn link_issue(params: Params<'_>, context: &CommandContext) -> 
             .any(|existing| issue_link_key(&existing.url) == key)
         {
             return Ok(CommandResponse::told(
-                format!("{} is already linked to \"{}\".", link.display_id, current.title),
+                format!(
+                    "{} is already linked to \"{}\".",
+                    link.display_id, current.title
+                ),
                 issues_of(&current),
             ));
         }
@@ -288,9 +301,14 @@ pub(crate) async fn link_issue(params: Params<'_>, context: &CommandContext) -> 
 }
 
 /// The link that `issue` means: a link's URL, or its number when only one has it.
-fn link_to_remove<'a>(issue: &str, canonical_url: Option<&str>, task: &'a Task) -> Result<&'a TaskIssueLink> {
+fn link_to_remove<'a>(
+    issue: &str,
+    canonical_url: Option<&str>,
+    task: &'a Task,
+) -> Result<&'a TaskIssueLink> {
     let links = &task.issue_links;
-    let same_url = |link: &&TaskIssueLink| link.url == issue || Some(link.url.as_str()) == canonical_url;
+    let same_url =
+        |link: &&TaskIssueLink| link.url == issue || Some(link.url.as_str()) == canonical_url;
     let key = canonical_url.map(issue_link_key);
     let same_key = |link: &&TaskIssueLink| Some(issue_link_key(&link.url)) == key;
     if let Some(link) = links
@@ -300,7 +318,10 @@ fn link_to_remove<'a>(issue: &str, canonical_url: Option<&str>, task: &'a Task) 
     {
         return Ok(link);
     }
-    let named: Vec<&TaskIssueLink> = links.iter().filter(|link| link.display_id == issue).collect();
+    let named: Vec<&TaskIssueLink> = links
+        .iter()
+        .filter(|link| link.display_id == issue)
+        .collect();
     match named[..] {
         [link] => Ok(link),
         [] => decline(format!(
@@ -327,7 +348,11 @@ fn link_to_remove<'a>(issue: &str, canonical_url: Option<&str>, task: &'a Task) 
     }
 }
 
-async fn unlink_issue(issue: &str, task: &Task, context: &CommandContext) -> Result<CommandResponse> {
+async fn unlink_issue(
+    issue: &str,
+    task: &Task,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let servers = context.app.issue_links.ready_servers().await;
     let parsed = parse_issue_or_pull_request_link(issue, &servers, parse_artifact_url);
     let canonical_url = parsed.map(|link| link.url);

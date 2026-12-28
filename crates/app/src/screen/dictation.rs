@@ -59,7 +59,9 @@ impl DictationCore for CoreDictation {
 
     fn cancel(&self, dictation_session_id: &str) -> Answer<()> {
         let dictation_session_id = dictation_session_id.to_owned();
-        Box::pin(self.0.ask(messages::Cancel { dictation_session_id }))
+        Box::pin(self.0.ask(messages::Cancel {
+            dictation_session_id,
+        }))
     }
 
     fn stop(&self, dictation_session_id: &str, frames_sent: u32) -> Answer<String> {
@@ -131,7 +133,9 @@ pub fn provide_dictation(app: &App, shortcuts: Shortcuts) {
         shortcuts,
         dictation: state.clone(),
         resolve_target: Rc::new(move || {
-            place.with_view(|view| resolve_dictation_target(&BrowserPage, view, &last_focused, is_pop_out))
+            place.with_view(|view| {
+                resolve_dictation_target(&BrowserPage, view, &last_focused, is_pop_out)
+            })
         }),
         panes: Rc::new(app.targets.clone()),
         pages: Rc::clone(&app.page_backs),

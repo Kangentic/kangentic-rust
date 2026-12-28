@@ -20,9 +20,9 @@ use kangentic_pty_sessions::reports::output_class::LaunchOutputClass;
 use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AssistantMessageTrailEntry, EventType, LaunchStartPath, Number, OrUnknown,
-    PermissionMode, PtyResizeOrigin, QueueSnapshot, Session, SessionEvent, SessionUsage, SpawnSessionInput,
-    StartBlockedReason, SuspendedBy, Task,
+    ActivityReason, ActivityState, AssistantMessageTrailEntry, EventType, LaunchStartPath, Number,
+    OrUnknown, PermissionMode, PtyResizeOrigin, QueueSnapshot, Session, SessionEvent, SessionUsage,
+    SpawnSessionInput, StartBlockedReason, SuspendedBy, Task,
 };
 use kangentic_workflows::service_app::PauseOutcome;
 use serde_json::Value;
@@ -363,7 +363,10 @@ pub trait StartedAgent {
     fn locate_history(&self, conversation: Conversation) -> Work<'static, Option<String>>;
 
     /// `locateResumeHistoryFile`. `None` for an agent without it.
-    fn locate_resume_history(&self, conversation: Conversation) -> Option<Work<'static, Option<String>>>;
+    fn locate_resume_history(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Work<'static, Option<String>>>;
 
     /// `runningHomeMayHoldConversation`. `None` for an agent without it.
     fn running_home_may_hold(
@@ -427,7 +430,11 @@ pub trait QueueReads {
 /// `link-path-service.ts`
 pub trait LinkPaths {
     /// `presentLinkPaths`: whether each of the paths is there.
-    fn present(&self, printed_paths: Vec<String>, facts: SessionLinkFacts) -> Work<'static, Vec<bool>>;
+    fn present(
+        &self,
+        printed_paths: Vec<String>,
+        facts: SessionLinkFacts,
+    ) -> Work<'static, Vec<bool>>;
 
     /// `revealLinkPath`
     fn reveal(&self, printed_path: String, facts: SessionLinkFacts) -> Work<'static, bool>;
@@ -453,7 +460,12 @@ pub trait ArtifactNews {
     fn published(&self, session_id: &str, urls: &[String], title: Option<&str>);
 
     /// `turn-ended`
-    fn turn_ended(&self, session_id: &str, task_id: &str, project_id: &str) -> LocalBoxFuture<'static, ()>;
+    fn turn_ended(
+        &self,
+        session_id: &str,
+        task_id: &str,
+        project_id: &str,
+    ) -> LocalBoxFuture<'static, ()>;
 }
 
 /// `workflow-session-refresh.ts`

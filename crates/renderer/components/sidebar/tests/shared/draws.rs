@@ -9,7 +9,9 @@ use kangentic_shared_types::{AutomationTaskFilter, AutomationTrigger, Number, Sw
 use kangentic_ui_board_manager::add_automation_picker::{AddAutomationPicker, ColumnDrafts};
 use kangentic_ui_board_manager::automation_drafts::{AutomationDraft, move_row, set_enabled};
 use kangentic_ui_board_manager::automation_icons::{AutomationIcon, AutomationMarks};
-use kangentic_ui_board_manager::automations_pane::{AutomationMove, AutomationsPane, FirstMessageRowState};
+use kangentic_ui_board_manager::automations_pane::{
+    AutomationMove, AutomationsPane, FirstMessageRowState,
+};
 use kangentic_ui_board_manager::board_manager_dialog::BoardManagerDialog;
 use kangentic_ui_board_manager::column_rail::{ALL_COLUMNS_ID, ColumnRail, RailRow};
 use kangentic_ui_board_manager::columns_overview::{
@@ -19,7 +21,8 @@ use kangentic_ui_board_manager::edit_automation_dialog::{
     EditAutomationDialog, FirstMessageDialog, FirstMessageEdit,
 };
 use kangentic_ui_board_manager::form_layout::{
-    DisabledSectionNotice, GroupHeading, SECTION_FULL_SPAN, SECTION_GRID_CLASS, SectionCard, SettingField,
+    DisabledSectionNotice, GroupHeading, SECTION_FULL_SPAN, SECTION_GRID_CLASS, SectionCard,
+    SettingField,
 };
 use kangentic_ui_board_manager::pattern_lines_field::PatternLinesField;
 use kangentic_ui_board_manager::profile_bar::ProfileBar;
@@ -35,8 +38,8 @@ use kangentic_ui_kit::icon::{BOT, ZAP};
 use kangentic_ui_sidebar::sidebar::project_sidebar::ProjectSidebar;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_utils_board::dnd_accessibility::{
-    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
-    sortable_role_description,
+    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
+    drag_started_text, sortable_role_description,
 };
 use kangentic_ui_utils_text::intent_keyboard_sensor::{
     FocusOrigin, FocusOriginEvent, moves_focus_by_default, next_focus_origin,
@@ -182,7 +185,10 @@ impl Help {
         if let Some(document) = page::document() {
             let (keys, timers) = (Rc::clone(&focus), PageTimers::default());
             listeners.push(Listener::capture(&document, "keydown", move |event| {
-                let Some(key) = event.dyn_ref::<WebKeyboardEvent>().map(WebKeyboardEvent::key) else {
+                let Some(key) = event
+                    .dyn_ref::<WebKeyboardEvent>()
+                    .map(WebKeyboardEvent::key)
+                else {
                     return;
                 };
                 let moves = moves_focus_by_default(&key);
@@ -426,7 +432,8 @@ fn FirstMessage(tell: Tell, props: Rc<Value>) -> Element {
 fn Automations(tell: Tell, props: Rc<Value>) -> Element {
     let mut drafts = use_signal(|| given::<Vec<AutomationDraft>>(&props, "drafts"));
     let first: Option<Value> = given(&props, "firstMessage");
-    let mut is_first_on = use_signal(|| first.as_ref().is_some_and(|first| given(first, "enabled")));
+    let mut is_first_on =
+        use_signal(|| first.as_ref().is_some_and(|first| given(first, "enabled")));
     let first_message = first.map(|first| FirstMessageRowState {
         enabled: is_first_on(),
         message: given(&first, "message"),

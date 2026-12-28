@@ -24,7 +24,9 @@ pub struct OrphanWorktreeFacts<'sweep, Worktrees, Runs> {
     kept_unreadable: usize,
 }
 
-impl<'sweep, Worktrees: CleanupWorktrees, Runs: CleanupGit> OrphanWorktreeFacts<'sweep, Worktrees, Runs> {
+impl<'sweep, Worktrees: CleanupWorktrees, Runs: CleanupGit>
+    OrphanWorktreeFacts<'sweep, Worktrees, Runs>
+{
     pub fn new(
         worktrees: &'sweep Worktrees,
         git: &'sweep Runs,
@@ -85,10 +87,12 @@ impl<'sweep, Worktrees: CleanupWorktrees, Runs: CleanupGit> OrphanWorktreeFacts<
             .iter()
             .filter_map(|task| task.worktree_folder.as_deref())
             .collect();
-        let count =
-            |is_counted: &dyn Fn(&str) -> bool| orphans.iter().filter(|name| is_counted(name)).count();
-        let is_numbered =
-            |name: &str| !name.is_empty() && name.bytes().all(|character| character.is_ascii_digit());
+        let count = |is_counted: &dyn Fn(&str) -> bool| {
+            orphans.iter().filter(|name| is_counted(name)).count()
+        };
+        let is_numbered = |name: &str| {
+            !name.is_empty() && name.bytes().all(|character| character.is_ascii_digit())
+        };
         let numbered = count(&is_numbered);
         let listed_by_git = self.count_listed_by_git(orphans).await;
         let counts = [
@@ -152,7 +156,9 @@ impl<'sweep, Worktrees: CleanupWorktrees, Runs: CleanupGit> OrphanWorktreeFacts<
                 .iter()
                 .filter_map(|path| files.real_path(path).ok())
                 .collect();
-            let real_paths = folders.iter().filter_map(|folder| files.real_path(folder).ok());
+            let real_paths = folders
+                .iter()
+                .filter_map(|folder| files.real_path(folder).ok());
             real_paths.filter(|path| listed.contains(path)).count()
         });
         Some(count.await)

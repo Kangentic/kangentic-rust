@@ -84,14 +84,19 @@ impl OnnxModel {
             preload_direct_ml(&settings.library_dir)?;
         }
         let builder = Session::builder(&environment).map_err(runtime_error)?;
-        let builder = builder.with_log_level(LogLevel::Error).map_err(runtime_error)?;
+        let builder = builder
+            .with_log_level(LogLevel::Error)
+            .map_err(runtime_error)?;
         // `error_on_failure`: otherwise the session silently runs on the processor.
         let mut builder = match device {
             // onnxruntime-node takes the first card, and turns memory patterns off as DirectML requires.
             Device::DirectMl => builder
                 .with_memory_pattern(false)
                 .map_err(runtime_error)?
-                .with_execution_providers([DirectML::default().with_device_id(0).build().error_on_failure()])
+                .with_execution_providers([DirectML::default()
+                    .with_device_id(0)
+                    .build()
+                    .error_on_failure()])
                 .map_err(runtime_error)?,
             Device::WebGpu => builder
                 .with_execution_providers([WebGPU::default().build().error_on_failure()])
@@ -99,7 +104,12 @@ impl OnnxModel {
             Device::Cpu => builder,
         };
         let session = builder
-            .commit_from_file(settings.model_dir.join("onnx").join(model_file(settings.dtype)))
+            .commit_from_file(
+                settings
+                    .model_dir
+                    .join("onnx")
+                    .join(model_file(settings.dtype)),
+            )
             .map_err(runtime_error)?;
         Ok(Self {
             session,
@@ -142,7 +152,9 @@ impl OnnxModel {
             .chunks_exact(batch.width * dimensions)
             .zip(batch.attention.chunks_exact(batch.width));
         Ok(rows
-            .map(|(states, attention)| normalized(pool(states, attention, dimensions, self.pooling)))
+            .map(|(states, attention)| {
+                normalized(pool(states, attention, dimensions, self.pooling))
+            })
             .collect())
     }
 }
@@ -163,7 +175,12 @@ const fn model_file(dtype: EmbeddingDtype) -> &'static str {
     }
 }
 
-fn pool(states: &[f32], attention: &[i64], dimensions: usize, pooling: EmbeddingPooling) -> Vec<f32> {
+fn pool(
+    states: &[f32],
+    attention: &[i64],
+    dimensions: usize,
+    pooling: EmbeddingPooling,
+) -> Vec<f32> {
     match pooling {
         EmbeddingPooling::Cls => states[..dimensions].to_vec(),
         EmbeddingPooling::Mean => {
@@ -219,7 +236,8 @@ fn open_library(library_dir: &Path) -> Result<Environment, ModelError> {
 fn preload_direct_ml(library_dir: &Path) -> Result<(), ModelError> {
     let direct_ml = library_dir.join("DirectML.dll");
     if direct_ml.exists() {
-        ort::util::preload_dylib(&direct_ml).map_err(|error| ModelError::Runtime(error.to_string()))?;
+        ort::util::preload_dylib(&direct_ml)
+            .map_err(|error| ModelError::Runtime(error.to_string()))?;
     }
     Ok(())
 }

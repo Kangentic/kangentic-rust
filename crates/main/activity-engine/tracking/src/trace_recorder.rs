@@ -104,7 +104,12 @@ impl TraceRecorder {
         });
     }
 
-    fn record<Line: Serialize>(&self, session_id: &str, name: &str, line: impl FnOnce(Number) -> Line) {
+    fn record<Line: Serialize>(
+        &self,
+        session_id: &str,
+        name: &str,
+        line: impl FnOnce(Number) -> Line,
+    ) {
         let Some(file) = self
             .folders
             .borrow()
@@ -115,7 +120,8 @@ impl TraceRecorder {
         };
         if let Ok(mut line) = serde_json::to_string(&line(self.clock.now_ms().into())) {
             line.push('\n');
-            self.files.append_with_rotation(&file, line, TRACE_FILE_MAX_BYTES);
+            self.files
+                .append_with_rotation(&file, line, TRACE_FILE_MAX_BYTES);
         }
     }
 }

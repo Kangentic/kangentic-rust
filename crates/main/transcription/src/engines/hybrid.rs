@@ -11,8 +11,8 @@ use kangentic_shared_domain::js;
 use tokio::sync::watch;
 
 use super::{
-    BoxFuture, EngineError, EngineSession, FinalizeStep, ResolvedModel, SessionOptions, TranscriptionEngine,
-    lock,
+    BoxFuture, EngineError, EngineSession, FinalizeStep, ResolvedModel, SessionOptions,
+    TranscriptionEngine, lock,
 };
 
 /// How long a release waits for the final model before it keeps the live text. It leaves room for
@@ -139,14 +139,19 @@ impl TranscriptionEngine for HybridEngine {
         lock(&self.final_load).models = Some(models);
         let on_model_load_failed = Arc::clone(&self.on_model_load_failed);
         Box::pin(async move {
-            let Some(live_load) = live_load else { return Ok(()) };
+            let Some(live_load) = live_load else {
+                return Ok(());
+            };
             live_load
                 .await
                 .inspect_err(|error| report_load_failure(&on_model_load_failed, error))
         })
     }
 
-    fn create_session(&self, options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError> {
+    fn create_session(
+        &self,
+        options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError> {
         let last_live_partial = Arc::new(Mutex::new(String::new()));
         let live = match &self.live {
             Some(live) => {
@@ -244,7 +249,10 @@ impl Session {
         (self.options.on_finalize_step)(FinalizeStep::FinalLoadWait);
         let ready = final_ready(&self.final_load);
         if self.live.is_some() {
-            if !matches!(tokio::time::timeout(FINAL_LOAD_WAIT, ready).await, Ok(Ok(()))) {
+            if !matches!(
+                tokio::time::timeout(FINAL_LOAD_WAIT, ready).await,
+                Ok(Ok(()))
+            ) {
                 return self.live_fallback().await;
             }
         } else {

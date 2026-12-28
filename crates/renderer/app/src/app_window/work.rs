@@ -7,19 +7,22 @@ use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::{
     backlog, knowledge_graph, local_artifacts, monitor, pop_out, sessions, tasks, usage, workflows,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ArtifactImportFileInput, ArtifactLinkCopy, ArtifactPublishing,
     ArtifactSendInput, ArtifactSendResult, AssistantMessageTrailEntry, BacklogDemoteInput,
     BacklogPromoteInput, BacklogTask, BacklogTaskCreateInput, BacklogTaskUpdateInput,
     KnowledgeGraphAnswerContext, KnowledgeGraphAnswerPrewarm, KnowledgeGraphAnswerResult,
-    KnowledgeGraphBuildProgress, KnowledgeGraphProjectSummary, KnowledgeGraphSnapshotWire, LocalArtifact,
-    MonitorSnapshot, Number, OrUnknown, PlanApproval, PopOutDescriptor, PopOutWorkflowsParams, QueueSnapshot,
-    Session, SessionEvent, SessionUsage, Task, UsageCustomWindow, UsageDashboardStats, UsageDayDrill,
-    UsageStatsScope, UsageTimePeriod, ViewerVersionRef, Workflow, WorkflowAgentStatus,
-    WorkflowCanvasPosition, WorkflowDeleteOptions, WorkflowDeleteReport, WorkflowDetail,
-    WorkflowJoinCandidate, WorkflowListEntry, WorkflowPauseReport, WorkflowResumeReport, WorkflowStartReport,
-    WorkflowSummary, WorkflowSupersession, WorkflowTaskInput,
+    KnowledgeGraphBuildProgress, KnowledgeGraphProjectSummary, KnowledgeGraphSnapshotWire,
+    LocalArtifact, MonitorSnapshot, Number, OrUnknown, PlanApproval, PopOutDescriptor,
+    PopOutWorkflowsParams, QueueSnapshot, Session, SessionEvent, SessionUsage, Task,
+    UsageCustomWindow, UsageDashboardStats, UsageDayDrill, UsageStatsScope, UsageTimePeriod,
+    ViewerVersionRef, Workflow, WorkflowAgentStatus, WorkflowCanvasPosition, WorkflowDeleteOptions,
+    WorkflowDeleteReport, WorkflowDetail, WorkflowJoinCandidate, WorkflowListEntry,
+    WorkflowPauseReport, WorkflowResumeReport, WorkflowStartReport, WorkflowSummary,
+    WorkflowSupersession, WorkflowTaskInput,
 };
 use kangentic_ui_stores::backlog::BacklogWindow;
 use kangentic_ui_stores::knowledge_graph::KnowledgeGraphWindow;
@@ -38,11 +41,15 @@ impl BacklogWindow for AppWindow {
     }
 
     fn create_backlog_task(&self, input: &BacklogTaskCreateInput) -> Answer<BacklogTask> {
-        self.ask(backlog::Create { input: input.clone() })
+        self.ask(backlog::Create {
+            input: input.clone(),
+        })
     }
 
     fn update_backlog_task(&self, input: &BacklogTaskUpdateInput) -> Answer<BacklogTask> {
-        self.ask(backlog::Update { input: input.clone() })
+        self.ask(backlog::Update {
+            input: input.clone(),
+        })
     }
 
     fn delete_backlog_task(&self, id: &str) -> Answer<()> {
@@ -61,10 +68,16 @@ impl BacklogWindow for AppWindow {
     }
 
     fn promote_backlog_tasks(&self, input: &BacklogPromoteInput) -> Answer<Vec<Task>> {
-        self.ask(backlog::Promote { input: input.clone() })
+        self.ask(backlog::Promote {
+            input: input.clone(),
+        })
     }
 
-    fn demote_task(&self, input: &BacklogDemoteInput, project_id: Option<&str>) -> Answer<BacklogTask> {
+    fn demote_task(
+        &self,
+        input: &BacklogDemoteInput,
+        project_id: Option<&str>,
+    ) -> Answer<BacklogTask> {
         self.ask(backlog::Demote {
             input: input.clone(),
             project_id: project_id.map(str::to_owned),
@@ -145,7 +158,11 @@ impl LocalArtifactsWindow for AppWindow {
         })
     }
 
-    fn publishing_artifacts(&self, task_id: &str, project_id: &str) -> Answer<Vec<ArtifactPublishing>> {
+    fn publishing_artifacts(
+        &self,
+        task_id: &str,
+        project_id: &str,
+    ) -> Answer<Vec<ArtifactPublishing>> {
         self.ask(local_artifacts::Publishing {
             task_id: task_id.to_owned(),
             project_id: project_id.to_owned(),
@@ -245,7 +262,12 @@ impl LocalArtifactsWindow for AppWindow {
         })
     }
 
-    fn copy_artifact_link(&self, task_id: &str, url: &str, project_id: &str) -> Answer<ArtifactLinkCopy> {
+    fn copy_artifact_link(
+        &self,
+        task_id: &str,
+        url: &str,
+        project_id: &str,
+    ) -> Answer<ArtifactLinkCopy> {
         self.ask(local_artifacts::SnapshotOriginal {
             task_id: task_id.to_owned(),
             url: url.to_owned(),
@@ -253,7 +275,12 @@ impl LocalArtifactsWindow for AppWindow {
         })
     }
 
-    fn retake_artifact_original(&self, task_id: &str, artifact_id: &str, project_id: &str) -> Answer<()> {
+    fn retake_artifact_original(
+        &self,
+        task_id: &str,
+        artifact_id: &str,
+        project_id: &str,
+    ) -> Answer<()> {
         self.ask_only(local_artifacts::RetakeOriginal {
             task_id: task_id.to_owned(),
             artifact_id: artifact_id.to_owned(),
@@ -320,7 +347,10 @@ impl SessionReplicaWindow for AppWindow {
         self.ask(sessions::GetActivityReasons { project_id: None })
     }
 
-    fn session_events(&self, project_id: Option<&str>) -> Answer<IndexMap<String, Vec<SessionEvent>>> {
+    fn session_events(
+        &self,
+        project_id: Option<&str>,
+    ) -> Answer<IndexMap<String, Vec<SessionEvent>>> {
         self.ask(sessions::GetEventsCache {
             project_id: project_id.map(str::to_owned),
         })
@@ -454,7 +484,12 @@ impl WorkflowWindow for AppWindow {
         })
     }
 
-    fn rename_workflow(&self, project_id: &str, workflow_id: &str, title: &str) -> Answer<Workflow> {
+    fn rename_workflow(
+        &self,
+        project_id: &str,
+        workflow_id: &str,
+        title: &str,
+    ) -> Answer<Workflow> {
         self.ask(workflows::Rename {
             project_id: project_id.to_owned(),
             workflow_id: workflow_id.to_owned(),

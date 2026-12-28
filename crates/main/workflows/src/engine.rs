@@ -148,8 +148,12 @@ impl WorkflowEngine {
         }
         let starts = std::mem::take(&mut *self.failed_starts.borrow_mut());
         let resumes = std::mem::take(&mut *self.failed_resumes.borrow_mut());
-        starts.values().for_each(|failure| self.clear(failure.timer));
-        resumes.values().for_each(|failure| self.clear(failure.timer));
+        starts
+            .values()
+            .for_each(|failure| self.clear(failure.timer));
+        resumes
+            .values()
+            .for_each(|failure| self.clear(failure.timer));
     }
 
     /// The next pass tries every failed start of the workflow again.
@@ -211,7 +215,9 @@ impl WorkflowEngine {
 
     async fn look_and_act(&self, workflows: &Rc<Workflows>) -> Result<()> {
         let project_ids: Vec<String> = ids_of(workflows.app.projects.list()?);
-        let mut unread = self.look_at_unopened_projects(workflows, &project_ids).await?;
+        let mut unread = self
+            .look_at_unopened_projects(workflows, &project_ids)
+            .await?;
         if self.is_disposed.get() {
             return Ok(());
         }

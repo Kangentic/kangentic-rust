@@ -82,10 +82,12 @@ impl Outbox {
         let json = packed(item, self.largest_item).or_else(|why| {
             // One item must not cost the app its host, and whoever asked still gets an answer.
             let instead = match item {
-                OutboxItem::Message(FromHost::Reply { id, .. }) => OutboxItem::Message(FromHost::Reply {
-                    id: *id,
-                    answer: Err(RemoteError::named("RangeError", why)),
-                }),
+                OutboxItem::Message(FromHost::Reply { id, .. }) => {
+                    OutboxItem::Message(FromHost::Reply {
+                        id: *id,
+                        answer: Err(RemoteError::named("RangeError", why)),
+                    })
+                }
                 _ => OutboxItem::Stderr(format!("[pty-host] a message was dropped: {why}\n")),
             };
             packed(&instead, usize::MAX)
@@ -138,7 +140,8 @@ impl Outbox {
 
     /// Waits until the app has everything.
     pub async fn emptied(&self) {
-        self.wait_for(|kept| kept.items.is_empty().then_some(())).await;
+        self.wait_for(|kept| kept.items.is_empty().then_some(()))
+            .await;
     }
 
     /// `process.on('uncaughtException')`: tells the app. The host ends after it.

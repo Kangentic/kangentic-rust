@@ -53,14 +53,20 @@ pub async fn exec_version(
         return off_main.exec_file_async(&launch.file, args, options).await;
     }
     if platform.is_windows() {
-        let line = format!("{} {}", quote_cmd_executable(candidate_path), args.join(" "));
+        let line = format!(
+            "{} {}",
+            quote_cmd_executable(candidate_path),
+            args.join(" ")
+        );
         return off_main.exec_async(&line, options).await;
     }
     let options = ExecOptions {
         windows_hide: false,
         ..options
     };
-    off_main.exec_file_async(candidate_path, args, options).await
+    off_main
+        .exec_file_async(candidate_path, args, options)
+        .await
 }
 
 /// The cases of `tests/unit/exec-version.test.ts`.
@@ -80,7 +86,9 @@ mod tests {
             lock(&seen).push(request);
             Box::pin(async { Ok(ExecOutput::default()) })
         })));
-        exec_version(&off_main, path, request, platform).await.unwrap();
+        exec_version(&off_main, path, request, platform)
+            .await
+            .unwrap();
         lock(&asked).pop().unwrap()
     }
 
@@ -108,7 +116,10 @@ mod tests {
                 launch: Some(&launch),
             };
             let asked = asked(r"C:\Tools\oz.cmd", request, platform).await;
-            assert_eq!(asked.command, file(r"C:\Tools\cli.exe", &["dump-debug-info"]));
+            assert_eq!(
+                asked.command,
+                file(r"C:\Tools\cli.exe", &["dump-debug-info"])
+            );
             assert_eq!(asked.options.timeout, Some(Duration::from_secs(7)));
             assert!(asked.options.windows_hide);
             let env = asked.options.env.unwrap();
@@ -127,7 +138,12 @@ mod tests {
     #[tokio::test]
     async fn asks_through_a_shell_only_on_windows() {
         let request = VersionRequest::default();
-        let on_windows = asked(r"C:\Program Files\Tool\tool.cmd", request, Platform::Windows).await;
+        let on_windows = asked(
+            r"C:\Program Files\Tool\tool.cmd",
+            request,
+            Platform::Windows,
+        )
+        .await;
         let line = r#""C:\Program Files\Tool\tool.cmd" --version"#;
         assert_eq!(on_windows.command, ExecCommand::Line(line.to_owned()));
         assert_eq!(on_windows.options.timeout, Some(Duration::from_secs(5)));

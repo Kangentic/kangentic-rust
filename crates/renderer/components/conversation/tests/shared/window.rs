@@ -39,7 +39,11 @@ use serde_json::{Value, json};
 use super::dialogs::FakeWindow;
 
 /// Writes down what was asked, and answers after the code that asked has gone on.
-fn call<T: DeserializeOwned + 'static>(window: &FakeWindow, name: &'static str, given: Value) -> Answer<T> {
+fn call<T: DeserializeOwned + 'static>(
+    window: &FakeWindow,
+    name: &'static str,
+    given: Value,
+) -> Answer<T> {
     window.asked.borrow_mut().push((name, given));
     let answer = window.answers.borrow().get(name).cloned();
     let wait = window.waits.borrow().get(name).map(|wait| wait());
@@ -350,7 +354,9 @@ impl CycleHost for FakeWindow {
     }
 
     fn select_active_session(&self, session_id: &str) {
-        self.asked.borrow_mut().push(("selects", json!([session_id])));
+        self.asked
+            .borrow_mut()
+            .push(("selects", json!([session_id])));
     }
 
     fn open_task(&self, task_id: &str) {

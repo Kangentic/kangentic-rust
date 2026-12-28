@@ -6,8 +6,8 @@ use kangentic_shared_types::{DictationModelEngineKind, DictationRemoteEndpoint};
 
 use super::hybrid::OnModelLoadFailed;
 use super::{
-    ChunkedOfflineEngine, CloudEngine, CloudHttp, EngineError, HybridEngine, HybridSlot, OfflineEngine,
-    OnlineEngine, TranscriptionEngine,
+    ChunkedOfflineEngine, CloudEngine, CloudHttp, EngineError, HybridEngine, HybridSlot,
+    OfflineEngine, OnlineEngine, TranscriptionEngine,
 };
 use crate::selection::EngineSelection;
 use crate::speech::SpeechLibrary;
@@ -33,11 +33,12 @@ pub fn build_engine(
         .clone()
         .zip(selection.live_model_kind)
         .map(|(model_id, kind)| {
-            let engine: Arc<dyn TranscriptionEngine> = if kind == DictationModelEngineKind::OnlineTransducer {
-                Arc::new(OnlineEngine::new(library(), &selection.language))
-            } else {
-                Arc::new(ChunkedOfflineEngine::new(library(), &selection.language))
-            };
+            let engine: Arc<dyn TranscriptionEngine> =
+                if kind == DictationModelEngineKind::OnlineTransducer {
+                    Arc::new(OnlineEngine::new(library(), &selection.language))
+                } else {
+                    Arc::new(ChunkedOfflineEngine::new(library(), &selection.language))
+                };
             HybridSlot {
                 engine,
                 model_id: Some(model_id),
@@ -57,5 +58,9 @@ pub fn build_engine(
             model_id: Some(model_id),
         })
     };
-    Ok(Arc::new(HybridEngine::new(live, refine, on_model_load_failed)?))
+    Ok(Arc::new(HybridEngine::new(
+        live,
+        refine,
+        on_model_load_failed,
+    )?))
 }

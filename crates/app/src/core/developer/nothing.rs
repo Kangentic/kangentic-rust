@@ -21,7 +21,10 @@ use crate::core::thread::Registry;
 #[derive(Clone, Default)]
 pub struct Developer(());
 
-#[expect(clippy::unused_self, reason = "a build for developers has the same functions")]
+#[expect(
+    clippy::unused_self,
+    reason = "a build for developers has the same functions"
+)]
 impl Developer {
     pub fn begin(&self, _: &Desk, _: &Records, _: &Arc<Notify>) {}
 

@@ -18,8 +18,8 @@ use super::convert::permission_entries;
 use super::facts::keys;
 use super::run::{blocking, ready, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, Conversation, Feature, ParsedTranscript, PromptDelivery,
-    SettingsChangeSpec, SpawnCommandOptions, Variables,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, Conversation, Feature, ParsedTranscript,
+    PromptDelivery, SettingsChangeSpec, SpawnCommandOptions, Variables,
 };
 
 pub struct DroidAgent {
@@ -127,9 +127,17 @@ impl AgentAdapter for DroidAgent {
         Some(self.adapter.live_telemetry_unsupported())
     }
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn accounts(&self) -> Option<AgentAccountSupport> {

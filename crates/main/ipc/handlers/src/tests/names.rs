@@ -212,7 +212,10 @@ impl UsageCounts for OneClient {
 struct AskAll(Vec<(&'static str, LocalBoxFuture<'static, Value>)>);
 
 impl Answers for AskAll {
-    fn answer<R: Request>(&mut self, handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static) {
+    fn answer<R: Request>(
+        &mut self,
+        handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static,
+    ) {
         let Ok(asked) = serde_json::from_value(json!({})) else {
             return;
         };
@@ -235,6 +238,9 @@ fn a_handler_without_a_wait_has_done_its_work_before_anybody_waits() {
     let [(name, answer)] = &mut *asked.0 else {
         panic!("one message has no parameter");
     };
-    assert_eq!((*name, client.asked.get()), (analytics::GetClientId::NAME, 1));
+    assert_eq!(
+        (*name, client.asked.get()),
+        (analytics::GetClientId::NAME, 1)
+    );
     assert_eq!(answer.as_mut().now_or_never(), Some(json!("client")));
 }

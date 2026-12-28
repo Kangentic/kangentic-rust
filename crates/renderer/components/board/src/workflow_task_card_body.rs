@@ -35,7 +35,8 @@ pub fn use_board_workflow(task: &Shared<Task>) -> Option<BoardWorkflow> {
             .and_then(|id| Some((id.clone(), state.home_summaries.get(id)?.to_vec())))
             .into_iter()
             .collect();
-        let source = board_workflow_source(&state.summaries, &homes, &task, board_project_id.as_deref())?;
+        let source =
+            board_workflow_source(&state.summaries, &homes, &task, board_project_id.as_deref())?;
         Some(to_board_workflow(&source))
     })
 }
@@ -95,7 +96,8 @@ pub fn WorkflowTaskCardBody(
         None => VNode::empty(),
     });
     let stalled = workflow.as_ref().is_some_and(|workflow| {
-        workflow.state == OrUnknown::Known(WorkflowState::Running) && workflow.stall_reason.is_some()
+        workflow.state == OrUnknown::Known(WorkflowState::Running)
+            && workflow.stall_reason.is_some()
     });
     rsx! {
         BoardWorkflowStrip { task: task.clone(), workflow, density: density.clone(), interactive }

@@ -132,7 +132,9 @@ impl Tree {
 
     fn push_text(&mut self, node: usize, text: &mut String) {
         if !text.is_empty() {
-            self.nodes[node].pieces.push(Piece::Text(std::mem::take(text)));
+            self.nodes[node]
+                .pieces
+                .push(Piece::Text(std::mem::take(text)));
         }
     }
 
@@ -167,8 +169,9 @@ impl Tree {
                 continue;
             }
             let opens = "!?+*@".contains(character) && all.get(at) == Some(&'(');
-            let joins =
-                kind.is_some_and(|kind| may_adopt(kind, character) || may_adopt_with_empty(kind, character));
+            let joins = kind.is_some_and(|kind| {
+                may_adopt(kind, character) || may_adopt_with_empty(kind, character)
+            });
             if opens && (depth <= MAX_DEPTH || joins) {
                 self.push_text(choice, &mut text);
                 let group = self.add(Some(character), Some(choice));
@@ -404,7 +407,11 @@ impl Tree {
         let in_negation = written
             .parent
             .is_some_and(|parent| self.nodes[parent].kind == Some('!'));
-        let end = if is_end && in_negation { r"(?:$|\/)" } else { "" };
+        let end = if is_end && in_negation {
+            r"(?:$|\/)"
+        } else {
+            ""
+        };
         Written {
             text: without_escapes(&source),
             source: format!("{start}{source}{end}"),
@@ -476,8 +483,8 @@ impl Tree {
 
 /// `regExpEscape(text)`
 fn escaped(character: char) -> String {
-    let is_special =
-        "-[]{}()*+?.,\\^$|#".contains(character) || kangentic_shared_domain::js::is_space(character);
+    let is_special = "-[]{}()*+?.,\\^$|#".contains(character)
+        || kangentic_shared_domain::js::is_space(character);
     if is_special {
         format!("\\{character}")
     } else {
@@ -670,7 +677,11 @@ impl Class {
             }
         };
         let source = match (named.is_empty(), left_out.is_empty()) {
-            (false, false) => format!("({}|{})", class(negated, &named), class(!negated, &left_out)),
+            (false, false) => format!(
+                "({}|{})",
+                class(negated, &named),
+                class(!negated, &left_out)
+            ),
             (false, true) => class(negated, &named),
             _ => class(!negated, &left_out),
         };

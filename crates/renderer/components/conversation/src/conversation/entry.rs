@@ -31,7 +31,10 @@ impl EntryParts for TranscriptEntry {
             | Self::Assistant { uuid, .. }
             | Self::ToolResult { uuid, .. }
             | Self::System { uuid, .. } => uuid,
-            Self::Unknown(value) => value.get("uuid").and_then(Value::as_str).unwrap_or_default(),
+            Self::Unknown(value) => value
+                .get("uuid")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
         }
     }
 

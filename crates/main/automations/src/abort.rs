@@ -176,7 +176,9 @@ impl Drop for AbortListener {
 
 impl fmt::Debug for AbortListener {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AbortListener").finish_non_exhaustive()
+        formatter
+            .debug_struct("AbortListener")
+            .finish_non_exhaustive()
     }
 }
 

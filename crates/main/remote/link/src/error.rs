@@ -158,5 +158,7 @@ impl RemoteError {
 fn is_plain_name(name: &str) -> bool {
     static PLAIN_NAME: LazyLock<Option<Regex>> =
         LazyLock::new(|| Regex::new(r"^[A-Za-z_$][0-9A-Za-z_$]{0,63}$").ok());
-    PLAIN_NAME.as_ref().is_some_and(|pattern| pattern.is_match(name))
+    PLAIN_NAME
+        .as_ref()
+        .is_some_and(|pattern| pattern.is_match(name))
 }

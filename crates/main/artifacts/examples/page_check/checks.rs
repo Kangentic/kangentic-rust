@@ -9,12 +9,15 @@ use jiff::Timestamp;
 use kangentic_artifacts::board_pick::{PickInput, ViewerPages, pick_board_element};
 use kangentic_artifacts::browser::HiddenPages;
 use kangentic_artifacts::live_page::{
-    FileAnswer, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, StillPage, StillPages,
+    FileAnswer, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, StillPage,
+    StillPages,
 };
 use kangentic_artifacts::picture_size::{PictureCrop, PictureSize};
 use kangentic_browser_cdp::{CpuSpeedLimit, HostGapMark, Machine, ShotFolder};
 use kangentic_browser_sessions::agent_input::AgentInputSignal;
-use kangentic_browser_sessions::guest_stores::{GuestCrashes, GuestId, ThrottleOwners, ViewportOverrides};
+use kangentic_browser_sessions::guest_stores::{
+    GuestCrashes, GuestId, ThrottleOwners, ViewportOverrides,
+};
 use kangentic_browser_sessions::guests::Guests;
 use kangentic_browser_sessions::jar_seeder::JarSeeder;
 use kangentic_browser_sessions::lanes::{LaneManager, LaneManagerParts};
@@ -36,12 +39,20 @@ pub async fn run(rig: &Rig) -> Outcome {
     };
     let slot = Mutex::new(Ok(()));
     let done = |outcome: Outcome| *slot.lock().unwrap_or_else(PoisonError::into_inner) = outcome;
-    let take = || std::mem::replace(&mut *slot.lock().unwrap_or_else(PoisonError::into_inner), Ok(()));
+    let take = || {
+        std::mem::replace(
+            &mut *slot.lock().unwrap_or_else(PoisonError::into_inner),
+            Ok(()),
+        )
+    };
 
     let work = Box::new(|page: Arc<dyn StillPage>| {
-        Box::pin(async move { done(still(rig, &*page).await) }) as Pin<Box<dyn Future<Output = ()> + Send>>
+        Box::pin(async move { done(still(rig, &*page).await) })
+            as Pin<Box<dyn Future<Output = ()> + Send>>
     });
-    pages.with_still_page(&rig.pages.at("/still"), size, work).await?;
+    pages
+        .with_still_page(&rig.pages.at("/still"), size, work)
+        .await?;
     take()?;
 
     let request = SnapshotRequest {
@@ -50,13 +61,15 @@ pub async fn run(rig: &Rig) -> Outcome {
         url: rig.pages.at("/signed"),
     };
     let work = Box::new(|page: Arc<dyn SnapshotPage>| {
-        Box::pin(async move { done(snapshot(rig, &*page).await) }) as Pin<Box<dyn Future<Output = ()> + Send>>
+        Box::pin(async move { done(snapshot(rig, &*page).await) })
+            as Pin<Box<dyn Future<Output = ()> + Send>>
     });
     pages.with_snapshot_page(request, work).await?;
     take()?;
 
     let work = Box::new(|page: Arc<dyn StillPage>| {
-        Box::pin(async move { done(busy(rig, &*page).await) }) as Pin<Box<dyn Future<Output = ()> + Send>>
+        Box::pin(async move { done(busy(rig, &*page).await) })
+            as Pin<Box<dyn Future<Output = ()> + Send>>
     });
     pages
         .with_still_page(&rig.pages.at("/with-busy"), size, work)
@@ -147,7 +160,11 @@ async fn still(rig: &Rig, page: &dyn StillPage) -> Outcome {
     let ids = |frames: &[Arc<dyn PageFrame>]| -> Vec<String> {
         frames.iter().map(|frame| frame.id().to_owned()).collect()
     };
-    rig.check("a frame keeps its id", ids(&frames) == ids(&again), ids(&again));
+    rig.check(
+        "a frame keeps its id",
+        ids(&frames) == ids(&again),
+        ids(&again),
+    );
 
     for (kind, frame) in [
         ("page", &main),
@@ -156,7 +173,10 @@ async fn still(rig: &Rig, page: &dyn StillPage) -> Outcome {
     ] {
         let nothing = within(frame.evaluate("undefined")).await??;
         let thrown = within(frame.evaluate("(() => { throw new TypeError('no') })()")).await?;
-        let thrown = thrown.err().map(|error| error.to_string()).unwrap_or_default();
+        let thrown = thrown
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default();
         let is_right = nothing.is_null() && thrown.starts_with("TypeError: no");
         rig.check(
             &format!("no value is null, and an error is an error: {kind}"),
@@ -191,9 +211,16 @@ async fn still(rig: &Rig, page: &dyn StillPage) -> Outcome {
         height: 40.0,
     };
     let part = within(page.capture(Some(part))).await??;
-    let is_green = part.rgba.chunks_exact(4).all(|pixel| pixel == [0, 255, 0, 255]);
+    let is_green = part
+        .rgba
+        .chunks_exact(4)
+        .all(|pixel| pixel == [0, 255, 0, 255]);
     let is = (part.width, part.height, is_green);
-    rig.check("a part is taken of what is in view", is == (50, 40, true), is);
+    rig.check(
+        "a part is taken of what is in view",
+        is == (50, 40, true),
+        is,
+    );
 
     page.resize(PictureSize {
         width: 390.0,
@@ -235,7 +262,11 @@ async fn snapshot(rig: &Rig, page: &dyn SnapshotPage) -> Outcome {
     let (answer, bytes) = fetched(&*files, &rig.pages.at("/private.txt")).await?;
     let is = (answer.ok, answer.content_type, String::from_utf8(bytes)?);
     let wanted = (true, Some("text/plain".to_owned()), "for you".to_owned());
-    rig.check("a file is asked for with the page's sign-in", is == wanted, is);
+    rig.check(
+        "a file is asked for with the page's sign-in",
+        is == wanted,
+        is,
+    );
     let answer = within(files.fetch(&rig.pages.at("/missing.png"))).await??;
     let is = (
         answer.ok,
@@ -256,7 +287,9 @@ async fn snapshot(rig: &Rig, page: &dyn SnapshotPage) -> Outcome {
     );
 
     let mut answer = within(files.fetch(&rig.pages.at("/large.bin"))).await??;
-    let first = within(answer.body.next()).await??.map_or(0, |bytes| bytes.len());
+    let first = within(answer.body.next())
+        .await??
+        .map_or(0, |bytes| bytes.len());
     drop(answer);
     let (answer, _) = fetched(&*files, &rig.pages.at("/private.txt")).await?;
     rig.check(

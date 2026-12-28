@@ -14,8 +14,9 @@ use kangentic_shared_types::{LocalArtifactOriginalKind, Number, Task};
 use serde_json::json;
 
 use super::{
-    Announced, Routing, announce_save, drawings_of, files_at_agent_path, folder_for_agent, for_agent,
-    long_card_name_refusal, named_artifact, place_canvas_sheet, routed, store_of, task_of,
+    Announced, Routing, announce_save, drawings_of, files_at_agent_path, folder_for_agent,
+    for_agent, long_card_name_refusal, named_artifact, place_canvas_sheet, routed, store_of,
+    task_of,
 };
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
@@ -29,7 +30,8 @@ const MAX_BOARD_FILE_STEM: usize = 60;
 /// `boardFileName`: the name of a board's file, from its title.
 fn board_file_name(title: &str) -> String {
     let title = title.to_lowercase();
-    let words = title.split(|character: char| !character.is_ascii_lowercase() && !character.is_ascii_digit());
+    let words = title
+        .split(|character: char| !character.is_ascii_lowercase() && !character.is_ascii_digit());
     let words: Vec<&str> = words.filter(|word| !word.is_empty()).collect();
     let mut stem = words.join("-");
     // Only ASCII is left, so each character is one byte.
@@ -46,7 +48,9 @@ fn captured_page(captured: &OriginalInput) -> Result<(&[u8], Number)> {
     };
     let boards = listed_boards(file(CANVAS_MANIFEST_FILE));
     let page = file(PAGE_ENTRY_FILE).zip(boards.first().map(|board| board.width));
-    page.ok_or_else(|| CommandError::App("A pane capture came without its page or its width.".into()))
+    page.ok_or_else(|| {
+        CommandError::App("A pane capture came without its page or its width.".into())
+    })
 }
 
 /// `captureBoardInto`: puts the page in the agent's browser into the drawing folder, as a board of a canvas it has.
@@ -58,13 +62,19 @@ async fn capture_board(
 ) -> Result<CommandResponse> {
     let artifact = named_artifact(params, &store_of(context)?, task).await?;
     let given = params.text("name").and_then(clean_artifact_name);
-    let title = cut(given.as_deref().unwrap_or(&captured.name), MAX_BOARD_TITLE_LENGTH);
+    let title = cut(
+        given.as_deref().unwrap_or(&captured.name),
+        MAX_BOARD_TITLE_LENGTH,
+    );
     let file_name = board_file_name(&title);
     let (page, width) = captured_page(captured)?;
     let drawn = drawings_of(context, task)?;
     let (drawings, folder) = (&drawn.drawings, &drawn.folder);
     let entries = drawings.list_dir(folder).await?.unwrap_or_default();
-    if entries.iter().any(|entry| entry.name.to_lowercase() == file_name) {
+    if entries
+        .iter()
+        .any(|entry| entry.name.to_lowercase() == file_name)
+    {
         return decline(format!(
             "The drawing folder already has {file_name}. Pass name: a different short title for this screen."
         ));
@@ -97,10 +107,15 @@ async fn capture_board(
     Ok(CommandResponse::told(lines.join("\n"), data))
 }
 
-pub(crate) async fn save_original(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn save_original(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let source_path = params.text("path").map(trim).unwrap_or_default();
     let captured = context.caller.captured_original.as_deref();
-    let into_artifact = params.text("artifactId").is_some_and(|id| !trim(id).is_empty());
+    let into_artifact = params
+        .text("artifactId")
+        .is_some_and(|id| !trim(id).is_empty());
     if into_artifact && !source_path.is_empty() {
         return decline(
             "artifactId adds the page in your browser to that artifact's drawing, so it takes no path. A screenshot you already have is a file: copy it into the drawing folder yourself.",

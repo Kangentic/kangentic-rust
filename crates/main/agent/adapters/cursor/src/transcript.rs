@@ -16,7 +16,9 @@ use kangentic_agent_launch::conversation::{
 };
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{Number, TranscriptBlock, TranscriptEntry, TranscriptTimestampPrecision};
+use kangentic_shared_types::{
+    Number, TranscriptBlock, TranscriptEntry, TranscriptTimestampPrecision,
+};
 use serde_json::{Value, json};
 
 use crate::json::{as_javascript_holds_it, filled_text, object, parse_record, text};
@@ -51,7 +53,12 @@ pub fn parse_cursor_transcript(
     let entries = parse_cursor_lines(disk, path, agent_session_id, &lines, window.start_byte);
     let history = jsonl_earlier_history(agent_session_id, &window, UUIDS_NUMBER_LINES);
     ParsedTranscript {
-        entries: prepend_truncation_marker(entries, window.omitted_bytes, window.total_bytes, Some(&history)),
+        entries: prepend_truncation_marker(
+            entries,
+            window.omitted_bytes,
+            window.total_bytes,
+            Some(&history),
+        ),
         source_path: Some(path.to_owned()),
     }
 }
@@ -96,7 +103,10 @@ pub fn cursor_displayed_user_text(text: &str) -> Option<String> {
 
 /// What is in a tag that the text is nothing but.
 fn whole_tag(tag: &str) -> JsRegex {
-    JsRegex::new(&format!(r"^\s*<{tag}>\r?\n?([\s\S]*?)\r?\n?</{tag}>\s*$"), "")
+    JsRegex::new(
+        &format!(r"^\s*<{tag}>\r?\n?([\s\S]*?)\r?\n?</{tag}>\s*$"),
+        "",
+    )
 }
 
 fn strip_leading_wrappers(text: &str) -> String {
@@ -141,10 +151,18 @@ pub fn parse_cursor_clock(raw: &str) -> Option<i64> {
     }
     // `Date.UTC` takes a year below 100 for one after 1900.
     let year = if year < 100 { year + 1900 } else { year };
-    let days = Date::new(year, month, day).ok()?.duration_since(EPOCH).as_hours() / 24;
+    let days = Date::new(year, month, day)
+        .ok()?
+        .duration_since(EPOCH)
+        .as_hours()
+        / 24;
     let hour = hour % 12 + if part(6) == Some("PM") { 12 } else { 0 };
     let offset = i64::from(offset_hours * 60 + offset_minutes);
-    let offset = if part(7) == Some("-") { -offset } else { offset };
+    let offset = if part(7) == Some("-") {
+        -offset
+    } else {
+        offset
+    };
     let minutes = days * 24 * 60 + i64::from(hour * 60 + minute) - offset;
     Some(minutes * MINUTE_MS)
 }
@@ -181,7 +199,8 @@ pub fn cursor_timestamp_before(disk: &dyn Disk, path: &str, before_byte: u64) ->
     whole.rsplit('\n').find_map(|line| {
         let line = Some(line).filter(|line| line.contains("\"user\""))?;
         let record = parse_record(line)?;
-        let message = object(&record, "message").filter(|_| text(&record, "role") == Some("user"))?;
+        let message =
+            object(&record, "message").filter(|_| text(&record, "role") == Some("user"))?;
         let stored = text_of(message.get("content")?);
         cursor_displayed_user_text(&stored)?;
         shown_clock(&stored)
@@ -216,7 +235,11 @@ fn parse_cursor_lines(
                 continue;
             };
             last = own_clock.or(last);
-            stamp_origin(std::slice::from_mut(&mut entry), agent_session_id, line.byte);
+            stamp_origin(
+                std::slice::from_mut(&mut entry),
+                agent_session_id,
+                line.byte,
+            );
             entries.push(entry);
         }
         entries

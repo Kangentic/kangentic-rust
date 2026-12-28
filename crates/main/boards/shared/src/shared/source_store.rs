@@ -141,13 +141,17 @@ impl ImportSourceStore {
             repository,
             url: url.to_owned(),
             created_at: to_iso_string(self.clock.now_ms()).unwrap_or_default(),
-            scope_kind: prepared.and_then(|prepared| prepared.scope_kind).map(Into::into),
+            scope_kind: prepared
+                .and_then(|prepared| prepared.scope_kind)
+                .map(Into::into),
             host: prepared
                 .and_then(|prepared| prepared.host.clone())
                 .filter(|host| !host.is_empty()),
             task_label: task_label.and_then(filled),
         };
-        sources.push(serde_json::to_value(&added).map_err(|error| BoardError::Other(error.to_string()))?);
+        sources.push(
+            serde_json::to_value(&added).map_err(|error| BoardError::Other(error.to_string()))?,
+        );
         self.write(config, sources);
         Ok(added)
     }
@@ -182,7 +186,11 @@ impl ImportSourceStore {
         })
     }
 
-    fn change(&self, id: &str, change: impl FnOnce(&mut Map<String, Value>)) -> Option<ImportSource> {
+    fn change(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut Map<String, Value>),
+    ) -> Option<ImportSource> {
         let _changing = lock(&CHANGING);
         let (config, mut sources) = self.read();
         let source = sources.iter_mut().find(|source| has_id(source, id))?;
@@ -282,7 +290,12 @@ mod tests {
             },
         );
         let clock = Arc::new(FixedClock(1_767_225_600_000));
-        let store = ImportSourceStore::new("/repo".to_owned(), overrides.clone(), Arc::new(parsers), clock);
+        let store = ImportSourceStore::new(
+            "/repo".to_owned(),
+            overrides.clone(),
+            Arc::new(parsers),
+            clock,
+        );
         (overrides, store)
     }
 
@@ -303,7 +316,8 @@ mod tests {
     /// These are the cases of `source-store.test.ts`.
     #[test]
     fn adds_a_source_once_and_keeps_the_other_settings() {
-        let (overrides, store) = rig(json!({ "importSources": "damaged", "someOtherSetting": "keep-me" }));
+        let (overrides, store) =
+            rig(json!({ "importSources": "damaged", "someOtherSetting": "keep-me" }));
         let added = store
             .add(
                 ExternalSource::Trello,
@@ -349,7 +363,10 @@ mod tests {
         );
         assert_eq!(changed.repository, "trello.com/b/abc123");
         let cleared = store.update(&id, "", Some("   ")).unwrap();
-        assert_eq!((cleared.label.as_str(), cleared.task_label), ("Changes", None));
+        assert_eq!(
+            (cleared.label.as_str(), cleared.task_label),
+            ("Changes", None)
+        );
         assert_eq!(store.update("gone", "x", None), None);
         store.remove(&id);
         assert_eq!(store.list(), []);
@@ -370,7 +387,10 @@ mod tests {
         );
         assert_eq!(
             (added.scope_kind.clone(), added.host.as_deref()),
-            (Some(ImportSourceScopeKind::Group.into()), Some("git.example.com"))
+            (
+                Some(ImportSourceScopeKind::Group.into()),
+                Some("git.example.com")
+            )
         );
         let same = prepared("Renamed", "git.example.com|group:acme/platform");
         assert_eq!(add(&store, Some(&same)), added);
@@ -417,12 +437,20 @@ mod tests {
         let listed = store.list();
         assert_eq!(listed.len(), 1);
         assert_eq!(
-            (listed[0].id.as_str(), listed[0].label.as_str(), &listed[0].host),
+            (
+                listed[0].id.as_str(),
+                listed[0].label.as_str(),
+                &listed[0].host
+            ),
             ("old", "", &None)
         );
         assert_eq!(add(&store, None), listed[0]);
         assert_eq!(
-            store.update("old", "web", None).unwrap().task_label.unwrap(),
+            store
+                .update("old", "web", None)
+                .unwrap()
+                .task_label
+                .unwrap(),
             "web"
         );
         let saved = overrides.0.lock().unwrap()["importSources"].clone();

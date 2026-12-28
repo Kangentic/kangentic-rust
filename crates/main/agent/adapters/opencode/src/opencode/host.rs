@@ -100,7 +100,10 @@ impl HostVersions {
             ..ExecCliOptions::default()
         };
         let args = ["--version".to_owned()];
-        let run = self.targets.exec_cli_for_target(&target, &args, options).await;
+        let run = self
+            .targets
+            .exec_cli_for_target(&target, &args, options)
+            .await;
         let output = run.map_err(|error| {
             let line = first_line_of(&error.to_string());
             tracing::warn!("[opencode] Could not read the host's OpenCode version: {line}");

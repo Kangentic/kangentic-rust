@@ -127,12 +127,19 @@ impl App {
         started.unwrap().dictation_session_id
     }
 
-    fn start(&self, options: DictationStartOptions) -> JoinHandle<Result<DictationStartResult, StartError>> {
+    fn start(
+        &self,
+        options: DictationStartOptions,
+    ) -> JoinHandle<Result<DictationStartResult, StartError>> {
         let service = self.service.clone();
         tokio::spawn(async move { service.start(options).await })
     }
 
-    fn stop(&self, session: &str, expected_frames: Option<u64>) -> JoinHandle<Result<String, StopError>> {
+    fn stop(
+        &self,
+        session: &str,
+        expected_frames: Option<u64>,
+    ) -> JoinHandle<Result<String, StopError>> {
         let (service, session) = (self.service.clone(), session.to_owned());
         tokio::spawn(async move { service.finalize(&session, expected_frames).await })
     }
@@ -188,7 +195,10 @@ impl App {
     }
 
     fn statuses(&self) -> Vec<Status> {
-        self.progress().iter().map(|progress| progress.status).collect()
+        self.progress()
+            .iter()
+            .map(|progress| progress.status)
+            .collect()
     }
 
     /// The tags of each report, with the error's name.
@@ -242,7 +252,10 @@ fn done(id: &str, bytes: u64) -> DictationModelProgress {
 #[tokio::test(start_paused = true)]
 async fn a_finished_press_gives_its_text_and_counts_once() {
     let app = app(&[ZIPFORMER]);
-    assert_eq!(app.service.finalize("never-started", None).await.unwrap(), "");
+    assert_eq!(
+        app.service.finalize("never-started", None).await.unwrap(),
+        ""
+    );
 
     let session = app.press().await;
     assert!(app.service.is_active(&session));
@@ -343,7 +356,10 @@ async fn a_press_cancelled_while_it_waits_for_frames_has_no_text() {
     assert_eq!(stop.await.unwrap().unwrap(), "");
     assert_eq!(app.used(), 0);
     assert_eq!(app.heard(), []);
-    assert!(matches!(app.sent().last(), Some(WorkerRequest::Cancel { .. })));
+    assert!(matches!(
+        app.sent().last(),
+        Some(WorkerRequest::Cancel { .. })
+    ));
 }
 
 #[tokio::test(start_paused = true)]
@@ -354,7 +370,9 @@ async fn a_failed_request_ends_the_workers_session_too() {
     settle().await;
     app.world.worker().refuses("decode failed").await;
     let failure = stop.await.unwrap().unwrap_err();
-    assert!(matches!(failure, StopError::Failed(DictationError::Worker(text)) if text == "decode failed"));
+    assert!(
+        matches!(failure, StopError::Failed(DictationError::Worker(text)) if text == "decode failed")
+    );
     assert!(app.was_cancelled(&session));
     assert!(!app.service.is_active(&session));
     assert_eq!(app.used(), 0);
@@ -363,7 +381,10 @@ async fn a_failed_request_ends_the_workers_session_too() {
     let start = app.start(options(Some(DictationMode::Fast)));
     wait().await;
     app.world.worker().refuses("no such engine").await;
-    assert_eq!(start.await.unwrap().unwrap_err().to_string(), "no such engine");
+    assert_eq!(
+        start.await.unwrap().unwrap_err().to_string(),
+        "no such engine"
+    );
     assert!(app.was_cancelled("dictation-2"));
     assert!(!app.service.is_active("dictation-2"));
     // The model is fine, so nothing shows against it.
@@ -375,7 +396,12 @@ async fn a_failed_request_ends_the_workers_session_too() {
 #[tokio::test(start_paused = true)]
 async fn the_mode_decides_the_models() {
     let cases = [
-        (Some(DictationMode::Balanced), vec![PARAKEET], PARAKEET, false),
+        (
+            Some(DictationMode::Balanced),
+            vec![PARAKEET],
+            PARAKEET,
+            false,
+        ),
         (Some(DictationMode::Fast), vec![ZIPFORMER], ZIPFORMER, true),
         (None, vec![NEMOTRON, PARAKEET], PARAKEET, false),
     ];
@@ -386,10 +412,17 @@ async fn the_mode_decides_the_models() {
         assert_eq!(started.sentence_case_final, sentence_case);
         assert!(!started.needs_download);
         let engine = &app.created()[0];
-        let sent: Vec<&str> = engine.models.iter().map(|model| model.id.as_str()).collect();
+        let sent: Vec<&str> = engine
+            .models
+            .iter()
+            .map(|model| model.id.as_str())
+            .collect();
         assert_eq!(sent, models);
         assert_eq!(engine.selection.live_model_id.as_deref(), Some(models[0]));
-        assert_eq!(engine.selection.final_model_id.as_deref(), models.get(1).copied());
+        assert_eq!(
+            engine.selection.final_model_id.as_deref(),
+            models.get(1).copied()
+        );
         assert_eq!(engine.warm_cap, 2);
     }
 }
@@ -397,7 +430,9 @@ async fn the_mode_decides_the_models() {
 #[tokio::test(start_paused = true)]
 async fn a_press_finds_the_engine_that_was_warmed() {
     let app = app(&[PARAKEET]);
-    app.service.prewarm(Some(config(DictationMode::Balanced))).await;
+    app.service
+        .prewarm(Some(config(DictationMode::Balanced)))
+        .await;
     let start = app.service.start(options(Some(DictationMode::Balanced)));
     start.await.unwrap();
     assert_eq!(app.warmed()[0].engine_key, app.created()[0].engine_key);
@@ -448,7 +483,9 @@ async fn sessions_end_in_the_order_they_started() {
         .sent()
         .into_iter()
         .filter_map(|request| match request {
-            WorkerRequest::Cancel { dictation_session_id } => Some(dictation_session_id),
+            WorkerRequest::Cancel {
+                dictation_session_id,
+            } => Some(dictation_session_id),
             _ => None,
         })
         .collect();
@@ -538,7 +575,9 @@ async fn only_the_newest_settings_reach_the_worker() {
     app.host.hold(ZIPFORMER);
     let old = tokio::spawn(app.service.prewarm(Some(config(DictationMode::Fast))));
     wait().await;
-    app.service.prewarm(Some(config(DictationMode::Balanced))).await;
+    app.service
+        .prewarm(Some(config(DictationMode::Balanced)))
+        .await;
     app.host.let_go();
     old.await.unwrap();
     assert_eq!(app.warmed().len(), 1);
@@ -653,7 +692,9 @@ async fn a_failed_download_names_its_model() {
 
         let failure = app.service.start(options(None)).await.unwrap_err();
         assert_eq!(failure.to_string(), "disk full");
-        app.service.prewarm(Some(config(DictationMode::Accurate))).await;
+        app.service
+            .prewarm(Some(config(DictationMode::Accurate)))
+            .await;
         let errors: Vec<_> = app
             .progress()
             .into_iter()
@@ -682,7 +723,10 @@ async fn a_press_downloads_what_is_missing_and_says_so() {
     );
     let statuses = app.statuses();
     assert_eq!(
-        statuses.iter().filter(|status| **status == Status::Done).count(),
+        statuses
+            .iter()
+            .filter(|status| **status == Status::Done)
+            .count(),
         1
     );
 }
@@ -703,7 +747,11 @@ async fn changed_settings_take_the_bar_and_share_the_download() {
 
     let progress = app.progress();
     let total: Number = mebibytes(&[ZIPFORMER, MOONSHINE]).into();
-    assert!(progress[1..].iter().all(|progress| progress.total_bytes == total));
+    assert!(
+        progress[1..]
+            .iter()
+            .all(|progress| progress.total_bytes == total)
+    );
     assert_eq!(
         app.statuses()
             .iter()
@@ -713,7 +761,11 @@ async fn changed_settings_take_the_bar_and_share_the_download() {
     );
     assert_eq!(app.statuses().last(), Some(&Status::Done));
     for id in [ZIPFORMER, WHISPER, MOONSHINE] {
-        assert_eq!(app.host.requests_for(id), model(id).files.list.len(), "{id}");
+        assert_eq!(
+            app.host.requests_for(id),
+            model(id).files.list.len(),
+            "{id}"
+        );
     }
     assert_eq!(app.warmed().len(), 1);
 }
@@ -724,7 +776,9 @@ async fn the_bar_ends_when_the_new_choice_is_installed_and_comes_back_with_the_o
     app.host.hold(ZIPFORMER);
     let old = tokio::spawn(app.service.prewarm(Some(with_final(WHISPER))));
     wait().await;
-    app.service.prewarm(Some(config(DictationMode::Balanced))).await;
+    app.service
+        .prewarm(Some(config(DictationMode::Balanced)))
+        .await;
     let progress = app.progress();
     assert_eq!(progress.len(), 2);
     // The bar as it was, with its end.
@@ -741,8 +795,9 @@ async fn the_bar_ends_when_the_new_choice_is_installed_and_comes_back_with_the_o
     old.await.unwrap();
     back.await.unwrap();
     let progress = app.progress();
-    let shows_whisper =
-        |shown: &DictationModelProgress| shown.model_id == WHISPER && shown.status == Status::Downloading;
+    let shows_whisper = |shown: &DictationModelProgress| {
+        shown.model_id == WHISPER && shown.status == Status::Downloading
+    };
     assert!(progress[2..].iter().any(shows_whisper));
     assert_eq!(
         progress.last(),
@@ -771,7 +826,10 @@ async fn a_refused_model_is_deleted_downloaded_and_warmed_once_in_a_run() {
     assert_eq!(app.warmed().len(), 2);
 
     app.refuses_model(ZIPFORMER).await;
-    assert_eq!((app.disk.deletes(), app.host.requests_for(ZIPFORMER)), (1, files));
+    assert_eq!(
+        (app.disk.deletes(), app.host.requests_for(ZIPFORMER)),
+        (1, files)
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -794,7 +852,10 @@ async fn a_model_that_cannot_be_deleted_is_tried_again() {
     app.disk.refuses_delete.store(false, Ordering::SeqCst);
     app.host.fail(ZIPFORMER, None, "Download failed (503)");
     app.refuses_model(ZIPFORMER).await;
-    assert_eq!((app.disk.deletes(), app.host.requests_for(ZIPFORMER)), (1, 1));
+    assert_eq!(
+        (app.disk.deletes(), app.host.requests_for(ZIPFORMER)),
+        (1, 1)
+    );
     assert_eq!(app.progress(), [failed(ZIPFORMER, "Download failed (503)")]);
 }
 
@@ -827,10 +888,15 @@ async fn a_press_waits_for_the_model_that_is_being_replaced() {
     app.refuses_model(ZIPFORMER).await;
     let press = app.start(options(Some(DictationMode::Fast)));
     wait().await;
-    assert_eq!((app.host.requests_for(ZIPFORMER), app.created().len()), (1, 1));
+    assert_eq!(
+        (app.host.requests_for(ZIPFORMER), app.created().len()),
+        (1, 1)
+    );
 
     // Another engine goes ahead, and leaves the bar to the replacement.
-    app.service.prewarm(Some(config(DictationMode::Balanced))).await;
+    app.service
+        .prewarm(Some(config(DictationMode::Balanced)))
+        .await;
     assert_eq!(app.statuses(), [Status::Downloading]);
 
     app.host.let_go();
@@ -861,7 +927,11 @@ async fn reported_after(
 }
 
 fn prepare_report(name: &str) -> (String, Tags, Tags) {
-    (name.to_owned(), Tags::from([("stage", "prepare")]), Tags::new())
+    (
+        name.to_owned(),
+        Tags::from([("stage", "prepare")]),
+        Tags::new(),
+    )
 }
 
 #[tokio::test(start_paused = true)]
@@ -871,7 +941,12 @@ async fn only_a_defect_is_reported() {
         engine_mode: DictationEngineMode::Remote.into(),
         ..local()
     };
-    let refuse = async |app: &App| app.world.worker().refuses("could not reach the server").await;
+    let refuse = async |app: &App| {
+        app.world
+            .worker()
+            .refuses("could not reach the server")
+            .await
+    };
     let hang = async |_: &App| pass(Duration::from_secs(120)).await;
     let exit = async |app: &App| app.world.worker().exits(Some(1)).await;
     let turn_off = async |app: &App| app.service.prewarm(None).await;
@@ -951,7 +1026,10 @@ async fn a_late_text_leaves_the_words_the_user_saw_and_one_report() {
     assert_eq!(app.reported(), []);
 
     pass(Duration::from_secs(10)).await;
-    app.world.worker().answers(Some("Ship the release notes.")).await;
+    app.world
+        .worker()
+        .answers(Some("Ship the release notes."))
+        .await;
     let details = Tags::from([
         ("late_by", "<15s"),
         ("finalize_step", "final_load_wait"),
@@ -972,7 +1050,9 @@ async fn a_late_text_leaves_the_words_the_user_saw_and_one_report() {
     // The worker ended the session itself.
     assert!(!app.was_cancelled(&session));
     let last = app.heard().pop();
-    assert!(matches!(last, Some(ServiceEvent::Final { text, .. }) if text == "ship the release notes"));
+    assert!(
+        matches!(last, Some(ServiceEvent::Final { text, .. }) if text == "ship the release notes")
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -1039,7 +1119,12 @@ async fn a_slow_server_of_the_user_is_not_reported() {
         engine_mode: DictationEngineMode::Remote.into(),
         ..options(None)
     };
-    let session = app.service.start(remote).await.unwrap().dictation_session_id;
+    let session = app
+        .service
+        .start(remote)
+        .await
+        .unwrap()
+        .dictation_session_id;
     app.world.worker().hears(&session, "hello").await;
     let stop = app.stop(&session, None);
     pass(FINALIZE_LIMIT + LATE_LIMIT).await;
@@ -1049,7 +1134,8 @@ async fn a_slow_server_of_the_user_is_not_reported() {
 
 #[test]
 fn times_fall_into_the_originals_buckets() {
-    let late = [0, 14_999, 15_000, 44_999, 45_000].map(|ms| late_by_bucket(Duration::from_millis(ms)));
+    let late =
+        [0, 14_999, 15_000, 44_999, 45_000].map(|ms| late_by_bucket(Duration::from_millis(ms)));
     assert_eq!(late, ["<15s", "<15s", "15-45s", "15-45s", "45-90s"]);
     let held = [499, 500, 2_999, 3_000, 14_999, 15_000].map(held_for_bucket);
     assert_eq!(held, ["<10s", "10-60s", "10-60s", "1-5m", "1-5m", "5m+"]);

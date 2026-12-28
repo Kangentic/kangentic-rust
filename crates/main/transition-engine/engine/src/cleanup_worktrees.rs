@@ -35,11 +35,15 @@ impl CleanupWorktrees for ProjectWorktrees {
     type Ownership = VerifiedOwnership;
     type Removals = ManagedRemovals;
 
-    fn read_task_mark<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
+    fn read_task_mark<'a>(
+        &'a self,
+        folder: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
         let platform = self.worktrees.git().parts().platform;
         let (disk, folder) = (Arc::clone(&self.disk), folder.to_owned());
         Box::pin(async move {
-            let read = tokio::task::spawn_blocking(move || read_task_mark(&*disk, platform, &folder));
+            let read =
+                tokio::task::spawn_blocking(move || read_task_mark(&*disk, platform, &folder));
             match read.await {
                 Ok(mark) => mark.map_err(|error| caught(&error)),
                 Err(error) => Err(caught(&error)),
@@ -97,15 +101,21 @@ impl CleanupWorktrees for ProjectWorktrees {
         now_ms: i64,
     ) -> LocalBoxFuture<'a, ()> {
         Box::pin(async move {
-            self.worktrees.purge_expired_set_aside(ownership, now_ms).await;
+            self.worktrees
+                .purge_expired_set_aside(ownership, now_ms)
+                .await;
         })
     }
 
     fn schedule_removed_worktree_deletion(&self, project_path: &str) {
-        self.worktrees.schedule_removed_worktree_deletion(project_path);
+        self.worktrees
+            .schedule_removed_worktree_deletion(project_path);
     }
 
-    fn removals<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<ManagedRemovals, Caught>> {
+    fn removals<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<ManagedRemovals, Caught>> {
         Box::pin(async move {
             let manager = self.worktrees.manager(project_path).await;
             manager

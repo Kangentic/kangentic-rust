@@ -1,7 +1,9 @@
 //! Branches, worktrees, the Stop script and pull requests: `GitTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::board_config::{SetDefaultBaseBranch, SetStopScript};
+use kangentic_artifact_viewer::bridge::messages::board_config::{
+    SetDefaultBaseBranch, SetStopScript,
+};
 use kangentic_artifact_viewer::bridge::messages::config::Get;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -61,7 +63,9 @@ fn StopScriptRow() -> Element {
                 match load(&core, project_id).await {
                     Ok(read) if !asked.is_over() => loaded.set(Some(read)),
                     Ok(_) => {}
-                    Err(error) => tracing::warn!(?error, "[SETTINGS] Could not read the Stop script"),
+                    Err(error) => {
+                        tracing::warn!(?error, "[SETTINGS] Could not read the Stop script")
+                    }
                 }
             });
             Some(life.end_on_drop())

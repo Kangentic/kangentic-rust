@@ -67,9 +67,9 @@ pub(crate) fn to_number(text: &str) -> Option<f64> {
         "Infinity" | "+Infinity" => Some(f64::INFINITY),
         "-Infinity" => Some(f64::NEG_INFINITY),
         // Rust also reads "inf" and "nan", which JavaScript does not.
-        _ if text
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-' | b'e' | b'E')) =>
+        _ if text.bytes().all(|byte| {
+            byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-' | b'e' | b'E')
+        }) =>
         {
             text.parse().ok()
         }

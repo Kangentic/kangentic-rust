@@ -3,7 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
-use kangentic_shared_domain::sessions::{RunGroup, RunOrderTask, sort_by_run_order, sorts_by_run_order};
+use kangentic_shared_domain::sessions::{
+    RunGroup, RunOrderTask, sort_by_run_order, sorts_by_run_order,
+};
 use kangentic_shared_types::{Number, Swimlane, Task};
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
 

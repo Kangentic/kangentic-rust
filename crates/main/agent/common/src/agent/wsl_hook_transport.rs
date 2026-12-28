@@ -258,7 +258,8 @@ pub fn parse_wsl_hook_record(content: &str) -> Option<WslHookRecord> {
 /// nanoseconds.
 #[must_use]
 pub fn wsl_hook_record_time(file_name: &str) -> Option<i64> {
-    static NAME: LazyLock<Regex> = LazyLock::new(|| crate::pattern(r"^([0-9]{13})[0-9]{6}-[0-9]+\."));
+    static NAME: LazyLock<Regex> =
+        LazyLock::new(|| crate::pattern(r"^([0-9]{13})[0-9]{6}-[0-9]+\."));
     NAME.captures(file_name)?[1].parse().ok()
 }
 
@@ -300,8 +301,9 @@ mod tests {
         for case in cases("wsl-hook-commands") {
             let folder: String = case.argument(0);
             let paths = wsl_hook_paths(&folder, WINDOWS);
-            let reply =
-                |kind: &WslHookReplyKind| wsl_hook_reply_command(&paths, &place, *kind, "c3BlYw==", WINDOWS);
+            let reply = |kind: &WslHookReplyKind| {
+                wsl_hook_reply_command(&paths, &place, *kind, "c3BlYw==", WINDOWS)
+            };
             let directives = ["extractTool:eyJ9".to_owned(), "x:y".to_owned()];
             let url = "http://127.0.0.1:4100/mcp/p/s";
             case.assert_returns(&json!({
@@ -341,7 +343,8 @@ mod tests {
     fn puts_the_script_down_as_the_original() {
         for case in cases("wsl-hook-prepare") {
             let files = MemoryFiles::new(case.files());
-            let paths = prepare_wsl_hook_transport(&files, &case.argument::<String>(0), Platform::Linux);
+            let paths =
+                prepare_wsl_hook_transport(&files, &case.argument::<String>(0), Platform::Linux);
             for folder in ["inbox", "requests", "responses"] {
                 assert!(files.exists(&format!("/s/wsl-hooks/{folder}")));
             }

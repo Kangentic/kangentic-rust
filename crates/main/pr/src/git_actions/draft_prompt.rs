@@ -76,7 +76,10 @@ fn without_fence(text: &str) -> Option<&str> {
 
 /// What is inside quotes around the whole text, when they are its only two.
 fn without_quotes(text: &str) -> Option<&str> {
-    let quote = text.chars().next().filter(|first| "\"'`".contains(*first))?;
+    let quote = text
+        .chars()
+        .next()
+        .filter(|first| "\"'`".contains(*first))?;
     let inner = text.strip_prefix(quote)?.strip_suffix(quote)?;
     (!inner.contains(quote)).then(|| js::trim(inner))
 }
@@ -109,7 +112,8 @@ mod tests {
 
     #[test]
     fn builds_the_prompt_like_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "build-draft-prompt") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "build-draft-prompt")
+        {
             let recorded: Recorded = case.argument(0);
             let repeated = |(text, times): (String, usize)| text.repeat(times);
             let prompt = build_draft_prompt(&DraftPromptInput {

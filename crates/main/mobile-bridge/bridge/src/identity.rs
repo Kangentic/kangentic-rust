@@ -12,7 +12,9 @@ use jiff::Timestamp;
 use kangentic_analytics::outside::{Clock, Files};
 use kangentic_boards_shared::error::{BoardError, DefectKind};
 use kangentic_boards_shared::outside::SecretFiles;
-use kangentic_boards_shared::shared::encrypted_secret_file::{EncryptedSecretFile, SecretFileNames};
+use kangentic_boards_shared::shared::encrypted_secret_file::{
+    EncryptedSecretFile, SecretFileNames,
+};
 use kangentic_boards_shared::shared::secrets::SecretVault;
 use kangentic_protocol::crypto::CryptoError;
 use kangentic_protocol::crypto::primitives::{
@@ -119,7 +121,11 @@ impl IdentityStore {
             noun: "identity",
         };
         Self {
-            file: EncryptedSecretFile::new(names, Arc::clone(&parts.vault), Arc::clone(&parts.secret_files)),
+            file: EncryptedSecretFile::new(
+                names,
+                Arc::clone(&parts.vault),
+                Arc::clone(&parts.secret_files),
+            ),
             path,
             parts,
         }

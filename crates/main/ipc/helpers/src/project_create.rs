@@ -23,7 +23,9 @@ use kangentic_remote_hosts::ssh_host_admin::SshHostAdmin;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::ipc::PROJECT_FOLDER_NOT_WRITABLE_PREFIX;
-use kangentic_shared_types::{DEFAULT_AGENT, Project, ProjectCreateInput, ProjectOpenByPathOverrides};
+use kangentic_shared_types::{
+    DEFAULT_AGENT, Project, ProjectCreateInput, ProjectOpenByPathOverrides,
+};
 use kangentic_workflows::agent_app::Settings;
 use kangentic_workflows::app::{Databases, Projects};
 use serde_json::json;
@@ -131,7 +133,8 @@ impl FirstDesignAgent for InstalledDesignAgent {
                 .zip(host_id)
                 .map(|(hosting, host_id)| ProgramsOn { hosting, host_id });
             let host = host.as_ref().map(|host| host as &dyn HostPrograms);
-            choose_first_design_agent(&*self.projects, &*self.settings, &*self.agents, host).await?;
+            choose_first_design_agent(&*self.projects, &*self.settings, &*self.agents, host)
+                .await?;
             Ok(())
         })
     }
@@ -170,7 +173,9 @@ impl UsageCounts for AppUsageCounts {
 
 impl fmt::Debug for AppUsageCounts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppUsageCounts").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppUsageCounts")
+            .finish_non_exhaustive()
     }
 }
 
@@ -233,12 +238,17 @@ impl ProjectMcpConfig {
 
 impl fmt::Debug for ProjectMcpConfig {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectMcpConfig").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectMcpConfig")
+            .finish_non_exhaustive()
     }
 }
 
 /// The other projects, the one that was opened last first.
-fn latest_first(projects: &dyn Projects, exclude_path: Option<&str>) -> Result<Vec<Project>, Failure> {
+fn latest_first(
+    projects: &dyn Projects,
+    exclude_path: Option<&str>,
+) -> Result<Vec<Project>, Failure> {
     let mut projects = projects.list()?;
     projects.sort_by(|left, right| compare_text(&right.last_opened, &left.last_opened));
     projects.retain(|project| Some(project.path.as_str()) != exclude_path);
@@ -283,7 +293,8 @@ pub fn last_project_agent_defaults(
 ) -> Result<AgentDefaults, Failure> {
     let is_set = |value: &Option<String>| value.as_ref().is_some_and(|value| !value.is_empty());
     let mut projects = latest_first(projects, exclude_path)?.into_iter();
-    let found = projects.find(|project| is_set(&project.default_model) || is_set(&project.default_effort));
+    let found =
+        projects.find(|project| is_set(&project.default_model) || is_set(&project.default_effort));
     Ok(found
         .map(|project| AgentDefaults {
             default_model: project.default_model,
@@ -365,7 +376,8 @@ impl ProjectCreation {
     /// What follows on the row of a new project.
     fn finish(&self, project: &Project) -> Result<(), Failure> {
         drop(self.databases.get(&project.id)?);
-        let settings = last_project_overrides(&*self.projects, &*self.overrides, Some(&project.path))?;
+        let settings =
+            last_project_overrides(&*self.projects, &*self.overrides, Some(&project.path))?;
         self.overrides.save(&project.path, settings);
         self.counts.event("project_create");
         self.counts.milestone(OnboardingMilestone::FirstProject);
@@ -403,7 +415,9 @@ impl ProjectCreation {
         self.first_design_agent.choose(None).await?;
         let defaults = last_project_agent_defaults(&*self.projects, Some(&folder))?;
         let project = self.new_projects.create(&ProjectCreateInput {
-            name: name.unwrap_or_else(|| self.platform.basename(&folder)).to_owned(),
+            name: name
+                .unwrap_or_else(|| self.platform.basename(&folder))
+                .to_owned(),
             path: folder,
             remote: None,
             github_url: None,
@@ -435,13 +449,17 @@ impl ProjectCreation {
             (requested.clone(), None)
         };
         let folder = input.path.clone();
-        let created = last_project_agent_defaults(&*self.projects, Some(&folder)).and_then(|defaults| {
-            self.new_projects.create(&ProjectCreateInput {
-                default_model: input.default_model.clone().or(Some(defaults.default_model)),
-                default_effort: input.default_effort.clone().or(Some(defaults.default_effort)),
-                ..input
-            })
-        });
+        let created =
+            last_project_agent_defaults(&*self.projects, Some(&folder)).and_then(|defaults| {
+                self.new_projects.create(&ProjectCreateInput {
+                    default_model: input.default_model.clone().or(Some(defaults.default_model)),
+                    default_effort: input
+                        .default_effort
+                        .clone()
+                        .or(Some(defaults.default_effort)),
+                    ..input
+                })
+            });
         let project = match created {
             Ok(project) => project,
             Err(error) => {
@@ -458,6 +476,8 @@ impl ProjectCreation {
 
 impl fmt::Debug for ProjectCreation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectCreation").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectCreation")
+            .finish_non_exhaustive()
     }
 }

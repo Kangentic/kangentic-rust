@@ -27,7 +27,10 @@ use crate::{
 /// `parserOf` of `fixtures/record/telemetry.ts`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[expect(clippy::struct_excessive_bools, reason = "each is one fact of an adapter")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one fact of an adapter"
+)]
 struct Parser {
     from_hook: bool,
     follows: bool,
@@ -114,7 +117,9 @@ impl World {
     }
 
     fn is_listed(&self, name: &str, id: &str) -> bool {
-        self.fact::<Vec<String>>(name).iter().any(|listed| listed == id)
+        self.fact::<Vec<String>>(name)
+            .iter()
+            .any(|listed| listed == id)
     }
 
     /// Notes a call, and takes the step a story wants in the middle of it.
@@ -136,7 +141,12 @@ impl TelemetryHost for World {
         self.called(json!(["usage", session_id, usage]));
     }
 
-    fn on_activity_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason) {
+    fn on_activity_change(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+        reason: &ActivityReason,
+    ) {
         self.called(json!(["activity", session_id, activity, reason]));
     }
 
@@ -199,7 +209,12 @@ impl TelemetryHost for World {
         self.called(json!(["publishedWithoutLink", session_id]));
     }
 
-    fn on_agent_session_id(&self, session_id: &str, agent_session_id: &str, report: AgentSessionIdReport) {
+    fn on_agent_session_id(
+        &self,
+        session_id: &str,
+        agent_session_id: &str,
+        report: AgentSessionIdReport,
+    ) {
         let mut ids: Map<String, Value> = self.fact("agentIds");
         ids.insert(session_id.to_owned(), json!(agent_session_id));
         self.facts
@@ -270,7 +285,8 @@ impl TelemetryHost for World {
     }
 
     fn session_root_pid(&self, session_id: &str) -> Option<u32> {
-        self.fact::<HashMap<String, u32>>("roots").remove(session_id)
+        self.fact::<HashMap<String, u32>>("roots")
+            .remove(session_id)
     }
 
     fn background_shell_output_file(&self, _session_id: &str, _shell_id: &str) -> Option<PathBuf> {
@@ -349,7 +365,12 @@ fn step_of(step: &Value) -> Step {
 }
 
 /// The original gives nothing back for a session it has no state of, where it gives `null` elsewhere.
-fn look(telemetry: &SessionTelemetry, clock: &ManualClock, id: &str, event: &SessionEvent) -> Value {
+fn look(
+    telemetry: &SessionTelemetry,
+    clock: &ManualClock,
+    id: &str,
+    event: &SessionEvent,
+) -> Value {
     let events = telemetry.events_for_session(id);
     assert_eq!(telemetry.last_event(id).as_ref(), events.last());
     let mut seen = json!({
@@ -394,7 +415,11 @@ struct KnownWindow {
 }
 
 fn perform(telemetry: &SessionTelemetry, world: &World, step: &Step) -> Value {
-    let id = step.values.first().and_then(Value::as_str).unwrap_or_default();
+    let id = step
+        .values
+        .first()
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     match step.method.as_str() {
         "initSession" => {
             let parser: Option<Parser> = step.argument(1);
@@ -447,7 +472,9 @@ fn perform(telemetry: &SessionTelemetry, world: &World, step: &Step) -> Value {
         "captureHookSessionIds" => {
             telemetry.capture_hook_session_ids(id, &step.argument::<Vec<String>>(1));
         }
-        "notifyAgentSessionId" => telemetry.notify_agent_session_id(id, &step.text(1), step.argument(2)),
+        "notifyAgentSessionId" => {
+            telemetry.notify_agent_session_id(id, &step.text(1), step.argument(2))
+        }
         "notifyInferredAgentSessionId" => {
             telemetry.notify_inferred_agent_session_id(id, &step.text(1));
         }
@@ -468,7 +495,8 @@ fn perform(telemetry: &SessionTelemetry, world: &World, step: &Step) -> Value {
 
 #[test]
 fn only_a_zero_turns_the_shell_watcher_off() {
-    let watches = [None, Some(""), Some("1"), Some("false"), Some("0")].map(crate::watches_background_shells);
+    let watches =
+        [None, Some(""), Some("1"), Some("false"), Some("0")].map(crate::watches_background_shells);
     assert_eq!(watches, [true, true, true, true, false]);
 }
 
@@ -477,7 +505,10 @@ fn traces(fixture: &str) -> Vec<Value> {
     let file = format!("{}/fixtures/{fixture}.json", env!("CARGO_MANIFEST_DIR"));
     let recording: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let cases = recording["cases"].as_array().unwrap();
-    cases.iter().map(|case| case["output"]["trace"].clone()).collect()
+    cases
+        .iter()
+        .map(|case| case["output"]["trace"].clone())
+        .collect()
 }
 
 /// 69 stories. Besides the answers, this proves that every kind of call was made at least once, and that
@@ -527,7 +558,10 @@ fn session_telemetry() {
                         Value::Null
                     }
                     "set" => {
-                        world.facts.borrow_mut().insert(step.text(0), step.argument(1));
+                        world
+                            .facts
+                            .borrow_mut()
+                            .insert(step.text(0), step.argument(1));
                         Value::Null
                     }
                     _ => {
@@ -542,7 +576,9 @@ fn session_telemetry() {
                 };
                 let calls = world.calls.take();
                 for call in &calls {
-                    *kinds.entry(call[0].as_str().unwrap().to_owned()).or_default() += 1;
+                    *kinds
+                        .entry(call[0].as_str().unwrap().to_owned())
+                        .or_default() += 1;
                 }
                 json!([answer, calls])
             })

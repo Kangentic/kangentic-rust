@@ -283,11 +283,13 @@ pub fn page_has_zoom(
         positive_or(display_scale, 1.0),
     );
     let expected_ratio = scale_factor * zoom;
-    if (state.device_pixel_ratio - expected_ratio).abs() > expected_ratio * ZOOM_AGREEMENT_TOLERANCE {
+    if (state.device_pixel_ratio - expected_ratio).abs() > expected_ratio * ZOOM_AGREEMENT_TOLERANCE
+    {
         return false;
     }
     // The page counts whole CSS pixels and the override is whole too, so each can round by one of its own.
-    viewport_override.is_none_or(|applied| (state.viewport.width * zoom - applied.width).abs() <= zoom + 1.0)
+    viewport_override
+        .is_none_or(|applied| (state.viewport.width * zoom - applied.width).abs() <= zoom + 1.0)
 }
 
 /// The density at which `region` fills the pane's pixels on its tighter side.

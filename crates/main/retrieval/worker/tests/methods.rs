@@ -1,6 +1,9 @@
 //! Everything the worker answers, asked step by step beside the original, with what it asked the agents and git
 //! meanwhile, and what it told the app.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -49,8 +52,7 @@ const FILE_MS: u64 = 1_767_225_600_000;
 /// reads it for each call.
 const WRITTEN_MS: u64 = 1_798_189_687_654;
 
-const VECTORS: &str =
-    "CREATE TABLE IF NOT EXISTS memory_vec_conversation (rowid INTEGER PRIMARY KEY, embedding BLOB)";
+const VECTORS: &str = "CREATE TABLE IF NOT EXISTS memory_vec_conversation (rowid INTEGER PRIMARY KEY, embedding BLOB)";
 
 #[derive(Clone, Deserialize)]
 struct Head {
@@ -110,7 +112,9 @@ impl DefaultBranch for ScriptedBranch {
 
     async fn list_tree(&self, path: &str, commit: &str) -> Result<Vec<TreeEntry>, BranchGitError> {
         let files = self.ask(json!(["tree", path, commit])).files.into_iter();
-        let entry = |BranchFile { path, blob, size, .. }| TreeEntry { path, blob, size };
+        let entry = |BranchFile {
+                         path, blob, size, ..
+                     }| TreeEntry { path, blob, size };
         Ok(files.map(entry).collect())
     }
 
@@ -119,9 +123,14 @@ impl DefaultBranch for ScriptedBranch {
         path: &str,
         blobs: &[String],
     ) -> Result<IndexMap<String, Vec<u8>>, BranchGitError> {
-        let files = self.ask(json!(["blobs", path, blobs.len()])).files.into_iter();
+        let files = self
+            .ask(json!(["blobs", path, blobs.len()]))
+            .files
+            .into_iter();
         let wanted = files.filter(|file| blobs.contains(&file.blob));
-        Ok(wanted.map(|file| (file.blob, file.text.into_bytes())).collect())
+        Ok(wanted
+            .map(|file| (file.blob, file.text.into_bytes()))
+            .collect())
     }
 }
 
@@ -283,7 +292,11 @@ impl EventLogs for NoLogs {
         Err(io::ErrorKind::NotFound.into())
     }
 
-    fn read_records(&self, _file: &std::path::Path, _on_record: &mut dyn FnMut(&Map<String, Value>)) -> bool {
+    fn read_records(
+        &self,
+        _file: &std::path::Path,
+        _on_record: &mut dyn FnMut(&Map<String, Value>),
+    ) -> bool {
         false
     }
 }
@@ -337,7 +350,9 @@ fn sorted(value: Value) -> Value {
                 let number = name.parse::<u32>().ok();
                 (number.is_none(), number, name.clone())
             });
-            let members = members.into_iter().map(|(name, value)| (name, sorted(value)));
+            let members = members
+                .into_iter()
+                .map(|(name, value)| (name, sorted(value)));
             Value::Object(members.collect())
         }
         Value::Array(values) => values.into_iter().map(sorted).collect(),
@@ -393,7 +408,11 @@ impl Asking {
         let projects = Projects::new(&["p".to_owned(), "q".to_owned()]);
         for project_id in ["p", "q"] {
             let database = projects.of(project_id);
-            database.on(|connection| connection.execute_batch("PRAGMA foreign_keys = OFF").unwrap());
+            database.on(|connection| {
+                connection
+                    .execute_batch("PRAGMA foreign_keys = OFF")
+                    .unwrap()
+            });
         }
         let host = Arc::new(Host {
             projects,
@@ -468,7 +487,8 @@ impl Asking {
             "sql" => database().on(|connection| connection.execute_batch(text(2)).unwrap()),
             "query" => return database().on(|connection| query(connection, text(2)).unwrap()),
             "ask" => {
-                let (worker, method, params) = (Rc::clone(&self.worker), text(1).to_owned(), step[2].clone());
+                let (worker, method, params) =
+                    (Rc::clone(&self.worker), text(1).to_owned(), step[2].clone());
                 let mut asked = Box::pin(async move { worker.handle(&method, params).await });
                 if (&mut asked).now_or_never().is_none() {
                     spawn_local(asked);
@@ -496,7 +516,11 @@ impl Asking {
                     log: count("log"),
                     checkpointed: count("checkpointed"),
                 });
-                self.host.copies.lock().unwrap().insert(text(1).to_owned(), row);
+                self.host
+                    .copies
+                    .lock()
+                    .unwrap()
+                    .insert(text(1).to_owned(), row);
             }
             "at" => {
                 *self.hook.borrow_mut() = Some(Hook {
@@ -532,9 +556,9 @@ impl Asking {
             // Several at once, each with its own answer.
             "together" => {
                 let asks: Vec<(String, Value)> = serde_json::from_value(step[1].clone()).unwrap();
-                let answers = asks
-                    .iter()
-                    .map(|(method, params)| async { told(self.worker.handle(method, params.clone()).await) });
+                let answers = asks.iter().map(|(method, params)| async {
+                    told(self.worker.handle(method, params.clone()).await)
+                });
                 let mut answers = Box::pin(join_all(answers));
                 // In the original no read ends before all of them have begun. Here one could on a busy computer, because
                 // its thread runs beside this one.

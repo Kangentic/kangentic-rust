@@ -38,10 +38,16 @@ impl Agent {
     /// Reads the file that the core writes for agents.
     pub async fn of(desktop: &Desktop) -> Self {
         let project = desktop.project_path().await;
-        let file = Path::new(&project).join(".kangentic").join("mcp-config.json");
+        let file = Path::new(&project)
+            .join(".kangentic")
+            .join("mcp-config.json");
         let written = until_written(&file, "http://").await;
         let server = &written["mcpServers"]["kangentic"];
-        let url = server["url"].as_str().unwrap().strip_prefix("http://").unwrap();
+        let url = server["url"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("http://")
+            .unwrap();
         let (host, path) = url.split_once('/').unwrap();
         Self {
             host: host.to_owned(),
@@ -170,7 +176,10 @@ async fn the_windows_hear_of_a_profile_and_a_backlog_item_of_an_agent() {
     let makes = async {
         agent.does("kangentic_create_board_profile", profile).await;
     };
-    let is_told = |push: &SentPush| push.read::<board_config::OnBoardProfilesChanged>().is_some();
+    let is_told = |push: &SentPush| {
+        push.read::<board_config::OnBoardProfilesChanged>()
+            .is_some()
+    };
     let heard = desktop.heard(makes, is_told).await;
     let told: board_config::OnBoardProfilesChanged = heard.last().unwrap().read().unwrap();
     assert_eq!(told.project_id, project);
@@ -213,7 +222,9 @@ async fn an_agent_links_a_pull_request_and_an_issue_to_a_task() {
         asked
     };
 
-    let sessions = agent.does("kangentic_list_sessions", asked(json!({}))).await;
+    let sessions = agent
+        .does("kangentic_list_sessions", asked(json!({})))
+        .await;
     assert_eq!(sessions, "No sessions for \"Has links\".");
 
     // No program that asks a host may start here, so the answer is about that. What the agent named stays.
@@ -238,8 +249,9 @@ async fn an_agent_links_a_pull_request_and_an_issue_to_a_task() {
     let linked = agent
         .does("kangentic_link_issue", asked(json!({ "issue": issue })))
         .await;
-    let words =
-        format!("Linked #12 (its title could not be read yet; it fills in later) to \"Has links\": {issue}");
+    let words = format!(
+        "Linked #12 (its title could not be read yet; it fills in later) to \"Has links\": {issue}"
+    );
     assert_eq!(linked, words);
     let again = agent
         .does("kangentic_link_issue", asked(json!({ "issue": issue })))
@@ -247,7 +259,10 @@ async fn an_agent_links_a_pull_request_and_an_issue_to_a_task() {
     assert_eq!(again, "#12 is already linked to \"Has links\".");
     let gone = json!({ "issue": "#12", "remove": true });
     let removed = agent.does("kangentic_link_issue", asked(gone)).await;
-    assert_eq!(removed, "Removed issue #12 from \"Has links\". Its issues: none.");
+    assert_eq!(
+        removed,
+        "Removed issue #12 from \"Has links\". Its issues: none."
+    );
 }
 
 // runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
@@ -266,7 +281,9 @@ async fn a_task_that_an_agent_puts_in_a_working_column_gets_its_worktree() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    let worktree = tokio::time::timeout(Duration::from_secs(60), made).await.unwrap();
+    let worktree = tokio::time::timeout(Duration::from_secs(60), made)
+        .await
+        .unwrap();
     assert!(Path::new(&worktree).join("changed.txt").is_file());
     let listed = agent.does("kangentic_list_worktrees", json!({})).await;
     assert!(listed.contains("work-on-it-"), "{listed}");
@@ -320,7 +337,11 @@ async fn an_agent_attaches_only_a_file_of_a_test_project() {
     let asked = json!({ "title": "With files", "description": "", "column": "To Do", "attachments": files });
     let answer = agent.does("kangentic_create_task", asked).await;
     assert!(answer.contains("One file was not attached."), "{answer}");
-    let attached = cell(&desktop, "SELECT group_concat(filename) FROM task_attachments").await;
+    let attached = cell(
+        &desktop,
+        "SELECT group_concat(filename) FROM task_attachments",
+    )
+    .await;
     assert_eq!(attached.as_deref(), Some("notes.txt"));
 }
 
@@ -353,16 +374,23 @@ async fn an_agent_does_in_the_browser_only_what_the_settings_allow() {
     };
     let switches = |interaction: bool, navigation: bool, eval: bool| json!({ "enabled": true, "allowInteraction": interaction, "allowNavigation": navigation, "allowEval": eval });
     assert_eq!(refused(json!({})).await, ["eval"]);
-    assert_eq!(refused(switches(true, true, true)).await, Vec::<&str>::new());
+    assert_eq!(
+        refused(switches(true, true, true)).await,
+        Vec::<&str>::new()
+    );
     assert_eq!(refused(switches(false, true, true)).await, ["click"]);
     assert_eq!(refused(switches(true, false, true)).await, ["navigate"]);
     // With the main switch off there is no such tool.
-    assert_eq!(refused(json!({ "enabled": false })).await, Vec::<&str>::new());
+    assert_eq!(
+        refused(json!({ "enabled": false })).await,
+        Vec::<&str>::new()
+    );
     let (text, _) = agent.call("kangentic_browser_query_dom", json!({})).await;
     assert!(text.contains("not found"), "{text}");
 
     // Only pages of this computer.
-    let local = json!({ "enabled": true, "allowNavigation": true, "restrictNavigationToLocalhost": true });
+    let local =
+        json!({ "enabled": true, "allowNavigation": true, "restrictNavigationToLocalhost": true });
     desktop
         .send::<config::Set>(json!({ "config": { "browserAutomation": local } }))
         .await
@@ -436,7 +464,8 @@ async fn a_page_of_a_workflow_hears_that_an_agent_changed_a_column() {
     let agent = Agent::of(&desktop).await;
     let asked = json!({ "projectId": project, "sourceTaskId": null });
     let made = desktop.send::<workflows::Create>(asked).await.unwrap();
-    let planned = json!({ "projectId": project, "workflowId": made.id, "input": { "title": "Planned" } });
+    let planned =
+        json!({ "projectId": project, "workflowId": made.id, "input": { "title": "Planned" } });
     desktop.send::<workflows::AddTask>(planned).await.unwrap();
 
     let is_told = |push: &SentPush| push.read::<workflows::OnChanged>().is_some();
@@ -445,7 +474,11 @@ async fn a_page_of_a_workflow_hears_that_an_agent_changed_a_column() {
         agent.does("kangentic_update_column", changed).await;
     };
     let heard = desktop.heard(changes, is_told).await;
-    let told = heard.last().unwrap().read::<workflows::OnChanged>().unwrap();
+    let told = heard
+        .last()
+        .unwrap()
+        .read::<workflows::OnChanged>()
+        .unwrap();
     assert_eq!(told.event.workflow_id, made.id);
 }
 

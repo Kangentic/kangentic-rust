@@ -65,15 +65,25 @@ struct DrawnEntry {
     color_class: &'static str,
 }
 
-fn drawn_entries(entries: &[DesignAgentModelEffortUsage], metric: UsageMetricMode) -> Vec<DrawnEntry> {
+fn drawn_entries(
+    entries: &[DesignAgentModelEffortUsage],
+    metric: UsageMetricMode,
+) -> Vec<DrawnEntry> {
     let mut entries: Vec<_> = entries.iter().collect();
-    entries.sort_by(|first, second| largest_first(entry_value(first, metric), entry_value(second, metric)));
+    entries.sort_by(|first, second| {
+        largest_first(entry_value(first, metric), entry_value(second, metric))
+    });
     let drawn = entries.into_iter().enumerate().map(|(rank, entry)| {
         let name = entry_name(entry);
         let value = entry_value(entry, metric);
         let part = |part: &Option<String>| part.clone().unwrap_or_default();
         DrawnEntry {
-            key: [part(&entry.agent), part(&entry.model_id), part(&entry.effort)].join("\n"),
+            key: [
+                part(&entry.agent),
+                part(&entry.model_id),
+                part(&entry.effort),
+            ]
+            .join("\n"),
             title: t!(
                 "{name}: {costText}, {toolCalls}, {tokens} tokens",
                 name = &name,
@@ -117,22 +127,25 @@ pub fn DesignAgentsCard(design_agents: DesignAgentUsage, metric: UsageMetricMode
         "{0, plural, one {# tool call} other {# tool calls}}",
         0 = totals.tool_call_count.get()
     );
-    let bands = entries.iter().filter(|entry| entry.value > 0.0).map(|entry| {
-        let (color, share) = (entry.color_class, text(entry.value / band_sum));
-        rsx! {
-            Tooltip {
-                key: "{entry.key}",
-                label: entry.title.clone(),
-                draw: move |tip: Vec<Attribute>| rsx! {
-                    div {
-                        class: "min-w-[3px] basis-0 rounded-[2px] {color}",
-                        flex_grow: "{share}",
-                        ..tip,
-                    }
-                },
+    let bands = entries
+        .iter()
+        .filter(|entry| entry.value > 0.0)
+        .map(|entry| {
+            let (color, share) = (entry.color_class, text(entry.value / band_sum));
+            rsx! {
+                Tooltip {
+                    key: "{entry.key}",
+                    label: entry.title.clone(),
+                    draw: move |tip: Vec<Attribute>| rsx! {
+                        div {
+                            class: "min-w-[3px] basis-0 rounded-[2px] {color}",
+                            flex_grow: "{share}",
+                            ..tip,
+                        }
+                    },
+                }
             }
-        }
-    });
+        });
     let legend = entries.iter().map(|entry| {
         let swatch = if entry.value > 0.0 {
             entry.color_class

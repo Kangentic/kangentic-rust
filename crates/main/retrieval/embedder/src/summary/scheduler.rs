@@ -250,7 +250,10 @@ impl Step<'_> {
     }
 
     fn request(&mut self, project_id: &str) {
-        if self.state.is_disposed || !self.is_enabled || self.state.is_backing_off(project_id, self.now) {
+        if self.state.is_disposed
+            || !self.is_enabled
+            || self.state.is_backing_off(project_id, self.now)
+        {
             return;
         }
         if self.state.running.is_some() || self.state.is_call_backing_off(self.now) {
@@ -413,7 +416,10 @@ impl Inner {
         if before.is_some() && lock(&self.state).caught_up_at.get(project_id) == before.as_ref() {
             return Ok(None);
         }
-        let writer = work.resolve_writer(project_id).await.map_err(RunError::Writer)?;
+        let writer = work
+            .resolve_writer(project_id)
+            .await
+            .map_err(RunError::Writer)?;
         let Some(writer) = writer.filter(|_| self.may_go_on()) else {
             return Ok(None);
         };
@@ -455,7 +461,9 @@ impl Inner {
         // The original says so also when `invalidate` came while the pass ran. Summaries that were marked then
         // wait for the next change of the board.
         match fingerprint.filter(|_| is_caught_up) {
-            Some(fingerprint) => state.caught_up_at.insert(project_id.to_owned(), fingerprint),
+            Some(fingerprint) => state
+                .caught_up_at
+                .insert(project_id.to_owned(), fingerprint),
             None => state.caught_up_at.shift_remove(project_id),
         };
         if result.call_failed {

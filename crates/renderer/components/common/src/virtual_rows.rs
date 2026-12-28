@@ -89,7 +89,10 @@ impl Default for VirtualRows {
 
 impl VirtualRows {
     fn size(&self, index: usize) -> f64 {
-        self.sizes.get(&index).copied().unwrap_or(ESTIMATED_ROW_HEIGHT)
+        self.sizes
+            .get(&index)
+            .copied()
+            .unwrap_or(ESTIMATED_ROW_HEIGHT)
     }
 
     fn lay_out(&mut self) {
@@ -241,7 +244,8 @@ impl VirtualRows {
         for (index, height) in rows {
             if *index < self.count {
                 let is_remounted = self.remounted.remove(index);
-                let (changed, scrolled) = self.resize(*index, *height, is_remounted, has_scrolled, scroller);
+                let (changed, scrolled) =
+                    self.resize(*index, *height, is_remounted, has_scrolled, scroller);
                 is_changed |= changed;
                 has_scrolled |= scrolled;
             }
@@ -301,13 +305,19 @@ impl VirtualRows {
 
     fn clamped_by(target: f64, scroller: &impl Scroller) -> Option<Clamped> {
         let max_at_write = scroller.max_offset();
-        (target > max_at_write + 0.5).then_some(Clamped { target, max_at_write })
+        (target > max_at_write + 0.5).then_some(Clamped {
+            target,
+            max_at_write,
+        })
     }
 
     /// Scrolls the rest of the way once the page is higher. The answer is whether it did.
     fn retry_clamped(&mut self, scroller: &impl Scroller) -> bool {
         let max = scroller.max_offset();
-        let Some(clamped) = self.clamped.filter(|clamped| max > clamped.max_at_write + 0.5) else {
+        let Some(clamped) = self
+            .clamped
+            .filter(|clamped| max > clamped.max_at_write + 0.5)
+        else {
             return false;
         };
         self.clamped = Self::clamped_by(clamped.target, scroller);
@@ -323,7 +333,8 @@ impl VirtualRows {
         let target = self.clamped.map_or(self.offset, |clamped| clamped.target);
         let total = self.total();
         #[expect(clippy::float_cmp, reason = "the same sum when nothing changed since")]
-        let is_unscrollable = total <= self.outer && self.drawn_end == total && scroller.max_offset() <= 0.5;
+        let is_unscrollable =
+            total <= self.outer && self.drawn_end == total && scroller.max_offset() <= 0.5;
         if (self.clamped.is_none() && target <= 0.0) || !is_unscrollable {
             return false;
         }

@@ -37,7 +37,9 @@ fn emails(accounts: &[AgentAccount]) -> Vec<&str> {
     let shown = accounts
         .iter()
         .filter(|account| account.hidden_at.as_ref().is_none_or(Option::is_none));
-    shown.filter_map(|account| account.email.as_deref()).collect()
+    shown
+        .filter_map(|account| account.email.as_deref())
+        .collect()
 }
 
 #[tokio::test]
@@ -84,7 +86,12 @@ async fn accounts_are_listed_put_in_order_picked_and_removed() {
     assert!(!desktop.send::<accounts::SwitchTo>(nobody).await.unwrap().ok);
 
     let asked = json!({ "accountId": two.id });
-    assert!(desktop.send::<accounts::Remove>(asked.clone()).await.unwrap());
+    assert!(
+        desktop
+            .send::<accounts::Remove>(asked.clone())
+            .await
+            .unwrap()
+    );
     assert!(!emails(&desktop.saved_accounts().await).contains(&"two@example.com"));
     assert!(!desktop.send::<accounts::Remove>(asked).await.unwrap());
     desktop.desk.finish().await;
@@ -151,7 +158,9 @@ async fn the_window_asks_for_the_file_of_keys_of_a_new_account() {
             }
         };
         let both = async { tokio::join!(window.request(&asked), dialog) };
-        let (added, pick) = tokio::time::timeout(Duration::from_secs(30), both).await.unwrap();
+        let (added, pick) = tokio::time::timeout(Duration::from_secs(30), both)
+            .await
+            .unwrap();
         assert!(!pick.folder && pick.title.is_none() && pick.filter.is_none());
         let added = json!(added.unwrap());
         if picked.is_empty() {

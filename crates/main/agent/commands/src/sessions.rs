@@ -88,7 +88,10 @@ pub(crate) fn session_folder(context: &CommandContext, session_id: &str) -> Stri
 }
 
 /// `list_sessions`
-pub(crate) fn list_sessions(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn list_sessions(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(task_id) = params.filled("taskId") else {
         return decline("taskId is required");
     };
@@ -138,7 +141,11 @@ pub(crate) fn list_sessions(params: Params<'_>, context: &CommandContext) -> Res
         if let Some(by) = session.suspended_by.as_ref().filter(|by| !by.is_empty()) {
             parts.push(format!("suspended by: {by}"));
         }
-        if let Some(mode) = session.permission_mode.as_ref().filter(|mode| !mode.is_empty()) {
+        if let Some(mode) = session
+            .permission_mode
+            .as_ref()
+            .filter(|mode| !mode.is_empty())
+        {
             parts.push(format!("permissions: {mode}"));
         }
         if let Some(cost) = cost {
@@ -196,7 +203,8 @@ struct CapturedSession {
 
 /// The task's newest session of which the agent's own id is known.
 fn captured_session(database: &Connection, task_id: &str) -> Result<Option<CapturedSession>> {
-    let sql = "SELECT session_type, agent_session_id, cwd, cli_target, transcript_path FROM sessions
+    let sql =
+        "SELECT session_type, agent_session_id, cwd, cli_target, transcript_path FROM sessions
          WHERE task_id = ? AND agent_session_id IS NOT NULL
          ORDER BY started_at DESC LIMIT 1";
     let session = database.query_row(sql, [task_id], |row| {
@@ -264,7 +272,8 @@ pub(crate) async fn get_session_history(
     let is_on_host = paths.location() == ValueLocation::Host;
     let original_path = paths.session_file_to_agent(&path, cli_target.as_deref());
     let kilobytes = |bytes: f64| rounded(bytes / 1024.0);
-    let tail = read_bounded_tail(&*context.app.session_files, &path, MAX_HISTORY_BYTES.into()).await;
+    let tail =
+        read_bounded_tail(&*context.app.session_files, &path, MAX_HISTORY_BYTES.into()).await;
     let content = match tail {
         Ok(tail) if tail.truncated => format!(
             "[Truncated - showing last {}KB of {}KB]\n{}",
@@ -276,7 +285,9 @@ pub(crate) async fn get_session_history(
         Err(error) => {
             let reason = error.message;
             return decline(if is_on_host {
-                format!("This computer has no readable copy of {original_path} on the host yet: {reason}")
+                format!(
+                    "This computer has no readable copy of {original_path} on the host yet: {reason}"
+                )
             } else {
                 format!("Failed to read session file at {path}: {reason}")
             });

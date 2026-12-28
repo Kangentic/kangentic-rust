@@ -11,7 +11,8 @@ use kangentic_agent_launch::launch::{CreateSessionRequest, FreshLaunch, FreshSes
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, PermissionMode, SessionIdCreation, SessionUsagePatch,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, PermissionMode, SessionIdCreation,
+    SessionUsagePatch,
 };
 
 use super::convert::usage_model;
@@ -19,9 +20,9 @@ use super::copilot::{Question, settings_change, spawn_options};
 use super::facts::keys;
 use super::run::{blocking, may_fail, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature, ParsedTranscript,
-    PromptDelivery, SessionAttachRequest, SessionAttachment, SettingsChangeSpec, SpawnCommandOptions,
-    Variables,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature,
+    ParsedTranscript, PromptDelivery, SessionAttachRequest, SessionAttachment, SettingsChangeSpec,
+    SpawnCommandOptions, Variables,
 };
 
 pub struct CursorAgent {
@@ -100,7 +101,10 @@ impl CursorAgent {
 /// it does on `dontAsk`, one it does not know included.
 fn own_options(options: &SpawnCommandOptions) -> shared::SpawnCommandOptions {
     shared::SpawnCommandOptions {
-        permission_mode: options.permission_mode.known().unwrap_or(PermissionMode::DontAsk),
+        permission_mode: options
+            .permission_mode
+            .known()
+            .unwrap_or(PermissionMode::DontAsk),
         ..spawn_options(options)
     }
 }
@@ -108,9 +112,17 @@ fn own_options(options: &SpawnCommandOptions) -> shared::SpawnCommandOptions {
 impl AgentAdapter for CursorAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn accounts(&self) -> Option<AgentAccountSupport> {

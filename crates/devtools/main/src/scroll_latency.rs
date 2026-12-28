@@ -56,7 +56,11 @@ pub trait HostDiagnostics: Send + Sync {
     async fn read_round_trip_probe(&self) -> Result<HostRoundTripReading, HostError>;
 
     /// `devCpuProfile`: the text of a `.cpuprofile`, or an error once `timeout` is over.
-    async fn cpu_profile(&self, duration_ms: Number, timeout: Duration) -> Result<String, HostError>;
+    async fn cpu_profile(
+        &self,
+        duration_ms: Number,
+        timeout: Duration,
+    ) -> Result<String, HostError>;
 }
 
 /// The processor time each process of the app has used since it started, in seconds, by `type:name`:
@@ -115,8 +119,9 @@ impl Drive {
     fn parse(value: Option<&Value>) -> Option<Self> {
         let value = value.filter(|value| value.is_object() || value.is_array())?;
         let text = |key: &str| value.get(key).and_then(Value::as_str);
-        let number =
-            |key: &str, fallback, minimum, maximum| number_or(value.get(key), fallback, minimum, maximum);
+        let number = |key: &str, fallback, minimum, maximum| {
+            number_or(value.get(key), fallback, minimum, maximum)
+        };
         let mut drive = Self {
             kind: match text("kind") {
                 Some("keys") => DriveKind::Keys,
@@ -234,10 +239,17 @@ fn within_window(records: Option<&Value>, start_ms: i64, end_ms: i64) -> Vec<&Va
 
 /// `syncWorkDelta(before, after)`: what each label did between two reports.
 fn sync_work_delta(before: Option<&Value>, after: &Value) -> Map<String, Value> {
-    let labels = |report: &Value| report.get("syncWorkByLabel").and_then(Value::as_object).cloned();
+    let labels = |report: &Value| {
+        report
+            .get("syncWorkByLabel")
+            .and_then(Value::as_object)
+            .cloned()
+    };
     let before = before.and_then(labels).unwrap_or_default();
     let number = |stats: Option<&Value>, key: &str| {
-        let number = stats.and_then(|stats| stats.get(key)).and_then(Value::as_f64);
+        let number = stats
+            .and_then(|stats| stats.get(key))
+            .and_then(Value::as_f64);
         number.unwrap_or(0.0)
     };
     let delta = |(label, stats): (String, Value)| {
@@ -278,7 +290,12 @@ fn cpu_in_window(
 fn long_frames(report: Option<&Value>, start_ms: i64, end_ms: i64) -> Value {
     let frames = report.and_then(|report| report.get("recentLongFrames"));
     let mut frames = within_window(frames, start_ms, end_ms);
-    let duration = |frame: &Value| frame.get("durationMs").and_then(Value::as_f64).unwrap_or(0.0);
+    let duration = |frame: &Value| {
+        frame
+            .get("durationMs")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0)
+    };
     frames.sort_by(|left, right| duration(right).total_cmp(&duration(left)));
     json!({
         "count": frames.len(),
@@ -305,7 +322,9 @@ impl ScrollLatencyParts {
         let session_id = session_id.filter(|session_id| !session_id.is_empty());
         let drive = Drive::parse(body.get("drive"));
         let by_key = body.get("input").and_then(Value::as_str) == Some("key")
-            || drive.as_ref().is_some_and(|drive| drive.kind == DriveKind::Keys);
+            || drive
+                .as_ref()
+                .is_some_and(|drive| drive.kind == DriveKind::Keys);
         let input = if by_key {
             RoundTripInput::Key
         } else {
@@ -319,9 +338,10 @@ impl ScrollLatencyParts {
                 return Ok(Reply::error(400, "missing-session", detail));
             };
             let quoted = js::stringify(&json!(session_id));
-            let expression = format!("window.__kangenticScrollLatency?.terminalRect({quoted}) ?? null");
-            let rect: Option<Rect> =
-                serde_json::from_value(evaluate(page, &expression).await?).map_err(Unexpected::from)?;
+            let expression =
+                format!("window.__kangenticScrollLatency?.terminalRect({quoted}) ?? null");
+            let rect: Option<Rect> = serde_json::from_value(evaluate(page, &expression).await?)
+                .map_err(Unexpected::from)?;
             let Some(rect) = rect else {
                 let detail = format!("No visible terminal is mounted for session {session_id}.");
                 return Ok(Reply::error(404, "terminal-not-mounted", &detail));
@@ -331,7 +351,8 @@ impl ScrollLatencyParts {
                 y: rect.y + rect.height / 2.0,
             };
             if drive.kind == DriveKind::Keys {
-                let expression = format!("window.__kangenticScrollLatency?.focusTerminal({quoted}) ?? false");
+                let expression =
+                    format!("window.__kangenticScrollLatency?.focusTerminal({quoted}) ?? false");
                 if evaluate(page, &expression).await? != Value::Bool(true) {
                     let detail = format!("Could not focus the terminal of session {session_id}.");
                     return Ok(Reply::error(404, "terminal-not-focusable", &detail));
@@ -341,7 +362,12 @@ impl ScrollLatencyParts {
 
         let window_ms = match &drive {
             Some(drive) => drive.dispatches() * drive.interval_ms.get() + drive.settle_ms.get(),
-            None => number_or(body.get("durationMs"), DEFAULT_RECORD_MS, 500.0, MAX_WINDOW_MS),
+            None => number_or(
+                body.get("durationMs"),
+                DEFAULT_RECORD_MS,
+                500.0,
+                MAX_WINDOW_MS,
+            ),
         };
         let window_ms = window_ms.min(MAX_WINDOW_MS);
         let armed_ms = Number::new(window_ms + ARM_MARGIN_MS);
@@ -462,7 +488,10 @@ impl ScrollLatencyParts {
         };
         let parts = self.clone();
         let written = tokio::task::spawn_blocking(move || {
-            let name = format!("pty-host-capture-{}.cpuprofile", file_time(parts.clock.now_ms()));
+            let name = format!(
+                "pty-host-capture-{}.cpuprofile",
+                file_time(parts.clock.now_ms())
+            );
             let file = parts.platform.join(&[&parts.profile_directory, &name]);
             let written = (parts.files.create_directories(&parts.profile_directory))
                 .and_then(|()| parts.files.write(&file, text.as_bytes()));

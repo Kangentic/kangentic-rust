@@ -40,7 +40,10 @@ pub fn use_followed<T: Clone + PartialEq + 'static>(
         });
         let (follows, redraw) = (Rc::downgrade(&follower), schedule_update());
         follower.subscriptions.replace(subscribe(Rc::new(move || {
-            if follows.upgrade().is_some_and(|follower| follower.is_stale()) {
+            if follows
+                .upgrade()
+                .is_some_and(|follower| follower.is_stale())
+            {
                 redraw();
             }
         })));
@@ -99,7 +102,10 @@ impl<D: PartialEq> Effect<D> {
     }
 
     fn runs_with(&self, with: &D) -> bool {
-        self.0.borrow().as_ref().is_some_and(|(known, _)| known == with)
+        self.0
+            .borrow()
+            .as_ref()
+            .is_some_and(|(known, _)| known == with)
     }
 }
 

@@ -17,7 +17,8 @@ use kangentic_shared_types::{
 use serde::Serialize;
 
 use crate::app::{
-    AgentRun, AnswerAgent, AnswerAgents, AnswerFolders, BackgroundAccounts, BackgroundRunAccount, Failure,
+    AgentRun, AnswerAgent, AnswerAgents, AnswerFolders, BackgroundAccounts, BackgroundRunAccount,
+    Failure,
 };
 use crate::background_calls::{BackgroundCallMeta, BackgroundCalls};
 
@@ -89,7 +90,9 @@ struct CachedCli {
 impl AutomationAgentJob {
     const fn agent_reason(self) -> &'static str {
         match self {
-            Self::Check => "Set up an Automation agent in Settings > Workflows to check this condition.",
+            Self::Check => {
+                "Set up an Automation agent in Settings > Workflows to check this condition."
+            }
             Self::Naming => "Set up an Automation agent in Settings > Workflows to name tasks.",
             Self::Drafting => {
                 "Set up an Automation agent in Settings > Workflows to draft commit and pull request text."
@@ -102,7 +105,9 @@ impl AutomationAgentJob {
             Self::Check => {
                 "Choose a model for the Automation agent in Settings > Workflows to check this condition."
             }
-            Self::Naming => "Choose a model for the Automation agent in Settings > Workflows to name tasks.",
+            Self::Naming => {
+                "Choose a model for the Automation agent in Settings > Workflows to name tasks."
+            }
             Self::Drafting => {
                 "Choose a model for the Automation agent in Settings > Workflows to draft commit and pull request text."
             }
@@ -120,7 +125,9 @@ impl AutomationAgentJob {
 
     fn not_found(self, display_name: &str) -> String {
         match self {
-            Self::Check => format!("{display_name} CLI not found, so the condition could not be checked."),
+            Self::Check => {
+                format!("{display_name} CLI not found, so the condition could not be checked.")
+            }
             Self::Naming | Self::Drafting => agent_cli_not_found_message(display_name),
         }
     }
@@ -325,7 +332,9 @@ impl AutomationAgent {
         call: NamingCall,
     ) -> Result<String, Failure> {
         if !agent.adapter.can_summarize() {
-            return Err(AutomationAgentJob::Naming.unsupported(&agent.agent_name).into());
+            return Err(AutomationAgentJob::Naming
+                .unsupported(&agent.agent_name)
+                .into());
         }
         let home = self.folders.home().await?;
         let meta = BackgroundCallMeta {
@@ -378,6 +387,8 @@ impl ResolvedAutomationAgent {
 
 impl fmt::Debug for AutomationAgent {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AutomationAgent").finish_non_exhaustive()
+        formatter
+            .debug_struct("AutomationAgent")
+            .finish_non_exhaustive()
     }
 }

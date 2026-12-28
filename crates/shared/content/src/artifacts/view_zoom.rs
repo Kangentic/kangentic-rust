@@ -116,7 +116,13 @@ mod tests {
             // A zoom that is no number is recorded as null.
             let next = case.argument::<Option<f64>>(1).unwrap_or(f64::NAN);
             let floor = case.argument::<Option<f64>>(4).unwrap_or(MIN_ZOOM);
-            case.assert_returns(&zoom_at(&view, next, case.argument(2), case.argument(3), floor));
+            case.assert_returns(&zoom_at(
+                &view,
+                next,
+                case.argument(2),
+                case.argument(3),
+                floor,
+            ));
         }
     }
 
@@ -125,7 +131,10 @@ mod tests {
         for case in load(CRATE, "wheel") {
             let turn: WheelTurn = case.argument(0);
             let page_height: f64 = case.argument(1);
-            case.assert_returns(&(wheel_zoom(&turn, page_height), wheel_pan(&turn, page_height)));
+            case.assert_returns(&(
+                wheel_zoom(&turn, page_height),
+                wheel_pan(&turn, page_height),
+            ));
         }
     }
 }

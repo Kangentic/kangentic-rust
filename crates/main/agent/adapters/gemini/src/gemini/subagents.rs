@@ -12,7 +12,9 @@ use serde_json::Value;
 
 use super::answer_stream::as_gemini_message;
 use super::home::gemini_chats_directory;
-use super::transcript::{locate_gemini_transcript_file, reported_gemini_chat_file, turn_usage_from_tokens};
+use super::transcript::{
+    locate_gemini_transcript_file, reported_gemini_chat_file, turn_usage_from_tokens,
+};
 use crate::disk::{modified_ms, names_in};
 use crate::json::{Record, filled_text, list, object, text};
 use crate::{Machine, ParsedSubagentUsage, SubagentTranscriptSignature, SubagentUsageTurn};
@@ -105,7 +107,10 @@ pub fn parse_gemini_subagent_usage(
     for name in files.unwrap_or_default() {
         let path = machine.platform.join(&[&usage.source_path, &name]);
         let mut subagent = Subagent {
-            id: machine.platform.basename_without(&name, ".jsonl").to_owned(),
+            id: machine
+                .platform
+                .basename_without(&name, ".jsonl")
+                .to_owned(),
             replies: IndexMap::new(),
         };
         let is_whole = stream_jsonl_records(&*machine.disk, &path, |record, line| {

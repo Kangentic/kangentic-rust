@@ -56,8 +56,11 @@ fn outcome_of(value: &Value) -> StopScriptOutcome {
 #[test]
 fn a_failed_script_is_told_in_a_few_words() {
     for case in cases("stop-script-error") {
-        let outcome =
-            classify_stop_script_error(&case.argument::<String>(0), case.argument(1), case.argument(2));
+        let outcome = classify_stop_script_error(
+            &case.argument::<String>(0),
+            case.argument(1),
+            case.argument(2),
+        );
         case.assert_returns(&outcome_json(&outcome));
     }
 }
@@ -67,7 +70,10 @@ fn the_next_agent_reads_what_was_stopped() {
     for case in cases("stopped-processes") {
         let labels: Vec<String> = case.argument(0);
         let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-        case.assert_returns(&stopped_processes_message(&labels, &case.argument::<String>(1)));
+        case.assert_returns(&stopped_processes_message(
+            &labels,
+            &case.argument::<String>(1),
+        ));
     }
 }
 
@@ -87,7 +93,9 @@ struct Told {
 }
 
 /// A missing one is the default, and `null` is none.
-fn maybe_null<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+fn maybe_null<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
     Option::deserialize(deserializer)
 }
 
@@ -168,8 +176,12 @@ impl ParkedStopDeps for Decision {
         worktree_path: Option<&'a str>,
         connections: bool,
     ) -> LocalBoxFuture<'a, Result<Option<TaskProbe>, Failure>> {
-        self.0
-            .log(json!(["probe", target.project_path, worktree_path, connections]));
+        self.0.log(json!([
+            "probe",
+            target.project_path,
+            worktree_path,
+            connections
+        ]));
         Box::pin(async { Ok(next(&self.1.probes)) })
     }
 
@@ -202,7 +214,12 @@ impl ParkedStopDeps for Decision {
         Ok(())
     }
 
-    fn report_failure(&self, target: &ParkedStopTarget, task_title: &str, failure: StopScriptFailure) {
+    fn report_failure(
+        &self,
+        target: &ParkedStopTarget,
+        task_title: &str,
+        failure: StopScriptFailure,
+    ) {
         self.0
             .log(json!(["failure", target.task_id, task_title, failure]));
     }
@@ -474,7 +491,10 @@ impl App {
             is_window_gone: Cell::default(),
             is_list_broken: Cell::default(),
             projects: match world.projects {
-                Some(projects) => projects.iter().map(|(id, path)| project_at(id, path)).collect(),
+                Some(projects) => projects
+                    .iter()
+                    .map(|(id, path)| project_at(id, path))
+                    .collect(),
                 None => vec![project("project")],
             },
             is_shutting_down: Cell::default(),
@@ -544,7 +564,9 @@ impl App {
                 });
                 return Answer::later(async move { Ok(outcome_json(&run.await)) });
             }
-            "running" => return Answer::Now(Ok(json!(self.scripts.runs.is_running(&values.text(0))))),
+            "running" => {
+                return Answer::Now(Ok(json!(self.scripts.runs.is_running(&values.text(0)))));
+            }
             "abort" => {
                 let controller = self.controllers.borrow()[values.get::<usize>(0)].clone();
                 controller.abort();
@@ -562,9 +584,14 @@ impl App {
             "window-gone" => self.host.is_window_gone.set(values.get(0)),
             "list-breaks" => self.host.is_list_broken.set(true),
             "quit" => self.host.is_shutting_down.set(true),
-            "sql" => self.messages.database.execute_batch(&values.text(0)).unwrap(),
+            "sql" => self
+                .messages
+                .database
+                .execute_batch(&values.text(0))
+                .unwrap(),
             "held" => {
-                let sql = "SELECT task_id, message, status FROM session_messages_sent ORDER BY rowid";
+                let sql =
+                    "SELECT task_id, message, status FROM session_messages_sent ORDER BY rowid";
                 return Answer::Now(Ok(query(&self.messages.database, sql)));
             }
             other => panic!("no method {other}"),

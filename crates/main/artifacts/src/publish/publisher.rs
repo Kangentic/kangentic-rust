@@ -17,8 +17,8 @@ use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
 use kangentic_shared_content::artifacts::platforms::{ArtifactDetection, artifact_platform_of};
 use kangentic_shared_types::{
-    ArtifactPublishEndedEvent, ArtifactPublishEndedEventOutcome, ArtifactPublishFailure, ArtifactPublishing,
-    LocalArtifact, LocalArtifactPublishedForm, Number,
+    ArtifactPublishEndedEvent, ArtifactPublishEndedEventOutcome, ArtifactPublishFailure,
+    ArtifactPublishing, LocalArtifact, LocalArtifactPublishedForm, Number,
 };
 use tokio::task::AbortHandle;
 use tokio::time::sleep;
@@ -43,8 +43,10 @@ pub const AGENT_BUSY_PUBLISHING: &str =
     "The Design agent is publishing another artifact. Try again once it is done.";
 
 /// Writes the files for the Design agent to upload.
-pub type WritePublish =
-    Box<dyn FnOnce(LocalArtifact, Option<UnfinishedPage>) -> BoxFuture<'static, Result<PublishBuild>> + Send>;
+pub type WritePublish = Box<
+    dyn FnOnce(LocalArtifact, Option<UnfinishedPage>) -> BoxFuture<'static, Result<PublishBuild>>
+        + Send,
+>;
 
 pub struct PublishRequest {
     pub project_id: String,
@@ -91,7 +93,13 @@ pub trait PublishHost: Send + Sync {
     /// When the project's database cannot be read.
     fn task_title_of(&self, project_id: &str, task_id: &str) -> Result<Option<String>>;
     /// Whether the Publish button of the version is on a screen, so that the end needs no toast.
-    fn button_shown(&self, project_id: &str, task_id: &str, artifact_id: &str, version: Number) -> bool;
+    fn button_shown(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        artifact_id: &str,
+        version: Number,
+    ) -> bool;
     /// Writes the link to the artifact's record and says so.
     async fn bind(&self, publish: BoundPublish) -> Result<()>;
     fn ended(&self, event: ArtifactPublishEndedEvent);
@@ -152,7 +160,9 @@ impl State {
     }
 
     fn held(&mut self, session_id: &str, id: u64) -> Option<&mut PendingPublish> {
-        self.pending.get_mut(session_id).filter(|record| record.id == id)
+        self.pending
+            .get_mut(session_id)
+            .filter(|record| record.id == id)
     }
 
     /// Takes a Publish off the list, and stops its timers. `None` when it had ended.
@@ -177,7 +187,8 @@ pub fn is_published_page_link(url: &str) -> bool {
             .is_some_and(|start| start.eq_ignore_ascii_case(scheme))
     });
     is_web
-        && artifact_platform_of(url).is_some_and(|platform| platform.detection != ArtifactDetection::Manual)
+        && artifact_platform_of(url)
+            .is_some_and(|platform| platform.detection != ArtifactDetection::Manual)
 }
 
 /// Notes a Publish whose end nobody was told of.
@@ -214,13 +225,20 @@ impl ArtifactPublisher {
         let (project_id, task_id, artifact_id) = record.key.clone();
         let (outcome, url, failure) = match end {
             Ok(url) => (ArtifactPublishEndedEventOutcome::Published, Some(url), None),
-            Err(failure) => (ArtifactPublishEndedEventOutcome::Failed, None, Some(failure)),
+            Err(failure) => (
+                ArtifactPublishEndedEventOutcome::Failed,
+                None,
+                Some(failure),
+            ),
         };
         Ok(ArtifactPublishEndedEvent {
             task_title: self.host.task_title_of(&project_id, &task_id)?,
-            button_shown: self
-                .host
-                .button_shown(&project_id, &task_id, &artifact_id, record.version),
+            button_shown: self.host.button_shown(
+                &project_id,
+                &task_id,
+                &artifact_id,
+                record.version,
+            ),
             project_id,
             task_id,
             artifact_id,
@@ -257,7 +275,8 @@ impl ArtifactPublisher {
             failure,
             ArtifactPublishFailure::NoLink | ArtifactPublishFailure::TimedOut
         ) {
-            self.host.report_no_link(session_id, failure, record.publish_tool);
+            self.host
+                .report_no_link(session_id, failure, record.publish_tool);
         }
         self.host.ended(self.event_of(&record, Err(failure))?);
         Ok(())
@@ -311,7 +330,11 @@ impl ArtifactPublisher {
         let Some(artifact) = store.get(&key.1, &key.2).await? else {
             return refused("That artifact is gone.");
         };
-        if !artifact.versions.iter().any(|entry| entry.number == version) {
+        if !artifact
+            .versions
+            .iter()
+            .any(|entry| entry.number == version)
+        {
             return refused("That version is gone.");
         }
         let session_id = design_agent_session.await?.filter(|id| !id.is_empty());
@@ -320,7 +343,9 @@ impl ArtifactPublisher {
         };
         let (id, unfinished) = {
             let mut state = lock(&self.state);
-            if state.pending.contains_key(&session_id) || state.finishing_timed_out.contains(&session_id) {
+            if state.pending.contains_key(&session_id)
+                || state.finishing_timed_out.contains(&session_id)
+            {
                 return refused(AGENT_BUSY_PUBLISHING);
             }
             // The waits above let another press of Publish in.
@@ -449,7 +474,8 @@ impl ArtifactPublisher {
                 return;
             };
             let previous = build.previous_url.as_ref();
-            let updates = previous.filter(|previous| *previous == first || links.any(|url| url == *previous));
+            let updates =
+                previous.filter(|previous| *previous == first || links.any(|url| url == *previous));
             let needed = if updates.is_some() {
                 build.calls.results_to_update
             } else {

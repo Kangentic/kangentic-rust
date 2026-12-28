@@ -108,7 +108,10 @@ impl ArtifactReadHandle for Handle {
     }
 
     async fn read(&self, start: u64, length: u64) -> Result<Vec<u8>> {
-        self.asked.lock().unwrap().push(format!("span {start} {length}"));
+        self.asked
+            .lock()
+            .unwrap()
+            .push(format!("span {start} {length}"));
         let place = |at: u64| usize::try_from(at).unwrap().min(self.bytes.len());
         Ok(self.bytes[place(start)..place(start + length)].to_vec())
     }
@@ -127,7 +130,11 @@ impl ServedArtifact for Shown {
         self.shown["opens"] == true
     }
 
-    async fn open(&self, content: Served, file: &str) -> Result<Option<Arc<dyn ArtifactReadHandle>>> {
+    async fn open(
+        &self,
+        content: Served,
+        file: &str,
+    ) -> Result<Option<Arc<dyn ArtifactReadHandle>>> {
         let Some(held) = self.held("open", content, file) else {
             return Ok(None);
         };
@@ -187,7 +194,11 @@ async fn written(answer: Answer) -> Value {
         .iter()
         .map(|(name, value)| (*name, original_policy(value)))
         .collect();
-    assert_eq!(headers.len(), answer.headers.len(), "a header is there twice");
+    assert_eq!(
+        headers.len(),
+        answer.headers.len(),
+        "a header is there twice"
+    );
     let body = if body.len() < 400 {
         String::from_utf8_lossy(&body).into_owned()
     } else {
@@ -197,7 +208,11 @@ async fn written(answer: Answer) -> Value {
 }
 
 fn head_of(target: String, asked: &Value) -> Head {
-    let header = |name: &str| asked.get(name).map(|value| value.as_str().unwrap().to_owned());
+    let header = |name: &str| {
+        asked
+            .get(name)
+            .map(|value| value.as_str().unwrap().to_owned())
+    };
     Head {
         method: header("method").unwrap_or_else(|| "GET".to_owned()),
         target,
@@ -219,7 +234,14 @@ async fn answers_requests_as_the_original_does() {
         }
         let reports = Arc::new(Reports::default());
         let viewer = ViewerFolder {
-            root: Some(folder.path().join("app/viewer").to_str().unwrap().to_owned()),
+            root: Some(
+                folder
+                    .path()
+                    .join("app/viewer")
+                    .to_str()
+                    .unwrap()
+                    .to_owned(),
+            ),
             platform: Platform::current(),
             files: Arc::new(SystemFiles),
         };
@@ -282,7 +304,11 @@ fn reads_requests_as_the_original_does() {
     for case in load("request-paths") {
         let request = parse_artifact_request_path(&case.argument::<String>(0));
         case.assert_returns(&request.map(|request| match request {
-            ArtifactRequest::Artifact { token, content, file } => {
+            ArtifactRequest::Artifact {
+                token,
+                content,
+                file,
+            } => {
                 let version = match content {
                     Served::Original => json!("original"),
                     Served::Version(version) => json!(version),
@@ -297,11 +323,13 @@ fn reads_requests_as_the_original_does() {
     }
     for case in load("requested-range") {
         let header: Option<String> = case.argument(0);
-        case.assert_returns(&match requested_range(header.as_deref(), case.argument(1)) {
-            RequestedRange::Whole => Value::Null,
-            RequestedRange::Span(span) => json!({ "start": span.start(), "end": span.end() }),
-            RequestedRange::Unsatisfiable => json!("unsatisfiable"),
-        });
+        case.assert_returns(
+            &match requested_range(header.as_deref(), case.argument(1)) {
+                RequestedRange::Whole => Value::Null,
+                RequestedRange::Span(span) => json!({ "start": span.start(), "end": span.end() }),
+                RequestedRange::Unsatisfiable => json!("unsatisfiable"),
+            },
+        );
     }
     for case in load("allowed-host") {
         let host: Option<String> = case.argument(0);
@@ -372,7 +400,10 @@ pub async fn sent(port: u16, request: &str) -> (String, Vec<u8>) {
     let _end = timeout(Duration::from_secs(20), stream.read_to_end(&mut answer))
         .await
         .unwrap();
-    let head = answer.windows(4).position(|end| end == b"\r\n\r\n").unwrap();
+    let head = answer
+        .windows(4)
+        .position(|end| end == b"\r\n\r\n")
+        .unwrap();
     let body = answer.split_off(head + 4);
     (String::from_utf8(answer).unwrap().to_lowercase(), body)
 }
@@ -433,8 +464,9 @@ async fn sends_its_answers_over_http() {
     assert!(head.contains(&format!("\r\ncontent-length: {large}\r\n")));
     assert!(body.len() <= 2_000_000);
 
-    let other_host =
-        format!("GET /a/{token}/v1/a.css HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n");
+    let other_host = format!(
+        "GET /a/{token}/v1/a.css HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n"
+    );
     assert!(sent(port, &other_host).await.0.starts_with("http/1.1 403 "));
     let no_host = "GET / HTTP/1.1\r\nConnection: close\r\n\r\n";
     assert!(sent(port, no_host).await.0.starts_with("http/1.1 400 "));
@@ -445,7 +477,10 @@ async fn sends_its_answers_over_http() {
     // Two of one header are one list to Node, and the app takes no list of ranges.
     let ranges = |lines: &str| {
         let whole = request(&server, "GET", &format!("/a/{token}/v1/clip.mp4"));
-        whole.replace("Connection: close\r\n", &format!("Connection: close\r\n{lines}"))
+        whole.replace(
+            "Connection: close\r\n",
+            &format!("Connection: close\r\n{lines}"),
+        )
     };
     let (head, body) = sent(port, &ranges("Range: bytes=0-0\r\n")).await;
     assert!(head.starts_with("http/1.1 206 "), "{head}");
@@ -496,7 +531,9 @@ async fn a_read_from_before_its_version_was_replaced_is_not_kept() {
 #[tokio::test]
 async fn a_closed_server_drops_its_connections() {
     let server = started().await;
-    let mut open = TcpStream::connect(("127.0.0.1", server.port())).await.unwrap();
+    let mut open = TcpStream::connect(("127.0.0.1", server.port()))
+        .await
+        .unwrap();
     let keep_alive = request(&server, "GET", "/nothing").replace("Connection: close\r\n", "");
     open.write_all(keep_alive.as_bytes()).await.unwrap();
     let mut first = [0; 12];

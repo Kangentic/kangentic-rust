@@ -29,7 +29,10 @@ pub trait SafePointReader {
 
 /// `None` when stopping the agent now would lose something: a question on its screen, a command or an agent
 /// it started, or what the user has typed.
-pub fn quick_safe_point(sessions: &dyn SafePointReader, session_id: &str) -> Option<QuickSafePoint> {
+pub fn quick_safe_point(
+    sessions: &dyn SafePointReader,
+    session_id: &str,
+) -> Option<QuickSafePoint> {
     if sessions.automated_keys_blocker(session_id).is_some() {
         return None;
     }
@@ -60,7 +63,7 @@ pub fn any_agent_working<'a>(
     sessions: impl IntoIterator<Item = (&'a str, SessionStatus)>,
     activity: &IndexMap<String, ActivityState>,
 ) -> bool {
-    sessions
-        .into_iter()
-        .any(|(id, status)| status == SessionStatus::Running && is_active(activity.get(id).copied()))
+    sessions.into_iter().any(|(id, status)| {
+        status == SessionStatus::Running && is_active(activity.get(id).copied())
+    })
 }

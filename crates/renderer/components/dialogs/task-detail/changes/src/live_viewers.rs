@@ -72,8 +72,9 @@ impl LiveViewers {
     pub(crate) fn tell(&self, viewer: &Rc<DiffEditor>, what: Told) {
         let (id, listeners) = {
             let kept = self.0.borrow();
-            let own =
-                |(_, known): &&(u32, Weak<DiffEditor>)| std::ptr::eq(known.as_ptr(), Rc::as_ptr(viewer));
+            let own = |(_, known): &&(u32, Weak<DiffEditor>)| {
+                std::ptr::eq(known.as_ptr(), Rc::as_ptr(viewer))
+            };
             let Some((id, _)) = kept.viewers.iter().find(own) else {
                 return;
             };

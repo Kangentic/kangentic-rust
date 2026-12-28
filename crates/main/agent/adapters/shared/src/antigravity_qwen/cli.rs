@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliRunError, CliTarget, CliTargets, ExecCliOptions};
+use kangentic_agent_common::agent::cli_target::{
+    CliRunError, CliTarget, CliTargets, ExecCliOptions,
+};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecOptions, ExecOutput};
 use kangentic_shared_domain::utils::quote_cmd_executable;
@@ -34,7 +36,10 @@ impl CliQuestions {
                 max_buffer: Some(MAX_OUTPUT_BYTES),
                 ..ExecCliOptions::default()
             };
-            return self.targets.exec_cli_for_target(target, &owned, options).await;
+            return self
+                .targets
+                .exec_cli_for_target(target, &owned, options)
+                .await;
         }
         let options = ExecOptions {
             timeout: Some(timeout),
@@ -46,7 +51,9 @@ impl CliQuestions {
             let command = format!("{} {}", quote_cmd_executable(cli_path), args.join(" "));
             self.off_main.exec_async(&command, options).await
         } else {
-            self.off_main.exec_file_async(cli_path, &owned, options).await
+            self.off_main
+                .exec_file_async(cli_path, &owned, options)
+                .await
         };
         run.map_err(CliRunError::Exec)
     }

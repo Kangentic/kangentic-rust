@@ -14,8 +14,8 @@ use super::app::{TestApp, Values, replay};
 use crate::requests::require_started;
 use crate::tasks::LinkEndState;
 use crate::wait::{
-    PERSON_GATE_LINE, Refusing, column_purpose, resolve_wait_names, split_plan_step_waits, waits_at,
-    waits_on_route,
+    PERSON_GATE_LINE, Refusing, column_purpose, resolve_wait_names, split_plan_step_waits,
+    waits_at, waits_on_route,
 };
 use crate::{ListenerId, TaskOnBoard, WorkflowError, WorkflowMove, hidden_boards_of};
 
@@ -56,9 +56,20 @@ fn home(app: &TestApp, method: &str, values: &Values<'_>) -> Option<Answer> {
         }
         "safeColumns" => {
             let columns = workflows.safe_columns(&project_id);
-            json!(columns.iter().map(|column| &column.name).collect::<Vec<_>>())
+            json!(
+                columns
+                    .iter()
+                    .map(|column| &column.name)
+                    .collect::<Vec<_>>()
+            )
         }
-        "ready" => return Some(workflows.require_ready().map(|()| json!(workflows.is_ready()))),
+        "ready" => {
+            return Some(
+                workflows
+                    .require_ready()
+                    .map(|()| json!(workflows.is_ready())),
+            );
+        }
         _ => return None,
     }))
 }
@@ -85,7 +96,8 @@ fn a_workflow_finds_its_tasks_on_every_board() {
                     .iter()
                     .map(|entry| json!([entry.project_id, entry.task.id]));
                 let hidden = read.hidden_tasks.iter();
-                let hidden = hidden.map(|entry| json!([entry.project_id, entry.board, entry.task.id]));
+                let hidden =
+                    hidden.map(|entry| json!([entry.project_id, entry.board, entry.task.id]));
                 let mut unread: Vec<&String> = read.unread_project_ids.iter().collect();
                 unread.sort();
                 Ok(json!([
@@ -101,7 +113,8 @@ fn a_workflow_finds_its_tasks_on_every_board() {
             }
             "linkEndState" => {
                 let (present, unread) = (values.get(2), values.get(3));
-                let state = workflows.link_end_state(&project_id, &second, "w", &present, &unread)?;
+                let state =
+                    workflows.link_end_state(&project_id, &second, "w", &present, &unread)?;
                 Ok(json!(match state {
                     LinkEndState::Present => "present",
                     LinkEndState::Gone => "gone",
@@ -110,8 +123,9 @@ fn a_workflow_finds_its_tasks_on_every_board() {
             }
             "pausedTasks" => {
                 let members = workflows.read_workflow_tasks(&project_id, &second)?.tasks;
-                let columns_of =
-                    |project_id: &str| -> Rc<[Swimlane]> { workflows.safe_columns(project_id).into() };
+                let columns_of = |project_id: &str| -> Rc<[Swimlane]> {
+                    workflows.safe_columns(project_id).into()
+                };
                 Ok(json!(workflows.paused_tasks(&members, columns_of)?))
             }
             _ => panic!("no method {method}"),
@@ -211,15 +225,21 @@ struct OnBoard {
 fn a_task_sets_who_approves_its_plan() {
     replay("task-plan-approval", |app, method, values| {
         assert_eq!(method, "setPlanApproval");
-        let OnBoard { project_id, task_id } = values.get(2);
+        let OnBoard {
+            project_id,
+            task_id,
+        } = values.get(2);
         let on_board = TaskOnBoard {
             project_id: &project_id,
             task_id: &task_id,
         };
         let requested: Option<PlanApproval> = values.get(3);
-        let task =
-            app.workflows
-                .set_task_plan_approval(&values.text(0), &values.text(1), on_board, requested)?;
+        let task = app.workflows.set_task_plan_approval(
+            &values.text(0),
+            &values.text(1),
+            on_board,
+            requested,
+        )?;
         Ok(json!(task))
     });
 }
@@ -269,11 +289,17 @@ fn a_task_waits_where_it_was_asked_to_and_where_its_board_waits() {
                     prefix: "Task 7: ",
                 };
                 let names: Vec<String> = values.get(2);
-                json!(resolve_wait_names(&columns, (&task()).into(), &names, refusing)?)
+                json!(resolve_wait_names(
+                    &columns,
+                    (&task()).into(),
+                    &names,
+                    refusing
+                )?)
             }
             "splitWaits" => {
                 let (waits, plan_steps) = (values.get(1), values.get(2));
-                let split = split_plan_step_waits(&columns, waits, &plan_steps, values.get(3), "Task 7: ")?;
+                let split =
+                    split_plan_step_waits(&columns, waits, &plan_steps, values.get(3), "Task 7: ")?;
                 json!([split.waits, split.plan_approval, split.names_plan_step])
             }
             "waitsOnRoute" => {

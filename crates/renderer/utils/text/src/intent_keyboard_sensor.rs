@@ -47,7 +47,9 @@ pub fn next_focus_origin<Target: PartialEq>(
     event: FocusOriginEvent<Target>,
 ) -> FocusOrigin<Target> {
     match event {
-        FocusOriginEvent::KeyDown { key } => state.keyboard_move_pending |= moves_focus_by_default(&key),
+        FocusOriginEvent::KeyDown { key } => {
+            state.keyboard_move_pending |= moves_focus_by_default(&key)
+        }
         FocusOriginEvent::PendingExpired => state.keyboard_move_pending = false,
         FocusOriginEvent::FocusIn { target } => {
             if state.keyboard_move_pending {
@@ -160,7 +162,9 @@ impl<Target: FocusTarget + 'static> KeyboardIntent<Target> {
         if !self.is_connected() {
             return false;
         }
-        self.dispatch(FocusOriginEvent::KeyDown { key: key.to_owned() });
+        self.dispatch(FocusOriginEvent::KeyDown {
+            key: key.to_owned(),
+        });
         if self.origin.borrow().keyboard_move_pending {
             self.arm_expiry();
         }
@@ -203,7 +207,12 @@ impl<Target: FocusTarget + 'static> KeyboardIntent<Target> {
 
     /// What a key press on `card` does. `target` is what has the focus, which may be a button inside the card.
     #[must_use]
-    pub fn activation(&self, card: &Target, target: Option<&Target>, code: &str) -> KeyboardActivation {
+    pub fn activation(
+        &self,
+        card: &Target,
+        target: Option<&Target>,
+        code: &str,
+    ) -> KeyboardActivation {
         if target != Some(card) {
             return KeyboardActivation::Ignore;
         }
@@ -224,7 +233,8 @@ impl<Target: FocusTarget + 'static> KeyboardIntent<Target> {
         self.drag.replace(Some(Rc::clone(&drag)));
         let intent = Rc::clone(self);
         Registration::new(move || {
-            let is_same = matches!(&*intent.drag.borrow(), Some(active) if Rc::ptr_eq(active, &drag));
+            let is_same =
+                matches!(&*intent.drag.borrow(), Some(active) if Rc::ptr_eq(active, &drag));
             if is_same {
                 intent.drag.take();
             }

@@ -100,7 +100,9 @@ impl TaskBrowsers for SessionBrowsers {
 
 impl fmt::Debug for SessionBrowsers {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SessionBrowsers").finish_non_exhaustive()
+        formatter
+            .debug_struct("SessionBrowsers")
+            .finish_non_exhaustive()
     }
 }
 
@@ -121,10 +123,12 @@ impl TaskWindows {
         self.browsers.forget_agent_control(project_id, task_id);
         let short_id = js::first_units(task_id, 8);
         let project = project_id.filter(|id| !id.is_empty());
-        match project.map_or(Ok(0), |project| self.pop_outs.close_for_task(project, task_id)) {
+        match project.map_or(Ok(0), |project| {
+            self.pop_outs.close_for_task(project, task_id)
+        }) {
             Ok(pop_outs) => {
-                let lanes =
-                    self.browsers.destroy_lanes(task_id) + self.browsers.forget_design_browser(task_id);
+                let lanes = self.browsers.destroy_lanes(task_id)
+                    + self.browsers.forget_design_browser(task_id);
                 if pop_outs > 0 || lanes > 0 {
                     tracing::info!(
                         "[TASK_WINDOWS] Closed {pop_outs} pop-out(s) and {lanes} lane(s) for task {short_id}"
@@ -144,7 +148,9 @@ impl TaskWindows {
     /// `closeProjectTaskWindows`: the same for every task of a project that has a window open.
     pub fn close_of_project(&self, project_id: &str) {
         let keys = self.pop_outs.open_keys();
-        let owners = keys.iter().filter_map(|key| parse_pop_out_instance_key(key));
+        let owners = keys
+            .iter()
+            .filter_map(|key| parse_pop_out_instance_key(key));
         let task_ids: IndexSet<&str> = owners
             .filter(|owner| owner.project_id == project_id)
             .map(|owner| owner.task_id)
@@ -157,6 +163,8 @@ impl TaskWindows {
 
 impl fmt::Debug for TaskWindows {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TaskWindows").finish_non_exhaustive()
+        formatter
+            .debug_struct("TaskWindows")
+            .finish_non_exhaustive()
     }
 }

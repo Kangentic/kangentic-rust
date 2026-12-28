@@ -1,11 +1,14 @@
 use std::sync::Mutex;
 
 use kangentic_agent_launch::board_prompts::*;
-use kangentic_agent_launch::prompt::{RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput};
+use kangentic_agent_launch::prompt::{
+    RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput,
+};
 use kangentic_i18n::Locale;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
-    BoardPromptChange, BoardPromptEntry, BoardPromptScope, BoardPromptSendResultOutcome, Session, Task,
+    BoardPromptChange, BoardPromptEntry, BoardPromptScope, BoardPromptSendResultOutcome, Session,
+    Task,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -183,7 +186,11 @@ impl PromptVarsHost for Host {
         format!("main of {project_path:?}")
     }
 
-    fn attachment_paths(&self, project_id: &str, task_id: &str) -> Result<Vec<String>, VarsFailure> {
+    fn attachment_paths(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Vec<String>, VarsFailure> {
         Ok(vec![format!("/files/{project_id}/{task_id}.png")])
     }
 
@@ -235,7 +242,9 @@ impl PromptSendHost for Host {
     }
 
     fn session(&self, session_id: &str) -> Option<Session> {
-        self.session.clone().filter(|session| session.id == session_id)
+        self.session
+            .clone()
+            .filter(|session| session.id == session_id)
     }
 
     fn is_agent_ready(&self, _session_id: &str) -> bool {
@@ -306,7 +315,9 @@ fn finds_the_prompt_that_was_picked() {
         case.assert_result(&message);
     });
     each_case("interpolate-prompt-without-task", |case| {
-        case.assert_returns(&interpolate_prompt_without_task(&case.argument::<String>(0)));
+        case.assert_returns(&interpolate_prompt_without_task(
+            &case.argument::<String>(0),
+        ));
     });
 }
 
@@ -320,13 +331,16 @@ fn fills_in_a_prompt_for_a_task() {
         "Fix the login|One|/projects/one|main of Some(\"/projects/one\")|4100||\n/files/proj-1/t1.png|<guide of /projects/one>"
     );
     let gone =
-        interpolate_prompt_for_task(&host, "gone", &task("t1"), "{{projectName}}{{baseBranch}}").unwrap();
+        interpolate_prompt_for_task(&host, "gone", &task("t1"), "{{projectName}}{{baseBranch}}")
+            .unwrap();
     assert_eq!(gone, "main of None");
 }
 
 /// The outcome of a send, or its refusal.
 fn sent_to_task(host: &Host, prompt_id: &str, project_id: Option<&str>) -> Result<Value, String> {
-    let sent = finish(send_board_prompt_to_task(host, "task-1", prompt_id, project_id));
+    let sent = finish(send_board_prompt_to_task(
+        host, "task-1", prompt_id, project_id,
+    ));
     sent.map(|sent| json!(sent.outcome))
         .map_err(|error| error.to_string())
 }
@@ -342,8 +356,16 @@ fn sends_a_prompt_to_the_agent_of_a_task() {
     );
     for (outcome, session, shown) in [
         (BoardPromptSendResultOutcome::Held, None, "held"),
-        (BoardPromptSendResultOutcome::Held, Some("session-1"), "held"),
-        (BoardPromptSendResultOutcome::Sent, Some("session-1"), "sent"),
+        (
+            BoardPromptSendResultOutcome::Held,
+            Some("session-1"),
+            "held",
+        ),
+        (
+            BoardPromptSendResultOutcome::Sent,
+            Some("session-1"),
+            "sent",
+        ),
     ] {
         let host = Host::holding(outcome, session);
         assert_eq!(sent_to_task(&host, "titled", None), Ok(json!(shown)));
@@ -354,7 +376,10 @@ fn sends_a_prompt_to_the_agent_of_a_task() {
         );
     }
     let host = Host::holding(BoardPromptSendResultOutcome::Held, None);
-    assert_eq!(sent_to_task(&host, "review", Some("proj-2")), Ok(json!("held")));
+    assert_eq!(
+        sent_to_task(&host, "review", Some("proj-2")),
+        Ok(json!("held"))
+    );
     assert_eq!(host.calls()[0]["held"], "One\nTwo\nThree");
 }
 
@@ -378,7 +403,10 @@ fn says_why_a_prompt_does_not_reach_a_task() {
             "That prompt is no longer saved in this project.",
         ),
     ] {
-        assert_eq!(sent_to_task(&host, prompt_id, None), Err(refusal.to_owned()));
+        assert_eq!(
+            sent_to_task(&host, prompt_id, None),
+            Err(refusal.to_owned())
+        );
         assert!(host.calls().is_empty());
     }
     let refusal = "Task #7 is in Done, where no agent runs.";
@@ -407,8 +435,14 @@ fn tells_a_paste_that_gave_up_from_one_that_broke() {
     assert!(matches!(paste(Paste::Breaks), PromptSendError::Failed(_)));
 }
 
-fn sent_to_terminal(host: &Host, session_id: Option<&str>, prompt_id: Option<&str>) -> Result<Value, String> {
-    let sent = finish(send_board_prompt_to_command_terminal(host, session_id, prompt_id));
+fn sent_to_terminal(
+    host: &Host,
+    session_id: Option<&str>,
+    prompt_id: Option<&str>,
+) -> Result<Value, String> {
+    let sent = finish(send_board_prompt_to_command_terminal(
+        host, session_id, prompt_id,
+    ));
     sent.map(|sent| json!(sent.outcome))
         .map_err(|error| error.to_string())
 }

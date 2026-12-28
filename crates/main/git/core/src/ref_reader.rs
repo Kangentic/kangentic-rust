@@ -108,7 +108,10 @@ impl RefReader<'_> {
 
     /// Asks for the commits of these refs at once, for whoever asks for one of them later.
     pub async fn read_commits(&self, references: &[&str]) {
-        let revisions: Vec<String> = references.iter().map(|reference| commit_of(reference)).collect();
+        let revisions: Vec<String> = references
+            .iter()
+            .map(|reference| commit_of(reference))
+            .collect();
         self.read_ahead(revisions).await;
     }
 
@@ -219,15 +222,26 @@ mod tests {
         reader.read_ahead(names.map(str::to_owned).to_vec()).await;
         for name in names {
             let commit = commit_of(name);
-            assert_eq!(reader.peel(name).await, rev_parse(&repository, &commit), "{name}");
-            assert_eq!(reader.id_of(name).await, rev_parse(&repository, name), "{name}");
+            assert_eq!(
+                reader.peel(name).await,
+                rev_parse(&repository, &commit),
+                "{name}"
+            );
+            assert_eq!(
+                reader.id_of(name).await,
+                rev_parse(&repository, name),
+                "{name}"
+            );
             let alone = git.peel_to_commit(&folder, name).await;
             assert_eq!(reader.peel(name).await, alone, "{name}");
         }
         for refused in ["", "--output=pwned", "two\nlines"] {
             assert_eq!(reader.peel(refused).await, None);
         }
-        assert_eq!(git.ref_reader(&repository.at("gone")).peel("HEAD").await, None);
+        assert_eq!(
+            git.ref_reader(&repository.at("gone")).peel("HEAD").await,
+            None
+        );
     }
 
     // runs-here: it starts only git, in a repository of its own.
@@ -252,7 +266,10 @@ mod tests {
         let reading = tokio::spawn(async move {
             let reader = git.ref_reader("/repository");
             reader.read_commits(&["HEAD", "refs/heads/main"]).await;
-            let before = [reader.peel("HEAD").await, reader.peel("refs/heads/main").await];
+            let before = [
+                reader.peel("HEAD").await,
+                reader.peel("refs/heads/main").await,
+            ];
             reader.forget();
             (before, reader.peel("HEAD").await)
         });

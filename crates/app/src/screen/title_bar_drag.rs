@@ -37,18 +37,22 @@ const PRESSES: [&str; 10] = [
 
 /// Whether a press there moves the window.
 fn is_dragged_at(x: f64, y: f64) -> bool {
-    let Some(areas) =
-        page::document().and_then(|page| page.query_selector_all(&format!("{DRAGS}, {STAYS}")).ok())
+    let Some(areas) = page::document()
+        .and_then(|page| page.query_selector_all(&format!("{DRAGS}, {STAYS}")).ok())
     else {
         return false;
     };
     let mut is_dragged = false;
     for index in 0..areas.length() {
-        let Some(area) = areas.get(index).and_then(|area| area.dyn_into::<Element>().ok()) else {
+        let Some(area) = areas
+            .get(index)
+            .and_then(|area| area.dyn_into::<Element>().ok())
+        else {
             continue;
         };
         let place = area.get_bounding_client_rect();
-        if (place.left()..place.right()).contains(&x) && (place.top()..place.bottom()).contains(&y) {
+        if (place.left()..place.right()).contains(&x) && (place.top()..place.bottom()).contains(&y)
+        {
             is_dragged = !area.matches(STAYS).unwrap_or(false);
         }
     }
@@ -69,7 +73,10 @@ fn move_window() {
 
 /// The same as the button for it, which makes a large window small again.
 fn make_large() {
-    let given = vec![("name", json!(ipc::WINDOW_MAXIMIZE)), ("params", json!("null"))];
+    let given = vec![
+        ("name", json!(ipc::WINDOW_MAXIMIZE)),
+        ("params", json!("null")),
+    ];
     tell("core_request", given);
 }
 
@@ -97,7 +104,9 @@ pub fn drag_by_title_bar() -> Option<Vec<Listener>> {
     let press = Rc::new(Press::default());
     let listeners = PRESSES.map(|name| {
         let press = Rc::clone(&press);
-        Listener::capture(&window, name, move |event| hear(&event, name, &press, is_mac))
+        Listener::capture(&window, name, move |event| {
+            hear(&event, name, &press, is_mac)
+        })
     });
     let mut listeners = Vec::from(listeners);
     // What a key gives is no part of the press before it: a click, or the menu of the menu key.

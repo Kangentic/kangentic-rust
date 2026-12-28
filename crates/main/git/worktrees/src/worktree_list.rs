@@ -8,7 +8,9 @@ use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_db_repositories::{ProjectRepository, RepositoryError};
 use kangentic_git_core::git_client::GitClient;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{Project, ProjectRemote, ProjectWorktrees, ValueLocation, WorktreeRecord};
+use kangentic_shared_types::{
+    Project, ProjectRemote, ProjectWorktrees, ValueLocation, WorktreeRecord,
+};
 
 use crate::worktree_porcelain::parse_worktree_porcelain;
 use crate::worktrees::Worktrees;
@@ -155,7 +157,10 @@ impl Worktrees {
     ) -> Vec<ProjectWorktrees> {
         let mut results = Vec::new();
         for project in projects {
-            let paths = paths_for(&project.path, project.remote.as_ref().and_then(Option::as_ref));
+            let paths = paths_for(
+                &project.path,
+                project.remote.as_ref().and_then(Option::as_ref),
+            );
             let location = paths.location();
             let shell_folder = paths.shell_folder().to_owned();
             let mut listed = ProjectWorktrees {
@@ -171,18 +176,20 @@ impl Worktrees {
                 match self.parse_worktree_list(&project.path, &*paths).await {
                     Ok(parsed) => {
                         let mapped = map_to_this_computer(parsed, project, paths, paths_for);
-                        let records = map_with_concurrency(mapped, WORKTREE_READ_CONCURRENCY, |entry, _| {
-                            let base = WorktreeBaseRefInput {
-                                project_id: project.id.clone(),
-                                project_path: shell_folder.clone(),
-                                worktree_path: entry.git_directory.clone().unwrap_or_default(),
-                                branch: entry.parsed.branch.clone(),
-                                is_main_checkout: entry.parsed.is_main_checkout,
-                            };
-                            let record = self.build_record(entry, location, base, resolve_base_ref);
-                            async move { Ok::<_, std::convert::Infallible>(record.await) }
-                        })
-                        .await;
+                        let records =
+                            map_with_concurrency(mapped, WORKTREE_READ_CONCURRENCY, |entry, _| {
+                                let base = WorktreeBaseRefInput {
+                                    project_id: project.id.clone(),
+                                    project_path: shell_folder.clone(),
+                                    worktree_path: entry.git_directory.clone().unwrap_or_default(),
+                                    branch: entry.parsed.branch.clone(),
+                                    is_main_checkout: entry.parsed.is_main_checkout,
+                                };
+                                let record =
+                                    self.build_record(entry, location, base, resolve_base_ref);
+                                async move { Ok::<_, std::convert::Infallible>(record.await) }
+                            })
+                            .await;
                         listed.worktrees = match records {
                             Ok(records) => records,
                             Err(never) => match never {},
@@ -203,7 +210,10 @@ impl Worktrees {
         paths: &dyn AgentPaths,
     ) -> Result<Vec<ParsedWorktree>, String> {
         let is_on_host = paths.location() == ValueLocation::Host;
-        let output = match self.raw(project_path, &["worktree", "list", "--porcelain"]).await {
+        let output = match self
+            .raw(project_path, &["worktree", "list", "--porcelain"])
+            .await
+        {
             Ok(output) => output,
             Err(error) if is_on_host => {
                 return Err(format!(
@@ -218,7 +228,10 @@ impl Worktrees {
             path: entry.path,
             branch: entry.branch,
         };
-        let mut parsed: Vec<_> = parse_worktree_porcelain(&output).into_iter().map(parse).collect();
+        let mut parsed: Vec<_> = parse_worktree_porcelain(&output)
+            .into_iter()
+            .map(parse)
+            .collect();
         if is_on_host {
             mark_main_checkout_of_host(&mut parsed, paths.project_folder());
         }
@@ -251,9 +264,16 @@ impl Worktrees {
         let Ok(git) = self.git().git_at(&git_directory).await else {
             return record;
         };
-        record.dirty = git.status().await.is_ok_and(|status| !status.files.is_empty());
-        let last_commit = git.raw(&["log", "-1", "--format=%cI"]).await.unwrap_or_default();
-        record.last_commit_ts = Some(js::trim(&last_commit).to_owned()).filter(|time| !time.is_empty());
+        record.dirty = git
+            .status()
+            .await
+            .is_ok_and(|status| !status.files.is_empty());
+        let last_commit = git
+            .raw(&["log", "-1", "--format=%cI"])
+            .await
+            .unwrap_or_default();
+        record.last_commit_ts =
+            Some(js::trim(&last_commit).to_owned()).filter(|time| !time.is_empty());
 
         let base_branch = resolve_base_ref
             .and_then(|resolve| resolve(&base))
@@ -417,7 +437,8 @@ mod tests {
             resolve: Option<ResolveBaseRef<'_>>,
         ) -> (Option<String>, Option<f64>, Option<f64>) {
             let record = self.list(resolve).await.worktrees.remove(1);
-            let number = |count: Option<kangentic_shared_types::Number>| count.map(|count| count.get());
+            let number =
+                |count: Option<kangentic_shared_types::Number>| count.map(|count| count.get());
             (
                 record.base_ref,
                 number(record.commits_behind),
@@ -462,7 +483,10 @@ mod tests {
         );
 
         let local = Fixture::new(None, LISTED, counting("develop"));
-        assert_eq!(local.counts(Some(&develop)).await, (base, Some(7.0), Some(2.0)));
+        assert_eq!(
+            local.counts(Some(&develop)).await,
+            (base, Some(7.0), Some(2.0))
+        );
         let asked = local.remote.asked();
         let first = |name: &str| asked.iter().position(|line| line.ends_with(name)).unwrap();
         assert!(first(" origin/develop...HEAD") < first(" develop...HEAD"));
@@ -619,7 +643,12 @@ mod tests {
             .collect();
         let expected = [
             ("/data/repo", Some(shell.clone()), true, true),
-            ("/data/repo/task", Some(format!("{shell}/task")), false, true),
+            (
+                "/data/repo/task",
+                Some(format!("{shell}/task")),
+                false,
+                true,
+            ),
             ("/other/tree", None, false, false),
         ];
         assert_eq!(summary, expected);

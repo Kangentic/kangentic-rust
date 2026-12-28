@@ -152,13 +152,14 @@ fn table_columns() -> Vec<DataTableColumn<OverviewRow>> {
         }
     });
     on_enter.width = "w-[7%]";
-    let mut on_turn_end = DataTableColumn::new("onTurnEnd", t!("On turn end"), |row: &OverviewRow| {
-        let value = row.on_turn_end.clone();
-        let count = value.label.clone();
-        rsx! {
-            span { "data-turn-end": count, OverviewCell { value } }
-        }
-    });
+    let mut on_turn_end =
+        DataTableColumn::new("onTurnEnd", t!("On turn end"), |row: &OverviewRow| {
+            let value = row.on_turn_end.clone();
+            let count = value.label.clone();
+            rsx! {
+                span { "data-turn-end": count, OverviewCell { value } }
+            }
+        });
     on_turn_end.width = "w-[8%]";
     let mut on_exit = DataTableColumn::new("onExit", t!("On exit"), |row: &OverviewRow| {
         let value = row.on_exit.clone();

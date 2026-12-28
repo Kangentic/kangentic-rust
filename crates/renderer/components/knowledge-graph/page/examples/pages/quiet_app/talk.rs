@@ -126,12 +126,17 @@ impl Talk {
         }
     }
 
-    pub fn ask<T: DeserializeOwned + 'static>(&self, name: &'static str, asked: Value) -> Answer<T> {
+    pub fn ask<T: DeserializeOwned + 'static>(
+        &self,
+        name: &'static str,
+        asked: Value,
+    ) -> Answer<T> {
         let answer = self.answer(name, asked);
         Box::pin(async move {
             let answer = answer.await;
-            let answer =
-                answer.and_then(|answer| serde_json::from_value(answer).map_err(|error| error.to_string()));
+            let answer = answer.and_then(|answer| {
+                serde_json::from_value(answer).map_err(|error| error.to_string())
+            });
             answer.map_err(|message| CaughtError {
                 name: Some("Error".to_owned()),
                 message,
@@ -169,7 +174,11 @@ impl CoreLink for TalkingCore {
             return Box::pin(pending());
         };
         let answer = self.0.answer(method, asked);
-        Box::pin(async move { answer.await.map_err(|message| Failure::new("Error", message)) })
+        Box::pin(async move {
+            answer
+                .await
+                .map_err(|message| Failure::new("Error", message))
+        })
     }
 
     fn follow(&self, _: &'static str, _: Box<dyn FnMut(RawUpdate)>) -> Following {

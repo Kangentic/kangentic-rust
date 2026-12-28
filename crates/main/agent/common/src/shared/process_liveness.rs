@@ -34,8 +34,14 @@ mod tests {
     #[test]
     fn counts_a_process_it_may_not_signal_as_alive() {
         assert!(is_process_alive(&Answers(Ok(())), 4242));
-        assert!(is_process_alive(&Answers(Err(SignalError::NotPermitted)), 4242));
-        assert!(!is_process_alive(&Answers(Err(SignalError::NoSuchProcess)), 4242));
+        assert!(is_process_alive(
+            &Answers(Err(SignalError::NotPermitted)),
+            4242
+        ));
+        assert!(!is_process_alive(
+            &Answers(Err(SignalError::NoSuchProcess)),
+            4242
+        ));
         assert!(!is_process_alive(&Answers(Ok(())), 0));
     }
 }

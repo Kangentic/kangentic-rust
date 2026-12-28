@@ -46,5 +46,6 @@ pub mod workflows_page;
 /// The board. `board-store.ts` only puts its parts together, and [`Board`] has them all.
 pub use kangentic_ui_stores_board::board::{Board, BoardField, BoardState};
 pub use kangentic_ui_stores_board::{
-    ById, Ids, Rows, Running, Shared, State, Store, Subscription, put, rows, start, take_out, toggle, window,
+    ById, Ids, Rows, Running, Shared, State, Store, Subscription, put, rows, start, take_out,
+    toggle, window,
 };

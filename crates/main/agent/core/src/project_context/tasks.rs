@@ -8,7 +8,9 @@ use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::ipc::{TASK_PR_LINK_CHANGED, TASK_SESSION_RESYNC, TASK_UPDATED_BY_AGENT};
+use kangentic_shared_types::ipc::{
+    TASK_PR_LINK_CHANGED, TASK_SESSION_RESYNC, TASK_UPDATED_BY_AGENT,
+};
 use kangentic_shared_types::{
     OrUnknown, SwimlaneRole, Task, TaskArtifactSource, TaskMoveInput, TaskSetRuntimeOverrideResult,
     TaskSetRuntimeOverrideResultOkMode,
@@ -59,9 +61,9 @@ impl ProjectContext {
             return;
         }
         let (context, task_id) = (self.clone(), task.id.clone());
-        self.app.background.spawn(Box::pin(
-            async move { context.apply_settings(&task_id, moved).await },
-        ));
+        self.app.background.spawn(Box::pin(async move {
+            context.apply_settings(&task_id, moved).await
+        }));
     }
 
     async fn apply_settings(&self, task_id: &str, moved: MovedSettings) {
@@ -87,7 +89,9 @@ impl ProjectContext {
                 );
             }
             Err(error) => {
-                tracing::error!("[mcp-http update_task] Settings apply failed for task {short_id}: {error}");
+                tracing::error!(
+                    "[mcp-http update_task] Settings apply failed for task {short_id}: {error}"
+                );
             }
         }
     }
@@ -113,7 +117,11 @@ impl ProjectContext {
     }
 
     /// `resolveOwnerApproval`
-    pub async fn owner_approval(&self, caller_session_id: &str, tasks: &[ApprovalTask]) -> OwnerApproval {
+    pub async fn owner_approval(
+        &self,
+        caller_session_id: &str,
+        tasks: &[ApprovalTask],
+    ) -> OwnerApproval {
         self.app.approvals.resolve(caller_session_id, tasks).await
     }
 
@@ -130,7 +138,11 @@ impl ProjectContext {
         Box::pin(async move { context.make_move(input, options).await })
     }
 
-    async fn make_move(&self, input: TaskMoveInput, options: TaskMoveOptions) -> Result<(), ContextError> {
+    async fn make_move(
+        &self,
+        input: TaskMoveInput,
+        options: TaskMoveOptions,
+    ) -> Result<(), ContextError> {
         let message = options.message.as_deref().map(js::trim);
         let message = message.filter(|message| !message.is_empty());
         let (task_id, target) = (input.task_id.clone(), input.target_swimlane_id.clone());

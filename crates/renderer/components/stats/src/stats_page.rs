@@ -15,7 +15,8 @@ use kangentic_ui_settings_panel::app::use_stats_accounts_app;
 #[component]
 pub fn StatsPage() -> Element {
     let app = use_stats_accounts_app();
-    let status_bar_visible = use_store(app.configs.store(), |state| state.config.status_bar_visible);
+    let status_bar_visible =
+        use_store(app.configs.store(), |state| state.config.status_bar_visible);
     page::use_document_bubble(true, "keydown", move |event| {
         // The settings are over this page, so Escape closes them first.
         if page::is_key(&event, "Escape") && !app.configs.get().settings_open {

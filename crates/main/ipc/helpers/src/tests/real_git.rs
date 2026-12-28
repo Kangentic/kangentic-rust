@@ -32,7 +32,9 @@ use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullReq
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
-use kangentic_git_worktrees::worktree_manager::{EnsureWorktreeResult, WorktreeGitConfig, WorktreeSkip};
+use kangentic_git_worktrees::worktree_manager::{
+    EnsureWorktreeResult, WorktreeGitConfig, WorktreeSkip,
+};
 use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 use kangentic_shared_types::{PRState, Task, WorktreeSkipReason};
@@ -73,16 +75,27 @@ impl ErrorReports for NoReports {
 struct NoPullRequests;
 
 impl PullRequests for NoPullRequests {
-    fn state_by_number<'a>(&'a self, _: &'a str, _: f64) -> BoxFuture<'a, Result<Option<PRState>, Cause>> {
+    fn state_by_number<'a>(
+        &'a self,
+        _: &'a str,
+        _: f64,
+    ) -> BoxFuture<'a, Result<Option<PRState>, Cause>> {
         unreachable!("a start asks for no pull request")
     }
     fn is_foreign_to<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, bool> {
         unreachable!("a start asks for no pull request")
     }
-    fn create_availability<'a>(&'a self, _: &'a str) -> BoxFuture<'a, CreatePullRequestAvailability> {
+    fn create_availability<'a>(
+        &'a self,
+        _: &'a str,
+    ) -> BoxFuture<'a, CreatePullRequestAvailability> {
         unreachable!("a start asks for no pull request")
     }
-    fn head_location<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, Option<PullRequestHeadLocation>> {
+    fn head_location<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> BoxFuture<'a, Option<PullRequestHeadLocation>> {
         unreachable!("a start asks for no pull request")
     }
 }
@@ -90,7 +103,11 @@ impl PullRequests for NoPullRequests {
 struct OneMove;
 
 impl DirectoryMoves for OneMove {
-    fn rename_with_retry<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<(), DiskError>> {
+    fn rename_with_retry<'a>(
+        &'a self,
+        from: &'a str,
+        to: &'a str,
+    ) -> BoxFuture<'a, Result<(), DiskError>> {
         let disk: &dyn WorktreeDisk = &SystemFiles;
         let moved = disk.rename_path(from, to);
         Box::pin(async { moved })
@@ -104,7 +121,8 @@ struct SmallFiles;
 
 impl AppFiles for SmallFiles {
     fn read_file_tracked<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String, DiskError>> {
-        let text = std::fs::read_to_string(path).map_err(|error| DiskError::new(&error, "open", path));
+        let text =
+            std::fs::read_to_string(path).map_err(|error| DiskError::new(&error, "open", path));
         Box::pin(async { text })
     }
     fn open_read_blocking_rename<'a>(&'a self, _: &'a str) -> BoxFuture<'a, ()> {
@@ -138,9 +156,12 @@ impl Project {
     fn new() -> Self {
         let platform = Platform::current();
         let folder = tempfile::tempdir().unwrap();
-        let path = SystemFiles.real_path(folder.path().to_str().unwrap()).unwrap();
+        let path = SystemFiles
+            .real_path(folder.path().to_str().unwrap())
+            .unwrap();
         let files = Arc::new(SystemFiles);
-        let policy = |options| UtilityRestartPolicy::new(options, Arc::new(NoTelemetry), Arc::default());
+        let policy =
+            |options| UtilityRestartPolicy::new(options, Arc::new(NoTelemetry), Arc::default());
         let git = Git::new(GitParts {
             off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
             files: files.clone(),
@@ -234,9 +255,15 @@ fn a_project_does_one_piece_of_git_work_at_a_time() {
     let (project, waits) = (Project::new(), Rc::default());
     let soon = Duration::from_millis(50);
     run(async {
-        let first = project.worktrees().lock(&project.path, request("first", &waits));
-        let second = project.worktrees().lock(&project.path, request("second", &waits));
-        let mut third = project.worktrees().lock(&project.path, request("third", &waits));
+        let first = project
+            .worktrees()
+            .lock(&project.path, request("first", &waits));
+        let second = project
+            .worktrees()
+            .lock(&project.path, request("second", &waits));
+        let mut third = project
+            .worktrees()
+            .lock(&project.path, request("third", &waits));
         let first = first.await.unwrap();
         assert!(
             tokio::time::timeout(soon, &mut third).await.is_err(),
@@ -249,7 +276,9 @@ fn a_project_does_one_piece_of_git_work_at_a_time() {
         drop(second);
         drop(first);
         drop(third.await.unwrap());
-        let last = project.worktrees().lock(&project.path, request("last", &waits));
+        let last = project
+            .worktrees()
+            .lock(&project.path, request("last", &waits));
         last.await.unwrap();
     });
 }
@@ -262,10 +291,15 @@ fn a_worktree_tells_its_progress_before_its_answer() {
     run(async {
         let worktrees = project.worktrees();
         assert!(!worktrees.is_on_host(&project.path));
-        assert!(worktrees.is_git_repo(&project.path).await && worktrees.has_commits(&project.path).await);
+        assert!(
+            worktrees.is_git_repo(&project.path).await
+                && worktrees.has_commits(&project.path).await
+        );
         let hear = Rc::clone(&told);
         let told = Told {
-            on_progress: Some(Rc::new(move |phase| hear.borrow_mut().push(phase.to_owned()))),
+            on_progress: Some(Rc::new(move |phase| {
+                hear.borrow_mut().push(phase.to_owned())
+            })),
             ..Told::default()
         };
         let config = WorktreeGitConfig {
@@ -273,15 +307,21 @@ fn a_worktree_tells_its_progress_before_its_answer() {
             default_base_branch: "main".to_owned(),
         };
         let manager = worktrees.manager(&project.path).await.unwrap();
-        let EnsureWorktreeResult::Created(created) = manager.ensure(&task, &config, told).await.unwrap()
+        let EnsureWorktreeResult::Created(created) =
+            manager.ensure(&task, &config, told).await.unwrap()
         else {
             panic!("no worktree was made")
         };
         let branch = ["rev-parse", "--abbrev-ref", "HEAD"];
-        let of_the_worktree = worktrees.git(&created.worktree_path, &branch).await.unwrap();
+        let of_the_worktree = worktrees
+            .git(&created.worktree_path, &branch)
+            .await
+            .unwrap();
         assert_eq!(of_the_worktree.trim(), created.branch_name);
         let count = ["rev-list", "--count", "HEAD"];
-        let commits = worktrees.git_briefly(&created.worktree_path, &count, None).await;
+        let commits = worktrees
+            .git_briefly(&created.worktree_path, &count, None)
+            .await;
         assert_eq!(commits.unwrap().trim(), "1");
     });
     assert_eq!(
@@ -300,7 +340,11 @@ fn a_task_without_a_worktree_passes_other_worktrees_and_waits_for_a_branch_switc
         let manager = worktrees.manager(&project.path).await.unwrap();
         let disabled = Some(WorktreeSkip::Because(WorktreeSkipReason::Disabled));
         assert_eq!(manager.skip_out_of_turn(&task, false).await, disabled);
-        assert_eq!(manager.skip_out_of_turn(&task, true).await, None, "it gets one");
+        assert_eq!(
+            manager.skip_out_of_turn(&task, true).await,
+            None,
+            "it gets one"
+        );
 
         let hold = |label: &str| worktrees.lock(&project.path, request(label, &waits));
         let making = hold("create-worktree:other").await.unwrap();
@@ -325,7 +369,10 @@ fn a_task_without_a_worktree_passes_other_worktrees_and_waits_for_a_branch_switc
             worktrees_enabled: true,
             default_base_branch: "main".to_owned(),
         };
-        let made = manager.ensure(&task, &config, Told::default()).await.unwrap();
+        let made = manager
+            .ensure(&task, &config, Told::default())
+            .await
+            .unwrap();
         let EnsureWorktreeResult::Created(created) = made else {
             panic!("no worktree was made")
         };
@@ -348,7 +395,11 @@ fn finds_a_branch_and_what_origin_has_of_it() {
     project.git(&["branch", "only-here"]);
     project.git(&["tag", "level", "HEAD~1"]);
     for branch in ["level", "only-there", "with/slash"] {
-        project.git(&["update-ref", &format!("refs/remotes/origin/{branch}"), "HEAD"]);
+        project.git(&[
+            "update-ref",
+            &format!("refs/remotes/origin/{branch}"),
+            "HEAD",
+        ]);
     }
     run(async {
         let worktrees = project.worktrees();

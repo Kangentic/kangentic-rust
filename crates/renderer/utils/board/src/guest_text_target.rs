@@ -64,6 +64,8 @@ pub fn write_guest_field(
     previous_length: usize,
 ) -> impl Future<Output = bool> + 'static {
     let value = Value::from(value);
-    let answer = webview.run_script(&format!("({WRITE_SCRIPT})({value}, {caret}, {previous_length})"));
+    let answer = webview.run_script(&format!(
+        "({WRITE_SCRIPT})({value}, {caret}, {previous_length})"
+    ));
     async move { answer.await.is_ok_and(|answer| answer == Value::Bool(true)) }
 }

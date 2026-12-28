@@ -12,14 +12,16 @@ use kangentic_git_worktrees::worktree_removal::{
     WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile,
 };
 use kangentic_ipc_helpers::agent_spawn::{
-    EarlyLauncher, RowOptions, SettingsLane, SpawnRequest, resolve_init_script_mode, setup_still_running_for,
+    EarlyLauncher, RowOptions, SettingsLane, SpawnRequest, resolve_init_script_mode,
+    setup_still_running_for,
 };
 use kangentic_ipc_helpers::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
 use kangentic_ipc_helpers::reap_verdict::ReapVerdict;
 use kangentic_ipc_helpers::spawn_failure::report_move_spawn_failure;
 use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
 use kangentic_ipc_helpers::task_cleanup::{
-    CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, ProjectOfTask, ReapOptions, TaskCleanup, WorktreeDeletion,
+    CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, ProjectOfTask, ReapOptions, TaskCleanup,
+    WorktreeDeletion,
 };
 use kangentic_ipc_helpers::task_git::outside::{EarlyStart, LockRequest, TaskWorktrees};
 use kangentic_ipc_helpers::task_git::{CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask};
@@ -37,7 +39,9 @@ use crate::launches_in_app::AppLaunches;
 
 /// `settingsSourceLane: fromLane ?? null`
 fn settings_lane(from_lane: Option<Swimlane>) -> SettingsLane {
-    from_lane.map_or(SettingsLane::Nowhere, |lane| SettingsLane::Of(Box::new(lane)))
+    from_lane.map_or(SettingsLane::Nowhere, |lane| {
+        SettingsLane::Of(Box::new(lane))
+    })
 }
 
 impl MoveStarts for AppLaunches {
@@ -103,7 +107,12 @@ impl MoveStarts for AppLaunches {
         )
     }
 
-    fn ensure_branch(&self, project: &TaskProject, task: &SharedTask, told: StartTold) -> Work<'static, ()> {
+    fn ensure_branch(
+        &self,
+        project: &TaskProject,
+        task: &SharedTask,
+        told: StartTold,
+    ) -> Work<'static, ()> {
         let (git, project, task) = (self.git.clone(), project.clone(), task.borrow().clone());
         Box::pin(async move {
             let stop = TokenOf::from(&told.signal);
@@ -131,7 +140,12 @@ impl MoveStarts for AppLaunches {
             lifts_idle_pause: start.lifts_idle_pause,
             early_agent: start.early_agent,
             setup_still_running: start.setup_still_running,
-            ..SpawnRequest::new(&project.id, project.path.as_deref(), start.task, start.to_lane)
+            ..SpawnRequest::new(
+                &project.id,
+                project.path.as_deref(),
+                start.task,
+                start.to_lane,
+            )
         };
         Box::pin(async move { spawns.spawn(request).await })
     }
@@ -154,7 +168,11 @@ impl ColumnGroups for AppLaunches {
                 agent_paused: group.agent_paused,
                 agent_ending_reason: group.agent_ending_reason,
                 on_progress: Some(group.on_progress),
-                ..RowOptions::new(group.signal, group.deliver_to_agent, group.show_notification)
+                ..RowOptions::new(
+                    group.signal,
+                    group.deliver_to_agent,
+                    group.show_notification,
+                )
             };
             let options = GroupOptions {
                 columns: GroupColumns {
@@ -171,7 +189,12 @@ impl ColumnGroups for AppLaunches {
 }
 
 impl CommandOutcomes for AutoCommandOutcomes {
-    fn report(&self, project_id: &str, task: &Task, report: &InjectionReport) -> Result<(), Failure> {
+    fn report(
+        &self,
+        project_id: &str,
+        task: &Task,
+        report: &InjectionReport,
+    ) -> Result<(), Failure> {
         let messaged = MessagedTask {
             project_id: Some(project_id),
             id: &task.id,
@@ -220,7 +243,9 @@ impl TaskCleanups for TaskCleanup {
                 ..ReapOptions::of(ReapCaller::DoneMove)
             };
             let project_path = project.path.as_deref();
-            Ok(self.reap_task_leftovers(project_path, &[ended], options).await)
+            Ok(self
+                .reap_task_leftovers(project_path, &[ended], options)
+                .await)
         })
     }
 
@@ -262,7 +287,11 @@ impl StaleWorktrees for Worktrees {
         worktree_path: &'a str,
         task_id: &'a str,
     ) -> LocalBoxFuture<'a, bool> {
-        Box::pin(Self::is_marked_for_another_task(self, worktree_path, task_id))
+        Box::pin(Self::is_marked_for_another_task(
+            self,
+            worktree_path,
+            task_id,
+        ))
     }
 
     fn lock<'a>(&'a self, project_path: &'a str, label: String) -> Work<'a, Held> {
@@ -298,10 +327,19 @@ impl StaleWorktrees for Worktrees {
     }
 
     fn prune<'a>(&'a self, project_path: &'a str) -> Work<'a, ()> {
-        Box::pin(async move { Ok(Self::manager(self, project_path).await?.prune_worktrees().await?) })
+        Box::pin(async move {
+            Ok(Self::manager(self, project_path)
+                .await?
+                .prune_worktrees()
+                .await?)
+        })
     }
 
-    fn remove_branch_if_nothing_lost<'a>(&'a self, project_path: &'a str, branch: &'a str) -> Work<'a, bool> {
+    fn remove_branch_if_nothing_lost<'a>(
+        &'a self,
+        project_path: &'a str,
+        branch: &'a str,
+    ) -> Work<'a, bool> {
         Box::pin(async move {
             let manager = Self::manager(self, project_path).await?;
             Ok(manager.remove_branch_if_nothing_lost(branch).await)

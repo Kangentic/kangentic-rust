@@ -38,45 +38,48 @@ fn owner(web_contents_id: Number, host: TaskDetailHost) -> TaskDetailOwner {
 fn tracks_which_window_has_a_detail() {
     for case in load("detail-owners") {
         let mut registry = DetailOwnerRegistry::new();
-        let answers: Vec<Value> = case
-            .argument::<Vec<Step>>(0)
-            .into_iter()
-            .map(|step| {
-                let answer = match step {
-                    Step::Open {
-                        window,
-                        host,
-                        project,
-                        task,
-                    } => {
-                        json!(registry.resolve_open(&OwnedDetail::new(project, task), owner(window, host)))
-                    }
-                    Step::Sync {
-                        window,
-                        host,
-                        details,
-                    } => {
-                        let details: Vec<OwnedDetail> = details
-                            .iter()
-                            .map(|key| key.split_once('/').unwrap())
-                            .map(|(project, task)| OwnedDetail::new(project, task))
-                            .collect();
-                        json!(registry.sync_owned(owner(window, host), &details))
-                    }
-                    Step::Release { window } => {
-                        registry.release_all_for(window);
-                        Value::Null
-                    }
-                };
-                json!({
-                    "answer": answer,
-                    "snapshot": registry.snapshot(),
-                    "elsewhere": registry.owned_elsewhere(Number::new(1.0)),
-                    "owner": registry.owner_of(&OwnedDetail::new("p", "a")),
-                    "size": registry.len(),
+        let answers: Vec<Value> =
+            case.argument::<Vec<Step>>(0)
+                .into_iter()
+                .map(|step| {
+                    let answer = match step {
+                        Step::Open {
+                            window,
+                            host,
+                            project,
+                            task,
+                        } => {
+                            json!(registry.resolve_open(
+                                &OwnedDetail::new(project, task),
+                                owner(window, host)
+                            ))
+                        }
+                        Step::Sync {
+                            window,
+                            host,
+                            details,
+                        } => {
+                            let details: Vec<OwnedDetail> = details
+                                .iter()
+                                .map(|key| key.split_once('/').unwrap())
+                                .map(|(project, task)| OwnedDetail::new(project, task))
+                                .collect();
+                            json!(registry.sync_owned(owner(window, host), &details))
+                        }
+                        Step::Release { window } => {
+                            registry.release_all_for(window);
+                            Value::Null
+                        }
+                    };
+                    json!({
+                        "answer": answer,
+                        "snapshot": registry.snapshot(),
+                        "elsewhere": registry.owned_elsewhere(Number::new(1.0)),
+                        "owner": registry.owner_of(&OwnedDetail::new("p", "a")),
+                        "size": registry.len(),
+                    })
                 })
-            })
-            .collect();
+                .collect();
         case.assert_returns(&answers);
     }
 }

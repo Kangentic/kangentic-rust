@@ -278,7 +278,9 @@ impl DiffWatcher {
         });
         // Locked before anyone can find the entry, so that the next subscriber waits for the watch.
         let mut opened = lock(&entry.opened);
-        known.entries.insert(worktree_path.to_owned(), Arc::clone(&entry));
+        known
+            .entries
+            .insert(worktree_path.to_owned(), Arc::clone(&entry));
         let git_directory = known.git_directories.get(worktree_path).cloned();
         drop(known);
 
@@ -311,7 +313,8 @@ impl DiffWatcher {
         for entry in entries {
             entry.close();
         }
-        let is_done = |closing: &Arc<Entry>| entries.iter().any(|entry| Arc::ptr_eq(entry, closing));
+        let is_done =
+            |closing: &Arc<Entry>| entries.iter().any(|entry| Arc::ptr_eq(entry, closing));
         self.known().closing.retain(|closing| !is_done(closing));
     }
 
@@ -326,7 +329,8 @@ impl DiffWatcher {
     /// known of it, so that it can be removed or moved. It blocks as a teardown does.
     pub fn release_under(&self, path_prefix: &str) {
         let platform = self.platform();
-        let is_under = |path: &str| replace_path_prefix(path, path_prefix, path_prefix, platform).is_some();
+        let is_under =
+            |path: &str| replace_path_prefix(path, path_prefix, path_prefix, platform).is_some();
         let released = {
             let mut known = self.known();
             known.git_directories.retain(|path, _| !is_under(path));
@@ -465,7 +469,11 @@ impl Driver {
             Told::GitDirectory(directory) => self.arm_git_metadata(directory).await,
             Told::Watch(kind, number, event) => {
                 // A watch that was closed may have said something before.
-                if self.armed.get(&kind).is_none_or(|armed| armed.number != number) {
+                if self
+                    .armed
+                    .get(&kind)
+                    .is_none_or(|armed| armed.number != number)
+                {
                     return;
                 }
                 match event {
@@ -478,8 +486,15 @@ impl Driver {
 
     async fn run_due_timer(&mut self) {
         let now = Instant::now();
-        let due = self.timers.iter().enumerate().min_by_key(|(_, (at, _))| *at);
-        let Some(index) = due.filter(|(_, (at, _))| *at <= now).map(|(index, _)| index) else {
+        let due = self
+            .timers
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, (at, _))| *at);
+        let Some(index) = due
+            .filter(|(_, (at, _))| *at <= now)
+            .map(|(index, _)| index)
+        else {
             return;
         };
         match self.timers.remove(index).1 {
@@ -556,7 +571,9 @@ impl Driver {
         let (path, tell) = (self.path_of(kind), self.listener(kind, number));
         let platform = self.watcher.platform();
         let scope = match kind {
-            WatchKind::Tree => WatchScope::Tree(Arc::new(move |name| is_ignored_watch_path(platform, name))),
+            WatchKind::Tree => {
+                WatchScope::Tree(Arc::new(move |name| is_ignored_watch_path(platform, name)))
+            }
             _ => WatchScope::Folder,
         };
         let watches = Arc::clone(&self.watcher.inner.watches);
@@ -568,7 +585,10 @@ impl Driver {
     }
 
     /// Work on the open watches, off the threads that must not wait for it.
-    async fn on_opened<T: Send + 'static>(&self, work: impl FnOnce(&mut Opened) -> T + Send + 'static) -> T {
+    async fn on_opened<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Opened) -> T + Send + 'static,
+    ) -> T {
         let entry = Arc::clone(&self.entry);
         let done = tokio::task::spawn_blocking(move || {
             let mut opened = lock(&entry.opened);
@@ -614,7 +634,12 @@ impl Driver {
         self.leave_to_the_poll(kind);
         if !is_expected_watch_failure(self.watcher.platform(), &error) {
             let reporter = self.watcher.inner.git.worktree_reporter();
-            report(reporter, &error, &[("stage", "diff_watch")], ReportLevel::Warning);
+            report(
+                reporter,
+                &error,
+                &[("stage", "diff_watch")],
+                ReportLevel::Warning,
+            );
         }
     }
 
@@ -657,7 +682,11 @@ impl Driver {
         let opening = self.open(WatchKind::GitMeta).await;
         self.settle_first_arm(WatchKind::GitMeta, opening);
         let logs = self.path_of(WatchKind::GitLogs);
-        let has_logs = self.watcher.inner.git.on_disk(move |files| files.exists(&logs));
+        let has_logs = self
+            .watcher
+            .inner
+            .git
+            .on_disk(move |files| files.exists(&logs));
         if has_logs.await {
             let opening = self.open(WatchKind::GitLogs).await;
             self.settle_first_arm(WatchKind::GitLogs, opening);

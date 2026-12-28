@@ -23,18 +23,19 @@ use kangentic_pty_lifecycle::session_row::SessionRow;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     AgentStartupScreen, OpeningPromptDelivery, ProgramStatusFactsWorking, SessionIdCreationOutcome,
-    SessionIdHookLoadEvidence, SessionIdHookLoadPhase, SessionIdLoginEvidence, SessionIdStoreEvidence,
-    SessionStatus, StartupScreenFacts,
+    SessionIdHookLoadEvidence, SessionIdHookLoadPhase, SessionIdLoginEvidence,
+    SessionIdStoreEvidence, SessionStatus, StartupScreenFacts,
 };
 
 use super::facts::{
-    PutTag, agent_ended_at, agent_tag, ended_on_its_own, exit_fact_tags, has_agent_own_run_evidence,
-    is_identified_failure_class, label_of, launch_never_started, runs_here, seconds_bucket, shell_label_of,
-    start_path_of, typed_line_tag, yes_no,
+    PutTag, agent_ended_at, agent_tag, ended_on_its_own, exit_fact_tags,
+    has_agent_own_run_evidence, is_identified_failure_class, label_of, launch_never_started,
+    runs_here, seconds_bucket, shell_label_of, start_path_of, typed_line_tag, yes_no,
 };
 use super::tags::{hook_node_word, put_trust};
 use super::{
-    LaunchReporter, LaunchStage, OutputReader, OutputUnreadable, SendOptions, cause_of, startup_screen_of,
+    LaunchReporter, LaunchStage, OutputReader, OutputUnreadable, SendOptions, cause_of,
+    startup_screen_of,
 };
 use crate::registry::ManagedSession;
 use crate::reports::output_class::LaunchOutputClass;
@@ -67,8 +68,9 @@ pub struct CaptureChecks {
     pub store: Option<Check<SessionIdStoreEvidence>>,
     pub login: Option<Check<SessionIdLoginEvidence>>,
     /// Whether the agent took up the hooks it was given.
-    pub hook_load:
-        Option<Rc<dyn Fn(SessionIdHookLoadPhase) -> LocalBoxFuture<'static, SessionIdHookLoadEvidence>>>,
+    pub hook_load: Option<
+        Rc<dyn Fn(SessionIdHookLoadPhase) -> LocalBoxFuture<'static, SessionIdHookLoadEvidence>>,
+    >,
     /// The agent makes its conversation at the first prompt, so before one there is no id to give.
     pub conversation_starts_at_first_prompt: bool,
     pub read_output: Option<OutputReader>,
@@ -136,7 +138,9 @@ impl CaptureReports {
     /// `noteSessionIdCaptureWindowOpened(session)`
     pub(super) fn note_window_opened(&self, row: &Rc<dyn SessionRow>, mark: GapMark) {
         let mut marks = self.window_marks.borrow_mut();
-        marks.retain(|(marked, _)| marked.strong_count() > 0 && !is_same_row(marked, Rc::as_ptr(row)));
+        marks.retain(|(marked, _)| {
+            marked.strong_count() > 0 && !is_same_row(marked, Rc::as_ptr(row))
+        });
         marks.push((Rc::downgrade(row), mark));
     }
 
@@ -233,7 +237,9 @@ fn bucket_since(started_at: Option<f64>, captured_at: f64) -> &'static str {
 
 /// `readsAtOutcome(session, outcome)`: the typed line never ran, so what the window's read saw says nothing.
 fn reads_at_outcome(session: &ManagedSession, outcome: &SessionIdCaptureOutcome) -> bool {
-    is_never(outcome) && session.agent_output_at.get().is_none() && !has_agent_own_run_evidence(session)
+    is_never(outcome)
+        && session.agent_output_at.get().is_none()
+        && !has_agent_own_run_evidence(session)
 }
 
 /// `mayHaveDiedAtStart(session, outcome, sessionStatus)`
@@ -291,10 +297,9 @@ fn is_captured_on_time(session: &ManagedSession, captured_at: f64) -> bool {
 
 /// `capturedOnTimeByOutput(session, capturedAt)`: the shell was slow, and the agent was not.
 fn is_captured_on_time_by_output(session: &ManagedSession, captured_at: f64) -> bool {
-    session
-        .agent_output_at
-        .get()
-        .is_some_and(|output_at| (-LATE_EVIDENCE_SETTLE_MS..=WINDOW_MS).contains(&(captured_at - output_at)))
+    session.agent_output_at.get().is_some_and(|output_at| {
+        (-LATE_EVIDENCE_SETTLE_MS..=WINDOW_MS).contains(&(captured_at - output_at))
+    })
 }
 
 /// `landedWithFirstPrompt(session, capturedAt)`
@@ -338,7 +343,10 @@ fn is_explained_by_unused_session(
 }
 
 /// `screenWaitingOnUser(session, print, promptAtRead)`
-fn screen_waiting_on_user(session: &ManagedSession, print: &SessionIdPrint) -> Option<AgentStartupScreen> {
+fn screen_waiting_on_user(
+    session: &ManagedSession,
+    print: &SessionIdPrint,
+) -> Option<AgentStartupScreen> {
     if print.prompt_at_read || print.print.output_class != LaunchOutputClass::StartupScreen {
         return None;
     }
@@ -354,7 +362,11 @@ fn screen_waiting_on_user(session: &ManagedSession, print: &SessionIdPrint) -> O
 }
 
 /// `agentRanForTag(session, outcome)`
-fn agent_ran_for(session: &ManagedSession, settled_by: NeverSettledBy, settled_at: f64) -> &'static str {
+fn agent_ran_for(
+    session: &ManagedSession,
+    settled_by: NeverSettledBy,
+    settled_at: f64,
+) -> &'static str {
     let Some(ran_at) = session.agent_ran_at.get() else {
         return "not_run";
     };
@@ -410,7 +422,8 @@ impl Outcome {
     fn exited_with_no_conversation(&self) -> bool {
         let session = &*self.session;
         let ran_shortly = || {
-            let (Some(ran_at), Some(exited_at)) = (session.agent_ran_at.get(), session.exited_at.get())
+            let (Some(ran_at), Some(exited_at)) =
+                (session.agent_ran_at.get(), session.exited_at.get())
             else {
                 return false;
             };
@@ -521,7 +534,11 @@ impl LaunchReporter {
             let of_phase: Check<SessionIdHookLoadEvidence> = Rc::new(move || check(phase));
             of_phase
         });
-        self.bounded_evidence(check, SessionIdHookLoadEvidence::Unknown, HOOK_LOAD_EVIDENCE_WAIT)
+        self.bounded_evidence(
+            check,
+            SessionIdHookLoadEvidence::Unknown,
+            HOOK_LOAD_EVIDENCE_WAIT,
+        )
     }
 
     /// `nodeOnPathEvidence(session)`: whether a hook finds a `node` to run.
@@ -561,7 +578,11 @@ impl LaunchReporter {
     }
 
     /// `classifiedPrintOf(session, output)`
-    fn classified_print_of(&self, session: &ManagedSession, output: PrintedOutput) -> ClassifiedPrint {
+    fn classified_print_of(
+        &self,
+        session: &ManagedSession,
+        output: PrintedOutput,
+    ) -> ClassifiedPrint {
         let (output_class, read_tags) = match output {
             Ok(text) => self.classified_output_of(session, &text),
             Err(unread) => (unread, Tags::new()),
@@ -634,7 +655,11 @@ impl LaunchReporter {
 
         let read_output = checks.read_output.as_ref();
         let pending = PendingReport {
-            print_at_window: self.read_session_id_print(session, read_output, OutputReadMoment::Window),
+            print_at_window: self.read_session_id_print(
+                session,
+                read_output,
+                OutputReadMoment::Window,
+            ),
             line_ran_by_window: session.agent_output_at.get().is_some(),
             after_line: RefCell::default(),
             after_line_timer: Cell::default(),
@@ -658,7 +683,11 @@ impl LaunchReporter {
 
     /// `armAfterLineRead(session, lineRanAt)`: a shell that was slow gets its agent the whole window again, and
     /// the output is read at its end.
-    pub(super) fn arm_after_line_read(self: &Rc<Self>, session: &Rc<ManagedSession>, line_ran_at: f64) {
+    pub(super) fn arm_after_line_read(
+        self: &Rc<Self>,
+        session: &Rc<ManagedSession>,
+        line_ran_at: f64,
+    ) {
         let pending = self.capture.pending.borrow().get(&session.id).cloned();
         let Some(pending) = pending else { return };
         if pending.line_ran_by_window
@@ -670,22 +699,28 @@ impl LaunchReporter {
         let wait_ms = (line_ran_at + WINDOW_MS - self.now_ms()).max(0.0);
         let (this, session) = (Rc::downgrade(self), session.clone());
         let of_timer = pending.clone();
-        let timer = self
-            .parts
-            .main
-            .timers
-            .after(Duration::from_secs_f64(wait_ms / 1000.0), move || {
-                let pending = of_timer;
-                pending.after_line_timer.set(None);
-                let Some(this) = this.upgrade() else { return };
-                let current = this.capture.pending.borrow().get(&session.id).cloned();
-                if !current.is_some_and(|current| Rc::ptr_eq(&current, &pending)) || this.is_shutting_down() {
-                    return;
-                }
-                let read_output = pending.checks.read_output.as_ref();
-                let print = this.read_session_id_print(&session, read_output, OutputReadMoment::AfterLine);
-                pending.after_line.replace(Some(print));
-            });
+        let timer =
+            self.parts
+                .main
+                .timers
+                .after(Duration::from_secs_f64(wait_ms / 1000.0), move || {
+                    let pending = of_timer;
+                    pending.after_line_timer.set(None);
+                    let Some(this) = this.upgrade() else { return };
+                    let current = this.capture.pending.borrow().get(&session.id).cloned();
+                    if !current.is_some_and(|current| Rc::ptr_eq(&current, &pending))
+                        || this.is_shutting_down()
+                    {
+                        return;
+                    }
+                    let read_output = pending.checks.read_output.as_ref();
+                    let print = this.read_session_id_print(
+                        &session,
+                        read_output,
+                        OutputReadMoment::AfterLine,
+                    );
+                    pending.after_line.replace(Some(print));
+                });
         pending.after_line_timer.set(Some(timer));
     }
 
@@ -709,7 +744,11 @@ impl LaunchReporter {
         let later = after_line.or_else(|| {
             let read_output = pending.checks.read_output.as_ref();
             reads_now.then(|| {
-                self.read_session_id_print(&pending.session, read_output, OutputReadMoment::AtOutcome)
+                self.read_session_id_print(
+                    &pending.session,
+                    read_output,
+                    OutputReadMoment::AtOutcome,
+                )
             })
         });
         let Some(later) = later else {
@@ -752,20 +791,22 @@ impl LaunchReporter {
             && session.prompt_observed_at.get().is_none()
             && !(session.opening_prompt != Some(OpeningPromptDelivery::None)
                 && is_captured_on_time_by_output(session, captured_at));
-        let is_output_pending =
-            captured_by == SessionIdCaptureSource::Output && session.agent_output_at.get().is_none();
+        let is_output_pending = captured_by == SessionIdCaptureSource::Output
+            && session.agent_output_at.get().is_none();
         if !is_prompt_pending && !is_output_pending {
             return settled(());
         }
         let main = self.parts.main.clone();
-        begin(
-            &self.parts.main,
-            async move { main.sleep(LATE_EVIDENCE_SETTLE).await },
-        )
+        begin(&self.parts.main, async move {
+            main.sleep(LATE_EVIDENCE_SETTLE).await
+        })
     }
 
     /// `settleTimeStoreEvidence(pending)`: what the agent's files say now, or else what they said.
-    fn settle_time_store_evidence(&self, pending: &PendingReport) -> Answer<SessionIdStoreEvidence> {
+    fn settle_time_store_evidence(
+        &self,
+        pending: &PendingReport,
+    ) -> Answer<SessionIdStoreEvidence> {
         let at_window = pending.store_evidence.clone();
         if pending.checks.store.is_none() {
             return at_window;
@@ -774,7 +815,9 @@ impl LaunchReporter {
         soon(&self.parts.main, async move {
             let at_window = at_window.await;
             match now.await {
-                SessionIdStoreEvidence::Unknown if at_window == SessionIdStoreEvidence::Present => at_window,
+                SessionIdStoreEvidence::Unknown if at_window == SessionIdStoreEvidence::Present => {
+                    at_window
+                }
                 now => now,
             }
         })
@@ -798,18 +841,26 @@ impl LaunchReporter {
         let session = pending.session.clone();
         let may_be_death_at_start = may_have_died_at_start(&session, &outcome, session_status);
         let may_have_never_ran = may_have_never_ran_at_ceiling(&session, &outcome, session_status);
-        let is_reported = self.capture.latch_of(&outcome).borrow().contains(&pending.agent);
+        let is_reported = self
+            .capture
+            .latch_of(&outcome)
+            .borrow()
+            .contains(&pending.agent);
         if is_reported && !may_be_death_at_start && !may_have_never_ran {
             return;
         }
         // One of the two: what was printed by the end, or what the reads on the way found.
-        let printed =
-            may_be_death_at_start.then(|| self.read_printed_output(read_output_of(&session).as_ref()));
+        let printed = may_be_death_at_start
+            .then(|| self.read_printed_output(read_output_of(&session).as_ref()));
         let settled_print = (!may_be_death_at_start).then(|| {
             let reads_at_outcome = reads_at_outcome(&session, &outcome);
             self.settled_session_id_print(&pending, is_waiting_for_line_read, reads_at_outcome)
         });
-        let host_gap = settled_host_gap(&self.parts.main, &self.parts.host_gap, pending.host_gap_mark);
+        let host_gap = settled_host_gap(
+            &self.parts.main,
+            &self.parts.host_gap,
+            pending.host_gap_mark,
+        );
         let late_evidence = self.late_evidence_settled(&session, &outcome);
         let id_store = if is_never(&outcome) {
             self.settle_time_store_evidence(&pending)
@@ -928,7 +979,12 @@ impl LaunchReporter {
         self.send_capture_report(pending, known, tags);
     }
 
-    fn report_with_print(self: &Rc<Self>, pending: &PendingReport, known: &Outcome, print: &SessionIdPrint) {
+    fn report_with_print(
+        self: &Rc<Self>,
+        pending: &PendingReport,
+        known: &Outcome,
+        print: &SessionIdPrint,
+    ) {
         if self.is_shutting_down() {
             return;
         }
@@ -979,7 +1035,12 @@ impl LaunchReporter {
             return;
         }
         let starts_at_first_prompt = pending.checks.conversation_starts_at_first_prompt;
-        if is_explained_by_unused_session(session, starts_at_first_prompt, &known.outcome, known.id_store) {
+        if is_explained_by_unused_session(
+            session,
+            starts_at_first_prompt,
+            &known.outcome,
+            known.id_store,
+        ) {
             tracing::warn!(
                 "[session-manager] {agent} gave no session ID for session {label}: no prompt reached it and \
                  nobody used it, so nothing is reported."
@@ -1039,7 +1100,12 @@ impl LaunchReporter {
         Some(tags)
     }
 
-    fn send_no_conversation(&self, session: &ManagedSession, mut tags: Tags, print: ClassifiedPrint) {
+    fn send_no_conversation(
+        &self,
+        session: &ManagedSession,
+        mut tags: Tags,
+        print: ClassifiedPrint,
+    ) {
         if self.is_shutting_down() {
             return;
         }
@@ -1114,7 +1180,12 @@ impl LaunchReporter {
     }
 
     /// `countIdBehindUserScreen(agent, sessionId, screen, outcomeKind)`
-    fn count_id_behind_user_screen(&self, agent: &str, known: &Outcome, screen: AgentStartupScreen) {
+    fn count_id_behind_user_screen(
+        &self,
+        agent: &str,
+        known: &Outcome,
+        screen: AgentStartupScreen,
+    ) {
         tracing::warn!(
             "[session-manager] {agent} {} for session {}: it waited on a {screen} screen before its first turn, \
              so nothing is reported.",
@@ -1237,7 +1308,10 @@ fn capture_tags_of(
                 "session_status",
                 session_status.map_or("removed", SessionStatus::as_str),
             );
-            tags.put("agent_ran_for_s", agent_ran_for(session, settled_by, settled_at));
+            tags.put(
+                "agent_ran_for_s",
+                agent_ran_for(session, settled_by, settled_at),
+            );
             tags.put("agent_life_s", agent_life(session));
             let status = session.program_status.get();
             tags.put(

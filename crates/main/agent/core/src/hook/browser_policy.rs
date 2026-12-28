@@ -78,7 +78,9 @@ pub fn browser_policy_reply(
     let spec = spec::decode(encoded_spec).ok()?;
     let reply = spec.named("reply").filter(|reply| reply.is_truthy())?;
     let context = Json::parse(input).ok()?;
-    let tool = context.get(spec.named("toolField")?.as_text()?)?.as_text()?;
+    let tool = context
+        .get(spec.named("toolField")?.as_text()?)?
+        .as_text()?;
     if !is_denied(tool, &spec)? || !read_enabled(&spec, read_config)? {
         return None;
     }

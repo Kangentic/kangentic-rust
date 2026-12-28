@@ -29,8 +29,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::slots::slot_of;
 use super::{
-    CommandTerminalRestoreStart, CommandTerminalStartError, CommandTerminals, StartCommandTerminalInput,
-    code_or,
+    CommandTerminalRestoreStart, CommandTerminalStartError, CommandTerminals,
+    StartCommandTerminalInput, code_or,
 };
 use crate::app::{Failure, HANDLER_STEP};
 use crate::detached::detach;
@@ -106,7 +106,9 @@ impl RemoteWait {
                 let session = parts.sessions.get(&record.session_id);
                 session.is_some_and(|session| session.status == SessionStatus::Running)
             };
-            record.host_id == self.host_id && !parts.remotes.is_launching(&record.session_id) && !runs()
+            record.host_id == self.host_id
+                && !parts.remotes.is_launching(&record.session_id)
+                && !runs()
         }))
     }
 
@@ -129,7 +131,11 @@ impl RemoteWait {
             self.finish(true);
             return Ok(());
         }
-        if parts.clis.link_state(&self.host_id).is_some_and(is_link_down) {
+        if parts
+            .clis
+            .link_state(&self.host_id)
+            .is_some_and(is_link_down)
+        {
             self.finish(false);
             return Ok(());
         }
@@ -213,7 +219,10 @@ impl CommandTerminals {
             if pass.claimed.borrow().len() == usize::from(MAX_COMMAND_TERMINALS) {
                 break;
             }
-            if parts.history.claim_resume(project_id, &row.agent_session_id) {
+            if parts
+                .history
+                .claim_resume(project_id, &row.agent_session_id)
+            {
                 pass.claimed.borrow_mut().push(row);
             }
         }
@@ -266,11 +275,14 @@ impl CommandTerminals {
             over: RefCell::new(Some(sender)),
         });
         let heard: Weak<RemoteWait> = Rc::downgrade(&wait);
-        let listening = self.parts.sessions.on_remote_link(Rc::new(move |host_id, state| {
-            if let Some(wait) = heard.upgrade() {
-                wait.hear(host_id, state);
-            }
-        }));
+        let listening = self
+            .parts
+            .sessions
+            .on_remote_link(Rc::new(move |host_id, state| {
+                if let Some(wait) = heard.upgrade() {
+                    wait.hear(host_id, state);
+                }
+            }));
         // Nobody stops it: what it takes back is of use after the wait too.
         detach(&*self.parts.background, {
             let wait = wait.clone();
@@ -334,12 +346,20 @@ impl CommandTerminals {
             .borrow_mut()
             .entry(session.project_id.clone())
             .or_default();
-        let label = session.command_terminal_label.as_ref().and_then(Option::as_deref);
-        let slot = session.command_terminal_slot.as_ref().and_then(Option::as_deref);
+        let label = session
+            .command_terminal_label
+            .as_ref()
+            .and_then(Option::as_deref);
+        let slot = session
+            .command_terminal_slot
+            .as_ref()
+            .and_then(Option::as_deref);
         Some(LostCommandTerminal {
             session_id: session.id.clone(),
             slot: slot_of(session).map(str::to_owned),
-            is_claimed: parts.history.claim_resume(&session.project_id, &agent_session_id),
+            is_claimed: parts
+                .history
+                .claim_resume(&session.project_id, &agent_session_id),
             ended: EndedCommandTerminal {
                 agent_name: parts.sessions.agent_name(&session.id),
                 agent_session_id: Some(agent_session_id.clone()),
@@ -387,7 +407,9 @@ impl CommandTerminals {
                 continue;
             }
             if terminal.is_claimed {
-                parts.history.settle_resume(project_id, agent_session_id, None);
+                parts
+                    .history
+                    .settle_resume(project_id, agent_session_id, None);
             }
             reap(agent_session_id);
         }
@@ -439,23 +461,25 @@ impl CommandTerminals {
             COMMAND_TERMINAL_REAP_RETRY_DELAY.as_secs()
         );
         let terminals = self.clone();
-        parts.timers.after(COMMAND_TERMINAL_REAP_RETRY_DELAY, move || {
-            let parts = &terminals.parts;
-            if parts.app.is_shutting_down() {
-                return;
-            }
-            let slot = lost.slot.as_deref();
-            if parts.sessions.has_live_or_starting(&lost.leftovers.id)
-                || slot.is_some_and(|slot| parts.slots.is_slot_starting(&project_id, slot))
-            {
-                hold.settle(LaterReapOutcome::Skipped);
-                return;
-            }
-            let again = terminals
-                .clone()
-                .reap_lost(project_id, lost, ReapAttempt::Later, hold);
-            detach(&*parts.background, again);
-        });
+        parts
+            .timers
+            .after(COMMAND_TERMINAL_REAP_RETRY_DELAY, move || {
+                let parts = &terminals.parts;
+                if parts.app.is_shutting_down() {
+                    return;
+                }
+                let slot = lost.slot.as_deref();
+                if parts.sessions.has_live_or_starting(&lost.leftovers.id)
+                    || slot.is_some_and(|slot| parts.slots.is_slot_starting(&project_id, slot))
+                {
+                    hold.settle(LaterReapOutcome::Skipped);
+                    return;
+                }
+                let again = terminals
+                    .clone()
+                    .reap_lost(project_id, lost, ReapAttempt::Later, hold);
+                detach(&*parts.background, again);
+            });
     }
 
     /// `restoreConversations`: one after the other, so that each sees the slots that are taken.

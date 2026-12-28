@@ -79,13 +79,16 @@ fn do_all(quiet: &QuietApp, does: &Value) {
             "configChanged" => graph.apply_config_changed(),
             "graphChanged" => graph.apply_graph_changed(id),
             "graphBuildProgress" => {
-                if let Some(progress) = read::<KnowledgeGraphBuildProgress>("a progress", &second.to_string())
+                if let Some(progress) =
+                    read::<KnowledgeGraphBuildProgress>("a progress", &second.to_string())
                 {
                     graph.apply_build_progress(id, progress);
                 }
             }
             "answerStream" => {
-                if let Some(event) = read::<KnowledgeGraphAnswerStreamPush>("a push", &first.to_string()) {
+                if let Some(event) =
+                    read::<KnowledgeGraphAnswerStreamPush>("a push", &first.to_string())
+                {
                     graph.apply_answer_stream(event);
                 }
             }
@@ -111,7 +114,10 @@ fn hear_stores(quiet: &QuietApp, talk: &Rc<Talk>) {
     let nothing = || vec![Value::Null, Value::Null];
     let sessions = std::cell::RefCell::new(changes(nothing()));
     std::mem::forget(app.sessions.store().subscribe(move |state, _| {
-        let now = vec![json!(state.detail_task_id), json!(state.pending_open_task_id)];
+        let now = vec![
+            json!(state.detail_task_id),
+            json!(state.pending_open_task_id),
+        ];
         sessions.borrow_mut()(&["detailTaskId", "pendingOpenTaskId"], now);
     }));
     let configs = std::cell::RefCell::new(changes(vec![json!(false), Value::Null]));
@@ -122,7 +128,8 @@ fn hear_stores(quiet: &QuietApp, talk: &Rc<Talk>) {
     let windows = std::cell::RefCell::new(changes(vec![json!([])]));
     std::mem::forget(app.windows.store().subscribe(move |state, _| {
         let open = state.order.iter().filter_map(|id| state.window(id));
-        let open = open.map(|window| json!([window.anchor, window.project_id, window.scroll_to_turn_uuid]));
+        let open = open
+            .map(|window| json!([window.anchor, window.project_id, window.scroll_to_turn_uuid]));
         windows.borrow_mut()(&["windows"], vec![open.collect()]);
     }));
 }
@@ -135,7 +142,10 @@ fn show(walk: Option<Walk>) {
         let talk = Rc::new(Talk::default());
         talk.answers(walk.answers.as_ref().unwrap_or(&json!({})));
         *TALK.write() = Rc::clone(&talk);
-        let quiet = QuietApp::new(&json!({ "computer": walk.state["computer"] }), Rc::clone(&talk));
+        let quiet = QuietApp::new(
+            &json!({ "computer": walk.state["computer"] }),
+            Rc::clone(&talk),
+        );
         for id in quiet.app.windows.get().windows.keys() {
             quiet.app.windows.close_window(id);
         }
@@ -226,7 +236,8 @@ fn OneWalk(walk: Walk, quiet: QuietApp) -> Element {
     use_knowledge_graph_app_provider(|| quiet.app.clone());
     let props = with(&walk.props, &CHANGED());
     let ontell = use_callback(|(name, value): (&'static str, Value)| tell(name, value));
-    let names = |name: &str| serde_json::from_value::<Vec<String>>(props[name].clone()).unwrap_or_default();
+    let names =
+        |name: &str| serde_json::from_value::<Vec<String>>(props[name].clone()).unwrap_or_default();
     let height = props["height"].as_f64().unwrap_or(700.0);
     match walk.draw.as_str() {
         "canvas" => rsx! {
@@ -281,7 +292,8 @@ fn ShownBody(has: Vec<String>, ontell: EventHandler<(&'static str, Value)>) -> E
         let tell = move |()| ontell.call((name, Value::Null));
         has(name).then(|| EventHandler::new(tell))
     };
-    let reveal = move |task: RevealTask| ontell.call(("reveal", json!([task.task_id, task.project_id])));
+    let reveal =
+        move |task: RevealTask| ontell.call(("reveal", json!([task.task_id, task.project_id])));
     rsx! {
         KnowledgeGraphBody {
             onchooseansweragent: tells("choose"),

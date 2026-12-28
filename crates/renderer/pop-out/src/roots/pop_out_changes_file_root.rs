@@ -141,8 +141,8 @@ impl FileReader {
             self.show(self.load_error, None);
             return Ok(());
         };
-        let seed_matches =
-            seed_entry.is_some_and(|seed| seed.status == matched.status && seed.old_path == matched.old_path);
+        let seed_matches = seed_entry
+            .is_some_and(|seed| seed.status == matched.status && seed.old_path == matched.old_path);
         if !seed_matches || seed_failed {
             self.apply_content(generation, of, &matched).await?;
         }
@@ -168,7 +168,10 @@ impl FileReader {
             range: scope.range,
         };
         let known = self.last_result.borrow().clone();
-        let result = self.app.screens.fetch_diff_content(input, entry.binary, known);
+        let result = self
+            .app
+            .screens
+            .fetch_diff_content(input, entry.binary, known);
         let result = Shared::new(result.await?);
         if generation != self.generation.get() {
             return Ok(());
@@ -176,7 +179,10 @@ impl FileReader {
         let shown = self.last_result.replace(Some(result.clone()));
         if !shown.is_some_and(|shown| self.app.screens.is_same_diff_content(&shown, &result)) {
             let file_path = of.file_path.clone();
-            self.show(self.content, Some(DisplayedFileDiffContent { result, file_path }));
+            self.show(
+                self.content,
+                Some(DisplayedFileDiffContent { result, file_path }),
+            );
         }
         self.has_answered.set(true);
         self.show(self.load_error, None);
@@ -213,7 +219,12 @@ pub fn PopOutChangesFileRoot(
             life: Life::default(),
             of: RefCell::new(of.clone()),
             generation: Cell::new(0),
-            last_result: RefCell::new(content.peek().as_ref().map(|content| content.result.clone())),
+            last_result: RefCell::new(
+                content
+                    .peek()
+                    .as_ref()
+                    .map(|content| content.result.clone()),
+            ),
             has_answered: Cell::new(false),
             entry,
             content,
@@ -278,27 +289,30 @@ fn use_diff_watch(scope: &DiffContentScope, reader: &Rc<FileReader>) {
         scope.range.is_some(),
     );
     let reader = Rc::clone(reader);
-    use_effect_on(of, move |(worktree_path, project_path, commit_oid, is_range)| {
-        let worktree_path = worktree_path.as_ref().unwrap_or(project_path).clone();
-        if worktree_path.is_empty() || *is_range {
-            return None;
-        }
-        let (app, of_one_commit) = (reader.app.clone(), is_named(commit_oid.as_ref()));
-        drop(app.ask(SubscribeDiff {
-            worktree_path: worktree_path.clone(),
-        }));
-        let life = Life::default();
-        let window = app.clone();
-        life.keep(Subscription::new(move || {
-            drop(window.ask(UnsubscribeDiff { worktree_path }));
-        }));
-        app.hear(&life, move |_: OnDiffChanged| {
-            if !of_one_commit {
-                reader.read(None);
+    use_effect_on(
+        of,
+        move |(worktree_path, project_path, commit_oid, is_range)| {
+            let worktree_path = worktree_path.as_ref().unwrap_or(project_path).clone();
+            if worktree_path.is_empty() || *is_range {
+                return None;
             }
-        });
-        Some(life.end_on_drop())
-    });
+            let (app, of_one_commit) = (reader.app.clone(), is_named(commit_oid.as_ref()));
+            drop(app.ask(SubscribeDiff {
+                worktree_path: worktree_path.clone(),
+            }));
+            let life = Life::default();
+            let window = app.clone();
+            life.keep(Subscription::new(move || {
+                drop(window.ask(UnsubscribeDiff { worktree_path }));
+            }));
+            app.hear(&life, move |_: OnDiffChanged| {
+                if !of_one_commit {
+                    reader.read(None);
+                }
+            });
+            Some(life.end_on_drop())
+        },
+    );
 }
 
 /// The other files of the same change. A link to one opens it in a window like this one.
@@ -314,21 +328,23 @@ fn use_linked_files(
         paths.join("\0")
     });
     // Kept from the original: it splits the text again, so with no file it lists the empty path.
-    let listed =
-        use_memo(move || -> Ids { Shared::new(paths.read().split('\0').map(str::to_owned).collect()) });
+    let listed = use_memo(move || -> Ids {
+        Shared::new(paths.read().split('\0').map(str::to_owned).collect())
+    });
     let params = params.clone();
     let open = use_callback(move |path: String| {
         let files = listed_files.peek();
         let Some(target) = files.iter().find(|file| file.path == path) else {
             return;
         };
-        app.screens.open_changes_file_window(PopOutChangesFileParams {
-            file_path: path,
-            status: target.status,
-            old_path: target.old_path.clone(),
-            binary: target.binary,
-            ..params.clone()
-        });
+        app.screens
+            .open_changes_file_window(PopOutChangesFileParams {
+                file_path: path,
+                status: target.status,
+                old_path: target.old_path.clone(),
+                binary: target.binary,
+                ..params.clone()
+            });
     });
     LinkedFiles {
         listed: listed(),

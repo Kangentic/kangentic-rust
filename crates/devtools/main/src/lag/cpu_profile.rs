@@ -81,7 +81,10 @@ impl CallFrame {
             return String::new();
         }
         let url = self.url.replace('\\', "/");
-        let start = url.rmatch_indices('/').nth(1).map_or(0, |(slash, _)| slash + 1);
+        let start = url
+            .rmatch_indices('/')
+            .nth(1)
+            .map_or(0, |(slash, _)| slash + 1);
         format!("{}:{}", &url[start..], self.line_number + 1)
     }
 }
@@ -120,7 +123,10 @@ struct SelfTimes(IndexMap<(String, String), (f64, u64)>);
 
 impl SelfTimes {
     fn add(&mut self, node: &ProfileNode, delta_ms: f64) {
-        let key = (node.call_frame.name().to_owned(), node.call_frame.location());
+        let key = (
+            node.call_frame.name().to_owned(),
+            node.call_frame.location(),
+        );
         self.0.entry(key).or_insert((0.0, node.id)).0 += delta_ms;
     }
 
@@ -134,7 +140,10 @@ impl SelfTimes {
             location,
             self_ms: rounded_tenth(self_ms),
         };
-        (entries.into_iter().take(most).map(frame).collect(), heaviest)
+        (
+            entries.into_iter().take(most).map(frame).collect(),
+            heaviest,
+        )
     }
 }
 
@@ -181,7 +190,9 @@ impl CpuProfile {
 
         let mut times = SelfTimes::default();
         for (node, delta_ms) in run {
-            let Some(node) = nodes.get(node) else { continue };
+            let Some(node) = nodes.get(node) else {
+                continue;
+            };
             let frame = &node.call_frame;
             if !frame.is(IDLE) && !frame.is(ROOT) && !frame.is_profiler_start() {
                 times.add(node, *delta_ms);
@@ -225,7 +236,9 @@ impl CpuProfile {
         let mut times = SelfTimes::default();
         for (node, delta_ms) in self.samples() {
             sampled_ms += delta_ms;
-            let Some(node) = nodes.get(&node) else { continue };
+            let Some(node) = nodes.get(&node) else {
+                continue;
+            };
             if node.call_frame.is(IDLE) || node.call_frame.is(ROOT) {
                 continue;
             }

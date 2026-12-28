@@ -17,29 +17,33 @@ use kangentic_analytics::analytics::client::{
     self, Analytics, AnalyticsEnvironment, AppFacts, sanitize_error_message, should_emit_heartbeat,
 };
 use kangentic_analytics::analytics::client_id::{self, derive_client_id, resolve_client_id};
-use kangentic_analytics::analytics::crash_notice::{self, CrashNoticeHolder, crash_notice_from_sent_event};
+use kangentic_analytics::analytics::crash_notice::{
+    self, CrashNoticeHolder, crash_notice_from_sent_event,
+};
 use kangentic_analytics::analytics::focus_clock::FocusClock;
 use kangentic_analytics::analytics::machine_id::{
     MachineFacts, ProgramOutput, linux_machine_id_source, parse_mac_platform_uuid,
     parse_windows_machine_guid, read_hashed_machine_id,
 };
 use kangentic_analytics::analytics::os_props::{
-    LinuxRelease, SystemVersion, build_operating_system_props, mac_product_version, parse_os_release,
-    read_operating_system_props,
+    LinuxRelease, SystemVersion, build_operating_system_props, mac_product_version,
+    parse_os_release, read_operating_system_props,
 };
 use kangentic_analytics::analytics::renderer_classification::RendererClassification;
 use kangentic_analytics::analytics::reportable_module::{module_basename, reportable_module_name};
 use kangentic_analytics::analytics::run_state::{
     AppNapActivityState, MachineReadings, RunState, RunStateSource, Unreadable, WindowReading,
 };
-use kangentic_analytics::analytics::run_uptime::{self, QuitBy, RecordedExit, bucket_uptime_seconds};
+use kangentic_analytics::analytics::run_uptime::{
+    self, QuitBy, RecordedExit, bucket_uptime_seconds,
+};
 use kangentic_analytics::analytics::umami::{
     self, PropValue, UmamiClient, UmamiContext, UmamiProps, UmamiRequest, UsageTransport,
     build_umami_payload, build_umami_user_agent, hour_key, needs_page_view, resolve_umami_url,
 };
 use kangentic_analytics::analytics::usage::{
-    AnalyticsFeature, BackgroundFlagWriter, FlagWriter, OnboardingMilestone, UsageAnalytics, UsageEvents,
-    bucket_task_count,
+    AnalyticsFeature, BackgroundFlagWriter, FlagWriter, OnboardingMilestone, UsageAnalytics,
+    UsageEvents, bucket_task_count,
 };
 use kangentic_analytics::outside::{BoxError, Clock, Files, Platform};
 use kangentic_shared_types::Number;
@@ -62,7 +66,11 @@ fn props(value: &Value) -> Option<UmamiProps> {
         Value::Bool(on) => PropValue::from(*on),
         number => PropValue::from(Number::new(number.as_f64().unwrap())),
     };
-    Some(members.map(|(name, value)| (name.clone(), read(value))).collect())
+    Some(
+        members
+            .map(|(name, value)| (name.clone(), read(value)))
+            .collect(),
+    )
 }
 
 #[test]
@@ -107,7 +115,10 @@ fn plain_functions() {
     }
     for case in cases("linux-machine-id-source") {
         let contents: Vec<Option<String>> = case.argument(0);
-        case.assert_returns(&linux_machine_id_source(&contents, &case.argument::<String>(1)));
+        case.assert_returns(&linux_machine_id_source(
+            &contents,
+            &case.argument::<String>(1),
+        ));
     }
     for case in cases("run-uptime-bucket") {
         case.assert_returns(&bucket_uptime_seconds(case.argument(0)));
@@ -332,7 +343,9 @@ fn run_state_tags() {
                     state.register_thermal_source(Arc::new(read), platform(step.text(2)));
                 }
                 "tags" => answers.push(json!(state.tags(START))),
-                "unfocused-since" => answers.push(json!(state.unfocused_since(START + step.number(1)))),
+                "unfocused-since" => {
+                    answers.push(json!(state.unfocused_since(START + step.number(1))))
+                }
                 "last-blur" => answers.push(json!(state.focus.last_blur_at())),
                 other => panic!("no step {other}"),
             }
@@ -369,9 +382,10 @@ fn crash_notices() {
                 match step.name() {
                     "arm" => holder.arm_window_reload(),
                     "wait" => clock.wait(step.number(1)),
-                    "sent" => {
-                        holder.on_sent_event(step.value(1).as_object().unwrap(), status_code(step.value(2)))
-                    }
+                    "sent" => holder.on_sent_event(
+                        step.value(1).as_object().unwrap(),
+                        status_code(step.value(2)),
+                    ),
                     _ => taken = holder.take(),
                 }
                 json!({ "waiting": *waiting.lock().unwrap(), "taken": taken })
@@ -385,7 +399,9 @@ fn crash_notices() {
 fn umami_messages() {
     for case in cases("resolve-umami-url") {
         let environment: Value = case.argument(0);
-        case.assert_returns(&resolve_umami_url(environment["KANGENTIC_UMAMI_URL"].as_str()));
+        case.assert_returns(&resolve_umami_url(
+            environment["KANGENTIC_UMAMI_URL"].as_str(),
+        ));
     }
     for case in cases("umami-user-agent") {
         case.assert_returns(&build_umami_user_agent(
@@ -428,7 +444,8 @@ fn umami_client() {
         let send = Box::new(move |body| bodies.lock().unwrap().push(json!(body)));
         let limit = case.argument::<Option<usize>>(0);
         let limit = limit.unwrap_or(umami::UMAMI_QUEUE_LIMIT);
-        let client = UmamiClient::with_queue_limit(send, Arc::clone(&clock) as Arc<dyn Clock>, limit);
+        let client =
+            UmamiClient::with_queue_limit(send, Arc::clone(&clock) as Arc<dyn Clock>, limit);
         for step in steps(&case, 1) {
             match step.name() {
                 "track" => client.track(step.text(1), props(step.value(2))),
@@ -537,7 +554,9 @@ impl UsageEvents for RecordingEvents {
 
 #[test]
 fn usage() {
-    let recordings = cases("usage").into_iter().chain(cases("usage-with-client-id"));
+    let recordings = cases("usage")
+        .into_iter()
+        .chain(cases("usage-with-client-id"));
     for case in recordings {
         let events = Arc::new(RecordingEvents {
             client_id: case.argument(0),
@@ -637,9 +656,9 @@ fn counting_is_off_unless_the_environment_or_the_build_turns_it_on() {
 #[test]
 fn settings_snapshot() {
     use kangentic_analytics::analytics::settings_snapshot::{
-        MAX_ANALYTICS_PROPERTY_KEY_LENGTH, SETTINGS_SNAPSHOT_ALLOWLIST, SNAPSHOT_OTHER, SettingKind,
-        bucket_concurrent_sessions, bucket_deviation_count, bucket_idle_timeout_minutes,
-        build_settings_snapshot, track_settings_snapshot,
+        MAX_ANALYTICS_PROPERTY_KEY_LENGTH, SETTINGS_SNAPSHOT_ALLOWLIST, SNAPSHOT_OTHER,
+        SettingKind, bucket_concurrent_sessions, bucket_deviation_count,
+        bucket_idle_timeout_minutes, build_settings_snapshot, track_settings_snapshot,
     };
 
     let entries: Vec<Value> = SETTINGS_SNAPSHOT_ALLOWLIST
@@ -681,7 +700,8 @@ fn settings_snapshot() {
     track_settings_snapshot(&analytics, Ok(&json!({})), false);
     track_settings_snapshot(&analytics, Err(&"unreadable".into()), false);
     let sent = transport.events();
-    let changed = json!({ "agent.maxConcurrentSessions": "other", "autoUpdate": "false", "deviations": "2" });
+    let changed =
+        json!({ "agent.maxConcurrentSessions": "other", "autoUpdate": "false", "deviations": "2" });
     let snapshots: Vec<&Value> = sent
         .iter()
         .filter(|event| event[0] == "settings_snapshot")
@@ -724,7 +744,10 @@ async fn client_id_comes_from_the_machine_and_then_the_cache() {
         client_id(&files, async { Ok("hashed".to_owned()) }).await,
         derived
     );
-    assert_eq!(files.all()[CACHE], format!("{{\"clientId\":\"{derived}\"}}"));
+    assert_eq!(
+        files.all()[CACHE],
+        format!("{{\"clientId\":\"{derived}\"}}")
+    );
     let unread = async { panic!("the cache answers first") };
     assert_eq!(client_id(&files, unread).await, derived);
 }
@@ -743,7 +766,10 @@ async fn client_id_keeps_the_first_32_characters_of_an_older_cache() {
         files.create_folder(Path::new("/data/config")).unwrap();
         let text = json!({ "clientId": cached }).to_string();
         files.write(Path::new(CACHE), &text).unwrap();
-        assert_eq!(client_id(&files, async { Err("unread".into()) }).await, expected);
+        assert_eq!(
+            client_id(&files, async { Err("unread".into()) }).await,
+            expected
+        );
     }
 }
 
@@ -783,8 +809,16 @@ struct FakeMachineFacts {
 }
 
 impl MachineFacts for FakeMachineFacts {
-    fn run<'a>(&'a self, program: &'a str, arguments: &'a [&'a str], timeout: Duration) -> ProgramOutput<'a> {
-        let arguments = arguments.iter().map(|&argument| argument.to_owned()).collect();
+    fn run<'a>(
+        &'a self,
+        program: &'a str,
+        arguments: &'a [&'a str],
+        timeout: Duration,
+    ) -> ProgramOutput<'a> {
+        let arguments = arguments
+            .iter()
+            .map(|&argument| argument.to_owned())
+            .collect();
         self.calls
             .lock()
             .unwrap()
@@ -833,7 +867,9 @@ async fn machine_id_asks_each_system_its_own_way() {
         let facts = machine(Ok("  MachineGuid    REG_SZ    1A2B\r\n"), root);
         let id = read_hashed_machine_id(Platform::Windows, &facts, &files, timeout).await;
         assert_eq!(id.unwrap(), sha256("1a2b"));
-        let arguments = ["QUERY", key, "/v", "MachineGuid"].map(str::to_owned).to_vec();
+        let arguments = ["QUERY", key, "/v", "MachineGuid"]
+            .map(str::to_owned)
+            .to_vec();
         assert_eq!(
             *facts.calls.lock().unwrap(),
             [(program.to_owned(), arguments, timeout)]
@@ -854,7 +890,8 @@ async fn machine_id_asks_each_system_its_own_way() {
     let facts = machine(Err("no process on Linux"), None);
     let id = read_hashed_machine_id(Platform::Linux, &facts, &files, timeout).await;
     assert_eq!(id.unwrap(), sha256("build-host"));
-    let written = MemoryFiles::with(&[("/etc/machine-id".to_owned(), "0123AB\n".to_owned())].into());
+    let written =
+        MemoryFiles::with(&[("/etc/machine-id".to_owned(), "0123AB\n".to_owned())].into());
     let id = read_hashed_machine_id(Platform::Linux, &facts, &*written, timeout).await;
     assert_eq!(id.unwrap(), sha256("0123ab"));
     let dbus = ("/var/lib/dbus/machine-id".to_owned(), "45CD\n".to_owned());
@@ -891,8 +928,14 @@ fn system_props_read_os_release_on_linux_only() {
     };
     let pair = |name: &str, version: &str| (name.to_owned(), version.to_owned());
     assert_eq!(read(Platform::Linux, &files), pair("Ubuntu", "24.04"));
-    assert_eq!(read(Platform::Linux, &MemoryFiles::default()), pair("Linux", ""));
-    assert_eq!(read(Platform::Windows, &files), pair("Windows", "10.0.26200"));
+    assert_eq!(
+        read(Platform::Linux, &MemoryFiles::default()),
+        pair("Linux", "")
+    );
+    assert_eq!(
+        read(Platform::Windows, &files),
+        pair("Windows", "10.0.26200")
+    );
     assert_eq!(read(Platform::MacOs, &files), pair("macOS", "15.1"));
 }
 

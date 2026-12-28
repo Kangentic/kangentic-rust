@@ -36,7 +36,8 @@ pub fn design_agent_permission(
     agent_default: &OrUnknown<PermissionMode>,
 ) -> OrUnknown<PermissionMode> {
     let default = OrUnknown::Known(DESIGN_AGENT_DEFAULT_PERMISSION);
-    let offered = |mode: &&OrUnknown<PermissionMode>| permissions.iter().any(|entry| entry.mode == **mode);
+    let offered =
+        |mode: &&OrUnknown<PermissionMode>| permissions.iter().any(|entry| entry.mode == **mode);
     let chosen = stored
         .filter(|mode| !mode.as_str().is_empty())
         .filter(offered)

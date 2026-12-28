@@ -20,6 +20,10 @@ pub fn receive_design_guide_changed(app: &ArtifactsApp, event: DesignGuideChange
     let opens = app.clone();
     app.toasts.add_toast(NewToast {
         on_open: Some(Callback::new(move || open_artifacts_settings(&opens))),
-        ..NewToast::timed(ToastVariant::Info, t!("Design guide updated"), event.summary)
+        ..NewToast::timed(
+            ToastVariant::Info,
+            t!("Design guide updated"),
+            event.summary,
+        )
     });
 }

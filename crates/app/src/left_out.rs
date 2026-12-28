@@ -53,8 +53,9 @@ fn ask(mut cargo: Command, arguments: &[&str]) -> Result<String, AppError> {
 
 pub fn workspace(cargo: Command) -> Result<Workspace, AppError> {
     let answer = ask(cargo, &["metadata", "--no-deps", "--format-version", "1"])?;
-    serde_json::from_str(&answer)
-        .map_err(|error| AppError::io("cargo's answer about the workspace")(io::Error::other(error)))
+    serde_json::from_str(&answer).map_err(|error| {
+        AppError::io("cargo's answer about the workspace")(io::Error::other(error))
+    })
 }
 
 /// The names of the crates `package` does not use with these features, as the compiler writes them.
@@ -111,8 +112,11 @@ pub fn forget(target: &Path, names: &str) -> io::Result<()> {
         for file in fs::read_dir(build)? {
             let file = file?.path();
             let name = file.file_name().unwrap_or_default().to_string_lossy();
-            let is_old = || Ok::<_, io::Error>(String::from_utf8_lossy(&fs::read(&file)?).contains(MARK));
-            if name.ends_with(ENDING) && (left_out.iter().any(|known| **known == *name) || is_old()?) {
+            let is_old =
+                || Ok::<_, io::Error>(String::from_utf8_lossy(&fs::read(&file)?).contains(MARK));
+            if name.ends_with(ENDING)
+                && (left_out.iter().any(|known| **known == *name) || is_old()?)
+            {
                 fs::remove_file(&file)?;
             }
         }
@@ -129,7 +133,9 @@ const KEPT: &str = "kept-arguments.txt";
 
 /// The folder with a file of arguments for each crate of the page `dx` serves now.
 pub fn kept_folder(live_folder: &Path) -> Option<PathBuf> {
-    fs::read_to_string(live_folder.join(KEPT)).ok().map(PathBuf::from)
+    fs::read_to_string(live_folder.join(KEPT))
+        .ok()
+        .map(PathBuf::from)
 }
 
 /// Called for each compile, and does its work with the one of the page itself, which is the last.
@@ -137,7 +143,8 @@ pub fn write_down(arguments: &[OsString], live_folder: &Path) -> io::Result<()> 
     let is_page = arguments
         .windows(2)
         .any(|pair| pair[0] == "--crate-type" && pair[1] == "bin");
-    let (Some(folder), Ok(names)) = (std::env::var_os(ARGUMENTS_FOLDER), std::env::var(NAMES)) else {
+    let (Some(folder), Ok(names)) = (std::env::var_os(ARGUMENTS_FOLDER), std::env::var(NAMES))
+    else {
         return Ok(());
     };
     if !is_page {
@@ -209,13 +216,23 @@ mod tests {
     fn replaces_and_takes_away_its_own_files_only() {
         let target = tempfile::tempdir().unwrap();
         let live = tempfile::tempdir().unwrap();
-        let folder = target.path().join("dx").join(".captured-args").join("app-1");
+        let folder = target
+            .path()
+            .join("dx")
+            .join(".captured-args")
+            .join("app-1");
         forget(target.path(), "").unwrap();
         fs::create_dir_all(&folder).unwrap();
         let strays = [folder.join("notes.txt"), folder.with_file_name("stray")];
-        strays.iter().for_each(|stray| fs::write(stray, MARK).unwrap());
+        strays
+            .iter()
+            .for_each(|stray| fs::write(stray, MARK).unwrap());
         let real = folder.join("kangentic_ui_kit.lib.json");
-        fs::write(&real, r#"{ "args": ["-C", "extra-filename=-12ab"], "envs": [] }"#).unwrap();
+        fs::write(
+            &real,
+            r#"{ "args": ["-C", "extra-filename=-12ab"], "envs": [] }"#,
+        )
+        .unwrap();
         write_empty_crates(&folder, "kangentic_ui_board", &[], live.path()).unwrap();
         write_empty_crates(&folder, "kangentic_ui_kit", &[], live.path()).unwrap();
         let empty = folder.join("kangentic_ui_board.lib.json");

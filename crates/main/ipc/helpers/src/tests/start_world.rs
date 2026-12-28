@@ -12,12 +12,16 @@ use futures_util::future::{Either, LocalBoxFuture, select};
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslShellSpec, WslTags};
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::board_prompts::{PromptProject, PromptVarsHost, VarsFailure};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::launch::{FreshAgentSessionId, RemoteFileDeclaration};
-use kangentic_agent_launch::prompt::{RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput};
+use kangentic_agent_launch::prompt::{
+    RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::umami::UmamiProps;
@@ -28,8 +32,8 @@ use kangentic_automations::app::{
     BackgroundRunAccount, InRunFolder, PasteErrors,
 };
 use kangentic_automations::turn_app::{
-    AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions, TerminalPaste,
-    TurnCompletion, TurnWait, TurnWaits,
+    AgentMessage, AgentSessions, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
+    TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
 use kangentic_automations::turn_end::{MoveFromRow, TextObserver, TurnOfSession};
 use kangentic_automations::{AbortController, AbortSignal};
@@ -45,8 +49,8 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     ActivityState, AgentCapabilities, AnswerCapabilities, AppConfig, NotificationInput, Number,
-    ResumeAccountMatch, Session, SessionIdCreationOutcome, SessionRecord, SessionStatus, StoredCliTarget,
-    SubmissionContextType, SwimlaneRole, Task,
+    ResumeAccountMatch, Session, SessionIdCreationOutcome, SessionRecord, SessionStatus,
+    StoredCliTarget, SubmissionContextType, SwimlaneRole, Task,
 };
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery, SubmissionVerifier};
 use kangentic_transition_engine::cleanup_outside::SessionEnds;
@@ -215,7 +219,10 @@ impl LaunchAgent for FakeAgent {
         Box::pin(async { Ok(()) })
     }
 
-    fn fresh_session_id<'a>(&'a self, _: FreshConversation<'a>) -> LocalBoxFuture<'a, FreshAgentSessionId> {
+    fn fresh_session_id<'a>(
+        &'a self,
+        _: FreshConversation<'a>,
+    ) -> LocalBoxFuture<'a, FreshAgentSessionId> {
         let made = FreshAgentSessionId {
             agent_session_id: Some(self.fake.bench.new_id()),
             session_id_creation: SessionIdCreationOutcome::NotAsked,
@@ -336,7 +343,9 @@ pub(super) struct Outside {
 impl Outside {
     pub(super) fn new(fake: &Rc<FakeApp>) -> Rc<Self> {
         let sessions: Vec<Session> = fake.quiet("sessions", "").unwrap_or_default();
-        let sessions = sessions.into_iter().map(|session| (session.id.clone(), session));
+        let sessions = sessions
+            .into_iter()
+            .map(|session| (session.id.clone(), session));
         Rc::new(Self {
             fake: fake.clone(),
             live: RefCell::new(sessions.collect()),
@@ -414,7 +423,10 @@ impl Agents for Outside {
     }
 
     fn names(&self) -> Vec<String> {
-        self.agents().iter().map(|agent| agent.name.clone()).collect()
+        self.agents()
+            .iter()
+            .map(|agent| agent.name.clone())
+            .collect()
     }
 }
 
@@ -425,7 +437,11 @@ impl AnswerAgents for Outside {
 }
 
 impl BackgroundAccounts for Outside {
-    fn for_run<'a>(&'a self, _: &'a str, _: &'a str) -> LocalBoxFuture<'a, Option<BackgroundRunAccount>> {
+    fn for_run<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> LocalBoxFuture<'a, Option<BackgroundRunAccount>> {
         Box::pin(ready(None))
     }
 
@@ -519,7 +535,10 @@ impl AgentSessions for Outside {
     fn find_live_by_task(&self, task_id: &str) -> Option<Session> {
         let sessions = Sessions::list(self).into_iter();
         let is_live = |session: &Session| {
-            let is_live = matches!(session.status, SessionStatus::Running | SessionStatus::Queued);
+            let is_live = matches!(
+                session.status,
+                SessionStatus::Running | SessionStatus::Queued
+            );
             is_live && !self.hidden.borrow().contains(&session.id)
         };
         sessions
@@ -574,7 +593,10 @@ impl AgentSessions for Outside {
         self.reaches("input", session_id, whole(timeout_ms), Some(signal))
     }
 
-    fn read_pending_draft(&self, _: &str) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
+    fn read_pending_draft(
+        &self,
+        _: &str,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
         Box::pin(ready(Ok(self.fake.quiet("draft", ""))))
     }
 
@@ -594,7 +616,11 @@ impl SessionTurns for Outside {
 }
 
 impl TurnWaits for Outside {
-    fn completion(&self, session_id: &str, wait: TurnWait) -> LocalBoxFuture<'static, TurnCompletion> {
+    fn completion(
+        &self,
+        session_id: &str,
+        wait: TurnWait,
+    ) -> LocalBoxFuture<'static, TurnCompletion> {
         let ending = self.fake.later("turn", json!([session_id]));
         let ending = unless_stopped(ending, Some(wait.signal));
         Box::pin(async {
@@ -819,11 +845,20 @@ impl StartAccounts for Outside {
         Box::pin(ready(None))
     }
 
-    fn conversation_account(&self, _: &[SessionRecord], _: Option<&str>, _: bool) -> Option<Option<String>> {
+    fn conversation_account(
+        &self,
+        _: &[SessionRecord],
+        _: Option<&str>,
+        _: bool,
+    ) -> Option<Option<String>> {
         None
     }
 
-    fn resume_match(&self, _: Option<Option<&str>>, _: Option<&ResolvedAccount>) -> ResumeAccountMatch {
+    fn resume_match(
+        &self,
+        _: Option<Option<&str>>,
+        _: Option<&ResolvedAccount>,
+    ) -> ResumeAccountMatch {
         ResumeAccountMatch::None
     }
 
@@ -1006,7 +1041,11 @@ impl BackgroundMessages for Outside {
 }
 
 impl FinalReplies for Outside {
-    fn read(&self, turn: TurnOfSession, timeout_ms: f64) -> LocalBoxFuture<'static, Option<String>> {
+    fn read(
+        &self,
+        turn: TurnOfSession,
+        timeout_ms: f64,
+    ) -> LocalBoxFuture<'static, Option<String>> {
         let question = json!([turn.session_id, turn.agent_session_id, whole(timeout_ms)]);
         let reading = self.fake.later("final-reply", question);
         Box::pin(async { reading.await.unwrap().as_str().map(str::to_owned) })
@@ -1101,7 +1140,12 @@ pub(super) fn move_task(
 pub(super) struct FakeWorker;
 
 impl RetrievalCalls for FakeWorker {
-    fn send(&self, method: &'static str, params: Value, _: CallTimeout) -> Later<Result<Value, CallError>> {
+    fn send(
+        &self,
+        method: &'static str,
+        params: Value,
+        _: CallTimeout,
+    ) -> Later<Result<Value, CallError>> {
         let answer = running().ask("worker", json!([method, params]));
         Box::pin(ready(Ok(answer.unwrap())))
     }
@@ -1122,7 +1166,11 @@ pub(super) struct FakeGit;
 impl GitRuns for FakeGit {
     type Failure = &'static str;
 
-    fn run(&self, _: &str, args: &[&str]) -> impl Future<Output = Result<String, &'static str>> + Send {
+    fn run(
+        &self,
+        _: &str,
+        args: &[&str],
+    ) -> impl Future<Output = Result<String, &'static str>> + Send {
         let answer: Option<String> = running().quiet("recap-git", &args.join(" "));
         ready(answer.ok_or("It is no checkout"))
     }
@@ -1183,7 +1231,12 @@ impl Processes for NoPrograms {
 pub(super) struct NoTags;
 
 impl WslTags for NoTags {
-    fn list_in_wsl_env(&self, environment: Environment, _: &[String], _: Option<&str>) -> Environment {
+    fn list_in_wsl_env(
+        &self,
+        environment: Environment,
+        _: &[String],
+        _: Option<&str>,
+    ) -> Environment {
         environment
     }
 

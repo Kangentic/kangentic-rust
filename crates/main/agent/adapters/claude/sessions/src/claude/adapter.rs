@@ -43,8 +43,12 @@ use kangentic_agent_claude::claude::hook_manager::remove_hooks;
 use kangentic_agent_claude::claude::model_display_name::to_claude_model_argument;
 use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
 use kangentic_agent_claude::claude::subagent_usage_parser::*;
-use kangentic_agent_claude::claude::transcript_locator::{ClaudeTranscriptLocator, ClaudeTranscriptQuery};
-use kangentic_agent_claude::claude::transcript_parser::{ClaudeTranscripts, locate_claude_transcript_file};
+use kangentic_agent_claude::claude::transcript_locator::{
+    ClaudeTranscriptLocator, ClaudeTranscriptQuery,
+};
+use kangentic_agent_claude::claude::transcript_parser::{
+    ClaudeTranscripts, locate_claude_transcript_file,
+};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::{
     AgentDetector, AgentInfo, DetectOptions, DetectionServices,
@@ -55,13 +59,14 @@ use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
 use kangentic_agent_launch::accounts::FolderAccountSupport;
 use kangentic_agent_launch::conversation::{
-    CallWindow, RunTranscriptInput, TranscriptPageRead, TranscriptPageReadRequest, TranscriptTailCache,
-    resolve_run_transcript_path,
+    CallWindow, RunTranscriptInput, TranscriptPageRead, TranscriptPageReadRequest,
+    TranscriptTailCache, resolve_run_transcript_path,
 };
 use kangentic_pty_lifecycle::terminal_submit::InjectionVerifyMode;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentPermissionEntry, AnswerCapabilities, Number,
-    PermissionMode, StoredCliTarget, TranscriptEntry, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentPermissionEntry, AnswerCapabilities,
+    Number, PermissionMode, StoredCliTarget, TranscriptEntry, TranscriptToolCounts,
+    TranscriptUsage,
 };
 use serde::Serialize;
 
@@ -174,7 +179,9 @@ pub struct ClaudeAdapter {
 
 impl fmt::Debug for ClaudeAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ClaudeAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("ClaudeAdapter")
+            .finish_non_exhaustive()
     }
 }
 
@@ -191,7 +198,8 @@ impl ClaudeAdapter {
     pub const RESUME_PROMPT_DELIVERY: &'static str = "command-line";
     pub const SUPPORTS_WSL_CLI: bool = true;
     pub const REMOTE_CLI_NAME: &'static str = "claude";
-    pub const KANGENTIC_MCP: AgentDetectionInfoKangenticMcp = AgentDetectionInfoKangenticMcp::PerSession;
+    pub const KANGENTIC_MCP: AgentDetectionInfoKangenticMcp =
+        AgentDetectionInfoKangenticMcp::PerSession;
     pub const SUPPORTS_READ_ONLY_LAUNCH: bool = true;
     pub const SUPPORTS_PLAN_AUTO_APPROVAL: bool = true;
     pub const DELIVERS_SESSION_START_CONTEXT: bool = true;
@@ -207,7 +215,8 @@ impl ClaudeAdapter {
     pub const DESIGN_EFFORT: &'static str = "high";
     pub const REPORTS_RATE_LIMITS: bool = true;
     pub const SCOPES_TRANSCRIPT_READS_BY_TIME: bool = true;
-    pub const PASTED_IMAGE_NATIVE_EXTENSIONS: [&'static str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
+    pub const PASTED_IMAGE_NATIVE_EXTENSIONS: [&'static str; 5] =
+        ["png", "jpg", "jpeg", "gif", "webp"];
     pub const PASTED_IMAGE_REFERENCE_TEMPLATE: &'static str = "Read this image: {path} ";
     pub const PERMISSIONS: [(PermissionMode, &'static str); 6] = [
         (PermissionMode::Plan, "Plan (Read-Only)"),
@@ -366,9 +375,14 @@ impl ClaudeAdapter {
         data.contains("\x1b[?25l")
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         let info = self.detector.detect(override_path, options).await;
-        if let Some(path) = filled(info.path.as_deref()).filter(|_| info.found && !info.remembered) {
+        if let Some(path) = filled(info.path.as_deref()).filter(|_| info.found && !info.remembered)
+        {
             self.versions.note(path, info.version.as_deref());
         }
         info
@@ -380,7 +394,11 @@ impl ClaudeAdapter {
     }
 
     /// `discoverCapabilities(cliPath, forceRefresh)`: what the help says is kept until the CLI is another one.
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         let known = held(&self.known_help)
             .clone()
             .filter(|(known, _)| known == cli_path);
@@ -412,16 +430,24 @@ impl ClaudeAdapter {
         place: Option<&CliPlace>,
     ) -> Result<(), EnsureTrustError> {
         if let Some(CliPlace::Ssh(host)) = place {
-            return Ok(ensure_remote_claude_spawn_config(&self.machine, working_directory, host).await?);
+            return Ok(
+                ensure_remote_claude_spawn_config(&self.machine, working_directory, host).await?,
+            );
         }
-        Ok(self.trust.ensure_spawn_config(working_directory, place).await?)
+        Ok(self
+            .trust
+            .ensure_spawn_config(working_directory, place)
+            .await?)
     }
 
     /// `buildCommand(options)`. It writes the files of the session.
     ///
     /// # Errors
     /// When one of them cannot be written.
-    pub fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, ClaudeCommandError> {
+    pub fn build_command(
+        &self,
+        options: &SpawnCommandOptions,
+    ) -> Result<String, ClaudeCommandError> {
         self.commands.build(options)
     }
 
@@ -438,7 +464,10 @@ impl ClaudeAdapter {
                 .hyperlink_environment(options, &environment)
                 .unwrap_or_default(),
         );
-        variables.extend(self.commands.account_dialog_environment(options, &environment));
+        variables.extend(
+            self.commands
+                .account_dialog_environment(options, &environment),
+        );
         variables
     }
 
@@ -447,7 +476,8 @@ impl ClaudeAdapter {
     #[must_use]
     pub fn first_prompt_may_be_typed(&self, options: &SpawnCommandOptions) -> bool {
         let environment = (self.machine.environment)();
-        self.commands.draws_in_alternate_screen(options, &environment)
+        self.commands
+            .draws_in_alternate_screen(options, &environment)
     }
 
     /// `removeHooks(directory)`
@@ -536,9 +566,12 @@ impl ClaudeAdapter {
         attributed_message_ids: &mut IndexSet<String>,
     ) -> ParsedTranscriptWindow {
         let source_path = self.locator.resolve(query);
-        let window =
-            self.transcripts
-                .parse_window(&source_path, start_byte, max_bytes, attributed_message_ids);
+        let window = self.transcripts.parse_window(
+            &source_path,
+            start_byte,
+            max_bytes,
+            attributed_message_ids,
+        );
         ParsedTranscriptWindow {
             entries: window.entries,
             next_byte_offset: window.next_byte_offset,
@@ -557,7 +590,12 @@ impl ClaudeAdapter {
         start_byte: u64,
     ) -> Option<Vec<QueuedUserMessage>> {
         let path = self.locator.resolve(query);
-        read_claude_queued_user_messages(&*self.machine.disk, Some(&path), start_byte, &self.machine.zone)
+        read_claude_queued_user_messages(
+            &*self.machine.disk,
+            Some(&path),
+            start_byte,
+            &self.machine.zone,
+        )
     }
 
     /// `readTranscriptPage(...)`
@@ -567,13 +605,20 @@ impl ClaudeAdapter {
         query: &ClaudeTranscriptQuery,
         request: &TranscriptPageReadRequest,
     ) -> TranscriptPageRead {
-        self.transcripts.read_page(&self.locator.resolve(query), request)
+        self.transcripts
+            .read_page(&self.locator.resolve(query), request)
     }
 
     /// `statSubagentTranscripts(...)`
     #[must_use]
-    pub fn subagent_signature(&self, query: &ClaudeTranscriptQuery) -> Option<SubagentTranscriptSignature> {
-        stat_claude_subagent_dir(&self.machine, &locate_claude_subagent_dir(&self.locator, query))
+    pub fn subagent_signature(
+        &self,
+        query: &ClaudeTranscriptQuery,
+    ) -> Option<SubagentTranscriptSignature> {
+        stat_claude_subagent_dir(
+            &self.machine,
+            &locate_claude_subagent_dir(&self.locator, query),
+        )
     }
 
     /// `parseSubagentUsage(...)`
@@ -654,7 +699,9 @@ impl ClaudeAdapter {
     #[must_use]
     pub fn verify_command(&self, injection: &CommandInjection) -> bool {
         let agent_session_id = filled(injection.agent_session_id.as_deref());
-        let (Some(agent_session_id), Some(cwd)) = (agent_session_id, filled(injection.cwd.as_deref())) else {
+        let (Some(agent_session_id), Some(cwd)) =
+            (agent_session_id, filled(injection.cwd.as_deref()))
+        else {
             return false;
         };
         let place = injection.cli_target.as_ref().and_then(place_from_stored);

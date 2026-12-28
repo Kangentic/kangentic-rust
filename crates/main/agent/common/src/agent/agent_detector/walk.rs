@@ -103,7 +103,9 @@ impl Unanswered {
         match self.reason {
             FailureReason::Missing => "the file does not exist on disk".to_owned(),
             FailureReason::ProbeFailed => format!("its --version probe failed ({detail})"),
-            FailureReason::EmptyOutput => "its --version exited without printing anything".to_owned(),
+            FailureReason::EmptyOutput => {
+                "its --version exited without printing anything".to_owned()
+            }
             FailureReason::UnrecognizedOutput => format!(
                 "its --version output did not match this agent (likely a different tool publishing the same name): \"{detail}\""
             ),
@@ -113,7 +115,10 @@ impl Unanswered {
 
 /// `isHostUnanswered(error)`
 const fn is_host_unanswered(error: &ExecError) -> bool {
-    matches!(error, ExecError::HostTimeout { .. } | ExecError::HostExited(_))
+    matches!(
+        error,
+        ExecError::HostTimeout { .. } | ExecError::HostExited(_)
+    )
 }
 
 /// `isProbeTimeout(error)`
@@ -215,7 +220,11 @@ fn detected(info: AgentInfo, keep: bool) -> Arc<Detected> {
 
 impl Detector {
     /// `performDetection(overridePath, walk)`
-    pub(super) async fn perform_detection(&self, override_path: &str, walk: &mut Walk) -> Arc<Detected> {
+    pub(super) async fn perform_detection(
+        &self,
+        override_path: &str,
+        walk: &mut Walk,
+    ) -> Arc<Detected> {
         if override_path.is_empty() {
             return self.detect_on_this_computer(walk).await;
         }
@@ -226,7 +235,9 @@ impl Detector {
         let failure = match self.probe_version(override_path, walk).await {
             Ok(probe) => {
                 let version = probe.description();
-                tracing::info!("[agent-detect] {name}: found via override {override_path} ({version})");
+                tracing::info!(
+                    "[agent-detect] {name}: found via override {override_path} ({version})"
+                );
                 return self.found_at(override_path, probe.version).await;
             }
             Err(failure) => failure,
@@ -269,7 +280,9 @@ impl Detector {
                 match self.probe_version(path, walk).await {
                     Ok(probe) => {
                         let version = probe.description();
-                        tracing::info!("[agent-detect] {name}: found via PATH at {path} ({version})");
+                        tracing::info!(
+                            "[agent-detect] {name}: found via PATH at {path} ({version})"
+                        );
                         return self.found_at(path, probe.version).await;
                     }
                     Err(failure) => {
@@ -388,7 +401,12 @@ impl Detector {
         }
     }
 
-    fn record_probe(&self, key: ProbeKey, files: Vec<ProbeFileIdentity>, outcome: RememberedProbeOutcome) {
+    fn record_probe(
+        &self,
+        key: ProbeKey,
+        files: Vec<ProbeFileIdentity>,
+        outcome: RememberedProbeOutcome,
+    ) {
         self.services.store.record_probe(RememberedProbe {
             detector: key.detector,
             args: key.args,
@@ -473,11 +491,14 @@ impl Detector {
             Ok(output) => output,
             Err(error) => {
                 let (detail, transient) = match &error {
-                    CliRunError::Exec(error) => (describe_wsl_failure(error), is_host_unanswered(error)),
+                    CliRunError::Exec(error) => {
+                        (describe_wsl_failure(error), is_host_unanswered(error))
+                    }
                     other => (other.to_string(), false),
                 };
                 let detail = truncate(&detail);
-                let description = format!("{override_path} failed its version probe in WSL ({detail})");
+                let description =
+                    format!("{override_path} failed its version probe in WSL ({detail})");
                 return self.wsl_override_not_found(&description, not_found(detail), transient);
             }
         };
@@ -486,15 +507,25 @@ impl Detector {
         let parsed = parsed.and_then(|raw| (self.config.parse_version)(raw));
         if let Some(version) = parsed.filter(|version| !version.is_empty()) {
             let linux_cli_path = target.linux_cli_path();
-            tracing::info!("[agent-detect] {name}: found in WSL {distro} at {linux_cli_path} ({version})");
-            self.record_probe(key, Vec::new(), RememberedProbeOutcome::version(version.clone()));
+            tracing::info!(
+                "[agent-detect] {name}: found in WSL {distro} at {linux_cli_path} ({version})"
+            );
+            self.record_probe(
+                key,
+                Vec::new(),
+                RememberedProbeOutcome::version(version.clone()),
+            );
             return detected(found(version), true);
         }
         let detail = if raw.is_empty() {
             "empty output".to_owned()
         } else {
             let detail = first_line(raw);
-            self.record_probe(key, Vec::new(), RememberedProbeOutcome::failure(detail.clone()));
+            self.record_probe(
+                key,
+                Vec::new(),
+                RememberedProbeOutcome::failure(detail.clone()),
+            );
             detail
         };
         let description = format!("{override_path} did not produce a version ({detail})");
@@ -518,13 +549,21 @@ impl Detector {
     }
 
     /// `wslOverrideNotFound(description, result, transient)`
-    fn wsl_override_not_found(&self, description: &str, info: AgentInfo, transient: bool) -> Arc<Detected> {
+    fn wsl_override_not_found(
+        &self,
+        description: &str,
+        info: AgentInfo,
+        transient: bool,
+    ) -> Arc<Detected> {
         let note = if transient {
             format!(". {NOT_CACHED_NOTE}")
         } else {
             String::new()
         };
-        tracing::warn!("[agent-detect] {}: {description}{note}", self.config.binary_name);
+        tracing::warn!(
+            "[agent-detect] {}: {description}{note}",
+            self.config.binary_name
+        );
         detected(info, !transient)
     }
 
@@ -540,7 +579,11 @@ impl Detector {
     }
 
     /// `probeVersion(candidatePath, walk)`
-    async fn probe_version(&self, candidate_path: &str, walk: &mut Walk) -> Result<Answered, Unanswered> {
+    async fn probe_version(
+        &self,
+        candidate_path: &str,
+        walk: &mut Walk,
+    ) -> Result<Answered, Unanswered> {
         if !self.exists(candidate_path).await {
             return Err(Unanswered {
                 reason: FailureReason::Missing,
@@ -564,7 +607,9 @@ impl Detector {
         if walk.allow_remembered
             && let Some(files_before) = &files_before
         {
-            let stored = store.remembered_probe(&self.probe_key(candidate_path)).await;
+            let stored = store
+                .remembered_probe(&self.probe_key(candidate_path))
+                .await;
             if let Some(stored) = stored.filter(|stored| stored.files == *files_before) {
                 walk.used_memory = true;
                 return match stored.outcome {
@@ -627,7 +672,14 @@ impl Detector {
             launch,
         };
         let services = &self.services;
-        let ask = |request| exec_version(&services.off_main, candidate_path, request, services.platform);
+        let ask = |request| {
+            exec_version(
+                &services.off_main,
+                candidate_path,
+                request,
+                services.platform,
+            )
+        };
         match ask(request).await {
             Err(error) if is_probe_timeout(&error) => {
                 ask(VersionRequest {

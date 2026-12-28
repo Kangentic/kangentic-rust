@@ -36,7 +36,9 @@ pub async fn migrate_resume_cwd_if_renamed(resume: ResumeFolders<'_>) {
         return;
     };
     let platform = resume.platform;
-    if is_same_path(old_cwd, resume.new_cwd, platform) || !is_own_worktree(old_cwd, project_path, platform) {
+    if is_same_path(old_cwd, resume.new_cwd, platform)
+        || !is_own_worktree(old_cwd, project_path, platform)
+    {
         return;
     }
     if let Err(error) = migrate(resume, agent_session_id, old_cwd).await {
@@ -50,7 +52,11 @@ pub async fn migrate_resume_cwd_if_renamed(resume: ResumeFolders<'_>) {
 /// Whether a folder is a direct child of the project's worktrees. Moving the conversations of any other folder, such
 /// as the project's own, would take those of other tasks along.
 fn is_own_worktree(folder: &str, project_path: &str, platform: Platform) -> bool {
-    let worktrees = platform.join(&[&platform.resolve(&[project_path]), ".kangentic", "worktrees"]);
+    let worktrees = platform.join(&[
+        &platform.resolve(&[project_path]),
+        ".kangentic",
+        "worktrees",
+    ]);
     let relative = platform.relative(&worktrees, &platform.resolve(&[folder]));
     !relative.is_empty()
         && !relative.starts_with("..")
@@ -58,7 +64,11 @@ fn is_own_worktree(folder: &str, project_path: &str, platform: Platform) -> bool
         && !relative.contains(platform.separator())
 }
 
-async fn migrate(resume: ResumeFolders<'_>, agent_session_id: &str, old_cwd: &str) -> Result<(), Caught> {
+async fn migrate(
+    resume: ResumeFolders<'_>,
+    agent_session_id: &str,
+    old_cwd: &str,
+) -> Result<(), Caught> {
     let ResumeFolders {
         agent,
         new_cwd,
@@ -67,7 +77,9 @@ async fn migrate(resume: ResumeFolders<'_>, agent_session_id: &str, old_cwd: &st
     } = resume;
     let locating = agent
         .locate_resume_history_file(agent_session_id, new_cwd, place)
-        .unwrap_or_else(|| agent.locate_session_history_file(agent_session_id, new_cwd, place, None));
+        .unwrap_or_else(|| {
+            agent.locate_session_history_file(agent_session_id, new_cwd, place, None)
+        });
     if given(locating.await?.as_deref()).is_some() {
         return Ok(());
     }
@@ -76,7 +88,9 @@ async fn migrate(resume: ResumeFolders<'_>, agent_session_id: &str, old_cwd: &st
             CliPlace::Ssh(host) => format!("host {}", host.host_id),
             CliPlace::Wsl(wsl) => format!("WSL distro {}", wsl.distro),
         };
-        tracing::warn!("[RESUME_MIGRATE] Session history {old_cwd} -> {new_cwd} is in {place}; not migrated");
+        tracing::warn!(
+            "[RESUME_MIGRATE] Session history {old_cwd} -> {new_cwd} is in {place}; not migrated"
+        );
         return Ok(());
     }
     match agent.on_project_relocated(old_cwd, new_cwd) {

@@ -28,8 +28,8 @@ impl SessionManager {
     /// When the start itself would be refused.
     pub async fn open_ready_shell(&self, start: StartInput) -> Result<(), StartError> {
         let shell = start.input.shell.as_deref();
-        let is_elsewhere =
-            start.input.remote.is_some() || shell.is_some_and(|shell| parse_wsl_shell_spec(shell).is_some());
+        let is_elsewhere = start.input.remote.is_some()
+            || shell.is_some_and(|shell| parse_wsl_shell_spec(shell).is_some());
         if self.is_shutting_down() || is_elsewhere {
             return Ok(());
         }

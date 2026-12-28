@@ -134,7 +134,9 @@ impl Settle {
                 None
             };
         }
-        let is_stacked = session.pending_repaint.is_some_and(|repaint| repaint.is_stacked);
+        let is_stacked = session
+            .pending_repaint
+            .is_some_and(|repaint| repaint.is_stacked);
         if has_redraw {
             if !is_stacked {
                 return Some(SettleReason::Marker);

@@ -18,8 +18,8 @@ use crate::error::RemoteError;
 use crate::lock;
 use crate::node_error::{file_error, start_error};
 use crate::process::{
-    ProgramEvent, ProgramExit, ProgramInput, ProgramStart, ProgramStarter, ProgramStop, ProgramWrite,
-    ProgramWriter, ProgramWrites, RunningProgram, StopMode,
+    ProgramEvent, ProgramExit, ProgramInput, ProgramStart, ProgramStarter, ProgramStop,
+    ProgramWrite, ProgramWriter, ProgramWrites, RunningProgram, StopMode,
 };
 
 #[cfg(windows)]
@@ -105,7 +105,13 @@ impl SystemPrograms {
         has_ended.store(true, Ordering::Release);
         let exit = match ended {
             Ok(status) => exit_of(status),
-            Err(error) => return tell(&events, ProgramEvent::Failed(file_error(&error, "wait", None))).await,
+            Err(error) => {
+                return tell(
+                    &events,
+                    ProgramEvent::Failed(file_error(&error, "wait", None)),
+                )
+                .await;
+            }
         };
         tell(&events, ProgramEvent::Exited(exit.clone())).await;
         finished(output).await;
@@ -119,7 +125,8 @@ impl SystemPrograms {
             ProgramInput::Written => Stdio::piped(),
             ProgramInput::File(path) => {
                 let shown = path.to_string_lossy();
-                let file = File::open(path).map_err(|error| file_error(&error, "open", Some(&shown)))?;
+                let file =
+                    File::open(path).map_err(|error| file_error(&error, "open", Some(&shown)))?;
                 Stdio::from(file)
             }
         };
@@ -275,7 +282,9 @@ fn exit_of(status: ExitStatus) -> ProgramExit {
         // Node gives a signal it has no name for as the exit code 0.
         (None, signal) => signal
             .and_then(session::signal_name)
-            .map_or(ProgramExit::Code(0), |name| ProgramExit::Signal(name.to_owned())),
+            .map_or(ProgramExit::Code(0), |name| {
+                ProgramExit::Signal(name.to_owned())
+            }),
     }
 }
 
@@ -306,7 +315,10 @@ mod tests {
     /// This test program, asked for what `args` say.
     fn itself(args: &[&str], input: ProgramInput) -> ProgramStart {
         ProgramStart {
-            program: std::env::current_exe().unwrap().to_string_lossy().into_owned(),
+            program: std::env::current_exe()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned(),
             args: args.iter().map(|arg| (*arg).to_owned()).collect(),
             folder: None,
             env: std::env::vars().collect(),
@@ -372,7 +384,10 @@ mod tests {
         assert!(events.contains(&ProgramEvent::OutputEnded));
         assert!(events.contains(&ProgramEvent::ErrorOutputEnded));
         assert!(events.contains(&ProgramEvent::Exited(ProgramExit::Code(0))));
-        assert_eq!(events.last(), Some(&ProgramEvent::Closed(ProgramExit::Code(0))));
+        assert_eq!(
+            events.last(),
+            Some(&ProgramEvent::Closed(ProgramExit::Code(0)))
+        );
         assert_eq!(*lock(&stops), []);
     }
 
@@ -407,7 +422,9 @@ mod tests {
 
         let folder = tempfile::tempdir().unwrap();
         let file: PathBuf = folder.path().join("missing.tar.gz");
-        let program = programs.start(itself(&[], ProgramInput::File(file))).unwrap();
+        let program = programs
+            .start(itself(&[], ProgramInput::File(file)))
+            .unwrap();
         let events = all_of(program).await;
         let [ProgramEvent::Failed(error)] = events.as_slice() else {
             panic!("{events:?}");
@@ -423,7 +440,9 @@ mod tests {
     #[tokio::test]
     async fn a_stop_waits_for_the_start() {
         let (programs, stops) = programs();
-        let program = programs.start(itself(&["--list"], ProgramInput::Closed)).unwrap();
+        let program = programs
+            .start(itself(&["--list"], ProgramInput::Closed))
+            .unwrap();
         program.stop.stop(StopMode::Tree);
         program.stop.stop(StopMode::TreeNow);
         program.stop.stop(StopMode::Tree);

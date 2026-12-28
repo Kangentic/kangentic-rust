@@ -177,7 +177,10 @@ impl Cursors {
             let (index, gone) = (winner.index, loser.index);
             let mut selection = winner.selection;
             if winner.selection != loser.selection {
-                let all = Range::new(range.start.min(next_range.start), range.end.max(next_range.end));
+                let all = Range::new(
+                    range.start.min(next_range.start),
+                    range.end.max(next_range.end),
+                );
                 // Except that the one added last says which end the cursor is at.
                 let model = if gone == self.last {
                     self.last = index;
@@ -195,7 +198,10 @@ impl Cursors {
             }
             cursors[gone] = None;
             if gone == self.last {
-                self.last = cursors[..gone].iter().rposition(Option::is_some).unwrap_or(0);
+                self.last = cursors[..gone]
+                    .iter()
+                    .rposition(Option::is_some)
+                    .unwrap_or(0);
             }
             *current = Placed { index, selection };
         }
@@ -212,7 +218,10 @@ impl Cursors {
         if selections.peek().is_none() {
             return self.clone();
         }
-        self.with(page, selections.map(|selection| Cursor::new(page, selection)))
+        self.with(
+            page,
+            selections.map(|selection| Cursor::new(page, selection)),
+        )
     }
 
     /// The same places after the rows have changed.
@@ -307,7 +316,8 @@ impl Cursors {
             Stretch::Left => (row, (column - 1).max(0)),
             Stretch::Right => {
                 let rows = from.0.min(row)..=from.0.max(row);
-                let ends = rows.map(|row| page.columns_left_of(Position::new(row, page.last_column(row))));
+                let ends =
+                    rows.map(|row| page.columns_left_of(Position::new(row, page.last_column(row))));
                 let is_within = ends.max().is_some_and(|widest| column < widest);
                 (row, column + i64::from(is_within))
             }
@@ -321,7 +331,13 @@ impl Cursors {
     fn with_block(&self, page: Page, block: Block) -> (Self, Shown) {
         let Block { from, to } = block;
         let goes_up = from.0 > to.0;
-        let row = |index: usize| if goes_up { from.0 - index } else { from.0 + index };
+        let row = |index: usize| {
+            if goes_up {
+                from.0 - index
+            } else {
+                from.0 + index
+            }
+        };
         let rows = (0..=from.0.abs_diff(to.0)).map(row);
         let piece = |row: usize| {
             let at = |columns: i64| Position::new(row, page.column_near(row, columns));
@@ -348,7 +364,13 @@ impl Cursors {
         (new, if goes_up { Shown::First } else { Shown::Last })
     }
 
-    fn with_block_to(&self, page: Page, place: Position, held: Held, goes_on: bool) -> (Self, Shown) {
+    fn with_block_to(
+        &self,
+        page: Page,
+        place: Position,
+        held: Held,
+        goes_on: bool,
+    ) -> (Self, Shown) {
         let in_text = page.rows.to_text(page.text, place);
         let row = page.valid_in_rows(place, in_text).line;
         let to = (row, held.columns);
@@ -447,6 +469,10 @@ impl Cursors {
 impl Page<'_> {
     /// How many columns are left of a place in a row.
     pub(super) fn columns_left_of(self, place: Position) -> i64 {
-        visible_column(&self.units(place.line), place.column - 1, self.text.tab_size())
+        visible_column(
+            &self.units(place.line),
+            place.column - 1,
+            self.text.tab_size(),
+        )
     }
 }

@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use kangentic_activity_tracking::Timers;
 use kangentic_pty_host::client::transport::{
-    HearEvent, HostAnswer, HostLifecycle, HostTransport, LateEnd, OnLate, RequestOptions, TakeAnswer,
+    HearEvent, HostAnswer, HostLifecycle, HostTransport, LateEnd, OnLate, RequestOptions,
+    TakeAnswer,
 };
 use kangentic_pty_host::protocol::{HostCommand, HostRequest};
 use kangentic_pty_host::request_errors::HostRequestError;
@@ -56,7 +57,9 @@ fn default_answer(method: &str, params: &Value) -> Option<Value> {
         "drainWrites" => json!(true),
         "getPromptDraft" | "closeProject" | "remote" => Value::Null,
         "getScrollback" | "getRawScrollback" | "getSerializedFrame" => json!(""),
-        "getSeedFrame" => json!({ "frame": "", "barrierOffset": 0, "settleMs": 0, "serializeMs": 0 }),
+        "getSeedFrame" => {
+            json!({ "frame": "", "barrierOffset": 0, "settleMs": 0, "serializeMs": 0 })
+        }
         "getScrollbackForRenderer" => json!({ "sentToPort": true }),
         "awaitAgentExit" => json!({ "found": [], "stillRunning": [], "waitedMs": 0 }),
         "getDiagnostics" => json!({ "pipeline": [], "dimensions": [] }),
@@ -88,7 +91,10 @@ impl PlayedHost {
     /// The host tells this on its own.
     pub fn tell(&self, event: Value) {
         let listener = self.listener.lock().unwrap().clone().unwrap();
-        listener(serde_json::from_value(event.clone()).unwrap_or_else(|error| panic!("{error}: {event}")));
+        listener(
+            serde_json::from_value(event.clone())
+                .unwrap_or_else(|error| panic!("{error}: {event}")),
+        );
     }
 
     /// The terminal that the session had last ends.
@@ -119,7 +125,10 @@ impl PlayedHost {
     }
 
     pub fn set_answers(&self, method: &str, answers: VecDeque<PlayedAnswer>) {
-        self.answers.lock().unwrap().insert(method.to_owned(), answers);
+        self.answers
+            .lock()
+            .unwrap()
+            .insert(method.to_owned(), answers);
     }
 
     fn next_answer(&self, method: &str, params: &Value) -> PlayedAnswer {

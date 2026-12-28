@@ -17,7 +17,9 @@ impl BoardTaskIndex {
     pub fn new(tasks: &[Task]) -> Self {
         let places = tasks.iter().enumerate();
         Self {
-            places: places.map(|(place, task)| (task.id.clone(), place)).collect(),
+            places: places
+                .map(|(place, task)| (task.id.clone(), place))
+                .collect(),
         }
     }
 

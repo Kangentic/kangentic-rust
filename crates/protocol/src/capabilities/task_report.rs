@@ -98,7 +98,11 @@ fn read_list<T>(
         .collect()
 }
 
-fn list_in<'a>(report: &'a Record, field: &str, context: &str) -> Result<&'a [Value], PayloadError> {
+fn list_in<'a>(
+    report: &'a Record,
+    field: &str,
+    context: &str,
+) -> Result<&'a [Value], PayloadError> {
     required_list(
         report,
         field,
@@ -167,7 +171,11 @@ fn changes(value: Option<&Value>) -> Result<Option<TaskReportChanges>, PayloadEr
     let changes = match value {
         None | Some(Value::Null) => return Ok(None),
         Some(Value::Object(changes)) => changes,
-        Some(_) => return Err(PayloadError::new("task report changes must be an object or null")),
+        Some(_) => {
+            return Err(PayloadError::new(
+                "task report changes must be an object or null",
+            ));
+        }
     };
     let files = read_list(list_in(changes, "files", "task report changes")?, file)?;
     let totals = changes
@@ -186,13 +194,20 @@ fn changes(value: Option<&Value>) -> Result<Option<TaskReportChanges>, PayloadEr
         file_count: count_of(changes, "fileCount", &files),
         files,
         totals,
-        empty_reason: changes.lenient("emptyReason", named(TaskReportChangesEmptyReason::from_wire)),
+        empty_reason: changes.lenient(
+            "emptyReason",
+            named(TaskReportChangesEmptyReason::from_wire),
+        ),
     }))
 }
 
 /// A state from a newer desktop reads as pending.
 fn summary_state(value: Option<&Value>) -> TaskReportSummaryState {
-    let member = |field: &str| value.and_then(|state| state.get(field)).and_then(Value::as_str);
+    let member = |field: &str| {
+        value
+            .and_then(|state| state.get(field))
+            .and_then(Value::as_str)
+    };
     match (member("kind"), member("text")) {
         (Some("written"), Some(text)) => TaskReportSummaryState::Written {
             text: text.to_owned(),

@@ -8,7 +8,8 @@ use kangentic_diff_editor::view::coloring::Coloring;
 use kangentic_diff_editor::view::cursor::Selection;
 use kangentic_diff_editor::view::line::SpaceSigns;
 use kangentic_diff_editor::view::overlays::{
-    Decoration, Frame, Look, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths, marks_in_view,
+    Decoration, Frame, Look, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths,
+    marks_in_view,
 };
 use kangentic_diff_editor::view::pane::{Font, Owner, Pane, PaneOptions};
 use kangentic_diff_editor::view::rows::Rows;
@@ -119,7 +120,8 @@ fn draws_as_recorded(recording: &str, is_linux: bool) {
             half: 7.0,
             full: 14.0,
         };
-        let breaks = |line| Breaks::new(text.line(line), Vec::new(), text.tab_size(), column, widths);
+        let breaks =
+            |line| Breaks::new(text.line(line), Vec::new(), text.tab_size(), column, widths);
         let mut rows = Rows::new((1..=text.count()).map(breaks).collect());
         let hidden: Vec<(usize, usize)> = case.argument(2);
         rows.hide(
@@ -132,7 +134,10 @@ fn draws_as_recorded(recording: &str, is_linux: bool) {
         let marks = marks
             .into_iter()
             .map(|(line, column, end_line, end_column, name, order)| {
-                let range = Range::new(Position::new(line, column), Position::new(end_line, end_column));
+                let range = Range::new(
+                    Position::new(line, column),
+                    Position::new(end_line, end_column),
+                );
                 let look = Rc::new(look(&name, order));
                 Decoration { range, look }
             });
@@ -150,7 +155,8 @@ fn draws_as_recorded(recording: &str, is_linux: bool) {
                     .collect();
                 let selections = [[anchor_line, anchor, line, column]].into_iter();
                 let selections = selections.chain(others.iter().copied());
-                let on_rows = |line, column| rows.to_rows(&text, Position::new(line, column), Side::Either);
+                let on_rows =
+                    |line, column| rows.to_rows(&text, Position::new(line, column), Side::Either);
                 let selections: Vec<Selection> = selections
                     .map(|[anchor_line, anchor, line, column]| Selection {
                         anchor: on_rows(anchor_line, anchor),

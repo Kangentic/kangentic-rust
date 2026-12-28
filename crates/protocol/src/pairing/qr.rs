@@ -87,7 +87,10 @@ pub fn encode_pairing_qr_payload(payload: &PairingQrPayload) -> Result<String, P
     if body.len() > MAX_PAYLOAD_LENGTH {
         return Err(PairingQrError::TooLargeToEncode);
     }
-    Ok(format!("{PAIRING_URI_SCHEME}://{}", base64_url_encode(&body)))
+    Ok(format!(
+        "{PAIRING_URI_SCHEME}://{}",
+        base64_url_encode(&body)
+    ))
 }
 
 /// Takes a text off the front of `rest`: its length, then its bytes.

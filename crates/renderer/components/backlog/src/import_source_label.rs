@@ -40,7 +40,8 @@ fn looks_like_host(segment: &str) -> bool {
 fn has_scheme(text: &str) -> bool {
     text.split_once("://").is_some_and(|(scheme, _)| {
         let is_scheme_byte = |byte: u8| byte.is_ascii_alphanumeric() || b"+.-".contains(&byte);
-        scheme.starts_with(|first: char| first.is_ascii_alphabetic()) && scheme.bytes().all(is_scheme_byte)
+        scheme.starts_with(|first: char| first.is_ascii_alphabetic())
+            && scheme.bytes().all(is_scheme_byte)
     })
 }
 
@@ -68,10 +69,14 @@ pub fn label_from_source_text(text: &str) -> String {
     let is_link = has_scheme || segments.first().is_some_and(|first| looks_like_host(first));
     let first_path_index = usize::from(is_link) + usize::from(has_scheme);
     let path = segments.iter().skip(first_path_index).rev();
-    let mut names = path.map(|segment| without_git_ending(segment)).filter(|segment| {
-        let is_generic =
-            || js::is_digits(segment) || GENERIC_SEGMENTS.contains(&segment.to_lowercase().as_str());
-        !(segment.is_empty() || is_drive(segment) || (is_link && is_generic()))
-    });
+    let mut names = path
+        .map(|segment| without_git_ending(segment))
+        .filter(|segment| {
+            let is_generic = || {
+                js::is_digits(segment)
+                    || GENERIC_SEGMENTS.contains(&segment.to_lowercase().as_str())
+            };
+            !(segment.is_empty() || is_drive(segment) || (is_link && is_generic()))
+        });
     names.next().unwrap_or_default().to_owned()
 }

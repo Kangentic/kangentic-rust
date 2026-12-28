@@ -8,7 +8,9 @@ use kangentic_agent_launch::conversation::{
     TranscriptPage, TranscriptPageRead, TranscriptPageReadRequest, TruncatedHistory,
     prepend_truncation_marker,
 };
-use kangentic_shared_types::{TranscriptEntry, TranscriptPageDirection, TranscriptPageUnavailableReason};
+use kangentic_shared_types::{
+    TranscriptEntry, TranscriptPageDirection, TranscriptPageUnavailableReason,
+};
 
 /// The end of a conversation.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -43,7 +45,11 @@ impl<Key: MessageKey> Extents<Key> {
     pub fn new(sizes: impl IntoIterator<Item = (Key, u64)>) -> Self {
         let mut position = 0;
         let extents = sizes.into_iter().map(|(key, size)| {
-            let extent = MessageExtent { key, size, position };
+            let extent = MessageExtent {
+                key,
+                size,
+                position,
+            };
             position += size;
             extent
         });
@@ -64,7 +70,10 @@ impl<Key: MessageKey> Extents<Key> {
         index.unwrap_or(self.0.len())
     }
 
-    #[expect(clippy::len_without_is_empty, reason = "who asks for none compares with 0")]
+    #[expect(
+        clippy::len_without_is_empty,
+        reason = "who asks for none compares with 0"
+    )]
     pub fn len(&self) -> usize {
         self.0.len()
     }
@@ -125,7 +134,12 @@ impl<Key: MessageKey> Extents<Key> {
         let total_position = self.total();
         let entries = read(start..end)?;
         Ok(TranscriptTail {
-            entries: prepend_truncation_marker(entries, self.start_of(start), total_position, Some(&history)),
+            entries: prepend_truncation_marker(
+                entries,
+                self.start_of(start),
+                total_position,
+                Some(&history),
+            ),
             total_position,
         })
     }
@@ -143,7 +157,10 @@ impl<Key: MessageKey> Extents<Key> {
             return Ok(TranscriptPageRead::Unavailable(reason));
         };
         let source_token = source_token(first);
-        let asked_token = request.source_token.as_deref().filter(|token| !token.is_empty());
+        let asked_token = request
+            .source_token
+            .as_deref()
+            .filter(|token| !token.is_empty());
         if asked_token.is_some_and(|asked| asked != source_token) {
             return Ok(TranscriptPageRead::Reset);
         }
@@ -165,7 +182,11 @@ impl<Key: MessageKey> Extents<Key> {
     }
 
     /// The messages of the page. `None` for a cursor the conversation does not have.
-    fn page_range(&self, request: &TranscriptPageReadRequest, until_index: usize) -> Option<Range<usize>> {
+    fn page_range(
+        &self,
+        request: &TranscriptPageReadRequest,
+        until_index: usize,
+    ) -> Option<Range<usize>> {
         let max_bytes = request.max_bytes.max(1);
         let fits = |from, to| self.span(from, to) <= max_bytes;
         let cursor = || self.index_of_cursor(request.cursor.as_deref());

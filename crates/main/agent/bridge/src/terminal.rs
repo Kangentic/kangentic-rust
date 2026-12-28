@@ -4,7 +4,9 @@ use std::rc::Rc;
 
 use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_launch::terminal::ProgramStatusParser;
-use kangentic_pty_host::core::agent::{OutputActivity, StreamParser, StreamTelemetry, TerminalAgent};
+use kangentic_pty_host::core::agent::{
+    OutputActivity, StreamParser, StreamTelemetry, TerminalAgent,
+};
 use kangentic_shared_types::ProgramStatusFacts;
 
 /// An agent whose output is read. What it lacks stays as [`Reader::of`] has it.

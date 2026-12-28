@@ -68,7 +68,10 @@ impl YAxis {
     fn new(values: Vec<f64>, up: impl Fn(f64) -> f64) -> Self {
         let ticks = values
             .into_iter()
-            .map(|value| Tick { value, at: up(value) })
+            .map(|value| Tick {
+                value,
+                at: up(value),
+            })
             .collect();
         Self { ticks }
     }
@@ -88,7 +91,10 @@ impl YAxis {
     /// The lines of the grid: one for each label that shows, and the two edges of the plot.
     #[must_use]
     pub fn lines(&self, plot: Area, labels: &[Shown]) -> Vec<f64> {
-        let mut lines: Vec<f64> = labels.iter().map(|label| self.ticks[label.index].at).collect();
+        let mut lines: Vec<f64> = labels
+            .iter()
+            .map(|label| self.ticks[label.index].at)
+            .collect();
         for edge in [plot.y, plot.bottom()] {
             if !lines.contains(&edge) {
                 lines.push(edge);
@@ -153,7 +159,10 @@ impl Moves for Bars {
                         },
                     ),
                 };
-                Bar { area, ..bar.clone() }
+                Bar {
+                    area,
+                    ..bar.clone()
+                }
             })
             .collect();
         Self(bars)
@@ -196,7 +205,11 @@ impl BarLayout {
         );
 
         let count = rows.len() as f64;
-        let band = if rows.is_empty() { 0.0 } else { plot.width / count };
+        let band = if rows.is_empty() {
+            0.0
+        } else {
+            plot.width / count
+        };
         let start = |index: usize| {
             // d3's band scale leaves half of what rounding took at each side.
             let left = plot.x + (plot.width - band * count) * 0.5;
@@ -229,7 +242,9 @@ impl BarLayout {
         Self {
             field: Field {
                 plot,
-                buckets: (0..rows.len()).map(|index| start(index) + band / 2.0).collect(),
+                buckets: (0..rows.len())
+                    .map(|index| start(index) + band / 2.0)
+                    .collect(),
                 chart_height: size.height,
             },
             band,
@@ -241,7 +256,13 @@ impl BarLayout {
     /// The labels of the buckets that show, with at least 24 px between them.
     #[must_use]
     pub fn x_labels(&self, size: Size, width_of: impl Fn(usize) -> f64) -> Vec<Shown> {
-        labels_that_fit(&self.field.buckets, size.width, 24.0, Keep::StartAndEnd, width_of)
+        labels_that_fit(
+            &self.field.buckets,
+            size.width,
+            24.0,
+            Keep::StartAndEnd,
+            width_of,
+        )
     }
 }
 
@@ -276,7 +297,9 @@ impl Moves for Line {
         let Some(before) = before.filter(|_| progress != 1.0) else {
             return next.clone();
         };
-        let points = changes(Some(&before.points), &next.points, |point| point.bucket.to_bits());
+        let points = changes(Some(&before.points), &next.points, |point| {
+            point.bucket.to_bits()
+        });
         let points = points.into_iter().filter_map(|change| match change {
             Change::Removed(_) => None,
             Change::Added(point) => Some(*point),
@@ -345,7 +368,10 @@ impl LineLayout {
             }
         };
         let up = scale(y_domain, (plot.bottom(), plot.y));
-        let first = points.iter().map(|point| point.x).fold(f64::INFINITY, f64::min);
+        let first = points
+            .iter()
+            .map(|point| point.x)
+            .fold(f64::INFINITY, f64::min);
         let last = points
             .iter()
             .map(|point| point.x)
@@ -424,9 +450,13 @@ impl LineLayout {
     /// The labels of the x axis that show, with at least 48 px between them.
     #[must_use]
     pub fn x_labels(&self, size: Size, width_of: impl Fn(f64) -> f64) -> Vec<Shown> {
-        labels_that_fit(&places(&self.x_ticks), size.width, 48.0, Keep::End, |index| {
-            width_of(self.x_ticks[index].value)
-        })
+        labels_that_fit(
+            &places(&self.x_ticks),
+            size.width,
+            48.0,
+            Keep::End,
+            |index| width_of(self.x_ticks[index].value),
+        )
     }
 }
 
@@ -450,26 +480,29 @@ impl Moves for Sectors {
         let before = before.map(|sectors| sectors.0.as_slice());
         let mut angle = next.0.first().map_or(0.0, |sector| sector.start);
         let sectors = changes(before, &next.0, |sector| sector.id.as_str());
-        let sectors = sectors.into_iter().enumerate().filter_map(|(index, change)| {
-            let (sector, padding, from) = match change {
-                Change::Removed(_) => return None,
-                Change::Moved(from, to) => (
-                    to,
-                    between(from.padding, to.padding, progress),
-                    from.end - from.start,
-                ),
-                Change::Added(to) => (to, to.padding, 0.0),
-            };
-            let padding = if index > 0 { padding } else { 0.0 };
-            let start = angle + padding;
-            let end = angle + between(from, sector.end - sector.start, progress) + padding;
-            angle = end;
-            Some(Sector {
-                start,
-                end,
-                ..sector.clone()
-            })
-        });
+        let sectors = sectors
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, change)| {
+                let (sector, padding, from) = match change {
+                    Change::Removed(_) => return None,
+                    Change::Moved(from, to) => (
+                        to,
+                        between(from.padding, to.padding, progress),
+                        from.end - from.start,
+                    ),
+                    Change::Added(to) => (to, to.padding, 0.0),
+                };
+                let padding = if index > 0 { padding } else { 0.0 };
+                let start = angle + padding;
+                let end = angle + between(from, sector.end - sector.start, progress) + padding;
+                angle = end;
+                Some(Sector {
+                    start,
+                    end,
+                    ..sector.clone()
+                })
+            });
         Self(sectors.collect())
     }
 }

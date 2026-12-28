@@ -27,7 +27,8 @@ use kangentic_i18n::compare_text;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ProjectSearchEntriesInput, ProjectSearchEntriesResult, ProjectSearchEntry, ProjectSearchEntryKind,
+    ProjectSearchEntriesInput, ProjectSearchEntriesResult, ProjectSearchEntry,
+    ProjectSearchEntryKind,
 };
 use tokio::sync::oneshot;
 
@@ -64,7 +65,12 @@ pub struct GitAnswer {
 /// `runGit`
 pub trait WorkspaceGit {
     /// `None` when git did not start, took too long or said too much.
-    fn run(&self, folder: &str, arguments: &[&str], stdin: Option<String>) -> Answered<Option<GitAnswer>>;
+    fn run(
+        &self,
+        folder: &str,
+        arguments: &[&str],
+        stdin: Option<String>,
+    ) -> Answered<Option<GitAnswer>>;
 }
 
 type Answered<Answer> = LocalBoxFuture<'static, Answer>;
@@ -76,8 +82,16 @@ pub struct OffMainGit {
 }
 
 impl WorkspaceGit for OffMainGit {
-    fn run(&self, folder: &str, arguments: &[&str], stdin: Option<String>) -> Answered<Option<GitAnswer>> {
-        let arguments: Vec<String> = arguments.iter().map(|argument| (*argument).to_owned()).collect();
+    fn run(
+        &self,
+        folder: &str,
+        arguments: &[&str],
+        stdin: Option<String>,
+    ) -> Answered<Option<GitAnswer>> {
+        let arguments: Vec<String> = arguments
+            .iter()
+            .map(|argument| (*argument).to_owned())
+            .collect();
         let options = SpawnOptions {
             cwd: Some(folder.to_owned()),
             ..SpawnOptions::default()
@@ -163,7 +177,9 @@ impl WorkspaceFolders for DiskFolders {
 
 impl fmt::Debug for DiskFolders {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("DiskFolders").finish_non_exhaustive()
+        formatter
+            .debug_struct("DiskFolders")
+            .finish_non_exhaustive()
     }
 }
 
@@ -220,7 +236,9 @@ impl SearchableEntry {
         ProjectSearchEntry {
             path: self.path.clone(),
             kind: self.kind,
-            parent_path: parent.filter(|parent| !parent.is_empty()).map(str::to_owned),
+            parent_path: parent
+                .filter(|parent| !parent.is_empty())
+                .map(str::to_owned),
         }
     }
 }
@@ -261,7 +279,9 @@ struct Query {
 impl Query {
     /// `normalizeQuery`
     fn new(typed: &str) -> Self {
-        let text = js::trim(typed).trim_start_matches(['@', '.', '/']).to_lowercase();
+        let text = js::trim(typed)
+            .trim_start_matches(['@', '.', '/'])
+            .to_lowercase();
         Self {
             below_folder: format!("/{text}"),
             text,
@@ -281,8 +301,13 @@ fn null_separated(output: &str) -> impl Iterator<Item = &str> {
 
 /// `directoryAncestorsOf`
 fn ancestors_of(relative_path: &str) -> Vec<String> {
-    let names: Vec<&str> = relative_path.split('/').filter(|name| !name.is_empty()).collect();
-    (1..names.len()).map(|count| names[..count].join("/")).collect()
+    let names: Vec<&str> = relative_path
+        .split('/')
+        .filter(|name| !name.is_empty())
+        .collect();
+    (1..names.len())
+        .map(|count| names[..count].join("/"))
+        .collect()
 }
 
 /// `WorkspaceIndex`
@@ -326,12 +351,19 @@ impl EntrySearchParts {
     }
 
     async fn is_inside_git_work_tree(&self, folder: &str) -> bool {
-        let answer = self.git(folder, &["rev-parse", "--is-inside-work-tree"]).await;
+        let answer = self
+            .git(folder, &["rev-parse", "--is-inside-work-tree"])
+            .await;
         answer.is_some_and(|answer| answer.code == 0 && js::trim(&answer.stdout) == "true")
     }
 
     /// Adds the paths of `chunk` that git ignores to `ignored`. Whether git could tell.
-    async fn check_ignored(&self, folder: &str, chunk: &[&str], ignored: &mut HashSet<String>) -> bool {
+    async fn check_ignored(
+        &self,
+        folder: &str,
+        chunk: &[&str],
+        ignored: &mut HashSet<String>,
+    ) -> bool {
         if chunk.is_empty() {
             return true;
         }
@@ -370,7 +402,10 @@ impl EntrySearchParts {
                 break;
             }
         }
-        if !could_tell || !self.check_ignored(folder, &chunk, &mut ignored).await || ignored.is_empty() {
+        if !could_tell
+            || !self.check_ignored(folder, &chunk, &mut ignored).await
+            || ignored.is_empty()
+        {
             return relative_paths;
         }
         relative_paths
@@ -444,7 +479,11 @@ impl EntrySearchParts {
     }
 
     /// What is in one folder, in order. `None` for a folder below the first that cannot be read.
-    async fn read_folder(&self, root: &str, relative: &str) -> Result<Option<FolderEntries>, ScanFailed> {
+    async fn read_folder(
+        &self,
+        root: &str,
+        relative: &str,
+    ) -> Result<Option<FolderEntries>, ScanFailed> {
         let folder = if relative.is_empty() {
             root.to_owned()
         } else {
@@ -509,12 +548,20 @@ impl EntrySearchParts {
             }
             let allowed: Option<HashSet<String>> = if asks_git {
                 let paths = candidates.iter().map(|(path, _)| path.clone()).collect();
-                Some(self.without_ignored(folder, paths).await.into_iter().collect())
+                Some(
+                    self.without_ignored(folder, paths)
+                        .await
+                        .into_iter()
+                        .collect(),
+                )
             } else {
                 None
             };
             for (path, is_directory) in candidates {
-                if allowed.as_ref().is_some_and(|allowed| !allowed.contains(&path)) {
+                if allowed
+                    .as_ref()
+                    .is_some_and(|allowed| !allowed.contains(&path))
+                {
                     continue;
                 }
                 let kind = if is_directory {
@@ -545,7 +592,10 @@ fn compare_ranked(left: (&SearchableEntry, usize), right: (&SearchableEntry, usi
         .then_with(|| compare_text(&left.0.path, &right.0.path))
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a list has fewer entries than that")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a list has fewer entries than that"
+)]
 const fn as_number(count: usize) -> f64 {
     count as f64
 }
@@ -597,7 +647,9 @@ impl ProjectEntrySearch {
         let inner = &self.0;
         let cached = inner.cache.borrow().get(folder).cloned();
         let now = inner.parts.timers.now_ms();
-        if let Some(cached) = cached.filter(|cached| now - cached.scanned_at < WORKSPACE_CACHE_TTL_MS) {
+        if let Some(cached) =
+            cached.filter(|cached| now - cached.scanned_at < WORKSPACE_CACHE_TTL_MS)
+        {
             return Ok(cached);
         }
         let running = inner.building.borrow().get(folder).cloned();
@@ -637,7 +689,8 @@ impl ProjectEntrySearch {
     ) -> Result<ProjectSearchEntriesResult, RefusalError> {
         let folder = self.0.parts.platform.resolve(&[&input.cwd]);
         let index = self.index(&folder).await;
-        let index = index.map_err(|failed| RefusalError::with_cause(failed.message, failed.cause))?;
+        let index =
+            index.map_err(|failed| RefusalError::with_cause(failed.message, failed.cause))?;
         let query = Query::new(&input.query);
         let limit = input.limit.get().floor();
         let limit = if limit < 0.0 { 0.0 } else { limit };

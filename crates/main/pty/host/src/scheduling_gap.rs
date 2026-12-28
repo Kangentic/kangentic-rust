@@ -137,7 +137,10 @@ mod tests {
     async fn a_yes_and_a_missing_mark_are_answered_at_once() {
         let (scheduling, _) = gap_with(SchedulingGap::Yes);
         let started = Instant::now();
-        assert_eq!(scheduling.settled_since(Some(&MARK)).await, SchedulingGap::Yes);
+        assert_eq!(
+            scheduling.settled_since(Some(&MARK)).await,
+            SchedulingGap::Yes
+        );
         assert_eq!(scheduling.settled_since(None).await, SchedulingGap::Unknown);
         assert_eq!(
             scheduling.settled_since(Some(&NO_HOST_MARK)).await,
@@ -150,7 +153,10 @@ mod tests {
     async fn a_no_is_asked_again_when_the_lines_have_settled() {
         let (scheduling, source) = gap_with(SchedulingGap::No);
         let started = Instant::now();
-        assert_eq!(scheduling.settled_since(Some(&MARK)).await, SchedulingGap::No);
+        assert_eq!(
+            scheduling.settled_since(Some(&MARK)).await,
+            SchedulingGap::No
+        );
         assert_eq!(started.elapsed(), HOST_STDERR_SETTLE);
 
         let later = async {

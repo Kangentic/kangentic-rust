@@ -31,7 +31,10 @@ impl ErrorReports for FakeApp {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
         let error = error.error();
         // Only a stack that the story made up is in the recording.
-        let stack = error.stack.as_ref().filter(|stack| stack.contains("at recorded"));
+        let stack = error
+            .stack
+            .as_ref()
+            .filter(|stack| stack.contains("at recorded"));
         self.log.note(json!([
             "report",
             error.name,

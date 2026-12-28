@@ -39,8 +39,8 @@ use boards::{BoardFrame, Drawing, MountedBoard, ShownVersion};
 pub use browser::start;
 use mark_gestures::{BoxGesture, ClickPick, MarkGesture};
 pub use page::{
-    Answer, Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent, MESSAGE_KEYS,
-    Message, Page, Part, PointerEvent, Reply, Timer, Verdict, WheelEvent,
+    Answer, Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent,
+    MESSAGE_KEYS, Message, Page, Part, PointerEvent, Reply, Timer, Verdict, WheelEvent,
 };
 use place::{BeforeMarks, BoardAnchor, Glide};
 use requests::{Labels, ToolKeys};
@@ -205,7 +205,8 @@ impl<P: Page> Viewer<P> {
             .map(|token| page.resolve(&format!("../a/{token}/")));
         let color = |name: &str| Loose::from(page.query(name));
         let theme = color("theme");
-        let colors = ["background", "dot", "muted", "border"].map(|name| (name.to_owned(), color(name)));
+        let colors =
+            ["background", "dot", "muted", "border"].map(|name| (name.to_owned(), color(name)));
         let mut viewer = Self {
             root: page.part(Part::Root),
             body: page.part(Part::Body),
@@ -286,7 +287,9 @@ impl<P: Page> Viewer<P> {
         match command {
             Command::Show | Command::Next | Command::ShowMarks => return None,
             Command::GetView => return Some(json(&self.shown_view())),
-            Command::SetView => return Some(json(&(!self.page_showing && self.restore_view(first)))),
+            Command::SetView => {
+                return Some(json(&(!self.page_showing && self.restore_view(first))));
+            }
             Command::Reset => {
                 self.hear_motion(first);
                 return Some(json(&self.reset_view()));

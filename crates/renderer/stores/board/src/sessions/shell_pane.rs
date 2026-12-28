@@ -107,9 +107,12 @@ impl Sessions {
         let (sessions, project_id, owner) = (self.clone(), project_id.to_owned(), owner.clone());
         self.start(async move {
             let entity_id = shell_pane_entity_id(&project_id, &owner);
-            let existing =
-                select_shell_pane_session(&sessions.get().sessions, Some(&project_id), Some(&owner))
-                    .map(|session| session.id.clone());
+            let existing = select_shell_pane_session(
+                &sessions.get().sessions,
+                Some(&project_id),
+                Some(&owner),
+            )
+            .map(|session| session.id.clone());
             if let Some(existing) = &existing {
                 sessions.window().claim_arrival_focus(existing);
             }

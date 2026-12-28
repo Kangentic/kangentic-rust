@@ -56,7 +56,9 @@ pub fn build_failed_checks_message(input: &FailedChecksMessageInput) -> String {
         (true, _) => format!(
             "PR #{number} conflicts with {base} and has {checks}. Merge {base} into this branch and resolve the conflicts, then find the cause of each failure in the logs below and fix it."
         ),
-        (false, _) => format!("PR #{number} has {checks}. Find the cause in the logs below and fix it."),
+        (false, _) => {
+            format!("PR #{number} has {checks}. Find the cause in the logs below and fix it.")
+        }
     };
     let blocks = input.failed.iter().map(|report| {
         let check = &report.check;
@@ -83,7 +85,11 @@ pub fn build_failed_checks_message(input: &FailedChecksMessageInput) -> String {
 /// `perCheckLogBudget(failedCount, skeletonChars)`: how much of each log fits. `longest_message` is
 /// `MOVE_MESSAGE_MAX_CHARS`.
 #[must_use]
-pub fn per_check_log_budget(failed_count: usize, skeleton_units: usize, longest_message: usize) -> usize {
+pub fn per_check_log_budget(
+    failed_count: usize,
+    skeleton_units: usize,
+    longest_message: usize,
+) -> usize {
     let available = longest_message.saturating_sub(MESSAGE_SLACK_UNITS + skeleton_units);
     let each = available.checked_div(failed_count).unwrap_or(0);
     each.min(PER_CHECK_LOG_MAX_UNITS)
@@ -150,7 +156,8 @@ impl PrLinks {
             log: Some(String::new()),
             no_log_reason: None,
         };
-        let skeleton = build_failed_checks_message(&input(failed.iter().map(without_log).collect()));
+        let skeleton =
+            build_failed_checks_message(&input(failed.iter().map(without_log).collect()));
         let budget = per_check_log_budget(failed.len(), js::length(&skeleton), longest_message);
         let reports = failed.iter().map(async |check| {
             let log = if check.has_log {
@@ -166,7 +173,10 @@ impl PrLinks {
             };
             FailedCheckReport {
                 check: check.clone(),
-                no_log_reason: log.as_ref().err().map(|reason| bounded_reason(reason, budget)),
+                no_log_reason: log
+                    .as_ref()
+                    .err()
+                    .map(|reason| bounded_reason(reason, budget)),
                 log: log.ok(),
             }
         });
@@ -257,7 +267,11 @@ mod tests {
     #[test]
     fn shares_the_room_between_the_logs() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "per-check-log-budget") {
-            case.assert_returns(&per_check_log_budget(case.argument(0), case.argument(1), 20_000));
+            case.assert_returns(&per_check_log_budget(
+                case.argument(0),
+                case.argument(1),
+                20_000,
+            ));
         }
     }
 }

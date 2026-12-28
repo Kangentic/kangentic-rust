@@ -35,7 +35,10 @@ fn attached(projects: &[&'static str]) -> App {
 }
 
 fn activity(session_id: &str, activity: ActivityState) -> SessionNews<'_> {
-    SessionNews::Activity { session_id, activity }
+    SessionNews::Activity {
+        session_id,
+        activity,
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -120,7 +123,10 @@ async fn waits_for_the_last_text_from_a_server() {
     app.sessions.exits("other");
     pass(FINALIZE_DEBOUNCE * 2).await;
     // It holds up nobody else.
-    assert_eq!(ids(&app.worker.asked("index.session"), "sessionId"), ["other"]);
+    assert_eq!(
+        ids(&app.worker.asked("index.session"), "sessionId"),
+        ["other"]
+    );
     settled.send(()).unwrap();
     settle().await;
     assert_eq!(
@@ -160,8 +166,14 @@ async fn copies_only_conversations_of_tasks() {
     // It has left the app before its copy is made.
     app.sessions.remove("task");
     pass(FINALIZE_DEBOUNCE + MARGIN).await;
-    assert_eq!(ids(&app.worker.asked("archive.session"), "sessionId"), ["task"]);
-    assert_eq!(ids(&app.worker.asked("index.session"), "sessionId"), ["workflow"]);
+    assert_eq!(
+        ids(&app.worker.asked("archive.session"), "sessionId"),
+        ["task"]
+    );
+    assert_eq!(
+        ids(&app.worker.asked("index.session"), "sessionId"),
+        ["workflow"]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -185,12 +197,14 @@ async fn does_nothing_once_the_app_ends() {
     let app = attached(&["project"]);
     app.sessions.add("one", "project");
     app.sessions.exits("one");
-    app.sessions.board_changes("project", BoardChange::TaskUpdated);
+    app.sessions
+        .board_changes("project", BoardChange::TaskUpdated);
     app.service
         .schedule_command_terminal_index("project", "conversation");
     app.service.dispose();
     app.sessions.exits("one");
-    app.sessions.board_changes("project", BoardChange::TaskUpdated);
+    app.sessions
+        .board_changes("project", BoardChange::TaskUpdated);
     app.service
         .schedule_command_terminal_index("project", "conversation");
     app.service.refresh_records("project");
@@ -241,10 +255,12 @@ async fn reads_a_command_terminal_conversation_once_it_ended() {
 async fn searches_command_terminals_only_while_indexing_is_on() {
     let app = App::new(&["project"]);
     let method = "search.commandTerminalConversations";
-    let hits =
-        json!([{ "agentSessionId": "a", "snippet": "the rail fix landed", "matchStart": 4, "matchEnd": 8 }]);
+    let hits = json!([{ "agentSessionId": "a", "snippet": "the rail fix landed", "matchStart": 4, "matchEnd": 8 }]);
     app.worker.answers(method, Ok(hits.clone()));
-    let found = app.service.search_command_terminal_text("project", "rail").await;
+    let found = app
+        .service
+        .search_command_terminal_text("project", "rail")
+        .await;
     assert_eq!(
         serde_json::to_value(found).unwrap(),
         json!({ "indexingOff": false, "hits": hits })
@@ -254,7 +270,10 @@ async fn searches_command_terminals_only_while_indexing_is_on() {
         [json!({ "projectId": "project", "query": "rail" })]
     );
     app.set("indexingEnabled", false);
-    let found = app.service.search_command_terminal_text("project", "rail").await;
+    let found = app
+        .service
+        .search_command_terminal_text("project", "rail")
+        .await;
     assert_eq!(
         serde_json::to_value(found).unwrap(),
         json!({ "indexingOff": true, "hits": [] })
@@ -313,7 +332,9 @@ async fn copies_the_conversations_of_a_project_that_is_opened_with_indexing_off(
     app.opens("two");
     let cancel = ("job.cancel", json!({ "jobId": job }));
     assert!(app.worker.notes.lock().unwrap().contains(&cancel));
-    archive.send(Ok(json!({ "archived": 3, "purged": 2 }))).unwrap();
+    archive
+        .send(Ok(json!({ "archived": 3, "purged": 2 })))
+        .unwrap();
     settle().await;
     assert_eq!(
         ids(&app.worker.asked("archive.sweep"), "projectId"),
@@ -380,7 +401,10 @@ async fn sweeps_a_project_again_that_is_opened_twice() {
     assert!(app.worker.cancelled().is_empty());
     first.send(Ok(json!({}))).unwrap();
     settle().await;
-    assert_eq!(ids(&app.worker.asked("index.sweep"), "projectId"), ["one", "one"]);
+    assert_eq!(
+        ids(&app.worker.asked("index.sweep"), "projectId"),
+        ["one", "one"]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -399,9 +423,11 @@ async fn reads_a_board_again_once_it_settled() {
     let app = attached(&["project"]);
     let changed = json!({ "tasks": { "indexed": 1, "removed": 0 } });
     app.worker.answers("index.sweep", Ok(changed));
-    app.sessions.board_changes("project", BoardChange::TaskUpdated);
+    app.sessions
+        .board_changes("project", BoardChange::TaskUpdated);
     pass(TASK_RECORD_DEBOUNCE - MARGIN).await;
-    app.sessions.board_changes("project", BoardChange::TaskCreated);
+    app.sessions
+        .board_changes("project", BoardChange::TaskCreated);
     pass(TASK_RECORD_DEBOUNCE - MARGIN).await;
     assert!(app.worker.methods().is_empty());
     pass(MARGIN * 2).await;
@@ -431,7 +457,11 @@ async fn passes_on_only_what_a_sweep_changed() {
     let app = App::new(&["project"]);
     for (answer, has_new_text, has_changed) in [
         (json!({}), false, false),
-        (json!({ "tasks": { "indexed": 0, "removed": 1 } }), true, true),
+        (
+            json!({ "tasks": { "indexed": 0, "removed": 1 } }),
+            true,
+            true,
+        ),
         (json!({ "changes": { "indexed": 1 } }), true, true),
         (json!({ "code": { "indexed": 1 } }), true, true),
         (json!({ "purged": 1 }), false, true),
@@ -444,7 +474,11 @@ async fn passes_on_only_what_a_sweep_changed() {
         app.worker.answers("index.sweep", Ok(answer.clone()));
         app.service.refresh_records("project");
         settle().await;
-        assert_eq!(app.engine.marked().len(), usize::from(has_new_text), "{answer}");
+        assert_eq!(
+            app.engine.marked().len(),
+            usize::from(has_new_text),
+            "{answer}"
+        );
         assert_eq!(app.changed().len(), usize::from(has_changed), "{answer}");
     }
 
@@ -518,7 +552,11 @@ async fn has_the_worker_index_source_code_only_where_it_can_be_embedded() {
 
 #[tokio::test(start_paused = true)]
 async fn upgrades_the_storage_until_it_is_stopped() {
-    for (stopped, goes_on) in [(Some("project"), false), (Some("other"), true), (None, false)] {
+    for (stopped, goes_on) in [
+        (Some("project"), false),
+        (Some("other"), true),
+        (None, false),
+    ] {
         let app = App::new(&["project", "other"]);
         app.set("indexingEnabled", false);
         let conversion = app.worker.hold("transcripts.convertLegacy");
@@ -533,7 +571,9 @@ async fn upgrades_the_storage_until_it_is_stopped() {
         let cancel = ("job.cancel", json!({ "jobId": conversions[0]["jobId"] }));
         assert_eq!(app.worker.notes.lock().unwrap().contains(&cancel), !goes_on);
         conversion
-            .send(Ok(json!({ "converted": 2, "bytes": 2_097_152, "moved": 1 })))
+            .send(Ok(
+                json!({ "converted": 2, "bytes": 2_097_152, "moved": 1 }),
+            ))
             .unwrap();
         settle().await;
         for method in ["vec.migrateLayout", "index.buildWhenQuiet"] {

@@ -88,7 +88,12 @@ impl SessionManager {
         }
     }
 
-    pub(super) fn note_turn_started(&self, session_id: &str, started_at: Number, cause: TurnStartCause) {
+    pub(super) fn note_turn_started(
+        &self,
+        session_id: &str,
+        started_at: Number,
+        cause: TurnStartCause,
+    ) {
         if cause != TurnStartCause::PlanApproval {
             self.work_turn_starts
                 .borrow_mut()
@@ -104,14 +109,18 @@ impl SessionManager {
                     .or_else(|| self.sample_transcript_position(session_id).anchor);
                 (anchor, may_still_move)
             }
-            TurnStartCause::PlanApproval => (self.sample_transcript_position(session_id).anchor, true),
+            TurnStartCause::PlanApproval => {
+                (self.sample_transcript_position(session_id).anchor, true)
+            }
         };
         let turn = OpenTurn {
             started_at,
             anchor: anchor.clone(),
             follows_read_in_flight: may_still_move && self.is_trail_read_in_flight(session_id),
         };
-        self.open_turns.borrow_mut().insert(session_id.to_owned(), turn);
+        self.open_turns
+            .borrow_mut()
+            .insert(session_id.to_owned(), turn);
         self.announce_turn_anchor(session_id, anchor, Some(started_at));
     }
 
@@ -190,7 +199,10 @@ impl SessionManager {
         self.work_turn_starts.borrow_mut().remove(session_id);
     }
 
-    pub(super) fn refresh_earlier_totals(&self, session_id: &str) -> Option<(Session, ToolCallTotals)> {
+    pub(super) fn refresh_earlier_totals(
+        &self,
+        session_id: &str,
+    ) -> Option<(Session, ToolCallTotals)> {
         let runs = self.earlier_runs.borrow().clone()?;
         let session = self.registry.get(session_id)?;
         if session.transient {

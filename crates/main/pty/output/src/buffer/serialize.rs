@@ -5,7 +5,9 @@
 
 use std::fmt::{self, Write as _};
 
-use super::grid::{Color, Flag, Grid, GridLine, GridModes, MouseTracking, Screen, Style, UnderlineMark};
+use super::grid::{
+    Color, Flag, Grid, GridLine, GridModes, MouseTracking, Screen, Style, UnderlineMark,
+};
 
 /// Writes to text, which cannot fail.
 macro_rules! put {
@@ -285,7 +287,13 @@ impl<'a, G: Grid> ScreenWriter<'a, G> {
             }
         }
         let place = grid.cursor(self.screen);
-        write_move(text, cursor.row, grid.base(self.screen) + place.row, 'B', 'A');
+        write_move(
+            text,
+            cursor.row,
+            grid.base(self.screen) + place.row,
+            'B',
+            'A',
+        );
         write_move(text, cursor.column, place.col, 'C', 'D');
         let codes = style_codes(grid.style(), self.style);
         if !codes.is_empty() {
@@ -363,7 +371,9 @@ fn style_codes(new: Style, old: Style) -> String {
                 match color {
                     Color::Default => {}
                     Color::Rgb(red, green, blue) => add(format_args!("58:2::{red}:{green}:{blue}")),
-                    Color::Palette16(index) | Color::Palette256(index) => add(format_args!("58:5:{index}")),
+                    Color::Palette16(index) | Color::Palette256(index) => {
+                        add(format_args!("58:5:{index}"))
+                    }
                 }
             }
         }

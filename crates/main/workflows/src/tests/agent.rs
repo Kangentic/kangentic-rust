@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 
 use super::app::{TestApp, Values, replay, with_world};
 use crate::{
-    AgentGrid, RestartOutcome, WORKFLOW_AGENT_VARIABLE_NAMES, WorkflowAgentContinueReason, WorkflowError,
+    AgentGrid, RestartOutcome, WORKFLOW_AGENT_VARIABLE_NAMES, WorkflowAgentContinueReason,
+    WorkflowError,
 };
 
 type Answer = Result<Value, WorkflowError>;
@@ -104,10 +105,13 @@ fn call(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
         "openTwice" => {
             let open = || workflows.open_agent(&first, &second(), grid(values));
             let (one, other) = (open(), open());
-            let ids = [app.run(one)?, app.run(other)?].map(|status| status.session.map(|session| session.id));
+            let ids = [app.run(one)?, app.run(other)?]
+                .map(|status| status.session.map(|session| session.id));
             json!(ids)
         }
-        "resume" => as_recorded(&app.run(workflows.resume_agent(&first, &second(), grid(values)))?),
+        "resume" => {
+            as_recorded(&app.run(workflows.resume_agent(&first, &second(), grid(values)))?)
+        }
         "pause" => {
             app.run(workflows.pause_agent(&first))?;
             Value::Null
@@ -122,7 +126,9 @@ fn call(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
         }
         "summary" => json!(workflows.agent_summary(&first)),
         "readable" => json!(workflows.readable_projects(&first, &workflow(app, values))?),
-        "ask" => json!(workflows.request_agent_project_access(&first, &second(), &values.text(2))?),
+        "ask" => {
+            json!(workflows.request_agent_project_access(&first, &second(), &values.text(2))?)
+        }
         "requireIdle" => {
             workflows.require_agent_idle(&first)?;
             Value::Null
@@ -196,7 +202,10 @@ fn asked_at_a_start(changes: Value) -> (Result<bool, String>, Vec<String>) {
 fn the_files_of_a_host_are_brought_before_a_start_and_forgotten_without_one() {
     let (runs, asked) = asked_at_a_start(json!({ "hostFiles": "" }));
     assert_eq!(runs, Ok(true));
-    assert_eq!(asked, ["pull", "trust", "account", "build", "push", "spawn"]);
+    assert_eq!(
+        asked,
+        ["pull", "trust", "account", "build", "push", "spawn"]
+    );
 
     let (runs, asked) = asked_at_a_start(json!({ "hostFiles": "push fails" }));
     assert_eq!(runs, Err("The host is away.".to_owned()));
@@ -214,17 +223,22 @@ fn the_files_of_a_host_are_brought_before_a_start_and_forgotten_without_one() {
         ]
     );
 
-    let deleted = json!({ "hostFiles": "", "during": { "trust": [["sql", "a", "DELETE FROM workflows"]] } });
+    let deleted =
+        json!({ "hostFiles": "", "during": { "trust": [["sql", "a", "DELETE FROM workflows"]] } });
     let (runs, asked) = asked_at_a_start(deleted);
     assert_eq!(runs, Ok(false));
-    assert_eq!(asked, ["pull", "trust", "account", "build", "abandon", "release"]);
+    assert_eq!(
+        asked,
+        ["pull", "trust", "account", "build", "abandon", "release"]
+    );
 }
 
 /// A shim that cannot be read past cuts the command short, so the message is typed in after all.
 #[test]
 fn a_message_that_a_command_cannot_hold_is_typed_in() {
-    let (runs, asked) =
-        asked_at_a_start(json!({ "agents": { "planner": { "typedFirst": true, "cutShort": true } } }));
+    let (runs, asked) = asked_at_a_start(
+        json!({ "agents": { "planner": { "typedFirst": true, "cutShort": true } } }),
+    );
     assert_eq!(runs, Ok(true));
     assert_eq!(
         asked,

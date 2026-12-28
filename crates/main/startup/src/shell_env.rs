@@ -90,12 +90,18 @@ where
     };
     let mut path = None;
     if shell_path.is_empty() {
-        tracing::warn!("[shell-env] {shell} env dump had no PATH entry; leaving process.env.PATH unchanged");
+        tracing::warn!(
+            "[shell-env] {shell} env dump had no PATH entry; leaving process.env.PATH unchanged"
+        );
     } else {
         let before = own("PATH").unwrap_or_default();
         let merged = merge_path_segments(before, shell_path);
         if merged != before {
-            let count = |path: &str| path.split(':').filter(|segment| !segment.is_empty()).count();
+            let count = |path: &str| {
+                path.split(':')
+                    .filter(|segment| !segment.is_empty())
+                    .count()
+            };
             let added = count(&merged).saturating_sub(count(before));
             tracing::info!("[shell-env] PATH restored from {shell} (added {added} segments)");
             path = Some(merged);
@@ -109,7 +115,9 @@ where
 
 /// Prints the environment between two marks. A shell's own files print things of theirs before and after.
 fn shell_command() -> String {
-    format!("/usr/bin/printf '%s' '{START_MARKER}'; /usr/bin/env; /usr/bin/printf '%s' '{END_MARKER}'")
+    format!(
+        "/usr/bin/printf '%s' '{START_MARKER}'; /usr/bin/env; /usr/bin/printf '%s' '{END_MARKER}'"
+    )
 }
 
 fn env_block_of(printed: &str) -> Option<&str> {
@@ -131,14 +139,21 @@ pub fn parse_path_from_env_dump(printed: &str) -> Option<&str> {
 /// `parseVariablesFromEnvDump(stdout, names)`. Of a name that is there twice the first value counts, and an empty one
 /// is none.
 #[must_use]
-pub fn parse_variables_from_env_dump(printed: &str, names: &[&str]) -> Option<IndexMap<String, String>> {
+pub fn parse_variables_from_env_dump(
+    printed: &str,
+    names: &[&str],
+) -> Option<IndexMap<String, String>> {
     let mut values = IndexMap::new();
     for line in env_block_of(printed)?.split('\n') {
         let Some((name, value)) = line.split_once('=') else {
             continue;
         };
         let value = js::trim(value);
-        if !name.is_empty() && !value.is_empty() && names.contains(&name) && !values.contains_key(name) {
+        if !name.is_empty()
+            && !value.is_empty()
+            && names.contains(&name)
+            && !values.contains_key(name)
+        {
             values.insert(name.to_owned(), value.to_owned());
         }
     }
@@ -235,7 +250,10 @@ mod tests {
         let environment = own(&[("PATH", "/usr/bin:/bin"), ("SHELL", "/bin/fish")]);
         let printed = dump("AGENT_HOME=/home/dev/agent\nPATH=/opt/homebrew/bin:/usr/bin");
         let ran = restore(Platform::Linux, &environment, Some("/helper"), printed);
-        assert_eq!(ran.env.path.as_deref(), Some("/usr/bin:/bin:/opt/homebrew/bin"));
+        assert_eq!(
+            ran.env.path.as_deref(),
+            Some("/usr/bin:/bin:/opt/homebrew/bin")
+        );
         assert_eq!(ran.env.variables["AGENT_HOME"], "/home/dev/agent");
 
         let (file, args, options) = ran.started.unwrap();
@@ -253,7 +271,12 @@ mod tests {
     #[test]
     fn starts_the_shell_through_the_helper_on_macos() {
         let environment = own(&[("SHELL", "")]);
-        let ran = restore(Platform::MacOs, &environment, Some("/helper"), dump("PATH=/bin"));
+        let ran = restore(
+            Platform::MacOs,
+            &environment,
+            Some("/helper"),
+            dump("PATH=/bin"),
+        );
         let (file, args, _) = ran.started.unwrap();
         assert_eq!((file.as_str(), args[1].as_str()), ("/helper", "/bin/zsh"));
         assert_eq!(ran.env.path.as_deref(), Some("/bin"));
@@ -302,7 +325,10 @@ mod tests {
         // The variables still count when there is no PATH.
         let ran = restore(Platform::Linux, &environment, None, dump("AGENT_HOME=/a"));
         assert_eq!(ran.env.path, None);
-        assert_eq!(json!(ran.env.variables), json!({ "AGENT_HOME": "/a" }) as Value);
+        assert_eq!(
+            json!(ran.env.variables),
+            json!({ "AGENT_HOME": "/a" }) as Value
+        );
     }
 
     #[test]

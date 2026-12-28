@@ -242,7 +242,11 @@ impl FolderHost {
     /// # Errors
     /// [`FolderError::RealHomeUnderTest`]
     pub fn refuse_real_home_under_test(&self, default_home: &str) -> Result<(), FolderError> {
-        let is_set = |name: &str| self.environment.get(name).is_some_and(|value| !value.is_empty());
+        let is_set = |name: &str| {
+            self.environment
+                .get(name)
+                .is_some_and(|value| !value.is_empty())
+        };
         let under_test = self
             .environment
             .get("NODE_ENV")
@@ -357,9 +361,14 @@ impl Refresh<'_> {
     }
 }
 
-async fn refresh(host: &FolderHost, input: &ProvisionInput) -> Result<AccountFolderReport, FolderError> {
+async fn refresh(
+    host: &FolderHost,
+    input: &ProvisionInput,
+) -> Result<AccountFolderReport, FolderError> {
     let account_root = match input.account_data_subfolder.as_deref() {
-        Some(subfolder) if !subfolder.is_empty() => host.platform.join(&[&input.account_folder, subfolder]),
+        Some(subfolder) if !subfolder.is_empty() => {
+            host.platform.join(&[&input.account_folder, subfolder])
+        }
         _ => input.account_folder.clone(),
     };
     let folders_made = host
@@ -419,7 +428,10 @@ impl AccountFolders {
     ///
     /// The answer is an error when the two overlap, or when the disk or the lock of an entry fails in a way the
     /// report has no word for.
-    pub fn provision(&self, input: ProvisionInput) -> Later<Result<AccountFolderReport, FolderError>> {
+    pub fn provision(
+        &self,
+        input: ProvisionInput,
+    ) -> Later<Result<AccountFolderReport, FolderError>> {
         if let Err(error) = self.host.check(&input) {
             return Box::pin(std::future::ready(Err(error)));
         }
@@ -427,7 +439,8 @@ impl AccountFolders {
         self.queue_of(&input.account_folder).run(async move {
             let waiting = runtime.clone();
             // The disk holds its thread up, so the whole refresh has one for that.
-            let refreshed = runtime.spawn_blocking(move || waiting.block_on(refresh(&host, &input)));
+            let refreshed =
+                runtime.spawn_blocking(move || waiting.block_on(refresh(&host, &input)));
             refreshed
                 .await
                 .unwrap_or_else(|failure| Err(FolderError::Entry(failure.into())))

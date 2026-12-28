@@ -54,7 +54,9 @@ fn Holds(with: Value) -> Element {
     let mut held = form_line(&form.read())[1].clone();
     let shown = held.as_object_mut().unwrap();
     shown.shift_remove("description");
-    let preview = attachments.preview().map(|preview| preview.filename.clone());
+    let preview = attachments
+        .preview()
+        .map(|preview| preview.filename.clone());
     shown.insert("preview".to_owned(), json!(preview));
     let is = |name: &str| with[name] == true;
     rsx! {
@@ -73,7 +75,12 @@ fn Holds(with: Value) -> Element {
 
 fn step(stage: &Stage, name: &str, values: &[Value]) {
     match name {
-        "agents" => drop(stage.scene.agents.replace((read(&values[0]), read(&values[1])))),
+        "agents" => drop(
+            stage
+                .scene
+                .agents
+                .replace((read(&values[0]), read(&values[1]))),
+        ),
         "askForIssues" => request_issue_links_focus("task-1"),
         "toasts" => stage.scene.note(json!(["toasts", stage.toasts()])),
         other => unreachable!("{other}"),

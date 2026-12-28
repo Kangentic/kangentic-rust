@@ -8,11 +8,13 @@ use indexmap::IndexMap;
 use kangentic_i18n::{language, t};
 use kangentic_shared_content::artifacts::viewer_protocol::{
     ARTIFACT_VIEWER_PARTITION, VIEWER_GLOBAL, ViewerEvent, ViewerInsets, ViewerLabels, ViewerMark,
-    ViewerMarkPlaces, ViewerPoint, ViewerPressedTool, ViewerShowFailure, ViewerShowRequest, ViewerShowResult,
-    ViewerTheme, ViewerThemeColors, ViewerTool, ViewerToolKeys, ViewerViewKey, ViewerViewState,
-    ViewerZoomKey,
+    ViewerMarkPlaces, ViewerPoint, ViewerPressedTool, ViewerShowFailure, ViewerShowRequest,
+    ViewerShowResult, ViewerTheme, ViewerThemeColors, ViewerTool, ViewerToolKeys, ViewerViewKey,
+    ViewerViewState, ViewerZoomKey,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_types::{
     ArtifactBoardSize, ArtifactPickedElement, Number, ViewerVersionRef, ViewerVersionRefOriginal,
 };
@@ -164,7 +166,10 @@ fn command<Answer: DeserializeOwned>(
     name: &str,
     given: &[String],
 ) -> LocalBoxFuture<'static, Result<Option<Answer>, CaughtError>> {
-    let asked = guest.run(format!("window.{VIEWER_GLOBAL}.{name}({})", given.join(", ")));
+    let asked = guest.run(format!(
+        "window.{VIEWER_GLOBAL}.{name}({})",
+        given.join(", ")
+    ));
     Box::pin(async move { Ok(serde_json::from_value(asked.await?).ok()) })
 }
 
@@ -246,7 +251,9 @@ impl Viewer {
             }));
         }
         match captured {
-            Ok(data_url) => data_url?.strip_prefix(PNG_DATA_URL_PREFIX).map(str::to_owned),
+            Ok(data_url) => data_url?
+                .strip_prefix(PNG_DATA_URL_PREFIX)
+                .map(str::to_owned),
             Err(error) => {
                 self.app.ids.report_failure("artifacts", "capture", &error);
                 None
@@ -278,7 +285,10 @@ impl ArtifactViewerHandle {
     /// Glides to the mark with this number.
     pub fn glide_to(&self, number: usize, reduce_motion: bool) {
         if let Some(viewer) = self.viewer() {
-            viewer.tell("glideTo", &[number.to_string(), script_value(&reduce_motion)]);
+            viewer.tell(
+                "glideTo",
+                &[number.to_string(), script_value(&reduce_motion)],
+            );
         }
     }
 
@@ -339,14 +349,18 @@ impl Failure {
     fn text(&self) -> String {
         match self.reason {
             FailureReason::Open => t!("Couldn't open this artifact."),
-            FailureReason::Show(ViewerShowFailure::NotFound) => t!("This version's files are gone."),
+            FailureReason::Show(ViewerShowFailure::NotFound) => {
+                t!("This version's files are gone.")
+            }
             FailureReason::Show(ViewerShowFailure::BadManifest) => {
                 t!("This canvas has a canvas.json the view cannot read.")
             }
             FailureReason::Show(ViewerShowFailure::NoToken) => {
                 t!("The view lost its link to this artifact.")
             }
-            FailureReason::Show(ViewerShowFailure::LoadFailed) => t!("Couldn't load this artifact."),
+            FailureReason::Show(ViewerShowFailure::LoadFailed) => {
+                t!("Couldn't load this artifact.")
+            }
         }
     }
 }
@@ -402,7 +416,13 @@ impl Hearing {
         Number::from(self.guest.id().unwrap_or_default())
     }
 
-    fn picked(&self, id: Number, board: Number, board_title: String, element: Option<ArtifactPickedElement>) {
+    fn picked(
+        &self,
+        id: Number,
+        board: Number,
+        board_title: String,
+        element: Option<ArtifactPickedElement>,
+    ) {
         if self.picks.withdrawn.get() == Some(id) {
             self.picks.withdrawn.set(None);
             return;
@@ -432,7 +452,9 @@ impl Hearing {
         }
         match selector {
             None => self.picks.withdrawn.set(Some(id)),
-            Some(selector) => self.viewer.say(ViewerSays::PickWithdrawn { board, selector }),
+            Some(selector) => self
+                .viewer
+                .say(ViewerSays::PickWithdrawn { board, selector }),
         }
     }
 
@@ -614,7 +636,10 @@ async fn show(
                 return;
             }
             let detail = describe_ipc_error(&error, None);
-            failure.set(Some(Failure::show(ViewerShowFailure::LoadFailed, Some(detail))));
+            failure.set(Some(Failure::show(
+                ViewerShowFailure::LoadFailed,
+                Some(detail),
+            )));
             let presence = viewer_presence(&*guest).await;
             if is_other_load() {
                 return;
@@ -624,7 +649,10 @@ async fn show(
                 Some(Presence::Present) => "viewer_show",
                 _ => return,
             };
-            viewer.app.ids.report_failure("artifacts", operation, &error);
+            viewer
+                .app
+                .ids
+                .report_failure("artifacts", operation, &error);
         }
     }
 }
@@ -750,7 +778,8 @@ pub fn ArtifactViewerFrame(
                 if cancelled.is_over() {
                     return;
                 }
-                let url = answer.and_then(|urls| Url::parse(&urls.viewer_url).map_err(|_| invalid_url()));
+                let url =
+                    answer.and_then(|urls| Url::parse(&urls.viewer_url).map_err(|_| invalid_url()));
                 let detail = match url {
                     Ok(mut url) => {
                         set_parameter(&mut url, "theme", shown_theme.get().as_str());
@@ -821,7 +850,10 @@ pub fn ArtifactViewerFrame(
             (*load != 0).then(|| {
                 // The page's colors change with the next frame.
                 Frame::new(move || {
-                    viewer.tell("setTheme", &[script_value(&theme), script_value(&theme_colors())]);
+                    viewer.tell(
+                        "setTheme",
+                        &[script_value(&theme), script_value(&theme_colors())],
+                    );
                 })
             })
         }
@@ -903,7 +935,8 @@ pub fn ArtifactViewerFrame(
                     message: "The artifact viewer page did not load".to_owned(),
                     ..CaughtError::default()
                 };
-                let facts = IndexMap::from([("error_code".to_owned(), code.unwrap_or_default().into())]);
+                let facts =
+                    IndexMap::from([("error_code".to_owned(), code.unwrap_or_default().into())]);
                 let contexts = HandledErrorContexts::from([("viewer_page".to_owned(), facts)]);
                 let ids = &viewer.app.ids;
                 ids.report_failure_with("artifacts", "viewer_page_load", &error, contexts);

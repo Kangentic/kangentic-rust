@@ -20,7 +20,10 @@ use kangentic_workflows::workflow_engine_core as rules;
     clippy::cast_sign_loss,
     reason = "a number below zero leaves no place, as in the original"
 )]
-pub fn plan_pass(input: PassInput<'_>, room: &mut ColumnRoom<'_>) -> Result<Vec<CoreIntent>, WorkflowError> {
+pub fn plan_pass(
+    input: PassInput<'_>,
+    room: &mut ColumnRoom<'_>,
+) -> Result<Vec<CoreIntent>, WorkflowError> {
     let workflows: Vec<rules::CoreWorkflow> = input.workflows.iter().filter_map(workflow).collect();
     let in_flight: HashSet<String> = input
         .in_flight
@@ -36,7 +39,12 @@ pub fn plan_pass(input: PassInput<'_>, room: &mut ColumnRoom<'_>) -> Result<Vec<
             0.0
         })
     };
-    let intents = rules::plan_pass(&workflows, input.free_slots as u32, &in_flight, Some(&asked));
+    let intents = rules::plan_pass(
+        &workflows,
+        input.free_slots as u32,
+        &in_flight,
+        Some(&asked),
+    );
     match failure.into_inner() {
         Some(error) => Err(error),
         None => Ok(intents.into_iter().map(intent).collect()),
@@ -201,10 +209,12 @@ mod tests {
             free_slots,
             in_flight,
         };
-        let starts = plan_pass(input, room)?.into_iter().map(|intent| match intent {
-            CoreIntent::Start(start) => start.task_id,
-            other => panic!("{other:?}"),
-        });
+        let starts = plan_pass(input, room)?
+            .into_iter()
+            .map(|intent| match intent {
+                CoreIntent::Start(start) => start.task_id,
+                other => panic!("{other:?}"),
+            });
         Ok(starts.collect())
     }
 
@@ -220,7 +230,11 @@ mod tests {
             project_id: "project".to_owned(),
             task_id: "first".to_owned(),
         }]);
-        assert!(started(known(), 5.0, &under_way, &mut free).unwrap().is_empty());
+        assert!(
+            started(known(), 5.0, &under_way, &mut free)
+                .unwrap()
+                .is_empty()
+        );
         let mut asked = Vec::new();
         let mut full = |project: &str, column: &str| {
             asked.push(format!("{project}/{column}"));

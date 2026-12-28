@@ -20,7 +20,9 @@ use kangentic_shared_domain::sessions::{is_design_agent_session, is_workflow_age
 use kangentic_shared_types::{
     OrUnknown, Session, SessionRecord, SessionRecordStatus, SessionStatus, SuspendedBy,
 };
-use kangentic_transition_engine::session_lifecycle::{BrowserHolds, QueuedFreshStartFate, SessionRows};
+use kangentic_transition_engine::session_lifecycle::{
+    BrowserHolds, QueuedFreshStartFate, SessionRows,
+};
 use kangentic_workflows::app::Databases;
 use rusqlite::Connection;
 use serde_json::json;
@@ -210,7 +212,10 @@ fn run_step(name: &str, step: impl FnOnce() -> Result<(), StepError>) {
     match catch_unwind(AssertUnwindSafe(step)) {
         Ok(Ok(())) => {}
         Ok(Err(error)) => tracing::error!("[SHUTDOWN] cleanup:step-failed {name} {error}"),
-        Err(panic) => tracing::error!("[SHUTDOWN] cleanup:step-failed {name} {}", panic_text(&*panic)),
+        Err(panic) => tracing::error!(
+            "[SHUTDOWN] cleanup:step-failed {name} {}",
+            panic_text(&*panic)
+        ),
     }
 }
 
@@ -260,7 +265,10 @@ pub fn clean_up(parts: &CleanUpParts, options: CleanUpOptions) -> PtyKillReport 
 fn mark_sessions_suspended(parts: &CleanUpParts) {
     let mut by_project: IndexMap<String, Vec<Session>> = IndexMap::new();
     for session in parts.sessions.list() {
-        if matches!(session.status, SessionStatus::Running | SessionStatus::Queued) {
+        if matches!(
+            session.status,
+            SessionStatus::Running | SessionStatus::Queued
+        ) {
             by_project
                 .entry(session.project_id.clone())
                 .or_default()
@@ -275,7 +283,11 @@ fn mark_sessions_suspended(parts: &CleanUpParts) {
     }
 }
 
-fn suspend_in_project(parts: &CleanUpParts, project_id: &str, sessions: &[Session]) -> Result<(), StepError> {
+fn suspend_in_project(
+    parts: &CleanUpParts,
+    project_id: &str,
+    sessions: &[Session],
+) -> Result<(), StepError> {
     let database = parts.databases.get(project_id)?;
     let repository = SessionRepository::new(&database, &*parts.stamps);
     let rows = SessionRows {

@@ -7,8 +7,8 @@ use jiff::Timestamp;
 use kangentic_i18n::t;
 use kangentic_shared_content::artifacts::design_guide::DEFAULT_DESIGN_GUIDE_RULES;
 use kangentic_shared_content::artifacts::design_guide_changes::{
-    DesignGuideDiffEntry, apply_guide_changes, guide_changes_from_text, guide_diff, settled_guide_changes,
-    without_guide_change,
+    DesignGuideDiffEntry, apply_guide_changes, guide_changes_from_text, guide_diff,
+    settled_guide_changes, without_guide_change,
 };
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_types::{DesignGuideChange, DesignGuideEdit};

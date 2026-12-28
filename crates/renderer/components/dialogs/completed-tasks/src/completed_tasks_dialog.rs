@@ -67,7 +67,8 @@ fn rows_of(tasks: &Rows<Task>, search_query: &str, summaries: &Summaries) -> Vec
     let query = (!js::trim(search_query).is_empty()).then(|| search_query.to_lowercase());
     let is_shown = |task: &&Shared<Task>| {
         query.as_ref().is_none_or(|query| {
-            task.title.to_lowercase().contains(query) || task.description.to_lowercase().contains(query)
+            task.title.to_lowercase().contains(query)
+                || task.description.to_lowercase().contains(query)
         })
     };
     let row = |task: &Shared<Task>| TaskRow {
@@ -93,7 +94,10 @@ fn divider() -> Element {
 #[component]
 fn Footer(totals: Totals, filtered_count: usize, total_count: Number) -> Element {
     let is_filtered = Number::from(filtered_count) != total_count;
-    let (added, removed) = (Number::new(totals.lines_added), Number::new(totals.lines_removed));
+    let (added, removed) = (
+        Number::new(totals.lines_added),
+        Number::new(totals.lines_removed),
+    );
     rsx! {
         div { class: "flex items-center gap-4 text-xs text-fg-muted tabular-nums bg-surface-inset/40 -mx-4 -my-3 px-4 py-3",
             span {
@@ -197,8 +201,11 @@ pub fn CompletedTasksDialog(onclose: EventHandler<()>) -> Element {
         move |project_id| {
             let life = Life::default();
             if !page.board.get().archived_fully_loaded {
-                let (loaded, life, project_id) =
-                    (page.board.load_archived_tasks(), life.clone(), project_id.clone());
+                let (loaded, life, project_id) = (
+                    page.board.load_archived_tasks(),
+                    life.clone(),
+                    project_id.clone(),
+                );
                 drop(page.start(async move {
                     // The rows that are there stay.
                     if loaded.await.is_err() && !life.is_over() {
@@ -392,7 +399,10 @@ pub fn CompletedTasksDialog(onclose: EventHandler<()>) -> Element {
     let empty_message = if query.is_empty() {
         t!("No completed tasks yet")
     } else {
-        t!("No tasks match \"{searchQuery}\"", searchQuery = query.clone())
+        t!(
+            "No tasks match \"{searchQuery}\"",
+            searchQuery = query.clone()
+        )
     };
 
     let header = rsx! {

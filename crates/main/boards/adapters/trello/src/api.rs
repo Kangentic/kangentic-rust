@@ -28,7 +28,10 @@ fn return_url(state: &str) -> Result<String, BoardError> {
 
 /// `buildAuthorizeUrl`. With a state Trello sends the browser on to the app's website, and without one it
 /// shows the token for the user to copy.
-pub(super) fn authorize_url(api_key: &str, return_state: Option<&str>) -> Result<String, BoardError> {
+pub(super) fn authorize_url(
+    api_key: &str,
+    return_state: Option<&str>,
+) -> Result<String, BoardError> {
     let mut parameters = form_urlencoded::Serializer::new(String::new());
     parameters.extend_pairs([
         ("key", api_key),
@@ -41,7 +44,10 @@ pub(super) fn authorize_url(api_key: &str, return_state: Option<&str>) -> Result
         parameters.append_pair("return_url", &return_url(state)?);
         parameters.append_pair("callback_method", "fragment");
     }
-    Ok(format!("https://trello.com/1/authorize?{}", parameters.finish()))
+    Ok(format!(
+        "https://trello.com/1/authorize?{}",
+        parameters.finish()
+    ))
 }
 
 /// `trelloAuthorizationHeader`

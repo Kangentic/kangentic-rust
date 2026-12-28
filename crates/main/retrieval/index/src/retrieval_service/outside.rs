@@ -9,8 +9,8 @@ use kangentic_config::outside::Later;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
 use kangentic_shared_types::{
-    ActivityState, BackgroundCallJob, KnowledgeGraphCodeStatus, KnowledgeGraphSummaryCountsState, Number,
-    SessionStatus,
+    ActivityState, BackgroundCallJob, KnowledgeGraphCodeStatus, KnowledgeGraphSummaryCountsState,
+    Number, SessionStatus,
 };
 
 use crate::answer_run::{AnswerRuns, OnUsage};
@@ -144,7 +144,8 @@ pub struct CodeStatusInput {
 /// The source code of the Index card (`code-status.ts`).
 pub trait CodeStatus: Send + Sync {
     /// The last size read (`createBranchSizes().get`). An old one is read again in the background.
-    fn branch_size(&self, project_id: &str, project_path: &str, base_branch: &str) -> BranchReading;
+    fn branch_size(&self, project_id: &str, project_path: &str, base_branch: &str)
+    -> BranchReading;
     /// `codeStatus`
     fn status(&self, input: &CodeStatusInput) -> Option<KnowledgeGraphCodeStatus>;
 }
@@ -196,7 +197,8 @@ pub trait SummaryScheduler: Send + Sync {
 }
 
 /// `createSummaryScheduler`
-pub type CreateSummaryScheduler = Box<dyn FnOnce(Arc<dyn SummaryWork>) -> Arc<dyn SummaryScheduler>>;
+pub type CreateSummaryScheduler =
+    Box<dyn FnOnce(Arc<dyn SummaryWork>) -> Arc<dyn SummaryScheduler>>;
 
 /// An agent's call the app makes on its own, as the usage statistics keep it.
 #[derive(Debug, Clone, PartialEq)]

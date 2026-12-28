@@ -131,8 +131,12 @@ mod tests {
         let folder = TempFolder::new();
         let worktrees = real_worktrees();
         let path = folder.path();
-        let mut run =
-            Box::pin(worktrees.run_init_script("echo made> made.txt", &path, INIT_SCRIPT_TIMEOUT, None));
+        let mut run = Box::pin(worktrees.run_init_script(
+            "echo made> made.txt",
+            &path,
+            INIT_SCRIPT_TIMEOUT,
+            None,
+        ));
         assert!((&mut run).now_or_never().is_none());
         assert!(worktrees.is_any_init_script_running());
         // Nobody waits for it any more, and it runs on.

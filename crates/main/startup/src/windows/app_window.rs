@@ -32,8 +32,12 @@ fn is_truthy(value: Option<&Value>) -> bool {
 
 /// `resolveBackgroundColor()`: the color of the theme, for a window whose page has not drawn yet.
 #[must_use]
-pub fn window_background_color(settings_file: Option<&str>, system_prefers_dark: bool) -> &'static str {
-    let Some(saved) = settings_file.and_then(|text| serde_json::from_str::<Value>(text).ok()) else {
+pub fn window_background_color(
+    settings_file: Option<&str>,
+    system_prefers_dark: bool,
+) -> &'static str {
+    let Some(saved) = settings_file.and_then(|text| serde_json::from_str::<Value>(text).ok())
+    else {
         return FALLBACK_BACKGROUND;
     };
     if saved.is_null() {
@@ -49,8 +53,9 @@ pub fn window_background_color(settings_file: Option<&str>, system_prefers_dark:
         .filter(|follows| !follows.is_null());
     let choice = ThemeChoice {
         theme: theme("theme", defaults.theme),
-        theme_follows_system: follows
-            .map_or(defaults.theme_follows_system, |follows| is_truthy(Some(follows))),
+        theme_follows_system: follows.map_or(defaults.theme_follows_system, |follows| {
+            is_truthy(Some(follows))
+        }),
         theme_light: theme("themeLight", defaults.theme_light),
         theme_dark: theme("themeDark", defaults.theme_dark),
     };
@@ -132,7 +137,10 @@ pub fn computed_window_title(
         return format!("{app_label} - #{number}");
     }
     let is_number = worktree.bytes().all(|byte| byte.is_ascii_digit());
-    format!("{app_label} - {}{worktree}", if is_number { "#" } else { "" })
+    format!(
+        "{app_label} - {}{worktree}",
+        if is_number { "#" } else { "" }
+    )
 }
 
 /// The settings where windows open again in their old place.
@@ -169,7 +177,10 @@ fn usable_place(place: &Value, least: (f64, f64), displays: &[Display]) -> Optio
 
 /// `resolveWindowBounds()`: where the main window was left.
 #[must_use]
-pub fn saved_window_bounds(settings_file: Option<&str>, displays: &[Display]) -> Option<SavedBounds> {
+pub fn saved_window_bounds(
+    settings_file: Option<&str>,
+    displays: &[Display],
+) -> Option<SavedBounds> {
     let settings = settings_with_places(settings_file)?;
     Some(SavedBounds {
         bounds: usable_place(settings.get("windowBounds")?, (400.0, 300.0), displays)?,
@@ -339,7 +350,9 @@ mod tests {
             }
         }
         let page = |has_standalone| {
-            renderer_index_path(Platform::Linux, "/app/main", "main_window", |_| has_standalone)
+            renderer_index_path(Platform::Linux, "/app/main", "main_window", |_| {
+                has_standalone
+            })
         };
         assert_eq!(page(true), "/app/main/renderer/main_window/index.html");
         assert_eq!(page(false), "/app/renderer/main_window/index.html");
@@ -422,7 +435,8 @@ mod tests {
                 },
             };
             let kind = PopOutKind::Changes;
-            let change = pop_out_bounds_change(&case.argument(1), kind, &window, |_| Ok(Number::new(7.0)));
+            let change =
+                pop_out_bounds_change(&case.argument(1), kind, &window, |_| Ok(Number::new(7.0)));
             case.assert_returns(&change.unwrap());
         }
     }

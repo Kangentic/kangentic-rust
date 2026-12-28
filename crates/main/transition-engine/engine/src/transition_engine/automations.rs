@@ -9,14 +9,16 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_launch::prompt::{TemplateMove, TemplateVars, interpolate_task_template};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_db_repositories::{
-    AutomationRepository, AutomationRunRepository, FailureLog, RepositoryError, RunAutomation, StartRunInput,
-    TaskRepository,
+    AutomationRepository, AutomationRunRepository, FailureLog, RepositoryError, RunAutomation,
+    StartRunInput, TaskRepository,
 };
 use kangentic_remote_hosts::host_script::HostScriptRunner;
-use kangentic_shared_content::automations::manifest::{automation_needs_agent, can_task_run_automations};
+use kangentic_shared_content::automations::manifest::{
+    automation_needs_agent, can_task_run_automations,
+};
 use kangentic_shared_types::{
-    AutomationRunStatus, AutomationTrigger, ColumnAutomation, OrUnknown, PRMergeReadiness, PRState, Swimlane,
-    Task,
+    AutomationRunStatus, AutomationTrigger, ColumnAutomation, OrUnknown, PRMergeReadiness, PRState,
+    Swimlane, Task,
 };
 use serde::Serialize;
 
@@ -124,7 +126,10 @@ pub type CheckConditions<R> = Rc<
     dyn Fn(
         Vec<ColumnAutomation>,
         <R as AutomationRunner>::Limits,
-    ) -> LocalBoxFuture<'static, Result<<R as AutomationRunner>::Answers, ConditionsUnchecked>>,
+    ) -> LocalBoxFuture<
+        'static,
+        Result<<R as AutomationRunner>::Answers, ConditionsUnchecked>,
+    >,
 >;
 
 /// The rows to run, and all they see.
@@ -167,7 +172,10 @@ pub trait AutomationRunner: 'static {
     /// `SENT_WITH_THE_MOVE`: what the run of a row says when the move itself sent its message.
     const SENT_WITH_THE_MOVE: &'static str;
 
-    fn run(&self, group: AutomationGroup<Self>) -> LocalBoxFuture<'_, Result<Self::Summary, Caught>>;
+    fn run(
+        &self,
+        group: AutomationGroup<Self>,
+    ) -> LocalBoxFuture<'_, Result<Self::Summary, Caught>>;
 
     /// A summary of rows that did not run. With none it is the empty one.
     fn held(&self, rows: Vec<HeldRow>) -> Self::Summary;
@@ -246,7 +254,11 @@ fn needs_agent(row: &ColumnAutomation) -> bool {
 
 impl<R: AutomationRunner> ColumnAutomations<R> {
     pub fn new(starts: AgentStarts, runner: Rc<R>, log: Rc<dyn FailureLog>) -> Self {
-        Self { starts, runner, log }
+        Self {
+            starts,
+            runner,
+            log,
+        }
     }
 
     /// `executeTransition`: runs what the column does on this trigger.
@@ -269,11 +281,9 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
             return Ok(self.runner.held(Vec::new()));
         }
         // Read now, because the user can have switched them off since the caller read the task.
-        let stored = self
-            .starts
-            .parts
-            .rows
-            .read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(&task.id))?;
+        let stored = self.starts.parts.rows.read(|connection, stamps| {
+            TaskRepository::new(connection, stamps).get_by_id(&task.id)
+        })?;
         let is_off = stored.as_ref().unwrap_or(task).automations_disabled;
         if let Err(reason) = can_task_run_automations(is_off) {
             let held = self.hold(
@@ -285,7 +295,8 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
             )?;
             return Ok(self.runner.held(held));
         }
-        self.run_group(automations, task, column, trigger, options).await
+        self.run_group(automations, task, column, trigger, options)
+            .await
     }
 
     /// `executeSingleAutomation`: runs one row again, for the task as it is now. No move is under way, so none is
@@ -337,7 +348,8 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
             to_column: columns.to.map(|column| column.name.clone()),
             trigger,
         };
-        self.starts.template_vars(task, Some(&task_move), agent_reply)
+        self.starts
+            .template_vars(task, Some(&task_move), agent_reply)
     }
 
     /// `conditionCheckCall`
@@ -378,7 +390,8 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
         trigger: AutomationTrigger,
     ) -> Result<Vec<ColumnAutomation>, RepositoryError> {
         self.starts.parts.rows.read(|connection, stamps| {
-            AutomationRepository::new(connection, stamps, &*self.log).get_for_trigger(swimlane_id, trigger)
+            AutomationRepository::new(connection, stamps, &*self.log)
+                .get_for_trigger(swimlane_id, trigger)
         })
     }
 
@@ -442,9 +455,14 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
         let columns = options.columns;
         let agent_reply = options.agent_reply.clone().flatten();
         let view = Rc::new(automation_task_view(task, column.role.as_ref(), trigger).into_owned());
-        let vars = Rc::new(self.template_vars(&view, column, trigger, columns, agent_reply.as_deref())?);
+        let vars =
+            Rc::new(self.template_vars(&view, column, trigger, columns, agent_reply.as_deref())?);
         let project_path = config.project_path.as_deref();
-        let cwd = agent_cwd_for(view.worktree_path.as_deref(), project_path, &*parts.app_folder);
+        let cwd = agent_cwd_for(
+            view.worktree_path.as_deref(),
+            project_path,
+            &*parts.app_folder,
+        );
         let check_conditions = options.condition_answers.is_none().then(|| {
             let (view, vars, column) = (Rc::clone(&view), Rc::clone(&vars), column.clone());
             let (from, to) = (columns.from.cloned(), columns.to.cloned());
@@ -499,7 +517,10 @@ pub fn condition_input(
     let row = |row: &ColumnAutomation| ConditionRow {
         automation_id: row.id.clone(),
         name: row.name.clone(),
-        condition: interpolate_task_template(row.condition.as_deref().unwrap_or_default(), template_vars),
+        condition: interpolate_task_template(
+            row.condition.as_deref().unwrap_or_default(),
+            template_vars,
+        ),
     };
     ConditionInput {
         task: ConditionTask {

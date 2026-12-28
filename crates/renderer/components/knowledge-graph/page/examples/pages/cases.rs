@@ -4,14 +4,14 @@
 use dioxus::prelude::*;
 use kangentic_shared_types::{
     KnowledgeGraphCluster, KnowledgeGraphCoverageSummary, KnowledgeGraphGranularity,
-    KnowledgeGraphIndexSummary, KnowledgeGraphNode, KnowledgeGraphNodeOutcome, KnowledgeGraphProjectSummary,
-    KnowledgeGraphRelatedTask,
+    KnowledgeGraphIndexSummary, KnowledgeGraphNode, KnowledgeGraphNodeOutcome,
+    KnowledgeGraphProjectSummary, KnowledgeGraphRelatedTask,
 };
 use kangentic_ui_knowledge_graph::color_mode_availability::KnowledgeGraphColorMode;
 use kangentic_ui_knowledge_graph::knowledge_graph_chat::KnowledgeGraphChat;
 use kangentic_ui_knowledge_graph::knowledge_graph_controls::{
-    DisplayProps, FacetAvailability, KnowledgeGraphControls, KnowledgeGraphFacets, KnowledgeGraphTimeWindow,
-    RegionEntry,
+    DisplayProps, FacetAvailability, KnowledgeGraphControls, KnowledgeGraphFacets,
+    KnowledgeGraphTimeWindow, RegionEntry,
 };
 use kangentic_ui_knowledge_graph::knowledge_graph_node_detail::{
     KnowledgeGraphDetailBackTarget, KnowledgeGraphNodeDetail, Neighbor,
@@ -166,7 +166,11 @@ struct DetailCase {
 
 /// `has` names what the map offers: `explore` and `back`.
 #[component]
-pub fn ShownDetail(given: Value, has: Vec<String>, ontell: EventHandler<(&'static str, Value)>) -> Element {
+pub fn ShownDetail(
+    given: Value,
+    has: Vec<String>,
+    ontell: EventHandler<(&'static str, Value)>,
+) -> Element {
     let Some(case) = read::<DetailCase>(&given) else {
         return rsx! {};
     };
@@ -202,8 +206,9 @@ pub fn ShownPicker(
     pending_ids: Vec<String>,
     ontell: EventHandler<(&'static str, Value)>,
 ) -> Element {
-    let projects =
-        use_hook(|| Shared::new(read::<Vec<KnowledgeGraphProjectSummary>>(&projects).unwrap_or_default()));
+    let projects = use_hook(|| {
+        Shared::new(read::<Vec<KnowledgeGraphProjectSummary>>(&projects).unwrap_or_default())
+    });
     let mut selected = use_signal(|| selected_ids);
     rsx! {
         KnowledgeGraphProjectsPicker {

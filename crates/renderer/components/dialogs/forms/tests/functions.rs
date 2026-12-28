@@ -33,7 +33,10 @@ fn folders_match_by_the_start_of_their_names() {
 #[test]
 fn a_chosen_folder_goes_behind_its_parent() {
     for case in cases("choose-folder") {
-        case.assert_returns(&choose_folder(&case.argument::<String>(0), &case.argument(1)));
+        case.assert_returns(&choose_folder(
+            &case.argument::<String>(0),
+            &case.argument(1),
+        ));
     }
 }
 

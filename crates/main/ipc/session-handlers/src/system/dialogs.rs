@@ -90,7 +90,8 @@ impl DialogMessages {
         });
         let folder = chosen.await?.into_iter().next();
         if let Some(folder) = &folder {
-            self.last_parent.replace(Some(self.platform.dirname(folder)));
+            self.last_parent
+                .replace(Some(self.platform.dirname(folder)));
         }
         Ok(folder)
     }
@@ -99,7 +100,10 @@ impl DialogMessages {
     ///
     /// # Errors
     /// When the dialog does not open.
-    pub async fn select_file(&self, options: Option<SelectFileOptions>) -> Result<Option<String>, Failure> {
+    pub async fn select_file(
+        &self,
+        options: Option<SelectFileOptions>,
+    ) -> Result<Option<String>, Failure> {
         let options = options.unwrap_or_default();
         let wanted = options.default_path.as_deref();
         let exists = |path: &str| self.files.exists(path);
@@ -118,6 +122,8 @@ impl DialogMessages {
 
 impl fmt::Debug for DialogMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("DialogMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("DialogMessages")
+            .finish_non_exhaustive()
     }
 }

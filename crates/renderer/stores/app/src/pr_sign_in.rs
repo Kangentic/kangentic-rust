@@ -46,7 +46,11 @@ impl PrSignIns {
         {
             return;
         }
-        self.set(|state| state.pending_urls.change(|urls| urls.push(pr_url.to_owned())));
+        self.set(|state| {
+            state
+                .pending_urls
+                .change(|urls| urls.push(pr_url.to_owned()))
+        });
         if !state.pending_urls.is_empty() {
             return;
         }
@@ -80,9 +84,9 @@ impl PrSignIns {
             let ask = this.get().ask_count + 1;
             this.set(|state| {
                 state.ask_count = ask;
-                state
-                    .ask_in_flight
-                    .change(|in_flight| in_flight.extend(pr_urls.iter().map(|url| (url.clone(), ask))));
+                state.ask_in_flight.change(|in_flight| {
+                    in_flight.extend(pr_urls.iter().map(|url| (url.clone(), ask)))
+                });
             });
             let batches: Vec<Running<()>> = pr_urls
                 .chunks(PR_SIGN_IN_ASK_LIMIT)
@@ -133,7 +137,8 @@ impl PrSignInState {
             .filter(|(url, missing)| self.missing_by_url.get(url) != Some(missing))
             .collect();
         if !changed.is_empty() {
-            self.missing_by_url.change(|missing| missing.extend(changed));
+            self.missing_by_url
+                .change(|missing| missing.extend(changed));
         }
     }
 }

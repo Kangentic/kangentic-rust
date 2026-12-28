@@ -5,9 +5,13 @@ use std::sync::Arc;
 
 use kangentic_config::outside::Later;
 use kangentic_retrieval_index::app::Caught;
-use kangentic_retrieval_index::retrieval_service::{DownloadProgress, EmbeddingModels, OnDownloadProgress};
+use kangentic_retrieval_index::retrieval_service::{
+    DownloadProgress, EmbeddingModels, OnDownloadProgress,
+};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::retrieval::embedding_models::{EmbeddingModelDef, embedding_model_files};
+use kangentic_shared_content::retrieval::embedding_models::{
+    EmbeddingModelDef, embedding_model_files,
+};
 use kangentic_shared_content::retrieval::embedding_runtime::is_embedding_runtime_supported;
 use kangentic_transcription::models::{DownloadFile, DownloadableModel, Downloader, ModelDisk};
 
@@ -55,10 +59,12 @@ impl EmbeddingModels for ModelsOnDisk {
         model: &'static EmbeddingModelDef,
         on_progress: OnDownloadProgress,
     ) -> Later<Result<(), Caught>> {
-        let files = embedding_model_files(model).into_iter().map(|file| DownloadFile {
-            url: file.url,
-            file: file.file,
-        });
+        let files = embedding_model_files(model)
+            .into_iter()
+            .map(|file| DownloadFile {
+                url: file.url,
+                file: file.file,
+            });
         let wanted = DownloadableModel {
             files: files.collect(),
             approx_size_mb: model.approx_size_mb.into(),

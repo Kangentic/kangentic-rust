@@ -41,18 +41,22 @@ pub fn use_column_automation_sentence(swimlane_id: &str) -> Option<String> {
     });
     let default_agent = default_agent.unwrap_or_else(|| DEFAULT_AGENT.to_owned());
     let of = (swimlane_id.to_owned(), agents, default_agent, page);
-    let counts = use_shown(&BOARD, of, |board, (swimlane_id, agents, default_agent, page)| {
-        select_automation_counts(board, swimlane_id, |automations, lane| {
-            let agent_name = lane.agent_override.as_ref().unwrap_or(default_agent);
-            let agent = agents.iter().find(|agent| agent.name == *agent_name);
-            page.others.runnable_automation_counts(
-                automations,
-                lane,
-                agent.and_then(|agent| agent.reports_turn_end),
-                agent.and_then(|agent| agent.reports_user_messages),
-            )
-        })
-    });
+    let counts = use_shown(
+        &BOARD,
+        of,
+        |board, (swimlane_id, agents, default_agent, page)| {
+            select_automation_counts(board, swimlane_id, |automations, lane| {
+                let agent_name = lane.agent_override.as_ref().unwrap_or(default_agent);
+                let agent = agents.iter().find(|agent| agent.name == *agent_name);
+                page.others.runnable_automation_counts(
+                    automations,
+                    lane,
+                    agent.and_then(|agent| agent.reports_turn_end),
+                    agent.and_then(|agent| agent.reports_user_messages),
+                )
+            })
+        },
+    );
     automations_run_sentence(counts)
 }
 
@@ -64,7 +68,10 @@ pub struct ColumnHeaderTip {
 }
 
 #[must_use]
-pub fn column_header_tip(description: Option<&str>, automation_sentence: Option<String>) -> ColumnHeaderTip {
+pub fn column_header_tip(
+    description: Option<&str>,
+    automation_sentence: Option<String>,
+) -> ColumnHeaderTip {
     match description.filter(|text| !text.is_empty()) {
         Some(text) => ColumnHeaderTip {
             label: text.to_owned(),

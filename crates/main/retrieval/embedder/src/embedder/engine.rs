@@ -11,11 +11,17 @@ use futures_util::FutureExt as _;
 use indexmap::IndexSet;
 use kangentic_retrieval_index::app::{KnownProjects, SearchSettings};
 use kangentic_retrieval_index::corpora::CONVERSATION_CORPUS;
-use kangentic_retrieval_index::retrieval_service::{EmbedEngine, EmbedEngineState, EmbeddingModels};
+use kangentic_retrieval_index::retrieval_service::{
+    EmbedEngine, EmbedEngineState, EmbeddingModels,
+};
 use kangentic_retrieval_index::store::EmbeddingWrite;
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_shared_content::retrieval::embedding_models::{EmbeddingModelDef, resolve_embedding_model};
-use kangentic_shared_types::{AppConfigKnowledgeGraph, KnowledgeGraphAcceleration, Number, OrUnknown};
+use kangentic_shared_content::retrieval::embedding_models::{
+    EmbeddingModelDef, resolve_embedding_model,
+};
+use kangentic_shared_types::{
+    AppConfigKnowledgeGraph, KnowledgeGraphAcceleration, Number, OrUnknown,
+};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio::time::{Instant, sleep, timeout};
@@ -155,7 +161,11 @@ impl CentralEmbedEngine {
 
 impl Inner {
     fn knowledge_graph(&self) -> AppConfigKnowledgeGraph {
-        self.parts.settings.app().knowledge_graph.unwrap_or_default()
+        self.parts
+            .settings
+            .app()
+            .knowledge_graph
+            .unwrap_or_default()
     }
 
     /// Off on a computer the model does not run on, whatever the settings say.
@@ -280,7 +290,11 @@ impl Inner {
             // old ones would take the place of the right one.
             let now = self.knowledge_graph();
             if (now.enabled, &now.local_model, &now.acceleration)
-                != (settings.enabled, &settings.local_model, &settings.acceleration)
+                != (
+                    settings.enabled,
+                    &settings.local_model,
+                    &settings.acceleration,
+                )
             {
                 continue;
             }
@@ -379,7 +393,9 @@ impl Inner {
         // The original fails on the first text without one while it writes.
         if vectors.len() < batch_size {
             let count = vectors.len();
-            return Err(DrainFailure(format!("{count} vectors for {batch_size} texts")));
+            return Err(DrainFailure(format!(
+                "{count} vectors for {batch_size} texts"
+            )));
         }
         let side_chunks = batch
             .iter()
@@ -443,7 +459,8 @@ impl Inner {
             run.chunks += chunks;
             run.batches += 1;
             run.side_chunks += side_chunks;
-            let reports = run.side_chunks > 0 && run.reported_at.elapsed() >= RECORD_PROGRESS_INTERVAL;
+            let reports =
+                run.side_chunks > 0 && run.reported_at.elapsed() >= RECORD_PROGRESS_INTERVAL;
             if reports {
                 run.reported_at = Instant::now();
             }
@@ -460,8 +477,8 @@ impl Inner {
             return;
         };
         let elapsed_ms = as_ms(run.started_at.elapsed());
-        let per_minute =
-            (elapsed_ms > 0.0).then(|| (Number::from(run.chunks).get() / elapsed_ms * 60_000.0).round());
+        let per_minute = (elapsed_ms > 0.0)
+            .then(|| (Number::from(run.chunks).get() / elapsed_ms * 60_000.0).round());
         tracing::info!(
             project_id,
             model_id = model.id,

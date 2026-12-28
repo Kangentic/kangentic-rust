@@ -99,8 +99,8 @@ pub fn BacklogContextMenu(
         let (menu, trigger) = (menu.clone(), trigger.clone());
         move |event| {
             let target = page::target_node(&event);
-            let on_button =
-                connected(trigger.as_ref()).is_some_and(|trigger| trigger.contains(target.as_ref()));
+            let on_button = connected(trigger.as_ref())
+                .is_some_and(|trigger| trigger.contains(target.as_ref()));
             if !on_button && !menu.contains(target.as_ref()) {
                 onclose.call(());
             }
@@ -121,7 +121,8 @@ pub fn BacklogContextMenu(
         let menu = menu.clone();
         move |trigger| {
             let menu = menu.get().filter(|_| trigger.is_some());
-            if let Some(first) = menu.and_then(|menu| page::all_in(&menu, ITEMS).into_iter().next()) {
+            if let Some(first) = menu.and_then(|menu| page::all_in(&menu, ITEMS).into_iter().next())
+            {
                 page::focus(&first);
             }
         }

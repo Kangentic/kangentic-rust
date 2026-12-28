@@ -19,8 +19,10 @@ use kangentic_ui_stores_board::screen::{SESSIONS, use_shown};
 use crate::app::use_task_detail_app;
 use crate::task_detail_host::use_task_detail_host;
 
-const ROW_FRAME: &str = "flex flex-1 min-w-0 items-center gap-2 border rounded-lg px-3.5 py-3 text-left";
-const REASON_FRAME: &str = "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm text-fg-muted";
+const ROW_FRAME: &str =
+    "flex flex-1 min-w-0 items-center gap-2 border rounded-lg px-3.5 py-3 text-left";
+const REASON_FRAME: &str =
+    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm text-fg-muted";
 
 /// The line a task waits in.
 #[derive(Debug, Clone, PartialEq)]
@@ -137,7 +139,8 @@ fn HolderItem(task: QueueTask) -> Element {
     });
     let is_working = !has_session || is_active(activity);
     let mark = if has_session {
-        app.elsewhere.agent_activity_mark(activity, reason.as_deref())
+        app.elsewhere
+            .agent_activity_mark(activity, reason.as_deref())
     } else {
         ActivityMarkName::AgentWorking
     };
@@ -227,7 +230,10 @@ fn QueueReason(line: Line) -> Element {
             };
         }
     };
-    let lane = host.swimlanes.iter().find(|lane| lane.id == line.swimlane_id);
+    let lane = host
+        .swimlanes
+        .iter()
+        .find(|lane| lane.id == line.swimlane_id);
     let content = rsx! {
         if let Some(lane) = lane {
             SwimlaneIcon { swimlane: (**lane).clone(), size: 16.0, dot_class: "w-2.5 h-2.5 rounded-full flex-shrink-0" }
@@ -277,7 +283,11 @@ pub fn QueuedPlaceholder(session_id: Option<String>) -> Element {
             ahead = ahead
         ),
     };
-    let key_of = |task: &QueueTask| task.session_id.clone().unwrap_or_else(|| task.task_id.clone());
+    let key_of = |task: &QueueTask| {
+        task.session_id
+            .clone()
+            .unwrap_or_else(|| task.task_id.clone())
+    };
     rsx! {
         div {
             class: "flex-1 flex flex-col items-center min-w-0 min-h-0 bg-surface/50 px-4 pb-7",

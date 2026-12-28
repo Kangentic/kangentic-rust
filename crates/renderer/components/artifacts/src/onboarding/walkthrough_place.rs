@@ -78,10 +78,17 @@ fn clamp(value: f64, most: f64) -> f64 {
 /// Beside what the hint points at. Above comes first, then the side with more room, then below. It keeps off
 /// the dialogs where it can.
 #[must_use]
-pub fn place_callout(cutout: Rect, dialogs: &[Rect], (view_width, view_height): (f64, f64)) -> CalloutPlace {
+pub fn place_callout(
+    cutout: Rect,
+    dialogs: &[Rect],
+    (view_width, view_height): (f64, f64),
+) -> CalloutPlace {
     let most_left = view_width - CALLOUT_WIDTH - VIEWPORT_MARGIN;
     let most_top = view_height - ESTIMATED_CALLOUT_HEIGHT - VIEWPORT_MARGIN;
-    let middle_left = clamp(cutout.left + cutout.width / 2.0 - CALLOUT_WIDTH / 2.0, most_left);
+    let middle_left = clamp(
+        cutout.left + cutout.width / 2.0 - CALLOUT_WIDTH / 2.0,
+        most_left,
+    );
     let middle_top = clamp(
         cutout.top + cutout.height / 2.0 - ESTIMATED_CALLOUT_HEIGHT / 2.0,
         most_top,
@@ -135,7 +142,10 @@ pub fn place_callout(cutout: Rect, dialogs: &[Rect], (view_width, view_height): 
 
 /// Beside the dialogs, on the side with more room, or in the middle of the window when there are none.
 #[must_use]
-pub fn place_unanchored_callout(dialogs: &[Rect], (view_width, view_height): (f64, f64)) -> CalloutPlace {
+pub fn place_unanchored_callout(
+    dialogs: &[Rect],
+    (view_width, view_height): (f64, f64),
+) -> CalloutPlace {
     let Some(around) = union_rects(dialogs) else {
         return CalloutPlace {
             left: (view_width / 2.0 - CALLOUT_WIDTH / 2.0).max(VIEWPORT_MARGIN),

@@ -177,16 +177,23 @@ impl CheckpointRunner {
             others.push(answer);
             return Some(answered);
         }
-        requests.send(Request::Copy(key.clone(), path.to_owned())).ok()?;
+        requests
+            .send(Request::Copy(key.clone(), path.to_owned()))
+            .ok()?;
         waiting.insert(key, vec![answer]);
         Some(answered)
     }
 
     /// Lets go of the database at `path`, so that its file can be deleted.
     pub async fn close(&self, path: &Path) {
-        let Some(requests) = &self.requests else { return };
+        let Some(requests) = &self.requests else {
+            return;
+        };
         let (closed, is_closed) = oneshot::channel();
-        if requests.send(Request::Close(FileKey::of(path), closed)).is_ok() {
+        if requests
+            .send(Request::Close(FileKey::of(path), closed))
+            .is_ok()
+        {
             // It fails when the thread is gone, and its connections with it.
             let _ = is_closed.await;
         }
@@ -194,7 +201,9 @@ impl CheckpointRunner {
 
     /// Lets go of every database and ends the thread. Whoever asks later copies by itself.
     pub async fn end(&self) {
-        let Some(requests) = &self.requests else { return };
+        let Some(requests) = &self.requests else {
+            return;
+        };
         let (closed, is_closed) = oneshot::channel();
         if requests.send(Request::End(closed)).is_ok() {
             let _ = is_closed.await;
@@ -269,13 +278,17 @@ pub fn checkpoint_after_write(
     connection: &Connection,
     now_ms: f64,
 ) {
-    let Some(path) = connection.path().filter(|path| !path.is_empty()).map(Path::new) else {
+    let Some(path) = connection
+        .path()
+        .filter(|path| !path.is_empty())
+        .map(Path::new)
+    else {
         return;
     };
     if pacer.is_due(path, now_ms) && runner.copy(path).is_none() {
         // A span, so that the watchdog can name it while it runs.
-        let copied =
-            tracing::trace_span!("db:checkpoint-after-write").in_scope(|| passive_checkpoint(connection));
+        let copied = tracing::trace_span!("db:checkpoint-after-write")
+            .in_scope(|| passive_checkpoint(connection));
         // The next one copies what this one could not.
         drop(copied);
     }
@@ -289,7 +302,9 @@ mod tests {
         let path = folder.join("project.db");
         let connection = Connection::open(&path).unwrap();
         connection
-            .execute_batch("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; CREATE TABLE a (b)")
+            .execute_batch(
+                "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; CREATE TABLE a (b)",
+            )
             .unwrap();
         (path, connection)
     }
@@ -381,7 +396,9 @@ mod tests {
         // The log starts again at its beginning once all of it was copied. Until then it grows.
         let log_after_writes = |count| {
             for _ in 0..count {
-                connection.execute_batch("INSERT INTO a VALUES (1)").unwrap();
+                connection
+                    .execute_batch("INSERT INTO a VALUES (1)")
+                    .unwrap();
             }
             std::fs::metadata(folder.path().join("project.db-wal"))
                 .unwrap()

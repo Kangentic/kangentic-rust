@@ -83,7 +83,8 @@ fn recordings() -> Vec<Recorded> {
     } else {
         cache().join(format!("vectors-{device}.json"))
     };
-    serde_json::from_str(&std::fs::read_to_string(file).expect("the recording")).expect("a recording")
+    serde_json::from_str(&std::fs::read_to_string(file).expect("the recording"))
+        .expect("a recording")
 }
 
 fn model_dir(model: &str) -> Option<PathBuf> {
@@ -118,7 +119,11 @@ fn library_dir() -> PathBuf {
 }
 
 fn digest(ids: &[i64]) -> String {
-    let text = ids.iter().map(ToString::to_string).collect::<Vec<_>>().join(",");
+    let text = ids
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
     Sha256::digest(text.as_bytes())
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -153,15 +158,25 @@ fn every_text_has_the_tokens_the_app_gives_it() {
         for case in &recorded.tokens {
             let ours = ids(&tokens, &case.text);
             if ours != case.ids {
-                different.push(format!("{:?}\n  app  {:?}\n  port {ours:?}", case.text, case.ids));
+                different.push(format!(
+                    "{:?}\n  app  {:?}\n  port {ours:?}",
+                    case.text, case.ids
+                ));
             }
         }
         for source in &recorded.sources {
-            let text = std::fs::read_to_string(repository().join(&source.file)).expect("a source file");
+            let text =
+                std::fs::read_to_string(repository().join(&source.file)).expect("a source file");
             let text = text.replace("\r\n", "\n");
-            let pieces: Vec<&str> = text.split("\n\n").filter(|piece| !piece.is_empty()).collect();
+            let pieces: Vec<&str> = text
+                .split("\n\n")
+                .filter(|piece| !piece.is_empty())
+                .collect();
             assert_eq!(pieces.len(), source.pieces, "{}", source.file);
-            let ours: Vec<i64> = pieces.iter().flat_map(|piece| ids(&tokens, piece)).collect();
+            let ours: Vec<i64> = pieces
+                .iter()
+                .flat_map(|piece| ids(&tokens, piece))
+                .collect();
             if digest(&ours) != source.digest {
                 different.push(source.file.clone());
             }
@@ -198,7 +213,11 @@ fn a_batch_is_filled_up_to_its_longest_text() {
             .find(|run| run.texts.len() == 8 && !run.is_query)
             .expect("the mixed batch");
         let batch = tokens.batch(&mixed.texts).expect("tokens");
-        let rows: Vec<Vec<i64>> = batch.ids.chunks_exact(batch.width).map(<[i64]>::to_vec).collect();
+        let rows: Vec<Vec<i64>> = batch
+            .ids
+            .chunks_exact(batch.width)
+            .map(<[i64]>::to_vec)
+            .collect();
         assert_eq!(rows, recorded.batch_ids);
     }
 }

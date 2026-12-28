@@ -166,7 +166,12 @@ impl<'a> CommandTerminalHistoryRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn set_label(&self, agent_session_id: &str, label: Option<&str>, named_by_user: bool) -> Result<()> {
+    pub fn set_label(
+        &self,
+        agent_session_id: &str,
+        label: Option<&str>,
+        named_by_user: bool,
+    ) -> Result<()> {
         self.change(
             "UPDATE command_terminal_history SET label = ?, named_by_user = MAX(named_by_user, ?) WHERE agent_session_id = ?",
             (label, named_by_user, agent_session_id),

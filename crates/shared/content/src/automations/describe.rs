@@ -3,8 +3,8 @@
 
 use kangentic_i18n::{ListForm, Locale, join_list, msg, text};
 use kangentic_shared_types::{
-    AutoCommandMode, AutomationConfig, AutomationTaskFilter, AutomationTrigger, AutomationType, Number,
-    TextMatchSource,
+    AutoCommandMode, AutomationConfig, AutomationTaskFilter, AutomationTrigger, AutomationType,
+    Number, TextMatchSource,
 };
 use serde::Serialize;
 use url::Url;
@@ -67,7 +67,8 @@ pub fn describe_automation_sentence(
     config: &AutomationConfig,
     locale: Locale,
 ) -> AutomationSentence {
-    let plain = |message: kangentic_i18n::Message| AutomationSentence::prose(message.in_language(locale));
+    let plain =
+        |message: kangentic_i18n::Message| AutomationSentence::prose(message.in_language(locale));
     match automation_type {
         AutomationType::SendMessage => {
             let message = config.message.as_ref().or(config.command.as_ref());
@@ -92,7 +93,10 @@ pub fn describe_automation_sentence(
         AutomationType::Webhook => written_value(config.url.as_ref()).map_or_else(
             || plain(msg!("No URL yet.")),
             |url| {
-                let method = config.method.as_ref().map_or("POST", |method| method.as_str());
+                let method = config
+                    .method
+                    .as_ref()
+                    .map_or("POST", |method| method.as_str());
                 let sentence = text!("{method} to {host}", method = method, host = host_of(url));
                 AutomationSentence::prose(sentence.in_language(locale))
             },
@@ -105,18 +109,23 @@ pub fn describe_automation_sentence(
                 })
             },
         ),
-        AutomationType::MoveToColumn => automation_move_target_name(automation_type, config).map_or_else(
-            || plain(msg!("Moves the task to the next column")),
-            |column| {
-                let sentence = text!("Moves the task to {column}", column = whole_first_line(column));
-                AutomationSentence::prose(sentence.in_language(locale))
-            },
-        ),
+        AutomationType::MoveToColumn => automation_move_target_name(automation_type, config)
+            .map_or_else(
+                || plain(msg!("Moves the task to the next column")),
+                |column| {
+                    let sentence = text!(
+                        "Moves the task to {column}",
+                        column = whole_first_line(column)
+                    );
+                    AutomationSentence::prose(sentence.in_language(locale))
+                },
+            ),
         AutomationType::SpawnAgent => written_value(config.prompt_template.as_ref()).map_or_else(
             || plain(msg!("Starts the agent.")),
             |prompt| {
                 AutomationSentence::of_value(prompt, |prompt| {
-                    text!(r#"Starts the agent with "{prompt}""#, prompt = prompt).in_language(locale)
+                    text!(r#"Starts the agent with "{prompt}""#, prompt = prompt)
+                        .in_language(locale)
                 })
             },
         ),
@@ -203,7 +212,8 @@ fn condition_mark<Level: PriorityLevelName>(
     priority_levels: &[Level],
 ) -> Option<AutomationRowMark> {
     let mut clauses = task_line_clauses(row.filter, locale, priority_levels);
-    let rule = text_match_rule(row.final_line, locale).filter(|_| row.trigger == AutomationTrigger::TurnEnd);
+    let rule = text_match_rule(row.final_line, locale)
+        .filter(|_| row.trigger == AutomationTrigger::TurnEnd);
     clauses.extend(rule.map(|rule| {
         match row.text_match_source {
             TextMatchSource::User => text!("only if your message {rule}", rule = rule),
@@ -212,7 +222,8 @@ fn condition_mark<Level: PriorityLevelName>(
         .in_language(locale)
     }));
     let mut one_line_clauses = clauses.clone();
-    let only_if = |condition: String| text!("only if {condition}", condition = condition).in_language(locale);
+    let only_if =
+        |condition: String| text!("only if {condition}", condition = condition).in_language(locale);
     clauses.extend(condition_text(row.condition, ConditionLines::Kept).map(only_if));
     one_line_clauses.extend(condition_text(row.condition, ConditionLines::Joined).map(only_if));
     (!clauses.is_empty()).then(|| AutomationRowMark {
@@ -252,7 +263,10 @@ fn task_line_clauses<Level: PriorityLevelName>(
         ));
     }
     if !labels.with.is_empty() {
-        clauses.push(text!("for label {labels}", labels = label_names(&labels.with)));
+        clauses.push(text!(
+            "for label {labels}",
+            labels = label_names(&labels.with)
+        ));
     }
     if !labels.without.is_empty() {
         clauses.push(text!(
@@ -293,14 +307,15 @@ pub fn describe_automation_marks_in_words<Level: PriorityLevelName>(
     locale: Locale,
     priority_levels: &[Level],
 ) -> Option<String> {
-    let (guards, options): (Vec<_>, Vec<_>) = describe_automation_marks(row, locale, priority_levels)
-        .into_iter()
-        .partition(|mark| {
-            matches!(
-                mark.kind,
-                AutomationRowMarkKind::Condition | AutomationRowMarkKind::Frequency
-            )
-        });
+    let (guards, options): (Vec<_>, Vec<_>) =
+        describe_automation_marks(row, locale, priority_levels)
+            .into_iter()
+            .partition(|mark| {
+                matches!(
+                    mark.kind,
+                    AutomationRowMarkKind::Condition | AutomationRowMarkKind::Frequency
+                )
+            });
     let phrases: Vec<String> = options
         .into_iter()
         .chain(guards)
@@ -331,7 +346,8 @@ fn action_mark(row: &AutomationMarksRow<'_>, locale: Locale) -> Option<Automatio
         AutomationType::MoveToColumn => {
             written_value(row.config.message.as_ref()).map(|message| AutomationRowMark {
                 kind: AutomationRowMarkKind::Message,
-                label: text!("Message: {message}", message = whole_value(message)).in_language(locale),
+                label: text!("Message: {message}", message = whole_value(message))
+                    .in_language(locale),
                 phrase: msg!("with a message").in_language(locale),
                 count: None,
             })
@@ -403,7 +419,11 @@ fn quote_pattern(pattern: &str) -> String {
 }
 
 /// The patterns in quotes, as a list in this language.
-fn join_patterns<Pattern: AsRef<str>>(patterns: &[Pattern], form: ListForm, locale: Locale) -> String {
+fn join_patterns<Pattern: AsRef<str>>(
+    patterns: &[Pattern],
+    form: ListForm,
+    locale: Locale,
+) -> String {
     let quoted: Vec<String> = patterns
         .iter()
         .map(|pattern| quote_pattern(pattern.as_ref()))
@@ -573,7 +593,10 @@ mod tests {
             let labels: Option<Vec<String>> = case.argument(1);
             let levels: Vec<&str> = match &labels {
                 Some(labels) => labels.iter().map(String::as_str).collect(),
-                None => DEFAULT_PRIORITY_CONFIG.iter().map(|level| level.label).collect(),
+                None => DEFAULT_PRIORITY_CONFIG
+                    .iter()
+                    .map(|level| level.label)
+                    .collect(),
             };
             case.assert_returns(&(
                 describe_automation_marks(&marks_row, Locale::En, &levels),

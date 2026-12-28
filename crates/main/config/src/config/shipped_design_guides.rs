@@ -96,10 +96,15 @@ pub fn shipped_design_guides() -> [Vec<DesignGuideRule>; 2] {
         text: Cow::Borrowed(text),
     };
     let reworded = |(key, text): Rule| {
-        let newer = REWORDED_IN_0_73_1.iter().find(|(changed, _)| *changed == key);
+        let newer = REWORDED_IN_0_73_1
+            .iter()
+            .find(|(changed, _)| *changed == key);
         rule((key, newer.map_or(text, |(_, newer)| newer)))
     };
-    [GUIDE_0_73_0.map(rule).into(), GUIDE_0_73_0.map(reworded).into()]
+    [
+        GUIDE_0_73_0.map(rule).into(),
+        GUIDE_0_73_0.map(reworded).into(),
+    ]
 }
 
 #[cfg(test)]

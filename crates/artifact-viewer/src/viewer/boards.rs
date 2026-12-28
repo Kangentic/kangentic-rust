@@ -14,8 +14,9 @@ use super::{ButtonEvent, Message, NextPicture, Page, Timer, Verdict, Viewer, px,
 use crate::js;
 use crate::loose::Loose;
 use crate::view_math::{
-    BOARD_GAP, BOARD_HEADER_HEIGHT, BoardSizing, BoardTabSide, CANVAS_PADDING, HEADER_TOP_ROOM, Origin, Size,
-    accept_board_height, board_tab_side, column_width, held_header, held_side_tab, starting_board_height,
+    BOARD_GAP, BOARD_HEADER_HEIGHT, BoardSizing, BoardTabSide, CANVAS_PADDING, HEADER_TOP_ROOM,
+    Origin, Size, accept_board_height, board_tab_side, column_width, held_header, held_side_tab,
+    starting_board_height,
 };
 
 const MAX_PAGE_BOARD_WIDTH: f64 = 1920.0;
@@ -162,7 +163,8 @@ impl<P: Page> Viewer<P> {
             "0 0 24 24",
             "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
         );
-        self.page.set_attribute(&svg, "class", "board-action-stroke");
+        self.page
+            .set_attribute(&svg, "class", "board-action-stroke");
         let front = [
             ("x", "8"),
             ("y", "8"),
@@ -176,7 +178,10 @@ impl<P: Page> Viewer<P> {
 
     /// The chip of a board with options: whether one of them is picked.
     fn board_status(&self, board: &CanvasBoard) -> Option<P::Node> {
-        board.options.as_ref().filter(|options| !options.is_empty())?;
+        board
+            .options
+            .as_ref()
+            .filter(|options| !options.is_empty())?;
         let status = self.element("span", "board-status");
         let (state, label) = if board.picked_option().is_some() {
             self.page
@@ -214,7 +219,10 @@ impl<P: Page> Viewer<P> {
     pub(super) fn page_board(&self) -> CanvasBoard {
         let room = self.viewport().width - 2.0 * CANVAS_PADDING;
         let width = if room > 0.0 {
-            js::min(MAX_PAGE_BOARD_WIDTH, js::max(f64::from(MIN_BOARD_WIDTH), room))
+            js::min(
+                MAX_PAGE_BOARD_WIDTH,
+                js::max(f64::from(MIN_BOARD_WIDTH), room),
+            )
         } else {
             FALLBACK_PAGE_BOARD_WIDTH
         };
@@ -271,9 +279,16 @@ impl<P: Page> Viewer<P> {
         let width = self.page_board().width.get();
         let element = self.element("section", "board board-beside");
         let header = self.element("div", "board-header");
-        self.page.append(&header, &self.title(&self.labels.original));
+        self.page
+            .append(&header, &self.title(&self.labels.original));
         let url = format!("{folder_url}{PAGE_ENTRY_FILE}");
-        let page = self.board_frame(element, width, &self.labels.original, &url, "board-beside-shield");
+        let page = self.board_frame(
+            element,
+            width,
+            &self.labels.original,
+            &url,
+            "board-beside-shield",
+        );
         self.append_all(&page.element, &[&header, &page.frame_box]);
         self.page.append(&self.layer, &page.element);
         Rc::new(page)
@@ -313,13 +328,22 @@ impl<P: Page> Viewer<P> {
         self.page.append(&header, &actions);
         let parts: Vec<String> = board.file.split('/').map(encode_uri_component).collect();
         let url = format!("{folder_url}{}", parts.join("/"));
-        let page = self.board_frame(element, board.width.get(), &board.title, &url, "board-shield");
+        let page = self.board_frame(
+            element,
+            board.width.get(),
+            &board.title,
+            &url,
+            "board-shield",
+        );
         let marks = self.element("div", "board-marks");
         let side_tab = self.element("div", "board-side-tab");
         self.page.set_attribute(&side_tab, "data-hidden", "true");
         self.page.set_attribute(&page.element, "data-live", "false");
         self.page.set_attribute(&page.element, "data-tab", "top");
-        self.append_all(&page.element, &[&header, &page.frame_box, &side_tab, &marks]);
+        self.append_all(
+            &page.element,
+            &[&header, &page.frame_box, &side_tab, &marks],
+        );
         self.page.append(&self.layer, &page.element);
         self.render_action(&action, false);
         Rc::new(MountedBoard {
@@ -391,7 +415,13 @@ impl<P: Page> Viewer<P> {
         let on_side = entry.tab_side.get() == BoardTabSide::Side;
         let origin = entry.page_origin();
         let tab_width = if on_side { 0.0 } else { tab.width };
-        let held = held_header(&self.view, viewport_width, origin, entry.page.width, tab_width);
+        let held = held_header(
+            &self.view,
+            viewport_width,
+            origin,
+            entry.page.width,
+            tab_width,
+        );
         let header = HeaderStyle {
             translate: if held.shift_x > 0.0 {
                 format!("{} 0px", px(held.shift_x))
@@ -402,15 +432,24 @@ impl<P: Page> Viewer<P> {
         };
         let was = entry.header_style.replace(header.clone());
         if was.translate != header.translate {
-            self.page.set_style(&entry.header, "translate", &header.translate);
+            self.page
+                .set_style(&entry.header, "translate", &header.translate);
         }
         if was.width != header.width {
             self.page.set_style(&entry.header, "width", &header.width);
         }
 
         let band_top = self.insets.top.get() + HEADER_TOP_ROOM;
-        let held =
-            on_side.then(|| held_side_tab(&self.view, viewport_width, band_top, origin, entry.size(), tab));
+        let held = on_side.then(|| {
+            held_side_tab(
+                &self.view,
+                viewport_width,
+                band_top,
+                origin,
+                entry.size(),
+                tab,
+            )
+        });
         let shift = held.map_or(0.0, |held| held.shift_y);
         let side = SideTabStyle {
             translate: if shift > 0.0 {
@@ -422,7 +461,8 @@ impl<P: Page> Viewer<P> {
         };
         let was = entry.side_tab_style.replace(side.clone());
         if was.translate != side.translate {
-            self.page.set_style(&entry.side_tab, "translate", &side.translate);
+            self.page
+                .set_style(&entry.side_tab, "translate", &side.translate);
         }
         if was.hidden != side.hidden {
             self.page
@@ -450,25 +490,32 @@ impl<P: Page> Viewer<P> {
                     .set_style(&entry.page.element, "left", &px(CANVAS_PADDING));
             }
             let height = entry.page.sizing.get().height;
-            self.page.set_style(&entry.page.frame, "height", &px(height));
+            self.page
+                .set_style(&entry.page.frame, "height", &px(height));
             content.height = top + BOARD_HEADER_HEIGHT + height;
         }
         if let Some(beside) = &self.beside {
             let height = beside.sizing.get().height;
-            self.page.set_style(&beside.element, "top", &px(CANVAS_PADDING));
+            self.page
+                .set_style(&beside.element, "top", &px(CANVAS_PADDING));
             let left = CANVAS_PADDING + width + BOARD_GAP;
             self.page.set_style(&beside.element, "left", &px(left));
             self.page.set_style(&beside.frame, "height", &px(height));
             content.width += BOARD_GAP + beside.width;
-            content.height = js::max(content.height, CANVAS_PADDING + BOARD_HEADER_HEIGHT + height);
+            content.height = js::max(
+                content.height,
+                CANVAS_PADDING + BOARD_HEADER_HEIGHT + height,
+            );
         }
         content.height += CANVAS_PADDING;
         if !self.leaving.is_empty() {
             content.height = js::max(content.height, self.leaving_size.height);
         }
         self.content = content;
-        self.page.set_style(&self.layer, "width", &px(content.width));
-        self.page.set_style(&self.layer, "height", &px(content.height));
+        self.page
+            .set_style(&self.layer, "width", &px(content.width));
+        self.page
+            .set_style(&self.layer, "height", &px(content.height));
         if self.leaving.is_empty() {
             self.reclamp_view();
         }
@@ -536,7 +583,11 @@ impl<P: Page> Viewer<P> {
 
     pub(super) fn drop_leaving(&mut self) {
         for element in std::mem::take(&mut self.leaving) {
-            if self.mounted.iter().any(|entry| entry.page.element == element) {
+            if self
+                .mounted
+                .iter()
+                .any(|entry| entry.page.element == element)
+            {
                 self.page.remove_attribute(&element, "data-leaving");
             } else {
                 self.page.remove(&element);
@@ -552,7 +603,11 @@ impl<P: Page> Viewer<P> {
         if !self.page.can_move() {
             return;
         }
-        let elements: Vec<&P::Node> = self.mounted.iter().map(|entry| &entry.page.element).collect();
+        let elements: Vec<&P::Node> = self
+            .mounted
+            .iter()
+            .map(|entry| &entry.page.element)
+            .collect();
         let mut present = self.page.children(&self.layer);
         let is_run = |run: &[P::Node]| run.iter().eq(elements.iter().copied());
         if elements.is_empty() || present.windows(elements.len()).any(is_run) {
@@ -562,7 +617,8 @@ impl<P: Page> Viewer<P> {
             if present.get(index) == Some(element) {
                 continue;
             }
-            self.page.move_before(&self.layer, element, present.get(index));
+            self.page
+                .move_before(&self.layer, element, present.get(index));
             present.retain(|node| node != element);
             present.insert(index.min(present.len()), element.clone());
         }
@@ -584,7 +640,8 @@ impl<P: Page> Viewer<P> {
     }
 
     fn set_state(&self, state: &str) {
-        self.page.set_attribute(&self.root, "data-viewer-state", state);
+        self.page
+            .set_attribute(&self.root, "data-viewer-state", state);
     }
 
     fn mark_laid_out(&self) {
@@ -670,7 +727,10 @@ impl<P: Page> Viewer<P> {
     }
 
     pub fn on_frame_loaded(&mut self, frame: &P::Node) {
-        let leaving = self.leaving_version.iter().flat_map(|version| &version.boards);
+        let leaving = self
+            .leaving_version
+            .iter()
+            .flat_map(|version| &version.boards);
         for page in self.frames().chain(leaving.map(|entry| &entry.page)) {
             if page.frame == *frame {
                 page.loaded.set(true);
@@ -687,7 +747,8 @@ impl<P: Page> Viewer<P> {
 
     pub(super) fn hide_boards_until_drawn(&mut self) {
         self.waiting = true;
-        self.page.set_style(&self.layer, "opacity", HIDDEN_BOARDS_OPACITY);
+        self.page
+            .set_style(&self.layer, "opacity", HIDDEN_BOARDS_OPACITY);
     }
 
     fn reveal_boards(&mut self) {
@@ -885,7 +946,10 @@ impl<P: Page> Viewer<P> {
 }
 
 /// A place in a list as the view reads it.
-#[expect(clippy::cast_precision_loss, reason = "a canvas holds at most 60 boards")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a canvas holds at most 60 boards"
+)]
 pub(super) fn number_of_index(index: usize) -> kangentic_shared_types::Number {
     (index as f64).into()
 }

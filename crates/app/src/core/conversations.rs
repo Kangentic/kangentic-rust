@@ -23,9 +23,9 @@ use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, c
 use kangentic_retrieval_worker::worker::requests::{ReadUsage, UsageRead};
 use kangentic_shared_types::{Number, SubagentUsageTotals};
 use kangentic_usage_stats::{
-    BackgroundCallGroupRow, DesignAgentGroupRow, GroupedTurnUsageRow, RepresentedSums, UsageCostGroupRow,
-    UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsHost, UsageStatsService,
-    UsageWindow, UsageWindowTotals,
+    BackgroundCallGroupRow, DesignAgentGroupRow, GroupedTurnUsageRow, RepresentedSums,
+    UsageCostGroupRow, UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsHost,
+    UsageStatsService, UsageWindow, UsageWindowTotals,
 };
 use kangentic_workflows::app::Projects as _;
 use serde::de::DeserializeOwned;
@@ -144,7 +144,10 @@ pub struct UsageOfProject {
 }
 
 impl UsageOfProject {
-    async fn read<Answer: DeserializeOwned>(&self, read: UsageRead) -> Result<Answer, UsageReadError> {
+    async fn read<Answer: DeserializeOwned>(
+        &self,
+        read: UsageRead,
+    ) -> Result<Answer, UsageReadError> {
         let request = ReadUsage {
             project_id: self.project_id.clone(),
             read,
@@ -159,12 +162,18 @@ impl UsageOfProject {
 }
 
 impl UsageReader for UsageOfProject {
-    async fn usage_totals(&self, window: &UsageWindow) -> Result<UsageWindowTotals, UsageReadError> {
+    async fn usage_totals(
+        &self,
+        window: &UsageWindow,
+    ) -> Result<UsageWindowTotals, UsageReadError> {
         let (since, until) = iso(window);
         self.read(UsageRead::Totals(since, until)).await
     }
 
-    async fn usage_rollup(&self, window: &UsageWindow) -> Result<Vec<UsageRollupRow>, UsageReadError> {
+    async fn usage_rollup(
+        &self,
+        window: &UsageWindow,
+    ) -> Result<Vec<UsageRollupRow>, UsageReadError> {
         let (since, until) = iso(window);
         let read = UsageRead::Rollup(since, until, window.since_ms, window.until_ms);
         self.read(read).await
@@ -198,7 +207,8 @@ impl UsageReader for UsageOfProject {
     ) -> Result<Number, UsageReadError> {
         let (since, until) = iso(window);
         let sessions = session_record_ids.to_vec();
-        self.read(UsageRead::CountSessions(since, until, sessions)).await
+        self.read(UsageRead::CountSessions(since, until, sessions))
+            .await
     }
 
     async fn sum_sessions_represented(
@@ -208,7 +218,8 @@ impl UsageReader for UsageOfProject {
     ) -> Result<RepresentedSums, UsageReadError> {
         let (since, until) = iso(window);
         let sessions = session_record_ids.to_vec();
-        self.read(UsageRead::SumSessions(since, until, sessions)).await
+        self.read(UsageRead::SumSessions(since, until, sessions))
+            .await
     }
 
     async fn subagent_totals(
@@ -223,7 +234,10 @@ impl UsageReader for UsageOfProject {
         self.read(UsageRead::EarliestTurn()).await
     }
 
-    async fn activity_totals(&self, window: &UsageWindow) -> Result<ActivityTotals, UsageReadError> {
+    async fn activity_totals(
+        &self,
+        window: &UsageWindow,
+    ) -> Result<ActivityTotals, UsageReadError> {
         self.read(UsageRead::ActivityTotals(window.since_ms, window.until_ms))
             .await
     }

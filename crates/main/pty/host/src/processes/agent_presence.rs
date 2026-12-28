@@ -25,8 +25,9 @@ words! {
 pub fn agent_process_presence_of(rows: &[HostProcessInfo], shell_pid: u32) -> AgentProcessPresence {
     if !rows.iter().any(|row| row.pid == shell_pid) {
         // On Windows a kill lands while the list is taken, so the shell can be gone and its agent not.
-        let vouched_for =
-            |row: &HostProcessInfo| row.started_by_shell == Some(true) && !is_console_host(&row.comm);
+        let vouched_for = |row: &HostProcessInfo| {
+            row.started_by_shell == Some(true) && !is_console_host(&row.comm)
+        };
         return if rows.iter().any(vouched_for) {
             AgentProcessPresence::Present
         } else {
@@ -120,7 +121,10 @@ mod tests {
                 ],
                 Present,
             ),
-            (vec![row(SHELL, 1, "pwsh"), row(110, SHELL, "conhost")], Absent),
+            (
+                vec![row(SHELL, 1, "pwsh"), row(110, SHELL, "conhost")],
+                Absent,
+            ),
             (vec![row(SHELL, 1, "bash"), row(300, 1, "node")], Absent),
             // The shell is gone from the list, and the host knows whose child this is.
             (vec![marked(200, "claude")], Present),
@@ -129,7 +133,11 @@ mod tests {
             (vec![marked(200, "conhost")], Unknown),
         ];
         for (rows, presence) in cases {
-            assert_eq!(agent_process_presence_of(&rows, SHELL), presence, "{rows:?}");
+            assert_eq!(
+                agent_process_presence_of(&rows, SHELL),
+                presence,
+                "{rows:?}"
+            );
         }
     }
 

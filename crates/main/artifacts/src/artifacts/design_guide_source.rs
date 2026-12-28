@@ -7,7 +7,9 @@ use kangentic_agent_launch::running_work::{
     APPROVAL_READ_INTERVAL, APPROVAL_READ_WAIT, ConversationFacts, ConversationSessions,
     conversation_facts_of,
 };
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::Session;
 use tokio::time::Instant;
@@ -39,7 +41,11 @@ pub trait TerminalConversations: ConversationSessions + Send + Sync {
 
     /// `ownersMessageCheck(session, database)` for each message, with the project's database if it is open.
     /// `None` when what the app typed is not all known.
-    fn are_owners(&self, session: &Session, messages: &[String]) -> Result<Option<Vec<bool>>, ArtifactError>;
+    fn are_owners(
+        &self,
+        session: &Session,
+        messages: &[String],
+    ) -> Result<Option<Vec<bool>>, ArtifactError>;
 }
 
 pub struct DesignGuideSources<Conversations> {
@@ -86,7 +92,8 @@ impl<Conversations: TerminalConversations> DesignGuideSources<Conversations> {
         facts: &ConversationFacts<Conversations::CliTarget>,
     ) -> Result<DesignGuideSource, ArtifactError> {
         let messages = self.conversations.latest_turn_messages(facts).await?;
-        let (Some(messages), Some(session)) = (messages, self.conversations.session(session_id)) else {
+        let (Some(messages), Some(session)) = (messages, self.conversations.session(session_id))
+        else {
             return Ok(DesignGuideSource::Unreadable);
         };
         let owners = self.conversations.are_owners(&session, &messages)?;

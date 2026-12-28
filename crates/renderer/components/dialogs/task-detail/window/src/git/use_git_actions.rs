@@ -17,7 +17,9 @@ use kangentic_shared_types::{
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_hooks::ipc_error::{as_sentence, ipc_failure_toast_fields};
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_git_work_state::{GitWorkStateRequest, GitWorkStates, use_git_work_state};
+use kangentic_ui_hooks::use_git_work_state::{
+    GitWorkStateRequest, GitWorkStates, use_git_work_state,
+};
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
@@ -168,9 +170,11 @@ impl Runner {
                 t!("Held for the next agent"),
                 t!("The next agent on this task gets the failure in its first message."),
             ),
-            Ok(GitActionResult::Failed { step, message }) => {
-                NewToast::timed(ToastVariant::Error, failure_title(step), as_sentence(&message))
-            }
+            Ok(GitActionResult::Failed { step, message }) => NewToast::timed(
+                ToastVariant::Error,
+                failure_title(step),
+                as_sentence(&message),
+            ),
             Err(error) => {
                 let fields = ipc_failure_toast_fields(&error);
                 NewToast {
@@ -188,13 +192,20 @@ impl Runner {
         self.run(GitActionStep::Commit, on, |app| {
             app.ask(git::Commit {
                 target: on.target.clone(),
-                input: GitCommitInput { message, push_after },
+                input: GitCommitInput {
+                    message,
+                    push_after,
+                },
                 project_id: on.project_id.clone(),
             })
         })
     }
 
-    fn create_pull_request(&self, on: &GitCheckout, input: GitCreatePullRequestInput) -> Running<bool> {
+    fn create_pull_request(
+        &self,
+        on: &GitCheckout,
+        input: GitCreatePullRequestInput,
+    ) -> Running<bool> {
         self.run(GitActionStep::CreatePullRequest, on, |app| {
             app.ask(git::CreatePullRequest {
                 target: on.target.clone(),
@@ -245,7 +256,11 @@ fn use_agent_now(app: &TaskDetailApp, session_id: Option<String>) -> AgentNow {
             };
         };
         let activity = state.session_activity.get(id).copied();
-        let is_mid_turn = match state.session_activity_reason.get(id).map(|reason| &**reason) {
+        let is_mid_turn = match state
+            .session_activity_reason
+            .get(id)
+            .map(|reason| &**reason)
+        {
             Some(ActivityReason::BackgroundShell { .. }) => false,
             Some(ActivityReason::Permission { .. }) => true,
             _ => is_active(activity),
@@ -253,7 +268,8 @@ fn use_agent_now(app: &TaskDetailApp, session_id: Option<String>) -> AgentNow {
         let mut sessions = state.sessions.iter();
         AgentNow {
             is_mid_turn,
-            is_live: sessions.any(|session| session.id == *id && is_live_session_status(session.status)),
+            is_live: sessions
+                .any(|session| session.id == *id && is_live_session_status(session.status)),
         }
     })
 }
@@ -266,7 +282,8 @@ fn request_of(checkout: &GitCheckout, on_host: bool) -> GitWorkStateRequest {
         base_branch: checkout.base_branch.clone(),
         cut_from_branch: task.and_then(|task| task.resolved_base_branch.clone()),
         pushed_branch: task.and_then(|task| task.pushed_branch.clone()),
-        pr_merged: task.is_some_and(|task| task.pr_state == Some(OrUnknown::Known(PRState::Merged))),
+        pr_merged: task
+            .is_some_and(|task| task.pr_state == Some(OrUnknown::Known(PRState::Merged))),
         pr_head: task.and_then(task_pr_head),
         session_id: checkout.session_id.clone(),
         on_host,
@@ -286,7 +303,10 @@ fn create_blocked_reason(state: &GitWorkState) -> Option<String> {
         }
         PRCreateBlockKind::SignInReadOnly => format!(
             "{}\n{}",
-            t!("{blockProvider} sign-in is read-only", blockProvider = provider),
+            t!(
+                "{blockProvider} sign-in is read-only",
+                blockProvider = provider
+            ),
             t!("Reconnect it in Backlog > Import Tasks")
         ),
     })
@@ -304,19 +324,27 @@ pub fn use_git_actions(checkout: Option<GitCheckout>, enabled: bool) -> GitActio
     let task = checkout.as_ref().and_then(|checkout| checkout.task.clone());
     let folder = checkout.as_ref().map_or("", GitCheckout::folder).to_owned();
 
-    let project_id = checkout.as_ref().and_then(|checkout| checkout.project_id.clone());
+    let project_id = checkout
+        .as_ref()
+        .and_then(|checkout| checkout.project_id.clone());
     let on_host = use_store(&app.projects, move |state| {
         let mut projects = state.projects.iter();
         projects.any(|project| {
             Some(&project.id) == project_id.as_ref() && matches!(project.remote, Some(Some(_)))
         })
     });
-    let request = checkout.as_ref().map(|checkout| request_of(checkout, on_host));
+    let request = checkout
+        .as_ref()
+        .map(|checkout| request_of(checkout, on_host));
     let state = use_git_work_state(app.replica.store(), request, enabled);
     let (can_draft, default_branch) = use_store(app.configs.store(), |state| {
         let default_branch = &state.config.git.default_base_branch;
         (
-            automation_agent_ready(&state.agent_list, state.global_config.automation.as_ref(), true),
+            automation_agent_ready(
+                &state.agent_list,
+                state.global_config.automation.as_ref(),
+                true,
+            ),
             if default_branch.is_empty() {
                 "main".to_owned()
             } else {
@@ -324,7 +352,9 @@ pub fn use_git_actions(checkout: Option<GitCheckout>, enabled: bool) -> GitActio
             },
         )
     });
-    let session_id = checkout.as_ref().and_then(|checkout| checkout.session_id.clone());
+    let session_id = checkout
+        .as_ref()
+        .and_then(|checkout| checkout.session_id.clone());
     let agent = use_agent_now(&app, session_id);
     let busy = use_store(app.git_busy(), {
         let folder = folder.clone();
@@ -347,8 +377,12 @@ pub fn use_git_actions(checkout: Option<GitCheckout>, enabled: bool) -> GitActio
     let blocked_by = shown
         .and_then(|state| state.push_blocked_by.as_deref())
         .filter(|by| !by.is_empty());
-    let push_disabled_reason =
-        or_else(blocked_by.map(|by| t!("{blockedBy} does not allow edits by maintainers", blockedBy = by)));
+    let push_disabled_reason = or_else(blocked_by.map(|by| {
+        t!(
+            "{blockedBy} does not allow edits by maintainers",
+            blockedBy = by
+        )
+    }));
     let push_repository = shown.and_then(|state| state.push_repository.as_deref());
     let push_repository = push_repository.filter(|repository| !repository.is_empty());
     let push_branch = shown
@@ -462,7 +496,9 @@ pub fn use_git_actions(checkout: Option<GitCheckout>, enabled: bool) -> GitActio
         open_commit: use_callback(move |()| open_dialog.call(DialogKind::Commit)),
         push,
         pull_pull_request,
-        open_create_pull_request: use_callback(move |()| open_dialog.call(DialogKind::CreatePullRequest)),
+        open_create_pull_request: use_callback(move |()| {
+            open_dialog.call(DialogKind::CreatePullRequest)
+        }),
         dialogs,
         state,
     }

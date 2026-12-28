@@ -14,7 +14,8 @@ pub(crate) const VALID_PERMISSION_MODES: &[&str] = &[
     "auto",
 ];
 pub(crate) const VALID_SESSION_TARGETS: &[&str] = &["main", "isolated"];
-pub(crate) const VALID_SESSION_SPAWN_STRATEGIES: &[&str] = &["create_or_resume", "always_spawn_new"];
+pub(crate) const VALID_SESSION_SPAWN_STRATEGIES: &[&str] =
+    &["create_or_resume", "always_spawn_new"];
 pub(crate) const VALID_AUTO_COMMAND_MODES: &[&str] = &["immediate", "deferred"];
 pub(crate) const VALID_PLAN_APPROVALS: &[&str] = &["automatic", "manual"];
 

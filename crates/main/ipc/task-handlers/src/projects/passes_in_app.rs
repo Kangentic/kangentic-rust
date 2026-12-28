@@ -34,13 +34,15 @@ use kangentic_transition_engine::cleanup_outside::{
     CleanupApp, CleanupSessions, EndedTask, LateEntries, LeftRunning, SessionEnds, TaskLock,
 };
 use kangentic_transition_engine::cleanup_worktrees::ProjectWorktrees;
-use kangentic_transition_engine::resource_cleanup::{CleanupMemory, ReadWorkflow, ResourceCleanup, Uploads};
+use kangentic_transition_engine::resource_cleanup::{
+    CleanupMemory, ReadWorkflow, ResourceCleanup, Uploads,
+};
 use kangentic_transition_engine_session_startup::FirstAgent;
 use kangentic_workflows::{WorkflowError, Workflows};
 
 use super::{
-    AppStartup, DeletedProjectParts, HostedTerminal, HostedTerminals, OwnedSweeps, ProjectAutoSpawn,
-    ProjectResume, RecoveryPasses, Standing,
+    AppStartup, DeletedProjectParts, HostedTerminal, HostedTerminals, OwnedSweeps,
+    ProjectAutoSpawn, ProjectResume, RecoveryPasses, Standing,
 };
 use crate::app::{Failure, MainThread};
 
@@ -181,7 +183,14 @@ impl CleanupApp for CleanedApp {
             ..
         } = &self.0;
         Box::pin(async move {
-            remove_session_folders(*platform, &**folders, &**sessions, project_path, &session_ids).await;
+            remove_session_folders(
+                *platform,
+                &**folders,
+                &**sessions,
+                project_path,
+                &session_ids,
+            )
+            .await;
         })
     }
 
@@ -232,8 +241,9 @@ pub type IssueTitles = Rc<dyn Fn(&str) -> LocalBoxFuture<'static, Result<Vec<Str
 
 /// Asks the search worker for `sessions.replayToolBreakdowns`, with no time limit. It gets the folder of the
 /// sessions and their ids.
-pub type ToolBreakdownReplays =
-    Rc<dyn Fn(&str, &[String]) -> LocalBoxFuture<'static, Result<ToolBreakdownReplayResult, Failure>>>;
+pub type ToolBreakdownReplays = Rc<
+    dyn Fn(&str, &[String]) -> LocalBoxFuture<'static, Result<ToolBreakdownReplayResult, Failure>>,
+>;
 
 /// The passes of an opened project that bring its agents back or start them.
 pub trait AgentPasses {
@@ -346,7 +356,10 @@ impl OwnedSweeps for AppSweeps {
             Box::pin(async move { Ok(cleanup.clean(&ownership, &keep_session_ids).await?) });
         // It looks for leftovers before this returns, so ahead of the sweep of the spares and of the resume.
         // Whoever waits for it polls it again, which is when its first wait learns whom to wake.
-        match cleaning.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        match cleaning
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+        {
             Poll::Ready(cleaned) => Box::pin(ready(cleaned)),
             Poll::Pending => cleaning,
         }
@@ -359,7 +372,10 @@ impl OwnedSweeps for AppSweeps {
 }
 
 impl RecoveryPasses for AppRecovery {
-    fn verify_ownership(&self, project: &Project) -> LocalBoxFuture<'static, Result<Standing, Failure>> {
+    fn verify_ownership(
+        &self,
+        project: &Project,
+    ) -> LocalBoxFuture<'static, Result<Standing, Failure>> {
         let worktrees = self.sweeps.worktrees.worktrees.clone();
         let database = match KeptDatabase::open(&self.databases, &project.id) {
             Ok(database) => database,
@@ -490,24 +506,32 @@ impl AgentPasses for AppAgentPasses {
 
 impl fmt::Debug for AppAgentPasses {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppAgentPasses").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppAgentPasses")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for AppDeletedParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppDeletedParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppDeletedParts")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for ProjectSweeps {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectSweeps").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectSweeps")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for AppRecovery {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppRecovery").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppRecovery")
+            .finish_non_exhaustive()
     }
 }

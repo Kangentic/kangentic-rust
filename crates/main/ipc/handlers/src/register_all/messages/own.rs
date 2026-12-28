@@ -15,7 +15,9 @@ use crate::backlog::BacklogMessages;
 use crate::board::BoardMessages;
 use crate::browser::BrowserMessages;
 use crate::command_terminals::CommandTerminals;
-use crate::register_all::renderer_reports::{UsageCounts, track_feature_used, track_renderer_error};
+use crate::register_all::renderer_reports::{
+    UsageCounts, track_feature_used, track_renderer_error,
+};
 use crate::task_detail_ownership::TaskDetails;
 use crate::task_runtime_override::TaskSettings;
 
@@ -23,7 +25,11 @@ use crate::task_runtime_override::TaskSettings;
 pub fn accounts(to: &mut impl Answers, part: &impl Has<AccountMessages>) {
     use messages::accounts::*;
 
-    later(to, part, |part, _, _: List| async move { part.list().await });
+    later(
+        to,
+        part,
+        |part, _, _: List| async move { part.list().await },
+    );
     later(to, part, |part, _, asked: StartLogin| async move {
         part.start_login(&json!(asked.request)).await
     });
@@ -35,7 +41,11 @@ pub fn accounts(to: &mut impl Answers, part: &impl Has<AccountMessages>) {
         Ok(())
     });
     now(to, part, |part, _, asked: LoginResize| {
-        part.login_resize(&json!(asked.login_id), &json!(asked.cols), &json!(asked.rows));
+        part.login_resize(
+            &json!(asked.login_id),
+            &json!(asked.cols),
+            &json!(asked.rows),
+        );
         Ok(())
     });
     now(to, part, |part, _, asked: CancelLogin| {
@@ -66,11 +76,15 @@ pub fn accounts(to: &mut impl Answers, part: &impl Has<AccountMessages>) {
 pub fn task_settings(to: &mut impl Answers, part: &impl Has<TaskSettings>) {
     use messages::tasks::*;
 
-    later(to, part, |part, page, asked: SetRuntimeOverride| async move {
-        let project_id = asked.project_id.as_deref();
-        part.set_runtime_override(Some(page), &asked.input, project_id)
-            .await
-    });
+    later(
+        to,
+        part,
+        |part, page, asked: SetRuntimeOverride| async move {
+            let project_id = asked.project_id.as_deref();
+            part.set_runtime_override(Some(page), &asked.input, project_id)
+                .await
+        },
+    );
 }
 
 /// `registerTransientSessionHandlers` and `registerCommandTerminalRestoreHandlers`
@@ -171,7 +185,8 @@ pub fn board(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
             part.update_column(asked.input, asked.project_id.as_deref())
         });
         later(to, part, |part, _, asked: Delete| async move {
-            part.delete_column(&asked.id, asked.project_id.as_deref()).await
+            part.delete_column(&asked.id, asked.project_id.as_deref())
+                .await
         });
         now(to, part, |part, _, asked: Reorder| {
             part.reorder_columns(asked.ids, asked.project_id.as_deref())
@@ -212,7 +227,12 @@ fn readable<Entry: DeserializeOwned>(entries: Vec<Values>) -> Vec<Entry> {
 /// A shortcut as a window reads it. What somebody broke of it in the file is empty, so that a save, which replaces the
 /// whole list, does not delete it.
 fn shown(shortcut: &Values) -> Option<BoardConfigGetShortcutsResultItem> {
-    let text = |name| shortcut.get(name).and_then(Value::as_str).map(str::to_owned);
+    let text = |name| {
+        shortcut
+            .get(name)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    };
     Some(BoardConfigGetShortcutsResultItem {
         id: text("id"),
         label: text("label").unwrap_or_default(),
@@ -242,7 +262,10 @@ fn values_of(entry: impl Serialize) -> Result<Values, serde_json::Error> {
 
 /// The profiles to save, in the order of the file and with all that the window never saw. The original's window hands
 /// back the objects it got, and a team commits the file, so a save moves none of its lines.
-fn as_filed(there: Vec<Values>, mut asked: Vec<BoardProfile>) -> Result<Vec<Values>, serde_json::Error> {
+fn as_filed(
+    there: Vec<Values>,
+    mut asked: Vec<BoardProfile>,
+) -> Result<Vec<Values>, serde_json::Error> {
     let mut saved = Vec::new();
     for filed in there {
         let Some(shown) = read::<BoardProfile>(&filed) else {
@@ -275,12 +298,17 @@ fn changed(
     }
     let mut columns = Values::default();
     for (column, entry) in asked.columns {
-        let there = filed.get("columns").and_then(|columns| columns.get(&column));
+        let there = filed
+            .get("columns")
+            .and_then(|columns| columns.get(&column));
         let entry = match there {
             Some(there) if shown.columns.get(&column) == Some(&entry) => there.clone(),
             // As `carryUnmappedEntryKeys` of the original: first what no field of the window stands for.
             _ => {
-                let mut members = there.and_then(Value::as_object).cloned().unwrap_or_default();
+                let mut members = there
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
                 members.retain(|name, _| !ENTRY_MEMBERS.contains(&name.as_str()));
                 members.extend(values_of(entry)?);
                 Value::Object(members)
@@ -309,7 +337,9 @@ fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
         Ok(part.last_warnings(&asked.project_id))
     });
     later(to, part, |part, _, asked: GetBoardProfiles| async move {
-        Ok(readable(part.board_profiles(asked.project_id.as_deref()).await?))
+        Ok(readable(
+            part.board_profiles(asked.project_id.as_deref()).await?,
+        ))
     });
     later(to, part, |part, _, asked: SetBoardProfiles| async move {
         let profiles = asked.profiles;
@@ -331,9 +361,13 @@ fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
         part.apply_prompt_change(&json!(asked.project_path), &json!(asked.change))
             .await
     });
-    later(to, part, |part, _, asked: SetDefaultBaseBranch| async move {
-        part.set_default_base_branch(&asked.branch).await
-    });
+    later(
+        to,
+        part,
+        |part, _, asked: SetDefaultBaseBranch| async move {
+            part.set_default_base_branch(&asked.branch).await
+        },
+    );
     later(to, part, |part, _, asked: SetStopScript| async move {
         part.set_stop_script(&asked.project_id, asked.script.as_deref())
             .await
@@ -355,7 +389,9 @@ pub fn backlog(to: &mut impl Answers, part: &impl Has<BacklogMessages>) {
         now(to, part, |part, _, asked: BulkDelete| {
             part.bulk_delete(&asked.ids)
         });
-        now(to, part, |part, _, asked: Promote| part.promote(&asked.input));
+        now(to, part, |part, _, asked: Promote| {
+            part.promote(&asked.input)
+        });
         later(to, part, |part, page, asked: Demote| async move {
             let project_id = asked.project_id.as_deref();
             part.demote(Some(page), &asked.input, project_id).await
@@ -371,7 +407,8 @@ pub fn backlog(to: &mut impl Answers, part: &impl Has<BacklogMessages>) {
         });
         later(to, part, |part, _, asked: ImportCheckCli| async move {
             let source = retyped(asked.source)?;
-            part.check_import(&source, asked.repository.as_deref()).await
+            part.check_import(&source, asked.repository.as_deref())
+                .await
         });
         now(to, part, |part, _, asked: ImportGetCached| {
             retyped(part.cached_issues(&asked.input)?)
@@ -382,7 +419,9 @@ pub fn backlog(to: &mut impl Answers, part: &impl Has<BacklogMessages>) {
         later(to, part, |part, _, asked: ImportExecute| async move {
             part.import_issues(asked.input).await
         });
-        now(to, part, |part, _, _: ImportSourcesList| part.list_sources());
+        now(to, part, |part, _, _: ImportSourcesList| {
+            part.list_sources()
+        });
         later(to, part, |part, _, asked: ImportSourcesAdd| async move {
             part.add_source(&asked.input).await
         });
@@ -399,7 +438,9 @@ pub fn backlog(to: &mut impl Answers, part: &impl Has<BacklogMessages>) {
         now(to, part, |part, _, asked: List| {
             part.list_attachments(&asked.backlog_task_id)
         });
-        now(to, part, |part, _, asked: Add| part.add_attachment(&asked.input));
+        now(to, part, |part, _, asked: Add| {
+            part.add_attachment(&asked.input)
+        });
         now(to, part, |part, _, asked: Remove| {
             part.remove_attachment(&asked.id)
         });
@@ -428,11 +469,15 @@ pub fn browser(to: &mut impl Answers, part: &impl Has<BrowserMessages>) {
         part.save_draft(&asked.task_id, &json!(asked.draft), project_id)
             .await
     });
-    later(to, part, |part, _, asked: SaveAnnotationCapture| async move {
-        let project_id = asked.project_id.as_deref();
-        part.save_draft_capture(&asked.task_id, &asked.png_base64, project_id)
-            .await
-    });
+    later(
+        to,
+        part,
+        |part, _, asked: SaveAnnotationCapture| async move {
+            let project_id = asked.project_id.as_deref();
+            part.save_draft_capture(&asked.task_id, &asked.png_base64, project_id)
+                .await
+        },
+    );
     later(to, part, |part, _, asked: DiscardAnnotations| async move {
         part.discard_draft(&asked.task_id, asked.project_id.as_deref())
             .await
@@ -487,9 +532,13 @@ fn browser_panes(to: &mut impl Answers, part: &impl Has<BrowserMessages>) {
     now(to, part, |part, _, asked: GetViewportOverride| {
         Ok(part.viewport_override(asked.web_contents_id))
     });
-    later(to, part, |part, _, asked: ClearViewportOverride| async move {
-        Ok(part.clear_viewport(asked.web_contents_id).await)
-    });
+    later(
+        to,
+        part,
+        |part, _, asked: ClearViewportOverride| async move {
+            Ok(part.clear_viewport(asked.web_contents_id).await)
+        },
+    );
     now(to, part, |part, _, asked: AgentInputArmed| {
         part.input_armed(asked.web_contents_id);
         Ok(())
@@ -542,5 +591,7 @@ pub fn analytics(to: &mut impl Answers, counts: &impl Has<dyn UsageCounts>) {
         track_feature_used(counts, &json!(asked.feature));
         Ok(())
     });
-    now(to, counts, |counts, _, _: GetClientId| Ok(counts.client_id()));
+    now(to, counts, |counts, _, _: GetClientId| {
+        Ok(counts.client_id())
+    });
 }

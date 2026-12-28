@@ -43,12 +43,18 @@ fn each_variable(sources: &[HomeVariables]) -> impl Iterator<Item = (&str, &str)
 /// Every variable once.
 #[must_use]
 pub fn folder_home_variable_names(sources: &[HomeVariables]) -> Vec<String> {
-    let names: IndexSet<&str> = each_variable(sources).map(|(_, variable)| variable).collect();
+    let names: IndexSet<&str> = each_variable(sources)
+        .map(|(_, variable)| variable)
+        .collect();
     names.into_iter().map(str::to_owned).collect()
 }
 
 /// The value without the space around it, or `None` when nothing is left.
-fn value_of<'value>(environment: &'value Environment, name: &str, platform: Platform) -> Option<&'value str> {
+fn value_of<'value>(
+    environment: &'value Environment,
+    name: &str,
+    platform: Platform,
+) -> Option<&'value str> {
     variable(environment, name, platform)
         .map(js::trim)
         .filter(|value| !value.is_empty())
@@ -97,7 +103,8 @@ impl InheritedHomes {
         let mut dropped = Vec::new();
         for (agent, variable) in each_variable(sources) {
             let names_account = value_of(environment, variable, platform).is_some_and(|value| {
-                platform.is_absolute(value) && names_account_folder(files, platform, value, accounts_root)
+                platform.is_absolute(value)
+                    && names_account_folder(files, platform, value, accounts_root)
             });
             if !names_account {
                 continue;
@@ -124,7 +131,9 @@ impl InheritedHomes {
     ) -> Vec<String> {
         let mut adopted = Vec::new();
         for (agent, variable) in each_variable(sources) {
-            let value = shell_values.get(variable).map_or("", |value| js::trim(value));
+            let value = shell_values
+                .get(variable)
+                .map_or("", |value| js::trim(value));
             if value.is_empty()
                 || value_of(environment, variable, platform).is_some()
                 || !platform.is_absolute(value)

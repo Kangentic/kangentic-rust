@@ -57,7 +57,9 @@ impl OffMain {
     }
 
     pub(super) fn caller(&self) -> Option<String> {
-        self.describe_caller.as_ref().and_then(|describe| describe())
+        self.describe_caller
+            .as_ref()
+            .and_then(|describe| describe())
     }
 
     /// `setOffMainCliSpawner(spawner)`
@@ -86,7 +88,12 @@ impl OffMain {
 
     /// `spawnOffMain(command, args, options)`: in the host, or else here.
     #[must_use]
-    pub fn spawn_off_main(&self, command: &str, args: &[String], options: &SpawnOptions) -> OffMainChild {
+    pub fn spawn_off_main(
+        &self,
+        command: &str,
+        args: &[String],
+        options: &SpawnOptions,
+    ) -> OffMainChild {
         let options = SpawnOptions {
             env: without_crashpad_pipe_name(&options.env),
             ..options.clone()
@@ -184,7 +191,11 @@ mod tests {
     fn starts_here_without_a_host_and_without_the_crash_pipe() {
         let processes = Arc::new(FakeProcesses::default());
         let off_main = OffMain::new(processes.clone(), Platform::Linux, None);
-        assert!(off_main.spawn_off_main_cli("git", &[], &options()).is_none());
+        assert!(
+            off_main
+                .spawn_off_main_cli("git", &[], &options())
+                .is_none()
+        );
         let run = off_main.spawn_off_main("git", &["status".to_owned()], &options());
         assert_eq!(processes.lines(), ["git status"]);
         let started = processes.last();

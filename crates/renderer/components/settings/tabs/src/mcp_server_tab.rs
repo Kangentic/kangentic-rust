@@ -188,7 +188,9 @@ pub fn McpServerTab(global_config: Shared<AppConfig>) -> Element {
         }
     };
     let groups = McpToolCategory::ALL.into_iter().filter_map(|category| {
-        let tools = MCP_TOOL_MANIFEST.iter().filter(|tool| tool.category == category);
+        let tools = MCP_TOOL_MANIFEST
+            .iter()
+            .filter(|tool| tool.category == category);
         let tools: Vec<_> = tools.collect();
         (!tools.is_empty()).then_some((category, tools))
     });

@@ -12,7 +12,8 @@ use kangentic_pty_lifecycle::session_row::{NewSession, SessionRow, SessionRows};
 use kangentic_shared_domain::sessions::{is_live_session_status, takes_no_agent_slot};
 use kangentic_shared_types::{
     EventType, IdleReason, Number, OrUnknown, PermissionMode, PromptReason, Session, SessionEvent,
-    SessionRecord, SessionRecordStatus, SessionStatus, ShellPaneOwner, StartBlockedReason, SuspendedBy,
+    SessionRecord, SessionRecordStatus, SessionStatus, ShellPaneOwner, StartBlockedReason,
+    SuspendedBy,
 };
 use serde::Serialize;
 
@@ -56,7 +57,10 @@ pub fn decide_suspend_db_action(record: Option<&SessionRecord>) -> SuspendDbActi
     let Some(record) = record else {
         return SuspendDbAction::Noop;
     };
-    let can_resume = record.agent_session_id.as_ref().is_some_and(|id| !id.is_empty());
+    let can_resume = record
+        .agent_session_id
+        .as_ref()
+        .is_some_and(|id| !id.is_empty());
     match record.status.known() {
         Some(SessionRecordStatus::Running | SessionRecordStatus::Exited) if can_resume => {
             SuspendDbAction::Suspend
@@ -165,7 +169,10 @@ impl SessionRegistry {
         let mut agents = self.agents.borrow_mut();
         agents.retain(|known| known.strong_count() > 0);
         let address = address_of(Rc::as_ptr(agent));
-        if !agents.iter().any(|known| address_of(known.as_ptr()) == address) {
+        if !agents
+            .iter()
+            .any(|known| address_of(known.as_ptr()) == address)
+        {
             agents.push(Rc::downgrade(agent));
         }
     }
@@ -173,7 +180,9 @@ impl SessionRegistry {
     fn agent_of(&self, parser: &Rc<dyn AgentParser>) -> Option<Rc<dyn SessionAgent>> {
         let address = address_of(Rc::as_ptr(parser));
         let agents = self.agents.borrow();
-        let known = agents.iter().find(|known| address_of(known.as_ptr()) == address);
+        let known = agents
+            .iter()
+            .find(|known| address_of(known.as_ptr()) == address);
         known.and_then(Weak::upgrade)
     }
 
@@ -183,7 +192,10 @@ impl SessionRegistry {
         let mut made = self.made.borrow_mut();
         made.retain(|row| row.strong_count() > 0);
         made.push(Rc::downgrade(&session));
-        let replaced = self.rows.borrow_mut().insert(session.id.clone(), session.clone());
+        let replaced = self
+            .rows
+            .borrow_mut()
+            .insert(session.id.clone(), session.clone());
         // Its end can call back.
         drop(made);
         drop(replaced);
@@ -270,7 +282,8 @@ impl SessionRegistry {
     }
 
     pub fn session_project_id(&self, session_id: &str) -> Option<String> {
-        self.get(session_id).map(|session| session.project_id.clone())
+        self.get(session_id)
+            .map(|session| session.project_id.clone())
     }
 
     pub fn session_task_id(&self, session_id: &str) -> Option<String> {
@@ -356,7 +369,8 @@ impl SessionRegistry {
 
 impl SessionRows for SessionRegistry {
     fn get(&self, session_id: &str) -> Option<Rc<dyn SessionRow>> {
-        self.get(session_id).map(|session| session as Rc<dyn SessionRow>)
+        self.get(session_id)
+            .map(|session| session as Rc<dyn SessionRow>)
     }
 
     fn list_by_task_id(&self, task_id: &str) -> Vec<Rc<dyn SessionRow>> {

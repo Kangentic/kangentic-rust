@@ -11,7 +11,9 @@ use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::steering_tools as tools;
-use kangentic_agent_mcp_http::steering_tools::{ResumeEnd, ResumeOutcome, ResumeRefusal, ResumeRequest};
+use kangentic_agent_mcp_http::steering_tools::{
+    ResumeEnd, ResumeOutcome, ResumeRefusal, ResumeRequest,
+};
 use kangentic_automations::held_messages::{Admit, HeldMessages, HoldOutcome, HoldTaskMessage};
 use kangentic_ipc_task_handlers::session_resume_for_agent::{
     ResumeForAgent, ResumeForAgentOutcome, ResumeForAgentRefusal, ResumesForAgents,
@@ -145,7 +147,10 @@ impl tools::HeldMessages for TasksOfApp {
 }
 
 impl tools::TaskResumes for TasksOfApp {
-    fn resume(&self, request: ResumeRequest) -> BoxFuture<'static, Result<ResumeOutcome, ToolError>> {
+    fn resume(
+        &self,
+        request: ResumeRequest,
+    ) -> BoxFuture<'static, Result<ResumeOutcome, ToolError>> {
         let (tell, told) = oneshot::channel();
         let resumed = self.0.wait_for(move |parts| {
             let resumes = parts.resumes.clone();
@@ -162,7 +167,10 @@ impl tools::TaskResumes for TasksOfApp {
     }
 }
 
-async fn resume_for(resumes: &dyn ResumesTasks, request: ResumeRequest) -> Result<ResumeOutcome, ToolError> {
+async fn resume_for(
+    resumes: &dyn ResumesTasks,
+    request: ResumeRequest,
+) -> Result<ResumeOutcome, ToolError> {
     // In the original a hold that throws ends the resume with its error. Here the resume knows only a refusal.
     let failed = Cell::new(None);
     let hold_message = request.hold_message.map(|hold| {
@@ -203,7 +211,10 @@ fn outcome_for_tools(outcome: ResumeForAgentOutcome) -> ResumeOutcome {
     use ResumeForAgentOutcome as From;
     let (display_id, end) = match outcome {
         From::Live { session_id, .. } => return ResumeOutcome::Live { session_id },
-        From::Refused { display_id, refusal } => (display_id, ResumeEnd::Refused(refusal_for_tools(refusal))),
+        From::Refused {
+            display_id,
+            refusal,
+        } => (display_id, ResumeEnd::Refused(refusal_for_tools(refusal))),
         From::Resumed { display_id, held } => (display_id, ResumeEnd::Resumed { held }),
         From::Queued { display_id, held } => (display_id, ResumeEnd::Queued { held }),
         From::InFlight { display_id, held } => (display_id, ResumeEnd::InFlight { held }),
@@ -234,7 +245,11 @@ mod tests {
     }
 
     impl HoldsMessages for Rc<Board> {
-        fn hold(&self, message: &HoldTaskMessage, admit: Admit<'_>) -> Result<HoldOutcome, StepError> {
+        fn hold(
+            &self,
+            message: &HoldTaskMessage,
+            admit: Admit<'_>,
+        ) -> Result<HoldOutcome, StepError> {
             if self.is_broken.get() {
                 return Err("the board is closed".into());
             }
@@ -260,9 +275,13 @@ mod tests {
                 }
                 let display_id = Number::from(7);
                 let held = input.hold_message.is_some();
-                if let Some(HoldOutcome::Refused { error }) = input.hold_message.map(|hold| hold()) {
+                if let Some(HoldOutcome::Refused { error }) = input.hold_message.map(|hold| hold())
+                {
                     let refusal = ResumeForAgentRefusal::HoldRefused { error };
-                    return Ok(ResumeForAgentOutcome::Refused { display_id, refusal });
+                    return Ok(ResumeForAgentOutcome::Refused {
+                        display_id,
+                        refusal,
+                    });
                 }
                 Ok(ResumeForAgentOutcome::Resumed { display_id, held })
             })
@@ -304,8 +323,9 @@ mod tests {
         /// Asks from a thread of its own, while this one does the app's work.
         fn hold_elsewhere(&self, refusal: Option<&'static str>) -> Result<HoldOutcome, ToolError> {
             let reach = self.reach.clone();
-            let asked =
-                thread::spawn(move || reach.hold(message("from a tool"), &|| refusal.map(str::to_owned)));
+            let asked = thread::spawn(move || {
+                reach.hold(message("from a tool"), &|| refusal.map(str::to_owned))
+            });
             while !asked.is_finished() {
                 self.tasks.run();
                 thread::yield_now();
@@ -313,7 +333,10 @@ mod tests {
             asked.join().unwrap()
         }
 
-        fn resume(&self, hold: impl FnOnce(TasksOfApp) -> HoldNow) -> Result<ResumeOutcome, ToolError> {
+        fn resume(
+            &self,
+            hold: impl FnOnce(TasksOfApp) -> HoldNow,
+        ) -> Result<ResumeOutcome, ToolError> {
             let mut resumed = self.reach.resume(ResumeRequest {
                 project_id: "p".to_owned(),
                 task_id: "t".to_owned(),
@@ -349,7 +372,8 @@ mod tests {
     #[test]
     fn a_resume_holds_its_message_without_waiting_for_the_thread_it_is_on() {
         let world = world();
-        let resumed = world.resume(|reach| Box::new(move || reach.hold(message("go on"), &|| None)));
+        let resumed =
+            world.resume(|reach| Box::new(move || reach.hold(message("go on"), &|| None)));
         let ended = |end| ResumeOutcome::Ended {
             display_id: Number::from(7),
             end,
@@ -357,8 +381,9 @@ mod tests {
         assert_eq!(resumed.unwrap(), ended(ResumeEnd::Resumed { held: true }));
         assert_eq!(*world.board.held.borrow(), ["go on"]);
 
-        let refused = world
-            .resume(|reach| Box::new(move || reach.hold(message("again"), &|| Some("too many".to_owned()))));
+        let refused = world.resume(|reach| {
+            Box::new(move || reach.hold(message("again"), &|| Some("too many".to_owned())))
+        });
         let refusal = ResumeRefusal::Hold("too many".to_owned());
         assert_eq!(refused.unwrap(), ended(ResumeEnd::Refused(refusal)));
     }
@@ -389,7 +414,10 @@ mod tests {
     #[test]
     fn nobody_waits_for_an_app_that_is_gone() {
         let World {
-            parts, tasks, reach, ..
+            parts,
+            tasks,
+            reach,
+            ..
         } = world();
         drop(parts);
         let holding = reach.clone();
@@ -424,8 +452,14 @@ mod tests {
         let display_id = Number::from(7);
         let ended = |end| ResumeOutcome::Ended { display_id, end };
         let refused = |refusal, expected| {
-            let outcome = ResumeForAgentOutcome::Refused { display_id, refusal };
-            assert_eq!(outcome_for_tools(outcome), ended(ResumeEnd::Refused(expected)));
+            let outcome = ResumeForAgentOutcome::Refused {
+                display_id,
+                refusal,
+            };
+            assert_eq!(
+                outcome_for_tools(outcome),
+                ended(ResumeEnd::Refused(expected))
+            );
         };
         refused(ResumeForAgentRefusal::NotOwner, ResumeRefusal::NotOwner);
         refused(ResumeForAgentRefusal::NotPaused, ResumeRefusal::NotPaused);
@@ -458,8 +492,14 @@ mod tests {
                 error: error.clone(),
             };
             let pairs = [
-                (From::Queued { display_id, held }, ResumeEnd::Queued { held }),
-                (From::InFlight { display_id, held }, ResumeEnd::InFlight { held }),
+                (
+                    From::Queued { display_id, held },
+                    ResumeEnd::Queued { held },
+                ),
+                (
+                    From::InFlight { display_id, held },
+                    ResumeEnd::InFlight { held },
+                ),
                 (
                     From::Superseded { display_id, held },
                     ResumeEnd::Superseded { held },

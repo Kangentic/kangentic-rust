@@ -9,11 +9,11 @@ use kangentic_shared_types::{KnowledgeGraphIndexCorpus, Project};
 
 use super::schedule::Timer;
 use super::{
-    ArchiveSession, ArchiveSweep, BuildIndexesWhenQuiet, COMMAND_TERMINAL_INDEX_DEBOUNCE, CancelJob,
-    ChangeStep, CodeStep, CodeSweepResult, CommitStep, CommitSweepResult, ConvertLegacyTranscripts,
-    ConvertedTranscripts, FINALIZE_DEBOUNCE, IndexCommandTerminalConversation, IndexSession, IndexSweep,
-    IndexSweepResult, IndexSweepSteps, Inner, LIVE_INDEX_DEBOUNCE, MigrateVecLayout, Purge, StorageUpkeep,
-    TASK_RECORD_DEBOUNCE,
+    ArchiveSession, ArchiveSweep, BuildIndexesWhenQuiet, COMMAND_TERMINAL_INDEX_DEBOUNCE,
+    CancelJob, ChangeStep, CodeStep, CodeSweepResult, CommitStep, CommitSweepResult,
+    ConvertLegacyTranscripts, ConvertedTranscripts, FINALIZE_DEBOUNCE,
+    IndexCommandTerminalConversation, IndexSession, IndexSweep, IndexSweepResult, IndexSweepSteps,
+    Inner, LIVE_INDEX_DEBOUNCE, MigrateVecLayout, Purge, StorageUpkeep, TASK_RECORD_DEBOUNCE,
 };
 use crate::calls::{CallError, CallTimeout, RetrievalRequest, call, notify};
 use crate::connection::lock;
@@ -42,7 +42,12 @@ impl Inner {
     }
 
     /// Reads a session's conversation again, and once it has finished its subagents and its changes too.
-    fn chain_index_session(self: &Arc<Self>, project_id: String, session_id: String, finished: bool) {
+    fn chain_index_session(
+        self: &Arc<Self>,
+        project_id: String,
+        session_id: String,
+        finished: bool,
+    ) {
         let service = Arc::clone(self);
         self.chain(async move {
             let changes = finished.then(|| ChangeStep {
@@ -83,23 +88,29 @@ impl Inner {
             return;
         }
         let session = session_id.to_owned();
-        self.arm(Timer::Finalize, session_id, FINALIZE_DEBOUNCE, move |service| {
-            let Some(project_id) = service.project_to_index_in(&session) else {
-                return;
-            };
-            let Some(settled) = service.parts.sessions.remote_transcript_settled(&session) else {
-                service.chain_index_session(project_id, session, true);
-                return;
-            };
-            // The last text of a session on a server is on its way. The other jobs do not wait for it.
-            let waiting = Arc::clone(service);
-            service.runtime.spawn(async move {
-                settled.await;
-                if !waiting.is_disposed() {
-                    waiting.chain_index_session(project_id, session, true);
-                }
-            });
-        });
+        self.arm(
+            Timer::Finalize,
+            session_id,
+            FINALIZE_DEBOUNCE,
+            move |service| {
+                let Some(project_id) = service.project_to_index_in(&session) else {
+                    return;
+                };
+                let Some(settled) = service.parts.sessions.remote_transcript_settled(&session)
+                else {
+                    service.chain_index_session(project_id, session, true);
+                    return;
+                };
+                // The last text of a session on a server is on its way. The other jobs do not wait for it.
+                let waiting = Arc::clone(service);
+                service.runtime.spawn(async move {
+                    settled.await;
+                    if !waiting.is_disposed() {
+                        waiting.chain_index_session(project_id, session, true);
+                    }
+                });
+            },
+        );
     }
 
     pub(super) fn schedule_live_index(self: &Arc<Self>, session_id: &str) {
@@ -124,7 +135,12 @@ impl Inner {
     pub(super) fn schedule_archive(self: &Arc<Self>, session_id: &str, delay: Duration) {
         let sessions = &self.parts.sessions;
         let is_a_tasks = sessions.session(session_id).is_none_or(|session| {
-            !session.transient && session.workflow_id.as_deref().unwrap_or_default().is_empty()
+            !session.transient
+                && session
+                    .workflow_id
+                    .as_deref()
+                    .unwrap_or_default()
+                    .is_empty()
         });
         if !is_a_tasks {
             return;
@@ -285,7 +301,9 @@ impl Inner {
             let mut state = lock(&self.state);
             let before = state.active_sweep_project_id.replace(project.id.clone());
             let is_another = before.as_ref() != Some(&project.id);
-            is_another.then(|| state.active_sweep_job_id.take()).flatten()
+            is_another
+                .then(|| state.active_sweep_job_id.take())
+                .flatten()
         };
         self.cancel_job(left);
         let service = Arc::clone(self);
@@ -376,16 +394,22 @@ impl Inner {
 
     fn code_step(&self, project_path: Option<&str>) -> CodeStep {
         let plan = self.code_plan();
-        let read_from = project_path.filter(|path| plan == CodeSweepPlan::Index && !path.is_empty());
+        let read_from =
+            project_path.filter(|path| plan == CodeSweepPlan::Index && !path.is_empty());
         CodeStep {
             plan,
             project_path: project_path.map(str::to_owned),
-            base_branch: read_from.map_or_else(|| "main".to_owned(), |path| self.base_branch_of(path)),
+            base_branch: read_from
+                .map_or_else(|| "main".to_owned(), |path| self.base_branch_of(path)),
             allow_full_read: self.may_read_whole_branches(),
         }
     }
 
-    pub(super) fn code_branch_size(&self, project_id: &str, project_path: &str) -> super::BranchReading {
+    pub(super) fn code_branch_size(
+        &self,
+        project_id: &str,
+        project_path: &str,
+    ) -> super::BranchReading {
         let base_branch = self.base_branch_of(project_path);
         self.parts
             .code_status
@@ -534,7 +558,10 @@ impl Inner {
         let converted = self.send_upkeep_step(run, &first, job_id);
         let service = Arc::clone(self);
         self.runtime.spawn(async move {
-            if let Err(error) = service.run_storage_upkeep(run, first.project_id, converted).await {
+            if let Err(error) = service
+                .run_storage_upkeep(run, first.project_id, converted)
+                .await
+            {
                 tracing::warn!("[retrieval] storage upkeep stopped: {error}");
             }
             lock(&service.state)

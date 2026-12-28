@@ -92,7 +92,9 @@ impl GitWorkStates {
     pub fn refresh(&self, folder: &str) {
         let entries: Vec<Rc<Entry>> = self.0.entries.borrow().values().cloned().collect();
         for entry in entries {
-            if !entry.listeners.borrow().is_empty() && git_work_state_folder_of(&entry.request) == folder {
+            if !entry.listeners.borrow().is_empty()
+                && git_work_state_folder_of(&entry.request) == folder
+            {
                 self.read(&entry, true);
             }
         }
@@ -199,7 +201,10 @@ impl GitWorkStates {
         self.schedule(entry);
         let (this, entry) = (self.clone(), Rc::clone(entry));
         Subscription::new(move || {
-            entry.listeners.borrow_mut().retain(|(known, _)| *known != id);
+            entry
+                .listeners
+                .borrow_mut()
+                .retain(|(known, _)| *known != id);
             if entry.listeners.borrow().is_empty() {
                 this.unwatch(&entry);
             }
@@ -291,7 +296,9 @@ impl GitWorkBadge {
                 .filter(|known| known.0.key == key)
                 .unwrap_or_else(|| SameEntry(self.states.entry_of(request, key)))
         });
-        let state = entry.as_ref().and_then(|entry| entry.0.state.borrow().clone());
+        let state = entry
+            .as_ref()
+            .and_then(|entry| entry.0.state.borrow().clone());
         self.entry.replace(entry);
         self.shown.replace(state.clone());
         state
@@ -310,12 +317,13 @@ impl GitWorkBadge {
             }
             Some(watching)
         });
-        self.turn_end.update((entry, is_working), |(entry, is_working)| {
-            if let Some(entry) = entry.as_ref().filter(|_| !is_working) {
-                self.states.schedule(&entry.0);
-            }
-            None
-        });
+        self.turn_end
+            .update((entry, is_working), |(entry, is_working)| {
+                if let Some(entry) = entry.as_ref().filter(|_| !is_working) {
+                    self.states.schedule(&entry.0);
+                }
+                None
+            });
     }
 }
 

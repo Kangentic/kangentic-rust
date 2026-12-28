@@ -31,7 +31,12 @@ fn lists() {
 fn marks_and_links() {
     for case in cases("toggle-wrap") {
         let (value, start, end) = range(&case);
-        case.assert_returns(&toggle_wrap(&value, start, end, &case.argument::<String>(3)));
+        case.assert_returns(&toggle_wrap(
+            &value,
+            start,
+            end,
+            &case.argument::<String>(3),
+        ));
     }
     for case in cases("link-selection") {
         let (value, start, end) = range(&case);
@@ -117,7 +122,9 @@ fn edits_a_text_area() {
             commands_work: case.argument(2),
             calls: RefCell::default(),
         };
-        apply_textarea_edit(&textarea, &edit, |next| textarea.call(format!("change {next}")));
+        apply_textarea_edit(&textarea, &edit, |next| {
+            textarea.call(format!("change {next}"))
+        });
         case.assert_returns(&*textarea.calls.borrow());
     }
 }

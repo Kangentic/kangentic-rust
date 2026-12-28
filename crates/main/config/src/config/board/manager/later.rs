@@ -156,7 +156,9 @@ impl BoardConfigManager {
             let mut waiting = self.queue.waiting.lock();
             let is_running = |waiting: &mut Waiting| waiting.is_running;
             let done = &self.queue.done;
-            !done.wait_while_until(&mut waiting, is_running, until).timed_out()
+            !done
+                .wait_while_until(&mut waiting, is_running, until)
+                .timed_out()
         };
         // From here on no timer begins a write.
         self.detach();

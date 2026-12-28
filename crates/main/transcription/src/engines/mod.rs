@@ -149,7 +149,10 @@ pub trait EngineSession: Send + Sync {
 /// An engine. It loads its models once and then serves any number of sessions.
 pub trait TranscriptionEngine: Send + Sync {
     fn load(&self, models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>>;
-    fn create_session(&self, options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError>;
+    fn create_session(
+        &self,
+        options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError>;
     /// Lets go of the models. A decode that still runs keeps its model until it ends.
     fn dispose(&self) -> BoxFuture<()>;
 }

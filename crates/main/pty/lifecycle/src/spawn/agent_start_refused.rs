@@ -45,7 +45,8 @@ impl BatchShimRefusedFor {
     }
 }
 
-const PROMPT_TOO_LONG_MESSAGE: &str = "This task's prompt is too long for this agent to start with.";
+const PROMPT_TOO_LONG_MESSAGE: &str =
+    "This task's prompt is too long for this agent to start with.";
 
 /// What stopped a start.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -112,9 +113,13 @@ impl AgentStartRefusedError {
 /// `startBlockedReasonForCwd(cwd)`: whether a missing folder is a task's worktree or the project itself.
 #[must_use]
 pub fn start_blocked_reason_for_cwd(cwd: &str) -> StartBlockedReason {
-    #[expect(clippy::expect_used, reason = "a fixed pattern, which the tests compile")]
-    static WORKTREE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"[\\/]\.kangentic[\\/]worktrees[\\/]").expect("a valid pattern"));
+    #[expect(
+        clippy::expect_used,
+        reason = "a fixed pattern, which the tests compile"
+    )]
+    static WORKTREE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"[\\/]\.kangentic[\\/]worktrees[\\/]").expect("a valid pattern")
+    });
     if WORKTREE.is_match(cwd) {
         StartBlockedReason::WorktreeMissing
     } else {
@@ -146,9 +151,12 @@ mod tests {
 
     #[test]
     fn names_a_missing_folder_as_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "start-blocked-reason") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "start-blocked-reason")
+        {
             let cwd: String = case.argument(0);
-            let missing = assert_agent_cwd_exists(&MemoryDisk::new(&BTreeMap::new()), &cwd).unwrap_err();
+            let missing =
+                assert_agent_cwd_exists(&MemoryDisk::new(&BTreeMap::new()), &cwd).unwrap_err();
             case.assert_returns(&json!([
                 start_blocked_reason_for_cwd(&cwd),
                 recorded_form(&missing)
@@ -164,7 +172,10 @@ mod tests {
 
     #[test]
     fn writes_the_reason_the_same_in_a_tag_and_in_json() {
-        for refused_for in [BatchShimRefusedFor::TooLong, BatchShimRefusedFor::CmdOperator] {
+        for refused_for in [
+            BatchShimRefusedFor::TooLong,
+            BatchShimRefusedFor::CmdOperator,
+        ] {
             assert_eq!(json!(refused_for), json!(refused_for.as_str()));
         }
     }

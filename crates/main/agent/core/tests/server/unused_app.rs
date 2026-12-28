@@ -53,7 +53,11 @@ impl ToolApp for Unused {
     fn command_context(&self, _: &str) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
         unused()
     }
-    fn with_project_database(&self, _: &str, _: &mut dyn FnMut(&Connection)) -> Result<(), ToolError> {
+    fn with_project_database(
+        &self,
+        _: &str,
+        _: &mut dyn FnMut(&Connection),
+    ) -> Result<(), ToolError> {
         unused()
     }
     fn default_base_branch(&self, _: &str) -> Result<String, ToolError> {
@@ -80,10 +84,19 @@ impl RegistrationApp for Unused {
     fn is_git_repo<'a>(&'a self, _: &'a str) -> BoxFuture<'a, bool> {
         unused()
     }
-    fn git_output<'a>(&'a self, _: &'a str, _: &'a [&'a str], _: Duration) -> BoxFuture<'a, Option<String>> {
+    fn git_output<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a [&'a str],
+        _: Duration,
+    ) -> BoxFuture<'a, Option<String>> {
         unused()
     }
-    fn create_here<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, Result<Project, ToolError>> {
+    fn create_here<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> BoxFuture<'a, Result<Project, ToolError>> {
         unused()
     }
     fn create_on_host<'a>(

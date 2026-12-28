@@ -56,8 +56,8 @@ impl Kind {
     /// `breakBetweenGraphemeBreakType`. A joiner after a plain letter is a character of its own, as in the original.
     fn is_apart_from(self, next: Self) -> bool {
         use Kind::{
-            Control, Extend, Flag, HangulL, HangulLv, HangulLvt, HangulT, HangulV, Joiner, LineFeed, Other,
-            Picture, Prepend, Return, SpacingMark,
+            Control, Extend, Flag, HangulL, HangulLv, HangulLvt, HangulT, HangulV, Joiner,
+            LineFeed, Other, Picture, Prepend, Return, SpacingMark,
         };
         match (self, next) {
             (Other, _) => !matches!(next, Extend | SpacingMark),

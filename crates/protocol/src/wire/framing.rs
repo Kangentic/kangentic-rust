@@ -69,8 +69,14 @@ fn frame(json: Vec<u8>) -> Result<Vec<u8>, EncodeError> {
     if frame.len() > COMPRESSION_THRESHOLD {
         let compressed = compress_to_vec(&frame, DEFLATE_LEVEL);
         if compressed.len() + DEFLATE_HEADER_LENGTH < frame.len() {
-            let length = u32::try_from(frame.len()).map_err(|_| EncodeError::TooLongBeforeCompression)?;
-            frame = [&[FRAME_FORMAT_DEFLATE], &length.to_le_bytes()[..], &compressed].concat();
+            let length =
+                u32::try_from(frame.len()).map_err(|_| EncodeError::TooLongBeforeCompression)?;
+            frame = [
+                &[FRAME_FORMAT_DEFLATE],
+                &length.to_le_bytes()[..],
+                &compressed,
+            ]
+            .concat();
         }
     }
     if frame.len() > MAX_FRAME_LENGTH {
@@ -81,14 +87,18 @@ fn frame(json: Vec<u8>) -> Result<Vec<u8>, EncodeError> {
 
 /// # Errors
 /// When the message is too long for one frame.
-pub fn encode_message<Event: Serialize>(message: &BridgeMessage<Event>) -> Result<Vec<u8>, EncodeError> {
+pub fn encode_message<Event: Serialize>(
+    message: &BridgeMessage<Event>,
+) -> Result<Vec<u8>, EncodeError> {
     frame(to_json_bytes(message)?)
 }
 
 /// Why [`encode_message`] would fail, or `None`. A message short enough to be sent as it is costs no
 /// compression.
 #[must_use]
-pub fn encode_message_failure<Event: Serialize>(message: &BridgeMessage<Event>) -> Option<EncodeError> {
+pub fn encode_message_failure<Event: Serialize>(
+    message: &BridgeMessage<Event>,
+) -> Option<EncodeError> {
     match to_json_bytes(message) {
         Ok(json) if json.len() <= MAX_FRAME_LENGTH => None,
         Ok(json) => frame(json).err(),
@@ -144,7 +154,11 @@ fn invalid(text: impl Into<String>) -> DecodeError {
 }
 
 /// Takes a text out of the message, or fails with `error`.
-fn take_text(message: &mut Map<String, Value>, field: &str, error: &str) -> Result<String, DecodeError> {
+fn take_text(
+    message: &mut Map<String, Value>,
+    field: &str,
+    error: &str,
+) -> Result<String, DecodeError> {
     match message.shift_remove(field) {
         Some(Value::String(text)) => Ok(text),
         _ => Err(invalid(error)),
@@ -178,7 +192,11 @@ fn read_message(value: Value) -> Result<BridgeMessage<ReceivedEvent>, DecodeErro
                 "requestId",
                 "capability-request missing \"requestId\"",
             )?;
-            let verb = take_text(&mut message, "verb", "capability-request has an invalid \"verb\"")?;
+            let verb = take_text(
+                &mut message,
+                "verb",
+                "capability-request has an invalid \"verb\"",
+            )?;
             let payload = message
                 .shift_remove("payload")
                 .ok_or_else(|| invalid("capability-request has a non-JSON \"payload\""))?;
@@ -240,7 +258,9 @@ fn check_event(event: &ReceivedEvent) -> Result<(), DecodeError> {
     };
     let allows = |field: &str| match event.get(field) {
         None | Some(Value::String(_)) => Ok(()),
-        _ => Err(invalid(format!("\"{kind}\" event has a non-string \"{field}\""))),
+        _ => Err(invalid(format!(
+            "\"{kind}\" event has a non-string \"{field}\""
+        ))),
     };
     match kind {
         "transcript" | "activity" | "terminal" | "terminal-resize" => {

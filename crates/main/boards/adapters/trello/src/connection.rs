@@ -85,7 +85,10 @@ impl TrelloConnection {
     /// # Errors
     ///
     /// With anything but Trello's own answer, such as no connection.
-    pub async fn connect(&self, input: &TrelloConnectInput) -> Result<TrelloConnectResult, BoardError> {
+    pub async fn connect(
+        &self,
+        input: &TrelloConnectInput,
+    ) -> Result<TrelloConnectResult, BoardError> {
         let api_key = match resolve_api_key(input.kind, input.api_key.as_ref()) {
             Ok(api_key) => api_key,
             Err(error) => return Ok(not_connected(TrelloConnectResultField::ApiKey, error)),
@@ -101,7 +104,9 @@ impl TrelloConnection {
         let token = Secret(token.to_owned());
         let saved = async {
             self.trello.validate(&api_key, &token).await?;
-            self.trello.save_credential(input.kind, api_key, token).await
+            self.trello
+                .save_credential(input.kind, api_key, token)
+                .await
         };
         let error = match saved.await {
             Ok(()) => {
@@ -132,7 +137,8 @@ impl TrelloConnection {
     ///
     /// When the key is not usable, or there is no browser.
     pub async fn open_approval(&self, input: &TrelloOpenApprovalInput) -> Result<(), BoardError> {
-        let api_key = resolve_api_key(input.kind, input.api_key.as_ref()).map_err(BoardError::Refusal)?;
+        let api_key =
+            resolve_api_key(input.kind, input.api_key.as_ref()).map_err(BoardError::Refusal)?;
         self.browser.open(&authorize_url(&api_key.0, None)?).await
     }
 
@@ -181,7 +187,10 @@ impl TrelloConnection {
     ///
     /// When there is no browser to open it.
     pub async fn reopen_sign_in(&self) -> Result<(), BoardError> {
-        self.sign_ins.reopen(LoopbackProvider::Trello).await.map(|_| ())
+        self.sign_ins
+            .reopen(LoopbackProvider::Trello)
+            .await
+            .map(|_| ())
     }
 
     /// Stops the waiting sign-in.
@@ -196,13 +205,17 @@ impl TrelloConnection {
     /// With anything but a refused or missing sign-in.
     pub async fn list_boards(&self) -> Result<TrelloListBoardsResult, BoardError> {
         match self.trello.list_boards().await {
-            Ok(boards) => Ok(TrelloListBoardsResult { boards, error: None }),
-            Err(error @ (BoardError::Refusal(_) | BoardError::Service(ServiceError { status: 401, .. }))) => {
-                Ok(TrelloListBoardsResult {
-                    boards: Vec::new(),
-                    error: Some(error.to_string()),
-                })
-            }
+            Ok(boards) => Ok(TrelloListBoardsResult {
+                boards,
+                error: None,
+            }),
+            Err(
+                error @ (BoardError::Refusal(_)
+                | BoardError::Service(ServiceError { status: 401, .. })),
+            ) => Ok(TrelloListBoardsResult {
+                boards: Vec::new(),
+                error: Some(error.to_string()),
+            }),
             Err(error) => Err(error),
         }
     }

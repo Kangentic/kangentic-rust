@@ -70,7 +70,10 @@ impl KitSheetRecord {
     }
 
     pub(super) fn hash(&self) -> &str {
-        self.0.get("hash").and_then(Value::as_str).unwrap_or_default()
+        self.0
+            .get("hash")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
     }
 }
 
@@ -131,13 +134,19 @@ fn text(object: &Map<String, Value>, key: &str) -> Option<String> {
 }
 
 /// The original only asks for an object, and a list is one: its places are the names.
-fn by_stem<T>(value: Option<&Value>, read: impl Fn(&Value) -> Option<T>) -> Option<IndexMap<String, T>> {
+fn by_stem<T>(
+    value: Option<&Value>,
+    read: impl Fn(&Value) -> Option<T>,
+) -> Option<IndexMap<String, T>> {
     let members: Vec<(String, &Value)> = match value? {
         Value::Object(members) => members
             .iter()
             .map(|(key, member)| (key.clone(), member))
             .collect(),
-        Value::Array(members) => (0..).map(|place: usize| place.to_string()).zip(members).collect(),
+        Value::Array(members) => (0..)
+            .map(|place: usize| place.to_string())
+            .zip(members)
+            .collect(),
         _ => return None,
     };
     let mut members = members
@@ -169,8 +178,8 @@ pub fn parse_kit_record(bytes: Option<&[u8]>) -> Option<KitRecord> {
     let parsed = parse_json(&String::from_utf8_lossy(bytes?)).ok()?;
     let record = parsed.as_object()?;
     let key = text(record, "key").filter(|key| is_kit_key(key))?;
-    let captured_at =
-        text(record, "capturedAt").filter(|captured| parse_date(captured, &TimeZone::UTC).is_some())?;
+    let captured_at = text(record, "capturedAt")
+        .filter(|captured| parse_date(captured, &TimeZone::UTC).is_some())?;
     Some(KitRecord {
         key,
         url: text(record, "url")?,

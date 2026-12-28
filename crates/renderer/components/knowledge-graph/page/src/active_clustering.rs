@@ -5,7 +5,8 @@
 use std::collections::HashSet;
 
 use kangentic_shared_types::{
-    KnowledgeGraphCluster, KnowledgeGraphClustering, KnowledgeGraphGranularity, KnowledgeGraphNode, Number,
+    KnowledgeGraphCluster, KnowledgeGraphClustering, KnowledgeGraphGranularity, KnowledgeGraphNode,
+    Number,
 };
 
 pub const DEFAULT_GRANULARITY: KnowledgeGraphGranularity = KnowledgeGraphGranularity::Balanced;
@@ -28,28 +29,37 @@ impl ActiveClustering<'_> {
 /// The id of the region a node is in at a granularity.
 #[must_use]
 pub fn region_at(node: &KnowledgeGraphNode, granularity: KnowledgeGraphGranularity) -> Number {
-    node.clusters.get(&granularity).copied().unwrap_or(Number::ZERO)
+    node.clusters
+        .get(&granularity)
+        .copied()
+        .unwrap_or(Number::ZERO)
 }
 
 fn of(
     clusterings: &[KnowledgeGraphClustering],
     granularity: KnowledgeGraphGranularity,
 ) -> Option<&KnowledgeGraphClustering> {
-    clusterings.iter().find(|entry| entry.granularity == granularity)
+    clusterings
+        .iter()
+        .find(|entry| entry.granularity == granularity)
 }
 
 /// The granularities to offer. A small project has the same regions at two of them or at all three, and a choice
 /// that paints the same map is none. Two with as many regions are the same one, and the default stays of any two.
 /// With fewer than two left there is nothing to choose, and the list is empty.
 #[must_use]
-pub fn available_granularities(clusterings: &[KnowledgeGraphClustering]) -> Vec<KnowledgeGraphGranularity> {
+pub fn available_granularities(
+    clusterings: &[KnowledgeGraphClustering],
+) -> Vec<KnowledgeGraphGranularity> {
     let mut seen: HashSet<usize> = of(clusterings, DEFAULT_GRANULARITY)
         .map(|entry| entry.regions.len())
         .into_iter()
         .collect();
     let available: Vec<_> = clusterings
         .iter()
-        .filter(|entry| entry.granularity == DEFAULT_GRANULARITY || seen.insert(entry.regions.len()))
+        .filter(|entry| {
+            entry.granularity == DEFAULT_GRANULARITY || seen.insert(entry.regions.len())
+        })
         .map(|entry| entry.granularity)
         .collect();
     if available.len() > 1 {

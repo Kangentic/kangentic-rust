@@ -52,7 +52,9 @@ struct GivenSession {
 
 impl GivenSession {
     fn is_idle(&self) -> bool {
-        self.activity.as_deref().is_none_or(|activity| activity == "idle")
+        self.activity
+            .as_deref()
+            .is_none_or(|activity| activity == "idle")
     }
 }
 
@@ -159,7 +161,10 @@ impl Terminal {
 
     pub(super) fn change(&self, session_id: &str, members: SessionMembers) {
         let mut sessions = self.sessions.borrow_mut();
-        sessions.entry(session_id.to_owned()).or_default().extend(members);
+        sessions
+            .entry(session_id.to_owned())
+            .or_default()
+            .extend(members);
     }
 
     pub(super) fn set(&self, session_id: &str, name: &str, value: &str) {
@@ -172,7 +177,9 @@ impl Terminal {
     fn waiters_of(&self, session_id: &str) -> Vec<Rc<Waiter>> {
         let mut waiters = self.waiters.borrow_mut();
         waiters.retain(|waiter| waiter.over.borrow().is_some());
-        let of_session = waiters.iter().filter(|waiter| waiter.session_id == session_id);
+        let of_session = waiters
+            .iter()
+            .filter(|waiter| waiter.session_id == session_id);
         of_session.cloned().collect()
     }
 
@@ -278,7 +285,10 @@ impl AgentSessions for Terminal {
         let mut sessions = ids.iter().filter_map(|id| self.get(id));
         sessions.find(|session| {
             session.task_id == task_id
-                && matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
+                && matches!(
+                    session.status,
+                    SessionStatus::Running | SessionStatus::Queued
+                )
         })
     }
 
@@ -293,7 +303,8 @@ impl AgentSessions for Terminal {
     }
 
     fn is_agent_starting(&self, session_id: &str) -> bool {
-        self.given(session_id).is_some_and(|session| session.starting)
+        self.given(session_id)
+            .is_some_and(|session| session.starting)
     }
 
     fn agent_name(&self, session_id: &str) -> Option<String> {
@@ -336,7 +347,11 @@ impl AgentSessions for Terminal {
         timeout_ms: f64,
         signal: &AbortSignal,
     ) -> LocalBoxFuture<'static, bool> {
-        self.wait("input", vec![json!(session_id), whole(timeout_ms)], Some(signal))
+        self.wait(
+            "input",
+            vec![json!(session_id), whole(timeout_ms)],
+            Some(signal),
+        )
     }
 
     fn read_pending_draft(
@@ -361,7 +376,8 @@ impl SessionTurns for Terminal {
     }
 
     fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
-        self.given(session_id).is_some_and(|session| session.background)
+        self.given(session_id)
+            .is_some_and(|session| session.background)
     }
 }
 
@@ -382,7 +398,9 @@ impl TurnSessions for Terminal {
     }
 
     fn had_left_plan_mode_by(&self, session_id: &str, at_ms: f64) -> bool {
-        let left = self.given(session_id).and_then(|session| session.left_plan_at);
+        let left = self
+            .given(session_id)
+            .and_then(|session| session.left_plan_at);
         left.is_some_and(|left| left <= at_ms)
     }
 
@@ -401,7 +419,8 @@ pub(super) fn anchor_of(value: &Value) -> Option<TranscriptAnchor> {
 }
 
 fn anchor_json(anchor: &TranscriptAnchor) -> Value {
-    let mut value = json!({ "agentSessionId": anchor.agent_session_id, "byteOffset": anchor.byte_offset });
+    let mut value =
+        json!({ "agentSessionId": anchor.agent_session_id, "byteOffset": anchor.byte_offset });
     if anchor.opens_conversation {
         value["opensConversation"] = json!(true);
     }
@@ -436,7 +455,8 @@ impl TurnTranscripts for Terminal {
             let said = answer.await?;
             Ok((!said.is_null()).then(|| TurnUserMessages {
                 messages: serde_json::from_value(said["messages"].clone()).unwrap(),
-                interrupted_after: serde_json::from_value(said["interruptedAfter"].clone()).unwrap_or(None),
+                interrupted_after: serde_json::from_value(said["interruptedAfter"].clone())
+                    .unwrap_or(None),
             }))
         })
     }
@@ -451,7 +471,11 @@ impl TurnTranscripts for Terminal {
 }
 
 impl TurnWaits for Terminal {
-    fn completion(&self, session_id: &str, wait: TurnWait) -> LocalBoxFuture<'static, TurnCompletion> {
+    fn completion(
+        &self,
+        session_id: &str,
+        wait: TurnWait,
+    ) -> LocalBoxFuture<'static, TurnCompletion> {
         let (over, mut ended) = oneshot::channel();
         let signal = wait.signal.clone();
         if signal.is_aborted() {
@@ -461,7 +485,10 @@ impl TurnWaits for Terminal {
         let timeout_ms = wait.timeout_ms.unwrap_or_else(|| self.paint_give_up_ms());
         let waiter = Rc::new(Waiter {
             session_id: session_id.to_owned(),
-            is_idle: Cell::new(self.given(session_id).is_some_and(|session| session.is_idle())),
+            is_idle: Cell::new(
+                self.given(session_id)
+                    .is_some_and(|session| session.is_idle()),
+            ),
             last_output_at: Cell::new(timers.now_ms()),
             complete_since: Cell::default(),
             next_check: Cell::default(),
@@ -515,7 +542,10 @@ impl KeyScheduler for Terminal {
         abort_reason: &str,
     ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let (sender, mut typed) = oneshot::channel();
-        self.schedule(message, Box::new(move |report| _ = sender.send(report.clone())));
+        self.schedule(
+            message,
+            Box::new(move |report| _ = sender.send(report.clone())),
+        );
         let (signal, abort_reason) = (signal.clone(), abort_reason.to_owned());
         Box::pin(async move {
             let Either::Left((report, _)) = select(&mut typed, signal.aborted()).await else {

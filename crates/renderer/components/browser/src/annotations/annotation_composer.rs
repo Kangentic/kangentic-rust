@@ -13,7 +13,9 @@ use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVar
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::overlay_popover::OverlayPopover;
 use kangentic_ui_common::page::{self, use_element_ref};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverVertical, use_popover_position};
+use kangentic_ui_common::popover_position::{
+    PopoverOptions, PopoverVertical, use_popover_position,
+};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     CHEVRON_DOWN, CHEVRON_RIGHT, LOADER_CIRCLE, PENCIL, SEND, SQUARE_MOUSE_POINTER, TRASH_2, X,
@@ -57,7 +59,10 @@ fn page_label(url: &str) -> String {
         return url.to_owned();
     };
     let host = parsed.host_str().unwrap_or_default();
-    let port = parsed.port().map(|port| format!(":{port}")).unwrap_or_default();
+    let port = parsed
+        .port()
+        .map(|port| format!(":{port}"))
+        .unwrap_or_default();
     let path = parsed.path();
     format!("{host}{port}{}", if path == "/" { "" } else { path })
 }
@@ -120,7 +125,10 @@ pub fn AnnotationComposer(
             let Some(field) = field else {
                 return;
             };
-            let pane = field.closest("[data-testid=\"browser-pane\"]").ok().flatten();
+            let pane = field
+                .closest("[data-testid=\"browser-pane\"]")
+                .ok()
+                .flatten();
             if !pane.is_some_and(|pane| has_focus_inside(&pane)) {
                 return;
             }
@@ -133,10 +141,15 @@ pub fn AnnotationComposer(
     let visible_rows: Vec<AnnotationRowView> = if is_open {
         rows.clone()
     } else {
-        active_row.filter(|_| mode_active).cloned().into_iter().collect()
+        active_row
+            .filter(|_| mode_active)
+            .cloned()
+            .into_iter()
+            .collect()
     };
     let next_number = rows.len() + 1;
-    let holds_something = |row: &&AnnotationRowView| !js::trim(&row.note).is_empty() || !row.items.is_empty();
+    let holds_something =
+        |row: &&AnnotationRowView| !js::trim(&row.note).is_empty() || !row.items.is_empty();
     let count = rows.iter().filter(holds_something).count();
     let cap_tip = if at_cap {
         t!("20 annotations is the most one send carries. Send these, then start again.")
@@ -280,7 +293,9 @@ fn AnnotationRow(
     let badge_class = match (on_page, active) {
         (false, _) => "border border-edge-input text-fg-muted",
         (true, true) => "bg-accent-emphasis text-accent-on",
-        (true, false) => "bg-surface-hover text-fg group-hover:bg-fg-faint group-hover:text-surface",
+        (true, false) => {
+            "bg-surface-hover text-fg group-hover:bg-fg-faint group-hover:text-surface"
+        }
     };
     let note_class = if active {
         "bg-surface-input border border-accent/60 text-fg"
@@ -293,7 +308,11 @@ fn AnnotationRow(
     let keydown = move |event: KeyboardEvent| {
         let held = event.modifiers();
         let is_plain = !(held.shift() || held.ctrl() || held.meta() || held.alt());
-        if event.key() != Key::Enter || !is_plain || event.is_composing() || page::is_prevented(&event) {
+        if event.key() != Key::Enter
+            || !is_plain
+            || event.is_composing()
+            || page::is_prevented(&event)
+        {
             return;
         }
         event.prevent_default();

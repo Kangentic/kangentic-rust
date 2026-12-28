@@ -85,7 +85,8 @@ impl WorkerHost for ProcessHost {
         // There is no thread, or it ended before it answered.
         let database = self.open_or_fail(project_id)?;
         let row = database.with(|connection| {
-            tracing::trace_span!("db:checkpoint-tick").in_scope(|| Ok(passive_checkpoint(connection)?))
+            tracing::trace_span!("db:checkpoint-tick")
+                .in_scope(|| Ok(passive_checkpoint(connection)?))
         })?;
         Ok(Some(row))
     }

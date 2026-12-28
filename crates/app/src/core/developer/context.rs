@@ -53,7 +53,8 @@ impl AppCommands for CommandsOfAgents {
 
 /// `CommandResponse` as the original writes it: what it does not have is not there.
 fn as_json(answer: CommandResponse) -> Value {
-    let mut fields = serde_json::Map::from_iter([("success".to_owned(), Value::Bool(answer.success))]);
+    let mut fields =
+        serde_json::Map::from_iter([("success".to_owned(), Value::Bool(answer.success))]);
     if !answer.data.is_null() {
         fields.insert("data".to_owned(), answer.data);
     }
@@ -96,9 +97,12 @@ impl WorkflowAgentStart for StartOfWorkflowAgents {
         workflow: &Workflow,
         template: &str,
     ) -> Result<String, Unexpected> {
-        let (id, workflow, template) = (project_id.to_owned(), workflow.clone(), template.to_owned());
+        let (id, workflow, template) =
+            (project_id.to_owned(), workflow.clone(), template.to_owned());
         let made = self.desk.ask(move |here| {
-            let made = here.workflows.agent_first_message(&id, &workflow, &template, 0);
+            let made = here
+                .workflows
+                .agent_first_message(&id, &workflow, &template, 0);
             made.map_err(|error| Unexpected(error.to_string()))
         });
         made.unwrap_or_else(|| Err(Unexpected("The app is closing".to_owned())))

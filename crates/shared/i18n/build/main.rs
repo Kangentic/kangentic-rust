@@ -83,15 +83,20 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .get(key)
                 .filter(|text| !text.is_empty())
                 .unwrap_or(english_text);
-            let used = placeholders(text).map_err(|error| format!("{}, {key:?}: {error}", locale.code()))?;
+            let used = placeholders(text)
+                .map_err(|error| format!("{}, {key:?}: {error}", locale.code()))?;
             let known = placeholders(english_text)?;
             if let Some(unknown) = used.difference(&known).next() {
-                return Err(
-                    format!("{}, {key:?}: English has no placeholder {unknown}", locale.code()).into(),
-                );
+                return Err(format!(
+                    "{}, {key:?}: English has no placeholder {unknown}",
+                    locale.code()
+                )
+                .into());
             }
             if text.contains(ROW_END) {
-                return Err(format!("{}, {key:?}: a text cannot hold {ROW_END:?}", locale.code()).into());
+                return Err(
+                    format!("{}, {key:?}: a text cannot hold {ROW_END:?}", locale.code()).into(),
+                );
             }
             is_the_messages &= *text == key.0;
             column.push_str(text);
@@ -102,8 +107,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             continue;
         }
         let file = format!("texts-{}.deflate", locale.code());
-        fs::write(out.join(&file), compress_to_vec(column.as_bytes(), SMALLEST))?;
-        write!(packed, "Some((include_bytes!(\"{file}\"), {})), ", column.len())?;
+        fs::write(
+            out.join(&file),
+            compress_to_vec(column.as_bytes(), SMALLEST),
+        )?;
+        write!(
+            packed,
+            "Some((include_bytes!(\"{file}\"), {})), ",
+            column.len()
+        )?;
     }
     writeln!(
         code,
@@ -127,16 +139,21 @@ fn read_language(locales: &Path, locale: Locale) -> Result<BTreeMap<Key, String>
         .iter()
         .filter(|file| file.extension().is_some_and(|extension| extension == "po"))
     {
-        let entries =
-            po::parse(&fs::read_to_string(file)?).map_err(|error| format!("{}: {error}", file.display()))?;
+        let entries = po::parse(&fs::read_to_string(file)?)
+            .map_err(|error| format!("{}: {error}", file.display()))?;
         for entry in entries {
             let key = (entry.message, entry.context);
             // The app lets the last area win. No two copies differ today, and a build that stops
             // on the first that does is easier to act on than a text that depends on file order.
-            if merged.get(&key).is_some_and(|text| *text != entry.translation) {
-                return Err(
-                    format!("{}: another area translates {key:?} differently", file.display()).into(),
-                );
+            if merged
+                .get(&key)
+                .is_some_and(|text| *text != entry.translation)
+            {
+                return Err(format!(
+                    "{}: another area translates {key:?} differently",
+                    file.display()
+                )
+                .into());
             }
             merged.insert(key, entry.translation);
         }

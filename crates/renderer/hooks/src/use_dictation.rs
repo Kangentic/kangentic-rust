@@ -17,9 +17,10 @@ use kangentic_shared_content::keybindings::registry::is_mouse_combo;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     DictationAudioChunk, DictationEngineMode, DictationHoldEndReason, DictationHoldTrace,
-    DictationHoldTracePhase, DictationHoldTraceTargetKind, DictationMicPermission, DictationModelProgress,
-    DictationModelProgressStatus, DictationStartOptions, DictationStartOutcome, GuestMouseButtonEvent,
-    GuestMouseButtonEventButton, GuestMouseButtonEventPhase, Number, OrUnknown,
+    DictationHoldTracePhase, DictationHoldTraceTargetKind, DictationMicPermission,
+    DictationModelProgress, DictationModelProgressStatus, DictationStartOptions,
+    DictationStartOutcome, GuestMouseButtonEvent, GuestMouseButtonEventButton,
+    GuestMouseButtonEventPhase, Number, OrUnknown,
 };
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::dictation::{
@@ -30,7 +31,9 @@ use kangentic_ui_stores::{Shared, Store, Subscription};
 use kangentic_ui_utils_board::browser_navigation_registry::{
     BrowserNavigationTarget, BrowserNavigationTargets,
 };
-use kangentic_ui_utils_board::dictation_hold::{Press, PressState, decide_press, hold_end_from_pointer};
+use kangentic_ui_utils_board::dictation_hold::{
+    Press, PressState, decide_press, hold_end_from_pointer,
+};
 use kangentic_ui_utils_board::dictation_sink::{
     DictationSink, DictationTerminal, GuestAnchor as GuestText, SinkParts, create_dictation_sink,
 };
@@ -91,7 +94,9 @@ pub fn to_preview_case(text: &str) -> String {
         return text.to_owned();
     }
     let lower = text.to_lowercase();
-    let capital = FIRST_LETTER.replace(&lower, |found: &regex::Captures<'_>| found[0].to_uppercase());
+    let capital = FIRST_LETTER.replace(&lower, |found: &regex::Captures<'_>| {
+        found[0].to_uppercase()
+    });
     capital.into_owned()
 }
 
@@ -453,25 +458,27 @@ impl<P: DictationPlace> Dictation<P> {
     fn hear(&self) {
         let (partial, last) = (self.clone(), self.clone());
         let heard = vec![
-            self.core().on_partial(Rc::new(move |dictation_session_id, text| {
-                let state = partial.state();
-                if state.status != DictationStatus::Recording
-                    || state.dictation_session_id.as_deref() != Some(dictation_session_id)
-                {
-                    return;
-                }
-                let preview = to_preview_case(text);
-                partial.change(|state| state.set_partial(&preview));
-                if !state.concealed {
-                    partial.write(&preview);
-                }
-            })),
-            self.core().on_final(Rc::new(move |dictation_session_id, text| {
-                if last.state().dictation_session_id.as_deref() == Some(dictation_session_id) {
-                    let text = last.cased(text);
-                    last.change(|state| state.final_text = text);
-                }
-            })),
+            self.core()
+                .on_partial(Rc::new(move |dictation_session_id, text| {
+                    let state = partial.state();
+                    if state.status != DictationStatus::Recording
+                        || state.dictation_session_id.as_deref() != Some(dictation_session_id)
+                    {
+                        return;
+                    }
+                    let preview = to_preview_case(text);
+                    partial.change(|state| state.set_partial(&preview));
+                    if !state.concealed {
+                        partial.write(&preview);
+                    }
+                })),
+            self.core()
+                .on_final(Rc::new(move |dictation_session_id, text| {
+                    if last.state().dictation_session_id.as_deref() == Some(dictation_session_id) {
+                        let text = last.cased(text);
+                        last.change(|state| state.final_text = text);
+                    }
+                })),
         ];
         self.0.heard.replace(heard);
     }
@@ -599,7 +606,10 @@ impl<P: DictationPlace> Dictation<P> {
         self.show_recording(dictation_session_id, target.as_ref(), probe.as_ref());
 
         let sends = Rc::clone(self.core());
-        let (frames_sent, session_id) = (Rc::clone(&self.0.frames_sent), dictation_session_id.to_owned());
+        let (frames_sent, session_id) = (
+            Rc::clone(&self.0.frames_sent),
+            dictation_session_id.to_owned(),
+        );
         let capture = self.page().microphone.start(Box::new(move |pcm| {
             let seq = frames_sent.get();
             frames_sent.set(seq + 1);
@@ -657,7 +667,9 @@ impl<P: DictationPlace> Dictation<P> {
                 shown.kind = Some(DictationTargetKind::Input);
                 shown.content_editable_element = Some(ShownElement::new(element.clone()));
             }
-            Some(DictationTarget::RefusedPassword) => shown.refusal = Some(DictationRefusal::Password),
+            Some(DictationTarget::RefusedPassword) => {
+                shown.refusal = Some(DictationRefusal::Password)
+            }
             Some(DictationTarget::Guest { webview }) => {
                 let rect = match probe {
                     None => None,
@@ -695,7 +707,8 @@ impl<P: DictationPlace> Dictation<P> {
             self.cancel_unheard(dictation_session_id);
         }
         self.clean_up();
-        let message = reason_of(error).map_or_else(|| t!("Dictation failed to start"), str::to_owned);
+        let message =
+            reason_of(error).map_or_else(|| t!("Dictation failed to start"), str::to_owned);
         self.change(|state| state.set_error(&message));
     }
 
@@ -743,7 +756,10 @@ impl<P: DictationPlace> Dictation<P> {
 
     fn shown_session_id(&self) -> Option<String> {
         let state = self.state();
-        state.dictation_session_id.clone().filter(|id| !id.is_empty())
+        state
+            .dictation_session_id
+            .clone()
+            .filter(|id| !id.is_empty())
     }
 
     fn clear_dictation(&self) -> Rest {
@@ -776,7 +792,9 @@ impl<P: DictationPlace> Dictation<P> {
             return;
         };
         self.change(DictationState::set_finalizing);
-        let stopping = self.core().stop(&dictation_session_id, self.0.frames_sent.get());
+        let stopping = self
+            .core()
+            .stop(&dictation_session_id, self.0.frames_sent.get());
         let this = self.clone();
         self.page().spawner.spawn(Box::pin(async move {
             let rest = this.stopped(stopping.await);
@@ -879,7 +897,11 @@ impl<P: DictationPlace> Dictation<P> {
             ComboEvent::Pointer(pointer) => Some(pointer.buttons),
             ComboEvent::Key(_) => None,
         };
-        if !self.take_press(event.is_repeat(), DictationHoldEndReason::SecondPress, buttons) {
+        if !self.take_press(
+            event.is_repeat(),
+            DictationHoldEndReason::SecondPress,
+            buttons,
+        ) {
             return;
         }
         self.0.pressed_at.set(Some(event.time_stamp()));
@@ -905,7 +927,9 @@ impl<P: DictationPlace> Dictation<P> {
         );
         self.go_on(self.cancel_dictation());
         if let Some(button) = button {
-            self.page().pages.navigate_from_mouse(pane.as_deref(), button);
+            self.page()
+                .pages
+                .navigate_from_mouse(pane.as_deref(), button);
         }
     }
 
@@ -925,7 +949,9 @@ impl<P: DictationPlace> Dictation<P> {
         }
         if hold_end.may_navigate {
             let pressed_at = self.0.pressed_at.take();
-            if pressed_at.is_some_and(|pressed_at| event.time_stamp() - pressed_at < NAVIGATION_TAP_MS) {
+            if pressed_at
+                .is_some_and(|pressed_at| event.time_stamp() - pressed_at < NAVIGATION_TAP_MS)
+            {
                 let buttons = push_to_talk_mouse_buttons(true, combo);
                 // With both held, back it is. A button that is neither goes nowhere.
                 self.take_step(self.page().panes.resolve(), buttons.first().copied());
@@ -1083,7 +1109,9 @@ impl<P: DictationPlace> Dictation<P> {
             return;
         };
         let is_config_loaded = self.page().shortcuts.config.get().config_loaded;
-        let Settings { enabled, options, .. } = self.settings();
+        let Settings {
+            enabled, options, ..
+        } = self.settings();
         let combo = self.combo();
         let is_mouse = is_mouse_combo(&combo);
         let bound: Bound = (enabled, combo);
@@ -1121,13 +1149,16 @@ impl<P: DictationPlace> Dictation<P> {
         effects
             .press
             .update(Rc::new(move |event| presses.on_press(event)), options);
-        effects.guest_buttons.update(bound.clone(), |(enabled, combo)| {
-            let (this, combo) = (self.clone(), combo.clone());
-            enabled.then(|| {
-                self.core()
-                    .on_guest_mouse_button(Rc::new(move |event| this.on_guest_button(event, &combo)))
-            })
-        });
+        effects
+            .guest_buttons
+            .update(bound.clone(), |(enabled, combo)| {
+                let (this, combo) = (self.clone(), combo.clone());
+                enabled.then(|| {
+                    self.core().on_guest_mouse_button(Rc::new(move |event| {
+                        this.on_guest_button(event, &combo)
+                    }))
+                })
+            });
         effects.window_blur.update(enabled, |enabled| {
             let this = self.clone();
             enabled.then(|| {
@@ -1141,7 +1172,8 @@ impl<P: DictationPlace> Dictation<P> {
             Some(Subscription::new(move || drop(listeners)))
         });
         effects.mouse.update(bound, |(enabled, combo)| {
-            let listeners = (*enabled && is_mouse_combo(combo)).then(|| self.follow_mouse(combo))?;
+            let listeners =
+                (*enabled && is_mouse_combo(combo)).then(|| self.follow_mouse(combo))?;
             Some(Subscription::new(move || drop(listeners)))
         });
         effects.off.update(enabled, |enabled| {
@@ -1178,7 +1210,10 @@ fn reason_of(error: &CaughtError) -> Option<&str> {
     error.name.as_ref().map(|_| rejection_message(error))
 }
 
-fn writes_to<PageElement: PartialEq + 'static>(state: &DictationState, element: &PageElement) -> bool {
+fn writes_to<PageElement: PartialEq + 'static>(
+    state: &DictationState,
+    element: &PageElement,
+) -> bool {
     let shown = state.target_element.as_ref();
     shown.and_then(|shown| shown.get::<PageElement>()) == Some(element)
 }

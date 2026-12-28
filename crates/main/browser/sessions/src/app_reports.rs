@@ -41,7 +41,8 @@ impl AppReports {
 }
 
 fn owned(tags: Vec<(&'static str, String)>) -> impl Iterator<Item = (String, String)> {
-    tags.into_iter().map(|(name, value)| (name.to_owned(), value))
+    tags.into_iter()
+        .map(|(name, value)| (name.to_owned(), value))
 }
 
 impl Reports for AppReports {
@@ -74,7 +75,9 @@ impl Reports for AppReports {
     }
 
     fn browser_pane_used(&self) {
-        self.parts.usage.track_feature_used(AnalyticsFeature::BrowserPane);
+        self.parts
+            .usage
+            .track_feature_used(AnalyticsFeature::BrowserPane);
     }
 
     fn mark_browser_guest(&self, guest: GuestId) {

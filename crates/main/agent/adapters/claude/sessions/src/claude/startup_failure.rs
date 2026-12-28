@@ -1,10 +1,12 @@
 //! `startup-failure.ts`: what a Claude Code that ended at once says about it, and the screens it waits on.
 
 use kangentic_agent_launch::terminal::{
-    FINAL_LINES, FINAL_OUTPUT_TAIL_CHARACTERS, StartupScreenWords, final_lines_of, identify_login_failure,
-    named_startup_screen, screen_ends_with_prompt,
+    FINAL_LINES, FINAL_OUTPUT_TAIL_CHARACTERS, StartupScreenWords, final_lines_of,
+    identify_login_failure, named_startup_screen, screen_ends_with_prompt,
 };
-use kangentic_shared_content::error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
+use kangentic_shared_content::error_reporting::user_configuration_error::{
+    UserSetupFailure, UserSetupMatch,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::readable_terminal_text;
 use kangentic_shared_types::AgentStartupScreen;
@@ -27,7 +29,8 @@ const LOGIN_SENTENCES: [&str; 7] = [
 ];
 
 /// Claude Code refuses this as root, for a flag that only allows the mode as well.
-const ROOT_BYPASS_REFUSED: &str = "--dangerously-skip-permissions cannot be used with root/sudo privileges";
+const ROOT_BYPASS_REFUSED: &str =
+    "--dangerously-skip-permissions cannot be used with root/sudo privileges";
 
 const STARTUP_SCREENS: [StartupScreenWords<'static>; 2] = [
     StartupScreenWords {

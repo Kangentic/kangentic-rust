@@ -140,39 +140,61 @@ impl Inner {
                 apply(event, outcome);
             },
         )?;
-        let key_up = self.on(text_box, "keyup", Order::First, |inner, event: &KeyboardEvent| {
-            let is_allowed = inner.allows(event);
-            let (name, code) = (event.key(), event.code());
-            let key = Key {
-                name: &name,
-                code: &code,
-                number: event.key_code(),
-                held: held_with_key(event),
-            };
-            inner.act(|view| view.key_up(&key, is_allowed));
-        })?;
+        let key_up = self.on(
+            text_box,
+            "keyup",
+            Order::First,
+            |inner, event: &KeyboardEvent| {
+                let is_allowed = inner.allows(event);
+                let (name, code) = (event.key(), event.code());
+                let key = Key {
+                    name: &name,
+                    code: &code,
+                    number: event.key_code(),
+                    held: held_with_key(event),
+                };
+                inner.act(|view| view.key_up(&key, is_allowed));
+            },
+        )?;
         let key_press = self.on(
             text_box,
             "keypress",
             Order::First,
             |inner, event: &KeyboardEvent| {
                 let is_allowed = inner.allows(event);
-                inner.act(|view| view.key_press(event.char_code(), held_with_key(event), is_allowed));
+                inner.act(|view| {
+                    view.key_press(event.char_code(), held_with_key(event), is_allowed)
+                });
             },
         )?;
-        let input = self.on(text_box, "input", Order::First, |inner, event: &InputEvent| {
-            if event.input_type() == "insertText"
-                && let Some(text) = event.data()
-            {
-                inner.act(|view| view.insert(&text, event.composed()));
-            }
-        })?;
-        let focus = self.on(text_box, "focus", Order::Usual, |inner, _: &web_sys::Event| {
-            inner.set_focus(true);
-        })?;
-        let blur = self.on(text_box, "blur", Order::Usual, |inner, _: &web_sys::Event| {
-            inner.set_focus(false);
-        })?;
+        let input = self.on(
+            text_box,
+            "input",
+            Order::First,
+            |inner, event: &InputEvent| {
+                if event.input_type() == "insertText"
+                    && let Some(text) = event.data()
+                {
+                    inner.act(|view| view.insert(&text, event.composed()));
+                }
+            },
+        )?;
+        let focus = self.on(
+            text_box,
+            "focus",
+            Order::Usual,
+            |inner, _: &web_sys::Event| {
+                inner.set_focus(true);
+            },
+        )?;
+        let blur = self.on(
+            text_box,
+            "blur",
+            Order::Usual,
+            |inner, _: &web_sys::Event| {
+                inner.set_focus(false);
+            },
+        )?;
         Ok(vec![key_down, key_up, key_press, input, focus, blur])
     }
 
@@ -241,24 +263,32 @@ impl Inner {
 
     fn clipboard_listeners(&self, platform: Platform) -> Result<Vec<Listener>, Error> {
         let root = &self.elements.root;
-        let copy = self.on(root, "copy", Order::Usual, |inner, event: &ClipboardEvent| {
-            let text = {
-                let view = inner.view.borrow();
-                if view.selection().is_none() {
-                    return;
+        let copy = self.on(
+            root,
+            "copy",
+            Order::Usual,
+            |inner, event: &ClipboardEvent| {
+                let text = {
+                    let view = inner.view.borrow();
+                    if view.selection().is_none() {
+                        return;
+                    }
+                    view.selected_text()
+                };
+                if let Some(data) = event.clipboard_data() {
+                    // The browser refuses only outside a copy event.
+                    data.set_data("text/plain", &text).ok();
                 }
-                view.selected_text()
-            };
-            if let Some(data) = event.clipboard_data() {
-                // The browser refuses only outside a copy event.
-                data.set_data("text/plain", &text).ok();
-            }
-            event.prevent_default();
-        })?;
+                event.prevent_default();
+            },
+        )?;
         let mut listeners = vec![copy];
         for target in [root, &self.elements.text_box] {
-            listeners.push(
-                self.on(target, "paste", Order::Usual, |inner, event: &ClipboardEvent| {
+            listeners.push(self.on(
+                target,
+                "paste",
+                Order::Usual,
+                |inner, event: &ClipboardEvent| {
                     event.stop_propagation();
                     let text = event
                         .clipboard_data()
@@ -266,8 +296,8 @@ impl Inner {
                     if let Some(text) = text {
                         inner.act(|view| view.paste(&text));
                     }
-                })?,
-            );
+                },
+            )?);
         }
         listeners.push(self.on(
             root,
@@ -443,31 +473,48 @@ impl Inner {
 
     fn bar_listeners(&self) -> Result<Vec<Listener>, Error> {
         let bar = &self.elements.bar;
-        let down = self.on(bar, "pointerdown", Order::Usual, |inner, event: &PointerEvent| {
-            let (x, y) = place(&inner.elements.bar, event);
-            let outcome = inner.act(|view| view.press_bar(x, y, event.button()));
-            inner.bar_buttons.set(event.buttons());
-            if outcome.prevent {
-                // Moves outside the bar come here too. It fails only when the button is up already.
-                inner.elements.bar.set_pointer_capture(event.pointer_id()).ok();
-            }
-            apply(event, outcome);
-        })?;
-        let moved = self.on(bar, "pointermove", Order::Usual, |inner, event: &PointerEvent| {
-            if !inner.view.borrow().is_bar_dragged() {
-                return;
-            }
-            if event.buttons() != inner.bar_buttons.get() {
-                inner.act(crate::view::View::release_bar);
-                return;
-            }
-            let (x, y) = place(&inner.elements.bar, event);
-            let outcome = inner.act(|view| view.drag_bar(x, y));
-            apply(event, outcome);
-        })?;
-        let up = self.on(bar, "pointerup", Order::Usual, |inner, _: &web_sys::Event| {
-            inner.act(crate::view::View::release_bar)
-        })?;
+        let down = self.on(
+            bar,
+            "pointerdown",
+            Order::Usual,
+            |inner, event: &PointerEvent| {
+                let (x, y) = place(&inner.elements.bar, event);
+                let outcome = inner.act(|view| view.press_bar(x, y, event.button()));
+                inner.bar_buttons.set(event.buttons());
+                if outcome.prevent {
+                    // Moves outside the bar come here too. It fails only when the button is up already.
+                    inner
+                        .elements
+                        .bar
+                        .set_pointer_capture(event.pointer_id())
+                        .ok();
+                }
+                apply(event, outcome);
+            },
+        )?;
+        let moved = self.on(
+            bar,
+            "pointermove",
+            Order::Usual,
+            |inner, event: &PointerEvent| {
+                if !inner.view.borrow().is_bar_dragged() {
+                    return;
+                }
+                if event.buttons() != inner.bar_buttons.get() {
+                    inner.act(crate::view::View::release_bar);
+                    return;
+                }
+                let (x, y) = place(&inner.elements.bar, event);
+                let outcome = inner.act(|view| view.drag_bar(x, y));
+                apply(event, outcome);
+            },
+        )?;
+        let up = self.on(
+            bar,
+            "pointerup",
+            Order::Usual,
+            |inner, _: &web_sys::Event| inner.act(crate::view::View::release_bar),
+        )?;
         Ok(vec![down, moved, up])
     }
 

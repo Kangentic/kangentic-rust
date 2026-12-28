@@ -19,10 +19,14 @@ use regex::Regex;
 
 use crate::error::{HostError, Result};
 use crate::host_transfer::{CommandAccessOf, HostCommandAccess, command};
-use crate::script_answer::{ScriptFailure, from_base64, line_value, read_answer, says, whole_number};
+use crate::script_answer::{
+    ScriptFailure, from_base64, line_value, read_answer, says, whole_number,
+};
 
 mod scripts;
-use scripts::{COUNT_SCRIPT, FILE_SCRIPT, FINGERPRINT_SCRIPT, OBJECT_SCRIPT, PULL_SCRIPT, RUN_SCRIPT};
+use scripts::{
+    COUNT_SCRIPT, FILE_SCRIPT, FINGERPRINT_SCRIPT, OBJECT_SCRIPT, PULL_SCRIPT, RUN_SCRIPT,
+};
 
 const FIRST_CHUNK_BYTES: u64 = 96 * 1024;
 const PULL_CHUNK_BYTES: u64 = 144 * 1024;
@@ -60,7 +64,8 @@ fn number(text: Option<&str>, what: &str) -> Result<u64> {
 }
 
 fn is_run_id(id: &str) -> bool {
-    static RUN_ID: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new("^git-[0-9]+-[0-9]+$").ok());
+    static RUN_ID: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new("^git-[0-9]+-[0-9]+$").ok());
     RUN_ID.as_ref().is_some_and(|pattern| pattern.is_match(id))
 }
 
@@ -71,7 +76,13 @@ fn is_object_id(id: &str) -> bool {
 
 impl HostGit {
     /// Runs a script in the folder. `what` finishes the sentence "The host could not".
-    async fn ask(&self, script: &str, args: &[&str], timeout_ms: f64, what: &str) -> Result<Vec<String>> {
+    async fn ask(
+        &self,
+        script: &str,
+        args: &[&str],
+        timeout_ms: f64,
+        what: &str,
+    ) -> Result<Vec<String>> {
         let args = [&["-c", script, "kangentic-git"], args].concat();
         let request = HostCommandRequest {
             cwd: Some(self.host_directory.clone()),
@@ -113,7 +124,11 @@ impl HostGit {
     }
 
     /// A git object by a name such as `HEAD:src/a.ts`.
-    async fn object(&self, object_name: &str, options: &GitObjectReadOptions) -> Result<GitObjectRead> {
+    async fn object(
+        &self,
+        object_name: &str,
+        options: &GitObjectReadOptions,
+    ) -> Result<GitObjectRead> {
         if object_name.contains(['\r', '\n']) {
             return Ok(GitObjectRead::Missing);
         }
@@ -237,7 +252,9 @@ impl HostGit {
     async fn pull_rest(&self, id: &str, size: u64, mut output: Vec<u8>) -> Result<Vec<u8>> {
         let mut offset = output.len() as u64;
         if offset != FIRST_CHUNK_BYTES {
-            return Err(unavailable("The host sent a short first piece of its output."));
+            return Err(unavailable(
+                "The host sent a short first piece of its output.",
+            ));
         }
         while offset < size {
             let length = PULL_CHUNK_BYTES.min(size - offset);
@@ -254,7 +271,11 @@ impl HostGit {
 }
 
 impl RemoteGitRunner for HostGit {
-    fn run<'a>(&'a self, args: &'a [String], timeout: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult> {
+    fn run<'a>(
+        &'a self,
+        args: &'a [String],
+        timeout: Option<Duration>,
+    ) -> RemoteAnswer<'a, RemoteGitResult> {
         Box::pin(async move { self.git(args, timeout).await.map_err(as_git_error) })
     }
 
@@ -263,7 +284,11 @@ impl RemoteGitRunner for HostGit {
         object_name: &'a str,
         options: &'a GitObjectReadOptions,
     ) -> RemoteAnswer<'a, GitObjectRead> {
-        Box::pin(async move { self.object(object_name, options).await.map_err(as_git_error) })
+        Box::pin(async move {
+            self.object(object_name, options)
+                .await
+                .map_err(as_git_error)
+        })
     }
 
     fn read_working_file<'a>(
@@ -277,7 +302,10 @@ impl RemoteGitRunner for HostGit {
         })
     }
 
-    fn count_untracked<'a>(&'a self, relative_paths: &'a [String]) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
+    fn count_untracked<'a>(
+        &'a self,
+        relative_paths: &'a [String],
+    ) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
         Box::pin(async move { self.count(relative_paths).await.map_err(as_git_error) })
     }
 
@@ -298,11 +326,19 @@ impl UnknownPlace {
 }
 
 impl RemoteGitRunner for UnknownPlace {
-    fn run<'a>(&'a self, _: &'a [String], _: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult> {
+    fn run<'a>(
+        &'a self,
+        _: &'a [String],
+        _: Option<Duration>,
+    ) -> RemoteAnswer<'a, RemoteGitResult> {
         self.fails()
     }
 
-    fn read_object<'a>(&'a self, _: &'a str, _: &'a GitObjectReadOptions) -> RemoteAnswer<'a, GitObjectRead> {
+    fn read_object<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a GitObjectReadOptions,
+    ) -> RemoteAnswer<'a, GitObjectRead> {
         self.fails()
     }
 

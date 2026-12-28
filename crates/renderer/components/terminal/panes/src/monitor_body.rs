@@ -16,7 +16,9 @@ use kangentic_shared_types::{
 use kangentic_ui_board::card_message_trail::trail_mode_for;
 use kangentic_ui_board::context_menu_placement::Pointer;
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
-use kangentic_ui_common::page::{self, ElementRef, Listener, Resized, SizeWatch, Timeout, use_element_ref};
+use kangentic_ui_common::page::{
+    self, ElementRef, Listener, Resized, SizeWatch, Timeout, use_element_ref,
+};
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::SQUARE_ACTIVITY;
@@ -32,8 +34,8 @@ use crate::monitor_summary_cards::MonitorSummaryCards;
 use crate::monitor_table::MonitorTable;
 use crate::monitor_toolbar::MonitorToolbar;
 use crate::monitor_view_model::{
-    GroupLabel, MonitorGroup, MonitorRenderUnit, MonitorRow, MonitorSlotKind, apply_project_scope, bucket_of,
-    filter_rows, group_rows, monitor_slot_kind, sort_rows, to_render_units,
+    GroupLabel, MonitorGroup, MonitorRenderUnit, MonitorRow, MonitorSlotKind, apply_project_scope,
+    bucket_of, filter_rows, group_rows, monitor_slot_kind, sort_rows, to_render_units,
 };
 use crate::scroller::PageScroller;
 use crate::terminals_page::{TerminalsPage, use_terminals_page};
@@ -135,7 +137,11 @@ impl Order {
     }
 }
 
-fn use_units(rows: &Rows<MonitorSessionRow>, view: &Shared<MonitorView>, columns: usize) -> Rc<Units> {
+fn use_units(
+    rows: &Rows<MonitorSessionRow>,
+    view: &Shared<MonitorView>,
+    columns: usize,
+) -> Rc<Units> {
     let order = use_hook(|| Rc::new(RefCell::new(Order::default())));
     let of = (rows.clone(), view.clone(), columns);
     let units = use_memo_with(of, move |(rows, view, columns)| {
@@ -385,14 +391,13 @@ pub fn MonitorBody() -> Element {
     let columns = use_columns(grid.clone(), view.layout.clone(), is_loading);
     let units = use_units(&rows, &view, columns);
     // The same list as long as it has the same sessions, so that only a change of those draws the numbers again.
-    let scoped =
-        use_memo_with(
-            (rows.clone(), view.project_filter.clone()),
-            |(rows, filter)| match apply_project_scope(rows, filter) {
-                Cow::Borrowed(_) => rows.clone(),
-                Cow::Owned(picked) => Shared::new(picked),
-            },
-        );
+    let scoped = use_memo_with(
+        (rows.clone(), view.project_filter.clone()),
+        |(rows, filter)| match apply_project_scope(rows, filter) {
+            Cow::Borrowed(_) => rows.clone(),
+            Cow::Owned(picked) => Shared::new(picked),
+        },
+    );
     let has_cards = view.layout == MonitorLayout::Cards;
     use_monitor_peek_subscription(use_wanted_peeks(&units, has_cards, shows_trail));
 

@@ -15,20 +15,31 @@ use crate::cli::help_text;
 /// `helpTextHasModelFlag(helpText)`
 #[must_use]
 pub fn help_text_has_model_flag(help_text: &str) -> bool {
-    static MODEL_FLAG: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(?:^|\s)--model\b", "m"));
+    static MODEL_FLAG: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"(?:^|\s)--model\b", "m"));
     MODEL_FLAG.is_match(help_text)
 }
 
 /// `capabilitiesFromConfig(config, supportsModelOverride)`
 #[must_use]
-pub fn capabilities_from_config(config: &KimiCodeConfig, supports_model_override: bool) -> AgentCapabilities {
-    let models: Vec<String> = config.models.iter().map(|model| model.alias.clone()).collect();
+pub fn capabilities_from_config(
+    config: &KimiCodeConfig,
+    supports_model_override: bool,
+) -> AgentCapabilities {
+    let models: Vec<String> = config
+        .models
+        .iter()
+        .map(|model| model.alias.clone())
+        .collect();
     let names = config.models.iter().filter_map(|model| {
         let name = model.display_name.clone()?;
         Some((model.alias.clone(), name))
     });
     let names: IndexMap<String, String> = names.collect();
-    let efforts = config.models.iter().flat_map(|model| &model.support_efforts);
+    let efforts = config
+        .models
+        .iter()
+        .flat_map(|model| &model.support_efforts);
     let efforts: IndexSet<String> = efforts.cloned().collect();
     AgentCapabilities {
         supports_model_override: Some(supports_model_override),

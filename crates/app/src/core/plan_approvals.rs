@@ -15,9 +15,9 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::plan_approval::{
-    AgentChoice, DecisionHost, OpenRead, PlanApprovalDecision, PlanApprovalHost, PlanApprovalSpawns,
-    PlanApprovalWriter, PlanBoards, ResolveEffectiveMode, StoredApproval, StoredMode, WorkflowMembership,
-    WorkflowNotices, WorkflowStore, WorkflowTasks,
+    AgentChoice, DecisionHost, OpenRead, PlanApprovalDecision, PlanApprovalHost,
+    PlanApprovalSpawns, PlanApprovalWriter, PlanBoards, ResolveEffectiveMode, StoredApproval,
+    StoredMode, WorkflowMembership, WorkflowNotices, WorkflowStore, WorkflowTasks,
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::config::app_config;
@@ -144,7 +144,9 @@ impl PlanSide {
                     News::Gone(session_id) => writer.forget_session(&session_id),
                 });
                 if let Err(error) = work.await {
-                    tracing::error!("[plan-approval] A change of a session was not taken over: {error}");
+                    tracing::error!(
+                        "[plan-approval] A change of a session was not taken over: {error}"
+                    );
                 }
             }
         });
@@ -157,8 +159,9 @@ impl PlanSide {
             }
         });
         let asked = Arc::downgrade(&writer);
-        self.manager
-            .set_plan_approval_lookup(move |id| asked.upgrade().is_some_and(|writer| writer.approves(id)));
+        self.manager.set_plan_approval_lookup(move |id| {
+            asked.upgrade().is_some_and(|writer| writer.approves(id))
+        });
         for session in self.manager.list_sessions() {
             // It hears for as long as the core runs.
             let _ = tell.send(News::Changed(Box::new(session)));
@@ -271,7 +274,10 @@ impl PlansFromDesk {
     }
 
     /// Asks the workflows, which read every board.
-    fn ask<T: Send + 'static>(&self, work: impl FnOnce(&Workflows) -> T + Send + 'static) -> Option<T> {
+    fn ask<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Workflows) -> T + Send + 'static,
+    ) -> Option<T> {
         self.desk.ask(move |desk| work(&desk.workflows))
     }
 
@@ -300,8 +306,10 @@ impl PlanBoards for PlansFromDesk {
         project_path: Option<&str>,
     ) -> Option<BoardProfile> {
         let (task, profile, path) = (task_id.to_owned(), owned(profile_id), owned(project_path));
-        self.ask(move |workflows| workflows.task_profile(&task, profile.as_deref(), path.as_deref()))
-            .flatten()
+        self.ask(move |workflows| {
+            workflows.task_profile(&task, profile.as_deref(), path.as_deref())
+        })
+        .flatten()
     }
 
     fn with_profile(
@@ -337,7 +345,8 @@ impl PlanBoards for PlansFromDesk {
 
     fn agent_plans(&self, agent: &str) -> Option<WorkflowStepPlan> {
         let agent = agent.to_owned();
-        self.ask(move |workflows| workflows.agent_plans(&agent)).flatten()
+        self.ask(move |workflows| workflows.agent_plans(&agent))
+            .flatten()
     }
 }
 
@@ -375,7 +384,11 @@ impl WorkflowStore for PlansFromDesk {
         workflow_id: &str,
         draft: &WorkflowDraft,
     ) -> Answer<bool> {
-        let (home, id, draft) = (home_project_id.to_owned(), workflow_id.to_owned(), draft.clone());
+        let (home, id, draft) = (
+            home_project_id.to_owned(),
+            workflow_id.to_owned(),
+            draft.clone(),
+        );
         self.try_ask(move |workflows| workflows.write_adopted_draft(&home, &id, &draft))
     }
 
@@ -390,7 +403,8 @@ impl WorkflowStore for PlansFromDesk {
         task_id: &str,
         approval: &StoredApproval,
     ) -> Answer<()> {
-        let (project, task, approval) = (project_id.to_owned(), task_id.to_owned(), approval.clone());
+        let (project, task, approval) =
+            (project_id.to_owned(), task_id.to_owned(), approval.clone());
         self.try_ask(move |workflows| {
             WorkflowStore::set_task_plan_approval(workflows, &project, &task, &approval)
         })
@@ -445,7 +459,12 @@ impl DecisionHost for PlansFromDesk {
         self.try_ask(move |workflows| workflows.workflow_of_task(&task, &project))
     }
 
-    fn board_waits(&self, project_id: &str, columns: &[Swimlane], task: &Task) -> Answer<HashSet<String>> {
+    fn board_waits(
+        &self,
+        project_id: &str,
+        columns: &[Swimlane],
+        task: &Task,
+    ) -> Answer<HashSet<String>> {
         let (project, columns, task) = (project_id.to_owned(), columns.to_vec(), task.clone());
         self.try_ask(move |workflows| Ok(workflows.board_waits(&project, &columns, &task)))
     }
@@ -460,9 +479,15 @@ impl DecisionHost for PlansFromDesk {
         let target = self.desk.ask(move |desk| {
             let from = &task.swimlane_id;
             // The columns are here already, so nothing can fail to be read.
-            plan_exit_target_for(&*desk.profiles, &task, from, columns.as_slice(), path.as_deref())
-                .ok()
-                .flatten()
+            plan_exit_target_for(
+                &*desk.profiles,
+                &task,
+                from,
+                columns.as_slice(),
+                path.as_deref(),
+            )
+            .ok()
+            .flatten()
         });
         target.flatten()
     }
@@ -485,7 +510,9 @@ impl PlanApprovalHost for PlansFromDesk {
         let name = self
             .desk
             .ask(move |desk| desk.manager.sessions().session_agent_name(&id));
-        let adapter = name.flatten().and_then(|name| self.registry.get(&name).cloned());
+        let adapter = name
+            .flatten()
+            .and_then(|name| self.registry.get(&name).cloned());
         adapter.is_some_and(|adapter| adapter.has(Feature::SupportsPlanAutoApproval))
     }
 

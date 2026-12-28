@@ -16,7 +16,11 @@ pub fn gemini_home_directory(machine: &Machine, place: Option<&CliPlace>) -> Str
     let parent = match place {
         Some(CliPlace::Ssh(place)) => place.local_home.clone(),
         Some(CliPlace::Wsl(distro)) => {
-            let set = distro.facts.env.get(HOME_VARIABLE).map(|home| js::trim(home));
+            let set = distro
+                .facts
+                .env
+                .get(HOME_VARIABLE)
+                .map(|home| js::trim(home));
             match set.filter(|home| home.starts_with('/')) {
                 Some(home) => host_path_for_target(home, place, platform),
                 None => distro.facts.home_unc.clone(),

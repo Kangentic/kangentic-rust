@@ -8,8 +8,10 @@ use kangentic_agent_common::shared::paths::to_forward_slash;
 use crate::disk::is_confirmed_missing;
 use crate::js::Pattern;
 
-static MADE_FOLDER: Pattern =
-    Pattern::with_flags(r"\/\.kangentic\/(?:worktrees|data\/preview-projects)\/[^/]+", "i");
+static MADE_FOLDER: Pattern = Pattern::with_flags(
+    r"\/\.kangentic\/(?:worktrees|data\/preview-projects)\/[^/]+",
+    "i",
+);
 static PREVIEW_PROJECT: Pattern =
     Pattern::with_flags(r"^.*?\/\.kangentic\/data\/preview-projects\/[^/]+", "i");
 
@@ -66,5 +68,8 @@ pub fn gone_kangentic_made_folders<'a>(
 /// The folders that are still gone, asked again under the lock of the file they are about to leave: a task may
 /// have made its worktree again.
 pub fn still_gone<'a>(gone: &[&'a str], mut exists: impl FnMut(&str) -> bool) -> Vec<&'a str> {
-    gone.iter().copied().filter(|folder| !exists(folder)).collect()
+    gone.iter()
+        .copied()
+        .filter(|folder| !exists(folder))
+        .collect()
 }

@@ -8,8 +8,8 @@ use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    PopOutTaskParams, RateLimitWindow, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput,
-    TaskUpdateInput,
+    PopOutTaskParams, RateLimitWindow, Task, TaskDetailBundleConfig, TaskMoveInput,
+    TaskUnarchiveInput, TaskUpdateInput,
 };
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_common::popover_position::PopoverVertical;
@@ -22,7 +22,9 @@ use kangentic_ui_terminal::by_tool_table::ByToolTable;
 use kangentic_ui_terminal::context_bar::ContextBar;
 use kangentic_ui_terminal::context_bar_fold::ContextBarFoldId;
 use kangentic_ui_terminal::context_bar_overflow::{ContextBarOverflow, ContextBarOverflowItem};
-use kangentic_ui_terminal::context_bar_popover::{AliasPopoverOption, ContextBarPopover, PopoverOption};
+use kangentic_ui_terminal::context_bar_popover::{
+    AliasPopoverOption, ContextBarPopover, PopoverOption,
+};
 use kangentic_ui_terminal::elapsed_time::ElapsedTime;
 use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
 use kangentic_ui_terminal::model_effort_picker::{
@@ -57,7 +59,10 @@ impl Told {
         self.0.tell("told", what);
     }
 
-    fn handler<Heard: 'static>(&self, say: impl Fn(Heard) -> Value + 'static) -> EventHandler<Heard> {
+    fn handler<Heard: 'static>(
+        &self,
+        say: impl Fn(Heard) -> Value + 'static,
+    ) -> EventHandler<Heard> {
         let told = self.clone();
         EventHandler::new(move |heard| told.say(say(heard)))
     }
@@ -320,7 +325,9 @@ pub fn whole(component: &str, props: &Given) -> Element {
                 hide_project: props.or("hideProject", false),
             }
         },
-        "MonitorSummaryCards" => rsx! { MonitorSummaryCards { rows: props.get::<Rows<_>>("rows") } },
+        "MonitorSummaryCards" => {
+            rsx! { MonitorSummaryCards { rows: props.get::<Rows<_>>("rows") } }
+        }
         "MonitorTable" => rsx! {
             MonitorTable {
                 rows: props.get::<Vec<_>>("rows"),
@@ -335,7 +342,9 @@ pub fn whole(component: &str, props: &Given) -> Element {
                 visible_count: props.get::<usize>("visibleCount"),
             }
         },
-        "PreSpawnContextBar" => rsx! { PreSpawnContextBar { task_id: props.get::<String>("taskId") } },
+        "PreSpawnContextBar" => {
+            rsx! { PreSpawnContextBar { task_id: props.get::<String>("taskId") } }
+        }
         "ProfilePicker" => rsx! { ProfilePicker { task_id: props.get::<String>("taskId") } },
         "QueuedContextBar" => rsx! {
             TaskDetailHostProvider { value: host(props),

@@ -77,7 +77,9 @@ pub fn resolve_spawn_intent(
         return Ok(SpawnIntent {
             mode: SpawnMode::Resume,
             prompt: resume_prompt,
-            agent_session_id: latest.as_ref().and_then(|record| record.agent_session_id.clone()),
+            agent_session_id: latest
+                .as_ref()
+                .and_then(|record| record.agent_session_id.clone()),
             retire_record_id: latest.as_ref().map(|record| record.id.clone()),
             resume_from_cwd: latest.as_ref().map(|record| record.cwd.clone()),
             restored_grid: grid,
@@ -85,7 +87,9 @@ pub fn resolve_spawn_intent(
         });
     }
     let replaced = latest.filter(|_| options.force_fresh);
-    let template = options.prompt_template.filter(|template| !template.is_empty());
+    let template = options
+        .prompt_template
+        .filter(|template| !template.is_empty());
     Ok(SpawnIntent {
         mode: SpawnMode::Fresh,
         agent_session_id: None,

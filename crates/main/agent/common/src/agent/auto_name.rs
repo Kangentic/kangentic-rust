@@ -8,7 +8,8 @@ use regex::Regex;
 use serde_json::{Map, Value};
 
 use super::cli_print::{
-    CliPrintDefaults, CliPrintError, CliRuns, RunCliPrintOptions, parse_json_line, pick_string_field,
+    CliPrintDefaults, CliPrintError, CliRuns, RunCliPrintOptions, parse_json_line,
+    pick_string_field,
 };
 use super::lines_of;
 
@@ -54,7 +55,8 @@ pub fn clean_summarize_output(raw: &str) -> String {
         return cleaned.to_owned();
     }
     let cut = js::first_units(cleaned, TITLE_LIMIT);
-    let cut = cut.trim_end_matches(|character| "-_,;:".contains(character) || js::is_space(character));
+    let cut =
+        cut.trim_end_matches(|character| "-_,;:".contains(character) || js::is_space(character));
     js::trim(cut).to_owned()
 }
 

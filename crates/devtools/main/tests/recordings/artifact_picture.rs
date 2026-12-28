@@ -148,9 +148,14 @@ async fn answers_the_picture_of_a_board() {
             ARTIFACT.to_owned()
         ]]
     );
-    assert_eq!(*boards.drawn.lock().unwrap(), [(Number::new(1.0), Number::ZERO)]);
+    assert_eq!(
+        *boards.drawn.lock().unwrap(),
+        [(Number::new(1.0), Number::ZERO)]
+    );
 
-    let refused = respond_artifact_picture(&board.body(), None).await.unwrap_err();
+    let refused = respond_artifact_picture(&board.body(), None)
+        .await
+        .unwrap_err();
     let detail = "The app has not finished starting.";
     assert_eq!(refusal(&refused), (503, "no-ipc-context", detail));
 }
@@ -212,7 +217,9 @@ async fn names_what_there_is_none_of() {
     assert_eq!(refusal(&reply), (404, "unknown-task", detail.as_str()));
     assert!(boards.looks.lock().unwrap().is_empty());
 
-    let reply = board.ask(&board.body_with("version", json!(2)), &boards).await;
+    let reply = board
+        .ask(&board.body_with("version", json!(2)), &boards)
+        .await;
     let detail = format!("Task {} has no v2 of artifact {ARTIFACT}.", board.task_id);
     assert_eq!(refusal(&reply), (404, "unknown-artifact", detail.as_str()));
     let empty = Arc::new(Boards {

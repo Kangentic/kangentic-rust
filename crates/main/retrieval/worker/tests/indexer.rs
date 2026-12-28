@@ -1,5 +1,8 @@
 //! How the conversations get into the index, step by step beside the original.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -40,7 +43,11 @@ async fn answer(indexer: &ConversationIndexer<Shared>, step: &[Value]) -> Value 
         }
         "query" => database.on(|connection| query(connection, text(1).unwrap()).unwrap()),
         "session" => told(indexer.index_session(project(2), text(1).unwrap()).await),
-        "subagents" => told(indexer.index_subagent_usage(project(2), text(1).unwrap()).await),
+        "subagents" => told(
+            indexer
+                .index_subagent_usage(project(2), text(1).unwrap())
+                .await,
+        ),
         "terminal" => {
             let read = indexer.index_command_terminal_conversation(project(2), text(1).unwrap());
             json!(read.await)
@@ -78,7 +85,11 @@ async fn answer(indexer: &ConversationIndexer<Shared>, step: &[Value]) -> Value 
 async fn reads_the_conversations_into_the_index() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "indexer") {
         let (database, world) = (Shared::project(), World::default());
-        database.on(|connection| connection.execute_batch("PRAGMA foreign_keys = OFF").unwrap());
+        database.on(|connection| {
+            connection
+                .execute_batch("PRAGMA foreign_keys = OFF")
+                .unwrap()
+        });
         let timed = world.clone();
         let indexer = ConversationIndexer {
             databases: Arc::new(database),
@@ -156,7 +167,8 @@ async fn a_search_goes_between_the_pieces_of_a_long_conversation() {
         let mut reading = std::pin::pin!(indexer.index_session("p", "s"));
         // Each step of the read ends where the worker's thread could begin something else.
         loop {
-            let step = std::future::poll_fn(|context| Poll::Ready(reading.as_mut().poll(context))).await;
+            let step =
+                std::future::poll_fn(|context| Poll::Ready(reading.as_mut().poll(context))).await;
             seen.push(pieces());
             if let Poll::Ready(outcome) = step {
                 assert_eq!(outcome.unwrap(), IndexOutcome::Indexed);

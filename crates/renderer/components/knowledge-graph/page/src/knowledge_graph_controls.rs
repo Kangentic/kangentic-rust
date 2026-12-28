@@ -104,8 +104,10 @@ pub struct FacetAvailability {
     pub present_outcomes: Vec<KnowledgeGraphNodeOutcome>,
 }
 
-pub const OUTCOME_ORDER: [KnowledgeGraphNodeOutcome; 2] =
-    [KnowledgeGraphNodeOutcome::Done, KnowledgeGraphNodeOutcome::Active];
+pub const OUTCOME_ORDER: [KnowledgeGraphNodeOutcome; 2] = [
+    KnowledgeGraphNodeOutcome::Done,
+    KnowledgeGraphNodeOutcome::Active,
+];
 
 /// The color modes in the order they are listed, each with its name and what it shows.
 const COLOR_OPTIONS: [(KnowledgeGraphColorMode, &str, Message, Message); 6] = [
@@ -201,7 +203,9 @@ fn region_groups(regions: Vec<RegionEntry>) -> Vec<(Option<String>, Vec<RegionEn
 
 #[component]
 fn RegionRow(region: RegionEntry, is_on: bool, ontoggle: EventHandler<()>) -> Element {
-    let RegionEntry { id, label, count, .. } = region;
+    let RegionEntry {
+        id, label, count, ..
+    } = region;
     #[expect(clippy::cast_precision_loss, reason = "there are a few dozen regions")]
     let color = format!(
         "hsl({} 68% 62%)",
@@ -273,9 +277,13 @@ fn FilterCard(
         let disabled_reason = match (outcome, is_present, is_selectable) {
             (_, true, true) => None,
             (KnowledgeGraphNodeOutcome::Done, false, _) => Some(t!("No done tasks on this map")),
-            (KnowledgeGraphNodeOutcome::Done, true, false) => Some(t!("Every task on this map is done")),
+            (KnowledgeGraphNodeOutcome::Done, true, false) => {
+                Some(t!("Every task on this map is done"))
+            }
             (KnowledgeGraphNodeOutcome::Active, false, _) => Some(t!("No open tasks on this map")),
-            (KnowledgeGraphNodeOutcome::Active, true, false) => Some(t!("Every task on this map is open")),
+            (KnowledgeGraphNodeOutcome::Active, true, false) => {
+                Some(t!("Every task on this map is open"))
+            }
         };
         SegmentedControlOption {
             aria_label: Some(label.clone()),

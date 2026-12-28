@@ -4,7 +4,9 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, cli_platform_for_target};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, cli_path_for_target, cli_platform_for_target,
+};
 use kangentic_agent_common::files::is_not_found;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_agent_launch::folders::{RewriteOptions, atomic_write_file_with_backup};
@@ -44,7 +46,8 @@ impl AntigravityTrust {
     pub fn settings(&self, place: Option<&CliPlace>) -> Map<String, Value> {
         // Else it could read a file that is half written.
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
-        self.read_object(&self.data(place).settings()).unwrap_or_default()
+        self.read_object(&self.data(place).settings())
+            .unwrap_or_default()
     }
 
     fn read_object(&self, path: &str) -> Option<Map<String, Value>> {
@@ -100,13 +103,17 @@ impl AntigravityTrust {
         }
         settings.insert(TRUSTED_WORKSPACES.to_owned(), entries.into());
         if let Err(error) = self.write(&path, settings) {
-            tracing::error!("[antigravity] Failed to drop workspace trust for a removed worktree: {error}");
+            tracing::error!(
+                "[antigravity] Failed to drop workspace trust for a removed worktree: {error}"
+            );
         }
     }
 
     fn write(&self, path: &str, settings: Map<String, Value>) -> std::io::Result<()> {
-        self.disk
-            .write(path, js::stringify_pretty(&Value::Object(settings)).as_bytes())
+        self.disk.write(
+            path,
+            js::stringify_pretty(&Value::Object(settings)).as_bytes(),
+        )
     }
 
     /// `migrateAntigravityProjectData(oldPath, newPath)`: only for an agy on this computer, as in the original.
@@ -114,7 +121,8 @@ impl AntigravityTrust {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let data = self.data(None);
         let same = |left: &str, right: &str| {
-            normalize_for_compare(left, self.platform) == normalize_for_compare(right, self.platform)
+            normalize_for_compare(left, self.platform)
+                == normalize_for_compare(right, self.platform)
         };
         self.rewrite(&data.settings(), TRUSTED_WORKSPACES, |settings| {
             let mut entries = trusted_workspaces(settings);
@@ -126,25 +134,36 @@ impl AntigravityTrust {
             settings.insert(TRUSTED_WORKSPACES.to_owned(), entries.into());
             true
         });
-        self.rewrite(&data.last_conversations(), "last_conversations", |folders| {
-            let keys = js::in_property_order(folders)
-                .into_iter()
-                .map(|(key, _)| key.clone());
-            let moved: Vec<String> = keys.filter(|key| same(key, old_path)).collect();
-            for key in &moved {
-                if let Some(conversation) = folders.shift_remove(key) {
-                    folders.insert(new_path.to_owned(), conversation);
+        self.rewrite(
+            &data.last_conversations(),
+            "last_conversations",
+            |folders| {
+                let keys = js::in_property_order(folders)
+                    .into_iter()
+                    .map(|(key, _)| key.clone());
+                let moved: Vec<String> = keys.filter(|key| same(key, old_path)).collect();
+                for key in &moved {
+                    if let Some(conversation) = folders.shift_remove(key) {
+                        folders.insert(new_path.to_owned(), conversation);
+                    }
                 }
-            }
-            !moved.is_empty()
-        });
+                !moved.is_empty()
+            },
+        );
     }
 
-    fn rewrite(&self, path: &str, what: &str, change: impl FnOnce(&mut Map<String, Value>) -> bool) {
+    fn rewrite(
+        &self,
+        path: &str,
+        what: &str,
+        change: impl FnOnce(&mut Map<String, Value>) -> bool,
+    ) {
         let text = match self.disk.read_text(path) {
             Ok(text) => text,
             Err(error) if is_not_found(&error) => return,
-            Err(error) => return tracing::error!("[antigravity] Failed to migrate {what}: {error}"),
+            Err(error) => {
+                return tracing::error!("[antigravity] Failed to migrate {what}: {error}");
+            }
         };
         let Some(parsed) = js::parse_json(&text) else {
             return tracing::error!("[antigravity] Failed to migrate {what}: the file is not JSON");

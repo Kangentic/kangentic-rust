@@ -355,7 +355,8 @@ fn names_the_folder_for_debug_snapshots() {
     let platforms = [("windows", Platform::Windows), ("linux", Platform::Linux)];
     for (name, platform) in platforms {
         for case in load(&format!("debug-dump-directory-{name}")) {
-            let (root, data): (Option<String>, Option<String>) = (case.argument(1), case.argument(2));
+            let (root, data): (Option<String>, Option<String>) =
+                (case.argument(1), case.argument(2));
             let facts = DebugDumpFacts {
                 overlay_enabled: case.argument(0),
                 project_root: root.as_deref(),

@@ -10,8 +10,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc::{PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX};
 use kangentic_shared_types::{
     PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult,
-    ProjectFolderLeft, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides, ProjectPathProbe,
-    ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult,
+    ProjectFolderLeft, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
+    ProjectPathProbe, ProjectPausedTask, ProjectRelocateOptions, ProjectRelocateResult,
 };
 use kangentic_ui_utils_text::next_project::next_project_to_open;
 use serde::Serialize;
@@ -108,7 +108,11 @@ pub fn merge_paused_tasks(previous: &PausedTasks, next: PausedTasksByProject) ->
             (project_id, tasks)
         })
         .collect();
-    if changed { merged.into() } else { previous.clone() }
+    if changed {
+        merged.into()
+    } else {
+        previous.clone()
+    }
 }
 
 state! {
@@ -138,7 +142,9 @@ impl ProjectsState {
     /// The id of the open project.
     #[must_use]
     pub fn current_id(&self) -> Option<&str> {
-        self.current_project.as_ref().map(|project| project.id.as_str())
+        self.current_project
+            .as_ref()
+            .map(|project| project.id.as_str())
     }
 
     /// Changes a project in the list. The list is a new one even without the project.
@@ -163,7 +169,8 @@ impl ProjectsState {
     }
 
     pub fn apply_paused_tasks(&mut self, paused_tasks: PausedTasksByProject) {
-        self.paused_tasks_by_project = merge_paused_tasks(&self.paused_tasks_by_project, paused_tasks);
+        self.paused_tasks_by_project =
+            merge_paused_tasks(&self.paused_tasks_by_project, paused_tasks);
     }
 }
 
@@ -267,7 +274,10 @@ impl Projects {
 
     /// Deletes a project, and tells which of its folders is still there. The list and the screen leave it
     /// before the main process is done.
-    pub fn delete_project(&self, id: &str) -> Running<Result<Option<ProjectFolderLeft>, CaughtError>> {
+    pub fn delete_project(
+        &self,
+        id: &str,
+    ) -> Running<Result<Option<ProjectFolderLeft>, CaughtError>> {
         let (this, id) = (self.clone(), id.to_owned());
         self.start(async move {
             this.end_command_terminals(&id);
@@ -304,7 +314,11 @@ impl Projects {
                 config.last_active_task_by_project.clone_from(&last_tasks);
             });
         }
-        let columns = configs.get().global_config.collapsed_columns_by_project.clone();
+        let columns = configs
+            .get()
+            .global_config
+            .collapsed_columns_by_project
+            .clone();
         let mut columns = columns.unwrap_or_default();
         if columns.shift_remove(id).is_some() {
             configs.save_both("collapsedColumnsByProject", json!(columns), |config| {
@@ -354,8 +368,9 @@ impl Projects {
                 self.set(|state| state.missing_path_project = project);
                 return OpenProjectOutcome::MissingPath;
             }
-            let no_row =
-                defect("The project list holds no row for a project whose folder main reports missing.");
+            let no_row = defect(
+                "The project list holds no row for a project whose folder main reports missing.",
+            );
             self.window()
                 .report_failure("projects", "open_missing_row", &no_row);
             toast_error(
@@ -440,7 +455,8 @@ impl Projects {
                 state.projects = in_order(&state.projects, &ids, |project| &project.id, place);
             });
             if let Err(error) = this.window().reorder_projects(&ids).await {
-                this.undo_change(t!("Couldn't reorder projects"), &error).await;
+                this.undo_change(t!("Couldn't reorder projects"), &error)
+                    .await;
             }
         })
     }
@@ -452,12 +468,17 @@ impl Projects {
                 state.change_row(&id, |project| {
                     project.change(|project| project.name.clone_from(&name));
                 });
-                if let Some(current) = state.current_project.as_mut().filter(|project| project.id == id) {
+                if let Some(current) = state
+                    .current_project
+                    .as_mut()
+                    .filter(|project| project.id == id)
+                {
                     current.change(|project| project.name.clone_from(&name));
                 }
             });
             if let Err(error) = this.window().rename_project(&id, &name).await {
-                this.undo_change(t!("Couldn't rename project"), &error).await;
+                this.undo_change(t!("Couldn't rename project"), &error)
+                    .await;
             }
         })
     }
@@ -473,7 +494,10 @@ impl Projects {
         self.start(async move {
             this.end_command_terminals(&id);
             let previous_path = this.get().project(&id).map(|project| project.path.clone());
-            let result = this.window().relocate_project(&id, &new_path, options).await?;
+            let result = this
+                .window()
+                .relocate_project(&id, &new_path, options)
+                .await?;
             let updated = Shared::new(result.project.clone());
             this.set(|state| {
                 state.replace_row(&id, &updated);
@@ -499,14 +523,21 @@ impl Projects {
     }
 
     pub fn set_project_group(&self, project_id: &str, group_id: Option<&str>) -> Running<()> {
-        let (this, id, group_id) = (self.clone(), project_id.to_owned(), group_id.map(str::to_owned));
+        let (this, id, group_id) = (
+            self.clone(),
+            project_id.to_owned(),
+            group_id.map(str::to_owned),
+        );
         self.start(async move {
             this.set(|state| {
                 state.change_row(&id, |project| {
                     project.change(|project| project.group_id.clone_from(&group_id));
                 });
             });
-            let saved = this.window().set_project_group(&id, group_id.as_deref()).await;
+            let saved = this
+                .window()
+                .set_project_group(&id, group_id.as_deref())
+                .await;
             if let Err(error) = saved {
                 this.undo_change(t!("Couldn't move project"), &error).await;
             }
@@ -517,11 +548,19 @@ impl Projects {
         self.take_row(self.window().set_project_agent(id, agent))
     }
 
-    pub fn set_default_model(&self, id: &str, model: Option<&str>) -> Running<Result<(), CaughtError>> {
+    pub fn set_default_model(
+        &self,
+        id: &str,
+        model: Option<&str>,
+    ) -> Running<Result<(), CaughtError>> {
         self.take_row(self.window().set_project_model(id, model))
     }
 
-    pub fn set_default_effort(&self, id: &str, effort: Option<&str>) -> Running<Result<(), CaughtError>> {
+    pub fn set_default_effort(
+        &self,
+        id: &str,
+        effort: Option<&str>,
+    ) -> Running<Result<(), CaughtError>> {
         self.take_row(self.window().set_project_effort(id, effort))
     }
 
@@ -540,10 +579,14 @@ impl Projects {
     pub fn load_current(&self) -> Running<()> {
         let this = self.clone();
         self.start(async move {
-            let project = this.window().open_project_row().await.unwrap_or_else(|error| {
-                this.window().report_failure("projects", "current", &error);
-                None
-            });
+            let project = this
+                .window()
+                .open_project_row()
+                .await
+                .unwrap_or_else(|error| {
+                    this.window().report_failure("projects", "current", &error);
+                    None
+                });
             this.0.memory.current_ready.set(true);
             let project = project.filter(|project| !this.is_deleting(&project.id));
             this.set(|state| {
@@ -582,7 +625,9 @@ impl Projects {
                 Ok(paused_tasks) => {
                     this.set(|state| state.apply_paused_tasks(paused_tasks));
                 }
-                Err(error) => this.window().report_failure("projects", "paused_tasks", &error),
+                Err(error) => this
+                    .window()
+                    .report_failure("projects", "paused_tasks", &error),
             }
         })
     }
@@ -611,7 +656,11 @@ impl Projects {
         })
     }
 
-    pub fn update_group(&self, id: &str, name: &str) -> Running<Result<Shared<ProjectGroup>, CaughtError>> {
+    pub fn update_group(
+        &self,
+        id: &str,
+        name: &str,
+    ) -> Running<Result<Shared<ProjectGroup>, CaughtError>> {
         let (this, id) = (self.clone(), id.to_owned());
         let updated = self.window().update_group(&id, name);
         self.start(async move {

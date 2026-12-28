@@ -156,7 +156,11 @@ impl BacklogWindow for HeldApp {
         self.ask(backlog::Promote { input })
     }
 
-    fn demote_task(&self, input: &BacklogDemoteInput, project_id: Option<&str>) -> Answer<BacklogTask> {
+    fn demote_task(
+        &self,
+        input: &BacklogDemoteInput,
+        project_id: Option<&str>,
+    ) -> Answer<BacklogTask> {
         self.ask(backlog::Demote {
             input: input.clone(),
             project_id: project_id.map(str::to_owned),
@@ -183,7 +187,10 @@ impl PrSignInWindow for HeldApp {
         let answer = self.ask(git::PrSignInsMissing { pr_urls });
         Box::pin(async move {
             let missing = answer.await?;
-            Ok(missing.into_iter().map(|(url, name)| (url, Some(name))).collect())
+            Ok(missing
+                .into_iter()
+                .map(|(url, name)| (url, Some(name)))
+                .collect())
         })
     }
 }

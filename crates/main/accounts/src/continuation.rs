@@ -8,13 +8,17 @@ use indexmap::IndexMap;
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_analytics::analytics::handled_report::ChokepointDetails;
 use kangentic_config::outside::Later;
-use kangentic_shared_types::{AgentAccount, AgentAccountContinuationReason, AgentAccountsConfig, Number};
+use kangentic_shared_types::{
+    AgentAccount, AgentAccountContinuationReason, AgentAccountsConfig, Number,
+};
 use tokio::runtime::Handle;
 
 use crate::background::begin_at_once;
 use crate::error::AccountError;
 use crate::identity::filled;
-use crate::order::{first_reset, has_room, is_near_full, next_account_with_room, top_account_with_room};
+use crate::order::{
+    first_reset, has_room, is_near_full, next_account_with_room, top_account_with_room,
+};
 use crate::report::{AccountReports, caught_of};
 use crate::words::words;
 
@@ -187,7 +191,8 @@ impl Inner {
             return Ok(Next::Ignore);
         }
         let limited = session.filter(|session| {
-            self.host.can_continue(&session.agent) && self.host.is_usage_limit_failure(&session.agent, detail)
+            self.host.can_continue(&session.agent)
+                && self.host.is_usage_limit_failure(&session.agent, detail)
         });
         Ok(limited.map_or(Next::Ignore, |session| {
             Next::Decide(session, Some(self.waiting_prompt(session_id)))
@@ -339,8 +344,11 @@ impl Inner {
             if !self.continue_on(session, &fresh, prompt.as_deref()).await? {
                 return Ok(ContinuationOutcome::Ignored);
             }
-            self.host
-                .notify_switched(session, &fresh, AgentAccountContinuationReason::NoSubscription);
+            self.host.notify_switched(
+                session,
+                &fresh,
+                AgentAccountContinuationReason::NoSubscription,
+            );
             return Ok(ContinuationOutcome::Continued);
         }
         let already_waiting = self.wait(session, prompt, true);
@@ -358,7 +366,10 @@ impl Inner {
             prompt,
             refused,
         };
-        let before = self.state().waiting.insert(session.session_id.clone(), waiting);
+        let before = self
+            .state()
+            .waiting
+            .insert(session.session_id.clone(), waiting);
         before.is_some()
     }
 
@@ -369,7 +380,10 @@ impl Inner {
         prompt: Option<String>,
     ) -> Result<ContinuationOutcome, AccountError> {
         let others = self.host.ordered(&session.agent)?;
-        if others.iter().all(|account| account.id == session.account_id) {
+        if others
+            .iter()
+            .all(|account| account.id == session.account_id)
+        {
             return Ok(ContinuationOutcome::Ignored);
         }
         self.host.read_usage_now(&session.account_id).await?;
@@ -377,7 +391,9 @@ impl Inner {
             return Ok(ContinuationOutcome::Ignored);
         };
         if has_room(&own, self.host.now_seconds()) {
-            if !self.is_waiting(session) || !self.continue_on(session, &own, prompt.as_deref()).await? {
+            if !self.is_waiting(session)
+                || !self.continue_on(session, &own, prompt.as_deref()).await?
+            {
                 return Ok(ContinuationOutcome::Ignored);
             }
             self.state().all_full_notified.remove(&session.agent);
@@ -392,7 +408,9 @@ impl Inner {
                 .chain(&listed)
                 .filter(|account| account.id == own.id || !tried.contains(&account.id))
                 .collect();
-            let Some(candidate) = next_account_with_room(&untried, &own.id, self.host.now_seconds()) else {
+            let Some(candidate) =
+                next_account_with_room(&untried, &own.id, self.host.now_seconds())
+            else {
                 break;
             };
             tried.insert(candidate.id.clone());

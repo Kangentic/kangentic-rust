@@ -16,10 +16,14 @@ use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastStay};
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
-use kangentic_ui_stores_board::{BoardState, Ids, SessionState, Shared, State, Store, Subscription};
+use kangentic_ui_stores_board::{
+    BoardState, Ids, SessionState, Shared, State, Store, Subscription,
+};
 use kangentic_ui_utils_board::overlay_gate::OverlayGate;
 use kangentic_ui_utils_text::page::Timers;
-use kangentic_ui_window_manager::bridge::pane_open_action::{PaneOpenFacts, resolve_pane_open_action};
+use kangentic_ui_window_manager::bridge::pane_open_action::{
+    PaneOpenFacts, resolve_pane_open_action,
+};
 use kangentic_ui_window_manager::bridge::use_click_outside_to_close::{
     DeadSpaceClicks, DismissScope, PressTarget, close_by_click,
 };
@@ -36,8 +40,8 @@ use kangentic_ui_window_manager::persistence::restore_workspace::{
 use kangentic_ui_window_manager::persistence::workspace_saver::{WorkspaceSaver, WorkspaceTarget};
 use kangentic_ui_window_manager::store::types::WindowMap;
 use kangentic_ui_window_manager::{
-    ManagedWindow, OpenWindow, WindowManager, WindowManagerLayerOptions, WindowManagers, WindowsApp,
-    WindowsHost, WindowsParts, use_window_manager_provider, use_windows_app,
+    ManagedWindow, OpenWindow, WindowManager, WindowManagerLayerOptions, WindowManagers,
+    WindowsApp, WindowsHost, WindowsParts, use_window_manager_provider, use_windows_app,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -108,7 +112,11 @@ pub struct Stores {
 impl Stores {
     fn new(world: World) -> Self {
         let stores = Self::default();
-        stores.set_lanes(&[("todo", Some("todo")), ("doing", None), ("done", Some("done"))]);
+        stores.set_lanes(&[
+            ("todo", Some("todo")),
+            ("doing", None),
+            ("done", Some("done")),
+        ]);
         stores.set_tasks(world.tasks);
         stores.set_archived(world.archived, world.all_archived);
         stores.set_sessions(world.sessions);
@@ -123,7 +131,8 @@ impl Stores {
     }
 
     fn set_tasks(&self, all: Vec<FakeTask>) {
-        self.board.set(|state| state.tasks = Shared::new(tasks(all)));
+        self.board
+            .set(|state| state.tasks = Shared::new(tasks(all)));
     }
 
     fn set_archived(&self, all: Vec<FakeTask>, is_whole: bool) {
@@ -202,7 +211,9 @@ impl Stores {
         });
         let mut watches: Vec<_> = layers.collect();
         let sessions = self.sessions.clone();
-        watches.push(self.watch_one("sessions", &self.sessions, move || session_part(&sessions.get())));
+        watches.push(self.watch_one("sessions", &self.sessions, move || {
+            session_part(&sessions.get())
+        }));
         watches
     }
 
@@ -284,7 +295,10 @@ fn put(ids: &mut Ids, id: &str, is_in: bool) {
 }
 
 impl WindowsHost for Stores {
-    #[expect(clippy::cast_possible_truncation, reason = "a scene waits whole milliseconds")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a scene waits whole milliseconds"
+    )]
     fn now(&self) -> i64 {
         Timers::now(&*self.scene) as i64
     }
@@ -294,12 +308,14 @@ impl WindowsHost for Stores {
     }
 
     fn add_toast(&self, toast: NewToast) {
-        let mut shown = json!({ "title": toast.title, "message": toast.message, "variant": toast.variant });
+        let mut shown =
+            json!({ "title": toast.title, "message": toast.message, "variant": toast.variant });
         // The original names none of these for a toast that stays the usual time.
         if !matches!(toast.stay, ToastStay::Timed { duration_ms: None }) {
             shown["stay"] = json!(format!("{:?}", toast.stay));
         }
-        self.scene.note(json!(["toast", shown, toast.on_open.is_some()]));
+        self.scene
+            .note(json!(["toast", shown, toast.on_open.is_some()]));
         self.on_open.replace(toast.on_open);
     }
 
@@ -312,7 +328,10 @@ impl WindowsHost for Stores {
     }
 
     fn load_archived_tasks(&self) -> LocalBoxFuture<'static, ()> {
-        let (answer, stores) = (self.scene.call("tasks.listArchived", Vec::new()), self.clone());
+        let (answer, stores) = (
+            self.scene.call("tasks.listArchived", Vec::new()),
+            self.clone(),
+        );
         answer
             .map(move |answer| {
                 if let Ok(answer) = answer {
@@ -330,7 +349,8 @@ impl WindowsHost for Stores {
 
     fn clear_conversation(&self) {
         self.scene.note(json!(["conversation", null]));
-        self.sessions.set(|state| state.conversation_session_id = None);
+        self.sessions
+            .set(|state| state.conversation_session_id = None);
     }
 
     fn resume_on_open(&self, task_id: &str, project_id: &str) {
@@ -386,8 +406,9 @@ fn the_bridges_of_the_board() {
         };
         layer("board", true);
         let set = |change: &dyn Fn(&mut SessionState)| drop(stores.sessions.set(change));
-        let ids =
-            |values: &[Value], index| Ids::new(read::<Vec<String>>(values, index).into_iter().collect());
+        let ids = |values: &[Value], index| {
+            Ids::new(read::<Vec<String>>(values, index).into_iter().collect())
+        };
         let left = stores
             .scene
             .play(&case.argument::<Vec<Step>>(1), |name, values| match name {
@@ -412,7 +433,9 @@ fn the_bridges_of_the_board() {
                 "sessions" => stores.set_sessions(read(values, 0)),
                 "completing" => {
                     let completing = ids(values, 0);
-                    stores.board.set(|state| state.completing_task_ids = completing);
+                    stores
+                        .board
+                        .set(|state| state.completing_task_ids = completing);
                 }
                 "detail" => set(&|state| {
                     state.detail_task_id = read(values, 0);
@@ -515,11 +538,17 @@ fn the_task_a_window_shows() {
                 "tasks" => stores.set_tasks(read(values, 0)),
                 "archived" => stores.set_archived(read(values, 0), read(values, 1)),
                 "keep" => stores.layers.retained_tasks.capture(tasks(read(values, 0))),
-                "do" => drop(store::act(&stores.layers.board, &store::Step(values.to_vec()))),
+                "do" => drop(store::act(
+                    &stores.layers.board,
+                    &store::Step(values.to_vec()),
+                )),
                 "look" => {
                     let html = dioxus_ssr::render(dom.borrow().as_ref().expect("a page"));
-                    let shown = pieces(&html).into_iter().find(|piece| piece.starts_with('{'));
-                    let shown = shown.map(|piece| serde_json::from_str::<Value>(&piece).expect("JSON"));
+                    let shown = pieces(&html)
+                        .into_iter()
+                        .find(|piece| piece.starts_with('{'));
+                    let shown =
+                        shown.map(|piece| serde_json::from_str::<Value>(&piece).expect("JSON"));
                     stores.scene.note(json!(["look", shown]));
                 }
                 other => panic!("no step {other}"),
@@ -567,7 +596,8 @@ fn bringing_the_windows_back() {
                             && !held.borrow().contains_key(started)
                         {
                             let (scene, name) = (Rc::clone(&scene), started.clone());
-                            let wait = restores.subscribe(move |_| scene.note(json!(["restored", name])));
+                            let wait =
+                                restores.subscribe(move |_| scene.note(json!(["restored", name])));
                             held.borrow_mut().insert(started.clone(), wait);
                         }
                     });
@@ -575,7 +605,10 @@ fn bringing_the_windows_back() {
                 }
                 "restore" => restore_workspace_for_project(&app, &read::<String>(values, 0)),
                 "resume" => resume_restored_tasks(&app, &read::<String>(values, 0)),
-                "do" => drop(store::act(&stores.layers.board, &store::Step(values.to_vec()))),
+                "do" => drop(store::act(
+                    &stores.layers.board,
+                    &store::Step(values.to_vec()),
+                )),
                 other => panic!("no step {other}"),
             });
         case.assert_returns(&left);
@@ -713,7 +746,10 @@ fn a_click_outside_the_windows() {
                 let more = values.get(3).cloned().unwrap_or_default();
                 let field = |name: &str| more[name].as_i64();
                 Pointer {
-                    id: field("pointerId").unwrap_or(1).try_into().expect("a pointer"),
+                    id: field("pointerId")
+                        .unwrap_or(1)
+                        .try_into()
+                        .expect("a pointer"),
                     button: field("button").unwrap_or(0).try_into().expect("a button"),
                     x: read(values, 0),
                     y: read(values, 1),
@@ -802,7 +838,10 @@ fn a_closed_window_that_is_hidden() {
         stores.sessions.set(|state| {
             state.browser_open_tasks = ids(2);
             state.browser_held_tasks = ids(3);
-            let guests = case.argument::<Vec<String>>(4).into_iter().map(|id| (id, 1));
+            let guests = case
+                .argument::<Vec<String>>(4)
+                .into_iter()
+                .map(|id| (id, 1));
             state.browser_guest_tasks = Shared::new(guests.collect());
         });
         let window: ManagedWindow = case.argument(0);

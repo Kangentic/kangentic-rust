@@ -42,17 +42,23 @@ async fn fetch_board(frame: Frame, project_id: String) -> FetchedBoard {
     let config = frame.ask(config::Get { project_id: id() });
     let lanes = frame.ask(swimlanes::List { project_id: id() });
     let board_profiles = frame.ask(board_config::GetBoardProfiles { project_id: id() });
-    let (config, lanes, board_profiles) = futures_util::future::join3(config, lanes, board_profiles).await;
+    let (config, lanes, board_profiles) =
+        futures_util::future::join3(config, lanes, board_profiles).await;
     FetchedBoard {
         project_id,
         config: config.ok().map(Shared::new),
-        lanes: lanes.unwrap_or_default().into_iter().map(Shared::new).collect(),
+        lanes: lanes
+            .unwrap_or_default()
+            .into_iter()
+            .map(Shared::new)
+            .collect(),
         board_profiles: Shared::new(board_profiles.unwrap_or_default()),
     }
 }
 
 fn todo_lane(lanes: &[Shared<Swimlane>]) -> Option<Shared<Swimlane>> {
-    let is_todo = |lane: &&Shared<Swimlane>| lane.role == Some(OrUnknown::Known(SwimlaneRole::Todo));
+    let is_todo =
+        |lane: &&Shared<Swimlane>| lane.role == Some(OrUnknown::Known(SwimlaneRole::Todo));
     lanes.iter().find(is_todo).cloned()
 }
 
@@ -102,7 +108,10 @@ pub fn use_task_board_facts(project_id: Option<&str>) -> TaskBoardFacts {
     let board = fetched.filter(|board| board.project_id == other_id);
     let config = board.as_ref().and_then(|board| board.config.clone());
     facts_of(&config.unwrap_or(global_config), |facts| TaskBoardFacts {
-        project: projects.iter().find(|project| project.id == other_id).cloned(),
+        project: projects
+            .iter()
+            .find(|project| project.id == other_id)
+            .cloned(),
         todo_lane: board.as_ref().and_then(|board| todo_lane(&board.lanes)),
         board_profiles: board
             .as_ref()
@@ -114,7 +123,10 @@ pub fn use_task_board_facts(project_id: Option<&str>) -> TaskBoardFacts {
 }
 
 /// The facts that come from the settings, and `rest` of them over it.
-fn facts_of(config: &AppConfig, rest: impl FnOnce(TaskBoardFacts) -> TaskBoardFacts) -> TaskBoardFacts {
+fn facts_of(
+    config: &AppConfig,
+    rest: impl FnOnce(TaskBoardFacts) -> TaskBoardFacts,
+) -> TaskBoardFacts {
     rest(TaskBoardFacts {
         project: None,
         todo_lane: None,

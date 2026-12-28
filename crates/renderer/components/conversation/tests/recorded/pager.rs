@@ -9,8 +9,8 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     TaskReportRouteColumn, TranscriptGetRequest, TranscriptGetResponse, TranscriptLocateRequest,
-    TranscriptLocateResponse, TranscriptPageRequest, TranscriptPageResponse, TranscriptTimelineRequest,
-    TranscriptTimelineResponse, TranscriptsGetResult,
+    TranscriptLocateResponse, TranscriptPageRequest, TranscriptPageResponse,
+    TranscriptTimelineRequest, TranscriptTimelineResponse, TranscriptsGetResult,
 };
 use kangentic_ui_conversation::conversation::conversation_paging::{TimeRange, WindowEdge};
 use kangentic_ui_conversation::conversation::conversation_scrollbar::FarSeekOutcome;
@@ -52,8 +52,15 @@ impl ConversationWindow for FakeWindow {
         self.call("transcripts.timeline", &arguments(&input))
     }
 
-    fn task_route(&self, project_id: String, task_id: String) -> Answer<Vec<TaskReportRouteColumn>> {
-        self.call("sessions.getTaskRoute", &[json!(project_id), json!(task_id)])
+    fn task_route(
+        &self,
+        project_id: String,
+        task_id: String,
+    ) -> Answer<Vec<TaskReportRouteColumn>> {
+        self.call(
+            "sessions.getTaskRoute",
+            &[json!(project_id), json!(task_id)],
+        )
     }
 
     fn copy_text(&self, text: String) -> LocalBoxFuture<'static, bool> {

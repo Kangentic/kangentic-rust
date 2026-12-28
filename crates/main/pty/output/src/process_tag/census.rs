@@ -118,7 +118,10 @@ struct TaggedCandidates<'a> {
 
 impl<'a> TaggedCandidates<'a> {
     fn keep_largest(&mut self, candidate: Candidate<'a>) {
-        let smaller = self.largest.iter().position(|kept| candidate.bytes > kept.bytes);
+        let smaller = self
+            .largest
+            .iter()
+            .position(|kept| candidate.bytes > kept.bytes);
         self.largest
             .insert(smaller.unwrap_or(self.largest.len()), candidate);
         self.largest.truncate(CENSUS_DETAIL_LIMIT);
@@ -154,7 +157,10 @@ pub fn sum_census<'a>(
     let mut live_tasks = HashSet::new();
     let mut newest_root_start: HashMap<&str, i64> = HashMap::new();
     for root in live_roots {
-        let task_id = root.task_id.as_deref().filter(|task_id| !task_id.is_empty());
+        let task_id = root
+            .task_id
+            .as_deref()
+            .filter(|task_id| !task_id.is_empty());
         live_tasks.extend(task_id);
         let Some(&process) = by_pid.get(&root.pid) else {
             continue;
@@ -270,7 +276,11 @@ impl<'a> UnnamedCensus<'a> {
 
     /// Counts the labels, and names the largest processes. Every other label stays here.
     #[must_use]
-    pub fn named(self, labels: &HashMap<u32, String>, agent_process_names: &[String]) -> HostMemoryCensus {
+    pub fn named(
+        self,
+        labels: &HashMap<u32, String>,
+        agent_process_names: &[String],
+    ) -> HostMemoryCensus {
         let label_of = |candidate: &Candidate| labels.get(&candidate.process.pid);
         let tagged = self.tagged.into_iter().map(|task| {
             let mut sum = task.sum;

@@ -11,10 +11,13 @@ use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, Shared};
 use indexmap::IndexMap;
 use kangentic_analytics::analytics::handled_report::ErrorReports;
-use kangentic_shared_content::artifacts::local_artifacts::{latest_version, shown_pdf, version_revision};
+use kangentic_shared_content::artifacts::local_artifacts::{
+    latest_version, shown_pdf, version_revision,
+};
 use kangentic_shared_domain::js::decode_uri_component;
 use kangentic_shared_types::{
-    LocalArtifact, LocalArtifactOriginalKind, Number, OrUnknown, ViewerVersionRef, ViewerVersionRefOriginal,
+    LocalArtifact, LocalArtifactOriginalKind, Number, OrUnknown, ViewerVersionRef,
+    ViewerVersionRefOriginal,
 };
 use tokio::time::{Instant, sleep};
 use url::Url;
@@ -30,13 +33,15 @@ mod order;
 mod report;
 pub mod talk;
 
-pub use images::{PicturePngs, PicturePurpose, ShownPicture, ShownPictureType, motion_strip, shown_picture};
+pub use images::{
+    PicturePngs, PicturePurpose, ShownPicture, ShownPictureType, motion_strip, shown_picture,
+};
 pub use order::{CAPTURE_QUEUE_RELEASE, CaptureOrder};
 use report::PictureReports;
 pub use report::{NotDrawn, PictureFailureReason, PictureFor};
 use talk::{
-    Part, PictureTarget, SelectorMiss, board_drawn, captured_page, is_empty, picture_part, run_steps,
-    show_whole_board,
+    Part, PictureTarget, SelectorMiss, board_drawn, captured_page, is_empty, picture_part,
+    run_steps, show_whole_board,
 };
 
 /// Wide enough for a card on a screen that draws two pixels for each.
@@ -157,7 +162,10 @@ impl DrawnVersion {
 /// `drawnVersion(artifact, asked)`: what to draw, the newest version when none is asked for. `None` for a
 /// version that is gone, and for a file the viewer draws no picture of.
 #[must_use]
-pub fn drawn_version(artifact: &LocalArtifact, asked: Option<&ViewerVersionRef>) -> Option<DrawnVersion> {
+pub fn drawn_version(
+    artifact: &LocalArtifact,
+    asked: Option<&ViewerVersionRef>,
+) -> Option<DrawnVersion> {
     let number: Option<Number> = match asked {
         None => latest_version(artifact),
         Some(ViewerVersionRef::Number(number)) => Some(*number),
@@ -204,9 +212,13 @@ pub fn frame_name(address: &str) -> String {
         let url = Url::parse(address).ok()?;
         let mut parts = url.path().strip_prefix("/a/")?.splitn(3, '/');
         let (token, version, file) = (parts.next()?, parts.next()?, parts.next()?);
-        let is_own =
-            url.host_str() == Some("127.0.0.1") && ![token, version, file].iter().any(|part| part.is_empty());
-        if is_own { decode_uri_component(file) } else { None }
+        let is_own = url.host_str() == Some("127.0.0.1")
+            && ![token, version, file].iter().any(|part| part.is_empty());
+        if is_own {
+            decode_uri_component(file)
+        } else {
+            None
+        }
     };
     own_file().unwrap_or_else(|| address.to_owned())
 }
@@ -225,7 +237,11 @@ pub struct ArtifactPictures {
 impl ArtifactPictures {
     /// `order` is the line every hidden page waits in, also one that is no picture.
     #[must_use]
-    pub fn new(pages: Arc<dyn StillPages>, order: Arc<CaptureOrder>, reports: Arc<dyn ErrorReports>) -> Self {
+    pub fn new(
+        pages: Arc<dyn StillPages>,
+        order: Arc<CaptureOrder>,
+        reports: Arc<dyn ErrorReports>,
+    ) -> Self {
         Self {
             pages,
             order,
@@ -344,7 +360,8 @@ impl ArtifactPictures {
         picture_for: PictureFor,
     ) -> Result<Option<Arc<str>>, DrawError> {
         let url = drawn.url(&viewer_url.await?, 0);
-        let Some(DrawnPicture { image, .. }) = self.capture(&url, picture_for, None, None).await? else {
+        let Some(DrawnPicture { image, .. }) = self.capture(&url, picture_for, None, None).await?
+        else {
             return Ok(None);
         };
         let still = blocking(move || {
@@ -433,7 +450,12 @@ async fn capture_page(
     }
     board_drawn(page, steps.is_some()).await;
     show_whole_board(page, purpose).await?;
-    let failed_frames = || page.failed_frames().iter().map(|url| frame_name(url)).collect();
+    let failed_frames = || {
+        page.failed_frames()
+            .iter()
+            .map(|url| frame_name(url))
+            .collect()
+    };
     if let Some(steps) = steps {
         let frames = match run_steps(page, steps, target).await? {
             Taken::Drawn(frames) => frames,

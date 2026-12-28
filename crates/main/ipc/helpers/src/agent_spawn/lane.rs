@@ -3,7 +3,9 @@
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutoCommandMode, DEFAULT_AGENT, OrUnknown, Swimlane, Task};
 use kangentic_transition_engine::resume_prompt_delivery::IsSlashCommand;
-use kangentic_transition_engine::session_isolation::{resolve_force_fresh, resolve_isolated_swimlane_id};
+use kangentic_transition_engine::session_isolation::{
+    resolve_force_fresh, resolve_isolated_swimlane_id,
+};
 use kangentic_transition_engine::spawn_preamble::{
     SpawnPreambleProjectDefaults, project_model_defaults_apply,
 };
@@ -81,6 +83,7 @@ pub(super) fn can_follow_template(
     is_slash_command: &IsSlashCommand,
 ) -> bool {
     let is_immediate = matches!(mode, Some(OrUnknown::Known(AutoCommandMode::Immediate)));
-    message.is_some_and(|message| !js::trim(message).is_empty() && is_immediate && !is_slash_command(message))
-        && !template.is_some_and(is_slash_command)
+    message.is_some_and(|message| {
+        !js::trim(message).is_empty() && is_immediate && !is_slash_command(message)
+    }) && !template.is_some_and(is_slash_command)
 }

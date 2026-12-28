@@ -157,7 +157,10 @@ impl DesignAgentGateway {
             Some(project) => {
                 let boards = async {
                     // The guide has the rule for wireframes too. The line about them only reminds of it.
-                    let boards = self.deliveries.newest_wireframe_boards(project, task_id).await;
+                    let boards = self
+                        .deliveries
+                        .newest_wireframe_boards(project, task_id)
+                        .await;
                     boards.unwrap_or_default()
                 };
                 tokio::join!(

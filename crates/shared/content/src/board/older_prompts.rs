@@ -54,15 +54,19 @@ pub fn normalize_legacy_board_prompt_library(value: &Value) -> LegacyBoardPrompt
         .unwrap_or_default()
         .iter()
         .filter_map(custom_prompt);
-    let custom: Vec<_> = custom.filter(|prompt| known.insert(prompt.id.clone())).collect();
+    let custom: Vec<_> = custom
+        .filter(|prompt| known.insert(prompt.id.clone()))
+        .collect();
 
     let saved = value.get("builtIn").and_then(Value::as_object);
-    let icon = text(saved, "icon").filter(|icon| is_board_prompt_identifier(icon) && *icon != BUILT_IN_ICON);
+    let icon = text(saved, "icon")
+        .filter(|icon| is_board_prompt_identifier(icon) && *icon != BUILT_IN_ICON);
     let name = text(saved, "name")
         .filter(|name| is_valid_board_prompt_name(name))
         .map(trim)
         .filter(|name| *name != BUILT_IN_NAME);
-    let body = text(saved, "body").filter(|body| is_valid_board_prompt_body(body) && *body != BUILT_IN_BODY);
+    let body = text(saved, "body")
+        .filter(|body| is_valid_board_prompt_body(body) && *body != BUILT_IN_BODY);
     let built_in = LegacyBoardPromptLibraryBuiltIn {
         icon: icon.map(str::to_owned),
         name: name.map(str::to_owned),
@@ -70,7 +74,10 @@ pub fn normalize_legacy_board_prompt_library(value: &Value) -> LegacyBoardPrompt
     };
 
     // An id that was taken from `known` is one that was not seen yet.
-    let order = list("order").unwrap_or_default().iter().filter_map(Value::as_str);
+    let order = list("order")
+        .unwrap_or_default()
+        .iter()
+        .filter_map(Value::as_str);
     let order: Vec<_> = order.filter_map(|id| known.take(id)).collect();
     LegacyBoardPromptLibrary {
         custom,
@@ -122,7 +129,12 @@ pub fn legacy_library_to_entries(value: &Value) -> Option<Vec<BoardPromptEntry>>
     }
     // The sort is stable, so the prompts that `order` does not name stay in place behind the others.
     let order = library.order.unwrap_or_default();
-    prompts.sort_by_key(|(id, _)| order.iter().position(|named| named == id).unwrap_or(order.len()));
+    prompts.sort_by_key(|(id, _)| {
+        order
+            .iter()
+            .position(|named| named == id)
+            .unwrap_or(order.len())
+    });
     let own = prompts
         .into_iter()
         .map(|(_, entry)| BoardPromptEntry::OwnPromptEntry(entry));

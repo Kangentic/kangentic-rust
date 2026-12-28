@@ -34,7 +34,8 @@ async fn a_task_that_goes_to_the_backlog_leaves_no_worktree_and_no_branch() {
     desktop
         .with_window(async |window| {
             let input = json!({ "taskId": task.id });
-            let demote: messages::backlog::Demote = message(json!({ "input": input, "projectId": null }));
+            let demote: messages::backlog::Demote =
+                message(json!({ "input": input, "projectId": null }));
             assert_eq!(window.request(&demote).await.unwrap().title, "work");
             let items = window.request(&messages::backlog::List {}).await.unwrap();
             assert_eq!(items.len(), 1);
@@ -46,7 +47,10 @@ async fn a_task_that_goes_to_the_backlog_leaves_no_worktree_and_no_branch() {
         })
         .await;
     assert!(!checkout.exists());
-    assert_eq!(git(folder, &["branch", "--format=%(refname:short)"]), "main");
+    assert_eq!(
+        git(folder, &["branch", "--format=%(refname:short)"]),
+        "main"
+    );
     assert_eq!(cell(&desktop, "SELECT id FROM tasks").await, None);
     let kept = cell(&desktop, "SELECT title FROM backlog_tasks").await;
     assert_eq!(kept.as_deref(), Some("work"));
@@ -68,7 +72,10 @@ async fn an_item_that_goes_to_the_board_of_a_project_without_git_gets_no_worktre
         .unwrap();
     assert_eq!(desktop.titles("Planning").await, ["later"]);
     assert_eq!(cell(&desktop, "SELECT id FROM backlog_tasks").await, None);
-    assert_eq!(cell(&desktop, "SELECT worktree_path FROM tasks").await, None);
+    assert_eq!(
+        cell(&desktop, "SELECT worktree_path FROM tasks").await,
+        None
+    );
     assert_eq!(cell(&desktop, "SELECT session_id FROM tasks").await, None);
     assert_eq!(cell(&desktop, "SELECT id FROM sessions").await, None);
 }
@@ -125,9 +132,13 @@ async fn a_task_keeps_the_model_that_was_picked_for_it() {
     picks(json!({ "taskId": task.id, "effort": null })).await;
     let model = cell(&desktop, "SELECT model_override FROM tasks").await;
     assert_eq!(model.as_deref(), Some("opus"));
-    assert_eq!(cell(&desktop, "SELECT effort_override FROM tasks").await, None);
+    assert_eq!(
+        cell(&desktop, "SELECT effort_override FROM tasks").await,
+        None
+    );
 
-    let refused: TaskSetRuntimeOverrideResult = picks(json!({ "taskId": "nobody", "model": "opus" })).await;
+    let refused: TaskSetRuntimeOverrideResult =
+        picks(json!({ "taskId": "nobody", "model": "opus" })).await;
     let expected = json!({ "ok": false, "reason": "task not found" });
     assert_eq!(serde_json::to_value(refused).unwrap(), expected);
 }

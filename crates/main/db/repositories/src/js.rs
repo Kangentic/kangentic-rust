@@ -36,7 +36,10 @@ pub(crate) fn tail(text: &str, units: usize) -> String {
 pub(crate) fn earlier(time: &str, milliseconds: i64) -> String {
     time.parse::<Timestamp>()
         .ok()
-        .and_then(|time| time.checked_sub(SignedDuration::from_millis(milliseconds)).ok())
+        .and_then(|time| {
+            time.checked_sub(SignedDuration::from_millis(milliseconds))
+                .ok()
+        })
         .map_or_else(|| time.to_owned(), to_iso_string)
 }
 
@@ -48,7 +51,8 @@ pub(crate) fn decode_uri(text: &str) -> Option<String> {
         kept.push_str(&rest[..start]);
         rest = &rest[start..];
         let escape = rest.get(1..3)?;
-        let is_divider = u8::from_str_radix(escape, 16).is_ok_and(|byte| b";/?:@&=+$,#".contains(&byte));
+        let is_divider =
+            u8::from_str_radix(escape, 16).is_ok_and(|byte| b";/?:@&=+$,#".contains(&byte));
         // The `%` of an escape that stays is escaped itself, so that decoding gives it back.
         kept.push_str(if is_divider { "%25" } else { "%" });
         rest = &rest[1..];

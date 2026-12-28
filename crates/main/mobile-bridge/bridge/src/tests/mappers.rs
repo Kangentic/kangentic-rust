@@ -3,15 +3,17 @@
 use std::sync::Arc;
 
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{ActivityReason, SessionEvent, SessionUsage, SuspendedBy, TranscriptEntry};
+use kangentic_shared_types::{
+    ActivityReason, SessionEvent, SessionUsage, SuspendedBy, TranscriptEntry,
+};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::handlers::project_color::project_accent_color;
 use crate::handlers::transcript_sync::{Conversation, TranscriptSync, slice_transcript_window};
 use crate::handlers::wire_mappers::{
-    activity_reason_wire, paused_by_wire, session_event_wire, session_usage_wire, spawn_progress_label_wire,
-    transcript_entry_wire,
+    activity_reason_wire, paused_by_wire, session_event_wire, session_usage_wire,
+    spawn_progress_label_wire, transcript_entry_wire,
 };
 use crate::testing::cases;
 
@@ -19,7 +21,10 @@ use crate::testing::cases;
 fn each_text(value: Value, change: &impl Fn(String) -> String) -> Value {
     match value {
         Value::String(text) => Value::String(change(text)),
-        Value::Array(values) => values.into_iter().map(|value| each_text(value, change)).collect(),
+        Value::Array(values) => values
+            .into_iter()
+            .map(|value| each_text(value, change))
+            .collect(),
         Value::Object(fields) => {
             let fields = fields.into_iter();
             fields
@@ -74,7 +79,11 @@ fn transcript_entries() {
 #[test]
 fn what_changed_in_a_conversation() {
     for case in cases("transcript-sync") {
-        let pool: Vec<_> = case.argument::<Vec<Value>>(0).into_iter().map(entry).collect();
+        let pool: Vec<_> = case
+            .argument::<Vec<Value>>(0)
+            .into_iter()
+            .map(entry)
+            .collect();
         let mut phone = TranscriptSync::default();
         let steps = case.argument::<Vec<(String, Value)>>(1).into_iter();
         let told = steps.map(|(what, reading)| {
@@ -82,12 +91,17 @@ fn what_changed_in_a_conversation() {
             let entries: Vec<_> = numbers
                 .map(|number| Arc::clone(&pool[usize::try_from(number.as_u64().unwrap()).unwrap()]))
                 .collect();
-            let source = reading.get("source").cloned().unwrap_or_else(|| "live".into());
+            let source = reading
+                .get("source")
+                .cloned()
+                .unwrap_or_else(|| "live".into());
             let conversation = Conversation {
                 revision: reading["revision"].as_u64().unwrap(),
                 entries: &entries,
                 source: serde_json::from_value(source).unwrap(),
-                degraded: reading.get("degraded").is_some_and(|degraded| degraded == true),
+                degraded: reading
+                    .get("degraded")
+                    .is_some_and(|degraded| degraded == true),
             };
             if what == "diff" {
                 return short(&phone.diff(conversation));

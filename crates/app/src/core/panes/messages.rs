@@ -17,7 +17,8 @@ use tokio::time::timeout;
 use super::shown::{ShownPane, ShownPanes};
 use crate::core::desktop::Desktop;
 use crate::pane_messages::{
-    ActOnPane, CapturePane, ExpectPane, LoadInPane, OpenPane, PageAct, PaneImage, PaneStill, RunInPane, Wheel,
+    ActOnPane, CapturePane, ExpectPane, LoadInPane, OpenPane, PageAct, PaneImage, PaneStill,
+    RunInPane, Wheel,
 };
 
 /// A page that hangs answers nothing. The pages of the app wait less for what they need sooner.
@@ -60,7 +61,8 @@ pub fn answer(to: &mut impl Answers, part: &PaneMessages) {
     let this = part.clone();
     to.answer(move |page, asked: ExpectPane| {
         let window = this.window_of(page.id);
-        this.panes.expect(window, asked.partition, asked.is_expected);
+        this.panes
+            .expect(window, asked.partition, asked.is_expected);
         Box::pin(async { Ok(()) })
     });
     let this = part.clone();
@@ -154,7 +156,8 @@ async fn run(pane: &dyn Pane, script: &str) -> Result<Value, Failure> {
     });
     let answered = timeout(PAGE_LIMIT, pane.send(None, "Runtime.evaluate", asked)).await;
     // By this name a page of the app tells a wait that is over from a page that refused.
-    let mut answered = answered.map_err(|_| Caught::named("TimeoutError", "The page did not answer"))??;
+    let mut answered =
+        answered.map_err(|_| Caught::named("TimeoutError", "The page did not answer"))??;
     if let Some(thrown) = answered.get("exceptionDetails") {
         let words = thrown
             .pointer("/exception/description")

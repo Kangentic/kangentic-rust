@@ -67,7 +67,10 @@ fn cases() -> Vec<Input> {
     }
     let recorded: Vec<Recorded> =
         serde_json::from_str(include_str!("../../fixtures/drawn/charts.json")).unwrap_or_default();
-    recorded.into_iter().map(|recorded| recorded.input).collect()
+    recorded
+        .into_iter()
+        .map(|recorded| recorded.input)
+        .collect()
 }
 
 /// The same chart a while later: what was first is gone, and the values are others.
@@ -127,8 +130,9 @@ fn Charts() -> Element {
 /// The page of `examples/original/dashboard.html`.
 #[component]
 fn Dashboard() -> Element {
-    let shown =
-        use_hook(|| case_of_address::<DashboardCase>(include_str!("../../fixtures/dashboard-body.json")));
+    let shown = use_hook(|| {
+        case_of_address::<DashboardCase>(include_str!("../../fixtures/dashboard-body.json"))
+    });
     let Some(shown) = shown else {
         return rsx! { "no such case" };
     };
@@ -158,7 +162,8 @@ fn Usage() -> Element {
     use_core_provider(|| window.core.clone());
     let app = use_stats_accounts_app_provider(|| {
         let recording: Value =
-            serde_json::from_str(include_str!("../../fixtures/dashboard-body.json")).unwrap_or_default();
+            serde_json::from_str(include_str!("../../fixtures/dashboard-body.json"))
+                .unwrap_or_default();
         let input = plain(recording["cases"][0]["input"][0].clone());
         let shown = serde_json::from_value::<DashboardCase>(input).ok();
         let app = quiet_app(Answers {

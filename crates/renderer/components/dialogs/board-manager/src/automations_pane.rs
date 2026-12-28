@@ -7,7 +7,9 @@ use kangentic_i18n::{language, t};
 use kangentic_shared_content::automations::describe::{
     describe_automation_sentence, describe_first_message_condition_mark,
 };
-use kangentic_shared_content::automations::first_message::{FirstMessageGuard, is_first_message_reworded};
+use kangentic_shared_content::automations::first_message::{
+    FirstMessageGuard, is_first_message_reworded,
+};
 use kangentic_shared_content::automations::manifest::{
     AutomationStatus, automation_manifest, automation_trigger_label, can_trigger_run,
 };
@@ -23,15 +25,16 @@ use kangentic_ui_common::setting_text::SETTING_LABEL_CLASS;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::{
-    CollisionInput, Direction, DragArea, DragEvent, DragId, DragItemOptions, ModifierInput, Point, Rect,
-    SortableList, use_drag_item,
+    CollisionInput, Direction, DragArea, DragEvent, DragId, DragItemOptions, ModifierInput, Point,
+    Rect, SortableList, use_drag_item,
 };
 use kangentic_ui_kit::icon::{COLUMNS_3_COG, IconData, PENCIL, PLUS, ROTATE_CCW, TRASH_2};
 use kangentic_ui_settings_panel::settings::shared::ToggleSwitch;
 use serde_json::Value;
 
 use crate::automation_drafts::{
-    AutomationDraft, TRIGGERS, can_run_row, column_facts, drop_index_for, rows_for, with_config_value,
+    AutomationDraft, TRIGGERS, can_run_row, column_facts, drop_index_for, rows_for,
+    with_config_value,
 };
 use crate::automation_icons::{AutomationIcon, AutomationMarks, draft_marks};
 use crate::form_layout::{DisabledSectionNotice, GroupHeading, SectionCard};
@@ -120,7 +123,8 @@ pub fn AutomationsPane(
     /// For a column that starts agents.
     first_message: Option<FirstMessageRowState>,
 ) -> Element {
-    let lists: Rc<[ElementRef]> = use_hook(|| TRIGGERS.iter().map(|_| ElementRef::default()).collect());
+    let lists: Rc<[ElementRef]> =
+        use_hook(|| TRIGGERS.iter().map(|_| ElementRef::default()).collect());
     let drafts = Rc::new(drafts);
     let trigger_of = {
         let drafts = Rc::clone(&drafts);
@@ -134,12 +138,17 @@ pub fn AutomationsPane(
         move |input: ModifierInput| {
             let index = trigger_of(&input.active)
                 .and_then(|trigger| TRIGGERS.iter().position(|other| *other == trigger));
-            let list = index.and_then(|index| lists.get(index)).and_then(ElementRef::get);
+            let list = index
+                .and_then(|index| lists.get(index))
+                .and_then(ElementRef::get);
             let group = list.map(|list| {
                 let rect = list.get_bounding_client_rect();
                 (rect.top(), rect.bottom())
             });
-            let scroller = input.scrollers.first().map(|rect| (rect.top, rect.bottom()));
+            let scroller = input
+                .scrollers
+                .first()
+                .map(|rect| (rect.top, rect.bottom()));
             // Sideways means nothing in a list that goes down.
             let down = edges(group, scroller).map_or(input.by.y, |(top, bottom)| {
                 clamped(input.by.y, &input.dragged, top, bottom)
@@ -313,11 +322,21 @@ fn AutomationRow(
     let levels = use_outside().priorities();
     let item = use_drag_item(DragItemOptions::sortable(draft.id.as_str()));
     // A lone row has nothing to be sorted against. The others have controls in them, so they are no buttons.
-    let mut dragged = if is_reorderable { item.whole() } else { item.node() };
+    let mut dragged = if is_reorderable {
+        item.whole()
+    } else {
+        item.node()
+    };
     dragged.retain(|attribute| attribute.name != "role");
     let read_only = pane.read_only;
-    let facts = column_facts(&pane.column, pane.reports_turn_end, pane.reports_user_messages);
-    let refusal = can_run_row(&draft, &facts).err().map(|reason| reason.show());
+    let facts = column_facts(
+        &pane.column,
+        pane.reports_turn_end,
+        pane.reports_user_messages,
+    );
+    let refusal = can_run_row(&draft, &facts)
+        .err()
+        .map(|reason| reason.show());
     let can_run = refusal.is_none();
     let entry = automation_manifest(draft.r#type);
     let sentence = describe_automation_sentence(draft.r#type, &draft.config, language());
@@ -429,11 +448,13 @@ fn AutomationRow(
 fn FirstMessageRow(state: FirstMessageRowState, read_only: bool) -> Element {
     let levels = use_outside().priorities();
     let name = t!("Send first message");
-    let is_reworded = is_first_message_reworded(state.message.as_deref(), DEFAULT_SPAWN_PROMPT_TEMPLATE);
+    let is_reworded =
+        is_first_message_reworded(state.message.as_deref(), DEFAULT_SPAWN_PROMPT_TEMPLATE);
     let (text, tip) = if is_reworded {
         let message = Value::String(state.message.clone().unwrap_or_default());
         let config = with_config_value(&AutomationConfig::default(), "message", message);
-        let sentence = describe_automation_sentence(AutomationType::SendMessage, &config, language());
+        let sentence =
+            describe_automation_sentence(AutomationType::SendMessage, &config, language());
         (sentence.text, sentence.tooltip)
     } else {
         let text = t!("Sends the task's title, description and attachments");
@@ -563,7 +584,12 @@ fn Sentence(test_id: &'static str, text: String, tip: String, is_code: bool) -> 
 }
 
 #[component]
-fn RowButton(test_id: &'static str, label: String, icon: IconData, onclick: EventHandler<()>) -> Element {
+fn RowButton(
+    test_id: &'static str,
+    label: String,
+    icon: IconData,
+    onclick: EventHandler<()>,
+) -> Element {
     rsx! {
         Tooltip {
             label: label.clone(),

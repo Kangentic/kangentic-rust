@@ -1,7 +1,8 @@
 //! A workflow as an agent's tools show it: the types of `workflow-service.ts`.
 
 use kangentic_shared_types::{
-    Number, OrUnknown, PlanApproval, TaskPlanApproval, Workflow, WorkflowTaskPlace, WorkflowTaskRunSettings,
+    Number, OrUnknown, PlanApproval, TaskPlanApproval, Workflow, WorkflowTaskPlace,
+    WorkflowTaskRunSettings,
 };
 use serde::{Deserialize, Serialize};
 

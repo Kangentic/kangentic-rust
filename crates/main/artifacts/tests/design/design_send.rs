@@ -11,7 +11,9 @@ use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::design_agent::send::{
     DesignAgentDelivery, DesignAgentGateway, DesignSend,
 };
-use kangentic_artifacts::artifacts::design_agent_prompt::{DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER};
+use kangentic_artifacts::artifacts::design_agent_prompt::{
+    DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER,
+};
 use kangentic_artifacts::artifacts::design_roles::DesignSendRefusal;
 use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, WireframeBoard};
 use kangentic_shared_types::Project;
@@ -95,7 +97,10 @@ impl DesignDeliveries for FakeDeliveries {
 
     async fn serve_line(&self, project_path: &str, task_id: &str) -> Option<String> {
         assert_eq!(project_path, ROOT);
-        self.log.lock().unwrap().push(format!("serve line {task_id}"));
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("serve line {task_id}"));
         self.served.map(str::to_owned)
     }
 
@@ -111,7 +116,10 @@ impl DesignDeliveries for FakeDeliveries {
 
     fn brief_message(&self, message: &str, about: &BriefAbout<'_>) -> String {
         let guide = about.guide.map(|guide| format!("<guide>{}", guide.len()));
-        let boards = about.wireframe_boards.iter().map(|board| board.title.clone());
+        let boards = about
+            .wireframe_boards
+            .iter()
+            .map(|board| board.title.clone());
         let mut lines = vec![about.brief.to_owned()];
         lines.extend(guide);
         lines.extend(boards);
@@ -186,9 +194,15 @@ async fn the_job_and_the_guide_go_ahead_until_a_message_went_in() {
     let rig = Rig::new();
     let task = rig.databases.add_task();
     let (gateway, _) = gateway(&rig, FakeDeliveries::default());
-    let first = gateway.deliver(send_to(&task, "one"), refuses).await.unwrap();
+    let first = gateway
+        .deliver(send_to(&task, "one"), refuses)
+        .await
+        .unwrap();
     let second = gateway.deliver(send_to(&task, "two"), takes).await.unwrap();
-    let third = gateway.deliver(send_to(&task, "three"), takes).await.unwrap();
+    let third = gateway
+        .deliver(send_to(&task, "three"), takes)
+        .await
+        .unwrap();
     for text in [first, second] {
         assert!(text.starts_with(&format!("{DESIGN_AGENT_PROMPT}\n<guide>")));
     }
@@ -227,7 +241,8 @@ async fn names_the_kit_the_served_build_and_the_wireframes() {
     for (kit, served, boards, expected) in cases {
         let rig = Rig::new();
         let task = rig.databases.add_task();
-        rig.designer.change(|facts| facts.takes_system_prompt = true);
+        rig.designer
+            .change(|facts| facts.takes_system_prompt = true);
         let deliveries = FakeDeliveries {
             kit,
             served,

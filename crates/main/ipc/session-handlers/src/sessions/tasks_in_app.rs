@@ -11,26 +11,32 @@ use kangentic_ipc_task_handlers::own_call_turn_wait;
 use kangentic_ipc_task_handlers::projects::ProjectSessions;
 use kangentic_ipc_task_handlers::session_grid_persistence::TerminalGrids;
 use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
-use kangentic_ipc_task_handlers::session_resume::{ResumeOptions, ResumeWithoutStart, SessionResumes};
+use kangentic_ipc_task_handlers::session_resume::{
+    ResumeOptions, ResumeWithoutStart, SessionResumes,
+};
 use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
 use kangentic_ipc_task_handlers::session_resume_on_open::{ResumeOnOpenOptions, ResumesOnOpen};
 use kangentic_ipc_task_handlers::session_transcript_path::TranscriptPaths;
 use kangentic_ipc_task_handlers::task_move::outside::MoveSessions;
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
 use kangentic_pty_lifecycle::session_row::Grid;
-use kangentic_shared_types::{Number, PtyResizeOrigin, Session, SessionUsage, SuspendedBy, TaskMoveInput};
+use kangentic_shared_types::{
+    Number, PtyResizeOrigin, Session, SessionUsage, SuspendedBy, TaskMoveInput,
+};
 use kangentic_workflows::service_app::PauseOutcome;
 
 use super::in_app::AppTerminals;
 use super::parts::{
-    KeptOfSessions, NothingStarted, OwnCalls, PauseRequest, ResumeRequest, RunningResumes, SessionMove,
-    TaskMoves, TaskPauses, TaskResumes, TaskSessionRefs,
+    KeptOfSessions, NothingStarted, OwnCalls, PauseRequest, ResumeRequest, RunningResumes,
+    SessionMove, TaskMoves, TaskPauses, TaskResumes, TaskSessionRefs,
 };
 use crate::app::Failure;
 use crate::task_parts::Work;
 
 /// Does the first part of the work now, up to its [`pause_here`], and gives the rest.
-fn begun<Answer: 'static>(work: impl Future<Output = Answer> + 'static) -> LocalBoxFuture<'static, Answer> {
+fn begun<Answer: 'static>(
+    work: impl Future<Output = Answer> + 'static,
+) -> LocalBoxFuture<'static, Answer> {
     let mut work = work.boxed_local();
     match (&mut work).now_or_never() {
         Some(answer) => Box::pin(ready(answer)),
@@ -150,7 +156,8 @@ impl KeptOfSessions for AppKeptOfSessions {
     }
 
     fn path_of_usage(&self, session_id: &str, usage: &SessionUsage) {
-        self.paths.persist(session_id, usage.transcript_path.as_deref());
+        self.paths
+            .persist(session_id, usage.transcript_path.as_deref());
     }
 
     fn path_of_hook(&self, session_id: &str, path: &str) {

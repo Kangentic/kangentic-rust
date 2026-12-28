@@ -99,16 +99,31 @@ impl BranchGit {
             max_buffer: Some(MAX_OUTPUT_BYTES),
             ..ExecOptions::default()
         };
-        Ok(self.off_main.exec_file_async("git", &args, options).await?.stdout)
+        Ok(self
+            .off_main
+            .exec_file_async("git", &args, options)
+            .await?
+            .stdout)
     }
 
     /// The base branch on origin, or here, or else the default of origin, or else what is checked out. None where
     /// nothing is committed.
-    pub async fn read_branch_head(&self, project_path: &str, base_branch: &str) -> Option<BranchHead> {
+    pub async fn read_branch_head(
+        &self,
+        project_path: &str,
+        base_branch: &str,
+    ) -> Option<BranchHead> {
         let on_origin = format!("refs/remotes/origin/{base_branch}");
         let here = format!("refs/heads/{base_branch}");
-        let wanted = [on_origin.as_str(), here.as_str(), "refs/remotes/origin/HEAD"];
-        let mut args = vec!["for-each-ref", "--format=%(refname)%09%(objectname)%09%(symref)"];
+        let wanted = [
+            on_origin.as_str(),
+            here.as_str(),
+            "refs/remotes/origin/HEAD",
+        ];
+        let mut args = vec![
+            "for-each-ref",
+            "--format=%(refname)%09%(objectname)%09%(symref)",
+        ];
         args.extend(wanted);
         let mut listed = parse_ref_list(&self.run(project_path, &args).await.ok()?);
         for refname in wanted {
@@ -145,7 +160,11 @@ impl BranchGit {
     ///
     /// # Errors
     /// When git does not know the commit.
-    pub async fn list_tree(&self, project_path: &str, commit: &str) -> Result<Vec<TreeEntry>, ExecError> {
+    pub async fn list_tree(
+        &self,
+        project_path: &str,
+        commit: &str,
+    ) -> Result<Vec<TreeEntry>, ExecError> {
         let args = ["ls-tree", "-r", "-l", "--full-tree", "-z", commit];
         Ok(parse_tree(&self.run(project_path, &args).await?))
     }
@@ -210,7 +229,10 @@ pub fn parse_ref_list(stdout: &str) -> HashMap<String, ListedRef> {
     let mut refs = HashMap::new();
     for line in stdout.split('\n') {
         let mut parts = js::trim(line).split('\t');
-        let (refname, sha) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+        let (refname, sha) = (
+            parts.next().unwrap_or_default(),
+            parts.next().unwrap_or_default(),
+        );
         if !refname.is_empty() && !sha.is_empty() {
             let listed = ListedRef {
                 sha: sha.to_owned(),

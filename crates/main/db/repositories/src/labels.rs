@@ -43,7 +43,12 @@ pub(crate) fn rename_label(
 }
 
 /// Answers how many rows had the label.
-pub(crate) fn delete_label(connection: &Connection, rows: Labelled, name: &str, now: &str) -> Result<usize> {
+pub(crate) fn delete_label(
+    connection: &Connection,
+    rows: Labelled,
+    name: &str,
+    now: &str,
+) -> Result<usize> {
     change_labels(connection, rows, now, |mut labels| {
         let count = labels.len();
         labels.retain(|label| label != name);
@@ -59,7 +64,8 @@ fn change_labels(
 ) -> Result<usize> {
     let table = rows.table();
     let sql = format!("SELECT id, labels FROM {table}");
-    let stored: Vec<(String, String)> = all(connection, &sql, [], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
+    let stored: Vec<(String, String)> =
+        all(connection, &sql, [], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
     write_transaction(connection, |connection| {
         let sql = format!("UPDATE {table} SET labels = ?, updated_at = ? WHERE id = ?");
         let mut changed = 0;
@@ -83,7 +89,8 @@ pub(crate) fn remap_priorities(
 ) -> Result<usize> {
     let table = rows.table();
     let sql = format!("SELECT id, priority FROM {table}");
-    let stored: Vec<(String, Number)> = all(connection, &sql, [], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
+    let stored: Vec<(String, Number)> =
+        all(connection, &sql, [], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
     write_transaction(connection, |connection| {
         let sql = format!("UPDATE {table} SET priority = ?, updated_at = ? WHERE id = ?");
         let mut changed = 0;

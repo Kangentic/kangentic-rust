@@ -8,10 +8,12 @@ use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
 use kangentic_ui_utils_board::dnd_accessibility::{
-    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
-    sortable_role_description,
+    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
+    drag_started_text, sortable_role_description,
 };
-use kangentic_ui_utils_text::intent_keyboard_sensor::{FocusTarget, KeyboardActivation, KeyboardIntent};
+use kangentic_ui_utils_text::intent_keyboard_sensor::{
+    FocusTarget, KeyboardActivation, KeyboardIntent,
+};
 use kangentic_ui_utils_text::registration::Registration;
 use wasm_bindgen::JsCast;
 use web_sys::{Element, Event, KeyboardEvent};
@@ -49,7 +51,8 @@ impl FocusWay {
             let keys = Rc::clone(&intent);
             listeners.push(Listener::capture(&document, "keydown", move |event| {
                 if let Some(key) = event.dyn_ref::<KeyboardEvent>() {
-                    let _no_drag_to_end = keys.key_down(&key.key(), &key.code(), target(&event).as_ref());
+                    let _no_drag_to_end =
+                        keys.key_down(&key.key(), &key.code(), target(&event).as_ref());
                 }
             }));
             let focus = Rc::clone(&intent);

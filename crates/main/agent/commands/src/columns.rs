@@ -17,8 +17,9 @@ use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_domain::sessions::snap_spawn_strategy_to_target;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
-    AutoCommandMode, AutomationTaskFilter, ColumnAutomation, Number, OrUnknown, SessionSpawnStrategy,
-    SessionTarget, StringEnum, Swimlane, SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput, Task,
+    AutoCommandMode, AutomationTaskFilter, ColumnAutomation, Number, OrUnknown,
+    SessionSpawnStrategy, SessionTarget, StringEnum, Swimlane, SwimlaneCreateInput, SwimlaneRole,
+    SwimlaneUpdateInput, Task,
 };
 use kangentic_transition_engine::column_strategy::{RowGuards, resolve_column_message};
 use rusqlite::Connection;
@@ -26,7 +27,9 @@ use serde_json::{Map, Value, json};
 
 use crate::backlog::cut_text;
 use crate::column_enums::{enum_words, parse_enum_param};
-use crate::column_resolver::{ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of};
+use crate::column_resolver::{
+    ANY_COLUMN, has_role, list_active_swimlanes, resolve_column, role_of,
+};
 use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{cut, is_truthy, number_of, to_text};
@@ -70,14 +73,20 @@ fn max_agents_param(params: Params<'_>) -> Result<Option<Option<Number>>> {
         None => Ok(None),
         Some(Value::Null) => Ok(Some(None)),
         Some(value) => match value.as_f64() {
-            Some(count) if count.fract() == 0.0 && count >= 1.0 => Ok(Some(Some(Number::new(count)))),
+            Some(count) if count.fract() == 0.0 && count >= 1.0 => {
+                Ok(Some(Some(Number::new(count))))
+            }
             _ => decline("maxAgents must be a whole number of at least 1, or null for no limit."),
         },
     }
 }
 
 /// The column that `planExitTargetColumn` names.
-fn plan_exit_target(target: &Value, context: &CommandContext, database: &Connection) -> Result<String> {
+fn plan_exit_target(
+    target: &Value,
+    context: &CommandContext,
+    database: &Connection,
+) -> Result<String> {
     let swimlanes = context.swimlanes(database);
     match resolve_column(&swimlanes, Some(&to_text(Some(target))), ANY_COLUMN) {
         Ok(found) => Ok(found.swimlane.id),
@@ -112,7 +121,11 @@ struct FirstMessageParams {
 
 impl FirstMessageParams {
     /// `parseFirstMessageParams`
-    fn read(params: Params<'_>, role: Option<SwimlaneRole>, levels: &[PriorityLevel]) -> Result<Self> {
+    fn read(
+        params: Params<'_>,
+        role: Option<SwimlaneRole>,
+        levels: &[PriorityLevel],
+    ) -> Result<Self> {
         let [enabled, message, filter, condition] = [
             "firstMessageEnabled",
             "firstMessage",
@@ -120,7 +133,9 @@ impl FirstMessageParams {
             "firstMessageCondition",
         ]
         .map(|name| params.given(name));
-        let touched = [enabled, message, filter, condition].iter().any(Option::is_some);
+        let touched = [enabled, message, filter, condition]
+            .iter()
+            .any(Option::is_some);
         if touched && role.is_some() {
             return decline("To Do and Done start no agent, so they have no first message.");
         }
@@ -233,16 +248,24 @@ fn shown(
         ),
         (
             "firstMessageFilter",
-            json!(task_filter_to_board(column.first_message_filter.as_ref(), levels)),
+            json!(task_filter_to_board(
+                column.first_message_filter.as_ref(),
+                levels
+            )),
         ),
-        ("firstMessageCondition", json!(column.first_message_condition)),
+        (
+            "firstMessageCondition",
+            json!(column.first_message_condition),
+        ),
         ("sessionTarget", json!(column.session_target)),
         ("sessionSpawnStrategy", json!(column.session_spawn_strategy)),
         ("planExitTargetId", json!(column.plan_exit_target_id)),
         ("planApproval", json!(column.plan_approval)),
     ];
     let members = members.into_iter();
-    Ok(members.map(|(name, value)| (name.to_owned(), value)).collect())
+    Ok(members
+        .map(|(name, value)| (name.to_owned(), value))
+        .collect())
 }
 
 const fn no_change(id: String) -> SwimlaneUpdateInput {
@@ -276,7 +299,10 @@ const fn no_change(id: String) -> SwimlaneUpdateInput {
 }
 
 /// `update_column`
-pub(crate) fn update_column(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn update_column(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(column_name) = params.filled("column") else {
         return decline("column is required");
     };
@@ -311,7 +337,10 @@ pub(crate) fn update_column(params: Params<'_>, context: &CommandContext) -> Res
         changed.push("autoCommand");
     }
     updates.auto_command_mode = word(params, "autoCommandMode")?;
-    let message_mode: Option<AutoCommandMode> = updates.auto_command_mode.as_ref().and_then(OrUnknown::known);
+    let message_mode: Option<AutoCommandMode> = updates
+        .auto_command_mode
+        .as_ref()
+        .and_then(OrUnknown::known);
     if message_mode.is_some() {
         changed.push("autoCommandMode");
     }
@@ -452,7 +481,10 @@ fn position_param(params: Params<'_>, existing: &[Swimlane]) -> Result<Option<Nu
 }
 
 /// `create_column`
-pub(crate) fn create_column(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn create_column(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let raw_name = params.value("name").map(|name| to_text(Some(name)));
     let raw_name = trim(raw_name.as_deref().unwrap_or_default());
     if raw_name.is_empty() {
@@ -489,7 +521,11 @@ pub(crate) fn create_column(params: Params<'_>, context: &CommandContext) -> Res
     if session_spawn_strategy.is_none() {
         let target = session_target.as_ref().and_then(OrUnknown::known);
         let usual = target.map(|target| {
-            snap_spawn_strategy_to_target(SessionTarget::Main, target, SessionSpawnStrategy::CreateOrResume)
+            snap_spawn_strategy_to_target(
+                SessionTarget::Main,
+                target,
+                SessionSpawnStrategy::CreateOrResume,
+            )
         });
         session_spawn_strategy = usual.map(Into::into);
     }
@@ -565,7 +601,10 @@ pub(crate) fn create_column(params: Params<'_>, context: &CommandContext) -> Res
 }
 
 /// `delete_column`
-pub(crate) fn delete_column(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn delete_column(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(column_name) = params.filled("column") else {
         return decline("column is required");
     };
@@ -592,8 +631,12 @@ pub(crate) fn delete_column(params: Params<'_>, context: &CommandContext) -> Res
     let transitions = count(
         "SELECT COUNT(*) as count FROM swimlane_transitions WHERE from_swimlane_id = ?1 OR to_swimlane_id = ?1",
     )?;
-    let automations = context.automations(&database).list_for_column(&column.id)?.len();
-    let plan_exits = count("SELECT COUNT(*) as count FROM swimlanes WHERE plan_exit_target_id = ?")?;
+    let automations = context
+        .automations(&database)
+        .list_for_column(&column.id)?
+        .len();
+    let plan_exits =
+        count("SELECT COUNT(*) as count FROM swimlanes WHERE plan_exit_target_id = ?")?;
     swimlanes.delete(&column.id)?;
     drop(database);
     let pruned = context.app.settings.prune_deleted_column(&column.id, name);

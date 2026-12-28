@@ -2,8 +2,8 @@
 
 use kangentic_browser_cdp::selector::QueryAllFields;
 use kangentic_browser_cdp::{
-    DEFAULT_INLINE_BYTE_CEILING, DriverError, ElementScreenshot, ImageFormat, PageDriver, ScreenshotOptions,
-    Started,
+    DEFAULT_INLINE_BYTE_CEILING, DriverError, ElementScreenshot, ImageFormat, PageDriver,
+    ScreenshotOptions, Started,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
@@ -89,8 +89,12 @@ fn screenshot_options(ask: &Ask, default: ImageFormat) -> Result<ScreenshotOptio
     Ok(ScreenshotOptions {
         surface: None,
         format,
-        quality: ask.text("quality").and_then(whole).map(|quality| quality as i64),
-        max_bytes: (limit.filter(|limit| *limit > 0.0)).map(|limit| (limit as u64).saturating_mul(unit)),
+        quality: ask
+            .text("quality")
+            .and_then(whole)
+            .map(|quality| quality as i64),
+        max_bytes: (limit.filter(|limit| *limit > 0.0))
+            .map(|limit| (limit as u64).saturating_mul(unit)),
         inline_ceiling: DEFAULT_INLINE_BYTE_CEILING,
     })
 }
@@ -158,7 +162,9 @@ impl Inspector {
             let member = |name: &str| entry[name].as_str().unwrap_or_default();
             let is_old = |since: &String| js::compare_units(member("ts"), since).is_lt();
             if !since.as_ref().is_some_and(is_old)
-                && level.as_deref().is_none_or(|level| member("level") == level)
+                && level
+                    .as_deref()
+                    .is_none_or(|level| member("level") == level)
             {
                 entries.push(entry);
             }
@@ -200,7 +206,9 @@ pub(super) async fn screenshot_element(window: &MainWindow, ask: &Ask) -> Answer
 
 /// `GET /dom`
 pub(super) async fn dom(page: &PageDriver, ask: &Ask) -> Answer {
-    let selector = ask.parameter("selector").unwrap_or_else(|| "html".to_owned());
+    let selector = ask
+        .parameter("selector")
+        .unwrap_or_else(|| "html".to_owned());
     let Some(node) = page.resolve_selector(&selector).await? else {
         return Err(no_element(&selector));
     };
@@ -290,7 +298,10 @@ async fn measure_all(page: &PageDriver, ask: &Ask, mut fields: QueryAllFields) -
 
 /// `GET /accessibility-tree`
 pub(super) async fn accessibility_tree(page: &PageDriver) -> Answer {
-    let tree = page.accessibility_tree().await.filter(|tree| !tree.is_null());
+    let tree = page
+        .accessibility_tree()
+        .await
+        .filter(|tree| !tree.is_null());
     Ok(Reply::ok(&tree.unwrap_or_else(|| json!({ "nodes": [] }))))
 }
 
@@ -318,7 +329,9 @@ pub(super) async fn react_component(page: &PageDriver, ask: &Ask) -> Answer {
 
 /// `GET /react-tree`
 pub(super) async fn react_tree(page: &PageDriver, ask: &Ask) -> Answer {
-    let root = ask.parameter("rootSelector").unwrap_or_else(|| "body".to_owned());
+    let root = ask
+        .parameter("rootSelector")
+        .unwrap_or_else(|| "body".to_owned());
     let expression = format!(
         "(() => {{
       const bridge = window.__kangenticPreviewReact;
@@ -346,7 +359,9 @@ pub(super) async fn react_recent_renders(page: &PageDriver, ask: &Ask) -> Answer
 
 /// `GET /mutations`
 pub(super) async fn mutations(page: &PageDriver, ask: &Ask) -> Answer {
-    let since_ms = ask.parameter("sinceMs").and_then(|text| js::parse_int(&text));
+    let since_ms = ask
+        .parameter("sinceMs")
+        .and_then(|text| js::parse_int(&text));
     let since_ms = since_ms.filter(|since_ms| since_ms.is_finite());
     let expression = format!(
         "(() => {{

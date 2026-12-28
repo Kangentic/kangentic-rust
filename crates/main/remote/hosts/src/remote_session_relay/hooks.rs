@@ -63,7 +63,8 @@ impl HookFileEvent {
 /// The names the hook script gives its files, by their ending. A host picks no other path on this disk.
 fn is_hook_name(name: &str, ending: &str) -> bool {
     static NAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\d{19}-\d+$", ""));
-    name.strip_suffix(ending).is_some_and(|name| NAME.is_match(name))
+    name.strip_suffix(ending)
+        .is_some_and(|name| NAME.is_match(name))
 }
 
 impl RemoteSessionRelay {
@@ -96,9 +97,9 @@ impl RemoteSessionRelay {
             (HookFolder::Requests, true) => {
                 let relay = relay.clone();
                 // The host is asked now, and the rest follows its answer.
-                tokio::spawn(crate::begin(
-                    async move { relay.claim_request(entry, event).await },
-                ));
+                tokio::spawn(crate::begin(async move {
+                    relay.claim_request(entry, event).await
+                }));
             }
             (HookFolder::Inbox, true) => {
                 let is_stored = lock(&entry.state).stored_records.contains(&event.name);
@@ -126,7 +127,8 @@ impl RemoteSessionRelay {
 
 impl Relay {
     fn write_status(&self, entry: &Entry, content: &str) {
-        let Err(error) = self.write_atomically(&entry.registration.status_output_path, content) else {
+        let Err(error) = self.write_atomically(&entry.registration.status_output_path, content)
+        else {
             return;
         };
         if !(self.deps.is_rename_onto_held_file)(&error) {
@@ -206,7 +208,12 @@ impl Relay {
         }
         let on_host = |name: &String| format!("{}/inbox/{name}", entry.host_hooks_directory);
         let paths = names.iter().map(on_host).collect();
-        if let Err(error) = self.deps.files.remove_files(entry.host_id(), paths, None).await {
+        if let Err(error) = self
+            .deps
+            .files
+            .remove_files(entry.host_id(), paths, None)
+            .await
+        {
             lock(&entry.state).claim_queue.extend(names);
             self.log(&format!(
                 "could not remove stored records from the host for {}: {}",
@@ -264,7 +271,9 @@ impl Relay {
         }
         let (disk, folder) = (self.deps.disk.clone(), entry.local_hooks.responses.clone());
         // No folder is no answer yet.
-        let names = blocking(move || disk.names_in(&folder)).await.unwrap_or_default();
+        let names = blocking(move || disk.names_in(&folder))
+            .await
+            .unwrap_or_default();
         let mut names: Vec<_> = names
             .into_iter()
             .filter(|name| is_hook_name(name, ".res"))
@@ -288,14 +297,18 @@ impl Relay {
 
     /// Whether the answer was sent. One that is too large and has no id to answer is dropped.
     async fn forward_response(&self, entry: &Entry, name: &str) -> Result<bool> {
-        let file = self.deps.platform.join(&[&entry.local_hooks.responses, name]);
+        let file = self
+            .deps
+            .platform
+            .join(&[&entry.local_hooks.responses, name]);
         let (disk, asked) = (self.deps.disk.clone(), file.clone());
         let read = blocking(move || disk.read_text(&asked)).await;
         let mut content = read.map_err(|error| HostError::file(&error, "open", &file))?;
         let target = format!("{}/responses/{name}", entry.host_hooks_directory);
         let raw_bytes = content.len();
         if raw_bytes > RESPONSE_RAW_LIMIT_BYTES {
-            let replacement = oversize_answer(&content, raw_bytes as u64, RESPONSE_RAW_LIMIT_BYTES as u64);
+            let replacement =
+                oversize_answer(&content, raw_bytes as u64, RESPONSE_RAW_LIMIT_BYTES as u64);
             self.log(&format!(
                 "an answer of {raw_bytes} bytes is too large to send to the host for {}",
                 entry.short_id()
@@ -309,7 +322,9 @@ impl Relay {
         let quoted = serde_json::to_string(&content).map_or(usize::MAX, |quoted| quoted.len());
         let (host_id, files) = (entry.host_id(), &self.deps.files);
         if quoted > RESPONSE_JSON_LIMIT_BYTES {
-            files.write_file_raw(host_id, &target, content, 0o600).await?;
+            files
+                .write_file_raw(host_id, &target, content, 0o600)
+                .await?;
         } else {
             let answer = HostFileWrite {
                 path: target,

@@ -25,7 +25,9 @@ pub type PeeksChanged = Box<dyn Fn(IndexMap<String, Vec<String>>) + Send + Sync>
 type Wanted = Option<HashSet<String>>;
 
 fn includes(wanted: &Wanted, session_id: &str) -> bool {
-    wanted.as_ref().is_none_or(|wanted| wanted.contains(session_id))
+    wanted
+        .as_ref()
+        .is_none_or(|wanted| wanted.contains(session_id))
 }
 
 #[derive(Default)]
@@ -142,7 +144,9 @@ impl MonitorPeekTracker {
             return;
         }
         if state.listener.is_none() {
-            state.listener = Some(tokio::spawn(self.0.clone().listen(self.0.sessions.signals())));
+            state.listener = Some(tokio::spawn(
+                self.0.clone().listen(self.0.sessions.signals()),
+            ));
         }
         let mut dirty = std::mem::take(&mut state.dirty);
         dirty.retain(|session_id| state.is_wanted(session_id));
@@ -157,7 +161,10 @@ impl Drop for MonitorPeekTracker {
 }
 
 impl Shared {
-    async fn listen(self: Arc<Self>, mut signals: tokio::sync::mpsc::UnboundedReceiver<SessionSignal>) {
+    async fn listen(
+        self: Arc<Self>,
+        mut signals: tokio::sync::mpsc::UnboundedReceiver<SessionSignal>,
+    ) {
         let mut ticks = interval_at(Instant::now() + SAMPLE_INTERVAL, SAMPLE_INTERVAL);
         ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
@@ -196,7 +203,9 @@ impl Shared {
                 state.last_sent.insert(session_id.clone(), lines.clone());
                 state.dirty.shift_remove(session_id);
             }
-            state.last_sent.retain(|session_id, _| live.contains(session_id));
+            state
+                .last_sent
+                .retain(|session_id, _| live.contains(session_id));
         }
         self.send(peeks);
     }

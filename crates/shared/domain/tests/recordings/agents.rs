@@ -1,7 +1,8 @@
 use kangentic_shared_domain::activity_engine::*;
 use kangentic_shared_domain::agent::*;
 use kangentic_shared_types::{
-    ActivityState, AgentAccount, AgentCapabilities, AppConfigAgent, ModelAliasOption, Number, RateLimitWindow,
+    ActivityState, AgentAccount, AgentCapabilities, AppConfigAgent, ModelAliasOption, Number,
+    RateLimitWindow,
 };
 use serde_json::{Value, json};
 
@@ -50,7 +51,10 @@ fn names_accounts_and_windows() {
 #[test]
 fn knows_when_an_account_can_work_again() {
     each_case("is-live-rate-limit-window", |case| {
-        case.assert_returns(&is_live_rate_limit_window(&case.argument(0), case.argument(1)));
+        case.assert_returns(&is_live_rate_limit_window(
+            &case.argument(0),
+            case.argument(1),
+        ));
     });
     each_case("account-frees-at", |case| {
         case.assert_returns(&account_frees_at(
@@ -138,7 +142,10 @@ fn compares_model_versions() {
         case.assert_returns(&parse_model_family(&case.argument::<String>(0)));
     });
     each_case("compare-model-version", |case| {
-        let order = compare_model_version(&case.argument::<Vec<Number>>(0), &case.argument::<Vec<Number>>(1));
+        let order = compare_model_version(
+            &case.argument::<Vec<Number>>(0),
+            &case.argument::<Vec<Number>>(1),
+        );
         case.assert_returns(&(order as i8));
     });
 }
@@ -150,10 +157,16 @@ fn groups_models_for_the_picker() {
     });
     each_case("plan-model-picker-rows", |case| {
         let aliases: Option<Vec<ModelAliasOption>> = case.argument(1);
-        let rows = plan_model_picker_rows(&case.argument::<Vec<String>>(0), &aliases.unwrap_or_default());
+        let rows = plan_model_picker_rows(
+            &case.argument::<Vec<String>>(0),
+            &aliases.unwrap_or_default(),
+        );
         case.assert_returns(&rows);
         let written: Value = serde_json::to_value(&rows).unwrap();
-        assert_eq!(serde_json::from_value::<ModelPickerRows>(written).unwrap(), rows);
+        assert_eq!(
+            serde_json::from_value::<ModelPickerRows>(written).unwrap(),
+            rows
+        );
     });
     each_case("newer-model-for", |case| {
         case.assert_returns(&newer_model_for(

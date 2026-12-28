@@ -46,7 +46,11 @@ pub fn command_terminal_title(slot: Option<&str>) -> Text {
 
 /// The user's own name for the terminal, or its title in `locale`. For an agent or a log, that is English.
 #[must_use]
-pub fn command_terminal_display_name(label: Option<&str>, slot: Option<&str>, locale: Locale) -> String {
+pub fn command_terminal_display_name(
+    label: Option<&str>,
+    slot: Option<&str>,
+    locale: Locale,
+) -> String {
     match label.map(js::trim) {
         Some(label) if !label.is_empty() => label.to_owned(),
         _ => command_terminal_title(slot).in_language(locale),
@@ -89,9 +93,10 @@ pub const COMMAND_RAIL_COLLAPSED_WIDTH_PX: Number = Number::new(37.0);
 #[must_use]
 pub fn saved_rail_width(width: Option<Number>) -> Number {
     match width.map(Number::get).filter(|width| width.is_finite()) {
-        Some(width) => Number::new(
-            js::round(width).clamp(COMMAND_RAIL_MIN_WIDTH_PX.get(), COMMAND_RAIL_MAX_WIDTH_PX.get()),
-        ),
+        Some(width) => Number::new(js::round(width).clamp(
+            COMMAND_RAIL_MIN_WIDTH_PX.get(),
+            COMMAND_RAIL_MAX_WIDTH_PX.get(),
+        )),
         None => COMMAND_RAIL_DEFAULT_WIDTH_PX,
     }
 }

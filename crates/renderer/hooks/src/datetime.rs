@@ -91,7 +91,8 @@ fn zone_of_the_computer() -> TimeZone {
     let now = Timestamp::now().as_millisecond() as f64;
     LAST.with_borrow_mut(|last| {
         // The clock can have been set back.
-        let holds = |(asked, _): &&mut (f64, TimeZone)| (0.0..ZONE_HOLDS_MS).contains(&(now - *asked));
+        let holds =
+            |(asked, _): &&mut (f64, TimeZone)| (0.0..ZONE_HOLDS_MS).contains(&(now - *asked));
         if let Some((_, zone)) = last.as_mut().filter(holds) {
             return zone.clone();
         }
@@ -171,7 +172,11 @@ impl LocalTime {
     /// `Jan 2, 3:04 AM`, with the year when it is another one than now.
     #[must_use]
     pub fn format_month_day_time<'a>(&self, moment: impl Into<Moment<'a>>) -> String {
-        self.format_month_day_as(moment.into(), DateForm::MonthDayTime, DateForm::YearMonthDayTime)
+        self.format_month_day_as(
+            moment.into(),
+            DateForm::MonthDayTime,
+            DateForm::YearMonthDayTime,
+        )
     }
 
     /// `Jan 2`, with the year when it is another one than now.
@@ -180,11 +185,18 @@ impl LocalTime {
         self.format_month_day_as(moment.into(), DateForm::MonthDay, DateForm::YearMonthDay)
     }
 
-    fn format_month_day_as(&self, moment: Moment<'_>, this_year: DateForm, other_year: DateForm) -> String {
+    fn format_month_day_as(
+        &self,
+        moment: Moment<'_>,
+        this_year: DateForm,
+        other_year: DateForm,
+    ) -> String {
         let Some(clock) = self.read(moment) else {
             return String::new();
         };
-        let is_this_year = self.clock(self.now).is_some_and(|now| now.year() == clock.year());
+        let is_this_year = self
+            .clock(self.now)
+            .is_some_and(|now| now.year() == clock.year());
         format_date(
             self.locale,
             if is_this_year { this_year } else { other_year },
@@ -285,7 +297,9 @@ impl LocalTime {
     /// Every text that can be the widest in a column of [`Self::format_relative_time`], to measure the column.
     #[must_use]
     pub fn relative_time_samples(&self) -> Vec<String> {
-        const COUNTS: [f64; 12] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 11.0, 12.0, 21.0, 23.0, 59.0, 99.0];
+        const COUNTS: [f64; 12] = [
+            1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 11.0, 12.0, 21.0, 23.0, 59.0, 99.0,
+        ];
         const MOST_YEARS: f64 = 99.0;
         let mut samples = vec![self.relative(RelativeStyle::Long, 0.0, RelativeUnit::Second)];
         let mut larger_unit_ms = None;
@@ -293,7 +307,10 @@ impl LocalTime {
             let most = larger_unit_ms.map_or(MOST_YEARS, |larger: f64| js::round(larger / unit_ms));
             larger_unit_ms = Some(unit_ms);
             let mut seen = HashSet::new();
-            let counts = COUNTS.into_iter().filter(|count| *count <= most).chain([most]);
+            let counts = COUNTS
+                .into_iter()
+                .filter(|count| *count <= most)
+                .chain([most]);
             samples.extend(
                 counts
                     .filter(|count| seen.insert(count.to_bits()))
@@ -312,7 +329,11 @@ impl LocalTime {
 
     /// The same, as `16m ago` with [`RelativeStyle::Narrow`].
     #[must_use]
-    pub fn format_time_ago_as<'a>(&self, moment: impl Into<Moment<'a>>, style: RelativeStyle) -> String {
+    pub fn format_time_ago_as<'a>(
+        &self,
+        moment: impl Into<Moment<'a>>,
+        style: RelativeStyle,
+    ) -> String {
         let Some(time) = self.milliseconds(moment.into()) else {
             return String::new();
         };
@@ -335,7 +356,10 @@ impl LocalTime {
         start: impl Into<Moment<'a>>,
         end: impl Into<Moment<'b>>,
     ) -> String {
-        match (self.milliseconds(start.into()), self.milliseconds(end.into())) {
+        match (
+            self.milliseconds(start.into()),
+            self.milliseconds(end.into()),
+        ) {
             (Some(start), Some(end)) => format_duration((end - start).max(0.0)),
             _ => String::new(),
         }

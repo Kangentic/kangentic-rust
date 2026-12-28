@@ -94,7 +94,8 @@ impl Fixture {
     }
 
     fn path_of(&self, folder: &str) -> String {
-        self.repository.at(&format!(".kangentic/worktrees/{folder}"))
+        self.repository
+            .at(&format!(".kangentic/worktrees/{folder}"))
     }
 
     fn has(&self, relative: &str) -> bool {
@@ -130,8 +131,16 @@ impl Fixture {
         self.fake.clock.advance(1_000);
         let before = self.spares();
         let signal = CancellationToken::new();
-        assert!(self.pool.build(&self.project(), inputs, &signal).await.unwrap());
-        let made = self.spares().into_iter().find(|name| !before.contains(name));
+        assert!(
+            self.pool
+                .build(&self.project(), inputs, &signal)
+                .await
+                .unwrap()
+        );
+        let made = self
+            .spares()
+            .into_iter()
+            .find(|name| !before.contains(name));
         made.unwrap()
     }
 
@@ -213,9 +222,14 @@ async fn writes_a_record_as_the_original_does_and_reads_it_back() {
     for base in ["develop", "main"] {
         let mut written = record("spare_0a1b2c3d");
         written.inputs.base_branch = base.to_owned();
-        worktrees.write_spare_record(&project, &written).await.unwrap();
+        worktrees
+            .write_spare_record(&project, &written)
+            .await
+            .unwrap();
         assert_eq!(
-            worktrees.read_spare_record(&project, "spare_0a1b2c3d").await,
+            worktrees
+                .read_spare_record(&project, "spare_0a1b2c3d")
+                .await,
             Some(written)
         );
     }
@@ -245,7 +259,11 @@ async fn a_record_that_is_not_whole_is_none() {
     let folder = "spare_0a1b2c3d";
     let read = async |contents: &str| {
         fixture.plant("spare_0a1b2c3d.json", contents);
-        fixture.fake.worktrees.read_spare_record(&project, folder).await
+        fixture
+            .fake
+            .worktrees
+            .read_spare_record(&project, folder)
+            .await
     };
     let changed = |field: &str, value: Option<Value>| {
         let mut fields = serde_json::to_value(record(folder)).unwrap();
@@ -289,8 +307,16 @@ async fn a_record_that_is_not_whole_is_none() {
             "{field} {value:?}"
         );
     }
-    for value in [None, Some(json!("27500")), Some(json!(null)), Some(json!(true))] {
-        assert_eq!(read(&changed("installMs", value)).await.unwrap().install_ms, None);
+    for value in [
+        None,
+        Some(json!("27500")),
+        Some(json!(null)),
+        Some(json!(true)),
+    ] {
+        assert_eq!(
+            read(&changed("installMs", value)).await.unwrap().install_ms,
+            None
+        );
     }
     // One from before linked folders is a spare without any.
     let old = read(&changed("linkFolders", None)).await.unwrap();
@@ -316,7 +342,11 @@ async fn stops_making_spares_for_a_script_that_takes_half_as_long_again() {
             .await;
     };
     let script = async || {
-        let verdict = fixture.fake.worktrees.read_no_saving_verdict(&project).await;
+        let verdict = fixture
+            .fake
+            .worktrees
+            .read_no_saving_verdict(&project)
+            .await;
         verdict.map(|verdict| verdict.init_script)
     };
     for unusable in [None, Some(0.0), Some(-1.0)] {
@@ -329,7 +359,9 @@ async fn stops_making_spares_for_a_script_that_takes_half_as_long_again() {
     note("npm ci", 0.0, None).await;
     note("yarn install", 16_000.0, Some(24_000.0)).await;
     assert_eq!(script().await.as_deref(), Some("yarn install"));
-    let path = fixture.repository.at(".kangentic/spare-worktrees/no-saving.json");
+    let path = fixture
+        .repository
+        .at(".kangentic/spare-worktrees/no-saving.json");
     let expected = "{\n  \"initScript\": \"yarn install\",\n  \"buildInstallMs\": 24000,\n  \"catchUpMs\": 16000,\n  \
                     \"decidedAt\": \"1970-01-01T00:00:00.000Z\"\n}";
     assert_eq!(std::fs::read_to_string(path).unwrap(), expected);
@@ -437,7 +469,10 @@ async fn a_task_takes_the_spare_where_it_is() {
     let fixture = Fixture::new();
     let spare = fixture.build(&inputs()).await;
     let path = fixture.path_of(&spare);
-    assert_eq!(std::fs::read_to_string(format!("{path}/.env")).unwrap(), "secret");
+    assert_eq!(
+        std::fs::read_to_string(format!("{path}/.env")).unwrap(),
+        "secret"
+    );
     assert_eq!(
         std::fs::read_to_string(format!("{path}/runs.txt"))
             .unwrap()
@@ -450,7 +485,9 @@ async fn a_task_takes_the_spare_where_it_is() {
     let phases = Arc::new(Mutex::new(Vec::new()));
     let told = Arc::clone(&phases);
     let claim = SpareClaim {
-        on_progress: Some(Arc::new(move |phase| told.lock().unwrap().push(phase.to_owned()))),
+        on_progress: Some(Arc::new(move |phase| {
+            told.lock().unwrap().push(phase.to_owned())
+        })),
         ..fixture.claim_of()
     };
     let claimed = fixture.pool.claim(claim).await.unwrap().unwrap();
@@ -465,7 +502,10 @@ async fn a_task_takes_the_spare_where_it_is() {
     assert_eq!(claimed.build_install_ms, Some(0.0));
     assert_eq!(*phases.lock().unwrap(), ["fetching", "creating-worktree"]);
     assert_eq!(git_in(&path, &["branch", "--show-current"]).trim(), BRANCH);
-    assert_eq!(git_in(&path, &["config", "kangentic.baseBranch"]).trim(), "main");
+    assert_eq!(
+        git_in(&path, &["config", "kangentic.baseBranch"]).trim(),
+        "main"
+    );
     assert!(fixture.records().is_empty());
     let is_held = || fixture.fake.worktrees.is_worktree_creation_in_flight(&path);
     assert!(is_held());
@@ -504,7 +544,10 @@ async fn without_a_script_the_spare_moves_to_the_folder_of_the_task() {
     assert_eq!(git_in(&path, &["branch", "--show-current"]).trim(), BRANCH);
     assert_eq!(git_in(&path, &["rev-parse", "HEAD"]).trim(), newest.trim());
     assert_eq!(git_in(&path, &["status", "--porcelain"]), "");
-    assert_eq!(std::fs::read_to_string(format!("{path}/.env")).unwrap(), "secret");
+    assert_eq!(
+        std::fs::read_to_string(format!("{path}/.env")).unwrap(),
+        "secret"
+    );
     assert_eq!(fixture.worktrees_git_knows(), 2);
     drop(claimed);
 
@@ -514,7 +557,12 @@ async fn without_a_script_the_spare_moves_to_the_folder_of_the_task() {
         panic!("no next spare")
     };
     // The folder is taken, so this task keeps the spare's.
-    let claimed = fixture.pool.claim(claim("bbbb2222")).await.unwrap().unwrap();
+    let claimed = fixture
+        .pool
+        .claim(claim("bbbb2222"))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(claimed.result.worktree_folder, *spare);
     assert_eq!(claimed.result.worktree_path, fixture.path_of(spare));
     assert_eq!(fixture.spares().len(), 2);
@@ -545,7 +593,12 @@ async fn a_spare_that_git_does_not_move_stays_and_is_the_tasks() {
     let installed = fixture.build(&plain).await;
     let packages = format!("{}/node_modules/left-pad", fixture.path_of(&installed));
     std::fs::create_dir_all(&packages).unwrap();
-    let claimed = fixture.pool.claim(claim("bbbb2222")).await.unwrap().unwrap();
+    let claimed = fixture
+        .pool
+        .claim(claim("bbbb2222"))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(claimed.result.worktree_folder, installed);
     assert!(std::fs::exists(&packages).unwrap());
 }
@@ -581,7 +634,12 @@ async fn a_spare_with_packages_further_down_stays_where_it_is() {
     // A hook that installs nothing is no reason to stay.
     fixture.repository.write(hook, "#!/bin/sh\nexit 0\n");
     fixture.build(&plain).await;
-    let claimed = fixture.pool.claim(claim("bbbb2222")).await.unwrap().unwrap();
+    let claimed = fixture
+        .pool
+        .claim(claim("bbbb2222"))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(claimed.result.worktree_folder, "7");
 }
 
@@ -589,7 +647,9 @@ async fn a_spare_with_packages_further_down_stays_where_it_is() {
 #[tokio::test]
 async fn a_spare_with_a_link_to_the_projects_packages_moves() {
     let fixture = Fixture::new();
-    fixture.repository.write("node_modules/left-pad/index.js", "");
+    fixture
+        .repository
+        .write("node_modules/left-pad/index.js", "");
     let linked = SpareInputs {
         init_script: String::new(),
         link_node_modules: true,
@@ -622,7 +682,12 @@ async fn a_claim_takes_the_newest_that_nobody_has() {
         referenced_folders: folders(&[&named]),
         ..fixture.claim_of()
     };
-    let alone = fixture.pool.claim(claim("dddd4444")).await.unwrap().unwrap();
+    let alone = fixture
+        .pool
+        .claim(claim("dddd4444"))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(alone.result.worktree_folder, middle);
     let another = fixture.build(&inputs()).await;
     // Two tasks at once, each with its own. Either can be the first in the queue.
@@ -633,7 +698,14 @@ async fn a_claim_takes_the_newest_that_nobody_has() {
     let (first, second) = (first.unwrap().unwrap(), second.unwrap().unwrap());
     let taken = HashSet::from([first.result.worktree_folder, second.result.worktree_folder]);
     assert_eq!(taken, HashSet::from([another, oldest]));
-    assert!(fixture.pool.claim(claim("cccc3333")).await.unwrap().is_none());
+    assert!(
+        fixture
+            .pool
+            .claim(claim("cccc3333"))
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -646,7 +718,8 @@ async fn a_claim_that_cannot_be_leaves_the_spare_ready() {
             .worktrees
             .read_spare_record(&fixture.project(), &spare)
             .await;
-        record.is_some() && git_in(&fixture.path_of(&spare), &["branch", "--show-current"]).is_empty()
+        record.is_some()
+            && git_in(&fixture.path_of(&spare), &["branch", "--show-current"]).is_empty()
     };
     let signal = CancellationToken::new();
     signal.cancel();
@@ -654,7 +727,15 @@ async fn a_claim_that_cannot_be_leaves_the_spare_ready() {
         signal: Some(signal),
         ..fixture.claim_of()
     };
-    assert!(fixture.pool.claim(called_off).await.err().unwrap().is_abort());
+    assert!(
+        fixture
+            .pool
+            .claim(called_off)
+            .await
+            .err()
+            .unwrap()
+            .is_abort()
+    );
     assert!(is_ready().await);
 
     fixture.repository.git(&["branch", BRANCH]);
@@ -721,7 +802,11 @@ async fn a_spare_that_stays_frees_its_branch() {
     fixture.repository.git(&["worktree", "lock", &path]);
     fixture.disk.fail_always("rename", &spare, "EPERM");
     fixture.disk.fail_always("rmdir", &spare, "EPERM");
-    fixture.pool.discard(&fixture.project(), &path).await.unwrap();
+    fixture
+        .pool
+        .discard(&fixture.project(), &path)
+        .await
+        .unwrap();
     assert_eq!(fixture.spares(), [spare]);
     fixture
         .repository
@@ -742,14 +827,14 @@ async fn reports_a_discard_that_goes_wrong_and_not_one_of_a_closed_project() {
 
     let signal = CancellationToken::new();
     let release = signal.clone();
-    let holder =
-        fixture
-            .fake
-            .worktrees
-            .with_git_lock(&project, GitLockOptions::default(), move || async move {
-                release.cancelled().await;
-                Ok::<_, WorktreeError>(())
-            });
+    let holder = fixture.fake.worktrees.with_git_lock(
+        &project,
+        GitLockOptions::default(),
+        move || async move {
+            release.cancelled().await;
+            Ok::<_, WorktreeError>(())
+        },
+    );
     let holder = tokio::spawn(holder);
     tokio::task::yield_now().await;
     let discard = fixture.pool.discard(&project, &outside);
@@ -853,7 +938,9 @@ async fn waits_for_the_scripts_of_tasks_until_it_is_stopped() {
 async fn a_build_stops_for_the_script_of_a_task_and_starts_again() {
     let fixture = Fixture::new();
     let pool = fixture.pool.clone();
-    fixture.disk.on("copyfile", ".env", move || pool.yield_builds());
+    fixture
+        .disk
+        .on("copyfile", ".env", move || pool.yield_builds());
     let hooks = Hooks::with(Some(inputs()));
     fixture.request(&hooks).await;
     assert_eq!(hooks.asked.load(Ordering::SeqCst), 2);
@@ -912,7 +999,10 @@ async fn a_stop_while_a_failed_build_is_discarded_changes_nothing() {
     let cancel = signal.clone();
     // Its first rename is the one that moves it aside.
     fixture.disk.on("rename", "", move || cancel.cancel());
-    let built = fixture.pool.build(&fixture.project(), &failing, &signal).await;
+    let built = fixture
+        .pool
+        .build(&fixture.project(), &failing, &signal)
+        .await;
     assert!(signal.is_cancelled());
     assert!(!built.unwrap());
     assert!(fixture.spares().is_empty());
@@ -924,7 +1014,11 @@ async fn a_spare_that_cannot_be_moved_is_removed() {
     let spare = fixture.build(&inputs()).await;
     fixture.disk.fail_always("rename", &spare, "EPERM");
     let path = fixture.path_of(&spare);
-    fixture.pool.discard(&fixture.project(), &path).await.unwrap();
+    fixture
+        .pool
+        .discard(&fixture.project(), &path)
+        .await
+        .unwrap();
     assert!(fixture.spares().is_empty() && fixture.records().is_empty());
     assert_eq!(fixture.worktrees_git_knows(), 1);
 }
@@ -954,7 +1048,10 @@ async fn makes_no_spare_without_a_base_and_no_claim_without_the_tasks() {
 
     fixture.repository.git(&["branch", "-m", "trunk"]);
     let signal = CancellationToken::new();
-    let built = fixture.pool.build(&fixture.project(), &inputs(), &signal).await;
+    let built = fixture
+        .pool
+        .build(&fixture.project(), &inputs(), &signal)
+        .await;
     assert!(!built.unwrap());
     assert_eq!(fixture.spares(), [spare]);
 }
@@ -971,7 +1068,9 @@ async fn a_spare_knows_how_long_its_script_took_and_a_claim_how_its_fetch_went()
     let (project, inputs, signal) = (fixture.project(), inputs(), CancellationToken::new());
     // The copy before it does not count.
     let clock = Arc::clone(&fixture.fake.clock);
-    fixture.disk.on("copyfile", ".env", move || clock.advance(700));
+    fixture
+        .disk
+        .on("copyfile", ".env", move || clock.advance(700));
     let (built, ()) = tokio::join!(fixture.pool.build(&project, &inputs, &signal), async {
         while_the_script_runs(&fixture).await;
         fixture.fake.clock.advance(1_500);
@@ -1064,7 +1163,12 @@ async fn a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_ne
     assert_eq!(record(), before);
 
     fixture.fake.clock.advance(60_000);
-    let claimed = fixture.pool.claim(fixture.claim_of()).await.unwrap().unwrap();
+    let claimed = fixture
+        .pool
+        .claim(fixture.claim_of())
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(claimed.result.worktree_folder, spare);
     let branch = git_in(&fixture.path_of(&spare), &["branch", "--show-current"]);
     assert_eq!(branch.trim(), BRANCH);
@@ -1139,7 +1243,10 @@ async fn a_discard_that_waits_when_its_project_closes_is_not_reported() {
 
     let held_again = hold_the_queue();
     let nobody = folders(&[]);
-    let (swept, ()) = tokio::join!(fixture.pool.sweep(&project, None, &nobody), close_the_project());
+    let (swept, ()) = tokio::join!(
+        fixture.pool.sweep(&project, None, &nobody),
+        close_the_project()
+    );
     swept.unwrap();
     assert_eq!(fixture.spares().len(), 1);
     assert!(fixture.fake.reports.all().is_empty());
@@ -1157,11 +1264,18 @@ async fn a_sweep_asks_again_who_has_a_spare_before_it_looks_at_the_records() {
     let (counted, taken) = (Arc::clone(&asked), HashSet::from([spare.clone()]));
     let referenced: ReferencedFolders = Arc::new(move || {
         let is_first = counted.fetch_add(1, Ordering::SeqCst) == 0;
-        Ok(if is_first { HashSet::new() } else { taken.clone() })
+        Ok(if is_first {
+            HashSet::new()
+        } else {
+            taken.clone()
+        })
     });
     let (project, inputs) = (fixture.project(), inputs());
     let swept = fixture.pool.sweep(&project, Some(&inputs), &referenced);
     swept.await.unwrap();
     assert_eq!(asked.load(Ordering::SeqCst), 2);
-    assert_eq!((fixture.spares(), fixture.records().len()), (vec![spare], 0));
+    assert_eq!(
+        (fixture.spares(), fixture.records().len()),
+        (vec![spare], 0)
+    );
 }

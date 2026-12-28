@@ -24,7 +24,10 @@ async fn a_key_from_a_window_reaches_the_terminal_at_once_and_counts_as_input() 
         after(1).await;
         let echo = json!({ "type": "data", "sessionId": "session-1", "data": "echo of x" });
         assert_eq!(rig.port.received(), [echo]);
-        assert_eq!(rig.kinds(), ["promptDraft", "userInput", "outputSeen", "data"]);
+        assert_eq!(
+            rig.kinds(),
+            ["promptDraft", "userInput", "outputSeen", "data"]
+        );
     })
     .await;
 }
@@ -68,14 +71,19 @@ async fn a_key_waits_for_the_paste_before_it() {
             unreachable!()
         };
         rig.handle.handle_command(PtyCommand(command));
-        let drained = rig.handle.handle_request("drainWrites", json!({ "ptyId": 1 }));
+        let drained = rig
+            .handle
+            .handle_request("drainWrites", json!({ "ptyId": 1 }));
         rig.port.types("session-1", "k").await;
         assert_eq!(drained.await.unwrap(), Some(json!(true)));
         let written = terminal.written();
         assert!(written.len() > 2);
         assert_eq!(written.concat(), format!("{paste}k"));
         // A terminal that is not there has nothing to wait for.
-        assert_eq!(rig.answer("drainWrites", json!({ "ptyId": 77 })).await, true);
+        assert_eq!(
+            rig.answer("drainWrites", json!({ "ptyId": 77 })).await,
+            true
+        );
     })
     .await;
 }
@@ -85,9 +93,13 @@ async fn a_sealed_terminal_takes_only_what_the_app_writes_directly() {
     on_local_set(async {
         let rig = rig();
         let terminal = rig.spawn(json!({})).await;
-        rig.command(json!({ "type": "sealUserInput", "ptyId": 1 })).await;
-        rig.port.types("session-1", "typed during the exit grace").await;
-        rig.command(enqueue("queued after the seal", "system")).await;
+        rig.command(json!({ "type": "sealUserInput", "ptyId": 1 }))
+            .await;
+        rig.port
+            .types("session-1", "typed during the exit grace")
+            .await;
+        rig.command(enqueue("queued after the seal", "system"))
+            .await;
         rig.command(json!({ "type": "write", "ptyId": 1, "data": "\x1b" }))
             .await;
         assert_eq!(terminal.written(), ["\x1b"]);
@@ -133,7 +145,10 @@ async fn a_window_gets_its_scrollback_between_the_output_before_and_after_it() {
         flush().await;
         assert_eq!(answer, json!({ "sentToPort": true }));
         let received = rig.port.received();
-        let kinds: Vec<_> = received.iter().map(|message| text(&message["type"])).collect();
+        let kinds: Vec<_> = received
+            .iter()
+            .map(|message| text(&message["type"]))
+            .collect();
         assert_eq!(kinds, ["data", "scrollback", "data"]);
         assert_eq!(received[1]["requestId"], 7);
         assert!(text(&received[1]["data"]).contains("pending at the sample"));
@@ -196,10 +211,13 @@ async fn a_window_that_gets_its_port_while_it_waits_has_the_scrollback_there() {
     on_local_set(async {
         let rig = rig();
         let terminal = rig.spawn(json!({})).await;
-        rig.feed(&terminal, "\x1b[?1049h\x1b[2Jheld for the redraw").await;
-        after(15).await;
-        rig.command(json!({ "type": "resizeBuffer", "sessionId": "session-1", "cols": 190, "rows": 30 }))
+        rig.feed(&terminal, "\x1b[?1049h\x1b[2Jheld for the redraw")
             .await;
+        after(15).await;
+        rig.command(
+            json!({ "type": "resizeBuffer", "sessionId": "session-1", "cols": 190, "rows": 30 }),
+        )
+        .await;
         let answer = rig
             .handle
             .handle_request("getScrollbackForRenderer", ask_scrollback(2, 12, true));
@@ -214,7 +232,10 @@ async fn a_window_that_gets_its_port_while_it_waits_has_the_scrollback_there() {
 
 fn drafts(rig: &Rig) -> Vec<Value> {
     let drafts = rig.of("promptDraft");
-    drafts.into_iter().map(|event| event["draft"].clone()).collect()
+    drafts
+        .into_iter()
+        .map(|event| event["draft"].clone())
+        .collect()
 }
 
 async fn draft_of(rig: &Rig, session_id: &str) -> Value {

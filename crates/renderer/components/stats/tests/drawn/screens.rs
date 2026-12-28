@@ -18,7 +18,10 @@ fn told_today(original: &str, shown: &DashboardCase) -> String {
     };
     let projects = payload.per_project.iter().flatten();
     for moment in projects.filter_map(|project| project.last_active_ms) {
-        let clocks = [LocalTime::at(payload.generated_at_ms.get()), LocalTime::now()];
+        let clocks = [
+            LocalTime::at(payload.generated_at_ms.get()),
+            LocalTime::now(),
+        ];
         let [then, today] = clocks.map(|clock| clock.format_relative_time(moment.get()));
         text = text.replace(&format!(">{then}<"), &format!(">{today}<"));
     }

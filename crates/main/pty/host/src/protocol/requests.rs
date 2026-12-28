@@ -4,7 +4,9 @@
 
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_pty_output::process_tag::census::HostMemoryCensusRequest;
-use kangentic_pty_output::process_tag::reap::{StopProcessRequest, TaggedReapRequest, TaskProbeRequest};
+use kangentic_pty_output::process_tag::reap::{
+    StopProcessRequest, TaggedReapRequest, TaskProbeRequest,
+};
 use kangentic_remote_link::protocol::messages::RemoteHostRequest;
 use kangentic_shared_types::{ExitSequenceStep, Number};
 use serde::{Deserialize, Serialize};
@@ -376,6 +378,8 @@ impl HostRequest {
     /// Its parameters as JSON.
     #[must_use]
     pub fn params(&self) -> Value {
-        super::object_of(self).swap_remove("params").unwrap_or_default()
+        super::object_of(self)
+            .swap_remove("params")
+            .unwrap_or_default()
     }
 }

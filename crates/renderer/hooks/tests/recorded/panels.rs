@@ -9,7 +9,8 @@ use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::pop_out_instance_key;
 use kangentic_shared_types::{
-    PopOutDescriptor, PopOutProjectParams, Project, ProjectGroup, Session, SpawnTransientSessionResult,
+    PopOutDescriptor, PopOutProjectParams, Project, ProjectGroup, Session,
+    SpawnTransientSessionResult,
 };
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::use_command_bar::{
@@ -36,7 +37,9 @@ use kangentic_ui_utils_board::dictation_target::{
     FocusedWindow, TerminalView, TerminalWindowLayer, TerminalWindowLayers, WindowContent,
     resolve_focused_window_terminal,
 };
-use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, Toasts, TransientSessionEntry};
+use kangentic_ui_utils_board::open::{
+    PersistentToastInput, TimedToastInput, Toasts, TransientSessionEntry,
+};
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_text::page::Microtasks as _;
@@ -151,7 +154,10 @@ impl PromptHost for BarHost {
         let input = json!({ "projectId": project_id, "boardPromptId": prompt_id });
         self.window.call("sessions.spawnTransient", &[input])
     }
-    fn focus_pop_out(&self, window: PopOutDescriptor) -> LocalBoxFuture<'static, Result<bool, CaughtError>> {
+    fn focus_pop_out(
+        &self,
+        window: PopOutDescriptor,
+    ) -> LocalBoxFuture<'static, Result<bool, CaughtError>> {
         let PopOutDescriptor::CommandTerminal(params) = window else {
             unreachable!("it brings no other window to the front")
         };
@@ -197,8 +203,10 @@ impl HooksWindow for BarHost {
 
 impl CommandBarWindow for BarHost {
     fn wait_for_command_terminal_restore(&self, project_id: &str) -> Answer<bool> {
-        self.window
-            .call("sessions.waitForCommandTerminalRestore", &[json!(project_id)])
+        self.window.call(
+            "sessions.waitForCommandTerminalRestore",
+            &[json!(project_id)],
+        )
     }
     fn focus_pop_out(&self, window: &PopOutDescriptor) {
         drop(PromptHost::focus_pop_out(self, window.clone()));
@@ -239,12 +247,20 @@ impl CommandBarWindow for BarHost {
         prompt_id: &str,
         open_panel: Option<OpenPanel>,
     ) {
-        let (host, project_id, prompt_id) = (self.clone(), project_id.to_owned(), prompt_id.to_owned());
+        let (host, project_id, prompt_id) =
+            (self.clone(), project_id.to_owned(), prompt_id.to_owned());
         let mut start: LocalBoxFuture<'static, ()> = Box::pin(async move {
             let failures = RendererFailures::new(String::new);
             let fields = ipc_failure_toast_fields;
-            start_board_prompt_in_background(&host, &failures, fields, &project_id, &prompt_id, open_panel)
-                .await;
+            start_board_prompt_in_background(
+                &host,
+                &failures,
+                fields,
+                &project_id,
+                &prompt_id,
+                open_panel,
+            )
+            .await;
         });
         // An async function of the original runs up to its first wait at once.
         if start.as_mut().poll(&mut Context::from_waker(Waker::noop())) == Poll::Pending {
@@ -285,7 +301,11 @@ fn set_page(pages: &AppPages, name: &str, is_open: bool) {
     match name {
         "stats" => drop(pages.usage.set(|state| state.stats_open = is_open)),
         "monitor" => drop(pages.monitor.set(|state| state.monitor_open = is_open)),
-        "knowledge-graph" => drop(pages.knowledge_graph.set(|state| state.graph_open = is_open)),
+        "knowledge-graph" => drop(
+            pages
+                .knowledge_graph
+                .set(|state| state.graph_open = is_open),
+        ),
         _ => drop(pages.workflows.set(|state| state.page_open = is_open)),
     }
 }
@@ -365,7 +385,10 @@ fn the_command_terminal_panel() {
                     drawn.bar.replace(Some(CommandBar::new(host.page())));
                     let keybinding = Keybinding::new(shortcuts(&window), "commandBar.toggle");
                     let toggles = bar();
-                    keybinding.update(Rc::new(move |_| toggles.toggle()), KeybindingOptions::default());
+                    keybinding.update(
+                        Rc::new(move |_| toggles.toggle()),
+                        KeybindingOptions::default(),
+                    );
                     toggle.replace(Some(keybinding));
                     drawn.draw_soon();
                 }
@@ -390,7 +413,8 @@ fn the_command_terminal_panel() {
                 "settings" => host.is_settings_open.set(values[0] == true),
                 "terminals" => {
                     let sessions = rows(values.iter().map(read).collect());
-                    host.sessions.set(|state| state.sessions = Shared::new(sessions));
+                    host.sessions
+                        .set(|state| state.sessions = Shared::new(sessions));
                 }
                 "reveal" => {
                     let reveal = CommandTerminalReveal {
@@ -401,8 +425,9 @@ fn the_command_terminal_panel() {
                         .set(|state| state.command_terminal_reveal = Some(Shared::new(reveal)));
                 }
                 "queue" => {
-                    host.sessions
-                        .set(|state| state.request_command_terminal_prompt_launch(text(0), text(1)));
+                    host.sessions.set(|state| {
+                        state.request_command_terminal_prompt_launch(text(0), text(1))
+                    });
                 }
                 "pending" => {
                     host.sessions
@@ -495,7 +520,9 @@ impl CycleWorld {
 
     fn restored(&self, project_id: &str) {
         let listeners = self.restored.borrow().clone();
-        listeners.iter().for_each(|(_, listener)| listener(project_id));
+        listeners
+            .iter()
+            .for_each(|(_, listener)| listener(project_id));
     }
 }
 
@@ -585,7 +612,9 @@ impl CycleHost for CycleWorld {
                     (_, true) => WindowContent::Task {
                         task_id: &window.anchor,
                     },
-                    _ => WindowContent::CommandTerminal { slot: &window.anchor },
+                    _ => WindowContent::CommandTerminal {
+                        slot: &window.anchor,
+                    },
                 }
             };
             TerminalWindowLayer {
@@ -602,7 +631,11 @@ impl CycleHost for CycleWorld {
         let terminal = resolve_focused_window_terminal(&TerminalView {
             layers: TerminalWindowLayers {
                 board: layer(true, &board, &board_windows),
-                command: layer(self.is_command_layer_mounted.get(), &command, &command_windows),
+                command: layer(
+                    self.is_command_layer_mounted.get(),
+                    &command,
+                    &command_windows,
+                ),
                 ..TerminalWindowLayers::default()
             },
             sessions: &sessions,
@@ -631,7 +664,9 @@ impl CycleHost for CycleWorld {
         self.window.note(json!(["task", task_id]));
     }
     fn open_project(&self, project_id: &str) -> LocalBoxFuture<'static, OpenProjectOutcome> {
-        let answer = self.window.call::<String>("projects.open", &[json!(project_id)]);
+        let answer = self
+            .window
+            .call::<String>("projects.open", &[json!(project_id)]);
         Box::pin(async move {
             match answer.await.unwrap().as_str() {
                 "opened" => OpenProjectOutcome::Opened,
@@ -696,7 +731,9 @@ fn the_shortcuts_that_step() {
             let world = Rc::clone(&world);
             Rc::new(move || {
                 world.window.note(json!([name]));
-                world.sessions.set(|state| state.command_bar_visible = is_open);
+                world
+                    .sessions
+                    .set(|state| state.command_bar_visible = is_open);
             })
         };
         let notes = Rc::clone(&window);
@@ -767,8 +804,16 @@ fn the_shortcuts_that_step() {
             }
             "dialog" if values[0] == true => overlay.open(),
             "dialog" => overlay.close(),
-            "hydrated" => drop(world.projects.set(|state| state.hydrated = values[0] == true)),
-            "focus" => drop(world.focus.replace((maybe_text(&values[0]), values[1] == true))),
+            "hydrated" => drop(
+                world
+                    .projects
+                    .set(|state| state.hydrated = values[0] == true),
+            ),
+            "focus" => drop(
+                world
+                    .focus
+                    .replace((maybe_text(&values[0]), values[1] == true)),
+            ),
             "project" => open_project(&values[0]),
             "restored" => world.restored(values[0].as_str().unwrap()),
             "board windows" => take_windows(&world.board, values),
@@ -804,7 +849,9 @@ fn the_shortcuts_that_step() {
                         "mobileTerminalStreamedSessionIds" => {
                             state.mobile_terminal_streamed_session_ids = Shared::new(read(value));
                         }
-                        "remoteDetailTaskIds" => state.remote_detail_task_ids = Shared::new(read(value)),
+                        "remoteDetailTaskIds" => {
+                            state.remote_detail_task_ids = Shared::new(read(value))
+                        }
                         "activeSessionId" => state.active_session_id = maybe_text(value),
                         "commandBarVisible" => state.command_bar_visible = *value == true,
                         other => panic!("no state {other}"),

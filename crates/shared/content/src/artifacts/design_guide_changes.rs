@@ -191,14 +191,21 @@ fn align_rows(rows: Vec<GuideRow>, paragraphs: Vec<String>) -> Vec<AlignedPair> 
         .iter()
         .map(|row| words_of(row.text.as_deref().unwrap_or_default()))
         .collect();
-    let paragraph_words: Vec<_> = paragraphs.iter().map(|paragraph| words_of(paragraph)).collect();
+    let paragraph_words: Vec<_> = paragraphs
+        .iter()
+        .map(|paragraph| words_of(paragraph))
+        .collect();
     let pair_score = |row_index: usize, paragraph_index: usize| {
         let (row, paragraph) = (&rows[row_index], &paragraphs[paragraph_index]);
         if row.text.as_ref() == Some(paragraph) || row.base.as_ref() == Some(paragraph) {
             return SAME_TEXT_SCORE;
         }
         let score = similarity(&row_words[row_index], &paragraph_words[paragraph_index]);
-        if score >= MIN_EDIT_SIMILARITY { score } else { 0.0 }
+        if score >= MIN_EDIT_SIMILARITY {
+            score
+        } else {
+            0.0
+        }
     };
     let scores: Vec<Vec<f64>> = (0..rows.len())
         .map(|row| {
@@ -216,7 +223,9 @@ fn align_rows(rows: Vec<GuideRow>, paragraphs: Vec<String>) -> Vec<AlignedPair> 
             } else {
                 0.0
             };
-            best[row][paragraph] = best[row + 1][paragraph].max(best[row][paragraph + 1]).max(paired);
+            best[row][paragraph] = best[row + 1][paragraph]
+                .max(best[row][paragraph + 1])
+                .max(paired);
         }
     }
     let mut pairs = Vec::new();
@@ -235,7 +244,11 @@ fn align_rows(rows: Vec<GuideRow>, paragraphs: Vec<String>) -> Vec<AlignedPair> 
         } else if is_taken_out {
             pairs.extend(rows_left.next().map(|(_, row)| AlignedPair::TakenOut(row)));
         } else {
-            pairs.extend(paragraphs_left.next().map(|(_, text)| AlignedPair::New(text)));
+            pairs.extend(
+                paragraphs_left
+                    .next()
+                    .map(|(_, text)| AlignedPair::New(text)),
+            );
         }
     }
     pairs.extend(rows_left.map(|(_, row)| AlignedPair::TakenOut(row)));
@@ -322,19 +335,20 @@ pub fn merge_guide_edit(current_text: &str, opened_text: &str, edited_text: &str
         })
         .collect();
     let edits = guide_changes_from_text(&opened, edited_text, &[], None);
-    let current: Vec<DesignGuideRule> = align_rows(guide_rows(&opened, &[]), guide_paragraphs(current_text))
-        .into_iter()
-        .enumerate()
-        .filter_map(|(index, pair)| match pair {
-            AlignedPair::Kept(row, text) => Some((row.id, text)),
-            AlignedPair::New(text) => Some((format!("since-{index}"), text)),
-            AlignedPair::TakenOut(_) => None,
-        })
-        .map(|(key, text)| DesignGuideRule {
-            key: key.into(),
-            text: text.into(),
-        })
-        .collect();
+    let current: Vec<DesignGuideRule> =
+        align_rows(guide_rows(&opened, &[]), guide_paragraphs(current_text))
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, pair)| match pair {
+                AlignedPair::Kept(row, text) => Some((row.id, text)),
+                AlignedPair::New(text) => Some((format!("since-{index}"), text)),
+                AlignedPair::TakenOut(_) => None,
+            })
+            .map(|(key, text)| DesignGuideRule {
+                key: key.into(),
+                text: text.into(),
+            })
+            .collect();
     apply_guide_changes(&current, &edits)
 }
 
@@ -360,7 +374,10 @@ pub fn without_guide_change(
 
 /// Each change with the rule ahead of it, in the guide's order.
 #[must_use]
-pub fn guide_diff(rules: &[DesignGuideRule], changes: &[DesignGuideChange]) -> Vec<DesignGuideDiffEntry> {
+pub fn guide_diff(
+    rules: &[DesignGuideRule],
+    changes: &[DesignGuideChange],
+) -> Vec<DesignGuideDiffEntry> {
     let mut context = None;
     let mut entries = Vec::new();
     for row in guide_rows(rules, changes) {
@@ -500,7 +517,12 @@ mod tests {
             let previous: Vec<DesignGuideChange> = case.argument(2);
             let at: Option<String> = case.argument(3);
             let text: String = case.argument(1);
-            case.assert_returns(&guide_changes_from_text(&rules, &text, &previous, at.as_deref()));
+            case.assert_returns(&guide_changes_from_text(
+                &rules,
+                &text,
+                &previous,
+                at.as_deref(),
+            ));
         }
     }
 

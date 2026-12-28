@@ -3,14 +3,16 @@
 
 use kangentic_artifact_viewer::bridge::messages::board_config;
 use kangentic_shared_types::{
-    BoardPromptSendResultOutcome, ChangesCommentResultOutcome, PRLinkStatus, PrChecksSendResultOutcome,
+    BoardPromptSendResultOutcome, ChangesCommentResultOutcome, PRLinkStatus,
+    PrChecksSendResultOutcome,
 };
 
 use super::board_messages::cell;
 use super::git_messages::{fill_repository, git};
 use super::*;
 
-const HELD: &str = "SELECT message FROM session_messages_sent WHERE status = 'held' ORDER BY rowid DESC";
+const HELD: &str =
+    "SELECT message FROM session_messages_sent WHERE status = 'held' ORDER BY rowid DESC";
 
 async fn write(desktop: &Desktop, sql: &'static str) {
     let write = move |desk: &Desk| {
@@ -32,7 +34,10 @@ async fn a_pull_request_is_looked_for_and_the_head_is_written_down() {
         .send::<task_messages::ResolvePr>(asked.clone())
         .await
         .unwrap();
-    assert_eq!((found.linked, found.reason), (false, PRLinkStatus::NoAnchor));
+    assert_eq!(
+        (found.linked, found.reason),
+        (false, PRLinkStatus::NoAnchor)
+    );
     assert_eq!(found.task.map(|task| task.id), Some(task.id.clone()));
 
     fill_repository(folder);
@@ -46,7 +51,10 @@ async fn a_pull_request_is_looked_for_and_the_head_is_written_down() {
     assert_eq!(head, Some(git(folder, &["rev-parse", "work"])));
     assert_eq!(cell(&desktop, "SELECT pr_url FROM tasks").await, None);
 
-    let checks = desktop.send::<task_messages::ListPrChecks>(asked).await.unwrap();
+    let checks = desktop
+        .send::<task_messages::ListPrChecks>(asked)
+        .await
+        .unwrap();
     assert_eq!(checks, None, "it has no pull request");
 }
 
@@ -63,7 +71,9 @@ async fn a_pull_request_that_conflicts_is_told_to_the_next_agent() {
         .await
         .unwrap_err();
     assert!(
-        refused.to_string().contains("This task has no pull request"),
+        refused
+            .to_string()
+            .contains("This task has no pull request"),
         "{refused}"
     );
 
@@ -77,10 +87,14 @@ async fn a_pull_request_that_conflicts_is_told_to_the_next_agent() {
 
     let conflicts = "UPDATE tasks SET pr_merge_readiness = 'conflicting', base_branch = 'main'";
     write(&desktop, conflicts).await;
-    let sent = desktop.send::<task_messages::SendPrChecks>(asked).await.unwrap();
+    let sent = desktop
+        .send::<task_messages::SendPrChecks>(asked)
+        .await
+        .unwrap();
     assert_eq!(sent.outcome, PrChecksSendResultOutcome::Held);
     assert_eq!(sent.count, kangentic_shared_types::Number::from(1_u32));
-    let expected = "PR #7 conflicts with main. Merge main into this branch and resolve the conflicts.";
+    let expected =
+        "PR #7 conflicts with main. Merge main into this branch and resolve the conflicts.";
     assert_eq!(cell(&desktop, HELD).await.as_deref(), Some(expected));
 }
 
@@ -113,7 +127,9 @@ async fn a_comment_on_lines_waits_for_the_next_agent() {
         .await
         .unwrap_err();
     assert!(
-        refused.to_string().contains("is in Done, where no agent runs"),
+        refused
+            .to_string()
+            .contains("is in Done, where no agent runs"),
         "{refused}"
     );
 }
@@ -123,8 +139,7 @@ async fn a_saved_prompt_waits_with_its_variables_for_the_next_agent() {
     let desktop = start();
     let path = desktop.project_path().await;
     let task = desktop.create("work", "To Do").await;
-    let prompt =
-        json!({ "id": "p", "name": "Say it", "body": "Look at {{title}}.\r\nThen say it.", "icon": "code" });
+    let prompt = json!({ "id": "p", "name": "Say it", "body": "Look at {{title}}.\r\nThen say it.", "icon": "code" });
     let change = json!({ "kind": "create", "prompt": prompt, "scope": "team" });
     let asked = json!({ "projectPath": path, "change": change });
     desktop

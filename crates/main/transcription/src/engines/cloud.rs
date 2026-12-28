@@ -56,7 +56,10 @@ impl TranscriptionEngine for CloudEngine {
         Box::pin(async { Ok(()) })
     }
 
-    fn create_session(&self, _options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError> {
+    fn create_session(
+        &self,
+        _options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError> {
         Ok(Arc::new(CloudSession {
             config: self.config.clone(),
             http: Arc::clone(&self.http),
@@ -147,7 +150,11 @@ fn not_json(body: &str) -> Option<String> {
     let units: Vec<u16> = body.encode_utf16().collect();
     let is_space = |unit: &u16| [0x20, 0x09, 0x0a, 0x0d].contains(unit);
     let start = units.iter().take_while(|unit| is_space(unit)).count();
-    let word = match units.get(start).copied().and_then(|unit| u8::try_from(unit).ok()) {
+    let word = match units
+        .get(start)
+        .copied()
+        .and_then(|unit| u8::try_from(unit).ok())
+    {
         Some(b'{' | b'[' | b'"' | b'-' | b'0'..=b'9') => return None,
         Some(b't') => "true",
         Some(b'f') => "false",
@@ -155,7 +162,9 @@ fn not_json(body: &str) -> Option<String> {
         _ => "",
     };
     let pairs = word.encode_utf16().zip(&units[start..]);
-    let same = pairs.take_while(|(expected, unit)| expected == *unit).count();
+    let same = pairs
+        .take_while(|(expected, unit)| expected == *unit)
+        .count();
     if !word.is_empty() && same == word.len() {
         return None;
     }
@@ -198,7 +207,12 @@ fn encode_wav(frames: &[Vec<i16>]) -> Vec<u8> {
     wav.extend(16_u16.to_le_bytes()); // bits a sample
     wav.extend(b"data");
     wav.extend(data_size.to_le_bytes());
-    wav.extend(frames.iter().flatten().flat_map(|sample| sample.to_le_bytes()));
+    wav.extend(
+        frames
+            .iter()
+            .flatten()
+            .flat_map(|sample| sample.to_le_bytes()),
+    );
     wav
 }
 
@@ -247,7 +261,9 @@ fn authorization(key: &str) -> Result<HeaderValue, String> {
     let end = bytes.iter().rposition(|byte| !b" \t\r\n".contains(byte));
     let trimmed = &bytes[..end.map_or(0, |end| end + 1)];
     if trimmed.iter().any(|byte| b"\r\n\0".contains(byte)) {
-        return Err(format!("Headers.append: \"{value}\" is an invalid header value."));
+        return Err(format!(
+            "Headers.append: \"{value}\" is an invalid header value."
+        ));
     }
     HeaderValue::from_bytes(trimmed).map_err(|_| FETCH_FAILED.to_owned())
 }

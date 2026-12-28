@@ -108,7 +108,10 @@ const fn executables(table: &mut Table, state: State, action: Action, next: Stat
     range(table, 0x1C, 0x1F, state, action, next);
 }
 
-#[expect(clippy::too_many_lines, reason = "one row of xterm's table is one line")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one row of xterm's table is one line"
+)]
 const fn build() -> Table {
     use Action as Do;
     use State as At;
@@ -149,8 +152,19 @@ const fn build() -> Table {
     add(table, 0x7F, At::CsiParam, Do::Ignore, At::CsiParam);
     executables(table, At::CsiIgnore, Do::Execute, At::CsiIgnore);
     executables(table, At::CsiIntermediate, Do::Execute, At::CsiIntermediate);
-    add(table, 0x7F, At::CsiIntermediate, Do::Ignore, At::CsiIntermediate);
-    executables(table, At::EscapeIntermediate, Do::Execute, At::EscapeIntermediate);
+    add(
+        table,
+        0x7F,
+        At::CsiIntermediate,
+        Do::Ignore,
+        At::CsiIntermediate,
+    );
+    executables(
+        table,
+        At::EscapeIntermediate,
+        Do::Execute,
+        At::EscapeIntermediate,
+    );
     add(
         table,
         0x7F,
@@ -179,8 +193,22 @@ const fn build() -> Table {
     add(table, b'_', At::Escape, Do::Clear, At::ApcEntry);
     executables(table, At::ApcEntry, Do::Ignore, At::ApcEntry);
     add(table, 0x7F, At::ApcEntry, Do::Ignore, At::ApcEntry);
-    range(table, 0x20, 0x2F, At::ApcEntry, Do::Collect, At::ApcIntermediate);
-    range(table, 0x30, 0x7E, At::ApcEntry, Do::ApcStart, At::ApcPassthrough);
+    range(
+        table,
+        0x20,
+        0x2F,
+        At::ApcEntry,
+        Do::Collect,
+        At::ApcIntermediate,
+    );
+    range(
+        table,
+        0x30,
+        0x7E,
+        At::ApcEntry,
+        Do::ApcStart,
+        At::ApcPassthrough,
+    );
     range(
         table,
         0x30,
@@ -198,7 +226,13 @@ const fn build() -> Table {
         Do::Collect,
         At::ApcIntermediate,
     );
-    add(table, 0x7F, At::ApcIntermediate, Do::Ignore, At::ApcIntermediate);
+    add(
+        table,
+        0x7F,
+        At::ApcIntermediate,
+        Do::Ignore,
+        At::ApcIntermediate,
+    );
     printables(table, At::ApcPassthrough, Do::ApcPut, At::ApcPassthrough);
     executables(table, At::ApcPassthrough, Do::Ignore, At::ApcPassthrough);
     range(
@@ -209,7 +243,13 @@ const fn build() -> Table {
         Do::ApcPut,
         At::ApcPassthrough,
     );
-    add(table, 0x7F, At::ApcPassthrough, Do::Ignore, At::ApcPassthrough);
+    add(
+        table,
+        0x7F,
+        At::ApcPassthrough,
+        Do::Ignore,
+        At::ApcPassthrough,
+    );
     add(table, 0x1B, At::ApcPassthrough, Do::ApcEnd, At::Ground);
     add(table, 0x9C, At::ApcPassthrough, Do::ApcEnd, At::Ground);
     add(table, 0x18, At::ApcPassthrough, Do::ApcEnd, At::Ground);
@@ -225,7 +265,14 @@ const fn build() -> Table {
     range(table, 0x20, 0x3F, At::CsiIgnore, Do::Ignore, At::CsiIgnore);
     add(table, 0x7F, At::CsiIgnore, Do::Ignore, At::CsiIgnore);
     range(table, 0x40, 0x7E, At::CsiIgnore, Do::Ignore, At::Ground);
-    range(table, 0x20, 0x2F, At::CsiEntry, Do::Collect, At::CsiIntermediate);
+    range(
+        table,
+        0x20,
+        0x2F,
+        At::CsiEntry,
+        Do::Collect,
+        At::CsiIntermediate,
+    );
     range(
         table,
         0x20,
@@ -234,7 +281,14 @@ const fn build() -> Table {
         Do::Collect,
         At::CsiIntermediate,
     );
-    range(table, 0x30, 0x3F, At::CsiIntermediate, Do::Ignore, At::CsiIgnore);
+    range(
+        table,
+        0x30,
+        0x3F,
+        At::CsiIntermediate,
+        Do::Ignore,
+        At::CsiIgnore,
+    );
     range(
         table,
         0x40,
@@ -243,9 +297,23 @@ const fn build() -> Table {
         Do::CsiDispatch,
         At::Ground,
     );
-    range(table, 0x20, 0x2F, At::CsiParam, Do::Collect, At::CsiIntermediate);
+    range(
+        table,
+        0x20,
+        0x2F,
+        At::CsiParam,
+        Do::Collect,
+        At::CsiIntermediate,
+    );
     // The other escape codes.
-    range(table, 0x20, 0x2F, At::Escape, Do::Collect, At::EscapeIntermediate);
+    range(
+        table,
+        0x20,
+        0x2F,
+        At::Escape,
+        Do::Collect,
+        At::EscapeIntermediate,
+    );
     range(
         table,
         0x20,
@@ -271,7 +339,14 @@ const fn build() -> Table {
     add(table, b'P', At::Escape, Do::Clear, At::DcsEntry);
     executables(table, At::DcsEntry, Do::Ignore, At::DcsEntry);
     add(table, 0x7F, At::DcsEntry, Do::Ignore, At::DcsEntry);
-    range(table, 0x20, 0x2F, At::DcsEntry, Do::Collect, At::DcsIntermediate);
+    range(
+        table,
+        0x20,
+        0x2F,
+        At::DcsEntry,
+        Do::Collect,
+        At::DcsIntermediate,
+    );
     range(table, 0x30, 0x3B, At::DcsEntry, Do::Param, At::DcsParam);
     range(table, 0x3C, 0x3F, At::DcsEntry, Do::Collect, At::DcsParam);
     executables(table, At::DcsIgnore, Do::Ignore, At::DcsIgnore);
@@ -280,9 +355,22 @@ const fn build() -> Table {
     add(table, 0x7F, At::DcsParam, Do::Ignore, At::DcsParam);
     range(table, 0x30, 0x3B, At::DcsParam, Do::Param, At::DcsParam);
     range(table, 0x3C, 0x3F, At::DcsParam, Do::Ignore, At::DcsIgnore);
-    range(table, 0x20, 0x2F, At::DcsParam, Do::Collect, At::DcsIntermediate);
+    range(
+        table,
+        0x20,
+        0x2F,
+        At::DcsParam,
+        Do::Collect,
+        At::DcsIntermediate,
+    );
     executables(table, At::DcsIntermediate, Do::Ignore, At::DcsIntermediate);
-    add(table, 0x7F, At::DcsIntermediate, Do::Ignore, At::DcsIntermediate);
+    add(
+        table,
+        0x7F,
+        At::DcsIntermediate,
+        Do::Ignore,
+        At::DcsIntermediate,
+    );
     range(
         table,
         0x20,
@@ -291,7 +379,14 @@ const fn build() -> Table {
         Do::Collect,
         At::DcsIntermediate,
     );
-    range(table, 0x30, 0x3F, At::DcsIntermediate, Do::Ignore, At::DcsIgnore);
+    range(
+        table,
+        0x30,
+        0x3F,
+        At::DcsIntermediate,
+        Do::Ignore,
+        At::DcsIgnore,
+    );
     range(
         table,
         0x40,
@@ -300,11 +395,31 @@ const fn build() -> Table {
         Do::DcsHook,
         At::DcsPassthrough,
     );
-    range(table, 0x40, 0x7E, At::DcsParam, Do::DcsHook, At::DcsPassthrough);
-    range(table, 0x40, 0x7E, At::DcsEntry, Do::DcsHook, At::DcsPassthrough);
+    range(
+        table,
+        0x40,
+        0x7E,
+        At::DcsParam,
+        Do::DcsHook,
+        At::DcsPassthrough,
+    );
+    range(
+        table,
+        0x40,
+        0x7E,
+        At::DcsEntry,
+        Do::DcsHook,
+        At::DcsPassthrough,
+    );
     executables(table, At::DcsPassthrough, Do::DcsPut, At::DcsPassthrough);
     printables(table, At::DcsPassthrough, Do::DcsPut, At::DcsPassthrough);
-    add(table, 0x7F, At::DcsPassthrough, Do::Ignore, At::DcsPassthrough);
+    add(
+        table,
+        0x7F,
+        At::DcsPassthrough,
+        Do::Ignore,
+        At::DcsPassthrough,
+    );
     add(table, 0x1B, At::DcsPassthrough, Do::DcsUnhook, At::Ground);
     add(table, 0x9C, At::DcsPassthrough, Do::DcsUnhook, At::Ground);
     add(table, 0x18, At::DcsPassthrough, Do::DcsUnhook, At::Ground);
@@ -315,8 +430,20 @@ const fn build() -> Table {
     add(table, wide, At::OscString, Do::OscPut, At::OscString);
     add(table, wide, At::CsiIgnore, Do::Ignore, At::CsiIgnore);
     add(table, wide, At::DcsIgnore, Do::Ignore, At::DcsIgnore);
-    add(table, wide, At::DcsPassthrough, Do::DcsPut, At::DcsPassthrough);
-    add(table, wide, At::ApcPassthrough, Do::ApcPut, At::ApcPassthrough);
+    add(
+        table,
+        wide,
+        At::DcsPassthrough,
+        Do::DcsPut,
+        At::DcsPassthrough,
+    );
+    add(
+        table,
+        wide,
+        At::ApcPassthrough,
+        Do::ApcPut,
+        At::ApcPassthrough,
+    );
     built
 }
 

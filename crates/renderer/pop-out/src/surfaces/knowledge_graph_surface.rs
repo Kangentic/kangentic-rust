@@ -8,5 +8,7 @@ pub(crate) fn bootstrap(app: &PopOutApp, life: &Life) {
     drop(app.stores.load_agent_list());
     follow_agent_list(app, life);
     let window = app.clone();
-    life.keep(Subscription::new(move || window.stores.close_knowledge_graph()));
+    life.keep(Subscription::new(move || {
+        window.stores.close_knowledge_graph()
+    }));
 }

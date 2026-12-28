@@ -28,7 +28,9 @@ impl AppThread {
     /// thread has ended, or ends before the answer is there, the answer is an error.
     pub(super) fn ask<Answer: Send + 'static>(
         &self,
-        start: impl FnOnce(&ContextApp) -> LocalBoxFuture<'static, Result<Answer, ToolError>> + Send + 'static,
+        start: impl FnOnce(&ContextApp) -> LocalBoxFuture<'static, Result<Answer, ToolError>>
+        + Send
+        + 'static,
     ) -> BoxFuture<'static, Result<Answer, ToolError>> {
         let (tell, told) = oneshot::channel();
         let work: Work = Box::new(move |app| {

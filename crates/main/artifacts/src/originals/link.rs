@@ -26,7 +26,8 @@ use super::claude_canvas::original_from_claude_canvas;
 use super::file::wrapper_page;
 use crate::error::{Result, refused};
 use crate::live_page::{
-    LivePage, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, frame_below, on_snapshot_page,
+    LivePage, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, frame_below,
+    on_snapshot_page,
 };
 use crate::page_copy::saved_frame;
 use crate::pictures::{PicturePngs, PicturePurpose};
@@ -45,7 +46,8 @@ pub const FIGMA_PICTURE_FILE: &str = "figma.png";
 // The page runs these, so they stay JavaScript.
 /// Where a page landed, how it answered, and whether it asks for a password.
 pub const PAGE_ANSWER_SCRIPT: &str = include_str!("../scripts/page-answer.js").trim_ascii_end();
-pub const FRAME_ADDRESSES_SCRIPT: &str = "[...document.querySelectorAll('iframe')].map((frame) => frame.src)";
+pub const FRAME_ADDRESSES_SCRIPT: &str =
+    "[...document.querySelectorAll('iframe')].map((frame) => frame.src)";
 
 /// What became of a link.
 #[derive(Clone)]
@@ -92,7 +94,8 @@ fn is_claude_content(address: &str) -> Option<Url> {
 
 /// `findClaudeContentFrame(main)`. The page claude.ai warms up with is blank, and is never the one.
 async fn find_claude_content_frame(main: &dyn PageFrame) -> Result<Option<Arc<dyn PageFrame>>> {
-    let is_it = |url: &str| is_claude_content(url).is_some_and(|url| url.path() != CLAUDE_WARM_UP_PATH);
+    let is_it =
+        |url: &str| is_claude_content(url).is_some_and(|url| url.path() != CLAUDE_WARM_UP_PATH);
     frame_below(main, is_it).await
 }
 
@@ -100,7 +103,11 @@ async fn find_claude_content_frame(main: &dyn PageFrame) -> Result<Option<Arc<dy
 ///
 /// # Errors
 /// Never: a manifest always has a JSON form.
-pub fn figma_original(url: &Url, picture: Option<Vec<u8>>, page_title: &str) -> Result<OriginalInput> {
+pub fn figma_original(
+    url: &Url,
+    picture: Option<Vec<u8>>,
+    page_title: &str,
+) -> Result<OriginalInput> {
     static TITLE_ENDING: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"\s*[|\u2013-]\s*Figma\s*$", "i"));
     let from_path = || {
@@ -181,7 +188,10 @@ pub async fn judge_page(page: &dyn LivePage, link: &Url) -> PageJudgement {
     let Ok(answer) = page.main_frame().evaluate(PAGE_ANSWER_SCRIPT).await else {
         return PageJudgement::Opened;
     };
-    if answer["status"].as_f64().is_some_and(|status| status >= 400.0) {
+    if answer["status"]
+        .as_f64()
+        .is_some_and(|status| status >= 400.0)
+    {
         return PageJudgement::Unopened;
     }
     let asks_for_password = answer["asksForPassword"] == Value::Bool(true);
@@ -218,8 +228,16 @@ pub struct LinkOriginals {
 
 impl LinkOriginals {
     #[must_use]
-    pub const fn new(pages: Arc<dyn SnapshotPages>, pngs: PicturePngs, layout: ClaudeLayoutReports) -> Self {
-        Self { pages, pngs, layout }
+    pub const fn new(
+        pages: Arc<dyn SnapshotPages>,
+        pngs: PicturePngs,
+        layout: ClaudeLayoutReports,
+    ) -> Self {
+        Self {
+            pages,
+            pngs,
+            layout,
+        }
     }
 
     /// `originalFromAnyLink(input)`
@@ -316,7 +334,10 @@ impl LinkOriginals {
     }
 
     /// `claudeContentFrame(guest)`: waits for the frame while the page has one on the way.
-    async fn claude_content_frame(&self, page: &dyn SnapshotPage) -> Result<Option<Arc<dyn PageFrame>>> {
+    async fn claude_content_frame(
+        &self,
+        page: &dyn SnapshotPage,
+    ) -> Result<Option<Arc<dyn PageFrame>>> {
         let main = page.main_frame();
         let started = Instant::now();
         let mut last_held = started;
@@ -337,7 +358,8 @@ impl LinkOriginals {
             sleep(CLAUDE_FRAME_POLL).await;
         }
         if holds_frame && !page.is_destroyed() {
-            self.layout.report(ClaudeLayoutAssumption::ContentFrameTimeout);
+            self.layout
+                .report(ClaudeLayoutAssumption::ContentFrameTimeout);
         }
         Ok(None)
     }

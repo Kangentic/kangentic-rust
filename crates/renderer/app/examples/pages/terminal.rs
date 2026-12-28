@@ -8,12 +8,16 @@ use dioxus::prelude::*;
 use kangentic_shared_types::{AppConfigTerminal, Number};
 use kangentic_ui_app::hooks::use_terminal::theme::resolve_terminal_background;
 use kangentic_ui_app::hooks::use_terminal::{ReloadOptions, TerminalOptions, use_terminal};
-use kangentic_ui_app::hooks::use_terminal_refit::{RefitOptions, RefitTerminal, use_terminal_refit};
+use kangentic_ui_app::hooks::use_terminal_refit::{
+    RefitOptions, RefitTerminal, use_terminal_refit,
+};
 use kangentic_ui_app::use_terminal_page;
 use kangentic_ui_common::page::{self, Frame, Timeout};
 use kangentic_ui_common::portal::Portal;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
+use kangentic_ui_hooks::use_deferred_terminal_init::{
+    TerminalInitCallbacks, use_deferred_terminal_init,
+};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
@@ -61,11 +65,13 @@ pub fn ShownTerminal(walked: Value, app: Same) -> Element {
             let mut is_settled = is_settled;
             is_settled.set(true);
         })),
-        may_take_arrival_focus: Some(Rc::new(move |site: ArrivalFocusSite, _: Option<&HtmlElement>| {
-            let _screens = arrives.enter();
-            told.call(("arrival", json!(site)));
-            may_focus
-        })),
+        may_take_arrival_focus: Some(Rc::new(
+            move |site: ArrivalFocusSite, _: Option<&HtmlElement>| {
+                let _screens = arrives.enter();
+                told.call(("arrival", json!(site)));
+                may_focus
+            },
+        )),
         link_browser: None,
     });
     let mut element = use_signal(|| None::<HtmlElement>);
@@ -142,8 +148,8 @@ pub fn ShownTerminal(walked: Value, app: Same) -> Element {
         "read" => {
             let shown = captures.capture(session_id.as_deref());
             let grid = acts.dimensions();
-            let has_keyboard =
-                page::focused().is_some_and(|focused| focused.closest(".xterm").is_ok_and(|of| of.is_some()));
+            let has_keyboard = page::focused()
+                .is_some_and(|focused| focused.closest(".xterm").is_ok_and(|of| of.is_some()));
             told.call((
                 "screen",
                 json!({

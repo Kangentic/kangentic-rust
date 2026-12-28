@@ -11,9 +11,9 @@ use kangentic_shared_types::{
     BrowserAnnotationDraft, BrowserAnnotationStroke, BrowserCrashKind, BrowserPickedElement,
 };
 use kangentic_ui_browser::annotations::annotation_model::{
-    SharedSession, activate, add_stroke, can_start_next, can_undo_last_mark, remove_annotation, remove_item,
-    replace_capture, same_page, sendable_annotations, session_from_draft, session_to_draft, set_note,
-    start_next, stroke_joins_drawing, toggle_element, undo_last_mark,
+    SharedSession, activate, add_stroke, can_start_next, can_undo_last_mark, remove_annotation,
+    remove_item, replace_capture, same_page, sendable_annotations, session_from_draft,
+    session_to_draft, set_note, start_next, stroke_joins_drawing, toggle_element, undo_last_mark,
 };
 use kangentic_ui_browser::browser_badge_kind::browser_badge_kind;
 use kangentic_ui_browser::browser_empty_state::normalize_url;
@@ -52,7 +52,9 @@ impl Edit {
             ..
         } = self;
         match self.edit.as_str() {
-            "toggle" => toggle_element(session, self.element.clone().unwrap(), url, create_id, note),
+            "toggle" => {
+                toggle_element(session, self.element.clone().unwrap(), url, create_id, note)
+            }
             "stroke" => add_stroke(session, self.stroke.clone().unwrap(), url, create_id, note),
             "undo" => undo_last_mark(session),
             "remove-item" => remove_item(session, annotation, &self.item),
@@ -151,7 +153,8 @@ fn the_badge_of_the_browser_button() {
 #[test]
 fn the_address_a_pane_opens_on() {
     for case in cases("resolve-url") {
-        let (task, project): (Option<String>, Option<String>) = (case.argument(0), case.argument(1));
+        let (task, project): (Option<String>, Option<String>) =
+            (case.argument(0), case.argument(1));
         case.assert_returns(&resolve_browser_url(task.as_deref(), project.as_deref()));
     }
 }

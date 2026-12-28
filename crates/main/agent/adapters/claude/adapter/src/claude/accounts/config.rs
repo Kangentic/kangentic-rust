@@ -88,8 +88,13 @@ fn user_field_value(field: &str, value: &Value) -> Option<Value> {
     match value {
         Value::Null => None,
         Value::Array(items) => {
-            let is_ours = |item: &&Value| field == APPROVED_SERVERS && **item == KANGENTIC_MCP_SERVER;
-            let mut items: Vec<Value> = items.iter().filter(|item| !is_ours(item)).cloned().collect();
+            let is_ours =
+                |item: &&Value| field == APPROVED_SERVERS && **item == KANGENTIC_MCP_SERVER;
+            let mut items: Vec<Value> = items
+                .iter()
+                .filter(|item| !is_ours(item))
+                .cloned()
+                .collect();
             if items.iter().all(Value::is_string) {
                 items.sort_by(|left, right| {
                     let (left, right) = (left.as_str(), right.as_str());
@@ -109,7 +114,10 @@ fn add_project_parts(parts: &mut Record, folder: &str, entry: &Value) {
         return;
     };
     for field in PROJECT_USER_FIELDS {
-        if let Some(value) = entry.get(field).and_then(|value| user_field_value(field, value)) {
+        if let Some(value) = entry
+            .get(field)
+            .and_then(|value| user_field_value(field, value))
+        {
             parts.insert(format!("projects/{folder}/{field}"), value);
         }
     }
@@ -238,7 +246,11 @@ fn settings_from_parts(parts: Record) -> Record {
 /// The `settings.json` of an account: the default home's, with each part that only the account changed as the account
 /// has it. Its own rules come after the home's.
 #[must_use]
-pub fn derive_claude_settings(source: &Record, current: &Record, context: &DeriveContext) -> Record {
+pub fn derive_claude_settings(
+    source: &Record,
+    current: &Record,
+    context: &DeriveContext,
+) -> Record {
     if context.account_own_parts.is_empty() {
         return source.clone();
     }
@@ -293,7 +305,11 @@ fn merged_projects(own: &Record, home: &Record, context: &mut DeriveContext) -> 
 /// The `.claude.json` of an account: every answer of the default home, and the account's own login and caches. An MCP
 /// server the home had and removed goes from the account too.
 #[must_use]
-pub fn derive_claude_account_state(source: &Record, current: &Record, context: &mut DeriveContext) -> Record {
+pub fn derive_claude_account_state(
+    source: &Record,
+    current: &Record,
+    context: &mut DeriveContext,
+) -> Record {
     let mut next = current.clone();
     for (key, value) in source {
         if is_account_bound(key) {
@@ -301,7 +317,9 @@ pub fn derive_claude_account_state(source: &Record, current: &Record, context: &
         }
         let both = value.as_object().zip(json::object(current, key));
         let value = match both {
-            Some((home, own)) if key == "projects" => Value::Object(merged_projects(own, home, context)),
+            Some((home, own)) if key == "projects" => {
+                Value::Object(merged_projects(own, home, context))
+            }
             Some((home, own)) if key == "mcpServers" => Value::Object(merged(own, home)),
             _ => value.clone(),
         };

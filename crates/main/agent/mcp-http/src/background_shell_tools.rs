@@ -31,7 +31,9 @@ fn describe_outcome(entry: &BackgroundShellServiceOutcome) -> String {
     let shell_id = &entry.shell_id;
     match entry.outcome {
         ServiceMark::Marked => {
-            format!("{shell_id}: marked as a service. It keeps running, and the task no longer waits on it.")
+            format!(
+                "{shell_id}: marked as a service. It keeps running, and the task no longer waits on it."
+            )
         }
         ServiceMark::AlreadyMarked => format!("{shell_id}: already marked as a service."),
         ServiceMark::Pending => format!(
@@ -40,7 +42,11 @@ fn describe_outcome(entry: &BackgroundShellServiceOutcome) -> String {
     }
 }
 
-fn mark(sessions: &dyn BackgroundShellSessions, caller: Option<&str>, shell_ids: &[String]) -> ToolResult {
+fn mark(
+    sessions: &dyn BackgroundShellSessions,
+    caller: Option<&str>,
+    shell_ids: &[String],
+) -> ToolResult {
     let malformed: Vec<_> = shell_ids
         .iter()
         .filter(|shell_id| !looks_like_shell_id(shell_id))
@@ -60,9 +66,9 @@ fn mark(sessions: &dyn BackgroundShellSessions, caller: Option<&str>, shell_ids:
     let unique: IndexSet<String> = shell_ids.iter().cloned().collect();
     let unique: Vec<String> = unique.into_iter().collect();
     match sessions.mark_background_shells_as_services(caller, &unique) {
-        None => {
-            ToolResult::error("Kangentic has no running session for this connection, so nothing was changed.")
-        }
+        None => ToolResult::error(
+            "Kangentic has no running session for this connection, so nothing was changed.",
+        ),
         Some(outcomes) => {
             let lines: Vec<_> = outcomes.iter().map(describe_outcome).collect();
             ToolResult::text(lines.join("\n"))

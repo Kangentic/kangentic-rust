@@ -59,9 +59,15 @@ fn picks_the_language_to_start_in() {
 fn offers_the_systems_language_once() {
     each_case("compute-language-suggestion", |case| {
         let input: Value = case.argument(0);
-        let list = |key: &str| -> Option<Vec<String>> { serde_json::from_value(input[key].clone()).unwrap() };
-        let shipped: Option<Vec<Locale>> = list("shippedLocales")
-            .map(|codes| codes.iter().filter_map(|code| Locale::from_code(code)).collect());
+        let list = |key: &str| -> Option<Vec<String>> {
+            serde_json::from_value(input[key].clone()).unwrap()
+        };
+        let shipped: Option<Vec<Locale>> = list("shippedLocales").map(|codes| {
+            codes
+                .iter()
+                .filter_map(|code| Locale::from_code(code))
+                .collect()
+        });
         let suggestion = compute_language_suggestion(LanguageSuggestionInput {
             system_languages: &list("systemLanguages").unwrap(),
             has_display_language: !input["displayLanguage"].is_null(),

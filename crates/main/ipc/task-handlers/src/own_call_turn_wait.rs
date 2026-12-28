@@ -34,7 +34,11 @@ pub struct OwnCall {
 impl OwnCalls {
     /// `markOwnCallSession`
     pub fn mark(&self, session_id: &str) -> OwnCall {
-        *self.0.borrow_mut().entry(session_id.to_owned()).or_default() += 1;
+        *self
+            .0
+            .borrow_mut()
+            .entry(session_id.to_owned())
+            .or_default() += 1;
         OwnCall {
             calls: self.clone(),
             session_id: session_id.to_owned(),

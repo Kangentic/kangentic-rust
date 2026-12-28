@@ -23,7 +23,9 @@ impl CommitHistory for Git {
         reference: &'call str,
         sha: &'call str,
     ) -> BoxFuture<'call, Option<bool>> {
-        Box::pin(Self::is_sha_contained_in_ref(self, repo_cwd, reference, sha))
+        Box::pin(Self::is_sha_contained_in_ref(
+            self, repo_cwd, reference, sha,
+        ))
     }
 }
 

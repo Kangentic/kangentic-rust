@@ -18,8 +18,8 @@ use super::flat::{FlatCanvas, new_canvas};
 use super::gl::GlCanvas;
 use super::listen::{Listener, Order};
 use super::terminal::{
-    Clock, Event, Inner, Painter, RESTORE_WAIT, Shown, Surface, Watch, atlas_for, measure, size_of_cell,
-    style, window_of,
+    Clock, Event, Inner, Painter, RESTORE_WAIT, Shown, Surface, Watch, atlas_for, measure,
+    size_of_cell, style, window_of,
 };
 use super::timers::timers_of;
 use crate::draw::atlas::Glyphs;
@@ -121,7 +121,10 @@ impl Inner {
             let style = [("width", width.as_str()), ("height", height.as_str())];
             set_style(canvas, &style);
             set_style(&self.elements.screen, &style);
-            let (width, height) = (columns as u32 * size.cell_width, rows as u32 * size.cell_height);
+            let (width, height) = (
+                columns as u32 * size.cell_width,
+                rows as u32 * size.cell_height,
+            );
             // Setting a canvas's size empties it, also when it stays the same.
             if (canvas.width(), canvas.height()) != (width, height) {
                 canvas.set_width(width);
@@ -135,7 +138,10 @@ impl Inner {
         };
         if size.is_known() {
             let (width, height) = size.cell_on_page();
-            set_style(&self.elements.bar, &[("height", &pixels(rows as f64 * height))]);
+            set_style(
+                &self.elements.bar,
+                &[("height", &pixels(rows as f64 * height))],
+            );
             self.act(|view| view.set_cell_size(width, height));
         }
     }
@@ -288,8 +294,9 @@ impl Inner {
             Order::Usual,
             move |_: &web_sys::Event| {
                 if let Some(inner) = inner.upgrade()
-                    && window_of(&inner.document)
-                        .is_ok_and(|window| window.device_pixel_ratio().to_bits() != ratio.to_bits())
+                    && window_of(&inner.document).is_ok_and(|window| {
+                        window.device_pixel_ratio().to_bits() != ratio.to_bits()
+                    })
                 {
                     inner.take_ratio();
                 }
@@ -311,9 +318,10 @@ impl Inner {
         let inner = self.itself.clone();
         let on_seen = Closure::<dyn FnMut(Array)>::new(move |entries: Array| {
             let entry = entries.get(entries.length().wrapping_sub(1));
-            if let (Some(inner), Some(entry)) =
-                (inner.upgrade(), entry.dyn_ref::<IntersectionObserverEntry>())
-            {
+            if let (Some(inner), Some(entry)) = (
+                inner.upgrade(),
+                entry.dyn_ref::<IntersectionObserverEntry>(),
+            ) {
                 inner.set_hidden(!entry.is_intersecting());
             }
         });
@@ -323,7 +331,9 @@ impl Inner {
         let inner = self.itself.clone();
         let on_sized = Closure::<dyn FnMut(Array)>::new(move |entries: Array| {
             let entry = entries.get(0);
-            if let (Some(inner), Some(entry)) = (inner.upgrade(), entry.dyn_ref::<ResizeObserverEntry>()) {
+            if let (Some(inner), Some(entry)) =
+                (inner.upgrade(), entry.dyn_ref::<ResizeObserverEntry>())
+            {
                 inner.take_canvas_size(entry);
             }
         });
@@ -417,11 +427,13 @@ impl Inner {
                 &elements.slider,
                 &[("top", &pixels(bar.top)), ("height", &pixels(bar.height))],
             );
-            elements.bar.set_class_name(match (bar.is_shown, bar.fades) {
-                (true, _) => "xterm-visible xterm-scrollbar xterm-vertical",
-                (false, true) => "xterm-invisible xterm-scrollbar xterm-vertical xterm-fade",
-                (false, false) => "xterm-invisible xterm-scrollbar xterm-vertical",
-            });
+            elements
+                .bar
+                .set_class_name(match (bar.is_shown, bar.fades) {
+                    (true, _) => "xterm-visible xterm-scrollbar xterm-vertical",
+                    (false, true) => "xterm-invisible xterm-scrollbar xterm-vertical xterm-fade",
+                    (false, false) => "xterm-invisible xterm-scrollbar xterm-vertical",
+                });
         }
         // Only a bad class name makes these fail.
         let toggle = |element: &web_sys::HtmlElement, name: &str, is_on: bool| {
@@ -543,7 +555,8 @@ impl Inner {
         self.elements.root.remove();
         // A 2D canvas of one pixel takes the place, so the graphics card's memory is free at once.
         if let Ok(flat) = FlatCanvas::new(&self.document) {
-            let old = std::mem::replace(&mut self.painter.borrow_mut().surface, Surface::Flat(flat));
+            let old =
+                std::mem::replace(&mut self.painter.borrow_mut().surface, Surface::Flat(flat));
             old.remove();
         }
     }

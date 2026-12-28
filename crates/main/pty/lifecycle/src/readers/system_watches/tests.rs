@@ -53,9 +53,10 @@ type Told = Rc<RefCell<Vec<WatchEvent>>>;
 fn listen(main: &MainThread, path: &Path) -> io::Result<(Told, Box<dyn Any>)> {
     let told = Told::default();
     let log = told.clone();
-    let handle = main
-        .watches
-        .watch(text(path), Box::new(move |event| log.borrow_mut().push(event)))?;
+    let handle = main.watches.watch(
+        text(path),
+        Box::new(move |event| log.borrow_mut().push(event)),
+    )?;
     Ok((told, handle))
 }
 
@@ -68,7 +69,8 @@ fn changes_are_told_after_the_folder_was_deleted_and_made_again() {
         fs::write(&status, "").unwrap();
         let changes = Rc::new(Cell::new(0));
         let count = changes.clone();
-        let mut options = FileWatcherOptions::new(text(&status), move || count.set(count.get() + 1));
+        let mut options =
+            FileWatcherOptions::new(text(&status), move || count.set(count.get() + 1));
         options.debounce = Duration::from_millis(10);
         options.poll_interval = Duration::from_millis(50);
         let _watcher = FileWatcher::new(main.clone(), options);
@@ -79,7 +81,10 @@ fn changes_are_told_after_the_folder_was_deleted_and_made_again() {
         fs::remove_dir_all(&session).unwrap();
         fs::create_dir(&session).unwrap();
         fs::write(&status, r#"{"second":2}"#).unwrap();
-        wait_for(&main, "the write after the delete", || changes.get() > before).await;
+        wait_for(&main, "the write after the delete", || {
+            changes.get() > before
+        })
+        .await;
     });
 }
 
@@ -90,7 +95,8 @@ fn a_file_that_appears_later_is_told() {
         let changes = Rc::new(Cell::new(0));
         let count = changes.clone();
         // No poll in the time of the test, so only the watch on the folder can tell.
-        let mut options = FileWatcherOptions::new(text(&status), move || count.set(count.get() + 1));
+        let mut options =
+            FileWatcherOptions::new(text(&status), move || count.set(count.get() + 1));
         options.poll_interval = Duration::from_mins(10);
         let _watcher = FileWatcher::new(main.clone(), options);
         fs::write(&status, r#"{"late":true}"#).unwrap();

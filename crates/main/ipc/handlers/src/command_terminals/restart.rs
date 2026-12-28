@@ -128,7 +128,10 @@ impl Ended {
         started
     }
 
-    async fn start_after_exit(&self, options: StartAgainOptions) -> Result<Option<StartedAgain>, Failure> {
+    async fn start_after_exit(
+        &self,
+        options: StartAgainOptions,
+    ) -> Result<Option<StartedAgain>, Failure> {
         self.exited.clone().await;
         if self.is_settled.get() {
             return Ok(None);
@@ -161,7 +164,10 @@ impl Ended {
         };
         let started = self.terminals.start(input, Some(restore)).await?.session;
         if self.is_stopped.get() {
-            self.terminals.parts.sessions.end_terminal(&started.id, false);
+            self.terminals
+                .parts
+                .sessions
+                .end_terminal(&started.id, false);
             return Ok(None);
         }
         Ok(Some(StartedAgain {
@@ -177,7 +183,10 @@ impl EndedRestart for EndedForRestart {
         self.0.session.account_id.clone()
     }
 
-    fn start_again(&self, account_id: Option<&str>) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn start_again(
+        &self,
+        account_id: Option<&str>,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let ended = self.clone();
         let options = StartAgainOptions {
             account_id: account_id.map(str::to_owned),
@@ -213,7 +222,8 @@ impl CommandTerminals {
             session_start_context: to.session_start_context,
         };
         let started = ended.start_with(options).await;
-        let moved = started.is_some_and(|started| started.account_id.as_ref() == Some(&to.account_id));
+        let moved =
+            started.is_some_and(|started| started.account_id.as_ref() == Some(&to.account_id));
         Ok(if moved {
             RestartOutcome::Moved
         } else {
@@ -271,12 +281,15 @@ impl CommandTerminals {
         if !self.can_restart_in_slot(&session) {
             return Ok(TerminalRestartEnd::Failed);
         }
-        let conversation = conversation_of(&session).filter(|_| session.has_user_input == Some(true));
+        let conversation =
+            conversation_of(&session).filter(|_| session.has_user_input == Some(true));
         let Some(agent_session_id) = conversation.map(str::to_owned) else {
             return Ok(TerminalRestartEnd::Deferred);
         };
         let slot = slot_of(&session).map(str::to_owned);
-        let Some(slot) = slot.filter(|_| self.restartability(session_id) == Restartability::Restart) else {
+        let Some(slot) =
+            slot.filter(|_| self.restartability(session_id) == Restartability::Restart)
+        else {
             return Ok(TerminalRestartEnd::Failed);
         };
         if !still_safe()? {
@@ -301,9 +314,13 @@ impl CommandTerminals {
         let reservation = match self.reserve_again(project_id, &slot) {
             Ok(reservation) => reservation,
             Err(error) => {
-                parts.history.settle_resume(project_id, &agent_session_id, None);
+                parts
+                    .history
+                    .settle_resume(project_id, &agent_session_id, None);
                 let reason = code_or(&*error, || "unknown".to_owned());
-                tracing::warn!("[COMMAND_TERMINAL] {short_id} lost its slot while restarting: {reason}");
+                tracing::warn!(
+                    "[COMMAND_TERMINAL] {short_id} lost its slot while restarting: {reason}"
+                );
                 return Ok(TerminalRestartEnd::Failed);
             }
         };
@@ -334,7 +351,9 @@ impl CommandTerminals {
             Default::default()
         };
         let sessions = parts.sessions.list();
-        parts.slots.reserve(&sessions, project_id, Some(slot), on_host)
+        parts
+            .slots
+            .reserve(&sessions, project_id, Some(slot), on_host)
     }
 
     /// `stopCommandTerminalMove`: the user stopped a terminal that a restart had ended already, so it does not come

@@ -78,7 +78,10 @@ async fn a_window_reads_a_real_terminal_to_its_end_across_a_rejoin() {
     });
 
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
-    let (mut view, input) = window.join_terminal(terminal.id, JoinFrom::Oldest).await.unwrap();
+    let (mut view, input) = window
+        .join_terminal(terminal.id, JoinFrom::Oldest)
+        .await
+        .unwrap();
     // `portable-pty` asks Windows to carry the cursor over, and Windows then prints nothing until it is
     // told where the cursor is.
     input.send(b"\x1b[1;1R").await.unwrap();

@@ -198,7 +198,10 @@ mod tests {
         assert_eq!(serde_json::to_string(&secret).unwrap(), r#""hunter2""#);
         assert_eq!(format!("{secret:?}"), "Secret(..)");
         let kept: SecretValue = serde_json::from_str(r#"{"password":"hunter2"}"#).unwrap();
-        assert_eq!(serde_json::to_string(&kept).unwrap(), r#"{"password":"hunter2"}"#);
+        assert_eq!(
+            serde_json::to_string(&kept).unwrap(),
+            r#"{"password":"hunter2"}"#
+        );
         assert_eq!(format!("{kept:?}"), "SecretValue(..)");
     }
 

@@ -117,13 +117,20 @@ pub struct ShotFolder {
 impl ShotFolder {
     pub fn new(project_root: &Path, files: Arc<dyn ShotFiles>) -> Self {
         Self {
-            folder: normalized(project_root).join(".kangentic").join("devtools-shots"),
+            folder: normalized(project_root)
+                .join(".kangentic")
+                .join("devtools-shots"),
             files,
         }
     }
 
     /// Writes one screenshot, after clearing out old ones. `None` when it cannot be written.
-    pub(crate) fn save(&self, now: Timestamp, image: &[u8], format: ImageFormat) -> Option<SavedShot> {
+    pub(crate) fn save(
+        &self,
+        now: Timestamp,
+        image: &[u8],
+        format: ImageFormat,
+    ) -> Option<SavedShot> {
         self.files.create_folder(&self.folder).ok()?;
         prune_shots(&*self.files, now, &self.folder, |_| true);
         let stamp = js::iso_text(now).replace([':', '.'], "-");
@@ -132,9 +139,9 @@ impl ShotFolder {
             ImageFormat::Png => "png",
             ImageFormat::Jpeg => "jpg",
         };
-        let file = self
-            .folder
-            .join(format!("{stamp}-{first:02x}{second:02x}{third:02x}.{extension}"));
+        let file = self.folder.join(format!(
+            "{stamp}-{first:02x}{second:02x}{third:02x}.{extension}"
+        ));
         self.files.write(&file, image).ok()?;
         let file_path = file.to_string_lossy().into_owned();
         Some(SavedShot {
@@ -177,7 +184,12 @@ fn normalized(root: &Path) -> PathBuf {
 
 /// Keeps the newest 100 files in `folder`, none older than a day. `is_own_file` limits both to the files one
 /// writer made, in a folder another writer shares.
-pub fn prune_shots(files: &dyn ShotFiles, now: Timestamp, folder: &Path, is_own_file: impl Fn(&str) -> bool) {
+pub fn prune_shots(
+    files: &dyn ShotFiles,
+    now: Timestamp,
+    folder: &Path,
+    is_own_file: impl Fn(&str) -> bool,
+) {
     let Ok(found) = files.files(folder) else {
         return;
     };
@@ -297,7 +309,10 @@ mod tests {
         ] {
             for case in cases(fixture) {
                 let files = Arc::new(MemoryFiles(Mutex::new(case.files().clone())));
-                let folder = ShotFolder::new(Path::new(&case.argument::<String>(0)), Arc::clone(&files) as _);
+                let folder = ShotFolder::new(
+                    Path::new(&case.argument::<String>(0)),
+                    Arc::clone(&files) as _,
+                );
                 let format = case.argument(1);
                 let saved = folder.save(now.parse().unwrap(), b"image", format).unwrap();
                 case.assert_returns(&key(Path::new(&saved.file_path)));
@@ -313,7 +328,10 @@ mod tests {
     fn follows_a_root_as_it_was_typed() {
         for case in cases("save-shot-odd-root") {
             let files = Arc::new(MemoryFiles(Mutex::new(case.files().clone())));
-            let folder = ShotFolder::new(Path::new(&case.argument::<String>(0)), Arc::clone(&files) as _);
+            let folder = ShotFolder::new(
+                Path::new(&case.argument::<String>(0)),
+                Arc::clone(&files) as _,
+            );
             let now = "2026-01-02T00:00:00.000Z".parse().unwrap();
             let saved = folder.save(now, b"image", ImageFormat::Png).unwrap();
             case.assert_returns(&saved.file_path);

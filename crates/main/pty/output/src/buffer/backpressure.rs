@@ -103,7 +103,13 @@ impl<P: PauseResume> BackpressureController<P> {
         }
         let backlog = Self::backlog_for(&mut self.sessions, session_id, now_ms);
         backlog.in_flight += amount;
-        Self::pause_if_behind(&mut self.programs, &self.limits, session_id, backlog, now_ms);
+        Self::pause_if_behind(
+            &mut self.programs,
+            &self.limits,
+            session_id,
+            backlog,
+            now_ms,
+        );
     }
 
     /// The session's window has taken `amount`.
@@ -155,7 +161,13 @@ impl<P: PauseResume> BackpressureController<P> {
         }
         let backlog = Self::backlog_for(&mut self.sessions, session_id, now_ms);
         backlog.pending = amount;
-        Self::pause_if_behind(&mut self.programs, &self.limits, session_id, backlog, now_ms);
+        Self::pause_if_behind(
+            &mut self.programs,
+            &self.limits,
+            session_id,
+            backlog,
+            now_ms,
+        );
         Self::resume_if_caught_up(&mut self.programs, &self.limits, session_id, backlog);
     }
 
@@ -198,13 +210,15 @@ impl<P: PauseResume> BackpressureController<P> {
         session_id: &str,
         now_ms: i64,
     ) -> &'a mut Backlog {
-        sessions.entry(session_id.to_owned()).or_insert_with(|| Backlog {
-            in_flight: 0,
-            pending: 0,
-            paused: false,
-            last_progress_at_ms: now_ms,
-            released: false,
-        })
+        sessions
+            .entry(session_id.to_owned())
+            .or_insert_with(|| Backlog {
+                in_flight: 0,
+                pending: 0,
+                paused: false,
+                last_progress_at_ms: now_ms,
+                released: false,
+            })
     }
 
     fn pause_if_behind(
@@ -219,7 +233,8 @@ impl<P: PauseResume> BackpressureController<P> {
         } else {
             limits.high_water
         };
-        let is_behind = backlog.in_flight >= high_water || backlog.pending >= limits.pending_high_water;
+        let is_behind =
+            backlog.in_flight >= high_water || backlog.pending >= limits.pending_high_water;
         if !backlog.paused && is_behind && programs.pause(session_id) {
             backlog.paused = true;
             backlog.last_progress_at_ms = now_ms;
@@ -232,7 +247,8 @@ impl<P: PauseResume> BackpressureController<P> {
         session_id: &str,
         backlog: &mut Backlog,
     ) {
-        let is_behind = backlog.in_flight > limits.low_water || backlog.pending > limits.pending_low_water;
+        let is_behind =
+            backlog.in_flight > limits.low_water || backlog.pending > limits.pending_low_water;
         if backlog.paused && !is_behind {
             programs.resume(session_id);
             // Also when there was no terminal to resume: its session is on its way out.

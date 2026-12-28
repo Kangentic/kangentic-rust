@@ -28,7 +28,9 @@ use kangentic_ui_app::browser_page::{BrowserPage, PageWork, ScreenWork};
 use kangentic_ui_app::error_reporting::{ErrorReporting, NoErrorService};
 use kangentic_ui_app::frame::use_frame_provider;
 use kangentic_ui_app::hooks::use_project_switch_effect::ShownProject;
-use kangentic_ui_app::index::{BrowserIndexPage, WindowParts, start_window, use_main_window_provider};
+use kangentic_ui_app::index::{
+    BrowserIndexPage, WindowParts, start_window, use_main_window_provider,
+};
 use kangentic_ui_app::main_window::BrowserMainPage;
 use kangentic_ui_app::session_line::HostLine;
 use kangentic_ui_app::terminal_page::{
@@ -45,7 +47,8 @@ use kangentic_ui_browser::app::{BrowserApp, use_browser_app_provider};
 use kangentic_ui_changes::app::{ChangesApp, use_changes_app_provider};
 use kangentic_ui_changes_list::outside::use_outside_provider as use_changes_list_outside_provider;
 use kangentic_ui_command_bar::command_terminal_page::{
-    CommandTerminalPage, CommandTerminalParts, command_terminal_memory, use_command_terminal_page_provider,
+    CommandTerminalPage, CommandTerminalParts, command_terminal_memory,
+    use_command_terminal_page_provider,
 };
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::tab_focus::PageTimers;
@@ -80,14 +83,18 @@ use kangentic_ui_pop_out::page::{self as pop_out_page, PopOutPage};
 use kangentic_ui_settings_panel::app::{
     StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
 };
-use kangentic_ui_settings_tabs::app::{SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider};
+use kangentic_ui_settings_tabs::app::{
+    SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider,
+};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, Screens, show_store};
 use kangentic_ui_task_detail::app::{
     BrowserPage as TaskPage, TaskDetailApp, TaskDetailParts, use_task_detail_app_provider,
 };
 use kangentic_ui_task_detail::linear::linear_setup_dialog::LinearSetupDialog;
 use kangentic_ui_task_detail::linear::linear_team_picker::LinearTeamPicker;
-use kangentic_ui_terminal::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
+use kangentic_ui_terminal::terminals_page::{
+    TerminalsPage, TerminalsParts, use_terminals_page_provider,
+};
 use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets;
 use kangentic_ui_utils_board::escape_ownership::escape_owned_elsewhere;
 use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
@@ -117,7 +124,9 @@ use kangentic_ui_window_manager::app::AppHost;
 use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
-use kangentic_ui_window_manager::{WindowsApp, WindowsParts, use_windows_app_provider, window_managers};
+use kangentic_ui_window_manager::{
+    WindowsApp, WindowsParts, use_windows_app_provider, window_managers,
+};
 use kangentic_ui_workflows::app::{WorkflowsApp, WorkflowsParts, use_workflows_app_provider};
 use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use wasm_bindgen::JsCast as _;
@@ -237,8 +246,10 @@ impl Ground {
         let in_view = Rc::<ShownSessions>::default();
         let arguments = window_arguments();
         let start = WindowStart::read(&arguments);
-        let page: Rc<dyn PopOutPage> =
-            Rc::new(pop_out_page::BrowserPage::new(start, is_escape_owned_elsewhere));
+        let page: Rc<dyn PopOutPage> = Rc::new(pop_out_page::BrowserPage::new(
+            start,
+            is_escape_owned_elsewhere,
+        ));
         Self {
             core: Core::new(InView {
                 core,
@@ -358,7 +369,12 @@ impl Held {
     fn new(ground: &Ground) -> Self {
         let (timers, trace) = (|| Rc::clone(&ground.timers), || Rc::clone(&ground.trace));
         Self {
-            gate: ManagerResizeGate::new(Rc::new(BrowserWindow), timers(), Rc::new(BrowserWindow), trace()),
+            gate: ManagerResizeGate::new(
+                Rc::new(BrowserWindow),
+                timers(),
+                Rc::new(BrowserWindow),
+                trace(),
+            ),
             layouts: TerminalLayouts::new(
                 timers(),
                 Rc::new(BrowserWindow),
@@ -404,7 +420,12 @@ fn windows_of(ground: &Ground, stores: &AppStores, held: &Held) -> WindowsApp {
     })
 }
 
-fn main_window(ground: &Ground, stores: &AppStores, windows: &WindowsApp, held: &Held) -> MainWindow {
+fn main_window(
+    ground: &Ground,
+    stores: &AppStores,
+    windows: &WindowsApp,
+    held: &Held,
+) -> MainWindow {
     MainWindow::new(MainWindowParts {
         updates: SessionUpdates::new(
             Rc::new(stores.replica.clone()),
@@ -470,7 +491,11 @@ fn terminals_of(ground: &Ground, stores: &AppStores, frame: &Frame, held: Held) 
 }
 
 /// The start of terminals waits for a drag on the board to end.
-fn terminal_starts(ground: &Ground, main: &MainWindow, terminals: &TerminalPage) -> Rc<TerminalInitQueue> {
+fn terminal_starts(
+    ground: &Ground,
+    main: &MainWindow,
+    terminals: &TerminalPage,
+) -> Rc<TerminalInitQueue> {
     let updates = main.updates.clone();
     let inits = TerminalInitQueue::new(
         Rc::clone(&ground.timers),
@@ -480,7 +505,10 @@ fn terminal_starts(ground: &Ground, main: &MainWindow, terminals: &TerminalPage)
     );
     let resumes = Rc::clone(&inits);
     // As long as the page.
-    std::mem::forget(main.updates.on_board_drag_end(move || resumes.board_drag_ended()));
+    std::mem::forget(
+        main.updates
+            .on_board_drag_end(move || resumes.board_drag_ended()),
+    );
     inits
 }
 
@@ -722,7 +750,9 @@ fn settings_of(ground: &Ground, stores: &AppStores, main: &MainWindow) -> Settin
         computer: computer(ground.platform),
         is_dev: IS_DEV,
         is_ephemeral_preview: ground.page.window_start().is_ephemeral_preview,
-        preview_event_sound: Rc::new(move |event, sound| sounds.sounds().preview_event_sound(event, sound)),
+        preview_event_sound: Rc::new(move |event, sound| {
+            sounds.sounds().preview_event_sound(event, sound)
+        }),
         board: stores.board.clone(),
         dictation: stores.dictation.clone(),
         mobile: stores.mobile.clone(),

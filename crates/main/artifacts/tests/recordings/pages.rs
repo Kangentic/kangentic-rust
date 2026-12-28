@@ -8,14 +8,16 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use kangentic_artifacts::error::Result;
 use kangentic_artifacts::live_page::{FileAnswer, FileBody, PageFiles};
-use kangentic_artifacts::originals::claude::{HOLDS_ANOTHER_FRAME_SCRIPT, HOLDS_ONLY_A_FRAME_SCRIPT};
+use kangentic_artifacts::originals::claude::{
+    HOLDS_ANOTHER_FRAME_SCRIPT, HOLDS_ONLY_A_FRAME_SCRIPT,
+};
 use kangentic_artifacts::originals::claude_canvas::{
     LEAVE_OUT_EDITOR_SCRIPT, READ_FRAME_SCRIPT, READ_LIST_SCRIPT, READ_MARKUP_SCRIPT,
 };
 use kangentic_artifacts::originals::link::{FRAME_ADDRESSES_SCRIPT, PAGE_ANSWER_SCRIPT};
 use kangentic_artifacts::page_copy::{
-    SerializedPage, import_conditions, inline_files, kit_from_page, one_rule_per_line, serialize_kit_script,
-    serialize_page_script, without_unused_font_slices,
+    SerializedPage, import_conditions, inline_files, kit_from_page, one_rule_per_line,
+    serialize_kit_script, serialize_page_script, without_unused_font_slices,
 };
 use serde_json::{Value, json};
 use tokio::task::yield_now;
@@ -162,7 +164,10 @@ async fn a_page_is_copied_as_in_the_original() {
 fn styles_are_read_as_in_the_original() {
     for case in load("font-slices") {
         let ranges: Vec<String> = case.argument(1);
-        case.assert_returns(&without_unused_font_slices(&case.argument::<String>(0), &ranges));
+        case.assert_returns(&without_unused_font_slices(
+            &case.argument::<String>(0),
+            &ranges,
+        ));
     }
     for case in load("import-conditions") {
         case.assert_returns(&import_conditions(&case.argument::<String>(0)));
@@ -224,7 +229,10 @@ async fn asks_for_at_most_80_images_and_80_files_of_styles() {
     let site = Site::of("p");
     let html = inline_files(&site, &page_of(&numbered(85))).await;
     assert_eq!(site.asked().len(), 80);
-    assert_eq!(html.matches("<img src=\"data:image/png;base64,").count(), 80);
+    assert_eq!(
+        html.matches("<img src=\"data:image/png;base64,").count(),
+        80
+    );
     assert_eq!(html.matches("<img src=\"\">").count(), 5);
 
     let css: String = (0..85)
@@ -294,7 +302,10 @@ async fn a_refused_file_costs_the_page_nothing_else() {
     let html = inline_files(&site, &page_of(&numbered(2))).await;
     assert_eq!(
         html,
-        format!("<html><img src=\"\"><img src=\"{}\"></html>", data_url("small"))
+        format!(
+            "<html><img src=\"\"><img src=\"{}\"></html>",
+            data_url("small")
+        )
     );
 }
 
@@ -310,8 +321,7 @@ async fn a_stylesheet_counts_toward_the_same_30_mb() {
                 answer(vec![0; 11 * MEGABYTE], Some("image/png"))
             })
         });
-        let sheet =
-            json!([{ "css": null, "base": "https://fonts.test/v1/big.css", "conditions": [], "root": 0 }]);
+        let sheet = json!([{ "css": null, "base": "https://fonts.test/v1/big.css", "conditions": [], "root": 0 }]);
         let html = inline_files(&site, &styled(sheet, None)).await;
         assert_eq!(site.asked().len(), 2);
         assert_eq!(html.contains("url(\"data:image/png;base64,"), is_kept);
@@ -342,7 +352,10 @@ async fn a_file_has_ten_seconds() {
     let html = inline_files(&site, &page_of(&numbered(2))).await;
     assert_eq!(
         html,
-        format!("<html><img src=\"\"><img src=\"{}\"></html>", data_url("small"))
+        format!(
+            "<html><img src=\"\"><img src=\"{}\"></html>",
+            data_url("small")
+        )
     );
     assert_eq!(started.elapsed().as_secs(), 10);
 }

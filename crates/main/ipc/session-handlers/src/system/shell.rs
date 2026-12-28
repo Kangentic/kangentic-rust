@@ -92,7 +92,9 @@ impl ShellMessages {
 
     /// `IPC.SHELL_OPEN_PATH`: an empty text when it opened, and otherwise why it did not.
     pub async fn open_path(&self, path: &str) -> String {
-        self.opener.open(&self.platform.normalize(path), None, None).await
+        self.opener
+            .open(&self.platform.normalize(path), None, None)
+            .await
     }
 
     /// `IPC.SHELL_OPEN_EXTERNAL`. `None` for a link the app never opens.
@@ -127,7 +129,11 @@ impl ShellMessages {
         }
         tracing::info!("[shell:exec] command=\"{command}\" cwd=\"{cwd}\"");
         let find_helper = || (self.find_helper)();
-        let launch = resolve_shell_launch(ShellLaunchTarget::Command(command), self.platform, find_helper);
+        let launch = resolve_shell_launch(
+            ShellLaunchTarget::Command(command),
+            self.platform,
+            find_helper,
+        );
         let options = SpawnOptions {
             cwd: Some(cwd.to_owned()),
             env: child_process_env([]),
@@ -162,6 +168,8 @@ impl ShellMessages {
 
 impl fmt::Debug for ShellMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ShellMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("ShellMessages")
+            .finish_non_exhaustive()
     }
 }

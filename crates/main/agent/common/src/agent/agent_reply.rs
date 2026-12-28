@@ -3,7 +3,9 @@
 use std::collections::{HashSet, VecDeque};
 
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{Number, OrUnknown, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype};
+use kangentic_shared_types::{
+    Number, OrUnknown, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -83,7 +85,9 @@ fn is_real_prompt(entry: &TranscriptEntry) -> bool {
         TranscriptEntry::User { text, .. } => !is_task_notification_text(text),
         TranscriptEntry::System { subtype, .. } => matches!(
             subtype,
-            OrUnknown::Known(TranscriptSystemSubtype::Command | TranscriptSystemSubtype::SessionBoundary)
+            OrUnknown::Known(
+                TranscriptSystemSubtype::Command | TranscriptSystemSubtype::SessionBoundary
+            )
         ),
         _ => false,
     }
@@ -111,7 +115,9 @@ fn time_of(entry: &TranscriptEntry) -> f64 {
         | TranscriptEntry::Assistant { ts, .. }
         | TranscriptEntry::ToolResult { ts, .. }
         | TranscriptEntry::System { ts, .. } => ts.get(),
-        TranscriptEntry::Unknown(entry) => entry.get("ts").and_then(Value::as_f64).unwrap_or(f64::NAN),
+        TranscriptEntry::Unknown(entry) => {
+            entry.get("ts").and_then(Value::as_f64).unwrap_or(f64::NAN)
+        }
     }
 }
 
@@ -150,15 +156,22 @@ pub fn turn_user_messages(
     // Two of the same time keep their order.
     messages.sort_by(|left, right| left.1.total_cmp(&right.1));
     TurnUserMessages {
-        interrupted_after: last_stop.map(|stop| messages.iter().filter(|(_, time)| *time <= stop).count()),
-        messages: messages.into_iter().map(|(text, _)| text.to_owned()).collect(),
+        interrupted_after: last_stop
+            .map(|stop| messages.iter().filter(|(_, time)| *time <= stop).count()),
+        messages: messages
+            .into_iter()
+            .map(|(text, _)| text.to_owned())
+            .collect(),
     }
 }
 
 /// `latestTurnMessages(entries, queued)`: what the user typed since the newest turn started. `None` when
 /// none did.
 #[must_use]
-pub fn latest_turn_messages(entries: &[TranscriptEntry], queued: &[QueuedMessage]) -> Option<Vec<String>> {
+pub fn latest_turn_messages(
+    entries: &[TranscriptEntry],
+    queued: &[QueuedMessage],
+) -> Option<Vec<String>> {
     let start = entries
         .iter()
         .rposition(|entry| is_real_prompt(entry) && !is_interrupt(entry))?;
@@ -316,7 +329,9 @@ mod tests {
         }
         for case in cases("reply-turn-messages") {
             let (entries, queued): (Vec<_>, Vec<_>) = (case.argument(0), case.argument(1));
-            case.assert_returns(&[false, true].map(|skips| turn_user_messages(&entries, &queued, skips)));
+            case.assert_returns(
+                &[false, true].map(|skips| turn_user_messages(&entries, &queued, skips)),
+            );
         }
         for case in cases("reply-latest-turn") {
             let (entries, queued): (Vec<_>, Vec<_>) = (case.argument(0), case.argument(1));

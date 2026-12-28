@@ -162,7 +162,10 @@ async fn meaning_of<'a>(query: &str, search: &ConversationSearch<'a>) -> Option<
         is_query: true,
     };
     // A model that fails or is too slow leaves the search by words.
-    let vectors = embedder.embed(vec![query.to_owned()], options).await.ok()??;
+    let vectors = embedder
+        .embed(vec![query.to_owned()], options)
+        .await
+        .ok()??;
     Some(QueryMeaning {
         vector: vectors.into_iter().next()?,
         model_tag: embedder.model_tag(),
@@ -207,7 +210,12 @@ impl ProjectSearch<'_> {
             time_sync_work(self.timer, "search:lexical", || {
                 // The user may have typed what is no query.
                 self.store
-                    .search_lexical(&match_query, PER_LIST_LIMIT, CONVERSATION_CORPUS, self.task_id)
+                    .search_lexical(
+                        &match_query,
+                        PER_LIST_LIMIT,
+                        CONVERSATION_CORPUS,
+                        self.task_id,
+                    )
                     .unwrap_or_default()
             })
         });
@@ -227,7 +235,10 @@ impl ProjectSearch<'_> {
             relevant_semantic(&self.store, meaning, limit)
         });
         match of_task {
-            Some(of_task) => ranked_again(hits.into_iter().filter(|hit| of_task.contains(&hit.chunk_id))),
+            Some(of_task) => ranked_again(
+                hits.into_iter()
+                    .filter(|hit| of_task.contains(&hit.chunk_id)),
+            ),
             None => hits,
         }
     }
@@ -255,7 +266,9 @@ impl ProjectSearch<'_> {
         )?;
         let session_types = self.texts_of(
             "SELECT session_type FROM sessions WHERE id = ?",
-            chunks.values().filter_map(|chunk| chunk.session_id.as_deref()),
+            chunks
+                .values()
+                .filter_map(|chunk| chunk.session_id.as_deref()),
         )?;
         let mut hits = Vec::new();
         for hit in &fused {
@@ -278,7 +291,8 @@ impl ProjectSearch<'_> {
                 session_id: session_id.to_owned(),
                 task_id: chunk.task_id.clone(),
                 task_title: title.cloned().unwrap_or_else(|| UNKNOWN_TASK.to_owned()),
-                agent_name: (self.agent_names)(session_type).unwrap_or_else(|| session_type.to_owned()),
+                agent_name: (self.agent_names)(session_type)
+                    .unwrap_or_else(|| session_type.to_owned()),
                 role: chunk.role.clone(),
                 turn_uuid: chunk.turn_uuid_start.clone(),
                 turn_ts: chunk.ts_start,
@@ -326,7 +340,12 @@ fn relevant_semantic(
     limit: usize,
 ) -> Vec<SemanticHit> {
     let hits = store
-        .search_semantic(&meaning.vector, limit, CONVERSATION_CORPUS, meaning.model_tag)
+        .search_semantic(
+            &meaning.vector,
+            limit,
+            CONVERSATION_CORPUS,
+            meaning.model_tag,
+        )
         .unwrap_or_default();
     let floor = meaning.noise_floor;
     let scale = 1.0 - floor;

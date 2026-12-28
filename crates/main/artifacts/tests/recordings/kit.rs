@@ -9,10 +9,10 @@ use jiff::Timestamp;
 use kangentic_artifacts::builds::{ArtifactBuilds, BuildTurn, build_turn_of};
 use kangentic_artifacts::canvas_sheet::{CANVAS_SHEET, with_canvas_sheet, write_canvas_sheet};
 use kangentic_artifacts::design_kit::{
-    FRAGMENT_NAME, KitBuild, KitCapture, KitChoice, KitKey, KitLocks, KitPick, KitRecord, KitSource,
-    KitWriteResult, PageKit, age_text, choose_kit_to_copy, copied_kit_answer, copy_kit_into, kit_answer,
-    kit_line, kit_styles_bytes, list_kit_records, origin_kit_key, page_slug, parse_kit_record,
-    without_unused_kit, write_design_kit,
+    FRAGMENT_NAME, KitBuild, KitCapture, KitChoice, KitKey, KitLocks, KitPick, KitRecord,
+    KitSource, KitWriteResult, PageKit, age_text, choose_kit_to_copy, copied_kit_answer,
+    copy_kit_into, kit_answer, kit_line, kit_styles_bytes, list_kit_records, origin_kit_key,
+    page_slug, parse_kit_record, without_unused_kit, write_design_kit,
 };
 use kangentic_artifacts::error::{ArtifactError, Result};
 use kangentic_artifacts::files::ArtifactCopySource;
@@ -315,7 +315,12 @@ async fn refuses_a_part_past_the_file_limit() {
         .await
         .unwrap();
     let before = memory.tree();
-    let grown = write(page_kit(".b{color:blue;margin:0}".to_owned(), small(), vec![])).await;
+    let grown = write(page_kit(
+        ".b{color:blue;margin:0}".to_owned(),
+        small(),
+        vec![],
+    ))
+    .await;
     assert_eq!(grown.unwrap_err().to_string(), refusal("stylesheet"));
     assert!(memory.tree() == before);
 }
@@ -345,7 +350,10 @@ async fn takes_turns_on_one_kit() {
     };
     let (failed, ran, ()) = tokio::join!(first, second, wake);
     assert_eq!((failed, ran), (Err("boom"), "ran"));
-    assert_eq!(*events.borrow(), ["first-start", "first-end", "second-start"]);
+    assert_eq!(
+        *events.borrow(),
+        ["first-start", "first-end", "second-start"]
+    );
 }
 
 /// The cases of `artifact-builds.test.ts`.
@@ -364,7 +372,10 @@ fn keeps_one_version_per_turn() {
     builds.note_save("project-1", "task-1", "one", Some(&first), 3);
     assert_eq!(version("task-1", "one", Some(&first)), Some(3));
     assert_eq!(version("task-1", "one", Some(&second)), None);
-    assert_eq!(version("task-1", "one", Some(&turn("session-b", 1000))), None);
+    assert_eq!(
+        version("task-1", "one", Some(&turn("session-b", 1000))),
+        None
+    );
     assert_eq!(version("task-2", "one", Some(&first)), None);
 
     builds.note_save("project-1", "task-1", "none", None, 1);

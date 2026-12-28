@@ -2,15 +2,15 @@
 //! table of every message a window can send, in [`kangentic_artifact_viewer::bridge::messages`].
 
 pub use kangentic_artifact_viewer::bridge::messages::backlog::{
-    ImportCheckCli, ImportExecute, ImportGetCached, ImportReconcile, ImportSourcesAdd, ImportSourcesList,
-    ImportSourcesRemove, ImportSourcesUpdate, RemapPriorities,
+    ImportCheckCli, ImportExecute, ImportGetCached, ImportReconcile, ImportSourcesAdd,
+    ImportSourcesList, ImportSourcesRemove, ImportSourcesUpdate, RemapPriorities,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_asana::{
     AuthStatus as AskAsanaAuthStatus, SetPat as SetAsanaPat,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_attachments::{
-    GetDataUrl as GetBacklogAttachmentDataUrl, List as ListBacklogAttachments, Open as OpenBacklogAttachment,
-    Remove as RemoveBacklogAttachment,
+    GetDataUrl as GetBacklogAttachmentDataUrl, List as ListBacklogAttachments,
+    Open as OpenBacklogAttachment, Remove as RemoveBacklogAttachment,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_bitbucket::{
     AuthStatus as AskBitbucketAuthStatus, CancelSignIn as CancelBitbucketSignIn,
@@ -27,12 +27,13 @@ pub use kangentic_artifact_viewer::bridge::messages::backlog_jira::{
     DetectSite as DetectJiraSite, ReopenSignIn as ReopenJiraSignIn, SignIn as SignInToJira,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_linear::{
-    AuthStatus as AskLinearAuthStatus, CancelSignIn as CancelLinearSignIn, ReopenSignIn as ReopenLinearSignIn,
+    AuthStatus as AskLinearAuthStatus, CancelSignIn as CancelLinearSignIn,
+    ReopenSignIn as ReopenLinearSignIn,
 };
 pub use kangentic_artifact_viewer::bridge::messages::backlog_trello::{
-    AuthStatus as AskTrelloAuthStatus, CancelSignIn as CancelTrelloSignIn, Connect as ConnectTrello,
-    ListBoards as ListTrelloBoards, OpenApproval as OpenTrelloApproval, ReopenSignIn as ReopenTrelloSignIn,
-    SignIn as SignInToTrello,
+    AuthStatus as AskTrelloAuthStatus, CancelSignIn as CancelTrelloSignIn,
+    Connect as ConnectTrello, ListBoards as ListTrelloBoards, OpenApproval as OpenTrelloApproval,
+    ReopenSignIn as ReopenTrelloSignIn, SignIn as SignInToTrello,
 };
 pub use kangentic_artifact_viewer::bridge::messages::dialog::SelectFolder;
 pub use kangentic_artifact_viewer::bridge::messages::shell::OpenPath;

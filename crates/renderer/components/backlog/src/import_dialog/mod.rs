@@ -12,9 +12,10 @@ use kangentic_i18n::{ListForm, join_list, language, t};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BacklogImportSourcesAddInput, BoardConnectPrefill, ExternalIssue, ExternalSource, ImportCacheQuery,
-    ImportCheckCliResult, ImportExecuteInput, ImportExecuteInputIssue, ImportExecuteResult,
-    ImportReconcileInput, ImportReconcileInputMode, ImportSource, SelectFolderOptions,
+    BacklogImportSourcesAddInput, BoardConnectPrefill, ExternalIssue, ExternalSource,
+    ImportCacheQuery, ImportCheckCliResult, ImportExecuteInput, ImportExecuteInputIssue,
+    ImportExecuteResult, ImportReconcileInput, ImportReconcileInputMode, ImportSource,
+    SelectFolderOptions,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::button_group::{ButtonGroup, ButtonGroupOption, ButtonGroupSize};
@@ -36,17 +37,18 @@ use kangentic_ui_stores_board::Running;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 
 use self::issues::{
-    FilterChoices, IssueFilters, LoadedIssue, StateFilter, UNKNOWN_STATE, display_id, sort_by_created_desc,
+    FilterChoices, IssueFilters, LoadedIssue, StateFilter, UNKNOWN_STATE, display_id,
+    sort_by_created_desc,
 };
 use self::rows_in_view::use_rows_in_view;
 use crate::asking::{Host, Show, ask, go_on, use_life};
 use crate::import_providers::{
-    ProviderAuth, ProviderSetupDialogProps, SourceTypeOption, get_provider_for_source, get_provider_label,
-    get_source_icon, get_source_type_option,
+    ProviderAuth, ProviderSetupDialogProps, SourceTypeOption, get_provider_for_source,
+    get_provider_label, get_source_icon, get_source_type_option,
 };
 use crate::messages::{
-    ImportCheckCli, ImportExecute, ImportGetCached, ImportReconcile, ImportSourcesAdd, ImportSourcesRemove,
-    SelectFolder,
+    ImportCheckCli, ImportExecute, ImportGetCached, ImportReconcile, ImportSourcesAdd,
+    ImportSourcesRemove, SelectFolder,
 };
 use crate::stores::{BacklogStores, use_backlog_stores};
 
@@ -230,7 +232,10 @@ impl ImportList {
     }
 
     fn show_issues(&self, issues: Vec<ExternalIssue>) -> bool {
-        let issues: Vec<LoadedIssue> = sort_by_created_desc(issues).into_iter().map(Into::into).collect();
+        let issues: Vec<LoadedIssue> = sort_by_created_desc(issues)
+            .into_iter()
+            .map(Into::into)
+            .collect();
         let has_some = !issues.is_empty();
         self.issues.show(issues);
         has_some
@@ -290,7 +295,9 @@ impl ImportList {
         let folder_dialog_title = self
             .source_type()
             .and_then(|source_type| source_type.folder_dialog_title);
-        let Some(folder_dialog_title) = folder_dialog_title.filter(|_| !*self.choosing_folder.peek()) else {
+        let Some(folder_dialog_title) =
+            folder_dialog_title.filter(|_| !*self.choosing_folder.peek())
+        else {
             return;
         };
         self.choosing_folder.show(true);
@@ -330,8 +337,11 @@ impl ImportList {
             }
             let id = list.source.id.clone();
             if let Err(error) = ask(&list.core, ImportSourcesRemove { id }).await {
-                list.outside
-                    .report_renderer_failure("backlog", "import-remove-replaced-source", &error);
+                list.outside.report_renderer_failure(
+                    "backlog",
+                    "import-remove-replaced-source",
+                    &error,
+                );
             }
             if let Some(onsourcereplaced) = list.onsourcereplaced.filter(|_| list.can_tell()) {
                 onsourcereplaced.call(replacement);
@@ -350,8 +360,11 @@ impl ImportList {
                 {
                     Ok(status) => prefill = status.prefill,
                     Err(error) => {
-                        list.outside
-                            .report_renderer_failure("backlog", "import-connect-prefill", &error);
+                        list.outside.report_renderer_failure(
+                            "backlog",
+                            "import-connect-prefill",
+                            &error,
+                        );
                     }
                 }
             }
@@ -389,7 +402,9 @@ impl ImportList {
     fn import(&self) {
         let selected: Vec<_> = {
             let (issues, selected_ids) = (self.issues.peek(), self.selected_ids.peek());
-            let selected = issues.iter().filter(|issue| selected_ids.contains(&**issue.id()));
+            let selected = issues
+                .iter()
+                .filter(|issue| selected_ids.contains(&**issue.id()));
             selected.map(to_import).collect()
         };
         if selected.is_empty() {
@@ -517,8 +532,11 @@ pub fn ImportDialog(
     let (loading, syncing) = ((list.loading)(), (list.syncing)());
     let is_listed = cli_error.is_none() && !loading;
     let selectable_count = selectable.read().len();
-    let is_empty =
-        !loading && !syncing && cli_error.is_none() && filtered.read().is_empty() && error.is_none();
+    let is_empty = !loading
+        && !syncing
+        && cli_error.is_none()
+        && filtered.read().is_empty()
+        && error.is_none();
     rsx! {
         BaseDialog {
             onclose,
@@ -800,7 +818,11 @@ fn draw_cli_error(list: &ImportList, message: String) -> Element {
         .is_some_and(|source_type| source_type.folder_dialog_title.is_some());
     let has_sign_in = list.provider_auth().is_some();
     let has_button = is_folder || has_sign_in;
-    let items_class = if has_button { "items-center" } else { "items-start" };
+    let items_class = if has_button {
+        "items-center"
+    } else {
+        "items-start"
+    };
     let icon_class = if has_button { "" } else { "mt-0.5" };
     let source_type_label = get_provider_label(list.source.source.as_str());
     let (chosen, connected) = (list.clone(), list.clone());
@@ -986,7 +1008,10 @@ pub fn ImportIssueRow(
     // The label of the source comes first, unless the issue has it already.
     let has_label = |label: &String| {
         let label = label.to_lowercase();
-        issue.labels.iter().any(|other| other.to_lowercase() == label)
+        issue
+            .labels
+            .iter()
+            .any(|other| other.to_lowercase() == label)
     };
     let source_label = source_task_label.filter(|label| !has_label(label));
     let labels: Vec<String> = source_label
@@ -999,10 +1024,17 @@ pub fn ImportIssueRow(
     } else {
         "hover:bg-surface-hover/30 cursor-pointer"
     };
-    let title_class = if is_imported { "text-fg-muted" } else { "text-fg" };
+    let title_class = if is_imported {
+        "text-fg-muted"
+    } else {
+        "text-fg"
+    };
     let work_item_type = issue.work_item_type.clone().filter(|kind| !kind.is_empty());
     let has_state = !issue.state.is_empty() && issue.state != UNKNOWN_STATE;
-    let assignee = issue.assignee.clone().filter(|assignee| !assignee.is_empty());
+    let assignee = issue
+        .assignee
+        .clone()
+        .filter(|assignee| !assignee.is_empty());
     let has_date = !is_project && !issue.created_at.is_empty();
     let (clicked, checked) = (issue.clone(), issue.clone());
     rsx! {

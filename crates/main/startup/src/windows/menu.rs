@@ -134,7 +134,12 @@ pub fn text_menu(can_paste: bool) -> [TextMenuEntry; 4] {
         ),
         item(TextMenuAction::Paste, t!("Paste"), "CmdOrCtrl+V", can_paste),
         TextMenuEntry::Separator,
-        item(TextMenuAction::SelectAll, t!("Select All"), "CmdOrCtrl+A", true),
+        item(
+            TextMenuAction::SelectAll,
+            t!("Select All"),
+            "CmdOrCtrl+A",
+            true,
+        ),
     ]
 }
 
@@ -145,10 +150,16 @@ impl TextMenuAction {
         let (terminal, diff, command) = match self {
             Self::Copy => ("terminal-copy", Some("diff-copy"), Some("copy")),
             Self::Paste => ("terminal-paste", None, None),
-            Self::SelectAll => ("terminal-select-all", Some("diff-select-all"), Some("selectAll")),
+            Self::SelectAll => (
+                "terminal-select-all",
+                Some("diff-select-all"),
+                Some("selectAll"),
+            ),
         };
         let tell = |event: &str| {
-            format!("window.dispatchEvent(new CustomEvent('{event}', {{ detail: {{ x: {x}, y: {y} }} }}));")
+            format!(
+                "window.dispatchEvent(new CustomEvent('{event}', {{ detail: {{ x: {x}, y: {y} }} }}));"
+            )
         };
         let diff = diff.map_or_else(String::new, |event| {
             format!(
@@ -217,7 +228,11 @@ pub fn image_menu() -> [ImageMenuEntry; 4] {
             Some("CmdOrCtrl+C"),
         ),
         ImageMenuEntry::Separator,
-        item(ImageMenuAction::SelectAll, t!("Select All"), Some("CmdOrCtrl+A")),
+        item(
+            ImageMenuAction::SelectAll,
+            t!("Select All"),
+            Some("CmdOrCtrl+A"),
+        ),
     ]
 }
 
@@ -318,7 +333,11 @@ mod tests {
                 json!(["Copy Image", null, null]),
                 json!(["Copy", "CmdOrCtrl+C", "document.execCommand('copy')"]),
                 json!("separator"),
-                json!(["Select All", "CmdOrCtrl+A", "document.execCommand('selectAll')"]),
+                json!([
+                    "Select All",
+                    "CmdOrCtrl+A",
+                    "document.execCommand('selectAll')"
+                ]),
             ]
         );
     }
@@ -330,8 +349,18 @@ mod tests {
         assert!(!menus.close());
 
         let (first, second) = (Arc::new(FakeMenu::default()), Arc::new(FakeMenu::default()));
-        menus.show(first.clone(), NativeMenuKind::Image, vec!["Save".to_owned()], 5);
-        menus.show(second.clone(), NativeMenuKind::Edit, vec!["Copy".to_owned()], 9);
+        menus.show(
+            first.clone(),
+            NativeMenuKind::Image,
+            vec!["Save".to_owned()],
+            5,
+        );
+        menus.show(
+            second.clone(),
+            NativeMenuKind::Edit,
+            vec!["Copy".to_owned()],
+            9,
+        );
         // The first one closes late, and the second stays known.
         first.user_closes();
         let open = menus.current().unwrap();

@@ -82,13 +82,18 @@ pub struct SnapshotRequest {
     pub url: String,
 }
 
-pub type SnapshotWork<'work> = Box<dyn FnOnce(Arc<dyn SnapshotPage>) -> PageWork<'work> + Send + 'work>;
+pub type SnapshotWork<'work> =
+    Box<dyn FnOnce(Arc<dyn SnapshotPage>) -> PageWork<'work> + Send + 'work>;
 
 /// Opens the pages a copy is taken of.
 #[async_trait]
 pub trait SnapshotPages: Send + Sync {
     /// Opens the page, runs `work` on it once it is loaded, and closes it. When this succeeds, the work ran.
-    async fn with_snapshot_page(&self, request: SnapshotRequest, work: SnapshotWork<'_>) -> Result<()>;
+    async fn with_snapshot_page(
+        &self,
+        request: SnapshotRequest,
+        work: SnapshotWork<'_>,
+    ) -> Result<()>;
 }
 
 /// The Artifacts viewer in a window nobody sees, opened for a picture.
@@ -106,7 +111,12 @@ pub type StillWork<'work> = Box<dyn FnOnce(Arc<dyn StillPage>) -> PageWork<'work
 #[async_trait]
 pub trait StillPages: Send + Sync {
     /// Opens `url`, runs `work` on it once it is loaded, and closes the page. When this succeeds, the work ran.
-    async fn with_still_page(&self, url: &str, size: PictureSize, work: StillWork<'_>) -> Result<()>;
+    async fn with_still_page(
+        &self,
+        url: &str,
+        size: PictureSize,
+        work: StillWork<'_>,
+    ) -> Result<()>;
 }
 
 /// `withArtifactStillPage(input, work)`
@@ -159,7 +169,12 @@ const LISTING: Duration = Duration::from_secs(1);
 /// The frames in each of these. One that went away, or does not answer in time, has none.
 async fn frames_in(level: &[Arc<dyn PageFrame>]) -> Vec<Arc<dyn PageFrame>> {
     let lists = level.iter().map(|frame| within(LISTING, frame.children()));
-    join_all(lists).await.into_iter().flatten().flatten().collect()
+    join_all(lists)
+        .await
+        .into_iter()
+        .flatten()
+        .flatten()
+        .collect()
 }
 
 /// `main.framesInSubtree` without `main` itself, each frame before those inside it.
@@ -197,11 +212,17 @@ pub(crate) async fn frame_below(
 }
 
 /// `frameAt(guest, address)`: the first frame at an address. An address that is no text is nowhere.
-pub(crate) async fn frame_at(page: &dyn LivePage, address: &Value) -> Result<Option<Arc<dyn PageFrame>>> {
+pub(crate) async fn frame_at(
+    page: &dyn LivePage,
+    address: &Value,
+) -> Result<Option<Arc<dyn PageFrame>>> {
     frame_below(&*page.main_frame(), |url| Some(url) == address.as_str()).await
 }
 
 /// `within(longestMs, ask)`: the answer, or nothing when it fails or takes longer.
-pub(crate) async fn within<T>(longest: Duration, ask: impl Future<Output = Result<T>>) -> Option<T> {
+pub(crate) async fn within<T>(
+    longest: Duration,
+    ask: impl Future<Output = Result<T>>,
+) -> Option<T> {
     tokio::time::timeout(longest, ask).await.ok()?.ok()
 }

@@ -86,10 +86,19 @@ pub trait SavedFiles {
     ///
     /// # Errors
     /// When the board's file cannot be read or written.
-    fn set_board_profiles(&self, profiles: Vec<Values>, project_path: &str) -> Result<(), BoardFileError>;
+    fn set_board_profiles(
+        &self,
+        profiles: Vec<Values>,
+        project_path: &str,
+    ) -> Result<(), BoardFileError>;
 
     /// `pruneDeletedColumnFromProfiles`. A write that fails is reported there, and nothing was taken out then.
-    fn prune_deleted_column(&self, column_id: &str, column_name: &str, project_path: &str) -> PrunedProfiles;
+    fn prune_deleted_column(
+        &self,
+        column_id: &str,
+        column_name: &str,
+        project_path: &str,
+    ) -> PrunedProfiles;
 
     /// `readProjectPromptFiles`
     fn prompts(&self, project_path: &str) -> BoardPromptFiles;
@@ -141,11 +150,19 @@ pub trait BoardRows {
     ///
     /// # Errors
     /// When the project's database cannot be read, here and below.
-    fn column_of_task(&self, project_id: &str, task_id: &str) -> Result<Option<String>, ContextError>;
+    fn column_of_task(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<String>, ContextError>;
 
     /// # Errors
     /// See [`BoardRows::column_of_task`].
-    fn column_name(&self, project_id: &str, column_id: &str) -> Result<Option<String>, ContextError>;
+    fn column_name(
+        &self,
+        project_id: &str,
+        column_id: &str,
+    ) -> Result<Option<String>, ContextError>;
 }
 
 /// What agents are told, and who told them.
@@ -165,7 +182,12 @@ pub trait AgentMessages {
     ///
     /// # Errors
     /// When the note could not be kept.
-    fn note_edit(&self, project_id: &str, task: &Task, note: &str) -> Result<TaskAgentState, ContextError>;
+    fn note_edit(
+        &self,
+        project_id: &str,
+        task: &Task,
+        note: &str,
+    ) -> Result<TaskAgentState, ContextError>;
 
     /// `deliverMessageAfterMove`, which nobody waits for.
     fn deliver_after_move(&self, project_id: &str, task_id: &str, column_name: &str, message: &str);

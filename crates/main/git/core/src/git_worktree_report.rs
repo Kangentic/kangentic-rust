@@ -9,7 +9,9 @@ use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ReportLevel};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ReportLevel,
+};
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::Number;
 
@@ -19,8 +21,8 @@ use crate::git_command_error::GitCommandError;
 use crate::remote_git::RemoteGitUnavailableError;
 use crate::spawn_with_abort::SpawnFailure;
 use crate::worktree_errors::{
-    GitUserStateError, ProjectFolderMissingError, StaleWorktreeDirectoryError, WorktreeCopyLimitError,
-    WorktreeSetupScriptError, is_users_to_fix,
+    GitUserStateError, ProjectFolderMissingError, StaleWorktreeDirectoryError,
+    WorktreeCopyLimitError, WorktreeSetupScriptError, is_users_to_fix,
 };
 
 /// The source of [`crate::Git::worktree_reporter`].
@@ -212,7 +214,12 @@ mod tests {
     fn sent(error: &(dyn Error + 'static)) -> Vec<String> {
         let fake = fake_git();
         let tags = [("stage", "head_read")];
-        report(fake.git.worktree_reporter(), error, &tags, ReportLevel::Error);
+        report(
+            fake.git.worktree_reporter(),
+            error,
+            &tags,
+            ReportLevel::Error,
+        );
         fake.reports.all()
     }
 
@@ -235,7 +242,12 @@ mod tests {
         let error = PlainError::new("no");
         let told = [(); 2].map(|()| {
             let tags = [("stage", "head_read")];
-            report(fake.git.worktree_reporter(), &error, &tags, ReportLevel::Error)
+            report(
+                fake.git.worktree_reporter(),
+                &error,
+                &tags,
+                ReportLevel::Error,
+            )
         });
         assert_eq!(told, [true, false]);
         assert_eq!(
@@ -248,7 +260,8 @@ mod tests {
     #[test]
     fn says_what_is_known_of_each_error() {
         let ran: Cause = Arc::new(failure(None, Some(128), None));
-        let refused = GitCommandError::new("", "fatal: bad object x\n", 128, &["log", "x"], Some(ran));
+        let refused =
+            GitCommandError::new("", "fatal: bad object x\n", 128, &["log", "x"], Some(ran));
         assert_eq!(
             sent(&GitError::from(refused)),
             [
@@ -270,7 +283,9 @@ mod tests {
         };
         assert_eq!(
             sent(&missing),
-            ["stage=head_read source=git_worktree error_name=Error errno=EMFILE syscall=open error"]
+            [
+                "stage=head_read source=git_worktree error_name=Error errno=EMFILE syscall=open error"
+            ]
         );
         let unnamed = NodeError {
             message: "Unknown system error -102: Unknown system error -102, open 'a'".to_owned(),
@@ -280,7 +295,9 @@ mod tests {
             sent(&unnamed),
             ["stage=head_read source=git_worktree error_name=Error errno=-102 syscall=open error"]
         );
-        let folder = GitDirectoryMissingError { cause: Some(missing) };
+        let folder = GitDirectoryMissingError {
+            cause: Some(missing),
+        };
         assert_eq!(
             sent(&folder),
             [

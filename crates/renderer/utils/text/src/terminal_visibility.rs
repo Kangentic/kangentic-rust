@@ -52,9 +52,9 @@ pub struct TerminalVisibilityPlan {
 }
 
 fn is_occluded(window: &TerminalVisibilityWindow, windows: &[TerminalVisibilityWindow]) -> bool {
-    windows
-        .iter()
-        .any(|other| other.is_maximized && other.layer == window.layer && other.z_index > window.z_index)
+    windows.iter().any(|other| {
+        other.is_maximized && other.layer == window.layer && other.z_index > window.z_index
+    })
 }
 
 /// The windows that a maximized one covers, those of the board's layer first.

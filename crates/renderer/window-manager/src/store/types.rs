@@ -3,7 +3,8 @@
 use indexmap::IndexMap;
 use kangentic_shared_types::ConversationTabRequest;
 pub use kangentic_shared_types::{
-    SerializedTileNodeSplitDirection as SplitDirection, SerializedWorkspaceWindowKind as WindowContentKind,
+    SerializedTileNodeSplitDirection as SplitDirection,
+    SerializedWorkspaceWindowKind as WindowContentKind,
     SerializedWorkspaceWindowState as WindowState,
 };
 use kangentic_ui_stores_board::Shared;

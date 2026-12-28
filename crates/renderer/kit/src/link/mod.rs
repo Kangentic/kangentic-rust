@@ -47,7 +47,12 @@ pub trait CoreLink {
     /// It never calls `hear` before it returns, because what hears it needs the [`Joined`].
     ///
     /// A link that says nothing about it, such as a test's own, has no terminals: nothing is ever heard.
-    fn join(&self, _terminal: TerminalId, _from: JoinFrom, _hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+    fn join(
+        &self,
+        _terminal: TerminalId,
+        _from: JoinFrom,
+        _hear: Box<dyn FnMut(TerminalUpdate)>,
+    ) -> Joined {
         Joined::new(())
     }
 }
@@ -103,7 +108,9 @@ impl Core {
             };
             match update {
                 Ok(update) => hear(update),
-                Err(error) => tracing::error!(topic = T::NAME, %error, "an update could not be read"),
+                Err(error) => {
+                    tracing::error!(topic = T::NAME, %error, "an update could not be read")
+                }
             }
         };
         self.0.follow(T::NAME, Box::new(hear))

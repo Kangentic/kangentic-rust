@@ -119,7 +119,10 @@ pub fn pick_overridable_subset(source: &Values) -> Values {
             picked.insert(key.to_owned(), value.clone());
         }
     }
-    if let Some(mode) = source.get("agent").and_then(|agent| agent.get("permissionMode")) {
+    if let Some(mode) = source
+        .get("agent")
+        .and_then(|agent| agent.get("permissionMode"))
+    {
         picked.insert("agent".to_owned(), json!({ "permissionMode": mode }));
     }
     let git: Values = OVERRIDABLE_GIT_KEYS

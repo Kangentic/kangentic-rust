@@ -9,7 +9,8 @@ use kangentic_graph_view::color::Linear;
 use kangentic_graph_view::math::Vector3;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    KnowledgeGraphEdge, KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphNodeOutcome, Number,
+    KnowledgeGraphEdge, KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphNodeOutcome,
+    Number,
 };
 
 use crate::active_clustering::region_at;
@@ -71,7 +72,11 @@ pub struct Ranks {
     clippy::cast_possible_truncation,
     reason = "a share of a count, which the original keeps in 32 bits too"
 )]
-fn ranks<Value>(values: &[Value], alone: f32, compare: impl Fn(&Value, &Value) -> Ordering) -> Vec<f32> {
+fn ranks<Value>(
+    values: &[Value],
+    alone: f32,
+    compare: impl Fn(&Value, &Value) -> Ordering,
+) -> Vec<f32> {
     let mut ordered: Vec<usize> = (0..values.len()).collect();
     ordered.sort_by(|&first, &second| compare(&values[first], &values[second]));
     let mut ranks = vec![0.0; values.len()];
@@ -107,7 +112,9 @@ impl Ranks {
                 *degree += 1;
             }
         }
-        let every = |of: fn(&KnowledgeGraphNode) -> Option<Number>| nodes.iter().map(of).collect::<Vec<_>>();
+        let every = |of: fn(&KnowledgeGraphNode) -> Option<Number>| {
+            nodes.iter().map(of).collect::<Vec<_>>()
+        };
         let last_active = every(|node| Some(node.last_activity_ms.unwrap_or(Number::ZERO)));
         Self {
             recency: ranks(&last_active, 0.0, |first, second| metric(second, first)),
@@ -142,7 +149,8 @@ pub struct Look<'map> {
 impl Look<'_> {
     /// An empty highlight is none.
     fn lit(&self) -> Option<&IndexSet<usize>> {
-        self.highlighted.filter(|highlighted| !highlighted.is_empty())
+        self.highlighted
+            .filter(|highlighted| !highlighted.is_empty())
     }
 
     fn strength_of(&self, index: usize) -> Option<f64> {
@@ -202,8 +210,8 @@ impl Look<'_> {
             let degree = self.ranks.degrees.get(index).copied().unwrap_or_default();
 
             // The size says how connected it is. Its length has a color mode, and only nudges it here.
-            let connectedness =
-                (1.0 + f64::from(degree)).log10() / (1.0 + f64::from(self.ranks.max_degree)).log10();
+            let connectedness = (1.0 + f64::from(degree)).log10()
+                / (1.0 + f64::from(self.ranks.max_degree)).log10();
             let length_nudge = (1.0 + node.chunk_count.get()).log10() / 12.0;
             let mut scale = MIN_NODE_SCALE + connectedness * DEGREE_SCALE_RANGE + length_nudge;
             if is_selected {
@@ -224,7 +232,11 @@ impl Look<'_> {
             let is_ringed = is_lit && self.ringed.is_some_and(|ringed| ringed.contains(&index));
             SceneNodeStyle {
                 color: linear(&self.color_of(index, node)),
-                scale: if is_ringed { scale * RINGED_SCALE } else { scale },
+                scale: if is_ringed {
+                    scale * RINGED_SCALE
+                } else {
+                    scale
+                },
                 alpha,
                 ring: if is_ringed { 1.0 } else { 0.0 },
             }
@@ -252,7 +264,11 @@ impl Look<'_> {
                 is_selected(index) || self.strength_of(index).unwrap_or(1.0) >= LABEL_MIN_STRENGTH
             })
             .collect();
-        let labelled = if prominent.is_empty() { drawn } else { prominent };
+        let labelled = if prominent.is_empty() {
+            drawn
+        } else {
+            prominent
+        };
 
         let mut sums: IndexMap<RegionKey, (Vector3, usize)> = IndexMap::new();
         for node in labelled.iter().filter_map(|&index| self.nodes.get(index)) {
@@ -269,7 +285,10 @@ impl Look<'_> {
             .map(|(region, (sum, count))| {
                 #[expect(clippy::cast_precision_loss, reason = "a count of nodes")]
                 let middle = |sum: f64| (sum / count as f64 - 0.5) * WORLD_SIZE;
-                (region, Vector3::new(middle(sum.x), middle(sum.y), middle(sum.z)))
+                (
+                    region,
+                    Vector3::new(middle(sum.x), middle(sum.y), middle(sum.z)),
+                )
             })
             .collect();
         Labelled {

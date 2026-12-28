@@ -33,8 +33,8 @@ use kangentic_shared_types::{
 use serde_json::json;
 
 use crate::app::{
-    Background, Failure, HANDLER_STEP, MainWindow, OpenProject, ProjectRepos, Reports, SessionManager,
-    TaskSessions, all_ended,
+    Background, Failure, HANDLER_STEP, MainWindow, OpenProject, ProjectRepos, Reports,
+    SessionManager, TaskSessions, all_ended,
 };
 use crate::directory_move::{CopyProgress, DirectoryMover, MovedBy, blocking};
 use crate::session_resume_controllers::ResumesInFlight;
@@ -75,7 +75,11 @@ pub trait RelocatedFolders {
     async fn is_git_repo(&self, project_path: &str) -> bool;
 
     /// `git worktree repair`
-    async fn repair_worktrees(&self, project_path: &str, worktrees: &[String]) -> Result<(), Failure>;
+    async fn repair_worktrees(
+        &self,
+        project_path: &str,
+        worktrees: &[String],
+    ) -> Result<(), Failure>;
 
     /// `discardProjectSpares`
     async fn discard_spares(&self, project_id: &str, project_path: &str) -> Result<(), Failure>;
@@ -118,7 +122,9 @@ impl RelocatedFolders for AppRelocatedFolders {
     }
 
     async fn stop_worktree_deletion(&self, project_path: &str) {
-        self.worktrees.stop_removed_worktree_deletion(project_path).await;
+        self.worktrees
+            .stop_removed_worktree_deletion(project_path)
+            .await;
     }
 
     async fn stop_spares(&self, project_path: &str) {
@@ -131,7 +137,10 @@ impl RelocatedFolders for AppRelocatedFolders {
         to: &str,
         on_copy_progress: &dyn Fn(CopyProgress),
     ) -> Result<MovedBy, Failure> {
-        Ok(self.mover.move_directory(from, to, on_copy_progress).await?)
+        Ok(self
+            .mover
+            .move_directory(from, to, on_copy_progress)
+            .await?)
     }
 
     async fn remove_folder(&self, folder: &str) -> Result<(), Failure> {
@@ -142,14 +151,19 @@ impl RelocatedFolders for AppRelocatedFolders {
         self.worktrees.git().is_git_repo(project_path).await
     }
 
-    async fn repair_worktrees(&self, project_path: &str, worktrees: &[String]) -> Result<(), Failure> {
+    async fn repair_worktrees(
+        &self,
+        project_path: &str,
+        worktrees: &[String],
+    ) -> Result<(), Failure> {
         let args: Vec<&str> = ["worktree", "repair"]
             .into_iter()
             .chain(worktrees.iter().map(String::as_str))
             .collect();
         let options = GitSpawnOptions::within(WORKTREE_REPAIR_TIMEOUT);
         let git = self.worktrees.git();
-        git.run_git_with_timeout(project_path, &args, options).await?;
+        git.run_git_with_timeout(project_path, &args, options)
+            .await?;
         Ok(())
     }
 
@@ -268,8 +282,8 @@ impl ProjectRelocation {
         self.folders.stop_worktree_deletion(&project.path).await;
         self.folders.stop_spares(&project.path).await;
 
-        let is_copied =
-            mode == ProjectRelocateMode::Move && self.move_folder(project_id, &old_path, &resolved).await?;
+        let is_copied = mode == ProjectRelocateMode::Move
+            && self.move_folder(project_id, &old_path, &resolved).await?;
         // Kept from the original: a folder that was moved is not moved back when a step from here on fails.
         let updated = self.app.update_path(project_id, &resolved)?;
         let worktrees = self.rewrite_rows(project_id, &old_path, &resolved)?;
@@ -342,7 +356,9 @@ impl ProjectRelocation {
         }
         let parent = self.platform.dirname(resolved);
         if !self.folders.is_folder(&parent).await {
-            return Err(refused(format!("Destination folder does not exist: {parent}")));
+            return Err(refused(format!(
+                "Destination folder does not exist: {parent}"
+            )));
         }
         Ok(())
     }
@@ -350,7 +366,9 @@ impl ProjectRelocation {
     /// Ends the terminals and pauses the tasks, because Windows moves no folder that a program works in.
     async fn end_sessions(&self, project_id: &str) -> Result<(), Failure> {
         let mut sessions = self.sessions.list();
-        sessions.retain(|session| session.project_id == project_id && is_live_session_status(session.status));
+        sessions.retain(|session| {
+            session.project_id == project_id && is_live_session_status(session.status)
+        });
         let (work, of_project) = (self.work.clone(), project_id.to_owned());
         let mut ending: LocalBoxFuture<'static, _> =
             Box::pin(async move { work.end_design_agents(&of_project).await });
@@ -387,7 +405,12 @@ impl ProjectRelocation {
     }
 
     /// Whether the folder is still at its old place too.
-    async fn move_folder(&self, project_id: &str, old_path: &str, resolved: &str) -> Result<bool, Failure> {
+    async fn move_folder(
+        &self,
+        project_id: &str,
+        old_path: &str,
+        resolved: &str,
+    ) -> Result<bool, Failure> {
         let send = |phase: ProjectMoveProgressPhase, copied: u64, total: u64| {
             if !self.window.is_destroyed() {
                 self.app.move_progress(&ProjectMoveProgress {
@@ -406,19 +429,28 @@ impl ProjectRelocation {
                 progress.total_entries,
             );
         };
-        let moved = self.folders.move_folder(old_path, resolved, &copying).await?;
+        let moved = self
+            .folders
+            .move_folder(old_path, resolved, &copying)
+            .await?;
         Ok(matches!(moved, MovedBy::Copy { .. }))
     }
 
     /// Moves every path in the project's rows along, and gives the new ones of its worktrees.
-    fn rewrite_rows(&self, project_id: &str, old_path: &str, resolved: &str) -> Result<Vec<String>, Failure> {
+    fn rewrite_rows(
+        &self,
+        project_id: &str,
+        old_path: &str,
+        resolved: &str,
+    ) -> Result<Vec<String>, Failure> {
         let moved = |path: &str| {
             let inside = !path.is_empty();
             inside
                 .then(|| replace_path_prefix(path, old_path, resolved, self.platform))
                 .flatten()
         };
-        let replace = |path: &str, from: &str, to: &str| replace_path_prefix(path, from, to, self.platform);
+        let replace =
+            |path: &str, from: &str, to: &str| replace_path_prefix(path, from, to, self.platform);
         let (stamps, files) = (&*self.repos.stamps, &*self.repos.attachment_files);
         let database = self.repos.databases.get(project_id)?;
         let tasks = TaskRepository::new(&database, stamps);
@@ -464,13 +496,18 @@ impl ProjectRelocation {
             };
             if let Err(error) = told.await {
                 self.report(&error, "adapter_relocate");
-                tracing::warn!("[PROJECT_RELOCATE] {agent} onProjectRelocated failed (non-fatal): {error}");
+                tracing::warn!(
+                    "[PROJECT_RELOCATE] {agent} onProjectRelocated failed (non-fatal): {error}"
+                );
             }
         }
     }
 }
 
-#[expect(clippy::cast_precision_loss, reason = "no folder has that many entries")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "no folder has that many entries"
+)]
 const fn number(count: u64) -> Number {
     Number::new(count as f64)
 }

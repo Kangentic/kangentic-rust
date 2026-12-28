@@ -13,8 +13,8 @@ use kangentic_database::Stamps;
 use kangentic_db_repositories::{HeldMessageCaller, TaskRepository};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{
-    AutoCommandMode, ChangesCommentInput, SessionRecord, SessionRecordStatus, SessionStatus, SwimlaneRole,
-    Task,
+    AutoCommandMode, ChangesCommentInput, SessionRecord, SessionRecordStatus, SessionStatus,
+    SwimlaneRole, Task,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::agent_app::Background;
@@ -34,16 +34,17 @@ use crate::changes_comments::{
     ChangesComments, CommentPayloadOptions, CommentProject, build_changes_comment_payload, cut_diff,
 };
 use crate::held_messages::{
-    HeldClaim, HeldMessages, HeldParts, HoldOutcome, HoldTaskMessage, OpeningRemainder, TaskSendTarget,
-    task_send_target,
+    HeldClaim, HeldMessages, HeldParts, HoldOutcome, HoldTaskMessage, OpeningRemainder,
+    TaskSendTarget, task_send_target,
 };
 use crate::turn_app::{
-    AgentMessage, AgentSessions, CommentHost, MessageRules, OnReport, PromptVariables, TaskAgentState,
+    AgentMessage, AgentSessions, CommentHost, MessageRules, OnReport, PromptVariables,
+    TaskAgentState,
 };
 use crate::turn_end::{
     AbandonedTurn, AbandonedTurns, AgentMessages, BackgroundMessage, BackgroundPaste, MessageParts,
-    MoveFollowUp, OpeningPrompt, PasteSource, RecapKind, RecapTurns, Tracked, TurnEndPasses, WaitedMessage,
-    is_handed_to_recovery,
+    MoveFollowUp, OpeningPrompt, PasteSource, RecapKind, RecapTurns, Tracked, TurnEndPasses,
+    WaitedMessage, is_handed_to_recovery,
 };
 
 #[derive(Default, Deserialize)]
@@ -73,7 +74,10 @@ impl MessageRules for TestRules {
 
     fn can_resume(&self, record: Option<&SessionRecord>) -> bool {
         record.is_some_and(|record| {
-            record.agent_session_id.as_ref().is_some_and(|id| !id.is_empty())
+            record
+                .agent_session_id
+                .as_ref()
+                .is_some_and(|id| !id.is_empty())
                 && record.session_type != "run_script"
                 && record.status != SessionRecordStatus::Queued
         })
@@ -157,11 +161,17 @@ impl CommentHost for TestHost {
         Platform::Linux.relative(agent_folder, file)
     }
 
-    fn write_capture(&self, file: &str, text: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn write_capture(
+        &self,
+        file: &str,
+        text: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         if self.is_disk_full.get() {
             return Box::pin(async { Err("No room".into()) });
         }
-        self.files.borrow_mut().insert(file.to_owned(), text.to_owned());
+        self.files
+            .borrow_mut()
+            .insert(file.to_owned(), text.to_owned());
         Box::pin(async { Ok(()) })
     }
 
@@ -306,8 +316,15 @@ impl App {
     fn heard(&self) -> OnReport {
         let bench = self.terminal.bench.clone();
         Box::new(move |report| {
-            let InjectionReport { outcome, reason, .. } = report;
-            bench.log(json!(["heard", outcome, reason, report.may_have_reached_agent]));
+            let InjectionReport {
+                outcome, reason, ..
+            } = report;
+            bench.log(json!([
+                "heard",
+                outcome,
+                reason,
+                report.may_have_reached_agent
+            ]));
         })
     }
 
@@ -369,7 +386,9 @@ impl App {
                     HoldOutcome::Held { display_id, row_id } => {
                         json!({ "status": "held", "displayId": display_id, "rowId": row_id })
                     }
-                    HoldOutcome::Refused { error } => json!({ "status": "refused", "error": error }),
+                    HoldOutcome::Refused { error } => {
+                        json!({ "status": "refused", "error": error })
+                    }
                 }),
         )
     }
@@ -406,7 +425,9 @@ impl App {
             "activity" => terminal.activity(&values.text(0), &values.text(1)),
             "output" => terminal.output(&values.text(0)),
             "keys-pending" => terminal.set_keys_pending(&values.text(0), values.get(1)),
-            "keys-done" => terminal.keys_done(values.get(0), &report(&values.text(1), values.get(2))),
+            "keys-done" => {
+                terminal.keys_done(values.get(0), &report(&values.text(1), values.get(2)))
+            }
             "sql" => self.database.execute_batch(&values.text(0)).unwrap(),
             "abort" => {
                 let controller = self.controllers.borrow()[values.get::<usize>(0)].clone();
@@ -422,7 +443,9 @@ impl App {
         match method {
             "claim" => {
                 let project = values.get::<Option<String>>(0);
-                let claim = self.held.claim(project.as_deref().unwrap_or("project"), "task");
+                let claim = self
+                    .held
+                    .claim(project.as_deref().unwrap_or("project"), "task");
                 self.claims.borrow_mut().push(claim.clone());
                 return Some(now(
                     claim.map_or(Value::Null, |claim| json!([claim.ids(), claim.text()]))
@@ -432,8 +455,12 @@ impl App {
             "fail" => claim().fail(&values.text(1)),
             "release" => claim().release(values.get(1)),
             "settled" => return Some(now(json!(claim().is_settled()))),
-            "settle" => claim().settle_from_report(&report(&values.text(1), values.get(2)), values.get(3)),
-            "commit-when-runs" => self.held.commit_when_session_runs(&claim(), &values.text(1)),
+            "settle" => {
+                claim().settle_from_report(&report(&values.text(1), values.get(2)), values.get(3))
+            }
+            "commit-when-runs" => self
+                .held
+                .commit_when_session_runs(&claim(), &values.text(1)),
             "after-turn" => self.held.paste_after_turn(&claim(), &values.text(1)),
             _ => return None,
         }
@@ -444,7 +471,11 @@ impl App {
         let held = &self.held;
         match method {
             "hold" => return Some(self.hold(&values.get(0), values.get(1))),
-            "hand-over" => held.hand_over("project", "task", values.get::<Option<String>>(0).as_deref()),
+            "hand-over" => held.hand_over(
+                "project",
+                "task",
+                values.get::<Option<String>>(0).as_deref(),
+            ),
             "flush" => held.flush("project", "task", values.get(0)),
             "replay" => held.ride_replay("project", "task", &values.text(0), &values.text(1)),
             "undelivered" => {
@@ -460,7 +491,9 @@ impl App {
                 task_id: "task".to_owned(),
                 session_id: "session".to_owned(),
                 unsent_prompt: values.get(0),
-                held: values.get::<Option<usize>>(1).map(|index| self.claim_at(index)),
+                held: values
+                    .get::<Option<usize>>(1)
+                    .map(|index| self.claim_at(index)),
                 is_held_in_prompt: values.get(2),
                 is_held_after_turn: values.get(3),
                 verifier: None,
@@ -484,7 +517,8 @@ impl App {
             "unhear" => self.unhear.take().unwrap()(),
             "close" => held.close(),
             "rows" => {
-                let columns = "id, session_id, caller_session_id, caller_task_id, caller_project_id, message,
+                let columns =
+                    "id, session_id, caller_session_id, caller_task_id, caller_project_id, message,
                     status, error, template";
                 let rows = format!("SELECT {columns} FROM session_messages_sent ORDER BY rowid");
                 return Some(now(query(&self.database, &rows)));
@@ -500,17 +534,22 @@ impl App {
                     } => {
                         json!({ "kind": "hold", "outcome": outcome })
                     }
-                    TaskSendTarget::Hold { session_id, outcome } => {
+                    TaskSendTarget::Hold {
+                        session_id,
+                        outcome,
+                    } => {
                         json!({ "kind": "hold", "outcome": outcome, "sessionId": session_id })
                     }
                 }));
             }
             "state" => {
-                let role = values.get::<Option<String>>(0).map(|role| match role.as_str() {
-                    "todo" => Some(SwimlaneRole::Todo),
-                    "done" => Some(SwimlaneRole::Done),
-                    _ => None,
-                });
+                let role = values
+                    .get::<Option<String>>(0)
+                    .map(|role| match role.as_str() {
+                        "todo" => Some(SwimlaneRole::Todo),
+                        "done" => Some(SwimlaneRole::Done),
+                        _ => None,
+                    });
                 let state = held.agent_state("project", &self.task(), role);
                 return Some(Answer::Now(state.map(|state| json!(state_name(state)))));
             }
@@ -536,7 +575,12 @@ impl App {
                     accept_held: options["acceptHeld"] == json!(true),
                     idle_without_quiet_ms: options["idleWithoutQuietMs"].as_f64(),
                 };
-                Answer::later(async move { messages.deliver_and_wait(waited).await.map(|()| Value::Null) })
+                Answer::later(async move {
+                    messages
+                        .deliver_and_wait(waited)
+                        .await
+                        .map(|()| Value::Null)
+                })
             }
             "send" => {
                 messages.deliver_in_background(BackgroundMessage {
@@ -634,7 +678,11 @@ impl App {
             "recap" => recaps.mark(&session_id(), recap_kind(&values.text(1))),
             "recap-idle" => recaps.note_idle(&session_id(), values.get(1)),
             "recap-prompt" => recaps.note_prompt(&session_id()),
-            "recap-turn" => return Some(now(json!(recaps.is_recap_turn(&session_id(), values.get(1))))),
+            "recap-turn" => {
+                return Some(now(json!(
+                    recaps.is_recap_turn(&session_id(), values.get(1))
+                )));
+            }
             "recap-kind" => {
                 let kind = recaps.kind(&session_id()).map(|kind| match kind {
                     RecapKind::Expired => "expired",
@@ -885,8 +933,10 @@ fn a_comment_is_verified_when_its_agent_can_be() {
 
 #[test]
 fn a_session_that_starts_after_the_wait_was_called_off_is_no_answer() {
-    let world =
-        || serde_json::from_value(json!({ "sessions": { "session": { "status": "queued" } } })).unwrap();
+    let world = || {
+        serde_json::from_value(json!({ "sessions": { "session": { "status": "queued" } } }))
+            .unwrap()
+    };
     for is_called_off_before in [true, false] {
         let bench = Bench::new();
         let app = App::new(&bench, world());
@@ -897,7 +947,8 @@ fn a_session_that_starts_after_the_wait_was_called_off_is_no_answer() {
         let signal = controller.signal().clone();
         let started = app.messages.queued_session_started("session", Some(signal));
         controller.abort();
-        app.messages.session_changed("session", SessionStatus::Running);
+        app.messages
+            .session_changed("session", SessionStatus::Running);
         assert_eq!(started.now_or_never(), Some(false));
     }
 }

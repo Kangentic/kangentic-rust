@@ -46,7 +46,8 @@ use crate::core::agent::TerminalAgent;
 use crate::core::handle::PtyHostCore;
 use crate::core::terminal::TerminalStarter;
 use crate::core::{
-    CoreDeps, CoreParts, LoadOrphanApi, PromptDrafts, ReaperSurroundings, TaggedProcesses, TraceTerminal,
+    CoreDeps, CoreParts, LoadOrphanApi, PromptDrafts, ReaperSurroundings, TaggedProcesses,
+    TraceTerminal,
 };
 use crate::handled_errors::{EmitEvent, HostHandledErrors};
 use crate::host_link::Outbox;
@@ -149,7 +150,11 @@ pub fn core_on_a_host<G: Grid + 'static>(
     Ok(Arc::new(core))
 }
 
-fn parts_on_a_host<G>(emit: EmitEvent, coalesce: Duration, screens: ScreenParts<G>) -> CoreParts<G> {
+fn parts_on_a_host<G>(
+    emit: EmitEvent,
+    coalesce: Duration,
+    screens: ScreenParts<G>,
+) -> CoreParts<G> {
     let monitor = Arc::clone(LagMonitor::global());
     let measuring: Arc<dyn MeasuringClock> = Arc::new(SystemMeasuringClock::default());
     let errors = Arc::new(HostHandledErrors::new(Arc::clone(&emit)));
@@ -197,7 +202,11 @@ fn parts_on_a_host<G>(emit: EmitEvent, coalesce: Duration, screens: ScreenParts<
 /// What starts the `ssh` of this computer, and the variables it gets. It has to be called inside a tokio runtime.
 #[must_use]
 pub fn ssh_programs() -> (Arc<dyn SshStarter>, ProgramEnv) {
-    let stop = stop_tree(Arc::new(SystemProcesses), Platform::current(), Handle::current());
+    let stop = stop_tree(
+        Arc::new(SystemProcesses),
+        Platform::current(),
+        Handle::current(),
+    );
     (
         Arc::new(SystemPrograms::new(stop)),
         Arc::new(|| child_process_env([])),
@@ -235,8 +244,8 @@ fn core_parts<G>(
         tell_of_slow_work(&outbox, &monitor);
     }
     let screens = make_screens();
-    let on_slow_span =
-        is_development.then(|| relay_worker_span(Arc::clone(&monitor), slow_spans_to(Arc::clone(&outbox))));
+    let on_slow_span = is_development
+        .then(|| relay_worker_span(Arc::clone(&monitor), slow_spans_to(Arc::clone(&outbox))));
     let measuring: Arc<dyn MeasuringClock> = Arc::new(SystemMeasuringClock::default());
     let transcripts = TranscriptStoreOptions {
         guard,
@@ -244,7 +253,8 @@ fn core_parts<G>(
         monitor: Arc::clone(&monitor),
         clock: Arc::clone(&measuring),
     };
-    let starter = ProgramStarter::system(starts.processes, init.main_executable, Arc::clone(&monitor));
+    let starter =
+        ProgramStarter::system(starts.processes, init.main_executable, Arc::clone(&monitor));
     let own = Arc::clone(&starter.own);
     let (load_orphan_api, pin_run) = orphan_api();
     let programs: Rc<dyn SpawnService> = Rc::new(WorkerSpawnService::on_a_thread(
@@ -262,7 +272,10 @@ fn core_parts<G>(
         emit,
         errors,
         resolve_agent: Box::new(move |_, name| agent_of(name.filter(|name| !name.is_empty())?)),
-        transcripts: Some(Rc::new(HostTranscripts::on_a_thread(transcripts, on_slow_span))),
+        transcripts: Some(Rc::new(HostTranscripts::on_a_thread(
+            transcripts,
+            on_slow_span,
+        ))),
         coalesce: COALESCE,
         terminals: starts.terminals,
         windows: Some(terminals),
@@ -369,7 +382,10 @@ fn orphan_api() -> (LoadOrphanApi, PinRun) {
     (Box::new(load), Arc::new(|_| None))
 }
 
-fn process_table(programs: &Rc<dyn SpawnService>, errors: &Arc<HostHandledErrors>) -> HostProcessTable {
+fn process_table(
+    programs: &Rc<dyn SpawnService>,
+    errors: &Arc<HostHandledErrors>,
+) -> HostProcessTable {
     #[cfg(windows)]
     let list_windows: Option<ListWindows> = Some(Box::new(|| Box::pin(list_windows_processes())));
     #[cfg(not(windows))]
@@ -384,7 +400,9 @@ fn process_table(programs: &Rc<dyn SpawnService>, errors: &Arc<HostHandledErrors
 
 /// This process and the one that started it.
 fn own_pids() -> Vec<u32> {
-    std::iter::once(std::process::id()).chain(parent_pid()).collect()
+    std::iter::once(std::process::id())
+        .chain(parent_pid())
+        .collect()
 }
 
 /// `process.ppid`
@@ -395,7 +413,9 @@ fn parent_pid() -> Option<u32> {
 
     let own = std::process::id();
     let rows = SystemWindows.list_processes();
-    rows.iter().find(|row| row.pid == own).map(|row| row.parent_pid)
+    rows.iter()
+        .find(|row| row.pid == own)
+        .map(|row| row.parent_pid)
 }
 
 #[cfg(not(windows))]

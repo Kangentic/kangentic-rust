@@ -17,7 +17,8 @@ use kangentic_shared_types::ValueLocation;
 use regex::Regex;
 
 use super::{
-    ArtifactCopySource, ArtifactDirEntry, ArtifactFileHash, ArtifactFs, ArtifactReadHandle, is_inside_root,
+    ArtifactCopySource, ArtifactDirEntry, ArtifactFileHash, ArtifactFs, ArtifactReadHandle,
+    is_inside_root,
 };
 use crate::error::{ArtifactError, Result, host_failed};
 
@@ -63,14 +64,21 @@ pub async fn run_host_script(
         timeout_ms: HOST_SCRIPT_TIMEOUT_MS.into(),
     };
     let result = access.run_command(request).await.map_err(|error| {
-        let message = format!("The host could not be reached to {what}: {}", error.message());
+        let message = format!(
+            "The host could not be reached to {what}: {}",
+            error.message()
+        );
         host_failed(&HostError::named(HOST_TRANSFER_ERROR_NAME, message).with_cause(error))
     })?;
     if let Some(error) = result.error.filter(|error| !error.is_empty()) {
-        return Err(transfer_failed(format!("The host could not {what}: {error}")));
+        return Err(transfer_failed(format!(
+            "The host could not {what}: {error}"
+        )));
     }
     if result.timed_out {
-        return Err(transfer_failed(format!("The host took too long to {what}.")));
+        return Err(transfer_failed(format!(
+            "The host took too long to {what}."
+        )));
     }
     let lines = result
         .stdout
@@ -142,9 +150,15 @@ impl HostArtifactFs {
             what,
         )
         .await?;
-        let HostScriptOutcome { lines, code, stderr } = outcome;
+        let HostScriptOutcome {
+            lines,
+            code,
+            stderr,
+        } = outcome;
         if let Some(failure) = lines.iter().find_map(|line| line.strip_prefix("error:")) {
-            return Err(transfer_failed(format!("The host could not {what}: {failure}.")));
+            return Err(transfer_failed(format!(
+                "The host could not {what}: {failure}."
+            )));
         }
         if says(&lines, "refused") {
             return Err(transfer_failed(format!(
@@ -188,21 +202,28 @@ impl ArtifactReadHandle for HostFile {
     }
 
     async fn read(&self, start: u64, length: u64) -> Result<Vec<u8>> {
-        read_host_range(self.access.as_ref(), &self.path, start, length, Some(&self.root))
-            .await
-            .map_err(|error| host_failed(&error))?
-            .filter(|span| span.size == self.size)
-            .map(|span| span.bytes)
-            .ok_or_else(|| {
-                let name = POSIX.basename(&self.path);
-                transfer_failed(format!("{name} changed while it was being read."))
-            })
+        read_host_range(
+            self.access.as_ref(),
+            &self.path,
+            start,
+            length,
+            Some(&self.root),
+        )
+        .await
+        .map_err(|error| host_failed(&error))?
+        .filter(|span| span.size == self.size)
+        .map(|span| span.bytes)
+        .ok_or_else(|| {
+            let name = POSIX.basename(&self.path);
+            transfer_failed(format!("{name} changed while it was being read."))
+        })
     }
 }
 
 #[expect(clippy::expect_used, reason = "the pattern is a constant")]
 static HASH_LINE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^hash:([0-9]+):([0-9a-f]{64})?:([^\n\r\u{2028}\u{2029}]+)$").expect("a constant pattern")
+    Regex::new(r"^hash:([0-9]+):([0-9a-f]{64})?:([^\n\r\u{2028}\u{2029}]+)$")
+        .expect("a constant pattern")
 });
 
 #[async_trait]
@@ -221,7 +242,8 @@ impl ArtifactFs for HostArtifactFs {
 
     async fn read_file(&self, file_path: &str, max_bytes: u64) -> Result<Option<Vec<u8>>> {
         self.guard(file_path)?;
-        let read = read_host_bytes(self.access.as_ref(), file_path, max_bytes, Some(&self.root)).await;
+        let read =
+            read_host_bytes(self.access.as_ref(), file_path, max_bytes, Some(&self.root)).await;
         match read.map_err(|error| host_failed(&error))? {
             HostFileRead::Missing => Ok(None),
             HostFileRead::Bytes(bytes) => Ok(Some(bytes)),
@@ -248,18 +270,30 @@ impl ArtifactFs for HostArtifactFs {
 
     async fn write_file(&self, file_path: &str, bytes: &[u8]) -> Result<()> {
         self.guard(file_path)?;
-        write_host_bytes(self.access.as_ref(), file_path, bytes, None, Some(&self.root))
-            .await
-            .map_err(|error| host_failed(&error))
+        write_host_bytes(
+            self.access.as_ref(),
+            file_path,
+            bytes,
+            None,
+            Some(&self.root),
+        )
+        .await
+        .map_err(|error| host_failed(&error))
     }
 
     async fn copy_in(&self, file_path: &str, source: &ArtifactCopySource) -> Result<u64> {
         self.guard(file_path)?;
         let access = self.access.as_ref();
         if source.place == ValueLocation::Host {
-            return copy_host_file(access, &source.path, file_path, source.size, Some(&self.root))
-                .await
-                .map_err(|error| host_failed(&error));
+            return copy_host_file(
+                access,
+                &source.path,
+                file_path,
+                source.size,
+                Some(&self.root),
+            )
+            .await
+            .map_err(|error| host_failed(&error));
         }
         // The transfer knows its own error type, so the reason itself is given back here.
         let reason = || source.stop.as_ref().and_then(super::CopyStop::reason);

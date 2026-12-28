@@ -7,8 +7,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::agent::directive_builders::{
     DirectiveError, PermissionWaitForToolRule, TypeWhenRule, append_permission_wait_for_tool,
-    emit_only_when_detail_matches, extract_detail, extract_plan_mode, extract_tool, extract_tool_id,
-    set_detail, set_type_when, set_type_when_detail_contains, set_type_when_detail_matches, set_wait_kind,
+    emit_only_when_detail_matches, extract_detail, extract_plan_mode, extract_tool,
+    extract_tool_id, set_detail, set_type_when, set_type_when_detail_contains,
+    set_type_when_detail_matches, set_wait_kind,
 };
 use kangentic_agent_common::agent::hook_utils::{
     AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookCommandError, HookShell,
@@ -20,7 +21,8 @@ use kangentic_agent_common::agent::wsl_hook_transport::{
 use kangentic_agent_common::files::Files;
 use kangentic_agent_launch::hooks::{background_launch_directive, background_stop_directives};
 use kangentic_shared_domain::agent::{
-    BackgroundCallMatch, BackgroundCommandSpec, BackgroundIdSource, BackgroundLaunchMatch, PayloadCondition,
+    BackgroundCallMatch, BackgroundCommandSpec, BackgroundIdSource, BackgroundLaunchMatch,
+    PayloadCondition,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{EventType, IdleReason, PermissionWaitKind};
@@ -101,14 +103,19 @@ impl GrokHookCall<'_> {
     fn command(&self, event: EventType, directives: &[String]) -> Result<String, HookCommandError> {
         let event = event.as_str();
         match self {
-            Self::Program(hook) => {
-                hook.event_command(GROK_HOOK_SHELL, EVENTS_PATH_FROM_ENVIRONMENT, event, directives)
-            }
+            Self::Program(hook) => hook.event_command(
+                GROK_HOOK_SHELL,
+                EVENTS_PATH_FROM_ENVIRONMENT,
+                event,
+                directives,
+            ),
             Self::Script {
                 paths,
                 place,
                 platform,
-            } => Ok(wsl_hook_event_command(paths, place, event, directives, *platform)),
+            } => Ok(wsl_hook_event_command(
+                paths, place, event, directives, *platform,
+            )),
         }
     }
 }
@@ -168,7 +175,11 @@ pub fn build_grok_hooks(call: &GrokHookCall<'_>) -> Result<Record, GrokHooksErro
             vec![tool(), tool_id()?, detail(&["error", "errorDetails"])?],
         ),
         ("UserPromptSubmit", EventType::Prompt, vec![plan_mode()?]),
-        ("Stop", EventType::Idle, vec![detail(&["reason"])?, plan_mode()?]),
+        (
+            "Stop",
+            EventType::Idle,
+            vec![detail(&["reason"])?, plan_mode()?],
+        ),
         (
             "StopFailure",
             EventType::TurnFailed,
@@ -256,7 +267,8 @@ pub fn write_grok_hooks_file(
             Some((place, session_directory)) => {
                 let session = prepare_wsl_hook_transport(files, session_directory, platform)?;
                 // Every session of the folder shares the commands, and one session's own script goes with its task.
-                let script = copy_wsl_hook_script_into(files, directory, GROK_WSL_HOOK_COPY_NAME, platform)?;
+                let script =
+                    copy_wsl_hook_script_into(files, directory, GROK_WSL_HOOK_COPY_NAME, platform)?;
                 GrokHookCall::Script {
                     paths: WslHookPaths { script, ..session },
                     place,

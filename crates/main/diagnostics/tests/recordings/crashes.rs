@@ -60,7 +60,11 @@ struct App {
 
 fn app_on(files: MemoryFiles, platform: Platform) -> App {
     let runtime = Runtime::new().unwrap();
-    let (files, clock, reports) = (Arc::new(files), HandClock::new(), Arc::new(Reports::default()));
+    let (files, clock, reports) = (
+        Arc::new(files),
+        HandClock::new(),
+        Arc::new(Reports::default()),
+    );
     let host_memory = Arc::new(HostMemory::new(fake_windows(0.5), clock.clone(), false));
     let root = Arc::new(Mutex::new(Some("/repos/app".to_owned())));
     let overlay = Arc::new(AtomicBool::new(false));
@@ -193,7 +197,10 @@ fn a_crash_with_no_project_open_goes_to_the_apps_own_folder() {
         "ts": "2026-11-24T04:00:00.000Z", "kind": "main-unhandled-rejection", "source": "main", "message": "gone",
         "stack": "Error: gone", "origin": null, "context": null, "versions": versions(),
     });
-    assert_eq!(records, [("2026-11-24T04-00-00-000Z.json".to_owned(), expected)]);
+    assert_eq!(
+        records,
+        [("2026-11-24T04-00-00-000Z.json".to_owned(), expected)]
+    );
 }
 
 #[test]
@@ -229,7 +236,8 @@ fn a_page_that_dies_carries_the_last_reading_of_memory() {
         on_spell_start: Box::new(|_| {}),
         on_sample: Box::new(|_| {}),
     };
-    app.host_memory.tick(&mut LowMemorySpells::default(), &options);
+    app.host_memory
+        .tick(&mut LowMemorySpells::default(), &options);
     let second = die("");
     assert_eq!(second["origin"], Value::Null);
     assert_eq!(
@@ -253,7 +261,9 @@ fn a_preload_error_is_reported_for_the_apps_own_windows() {
     assert_eq!(record["message"], "boom");
     assert_eq!(record["origin"], "preload.js");
     assert_eq!(record["stack"], json!(error.error().stack));
-    app.diagnostics.crashes.preload_failed("preload.js", &error, true);
+    app.diagnostics
+        .crashes
+        .preload_failed("preload.js", &error, true);
     let sent = &app.sent()[0];
     assert_eq!(sent["message"], "Handled preload failure: TypeError");
     let tags = json!({ "kind": "preload_error", "source": "preload", "error_name": "TypeError" });
@@ -318,7 +328,10 @@ fn a_change_of_the_gpu_is_kept_with_the_zygote_on_linux() {
     let files = MemoryFiles::default();
     for (path, text) in [
         ("/proc/10/task/10/children", "20 "),
-        ("/proc/20/cmdline", "app\0--type=zygote\0--no-zygote-sandbox\0"),
+        (
+            "/proc/20/cmdline",
+            "app\0--type=zygote\0--no-zygote-sandbox\0",
+        ),
         ("/proc/20/stat", "20 (app) S 10 1"),
     ] {
         files.write(path, text.as_bytes()).unwrap();
@@ -340,19 +353,30 @@ fn a_change_of_the_gpu_is_kept_with_the_zygote_on_linux() {
 #[test]
 fn a_listener_of_a_page_is_reported_by_its_method_without_its_message() {
     let app = app();
-    app.diagnostics.crashes.page_reported(&record(&json!({})), false);
+    app.diagnostics
+        .crashes
+        .page_reported(&record(&json!({})), false);
     assert!(app.sent().is_empty());
-    app.diagnostics.crashes.page_reported(&record(&json!({})), true);
+    app.diagnostics
+        .crashes
+        .page_reported(&record(&json!({})), true);
     let sent = app.sent().remove(0);
-    assert_eq!(sent["message"], "Handled preload_callback failure: TypeError");
-    let tags =
-        json!({ "method": "config.onChanged", "source": "preload_callback", "error_name": "TypeError" });
+    assert_eq!(
+        sent["message"],
+        "Handled preload_callback failure: TypeError"
+    );
+    let tags = json!({ "method": "config.onChanged", "source": "preload_callback", "error_name": "TypeError" });
     assert_eq!(sent["tags"], tags);
     assert_eq!(
         sent["fingerprint"],
         json!(["preload-callback", "config.onChanged"])
     );
-    assert!(sent["stack"].as_str().unwrap().contains("at onConfigChanged"));
+    assert!(
+        sent["stack"]
+            .as_str()
+            .unwrap()
+            .contains("at onConfigChanged")
+    );
     assert!(!sent.to_string().to_lowercase().contains("acme"));
 }
 
@@ -368,13 +392,19 @@ fn a_listeners_report_sends_no_free_text() {
     let sent = sent_to(&reports).remove(0);
     assert_eq!(sent["message"], "Handled preload_callback failure: Error");
     assert_eq!(sent["tags"]["error_name"], "Error");
-    assert!(sent["stack"].as_str().unwrap().contains("at onConfigChanged"));
+    assert!(
+        sent["stack"]
+            .as_str()
+            .unwrap()
+            .contains("at onConfigChanged")
+    );
     assert!(!sent.to_string().contains("Acme") && !sent.to_string().contains("/Users/dev"));
 
     assert!(!callbacks.report(&record(&json!({ "source": "renderer" }))));
     assert!(!callbacks.report(&record(&json!({ "context": null }))));
     assert!(!callbacks.report(&record(&json!({ "context": { "pushCallback": "" } }))));
-    let path = json!({ "context": { "pushCallback": "C:/Users/dev/a.js", "errorName": "TypeError" } });
+    let path =
+        json!({ "context": { "pushCallback": "C:/Users/dev/a.js", "errorName": "TypeError" } });
     callbacks.report(&record(&path));
     assert_eq!(sent_to(&reports)[1]["tags"]["method"], "unknown");
 }
@@ -407,7 +437,10 @@ fn a_panic_leaves_a_record_and_a_closed_terminal_does_not() {
     let (closed_code, full_code) = if cfg!(windows) { (232, 112) } else { (32, 28) };
     let closed = print_fails(closed_code);
     let picture = std::thread::Builder::new().name(PICTURE_THREAD.to_owned());
-    let picture = picture.spawn(|| panic!("a damaged picture")).unwrap().join();
+    let picture = picture
+        .spawn(|| panic!("a damaged picture"))
+        .unwrap()
+        .join();
     let left_by_harmless = app.records(CRASHES);
     let full = print_fails(full_code);
     let left_by_full = app.records(CRASHES);

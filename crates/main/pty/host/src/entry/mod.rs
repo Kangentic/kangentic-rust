@@ -157,13 +157,18 @@ async fn claim_after_the_last_host(guard: &RunGuard) -> Result<Claim, LinkError>
     let deadline = Instant::now() + CLAIM_WAIT;
     loop {
         match claim(guard, Role::Terminals) {
-            Err(LinkError::AlreadyRunning { .. }) if Instant::now() < deadline => sleep(CLAIM_AGAIN).await,
+            Err(LinkError::AlreadyRunning { .. }) if Instant::now() < deadline => {
+                sleep(CLAIM_AGAIN).await
+            }
             claimed => return claimed,
         }
     }
 }
 
-fn answer_app<G: Grid + 'static>(services: &mut Services, host: &Arc<Host<G>>) -> Result<(), LinkError> {
+fn answer_app<G: Grid + 'static>(
+    services: &mut Services,
+    host: &Arc<Host<G>>,
+) -> Result<(), LinkError> {
     services.answer(|_, HostPid| async { Ok(std::process::id()) })?;
     let of_host = Arc::clone(host);
     // All of it is done before the answer, so what is told next comes after it.
@@ -255,7 +260,11 @@ struct Host<G> {
 }
 
 impl<G: Grid + 'static> Host<G> {
-    fn snapshot(&self, session_id: &str, settle: bool) -> Option<Later<Result<TerminalSnapshot, Failure>>> {
+    fn snapshot(
+        &self,
+        session_id: &str,
+        settle: bool,
+    ) -> Option<Later<Result<TerminalSnapshot, Failure>>> {
         let Running { core, screens, .. } = self.running.get()?;
         let on_a_host = screens.snapshot(session_id, settle);
         Some(on_a_host.unwrap_or_else(|| snapshot_of(core, session_id, settle)))
@@ -282,7 +291,8 @@ impl<G: Grid + 'static> Host<G> {
                 self.end(exit_wait(exit_wait_ms));
             }
             ToHost::Command(
-                command @ (HostCommand::SetRendererFocus { .. } | HostCommand::ForgetRenderer { .. }),
+                command @ (HostCommand::SetRendererFocus { .. }
+                | HostCommand::ForgetRenderer { .. }),
             ) => {
                 // The hosts learn what is shown from `RemoteScreens`, as soon as a window asks for it.
                 if let Some(Running { core, .. }) = self.running.get() {
@@ -308,12 +318,15 @@ impl<G: Grid + 'static> Host<G> {
             return Ok(());
         };
         // The app and the host each have a data folder from somewhere. Two different ones are a defect.
-        let refused = |why: String| RemoteError::new(format!("The projects folder was refused: {why}"));
+        let refused =
+            |why: String| RemoteError::new(format!("The projects folder was refused: {why}"));
         let projects =
             RunGuard::new(Path::new(&init.projects_dir)).map_err(|why| refused(why.to_string()))?;
         // What is opened is `projects` in this host's own data folder.
         if projects.data_dir() != self.guard.data_dir().join("projects") {
-            return Err(refused("it is not in the data folder of this host".to_owned()));
+            return Err(refused(
+                "it is not in the data folder of this host".to_owned(),
+            ));
         }
         let outbox = Arc::clone(&self.outbox);
         let emit: EmitEvent = Arc::new(move |event| outbox.post(FromHost::Event(event)));
@@ -406,7 +419,13 @@ impl<G: Grid + 'static> Host<G> {
     /// Waits for the reason to quit, and then does what `shutdown(exitWaitMs)` does.
     async fn until_quit(&self) {
         let mut ending = self.ending.subscribe();
-        let mut asked = async || ending.wait_for(Option::is_some).await.ok().and_then(|wait| *wait);
+        let mut asked = async || {
+            ending
+                .wait_for(Option::is_some)
+                .await
+                .ok()
+                .and_then(|wait| *wait)
+        };
         let wait = match timeout(INIT_WAIT, asked()).await {
             Ok(wait) => wait,
             Err(_) if self.running.get().is_none() => return,

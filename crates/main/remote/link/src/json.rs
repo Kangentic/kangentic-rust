@@ -18,7 +18,9 @@ pub(crate) fn js_string(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         Value::Array(items) => {
-            let items = items.iter().map(|item| text_of(Some(item)).unwrap_or_default());
+            let items = items
+                .iter()
+                .map(|item| text_of(Some(item)).unwrap_or_default());
             items.collect::<Vec<_>>().join(",")
         }
         Value::Object(_) => "[object Object]".to_owned(),

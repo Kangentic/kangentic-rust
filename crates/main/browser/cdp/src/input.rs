@@ -178,7 +178,12 @@ const CHOOSE_OPTION: &str = r"function (value, label, index) {
   }";
 
 impl PageDriver {
-    async fn mouse(&self, event: MouseEvent, at: Point, buttons: Buttons) -> Result<(), DriverError> {
+    async fn mouse(
+        &self,
+        event: MouseEvent,
+        at: Point,
+        buttons: Buttons,
+    ) -> Result<(), DriverError> {
         assert_may_act_on_page("dispatchMouseEvent")?;
         let (kind, presses) = match event {
             MouseEvent::Pressed => ("mousePressed", true),
@@ -213,7 +218,11 @@ impl PageDriver {
     async fn move_mouse(&self, to: Point, buttons: Buttons) -> Result<(), DriverError> {
         // Asked here too, because the answer to the move itself is ignored.
         assert_may_act_on_page("dispatchMouseMoveBounded")?;
-        let _ = timeout(MOUSE_MOVE_ACK_TIMEOUT, self.mouse(MouseEvent::Moved, to, buttons)).await;
+        let _ = timeout(
+            MOUSE_MOVE_ACK_TIMEOUT,
+            self.mouse(MouseEvent::Moved, to, buttons),
+        )
+        .await;
         Ok(())
     }
 
@@ -228,7 +237,11 @@ impl PageDriver {
     }
 
     /// Scrolls to an element and answers with its middle, measured after the scroll.
-    async fn point_of(&self, selector: &str, which: SelectorMatch) -> Result<Option<Point>, DriverError> {
+    async fn point_of(
+        &self,
+        selector: &str,
+        which: SelectorMatch,
+    ) -> Result<Option<Point>, DriverError> {
         let Some(node) = self.find_target(selector, which).await? else {
             return Ok(None);
         };
@@ -237,7 +250,11 @@ impl PageDriver {
     }
 
     /// Presses and releases a button at a point of the viewport.
-    pub fn press_and_release(&self, at: Point, button: ClickButton) -> Started<Result<(), DriverError>> {
+    pub fn press_and_release(
+        &self,
+        at: Point,
+        button: ClickButton,
+    ) -> Started<Result<(), DriverError>> {
         self.run(move |driver| async move { driver.press(at, button).await })
     }
 
@@ -279,7 +296,11 @@ impl PageDriver {
     }
 
     /// Moves the mouse over an element and presses nothing.
-    pub fn hover(&self, selector: &str, which: SelectorMatch) -> Started<Result<bool, DriverError>> {
+    pub fn hover(
+        &self,
+        selector: &str,
+        which: SelectorMatch,
+    ) -> Started<Result<bool, DriverError>> {
         let selector = selector.to_owned();
         self.run(move |driver| async move {
             let Some(point) = driver.point_of(&selector, which).await? else {
@@ -291,10 +312,19 @@ impl PageDriver {
     }
 
     /// Turns the wheel at a point of the viewport. The inspection bridge times a terminal's scrolling with it.
-    pub fn turn_wheel(&self, at: Point, delta_x: f64, delta_y: f64) -> Started<Result<(), DriverError>> {
+    pub fn turn_wheel(
+        &self,
+        at: Point,
+        delta_x: f64,
+        delta_y: f64,
+    ) -> Started<Result<(), DriverError>> {
         self.run(move |driver| async move {
             driver
-                .mouse(MouseEvent::Wheel { delta_x, delta_y }, at, Buttons::default())
+                .mouse(
+                    MouseEvent::Wheel { delta_x, delta_y },
+                    at,
+                    Buttons::default(),
+                )
                 .await
         })
     }
@@ -328,7 +358,11 @@ impl PageDriver {
                     })
             };
             driver
-                .mouse(MouseEvent::Wheel { delta_x, delta_y }, at, Buttons::default())
+                .mouse(
+                    MouseEvent::Wheel { delta_x, delta_y },
+                    at,
+                    Buttons::default(),
+                )
                 .await?;
             Ok(true)
         })
@@ -367,8 +401,9 @@ impl PageDriver {
         let object_id = resolved["object"]["objectId"]
             .as_str()
             .filter(|object_id| !object_id.is_empty())?;
-        let argument =
-            |value: Option<Value>| value.map_or_else(|| json!({}), |value| json!({ "value": value }));
+        let argument = |value: Option<Value>| {
+            value.map_or_else(|| json!({}), |value| json!({ "value": value }))
+        };
         let params = json!({
             "objectId": object_id,
             "functionDeclaration": CHOOSE_OPTION,
@@ -379,7 +414,10 @@ impl PageDriver {
             ],
             "returnByValue": true,
         });
-        let answer = self.send("Runtime.callFunctionOn", Some(params)).await.ok()?;
+        let answer = self
+            .send("Runtime.callFunctionOn", Some(params))
+            .await
+            .ok()?;
         let answer = &answer["result"]["value"];
         Some(if answer["ok"] == true {
             SelectOutcome::Chosen(answer["value"].as_str().unwrap_or_default().to_owned())
@@ -416,7 +454,8 @@ impl PageDriver {
                 return Ok(false);
             };
             let source = driver.box_of(source).await;
-            let middle = |model: Option<crate::elements::BoxModel>| model.and_then(|model| model.center());
+            let middle =
+                |model: Option<crate::elements::BoxModel>| model.and_then(|model| model.center());
             let (Some(source), Some(target)) = (middle(source), middle(target)) else {
                 return Ok(false);
             };
@@ -425,7 +464,9 @@ impl PageDriver {
                 button: None,
                 held: Some(held),
             };
-            driver.mouse(MouseEvent::Pressed, source, pressing(1)).await?;
+            driver
+                .mouse(MouseEvent::Pressed, source, pressing(1))
+                .await?;
             for step in 1..=steps {
                 let fraction = f64::from(step) / f64::from(steps);
                 let at = Point {
@@ -438,7 +479,9 @@ impl PageDriver {
                 };
                 driver.move_mouse(at, dragging).await?;
             }
-            driver.mouse(MouseEvent::Released, target, pressing(0)).await?;
+            driver
+                .mouse(MouseEvent::Released, target, pressing(0))
+                .await?;
             Ok(true)
         })
     }

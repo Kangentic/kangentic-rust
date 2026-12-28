@@ -120,7 +120,12 @@ impl FieldMenu {
 
 /// Closes the menu for a press outside the field and the menu, and for Escape while the menu shows. Nothing under
 /// the menu hears that Escape: a dialog would close with it.
-pub(crate) fn use_menu_closing(menu: &FieldMenu, is_open: bool, shows_menu: bool, close: Callback<()>) {
+pub(crate) fn use_menu_closing(
+    menu: &FieldMenu,
+    is_open: bool,
+    shows_menu: bool,
+    close: Callback<()>,
+) {
     use_outside_press(is_open, [&menu.field, &menu.menu], move || close.call(()));
     let menu = menu.clone();
     use_escape(shows_menu, move |event| {

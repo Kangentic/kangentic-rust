@@ -100,7 +100,8 @@ impl Reload {
 
     fn run(&self, page: &AgentPushPage) {
         let (window, load) = (Rc::clone(&page.window), self.load);
-        page.updates.enqueue_reload(self.key, move || load(&*window));
+        page.updates
+            .enqueue_reload(self.key, move || load(&*window));
     }
 
     fn cancel(&self, page: &AgentPushPage) {

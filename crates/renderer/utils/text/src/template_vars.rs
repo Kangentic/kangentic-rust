@@ -25,7 +25,11 @@ pub struct TemplateVariableOption {
     pub availability: Option<Message>,
 }
 
-const fn variable(name: &'static str, chip: &'static str, description: Message) -> TemplateVariableOption {
+const fn variable(
+    name: &'static str,
+    chip: &'static str,
+    description: Message,
+) -> TemplateVariableOption {
     TemplateVariableOption {
         name,
         chip,
@@ -50,7 +54,11 @@ pub const SHORTCUT_TEMPLATE_VARS: [TemplateVariableOption; 4] = [
         "{{taskTitle}}",
         msg!("The task's title. Empty in a Command Terminal."),
     ),
-    variable("projectPath", "{{projectPath}}", msg!("The project's folder.")),
+    variable(
+        "projectPath",
+        "{{projectPath}}",
+        msg!("The project's folder."),
+    ),
 ];
 
 /// The command to run. A title and a branch name lose what a shell would act on. The folders do not.

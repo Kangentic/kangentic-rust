@@ -22,7 +22,11 @@ pub(super) enum LinkPlace {
 
 impl LinkPlace {
     /// `None` while the pane cannot show, or would show out of sight.
-    pub(super) const fn of(can_show_browser: bool, is_popped_out: bool, is_dormant: bool) -> Option<Self> {
+    pub(super) const fn of(
+        can_show_browser: bool,
+        is_popped_out: bool,
+        is_dormant: bool,
+    ) -> Option<Self> {
         match (can_show_browser, is_popped_out, is_dormant) {
             (true, true, _) => Some(Self::PoppedOut),
             (true, false, false) => Some(Self::Here),
@@ -32,7 +36,13 @@ impl LinkPlace {
 }
 
 /// Opens a link in the pane that is a window of its own, or in the default browser when that window is gone.
-pub(super) fn open_in_pop_out(app: &WindowsApp, links: &Links, project_id: &str, task_id: &str, url: String) {
+pub(super) fn open_in_pop_out(
+    app: &WindowsApp,
+    links: &Links,
+    project_id: &str,
+    task_id: &str,
+    url: String,
+) {
     let relayed = app.ask(NavigatePopOut {
         project_id: project_id.to_owned(),
         owner_key: task_id.to_owned(),
@@ -64,7 +74,11 @@ impl TerminalLinkBrowser for WindowBrowser {
 }
 
 /// Offers the browser of the window to the links that know the task only by its id, such as its pull request.
-pub(super) fn use_task_link_browser(task_id: &str, place: Option<LinkPlace>, open: Callback<String>) {
+pub(super) fn use_task_link_browser(
+    task_id: &str,
+    place: Option<LinkPlace>,
+    open: Callback<String>,
+) {
     let links = use_context::<Links>();
     let screens = use_hook(Screens::here);
     use_effect_on((place, task_id.to_owned()), move |(place, task_id)| {

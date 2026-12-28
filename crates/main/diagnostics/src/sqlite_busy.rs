@@ -82,7 +82,10 @@ impl RetrievalWriteHolds {
                 "retrieval_longest_hold".to_owned(),
                 bucket_write_hold(longest).to_owned(),
             ),
-            ("pty_host_held".to_owned(), pty_host_held.as_str().to_owned()),
+            (
+                "pty_host_held".to_owned(),
+                pty_host_held.as_str().to_owned(),
+            ),
         ])
     }
 }

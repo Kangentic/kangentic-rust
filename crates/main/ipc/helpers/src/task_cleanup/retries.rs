@@ -123,7 +123,9 @@ impl TaskCleanup {
         let deletion = WorktreeDeletion {
             caller: Some(retry.caller),
             reap_left_running: retry.reap_left_running
-                || self.is_reported_process_in_worktree(project_path, task_id).await,
+                || self
+                    .is_reported_process_in_worktree(project_path, task_id)
+                    .await,
             stayed_for_ms: retry.stayed_for_ms,
         };
         let removing = self.delete_task_worktree(&task, &rows, Some(project_path), deletion);
@@ -221,9 +223,9 @@ impl Schedule {
         let background = self.cleanup.background.clone();
         detach(&*background, async move {
             let (project_path, task_id) = (&self.key.0, &self.key.1);
-            let attempt = self
-                .cleanup
-                .attempt_done_worktree_removal(Some(project_path), task_id, retry);
+            let attempt =
+                self.cleanup
+                    .attempt_done_worktree_removal(Some(project_path), task_id, retry);
             let outcome = attempt.await;
             if outcome == DoneRetryOutcome::Removed {
                 tracing::info!(

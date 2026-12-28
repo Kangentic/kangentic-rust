@@ -13,8 +13,8 @@ use kangentic_activity_tracking::local_time::parse_date;
 use kangentic_db_repositories::{TaskMoveRepository, WorkflowTask as StepTask};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ActivityState, AutomationRunStatus, HostMemorySample, Number, SessionResumer, SessionStatus, Swimlane,
-    Task, WorkflowStalledEvent,
+    ActivityState, AutomationRunStatus, HostMemorySample, Number, SessionResumer, SessionStatus,
+    Swimlane, Task, WorkflowStalledEvent,
 };
 use rusqlite::Connection;
 use tokio_util::sync::CancellationToken;
@@ -24,15 +24,15 @@ use crate::home::{given, is_archived};
 use crate::memory_gate::{GateHold, GateMemoryReading};
 use crate::nudge::{LandedSibling, NUDGE_SHELLS_NAMED, NudgeInput, OpenShellFact, nudge_message};
 use crate::recovery_state::{
-    HeldMove, HeldMoveKind, PendingNudge, RecoveryEntry, RecoveryVerdict, SharedRecovery, WORKING_WAIT_MS,
-    WorkflowStepVerdict,
+    HeldMove, HeldMoveKind, PendingNudge, RecoveryEntry, RecoveryVerdict, SharedRecovery,
+    WORKING_WAIT_MS, WorkflowStepVerdict,
 };
 use crate::service::first_eight;
 use crate::step::{StepInput, StepOutcome, WorkflowStepResult, task_base_branch};
 use crate::step_condition::role_of;
 use crate::turn_app::{
-    EndedTaskTurn, MovedMessage, Nudge, PhoneTaskNotice, TaskNotice, TaskNoticeKind, UndeliveredNudge,
-    UnreadReply,
+    EndedTaskTurn, MovedMessage, Nudge, PhoneTaskNotice, TaskNotice, TaskNoticeKind,
+    UndeliveredNudge, UnreadReply,
 };
 use crate::workflows::Workflows;
 
@@ -105,7 +105,10 @@ pub(crate) fn date_ms(text: &str) -> f64 {
 }
 
 fn iso_of(milliseconds: f64) -> String {
-    #[expect(clippy::cast_possible_truncation, reason = "a date in whole milliseconds")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a date in whole milliseconds"
+    )]
     let time = jiff::Timestamp::from_millisecond(milliseconds as i64);
     js::to_iso_string(time.unwrap_or_default())
 }
@@ -185,7 +188,9 @@ fn stall_reason(entry: &RecoveryEntry) -> String {
         .map(js::trim)
         .filter(|reason| !reason.is_empty());
     if verdict.is_some_and(|verdict| verdict.verdict == WorkflowStepVerdict::CheckFailed) {
-        let why = reason.map(|reason| format!(" ({reason})")).unwrap_or_default();
+        let why = reason
+            .map(|reason| format!(" ({reason})"))
+            .unwrap_or_default();
         return format!("the step check could not run{why}.");
     }
     reason
@@ -261,14 +266,16 @@ impl Workflows {
             Verdict::Done => self.recovery().forget(task_id),
             Verdict::Waiting => {
                 self.recovery().forget(task_id);
-                let reason = result.reason.as_deref().unwrap_or("the agent asked something.");
+                let reason = result
+                    .reason
+                    .as_deref()
+                    .unwrap_or("the agent asked something.");
                 self.notice_waiting(target, reason, result.first_this_visit != Some(false));
             }
             Verdict::HumanGate => {
                 self.recovery().forget(task_id);
                 if result.first_this_visit == Some(true) {
-                    let reason =
-                        "no Automation agent can judge this step, so drag the card on when it is done.";
+                    let reason = "no Automation agent can judge this step, so drag the card on when it is done.";
                     self.notice_waiting(target, reason, true);
                 }
             }
@@ -338,7 +345,10 @@ impl Workflows {
     fn oldest_open_work_since(&self, session_id: &str) -> Option<f64> {
         let open = self.app.sessions.open_work(session_id);
         let shells = open.background_shells.iter().map(|shell| shell.since);
-        let subagents = open.background_subagents.iter().map(|subagent| subagent.since);
+        let subagents = open
+            .background_subagents
+            .iter()
+            .map(|subagent| subagent.since);
         shells.chain(subagents).map(Number::get).reduce(f64::min)
     }
 
@@ -413,7 +423,12 @@ impl Workflows {
 
     /// `repeatsWorkingVerdict`: the task waits for its background work, and the agent ended on the same line.
     #[must_use]
-    pub fn repeats_working_verdict(&self, task_id: &str, column_id: &str, final_line: Option<&str>) -> bool {
+    pub fn repeats_working_verdict(
+        &self,
+        task_id: &str,
+        column_id: &str,
+        final_line: Option<&str>,
+    ) -> bool {
         let (Some(entry), Some(final_line)) = (self.recovery().entry(task_id), final_line) else {
             return false;
         };
@@ -441,7 +456,11 @@ impl Workflows {
     }
 
     /// A stop on a turn that recovery did not start begins a recovery of its own, once the last one gave up.
-    fn starts_new_recovery(&self, target: &RecoveryTarget, turn_started_at: Option<f64>) -> Result<bool> {
+    fn starts_new_recovery(
+        &self,
+        target: &RecoveryTarget,
+        turn_started_at: Option<f64>,
+    ) -> Result<bool> {
         let Some(turn_started_at) = turn_started_at else {
             return Ok(false);
         };
@@ -488,12 +507,18 @@ impl Workflows {
         let (task_id, column_id) = (&place.task_id, &place.column_id);
         let visit = TaskMoveRepository::new(database).visit_started_at(task_id, column_id)?;
         let runs = self.runs_in(database);
-        let boundary = runs.latest_workflow_recovery_boundary_at(task_id, column_id, visit.as_deref())?;
+        let boundary =
+            runs.latest_workflow_recovery_boundary_at(task_id, column_id, visit.as_deref())?;
         // The later of the two. The texts are ISO dates, which sort as their moments do.
         Ok(boundary.max(visit))
     }
 
-    fn is_waiting_on_user(&self, database: &Connection, task_id: &str, column_id: &str) -> Result<bool> {
+    fn is_waiting_on_user(
+        &self,
+        database: &Connection,
+        task_id: &str,
+        column_id: &str,
+    ) -> Result<bool> {
         let since = TaskMoveRepository::new(database).visit_started_at(task_id, column_id)?;
         let runs = self.runs_in(database);
         Ok(runs.is_waiting_on_user(task_id, column_id, since.as_deref())?)
@@ -711,11 +736,13 @@ impl Workflows {
             workflow_id: place.workflow_id.clone(),
             column_id: place.column_id.clone(),
             session_id: session_id.clone(),
-            attempt_index: stall.map_or_else(|| count_of(history.attempts), |_| RECOVERY_DELAYS_MS.len()),
+            attempt_index: stall
+                .map_or_else(|| count_of(history.attempts), |_| RECOVERY_DELAYS_MS.len()),
             counted_nudges: stall.map_or(0, |stall| count_of(stall.counted_nudges)) + nudges,
             counted_since_notice: stall.map_or(0, |_| nudges),
             notice_sent: stall.is_some(),
-            started_at: given(history.first_at.as_ref()).map_or_else(|| self.app.timers.now_ms(), date_ms),
+            started_at: given(history.first_at.as_ref())
+                .map_or_else(|| self.app.timers.now_ms(), date_ms),
             working_wait: false,
             hold_until: None,
             verdict: None,
@@ -834,10 +861,9 @@ impl Workflows {
             self.forget_entry(entry);
             return Ok(());
         };
-        let held = self
-            .recovery()
-            .held_move(&subject.task.id)
-            .filter(|held| held.column_id == entry.borrow().column_id && held.session_id == session_id);
+        let held = self.recovery().held_move(&subject.task.id).filter(|held| {
+            held.column_id == entry.borrow().column_id && held.session_id == session_id
+        });
         self.demote_if_work_ended(entry, &session_id);
         let known = if held.is_some() {
             Some(RecoveryVerdict {
@@ -873,8 +899,15 @@ impl Workflows {
         if self.is_held_off(entry, &session_id, work_serial) {
             return Ok(());
         }
-        self.nudge(entry, &subject, &session_id, &verdict, held.as_ref(), signal)
-            .await
+        self.nudge(
+            entry,
+            &subject,
+            &session_id,
+            &verdict,
+            held.as_ref(),
+            signal,
+        )
+        .await
     }
 
     /// Judges the turn an attempt found, and plans what follows. Answers the verdict only when the agent has
@@ -952,7 +985,9 @@ impl Workflows {
             return true;
         }
         entry.borrow_mut().hold_until = None;
-        if !self.is_turn_settled(session_id, true) || !sessions.is_latest_turn(session_id, work_serial) {
+        if !self.is_turn_settled(session_id, true)
+            || !sessions.is_latest_turn(session_id, work_serial)
+        {
             self.arm(entry, HOLD_RECHECK_MS);
             return true;
         }
@@ -998,14 +1033,15 @@ impl Workflows {
         }
         let key = gate_key(&task.id);
         let label = attempt_label(&entry.borrow());
-        let decision = self
-            .memory_gate
-            .borrow_mut()
-            .try_acquire(&key, session_id, self.app.timers.now_ms());
+        let decision =
+            self.memory_gate
+                .borrow_mut()
+                .try_acquire(&key, session_id, self.app.timers.now_ms());
         if let Err(hold) = decision {
             if hold == GateHold::MemoryLow && !entry.borrow().memory_hold_noted {
                 entry.borrow_mut().memory_hold_noted = true;
-                let detail = format!("{label}: held while memory is low; it goes once memory recovers.");
+                let detail =
+                    format!("{label}: held while memory is low; it goes once memory recovers.");
                 self.record_attempt(entry, AutomationRunStatus::Skipped, &detail);
             }
             self.arm(entry, HOLD_RECHECK_MS);
@@ -1030,7 +1066,10 @@ impl Workflows {
                 held_move_to: held.and_then(|held| held.target_name.clone()),
             }),
         };
-        if let Err(error) = self.deliver(entry, task, session_id, &message, signal).await {
+        if let Err(error) = self
+            .deliver(entry, task, session_id, &message, signal)
+            .await
+        {
             self.memory_gate.borrow_mut().release(&key);
             self.nudge_not_delivered(entry, moved.as_deref(), &label, &error, signal);
             return Ok(());
@@ -1047,7 +1086,11 @@ impl Workflows {
         } else {
             "asked the agent to carry on."
         };
-        let row_id = self.record_attempt(entry, AutomationRunStatus::Succeeded, &format!("{label}: {did}"));
+        let row_id = self.record_attempt(
+            entry,
+            AutomationRunStatus::Succeeded,
+            &format!("{label}: {did}"),
+        );
         {
             let mut entry = entry.borrow_mut();
             entry.attempt_index += 1;
@@ -1142,7 +1185,8 @@ impl Workflows {
         };
         let read = || -> Result<Vec<LandedSibling>> {
             let database = self.database(&project_id)?;
-            let visit = TaskMoveRepository::new(&database).visit_started_at(&task.id, &column_id)?;
+            let visit =
+                TaskMoveRepository::new(&database).visit_started_at(&task.id, &column_id)?;
             let since = visit.as_deref().map_or(0.0, date_ms).max(told_through);
             let base = task_base_branch(task);
             let home = task.workflow_project_id.as_deref().unwrap_or(&project_id);
@@ -1214,7 +1258,8 @@ impl Workflows {
             agent_session_id: session
                 .as_ref()
                 .and_then(|session| session.agent_session_id.clone()),
-            isolated_swimlane_id: session.and_then(|session| session.isolated_swimlane_id.flatten()),
+            isolated_swimlane_id: session
+                .and_then(|session| session.isolated_swimlane_id.flatten()),
             turn_started_at: None,
             work_serial,
             transcript_anchor: self.app.sessions.current_turn_anchor(session_id),
@@ -1281,11 +1326,17 @@ impl Workflows {
         if typed_at.is_some_and(|at| now - at < PRESENCE_WINDOW_MS) {
             return Some("you typed into it in the last few minutes");
         }
-        let is_sending = deliveries.has_pending_submit(task_id) || deliveries.has_pending_message(task_id);
+        let is_sending =
+            deliveries.has_pending_submit(task_id) || deliveries.has_pending_message(task_id);
         is_sending.then_some("a message was on its way to it")
     }
 
-    async fn open_shell_facts(&self, session_id: &str, now: f64, held_only: bool) -> Vec<OpenShellFact> {
+    async fn open_shell_facts(
+        &self,
+        session_id: &str,
+        now: f64,
+        held_only: bool,
+    ) -> Vec<OpenShellFact> {
         let sessions = &self.app.sessions;
         let mut shells = if held_only {
             self.held_background_shells(session_id)
@@ -1336,8 +1387,8 @@ impl Workflows {
     fn notice_stall_if_due(&self, entry: &SharedRecovery) {
         let (reason, counted_nudges) = {
             let mut entry = entry.borrow_mut();
-            let is_through =
-                entry.attempt_index >= RECOVERY_DELAYS_MS.len() || entry.counted_nudges >= MAX_COUNTED_NUDGES;
+            let is_through = entry.attempt_index >= RECOVERY_DELAYS_MS.len()
+                || entry.counted_nudges >= MAX_COUNTED_NUDGES;
             if !is_through || (entry.notice_sent && entry.counted_since_notice == 0) {
                 return;
             }

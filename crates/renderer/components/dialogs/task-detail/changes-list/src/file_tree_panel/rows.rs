@@ -69,7 +69,11 @@ pub fn GroupRowView(row: FlatGroupRow, first: bool) -> Element {
 }
 
 #[component]
-pub fn SectionRowView(row: FlatSectionRow, first: bool, staging: Option<FileTreeStaging>) -> Element {
+pub fn SectionRowView(
+    row: FlatSectionRow,
+    first: bool,
+    staging: Option<FileTreeStaging>,
+) -> Element {
     let class = if first {
         "flex w-full items-end gap-1.5 pl-2 pr-1 pb-0.5 select-none "
     } else {
@@ -137,7 +141,11 @@ fn padding_left(depth: usize) -> usize {
 }
 
 #[component]
-pub fn DirectoryRowView(row: FlatDirectoryRow, expanded: bool, on_toggle: EventHandler<String>) -> Element {
+pub fn DirectoryRowView(
+    row: FlatDirectoryRow,
+    expanded: bool,
+    on_toggle: EventHandler<String>,
+) -> Element {
     let FlatDirectoryRow {
         name,
         expansion_key,
@@ -206,7 +214,9 @@ pub fn FileRowView(
     let row_class = match (is_selected, is_picked) {
         (true, _) => "group flex items-stretch w-full transition-colors bg-accent/15",
         (false, true) => "group flex items-stretch w-full transition-colors bg-accent/10",
-        (false, false) => "group flex items-stretch w-full transition-colors hover:bg-surface-raised/50",
+        (false, false) => {
+            "group flex items-stretch w-full transition-colors hover:bg-surface-raised/50"
+        }
     };
     let text_class = if is_selected {
         "text-fg"
@@ -344,7 +354,9 @@ pub fn VirtualizedFileTree(
     let trees = use_memo_with((sections, sort), |(sections, sort)| {
         Shared::new(section_trees(sections, *sort))
     });
-    let all = use_memo_with(trees.clone(), |trees| Shared::new(all_directory_keys(trees)));
+    let all = use_memo_with(trees.clone(), |trees| {
+        Shared::new(all_directory_keys(trees))
+    });
     let expansion = use_hook(|| Rc::new(RefCell::new(Expansion::new(&all, expansion_command))));
     let redraw = use_hook(schedule_update);
     expansion.borrow_mut().follow(&all, expansion_command);
@@ -358,7 +370,8 @@ pub fn VirtualizedFileTree(
         |(trees, flat, sort, expanded)| Shared::new(flat_rows(trees, *flat, *sort, expanded)),
     );
     let click_rows = rows.clone();
-    let row_click = use_callback(move |press: RowPress| on_row_click.call((press, click_rows.clone())));
+    let row_click =
+        use_callback(move |press: RowPress| on_row_click.call((press, click_rows.clone())));
 
     let container = use_element_ref();
     let mut scroll_top = use_signal(|| 0.0_f64);
@@ -390,47 +403,51 @@ pub fn VirtualizedFileTree(
     let end = end.min(rows.len());
     let visible = rows.get(start..end).unwrap_or_default();
     let keys = unique_keys(visible.iter().map(FlatRow::key));
-    let drawn = visible.iter().zip(keys).enumerate().map(|(index, (row, key))| {
-        let first = start + index == 0;
-        match row.clone() {
-            FlatRow::Directory(row) => rsx! {
-                DirectoryRowView {
-                    key: "{key}",
-                    expanded: expanded.contains(&row.expansion_key),
-                    row,
-                    on_toggle: toggle_directory,
-                }
-            },
-            FlatRow::Group(row) => rsx! {
-                GroupRowView { key: "{key}", row, first }
-            },
-            FlatRow::Section(row) => rsx! {
-                SectionRowView { key: "{key}", row, first, staging: staging.clone() }
-            },
-            FlatRow::File(row) => {
-                let path = &row.file.path;
-                let is_selected = selected_file.as_ref() == Some(path)
-                    && row.group.is_none_or(|group| group == selected_group);
-                let is_picked = picked_files
-                    .as_ref()
-                    .is_some_and(|picked| row.group == Some(picked.group) && picked.paths.contains(path));
-                rsx! {
-                    FileRowView {
+    let drawn = visible
+        .iter()
+        .zip(keys)
+        .enumerate()
+        .map(|(index, (row, key))| {
+            let first = start + index == 0;
+            match row.clone() {
+                FlatRow::Directory(row) => rsx! {
+                    DirectoryRowView {
                         key: "{key}",
-                        is_selected,
-                        is_picked,
-                        viewed: viewed_files.contains(path),
+                        expanded: expanded.contains(&row.expansion_key),
                         row,
-                        flat,
-                        on_row_click: row_click,
-                        on_toggle_viewed,
-                        on_context_menu,
-                        on_open_in_new_window,
+                        on_toggle: toggle_directory,
+                    }
+                },
+                FlatRow::Group(row) => rsx! {
+                    GroupRowView { key: "{key}", row, first }
+                },
+                FlatRow::Section(row) => rsx! {
+                    SectionRowView { key: "{key}", row, first, staging: staging.clone() }
+                },
+                FlatRow::File(row) => {
+                    let path = &row.file.path;
+                    let is_selected = selected_file.as_ref() == Some(path)
+                        && row.group.is_none_or(|group| group == selected_group);
+                    let is_picked = picked_files.as_ref().is_some_and(|picked| {
+                        row.group == Some(picked.group) && picked.paths.contains(path)
+                    });
+                    rsx! {
+                        FileRowView {
+                            key: "{key}",
+                            is_selected,
+                            is_picked,
+                            viewed: viewed_files.contains(path),
+                            row,
+                            flat,
+                            on_row_click: row_click,
+                            on_toggle_viewed,
+                            on_context_menu,
+                            on_open_in_new_window,
+                        }
                     }
                 }
             }
-        }
-    });
+        });
     let scrolled = container.clone();
     rsx! {
         div {

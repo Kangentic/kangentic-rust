@@ -13,8 +13,12 @@ use kangentic_agent_common::agent::cli_target::{
 };
 use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_launch::answer::{ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer};
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::answer::{
+    ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer,
+};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_agent_launch::folders::SharedFolderHolds;
 use kangentic_agent_launch::git_exclude::SettingsTrackingLedger;
 use kangentic_agent_launch::hooks::FileChangeTool;
@@ -50,8 +54,9 @@ use crate::json::{members_of, parse};
 use crate::text::filled;
 use crate::{
     ActivityDetection, AgentServices, AnswerError, AnswerOptions, Machine, OnAnswerEvent,
-    ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, SessionIdSearch, SettingsChangeSpec,
-    SpawnCommandOptions, SubagentTranscriptSignature, TranscriptSource, blocking, lock,
+    ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, SessionIdSearch,
+    SettingsChangeSpec, SpawnCommandOptions, SubagentTranscriptSignature, TranscriptSource,
+    blocking, lock,
 };
 
 /// How often a new session's chat file is looked for. Gemini writes it with the first message.
@@ -97,7 +102,8 @@ impl GeminiAdapter {
         private: &[],
     };
     pub const DEFAULT_PERMISSION: PermissionMode = PermissionMode::AcceptEdits;
-    pub const PASTED_IMAGE_NATIVE_EXTENSIONS: &'static [&'static str] = &["png", "jpg", "jpeg", "gif"];
+    pub const PASTED_IMAGE_NATIVE_EXTENSIONS: &'static [&'static str] =
+        &["png", "jpg", "jpeg", "gif"];
     pub const SUPPORTS_READABLE_DIRECTORIES: bool = true;
     pub const SCOPES_TRANSCRIPT_READS_BY_TIME: bool = true;
     /// `runtime.statusFile.isFullRewrite`
@@ -144,7 +150,10 @@ impl GeminiAdapter {
         let entries = [
             (PermissionMode::Plan, "Plan (Read-Only Research)"),
             (PermissionMode::Default, "Default (Confirm Actions)"),
-            (PermissionMode::AcceptEdits, "Auto Edit (Auto-Approve Edits)"),
+            (
+                PermissionMode::AcceptEdits,
+                "Auto Edit (Auto-Approve Edits)",
+            ),
             (PermissionMode::BypassPermissions, "YOLO (Auto-Approve All)"),
         ];
         let entry = |(mode, label): (PermissionMode, &str)| AgentPermissionEntry {
@@ -180,7 +189,11 @@ impl GeminiAdapter {
         identify_gemini_user_setup_failure(self.machine(), final_output)
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -202,8 +215,8 @@ impl GeminiAdapter {
     ) -> Vec<RemoteTranscriptSearch> {
         let place = place_from_stored(cli_target).filter(CliPlace::is_ssh);
         let place = place.filter(|_| is_plain_id_name(agent_session_id));
-        let search =
-            place.map(|place| gemini_host_chat_search(self.machine(), agent_session_id, cwd, &place));
+        let search = place
+            .map(|place| gemini_host_chat_search(self.machine(), agent_session_id, cwd, &place));
         search.into_iter().collect()
     }
 
@@ -234,7 +247,10 @@ impl GeminiAdapter {
     ///
     /// # Errors
     /// When they cannot be written, or the user's own hold a hook that is not in Gemini's shape.
-    pub fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, GeminiCommandError> {
+    pub fn build_command(
+        &self,
+        options: &SpawnCommandOptions,
+    ) -> Result<String, GeminiCommandError> {
         let _folder_files = lock(&self.folder_files);
         let launch = Launch {
             services: &self.services,
@@ -267,7 +283,12 @@ impl GeminiAdapter {
         let folder = self.hook_holds.release(session_id, directory);
         if let Some(folder) = folder.filter(|folder| !folder.is_empty()) {
             let machine = self.machine();
-            remove_gemini_hooks(&*machine.disk, machine.platform, &self.services.hook, &folder);
+            remove_gemini_hooks(
+                &*machine.disk,
+                machine.platform,
+                &self.services.hook,
+                &folder,
+            );
         }
     }
 
@@ -280,10 +301,12 @@ impl GeminiAdapter {
     /// `runtime.activity.detectIdle(data)`: whether the screen shows the box of an empty prompt.
     #[must_use]
     pub fn detect_idle(data: &str) -> bool {
-        static CONTROL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", "g"));
+        static CONTROL: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", "g"));
         static TITLE: LazyLock<JsRegex> =
             LazyLock::new(|| JsRegex::new(r"\x1b\][^\x07\x1b]*[\x07\x1b]", "g"));
-        static BOX_END: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("\u{2570}[\u{2500}]+\u{256f}", ""));
+        static BOX_END: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new("\u{2570}[\u{2500}]+\u{256f}", ""));
         let shown = TITLE.replace_all(&CONTROL.replace_all(data, ""), "");
         BOX_END.is_match(&shown) || shown.contains("I'm ready.")
     }
@@ -303,7 +326,10 @@ impl GeminiAdapter {
             let start = js::first_units(session_id, 16);
             tracing::info!("[gemini] Captured session ID from hook: {start}...");
         } else {
-            let keys: Vec<String> = members_of(&context).into_iter().map(|(key, _)| key).collect();
+            let keys: Vec<String> = members_of(&context)
+                .into_iter()
+                .map(|(key, _)| key)
+                .collect();
             let keys = keys.join(", ");
             tracing::warn!("[gemini] SessionStart hookContext missing session_id. Keys: {keys}");
         }
@@ -362,7 +388,13 @@ impl GeminiAdapter {
             let (id, cwd) = (agent_session_id.to_owned(), cwd.to_owned());
             let reported = reported_path.map(str::to_owned);
             let resolve = move || {
-                resolve_gemini_transcript_file(&machine, &id, &cwd, Some(&place), reported.as_deref())
+                resolve_gemini_transcript_file(
+                    &machine,
+                    &id,
+                    &cwd,
+                    Some(&place),
+                    reported.as_deref(),
+                )
             };
             return blocking(resolve).await;
         }
@@ -461,7 +493,13 @@ impl GeminiAdapter {
         place: Option<&CliPlace>,
         reported_path: Option<&str>,
     ) -> Option<SubagentTranscriptSignature> {
-        stat_gemini_subagent_transcripts(self.machine(), agent_session_id, cwd, place, reported_path)
+        stat_gemini_subagent_transcripts(
+            self.machine(),
+            agent_session_id,
+            cwd,
+            place,
+            reported_path,
+        )
     }
 
     #[must_use]
@@ -558,7 +596,9 @@ impl GeminiAdapter {
             ..options
         };
         let prompt = build_summarize_prompt(prompt);
-        let answer = self.answer_from_context(&prompt, cli_path, cwd, options).await?;
+        let answer = self
+            .answer_from_context(&prompt, cli_path, cwd, options)
+            .await?;
         Ok(title_from_answer(&answer)?)
     }
 
@@ -619,7 +659,9 @@ fn forward_events(mut on_event: OnAnswerEvent) -> OnChunk {
     let mut stream = StreamLines::default();
     Box::new(move |chunk| {
         stream.push(chunk, |line| {
-            gemini_answer_events(line).into_iter().for_each(&mut on_event)
+            gemini_answer_events(line)
+                .into_iter()
+                .for_each(&mut on_event)
         });
     })
 }

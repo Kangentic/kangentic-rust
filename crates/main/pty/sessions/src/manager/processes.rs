@@ -15,7 +15,9 @@ use kangentic_pty_output::process_tag::reap::{
     LeftoverEntry, ReapFailureCode, StopProcessRequest, StopProcessResult, TaggedReapRequest,
     TaggedReapResult, TaggedReapTask, TaskProbe, TaskProbeRequest, leftover_log_line,
 };
-use kangentic_pty_output::process_tag::tag::{WslShellSpec, is_valid_task_tag, parse_wsl_shell_spec};
+use kangentic_pty_output::process_tag::tag::{
+    WslShellSpec, is_valid_task_tag, parse_wsl_shell_spec,
+};
 use kangentic_pty_output::process_tag::wsl::{WslReapTask, wsl_reap_specs};
 use kangentic_shared_types::LeftoverStopOutcome;
 use tokio::sync::oneshot;
@@ -24,8 +26,8 @@ use super::launches::milliseconds;
 use super::{SessionManager, caught};
 use crate::reports::logged;
 use crate::reports::task_reap::{
-    TaskReapCaller, TaskReapFailure, TaskReapFailureSettlement, TaskReapFailureToSettle, TaskReapReport,
-    TaskReapReportHold, TaskReapStage,
+    TaskReapCaller, TaskReapFailure, TaskReapFailureSettlement, TaskReapFailureToSettle,
+    TaskReapReport, TaskReapReportHold, TaskReapStage,
 };
 use crate::turns::{Answer, begin, start_now};
 
@@ -108,7 +110,11 @@ fn reap_failure(
 }
 
 fn log_reap_result(result: &TaggedReapResult) {
-    if let Some(reason) = result.failure_reason.as_ref().filter(|reason| !reason.is_empty()) {
+    if let Some(reason) = result
+        .failure_reason
+        .as_ref()
+        .filter(|reason| !reason.is_empty())
+    {
         tracing::warn!("[TASK-REAP] reap failed (non-fatal): {reason}");
     }
     if result.unreadable_count > 0 {
@@ -149,8 +155,12 @@ impl SessionManager {
         self.parts.main.with_files(move |files| {
             let with_folders = tasks.into_iter().map(|task| {
                 let worktree = task.worktree_path.filter(|path| !path.is_empty());
-                let directories =
-                    folders.directories_of(project_path.as_deref(), worktree.as_deref(), &home, platform);
+                let directories = folders.directories_of(
+                    project_path.as_deref(),
+                    worktree.as_deref(),
+                    &home,
+                    platform,
+                );
                 let real_path = worktree.map(|path| files.real_path(&path).unwrap_or(path));
                 TaggedReapTask {
                     task_id: task.id,
@@ -158,7 +168,9 @@ impl SessionManager {
                     worktree_path: real_path,
                 }
             });
-            with_folders.filter(|task| !task.directories.is_empty()).collect()
+            with_folders
+                .filter(|task| !task.directories.is_empty())
+                .collect()
         })
     }
 
@@ -175,7 +187,9 @@ impl SessionManager {
             if tasks.is_empty() {
                 return Vec::new();
             }
-            manager.run_reap(project_path.as_deref(), tasks, options).await
+            manager
+                .run_reap(project_path.as_deref(), tasks, options)
+                .await
         })
     }
 
@@ -257,7 +271,14 @@ impl SessionManager {
                 async move {
                     if let Ok(result) = late.await {
                         manager
-                            .settle_late_reap(request, result, mark, may_retry, on_late_entries, route)
+                            .settle_late_reap(
+                                request,
+                                result,
+                                mark,
+                                may_retry,
+                                on_late_entries,
+                                route,
+                            )
                             .await;
                     }
                 }
@@ -308,7 +329,9 @@ impl SessionManager {
             if manager.parts.reaps.settle(failure).await != TaskReapFailureSettlement::Retry {
                 return outcome;
             }
-            let retry = manager.retry_host_reap(request, on_late_entries, route).await;
+            let retry = manager
+                .retry_host_reap(request, on_late_entries, route)
+                .await;
             outcome.killed_pids.extend(retry.killed_pids);
             HostReap {
                 killed_pids: outcome.killed_pids,
@@ -417,7 +440,9 @@ impl SessionManager {
                     host_gap: None,
                     retried: false,
                 };
-                self.parts.reaps.report_or_hold(report, route.hold.as_deref());
+                self.parts
+                    .reaps
+                    .report_or_hold(report, route.hold.as_deref());
                 note_incomplete();
             }
         }
@@ -430,7 +455,12 @@ impl SessionManager {
         killed_pids
     }
 
-    fn settle_stop(&self, code: TaskReapFailure, result: Option<&StopProcessResult>, mark: GapMark) {
+    fn settle_stop(
+        &self,
+        code: TaskReapFailure,
+        result: Option<&StopProcessResult>,
+        mark: GapMark,
+    ) {
         self.settle_soon(TaskReapFailureToSettle {
             report: TaskReapReport {
                 stage: TaskReapStage::Stop,
@@ -496,7 +526,10 @@ impl SessionManager {
                     result.outcome
                 }
                 Err(error) => {
-                    tracing::warn!("[TASK-REAP] stop failed (non-fatal): {}", logged(&caught(&error)));
+                    tracing::warn!(
+                        "[TASK-REAP] stop failed (non-fatal): {}",
+                        logged(&caught(&error))
+                    );
                     manager.settle_stop(TaskReapFailure::from(&error), None, mark);
                     LeftoverStopOutcome::Failed
                 }
@@ -505,7 +538,11 @@ impl SessionManager {
     }
 
     /// `stopProcessByCreationTime(pid, startedAtMs)`: ends what holds a worktree's folder.
-    pub fn stop_process_by_creation_time(&self, pid: u32, started_at_ms: i64) -> Answer<LeftoverStopOutcome> {
+    pub fn stop_process_by_creation_time(
+        &self,
+        pid: u32,
+        started_at_ms: i64,
+    ) -> Answer<LeftoverStopOutcome> {
         let request = StopProcessRequest {
             pid,
             start_key: String::new(),
@@ -519,13 +556,16 @@ impl SessionManager {
             );
         });
         let transport = self.parts.host.transport();
-        let asked = transport.stop_reported_process(request, WORKTREE_HOLDER_STOP_TIMEOUT, Some(on_late));
+        let asked =
+            transport.stop_reported_process(request, WORKTREE_HOLDER_STOP_TIMEOUT, Some(on_late));
         begin(&self.parts.main, async move {
             match asked.await {
                 Ok(result) => {
                     if result.failure_code.is_some() {
                         let reason = result.failure_reason.as_deref().unwrap_or("null");
-                        tracing::warn!("[REAPER] worktree holder stop failed (pid={pid}): {reason}");
+                        tracing::warn!(
+                            "[REAPER] worktree holder stop failed (pid={pid}): {reason}"
+                        );
                     }
                     result.outcome
                 }
@@ -580,7 +620,10 @@ impl SessionManager {
                 read_connections,
             };
             let transport = manager.parts.host.transport();
-            match transport.probe_task_processes(request, TASK_PROBE_TIMEOUT).await {
+            match transport
+                .probe_task_processes(request, TASK_PROBE_TIMEOUT)
+                .await
+            {
                 Ok(result) => (!result.failed).then_some(result.entries),
                 Err(error) => {
                     manager.report(&super::caught(&error), "task_tree_probe");
@@ -604,7 +647,8 @@ impl SessionManager {
             return std::future::ready(Vec::new()).boxed_local();
         }
         let transport = self.parts.host.transport();
-        let answers = transport.check_reported_processes(identities, REPORTED_PROCESS_CHECK_TIMEOUT);
+        let answers =
+            transport.check_reported_processes(identities, REPORTED_PROCESS_CHECK_TIMEOUT);
         Box::pin(async move {
             let mut answers = answers.await.unwrap_or_default();
             answers.resize(count, None);
@@ -615,7 +659,9 @@ impl SessionManager {
     /// `hasLiveOrStartingSession(taskId)`
     #[must_use]
     pub fn has_live_or_starting_session(&self, task_id: &str) -> bool {
-        self.registry.find_live_session_by_task_id(task_id).is_some()
+        self.registry
+            .find_live_session_by_task_id(task_id)
+            .is_some()
             || !self.in_flight_spawns_of(task_id).is_empty()
     }
 }

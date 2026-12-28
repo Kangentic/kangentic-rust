@@ -1,5 +1,9 @@
 //! Replays the recordings of the original in the same made-up app.
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 
 #[path = "../../../../browser/sessions/tests/sessions/app_windows.rs"]
 #[expect(dead_code, reason = "these tests need less of it")]

@@ -44,13 +44,18 @@ pub struct Node {
 /// Whether an element has the attributes a selector names, such as `[a][b="c"], [d]`.
 fn has_attributes(attributes: &BTreeMap<String, String>, selector: &str) -> bool {
     selector.split(", ").any(|part| {
-        let Some(part) = part.strip_prefix('[').and_then(|part| part.strip_suffix(']')) else {
+        let Some(part) = part
+            .strip_prefix('[')
+            .and_then(|part| part.strip_suffix(']'))
+        else {
             return false;
         };
         part.split("][").all(|wanted| match wanted.split_once('=') {
             None => attributes.contains_key(wanted),
             Some((name, value)) => {
-                let own = attributes.get(name).map(|own| format!("\"{}\"", escape(own)));
+                let own = attributes
+                    .get(name)
+                    .map(|own| format!("\"{}\"", escape(own)));
                 own.as_deref() == Some(value)
             }
         })
@@ -63,7 +68,9 @@ fn escape(text: &str) -> String {
 }
 
 /// Tells `null` from a key that is not there.
-fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(value: D) -> Result<Option<T>, D::Error> {
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    value: D,
+) -> Result<Option<T>, D::Error> {
     T::deserialize(value).map(Some)
 }
 
@@ -138,7 +145,13 @@ impl FakePage {
 
     pub fn find(&self, id: Option<&str>) -> Option<FakeElement> {
         let id = id.filter(|id| !id.is_empty())?;
-        let index = self.0.data.borrow().nodes.iter().position(|node| node.id == id);
+        let index = self
+            .0
+            .data
+            .borrow()
+            .nodes
+            .iter()
+            .position(|node| node.id == id);
         Some(FakeElement {
             page: self.clone(),
             index: index.unwrap(),
@@ -203,7 +216,8 @@ impl Element for FakeElement {
         !self.node().svg
     }
     fn is_connected(&self) -> bool {
-        self.node().connected.unwrap_or(true) && self.parent().is_none_or(|parent| parent.is_connected())
+        self.node().connected.unwrap_or(true)
+            && self.parent().is_none_or(|parent| parent.is_connected())
     }
     fn rect(&self) -> Rect {
         let [left, top, width, height] = self.node().rect;
@@ -273,8 +287,9 @@ impl Element for FakeElement {
     fn set_cursor(&self, place: usize) {
         if self.selection().is_some() {
             self.page.note(json!(["cursor", self.id(), place, place]));
-            self.page
-                .change(&self.id(), |node| node.selection = Some(Some((place, place))));
+            self.page.change(&self.id(), |node| {
+                node.selection = Some(Some((place, place)))
+            });
         }
     }
     fn dispatch_input(&self) {
@@ -336,7 +351,9 @@ impl StyledElement for FakeElement {
         });
         let nodes: Vec<Node> = nodes.collect();
         self.page.0.data.borrow_mut().nodes.extend(nodes);
-        self.page.find(Some(&format!("{}~{copies}", self.id()))).unwrap()
+        self.page
+            .find(Some(&format!("{}~{copies}", self.id())))
+            .unwrap()
     }
     fn replace_children(&self, children: &[Self]) {
         for child in self
@@ -377,7 +394,12 @@ impl StyledElement for FakeElement {
 impl GuestView for FakeElement {
     fn run_script(&self, script: &str) -> LocalBoxFuture<'static, Result<Value, CaughtError>> {
         self.page.note(json!(["script", self.id(), script]));
-        ready(self.node().answer.ok_or_else(|| failure("the guest is gone"))).boxed_local()
+        ready(
+            self.node()
+                .answer
+                .ok_or_else(|| failure("the guest is gone")),
+        )
+        .boxed_local()
     }
     fn zoom_factor(&self) -> Option<f64> {
         self.node().zoom.unwrap_or(Some(1.0))
@@ -412,7 +434,11 @@ impl Page for FakePage {
     fn element_from_point(&self, x: f64, y: f64) -> Option<FakeElement> {
         self.elements().rev().find(|element| {
             let rect = element.rect();
-            element.is_connected() && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
+            element.is_connected()
+                && x >= rect.left
+                && x < rect.right
+                && y >= rect.top
+                && y < rect.bottom
         })
     }
     fn viewport(&self) -> ViewportSize {

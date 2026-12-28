@@ -6,14 +6,17 @@ use std::path::Path;
 use std::sync::Arc;
 
 use kangentic_accounts::folder::{
-    AccountFolderReport, AccountFolders, FolderDisk, FolderError, FolderHost, KnownHomes, ProvisionInput,
-    WritePrivateJson, accounts_root_of, is_inside_or_same, without_long_path_prefix,
+    AccountFolderReport, AccountFolders, FolderDisk, FolderError, FolderHost, KnownHomes,
+    ProvisionInput, WritePrivateJson, accounts_root_of, is_inside_or_same,
+    without_long_path_prefix,
 };
 use kangentic_accounts::home_record::{
-    EntryRecord, HOME_RECORD_FILE, HomeRecord, account_own_parts, count_replaced, file_parts, hash_parts,
-    whole_file_hash, whole_file_json_hash,
+    EntryRecord, HOME_RECORD_FILE, HomeRecord, account_own_parts, count_replaced, file_parts,
+    hash_parts, whole_file_hash, whole_file_json_hash,
 };
-use kangentic_accounts::inherited_home::{HomeVariables, InheritedHomes, folder_home_variable_names};
+use kangentic_accounts::inherited_home::{
+    HomeVariables, InheritedHomes, folder_home_variable_names,
+};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
@@ -117,7 +120,12 @@ fn merged(first: &JsonRecord, second: &JsonRecord) -> JsonRecord {
     all
 }
 
-fn derive(kind: &str, source: &JsonRecord, current: &JsonRecord, context: &mut DeriveContext) -> JsonRecord {
+fn derive(
+    kind: &str,
+    source: &JsonRecord,
+    current: &JsonRecord,
+    context: &mut DeriveContext,
+) -> JsonRecord {
     match kind {
         "merge" => merged(current, source),
         "kept" => {
@@ -147,7 +155,10 @@ fn derive(kind: &str, source: &JsonRecord, current: &JsonRecord, context: &mut D
         }
         "told" => {
             let mut next = merged(current, source);
-            let parts = json!([told(&context.removed_from_home), told(&context.account_own_parts)]);
+            let parts = json!([
+                told(&context.removed_from_home),
+                told(&context.account_own_parts)
+            ]);
             next.insert("told".to_owned(), parts);
             next
         }
@@ -164,7 +175,10 @@ fn server_parts(state: &JsonRecord) -> JsonRecord {
 }
 
 fn parse_lines(text: &str) -> Option<JsonRecord> {
-    let lines: Vec<&str> = text.split('\n').filter(|line| !line.starts_with("//")).collect();
+    let lines: Vec<&str> = text
+        .split('\n')
+        .filter(|line| !line.starts_with("//"))
+        .collect();
     serde_json::from_str(&lines.join("\n")).ok()
 }
 
@@ -189,8 +203,9 @@ fn shared_entry(entry: &Value) -> SharedEntry {
         "own" => SharedHow::OwnDir,
         _ => {
             let kind = word("derive", "merge");
-            let mut derived =
-                DeriveJson::new(move |source, current, context| derive(&kind, source, current, context));
+            let mut derived = DeriveJson::new(move |source, current, context| {
+                derive(&kind, source, current, context)
+            });
             derived.required = is("required");
             derived.keep_account_parts = is("keep");
             derived.user_parts = match entry["parts"].as_str() {
@@ -207,7 +222,9 @@ fn shared_entry(entry: &Value) -> SharedEntry {
             }
             derived.lock = match entry["lock"].as_str() {
                 Some("pass") => Some(Arc::new(|_, work| work)),
-                Some(_) => Some(Arc::new(|_, _| Box::pin(async { Err("lock failed".into()) }))),
+                Some(_) => Some(Arc::new(|_, _| {
+                    Box::pin(async { Err("lock failed".into()) })
+                })),
                 None => None,
             };
             SharedHow::DeriveJson(Box::new(derived))
@@ -225,7 +242,14 @@ fn shown(answer: Result<AccountFolderReport, FolderError>) -> Value {
         Ok(report) => {
             let problems = report.problems.iter();
             let problems: Vec<Value> = problems
-                .map(|problem| json!([problem.entry, problem.code, problem.shape, problem.link_target]))
+                .map(|problem| {
+                    json!([
+                        problem.entry,
+                        problem.code,
+                        problem.shape,
+                        problem.link_target
+                    ])
+                })
                 .collect();
             json!({
                 "problems": problems,
@@ -238,7 +262,8 @@ fn shown(answer: Result<AccountFolderReport, FolderError>) -> Value {
 
 #[tokio::test]
 async fn refreshes_an_account_folder_as_the_original() {
-    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "account-folder-refresh") {
+    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "account-folder-refresh")
+    {
         let disk = Arc::new(FakeDisk::of(&case));
         let host = FolderHost {
             disk: disk.clone(),
@@ -287,10 +312,11 @@ async fn refreshes_an_account_folder_as_the_original() {
 
 #[test]
 fn judges_the_parts_of_a_file_as_the_original() {
-    let all: Vec<JsonRecord> = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "home-record-parts")
-        .iter()
-        .map(|case| case.argument(0))
-        .collect();
+    let all: Vec<JsonRecord> =
+        kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "home-record-parts")
+            .iter()
+            .map(|case| case.argument(0))
+            .collect();
     let mut records: Vec<Option<EntryRecord>> = vec![None, Some(None)];
     records.extend(all[..5].iter().map(|parts| Some(Some(hash_parts(parts)))));
     let whole = [("file".to_owned(), "x".to_owned())];
@@ -313,7 +339,8 @@ fn judges_the_parts_of_a_file_as_the_original() {
                 all.iter().map(own).collect()
             })
             .collect();
-        let is_whole = |recorded: &Option<EntryRecord>| recorded.as_ref().and_then(whole_file_hash).is_some();
+        let is_whole =
+            |recorded: &Option<EntryRecord>| recorded.as_ref().and_then(whole_file_hash).is_some();
         case.assert_returns(&json!({
             "hashes": hashes,
             "order": hashes.keys().collect::<Vec<_>>(),
@@ -399,7 +426,9 @@ fn sorts_the_homes_it_was_started_with_out_as_the_original() {
                     } else {
                         let name = step["set"].as_str().unwrap();
                         match step["to"].as_str() {
-                            Some(value) => drop(environment.insert(name.to_owned(), value.to_owned())),
+                            Some(value) => {
+                                drop(environment.insert(name.to_owned(), value.to_owned()))
+                            }
                             None => drop(environment.shift_remove(name)),
                         }
                     }
@@ -409,7 +438,8 @@ fn sorts_the_homes_it_was_started_with_out_as_the_original() {
                     let sorted: BTreeMap<_, _> = environment.iter().collect();
                     state.insert("environment".to_owned(), json!(sorted));
                     for source in &sources {
-                        let origin = homes.origin(&source.agent, &source.variables, &environment, platform);
+                        let origin =
+                            homes.origin(&source.agent, &source.variables, &environment, platform);
                         state.insert(source.agent.clone(), json!(origin));
                     }
                     Value::Object(state)
@@ -439,6 +469,9 @@ fn compares_folders_as_the_original() {
         case.assert_returns(&without_long_path_prefix(&case.argument::<String>(0)));
     });
     each_case("accounts-root", |case| {
-        case.assert_returns(&accounts_root_of(Platform::Linux, &case.argument::<String>(0)));
+        case.assert_returns(&accounts_root_of(
+            Platform::Linux,
+            &case.argument::<String>(0),
+        ));
     });
 }

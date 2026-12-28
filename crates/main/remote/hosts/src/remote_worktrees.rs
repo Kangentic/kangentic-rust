@@ -10,7 +10,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{SshRoot, local_path_to_host};
 use kangentic_git_core::push_command::is_safe_branch_name;
 use kangentic_git_core::task_worktree_folder::{
-    legacy_auto_branch_name_for, number_taken_folder_for, task_worktree_folder_for, worktrees_root_for,
+    legacy_auto_branch_name_for, number_taken_folder_for, task_worktree_folder_for,
+    worktrees_root_for,
 };
 use kangentic_remote_link::protocol::messages::HostCommandRequest;
 use kangentic_shared_domain::git::{stored_worktree_choice, task_uses_worktree};
@@ -22,7 +23,9 @@ use crate::error::{HostError, Result};
 use crate::host_paths::RemoteProjectLookup;
 use crate::host_transfer::{CommandAccessOf, HostCommandAccess, StopCheck, command};
 use crate::report::{ReportSource, Reporter};
-use crate::script_answer::{ScriptAnswer, ScriptFailure, line_value, read_answer, says, whole_number};
+use crate::script_answer::{
+    ScriptAnswer, ScriptFailure, line_value, read_answer, says, whole_number,
+};
 use crate::{Log, blocking};
 
 mod scripts;
@@ -106,9 +109,14 @@ pub fn host_worktree_path_for(
         host: host_repo_path.to_owned(),
     }];
     let host_path = local_path_to_host(local_worktree_path, &roots, platform);
-    let prefix = format!("{}/.kangentic/worktrees/", host_repo_path.trim_end_matches('/'));
+    let prefix = format!(
+        "{}/.kangentic/worktrees/",
+        host_repo_path.trim_end_matches('/')
+    );
     match host_path.strip_prefix(&prefix) {
-        Some(folder) if !folder.contains('/') && !matches!(folder, "" | "." | "..") => Ok(host_path),
+        Some(folder) if !folder.contains('/') && !matches!(folder, "" | "." | "..") => {
+            Ok(host_path)
+        }
         _ => Err(HostError::new(format!(
             "Refusing to touch {host_path} on the host: it is not a worktree folder of this project."
         ))),
@@ -305,8 +313,8 @@ impl HostWorktrees {
         let lines = &answer.lines;
         let is_created = says(lines, "created");
         let created_folder = value(lines, "folder");
-        let is_known_folder =
-            !created_folder.is_empty() && (created_folder == folder || created_folder == spare_folder);
+        let is_known_folder = !created_folder.is_empty()
+            && (created_folder == folder || created_folder == spare_folder);
         let local_path = self.local_path_of(created_folder);
         if let Some(reason) = stopped() {
             // The task let go meanwhile, so nothing else will ever take this worktree away.
@@ -323,7 +331,9 @@ impl HostWorktrees {
         if let Some(reason) = lines.iter().find_map(|line| line.strip_prefix("skip:")) {
             return match reason {
                 "not-a-repo" => Ok(EnsureWorktreeResult::Skipped(WorktreeSkipReason::NotARepo)),
-                "nested-worktree" => Ok(EnsureWorktreeResult::Skipped(WorktreeSkipReason::NestedWorktree)),
+                "nested-worktree" => Ok(EnsureWorktreeResult::Skipped(
+                    WorktreeSkipReason::NestedWorktree,
+                )),
                 "no-commits" => Ok(EnsureWorktreeResult::Skipped(WorktreeSkipReason::NoCommits)),
                 _ => Err(HostError::new(format!(
                     "The host's git answered with an unknown reason: {reason}"
@@ -379,8 +389,14 @@ impl HostWorktrees {
 
     async fn owner_state(&self, worktree_path: &str, owner: &WorktreeOwner) -> Result<OwnerState> {
         let host_path = self.host_path_of(worktree_path)?;
-        let args = [&host_path, &owner.id, owner.branch.as_deref().unwrap_or_default()];
-        let answer = self.run(OWNERSHIP_SCRIPT, &args, OWNERSHIP_TIMEOUT_MS).await?;
+        let args = [
+            &host_path,
+            &owner.id,
+            owner.branch.as_deref().unwrap_or_default(),
+        ];
+        let answer = self
+            .run(OWNERSHIP_SCRIPT, &args, OWNERSHIP_TIMEOUT_MS)
+            .await?;
         if let Some(error) = failure_text(&answer) {
             return Err(HostError::refusal(error));
         }
@@ -410,14 +426,19 @@ impl HostWorktrees {
         }
         let count = whole_number(value(&answer.lines, "uncommitted"));
         Ok(PendingChanges {
-            uncommitted_file_count: count
-                .ok_or_else(|| HostError::new("The host did not say how many files are changed."))?,
+            uncommitted_file_count: count.ok_or_else(|| {
+                HostError::new("The host did not say how many files are changed.")
+            })?,
             current_branch: some_text(value(&answer.lines, "branch")),
         })
     }
 
     /// Removes the worktree from the host, and then what stands in for it here.
-    pub async fn remove_worktree(&self, worktree_path: &str, owner: &WorktreeOwner) -> RemoteWorktreeRemoval {
+    pub async fn remove_worktree(
+        &self,
+        worktree_path: &str,
+        owner: &WorktreeOwner,
+    ) -> RemoteWorktreeRemoval {
         let host_path = match self.host_path_of(worktree_path) {
             Ok(host_path) => host_path,
             Err(error) => {
@@ -439,7 +460,8 @@ impl HostWorktrees {
             }
         };
         let error = failure_text(&answer);
-        let not_ours = NotOurs::from_host(value(&answer.lines, "not-ours")).filter(|_| error.is_none());
+        let not_ours =
+            NotOurs::from_host(value(&answer.lines, "not-ours")).filter(|_| error.is_none());
         let removal = if let Some(state) = not_ours {
             let state = state.as_str();
             (self.log)(&format!(

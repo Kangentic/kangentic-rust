@@ -131,8 +131,9 @@ mod tests {
     /// The cases of `tests/unit/pasted-attachment-naming.test.ts`.
     #[test]
     fn a_pasted_file_never_gets_a_number_twice() {
-        let next =
-            |existing: &[&str], issued| reserve_next_pasted_index(PASTED_IMAGE_PREFIX, existing, issued);
+        let next = |existing: &[&str], issued| {
+            reserve_next_pasted_index(PASTED_IMAGE_PREFIX, existing, issued)
+        };
         assert_eq!(next(&[], 0), 1);
         assert_eq!(next(&["pasted-image-1.png"], 0), 2);
         assert_eq!(next(&[], 1), 2);
@@ -150,7 +151,10 @@ mod tests {
         assert_eq!(reserve_next_pasted_index("a.b-", &["axb-4.png"], 0), 1);
         assert_eq!(reserve_next_pasted_index("a.b-", &["a.b-4.png"], 0), 5);
         assert_eq!(pasted_attachment_prefix("image/png"), PASTED_IMAGE_PREFIX);
-        assert_eq!(pasted_attachment_prefix("application/pdf"), PASTED_FILE_PREFIX);
+        assert_eq!(
+            pasted_attachment_prefix("application/pdf"),
+            PASTED_FILE_PREFIX
+        );
     }
 
     /// By the type, and a notebook by its name: a browser has no type for one.
@@ -196,7 +200,8 @@ mod tests {
     fn an_attachment_that_does_not_open_says_so() {
         let told = |filename: &str, answer: Result<String, CaughtError>| {
             let outside = Told::default();
-            open_attachment_with_toast(&outside, filename, std::future::ready(answer)).now_or_never();
+            open_attachment_with_toast(&outside, filename, std::future::ready(answer))
+                .now_or_never();
             outside.0.into_inner()
         };
         let toast = |title: &str, message: &str| {

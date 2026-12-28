@@ -58,7 +58,9 @@ fn finds_edits_and_plans() {
 #[test]
 fn lists_a_conversations_events() {
     each_case("normalize-transcript", |case| {
-        case.assert_returns(&normalize_transcript(&case.argument::<Vec<TranscriptEntry>>(0)));
+        case.assert_returns(&normalize_transcript(
+            &case.argument::<Vec<TranscriptEntry>>(0),
+        ));
     });
 }
 
@@ -77,7 +79,9 @@ fn writes_a_transcript() {
         case.assert_returns(&build_results_by_use_id(&entries));
     });
     each_case("transcript-to-markdown", |case| {
-        case.assert_returns(&transcript_to_markdown(&case.argument::<Vec<TranscriptEntry>>(0)));
+        case.assert_returns(&transcript_to_markdown(
+            &case.argument::<Vec<TranscriptEntry>>(0),
+        ));
     });
 }
 
@@ -95,7 +99,8 @@ fn shows_part_of_a_transcript() {
     });
     each_case("slice-transcript", |case| {
         let entries: Vec<TranscriptEntry> = case.argument(0);
-        let around = slice_transcript_around_uuid(&entries, &case.argument::<String>(1), case.argument(2));
+        let around =
+            slice_transcript_around_uuid(&entries, &case.argument::<String>(1), case.argument(2));
         case.assert_returns(&uuids(around));
     });
 }
@@ -116,12 +121,14 @@ fn cuts_a_transcript_to_a_length() {
 #[test]
 fn a_cut_leaves_no_half_emoji() {
     let text = "🚀".repeat(20);
-    let entry = serde_json::from_value(json!({ "kind": "user", "uuid": "u", "ts": 1, "text": text }));
+    let entry =
+        serde_json::from_value(json!({ "kind": "user", "uuid": "u", "ts": 1, "text": text }));
     let entries: [TranscriptEntry; 1] = [entry.unwrap()];
     let markdown = render_transcript_budgeted(&entries, None, 6).markdown;
     assert!(markdown.ends_with("\n\n🚀🚀\n"), "{markdown}");
     // The original's half stands before the space, so it is not at the start and stays.
-    let entry = serde_json::from_value(json!({ "kind": "user", "uuid": "u", "ts": 1, "text": "x🚀 abc" }));
+    let entry =
+        serde_json::from_value(json!({ "kind": "user", "uuid": "u", "ts": 1, "text": "x🚀 abc" }));
     let entries: [TranscriptEntry; 1] = [entry.unwrap()];
     let markdown = render_transcript_budgeted(&entries, None, 6).markdown;
     assert!(markdown.ends_with("\n\n abc\n"), "{markdown}");

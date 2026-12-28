@@ -9,7 +9,9 @@ use kangentic_pty_host::client::RawScrollbackOptions;
 use kangentic_pty_host::processes::exited_root_wait::AGENT_EXIT_REQUEST_TIMEOUT_MS;
 use kangentic_pty_host::protocol::HostCommand;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
-use kangentic_pty_lifecycle::lifecycle::deferred_kill::{DeferredKill, KILL_GRACE_MS, is_young_session};
+use kangentic_pty_lifecycle::lifecycle::deferred_kill::{
+    DeferredKill, KILL_GRACE_MS, is_young_session,
+};
 use kangentic_pty_lifecycle::lifecycle::pty_kill::safe_kill_pty;
 use kangentic_shared_domain::sessions::is_shell_pane_session;
 use kangentic_shared_types::{Number, SessionStatus, SuspendedBy};
@@ -57,8 +59,8 @@ impl SessionManager {
         let was_waiting = self.queue.remove(session_id);
         self.queued.borrow_mut().remove(session_id);
         if let Some(session) = session {
-            let is_starting =
-                session.status.get() == SessionStatus::Queued && self.in_flight_spawn(session_id).is_some();
+            let is_starting = session.status.get() == SessionStatus::Queued
+                && self.in_flight_spawn(session_id).is_some();
             if was_waiting || is_starting {
                 session.status.set(SessionStatus::Exited);
                 session.exit_code.set(Some(-1));
@@ -152,7 +154,11 @@ impl SessionManager {
     }
 
     /// Hears of the session's next exit, from this call on.
-    fn next_exit(&self, session_id: &str, kinds: &[EventKind]) -> impl Future<Output = ()> + 'static {
+    fn next_exit(
+        &self,
+        session_id: &str,
+        kinds: &[EventKind],
+    ) -> impl Future<Output = ()> + 'static {
         let (send, exited) = oneshot::channel();
         let exit = Rc::new(Cell::new(Some(send)));
         let listening: Vec<_> = kinds
@@ -202,7 +208,11 @@ impl SessionManager {
     }
 
     /// `suspend(sessionId, { suspendedBy })`: pauses it. Its row stays, and its conversation can be resumed.
-    pub fn suspend(self: &Rc<Self>, session_id: &str, suspended_by: Option<SuspendedBy>) -> Answer<()> {
+    pub fn suspend(
+        self: &Rc<Self>,
+        session_id: &str,
+        suspended_by: Option<SuspendedBy>,
+    ) -> Answer<()> {
         let (manager, id) = (self.clone(), session_id.to_owned());
         begin(&self.parts.main, async move {
             manager.run_suspend(&id, suspended_by).await;
@@ -224,7 +234,8 @@ impl SessionManager {
         self.telemetry.emit_session_end(session_id);
         self.telemetry.clear_session_tracking(session_id);
         self.forget_anchors(session_id);
-        let was_suspended = session.status.replace(SessionStatus::Suspended) == SessionStatus::Suspended;
+        let was_suspended =
+            session.status.replace(SessionStatus::Suspended) == SessionStatus::Suspended;
         if suspended_by.is_some() || !was_suspended {
             session.suspended_by.set(suspended_by);
         }
@@ -260,7 +271,10 @@ impl SessionManager {
                 ..RawScrollbackOptions::default()
             };
             let output = self.parts.host.raw_output(session_id, options).await;
-            let agent = session.agent.as_deref().map(|agent| agent as &dyn AgentParser);
+            let agent = session
+                .agent
+                .as_deref()
+                .map(|agent| agent as &dyn AgentParser);
             self.session_ids
                 .scan_scrollback(session_id, agent, &output.unwrap_or_default());
         }

@@ -8,8 +8,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::labels::{
-    ClusterAssignment, LABELLER_VERSION, SUMMARY_FILLER, SUMMARY_LABEL_WEIGHT, SecondaryLabelSources,
-    label_clusters,
+    ClusterAssignment, LABELLER_VERSION, SUMMARY_FILLER, SUMMARY_LABEL_WEIGHT,
+    SecondaryLabelSources, label_clusters,
 };
 use super::math::{LAYOUT_COMPONENTS, narrow};
 
@@ -75,7 +75,12 @@ pub fn name_regions(
         let summary_of = |task_id: &String| summaries.get(task_id).map(String::as_str);
         nodes
             .iter()
-            .map(|node| node.task_id.as_ref().and_then(summary_of).unwrap_or_default())
+            .map(|node| {
+                node.task_id
+                    .as_ref()
+                    .and_then(summary_of)
+                    .unwrap_or_default()
+            })
             .collect()
     });
     let secondary = texts.as_deref().map(|texts| SecondaryLabelSources {
@@ -109,8 +114,13 @@ pub fn usable_region_names<'stored>(
 
 /// Whether the names are those this map and these summaries give.
 #[must_use]
-pub fn region_names_current(stored: Option<&StoredRegionNames>, signature: &str, summaries: &str) -> bool {
-    usable_region_names(stored, signature, summaries).is_some_and(|stored| stored.summaries == summaries)
+pub fn region_names_current(
+    stored: Option<&StoredRegionNames>,
+    signature: &str,
+    summaries: &str,
+) -> bool {
+    usable_region_names(stored, signature, summaries)
+        .is_some_and(|stored| stored.summaries == summaries)
 }
 
 /// Lays the names over the map's own, when they may be shown on it.
@@ -142,7 +152,8 @@ pub fn parse_stored_region_names(raw: Option<&str>) -> Option<StoredRegionNames>
     let text = |name: &str| parsed.get(name)?.as_str().map(str::to_owned);
     let names_of = |names: &Value| -> Option<RegionNames> {
         let names = names.as_object()?.iter();
-        let named = names.filter_map(|(id, name)| Some((id.parse().ok()?, name.as_str()?.to_owned())));
+        let named =
+            names.filter_map(|(id, name)| Some((id.parse().ok()?, name.as_str()?.to_owned())));
         Some(named.collect())
     };
     let names = match parsed.get("names")? {

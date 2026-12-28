@@ -24,5 +24,7 @@ pub fn use_all_existing_labels(
     board: &Store<BoardState>,
     config: &Store<ConfigState>,
 ) -> Vec<String> {
-    use_counted_labels(backlog, board, config, |counts| all_existing_labels(&counts))
+    use_counted_labels(backlog, board, config, |counts| {
+        all_existing_labels(&counts)
+    })
 }

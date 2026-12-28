@@ -31,7 +31,10 @@ pub trait PullRequests: Send + Sync {
     fn is_foreign_to<'a>(&'a self, url: &'a str, repo_cwd: &'a str) -> BoxFuture<'a, bool>;
 
     /// `createPullRequestAvailability(repoCwd)`
-    fn create_availability<'a>(&'a self, repo_cwd: &'a str) -> BoxFuture<'a, CreatePullRequestAvailability>;
+    fn create_availability<'a>(
+        &'a self,
+        repo_cwd: &'a str,
+    ) -> BoxFuture<'a, CreatePullRequestAvailability>;
 
     /// `pullRequestHeadLocation(repoCwd, repository)`
     fn head_location<'a>(
@@ -76,7 +79,9 @@ async fn existing_commits(git: &GitClient, shas: &[String]) -> Result<IndexSet<S
     let shaped = shas.iter().filter(|sha| is_sha_shaped(sha));
     let resolved = try_join_all(shaped.map(async |sha| {
         let commit = format!("{sha}^{{commit}}");
-        let output = git.raw(&["rev-parse", "--verify", "--quiet", &commit]).await;
+        let output = git
+            .raw(&["rev-parse", "--verify", "--quiet", &commit])
+            .await;
         let full = unless_unavailable(output)?.map(|full| js::trim(&full).to_owned());
         Ok::<_, GitError>(full.filter(|full| is_sha_shaped(full)))
     }));
@@ -96,7 +101,11 @@ async fn content_merged_shas(git: &GitClient, base: &str, tip: &str) -> HashSet<
                 .split('\n')
                 .map(js::trim)
                 .filter(|line| line.starts_with('-'))
-                .filter_map(|line| line.split(js::is_space).filter(|part| !part.is_empty()).nth(1))
+                .filter_map(|line| {
+                    line.split(js::is_space)
+                        .filter(|part| !part.is_empty())
+                        .nth(1)
+                })
                 .map(str::to_owned)
                 .collect();
         }
@@ -155,7 +164,9 @@ impl Worktrees {
             .iter()
             .filter(|sha| !content_merged.contains(**sha))
             .count();
-        if remaining == 0 || pull_request.is_some_and(|context| context.state == Some(PRState::Merged)) {
+        if remaining == 0
+            || pull_request.is_some_and(|context| context.state == Some(PRState::Merged))
+        {
             return Ok(0);
         }
 
@@ -167,13 +178,20 @@ impl Worktrees {
             let reader = git.clone();
             let read_git = Arc::new(move |args: Vec<String>| {
                 let git = reader.clone();
-                Box::pin(async move { unless_unavailable(git.raw(&args).await) }) as BoxFuture<'static, _>
+                Box::pin(async move { unless_unavailable(git.raw(&args).await) })
+                    as BoxFuture<'static, _>
             });
-            if self.git().branch_adds_nothing(read_git, &base, &tip).await? {
+            if self
+                .git()
+                .branch_adds_nothing(read_git, &base, &tip)
+                .await?
+            {
                 return Ok(0);
             }
         }
-        let is_merged = self.is_pull_request_merged_now(check_path, pull_request).await;
+        let is_merged = self
+            .is_pull_request_merged_now(check_path, pull_request)
+            .await;
         Ok(if is_merged { 0 } else { remaining })
     }
 
@@ -182,7 +200,8 @@ impl Worktrees {
         check_path: &str,
         pull_request: Option<&PrMergeContext>,
     ) -> bool {
-        let Some((context, number)) = pull_request.and_then(|context| Some((context, context.number?)))
+        let Some((context, number)) =
+            pull_request.and_then(|context| Some((context, context.number?)))
         else {
             return false;
         };
@@ -201,7 +220,9 @@ impl Worktrees {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, Said, ScriptedRemote, fake_worktrees_at_host, real_worktrees};
+    use crate::test_support::{
+        Repository, Said, ScriptedRemote, fake_worktrees_at_host, real_worktrees,
+    };
 
     /// What git answers in a checkout with two commits that no remote has, unless a test says otherwise.
     #[derive(Clone)]
@@ -230,26 +251,35 @@ mod tests {
 
     impl Checkout {
         fn answer(&self, line: &str) -> Said {
-            let prints =
-                |text: Option<&str>| text.map_or(Said::Refuses, |text| Said::Prints(text.to_owned()));
+            let prints = |text: Option<&str>| {
+                text.map_or(Said::Refuses, |text| Said::Prints(text.to_owned()))
+            };
             let words: Vec<&str> = line.split(' ').collect();
             match (words[0], &self.content) {
                 ("rev-list", _) => prints(Some("sha1\nsha2")),
                 ("config", _) => prints(self.base),
                 ("symbolic-ref", _) => prints(self.head),
                 ("cherry", _) => {
-                    let found = self.cherry.iter().find(|(upstream, _)| *upstream == words[2]);
+                    let found = self
+                        .cherry
+                        .iter()
+                        .find(|(upstream, _)| *upstream == words[2]);
                     prints(found.map(|(_, output)| *output))
                 }
                 ("rev-parse", Some((trees, _))) if words[1] == "HEAD^{tree}" => prints(Some(trees)),
-                ("rev-parse", Some(_)) => prints(Some(&format!("{}\n{}\n", "a".repeat(40), "b".repeat(40)))),
+                ("rev-parse", Some(_)) => {
+                    prints(Some(&format!("{}\n{}\n", "a".repeat(40), "b".repeat(40))))
+                }
                 ("merge-base", Some(_)) => prints(Some("fork-sha\n")),
                 ("merge-tree", Some((_, merge))) => merge.clone(),
                 _ => Said::Refuses,
             }
         }
 
-        async fn count(&self, context: PrMergeContext) -> (Result<usize, String>, Vec<String>, Vec<String>) {
+        async fn count(
+            &self,
+            context: PrMergeContext,
+        ) -> (Result<usize, String>, Vec<String>, Vec<String>) {
             let checkout = self.clone();
             let host = ScriptedRemote::playing(move |line| checkout.answer(line));
             let fake = fake_worktrees_at_host(&host);
@@ -287,7 +317,10 @@ mod tests {
         };
         let mixed = "- sha1 some subject\n+ sha2 some subject";
         let all = "- sha1 some subject\n- sha2 some subject";
-        assert_eq!(count(with(vec![("origin/main", mixed)], Some("main"))).await, 1);
+        assert_eq!(
+            count(with(vec![("origin/main", mixed)], Some("main"))).await,
+            1
+        );
         assert_eq!(count(with(vec![("origin/main", all)], None)).await, 0);
         // No remote branch to compare with, and then no branch at all.
         assert_eq!(count(with(vec![("main", all)], Some("main"))).await, 0);
@@ -307,7 +340,10 @@ mod tests {
         // The stored state is enough, before anything else is asked.
         let (stored, asked, looked_up) = checkout.count(pull_request(42.0, PRState::Merged)).await;
         assert_eq!((stored, looked_up), (Ok(0), vec![]));
-        assert!(!asked.iter().any(|line| line.starts_with("merge")), "{asked:?}");
+        assert!(
+            !asked.iter().any(|line| line.starts_with("merge")),
+            "{asked:?}"
+        );
         // One that was merged since.
         let (fresh, _, looked_up) = checkout.count(pull_request(42.0, PRState::Open)).await;
         assert_eq!((fresh, looked_up), (Ok(0), vec!["state 42".to_owned()]));
@@ -339,7 +375,9 @@ mod tests {
             ..Checkout::default()
         };
         let open = pull_request(42.0, PRState::Open);
-        let (same, _, looked_up) = with(Said::Prints("base-tree\n".to_owned())).count(open).await;
+        let (same, _, looked_up) = with(Said::Prints("base-tree\n".to_owned()))
+            .count(open)
+            .await;
         assert_eq!((same, looked_up), (Ok(0), vec![]));
         assert_eq!(count(with(Said::Refuses)).await, 2);
         // The host went away, which is no answer.

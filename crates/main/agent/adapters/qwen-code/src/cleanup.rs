@@ -54,16 +54,19 @@ static NOISE_PATTERNS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
 #[must_use]
 pub fn clean_qwen_transcript(raw_text: &str, handoff: &dyn HandoffText) -> Option<String> {
     static FOOTER: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\?\s*for shortcuts", "g"));
-    static BOXED: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^\u{2502}\\s?(.*?)\\s*\u{2502}$", ""));
+    static BOXED: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new("^\u{2502}\\s?(.*?)\\s*\u{2502}$", ""));
     static BLANK_LINES: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\n{3,}", "g"));
     static PROMPT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\s*>\s+\S", ""));
     static RESPONSE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^\\s*\u{2726}\\s", ""));
 
     let text = FOOTER.replace_all(raw_text, "");
-    let unboxed = text.split('\n').filter_map(|line| match BOXED.group(line, 1) {
-        Some(inner) => Some(js::trim_end(inner)).filter(|inner| !inner.is_empty()),
-        None => Some(line),
-    });
+    let unboxed = text
+        .split('\n')
+        .filter_map(|line| match BOXED.group(line, 1) {
+            Some(inner) => Some(js::trim_end(inner)).filter(|inner| !inner.is_empty()),
+            None => Some(line),
+        });
     let kept = handoff.filter_noise_lines(unboxed.collect(), &NOISE_PATTERNS);
     let text = BLANK_LINES.replace_all(&kept.join("\n"), "\n\n");
     let lines: Vec<&str> = text.split('\n').collect();

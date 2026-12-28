@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliRunError, CliTarget, CliTargets, ExecCliOptions};
+use kangentic_agent_common::agent::cli_target::{
+    CliRunError, CliTarget, CliTargets, ExecCliOptions,
+};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_shared_domain::utils::quote_cmd_executable;
@@ -36,7 +38,10 @@ impl HelpRuns {
                 max_buffer: Some(HELP_MAX_BUFFER),
                 ..ExecCliOptions::default()
             };
-            let output = self.targets.exec_cli_for_target(target, &args, options).await?;
+            let output = self
+                .targets
+                .exec_cli_for_target(target, &args, options)
+                .await?;
             return Ok(output.stdout);
         }
         let options = ExecOptions {
@@ -49,7 +54,9 @@ impl HelpRuns {
             let line = format!("{} {}", quote_cmd_executable(cli_path), args.join(" "));
             self.off_main.exec_async(&line, options).await
         } else {
-            self.off_main.exec_file_async(cli_path, &args, options).await
+            self.off_main
+                .exec_file_async(cli_path, &args, options)
+                .await
         };
         Ok(output?.stdout)
     }

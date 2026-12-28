@@ -13,7 +13,9 @@ use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVar
 use kangentic_ui_common::icon_slot::IconSlot;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{BRAIN, CHART_COLUMN, COMMAND, FOLDER, MEGAPHONE, SETTINGS, SQUARE_ACTIVITY};
+use kangentic_ui_kit::icon::{
+    BRAIN, CHART_COLUMN, COMMAND, FOLDER, MEGAPHONE, SETTINGS, SQUARE_ACTIVITY,
+};
 use kangentic_ui_pop_out::use_pop_out::use_pop_out;
 use kangentic_ui_stores::announcements::select_unread_announcement_count;
 use kangentic_ui_stores::workflows::WorkflowsState;
@@ -112,7 +114,11 @@ impl WorkflowsTone {
             }
             is_running |= runs;
         }
-        if is_running { Self::Working } else { Self::Quiet }
+        if is_running {
+            Self::Working
+        } else {
+            Self::Quiet
+        }
     }
 
     const fn look(self) -> (&'static str, Option<&'static str>) {
@@ -135,8 +141,12 @@ pub fn AppRail(
     command_terminal_open: bool,
 ) -> Element {
     let app = use_layout_app();
-    let current_project = use_store(app.projects.store(), |projects| projects.current_project.clone());
-    let command_terminal = app.elsewhere.use_command_terminal_control(command_terminal_open);
+    let current_project = use_store(app.projects.store(), |projects| {
+        projects.current_project.clone()
+    });
+    let command_terminal = app
+        .elsewhere
+        .use_command_terminal_control(command_terminal_open);
     let settings_open = use_store(app.configs.store(), |config| config.settings_open);
     let update_status = use_store(app.updater.store(), |updater| updater.status.clone());
     let updates_open = use_store(app.updater.store(), |updater| updater.page_open);
@@ -148,7 +158,9 @@ pub fn AppRail(
     let graph_open = use_store(app.knowledge_graph.store(), |graph| graph.graph_open);
     let graph_pop_out = use_pop_out(&PopOutDescriptor::KnowledgeGraph {});
     let workflows_open = use_store(app.workflows_page.store(), |page| page.page_open);
-    let workflows_pop_out = use_pop_out(&PopOutDescriptor::Workflows(PopOutWorkflowsParams::default()));
+    let workflows_pop_out = use_pop_out(&PopOutDescriptor::Workflows(
+        PopOutWorkflowsParams::default(),
+    ));
     let workflows_tone = use_store(&app.workflows, WorkflowsTone::of);
     let announcements_open = use_store(app.announcements.store(), |news| news.page_open);
     let unread = use_store(app.announcements.store(), |news| {

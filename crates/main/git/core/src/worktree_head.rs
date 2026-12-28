@@ -18,7 +18,8 @@ use crate::push_command::is_safe_branch_name;
 /// `HOST_SHA_SHAPE`, and `HEX_SHA_PATTERN`, which is the same.
 static SHA_SHAPE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^[0-9a-f]{7,64}$", "i"));
 static FULL_SHA_SHAPE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^[0-9a-f]{40,64}$", "i"));
-static FULL_SHA: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^(?:[0-9a-f]{40}|[0-9a-f]{64})$", ""));
+static FULL_SHA: LazyLock<JsRegex> =
+    LazyLock::new(|| JsRegex::new("^(?:[0-9a-f]{40}|[0-9a-f]{64})$", ""));
 static REF_TIP_LINE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^(\S+) (refs\/\S+)$", ""));
 
 const LOCAL_REF_PREFIX: &str = "refs/heads/";
@@ -134,7 +135,11 @@ impl Git {
     }
 
     /// `resolveCommitInCheckout(worktreePath, sha)`: its whole id.
-    pub async fn resolve_commit_in_checkout(&self, worktree_path: &str, sha: &str) -> Option<String> {
+    pub async fn resolve_commit_in_checkout(
+        &self,
+        worktree_path: &str,
+        sha: &str,
+    ) -> Option<String> {
         if !is_sha_shaped(sha) {
             return None;
         }
@@ -194,7 +199,10 @@ impl Git {
                     &range,
                 ];
                 let output = client.raw(&log).await.ok()?;
-                let lines = output.split('\n').map(js::trim).filter(|line| !line.is_empty());
+                let lines = output
+                    .split('\n')
+                    .map(js::trim)
+                    .filter(|line| !line.is_empty());
                 commits.extend(lines.map(|line| {
                     let (sha, subject) = line.split_once('\t').unwrap_or((line, ""));
                     CommitSubject {
@@ -225,7 +233,12 @@ impl Git {
     }
 
     /// `hasCommitsAheadOfBase(repoCwd, baseBranch, sha)`
-    pub async fn has_commits_ahead_of_base(&self, repo_cwd: &str, base_branch: &str, sha: &str) -> bool {
+    pub async fn has_commits_ahead_of_base(
+        &self,
+        repo_cwd: &str,
+        base_branch: &str,
+        sha: &str,
+    ) -> bool {
         let range = format!("{base_branch}..{sha}");
         self.queued_raw(repo_cwd, &["rev-list", "--count", &range])
             .await
@@ -235,7 +248,12 @@ impl Git {
 
     /// `isShaContainedInRef(repoCwd, ref, sha)`. `None` when git cannot tell. The original has a report here
     /// for a client that could not be made, which only a missing folder causes, and that one it skips.
-    pub async fn is_sha_contained_in_ref(&self, repo_cwd: &str, reference: &str, sha: &str) -> Option<bool> {
+    pub async fn is_sha_contained_in_ref(
+        &self,
+        repo_cwd: &str,
+        reference: &str,
+        sha: &str,
+    ) -> Option<bool> {
         if reference.is_empty() || sha.is_empty() || is_option_shaped_ref(reference) {
             return None;
         }
@@ -253,7 +271,11 @@ impl Git {
     }
 
     /// `readWorktreeWork(worktreePath, baseBranch)`
-    pub async fn read_worktree_work(&self, worktree_path: &str, base_branch: &str) -> Option<WorktreeWork> {
+    pub async fn read_worktree_work(
+        &self,
+        worktree_path: &str,
+        base_branch: &str,
+    ) -> Option<WorktreeWork> {
         self.via_git_read(GitReadPriority::User, async {
             let client = self.git_at(worktree_path).await.ok()?;
             let status = client.status().await.ok()?;
@@ -283,10 +305,16 @@ impl Git {
                 Err(error) => error,
             };
             let is_plain_folder = is_not_a_repository_error(&error)
-                && (self.remote_git_runner_for(repo_cwd).is_some() || !self.is_git_repo(repo_cwd).await);
+                && (self.remote_git_runner_for(repo_cwd).is_some()
+                    || !self.is_git_repo(repo_cwd).await);
             if !matches!(error, GitError::DirectoryMissing(_)) && !is_plain_folder {
                 let tags = [("stage", "refs_read")];
-                report(self.worktree_reporter(), &error, &tags, ReportLevel::Warning);
+                report(
+                    self.worktree_reporter(),
+                    &error,
+                    &tags,
+                    ReportLevel::Warning,
+                );
             }
             RefsPointingAtSha::default()
         })
@@ -310,7 +338,8 @@ impl Git {
             REMOTE_REF_PREFIX,
         ];
         let output = client.raw(&list).await?;
-        let names_the_sha = is_sha_shaped(base_branch) && full_sha.starts_with(&base_branch.to_lowercase());
+        let names_the_sha =
+            is_sha_shaped(base_branch) && full_sha.starts_with(&base_branch.to_lowercase());
         let mut found = RefsPointingAtSha {
             remote_branches: Vec::new(),
             points_at_base_tip: names_the_sha,
@@ -324,7 +353,8 @@ impl Git {
                 found.add(name.as_str(), base_branch);
             }
         }
-        if !found.points_at_base_tip && !base_branch.is_empty() && !found.remote_branches.is_empty() {
+        if !found.points_at_base_tip && !base_branch.is_empty() && !found.remote_branches.is_empty()
+        {
             found.points_at_base_tip = base_tag_points_at(&client, base_branch, &full_sha).await?;
         }
         Ok(found)
@@ -365,7 +395,13 @@ async fn count_commits_not_on_base(client: &GitClient, base_branch: &str) -> Opt
     }
     for candidate in [format!("origin/{base_branch}"), base_branch.to_owned()] {
         let range = format!("{candidate}...HEAD");
-        let args = ["rev-list", "--count", "--right-only", "--cherry-pick", &range];
+        let args = [
+            "rev-list",
+            "--count",
+            "--right-only",
+            "--cherry-pick",
+            &range,
+        ];
         if let Ok(output) = client.raw(&args).await {
             return leading_number::<u64>(js::trim(&output));
         }
@@ -379,13 +415,19 @@ async fn resolve_full_sha(client: &GitClient, sha: &str) -> Result<Option<String
         return Ok(Some(lowered));
     }
     let commit = format!("{lowered}^{{commit}}");
-    let output = client.raw(&["rev-parse", "--verify", "--quiet", &commit]).await?;
+    let output = client
+        .raw(&["rev-parse", "--verify", "--quiet", &commit])
+        .await?;
     let resolved = js::trim(&output).to_lowercase();
     Ok(FULL_SHA.is_match(&resolved).then_some(resolved))
 }
 
 /// Reads only the base's own tag, so a broken tag elsewhere does no harm.
-async fn base_tag_points_at(client: &GitClient, base_branch: &str, full_sha: &str) -> Result<bool, GitError> {
+async fn base_tag_points_at(
+    client: &GitClient,
+    base_branch: &str,
+    full_sha: &str,
+) -> Result<bool, GitError> {
     let base_tag = format!("{TAG_REF_PREFIX}{base_branch}");
     let format = "--format=%(refname)%09%(objectname)%09%(*objectname)";
     let output = client.raw(&["for-each-ref", format, &base_tag]).await?;
@@ -402,7 +444,9 @@ mod tests {
     use super::*;
     use crate::remote_git::RemoteGitResult;
     use crate::remote_git::RemoteGitUnavailableError;
-    use crate::test_support::{FakeGit, FakeRemote, Repository, fake_git, printed, real_git, real_git_with};
+    use crate::test_support::{
+        FakeGit, FakeRemote, Repository, fake_git, printed, real_git, real_git_with,
+    };
     use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure};
     use std::fs;
 
@@ -455,7 +499,10 @@ mod tests {
             let checkout = Checkout::answering(&[answer]);
             let read = checkout.fake.git.read_worktree_head(checkout.path()).await;
             assert_eq!(read, expected);
-            assert_eq!(checkout.fake.lines(), ["git rev-parse HEAD --abbrev-ref HEAD"]);
+            assert_eq!(
+                checkout.fake.lines(),
+                ["git rev-parse HEAD --abbrev-ref HEAD"]
+            );
         }
     }
 
@@ -534,7 +581,8 @@ mod tests {
         assert_eq!(read.branch.as_deref(), Some("main"));
         checkout.fake.answer(printed("1"));
         let path = checkout.path().to_owned();
-        let queued = tokio::spawn(async move { git.has_commits_ahead_of_base(&path, "main", SHA).await });
+        let queued =
+            tokio::spawn(async move { git.has_commits_ahead_of_base(&path, "main", SHA).await });
         for _ in 0..20 {
             tokio::task::yield_now().await;
         }
@@ -576,7 +624,9 @@ mod tests {
         ] {
             let checkout = Checkout::answering(&answers);
             let git = &checkout.fake.git;
-            let answer = git.is_sha_contained_in_ref(checkout.path(), "dev", "abc").await;
+            let answer = git
+                .is_sha_contained_in_ref(checkout.path(), "dev", "abc")
+                .await;
             assert_eq!(answer, contained);
             let lines = [
                 "git rev-list --count origin/dev..abc",
@@ -588,7 +638,8 @@ mod tests {
         for (reference, sha) in [("", "abc"), ("main", ""), ("--output=x", "abc")] {
             let git = &checkout.fake.git;
             assert_eq!(
-                git.is_sha_contained_in_ref(checkout.path(), reference, sha).await,
+                git.is_sha_contained_in_ref(checkout.path(), reference, sha)
+                    .await,
                 None
             );
         }
@@ -609,7 +660,9 @@ mod tests {
         ] {
             let checkout = Checkout::answering(&[answer]);
             let git = &checkout.fake.git;
-            let read = git.read_local_branch_sha(checkout.path(), "feature/x").await;
+            let read = git
+                .read_local_branch_sha(checkout.path(), "feature/x")
+                .await;
             assert_eq!(read.as_deref(), sha);
             assert_eq!(
                 checkout.fake.lines(),
@@ -620,7 +673,8 @@ mod tests {
         for unsafe_name in ["--output=pwned", "feature/../etc", "feature; rm -rf"] {
             let git = &checkout.fake.git;
             assert_eq!(
-                git.read_local_branch_sha(checkout.path(), unsafe_name).await,
+                git.read_local_branch_sha(checkout.path(), unsafe_name)
+                    .await,
                 None
             );
         }
@@ -632,7 +686,9 @@ mod tests {
 
     #[tokio::test]
     async fn finds_the_branches_at_a_commit() {
-        let tag = |name: &str, object: &str, peeled: &str| format!("refs/tags/{name}\t{object}\t{peeled}\n");
+        let tag = |name: &str, object: &str, peeled: &str| {
+            format!("refs/tags/{name}\t{object}\t{peeled}\n")
+        };
         let lightweight = tag("v2", SHA, "");
         let annotated = tag("v2", OTHER, SHA);
         let elsewhere = format!("{}{}", tag("v2/rc", SHA, ""), tag("v2", OTHER, OTHER));
@@ -645,15 +701,43 @@ mod tests {
                 &["maint/x", "y"],
                 false,
             ),
-            (&["refs/remotes/origin/r"], Some(&lightweight), "v2", &["r"], true),
-            (&["refs/remotes/origin/r"], Some(&annotated), "v2", &["r"], true),
-            (&["refs/remotes/origin/r"], Some(&elsewhere), "v2", &["r"], false),
+            (
+                &["refs/remotes/origin/r"],
+                Some(&lightweight),
+                "v2",
+                &["r"],
+                true,
+            ),
+            (
+                &["refs/remotes/origin/r"],
+                Some(&annotated),
+                "v2",
+                &["r"],
+                true,
+            ),
+            (
+                &["refs/remotes/origin/r"],
+                Some(&elsewhere),
+                "v2",
+                &["r"],
+                false,
+            ),
             (&["refs/remotes/origin/r"], None, "", &["r"], false),
             (&["refs/remotes/origin/r"], None, SHA, &["r"], true),
             (&["refs/remotes/origin/r"], None, &upper, &["r"], true),
-            (&["refs/remotes/origin/r"], Some(""), "abc9999", &["r"], false),
             (
-                &["refs/heads/develop", "refs/heads/mine", "refs/remotes/origin/s"],
+                &["refs/remotes/origin/r"],
+                Some(""),
+                "abc9999",
+                &["r"],
+                false,
+            ),
+            (
+                &[
+                    "refs/heads/develop",
+                    "refs/heads/mine",
+                    "refs/remotes/origin/s",
+                ],
                 None,
                 "develop",
                 &["s"],
@@ -713,7 +797,8 @@ mod tests {
                 .await;
             assert_eq!(found.remote_branches, *branches, "{refs:?} {base}");
             assert_eq!(found.points_at_base_tip, *at_base, "{refs:?} {base}");
-            let list = "git for-each-ref --format=%(objectname) %(refname) refs/heads/ refs/remotes/";
+            let list =
+                "git for-each-ref --format=%(objectname) %(refname) refs/heads/ refs/remotes/";
             let mut lines = vec![list.to_owned()];
             if tags.is_some() {
                 let format = "--format=%(refname)%09%(objectname)%09%(*objectname)";
@@ -745,7 +830,9 @@ mod tests {
         let branches = format!("{SHA} refs/remotes/origin/r\n");
         let checkout = Checkout::answering(&[Some(&branches), None]);
         let git = &checkout.fake.git;
-        let found = git.read_refs_pointing_at_sha(checkout.path(), SHA, "v2").await;
+        let found = git
+            .read_refs_pointing_at_sha(checkout.path(), SHA, "v2")
+            .await;
         assert_eq!(found, RefsPointingAtSha::default());
         assert_eq!(
             checkout.fake.reports.all(),
@@ -769,10 +856,14 @@ mod tests {
             remote_branches: vec!["team-branch".to_owned()],
             points_at_base_tip,
         };
-        let read = async |sha: &str, base: &str| git.read_refs_pointing_at_sha(&folder, sha, base).await;
+        let read =
+            async |sha: &str, base: &str| git.read_refs_pointing_at_sha(&folder, sha, base).await;
         assert_eq!(read(&head, "develop").await, found(false));
         assert_eq!(read(&head[..7], "v1").await, found(true));
-        assert_eq!(read("deadbee", "develop").await, RefsPointingAtSha::default());
+        assert_eq!(
+            read("deadbee", "develop").await,
+            RefsPointingAtSha::default()
+        );
         assert!(reports.all().is_empty());
 
         assert_eq!(read(&head, "broken").await, RefsPointingAtSha::default());
@@ -807,7 +898,9 @@ mod tests {
             (&base[..7], &tip, false),
             (GONE, &tip, false),
         ] {
-            let answer = git.is_ancestor_in_checkout(&folder, ancestor, descendant).await;
+            let answer = git
+                .is_ancestor_in_checkout(&folder, ancestor, descendant)
+                .await;
             assert_eq!(answer, expected, "{ancestor} {descendant}");
         }
         let resolve = async |sha: &str| git.resolve_commit_in_checkout(&folder, sha).await;
@@ -825,7 +918,11 @@ mod tests {
         repository.git(&["checkout", "-q", "-b", "task"]);
         let start = repository.commit_file("task work");
         let (git, folder) = (real_git(), repository.path());
-        let since = async |limit| git.read_commits_since(&folder, &start, limit).await.unwrap();
+        let since = async |limit| {
+            git.read_commits_since(&folder, &start, limit)
+                .await
+                .unwrap()
+        };
         let none = since(20).await;
         assert!(none.commits.is_empty() && none.omitted == 0 && start.starts_with(&none.head));
         for subject in ["one", "two"] {
@@ -834,7 +931,14 @@ mod tests {
         repository.git(&["checkout", "-q", "main"]);
         repository.commit_file("main one");
         repository.git(&["checkout", "-q", "task"]);
-        repository.git(&["merge", "-q", "--no-ff", "-m", "Merge main into task", "main"]);
+        repository.git(&[
+            "merge",
+            "-q",
+            "--no-ff",
+            "-m",
+            "Merge main into task",
+            "main",
+        ]);
         let subjects = |found: &CommitsSince| -> Vec<String> {
             found
                 .commits
@@ -867,7 +971,12 @@ mod tests {
         repository.git(&["checkout", "-q", "task"]);
         fs::write(repository.at("new.txt"), "x").unwrap();
         let (git, folder) = (real_git(), repository.path());
-        for (base, commits_not_on_base) in [("main", Some(1)), ("nowhere", None), ("-x", None), ("", None)] {
+        for (base, commits_not_on_base) in [
+            ("main", Some(1)),
+            ("nowhere", None),
+            ("-x", None),
+            ("", None),
+        ] {
             assert_eq!(
                 git.read_worktree_work(&folder, base).await,
                 Some(WorktreeWork {
@@ -879,7 +988,10 @@ mod tests {
         }
         repository.git(&["checkout", "-q", "--detach"]);
         assert_eq!(
-            git.read_worktree_work(&folder, "main").await.unwrap().branch,
+            git.read_worktree_work(&folder, "main")
+                .await
+                .unwrap()
+                .branch,
             None
         );
         let missing = repository.at("missing");
@@ -895,16 +1007,26 @@ mod tests {
     async fn asks_no_second_branch_after_an_answer() {
         let checkout = Checkout::answering(&[Some(""), Some("task"), Some("x"), Some("3")]);
         let git = &checkout.fake.git;
-        let work = git.read_worktree_work(checkout.path(), "main").await.unwrap();
+        let work = git
+            .read_worktree_work(checkout.path(), "main")
+            .await
+            .unwrap();
         assert_eq!(work.commits_not_on_base, None);
         assert_eq!(checkout.fake.lines().len(), 3);
     }
 
     #[tokio::test]
     async fn keeps_a_commit_without_a_subject() {
-        let checkout = Checkout::answering(&[Some("abc1235"), Some("2"), Some("abc1234\t\nabc1235\tone\n")]);
+        let checkout = Checkout::answering(&[
+            Some("abc1235"),
+            Some("2"),
+            Some("abc1234\t\nabc1235\tone\n"),
+        ]);
         let git = &checkout.fake.git;
-        let since = git.read_commits_since(checkout.path(), SHA, 20).await.unwrap();
+        let since = git
+            .read_commits_since(checkout.path(), SHA, 20)
+            .await
+            .unwrap();
         let commits: Vec<(&str, &str)> = since
             .commits
             .iter()
@@ -918,7 +1040,8 @@ mod tests {
     #[tokio::test]
     async fn reports_a_lost_repository_and_not_a_plain_folder() {
         const SAID: &str = "fatal: not a git repository (or any of the parent directories): .git\n";
-        for (has_git, is_remote, reported) in [(false, false, 0), (true, false, 1), (true, true, 0)] {
+        for (has_git, is_remote, reported) in [(false, false, 0), (true, false, 1), (true, true, 0)]
+        {
             let checkout = Checkout::answering(&[]);
             let git = &checkout.fake.git;
             if has_git {
@@ -931,17 +1054,21 @@ mod tests {
                     stderr: SAID.to_owned(),
                 });
             }
-            checkout.fake.answer(Err(ExecError::Failed(Box::new(ExecFailure {
-                message: "Command failed: git".to_owned(),
-                code: None,
-                exit_code: Some(128),
-                killed: false,
-                signal: None,
-                stdout: String::new(),
-                stderr: SAID.to_owned(),
-                cmd: None,
-            }))));
-            let found = git.read_refs_pointing_at_sha(checkout.path(), SHA, "main").await;
+            checkout
+                .fake
+                .answer(Err(ExecError::Failed(Box::new(ExecFailure {
+                    message: "Command failed: git".to_owned(),
+                    code: None,
+                    exit_code: Some(128),
+                    killed: false,
+                    signal: None,
+                    stdout: String::new(),
+                    stderr: SAID.to_owned(),
+                    cmd: None,
+                }))));
+            let found = git
+                .read_refs_pointing_at_sha(checkout.path(), SHA, "main")
+                .await;
             assert_eq!(found, RefsPointingAtSha::default());
             let reports = checkout.fake.reports.all();
             assert_eq!(reports.len(), reported, "{has_git} {is_remote} {reports:?}");

@@ -88,9 +88,11 @@ impl<T: Clone + Send + Sync + 'static> OnceAtATime<T> {
                     let _ends = ends;
                     work.await
                 });
-                work.map(|ended| ended.unwrap_or_else(|error| Err(BoardError::Other(error.to_string()))))
-                    .boxed()
-                    .shared()
+                work.map(|ended| {
+                    ended.unwrap_or_else(|error| Err(BoardError::Other(error.to_string())))
+                })
+                .boxed()
+                .shared()
             };
             running.entry(key.to_owned()).or_insert_with(start).clone()
         };

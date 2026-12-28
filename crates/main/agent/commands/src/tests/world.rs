@@ -23,7 +23,9 @@ use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_analytics::analytics::handled_report::RanForBucket;
 use kangentic_artifacts::listeners::Listening;
 use kangentic_automations::turn_app::TaskAgentState;
-use kangentic_config::config::{PriorityLevel, PriorityLevelLookup, PrunedReferences, board_priority_levels};
+use kangentic_config::config::{
+    PriorityLevel, PriorityLevelLookup, PrunedReferences, board_priority_levels,
+};
 use kangentic_database::{Stamps, global_in_memory, project_in_memory};
 use kangentic_db_repositories::{FailureLog, SoftAccess};
 use kangentic_i18n::Locale;
@@ -41,14 +43,16 @@ use kangentic_remote_link::protocol::messages::{
 };
 use kangentic_retrieval_index::task_knowledge::{KnownCommit, TaskKnowledge, TaskSummary};
 use kangentic_shared_content::board::profile_references::prune_profile_references;
-use kangentic_shared_content::board::prompts::{apply_board_prompt_change, normalize_board_prompt_entries};
+use kangentic_shared_content::board::prompts::{
+    apply_board_prompt_change, normalize_board_prompt_entries,
+};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
     AppConfigBacklogPriority, AutomationRunAgainResult, BoardProfile, BoardPromptChange,
-    BoardPromptChangeResult, BoardPromptFiles, DevPortLease, Number, ProjectRemote, Swimlane, SwimlaneRole,
-    Task,
+    BoardPromptChangeResult, BoardPromptFiles, DevPortLease, Number, ProjectRemote, Swimlane,
+    SwimlaneRole, Task,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::{Database, Databases};
@@ -58,11 +62,13 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::app::{
-    Accounts, App, Automations, BacklogDisplay, Columns, Knowledge, ProjectSettings, Prompts, RemoteProject,
-    RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead, TaskRemoval, TaskRunningWork, TaskWorktreeRead,
+    Accounts, App, Automations, BacklogDisplay, Columns, Knowledge, ProjectSettings, Prompts,
+    RemoteProject, RunGroupOf, RunningWork, TaskAgents, TaskKnowledgeRead, TaskRemoval,
+    TaskRunningWork, TaskWorktreeRead,
 };
 use crate::{
-    Caller, CommandContext, CommandError, Values, local_artifacts_move_refusal, move_task_to_project, run,
+    Caller, CommandContext, CommandError, Values, local_artifacts_move_refusal,
+    move_task_to_project, run,
 };
 
 use artifacts::{IndexWrites, artifact_caller, artifact_tools};
@@ -147,7 +153,8 @@ impl Said {
     pub(super) fn part<T: DeserializeOwned + Default>(&self, name: &str) -> T {
         let state = self.state.lock().unwrap();
         state.get(name).map_or_else(T::default, |value| {
-            serde_json::from_value(value.clone()).unwrap_or_else(|error| panic!("{name}, {value}: {error}"))
+            serde_json::from_value(value.clone())
+                .unwrap_or_else(|error| panic!("{name}, {value}: {error}"))
         })
     }
 
@@ -205,7 +212,8 @@ impl Said {
     }
 
     fn forward_plan(&self) -> PortForwardPlan {
-        let (leases, projects, send, log) = (self.clone(), self.clone(), self.clone(), self.clone());
+        let (leases, projects, send, log) =
+            (self.clone(), self.clone(), self.clone(), self.clone());
         PortForwardPlan::new(PortForwardPlanDeps {
             leases: Arc::new(move || {
                 let leases = leases.leases().into_iter();
@@ -246,7 +254,13 @@ impl Said {
 struct NoReports;
 
 impl Reporter for NoReports {
-    fn report(&self, _: ReportSource, error: &HostError, stage: &str, _: Option<RanForBucket>) -> bool {
+    fn report(
+        &self,
+        _: ReportSource,
+        error: &HostError,
+        stage: &str,
+        _: Option<RanForBucket>,
+    ) -> bool {
         panic!("{stage}: {}", error.message())
     }
 }
@@ -254,7 +268,8 @@ impl Reporter for NoReports {
 impl World {
     fn tables(&self) -> BTreeMap<String, Tables> {
         let all = self.databases.iter();
-        all.map(|(id, database)| (id.clone(), tables(database))).collect()
+        all.map(|(id, database)| (id.clone(), tables(database)))
+            .collect()
     }
 }
 
@@ -341,7 +356,9 @@ impl PortProbe for Said {
         Box::pin(async move {
             self.waits("a probe");
             let busy = self.entry("ports", "busy").unwrap_or_default();
-            !busy.as_array().is_some_and(|busy| busy.contains(&json!(port)))
+            !busy
+                .as_array()
+                .is_some_and(|busy| busy.contains(&json!(port)))
         })
     }
 }
@@ -361,7 +378,11 @@ impl DevPortLedger for Said {
 
     fn claim(&self, port: u16, project_id: &str, task_id: &str) -> bool {
         let mut ports: Map<String, Value> = self.part("ports");
-        let leases = ports.entry("leases").or_insert(json!([])).as_array_mut().unwrap();
+        let leases = ports
+            .entry("leases")
+            .or_insert(json!([]))
+            .as_array_mut()
+            .unwrap();
         leases.push(json!({ "port": port, "projectId": project_id, "taskId": task_id }));
         self.set("ports", Value::Object(ports));
         true
@@ -428,7 +449,8 @@ impl Accounts for World {
         account: &'a str,
     ) -> LocalBoxFuture<'a, Result<TaskAccountSwitchResult, CommandError>> {
         Box::pin(async move {
-            self.note_wait(json!(["switch-account", task_id, account])).await;
+            self.note_wait(json!(["switch-account", task_id, account]))
+                .await;
             let result: Value = self.part("account");
             if result["ok"] == json!(true) {
                 return Ok(TaskAccountSwitchResult::Switched {
@@ -502,7 +524,9 @@ impl ProjectSettings for World {
             removed_entries: pruned.removed_entries,
             cleared_plan_exit_targets: pruned.cleared_plan_exit_targets,
         };
-        if counts == PrunedReferences::default() || self.set_board_profiles(profiles.collect()).is_err() {
+        if counts == PrunedReferences::default()
+            || self.set_board_profiles(profiles.collect()).is_err()
+        {
             return PrunedReferences::default();
         }
         counts
@@ -548,7 +572,9 @@ impl TaskAgents for World {
 
     fn state(&self, task: &Task, _: Option<SwimlaneRole>) -> TaskAgentState {
         self.entry("states", &task.id)
-            .map_or(TaskAgentState::None, |state| agent_state(state.as_str().unwrap()))
+            .map_or(TaskAgentState::None, |state| {
+                agent_state(state.as_str().unwrap())
+            })
     }
 
     fn display_name(&self, agent: &str) -> Option<String> {
@@ -596,7 +622,8 @@ impl RunningWork for World {
         project_id: &'a str,
     ) -> LocalBoxFuture<'a, Result<TaskRunningWork, CommandError>> {
         Box::pin(async move {
-            self.note_wait(json!(["running-work", task.id, project_id])).await;
+            self.note_wait(json!(["running-work", task.id, project_id]))
+                .await;
             self.during();
             let work = self
                 .entry("work", &task.id)
@@ -708,7 +735,9 @@ impl TestApp {
                 .into_iter()
                 .flatten()
             {
-                connection.execute_batch(statement.as_str().unwrap()).unwrap();
+                connection
+                    .execute_batch(statement.as_str().unwrap())
+                    .unwrap();
             }
             (id.to_owned(), Rc::new(connection))
         });
@@ -880,7 +909,12 @@ pub(super) fn answers(commands: &[(&str, Value)]) -> Vec<Value> {
         let mut answers = Vec::new();
         for (command, params) in commands {
             let mut entry = app.step(command, params.as_object().unwrap()).await;
-            answers.push(entry.remove("answer").or_else(|| entry.remove("threw")).unwrap());
+            answers.push(
+                entry
+                    .remove("answer")
+                    .or_else(|| entry.remove("threw"))
+                    .unwrap(),
+            );
         }
         answers
     })
@@ -949,7 +983,9 @@ type Tables = BTreeMap<String, Rows>;
 fn tables(connection: &Connection) -> Tables {
     let sql = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memory_chunks_fts%'";
     let mut statement = connection.prepare(sql).unwrap();
-    let names = statement.query_map([], |row| row.get::<_, String>(0)).unwrap();
+    let names = statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap();
     names
         .map(|name| {
             let name = name.unwrap();

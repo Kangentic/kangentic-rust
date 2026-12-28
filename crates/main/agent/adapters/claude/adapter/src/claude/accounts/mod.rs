@@ -19,8 +19,8 @@ use kangentic_agent_common::shared::cli_output_shape::describe_unreadable_cli_ou
 use kangentic_agent_launch::accounts::{
     AccountIdentity, AccountSupportBase, CopyFile, DeriveContext, DeriveJson, EmptyUsageReadError,
     EmptyUsageReadReason, FolderAccountSupport, HardlinkHolds, HomeIdentity, HomeOf, IdentifyError,
-    IdentityReadError, IdentityReadReason, IdleUsageReading, PlanCheck, PlanCheckError, PlanCheckFailure,
-    SharedEntry, SharedHow, UsageReadError,
+    IdentityReadError, IdentityReadReason, IdleUsageReading, PlanCheck, PlanCheckError,
+    PlanCheckFailure, SharedEntry, SharedHow, UsageReadError,
 };
 use kangentic_shared_types::AgentUsageWindowShape;
 use serde_json::Value;
@@ -30,8 +30,8 @@ pub use answers::{
     parse_claude_auth_status, parse_claude_plan_check, read_claude_cached_usage,
 };
 pub use config::{
-    claude_settings_parts, claude_user_config_parts, derive_claude_account_state, derive_claude_settings,
-    parse_settings_text,
+    claude_settings_parts, claude_user_config_parts, derive_claude_account_state,
+    derive_claude_settings, parse_settings_text,
 };
 
 use super::claude_json_lock::{
@@ -94,14 +94,19 @@ pub struct ClaudeAccounts {
 
 impl fmt::Debug for ClaudeAccounts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ClaudeAccounts").finish_non_exhaustive()
+        formatter
+            .debug_struct("ClaudeAccounts")
+            .finish_non_exhaustive()
     }
 }
 
 /// The variables of a run on an account. The agent's own login needs none.
 fn home_environment(home: Option<&str>) -> Option<Environment> {
     let home = home.filter(|home| !home.is_empty())?;
-    Some(Environment::from([(HOME_VARIABLE.to_owned(), home.to_owned())]))
+    Some(Environment::from([(
+        HOME_VARIABLE.to_owned(),
+        home.to_owned(),
+    )]))
 }
 
 /// What every account shares with the default home.
@@ -133,8 +138,12 @@ fn shared_entries(machine: &Machine, lock: &ClaudeJsonLock) -> Vec<SharedEntry> 
     };
     let (source, target, memory) = (machine.clone(), machine.clone(), machine.clone());
     let state = DeriveJson {
-        source_path: Some(Arc::new(move |home| claude_state_path_for_home(&source, home))),
-        target_path: Some(Arc::new(move |account| target.join(&[account, ".claude.json"]))),
+        source_path: Some(Arc::new(move |home| {
+            claude_state_path_for_home(&source, home)
+        })),
+        target_path: Some(Arc::new(move |account| {
+            target.join(&[account, ".claude.json"])
+        })),
         user_parts: Some(Arc::new(claude_user_config_parts)),
         lock: Some(lock.file_lock()),
         ..DeriveJson::new(derive_claude_account_state)
@@ -145,7 +154,10 @@ fn shared_entries(machine: &Machine, lock: &ClaudeJsonLock) -> Vec<SharedEntry> 
         if is_default_claude_home(&memory, home) {
             return Some("@~/.claude/CLAUDE.md\n".to_owned());
         }
-        memory.disk.read_text(&memory.join(&[home, "CLAUDE.md"])).ok()
+        memory
+            .disk
+            .read_text(&memory.join(&[home, "CLAUDE.md"]))
+            .ok()
     };
     let mut entries: Vec<SharedEntry> = folders(CONVERSATION_FOLDERS, true)
         .chain(folders(SETUP_FOLDERS, false))
@@ -202,7 +214,9 @@ impl ClaudeAccounts {
     /// `None` for a file that is missing or half written.
     async fn state(&self, home: Option<&str>) -> Option<Value> {
         let (path, read) = (self.state_path(home), Arc::clone(&self.read_file_tracked));
-        let parsed = self.machine.blocking(move |_| json::parse(&read(&path).ok()?));
+        let parsed = self
+            .machine
+            .blocking(move |_| json::parse(&read(&path).ok()?));
         parsed.await
     }
 
@@ -231,7 +245,11 @@ impl ClaudeAccounts {
     }
 
     /// Asks who is signed in. A home where nobody is ends the run with a failure, and still prints its answer.
-    async fn identify(&self, cli_path: &str, home: Option<&str>) -> Result<AccountIdentity, IdentifyError> {
+    async fn identify(
+        &self,
+        cli_path: &str,
+        home: Option<&str>,
+    ) -> Result<AccountIdentity, IdentifyError> {
         let environment = home_environment(home);
         let ran = self.cli.run(
             cli_path,
@@ -305,7 +323,11 @@ impl ClaudeAccounts {
 
     /// Runs one short turn, to see whether Claude takes the account. A refused one ends with a failure, and still prints
     /// its answer.
-    async fn check_plan(&self, cli_path: &str, home: Option<&str>) -> Result<PlanCheck, PlanCheckFailure> {
+    async fn check_plan(
+        &self,
+        cli_path: &str,
+        home: Option<&str>,
+    ) -> Result<PlanCheck, PlanCheckFailure> {
         if !self.versions.takes_safe_mode(cli_path) {
             return Err(PlanCheckError::default().into());
         }
@@ -318,9 +340,12 @@ impl ClaudeAccounts {
             "--no-session-persistence",
             SAFE_MODE_FLAG,
         ];
-        let ran = self
-            .cli
-            .run(cli_path, &arguments, PLAN_CHECK_TIMEOUT, environment.as_ref());
+        let ran = self.cli.run(
+            cli_path,
+            &arguments,
+            PLAN_CHECK_TIMEOUT,
+            environment.as_ref(),
+        );
         let (output, failure) = match ran.await {
             Ok(output) => (output, None),
             Err(error) => (error.printed().to_owned(), Some(error)),
@@ -338,7 +363,8 @@ impl ClaudeAccounts {
             let machine = self.machine.clone();
             Arc::new(move || home(&machine))
         };
-        let owned = |words: &[&str]| -> Vec<String> { words.iter().map(|&word| word.to_owned()).collect() };
+        let owned =
+            |words: &[&str]| -> Vec<String> { words.iter().map(|&word| word.to_owned()).collect() };
         let (identify, usage, check) = (Arc::clone(self), Arc::clone(self), Arc::clone(self));
         let (login, files, carry) = (Arc::clone(self), Arc::clone(self), Arc::clone(self));
         FolderAccountSupport {
@@ -362,7 +388,9 @@ impl ClaudeAccounts {
             builtin_home: Some(home_of(builtin_claude_home_dir)),
             account_data_subfolder: None,
             login_args: owned(&["auth", "login"]),
-            login_email_args: Some(Arc::new(|email| vec!["--email".to_owned(), email.to_owned()])),
+            login_email_args: Some(Arc::new(|email| {
+                vec!["--email".to_owned(), email.to_owned()]
+            })),
             read_home_identity: Some(Arc::new(move |home| {
                 let (accounts, home) = (Arc::clone(&login), home.map(str::to_owned));
                 Box::pin(async move {
@@ -415,11 +443,13 @@ impl ClaudeAccounts {
 
 /// Every window a Claude plan can have.
 fn usage_windows() -> Vec<AgentUsageWindowShape> {
-    let windows = RATE_LIMIT_WINDOWS.iter().map(|window| AgentUsageWindowShape {
-        id: window.id.to_owned(),
-        label: window.label.to_owned(),
-        icon_kind: window.icon_kind.into(),
-        window_duration_seconds: Some(window.window_duration_seconds.into()),
-    });
+    let windows = RATE_LIMIT_WINDOWS
+        .iter()
+        .map(|window| AgentUsageWindowShape {
+            id: window.id.to_owned(),
+            label: window.label.to_owned(),
+            icon_kind: window.icon_kind.into(),
+            window_duration_seconds: Some(window.window_duration_seconds.into()),
+        });
     windows.collect()
 }

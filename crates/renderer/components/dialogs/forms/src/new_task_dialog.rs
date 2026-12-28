@@ -14,12 +14,14 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{default_run_settings, permission_modes, refusals};
 use kangentic_shared_types::{
-    AgentProjectExecutionMode, DEFAULT_AGENT, Number, OrUnknown, PermissionMode, Project, ProjectGroup, Task,
-    TaskCreateInput, TaskCreateInputPendingAttachment, TaskRunMode, WorkflowTaskInput,
-    WorkflowTaskRunSettings,
+    AgentProjectExecutionMode, DEFAULT_AGENT, Number, OrUnknown, PermissionMode, Project,
+    ProjectGroup, Task, TaskCreateInput, TaskCreateInputPendingAttachment, TaskRunMode,
+    WorkflowTaskInput, WorkflowTaskRunSettings,
 };
 use kangentic_ui_common::description_editor::DescriptionEditor;
-use kangentic_ui_common::dialogs::attachment_chip_strip::{AttachmentChipItem, AttachmentChipStrip};
+use kangentic_ui_common::dialogs::attachment_chip_strip::{
+    AttachmentChipItem, AttachmentChipStrip,
+};
 use kangentic_ui_common::dialogs::attachment_utils::{
     MAX_ATTACHMENT_BYTES, is_image_media_type, media_type_extension, pasted_attachment_prefix,
     reserve_next_pasted_index, resolve_media_type,
@@ -27,7 +29,9 @@ use kangentic_ui_common::dialogs::attachment_utils::{
 use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogSaveAction, use_close_ref};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::dialogs::dialog_footer_actions::DialogFooterActions;
-use kangentic_ui_common::dialogs::dialog_maximize::{MaximizeToggleButton, maximized_dialog_layout};
+use kangentic_ui_common::dialogs::dialog_maximize::{
+    MaximizeToggleButton, maximized_dialog_layout,
+};
 use kangentic_ui_common::dialogs::image_compress::compress_clipboard_image;
 use kangentic_ui_common::dialogs::priority_labels_row::PriorityLabelsRow;
 use kangentic_ui_common::name_from_prompt_button::NameFromPromptButton;
@@ -125,14 +129,18 @@ impl NewTaskDraft {
         let text = |text: &Option<String>| text.clone().unwrap_or_default();
         let permission = run.permission_mode.as_ref();
         Self {
-            title: initial.map(|initial| initial.title.clone()).unwrap_or_default(),
+            title: initial
+                .map(|initial| initial.title.clone())
+                .unwrap_or_default(),
             description: initial
                 .map(|initial| initial.description.clone())
                 .unwrap_or_default(),
             priority: initial
                 .and_then(|initial| initial.priority.as_i64())
                 .unwrap_or_default(),
-            labels: initial.map(|initial| initial.labels.clone()).unwrap_or_default(),
+            labels: initial
+                .map(|initial| initial.labels.clone())
+                .unwrap_or_default(),
             attachments: Vec::new(),
             preview: None,
             is_drag_over: false,
@@ -275,7 +283,10 @@ pub fn planned_task(
     has_run_settings: bool,
 ) -> WorkflowTaskInput {
     let is_mode = |mode: &PermissionMode| mode.as_str() == draft.permission_override;
-    let permission_mode = permission_modes().into_iter().find(is_mode).map(OrUnknown::from);
+    let permission_mode = permission_modes()
+        .into_iter()
+        .find(is_mode)
+        .map(OrUnknown::from);
     let when_shown = |value: Option<String>| has_run_settings.then_some(value);
     WorkflowTaskInput {
         title: js::trim(&draft.title).to_owned(),
@@ -322,7 +333,8 @@ fn new_task(draft: &NewTaskDraft, branch: &BranchChoice, swimlane_id: &str) -> T
         agent_override: set(&draft.agent_override),
         model_override: set(&draft.model_override),
         effort_override: set(&draft.effort_override),
-        permission_mode: non_empty(&draft.permission_override).map(|mode| Some(OrUnknown::from_text(&mode))),
+        permission_mode: non_empty(&draft.permission_override)
+            .map(|mode| Some(OrUnknown::from_text(&mode))),
         profile_id: draft.profile_id.as_deref().and_then(set),
         run_mode: Some(draft.run_mode.into()),
         pending_attachments: (!attachments.is_empty()).then_some(attachments),
@@ -427,7 +439,10 @@ impl NewTaskForm {
     }
 
     /// A handler that puts what it hears in the draft.
-    fn setter<T: 'static>(&self, put: impl Fn(&mut NewTaskDraft, T) + 'static) -> impl Fn(T) + 'static {
+    fn setter<T: 'static>(
+        &self,
+        put: impl Fn(&mut NewTaskDraft, T) + 'static,
+    ) -> impl Fn(T) + 'static {
         let form = self.clone();
         move |value| form.change(|draft| put(draft, value))
     }
@@ -472,7 +487,9 @@ impl NewTaskForm {
         let number = self.next_id.replace(self.next_id.get() + 1);
         let attachment = PendingAttachment {
             id: format!("pending-{number}"),
-            filename: filename.filter(|name| !name.is_empty()).unwrap_or(file.name),
+            filename: filename
+                .filter(|name| !name.is_empty())
+                .unwrap_or(file.name),
             // What stands between the first two commas, as in the original.
             data: Rc::new(data_url.split(',').nth(1).unwrap_or_default().to_owned()),
             media_type,
@@ -496,7 +513,10 @@ impl NewTaskForm {
         for file in files {
             let media_type = resolve_media_type(&file.name, &file.browser_type);
             let prefix = pasted_attachment_prefix(&media_type);
-            let own_extension = file.name.rfind('.').map(|start| file.name[start..].to_owned());
+            let own_extension = file
+                .name
+                .rfind('.')
+                .map(|start| file.name[start..].to_owned());
             let fallback_extension = media_type_extension(&media_type)
                 .map(str::to_owned)
                 .or(own_extension)
@@ -597,7 +617,13 @@ impl NewTaskForm {
         !is_dirty
     }
 
-    fn tell_created(&self, title: &str, project_id: Option<String>, task: &Task, lane_name: Option<&str>) {
+    fn tell_created(
+        &self,
+        title: &str,
+        project_id: Option<String>,
+        task: &Task,
+        lane_name: Option<&str>,
+    ) {
         let message = match lane_name {
             Some(lane) => t!(
                 "\"{taskTitle}\" is in {openBoardLaneName}.",
@@ -617,12 +643,17 @@ impl NewTaskForm {
     }
 
     fn tell_not_created(&self, error: &CaughtError) {
-        self.outside.report_renderer_failure("new_task", "create", error);
+        self.outside
+            .report_renderer_failure("new_task", "create", error);
         tracing::error!("[NewTaskDialog] Failed to create task: {}", error.message);
         let fields = ipc_failure_toast_fields(error);
         self.app.window.add_toast(NewToast {
             reported: fields.reported,
-            ..NewToast::timed(ToastVariant::Error, t!("Couldn't create task"), fields.message)
+            ..NewToast::timed(
+                ToastVariant::Error,
+                t!("Couldn't create task"),
+                fields.message,
+            )
         });
     }
 
@@ -805,14 +836,20 @@ pub fn NewTaskDialog(
     let app = use_dialogs_app();
     let outside = use_outside();
     let is_workflow = workflow.is_some();
-    let initial = workflow.as_ref().and_then(|workflow| workflow.initial.clone());
-    let current_project = use_store(app.projects.store(), |projects| projects.current_project.clone());
+    let initial = workflow
+        .as_ref()
+        .and_then(|workflow| workflow.initial.clone());
+    let current_project = use_store(app.projects.store(), |projects| {
+        projects.current_project.clone()
+    });
     let projects = use_store(app.projects.store(), |projects| projects.projects.clone());
     let groups = use_store(app.projects.store(), |projects| projects.groups.clone());
     let is_maximized = use_store(&app.sessions, |sessions| {
         sessions.maximized_tasks.contains(NEW_TASK_ENTITY_ID)
     });
-    let workflow_id = use_store(&app.workflows, |workflows| workflows.selected_workflow_id.clone());
+    let workflow_id = use_store(&app.workflows, |workflows| {
+        workflows.selected_workflow_id.clone()
+    });
     let is_board_manager_open = use_store(app.board.store(), |board| board.board_manager_open);
     let is_settings_open = use_store(app.configs.store(), |configs| configs.settings_open);
 
@@ -824,7 +861,8 @@ pub fn NewTaskDialog(
         .as_ref()
         .and_then(|initial| initial.project_id.clone())
         .or(home_project_id);
-    let initial_run = use_hook(|| run_settings_from(initial.as_ref().map(|initial| &initial.run_settings)));
+    let initial_run =
+        use_hook(|| run_settings_from(initial.as_ref().map(|initial| &initial.run_settings)));
     let before = NewTaskDraft::new(initial.as_ref(), &initial_run, initial_project_id);
     let branch_before = branch_from(&initial_run);
     let form = use_hook(|| {
@@ -862,16 +900,19 @@ pub fn NewTaskDialog(
     };
     let resolved_agent = [
         Some(draft.agent_override.as_str()),
-        lane.as_ref().and_then(|lane| lane.agent_override.as_deref()),
-        project.as_ref().map(|project| project.default_agent.as_str()),
+        lane.as_ref()
+            .and_then(|lane| lane.agent_override.as_deref()),
+        project
+            .as_ref()
+            .map(|project| project.default_agent.as_str()),
     ]
     .into_iter()
     .flatten()
     .find(|agent| !agent.is_empty())
     .unwrap_or(DEFAULT_AGENT);
     let execution = facts.agent_execution.get(resolved_agent);
-    let remote_agent =
-        execution.is_some_and(|execution| execution.mode.known() == Some(AgentProjectExecutionMode::Remote));
+    let remote_agent = execution
+        .is_some_and(|execution| execution.mode.known() == Some(AgentProjectExecutionMode::Remote));
     let project_path = if is_workflow {
         &task_project
     } else {
@@ -927,7 +968,8 @@ pub fn NewTaskDialog(
         let form_element = form_element.clone();
         move |()| {
             let element = form_element.get();
-            let element = element.and_then(|element| element.dyn_into::<web_sys::HtmlFormElement>().ok());
+            let element =
+                element.and_then(|element| element.dyn_into::<web_sys::HtmlFormElement>().ok());
             if element.is_some_and(|element| element.request_submit().is_err()) {
                 tracing::error!("the form of a new task could not be sent");
             }
@@ -995,7 +1037,9 @@ pub fn NewTaskDialog(
             let close = move || onclose.call();
             drop(match &workflow {
                 Some(workflow) => {
-                    let saving = workflow.onsubmit.call(planned_task(&draft, &choice, shows_rows));
+                    let saving = workflow
+                        .onsubmit
+                        .call(planned_task(&draft, &choice, shows_rows));
                     form.plan(saving, close)
                 }
                 None => form.create(&choice, &swimlane_id, close),
@@ -1004,7 +1048,9 @@ pub fn NewTaskDialog(
     };
 
     let layout = maximized_dialog_layout(is_maximized, "w-[840px] max-w-[90vw]");
-    let workflow_title = workflow.as_ref().and_then(|workflow| workflow.title.clone());
+    let workflow_title = workflow
+        .as_ref()
+        .and_then(|workflow| workflow.title.clone());
     let title = workflow_title.unwrap_or_else(|| t!("New Task"));
     let submit_label = workflow
         .as_ref()
@@ -1042,18 +1088,17 @@ pub fn NewTaskDialog(
     let open_attachment = {
         let form = form.clone();
         move |id: String| {
-            let opened = form
-                .draft()
-                .attachments
-                .into_iter()
-                .find(|attachment| attachment.id == id && is_image_media_type(&attachment.media_type));
+            let opened = form.draft().attachments.into_iter().find(|attachment| {
+                attachment.id == id && is_image_media_type(&attachment.media_type)
+            });
             if opened.is_some() {
                 form.change(|draft| draft.preview = opened);
             }
         }
     };
     let (dragged, left, dropped, pasted) = (form.clone(), form.clone(), form.clone(), form.clone());
-    let (removes, discards, keeps, uncovers) = (form.clone(), form.clone(), form.clone(), form.clone());
+    let (removes, discards, keeps, uncovers) =
+        (form.clone(), form.clone(), form.clone(), form.clone());
     let settings = branch.settings.clone();
     let set_base_branch = use_callback({
         let settings = settings.clone();
@@ -1063,7 +1108,8 @@ pub fn NewTaskDialog(
         let settings = settings.clone();
         move |uses: bool| settings.set_use_worktree(Some(uses))
     });
-    let set_custom_branch_name = use_callback(move |name: String| settings.set_custom_branch_name(&name));
+    let set_custom_branch_name =
+        use_callback(move |name: String| settings.set_custom_branch_name(&name));
     let runs = rsx! {
         AdvancedOverridesSection {
             swimlane_id: swimlane_id.clone(),

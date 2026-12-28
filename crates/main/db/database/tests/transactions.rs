@@ -1,6 +1,9 @@
 //! `write_transaction` on real connections: the cases of `tests/unit/transaction-helper.test.ts` that
 //! are about the transaction itself.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};

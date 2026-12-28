@@ -93,7 +93,11 @@ impl PreviewToolParts {
         let copy = match &answered.result {
             // The original looks for the copy first, and stops there for a caller on this computer.
             Ok(Value::Null) => return Err(answers::null_has_no("mode")),
-            Ok(Value::Object(shot)) => self.captures.copy_screenshot(prefix, &picture_of(shot)).await?,
+            Ok(Value::Object(shot)) => {
+                self.captures
+                    .copy_screenshot(prefix, &picture_of(shot))
+                    .await?
+            }
             _ => None,
         };
         if let (Some(copy), Ok(Value::Object(shot))) = (&copy, &mut answered.result)

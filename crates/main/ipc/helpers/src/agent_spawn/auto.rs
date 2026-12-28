@@ -21,7 +21,9 @@ use crate::app::{Failure, TaskLocks};
 use crate::automation_agent_deps::automation_agent_config;
 use crate::spawn_failure::{PreflightFailure, SpawnFailureStep, is_abort};
 use crate::task_git::outside::{EarlyStart, TaskWorktrees};
-use crate::task_git::{CheckoutOptions, EnsureOptions, InitScriptMode, LaunchEarly, SharedTask, TaskGit};
+use crate::task_git::{
+    CheckoutOptions, EnsureOptions, InitScriptMode, LaunchEarly, SharedTask, TaskGit,
+};
 
 /// `session-resume-controllers.ts`: the start under way of each task, for whoever has to stop it.
 pub trait ResumeControllers {
@@ -126,7 +128,10 @@ impl EarlyLauncher {
             return Ok(None);
         }
         let engine = spawns.engines.of(&self.project_id, project_path);
-        if !engine.automations.agent_starts_first_on_enter(&to_lane.id)? {
+        if !engine
+            .automations
+            .agent_starts_first_on_enter(&to_lane.id)?
+        {
             return Ok(None);
         }
         let project = spawns.engines.repos.projects.get(&self.project_id)?;
@@ -286,7 +291,11 @@ impl AutoSpawns {
     }
 
     /// `readAutoSpawnGates`: whether the task still waits in the column for an agent.
-    fn gates(&self, asked: Asked<'_>, project_path: &str) -> Result<Option<(Task, Swimlane)>, Failure> {
+    fn gates(
+        &self,
+        asked: Asked<'_>,
+        project_path: &str,
+    ) -> Result<Option<(Task, Swimlane)>, Failure> {
         let (lane, task) = {
             let repos = self.spawns.repos_of(asked.project_id)?;
             let lane = repos.swimlanes().get_by_id(asked.swimlane_id)?;
@@ -361,7 +370,10 @@ impl AutoSpawns {
             signal: signal.clone(),
         };
         let mode = resolve_init_script_mode(settings, Some(&project_path), launcher.into_launch());
-        let had_worktree = task.worktree_path.as_deref().is_some_and(|path| !path.is_empty());
+        let had_worktree = task
+            .worktree_path
+            .as_deref()
+            .is_some_and(|path| !path.is_empty());
         let task = SharedTask::new(task.into());
         let stop = Stop::of(signal);
         let ensured = self
@@ -385,7 +397,11 @@ impl AutoSpawns {
                 return self.blocked(asked, &task, SpawnFailureStep::Worktree, error.into());
             }
         }
-        let created = task.borrow().worktree_path.clone().filter(|_| !had_worktree);
+        let created = task
+            .borrow()
+            .worktree_path
+            .clone()
+            .filter(|_| !had_worktree);
         let setup_still_running = setup_still_running_for(
             settings,
             &*self.git.worktrees,
@@ -429,7 +445,10 @@ impl AutoSpawns {
             ..SpawnRequest::new(project_id, Some(&project_path), task, to_lane)
         };
         Box::pin(self.spawns.spawn(request)).await?;
-        tracing::info!("[auto-spawn] Spawned agent for \"{}\" in {column}", asked.title);
+        tracing::info!(
+            "[auto-spawn] Spawned agent for \"{}\" in {column}",
+            asked.title
+        );
         Ok(())
     }
 

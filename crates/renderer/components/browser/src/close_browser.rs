@@ -57,7 +57,11 @@ pub fn close_browser_for_dead_guest(app: &BrowserApp, task_id: &str) {
 
 /// Forgets the address of a page that closed itself. The main process does that too, but not for a page that closed
 /// before the pane could register it.
-pub fn forget_url_of_closed_page(app: &BrowserApp, task_id: &str, project_id: Option<&str>) -> Running<()> {
+pub fn forget_url_of_closed_page(
+    app: &BrowserApp,
+    task_id: &str,
+    project_id: Option<&str>,
+) -> Running<()> {
     let forgets = app.ask(ClearTaskUrl {
         task_id: task_id.to_owned(),
         project_id: project_id.map(str::to_owned),

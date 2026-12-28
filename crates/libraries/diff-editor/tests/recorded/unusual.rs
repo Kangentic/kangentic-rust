@@ -56,7 +56,12 @@ fn tells_why_a_character_is_marked() {
                 let message = unusual.message(&text, &coloring, range);
                 let copied = message.and_then(|message| message.copied);
                 asks_about(&text, range, copied.as_deref().unwrap());
-                (range.start.line, range.start.column, range.end.column, copied)
+                (
+                    range.start.line,
+                    range.start.column,
+                    range.end.column,
+                    copied,
+                )
             })
             .collect();
         case.assert_returns(&told);

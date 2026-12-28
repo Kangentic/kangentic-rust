@@ -226,7 +226,9 @@ mod tests {
         assert_eq!(file.read_at(5, 9).unwrap(), b"wo");
         assert_eq!(file.read_at(7, 9).unwrap(), b"");
         fs::create_dir(folder.path().join("b")).unwrap();
-        let mut entries = SystemFiles.entries_in(&folder.path().to_string_lossy()).unwrap();
+        let mut entries = SystemFiles
+            .entries_in(&folder.path().to_string_lossy())
+            .unwrap();
         entries.sort_by(|left, right| left.0.cmp(&right.0));
         let expected = [
             ("a".to_owned(), EntryKind::File),

@@ -55,7 +55,10 @@ impl SessionRow for Shared<Session> {
 
 /// The session that stands for a task: the live one, or else the newest.
 #[must_use]
-pub fn find_session_for_task<'a, Row: SessionRow>(sessions: &'a [Row], task_id: &str) -> Option<&'a Row> {
+pub fn find_session_for_task<'a, Row: SessionRow>(
+    sessions: &'a [Row],
+    task_id: &str,
+) -> Option<&'a Row> {
     sessions
         .iter()
         .filter(|session| session.task_id() == task_id)
@@ -79,7 +82,10 @@ pub fn build_session_by_task_id(sessions: &[Shared<Session>]) -> ById<Shared<Ses
 /// Whether the state holds anything of a session.
 #[must_use]
 pub fn has_session_state(state: &SessionState, session_id: &str) -> bool {
-    state.sessions.iter().any(|session| session.id == session_id)
+    state
+        .sessions
+        .iter()
+        .any(|session| session.id == session_id)
         || state.active_session_id.as_deref() == Some(session_id)
         || state.session_usage.contains_key(session_id)
         || state.session_first_output.contains_key(session_id)

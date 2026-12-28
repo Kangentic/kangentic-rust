@@ -16,7 +16,13 @@ pub fn escape_owned_elsewhere<CurrentPage: Page>(
                     || active.is_content_editable())
         })
     };
-    let is_in_own_view =
-        || target.is_some_and(|target| target.is_html() && target.closest(".xterm, .find-widget").is_some());
-    is_handled || is_typing() || page.query("[data-dismissable-layer]").is_some() || is_in_own_view()
+    let is_in_own_view = || {
+        target.is_some_and(|target| {
+            target.is_html() && target.closest(".xterm, .find-widget").is_some()
+        })
+    };
+    is_handled
+        || is_typing()
+        || page.query("[data-dismissable-layer]").is_some()
+        || is_in_own_view()
 }

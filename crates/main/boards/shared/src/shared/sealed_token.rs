@@ -63,7 +63,9 @@ pub struct SealedSignInKeys {
 /// Without the key.
 impl fmt::Debug for SealedSignInKeys {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SealedSignInKeys").finish_non_exhaustive()
+        formatter
+            .debug_struct("SealedSignInKeys")
+            .finish_non_exhaustive()
     }
 }
 
@@ -83,7 +85,8 @@ impl SealedSignInKeys {
     ///
     /// When the operating system has no random bytes.
     pub fn create() -> Result<Self, BoardError> {
-        let secret = SecretKey::try_generate().map_err(|error| BoardError::Other(error.to_string()))?;
+        let secret =
+            SecretKey::try_generate().map_err(|error| BoardError::Other(error.to_string()))?;
         Ok(Self::from_parts(secret, random_bytes()?))
     }
 
@@ -120,7 +123,8 @@ impl SealedSignInKeys {
             public_key: encode_base64_url(&self.secret.public_key().to_sec1_bytes()),
             nonce: &self.nonce,
         };
-        let state = serde_json::to_vec(&state).map_err(|error| BoardError::Other(error.to_string()))?;
+        let state =
+            serde_json::to_vec(&state).map_err(|error| BoardError::Other(error.to_string()))?;
         Ok(encode_base64_url(&state))
     }
 
@@ -258,7 +262,10 @@ mod tests {
         assert!(other.open(&payload, JIRA_SEAL_INFO).is_err());
         let mut changed = decode_base64_url(&payload).unwrap();
         changed[PUBLIC_KEY_BYTES + IV_BYTES + 3] ^= 1;
-        assert!(mine.open(&encode_base64_url(&changed), JIRA_SEAL_INFO).is_err());
+        assert!(
+            mine.open(&encode_base64_url(&changed), JIRA_SEAL_INFO)
+                .is_err()
+        );
     }
 
     #[test]
@@ -274,7 +281,10 @@ mod tests {
             read(&[nonce, ("payload", &payload)]),
             SealedCallback::Opened(Secret("tokens".to_owned()))
         );
-        assert_eq!(read(&[nonce, ("payload", "AAAA")]), SealedCallback::Unopened);
+        assert_eq!(
+            read(&[nonce, ("payload", "AAAA")]),
+            SealedCallback::Unopened
+        );
         assert_eq!(read(&[nonce, ("payload", "")]), SealedCallback::Unopened);
         assert_eq!(read(&[nonce]), SealedCallback::Unopened);
         for parts in [

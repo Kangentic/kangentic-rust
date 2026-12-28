@@ -13,10 +13,10 @@ use kangentic_artifact_viewer::bridge::messages::{analytics, git, tasks};
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::task_git_base;
 use kangentic_shared_types::{
-    ChangesCommentInput, ChangesCommentResultOutcome, ChangesCommentView, ChangesFileGroup, GitActionTarget,
-    GitBranchSummaryResult, GitCommitGraphCommit, GitDiffScope, GitDiffStatus, GitFileHistoryCommit,
-    GitResolveRefResultOkKind, GitStageFilesInputPaths, GitTaskChangesResult, PopOutDescriptor, PopOutKind,
-    PopOutTaskParams, PrChecksSendResultOutcome, Task,
+    ChangesCommentInput, ChangesCommentResultOutcome, ChangesCommentView, ChangesFileGroup,
+    GitActionTarget, GitBranchSummaryResult, GitCommitGraphCommit, GitDiffScope, GitDiffStatus,
+    GitFileHistoryCommit, GitResolveRefResultOkKind, GitStageFilesInputPaths, GitTaskChangesResult,
+    PopOutDescriptor, PopOutKind, PopOutTaskParams, PrChecksSendResultOutcome, Task,
 };
 use kangentic_ui_app::hooks::use_pr_checks::{pr_fix_count, use_pr_checks};
 use kangentic_ui_board::browser_page::{BrowserElement, BrowserPage};
@@ -24,10 +24,10 @@ use kangentic_ui_changes_list::changes_scope::{LiveChangesScope, staging_paths, 
 use kangentic_ui_changes_list::commit_graph_panel::{LoadedCommits, StaticCommitHistory};
 use kangentic_ui_changes_list::outside::use_outside;
 use kangentic_ui_changes_list::{
-    AheadBehindCounts, BaseKindIcon, ChangesHistorySection, ChangesNextStep, ChangesNextStepStaging,
-    ChangesPullRequestSection, ChangesStageTarget, CommitGraphPanel, CommitSelectionBar, CountScope,
-    FileTreePanel, FileTreeStaging, PickedFiles, ProjectFolderChip, RAIL_SECTION_HEADER_PX,
-    SelectedHistoryCommit, SelectedPath,
+    AheadBehindCounts, BaseKindIcon, ChangesHistorySection, ChangesNextStep,
+    ChangesNextStepStaging, ChangesPullRequestSection, ChangesStageTarget, CommitGraphPanel,
+    CommitSelectionBar, CountScope, FileTreePanel, FileTreeStaging, PickedFiles, ProjectFolderChip,
+    RAIL_SECTION_HEADER_PX, SelectedHistoryCommit, SelectedPath,
 };
 use kangentic_ui_common::page::{self, ElementRef, Listener, Timeout, use_element_ref};
 use kangentic_ui_common::tooltip::Tooltip;
@@ -115,7 +115,11 @@ const fn true_false(is: bool) -> &'static str {
 fn is_escape_owned_elsewhere(event: &web_sys::Event) -> bool {
     let target = event.target().and_then(|target| target.dyn_into().ok());
     let target = target.map(BrowserElement);
-    escape_ownership::escape_owned_elsewhere(&BrowserPage, event.default_prevented(), target.as_ref())
+    escape_ownership::escape_owned_elsewhere(
+        &BrowserPage,
+        event.default_prevented(),
+        target.as_ref(),
+    )
 }
 
 /// The drag of one edge of the rail.
@@ -195,7 +199,12 @@ fn edge(edge: Edge) -> Element {
     }
 }
 
-fn panel_mode_button(label: String, icon: IconData, test_id: &'static str, onclick: Callback<()>) -> Element {
+fn panel_mode_button(
+    label: String,
+    icon: IconData,
+    test_id: &'static str,
+    onclick: Callback<()>,
+) -> Element {
     rsx! {
         Tooltip {
             label: label.clone(),
@@ -258,7 +267,9 @@ fn header_branch(branch: HeaderBranch) -> Element {
     let name = summary
         .as_ref()
         .and_then(|summary| summary.current_branch.clone());
-    let shown_name = name.clone().unwrap_or_else(|| t!("Changes", context: "tab"));
+    let shown_name = name
+        .clone()
+        .unwrap_or_else(|| t!("Changes", context: "tab"));
     let base = (!base_label.is_empty()).then(|| {
         let label = if is_custom_base {
             t!("Based on {baseLabel}, not the project default", baseLabel = base_label.as_str())
@@ -407,8 +418,14 @@ pub fn ChangesPanel(
                 .filter(|commit| !commit.is_empty()),
             scope: state.changes_scope.get(&id).map(|scope| scope.known()),
             viewed: state.changes_viewed_files.get(&id).cloned(),
-            file_tree_width: state.changes_file_tree_width.get(&id).map(|width| width.get()),
-            history_height: state.changes_history_height.get(&id).map(|height| height.get()),
+            file_tree_width: state
+                .changes_file_tree_width
+                .get(&id)
+                .map(|width| width.get()),
+            history_height: state
+                .changes_history_height
+                .get(&id)
+                .map(|height| height.get()),
             task_session_id: task_id.as_ref().and_then(|task_id| {
                 let session = state.session_by_task_id.get(task_id);
                 session.map(|session| session.id.clone())
@@ -430,7 +447,9 @@ pub fn ChangesPanel(
     let commit = kept.commit.clone();
     let selected_file = kept.selected_file.clone();
     let scope = to_live_scope(kept.scope.unwrap_or(default_scope));
-    let completed = use_memo_with(completed_changes, |changes| changes.clone().map(Completed::new));
+    let completed = use_memo_with(completed_changes, |changes| {
+        changes.clone().map(Completed::new)
+    });
     let is_completed = completed.is_some();
     let live_scope = (!is_completed).then_some(scope);
     // Its commits have no diff that is all of them, so it asks for one.
@@ -485,14 +504,20 @@ pub fn ChangesPanel(
             feature: "changes_panel".to_owned(),
         }));
     });
-    let checkout_of = (worktree_path.clone(), project_path.clone(), base_branch.clone());
+    let checkout_of = (
+        worktree_path.clone(),
+        project_path.clone(),
+        base_branch.clone(),
+    );
     let of = Rc::clone(&reader);
     use_effect_on(
         (
             checkout_of.clone(),
             scope,
             commit.clone(),
-            completed.as_ref().map(|completed| completed.changes.clone()),
+            completed
+                .as_ref()
+                .map(|completed| completed.changes.clone()),
         ),
         move |_| {
             of.fetch_files();
@@ -544,7 +569,9 @@ pub fn ChangesPanel(
     use_effect_on(
         (worktree_path.clone(), project_path.clone(), is_completed),
         move |(worktree_path, project_path, is_completed)| {
-            let folder = worktree_path.clone().unwrap_or_else(|| project_path.clone());
+            let folder = worktree_path
+                .clone()
+                .unwrap_or_else(|| project_path.clone());
             if *is_completed || folder.is_empty() {
                 return None;
             }
@@ -584,8 +611,9 @@ pub fn ChangesPanel(
     let linkable = use_memo_with(
         (files.clone(), shows_groups.then(|| staged_files.clone())),
         |(files, staged)| {
-            let paths =
-                |files: &Files| -> Vec<String> { files.iter().map(|file| file.path.clone()).collect() };
+            let paths = |files: &Files| -> Vec<String> {
+                files.iter().map(|file| file.path.clone()).collect()
+            };
             (paths(files), staged.as_ref().map(paths).unwrap_or_default())
         },
     );
@@ -599,7 +627,9 @@ pub fn ChangesPanel(
     let open_link = {
         let (reader, staged_only) = (Rc::clone(&reader), linkable.staged_only.clone());
         use_callback(move |path: String| {
-            let group = staged_only.contains(&path).then_some(ChangesFileGroup::Staged);
+            let group = staged_only
+                .contains(&path)
+                .then_some(ChangesFileGroup::Staged);
             reader.open_file(&path, group);
         })
     };
@@ -624,15 +654,22 @@ pub fn ChangesPanel(
             reader.navigate_file(direction);
         }
     };
-    use_keybinding("changes.nextFile", to(ChangeDirection::Next), navigates.clone());
+    use_keybinding(
+        "changes.nextFile",
+        to(ChangeDirection::Next),
+        navigates.clone(),
+    );
     use_keybinding("changes.prevFile", to(ChangeDirection::Previous), navigates);
 
     // The width of the rail
     let (panel_row, rail): (ElementRef, ElementRef) = (use_element_ref(), use_element_ref());
     let live_width = use_hook(Live::<Option<f64>>::default);
     let dragged_width = use_live(&live_width);
-    let latest_width =
-        use_hook(|| Rc::new(Cell::new(kept.file_tree_width.unwrap_or(FILE_TREE_DEFAULT_WIDTH))));
+    let latest_width = use_hook(|| {
+        Rc::new(Cell::new(
+            kept.file_tree_width.unwrap_or(FILE_TREE_DEFAULT_WIDTH),
+        ))
+    });
     let latest = Rc::clone(&latest_width);
     use_effect_on(kept.file_tree_width, move |width| {
         if let Some(width) = width {
@@ -641,14 +678,20 @@ pub fn ChangesPanel(
     });
     let start_width = {
         let (row, rail, live) = (panel_row.clone(), rail.clone(), live_width);
-        let (latest, sessions, id) = (Rc::clone(&latest_width), sessions.clone(), entity_id.clone());
+        let (latest, sessions, id) = (
+            Rc::clone(&latest_width),
+            sessions.clone(),
+            entity_id.clone(),
+        );
         use_callback(move |press: MouseEvent| {
             press.prevent_default();
             let Some(row) = row.get() else {
                 return;
             };
             // From where the rail is now, which only the browser knows for the width it starts with.
-            let width = rail.get().map(|rail| rail.get_bounding_client_rect().width());
+            let width = rail
+                .get()
+                .map(|rail| rail.get_bounding_client_rect().width());
             if let Some(width) = width.filter(|width| *width > 0.0) {
                 latest.set(width);
             }
@@ -663,7 +706,9 @@ pub fn ChangesPanel(
                     let is_measured = rect.width() != 0.0;
                     is_measured.then(|| most.min(at.x - rect.left()).max(FILE_TREE_MIN_WIDTH))
                 }),
-                keep: Box::new(move |width| sessions.set_changes_file_tree_width(&id, Some(width.into()))),
+                keep: Box::new(move |width| {
+                    sessions.set_changes_file_tree_width(&id, Some(width.into()))
+                }),
             }
             .start(&press);
         })
@@ -707,13 +752,15 @@ pub fn ChangesPanel(
     let summary = match &completed {
         None => (reader.summary)(),
         // There is no checkout to be ahead or behind.
-        Some(completed) => filled(&completed.changes.branch_name).map(|branch| GitBranchSummaryResult {
-            current_branch: Some(branch.to_owned()),
-            ahead: 0.into(),
-            behind: 0.into(),
-            adds_nothing: false,
-            last_commit: None,
-        }),
+        Some(completed) => {
+            filled(&completed.changes.branch_name).map(|branch| GitBranchSummaryResult {
+                current_branch: Some(branch.to_owned()),
+                ahead: 0.into(),
+                behind: 0.into(),
+                adds_nothing: false,
+                last_commit: None,
+            })
+        }
     };
 
     // The selected commit
@@ -837,8 +884,9 @@ pub fn ChangesPanel(
                 match asked.await {
                     Ok(result) => {
                         if result.outcome == ChangesCommentResultOutcome::Held {
-                            window
-                                .add_toast(held_toast(t!("This task's next agent gets your comment first.")));
+                            window.add_toast(held_toast(t!(
+                                "This task's next agent gets your comment first."
+                            )));
                         }
                         true
                     }
@@ -851,9 +899,12 @@ pub fn ChangesPanel(
             .boxed_local()
         })
     };
-    let line_comments = (task.is_some() && !is_completed && selected_file.is_some()).then_some(send_comment);
+    let line_comments =
+        (task.is_some() && !is_completed && selected_file.is_some()).then_some(send_comment);
     let static_history = use_memo_with(
-        completed.as_ref().map(|completed| completed.changes.clone()),
+        completed
+            .as_ref()
+            .map(|completed| completed.changes.clone()),
         |changes| {
             changes.as_ref().map(|changes| StaticCommitHistory {
                 commits: Shared::new(changes.commits.clone()),
@@ -866,8 +917,11 @@ pub fn ChangesPanel(
     // The height of the history
     let live_height = use_hook(Live::<Option<f64>>::default);
     let dragged_height = use_live(&live_height);
-    let latest_height =
-        use_hook(|| Rc::new(Cell::new(kept.history_height.unwrap_or(HISTORY_DEFAULT_HEIGHT))));
+    let latest_height = use_hook(|| {
+        Rc::new(Cell::new(
+            kept.history_height.unwrap_or(HISTORY_DEFAULT_HEIGHT),
+        ))
+    });
     let latest = Rc::clone(&latest_height);
     use_effect_on(kept.history_height, move |height| {
         if let Some(height) = height {
@@ -876,7 +930,11 @@ pub fn ChangesPanel(
     });
     let start_height = {
         let (rail, live) = (rail.clone(), live_height);
-        let (latest, sessions, id) = (Rc::clone(&latest_height), sessions.clone(), entity_id.clone());
+        let (latest, sessions, id) = (
+            Rc::clone(&latest_height),
+            sessions.clone(),
+            entity_id.clone(),
+        );
         use_callback(move |press: MouseEvent| {
             press.prevent_default();
             let Some(rail) = rail.get() else {
@@ -894,7 +952,9 @@ pub fn ChangesPanel(
                     let height = rect.bottom() - at.y - RAIL_SECTION_HEADER_PX;
                     (rect.height() != 0.0).then(|| most.min(height).max(HISTORY_MIN_HEIGHT))
                 }),
-                keep: Box::new(move |height| sessions.set_changes_history_height(&id, Some(height.into()))),
+                keep: Box::new(move |height| {
+                    sessions.set_changes_history_height(&id, Some(height.into()))
+                }),
             }
             .start(&press);
         })
@@ -913,7 +973,10 @@ pub fn ChangesPanel(
     // The header
     let shows_project_folder = task.is_some() && filled(&worktree_path).is_none() && !is_completed;
     let viewed_here = use_memo_with((files.clone(), viewed_files.clone()), |(files, viewed)| {
-        files.iter().filter(|file| viewed.contains(&file.path)).count()
+        files
+            .iter()
+            .filter(|file| viewed.contains(&file.path))
+            .count()
     });
     let expand = use_callback(move |()| {
         if let Some(expand) = on_expand {
@@ -999,7 +1062,8 @@ pub fn ChangesPanel(
         hear_staging,
     );
     let stage_rows = {
-        let (stage, files, staged_files) = (staging_actions.stage, files.clone(), staged_files.clone());
+        let (stage, files, staged_files) =
+            (staging_actions.stage, files.clone(), staged_files.clone());
         use_callback(move |(paths, is_staged): (GitStageFilesInputPaths, bool)| {
             let paths = match paths {
                 // A row of the staged files knows its old path, and what is taken out of the index needs both.

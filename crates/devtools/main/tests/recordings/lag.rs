@@ -21,7 +21,9 @@ use kangentic_devtools::lag::journal::{
     lag_journal_directory, launch_id_of,
 };
 use kangentic_devtools::lag::reader::{KEEP_LAUNCHES, LagJournalReport, LagJournals, ReadLaunch};
-use kangentic_devtools::lag::stall_profiler::{StallProfileSummary, StallProfiler, StallProfilerParts};
+use kangentic_devtools::lag::stall_profiler::{
+    StallProfileSummary, StallProfiler, StallProfilerParts,
+};
 use kangentic_devtools::server::app::InspectedApp;
 use kangentic_diagnostics::append_queue::{AppendFiles, AppendQueue};
 use kangentic_diagnostics::clock::MeasuringClock;
@@ -96,9 +98,15 @@ async fn writes_the_journal_as_the_original_does() {
     for case in load("write-journal") {
         let files = Arc::new(MemoryFiles::new(case.files()));
         let clock = Arc::new(HandClock::default());
-        let monitor = Arc::new(LagMonitor::new(Arc::clone(&clock) as Arc<dyn MeasuringClock>));
-        let queue = AppendQueue::new(Arc::clone(&files) as Arc<dyn AppendFiles>, Handle::current());
-        let mut options = LagJournalOptions::new(DIRECTORY.to_owned(), Platform::Linux, LAUNCH, 4242);
+        let monitor = Arc::new(LagMonitor::new(
+            Arc::clone(&clock) as Arc<dyn MeasuringClock>
+        ));
+        let queue = AppendQueue::new(
+            Arc::clone(&files) as Arc<dyn AppendFiles>,
+            Handle::current(),
+        );
+        let mut options =
+            LagJournalOptions::new(DIRECTORY.to_owned(), Platform::Linux, LAUNCH, 4242);
         if let Some(limit) = case.argument(0) {
             options.launch_window_ms = 10_000;
             options.max_run_file_bytes = limit;
@@ -238,8 +246,7 @@ fn read(files: &[(&str, String)], options: &ReadLaunch) -> LagJournalReport {
 fn reads_a_launch_back() {
     let stall = json!({ "detectedAt": at(9), "maxDelayMs": 143, "from": "a newer build" });
     let frame = json!({ "at": at(5), "durationMs": 180 });
-    let launch =
-        json!({ "type": "launch", "at": at(0), "launchId": "id", "versions": {}, "platform": "win32" });
+    let launch = json!({ "type": "launch", "at": at(0), "launchId": "id", "versions": {}, "platform": "win32" });
     let window = json!({ "type": "window", "at": at(10), "process": "main", "maxMs": 69.5, "p99Ms": 16.3, "meanMs": 7.2, "note": "stall-profiler" });
     let quiet = json!({ "type": "window", "at": at(10), "maxMs": 17, "p99Ms": 16, "meanMs": 7, "note": "" });
     let first = [
@@ -259,7 +266,10 @@ fn reads_a_launch_back() {
         json!({ "type": "exit", "at": at(30), "reason": "quit", "more": 1 }).to_string(),
         r#"{"type":"spike","at":"2026-11-24T04:00:0"#.to_owned(),
     ];
-    let report = read(&[(".launch.jsonl", first.join("\r\n"))], &ReadLaunch::default());
+    let report = read(
+        &[(".launch.jsonl", first.join("\r\n"))],
+        &ReadLaunch::default(),
+    );
     let mut noted = window.clone();
     noted.as_object_mut().unwrap().remove("type");
     assert_eq!(
@@ -283,7 +293,11 @@ fn reads_a_launch_back() {
     );
 
     let lags = |report: &LagJournalReport| -> Vec<Value> {
-        report.spikes.iter().map(|spike| spike["lagMs"].clone()).collect()
+        report
+            .spikes
+            .iter()
+            .map(|spike| spike["lagMs"].clone())
+            .collect()
     };
     let files = [
         (".jsonl", spike_line(3, 300)),
@@ -292,7 +306,9 @@ fn reads_a_launch_back() {
     ];
     assert_eq!(lags(&read(&files, &ReadLaunch::default())), [100, 200, 300]);
 
-    let spikes: Vec<String> = (1..=6).map(|second| spike_line(second, 80 + second)).collect();
+    let spikes: Vec<String> = (1..=6)
+        .map(|second| spike_line(second, 80 + second))
+        .collect();
     let files = [(".launch.jsonl", spikes.join("\n"))];
     let ranged = ReadLaunch {
         since: Some(at(2)),
@@ -339,7 +355,11 @@ fn summarizes_profiles() {
         case.assert_returns(&case.argument::<CpuProfile>(0).summarize(case.argument(1)));
     }
     for case in load("summarize-busy-profile") {
-        case.assert_returns(&case.argument::<CpuProfile>(0).summarize_busy(case.argument(1)));
+        case.assert_returns(
+            &case
+                .argument::<CpuProfile>(0)
+                .summarize_busy(case.argument(1)),
+        );
     }
 }
 
@@ -387,7 +407,10 @@ fn judges_what_the_developer_tools_cost() {
     monitor.relay_slow_sync_spans(Some(Arc::new(|_, _| ())));
     monitor.record_sync_span("diag:ipc-record", 40.0);
     let judged = JudgedReport::from(&monitor.report());
-    assert_eq!(judged.sync_work_by_label["diag:ipc-record"].at_least_ms["32"], 1);
+    assert_eq!(
+        judged.sync_work_by_label["diag:ipc-record"].at_least_ms["32"],
+        1
+    );
     assert!(!evaluate_diagnostics_budget(&judged, &[]).pass);
 }
 
@@ -432,10 +455,15 @@ impl Hosted {
     fn start(page: MainPage, files: &BTreeMap<String, String>) -> Self {
         let files = Arc::new(MemoryFiles::new(files));
         let clock = Arc::new(HandClock(AtomicI64::new(LAUNCH)));
-        let monitor = Arc::new(LagMonitor::new(Arc::clone(&clock) as Arc<dyn MeasuringClock>));
+        let monitor = Arc::new(LagMonitor::new(
+            Arc::clone(&clock) as Arc<dyn MeasuringClock>
+        ));
         // Spans are only kept while they are counted: a relay stands in for the monitor's timers.
         monitor.relay_slow_sync_spans(Some(Arc::new(|_, _| ())));
-        let queue = AppendQueue::new(Arc::clone(&files) as Arc<dyn AppendFiles>, Handle::current());
+        let queue = AppendQueue::new(
+            Arc::clone(&files) as Arc<dyn AppendFiles>,
+            Handle::current(),
+        );
         let timeline = Arc::new(Timeline::default());
         let profiler = Arc::new(StallProfiler::new(StallProfilerParts {
             profiles: None,
@@ -508,7 +536,10 @@ async fn the_host_writes_what_the_app_says_until_it_stops() {
 }
 
 /// What the page answers with, after what the journal then holds.
-async fn collected(attached: bool, answer: Result<Value, CommandError>) -> (LagJournalReport, usize) {
+async fn collected(
+    attached: bool,
+    answer: Result<Value, CommandError>,
+) -> (LagJournalReport, usize) {
     let page = Arc::new(FakePage::new(move |method, _| match method {
         "Runtime.evaluate" => answer.clone(),
         _ => Ok(json!({})),
@@ -544,7 +575,8 @@ async fn the_host_collects_what_the_window_recorded() {
     );
     assert_eq!(report.long_frames, [frame]);
 
-    let threw = json!({ "result": { "value": records }, "exceptionDetails": { "text": "Uncaught" } });
+    let threw =
+        json!({ "result": { "value": records }, "exceptionDetails": { "text": "Uncaught" } });
     for (attached, answer, times) in [
         (false, value(Value::Null), 0),
         (true, Ok(threw), 1),
@@ -596,7 +628,10 @@ async fn the_host_starts_once_with_what_was_there_before() {
         hosted.host.start(options, &facts());
     };
     start();
-    assert_eq!(hosted.host.location().unwrap().1, launch_id_of(LAUNCH, 4242));
+    assert_eq!(
+        hosted.host.location().unwrap().1,
+        launch_id_of(LAUNCH, 4242)
+    );
 
     hosted.host.stop("quit");
     start();

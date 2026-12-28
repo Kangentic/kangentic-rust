@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_pty_host::processes::agent_presence::{AgentProcessPresence, agent_process_presence_of};
+use kangentic_pty_host::processes::agent_presence::{
+    AgentProcessPresence, agent_process_presence_of,
+};
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_START_CEILING_MS;
 use kangentic_pty_lifecycle::session_host::PtyExit;
 use kangentic_pty_output::process_tag::tag::parse_wsl_shell_spec;
@@ -72,7 +74,9 @@ fn started_at(session: &ManagedSession) -> Option<f64> {
 
 /// `launchStartBoundMs(session)`: an agent that has not shown itself by then did not start.
 fn start_bound_ms(session: &ManagedSession) -> f64 {
-    let (Some(started_at), Some(line_ran_at)) = (started_at(session), session.agent_output_at.get()) else {
+    let (Some(started_at), Some(line_ran_at)) =
+        (started_at(session), session.agent_output_at.get())
+    else {
         return AGENT_START_CEILING_MS;
     };
     let line_ran_after = line_ran_at - started_at;
@@ -84,7 +88,8 @@ fn start_bound_ms(session: &ManagedSession) -> f64 {
 
 /// `isOnSshHost(session)`
 pub(super) fn is_on_ssh_host(session: &ManagedSession) -> bool {
-    let has_no_pid_here = |pty: &Rc<dyn kangentic_pty_lifecycle::pty_handle::PtyHandle>| pty.pid().is_none();
+    let has_no_pid_here =
+        |pty: &Rc<dyn kangentic_pty_lifecycle::pty_handle::PtyHandle>| pty.pid().is_none();
     session.host_id.is_some() || session.pty.borrow().as_ref().is_some_and(has_no_pid_here)
 }
 
@@ -113,7 +118,10 @@ impl SessionManager {
         let Some(session) = self.registry.get(session_id) else {
             return;
         };
-        if session.agent.is_some() && !self.can_tree_judge(&session) && launch_never_started(&session) {
+        if session.agent.is_some()
+            && !self.can_tree_judge(&session)
+            && launch_never_started(&session)
+        {
             self.check_unjudged_launch_after(session, AGENT_START_CEILING_MS);
         }
     }
@@ -144,7 +152,10 @@ impl SessionManager {
     }
 
     /// `mayRetryLaunch(sessionId)`
-    pub fn may_retry_launch(self: &Rc<Self>, session_id: &str) -> impl Future<Output = bool> + 'static {
+    pub fn may_retry_launch(
+        self: &Rc<Self>,
+        session_id: &str,
+    ) -> impl Future<Output = bool> + 'static {
         let session = self
             .registry
             .get(session_id)
@@ -162,7 +173,8 @@ impl SessionManager {
             }
             !manager.is_shutting_down()
                 && (launch_never_started(&session)
-                    || (session.shell_died_before_launch.get() && !has_agent_run_evidence(&session)))
+                    || (session.shell_died_before_launch.get()
+                        && !has_agent_run_evidence(&session)))
         }
     }
 
@@ -270,7 +282,11 @@ impl SessionManager {
     }
 
     pub fn note_design_agent_exited_at_start(&self, session_id: &str, is_unwatched: bool) {
-        let Some(session) = self.registry.get(session_id).filter(|_| !self.is_shutting_down()) else {
+        let Some(session) = self
+            .registry
+            .get(session_id)
+            .filter(|_| !self.is_shutting_down())
+        else {
             return;
         };
         let has_shell_exited = session.status.get() == SessionStatus::Exited;
@@ -311,7 +327,8 @@ impl SessionManager {
         let tags_of = |session: Rc<ManagedSession>| {
             let mut tags = self.parts.launches.launch_tags_of(&session);
             let seen = session.launch_output_seen.borrow().clone();
-            let (output_class, detail_tags) = seen.unwrap_or((LaunchOutputClass::NotRead, Tags::new()));
+            let (output_class, detail_tags) =
+                seen.unwrap_or((LaunchOutputClass::NotRead, Tags::new()));
             tags.put("ended_by", LaunchEndedBy::Quit.as_str());
             tags.put("quit_by", quit_by);
             tags.put("agent_process", AgentProcessPresence::Unknown.as_str());
@@ -333,7 +350,11 @@ impl SessionManager {
     }
 
     /// `noteAgentProcessBeforeEnd(session, shellPid)`: the facts that are gone once the terminal is.
-    pub(super) fn note_agent_before_end(&self, session: &Rc<ManagedSession>, shell_pid: Option<u32>) {
+    pub(super) fn note_agent_before_end(
+        &self,
+        session: &Rc<ManagedSession>,
+        shell_pid: Option<u32>,
+    ) {
         if self.is_shutting_down() || !self.may_report_abandoned(session) {
             return;
         }
@@ -343,7 +364,8 @@ impl SessionManager {
         if let Some(read_output) = self.launch_output_reader_of(session) {
             *session.launch_output_at_end.borrow_mut() = Some(begin(main, read_output()));
         }
-        let shell_pid = shell_pid.filter(|pid| *pid > 0 && parse_wsl_shell_spec(&session.shell).is_none());
+        let shell_pid =
+            shell_pid.filter(|pid| *pid > 0 && parse_wsl_shell_spec(&session.shell).is_none());
         let presence = match shell_pid {
             None => settled(AgentProcessPresence::Unknown),
             Some(shell_pid) => {
@@ -386,7 +408,12 @@ impl SessionManager {
         }))
     }
 
-    fn report_launch_of(&self, session: &Rc<ManagedSession>, stage: LaunchStage, options: ReportOptions) {
+    fn report_launch_of(
+        &self,
+        session: &Rc<ManagedSession>,
+        stage: LaunchStage,
+        options: ReportOptions,
+    ) {
         let read_output = options
             .read_output
             .or_else(|| self.launch_output_reader_of(session));
@@ -404,7 +431,12 @@ impl SessionManager {
     }
 
     /// `noteLaunchEnded(session, exit)`
-    pub(super) fn note_launch_ended(&self, session: &Rc<ManagedSession>, exit: PtyExit, intentional: bool) {
+    pub(super) fn note_launch_ended(
+        &self,
+        session: &Rc<ManagedSession>,
+        exit: PtyExit,
+        intentional: bool,
+    ) {
         let output_at_end = session.launch_output_at_end.take();
         if session.agent.is_none() {
             return;
@@ -469,7 +501,11 @@ impl SessionManager {
         } else {
             LaunchEndedBy::Kill
         };
-        if self.parts.launches.stopped_before_shells_usual_line(session) {
+        if self
+            .parts
+            .launches
+            .stopped_before_shells_usual_line(session)
+        {
             session.launch_failure_noted.set(true);
             self.parts
                 .launches
@@ -489,7 +525,9 @@ impl SessionManager {
         });
         let options = ReportOptions {
             extra_tags,
-            agent_process: Some(agent_process.unwrap_or_else(|| settled(AgentProcessPresence::Unknown))),
+            agent_process: Some(
+                agent_process.unwrap_or_else(|| settled(AgentProcessPresence::Unknown)),
+            ),
             read_output,
             ..ReportOptions::default()
         };
@@ -533,9 +571,9 @@ impl SessionManager {
         {
             return false;
         }
-        let is_due = self
-            .launch_elapsed_ms(session)
-            .is_some_and(|elapsed| elapsed >= AGENT_SPAWN_GRACE_MS && elapsed < start_bound_ms(session));
+        let is_due = self.launch_elapsed_ms(session).is_some_and(|elapsed| {
+            elapsed >= AGENT_SPAWN_GRACE_MS && elapsed < start_bound_ms(session)
+        });
         is_due && (self.can_tree_judge(session) || judges_by_output(session))
     }
 
@@ -562,12 +600,21 @@ impl SessionManager {
             },
         );
         if is_tree_judged {
-            self.look_at(session, started_at + AGENT_START_CEILING_MS, Self::look_at_bound);
+            self.look_at(
+                session,
+                started_at + AGENT_START_CEILING_MS,
+                Self::look_at_bound,
+            );
         }
     }
 
     /// Calls `look` at that moment, if the row is still there.
-    fn look_at(&self, session: Rc<ManagedSession>, at_ms: f64, look: fn(&Rc<Self>, &Rc<ManagedSession>)) {
+    fn look_at(
+        &self,
+        session: Rc<ManagedSession>,
+        at_ms: f64,
+        look: fn(&Rc<Self>, &Rc<ManagedSession>),
+    ) {
         self.after(milliseconds(at_ms - self.now()), move |manager| {
             if !manager.is_current(&session) {
                 return;
@@ -598,10 +645,9 @@ impl SessionManager {
     /// `checkPendingLaunchOutput(sessionId)`: reads what a start that takes long has printed. One read at a
     /// time, with a pause after each that grows.
     pub(super) fn check_pending_launch_output(self: &Rc<Self>, session_id: &str) {
-        let session = self
-            .registry
-            .get(session_id)
-            .filter(|session| self.awaits_launch_start(session) && session.first_output_at.get().is_some());
+        let session = self.registry.get(session_id).filter(|session| {
+            self.awaits_launch_start(session) && session.first_output_at.get().is_some()
+        });
         let Some(session) = session else {
             self.output_checks.borrow_mut().remove(session_id);
             return;
@@ -749,7 +795,8 @@ impl SessionManager {
             return;
         }
         let session = self.registry.get(session_id);
-        let Some(session) = session.filter(|session| is_command_terminal_session(&**session)) else {
+        let Some(session) = session.filter(|session| is_command_terminal_session(&**session))
+        else {
             return;
         };
         if is_start {
@@ -771,7 +818,8 @@ impl SessionManager {
         let timer = self.after(AGENT_END_SETTLE, move |manager| {
             manager.agent_end_timers.borrow_mut().shift_remove(&id);
             let session = manager.registry.get(&id);
-            let ended = session.filter(|session| is_command_terminal_session(&**session) && runs(session));
+            let ended =
+                session.filter(|session| is_command_terminal_session(&**session) && runs(session));
             if let Some(session) = ended {
                 manager.end_command_terminal_of_gone_agent(&session, false);
             }
@@ -795,7 +843,11 @@ impl SessionManager {
         });
     }
 
-    pub(super) fn end_command_terminal_of_gone_agent(&self, session: &ManagedSession, immediate: bool) {
+    pub(super) fn end_command_terminal_of_gone_agent(
+        &self,
+        session: &ManagedSession,
+        immediate: bool,
+    ) {
         self.emit_agent_absent(session);
         self.end_command_terminal(
             &session.id,

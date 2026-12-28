@@ -4,14 +4,16 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_agent_qwen_code::spawn::{self, AdapterServices};
 use kangentic_agent_qwen_code::{QwenAdapter, session_text};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, SubmissionContextType, TranscriptToolCounts,
-    TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, SubmissionContextType,
+    TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::antigravity::spawn_options;
@@ -19,10 +21,10 @@ use super::errors::Failure;
 use super::facts::keys;
 use super::run::{blocking, may_fail, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, ConversationProof,
-    Feature, GoneConversation, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, PromptDelivery,
-    RunTranscript, SettingsChangeSpec, SpawnCommandOptions, SubagentTranscriptSignature, SubmissionVerifier,
-    WindowRequest,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation,
+    ConversationProof, Feature, GoneConversation, ParsedSubagentUsage, ParsedTranscript,
+    ParsedTranscriptWindow, PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
+    SubagentTranscriptSignature, SubmissionVerifier, WindowRequest,
 };
 
 pub struct QwenAgent {
@@ -68,7 +70,9 @@ impl QwenAgent {
             subagent_spawn_tools: &[QwenAdapter::SUBAGENT_SPAWN_TOOL_NAME],
             file_change_tools: QwenAdapter::file_change_tools(),
             can_verify_slash_submission: None,
-            can_escalate_on_verification_failure: Some(QwenAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE),
+            can_escalate_on_verification_failure: Some(
+                QwenAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE,
+            ),
             requires_agent_session_id_for_verification: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
@@ -104,7 +108,11 @@ impl QwenAgent {
 impl AgentAdapter for QwenAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
         waits(async move { adapter.discover_capabilities(&cli_path).await })
     }
@@ -162,10 +170,17 @@ impl AgentAdapter for QwenAgent {
         })
     }
 
-    fn prove_conversation_gone(&self, conversation: GoneConversation) -> Option<Asked<ConversationProof>> {
+    fn prove_conversation_gone(
+        &self,
+        conversation: GoneConversation,
+    ) -> Option<Asked<ConversationProof>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
-            let paths: Vec<&str> = conversation.reported_paths.iter().map(String::as_str).collect();
+            let paths: Vec<&str> = conversation
+                .reported_paths
+                .iter()
+                .map(String::as_str)
+                .collect();
             let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
             adapter
                 .is_conversation_gone(id, &paths, cwd, conversation.place.as_ref())
@@ -211,15 +226,22 @@ impl AgentAdapter for QwenAgent {
         }))
     }
 
-    fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
+    fn stat_subagent_transcripts(
+        &self,
+        conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
         let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
-        subagent_signature!(
-            self.adapter
-                .stat_subagent_transcripts(id, cwd, conversation.place.as_ref())
-        )
+        subagent_signature!(self.adapter.stat_subagent_transcripts(
+            id,
+            cwd,
+            conversation.place.as_ref()
+        ))
     }
 
-    fn parse_subagent_usage(&self, conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             let (id, cwd) = (&conversation.agent_session_id, &conversation.cwd);
@@ -229,9 +251,9 @@ impl AgentAdapter for QwenAgent {
 
     fn transcript_usage(&self, run: RunTranscript) -> Option<Asked<Option<TranscriptUsage>>> {
         let adapter = self.adapter.clone();
-        Some(waits(
-            async move { adapter.transcript_usage(run.as_input()).await },
-        ))
+        Some(waits(async move {
+            adapter.transcript_usage(run.as_input()).await
+        }))
     }
 
     fn transcript_tool_counts(
@@ -286,7 +308,11 @@ impl AgentAdapter for QwenAgent {
         }))
     }
 
-    fn on_worktree_removed(&self, worktree_path: &str, place: Option<&CliPlace>) -> Option<Asked<()>> {
+    fn on_worktree_removed(
+        &self,
+        worktree_path: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<Asked<()>> {
         let adapter = self.adapter.clone();
         let (path, place) = (worktree_path.to_owned(), place.cloned());
         Some(blocking(move || {

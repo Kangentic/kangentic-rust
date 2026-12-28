@@ -54,7 +54,10 @@ fn reads_what_kilo_says() {
     for case in load("kilo-versions") {
         let version: Option<String> = case.argument(0);
         let version = version.as_deref();
-        case.assert_returns(&(kilo_version_parts(version), kilo_supports_auto_approve(version)));
+        case.assert_returns(&(
+            kilo_version_parts(version),
+            kilo_supports_auto_approve(version),
+        ));
     }
     for case in load("kilo-detected-versions") {
         case.assert_returns(&parse_kilo_version(&case.argument::<String>(0)));
@@ -87,7 +90,9 @@ fn finds_kilos_files() {
 
 fn starts_as_the_original_on(platform: Platform, recording: &str) {
     let bench = Bench::new(platform, variables([]));
-    bench.disk.put("/app/plugins/opencode/kangentic-activity.mjs", "");
+    bench
+        .disk
+        .put("/app/plugins/opencode/kangentic-activity.mjs", "");
     let plugins = &bench.services.plugins;
     let script = packaged_plugin_script(&*bench.disk, platform, plugins, false).unwrap();
     let plugin = activity_plugin_url(&script, None, platform).unwrap();
@@ -98,8 +103,10 @@ fn starts_as_the_original_on(platform: Platform, recording: &str) {
     };
     for case in load(recording) {
         let options: SpawnCommandOptions = case.argument(0);
-        let (version, failure): (Option<String>, Option<String>) = (case.argument(1), case.argument(2));
-        let command = build_kilo_command(&options, version.as_deref(), failure.as_deref(), platform);
+        let (version, failure): (Option<String>, Option<String>) =
+            (case.argument(1), case.argument(2));
+        let command =
+            build_kilo_command(&options, version.as_deref(), failure.as_deref(), platform);
         let env = json!(build_kilo_env(&options, place))
             .to_string()
             .replace(&plugin, "PLUGIN");
@@ -196,15 +203,18 @@ struct Launch {
 async fn asks_a_server_for_a_session() {
     for case in load("kilo-auth-headers") {
         let target: ResolvedExecutionTarget = case.argument(0);
-        let headers: IndexMap<String, String> = kilo_auth_headers(&target.auth).into_iter().collect();
+        let headers: IndexMap<String, String> =
+            kilo_auth_headers(&target.auth).into_iter().collect();
         case.assert_returns(&(headers, kilo_server_target(&target)));
     }
     for case in load("kilo-server-sessions") {
-        let launch = case.argument::<Option<Launch>>(1).map(|launch| FreshLaunch {
-            permission_mode: launch.permission_mode,
-            non_interactive: None,
-            prompt: launch.prompt,
-        });
+        let launch = case
+            .argument::<Option<Launch>>(1)
+            .map(|launch| FreshLaunch {
+                permission_mode: launch.permission_mode,
+                non_interactive: None,
+                prompt: launch.prompt,
+            });
         let server = server(case.argument(2));
         let made = create_kilo_server_session(&server, &case.argument(0), launch.as_ref()).await;
         let made = match made {

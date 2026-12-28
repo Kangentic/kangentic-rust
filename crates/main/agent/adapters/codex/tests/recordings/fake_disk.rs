@@ -51,7 +51,9 @@ impl State {
     fn has_folder(&self, path: &str) -> bool {
         let inside = format!("{}/", path.trim_end_matches('/'));
         let is_inside = |entry: &String| entry.starts_with(&inside);
-        self.folders.contains(path) || self.files.keys().any(is_inside) || self.folders.iter().any(is_inside)
+        self.folders.contains(path)
+            || self.files.keys().any(is_inside)
+            || self.folders.iter().any(is_inside)
     }
 
     fn has(&self, path: &str) -> bool {
@@ -106,7 +108,11 @@ impl FakeDisk {
 
     /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename` or `remove`.
     pub fn fail(&self, call: &'static str, path: &str, kind: ErrorKind) {
-        self.state.lock().unwrap().failing.insert((call, key(path)), kind);
+        self.state
+            .lock()
+            .unwrap()
+            .failing
+            .insert((call, key(path)), kind);
     }
 
     /// Every file, as `Case::assert_files` takes them.
@@ -194,7 +200,8 @@ impl Files for FakeDisk {
     }
 
     fn is_executable(&self, path: &str) -> bool {
-        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+        self.stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
@@ -336,13 +343,18 @@ impl Disk for FakeDisk {
         let start = format!("{}/", folder.trim_end_matches('/'));
         let mut entries = BTreeMap::new();
         let files = state.files.keys().map(|path| (path, EntryKind::File));
-        let folders = state.folders.iter().map(|path| (path, EntryKind::Directory));
+        let folders = state
+            .folders
+            .iter()
+            .map(|path| (path, EntryKind::Directory));
         for (path, kind) in files.chain(folders) {
             let Some(rest) = path.strip_prefix(&start).filter(|rest| !rest.is_empty()) else {
                 continue;
             };
             match rest.split_once('/') {
-                Some((name, _)) => entries.entry(name.to_owned()).or_insert(EntryKind::Directory),
+                Some((name, _)) => entries
+                    .entry(name.to_owned())
+                    .or_insert(EntryKind::Directory),
                 None => entries.entry(rest.to_owned()).or_insert(kind),
             };
         }

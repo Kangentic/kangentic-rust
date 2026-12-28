@@ -11,7 +11,9 @@ use crate::error::{GitError, PlainError};
 use crate::git::Git;
 use crate::git_client::into_text;
 use crate::remote_git::RemoteGitRunner;
-use crate::spawn_with_abort::{MAX_CAPTURED_OUTPUT_CHARS, RunOutput, SpawnTarget, SpawnWithAbortOptions};
+use crate::spawn_with_abort::{
+    MAX_CAPTURED_OUTPUT_CHARS, RunOutput, SpawnTarget, SpawnWithAbortOptions,
+};
 
 /// `GitSpawnOptions`
 #[derive(Debug, Clone)]
@@ -47,7 +49,10 @@ impl Git {
         args: &[Argument],
         options: GitSpawnOptions,
     ) -> Result<RunOutput, GitError> {
-        let args: Vec<String> = args.iter().map(|argument| argument.as_ref().to_owned()).collect();
+        let args: Vec<String> = args
+            .iter()
+            .map(|argument| argument.as_ref().to_owned())
+            .collect();
         let label = format!("git {}", args.join(" "));
         if let Some(remote) = self.remote_git_runner_for(cwd) {
             return run_on_host(&*remote, &args, &label, options).await;
@@ -117,11 +122,12 @@ mod tests {
         let fake = fake_git();
         let remote = Arc::new(FakeRemote::default());
         let runner = Arc::clone(&remote);
-        fake.git.set_remote_git_resolver(Some(Arc::new(move |directory| {
-            directory
-                .starts_with("ssh:")
-                .then(|| Arc::clone(&runner) as Arc<dyn RemoteGitRunner>)
-        })));
+        fake.git
+            .set_remote_git_resolver(Some(Arc::new(move |directory| {
+                directory
+                    .starts_with("ssh:")
+                    .then(|| Arc::clone(&runner) as Arc<dyn RemoteGitRunner>)
+            })));
         let limit = GitSpawnOptions::within(Duration::from_secs(3));
         remote.answer(RemoteGitResult {
             code: 0,
@@ -165,7 +171,10 @@ mod tests {
             .git
             .run_git_with_timeout("ssh:/p", &["fetch"], called_off)
             .await;
-        assert_eq!(refused.unwrap_err().to_string(), "git fetch aborted before spawn");
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            "git fetch aborted before spawn"
+        );
         assert_eq!(remote.asked().len(), 3);
         assert!(fake.processes.started().is_empty());
     }

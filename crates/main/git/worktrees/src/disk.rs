@@ -271,7 +271,8 @@ pub trait WorktreeDisk: Disk {
     ///
     /// # Errors
     /// When the system refuses.
-    fn set_times(&self, path: &str, modified_ns: i128, accessed_ns: Option<i128>) -> io::Result<()>;
+    fn set_times(&self, path: &str, modified_ns: i128, accessed_ns: Option<i128>)
+    -> io::Result<()>;
 
     /// `mkdir` of one folder, in a folder that is there.
     ///
@@ -323,7 +324,12 @@ impl WorktreeDisk for SystemFiles {
         std::fs::create_dir(path)
     }
 
-    fn set_times(&self, path: &str, modified_ns: i128, accessed_ns: Option<i128>) -> io::Result<()> {
+    fn set_times(
+        &self,
+        path: &str,
+        modified_ns: i128,
+        accessed_ns: Option<i128>,
+    ) -> io::Result<()> {
         let mut times = std::fs::FileTimes::new().set_modified(time_at(modified_ns));
         if let Some(accessed_ns) = accessed_ns {
             times = times.set_accessed(time_at(accessed_ns));
@@ -365,7 +371,9 @@ impl WorktreeDisk for SystemFiles {
     #[cfg(windows)]
     fn unlink(&self, path: &str) -> io::Result<()> {
         use std::os::windows::fs::FileTypeExt;
-        let is_folder_link = std::fs::symlink_metadata(path)?.file_type().is_symlink_dir();
+        let is_folder_link = std::fs::symlink_metadata(path)?
+            .file_type()
+            .is_symlink_dir();
         if is_folder_link {
             std::fs::remove_dir(path)
         } else {
@@ -506,7 +514,12 @@ impl dyn WorktreeDisk + '_ {
     }
 
     /// `utimes(path, atime, mtime)`
-    pub(crate) fn utimes(&self, path: &str, accessed_ns: Option<i128>, modified_ns: i128) -> DiskResult<()> {
+    pub(crate) fn utimes(
+        &self,
+        path: &str,
+        accessed_ns: Option<i128>,
+        modified_ns: i128,
+    ) -> DiskResult<()> {
         self.set_times(&exact(path), as_date(modified_ns), accessed_ns.map(as_date))
             .map_err(|error| DiskError::new(&error, "utime", path))
     }
@@ -578,7 +591,10 @@ mod tests {
         assert_eq!(read("file").code(), "ENOTDIR");
         assert_eq!(read("none").code(), "ENOENT");
         assert_eq!(disk().mkdir_all(&at("file")).unwrap_err().code(), "EEXIST");
-        assert_eq!(disk().mkdir_all(&at("file/a/b")).unwrap_err().code(), "ENOTDIR");
+        assert_eq!(
+            disk().mkdir_all(&at("file/a/b")).unwrap_err().code(),
+            "ENOTDIR"
+        );
         assert_eq!(disk().mkdir(&at("none/a")).unwrap_err().code(), "ENOENT");
         assert_eq!(disk().mkdir(&at("file")).unwrap_err().code(), "EEXIST");
     }

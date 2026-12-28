@@ -170,7 +170,12 @@ mod tests {
             let is_unsupported = parsers
                 .parse(board.id(), "")
                 .is_err_and(|error| error.to_string().starts_with("Unsupported source type"));
-            assert_eq!(is_unsupported, board.display_name() == "Sample", "{}", board.id());
+            assert_eq!(
+                is_unsupported,
+                board.display_name() == "Sample",
+                "{}",
+                board.id()
+            );
         }
     }
 }

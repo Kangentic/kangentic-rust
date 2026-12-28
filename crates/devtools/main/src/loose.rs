@@ -79,7 +79,8 @@ pub(crate) fn number_of(text: &str) -> f64 {
         _ => {
             // Rust also reads `inf` and `nan`, in any case.
             let digits = text.trim_start_matches(['+', '-']);
-            let is_number = digits.starts_with(|first: char| first.is_ascii_digit() || first == '.');
+            let is_number =
+                digits.starts_with(|first: char| first.is_ascii_digit() || first == '.');
             return match digits {
                 "" if text.is_empty() => 0.0,
                 "Infinity" => text.parse().unwrap_or(f64::NAN),
@@ -139,7 +140,12 @@ mod tests {
             // JSON has no NaN, so the recording holds each number as its text.
             case.assert_returns(&value.map(|value| {
                 let number = Number::new(number(&value)).to_string();
-                (number, is_truthy(Some(&value)), is_below(&value, &since), value)
+                (
+                    number,
+                    is_truthy(Some(&value)),
+                    is_below(&value, &since),
+                    value,
+                )
             }));
         }
     }

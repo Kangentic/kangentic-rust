@@ -49,7 +49,10 @@ pub struct TranscriptRequest {
 /// `RemoteSessionRelay`
 pub trait RemoteSessions {
     /// Puts the session's files on the host and starts to listen for what its hooks publish.
-    fn register(&self, registration: RemoteRegistration) -> LocalBoxFuture<'static, Result<(), StartError>>;
+    fn register(
+        &self,
+        registration: RemoteRegistration,
+    ) -> LocalBoxFuture<'static, Result<(), StartError>>;
 
     /// `void release(sessionId)`: starts to let go of the session, and does not wait for it.
     fn release(&self, session_id: &str);

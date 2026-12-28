@@ -6,8 +6,8 @@ use kangentic_i18n::{ListForm, join_list, language, t};
 use kangentic_shared_domain::agent::account_display_name;
 use kangentic_shared_types::{
     AgentAccount, AgentAccountKeyFileResult, AgentAccountKeyFileResultFailedReason as Refusal,
-    AgentAccountOrderMode, AgentAccountOverride, AgentAccountsCard, AgentAccountsCardKind, AppConfig,
-    OrUnknown,
+    AgentAccountOrderMode, AgentAccountOverride, AgentAccountsCard, AgentAccountsCardKind,
+    AppConfig, OrUnknown,
 };
 use kangentic_ui_backlog::asking::{ask, go_on};
 use kangentic_ui_common::Tooltip;
@@ -40,7 +40,8 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_utils_board::account_cards::{
-    account_switching_cards, is_account_order_editable, is_own_login_removable, partition_account_cards,
+    account_switching_cards, is_account_order_editable, is_own_login_removable,
+    partition_account_cards,
 };
 use kangentic_ui_utils_board::agent_display_name::agent_display_name;
 use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
@@ -85,7 +86,13 @@ fn add_account(app: &StatsAccountsApp, core: &Core, card: &AgentAccountsCard) {
     }
     let core = core.clone();
     drop(go_on(async move {
-        let answer = ask(&core, AddKeyFile { agent: agent.clone() }).await;
+        let answer = ask(
+            &core,
+            AddKeyFile {
+                agent: agent.clone(),
+            },
+        )
+        .await;
         let refusal = match answer {
             Ok(None | Some(AgentAccountKeyFileResult::Ok { .. })) => return,
             Ok(Some(AgentAccountKeyFileResult::Failed { reason, .. })) => reason,
@@ -96,7 +103,10 @@ fn add_account(app: &StatsAccountsApp, core: &Core, card: &AgentAccountsCard) {
         };
         let agent_name = agent_display_name(Some(&agent));
         let message = match refusal {
-            Refusal::Unsupported => t!("{agentName} does not take a key file.", agentName = agent_name),
+            Refusal::Unsupported => t!(
+                "{agentName} does not take a key file.",
+                agentName = agent_name
+            ),
             Refusal::Unreadable => t!("The file could not be read."),
             Refusal::NoKeys => t!(
                 "The file sets none of the keys {agentName} reads.",
@@ -153,7 +163,10 @@ pub fn AccountsTab(global_config: Shared<AppConfig>) -> Element {
     let accounts_config = &global_config.agent.accounts;
     let order_mode = accounts_config.order_mode.clone();
     let (own_cards, more_cards) = partition_account_cards(&cards);
-    let switching: Vec<String> = account_switching_cards(&cards).into_iter().map(name_of).collect();
+    let switching: Vec<String> = account_switching_cards(&cards)
+        .into_iter()
+        .map(name_of)
+        .collect();
     let switching_description = if (1..=MAX_NAMED_SWITCHING_AGENTS).contains(&switching.len()) {
         t!(
             "Applies to agents that report usage: {agentNames}.",
@@ -162,7 +175,10 @@ pub fn AccountsTab(global_config: Shared<AppConfig>) -> Element {
     } else {
         t!("Applies to agents that report usage.")
     };
-    #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds is below 2^53")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a time in milliseconds is below 2^53"
+    )]
     let now = now() as f64;
     let own_cards = own_cards.into_iter().map(|card| {
         rsx! {
@@ -413,13 +429,20 @@ fn AccountsCard(
     let drops = {
         let (app, card) = (app.clone(), card.clone());
         move |event: DragEvent| {
-            let ids: Vec<String> = card.accounts.iter().map(|account| account.id.clone()).collect();
+            let ids: Vec<String> = card
+                .accounts
+                .iter()
+                .map(|account| account.id.clone())
+                .collect();
             let place = |id: &DragId| ids.iter().position(|known| **known == **id);
             let over = event.over.as_ref().and_then(|over| place(&over.id));
             if let Some((from, to)) = place(&event.active.id).zip(over)
                 && from != to
             {
-                drop(app.accounts.reorder(&card.agent, array_move(&ids, from, to)));
+                drop(
+                    app.accounts
+                        .reorder(&card.agent, array_move(&ids, from, to)),
+                );
             }
         }
     };

@@ -106,7 +106,10 @@ impl Background for Bench {
 /// Ids count up from 1.
 impl Stamps for Bench {
     fn now(&self) -> String {
-        #[expect(clippy::cast_possible_truncation, reason = "a whole number of milliseconds")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a whole number of milliseconds"
+        )]
         let now = self.clock.0.get() as i64;
         js::to_iso_string(jiff::Timestamp::from_millisecond(now).unwrap())
     }
@@ -159,7 +162,9 @@ pub(super) fn sorted(value: Value) -> Value {
         Value::Object(members) => {
             let mut members: Vec<(String, Value)> = members.into_iter().collect();
             members.sort_by(|(left, _), (right, _)| js::compare_units(left, right));
-            let members = members.into_iter().map(|(key, member)| (key, sorted(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, sorted(member)));
             Value::Object(members.collect::<Map<_, _>>())
         }
         other => other,
@@ -218,7 +223,11 @@ impl Bench {
     pub(super) fn tick(&self, milliseconds: f64) {
         let end = self.clock.0.get() + milliseconds;
         let last = whole_milliseconds(end);
-        while let Some(deadline) = self.timers.next_deadline().filter(|deadline| *deadline <= last) {
+        while let Some(deadline) = self
+            .timers
+            .next_deadline()
+            .filter(|deadline| *deadline <= last)
+        {
             self.clock.0.set((deadline.as_secs_f64() * 1000.0).round());
             self.timers.run_due();
         }
@@ -250,7 +259,9 @@ pub(super) fn replay<World: DeserializeOwned, App>(
                     Answer::Now(result) => bench.answered(index, ended(result)),
                     Answer::Later(work) => {
                         let log = bench.clone();
-                        bench.spawn(Box::pin(async move { log.answered(index, ended(work.await)) }));
+                        bench.spawn(Box::pin(
+                            async move { log.answered(index, ended(work.await)) },
+                        ));
                     }
                 },
             }

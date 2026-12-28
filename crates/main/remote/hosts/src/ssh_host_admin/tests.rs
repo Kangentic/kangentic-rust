@@ -150,13 +150,21 @@ impl Fake {
         lock(&self.0.calls).push(call);
     }
 
-    fn ask<T: DeserializeOwned + Send + 'static>(&self, method: Method, usual: Value) -> Later<Result<T>> {
+    fn ask<T: DeserializeOwned + Send + 'static>(
+        &self,
+        method: Method,
+        usual: Value,
+    ) -> Later<Result<T>> {
         self.0.answers.ask(method, move || Ok(usual))
     }
 
     /// A look at the database, which can fail.
     fn read(&self, name: &str) -> Result<()> {
-        if lock(&self.0.now).failing.iter().any(|failing| failing == name) {
+        if lock(&self.0.now)
+            .failing
+            .iter()
+            .any(|failing| failing == name)
+        {
             return Err(HostError::new(format!("database is locked: {name}")));
         }
         Ok(())
@@ -173,7 +181,9 @@ impl Fake {
 
     fn hosts(&self, removed: bool) -> Vec<SshHost> {
         let hosts = lock(&self.0.hosts);
-        let wanted = hosts.iter().filter(|host| host.removed_at.is_some() == removed);
+        let wanted = hosts
+            .iter()
+            .filter(|host| host.removed_at.is_some() == removed);
         wanted.cloned().collect()
     }
 }
@@ -236,7 +246,8 @@ impl HostRows for Fake {
 
     fn rename(&self, host_id: &str, name: &str) -> Result<()> {
         let rename = |host: &mut SshHost| name.clone_into(&mut host.name);
-        self.change(json!(["rename", host_id, name]), rename).map(|_| ())
+        self.change(json!(["rename", host_id, name]), rename)
+            .map(|_| ())
     }
 
     fn set_destination(&self, host_id: &str, destination: &str) -> Result<()> {
@@ -275,15 +286,26 @@ impl AdminHosting for Fake {
 
     fn read_file(&self, host_id: &str, path: &str) -> Later<Result<ReadFileResult>> {
         self.note(json!(["readFile", host_id, path]));
-        self.ask(Method::ReadFile, json!({ "exists": false, "content": null }))
+        self.ask(
+            Method::ReadFile,
+            json!({ "exists": false, "content": null }),
+        )
     }
 
-    fn write_files(&self, host_id: &str, files: Vec<HostFileWrite>) -> Later<Result<HostWriteResult>> {
+    fn write_files(
+        &self,
+        host_id: &str,
+        files: Vec<HostFileWrite>,
+    ) -> Later<Result<HostWriteResult>> {
         self.note(json!(["writeFiles", host_id, files]));
         self.ask(Method::WriteFiles, json!({ "written": 1 }))
     }
 
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>> {
         self.note(json!(["runCommand", host_id, request]));
         let usual = json!({ "code": 0, "stdout": "", "stderr": "", "timedOut": false });
         self.ask(Method::RunCommand, usual)
@@ -440,7 +462,13 @@ fn rig(setting: &AdminSetting, files: &BTreeMap<String, String>, platform: Platf
             _ => kind_of(&run.program, &run.args),
         };
         let timeout = u64::try_from(run.timeout.as_millis()).unwrap();
-        runs.note(json!([kind, run.program, run.args, timeout, env_shown(&run.env)]));
+        runs.note(json!([
+            kind,
+            run.program,
+            run.args,
+            timeout,
+            env_shown(&run.env)
+        ]));
         let programs = programs.clone();
         let method = serde_json::from_value(json!(kind)).unwrap();
         let answer = runs.0.answers.ask::<Value>(method, move || {
@@ -592,7 +620,11 @@ async fn replay(case: &Case, platform: Platform) {
                     now.failing = failing;
                 }
             }
-            AdminStep::Status { host, state, detail } => {
+            AdminStep::Status {
+                host,
+                state,
+                detail,
+            } => {
                 fake.0.status.set(&host, state, detail.as_deref());
             }
             AdminStep::Advance { ms } => tokio::time::advance(Duration::from_millis(ms)).await,

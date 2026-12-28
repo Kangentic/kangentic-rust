@@ -13,7 +13,10 @@ fn number_of(digits: &str) -> Option<f64> {
 }
 
 /// The nearest whole number the field takes.
-#[expect(clippy::cast_possible_truncation, reason = "whole, and between the two ends")]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "whole, and between the two ends"
+)]
 fn clamped(next: f64, min: i64, max: i64) -> i64 {
     let (min, max) = (Number::from(min).get(), Number::from(max).get());
     js::round(next).max(min).min(max) as i64

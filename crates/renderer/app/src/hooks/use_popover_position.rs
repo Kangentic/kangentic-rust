@@ -4,8 +4,8 @@
 
 use kangentic_ui_common::page;
 use kangentic_ui_common::popover_position::{
-    PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy, PopoverVertical,
-    PreferRight,
+    PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy,
+    PopoverVertical, PreferRight,
 };
 use wasm_bindgen::JsCast as _;
 use web_sys::{Element, HtmlElement};
@@ -75,7 +75,13 @@ fn choose_dropdown(
     } else {
         PopoverHorizontal::Left
     };
-    (PopoverPlacement { vertical, horizontal }, space)
+    (
+        PopoverPlacement {
+            vertical,
+            horizontal,
+        },
+        space,
+    )
 }
 
 fn place_dropdown(
@@ -235,7 +241,11 @@ impl PopoverPage for BrowserPopover<'_> {
 
 /// `Outside::place_popover` of the app.
 #[must_use]
-pub fn place_popover(trigger: &Element, popover: &Element, options: PopoverOptions) -> PopoverPlacement {
+pub fn place_popover(
+    trigger: &Element,
+    popover: &Element,
+    options: PopoverOptions,
+) -> PopoverPlacement {
     popover
         .dyn_ref()
         .map_or_else(PopoverPlacement::default, |popover| {

@@ -30,11 +30,17 @@ fn reads_and_quotes_as_the_original() {
         case.assert_returns(&parse_json_line(&case.argument::<String>(0)));
     }
     for case in cases("pick-string-field") {
-        case.assert_returns(&pick_string_field(&case.argument(0), &case.argument::<String>(1)));
+        case.assert_returns(&pick_string_field(
+            &case.argument(0),
+            &case.argument::<String>(1),
+        ));
     }
     for platform in [Platform::Windows, Platform::Linux] {
         for case in cases(&format!("cli-runs-through-shell-{platform}")) {
-            case.assert_returns(&cli_runs_through_shell(&case.argument::<String>(0), platform));
+            case.assert_returns(&cli_runs_through_shell(
+                &case.argument::<String>(0),
+                platform,
+            ));
         }
     }
 }
@@ -65,7 +71,10 @@ impl Bench {
         let off_main = Arc::new(OffMain::new(processes.clone(), platform, None));
         let environment = Environment::from_iter([
             ("PATH".to_owned(), "/usr/bin".to_owned()),
-            ("CHROME_CRASHPAD_PIPE_NAME".to_owned(), r"\\.\pipe\x".to_owned()),
+            (
+                "CHROME_CRASHPAD_PIPE_NAME".to_owned(),
+                r"\\.\pipe\x".to_owned(),
+            ),
         ]);
         let distros = Arc::new(wsl_distros_with(facts()));
         let targets = CliTargets::new(Arc::clone(&off_main), distros, Arc::new(TestTags), platform)
@@ -74,7 +83,12 @@ impl Bench {
             "/run/a".to_owned(),
             String::new(),
         )])));
-        let runs = CliRuns::new(Arc::clone(&off_main), Arc::new(targets), files.clone(), platform);
+        let runs = CliRuns::new(
+            Arc::clone(&off_main),
+            Arc::new(targets),
+            files.clone(),
+            platform,
+        );
         Self {
             processes,
             files,
@@ -161,7 +175,10 @@ async fn stops_a_run_that_prints_too_much_and_keeps_what_came_before() {
     let (run, child) = bench.summarize(options()).await;
     child.prints(&"Z".repeat(3000));
     child.exits(0);
-    assert_eq!(message(run).await, "the agent terminated before producing output");
+    assert_eq!(
+        message(run).await,
+        "the agent terminated before producing output"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -267,7 +284,9 @@ async fn hands_the_output_to_the_reader_of_it() {
     child.prints("raw");
     child.exits(0);
     assert_eq!(run.await.unwrap().unwrap(), "Refactor Auth Layer");
-    let (run, child) = bench.summarize(reads(Err("unexpected stream format"))).await;
+    let (run, child) = bench
+        .summarize(reads(Err("unexpected stream format")))
+        .await;
     child.prints("raw");
     child.exits(0);
     assert_eq!(message(run).await, "unexpected stream format");
@@ -362,8 +381,13 @@ async fn gives_the_prompt_as_an_argument_and_refuses_a_file_without_a_flag() {
         flag: String::new(),
         directory: None,
     };
-    let refused = run_cli_print_summarize(&bench.runs, asked).await.unwrap_err();
-    assert_eq!(refused.to_string(), "promptVia \"file\" needs a promptFileFlag");
+    let refused = run_cli_print_summarize(&bench.runs, asked)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "promptVia \"file\" needs a promptFileFlag"
+    );
     assert_eq!(bench.processes.started().len(), 1);
 }
 
@@ -398,10 +422,16 @@ async fn stops_the_runs_of_one_chat_and_at_a_quit_the_rest() {
     }));
     settle().await;
     runs.stop_cli_runs_for_chat("a");
-    assert_eq!(bench.processes.signals(), [4321, 4322, 4325].map(terminated));
+    assert_eq!(
+        bench.processes.signals(),
+        [4321, 4322, 4325].map(terminated)
+    );
     runs.stop_all_cli_runs();
     runs.stop_all_cli_runs();
-    assert_eq!(bench.processes.signals()[3..], [4323, 4324, 4326].map(terminated));
+    assert_eq!(
+        bench.processes.signals()[3..],
+        [4323, 4324, 4326].map(terminated)
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -426,7 +456,10 @@ async fn stops_a_run_right_after_it_was_asked_for() {
     bench.files.create_directories("/run").unwrap();
     let answer = run_cli_print_summarize(&bench.runs, asked);
     bench.runs.stop_all_cli_runs();
-    assert_eq!(answer.await.unwrap_err().to_string(), "the agent exited null");
+    assert_eq!(
+        answer.await.unwrap_err().to_string(),
+        "the agent exited null"
+    );
     assert_eq!(bench.processes.started().len(), 2);
     assert!(!bench.files.exists("/run/kangentic-prompt.md"));
 }
@@ -487,7 +520,10 @@ async fn stops_a_run_whose_process_is_just_starting() {
                 [Asked::StopTree(CliStopMode::Tree), Asked::EndStdin]
             );
             let killed = (SignalTarget::Group(77), Some(Signal::Kill));
-            assert_eq!(bench.processes.signals(), vec![killed; usize::from(is_quit)]);
+            assert_eq!(
+                bench.processes.signals(),
+                vec![killed; usize::from(is_quit)]
+            );
         }
     }
 }

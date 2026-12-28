@@ -19,7 +19,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliTargets, ReadEnvironment, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::cli_target::{
+    CliTargets, ReadEnvironment, WslShellSpec, WslTags,
+};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::{Clock, SystemClock};
@@ -72,7 +74,12 @@ impl Processes for NoProcesses {
 struct NoTags;
 
 impl WslTags for NoTags {
-    fn list_in_wsl_env(&self, environment: Environment, _: &[String], _: Option<&str>) -> Environment {
+    fn list_in_wsl_env(
+        &self,
+        environment: Environment,
+        _: &[String],
+        _: Option<&str>,
+    ) -> Environment {
         environment
     }
 
@@ -111,7 +118,9 @@ impl Computer {
     /// The value with `/home/dev` in place of the home folder.
     pub fn without_home(&self, value: &Value) -> Value {
         let home = json!(self.folder.path().join("home")).to_string();
-        let text = value.to_string().replace(home.trim_matches('"'), "/home/dev");
+        let text = value
+            .to_string()
+            .replace(home.trim_matches('"'), "/home/dev");
         serde_json::from_str(&text).expect("the same value")
     }
 }
@@ -125,7 +134,12 @@ fn agents(home: &str, temp: &str, platform: Platform) -> AgentRegistry {
         Arc::new(|_, _| unreachable!("a test asked a distro")),
         clock.clone(),
     ));
-    let targets = CliTargets::new(off_main.clone(), distros.clone(), Arc::new(NoTags), platform);
+    let targets = CliTargets::new(
+        off_main.clone(),
+        distros.clone(),
+        Arc::new(NoTags),
+        platform,
+    );
     let targets = Arc::new(targets.with_environment(environment.clone()));
     let mut detection = DetectionServices::new(
         Arc::new(SystemFiles),
@@ -138,9 +152,15 @@ fn agents(home: &str, temp: &str, platform: Platform) -> AgentRegistry {
     detection.environment = environment.clone();
     detection.look_up = Arc::new(|_| Box::pin(async { Vec::new() }));
     let detection = Arc::new(detection);
-    let runs = CliRuns::new(off_main.clone(), targets.clone(), Arc::new(SystemFiles), platform);
+    let runs = CliRuns::new(
+        off_main.clone(),
+        targets.clone(),
+        Arc::new(SystemFiles),
+        platform,
+    );
     let runs = Arc::new(runs);
-    let answers = AnswerDirectories::new(Arc::new(SystemFiles), clock.clone(), platform, None, &temp);
+    let answers =
+        AnswerDirectories::new(Arc::new(SystemFiles), clock.clone(), platform, None, &temp);
     let answers = Arc::new(answers);
     let tails = Arc::new(TranscriptTailCache::default());
     let hook = AgentHook::new("C:/app/agent-hook.exe", platform);

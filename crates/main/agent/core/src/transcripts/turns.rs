@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::agent_reply::{
-    AgentReply, OwnerReply, QueuedMessage, TurnUserMessages, final_agent_reply, latest_turn_messages,
-    owner_replies_after, turn_user_messages,
+    AgentReply, OwnerReply, QueuedMessage, TurnUserMessages, final_agent_reply,
+    latest_turn_messages, owner_replies_after, turn_user_messages,
 };
 use kangentic_agent_common::agent::cli_target::place_from_stored;
 use kangentic_agent_launch::conversation::{TranscriptAnchor, assistant_message_previews};
@@ -15,7 +15,8 @@ use kangentic_diagnostics::event_loop_lag::time_sync_work;
 use kangentic_remote_link::node_error::file_error;
 use kangentic_shared_content::artifacts::platforms::{artifact_key, find_named_artifact_links};
 use kangentic_shared_types::{
-    AssistantMessageTrailEntry, StoredCliTarget, TaskArtifactInput, TranscriptBlock, TranscriptEntry,
+    AssistantMessageTrailEntry, StoredCliTarget, TaskArtifactInput, TranscriptBlock,
+    TranscriptEntry,
 };
 use serde::{Deserialize, Serialize};
 
@@ -161,7 +162,10 @@ impl TurnReader {
         if adapter.has(Feature::ParsesTranscriptWindow) {
             let since = since.filter(|since| since.agent_session_id == facts.agent_session_id);
             let start = match since {
-                Some(since) => self.anchored_start(adapter, facts, since.byte_offset).await?,
+                Some(since) => {
+                    self.anchored_start(adapter, facts, since.byte_offset)
+                        .await?
+                }
                 None => None,
             };
             let bounds = Bounds {
@@ -190,7 +194,8 @@ impl TurnReader {
         if !can_read_turn_user_messages(reading(adapter)) {
             return Ok(None);
         }
-        let Some(since) = since.filter(|since| since.agent_session_id == facts.agent_session_id) else {
+        let Some(since) = since.filter(|since| since.agent_session_id == facts.agent_session_id)
+        else {
             return Ok(None);
         };
         let skips_opening = since.opens_conversation;
@@ -277,7 +282,9 @@ impl TurnReader {
         adapter: &dyn AgentAdapter,
         facts: &ReadFacts,
     ) -> Result<Option<u64>, TranscriptError> {
-        let path = adapter.locate_session_history_file(conversation(facts)).await?;
+        let path = adapter
+            .locate_session_history_file(conversation(facts))
+            .await?;
         let Some(path) = path.filter(|path| !path.is_empty()) else {
             return Ok(None);
         };
@@ -308,7 +315,9 @@ impl TurnReader {
             );
             return Ok(None);
         }
-        Ok(Some(byte_offset.max(size.saturating_sub(FINAL_REPLY_TAIL_BYTES))))
+        Ok(Some(
+            byte_offset.max(size.saturating_sub(FINAL_REPLY_TAIL_BYTES)),
+        ))
     }
 
     async fn read_conversation_tail(
@@ -339,7 +348,9 @@ impl TurnReader {
         start: u64,
         bounds: &Bounds,
     ) -> Result<Option<Tail>, TranscriptError> {
-        let read = self.read_windows(adapter, facts, Some(start), bounds).await?;
+        let read = self
+            .read_windows(adapter, facts, Some(start), bounds)
+            .await?;
         if !read.reached_end || read.reanchored {
             return Ok(None);
         }
@@ -421,7 +432,11 @@ fn previews_of(entries: &[TranscriptEntry]) -> Vec<AssistantMessageTrailEntry> {
         return Vec::new();
     }
     time_sync_work("transcript:previews", || {
-        assistant_message_previews(entries, MESSAGE_TRAIL_MAX_ENTRIES, MESSAGE_TRAIL_ENTRY_MAX_CHARS)
+        assistant_message_previews(
+            entries,
+            MESSAGE_TRAIL_MAX_ENTRIES,
+            MESSAGE_TRAIL_ENTRY_MAX_CHARS,
+        )
     })
 }
 
@@ -439,13 +454,14 @@ fn artifact_links_of(entries: &[TranscriptEntry]) -> Vec<TaskArtifactInput> {
             .flat_map(|text| find_named_artifact_links(text, false))
         {
             // A link keeps the first way it was written, and the first name any message gives it.
-            let earlier = found
-                .entry(artifact_key(&link.url))
-                .or_insert_with(|| TaskArtifactInput {
-                    name: None,
-                    name_from: None,
-                    ..link.clone()
-                });
+            let earlier =
+                found
+                    .entry(artifact_key(&link.url))
+                    .or_insert_with(|| TaskArtifactInput {
+                        name: None,
+                        name_from: None,
+                        ..link.clone()
+                    });
             if earlier.name.is_none() {
                 earlier.name = link.name;
                 earlier.name_from = link.name_from;

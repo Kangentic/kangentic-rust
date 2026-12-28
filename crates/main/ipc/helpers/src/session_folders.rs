@@ -44,7 +44,12 @@ pub async fn remove_session_folders(
     let live: HashSet<String> = sessions
         .list()
         .into_iter()
-        .filter(|session| matches!(session.status, SessionStatus::Running | SessionStatus::Queued))
+        .filter(|session| {
+            matches!(
+                session.status,
+                SessionStatus::Running | SessionStatus::Queued
+            )
+        })
         .map(|session| session.id)
         .collect();
     let over = session_ids

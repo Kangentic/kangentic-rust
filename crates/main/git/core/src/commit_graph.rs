@@ -16,7 +16,9 @@ const DEFAULT_BASE_CONTEXT_COUNT: f64 = 5.0;
 const SEPARATOR: char = '\u{1F}';
 
 /// The fields of each commit `git log` printed. The last field keeps every separator that is in it.
-pub(crate) fn log_records<const FIELDS: usize>(stdout: &str) -> impl Iterator<Item = [&str; FIELDS]> {
+pub(crate) fn log_records<const FIELDS: usize>(
+    stdout: &str,
+) -> impl Iterator<Item = [&str; FIELDS]> {
     lines(stdout)
         .filter(|line| !js::trim(line).is_empty())
         .filter_map(|line| {
@@ -34,7 +36,14 @@ pub(crate) fn log_records<const FIELDS: usize>(stdout: &str) -> impl Iterator<It
 pub fn parse_commit_graph_log(stdout: &str) -> Vec<GitCommitGraphCommit> {
     log_records(stdout)
         .map(
-            |[hash, short_hash, parents, author_name, author_timestamp, subject]| {
+            |[
+                hash,
+                short_hash,
+                parents,
+                author_name,
+                author_timestamp,
+                subject,
+            ]| {
                 let parents = js::trim(parents);
                 GitCommitGraphCommit {
                     hash: hash.to_owned(),
@@ -159,15 +168,16 @@ mod tests {
     /// library asks for a module of Node.
     #[test]
     fn reads_what_log_prints() {
-        let commit = |hash: &str, short_hash: &str, parents: &[&str], subject: &str| GitCommitGraphCommit {
-            hash: hash.to_owned(),
-            short_hash: short_hash.to_owned(),
-            parents: parents.iter().map(|parent| (*parent).to_owned()).collect(),
-            author_name: "Ada Lovelace".to_owned(),
-            author_timestamp: "2026-07-03T12:00:00-04:00".to_owned(),
-            subject: subject.to_owned(),
-            web_url: None,
-        };
+        let commit =
+            |hash: &str, short_hash: &str, parents: &[&str], subject: &str| GitCommitGraphCommit {
+                hash: hash.to_owned(),
+                short_hash: short_hash.to_owned(),
+                parents: parents.iter().map(|parent| (*parent).to_owned()).collect(),
+                author_name: "Ada Lovelace".to_owned(),
+                author_timestamp: "2026-07-03T12:00:00-04:00".to_owned(),
+                subject: subject.to_owned(),
+                web_url: None,
+            };
         let line = |hash: &str, short_hash: &str, parents: &str, subject: &str| {
             let written = "Ada Lovelace\u{1F}2026-07-03T12:00:00-04:00";
             format!("{hash}\u{1F}{short_hash}\u{1F}{parents}\u{1F}{written}\u{1F}{subject}")
@@ -185,7 +195,10 @@ mod tests {
         for nothing in ["", "\n  \n"] {
             assert_eq!(parse_commit_graph_log(nothing), []);
         }
-        let (second, first) = (line("c2", "c2", "c1", "second"), line("c1", "c1", "", "first"));
+        let (second, first) = (
+            line("c2", "c2", "c1", "second"),
+            line("c1", "c1", "", "first"),
+        );
         for end in ["\n", "\r\n"] {
             assert_eq!(
                 parse_commit_graph_log(&format!("{second}{end}{first}{end}")),
@@ -213,7 +226,12 @@ mod tests {
     }
 
     /// What a case answers after the read of HEAD, how it asks for commits, and the base it reports.
-    type Case<'a> = (&'a [Option<&'a str>], Option<f64>, &'a [&'a str], Option<&'a str>);
+    type Case<'a> = (
+        &'a [Option<&'a str>],
+        Option<f64>,
+        &'a [&'a str],
+        Option<&'a str>,
+    );
 
     #[tokio::test]
     async fn asks_for_less_until_git_answers() {
@@ -305,10 +323,16 @@ mod tests {
         let graph = fake.git.get_commit_graph(&input(folder)).await;
         assert_eq!(graph.tip_hash.as_deref(), Some("tip"));
         assert_eq!(graph.current_branch.as_deref(), Some("task"));
-        assert!(graph.commits.is_empty() && graph.base_hash.is_none() && graph.merge_base_hash.is_none());
+        assert!(
+            graph.commits.is_empty()
+                && graph.base_hash.is_none()
+                && graph.merge_base_hash.is_none()
+        );
 
         let missing = fake.git.get_commit_graph(&input("/no/such")).await;
-        assert!(missing.tip_hash.is_none() && missing.current_branch.is_none() && !missing.truncated);
+        assert!(
+            missing.tip_hash.is_none() && missing.current_branch.is_none() && !missing.truncated
+        );
     }
 
     // runs-here: it starts only git, in a repository of its own.

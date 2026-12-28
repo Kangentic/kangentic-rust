@@ -7,7 +7,8 @@ use std::rc::{Rc, Weak};
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    SerializedWorkspaceWindowKind as WindowKind, SerializedWorkspaceWindowState as WindowState, Session,
+    SerializedWorkspaceWindowKind as WindowKind, SerializedWorkspaceWindowState as WindowState,
+    Session,
 };
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
 use kangentic_ui_hooks::use_agent_drive_veil::{
@@ -22,7 +23,8 @@ use kangentic_ui_hooks::use_focused_sessions_sync::{
     use_focused_sessions_sync,
 };
 use kangentic_ui_hooks::use_mobile_terminal_streams_sync::{
-    MobileStreamsPage, MobileStreamsWindow, follow_mobile_terminal_streams, use_mobile_terminal_streams_sync,
+    MobileStreamsPage, MobileStreamsWindow, follow_mobile_terminal_streams,
+    use_mobile_terminal_streams_sync,
 };
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_stores::project_cache::ProjectCache;
@@ -37,8 +39,8 @@ use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::parked_terminals::ParkedTerminals;
 use kangentic_ui_utils_text::terminal_webgl::{
-    AttachWebglOptions, DEFAULT_RETRY_DELAYS_MS, TerminalRendererType, WEBGL_ATTACH_BUDGET, WebglAddon,
-    WebglAttachments,
+    AttachWebglOptions, DEFAULT_RETRY_DELAYS_MS, TerminalRendererType, WEBGL_ATTACH_BUDGET,
+    WebglAddon, WebglAttachments,
 };
 use serde_json::{Value, json};
 
@@ -67,11 +69,16 @@ fn a_phones_terminals_are_known() {
     check("mobile-terminal-streams", |case| {
         let window = Rc::new(FakeWindow::default());
         let sessions = Store::<SessionState>::default();
-        sessions.set(|state| state.mobile_terminal_streamed_session_ids = Shared::new(case.argument(0)));
+        sessions.set(|state| {
+            state.mobile_terminal_streamed_session_ids = Shared::new(case.argument(0))
+        });
         let notes = Rc::clone(&window);
         let _writes = sessions.subscribe(move |state, changed| {
             if changed.contains(&SessionField::MobileTerminalStreamedSessionIds) {
-                notes.note(json!(["streamed", *state.mobile_terminal_streamed_session_ids]));
+                notes.note(json!([
+                    "streamed",
+                    *state.mobile_terminal_streamed_session_ids
+                ]));
             }
         });
         let page = MobileStreamsPage {
@@ -288,7 +295,8 @@ impl Pane {
 
     fn draw(&self) {
         let session_id = self.session_id.borrow().clone();
-        let drawn = AgentDriveVeilDrawn::read(&self.page, session_id.as_deref(), self.is_offscreen.get());
+        let drawn =
+            AgentDriveVeilDrawn::read(&self.page, session_id.as_deref(), self.is_offscreen.get());
         let state = json!(self.veil.state(&drawn));
         if self.shown.replace(state.clone()) != state {
             self.window.note(json!(["shows", state]));
@@ -313,9 +321,11 @@ fn a_driven_pane_shows_its_mark() {
         };
         let running = [json!({ "id": "s1" }), json!({ "id": "s2" })];
         let running: Vec<Session> = running.iter().map(session).collect();
-        page.sessions.set(|state| state.sessions = rows(running).into());
+        page.sessions
+            .set(|state| state.sessions = rows(running).into());
         if let Some(activity) = start.get("activity") {
-            page.sessions.set(|state| state.session_activity = read(activity));
+            page.sessions
+                .set(|state| state.session_activity = read(activity));
         }
         page.drives.set(|state| {
             for id in start["driving"].as_array().into_iter().flatten() {
@@ -327,7 +337,9 @@ fn a_driven_pane_shows_its_mark() {
                 }
             }
         });
-        let session_id = start.get("session").map_or(Some("s1".to_owned()), maybe_text);
+        let session_id = start
+            .get("session")
+            .map_or(Some("s1".to_owned()), maybe_text);
         let mounted: RefCell<Option<Rc<Pane>>> = RefCell::default();
         let pane = || mounted.borrow().clone().unwrap();
         let steps: Vec<Vec<Value>> = case.argument(1);
@@ -348,7 +360,10 @@ fn a_driven_pane_shows_its_mark() {
                     page.drives
                         .set(|state| state.set_agent_driving(&id.unwrap(), is_driving, None));
                 }
-                "interrupt" => drop(page.drives.set(|state| state.note_user_interrupt(&id.unwrap()))),
+                "interrupt" => drop(
+                    page.drives
+                        .set(|state| state.note_user_interrupt(&id.unwrap())),
+                ),
                 "activity" => {
                     page.sessions
                         .set(|state| state.session_activity = read(&values[0]));
@@ -446,7 +461,8 @@ impl Layout {
             following: OnceCell::new(),
         });
         let draws: Weak<Self> = Rc::downgrade(&layout);
-        let redraw = window.redraws(move || draws.upgrade().iter().for_each(|layout| layout.draw()));
+        let redraw =
+            window.redraws(move || draws.upgrade().iter().for_each(|layout| layout.draw()));
         fn each<S: State>(store: &Store<S>, redraw: &Changed) -> Subscription {
             let redraw = Rc::clone(redraw);
             store.subscribe(move |_, _| redraw())
@@ -561,7 +577,8 @@ fn the_terminals_on_screen_get_their_output() {
                 })),
             };
             let attached = webgl.attach(&id, options);
-            open.borrow_mut().insert(id, [revealed, refocused, attached]);
+            open.borrow_mut()
+                .insert(id, [revealed, refocused, attached]);
         };
         // They come with the scene, so what they do is part of its first step.
         read::<Vec<String>>(&start["terminals"])
@@ -659,7 +676,10 @@ fn the_hooks_that_keep_up_are_drawn() {
         updates: updates_of(&window),
         projects: ProjectCache::default(),
     };
-    draw_twice(|dom| dom.with_root_context(pushes), use_agent_driven_invalidation);
+    draw_twice(
+        |dom| dom.with_root_context(pushes),
+        use_agent_driven_invalidation,
+    );
 
     let veil = AgentDriveVeilPage {
         timers: Rc::clone(&window) as _,

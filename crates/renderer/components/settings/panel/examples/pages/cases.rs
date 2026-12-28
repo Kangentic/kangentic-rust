@@ -8,8 +8,14 @@ pub fn plain(value: Value) -> Value {
     let is_missing = |member: &Value| member["$js"] == "undefined";
     match value {
         Value::Object(members) => {
-            let members = members.into_iter().filter(|(_, member)| !is_missing(member));
-            Value::Object(members.map(|(name, member)| (name, plain(member))).collect())
+            let members = members
+                .into_iter()
+                .filter(|(_, member)| !is_missing(member));
+            Value::Object(
+                members
+                    .map(|(name, member)| (name, plain(member)))
+                    .collect(),
+            )
         }
         Value::Array(items) => Value::Array(items.into_iter().map(plain).collect()),
         other => other,

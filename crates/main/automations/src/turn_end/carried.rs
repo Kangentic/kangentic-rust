@@ -77,8 +77,9 @@ pub fn reads_carried_turn(
         return false;
     };
     let zone = TimeZone::system();
-    let is_before_visit = visit_started_at
-        .is_some_and(|visit| parse_date(&carried.position.started_at, &zone) < parse_date(visit, &zone));
+    let is_before_visit = visit_started_at.is_some_and(|visit| {
+        parse_date(&carried.position.started_at, &zone) < parse_date(visit, &zone)
+    });
     messages.is_empty()
         && !is_before_visit
         && record_agent_session_id == Some(carried.position.agent_session_id.as_str())
@@ -111,7 +112,12 @@ impl CarriedTurns {
     }
 
     /// `carryInterruptedTurn`: the next session goes on with the turn of the last one.
-    pub fn carry(&self, sessions: &SessionRepository<'_>, from_record_id: &str, to_record_id: &str) {
+    pub fn carry(
+        &self,
+        sessions: &SessionRepository<'_>,
+        from_record_id: &str,
+        to_record_id: &str,
+    ) {
         match sessions.carry_open_turn(from_record_id, to_record_id) {
             Ok(None) => {}
             Ok(Some(carried)) => tracing::info!(
@@ -126,7 +132,11 @@ impl CarriedTurns {
 
     /// `takeCarriedOwnerTurn`: the turn the session goes on with. It is given once.
     #[must_use]
-    pub fn take(&self, sessions: &SessionRepository<'_>, session_id: &str) -> Option<CarriedOwnerTurn> {
+    pub fn take(
+        &self,
+        sessions: &SessionRepository<'_>,
+        session_id: &str,
+    ) -> Option<CarriedOwnerTurn> {
         sessions
             .take_carried_owner_turn(session_id)
             .unwrap_or_else(|error| {
@@ -151,7 +161,10 @@ impl CarriedTurns {
         carried: Option<&CarriedOwnerTurn>,
         visit_started_at: Option<&str>,
     ) -> UserMessageRead {
-        let own_read = self.reader.user_messages(turn, AGENT_REPLY_TIMEOUT_MS, &[]).await;
+        let own_read = self
+            .reader
+            .user_messages(turn, AGENT_REPLY_TIMEOUT_MS, &[])
+            .await;
         let Some(carried) = carried else {
             return own_read;
         };
@@ -163,7 +176,12 @@ impl CarriedTurns {
             }
         };
         let short_id = short(&turn.session_id);
-        if !reads_carried_turn(&own_read, carried, visit_started_at, conversation.as_deref()) {
+        if !reads_carried_turn(
+            &own_read,
+            carried,
+            visit_started_at,
+            conversation.as_deref(),
+        ) {
             tracing::info!(
                 "[turn-end] Dropped the turn a restart cut off for session {short_id}: this turn decides on its own."
             );
@@ -177,7 +195,9 @@ impl CarriedTurns {
             .reader
             .user_messages(&whole_turn, AGENT_REPLY_TIMEOUT_MS, &carried.record_ids)
             .await;
-        tracing::info!("[turn-end] Read session {short_id}'s messages from the turn a restart cut off.");
+        tracing::info!(
+            "[turn-end] Read session {short_id}'s messages from the turn a restart cut off."
+        );
         match read {
             UserMessageRead::Readable {
                 messages,
@@ -195,6 +215,8 @@ impl CarriedTurns {
 
 impl fmt::Debug for CarriedTurns {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("CarriedTurns").finish_non_exhaustive()
+        formatter
+            .debug_struct("CarriedTurns")
+            .finish_non_exhaustive()
     }
 }

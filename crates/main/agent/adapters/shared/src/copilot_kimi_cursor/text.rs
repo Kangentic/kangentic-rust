@@ -41,7 +41,8 @@ pub fn first_units(text: &str, units: usize) -> String {
 
 /// A prompt as one argument. A shell of Windows cannot be trusted with a double quote inside one.
 pub fn prompt_argument(prompt: &str, shell: Option<&str>, platform: Platform) -> String {
-    let swaps_quotes = filled(shell).map_or(platform.is_windows(), |shell| !is_unix_like_shell(shell));
+    let swaps_quotes =
+        filled(shell).map_or(platform.is_windows(), |shell| !is_unix_like_shell(shell));
     if swaps_quotes {
         quote_multiline_arg(&prompt.replace('"', "'"), shell, platform)
     } else {

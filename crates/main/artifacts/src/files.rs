@@ -126,12 +126,16 @@ pub trait ArtifactFs: Send + Sync {
 /// The name of the folder a save is written to before it takes its place.
 pub(crate) fn staging_name(machine: &Machine, base: &str) -> Result<String> {
     let now = machine.now_ms();
-    Ok(format!(".{base}.staging-{now:x}-{}", machine.random_hex::<5>()?))
+    Ok(format!(
+        ".{base}.staging-{now:x}-{}",
+        machine.random_hex::<5>()?
+    ))
 }
 
 #[expect(clippy::expect_used, reason = "the pattern is a constant")]
 static STAGING_FOLDER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^\.[^\n\r\u{2028}\u{2029}]*\.staging-([0-9a-f]+)-[0-9a-f]+$").expect("a constant pattern")
+    Regex::new(r"^\.[^\n\r\u{2028}\u{2029}]*\.staging-([0-9a-f]+)-[0-9a-f]+$")
+        .expect("a constant pattern")
 });
 
 /// How old a staging folder is before it counts as left behind by a quit.
@@ -202,5 +206,7 @@ pub fn is_inside_root(platform: Platform, root: &str, candidate: &str) -> bool {
 /// `Refused a path outside the artifacts folder: <name>`
 #[track_caller]
 pub(crate) fn outside_folder(folder: &str, name: &str) -> ArtifactError {
-    failed(&format!("Refused a path outside the {folder} folder: {name}"))
+    failed(&format!(
+        "Refused a path outside the {folder} folder: {name}"
+    ))
 }

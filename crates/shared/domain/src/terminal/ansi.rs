@@ -50,7 +50,11 @@ pub fn carry_for_partial_escape(partial: &str) -> String {
     if js::length(partial) <= MAX_CARRY_LENGTH {
         return partial.to_owned();
     }
-    let end = if partial.ends_with('\x1b') { "\x1b" } else { "" };
+    let end = if partial.ends_with('\x1b') {
+        "\x1b"
+    } else {
+        ""
+    };
     format!("{}{end}", js::first_units(partial, 2))
 }
 
@@ -133,7 +137,8 @@ fn without_links(text: &str) -> String {
         let address = &rest[start + START.len()..];
         let after = address.find(['\x07', '\x1b']).and_then(|end| {
             let end = &address[end..];
-            end.strip_prefix('\x07').or_else(|| end.strip_prefix("\x1b\\"))
+            end.strip_prefix('\x07')
+                .or_else(|| end.strip_prefix("\x1b\\"))
         });
         // One without an end stays. The next one starts after it.
         let kept = if after.is_some() {
@@ -253,7 +258,10 @@ mod tests {
             .replace("\r\n", "\n")
             .replace('\r', "\n");
         let lines = ORIGINAL.empty_lines.replace_all(&lines, "\n\n");
-        ORIGINAL.line_end_spaces.replace_all(&lines, "${1}").into_owned()
+        ORIGINAL
+            .line_end_spaces
+            .replace_all(&lines, "${1}")
+            .into_owned()
     }
 
     fn first<'text>(pattern: &Regex, text: &'text str) -> &'text str {

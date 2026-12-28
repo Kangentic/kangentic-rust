@@ -90,7 +90,10 @@ fn upload_ids_of(tool: &str, value: Option<Value>) -> Result<Vec<String>, String
 
 /// The project the call is about: the one it names, or the one that is open on the desktop.
 fn project_of(app: &PhoneApp, params: &Map<String, Value>) -> Option<String> {
-    let named = params.get("project").and_then(Value::as_str).map(str::to_owned);
+    let named = params
+        .get("project")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     // An empty name counts as named, and is no project.
     named
         .or_else(|| app.actions.tools.open_project())
@@ -126,7 +129,9 @@ pub async fn board_tool(
         return Ok(Answer::refused("\"params\" must be an object"));
     };
     let raw_upload_ids = params.shift_remove("uploadIds");
-    let has_paths = params.get("attachments").is_some_and(|paths| !paths.is_null());
+    let has_paths = params
+        .get("attachments")
+        .is_some_and(|paths| !paths.is_null());
     if has_paths && ATTACHING_TOOLS.contains(&&*tool) {
         return Ok(Answer::refused(
             "A phone cannot attach files by path; upload them and pass \"uploadIds\"",

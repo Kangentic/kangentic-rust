@@ -6,10 +6,14 @@ use kangentic_i18n::t;
 use kangentic_protocol::capabilities::levels::MobileAccessLevel;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::crypto::cipher_state::CipherState;
-use kangentic_protocol::crypto::handshake::{PairingResponderOptions, create_pairing_responder_handshake};
+use kangentic_protocol::crypto::handshake::{
+    PairingResponderOptions, create_pairing_responder_handshake,
+};
 use kangentic_protocol::crypto::primitives::{X25519KeyPair, bytes_to_hex};
 use kangentic_protocol::crypto::random::{RandomError, RandomSource};
-use kangentic_protocol::crypto::sas::{ShortAuthenticationString, derive_short_authentication_string};
+use kangentic_protocol::crypto::sas::{
+    ShortAuthenticationString, derive_short_authentication_string,
+};
 use kangentic_protocol::pairing::confirm::open_pairing_confirm;
 use kangentic_protocol::transport::{Transport, Unsubscribe};
 use kangentic_protocol::version::PROTOCOL_VERSION;
@@ -204,7 +208,11 @@ impl PairingService {
     pub fn start(&self, transport: Arc<dyn Transport>) -> Result<(), PairingError> {
         {
             let mut state = self.0.state();
-            let expires_at = state.token.as_ref().ok_or(PairingError::NotMinted)?.expires_at;
+            let expires_at = state
+                .token
+                .as_ref()
+                .ok_or(PairingError::NotMinted)?
+                .expires_at;
             if state.phase != PairingPhase::Idle {
                 return Err(PairingError::AlreadyStarted(state.phase));
             }
@@ -245,7 +253,9 @@ impl Shared {
         let reason = t!("Timed out waiting for your phone. Pair again.");
         let shared = Arc::downgrade(shared);
         state.timers.arm((), delay_ms, move |timer| {
-            let Some(shared) = shared.upgrade() else { return };
+            let Some(shared) = shared.upgrade() else {
+                return;
+            };
             let counts = shared.state().timers.take(&(), timer);
             if counts {
                 shared.end(PairingEvent::Failed { reason });
@@ -324,7 +334,9 @@ impl Shared {
             Ok(response) => response,
             Err(error) => {
                 let failure = Failure::of(&error);
-                parts.reports.report(BridgeReport::at("pairing_write", failure));
+                parts
+                    .reports
+                    .report(BridgeReport::at("pairing_write", failure));
                 return Next::Fail(t!("Pairing handshake failed to construct the response"));
             }
         };

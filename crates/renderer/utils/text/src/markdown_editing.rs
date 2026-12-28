@@ -105,7 +105,12 @@ pub fn continue_list_on_enter(value: &str, caret: usize) -> Option<MarkdownEdit>
 
 /// Tab in a list, or Shift+Tab with `outdent`: moves every selected line by two spaces.
 #[must_use]
-pub fn indent_list_selection(value: &str, start: usize, end: usize, outdent: bool) -> Option<MarkdownEdit> {
+pub fn indent_list_selection(
+    value: &str,
+    start: usize,
+    end: usize,
+    outdent: bool,
+) -> Option<MarkdownEdit> {
     let units = Units::new(value);
     let range_start = units.line_start(start);
     let range_end = units.line_end(start.max(end));
@@ -209,7 +214,8 @@ pub fn link_selection(value: &str, start: usize, end: usize) -> MarkdownEdit {
     }
 }
 
-static ABSOLUTE_URL: LazyLock<Regex> = LazyLock::new(|| pattern(r"\A[A-Za-z][A-Za-z0-9+.\-]*://N+\z"));
+static ABSOLUTE_URL: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"\A[A-Za-z][A-Za-z0-9+.\-]*://N+\z"));
 
 #[must_use]
 pub fn is_single_line_absolute_url(text: &str) -> bool {
@@ -219,7 +225,12 @@ pub fn is_single_line_absolute_url(text: &str) -> bool {
 
 /// A URL pasted over selected text links that text.
 #[must_use]
-pub fn link_from_pasted_url(value: &str, start: usize, end: usize, pasted: &str) -> Option<MarkdownEdit> {
+pub fn link_from_pasted_url(
+    value: &str,
+    start: usize,
+    end: usize,
+    pasted: &str,
+) -> Option<MarkdownEdit> {
     if start == end || !is_single_line_absolute_url(pasted) {
         return None;
     }
@@ -235,8 +246,9 @@ pub fn link_from_pasted_url(value: &str, start: usize, end: usize, pasted: &str)
     })
 }
 
-static STRUCTURAL_HTML_TAG: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"(?i-u)<(?:a|h[1-6]|ul|ol|li|pre|code|table|blockquote|strong|b|em|i)\b"));
+static STRUCTURAL_HTML_TAG: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"(?i-u)<(?:a|h[1-6]|ul|ol|li|pre|code|table|blockquote|strong|b|em|i)\b")
+});
 
 /// Whether pasted HTML holds structure that its plain text would lose.
 #[must_use]
@@ -258,7 +270,11 @@ pub trait TextArea {
 }
 
 /// Does an edit. `on_change` gets the new value only when the browser's own command did nothing.
-pub fn apply_textarea_edit(textarea: &impl TextArea, edit: &MarkdownEdit, on_change: impl FnOnce(String)) {
+pub fn apply_textarea_edit(
+    textarea: &impl TextArea,
+    edit: &MarkdownEdit,
+    on_change: impl FnOnce(String),
+) {
     textarea.focus();
     // `delete` with nothing selected would take the character before the caret.
     if edit.insert.is_empty() && edit.replace_start == edit.replace_end {

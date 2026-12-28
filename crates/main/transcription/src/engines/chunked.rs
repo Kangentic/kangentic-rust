@@ -11,8 +11,8 @@ use tokio::time::Instant;
 
 use super::offline::{LoadedOffline, load_offline};
 use super::{
-    BoxFuture, EngineError, EngineSession, ResolvedModel, RunningDecode, SessionOptions, TranscriptionEngine,
-    lock,
+    BoxFuture, EngineError, EngineSession, ResolvedModel, RunningDecode, SessionOptions,
+    TranscriptionEngine, lock,
 };
 use crate::pcm::concat_int16_to_float32;
 use crate::speech::{OfflineRecognizer, SpeechLibrary};
@@ -50,7 +50,10 @@ impl TranscriptionEngine for ChunkedOfflineEngine {
         )
     }
 
-    fn create_session(&self, options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError> {
+    fn create_session(
+        &self,
+        options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError> {
         let recognizer = lock(&self.recognizer)
             .clone()
             .ok_or(EngineError::NotLoaded("Chunked-offline live engine"))?;
@@ -120,7 +123,9 @@ async fn run_live_passes(session: Arc<ChunkedSession>, options: SessionOptions) 
             () = tokio::time::sleep(gap) => {}
         }
         let started = Instant::now();
-        let Some(pass) = session.start_pass() else { return };
+        let Some(pass) = session.start_pass() else {
+            return;
+        };
         // A failed pass shows nothing. The live text is only a preview.
         let text = pass.await.unwrap_or_default();
         {

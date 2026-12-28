@@ -31,12 +31,14 @@ pub(crate) fn owns_column_automations(entry: &Values) -> bool {
 #[must_use]
 pub fn merge_board_configs(team: &Values, local: &Values) -> Values {
     let mut merged = team.clone();
-    let team_columns = list(team.get("columns")).filter(|columns| columns.iter().all(Value::is_object));
+    let team_columns =
+        list(team.get("columns")).filter(|columns| columns.iter().all(Value::is_object));
     if team_columns.is_some() && list(local.get("columns")).is_some() {
         merged.insert("columns".to_owned(), merge_columns(team, local).into());
     }
-    let same_id =
-        |left: &Values, right: &Values| is_truthy(left.get("id")) && is_same(left.get("id"), right.get("id"));
+    let same_id = |left: &Values, right: &Values| {
+        is_truthy(left.get("id")) && is_same(left.get("id"), right.get("id"))
+    };
     merge_list(&mut merged, local, "actions", same_id);
     merge_list(&mut merged, local, "transitions", |left, right| {
         is_same(left.get("from"), right.get("from")) && is_same(left.get("to"), right.get("to"))
@@ -82,7 +84,10 @@ fn merge_columns(team: &Values, local: &Values) -> Vec<Value> {
         let is_used = used_ids.iter().any(|used| is_same(Some(used), id));
         !is_used && text(entry.get("name")).is_some()
     });
-    let mut columns: Vec<Value> = merged.into_iter().map(|(column, _)| column.into()).collect();
+    let mut columns: Vec<Value> = merged
+        .into_iter()
+        .map(|(column, _)| column.into())
+        .collect();
     let done = columns
         .iter()
         .position(|column| text(column.get("role")) == Some("done"));
@@ -93,7 +98,11 @@ fn merge_columns(team: &Values, local: &Values) -> Vec<Value> {
 
 /// The team's file names a column by the team's name for it. Where the local file renames one, its name goes into
 /// what came from the team, so that it still finds the column.
-fn rename_team_pointers(column: &mut Values, entry: Option<&Values>, local_names: &HashMap<&str, &str>) {
+fn rename_team_pointers(
+    column: &mut Values,
+    entry: Option<&Values>,
+    local_names: &HashMap<&str, &str>,
+) {
     let local_name = |name: Option<&Value>| local_names.get(text(name)?).copied();
     if !entry.is_some_and(|entry| entry.contains_key("planExitTarget"))
         && let Some(name) = local_name(column.get("planExitTarget"))
@@ -117,15 +126,24 @@ fn rename_team_pointers(column: &mut Values, entry: Option<&Values>, local_names
 }
 
 /// Puts each local entry in the place of the team's that `is_match` finds, or after the last.
-fn merge_list(merged: &mut Values, local: &Values, key: &str, is_match: impl Fn(&Values, &Values) -> bool) {
+fn merge_list(
+    merged: &mut Values,
+    local: &Values,
+    key: &str,
+    is_match: impl Fn(&Values, &Values) -> bool,
+) {
     let team = merged.get(key);
-    let is_readable = is_nothing(team) || list(team).is_some_and(|team| team.iter().all(Value::is_object));
+    let is_readable =
+        is_nothing(team) || list(team).is_some_and(|team| team.iter().all(Value::is_object));
     if !is_readable || list(local.get(key)).is_none() {
         return;
     }
     let mut entries: Vec<Values> = objects(team).cloned().collect();
     for entry in objects(local.get(key)) {
-        match entries.iter_mut().find(|candidate| is_match(candidate, entry)) {
+        match entries
+            .iter_mut()
+            .find(|candidate| is_match(candidate, entry))
+        {
             Some(candidate) => candidate.clone_from(entry),
             None => entries.push(entry.clone()),
         }

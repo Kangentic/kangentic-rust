@@ -25,7 +25,9 @@ impl PortProbe for LoopbackProbe {
                     || connects((Ipv6Addr::LOCALHOST, port).into()).await;
                 !answered && TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await.is_ok()
             };
-            tokio::time::timeout(PROBE_TIMEOUT, probe).await.unwrap_or(false)
+            tokio::time::timeout(PROBE_TIMEOUT, probe)
+                .await
+                .unwrap_or(false)
         }
         .boxed()
     }
@@ -52,8 +54,8 @@ mod refuse_at_once {
 
     use tokio::net::TcpSocket;
     use windows::Win32::Networking::WinSock::{
-        SIO_TCP_INITIAL_RTO, SOCKET, TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS, TCP_INITIAL_RTO_PARAMETERS,
-        WSAIoctl,
+        SIO_TCP_INITIAL_RTO, SOCKET, TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS,
+        TCP_INITIAL_RTO_PARAMETERS, WSAIoctl,
     };
 
     pub(super) fn set(socket: &TcpSocket) {

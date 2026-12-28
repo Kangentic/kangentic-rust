@@ -35,8 +35,12 @@ pub enum KnowledgeGraphDetailBackTarget {
 fn back_text(target: Option<&KnowledgeGraphDetailBackTarget>) -> String {
     match target {
         None => t!("Back to where you were"),
-        Some(KnowledgeGraphDetailBackTarget::Conversation(title)) => t!("Back to {title}", title = title),
-        Some(KnowledgeGraphDetailBackTarget::PreviousConversation) => t!("Back to the previous conversation"),
+        Some(KnowledgeGraphDetailBackTarget::Conversation(title)) => {
+            t!("Back to {title}", title = title)
+        }
+        Some(KnowledgeGraphDetailBackTarget::PreviousConversation) => {
+            t!("Back to the previous conversation")
+        }
         Some(KnowledgeGraphDetailBackTarget::Chat) => t!("Back to the chat"),
     }
 }
@@ -90,7 +94,10 @@ fn use_task_summary(task_id: Option<String>, node_project_id: Option<String>) ->
     let asked = task_id
         .filter(is_some_text)
         .zip(node_project_id.or(shown).filter(is_some_text))
-        .map(|(task_id, project_id)| TaskSummary { project_id, task_id });
+        .map(|(task_id, project_id)| TaskSummary {
+            project_id,
+            task_id,
+        });
     let mut read = use_signal(|| None::<(TaskSummary, Option<String>)>);
     use_effect_on(asked.clone(), move |asked| {
         let asked = asked.clone()?;
@@ -238,8 +245,13 @@ pub fn KnowledgeGraphNodeDetail(
         t!("Narrow the map to this conversation and everything it links to"),
     );
     let opened = node.clone();
-    let open = use_callback(move |()| open_conversation_for_node(&app, &opened, node_project_id.clone()));
-    let keys = unique_keys(neighbors.iter().map(|neighbor| neighbor.node.doc_key.as_str()));
+    let open =
+        use_callback(move |()| open_conversation_for_node(&app, &opened, node_project_id.clone()));
+    let keys = unique_keys(
+        neighbors
+            .iter()
+            .map(|neighbor| neighbor.node.doc_key.as_str()),
+    );
     rsx! {
         aside {
             class: "w-full h-full overflow-y-auto flex flex-col",

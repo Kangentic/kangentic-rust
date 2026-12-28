@@ -23,7 +23,9 @@ use kangentic_agent_claude::claude::cli_run::ClaudeCli;
 use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
 use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptLocator;
 use kangentic_agent_claude_sessions::claude::ClaudeServices;
-use kangentic_agent_claude_sessions::claude::model_picker_probe::{LAST_SCAN_FILE_NAME, ProbeTimings};
+use kangentic_agent_claude_sessions::claude::model_picker_probe::{
+    LAST_SCAN_FILE_NAME, ProbeTimings,
+};
 use kangentic_agent_codex::{self as codex_aider, codex::CodexServices};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
@@ -110,7 +112,9 @@ impl BootSettle for NothingStarts {
 }
 
 pub fn no_terminal() -> OffMainPtySpawner {
-    Arc::new(|_, _, _| Box::pin(async { Err(PtyError::Failed("the core opens no terminal".to_owned())) }))
+    Arc::new(|_, _, _| {
+        Box::pin(async { Err(PtyError::Failed("the core opens no terminal".to_owned())) })
+    })
 }
 
 /// What the agents take for the user's home, an empty folder of the core's own.
@@ -120,9 +124,16 @@ pub fn home_folder(data_folder: &Path) -> String {
 
 impl AgentSide {
     /// `boot` says when the start has calmed down.
-    pub fn new(starting: &Starting, data_folder: &Path, boot: Arc<dyn BootSettle>) -> io::Result<Self> {
+    pub fn new(
+        starting: &Starting,
+        data_folder: &Path,
+        boot: Arc<dyn BootSettle>,
+    ) -> io::Result<Self> {
         let platform = Platform::current();
-        let (off_main, temp) = (Arc::clone(&starting.off_main), starting.temp_directory.clone());
+        let (off_main, temp) = (
+            Arc::clone(&starting.off_main),
+            starting.temp_directory.clone(),
+        );
         let SeenByAgents {
             home,
             environment,
@@ -135,7 +146,8 @@ impl AgentSide {
         let targets = CliTargets::new(off_main.clone(), distros.clone(), tags, platform);
         let relays = RunRelays::default();
         let relay = relays.clone();
-        let relay = Arc::new(move |directory: &str, events_path: &str| relay.start(directory, events_path));
+        let relay =
+            Arc::new(move |directory: &str, events_path: &str| relay.start(directory, events_path));
         let targets = Arc::new(targets.with_environment(environment.clone()));
         let mut detection = DetectionServices::new(
             Arc::new(SystemFiles),
@@ -372,7 +384,11 @@ impl AgentSide {
             kilo,
         };
         let registry: Arc<AgentRegistry> = Arc::new(registry.into());
-        let list = AgentList::new(AgentListParts::new(Arc::clone(&registry), &for_the_list, boot));
+        let list = AgentList::new(AgentListParts::new(
+            Arc::clone(&registry),
+            &for_the_list,
+            boot,
+        ));
         Ok(Self {
             homes: OwnHomes::at_the_start(&registry, data_folder, starting.login_shell.clone()),
             registry,
@@ -604,7 +620,9 @@ mod tests {
         ];
         assert_eq!(
             read,
-            expected.map(|(name, parts)| (name, parts.to_owned())).into()
+            expected
+                .map(|(name, parts)| (name, parts.to_owned()))
+                .into()
         );
     }
 }

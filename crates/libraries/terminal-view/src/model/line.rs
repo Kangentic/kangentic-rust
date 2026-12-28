@@ -233,7 +233,8 @@ impl Line {
             text.push_str(self.combined.get(column).map_or("", String::as_str));
         } else if content & content::CODEPOINT_MASK != 0 {
             text.push(
-                char::from_u32(content & content::CODEPOINT_MASK).unwrap_or(char::REPLACEMENT_CHARACTER),
+                char::from_u32(content & content::CODEPOINT_MASK)
+                    .unwrap_or(char::REPLACEMENT_CHARACTER),
             );
         }
     }
@@ -431,7 +432,10 @@ impl Line {
     ) -> usize {
         let room = room.min(self.columns.saturating_sub(column));
         let run = &run[..run.len().min(room)];
-        let written = run.iter().position(|code| !code.is_ascii()).unwrap_or(run.len());
+        let written = run
+            .iter()
+            .position(|code| !code.is_ascii())
+            .unwrap_or(run.len());
         if written == 0 {
             return 0;
         }
@@ -449,7 +453,8 @@ impl Line {
         }
         self.cells.extend(after.iter().map(printed));
         if attributes.bg & bg_flag::HAS_EXTENDED != 0 {
-            (column..column + written).for_each(|index| self.extended.set(index, attributes.extended));
+            (column..column + written)
+                .for_each(|index| self.extended.set(index, attributes.extended));
         }
         written
     }

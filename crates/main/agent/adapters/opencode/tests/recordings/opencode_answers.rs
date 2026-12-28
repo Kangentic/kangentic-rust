@@ -60,7 +60,8 @@ fn builds_a_run_as_the_original() {
 
 /// What a run prints that answers `text` in `session`.
 fn answer(session: &str, text: &str) -> String {
-    let part = json!({ "type": "text", "sessionID": session, "part": { "type": "text", "text": text } });
+    let part =
+        json!({ "type": "text", "sessionID": session, "part": { "type": "text", "text": text } });
     let start = json!({ "type": "step_start", "sessionID": session, "part": {} });
     format!("{start}\n{part}\n")
 }
@@ -69,7 +70,12 @@ fn answer(session: &str, text: &str) -> String {
 fn adapter(version: &str, prints: &[String]) -> (Bench, OpenCodeAdapter) {
     let bench = Bench::new(Platform::Linux, variables([("PATH", "/usr/bin")]));
     bench.disk.put(CLI, "");
-    bench.programs.answers.lock().unwrap().push_back(printed(version));
+    bench
+        .programs
+        .answers
+        .lock()
+        .unwrap()
+        .push_back(printed(version));
     let prints = prints.iter().map(|text| (text.clone(), 0));
     bench.replays.prints.lock().unwrap().extend(prints);
     let adapter = OpenCodeAdapter::new(bench.services.clone());
@@ -97,7 +103,13 @@ async fn deletes_the_session_of_an_answer() {
         effort: Some("high"),
         ..AnswerOptions::default()
     };
-    let run = adapter.answer_from_context("2 + 2?".to_owned(), CLI, "/work", Some("stub/model"), options);
+    let run = adapter.answer_from_context(
+        "2 + 2?".to_owned(),
+        CLI,
+        "/work",
+        Some("stub/model"),
+        options,
+    );
     assert_eq!(is_send(run).await.unwrap(), "Four.");
     let started = started(&bench);
     let [run, delete] = &*started else {
@@ -121,10 +133,19 @@ async fn an_open_code_1_gets_no_config_and_names_a_task() {
         "1.18.31",
         &[answer(SESSION, "\"Fix the login\"\n"), String::new()],
     );
-    let title = adapter.summarize("The login fails", CLI, "/work", None, AnswerOptions::default());
+    let title = adapter.summarize(
+        "The login fails",
+        CLI,
+        "/work",
+        None,
+        AnswerOptions::default(),
+    );
     assert_eq!(is_send(title).await.unwrap(), "Fix the login");
     let started = started(&bench);
-    assert_eq!(started[0].args.join(" "), "run --agent plan --format json --pure");
+    assert_eq!(
+        started[0].args.join(" "),
+        "run --agent plan --format json --pure"
+    );
     assert!(started[0].stdin().contains("The login fails"));
     assert_eq!(config(&started[0]), None);
     assert_eq!(started[1].args, ["session", "delete", SESSION]);
@@ -134,7 +155,13 @@ async fn an_open_code_1_gets_no_config_and_names_a_task() {
 async fn deletes_nothing_when_the_id_is_none() {
     for id in ["ses_a b", "ses_a;b", "../ses", "--x=1", "ses\"a", ""] {
         let (bench, adapter) = adapter("v2.4.5", &[answer(id, "Four.")]);
-        let run = adapter.answer_from_context("?".to_owned(), CLI, "/work", None, AnswerOptions::default());
+        let run = adapter.answer_from_context(
+            "?".to_owned(),
+            CLI,
+            "/work",
+            None,
+            AnswerOptions::default(),
+        );
         assert_eq!(run.await.unwrap(), "Four.");
         assert_eq!(started(&bench).len(), 1, "{id}");
     }
@@ -144,10 +171,12 @@ async fn deletes_nothing_when_the_id_is_none() {
 #[tokio::test]
 async fn deletes_the_session_of_a_run_that_failed() {
     let (bench, adapter) = adapter("v2.4.5", &[]);
-    let failed = json!({ "type": "error", "sessionID": SESSION, "error": { "message": "No credits" } });
+    let failed =
+        json!({ "type": "error", "sessionID": SESSION, "error": { "message": "No credits" } });
     let prints = [(format!("{failed}\n"), 0), (String::new(), 0)];
     bench.replays.prints.lock().unwrap().extend(prints);
-    let run = adapter.answer_from_context("?".to_owned(), CLI, "/work", None, AnswerOptions::default());
+    let run =
+        adapter.answer_from_context("?".to_owned(), CLI, "/work", None, AnswerOptions::default());
     let error = run.await.unwrap_err();
     assert!(error.to_string().contains("No credits"), "{error}");
     assert_eq!(started(&bench).len(), 2);
@@ -194,7 +223,9 @@ async fn run_in_a_distro(run_directory: Option<&str>) -> (Bench, String) {
     let open = Arc::new(AtomicUsize::new(0));
     let (seen, opened) = (Arc::clone(&folders), Arc::clone(&open));
     bench.services.start_hook_inbox = Arc::new(move |folder, events| {
-        seen.lock().unwrap().push((folder.to_owned(), events.to_owned()));
+        seen.lock()
+            .unwrap()
+            .push((folder.to_owned(), events.to_owned()));
         opened.fetch_add(1, Ordering::Relaxed);
         Box::new(Inbox(Arc::clone(&opened)))
     });
@@ -228,7 +259,11 @@ async fn run_in_a_distro(run_directory: Option<&str>) -> (Bench, String) {
         "{}",
         command(&started[0])
     );
-    assert!(command(&started[1]).contains(SESSION), "{}", command(&started[1]));
+    assert!(
+        command(&started[1]).contains(SESSION),
+        "{}",
+        command(&started[1])
+    );
     (bench, folder.clone())
 }
 

@@ -32,9 +32,13 @@ fn turns_a_hook_into_event_lines_as_the_original() {
             input: &input,
             now_ms: NOW,
         };
-        let lines = Bridges.event_lines(&call, &|message| errors.borrow_mut().push(message.to_owned()));
+        let lines = Bridges.event_lines(&call, &|message| {
+            errors.borrow_mut().push(message.to_owned())
+        });
         let reply = event::hook_reply_from(&directives);
-        case.assert_returns(&json!({ "lines": lines, "errors": errors.into_inner(), "reply": reply }));
+        case.assert_returns(
+            &json!({ "lines": lines, "errors": errors.into_inner(), "reply": reply }),
+        );
     }
 }
 
@@ -139,9 +143,18 @@ impl FakeMachine {
     }
 
     fn run(&self, script: HookScript, arguments: &[&str], input: &str) {
-        let arguments: Vec<String> = arguments.iter().map(|argument| (*argument).to_owned()).collect();
-        run_script(self, Platform::Linux, script, &arguments, &mut input.as_bytes())
-            .expect("reads its input");
+        let arguments: Vec<String> = arguments
+            .iter()
+            .map(|argument| (*argument).to_owned())
+            .collect();
+        run_script(
+            self,
+            Platform::Linux,
+            script,
+            &arguments,
+            &mut input.as_bytes(),
+        )
+        .expect("reads its input");
     }
 }
 
@@ -155,7 +168,8 @@ impl HookMachine for FakeMachine {
     }
 
     fn read(&self, path: &str) -> io::Result<String> {
-        self.file(path).ok_or_else(|| io::ErrorKind::NotFound.into())
+        self.file(path)
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
     }
 
     fn write(&self, path: &str, text: &str) -> io::Result<()> {
@@ -266,7 +280,11 @@ fn a_failed_event_goes_to_the_error_log_beside_the_events() {
 #[test]
 fn a_status_replaces_the_one_before_and_a_hook_with_no_file_writes_nothing() {
     let machine = FakeMachine::with_file("/s/status.json", "longer than the next");
-    machine.run(HookScript::Status, &["/s/status.json"], "{\"a\":\"\u{e9}\"}");
+    machine.run(
+        HookScript::Status,
+        &["/s/status.json"],
+        "{\"a\":\"\u{e9}\"}",
+    );
     machine.run(HookScript::Status, &[], "{}");
     assert_eq!(
         machine.file("/s/status.json").as_deref(),
@@ -277,7 +295,10 @@ fn a_status_replaces_the_one_before_and_a_hook_with_no_file_writes_nothing() {
 
 /// A plan approval the decision allows: its spec, input and decision.
 fn approved_plan() -> (String, String, String) {
-    let case = recorded("hook-plan-approval").into_iter().next().expect("a case");
+    let case = recorded("hook-plan-approval")
+        .into_iter()
+        .next()
+        .expect("a case");
     let decision: Value = case.argument(2);
     (case.argument(0), case.argument(1), decision.to_string())
 }

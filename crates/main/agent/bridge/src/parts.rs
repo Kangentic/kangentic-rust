@@ -6,7 +6,9 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{ActivitySource, SessionParser};
 use kangentic_agent_launch::conversation::session_start_of_line;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_pty_lifecycle::lifecycle::session_id_manager::{FolderScan, FolderScanDone, SessionIdStrategy};
+use kangentic_pty_lifecycle::lifecycle::session_id_manager::{
+    FolderScan, FolderScanDone, SessionIdStrategy,
+};
 use kangentic_pty_lifecycle::readers::session_history_reader::{
     HistoryLookup, HistoryParser, SessionHistoryHook,
 };
@@ -123,7 +125,10 @@ pub(crate) struct History {
 }
 
 impl SessionHistoryHook for History {
-    fn locate(&self, lookup: HistoryLookup) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
+    fn locate(
+        &self,
+        lookup: HistoryLookup,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
         let locating = (self.locate)(lookup);
         Box::pin(async move { Ok(locating.await) })
     }
@@ -172,7 +177,8 @@ impl AgentRuntime for Runtime {
             activity: self.activity,
             idle_prompt_ends_open_turn: self.idle_prompt_ends_open_turn,
             from_hook: session_id.and_then(|session_id| session_id.from_hook),
-            follows_moves: session_id.is_some_and(|session_id| session_id.follows_session_start_moves),
+            follows_moves: session_id
+                .is_some_and(|session_id| session_id.follows_session_start_moves),
             session_start: self.session_start_parser(),
         })
     }
@@ -182,7 +188,8 @@ impl AgentRuntime for Runtime {
     }
 
     fn status_file(&self) -> Option<Rc<dyn StatusFileHook>> {
-        self.status_file.map(|status_file| Rc::new(status_file) as _)
+        self.status_file
+            .map(|status_file| Rc::new(status_file) as _)
     }
 
     fn session_start_parser(&self) -> Option<Reads<SessionStartReport>> {

@@ -2,7 +2,11 @@
 //! to a listener on this computer that stands in for Kangentic's server, with the cases of
 //! `tests/unit/mcp-relay-bridge.test.ts`.
 
-#![expect(clippy::expect_used, clippy::panic, reason = "a test fails by panicking")]
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -29,9 +33,16 @@ fn hook(script: &str) -> Command {
 }
 
 fn run(script: &str, arguments: &[&str], input: &str) -> Output {
-    let mut child = hook(script).args(arguments).spawn().expect("the hook starts");
+    let mut child = hook(script)
+        .args(arguments)
+        .spawn()
+        .expect("the hook starts");
     // A hook that has read enough may close its stdin first.
-    let _ = child.stdin.take().expect("a stdin").write_all(input.as_bytes());
+    let _ = child
+        .stdin
+        .take()
+        .expect("a stdin")
+        .write_all(input.as_bytes());
     child.wait_with_output().expect("the hook ends")
 }
 
@@ -48,7 +59,8 @@ fn an_event_lands_in_its_file_and_its_reply_on_stdout() {
     );
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(output.stdout, br#"{"decision":"allow"}"#);
-    let line: Value = serde_json::from_slice(&std::fs::read(&events).expect("the events")).expect("one line");
+    let line: Value =
+        serde_json::from_slice(&std::fs::read(&events).expect("the events")).expect("one line");
     assert_eq!(line["type"], "tool_end");
 }
 
@@ -83,7 +95,10 @@ fn a_design_edit_that_cannot_be_checked_is_refused() {
 fn an_unknown_hook_says_so() {
     let output = run("no-such-bridge", &[], "");
     assert_eq!(output.status.code(), Some(1));
-    assert_eq!(output.stderr, b"agent-hook: unknown hook \"no-such-bridge\"\n");
+    assert_eq!(
+        output.stderr,
+        b"agent-hook: unknown hook \"no-such-bridge\"\n"
+    );
 }
 
 #[derive(Clone)]
@@ -158,7 +173,8 @@ fn id_of(received: &Received) -> Value {
 
 /// Answers a call with the path it came to.
 fn echo(received: &Received, stream: &TcpStream) {
-    let answer = json!({ "jsonrpc": "2.0", "id": id_of(received), "result": { "url": received.path } });
+    let answer =
+        json!({ "jsonrpc": "2.0", "id": id_of(received), "result": { "url": received.path } });
     respond(stream, 200, &answer.to_string());
 }
 
@@ -183,7 +199,11 @@ impl Relay {
             }
         });
         let input = child.stdin.take();
-        Self { child, input, lines }
+        Self {
+            child,
+            input,
+            lines,
+        }
     }
 
     fn send_text(&mut self, text: &str) {
@@ -197,7 +217,9 @@ impl Relay {
     }
 
     fn line(&self) -> String {
-        self.lines.recv_timeout(PATIENCE).expect("an answer in time")
+        self.lines
+            .recv_timeout(PATIENCE)
+            .expect("an answer in time")
     }
 
     fn answer(&self) -> Value {
@@ -226,7 +248,10 @@ fn call(id: impl Into<Value>, method: &str) -> Value {
 fn error_message(answer: &Value, id: impl Into<Value>) -> String {
     assert_eq!(answer["id"], id.into(), "{answer}");
     assert_eq!(answer["error"]["code"], -32603, "{answer}");
-    answer["error"]["message"].as_str().expect("a message").to_owned()
+    answer["error"]["message"]
+        .as_str()
+        .expect("a message")
+        .to_owned()
 }
 
 // runs-here: it starts only this crate's own hook program, which ends with its stdin.
@@ -290,12 +315,13 @@ fn the_relay_answers_a_fast_call_while_a_slow_one_runs() {
 #[test]
 fn the_relay_answers_a_failed_call_with_an_error_and_goes_on() {
     let statuses = Mutex::new(vec![500, 404, 403, 401]);
-    let server = start_server(
-        move |received, stream| match statuses.lock().expect("the list").pop() {
-            Some(status) => respond(stream, status, &format!("refused {TOKEN}")),
-            None => echo(received, stream),
-        },
-    );
+    let server =
+        start_server(
+            move |received, stream| match statuses.lock().expect("the list").pop() {
+                Some(status) => respond(stream, status, &format!("refused {TOKEN}")),
+                None => echo(received, stream),
+            },
+        );
     let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
     let mut printed = String::new();
     for (id, text) in [
@@ -377,7 +403,10 @@ fn the_relay_leaves_out_a_line_without_its_end() {
 fn the_relay_leaves_a_call_unanswered_whose_token_no_header_can_carry() {
     let server = start_server(echo);
     let mut child = hook("mcp-relay-bridge")
-        .env("KANGENTIC_MCP_URL", format!("{}/mcp/project", server.origin))
+        .env(
+            "KANGENTIC_MCP_URL",
+            format!("{}/mcp/project", server.origin),
+        )
         .env("KANGENTIC_MCP_TOKEN", "\u{20ac}")
         .spawn()
         .expect("the relay starts");
@@ -430,7 +459,10 @@ fn the_relay_without_an_address_lists_no_tools() {
         relay.answer(),
         json!({ "jsonrpc": "2.0", "id": "two", "result": { "tools": [] } })
     );
-    assert_eq!(relay.answer(), json!({ "jsonrpc": "2.0", "id": 3, "result": {} }));
+    assert_eq!(
+        relay.answer(),
+        json!({ "jsonrpc": "2.0", "id": 3, "result": {} })
+    );
     assert_eq!(relay.answer()["result"], connected("2025-06-18"));
     assert_eq!(relay.end(), (Some(0), Vec::new()));
 }
@@ -482,8 +514,9 @@ fn the_relay_prints_a_response_as_one_line_and_answers_a_batch_call_by_call() {
 #[test]
 fn the_relay_says_when_an_answer_did_not_arrive_whole() {
     let server = start_server(|_, mut stream| {
-        let _ =
-            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,");
+        let _ = stream.write_all(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,",
+        );
         let _ = stream.shutdown(std::net::Shutdown::Both);
     });
     let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));

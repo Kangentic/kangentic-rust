@@ -11,8 +11,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_launch::plan_approval::*;
 use kangentic_shared_types::{
-    BoardProfile, PermissionMode, PlanApproval, Project, Session, Swimlane, Task, Workflow, WorkflowDraft,
-    WorkflowStepPlan,
+    BoardProfile, PermissionMode, PlanApproval, Project, Session, Swimlane, Task, Workflow,
+    WorkflowDraft, WorkflowStepPlan,
 };
 use serde_json::json;
 use tokio::time::sleep;
@@ -48,7 +48,12 @@ impl PlanBoards for App {
         self.boards().project(project_id)
     }
 
-    fn task_profile(&self, task_id: &str, id: Option<&str>, path: Option<&str>) -> Option<BoardProfile> {
+    fn task_profile(
+        &self,
+        task_id: &str,
+        id: Option<&str>,
+        path: Option<&str>,
+    ) -> Option<BoardProfile> {
         self.boards().task_profile(task_id, id, path)
     }
 
@@ -93,7 +98,12 @@ impl WorkflowStore for App {
         self.boards().workflow_tasks(home, workflow_id)
     }
 
-    fn write_adopted_draft(&self, home: &str, id: &str, draft: &WorkflowDraft) -> Result<bool, Failure> {
+    fn write_adopted_draft(
+        &self,
+        home: &str,
+        id: &str,
+        draft: &WorkflowDraft,
+    ) -> Result<bool, Failure> {
         self.boards().write_adopted_draft(home, id, draft)
     }
 
@@ -129,11 +139,21 @@ impl DecisionHost for App {
         self.boards().workflow_of_task(task, project_id)
     }
 
-    fn board_waits(&self, id: &str, columns: &[Swimlane], task: &Task) -> Result<HashSet<String>, Failure> {
+    fn board_waits(
+        &self,
+        id: &str,
+        columns: &[Swimlane],
+        task: &Task,
+    ) -> Result<HashSet<String>, Failure> {
         self.boards().board_waits(id, columns, task)
     }
 
-    fn plan_exit_target(&self, task: &Task, columns: &[Swimlane], path: Option<&str>) -> Option<Swimlane> {
+    fn plan_exit_target(
+        &self,
+        task: &Task,
+        columns: &[Swimlane],
+        path: Option<&str>,
+    ) -> Option<Swimlane> {
         self.boards().plan_exit_target(task, columns, path)
     }
 
@@ -449,7 +469,9 @@ async fn tells_a_start_the_mode_after_the_plan() {
     let running = running();
     running.set_mode(PermissionMode::BypassPermissions);
     // The user may turn the automations on again while the session runs.
-    running.app.boards().tasks.get_mut()[0].1.automations_disabled = true;
+    running.app.boards().tasks.get_mut()[0]
+        .1
+        .automations_disabled = true;
     let mode = || running.spawns.mode_after_plan("home", "api");
     assert_eq!(mode(), Some(PermissionMode::BypassPermissions.into()));
     running.set_approval(PlanApproval::Manual);
@@ -616,8 +638,7 @@ async fn waits_for_a_read_of_the_file() {
     running.assert_file("s1", Some(APPROVING));
 }
 
-const NO_FOLDER: &str =
-    "[plan-approval] Session s1 has no session folder (path from derived), so no decision was written";
+const NO_FOLDER: &str = "[plan-approval] Session s1 has no session folder (path from derived), so no decision was written";
 
 #[tokio::test(start_paused = true)]
 async fn makes_no_folder_for_a_session() {

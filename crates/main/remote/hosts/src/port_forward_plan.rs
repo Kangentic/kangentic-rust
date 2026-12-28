@@ -133,7 +133,9 @@ impl PortForwardPlan {
             });
             statuses.unwrap_or_else(|error| {
                 let host = first_units(&host_id, 8);
-                log(&format!("could not read the forwarded ports of {host}: {error}"));
+                log(&format!(
+                    "could not read the forwarded ports of {host}: {error}"
+                ));
                 Vec::new()
             })
         })
@@ -149,7 +151,10 @@ impl Shared {
         let mut by_host: IndexMap<String, BTreeSet<u16>> = IndexMap::new();
         for lease in (self.deps.leases)()? {
             if let Some(host_id) = host_of.get(&lease.project_id) {
-                by_host.entry(host_id.clone()).or_default().insert(lease.port);
+                by_host
+                    .entry(host_id.clone())
+                    .or_default()
+                    .insert(lease.port);
             }
         }
         Ok(by_host)
@@ -174,7 +179,9 @@ impl Shared {
                 }
                 Err(error) => {
                     let host = first_units(&host_id, 8);
-                    (self.deps.log)(&format!("could not send the forwarded ports of {host}: {error}"));
+                    (self.deps.log)(&format!(
+                        "could not send the forwarded ports of {host}: {error}"
+                    ));
                 }
             }
         }

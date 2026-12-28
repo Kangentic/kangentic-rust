@@ -61,7 +61,11 @@ impl From<&ArtifactBuilding> for Delivered {
     }
 }
 
-fn use_message_on_its_way(project_id: Option<&str>, task_id: &str, session_id: Option<&str>) -> bool {
+fn use_message_on_its_way(
+    project_id: Option<&str>,
+    task_id: &str,
+    session_id: Option<&str>,
+) -> bool {
     let app = use_artifacts_app();
     let task_key = project_id.map(|project_id| local_artifacts_key(project_id, task_id));
     let (sending, delivered) = use_store(app.local_artifacts.store(), move |state| {
@@ -119,7 +123,12 @@ pub fn use_artifact_agent_session(
     let (session, activity) = use_store(app.sessions.store(), move |state| {
         let (project_id, task_id, design_agent) = &of;
         let session = project_id.as_ref().and_then(|project_id| {
-            select_artifact_agent_session(&state.sessions, project_id, task_id, design_agent.as_deref())
+            select_artifact_agent_session(
+                &state.sessions,
+                project_id,
+                task_id,
+                design_agent.as_deref(),
+            )
         });
         let activity = session
             .as_ref()

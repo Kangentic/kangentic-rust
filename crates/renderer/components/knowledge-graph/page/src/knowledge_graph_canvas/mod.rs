@@ -76,7 +76,10 @@ impl ColorParser {
         // A color it cannot read leaves the last one there.
         context.set_fill_style_str("#000000");
         context.set_fill_style_str(css);
-        context.fill_style().as_string().unwrap_or_else(|| css.to_owned())
+        context
+            .fill_style()
+            .as_string()
+            .unwrap_or_else(|| css.to_owned())
     }
 
     fn linear(&self, css: &str) -> Linear {
@@ -182,7 +185,9 @@ impl Finder {
         }
         let across = ((x - bounds.left()) / bounds.width()) * 2.0 - 1.0;
         let up = -((y - bounds.top()) / bounds.height()) * 2.0 + 1.0;
-        self.graph.read_scene(|scene| scene.pick(across, up)).flatten()
+        self.graph
+            .read_scene(|scene| scene.pick(across, up))
+            .flatten()
     }
 
     fn pointer(&self, x: f64, y: f64) -> Option<PointerPlace> {
@@ -339,8 +344,9 @@ pub fn KnowledgeGraphCanvas(
         let (graph, overlay) = (graph.clone(), Rc::clone(&overlay));
         use_effect_on((graph.scene, islands.clone()), move |(_, islands)| {
             let islands = islands.as_ref().filter(|islands| !islands.is_empty());
-            let anchors = islands
-                .and_then(|islands| graph.read_scene(|scene| island_anchors(islands, scene.positions())));
+            let anchors = islands.and_then(|islands| {
+                graph.read_scene(|scene| island_anchors(islands, scene.positions()))
+            });
             let has_anchors = anchors.is_some();
             overlay.island_anchors.replace(anchors.unwrap_or_default());
             if has_anchors {
@@ -436,7 +442,9 @@ pub fn KnowledgeGraphCanvas(
     {
         let (graph, overlay) = (graph.clone(), Rc::clone(&overlay));
         use_effect_on((style_inputs, graph.scene), move |(inputs, _)| {
-            overlay.labelled.replace(inputs.look(&ranks).labelled(&styles));
+            overlay
+                .labelled
+                .replace(inputs.look(&ranks).labelled(&styles));
             let eases = last_pointed.eases(inputs.hovered, inputs.selected);
             graph.change_scene(|scene| {
                 scene.set_node_styles(&styles, eases, is_motion_reduced(), page::now());
@@ -556,7 +564,9 @@ pub fn KnowledgeGraphCanvas(
             }
             let hover = Hover::at(finder.region(x, y), || finder.node(x, y));
             if hover != Hover::default()
-                && let Some(place) = finder.pointer(x, y).filter(|place| *pointer.peek() != *place)
+                && let Some(place) = finder
+                    .pointer(x, y)
+                    .filter(|place| *pointer.peek() != *place)
             {
                 pointer.set(place);
             }
@@ -570,7 +580,8 @@ pub fn KnowledgeGraphCanvas(
             let press = overlay.press.get();
             let_go();
             // The other buttons move the camera, even when they barely move.
-            let is_click = !overlay.did_drag.get() && event.trigger_button() == Some(MouseButton::Primary);
+            let is_click =
+                !overlay.did_drag.get() && event.trigger_button() == Some(MouseButton::Primary);
             if let (Some(press), Some(onselect), true) = (press, onselect, is_click) {
                 onselect.call(press.hit);
             }
@@ -766,7 +777,10 @@ fn ClusterLabel(
     onmounted: Callback<MountedEvent>,
 ) -> Element {
     let color = if is_tinted {
-        format!("color:hsl({} 70% 80%)", Number::new(cluster_hue(cluster.id)))
+        format!(
+            "color:hsl({} 70% 80%)",
+            Number::new(cluster_hue(cluster.id))
+        )
     } else {
         "color:var(--color-fg)".to_owned()
     };

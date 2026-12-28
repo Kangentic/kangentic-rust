@@ -33,14 +33,17 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::errors::{
-    SIGNATURE_REQUIREMENT_FINGERPRINT, has_transient_network_cause, is_authorization_canceled_error,
-    is_authorization_refused_error, is_elevation_denied_error, is_no_space_error,
-    is_package_manager_missing_error, is_prerelease_with_no_matching_release, is_read_only_volume_error,
-    is_resource_unavailable_error, is_signature_requirement_error, is_sudo_fallback_failure,
-    is_transient_updater_error, signature_requirement_report, strip_url_queries, without_url_queries,
+    SIGNATURE_REQUIREMENT_FINGERPRINT, has_transient_network_cause,
+    is_authorization_canceled_error, is_authorization_refused_error, is_elevation_denied_error,
+    is_no_space_error, is_package_manager_missing_error, is_prerelease_with_no_matching_release,
+    is_read_only_volume_error, is_resource_unavailable_error, is_signature_requirement_error,
+    is_sudo_fallback_failure, is_transient_updater_error, signature_requirement_report,
+    strip_url_queries, without_url_queries,
 };
 use super::linux_command::{has_system_command, linux_install_command};
-use super::mac_signing::{RunningAppSigning, bundle_path_from_executable, read_running_app_signing};
+use super::mac_signing::{
+    RunningAppSigning, bundle_path_from_executable, read_running_app_signing,
+};
 use super::release_history::{RawReleaseNotes, ReleaseHistory, Releases, normalize_release_notes};
 use super::restart_waiter::{
     AUTO_RESTART_POLL, AgentActivitySource, AutoRestartInputs, RestartWaiter, WaiterEvents,
@@ -224,7 +227,9 @@ pub fn sudo_elevation_of(probe: &Result<ExecOutput, ExecError>) -> SudoElevation
 #[must_use]
 pub fn pacman_files_list_directory(files_list: &str, directory: &str) -> bool {
     let relative = format!("{}/", directory.trim_matches('/'));
-    files_list.split('\n').any(|line| js::trim(line) == relative)
+    files_list
+        .split('\n')
+        .any(|line| js::trim(line) == relative)
 }
 
 /// What the page's one line and its button say of a block.
@@ -253,7 +258,10 @@ impl Releases for GitHubReleases {
                         403 | 429 => RELEASE_HISTORY_RATE_LIMITED,
                         _ => "ReleaseHistoryHttpError",
                     };
-                    Err(Caught::named(name, &format!("Release history answered {status}")))
+                    Err(Caught::named(
+                        name,
+                        &format!("Release history answered {status}"),
+                    ))
                 }
             }
         })
@@ -378,7 +386,9 @@ impl Updater {
         self.window.replace(Some(window));
         let manifest = platform.join(&[resources_path, "app-update.yml"]);
         if !self.parts.outside.exists(&manifest) {
-            tracing::warn!("[UPDATER] Skipping init: app-update.yml not found in the resources directory.");
+            tracing::warn!(
+                "[UPDATER] Skipping init: app-update.yml not found in the resources directory."
+            );
             self.track_error("missing_manifest".to_owned());
             return;
         }
@@ -436,7 +446,9 @@ impl Updater {
 
     fn spawn(&self, work: impl AsyncFnOnce(Rc<Self>) + 'static) {
         if let Some(this) = self.this.upgrade() {
-            self.parts.tasks.spawn(Box::pin(async move { work(this).await }));
+            self.parts
+                .tasks
+                .spawn(Box::pin(async move { work(this).await }));
         }
     }
 
@@ -482,7 +494,8 @@ impl Updater {
 
     /// `update:releaseHistory`
     pub fn release_history(&self) -> LocalBoxFuture<'static, ReleaseHistoryResult> {
-        self.release_history.get(self.status.borrow().version.as_deref())
+        self.release_history
+            .get(self.status.borrow().version.as_deref())
     }
 
     /// `isOwnedByPacman()`: then pacman updates the app, and the app must not.
@@ -496,11 +509,15 @@ impl Updater {
             return false;
         }
         let outside = &self.parts.outside;
-        let entries = outside.folder_entries(PACMAN_LOCAL_DATABASE).unwrap_or_default();
+        let entries = outside
+            .folder_entries(PACMAN_LOCAL_DATABASE)
+            .unwrap_or_default();
         entries
             .iter()
             .filter(|entry| entry.starts_with("kangentic-"))
-            .filter_map(|entry| outside.read_text(&platform.join(&[PACMAN_LOCAL_DATABASE, entry, "files"])))
+            .filter_map(|entry| {
+                outside.read_text(&platform.join(&[PACMAN_LOCAL_DATABASE, entry, "files"]))
+            })
             .any(|files| pacman_files_list_directory(&files, resources_path))
     }
 
@@ -530,7 +547,9 @@ impl Updater {
             return Box::pin(check.clone());
         }
         let is_optional = matches!(reason, CheckReason::Wake | CheckReason::Network);
-        if is_optional && self.parts.timers.now_ms() - self.last_check_ended_ms.get() < CHECK_DEDUPE_MS {
+        if is_optional
+            && self.parts.timers.now_ms() - self.last_check_ended_ms.get() < CHECK_DEDUPE_MS
+        {
             return nothing();
         }
         tracing::info!("[UPDATER] Checking for updates ({})...", reason.as_str());
@@ -599,7 +618,11 @@ impl Updater {
         if !self.is_downloaded.get() || self.phase() == UpdatePhase::Blocked {
             return;
         }
-        let Some(deps) = self.deps.as_ref().filter(|deps| deps.agents.count_working() > 0) else {
+        let Some(deps) = self
+            .deps
+            .as_ref()
+            .filter(|deps| deps.agents.count_working() > 0)
+        else {
             self.install_and_quit();
             return;
         };
@@ -652,7 +675,9 @@ impl Updater {
             working_agents: deps.agents.count_working(),
         });
         if restarts {
-            tracing::info!("[UPDATER] Automatic updates: restarting into the downloaded update while idle.");
+            tracing::info!(
+                "[UPDATER] Automatic updates: restarting into the downloaded update while idle."
+            );
             self.install_and_quit();
         }
     }
@@ -717,7 +742,9 @@ impl Updater {
             } => self.downloaded(version, file, release_notes, release_date),
             UpdateEvent::Unpacked => {
                 if self.is_blocked_for_disk_space.get() && self.phase() == UpdatePhase::Blocked {
-                    tracing::info!("[UPDATER] Squirrel unpacked the update the disk had no room for.");
+                    tracing::info!(
+                        "[UPDATER] Squirrel unpacked the update the disk had no room for."
+                    );
                     self.is_blocked_for_disk_space.set(false);
                     self.set_status(|status| {
                         status.phase = UpdatePhase::Ready;
@@ -776,7 +803,8 @@ impl Updater {
         let is_known = self.status.borrow().version.as_ref() == Some(&version);
         if self.phase() == UpdatePhase::Blocked && is_known {
             // On macOS the system unpacks the download next, and that is what the disk had no room for.
-            let unpacks_next = self.parts.settings.platform == Platform::MacOs && self.installs_on_quit.get();
+            let unpacks_next =
+                self.parts.settings.platform == Platform::MacOs && self.installs_on_quit.get();
             if !self.is_blocked_for_disk_space.get() || unpacks_next {
                 return;
             }
@@ -907,10 +935,13 @@ impl Updater {
             .get_or_insert_with(|| {
                 let outside = self.parts.outside.clone();
                 let UpdaterSettings {
-                    platform, executable, ..
+                    platform,
+                    executable,
+                    ..
                 } = self.parts.settings.clone();
                 let signing: LocalBoxFuture<'static, RunningAppSigning> = Box::pin(async move {
-                    let run = |file, arguments, options| outside.run_program(file, arguments, options);
+                    let run =
+                        |file, arguments, options| outside.run_program(file, arguments, options);
                     let bundle = bundle_path_from_executable(&executable);
                     read_running_app_signing(&bundle, APPLE_TEAM_ID, platform, run).await
                 });
@@ -930,7 +961,11 @@ impl Updater {
             tags: tags
                 .map(|(name, value)| (name.to_owned(), value.to_owned()))
                 .into(),
-            fingerprint: Some(SIGNATURE_REQUIREMENT_FINGERPRINT.map(str::to_owned).to_vec()),
+            fingerprint: Some(
+                SIGNATURE_REQUIREMENT_FINGERPRINT
+                    .map(str::to_owned)
+                    .to_vec(),
+            ),
             ..ReportDetails::default()
         };
         self.parts
@@ -980,7 +1015,8 @@ impl Updater {
                 let has_command =
                     |name: &str| has_system_command(name, |path| self.parts.outside.is_file(path));
                 let file = self.downloaded_file.borrow().clone();
-                let install_command = file.and_then(|file| linux_install_command(&file, has_command));
+                let install_command =
+                    file.and_then(|file| linux_install_command(&file, has_command));
                 let remedy = match install_command {
                     None => self.release_page_remedy(),
                     install_command => Remedy {

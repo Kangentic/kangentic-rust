@@ -11,8 +11,8 @@ use kangentic_ui_browser::close_browser::close_browser_for_task;
 use kangentic_ui_changes::changes_panel::{ChangesGitTarget, ChangesPanel};
 use kangentic_ui_command_bar::elsewhere::{
     CommandPalette, CommandTerminalBrowserPane, CommandTerminalChanges, CommandTerminalCheckout,
-    CommandTerminalGit, CommandTerminalOthers, CommandTerminalShell, HeaderParts, HeaderPill, SplitResize,
-    TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
+    CommandTerminalGit, CommandTerminalOthers, CommandTerminalShell, HeaderParts, HeaderPill,
+    SplitResize, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
 };
 use kangentic_ui_common::icon_badge::IconBadgeKind;
 use kangentic_ui_common::page::ElementRef;
@@ -37,7 +37,9 @@ use web_sys::HtmlElement;
 
 use super::app::Links;
 use super::browser::expect_browser;
-use super::terminals::{PaneOfCommandTerminal, use_command_file_drop, use_command_pane, use_command_refit};
+use super::terminals::{
+    PaneOfCommandTerminal, use_command_file_drop, use_command_pane, use_command_refit,
+};
 
 /// The find bar of a terminal of the Command Terminal.
 #[component]
@@ -95,7 +97,9 @@ impl CommandTerminalOthers for Links {
 
     fn use_git_actions(&self, checkout: Option<CommandTerminalCheckout>) -> CommandTerminalGit {
         let checkout = checkout.map(|checkout| GitCheckout {
-            target: GitActionTarget::Terminal { slot: checkout.slot },
+            target: GitActionTarget::Terminal {
+                slot: checkout.slot,
+            },
             project_id: checkout.project_id,
             project_path: checkout.project_path,
             worktree_path: None,
@@ -172,7 +176,12 @@ impl CommandTerminalOthers for Links {
         }
     }
 
-    fn terminal_find_bar(&self, terminal: &TerminalHandle, session_id: &str, pane: &ElementRef) -> Element {
+    fn terminal_find_bar(
+        &self,
+        terminal: &TerminalHandle,
+        session_id: &str,
+        pane: &ElementRef,
+    ) -> Element {
         rsx! {
             FindBar { terminal: terminal.clone(), session_id, pane: pane.clone() }
         }

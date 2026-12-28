@@ -7,10 +7,10 @@ pub mod json;
 pub mod text;
 
 pub use super::copilot_kimi_cursor::{
-    ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine, McpConnection,
-    OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, Retrieval, RunRelay,
-    SessionIdSearch, SessionReading, SettingsChangeSpec, StartRunRelay, SubagentSpawnLink,
-    SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine,
+    McpConnection, OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow,
+    Retrieval, RunRelay, SessionIdSearch, SessionReading, SettingsChangeSpec, StartRunRelay,
+    SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
 };
 pub use adapter::SpawnCommandOptions;
 
@@ -22,7 +22,9 @@ pub fn lock<Value>(mutex: &Mutex<Value>) -> MutexGuard<'_, Value> {
 }
 
 /// Does work that waits for the disk on a thread for that.
-pub async fn blocking<Answer: Send + 'static>(work: impl FnOnce() -> Answer + Send + 'static) -> Answer {
+pub async fn blocking<Answer: Send + 'static>(
+    work: impl FnOnce() -> Answer + Send + 'static,
+) -> Answer {
     match tokio::task::spawn_blocking(work).await {
         Ok(answer) => answer,
         Err(failure) => std::panic::resume_unwind(failure.into_panic()),

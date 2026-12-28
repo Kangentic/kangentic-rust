@@ -57,13 +57,21 @@ fn answered<T: Serialize>(answer: Result<T, ChecksFailure>) -> Result<Answer, Fa
 }
 
 impl SharedChecks {
-    fn read(self: &Rc<Self>, app: &PhoneApp, project_id: &str, task: &Task) -> Shareable<Option<PRChecks>> {
+    fn read(
+        self: &Rc<Self>,
+        app: &PhoneApp,
+        project_id: &str,
+        task: &Task,
+    ) -> Shareable<Option<PRChecks>> {
         let now = app.timers.now_ms();
         let key = ReadKey {
             project_id: project_id.to_owned(),
             task_id: task.id.clone(),
             pr_number: task.pr_number.map(|number| number.to_string()),
-            pr_state: task.pr_state.as_ref().map(|state| state.as_str().to_owned()),
+            pr_state: task
+                .pr_state
+                .as_ref()
+                .map(|state| state.as_str().to_owned()),
             pr_merge_readiness: task
                 .pr_merge_readiness
                 .as_ref()

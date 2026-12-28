@@ -34,13 +34,17 @@ pub struct JsonPatchError(String);
 
 fn assert_safe(pointer: &[String]) -> Result<&str, JsonPatchError> {
     let Some(last) = pointer.last() else {
-        return Err(JsonPatchError("A patch path needs at least one key.".to_owned()));
+        return Err(JsonPatchError(
+            "A patch path needs at least one key.".to_owned(),
+        ));
     };
     let forbidden = pointer
         .iter()
         .find(|segment| FORBIDDEN_SEGMENTS.contains(&segment.as_str()));
     match forbidden {
-        Some(segment) => Err(JsonPatchError(format!("The key {segment} cannot be patched."))),
+        Some(segment) => Err(JsonPatchError(format!(
+            "The key {segment} cannot be patched."
+        ))),
         None => Ok(last),
     }
 }
@@ -90,7 +94,10 @@ fn value_at<'a>(
 ///
 /// # Errors
 /// When an operation does not fit the data. The data can be half changed by then.
-pub fn apply_json_patch(root: &mut Map<String, Value>, ops: &[JsonPatchOp]) -> Result<bool, JsonPatchError> {
+pub fn apply_json_patch(
+    root: &mut Map<String, Value>,
+    ops: &[JsonPatchOp],
+) -> Result<bool, JsonPatchError> {
     let mut changed = false;
     for op in ops {
         match op {
@@ -120,7 +127,9 @@ pub fn apply_json_patch(root: &mut Map<String, Value>, ops: &[JsonPatchOp]) -> R
                     .or_insert_with(|| Value::Array(Vec::new()))
                     .as_array_mut()
                     .ok_or_else(|| {
-                        JsonPatchError(format!("{key} is not an array, so nothing can be added to it."))
+                        JsonPatchError(format!(
+                            "{key} is not an array, so nothing can be added to it."
+                        ))
                     })?;
                 let added = stringify(value);
                 if list.iter().any(|item| stringify(item) == added) {
@@ -205,7 +214,11 @@ impl JsonFilePatcher {
         loop {
             let breaking = Arc::clone(&self.breaking);
             let folder = lock_folder.to_owned();
-            if on_disk(&self.files, move |files| try_lock(files, &breaking, &folder)).await? {
+            if on_disk(&self.files, move |files| {
+                try_lock(files, &breaking, &folder)
+            })
+            .await?
+            {
                 return Ok(true);
             }
             if started_at.elapsed() >= LOCK_BUDGET {
@@ -282,11 +295,17 @@ fn patch_file(
     let target = files
         .real_path(&request.path)
         .unwrap_or_else(|_| request.path.clone());
-    let mode = files.facts(&target).map_or(0o600, |facts| facts.mode & 0o777);
+    let mode = files
+        .facts(&target)
+        .map_or(0o600, |facts| facts.mode & 0o777);
     files.make_folders(folder_of(&target))?;
     let staging = format!("{target}{}", staging_suffix());
     let written = files
-        .write(&staging, stringify_pretty(&Value::Object(data)).as_bytes(), mode)
+        .write(
+            &staging,
+            stringify_pretty(&Value::Object(data)).as_bytes(),
+            mode,
+        )
         .and_then(|()| files.rename(&staging, &target));
     // It is there only when the write or the rename failed.
     let _ = files.remove_file(&staging);

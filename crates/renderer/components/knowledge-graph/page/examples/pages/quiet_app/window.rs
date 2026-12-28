@@ -152,12 +152,15 @@ impl KnowledgeGraphWindow for Quiet {
         project_id: Option<&str>,
         known_key: Option<&str>,
     ) -> Answer<Option<KnowledgeGraphSnapshotWire>> {
-        self.talk
-            .ask("knowledgeGraph.graphSnapshot", json!([project_id, known_key]))
+        self.talk.ask(
+            "knowledgeGraph.graphSnapshot",
+            json!([project_id, known_key]),
+        )
     }
 
     fn refresh_graph(&self, project_id: &str) -> Answer<Option<KnowledgeGraphBuildProgress>> {
-        self.talk.ask("knowledgeGraph.refreshGraph", json!([project_id]))
+        self.talk
+            .ask("knowledgeGraph.refreshGraph", json!([project_id]))
     }
 
     fn graph_projects(&self) -> Answer<Vec<KnowledgeGraphProjectSummary>> {

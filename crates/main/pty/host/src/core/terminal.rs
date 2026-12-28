@@ -276,7 +276,12 @@ mod tests {
 
     impl Bench {
         async fn prints(&self, bytes: &[u8]) {
-            self.output.as_ref().unwrap().send(bytes.to_vec()).await.unwrap();
+            self.output
+                .as_ref()
+                .unwrap()
+                .send(bytes.to_vec())
+                .await
+                .unwrap();
             settle().await;
         }
 

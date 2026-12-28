@@ -167,7 +167,9 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
     ///
     /// # Errors
     /// When the database does not answer, or the vectors have no width.
-    pub async fn run(&self) -> Result<Option<(KnowledgeGraphProjection, ProjectionReadCounts)>, WorkerError> {
+    pub async fn run(
+        &self,
+    ) -> Result<Option<(KnowledgeGraphProjection, ProjectionReadCounts)>, WorkerError> {
         let documents = self.read_document_sums().await?;
         // Whoever started the pass goes on before anything is placed, also when nothing had to be waited for.
         tokio::task::yield_now().await;
@@ -182,7 +184,11 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
         for (doc_id, document) in documents.sums {
             text_bytes += document.text_bytes;
             if let Some(sum) = document.full_sum {
-                pool.set_document_sum(doc_key(CORPUS.as_str(), &doc_id), sum, document.folded_count);
+                pool.set_document_sum(
+                    doc_key(CORPUS.as_str(), &doc_id),
+                    sum,
+                    document.folded_count,
+                );
             }
         }
         let pooled = pool.finalize();
@@ -226,7 +232,16 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             .doc_keys
             .iter()
             .enumerate()
-            .map(|(row, key)| self.node(row, key, &pooled, &positions, metadata.get(key), &clusterings))
+            .map(|(row, key)| {
+                self.node(
+                    row,
+                    key,
+                    &pooled,
+                    &positions,
+                    metadata.get(key),
+                    &clusterings,
+                )
+            })
             .collect();
         let embedded_chunks = Number::from(documents.embedded_chunks);
         let max_chunk_id = self.with_store(|store| store.max_chunk_id(CORPUS))?;
@@ -235,7 +250,10 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             nodes,
             clusterings: clusterings
                 .into_iter()
-                .map(|(granularity, _, regions)| KnowledgeGraphClustering { granularity, regions })
+                .map(|(granularity, _, regions)| KnowledgeGraphClustering {
+                    granularity,
+                    regions,
+                })
                 .collect(),
             edges: similarity_edges_by_quantile(&neighbors, EDGE_KEEP_FRACTION)
                 .into_iter()
@@ -249,7 +267,8 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             signature: build_signature(self.model_tag, embedded_chunks, max_chunk_id),
             model_tag: self.model_tag.to_owned(),
             dimensions,
-            storage_bytes: Number::from(text_bytes) + embedded_chunks * dimensions * Number::from(4),
+            storage_bytes: Number::from(text_bytes)
+                + embedded_chunks * dimensions * Number::from(4),
             built_at: self.stamps.now(),
         };
         Ok(Some((projection, documents.counts)))
@@ -274,7 +293,10 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             .await;
     }
 
-    async fn in_slices<Steps: super::stepwise::Stepwise>(&self, steps: Steps) -> Option<Steps::Answer> {
+    async fn in_slices<Steps: super::stepwise::Stepwise>(
+        &self,
+        steps: Steps,
+    ) -> Option<Steps::Answer> {
         run_in_slices(
             steps,
             SLICE_MS,
@@ -351,7 +373,10 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             self.rest_since(started_at).await;
         }
 
-        let in_hand = |doc_id: &String| live.get(doc_id).map_or(0, |document| document.embedded_count);
+        let in_hand = |doc_id: &String| {
+            live.get(doc_id)
+                .map_or(0, |document| document.embedded_count)
+        };
         let vectors_in_hand: Cell<i64> = Cell::new(sums.keys().map(in_hand).sum());
         let report = || {
             #[expect(clippy::cast_precision_loss, reason = "a count of pieces")]
@@ -381,7 +406,9 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             if self.aborted() {
                 return Ok(None);
             }
-            self.read("graph:write-sums", |store| store.write_doc_sums(CORPUS, &[write]))?;
+            self.read("graph:write-sums", |store| {
+                store.write_doc_sums(CORPUS, &[write])
+            })?;
             vectors_in_hand.set(vectors_in_hand.get() + document.embedded_count);
             report();
         }
@@ -396,13 +423,19 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
         }))
     }
 
-    fn stored_row_holds(&self, row: &DocSumRow, live: &LiveDocument, indexed_at: Option<&String>) -> bool {
+    fn stored_row_holds(
+        &self,
+        row: &DocSumRow,
+        live: &LiveDocument,
+        indexed_at: Option<&String>,
+    ) -> bool {
         row.model_tag == self.model_tag
             && usize::try_from(row.dimensions) == Ok(self.dimensions)
             && row.chunk_count == live.chunk_count
             && row.embedded_count == live.embedded_count
             && (indexed_at.is_none() || row.indexed_at.as_ref() == indexed_at)
-            && (row.folded_count == 0 || row.full_sum.as_ref().map(Vec::len) == Some(self.dimensions))
+            && (row.folded_count == 0
+                || row.full_sum.as_ref().map(Vec::len) == Some(self.dimensions))
     }
 
     /// Sums the vectors of one conversation, from the end of the kept sum on. Also gives what to keep of it, and how
@@ -423,7 +456,9 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
                     && stored.prefix_through_seq >= 0
             })
             .and_then(|stored| {
-                let sum = stored.prefix_sum.filter(|sum| sum.len() == self.dimensions)?;
+                let sum = stored
+                    .prefix_sum
+                    .filter(|sum| sum.len() == self.dimensions)?;
                 Some(Prefix {
                     sum,
                     through_seq: stored.prefix_through_seq,
@@ -472,7 +507,9 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
                     return Ok(None);
                 }
                 let started_at = self.clock.now();
-                vectors.extend(self.read("graph:read-vectors", |store| store.read_vectors(ids, CORPUS))?);
+                vectors.extend(self.read("graph:read-vectors", |store| {
+                    store.read_vectors(ids, CORPUS)
+                })?);
                 self.rest_since(started_at).await;
             }
             for state in states {
@@ -553,7 +590,9 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
         Some(lists)
     }
 
-    async fn document_metadata(&self) -> Result<Option<HashMap<String, DocumentMetadata>>, IndexError> {
+    async fn document_metadata(
+        &self,
+    ) -> Result<Option<HashMap<String, DocumentMetadata>>, IndexError> {
         let mut metadata = HashMap::new();
         let mut after_doc_id = String::new();
         loop {
@@ -604,8 +643,9 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
         clusterings: &[Clustering],
     ) -> KnowledgeGraphNode {
         let place = |axis: usize| positions[row * LAYOUT_COMPONENTS + axis].into();
-        let text =
-            |field: fn(&DocumentMetadata) -> &Option<String>| metadata.and_then(|row| field(row).clone());
+        let text = |field: fn(&DocumentMetadata) -> &Option<String>| {
+            metadata.and_then(|row| field(row).clone())
+        };
         KnowledgeGraphNode {
             doc_key: key.to_owned(),
             x: place(0),
@@ -630,7 +670,9 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             outcome: metadata.and_then(|row| row.outcome),
             clusters: clusterings
                 .iter()
-                .map(|(granularity, assignment, _)| (*granularity, assignment.cluster_of[row].into()))
+                .map(|(granularity, assignment, _)| {
+                    (*granularity, assignment.cluster_of[row].into())
+                })
                 .collect(),
         }
     }

@@ -16,7 +16,8 @@ use crate::registry::AgentRegistry;
 #[must_use]
 pub fn workflow_agent_facts(facts: &AgentFacts) -> WorkflowAgentFacts {
     WorkflowAgentFacts {
-        has_mcp_per_session: facts.kangentic_mcp == Some(AgentDetectionInfoKangenticMcp::PerSession),
+        has_mcp_per_session: facts.kangentic_mcp
+            == Some(AgentDetectionInfoKangenticMcp::PerSession),
         mcp_misses_first_turn: facts.has(Feature::KangenticMcpMissesFirstTurn),
         types_fresh_prompt: facts.fresh_prompt_delivery == Some(PromptDelivery::Typed),
         resume: ConversationResume {
@@ -64,7 +65,11 @@ pub(super) fn declared(adapter: &dyn AgentAdapter) -> AgentDetectionInfo {
         live_telemetry_unsupported: adapter.live_telemetry_unsupported(),
         reports_rate_limits: facts.has(Feature::ReportsRateLimits).then_some(true),
         pasted_image_native_extensions: listed(
-            facts.pasted_image_native_extensions.iter().map(owned).collect(),
+            facts
+                .pasted_image_native_extensions
+                .iter()
+                .map(owned)
+                .collect(),
         ),
         pasted_image_reference_template: facts.pasted_image_reference_template.map(str::to_owned),
         supports_summarize: Some(facts.has(Feature::Summarizes)),
@@ -85,10 +90,17 @@ pub(super) fn declared(adapter: &dyn AgentAdapter) -> AgentDetectionInfo {
 }
 
 /// `entryOf`: the adapter's facts, with what its CLI on this computer said.
-pub(super) fn entry_of(adapter: &dyn AgentAdapter, info: &AgentInfo, read: CliRead) -> AgentDetectionInfo {
+pub(super) fn entry_of(
+    adapter: &dyn AgentAdapter,
+    info: &AgentInfo,
+    read: CliRead,
+) -> AgentDetectionInfo {
     let declared = declared(adapter);
     // A CLI whose modes depend on its version names them itself.
-    let of_the_cli = read.capabilities.as_ref().and_then(|own| own.permissions.clone());
+    let of_the_cli = read
+        .capabilities
+        .as_ref()
+        .and_then(|own| own.permissions.clone());
     AgentDetectionInfo {
         permissions: of_the_cli.unwrap_or(declared.permissions),
         found: info.found,

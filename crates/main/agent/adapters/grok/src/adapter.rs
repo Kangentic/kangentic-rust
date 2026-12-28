@@ -9,9 +9,13 @@ use kangentic_agent_common::agent::agent_detector::{
 use kangentic_agent_common::agent::answer_run_directory::answer_home_for_place;
 use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, run_cli_print_summarize};
 use kangentic_agent_common::agent::cli_print::{CliStart, OnChunk, PromptVia, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, RunVariables, place_from_stored};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTarget, RunVariables, place_from_stored,
+};
 use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::answer::{
     ANSWER_STREAM_OUTPUT_BUDGET, AnswerStreamReducer, StreamLines, extract_last_turn_answer,
@@ -22,7 +26,8 @@ use kangentic_agent_launch::conversation::{
 };
 use kangentic_agent_launch::folders::SharedFolderHolds;
 use kangentic_agent_launch::hooks::{
-    KangenticMcpServer, McpServerInput, kangentic_mcp_server, mcp_bridge_script_env, start_run_mcp_relay,
+    KangenticMcpServer, McpServerInput, kangentic_mcp_server, mcp_bridge_script_env,
+    start_run_mcp_relay,
 };
 use kangentic_agent_launch::launch::{RemoteFileDeclaration, standard_unix_fallback_paths};
 use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
@@ -43,14 +48,15 @@ use super::mcp_config::{GrokMcpBlock, remove_grok_mcp_config, write_grok_mcp_con
 use super::session_history::{GrokModels, GrokSessionReading};
 use super::session_paths::{
     grok_agent_host_transcript_path, grok_chat_history_path, grok_session_directory,
-    grok_transcript_read_path, grok_updates_path, locate_grok_transcript_file, locate_grok_updates_file,
+    grok_transcript_read_path, grok_updates_path, locate_grok_transcript_file,
+    locate_grok_updates_file,
 };
 use super::startup::identify_grok_user_setup_failure;
 use super::stream::GrokTuiParser;
 use super::submission::is_grok_command_submitted;
 use super::transcript::{
-    grok_transcript_tool_counts, grok_transcript_usage, parse_grok_transcript, parse_grok_transcript_window,
-    read_grok_transcript_page,
+    grok_transcript_tool_counts, grok_transcript_usage, parse_grok_transcript,
+    parse_grok_transcript_window, read_grok_transcript_page,
 };
 use super::trust::GrokTrust;
 use crate::cli::cli_output;
@@ -58,9 +64,9 @@ use crate::disk::remove_tree_when_free;
 use crate::json::{parse_record, text};
 use crate::text::filled;
 use crate::{
-    ActivityDetection, AgentServices, AnswerError, AnswerOptions, Machine, OnAnswerEvent, ParsedTranscript,
-    ParsedTranscriptWindow, Retrieval, SettingsChangeSpec, SpawnCommandOptions, TranscriptSource, blocking,
-    lock,
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, Machine, OnAnswerEvent,
+    ParsedTranscript, ParsedTranscriptWindow, Retrieval, SettingsChangeSpec, SpawnCommandOptions,
+    TranscriptSource, blocking, lock,
 };
 
 /// What every run without a terminal is told not to do.
@@ -79,7 +85,8 @@ const READ_ONLY_FLAGS: [&str; 9] = [
 /// `parseGrokVersion(raw)`
 #[must_use]
 pub fn parse_grok_version(raw: &str) -> Option<String> {
-    static VERSION: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^grok\s+(\d[\w.+-]*)", "i"));
+    static VERSION: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^grok\s+(\d[\w.+-]*)", "i"));
     VERSION.group(js::trim(raw), 1).map(str::to_owned)
 }
 
@@ -87,8 +94,11 @@ pub fn parse_grok_version(raw: &str) -> Option<String> {
 #[must_use]
 pub fn grok_init_session_id(line: &str) -> Option<String> {
     let record = parse_record(line).filter(|_| line.contains("\"init\""))?;
-    let is_init = text(&record, "type") == Some("system") && text(&record, "subtype") == Some("init");
-    text(&record, "session_id").filter(|_| is_init).map(str::to_owned)
+    let is_init =
+        text(&record, "type") == Some("system") && text(&record, "subtype") == Some("init");
+    text(&record, "session_id")
+        .filter(|_| is_init)
+        .map(str::to_owned)
 }
 
 /// `removeGrokSession(cwd, sessionId, place)`: what a run without a terminal left behind.
@@ -168,7 +178,11 @@ impl GrokAdapter {
         let (disk, platform, home) = (&*machine.disk, machine.platform, &machine.home);
         let mut config = AgentDetectorConfig::new("grok", Arc::new(parse_grok_version));
         config.fallback_paths = standard_unix_fallback_paths(disk, platform, home, "grok");
-        let program = if platform.is_windows() { "grok.exe" } else { "grok" };
+        let program = if platform.is_windows() {
+            "grok.exe"
+        } else {
+            "grok"
+        };
         config
             .fallback_paths
             .push(platform.join(&[home, ".grok", "bin", program]));
@@ -222,7 +236,11 @@ impl GrokAdapter {
         identify_grok_user_setup_failure(final_output)
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -230,7 +248,11 @@ impl GrokAdapter {
         self.detector.invalidate_cache();
     }
 
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         let detection = &self.services.detection;
         self.capabilities
             .discover(self.machine(), detection, cli_path, force_refresh)
@@ -239,7 +261,8 @@ impl GrokAdapter {
 
     /// `probeAuth(cliPath)`: whether somebody is signed in. `None` when Grok does not say.
     pub async fn probe_auth(&self, cli_path: &str) -> Option<bool> {
-        static SIGNED_OUT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("not authenticated", "i"));
+        static SIGNED_OUT: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new("not authenticated", "i"));
         let target = self.resolve_target(cli_path).await.ok()?;
         let detection = &self.services.detection;
         let output = cli_output(detection, cli_path, target.as_ref(), &["models"], None).await;
@@ -409,7 +432,13 @@ impl GrokAdapter {
         place: Option<&CliPlace>,
     ) -> ParsedTranscriptWindow {
         let path = grok_transcript_read_path(self.machine(), cwd, agent_session_id, place);
-        parse_grok_transcript_window(self.machine(), agent_session_id, &path, start_byte, max_bytes)
+        parse_grok_transcript_window(
+            self.machine(),
+            agent_session_id,
+            &path,
+            start_byte,
+            max_bytes,
+        )
     }
 
     #[must_use]
@@ -433,7 +462,10 @@ impl GrokAdapter {
 
     /// `transcriptToolCounts(input)`. A reported path is not used.
     #[must_use]
-    pub fn transcript_tool_counts(&self, source: TranscriptSource<'_>) -> Option<TranscriptToolCounts> {
+    pub fn transcript_tool_counts(
+        &self,
+        source: TranscriptSource<'_>,
+    ) -> Option<TranscriptToolCounts> {
         let (id, cwd) = filled(source.agent_session_id).zip(filled(source.cwd))?;
         grok_transcript_tool_counts(self.machine(), id, cwd, source.place)
     }
@@ -564,8 +596,9 @@ impl GrokAdapter {
         // Kept from the original: an empty folder gets one too, but the prompt still goes to the empty one.
         if place.is_some() && filled(run_directory.as_deref()).is_none() {
             let answers = &self.services.answers;
-            let run =
-                |directory: String| self.search_and_answer(prompt, start, options, retrieval, directory);
+            let run = |directory: String| {
+                self.search_and_answer(prompt, start, options, retrieval, directory)
+            };
             return answers.with_answer_run_directory(run).await;
         }
         let directory = run_directory.unwrap_or(answer_home);
@@ -601,7 +634,12 @@ impl GrokAdapter {
             // Grok loads the servers of a folder only where it is trusted.
             trust.ensure_folder(&answer_home, place.as_ref());
             let writing = lock(&folder_files);
-            write_grok_mcp_config(&*disk, platform, &answer_home, GrokMcpBlock::for_server(&server));
+            write_grok_mcp_config(
+                &*disk,
+                platform,
+                &answer_home,
+                GrokMcpBlock::for_server(&server),
+            );
             drop(writing);
             let mut env = RunVariables::from_iter([
                 (KANGENTIC_MCP_URL_ENV.to_owned(), Some(retrieval.url)),
@@ -631,7 +669,10 @@ impl GrokAdapter {
     ) -> Result<String, AnswerError> {
         let place = start.cli_target.as_ref().map(CliTarget::place).cloned();
         let cwd = start.cwd.clone();
-        let streams = options.on_event.is_some().then_some("--include-partial-messages");
+        let streams = options
+            .on_event
+            .is_some()
+            .then_some("--include-partial-messages");
         let flags = ["--output-format", "streaming-messages-json"];
         let flags = flags.into_iter().chain(streams).chain(READ_ONLY_FLAGS);
         start.args = flags.map(str::to_owned).collect();
@@ -666,7 +707,10 @@ fn model_arguments(options: &AnswerOptions) -> Vec<String> {
 }
 
 /// Tells the caller what happens in a run, and notes the session it is.
-fn follow_answer(session: Arc<Mutex<Option<String>>>, mut on_event: Option<OnAnswerEvent>) -> OnChunk {
+fn follow_answer(
+    session: Arc<Mutex<Option<String>>>,
+    mut on_event: Option<OnAnswerEvent>,
+) -> OnChunk {
     let mut stream = StreamLines::default();
     let mut reducer = AnswerStreamReducer::default();
     Box::new(move |chunk| {

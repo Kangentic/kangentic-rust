@@ -8,11 +8,15 @@ use std::rc::Rc;
 
 use kangentic_agent_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_agent_core::project_context::AppFiles;
-use kangentic_agent_launch::board_prompts::{BOARD_PROMPT_SUBMIT_SOURCE, resolve_saved_prompt_message};
+use kangentic_agent_launch::board_prompts::{
+    BOARD_PROMPT_SUBMIT_SOURCE, resolve_saved_prompt_message,
+};
 use kangentic_agent_launch::prompt::interpolate_task_template;
 use kangentic_artifact_viewer::bridge::messages::tasks as messages;
 use kangentic_automations::changes_comments::{ChangesComments, CommentProject};
-use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target};
+use kangentic_automations::held_messages::{
+    HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target,
+};
 use kangentic_automations::turn_app::{PasteOptions, PromptVariables};
 use kangentic_i18n::language;
 use kangentic_ipc_handlers::register_all::messages::Answers;
@@ -51,7 +55,8 @@ impl PullRequestMessages {
         let (project_id, path) = project_id
             .zip(project.project_path.filter(is_there))
             .ok_or_else(|| RefusalError::new("No project is open"))?;
-        let message = resolve_saved_prompt_message(&self.files, &path, Some(&asked.prompt_id), language())?;
+        let message =
+            resolve_saved_prompt_message(&self.files, &path, Some(&asked.prompt_id), language())?;
         let task = self
             .repos
             .of(Some(&project_id))?
@@ -59,7 +64,10 @@ impl PullRequestMessages {
             .get_by_id(&asked.task_id)?;
         let task = task.ok_or_else(|| RefusalError::new("Task not found"))?;
         let (session_id, outcome) = match task_send_target(&*self.agents.sessions, &task.id) {
-            TaskSendTarget::Hold { session_id, outcome } => (session_id, outcome),
+            TaskSendTarget::Hold {
+                session_id,
+                outcome,
+            } => (session_id, outcome),
             TaskSendTarget::Paste { session_id } => {
                 let variables = self.variables.for_task(&project_id, &task)?;
                 let message = interpolate_task_template(&message, &variables);
@@ -94,7 +102,11 @@ impl PullRequestMessages {
             is_from_person: true,
             ..PasteOptions::default()
         };
-        let pasted = self.agents.terminal.submit(session_id, message, options).await;
+        let pasted = self
+            .agents
+            .terminal
+            .submit(session_id, message, options)
+            .await;
         pasted.map_err(|error| {
             let told = self.agents.paste_errors.sender_message(&*error);
             told.map_or(error, |told| RefusalError::new(told).into())
@@ -109,7 +121,14 @@ pub fn answer(to: &mut impl Answers, part: &Rc<PullRequestMessages>) {
         Box::pin(async move {
             let project = this.repos.context(asked.project_id.as_deref())?.project_id;
             let (links, task) = (&this.links, asked.task_id);
-            resolve_task_pull_request(links, &this.announcer, Some(page), &task, project.as_deref()).await
+            resolve_task_pull_request(
+                links,
+                &this.announcer,
+                Some(page),
+                &task,
+                project.as_deref(),
+            )
+            .await
         })
     });
     let this = Rc::clone(part);
@@ -117,7 +136,10 @@ pub fn answer(to: &mut impl Answers, part: &Rc<PullRequestMessages>) {
         let this = Rc::clone(&this);
         Box::pin(async move {
             let project = asked.project_id.as_deref();
-            Ok(this.links.list_task_pr_checks(&asked.task_id, project).await?)
+            Ok(this
+                .links
+                .list_task_pr_checks(&asked.task_id, project)
+                .await?)
         })
     });
     let this = Rc::clone(part);
@@ -125,9 +147,12 @@ pub fn answer(to: &mut impl Answers, part: &Rc<PullRequestMessages>) {
         let this = Rc::clone(&this);
         Box::pin(async move {
             let (task, project) = (&asked.task_id, asked.project_id.as_deref());
-            let sending =
-                this.agents
-                    .send_failed_pr_checks(&this.links, task, project, MOVE_MESSAGE_MAX_CHARS);
+            let sending = this.agents.send_failed_pr_checks(
+                &this.links,
+                task,
+                project,
+                MOVE_MESSAGE_MAX_CHARS,
+            );
             Ok(sending.await?)
         })
     });
@@ -136,9 +161,14 @@ pub fn answer(to: &mut impl Answers, part: &Rc<PullRequestMessages>) {
         let this = Rc::clone(&this);
         Box::pin(async move {
             let project = this.repos.context(asked.project_id.as_deref())?;
-            let ids = project.project_id.as_deref().zip(project.project_path.as_deref());
+            let ids = project
+                .project_id
+                .as_deref()
+                .zip(project.project_path.as_deref());
             let project = ids.map(|(id, path)| CommentProject { id, path });
-            this.comments.send(&asked.task_id, asked.input, project).await
+            this.comments
+                .send(&asked.task_id, asked.input, project)
+                .await
         })
     });
     let this = Rc::clone(part);

@@ -56,8 +56,8 @@ const LOREM_WORDS: [&str; 46] = [
 ];
 
 const LABEL_POOL: [&str; 12] = [
-    "frontend", "backend", "bug", "feature", "docs", "test", "chore", "refactor", "urgent", "design",
-    "infra", "ux",
+    "frontend", "backend", "bug", "feature", "docs", "test", "chore", "refactor", "urgent",
+    "design", "infra", "ux",
 ];
 
 /// Longer than a title bar at any window size, so the title of a test task is always cut.
@@ -141,7 +141,11 @@ fn shuffled<Item: Copy>(items: &[Item], random: Random) -> Vec<Item> {
 pub fn labels(random: Random) -> Vec<String> {
     let shuffled = shuffled(&LABEL_POOL, random);
     let count = random_int(random, 1, 3) as usize;
-    shuffled.into_iter().take(count).map(str::to_owned).collect()
+    shuffled
+        .into_iter()
+        .take(count)
+        .map(str::to_owned)
+        .collect()
 }
 
 pub fn priority(random: Random) -> Number {

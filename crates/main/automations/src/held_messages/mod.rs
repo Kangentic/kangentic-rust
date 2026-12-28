@@ -14,7 +14,8 @@ use std::rc::Rc;
 use kangentic_artifacts::artifacts::design_guide_block::with_one_guide;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
-    HeldMessageCaller, HeldSessionMessage, SentSessionMessageRepository, SwimlaneRepository, TaskRepository,
+    HeldMessageCaller, HeldSessionMessage, SentSessionMessageRepository, SwimlaneRepository,
+    TaskRepository,
 };
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::js;
@@ -129,14 +130,19 @@ impl HeldMessages {
     }
 
     /// `onHeldPasteEntered`. The answer takes the listener away.
-    pub fn on_paste_entered(self: &Rc<Self>, listener: OnHeldPasteEntered) -> impl FnOnce() + 'static {
+    pub fn on_paste_entered(
+        self: &Rc<Self>,
+        listener: OnHeldPasteEntered,
+    ) -> impl FnOnce() + 'static {
         let id = self.next_listener.get();
         self.next_listener.set(id + 1);
         self.listeners.borrow_mut().push((id, listener));
         let held = Rc::downgrade(self);
         move || {
             if let Some(held) = held.upgrade() {
-                held.listeners.borrow_mut().retain(|(other, _)| *other != id);
+                held.listeners
+                    .borrow_mut()
+                    .retain(|(other, _)| *other != id);
             }
         }
     }
@@ -191,7 +197,11 @@ impl HeldMessages {
             "[held-messages] Held a message for task {} (#{number})",
             short(&task.id)
         );
-        self.hand_over(&input.project_id, &task.id, input.sent_to_session.as_deref());
+        self.hand_over(
+            &input.project_id,
+            &task.id,
+            input.sent_to_session.as_deref(),
+        );
         Ok(HoldOutcome::Held {
             display_id: number,
             row_id: row.id,
@@ -221,9 +231,16 @@ impl HeldMessages {
     }
 
     /// `handOverHeldMessages`
-    pub fn hand_over(self: &Rc<Self>, project_id: &str, task_id: &str, sent_to_session: Option<&str>) {
+    pub fn hand_over(
+        self: &Rc<Self>,
+        project_id: &str,
+        task_id: &str,
+        sent_to_session: Option<&str>,
+    ) {
         if let Some(session_id) = sent_to_session {
-            self.woken_by_person.borrow_mut().insert(session_id.to_owned());
+            self.woken_by_person
+                .borrow_mut()
+                .insert(session_id.to_owned());
         }
         self.flush(project_id, task_id, false);
     }
@@ -248,7 +265,9 @@ impl HeldMessages {
         let lead = lead.filter(|lead| !js::trim(lead).is_empty());
         let held_text = held_text.filter(|text| !text.is_empty());
         let (prompt, is_held_after_turn) = match (lead, held_text) {
-            (Some(lead), Some(_)) if self.rules().is_slash_command(lead) => (Some(lead.to_owned()), true),
+            (Some(lead), Some(_)) if self.rules().is_slash_command(lead) => {
+                (Some(lead.to_owned()), true)
+            }
             (Some(lead), Some(held)) => (Some(format!("{lead}\n\n{held}")), false),
             (lead, held) => (lead.or(held).map(str::to_owned), false),
         };
@@ -271,7 +290,9 @@ impl HeldMessages {
     #[must_use]
     pub fn is_row_claimed(&self, task_id: &str, row_id: &str) -> bool {
         let claimed = self.claimed.borrow();
-        claimed.get(task_id).is_some_and(|rows| rows.contains(row_id))
+        claimed
+            .get(task_id)
+            .is_some_and(|rows| rows.contains(row_id))
     }
 
     fn texts(&self, project_id: &str, task_id: &str, rows: &[HeldSessionMessage]) -> Vec<String> {
@@ -310,7 +331,9 @@ impl HeldMessages {
     }
 
     fn report(&self, stage: &str, error: &(dyn std::error::Error + 'static)) {
-        self.parts.reports.report(SOURCE, error, &[("stage", stage)], &[]);
+        self.parts
+            .reports
+            .report(SOURCE, error, &[("stage", stage)], &[]);
     }
 
     /// `holdUndeliveredOpening`: keeps the first message of an agent that never started. `project_id` is the
@@ -359,7 +382,9 @@ impl HeldMessages {
                 tracing::info!("[held-messages] Cleared {cleared} held message(s) for task {task}");
             }
             Err(error) => {
-                tracing::error!("[held-messages] Could not clear the held messages of task {task}: {error}");
+                tracing::error!(
+                    "[held-messages] Could not clear the held messages of task {task}: {error}"
+                );
             }
         }
     }
@@ -408,7 +433,9 @@ impl HeldMessages {
             task_id: claim.task_id().to_owned(),
             session_id,
             message: claim.text().to_owned(),
-            on_outcome: Box::new(move |report| settled.settle_from_report(report, flush_on_release)),
+            on_outcome: Box::new(move |report| {
+                settled.settle_from_report(report, flush_on_release)
+            }),
             accept_held,
             into_running_turn: false,
             source: PasteSource::HeldMessage,
@@ -428,6 +455,8 @@ impl HeldMessages {
 
 impl fmt::Debug for HeldMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("HeldMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("HeldMessages")
+            .finish_non_exhaustive()
     }
 }

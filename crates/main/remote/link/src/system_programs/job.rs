@@ -94,7 +94,8 @@ mod tests {
         let mut in_job = false.into();
         let job = HANDLE(job().unwrap().as_raw_handle());
         // SAFETY: both handles are open during the call, and `in_job` receives the answer.
-        unsafe { IsProcessInJob(HANDLE(child.as_raw_handle()), Some(job), &raw mut in_job) }.unwrap();
+        unsafe { IsProcessInJob(HANDLE(child.as_raw_handle()), Some(job), &raw mut in_job) }
+            .unwrap();
         assert!(in_job.as_bool());
         assert!(child.wait().unwrap().success());
     }

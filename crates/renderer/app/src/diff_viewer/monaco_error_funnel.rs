@@ -8,7 +8,9 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::benign_renderer_errors::is_benign_renderer_error;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_board::page::Clock;
 use serde_json::{Value, json};
@@ -70,7 +72,10 @@ impl MonacoErrorFunnel {
 
     /// Each open viewer gives its reader, and drops what it gets back as it closes.
     #[must_use = "dropping it takes the reader out"]
-    pub fn register_diff_viewer_snapshot_reader(&self, reader: DiffViewerSnapshotReader) -> Subscription {
+    pub fn register_diff_viewer_snapshot_reader(
+        &self,
+        reader: DiffViewerSnapshotReader,
+    ) -> Subscription {
         let id = self.last_reader.get() + 1;
         self.last_reader.set(id);
         self.readers.borrow_mut().insert(id, reader);
@@ -151,8 +156,9 @@ pub fn is_monaco_line_number_error(error: &CaughtError) -> bool {
 
 fn hide_unchanged_regions_tag(snapshots: &[DiffViewerSnapshot]) -> &'static str {
     let any = |state: bool| {
-        let says =
-            |snapshot: &DiffViewerSnapshot| snapshot.get("hide_unchanged_regions") == Some(&json!(state));
+        let says = |snapshot: &DiffViewerSnapshot| {
+            snapshot.get("hide_unchanged_regions") == Some(&json!(state))
+        };
         snapshots.iter().any(says)
     };
     match (any(true), any(false)) {
@@ -164,7 +170,9 @@ fn hide_unchanged_regions_tag(snapshots: &[DiffViewerSnapshot]) -> &'static str 
 
 /// What follows a location's last separator, without the `?v=...` of a development server.
 fn last_path_segment(location: &str) -> String {
-    let start = location.rfind(['/', '\\']).map_or(0, |separator| separator + 1);
+    let start = location
+        .rfind(['/', '\\'])
+        .map_or(0, |separator| separator + 1);
     let name = &location[start..];
     let Some((before, query)) = name.split_once('?') else {
         return name.to_owned();

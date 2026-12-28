@@ -6,7 +6,9 @@ use kangentic_agent_launch::conversation::cap_to_newest_entries;
 use kangentic_shared_types::{Number, TranscriptEntry, TranscriptToolCounts, TranscriptUsage};
 use serde_json::{Map, Value};
 
-use super::messages::{GooseMessageRow, MapGooseRowsOptions, ToolCallTally, map_goose_rows, tally_tool_rows};
+use super::messages::{
+    GooseMessageRow, MapGooseRowsOptions, ToolCallTally, map_goose_rows, tally_tool_rows,
+};
 use crate::js;
 use crate::store::TimeWindow;
 

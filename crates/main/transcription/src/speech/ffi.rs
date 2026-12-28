@@ -338,8 +338,9 @@ fn open_library(file: &Path) -> Result<Library, SpeechLibraryError> {
 
 fn library_version(library: &Library) -> Result<String, SpeechLibraryError> {
     // SAFETY: every version of the library declares this function with this type.
-    let version = unsafe { library.get::<unsafe extern "C" fn() -> Text>(b"SherpaOnnxGetVersionStr\0") }
-        .map_err(SpeechLibraryError::Open)?;
+    let version =
+        unsafe { library.get::<unsafe extern "C" fn() -> Text>(b"SherpaOnnxGetVersionStr\0") }
+            .map_err(SpeechLibraryError::Open)?;
     // SAFETY: it takes nothing, and returns a constant text that ends in a zero byte.
     let text = unsafe { CStr::from_ptr(version()) };
     Ok(text.to_string_lossy().into_owned())

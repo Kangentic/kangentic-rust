@@ -24,7 +24,9 @@ use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow, PageEvent, RaisedWindow};
 use crate::mcp_server::{ConnectionChecks, ConnectionQuestion, McpServerMessages, McpServerParts};
 use crate::mobile_bridge::{MobileBridge, MobileBridgeMessages, MobileNews, RelayAnswer, Relays};
-use crate::monitor::{MonitorMessages, MonitorParts, MonitorPeeks, MonitorPushes, MonitorReads, peek_sender};
+use crate::monitor::{
+    MonitorMessages, MonitorParts, MonitorPeeks, MonitorPushes, MonitorReads, peek_sender,
+};
 use crate::pop_out::{Desk, OpenerWindow, PopOutMessages, PopOutWindows};
 
 /// The app of a recording, with a main window that can close, and pages that asked for something.
@@ -120,7 +122,11 @@ impl MonitorReads for Desktop {
         Box::pin(async move { Ok(typed(answer.await?)) })
     }
 
-    fn task_detail(&self, project_id: &str, task_id: &str) -> Result<Option<TaskDetailBundle>, Failure> {
+    fn task_detail(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<TaskDetailBundle>, Failure> {
         self.fake
             .ask("task-detail", json!([project_id, task_id]))
             .map(typed)
@@ -178,7 +184,12 @@ fn bounds(rect: Rect) -> Value {
 }
 
 impl PopOutWindows for Desktop {
-    fn open(&self, descriptor: PopOutDescriptor, seed: Option<Value>, opener: Rect) -> Result<bool, Failure> {
+    fn open(
+        &self,
+        descriptor: PopOutDescriptor,
+        seed: Option<Value>,
+        opener: Rect,
+    ) -> Result<bool, Failure> {
         let (kind, params) = kind_and_params(&descriptor);
         let values = json!([kind, params, seed, { "bounds": bounds(opener) }]);
         self.fake.ask("open", values).map(typed)
@@ -283,13 +294,21 @@ impl MobileBridge for Desktop {
         unreachable!()
     }
 
-    fn set_device_capabilities(&self, _: &str, _: &[OrUnknown<MobileCapabilityVerb>]) -> Result<(), Failure> {
+    fn set_device_capabilities(
+        &self,
+        _: &str,
+        _: &[OrUnknown<MobileCapabilityVerb>],
+    ) -> Result<(), Failure> {
         unreachable!()
     }
 }
 
 impl Relays for Desktop {
-    fn get(&self, url: &str, timeout: Duration) -> LocalBoxFuture<'static, Result<RelayAnswer, Failure>> {
+    fn get(
+        &self,
+        url: &str,
+        timeout: Duration,
+    ) -> LocalBoxFuture<'static, Result<RelayAnswer, Failure>> {
         let fake = self.fake.clone();
         let limit = u64::try_from(timeout.as_millis()).unwrap();
         let answer = fake.later("fetch", json!([url, "GET", limit]));
@@ -388,10 +407,14 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
             send: Rc::new(move |news| {
                 let values = match news {
                     MobileNews::PairingSas(payload) => json!(["mobile:pairingSas", payload]),
-                    MobileNews::PairingConfirmed(payload) => json!(["mobile:pairingConfirmed", payload]),
+                    MobileNews::PairingConfirmed(payload) => {
+                        json!(["mobile:pairingConfirmed", payload])
+                    }
                     MobileNews::PairingEnded(payload) => json!(["mobile:pairingEnded", payload]),
                     MobileNews::StateChanged => json!(["mobile:stateChanged"]),
-                    MobileNews::TerminalStreamsChanged(ids) => json!(["mobile:terminalStreamsChanged", ids]),
+                    MobileNews::TerminalStreamsChanged(ids) => {
+                        json!(["mobile:terminalStreamsChanged", ids])
+                    }
                 };
                 window.tell("send", values)
             }),
@@ -416,11 +439,16 @@ fn now(answer: impl Serialize) -> Answer {
 fn send(app: &App, values: &Values<'_>) -> Answer {
     let page: Value = values.get(0);
     let page = u32::try_from(page["id"].as_u64().unwrap()).unwrap();
-    let descriptor =
-        || typed::<PopOutDescriptor>(json!({ "kind": values.text(2), "params": values.get::<Value>(3) }));
+    let descriptor = || {
+        typed::<PopOutDescriptor>(
+            json!({ "kind": values.text(2), "params": values.get::<Value>(3) }),
+        )
+    };
     let (monitor, phones, mcp) = (app.monitor.clone(), app.phones.clone(), app.mcp.clone());
     match values.text(1).as_str() {
-        "monitor:getSnapshot" => return Answer::later(async move { Ok(json!(monitor.snapshot().await)) }),
+        "monitor:getSnapshot" => {
+            return Answer::later(async move { Ok(json!(monitor.snapshot().await)) });
+        }
         "monitor:subscribe" => {
             let snapshot = monitor.subscribe(page);
             return Answer::later(async move { Ok(json!(snapshot.await)) });
@@ -431,7 +459,9 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
             return Answer::Now(detail.map(|detail| json!(detail)));
         }
         "monitor:revealTask" => monitor.reveal_task(&values.text(2), &values.text(3)),
-        "monitor:setPeekSubscribed" => monitor.set_peek_subscribed(page, values.get(2), values.get(3)),
+        "monitor:setPeekSubscribed" => {
+            monitor.set_peek_subscribed(page, values.get(2), values.get(3))
+        }
         "popOut:open" => {
             let opened = app.pop_outs.open(page, descriptor(), values.get(4));
             return Answer::Now(opened.map(|is_open| json!(is_open)));
@@ -445,8 +475,12 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
             return Answer::later(async move { Ok(json!(adopted.await)) });
         }
         "popOut:prewarm" => app.pop_outs.prewarm(page, values.get(2), values.get(3)),
-        "mobile:getStatus" => return Answer::later(async move { Ok(json!(phones.status().await?)) }),
-        "mobile:listDevices" => return Answer::later(async move { Ok(json!(phones.devices().await?)) }),
+        "mobile:getStatus" => {
+            return Answer::later(async move { Ok(json!(phones.status().await?)) });
+        }
+        "mobile:listDevices" => {
+            return Answer::later(async move { Ok(json!(phones.devices().await?)) });
+        }
         "mobile:testRelay" => {
             let url = values.text(2);
             return Answer::later(async move { Ok(json!(phones.test_relay(&url).await)) });
@@ -454,7 +488,9 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
         "mcpServer:checkConnection" => {
             let options: Value = values.get(2);
             let is_explicit = options["explicit"] == true;
-            return Answer::later(async move { Ok(json!(mcp.check_connection(is_explicit).await)) });
+            return Answer::later(
+                async move { Ok(json!(mcp.check_connection(is_explicit).await)) },
+            );
         }
         other => panic!("nothing listens to {other}"),
     }

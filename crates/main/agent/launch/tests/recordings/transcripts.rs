@@ -49,29 +49,34 @@ struct WindowOptions {
 fn reads_a_window_of_whole_lines() {
     each_case("read-jsonl-window", |case| {
         let disk = FakeDisk::of(case);
-        let windows = case.argument::<Vec<WindowOptions>>(1).into_iter().map(|asked| {
-            let options = JsonlWindowOptions {
-                start_byte: asked.start_byte,
-                max_bytes: asked.max_bytes,
-                count_omitted_lines: asked.count_omitted_lines,
-            };
-            let window = read_jsonl_window(&disk, FILE, options);
-            json!({
-                "text": window.text,
-                "startByte": window.start_byte,
-                "nextByteOffset": window.next_byte_offset,
-                "endByte": window.end_byte,
-                "omittedBytes": window.omitted_bytes,
-                "omittedLineCount": window.omitted_line_count,
-                "totalBytes": window.total_bytes,
-            })
-        });
+        let windows = case
+            .argument::<Vec<WindowOptions>>(1)
+            .into_iter()
+            .map(|asked| {
+                let options = JsonlWindowOptions {
+                    start_byte: asked.start_byte,
+                    max_bytes: asked.max_bytes,
+                    count_omitted_lines: asked.count_omitted_lines,
+                };
+                let window = read_jsonl_window(&disk, FILE, options);
+                json!({
+                    "text": window.text,
+                    "startByte": window.start_byte,
+                    "nextByteOffset": window.next_byte_offset,
+                    "endByte": window.end_byte,
+                    "omittedBytes": window.omitted_bytes,
+                    "omittedLineCount": window.omitted_line_count,
+                    "totalBytes": window.total_bytes,
+                })
+            });
         case.assert_returns(&windows.collect::<Vec<_>>());
     });
     each_case("count-newlines-before", |case| {
         let disk = FakeDisk::of(case);
         let ends: Vec<u64> = case.argument(1);
-        let counts = ends.iter().map(|end| count_newlines_before(&disk, FILE, *end));
+        let counts = ends
+            .iter()
+            .map(|end| count_newlines_before(&disk, FILE, *end));
         case.assert_returns(&counts.collect::<Vec<_>>());
     });
 }
@@ -108,7 +113,10 @@ fn streamed(text: &str, stop_after: usize) -> (Vec<(Value, u64)>, bool) {
 fn streams_the_records_of_a_file() {
     let record = |index: usize| json!({ "index": index, "payload": "x" }).to_string();
     let blanks = format!("{}\n\n{{not json\n{}\n", record(0), record(1));
-    assert_eq!(streamed(&blanks, 9), (vec![(json!(0), 0), (json!(1), 3)], true));
+    assert_eq!(
+        streamed(&blanks, 9),
+        (vec![(json!(0), 0), (json!(1), 3)], true)
+    );
     let ended_by_two = format!("{}\r\n{}\r\n", record(0), record(1));
     assert_eq!(
         streamed(&ended_by_two, 9),
@@ -116,7 +124,9 @@ fn streams_the_records_of_a_file() {
     );
     let other_values = format!("42\n\"a string\"\n[1,2]\n{}\n", record(7));
     assert_eq!(streamed(&other_values, 9), (vec![(json!(7), 3)], true));
-    let hundred: String = (0..100).map(|index| format!("{}\n", record(index))).collect();
+    let hundred: String = (0..100)
+        .map(|index| format!("{}\n", record(index)))
+        .collect();
     let (seen, is_whole) = streamed(&hundred, 3);
     assert_eq!((seen.len(), is_whole), (3, false));
     assert!(!stream_jsonl_records(&FakeDisk::default(), FILE, |_, _| {
@@ -195,7 +205,9 @@ fn writes_and_reads_a_cursor() {
             ..JsonlWindow::default()
         };
         let history = jsonl_earlier_history(&case.argument::<String>(0), &window, case.argument(2));
-        case.assert_returns(&json!({ "conversationId": history.conversation_id, "cursor": history.cursor }));
+        case.assert_returns(
+            &json!({ "conversationId": history.conversation_id, "cursor": history.cursor }),
+        );
     });
 }
 
@@ -254,7 +266,9 @@ struct PageRequest {
 fn page_json(read: TranscriptPageRead) -> Value {
     match read {
         TranscriptPageRead::Reset => json!({ "status": "reset" }),
-        TranscriptPageRead::Unavailable(reason) => json!({ "status": "unavailable", "reason": reason }),
+        TranscriptPageRead::Unavailable(reason) => {
+            json!({ "status": "unavailable", "reason": reason })
+        }
         TranscriptPageRead::Page(page) => {
             let mut page = serde_json::to_value(page.of_conversation("c-1".to_owned())).unwrap();
             page.as_object_mut().unwrap().shift_remove("conversationId");
@@ -268,35 +282,38 @@ fn reads_a_page_of_history() {
     assert_constant("page-read-budget-ms", &PAGE_READ_BUDGET_MS);
     each_case("read-jsonl-history-page", |case| {
         let disk = FakeDisk::of(case);
-        let answers = case.argument::<Vec<PageRequest>>(1).into_iter().map(|asked| {
-            let clock = Cell::new(0);
-            let now_ms = || {
-                clock.set(clock.get() + asked.clock_step);
-                clock.get()
-            };
-            let request = TranscriptPageReadRequest {
-                direction: asked.direction,
-                cursor: asked.cursor.clone(),
-                position: asked.position,
-                until_position: asked.until_position,
-                max_bytes: asked.max_bytes,
-                source_token: asked.source_token.clone(),
-                probe: asked.probe,
-            };
-            let history = JsonlHistory {
-                disk: &disk,
-                path: FILE,
-                now_ms: &now_ms,
-                count_lines: asked.count_lines.unwrap_or(true),
-            };
-            // The number of the first line of every window that was parsed.
-            let mut parsed = Vec::new();
-            let answer = read_jsonl_history_page(&history, &request, &mut |lines| {
-                parsed.push(lines.first().map_or(Some(-1), |line| line.line));
-                numbered(lines)
+        let answers = case
+            .argument::<Vec<PageRequest>>(1)
+            .into_iter()
+            .map(|asked| {
+                let clock = Cell::new(0);
+                let now_ms = || {
+                    clock.set(clock.get() + asked.clock_step);
+                    clock.get()
+                };
+                let request = TranscriptPageReadRequest {
+                    direction: asked.direction,
+                    cursor: asked.cursor.clone(),
+                    position: asked.position,
+                    until_position: asked.until_position,
+                    max_bytes: asked.max_bytes,
+                    source_token: asked.source_token.clone(),
+                    probe: asked.probe,
+                };
+                let history = JsonlHistory {
+                    disk: &disk,
+                    path: FILE,
+                    now_ms: &now_ms,
+                    count_lines: asked.count_lines.unwrap_or(true),
+                };
+                // The number of the first line of every window that was parsed.
+                let mut parsed = Vec::new();
+                let answer = read_jsonl_history_page(&history, &request, &mut |lines| {
+                    parsed.push(lines.first().map_or(Some(-1), |line| line.line));
+                    numbered(lines)
+                });
+                json!({ "answer": page_json(answer), "parsed": parsed })
             });
-            json!({ "answer": page_json(answer), "parsed": parsed })
-        });
         case.assert_returns(&answers.collect::<Vec<_>>());
     });
 }
@@ -446,7 +463,10 @@ fn notices_that_another_file_took_the_place() {
         let mut text = format!("{}\n", json!({ "id": "1", "name": tool }));
         text += &format!("{}\n", json!({ "id": "2", "name": "x".repeat(100) }));
         std::fs::write(path(name), text).unwrap();
-        let file = std::fs::File::options().write(true).open(path(name)).unwrap();
+        let file = std::fs::File::options()
+            .write(true)
+            .open(path(name))
+            .unwrap();
         file.set_modified(time).unwrap();
     }
     let cursors = ToolCallCursors::new(apply_line);
@@ -510,7 +530,9 @@ fn reads_of_one_file_take_turns() {
     let readers: Vec<_> = (0..8)
         .map(|_| {
             let (disk, cursors) = (Arc::clone(&disk), Arc::clone(&cursors));
-            std::thread::spawn(move || cursors.read(&*disk, FILE, |cursor| Some(cursor.calls().len())))
+            std::thread::spawn(move || {
+                cursors.read(&*disk, FILE, |cursor| Some(cursor.calls().len()))
+            })
         })
         .collect();
     for reader in readers {
@@ -530,7 +552,10 @@ struct TailStep {
 
 #[test]
 fn keeps_the_end_of_a_conversation() {
-    assert_constant("transcript-tail-limits", &json!([TAIL_BYTES, TAIL_CACHE_LIMIT]));
+    assert_constant(
+        "transcript-tail-limits",
+        &json!([TAIL_BYTES, TAIL_CACHE_LIMIT]),
+    );
     each_case("read-transcript-tail-lines", |case| {
         let disk = FakeDisk::default();
         let cache = TranscriptTailCache::default();

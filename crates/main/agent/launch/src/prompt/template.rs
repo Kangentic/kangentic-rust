@@ -33,7 +33,9 @@ fn value_of<'vars>(vars: &'vars TemplateVars, name: &str) -> Option<Cow<'vars, s
         | "valueOf" => name,
         _ => return None,
     };
-    Some(Cow::Owned(format!("function {function}() {{ [native code] }}")))
+    Some(Cow::Owned(format!(
+        "function {function}() {{ [native code] }}"
+    )))
 }
 
 /// The template with each known name replaced. An unknown one stays as it is.
@@ -71,15 +73,26 @@ pub fn interpolate_task_template(template: &str, vars: &TemplateVars) -> String 
     push_text(&mut segments, &template[copied..]);
 
     let last = segments.len().saturating_sub(1);
-    let written = segments.iter().enumerate().map(|(index, segment)| match segment {
-        Segment::Value(value) => value.clone().into_owned(),
-        Segment::Text(text) => {
-            let text = without_gaps(text);
-            let text = if index == 0 { js::trim_start(&text) } else { &text };
-            let text = if index == last { js::trim_end(text) } else { text };
-            text.to_owned()
-        }
-    });
+    let written = segments
+        .iter()
+        .enumerate()
+        .map(|(index, segment)| match segment {
+            Segment::Value(value) => value.clone().into_owned(),
+            Segment::Text(text) => {
+                let text = without_gaps(text);
+                let text = if index == 0 {
+                    js::trim_start(&text)
+                } else {
+                    &text
+                };
+                let text = if index == last {
+                    js::trim_end(text)
+                } else {
+                    text
+                };
+                text.to_owned()
+            }
+        });
     written.collect()
 }
 

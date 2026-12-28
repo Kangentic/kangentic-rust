@@ -1,7 +1,9 @@
 use kangentic_artifact_viewer::bridge::messages::{pop_out, sessions};
 use kangentic_shared_types::PopOutProjectParams;
 
-use super::{follow_agent_list, follow_browser_panes, follow_exits, follow_sessions, load_browser_panes};
+use super::{
+    follow_agent_list, follow_browser_panes, follow_exits, follow_sessions, load_browser_panes,
+};
 use crate::app::PopOutApp;
 use kangentic_ui_stores_board::screen::Life;
 

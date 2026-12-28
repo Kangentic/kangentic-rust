@@ -12,14 +12,18 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_core::server::DevtoolsRegister;
 use kangentic_database::SystemStamps;
 use kangentic_devtools::app_data::AppData;
 use kangentic_devtools::artifact_picture::SavedArtifactBoards;
 use kangentic_devtools::cookie_jars::CookieJars;
 use kangentic_devtools::lag::host::{LagJournalHost, LagJournalHostParts};
-use kangentic_devtools::lag::stall_profiler::{StallProfiler, StallProfilerParts, stall_profile_directory};
+use kangentic_devtools::lag::stall_profiler::{
+    StallProfiler, StallProfilerParts, stall_profile_directory,
+};
 use kangentic_devtools::preview::clones::PreviewClones;
 use kangentic_devtools::preview::{WorktreeTask, preview_task_label};
 use kangentic_devtools::seed::{SeedParts, Seeds, SystemChance};
@@ -45,7 +49,9 @@ use tokio::runtime::Handle;
 use tokio::sync::Notify;
 
 use super::census::census;
-use super::context::{CommandsOfAgents, JarsOfPanes, StartOfWorkflowAgents, TimerLater, TimesOfTheApp};
+use super::context::{
+    CommandsOfAgents, JarsOfPanes, StartOfWorkflowAgents, TimerLater, TimesOfTheApp,
+};
 use super::inspected::{OnDesk, RunningCore, TraceAfar};
 use super::menus::{self, OpenMenus};
 use super::page::{self, FolderOfTheApp, PageOfTheWindow};
@@ -148,7 +154,10 @@ impl Developer {
     }
 
     fn trace(&self) -> Rc<TerminalTrace> {
-        let trace = self.0.trace.get_or_init(|| Rc::new(TerminalTrace::new(true)));
+        let trace = self
+            .0
+            .trace
+            .get_or_init(|| Rc::new(TerminalTrace::new(true)));
         Rc::clone(trace)
     }
 
@@ -219,7 +228,13 @@ impl Developer {
             started_for: facts.launch.folder.clone(),
             open: desk.open_now.clone(),
         };
-        page::follow(&page, &from.shared.desktop, &desk.window, &folder, &desk.runtime);
+        page::follow(
+            &page,
+            &from.shared.desktop,
+            &desk.window,
+            &folder,
+            &desk.runtime,
+        );
         let sessions = self.0.sessions.get().cloned();
         let app = RunningCore {
             page: Arc::clone(&page),
@@ -253,7 +268,9 @@ impl Developer {
         let clones = previews::clones(
             data.clone(),
             Arc::clone(&from.starting.off_main),
-            Arc::new(previews::TrustOfAgents(Arc::clone(&from.sides.agents.registry))),
+            Arc::new(previews::TrustOfAgents(Arc::clone(
+                &from.sides.agents.registry,
+            ))),
         );
         let clones = match PreviewAgents::here() {
             PreviewAgents::Mock => clones,

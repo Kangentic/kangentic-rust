@@ -32,7 +32,10 @@ fn load_terminal_graphics_support(app: &PopOutApp) {
     drop(app.start(async move {
         match status.await {
             Ok(status) => window.webgl.set_graphics_support(&status),
-            Err(error) => tracing::warn!(error = error.message, "the graphics status could not be read"),
+            Err(error) => tracing::warn!(
+                error = error.message,
+                "the graphics status could not be read"
+            ),
         }
     }));
 }

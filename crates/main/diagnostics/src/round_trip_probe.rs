@@ -155,7 +155,8 @@ impl RoundTripProbe {
         // Ends its timer also when it is dropped before its first turn.
         let filling = AbortOnDrop(watch_delay(Arc::clone(&histogram), Arc::clone(&self.clock)));
         // A timer of Node that is given `NaN` waits a millisecond.
-        let open_for = Duration::try_from_secs_f64(bounded_ms / 1_000.0).unwrap_or(Duration::from_millis(1));
+        let open_for =
+            Duration::try_from_secs_f64(bounded_ms / 1_000.0).unwrap_or(Duration::from_millis(1));
         // The histogram ends with the window, so a late read still describes it.
         let watching = tokio::spawn(async move {
             tokio::time::sleep(open_for).await;

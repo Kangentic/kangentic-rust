@@ -6,7 +6,9 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_browser_cdp::{CommandError, Subscription};
-use kangentic_browser_sessions::app_windows::{AppWindow, Display, PanePlaces, PaneSizeReply, ScreenRect};
+use kangentic_browser_sessions::app_windows::{
+    AppWindow, Display, PanePlaces, PaneSizeReply, ScreenRect,
+};
 use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::Guest;
 use kangentic_browser_sessions::pop_out::{PopOutOwner, PopOutWindow, PopOutWindows};
@@ -195,7 +197,8 @@ fn display_at(desks: &Desks, number: usize) -> Option<Display> {
 impl PopOutWindow for WindowOf {
     fn maximize(&self) {
         self.act(WindowAct::Maximize);
-        self.link.changed(self.page, |standing| standing.maximized = true);
+        self.link
+            .changed(self.page, |standing| standing.maximized = true);
     }
 
     fn is_loading(&self) -> bool {
@@ -211,7 +214,8 @@ impl PopOutWindow for WindowOf {
     fn request_navigate(&self, owner_key: &str, url: &str) {
         if let Some(page) = self.page {
             let values = [json!(owner_key), json!(url)];
-            self.pushes.send_to(page, ipc::BROWSER_NAVIGATE_REQUEST, &values);
+            self.pushes
+                .send_to(page, ipc::BROWSER_NAVIGATE_REQUEST, &values);
         }
     }
 }
@@ -359,7 +363,8 @@ impl PopOutWindows for WindowsOfBrowser {
             project_name: String::new(),
             focus_session_id: None,
         });
-        self.desk.ask(false, move |beside| beside.manager.has(&terminals))
+        self.desk
+            .ask(false, move |beside| beside.manager.has(&terminals))
     }
 }
 

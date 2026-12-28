@@ -7,7 +7,9 @@ use kangentic_ui_kit::icon::PENCIL;
 use crate::Tooltip;
 use crate::header_action_button::{HeaderActionButton, LinkTip, SizedIcon};
 use crate::link_list_menu::{LinkListEditItem, LinkListItem, LinkListMenu};
-use crate::link_pill_classes::{CARD_PRESSED_CLASS, CARD_REST_CLASS, CARD_SLOT_CLASS, METRIC_CLASS};
+use crate::link_pill_classes::{
+    CARD_PRESSED_CLASS, CARD_REST_CLASS, CARD_SLOT_CLASS, METRIC_CLASS,
+};
 use crate::outside::use_outside;
 use crate::page::{self, use_element_ref};
 use crate::pill::{Pill, PillShape, PillSize};
@@ -67,11 +69,19 @@ pub fn IssueChip(
         return VNode::empty();
     };
     let only = (count == 1).then(|| first.clone());
-    let count_label = t!("{count, plural, one {# issue} other {# issues}}", count = count);
-    let open_label = only
+    let count_label = t!(
+        "{count, plural, one {# issue} other {# issues}}",
+        count = count
+    );
+    let open_label = only.as_ref().map(|only| {
+        t!(
+            "Open issue {displayId}",
+            displayId = only.display_id.as_str()
+        )
+    });
+    let tip_text = only
         .as_ref()
-        .map(|only| t!("Open issue {displayId}", displayId = only.display_id.as_str()));
-    let tip_text = only.as_ref().map_or_else(|| count_label.clone(), issue_tip_label);
+        .map_or_else(|| count_label.clone(), issue_tip_label);
     let is_menu_open = menu_open();
     let expanded = only.is_none().then_some(is_menu_open);
     let rows = if only.is_some() {

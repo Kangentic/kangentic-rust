@@ -150,7 +150,11 @@ impl SessionRows<'_> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn mark_suspended(&self, record_id: &str, by: SuspendedBy) -> Result<bool, RepositoryError> {
+    pub fn mark_suspended(
+        &self,
+        record_id: &str,
+        by: SuspendedBy,
+    ) -> Result<bool, RepositoryError> {
         let from = [
             SessionRecordStatus::Running,
             SessionRecordStatus::Exited,
@@ -163,7 +167,11 @@ impl SessionRows<'_> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn suspend_queued(&self, record_id: &str, by: SuspendedBy) -> Result<bool, RepositoryError> {
+    pub fn suspend_queued(
+        &self,
+        record_id: &str,
+        by: SuspendedBy,
+    ) -> Result<bool, RepositoryError> {
         self.suspend(record_id, &[SessionRecordStatus::Queued], by)
     }
 
@@ -179,8 +187,12 @@ impl SessionRows<'_> {
             suspended_by: Some(Some(by)),
             ..StatusChange::default()
         };
-        self.sessions
-            .compare_and_update_status(record_id, from, SessionRecordStatus::Suspended, change)
+        self.sessions.compare_and_update_status(
+            record_id,
+            from,
+            SessionRecordStatus::Suspended,
+            change,
+        )
     }
 
     /// Takes a start out of the queue: paused when it can go on later, and ended when it cannot.
@@ -240,7 +252,10 @@ impl SessionRows<'_> {
         let exited = SessionRecordStatus::Exited;
         let ended_now = self.sessions.compare_and_update_status(
             record_id,
-            &[SessionRecordStatus::Suspended, SessionRecordStatus::Orphaned],
+            &[
+                SessionRecordStatus::Suspended,
+                SessionRecordStatus::Orphaned,
+            ],
             exited,
             StatusChange {
                 exited_at: Some(&self.stamps.now()),
@@ -250,8 +265,12 @@ impl SessionRows<'_> {
         if ended_now {
             return Ok(true);
         }
-        self.sessions
-            .compare_and_update_status(record_id, &[exited], exited, StatusChange::default())
+        self.sessions.compare_and_update_status(
+            record_id,
+            &[exited],
+            exited,
+            StatusChange::default(),
+        )
     }
 
     /// A start that waited for its turn runs.
@@ -282,10 +301,15 @@ impl SessionRows<'_> {
         task_id: &str,
         reported: &str,
     ) -> Result<bool, RepositoryError> {
-        let Some(record) = resolve_own_session_record(self.sessions, Some(session_id), task_id)? else {
+        let Some(record) = resolve_own_session_record(self.sessions, Some(session_id), task_id)?
+        else {
             return Ok(false);
         };
-        match record.agent_session_id.as_deref().filter(|id| !id.is_empty()) {
+        match record
+            .agent_session_id
+            .as_deref()
+            .filter(|id| !id.is_empty())
+        {
             Some(stored) if stored == reported => return Ok(false),
             Some(stored) => tracing::info!(
                 "[SESSION_LIFECYCLE] Stale ID recovery: task {} expected agent_session_id={} but agent reported {}. Updating DB.",
@@ -299,7 +323,8 @@ impl SessionRows<'_> {
                 short(reported)
             ),
         }
-        self.sessions.update_agent_session_id(&record.id, reported)?;
+        self.sessions
+            .update_agent_session_id(&record.id, reported)?;
         Ok(true)
     }
 }

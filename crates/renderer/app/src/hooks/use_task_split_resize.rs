@@ -47,8 +47,11 @@ impl SplitDrag {
         self.live_ratio.set(|ratio| ratio.0 = start);
         let latest = Rc::new(Cell::new(start));
         let (moves, moved) = (self.live_ratio.clone(), Rc::clone(&latest));
-        let (frame, is_resizing, task_id) =
-            (self.frame.clone(), self.is_resizing.clone(), task_id.to_owned());
+        let (frame, is_resizing, task_id) = (
+            self.frame.clone(),
+            self.is_resizing.clone(),
+            task_id.to_owned(),
+        );
         PanelDrag {
             cursor: Some(PanelCursor::Column),
             on_move: Box::new(move |at| {

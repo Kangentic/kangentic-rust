@@ -62,7 +62,10 @@ fn within(area: &Rect, rect: &Rect) -> Option<Rect> {
 }
 
 fn covers_all(area: &Rect, rect: &Rect) -> bool {
-    rect.left <= area.left && rect.top <= area.top && rect.right >= area.right && rect.bottom >= area.bottom
+    rect.left <= area.left
+        && rect.top <= area.top
+        && rect.right >= area.right
+        && rect.bottom >= area.bottom
 }
 
 /// The four sides of the ring.
@@ -127,7 +130,10 @@ mod tests {
 
     #[test]
     fn a_page_with_nothing_over_it_is_whole() {
-        assert_eq!(cover(THERE, &with(Vec::new())), Cover::Page { cuts: Vec::new() });
+        assert_eq!(
+            cover(THERE, &with(Vec::new())),
+            Cover::Page { cuts: Vec::new() }
+        );
     }
 
     #[test]
@@ -135,7 +141,10 @@ mod tests {
         let menu = Rect::new(450.0, 40.0, 200.0, 100.0);
         let beside = Rect::new(500.0, 50.0, 100.0, 100.0);
         let cuts = vec![Rect::new(450.0, 50.0, 50.0, 90.0)];
-        assert_eq!(cover(THERE, &with(vec![menu, beside])), Cover::Page { cuts });
+        assert_eq!(
+            cover(THERE, &with(vec![menu, beside])),
+            Cover::Page { cuts }
+        );
     }
 
     #[test]

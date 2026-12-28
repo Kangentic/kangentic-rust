@@ -28,7 +28,8 @@ impl Reporter for TellReports {
         ran_for: Option<RanForBucket>,
     ) -> bool {
         assert_eq!((source, ran_for), (ReportSource::Host, None));
-        lock(&self.0).push(json!({ "report": [describe_error(error), { "tags": { "stage": stage } }] }));
+        lock(&self.0)
+            .push(json!({ "report": [describe_error(error), { "tags": { "stage": stage } }] }));
         false
     }
 }
@@ -83,7 +84,8 @@ fn snapshot_of(sessions: &IndexMap<String, bool>) -> HelperSnapshot {
         })
     };
     let sessions: Vec<_> = sessions.iter().map(entry).collect();
-    let snapshot = json!({ "ownerEpoch": 1, "daemonPid": 4000, "daemonStartedAt": "", "sessions": sessions });
+    let snapshot =
+        json!({ "ownerEpoch": 1, "daemonPid": 4000, "daemonStartedAt": "", "sessions": sessions });
     serde_json::from_value(snapshot).unwrap()
 }
 fn session(id: &str) -> Session {
@@ -174,7 +176,10 @@ impl RecordAdopterHost for FakeProject {
         }
     }
 
-    fn adopt_remote_session(&self, adoption: RemoteSessionAdoption) -> Later<Result<Option<Session>>> {
+    fn adopt_remote_session(
+        &self,
+        adoption: RemoteSessionAdoption,
+    ) -> Later<Result<Option<Session>>> {
         let mut parts = json!(adoption);
         parts["parserOf"] = json!(adoption.input.agent_name);
         parts.as_object_mut().unwrap().sort_keys();

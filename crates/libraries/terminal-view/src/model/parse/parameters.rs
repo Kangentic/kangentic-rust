@@ -100,7 +100,10 @@ impl Parameters {
 
     /// The parts of a number. One with no digits is below zero.
     pub(in crate::model) fn parts(&self, index: usize) -> &[i32] {
-        let (from, to) = self.parts_of[..self.len].get(index).copied().unwrap_or((0, 0));
+        let (from, to) = self.parts_of[..self.len]
+            .get(index)
+            .copied()
+            .unwrap_or((0, 0));
         self.parts.get(from.into()..to.into()).unwrap_or(&[])
     }
 

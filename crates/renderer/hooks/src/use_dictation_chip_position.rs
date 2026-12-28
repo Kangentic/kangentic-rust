@@ -8,7 +8,8 @@ use dioxus::prelude::use_context;
 use kangentic_ui_stores::dictation::{DictationState, DictationTargetKind, Element, GuestAnchor};
 use kangentic_ui_stores::{Shared, Store, Subscription};
 use kangentic_ui_utils_board::dictation_anchor::{
-    ChipPlacement, ChipPlacementInput, DictationAnchorTarget, place_dictation_chip, resolve_dictation_anchor,
+    ChipPlacement, ChipPlacementInput, DictationAnchorTarget, place_dictation_chip,
+    resolve_dictation_anchor,
 };
 use kangentic_ui_utils_board::guest_text_target::GuestFieldRect;
 use kangentic_ui_utils_board::page::Element as _;
@@ -68,7 +69,10 @@ impl ChipTarget {
         }
         match self.kind? {
             DictationTargetKind::Input => {
-                let field = self.element.as_ref().or(self.content_editable_element.as_ref())?;
+                let field = self
+                    .element
+                    .as_ref()
+                    .or(self.content_editable_element.as_ref())?;
                 Some(DictationAnchorTarget::Input {
                     element: on_page(field)?,
                 })
@@ -125,15 +129,16 @@ impl<P: DictationPlace> ChipPosition<P> {
         if is_there && !was_there {
             self.arrivals.set(self.arrivals.get() + 1);
         }
-        self.follows.update((target, self.arrivals.get()), |(target, _)| {
-            let following = Rc::new(Following {
-                inner: Rc::clone(&self.inner),
-                target: target.anchor::<P>(),
+        self.follows
+            .update((target, self.arrivals.get()), |(target, _)| {
+                let following = Rc::new(Following {
+                    inner: Rc::clone(&self.inner),
+                    target: target.anchor::<P>(),
+                });
+                following.measure();
+                following.follow();
+                Some(Subscription::new(move || drop(following)))
             });
-            following.measure();
-            following.follow();
-            Some(Subscription::new(move || drop(following)))
-        });
     }
 }
 
@@ -156,7 +161,9 @@ impl<P: DictationPlace> Following<P> {
     }
 
     fn measure(&self) {
-        let ChipPositionPage { page, terminals, .. } = &self.inner.page;
+        let ChipPositionPage {
+            page, terminals, ..
+        } = &self.inner.page;
         let chip = self.inner.chip.borrow().clone();
         let anchor = resolve_dictation_anchor(self.target.as_ref(), page, terminals);
         let (Some(chip), Some(anchor)) = (chip, anchor) else {
@@ -175,13 +182,17 @@ impl<P: DictationPlace> Following<P> {
             viewport: page.viewport(),
             gap: ANCHOR_GAP_PX,
         });
-        self.inner.placement.set(|placement| placement.0 = Some(next));
+        self.inner
+            .placement
+            .set(|placement| placement.0 = Some(next));
     }
 }
 
 /// Where the chip stands now: `useDictationChipPosition`. `chip` is `None` until it is drawn.
 #[must_use]
-pub fn use_dictation_chip_position<P: DictationPlace>(chip: Option<P::Element>) -> Option<ChipPlacement> {
+pub fn use_dictation_chip_position<P: DictationPlace>(
+    chip: Option<P::Element>,
+) -> Option<ChipPlacement> {
     let page = use_context::<ChipPositionPage<P>>();
     let position = use_hook(|| Rc::new(ChipPosition::new(page)));
     let target = use_store(&position.inner.page.dictation, ChipTarget::read);

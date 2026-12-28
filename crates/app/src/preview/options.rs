@@ -76,7 +76,9 @@ impl Asked {
                 "--wait" => wait = true,
                 "--no-watch" => open.without_watcher = true,
                 NO_ACTIVITY_HOLD => {}
-                "--env" => open.env.push(variable(&arguments.next().unwrap_or_default())?),
+                "--env" => open
+                    .env
+                    .push(variable(&arguments.next().unwrap_or_default())?),
                 other => {
                     if let Some(assignment) = other.strip_prefix("--env=") {
                         open.env.push(variable(assignment)?);
@@ -107,7 +109,10 @@ pub fn port_of(argument: &str) -> Option<u16> {
 /// `parseEnvArgs`, for one of them.
 fn variable(assignment: &str) -> Result<(String, String), AppError> {
     let refused = |why: String| Err(AppError::Preview(why));
-    let Some((key, value)) = assignment.split_once('=').filter(|(key, _)| !key.is_empty()) else {
+    let Some((key, value)) = assignment
+        .split_once('=')
+        .filter(|(key, _)| !key.is_empty())
+    else {
         return refused(format!("--env expects KEY=VALUE, got {assignment:?}"));
     };
     let is_name = !key.starts_with(|first: char| first.is_ascii_digit())
@@ -119,7 +124,10 @@ fn variable(assignment: &str) -> Result<(String, String), AppError> {
             "--env key {key:?} is not a valid environment variable name"
         ));
     }
-    if DECIDES_WHERE.iter().any(|name| name.eq_ignore_ascii_case(key)) {
+    if DECIDES_WHERE
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(key))
+    {
         return refused(format!(
             "--env cannot set {key}, because a preview finds its data and its log by it"
         ));
@@ -167,7 +175,12 @@ impl PreviewWindow {
         let folder = folder.map(|folder| format!("{FOLDER}{folder}"));
         let restart = format!("{DEV_RESTART_FILE_FLAG}{restart_file}");
         let background = in_background.then(|| BACKGROUND_LAUNCH_ARG.to_owned());
-        let launch = [Some(EPHEMERAL.to_owned()), Some(restart), folder, background];
+        let launch = [
+            Some(EPHEMERAL.to_owned()),
+            Some(restart),
+            folder,
+            background,
+        ];
         Self {
             server,
             program: program.to_owned(),
@@ -178,7 +191,9 @@ impl PreviewWindow {
     pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let (mut server, mut program, mut launch) = (None, None, Vec::new());
         for argument in arguments {
-            let named = argument.strip_prefix(SERVER).and_then(|named| named.parse().ok());
+            let named = argument
+                .strip_prefix(SERVER)
+                .and_then(|named| named.parse().ok());
             if named.is_some() {
                 server = named;
             } else if let Some(named) = argument.strip_prefix(PROGRAM) {

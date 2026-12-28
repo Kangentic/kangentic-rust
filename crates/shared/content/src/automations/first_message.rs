@@ -86,7 +86,8 @@ pub fn first_message_template_for<'column>(
     default_message: &'column str,
 ) -> Option<&'column str> {
     column.first_message_enabled.then(|| {
-        normalize_first_message(column.first_message.as_deref(), default_message).unwrap_or(default_message)
+        normalize_first_message(column.first_message.as_deref(), default_message)
+            .unwrap_or(default_message)
     })
 }
 
@@ -109,8 +110,10 @@ pub fn serialize_first_message<Level: PriorityLevelName>(
     }
     let config = BoardFirstMessageConfig {
         enabled: (!column.first_message_enabled).then_some(false),
-        message: normalize_first_message(column.first_message.as_deref(), default_message).map(str::to_owned),
-        filter: task_filter_to_board(column.first_message_filter.as_ref(), priority_levels).map(Into::into),
+        message: normalize_first_message(column.first_message.as_deref(), default_message)
+            .map(str::to_owned),
+        filter: task_filter_to_board(column.first_message_filter.as_ref(), priority_levels)
+            .map(Into::into),
         condition: normalize_first_message_condition(column.first_message_condition.as_deref())
             .map(str::to_owned),
     };
@@ -160,9 +163,11 @@ pub fn read_first_message_config<Level: PriorityLevelName>(
     FirstMessageConfigRead {
         fields: FirstMessageFields {
             first_message_enabled: field("enabled") != Some(&Value::Bool(false)),
-            first_message: normalize_first_message(text("message"), default_message).map(str::to_owned),
+            first_message: normalize_first_message(text("message"), default_message)
+                .map(str::to_owned),
             first_message_filter: filter.filter,
-            first_message_condition: normalize_first_message_condition(text("condition")).map(str::to_owned),
+            first_message_condition: normalize_first_message_condition(text("condition"))
+                .map(str::to_owned),
         },
         condition_problem,
     }

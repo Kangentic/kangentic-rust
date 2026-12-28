@@ -270,7 +270,9 @@ impl Inner {
                 inner.check(&mut state, &id);
             }
         });
-        state.rechecks.insert(session_id.to_owned(), (serial, timer));
+        state
+            .rechecks
+            .insert(session_id.to_owned(), (serial, timer));
     }
 
     async fn attempt(self: &Arc<Self>, session_id: &str) -> Result<Attempt, AccountError> {

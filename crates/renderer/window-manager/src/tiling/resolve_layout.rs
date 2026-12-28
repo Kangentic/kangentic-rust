@@ -107,7 +107,11 @@ struct Extents {
 impl Extents {
     fn of(split: &TileSplit, extent: f64, min_pane: Option<ContainerSize>) -> Self {
         let total = or_one(sum(split.sizes.iter().copied()));
-        let desired: Vec<f64> = split.sizes.iter().map(|size| (extent * size) / total).collect();
+        let desired: Vec<f64> = split
+            .sizes
+            .iter()
+            .map(|size| (extent * size) / total)
+            .collect();
         let held = min_pane.map_or_else(
             || desired.clone(),
             |min_pane| {
@@ -137,7 +141,11 @@ pub struct LayoutOptions {
 }
 
 #[must_use]
-pub fn resolve_tile_layout(tree: &TileTree, container: ContainerSize, options: LayoutOptions) -> TileLayout {
+pub fn resolve_tile_layout(
+    tree: &TileTree,
+    container: ContainerSize,
+    options: LayoutOptions,
+) -> TileLayout {
     let mut layout = TileLayout::default();
     let whole = PixelRect {
         left: options.left,
@@ -236,7 +244,11 @@ fn hold(
         return;
     };
     let is_horizontal = split.direction == SplitDirection::Horizontal;
-    let extent = if is_horizontal { size.width } else { size.height };
+    let extent = if is_horizontal {
+        size.width
+    } else {
+        size.height
+    };
     if extent <= 0.0 {
         return;
     }

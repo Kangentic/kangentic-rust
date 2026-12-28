@@ -5,7 +5,9 @@ use std::sync::Arc;
 use kangentic_agent_launch::board_prompts::ICON_NAME_MAX_CHARS;
 use kangentic_mcp_server::schema::{SchemaExt, number, object, one_of, string};
 use kangentic_mcp_server::{Access, Definition};
-use kangentic_shared_content::board::prompts::{BOARD_PROMPT_MESSAGE_MAX_CHARS, BOARD_PROMPT_NAME_MAX_CHARS};
+use kangentic_shared_content::board::prompts::{
+    BOARD_PROMPT_MESSAGE_MAX_CHARS, BOARD_PROMPT_NAME_MAX_CHARS,
+};
 
 use crate::forward::{Forward, project_selector};
 use crate::js::limit;

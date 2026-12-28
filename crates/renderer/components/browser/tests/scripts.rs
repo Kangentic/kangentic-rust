@@ -6,8 +6,8 @@ use kangentic_ui_browser::annotations::annotation_layer_script::{
     hover_annotation_layer_script, next_badge_click, render_annotation_layer_script, scroll,
 };
 use kangentic_ui_browser::inspect_script::{
-    MARK_CAPTURE_HOLD_SCRIPT, MARK_CAPTURE_RELEASE_SCRIPT, MARK_HOVER_CLEAR_SCRIPT, hover_at_point_script,
-    pick_at_point_script,
+    MARK_CAPTURE_HOLD_SCRIPT, MARK_CAPTURE_RELEASE_SCRIPT, MARK_HOVER_CLEAR_SCRIPT,
+    hover_at_point_script, pick_at_point_script,
 };
 
 fn cases(fixture: &str) -> Vec<Case> {

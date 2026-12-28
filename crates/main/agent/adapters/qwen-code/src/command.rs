@@ -122,7 +122,8 @@ impl Launch<'_> {
 
     /// `shouldWriteMergedSettings(options)`
     pub(super) fn writes_settings(&self) -> bool {
-        full(self.options.events_output_path).is_some() || self.mcp_delivery() == McpDelivery::Settings
+        full(self.options.events_output_path).is_some()
+            || self.mcp_delivery() == McpDelivery::Settings
     }
 
     /// `buildQwenCommand(options)`
@@ -142,7 +143,9 @@ impl Launch<'_> {
 
         let mode = match options.permission_mode.known() {
             Some(PermissionMode::Plan | PermissionMode::DontAsk) => Some("plan"),
-            Some(PermissionMode::Auto) if supports_auto_approval_mode(self.cli_version.as_deref()) => {
+            Some(PermissionMode::Auto)
+                if supports_auto_approval_mode(self.cli_version.as_deref()) =>
+            {
                 Some("auto")
             }
             Some(PermissionMode::Auto | PermissionMode::AcceptEdits) => Some("auto-edit"),
@@ -173,7 +176,8 @@ impl Launch<'_> {
             parts.extend(["--mcp-config".to_owned(), quoted(&config)]);
         }
         if let Some(prompt) = full(options.prompt) {
-            let keeps_double_quotes = full(options.shell).map_or(!platform.is_windows(), is_unix_like_shell);
+            let keeps_double_quotes =
+                full(options.shell).map_or(!platform.is_windows(), is_unix_like_shell);
             let prompt = if keeps_double_quotes {
                 prompt.to_owned()
             } else {
@@ -236,7 +240,11 @@ impl Launch<'_> {
 
     /// `seedGitExcludes(options, mcpDelivery, writesSettings)`: the user's own settings file stays in sight of git.
     fn seed_git_excludes(&self) {
-        let (disk, platform, cwd) = (&*self.services.disk, self.services.platform, self.options.cwd);
+        let (disk, platform, cwd) = (
+            &*self.services.disk,
+            self.services.platform,
+            self.options.cwd,
+        );
         let writes_settings = self.writes_settings();
         if !writes_settings && self.mcp_delivery() != McpDelivery::Flag {
             return;
@@ -254,7 +262,10 @@ impl Launch<'_> {
     fn read_base_settings(&self, directory: &str) -> Result<Map<String, Value>, HooksError> {
         let path = settings_path(self.services.platform, directory);
         let settings = self.services.disk.read_text(&path).ok();
-        let mut settings = settings.as_deref().and_then(js::parse_object).unwrap_or_default();
+        let mut settings = settings
+            .as_deref()
+            .and_then(js::parse_object)
+            .unwrap_or_default();
         strip_kangentic_entries(&self.services.hook, &mut settings)?;
         Ok(settings)
     }
@@ -266,13 +277,18 @@ impl Launch<'_> {
     /// its relative path. cmd wants backslashes in that, and Git Bash reads one of two. Measured on Windows 11, both
     /// start it with each backslash written twice.
     fn local_hook(&self) -> io::Result<AgentHook> {
-        let (hook, platform, cwd) = (&self.services.hook, self.services.platform, self.options.cwd);
+        let (hook, platform, cwd) = (
+            &self.services.hook,
+            self.services.platform,
+            self.options.cwd,
+        );
         let is_bare = |path: &str| hook.quote_path(&to_forward_slash(path), HOOK_SHELL).is_ok();
         if !platform.is_windows() || is_bare(hook.program()) {
             return Ok(hook.clone());
         }
         let name = format!("{QWEN_HOOK_COPY_NAME}{}", platform.extname(hook.program()));
-        let copy = copy_hook_program_into(&*self.services.disk, platform, hook.program(), cwd, &name)?;
+        let copy =
+            copy_hook_program_into(&*self.services.disk, platform, hook.program(), cwd, &name)?;
         let path = if is_bare(&copy) {
             copy
         } else {
@@ -291,16 +307,24 @@ impl Launch<'_> {
             url: options.mcp_server_url,
             token: options.mcp_server_token,
         };
-        let is_offered = offers_mark_background_service(server, |url| (services.names_task_session)(url));
+        let is_offered =
+            offers_mark_background_service(server, |url| (services.names_task_session)(url));
         if let Some(place) = self.place() {
-            let session = prepare_wsl_hook_transport(disk, &platform.dirname(events_path), platform)?;
+            let session =
+                prepare_wsl_hook_transport(disk, &platform.dirname(events_path), platform)?;
             // Every session of the folder shares the commands, and one session's own script goes when its task is
             // done. The copy finds the session's folder through its environment.
             let paths = WslHookPaths {
-                script: copy_wsl_hook_script_into(disk, options.cwd, QWEN_WSL_HOOK_COPY_NAME, platform)?,
+                script: copy_wsl_hook_script_into(
+                    disk,
+                    options.cwd,
+                    QWEN_WSL_HOOK_COPY_NAME,
+                    platform,
+                )?,
                 ..session
             };
-            let hint = wsl_background_shell_hint_command_for(is_offered, spec, &paths, place, platform);
+            let hint =
+                wsl_background_shell_hint_command_for(is_offered, spec, &paths, place, platform);
             let call = HookCall::Script {
                 paths,
                 place,
@@ -320,7 +344,10 @@ impl Launch<'_> {
     }
 
     /// `createMergedSettings(options, mcpDelivery, kangenticServer)`
-    fn write_merged_settings(&self, server: Option<&KangenticMcpServer>) -> Result<(), CommandError> {
+    fn write_merged_settings(
+        &self,
+        server: Option<&KangenticMcpServer>,
+    ) -> Result<(), CommandError> {
         let (services, options) = (self.services, self.options);
         let (disk, platform) = (&*services.disk, services.platform);
         let project_root = pulled_project_root(options.cwd, options.project_root, self.place());
@@ -358,7 +385,10 @@ impl Launch<'_> {
             tracing::error!("[qwen] Failed to create .qwen directory: {folder}: {error}");
             return Ok(());
         }
-        disk.write(&path, js::stringify_pretty(&Value::Object(settings)).as_bytes())?;
+        disk.write(
+            &path,
+            js::stringify_pretty(&Value::Object(settings)).as_bytes(),
+        )?;
         tracing::info!("[qwen] Wrote settings to {path}");
         Ok(())
     }

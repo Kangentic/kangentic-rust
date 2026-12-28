@@ -81,7 +81,11 @@ pub fn place_note_field(
             && spot.y <= max_y
             && !overlaps(&spot.with(field), mark)
     };
-    let is_free = |spot: &&Spot| !other_marks.iter().any(|other| overlaps(&spot.with(field), other));
+    let is_free = |spot: &&Spot| {
+        !other_marks
+            .iter()
+            .any(|other| overlaps(&spot.with(field), other))
+    };
     spots
         .iter()
         .filter(fits)

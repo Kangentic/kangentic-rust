@@ -26,7 +26,11 @@ pub struct Toolbox {
 impl Toolbox {
     /// `instructions` is what the caller's agent reads first.
     #[must_use]
-    pub fn new(instructions: impl Into<String>, reports: Arc<ToolReports>, caller: ToolCaller) -> Self {
+    pub fn new(
+        instructions: impl Into<String>,
+        reports: Arc<ToolReports>,
+        caller: ToolCaller,
+    ) -> Self {
         Self {
             tools: Tools::new(instructions),
             reports,

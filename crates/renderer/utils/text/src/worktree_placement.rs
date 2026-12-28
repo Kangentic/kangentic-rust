@@ -114,7 +114,9 @@ pub fn compute_branch_hint(input: &BranchHintInput) -> Vec<HintPart> {
     };
     let hint = |text: Text| hint(&text, branch, base);
     match input.blocker {
-        Some(WorktreeBlocker::RemoteAgent) => return hint(msg!("Runs on the remote server").into()),
+        Some(WorktreeBlocker::RemoteAgent) => {
+            return hint(msg!("Runs on the remote server").into());
+        }
         Some(_) => return hint(msg!("Runs in the project folder").into()),
         None => {}
     }

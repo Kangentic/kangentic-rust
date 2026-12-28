@@ -26,7 +26,9 @@ use kangentic_ui_settings_panel::settings::settings_card::{
     CardChoiceRow, CardGroupTile, CardRow, CardTile, CardToggleRow, InfoTip, SettingsCard,
 };
 use kangentic_ui_settings_panel::settings::settings_editor_dialog::SettingsEditorDialog;
-use kangentic_ui_settings_panel::settings::shared::{INPUT_CLASS, Select, SelectOption, SettingTextInput};
+use kangentic_ui_settings_panel::settings::shared::{
+    INPUT_CLASS, Select, SelectOption, SettingTextInput,
+};
 use kangentic_ui_utils_board::dnd_accessibility::{
     DRAG_START_DISTANCE_PX, drag_instructions, sortable_role_description,
 };
@@ -123,7 +125,11 @@ fn Items() -> Element {
     provide_drag_help(Rc::new(Help));
     let mut names = use_signal(|| ["Review", "Fix", "Test"].map(str::to_owned).to_vec());
     let mut open = use_signal(|| None::<String>);
-    let items: Vec<DragId> = names.read().iter().map(|name| name.as_str().into()).collect();
+    let items: Vec<DragId> = names
+        .read()
+        .iter()
+        .map(|name| name.as_str().into())
+        .collect();
     let drop = move |event: DragEvent| {
         let place = |id: &DragId| names.peek().iter().position(|name| **name == **id);
         let over = event.over.and_then(|over| place(&over.id));

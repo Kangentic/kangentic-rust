@@ -35,7 +35,9 @@ pub fn is_on_server(page_url: Option<&str>, served_url: &str) -> bool {
         return true;
     }
     let is_here = |url: &Url| url.host_str().is_some_and(is_loopback_host);
-    is_here(&page) && is_here(&served) && page.port_or_known_default() == served.port_or_known_default()
+    is_here(&page)
+        && is_here(&served)
+        && page.port_or_known_default() == served.port_or_known_default()
 }
 
 /// Called from the end of a session and from a move, which have more to do after it. So nothing here fails.

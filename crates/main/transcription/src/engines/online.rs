@@ -77,7 +77,10 @@ impl TranscriptionEngine for OnlineEngine {
         })
     }
 
-    fn create_session(&self, options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError> {
+    fn create_session(
+        &self,
+        options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError> {
         let stream = lock(&self.recognizer)
             .as_ref()
             .ok_or(EngineError::NotLoaded("sherpa-onnx streaming engine"))?

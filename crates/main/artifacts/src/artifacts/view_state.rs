@@ -12,8 +12,13 @@ use super::ArtifactError;
 type State = Map<String, Value>;
 
 /// The saved layout, empty when there is none. `None` when it is not a JSON object.
-fn saved_view_state(tasks: &TaskRepository<'_>, task_id: &str) -> Result<Option<State>, ArtifactError> {
-    let saved = tasks.get_by_id(task_id)?.and_then(|task| task.detail_view_state);
+fn saved_view_state(
+    tasks: &TaskRepository<'_>,
+    task_id: &str,
+) -> Result<Option<State>, ArtifactError> {
+    let saved = tasks
+        .get_by_id(task_id)?
+        .and_then(|task| task.detail_view_state);
     let Some(saved) = saved else {
         return Ok(Some(State::new()));
     };

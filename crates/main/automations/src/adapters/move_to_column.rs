@@ -28,9 +28,11 @@ impl AutomationAdapter for MoveToColumnAdapter {
                 let reason = "Move to column can move a task only at a turn end or from Run again.";
                 return Err(AutomationError::Other(reason.to_owned()).into());
             };
-            let column =
-                automation_move_target_name(AutomationType::MoveToColumn, &config).map(str::to_owned);
-            let message = config.message.filter(|message| !js::trim(message).is_empty());
+            let column = automation_move_target_name(AutomationType::MoveToColumn, &config)
+                .map(str::to_owned);
+            let message = config
+                .message
+                .filter(|message| !js::trim(message).is_empty());
             let has_message = message.is_some();
             let request = MoveRequest {
                 column,

@@ -9,8 +9,8 @@ use kangentic_shared_domain::sessions::{
     is_design_agent_session, is_shell_pane_session, is_workflow_agent_session,
 };
 use kangentic_shared_types::{
-    Project, ProjectMoveProgress, ProjectMoveProgressPhase, ProjectRelocateMode, ProjectRelocateOptions,
-    ProjectRelocateWarning, Session, SessionStatus, Task,
+    Project, ProjectMoveProgress, ProjectMoveProgressPhase, ProjectRelocateMode,
+    ProjectRelocateOptions, ProjectRelocateWarning, Session, SessionStatus, Task,
 };
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
@@ -39,7 +39,11 @@ fn project_folder_name(project_path: &str) -> &str {
 }
 
 fn join_with_parent_separator(parent_path: &str, child_name: &str) -> String {
-    let separator = if parent_path.contains('\\') { '\\' } else { '/' };
+    let separator = if parent_path.contains('\\') {
+        '\\'
+    } else {
+        '/'
+    };
     let parent_path = parent_path.trim_end_matches(['\\', '/']);
     format!("{parent_path}{separator}{child_name}")
 }
@@ -74,7 +78,8 @@ impl ProjectMover {
                 None
             });
             if let Some(parent) = selected.filter(|parent| !parent.is_empty()) {
-                let new_path = join_with_parent_separator(&parent, project_folder_name(&project.path));
+                let new_path =
+                    join_with_parent_separator(&parent, project_folder_name(&project.path));
                 pending.set(|pending| pending.0 = Some(PendingMove { project, new_path }));
             }
         };
@@ -101,7 +106,10 @@ impl ProjectMover {
         let options = ProjectRelocateOptions {
             mode: Some(ProjectRelocateMode::Move),
         };
-        let moved = self.frame.host.relocate_project(&project.id, &new_path, options);
+        let moved = self
+            .frame
+            .host
+            .relocate_project(&project.id, &new_path, options);
         let this = self.clone();
         let work = async move {
             match moved.await {
@@ -200,10 +208,12 @@ fn MoveQuestion(
             strong { {plain(inside)} }
         }
     });
-    let sessions_stop =
-        t!("These active agent sessions will be stopped and resumed automatically at the new location:");
-    let all_moves =
-        t!("Kangentic will move the folder on disk. All tasks, history, and worktrees move with it.");
+    let sessions_stop = t!(
+        "These active agent sessions will be stopped and resumed automatically at the new location:"
+    );
+    let all_moves = t!(
+        "Kangentic will move the folder on disk. All tasks, history, and worktrees move with it."
+    );
     rsx! {
         div { class: "space-y-2", "data-testid": "project-move-dialog",
             p { {question} }
@@ -297,9 +307,13 @@ pub fn use_project_relocation(on_relocated: Option<OnRelocated>) -> ProjectReloc
     let question = pending.map(|PendingMove { project, new_path }| {
         let is_stopped = |session: &&Shared<Session>| {
             session.project_id == project.id
-                && matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
+                && matches!(
+                    session.status,
+                    SessionStatus::Running | SessionStatus::Queued
+                )
         };
-        let label = |session: &Shared<Session>| (session.id.clone(), session_label(session, &tasks));
+        let label =
+            |session: &Shared<Session>| (session.id.clone(), session_label(session, &tasks));
         let session_labels: Vec<_> = sessions.iter().filter(is_stopped).map(label).collect();
         rsx! {
             ConfirmDialog {

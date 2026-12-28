@@ -6,7 +6,9 @@ use std::time::Duration;
 use kangentic_retrieval_index::retrieval_service::{
     BRANCH_FULL_READ_DELAY, SUMMARY_PUSH_DEBOUNCE, SummaryWriter,
 };
-use kangentic_shared_types::{AgentCallUsage, BackgroundCallJob, KnowledgeGraphSummaryCountsState as State};
+use kangentic_shared_types::{
+    AgentCallUsage, BackgroundCallJob, KnowledgeGraphSummaryCountsState as State,
+};
 use serde_json::{Value, json};
 
 use crate::fakes::{App, pass, settle};
@@ -42,7 +44,10 @@ async fn leaves_a_backoff_alone_while_the_writer_is_the_same() {
     assert_eq!(app.scheduler.told(), ["request b"]);
     app.set("agent", "claude");
     reconcile(&app).await;
-    assert_eq!(app.scheduler.told(), ["request b", "end backoff b", "request b"]);
+    assert_eq!(
+        app.scheduler.told(),
+        ["request b", "end backoff b", "request b"]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -59,7 +64,11 @@ async fn ends_a_backoff_once_another_writer_is_found() {
         assert_eq!(app.scheduler.told(), ["request a"], "{changed}");
         found.send(true).unwrap();
         settle().await;
-        assert_eq!(app.scheduler.told(), ["end backoff a", "request a"], "{changed}");
+        assert_eq!(
+            app.scheduler.told(),
+            ["end backoff a", "request a"],
+            "{changed}"
+        );
     }
 }
 
@@ -88,7 +97,10 @@ async fn no_writer_is_not_another_writer() {
     app.set("agent", "codex");
     app.scheduler.told();
     reconcile(&app).await;
-    assert_eq!(app.scheduler.told(), ["request a", "end backoff a", "request a"]);
+    assert_eq!(
+        app.scheduler.told(),
+        ["request a", "end backoff a", "request a"]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -199,7 +211,12 @@ async fn asks_every_project_when_a_writer_is_found_where_none_was() {
     reconcile(&app).await;
     assert_eq!(
         app.scheduler.told(),
-        ["request open", "request open", "request open", "request other"]
+        [
+            "request open",
+            "request open",
+            "request open",
+            "request other"
+        ]
     );
     older.send(false).unwrap();
     settle().await;
@@ -270,7 +287,11 @@ async fn tells_the_map_of_a_state_that_holds() {
             "building": false, "buildProgress": null, "stale": false, "semanticAvailable": true,
         });
         app.worker.answers("graph.snapshot", Ok(wire));
-        let wire = app.graph.snapshot_wire("project", "model", None).await.unwrap();
+        let wire = app
+            .graph
+            .snapshot_wire("project", "model", None)
+            .await
+            .unwrap();
         let summaries = serde_json::to_value(wire.index.summaries).unwrap();
         (summaries["state"].clone(), summaries["skipped"].clone())
     };
@@ -296,11 +317,17 @@ async fn tells_the_map_of_a_state_that_holds() {
     assert_eq!(app.changed(), ["project"]);
 
     // Another time of the next try is no news either.
-    app.scheduler
-        .is("project", State::Retrying, Some(app.clock.now_ms() + 90_000));
+    app.scheduler.is(
+        "project",
+        State::Retrying,
+        Some(app.clock.now_ms() + 90_000),
+    );
     snapshot().await;
-    app.scheduler
-        .is("project", State::Retrying, Some(app.clock.now_ms() + 150_000));
+    app.scheduler.is(
+        "project",
+        State::Retrying,
+        Some(app.clock.now_ms() + 150_000),
+    );
     app.work.on_status_changed("project");
     pass(SUMMARY_PUSH_DEBOUNCE + MARGIN).await;
     assert!(app.changed().is_empty());
@@ -324,9 +351,15 @@ async fn records_each_batch_as_a_call_of_its_project() {
         writer.effort.as_deref(),
     );
     assert_eq!(written_by, ("claude", Some("model-1"), Some("low")));
-    assert_eq!((writer.write)("batch".to_owned()).await.unwrap(), "summaries");
+    assert_eq!(
+        (writer.write)("batch".to_owned()).await.unwrap(),
+        "summaries"
+    );
     let (call, recorded, outcome) = app.ledger.lock().unwrap().remove(0);
-    assert_eq!((recorded, outcome), (Some(usage), Ok("summaries".to_owned())));
+    assert_eq!(
+        (recorded, outcome),
+        (Some(usage), Ok("summaries".to_owned()))
+    );
     assert_eq!(
         (call.project_id.as_str(), call.job, call.agent.as_str()),
         ("other", BackgroundCallJob::TaskSummary, "claude")
@@ -336,7 +369,8 @@ async fn records_each_batch_as_a_call_of_its_project() {
         (call.requested_model.as_deref(), call.effort.as_deref()),
         (Some("model-1"), Some("low"))
     );
-    let [prompt, cli_path, folder, model, effort, run_directory] = app.cli.prompts.lock().unwrap().remove(0);
+    let [prompt, cli_path, folder, model, effort, run_directory] =
+        app.cli.prompts.lock().unwrap().remove(0);
     assert_eq!(
         [prompt, cli_path, model, effort],
         ["batch", "/usr/bin/agent", "model-1", "low"]
@@ -392,7 +426,8 @@ async fn reads_the_changes_and_the_commits_before_a_pass() {
     );
     pass(BRANCH_FULL_READ_DELAY).await;
     before.await.unwrap().unwrap();
-    let commits = json!({ "projectPath": "/mock/project", "baseBranch": "main", "allowFullRead": true });
+    let commits =
+        json!({ "projectPath": "/mock/project", "baseBranch": "main", "allowFullRead": true });
     assert_eq!(
         app.worker.asked("index.sweep")[1],
         json!({ "projectId": "project", "commits": commits, "remoteTargets": [] })

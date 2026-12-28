@@ -18,13 +18,14 @@ use kangentic_shared_domain::activity_engine::ActivityDisposition;
 use kangentic_shared_domain::agent::{base_model_label, parse_model_id};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ActivityState, AutomationRun, AutomationRunStatus, BackgroundCallJob, Number, OrUnknown, SessionSummary,
-    Swimlane, SwimlaneRole, TaskMoveRecord, TaskReport, TaskReportActivity, TaskReportActivityBand,
-    TaskReportActivityKind, TaskReportActivitySplit, TaskReportAgentKind, TaskReportAgentTokenSource,
-    TaskReportAgentUsage, TaskReportAgentsTotal, TaskReportBackgroundCall, TaskReportBackgroundCallsTotal,
-    TaskReportCallOutcome, TaskReportColumn, TaskReportConversation, TaskReportKnowledge,
-    TaskReportKnowledgeCommit, TaskReportRouteColumn, TaskReportRun, TaskReportRunsTotal,
-    TaskReportSummaryState, TaskReportTotals, TaskReportVisit,
+    ActivityState, AutomationRun, AutomationRunStatus, BackgroundCallJob, Number, OrUnknown,
+    SessionSummary, Swimlane, SwimlaneRole, TaskMoveRecord, TaskReport, TaskReportActivity,
+    TaskReportActivityBand, TaskReportActivityKind, TaskReportActivitySplit, TaskReportAgentKind,
+    TaskReportAgentTokenSource, TaskReportAgentUsage, TaskReportAgentsTotal,
+    TaskReportBackgroundCall, TaskReportBackgroundCallsTotal, TaskReportCallOutcome,
+    TaskReportColumn, TaskReportConversation, TaskReportKnowledge, TaskReportKnowledgeCommit,
+    TaskReportRouteColumn, TaskReportRun, TaskReportRunsTotal, TaskReportSummaryState,
+    TaskReportTotals, TaskReportVisit,
 };
 use kangentic_usage_stats::{LegReading, leg_deltas};
 use serde::Deserialize;
@@ -150,7 +151,10 @@ fn is_working_column(column: &TaskReportColumn) -> bool {
 }
 
 fn end_of(record: &TaskReportSessionRecord) -> Option<&str> {
-    record.suspended_at.as_deref().or(record.exited_at.as_deref())
+    record
+        .suspended_at
+        .as_deref()
+        .or(record.exited_at.as_deref())
 }
 
 /// The agent's own id of the conversation, or that of the only run it has.
@@ -206,7 +210,9 @@ fn bands_of<'a>(
         }
         let is_inside = |moment: &f64| *moment > start_ms && *moment < end_ms;
         let ends = stays.iter().flat_map(|stay| [stay.start_ms, stay.end_ms]);
-        let mut boundaries: Vec<f64> = std::iter::once(start_ms).chain(ends.filter(is_inside)).collect();
+        let mut boundaries: Vec<f64> = std::iter::once(start_ms)
+            .chain(ends.filter(is_inside))
+            .collect();
         boundaries.sort_by(|left, right| by_size(*left, *right));
         boundaries.dedup();
         boundaries.push(end_ms);
@@ -402,7 +408,10 @@ fn columns_of_run(
         worked.extend(longest);
     }
     worked.dedup_by(|next, last| next.0.swimlane_id == last.0.swimlane_id);
-    worked.into_iter().map(|(column, _)| (*column).clone()).collect()
+    worked
+        .into_iter()
+        .map(|(column, _)| (*column).clone())
+        .collect()
 }
 
 fn conversations_of(
@@ -431,11 +440,13 @@ fn conversations_of(
     let mut conversations: IndexMap<&str, TaskReportConversation> = IndexMap::new();
     for record in records {
         let id = conversation_of(record);
-        let conversation = conversations.entry(id).or_insert_with(|| TaskReportConversation {
-            conversation_id: id.to_owned(),
-            isolated_column: isolated_column_of(record).and_then(|id| columns.get(id).cloned()),
-            runs: Vec::new(),
-        });
+        let conversation = conversations
+            .entry(id)
+            .or_insert_with(|| TaskReportConversation {
+                conversation_id: id.to_owned(),
+                isolated_column: isolated_column_of(record).and_then(|id| columns.get(id).cloned()),
+                runs: Vec::new(),
+            });
         let share = shares.get(&record.id);
         let split = run_splits.get(record.id.as_str());
         conversation.runs.push(TaskReportRun {
@@ -445,7 +456,10 @@ fn conversations_of(
             agent: record.session_type.clone(),
             started_at: record.started_at.clone(),
             exit_code: record.exit_code,
-            model: model_label(record.model_display_name.as_deref(), record.model_id.as_deref()),
+            model: model_label(
+                record.model_display_name.as_deref(),
+                record.model_id.as_deref(),
+            ),
             effort: record.applied_effort.clone(),
             permission_mode: record.permission_mode.clone(),
             cost_usd: share.and_then(|share| share.cost_usd),
@@ -469,7 +483,9 @@ fn outcome_of(run: &AutomationRun) -> Option<Option<TaskReportCallOutcome>> {
     Some(run.status.known().map(|status| match status {
         AutomationRunStatus::Succeeded | AutomationRunStatus::Running => TaskReportCallOutcome::Ran,
         AutomationRunStatus::Skipped => TaskReportCallOutcome::Skipped,
-        AutomationRunStatus::Failed | AutomationRunStatus::Interrupted => TaskReportCallOutcome::Error,
+        AutomationRunStatus::Failed | AutomationRunStatus::Interrupted => {
+            TaskReportCallOutcome::Error
+        }
     }))
 }
 
@@ -488,7 +504,10 @@ fn reason_of(run: &AutomationRun, outcome: Option<TaskReportCallOutcome>) -> Opt
     reason.cloned()
 }
 
-fn background_calls_of(input: &TaskReportInput, columns: &Columns) -> Vec<TaskReportBackgroundCall> {
+fn background_calls_of(
+    input: &TaskReportInput,
+    columns: &Columns,
+) -> Vec<TaskReportBackgroundCall> {
     let calls: HashMap<&str, &TaskBackgroundCallRow> = input
         .background_calls
         .iter()
@@ -581,7 +600,10 @@ fn runs_total_of(
         tool_call_count: Number::ZERO,
         compaction_count: Number::ZERO,
     };
-    for run in conversations.iter().flat_map(|conversation| &conversation.runs) {
+    for run in conversations
+        .iter()
+        .flat_map(|conversation| &conversation.runs)
+    {
         total.run_count += Number::new(1.0);
         add_reported(&mut total.runtime_ms, run.runtime_ms);
         add_reported(&mut total.cost_usd, run.cost_usd);
@@ -653,7 +675,8 @@ impl TaskTokens {
     fn of_sessions(sessions: &[TaskReportSessionRecord], isolated: &HashSet<&str>) -> Self {
         let mut latest: IndexMap<&str, &TaskReportSessionRecord> = IndexMap::new();
         for record in sessions {
-            let has_tokens = record.total_input_tokens.is_some() || record.total_output_tokens.is_some();
+            let has_tokens =
+                record.total_input_tokens.is_some() || record.total_output_tokens.is_some();
             if record.total_cost_usd.is_none() || !has_tokens {
                 continue;
             }
@@ -687,7 +710,11 @@ fn task_agent_row(
     if conversations.is_empty() && tokens.is_none() {
         return None;
     }
-    let runs = || conversations.iter().flat_map(|conversation| &conversation.runs);
+    let runs = || {
+        conversations
+            .iter()
+            .flat_map(|conversation| &conversation.runs)
+    };
     let mut cost_usd = None;
     for run in runs() {
         add_reported(&mut cost_usd, run.cost_usd);
@@ -723,7 +750,10 @@ fn design_agent_row(rows: &[DesignAgentUsageRow]) -> Option<TaskReportAgentUsage
     let shown = &newest.usage;
     Some(TaskReportAgentUsage {
         kind: TaskReportAgentKind::Design,
-        model: model_label(shown.model_display_name.as_deref(), shown.model_id.as_deref()),
+        model: model_label(
+            shown.model_display_name.as_deref(),
+            shown.model_id.as_deref(),
+        ),
         effort: shown.effort.clone(),
         conversation_count: highest.len().into(),
         input_tokens: None,
@@ -739,7 +769,10 @@ fn used_ledger(input: &TaskReportInput) -> Option<&[TaskConversationUsage]> {
     input.ledger.as_deref().filter(|ledger| !ledger.is_empty())
 }
 
-fn agents_of(input: &TaskReportInput, conversations: &[TaskReportConversation]) -> Vec<TaskReportAgentUsage> {
+fn agents_of(
+    input: &TaskReportInput,
+    conversations: &[TaskReportConversation],
+) -> Vec<TaskReportAgentUsage> {
     let isolated: HashSet<&str> = input
         .sessions
         .iter()

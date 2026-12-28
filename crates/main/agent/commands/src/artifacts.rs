@@ -45,7 +45,11 @@ enum Routing {
 }
 
 /// The end of `answering`: adds who draws a design.
-fn routed(context: &CommandContext, routing: Routing, mut response: CommandResponse) -> CommandResponse {
+fn routed(
+    context: &CommandContext,
+    routing: Routing,
+    mut response: CommandResponse,
+) -> CommandResponse {
     let saved_design = routing == Routing::SavedDesign;
     if routing == Routing::Said {
         return response;
@@ -81,7 +85,9 @@ pub(crate) fn store_of(context: &CommandContext) -> Result<LocalArtifactStore, A
 /// Puts the canvas sheet in the task's drawing folder. The agent can draw without it.
 async fn place_canvas_sheet(context: &CommandContext, task: &Task) {
     let artifacts = &context.app.artifacts.actions.artifacts;
-    let written = artifacts.write_task_canvas_sheet(&place_of(context), task).await;
+    let written = artifacts
+        .write_task_canvas_sheet(&place_of(context), task)
+        .await;
     if let Err(error) = written {
         let reports = &context.app.reports;
         reports.report_artifacts(&failure(error), "canvas_sheet", true);
@@ -102,7 +108,11 @@ pub(crate) fn task_of(params: Params<'_>, context: &CommandContext) -> Result<Ta
         .text("taskId")
         .map(trim)
         .filter(|reference| !reference.is_empty());
-    let own = context.caller.task_id.as_deref().filter(|id| !id.is_empty());
+    let own = context
+        .caller
+        .task_id
+        .as_deref()
+        .filter(|id| !id.is_empty());
     let Some(reference) = named.or(own) else {
         return decline(
             "This session belongs to no task. Pass taskId (a task id or #number) to say whose artifact this is.",
@@ -146,7 +156,10 @@ fn no_artifact(task: &Task, artifact_id: &str) -> String {
 }
 
 fn has_version(artifact: &LocalArtifact, number: Number) -> bool {
-    artifact.versions.iter().any(|version| version.number == number)
+    artifact
+        .versions
+        .iter()
+        .any(|version| version.number == number)
 }
 
 /// `versionOf`: the version an agent asks for, or the latest one.
@@ -170,9 +183,9 @@ fn version_of(artifact: &LocalArtifact, asked: Option<&Value>) -> Result<Content
             None if artifact.original.is_some() => Ok(Content::Original),
             None => decline(format!("\"{name}\" has nothing saved yet.")),
         },
-        Some(_) => {
-            decline("Pass version as a version number, or \"original\". Omit it for the latest version.")
-        }
+        Some(_) => decline(
+            "Pass version as a version number, or \"original\". Omit it for the latest version.",
+        ),
     }
 }
 
@@ -290,7 +303,13 @@ async fn announce_save(
 }
 
 fn emit_changed(context: &CommandContext, event: LocalArtifactsChangedEvent) {
-    context.app.artifacts.actions.artifacts.changed().emit(&event);
+    context
+        .app
+        .artifacts
+        .actions
+        .artifacts
+        .changed()
+        .emit(&event);
 }
 
 async fn index_save(
@@ -309,7 +328,9 @@ async fn index_save(
         let tasks = context.tasks(&database);
         let in_to_do = match tasks.get_by_id(task_id)? {
             Some(saving) => {
-                let lane = context.swimlanes(&database).get_by_id(&saving.swimlane_id)?;
+                let lane = context
+                    .swimlanes(&database)
+                    .get_by_id(&saving.swimlane_id)?;
                 lane.is_some_and(|lane| lane.role == Some(SwimlaneRole::Todo.into()))
             }
             None => false,

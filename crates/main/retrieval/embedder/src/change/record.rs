@@ -30,7 +30,8 @@ pub fn changed_files_from_chunk_texts<'text>(
     texts: impl IntoIterator<Item = &'text str>,
     tools: &[FileChangeTool],
 ) -> IndexMap<String, u64> {
-    static TOOL_LINE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^Tool: (\S+) (.*)$", "m"));
+    static TOOL_LINE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^Tool: (\S+) (.*)$", "m"));
     let mut files = IndexMap::new();
     if tools.is_empty() {
         return files;
@@ -47,7 +48,8 @@ pub fn changed_files_from_chunk_texts<'text>(
         for line in TOOL_LINE.captures_iter(text) {
             let part = |group| line.get(group).map_or("", |part| part.as_str());
             let written = paths.get(part(1)).and_then(|path| path.group(part(2), 1));
-            let path = written.and_then(|path| serde_json::from_str::<String>(&format!("\"{path}\"")).ok());
+            let path = written
+                .and_then(|path| serde_json::from_str::<String>(&format!("\"{path}\"")).ok());
             if let Some(path) = path.filter(|path| !path.is_empty()) {
                 *files.entry(path).or_insert(0) += 1;
             }
@@ -61,13 +63,21 @@ pub fn changed_files_from_chunk_texts<'text>(
 /// A task's worktree is a folder inside the repository, so what comes after that folder is the path, whichever
 /// worktree it was.
 #[must_use]
-pub fn repo_relative_path(raw_path: &str, project_path: Option<&str>, platform: Platform) -> Option<String> {
+pub fn repo_relative_path(
+    raw_path: &str,
+    project_path: Option<&str>,
+    platform: Platform,
+) -> Option<String> {
     strip_to_repository(&raw_path.replace('\\', "/"), project_path, platform).filter(|relative| {
         !relative.is_empty() && !IGNORED_ROOTS.iter().any(|root| relative.starts_with(root))
     })
 }
 
-fn strip_to_repository(path: &str, project_path: Option<&str>, platform: Platform) -> Option<String> {
+fn strip_to_repository(
+    path: &str,
+    project_path: Option<&str>,
+    platform: Platform,
+) -> Option<String> {
     static WORKTREE: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"\/\.kangentic\/worktrees\/[^/]+\/(.+)$", ""));
     static ABSOLUTE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^([A-Za-z]:\/|\/)", ""));
@@ -118,7 +128,8 @@ fn camel_case_parts(name: &str) -> Vec<&str> {
         let starts_word = here.is_ascii_uppercase()
             && (before.is_ascii_lowercase()
                 || before.is_ascii_digit()
-                || (before.is_ascii_uppercase() && bytes.get(index + 1).is_some_and(u8::is_ascii_lowercase)));
+                || (before.is_ascii_uppercase()
+                    && bytes.get(index + 1).is_some_and(u8::is_ascii_lowercase)));
         if starts_word {
             parts.push(&name[start..index]);
             start = index;

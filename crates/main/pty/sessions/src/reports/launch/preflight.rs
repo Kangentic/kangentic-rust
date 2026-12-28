@@ -8,7 +8,9 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::utility_process::late_timer::late_timer_bucket;
 use kangentic_agent_launch::launch::cli_version_tag;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_analytics::analytics::handled_report::{git_cause_of, git_os_reason_of, git_subcommand_of};
+use kangentic_analytics::analytics::handled_report::{
+    git_cause_of, git_os_reason_of, git_subcommand_of,
+};
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_git_core::git_command_error::WorktreeLeft;
 use kangentic_pty_host::client::DescribeTimeout;
@@ -195,7 +197,11 @@ fn put_error_shape(tags: &mut Tags, error: &PreflightError) {
     }
     if let Some(refusal) = &error.refusal {
         tags.put("start_refused_reason", refusal.reason().as_str());
-        if let StartRefusal::BatchShimUnresolved { detail, refused_for } = &refusal.refusal {
+        if let StartRefusal::BatchShimUnresolved {
+            detail,
+            refused_for,
+        } = &refusal.refusal
+        {
             put_batch_shim_detail(tags, detail);
             tags.put("batch_shim_refused_for", refused_for.as_str());
         }
@@ -300,7 +306,10 @@ pub fn describe_timeout(main: MainThread) -> DescribeTimeout {
     })
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a wait is far below 2^53 milliseconds")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a wait is far below 2^53 milliseconds"
+)]
 const fn milliseconds(count: i64) -> f64 {
     count as f64
 }
@@ -338,7 +347,10 @@ impl start_error::TimeoutFacts for HostTimeout {
                     .map_or("none", |after| seconds_bucket(milliseconds(after)));
                 tags.put("host_answered_after", after);
             }
-            tags.put("host_held", (facts.host_held)().map_or("unknown", super::yes_no));
+            tags.put(
+                "host_held",
+                (facts.host_held)().map_or("unknown", super::yes_no),
+            );
             tags
         };
         Some(settled.boxed_local())
@@ -404,7 +416,9 @@ impl LaunchReporter {
             return;
         }
         let caught = error.map(|error| &error.caught);
-        if caught.is_some_and(|error| is_remote_link_refusal(error) || is_plain_setup_script_exit(error)) {
+        if caught
+            .is_some_and(|error| is_remote_link_refusal(error) || is_plain_setup_script_exit(error))
+        {
             tracing::warn!("{start} expected=yes");
             count();
             return;

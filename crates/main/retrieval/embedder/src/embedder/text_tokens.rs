@@ -45,7 +45,9 @@ const fn is_chinese_unit(character: char) -> bool {
 /// goes letter by letter. Nothing else is made small here: the names of special tokens still have to match.
 fn with_small_sigmas(text: &str) -> String {
     let lowered = text.to_lowercase();
-    let mut sigmas = lowered.chars().filter(|character| matches!(character, 'σ' | 'ς'));
+    let mut sigmas = lowered
+        .chars()
+        .filter(|character| matches!(character, 'σ' | 'ς'));
     let mut next = |character| sigmas.next().unwrap_or(character);
     text.chars()
         .map(|character| match character {
@@ -65,9 +67,11 @@ impl TextTokens {
         let unreadable = |error: &dyn std::fmt::Display| TokensError::Unreadable(error.to_string());
         let config = std::fs::read_to_string(model_dir.join("tokenizer_config.json"))
             .map_err(|error| unreadable(&error))
-            .and_then(|text| serde_json::from_str::<Value>(&text).map_err(|error| unreadable(&error)))?;
-        let mut tokenizer =
-            Tokenizer::from_file(model_dir.join("tokenizer.json")).map_err(|error| unreadable(&error))?;
+            .and_then(|text| {
+                serde_json::from_str::<Value>(&text).map_err(|error| unreadable(&error))
+            })?;
+        let mut tokenizer = Tokenizer::from_file(model_dir.join("tokenizer.json"))
+            .map_err(|error| unreadable(&error))?;
         // The original reads neither from the file, and does both itself.
         tokenizer.with_padding(None);
         tokenizer
@@ -148,7 +152,9 @@ impl TextTokens {
             batch
                 .ids
                 .extend(encoding.get_ids()[..kept].iter().map(|id| i64::from(*id)));
-            batch.ids.extend(std::iter::repeat_n(self.pad_id, width - kept));
+            batch
+                .ids
+                .extend(std::iter::repeat_n(self.pad_id, width - kept));
             batch.attention.extend(std::iter::repeat_n(1, kept));
             batch.attention.extend(std::iter::repeat_n(0, width - kept));
         }

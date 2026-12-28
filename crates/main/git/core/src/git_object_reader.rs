@@ -106,8 +106,17 @@ struct Finished {
 }
 
 impl Reading {
-    fn take(&mut self, data: &[u8], options: &GitObjectReadOptions) -> Result<Option<Finished>, PlainError> {
-        let stopped = |read| Ok(Some(Finished { read, stop_git: true }));
+    fn take(
+        &mut self,
+        data: &[u8],
+        options: &GitObjectReadOptions,
+    ) -> Result<Option<Finished>, PlainError> {
+        let stopped = |read| {
+            Ok(Some(Finished {
+                read,
+                stop_git: true,
+            }))
+        };
         if let Self::Header(received) = self {
             received.extend_from_slice(data);
             let Some(newline) = received.iter().position(|byte| *byte == b'\n') else {
@@ -134,7 +143,10 @@ impl Reading {
             if options.known_object_id.as_ref() == Some(&object_id) {
                 return stopped(GitObjectRead::Unchanged { object_id });
             }
-            let Some(length) = usize::try_from(size).ok().filter(|_| size <= options.max_bytes) else {
+            let Some(length) = usize::try_from(size)
+                .ok()
+                .filter(|_| size <= options.max_bytes)
+            else {
                 return stopped(GitObjectRead::TooLarge { object_id, size });
             };
             *self = Self::Content {
@@ -187,7 +199,10 @@ impl Git {
             env: (self.parts().environment)(),
             ..SpawnOptions::default()
         };
-        let mut run = self.parts().off_main.spawn_off_main("git", &args, &spawn_options);
+        let mut run = self
+            .parts()
+            .off_main
+            .spawn_off_main("git", &args, &spawn_options);
         run.child
             .handle
             .write_stdin(format!("{object_name}\n").as_bytes());
@@ -215,7 +230,10 @@ impl Git {
                     stderr_units = STDERR_KEPT.min(stderr_units + js::length(&text));
                 }
                 Some(ChildEvent::Failed(error)) => {
-                    break PlainError::new(format!("git cat-file could not start: {}", error.message));
+                    break PlainError::new(format!(
+                        "git cat-file could not start: {}",
+                        error.message
+                    ));
                 }
                 Some(ChildEvent::Close(status)) => break ended_early(status.code, &stderr),
                 Some(ChildEvent::Spawned | ChildEvent::StdinFailed(_) | ChildEvent::Exit(_)) => {}
@@ -260,7 +278,9 @@ mod tests {
                     object_id,
                     kind,
                     size,
-                }) => json!({ "kind": "object", "objectId": object_id, "type": kind, "size": size }),
+                }) => {
+                    json!({ "kind": "object", "objectId": object_id, "type": kind, "size": size })
+                }
             };
             case.assert_returns(&answer);
         }
@@ -282,8 +302,10 @@ mod tests {
         let fake = fake_git();
         fake.host_children(hosted);
         let git = fake.git.clone();
-        let reading =
-            tokio::spawn(async move { git.read_git_object("/repository", "HEAD:a.png", &options).await });
+        let reading = tokio::spawn(async move {
+            git.read_git_object("/repository", "HEAD:a.png", &options)
+                .await
+        });
         tokio::task::yield_now().await;
         let child = fake.processes.last();
         assert_eq!(fake.processes.lines(), ["git cat-file --batch"]);
@@ -369,14 +391,22 @@ mod tests {
                 "HEAD:a.png missing\n".to_owned(),
                 GitObjectRead::Missing,
             ),
-            (up_to(100), format!("{ID} tree 40\n"), GitObjectRead::Missing),
+            (
+                up_to(100),
+                format!("{ID} tree 40\n"),
+                GitObjectRead::Missing,
+            ),
         ] {
             for (hosted, stop) in [
                 (true, Asked::StopTree(CliStopMode::Process)),
                 (false, Asked::Kill(Signal::Terminate)),
             ] {
-                let (result, child) = read(hosted, options.clone(), |child| child.prints(&header)).await;
-                assert_eq!((result.unwrap(), stops(&child)), (answer.clone(), vec![stop]));
+                let (result, child) =
+                    read(hosted, options.clone(), |child| child.prints(&header)).await;
+                assert_eq!(
+                    (result.unwrap(), stops(&child)),
+                    (answer.clone(), vec![stop])
+                );
             }
         }
     }
@@ -438,7 +468,9 @@ mod tests {
                 bytes
             }
         );
-        let too_large = git.read_git_object(&folder, "HEAD:a b.bin", &up_to(10)).await;
+        let too_large = git
+            .read_git_object(&folder, "HEAD:a b.bin", &up_to(10))
+            .await;
         assert_eq!(
             too_large.unwrap(),
             GitObjectRead::TooLarge {

@@ -4,7 +4,9 @@
 use std::fs;
 
 use kangentic_agent_codex::Machine;
-use kangentic_agent_codex::codex::transcript_parser::{parse_codex_transcript, read_codex_transcript_page};
+use kangentic_agent_codex::codex::transcript_parser::{
+    parse_codex_transcript, read_codex_transcript_page,
+};
 use kangentic_agent_codex::codex::transcript_usage::codex_transcript_usage;
 use kangentic_agent_launch::conversation::{
     MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest,
@@ -21,7 +23,11 @@ const PAGE: u64 = 1024 * 1024;
 
 fn said(entries: &[TranscriptEntry]) -> String {
     let text = serde_json::to_string(entries).unwrap();
-    format!("{} entries, {} characters", entries.len(), js::length(&text))
+    format!(
+        "{} entries, {} characters",
+        entries.len(),
+        js::length(&text)
+    )
 }
 
 fn main() {
@@ -33,7 +39,11 @@ fn main() {
     let size = fs::metadata(&rollout).unwrap().len();
     // The rollout 10 lines later. Codex's reader keeps nothing between two reads, so it reads all of it again.
     let grown = format!("{home}/grown.jsonl");
-    fs::write(&grown, speed.read("speed.jsonl") + &speed.read("more.jsonl")).unwrap();
+    fs::write(
+        &grown,
+        speed.read("speed.jsonl") + &speed.read("more.jsonl"),
+    )
+    .unwrap();
 
     let whole = |name: &str, path: &str| {
         speed.case(

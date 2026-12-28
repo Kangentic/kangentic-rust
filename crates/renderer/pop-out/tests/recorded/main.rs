@@ -1,7 +1,11 @@
 //! Plays the recorded steps on the windows of `src/`. `fixtures/record/pop-out.ts` says what each step
 //! and each part of a result means.
 
-#![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 mod drawn;
 #[path = "../../../stores/board/tests/recorded/fake_window.rs"]
@@ -115,8 +119,12 @@ fn Stage(app: PopOutApp) -> Element {
             let on_close = is("closes").then(|| Callback::new(|()| parts::say("onClose", vec![])));
             rsx! { PopOutWindowControls { on_close } }
         }
-        "prewarm" => rsx! { Prewarm { kind: read::<PopOutKind>(&with["kind"]), wanted: is("wanted") } },
-        "poppedOut" => rsx! { PoppedOut { project_id: text("projectId"), task_id: text("taskId").unwrap() } },
+        "prewarm" => {
+            rsx! { Prewarm { kind: read::<PopOutKind>(&with["kind"]), wanted: is("wanted") } }
+        }
+        "poppedOut" => {
+            rsx! { PoppedOut { project_id: text("projectId"), task_id: text("taskId").unwrap() } }
+        }
         _ => panic!("mount {name}"),
     }
 }
@@ -140,7 +148,11 @@ fn Prewarm(kind: PopOutKind, wanted: bool) -> Element {
 fn PoppedOut(project_id: Option<String>, task_id: String) -> Element {
     let app = kangentic_ui_pop_out::app::use_pop_out_app();
     let shown = use_task_popped_out(project_id.as_deref(), &task_id);
-    let is = is_task_popped_out(&*app.stores, project_id.as_deref().unwrap_or_default(), &task_id);
+    let is = is_task_popped_out(
+        &*app.stores,
+        project_id.as_deref().unwrap_or_default(),
+        &task_id,
+    );
     rsx! { "{shown} {is}" }
 }
 
@@ -237,8 +249,12 @@ impl Playing {
     fn set_one(&self, name: &str, value: &Value, with_stores: bool) {
         match name {
             // From outside, as a message changes them.
-            "sessions" if with_stores => drop(self.app.sessions.set(|state| fill_sessions(state, value))),
-            "board" if with_stores => drop(self.app.board.store().set(|state| fill_board(state, value))),
+            "sessions" if with_stores => {
+                drop(self.app.sessions.set(|state| fill_sessions(state, value)))
+            }
+            "board" if with_stores => {
+                drop(self.app.board.store().set(|state| fill_board(state, value)))
+            }
             "sessions" | "board" => {}
             "project" => {
                 let open = project(value);
@@ -249,7 +265,9 @@ impl Playing {
                 let mut config = json!(&*self.inside(|| CONFIG.read().clone()));
                 for (key, value) in members(value) {
                     match value {
-                        Value::Object(fields) => config[&key].as_object_mut().unwrap().extend(fields),
+                        Value::Object(fields) => {
+                            config[&key].as_object_mut().unwrap().extend(fields)
+                        }
                         value => config[&key] = value,
                     }
                 }
@@ -291,7 +309,9 @@ impl Playing {
         let text = || value.as_str().unwrap();
         let with = || step["with"].as_array().cloned().unwrap_or_default();
         match name.as_str() {
-            "mount" => self.inside(|| *MOUNTED.write() = Some((text().to_owned(), step["with"].clone()))),
+            "mount" => {
+                self.inside(|| *MOUNTED.write() = Some((text().to_owned(), step["with"].clone())))
+            }
             "unmount" => self.inside(|| *MOUNTED.write() = None),
             // These four come from outside, as they do in a browser.
             "push" => page().push(text(), &with()),
@@ -332,7 +352,10 @@ impl Playing {
     }
 
     fn answer(&self, name: &str, outcome: Result<Value, String>) {
-        assert!(self.window.settle_call(name, outcome), "nothing waits for {name}");
+        assert!(
+            self.window.settle_call(name, outcome),
+            "nothing waits for {name}"
+        );
     }
 
     /// Draws, and lets all work that can go on, go on.
@@ -441,7 +464,10 @@ fn play_all(recording: &str, is_mac: bool) {
             .collect();
         let differ = playing.into_iter().filter_map(|(case, played)| {
             let scenario: Value = case.argument(0);
-            played.join().is_err().then(|| scenario["about"].to_string())
+            played
+                .join()
+                .is_err()
+                .then(|| scenario["about"].to_string())
         });
         differ.collect()
     });
@@ -467,7 +493,9 @@ fn a_window_on_macos_leaves_its_buttons_to_the_system() {
 fn a_window_reads_what_it_is() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "pop-out-windows") {
         let (descriptor, warm_kind): (Value, Value) = (case.argument(0), case.argument(1));
-        page().start.replace(Some(window_start(&descriptor, &warm_kind)));
+        page()
+            .start
+            .replace(Some(window_start(&descriptor, &warm_kind)));
         page().hash.replace(case.argument(2));
         let window = FakeWindow::new(Store::default(), &json!({}));
         case.assert_returns(&json!([

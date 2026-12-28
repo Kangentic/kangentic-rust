@@ -14,15 +14,18 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::utility_process::restart_policy::UtilityCrashRun;
 use kangentic_automations::unique_name;
 use kangentic_config::config::{
-    AppPaths, BoardConfigManager, BoardConfigOutside, BoardFileError, ConfigManager, LaunchEnvironment,
-    PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config, platform_name,
+    AppPaths, BoardConfigManager, BoardConfigOutside, BoardFileError, ConfigManager,
+    LaunchEnvironment, PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config,
+    platform_name,
 };
 use kangentic_config::databases::{Databases, OpenError, ProjectAccess, SoftDatabase};
 use kangentic_config::disk::{Disk, LocalDisk};
 use kangentic_config::platform::StayAwake;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{DevPortListeners, ProjectRepository, RepositoryError, WorkflowHomeLinks};
+use kangentic_db_repositories::{
+    DevPortListeners, ProjectRepository, RepositoryError, WorkflowHomeLinks,
+};
 use kangentic_ipc_handlers::i18n::init_language;
 use kangentic_pty_lifecycle::main_thread::{MainThread, TokioTasks};
 use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
@@ -181,7 +184,12 @@ impl Desk {
     }
 
     /// Has to be called inside the `LocalSet` of the thread.
-    pub fn on_disks(guard: &RunGuard, runtime: Handle, timers: Rc<Timers>, disks: Disks) -> Result<Self> {
+    pub fn on_disks(
+        guard: &RunGuard,
+        runtime: Handle,
+        timers: Rc<Timers>,
+        disks: Disks,
+    ) -> Result<Self> {
         let paths = app_paths(guard)?;
         let databases = Arc::new(Databases::new(
             paths.clone(),
@@ -301,7 +309,8 @@ impl Desk {
         work: impl FnOnce(&ProjectRepository<'_>) -> std::result::Result<T, RepositoryError>,
     ) -> Result<T> {
         let global = self.databases.global()?;
-        let projects = ProjectRepository::new(&*global, &SystemStamps, &self.dev_ports, &NoReports, &Log);
+        let projects =
+            ProjectRepository::new(&*global, &SystemStamps, &self.dev_ports, &NoReports, &Log);
         Ok(work(&projects)?)
     }
 
@@ -321,12 +330,17 @@ pub fn priority_levels(databases: Arc<Databases>, configs: ConfigManager) -> Pri
     Arc::new(move |project_id| {
         let global = databases.global()?;
         let dev_ports = DevPortListeners::default();
-        let projects = ProjectRepository::new(&*global, &SystemStamps, &dev_ports, &NoReports, &Log);
+        let projects =
+            ProjectRepository::new(&*global, &SystemStamps, &dev_ports, &NoReports, &Log);
         let Some(project) = projects.get_by_id(project_id)? else {
             return Ok(None);
         };
         let settings = app_config(&configs.effective_config(Some(Path::new(&project.path))));
-        let labels = settings.backlog.priorities.into_iter().map(|level| level.label);
+        let labels = settings
+            .backlog
+            .priorities
+            .into_iter()
+            .map(|level| level.label);
         Ok(Some(labels.collect()))
     })
 }

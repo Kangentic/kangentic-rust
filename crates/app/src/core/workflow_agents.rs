@@ -41,8 +41,8 @@ use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::conversation::indexer::OffTaskRun;
 use kangentic_retrieval_worker::worker::requests::RecordOffTaskAgentTurns;
 use kangentic_shared_types::{
-    AgentAccountKind, AgentDetectionInfo, ExitSequenceStep, LaunchStartPath, OrUnknown, Project, Secret,
-    Session, SuspendedBy, Task,
+    AgentAccountKind, AgentDetectionInfo, ExitSequenceStep, LaunchStartPath, OrUnknown, Project,
+    Secret, Session, SuspendedBy, Task,
 };
 use kangentic_transition_engine::held_pause::is_held_pause_source;
 use kangentic_transition_engine::resume_prompt_delivery::{
@@ -53,9 +53,9 @@ use kangentic_transition_engine::transition_engine::{
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::agent_app::{
-    AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage, BuiltCommand,
-    HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages, OffTaskAgentTurns,
-    PromptLaunch, SpawnCli, Spending,
+    AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage,
+    BuiltCommand, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages,
+    OffTaskAgentTurns, PromptLaunch, SpawnCli, Spending,
 };
 use kangentic_workflows::app::Deliveries;
 use kangentic_workflows::engine_app::TaskStarts;
@@ -272,8 +272,9 @@ impl TaskAgents for AgentsOfTasks {
             task_id,
             PauseOptions {
                 project_id: Some(project_id),
-                still_eligible: only_session_id
-                    .map(|only| Box::new(move |session: &Session| session.id == only) as StillEligible<'a>),
+                still_eligible: only_session_id.map(|only| {
+                    Box::new(move |session: &Session| session.id == only) as StillEligible<'a>
+                }),
                 ..PauseOptions::default()
             },
         );
@@ -301,9 +302,15 @@ impl TaskAgents for AgentsOfTasks {
         Box::pin(async move { resuming.await.map_err(workflow_error_of) })
     }
 
-    fn start(&self, project_id: &str, task: &Task, swimlane_id: &str) -> LocalBoxFuture<'static, Result<()>> {
+    fn start(
+        &self,
+        project_id: &str,
+        task: &Task,
+        swimlane_id: &str,
+    ) -> LocalBoxFuture<'static, Result<()>> {
         let (autos, project_id) = (self.autos.clone(), project_id.to_owned());
-        let (task_id, title, swimlane_id) = (task.id.clone(), task.title.clone(), swimlane_id.to_owned());
+        let (task_id, title, swimlane_id) =
+            (task.id.clone(), task.title.clone(), swimlane_id.to_owned());
         Box::pin(async move {
             let options = AutoSpawnOptions {
                 explicit_start: false,
@@ -315,7 +322,9 @@ impl TaskAgents for AgentsOfTasks {
     }
 
     fn reconcile(&self, project_id: &str, task_id: &str) -> Result<(Task, Option<Session>)> {
-        let reconciled = self.reconcile.reconcile_task_session_ref(project_id, task_id);
+        let reconciled = self
+            .reconcile
+            .reconcile_task_session_ref(project_id, task_id);
         let reconciled = reconciled.map_err(workflow_error_of)?;
         Ok((reconciled.task, reconciled.live_session))
     }
@@ -333,7 +342,11 @@ impl TaskAgents for AgentsOfTasks {
         Box::new(self.own_calls.mark(session_id))
     }
 
-    fn wait_for_own_turn<'a>(&'a self, session_id: &'a str, call: &'a str) -> LocalBoxFuture<'a, Result<()>> {
+    fn wait_for_own_turn<'a>(
+        &'a self,
+        session_id: &'a str,
+        call: &'a str,
+    ) -> LocalBoxFuture<'a, Result<()>> {
         let waiting = self.own_turns.wait(session_id, call, None);
         Box::pin(async move {
             waiting.await;
@@ -350,8 +363,13 @@ impl TaskStarts for AgentsOfTasks {
             other => other,
         };
         let (step, cause) = spawn_failure_of(error);
-        self.notices
-            .spawn_blocked(task, step, cause, Some(project_id), LaunchStartPath::Workflow);
+        self.notices.spawn_blocked(
+            task,
+            step,
+            cause,
+            Some(project_id),
+            LaunchStartPath::Workflow,
+        );
         Ok(())
     }
 }
@@ -485,7 +503,12 @@ impl AgentAdapters for WorkflowAgents {
         })
     }
 
-    fn mcp_blocked_reason(&self, agent: &str, folder: &str, target: Option<&CliTarget>) -> Option<String> {
+    fn mcp_blocked_reason(
+        &self,
+        agent: &str,
+        folder: &str,
+        target: Option<&CliTarget>,
+    ) -> Option<String> {
         let adapter = self.registry.get(agent)?;
         adapter.kangentic_mcp_blocked_reason(folder, target.map(CliTarget::place))
     }
@@ -498,12 +521,14 @@ impl AgentAdapters for WorkflowAgents {
         target: Option<&'a CliTarget>,
     ) -> LocalBoxFuture<'a, Result<FreshAgentSessionId>> {
         Box::pin(async move {
-            let created = self.adapter(agent)?.create_session_id(CreateSessionRequest {
-                cli_path: cli_path.to_owned(),
-                working_directory: folder.to_owned(),
-                place: target.map(|target| target.place().clone()),
-                server: None,
-            });
+            let created = self
+                .adapter(agent)?
+                .create_session_id(CreateSessionRequest {
+                    cli_path: cli_path.to_owned(),
+                    working_directory: folder.to_owned(),
+                    place: target.map(|target| target.place().clone()),
+                    server: None,
+                });
             match created {
                 Some(created) => Ok(created.await.map_err(failed)?.into()),
                 None => no_agent(),
@@ -532,10 +557,16 @@ impl AgentAdapters for WorkflowAgents {
 
     fn build_command(&self, agent: &str, command: &AgentCommand) -> Result<String> {
         let adapter = self.adapter(agent)?;
-        adapter.build_command(&whole_options(command)).map_err(failed)
+        adapter
+            .build_command(&whole_options(command))
+            .map_err(failed)
     }
 
-    fn session_env(&self, agent: &str, command: &AgentCommand) -> Result<Option<IndexMap<String, Secret>>> {
+    fn session_env(
+        &self,
+        agent: &str,
+        command: &AgentCommand,
+    ) -> Result<Option<IndexMap<String, Secret>>> {
         let own = self.adapter(agent)?.build_env(&whole_options(command));
         let account = command.account.as_ref().and_then(login_of);
         let whole = self
@@ -550,13 +581,20 @@ impl AgentAdapters for WorkflowAgents {
     }
 
     /// No agent looks at the code it ended with.
-    fn describe_startup_failure(&self, agent: &str, output: &str, _exit_code: i64) -> Option<String> {
+    fn describe_startup_failure(
+        &self,
+        agent: &str,
+        output: &str,
+        _exit_code: i64,
+    ) -> Option<String> {
         self.registry.get(agent)?.describe_startup_failure(output)
     }
 
     fn release_command_hold(&self, agent: &str, folder: &str, session_id: &str) {
         let parser = self.agents.find(agent).map(|agent| agent.parser());
-        self.starts.holds.release(parser.as_deref(), folder, session_id);
+        self.starts
+            .holds
+            .release(parser.as_deref(), folder, session_id);
     }
 
     #[expect(
@@ -602,7 +640,10 @@ impl Accounts for WorkflowAgents {
             agent_session_id: resume.agent_session_id,
             cwd: resume.cwd,
         });
-        let resolving = self.starts.accounts.resolve(agent, account_id, None, resume);
+        let resolving = self
+            .starts
+            .accounts
+            .resolve(agent, account_id, None, resume);
         Box::pin(async move {
             let account = resolving.await?;
             Some(AgentLogin {
@@ -638,10 +679,10 @@ impl Hosts for WorkflowAgents {
     ) -> LocalBoxFuture<'a, Result<Option<SpawnCli>>> {
         Box::pin(async move {
             let agent = self.agent(agent)?;
-            let finding = self
-                .starts
-                .hosts
-                .find_cli(Some(project_path), cwd, &*agent, cli_path_override);
+            let finding =
+                self.starts
+                    .hosts
+                    .find_cli(Some(project_path), cwd, &*agent, cli_path_override);
             let found = finding.await.map_err(failed)?;
             Ok(found.map(|cli| SpawnCli {
                 cli_path: cli.cli_path,
@@ -661,7 +702,10 @@ impl Hosts for WorkflowAgents {
         Box::pin(async move {
             let agent = self.agent(agent)?;
             let place = target.map(CliTarget::place);
-            let pulling = self.starts.hosts.pull_files(agent.remote_files(), folder, place);
+            let pulling = self
+                .starts
+                .hosts
+                .pull_files(agent.remote_files(), folder, place);
             let pulled = pulling.await.map_err(failed)?;
             Ok(pulled.map(|files| Box::new(Pulled(files)) as Box<dyn HostFileSync>))
         })
@@ -706,7 +750,12 @@ impl LaunchRules for WorkflowAgents {
     }
 
     fn may_be_typed_instead(&self, prompt: &str, is_resuming: bool, may_be_typed: bool) -> bool {
-        prompt_may_be_typed_instead(&*self.starts.is_slash_command, prompt, is_resuming, may_be_typed)
+        prompt_may_be_typed_instead(
+            &*self.starts.is_slash_command,
+            prompt,
+            is_resuming,
+            may_be_typed,
+        )
     }
 
     fn is_cut_short(&self, built: BuiltCommand<'_>) -> Result<bool> {
@@ -720,7 +769,13 @@ impl LaunchRules for WorkflowAgents {
         };
         let platform = self.starts.disk.platform;
         let shims = NpmShims::new(&*self.starts.disk.files, platform);
-        let unread = source.unread_shim_start(built.command, built.shell, built.is_on_host, platform, &shims);
+        let unread = source.unread_shim_start(
+            built.command,
+            built.shell,
+            built.is_on_host,
+            platform,
+            &shims,
+        );
         Ok(unread.is_some())
     }
 }

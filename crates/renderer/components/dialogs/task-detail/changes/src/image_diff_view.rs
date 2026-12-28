@@ -106,7 +106,10 @@ fn layer_width(side: &DecodedSide, frame: (f64, f64)) -> String {
 }
 
 fn frame_of(before: &DecodedSide, after: &DecodedSide) -> (f64, f64) {
-    (before.width.max(after.width), before.height.max(after.height))
+    (
+        before.width.max(after.width),
+        before.height.max(after.height),
+    )
 }
 
 fn size_of(side: &DiffImageSide) -> Option<f64> {
@@ -176,7 +179,9 @@ pub fn ImageDiffView(
                 }
             }
         }
-        (Some(_), Some(_), Some(before), Some(after)) if effective_mode != ImageCompareMode::SideBySide => {
+        (Some(_), Some(_), Some(before), Some(after))
+            if effective_mode != ImageCompareMode::SideBySide =>
+        {
             rsx! {
                 CompositeStage {
                     before,
@@ -504,8 +509,9 @@ fn ImageInfoBar(
 ) -> Element {
     let has_both = original.is_some() && modified.is_some();
     let decoded = DecodedSide::of(original.as_ref()).zip(DecodedSide::of(modified.as_ref()));
-    let dimensions_changed =
-        decoded.is_some_and(|(before, after)| (before.width, before.height) != (after.width, after.height));
+    let dimensions_changed = decoded.is_some_and(|(before, after)| {
+        (before.width, before.height) != (after.width, after.height)
+    });
     let size = |side: &Option<Shared<DiffImageSide>>| side.as_deref().and_then(size_of);
     let size_delta = size(&original)
         .zip(size(&modified))
@@ -608,7 +614,9 @@ fn PixelDiffTile(state: PixelDiffState) -> Element {
     let (status, text) = match state {
         PixelDiffState::Idle => ("idle", t!("Comparing pixels")),
         PixelDiffState::Pending => ("pending", t!("Comparing pixels")),
-        PixelDiffState::Settled(PixelDiffOutcome::Failed) => ("failed", t!("Could not compare pixels")),
+        PixelDiffState::Settled(PixelDiffOutcome::Failed) => {
+            ("failed", t!("Could not compare pixels"))
+        }
         PixelDiffState::Settled(PixelDiffOutcome::Done {
             changed_pixels,
             total_pixels,

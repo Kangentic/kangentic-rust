@@ -78,7 +78,11 @@ impl HistoryViews {
     }
 
     /// Brings the agent to write its whole conversation out.
-    pub async fn open(self: Rc<Self>, host: Rc<impl HistoryViewHost>, session_id: String) -> Opening {
+    pub async fn open(
+        self: Rc<Self>,
+        host: Rc<impl HistoryViewHost>,
+        session_id: String,
+    ) -> Opening {
         let session_id = session_id.as_str();
         let Some(view) = host.view_for(session_id) else {
             return Opening::Unsupported;
@@ -113,20 +117,28 @@ impl HistoryViews {
 
         let first_look = host.screen_rows(session_id);
         let toggled = !view.is_showing(&first_look);
-        if toggled && let Err(result) = self.show(&*host, session_id, &mark, &*view, &first_look).await {
+        if toggled
+            && let Err(result) = self
+                .show(&*host, session_id, &mark, &*view, &first_look)
+                .await
+        {
             return result;
         }
         if !host.write(session_id, view.write_out_keys()) {
             return self.abandon(session_id, Opening::NotRunning);
         }
         let wrote_out = self
-            .wait_for(|| !host.in_alt_screen(session_id), self.timing.write_out_wait)
+            .wait_for(
+                || !host.in_alt_screen(session_id),
+                self.timing.write_out_wait,
+            )
             .await;
         if !self.is_marked(session_id, &mark) {
             return Opening::NotRunning;
         }
         if !wrote_out {
-            self.back_out(&*host, session_id, &mark, &*view, toggled).await;
+            self.back_out(&*host, session_id, &mark, &*view, toggled)
+                .await;
             return Opening::DidNotOpen;
         }
         mark.phase.set(Phase::Open);
@@ -192,7 +204,8 @@ impl HistoryViews {
         }
         let is_back = || {
             !self.is_marked(session_id, mark)
-                || (host.in_alt_screen(session_id) && !view.is_showing(&host.screen_rows(session_id)))
+                || (host.in_alt_screen(session_id)
+                    && !view.is_showing(&host.screen_rows(session_id)))
         };
         if self.wait_for(is_back, self.timing.show_wait).await {
             self.unmark(session_id, mark);
@@ -242,7 +255,11 @@ impl HistoryViews {
     }
 
     /// Closes the views of the sessions no window shows.
-    pub fn close_unwatched(self: &Rc<Self>, host: &impl HistoryViewHost, is_watched: impl Fn(&str) -> bool) {
+    pub fn close_unwatched(
+        self: &Rc<Self>,
+        host: &impl HistoryViewHost,
+        is_watched: impl Fn(&str) -> bool,
+    ) {
         let marked: Vec<String> = self.marks.borrow().keys().cloned().collect();
         for session_id in marked.iter().filter(|session_id| !is_watched(session_id)) {
             self.close(host, session_id);
@@ -290,7 +307,9 @@ impl HistoryViews {
     async fn wait_until_open(&self, session_id: &str) -> Opening {
         let phase = || self.mark(session_id).map(|mark| mark.phase.get());
         let budget = self.timing.show_wait + self.timing.write_out_wait + self.timing.poll;
-        let settled = self.wait_for(|| phase() != Some(Phase::Opening), budget).await;
+        let settled = self
+            .wait_for(|| phase() != Some(Phase::Opening), budget)
+            .await;
         if settled && phase() == Some(Phase::Open) {
             Opening::Opened
         } else {
@@ -317,7 +336,8 @@ fn changed_rows(first: &[String], second: &[String]) -> BTreeSet<usize> {
 }
 
 fn screen_moved(before: &[String], after: &[String], volatile: &BTreeSet<usize>) -> bool {
-    before.len() != after.len() || changed_rows(before, after).difference(volatile).count() >= MOVED_ROWS
+    before.len() != after.len()
+        || changed_rows(before, after).difference(volatile).count() >= MOVED_ROWS
 }
 
 /// The cases of `history-view.test.ts`. The footer check of Claude Code is its adapter's, so the agent here has
@@ -589,7 +609,10 @@ mod tests {
         };
         for agent in [still, beside_a_spinner] {
             let failed = failed_opening(agent).await;
-            assert_eq!(failed, (Opening::UnrecognizedView, lines(&[TOGGLE, TOGGLE])));
+            assert_eq!(
+                failed,
+                (Opening::UnrecognizedView, lines(&[TOGGLE, TOGGLE]))
+            );
         }
     }
 
@@ -609,8 +632,14 @@ mod tests {
             ..Agent::default()
         };
         assert_eq!(failed_opening(changes(2, 0)).await.0, Opening::DidNotOpen);
-        assert_eq!(failed_opening(changes(3, 0)).await.0, Opening::UnrecognizedView);
-        assert_eq!(failed_opening(changes(0, 1)).await.0, Opening::UnrecognizedView);
+        assert_eq!(
+            failed_opening(changes(3, 0)).await.0,
+            Opening::UnrecognizedView
+        );
+        assert_eq!(
+            failed_opening(changes(0, 1)).await.0,
+            Opening::UnrecognizedView
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -629,12 +658,18 @@ mod tests {
             has_view: false,
             ..Agent::default()
         };
-        assert_eq!(failed_opening(unsupported).await, (Opening::Unsupported, vec![]));
+        assert_eq!(
+            failed_opening(unsupported).await,
+            (Opening::Unsupported, vec![])
+        );
         let classic = Agent {
             showing: Cell::new(Showing::WrittenOut),
             ..Agent::default()
         };
-        assert_eq!(failed_opening(classic).await, (Opening::NotFullscreen, vec![]));
+        assert_eq!(
+            failed_opening(classic).await,
+            (Opening::NotFullscreen, vec![])
+        );
         let gone = Agent {
             live: Cell::new(false),
             ..Agent::default()
@@ -827,7 +862,10 @@ mod tests {
                 for _ in 0..2 {
                     test.views.note_alt_screen_exit(&*test.agent, SESSION);
                 }
-                assert_eq!(test.agent.writes(), [&typed[..], &[TOGGLE.to_owned()]].concat());
+                assert_eq!(
+                    test.agent.writes(),
+                    [&typed[..], &[TOGGLE.to_owned()]].concat()
+                );
             }
         })
         .await;

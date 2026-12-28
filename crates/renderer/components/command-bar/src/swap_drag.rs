@@ -33,8 +33,7 @@ const POSITION: usize = 4;
 
 const FLOAT_CLASS: &str =
     "pointer-events-none absolute overflow-hidden rounded-lg border border-edge shadow-2xl";
-const FLOAT_HEADER_CLASS: &str =
-    "flex h-[54px] items-center border-b border-edge bg-surface-raised px-4 text-base font-semibold text-fg";
+const FLOAT_HEADER_CLASS: &str = "flex h-[54px] items-center border-b border-edge bg-surface-raised px-4 text-base font-semibold text-fg";
 const LANDING_CLASS: &str = "pointer-events-none absolute hidden ring-2 ring-inset ring-accent/60";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -315,7 +314,9 @@ impl SwapDrag {
     /// Reads where every window stands, and puts the floating piece over them.
     fn activate(&self) -> Option<Rc<Moving>> {
         let ids = self.options.window_ids.iter();
-        let tiles: Tiles = ids.filter_map(|id| Some((id.clone(), Tile::read(id)?))).collect();
+        let tiles: Tiles = ids
+            .filter_map(|id| Some((id.clone(), Tile::read(id)?)))
+            .collect();
         let dragged = tiles.get(&self.options.window_id)?;
         let overlay = dragged.frame.parent_element()?;
         if tiles.len() < 2 {
@@ -468,7 +469,9 @@ impl SwapDrag {
             move |event: web_sys::Event| {
                 // The handler may be dropped while it runs.
                 let drag = Rc::clone(&drag);
-                if let Some(pointer) = Pointer::of(&event).filter(|pointer| pointer.id == drag.start.id) {
+                if let Some(pointer) =
+                    Pointer::of(&event).filter(|pointer| pointer.id == drag.start.id)
+                {
                     call(&drag, pointer);
                 }
             }

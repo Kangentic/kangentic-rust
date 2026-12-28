@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::task_switch::{TaskAccountSwitchResult, TaskAccountSwitcher, switch_task_account};
+use kangentic_accounts::task_switch::{
+    TaskAccountSwitchResult, TaskAccountSwitcher, switch_task_account,
+};
 use kangentic_agent_commands::CommandError;
 use kangentic_agent_commands::app::{Accounts, AgentHistories, HistoryAgent, StoredConversation};
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
@@ -43,7 +45,10 @@ impl ArtifactAgent for OneAgent {
     }
 
     async fn is_installed(&self, override_path: Option<&str>) -> Result<bool, ArtifactError> {
-        let looked = self.0.detect(override_path, DetectOptions::default()).await?;
+        let looked = self
+            .0
+            .detect(override_path, DetectOptions::default())
+            .await?;
         Ok(looked.found)
     }
 }
@@ -65,12 +70,19 @@ impl RemoteExecutionAgents for AppAgents {
     }
 
     fn known_targets(&self, agent: &str) -> Vec<(String, ResolvedExecutionTarget)> {
-        let remote = self.0.get(agent).and_then(|adapter| adapter.remote_execution());
+        let remote = self
+            .0
+            .get(agent)
+            .and_then(|adapter| adapter.remote_execution());
         remote.map_or_else(Vec::new, |remote| remote.known_targets())
     }
 
     fn adopt_targets(&self, agent: &str, targets: Vec<(String, ResolvedExecutionTarget)>) {
-        if let Some(remote) = self.0.get(agent).and_then(|adapter| adapter.remote_execution()) {
+        if let Some(remote) = self
+            .0
+            .get(agent)
+            .and_then(|adapter| adapter.remote_execution())
+        {
             remote.adopt_targets(targets);
         }
     }

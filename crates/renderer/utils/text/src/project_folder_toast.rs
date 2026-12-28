@@ -18,7 +18,9 @@ pub fn toast_project_folder_left(
     toasts.add_opening_toast(OpeningToast {
         toast: TimedToastInput {
             title: t!("Couldn't delete project folder"),
-            message: Some(text!("{folderPath} is still on disk.", folderPath = &folder_path).show()),
+            message: Some(
+                text!("{folderPath} is still on disk.", folderPath = &folder_path).show(),
+            ),
             reported: Some(folder_left.reported),
             variant: ToastVariant::Error,
         },

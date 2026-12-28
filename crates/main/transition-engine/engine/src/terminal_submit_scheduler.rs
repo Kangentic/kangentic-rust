@@ -24,9 +24,12 @@ use tokio_util::sync::CancellationToken;
 use crate::keystrokes::Keystrokes;
 use crate::main_thread::{Listening, MainThread};
 use crate::short;
-use crate::turn_completion::{TurnCompletion, TurnCompletionOptions, TurnSessions, wait_for_turn_completion};
+use crate::turn_completion::{
+    TurnCompletion, TurnCompletionOptions, TurnSessions, wait_for_turn_completion,
+};
 
-pub const AGENT_NOT_STARTED_REASON: &str = "The agent had not started, so the message was not sent.";
+pub const AGENT_NOT_STARTED_REASON: &str =
+    "The agent had not started, so the message was not sent.";
 
 const LATE_CONFIRM_POLL: Duration = Duration::from_secs(1);
 const IDLE_POLL_MS: f64 = 100.0;
@@ -58,8 +61,10 @@ pub trait SchedulerSessions: TurnSessions {
     ) -> LocalBoxFuture<'static, bool>;
 
     /// `readPendingDraft`: what the user has typed and not sent.
-    fn read_pending_draft(&self, session_id: &str)
-    -> LocalBoxFuture<'static, Result<Option<String>, Caught>>;
+    fn read_pending_draft(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>>;
 
     /// `session-changed`, until the answer is dropped.
     fn on_session_changed(&self, listener: StatusListener) -> Listening;
@@ -97,7 +102,8 @@ pub struct InjectionReport {
 }
 
 /// Restarts the agent with the commands as its message. Answers whether it did.
-pub type EscalationHandler = Rc<dyn Fn(Vec<String>) -> LocalBoxFuture<'static, Result<bool, Caught>>>;
+pub type EscalationHandler =
+    Rc<dyn Fn(Vec<String>) -> LocalBoxFuture<'static, Result<bool, Caught>>>;
 
 #[derive(Clone, Default)]
 pub struct ScheduleKeystrokesOptions {
@@ -128,7 +134,10 @@ struct QueuedBurst {
 
 impl QueuedBurst {
     fn texts(&self) -> Vec<String> {
-        self.commands.iter().map(|command| command.text.clone()).collect()
+        self.commands
+            .iter()
+            .map(|command| command.text.clone())
+            .collect()
     }
 
     /// The report of a burst that was typed and not confirmed.
@@ -310,9 +319,9 @@ impl TerminalSubmitScheduler {
             short(&session_id),
             short(task_id)
         );
-        let launched = self
-            .sessions
-            .await_agent_launched(&session_id, timeout, launch_wait.signal.clone());
+        let launched =
+            self.sessions
+                .await_agent_launched(&session_id, timeout, launch_wait.signal.clone());
         self.run_for(task_id, async move |this, task_id| {
             let is_launched = launched.await;
             {
@@ -336,7 +345,10 @@ impl TerminalSubmitScheduler {
             } else {
                 "The session exited before the command could be sent."
             };
-            tracing::warn!("[TerminalSubmitScheduler] Task {}: {reason}", short(task_id));
+            tracing::warn!(
+                "[TerminalSubmitScheduler] Task {}: {reason}",
+                short(task_id)
+            );
             for burst in held {
                 burst.tell_not_sent(task_id, ReportOutcome::Failed, reason);
             }
@@ -390,7 +402,12 @@ impl TerminalSubmitScheduler {
     }
 
     /// Waits until nothing is typed or waits for the task.
-    pub async fn await_idle(&self, task_id: &str, timeout: Duration, signal: &CancellationToken) -> IdleWait {
+    pub async fn await_idle(
+        &self,
+        task_id: &str,
+        timeout: Duration,
+        signal: &CancellationToken,
+    ) -> IdleWait {
         let deadline = self.main.timers.now_ms() + timeout.as_secs_f64() * 1000.0;
         loop {
             if signal.is_cancelled() {
@@ -545,7 +562,9 @@ impl TerminalSubmitScheduler {
         if result.reached_permission_prompt {
             return InjectionReport {
                 outcome: ReportOutcome::Failed,
-                reason: Some("An Enter reached a permission prompt, so it may have answered it.".to_owned()),
+                reason: Some(
+                    "An Enter reached a permission prompt, so it may have answered it.".to_owned(),
+                ),
                 reached_permission_prompt: true,
                 ..report
             };
@@ -640,7 +659,9 @@ impl TerminalSubmitScheduler {
         let mut unconfirmed = report.unconfirmed_commands.clone();
         let mut escalatable = Vec::new();
         for command in &burst.commands {
-            if command.verify != InjectionVerifyMode::Submitted || command.escalatable == Some(false) {
+            if command.verify != InjectionVerifyMode::Submitted
+                || command.escalatable == Some(false)
+            {
                 continue;
             }
             if let Some(index) = unconfirmed.iter().position(|text| *text == command.text) {
@@ -706,9 +727,10 @@ impl TerminalSubmitScheduler {
                     ..report
                 }
             }
-            Ok(false) => {
-                because("The command could not be confirmed, and the session restart did not run.".to_owned())
-            }
+            Ok(false) => because(
+                "The command could not be confirmed, and the session restart did not run."
+                    .to_owned(),
+            ),
             Err(error) => because(format!(
                 "The command could not be confirmed, and the retry failed: {error}"
             )),
@@ -778,7 +800,8 @@ impl TerminalSubmitScheduler {
             wait: Rc::clone(&wait),
             _listening: listening,
         };
-        wait.number.set(self.defer(task_id, &wait.burst, Box::new(guard)));
+        wait.number
+            .set(self.defer(task_id, &wait.burst, Box::new(guard)));
     }
 }
 
@@ -793,7 +816,13 @@ async fn is_confirmed_late(verifier: Option<&CommandVerifier>, checks: &[LateChe
         return false;
     };
     for check in checks {
-        match verifier(&check.text, check.first_sent_at, InjectionVerifyMode::Submitted).await {
+        match verifier(
+            &check.text,
+            check.first_sent_at,
+            InjectionVerifyMode::Submitted,
+        )
+        .await
+        {
             Ok(true) => {}
             Ok(false) => return false,
             Err(error) => {
@@ -890,8 +919,8 @@ impl ReadyWait {
                 return;
             }
             // A session that was queued draws its first screen as a thinking one.
-            let is_ready =
-                state == ActivityState::Idle || (!this.was_queued && state == ActivityState::Thinking);
+            let is_ready = state == ActivityState::Idle
+                || (!this.was_queued && state == ActivityState::Thinking);
             if is_ready && let Some(scheduler) = this.current() {
                 this.deliver(&scheduler);
             }

@@ -140,7 +140,9 @@ pub fn gate_of(window: &Rc<FakeWindow>, trace: &Rc<TerminalTrace>) -> ManagerRes
 }
 
 /// What the app has for the terminals, on a page with no element.
-pub fn resizes_of(window: &Rc<FakeWindow>) -> (WindowTerminalResizes, Rc<TerminalLayouts<PageElement>>) {
+pub fn resizes_of(
+    window: &Rc<FakeWindow>,
+) -> (WindowTerminalResizes, Rc<TerminalLayouts<PageElement>>) {
     let trace = Rc::new(TerminalTrace::new(false, Rc::clone(window) as _));
     let resizes = WindowTerminalResizes::new(
         gate_of(window, &trace),
@@ -204,10 +206,10 @@ fn what_the_gate_does() {
                             .expect("a pointer")
                             .try_into()
                             .expect("a pointer");
-                        let gesture = gate
-                            .as_ref()
-                            .expect("a gate")
-                            .begin(owner, pointer_id, on_abandoned);
+                        let gesture =
+                            gate.as_ref()
+                                .expect("a gate")
+                                .begin(owner, pointer_id, on_abandoned);
                         gestures.borrow_mut().insert(name, gesture);
                     }
                     "end" => end(&gestures, &text(1)),

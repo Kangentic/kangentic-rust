@@ -1,6 +1,10 @@
 //! What only a real connection shows. The app's own server gave the same answers, measured on it: a
 //! tool ends whatever its agent does, and only a call that was taken back sees its signal.
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -30,13 +34,21 @@ impl ToolHost for SlowTool {
             async move {
                 said.send("started".to_owned())?;
                 go_on.notified().await;
-                said.send(format!("ended, taken back: {}", call.cancelled.is_cancelled()))?;
+                said.send(format!(
+                    "ended, taken back: {}",
+                    call.cancelled.is_cancelled()
+                ))?;
                 Ok(ToolResult::text("done"))
             }
         });
         let greet = Definition::new("greet")
             .arguments(object().field("name", string().default_to("you")))
-            .run(|call| async move { Ok(ToolResult::text(format!("Hello {}", call.arguments["name"]))) })
+            .run(|call| async move {
+                Ok(ToolResult::text(format!(
+                    "Hello {}",
+                    call.arguments["name"]
+                )))
+            })
             .wrap(move |mut call, tool| {
                 call.arguments
                     .insert("name".to_owned(), Value::from(caller.as_str()));
@@ -73,7 +85,11 @@ impl Session {
             callback_host: None,
         };
         let server = McpServer::start(Arc::new(host), &network).await.unwrap();
-        Self { server, said, go_on }
+        Self {
+            server,
+            said,
+            go_on,
+        }
     }
 
     /// The `127.0.0.1:<port>` it is reached at.
@@ -105,7 +121,9 @@ impl Session {
     }
 
     async fn hears(&mut self, words: &str) {
-        let heard = timeout(Duration::from_secs(20), self.said.recv()).await.unwrap();
+        let heard = timeout(Duration::from_secs(20), self.said.recv())
+            .await
+            .unwrap();
         assert_eq!(heard.as_deref(), Some(words));
     }
 }
@@ -147,7 +165,10 @@ async fn a_request_without_a_host_is_refused() {
     let session = Session::start("127.0.0.1").await;
     let head = b"Accept: application/json, text/event-stream";
     let mut connection = session.send_with(head, &call("greet")).await;
-    assert_eq!(status_line(&mut connection).await, "HTTP/1.1 400 Bad Request");
+    assert_eq!(
+        status_line(&mut connection).await,
+        "HTTP/1.1 400 Bad Request"
+    );
 }
 
 /// Node joins the lines of one header, and reads each byte as one character.
@@ -161,7 +182,10 @@ async fn header_lines_are_read_as_node_reads_them() {
     .into_bytes();
     let mut connection = session.send_with(&head, &call("greet")).await;
     let greeting = answer(&mut connection).await.unwrap();
-    assert_eq!(greeting["result"]["content"][0]["text"], "Hello \"session-1\"");
+    assert_eq!(
+        greeting["result"]["content"][0]["text"],
+        "Hello \"session-1\""
+    );
 
     head.extend(b"\r\nMcp-Protocol-Version: \xE9");
     let mut connection = session.send_with(&head, &call("greet")).await;
@@ -234,8 +258,7 @@ async fn a_tool_ends_after_its_client_hung_up() {
 #[tokio::test]
 async fn a_call_taken_back_sees_its_signal_and_gets_no_answer() {
     let mut session = Session::start("127.0.0.1").await;
-    let cancel =
-        json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 } });
+    let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 } });
     let mut connection = session.send(&json!([call("slow"), cancel])).await;
     session.hears("message null").await;
     session.hears("started").await;
@@ -251,7 +274,10 @@ async fn a_wrapped_tool_gets_what_the_wrapper_passes_on() {
     let session = Session::start("127.0.0.1").await;
     let mut connection = session.send(&call("greet")).await;
     let answer = answer(&mut connection).await.unwrap();
-    assert_eq!(answer["result"]["content"][0]["text"], "Hello \"session-1\"");
+    assert_eq!(
+        answer["result"]["content"][0]["text"],
+        "Hello \"session-1\""
+    );
 }
 
 #[tokio::test]

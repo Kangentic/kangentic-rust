@@ -10,7 +10,9 @@ use std::time::Duration;
 use indexmap::IndexSet;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::{child_process_env_over, variable};
-use kangentic_remote_link::link::ssh_run::{SshRunOptions, SshRunner, SshTarget, create_ssh_runner};
+use kangentic_remote_link::link::ssh_run::{
+    SshRunOptions, SshRunner, SshTarget, create_ssh_runner,
+};
 use kangentic_remote_link::process::{ProgramEnv, ProgramStarter};
 use kangentic_shared_domain::js::trim;
 

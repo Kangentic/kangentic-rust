@@ -28,7 +28,9 @@ impl Column for Number {
         match value {
             ValueRef::Integer(number) => Ok(number.into()),
             ValueRef::Real(number) => Ok(Self::new(number)),
-            ValueRef::Null | ValueRef::Text(_) | ValueRef::Blob(_) => Err(FromSqlError::InvalidType),
+            ValueRef::Null | ValueRef::Text(_) | ValueRef::Blob(_) => {
+                Err(FromSqlError::InvalidType)
+            }
         }
     }
 }
@@ -114,8 +116,9 @@ pub(crate) fn column<T: Column>(row: &Row<'_>, name: &'static str) -> rusqlite::
 /// The value of the column at this place.
 pub(crate) fn at<T: Column>(row: &Row<'_>, index: usize) -> rusqlite::Result<T> {
     let value = row.row.get_ref(index)?;
-    T::read(value)
-        .map_err(|error| rusqlite::Error::FromSqlConversionFailure(index, value.data_type(), Box::new(error)))
+    T::read(value).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(index, value.data_type(), Box::new(error))
+    })
 }
 
 /// Builds a struct from the columns that have its fields' names. A field read another way comes after `;`.
@@ -135,7 +138,11 @@ pub(crate) fn places(count: usize) -> String {
 }
 
 /// Runs a statement that returns no rows. Answers how many rows it changed.
-pub(crate) fn run(connection: &Connection, sql: &str, params: impl Params) -> rusqlite::Result<usize> {
+pub(crate) fn run(
+    connection: &Connection,
+    sql: &str,
+    params: impl Params,
+) -> rusqlite::Result<usize> {
     connection.prepare_cached(sql)?.execute(params)
 }
 
@@ -149,11 +156,17 @@ pub(crate) fn first<T>(
     let mut statement = connection.prepare_cached(sql)?;
     let mut rows = statement.query(params)?;
     let places = Places::default();
-    rows.next()?.map(|row| read(&Row::new(row, &places))).transpose()
+    rows.next()?
+        .map(|row| read(&Row::new(row, &places)))
+        .transpose()
 }
 
 /// Whether there is a row.
-pub(crate) fn exists(connection: &Connection, sql: &str, params: impl Params) -> rusqlite::Result<bool> {
+pub(crate) fn exists(
+    connection: &Connection,
+    sql: &str,
+    params: impl Params,
+) -> rusqlite::Result<bool> {
     connection.prepare_cached(sql)?.exists(params)
 }
 
@@ -181,7 +194,11 @@ pub(crate) fn column_of_all<T: Column>(
 }
 
 /// Numbers the rows of `table` from 0 in the order of `ids`. An id with no row is passed over.
-pub(crate) fn number_positions(connection: &Connection, table: &str, ids: &[String]) -> rusqlite::Result<()> {
+pub(crate) fn number_positions(
+    connection: &Connection,
+    table: &str,
+    ids: &[String],
+) -> rusqlite::Result<()> {
     let mut statement =
         connection.prepare_cached(&format!("UPDATE {table} SET position = ? WHERE id = ?"))?;
     for (position, id) in (0_i64..).zip(ids) {

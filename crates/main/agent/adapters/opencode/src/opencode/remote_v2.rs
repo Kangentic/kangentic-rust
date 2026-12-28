@@ -11,16 +11,16 @@ use kangentic_boards_shared::outside::{Fetched, Http, HttpRequest};
 use kangentic_i18n::t;
 use kangentic_shared_domain::js::{encode_uri_component, stringify};
 use kangentic_shared_types::{
-    AgentExecutionServer, AgentExecutionServerAuth, Number, RemoteServerStatus, ResolvedExecutionTarget,
-    TranscriptBlock, TranscriptEntry,
+    AgentExecutionServer, AgentExecutionServerAuth, Number, RemoteServerStatus,
+    ResolvedExecutionTarget, TranscriptBlock, TranscriptEntry,
 };
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::remote::{
-    OPENCODE_REQUEST_TIMEOUT, OPENCODE_V2_USERNAME, ask_server, get, is_unauthorized, json_of, not_reachable,
-    open_code_auth_headers, open_code_server_major_version, open_code_v2_auth_headers, password_of,
-    reachable, trim_trailing_slash,
+    OPENCODE_REQUEST_TIMEOUT, OPENCODE_V2_USERNAME, ask_server, get, is_unauthorized, json_of,
+    not_reachable, open_code_auth_headers, open_code_server_major_version,
+    open_code_v2_auth_headers, password_of, reachable, trim_trailing_slash,
 };
 use crate::js::{self, Record, text_of};
 use crate::spawn::full;
@@ -28,7 +28,10 @@ use crate::spawn::full;
 const MESSAGE_PAGE_LIMIT: u32 = 100;
 
 /// `probeOpenCodeV2Server(server)`: what the connection test says when the local OpenCode is version 2.
-pub async fn probe_open_code_v2_server(http: &dyn Http, server: &AgentExecutionServer) -> RemoteServerStatus {
+pub async fn probe_open_code_v2_server(
+    http: &dyn Http,
+    server: &AgentExecutionServer,
+) -> RemoteServerStatus {
     let Some(url) = full(server.url.as_deref()) else {
         return no_server_url_status();
     };
@@ -43,7 +46,8 @@ pub async fn probe_open_code_v2_server(http: &dyn Http, server: &AgentExecutionS
             AgentExecutionServerAuth::Basic { username, .. }
                 if !username.is_empty() && username != OPENCODE_V2_USERNAME
         );
-        if is_other_user && let Some(mismatch) = open_code_1_mismatch(http, url, &server.auth).await {
+        if is_other_user && let Some(mismatch) = open_code_1_mismatch(http, url, &server.auth).await
+        {
             return mismatch;
         }
         return if password_of(&server.auth).is_some() {
@@ -56,10 +60,14 @@ pub async fn probe_open_code_v2_server(http: &dyn Http, server: &AgentExecutionS
         return server_http_error_status(answer.status);
     }
     match version_of(&answer) {
-        Some(version) if open_code_server_major_version(&version) != Some(1) => reachable(Some(version)),
+        Some(version) if open_code_server_major_version(&version) != Some(1) => {
+            reachable(Some(version))
+        }
         _ => {
             let mismatch = open_code_1_mismatch(http, url, &server.auth).await;
-            mismatch.unwrap_or_else(|| not_reachable(t!("The server did not answer as an OpenCode 2 server")))
+            mismatch.unwrap_or_else(|| {
+                not_reachable(t!("The server did not answer as an OpenCode 2 server"))
+            })
         }
     }
 }
@@ -76,7 +84,14 @@ async fn open_code_1_mismatch(
     auth: &AgentExecutionServerAuth,
 ) -> Option<RemoteServerStatus> {
     let headers = open_code_auth_headers(auth);
-    let answer = get(http, url, "/global/health", headers, OPENCODE_REQUEST_TIMEOUT).await;
+    let answer = get(
+        http,
+        url,
+        "/global/health",
+        headers,
+        OPENCODE_REQUEST_TIMEOUT,
+    )
+    .await;
     let version = version_of(&answer.ok().filter(Fetched::is_ok)?)?;
     if open_code_server_major_version(&version) != Some(1) {
         return None;
@@ -248,7 +263,12 @@ pub fn map_open_code_v2_messages(messages: &[Value], now_ms: Number) -> Vec<Tran
 }
 
 /// The answer, and then the result of each tool that is done.
-fn answer_entries(uuid: &str, ts: Number, model: Option<&str>, content: &[Value]) -> Vec<TranscriptEntry> {
+fn answer_entries(
+    uuid: &str,
+    ts: Number,
+    model: Option<&str>,
+    content: &[Value],
+) -> Vec<TranscriptEntry> {
     let mut blocks = Vec::new();
     let mut results = Vec::new();
     let shown = |part: &Record| {
@@ -258,7 +278,9 @@ fn answer_entries(uuid: &str, ts: Number, model: Option<&str>, content: &[Value]
     for part in content.iter().filter_map(Value::as_object) {
         match text_of(part, "type") {
             Some("text") => blocks.extend(shown(part).map(|text| TranscriptBlock::Text { text })),
-            Some("reasoning") => blocks.extend(shown(part).map(|text| TranscriptBlock::Thinking { text })),
+            Some("reasoning") => {
+                blocks.extend(shown(part).map(|text| TranscriptBlock::Thinking { text }))
+            }
             Some("tool") => {
                 let Some(state) = part.get("state").and_then(Value::as_object) else {
                     continue;
@@ -273,8 +295,12 @@ fn answer_entries(uuid: &str, ts: Number, model: Option<&str>, content: &[Value]
                 let (content, is_error) = match text_of(state, "status") {
                     Some("completed") => (content_text(state.get("content")), false),
                     Some("error") => {
-                        let error = text_of(js::record(state, "error"), "message").map(str::to_owned);
-                        (error.unwrap_or_else(|| content_text(state.get("content"))), true)
+                        let error =
+                            text_of(js::record(state, "error"), "message").map(str::to_owned);
+                        (
+                            error.unwrap_or_else(|| content_text(state.get("content"))),
+                            true,
+                        )
                     }
                     _ => continue,
                 };

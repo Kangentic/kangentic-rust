@@ -11,7 +11,8 @@ const FOLDER: &str = env!("CARGO_MANIFEST_DIR");
 
 const ENVIRONMENT_OUTPUT: &str =
     "hello\n__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/usr/bin\n__KANGENTIC_ENV_END__\n";
-const PATHS_OUTPUT: &str = "\\\\wsl.localhost\\Ubuntu\\home\\dev\r\n\\\\wsl.localhost\\Ubuntu\\\r\nnat\r\n";
+const PATHS_OUTPUT: &str =
+    "\\\\wsl.localhost\\Ubuntu\\home\\dev\r\n\\\\wsl.localhost\\Ubuntu\\\r\nnat\r\n";
 
 #[derive(Default)]
 struct TestClock(AtomicI64);
@@ -45,7 +46,9 @@ fn failed(message: &str, stdout: &str, stderr: &str) -> ExecError {
 type Calls = Arc<Mutex<Vec<Vec<String>>>>;
 
 /// Distros whose `wsl.exe` prints one text for each script, in order.
-fn distros_that_print(answers: Vec<Result<ExecOutput, ExecError>>) -> (WslDistros, Calls, Arc<TestClock>) {
+fn distros_that_print(
+    answers: Vec<Result<ExecOutput, ExecError>>,
+) -> (WslDistros, Calls, Arc<TestClock>) {
     let calls = Calls::default();
     let (seen, answers) = (Arc::clone(&calls), Mutex::new(answers.into_iter()));
     let run: WslExec = Arc::new(move |args, _timeout| {
@@ -66,7 +69,8 @@ fn reads_what_the_scripts_print_as_the_original() {
             names.sort();
             names
         };
-        let environment: Vec<(String, String)> = parse_interactive_environment(&text).into_iter().collect();
+        let environment: Vec<(String, String)> =
+            parse_interactive_environment(&text).into_iter().collect();
         case.assert_returns(&(environment, parse_paths_and_mode(&text), running));
     }
 }
@@ -74,7 +78,8 @@ fn reads_what_the_scripts_print_as_the_original() {
 #[test]
 fn describes_a_failure_as_the_original() {
     for case in load(FOLDER, "wsl-failure") {
-        let [message, stdout, stderr]: [String; 3] = [case.argument(0), case.argument(1), case.argument(2)];
+        let [message, stdout, stderr]: [String; 3] =
+            [case.argument(0), case.argument(1), case.argument(2)];
         case.assert_returns(&describe_wsl_failure(&failed(&message, &stdout, &stderr)));
     }
 }
@@ -103,7 +108,10 @@ async fn reads_a_distro_as_the_original() {
         let (distros, calls, _) = distros_that_print(answers.collect());
         let distro: String = case.argument(0);
         let result = distros.resolve_facts(&distro).await;
-        let calls: Vec<(Vec<String>, u64)> = lock(&calls).iter().map(|args| (args.clone(), 30_000)).collect();
+        let calls: Vec<(Vec<String>, u64)> = lock(&calls)
+            .iter()
+            .map(|args| (args.clone(), 30_000))
+            .collect();
         case.assert_returns(&(
             result.as_ref().ok().map(as_read),
             result.as_ref().err().map(ToString::to_string),
@@ -128,7 +136,10 @@ async fn reads_a_distro_once_until_it_is_invalidated_and_keeps_no_failure() {
     distros.resolve_facts("Ubuntu").await.unwrap();
     assert_eq!(lock(&calls).len(), 2);
     distros.resolve_facts("Debian").await.unwrap_err();
-    assert_eq!(distros.resolve_facts("Debian").await.unwrap().distro, "Debian");
+    assert_eq!(
+        distros.resolve_facts("Debian").await.unwrap().distro,
+        "Debian"
+    );
     assert_eq!(lock(&calls).len(), 5);
     distros.invalidate();
     assert_eq!(distros.peek_facts("Ubuntu"), None);
@@ -181,7 +192,12 @@ async fn asks_for_the_running_distros_again_after_five_seconds() {
         Err(failed("spawn wsl.exe ENOENT", "", "")),
     ];
     let (distros, calls, clock) = distros_that_print(answers);
-    for (now, running) in [(1_000, false), (5_999, false), (6_000, true), (11_000, false)] {
+    for (now, running) in [
+        (1_000, false),
+        (5_999, false),
+        (6_000, true),
+        (11_000, false),
+    ] {
         clock.0.store(now, Ordering::SeqCst);
         assert_eq!(distros.is_running("ubuntu").await, running, "at {now}");
     }

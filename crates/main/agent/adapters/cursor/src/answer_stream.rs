@@ -103,6 +103,9 @@ pub fn cursor_init_session_id(line: &str) -> Option<String> {
         return None;
     }
     let record = parse(line)?;
-    let is_init = text(&record, "type") == Some("system") && text(&record, "subtype") == Some("init");
-    text(&record, "session_id").filter(|_| is_init).map(str::to_owned)
+    let is_init =
+        text(&record, "type") == Some("system") && text(&record, "subtype") == Some("init");
+    text(&record, "session_id")
+        .filter(|_| is_init)
+        .map(str::to_owned)
 }

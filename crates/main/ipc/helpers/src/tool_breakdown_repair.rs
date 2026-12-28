@@ -21,7 +21,10 @@ const REPAIR_BATCH_SIZE: usize = 100;
 
 /// Counts the tools of some sessions again from their logs. It gets the folder of the sessions, and their ids.
 pub type ToolBreakdownReplay<'a> =
-    &'a dyn Fn(&str, &[String]) -> LocalBoxFuture<'static, Result<ToolBreakdownReplayResult, Failure>>;
+    &'a dyn Fn(
+        &str,
+        &[String],
+    ) -> LocalBoxFuture<'static, Result<ToolBreakdownReplayResult, Failure>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct ToolBreakdownRepairResult {
@@ -35,9 +38,11 @@ const SAVE_KEY: &str = "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (
 
 fn saved_value(database: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
     database
-        .query_row("SELECT value FROM schema_meta WHERE key = ?", [key], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT value FROM schema_meta WHERE key = ?",
+            [key],
+            |row| row.get(0),
+        )
         .optional()
 }
 
@@ -92,7 +97,8 @@ impl ToolBreakdownRepair {
             }
             match retry_ids(&database)? {
                 Some(ids) => ids,
-                None => SessionRepository::new(&database, &*self.stamps).list_tool_breakdown_record_ids()?,
+                None => SessionRepository::new(&database, &*self.stamps)
+                    .list_tool_breakdown_record_ids()?,
             }
         };
         let mut unreadable = Vec::new();

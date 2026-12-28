@@ -49,7 +49,11 @@ const PASTE_COMBO: &str = "Mod+V";
 
 /// How much of a dropped file has reached the host of a remote project.
 #[component]
-fn ImportProgress(project_id: String, task_id: String, #[props(default)] class: &'static str) -> Element {
+fn ImportProgress(
+    project_id: String,
+    task_id: String,
+    #[props(default)] class: &'static str,
+) -> Element {
     let app = use_artifacts_app();
     let key = local_artifacts_key(&project_id, &task_id);
     let running = use_store(app.local_artifacts.store(), move |state| {
@@ -164,7 +168,8 @@ impl Bringing {
             }
             Err(ArtifactImportError::Canceled) => false,
             Err(ArtifactImportError::Failed(error)) => {
-                self.app.toast_failure(ToastVariant::Error, failure_title, &error);
+                self.app
+                    .toast_failure(ToastVariant::Error, failure_title, &error);
                 true
             }
         };
@@ -237,14 +242,17 @@ impl Bringing {
                 .local_artifacts
                 .new_canvas(&this.project_id, &this.task_id);
             let made = async { made.await.map_err(ArtifactImportError::Failed) };
-            this.bring_in(made, t!("Couldn't make a canvas"), true).await;
+            this.bring_in(made, t!("Couldn't make a canvas"), true)
+                .await;
         }));
     }
 
     /// A click on a link's card.
     fn open_link_card(&self, url: &str, copy_id: Option<&str>, with_modifier: bool) {
         if with_modifier {
-            drop(self.app.ask(OpenExternal { url: url.to_owned() }));
+            drop(self.app.ask(OpenExternal {
+                url: url.to_owned(),
+            }));
         } else if let Some(copy_id) = copy_id {
             self.open(copy_id);
         } else {
@@ -279,7 +287,9 @@ fn files_in(transfer: Option<&DataTransfer>) -> Vec<File> {
     let Some(files) = transfer.and_then(DataTransfer::files) else {
         return Vec::new();
     };
-    (0..files.length()).filter_map(|place| files.get(place)).collect()
+    (0..files.length())
+        .filter_map(|place| files.get(place))
+        .collect()
 }
 
 fn has_modifier(event: &MouseEvent) -> bool {
@@ -319,7 +329,9 @@ pub fn ArtifactsOverview(
     let is_busy = use_signal(|| false);
     let mut link = use_signal(String::new);
     let life = use_life();
-    let link_copies = use_store(app.local_artifacts.store(), |state| state.link_copies.clone());
+    let link_copies = use_store(app.local_artifacts.store(), |state| {
+        state.link_copies.clone()
+    });
     let retaking = use_store(app.local_artifacts.store(), |state| state.retaking.clone());
     let bringing = Bringing {
         app: app.clone(),
@@ -339,7 +351,12 @@ pub fn ArtifactsOverview(
     });
     let retaken_this_open = use_hook(|| Rc::new(Cell::new(false)));
     use_effect_on(
-        (showing, artifacts.clone(), project_id.clone(), task.id.clone()),
+        (
+            showing,
+            artifacts.clone(),
+            project_id.clone(),
+            task.id.clone(),
+        ),
         {
             let app = app.clone();
             move |(showing, artifacts, project_id, task_id)| {
@@ -366,7 +383,8 @@ pub fn ArtifactsOverview(
                     .filter(is_stale)
                     .map(|artifact| artifact.id.clone())
                     .collect();
-                let (project_id, task_id, this) = (project_id.clone(), task_id.clone(), app.clone());
+                let (project_id, task_id, this) =
+                    (project_id.clone(), task_id.clone(), app.clone());
                 drop(app.start(async move {
                     for artifact_id in stale {
                         this.local_artifacts
@@ -386,15 +404,22 @@ pub fn ArtifactsOverview(
             else {
                 return;
             };
-            let is_field = |selector: &str| target.closest(selector).is_ok_and(|field| field.is_some());
-            if event.default_prevented() || is_field("input, textarea, [contenteditable=\"true\"], .xterm") {
+            let is_field =
+                |selector: &str| target.closest(selector).is_ok_and(|field| field.is_some());
+            if event.default_prevented()
+                || is_field("input, textarea, [contenteditable=\"true\"], .xterm")
+            {
                 return;
             }
-            let frame = root
-                .get()
-                .and_then(|root| root.closest("[data-testid^=\"window-frame-\"]").ok().flatten());
+            let frame = root.get().and_then(|root| {
+                root.closest("[data-testid^=\"window-frame-\"]")
+                    .ok()
+                    .flatten()
+            });
             // What another window has is that window's.
-            if frame.is_some_and(|frame| target.tag_name() != "BODY" && !frame.contains(Some(&target))) {
+            if frame
+                .is_some_and(|frame| target.tag_name() != "BODY" && !frame.contains(Some(&target)))
+            {
                 return;
             }
             let transfer = event
@@ -438,7 +463,9 @@ pub fn ArtifactsOverview(
         move |event: Event<DragData>| {
             event.prevent_default();
             drag_over.set(false);
-            let event = event.web().and_then(|event| event.dyn_into::<DragEvent>().ok());
+            let event = event
+                .web()
+                .and_then(|event| event.dyn_into::<DragEvent>().ok());
             let transfer = event.and_then(|event| event.data_transfer());
             bringing.drop_in(transfer.as_ref());
         }
@@ -535,7 +562,10 @@ pub fn ArtifactsOverview(
         };
     }
 
-    let urls: Vec<&str> = links.iter().map(|item| item.artifact.url.as_str()).collect();
+    let urls: Vec<&str> = links
+        .iter()
+        .map(|item| item.artifact.url.as_str())
+        .collect();
     let copies = pair_links_with_local_copies(&urls, &local);
     let is_copying = |url: &str| {
         let copy = link_copies.get(&artifact_link_copy_key(&project_id, &task_id, url));
@@ -596,7 +626,11 @@ pub fn ArtifactsOverview(
     });
     let click_rows = [
         ("here", t!("Open here"), PLAIN_CLICK_COMBO),
-        ("default", t!("Open in default browser"), MODIFIED_CLICK_COMBO),
+        (
+            "default",
+            t!("Open in default browser"),
+            MODIFIED_CLICK_COMBO,
+        ),
     ];
     let click_rows = click_rows.map(|(id, label, combo)| TooltipRow {
         label,

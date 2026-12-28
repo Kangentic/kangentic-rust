@@ -128,6 +128,10 @@ fn the_wheel_moves_the_canvas_and_zooms_at_the_pointer() {
 #[test]
 fn a_card_that_shows_in_part_is_in_view() {
     for case in cases("flow-in-view") {
-        case.assert_returns(&is_in_view(case.argument(0), case.argument(1), case.argument(2)));
+        case.assert_returns(&is_in_view(
+            case.argument(0),
+            case.argument(1),
+            case.argument(2),
+        ));
     }
 }

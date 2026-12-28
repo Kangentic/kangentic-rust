@@ -1,7 +1,10 @@
 //! The app's side of the search worker. The cases are those of the original's `retrieval-client.test.ts` and
 //! `retrieval-crash-report.test.ts`. No process starts: the test plays the worker.
 
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -21,9 +24,9 @@ use kangentic_config::outside::Later;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_retrieval_index::retrieval_client::{
     CHECKPOINT_HOLD_MAX, INTERACTIVE_TIMEOUT, READY_TIMEOUT, RetrievalApp, RetrievalClient,
-    RetrievalClientParts, RetrievalEvent, RetrievalEvents, RetrievalWorkerEvent, RetrievalWorkerLauncher,
-    RetrievalWorkerProcess, StartedRetrievalWorker, WaitBeforeWorker, WriteLockProbe,
-    retrieval_policy_options,
+    RetrievalClientParts, RetrievalEvent, RetrievalEvents, RetrievalWorkerEvent,
+    RetrievalWorkerLauncher, RetrievalWorkerProcess, StartedRetrievalWorker, WaitBeforeWorker,
+    WriteLockProbe, retrieval_policy_options,
 };
 use kangentic_retrieval_index::worker_messages::{ToWorkerMessage, write_hold_message_for};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -83,7 +86,9 @@ async fn advance(time: Duration) {
 impl FakeWorker {
     async fn says(&self, message: Value) {
         let message = serde_json::from_value(message).unwrap();
-        self.events.send(RetrievalWorkerEvent::Message(message)).unwrap();
+        self.events
+            .send(RetrievalWorkerEvent::Message(message))
+            .unwrap();
         settle().await;
     }
 
@@ -99,7 +104,12 @@ impl FakeWorker {
 
     async fn prints(&self, line: &str) {
         let line = format!("{line}\n");
-        self.stderr.lock().await.write_all(line.as_bytes()).await.unwrap();
+        self.stderr
+            .lock()
+            .await
+            .write_all(line.as_bytes())
+            .await
+            .unwrap();
         settle().await;
     }
 
@@ -247,11 +257,17 @@ impl RetrievalApp for FakeApp {
     }
 
     fn record_sync_span(&self, label: &str, ms: f64) {
-        self.noted.lock().unwrap().push(format!("{label} took {ms}"));
+        self.noted
+            .lock()
+            .unwrap()
+            .push(format!("{label} took {ms}"));
     }
 
     fn record_write_hold(&self, held_ms: f64) {
-        self.noted.lock().unwrap().push(format!("held for {held_ms}"));
+        self.noted
+            .lock()
+            .unwrap()
+            .push(format!("held for {held_ms}"));
     }
 }
 
@@ -294,7 +310,8 @@ impl Setup {
             clock: Arc::clone(&clock) as _,
             ..UtilityRestartPolicyOptions::new("test-retrieval")
         };
-        let policy = UtilityRestartPolicy::new(options, Arc::clone(&telemetry) as _, Arc::default());
+        let policy =
+            UtilityRestartPolicy::new(options, Arc::clone(&telemetry) as _, Arc::default());
         let launcher = Arc::new(FakeLauncher::default());
         let reports = Arc::new(FakeReports::default());
         let app = Arc::new(FakeApp {
@@ -333,7 +350,10 @@ impl Setup {
     }
 
     async fn ask_for(&self, method: &'static str, timeout: CallTimeout) -> Answer {
-        let answer = tokio::spawn(self.client.send(method, json!({ "projectIds": [] }), timeout));
+        let answer = tokio::spawn(
+            self.client
+                .send(method, json!({ "projectIds": [] }), timeout),
+        );
         settle().await;
         answer
     }
@@ -491,8 +511,7 @@ async fn passes_on_what_a_method_failed_with() {
     let setup = Setup::new();
     let answer = setup.ask().await;
     setup.worker().is_ready().await;
-    let failure =
-        json!({ "error": "disk I/O error", "errorName": "SqliteError", "errorCode": "SQLITE_IOERR" });
+    let failure = json!({ "error": "disk I/O error", "errorName": "SqliteError", "errorCode": "SQLITE_IOERR" });
     setup.worker().fails(failure).await;
     let Err(CallError::Failed(failure)) = answer.await.unwrap() else {
         unreachable!()
@@ -584,7 +603,8 @@ async fn reports_what_the_worker_relays_once_for_each_code() {
 
     // This one is noted each time, and reported once.
     for _ in 0..2 {
-        let failed = json!({ "type": "handledError", "code": "app_nap_begin", "errorName": "TypeError" });
+        let failed =
+            json!({ "type": "handledError", "code": "app_nap_begin", "errorName": "TypeError" });
         worker.says(failed).await;
     }
     assert_eq!(*setup.app.noted.lock().unwrap(), ["app nap failed"; 2]);
@@ -715,7 +735,10 @@ async fn leaves_a_worker_alone_that_copies_the_write_ahead_log() {
         worker.is_held_in(step).await;
         advance(INTERACTIVE_TIMEOUT).await;
         for answer in answers {
-            assert_eq!(refusal(answer).await, "The retrieval worker is checkpointing");
+            assert_eq!(
+                refusal(answer).await,
+                "The retrieval worker is checkpointing"
+            );
         }
         assert_eq!((worker.kills(), setup.has_crashed()), (0, false));
         // The next call goes to the same worker.
@@ -735,7 +758,10 @@ async fn ends_a_worker_that_copies_for_too_long() {
     for _ in 0..CHECKPOINT_HOLD_MAX.as_secs() / INTERACTIVE_TIMEOUT.as_secs() {
         let answer = setup.ask().await;
         advance(INTERACTIVE_TIMEOUT).await;
-        assert_eq!(refusal(answer).await, "The retrieval worker is checkpointing");
+        assert_eq!(
+            refusal(answer).await,
+            "The retrieval worker is checkpointing"
+        );
     }
     assert_eq!(worker.kills(), 0);
     let last = setup.ask().await;
@@ -753,7 +779,10 @@ async fn starts_the_time_of_each_copy_anew() {
         worker.is_held_in("db:checkpoint-tick").await;
         let answer = setup.ask().await;
         advance(INTERACTIVE_TIMEOUT).await;
-        assert_eq!(refusal(answer).await, "The retrieval worker is checkpointing");
+        assert_eq!(
+            refusal(answer).await,
+            "The retrieval worker is checkpointing"
+        );
         // It said something, so that copy is over.
         worker
             .says(json!({ "type": "event", "event": "graph-changed", "projectId": "project-1" }))
@@ -766,7 +795,10 @@ async fn starts_the_time_of_each_copy_anew() {
 #[tokio::test(start_paused = true)]
 async fn ends_a_worker_held_in_anything_else() {
     // In other work, or in a copy that was over before the call.
-    for (step, then_logs) in [("transcript:parse-codex", false), ("db:checkpoint-tick", true)] {
+    for (step, then_logs) in [
+        ("transcript:parse-codex", false),
+        ("db:checkpoint-tick", true),
+    ] {
         let setup = Setup::new();
         let worker = setup.ready_worker().await;
         worker.is_held_in(step).await;
@@ -785,7 +817,9 @@ async fn ends_a_worker_held_in_anything_else() {
 #[tokio::test(start_paused = true)]
 async fn ends_a_worker_that_does_not_answer_and_says_what_waited() {
     let setup = Setup::with_policy(5, vec![1_000, 5_000, 15_000]);
-    let background = setup.ask_for("summary.candidates", CallTimeout::Never).await;
+    let background = setup
+        .ask_for("summary.candidates", CallTimeout::Never)
+        .await;
     let interactive = setup.ask().await;
     let worker = setup.worker();
     worker.is_ready().await;
@@ -851,7 +885,10 @@ async fn fails_what_waits_when_the_worker_exits_and_tells_of_the_next() {
     assert_eq!(setup.started(), 3);
     assert_eq!(
         setup.crashes(),
-        ["exit code=3 app_nap=unreported", "exit code=1 app_nap=unreported"]
+        [
+            "exit code=3 app_nap=unreported",
+            "exit code=1 app_nap=unreported"
+        ]
     );
 }
 
@@ -863,7 +900,10 @@ async fn tells_of_the_first_that_is_ready_after_any_failed_start() {
     let events = setup.events();
     let refused = setup.ask().await;
     // With no wait after a crash another could start at once, so nothing says why.
-    assert_eq!(refusal(refused).await, "The retrieval worker is unavailable");
+    assert_eq!(
+        refusal(refused).await,
+        "The retrieval worker is unavailable"
+    );
     assert_eq!(setup.started(), 0);
     let (late, silent) = setup.silent_worker().await;
     advance(READY_TIMEOUT).await;
@@ -944,9 +984,9 @@ async fn passes_on_what_the_worker_tells() {
     let setup = Setup::new();
     let events: Arc<Mutex<Vec<RetrievalEvent>>> = Arc::default();
     let heard = Arc::clone(&events);
-    setup
-        .client
-        .listen(Arc::new(move |event| heard.lock().unwrap().push(event.clone())));
+    setup.client.listen(Arc::new(move |event| {
+        heard.lock().unwrap().push(event.clone())
+    }));
     let worker = setup.ready_worker().await;
     let progress = json!({ "pass": 7, "stage": "reading", "percent": 41 });
     for message in [
@@ -1035,7 +1075,9 @@ async fn closes_a_project_only_in_a_worker_that_runs() {
     assert_eq!(worker.kills(), 0);
     // The one that did not close it is a crash like any call without an answer.
     let crashes = setup.crashes();
-    assert!(crashes[0].starts_with("request_timeout method=project.close pending=projects.summaries"));
+    assert!(
+        crashes[0].starts_with("request_timeout method=project.close pending=projects.summaries")
+    );
     assert_eq!(crashes[1], "exit code=1 app_nap=unreported");
 }
 
@@ -1166,7 +1208,10 @@ async fn hears_a_worker_that_is_ready_at_the_last_moment() {
     let (answer, worker) = setup.silent_worker().await;
     tokio::time::advance(READY_TIMEOUT).await;
     let ready = serde_json::from_value(json!({ "type": "ready" })).unwrap();
-    worker.events.send(RetrievalWorkerEvent::Message(ready)).unwrap();
+    worker
+        .events
+        .send(RetrievalWorkerEvent::Message(ready))
+        .unwrap();
     settle().await;
     assert_eq!((worker.kills(), setup.has_crashed()), (0, false));
     worker.answers(json!([])).await;
@@ -1202,7 +1247,9 @@ async fn gives_a_start_its_time_again_when_the_system_did_not_run_the_worker() {
         let crash = setup.crashes().remove(0);
         assert_eq!(
             crash,
-            format!("ready_timeout spawned=yes ready_timer_late={late} worker_gap=yes app_nap=unreported")
+            format!(
+                "ready_timeout spawned=yes ready_timer_late={late} worker_gap=yes app_nap=unreported"
+            )
         );
     }
 }
@@ -1240,7 +1287,10 @@ impl AfterGap {
 
 /// The app comes to the front, or goes to the back.
 fn is_in_front(setup: &Setup, in_front: bool) {
-    setup.app.may_be_descheduled.store(!in_front, Ordering::Relaxed);
+    setup
+        .app
+        .may_be_descheduled
+        .store(!in_front, Ordering::Relaxed);
 }
 
 #[tokio::test(start_paused = true)]
@@ -1349,7 +1399,10 @@ async fn fails_a_call_in_its_own_time_and_leaves_the_worker_to_start() {
     let (setup, _, worker) = IN_THE_BACKGROUND.start().await;
     let waiting = setup.ask().await;
     advance(INTERACTIVE_TIMEOUT).await;
-    assert_eq!(refusal(waiting).await, "The retrieval worker has not started");
+    assert_eq!(
+        refusal(waiting).await,
+        "The retrieval worker has not started"
+    );
     assert_eq!((worker.kills(), worker.sent("shutdown").len()), (0, 0));
     // Only the call of the background is left to send.
     worker.is_ready().await;
@@ -1461,7 +1514,9 @@ async fn ends_a_worker_that_may_hold_the_write_lock() {
             assert_eq!(report["tags"]["stage"], "call_timeout");
             assert_eq!(report["level"], "error");
         }
-        assert!(setup.crashes()[0].contains("request_timer_late=5-30s worker_gap=yes app_nap=held"),);
+        assert!(
+            setup.crashes()[0].contains("request_timer_late=5-30s worker_gap=yes app_nap=held"),
+        );
     }
 
     // In front, or when the worker does not hold its activity, nobody asks.
@@ -1471,8 +1526,13 @@ async fn ends_a_worker_that_may_hold_the_write_lock() {
         worker
             .says(json!({ "type": "appNapState", "state": state }))
             .await;
-        setup.app.is_unfocused.store(is_unfocused, Ordering::Relaxed);
-        setup.client.set_write_lock_probe(Some(Arc::new(|| Ok(false))));
+        setup
+            .app
+            .is_unfocused
+            .store(is_unfocused, Ordering::Relaxed);
+        setup
+            .client
+            .set_write_lock_probe(Some(Arc::new(|| Ok(false))));
         setup.ask().await;
         advance(INTERACTIVE_TIMEOUT).await;
         assert_eq!(worker.kills(), 1);
@@ -1501,16 +1561,21 @@ async fn reports_every_crash_when_it_gives_up() {
     refusal(never_ready).await;
 
     let exiting = setup.ready_worker().await;
-    exiting.prints("Error: Cannot find module 'sqlite-vec'").await;
+    exiting
+        .prints("Error: Cannot find module 'sqlite-vec'")
+        .await;
     exiting.exits(3).await;
 
     for _ in 0..2 {
-        setup.ask_for("summary.candidates", CallTimeout::Never).await;
+        setup
+            .ask_for("summary.candidates", CallTimeout::Never)
+            .await;
     }
     let interactive = setup.ask().await;
     let hung = setup.worker();
     hung.is_ready().await;
-    hung.says(json!({ "type": "appNapState", "state": "held" })).await;
+    hung.says(json!({ "type": "appNapState", "state": "held" }))
+        .await;
     hung.prints("event loop held 31 s in index.rebuild").await;
     advance(INTERACTIVE_TIMEOUT).await;
     refusal(interactive).await;
@@ -1537,7 +1602,10 @@ async fn reports_every_crash_when_it_gives_up() {
             "request_timeout method=projects.summaries pending=summary.candidates(2) request_timer_late=on_time worker_gap=no app_nap=held watchdog=\"event loop held 31 s in index.rebuild\"",
         ])
     );
-    assert_eq!(context["stderrTail"], "event loop held 31 s in index.rebuild");
+    assert_eq!(
+        context["stderrTail"],
+        "event loop held 31 s in index.rebuild"
+    );
     assert_eq!(context["appNapActivity"], "held");
     let tracked: Vec<Value> = setup.telemetry.tracked.lock().unwrap().clone();
     assert_eq!(

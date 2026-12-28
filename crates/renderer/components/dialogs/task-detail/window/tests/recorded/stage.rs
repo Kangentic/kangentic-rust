@@ -11,7 +11,9 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfigAutomation, Project, Session, SessionUsage, Swimlane, Task,
     TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
@@ -172,7 +174,9 @@ impl Timers for Scene {
     }
 
     fn clear_timeout(&self, timer: TimerId) {
-        self.timers.borrow_mut().retain(|waiting| waiting.id != timer);
+        self.timers
+            .borrow_mut()
+            .retain(|waiting| waiting.id != timer);
     }
 }
 
@@ -273,9 +277,19 @@ impl Outside for SceneOutside {
         ipc_error::as_sentence(reason)
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+    ) {
         if let Some(reports) = &*self.1.reports.borrow() {
-            reports.report_renderer_failure(area, operation, error, HandledErrorContexts::default());
+            reports.report_renderer_failure(
+                area,
+                operation,
+                error,
+                HandledErrorContexts::default(),
+            );
         }
     }
 
@@ -322,12 +336,18 @@ fn is_ok(answer: Value) -> bool {
 
 impl TaskDetailActions for SceneActions {
     fn update_task(&self, input: TaskUpdateInput) -> Running<Result<Shared<Task>, CaughtError>> {
-        self.ask("updateTask", &[json!(input)], |task| Shared::new(read(&task)))
+        self.ask("updateTask", &[json!(input)], |task| {
+            Shared::new(read(&task))
+        })
     }
     fn delete_task(&self, task_id: &str) -> Running<Result<(), CaughtError>> {
         self.ask("deleteTask", &[json!(task_id)], |_| ())
     }
-    fn move_task(&self, input: TaskMoveInput, skips_confirm: bool) -> Running<Result<bool, CaughtError>> {
+    fn move_task(
+        &self,
+        input: TaskMoveInput,
+        skips_confirm: bool,
+    ) -> Running<Result<bool, CaughtError>> {
         self.ask("moveTask", &[json!(input), json!(skips_confirm)], is_ok)
     }
     fn unarchive_task(&self, input: TaskUnarchiveInput) -> Running<Result<bool, CaughtError>> {
@@ -371,8 +391,11 @@ pub fn put_sessions(stage: &Stage, values: &[Value]) {
     let known = |name: &str| values.get(1).and_then(|known| known.get(name)).cloned();
     let activity = known("activity").unwrap_or_else(|| json!({}));
     let progress = known("progress").unwrap_or_else(|| json!({}));
-    let usage: IndexMap<String, SessionUsage> = known("usage").map(|usage| read(&usage)).unwrap_or_default();
-    let usage = usage.into_iter().map(|(id, usage)| (id, Shared::new(usage)));
+    let usage: IndexMap<String, SessionUsage> =
+        known("usage").map(|usage| read(&usage)).unwrap_or_default();
+    let usage = usage
+        .into_iter()
+        .map(|(id, usage)| (id, Shared::new(usage)));
     stage.fake.app.replica.set(|state| {
         state.session_by_task_id = build_session_by_task_id(&sessions);
         state.sessions = Shared::new(sessions);
@@ -454,7 +477,8 @@ impl Stage {
 
     pub fn listen_to_opened_tasks(&self) {
         let hears = Rc::clone(&self.scene);
-        let opened = move |project: &str, task: &str| hears.note(json!(["opened task", project, task]));
+        let opened =
+            move |project: &str, task: &str| hears.note(json!(["opened task", project, task]));
         self.fake.window.opened.replace(Some(Rc::new(opened)));
     }
 
@@ -514,7 +538,11 @@ pub fn root(given: RootProps) -> Element {
             fake.window.clone(),
             fake.window.clone(),
         )),
-        probes: ProjectProbes::new(fake.window.clone(), fake.window.clone(), fake.window.clone()),
+        probes: ProjectProbes::new(
+            fake.window.clone(),
+            fake.window.clone(),
+            fake.window.clone(),
+        ),
         base_refs,
     });
     use_pop_out_app_provider(quiet_app::quiet_app);
@@ -544,7 +572,9 @@ fn Draws(with: Value) -> Element {
     let given = use_context::<RootProps>();
     match given.subject {
         Subject::Hook(played) => {
-            given.drawn.replace(Some((played.hook)(&with, &given.stage)));
+            given
+                .drawn
+                .replace(Some((played.hook)(&with, &given.stage)));
             rsx! {}
         }
         Subject::Component(shown) => (shown.view)(&with),

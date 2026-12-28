@@ -177,7 +177,12 @@ impl PowerRequestBlocker {
         state.request.insert(request).set()
     }
 
-    fn fail(&self, state: &mut PowerRequestState, error: NativeCallError, stage: StayAwakeFailureStage) {
+    fn fail(
+        &self,
+        state: &mut PowerRequestState,
+        error: NativeCallError,
+        stage: StayAwakeFailureStage,
+    ) {
         (self.reporter)(&error.caught(), stage);
         // A request whose set or clear failed can still be set, and would then keep the computer awake until the
         // app quits. Closing it ends it.
@@ -326,7 +331,9 @@ pub fn attach_stay_awake(
 ) -> Box<dyn Send + Sync> {
     let source = Arc::downgrade(sessions);
     let resync = move |holder: &StayAwakeHolder| {
-        let Some(source) = source.upgrade() else { return };
+        let Some(source) = source.upgrade() else {
+            return;
+        };
         holder.resync(|| {
             let mut sessions = source.list_sessions();
             sessions.retain(|session| !is_shell_pane_session(session));
@@ -336,7 +343,10 @@ pub fn attach_stay_awake(
     let listening = sessions.listen(Box::new({
         let (holder, resync) = (Arc::clone(&holder), resync.clone());
         move |event| match event {
-            SessionEvent::Changed { session_id, session } => {
+            SessionEvent::Changed {
+                session_id,
+                session,
+            } => {
                 if !is_shell_pane_session(session) {
                     holder.note_session(session_id, session.status);
                 }

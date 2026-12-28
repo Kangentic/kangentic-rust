@@ -63,11 +63,14 @@ fn is_web_address(address: &str) -> bool {
 /// As `movesLines` in `fixtures/interact.ts`.
 fn moves_lines(step: &Value) -> bool {
     step.get("size").is_some()
-        || step.get("write").and_then(Value::as_str).is_some_and(|text| {
-            ["\x1bM", "\x1b[M", "\x1b[2J", "\x1b[3J"]
-                .iter()
-                .any(|code| text.contains(code))
-        })
+        || step
+            .get("write")
+            .and_then(Value::as_str)
+            .is_some_and(|text| {
+                ["\x1bM", "\x1b[M", "\x1b[2J", "\x1b[3J"]
+                    .iter()
+                    .any(|code| text.contains(code))
+            })
 }
 
 fn held(keys: &Value) -> Held {
@@ -136,7 +139,11 @@ impl Page {
         while let Some((at, id)) = self.jobs.iter().map(|(at, id, _)| (*at, *id)).min()
             && at <= end
         {
-            let place = self.jobs.iter().position(|(_, other, _)| *other == id).unwrap();
+            let place = self
+                .jobs
+                .iter()
+                .position(|(_, other, _)| *other == id)
+                .unwrap();
             let (_, _, job) = self.jobs.remove(place);
             self.now = self.now.max(at);
             match job {
@@ -221,7 +228,11 @@ impl Page {
                 Effect::Stop(timer) => self.stop(&timer),
                 Effect::Draw => self.queue(FRAME - self.now % FRAME, Job::Frame),
                 Effect::Glide => {
-                    if !self.jobs.iter().any(|(_, _, job)| matches!(job, Job::Glide)) {
+                    if !self
+                        .jobs
+                        .iter()
+                        .any(|(_, _, job)| matches!(job, Job::Glide))
+                    {
                         self.queue(FRAME - self.now % FRAME, Job::Glide);
                     }
                 }
@@ -335,7 +346,9 @@ impl Page {
                 return outcome;
             }
             "hidden" => self.view.set_hidden(value.as_bool().unwrap()),
-            "history" => self.view.set_scrollback(usize::try_from(whole(value)).unwrap()),
+            "history" => self
+                .view
+                .set_scrollback(usize::try_from(whole(value)).unwrap()),
             "closeFind" => self.view.close_find(),
             "menu" => {
                 let (x, y) = place(value);
@@ -375,7 +388,9 @@ impl Page {
                     .collect();
                 let time = self.now as f64;
                 return match value.as_str().unwrap() {
-                    "touchstart" => self.view.touch_start(&touches, time, step["outside"] == false),
+                    "touchstart" => self
+                        .view
+                        .touch_start(&touches, time, step["outside"] == false),
                     "touchmove" => self.view.touch_move(&touches, time),
                     _ => {
                         let ids: Vec<i32> = touches.iter().map(|touch| touch.id).collect();
@@ -405,7 +420,8 @@ impl Page {
                 .view
                 .find(value.as_str().unwrap(), step["older"].as_bool().unwrap()),
             "links" => {
-                let rows: Vec<(i64, i64, Vec<RecordedLink>)> = serde_json::from_value(value.clone()).unwrap();
+                let rows: Vec<(i64, i64, Vec<RecordedLink>)> =
+                    serde_json::from_value(value.clone()).unwrap();
                 self.answers = rows
                     .into_iter()
                     .map(|(row, finder, links)| ((row, finder), links))
@@ -576,7 +592,11 @@ fn sends_the_same_for_every_key() {
                         alt_graph: false,
                     },
                 };
-                let platform = if has(32) { Platform::Mac } else { Platform::Windows };
+                let platform = if has(32) {
+                    Platform::Mac
+                } else {
+                    Platform::Windows
+                };
                 let pressed = press(&key, has(16), platform);
                 let (kind, text) = match pressed.action {
                     Action::Send(text) => (0, text),

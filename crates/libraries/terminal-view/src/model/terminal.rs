@@ -236,7 +236,8 @@ impl Terminal {
     }
 
     pub fn resize(&mut self, columns: usize, rows: usize) {
-        self.content.resize(columns.max(MIN_COLUMNS), rows.max(MIN_ROWS));
+        self.content
+            .resize(columns.max(MIN_COLUMNS), rows.max(MIN_ROWS));
     }
 
     /// Empties both screens and the history, and puts the modes back.
@@ -490,7 +491,8 @@ impl Content {
 
     /// The hidden cursor and the new line mode outlive a reset, as they do in xterm.
     pub(super) fn reset(&mut self) {
-        (self.normal, self.alternate) = Self::screens(self.columns, self.rows, self.options.scrollback);
+        (self.normal, self.alternate) =
+            Self::screens(self.columns, self.rows, self.options.scrollback);
         self.on_alternate = false;
         self.attributes = Attributes::default();
         self.charsets = Charsets::default();
@@ -608,9 +610,9 @@ impl Content {
                 let room = (columns - buffer.x).max(0) as usize;
                 if room > 0 {
                     let (row, x) = (buffer.y, buffer.x as usize);
-                    let written = buffer
-                        .line_mut(row)
-                        .map_or(0, |line| line.write_ascii(x, rest.as_bytes(), room, attributes));
+                    let written = buffer.line_mut(row).map_or(0, |line| {
+                        line.write_ascii(x, rest.as_bytes(), room, attributes)
+                    });
                     if written > 0 {
                         buffer.x += written as i32;
                         self.preceding = Preceding {
@@ -727,7 +729,8 @@ impl Content {
 
     fn line_feed(&mut self) {
         self.mark_cursor_row();
-        let (columns, last_row, new_line_mode) = (self.columns as i32, self.last_row(), self.new_line_mode);
+        let (columns, last_row, new_line_mode) =
+            (self.columns as i32, self.last_row(), self.new_line_mode);
         let buffer = self.buffer_mut();
         if new_line_mode {
             buffer.x = 0;
@@ -861,7 +864,12 @@ impl Content {
     }
 
     /// Moves cells sideways on every line between the margins.
-    fn shift_columns(&mut self, column: i32, count: i32, edit: fn(&mut Line, usize, usize, &Attributes)) {
+    fn shift_columns(
+        &mut self,
+        column: i32,
+        count: i32,
+        edit: fn(&mut Line, usize, usize, &Attributes),
+    ) {
         if self.is_outside_margins() {
             return;
         }
@@ -913,7 +921,14 @@ impl Content {
         self.mark_margins();
     }
 
-    fn erase_in_line(&mut self, row: i32, start: i32, end: i32, clear_wrap: bool, respect_protect: bool) {
+    fn erase_in_line(
+        &mut self,
+        row: i32,
+        start: i32,
+        end: i32,
+        clear_wrap: bool,
+        respect_protect: bool,
+    ) {
         let eraser = self.eraser();
         if let Some(line) = self.buffer_mut().line_mut(row) {
             line.replace_cells(start as usize, end as usize, &eraser, respect_protect);
@@ -1126,7 +1141,8 @@ impl Content {
 
     fn use_normal(&mut self) {
         if self.on_alternate {
-            (self.normal.buffer.x, self.normal.buffer.y) = (self.alternate.buffer.x, self.alternate.buffer.y);
+            (self.normal.buffer.x, self.normal.buffer.y) =
+                (self.alternate.buffer.x, self.alternate.buffer.y);
             self.alternate.buffer.clear();
             self.on_alternate = false;
             self.events.push(Event::ScreenChanged);

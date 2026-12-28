@@ -8,7 +8,9 @@ use kangentic_shared_domain::workflows::start_column;
 use kangentic_shared_types::{Swimlane, SwimlaneRole, Task, Workflow, WorkflowState};
 
 use super::WorkflowEngine;
-use crate::engine_app::{CoreIntent, CoreLink, CorePlace, CoreTask, CoreWorkflow, PassInput, TaskKey};
+use crate::engine_app::{
+    CoreIntent, CoreLink, CorePlace, CoreTask, CoreWorkflow, PassInput, TaskKey,
+};
 use crate::error::{Result, WorkflowError};
 use crate::home::given;
 use crate::service::{TaskRoute, first_eight};
@@ -89,7 +91,11 @@ impl WorkflowEngine {
             return Err(error);
         }
         unread.insert(project_id.to_owned());
-        if self.unread_reported.borrow_mut().insert(project_id.to_owned()) {
+        if self
+            .unread_reported
+            .borrow_mut()
+            .insert(project_id.to_owned())
+        {
             workflows.report(&error, "unread");
             tracing::warn!(
                 "[WORKFLOW] Could not read project {}; no workflow completes until it can be read, and the engine keeps trying: {error}",
@@ -119,8 +125,10 @@ impl WorkflowEngine {
             let on = boards.iter().filter(|(_, ids)| ids.contains(&workflow.id));
             let on: Vec<&str> = on.map(|(project_id, _)| project_id.as_str()).collect();
             let snapshot = self.snapshot(workflows, home_project_id, workflow, &on, unread)?;
-            pass.titles.insert(workflow.id.clone(), workflow.title.clone());
-            pass.task_counts.insert(workflow.id.clone(), snapshot.tasks.len());
+            pass.titles
+                .insert(workflow.id.clone(), workflow.title.clone());
+            pass.task_counts
+                .insert(workflow.id.clone(), snapshot.tasks.len());
             snapshots.push(snapshot);
         }
         self.forget_settled_starts(&snapshots, unread);
@@ -149,7 +157,9 @@ impl WorkflowEngine {
     ) -> Result<()> {
         let unopened = self.unopened.borrow().clone();
         for (project_id, probe) in &unopened {
-            if !project_ids.contains(project_id) || workflows.app.databases.open(project_id).is_some() {
+            if !project_ids.contains(project_id)
+                || workflows.app.databases.open(project_id).is_some()
+            {
                 self.unopened.borrow_mut().shift_remove(project_id);
             } else if probe.homes_active {
                 self.open_for_reading(workflows, project_id, unread)?;
@@ -178,12 +188,12 @@ impl WorkflowEngine {
                 }
             });
             match listed {
-                Ok(open) => {
-                    active.extend(open.into_iter().filter(is_active).map(|workflow| ActiveWorkflow {
+                Ok(open) => active.extend(open.into_iter().filter(is_active).map(|workflow| {
+                    ActiveWorkflow {
                         home_project_id: project_id.clone(),
                         workflow,
-                    }))
-                }
+                    }
+                })),
                 Err(error) => self.note_unread(workflows, unread, project_id, error.into())?,
             }
         }
@@ -235,7 +245,9 @@ impl WorkflowEngine {
         let settled: Vec<TaskKey> = {
             let (starts, in_flight) = (self.failed_starts.borrow(), self.in_flight.borrow());
             let is_settled = |key: &&TaskKey| {
-                !waiting.contains(key) && !in_flight.contains(key) && !unread.contains(&key.project_id)
+                !waiting.contains(key)
+                    && !in_flight.contains(key)
+                    && !unread.contains(&key.project_id)
             };
             starts.keys().filter(is_settled).cloned().collect()
         };
@@ -334,7 +346,13 @@ impl WorkflowEngine {
             ];
             let mut is_gone = false;
             for (project_id, task_id) in ends {
-                let end = workflows.link_end_state(project_id, task_id, &workflow.id, &present, unread)?;
+                let end = workflows.link_end_state(
+                    project_id,
+                    task_id,
+                    &workflow.id,
+                    &present,
+                    unread,
+                )?;
                 if end == LinkEndState::Gone {
                     is_gone = true;
                     break;
@@ -395,8 +413,12 @@ fn tasks_on_board(
     let Some(database) = workflows.app.databases.open(project_id) else {
         return Ok(Vec::new());
     };
-    let mut tasks = workflows.tasks_in(&database).list_by_workflow(workflow_id)?;
-    tasks.retain(|task| task.workflow_project_id.as_deref().unwrap_or(project_id) == home_project_id);
+    let mut tasks = workflows
+        .tasks_in(&database)
+        .list_by_workflow(workflow_id)?;
+    tasks.retain(|task| {
+        task.workflow_project_id.as_deref().unwrap_or(project_id) == home_project_id
+    });
     if tasks.is_empty() {
         return Ok(Vec::new());
     }
@@ -454,7 +476,11 @@ fn workflow_id_of(intent: &CoreIntent) -> &str {
 
 /// `withoutUnreadOutcomes`: a project that cannot be read may have more tasks of any workflow, so none completes
 /// or resumes, and nothing starts that waits for one of its tasks.
-fn drop_unread_outcomes(intents: &mut Vec<CoreIntent>, snapshots: &[CoreWorkflow], unread: &HashSet<String>) {
+fn drop_unread_outcomes(
+    intents: &mut Vec<CoreIntent>,
+    snapshots: &[CoreWorkflow],
+    unread: &HashSet<String>,
+) {
     intents.retain(|intent| match intent {
         CoreIntent::Complete { .. } | CoreIntent::ResumeReopened { .. } => false,
         CoreIntent::DropLinks { .. } => true,

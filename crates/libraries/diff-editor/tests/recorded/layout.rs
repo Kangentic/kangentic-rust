@@ -50,7 +50,13 @@ fn reads_a_text_as_monaco_does() {
         let ranges = places.iter().enumerate().map(|(index, place)| {
             let range = Range::new(*place, places[(index * 7 + 3) % places.len()]);
             let [line, column, end_line, end_column] = range_numbers(text.valid_range(range));
-            json!([line, column, end_line, end_column, text.between(range, "\n")])
+            json!([
+                line,
+                column,
+                end_line,
+                end_column,
+                text.between(range, "\n")
+            ])
         });
         case.assert_returns(&json!({
             "lines": text.lines().iter().map(|line| text_of(line)).collect::<Vec<_>>(),
@@ -112,8 +118,11 @@ fn shows_how_deep_each_row_is_as_monaco_does() {
 fn read_rows(text: &Text, rows: &Rows, changed: bool) -> Value {
     let all = 1..=rows.count();
     let lines = 1..=text.count();
-    let in_row = |row: usize| (1..=rows.last_column(text, row)).map(move |column| Position::new(row, column));
-    let in_line = |line: usize| (1..=text.last_column(line)).map(move |column| Position::new(line, column));
+    let in_row = |row: usize| {
+        (1..=rows.last_column(text, row)).map(move |column| Position::new(row, column))
+    };
+    let in_line =
+        |line: usize| (1..=text.last_column(line)).map(move |column| Position::new(line, column));
     let sides = [Side::Left, Side::Right, Side::Either];
     let end = |line: usize| Position::new((line + 2).min(text.count()), 3);
     json!({
@@ -166,16 +175,17 @@ fn stands_rows_and_zones_where_monaco_does() {
         let row_count: usize = case.argument(0);
         let mut layout = Layout::new(row_count, case.argument(1));
         let zones: Vec<(usize, usize, usize, usize)> = case.argument(2);
-        let zones = zones
-            .into_iter()
-            .enumerate()
-            .map(|(id, (after, ordinal, height, min_width))| Zone {
-                id,
-                after,
-                ordinal,
-                height,
-                min_width,
-            });
+        let zones =
+            zones
+                .into_iter()
+                .enumerate()
+                .map(|(id, (after, ordinal, height, min_width))| Zone {
+                    id,
+                    after,
+                    ordinal,
+                    height,
+                    min_width,
+                });
         layout.set_zones(zones.collect());
         let placed = |zone: PlacedZone| [zone.zone.after, zone.zone.height, zone.top];
         let rows = [1, 2, 3, 5, 9, row_count.wrapping_sub(1), row_count]
@@ -189,10 +199,13 @@ fn stands_rows_and_zones_where_monaco_does() {
                     layout.bottom(row),
                 ]
             });
-        let at = case
-            .argument::<Vec<usize>>(3)
-            .into_iter()
-            .map(|height| json!([height, layout.row_at(height), layout.zone_at(height).map(placed)]));
+        let at = case.argument::<Vec<usize>>(3).into_iter().map(|height| {
+            json!([
+                height,
+                layout.row_at(height),
+                layout.zone_at(height).map(placed)
+            ])
+        });
         let parts = case
             .argument::<Vec<(usize, usize)>>(4)
             .into_iter()
@@ -231,16 +244,20 @@ fn changes_from(changes: Vec<PlainChange>) -> Vec<Change> {
     };
     changes
         .into_iter()
-        .map(|(start, end, modified_start, modified_end, inners)| Change {
-            original: LineRange::new(start, end),
-            modified: LineRange::new(modified_start, modified_end),
-            inner: inners.map(|inners| inners.into_iter().map(inner).collect()),
-        })
+        .map(
+            |(start, end, modified_start, modified_end, inners)| Change {
+                original: LineRange::new(start, end),
+                modified: LineRange::new(modified_start, modified_end),
+                inner: inners.map(|inners| inners.into_iter().map(inner).collect()),
+            },
+        )
         .collect()
 }
 
 fn plain(changes: &[Change]) -> Vec<Value> {
-    let inner = |inner: &InnerChange| [range_numbers(inner.original), range_numbers(inner.modified)].concat();
+    let inner = |inner: &InnerChange| {
+        [range_numbers(inner.original), range_numbers(inner.modified)].concat()
+    };
     changes
         .iter()
         .map(|change| {
@@ -258,7 +275,10 @@ fn plain(changes: &[Change]) -> Vec<Value> {
         .collect()
 }
 
-#[expect(clippy::unwrap_used, reason = "a recording of another shape fails the test")]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a recording of another shape fails the test"
+)]
 fn read<T: serde::de::DeserializeOwned>(value: &Value) -> T {
     serde_json::from_value(value.clone()).unwrap()
 }
@@ -277,7 +297,8 @@ impl Compared {
     fn compare(&mut self, changes: &Value) {
         self.changes = normalized(changes_from(read(changes)), &self.original, &self.modified);
         let counts = (self.original.count(), self.modified.count());
-        self.folds.update(&self.changes, counts.0, counts.1, self.options);
+        self.folds
+            .update(&self.changes, counts.0, counts.1, self.options);
     }
 
     fn step(&mut self, step: &[Value]) {
@@ -286,7 +307,9 @@ impl Compared {
             "compare" => self.compare(&step[1]),
             "collapse" => self.folds.hide_all(),
             "save" => self.saved = self.folds.saved(),
-            "restore" => self.folds.restore(self.saved.as_deref().unwrap_or_default()),
+            "restore" => self
+                .folds
+                .restore(self.saved.as_deref().unwrap_or_default()),
             "modified" => {
                 let from = if count(2) == 0 {
                     From::CloserEnd
@@ -336,8 +359,21 @@ fn folds_unchanged_lines_as_monaco_does() {
         let answers = case.argument::<Vec<Vec<Value>>>(4).into_iter().map(|step| {
             compared.step(&step);
             let fold = |fold: &Fold| {
-                let lines = [fold.original, fold.modified, fold.count, fold.top, fold.bottom];
-                json!([lines[0], lines[1], lines[2], lines[3], lines[4], fold.is_open()])
+                let lines = [
+                    fold.original,
+                    fold.modified,
+                    fold.count,
+                    fold.top,
+                    fold.bottom,
+                ];
+                json!([
+                    lines[0],
+                    lines[1],
+                    lines[2],
+                    lines[3],
+                    lines[4],
+                    fold.is_open()
+                ])
             };
             json!({
                 "folds": compared.folds.all().iter().map(fold).collect::<Vec<_>>(),
@@ -399,7 +435,13 @@ fn draw_deleted(
         tokens: &|line| vec![(original.text.line(line).len(), TokenStyle::PLAIN)],
         breaks: &|line| {
             let tab_size = modified.text.tab_size();
-            Breaks::new(original.text.line(line), Vec::new(), tab_size, column, WIDTHS)
+            Breaks::new(
+                original.text.line(line),
+                Vec::new(),
+                tab_size,
+                column,
+                WIDTHS,
+            )
         },
         deleted: &deleted,
         tab_size: modified.text.tab_size(),
@@ -413,7 +455,10 @@ fn draw_deleted(
         }),
     };
     let drawn = draw_deleted_lines(&input);
-    assert_eq!(measure_deleted_lines(&input), size_of(&drawn, change.original));
+    assert_eq!(
+        measure_deleted_lines(&input),
+        size_of(&drawn, change.original)
+    );
     drawn
 }
 
@@ -543,12 +588,16 @@ struct Asked {
 
 impl Asked {
     fn play(&mut self, step: &[Value]) {
-        let side = step[1].as_u64().map_or(0, |side| usize::try_from(side).unwrap());
+        let side = step[1]
+            .as_u64()
+            .map_or(0, |side| usize::try_from(side).unwrap());
         match step[0].as_str().unwrap() {
             "open" => self.finds[side] = Some(33),
             "higher" => self.finds[side] = self.finds[side].map(|height| height + 20),
             "close" => self.finds[side] = None,
-            "compare" => self.changes = changes_from(serde_json::from_value(step[1].clone()).unwrap()),
+            "compare" => {
+                self.changes = changes_from(serde_json::from_value(step[1].clone()).unwrap())
+            }
             _ => self.folds = serde_json::from_value(step[1].clone()).unwrap(),
         }
     }

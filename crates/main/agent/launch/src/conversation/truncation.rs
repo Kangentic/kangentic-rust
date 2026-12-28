@@ -4,7 +4,9 @@
 //! [`MAX_PARSE_SOURCE_BYTES`] is what the app passes.
 
 use kangentic_shared_domain::conversation::truncation_notice_text;
-use kangentic_shared_types::{Number, TranscriptEarlierHistory, TranscriptEntry, TranscriptSystemSubtype};
+use kangentic_shared_types::{
+    Number, TranscriptEarlierHistory, TranscriptEntry, TranscriptSystemSubtype,
+};
 
 use crate::js;
 
@@ -26,7 +28,10 @@ pub fn build_truncation_marker(
     history: Option<&TruncatedHistory>,
 ) -> TranscriptEntry {
     let uuid = match history {
-        Some(history) => format!("kangentic-truncated:{}:{omitted_bytes}", history.conversation_id),
+        Some(history) => format!(
+            "kangentic-truncated:{}:{omitted_bytes}",
+            history.conversation_id
+        ),
         None => format!("kangentic-truncated:{omitted_bytes}"),
     };
     TranscriptEntry::System {
@@ -73,7 +78,10 @@ fn entry_ts(entry: &TranscriptEntry) -> Option<Number> {
 /// The newest entries whose JSON fits in the window, for an agent that keeps its conversation in a database.
 /// The newest one always stays.
 #[must_use]
-pub fn cap_to_newest_entries(mut entries: Vec<TranscriptEntry>, window_bytes: u64) -> Vec<TranscriptEntry> {
+pub fn cap_to_newest_entries(
+    mut entries: Vec<TranscriptEntry>,
+    window_bytes: u64,
+) -> Vec<TranscriptEntry> {
     let sizes: Vec<u64> = entries.iter().map(json_length).collect();
     let total: u64 = sizes.iter().sum();
     if total <= window_bytes {

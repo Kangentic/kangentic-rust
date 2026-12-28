@@ -89,7 +89,10 @@ pub trait HookBridges {
     ///
     /// # Errors
     /// When the spec is malformed, or the input lacks what it names.
-    fn plan_approval(&self, question: &PlanApprovalQuestion<'_>) -> Result<Option<PlanApproval>, Caught>;
+    fn plan_approval(
+        &self,
+        question: &PlanApprovalQuestion<'_>,
+    ) -> Result<Option<PlanApproval>, Caught>;
 }
 
 /// `readFileTracked`: reads a text file, and lets a writer of the same file wait until the read is done.
@@ -292,7 +295,10 @@ impl WslHookInbox {
             if let Err(error) = remove(&*self.main.files, &file) {
                 self.reporter
                     .report(&io_failure(&error), at_stage("wsl_hook_remove"));
-                self.log_error("ingest", &format!("could not remove {}: {error}", entry.name));
+                self.log_error(
+                    "ingest",
+                    &format!("could not remove {}: {error}", entry.name),
+                );
             }
         }
         if !lines.is_empty() {
@@ -384,7 +390,10 @@ impl WslHookInbox {
                 return;
             }
             self.write_response(&name, reply, "reply").await;
-            let removed = self.main.with_files(move |files| remove(files, &file)).await;
+            let removed = self
+                .main
+                .with_files(move |files| remove(files, &file))
+                .await;
             if let Err(error) = removed {
                 self.reporter
                     .report(&io_failure(&error), at_stage("wsl_hook_remove"));
@@ -395,14 +404,19 @@ impl WslHookInbox {
     /// Passes a message on to the MCP server, beside everything else.
     fn relay(&self, name: String, file: String, record: WslHookRecord) {
         self.relays_in_flight.borrow_mut().insert(name.clone());
-        let Some(this) = self.this.upgrade() else { return };
+        let Some(this) = self.this.upgrade() else {
+            return;
+        };
         self.main.spawn(async move {
             let relayed = this.hooks.relay.relay(&record.argument, record.stdin);
             if let Some(answer) = this.closed.run_until_cancelled(relayed).await {
                 this.write_response(&name, answer, "mcp").await;
             }
             // One that was published again under the same name goes too.
-            let _ = this.main.with_files(move |files| remove(files, &file)).await;
+            let _ = this
+                .main
+                .with_files(move |files| remove(files, &file))
+                .await;
             this.relays_in_flight.borrow_mut().remove(&name);
         });
     }
@@ -434,7 +448,9 @@ impl WslHookInbox {
         let (spec, input) = (record.argument.as_str(), record.stdin.as_str());
         let bridges = &self.hooks.bridges;
         let reply = match reply_kind(&record.head) {
-            Some(WslHookReplyKind::BackgroundShellHint) => bridges.background_shell_hint(spec, input),
+            Some(WslHookReplyKind::BackgroundShellHint) => {
+                bridges.background_shell_hint(spec, input)
+            }
             Some(WslHookReplyKind::SessionStartContext) => Some(fixed_reply_of(spec)),
             Some(WslHookReplyKind::BrowserPolicy) => bridges.browser_policy(spec, input),
             Some(WslHookReplyKind::DesignEdit) => bridges.design_edit(spec, input),
@@ -448,7 +464,8 @@ impl WslHookInbox {
     }
 
     async fn approve_plan(&self, encoded_spec: &str, input: &str) -> Option<String> {
-        let path = plan_approval_decision_path(&self.options.session_directory, self.hooks.platform);
+        let path =
+            plan_approval_decision_path(&self.options.session_directory, self.hooks.platform);
         let read = (self.hooks.read_tracked)(&path).await;
         let decision = read.ok().and_then(|raw| parse_json(&raw).ok());
         if self.is_closed() {
@@ -482,7 +499,10 @@ impl WslHookInbox {
         let platform = self.hooks.platform;
         let folder = platform.dirname(&self.options.events_output_path);
         let path = platform.join(&[&folder, "events-bridge.error.log"]);
-        let line = format!("{} {subject} {message}\n", iso_text(self.main.timers.now_ms()));
+        let line = format!(
+            "{} {subject} {message}\n",
+            iso_text(self.main.timers.now_ms())
+        );
         // The work runs whether or not anybody waits for it.
         drop(
             self.main
@@ -515,7 +535,11 @@ fn published_names(files: &dyn SessionFiles, folder: &str, extension: &str) -> V
 }
 
 /// The name and the text of each published event. One that cannot be read is left for the next time.
-fn published_events(files: &dyn SessionFiles, inbox: &str, platform: Platform) -> Vec<(String, String)> {
+fn published_events(
+    files: &dyn SessionFiles,
+    inbox: &str,
+    platform: Platform,
+) -> Vec<(String, String)> {
     let names = published_names(files, inbox, ".rec").into_iter();
     names
         .filter_map(|name| {

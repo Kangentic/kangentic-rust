@@ -58,7 +58,10 @@ fn summarize_tool_input(input: &Value) -> String {
         collapsed.push_str(word);
     }
     if js::length(&collapsed) > TOOL_INPUT_SUMMARY_UNITS {
-        format!("{}\u{2026}", first_units(&collapsed, TOOL_INPUT_SUMMARY_UNITS))
+        format!(
+            "{}\u{2026}",
+            first_units(&collapsed, TOOL_INPUT_SUMMARY_UNITS)
+        )
     } else {
         collapsed
     }
@@ -80,10 +83,14 @@ fn render_entry(entry: &TranscriptEntry) -> Vec<Fragment<'_>> {
     };
     match entry {
         TranscriptEntry::User { uuid, ts, text, .. } => push("User", text, "user", *ts, uuid),
-        TranscriptEntry::Assistant { uuid, ts, blocks, .. } => {
+        TranscriptEntry::Assistant {
+            uuid, ts, blocks, ..
+        } => {
             for block in blocks {
                 match block {
-                    TranscriptBlock::Text { text } => push("Assistant", text, "assistant", *ts, uuid),
+                    TranscriptBlock::Text { text } => {
+                        push("Assistant", text, "assistant", *ts, uuid)
+                    }
                     TranscriptBlock::Thinking { text } => {
                         push("Assistant (thinking)", text, "assistant", *ts, uuid);
                     }
@@ -139,7 +146,10 @@ fn sentences(paragraph: &str) -> Vec<&str> {
     let mut characters = paragraph.char_indices().peekable();
     while let Some((at, character)) = characters.next() {
         if ended && js::is_space(character) {
-            while characters.next_if(|(_, next)| js::is_space(*next)).is_some() {}
+            while characters
+                .next_if(|(_, next)| js::is_space(*next))
+                .is_some()
+            {}
             sentences.push(&paragraph[start..at]);
             start = characters.peek().map_or(paragraph.len(), |(next, _)| *next);
         }
@@ -172,7 +182,8 @@ fn add_by_limit(segment: &str, pieces: &mut Vec<String>) {
 /// Cuts between paragraphs, then between sentences, and only then anywhere.
 fn split_oversize_text(text: String) -> Vec<String> {
     #[expect(clippy::expect_used, reason = "a constant pattern")]
-    static BLANK_LINES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n{2,}").expect("a valid pattern"));
+    static BLANK_LINES: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\n{2,}").expect("a valid pattern"));
 
     if js::length(&text) <= MAX_UNITS {
         return vec![text];
@@ -239,7 +250,11 @@ fn close(open: &OpenChunk<'_>, seq: usize) -> Option<ChunkInput> {
         .iter()
         .map(|fragment| fragment.text.as_str())
         .collect();
-    let roles: Vec<&str> = open.fragments.iter().map(|fragment| fragment.role).collect();
+    let roles: Vec<&str> = open
+        .fragments
+        .iter()
+        .map(|fragment| fragment.role)
+        .collect();
     let text = texts.join("\n");
     Some(ChunkInput {
         seq: as_count(seq),
@@ -263,7 +278,9 @@ pub fn chunk_transcript(entries: &[TranscriptEntry]) -> Vec<ChunkInput> {
         } else {
             vec![fragment.text]
         };
-        texts.into_iter().map(move |text| Fragment { text, ..fragment })
+        texts
+            .into_iter()
+            .map(move |text| Fragment { text, ..fragment })
     });
 
     let mut chunks = Vec::new();

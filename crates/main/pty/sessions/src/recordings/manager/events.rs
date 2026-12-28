@@ -38,7 +38,10 @@ pub const HEARD: [(&str, EventKind); 35] = [
         "launch-ended-before-agent-ran",
         EventKind::LaunchEndedBeforeAgentRan,
     ),
-    ("launch-ended-agent-unseen", EventKind::LaunchEndedAgentUnseen),
+    (
+        "launch-ended-agent-unseen",
+        EventKind::LaunchEndedAgentUnseen,
+    ),
     ("turn-anchor", EventKind::TurnAnchor),
     ("queue-changed", EventKind::QueueChanged),
     ("session-resumed", EventKind::SessionResumed),
@@ -90,7 +93,11 @@ pub fn values_of(event: &ManagerEvent) -> Value {
             session_id,
             data,
             end_offset,
-        } => json!([session_id, data, kangentic_shared_types::Number::new(*end_offset)]),
+        } => json!([
+            session_id,
+            data,
+            kangentic_shared_types::Number::new(*end_offset)
+        ]),
         ManagerEvent::Exit {
             session_id,
             exit_code,
@@ -101,10 +108,22 @@ pub fn values_of(event: &ManagerEvent) -> Value {
             exit_code,
             intentional,
         } => json!([session_id, exit_code, intentional]),
-        ManagerEvent::SessionChanged { session_id, session }
-        | ManagerEvent::SessionRemoved { session_id, session }
-        | ManagerEvent::AgentNeverStarted { session_id, session }
-        | ManagerEvent::AgentAbsent { session_id, session } => json!([session_id, session]),
+        ManagerEvent::SessionChanged {
+            session_id,
+            session,
+        }
+        | ManagerEvent::SessionRemoved {
+            session_id,
+            session,
+        }
+        | ManagerEvent::AgentNeverStarted {
+            session_id,
+            session,
+        }
+        | ManagerEvent::AgentAbsent {
+            session_id,
+            session,
+        } => json!([session_id, session]),
         ManagerEvent::AgentStartRefused {
             session_id,
             session,
@@ -136,7 +155,11 @@ pub fn values_of(event: &ManagerEvent) -> Value {
             session_id,
             task_id,
             minutes,
-        } => json!([session_id, task_id, kangentic_shared_types::Number::new(*minutes)]),
+        } => json!([
+            session_id,
+            task_id,
+            kangentic_shared_types::Number::new(*minutes)
+        ]),
         ManagerEvent::PullRequestCandidate {
             session_id,
             scrollback,

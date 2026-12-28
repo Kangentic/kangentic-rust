@@ -51,7 +51,10 @@ static CODEX_NOISE_PATTERNS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
         (r"^•\s+I['\u2019]ll\b", ""),
         (r"^•\s+I['\u2019]ve\b", ""),
         (r"^•\s+I['\u2019]m\b", ""),
-        (r"^•\s+I\s+(?:found|loaded|checked|read|see|noticed|need)\b", "i"),
+        (
+            r"^•\s+I\s+(?:found|loaded|checked|read|see|noticed|need)\b",
+            "i",
+        ),
         (r"^•\s+(?:Git|Global)\s", ""),
         (r"^•\s+(?:Ran|Running)\s", ""),
         (r"^•\s+Here['\u2019]s what\b", ""),
@@ -71,7 +74,9 @@ static CODEX_NOISE_PATTERNS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
         (r"^\s+M\s+\.\w", ""),
         (r"^\s+\?\?\s+\w", ""),
     ];
-    sources.map(|(source, flags)| JsRegex::new(source, flags)).into()
+    sources
+        .map(|(source, flags)| JsRegex::new(source, flags))
+        .into()
 });
 
 /// `CODEX_PROMPT`
@@ -101,7 +106,11 @@ pub fn clean_codex_transcript(raw_text: &str) -> Option<String> {
     }
     // A prompt that shows three times was drawn again, not asked again.
     let is_redrawn = |line: &&str| times_shown.get(line).is_some_and(|times| *times >= 3);
-    let kept: Vec<&str> = lines.iter().copied().filter(|line| !is_redrawn(line)).collect();
+    let kept: Vec<&str> = lines
+        .iter()
+        .copied()
+        .filter(|line| !is_redrawn(line))
+        .collect();
     let text = js_regex!(r"\n{3,}").replace_all(&kept.join("\n"), "\n\n");
     let lines: Vec<&str> = text.split('\n').collect();
 
@@ -128,7 +137,9 @@ fn without_box(line: &str) -> Option<&str> {
 ///
 /// Walks back over the prompts, as long as each was answered and is not asked again later.
 fn first_turn(lines: &[&str], last_answer: usize) -> Option<usize> {
-    let mut start = lines[..last_answer].iter().rposition(|line| is_prompt(line))?;
+    let mut start = lines[..last_answer]
+        .iter()
+        .rposition(|line| is_prompt(line))?;
     while let Some(earlier) = lines[..start].iter().rposition(|line| is_prompt(line)) {
         let was_answered = has_answer(&lines[earlier..start].join("\n"));
         if !was_answered || lines[earlier + 1..].contains(&lines[earlier]) {

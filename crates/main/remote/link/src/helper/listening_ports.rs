@@ -32,7 +32,11 @@ pub fn is_reachable_through_localhost(address_hex: &str) -> bool {
 /// The ports in one of the kernel's tables, each once. A row that makes no sense is skipped.
 #[must_use]
 pub fn parse_listening_ports(table: &str) -> IndexSet<u16> {
-    table.split('\n').skip(1).filter_map(listening_port).collect()
+    table
+        .split('\n')
+        .skip(1)
+        .filter_map(listening_port)
+        .collect()
 }
 
 fn listening_port(row: &str) -> Option<u16> {
@@ -57,7 +61,10 @@ fn listening_port(row: &str) -> Option<u16> {
 ///
 /// # Errors
 /// When a table cannot be read, rather than saying that nothing listens.
-pub fn read_listening_ports(files: &dyn HostFiles, proc_folder: &str) -> Result<Vec<u16>, RemoteError> {
+pub fn read_listening_ports(
+    files: &dyn HostFiles,
+    proc_folder: &str,
+) -> Result<Vec<u16>, RemoteError> {
     let net = join(proc_folder, "net");
     let version_4 = files.read(&join(&net, "tcp"))?;
     let version_6 = match files.read(&join(&net, "tcp6")) {

@@ -7,8 +7,8 @@
 use std::rc::Rc;
 
 use super::characters::{
-    SPACE, TAB, first_not_blank, has_right_to_left, is_basic_ascii, is_blank, is_control, is_full_width,
-    is_high_surrogate, last_not_blank,
+    SPACE, TAB, first_not_blank, has_right_to_left, is_basic_ascii, is_blank, is_control,
+    is_full_width, is_high_surrogate, last_not_blank,
 };
 use crate::tokens::TokenStyle;
 
@@ -186,7 +186,10 @@ impl Part {
     }
 
     fn ending_at(&self, end: usize) -> Self {
-        Self { end, ..self.clone() }
+        Self {
+            end,
+            ..self.clone()
+        }
     }
 }
 
@@ -205,32 +208,37 @@ fn side_by_side(text: &[u16], decorations: &[LineDecoration]) -> Vec<Segment> {
     let mut open: Vec<(usize, &str, bool)> = Vec::new();
     let mut segments = Vec::new();
     let mut from = 0;
-    let close_before =
-        |open: &mut Vec<(usize, &str, bool)>, limit: usize, mut from: usize, segments: &mut Vec<Segment>| {
-            let segment = |open: &[(usize, &str, bool)], start, end| Segment {
-                start,
-                end,
-                class: open
-                    .iter()
-                    .map(|(_, class, _)| *class)
-                    .collect::<Vec<_>>()
-                    .join(" "),
-                is_after: open.iter().any(|(.., is_after)| *is_after),
-            };
-            while let Some((end, ..)) = open.first().copied().filter(|(end, ..)| *end <= limit) {
-                segments.push(segment(open, from, end));
-                from = end;
-                open.retain(|(other, ..)| *other != end);
-            }
-            if !open.is_empty() && from < limit {
-                segments.push(segment(open, from, limit));
-                from = limit;
-            }
-            from
+    let close_before = |open: &mut Vec<(usize, &str, bool)>,
+                        limit: usize,
+                        mut from: usize,
+                        segments: &mut Vec<Segment>| {
+        let segment = |open: &[(usize, &str, bool)], start, end| Segment {
+            start,
+            end,
+            class: open
+                .iter()
+                .map(|(_, class, _)| *class)
+                .collect::<Vec<_>>()
+                .join(" "),
+            is_after: open.iter().any(|(.., is_after)| *is_after),
         };
+        while let Some((end, ..)) = open.first().copied().filter(|(end, ..)| *end <= limit) {
+            segments.push(segment(open, from, end));
+            from = end;
+            open.retain(|(other, ..)| *other != end);
+        }
+        if !open.is_empty() && from < limit {
+            segments.push(segment(open, from, limit));
+            from = limit;
+        }
+        from
+    };
     // Half of a pair of units is no place to cut.
     let whole = |offset: usize| {
-        let is_cut = offset > 0 && text.get(offset - 1).is_some_and(|unit| is_high_surrogate(*unit));
+        let is_cut = offset > 0
+            && text
+                .get(offset - 1)
+                .is_some_and(|unit| is_high_surrogate(*unit));
         offset - usize::from(is_cut)
     };
     for decoration in decorations {
@@ -246,7 +254,11 @@ fn side_by_side(text: &[u16], decorations: &[LineDecoration]) -> Vec<Segment> {
             .unwrap_or(open.len());
         open.insert(
             place,
-            (end, &decoration.class, decoration.kind == DecorationKind::After),
+            (
+                end,
+                &decoration.class,
+                decoration.kind == DecorationKind::After,
+            ),
         );
     }
     close_before(&mut open, usize::MAX, from, &mut segments);
@@ -259,7 +271,10 @@ fn with_decorations(text: &[u16], parts: Vec<Part>, decorations: &[LineDecoratio
     let mut result = Vec::with_capacity(parts.len() + segments.len());
     let (mut next, mut done) = (0, 0);
     for part in parts {
-        while let Some(segment) = segments.get(next).filter(|segment| segment.start < part.end) {
+        while let Some(segment) = segments
+            .get(next)
+            .filter(|segment| segment.start < part.end)
+        {
             if segment.start > done {
                 done = segment.start;
                 result.push(part.ending_at(done));
@@ -341,7 +356,12 @@ fn with_control_characters(text: &[u16], parts: Vec<Part>) -> Vec<Part> {
 }
 
 /// `_applyRenderWhitespace`
-fn with_blanks(input: &LineInput<'_>, signs: SpaceSigns, parts: &[Part], length: usize) -> Vec<Part> {
+fn with_blanks(
+    input: &LineInput<'_>,
+    signs: SpaceSigns,
+    parts: &[Part],
+    length: usize,
+) -> Vec<Part> {
     let text = input.text;
     let first = first_not_blank(text).unwrap_or(length);
     let last = last_not_blank(text).unwrap_or(length);
@@ -365,7 +385,12 @@ fn with_blanks(input: &LineInput<'_>, signs: SpaceSigns, parts: &[Part], length:
         let is_blank = if is_outside || unit == TAB {
             true
         } else {
-            unit == SPACE && (was_blank || text[offset + 1..length].first().copied().is_some_and(is_blank))
+            unit == SPACE
+                && (was_blank
+                    || text[offset + 1..length]
+                        .first()
+                        .copied()
+                        .is_some_and(is_blank))
         };
         // Text from right to left breaks when it is cut.
         let is_blank = is_blank && (is_outside || !parts[index].right_to_left);
@@ -576,7 +601,10 @@ fn size_of(count: usize) -> String {
     if size < KILOBYTE {
         format!("{count} chars")
     } else if size < KILOBYTE * KILOBYTE {
-        format!("{} KB", kangentic_shared_domain::js::to_fixed(size / KILOBYTE, 1))
+        format!(
+            "{} KB",
+            kangentic_shared_domain::js::to_fixed(size / KILOBYTE, 1)
+        )
     } else {
         let size = size / KILOBYTE / KILOBYTE;
         format!("{} MB", kangentic_shared_domain::js::to_fixed(size, 1))

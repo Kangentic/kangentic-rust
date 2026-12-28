@@ -8,7 +8,9 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -35,7 +37,9 @@ use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullReq
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
-use kangentic_git_worktrees::worktree_manager::{CreationOptions, EnsureWorktreeResult, WorktreeGitConfig};
+use kangentic_git_worktrees::worktree_manager::{
+    CreationOptions, EnsureWorktreeResult, WorktreeGitConfig,
+};
 use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves};
 use kangentic_git_worktrees::{WorktreeError, Worktrees, WorktreesParts};
@@ -163,7 +167,12 @@ impl WorktreeDisk for FakeDisk {
         unreachable!("no worktree is made")
     }
 
-    fn set_times(&self, _path: &str, _modified_ns: i128, _accessed_ns: Option<i128>) -> io::Result<()> {
+    fn set_times(
+        &self,
+        _path: &str,
+        _modified_ns: i128,
+        _accessed_ns: Option<i128>,
+    ) -> io::Result<()> {
         unreachable!("no worktree is made")
     }
 
@@ -212,7 +221,10 @@ impl PullRequests for NotAsked {
         unreachable!("no pull request is read")
     }
 
-    fn create_availability<'a>(&'a self, _repo_cwd: &'a str) -> BoxFuture<'a, CreatePullRequestAvailability> {
+    fn create_availability<'a>(
+        &'a self,
+        _repo_cwd: &'a str,
+    ) -> BoxFuture<'a, CreatePullRequestAvailability> {
         unreachable!("no pull request is read")
     }
 
@@ -226,7 +238,11 @@ impl PullRequests for NotAsked {
 }
 
 impl DirectoryMoves for NotAsked {
-    fn rename_with_retry<'a>(&'a self, _from: &'a str, _to: &'a str) -> BoxFuture<'a, Result<(), DiskError>> {
+    fn rename_with_retry<'a>(
+        &'a self,
+        _from: &'a str,
+        _to: &'a str,
+    ) -> BoxFuture<'a, Result<(), DiskError>> {
         unreachable!("no folder is moved")
     }
 
@@ -254,7 +270,11 @@ impl WorktreeProcesses for NotAsked {
         unreachable!("no program is ended")
     }
 
-    fn holders<'a>(&'a self, _path: &'a str, _timeout: Duration) -> BoxFuture<'a, Vec<WorktreeHolder>> {
+    fn holders<'a>(
+        &'a self,
+        _path: &'a str,
+        _timeout: Duration,
+    ) -> BoxFuture<'a, Vec<WorktreeHolder>> {
         unreachable!("no program is looked for")
     }
 }
@@ -291,18 +311,17 @@ impl RemoteWorktreeBackend for WorktreesOnHost {
         let owner = json!({ "id": owner.id, "branch": owner.branch });
         let told = json!(["ownership", self.project_path, worktree_path, owner]);
         let world = Arc::clone(&self.world);
-        let asked = self
-            .world
-            .outside
-            .later(told, move || match world.text("hostOwner").unwrap().as_str() {
+        let asked = self.world.outside.later(told, move || {
+            match world.text("hostOwner").unwrap().as_str() {
                 "ours" => RemoteWorktreeOwnership::Ours,
                 "not-ours" => RemoteWorktreeOwnership::NotOurs,
                 _ => RemoteWorktreeOwnership::Gone,
-            });
+            }
+        });
         Box::pin(async move {
-            asked
-                .await
-                .map_err(|error| WorktreeError::Outside(Arc::new(PlainError::new(error.to_string()))))
+            asked.await.map_err(|error| {
+                WorktreeError::Outside(Arc::new(PlainError::new(error.to_string())))
+            })
         })
     }
 
@@ -441,17 +460,23 @@ fn says_whether_a_worktree_can_be_made_again_as_the_original() {
     each_case("startup-can-recreate", |case| {
         let world = World::of(case);
         let connection = project_in_memory(&SystemStamps).unwrap();
-        connection.execute_batch(&case.argument::<String>(0)).unwrap();
+        connection
+            .execute_batch(&case.argument::<String>(0))
+            .unwrap();
         let tasks = TaskRepository::new(&connection, &SystemStamps);
         let lanes = SwimlaneRepository::new(&connection, &SystemStamps);
-        let (on_board, lane) = (tasks.get_by_id("a").unwrap(), lanes.get_by_id("doing").unwrap());
+        let (on_board, lane) = (
+            tasks.get_by_id("a").unwrap(),
+            lanes.get_by_id("doing").unwrap(),
+        );
         let off_main = Arc::new(OffMain::new(Arc::new(NotAsked), Platform::Linux, None));
         let worktrees = worktrees_of(&world, &off_main);
         let defaults = world.fact("defaults");
         let answers = case.argument::<Vec<Value>>(2).into_iter().map(|step| {
             let task: Task = read(laid(plain(&on_board), &step["values"][0]));
             let given = &step["values"][1];
-            let lane: Option<Swimlane> = (!given.is_null()).then(|| read(laid(plain(&lane), given)));
+            let lane: Option<Swimlane> =
+                (!given.is_null()).then(|| read(laid(plain(&lane), given)));
             let answer = replay(can_recreate_worktree(
                 &worktrees,
                 &task,

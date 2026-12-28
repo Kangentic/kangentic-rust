@@ -21,7 +21,9 @@ use kangentic_ui_hooks::use_base_ref_kind::BaseRefWindow;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_settings_panel::app::SettingsWindow;
-use kangentic_ui_settings_panel::settings::accounts::login_terminal::{HearLoginOutput, LoginWindow};
+use kangentic_ui_settings_panel::settings::accounts::login_terminal::{
+    HearLoginOutput, LoginWindow,
+};
 use kangentic_ui_settings_tabs::wait::after;
 use kangentic_ui_stores::accounts::AccountsWindow;
 use kangentic_ui_stores::config::ConfigWindow;
@@ -64,7 +66,10 @@ pub enum Says {
 pub type Answers = HashMap<String, Given>;
 
 /// `value` with `change` over it, as a settings file goes over the defaults.
-pub fn merged<T: Serialize + DeserializeOwned + Clone>(value: &T, change: &Map<String, Value>) -> T {
+pub fn merged<T: Serialize + DeserializeOwned + Clone>(
+    value: &T,
+    change: &Map<String, Value>,
+) -> T {
     let Ok(Value::Object(base)) = serde_json::to_value(value) else {
         return value.clone();
     };
@@ -181,7 +186,10 @@ impl MainProcess {
 
     /// Reports a failure, as `reportRendererFailure` does.
     pub fn report(&self, area: &str, operation: &str, error: &CaughtError) {
-        let failure = format!("{area}:{operation}:{}", error.name.as_deref().unwrap_or_default());
+        let failure = format!(
+            "{area}:{operation}:{}",
+            error.name.as_deref().unwrap_or_default()
+        );
         if self.reported.borrow_mut().insert(failure) {
             self.tell("report", json!([area, operation]));
         }
@@ -259,7 +267,12 @@ impl MainProcess {
     }
 
     /// Writes a change of the settings, unless a walk says how that goes.
-    fn save(&self, name: &'static str, given: Value, keep: impl FnOnce(&Self)) -> Answer<ConfigSetResult> {
+    fn save(
+        &self,
+        name: &'static str,
+        given: Value,
+        keep: impl FnOnce(&Self),
+    ) -> Answer<ConfigSetResult> {
         self.tell(name, given);
         if let Some(answer) = self.say(name) {
             return typed(answer);
@@ -276,7 +289,9 @@ impl MainProcess {
 }
 
 fn typed<T: DeserializeOwned + 'static>(answer: Answer<Value>) -> Answer<T> {
-    Box::pin(async move { serde_json::from_value(answer.await?).map_err(|error| plain(error.to_string())) })
+    Box::pin(async move {
+        serde_json::from_value(answer.await?).map_err(|error| plain(error.to_string()))
+    })
 }
 
 fn page_classes() -> Option<web_sys::DomTokenList> {
@@ -294,7 +309,11 @@ pub struct Desk {
 }
 
 impl Desk {
-    pub fn new(main: Rc<MainProcess>, projects: Store<ProjectsState>, now: Rc<dyn Fn() -> i64>) -> Self {
+    pub fn new(
+        main: Rc<MainProcess>,
+        projects: Store<ProjectsState>,
+        now: Rc<dyn Fn() -> i64>,
+    ) -> Self {
         Self {
             main,
             screens: Screens::here(),
@@ -427,7 +446,8 @@ impl IdWindow for Desk {
 
 impl FeatureWindow for Desk {
     fn track_feature_used(&self, feature: &'static str) {
-        self.main.tell("analytics.trackFeatureUsed", json!([feature]));
+        self.main
+            .tell("analytics.trackFeatureUsed", json!([feature]));
     }
 }
 
@@ -467,12 +487,17 @@ impl ConfigWindow for Desk {
         Box::pin(ready(Ok(self.main.overrides.borrow().get(path).cloned())))
     }
 
-    fn set_project_overrides(&self, path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult> {
+    fn set_project_overrides(
+        &self,
+        path: &str,
+        overrides: &ConfigPatch,
+    ) -> Answer<ConfigSetResult> {
         let given = json!([path, overrides]);
-        self.main.save("config.setProjectOverridesByPath", given, |main| {
-            let kept = (path.to_owned(), overrides.clone());
-            main.overrides.borrow_mut().extend([kept]);
-        })
+        self.main
+            .save("config.setProjectOverridesByPath", given, |main| {
+                let kept = (path.to_owned(), overrides.clone());
+                main.overrides.borrow_mut().extend([kept]);
+            })
     }
 
     asks! {

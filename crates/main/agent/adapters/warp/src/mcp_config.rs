@@ -35,7 +35,10 @@ pub fn warp_kangentic_server_entry(server: &KangenticMcpServer) -> Value {
 ///
 /// # Errors
 /// When it cannot be written. The command would name a file that is not there, so the session must not start.
-pub fn write_warp_mcp_config(machine: &Machine, options: &SpawnCommandOptions) -> io::Result<Option<String>> {
+pub fn write_warp_mcp_config(
+    machine: &Machine,
+    options: &SpawnCommandOptions,
+) -> io::Result<Option<String>> {
     let Some((url, token)) = options.mcp_server() else {
         return Ok(None);
     };

@@ -3,8 +3,8 @@
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_shared_types::{
-    BackgroundCallJob, BackgroundCallTotals, BackgroundDayUsage, BackgroundJobUsage, BackgroundModelCount,
-    BackgroundUsage, Number,
+    BackgroundCallJob, BackgroundCallTotals, BackgroundDayUsage, BackgroundJobUsage,
+    BackgroundModelCount, BackgroundUsage, Number,
 };
 
 use super::bucketing::{ChartBucketKind, base_id, bucket_start_for, most_first};
@@ -79,7 +79,10 @@ impl JobCalls {
 
 /// Adds up the groups. One of a job this version does not know is left out everywhere.
 #[must_use]
-pub fn fold_background_usage(groups: &[BackgroundCallGroupRow], zone: &TimeZone) -> BackgroundUsage {
+pub fn fold_background_usage(
+    groups: &[BackgroundCallGroupRow],
+    zone: &TimeZone,
+) -> BackgroundUsage {
     let mut totals = empty_totals();
     let mut by_job: IndexMap<BackgroundCallJob, JobCalls> = BackgroundCallJob::ALL
         .iter()
@@ -92,13 +95,18 @@ pub fn fold_background_usage(groups: &[BackgroundCallGroupRow], zone: &TimeZone)
         };
         add_group(&mut totals, group);
         by_job.entry(job).or_default().add(group);
-        let day_start_ms = bucket_start_for(group.bucket_start_ms.get(), ChartBucketKind::Day, zone);
+        let day_start_ms =
+            bucket_start_for(group.bucket_start_ms.get(), ChartBucketKind::Day, zone);
         let (_, day) = by_day
             .entry((day_start_ms.to_bits(), job))
             .or_insert_with(|| (day_start_ms, JobCalls::default()));
         day.add(group);
     }
-    let job_order = |job: BackgroundCallJob| BackgroundCallJob::ALL.iter().position(|other| *other == job);
+    let job_order = |job: BackgroundCallJob| {
+        BackgroundCallJob::ALL
+            .iter()
+            .position(|other| *other == job)
+    };
     by_day.sort_by(
         |(_, first_job), (first_start, _), (_, second_job), (second_start, _)| {
             second_start

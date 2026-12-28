@@ -200,7 +200,11 @@ fn stitch(parts: &[Part<'_>], previous: &[Arc<TranscriptEntry>]) -> Vec<Arc<Tran
         }
     }
     // Two of the same time stay in the order of their sessions.
-    tagged.sort_by(|left, right| time_of(left.entry).get().total_cmp(&time_of(right.entry).get()));
+    tagged.sort_by(|left, right| {
+        time_of(left.entry)
+            .get()
+            .total_cmp(&time_of(right.entry).get())
+    });
 
     let previous: HashMap<Cow<'_, str>, &Arc<TranscriptEntry>> =
         previous.iter().map(|entry| (entry.key(), entry)).collect();
@@ -215,8 +219,11 @@ fn stitch(parts: &[Part<'_>], previous: &[Arc<TranscriptEntry>]) -> Vec<Arc<Tran
     {
         if last_session.is_some_and(|last| last != session_id) {
             let divider = boundary(entry, session_id, entered.contains(session_id));
-            let known = previous.get(&divider.key()).filter(|known| ****known == divider);
-            entries.push(known.map_or_else(|| Arc::new(divider.clone()), |known| Arc::clone(known)));
+            let known = previous
+                .get(&divider.key())
+                .filter(|known| ****known == divider);
+            entries
+                .push(known.map_or_else(|| Arc::new(divider.clone()), |known| Arc::clone(known)));
         }
         entered.insert(session_id);
         last_session = Some(session_id);
@@ -301,7 +308,8 @@ impl Transcripts {
         task_id: &str,
     ) -> Result<Vec<SessionRecord>, TranscriptError> {
         let sessions = database.with(|connection| {
-            Ok(SessionRepository::new(connection, &SystemStamps).list_for_task_newest_first(task_id))
+            Ok(SessionRepository::new(connection, &SystemStamps)
+                .list_for_task_newest_first(task_id))
         })??;
         Ok(sessions)
     }
@@ -463,7 +471,9 @@ impl Transcripts {
         if previous.is_some_and(is_same) {
             return (last_revision, last_entries);
         }
-        let mut revisions = previous.map(|memo| memo.revisions.clone()).unwrap_or_default();
+        let mut revisions = previous
+            .map(|memo| memo.revisions.clone())
+            .unwrap_or_default();
         let entries = time_sync_work("transcript:stitch", || stitch(parts, &last_entries));
         let is_unchanged = previous.is_some()
             && last_entries.len() == entries.len()
@@ -481,13 +491,16 @@ impl Transcripts {
             .iter()
             .map(|Part { session, .. }| {
                 let agent_session_id = session.agent_session_id.as_deref()?;
-                self.cache.signature_of(&session.session_type, agent_session_id)
+                self.cache
+                    .signature_of(&session.session_type, agent_session_id)
             })
             .collect();
         let memo = Memo {
             dependencies,
             revisions,
-            files: files.filter(|files| files.len() == sessions).unwrap_or_default(),
+            files: files
+                .filter(|files| files.len() == sessions)
+                .unwrap_or_default(),
             from_files: from_files.clone(),
         };
         let newest = memo.newest();

@@ -155,14 +155,18 @@ impl<Account: SiteAccount> Site<Account> {
     }
 
     fn reconnect(&self) -> String {
-        format!("Reconnect {} in Backlog > Import Tasks.", self.provider.name)
+        format!(
+            "Reconnect {} in Backlog > Import Tasks.",
+            self.provider.name
+        )
     }
 
     /// `credentialForRemote`: the sign-in for an address, or else one on a server with the same name.
     pub async fn account_for(&self, url: &str, host_name: Option<&str>) -> Option<Account> {
         let accounts = self.parts.accounts.cached().await;
-        let is_on_host =
-            |account: &&Account| host_name.is_some() && host_name_of(account.site()).as_deref() == host_name;
+        let is_on_host = |account: &&Account| {
+            host_name.is_some() && host_name_of(account.site()).as_deref() == host_name
+        };
         credential_for_url(&accounts, url)
             .or_else(|| accounts.values().find(is_on_host))
             .cloned()
@@ -190,7 +194,9 @@ impl<Account: SiteAccount> Site<Account> {
     ) -> Result<T, PrError> {
         // It only fails once it is closed, and nothing closes it.
         let _turn = self.turns.acquire().await.ok();
-        let account = self.account_for(&place.web_url, Some(&place.host_name)).await;
+        let account = self
+            .account_for(&place.web_url, Some(&place.host_name))
+            .await;
         let account = account.ok_or_else(|| PrError::SignInRequired {
             host: place.host.clone(),
         })?;
@@ -233,7 +239,9 @@ impl<Account: SiteAccount> Site<Account> {
             ran_for_ms: None,
         };
         if self.report_defect(&error, stage, run) {
-            return PrError::Transient(format!("{name} answered in a shape Kangentic could not read."));
+            return PrError::Transient(format!(
+                "{name} answered in a shape Kangentic could not read."
+            ));
         }
         if let Some(refusal) = (self.provider.refusal_of)(&error) {
             return match refusal.status {
@@ -271,7 +279,10 @@ impl<Account: SiteAccount> Site<Account> {
     pub fn create_error(&self, error: BoardError) -> PrError {
         match (self.provider.refusal_of)(&error) {
             Some(refusal) if matches!(refusal.status, 400 | 409 | 422) => PrError::CreateRefused {
-                output: refusal.code.clone().unwrap_or_else(|| refusal.message.clone()),
+                output: refusal
+                    .code
+                    .clone()
+                    .unwrap_or_else(|| refusal.message.clone()),
             },
             _ => error.into(),
         }
@@ -302,7 +313,10 @@ impl<Account: SiteAccount> Site<Account> {
                     self.provider.name,
                     self.reconnect()
                 );
-                let (known, clock) = (Arc::clone(&self.repositories), Arc::clone(&self.parts.clock));
+                let (known, clock) = (
+                    Arc::clone(&self.repositories),
+                    Arc::clone(&self.parts.clock),
+                );
                 let (own_key, refusal_of) = (key.clone(), self.provider.refusal_of);
                 let reading = async move {
                     let answer = read.await;
@@ -313,7 +327,9 @@ impl<Account: SiteAccount> Site<Account> {
                             known.seen_at.insert(own_key, clock.now_ms());
                             Ok(())
                         }
-                        Err(error) if refusal_of(&error).is_some_and(|refusal| refusal.status == 404) => {
+                        Err(error)
+                            if refusal_of(&error).is_some_and(|refusal| refusal.status == 404) =>
+                        {
                             Err(PrError::Unavailable(missing))
                         }
                         Err(error) => Err(error.into()),

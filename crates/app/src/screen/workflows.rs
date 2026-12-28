@@ -6,8 +6,12 @@ use dioxus::prelude::*;
 use kangentic_shared_types::Session;
 use kangentic_ui_app::hooks::use_terminal as app_terminal;
 use kangentic_ui_app::hooks::use_terminal_file_drop::DropTarget;
-use kangentic_ui_app::hooks::use_terminal_refit::{RefitOptions, RefitTerminal, use_terminal_refit};
-use kangentic_ui_app::hooks::use_workflow_agent_working::{select_agent_session, use_workflow_agent_working};
+use kangentic_ui_app::hooks::use_terminal_refit::{
+    RefitOptions, RefitTerminal, use_terminal_refit,
+};
+use kangentic_ui_app::hooks::use_workflow_agent_working::{
+    select_agent_session, use_workflow_agent_working,
+};
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
@@ -38,7 +42,11 @@ fn FileDrop(file_drop: Callback<(), DropTarget>) -> Element {
 }
 
 #[component]
-fn FindBar(session_id: String, pane: ElementRef, find: Callback<(), Rc<dyn TerminalFind>>) -> Element {
+fn FindBar(
+    session_id: String,
+    pane: ElementRef,
+    find: Callback<(), Rc<dyn TerminalFind>>,
+) -> Element {
     // One for as long as the terminal is there, as the bar follows the terminal it got first.
     let terminal = use_hook(|| {
         let terminal = FoundTerminal(find.call(()));
@@ -50,7 +58,11 @@ fn FindBar(session_id: String, pane: ElementRef, find: Callback<(), Rc<dyn Termi
 }
 
 impl WorkflowsOthers for Links {
-    fn agent_session(&self, sessions: &[Shared<Session>], workflow_id: &str) -> Option<Shared<Session>> {
+    fn agent_session(
+        &self,
+        sessions: &[Shared<Session>],
+        workflow_id: &str,
+    ) -> Option<Shared<Session>> {
         select_agent_session(sessions, workflow_id).cloned()
     }
 
@@ -139,7 +151,12 @@ impl WorkflowsOthers for Links {
         }
     }
 
-    fn terminal_find_bar(&self, find: Rc<dyn TerminalFind>, session_id: &str, pane: &ElementRef) -> Element {
+    fn terminal_find_bar(
+        &self,
+        find: Rc<dyn TerminalFind>,
+        session_id: &str,
+        pane: &ElementRef,
+    ) -> Element {
         rsx! {
             FindBar { session_id, pane: pane.clone(), find: move |()| Rc::clone(&find) }
         }

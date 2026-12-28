@@ -7,11 +7,13 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::{
     JsonlHistory, JsonlLine, JsonlWindowOptions, TranscriptPageRead, TranscriptPageReadRequest,
     TranscriptTailCache, UserTurnRecord, jsonl_earlier_history, prepend_truncation_marker,
-    read_jsonl_history_page, read_jsonl_window, scan_for_submitted_text, split_jsonl_lines, stamp_origin,
+    read_jsonl_history_page, read_jsonl_window, scan_for_submitted_text, split_jsonl_lines,
+    stamp_origin,
 };
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_types::{
-    Number, PerToolStat, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype, TranscriptToolCounts,
+    Number, PerToolStat, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype,
+    TranscriptToolCounts,
 };
 use serde_json::{Map, Value};
 
@@ -88,7 +90,9 @@ fn decode_tool_args(args: Option<&Value>) -> Value {
             .and_then(js::parse_json)
             .unwrap_or_else(|| value.clone())
     };
-    let decoded = members.into_iter().map(|(key, value)| (key, decode(&value)));
+    let decoded = members
+        .into_iter()
+        .map(|(key, value)| (key, decode(&value)));
     js::in_order(Value::Object(decoded.collect()))
 }
 
@@ -109,33 +113,32 @@ fn parse_lines(lines: &[JsonlLine<'_>], agent_session_id: Option<&str>) -> Vec<T
                 .and_then(js::parse_date)
                 .unwrap_or(0.0),
         );
-        let entry = match step.text("type") {
-            Some("USER_INPUT") => step.text("content").map(|content| TranscriptEntry::User {
-                uuid,
-                ts,
-                ts_precision: None,
-                text: extract_user_request_text(content),
-                origin: None,
-                interrupt: None,
-            }),
-            Some("PLANNER_RESPONSE") => {
-                last_tool_use_id = None;
-                let blocks = response_blocks(&step, &uuid, &mut last_tool_use_id);
-                (!blocks.is_empty()).then(|| TranscriptEntry::Assistant {
+        let entry =
+            match step.text("type") {
+                Some("USER_INPUT") => step.text("content").map(|content| TranscriptEntry::User {
                     uuid,
                     ts,
                     ts_precision: None,
-                    model: None,
-                    agent_name: None,
-                    usage: None,
-                    blocks,
+                    text: extract_user_request_text(content),
                     origin: None,
-                })
-            }
-            Some("ERROR_MESSAGE") => {
-                step.text("content")
-                    .zip(last_tool_use_id.clone())
-                    .map(|(content, tool_use_id)| TranscriptEntry::ToolResult {
+                    interrupt: None,
+                }),
+                Some("PLANNER_RESPONSE") => {
+                    last_tool_use_id = None;
+                    let blocks = response_blocks(&step, &uuid, &mut last_tool_use_id);
+                    (!blocks.is_empty()).then(|| TranscriptEntry::Assistant {
+                        uuid,
+                        ts,
+                        ts_precision: None,
+                        model: None,
+                        agent_name: None,
+                        usage: None,
+                        blocks,
+                        origin: None,
+                    })
+                }
+                Some("ERROR_MESSAGE") => step.text("content").zip(last_tool_use_id.clone()).map(
+                    |(content, tool_use_id)| TranscriptEntry::ToolResult {
                         uuid,
                         ts,
                         ts_precision: None,
@@ -146,19 +149,19 @@ fn parse_lines(lines: &[JsonlLine<'_>], agent_session_id: Option<&str>) -> Vec<T
                         plan: None,
                         answers: None,
                         origin: None,
-                    })
-            }
-            Some("CHECKPOINT") => step.text("content").map(|content| TranscriptEntry::System {
-                uuid,
-                ts,
-                ts_precision: None,
-                subtype: TranscriptSystemSubtype::Compaction.into(),
-                text: js::trim(content).to_owned(),
-                origin: None,
-                earlier_history: None,
-            }),
-            _ => None,
-        };
+                    },
+                ),
+                Some("CHECKPOINT") => step.text("content").map(|content| TranscriptEntry::System {
+                    uuid,
+                    ts,
+                    ts_precision: None,
+                    subtype: TranscriptSystemSubtype::Compaction.into(),
+                    text: js::trim(content).to_owned(),
+                    origin: None,
+                    earlier_history: None,
+                }),
+                _ => None,
+            };
         let first_new = entries.len();
         entries.extend(entry);
         if let Some(session_id) = agent_session_id {
@@ -168,13 +171,20 @@ fn parse_lines(lines: &[JsonlLine<'_>], agent_session_id: Option<&str>) -> Vec<T
     entries
 }
 
-fn response_blocks(step: &Step, uuid: &str, last_tool_use_id: &mut Option<String>) -> Vec<TranscriptBlock> {
+fn response_blocks(
+    step: &Step,
+    uuid: &str,
+    last_tool_use_id: &mut Option<String>,
+) -> Vec<TranscriptBlock> {
     let mut blocks = Vec::new();
     blocks.extend(
         step.trimmed("thinking")
             .map(|text| TranscriptBlock::Thinking { text }),
     );
-    blocks.extend(step.trimmed("content").map(|text| TranscriptBlock::Text { text }));
+    blocks.extend(
+        step.trimmed("content")
+            .map(|text| TranscriptBlock::Text { text }),
+    );
     let calls = step.members.get("tool_calls").and_then(Value::as_array);
     for (call_index, call) in calls.into_iter().flatten().enumerate() {
         let Some(name) = call.get("name").and_then(Value::as_str) else {

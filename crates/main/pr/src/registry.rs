@@ -5,7 +5,9 @@ use std::sync::{Arc, LazyLock};
 use futures_util::future::join_all;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::js_regex::JsRegex;
-pub use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
+pub use kangentic_git_worktrees::work_state::{
+    CreatePullRequestAvailability, PullRequestHeadLocation,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, PRCheck, PRChecks, UNNAMED_FORK_REPOSITORY};
 
@@ -99,7 +101,8 @@ impl PullRequestRegistry {
     /// `detectPR(scrollback)`: the last pull request named in what a terminal printed.
     #[must_use]
     pub fn detect_pr(&self, scrollback: &str) -> Option<DetectedPr> {
-        self.each().find_map(|connector| connector.extract(scrollback))
+        self.each()
+            .find_map(|connector| connector.extract(scrollback))
     }
 
     async fn resolve_via<'call>(
@@ -109,7 +112,14 @@ impl PullRequestRegistry {
         invoke: impl Fn(&'call dyn PrConnector) -> Supported<'call, Option<ResolvedPr>> + Send,
     ) -> Result<Option<ResolvedPr>, PrError> {
         let remote_urls = self.remotes.read_remote_urls(repo_cwd).await;
-        dispatch_resolve(&self.connectors, remote_urls.as_deref(), repo_cwd, kind, invoke).await
+        dispatch_resolve(
+            &self.connectors,
+            remote_urls.as_deref(),
+            repo_cwd,
+            kind,
+            invoke,
+        )
+        .await
     }
 
     /// `resolvePRForBranch`
@@ -166,7 +176,10 @@ impl PullRequestRegistry {
     fn pull_request_owner(&self, url: &str) -> Option<(&dyn PrConnector, String)> {
         self.each().find_map(|connector| {
             let repository = connector.pull_request_repository(url).flatten();
-            Some((connector, repository.filter(|repository| !repository.is_empty())?))
+            Some((
+                connector,
+                repository.filter(|repository| !repository.is_empty())?,
+            ))
         })
     }
 
@@ -181,9 +194,9 @@ impl PullRequestRegistry {
         };
         // A platform that cannot name a remote's repository says nothing.
         connector.remote_repository(first).is_some()
-            && !remotes
-                .iter()
-                .any(|remote| connector.remote_repository(remote).flatten().as_deref() == Some(&repository))
+            && !remotes.iter().any(|remote| {
+                connector.remote_repository(remote).flatten().as_deref() == Some(&repository)
+            })
     }
 
     /// `pullRequestIsForeignTo(url, repoCwd)`
@@ -203,7 +216,8 @@ impl PullRequestRegistry {
         options: PrResolveOptions,
     ) -> Result<Option<ResolvedPr>, PrError> {
         let owner = self.pull_request_owner(url);
-        let lookup = owner.and_then(|(connector, _)| connector.resolve_by_url(url, repo_cwd, options));
+        let lookup =
+            owner.and_then(|(connector, _)| connector.resolve_by_url(url, repo_cwd, options));
         match lookup {
             Some(lookup) => lookup.await,
             None => Err(PrError::Unavailable(
@@ -245,13 +259,19 @@ impl PullRequestRegistry {
 
     /// The platforms of the first remote.
     fn primary_owners(&self, remote_urls: &[String]) -> Vec<&dyn PrConnector> {
-        select_owning_connectors(&self.connectors, &remote_urls[..remote_urls.len().min(1)], false)
+        select_owning_connectors(
+            &self.connectors,
+            &remote_urls[..remote_urls.len().min(1)],
+            false,
+        )
     }
 
     /// `commitWebLinks(repoCwd)`
     pub async fn commit_web_links(&self, repo_cwd: &str) -> Option<CommitWebLinks<'_>> {
         let primary = self.remote_urls(repo_cwd).await?.swap_remove(0);
-        let connector = *self.primary_owners(std::slice::from_ref(&primary)).first()?;
+        let connector = *self
+            .primary_owners(std::slice::from_ref(&primary))
+            .first()?;
         Some(CommitWebLinks {
             provider_name: connector.name(),
             connector,
@@ -276,9 +296,9 @@ impl PullRequestRegistry {
             .filter(|url| !url.is_empty())?;
         let wanted = owner.remote_repository(&url).flatten();
         let matching = wanted.and_then(|wanted| {
-            remotes
-                .iter()
-                .find(|remote| owner.remote_repository(&remote.url).flatten().as_ref() == Some(&wanted))
+            remotes.iter().find(|remote| {
+                owner.remote_repository(&remote.url).flatten().as_ref() == Some(&wanted)
+            })
         });
         Some(match matching {
             Some(remote) => PullRequestHeadLocation::Remote(remote.name.clone()),
@@ -296,7 +316,8 @@ impl PullRequestRegistry {
         };
         let repository_url = COMMIT_PAGE.replace(&commit_url, "");
         repository_url != commit_url
-            && comparable_web_url(pr_url).starts_with(&format!("{}/", comparable_web_url(&repository_url)))
+            && comparable_web_url(pr_url)
+                .starts_with(&format!("{}/", comparable_web_url(&repository_url)))
     }
 
     /// The platforms that could know the checks of a pull request.
@@ -350,8 +371,8 @@ impl PullRequestRegistry {
         let connector = owners
             .iter()
             .find(|connector| connector.list_checks(repo_cwd, pr_number).is_some());
-        let lookup =
-            connector.and_then(|connector| connector.fetch_check_log(repo_cwd, pr_number, check, max_units));
+        let lookup = connector
+            .and_then(|connector| connector.fetch_check_log(repo_cwd, pr_number, check, max_units));
         match lookup {
             Some(lookup) => lookup.await,
             None => Ok(None),
@@ -370,13 +391,17 @@ impl PullRequestRegistry {
 
     /// `createPullRequestAvailability(repoCwd)`. A platform that cannot say what is in the way counts as
     /// having nothing in the way.
-    pub async fn create_pull_request_availability(&self, repo_cwd: &str) -> CreatePullRequestAvailability {
+    pub async fn create_pull_request_availability(
+        &self,
+        repo_cwd: &str,
+    ) -> CreatePullRequestAvailability {
         let connector = self.create_connector(repo_cwd).await;
         let reading = connector.and_then(|connector| connector.create_blocked_reason(repo_cwd));
         let blocked = match reading {
             None => None,
             Some(reading) => reading.await.unwrap_or_else(|error| {
-                self.reports.report_at("create_blocked_reason", &caught(&error));
+                self.reports
+                    .report_at("create_blocked_reason", &caught(&error));
                 None
             }),
         };
@@ -387,7 +412,10 @@ impl PullRequestRegistry {
     }
 
     /// `pullRequestSignInsMissing(prUrls)`: for each address that needs one, the server to sign in to.
-    pub async fn pull_request_sign_ins_missing(&self, pr_urls: &[String]) -> IndexMap<String, String> {
+    pub async fn pull_request_sign_ins_missing(
+        &self,
+        pr_urls: &[String],
+    ) -> IndexMap<String, String> {
         let distinct: IndexSet<&String> = pr_urls.iter().collect();
         let reads = distinct.into_iter().map(|pr_url| async move {
             let connector = self
@@ -400,7 +428,10 @@ impl PullRequestRegistry {
                     self.reports.report_at("sign_in_missing", &caught(&error));
                     None
                 });
-            Some((pr_url.clone(), provider.filter(|provider| !provider.is_empty())?))
+            Some((
+                pr_url.clone(),
+                provider.filter(|provider| !provider.is_empty())?,
+            ))
         });
         join_all(reads).await.into_iter().flatten().collect()
     }

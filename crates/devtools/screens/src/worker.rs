@@ -7,7 +7,10 @@ mod messages;
 mod methods;
 
 pub use messages::{
-    BuildGraphNow, BuiltGraph, MirrorDocument, MirrorIndex, PurgeCorpora, RecordTurns, SeedDocument,
-    SeedStatus, SessionTurns, SyncWork, TurnUsageInput, WriteDocuments, WrittenChunks,
+    BuildGraphNow, BuiltGraph, MirrorDocument, MirrorIndex, PurgeCorpora, RecordTurns,
+    SeedDocument, SeedStatus, SessionTurns, SyncWork, TurnUsageInput, WriteDocuments,
+    WrittenChunks,
 };
-pub use methods::{DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, TurnLedger, TurnUsageOwner};
+pub use methods::{
+    DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, TurnLedger, TurnUsageOwner,
+};

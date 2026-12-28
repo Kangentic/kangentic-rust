@@ -37,8 +37,8 @@ use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_window_manager::{
-    ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowManagers, WindowViews,
-    use_windows_app_provider,
+    ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowManagers,
+    WindowViews, use_windows_app_provider,
 };
 use serde_json::json;
 
@@ -65,7 +65,11 @@ impl WindowViews for Views {
         panic!("there is no conversation here")
     }
 
-    fn command_terminal(&self, managed_window: Shared<ManagedWindow>, is_maximized: bool) -> Element {
+    fn command_terminal(
+        &self,
+        managed_window: Shared<ManagedWindow>,
+        is_maximized: bool,
+    ) -> Element {
         rsx! {
             CommandTerminalWindow { managed_window, is_maximized }
         }
@@ -86,7 +90,12 @@ impl WindowViews for Views {
 struct FieldPieces;
 
 impl Pieces for FieldPieces {
-    fn base_kind_icon(&self, kind: GitResolveRefResultOkKind, size: f64, shows_branch: bool) -> Element {
+    fn base_kind_icon(
+        &self,
+        kind: GitResolveRefResultOkKind,
+        size: f64,
+        shows_branch: bool,
+    ) -> Element {
         let icon = match kind {
             GitResolveRefResultOkKind::Tag => MILESTONE,
             GitResolveRefResultOkKind::Commit => GIT_COMMIT_HORIZONTAL,
@@ -187,7 +196,11 @@ pub fn use_app(main: &Rc<MainProcess>, fills: impl FnOnce(App)) {
             Rc::clone(main) as _,
             Rc::clone(main) as _,
         )),
-        probes: ProjectProbes::new(Rc::clone(main) as _, Rc::clone(main) as _, Rc::clone(main) as _),
+        probes: ProjectProbes::new(
+            Rc::clone(main) as _,
+            Rc::clone(main) as _,
+            Rc::clone(main) as _,
+        ),
         base_refs,
     });
     use_context_provider(|| DialogPieces(Rc::new(FieldPieces)));

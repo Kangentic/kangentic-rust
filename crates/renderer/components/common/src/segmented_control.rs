@@ -134,7 +134,12 @@ struct Measuring {
 
 /// Puts the marking on the option. While something around the control grows or shrinks it is measured again
 /// in each frame.
-fn measure(row: &ElementRef, active: usize, measuring: &Rc<Measuring>, mut thumb: Signal<Option<Thumb>>) {
+fn measure(
+    row: &ElementRef,
+    active: usize,
+    measuring: &Rc<Measuring>,
+    mut thumb: Signal<Option<Thumb>>,
+) {
     let Some(row_element) = row.get() else {
         return;
     };
@@ -144,7 +149,8 @@ fn measure(row: &ElementRef, active: usize, measuring: &Rc<Measuring>, mut thumb
     };
     let row_rect = row_element.get_bounding_client_rect();
     let option_rect = option.get_bounding_client_rect();
-    let style = page::window().and_then(|window| window.get_computed_style(&row_element).ok().flatten());
+    let style =
+        page::window().and_then(|window| window.get_computed_style(&row_element).ok().flatten());
     let width = style.and_then(|style| style.get_property_value("width").ok());
     let layout_width: f64 = width
         .and_then(|width| width.trim_end_matches("px").parse().ok())
@@ -162,8 +168,12 @@ fn measure(row: &ElementRef, active: usize, measuring: &Rc<Measuring>, mut thumb
         slide: last_placed.is_some_and(|last| last != active),
     };
     let current = *thumb.peek();
-    #[expect(clippy::float_cmp, reason = "the same measurement gives the same number")]
-    let is_same = current.is_some_and(|current| current.left == next.left && current.width == next.width);
+    #[expect(
+        clippy::float_cmp,
+        reason = "the same measurement gives the same number"
+    )]
+    let is_same =
+        current.is_some_and(|current| current.left == next.left && current.width == next.width);
     if !is_same {
         thumb.set(Some(next));
     }
@@ -267,7 +277,11 @@ pub fn SegmentedControl<Value: Clone + PartialEq + 'static>(
     let spacing = option_spacing_class.unwrap_or_else(|| {
         format!(
             "{} gap-1.5",
-            if tight { text.tight_padding } else { text.padding }
+            if tight {
+                text.tight_padding
+            } else {
+                text.padding
+            }
         )
     });
     rsx! {

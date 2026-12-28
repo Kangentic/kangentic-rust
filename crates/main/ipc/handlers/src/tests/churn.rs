@@ -128,7 +128,9 @@ impl ChurnGit for FakeGit {
     ) -> LocalBoxFuture<'static, Result<ChurnSummary, GitError>> {
         let counting = self.fake.later("churn", json!([folder, base_branch]));
         Box::pin(async move {
-            let lines = counting.await.map_err(|error| failed_git(error.to_string()))?;
+            let lines = counting
+                .await
+                .map_err(|error| failed_git(error.to_string()))?;
             let lines: Lines = serde_json::from_value(lines).unwrap();
             Ok(ChurnSummary {
                 lines_added: lines.lines_added,

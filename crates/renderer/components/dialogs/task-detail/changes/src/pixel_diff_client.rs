@@ -142,7 +142,10 @@ fn compute_pixel_diff(app: &ChangesApp, sides: &Sides, scalable: bool) -> Runnin
     let work = app.start(async move {
         let outcome = run_pixel_diff(&of, &compared, scalable, canvas).await;
         let diffs = of.pixel_diffs();
-        diffs.running.borrow_mut().retain(|(sides, _)| *sides != compared);
+        diffs
+            .running
+            .borrow_mut()
+            .retain(|(sides, _)| *sides != compared);
         if outcome != PixelDiffOutcome::Failed {
             diffs.keep(compared, outcome.clone());
         }
@@ -223,8 +226,8 @@ async fn vector_bitmap(side: &DecodedSide, scale: f64) -> Result<Bitmap, JsValue
     options.set_resize_width(whole(side.width * scale));
     options.set_resize_height(whole(side.height * scale));
     options.set_resize_quality(ResizeQuality::High);
-    let bitmap =
-        window.create_image_bitmap_with_html_image_element_and_image_bitmap_options(&image, &options)?;
+    let bitmap = window
+        .create_image_bitmap_with_html_image_element_and_image_bitmap_options(&image, &options)?;
     Ok(Bitmap(JsFuture::from(bitmap).await?.dyn_into()?))
 }
 
@@ -280,7 +283,8 @@ async fn compare(
     give_way().await?;
     let size = (width as usize, height as usize);
     let comparison = Comparison::new(before, after, size, PIXEL_DIFF_COLOR);
-    let mut comparison = comparison.ok_or_else(|| js_sys::Error::new("Image sizes do not match"))?;
+    let mut comparison =
+        comparison.ok_or_else(|| js_sys::Error::new("Image sizes do not match"))?;
     let mut began = page::now();
     while comparison.step() {
         if page::now() - began >= SLICE_MS {
@@ -289,7 +293,8 @@ async fn compare(
         }
     }
     let (canvas, context) = canvas_context(width, height)?;
-    let mask = ImageData::new_with_u8_clamped_array_and_sh(Clamped(comparison.mask()), width, height)?;
+    let mask =
+        ImageData::new_with_u8_clamped_array_and_sh(Clamped(comparison.mask()), width, height)?;
     context.put_image_data(&mask, 0.0, 0.0)?;
     let options = ImageEncodeOptions::new();
     options.set_type("image/png");

@@ -20,7 +20,8 @@ const SHELL_TITLE: &str = "Claude User Content";
 const SHELL_ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Whether a page is nothing but one frame that fills it. claude.ai's page runs it, so it stays JavaScript.
-pub const HOLDS_ONLY_A_FRAME_SCRIPT: &str = include_str!("../scripts/holds-only-a-frame.js").trim_ascii_end();
+pub const HOLDS_ONLY_A_FRAME_SCRIPT: &str =
+    include_str!("../scripts/holds-only-a-frame.js").trim_ascii_end();
 /// Whether claude.ai's page holds the artifact in a way [`HOLDS_ONLY_A_FRAME_SCRIPT`] does not see.
 pub const HOLDS_ANOTHER_FRAME_SCRIPT: &str =
     include_str!("../scripts/holds-another-frame.js").trim_ascii_end();
@@ -117,7 +118,11 @@ pub(super) async fn check_claude_shell(
     content: &dyn PageFrame,
     layout: &ClaudeLayoutReports,
 ) {
-    let answer = within(SHELL_ANSWER_TIMEOUT, content.evaluate(HOLDS_ANOTHER_FRAME_SCRIPT)).await;
+    let answer = within(
+        SHELL_ANSWER_TIMEOUT,
+        content.evaluate(HOLDS_ANOTHER_FRAME_SCRIPT),
+    )
+    .await;
     if answer == Some(Value::Bool(true)) && !page.is_destroyed() {
         layout.report(ClaudeLayoutAssumption::ShellLayout);
     }

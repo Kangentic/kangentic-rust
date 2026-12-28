@@ -42,8 +42,14 @@ pub fn default_ssh_client_paths(
     exists: impl Fn(&str) -> bool,
 ) -> SshClientPaths {
     if platform.is_windows() {
-        let program =
-            |name| platform.join(&[system_root.unwrap_or(r"C:\Windows"), "System32", "OpenSSH", name]);
+        let program = |name| {
+            platform.join(&[
+                system_root.unwrap_or(r"C:\Windows"),
+                "System32",
+                "OpenSSH",
+                name,
+            ])
+        };
         let (ssh, ssh_keygen) = (program("ssh.exe"), program("ssh-keygen.exe"));
         if exists(&ssh) && exists(&ssh_keygen) {
             return SshClientPaths { ssh, ssh_keygen };
@@ -65,7 +71,11 @@ pub fn native_path_from_ssh(file_path: &str, platform: Platform) -> String {
         && let Some(drive) = UNIX_DRIVE.group(file_path, 1)
     {
         let rest = UNIX_DRIVE.group(file_path, 2).unwrap_or_default();
-        return format!(r"{}:\{}", drive.to_ascii_uppercase(), rest.replace('/', r"\"));
+        return format!(
+            r"{}:\{}",
+            drive.to_ascii_uppercase(),
+            rest.replace('/', r"\")
+        );
     }
     file_path.to_owned()
 }

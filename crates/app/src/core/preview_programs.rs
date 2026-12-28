@@ -15,9 +15,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use kangentic_agent_claude::claude::cheap_start::{is_cheap_line, is_named_in, is_probe, is_program};
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
-use kangentic_pty_host::core::terminal::{StartFailure, StartedTerminal, TerminalStart, TerminalStarter};
+use kangentic_agent_claude::claude::cheap_start::{
+    is_cheap_line, is_named_in, is_probe, is_program,
+};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
+use kangentic_pty_host::core::terminal::{
+    StartFailure, StartedTerminal, TerminalStart, TerminalStarter,
+};
 use kangentic_pty_host::protocol::RawArguments;
 use kangentic_pty_lifecycle::spawn::start_gate::{AskedStart, StartGate};
 use kangentic_pty_lifecycle::spawn::typed_launch::split_head;
@@ -46,7 +52,12 @@ const SHELLS: [&str; 9] = [
 ];
 const POWERSHELLS: [&str; 2] = ["powershell", "pwsh"];
 /// `probe_execution_policy` of `agent-launch`.
-const POLICY_QUESTION: [&str; 4] = ["-NoProfile", "-NonInteractive", "-Command", "Get-ExecutionPolicy"];
+const POLICY_QUESTION: [&str; 4] = [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    "Get-ExecutionPolicy",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 enum Refused {
@@ -73,7 +84,8 @@ fn file_name(program: &str) -> String {
         .next()
         .unwrap_or_default()
         .to_ascii_lowercase();
-    name.strip_suffix(".exe").map_or(name.clone(), str::to_owned)
+    name.strip_suffix(".exe")
+        .map_or(name.clone(), str::to_owned)
 }
 
 /// Whether this `bash` opens WSL. Windows has one in its own folder, and looks there first for one without a folder.
@@ -131,7 +143,8 @@ impl PreviewPrograms {
         if options.shell {
             return args.is_empty() && self.is_line_of_the_agent(command);
         }
-        let asks_for_policy = POWERSHELLS.contains(&&*file_name(command)) && args == POLICY_QUESTION;
+        let asks_for_policy =
+            POWERSHELLS.contains(&&*file_name(command)) && args == POLICY_QUESTION;
         asks_for_policy
             || match self.agents {
                 PreviewAgents::Mock => Path::new(command) == self.mock,
@@ -144,7 +157,9 @@ impl PreviewPrograms {
         match self.agents {
             PreviewAgents::Mock => line
                 .strip_prefix(&quote_cmd_executable(&self.mock.to_string_lossy()))
-                .is_some_and(|rest| (rest.is_empty() || rest.starts_with(' ')) && is_only_arguments(rest)),
+                .is_some_and(|rest| {
+                    (rest.is_empty() || rest.starts_with(' ')) && is_only_arguments(rest)
+                }),
             PreviewAgents::Real => {
                 let (program, rest) = split_head(line);
                 let words: Vec<String> = rest.split_whitespace().map(str::to_owned).collect();
@@ -235,7 +250,10 @@ impl PreviewGate {
     }
 
     fn check(&self, start: AskedStart<'_>) -> Result<(), Refused> {
-        if start.is_remote || parse_wsl_shell_spec(start.shell).is_some() || is_bash_of_wsl(start.shell) {
+        if start.is_remote
+            || parse_wsl_shell_spec(start.shell).is_some()
+            || is_bash_of_wsl(start.shell)
+        {
             return Err(Refused::Elsewhere);
         }
         let command = start.command.unwrap_or_default();
@@ -250,11 +268,14 @@ impl PreviewGate {
         match self.agents {
             PreviewAgents::Mock if spelled_plainly(program) == self.mock => Ok(()),
             PreviewAgents::Mock => Err(Refused::OnlyTheMock),
-            PreviewAgents::Real if !(is_program(program) && is_cheap_line(command)) => Err(Refused::NotCheap),
+            PreviewAgents::Real if !(is_program(program) && is_cheap_line(command)) => {
+                Err(Refused::NotCheap)
+            }
             PreviewAgents::Real => {
                 let mut started = self.started.borrow_mut();
                 started.retain(|id, since| {
-                    id != start.session_id && ((start.is_running)(id) || since.elapsed() < HAS_STARTED)
+                    id != start.session_id
+                        && ((start.is_running)(id) || since.elapsed() < HAS_STARTED)
                 });
                 if started.len() >= REAL_AT_ONCE {
                     return Err(Refused::TooMany);
@@ -283,8 +304,7 @@ mod tests {
     use super::*;
 
     const MOCK: &str = r"C:\data\mock-agent\claude.cmd";
-    const CHEAP: &str =
-        r#""C:\bin\claude.exe" --model "haiku" --effort "low" --permission-mode acceptEdits "--" "hello""#;
+    const CHEAP: &str = r#""C:\bin\claude.exe" --model "haiku" --effort "low" --permission-mode acceptEdits "--" "hello""#;
 
     fn asked<'a>(
         session_id: &'a str,
@@ -310,11 +330,18 @@ mod tests {
             ("/c/data/mock-agent/claude.cmd --resume 1", Ok(())),
             ("'C:/data/mock-agent/claude.cmd'", Ok(())),
             (CHEAP, Err(Refused::OnlyTheMock)),
-            (r"C:\data\mock-agent\claude.cmd.exe", Err(Refused::OnlyTheMock)),
+            (
+                r"C:\data\mock-agent\claude.cmd.exe",
+                Err(Refused::OnlyTheMock),
+            ),
             ("codex", Err(Refused::OnlyTheMock)),
             ("", Err(Refused::OnlyTheMock)),
         ] {
-            assert_eq!(mock.check(asked("1", command, &nobody)), expected, "{command}");
+            assert_eq!(
+                mock.check(asked("1", command, &nobody)),
+                expected,
+                "{command}"
+            );
         }
         let real = PreviewGate::new(PreviewAgents::Real, Path::new(MOCK));
         for (command, expected) in [
@@ -333,7 +360,11 @@ mod tests {
                 Err(Refused::NotCheap),
             ),
         ] {
-            assert_eq!(real.check(asked("1", command, &nobody)), expected, "{command}");
+            assert_eq!(
+                real.check(asked("1", command, &nobody)),
+                expected,
+                "{command}"
+            );
         }
     }
 
@@ -349,7 +380,10 @@ mod tests {
         };
         assert_eq!(gate.check(without_agent("pwsh", None)), Ok(()));
         let git_bash = r"C:\Program Files\Git\bin\bash.exe";
-        assert_eq!(gate.check(without_agent(git_bash, Some("npm run serve"))), Ok(()));
+        assert_eq!(
+            gate.check(without_agent(git_bash, Some("npm run serve"))),
+            Ok(())
+        );
         let named = without_agent(git_bash, Some("cd /a && claude"));
         assert_eq!(gate.check(named), Err(Refused::AgentInATerminal));
         for of_wsl in ["wsl -d Ubuntu", r"C:\Windows\System32\bash.exe"] {
@@ -384,23 +418,35 @@ mod tests {
         }
         runs.set(false);
         // They may be about to open their terminals.
-        assert_eq!(gate.check(asked("3", CHEAP, &is_running)), Err(Refused::TooMany));
+        assert_eq!(
+            gate.check(asked("3", CHEAP, &is_running)),
+            Err(Refused::TooMany)
+        );
         runs.set(true);
         half_a_minute_passes();
-        assert_eq!(gate.check(asked("3", CHEAP, &is_running)), Err(Refused::TooMany));
+        assert_eq!(
+            gate.check(asked("3", CHEAP, &is_running)),
+            Err(Refused::TooMany)
+        );
         runs.set(false);
         assert_eq!(gate.check(asked("3", CHEAP, &is_running)), Ok(()));
     }
 
     #[test]
     fn a_terminal_has_a_shell_in_it() {
-        let words = |words: &[&str]| RawArguments::List(words.iter().map(|&word| word.to_owned()).collect());
+        let words = |words: &[&str]| {
+            RawArguments::List(words.iter().map(|&word| word.to_owned()).collect())
+        };
         let none = words(&[]);
         for (file, args, expected) in [
             (r"C:\Program Files\PowerShell\7\pwsh.exe", &none, Ok(())),
             ("/bin/bash", &words(&["--login"]), Ok(())),
             (r"C:\Program Files\Git\bin\bash.exe", &none, Ok(())),
-            ("C:/windows/system32/bash.exe", &none, Err(Refused::Elsewhere)),
+            (
+                "C:/windows/system32/bash.exe",
+                &none,
+                Err(Refused::Elsewhere),
+            ),
             ("wsl.exe", &none, Err(Refused::NoShell)),
             ("node", &none, Err(Refused::NoShell)),
             (r"C:\bin\claude.exe", &none, Err(Refused::NoShell)),
@@ -465,7 +511,11 @@ mod tests {
             never_started(not_permitted(command, &"a test starts nothing"))
         }
 
-        fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
+        fn signal(
+            &self,
+            _target: SignalTarget,
+            _signal: Option<Signal>,
+        ) -> Result<(), SignalError> {
             Err(SignalError::NoSuchProcess)
         }
     }
@@ -485,7 +535,11 @@ mod tests {
             (line(" a\ncalc"), false, false),
             (line(".exe"), false, false),
             (r#""C:\bin\claude.cmd" --version"#.to_owned(), false, true),
-            (r#""C:\bin\claude.cmd" --version & calc"#.to_owned(), false, false),
+            (
+                r#""C:\bin\claude.cmd" --version & calc"#.to_owned(),
+                false,
+                false,
+            ),
             (r"calc&C:\bin\claude.cmd --version".to_owned(), false, false),
             (
                 r#""C:\bin\claude.cmd" --print --model haiku"#.to_owned(),

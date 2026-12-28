@@ -117,7 +117,10 @@ impl PixelMatch {
             (self.solid(first), self.solid(second))
         } else {
             let ground = ground_at(place);
-            (self.on_ground(first, ground), self.on_ground(second, ground))
+            (
+                self.on_ground(first, ground),
+                self.on_ground(second, ground),
+            )
         };
         let rest = THRESHOLD - (first.lightness - second.lightness).abs();
         if rest < 0.0 {
@@ -127,7 +130,8 @@ impl PixelMatch {
         let medium = first.medium - second.medium;
         let short = first.short - second.short;
         let green_red = 1.977_998_495_1 * long - 2.428_592_205_0 * medium + 0.450_593_709_9 * short;
-        let blue_yellow = 0.025_904_037_1 * long + 0.782_771_766_2 * medium - 0.808_675_766_0 * short;
+        let blue_yellow =
+            0.025_904_037_1 * long + 0.782_771_766_2 * medium - 0.808_675_766_0 * short;
         green_red * green_red + blue_yellow * blue_yellow > rest * rest
     }
 
@@ -145,7 +149,8 @@ impl PixelMatch {
 
     fn on_ground(&self, [red, green, blue, solid]: Pixel, ground: [f64; 3]) -> Seen {
         let solid = f64::from(solid);
-        let blend = |value: u8, ground: f64| (f64::from(value) * solid + ground * (255.0 - solid)) / 255.0;
+        let blend =
+            |value: u8, ground: f64| (f64::from(value) * solid + ground * (255.0 - solid)) / 255.0;
         let blended = [
             blend(red, ground[0]),
             blend(green, ground[1]),
@@ -198,7 +203,10 @@ fn around(pair: Pair, column: usize, row: usize) -> (impl Iterator<Item = (usize
     let bottom = (row + 1).min(pair.height - 1);
     let places = (left..=right).flat_map(move |x| (top..=bottom).map(move |y| (x, y)));
     let is_at_edge = column == left || column == right || row == top || row == bottom;
-    (places.filter(move |place| *place != (column, row)), is_at_edge)
+    (
+        places.filter(move |place| *place != (column, row)),
+        is_at_edge,
+    )
 }
 
 /// `antialiased`: whether a pixel of the first picture looks like a smoothed edge. After "Anti-aliased Pixel and
@@ -224,9 +232,9 @@ fn is_smoothed(pair: Pair, column: usize, row: usize) -> bool {
     if darkest.0 == 0.0 || brightest.0 == 0.0 {
         return false;
     }
-    [darkest.1, brightest.1]
-        .into_iter()
-        .any(|(x, y)| has_many_siblings(pair, pair.first, x, y) && has_many_siblings(pair, pair.second, x, y))
+    [darkest.1, brightest.1].into_iter().any(|(x, y)| {
+        has_many_siblings(pair, pair.first, x, y) && has_many_siblings(pair, pair.second, x, y)
+    })
 }
 
 /// Whether more than two pixels around this one have its color. An edge counts as one.

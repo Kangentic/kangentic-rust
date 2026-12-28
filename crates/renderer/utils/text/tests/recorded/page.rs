@@ -55,7 +55,9 @@ impl FakeTimers {
         loop {
             let due = {
                 let mut waiting = self.waiting.borrow_mut();
-                waiting.sort_by(|left, right| left.at.total_cmp(&right.at).then(left.id.cmp(&right.id)));
+                waiting.sort_by(|left, right| {
+                    left.at.total_cmp(&right.at).then(left.id.cmp(&right.id))
+                });
                 let is_due = waiting.first().is_some_and(|timer| timer.at <= end);
                 is_due.then(|| waiting.remove(0))
             };
@@ -83,7 +85,9 @@ impl Timers for FakeTimers {
     }
 
     fn clear_timeout(&self, timer: TimerId) {
-        self.waiting.borrow_mut().retain(|waiting| waiting.id != timer);
+        self.waiting
+            .borrow_mut()
+            .retain(|waiting| waiting.id != timer);
     }
 }
 
@@ -135,7 +139,10 @@ pub fn logged_failures(log: &Log) -> Rc<RendererFailures> {
     let failures = RendererFailures::new(String::new);
     let log = log.clone();
     failures.set_sink(Some(Rc::new(move |failure| {
-        let (tags, contexts) = (failure.tags, serde_json::to_string(&failure.contexts).unwrap());
+        let (tags, contexts) = (
+            failure.tags,
+            serde_json::to_string(&failure.contexts).unwrap(),
+        );
         log.add(format!(
             "report {} {} {} {contexts}",
             tags.area, tags.op, tags.error_name

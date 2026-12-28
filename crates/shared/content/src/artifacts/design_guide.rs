@@ -156,7 +156,10 @@ mod tests {
     #[test]
     fn is_the_same_guide() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "design-guide") {
-            case.assert_returns(&(DEFAULT_DESIGN_GUIDE_RULES.as_slice(), default_design_guide()));
+            case.assert_returns(&(
+                DEFAULT_DESIGN_GUIDE_RULES.as_slice(),
+                default_design_guide(),
+            ));
         }
     }
 }

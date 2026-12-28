@@ -8,7 +8,9 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::breadcrumbs::{Breadcrumb, filter_breadcrumb};
-use kangentic_shared_content::error_reporting::data_collection::{DataCollection, SENTRY_DATA_COLLECTION};
+use kangentic_shared_content::error_reporting::data_collection::{
+    DataCollection, SENTRY_DATA_COLLECTION,
+};
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts, HandledErrorCopy, error_name_of, path_free_copy,
 };
@@ -134,7 +136,11 @@ impl ErrorReporting {
     }
 
     /// Starts the service when main reports errors, and from then on sends it what `failures` finds.
-    pub fn init_renderer_error_reporting(&self, page: Rc<dyn PopOutPage>, failures: &RendererFailures) {
+    pub fn init_renderer_error_reporting(
+        &self,
+        page: Rc<dyn PopOutPage>,
+        failures: &RendererFailures,
+    ) {
         if !page.window_start().error_reporting {
             return;
         }
@@ -154,7 +160,9 @@ impl ErrorReporting {
             return;
         }
         let service = Rc::clone(&self.service);
-        failures.set_sink(Some(Rc::new(move |failure| service.capture(failure.into()))));
+        failures.set_sink(Some(Rc::new(move |failure| {
+            service.capture(failure.into())
+        })));
     }
 
     /// Reports an error that a boundary caught. `boundary` is what the boundary says of itself.
@@ -224,7 +232,10 @@ const MAX_COMPONENT_STACK_CHARACTERS: usize = 4000;
 /// because that is a path on the user's computer.
 #[must_use]
 pub fn component_names_of(component_stack: &str) -> String {
-    let names: Vec<_> = component_stack.split('\n').filter_map(component_name).collect();
+    let names: Vec<_> = component_stack
+        .split('\n')
+        .filter_map(component_name)
+        .collect();
     let mut names = names.join("\n");
     // A name holds no character of more than one byte.
     names.truncate(MAX_COMPONENT_STACK_CHARACTERS);

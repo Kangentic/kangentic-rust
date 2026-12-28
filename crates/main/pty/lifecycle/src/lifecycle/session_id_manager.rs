@@ -67,7 +67,11 @@ impl SessionIdScanner {
     }
 
     /// Reads the next chunk. `from_output` is the agent's own search.
-    pub fn scan_chunk(&mut self, data: &str, from_output: impl Fn(&str) -> Option<String>) -> Option<String> {
+    pub fn scan_chunk(
+        &mut self,
+        data: &str,
+        from_output: impl Fn(&str) -> Option<String>,
+    ) -> Option<String> {
         self.buffer.push_str(data);
         if js::length(&self.buffer) > self.buffer_max {
             let kept = js::last_units(&self.buffer, self.buffer_max);
@@ -88,7 +92,10 @@ impl SessionIdScanner {
 }
 
 /// Reads a whole scrollback once.
-pub fn scan_scrollback(scrollback: &str, from_output: impl Fn(&str) -> Option<String>) -> Option<String> {
+pub fn scan_scrollback(
+    scrollback: &str,
+    from_output: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
     from_output(&strip_ansi_escapes(scrollback))
 }
 
@@ -195,7 +202,11 @@ pub enum NeverSettledBy {
 
 /// The end of a session that had no id when the window passed.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum SessionIdCaptureOutcome {
     Late {
         captured_after_ms: f64,
@@ -297,7 +308,11 @@ impl FolderScan {
     pub fn claimed_session_ids(&self) -> HashSet<String> {
         self.manager
             .upgrade()
-            .map(|manager| manager.host.claimed_session_ids_besides(&self.spawn.session_id))
+            .map(|manager| {
+                manager
+                    .host
+                    .claimed_session_ids_besides(&self.spawn.session_id)
+            })
             .unwrap_or_default()
     }
 
@@ -399,7 +414,8 @@ impl SessionIdManager {
             .borrow_mut()
             .insert(session_id.to_owned(), spawn.clone());
 
-        let has_capture_path = strategy.reads_hook() || strategy.reads_output() || strategy.scans_folder();
+        let has_capture_path =
+            strategy.reads_hook() || strategy.reads_output() || strategy.scans_folder();
         if has_capture_path && !start.has_known_agent_session_id {
             self.arm_diagnostic(&spawn);
         }
@@ -507,8 +523,11 @@ impl SessionIdManager {
             "[{agent_name}] Captured session ID from filesystem: {}...",
             js::first_units(&captured_id, 16),
         );
-        self.host
-            .notify_agent_session_id(session_id, &captured_id, SessionIdCaptureSource::Filesystem);
+        self.host.notify_agent_session_id(
+            session_id,
+            &captured_id,
+            SessionIdCaptureSource::Filesystem,
+        );
     }
 
     /// The session has its id. Call it for every way an id can come.
@@ -565,15 +584,16 @@ impl SessionIdManager {
 
     fn mark_past_window(&self, session_id: &str, spawned_at_ms: f64) {
         self.host.on_capture_window_passed(session_id);
-        let until_ceiling = (spawned_at_ms + SESSION_ID_CAPTURE_CEILING_MS - self.timers.now_ms()).max(0.0);
+        let until_ceiling =
+            (spawned_at_ms + SESSION_ID_CAPTURE_CEILING_MS - self.timers.now_ms()).max(0.0);
         let (this, waited_for) = (self.this.clone(), session_id.to_owned());
-        let ceiling = self
-            .timers
-            .after(Duration::from_secs_f64(until_ceiling / 1000.0), move || {
-                if let Some(this) = this.upgrade() {
-                    this.settle_never(&waited_for, NeverSettledBy::Ceiling);
-                }
-            });
+        let ceiling =
+            self.timers
+                .after(Duration::from_secs_f64(until_ceiling / 1000.0), move || {
+                    if let Some(this) = this.upgrade() {
+                        this.settle_never(&waited_for, NeverSettledBy::Ceiling);
+                    }
+                });
         let pending = PastWindow {
             spawned_at_ms,
             ceiling,
@@ -627,8 +647,11 @@ impl SessionIdManager {
             captured_id
         };
         if let Some(captured_id) = captured_id {
-            self.host
-                .notify_agent_session_id(session_id, &captured_id, SessionIdCaptureSource::Output);
+            self.host.notify_agent_session_id(
+                session_id,
+                &captured_id,
+                SessionIdCaptureSource::Output,
+            );
         }
     }
 
@@ -641,11 +664,16 @@ impl SessionIdManager {
     ) {
         let captured_id = self
             .output_strategy(session_id, agent_parser)
-            .and_then(|strategy| scan_scrollback(raw_scrollback, |text| strategy.find_in_output(text)))
+            .and_then(|strategy| {
+                scan_scrollback(raw_scrollback, |text| strategy.find_in_output(text))
+            })
             .filter(|captured_id| !captured_id.is_empty());
         if let Some(captured_id) = captured_id {
-            self.host
-                .notify_agent_session_id(session_id, &captured_id, SessionIdCaptureSource::Scrollback);
+            self.host.notify_agent_session_id(
+                session_id,
+                &captured_id,
+                SessionIdCaptureSource::Scrollback,
+            );
         }
     }
 
@@ -731,7 +759,10 @@ impl SessionIdManager {
         for other in self.registered_spawns_sharing_folder(own) {
             let other_id = self.host.agent_session_id_of(&other.session_id);
             if other_id.as_deref() == Some(captured_id) {
-                return Some(format!("session {} already holds it", short(&other.session_id)));
+                return Some(format!(
+                    "session {} already holds it",
+                    short(&other.session_id)
+                ));
             }
             if is_cleared || other.agent_name != own.agent_name || other_id.is_some() {
                 continue;
@@ -777,7 +808,9 @@ impl SessionIdManager {
         }
         let is_still_scanning = match other.filesystem_scan.get() {
             FolderScanOutcome::Pending => true,
-            FolderScanOutcome::Dropped => now_ms - other.spawned_at_ms < SESSION_ID_CAPTURE_CEILING_MS,
+            FolderScanOutcome::Dropped => {
+                now_ms - other.spawned_at_ms < SESSION_ID_CAPTURE_CEILING_MS
+            }
             _ => false,
         };
         is_still_scanning.then(|| {
@@ -875,7 +908,9 @@ impl SessionIdManager {
     fn never_prompted(&self, spawn: &Spawn) -> bool {
         match spawn.departure.get() {
             Some(departure) => departure.never_prompted,
-            None => spawn.starts_at_first_prompt && !self.host.may_have_been_prompted(&spawn.session_id),
+            None => {
+                spawn.starts_at_first_prompt && !self.host.may_have_been_prompted(&spawn.session_id)
+            }
         }
     }
 
@@ -895,7 +930,10 @@ impl SessionIdManager {
             return (ran_at, ran_at);
         }
         let spawned_at = spawn.spawned_at_ms;
-        let until = spawn.departure.get().map_or(now_ms, |departure| departure.at_ms);
+        let until = spawn
+            .departure
+            .get()
+            .map_or(now_ms, |departure| departure.at_ms);
         // For as long as the shell may still run the line, its agent may already be there without a sign.
         let may_have_run = until - spawned_at < AGENT_START_CEILING_MS;
         (

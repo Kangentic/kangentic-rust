@@ -52,7 +52,11 @@ pub fn compute_cosine_neighbors(
                     .fold(0.0, |sum, (left, right)| {
                         sum + f64::from(*left) * f64::from(*right)
                     });
-                if best.len() == limit && best.last().is_some_and(|worst| similarity <= worst.similarity) {
+                if best.len() == limit
+                    && best
+                        .last()
+                        .is_some_and(|worst| similarity <= worst.similarity)
+                {
                     continue;
                 }
                 // Behind those that are as close, which came first.
@@ -66,7 +70,10 @@ pub fn compute_cosine_neighbors(
                 );
                 best.truncate(limit);
             }
-            NeighborList { row, neighbors: best }
+            NeighborList {
+                row,
+                neighbors: best,
+            }
         })
         .collect()
 }
@@ -92,7 +99,10 @@ fn undirected_edges(lists: &[NeighborList]) -> Vec<SimilarityEdge> {
 
 /// The strongest share of the pairs. From 1 up it is all of them, in the order of the lists.
 #[must_use]
-pub fn similarity_edges_by_quantile(lists: &[NeighborList], keep_fraction: f64) -> Vec<SimilarityEdge> {
+pub fn similarity_edges_by_quantile(
+    lists: &[NeighborList],
+    keep_fraction: f64,
+) -> Vec<SimilarityEdge> {
     if keep_fraction <= 0.0 {
         return Vec::new();
     }

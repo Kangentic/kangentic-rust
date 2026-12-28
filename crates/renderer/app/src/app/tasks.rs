@@ -65,34 +65,36 @@ fn cost_of_command(result: &AutoCommandResultNotice) -> Option<String> {
     let (title, command) = (result.task_title.as_str(), result.command.as_str());
     let draft = result.discarded_draft.as_deref();
     let lost_draft = draft.is_some_and(|draft| !draft.is_empty());
-    Some(match (result.escalated, lost_draft, result.interrupted_turn) {
-        (true, true, _) => t!(
-            "\"{taskTitle}\" ran {command}, cleared your unsent text and restarted the session to deliver it.",
-            taskTitle = title,
-            command = command
-        ),
-        (true, false, true) => t!(
-            "\"{taskTitle}\" ran {command}, interrupted the agent mid-task and restarted the session to deliver it.",
-            taskTitle = title,
-            command = command
-        ),
-        (true, false, false) => t!(
-            "\"{taskTitle}\" ran {command} and restarted the session to deliver it.",
-            taskTitle = title,
-            command = command
-        ),
-        (false, true, _) => t!(
-            "\"{taskTitle}\" ran {command} and cleared your unsent text.",
-            taskTitle = title,
-            command = command
-        ),
-        (false, false, true) => t!(
-            "\"{taskTitle}\" ran {command} and interrupted the agent mid-task.",
-            taskTitle = title,
-            command = command
-        ),
-        (false, false, false) => return None,
-    })
+    Some(
+        match (result.escalated, lost_draft, result.interrupted_turn) {
+            (true, true, _) => t!(
+                "\"{taskTitle}\" ran {command}, cleared your unsent text and restarted the session to deliver it.",
+                taskTitle = title,
+                command = command
+            ),
+            (true, false, true) => t!(
+                "\"{taskTitle}\" ran {command}, interrupted the agent mid-task and restarted the session to deliver it.",
+                taskTitle = title,
+                command = command
+            ),
+            (true, false, false) => t!(
+                "\"{taskTitle}\" ran {command} and restarted the session to deliver it.",
+                taskTitle = title,
+                command = command
+            ),
+            (false, true, _) => t!(
+                "\"{taskTitle}\" ran {command} and cleared your unsent text.",
+                taskTitle = title,
+                command = command
+            ),
+            (false, false, true) => t!(
+                "\"{taskTitle}\" ran {command} and interrupted the agent mid-task.",
+                taskTitle = title,
+                command = command
+            ),
+            (false, false, false) => return None,
+        },
+    )
 }
 
 fn receive_command_result(app: &MainWindow, push: tasks::OnAutoCommandResult) {
@@ -143,7 +145,10 @@ fn receive_auto_move(app: &MainWindow, notifier: &Rc<Notifier>, push: tasks::OnA
                     columnName = column
                 )
             }
-            None => t!("Moved \"{taskTitle}\" to the next column.", taskTitle = title),
+            None => t!(
+                "Moved \"{taskTitle}\" to the next column.",
+                taskTitle = title
+            ),
         };
         let project_id = push.project_id.clone().or_else(|| app.project_id());
         app.sounds()
@@ -177,7 +182,10 @@ pub(super) fn follow(app: &MainWindow, notifier: &Rc<Notifier>) -> Vec<Subscript
         app.hear(|app, push: tasks::OnConversationExpired| {
             let project_id = app.project_id().filter(|id| !id.is_empty());
             if let Some(project_id) = project_id.filter(|id| *id == push.notice.project_id) {
-                drop(show_conversation_expired_notices(&app.notices(), &project_id));
+                drop(show_conversation_expired_notices(
+                    &app.notices(),
+                    &project_id,
+                ));
             }
         }),
         app.hear(receive_warning),

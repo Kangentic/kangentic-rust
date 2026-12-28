@@ -22,7 +22,12 @@ state! {
 impl AgentDriveState {
     /// Marks a pane as driven or not. `reason` is `None` when the caller says nothing about it, which leaves
     /// the last one, and `Some(None)` when there is none.
-    pub fn set_agent_driving(&mut self, session_id: &str, driving: bool, reason: Option<Option<&str>>) {
+    pub fn set_agent_driving(
+        &mut self,
+        session_id: &str,
+        driving: bool,
+        reason: Option<Option<&str>>,
+    ) {
         if driving != self.is_driving(Some(session_id)) {
             self.driving_session_ids.change(|ids| {
                 if driving {
@@ -62,6 +67,7 @@ impl AgentDriveState {
     /// `useIsAgentDrivingSession`
     #[must_use]
     pub fn is_driving(&self, session_id: Option<&str>) -> bool {
-        session_id.is_some_and(|session_id| self.driving_session_ids.iter().any(|id| id == session_id))
+        session_id
+            .is_some_and(|session_id| self.driving_session_ids.iter().any(|id| id == session_id))
     }
 }

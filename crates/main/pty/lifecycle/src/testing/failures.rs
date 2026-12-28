@@ -173,12 +173,17 @@ impl LaunchReports for FakeLaunches {
             .iter()
             .map(|(name, value)| format!(" {name}={value}"))
             .collect();
-        self.log
-            .push(format!("[AGENT-LAUNCH] stage=pty_spawn cause={cause}{written}"));
+        self.log.push(format!(
+            "[AGENT-LAUNCH] stage=pty_spawn cause={cause}{written}"
+        ));
         Some(tags)
     }
 
-    fn send_at_outcome(&self, settled: Option<LocalBoxFuture<'static, Tags>>, send: Box<dyn FnOnce(Tags)>) {
+    fn send_at_outcome(
+        &self,
+        settled: Option<LocalBoxFuture<'static, Tags>>,
+        send: Box<dyn FnOnce(Tags)>,
+    ) {
         match settled {
             Some(settled) => *self.held.borrow_mut() = Some((settled, send)),
             None => send(Tags::new()),
@@ -186,7 +191,8 @@ impl LaunchReports for FakeLaunches {
     }
 
     fn note_session_id_capture_window_opened(&self, row: &Rc<dyn SessionRow>) {
-        self.log.push(json!(["unrecorded", "capture window", row.id()]));
+        self.log
+            .push(json!(["unrecorded", "capture window", row.id()]));
     }
 }
 

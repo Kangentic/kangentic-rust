@@ -31,9 +31,13 @@ use kangentic_ui_stores::workflows::Workflows;
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::{Board, Sessions, Store, Subscription};
 use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
-use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, Toasts as HelperToasts};
+use kangentic_ui_utils_board::open::{
+    PersistentToastInput, TimedToastInput, Toasts as HelperToasts,
+};
 use kangentic_ui_utils_text::open::{OpeningToast, OpeningToasts};
-use kangentic_ui_utils_text::open_task_from_notification::{TaskWindows, open_task_from_notification};
+use kangentic_ui_utils_text::open_task_from_notification::{
+    TaskWindows, open_task_from_notification,
+};
 use kangentic_ui_utils_text::workflow_refusal::{TaskSessionNow, WorkflowStores};
 
 use super::{AppWindow, AppWindowParts};
@@ -101,14 +105,18 @@ impl AppStores {
         let configs = Configs::new(Store::default(), window.clone());
         configs.set(|state| state.system_prefers_dark = system_prefers_dark);
         let follows = configs.clone();
-        let dark_changes = window.parts.page.on_dark_change(Box::new(move |prefers_dark| {
-            follows.set(|state| state.system_prefers_dark = prefers_dark);
-        }));
+        let dark_changes = window
+            .parts
+            .page
+            .on_dark_change(Box::new(move |prefers_dark| {
+                follows.set(|state| state.system_prefers_dark = prefers_dark);
+            }));
         let toasts = Toasts::new(Store::default(), window.clone(), configs.clone());
         let projects = Projects::new(Store::default(), window.clone(), configs.clone());
         let pop_outs = PopOuts::new(Store::default(), window.clone());
         let reasons = Rc::new(ReasonStarts::default());
-        let usage_dashboard = UsageDashboard::new(Store::default(), window.clone(), configs.clone());
+        let usage_dashboard =
+            UsageDashboard::new(Store::default(), window.clone(), configs.clone());
         let updater = Updater::new(Store::default(), window.clone());
         let neighbors = SessionNeighbors {
             configs: configs.clone(),
@@ -223,7 +231,10 @@ impl WorkflowStores for AppStores {
     }
 
     fn show_links(&self, task_id: &str, home_project_id: &str, workflow_id: &str) {
-        drop(self.workflows.show_links(task_id, home_project_id, workflow_id));
+        drop(
+            self.workflows
+                .show_links(task_id, home_project_id, workflow_id),
+        );
     }
 }
 

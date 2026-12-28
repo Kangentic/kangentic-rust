@@ -28,8 +28,8 @@ use crate::board_page::use_board_page;
 use crate::command_terminal_split_button::CommandTerminalSplitButton;
 use crate::prompts_button::PromptLaunch;
 use crate::toolbar_collapse::{
-    BACKLOG_TOOLBAR_COLLAPSE, TOOLBAR_COLLAPSE, TOOLBAR_ROW_CLASS, filters_collapsed, primary_collapsed,
-    switcher_collapsed, terminal_tightened, use_toolbar_collapse_step,
+    BACKLOG_TOOLBAR_COLLAPSE, TOOLBAR_COLLAPSE, TOOLBAR_ROW_CLASS, filters_collapsed,
+    primary_collapsed, switcher_collapsed, terminal_tightened, use_toolbar_collapse_step,
 };
 
 /// Of two pages, so a change of the page empties what the search field holds by itself.
@@ -45,7 +45,9 @@ fn sorted_labels<'a>(labels: impl Iterator<Item = &'a String>) -> Vec<String> {
 }
 
 fn levels(filters: &Shared<IndexSet<i64>>) -> IndexSet<usize> {
-    let known = filters.iter().filter_map(|level| usize::try_from(*level).ok());
+    let known = filters
+        .iter()
+        .filter_map(|level| usize::try_from(*level).ok());
     known.collect()
 }
 
@@ -99,7 +101,10 @@ pub fn ViewToggle(
     let foreign_homes = use_memo_with((board_tasks.clone(), project_id), |(tasks, project_id)| {
         let homes = tasks.iter().filter_map(|task| {
             task.workflow_id.as_ref().filter(|id| !id.is_empty())?;
-            let home = task.workflow_project_id.as_ref().filter(|id| !id.is_empty())?;
+            let home = task
+                .workflow_project_id
+                .as_ref()
+                .filter(|id| !id.is_empty())?;
             (Some(home) != project_id.as_ref()).then_some(home)
         });
         sorted_labels(homes)

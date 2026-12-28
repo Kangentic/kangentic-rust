@@ -10,7 +10,10 @@ use crate::load;
 fn measures_the_width_an_agent_draws_at() {
     for case in load("measure-composed-cols") {
         let reference: Option<f64> = case.argument(1);
-        case.assert_returns(&measure_composed_cols(&case.argument::<String>(0), reference));
+        case.assert_returns(&measure_composed_cols(
+            &case.argument::<String>(0),
+            reference,
+        ));
     }
 }
 
@@ -33,7 +36,10 @@ fn writes_the_trace_as_the_original_does() {
         ("terminal-trace-path-linux", Platform::Linux),
     ] {
         for case in load(fixture) {
-            case.assert_returns(&terminal_trace_file_path(&case.argument::<String>(0), platform));
+            case.assert_returns(&terminal_trace_file_path(
+                &case.argument::<String>(0),
+                platform,
+            ));
         }
     }
 }

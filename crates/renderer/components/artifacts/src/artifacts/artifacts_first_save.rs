@@ -125,7 +125,8 @@ fn select_once_listed(app: &ArtifactsApp, task_id: &str, artifact_id: &str, proj
     app.start(async move {
         listed.await;
         if is_on_overview(&this, &task_id) {
-            this.sessions.set_artifacts_selected(&task_id, Some(&artifact_id));
+            this.sessions
+                .set_artifacts_selected(&task_id, Some(&artifact_id));
         }
     });
 }
@@ -159,7 +160,8 @@ fn open_now(app: &ArtifactsApp, opens: &Opens, field: Option<TypingField>) {
     if state.artifacts_open_tasks.contains(task_id) {
         // A first save moves only a view left on its overview.
         if shows.is_some() {
-            app.sessions.set_artifacts_selected(task_id, Some(artifact_id));
+            app.sessions
+                .set_artifacts_selected(task_id, Some(artifact_id));
         } else {
             select_once_listed(app, task_id, artifact_id, project_id);
         }
@@ -169,15 +171,20 @@ fn open_now(app: &ArtifactsApp, opens: &Opens, field: Option<TypingField>) {
         // The terminal goes from the window to the view's agent bar, and keeps the keyboard there.
         let config = app.configs.get().config.clone();
         let design_agent = design_agent_choice(config.artifacts.as_ref()).agent;
-        let session =
-            select_artifact_agent_session(&state.sessions, project_id, task_id, design_agent.as_deref());
+        let session = select_artifact_agent_session(
+            &state.sessions,
+            project_id,
+            task_id,
+            design_agent.as_deref(),
+        );
         if let Some(session) = session
             && app.last_terminal.session_id().as_ref() == Some(&session.id)
         {
             app.session_window.claim_arrival_focus(&session.id);
         }
     }
-    app.sessions.open_artifacts(task_id, artifact_id, project_id);
+    app.sessions
+        .open_artifacts(task_id, artifact_id, project_id);
 }
 
 /// An agent made a task's first artifact, or asked to show one.
@@ -190,7 +197,10 @@ pub fn open_artifacts_for_agent(app: &ArtifactsApp, event: &LocalArtifactsChange
     }
     let task_id = event.task_id.clone();
     // Its own window hears the same event, and shows it there.
-    if app.session_window.is_task_popped_out(&event.project_id, &task_id) {
+    if app
+        .session_window
+        .is_task_popped_out(&event.project_id, &task_id)
+    {
         return;
     }
     app.pending_opens().end(&task_id);

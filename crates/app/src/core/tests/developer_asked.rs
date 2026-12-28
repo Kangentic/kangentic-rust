@@ -10,7 +10,9 @@ async fn tools_of_an_agent(desktop: &Desktop) -> Vec<String> {
     let agent = Agent::of(desktop).await;
     let listed = agent.asks("tools/list", json!({})).await;
     let tools = listed["tools"].as_array().unwrap();
-    let names = tools.iter().map(|tool| tool["name"].as_str().unwrap().to_owned());
+    let names = tools
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap().to_owned());
     names.collect()
 }
 
@@ -30,7 +32,10 @@ mod without_the_tools {
         let desktop = start();
         let tools = tools_of_an_agent(&desktop).await;
         assert!(tools.iter().any(|name| name == "kangentic_create_task"));
-        assert!(!tools.iter().any(|name| name.starts_with(TOOLS)), "{tools:?}");
+        assert!(
+            !tools.iter().any(|name| name.starts_with(TOOLS)),
+            "{tools:?}"
+        );
         assert_eq!(answered_for_developers(&desktop).await, Vec::<&str>::new());
         let project = desktop.project_path().await;
         desktop.desk.finish().await;
@@ -44,7 +49,8 @@ mod with_the_tools {
     use std::collections::BTreeSet;
 
     use kangentic_devtools_screens::messages::{
-        CreateEphemeralProject, SeedGitChanges, SeedLargeConversation, SeedUsageData, SimulateLowMemory,
+        CreateEphemeralProject, SeedGitChanges, SeedLargeConversation, SeedUsageData,
+        SimulateLowMemory,
     };
 
     use tokio::net::TcpStream;
@@ -136,7 +142,10 @@ mod with_the_tools {
         let desktop = start();
         fill_repository(Path::new(&desktop.project_path().await));
         let tools = tools_of_an_agent(&desktop).await;
-        let tools: BTreeSet<&str> = tools.iter().filter_map(|name| name.strip_prefix(TOOLS)).collect();
+        let tools: BTreeSet<&str> = tools
+            .iter()
+            .filter_map(|name| name.strip_prefix(TOOLS))
+            .collect();
         let original = repository_file("src/devtools/mcp/preview-tools.ts");
         let mut expected: BTreeSet<&str> = names_after(&original, "'kangentic_devtools_").collect();
         // The port has no React Query to show the queries of.
@@ -144,7 +153,9 @@ mod with_the_tools {
         assert_eq!(tools, expected);
         server(&desktop).await;
         let agent = Agent::of(&desktop).await;
-        let listed = agent.does("kangentic_devtools_list_instances", json!({})).await;
+        let listed = agent
+            .does("kangentic_devtools_list_instances", json!({}))
+            .await;
         assert!(listed.contains(&desktop.project_id().await), "{listed}");
     }
 
@@ -173,13 +184,22 @@ mod with_the_tools {
 
         // Before the start names the folder there is nothing to copy.
         let refused = desktop.seeds::<CreateEphemeralProject>(json!({})).await;
-        assert_eq!(refused.unwrap_err().message, "The app is not initialized yet.");
+        assert_eq!(
+            refused.unwrap_err().message,
+            "The app is not initialized yet."
+        );
 
         let folder = project.clone();
         let names = move |desk: &Desk| Ok(desk.developer.register_preview_tools(&folder).is_ok());
         assert!(desktop.desk.ask(names).await.unwrap());
-        let clone = desktop.seeds::<CreateEphemeralProject>(json!({})).await.unwrap();
-        let inside = Path::new(&project).parent().unwrap().join("preview-projects");
+        let clone = desktop
+            .seeds::<CreateEphemeralProject>(json!({}))
+            .await
+            .unwrap();
+        let inside = Path::new(&project)
+            .parent()
+            .unwrap()
+            .join("preview-projects");
         assert!(Path::new(&clone.path).starts_with(inside), "{}", clone.path);
         assert_ne!(clone.path, project);
         // The clone fills itself behind the answer, and a seed that comes meanwhile fails on git's lock. So it does in the
@@ -200,7 +220,10 @@ mod with_the_tools {
         let days = json!({ "days": 3 });
         let used = desktop.seeds::<SeedUsageData>(days).await.unwrap();
         // The turns go through the worker with the index.
-        assert!(used.sessions.get() > 0.0 && used.turns.get() > 0.0, "{used:?}");
+        assert!(
+            used.sessions.get() > 0.0 && used.turns.get() > 0.0,
+            "{used:?}"
+        );
 
         let count = json!({ "count": 4 });
         let written = desktop.seeds::<SeedLargeConversation>(count).await.unwrap();

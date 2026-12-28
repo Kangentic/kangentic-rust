@@ -88,7 +88,10 @@ fn git(folder: &Path, args: &[&str]) -> String {
 async fn knows_the_commits_of_a_branch() {
     let folder = tempfile::tempdir().unwrap();
     let commit = |message: &str| {
-        git(folder.path(), &["commit", "-q", "--allow-empty", "-m", message]);
+        git(
+            folder.path(),
+            &["commit", "-q", "--allow-empty", "-m", message],
+        );
         git(folder.path(), &["rev-parse", "HEAD"])
     };
     git(folder.path(), &["init", "-q", "-b", "trunk"]);

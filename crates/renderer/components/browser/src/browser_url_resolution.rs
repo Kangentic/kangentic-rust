@@ -23,7 +23,10 @@ pub struct ResolvedBrowserUrl {
 ///
 /// An empty address of the task still wins, while `source` names the next one. The original does the same.
 #[must_use]
-pub fn resolve_browser_url(task_override: Option<&str>, project_default: Option<&str>) -> ResolvedBrowserUrl {
+pub fn resolve_browser_url(
+    task_override: Option<&str>,
+    project_default: Option<&str>,
+) -> ResolvedBrowserUrl {
     let is_set = |url: Option<&str>| url.is_some_and(|url| !url.is_empty());
     let source = if is_set(task_override) {
         UrlSource::Task

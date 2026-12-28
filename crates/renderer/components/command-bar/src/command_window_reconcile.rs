@@ -45,10 +45,14 @@ fn live_slots<Row: SessionRow>(
     let live_ids: IndexSet<&str> = live().map(SessionRow::id).collect();
     let paired = transient_sessions
         .values()
-        .filter(|entry| entry.project_id == project_id && live_ids.contains(entry.session_id.as_str()))
+        .filter(|entry| {
+            entry.project_id == project_id && live_ids.contains(entry.session_id.as_str())
+        })
         .map(|entry| entry.slot.clone());
     let unpaired = live()
-        .filter(|session| is_command_terminal_session(*session) && session.project_id() == project_id)
+        .filter(|session| {
+            is_command_terminal_session(*session) && session.project_id() == project_id
+        })
         .filter_map(|session| session.command_terminal_slot())
         .filter(|slot| !slot.is_empty())
         .map(str::to_owned);

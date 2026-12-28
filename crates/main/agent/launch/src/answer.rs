@@ -4,7 +4,8 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use kangentic_agent_common::agent::cli_print::{
-    CliPrintDefaults, CliPrintError, CliRuns, RunCliPrintOptions, parse_json_line, pick_string_field,
+    CliPrintDefaults, CliPrintError, CliRuns, RunCliPrintOptions, parse_json_line,
+    pick_string_field,
 };
 use kangentic_shared_types::{AgentCallUsage, Number};
 use serde::{Deserialize, Serialize};
@@ -52,8 +53,12 @@ fn text_of(value: Option<&Value>) -> Option<String> {
 }
 
 fn events_of_message(record: &Record) -> Vec<AnswerStreamEvent> {
-    let content = record.get("message").and_then(|message| message.get("content"));
-    let content = content.and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+    let content = record
+        .get("message")
+        .and_then(|message| message.get("content"));
+    let content = content
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
     let event = |block: &Value| match block.get("type")?.as_str()? {
         "text" => text_of(block.get("text")).map(|text| AnswerStreamEvent::Text { text }),
         "tool_use" => Some(AnswerStreamEvent::Tool {
@@ -109,7 +114,9 @@ impl StreamLines {
 
 /// A notice of the API's, which the agent writes as if it were an answer.
 fn is_api_error_notice(record: &Record) -> bool {
-    let model = record.get("message").and_then(|message| message.get("model"));
+    let model = record
+        .get("message")
+        .and_then(|message| message.get("model"));
     record.get("is_api_error_message") == Some(&Value::Bool(true))
         || model.and_then(Value::as_str) == Some("<synthetic>")
 }
@@ -143,9 +150,9 @@ fn check_result(record: &Record, result: Option<&str>) -> Result<(), AnswerFaile
         return Ok(());
     }
     let message = result.map(str::to_owned).or_else(|| error_text(record));
-    Err(AnswerFailed(
-        message.unwrap_or_else(|| "the agent reported an error".to_owned()),
-    ))
+    Err(AnswerFailed(message.unwrap_or_else(|| {
+        "the agent reported an error".to_owned()
+    })))
 }
 
 fn error_text(record: &Record) -> Option<String> {
@@ -326,7 +333,11 @@ pub fn extract_streamed_answer(
             messages.add(&record);
         }
     }
-    Ok(if saw_result { messages.last } else { messages.all })
+    Ok(if saw_result {
+        messages.last
+    } else {
+        messages.all
+    })
 }
 
 /// The agent's last message, which is the answer of an agent whose result holds every message.

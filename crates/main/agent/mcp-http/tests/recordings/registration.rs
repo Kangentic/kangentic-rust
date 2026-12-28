@@ -12,7 +12,9 @@ use kangentic_agent_common::files::Files;
 use kangentic_agent_common::platform::Platform;
 use kangentic_agent_mcp_http::context::CommandContext;
 use kangentic_agent_mcp_http::project_resolver::ToolApp;
-use kangentic_agent_mcp_http::register_project::{RegistrationApp, RegistrationHosts, Registrations};
+use kangentic_agent_mcp_http::register_project::{
+    RegistrationApp, RegistrationHosts, Registrations,
+};
 use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::{ToolError, Toolbox, project_tools};
 use kangentic_config::config::{BoardApplied, BoardContentApplied, Values};
@@ -78,7 +80,8 @@ impl Disk for SavesTo {
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        self.files.rename(&from.to_string_lossy(), &to.to_string_lossy())
+        self.files
+            .rename(&from.to_string_lossy(), &to.to_string_lossy())
     }
 
     fn stamp(&self, _: &Path) -> io::Result<FileStamp> {
@@ -95,7 +98,10 @@ impl ToolApp for Registering {
         self.app.config()
     }
 
-    fn command_context(&self, project_id: &str) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
+    fn command_context(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
         self.app.command_context(project_id)
     }
 
@@ -144,7 +150,10 @@ impl Registering {
             is_applied: board["applied"] != false,
             warnings: serde_json::from_value(board["warnings"].clone()).unwrap_or_default(),
         };
-        Ok((applied, board["defaultBaseBranch"].as_str().map(str::to_owned)))
+        Ok((
+            applied,
+            board["defaultBaseBranch"].as_str().map(str::to_owned),
+        ))
     }
 }
 
@@ -229,7 +238,11 @@ impl RegistrationApp for Registering {
         Ok(self.board()?.0)
     }
 
-    fn apply_board_content(&self, project_id: &str, content: &str) -> Result<BoardContentApplied, ToolError> {
+    fn apply_board_content(
+        &self,
+        project_id: &str,
+        content: &str,
+    ) -> Result<BoardContentApplied, ToolError> {
         self.app
             .log
             .push(json!({ "apply": project_id, "content": content }));
@@ -255,7 +268,9 @@ impl RegistrationApp for Registering {
     }
 
     fn save_project_overrides(&self, folder: &str, overrides: Values) {
-        self.app.log.push(json!({ "save": overrides, "folder": folder }));
+        self.app
+            .log
+            .push(json!({ "save": overrides, "folder": folder }));
     }
 
     fn project_overrides_written<'a>(&'a self, _: &'a str) -> BoxFuture<'a, bool> {
@@ -298,7 +313,9 @@ impl RegistrationHosts for Registering {
         host_id: &'a str,
         folder: &'a str,
     ) -> BoxFuture<'a, Result<SshRemoteFolderProbe, ToolError>> {
-        self.app.log.push(json!({ "probe": folder, "hostId": host_id }));
+        self.app
+            .log
+            .push(json!({ "probe": folder, "hostId": host_id }));
         let probe = serde_json::from_value(self.app.world["probe"].clone()).unwrap();
         async move { Ok(probe) }.boxed()
     }
@@ -325,9 +342,16 @@ impl RegistrationHosts for Registering {
 }
 
 /// What adds projects, on the disk of a case.
-pub fn registrations(world: &World, case: Option<(Arc<MemoryFiles>, Platform)>) -> Arc<Registrations> {
-    let (files, platform) =
-        case.unwrap_or_else(|| (Arc::new(MemoryFiles::new(&BTreeMap::new())), Platform::Linux));
+pub fn registrations(
+    world: &World,
+    case: Option<(Arc<MemoryFiles>, Platform)>,
+) -> Arc<Registrations> {
+    let (files, platform) = case.unwrap_or_else(|| {
+        (
+            Arc::new(MemoryFiles::new(&BTreeMap::new())),
+            Platform::Linux,
+        )
+    });
     let app = Registering {
         app: world.app.clone(),
         files: Arc::clone(&files),
@@ -336,7 +360,12 @@ pub fn registrations(world: &World, case: Option<(Arc<MemoryFiles>, Platform)>) 
         files: Arc::clone(&files),
         refuses: world.app.world["writeFails"] == true,
     };
-    Arc::new(Registrations::new(Arc::new(app), files, Arc::new(disk), platform))
+    Arc::new(Registrations::new(
+        Arc::new(app),
+        files,
+        Arc::new(disk),
+        platform,
+    ))
 }
 
 async fn registered(agent: &Agent, case: &Case, platform: Platform) -> Value {

@@ -6,8 +6,8 @@ use kangentic_shared_domain::js::{first_units, parse_date, round};
 use super::record::{KitBuild, KitRecord};
 use super::{KitChoice, KitWriteResult};
 use crate::kit_folders::{
-    KIT_ASSETS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_FRAGMENTS_FOLDER, KIT_MARKUP_FOLDER, KIT_PAGES_FOLDER,
-    KIT_STYLES_FILE,
+    KIT_ASSETS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_FRAGMENTS_FOLDER, KIT_MARKUP_FOLDER,
+    KIT_PAGES_FOLDER, KIT_STYLES_FILE,
 };
 
 const READ_BY_SEARCH: &str = "Read these by search, never whole:";
@@ -63,7 +63,10 @@ fn build_text(build: Option<&KitBuild>) -> Option<String> {
     } else {
         ""
     };
-    Some(format!("a build of {}{changes}", first_units(&build.commit, 7)))
+    Some(format!(
+        "a build of {}{changes}",
+        first_units(&build.commit, 7)
+    ))
 }
 
 /// `, a build of 1234567`, or nothing.
@@ -99,11 +102,20 @@ fn drawing_lines() -> [String; 2] {
 
 /// The answer to a capture.
 #[must_use]
-pub fn kit_answer(result: &KitWriteResult, drawing_folder: &str, source: &KitSource, now_ms: i64) -> String {
+pub fn kit_answer(
+    result: &KitWriteResult,
+    drawing_folder: &str,
+    source: &KitSource,
+    now_ms: i64,
+) -> String {
     let record = &result.record;
     let url = &record.url;
     let build = build_text(record.build.as_ref()).unwrap_or_else(|| "a build".to_owned());
-    let kind = if record.build.is_some() { "build" } else { "origin" };
+    let kind = if record.build.is_some() {
+        "build"
+    } else {
+        "origin"
+    };
     let mut lines = vec![match source {
         KitSource::Served { started_at } => format!(
             "Captured {url}, which Kangentic serves from this task's worktree (started {}), {build} (this task's branch), \
@@ -129,7 +141,11 @@ pub fn kit_answer(result: &KitWriteResult, drawing_folder: &str, source: &KitSou
         } else {
             String::new()
         };
-        lines.push(format!("  {} ({}{merged})", file.path, size_text(file.bytes)));
+        lines.push(format!(
+            "  {} ({}{merged})",
+            file.path,
+            size_text(file.bytes)
+        ));
     }
     lines.push(format!(
         "  {KIT_FOLDER_FROM_BOARD}/{KIT_ASSETS_FOLDER}/ ({} fonts and pictures the stylesheet loads)",
@@ -162,7 +178,10 @@ pub fn kit_answer(result: &KitWriteResult, drawing_folder: &str, source: &KitSou
             .iter()
             .map(|pick| format!("{} ({})", pick.name, pick.selector));
         let missed: Vec<String> = missed.collect();
-        lines.push(format!("Matched nothing on this page: {}.", missed.join(", ")));
+        lines.push(format!(
+            "Matched nothing on this page: {}.",
+            missed.join(", ")
+        ));
     }
     lines.extend(drawing_lines());
     lines.join("\n")
@@ -187,7 +206,9 @@ pub fn copied_kit_answer(
         format!("  {KIT_FOLDER_FROM_BOARD}/{KIT_STYLES_FILE}{size}"),
     ];
     for slug in record.pages.keys() {
-        lines.push(format!("  {KIT_MARKUP_FOLDER}/{KIT_PAGES_FOLDER}/{slug}.html"));
+        lines.push(format!(
+            "  {KIT_MARKUP_FOLDER}/{KIT_PAGES_FOLDER}/{slug}.html"
+        ));
     }
     for name in record.fragments.keys() {
         lines.push(format!(

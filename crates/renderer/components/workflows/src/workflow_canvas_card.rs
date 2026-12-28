@@ -4,10 +4,12 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{
-    AppConfigCardDensity, Number, Task, TaskRunMode, WorkflowBoardEnds, WorkflowTaskPlace, WorkflowViewTask,
+    AppConfigCardDensity, Number, Task, TaskRunMode, WorkflowBoardEnds, WorkflowTaskPlace,
+    WorkflowViewTask,
 };
 use kangentic_ui_board::task_card_view::{
-    TaskCardBody, TaskCardCompactBody, WorkflowWaitingBar, task_card_frame_class, use_task_card_view_model,
+    TaskCardBody, TaskCardCompactBody, WorkflowWaitingBar, task_card_frame_class,
+    use_task_card_view_model,
 };
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores_board::Shared;
@@ -54,7 +56,9 @@ pub fn planned_as_task(view_task: &WorkflowViewTask) -> Task {
         base_branch: None,
         resolved_base_branch: None,
         use_worktree: None,
-        labels: planned.map(|planned| planned.labels.clone()).unwrap_or_default(),
+        labels: planned
+            .map(|planned| planned.labels.clone())
+            .unwrap_or_default(),
         priority: planned.map_or(Number::new(0.0), |planned| planned.priority),
         model_override: None,
         effort_override: None,
@@ -66,7 +70,8 @@ pub fn planned_as_task(view_task: &WorkflowViewTask) -> Task {
         automations_disabled: false,
         workflow_id: None,
         workflow_project_id: None,
-        route_start_swimlane_id: planned.and_then(|planned| planned.route_start_swimlane_id.clone()),
+        route_start_swimlane_id: planned
+            .and_then(|planned| planned.route_start_swimlane_id.clone()),
         route_last_swimlane_id: planned.and_then(|planned| planned.route_last_swimlane_id.clone()),
         skipped_swimlane_ids: planned
             .map(|planned| planned.skipped_swimlane_ids.clone())

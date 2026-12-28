@@ -31,7 +31,9 @@ use kangentic_retrieval_embedder::sweep::Sweeps;
 use kangentic_retrieval_embedder::task::read_task_record_sources;
 use kangentic_retrieval_index::branch_git::{BranchGit, BranchGitError, BranchHead, TreeEntry};
 use kangentic_retrieval_index::connection::IndexError;
-use kangentic_retrieval_index::retrieval_service::{BranchReading, BranchSize, CodeStatus, CodeStatusInput};
+use kangentic_retrieval_index::retrieval_service::{
+    BranchReading, BranchSize, CodeStatus, CodeStatusInput,
+};
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -203,7 +205,11 @@ impl Run {
     fn new() -> Self {
         let database = Shared::project();
         // The recordings had better-sqlite3's own setting for a database in memory.
-        database.on(|connection| connection.pragma_update(None, "foreign_keys", false).unwrap());
+        database.on(|connection| {
+            connection
+                .pragma_update(None, "foreign_keys", false)
+                .unwrap()
+        });
         Self {
             sweeps: sweeps(&database),
             database,
@@ -231,7 +237,9 @@ impl Run {
                     .on(|connection| connection.execute_batch(first).unwrap());
                 Value::Null
             }
-            "query" => self.database.on(|connection| query(connection, first).unwrap()),
+            "query" => self
+                .database
+                .on(|connection| query(connection, first).unwrap()),
             "git" => {
                 self.git.change(&step[1]);
                 Value::Null
@@ -250,16 +258,26 @@ impl Run {
             }
             "commits" => {
                 let full = step[3].as_bool().unwrap();
-                let commits =
-                    self.sweeps
-                        .sweep_commit_records(&self.git, first, text(2), "main", full, going(4));
+                let commits = self.sweeps.sweep_commit_records(
+                    &self.git,
+                    first,
+                    text(2),
+                    "main",
+                    full,
+                    going(4),
+                );
                 recorded(commits.await)
             }
             "code" => {
                 let full = step[3].as_bool().unwrap();
-                let code = self
-                    .sweeps
-                    .sweep_code_records(&self.git, first, text(2), "main", full, going(4));
+                let code = self.sweeps.sweep_code_records(
+                    &self.git,
+                    first,
+                    text(2),
+                    "main",
+                    full,
+                    going(4),
+                );
                 recorded(code.await)
             }
             "purge" => json!(self.sweeps.purge_code_records(first, going(2)).await),
@@ -342,11 +360,13 @@ fn entry(value: &Value) -> TreeEntry {
 fn reads_the_files_in_batches() {
     for case in load("batches") {
         let sizes = case.argument::<Vec<u64>>(0);
-        let entries = (0..).zip(sizes).map(|(index, size): (usize, u64)| TreeEntry {
-            path: index.to_string(),
-            blob: String::new(),
-            size,
-        });
+        let entries = (0..)
+            .zip(sizes)
+            .map(|(index, size): (usize, u64)| TreeEntry {
+                path: index.to_string(),
+                blob: String::new(),
+                size,
+            });
         let batches = batches_by_size(entries.collect(), case.argument(1));
         let batches = batches.iter().map(|batch| {
             let files = batch.iter().map(|entry| json!([entry.path, entry.size]));
@@ -412,8 +432,15 @@ async fn settle() {
 // The cases of `createBranchSizes` in the original's `code-corpus.test.ts`.
 #[tokio::test]
 async fn answers_with_the_last_size_and_reads_an_old_one_again() {
-    let (git, clock) = (Arc::new(ScriptedGit::default()), Arc::new(HandClock::default()));
-    let status = BranchCodeStatus::new(Arc::clone(&git), clock.clone(), tokio::runtime::Handle::current());
+    let (git, clock) = (
+        Arc::new(ScriptedGit::default()),
+        Arc::new(HandClock::default()),
+    );
+    let status = BranchCodeStatus::new(
+        Arc::clone(&git),
+        clock.clone(),
+        tokio::runtime::Handle::current(),
+    );
     let ask = || status.branch_size("p", "/mock/repo", "main");
     let reads = || git.calls.lock().unwrap().len();
     git.change(
@@ -426,7 +453,10 @@ async fn answers_with_the_last_size_and_reads_an_old_one_again() {
     });
 
     // Nobody waits, and two who ask at once read once.
-    assert_eq!((ask(), ask()), (BranchReading::Unread, BranchReading::Unread));
+    assert_eq!(
+        (ask(), ask()),
+        (BranchReading::Unread, BranchReading::Unread)
+    );
     settle().await;
     assert_eq!((ask(), reads()), (read.clone(), 2));
 
@@ -475,9 +505,17 @@ async fn asks_git_for_the_log_as_the_original_does() {
         Box::pin(std::future::ready(Ok(output)))
     })));
     let git = BranchGit::new(Arc::new(off_main));
-    let commits = git.read_log("/mock/repo", "new", None, 5_000).await.unwrap();
-    assert_eq!((commits.len(), commits[0].subject.as_str()), (1, "feat: one"));
-    git.read_log("/mock/repo", "new", Some("old"), 7).await.unwrap();
+    let commits = git
+        .read_log("/mock/repo", "new", None, 5_000)
+        .await
+        .unwrap();
+    assert_eq!(
+        (commits.len(), commits[0].subject.as_str()),
+        (1, "feat: one")
+    );
+    git.read_log("/mock/repo", "new", Some("old"), 7)
+        .await
+        .unwrap();
     assert!(git.is_ancestor("/mock/repo", "old", "new").await);
     let format = "--format=%H%x1f%ct%x1f%s%x1f%b%x1e";
     assert_eq!(
@@ -526,7 +564,9 @@ async fn lets_others_go_first_between_the_pages_of_a_long_conversation() {
         clock: clock.clone(),
         ..sweeps(&database)
     };
-    let swept = sweeps.sweep_change_records("p", None, &reader(), || true).await;
+    let swept = sweeps
+        .sweep_change_records("p", None, &reader(), || true)
+        .await;
     assert_eq!(swept.indexed, 1);
     // Ten full pages, and a pause after every second one at the least.
     assert!(clock.1.yields.load(Ordering::Relaxed) >= 5);
@@ -536,7 +576,9 @@ async fn lets_others_go_first_between_the_pages_of_a_long_conversation() {
 async fn ends_when_the_project_is_closed_in_between() {
     let database = Shared::project();
     let git = ScriptedGit::default();
-    git.change(&json!({ "head": { "ref": "main", "sha": "s" }, "files": [["src/a.ts", "b", "x"]] }));
+    git.change(
+        &json!({ "head": { "ref": "main", "sha": "s" }, "files": [["src/a.ts", "b", "x"]] }),
+    );
     let sweeps = sweeps(&database);
     // It is asked for the first time once git has answered, and the project is gone by then.
     let closes = || {

@@ -217,8 +217,9 @@ impl Files for SystemFiles {
             let path: String = prefix.chars().chain(ending).collect();
             match self.create_private_directory(&path) {
                 Ok(()) => return Ok(path),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists && !Path::new(prefix).is_dir() => {
-                }
+                Err(error)
+                    if error.kind() == io::ErrorKind::AlreadyExists
+                        && !Path::new(prefix).is_dir() => {}
                 Err(error) => return Err(error),
             }
         }
@@ -249,11 +250,16 @@ mod tests {
         assert_ne!(first, second);
         assert_eq!(first.len(), prefix.len() + 6);
         SystemFiles.write(&format!("{first}/a"), b"12345").unwrap();
-        assert_eq!(SystemFiles.read_start(&format!("{first}/a"), 3).unwrap(), b"123");
+        assert_eq!(
+            SystemFiles.read_start(&format!("{first}/a"), 3).unwrap(),
+            b"123"
+        );
         assert_eq!(SystemFiles.names_in(&first).unwrap(), ["a"]);
         let file = ("a".to_owned(), EntryKind::File);
         assert_eq!(SystemFiles.kinds_in(&first).unwrap(), [file]);
-        let above = SystemFiles.kinds_in(folder.path().to_str().unwrap()).unwrap();
+        let above = SystemFiles
+            .kinds_in(folder.path().to_str().unwrap())
+            .unwrap();
         assert!(above.len() == 2 && above.iter().all(|(_, kind)| *kind == EntryKind::Directory));
         assert_eq!(SystemFiles.stat(&first).unwrap().kind, EntryKind::Directory);
         SystemFiles.remove_tree(&first).unwrap();

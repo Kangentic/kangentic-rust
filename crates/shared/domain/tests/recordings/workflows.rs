@@ -42,7 +42,10 @@ fn resolves_a_tasks_plan_approval() {
         case.assert_returns(&task_plan_approval_sentence(Some(&case.argument(0))));
     });
     each_case("normalize-plan-approval", |case| {
-        case.assert_returns(&normalize_task_plan_approval(case.argument(0), &case.argument(1)));
+        case.assert_returns(&normalize_task_plan_approval(
+            case.argument(0),
+            &case.argument(1),
+        ));
     });
     each_case("plan-steps", |case| {
         let value = case.argument(0);
@@ -65,7 +68,8 @@ fn picks_the_workflow_agent() {
         case.assert_returns(&workflow_agent_choice(config.as_ref()));
     });
     each_case("workflow-agent-setup-gap", |case| {
-        let (choice, agents): (Value, Vec<AgentDetectionInfo>) = (case.argument(0), case.argument(1));
+        let (choice, agents): (Value, Vec<AgentDetectionInfo>) =
+            (case.argument(0), case.argument(1));
         let text = |key: &str| choice[key].as_str().map(str::to_owned);
         let choice = WorkflowAgentChoice {
             agent: text("agent"),
@@ -282,7 +286,8 @@ fn draws_a_tasks_steps() {
 #[test]
 fn makes_a_route_of_columns() {
     each_case("route-from-columns", |case| {
-        let (columns, included): (Vec<Swimlane>, Vec<String>) = (case.argument(0), case.argument(1));
+        let (columns, included): (Vec<Swimlane>, Vec<String>) =
+            (case.argument(0), case.argument(1));
         let fields = route_from_columns(&columns, &included);
         case.assert_returns(&fields);
         if let Some(fields) = fields {

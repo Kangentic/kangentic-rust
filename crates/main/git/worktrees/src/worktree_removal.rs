@@ -219,7 +219,8 @@ pub const fn stayed_for_bucket(stayed_for_ms: i64) -> &'static str {
 }
 
 const REMOVAL_SYSCALLS: [&str; 11] = [
-    "rmdir", "unlink", "rename", "scandir", "opendir", "lstat", "stat", "open", "chmod", "readlink", "rm",
+    "rmdir", "unlink", "rename", "scandir", "opendir", "lstat", "stat", "open", "chmod",
+    "readlink", "rm",
 ];
 
 /// `removalSyscallOf(syscall)`
@@ -251,7 +252,9 @@ pub fn removal_path_class_of(
     let is_outside = relative == ".."
         || relative.starts_with(&format!("..{}", platform.separator()))
         || platform.is_absolute(&relative);
-    let mut segments = relative.split(['\\', '/']).filter(|segment| !segment.is_empty());
+    let mut segments = relative
+        .split(['\\', '/'])
+        .filter(|segment| !segment.is_empty());
     if relative.is_empty() {
         "root"
     } else if is_outside {
@@ -312,7 +315,8 @@ struct GitRemovalAttempt {
 impl GitRemovalAttempt {
     /// `isUnexplainedFolderRefusal(attempt)`
     fn is_unexplained_folder_refusal(&self) -> bool {
-        self.path_class == Some("root") || (self.path_class == Some("other") && self.syscall == Some("rmdir"))
+        self.path_class == Some("root")
+            || (self.path_class == Some("other") && self.syscall == Some("rmdir"))
     }
 }
 
@@ -391,7 +395,8 @@ impl WorktreeProcesses for ZombieReaper {
 }
 
 /// Told the path of a worktree. What it answers with is only reported.
-pub type WorktreeListener = Arc<dyn Fn(String) -> BoxFuture<'static, Result<(), Cause>> + Send + Sync>;
+pub type WorktreeListener =
+    Arc<dyn Fn(String) -> BoxFuture<'static, Result<(), Cause>> + Send + Sync>;
 
 /// Who is told of a removal.
 #[derive(Default)]
@@ -471,7 +476,9 @@ impl Worktrees {
         }
         if self.wait_for_worktree_creation(worktree_path).await {
             let elapsed = started_at.elapsed().as_millis();
-            tracing::info!("[WORKTREE] remove step=creation-wait done in {elapsed}ms: {worktree_path}");
+            tracing::info!(
+                "[WORKTREE] remove step=creation-wait done in {elapsed}ms: {worktree_path}"
+            );
         }
         self.clear_links_and_node_modules(worktree_path, profile, deadline)
             .await;
@@ -510,7 +517,9 @@ impl Worktrees {
         let worktree_path = task_worktree_path_for(task, project_path, self.platform());
         if skip.is_some()
             || !self.exists(&worktree_path).await
-            || self.is_marked_for_another_task(&worktree_path, &task.id).await
+            || self
+                .is_marked_for_another_task(&worktree_path, &task.id)
+                .await
         {
             return false;
         }
@@ -578,7 +587,10 @@ impl Worktrees {
         let some_or_none = |is_some| if is_some { "some" } else { "none" };
         let tags = [
             ("profile", options.profile.as_str()),
-            ("timed_out", if failure.timed_out { "true" } else { "false" }),
+            (
+                "timed_out",
+                if failure.timed_out { "true" } else { "false" },
+            ),
             ("holders", some_or_none(!failure.holders.is_empty())),
             ("holder_tree", holder_tree_of(failure.holders)),
             ("refused", if attempt.refused { "true" } else { "false" }),
@@ -606,7 +618,8 @@ impl Worktrees {
             },
             ..ChokepointDetails::default()
         };
-        self.removal_reporter().report(&Caught::new(facts, None), details);
+        self.removal_reporter()
+            .report(&Caught::new(facts, None), details);
     }
 }
 
@@ -625,7 +638,9 @@ impl WorktreeManager {
                 .remove_remote_worktree(&**remote, worktree_path, options)
                 .await;
         }
-        let outcome = self.remove_worktree_internal(worktree_path, options).await?;
+        let outcome = self
+            .remove_worktree_internal(worktree_path, options)
+            .await?;
         if outcome.removed {
             self.worktrees.notify_removed(worktree_path).await;
         }
@@ -639,9 +654,12 @@ impl WorktreeManager {
         options: &WorktreeRemovalOptions,
         what: &str,
     ) -> bool {
-        let is_held = !options.own_creation && self.worktrees.is_worktree_creation_in_flight(worktree_path);
+        let is_held =
+            !options.own_creation && self.worktrees.is_worktree_creation_in_flight(worktree_path);
         if is_held {
-            tracing::warn!("[WORKTREE] {what} skipped: {worktree_path} (a creation is still setting it up)");
+            tracing::warn!(
+                "[WORKTREE] {what} skipped: {worktree_path} (a creation is still setting it up)"
+            );
         }
         is_held
     }
@@ -707,13 +725,17 @@ impl WorktreeManager {
             worktrees.clear_moved_worktree_links(&moved_to).await;
             let git_file = worktrees.platform().join(&[&moved_to, ".git"]);
             // Without it, no git command in the copy reaches the repository. It goes with the copy otherwise.
-            let _ = worktrees.on_disk(move |disk| disk.unlink_path(&git_file)).await;
+            let _ = worktrees
+                .on_disk(move |disk| disk.unlink_path(&git_file))
+                .await;
             let elapsed = started_at.elapsed().as_millis();
             tracing::info!("[WORKTREE] moved aside: {worktree_path} -> {moved_to} in {elapsed}ms");
         }
         let timeout = options.timeout.unwrap_or(GIT_REMOVAL_TIMEOUT);
         if let Err(error) = worktrees.prune(&self.project_path, timeout).await {
-            tracing::warn!("[WORKTREE] prune after moving {worktree_path} aside failed (non-fatal): {error}");
+            tracing::warn!(
+                "[WORKTREE] prune after moving {worktree_path} aside failed (non-fatal): {error}"
+            );
         }
         worktrees.notify_removed(worktree_path).await;
         Ok(true)
@@ -740,7 +762,9 @@ impl WorktreeManager {
         let started_at = Instant::now();
         let log_removed = || {
             let total = started_at.elapsed().as_millis();
-            tracing::info!("[WORKTREE] remove finished: {worktree_path} removed=true total={total}ms");
+            tracing::info!(
+                "[WORKTREE] remove finished: {worktree_path} removed=true total={total}ms"
+            );
         };
         tracing::info!(
             "[WORKTREE] remove start: {worktree_path} (profile={})",
@@ -776,7 +800,9 @@ impl WorktreeManager {
             timed_out = timed_out || attempt.timed_out;
         }
 
-        let holders = processes.holders(worktree_path, profile.scan_timeout()).await;
+        let holders = processes
+            .holders(worktree_path, profile.scan_timeout())
+            .await;
         // The folder stays, and so does git's note of it. The next prune takes it.
         let _ = worktrees.prune(&self.project_path, timeout).await;
         tracing::warn!(
@@ -826,7 +852,10 @@ impl WorktreeManager {
         let args = ["worktree", "remove", worktree_path, "--force"];
         let options = GitSpawnOptions::within(git_timeout_within(timeout, deadline));
         let git = worktrees.git();
-        match git.run_git_with_timeout(&self.project_path, &args, options).await {
+        match git
+            .run_git_with_timeout(&self.project_path, &args, options)
+            .await
+        {
             Ok(_) => return removed,
             Err(error) => tracing::info!(
                 "[WORKTREE] remove step=git-remove failed in {}ms, falling back to manual removal: {error}",
@@ -863,7 +892,9 @@ impl WorktreeManager {
             _ => (false, None),
         };
         let spawn_code = match &error {
-            WorktreeError::Git(kangentic_git_core::GitError::Spawn(failure)) => failure.code.clone(),
+            WorktreeError::Git(kangentic_git_core::GitError::Spawn(failure)) => {
+                failure.code.clone()
+            }
             _ => None,
         };
         // Node names the program that did not start as the path, and `spawn git` as the call.
@@ -878,9 +909,15 @@ impl WorktreeManager {
             removed: false,
             timed_out,
             refused: false,
-            errno: disk_error.map(|error| error.code().to_owned()).or(spawn_code),
+            errno: disk_error
+                .map(|error| error.code().to_owned())
+                .or(spawn_code),
             syscall: Some(removal_syscall_of(syscall)),
-            path_class: Some(removal_path_class_of(worktrees.platform(), worktree_path, path)),
+            path_class: Some(removal_path_class_of(
+                worktrees.platform(),
+                worktree_path,
+                path,
+            )),
         };
         let message = disk_error.map_or_else(|| error.to_string(), ToString::to_string);
         tracing::warn!(

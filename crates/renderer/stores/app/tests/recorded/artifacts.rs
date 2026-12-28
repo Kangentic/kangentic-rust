@@ -1,8 +1,8 @@
 //! The local artifacts.
 
 use kangentic_shared_types::{
-    ArtifactImportFileInput, ArtifactLinkCopy, ArtifactPublishing, ArtifactSendInput, ArtifactSendResult,
-    LocalArtifact, LocalArtifactsChangedEvent, Number, ViewerVersionRef,
+    ArtifactImportFileInput, ArtifactLinkCopy, ArtifactPublishing, ArtifactSendInput,
+    ArtifactSendResult, LocalArtifact, LocalArtifactsChangedEvent, Number, ViewerVersionRef,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::local_artifacts::{ArtifactSendOnItsWay, LocalArtifactsWindow};
@@ -44,17 +44,28 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
         "deleteVersion" => {
             or_error(store.delete_version(given.text(0), given.text(1), given.text(2), given.at(3)))
         }
-        "deletePreviousVersions" => {
-            or_error(store.delete_previous_versions(given.text(0), given.text(1), given.text(2), given.at(3)))
+        "deletePreviousVersions" => or_error(store.delete_previous_versions(
+            given.text(0),
+            given.text(1),
+            given.text(2),
+            given.at(3),
+        )),
+        "deleteArtifact" => {
+            or_error(store.delete_artifact(given.text(0), given.text(1), given.text(2)))
         }
-        "deleteArtifact" => or_error(store.delete_artifact(given.text(0), given.text(1), given.text(2))),
         "newCanvas" => or_error(store.new_canvas(given.text(0), given.text(1))),
         "loadStill" => later(store.load_still(given.text(0), &given.at(1), given.at(2))),
         "send" => or_error(store.send(given.text(0), given.text(1), &given.at(2))),
-        "endBuilding" => nothing(store.set(|state| state.end_building(given.text(0), given.text(1)))),
+        "endBuilding" => {
+            nothing(store.set(|state| state.end_building(given.text(0), given.text(1))))
+        }
         "applyBuildEnded" => nothing(store.set(|state| state.apply_build_ended(&given.at(0)))),
-        "beginSend" => nothing(store.set(|state| state.begin_send(given.text(0), send_of(&given.at(1))))),
-        "endSendPicture" => nothing(store.set(|state| state.end_send_picture(given.text(0), given.text(1)))),
+        "beginSend" => {
+            nothing(store.set(|state| state.begin_send(given.text(0), send_of(&given.at(1)))))
+        }
+        "endSendPicture" => {
+            nothing(store.set(|state| state.end_send_picture(given.text(0), given.text(1))))
+        }
         "endSend" => nothing(store.set(|state| state.end_send(given.text(0), given.text(1)))),
         "importFile" => {
             let work = store.import_file(given.text(0), given.text(1), given.at(2));
@@ -66,20 +77,33 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
             }))
         }
         "cancelImport" => or_error(store.cancel_import(given.text(0), given.text(1))),
-        "copyLink" => later(store.copy_link(given.text(0), given.text(1), given.text(2), given.flag(3))),
-        "publish" => or_error(store.publish(given.text(0), given.text(1), given.text(2), given.at(3))),
+        "copyLink" => {
+            later(store.copy_link(given.text(0), given.text(1), given.text(2), given.flag(3)))
+        }
+        "publish" => {
+            or_error(store.publish(given.text(0), given.text(1), given.text(2), given.at(3)))
+        }
         "applyPublishEnded" => nothing(store.set(|state| state.apply_publish_ended(&given.at(0)))),
-        "retakeOriginal" => later(store.retake_original(given.text(0), given.text(1), given.text(2))),
+        "retakeOriginal" => {
+            later(store.retake_original(given.text(0), given.text(1), given.text(2)))
+        }
         _ => return None,
     })
 }
 
 impl LocalArtifactsWindow for FakeWindow {
     fn list_artifacts(&self, task_id: &str, project_id: &str) -> Answer<Vec<LocalArtifact>> {
-        self.call("localArtifacts.list", vec![json!(task_id), json!(project_id)])
+        self.call(
+            "localArtifacts.list",
+            vec![json!(task_id), json!(project_id)],
+        )
     }
 
-    fn publishing_artifacts(&self, task_id: &str, project_id: &str) -> Answer<Vec<ArtifactPublishing>> {
+    fn publishing_artifacts(
+        &self,
+        task_id: &str,
+        project_id: &str,
+    ) -> Answer<Vec<ArtifactPublishing>> {
         self.call(
             "localArtifacts.publishing",
             vec![json!(task_id), json!(project_id)],
@@ -173,12 +197,22 @@ impl LocalArtifactsWindow for FakeWindow {
         )
     }
 
-    fn copy_artifact_link(&self, task_id: &str, url: &str, project_id: &str) -> Answer<ArtifactLinkCopy> {
+    fn copy_artifact_link(
+        &self,
+        task_id: &str,
+        url: &str,
+        project_id: &str,
+    ) -> Answer<ArtifactLinkCopy> {
         let arguments = vec![json!(task_id), json!(url), json!(project_id)];
         self.call("localArtifacts.snapshotOriginal", arguments)
     }
 
-    fn retake_artifact_original(&self, task_id: &str, artifact_id: &str, project_id: &str) -> Answer<()> {
+    fn retake_artifact_original(
+        &self,
+        task_id: &str,
+        artifact_id: &str,
+        project_id: &str,
+    ) -> Answer<()> {
         let arguments = vec![json!(task_id), json!(artifact_id), json!(project_id)];
         self.call("localArtifacts.retakeOriginal", arguments)
     }

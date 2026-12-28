@@ -4,7 +4,8 @@ use indexmap::IndexMap;
 use kangentic_shared_types::{
     KnowledgeGraphIndexCorpus, KnowledgeGraphIndexCorpusSummary, KnowledgeGraphIndexCounts,
     KnowledgeGraphIndexSummary, KnowledgeGraphSourceStatus, KnowledgeGraphSummaryCounts,
-    KnowledgeGraphSummaryCountsState, KnowledgeGraphSummaryStatus, Number, SummaryChoice, SummaryChoiceCount,
+    KnowledgeGraphSummaryCountsState, KnowledgeGraphSummaryStatus, Number, SummaryChoice,
+    SummaryChoiceCount,
 };
 use serde::Serialize;
 
@@ -91,7 +92,8 @@ pub fn sum_summary_counts(list: &[KnowledgeGraphSummaryCounts]) -> KnowledgeGrap
         if let Some(wait) = entry.retry_in_ms
             && entry.state == KnowledgeGraphSummaryCountsState::Retrying
         {
-            let soonest = retry_in_ms.map_or(wait.get(), |sooner| js::min(sooner.get(), wait.get()));
+            let soonest =
+                retry_in_ms.map_or(wait.get(), |sooner| js::min(sooner.get(), wait.get()));
             retry_in_ms = Some(soonest.into());
         }
     }
@@ -138,7 +140,10 @@ pub fn sum_index_counts(list: &[KnowledgeGraphIndexCounts]) -> KnowledgeGraphInd
 
 #[must_use]
 pub fn sum_index(list: &[KnowledgeGraphIndexSummary]) -> KnowledgeGraphIndexSummary {
-    let summaries: Vec<_> = list.iter().map(|summary| summary.summaries.clone()).collect();
+    let summaries: Vec<_> = list
+        .iter()
+        .map(|summary| summary.summaries.clone())
+        .collect();
     KnowledgeGraphIndexSummary {
         corpora: sum_corpora(list.iter().flat_map(|summary| &summary.corpora)),
         summaries: sum_summary_counts(&summaries),
@@ -156,7 +161,9 @@ fn waiting_chunks_of(entry: &KnowledgeGraphIndexCorpusSummary) -> Number {
 
 /// The corpora with passages that have no vector yet.
 #[must_use]
-pub fn waiting_corpora_of(corpora: &[KnowledgeGraphIndexCorpusSummary]) -> Vec<KnowledgeGraphIndexCorpus> {
+pub fn waiting_corpora_of(
+    corpora: &[KnowledgeGraphIndexCorpusSummary],
+) -> Vec<KnowledgeGraphIndexCorpus> {
     corpora
         .iter()
         .filter(|entry| waiting_chunks_of(entry) > 0.0)
@@ -166,7 +173,9 @@ pub fn waiting_corpora_of(corpora: &[KnowledgeGraphIndexCorpusSummary]) -> Vec<K
 
 /// The time `remaining` takes at a measured rate, or `None` without one.
 fn minutes_for(remaining: Number, per_minute: Option<Number>) -> Option<Number> {
-    per_minute.filter(|rate| *rate > 0.0).map(|rate| remaining / rate)
+    per_minute
+        .filter(|rate| *rate > 0.0)
+        .map(|rate| remaining / rate)
 }
 
 #[must_use]
@@ -275,7 +284,8 @@ mod tests {
     fn tells_how_far_a_corpus_is() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "source-status") {
             let index: KnowledgeGraphIndexCounts = case.argument(0);
-            let status = source_status_of(&index, case.argument(1), case.argument(2), case.argument(3));
+            let status =
+                source_status_of(&index, case.argument(1), case.argument(2), case.argument(3));
             case.assert_returns(&status);
         }
     }

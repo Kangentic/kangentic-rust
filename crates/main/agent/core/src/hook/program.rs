@@ -72,7 +72,10 @@ impl HookMachine for SystemHookMachine {
     }
 
     fn append(&self, path: &str, text: &str) -> io::Result<()> {
-        let mut file = std::fs::OpenOptions::new().append(true).create(true).open(path)?;
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)?;
         file.write_all(text.as_bytes())
     }
 
@@ -138,7 +141,10 @@ fn report_event(machine: &impl HookMachine, arguments: &[String], input: &str) {
             || path.clone(),
             |folder| format!("{folder}events-bridge.error.log"),
         );
-        let line = format!("{} {event_type} {message}\n", js::to_iso_string(machine.now()));
+        let line = format!(
+            "{} {event_type} {message}\n",
+            js::to_iso_string(machine.now())
+        );
         // There is nowhere left to say that the log failed.
         let _ = machine.append(&log, &line);
     };
@@ -174,23 +180,28 @@ fn approve_plan(
         Json::parse(&text).unwrap_or(Json::Null)
     };
     let answered = plan_approval_answer(spec, input, read_decision, milliseconds(machine.now()));
-    let approved = answered.map_err(|error| error.to_string()).and_then(|answer| {
-        // The marker first. Without it the app would show "needs you" for a call the CLI runs, so a marker that
-        // cannot be written leaves the prompt to the user.
-        if let Some(answer) = &answer
-            && !events_path.is_empty()
-        {
-            machine
-                .append(events_path, &format!("{}\n", answer.marker.stringify()))
-                .map_err(|error| file_error(&error, "open", Some(events_path)).message)?;
-        }
-        Ok(answer)
-    });
+    let approved = answered
+        .map_err(|error| error.to_string())
+        .and_then(|answer| {
+            // The marker first. Without it the app would show "needs you" for a call the CLI runs, so a marker that
+            // cannot be written leaves the prompt to the user.
+            if let Some(answer) = &answer
+                && !events_path.is_empty()
+            {
+                machine
+                    .append(events_path, &format!("{}\n", answer.marker.stringify()))
+                    .map_err(|error| file_error(&error, "open", Some(events_path)).message)?;
+            }
+            Ok(answer)
+        });
     match approved {
         Ok(Some(answer)) => return machine.print(&answer.reply),
         Ok(None) => {}
         Err(message) => {
-            let log = platform.join(&[&platform.dirname(decision_path), "plan-approval-bridge.error.log"]);
+            let log = platform.join(&[
+                &platform.dirname(decision_path),
+                "plan-approval-bridge.error.log",
+            ]);
             let line = format!("{} {message}\n", js::to_iso_string(machine.now()));
             // There is nowhere left to say that the log failed.
             let _ = machine.append(&log, &line);
@@ -234,7 +245,9 @@ pub fn run_script(
             approve_plan(machine, platform, arguments, text)?;
             None
         }
-        HookScript::BackgroundShellHint => input.and_then(|input| background_shell_hint_reply(first, &input)),
+        HookScript::BackgroundShellHint => {
+            input.and_then(|input| background_shell_hint_reply(first, &input))
+        }
         HookScript::BrowserPolicy => {
             input.and_then(|input| browser_policy_reply(first, &input, |path| machine.read(path)))
         }

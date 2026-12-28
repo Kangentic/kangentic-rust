@@ -7,7 +7,9 @@ use std::rc::Rc;
 use kangentic_accounts::report::caught_of;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_database::Stamps;
-use kangentic_db_repositories::{CappedColumnTask, RepositoryError, SessionRepository, TaskMoveRepository};
+use kangentic_db_repositories::{
+    CappedColumnTask, RepositoryError, SessionRepository, TaskMoveRepository,
+};
 use kangentic_pty_sessions::manager::EarlierRuns;
 use kangentic_pty_sessions::queue::{GatedInput, QueueGate, is_column_exempt};
 use kangentic_shared_types::{Number, Session};
@@ -39,7 +41,10 @@ pub trait OpenRecords {
     ///
     /// # Errors
     /// See [`OpenRecords::earlier_tool_totals`].
-    fn capped_tasks(&self, project_id: &str) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError>;
+    fn capped_tasks(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError>;
 
     /// `fillEarlierRunResultTokens` with `queued`, which begins with this call.
     fn fill_result_tokens(&self, project_id: &str, session_id: &str);
@@ -80,9 +85,13 @@ impl OpenRecords for RecordsInApp {
         }))
     }
 
-    fn capped_tasks(&self, project_id: &str) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
+    fn capped_tasks(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
         let database = self.databases.open(project_id);
-        let tasks = database.map(|database| TaskMoveRepository::new(&database).list_capped_column_tasks());
+        let tasks =
+            database.map(|database| TaskMoveRepository::new(&database).list_capped_column_tasks());
         tasks.transpose()
     }
 
@@ -99,7 +108,9 @@ impl OpenRecords for RecordsInApp {
 
 impl fmt::Debug for RecordsInApp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("RecordsInApp").finish_non_exhaustive()
+        formatter
+            .debug_struct("RecordsInApp")
+            .finish_non_exhaustive()
     }
 }
 
@@ -118,7 +129,10 @@ struct Limits {
 }
 
 impl ColumnCapacityReads for Limits {
-    fn list_capped_tasks(&self, project_id: &str) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
+    fn list_capped_tasks(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
         self.records.capped_tasks(project_id)
     }
 
@@ -129,7 +143,10 @@ impl ColumnCapacityReads for Limits {
 
 impl ClosedProjects {
     #[must_use]
-    pub fn new(records: Rc<dyn OpenRecords>, holders: impl Fn() -> Vec<ColumnHolder> + 'static) -> Self {
+    pub fn new(
+        records: Rc<dyn OpenRecords>,
+        holders: impl Fn() -> Vec<ColumnHolder> + 'static,
+    ) -> Self {
         let limits = Limits {
             records: Rc::clone(&records),
             holders: Box::new(holders),
@@ -143,7 +160,10 @@ impl ClosedProjects {
 
 impl EarlierRuns for ClosedProjects {
     fn read_tool_totals(&self, session: &Session) -> Result<ToolCallTotals, Caught> {
-        let isolated = session.isolated_swimlane_id.as_ref().and_then(Option::as_deref);
+        let isolated = session
+            .isolated_swimlane_id
+            .as_ref()
+            .and_then(Option::as_deref);
         let totals = self.records.earlier_tool_totals(session, isolated);
         let totals = totals.map_err(|error| caught_of(&error))?;
         Ok(totals.unwrap_or_else(|| ToolCallTotals {
@@ -154,7 +174,8 @@ impl EarlierRuns for ClosedProjects {
 
     fn fill_missing_result_tokens(&self, session: &Session) {
         if self.records.is_open(&session.project_id) {
-            self.records.fill_result_tokens(&session.project_id, &session.id);
+            self.records
+                .fill_result_tokens(&session.project_id, &session.id);
         }
     }
 }
@@ -195,6 +216,8 @@ impl QueueGate for ClosedProjects {
 
 impl fmt::Debug for ClosedProjects {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ClosedProjects").finish_non_exhaustive()
+        formatter
+            .debug_struct("ClosedProjects")
+            .finish_non_exhaustive()
     }
 }

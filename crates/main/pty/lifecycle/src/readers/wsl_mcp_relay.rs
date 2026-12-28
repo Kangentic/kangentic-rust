@@ -85,7 +85,10 @@ impl McpRelay {
         };
         let server = (self.server)();
         let (url, token) = match &server {
-            Some(server) => (on_server(requested, &server.base_url), server.token.as_str()),
+            Some(server) => (
+                on_server(requested, &server.base_url),
+                server.token.as_str(),
+            ),
             None => (requested_url.to_owned(), requested_token),
         };
         let answered = self.http.post(RelayPost {
@@ -173,10 +176,13 @@ fn on_server(mut requested: Url, server_base_url: &str) -> String {
 }
 
 fn is_timeout(error: &Caught) -> bool {
-    let is_named = |error: &Caught, name| error.is_error() && error.error().name.as_deref() == Some(name);
+    let is_named =
+        |error: &Caught, name| error.is_error() && error.error().name.as_deref() == Some(name);
     is_named(error, "TimeoutError")
         || (is_named(error, "AbortError")
-            && error.cause().is_some_and(|cause| is_named(cause, "TimeoutError")))
+            && error
+                .cause()
+                .is_some_and(|cause| is_named(cause, "TimeoutError")))
 }
 
 /// What a status means for the agent, with the status and the body as they came.
@@ -229,7 +235,9 @@ fn answer_lines(text: &str, content_type: &str) -> String {
     } else {
         vec![text.to_owned()]
     };
-    let payloads = messages.iter().filter_map(|message| parse_json(message).ok());
+    let payloads = messages
+        .iter()
+        .filter_map(|message| parse_json(message).ok());
     payloads
         .filter(is_json_rpc_payload)
         .map(|payload| format!("{}\n", js::stringify(&payload)))
@@ -269,7 +277,8 @@ fn messages_in(payload: &Value) -> &[Value] {
 
 fn is_json_rpc_payload(payload: &Value) -> bool {
     let messages = messages_in(payload);
-    let is_json_rpc = |message: &Value| message.get("jsonrpc").and_then(Value::as_str) == Some("2.0");
+    let is_json_rpc =
+        |message: &Value| message.get("jsonrpc").and_then(Value::as_str) == Some("2.0");
     !messages.is_empty() && messages.iter().all(is_json_rpc)
 }
 
@@ -345,7 +354,10 @@ impl RelayHttp for SystemRelayHttp {
                 "Request cannot be constructed from a URL that includes credentials: {}",
                 post.url
             );
-            return Box::pin(std::future::ready(Err(Caught::named("TypeError", &message))));
+            return Box::pin(std::future::ready(Err(Caught::named(
+                "TypeError",
+                &message,
+            ))));
         }
         let sending = self
             .0
@@ -399,7 +411,11 @@ fn node_failure(error: &reqwest::Error, message: &str, url: &str) -> Caught {
         }
         (Some(code), _) => ("Error", code, format!("read {code}")),
         // Node's words for a connection that ended early.
-        (None, _) => ("SocketError", "UND_ERR_SOCKET", "other side closed".to_owned()),
+        (None, _) => (
+            "SocketError",
+            "UND_ERR_SOCKET",
+            "other side closed".to_owned(),
+        ),
     };
     let cause = Caught::new(
         Facts {

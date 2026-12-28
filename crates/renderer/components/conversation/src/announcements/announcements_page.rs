@@ -17,7 +17,8 @@ use regex::Regex;
 use super::announcement_content::{AnnouncementLead, AnnouncementSections};
 use crate::app::{LayoutApp, use_layout_app};
 
-const SECTION_HEADING_CLASS: &str = "mb-2.5 text-xs font-semibold uppercase tracking-wider text-fg-faint";
+const SECTION_HEADING_CLASS: &str =
+    "mb-2.5 text-xs font-semibold uppercase tracking-wider text-fg-faint";
 
 fn entry_date(app: &LayoutApp, entry: &AnnouncementArchiveEntry) -> String {
     let published_at = entry.announcement.published_at.as_ref();
@@ -54,7 +55,8 @@ fn first_paragraph(body: &str) -> &str {
 
 /// Each link as its label: `/\[([^\]]+)\]\([^)]+\)/`.
 fn without_links(text: &str) -> String {
-    static LINK: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\([^)]+\)").ok());
+    static LINK: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\([^)]+\)").ok());
     LINK.as_ref().map_or_else(
         || text.to_owned(),
         |link| link.replace_all(text, "$1").into_owned(),
@@ -96,7 +98,11 @@ fn LatestCard(entry: AnnouncementArchiveEntry) -> Element {
 
 /// One from before, which shows its whole text after a click.
 #[component]
-fn EarlierCard(entry: AnnouncementArchiveEntry, expanded: bool, ontoggle: Callback<String>) -> Element {
+fn EarlierCard(
+    entry: AnnouncementArchiveEntry,
+    expanded: bool,
+    ontoggle: Callback<String>,
+) -> Element {
     let date = entry_date(&use_layout_app(), &entry);
     let unread = entry.read_at.is_none();
     let announcement = entry.announcement;
@@ -108,7 +114,11 @@ fn EarlierCard(entry: AnnouncementArchiveEntry, expanded: bool, ontoggle: Callba
         "border-edge"
     };
     let span = if expanded { "col-span-full" } else { "" };
-    let room = if expanded { "px-8 pb-4 pt-5" } else { "px-5 py-4" };
+    let room = if expanded {
+        "px-8 pb-4 pt-5"
+    } else {
+        "px-5 py-4"
+    };
     let title_look = match (expanded, unread) {
         (true, _) => "text-xl text-fg",
         (false, true) => "text-[15px] text-fg",
@@ -158,7 +168,8 @@ pub fn AnnouncementsPage() -> Element {
     let app = use_layout_app();
     let history = use_store(app.announcements.store(), |state| state.history.clone());
     let expanded_id = use_store(app.announcements.store(), |state| state.expanded_id.clone());
-    let status_bar_visible = use_store(app.configs.store(), |state| state.config.status_bar_visible);
+    let status_bar_visible =
+        use_store(app.configs.store(), |state| state.config.status_bar_visible);
     use_document_bubble(true, "keydown", {
         let app = app.clone();
         move |event| {

@@ -126,7 +126,8 @@ impl Program {
     /// Whether the main window is there and minimized.
     #[must_use]
     pub fn is_window_minimized(&self) -> bool {
-        self.main_window().is_some_and(|window| window.is_minimized())
+        self.main_window()
+            .is_some_and(|window| window.is_minimized())
     }
 
     /// `getPreviewTaskTitle()`: the title of the task whose worktree this preview shows.
@@ -164,7 +165,8 @@ impl Program {
     }
 
     fn pop_out_hooks(&self) -> PopOutHooks {
-        let (opened, prewarm, background) = (self.this.clone(), self.this.clone(), self.this.clone());
+        let (opened, prewarm, background) =
+            (self.this.clone(), self.this.clone(), self.this.clone());
         PopOutHooks {
             on_open_set_changed: Box::new(move |keys| {
                 if let Some(window) = opened.upgrade().and_then(|program| program.main_window()) {
@@ -172,9 +174,9 @@ impl Program {
                 }
             }),
             can_prewarm: Box::new(move || {
-                prewarm
-                    .upgrade()
-                    .is_some_and(|program| program.main_window().is_some() && !program.shutdown.is_set())
+                prewarm.upgrade().is_some_and(|program| {
+                    program.main_window().is_some() && !program.shutdown.is_set()
+                })
             }),
             stay_in_background: self.opens_in_background().then(|| {
                 Box::new(move || {
@@ -336,7 +338,9 @@ impl Program {
                 Ok(project)
             });
             opened.unwrap_or_else(|error| {
-                if error.to_string().contains(ipc::PROJECT_PATH_MISSING_PREFIX) && !window.is_destroyed() {
+                if error.to_string().contains(ipc::PROJECT_PATH_MISSING_PREFIX)
+                    && !window.is_destroyed()
+                {
                     let resolve = |path: &str| program.facts.platform.resolve(&[path]);
                     let last = app.last_opened_project();
                     if let Some(last) = last.filter(|last| resolve(&last.path) == resolve(&path)) {
@@ -352,7 +356,9 @@ impl Program {
     /// A preview never opens the worktree it runs in. It opens a new project made of it, and a second one stands beside.
     fn open_preview(&self, folder: String) -> LocalBoxFuture<'static, Option<Project>> {
         if !self.app.is_registered() {
-            tracing::error!("[DEV] Preview has no IPC context; opening no project rather than the worktree");
+            tracing::error!(
+                "[DEV] Preview has no IPC context; opening no project rather than the worktree"
+            );
             return Box::pin(std::future::ready(None));
         }
         let first = self
@@ -415,12 +421,14 @@ impl Program {
             return;
         };
         let least = match event {
-            WindowEvent::Key(_) | WindowEvent::ReadyToShow | WindowEvent::Moved | WindowEvent::Resized => {
-                Made::Frame
-            }
-            WindowEvent::Closes | WindowEvent::Closed | WindowEvent::Blurred | WindowEvent::SessionEnds => {
-                Made::End
-            }
+            WindowEvent::Key(_)
+            | WindowEvent::ReadyToShow
+            | WindowEvent::Moved
+            | WindowEvent::Resized => Made::Frame,
+            WindowEvent::Closes
+            | WindowEvent::Closed
+            | WindowEvent::Blurred
+            | WindowEvent::SessionEnds => Made::End,
             WindowEvent::ContextMenu(_) | WindowEvent::RendererGone { .. } => Made::Page,
             WindowEvent::FinishedLoading => Made::All,
         };
@@ -441,7 +449,8 @@ impl Program {
                     .run(Step::DestroyLanes)
                     .and_then(|()| self.run(Step::DestroyPopOuts));
                 if let Err(error) = destroyed {
-                    self.uncaught.report(UncaughtSource::Exception, &*error, false);
+                    self.uncaught
+                        .report(UncaughtSource::Exception, &*error, false);
                 }
             }
             WindowEvent::Blurred => {
@@ -467,7 +476,9 @@ impl Program {
                 };
                 self.app.show_context_menu(window, kind, &click);
             }
-            WindowEvent::RendererGone { reason, exit_code } => self.renderer_gone(&reason, exit_code),
+            WindowEvent::RendererGone { reason, exit_code } => {
+                self.renderer_gone(&reason, exit_code)
+            }
             WindowEvent::FinishedLoading => self.finished_loading(open, window),
         }
     }
@@ -534,7 +545,8 @@ impl Program {
         if self.reload_gate.try_reload(self.now()) {
             self.run_in_event(Step::ArmWindowReload);
             if let Err(error) = window.load_page() {
-                self.uncaught.report(UncaughtSource::Exception, &*error, false);
+                self.uncaught
+                    .report(UncaughtSource::Exception, &*error, false);
             }
             return;
         }
@@ -546,7 +558,9 @@ impl Program {
             .show_message(Some(&window), self.renderer_gone_message(reason));
         self.tasks.spawn(Box::pin(async move {
             if let Err(error) = shown.await {
-                tracing::error!("[APP] Failed to show the renderer-recovery-failed dialog: {error}");
+                tracing::error!(
+                    "[APP] Failed to show the renderer-recovery-failed dialog: {error}"
+                );
             }
         }));
     }
@@ -616,7 +630,8 @@ impl Program {
             return;
         }
         let first_opened = self.boot_settle.first_work_done();
-        self.activation_work.set(Some(self.boot_settle.track_work()));
+        self.activation_work
+            .set(Some(self.boot_settle.track_work()));
         let program = self.this.clone();
         let timer = self.timers.after(ACTIVATE_ALL_PROJECTS_DELAY, move || {
             if let Some(program) = program.upgrade() {

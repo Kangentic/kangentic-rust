@@ -78,7 +78,11 @@ pub fn hex_to_hsva(hex: &str) -> Hsva {
     };
     Hsva {
         hue: 60.0 * if sixth < 0.0 { sixth + 6.0 } else { sixth },
-        saturation: if most > 0.0 { spread / most * 100.0 } else { 0.0 },
+        saturation: if most > 0.0 {
+            spread / most * 100.0
+        } else {
+            0.0
+        },
         brightness: most / 255.0 * 100.0,
         opacity,
     }

@@ -102,7 +102,10 @@ impl McpServerMessages {
     pub async fn check_connection(&self, is_explicit: bool) -> McpConnectionCheck {
         let parts = &self.parts;
         let path = parts.open.path().filter(|path| !path.is_empty());
-        let config = path.map_or_else(|| parts.settings.global(), |path| parts.settings.effective(&path));
+        let config = path.map_or_else(
+            || parts.settings.global(),
+            |path| parts.settings.effective(&path),
+        );
         let checked = parts.checks.check(ConnectionQuestion {
             project_id: parts.open.id(),
             distros: parts.checks.distros_of(&config.agent.cli_paths),
@@ -129,7 +132,9 @@ impl McpServerMessages {
 
 impl fmt::Debug for McpServerParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("McpServerParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("McpServerParts")
+            .finish_non_exhaustive()
     }
 }
 

@@ -6,11 +6,15 @@ use futures_util::FutureExt as _;
 use kangentic_agent_common::files::{FileIdentity, FileStat, Files};
 use kangentic_agent_launch::hooks::HookNodeState;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportDetails};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointReporter, ErrorReports, ReportDetails,
+};
 use kangentic_port_fixtures::load;
 use kangentic_pty_lifecycle::lifecycle::deferred_kill::DeferredKillRegistry;
 use kangentic_pty_lifecycle::lifecycle::first_output_tracker::FirstOutputWaits;
-use kangentic_pty_lifecycle::lifecycle::session_file_manager::{SessionFileManager, SessionReaders};
+use kangentic_pty_lifecycle::lifecycle::session_file_manager::{
+    SessionFileManager, SessionReaders,
+};
 use kangentic_pty_lifecycle::main_thread::{MainThread, SessionFiles, Tasks as _};
 use kangentic_pty_lifecycle::pty_handle::{PtyDisposable, PtyExitedError, PtyId, PtyKillError};
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatches, WatchEvent};
@@ -79,8 +83,11 @@ impl PtyHandle for FakePty {
     }
 
     fn write(&self, data: &str) {
-        self.log
-            .note(format!("write {} {}", self.name, js::stringify(&json!(data))));
+        self.log.note(format!(
+            "write {} {}",
+            self.name,
+            js::stringify(&json!(data))
+        ));
     }
 
     fn resize(&self, _: u32, _: u32) -> Result<(), PtyExitedError> {
@@ -298,7 +305,9 @@ impl Row {
         if self.no_terminal {
             session.pty.take();
         }
-        let now = self.alt_screen_ago.map(|ago| log.timers_now() - f64::from(ago));
+        let now = self
+            .alt_screen_ago
+            .map(|ago| log.timers_now() - f64::from(ago));
         session.alt_screen_entered_at.set(now);
         session.pty_disposables.replace(self.disposables(log));
         session

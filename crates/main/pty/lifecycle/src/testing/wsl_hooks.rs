@@ -15,12 +15,17 @@ use tokio::sync::oneshot;
 use super::log::StoryLog;
 use super::main_thread::FakeMain;
 use super::reports::session_manager_reporter;
-use crate::readers::wsl_hook_inbox::{HookBridges, HookEvent, PlanApproval, PlanApprovalQuestion, WslHooks};
+use crate::readers::wsl_hook_inbox::{
+    HookBridges, HookEvent, PlanApproval, PlanApprovalQuestion, WslHooks,
+};
 use crate::readers::wsl_mcp_relay::{McpRelay, RelayAnswer, RelayHttp, RelayPost};
 
 /// A time as the recordings write it.
 fn whole(milliseconds: f64) -> Value {
-    #[expect(clippy::cast_possible_truncation, reason = "a time is a whole number here")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a time is a whole number here"
+    )]
     let whole = milliseconds as i64;
     json!(whole)
 }
@@ -67,7 +72,10 @@ impl HookBridges for LoggingBridges {
         self.reply("edit", encoded_spec, input)
     }
 
-    fn plan_approval(&self, question: &PlanApprovalQuestion<'_>) -> Result<Option<PlanApproval>, Caught> {
+    fn plan_approval(
+        &self,
+        question: &PlanApprovalQuestion<'_>,
+    ) -> Result<Option<PlanApproval>, Caught> {
         let now = whole(question.now_ms);
         self.0.push(json!([
             "plan",

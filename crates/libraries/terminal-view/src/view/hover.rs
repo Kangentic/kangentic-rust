@@ -124,7 +124,11 @@ impl View {
         };
         let top = self.content().buffer().display_top;
         // A frame from the first row on is most likely a scroll, so links above the view go too.
-        let first = if rows.first == 0 { 0 } else { rows.first + 1 + top };
+        let first = if rows.first == 0 {
+            0
+        } else {
+            rows.first + 1 + top
+        };
         let last = top + 1 + rows.last;
         if found.link.start.y < first || found.link.end.y > last {
             return;

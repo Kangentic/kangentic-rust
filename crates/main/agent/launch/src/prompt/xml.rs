@@ -114,7 +114,10 @@ pub struct HandoffXmlInput {
 /// What an agent is told when it takes over from another one.
 #[must_use]
 pub fn build_handoff_xml(input: &HandoffXmlInput) -> String {
-    let session_file_path = input.session_file_path.as_deref().filter(|path| !path.is_empty());
+    let session_file_path = input
+        .session_file_path
+        .as_deref()
+        .filter(|path| !path.is_empty());
     let mut lines = vec![format!(
         "You are continuing work on this task that was previously handled by {}.",
         input.source_display_name

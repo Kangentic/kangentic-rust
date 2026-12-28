@@ -43,7 +43,9 @@ fn unescape_css(text: &str) -> String {
             match (u16::try_from(point), char::from_u32(point)) {
                 (Ok(0), _) | (Err(_), None) => units.push(0xfffd),
                 (Ok(unit), _) => units.push(unit),
-                (Err(_), Some(character)) => units.extend(character.encode_utf16(&mut [0; 2]).iter()),
+                (Err(_), Some(character)) => {
+                    units.extend(character.encode_utf16(&mut [0; 2]).iter())
+                }
             }
             continue;
         }
@@ -61,14 +63,21 @@ fn opens_url(css: &[char], index: usize) -> bool {
         .get(index..index + 4)
         .is_some_and(|word| word.iter().collect::<String>().eq_ignore_ascii_case("url("));
     let before = index.checked_sub(1).map(|before| css[before]);
-    is_url && !before.is_some_and(|before| before.is_ascii_alphanumeric() || matches!(before, '_' | '-'))
+    is_url
+        && !before
+            .is_some_and(|before| before.is_ascii_alphanumeric() || matches!(before, '_' | '-'))
 }
 
 /// The pieces of a stylesheet, in order. A string or an address with no end is text.
 #[must_use]
 pub fn css_pieces(css: &str) -> Vec<CssPiece> {
     let css: Vec<char> = css.chars().collect();
-    let part = |start: usize, end: usize| css.get(start..end).unwrap_or_default().iter().collect::<String>();
+    let part = |start: usize, end: usize| {
+        css.get(start..end)
+            .unwrap_or_default()
+            .iter()
+            .collect::<String>()
+    };
     let mut pieces = Vec::new();
     let close_text = |pieces: &mut Vec<CssPiece>, start: usize, end: usize| {
         if end > start {
@@ -87,7 +96,9 @@ pub fn css_pieces(css: &str) -> Vec<CssPiece> {
             }
             '/' if css.get(index + 1) == Some(&'*') => {
                 close_text(&mut pieces, text_start, index);
-                let end = css[index + 2..].windows(2).position(|pair| pair == ['*', '/']);
+                let end = css[index + 2..]
+                    .windows(2)
+                    .position(|pair| pair == ['*', '/']);
                 index = end.map_or(css.len(), |end| index + 2 + end + 2);
                 pieces.push(CssPiece::Comment);
                 text_start = index;
@@ -103,7 +114,10 @@ pub fn css_pieces(css: &str) -> Vec<CssPiece> {
             }
             'u' | 'U' if opens_url(&css, index) => {
                 let mut start = index + 4;
-                while css.get(start).is_some_and(|character| js::is_space(*character)) {
+                while css
+                    .get(start)
+                    .is_some_and(|character| js::is_space(*character))
+                {
                     start += 1;
                 }
                 let quoted = matches!(css.get(start), Some('"' | '\''));
@@ -113,7 +127,9 @@ pub fn css_pieces(css: &str) -> Vec<CssPiece> {
                     (end - 1, after.map(|after| end + after))
                 } else {
                     let mut close = start;
-                    while let Some(character) = css.get(close).filter(|character| **character != ')') {
+                    while let Some(character) =
+                        css.get(close).filter(|character| **character != ')')
+                    {
                         close += if *character == '\\' { 2 } else { 1 };
                     }
                     (close, Some(close).filter(|close| *close < css.len()))
@@ -162,7 +178,9 @@ pub fn css_text(pieces: &[CssPiece]) -> String {
 pub fn closed_css_text(pieces: &[CssPiece]) -> String {
     let mut open: usize = 0;
     for piece in pieces {
-        let CssPiece::Text { text } = piece else { continue };
+        let CssPiece::Text { text } = piece else {
+            continue;
+        };
         for character in text.chars() {
             match character {
                 '{' => open += 1,
@@ -194,7 +212,9 @@ pub async fn with_imports_read<Failure>(
         let next = pieces.get(index).cloned();
         let opening = match (&piece, &next) {
             (CssPiece::Text { text }, Some(CssPiece::String { .. } | CssPiece::Url { .. })) => {
-                let import = OPENS_IMPORT.find(text).map(|found| (text, found.start(), true));
+                let import = OPENS_IMPORT
+                    .find(text)
+                    .map(|found| (text, found.start(), true));
                 let is_string = matches!(next, Some(CssPiece::String { .. }));
                 let charset = || OPENS_CHARSET.find(text).filter(|_| is_string);
                 import.or_else(|| charset().map(|found| (text, found.start(), false)))

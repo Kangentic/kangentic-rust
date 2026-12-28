@@ -5,13 +5,16 @@ use kangentic_agent_common::agent::cli_target::{
     CliPlace, SshCliPlace, host_path_for_target, is_same_cli_place, place_of_record,
 };
 use kangentic_agent_common::shared::paths::is_same_path;
-use kangentic_agent_launch::disk::{FileState, file_state_of, is_confirmed_missing, names_a_file_here};
+use kangentic_agent_launch::disk::{
+    FileState, file_state_of, is_confirmed_missing, names_a_file_here,
+};
 use kangentic_protocol::wire::json_value::parse_json;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ConversationGoneRefusal, Number, OrUnknown, ResumeEvidenceSummary, ResumeEvidenceSummaryAgentReport,
-    ResumeEvidenceSummaryCwd, ResumeEvidenceSummaryTranscript, ResumeEvidenceSummaryTurns,
-    ResumeTranscriptFacts, ResumedSessionEnd, SessionRecord, SessionRecordStatus, SuspendedBy,
+    ConversationGoneRefusal, Number, OrUnknown, ResumeEvidenceSummary,
+    ResumeEvidenceSummaryAgentReport, ResumeEvidenceSummaryCwd, ResumeEvidenceSummaryTranscript,
+    ResumeEvidenceSummaryTurns, ResumeTranscriptFacts, ResumedSessionEnd, SessionRecord,
+    SessionRecordStatus, SuspendedBy,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -168,7 +171,9 @@ pub async fn assess_resume_conversation_with_evidence(
         agent_report: known
             .first_report
             .as_ref()
-            .map_or(ResumeEvidenceSummaryAgentReport::None, |report| report.source),
+            .map_or(ResumeEvidenceSummaryAgentReport::None, |report| {
+                report.source
+            }),
         transcript: match checked_transcript {
             Some(_) => ResumeEvidenceSummaryTranscript::Unknown,
             None => ResumeEvidenceSummaryTranscript::NotReported,
@@ -190,7 +195,11 @@ pub async fn assess_resume_conversation_with_evidence(
     if let (Some(place), Some(row)) = (spawn_place, place_row)
         && !is_same_cli_place(row.cli_target.as_deref(), place)
     {
-        let verdict = if known.had_turns { Expired } else { NeverStarted };
+        let verdict = if known.had_turns {
+            Expired
+        } else {
+            NeverStarted
+        };
         return assessed(verdict, Some(evidence), false);
     }
     let never_started = if known.had_turns {
@@ -207,7 +216,9 @@ pub async fn assess_resume_conversation_with_evidence(
             return assessed(NeverStarted, Some(evidence), mark.prompt_owed);
         }
         let is_gone = match on_host {
-            Some(place) => is_gone_on_host(agent, agent_session_id, &known.reported_host_paths, place).await,
+            Some(place) => {
+                is_gone_on_host(agent, agent_session_id, &known.reported_host_paths, place).await
+            }
             None => false,
         };
         return match (is_gone, known.had_turns) {
@@ -242,7 +253,9 @@ pub async fn assess_resume_conversation_with_evidence(
             return assessed(Unknown, Some(evidence), false);
         }
         return match &known.first_report {
-            Some(report) if report.transcript_path.is_empty() => assessed(Unknown, Some(evidence), false),
+            Some(report) if report.transcript_path.is_empty() => {
+                assessed(Unknown, Some(evidence), false)
+            }
             Some(_) => assessed(NeverStarted, Some(evidence), false),
             None => match prove_gone(agent, gone).await {
                 ConversationProof::Gone => assessed(NeverStarted, Some(evidence), true),
@@ -296,7 +309,10 @@ struct NeverStartedMark {
     prompt_owed: bool,
 }
 
-fn never_started_by_mark(records: &[LineageRecord], agent_session_id: &str) -> Option<NeverStartedMark> {
+fn never_started_by_mark(
+    records: &[LineageRecord],
+    agent_session_id: &str,
+) -> Option<NeverStartedMark> {
     let retiring = records.first().and_then(LineageRecord::row);
     if retiring.is_some_and(|record| given(record.launch_failed_at.as_deref()).is_some()) {
         return Some(NeverStartedMark { prompt_owed: false });
@@ -314,7 +330,8 @@ async fn is_gone_on_host(
     if place.files.is_none() || reported_host_paths.is_empty() {
         return false;
     }
-    let Some(proof) = agent.prove_conversation_gone_on_host(agent_session_id, reported_host_paths, place)
+    let Some(proof) =
+        agent.prove_conversation_gone_on_host(agent_session_id, reported_host_paths, place)
     else {
         return false;
     };
@@ -419,7 +436,9 @@ impl Lineage<'_> {
                 continue;
             };
             known.had_turns |= report.had_turns;
-            let transcript_path = given(Some(&report.transcript_path)).map(here).unwrap_or_default();
+            let transcript_path = given(Some(&report.transcript_path))
+                .map(here)
+                .unwrap_or_default();
             add_path(&mut known.reported_paths, transcript_path.clone());
             if on_host {
                 add_path(&mut known.reported_host_paths, report.transcript_path);
@@ -433,13 +452,18 @@ impl Lineage<'_> {
     }
 
     /// What the files of one session say: its status line, or else its hooks.
-    async fn report_of(&self, record_id: &str) -> Option<(ResumeEvidenceSummaryAgentReport, SessionReport)> {
+    async fn report_of(
+        &self,
+        record_id: &str,
+    ) -> Option<(ResumeEvidenceSummaryAgentReport, SessionReport)> {
         let status_file = self.agent.status_file()?;
         let paths = self.disk.output_paths(self.project_path, record_id);
         let status = self.disk.read_text(paths.status_output_path).await;
         let status = status.and_then(|status| {
             let usage = status_file.parse_status(&status)?;
-            let is_other = usage.session_id.is_some_and(|id| id != self.agent_session_id);
+            let is_other = usage
+                .session_id
+                .is_some_and(|id| id != self.agent_session_id);
             let transcript_path = usage
                 .transcript_path
                 .filter(|path| !path.is_empty() && !is_other)?;
@@ -478,7 +502,10 @@ pub fn owed_prompt_of(lineage: &[LineageRecord]) -> Option<&str> {
 }
 
 /// The session that began the conversation.
-fn minting_record<'a>(records: &'a [LineageRecord], agent_session_id: &str) -> Option<&'a SessionRecord> {
+fn minting_record<'a>(
+    records: &'a [LineageRecord],
+    agent_session_id: &str,
+) -> Option<&'a SessionRecord> {
     let rows = records.iter().filter_map(LineageRecord::row);
     rows.filter(|row| row.agent_session_id.as_deref() == Some(agent_session_id))
         .reduce(|minting, row| {
@@ -531,7 +558,11 @@ fn row_had_turns(record: &SessionRecord) -> bool {
 /// What a session's hooks say. Any hook but a start or an end means that the agent had a turn.
 fn session_start_report(events: &str, record_id: &str) -> Option<SessionReport> {
     let mut transcript_path = None;
-    for line in events.split('\n').map(js::trim).filter(|line| !line.is_empty()) {
+    for line in events
+        .split('\n')
+        .map(js::trim)
+        .filter(|line| !line.is_empty())
+    {
         let Ok(event) = parse_json(line) else {
             continue;
         };
@@ -543,7 +574,10 @@ fn session_start_report(events: &str, record_id: &str) -> Option<SessionReport> 
             );
             return None;
         }
-        let kind = event.get("type").and_then(Value::as_str).unwrap_or_default();
+        let kind = event
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         match kind {
             "session_end" => {}
             "session_start" if transcript_path.is_none() => {

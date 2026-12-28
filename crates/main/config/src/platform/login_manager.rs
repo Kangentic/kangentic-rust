@@ -85,7 +85,8 @@ impl LoginManager {
     }
 
     async fn hold_up_sleep(&self) -> Option<OwnedFd> {
-        self.hold_up("sleep", "Application cleanup before suspend").await
+        self.hold_up("sleep", "Application cleanup before suspend")
+            .await
     }
 
     /// `Inhibit`, which holds until its descriptor is closed.
@@ -93,7 +94,10 @@ impl LoginManager {
         let program = std::env::current_exe().ok();
         let program = program.as_ref().and_then(|program| program.file_name());
         let who = program.unwrap_or_default().to_string_lossy();
-        let asked = self.manager.call("Inhibit", &(what, &*who, why, "delay")).await;
+        let asked = self
+            .manager
+            .call("Inhibit", &(what, &*who, why, "delay"))
+            .await;
         asked
             .inspect_err(|error| {
                 tracing::warn!("[power] the computer does not wait before a {what}: {error}")

@@ -105,7 +105,9 @@ fn how_far_a_build_is() {
     for case in load("build-progress-row") {
         let progress: Option<KnowledgeGraphBuildProgress> = case.argument(0);
         let row = build_progress_row(progress.as_ref());
-        case.assert_returns(&json!({ "label": row.label, "value": row.value, "percent": row.percent }));
+        case.assert_returns(
+            &json!({ "label": row.label, "value": row.value, "percent": row.percent }),
+        );
     }
 }
 
@@ -162,7 +164,8 @@ fn what_is_selected() {
 fn which_projects_show() {
     for case in load("projects-picker") {
         let (projects, open_project_id): (Value, Value) = (case.argument(0), case.argument(1));
-        let (selected_ids, pending_ids): (Vec<String>, Vec<String>) = (case.argument(2), case.argument(3));
+        let (selected_ids, pending_ids): (Vec<String>, Vec<String>) =
+            (case.argument(2), case.argument(3));
         assert_drawn(&case, move || {
             rsx! {
                 ShownPicker {

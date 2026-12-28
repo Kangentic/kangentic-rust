@@ -1,5 +1,8 @@
 //! The archive of the conversations, step by step beside the original.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -10,7 +13,8 @@ use common::agents::World as Agents;
 use common::{RecordedStamps, Shared, Timeline, query};
 use kangentic_port_fixtures::load;
 use kangentic_retrieval_worker::archive::{
-    ArchiveReader, ArchivedConversation, TranscriptArchive, archive_row_line_start, read_archived_page,
+    ArchiveReader, ArchivedConversation, TranscriptArchive, archive_row_line_start,
+    read_archived_page,
 };
 use serde_json::{Value, json};
 
@@ -22,7 +26,8 @@ struct World {
 
 impl World {
     fn rows(&self, sql: &str) -> Value {
-        self.database.on(|connection| query(connection, sql).unwrap())
+        self.database
+            .on(|connection| query(connection, sql).unwrap())
     }
 
     #[expect(clippy::panic, reason = "a step the test does not know")]
@@ -52,10 +57,16 @@ impl World {
                     asked.set(asked.get() + 1);
                     asked.get() <= bytes(1)
                 };
-                let sweep = self.archive.sweep(project(2), &should_continue).await.unwrap();
+                let sweep = self
+                    .archive
+                    .sweep(project(2), &should_continue)
+                    .await
+                    .unwrap();
                 json!([{ "archived": sweep.archived, "purged": sweep.purged }, asked.get()])
             }
-            "state" => self.rows("SELECT * FROM transcript_archive_state ORDER BY agent_session_id"),
+            "state" => {
+                self.rows("SELECT * FROM transcript_archive_state ORDER BY agent_session_id")
+            }
             "rows" => self.rows(
                 "SELECT agent_session_id, row_start, piece, piece_count, source_end, entry_count
                  FROM transcript_archive_rows ORDER BY agent_session_id, row_start, piece",
@@ -66,12 +77,19 @@ impl World {
                 let read = reader.conversation(&self.database, text(1).unwrap(), bytes(2));
                 let read = read.await.unwrap();
                 let last = self.last_read.replace(read.clone());
-                let is_kept = matches!((&read, &last), (Some(read), Some(last)) if Arc::ptr_eq(read, last));
-                json!(read.map(|read| (read.entries.to_vec(), read.starts_at, read.total_bytes, is_kept)))
+                let is_kept =
+                    matches!((&read, &last), (Some(read), Some(last)) if Arc::ptr_eq(read, last));
+                json!(read.map(|read| (
+                    read.entries.to_vec(),
+                    read.starts_at,
+                    read.total_bytes,
+                    is_kept
+                )))
             }
             "page" => {
                 let direction = serde_json::from_value(step[2].clone()).unwrap();
-                let page = read_archived_page(&self.database, text(1).unwrap(), direction, bytes(3));
+                let page =
+                    read_archived_page(&self.database, text(1).unwrap(), direction, bytes(3));
                 json!(page.await.unwrap().map(|page| json!({
                     "entries": page.entries,
                     "revision": page.revision,
@@ -94,7 +112,11 @@ impl World {
 async fn archives_and_reads_back() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "archive") {
         let (database, agents) = (Shared::project(), Agents::default());
-        database.on(|connection| connection.execute_batch("PRAGMA foreign_keys = OFF").unwrap());
+        database.on(|connection| {
+            connection
+                .execute_batch("PRAGMA foreign_keys = OFF")
+                .unwrap()
+        });
         let world = World {
             archive: TranscriptArchive {
                 databases: database.clone(),

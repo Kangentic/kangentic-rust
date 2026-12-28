@@ -13,16 +13,18 @@ use indexmap::{IndexMap, IndexSet};
 use jiff::tz::TimeZone;
 use kangentic_agent_common::agent::cli_target::parse_stored_cli_target;
 use kangentic_db_repositories::{
-    EarlierRunRecord, RecordSessionUsageInput, RepositoryError, SessionMetricsInput, SessionRepository,
-    ToolCallTotals, UsageHistoryRepository, parse_tool_breakdown,
+    EarlierRunRecord, RecordSessionUsageInput, RepositoryError, SessionMetricsInput,
+    SessionRepository, ToolCallTotals, UsageHistoryRepository, parse_tool_breakdown,
 };
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call};
+use kangentic_retrieval_index::calls::{
+    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::is_context_occupancy_known;
 use kangentic_shared_types::{
-    Number, PerToolStat, Session, SessionRecord, SessionUsage, StoredCliTarget, TranscriptToolCounts,
-    TranscriptUsage,
+    Number, PerToolStat, Session, SessionRecord, SessionUsage, StoredCliTarget,
+    TranscriptToolCounts, TranscriptUsage,
 };
 use kangentic_transition_engine::injection_plan::EffortReports;
 use kangentic_usage_stats::{merge_tool_breakdowns, sum_tool_result_tokens};
@@ -56,7 +58,10 @@ pub trait MeteredSessions: Sessions + EffortReports {
 
 /// What the search worker can read in the transcripts of an agent.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[expect(clippy::struct_excessive_bools, reason = "each is an ability of its own")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an ability of its own"
+)]
 pub struct TranscriptReads {
     pub agent: String,
     pub session_type: String,
@@ -244,7 +249,13 @@ impl SessionMetrics {
     ) {
         let database = self.parts.repos.databases.get(project_id);
         let captured = database.map_err(Failure::from).and_then(|database| {
-            self.capture(&database, session_id, record_id, session_started_at, session_type)
+            self.capture(
+                &database,
+                session_id,
+                record_id,
+                session_started_at,
+                session_type,
+            )
         });
         self.report_capture(captured, "metrics_capture");
     }
@@ -319,8 +330,13 @@ impl SessionMetrics {
         )
     }
 
-    fn record_usage(&self, database: &Connection, input: RecordSessionUsageInput) -> Result<(), Failure> {
-        UsageHistoryRepository::new(database, &*self.parts.repos.stamps).record_session_usage(&input)?;
+    fn record_usage(
+        &self,
+        database: &Connection,
+        input: RecordSessionUsageInput,
+    ) -> Result<(), Failure> {
+        UsageHistoryRepository::new(database, &*self.parts.repos.stamps)
+            .record_session_usage(&input)?;
         Ok(())
     }
 
@@ -342,7 +358,8 @@ impl SessionMetrics {
         let live = &self.parts.sessions;
         // Without its conversation, every run would count the whole of it again.
         let conversation_id = given(session.agent_session_id.as_deref());
-        let (Some(usage), Some(conversation_id)) = (live.usage(&session.id), conversation_id) else {
+        let (Some(usage), Some(conversation_id)) = (live.usage(&session.id), conversation_id)
+        else {
             return Ok(());
         };
         let agent = live.agent_name(&session.id);
@@ -378,7 +395,9 @@ impl SessionMetrics {
         let Some(reads) = self.parts.agents.by_name(&agent_name).filter(can_read) else {
             return Ok(None);
         };
-        let transcript_path = live.usage(session_id).and_then(|usage| usage.transcript_path);
+        let transcript_path = live
+            .usage(session_id)
+            .and_then(|usage| usage.transcript_path);
         let record = match sessions {
             Some(sessions) => sessions.find_by_any_id(record_id)?,
             None => None,
@@ -391,8 +410,8 @@ impl SessionMetrics {
             cwd: of.map(|record| record.cwd.clone()),
             cli_target: parse_stored_cli_target(of.and_then(|record| record.cli_target.as_deref())),
         };
-        let is_named =
-            given(place.agent_session_id.as_deref()).is_some() && given(place.cwd.as_deref()).is_some();
+        let is_named = given(place.agent_session_id.as_deref()).is_some()
+            && given(place.cwd.as_deref()).is_some();
         let is_located = is_named || given(place.transcript_path.as_deref()).is_some();
         Ok(is_located.then_some(RunTranscript {
             place,
@@ -417,7 +436,12 @@ impl SessionMetrics {
     /// `refineTranscriptTokens`: puts the tokens of the whole conversation on a session's record, from its transcript.
     /// What [`capture_session_metrics`](Self::capture_session_metrics) wrote is only the context it ended with.
     /// Nobody waits for it, and where the transcript is, is looked up now.
-    pub fn refine_transcript_tokens(self: &Rc<Self>, project_id: &str, session_id: &str, record_id: &str) {
+    pub fn refine_transcript_tokens(
+        self: &Rc<Self>,
+        project_id: &str,
+        session_id: &str,
+        record_id: &str,
+    ) {
         const STEP: &str = "transcript_tokens";
         let located = (|| -> Result<_, Failure> {
             let repos = self.parts.repos.of(Some(project_id))?;
@@ -433,12 +457,17 @@ impl SessionMetrics {
             Err(error) => return self.report(&*error, STEP),
         };
         let settled = self.parts.sessions.remote_transcript_settled(session_id);
-        let (app, project_id, record_id) = (self.clone(), project_id.to_owned(), record_id.to_owned());
+        let (app, project_id, record_id) =
+            (self.clone(), project_id.to_owned(), record_id.to_owned());
         detach(&*self.parts.background, async move {
             match app.read_in_turn(settled, ReadUsage(place)).await {
                 Ok(Some(usage)) => {
                     let written = app.when_open(&project_id, |sessions| {
-                        sessions.update_transcript_tokens(&record_id, usage.input_tokens, usage.output_tokens)
+                        sessions.update_transcript_tokens(
+                            &record_id,
+                            usage.input_tokens,
+                            usage.output_tokens,
+                        )
                     });
                     if let Err(error) = written {
                         app.report(&error, STEP);
@@ -478,7 +507,9 @@ impl SessionMetrics {
         session_id: &str,
     ) -> Option<IndexMap<String, Number>> {
         let request = (|| -> Result<_, Failure> {
-            let repos = project_id.map(|id| self.parts.repos.of(Some(id))).transpose()?;
+            let repos = project_id
+                .map(|id| self.parts.repos.of(Some(id)))
+                .transpose()?;
             let sessions = repos.as_ref().map(|repos| repos.sessions());
             let can_read = |reads: &TranscriptReads| reads.tool_result_tokens;
             let located = self.locate(sessions.as_ref(), session_id, session_id, can_read)?;
@@ -517,9 +548,12 @@ impl SessionMetrics {
             // Read after that, which may just have written some.
             let rows = self.when_open(project_id, |sessions| {
                 let isolated = track.isolated_swimlane_id.as_deref();
-                sessions.get_earlier_run_tool_totals(&track.task_id, isolated, session_id, &|groups| {
-                    merge_tool_breakdowns(&groups)
-                })
+                sessions.get_earlier_run_tool_totals(
+                    &track.task_id,
+                    isolated,
+                    session_id,
+                    &|groups| merge_tool_breakdowns(&groups),
+                )
             })?;
             let rows = rows.into_iter().flat_map(|totals| totals.tool_breakdown);
             let estimates: IndexMap<String, Number> = rows
@@ -560,7 +594,10 @@ impl SessionMetrics {
         is_queued: bool,
     ) -> bool {
         match self.track_of(project_id, session_id) {
-            Ok(Some(track)) => self.fill_track(project_id, session_id, &track, is_queued).await,
+            Ok(Some(track)) => {
+                self.fill_track(project_id, session_id, &track, is_queued)
+                    .await
+            }
             Ok(None) => false,
             Err(error) => {
                 self.report(&*error, "earlier_runs_fill");
@@ -667,7 +704,8 @@ impl SessionMetrics {
         if let Some(existing) = existing {
             let overtakes = existing.is_waiting.get() && !is_queued;
             let failed_at = existing.failed_at.get();
-            let is_due = failed_at.is_some_and(|at| self.parts.timers.now_ms() - at >= FAILED_FILL_RETRY_MS);
+            let is_due =
+                failed_at.is_some_and(|at| self.parts.timers.now_ms() - at >= FAILED_FILL_RETRY_MS);
             if let Some(settled) = existing.settled.get().filter(|_| !overtakes && !is_due) {
                 return settled.clone();
             }
@@ -675,7 +713,9 @@ impl SessionMetrics {
         let fill = Rc::new(Fill::default());
         fill.is_waiting.set(is_queued);
         let fills = &self.fills;
-        fills.borrow_mut().insert(run.record_id.clone(), fill.clone());
+        fills
+            .borrow_mut()
+            .insert(run.record_id.clone(), fill.clone());
         let (app, project_id, filling) = (self.clone(), project_id.to_owned(), fill.clone());
         let work = async move {
             if !is_queued {
@@ -690,7 +730,10 @@ impl SessionMetrics {
             filling.is_waiting.set(false);
             app.read_earlier_run(&project_id, &run, &filling).await
         };
-        let settled = fill.settled.get_or_init(|| work.boxed_local().shared()).clone();
+        let settled = fill
+            .settled
+            .get_or_init(|| work.boxed_local().shared())
+            .clone();
         // It goes on when the one who asked is gone.
         detach(&*self.parts.background, settled.clone().map(drop));
         settled
@@ -765,7 +808,8 @@ impl SessionMetrics {
             Err(error) => return self.report(&*error, STEP),
         };
         let settled = self.parts.sessions.remote_transcript_settled(session_id);
-        let (app, project_id, record_id) = (self.clone(), project_id.to_owned(), record_id.to_owned());
+        let (app, project_id, record_id) =
+            (self.clone(), project_id.to_owned(), record_id.to_owned());
         detach(&*self.parts.background, async move {
             match app.read_in_turn(settled, request).await {
                 Ok(Some(counts)) => {
@@ -794,7 +838,9 @@ impl SessionMetrics {
     ) -> Result<Option<ReadToolCounts>, Failure> {
         let repos = self.parts.repos.of(Some(project_id))?;
         let sessions = repos.sessions();
-        let located = self.locate(Some(&sessions), session_id, record_id, |reads| reads.tool_counts)?;
+        let located = self.locate(Some(&sessions), session_id, record_id, |reads| {
+            reads.tool_counts
+        })?;
         let Some(located) = located else {
             return Ok(None);
         };
@@ -836,10 +882,15 @@ fn used_by(usage: &SessionUsage) -> RecordSessionUsageInput {
 
 /// `transcriptCwdCandidates`: the run's own folder, those of later runs of its conversation from the newest on, and
 /// the one of the live session.
-fn folders_of(records: &[EarlierRunRecord], index: usize, live_folder: Option<&str>) -> IndexSet<String> {
+fn folders_of(
+    records: &[EarlierRunRecord],
+    index: usize,
+    live_folder: Option<&str>,
+) -> IndexSet<String> {
     let run = &records[index];
     let later = records[index + 1..].iter().rev();
-    let later = later.filter(|later| later.agent_session_id == run.agent_session_id && !later.cwd.is_empty());
+    let later = later
+        .filter(|later| later.agent_session_id == run.agent_session_id && !later.cwd.is_empty());
     let folders = std::iter::once(run).chain(later).map(|record| &*record.cwd);
     let folders = folders.chain(given(live_folder));
     folders.map(str::to_owned).collect()

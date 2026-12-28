@@ -6,7 +6,9 @@ use kangentic_boards_shared::shared::adapter::{
     BoardAdapter, Downloads, FindImported, IssueLookupResult, PreparedSource, PrerequisiteResult,
     SourceProject, Supported, look_up_imported,
 };
-use kangentic_boards_shared::shared::connect_messages::{not_connected_message, rejected_token_message};
+use kangentic_boards_shared::shared::connect_messages::{
+    not_connected_message, rejected_token_message,
+};
 use kangentic_boards_shared::shared::download_file::download_all_or_fail;
 use kangentic_boards_shared::shared::mapping::extract_inline_image_urls;
 use kangentic_boards_shared::shared::network_error::{is_no_answer_status, network_code};
@@ -14,8 +16,8 @@ use kangentic_boards_shared::shared::site_credential_store::Sites;
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
 use kangentic_shared_domain::js::{encode_uri_component, trim};
 use kangentic_shared_types::{
-    BitbucketAuthStatus, BitbucketAuthStatusReason, BitbucketDeployment, BoardConnectPrefill, ExternalSource,
-    ImportFetchInput, ImportFetchResult, IssueTracker, Number,
+    BitbucketAuthStatus, BitbucketAuthStatusReason, BitbucketDeployment, BoardConnectPrefill,
+    ExternalSource, ImportFetchInput, ImportFetchResult, IssueTracker, Number,
 };
 
 use super::accounts::{BITBUCKET, BitbucketAccounts, BitbucketCredential};
@@ -56,16 +58,17 @@ pub(super) async fn auth_status(
         prefill: None,
         reason: (!connected).then_some(BitbucketAuthStatusReason::None),
     };
-    let on_site = |status: BitbucketAuthStatus, site: &str, email: Option<String>| BitbucketAuthStatus {
-        deployment: Some(deployment_of(site)),
-        prefill: Some(BoardConnectPrefill {
-            site: Some(server_label(site).to_owned()),
-            email,
-            ..BoardConnectPrefill::default()
-        }),
-        site: Some(site.to_owned()),
-        ..status
-    };
+    let on_site =
+        |status: BitbucketAuthStatus, site: &str, email: Option<String>| BitbucketAuthStatus {
+            deployment: Some(deployment_of(site)),
+            prefill: Some(BoardConnectPrefill {
+                site: Some(server_label(site).to_owned()),
+                email,
+                ..BoardConnectPrefill::default()
+            }),
+            site: Some(site.to_owned()),
+            ..status
+        };
     let Some(target) = target.filter(|target| !trim(target).is_empty()) else {
         return Ok(status(!credentials.is_empty()));
     };
@@ -99,7 +102,10 @@ impl BitbucketAdapter {
         Self { accounts }
     }
 
-    async fn client_for(&self, credential: &BitbucketCredential) -> Result<BitbucketClient, BoardError> {
+    async fn client_for(
+        &self,
+        credential: &BitbucketCredential,
+    ) -> Result<BitbucketClient, BoardError> {
         let credential = self.accounts.fresh(credential.clone()).await?;
         Ok(BitbucketClient::new(&self.accounts, &credential))
     }
@@ -116,7 +122,12 @@ impl BitbucketAdapter {
 
     async fn prepare(&self, repository: &str) -> Result<PreparedSource, BoardError> {
         let source = BitbucketSource::decode(repository)?;
-        let opened = async { self.client_of(&source).await?.request(&source.route(), &[]).await };
+        let opened = async {
+            self.client_of(&source)
+                .await?
+                .request(&source.route(), &[])
+                .await
+        };
         let name = source.full_name();
         opened.await.map_err(|error| {
             if BITBUCKET.has_status(&error, &[404]) {
@@ -149,7 +160,8 @@ impl BitbucketAdapter {
         let ids = pull_requests
             .iter()
             .map(|pull_request| pull_request.external_id(&source));
-        let already_imported = look_up_imported(find_already_imported, self.id(), ids.collect()).await?;
+        let already_imported =
+            look_up_imported(find_already_imported, self.id(), ids.collect()).await?;
         let now = self.accounts.clock.now_ms();
         let issues: Vec<_> = pull_requests
             .into_iter()
@@ -182,12 +194,19 @@ impl BitbucketAdapter {
         };
         let number = encode_uri_component(&link.issue_id);
         let route = format!("{}/pullrequests/{number}", source.route());
-        let asked = async { self.client_for(credential).await?.request(&route, &[]).await };
+        let asked = async {
+            self.client_for(credential)
+                .await?
+                .request(&route, &[])
+                .await
+        };
         match asked.await {
             Ok(answer) => Ok(filled(&answer.data["title"])
                 .filter(|title| !trim(title).is_empty())
-                .map_or(IssueLookupResult::Unavailable, |title| IssueLookupResult::Found {
-                    title: title.to_owned(),
+                .map_or(IssueLookupResult::Unavailable, |title| {
+                    IssueLookupResult::Found {
+                        title: title.to_owned(),
+                    }
                 })),
             Err(error) => match BITBUCKET.refusal(&error).map(|refusal| refusal.status) {
                 Some(404) => Ok(IssueLookupResult::NotFound),
@@ -213,14 +232,19 @@ async fn cloud_page(
     let query = [
         ("state", "OPEN".to_owned()),
         ("sort", "-updated_on".to_owned()),
-        ("pagelen", Number::new(per_page.min(CLOUD_MAX_PAGE)).to_string()),
+        (
+            "pagelen",
+            Number::new(per_page.min(CLOUD_MAX_PAGE)).to_string(),
+        ),
         ("page", page.to_string()),
     ];
     let path = format!("{}/pullrequests", source.route());
     let mut answer = client.request(&path, &query).await?.data;
     let web_url = source.web_url();
     let rows = client.values(&mut answer)?;
-    let rows = rows.iter().map(|raw| PullRequest::from_cloud(raw, &web_url));
+    let rows = rows
+        .iter()
+        .map(|raw| PullRequest::from_cloud(raw, &web_url));
     Ok((rows.collect::<Result<_, _>>()?, answer["next"].is_string()))
 }
 
@@ -251,7 +275,8 @@ async fn data_center_page(
             pull_requests.push(PullRequest::from_data_center(raw, &web_url)?);
         }
         let next = number(&answer["nextPageStart"]).map(Number::get);
-        match next.filter(|next| *next > start && !rows.is_empty() && answer["isLastPage"] == false) {
+        match next.filter(|next| *next > start && !rows.is_empty() && answer["isLastPage"] == false)
+        {
             Some(next) => start = next,
             None => is_last_page = true,
         }
@@ -277,7 +302,10 @@ impl BoardAdapter for BitbucketAdapter {
         false
     }
 
-    async fn check_prerequisites(&self, repository: Option<&str>) -> Result<PrerequisiteResult, BoardError> {
+    async fn check_prerequisites(
+        &self,
+        repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError> {
         let credentials: Sites<_> = self.accounts.load().await;
         let result = |message: Option<String>| PrerequisiteResult {
             cli_ok: true,
@@ -286,7 +314,9 @@ impl BoardAdapter for BitbucketAdapter {
         };
         let Some(repository) = repository.filter(|repository| !repository.is_empty()) else {
             let missing = credentials.is_empty();
-            return Ok(result(missing.then(|| not_connected_message("Bitbucket").show())));
+            return Ok(result(
+                missing.then(|| not_connected_message("Bitbucket").show()),
+            ));
         };
         let source = BitbucketSource::decode(repository)?;
         let Some(credential) = credential_for_url(&credentials, &source.web_url()) else {
@@ -300,7 +330,9 @@ impl BoardAdapter for BitbucketAdapter {
         // Anything but a refusal shows when the pull requests are read.
         let refusal = user.err().filter(|error| BITBUCKET.is_auth_refusal(error));
         Ok(result(refusal.map(|error| {
-            let said = BITBUCKET.refusal(&error).and_then(|refusal| refusal.code.clone());
+            let said = BITBUCKET
+                .refusal(&error)
+                .and_then(|refusal| refusal.code.clone());
             said.unwrap_or_else(|| rejected_token_message("Bitbucket").show())
         })))
     }
@@ -336,7 +368,10 @@ impl BoardAdapter for BitbucketAdapter {
         Some(Box::pin(self.accounts.keep_alive(now)))
     }
 
-    fn get_issue<'call>(&'call self, link: &'call ParsedIssueLink) -> Supported<'call, IssueLookupResult> {
+    fn get_issue<'call>(
+        &'call self,
+        link: &'call ParsedIssueLink,
+    ) -> Supported<'call, IssueLookupResult> {
         Some(Box::pin(self.look_up(link)))
     }
 }

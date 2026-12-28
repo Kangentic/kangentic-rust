@@ -17,7 +17,8 @@ use crate::js::trim;
 use crate::link_open::{LinkAction, LinkTarget, MODIFIED_CLICK_COMBO};
 use crate::page::{TimerId, Timers};
 use crate::tooltip::{
-    CloseTip, LABEL_TIP_CLASS, STACK_TIP_CLASS, TIP_BASE_CLASS, TOOLTIP_DWELL_MS, TipAnchor, TipSlot,
+    CloseTip, LABEL_TIP_CLASS, STACK_TIP_CLASS, TIP_BASE_CLASS, TOOLTIP_DWELL_MS, TipAnchor,
+    TipSlot,
 };
 
 /// A URL opens in a browser. A printed path shows in the file manager.
@@ -104,7 +105,11 @@ impl CellGrid {
 /// The cells the link covers on the row under the pointer, since a tip over the first row of a wrapped link
 /// could be far from the pointer. `None` when that row is out of view.
 #[must_use]
-pub fn link_row_anchor(range: &CellRange, grid: &CellGrid, pointer_client_y: f64) -> Option<TipAnchor> {
+pub fn link_row_anchor(
+    range: &CellRange,
+    grid: &CellGrid,
+    pointer_client_y: f64,
+) -> Option<TipAnchor> {
     if grid.cell_width <= 0.0 || grid.cell_height <= 0.0 {
         return None;
     }

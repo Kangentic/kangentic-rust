@@ -31,17 +31,21 @@ fn wireframes(boards: &Value) -> Vec<WireframeBoard> {
 
 fn texts(value: &Value) -> Vec<String> {
     let texts = value.as_array().into_iter().flatten();
-    texts.map(|text| text.as_str().unwrap().to_owned()).collect()
+    texts
+        .map(|text| text.as_str().unwrap().to_owned())
+        .collect()
 }
 
 impl About {
     fn of(case: &Case, index: usize) -> Self {
         let given = case.raw_argument(index).cloned().unwrap_or_default();
         Self {
-            files: given["files"]["folder"].as_str().map(|folder| MessageFiles {
-                folder: folder.to_owned(),
-                board_files: texts(&given["files"]["boardFiles"]),
-            }),
+            files: given["files"]["folder"]
+                .as_str()
+                .map(|folder| MessageFiles {
+                    folder: folder.to_owned(),
+                    board_files: texts(&given["files"]["boardFiles"]),
+                }),
             wireframes: wireframes(&given["wireframeBoards"]),
             note_ids: texts(&given["noteIds"]),
             given,
@@ -54,7 +58,8 @@ impl About {
         MessageBrief {
             brief: text("brief"),
             guide: text("guide"),
-            original_boards: usize::try_from(self.given["originalBoards"].as_u64().unwrap_or(0)).unwrap(),
+            original_boards: usize::try_from(self.given["originalBoards"].as_u64().unwrap_or(0))
+                .unwrap(),
             files: self.files.as_ref(),
             drawing_folder: text("drawingFolder"),
             calls_run_in_order: flag("callsRunInOrder"),
@@ -86,7 +91,10 @@ fn a_message_reads_as_the_original_one() {
     }
     for case in load("brief-messages") {
         let about = About::of(&case, 1);
-        case.assert_returns(&build_brief_message(&case.argument::<String>(0), &about.brief()));
+        case.assert_returns(&build_brief_message(
+            &case.argument::<String>(0),
+            &about.brief(),
+        ));
     }
     for case in load("notes-messages") {
         let artifact: LocalArtifact = case.argument(0);

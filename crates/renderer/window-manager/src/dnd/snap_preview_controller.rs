@@ -24,7 +24,9 @@ impl SnapPreviewController {
 
     fn set(&self, property: &str, value: &str) {
         let element = self.0.get();
-        if let Some(element) = element.and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok()) {
+        if let Some(element) =
+            element.and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
             // Fails only for a style that cannot be written, such as a computed one.
             let _ = element.style().set_property(property, value);
         }

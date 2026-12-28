@@ -45,7 +45,9 @@ pub(super) struct TempFolder {
 impl TempFolder {
     pub(super) fn new() -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let path = SystemFiles.real_path(folder.path().to_str().unwrap()).unwrap();
+        let path = SystemFiles
+            .real_path(folder.path().to_str().unwrap())
+            .unwrap();
         Self {
             path,
             _folder: folder,
@@ -131,7 +133,8 @@ impl FaultyDisk {
         let mut plays = self.0.lock().unwrap();
         plays.calls.push(call);
         let mut faults = plays.faults.iter_mut();
-        let fault = faults.find(|fault| fault.call == call && fault.times > 0 && path.ends_with(fault.name));
+        let fault = faults
+            .find(|fault| fault.call == call && fault.times > 0 && path.ends_with(fault.name));
         fault.map_or(Ok(()), |fault| {
             fault.times -= 1;
             Err(system_error(fault.code))

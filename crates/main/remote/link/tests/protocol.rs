@@ -12,8 +12,8 @@ use kangentic_remote_link::protocol::message_parts::{
     MAX_SPLIT_MESSAGE_BYTES, MessagePartJoiner, PartHeader, packed_message_bytes, split_message,
 };
 use kangentic_remote_link::protocol::messages::{
-    HelperMethod, HelperToLinkMessage, JsonObject, LinkToHelperMessage, PortMessage, host_command_reply_of,
-    is_host_command_not_started, join_port_message, split_port_message,
+    HelperMethod, HelperToLinkMessage, JsonObject, LinkToHelperMessage, PortMessage,
+    host_command_reply_of, is_host_command_not_started, join_port_message, split_port_message,
 };
 use proptest::prelude::*;
 use serde_json::{Map, Value, json};
@@ -167,7 +167,9 @@ fn joins_parts_and_drops_the_rest_of_a_broken_message() {
                 };
                 match joiner.push(header, &bytes_of(step["hex"].as_str().unwrap())) {
                     Ok(None) => Value::Null,
-                    Ok(Some(message)) => json!({ "json": message.json, "raw": hex_of(&message.raw) }),
+                    Ok(Some(message)) => {
+                        json!({ "json": message.json, "raw": hex_of(&message.raw) })
+                    }
                     Err(error) => json!({ "error": error.to_string() }),
                 }
             })
@@ -180,7 +182,9 @@ fn joins_parts_and_drops_the_rest_of_a_broken_message() {
 fn names_a_reply_that_is_too_large() {
     for case in cases("host-reply-too-large") {
         let error = host_reply_too_large_error(&case.argument::<String>(0), case.argument(1));
-        case.assert_returns(&json!({ "name": error.name, "code": error.code, "message": error.message }));
+        case.assert_returns(
+            &json!({ "name": error.name, "code": error.code, "message": error.message }),
+        );
     }
 }
 
@@ -217,7 +221,8 @@ fn moves_a_port_messages_text_out_and_back() {
 #[test]
 fn reads_a_host_commands_answers() {
     for case in cases("host-command-reply-of") {
-        let reply: Option<JsonObject> = host_command_reply_of(&case.argument::<String>(0), case.argument(1));
+        let reply: Option<JsonObject> =
+            host_command_reply_of(&case.argument::<String>(0), case.argument(1));
         case.assert_returns(&reply);
     }
     for case in cases("is-host-command-not-started") {

@@ -23,6 +23,8 @@ static LOGIN_SENTENCES: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
 #[must_use]
 pub fn identify_warp_user_setup_failure(final_output: &str) -> Option<UserSetupMatch> {
     identify_login_failure(final_output, |line| {
-        LOGIN_SENTENCES.iter().any(|sentence| sentence.is_match(line))
+        LOGIN_SENTENCES
+            .iter()
+            .any(|sentence| sentence.is_match(line))
     })
 }

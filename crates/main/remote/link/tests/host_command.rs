@@ -59,7 +59,9 @@ fn spawn(programs: FakePrograms, mut request: Value) -> JoinHandle<HostCommandRe
         .as_object_mut()
         .unwrap()
         .remove("cwd")
-        .map_or("/home/dev".to_owned(), |cwd| cwd.as_str().unwrap().to_owned());
+        .map_or("/home/dev".to_owned(), |cwd| {
+            cwd.as_str().unwrap().to_owned()
+        });
     let request: HostCommandRequest = serde_json::from_value(request).unwrap();
     let options = HostCommandOptions {
         shell_path: "/bin/bash".to_owned(),
@@ -73,15 +75,20 @@ fn spawn(programs: FakePrograms, mut request: Value) -> JoinHandle<HostCommandRe
 }
 
 async fn closes(played: &Played, code: i64) {
-    played.does(ProgramEvent::Exited(ProgramExit::Code(code))).await;
-    played.does(ProgramEvent::Closed(ProgramExit::Code(code))).await;
+    played
+        .does(ProgramEvent::Exited(ProgramExit::Code(code)))
+        .await;
+    played
+        .does(ProgramEvent::Closed(ProgramExit::Code(code)))
+        .await;
 }
 
 async fn answer(result: JoinHandle<HostCommandResult>) -> Value {
     serde_json::to_value(result.await.unwrap()).unwrap()
 }
 
-const APP_SERVER: &str = "{\"id\":1,\"method\":\"initialize\"}\n{\"id\":2,\"method\":\"hooks/list\"}\n";
+const APP_SERVER: &str =
+    "{\"id\":1,\"method\":\"initialize\"}\n{\"id\":2,\"method\":\"hooks/list\"}\n";
 
 fn app_server() -> Value {
     json!({ "file": "codex", "args": ["app-server"], "stdin": APP_SERVER, "stdinCloseAfterReplyId": 2, "timeoutMs": 3000 })
@@ -104,7 +111,10 @@ async fn starts_the_shell_in_the_folder_with_the_merged_environment() {
         .iter()
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
-    assert_eq!(env, [("PATH", "/opt"), ("HOME", "/home/dev"), ("EXTRA", "yes")]);
+    assert_eq!(
+        env,
+        [("PATH", "/opt"), ("HOME", "/home/dev"), ("EXTRA", "yes")]
+    );
     assert_eq!(shell.read(), ("{\"id\":1}\n".to_owned(), true));
 
     shell
@@ -158,7 +168,8 @@ async fn finds_the_opening_marker_and_the_reply_across_pieces() {
 #[tokio::test(start_paused = true)]
 async fn closes_the_input_at_once_when_there_is_none() {
     let (mut shell, _result) =
-        run(json!({ "file": "cat", "args": [], "stdinCloseAfterReplyId": 2, "timeoutMs": 3000 })).await;
+        run(json!({ "file": "cat", "args": [], "stdinCloseAfterReplyId": 2, "timeoutMs": 3000 }))
+            .await;
     assert_eq!(shell.read(), (String::new(), true));
 }
 
@@ -231,7 +242,10 @@ async fn stops_a_program_that_prints_too_much() {
         "The program printed more than 8 MB, so it was stopped."
     );
     assert_eq!(answer["code"], Value::Null);
-    assert_eq!(answer["stdout"].as_str().unwrap().len(), 8 * 1024 * 1024 + 1);
+    assert_eq!(
+        answer["stdout"].as_str().unwrap().len(),
+        8 * 1024 * 1024 + 1
+    );
     assert_eq!(shell.stops().len(), 1);
 }
 

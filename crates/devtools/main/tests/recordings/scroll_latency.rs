@@ -15,8 +15,12 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_browser_cdp::CommandError;
 use kangentic_devtools::reply::Reply;
-use kangentic_devtools::scroll_latency::report::{WindowReading, build_scroll_latency_report, latency_stats};
-use kangentic_devtools::scroll_latency::{HostDiagnostics, HostError, ProcessorTimes, ScrollLatencyParts};
+use kangentic_devtools::scroll_latency::report::{
+    WindowReading, build_scroll_latency_report, latency_stats,
+};
+use kangentic_devtools::scroll_latency::{
+    HostDiagnostics, HostError, ProcessorTimes, ScrollLatencyParts,
+};
 use kangentic_diagnostics::round_trip_probe::HostRoundTripReading;
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
@@ -90,8 +94,15 @@ impl HostDiagnostics for FakeHost {
         self.reading.clone()
     }
 
-    async fn cpu_profile(&self, duration_ms: Number, timeout: Duration) -> Result<String, HostError> {
-        self.note(format!("profile {duration_ms} within {}", timeout.as_millis()));
+    async fn cpu_profile(
+        &self,
+        duration_ms: Number,
+        timeout: Duration,
+    ) -> Result<String, HostError> {
+        self.note(format!(
+            "profile {duration_ms} within {}",
+            timeout.as_millis()
+        ));
         self.profile.clone()
     }
 }
@@ -130,7 +141,9 @@ impl Run {
             let expression = params["expression"].as_str().unwrap_or_default();
             let answer = answers.iter().find(|(part, _)| expression.contains(part));
             match (method, answer) {
-                ("Runtime.evaluate", Some((_, value))) => Ok(json!({ "result": { "value": value } })),
+                ("Runtime.evaluate", Some((_, value))) => {
+                    Ok(json!({ "result": { "value": value } }))
+                }
                 ("Runtime.evaluate", None) => Err(CommandError::new("nothing answers")),
                 _ => Ok(json!({})),
             }
@@ -192,8 +205,7 @@ fn host() -> FakeHost {
 
 fn mounted() -> Vec<(&'static str, Value)> {
     let frame = |second: u32, duration_ms: u32| json!({ "at": format!("2026-01-01T00:00:{second:02}.000Z"), "durationMs": duration_ms });
-    let reading =
-        json!({ "armedAt": 0, "armedUntil": 1, "now": 1, "timeOrigin": 0, "events": [], "droppedEvents": 1 });
+    let reading = json!({ "armedAt": 0, "armedUntil": 1, "now": 1, "timeOrigin": 0, "events": [], "droppedEvents": 1 });
     vec![
         (
             "terminalRect(\"a\\\"b\")",
@@ -264,7 +276,10 @@ async fn turns_the_wheel_and_answers_with_everything() {
     );
     assert_eq!(answer["rendererLongFrames"]["count"], 2);
     assert_eq!(answer["rendererLongFrames"]["maxMs"], 90);
-    assert_eq!(answer["rendererLongFrames"]["heaviest"][0]["durationMs"], 90);
+    assert_eq!(
+        answer["rendererLongFrames"]["heaviest"][0]["durationMs"],
+        90
+    );
     let file = "/config/stall-profiles/pty-host-capture-2026-01-01T00-00-01-600Z.cpuprofile";
     assert_eq!(answer["hostProfile"]["file"], file);
     assert_eq!(answer["hostProfile"]["busyMs"], 1);
@@ -296,7 +311,12 @@ async fn turns_the_wheel_and_answers_with_everything() {
 #[tokio::test(start_paused = true)]
 async fn types_and_takes_back_when_it_drives_keys() {
     let drive = json!({ "kind": "keys", "ticks": 2, "intervalMs": 20, "settleMs": 0 });
-    let run = Run::of(json!({ "sessionId": "a\"b", "drive": drive }), &mounted(), host()).await;
+    let run = Run::of(
+        json!({ "sessionId": "a\"b", "drive": drive }),
+        &mounted(),
+        host(),
+    )
+    .await;
     assert_eq!(run.body()["input"], "key");
     assert_eq!(run.body()["window"]["durationMs"], 580);
     let downs: Vec<Value> = (run.page.sent("Input.dispatchKeyEvent").into_iter())
@@ -388,9 +408,13 @@ async fn answers_with_what_could_be_read() {
     );
 
     // The five longest of seven frames.
-    let frame = |duration_ms: u32| json!({ "at": "2026-01-01T00:00:00.100Z", "durationMs": duration_ms });
+    let frame =
+        |duration_ms: u32| json!({ "at": "2026-01-01T00:00:00.100Z", "durationMs": duration_ms });
     let frames = [60, 90, 70, 65, 80, 75, 85].map(frame);
-    answers.push(("__kangenticLagReport", json!({ "recentLongFrames": frames })));
+    answers.push((
+        "__kangenticLagReport",
+        json!({ "recentLongFrames": frames }),
+    ));
     let run = Run::of(json!({}), &answers, host()).await;
     let long = &run.body()["rendererLongFrames"];
     assert_eq!((&long["count"], &long["maxMs"]), (&json!(7), &json!(90)));
@@ -413,7 +437,10 @@ async fn needs_the_probe_and_not_the_profile() {
     files.hold("/config/stall-profiles/pty-host-capture-2026-01-01T00-00-01-000Z.cpuprofile");
     let run = Run::on(files, ask.clone(), &mounted(), host()).await;
     let profile = &run.body()["hostProfile"];
-    assert_eq!((&profile["file"], &profile["busyMs"]), (&Value::Null, &json!(1)));
+    assert_eq!(
+        (&profile["file"], &profile["busyMs"]),
+        (&Value::Null, &json!(1))
+    );
 
     let broken = FakeHost {
         profile: Ok("no profile".to_owned()),

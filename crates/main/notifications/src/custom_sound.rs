@@ -31,7 +31,9 @@ pub struct SoundDialog {
     pub extensions: [&'static str; 4],
 }
 
-fn known(event: &OrUnknown<NotificationEventKey>) -> Result<NotificationEventKey, CustomSoundError> {
+fn known(
+    event: &OrUnknown<NotificationEventKey>,
+) -> Result<NotificationEventKey, CustomSoundError> {
     event.known().ok_or(CustomSoundError::UnknownEvent)
 }
 
@@ -172,7 +174,10 @@ impl CustomSounds {
     ///
     /// # Errors
     /// For a key that is no event, and when a file that is there cannot be read.
-    pub fn read(&self, event: &OrUnknown<NotificationEventKey>) -> Result<Option<Vec<u8>>, CustomSoundError> {
+    pub fn read(
+        &self,
+        event: &OrUnknown<NotificationEventKey>,
+    ) -> Result<Option<Vec<u8>>, CustomSoundError> {
         let event = known(event)?;
         for extension in CUSTOM_SOUND_EXTENSIONS {
             match self.files.read(&self.path(event, extension)) {

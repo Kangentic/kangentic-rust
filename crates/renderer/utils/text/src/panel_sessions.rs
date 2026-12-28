@@ -35,7 +35,8 @@ pub fn derive_panel_sessions<'a>(input: &PanelSessionsInput<'a>) -> PanelSession
             && session.transient != Some(true)
     };
     let active: Vec<&Session> = input.sessions.iter().filter(is_active).collect();
-    let is_shown_remotely = |session: &&Session| input.remote_detail_task_ids.contains(&session.task_id);
+    let is_shown_remotely =
+        |session: &&Session| input.remote_detail_task_ids.contains(&session.task_id);
     let remote = input.sessions.iter().filter(is_shown_remotely);
     let streamed = input.mobile_terminal_streamed_session_ids.iter();
     let owned: IndexSet<&str> = (input.dialog_session_ids.iter())

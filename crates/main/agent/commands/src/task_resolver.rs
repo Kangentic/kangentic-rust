@@ -10,10 +10,14 @@ use crate::js::to_number;
 ///
 /// # Errors
 /// When the board cannot be read.
-pub fn resolve_task(tasks: &TaskRepository<'_>, task_id: &str) -> Result<Option<Task>, RepositoryError> {
+pub fn resolve_task(
+    tasks: &TaskRepository<'_>,
+    task_id: &str,
+) -> Result<Option<Task>, RepositoryError> {
     let text = trim(task_id);
     let number = to_number(text.strip_prefix('#').unwrap_or(text));
-    if let Some(number) = number.filter(|number| number.is_finite() && number.fract() == 0.0 && *number > 0.0)
+    if let Some(number) =
+        number.filter(|number| number.is_finite() && number.fract() == 0.0 && *number > 0.0)
         && let Some(task) = tasks.get_by_display_id(Number::new(number))?
     {
         return Ok(Some(task));

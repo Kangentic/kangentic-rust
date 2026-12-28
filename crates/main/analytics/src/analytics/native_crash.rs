@@ -53,8 +53,9 @@ fn is_under_root(path: &str, root: &str) -> bool {
     if root.is_empty() {
         return false;
     }
-    path.strip_prefix(root)
-        .is_some_and(|rest| root.ends_with(['/', '\\']) || rest.is_empty() || rest.starts_with(['/', '\\']))
+    path.strip_prefix(root).is_some_and(|rest| {
+        root.ends_with(['/', '\\']) || rest.is_empty() || rest.starts_with(['/', '\\'])
+    })
 }
 
 fn is_our_module(module_path: &str, app: &NativeCrashContext) -> bool {
@@ -99,7 +100,11 @@ struct QuitState {
     clippy::cast_precision_loss,
     reason = "a time in milliseconds is far under 2^53"
 )]
-fn quit_state(found_at_startup: bool, crashed_at: Option<i64>, app: &NativeCrashContext) -> QuitState {
+fn quit_state(
+    found_at_startup: bool,
+    crashed_at: Option<i64>,
+    app: &NativeCrashContext,
+) -> QuitState {
     if !found_at_startup {
         return QuitState {
             quit_begun: Some(app.shutting_down),
@@ -109,7 +114,10 @@ fn quit_state(found_at_startup: bool, crashed_at: Option<i64>, app: &NativeCrash
     let Some((previous, crashed_at)) = app.previous_run.as_ref().zip(crashed_at) else {
         return QuitState::default();
     };
-    let last_alive_at = previous.last_alive_at.as_deref().and_then(js::parse_iso_time);
+    let last_alive_at = previous
+        .last_alive_at
+        .as_deref()
+        .and_then(js::parse_iso_time);
     let Some(last_alive_at) = last_alive_at else {
         return QuitState::default();
     };
@@ -184,13 +192,16 @@ pub fn is_guest_page_crash_event(event: &ErrorEvent) -> bool {
 
 /// The SDK leaves `unknown` on a crash of the app's own window. The dump says it was one.
 pub fn restore_own_renderer_process_tag(event: &mut ErrorEvent) {
-    if tag(event, "event.environment") != Some("native") || tag(event, "event.process") != Some("unknown") {
+    if tag(event, "event.environment") != Some("native")
+        || tag(event, "event.process") != Some("unknown")
+    {
         return;
     }
     let process_type = context(event, "electron")
         .and_then(|electron| electron.get(&format!("{CRASHPAD_KEY_PREFIX}process_type")))
         .and_then(Value::as_str);
-    let is_renderer = process_type.is_some_and(|kind| kind.replacen("-process", "", 1) == "renderer");
+    let is_renderer =
+        process_type.is_some_and(|kind| kind.replacen("-process", "", 1) == "renderer");
     if is_renderer {
         edit_members(event, "tags", |tags| {
             tags.insert("event.process".to_owned(), json!("renderer"));
@@ -237,7 +248,11 @@ fn correct_release(event: &mut ErrorEvent, crashed_version: Option<&str>) -> boo
 }
 
 /// Takes out what describes the run that reports the crash. Says whether there was any.
-fn correct_scope(event: &mut ErrorEvent, crashed_version: Option<&str>, crashed_at: Option<i64>) -> bool {
+fn correct_scope(
+    event: &mut ErrorEvent,
+    crashed_version: Option<&str>,
+    crashed_at: Option<i64>,
+) -> bool {
     let Some(app) = context_mut(event, "app") else {
         return false;
     };
@@ -290,7 +305,10 @@ pub fn correct_native_crash_event(
     }
     let quit = quit_state(found_at_startup, identity.crashed_at, app);
     if quit.quit_begun == Some(true) {
-        event.insert("fingerprint".to_owned(), json!(QUIT_BEGUN_CRASH_FINGERPRINT));
+        event.insert(
+            "fingerprint".to_owned(),
+            json!(QUIT_BEGUN_CRASH_FINGERPRINT),
+        );
     }
     let main_module = identity.main_module().filter(|module| !module.is_empty());
     let native_crash = js::object([

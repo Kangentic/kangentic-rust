@@ -136,7 +136,9 @@ impl TaskDetails {
                 is_main_frame,
                 is_same_document,
             } if !is_main_frame || is_same_document => false,
-            PageEvent::Navigates { .. } | PageEvent::Crashed => self.reporting.borrow().contains(&key),
+            PageEvent::Navigates { .. } | PageEvent::Crashed => {
+                self.reporting.borrow().contains(&key)
+            }
             PageEvent::Closed => self.reporting.borrow_mut().remove(&key),
         };
         if is_reporting {
@@ -157,7 +159,11 @@ impl TaskDetails {
     }
 
     fn tell(&self, owner: TaskDetailOwner, channel: &str, detail: &OwnedDetail) {
-        let values = [json!(detail.project_id), json!(detail.task_id), json!(owner.host)];
+        let values = [
+            json!(detail.project_id),
+            json!(detail.task_id),
+            json!(owner.host),
+        ];
         self.pages.send(owner.web_contents_id, channel, &values);
     }
 
@@ -174,6 +180,8 @@ impl TaskDetails {
 
 impl fmt::Debug for TaskDetails {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TaskDetails").finish_non_exhaustive()
+        formatter
+            .debug_struct("TaskDetails")
+            .finish_non_exhaustive()
     }
 }

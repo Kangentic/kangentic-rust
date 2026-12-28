@@ -182,7 +182,10 @@ impl GitWorkWindow for GitWindow {
 struct Around(Rc<Stage>);
 
 impl FrameHost for Around {
-    #[expect(clippy::cast_possible_truncation, reason = "milliseconds since 1970 fit")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "milliseconds since 1970 fit"
+    )]
     fn now(&self) -> i64 {
         now() as i64
     }

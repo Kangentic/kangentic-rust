@@ -102,7 +102,10 @@ impl WorkerSpawnService {
     pub fn new(options: WorkerSpawnOptions) -> Self {
         let service = Self(Rc::new(Shared {
             errors: HostHandledErrors::new(Arc::clone(&options.emit)),
-            trees: ChildTrees::new(Arc::clone(&options.starter.processes), options.starter.platform),
+            trees: ChildTrees::new(
+                Arc::clone(&options.starter.processes),
+                options.starter.platform,
+            ),
             state: RefCell::default(),
             options,
         }));
@@ -208,7 +211,11 @@ impl SpawnService for WorkerSpawnService {
             outlives_app: params.outlives_app == Some(true),
             stop_requested: false,
         };
-        self.0.state.borrow_mut().runs.insert(params.process_id, run);
+        self.0
+            .state
+            .borrow_mut()
+            .runs
+            .insert(params.process_id, run);
         self.0.post(ToWorker::CliSpawn(Box::new(params)));
     }
 
@@ -271,8 +278,9 @@ impl SpawnService for WorkerSpawnService {
 
     fn live_cli_count(&self) -> usize {
         let state = self.0.state.borrow();
-        let is_live =
-            |run: &&WorkerRun| !run.exited && shutdown_waits_for(run.outlives_app, run.stop_requested);
+        let is_live = |run: &&WorkerRun| {
+            !run.exited && shutdown_waits_for(run.outlives_app, run.stop_requested)
+        };
         let here = state
             .fallback
             .as_ref()
@@ -337,7 +345,8 @@ impl Shared {
                      thread: {error}"
                 );
                 let error = RemoteError::new(error.to_string()).with_code(code_of(&error));
-                self.errors.report(HandledErrorCode::SpawnWorkerFallback, &error);
+                self.errors
+                    .report(HandledErrorCode::SpawnWorkerFallback, &error);
                 return false;
             }
         };
@@ -388,7 +397,12 @@ impl Shared {
                 let unused_pin = {
                     let mut state = self.state.borrow_mut();
                     let pid = state.runs.shift_remove(process_id).and_then(|run| run.pid);
-                    pid.filter(|pid| state.pins.get(pid).is_some_and(|pin| !pin.tree_kill_running))
+                    pid.filter(|pid| {
+                        state
+                            .pins
+                            .get(pid)
+                            .is_some_and(|pin| !pin.tree_kill_running)
+                    })
                 };
                 if let Some(pid) = unused_pin {
                     self.release_pin(pid);
@@ -477,8 +491,12 @@ impl Shared {
         };
         tracing::warn!("[pty-host] the spawn worker exited (code 1); {next}");
         if is_over {
-            let error = RemoteError::named("SpawnWorkerExitedError", "The spawn worker exited with code 1");
-            self.errors.report(HandledErrorCode::SpawnWorkerFallback, &error);
+            let error = RemoteError::named(
+                "SpawnWorkerExitedError",
+                "The spawn worker exited with code 1",
+            );
+            self.errors
+                .report(HandledErrorCode::SpawnWorkerFallback, &error);
         }
         for pid in pins {
             self.release_pin(pid);

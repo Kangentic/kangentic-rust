@@ -78,8 +78,13 @@ pub(crate) fn password_of(auth: &AgentExecutionServerAuth) -> Option<&str> {
 ///
 /// # Errors
 /// When the address is none, or no answer came in time.
-pub async fn ask_server(http: &dyn Http, request: HttpRequest, limit: Duration) -> Result<Fetched, String> {
-    let url = Url::parse(&request.url).map_err(|_| format!("Failed to parse URL from {}", request.url))?;
+pub async fn ask_server(
+    http: &dyn Http,
+    request: HttpRequest,
+    limit: Duration,
+) -> Result<Fetched, String> {
+    let url = Url::parse(&request.url)
+        .map_err(|_| format!("Failed to parse URL from {}", request.url))?;
     if !url.username().is_empty() || url.password().is_some() {
         return Err(format!(
             "Request cannot be constructed from a URL that includes credentials: {}",
@@ -142,12 +147,22 @@ fn is_truthy(value: &Value) -> bool {
 }
 
 /// `probeOpenCodeServer(server)`: what the connection test says when the local OpenCode is version 1.
-pub async fn probe_open_code_server(http: &dyn Http, server: &AgentExecutionServer) -> RemoteServerStatus {
+pub async fn probe_open_code_server(
+    http: &dyn Http,
+    server: &AgentExecutionServer,
+) -> RemoteServerStatus {
     let Some(url) = full(server.url.as_deref()) else {
         return no_server_url_status();
     };
     let headers = open_code_auth_headers(&server.auth);
-    let answer = get(http, url, "/global/health", headers, OPENCODE_REQUEST_TIMEOUT).await;
+    let answer = get(
+        http,
+        url,
+        "/global/health",
+        headers,
+        OPENCODE_REQUEST_TIMEOUT,
+    )
+    .await;
     let answer = match answer {
         Ok(answer) => answer,
         Err(error) => return probe_failure_status(Some(&error)),
@@ -169,8 +184,9 @@ pub async fn probe_open_code_server(http: &dyn Http, server: &AgentExecutionServ
     }
     let Some(body) = json_of(&answer) else {
         let mismatch = open_code_2_mismatch(http, url, &server.auth).await;
-        return mismatch
-            .unwrap_or_else(|| not_reachable(t!("The server did not answer as an OpenCode server")));
+        return mismatch.unwrap_or_else(|| {
+            not_reachable(t!("The server did not answer as an OpenCode server"))
+        });
     };
     if body.is_null() {
         // The original reads into it, and shows what JavaScript says about that.
@@ -180,7 +196,11 @@ pub async fn probe_open_code_server(http: &dyn Http, server: &AgentExecutionServ
     if !body.get("healthy").is_some_and(is_truthy) {
         return unhealthy_server_status();
     }
-    reachable(body.get("version").and_then(Value::as_str).map(str::to_owned))
+    reachable(
+        body.get("version")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    )
 }
 
 /// Says so when the server is an OpenCode 2, which has a route of its own for its version.
@@ -228,7 +248,9 @@ pub(crate) fn message_entry(value: Value) -> Option<OpenCodeRemoteMessageEntry> 
         return None;
     };
     match (message.remove("info")?, message.remove("parts")?) {
-        (Value::Object(info), Value::Array(parts)) => Some(OpenCodeRemoteMessageEntry { info, parts }),
+        (Value::Object(info), Value::Array(parts)) => {
+            Some(OpenCodeRemoteMessageEntry { info, parts })
+        }
         _ => None,
     }
 }

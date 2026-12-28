@@ -107,7 +107,9 @@ fn place_json(place: &QueuePlace<'_>) -> Value {
             position,
             total,
             tasks,
-        } => json!({ "kind": "global", "position": position, "total": total, "tasks": tasks.to_vec() }),
+        } => {
+            json!({ "kind": "global", "position": position, "total": total, "tasks": tasks.to_vec() })
+        }
     }
 }
 
@@ -177,7 +179,11 @@ fn finds_live_sessions() {
         let id = |session: Option<&Session>| session.map(|session| session.id.clone());
         case.assert_returns(&(
             id(find_live_shell_pane_session(&sessions, &project_id, &owner)),
-            id(find_live_command_terminal_session(&sessions, &project_id, slot)),
+            id(find_live_command_terminal_session(
+                &sessions,
+                &project_id,
+                slot,
+            )),
         ));
     });
 }

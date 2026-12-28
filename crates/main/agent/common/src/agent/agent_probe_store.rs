@@ -169,7 +169,13 @@ fn capabilities_from(value: &Value) -> Option<AgentCapabilities> {
     ];
     let value = value.as_object()?;
     let is_null = |entry: Option<&Value>| entry.is_some_and(Value::is_null);
-    let entries_of = |key: &str| value.get(key).and_then(Value::as_array).into_iter().flatten();
+    let entries_of = |key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+    };
     let are_objects = ["modelAliases", "permissions"]
         .into_iter()
         .flat_map(entries_of)
@@ -295,7 +301,13 @@ impl OpenStore {
         if schema != Some(f64::from(STORE_SCHEMA)) {
             return;
         }
-        let values = |key: &str| saved.get(key).and_then(Value::as_array).into_iter().flatten();
+        let values = |key: &str| {
+            saved
+                .get(key)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+        };
         let mut entries = lock(&self.entries);
         for probe in values("probes").filter_map(probe_from) {
             let key = self.probe_key(&probe.detector, &probe.args, &probe.path);
@@ -306,11 +318,14 @@ impl OpenStore {
                 continue;
             };
             let key = self.inventory_key(&entry.agent, &entry.path, entry.version.as_deref());
-            entries.inventory.entry(key).or_insert_with(|| HeldInventory {
-                entry,
-                capabilities_as_read: value.get("capabilities").cloned(),
-                is_loaded: true,
-            });
+            entries
+                .inventory
+                .entry(key)
+                .or_insert_with(|| HeldInventory {
+                    entry,
+                    capabilities_as_read: value.get("capabilities").cloned(),
+                    is_loaded: true,
+                });
         }
     }
 
@@ -373,8 +388,11 @@ pub struct AgentProbeStore {
 type Current = Weak<Mutex<Option<Arc<OpenStore>>>>;
 
 fn is_current(open: &Current, store: &Arc<OpenStore>) -> bool {
-    open.upgrade()
-        .is_some_and(|open| lock(&open).as_ref().is_some_and(|open| Arc::ptr_eq(open, store)))
+    open.upgrade().is_some_and(|open| {
+        lock(&open)
+            .as_ref()
+            .is_some_and(|open| Arc::ptr_eq(open, store))
+    })
 }
 
 /// `scheduleWrite(current)`
@@ -429,7 +447,10 @@ impl AgentProbeStore {
     /// `enableAgentProbeStore(filePath)`
     pub fn enable(&self, file_path: &str) {
         let mut open = lock(&self.open);
-        if open.as_ref().is_some_and(|store| store.file_path == file_path) {
+        if open
+            .as_ref()
+            .is_some_and(|store| store.file_path == file_path)
+        {
             return;
         }
         let store = OpenStore {

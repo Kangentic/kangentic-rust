@@ -112,7 +112,12 @@ fn data_address(address: &str) -> Option<DataAddress> {
     let media_type = parts.next().unwrap_or_default();
     let bytes = percent_decoded(body);
     let bytes = if parts.any(|parameter| parameter == "base64") {
-        from_base64(&bytes.iter().map(|byte| char::from(*byte)).collect::<String>())
+        from_base64(
+            &bytes
+                .iter()
+                .map(|byte| char::from(*byte))
+                .collect::<String>(),
+        )
     } else {
         bytes
     };
@@ -274,7 +279,8 @@ impl<'board> BoardFiles<'board> {
         };
         let text = String::from_utf8_lossy(&bytes);
         let css = text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned();
-        self.flat_sheet(css, self.address_of(&served.file), depth).await
+        self.flat_sheet(css, self.address_of(&served.file), depth)
+            .await
     }
 
     /// `flatDeclarations(declarations, files)`: the text of a `style`, or a computed value.
@@ -354,7 +360,9 @@ async fn flatten(input: &FlatBoardInput<'_>, board: &DrawnBoard) -> Flat<FlatBoa
             Some(href) => files.linked_sheet(href, files.board_address, 0).await?,
             None => {
                 let css = style.css.clone().unwrap_or_default();
-                files.flat_sheet(css, files.board_address.to_owned(), 0).await?
+                files
+                    .flat_sheet(css, files.board_address.to_owned(), 0)
+                    .await?
             }
         };
         if trim(&css).is_empty() {
@@ -370,7 +378,9 @@ async fn flatten(input: &FlatBoardInput<'_>, board: &DrawnBoard) -> Flat<FlatBoa
 
     let mut references = Vec::new();
     for reference in &board.references {
-        references.push(escape_html(&files.moved(reference, files.board_address).await?));
+        references.push(escape_html(
+            &files.moved(reference, files.board_address).await?,
+        ));
     }
     let mut styles = Vec::new();
     for declarations in &board.inline_styles {
@@ -378,7 +388,11 @@ async fn flatten(input: &FlatBoardInput<'_>, board: &DrawnBoard) -> Flat<FlatBoa
     }
     let html = board_token_pattern(input.nonce).replace_all_with(&board.html, |token| {
         let part = |index| token.get(index).map_or("", |part| part.as_str());
-        let written = if part(1) == "style" { &styles } else { &references };
+        let written = if part(1) == "style" {
+            &styles
+        } else {
+            &references
+        };
         let index = part(2).parse::<usize>().ok();
         let value = index.and_then(|index| written.get(index));
         value.map_or_else(|| part(0).to_owned(), Clone::clone)

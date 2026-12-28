@@ -39,8 +39,8 @@ use kangentic_shared_types::{
 use tokio::task::spawn_blocking;
 
 use super::answer::{
-    answer_args, answer_events, is_result_line, remove_conversation, stream_conversation_id, stream_response,
-    stream_usage, user_message,
+    answer_args, answer_events, is_result_line, remove_conversation, stream_conversation_id,
+    stream_response, stream_usage, user_message,
 };
 use super::capabilities::AntigravityCapabilities;
 use super::command::{AGY_SESSION_SETTINGS_FILE, CommandError, CommandLines, Launch, build_env};
@@ -51,7 +51,9 @@ use super::store::{StoreQuestion, StoreReader};
 use super::transcript::{parse_transcript_file, read_transcript_page, tool_counts, was_submitted};
 use super::trust::AntigravityTrust;
 use crate::js;
-use crate::spawn::{AdapterServices, AgentRunError, AnswerOptions, ParsedTranscript, SpawnOptions, full};
+use crate::spawn::{
+    AdapterServices, AgentRunError, AnswerOptions, ParsedTranscript, SpawnOptions, full,
+};
 
 const MCP_CONFIG: &str = ".agents/plugins/kangentic/mcp_config.json";
 /// agy makes the file of a conversation a while after it names the conversation.
@@ -105,7 +107,10 @@ impl NamedConversation {
     }
 
     fn id(&self) -> Option<String> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 
@@ -196,7 +201,10 @@ impl AntigravityAdapter {
         let entries = [
             (PermissionMode::Plan, "Plan (Read-Only Research)"),
             (PermissionMode::Default, "Default (Saved Agent Mode)"),
-            (PermissionMode::AcceptEdits, "Accept Edits (Auto-Approve Edits)"),
+            (
+                PermissionMode::AcceptEdits,
+                "Accept Edits (Auto-Approve Edits)",
+            ),
             (PermissionMode::Auto, "Auto (Sandbox + Review)"),
             (
                 PermissionMode::BypassPermissions,
@@ -275,7 +283,11 @@ impl AntigravityAdapter {
         transcript.into_iter().collect()
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -284,7 +296,11 @@ impl AntigravityAdapter {
         self.discovery_warmup.reset();
     }
 
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         self.capabilities.discover(cli_path, force_refresh).await
     }
 
@@ -331,7 +347,10 @@ impl AntigravityAdapter {
     /// When the session's folder for an agy elsewhere cannot be made, or the user's own hooks file has an entry
     /// that is not in agy's shape. The original throws at both.
     pub fn build_command(&self, options: &SpawnOptions<'_>) -> Result<String, CommandError> {
-        let _folder_files = self.folder_files.lock().unwrap_or_else(PoisonError::into_inner);
+        let _folder_files = self
+            .folder_files
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let launch = Launch {
             services: &self.services,
             capabilities: &self.capabilities,
@@ -353,7 +372,10 @@ impl AntigravityAdapter {
 
     /// `removeHooks(directory, sessionId)`: takes the hooks out once no session of the folder needs them.
     pub fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
-        let _folder_files = self.folder_files.lock().unwrap_or_else(PoisonError::into_inner);
+        let _folder_files = self
+            .folder_files
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let folder = self.hook_holds.release(session_id, directory);
         if let Some(folder) = folder.filter(|folder| !folder.is_empty()) {
             let services = &self.services;
@@ -361,7 +383,11 @@ impl AntigravityAdapter {
         }
     }
 
-    fn existing_transcript(&self, agent_session_id: &str, place: Option<&CliPlace>) -> Option<String> {
+    fn existing_transcript(
+        &self,
+        agent_session_id: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<String> {
         let path = self.data(place).transcript(agent_session_id);
         self.services.disk.exists(&path).then_some(path)
     }
@@ -396,7 +422,11 @@ impl AntigravityAdapter {
 
     /// `parseTranscript(agentSessionId, cwd, place)`
     #[must_use]
-    pub fn parse_transcript(&self, agent_session_id: &str, place: Option<&CliPlace>) -> ParsedTranscript {
+    pub fn parse_transcript(
+        &self,
+        agent_session_id: &str,
+        place: Option<&CliPlace>,
+    ) -> ParsedTranscript {
         let path = self.existing_transcript(agent_session_id, place);
         path.map_or_else(ParsedTranscript::default, |path| {
             parse_transcript_file(
@@ -418,7 +448,13 @@ impl AntigravityAdapter {
     ) -> TranscriptPageRead {
         let path = self.data(place).transcript(agent_session_id);
         let now_ms = || self.services.detection.clock.now_ms();
-        read_transcript_page(&*self.services.disk, &now_ms, agent_session_id, &path, request)
+        read_transcript_page(
+            &*self.services.disk,
+            &now_ms,
+            agent_session_id,
+            &path,
+            request,
+        )
     }
 
     /// `transcriptToolCounts(input)`
@@ -436,7 +472,8 @@ impl AntigravityAdapter {
         if path.is_empty() || !self.services.disk.exists(&path) {
             return None;
         }
-        let parsed = parse_transcript_file(&*self.services.disk, &path, None, MAX_PARSE_SOURCE_BYTES);
+        let parsed =
+            parse_transcript_file(&*self.services.disk, &path, None, MAX_PARSE_SOURCE_BYTES);
         tool_counts(&parsed.entries)
     }
 
@@ -454,7 +491,13 @@ impl AntigravityAdapter {
         };
         let place = cli_target.and_then(place_from_stored);
         let path = self.data(place.as_ref()).transcript(agent_session_id);
-        was_submitted(&self.submitted, &*self.services.disk, &path, text, sent_at_ms)
+        was_submitted(
+            &self.submitted,
+            &*self.services.disk,
+            &path,
+            text,
+            sent_at_ms,
+        )
     }
 
     /// `runtime.sessionId.storeEvidence(options)`

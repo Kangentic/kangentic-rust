@@ -72,7 +72,8 @@ fn ScopeTag(tag: SavedItemTag, test_id: String) -> Element {
 
 /// What the drag puts on a row, and how it looks meanwhile. In the order of the names.
 fn row_attributes(item: &DragItem) -> Vec<Attribute> {
-    let style = |name: &'static str, value: &'static str| Attribute::new(name, value, Some("style"), false);
+    let style =
+        |name: &'static str, value: &'static str| Attribute::new(name, value, Some("style"), false);
     let is_dragging = item.is_dragging();
     let mut attributes = item.node();
     attributes.push(style("opacity", if is_dragging { "0.4" } else { "1" }));
@@ -114,7 +115,11 @@ pub fn SavedItemRow(
     });
     let test_id = |part: &str| format!("{test_id_prefix}-{part}-{test_id_suffix}");
     let (duplicate_id, delete_id) = (test_id("duplicate"), test_id("delete"));
-    let shown_name = if name.is_empty() { &name_placeholder } else { &name };
+    let shown_name = if name.is_empty() {
+        &name_placeholder
+    } else {
+        &name
+    };
     let reorder_label = t!("Reorder {name}", name = shown_name);
     rsx! {
         CardTile {

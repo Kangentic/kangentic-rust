@@ -83,7 +83,8 @@ impl CrashNoticeHolder {
         let armed_at = state.window_reload_armed_at;
         let window_reload_pending =
             armed_at.is_some_and(|armed_at| self.clock.now() - armed_at <= WINDOW_RELOAD_ARM_MS);
-        let Some(notice) = crash_notice_from_sent_event(event, status_code, window_reload_pending) else {
+        let Some(notice) = crash_notice_from_sent_event(event, status_code, window_reload_pending)
+        else {
             return;
         };
         if notice.kind == CrashNoticeKind::Window {

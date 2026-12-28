@@ -9,7 +9,8 @@ use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BacklogPromoteInput, BacklogTask, Swimlane, Task, TaskCreateInput, TaskIssueLink, TaskUpdateInput, ipc,
+    BacklogPromoteInput, BacklogTask, Swimlane, Task, TaskCreateInput, TaskIssueLink,
+    TaskUpdateInput, ipc,
 };
 use serde_json::json;
 
@@ -31,7 +32,11 @@ struct Promoted {
 }
 
 /// The item as a new task. It keeps where it came from, so an import still knows it.
-fn task_of(item: BacklogTask, issue_links: Vec<TaskIssueLink>, swimlane_id: &str) -> TaskCreateInput {
+fn task_of(
+    item: BacklogTask,
+    issue_links: Vec<TaskIssueLink>,
+    swimlane_id: &str,
+) -> TaskCreateInput {
     TaskCreateInput {
         title: item.title,
         description: item.description,
@@ -74,10 +79,12 @@ impl BacklogMessages {
         let repos = self.repos.of(Some(&project.id))?;
         let column = repos.swimlanes().get_by_id(&input.target_swimlane_id)?;
         drop(repos);
-        let column = column
-            .ok_or_else(|| RefusalError::new(format!("Swimlane {} not found", input.target_swimlane_id)))?;
+        let column = column.ok_or_else(|| {
+            RefusalError::new(format!("Swimlane {} not found", input.target_swimlane_id))
+        })?;
         let mut promoted = Promoted::default();
-        let result = self.promote_items(&project, &input.backlog_task_ids, &column.id, &mut promoted);
+        let result =
+            self.promote_items(&project, &input.backlog_task_ids, &column.id, &mut promoted);
         if !promoted.task_ids.is_empty() {
             let change = TaskBoardChange {
                 change: BoardChange::TaskCreated,
@@ -117,7 +124,9 @@ impl BacklogMessages {
             };
             let external_url = item.external_url.clone().filter(|url| !url.is_empty());
             let issue_links = backlog.items().list_issue_links(item_id)?;
-            let task = repos.tasks().create(task_of(item, issue_links, swimlane_id))?;
+            let task = repos
+                .tasks()
+                .create(task_of(item, issue_links, swimlane_id))?;
             promoted.task_ids.push(task.id.clone());
             if let Some(external_url) = external_url {
                 promoted.imported.push((task.id.clone(), external_url));
@@ -129,7 +138,10 @@ impl BacklogMessages {
                         base64_data,
                         media_type: &file.media_type,
                     };
-                    repos.attachments().add(&project.path, &task.id, copy).map(drop)
+                    repos
+                        .attachments()
+                        .add(&project.path, &task.id, copy)
+                        .map(drop)
                 });
                 match copied {
                     Copied::Done => {}
@@ -158,14 +170,19 @@ impl BacklogMessages {
         let (project_id, project_path) = (project.id.clone(), project.path.clone());
         let linking = async move {
             let linked = async {
-                let link = this
-                    .pull_requests
-                    .link(&project_id, &task_id, &external_url, &project_path);
+                let link =
+                    this.pull_requests
+                        .link(&project_id, &task_id, &external_url, &project_path);
                 if !link.await? {
                     return Ok(());
                 }
                 let channel = ipc::TASK_PR_LINK_CHANGED;
-                send_to_renderer(&*this.window, &*this.push_log, channel, vec![json!(project_id)])?;
+                send_to_renderer(
+                    &*this.window,
+                    &*this.push_log,
+                    channel,
+                    vec![json!(project_id)],
+                )?;
                 this.pull_requests.read(&project_id, &task_id).await
             };
             if let Err(error) = linked.await {
@@ -231,13 +248,23 @@ impl BacklogMessages {
         let task = start.task.borrow().clone();
         let request = SpawnRequest {
             signal: start.signal.clone(),
-            ..SpawnRequest::new(&start.project_id, Some(&start.project_path), task, column.clone())
+            ..SpawnRequest::new(
+                &start.project_id,
+                Some(&start.project_path),
+                task,
+                column.clone(),
+            )
         };
         self.starts.spawn(request).await
     }
 
     /// The user hears of it, and the next task has its turn.
-    fn blocked(&self, start: &PromotedStart, step: SpawnFailureStep, error: Failure) -> Result<(), Failure> {
+    fn blocked(
+        &self,
+        start: &PromotedStart,
+        step: SpawnFailureStep,
+        error: Failure,
+    ) -> Result<(), Failure> {
         if is_abort(&*error) {
             return Err(error);
         }

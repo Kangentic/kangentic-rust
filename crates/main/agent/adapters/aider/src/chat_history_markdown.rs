@@ -54,7 +54,10 @@ pub fn parse_model_announcement(text: &str) -> Option<&str> {
 /// dot, and more digits than a number holds are no number here.
 fn figure(text: &str) -> Option<f64> {
     let text = text.replace(',', "");
-    let end = text.match_indices('.').nth(1).map_or(text.len(), |(at, _)| at);
+    let end = text
+        .match_indices('.')
+        .nth(1)
+        .map_or(text.len(), |(at, _)| at);
     let value: f64 = text[..end].parse().ok()?;
     value.is_finite().then_some(value)
 }
@@ -83,9 +86,18 @@ pub fn parse_tokens_report(text: &str) -> Option<AiderTokenCounts> {
     let report = js_regex!(r"^Tokens:\s*(.+)$").group(report, 1)?;
     let counts = AiderTokenCounts {
         sent: token_value(report, js_regex!(r"([0-9][0-9,.]*)\s*(k|M)?\s+sent", "i")),
-        received: token_value(report, js_regex!(r"([0-9][0-9,.]*)\s*(k|M)?\s+received", "i")),
-        cache_write: token_value(report, js_regex!(r"([0-9][0-9,.]*)\s*(k|M)?\s+cache write", "i")),
-        cache_hit: token_value(report, js_regex!(r"([0-9][0-9,.]*)\s*(k|M)?\s+cache hit", "i")),
+        received: token_value(
+            report,
+            js_regex!(r"([0-9][0-9,.]*)\s*(k|M)?\s+received", "i"),
+        ),
+        cache_write: token_value(
+            report,
+            js_regex!(r"([0-9][0-9,.]*)\s*(k|M)?\s+cache write", "i"),
+        ),
+        cache_hit: token_value(
+            report,
+            js_regex!(r"([0-9][0-9,.]*)\s*(k|M)?\s+cache hit", "i"),
+        ),
     };
     (counts.sent != 0.0 || counts.received != 0.0).then_some(counts)
 }
@@ -96,8 +108,9 @@ pub fn parse_cost_report(text: &str) -> Option<AiderCostReport> {
     if !text.contains("Cost:") {
         return None;
     }
-    let pattern =
-        js_regex!(r"Cost:\s*\$([0-9][0-9,.]*)\s+(?:message|request),\s*\$([0-9][0-9,.]*)\s+session");
+    let pattern = js_regex!(
+        r"Cost:\s*\$([0-9][0-9,.]*)\s+(?:message|request),\s*\$([0-9][0-9,.]*)\s+session"
+    );
     let found = pattern.captures(text)?;
     Some(AiderCostReport {
         message_usd: figure(found.get(1)?.as_str())?,

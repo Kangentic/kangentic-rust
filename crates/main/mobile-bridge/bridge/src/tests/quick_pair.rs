@@ -79,7 +79,10 @@ fn rig(phone: Option<&str>) -> Rig {
     if let Some(text) = phone {
         disk.put(PHONE, text);
     }
-    let roster = Arc::new(super::roster::store(&disk, &Arc::new(KeptReports::default())));
+    let roster = Arc::new(super::roster::store(
+        &disk,
+        &Arc::new(KeptReports::default()),
+    ));
     let (host, watches) = (Rc::new(Host::default()), Rc::new(Watches::default()));
     let pair = DevQuickPair::new(DevQuickPairParts {
         folder: dev_pairing_folder(Path::new("/project")),
@@ -102,10 +105,17 @@ impl Rig {
     fn names(&self) -> Vec<String> {
         let roster = self.roster.load(&identity());
         let names = roster.devices.iter();
-        names.map(|paired| paired.device().display_name.clone()).collect()
+        names
+            .map(|paired| paired.device().display_name.clone())
+            .collect()
     }
 
-    fn pair_by_hand(&self, display_name: &str, access_level: MobileAccessLevel, added_by_dev_rig: bool) {
+    fn pair_by_hand(
+        &self,
+        display_name: &str,
+        access_level: MobileAccessLevel,
+        added_by_dev_rig: bool,
+    ) {
         let device = AddDevice {
             device_id: "ab".repeat(32),
             static_public_key: [0xab; 32],
@@ -170,7 +180,10 @@ fn a_phone_without_the_mark_gets_it_and_only_the_old_default_name_changes() {
         assert_eq!(rig.names(), [expected]);
         let roster = rig.roster.load(&identity());
         assert!(roster.devices[0].access.added_by_dev_rig);
-        assert_eq!(roster.devices[0].access.access_level, MobileAccessLevel::View);
+        assert_eq!(
+            roster.devices[0].access.access_level,
+            MobileAccessLevel::View
+        );
         assert_eq!(roster.devices[0].device().capabilities, ["read-board"]);
         assert_eq!(rig.host.changes.get(), 1);
     }

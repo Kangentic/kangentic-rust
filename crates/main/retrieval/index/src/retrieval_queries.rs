@@ -15,7 +15,8 @@ use crate::related_work::RelatedWork;
 use crate::types::Embedder;
 
 /// What a tool answers while the worker is not there.
-pub const INDEX_RESTARTING: &str = "The Knowledge Graph index is restarting. Try again in a moment.";
+pub const INDEX_RESTARTING: &str =
+    "The Knowledge Graph index is restarting. Try again in a moment.";
 
 /// A commit that matches a search (`CommitHit` of `commit-search.ts`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -160,7 +161,10 @@ pub struct RetrievalQueries {
 impl RetrievalQueries {
     /// `searched_by_meaning` hears of each search that used vectors (`trackFeatureUsed('semantic_memory')`).
     #[must_use]
-    pub fn new(calls: Arc<dyn RetrievalCalls>, searched_by_meaning: Arc<dyn Fn() + Send + Sync>) -> Self {
+    pub fn new(
+        calls: Arc<dyn RetrievalCalls>,
+        searched_by_meaning: Arc<dyn Fn() + Send + Sync>,
+    ) -> Self {
         Self {
             calls,
             searched_by_meaning,
@@ -242,7 +246,11 @@ impl RetrievalQueries {
         request: &RankRelatedWorkRequest<'_>,
     ) -> Result<Option<RankedRelatedWork>, CallError> {
         let query_vectors = self
-            .vectors(request.embedder, request.vector_texts, request.embed_wait_ms)
+            .vectors(
+                request.embedder,
+                request.vector_texts,
+                request.embed_wait_ms,
+            )
             .await;
         let request = RankRelated {
             project_id: request.project_id.to_owned(),

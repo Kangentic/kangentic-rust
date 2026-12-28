@@ -64,7 +64,8 @@ fn answers() {
         let text: String = case.argument(0);
         let tasks = case.argument::<Vec<(String, KnowledgeGraphRelatedTask)>>(1);
         let tasks: TasksByTicket = Rc::new(tasks.into_iter().collect::<BTreeMap<_, _>>());
-        let (closed, home_project_id): (Vec<String>, Option<String>) = (case.argument(2), case.argument(3));
+        let (closed, home_project_id): (Vec<String>, Option<String>) =
+            (case.argument(2), case.argument(3));
         assert_drawn(&case, move || {
             let closed = closed.clone();
             rsx! {
@@ -85,8 +86,10 @@ fn chats() {
     for case in load("chat") {
         let thread: Vec<Value> = case.argument(0);
         let thread: Vec<_> = thread.iter().map(|given| turn(given).unwrap()).collect();
-        let (agent_name, closed): (Option<String>, Vec<String>) = (case.argument(1), case.argument(2));
-        let (home_project_id, draft): (Option<String>, String) = (case.argument(3), case.argument(4));
+        let (agent_name, closed): (Option<String>, Vec<String>) =
+            (case.argument(1), case.argument(2));
+        let (home_project_id, draft): (Option<String>, String) =
+            (case.argument(3), case.argument(4));
         // Until the map is there nothing opens. The same turns then show what does.
         let can_open = Rc::new(RefCell::new(CanOpenTask::from(
             |_: &KnowledgeGraphRelatedTask| false,

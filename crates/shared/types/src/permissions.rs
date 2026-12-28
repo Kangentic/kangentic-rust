@@ -71,7 +71,10 @@ fn agent<'a>(agents: &'a [AgentDetectionInfo], name: &str) -> Option<&'a AgentDe
 
 /// The mode an agent starts in.
 #[must_use]
-pub fn agent_default_permission(agents: &[AgentDetectionInfo], name: &str) -> OrUnknown<PermissionMode> {
+pub fn agent_default_permission(
+    agents: &[AgentDetectionInfo],
+    name: &str,
+) -> OrUnknown<PermissionMode> {
     agent(agents, name).map_or(DEFAULT_PERMISSION.into(), |agent| {
         agent.default_permission.clone()
     })
@@ -87,7 +90,9 @@ pub fn resolve_permission_for_agent(
 ) -> OrUnknown<PermissionMode> {
     match agent(agents, name) {
         None => DEFAULT_PERMISSION.into(),
-        Some(agent) if agent.permissions.iter().any(|entry| entry.mode == *current) => current.clone(),
+        Some(agent) if agent.permissions.iter().any(|entry| entry.mode == *current) => {
+            current.clone()
+        }
         Some(agent) => agent.default_permission.clone(),
     }
 }
@@ -116,7 +121,10 @@ mod tests {
     fn finds_an_agents_default() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "get-agent-default-permission") {
             let agents: Vec<AgentDetectionInfo> = case.argument(0);
-            case.assert_returns(&agent_default_permission(&agents, &case.argument::<String>(1)));
+            case.assert_returns(&agent_default_permission(
+                &agents,
+                &case.argument::<String>(1),
+            ));
         }
     }
 
@@ -125,7 +133,11 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "resolve-permission-for-agent") {
             let agents: Vec<AgentDetectionInfo> = case.argument(0);
             let name: String = case.argument(1);
-            case.assert_returns(&resolve_permission_for_agent(&agents, &name, &case.argument(2)));
+            case.assert_returns(&resolve_permission_for_agent(
+                &agents,
+                &name,
+                &case.argument(2),
+            ));
         }
     }
 }

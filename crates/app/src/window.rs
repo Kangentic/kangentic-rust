@@ -17,12 +17,15 @@ use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
 use kangentic_startup::program::resolve_graphics_mode;
 use kangentic_startup::running::APP_ID;
-use kangentic_startup::windows::{DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color};
+use kangentic_startup::windows::{
+    DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color,
+};
 use serde::Deserialize;
 use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
 use tauri::webview::PageLoadEvent;
 use tauri::{
-    App, Manager, State, Theme, Url, UserAttentionType, WebviewUrl, WebviewWindow, Window, WindowEvent,
+    App, Manager, State, Theme, Url, UserAttentionType, WebviewUrl, WebviewWindow, Window,
+    WindowEvent,
 };
 use tokio::sync::watch;
 
@@ -158,12 +161,19 @@ fn request(pages: &Pages, invoke: Invoke) {
                     .map_err(|failure| InvokeError::from(refusal(&failure)))
             });
         }
-        Err(why) => invoke.resolver.reject(refusal(&Failure::new("TypeError", why))),
+        Err(why) => invoke
+            .resolver
+            .reject(refusal(&Failure::new("TypeError", why))),
     }
 }
 
 #[tauri::command]
-fn core_follow(topic: String, updates: Channel<String>, page: WebviewWindow, pages: Asks<'_>) -> u32 {
+fn core_follow(
+    topic: String,
+    updates: Channel<String>,
+    page: WebviewWindow,
+    pages: Asks<'_>,
+) -> u32 {
     let hear = Box::new(move |update| {
         // Fails only when the page is gone, and then nobody has to hear it.
         let _ = updates.send(update);
@@ -291,8 +301,9 @@ pub fn open(
     // A script that names the data folder shares the screen with a person at the keyboard.
     let unfocused = unfocused || minimized || named_data_dir().is_some();
     // The original takes no lock in its tests and its previews. Here a script starts more than one window.
-    let is_alone =
-        matches!(shows, Shows::Inside | Shows::Server(_)) && (like_a_person || !unfocused) && !is_test();
+    let is_alone = matches!(shows, Shows::Inside | Shows::Server(_))
+        && (like_a_person || !unfocused)
+        && !is_test();
     // Live updates change the page and the program while one would wait. One that waited is never minimized.
     let keeps_one_ready = cfg!(windows) && is_alone && !minimized && matches!(shows, Shows::Inside);
     let waiting = keeps_one_ready.then(|| {
@@ -415,7 +426,8 @@ fn open_and_stay(
     let core = match shows {
         Shows::Pages(_) | Shows::Nothing => None,
         Shows::Inside | Shows::Server(_) => {
-            let this = || original_program().map_err(AppError::io("cannot tell where this program is"));
+            let this =
+                || original_program().map_err(AppError::io("cannot tell where this program is"));
             let (program, launch) = match preview {
                 Some(preview) => (preview.program.clone(), preview.launch.clone()),
                 None => (this()?, Vec::new()),
@@ -440,7 +452,8 @@ fn open_and_stay(
             // A newer program is copied first, which is 200 MB.
             let program = tauri::async_runtime::spawn_blocking(move || {
                 let core = (*of_core).as_ref();
-                let core = core.ok_or_else(|| AppError::Core("this page has no core".to_owned()))?;
+                let core =
+                    core.ok_or_else(|| AppError::Core("this page has no core".to_owned()))?;
                 core.program(&of_guard, replace)
             });
             let found = find_core(&guard, &program.await??, replace).await?;
@@ -459,7 +472,11 @@ fn open_and_stay(
         // The core has this ready while the browser still starts.
         core.ask_ahead(AskFirstBoard::NAME.to_owned(), "{}".to_owned());
     }
-    let pages = Arc::new(Pages::new(Arc::new(Behind::new(core, runtime, guard.clone()))));
+    let pages = Arc::new(Pages::new(Arc::new(Behind::new(
+        core,
+        runtime,
+        guard.clone(),
+    ))));
     let asks = Arc::clone(&pages);
     #[cfg(target_os = "macos")]
     let of_crashes = Arc::clone(&pages);
@@ -549,8 +566,8 @@ struct Early {
 
 impl Early {
     fn begin(guard: &RunGuard, settings: Option<String>) -> Result<Self, AppError> {
-        let folder =
-            folder_in(guard, BROWSER_FOLDER).map_err(AppError::io("cannot use the browser's folder"))?;
+        let folder = folder_in(guard, BROWSER_FOLDER)
+            .map_err(AppError::io("cannot use the browser's folder"))?;
         Ok(Self {
             settings,
             folder,
@@ -568,7 +585,11 @@ struct AtOnce {
 
 /// None where the window has to wait until it can be put in its place.
 #[cfg(windows)]
-fn at_once(app: &App, saved: crate::window_messages::Place, maximize: bool) -> tauri::Result<Option<AtOnce>> {
+fn at_once(
+    app: &App,
+    saved: crate::window_messages::Place,
+    maximize: bool,
+) -> tauri::Result<Option<AtOnce>> {
     // A window that grows from its old place would be seen doing it. So it begins as large as it will be.
     let first = if maximize {
         work_area_of(app.handle(), saved)?.unwrap_or(saved)
@@ -582,7 +603,10 @@ fn at_once(app: &App, saved: crate::window_messages::Place, maximize: bool) -> t
 }
 
 #[cfg(not(windows))]
-#[expect(clippy::unnecessary_wraps, reason = "the one of Windows asks the system")]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the one of Windows asks the system"
+)]
 fn at_once(_: &App, _: crate::window_messages::Place, _: bool) -> tauri::Result<Option<AtOnce>> {
     Ok(None)
 }
@@ -736,7 +760,9 @@ fn show(
         .maximized(maximize && is_in_place)
         .visible(is_in_place && !minimized);
     let window = match &at_once {
-        Some(AtOnce { corner, size }) => window.position(corner.0, corner.1).inner_size(size.0, size.1),
+        Some(AtOnce { corner, size }) => window
+            .position(corner.0, corner.1)
+            .inner_size(size.0, size.1),
         None => window.inner_size(1400.0, 900.0),
     };
     let window = window.build()?;
@@ -778,7 +804,10 @@ fn show(
     let (others, handle) = (Arc::clone(pages), app.handle().clone());
     window.on_window_event(move |event| {
         // Once more when it is gone, because one can have opened while the page said its last word.
-        if matches!(event, WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed) {
+        if matches!(
+            event,
+            WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed
+        ) {
             others.destroy_beside(&handle);
         }
     });
@@ -786,7 +815,9 @@ fn show(
     if has_core {
         pages.handles.keep(None, &window);
         // There is one main window, so this is the first time.
-        let _ = pages.panes.set(WindowPanes::new(app.handle(), pages, opening));
+        let _ = pages
+            .panes
+            .set(WindowPanes::new(app.handle(), pages, opening));
         #[cfg(windows)]
         remove_deleted_profiles(&opening.app_browser);
         window_crashes::watch(&window, None, pages)?;
@@ -822,7 +853,9 @@ fn show(
 #[cfg(target_os = "linux")]
 pub unsafe fn choose_how_to_draw(guard: &RunGuard) {
     let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();
-    if draws_without_graphics_card(settings.as_deref()) || !webkit::has_graphics_card(Path::new("/dev")) {
+    if draws_without_graphics_card(settings.as_deref())
+        || !webkit::has_graphics_card(Path::new("/dev"))
+    {
         // SAFETY: the caller promises the same.
         unsafe { webkit::draw_without_graphics_card() };
     }
@@ -851,7 +884,8 @@ impl NewestCore {
     }
 
     fn find(newest: &Path, guard: &RunGuard, launch: &[String]) -> Result<CoreProgram, AppError> {
-        CoreProgram::of(newest, guard, launch.to_owned()).map_err(AppError::io("cannot prepare the core"))
+        CoreProgram::of(newest, guard, launch.to_owned())
+            .map_err(AppError::io("cannot prepare the core"))
     }
 
     /// A newer one only when it has to `replace` a core. After a core that crashed, the same one starts again.

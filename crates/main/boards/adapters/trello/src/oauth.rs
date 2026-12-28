@@ -14,10 +14,12 @@ use crate::error::BoardError;
 use crate::js::{is_space, trim};
 use crate::outside::Browser;
 use crate::shared::loopback_sign_in::{
-    CallbackQuery, LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts, LoopbackProvider,
-    LoopbackSignInOptions,
+    CallbackQuery, LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts,
+    LoopbackProvider, LoopbackSignInOptions,
 };
-use crate::shared::sealed_token::{SealedCallback, SealedSignInKeys, TRELLO_SEAL_INFO, read_sealed_callback};
+use crate::shared::sealed_token::{
+    SealedCallback, SealedSignInKeys, TRELLO_SEAL_INFO, read_sealed_callback,
+};
 
 const CALLBACK_PATH: &str = "/trello/callback";
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -74,7 +76,9 @@ pub(super) fn sign_in_options(
         provider: LoopbackProvider::Trello,
         path: CALLBACK_PATH,
         ports: LoopbackPorts::Ephemeral,
-        build_authorize_url: Box::new(move |port| authorize_url(API_KEY, Some(&keys.state_for(port)?))),
+        build_authorize_url: Box::new(move |port| {
+            authorize_url(API_KEY, Some(&keys.state_for(port)?))
+        }),
         handle_callback: Box::new(move |query| read_callback(query, &opening)),
         finish: Box::new(move |token| {
             Box::pin(async move {

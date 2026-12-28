@@ -51,7 +51,8 @@ pub fn to_iso_string(milliseconds: i64) -> Option<String> {
         return None;
     }
     let cycles = (milliseconds - YEAR_2000_MS).div_euclid(CYCLE_MS);
-    let written = js::to_iso_string(Timestamp::from_millisecond(milliseconds - cycles * CYCLE_MS).ok()?);
+    let written =
+        js::to_iso_string(Timestamp::from_millisecond(milliseconds - cycles * CYCLE_MS).ok()?);
     let (year, rest) = written.split_at(4);
     Some(match year.parse::<i64>().ok()? + cycles * 400 {
         year @ 0..=9999 => format!("{year:04}{rest}"),

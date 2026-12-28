@@ -57,7 +57,11 @@ fn restore(
 fn a_saved_layout() {
     for case in cases("deserialize-workspace") {
         let known: Option<Vec<String>> = case.argument(2);
-        case.assert_returns(&restore(&case.argument(0), case.argument(1), known.as_deref()));
+        case.assert_returns(&restore(
+            &case.argument(0),
+            case.argument(1),
+            known.as_deref(),
+        ));
     }
 }
 
@@ -73,5 +77,10 @@ fn a_node_nobody_knows() {
     ));
     let restored = restore(&workspace, WindowContentKind::TaskDetail, None).expect("two windows");
     assert!(restored.tile_tree.is_none());
-    assert!(restored.windows.values().all(|window| window.leaf_id.is_none()));
+    assert!(
+        restored
+            .windows
+            .values()
+            .all(|window| window.leaf_id.is_none())
+    );
 }

@@ -42,7 +42,9 @@ pub fn discover_historical_models(machine: &Machine, home: &str) -> Option<Vec<S
     for project in projects {
         let is_session = |name: &str| name.ends_with(".jsonl");
         let folder = &project.full_path;
-        for session in list_most_recent_files(disk, platform, folder, is_session, MAX_SESSIONS_PER_PROJECT) {
+        for session in
+            list_most_recent_files(disk, platform, folder, is_session, MAX_SESSIONS_PER_PROJECT)
+        {
             let head = read_head_bytes(disk, &session.full_path, SESSION_SCAN_HEAD_BYTES);
             for record in parse_jsonl_records(&head, true) {
                 if record.get("type").is_none_or(|kind| kind != "assistant") {
@@ -51,8 +53,9 @@ pub fn discover_historical_models(machine: &Machine, home: &str) -> Option<Vec<S
                 let message = record.get("message");
                 let model = message.and_then(|message| message.get("model")?.as_str());
                 // Claude writes `<synthetic>` for an answer no model gave.
-                let is_model =
-                    |model: &&str| !(model.is_empty() || model.starts_with('<') && model.ends_with('>'));
+                let is_model = |model: &&str| {
+                    !(model.is_empty() || model.starts_with('<') && model.ends_with('>'))
+                };
                 models.extend(model.filter(is_model).map(str::to_owned));
             }
         }
@@ -116,7 +119,10 @@ impl ClaudeCapabilities {
 
     /// `discoverClaudeStaticCapabilities(cliPath)`: all but the models. Nothing when the CLI does not run.
     pub async fn discover_static(&self, cli_path: &str) -> AgentCapabilities {
-        let help = self.cli.run(cli_path, &["--help"], HELP_TIMEOUT, None).await;
+        let help = self
+            .cli
+            .run(cli_path, &["--help"], HELP_TIMEOUT, None)
+            .await;
         help.map_or_else(
             |_| AgentCapabilities::default(),
             |help| capabilities_in_help(&help),
@@ -125,7 +131,11 @@ impl ClaudeCapabilities {
 
     /// `rescanClaudeModels(cliPath, forceRefresh)`: the models of the conversations and those Claude names. `None` when
     /// neither has any. A distro that does not answer leaves out its conversations.
-    pub async fn rescan_models(&self, cli_path: &str, force_refresh: bool) -> Option<ClaudeModelList> {
+    pub async fn rescan_models(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Option<ClaudeModelList> {
         let target = self.targets.resolve_cli_target(Some(cli_path), true).await;
         let historical = match target {
             Ok(target) => {

@@ -47,8 +47,16 @@ const CALLS: [(&str, &str, &[&str]); 4] = [
         "taskDetailOwnership.syncOwned",
         &["host", "entries"],
     ),
-    (TrackFeatureUsed::NAME, "analytics.trackFeatureUsed", &["feature"]),
-    (ShowItemInFolder::NAME, "shell.showItemInFolder", &["fullPath"]),
+    (
+        TrackFeatureUsed::NAME,
+        "analytics.trackFeatureUsed",
+        &["feature"],
+    ),
+    (
+        ShowItemInFolder::NAME,
+        "shell.showItemInFolder",
+        &["fullPath"],
+    ),
 ];
 const PUSHES: [(&str, &str, &[&str]); 5] = [
     (
@@ -71,7 +79,11 @@ const PUSHES: [(&str, &str, &[&str]); 5] = [
         OnPaneCloseRequest::CHANNEL,
         &["projectId", "taskIds"],
     ),
-    (OnDownloadDone::METHOD, OnDownloadDone::CHANNEL, &["download"]),
+    (
+        OnDownloadDone::METHOD,
+        OnDownloadDone::CHANNEL,
+        &["download"],
+    ),
 ];
 
 /// The value with sorted keys.
@@ -81,7 +93,9 @@ pub fn plain(value: Value) -> Value {
         Value::Object(members) => {
             let mut members: Vec<(String, Value)> = members.into_iter().collect();
             members.sort_by(|(left, _), (right, _)| left.cmp(right));
-            let members = members.into_iter().map(|(key, member)| (key, plain(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, plain(member)));
             members.collect::<Map<_, _>>().into()
         }
         other => other,
@@ -164,7 +178,11 @@ impl Scene {
         let waker = Waker::from(Arc::new(Awake));
         for _ in 0..6 {
             let mut work = self.work.take();
-            work.retain_mut(|work| work.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
+            work.retain_mut(|work| {
+                work.as_mut()
+                    .poll(&mut Context::from_waker(&waker))
+                    .is_pending()
+            });
             self.work.borrow_mut().extend(work);
             if let Some(dom) = self.dom.borrow_mut().as_mut() {
                 dom.process_events();
@@ -178,7 +196,9 @@ impl Scene {
         loop {
             let due = {
                 let mut timers = self.timers.borrow_mut();
-                timers.sort_by(|left, right| left.at.total_cmp(&right.at).then(left.id.cmp(&right.id)));
+                timers.sort_by(|left, right| {
+                    left.at.total_cmp(&right.at).then(left.id.cmp(&right.id))
+                });
                 let is_due = timers.first().is_some_and(|timer| timer.at <= end);
                 is_due.then(|| timers.remove(0))
             };
@@ -224,7 +244,9 @@ impl Timers for Scene {
     }
 
     fn clear_timeout(&self, timer: TimerId) {
-        self.timers.borrow_mut().retain(|waiting| waiting.id != timer);
+        self.timers
+            .borrow_mut()
+            .retain(|waiting| waiting.id != timer);
     }
 }
 

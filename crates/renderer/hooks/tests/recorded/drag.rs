@@ -8,8 +8,8 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
-    ActivityState, GitPendingChangesInput, GitPendingChangesResult, Session, Swimlane, Task, TaskMoveInput,
-    TaskUnarchiveInput, WorkflowSummary,
+    ActivityState, GitPendingChangesInput, GitPendingChangesResult, Session, Swimlane, Task,
+    TaskMoveInput, TaskUnarchiveInput, WorkflowSummary,
 };
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDrag, PanelDragPage, follow_panel_drag};
@@ -19,8 +19,8 @@ use kangentic_ui_hooks::task_split_ratio::{
 };
 use kangentic_ui_hooks::use_backlog_drag_drop::{BacklogDrag, compute_slot_reorder};
 use kangentic_ui_hooks::use_board_drag_drop::{
-    BoardDrag, BoardDragDrawn, BoardDragPage, BoardDragWindow, ClassedElement, DrawnRunGroups, DropBoard,
-    sortable_column_ids, use_board_drag_drop,
+    BoardDrag, BoardDragDrawn, BoardDragPage, BoardDragWindow, ClassedElement, DrawnRunGroups,
+    DropBoard, sortable_column_ids, use_board_drag_drop,
 };
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_kit::drag::collision::Target;
@@ -82,7 +82,11 @@ impl PanelPage {
 }
 
 fn tell<Heard: Copy>(hears: &Hears<Heard>, heard: Heard) {
-    let runs: Vec<_> = hears.borrow().iter().map(|(_, run)| Rc::clone(run)).collect();
+    let runs: Vec<_> = hears
+        .borrow()
+        .iter()
+        .map(|(_, run)| Rc::clone(run))
+        .collect();
     runs.into_iter().for_each(|run| run(heard));
 }
 
@@ -120,7 +124,10 @@ fn a_panel_follows_the_pointer() {
                 };
                 follow_panel_drag(&(Rc::clone(&page) as Rc<dyn PanelDragPage>), drag);
             }
-            "move" => tell(&page.moves, Point::new(number(&values[0]), number(&values[1]))),
+            "move" => tell(
+                &page.moves,
+                Point::new(number(&values[0]), number(&values[1])),
+            ),
             "up" => tell(&page.releases, ()),
             other => panic!("no step {other}"),
         })
@@ -129,7 +136,9 @@ fn a_panel_follows_the_pointer() {
 
 #[test]
 fn a_split_stays_between_its_ends() {
-    check("clamp-split-ratio", |case| clamp_split_ratio(case.argument(0)));
+    check("clamp-split-ratio", |case| {
+        clamp_split_ratio(case.argument(0))
+    });
     check("split-ratio-from-pointer", |case| {
         split_ratio_from_pointer(case.argument(0), case.argument(1), case.argument(2))
     });
@@ -192,7 +201,11 @@ fn a_backlog_row_goes_where_it_is_dropped() {
             "start" => drag.start(&event_of(text(&values[0]), None)),
             "end" => {
                 let (display, all) = &*shown.borrow();
-                drag.end(&event_of(text(&values[0]), values[1].as_str()), display, all);
+                drag.end(
+                    &event_of(text(&values[0]), values[1].as_str()),
+                    display,
+                    all,
+                );
             }
             "cancel" => drag.cancel(),
             "rows" => drop(shown.replace((backlog(&values[0]), backlog(&values[1])))),
@@ -295,14 +308,18 @@ impl BoardDragWindow for BoardWorld {
                 .call::<Value>("git.prefetchRemotes", &[json!(worktree_path)]),
         );
     }
-    fn check_pending_changes(&self, input: &GitPendingChangesInput) -> Answer<GitPendingChangesResult> {
+    fn check_pending_changes(
+        &self,
+        input: &GitPendingChangesInput,
+    ) -> Answer<GitPendingChangesResult> {
         self.window.call("git.checkPendingChanges", &[json!(input)])
     }
     fn is_auto_cleanup_on(&self) -> bool {
         self.auto_cleanup
     }
     fn expand_column(&self, project_id: &str, lane_id: &str) {
-        self.window.note(json!(["collapsed", project_id, lane_id, false]));
+        self.window
+            .note(json!(["collapsed", project_id, lane_id, false]));
     }
     fn clear_workflow_links(&self) {
         self.window.note(json!(["no links"]));
@@ -352,7 +369,8 @@ impl DropBoard for BoardWorld {
         self.window.note(json!(["approved", task_id]));
     }
     fn ask_before_done(&self, completing: &Shared<CompletingTask>, changes: PendingChangesInfo) {
-        self.window.note(json!(["asks", completing.task_id, changes]));
+        self.window
+            .note(json!(["asks", completing.task_id, changes]));
     }
 }
 
@@ -535,7 +553,8 @@ impl BoardScene {
             pointer: (!by_key).then(|| picked_up.center() + Point::new(x, y)),
         });
         let nearest = collisions.first();
-        let nearest = nearest.and_then(|nearest| targets.iter().find(|target| *target.id == *nearest.id));
+        let nearest =
+            nearest.and_then(|nearest| targets.iter().find(|target| *target.id == *nearest.id));
         let over = nearest.map(|target| Over {
             id: target.id.as_str().into(),
             kind: Some(target.kind()),
@@ -594,8 +613,11 @@ impl BoardScene {
             }
             "lands" => {
                 let lanes: HashMap<String, Vec<String>> = read(&values[0]);
-                let shows =
-                    |lane: &str, id: &str| lanes.get(lane).is_some_and(|ids| ids.iter().any(|own| own == id));
+                let shows = |lane: &str, id: &str| {
+                    lanes
+                        .get(lane)
+                        .is_some_and(|ids| ids.iter().any(|own| own == id))
+                };
                 let tasks = self.drawn.borrow().tasks.clone();
                 self.drag.settle_drop_handoff(shows, &tasks);
             }
@@ -616,7 +638,9 @@ fn a_card_or_column_goes_where_it_is_dropped() {
     check("board-drag", |case| {
         let scene = BoardScene::new(case.argument(0));
         let steps = with_looks(case.argument(1));
-        play(&scene.window, &steps, |name, values| scene.act(name, values))
+        play(&scene.window, &steps, |name, values| {
+            scene.act(name, values)
+        })
     });
 }
 

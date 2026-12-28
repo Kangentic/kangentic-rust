@@ -31,7 +31,8 @@ impl World {
 impl AutomaticOrderFollowerHost for World {
     fn read_config(&self) -> AgentAccountsConfig {
         let order_mode = lock(&self.facts)["orderMode"].clone();
-        serde_json::from_value(json!({ "orderMode": order_mode, "autoSwitchAtLimit": true })).unwrap()
+        serde_json::from_value(json!({ "orderMode": order_mode, "autoSwitchAtLimit": true }))
+            .unwrap()
     }
 
     fn agents(&self) -> Result<Vec<String>, AnyError> {
@@ -63,7 +64,13 @@ impl AutomaticOrderFollowerHost for World {
         Ok(self
             .outside
             .later(json!(["request", agent, account_id]), move || {
-                let count = |name: &str| lock(&facts)["moves"][name].as_u64().unwrap().try_into().unwrap();
+                let count = |name: &str| {
+                    lock(&facts)["moves"][name]
+                        .as_u64()
+                        .unwrap()
+                        .try_into()
+                        .unwrap()
+                };
                 MoveRequestOutcome {
                     moved: count("moved"),
                     pending: count("pending"),

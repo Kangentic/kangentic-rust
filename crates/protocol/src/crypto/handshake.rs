@@ -199,7 +199,9 @@ impl Handshake {
             .and_then(|builder| builder.prologue(&prologue))
             .map_err(setup_error)?;
         if let Some(remote_static) = setup.remote_static {
-            builder = builder.remote_public_key(remote_static).map_err(setup_error)?;
+            builder = builder
+                .remote_public_key(remote_static)
+                .map_err(setup_error)?;
         }
         if let Some(pairing_token) = setup.pairing_token {
             builder = builder.psk(0, pairing_token).map_err(setup_error)?;
@@ -271,7 +273,9 @@ impl Handshake {
                     // What the original's first missing key is when it reads out of turn.
                     snow::Error::State(_) => CryptoError::LocalKeyMissing("e"),
                     snow::Error::Dh => CryptoError::InvalidPublicKey,
-                    snow::Error::Decrypt | snow::Error::Input => self.unreadable_message_error(message.len()),
+                    snow::Error::Decrypt | snow::Error::Input => {
+                        self.unreadable_message_error(message.len())
+                    }
                     other => setup_error(other),
                 })
             }

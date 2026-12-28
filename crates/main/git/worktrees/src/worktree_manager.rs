@@ -29,7 +29,9 @@ use kangentic_git_core::zombie_reaper::{WorktreeHolder, describe_holder};
 use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_domain::git::{stored_worktree_choice, task_uses_worktree};
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::utils::{SLUG_LENGTH, compute_auto_branch_name, has_auto_branch_shape, slugify};
+use kangentic_shared_domain::utils::{
+    SLUG_LENGTH, compute_auto_branch_name, has_auto_branch_shape, slugify,
+};
 use kangentic_shared_types::{GitBranchChoice, Task, WorktreeSkipReason};
 use tokio::time::{Instant, interval_at};
 use tokio_util::sync::CancellationToken;
@@ -44,7 +46,9 @@ use crate::worktree_add::{
     switch_to_new_branch,
 };
 use crate::worktree_copy::copy_entries::{COPY_LIMITS, CopyEntriesRequest, copy_entries};
-use crate::worktree_copy::entry_path::{has_glob_magic, is_claude_path, linked_folders_of, normalize_entry};
+use crate::worktree_copy::entry_path::{
+    has_glob_magic, is_claude_path, linked_folders_of, normalize_entry,
+};
 use crate::worktree_porcelain::{parse_worktree_branches, parse_worktree_porcelain};
 use crate::worktree_removal::{WorktreeRemovalCaller, WorktreeRemovalOptions};
 use crate::worktrees::Worktrees;
@@ -162,7 +166,11 @@ pub(crate) fn log_create_step(step: &str, started_at: Instant, detail: &str) {
 }
 
 /// Why a stale folder is in the way, in the words the user reads.
-fn stale_worktree_error(worktree_path: &str, is_unreadable: bool, holders: &[WorktreeHolder]) -> String {
+fn stale_worktree_error(
+    worktree_path: &str,
+    is_unreadable: bool,
+    holders: &[WorktreeHolder],
+) -> String {
     let detail = if is_unreadable {
         "could not be removed and could not be inspected"
     } else {
@@ -212,7 +220,10 @@ static BRANCH_REMOVE_ANSWERS: LazyLock<JsRegex> = LazyLock::new(|| {
 ///
 /// # Errors
 /// When git takes neither.
-pub async fn write_worktree_base_branch(worktree_git: &GitClient, base_branch: &str) -> Result<(), GitError> {
+pub async fn write_worktree_base_branch(
+    worktree_git: &GitClient,
+    base_branch: &str,
+) -> Result<(), GitError> {
     let own = ["config", "--worktree", "kangentic.baseBranch", base_branch];
     if worktree_git.raw(&own).await.is_err() {
         worktree_git
@@ -280,7 +291,10 @@ impl Worktrees {
         worktrees_enabled: bool,
     ) -> Option<WorktreeSkip> {
         let because = |reason| Some(WorktreeSkip::Because(reason));
-        if let Some(path) = task.worktree_path.as_deref().filter(|path| !path.is_empty())
+        if let Some(path) = task
+            .worktree_path
+            .as_deref()
+            .filter(|path| !path.is_empty())
             && self.exists(path).await
             && self.git().is_inside_worktree(path).await
         {
@@ -301,11 +315,12 @@ impl Worktrees {
     /// `withPathLengthCause(error, worktreePath)`: an error the user can fix says how.
     fn with_path_length_cause(&self, error: GitError, worktree_path: &str) -> WorktreeError {
         let message = error.to_string();
-        let message = match describe_worktree_path_length_cause(worktree_path, &error, self.platform()) {
-            Some(cause) => format!("{message} {cause}"),
-            None if is_repository_state_refusal(&message) => message,
-            None => return error.into(),
-        };
+        let message =
+            match describe_worktree_path_length_cause(worktree_path, &error, self.platform()) {
+                Some(cause) => format!("{message} {cause}"),
+                None if is_repository_state_refusal(&message) => message,
+                None => return error.into(),
+            };
         GitUserStateError::new(message, Some(Arc::new(error))).into()
     }
 }
@@ -345,7 +360,11 @@ impl WorktreeManager {
     ///
     /// The original waits behind each worktree that is being made. No job there changes this answer. What the wait
     /// does keep apart is a start and another task's switch of the project's branch, so that one is still waited for.
-    pub async fn skip_out_of_turn(&self, task: &Task, worktrees_enabled: bool) -> Option<WorktreeSkip> {
+    pub async fn skip_out_of_turn(
+        &self,
+        task: &Task,
+        worktrees_enabled: bool,
+    ) -> Option<WorktreeSkip> {
         if self.remote.is_some() {
             return None;
         }
@@ -393,8 +412,12 @@ impl WorktreeManager {
         let (workers_config, resolution) =
             tokio::join!(parallel_checkout_config(&self.git, threads()), async {
                 refs.read_ahead(everything).await;
-                refs.resolve_worktree_base(task.base_branch.as_deref(), default_base, options.signal)
-                    .await
+                refs.resolve_worktree_base(
+                    task.base_branch.as_deref(),
+                    default_base,
+                    options.signal,
+                )
+                .await
             });
         let (base_branch, start_point) = match resolution? {
             WorktreeBaseResolution::NoCommits => {
@@ -402,7 +425,9 @@ impl WorktreeManager {
                 return Ok(EnsureWorktreeResult::Skipped(skip));
             }
             WorktreeBaseResolution::Unresolvable(failure) => {
-                return Err(GitUserStateError::new(describe_unresolvable_base(&failure), None).into());
+                return Err(
+                    GitUserStateError::new(describe_unresolvable_base(&failure), None).into(),
+                );
             }
             WorktreeBaseResolution::Resolved {
                 base_branch,
@@ -415,7 +440,13 @@ impl WorktreeManager {
             ..options
         };
         let created = self
-            .create_from(task, &base_branch, branch_name, Some(workers_config), options)
+            .create_from(
+                task,
+                &base_branch,
+                branch_name,
+                Some(workers_config),
+                options,
+            )
             .await?;
         Ok(EnsureWorktreeResult::Created(created))
     }
@@ -467,10 +498,16 @@ impl WorktreeManager {
         let worktree_path = task_worktree_path_for(task, &self.project_path, platform);
 
         let folder = worktrees_folder.clone();
-        let made = self.worktrees.on_disk(move |disk| disk.mkdir_all(&folder)).await;
+        let made = self
+            .worktrees
+            .on_disk(move |disk| disk.mkdir_all(&folder))
+            .await;
         if let Err(error) = made {
-            tracing::error!("[WORKTREE] Failed to create worktrees directory: {worktrees_folder} {error}");
-            let message = format!("Cannot create worktrees directory at {worktrees_folder}: {error}");
+            tracing::error!(
+                "[WORKTREE] Failed to create worktrees directory: {worktrees_folder} {error}"
+            );
+            let message =
+                format!("Cannot create worktrees directory at {worktrees_folder}: {error}");
             return Err(WorktreeError::caused_by(message, error.into()));
         }
 
@@ -504,7 +541,9 @@ impl WorktreeManager {
         if let Some(known) = known_start {
             let start_point = self.make_beside_the_fetch(&tree, &known, base_branch, from_base);
             let (start_point, has_long_paths) = start_point.await?;
-            tracing::info!("[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}");
+            tracing::info!(
+                "[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}"
+            );
             let (configured, fork_point_sha) = tokio::join!(
                 self.configure_new_worktree(&worktree_path, base_branch, has_long_paths),
                 self.branch_tip(branch_name)
@@ -518,7 +557,9 @@ impl WorktreeManager {
                 fork_point_sha,
             });
         }
-        let start_point = self.resolve_creation_start_point(base_branch, from_base).await?;
+        let start_point = self
+            .resolve_creation_start_point(base_branch, from_base)
+            .await?;
         options.progress("creating-worktree");
         options.throw_if_aborted()?;
 
@@ -527,15 +568,18 @@ impl WorktreeManager {
         let has_branch = refs.id_of(branch_name).await.is_some();
         tree.has_branch = has_branch;
         // A branch an attempt before left behind, with nothing on it yet, is as good as a new one.
-        let is_at_start_point = has_branch && branch_name == auto_branch_name(&task.title, &task.id) && {
-            let tip = refs.peel(&format!("refs/heads/{branch_name}")).await;
-            tip.is_some() && refs.peel(&start_point).await == tip
-        };
+        let is_at_start_point =
+            has_branch && branch_name == auto_branch_name(&task.title, &task.id) && {
+                let tip = refs.peel(&format!("refs/heads/{branch_name}")).await;
+                tip.is_some() && refs.peel(&start_point).await == tip
+            };
         let has_long_paths = self.make_tree(&tree, &start_point, options).await?;
         if has_branch {
             tracing::info!("[WORKTREE] Created worktree (existing branch): {branch_name}");
         } else {
-            tracing::info!("[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}");
+            tracing::info!(
+                "[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}"
+            );
         }
         let is_cut_here = !has_branch || is_at_start_point;
         // The settings do not move the branch, so both are read and written at once.
@@ -572,7 +616,11 @@ impl WorktreeManager {
         let reuses_empty_folder = if self.worktrees.exists(path).await {
             self.clear_the_way(task, path, options).await?
         } else {
-            if task.worktree_path.as_ref().is_some_and(|path| !path.is_empty()) {
+            if task
+                .worktree_path
+                .as_ref()
+                .is_some_and(|path| !path.is_empty())
+            {
                 // Git still knows the worktree whose folder is gone, and would refuse the path.
                 if let Err(error) = self.git.raw(&["worktree", "prune"]).await {
                     tracing::warn!("[WORKTREE] prune before recreating {path} failed: {error}");
@@ -635,7 +683,9 @@ impl WorktreeManager {
             local_sha: Some(local_sha),
             remote_sha: Some(remote_sha),
         };
-        let name = refs.preferred_branch_start_point(base_branch, known).await?;
+        let name = refs
+            .preferred_branch_start_point(base_branch, known)
+            .await?;
         let commit = refs.peel(&name).await?;
         Some(StartPoint { name, commit })
     }
@@ -682,7 +732,14 @@ impl WorktreeManager {
                 return Err(error);
             }
         };
-        let moving = self.move_to_start(path, branch_name, known, &start_point, refs, tree.workers_config);
+        let moving = self.move_to_start(
+            path,
+            branch_name,
+            known,
+            &start_point,
+            refs,
+            tree.workers_config,
+        );
         if let Err(error) = moving.await {
             // Never on the older commit. So it is made again, in the way of 0.74.0.
             tracing::warn!("[WORKTREE] could not move {path} to {start_point}: {error}");
@@ -721,7 +778,10 @@ impl WorktreeManager {
             .raw(worktree_path, &["branch", "--show-current"])
             .await;
         if current.is_ok_and(|current| js::trim(&current) == branch_name)
-            && let Err(error) = self.worktrees.raw(worktree_path, &["switch", "--detach"]).await
+            && let Err(error) = self
+                .worktrees
+                .raw(worktree_path, &["switch", "--detach"])
+                .await
         {
             tracing::warn!("[WORKTREE] could not take {worktree_path} off {branch_name}: {error}");
         }
@@ -736,7 +796,9 @@ impl WorktreeManager {
         worktree_path: &str,
         branch_name: &str,
     ) -> Result<(), WorktreeError> {
-        self.worktrees.raw(worktree_path, &["switch", "--detach"]).await?;
+        self.worktrees
+            .raw(worktree_path, &["switch", "--detach"])
+            .await?;
         self.git.raw(&["branch", "-D", branch_name]).await?;
         Ok(())
     }
@@ -770,7 +832,11 @@ impl WorktreeManager {
             // Without one there is nothing to take back.
             let _ = git.raw(&["branch", "--unset-upstream", branch_name]).await;
         }
-        log_create_step("move-to-fetched", started_at, &format!(" (to {start_point})"));
+        log_create_step(
+            "move-to-fetched",
+            started_at,
+            &format!(" (to {start_point})"),
+        );
         Ok(())
     }
 
@@ -800,7 +866,9 @@ impl WorktreeManager {
             caller: Some(WorktreeRemovalCaller::CreateClear),
             ..WorktreeRemovalOptions::default()
         };
-        let outcome = self.remove_worktree_internal(worktree_path, &removal).await?;
+        let outcome = self
+            .remove_worktree_internal(worktree_path, &removal)
+            .await?;
         let mut is_empty_folder_left = false;
         if !outcome.removed {
             let path = worktree_path.to_owned();
@@ -808,7 +876,9 @@ impl WorktreeManager {
                 .worktrees
                 .on_disk(move |disk| disk.readdir(&path, platform))
                 .await;
-            let stale = |is_unreadable| stale_worktree_error(worktree_path, is_unreadable, &outcome.holders);
+            let stale = |is_unreadable| {
+                stale_worktree_error(worktree_path, is_unreadable, &outcome.holders)
+            };
             match left {
                 Ok(names) if names.is_empty() => is_empty_folder_left = true,
                 Ok(_) => return Err(StaleWorktreeDirectoryError::new(stale(false), None).into()),
@@ -820,7 +890,11 @@ impl WorktreeManager {
                         error.errno,
                         error.syscall
                     );
-                    return Err(StaleWorktreeDirectoryError::new(stale(true), Some(Arc::new(error))).into());
+                    return Err(StaleWorktreeDirectoryError::new(
+                        stale(true),
+                        Some(Arc::new(error)),
+                    )
+                    .into());
                 }
             }
         }
@@ -861,7 +935,9 @@ impl WorktreeManager {
             signal: options.signal.cloned(),
             ..FetchOptions::default()
         };
-        let fetched = git.fetch_if_stale(&self.project_path, base_branch, fetch).await;
+        let fetched = git
+            .fetch_if_stale(&self.project_path, base_branch, fetch)
+            .await;
         if let Some(on_fetch_outcome) = options.on_fetch_outcome {
             on_fetch_outcome(&fetched.outcome);
         }
@@ -870,7 +946,8 @@ impl WorktreeManager {
         }
         let fetched = fetched.start_point;
         // A repository can be told to fetch other branches only. Then origin's stays as it was, or missing.
-        let has_landed = fetched == format!("origin/{base_branch}") && refs.peel(&fetched).await.is_some();
+        let has_landed =
+            fetched == format!("origin/{base_branch}") && refs.peel(&fetched).await.is_some();
         let start_point = if has_landed {
             let local_sha = match base {
                 BaseRef::Branch { local_sha, .. } => local_sha,
@@ -892,7 +969,13 @@ impl WorktreeManager {
 
     /// Whether the repository's own settings let git use long paths already, as an earlier worktree left them.
     async fn has_long_paths(&self) -> bool {
-        let asked = ["config", "--local", "--type=bool", "--get", "core.longpaths"];
+        let asked = [
+            "config",
+            "--local",
+            "--type=bool",
+            "--get",
+            "core.longpaths",
+        ];
         self.worktrees.platform().is_windows()
             && self
                 .git
@@ -1018,7 +1101,14 @@ impl WorktreeManager {
         args.extend_from_slice(workers_config);
         args.extend(["switch", "-c", branch_name, start_point].map(str::to_owned));
         let started_at = Instant::now();
-        switch_to_new_branch(&git, spare_path, &args, branch_name, start_commit.as_deref()).await?;
+        switch_to_new_branch(
+            &git,
+            spare_path,
+            &args,
+            branch_name,
+            start_commit.as_deref(),
+        )
+        .await?;
         log_create_step(
             "switch",
             started_at,
@@ -1047,7 +1137,11 @@ impl WorktreeManager {
 
     async fn commit_of(&self, reference: &str) -> Option<String> {
         let revision = format!("{reference}^{{commit}}");
-        let commit = self.git.raw(&["rev-parse", "--verify", &revision]).await.ok()?;
+        let commit = self
+            .git
+            .raw(&["rev-parse", "--verify", &revision])
+            .await
+            .ok()?;
         let commit = js::trim(&commit);
         (!commit.is_empty()).then(|| commit.to_owned())
     }
@@ -1086,7 +1180,8 @@ impl WorktreeManager {
         if self.remote.is_some() {
             return Ok(());
         }
-        self.copy_worktree_files(worktree_path, setup, signal).await?;
+        self.copy_worktree_files(worktree_path, setup, signal)
+            .await?;
         if setup.link_node_modules.unwrap_or(true) {
             let started_at = Instant::now();
             self.worktrees
@@ -1129,7 +1224,11 @@ impl WorktreeManager {
             linked_folders: linked_folders_of(setup.link_node_modules, Some(&setup.link_folders)),
         };
         let copied = if self.needs_copy_worker(&setup.copy_files).await {
-            self.worktrees.parts().copy_client.copy(request, signal).await?
+            self.worktrees
+                .parts()
+                .copy_client
+                .copy(request, signal)
+                .await?
         } else {
             let platform = self.worktrees.platform();
             let signal = signal.cloned();
@@ -1155,7 +1254,12 @@ impl WorktreeManager {
             .iter()
             .filter_map(|entry| normalize_entry(entry))
             .filter(|file| !is_claude_path(file))
-            .map(|file| (platform.join(&[&self.project_path, &file]), has_glob_magic(&file)))
+            .map(|file| {
+                (
+                    platform.join(&[&self.project_path, &file]),
+                    has_glob_magic(&file),
+                )
+            })
             .collect();
         self.worktrees
             .on_disk(move |disk| {
@@ -1242,7 +1346,12 @@ impl WorktreeManager {
     }
 
     /// `renameBranch(taskId, oldBranchName, newTitle)`: the new name, or `None` when it keeps the old.
-    pub async fn rename_branch(&self, task_id: &str, old_name: &str, new_title: &str) -> Option<String> {
+    pub async fn rename_branch(
+        &self,
+        task_id: &str,
+        old_name: &str,
+        new_title: &str,
+    ) -> Option<String> {
         let new_name = auto_branch_name(new_title, task_id);
         if new_name == old_name {
             return None;
@@ -1317,10 +1426,9 @@ impl WorktreeManager {
         let remote = remote?;
         let local = local.unwrap_or_default();
         let known: HashSet<&str> = remote.iter().map(String::as_str).collect();
-        let only_here = local
-            .split('\n')
-            .map(js::trim)
-            .filter(|name| !name.is_empty() && !known.contains(name) && !has_auto_branch_shape(name));
+        let only_here = local.split('\n').map(js::trim).filter(|name| {
+            !name.is_empty() && !known.contains(name) && !has_auto_branch_shape(name)
+        });
         let choice = |name: &str, local| GitBranchChoice {
             name: name.to_owned(),
             local,
@@ -1425,11 +1533,17 @@ impl WorktreeManager {
 /// Leaves the project's own commands out of the worktree, because the agent reads them from the project.
 async fn exclude_commands(git: &GitClient, version: Option<&str>) -> Result<(), GitError> {
     let [everything, but_commands] = WORKTREE_SPARSE_PATTERNS;
-    let takes_no_cone =
-        version.is_some_and(|version| is_version_at_least(version, SPARSE_SET_NO_CONE_MIN_GIT_VERSION));
+    let takes_no_cone = version
+        .is_some_and(|version| is_version_at_least(version, SPARSE_SET_NO_CONE_MIN_GIT_VERSION));
     if takes_no_cone {
-        git.raw(&["sparse-checkout", "set", "--no-cone", everything, but_commands])
-            .await?;
+        git.raw(&[
+            "sparse-checkout",
+            "set",
+            "--no-cone",
+            everything,
+            but_commands,
+        ])
+        .await?;
     } else {
         git.raw(&["sparse-checkout", "init", "--no-cone"]).await?;
         git.raw(&["sparse-checkout", "set", everything, but_commands])

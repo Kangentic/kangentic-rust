@@ -20,8 +20,8 @@ use kangentic_boards_shared::outside::Clock;
 use kangentic_boards_shared::shared::source_store::{ProjectOverrides, SourceUrlParsers};
 use kangentic_database::write_transaction;
 use kangentic_db_repositories::{
-    AutomationRepository, BacklogAttachmentRepository, BacklogRepository, NewAttachment, RepositoryError,
-    SwimlaneRepository, TaskRepository,
+    AutomationRepository, BacklogAttachmentRepository, BacklogRepository, NewAttachment,
+    RepositoryError, SwimlaneRepository, TaskRepository,
 };
 use kangentic_ipc_helpers::app::TaskLocks;
 use kangentic_ipc_helpers::attachment_open::OpenableAttachment;
@@ -64,7 +64,9 @@ impl Promotions {
 
     fn begin(&self, task_id: &str) -> AbortController {
         let controller = AbortController::new();
-        self.0.borrow_mut().insert(task_id.to_owned(), controller.clone());
+        self.0
+            .borrow_mut()
+            .insert(task_id.to_owned(), controller.clone());
         controller
     }
 
@@ -212,11 +214,17 @@ impl BacklogMessages {
 
     fn report(&self, error: &Failure, step: &'static str) {
         let tags = [("area", "backlog"), ("step", step)];
-        self.announcer.reports.report(HANDLER_STEP, &**error, &tags, &[]);
+        self.announcer
+            .reports
+            .report(HANDLER_STEP, &**error, &tags, &[]);
     }
 
     /// Reads a file and gives it to `add` as base64.
-    fn copy_file(&self, path: &str, add: impl FnOnce(&str) -> Result<(), RepositoryError>) -> Copied {
+    fn copy_file(
+        &self,
+        path: &str,
+        add: impl FnOnce(&str) -> Result<(), RepositoryError>,
+    ) -> Copied {
         let files = &self.repos.attachment_files;
         let copied = files.read(path).map_err(Failure::from);
         let copied = copied.and_then(|bytes| Ok(add(&STANDARD.encode(bytes))?));
@@ -320,7 +328,8 @@ impl BacklogMessages {
             let tasks = TaskRepository::new(connection, stamps).remap_priorities(new_level)?;
             AutomationRepository::new(connection, stamps, &*self.repos.failure_log)
                 .remap_filter_priorities(new_level)?;
-            SwimlaneRepository::new(connection, stamps).remap_first_message_filter_priorities(new_level)?;
+            SwimlaneRepository::new(connection, stamps)
+                .remap_first_message_filter_priorities(new_level)?;
             Ok::<_, RepositoryError>(items + tasks)
         });
         Ok(changed?)
@@ -332,7 +341,11 @@ impl BacklogMessages {
     /// See [`Self::list`].
     pub fn rename_label(&self, old_name: &str, new_name: &str) -> Result<usize, Failure> {
         let items = self.backlog()?.items().rename_label(old_name, new_name)?;
-        let tasks = self.repos.of(None)?.tasks().rename_label(old_name, new_name)?;
+        let tasks = self
+            .repos
+            .of(None)?
+            .tasks()
+            .rename_label(old_name, new_name)?;
         Ok(items + tasks)
     }
 
@@ -369,7 +382,10 @@ impl BacklogMessages {
     /// # Errors
     /// A refusal for a file of more than 10 MB. Otherwise when the file cannot be written. See [`Self::list`] for the
     /// rest.
-    pub fn add_attachment(&self, input: &BacklogAttachmentsAddInput) -> Result<BacklogAttachment, Failure> {
+    pub fn add_attachment(
+        &self,
+        input: &BacklogAttachmentsAddInput,
+    ) -> Result<BacklogAttachment, Failure> {
         let project = self.open_project()?;
         refuse_too_large(&input.data)?;
         let file = NewAttachment {
@@ -415,7 +431,8 @@ impl BacklogMessages {
     /// A refusal when there is no such attachment. See [`Self::list`] for the rest.
     pub async fn open_attachment(&self, id: &str) -> Result<String, Failure> {
         let found = self.backlog()?.attachments().get_by_id(id)?;
-        let found = found.ok_or_else(|| RefusalError::new(format!("Backlog attachment {id} not found")))?;
+        let found =
+            found.ok_or_else(|| RefusalError::new(format!("Backlog attachment {id} not found")))?;
         let attachment = OpenableAttachment {
             id: &found.id,
             filename: &found.filename,
@@ -427,13 +444,17 @@ impl BacklogMessages {
 
 impl fmt::Debug for BacklogMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("BacklogMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("BacklogMessages")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for ImportParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ImportParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("ImportParts")
+            .finish_non_exhaustive()
     }
 }
 

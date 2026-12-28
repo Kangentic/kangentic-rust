@@ -164,7 +164,10 @@ fn a_file_is_stale_by_default_when_it_was_written_since_the_last_change() {
     watched.main.advance(5000);
     assert_eq!(watched.changes.get(), 1);
     // A file that cannot be read is not stale.
-    watched.main.disk.set_modified_ms(FILE, written_at + 60_000.0);
+    watched
+        .main
+        .disk
+        .set_modified_ms(FILE, written_at + 60_000.0);
     watched
         .main
         .disk
@@ -349,7 +352,10 @@ fn the_poll_after_a_flood_asks_at_once() {
     watched.main.watches.fire_changed("status.json", 1);
     watched.main.advance(100);
     assert_eq!(watched.changes.get(), 1);
-    watched.main.watches.fire_changed("unrelated.log", THRESHOLD);
+    watched
+        .main
+        .watches
+        .fire_changed("unrelated.log", THRESHOLD);
     assert_eq!(watched.closed(), 1);
     watched.main.advance(400);
     assert_eq!(watched.times_asked.get(), 1);

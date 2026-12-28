@@ -3,7 +3,8 @@
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::{Clamped, JsCast, JsValue};
 use web_sys::{
-    CanvasPattern, CanvasRenderingContext2d, Document, DomMatrix, HtmlCanvasElement, ImageData, Path2d,
+    CanvasPattern, CanvasRenderingContext2d, Document, DomMatrix, HtmlCanvasElement, ImageData,
+    Path2d,
 };
 
 use super::Error;
@@ -44,7 +45,12 @@ impl CanvasPen {
         })
     }
 
-    fn pattern(&self, pattern: Pattern, color: Color, shift: (f64, f64)) -> Result<CanvasPattern, Error> {
+    fn pattern(
+        &self,
+        pattern: Pattern,
+        color: Color,
+        shift: (f64, f64),
+    ) -> Result<CanvasPattern, Error> {
         let height = pattern.cover.len() as u32 / pattern.width;
         let canvas = new_canvas(&self.document, pattern.width, height)?;
         let context = context(&canvas)?;
@@ -54,7 +60,8 @@ impl CanvasPen {
             .iter()
             .flat_map(|cover| [red, green, blue, if *cover == 0 { 0 } else { alpha }])
             .collect();
-        let image = ImageData::new_with_u8_clamped_array_and_sh(Clamped(&pixels), pattern.width, height)?;
+        let image =
+            ImageData::new_with_u8_clamped_array_and_sh(Clamped(&pixels), pattern.width, height)?;
         context.put_image_data(&image, 0.0, 0.0)?;
         let pattern = self
             .context
@@ -101,7 +108,9 @@ impl Pen for CanvasPen {
         self.context.set_global_composite_operation("copy").ok();
         self.set_fill(color);
         self.fill_rect(0.0, 0.0, f64::from(self.width()), f64::from(self.height()));
-        self.context.set_global_composite_operation("source-over").ok();
+        self.context
+            .set_global_composite_operation("source-over")
+            .ok();
     }
 
     fn set_fill(&mut self, color: Color) {
@@ -170,7 +179,8 @@ impl Pen for CanvasPen {
     }
 
     fn quadratic_to(&mut self, control: (f64, f64), to: (f64, f64)) {
-        self.context.quadratic_curve_to(control.0, control.1, to.0, to.1);
+        self.context
+            .quadratic_curve_to(control.0, control.1, to.0, to.1);
     }
 
     fn cubic_to(&mut self, first: (f64, f64), second: (f64, f64), to: (f64, f64)) {
@@ -178,7 +188,13 @@ impl Pen for CanvasPen {
             .bezier_curve_to(first.0, first.1, second.0, second.1, to.0, to.1);
     }
 
-    fn ellipse(&mut self, center: (f64, f64), radii: (f64, f64), angles: (f64, f64), is_backwards: bool) {
+    fn ellipse(
+        &mut self,
+        center: (f64, f64),
+        radii: (f64, f64),
+        angles: (f64, f64),
+        is_backwards: bool,
+    ) {
         self.context
             .ellipse_with_anticlockwise(
                 center.0,
@@ -234,7 +250,15 @@ impl Pen for CanvasPen {
 
     fn pixels(&mut self, x: u32, y: u32, width: u32, height: u32) -> Vec<u8> {
         self.context
-            .get_image_data(f64::from(x), f64::from(y), f64::from(width), f64::from(height))
-            .map_or_else(|_| vec![0; (width * height * 4) as usize], |image| image.data().0)
+            .get_image_data(
+                f64::from(x),
+                f64::from(y),
+                f64::from(width),
+                f64::from(height),
+            )
+            .map_or_else(
+                |_| vec![0; (width * height * 4) as usize],
+                |image| image.data().0,
+            )
     }
 }

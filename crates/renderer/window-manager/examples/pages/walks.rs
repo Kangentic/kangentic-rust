@@ -20,7 +20,8 @@ use crate::example_app::{Answers, ExampleApp, use_app};
 use crate::stage::read;
 
 /// Gives a stand-in a box. `../original/index.html` has the same.
-const STAND_INS: &str = "other-part { display: block; min-width: 40px; min-height: 20px; flex: 1 1 0; }";
+const STAND_INS: &str =
+    "other-part { display: block; min-width: 40px; min-height: 20px; flex: 1 1 0; }";
 
 /// What a walk changes, by name, each with a list of what it is given.
 type State = IndexMap<String, Vec<Value>>;
@@ -123,11 +124,15 @@ fn show(walk: Option<Walk>, screens: &Screens) {
     };
     let app = ExampleApp::new(screens.clone(), WindowManagers::default(), walk.answers);
     let scene = Rc::clone(&app.stage.scene);
-    app.stage.fake.elsewhere.note.replace(Some(Rc::new(move |line| {
-        if line != json!(["terminals resize"]) {
-            scene.note(line);
-        }
-    })));
+    app.stage
+        .fake
+        .elsewhere
+        .note
+        .replace(Some(Rc::new(move |line| {
+            if line != json!(["terminals resize"]) {
+                scene.note(line);
+            }
+        })));
     app.stage.scene.listen_to_reports();
     fill(&app, walk.state);
     let turn = *TURN.peek() + 1;
@@ -137,7 +142,9 @@ fn show(walk: Option<Walk>, screens: &Screens) {
 
 /// Calls right after each other in one order: effects of a parent ask after its children in React, and before in Dioxus.
 fn in_one_order(lines: &[Value]) -> Vec<String> {
-    let lines = lines.iter().map(|line| (line[0] == "call", line.to_string()));
+    let lines = lines
+        .iter()
+        .map(|line| (line[0] == "call", line.to_string()));
     let mut lines: Vec<(bool, String)> = lines.collect();
     for calls in lines.chunk_by_mut(|left, right| left.0 && right.0) {
         calls.sort();

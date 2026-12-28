@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
-    DesignAgentUsageRepository, RecordDesignAgentUsageInput, RecordSessionUsageInput, UsageHistoryRepository,
+    DesignAgentUsageRepository, RecordDesignAgentUsageInput, RecordSessionUsageInput,
+    UsageHistoryRepository,
 };
 use kangentic_shared_types::Session;
 use rusqlite::Connection;
@@ -80,28 +81,36 @@ impl DesignAgentUsage {
             return Ok(());
         };
         let agent = self.sessions.agent_name(&session.id);
-        let started_effort = || lock(&self.started_effort).get(&session.id).cloned().flatten();
+        let started_effort = || {
+            lock(&self.started_effort)
+                .get(&session.id)
+                .cloned()
+                .flatten()
+        };
         let effort = usage.model.effort.or_else(started_effort);
         let tool_call_count = self.sessions.tool_call_count(&session.id);
         let compaction_count = self.sessions.compaction_count(&session.id);
-        DesignAgentUsageRepository::new(connection, &SystemStamps).record(&RecordDesignAgentUsageInput {
-            session_id: session.id.clone(),
-            task_id,
-            conversation_id: session.agent_session_id.clone(),
-            agent: agent.clone(),
-            model_id: Some(usage.model.id.clone()),
-            model_display_name: Some(usage.model.display_name.clone()),
-            effort: effort.clone(),
-            session_started_at: session.started_at.clone(),
-            cumulative_cost_usd: usage.cost.total_cost_usd,
-            cumulative_duration_ms: Some(usage.cost.total_duration_ms),
-            context_input_tokens: usage.context_window.total_input_tokens,
-            context_output_tokens: usage.context_window.total_output_tokens,
-            tool_call_count,
-            compaction_count,
-        })?;
+        DesignAgentUsageRepository::new(connection, &SystemStamps).record(
+            &RecordDesignAgentUsageInput {
+                session_id: session.id.clone(),
+                task_id,
+                conversation_id: session.agent_session_id.clone(),
+                agent: agent.clone(),
+                model_id: Some(usage.model.id.clone()),
+                model_display_name: Some(usage.model.display_name.clone()),
+                effort: effort.clone(),
+                session_started_at: session.started_at.clone(),
+                cumulative_cost_usd: usage.cost.total_cost_usd,
+                cumulative_duration_ms: Some(usage.cost.total_duration_ms),
+                context_input_tokens: usage.context_window.total_input_tokens,
+                context_output_tokens: usage.context_window.total_output_tokens,
+                tool_call_count,
+                compaction_count,
+            },
+        )?;
         // With no conversation the ledger would book the whole of it again.
-        let Some(conversation_id) = session.agent_session_id.clone().filter(|id| !id.is_empty()) else {
+        let Some(conversation_id) = session.agent_session_id.clone().filter(|id| !id.is_empty())
+        else {
             return Ok(());
         };
         let adapter = agent.as_deref().and_then(|name| self.agents.get(name));

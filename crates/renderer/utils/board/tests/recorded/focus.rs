@@ -80,7 +80,9 @@ impl Scene {
             focused_window: window.map(|window| FocusedWindow {
                 content: match window.kind.as_str() {
                     "conversation" => WindowContent::Conversation,
-                    "command-terminal" => WindowContent::CommandTerminal { slot: &window.anchor },
+                    "command-terminal" => WindowContent::CommandTerminal {
+                        slot: &window.anchor,
+                    },
                     // The Monitor's windows and the Workflows page's say their project first.
                     _ => WindowContent::Task {
                         task_id: window
@@ -142,12 +144,14 @@ fn where_dictation_goes() {
         let target = target.map(|target| match target {
             DictationTarget::Terminal { session_id } => json!(["terminal", session_id]),
             DictationTarget::Input { element } => json!(["input", element.id()]),
-            DictationTarget::ContentEditable { element } => json!(["contenteditable", element.id()]),
+            DictationTarget::ContentEditable { element } => {
+                json!(["contenteditable", element.id()])
+            }
             DictationTarget::Guest { webview } => json!(["guest", webview.id()]),
             DictationTarget::RefusedPassword => json!(["refused", null]),
         });
-        let window =
-            resolve_focused_window_terminal(&view).map(|window| json!({ "sessionId": window.session_id }));
+        let window = resolve_focused_window_terminal(&view)
+            .map(|window| json!({ "sessionId": window.session_id }));
         json!([target, window, last_focused.session_id()])
     });
 }
@@ -167,7 +171,8 @@ impl DictationTerminal for Main {
         text: &str,
         erase_count: usize,
     ) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
-        self.page.note(json!(["submit", session_id, text, erase_count]));
+        self.page
+            .note(json!(["submit", session_id, text, erase_count]));
         self.answers.ask()
     }
 }
@@ -188,9 +193,13 @@ fn writing_dictated_text() {
             _ => DictationTarget::RefusedPassword,
         };
         let has_field = !matches!(target, DictationTarget::Terminal { .. });
-        let place = |name: &str| usize::try_from(input["guestAnchor"][name].as_u64().unwrap()).unwrap();
+        let place =
+            |name: &str| usize::try_from(input["guestAnchor"][name].as_u64().unwrap()).unwrap();
         let guest_anchor = input["guestAnchor"].is_object().then(|| GuestAnchor {
-            base_value: input["guestAnchor"]["baseValue"].as_str().unwrap().to_owned(),
+            base_value: input["guestAnchor"]["baseValue"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
             anchor_start: place("anchorStart"),
             anchor_end: place("anchorEnd"),
             rich_text: input["guestAnchor"]["richText"].as_bool().unwrap(),
@@ -239,7 +248,12 @@ struct Broken;
 
 impl DictationTerminal for Broken {
     fn live_write(&self, _: &str, _: &str) {}
-    fn submit(&self, _: &str, _: &str, _: usize) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+    fn submit(
+        &self,
+        _: &str,
+        _: &str,
+        _: usize,
+    ) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
         ready(Err(failure("the terminal is gone"))).boxed_local()
     }
 }
@@ -260,7 +274,9 @@ fn a_failed_submit_settles_too() {
     let target = DictationTarget::Terminal {
         session_id: "a".to_owned(),
     };
-    create_dictation_sink(target, parts).unwrap().submit("text", true);
+    create_dictation_sink(target, parts)
+        .unwrap()
+        .submit("text", true);
     assert!(!settled.get());
     background.run();
     assert!(settled.get());
@@ -298,12 +314,14 @@ fn calm_scene() -> Value {
 fn arriving_terminals() {
     check("resolve-arrival-focus", |case| {
         let input: Value = case.argument(0);
-        let claim: Option<ArrivalFocusClaim> = serde_json::from_value(input["claim"].clone()).unwrap();
-        let window = input["focusedWindowTerminal"]
-            .as_object()
-            .map(|window| FocusedWindowTerminal {
-                session_id: window["sessionId"].as_str().map(str::to_owned),
-            });
+        let claim: Option<ArrivalFocusClaim> =
+            serde_json::from_value(input["claim"].clone()).unwrap();
+        let window =
+            input["focusedWindowTerminal"]
+                .as_object()
+                .map(|window| FocusedWindowTerminal {
+                    session_id: window["sessionId"].as_str().map(str::to_owned),
+                });
         let last_grant = input["lastGrant"].as_object().map(|grant| ArrivalGrant {
             session_id: grant["sessionId"].as_str().unwrap().to_owned(),
             at: grant["at"].as_i64().unwrap(),
@@ -477,7 +495,8 @@ impl Pane {
         let still_waiting = self.waiting.partition_point(|(at, ..)| *at <= self.now);
         for (_, is_last, pending) in self.waiting.drain(..still_waiting) {
             if is_last {
-                self.guard.finish(pending, &self.page, self.element.as_ref());
+                self.guard
+                    .finish(pending, &self.page, self.element.as_ref());
             } else {
                 self.guard.check(pending, &self.page, self.element.as_ref());
             }
@@ -510,7 +529,8 @@ impl Pane {
             }
             "gesture" => {
                 let target = self.page.find(step[2].as_str());
-                self.guard.user_gesture(step[1] == json!(true), target.as_ref());
+                self.guard
+                    .user_gesture(step[1] == json!(true), target.as_ref());
             }
             "focus" => self.page.set_active(text),
             "leave" => self.page.disconnect(text.unwrap()),
@@ -545,7 +565,12 @@ fn giving_the_keyboard_back() {
             pane.page.log().split_off(before)
         };
         case.assert_returns(&steps.iter().map(step).collect::<Vec<_>>());
-        focused += usize::from(pane.page.log().iter().any(|entry| entry[0] == json!("focus")));
+        focused += usize::from(
+            pane.page
+                .log()
+                .iter()
+                .any(|entry| entry[0] == json!("focus")),
+        );
         assert!(pane.page.active_element().is_some());
     }
     assert!(focused > 20, "only {focused} cases give the keyboard back");

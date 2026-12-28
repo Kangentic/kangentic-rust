@@ -28,7 +28,9 @@ use kangentic_ui_utils_board::terminal_grid_registry::{MountedTerminal, ScrollRe
 use kangentic_ui_utils_text::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
 use kangentic_ui_utils_text::incoming_write_queue::OutputTerminal;
 use kangentic_ui_utils_text::terminal_clipboard::{ClipboardTerminal, TerminalKeyEvent};
-use kangentic_ui_utils_text::terminal_find::{FindDecorations, FindDirection, FindResults, TerminalSearch};
+use kangentic_ui_utils_text::terminal_find::{
+    FindDecorations, FindDirection, FindResults, TerminalSearch,
+};
 use kangentic_ui_utils_text::terminal_links::buffer_line_text::{
     self, CellPoint, CellRange, TerminalBuffer as LinkBuffer, TerminalCell,
 };
@@ -43,8 +45,8 @@ use kangentic_ui_window_manager::terminal::browser::PageElement;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
-    CanvasRenderingContext2d, HtmlCanvasElement, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent,
-    VisibilityState,
+    CanvasRenderingContext2d, HtmlCanvasElement, HtmlElement, HtmlInputElement, KeyboardEvent,
+    MouseEvent, VisibilityState,
 };
 
 use super::TerminalPane;
@@ -316,7 +318,8 @@ impl WebTerminal {
             toasts: Rc::new(frame.clone()),
         };
         let paths = Rc::new(frame.clone()) as Rc<dyn SessionLinkPaths>;
-        let links = register_terminal_links(parts, session_id.map(|session_id| (session_id, paths)));
+        let links =
+            register_terminal_links(parts, session_id.map(|session_id| (session_id, paths)));
         if let Some(tip) = &links.tip {
             self.listeners.borrow_mut().extend(tip_view.follow(tip));
         }
@@ -384,7 +387,10 @@ impl WebTerminal {
         ];
         if let Some(session_id) = session_id.filter(|id| !id.is_empty()) {
             let noted = self.weakly(move |terminal, _: web_sys::Event| {
-                terminal.page.last_focused.note_terminal_focus(Some(&session_id));
+                terminal
+                    .page
+                    .last_focused
+                    .note_terminal_focus(Some(&session_id));
             });
             listeners.push(Listener::bubble(text_box, "focus", noted));
         }
@@ -579,7 +585,10 @@ impl OutputTerminal for WebTerminal {
         for part in parts {
             note(self.terminal.write(part, None), "take output in");
         }
-        note(self.terminal.write(last, Some(Box::new(done))), "take output in");
+        note(
+            self.terminal.write(last, Some(Box::new(done))),
+            "take output in",
+        );
     }
 }
 
@@ -684,7 +693,9 @@ impl PageTerminal for WebTerminal {
     }
 
     fn set_scrollback(&self, lines: usize) {
-        let changed = self.terminal.configure(|options| options.scrollback = lines);
+        let changed = self
+            .terminal
+            .configure(|options| options.scrollback = lines);
         note(changed, "keep another number of lines");
     }
 
@@ -693,7 +704,11 @@ impl PageTerminal for WebTerminal {
         // Whole pixels, as `parseInt` reads them.
         let length = |element: &web_sys::Element, name| pixels(&computed(element, name)).trunc();
         let parent = root.parent_element();
-        let of_parent = |name| parent.as_ref().map_or(f64::NAN, |parent| length(parent, name));
+        let of_parent = |name| {
+            parent
+                .as_ref()
+                .map_or(f64::NAN, |parent| length(parent, name))
+        };
         let viewport = self.terminal.viewport();
         let size = self.terminal.cell_size();
         FitMeasurements {
@@ -765,7 +780,10 @@ impl PageTerminal for WebTerminal {
 
     fn is_find_field_focused(&self) -> bool {
         let field = page::focused().filter(|focused| focused.is_instance_of::<HtmlInputElement>());
-        field.is_some_and(|field| self.pane_host().is_some_and(|host| host.contains(Some(&field))))
+        field.is_some_and(|field| {
+            self.pane_host()
+                .is_some_and(|host| host.contains(Some(&field)))
+        })
     }
 
     fn is_pointer_over(&self) -> bool {
@@ -778,9 +796,11 @@ impl PageTerminal for WebTerminal {
 
     fn is_shown(&self) -> bool {
         let root = BrowserElement(self.root().clone().into());
-        let is_page_shown =
-            page::document().is_some_and(|document| document.visibility_state() != VisibilityState::Hidden);
-        is_page_shown && root.offset_width() > 0.0 && root.closest("[aria-hidden=\"true\"]").is_none()
+        let is_page_shown = page::document()
+            .is_some_and(|document| document.visibility_state() != VisibilityState::Hidden);
+        is_page_shown
+            && root.offset_width() > 0.0
+            && root.closest("[aria-hidden=\"true\"]").is_none()
     }
 
     fn is_landing(&self) -> bool {
@@ -845,7 +865,11 @@ impl PageTerminal for WebTerminal {
     }
 
     fn set_clipped(&self, is_clipped: bool) {
-        self.style(self.root(), "overflow", if is_clipped { "hidden" } else { "" });
+        self.style(
+            self.root(),
+            "overflow",
+            if is_clipped { "hidden" } else { "" },
+        );
     }
 
     fn set_screen_hidden(&self, is_hidden: bool) {
@@ -922,7 +946,9 @@ impl TerminalSearch for WebSearch {
             .configure(|options| options.find_colors = colors);
         note(colored, "color what it found");
         terminal.is_searching.set(true);
-        terminal.terminal.find(query, direction == FindDirection::Older);
+        terminal
+            .terminal
+            .find(query, direction == FindDirection::Older);
     }
 
     fn dispose(self: Box<Self>) {

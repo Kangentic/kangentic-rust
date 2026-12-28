@@ -45,7 +45,9 @@ impl SessionFacts {
     }
 
     fn has_path(&self) -> bool {
-        self.transcript_path.as_ref().is_some_and(|path| !path.is_empty())
+        self.transcript_path
+            .as_ref()
+            .is_some_and(|path| !path.is_empty())
     }
 
     fn to_read(&self) -> Option<ReadFacts> {
@@ -93,7 +95,12 @@ pub trait MessageTrailHost: Send + Sync + 'static {
     fn read_dropped(&self, session_id: &str);
 
     /// `'trail'`: the session's messages, the oldest first.
-    fn trail_changed(&self, session_id: &str, trail: &[AssistantMessageTrailEntry], project_id: &str);
+    fn trail_changed(
+        &self,
+        session_id: &str,
+        trail: &[AssistantMessageTrailEntry],
+        project_id: &str,
+    );
 
     /// `'artifact-links'`: links the agent wrote that this session had not, or had without a name.
     fn artifact_links_found(&self, session_id: &str, links: &[TaskArtifactInput], project_id: &str);
@@ -147,8 +154,15 @@ impl Trail {
     }
 
     /// Adds the messages not there yet. The whole trail when there was one.
-    fn merge(&mut self, read: Vec<AssistantMessageTrailEntry>) -> Option<Vec<AssistantMessageTrailEntry>> {
-        let known: HashSet<&str> = self.messages.iter().map(|entry| entry.uuid.as_str()).collect();
+    fn merge(
+        &mut self,
+        read: Vec<AssistantMessageTrailEntry>,
+    ) -> Option<Vec<AssistantMessageTrailEntry>> {
+        let known: HashSet<&str> = self
+            .messages
+            .iter()
+            .map(|entry| entry.uuid.as_str())
+            .collect();
         let fresh: Vec<_> = read
             .into_iter()
             .filter(|entry| !known.contains(entry.uuid.as_str()))
@@ -157,7 +171,10 @@ impl Trail {
             return None;
         }
         self.messages.extend(fresh);
-        let surplus = self.messages.len().saturating_sub(MESSAGE_TRAIL_MAX_ENTRIES);
+        let surplus = self
+            .messages
+            .len()
+            .saturating_sub(MESSAGE_TRAIL_MAX_ENTRIES);
         self.messages.drain(..surplus);
         Some(self.messages.clone())
     }
@@ -359,11 +376,18 @@ impl<Host: MessageTrailHost> Tracker<Host> {
     }
 
     /// `armTrailingRead`: one timer for each session at a time.
-    fn arm(self: &Arc<Self>, session_id: &str, trail: &SharedTrail, state: &mut Trail, delay: Duration) {
+    fn arm(
+        self: &Arc<Self>,
+        session_id: &str,
+        trail: &SharedTrail,
+        state: &mut Trail,
+        delay: Duration,
+    ) {
         if state.timer.is_some() {
             return;
         }
-        let (tracker, trail, session_id) = (Arc::clone(self), Arc::clone(trail), session_id.to_owned());
+        let (tracker, trail, session_id) =
+            (Arc::clone(self), Arc::clone(trail), session_id.to_owned());
         let due = Instant::now() + delay;
         let timer = self.runtime.spawn(async move {
             tokio::time::sleep_until(due).await;
@@ -429,14 +453,17 @@ impl<Host: MessageTrailHost> Tracker<Host> {
                 Vec::new()
             };
             // A place in a file the session has left is none in the new one.
-            if state.facts.as_ref().and_then(SessionFacts::known_id) == Some(agent_session_id.as_str()) {
+            if state.facts.as_ref().and_then(SessionFacts::known_id)
+                == Some(agent_session_id.as_str())
+            {
                 state.cursor = read.cursor;
                 state.uses_fallback = read.used_fallback;
             }
             (links, state.merge(read.previews))
         };
         if !links.is_empty() {
-            self.host.artifact_links_found(session_id, &links, &project_id);
+            self.host
+                .artifact_links_found(session_id, &links, &project_id);
         }
         if let Some(messages) = messages {
             self.host.trail_changed(session_id, &messages, &project_id);
@@ -448,7 +475,10 @@ impl<Host: MessageTrailHost> Tracker<Host> {
     async fn look_up(self: &Arc<Self>, session_id: &str, trail: &SharedTrail) {
         let (project_id, asked_id) = {
             let state = lock(trail);
-            let known = state.facts.as_ref().filter(|facts| facts.known_id().is_some());
+            let known = state
+                .facts
+                .as_ref()
+                .filter(|facts| facts.known_id().is_some());
             if known.is_some_and(SessionFacts::has_path) {
                 return;
             }

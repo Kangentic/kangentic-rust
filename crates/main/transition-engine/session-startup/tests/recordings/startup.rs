@@ -50,13 +50,15 @@ use kangentic_remote_hosts::rejoin_sessions::{
     AgentOfRecord, RecordAdopterHost, RemoteSessionAdoption, SessionOutputPaths,
 };
 use kangentic_remote_hosts::remote_launch::{
-    LaunchAgent as HostAgent, LaunchHosts, LocalCli, RemoteLaunchResolver, SpawnCliInput, resolve_spawn_cli,
+    LaunchAgent as HostAgent, LaunchHosts, LocalCli, RemoteLaunchResolver, SpawnCliInput,
+    resolve_spawn_cli,
 };
 use kangentic_remote_hosts::report::{ReportSource, Reporter};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
-    HelperSessionRecord, HelperSnapshot, HostCommandRequest, HostCommandResult, HostFileWrite, HostInfo,
-    HostWriteResult, JsonPatchRequest, JsonPatchResult, PathPresence, ReadFileResult, RemoveFilesResult,
+    HelperSessionRecord, HelperSnapshot, HostCommandRequest, HostCommandResult, HostFileWrite,
+    HostInfo, HostWriteResult, JsonPatchRequest, JsonPatchResult, PathPresence, ReadFileResult,
+    RemoveFilesResult,
 };
 use kangentic_shared_content::error_reporting::handled_error_copy::{error_code_of, error_name_of};
 use kangentic_shared_types::{
@@ -69,14 +71,15 @@ use kangentic_transition_engine::session_disk::SessionDisk;
 use kangentic_transition_engine::session_paths::session_output_paths;
 use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transition_engine::transition_engine::{
-    LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation, StartAccounts, StartCli, StartHosts,
+    LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation, StartAccounts, StartCli,
+    StartHosts,
 };
 use kangentic_transition_engine_session_startup::{
     AutoSpawnOptions, FirstAgent, FirstAgentStarter, ListedSession, LostSessionScope, McpEndpoint,
-    PreflightFailure, PrepareInput, PreparedSpawn, RemoteRejoin, ResumeSuspendedOptions, StartedSession,
-    StartupApp, StartupParts, StartupProject, StartupResume, StartupSessions, StartupSettings, StartupTurns,
-    StartupWorkflows, StartupWorktrees, SuspendedPlaceholder, auto_spawn_tasks, prepare_agent_spawn,
-    recap_from, resume_suspended_sessions,
+    PreflightFailure, PrepareInput, PreparedSpawn, RemoteRejoin, ResumeSuspendedOptions,
+    StartedSession, StartupApp, StartupParts, StartupProject, StartupResume, StartupSessions,
+    StartupSettings, StartupTurns, StartupWorkflows, StartupWorktrees, SuspendedPlaceholder,
+    auto_spawn_tasks, prepare_agent_spawn, recap_from, resume_suspended_sessions,
 };
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
@@ -146,7 +149,11 @@ struct StartedMeanwhile {
 }
 
 impl StartupWorktrees for StartedMeanwhile {
-    fn is_taken<'a>(&'a self, cwd: &'a str, task: &'a Task) -> LocalBoxFuture<'a, Result<bool, Caught>> {
+    fn is_taken<'a>(
+        &'a self,
+        cwd: &'a str,
+        task: &'a Task,
+    ) -> LocalBoxFuture<'a, Result<bool, Caught>> {
         self.worktrees.is_taken(cwd, task)
     }
 
@@ -197,7 +204,10 @@ fn leaves_a_task_with_a_lost_worktree_that_was_started_meanwhile() {
                 let startup = Rc::new(startup);
                 let done = run_startup(Rc::clone(&startup), case).await.0;
                 let worktree = "SELECT worktree_path FROM tasks WHERE id = 'a'";
-                let worktree = startup.rows.connection.query_row(worktree, [], |row| row.get(0));
+                let worktree = startup
+                    .rows
+                    .connection
+                    .query_row(worktree, [], |row| row.get(0));
                 (done, worktree.unwrap())
             });
             if !asked.get() {
@@ -208,7 +218,10 @@ fn leaves_a_task_with_a_lost_worktree_that_was_started_meanwhile() {
             assert_eq!(worktree.as_deref(), Some("/repo/.kangentic/worktrees/lost"));
             for told in done[0]["told"].as_array().unwrap() {
                 let name = told[0].as_str().unwrap();
-                assert!(!["placeholder", "branchSha", "spawn"].contains(&name), "{done}");
+                assert!(
+                    !["placeholder", "branchSha", "spawn"].contains(&name),
+                    "{done}"
+                );
             }
         });
         assert!(met.get() >= 2, "{fixture} has {} such cases", met.get());
@@ -249,10 +262,13 @@ fn renamed(value: &Value) -> Value {
     let mut seen: Vec<&str> = Vec::new();
     for part in parts {
         let (id, rest) = part.split_at(12);
-        let index = seen.iter().position(|known| *known == id).unwrap_or_else(|| {
-            seen.push(id);
-            seen.len() - 1
-        });
+        let index = seen
+            .iter()
+            .position(|known| *known == id)
+            .unwrap_or_else(|| {
+                seen.push(id);
+                seen.len() - 1
+            });
         renamed.push_str(&format!("id-{}{rest}", index + 1));
     }
     serde_json::from_str(&renamed).unwrap()
@@ -270,11 +286,15 @@ impl World {
 
     fn sessions(&self) -> Vec<ListedSession> {
         let sessions = self.fact("sessions");
-        let listed = sessions.as_array().unwrap().iter().map(|session| ListedSession {
-            id: text(session, "id"),
-            task_id: text(session, "taskId"),
-            status: read(session["status"].clone()),
-        });
+        let listed = sessions
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|session| ListedSession {
+                id: text(session, "id"),
+                task_id: text(session, "taskId"),
+                status: read(session["status"].clone()),
+            });
         listed.collect()
     }
 
@@ -381,8 +401,8 @@ impl StartAccounts for FakeAccounts {
         conversation: Option<Option<&'a str>>,
         resume: Option<ResumedConversation<'a>>,
     ) -> LocalBoxFuture<'a, Option<ResolvedAccount>> {
-        let resume =
-            resume.map(|resume| json!({ "agentSessionId": resume.agent_session_id, "cwd": resume.cwd }));
+        let resume = resume
+            .map(|resume| json!({ "agentSessionId": resume.agent_session_id, "cwd": resume.cwd }));
         let none = || json!("none");
         let told = json!([
             "account",
@@ -392,7 +412,10 @@ impl StartAccounts for FakeAccounts {
             resume.unwrap_or_else(none),
         ]);
         let world = Arc::clone(&self.world);
-        let account = self.world.outside.later(told, move || world.fact("account"));
+        let account = self
+            .world
+            .outside
+            .later(told, move || world.fact("account"));
         Box::pin(async move {
             let account = account.await.ok().filter(|account| !account.is_null())?;
             Some(ResolvedAccount {
@@ -450,7 +473,10 @@ struct FilesOnHost {
 }
 
 impl HostCommandAccess for FilesOnHost {
-    fn run_command(&self, _request: HostCommandRequest) -> Later<Result<HostCommandResult, HostError>> {
+    fn run_command(
+        &self,
+        _request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult, HostError>> {
         unreachable!("not asked here")
     }
 }
@@ -504,7 +530,10 @@ fn files_on_host(world: &Arc<World>, host: &str) -> Arc<dyn HostFiles> {
 }
 
 impl LaunchHosts for HostWorld {
-    fn remote_of_project_path(&self, _project_path: &str) -> Result<Option<ProjectRemote>, HostError> {
+    fn remote_of_project_path(
+        &self,
+        _project_path: &str,
+    ) -> Result<Option<ProjectRemote>, HostError> {
         Ok(self.0.text("host").map(|host_id| ProjectRemote {
             host_id,
             path: "/srv/repo".to_owned(),
@@ -512,11 +541,14 @@ impl LaunchHosts for HostWorld {
     }
 
     fn host_info(&self, host_id: &str) -> Later<Result<HostInfo, HostError>> {
-        let info = self.0.outside.later(json!(["hostInfo", host_id]), || HostInfo {
-            home: "/home/dev".to_owned(),
-            shell_path: "/usr/bin/zsh".to_owned(),
-            shell_name: "zsh".to_owned(),
-        });
+        let info = self
+            .0
+            .outside
+            .later(json!(["hostInfo", host_id]), || HostInfo {
+                home: "/home/dev".to_owned(),
+                shell_path: "/usr/bin/zsh".to_owned(),
+                shell_name: "zsh".to_owned(),
+            });
         Box::pin(async move { info.await.map_err(|error| of_host(&error)) })
     }
 
@@ -577,7 +609,10 @@ impl LocalCli for LocalAgent {
         Box::pin(async move { found.await.map_err(|error| of_host(&error)) })
     }
 
-    fn target_of<'a>(&'a self, _cli_path: &'a str) -> BoxFuture<'a, Result<Option<CliTarget>, HostError>> {
+    fn target_of<'a>(
+        &'a self,
+        _cli_path: &'a str,
+    ) -> BoxFuture<'a, Result<Option<CliTarget>, HostError>> {
         Box::pin(async { Ok(None) })
     }
 }
@@ -590,7 +625,9 @@ struct Pulled {
 impl PulledFiles for Pulled {
     fn push<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, Result<(), Caught>> {
         Box::pin(async move {
-            let pushed = self.syncs.push_for_spawn(Some(&self.sync), session_id, || ());
+            let pushed = self
+                .syncs
+                .push_for_spawn(Some(&self.sync), session_id, || ());
             pushed.await.map_err(|error| host_failed(&error))
         })
     }
@@ -726,13 +763,16 @@ impl StartupSessions for FakeSessions {
     }
 
     fn has_session_for_task(&self, task_id: &str) -> bool {
-        self.sessions().iter().any(|session| session.task_id == task_id)
+        self.sessions()
+            .iter()
+            .any(|session| session.task_id == task_id)
     }
 
     fn has_live_session(&self, task_id: &str) -> bool {
         let sessions = self.0.fact("sessions");
         sessions.as_array().unwrap().iter().any(|session| {
-            session["taskId"] == task_id && (session["status"] == "running" || session["status"] == "queued")
+            session["taskId"] == task_id
+                && (session["status"] == "running" || session["status"] == "queued")
         })
     }
 
@@ -750,16 +790,22 @@ impl StartupSessions for FakeSessions {
         shown["hasParser"] = json!(request.agent.is_some());
         let world = Arc::clone(&self.0);
         let (id, task_id) = (request.input.id.unwrap(), request.input.task_id);
-        let started = self.0.outside.later(json!(["spawn", sorted(shown)]), move || {
-            match world.text("spawned").unwrap().as_str() {
-                "aborted" => Err(Caught::named("AbortError", "ended")),
-                status => Ok(world.start_session(&id, &task_id, status)),
-            }
-        });
+        let started = self
+            .0
+            .outside
+            .later(json!(["spawn", sorted(shown)]), move || {
+                match world.text("spawned").unwrap().as_str() {
+                    "aborted" => Err(Caught::named("AbortError", "ended")),
+                    status => Ok(world.start_session(&id, &task_id, status)),
+                }
+            });
         Box::pin(async move { started.await.map_err(|error| caught(&error))? })
     }
 
-    fn register_suspended_placeholder(&self, placeholder: SuspendedPlaceholder) -> Result<(), Caught> {
+    fn register_suspended_placeholder(
+        &self,
+        placeholder: SuspendedPlaceholder,
+    ) -> Result<(), Caught> {
         let mut shown = json!({
             "cwd": placeholder.cwd,
             "projectId": placeholder.project_id,
@@ -830,7 +876,14 @@ impl StartupApp for FakeApp {
         let version = cli_version_tag(failure.agent_cli_version.as_deref());
         let error = failure.error.as_ref().map(Caught::error);
         let (name, code) = (error.map(error_name_of), error.and_then(error_code_of));
-        let told = json!(["preflight", failure.cause.as_str(), agent, version, name, code]);
+        let told = json!([
+            "preflight",
+            failure.cause.as_str(),
+            agent,
+            version,
+            name,
+            code
+        ]);
         self.world.outside.tell(told);
     }
 
@@ -881,7 +934,8 @@ impl StartupWorkflows for FakeWorkflows {
         let workflow = self.workflow_of_task(task, project_id).ok().flatten();
         workflow.is_some_and(|workflow| {
             let mut reopened = workflow.reopened_tasks.iter().flatten();
-            workflow.state == WorkflowState::Paused && !reopened.any(|entry| entry.task_id == task.id)
+            workflow.state == WorkflowState::Paused
+                && !reopened.any(|entry| entry.task_id == task.id)
         })
     }
 
@@ -968,7 +1022,8 @@ impl RecordAdopterHost for Adopter {
     fn agent_by_session_type(&self, session_type: &str) -> Option<AgentOfRecord> {
         let agents = self.0.fact("agents");
         let mut agents = agents.as_array().unwrap().iter();
-        let agent = agents.find(|agent| session_type == format!("{}_agent", text(agent, "name")))?;
+        let agent =
+            agents.find(|agent| session_type == format!("{}_agent", text(agent, "name")))?;
         let steps = &agent["exitSequence"];
         Some(AgentOfRecord {
             name: text(agent, "name"),
@@ -1024,7 +1079,9 @@ impl Startup {
         let is_shutting_down = Rc::new(Cell::new(false));
         let stamps = Rc::new(CountedIds::default());
         let connection = project_in_memory(&*stamps).unwrap();
-        connection.execute_batch(&case.argument::<String>(0)).unwrap();
+        connection
+            .execute_batch(&case.argument::<String>(0))
+            .unwrap();
         let rows = Rc::new(Rows {
             connection,
             stamps: Rc::clone(&stamps),
@@ -1068,7 +1125,10 @@ impl Startup {
         let settling = syncs.clone();
         let holds = CommandHolds {
             plan_approvals,
-            reporter: Arc::new(ChokepointReporter::new("handler_step", Arc::new(Sent::default()))),
+            reporter: Arc::new(ChokepointReporter::new(
+                "handler_step",
+                Arc::new(Sent::default()),
+            )),
             settle_host_files: Box::new(move |session_id| {
                 drop(tokio::spawn(settling.settle(session_id)));
             }),
@@ -1154,12 +1214,13 @@ impl Startup {
             lost_session_ids: read(lost["sessions"].clone()),
         });
         let world = Arc::clone(&self.world);
-        let start_first_agent = move |agent: FirstAgent| -> LocalBoxFuture<'static, Result<(), Caught>> {
-            let task = json!({ "id": agent.task_id, "title": agent.title });
-            let told = json!(["firstAgent", task, agent.swimlane_id]);
-            let started = world.outside.later(told, || ());
-            Box::pin(async move { started.await.map_err(|error| caught(&error)) })
-        };
+        let start_first_agent =
+            move |agent: FirstAgent| -> LocalBoxFuture<'static, Result<(), Caught>> {
+                let task = json!({ "id": agent.task_id, "title": agent.title });
+                let told = json!(["firstAgent", task, agent.swimlane_id]);
+                let started = world.outside.later(told, || ());
+                Box::pin(async move { started.await.map_err(|error| caught(&error)) })
+            };
         let starts = self.world.fact("startsFirstAgents") == true;
         let options = AutoSpawnOptions {
             lost_scope: scope.as_ref(),
@@ -1182,7 +1243,9 @@ impl Startup {
         });
         let options = ResumeSuspendedOptions {
             only_session_ids: only.as_ref(),
-            on_conversation_expired: Some(&|notice| outside.now(json!(["expired", notice])).unwrap()),
+            on_conversation_expired: Some(&|notice| {
+                outside.now(json!(["expired", notice])).unwrap()
+            }),
             board_default_base_branch: more["base"].as_str(),
             rejoin_remote: rejoin.as_ref(),
             resume_regardless: more["regardless"] == true,
@@ -1282,7 +1345,9 @@ impl Startup {
     fn recapped(&self, rows: &IndexMap<String, Map<String, Value>>) -> Vec<String> {
         let recaps = self.recaps.borrow();
         let ids = rows.keys().filter_map(|key| key.strip_prefix("sessions "));
-        ids.filter(|id| recaps.contains(*id)).map(str::to_owned).collect()
+        ids.filter(|id| recaps.contains(*id))
+            .map(str::to_owned)
+            .collect()
     }
 
     /// What was noted of the commands that were built.
@@ -1405,7 +1470,9 @@ async fn run_startup(startup: Rc<Startup>, case: &Case) -> (Value, BTreeMap<Stri
 
         let mut taken = world.outside.take();
         for told in taken["told"].as_array().unwrap() {
-            let id = told[2]["ptySessionId"].as_str().filter(|_| told[0] == "command");
+            let id = told[2]["ptySessionId"]
+                .as_str()
+                .filter(|_| told[0] == "command");
             if let Some(id) = id.filter(|id| !commands.iter().any(|known| known == id)) {
                 commands.push(id.to_owned());
             }
@@ -1414,7 +1481,10 @@ async fn run_startup(startup: Rc<Startup>, case: &Case) -> (Value, BTreeMap<Stri
         let folders_now = startup.folders();
         let new: Vec<&String> = folders_now.difference(&folders).collect();
         // The original makes a folder with the ones above it in one call.
-        let is_last = |folder: &String| !new.iter().any(|other| other.starts_with(&format!("{folder}/")));
+        let is_last = |folder: &String| {
+            !new.iter()
+                .any(|other| other.starts_with(&format!("{folder}/")))
+        };
         let made: Vec<&&String> = new.iter().filter(|folder| is_last(folder)).collect();
         let recaps_now = startup.recapped(&rows_now);
         let noted_now = startup.noted(&commands);

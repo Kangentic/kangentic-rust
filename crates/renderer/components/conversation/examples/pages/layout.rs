@@ -178,7 +178,8 @@ const fn surface_of(name: &str) -> SurfaceName {
 pub fn ShownLayout(layout: Layout, draw: String, walked: Props) -> Element {
     layout.0.provide();
     let is = |name: &str| given::<bool>(&walked, name);
-    let is_or = |name: &str, otherwise: bool| given::<Option<bool>>(&walked, name).unwrap_or(otherwise);
+    let is_or =
+        |name: &str, otherwise: bool| given::<Option<bool>>(&walked, name).unwrap_or(otherwise);
     let tells = |name: &'static str| {
         let layout = layout.clone();
         move |()| layout.tell(name)

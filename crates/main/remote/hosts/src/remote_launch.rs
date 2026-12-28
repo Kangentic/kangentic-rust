@@ -9,8 +9,8 @@ use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::cli_target::{
-    CliPlace, CliTarget, CliTargets, SshCliPlace, SshRoot, cli_path_for_target, is_under_local_root,
-    local_path_to_host,
+    CliPlace, CliTarget, CliTargets, SshCliPlace, SshRoot, cli_path_for_target,
+    is_under_local_root, local_path_to_host,
 };
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::HostInfo;
@@ -68,7 +68,9 @@ fn host_removed(host_name: &str) -> HostError {
 fn program_updating(host_name: &str) -> HostError {
     HostError::user_configuration_named(
         REMOTE_PROGRAM_UPDATING_ERROR_NAME,
-        format!("Kangentic is updating its program on {host_name}. Start it again in a few seconds."),
+        format!(
+            "Kangentic is updating its program on {host_name}. Start it again in a few seconds."
+        ),
     )
 }
 
@@ -112,7 +114,10 @@ pub struct RemoteLaunchResolver {
 impl RemoteLaunchResolver {
     /// The project's path and where it is, or `None` for one of this computer. Fails while the host takes no
     /// starts.
-    fn remote_for<'a>(&self, project_path: Option<&'a str>) -> Result<Option<(&'a str, ProjectRemote)>> {
+    fn remote_for<'a>(
+        &self,
+        project_path: Option<&'a str>,
+    ) -> Result<Option<(&'a str, ProjectRemote)>> {
         let Some(project_path) = project_path.filter(|path| !path.is_empty()) else {
             return Ok(None);
         };
@@ -130,7 +135,11 @@ impl RemoteLaunchResolver {
     }
 
     /// `resolveShell({ projectPath, cwd })`: where a plain shell starts, or `None` for this computer.
-    pub async fn resolve_shell(&self, project_path: Option<&str>, cwd: &str) -> Result<Option<SpawnRemote>> {
+    pub async fn resolve_shell(
+        &self,
+        project_path: Option<&str>,
+        cwd: &str,
+    ) -> Result<Option<SpawnRemote>> {
         let Some((project_path, remote)) = self.remote_for(project_path)? else {
             return Ok(None);
         };
@@ -269,7 +278,9 @@ pub async fn resolve_spawn_cli(
         ));
     }
     let detection = local.detect(input.cli_path_override).await?;
-    let path = detection.path.filter(|path| detection.found && !path.is_empty());
+    let path = detection
+        .path
+        .filter(|path| detection.found && !path.is_empty());
     let Some(cli_path) = path else {
         return Ok(None);
     };

@@ -9,7 +9,8 @@ use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::{
-    AppConfigGit, PRLinkStatus, Swimlane, SwimlaneRole, Task, TaskUpdateInput, ipc::TASK_PR_LINK_CHANGED,
+    AppConfigGit, PRLinkStatus, Swimlane, SwimlaneRole, Task, TaskUpdateInput,
+    ipc::TASK_PR_LINK_CHANGED,
 };
 use rusqlite::Connection;
 
@@ -160,7 +161,9 @@ impl PrLinks {
             }
         });
         let Ok(task) = task else { return Ok(no_task) };
-        let Some(task) = task? else { return Ok(no_task) };
+        let Some(task) = task? else {
+            return Ok(no_task);
+        };
 
         let project_path = self.project_path(&project_id)?;
         let settings = self.settings_of(project_path.as_deref());
@@ -216,7 +219,9 @@ impl PrLinks {
         tokio::spawn(carry_project_log(async move {
             if let Err(error) = links.link_pr(options).await {
                 let task_id = short(&task_id);
-                tracing::error!("[pr-linking] post-move resolve failed for task {task_id}: {error}");
+                tracing::error!(
+                    "[pr-linking] post-move resolve failed for task {task_id}: {error}"
+                );
             }
         }));
     }
@@ -243,7 +248,9 @@ impl PrLinks {
         let Ok(task) = task else { return Ok(()) };
         let Some(task) = task? else { return Ok(()) };
         let project_path = self.project_path(&project_id)?;
-        let default_base_branch = self.settings_of(project_path.as_deref()).default_base_branch;
+        let default_base_branch = self
+            .settings_of(project_path.as_deref())
+            .default_base_branch;
         let _held = parts.locks.lock(&task.id).await;
         self.on_board(&project_id, |connection| {
             let tasks = TaskRepository::new(connection, &SystemStamps);
@@ -258,7 +265,11 @@ impl PrLinks {
             let base = filled(fresh.base_branch.as_deref())
                 .or_else(|| filled(fresh.resolved_base_branch.as_deref()))
                 .or(default_base_branch.as_deref());
-            let known = [fresh.branch_name.as_deref(), fresh.pushed_branch.as_deref(), base];
+            let known = [
+                fresh.branch_name.as_deref(),
+                fresh.pushed_branch.as_deref(),
+                base,
+            ];
             if known.contains(&Some(branch)) {
                 return Ok(());
             }
@@ -272,7 +283,9 @@ impl PrLinks {
 }
 
 fn is_todo(lane: &Swimlane) -> bool {
-    lane.role.as_ref().is_some_and(|role| *role == SwimlaneRole::Todo)
+    lane.role
+        .as_ref()
+        .is_some_and(|role| *role == SwimlaneRole::Todo)
 }
 
 /// Whether anything of a task could lead to a pull request.
@@ -283,5 +296,8 @@ fn has_anchor(task: &Task) -> bool {
         &task.head_sha,
         &task.pushed_branch,
     ];
-    task.pr_number.is_some() || texts.into_iter().any(|text| filled(text.as_deref()).is_some())
+    task.pr_number.is_some()
+        || texts
+            .into_iter()
+            .any(|text| filled(text.as_deref()).is_some())
 }

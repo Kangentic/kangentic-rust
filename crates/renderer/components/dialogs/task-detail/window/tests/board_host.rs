@@ -69,7 +69,10 @@ impl Page {
         let queue = Rc::new(Queue::default());
         let stage = FakeApp::new(queue.clone());
         let open = project_id.map(|id| Shared::new(project(id)));
-        stage.app.projects.set(|projects| projects.current_project = open);
+        stage
+            .app
+            .projects
+            .set(|projects| projects.current_project = open);
         let seen = Seen::default();
         let props = Props {
             app: stage.app.clone(),
@@ -111,7 +114,10 @@ impl Page {
 #[test]
 fn it_shows_the_open_project() {
     let (host, title) = Page::open(None).host();
-    assert_eq!((host.project_id.as_str(), host.project_path.as_str()), ("", ""));
+    assert_eq!(
+        (host.project_id.as_str(), host.project_path.as_str()),
+        ("", "")
+    );
     assert_eq!((host.default_agent, title), (None, None));
 
     let mut page = Page::open(Some("p1"));
@@ -139,8 +145,19 @@ fn whatever_lies_over_the_window_takes_its_keys() {
     type Cover = fn(&TaskDetailApp, bool);
     let covers: [Cover; 4] = [
         |app, on| drop(app.board.set(|board| board.board_manager_open = on)),
-        |app, on| drop(app.configs.store().set(|configs| configs.settings_open = on)),
-        |app, on| drop(app.replica.set(|sessions| sessions.command_bar_visible = on)),
+        |app, on| {
+            drop(
+                app.configs
+                    .store()
+                    .set(|configs| configs.settings_open = on),
+            )
+        },
+        |app, on| {
+            drop(
+                app.replica
+                    .set(|sessions| sessions.command_bar_visible = on),
+            )
+        },
         |app, on| drop(app.pages.usage.set(|usage| usage.stats_open = on)),
     ];
     let mut page = Page::open(Some("p1"));
@@ -171,7 +188,10 @@ fn what_it_does_goes_to_the_project_it_was_drawn_for() {
     let mut page = Page::open(None);
     drop(page.host().0.actions.send_to_backlog("task-1"));
     page.queue.run();
-    assert_eq!(asked(&page.stage.core).last().unwrap().get(3), None::<&Value>);
+    assert_eq!(
+        asked(&page.stage.core).last().unwrap().get(3),
+        None::<&Value>
+    );
 }
 
 /// A task that leaves work behind when it goes back to To Do, and the columns it goes between.
@@ -207,11 +227,14 @@ fn a_move_says_its_project_and_whether_the_board_may_ask_first() {
         page.queue.run();
         asked(&page.stage.core).first().cloned().unwrap()
     };
-    let moved =
-        |lane: &str| json!(["call", "tasks.move", { "targetSwimlaneId": lane, "taskId": "task-1" }, "p1"]);
+    let moved = |lane: &str| json!(["call", "tasks.move", { "targetSwimlaneId": lane, "taskId": "task-1" }, "p1"]);
     assert_eq!(first_of("planning", false), moved("planning"));
     assert_eq!(first_of("todo", true), moved("todo"));
-    assert_ne!(first_of("todo", false)[1], json!("tasks.move"), "it asks first");
+    assert_ne!(
+        first_of("todo", false)[1],
+        json!("tasks.move"),
+        "it asks first"
+    );
 }
 
 #[test]

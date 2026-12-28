@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTargets, is_same_cli_place};
 use kangentic_agent_launch::launch::can_resume_conversation_by_id;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ReportLevel};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ReportLevel,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_types::Number;
@@ -28,7 +30,12 @@ pub(super) fn report_warning(reporter: &ChokepointReporter, error: &ArtifactErro
     report_at(reporter, error, stage, ReportLevel::Warning);
 }
 
-fn report_at(reporter: &ChokepointReporter, error: &ArtifactError, stage: &str, level: ReportLevel) {
+fn report_at(
+    reporter: &ChokepointReporter,
+    error: &ArtifactError,
+    stage: &str,
+    level: ReportLevel,
+) {
     let details = ChokepointDetails {
         tags: [("stage".to_owned(), stage.to_owned())].into(),
         level,
@@ -122,7 +129,9 @@ impl DesignAgentConversations {
                     None => "conversation_forget",
                 };
                 report_stage(&self.reporter, &error, stage);
-                tracing::warn!("[DESIGN-AGENT] Could not write the conversation of a Design agent: {error}");
+                tracing::warn!(
+                    "[DESIGN-AGENT] Could not write the conversation of a Design agent: {error}"
+                );
                 false
             },
             |written| written.is_some(),
@@ -144,10 +153,13 @@ impl DesignAgentConversations {
         {
             return false;
         }
-        if place.is_some_and(CliPlace::is_ssh) || !self.cli_targets.may_read_place_unattended(place).await {
+        if place.is_some_and(CliPlace::is_ssh)
+            || !self.cli_targets.may_read_place_unattended(place).await
+        {
             return true;
         }
-        let history = adapter.locate_session_history_file(&conversation.agent_session_id, cwd, place);
+        let history =
+            adapter.locate_session_history_file(&conversation.agent_session_id, cwd, place);
         history.await.map_or_else(
             |error| {
                 report_stage(&self.reporter, &error, "history_locate");

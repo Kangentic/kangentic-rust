@@ -66,14 +66,20 @@ pub fn wait_for_the_end(worktree: &Path, port: Option<u16>) -> Result<ExitCode, 
     Ok(ExitCode::from(ended.code()))
 }
 
-fn watch(files: &Files, port: u16, is_alive: impl Fn(u32) -> bool, sleep: impl Fn(Duration)) -> Ended {
+fn watch(
+    files: &Files,
+    port: u16,
+    is_alive: impl Fn(u32) -> bool,
+    sleep: impl Fn(Duration),
+) -> Ended {
     let end = Instant::now() + ATTACH;
     let pid = loop {
         if let Some(pid) = files.read_pid() {
             break pid;
         }
         let record = files.read_record();
-        if let Some(record) = record.filter(|_| files.record_age().is_some_and(|age| age <= RECENT)) {
+        if let Some(record) = record.filter(|_| files.record_age().is_some_and(|age| age <= RECENT))
+        {
             return say(files, port, Ended::of_record(record.exit_code));
         }
         if Instant::now() > end {
@@ -184,7 +190,12 @@ mod tests {
 
     #[test]
     fn the_codes_are_those_of_the_original() {
-        let all = [Ended::Cleanly, Ended::NotThere, Ended::Crashed, Ended::Vanished];
+        let all = [
+            Ended::Cleanly,
+            Ended::NotThere,
+            Ended::Crashed,
+            Ended::Vanished,
+        ];
         assert_eq!(all.map(Ended::code), [0, 1, 2, 3]);
     }
 }

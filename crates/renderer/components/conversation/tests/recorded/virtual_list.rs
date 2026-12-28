@@ -160,7 +160,9 @@ impl Host {
         if asks.redraw && !asks.has_moved && !self.must_draw && self.list.is_scrolling() {
             // The view lets such a drawing wait, so no row that is drawn may have to move.
             let stood = self.stood.take();
-            let stands = stood.as_ref().map(|(first, last, _)| self.places(*first, *last));
+            let stands = stood
+                .as_ref()
+                .map(|(first, last, _)| self.places(*first, *last));
             assert_eq!(stands, stood);
             self.stood = stood;
         }
@@ -219,7 +221,8 @@ impl Host {
             if self.nodes.iter().all(|(known, _)| *known != row) {
                 self.nodes.push((row, index));
                 self.news.push(row);
-                self.list.row_mounted(index, self.world.heights[row], &self.page);
+                self.list
+                    .row_mounted(index, self.world.heights[row], &self.page);
                 self.follow();
             }
         }
@@ -340,14 +343,19 @@ impl Host {
             "bounce" => {
                 let beyond = values[0].as_f64().unwrap();
                 self.page.glide.set(None);
-                let end = if beyond < 0.0 { 0.0 } else { self.page.max_offset() };
+                let end = if beyond < 0.0 {
+                    0.0
+                } else {
+                    self.page.max_offset()
+                };
                 self.page.top.set(end + beyond);
                 self.page.has_scrolled.set(true);
                 self.frame();
             }
             "frames" => (0..values[0].as_u64().unwrap()).for_each(|_| self.frame()),
             "end" => {
-                self.list.scroll_to_end(values[0] == true, self.now, &self.page);
+                self.list
+                    .scroll_to_end(values[0] == true, self.now, &self.page);
                 // The library calls its timer off here. The list only does nothing when it comes.
                 self.wheel_rests_at = None;
                 self.follow();
@@ -368,7 +376,8 @@ impl Host {
             other => {
                 assert_eq!(other, "at");
                 let item = self.list.item_at_offset(read(&values[0]));
-                let item = item.map(|item| json!([item.index, number(item.start), number(item.size)]));
+                let item =
+                    item.map(|item| json!([item.index, number(item.start), number(item.size)]));
                 self.page.note(json!(["item", item]));
             }
         }

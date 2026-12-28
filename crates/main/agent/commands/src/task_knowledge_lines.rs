@@ -70,7 +70,10 @@ pub(crate) struct KnownOfTasks {
 }
 
 /// `taskKnowledgeFor`: of the first few tasks. Each comes with whether it is finished.
-pub(crate) async fn task_knowledge_for(source: &dyn Knowledge, tasks: &[(String, bool)]) -> KnownOfTasks {
+pub(crate) async fn task_knowledge_for(
+    source: &dyn Knowledge,
+    tasks: &[(String, bool)],
+) -> KnownOfTasks {
     let mut known = KnownOfTasks::default();
     if tasks.is_empty() {
         return known;

@@ -95,7 +95,9 @@ pub fn Select(
         let picked = event.value();
         // Dioxus writes only what changes, so an owner that keeps the old value would leave the new one on screen.
         let element = list.get();
-        if let Some(element) = element.and_then(|list| list.dyn_into::<web_sys::HtmlSelectElement>().ok()) {
+        if let Some(element) =
+            element.and_then(|list| list.dyn_into::<web_sys::HtmlSelectElement>().ok())
+        {
             element.set_value(&shown);
         }
         onchange.call(picked);
@@ -148,7 +150,11 @@ pub fn ToggleSwitch(
     disabled_reason: Option<String>,
     #[props(default)] read_only: bool,
 ) -> Element {
-    let track = if checked { "bg-accent" } else { "bg-edge-input" };
+    let track = if checked {
+        "bg-accent"
+    } else {
+        "bg-edge-input"
+    };
     let look = if disabled {
         "opacity-60 cursor-not-allowed"
     } else {

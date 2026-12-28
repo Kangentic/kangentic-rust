@@ -10,11 +10,12 @@ use kangentic_artifact_viewer::bridge::messages::{
 };
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_types::{
-    AutomationRunAgainResult, AutomationWriteInput, BoardArchivedPreview, BoardConfigGetShortcutsResultItem,
-    BoardProfile, BrowserCrashKind, BrowserOffscreenSurface, ColumnAutomation, ConfigPatch,
-    GitPendingChangesInput, GitPendingChangesResult, GitWorktreeHeadInput, GitWorktreeHeadResult, Number,
-    Session, SessionInjectSettingsInput, SessionInjectSettingsResult, SessionsKillTransientOptions,
-    ShellPaneOwner, SpawnTransientSessionInput, SpawnTransientSessionResult, Swimlane, SwimlaneCreateInput,
+    AutomationRunAgainResult, AutomationWriteInput, BoardArchivedPreview,
+    BoardConfigGetShortcutsResultItem, BoardProfile, BrowserCrashKind, BrowserOffscreenSurface,
+    ColumnAutomation, ConfigPatch, GitPendingChangesInput, GitPendingChangesResult,
+    GitWorktreeHeadInput, GitWorktreeHeadResult, Number, Session, SessionInjectSettingsInput,
+    SessionInjectSettingsResult, SessionsKillTransientOptions, ShellPaneOwner,
+    SpawnTransientSessionInput, SpawnTransientSessionResult, Swimlane, SwimlaneCreateInput,
     SwimlaneUpdateInput, Task, TaskBulkDeleteProgress, TaskBulkDeleteResult, TaskCreateInput,
     TaskDetailViewState, TaskMoveInput, TaskSetRuntimeOverrideInput, TaskSetRuntimeOverrideResult,
     TaskUnarchiveInput, TaskUpdateInput,
@@ -101,7 +102,10 @@ impl BoardWindow for AppWindow {
         })
     }
 
-    fn on_bulk_delete_progress(&self, listener: Box<dyn Fn(TaskBulkDeleteProgress)>) -> Subscription {
+    fn on_bulk_delete_progress(
+        &self,
+        listener: Box<dyn Fn(TaskBulkDeleteProgress)>,
+    ) -> Subscription {
         self.hear(move |push: tasks::OnBulkDeleteProgress| listener(push.progress))
     }
 
@@ -122,14 +126,22 @@ impl BoardWindow for AppWindow {
         self.ask(swimlanes::List { project_id: None })
     }
 
-    fn create_swimlane(&self, input: &SwimlaneCreateInput, project_id: Option<&str>) -> Answer<Swimlane> {
+    fn create_swimlane(
+        &self,
+        input: &SwimlaneCreateInput,
+        project_id: Option<&str>,
+    ) -> Answer<Swimlane> {
         self.ask(swimlanes::Create {
             input: input.clone(),
             project_id: project_id.map(str::to_owned),
         })
     }
 
-    fn update_swimlane(&self, input: &SwimlaneUpdateInput, project_id: Option<&str>) -> Answer<Swimlane> {
+    fn update_swimlane(
+        &self,
+        input: &SwimlaneUpdateInput,
+        project_id: Option<&str>,
+    ) -> Answer<Swimlane> {
         self.ask(swimlanes::Update {
             input: input.clone(),
             project_id: project_id.map(str::to_owned),
@@ -188,7 +200,11 @@ impl BoardWindow for AppWindow {
         })
     }
 
-    fn set_board_profiles(&self, profiles: &[BoardProfile], project_id: Option<&str>) -> Answer<()> {
+    fn set_board_profiles(
+        &self,
+        profiles: &[BoardProfile],
+        project_id: Option<&str>,
+    ) -> Answer<()> {
         self.ask(board_config::SetBoardProfiles {
             profiles: profiles.to_vec(),
             project_id: project_id.map(str::to_owned),
@@ -211,8 +227,13 @@ impl BoardWindow for AppWindow {
         })
     }
 
-    fn check_pending_changes(&self, input: &GitPendingChangesInput) -> Answer<GitPendingChangesResult> {
-        self.ask(git::CheckPendingChanges { input: input.clone() })
+    fn check_pending_changes(
+        &self,
+        input: &GitPendingChangesInput,
+    ) -> Answer<GitPendingChangesResult> {
+        self.ask(git::CheckPendingChanges {
+            input: input.clone(),
+        })
     }
 
     fn track_feature_used(&self, feature: &'static str) {
@@ -235,7 +256,10 @@ impl BoardWindow for AppWindow {
     }
 
     fn end_first_run(&self) {
-        let patch = ConfigPatch(Map::from_iter([("hasCompletedFirstRun".to_owned(), true.into())]));
+        let patch = ConfigPatch(Map::from_iter([(
+            "hasCompletedFirstRun".to_owned(),
+            true.into(),
+        )]));
         self.run_unhandled(self.stores().configs.update_config(patch));
     }
 
@@ -248,7 +272,9 @@ impl BoardWindow for AppWindow {
     }
 
     fn set_pending_command_label(&self, task_id: &str, label: &str) {
-        self.stores().replica.set_pending_command_label(task_id, label);
+        self.stores()
+            .replica
+            .set_pending_command_label(task_id, label);
     }
 
     fn clear_pending_command_label(&self, task_id: &str) {
@@ -284,19 +310,29 @@ impl BoardWindow for AppWindow {
 
     fn show_workflow_refusal(&self, task: &Task, refusal: &str) {
         let stores = self.stores();
-        workflow_refusal::show_workflow_refusal(task, refusal.to_owned(), &stores.as_workflows(), stores);
+        workflow_refusal::show_workflow_refusal(
+            task,
+            refusal.to_owned(),
+            &stores.as_workflows(),
+            stores,
+        );
     }
 }
 
 impl SessionWindow for AppWindow {
-    fn spawn_transient(&self, input: SpawnTransientSessionInput) -> Answer<SpawnTransientSessionResult> {
+    fn spawn_transient(
+        &self,
+        input: SpawnTransientSessionInput,
+    ) -> Answer<SpawnTransientSessionResult> {
         self.ask(sessions::SpawnTransient { input })
     }
 
     fn kill_transient(&self, session_id: &str, respawn: bool) -> Answer<()> {
         self.ask(sessions::KillTransient {
             session_id: session_id.to_owned(),
-            options: respawn.then_some(SessionsKillTransientOptions { respawn: Some(true) }),
+            options: respawn.then_some(SessionsKillTransientOptions {
+                respawn: Some(true),
+            }),
         })
     }
 
@@ -307,7 +343,10 @@ impl SessionWindow for AppWindow {
         })
     }
 
-    fn inject_settings(&self, input: SessionInjectSettingsInput) -> Answer<SessionInjectSettingsResult> {
+    fn inject_settings(
+        &self,
+        input: SessionInjectSettingsInput,
+    ) -> Answer<SessionInjectSettingsResult> {
         self.ask(sessions::InjectSettings { input })
     }
 
@@ -357,7 +396,11 @@ impl SessionWindow for AppWindow {
 
     fn is_task_popped_out(&self, project_id: &str, task_id: &str) -> bool {
         let key = task_detail_pop_out_key(project_id, task_id);
-        self.stores().pop_outs.get().open_instance_keys.contains(&key)
+        self.stores()
+            .pop_outs
+            .get()
+            .open_instance_keys
+            .contains(&key)
     }
 
     fn read_notes_draft(&self, saved: &Value) -> ArtifactNotesDraft {

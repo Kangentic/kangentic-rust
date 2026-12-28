@@ -12,8 +12,8 @@ use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
 use kangentic_shared_domain::activity_engine::NO_ACTIVITY_HOLD_FLAG;
 use kangentic_shared_domain::js::{first_units, to_fixed};
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, ActivityStatsSnapshot, ActivityStatsSnapshotRecentTransitionReasonKind,
-    ConfigPatch, Number, SessionStatus,
+    ActivityReason, ActivityState, ActivityStatsSnapshot,
+    ActivityStatsSnapshotRecentTransitionReasonKind, ConfigPatch, Number, SessionStatus,
 };
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, Timeout, use_element_ref};
 use kangentic_ui_hooks::reactive::use_store;
@@ -52,7 +52,10 @@ struct Position {
 static LAST_POSITION: GlobalSignal<Option<Position>> = Signal::global(|| None);
 
 fn turn_overlay(page: &BoardPage, is_on: bool) {
-    let patch = Map::from_iter([("developer".to_owned(), json!({ "activityDebugOverlay": is_on }))]);
+    let patch = Map::from_iter([(
+        "developer".to_owned(),
+        json!({ "activityDebugOverlay": is_on }),
+    )]);
     drop(page.configs.update_config(ConfigPatch(patch)));
 }
 
@@ -68,7 +71,10 @@ pub fn ActivityDebugOverlay() -> Element {
         move |_| {
             turn_overlay(&page, !is_on);
             let (title, message) = if is_on {
-                ("Debug overlay off", "Activity engine debug overlay disabled.")
+                (
+                    "Debug overlay off",
+                    "Activity engine debug overlay disabled.",
+                )
             } else {
                 ("Debug overlay on", "Activity engine debug overlay enabled.")
             };
@@ -112,7 +118,9 @@ pub fn reasons_equal(first: &ActivityReason, second: &ActivityReason) -> bool {
     match (first, second) {
         (ActivityReason::Idle { .. }, ActivityReason::Idle { .. }) => true,
         (
-            ActivityReason::Permission { wait_kind: first, .. },
+            ActivityReason::Permission {
+                wait_kind: first, ..
+            },
             ActivityReason::Permission {
                 wait_kind: second, ..
             },
@@ -123,7 +131,10 @@ pub fn reasons_equal(first: &ActivityReason, second: &ActivityReason) -> bool {
 
 /// Whether two answers show the same, apart from the times that move on by themselves.
 #[must_use]
-pub fn snapshots_content_equal(first: &ActivityStatsSnapshot, second: &ActivityStatsSnapshot) -> bool {
+pub fn snapshots_content_equal(
+    first: &ActivityStatsSnapshot,
+    second: &ActivityStatsSnapshot,
+) -> bool {
     let content = |of: &ActivityStatsSnapshot| {
         (
             (of.activity, of.pending_tool_count, of.subagent_depth),
@@ -252,8 +263,13 @@ impl Panel {
         let target = event
             .target()
             .and_then(|target| target.dyn_into::<WebElement>().ok());
-        let is_button =
-            target.is_some_and(|target| target.closest("[data-overlay-button]").ok().flatten().is_some());
+        let is_button = target.is_some_and(|target| {
+            target
+                .closest("[data-overlay-button]")
+                .ok()
+                .flatten()
+                .is_some()
+        });
         if event.button() != 0 || is_button {
             return;
         }
@@ -351,8 +367,12 @@ fn use_polled(session_ids: Vec<String>, panel: &Rc<Panel>) -> Polled {
                 if panel.drag.get().is_some() {
                     return;
                 }
-                let (page, known, life, ids) =
-                    (page.clone(), Rc::clone(&known), life.clone(), session_ids.clone());
+                let (page, known, life, ids) = (
+                    page.clone(),
+                    Rc::clone(&known),
+                    life.clone(),
+                    session_ids.clone(),
+                );
                 screens.spawn(async move {
                     let mut results = Vec::new();
                     for session_id in &ids {
@@ -404,26 +424,40 @@ fn ActivityDebugOverlayContent() -> Element {
     });
     let session_ids = use_shown(&SESSIONS, project_id, |state, project_id| {
         let running = state.sessions.iter().filter(|session| {
-            Some(&session.project_id) == project_id.as_ref() && session.status == SessionStatus::Running
+            Some(&session.project_id) == project_id.as_ref()
+                && session.status == SessionStatus::Running
         });
-        running.map(|session| session.id.clone()).collect::<Vec<_>>()
+        running
+            .map(|session| session.id.clone())
+            .collect::<Vec<_>>()
     });
     let tasks = use_shown(&BOARD, (), |state, ()| state.tasks.clone());
-    let labels = use_shown(&SESSIONS, (session_ids.clone(), tasks), |state, (ids, tasks)| {
-        let transient = state.transient_sessions.values();
-        let transient: HashSet<&str> = transient.map(|entry| entry.session_id.as_str()).collect();
-        let sessions = state.sessions.iter().filter(|session| ids.contains(&session.id));
-        let labels = sessions.map(|session| {
-            let label = if transient.contains(session.id.as_str()) {
-                "Command Terminal".to_owned()
-            } else {
-                let task = tasks.iter().find(|task| task.id == session.task_id);
-                task.map_or_else(|| short_id(&session.id).to_owned(), |task| task.title.clone())
-            };
-            (session.id.clone(), label)
-        });
-        Rc::new(labels.collect::<HashMap<_, _>>())
-    });
+    let labels = use_shown(
+        &SESSIONS,
+        (session_ids.clone(), tasks),
+        |state, (ids, tasks)| {
+            let transient = state.transient_sessions.values();
+            let transient: HashSet<&str> =
+                transient.map(|entry| entry.session_id.as_str()).collect();
+            let sessions = state
+                .sessions
+                .iter()
+                .filter(|session| ids.contains(&session.id));
+            let labels = sessions.map(|session| {
+                let label = if transient.contains(session.id.as_str()) {
+                    "Command Terminal".to_owned()
+                } else {
+                    let task = tasks.iter().find(|task| task.id == session.task_id);
+                    task.map_or_else(
+                        || short_id(&session.id).to_owned(),
+                        |task| task.title.clone(),
+                    )
+                };
+                (session.id.clone(), label)
+            });
+            Rc::new(labels.collect::<HashMap<_, _>>())
+        },
+    );
 
     let element = use_element_ref();
     let header = use_element_ref();
@@ -470,7 +504,9 @@ fn ActivityDebugOverlayContent() -> Element {
         }
         center.call(());
         let window = page::window()?;
-        Some(Listener::bubble(&window, "resize", move |_| center.call(())))
+        Some(Listener::bubble(&window, "resize", move |_| {
+            center.call(())
+        }))
     });
     use_effect_on(layout.width_px, {
         let panel = Rc::clone(&panel);
@@ -481,7 +517,10 @@ fn ActivityDebugOverlayContent() -> Element {
             });
             let window = page::window_size();
             #[expect(clippy::cast_precision_loss, reason = "at most three columns")]
-            let most = ((window.0 - *width as f64).max(0.0), (window.1 - height).max(0.0));
+            let most = (
+                (window.0 - *width as f64).max(0.0),
+                (window.1 - height).max(0.0),
+            );
             let now = *position.peek();
             let inside = now.map(|now| Position {
                 left: now.left.min(most.0),
@@ -660,18 +699,24 @@ fn DesyncDiagnostic(session_ids: Vec<String>, labels: Rc<HashMap<String, String>
 }
 
 #[component]
-pub fn SnapshotRow(snapshot: Shared<ActivityStatsSnapshot>, label: String, poll_now: f64) -> Element {
-    let (session_events, model_id) = use_shown(&SESSIONS, snapshot.session_id.clone(), |state, id| {
-        let usage = state.session_usage.get(id);
-        (
-            state.session_events.get(id).cloned(),
-            usage
-                .map(|usage| usage.model.id.clone())
-                .filter(|id| !id.is_empty()),
-        )
-    });
+pub fn SnapshotRow(
+    snapshot: Shared<ActivityStatsSnapshot>,
+    label: String,
+    poll_now: f64,
+) -> Element {
+    let (session_events, model_id) =
+        use_shown(&SESSIONS, snapshot.session_id.clone(), |state, id| {
+            let usage = state.session_usage.get(id);
+            (
+                state.session_events.get(id).cloned(),
+                usage
+                    .map(|usage| usage.model.id.clone())
+                    .filter(|id| !id.is_empty()),
+            )
+        });
     let anonymous = snapshot.anonymous_background_shell_count;
-    let shells = Number::new(Number::from(snapshot.background_shell_ids.len()).get() + anonymous.get());
+    let shells =
+        Number::new(Number::from(snapshot.background_shell_ids.len()).get() + anonymous.get());
     let wait_kind = snapshot.permission_wait_kind.as_ref();
     let wait_kind = wait_kind.map_or("unknown", |kind| kind.as_str()).to_owned();
     let session_id = snapshot.session_id.clone();
@@ -824,9 +869,13 @@ fn known_trigger(trigger: &str) -> Option<&'static str> {
         "force-thinking" => {
             "PTY tracker / heartbeat recovery / external caller forced the session into thinking"
         }
-        "force-idle" => "PTY silence timeout / shutdown / external caller forced idle and reset all counters",
+        "force-idle" => {
+            "PTY silence timeout / shutdown / external caller forced idle and reset all counters"
+        }
         "interrupted" => "User pressed Esc - all counters reset and session forced to idle",
-        "timer:stability" => "The 400ms idle stability window expired and the queued idle commit fired",
+        "timer:stability" => {
+            "The 400ms idle stability window expired and the queued idle commit fired"
+        }
         "timer:stale-thinking" => {
             "The 180s stale-thinking watchdog forced idle (turn was active but no other counters held it)"
         }
@@ -1007,7 +1056,11 @@ fn status_presentation(snapshot: &ActivityStatsSnapshot) -> Status {
             "text-active animate-spin",
             "Thinking · turn active".to_owned(),
         ),
-        ActivityReason::Idle { .. } => (LOADER_CIRCLE, "text-active animate-spin", "Thinking".to_owned()),
+        ActivityReason::Idle { .. } => (
+            LOADER_CIRCLE,
+            "text-active animate-spin",
+            "Thinking".to_owned(),
+        ),
         ActivityReason::Permission { .. } => (
             LOCK,
             "text-attention",

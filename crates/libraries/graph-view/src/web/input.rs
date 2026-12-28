@@ -54,7 +54,8 @@ impl InputListener {
             let (canvas, released) = (canvas.clone(), released.clone());
             move |event: PointerEvent| {
                 let is_down = handle(Input::Down(pointer_of(&event), area_of(&canvas)));
-                let (Some(on_page), Some(document)) = (on_page.upgrade(), canvas.owner_document()) else {
+                let (Some(on_page), Some(document)) = (on_page.upgrade(), canvas.owner_document())
+                else {
                     return;
                 };
                 if is_down && on_page.borrow().is_empty() {

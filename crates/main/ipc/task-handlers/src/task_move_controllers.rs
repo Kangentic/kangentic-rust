@@ -31,7 +31,9 @@ impl MovesInFlight {
         let mut running = self.0.borrow_mut();
         running.count += 1;
         let number = running.count;
-        running.by_task.insert(task_id.to_owned(), (number, controller));
+        running
+            .by_task
+            .insert(task_id.to_owned(), (number, controller));
         MoveInFlight {
             moves: self.clone(),
             task_id: task_id.to_owned(),

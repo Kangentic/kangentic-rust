@@ -42,14 +42,20 @@ pub fn resolve_task_directories(
 ) -> Vec<String> {
     let comparable = |path: &str| normalize_directory(path, platform.has_case_insensitive_paths());
     let real_path = |path: &str| files.real_path(path).unwrap_or_else(|| path.to_owned());
-    let home_forms = [comparable(home_directory), comparable(&real_path(home_directory))];
+    let home_forms = [
+        comparable(home_directory),
+        comparable(&real_path(home_directory)),
+    ];
     let mut directories = IndexSet::new();
     for stored in [project_path, worktree_path].into_iter().flatten() {
         if stored.is_empty() {
             continue;
         }
         let forms = [stored.to_owned(), real_path(stored)];
-        if !forms.iter().any(|form| home_forms.contains(&comparable(form))) {
+        if !forms
+            .iter()
+            .any(|form| home_forms.contains(&comparable(form)))
+        {
             directories.extend(forms);
         }
     }

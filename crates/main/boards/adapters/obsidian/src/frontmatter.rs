@@ -29,8 +29,9 @@ pub(super) struct NoteProperty {
 
 /// `splitNote`: the properties of a note, and its text after them.
 pub(super) fn split_note(text: &str) -> (Vec<NoteProperty>, &str) {
-    static FRONTMATTER: LazyLock<Regex> =
-        LazyLock::new(|| js_pattern(r"^\u{FEFF}?---[ \t]*\r?\n(?:((?s:.)*?)\r?\n)??---[ \t]*(?:\r?\n|$)"));
+    static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| {
+        js_pattern(r"^\u{FEFF}?---[ \t]*\r?\n(?:((?s:.)*?)\r?\n)??---[ \t]*(?:\r?\n|$)")
+    });
     match FRONTMATTER.captures(text) {
         Some(found) => {
             let block = found.get(1).map_or("", |block| block.as_str());
@@ -41,7 +42,10 @@ pub(super) fn split_note(text: &str) -> (Vec<NoteProperty>, &str) {
 }
 
 /// `propertyValue`
-fn property_value<'note>(properties: &'note [NoteProperty], key: &str) -> Option<&'note PropertyValue> {
+fn property_value<'note>(
+    properties: &'note [NoteProperty],
+    key: &str,
+) -> Option<&'note PropertyValue> {
     properties
         .iter()
         .find(|property| property.key.to_lowercase() == key)
@@ -49,7 +53,10 @@ fn property_value<'note>(properties: &'note [NoteProperty], key: &str) -> Option
 }
 
 /// `propertyText`: the text of a property, or the first of its list. The key is in small letters.
-pub(super) fn property_text<'note>(properties: &'note [NoteProperty], key: &str) -> Option<&'note str> {
+pub(super) fn property_text<'note>(
+    properties: &'note [NoteProperty],
+    key: &str,
+) -> Option<&'note str> {
     let text = match property_value(properties, key)? {
         PropertyValue::Text(text) => text,
         PropertyValue::List(entries) => entries.first()?,
@@ -63,7 +70,10 @@ pub(super) fn is_kanban_board(properties: &[NoteProperty]) -> bool {
 }
 
 /// `propertyList`
-pub(super) fn property_list<'note>(properties: &'note [NoteProperty], key: &str) -> Vec<&'note str> {
+pub(super) fn property_list<'note>(
+    properties: &'note [NoteProperty],
+    key: &str,
+) -> Vec<&'note str> {
     let entries: Vec<&str> = match property_value(properties, key) {
         None => Vec::new(),
         Some(PropertyValue::Text(text)) => text.split(',').collect(),
@@ -94,9 +104,9 @@ fn parse_properties(block: &str) -> Vec<NoteProperty> {
         };
         let rest = found.get(2).map_or("", |rest| rest.as_str());
         let mut children = Vec::new();
-        while let Some(child) =
-            lines.next_if(|line| is_blank(line) || line.starts_with([' ', '\t']) || line.starts_with("- "))
-        {
+        while let Some(child) = lines.next_if(|line| {
+            is_blank(line) || line.starts_with([' ', '\t']) || line.starts_with("- ")
+        }) {
             children.push(child);
         }
         while children.pop_if(|line| is_blank(line)).is_some() {}
@@ -118,14 +128,20 @@ fn parse_value(rest: &str, children: &[&str]) -> PropertyValue {
         }
         "" => {}
         _ => {
-            let inner = rest.strip_prefix('[').and_then(|rest| rest.strip_suffix(']'));
+            let inner = rest
+                .strip_prefix('[')
+                .and_then(|rest| rest.strip_suffix(']'));
             return match inner.filter(|inner| !inner.starts_with('[')) {
                 Some(inner) => PropertyValue::List(split_flow_list(inner)),
                 None => PropertyValue::Text(unquote(rest)),
             };
         }
     }
-    let items: Vec<&str> = children.iter().copied().filter(|line| !is_blank(line)).collect();
+    let items: Vec<&str> = children
+        .iter()
+        .copied()
+        .filter(|line| !is_blank(line))
+        .collect();
     if items.is_empty() {
         return PropertyValue::Text(String::new());
     }

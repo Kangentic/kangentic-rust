@@ -64,9 +64,15 @@ impl BacklogDrag {
     }
 
     #[must_use]
-    pub fn active_item(&self, display_items: &[Shared<BacklogTask>]) -> Option<Shared<BacklogTask>> {
+    pub fn active_item(
+        &self,
+        display_items: &[Shared<BacklogTask>],
+    ) -> Option<Shared<BacklogTask>> {
         let active_id = self.active_id()?;
-        display_items.iter().find(|item| item.id == active_id).cloned()
+        display_items
+            .iter()
+            .find(|item| item.id == active_id)
+            .cloned()
     }
 
     pub fn start(&self, event: &DragEvent) {

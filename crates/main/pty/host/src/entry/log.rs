@@ -82,7 +82,10 @@ impl<S: Subscriber> Layer<S> for HostLog {
 pub(super) fn tell_of_crashes(outbox: Arc<Outbox>) {
     let previous = take_hook();
     set_hook(Box::new(move |panic: &PanicHookInfo<'_>| {
-        let place = panic.location().map(ToString::to_string).unwrap_or_default();
+        let place = panic
+            .location()
+            .map(ToString::to_string)
+            .unwrap_or_default();
         tell_of(
             &outbox,
             thread::current().name(),

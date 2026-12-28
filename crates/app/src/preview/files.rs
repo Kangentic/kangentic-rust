@@ -72,7 +72,8 @@ impl Files {
     }
 
     fn there(&self, ending: &str) -> PathBuf {
-        self.outside.join(format!("{}-{}.{ending}", self.key, self.port))
+        self.outside
+            .join(format!("{}-{}.{ending}", self.key, self.port))
     }
 
     pub fn log(&self) -> PathBuf {
@@ -111,7 +112,9 @@ impl Files {
     /// has such a file, and one of an earlier preview names another number.
     fn is_over(&self, pid: u32) -> bool {
         let life = self.life();
-        life.exists() && matches!(HeldFile::if_free(&life), Ok(Some(_))) && number_in(&life) == Some(pid)
+        life.exists()
+            && matches!(HeldFile::if_free(&life), Ok(Some(_)))
+            && number_in(&life) == Some(pid)
     }
 
     /// Whether the preview with this number runs. Asked with what says so of a process.
@@ -145,7 +148,11 @@ impl Files {
         let written = fs::metadata(self.record())
             .and_then(|about| about.modified())
             .ok()?;
-        Some(SystemTime::now().duration_since(written).unwrap_or_default())
+        Some(
+            SystemTime::now()
+                .duration_since(written)
+                .unwrap_or_default(),
+        )
     }
 
     pub fn clear_record(&self) {
@@ -197,9 +204,17 @@ pub fn forget(file: &Path) {
 /// `normalizeWorktreeKey` and the start of its hash.
 fn key_of(worktree: &str, is_windows: bool) -> String {
     let path = worktree.replace('\\', "/");
-    let path = if is_windows { path.to_lowercase() } else { path };
+    let path = if is_windows {
+        path.to_lowercase()
+    } else {
+        path
+    };
     let digest = Sha1::digest(path.as_bytes());
-    digest.iter().take(6).map(|byte| format!("{byte:02x}")).collect()
+    digest
+        .iter()
+        .take(6)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn number_in(file: &Path) -> Option<u32> {
@@ -226,11 +241,17 @@ pub struct Running {
 
 /// The ports that have a file with a process number, in their order.
 pub fn ports(worktree: &Path) -> Vec<u16> {
-    let entries = fs::read_dir(inside(worktree)).into_iter().flatten().flatten();
+    let entries = fs::read_dir(inside(worktree))
+        .into_iter()
+        .flatten()
+        .flatten();
     let mut ports: Vec<u16> = entries
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
-            name.strip_prefix("preview-")?.strip_suffix(".pid")?.parse().ok()
+            name.strip_prefix("preview-")?
+                .strip_suffix(".pid")?
+                .parse()
+                .ok()
         })
         .collect();
     ports.sort_unstable();
@@ -262,15 +283,24 @@ mod tests {
     #[test]
     fn an_exit_record_is_where_the_original_looks() {
         // Said by `exitRecordPath` of `scripts/preview-exit-record.js` for these two.
-        assert_eq!(key_of(r"C:\Repo\.kangentic\worktrees\7", true), "636416aaacea");
-        assert_eq!(key_of("/repo/.kangentic/worktrees/7", false), "ab42bda05ab0");
+        assert_eq!(
+            key_of(r"C:\Repo\.kangentic\worktrees\7", true),
+            "636416aaacea"
+        );
+        assert_eq!(
+            key_of("/repo/.kangentic/worktrees/7", false),
+            "ab42bda05ab0"
+        );
         let folder = tempfile::tempdir().unwrap();
         let files = Files::with_temp(&folder.path().join("7"), 5174, folder.path());
         files.make_folders().unwrap();
         assert_eq!(files.read_record(), None);
         files.write_record(1).unwrap();
         let text = fs::read_to_string(files.record()).unwrap();
-        assert_eq!(text, format!(r#"{{"pid":{},"exitCode":1}}"#, std::process::id()));
+        assert_eq!(
+            text,
+            format!(r#"{{"pid":{},"exitCode":1}}"#, std::process::id())
+        );
         assert_eq!(files.read_record().map(|record| record.exit_code), Some(1));
         assert!(files.record_age().unwrap() < Duration::from_secs(60));
         files.clear_record();
@@ -327,7 +357,11 @@ mod tests {
         write("preview-x.pid", "10");
         assert_eq!(ports(worktree.path()), [5174, 5175, 5176, 5177, 5178]);
         let found = running_by(worktree.path(), |pid| pid != 10);
-        let running = |port, pid, is_ending| Running { port, pid, is_ending };
+        let running = |port, pid, is_ending| Running {
+            port,
+            pid,
+            is_ending,
+        };
         assert_eq!(found, [running(5175, 20, true), running(5176, 30, false)]);
     }
 

@@ -27,7 +27,9 @@ pub fn ContextBarOverflow(
     let count = items.len();
     let list_open = open && count > 0;
     let origin = use_popover_position(&button, &list, list_open, ABOVE).corner_origin();
-    use_outside_press(list_open, [&list, &button], move || onopenchange.call(false));
+    use_outside_press(list_open, [&list, &button], move || {
+        onopenchange.call(false)
+    });
     use_escape(list_open, move |event| {
         event.stop_propagation();
         onopenchange.call(false);

@@ -38,7 +38,10 @@ struct Run {
 #[serde(untagged)]
 enum Answers {
     Status(u16),
-    Failed { message: String, cause: Option<String> },
+    Failed {
+        message: String,
+        cause: Option<String>,
+    },
 }
 
 #[derive(Clone, Deserialize)]
@@ -122,7 +125,8 @@ fn distro_reads(scenario: &Scenario, asked: &Asked) -> WslExec {
                     ..Run::default()
                 })),
                 _ => output(
-                    "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/bin\n__KANGENTIC_ENV_END__\n".to_owned(),
+                    "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/bin\n__KANGENTIC_ENV_END__\n"
+                        .to_owned(),
                 ),
             }
         } else {
@@ -232,8 +236,7 @@ async fn a_folder_that_cannot_be_made_is_the_error() {
     };
     let asked = Asked::default();
     let check = check_of(&scenario, Arc::default(), &asked);
-    let error =
-        r"From Ubuntu: ENOENT: no such file or directory, mkdtemp 'C:\temp\kangentic-mcp-check-XXXXXX'";
+    let error = r"From Ubuntu: ENOENT: no such file or directory, mkdtemp 'C:\temp\kangentic-mcp-check-XXXXXX'";
     let expected = json!({ "connected": false, "error": error });
     assert_eq!(answer_to(&scenario, &check).await, expected);
     // Neither a relay nor a run follows the read of the distro.
@@ -248,6 +251,10 @@ fn the_distros_of_the_cli_paths_are_named_once() {
             .iter()
             .map(|(agent, path)| (agent.as_str(), path.as_deref()));
         let supports_wsl = |agent: &str| ["claude", "codex", "gemini"].contains(&agent);
-        case.assert_returns(&wsl_distros_of_cli_paths(paths, supports_wsl, Platform::Windows));
+        case.assert_returns(&wsl_distros_of_cli_paths(
+            paths,
+            supports_wsl,
+            Platform::Windows,
+        ));
     }
 }

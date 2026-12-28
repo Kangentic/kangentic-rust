@@ -23,10 +23,10 @@ use kangentic_ui_changes_list::changes_scope::to_live_scope;
 use kangentic_ui_changes_list::commit_graph_panel::{Commits, LoadedCommits, StaticCommitHistory};
 use kangentic_ui_changes_list::outside::{Outside, use_outside_provider};
 use kangentic_ui_changes_list::{
-    BodyHeight, ChangesHistorySection, ChangesNextStep, ChangesNextStepStaging, ChangesPanelSkeleton,
-    ChangesPullRequestSection, ChangesRailSection, ChangesStageTarget, CommitGraphPanel, CommitSelectionBar,
-    CountScope, FileTreePanel, FileTreeStaging, PickedFiles, SelectedHistoryCommit, SelectedPath,
-    WindowDictation,
+    BodyHeight, ChangesHistorySection, ChangesNextStep, ChangesNextStepStaging,
+    ChangesPanelSkeleton, ChangesPullRequestSection, ChangesRailSection, ChangesStageTarget,
+    CommitGraphPanel, CommitSelectionBar, CountScope, FileTreePanel, FileTreeStaging, PickedFiles,
+    SelectedHistoryCommit, SelectedPath, WindowDictation,
 };
 use kangentic_ui_common::outside as common;
 use kangentic_ui_common::page::{self, Listener};
@@ -122,7 +122,9 @@ fn with_values(value: Value) -> Value {
     match value {
         Value::Object(members) => {
             let members = members.into_iter().filter(|(_, member)| !member.is_null());
-            members.map(|(key, member)| (key, with_values(member))).collect()
+            members
+                .map(|(key, member)| (key, with_values(member)))
+                .collect()
         }
         Value::Array(items) => items.into_iter().map(with_values).collect(),
         other => other,
@@ -133,7 +135,8 @@ fn with_values(value: Value) -> Value {
 async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
@@ -143,7 +146,10 @@ impl CoreLink for Around {
     fn request(&self, name: &'static str, params: Value) -> Answer {
         let method = method_of(name);
         let arguments = match params {
-            Value::Object(members) => members.into_iter().map(|(_, value)| with_values(value)).collect(),
+            Value::Object(members) => members
+                .into_iter()
+                .map(|(_, value)| with_values(value))
+                .collect(),
             other => vec![other],
         };
         self.hear(method, arguments.into());
@@ -463,7 +469,11 @@ fn set_theme() {
     let search = page::window().and_then(|window| window.location().search().ok());
     let is_light = search.is_some_and(|search| search.contains("theme=light"));
     if let Some(root) = page::document().and_then(|document| document.document_element()) {
-        root.set_class_name(if is_light { "theme-light" } else { "theme-night" });
+        root.set_class_name(if is_light {
+            "theme-light"
+        } else {
+            "theme-night"
+        });
     }
 }
 
@@ -505,7 +515,11 @@ impl common::Outside for Window {
         self.0.use_link_opener(task_id)
     }
 
-    fn pr_state_label(&self, state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> String {
+    fn pr_state_label(
+        &self,
+        state: Option<PRState>,
+        readiness: Option<PRMergeReadiness>,
+    ) -> String {
         self.0.pr_state_label(state, readiness)
     }
 
@@ -589,7 +603,9 @@ fn ShownFiles() -> Element {
     let nothing = json!([]);
     let files = use_same(props.get("files").unwrap_or(&nothing), files_of);
     let staged = props.get("stagedFiles").unwrap_or(&Value::Null);
-    let staged_files = use_same(staged, |staged| (!staged.is_null()).then(|| files_of(staged)));
+    let staged_files = use_same(staged, |staged| {
+        (!staged.is_null()).then(|| files_of(staged))
+    });
     let viewed_files = use_same(props.get("viewedFiles").unwrap_or(&nothing), |viewed| {
         Shared::new(read::<IndexSet<String>>(viewed).unwrap_or_default())
     });
@@ -599,7 +615,8 @@ fn ShownFiles() -> Element {
         change(json!({ "selectedFile": path, "selectedGroup": group }));
     });
     let on_pick_files = use_callback(|picked: Option<PickedFiles>| {
-        let picked = picked.map(|PickedFiles { group, paths }| json!({ "group": group, "paths": paths }));
+        let picked =
+            picked.map(|PickedFiles { group, paths }| json!({ "group": group, "paths": paths }));
         tell("pick", json!(picked));
         change(json!({ "pickedFiles": picked }));
     });
@@ -627,9 +644,11 @@ fn ShownFiles() -> Element {
         tell("scope", json!(scope));
         change(json!({ "scope": scope }));
     });
-    let on_history = use_callback(|SelectedHistoryCommit { path, commit }: SelectedHistoryCommit| {
-        tell("history", json!([path, commit.hash]));
-    });
+    let on_history = use_callback(
+        |SelectedHistoryCommit { path, commit }: SelectedHistoryCommit| {
+            tell("history", json!([path, commit.hash]));
+        },
+    );
     let on_window = use_callback(|path: String| tell("window", json!(path)));
     let on_close = use_callback(|()| {
         tell("close", Value::Null);
@@ -637,7 +656,9 @@ fn ShownFiles() -> Element {
     });
 
     let has = |name: &str| given::<bool>(&props, name);
-    let selection = props.get("selection").filter(|selection| !selection.is_null());
+    let selection = props
+        .get("selection")
+        .filter(|selection| !selection.is_null());
     let picked = props.get("pickedFiles").filter(|picked| !picked.is_null());
     let picked_files = picked.and_then(|picked| {
         Some(PickedFiles {
@@ -861,7 +882,9 @@ fn ShownDictation() -> Element {
     let keep = Rc::clone(&registration);
     let [left, top, wide] = ["left", "top", "wide"].map(|name| given::<f64>(&props, name));
     let place = |top: f64, height: f64| {
-        format!("position: fixed; left: {left}px; top: {top}px; width: {wide}px; height: {height}px;")
+        format!(
+            "position: fixed; left: {left}px; top: {top}px; width: {wide}px; height: {height}px;"
+        )
     };
     rsx! {
         input { "data-testid": "field", style: place(top, 30.0) }

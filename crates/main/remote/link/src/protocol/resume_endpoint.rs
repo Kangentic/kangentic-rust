@@ -259,7 +259,9 @@ impl Connection {
     /// How much of the replay it opened with has not left its queue. The queue's limit leaves that out: a limit
     /// below what is replayed would end the very connection it is replayed onto, on every reconnect.
     fn replay_still_queued(&self) -> usize {
-        let left = self.written_bytes.saturating_sub(self.stream.queued_bytes());
+        let left = self
+            .written_bytes
+            .saturating_sub(self.stream.queued_bytes());
         self.replay_end.saturating_sub(left)
     }
 }
@@ -351,7 +353,12 @@ impl ResumeEndpoint {
     ///
     /// # Errors
     /// When the message does not fit a frame. Nothing was sent or kept.
-    pub fn send(&mut self, message: &Value, raw: &[u8], now: Millis) -> Result<(), FrameTooLargeError> {
+    pub fn send(
+        &mut self,
+        message: &Value,
+        raw: &[u8],
+        now: Millis,
+    ) -> Result<(), FrameTooLargeError> {
         let frame = encode_frame(frame_kind::MESSAGE, self.send_offset, Some(message), raw)?;
         self.retained.push_back(RetainedFrame {
             offset: self.send_offset,
@@ -359,7 +366,9 @@ impl ResumeEndpoint {
         });
         self.retained_byte_count += frame.len();
         self.send_offset += frame.len() as u64;
-        while self.retained_byte_count > self.options.limits.retain_limit_bytes && self.retained.len() > 1 {
+        while self.retained_byte_count > self.options.limits.retain_limit_bytes
+            && self.retained.len() > 1
+        {
             self.drop_oldest_retained();
         }
         if let Some(active) = &self.active {
@@ -396,7 +405,11 @@ impl ResumeEndpoint {
             role: self.options.role,
             identity: self.options.identity.clone(),
         };
-        let hello = encode_control_frame(frame_kind::HELLO, self.receive_offset, Some(&hello.to_json()));
+        let hello = encode_control_frame(
+            frame_kind::HELLO,
+            self.receive_offset,
+            Some(&hello.to_json()),
+        );
         self.write(id, hello, now);
         id
     }
@@ -433,7 +446,9 @@ impl ResumeEndpoint {
             return;
         };
         match connection.decoder.push(chunk) {
-            Ok(frames) => self.frames.extend(frames.into_iter().map(|frame| (id, frame))),
+            Ok(frames) => self
+                .frames
+                .extend(frames.into_iter().map(|frame| (id, frame))),
             Err(error) => {
                 let reason = format!("the stream is damaged ({}: {error})", error.code.as_str());
                 if error.code.is_protocol_fault() {
@@ -479,7 +494,11 @@ impl ResumeEndpoint {
             return;
         };
         if now.saturating_sub(connection.last_sent_at) >= limits.heartbeat_ms {
-            self.write(id, encode_control_frame(frame_kind::HEARTBEAT, 0, None), now);
+            self.write(
+                id,
+                encode_control_frame(frame_kind::HEARTBEAT, 0, None),
+                now,
+            );
         }
     }
 
@@ -686,8 +705,11 @@ impl ResumeEndpoint {
         // starts a new stream before this runs.
         let from_an_older_stream = resume_from > 0
             && (!self.peer_follows_this_stream || Some(resume_from) == self.offset_awaiting_reset);
-        let on_a_frame_boundary =
-            resume_from == self.send_offset || self.retained.iter().any(|entry| entry.offset == resume_from);
+        let on_a_frame_boundary = resume_from == self.send_offset
+            || self
+                .retained
+                .iter()
+                .any(|entry| entry.offset == resume_from);
         // An offset inside a frame is left over from an older stream, or from a reset that was lost. A refusal and
         // a redial would name the same offset again forever. A reset tells the peer where this stream is.
         if resume_from > self.send_offset
@@ -747,7 +769,11 @@ impl ResumeEndpoint {
         if let Some(connection) = self.connection(id) {
             connection.replay_end = connection.written_bytes + retained_byte_count;
         }
-        let frames: Vec<Bytes> = self.retained.iter().map(|entry| entry.frame.clone()).collect();
+        let frames: Vec<Bytes> = self
+            .retained
+            .iter()
+            .map(|entry| entry.frame.clone())
+            .collect();
         for frame in frames {
             self.write(id, frame, now);
             if !self.is_live(id) {
@@ -778,7 +804,11 @@ impl ResumeEndpoint {
     }
 
     fn trim_through(&mut self, offset: u64) {
-        while self.retained.front().is_some_and(|first| first.end() <= offset) {
+        while self
+            .retained
+            .front()
+            .is_some_and(|first| first.end() <= offset)
+        {
             self.drop_oldest_retained();
         }
     }
@@ -819,7 +849,12 @@ impl ResumeEndpoint {
         self.end_connection(id, reason, |stream| stream.destroy());
     }
 
-    fn end_connection(&mut self, id: ConnectionId, reason: String, end: impl FnOnce(&mut dyn LinkStream)) {
+    fn end_connection(
+        &mut self,
+        id: ConnectionId,
+        reason: String,
+        end: impl FnOnce(&mut dyn LinkStream),
+    ) {
         let is_this_one = |connection: &mut Connection| connection.id == id;
         let (mut connection, was_active) = if let Some(active) = self.active.take_if(is_this_one) {
             (active, true)
@@ -829,6 +864,7 @@ impl ResumeEndpoint {
             return;
         };
         end(&mut *connection.stream);
-        self.events.push_back(Event::Detached { reason, was_active });
+        self.events
+            .push_back(Event::Detached { reason, was_active });
     }
 }

@@ -44,7 +44,10 @@ pub(super) fn click_button(value: Option<&Value>) -> Option<ClickButton> {
 
 /// `setTimeout`, which waits for at least a millisecond.
 pub(super) async fn wait_ms(milliseconds: f64) {
-    sleep(Duration::from_secs_f64(milliseconds.trunc().max(1.0) / 1000.0)).await;
+    sleep(Duration::from_secs_f64(
+        milliseconds.trunc().max(1.0) / 1000.0,
+    ))
+    .await;
 }
 
 /// `{ ok: true, note? }`
@@ -142,7 +145,8 @@ impl Inspector {
             // Anything else than `viewport` counts as a place in a screenshot.
             if space != "viewport" {
                 let Some(layout) = page.layout_metrics().await else {
-                    let detail = "Could not read deviceScaleFactor for image-space coordinate mapping.";
+                    let detail =
+                        "Could not read deviceScaleFactor for image-space coordinate mapping.";
                     return Err(Reply::error(500, "coord-mapping-failed", detail));
                 };
                 point.x /= layout.device_scale_factor;
@@ -190,7 +194,11 @@ impl Inspector {
     /// `POST /drop-files` with `{ selector, paths }`
     pub(super) async fn drop_files(&self, page: &PageDriver, body: &Value) -> Answer {
         let Some(selector) = string(body, "selector") else {
-            return Err(Reply::error(400, "missing-selector", "`selector` is required."));
+            return Err(Reply::error(
+                400,
+                "missing-selector",
+                "`selector` is required.",
+            ));
         };
         let named = |path: &Value| {
             let path = path.as_str().filter(|path| !path.is_empty());
@@ -211,7 +219,8 @@ impl Inspector {
         let missing = missing.await;
         if !missing.is_empty() {
             let missing = missing.join(", ");
-            let detail = format!("Every path must be absolute and exist on disk. Not found: {missing}");
+            let detail =
+                format!("Every path must be absolute and exist on disk. Not found: {missing}");
             return Err(Reply::error(400, "path-not-found", &detail));
         }
         let files: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
@@ -228,7 +237,10 @@ impl Inspector {
         let interval_ms = clamp_number(body.get("intervalMs"), 100.0, 1_000.0);
         let now = || Number::from(self.parts.clock.now_ms()).get();
         let deadline = now() + timeout_ms;
-        let (selector, wanted) = (given_selector(body, "selector")?, given_words(body, "domText"));
+        let (selector, wanted) = (
+            given_selector(body, "selector")?,
+            given_words(body, "domText"),
+        );
         while now() < deadline {
             if selector.is_none() && wanted.is_none() {
                 let detail = "Provide either `selector` or `domText`.";

@@ -41,8 +41,9 @@ impl LabelledItems {
             clippy::cast_sign_loss,
             reason = "a count of cards from the database"
         )]
-        let older =
-            |(label, count): &(String, kangentic_shared_types::Number)| (label.clone(), count.get() as u64);
+        let older = |(label, count): &(String, kangentic_shared_types::Number)| {
+            (label.clone(), count.get() as u64)
+        };
         let older: Vec<(String, u64)> = self.older_label_counts.iter().map(older).collect();
         let colored = config.backlog.label_colors.keys().map(String::as_str);
         board_label_usage(items.chain(tasks), &older, colored)
@@ -73,7 +74,9 @@ pub(crate) fn use_counted_labels<T: Clone + 'static>(
         archived_tasks,
         older_label_counts,
     };
-    use_memo_with((items, config), |(items, config)| read(items.label_usage(config)))
+    use_memo_with((items, config), |(items, config)| {
+        read(items.label_usage(config))
+    })
 }
 
 /// The labels of this project, with how many items have each: `useLabelUsage`.

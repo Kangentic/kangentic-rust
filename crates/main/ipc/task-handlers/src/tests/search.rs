@@ -10,7 +10,9 @@ use futures_util::future::{self, BoxFuture};
 use kangentic_agent_common::SharedAnswer;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::answer_session::stdin_json_session::AnswerSessionError;
-use kangentic_agent_common::agent::answer_session::{AnswerSession, AnswerStreamEvent, OnAnswerEvent};
+use kangentic_agent_common::agent::answer_session::{
+    AnswerSession, AnswerStreamEvent, OnAnswerEvent,
+};
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_mcp_http::answer_searches::AnswerSearchEvent;
 use kangentic_config::outside::Later;
@@ -25,9 +27,13 @@ use kangentic_retrieval_index::answer_session_pool::RunDirectories;
 use kangentic_retrieval_index::app::{Caught as AppError, KnownProjects, SearchSettings};
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_retrieval_index::graph_facade::GraphService;
-use kangentic_retrieval_index::retrieval_client::{RetrievalEvent, RetrievalEvents, RetrievalListener};
+use kangentic_retrieval_index::retrieval_client::{
+    RetrievalEvent, RetrievalEvents, RetrievalListener,
+};
 use kangentic_retrieval_index::retrieval_queries::RetrievalQueries;
-use kangentic_retrieval_index::retrieval_service::{EmbeddingModels, OnDownloadProgress, RebuildError};
+use kangentic_retrieval_index::retrieval_service::{
+    EmbeddingModels, OnDownloadProgress, RebuildError,
+};
 use kangentic_retrieval_index::types::{EmbedError, EmbedOptions, Embedded, Embedder};
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
@@ -47,8 +53,8 @@ use super::windows::typed;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow as _, OpenProject as _};
 use crate::search::{
-    AnswerQuestion, AnswerSessions, AnswerTraces, Answerers, AskError, Everything, GraphWindows, SearchIndex,
-    SearchMessageParts, SearchMessages,
+    AnswerQuestion, AnswerSessions, AnswerTraces, Answerers, AskError, Everything, GraphWindows,
+    SearchIndex, SearchMessageParts, SearchMessages,
 };
 
 /// The code an error's text starts with, such as `ENOENT: no such file`.
@@ -102,7 +108,11 @@ fn said(answer: &Value, on_event: &mut OnAnswerEvent) -> Result<String, AnswerSe
 }
 
 /// What a run was started with, as the original names it.
-fn options(search: Option<&AnswerSearch>, account_env: Option<&impl Serialize>, others: Value) -> Value {
+fn options(
+    search: Option<&AnswerSearch>,
+    account_env: Option<&impl Serialize>,
+    others: Value,
+) -> Value {
     let mut options = others;
     if let Some(AnswerSearch { url, token }) = search {
         options["retrieval"] = json!({ "url": url, "token": token });
@@ -206,7 +216,8 @@ struct FakeEmbedder;
 
 impl Embedder for FakeEmbedder {
     fn embed(&self, texts: Vec<String>, options: EmbedOptions) -> Later<Embedded> {
-        let asked = json!([texts, { "timeoutMs": options.timeout_ms, "isQuery": options.is_query }]);
+        let asked =
+            json!([texts, { "timeoutMs": options.timeout_ms, "isQuery": options.is_query }]);
         let embedded = later("embed", asked);
         Box::pin(async move {
             embedded.await.map_err(EmbedError)?;
@@ -293,8 +304,12 @@ impl Everything for Around {
             input.include_project_hits,
             input.projects_for_project_hits.as_deref().map(ids),
             conversations.is_some(),
-            conversations.as_ref().and_then(|search| search.embed_wait_ms),
-            conversations.as_ref().and_then(|search| search.task_id.clone()),
+            conversations
+                .as_ref()
+                .and_then(|search| search.embed_wait_ms),
+            conversations
+                .as_ref()
+                .and_then(|search| search.task_id.clone()),
         ]);
         fake().tell::<()>("everything", values);
         let found = conversations.map(|conversations| {
@@ -343,7 +358,11 @@ impl SearchIndex for Around {
         Box::pin(rebuilt("rebuild"))
     }
 
-    fn task_summary<'a>(&'a self, project_id: &'a str, task_id: &'a str) -> BoxFuture<'a, Option<String>> {
+    fn task_summary<'a>(
+        &'a self,
+        project_id: &'a str,
+        task_id: &'a str,
+    ) -> BoxFuture<'a, Option<String>> {
         let summary = later("summary", json!([project_id, task_id]));
         Box::pin(async move { typed(summary.await.unwrap()) })
     }
@@ -367,7 +386,11 @@ impl EmbeddingModels for Around {
         unreachable!()
     }
 
-    fn download(&self, _: &'static EmbeddingModelDef, _: OnDownloadProgress) -> Later<Result<(), AppError>> {
+    fn download(
+        &self,
+        _: &'static EmbeddingModelDef,
+        _: OnDownloadProgress,
+    ) -> Later<Result<(), AppError>> {
         unreachable!()
     }
 }
@@ -417,9 +440,9 @@ impl Answerers for Around {
             if let Some(reason) = how["reason"].as_str() {
                 let missing = match how.get("setup") {
                     Some(gap) => NoAnswerRun::Setup(typed(gap.clone())),
-                    None => {
-                        NoAnswerRun::CliNotFound(reason.strip_suffix(" CLI not found").unwrap().to_owned())
-                    }
+                    None => NoAnswerRun::CliNotFound(
+                        reason.strip_suffix(" CLI not found").unwrap().to_owned(),
+                    ),
                 };
                 assert_eq!(missing.to_string(), reason);
                 return Ok(Err(missing));
@@ -504,7 +527,10 @@ impl GraphWindows for Around {
     }
 
     fn changed(&self, project_id: &str) {
-        fake().tell("broadcast", json!(["knowledgeGraph:graphChanged", project_id]))
+        fake().tell(
+            "broadcast",
+            json!(["knowledgeGraph:graphChanged", project_id]),
+        )
     }
 
     fn build_progress(&self, project_id: &str, progress: &KnowledgeGraphBuildProgress) {
@@ -513,7 +539,10 @@ impl GraphWindows for Around {
     }
 
     fn answer_stream(&self, push: &KnowledgeGraphAnswerStreamPush) {
-        fake().tell("broadcast", json!(["knowledgeGraph:graphAnswerStream", push]))
+        fake().tell(
+            "broadcast",
+            json!(["knowledgeGraph:graphAnswerStream", push]),
+        )
     }
 }
 

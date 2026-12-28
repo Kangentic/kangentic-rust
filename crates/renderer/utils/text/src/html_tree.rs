@@ -149,7 +149,12 @@ impl TreeSink for Sink {
         &target.name
     }
 
-    fn create_element(&self, name: QualName, attributes: Vec<Attribute>, flags: ElementFlags) -> Handle {
+    fn create_element(
+        &self,
+        name: QualName,
+        attributes: Vec<Attribute>,
+        flags: ElementFlags,
+    ) -> Handle {
         if name.ns == ns!(html) && name.local == local_name!("select") {
             self.has_select.set(true);
         }
@@ -185,7 +190,12 @@ impl TreeSink for Sink {
         self.insert(parent.id, end, child);
     }
 
-    fn append_based_on_parent_node(&self, element: &Handle, previous: &Handle, child: NodeOrText<Handle>) {
+    fn append_based_on_parent_node(
+        &self,
+        element: &Handle,
+        previous: &Handle,
+        child: NodeOrText<Handle>,
+    ) {
         if self.parent_of(element.id).is_some() {
             self.append_before_sibling(element, child);
         } else {
@@ -193,7 +203,13 @@ impl TreeSink for Sink {
         }
     }
 
-    fn append_doctype_to_document(&self, _name: StrTendril, _public_id: StrTendril, _system_id: StrTendril) {}
+    fn append_doctype_to_document(
+        &self,
+        _name: StrTendril,
+        _public_id: StrTendril,
+        _system_id: StrTendril,
+    ) {
+    }
 
     fn get_template_contents(&self, target: &Handle) -> Handle {
         match self.nodes.borrow().get(target.id) {
@@ -238,7 +254,10 @@ impl TreeSink for Sink {
         }) = self.nodes.borrow_mut().get_mut(target.id)
         {
             for attribute in added {
-                if !attributes.iter().any(|existing| existing.name == attribute.name) {
+                if !attributes
+                    .iter()
+                    .any(|existing| existing.name == attribute.name)
+                {
                     attributes.push(attribute);
                 }
             }
@@ -268,7 +287,9 @@ impl TreeSink for Sink {
     fn is_mathml_annotation_xml_integration_point(&self, handle: &Handle) -> bool {
         let nodes = self.nodes.borrow();
         let Some(Slot {
-            kind: Kind::Element { name, attributes, .. },
+            kind: Kind::Element {
+                name, attributes, ..
+            },
             ..
         }) = nodes.get(handle.id)
         else {

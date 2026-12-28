@@ -34,8 +34,8 @@ use serde_json::{Map, Value, json};
 use super::changes::shown_version;
 use super::read::boards_in;
 use super::{
-    Routing, files_at_agent_path, named_artifact, place_of, routed, store_of, task_of, version_label,
-    version_of,
+    Routing, files_at_agent_path, named_artifact, place_of, routed, store_of, task_of,
+    version_label, version_of,
 };
 use crate::app::{PictureFolder, Shot};
 use crate::context::CommandContext;
@@ -65,9 +65,16 @@ fn target_of(params: Params<'_>) -> Result<Option<PictureTarget>> {
         return decline("crop needs x, y, width and height, in the board's own pixels.");
     };
     if x < 0.0 || y < 0.0 || width <= 0.0 || height <= 0.0 {
-        return decline("crop must sit on the board: x and y at 0 or more, width and height above 0.");
+        return decline(
+            "crop must sit on the board: x and y at 0 or more, width and height above 0.",
+        );
     }
-    Ok(Some(PictureTarget::Crop(PictureCrop { x, y, width, height })))
+    Ok(Some(PictureTarget::Crop(PictureCrop {
+        x,
+        y,
+        width,
+        height,
+    })))
 }
 
 /// `BoardPick`: which board to draw.
@@ -92,7 +99,10 @@ fn whole_number(value: &Value) -> Option<f64> {
 
 /// `boardPickOf`
 fn pick_of(params: Params<'_>) -> Result<BoardPick<'_>> {
-    let file = params.text("file").map(trim).filter(|file| !file.is_empty());
+    let file = params
+        .text("file")
+        .map(trim)
+        .filter(|file| !file.is_empty());
     let (board, width) = (params.value("board"), params.value("width"));
     let Some(file) = file else {
         if width.is_some() {
@@ -103,14 +113,18 @@ fn pick_of(params: Params<'_>) -> Result<BoardPick<'_>> {
         let place = board.map_or(Some(0.0), whole_number);
         return match place.filter(|place| *place >= 0.0) {
             Some(place) => Ok(BoardPick::Place(Number::new(place))),
-            None => decline("board is a board's place on the canvas, counted from 0. Omit it for the first."),
+            None => decline(
+                "board is a board's place on the canvas, counted from 0. Omit it for the first.",
+            ),
         };
     };
     if board.is_some() {
         return decline("Pass board or file, not both.");
     }
     if !is_safe_relative_file(file) || !is_html(file) {
-        return decline("file is an .html file by its path inside the folder, like \"frames/header.html\".");
+        return decline(
+            "file is an .html file by its path inside the folder, like \"frames/header.html\".",
+        );
     }
     let widths = f64::from(MIN_BOARD_WIDTH)..=f64::from(MAX_BOARD_WIDTH);
     let checked = width.map(|width| whole_number(width).filter(|width| widths.contains(width)));
@@ -126,7 +140,11 @@ fn pick_of(params: Params<'_>) -> Result<BoardPick<'_>> {
 }
 
 /// `loneBoardManifest`: a `canvas.json` of one file, which has the title and width of the board it is.
-fn lone_board_manifest(file: &str, width: Option<Number>, listed: &[CanvasBoard]) -> Result<Vec<u8>> {
+fn lone_board_manifest(
+    file: &str,
+    width: Option<Number>,
+    listed: &[CanvasBoard],
+) -> Result<Vec<u8>> {
     let known = listed.iter().find(|board| board.file == file);
     let title = known.map_or(file, |board| &board.title);
     let width = width.or(known.map(|board| board.width));
@@ -155,7 +173,11 @@ struct DraftFiles {
 impl OneOffFiles for DraftFiles {
     /// `draftFileBytes`. A file that went away, or is larger than a version, is not there.
     async fn read(&self, file: &str) -> Result<Option<Vec<u8>>, ArtifactError> {
-        if let Some(manifest) = self.manifest.as_ref().filter(|_| file == CANVAS_MANIFEST_FILE) {
+        if let Some(manifest) = self
+            .manifest
+            .as_ref()
+            .filter(|_| file == CANVAS_MANIFEST_FILE)
+        {
             return Ok(Some(manifest.clone()));
         }
         let source = match self.by_path.get(file).map(|held| &held.content) {
@@ -298,7 +320,11 @@ async fn pictured(
         Err(DrawError::Selector(miss)) => return decline(format!("{miss} {selector_hint}")),
         Err(error @ DrawError::Capture(_)) => {
             let reports = &context.app.reports;
-            reports.report_artifacts(&CommandError::App(Box::new(error)), "picture_capture", false);
+            reports.report_artifacts(
+                &CommandError::App(Box::new(error)),
+                "picture_capture",
+                false,
+            );
             return decline(
                 "The picture could not be drawn this time. Call kangentic_artifact_picture again for this board.",
             );
@@ -393,7 +419,10 @@ async fn save_frames(
         let png = pictures.png(image, PicturePurpose::MotionStep).await?;
         let delivered = ask.folder.save(png).await?;
         let (width, height) = (image.width, image.height);
-        listed.push(format!("\"{label}\" {} ({width}x{height})", delivered.file_path));
+        listed.push(format!(
+            "\"{label}\" {} ({width}x{height})",
+            delivered.file_path
+        ));
         let mut frame = Map::new();
         frame.insert("label".to_owned(), json!(label));
         frame.insert("filePath".to_owned(), json!(delivered.file_path));
@@ -430,7 +459,9 @@ fn place_among(place: Number, count: usize) -> Option<u32> {
 
 /// The title of a board. One that no canvas lists has none.
 fn title_at(boards: &[CanvasBoard], place: u32) -> &str {
-    let board = usize::try_from(place).ok().and_then(|place| boards.get(place));
+    let board = usize::try_from(place)
+        .ok()
+        .and_then(|place| boards.get(place));
     board.map_or("", |board| &board.title)
 }
 
@@ -486,7 +517,10 @@ async fn draft_picture(
         }
     };
     let draft = DraftFiles {
-        by_path: files.into_iter().map(|file| (file.path.clone(), file)).collect(),
+        by_path: files
+            .into_iter()
+            .map(|file| (file.path.clone(), file))
+            .collect(),
         manifest,
         disk: context.app.artifacts.disk.clone(),
         access: place_of(context).host_access(),
@@ -519,7 +553,10 @@ async fn boards_of(
     Ok(boards)
 }
 
-pub(crate) async fn take_picture(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn take_picture(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(folder) = context.caller.picture_folder.as_deref() else {
         return decline(
             "This connection cannot save pictures. Call kangentic_artifact_picture from an agent Kangentic started.",

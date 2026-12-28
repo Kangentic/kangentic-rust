@@ -12,7 +12,9 @@ use kangentic_shared_types::{
 };
 use rusqlite::Connection;
 
-use super::messages::{GooseMessageRow, MapGooseRowsOptions, ToolCallTally, map_goose_rows, tally_tool_rows};
+use super::messages::{
+    GooseMessageRow, MapGooseRowsOptions, ToolCallTally, map_goose_rows, tally_tool_rows,
+};
 use super::session_store::{GooseSessionRow, GooseStore, find_goose_session};
 use crate::paging::{Extents, MessageKey, TranscriptTail};
 use crate::store::{TimeWindow, number_column, text_column};
@@ -64,8 +66,9 @@ fn read_rows(
         .iter()
         .map(|extent| (extent.key.0, extent.position))
         .collect();
-    let mut statement = database
-        .prepare("SELECT * FROM messages WHERE session_id = ? AND id >= ? AND id <= ? ORDER BY id ASC")?;
+    let mut statement = database.prepare(
+        "SELECT * FROM messages WHERE session_id = ? AND id >= ? AND id <= ? ORDER BY id ASC",
+    )?;
     let rows = statement.query_map((&session.id, first.key.0, last.key.0), |row| {
         Ok(GooseMessageRow {
             id: row.get("id")?,
@@ -111,7 +114,8 @@ impl GooseStore {
         if !self.access.files.exists(db_path) {
             return TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::FileMissing);
         }
-        let unreadable = TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::ReadFailed);
+        let unreadable =
+            TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::ReadFailed);
         self.with_database(db_path, unreadable, |database| {
             let Some(session) = find_goose_session(database, session_name)? else {
                 let reason = TranscriptPageUnavailableReason::NotFound;
@@ -138,7 +142,12 @@ impl GooseStore {
         })
     }
 
-    fn tally(&self, db_path: &str, session_name: &str, window: TimeWindow) -> Option<ToolCallTally> {
+    fn tally(
+        &self,
+        db_path: &str,
+        session_name: &str,
+        window: TimeWindow,
+    ) -> Option<ToolCallTally> {
         self.with_database(db_path, None, |database| {
             let Some(session) = find_goose_session(database, session_name)? else {
                 return Ok(None);

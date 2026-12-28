@@ -102,8 +102,7 @@ impl Rig {
         });
         let context = json!({ "projectId": "p", "commandCwd": root, "shell": "/bin/bash" });
         let context = json!({ "$by": { SESSION: context } });
-        let world =
-            json!({ "projects": [{ "id": "p", "path": root }], "answers": { "path-context": context } });
+        let world = json!({ "projects": [{ "id": "p", "path": root }], "answers": { "path-context": context } });
         let bench = Bench::new();
         let app = FakeApp::new(&bench, from_value(world).unwrap());
         let reached = host.clone();
@@ -124,7 +123,11 @@ impl Rig {
             projects: app,
             timers: bench.timers.clone(),
         };
-        Self { folder, host, files }
+        Self {
+            folder,
+            host,
+            files,
+        }
     }
 
     fn write(&self, name: &str, contents: &str) -> String {
@@ -175,7 +178,12 @@ fn named(name: &str) -> SessionFile {
 async fn copies_a_dropped_file_to_the_host_of_a_remote_session() {
     let rig = Rig::new(true, None);
     let dropped = rig.write("shot one.png", "png-bytes");
-    let file = rig.files.copy_to_host(SESSION, &dropped).await.unwrap().unwrap();
+    let file = rig
+        .files
+        .copy_to_host(SESSION, &dropped)
+        .await
+        .unwrap()
+        .unwrap();
     let name = "1798016887654-shot one.png";
     assert_eq!(rig.captures(), [name]);
     let folder = format!("/srv/app/.kangentic/sessions/{SESSION}/captures");
@@ -187,12 +195,22 @@ async fn copies_a_dropped_file_to_the_host_of_a_remote_session() {
 async fn copies_nothing_for_a_session_that_is_not_on_a_host() {
     let here = Rig::new(false, None);
     let dropped = here.write("shot.png", "png");
-    assert_eq!(here.files.copy_to_host(SESSION, &dropped).await.unwrap(), None);
+    assert_eq!(
+        here.files.copy_to_host(SESSION, &dropped).await.unwrap(),
+        None
+    );
     let remote = Rig::new(true, None);
     let dropped = remote.write("shot.png", "png");
-    assert_eq!(remote.files.copy_to_host("gone", &dropped).await.unwrap(), None);
     assert_eq!(
-        remote.files.copy_to_host(SESSION, "shot.png").await.unwrap(),
+        remote.files.copy_to_host("gone", &dropped).await.unwrap(),
+        None
+    );
+    assert_eq!(
+        remote
+            .files
+            .copy_to_host(SESSION, "shot.png")
+            .await
+            .unwrap(),
         None
     );
     assert!(here.captures().is_empty() && remote.captures().is_empty());
@@ -216,7 +234,10 @@ async fn refuses_a_file_that_is_too_large_or_is_none() {
     large.set_len(50 * 1024 * 1024 + 1).unwrap();
     assert_eq!(rig.refusal(&dropped).await, "The file is over 50 MB.");
     let folder = rig.folder.path().to_str().unwrap();
-    assert_eq!(rig.refusal(folder).await, "Only files can be copied to the host.");
+    assert_eq!(
+        rig.refusal(folder).await,
+        "Only files can be copied to the host."
+    );
     let gone = format!("{dropped}.gone");
     assert_eq!(rig.refusal(&gone).await, "The file could not be read.");
     assert!(rig.captures().is_empty());

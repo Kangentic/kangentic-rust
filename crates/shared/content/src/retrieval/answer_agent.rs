@@ -2,7 +2,8 @@
 //! the background jobs, and what Settings still misses for it.
 
 use kangentic_shared_types::{
-    AgentDetectionInfo, AnswerCapabilities, AnswerSetupGap, AppConfigAutomation, AppConfigKnowledgeGraph,
+    AgentDetectionInfo, AnswerCapabilities, AnswerSetupGap, AppConfigAutomation,
+    AppConfigKnowledgeGraph,
 };
 use serde::Serialize;
 
@@ -27,7 +28,10 @@ pub struct AgentJobChoice<'config> {
 
 /// A summary always runs at the effort Kangentic recommends, so its choice names none.
 #[must_use]
-pub fn agent_job_choice(config: Option<&AppConfigKnowledgeGraph>, job: AgentJob) -> AgentJobChoice<'_> {
+pub fn agent_job_choice(
+    config: Option<&AppConfigKnowledgeGraph>,
+    job: AgentJob,
+) -> AgentJobChoice<'_> {
     config.map_or_else(AgentJobChoice::default, |config| AgentJobChoice {
         agent: chosen(&config.agent),
         model: chosen(&config.model),
@@ -166,7 +170,9 @@ pub fn resolve_answer_agent<'agents, Agent: AnswerAgentCandidate>(
     agents
         .iter()
         .find(|agent| agent.name() == configured)
-        .filter(|agent| agent.supports_answer_from_context() && (!require_found || agent.is_found()))
+        .filter(|agent| {
+            agent.supports_answer_from_context() && (!require_found || agent.is_found())
+        })
 }
 
 /// What the user still has to choose, or `None` when the agent can run.

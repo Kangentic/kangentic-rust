@@ -1,6 +1,9 @@
 //! The model files, and the real worker process: this test program, started again as the worker.
 
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -9,7 +12,8 @@ use std::time::Duration;
 use kangentic_retrieval_embedder::embedder::messages::{EmbedInit, EmbedReply, EmbedRequest};
 use kangentic_retrieval_embedder::embedder::worker::{open_onnx_model, run_embed_worker};
 use kangentic_retrieval_embedder::embedder::{
-    EmbedWorkerEvent, EmbedWorkerLauncher as _, EmbedWorkerProgram, ModelsOnDisk, StartedEmbedWorker,
+    EmbedWorkerEvent, EmbedWorkerLauncher as _, EmbedWorkerProgram, ModelsOnDisk,
+    StartedEmbedWorker,
 };
 use kangentic_retrieval_index::retrieval_service::EmbeddingModels as _;
 use kangentic_shared_content::retrieval::embedding_models::{
@@ -66,7 +70,10 @@ async fn a_model_is_here_once_all_its_files_are() {
         .download(model, Arc::new(|_| {}))
         .await
         .unwrap_err();
-    assert_eq!(failed.message, format!("Download failed (404) for {}", last.url));
+    assert_eq!(
+        failed.message,
+        format!("Download failed (404) for {}", last.url)
+    );
     assert!(!models(&served).is_present(model));
 
     served.insert(last.url.clone(), content(&last.file));
@@ -122,7 +129,10 @@ async fn a_real_worker_answers_and_ends() {
         is_query: false,
     });
     let message = "embed before init".to_owned();
-    let answer = EmbedReply::Error { id: Some(7), message };
+    let answer = EmbedReply::Error {
+        id: Some(7),
+        message,
+    };
     assert_eq!(next(&mut worker).await, EmbedWorkerEvent::Reply(answer));
     worker.process.send(EmbedRequest::Shutdown);
     assert_eq!(next(&mut worker).await, EmbedWorkerEvent::Exited(Some(0)));

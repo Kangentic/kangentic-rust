@@ -64,7 +64,9 @@ pub(crate) fn io_failure(error: &io::Error) -> Caught {
 /// A report that names only the step it failed in.
 pub(crate) fn at_stage(stage: &str) -> ChokepointDetails {
     ChokepointDetails {
-        tags: [("stage".to_owned(), stage.to_owned())].into_iter().collect(),
+        tags: [("stage".to_owned(), stage.to_owned())]
+            .into_iter()
+            .collect(),
         ..ChokepointDetails::default()
     }
 }

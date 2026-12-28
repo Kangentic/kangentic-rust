@@ -4,7 +4,9 @@ use kangentic_i18n::Message;
 use kangentic_shared_types::{ChangesFileGroup, GitDiffFileEntry, GitDiffScope, GitDiffStatus};
 use kangentic_ui_changes_list::changes_scope::{scope_for_group, staging_paths, to_live_scope};
 use kangentic_ui_changes_list::file_status::file_status_config;
-use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, IconData, MINUS, PENCIL, PLUS};
+use kangentic_ui_kit::icon::{
+    ARROW_RIGHT, COPY, FILE_QUESTION_MARK, IconData, MINUS, PENCIL, PLUS,
+};
 use serde_json::json;
 
 use crate::cases;
@@ -17,7 +19,10 @@ fn knows_what_a_scope_and_a_group_stand_for() {
     }
     for case in cases("scope-for-group") {
         let scope = to_live_scope(case.argument(0));
-        case.assert_returns(&scope_for_group(scope, case.argument::<ChangesFileGroup>(1)));
+        case.assert_returns(&scope_for_group(
+            scope,
+            case.argument::<ChangesFileGroup>(1),
+        ));
     }
     for case in cases("staging-paths") {
         let files: Vec<GitDiffFileEntry> = case

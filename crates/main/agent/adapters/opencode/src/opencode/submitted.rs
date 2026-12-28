@@ -8,8 +8,8 @@ use serde_json::Value;
 
 use super::history::OpenCodeStore;
 use super::messages::{
-    OpenCodeMessageRow, OpenCodePartRow, OpenCodeRemoteMessageEntry, OpenCodeV2MessageRow, OpenCodeV2Parts,
-    open_code_v2_created_ms, open_code_v2_row_entries, parse_json_record,
+    OpenCodeMessageRow, OpenCodePartRow, OpenCodeRemoteMessageEntry, OpenCodeV2MessageRow,
+    OpenCodeV2Parts, open_code_v2_created_ms, open_code_v2_row_entries, parse_json_record,
 };
 use crate::js;
 use crate::spawn::full;
@@ -39,7 +39,10 @@ pub fn find_open_code_submitted_text(
         let part = parse_json_record(&row.data).unwrap_or_default();
         let value = |name| part.get(name).and_then(Value::as_str);
         if let (Some("text"), Some(text)) = (value("type"), value("text")) {
-            text_by_message.entry(&row.message_id).or_default().push_str(text);
+            text_by_message
+                .entry(&row.message_id)
+                .or_default()
+                .push_str(text);
         }
     }
     message_rows.iter().any(|row| {
@@ -63,24 +66,32 @@ pub fn find_open_code_submitted_text_in_messages(
         return false;
     };
     let recent = &messages[messages.len().saturating_sub(RECENT_MESSAGE_LIMIT)..];
-    recent.iter().any(|OpenCodeRemoteMessageEntry { info, parts }| {
-        if info.get("role").and_then(Value::as_str) != Some("user")
-            || !is_since(open_code_v2_created_ms(info, Number::ZERO), sent_at)
-        {
-            return false;
-        }
-        let texts = parts.iter().filter_map(|part| {
-            let value = |name| part.get(name).and_then(Value::as_str);
-            value("text").filter(|_| value("type") == Some("text"))
-        });
-        js::trim(&texts.collect::<String>()) == expected
-    })
+    recent
+        .iter()
+        .any(|OpenCodeRemoteMessageEntry { info, parts }| {
+            if info.get("role").and_then(Value::as_str) != Some("user")
+                || !is_since(open_code_v2_created_ms(info, Number::ZERO), sent_at)
+            {
+                return false;
+            }
+            let texts = parts.iter().filter_map(|part| {
+                let value = |name| part.get(name).and_then(Value::as_str);
+                value("text").filter(|_| value("type") == Some("text"))
+            });
+            js::trim(&texts.collect::<String>()) == expected
+        })
 }
 
 impl OpenCodeStore {
     /// `queryForSubmittedText(dbPath, sessionId, text, sentAt)`: `false` for a database that cannot be read.
     #[must_use]
-    pub fn holds_submitted_text(&self, db_path: &str, session_id: &str, text: &str, sent_at: Number) -> bool {
+    pub fn holds_submitted_text(
+        &self,
+        db_path: &str,
+        session_id: &str,
+        text: &str,
+        sent_at: Number,
+    ) -> bool {
         let found = self.read(db_path, |database| {
             let messages = recent_v1_messages(database, session_id, sent_at)?;
             if messages.is_empty() {
@@ -90,7 +101,9 @@ impl OpenCodeStore {
                 ));
             }
             let parts = parts_of(database, session_id, &messages)?;
-            Ok(find_open_code_submitted_text(&messages, &parts, text, sent_at))
+            Ok(find_open_code_submitted_text(
+                &messages, &parts, text, sent_at,
+            ))
         });
         found.unwrap_or(false)
     }

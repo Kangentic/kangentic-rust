@@ -112,7 +112,12 @@ fn closest<Found: JsCast>(element: &Element, selector: &str) -> Option<Found> {
     element.closest(selector).ok()??.dyn_into().ok()
 }
 
-fn hit_deleted(viewer: &DiffEditor, after_line: usize, element: &Element, down: f64) -> Option<Hit> {
+fn hit_deleted(
+    viewer: &DiffEditor,
+    after_line: usize,
+    element: &Element,
+    down: f64,
+) -> Option<Hit> {
     // The light bulb there opens a menu of its own.
     if closest::<Element>(element, ".lightbulb-glyph").is_some() {
         return None;
@@ -209,7 +214,8 @@ impl LinePicker {
 
         let (handlers, watched) = (Rc::clone(&self.handlers), Rc::downgrade(viewer));
         let moving = Listener::capture(&window, "pointermove", move |event| {
-            let (Some(viewer), Ok(event)) = (watched.upgrade(), event.dyn_into::<MouseEvent>()) else {
+            let (Some(viewer), Ok(event)) = (watched.upgrade(), event.dyn_into::<MouseEvent>())
+            else {
                 return;
             };
             let place = place_of(&event);
@@ -217,7 +223,8 @@ impl LinePicker {
             // It stays on the side and among the lines it began in.
             if let Some(moved) = hit_at(&viewer, side, spot, None, place)
                 && moved.side == hit.side
-                && moved.zone.as_ref().map(|zone| &zone.margin) == hit.zone.as_ref().map(|zone| &zone.margin)
+                && moved.zone.as_ref().map(|zone| &zone.margin)
+                    == hit.zone.as_ref().map(|zone| &zone.margin)
             {
                 handlers.picked(moved.pick_from(anchor));
             }
@@ -246,7 +253,9 @@ impl Drop for LinePicker {
 
 fn all_in(element: &Element, selector: &str) -> Vec<HtmlElement> {
     let found = page::all_in(element, selector).into_iter();
-    found.filter_map(|element| element.dyn_into().ok()).collect()
+    found
+        .filter_map(|element| element.dyn_into().ok())
+        .collect()
 }
 
 fn top_of(element: &HtmlElement) -> Option<String> {

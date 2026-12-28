@@ -18,7 +18,8 @@ use tokio::task::JoinHandle;
 
 use super::*;
 use crate::core::terminal::{
-    StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart, TerminalStarter,
+    StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart,
+    TerminalStarter,
 };
 use crate::core::tests::parts_with;
 use crate::core::windows::TerminalSnapshot;
@@ -256,12 +257,18 @@ impl Rig {
     }
 
     async fn spawn(&mut self, file: &str) {
-        let answer = self.ask("spawn", spawn_params(file)).await.unwrap().unwrap();
+        let answer = self
+            .ask("spawn", spawn_params(file))
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(answer["ok"], true, "{answer}");
     }
 
     pub(super) async fn window(&self) -> Window {
-        soon(Window::connect(&self.guard, Role::Terminals)).await.unwrap()
+        soon(Window::connect(&self.guard, Role::Terminals))
+            .await
+            .unwrap()
     }
 
     /// Waits for the end of the host, and gives what it said until then.
@@ -318,9 +325,10 @@ async fn a_window_types_into_a_terminal_the_app_started_and_reads_on_from_a_snap
 pub(super) async fn two_windows_type_and_read(rig: &mut Rig) {
     let window = rig.window().await;
     let place = snapshot(&window).await.place.unwrap();
-    let (mut view, input) = soon(window.join_terminal(place.terminal, JoinFrom::Offset(place.offset)))
-        .await
-        .unwrap();
+    let (mut view, input) =
+        soon(window.join_terminal(place.terminal, JoinFrom::Offset(place.offset)))
+            .await
+            .unwrap();
     input.send("caf\u{e9}".as_bytes()).await.unwrap();
     assert_eq!(read_until(&mut view, "]").await, "[caf\u{e9}]");
 
@@ -329,9 +337,10 @@ pub(super) async fn two_windows_type_and_read(rig: &mut Rig) {
     let taken = snapshot(&second).await;
     assert!(taken.data.ends_with("[caf\u{e9}]"), "{:?}", taken.data);
     let place = taken.place.unwrap();
-    let (mut second_view, _) = soon(second.join_terminal(place.terminal, JoinFrom::Offset(place.offset)))
-        .await
-        .unwrap();
+    let (mut second_view, _) =
+        soon(second.join_terminal(place.terminal, JoinFrom::Offset(place.offset)))
+            .await
+            .unwrap();
     input.send(b"two").await.unwrap();
     assert_eq!(read_until(&mut second_view, "]").await, "[two]");
 
@@ -412,14 +421,20 @@ async fn nothing_but_the_app_drives_the_host() {
     assert!(matches!(news, Err(LinkError::Failed(_))), "{news:?}");
     // A window that goes ends nothing.
     drop(window);
-    assert_eq!(rig.ask("ping", json!({})).await.unwrap(), Some("pong".into()));
+    assert_eq!(
+        rig.ask("ping", json!({})).await.unwrap(),
+        Some("pong".into())
+    );
 }
 
 #[tokio::test]
 async fn a_request_before_the_start_is_refused_and_a_quit_then_ends_at_once() {
     let mut rig = start();
     let answer = rig.ask("ping", json!({})).await;
-    assert_eq!(answer.unwrap_err().message, "The pty host is not initialized");
+    assert_eq!(
+        answer.unwrap_err().message,
+        "The pty host is not initialized"
+    );
     rig.command(json!({ "type": "shutdown", "exitWaitMs": 9_000 }));
     let started = Instant::now();
     let (end, said, _) = rig.ended().await;
@@ -513,9 +528,14 @@ async fn a_host_that_never_answers_counts_as_gone_once_its_process_is() {
     let host = launcher
         .start(&StderrTail::new("", Platform::Linux), hear)
         .unwrap();
-    assert!(matches!(soon(news.recv()).await, Some(HostNews::Exited(None))));
+    assert!(matches!(
+        soon(news.recv()).await,
+        Some(HostNews::Exited(None))
+    ));
     assert!(
-        host.post(ToHost::Command(HostCommand::Shutdown { exit_wait_ms: None }))
-            .is_err()
+        host.post(ToHost::Command(HostCommand::Shutdown {
+            exit_wait_ms: None
+        }))
+        .is_err()
     );
 }

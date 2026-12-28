@@ -170,7 +170,10 @@ pub fn guest_key(press: &KeyPress) -> GuestKeyInput {
         (0x2E, _) => same("Delete"),
         (0x74, _) => same("F5"),
         (_, Some(letter)) if press.shift => (letter.to_string(), format!("Key{letter}")),
-        (_, Some(letter)) => (letter.to_ascii_lowercase().to_string(), format!("Key{letter}")),
+        (_, Some(letter)) => (
+            letter.to_ascii_lowercase().to_string(),
+            format!("Key{letter}"),
+        ),
         _ => (String::new(), String::new()),
     };
     GuestKeyInput {
@@ -316,12 +319,15 @@ impl GuestRules {
             let is_mac = self.platform == Platform::MacOs;
             if let Some(shortcut) = guest_shortcut_for(input, is_mac, &AppShortcuts) {
                 let shortcut = StringEnum::as_str(shortcut);
-                self.tell_host(ipc::BROWSER_PANE_SHORTCUT, &[json!(guest.id()), json!(shortcut)]);
+                self.tell_host(
+                    ipc::BROWSER_PANE_SHORTCUT,
+                    &[json!(guest.id()), json!(shortcut)],
+                );
                 return true;
             }
         }
-        let is_reload =
-            input.key == "F5" || ((input.control || input.meta) && matches!(input.key.as_str(), "r" | "R"));
+        let is_reload = input.key == "F5"
+            || ((input.control || input.meta) && matches!(input.key.as_str(), "r" | "R"));
         if is_reload {
             guest.reload();
         }
@@ -434,7 +440,10 @@ pub fn viewport_override_sender(news: Arc<dyn GuestNews>) -> ViewportOverrideSen
                     "appliedAt": size.applied_at,
                 })
             });
-            host.send(ipc::BROWSER_VIEWPORT_OVERRIDE, &[json!(guest), json!(shown)]);
+            host.send(
+                ipc::BROWSER_VIEWPORT_OVERRIDE,
+                &[json!(guest), json!(shown)],
+            );
         }
     })
 }
@@ -517,7 +526,10 @@ fn sign_in_refusal_message(provider: &str) -> MessageBox {
     MessageBox {
         kind: MessageKind::Warning,
         title: t!("{provider} returned a sign-in error", provider = provider),
-        message: t!("{provider} would not complete this sign-in.", provider = provider),
+        message: t!(
+            "{provider} would not complete this sign-in.",
+            provider = provider
+        ),
         detail: t!(
             "{provider} blocks sign-in from apps that embed a browser, which is the usual cause here. You can open the sign-in page in your default browser, but signing in there does not sign you in inside this pane. To use the pane itself, sign in with a different method on that site.",
             provider = provider

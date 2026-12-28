@@ -15,8 +15,12 @@ use serde_json::Value;
 use crate::messages::{AppPushes, AppStarted, SentPush};
 
 /// By their channels.
-static SHAPES: LazyLock<HashMap<&str, PushShape>> =
-    LazyLock::new(|| pushes().into_iter().map(|shape| (shape.channel, shape)).collect());
+static SHAPES: LazyLock<HashMap<&str, PushShape>> = LazyLock::new(|| {
+    pushes()
+        .into_iter()
+        .map(|shape| (shape.channel, shape))
+        .collect()
+});
 
 /// What the original sends with `webContents.send` itself. Its log of messages has only what goes through
 /// `sendToRenderer` and `broadcast`.
@@ -54,7 +58,9 @@ const NOT_WRITTEN_DOWN: [&str; 27] = [
 pub fn gone_word(failure: &ProcessFailure) -> Option<&'static str> {
     match failure.kind {
         // All pages went with it.
-        ProcessKind::Browser if failure.reason != ProcessFailureReason::Unresponsive => Some("crashed"),
+        ProcessKind::Browser if failure.reason != ProcessFailureReason::Unresponsive => {
+            Some("crashed")
+        }
         kind => crash_word(kind, failure.reason),
     }
 }
@@ -117,7 +123,8 @@ impl Pushes {
 
     fn put(&self, push: SentPush) {
         // One to a single page is a direct send too, or has no channel in the original.
-        let is_written_down = push.to.is_none() && !NOT_WRITTEN_DOWN.contains(&push.channel.as_str());
+        let is_written_down =
+            push.to.is_none() && !NOT_WRITTEN_DOWN.contains(&push.channel.as_str());
         if let Some(records) = self.records.get().filter(|_| is_written_down) {
             let is_dropped = !self.line.is_followed();
             records

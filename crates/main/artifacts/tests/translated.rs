@@ -2,7 +2,9 @@
 //! program of its own.
 #![expect(clippy::unwrap_used, reason = "a test stops at what it cannot read")]
 
-use kangentic_artifacts::originals::claude_canvas::{BoardPages, ClaudeBoard, canvas_original_files};
+use kangentic_artifacts::originals::claude_canvas::{
+    BoardPages, ClaudeBoard, canvas_original_files,
+};
 use kangentic_artifacts::originals::link::figma_original;
 use kangentic_artifacts::store::{ArtifactFileInput, FileContent};
 use kangentic_i18n::{Locale, set_language, t};
@@ -45,7 +47,8 @@ fn a_page_in_the_place_of_a_copy_is_written_in_the_language_of_the_app() {
         assert!(manifest.contains(&format!("\"title\": \"{title}\"")));
     }
 
-    let original = figma_original(&Url::parse("https://www.figma.com/").unwrap(), None, "").unwrap();
+    let original =
+        figma_original(&Url::parse("https://www.figma.com/").unwrap(), None, "").unwrap();
     // It becomes the artifact's name, which an agent reads back, so it stays English.
     assert_eq!(original.name, "Figma file");
     let page = text_of(&original.files, "index.html");

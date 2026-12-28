@@ -55,7 +55,8 @@ fn table(text: &'static str) -> Table {
     let mut table = Table::new();
     for line in text.lines() {
         let mut fields = line.split(' ');
-        if let (Some(property), Some(attribute), Some(kinds)) = (fields.next(), fields.next(), fields.next())
+        if let (Some(property), Some(attribute), Some(kinds)) =
+            (fields.next(), fields.next(), fields.next())
         {
             table.insert(property.to_lowercase(), (property, attribute, kinds));
             table.insert(attribute.to_lowercase(), (property, attribute, kinds));
@@ -136,7 +137,9 @@ pub(super) fn to_attributes(space: Space, properties: &Properties) -> Vec<(Strin
         let value = match value {
             PropertyValue::Flag(false) => continue,
             PropertyValue::Flag(true) => String::new(),
-            PropertyValue::Number(number) if info.kinds.boolean() && number.get() == 0.0 => continue,
+            PropertyValue::Number(number) if info.kinds.boolean() && number.get() == 0.0 => {
+                continue;
+            }
             PropertyValue::Number(number) => number.to_string(),
             PropertyValue::Text(text) if info.kinds.boolean() && text.is_empty() => continue,
             PropertyValue::Text(text) => text.clone(),

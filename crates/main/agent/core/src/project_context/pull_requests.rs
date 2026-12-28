@@ -30,7 +30,8 @@ impl PullRequests for ProjectContext {
                     .push(task.clone());
             });
             // A later look runs on its own, when the call that began it is long over.
-            let (announcements, project_id) = (Arc::clone(&self.app.announcements), self.project_id.clone());
+            let (announcements, project_id) =
+                (Arc::clone(&self.app.announcements), self.project_id.clone());
             let on_repoll_linked: OnLinked =
                 Arc::new(move |task| tell_link_changed(&*announcements, &project_id, task));
             let request = PrLinkRequest {
@@ -66,7 +67,8 @@ impl PullRequests for ProjectContext {
         project_path: &'a str,
     ) -> LocalBoxFuture<'a, Result<Option<Task>, CommandError>> {
         let pull_requests = &self.app.pull_requests;
-        let linking = pull_requests.link_promoted(&self.project_id, task_id, external_url, project_path);
+        let linking =
+            pull_requests.link_promoted(&self.project_id, task_id, external_url, project_path);
         Box::pin(async move { Ok(linking.await?) })
     }
 }

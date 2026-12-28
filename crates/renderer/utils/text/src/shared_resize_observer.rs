@@ -32,7 +32,11 @@ impl<Element: Clone + Eq + Hash + 'static, Entry> SharedResizeObserver<Element, 
     }
 
     /// Calls `listener` when the element's size changes, and once soon after this.
-    pub fn observe_resize(&self, element: &Element, listener: impl Fn(&Entry) + 'static) -> Registration {
+    pub fn observe_resize(
+        &self,
+        element: &Element,
+        listener: impl Fn(&Entry) + 'static,
+    ) -> Registration {
         let known = self.by_element.borrow().get(element).cloned();
         let listeners = known.unwrap_or_else(|| {
             let listeners = Listeners::default();
@@ -58,8 +62,10 @@ impl<Element: Clone + Eq + Hash + 'static, Entry> SharedResizeObserver<Element, 
     }
 
     /// Hands on what the page's observer saw, in its order.
-    pub fn resized<'entries>(&self, entries: impl IntoIterator<Item = (&'entries Element, &'entries Entry)>)
-    where
+    pub fn resized<'entries>(
+        &self,
+        entries: impl IntoIterator<Item = (&'entries Element, &'entries Entry)>,
+    ) where
         Element: 'entries,
     {
         for (element, entry) in entries {

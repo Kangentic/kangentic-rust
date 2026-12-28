@@ -2,7 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use kangentic_shared_types::{Number, OrUnknown, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype};
+use kangentic_shared_types::{
+    Number, OrUnknown, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,7 +33,11 @@ text_enum! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum ConversationEvent {
     Message {
         role: ConversationRole,
@@ -103,12 +109,14 @@ pub fn normalize_transcript(entries: &[TranscriptEntry]) -> Vec<ConversationEven
     let mut events = Vec::with_capacity(entries.len());
     for entry in entries {
         match entry {
-            TranscriptEntry::User { uuid, ts, text, .. } => events.push(ConversationEvent::Message {
-                role: ConversationRole::User,
-                uuid: uuid.clone(),
-                ts: *ts,
-                text: text.clone(),
-            }),
+            TranscriptEntry::User { uuid, ts, text, .. } => {
+                events.push(ConversationEvent::Message {
+                    role: ConversationRole::User,
+                    uuid: uuid.clone(),
+                    ts: *ts,
+                    text: text.clone(),
+                })
+            }
             TranscriptEntry::System {
                 uuid,
                 ts,
@@ -128,23 +136,25 @@ pub fn normalize_transcript(entries: &[TranscriptEntry]) -> Vec<ConversationEven
                 content,
                 is_error,
                 ..
-            } if !calls.contains(tool_use_id.as_str()) => events.push(ConversationEvent::ToolCall {
-                uuid: uuid.clone(),
-                ts: *ts,
-                tool_id: tool_use_id.clone(),
-                name: ORPHAN_RESULT_NAME.to_owned(),
-                input: Value::Null,
-                result: Some(outcome(content, *is_error)),
-            }),
-            TranscriptEntry::Assistant { uuid, ts, blocks, .. } => {
-                events.extend(blocks.iter().filter_map(|block| {
-                    normalize_block(block, uuid, *ts, |id| {
-                        results
-                            .get(id)
-                            .map(|(content, is_error)| outcome(content, *is_error))
-                    })
-                }))
+            } if !calls.contains(tool_use_id.as_str()) => {
+                events.push(ConversationEvent::ToolCall {
+                    uuid: uuid.clone(),
+                    ts: *ts,
+                    tool_id: tool_use_id.clone(),
+                    name: ORPHAN_RESULT_NAME.to_owned(),
+                    input: Value::Null,
+                    result: Some(outcome(content, *is_error)),
+                })
             }
+            TranscriptEntry::Assistant {
+                uuid, ts, blocks, ..
+            } => events.extend(blocks.iter().filter_map(|block| {
+                normalize_block(block, uuid, *ts, |id| {
+                    results
+                        .get(id)
+                        .map(|(content, is_error)| outcome(content, *is_error))
+                })
+            })),
             TranscriptEntry::ToolResult { .. } | TranscriptEntry::Unknown(_) => {}
         }
     }
@@ -159,18 +169,22 @@ fn normalize_block(
 ) -> Option<ConversationEvent> {
     let uuid = uuid.to_owned();
     match block {
-        TranscriptBlock::Text { text } => (!js::trim(text).is_empty()).then(|| ConversationEvent::Message {
-            role: ConversationRole::Assistant,
-            uuid,
-            ts,
-            text: text.clone(),
-        }),
+        TranscriptBlock::Text { text } => {
+            (!js::trim(text).is_empty()).then(|| ConversationEvent::Message {
+                role: ConversationRole::Assistant,
+                uuid,
+                ts,
+                text: text.clone(),
+            })
+        }
         TranscriptBlock::Thinking { text } => Some(ConversationEvent::Thinking {
             uuid,
             ts,
             text: text.clone(),
         }),
-        TranscriptBlock::ToolUse { id, name, input, .. } => {
+        TranscriptBlock::ToolUse {
+            id, name, input, ..
+        } => {
             let (tool_id, name, result) = (id.clone(), name.clone(), result_of(id));
             Some(match parse_file_edit_tool(input) {
                 Some(edit) => ConversationEvent::FileEdit {

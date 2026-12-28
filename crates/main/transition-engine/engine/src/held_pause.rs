@@ -16,6 +16,7 @@ pub fn is_held_pause_source(suspended_by: Option<&OrUnknown<SuspendedBy>>) -> bo
 #[must_use]
 pub fn is_held_pause(record: Option<&SessionRecord>) -> bool {
     record.is_some_and(|record| {
-        record.status == SessionRecordStatus::Suspended && is_held_pause_source(record.suspended_by.as_ref())
+        record.status == SessionRecordStatus::Suspended
+            && is_held_pause_source(record.suspended_by.as_ref())
     })
 }

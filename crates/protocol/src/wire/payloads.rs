@@ -12,18 +12,18 @@ use serde_json::Value;
 
 use super::base64url::base64_url_decode;
 use super::record::{
-    Fields, PayloadError, Record, count_from_one, filled_text, named, record, required_list, safe_whole,
-    text, texts, whole,
+    Fields, PayloadError, Record, count_from_one, filled_text, named, record, required_list,
+    safe_whole, text, texts, whole,
 };
 use crate::capabilities::verbs::CapabilityVerb;
 use crate::crypto::primitives::AEAD_KEY_LENGTH;
 use crate::crypto::push::PushCategory;
 use crate::events::payloads::{
     Activity, ActivityState, BacklogItem, BoardColumn, BoardTask, CommandTerminal, DiffFileContent,
-    DiffFileList, SessionSummary, SessionUsage, TerminalDimensions, TranscriptEntry, parse_activity_reason,
-    parse_backlog_item, parse_board_column, parse_board_task, parse_command_terminal,
-    parse_diff_file_content, parse_diff_file_list, parse_session_summary, parse_session_usage,
-    parse_terminal_dimensions, parse_transcript_entries,
+    DiffFileList, SessionSummary, SessionUsage, TerminalDimensions, TranscriptEntry,
+    parse_activity_reason, parse_backlog_item, parse_board_column, parse_board_task,
+    parse_command_terminal, parse_diff_file_content, parse_diff_file_list, parse_session_summary,
+    parse_session_usage, parse_terminal_dimensions, parse_transcript_entries,
 };
 
 /// An `ok` that is always `true`. A refusal is a failed response, never a payload.
@@ -97,7 +97,11 @@ pub struct ReadStreamRequest {
 fn parse_read_stream_request(payload: &Value) -> Result<ReadStreamRequest, PayloadError> {
     let payload = record(payload, "read-stream payload")?;
     Ok(ReadStreamRequest {
-        session_id: payload.required("sessionId", text, "read-stream payload missing \"sessionId\"")?,
+        session_id: payload.required(
+            "sessionId",
+            text,
+            "read-stream payload missing \"sessionId\"",
+        )?,
         action: payload.required(
             "action",
             named(ReadStreamAction::from_wire),
@@ -227,7 +231,9 @@ pub struct TranscriptWindowResponse {
 
 /// # Errors
 /// When a part is missing or bad.
-pub fn parse_transcript_window_response(payload: &Value) -> Result<TranscriptWindowResponse, PayloadError> {
+pub fn parse_transcript_window_response(
+    payload: &Value,
+) -> Result<TranscriptWindowResponse, PayloadError> {
     let payload = record(payload, "transcript-window response")?;
     let number = |field: &str| {
         payload.required(
@@ -303,7 +309,11 @@ fn parse_read_board_request(payload: &Value) -> Result<ReadBoardRequest, Payload
             count_from_one,
             "read-board payload has an invalid \"limit\"",
         )?,
-        offset: payload.optional("offset", whole, "read-board payload has an invalid \"offset\"")?,
+        offset: payload.optional(
+            "offset",
+            whole,
+            "read-board payload has an invalid \"offset\"",
+        )?,
     })
 }
 
@@ -441,7 +451,8 @@ fn parse_project((index, value): (usize, &Value)) -> Result<ReadBoardProject, Pa
             project.lenient("name", text)?,
         ))
     };
-    let (project, id, name) = named().ok_or_else(|| PayloadError::new(format!("{context} is malformed")))?;
+    let (project, id, name) =
+        named().ok_or_else(|| PayloadError::new(format!("{context} is malformed")))?;
     Ok(ReadBoardProject {
         id,
         name,
@@ -485,8 +496,9 @@ fn task_counts(value: &Value) -> Option<IndexMap<String, u64>> {
 /// Summaries by task. A bad one is dropped alone.
 fn summaries(value: &Value) -> Option<IndexMap<String, SessionSummary>> {
     let summaries = value.as_object()?.iter();
-    let read =
-        |(task, summary): (&String, &Value)| Some((task.clone(), parse_session_summary(summary).ok()?));
+    let read = |(task, summary): (&String, &Value)| {
+        Some((task.clone(), parse_session_summary(summary).ok()?))
+    };
     Some(summaries.filter_map(read).collect())
 }
 
@@ -521,8 +533,16 @@ fn parse_snapshot(payload: &Record) -> Result<ReadBoardSnapshot, PayloadError> {
             &format!("read-board response has a non-boolean \"{field}\""),
         )
     };
-    let project_id = payload.required("projectId", text, "read-board response is missing \"projectId\"")?;
-    let columns = required_list(payload, "columns", "read-board response is missing \"columns\"")?;
+    let project_id = payload.required(
+        "projectId",
+        text,
+        "read-board response is missing \"projectId\"",
+    )?;
+    let columns = required_list(
+        payload,
+        "columns",
+        "read-board response is missing \"columns\"",
+    )?;
     let tasks = required_list(payload, "tasks", "read-board response is missing \"tasks\"")?;
     let backlog = optional_list(
         payload,
@@ -564,7 +584,9 @@ fn parse_snapshot(payload: &Record) -> Result<ReadBoardSnapshot, PayloadError> {
         project_id,
         columns: list(columns, parse_board_column)?,
         tasks: list(tasks, parse_board_task)?,
-        backlog: backlog.map(|items| list(items, parse_backlog_item)).transpose()?,
+        backlog: backlog
+            .map(|items| list(items, parse_backlog_item))
+            .transpose()?,
         project_color: optional_accent_color(payload, "projectColor", "read-board snapshot")?,
         show_ticket_numbers,
         show_task_priority,
@@ -592,7 +614,8 @@ fn parse_snapshot(payload: &Record) -> Result<ReadBoardSnapshot, PayloadError> {
                 .filter_map(|name| CapabilityVerb::from_wire(name))
                 .collect()
         }),
-        priorities: priorities.map(|levels| levels.iter().enumerate().map(priority_level).collect()),
+        priorities: priorities
+            .map(|levels| levels.iter().enumerate().map(priority_level).collect()),
     })
 }
 
@@ -620,7 +643,9 @@ pub fn parse_read_board_response(payload: &Value) -> Result<ReadBoardResponse, P
             push_registered: payload.lenient("pushRegistered", Value::as_bool),
         }));
     }
-    Ok(ReadBoardResponse::Snapshot(Box::new(parse_snapshot(payload)?)))
+    Ok(ReadBoardResponse::Snapshot(Box::new(parse_snapshot(
+        payload,
+    )?)))
 }
 
 // === read-diff ===
@@ -660,8 +685,16 @@ pub struct ReadDiffRequest {
 fn parse_read_diff_request(payload: &Value) -> Result<ReadDiffRequest, PayloadError> {
     let payload = record(payload, "read-diff payload")?;
     let request = ReadDiffRequest {
-        task_id: payload.optional("taskId", text, "read-diff payload has a non-string \"taskId\"")?,
-        project_id: payload.required("projectId", text, "read-diff payload missing \"projectId\"")?,
+        task_id: payload.optional(
+            "taskId",
+            text,
+            "read-diff payload has a non-string \"taskId\"",
+        )?,
+        project_id: payload.required(
+            "projectId",
+            text,
+            "read-diff payload missing \"projectId\"",
+        )?,
         file_path: payload.optional(
             "filePath",
             text,
@@ -793,12 +826,18 @@ pub fn parse_pull_request_checks_response(
     )?;
     let read = |(index, check)| {
         pull_request_check(check).ok_or_else(|| {
-            PayloadError::new(format!("pull-request-checks response check {index} is malformed"))
+            PayloadError::new(format!(
+                "pull-request-checks response check {index} is malformed"
+            ))
         })
     };
     Ok(PullRequestChecksResponse {
         pull_request_checks: Some(PullRequestChecks {
-            checks: checks.iter().enumerate().map(read).collect::<Result<_, _>>()?,
+            checks: checks
+                .iter()
+                .enumerate()
+                .map(read)
+                .collect::<Result<_, _>>()?,
             checks_page_url,
             sign_in_required,
         }),
@@ -819,7 +858,11 @@ pub struct UserMessage {
 
 /// Asks the desktop to send the task's agent the problems of its pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "action", rename = "pull-request-problems", rename_all = "camelCase")]
+#[serde(
+    tag = "action",
+    rename = "pull-request-problems",
+    rename_all = "camelCase"
+)]
 pub struct SendPullRequestProblems {
     pub task_id: String,
     pub project_id: String,
@@ -832,10 +875,13 @@ pub enum SendUserMessageRequest {
     PullRequestProblems(SendPullRequestProblems),
 }
 
-fn parse_send_user_message_request(payload: &Value) -> Result<SendUserMessageRequest, PayloadError> {
+fn parse_send_user_message_request(
+    payload: &Value,
+) -> Result<SendUserMessageRequest, PayloadError> {
     let payload = record(payload, "send-user-message payload")?;
     if payload.contains_key("action") {
-        return parse_pull_request_problems(payload).map(SendUserMessageRequest::PullRequestProblems);
+        return parse_pull_request_problems(payload)
+            .map(SendUserMessageRequest::PullRequestProblems);
     }
     Ok(SendUserMessageRequest::Message(UserMessage {
         session_id: payload.required(
@@ -937,7 +983,13 @@ pub struct MoveTaskRequest {
 
 fn parse_move_task_request(payload: &Value) -> Result<MoveTaskRequest, PayloadError> {
     let payload = record(payload, "move-task payload")?;
-    let id = |field: &str| payload.required(field, text, &format!("move-task payload missing \"{field}\""));
+    let id = |field: &str| {
+        payload.required(
+            field,
+            text,
+            &format!("move-task payload missing \"{field}\""),
+        )
+    };
     Ok(MoveTaskRequest {
         task_id: id("taskId")?,
         target_swimlane_id: id("targetSwimlaneId")?,
@@ -970,8 +1022,13 @@ pub struct UnsavedWorkRefusal {
 
 /// # Errors
 /// When a count is missing.
-pub fn parse_unsaved_work_refusal(payload: Option<&Value>) -> Result<UnsavedWorkRefusal, PayloadError> {
-    let payload = record(payload.unwrap_or(&Value::Null), "unsaved-work refusal payload")?;
+pub fn parse_unsaved_work_refusal(
+    payload: Option<&Value>,
+) -> Result<UnsavedWorkRefusal, PayloadError> {
+    let payload = record(
+        payload.unwrap_or(&Value::Null),
+        "unsaved-work refusal payload",
+    )?;
     let count = |field: &str| {
         payload.required(
             field,
@@ -1007,7 +1064,11 @@ fn parse_start_session_request(payload: &Value) -> Result<StartSessionRequest, P
     let payload = record(payload, "start-session payload")?;
     Ok(StartSessionRequest {
         task_id: payload.required("taskId", text, "start-session payload missing \"taskId\"")?,
-        project_id: payload.required("projectId", text, "start-session payload missing \"projectId\"")?,
+        project_id: payload.required(
+            "projectId",
+            text,
+            "start-session payload missing \"projectId\"",
+        )?,
         // Refused when unknown. Dropped, it would read as a plain start, which costs money.
         trigger: payload.optional(
             "trigger",
@@ -1036,7 +1097,11 @@ pub struct StartSessionResponse {
 pub fn parse_start_session_response(payload: &Value) -> Result<StartSessionResponse, PayloadError> {
     let payload = record(payload, "start-session response")?;
     Ok(StartSessionResponse {
-        ok: payload.required("ok", Value::as_bool, "start-session response missing \"ok\"")?,
+        ok: payload.required(
+            "ok",
+            Value::as_bool,
+            "start-session response missing \"ok\"",
+        )?,
         outcome: payload.required(
             "outcome",
             named(StartSessionOutcome::from_wire),
@@ -1056,7 +1121,11 @@ fn parse_pause_session_request(payload: &Value) -> Result<PauseSessionRequest, P
     let payload = record(payload, "pause-session payload")?;
     Ok(PauseSessionRequest {
         task_id: payload.required("taskId", text, "pause-session payload missing \"taskId\"")?,
-        project_id: payload.required("projectId", text, "pause-session payload missing \"projectId\"")?,
+        project_id: payload.required(
+            "projectId",
+            text,
+            "pause-session payload missing \"projectId\"",
+        )?,
     })
 }
 
@@ -1070,14 +1139,22 @@ pub struct PauseSessionResponse {
 pub fn parse_pause_session_response(payload: &Value) -> Result<PauseSessionResponse, PayloadError> {
     let payload = record(payload, "pause-session response")?;
     Ok(PauseSessionResponse {
-        ok: payload.required("ok", Value::as_bool, "pause-session response missing \"ok\"")?,
+        ok: payload.required(
+            "ok",
+            Value::as_bool,
+            "pause-session response missing \"ok\"",
+        )?,
     })
 }
 
 // === command-terminal ===
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "action", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "action",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum CommandTerminalRequest {
     Start {
         project_id: String,
@@ -1096,7 +1173,10 @@ pub enum CommandTerminalRequest {
 
 fn parse_command_terminal_request(payload: &Value) -> Result<CommandTerminalRequest, PayloadError> {
     let payload = record(payload, "command-terminal payload")?;
-    let action = payload.get("action").and_then(Value::as_str).unwrap_or_default();
+    let action = payload
+        .get("action")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let id = |field: &str, read: fn(&Value) -> Option<String>| {
         payload.required(
             field,
@@ -1158,7 +1238,11 @@ pub fn parse_command_terminal_start_response(
             count_from_one,
             "command-terminal start response has an invalid \"slot\"",
         )?,
-        name: payload.required("name", text, "command-terminal start response missing \"name\"")?,
+        name: payload.required(
+            "name",
+            text,
+            "command-terminal start response missing \"name\"",
+        )?,
     })
 }
 
@@ -1239,7 +1323,11 @@ pub const UPLOAD_IDS_PER_REQUEST_MAX: usize = 10;
 
 /// The steps of an upload. The phone sends pieces in order, and the desktop picks where the file goes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "action", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "action",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum UploadAttachmentRequest {
     Begin {
         project_id: String,
@@ -1274,7 +1362,9 @@ fn upload_ids(value: Option<&Value>, verb: &str) -> Result<Vec<String>, PayloadE
         .and_then(Value::as_array)
         .filter(|ids| !ids.is_empty())
         .ok_or_else(|| {
-            PayloadError::new(format!("{verb} payload has an empty or malformed \"uploadIds\""))
+            PayloadError::new(format!(
+                "{verb} payload has an empty or malformed \"uploadIds\""
+            ))
         })?;
     if ids.len() > UPLOAD_IDS_PER_REQUEST_MAX {
         return Err(PayloadError::new(format!(
@@ -1285,9 +1375,14 @@ fn upload_ids(value: Option<&Value>, verb: &str) -> Result<Vec<String>, PayloadE
     read.ok_or_else(|| PayloadError::new(format!("{verb} payload has a malformed \"uploadIds\"")))
 }
 
-fn parse_upload_attachment_request(payload: &Value) -> Result<UploadAttachmentRequest, PayloadError> {
+fn parse_upload_attachment_request(
+    payload: &Value,
+) -> Result<UploadAttachmentRequest, PayloadError> {
     let payload = record(payload, "upload-attachment payload")?;
-    let action = payload.get("action").and_then(Value::as_str).unwrap_or_default();
+    let action = payload
+        .get("action")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let part = |field: &str, read: fn(&Value) -> Option<String>| {
         payload.required(
             field,
@@ -1371,11 +1466,14 @@ pub struct UploadPieceResponse {
 }
 
 fn received_bytes(payload: &Value, action: &str) -> Result<u64, PayloadError> {
-    payload.get("receivedBytes").and_then(safe_whole).ok_or_else(|| {
-        PayloadError::new(format!(
-            "upload-attachment {action} response has an invalid \"receivedBytes\""
-        ))
-    })
+    payload
+        .get("receivedBytes")
+        .and_then(safe_whole)
+        .ok_or_else(|| {
+            PayloadError::new(format!(
+                "upload-attachment {action} response has an invalid \"receivedBytes\""
+            ))
+        })
 }
 
 /// # Errors
@@ -1400,7 +1498,9 @@ pub fn parse_upload_status_response(payload: &Value) -> Result<UploadStatusRespo
     let finished = payload
         .get("finished")
         .and_then(Value::as_bool)
-        .ok_or_else(|| PayloadError::new("upload-attachment status response missing \"finished\""))?;
+        .ok_or_else(|| {
+            PayloadError::new("upload-attachment status response missing \"finished\"")
+        })?;
     Ok(UploadStatusResponse {
         received_bytes,
         finished,
@@ -1517,7 +1617,9 @@ pub struct InteractiveTerminalRequest {
     pub action: InteractiveTerminalAction,
 }
 
-fn parse_interactive_terminal_request(payload: &Value) -> Result<InteractiveTerminalRequest, PayloadError> {
+fn parse_interactive_terminal_request(
+    payload: &Value,
+) -> Result<InteractiveTerminalRequest, PayloadError> {
     let payload = record(payload, "interactive-terminal payload")?;
     let session_id = payload.required(
         "sessionId",
@@ -1531,10 +1633,16 @@ fn parse_interactive_terminal_request(payload: &Value) -> Result<InteractiveTerm
     )?;
     let action = match action.as_deref().unwrap_or("write") {
         "write" => InteractiveTerminalAction::Write {
-            data: payload.required("data", text, "interactive-terminal payload missing \"data\"")?,
+            data: payload.required(
+                "data",
+                text,
+                "interactive-terminal payload missing \"data\"",
+            )?,
         },
         "resize" => InteractiveTerminalAction::Resize {
-            dimensions: parse_terminal_dimensions(payload.get("dimensions").unwrap_or(&Value::Null))?,
+            dimensions: parse_terminal_dimensions(
+                payload.get("dimensions").unwrap_or(&Value::Null),
+            )?,
         },
         "release-size" => InteractiveTerminalAction::ReleaseSize,
         _ => {
@@ -1649,8 +1757,9 @@ pub fn parse_register_push_request(payload: &Value) -> Result<RegisterPushReques
         "register-push payload has a non-string \"pushKeyBase64\"",
     )?;
     if let Some(key) = &push_key_base64 {
-        let decoded = base64_url_decode(key)
-            .map_err(|_| PayloadError::new("register-push payload has a malformed \"pushKeyBase64\""))?;
+        let decoded = base64_url_decode(key).map_err(|_| {
+            PayloadError::new("register-push payload has a malformed \"pushKeyBase64\"")
+        })?;
         if decoded.len() != AEAD_KEY_LENGTH {
             return Err(PayloadError::new(format!(
                 "register-push payload \"pushKeyBase64\" must decode to {AEAD_KEY_LENGTH} bytes"
@@ -1743,7 +1852,9 @@ pub fn parse_capability_request_payload(
         Verb::ReadStream => parse_read_stream_request(payload).map(Request::ReadStream),
         Verb::ReadBoard => parse_read_board_request(payload).map(Request::ReadBoard),
         Verb::ReadDiff => parse_read_diff_request(payload).map(Request::ReadDiff),
-        Verb::SendUserMessage => parse_send_user_message_request(payload).map(Request::SendUserMessage),
+        Verb::SendUserMessage => {
+            parse_send_user_message_request(payload).map(Request::SendUserMessage)
+        }
         Verb::MoveTask => parse_move_task_request(payload).map(Request::MoveTask),
         Verb::AnswerPermissionPrompt => {
             parse_answer_permission_prompt_request(payload).map(Request::AnswerPermissionPrompt)
@@ -1756,7 +1867,11 @@ pub fn parse_capability_request_payload(
         Verb::RegisterPush => parse_register_push_request(payload).map(Request::RegisterPush),
         Verb::StartSession => parse_start_session_request(payload).map(Request::StartSession),
         Verb::PauseSession => parse_pause_session_request(payload).map(Request::PauseSession),
-        Verb::CommandTerminal => parse_command_terminal_request(payload).map(Request::CommandTerminal),
-        Verb::UploadAttachment => parse_upload_attachment_request(payload).map(Request::UploadAttachment),
+        Verb::CommandTerminal => {
+            parse_command_terminal_request(payload).map(Request::CommandTerminal)
+        }
+        Verb::UploadAttachment => {
+            parse_upload_attachment_request(payload).map(Request::UploadAttachment)
+        }
     }
 }

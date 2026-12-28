@@ -23,7 +23,8 @@ pub enum TreeDeletion {
     Stopped,
 }
 
-pub type DeletingTree<'a> = Pin<Box<dyn Future<Output = Result<TreeDeletion, BoxError>> + Send + 'a>>;
+pub type DeletingTree<'a> =
+    Pin<Box<dyn Future<Output = Result<TreeDeletion, BoxError>> + Send + 'a>>;
 
 /// What the sweep takes from other parts of the app.
 pub trait SweepOutside: Send + Sync {
@@ -36,7 +37,9 @@ pub trait SweepOutside: Send + Sync {
 
 async fn pasted_at(files: &Arc<dyn UploadFiles>, folder: &Path) -> Option<i64> {
     let marker = folder.join(PASTED_MARKER);
-    let written = on_disk(files, move |files| files.read(&marker)).await.ok()?;
+    let written = on_disk(files, move |files| files.read(&marker))
+        .await
+        .ok()?;
     js::parse_iso_time(js::trim(&String::from_utf8_lossy(&written)))
 }
 

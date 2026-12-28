@@ -55,7 +55,12 @@ pub struct CardSpan {
 /// halfway between two slots. Slot `k` is before card `k`, and the last one is after the last card. `spans`
 /// go from top to bottom.
 #[must_use]
-pub fn slot_index_at(ghost_center_y: f64, spans: &[CardSpan], incoming_height: f64, gap: f64) -> usize {
+pub fn slot_index_at(
+    ghost_center_y: f64,
+    spans: &[CardSpan],
+    incoming_height: f64,
+    gap: f64,
+) -> usize {
     let Some(last) = spans.last() else { return 0 };
     let tops = spans.iter().map(|span| span.top).chain([last.bottom + gap]);
     let (mut nearest_slot, mut nearest_distance) = (0, f64::INFINITY);
@@ -108,7 +113,8 @@ pub fn get_insertion_index(moment: &DropMoment, lane_tasks: &[&Task]) -> usize {
         return lane_tasks.len();
     };
     let ids = lane_tasks.iter().enumerate();
-    let index_by_id: HashMap<&str, usize> = ids.map(|(index, task)| (task.id.as_str(), index)).collect();
+    let index_by_id: HashMap<&str, usize> =
+        ids.map(|(index, task)| (task.id.as_str(), index)).collect();
     let placed = moment.collisions.iter().filter_map(|collision| {
         let index = *index_by_id.get(collision.id.as_str())?;
         let VerticalPlace { top, height } = collision.place?;

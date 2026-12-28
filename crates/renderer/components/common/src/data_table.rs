@@ -277,13 +277,14 @@ pub fn compute_next_sorts<Row>(
     column: &SortableColumn<Row>,
     shift_key: bool,
 ) -> Vec<SortLevel> {
-    let direction = column
-        .initial_sort_direction
-        .unwrap_or(if column.align == ColumnAlign::Right {
-            SortDirection::Desc
-        } else {
-            SortDirection::Asc
-        });
+    let direction =
+        column
+            .initial_sort_direction
+            .unwrap_or(if column.align == ColumnAlign::Right {
+                SortDirection::Desc
+            } else {
+                SortDirection::Asc
+            });
     let first = SortLevel {
         key: column.key,
         direction,
@@ -309,7 +310,11 @@ pub fn compute_next_sorts<Row>(
 
 /// The rows in order. Rows that are the same in every level keep the order they had.
 #[must_use]
-pub fn sort_rows<Row: Clone>(data: &[Row], sorts: &[SortLevel], columns: &[SortableColumn<Row>]) -> Vec<Row> {
+pub fn sort_rows<Row: Clone>(
+    data: &[Row],
+    sorts: &[SortLevel],
+    columns: &[SortableColumn<Row>],
+) -> Vec<Row> {
     let levels: Vec<(SortDirection, &TableFn<Row, Option<SortValue>>)> = sorts
         .iter()
         .filter_map(|level| {
@@ -327,19 +332,22 @@ pub fn sort_rows<Row: Clone>(data: &[Row], sorts: &[SortLevel], columns: &[Sorta
         .collect();
     let compare = |left: &(&Row, Vec<OnceCell<_>>), right: &(&Row, Vec<OnceCell<_>>)| {
         let values = left.1.iter().zip(&right.1);
-        let by_level = levels.iter().zip(values).map(|((direction, value), values)| {
-            let left = values.0.get_or_init(|| value.call(left.0));
-            let right = values.1.get_or_init(|| value.call(right.0));
-            match (left, right) {
-                (None, None) => Ordering::Equal,
-                (None, Some(_)) => Ordering::Greater,
-                (Some(_), None) => Ordering::Less,
-                (Some(left), Some(right)) => match direction {
-                    SortDirection::Asc => left.compare(right),
-                    SortDirection::Desc => left.compare(right).reverse(),
-                },
-            }
-        });
+        let by_level = levels
+            .iter()
+            .zip(values)
+            .map(|((direction, value), values)| {
+                let left = values.0.get_or_init(|| value.call(left.0));
+                let right = values.1.get_or_init(|| value.call(right.0));
+                match (left, right) {
+                    (None, None) => Ordering::Equal,
+                    (None, Some(_)) => Ordering::Greater,
+                    (Some(_), None) => Ordering::Less,
+                    (Some(left), Some(right)) => match direction {
+                        SortDirection::Asc => left.compare(right),
+                        SortDirection::Desc => left.compare(right).reverse(),
+                    },
+                }
+            });
         by_level
             .into_iter()
             .find(|order| order.is_ne())
@@ -684,14 +692,20 @@ pub fn DataTable<Row: Clone + PartialEq + 'static>(
         Vec::from_iter(level)
     });
     let sorted = use_memo(move || {
-        let columns: Vec<_> = columns.read().iter().map(DataTableColumn::sortable).collect();
+        let columns: Vec<_> = columns
+            .read()
+            .iter()
+            .map(DataTableColumn::sortable)
+            .collect();
         sort_rows(&data.read(), &sorts.read(), &columns)
     });
     let view = use_rows_in_view();
     // Read here, so the table is drawn again when other rows are in view.
     let draws = (view.redraw)();
     let count = sorted.read().len();
-    let shown = virtualized.then(|| view.rows.borrow_mut().draw(count)).flatten();
+    let shown = virtualized
+        .then(|| view.rows.borrow_mut().draw(count))
+        .flatten();
     use_effect({
         let view = view.clone();
         use_reactive!(|(shown, draws)| {

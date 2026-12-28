@@ -13,7 +13,8 @@ use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use crate::engines::{
-    BoxFuture, EngineError, EngineParts, EngineSession, SessionOptions, TranscriptionEngine, build_engine,
+    BoxFuture, EngineError, EngineParts, EngineSession, SessionOptions, TranscriptionEngine,
+    build_engine,
 };
 use crate::locks::lock;
 use crate::messages::{EnsureEngine, WorkerReply, WorkerRequest};
@@ -25,8 +26,9 @@ const SESSION_LIMIT: Duration = Duration::from_secs(10 * 60);
 type Engine = Arc<dyn TranscriptionEngine>;
 pub type Post = Arc<dyn Fn(WorkerReply) + Send + Sync>;
 /// Makes the engine of a request. The second argument hears of a model whose files were refused.
-pub type BuildEngine =
-    Box<dyn Fn(&EnsureEngine, Arc<dyn Fn(&str) + Send + Sync>) -> Result<Engine, EngineError> + Send>;
+pub type BuildEngine = Box<
+    dyn Fn(&EnsureEngine, Arc<dyn Fn(&str) + Send + Sync>) -> Result<Engine, EngineError> + Send,
+>;
 
 /// Runs the worker on this process's own input and output. It ends the process.
 ///
@@ -77,7 +79,11 @@ pub async fn run_worker(parts: EngineParts) -> Infallible {
 }
 
 /// Answers requests until one is `Shutdown`, or until the app is gone.
-pub async fn serve(mut requests: mpsc::UnboundedReceiver<WorkerRequest>, post: Post, build: BuildEngine) {
+pub async fn serve(
+    mut requests: mpsc::UnboundedReceiver<WorkerRequest>,
+    post: Post,
+    build: BuildEngine,
+) {
     let (events, mut happened) = mpsc::unbounded_channel();
     let mut worker = Worker {
         post,
@@ -184,7 +190,9 @@ impl Worker {
                 id,
                 dictation_session_id,
             } => self.finalize(id, dictation_session_id),
-            WorkerRequest::Cancel { dictation_session_id } => {
+            WorkerRequest::Cancel {
+                dictation_session_id,
+            } => {
                 self.expired.remove(&dictation_session_id);
                 self.close(&dictation_session_id);
             }
@@ -207,7 +215,9 @@ impl Worker {
                 dictation_session_id,
                 outcome,
             } => self.on_finalized(id, &dictation_session_id, outcome),
-            Event::Expired { dictation_session_id } => {
+            Event::Expired {
+                dictation_session_id,
+            } => {
                 if self.active.contains_key(&dictation_session_id) {
                     self.expired.insert(dictation_session_id.clone());
                     self.close(&dictation_session_id);
@@ -218,7 +228,12 @@ impl Worker {
     }
 
     /// Finds the engine loaded, waits for a load that runs, or starts one.
-    fn ensure_engine(&mut self, id: u64, dictation_session_id: Option<String>, request: &EnsureEngine) {
+    fn ensure_engine(
+        &mut self,
+        id: u64,
+        dictation_session_id: Option<String>,
+        request: &EnsureEngine,
+    ) {
         let waiting = Waiting {
             id,
             dictation_session_id,
@@ -232,7 +247,11 @@ impl Worker {
             self.answer(waiting, &engine);
             return;
         }
-        if let Some(load) = self.warming.get(key).and_then(|load| self.loads.get_mut(load)) {
+        if let Some(load) = self
+            .warming
+            .get(key)
+            .and_then(|load| self.loads.get_mut(load))
+        {
             load.waiting.push(waiting);
             return;
         }
@@ -294,7 +313,11 @@ impl Worker {
         };
         if load.waiting.first().map(|first| first.generation) == Some(self.generation) {
             // One that is there already is replaced where it stands, as a `Map` does.
-            match self.warm.iter_mut().find(|(key, _)| *key == load.engine_key) {
+            match self
+                .warm
+                .iter_mut()
+                .find(|(key, _)| *key == load.engine_key)
+            {
                 Some((_, warm)) => *warm = Arc::clone(&engine),
                 None => self.warm.push((load.engine_key, Arc::clone(&engine))),
             }
@@ -354,8 +377,10 @@ impl Worker {
             }
         };
         let (partials, steps) = (post_if_open.clone(), post_if_open);
-        let (partial_session, step_session) =
-            (dictation_session_id.to_owned(), dictation_session_id.to_owned());
+        let (partial_session, step_session) = (
+            dictation_session_id.to_owned(),
+            dictation_session_id.to_owned(),
+        );
         SessionOptions {
             on_partial: Arc::new(move |text| {
                 partials(WorkerReply::Partial {
@@ -404,9 +429,17 @@ impl Worker {
         });
     }
 
-    fn on_finalized(&mut self, id: u64, dictation_session_id: &str, outcome: Result<String, EngineError>) {
+    fn on_finalized(
+        &mut self,
+        id: u64,
+        dictation_session_id: &str,
+        outcome: Result<String, EngineError>,
+    ) {
         match outcome {
-            Ok(text) => (self.post)(WorkerReply::Result { id, text: Some(text) }),
+            Ok(text) => (self.post)(WorkerReply::Result {
+                id,
+                text: Some(text),
+            }),
             Err(error) => self.refuse(id, &error),
         }
         self.close(dictation_session_id);
@@ -449,7 +482,10 @@ impl Worker {
 /// The answer, when it waits for nothing. In the original such an answer is there before the next
 /// message is, so the worker takes it before the next request.
 fn at_once<Answer>(answer: &mut BoxFuture<Answer>) -> Option<Answer> {
-    match answer.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+    match answer
+        .as_mut()
+        .poll(&mut Context::from_waker(Waker::noop()))
+    {
         Poll::Ready(answer) => Some(answer),
         Poll::Pending => None,
     }

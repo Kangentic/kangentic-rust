@@ -20,7 +20,10 @@ pub trait StringEnum: Copy + Eq + Hash + fmt::Debug + 'static {
     /// The value with this text, or `None`.
     #[must_use]
     fn from_text(text: &str) -> Option<Self> {
-        Self::ALL.iter().copied().find(|value| value.as_str() == text)
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|value| value.as_str() == text)
     }
 }
 
@@ -238,7 +241,10 @@ mod tests {
     #[test]
     fn keeps_a_text_it_does_not_know() {
         let read: Vec<OrUnknown<Shade>> = serde_json::from_str(r#"["dark","blue"]"#).unwrap();
-        assert_eq!(read, [Shade::Dark.into(), OrUnknown::Unknown("blue".to_owned())]);
+        assert_eq!(
+            read,
+            [Shade::Dark.into(), OrUnknown::Unknown("blue".to_owned())]
+        );
         assert!(read[0] == Shade::Dark && read[1] != Shade::Dark);
         assert_eq!(serde_json::to_string(&read).unwrap(), r#"["dark","blue"]"#);
         assert!(serde_json::from_str::<OrUnknown<Shade>>("1").is_err());

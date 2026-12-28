@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use kangentic_agent_adapters_shared::antigravity_qwen::handoff::HandoffText;
 use kangentic_agent_adapters_shared::antigravity_qwen::spawn::SpawnOptions;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot, WslCliPlace};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTarget, SshCliPlace, SshRoot, WslCliPlace,
+};
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::TranscriptPageReadRequest;
@@ -183,7 +185,10 @@ pub fn as_the_original(
     } else {
         ("/app/kangentic-hook", "/app/src/")
     };
-    let theirs = case.files().iter().filter(|(path, _)| path.starts_with(scripts));
+    let theirs = case
+        .files()
+        .iter()
+        .filter(|(path, _)| path.starts_with(scripts));
     let theirs = theirs.map(|(path, text)| (path.clone(), text.clone()));
     let ours = files.into_iter().filter(|(path, _)| path != hook);
     ours.map(|(path, text)| (words(&path), words(&text)))

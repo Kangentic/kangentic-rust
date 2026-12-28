@@ -32,14 +32,18 @@ async fn a_task_gets_a_worktree_that_follows_its_title_and_goes_with_it() {
     assert!(Path::new(&worktree).join("changed.txt").is_file());
     let branch = task.branch_name.clone().unwrap();
     assert!(branch.starts_with("first-name-"), "{branch}");
-    assert_eq!(git(Path::new(&worktree), &["branch", "--show-current"]), branch);
+    assert_eq!(
+        git(Path::new(&worktree), &["branch", "--show-current"]),
+        branch
+    );
     let kept = cell(&desktop, "SELECT file_path FROM task_attachments")
         .await
         .unwrap();
     assert_eq!(std::fs::read_to_string(&kept).unwrap(), "abc");
 
     let link = json!({ "url": "https://example.com/page", "name": "The page" });
-    let input = json!({ "id": task.id, "title": "Second name", "artifactChanges": { "add": [link] } });
+    let input =
+        json!({ "id": task.id, "title": "Second name", "artifactChanges": { "add": [link] } });
     let asked = json!({ "input": input, "projectId": null });
     let changed = desktop.send::<task_messages::Update>(asked).await.unwrap();
     let renamed = changed.branch_name.unwrap();
@@ -53,7 +57,10 @@ async fn a_task_gets_a_worktree_that_follows_its_title_and_goes_with_it() {
     let stored = cell(&desktop, "SELECT branch_name FROM tasks").await;
     assert_eq!(stored.as_deref(), Some(renamed.as_str()));
     let artifacts = cell(&desktop, "SELECT artifacts FROM tasks").await.unwrap();
-    assert!(artifacts.contains("https://example.com/page"), "{artifacts}");
+    assert!(
+        artifacts.contains("https://example.com/page"),
+        "{artifacts}"
+    );
 
     let asked = json!({ "id": task.id, "projectId": null });
     desktop.send::<task_messages::Delete>(asked).await.unwrap();
@@ -61,7 +68,10 @@ async fn a_task_gets_a_worktree_that_follows_its_title_and_goes_with_it() {
     assert!(!Path::new(&kept).exists());
     assert_eq!(branches(folder), ["main"]);
     assert_eq!(cell(&desktop, "SELECT id FROM tasks").await, None);
-    assert_eq!(cell(&desktop, "SELECT id FROM task_attachments").await, None);
+    assert_eq!(
+        cell(&desktop, "SELECT id FROM task_attachments").await,
+        None
+    );
 }
 
 // runs-here: the only process is git, in a temp folder
@@ -83,14 +93,14 @@ async fn a_worktree_gets_the_files_and_the_shared_folders_of_the_settings() {
             .send::<config::Set>(json!({ "config": { "git": git } }))
             .await
             .unwrap();
-        let input =
-            json!({ "title": title, "description": "", "swimlane_id": desktop.column("Planning").await });
+        let input = json!({ "title": title, "description": "", "swimlane_id": desktop.column("Planning").await });
         let asked = json!({ "input": input, "projectId": null });
         let task = desktop.send::<task_messages::Create>(asked).await.unwrap();
         std::path::PathBuf::from(task.worktree_path.unwrap())
     };
 
-    let settings = json!({ "copyFiles": [".env"], "linkNodeModules": true, "linkFolders": ["heavy"] });
+    let settings =
+        json!({ "copyFiles": [".env"], "linkNodeModules": true, "linkFolders": ["heavy"] });
     let first = made_with("All of them", settings).await;
     let read = |path: std::path::PathBuf| std::fs::read_to_string(path).ok();
     assert_eq!(read(first.join(".env")).as_deref(), Some("KEY=1\n"));
@@ -98,7 +108,10 @@ async fn a_worktree_gets_the_files_and_the_shared_folders_of_the_settings() {
         read(first.join("node_modules").join("in.txt")).as_deref(),
         Some("node_modules")
     );
-    assert_eq!(read(first.join("heavy").join("in.txt")).as_deref(), Some("heavy"));
+    assert_eq!(
+        read(first.join("heavy").join("in.txt")).as_deref(),
+        Some("heavy")
+    );
     assert!(!first.join("alone").exists());
     // A copy is its own, and a shared folder is the same one.
     std::fs::write(folder.join(".env"), "KEY=2\n").unwrap();
@@ -124,10 +137,16 @@ async fn an_item_of_the_backlog_gets_a_worktree_on_the_board() {
     let project = desktop.project_path().await;
     fill_repository(Path::new(&project));
     let item = json!({ "input": { "title": "later", "description": "" } });
-    let item = desktop.send::<messages::backlog::Create>(item).await.unwrap();
+    let item = desktop
+        .send::<messages::backlog::Create>(item)
+        .await
+        .unwrap();
     let input = json!({ "backlogTaskIds": [item.id], "targetSwimlaneId": desktop.column("Planning").await });
     let asked = json!({ "input": input });
-    desktop.send::<messages::backlog::Promote>(asked).await.unwrap();
+    desktop
+        .send::<messages::backlog::Promote>(asked)
+        .await
+        .unwrap();
     // The answer does not wait for it, as in the original.
     let made = async {
         loop {
@@ -137,7 +156,9 @@ async fn an_item_of_the_backlog_gets_a_worktree_on_the_board() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    let worktree = tokio::time::timeout(Duration::from_secs(60), made).await.unwrap();
+    let worktree = tokio::time::timeout(Duration::from_secs(60), made)
+        .await
+        .unwrap();
     assert!(Path::new(&worktree).join("changed.txt").is_file());
     assert_eq!(cell(&desktop, "SELECT id FROM sessions").await, None);
 }
@@ -154,7 +175,9 @@ async fn a_task_takes_open_changes_to_its_worktree_and_pulls_from_its_base() {
     let task = desktop.create("work", "To Do").await;
     assert_eq!(task.worktree_path, None);
     let asked = json!({ "input": { "taskId": task.id }, "projectId": null });
-    let refused = desktop.send::<task_messages::UpdateFromBase>(asked.clone()).await;
+    let refused = desktop
+        .send::<task_messages::UpdateFromBase>(asked.clone())
+        .await;
     assert_eq!(
         refused.unwrap_err().message,
         "This task has no worktree to update."
@@ -162,12 +185,15 @@ async fn a_task_takes_open_changes_to_its_worktree_and_pulls_from_its_base() {
 
     let input = json!({ "taskId": task.id, "newBaseBranch": "release", "enableWorktree": true });
     let switch = json!({ "input": input, "projectId": null });
-    let switched = desktop.send::<task_messages::SwitchBranch>(switch).await.unwrap();
+    let switched = desktop
+        .send::<task_messages::SwitchBranch>(switch)
+        .await
+        .unwrap();
     assert_eq!(switched.base_branch.as_deref(), Some("release"));
     let worktree = switched.worktree_path.unwrap();
     let worktree = Path::new(&worktree);
-    let carried =
-        ["changed.txt", "new.txt"].map(|name| std::fs::read_to_string(worktree.join(name)).unwrap());
+    let carried = ["changed.txt", "new.txt"]
+        .map(|name| std::fs::read_to_string(worktree.join(name)).unwrap());
     assert_eq!(carried, ["two\n", "new\n"]);
     let mine = std::fs::read_to_string(folder.join("changed.txt")).unwrap();
     assert_eq!(mine, "two\n", "the project's own folder stays as it was");
@@ -217,16 +243,22 @@ async fn a_text_that_is_no_issue_is_refused_in_the_answer() {
 async fn everybody_hears_of_a_move_and_a_task_that_starts_over_forgets_its_last_work() {
     let desktop = start();
     let task = desktop.create("Goes", "Planning").await;
-    let last_work = "UPDATE tasks SET branch_name = 'a', pr_number = 7, pr_url = 'https://example.com/7',
+    let last_work =
+        "UPDATE tasks SET branch_name = 'a', pr_number = 7, pr_url = 'https://example.com/7',
          detail_view_state = '{\"artifactsOpen\":true}'";
     desktop.sql(last_work).await;
-    let is_told = |push: &SentPush| push.read::<task_messages::OnChangedInOtherWindow>().is_some();
+    let is_told = |push: &SentPush| {
+        push.read::<task_messages::OnChangedInOtherWindow>()
+            .is_some()
+    };
     // It is not the main window that asks here.
     let heard = desktop
         .heard(desktop.move_to(&task, "Executing", None), is_told)
         .await;
     let told = heard.last().unwrap();
-    let told = told.read::<task_messages::OnChangedInOtherWindow>().unwrap();
+    let told = told
+        .read::<task_messages::OnChangedInOtherWindow>()
+        .unwrap();
     assert_eq!(told.project_id, Some(desktop.project_id().await));
     let view = "SELECT detail_view_state FROM tasks";
     assert_eq!(cell(&desktop, view).await.as_deref(), Some("{}"));
@@ -244,7 +276,10 @@ async fn a_move_waits_for_the_change_before_it() {
         let input = json!({ "taskId": task.id, "targetSwimlaneId": column });
         message(json!({ "input": input, "projectId": null }))
     };
-    let (planning, done) = (desktop.column("Planning").await, desktop.column("Done").await);
+    let (planning, done) = (
+        desktop.column("Planning").await,
+        desktop.column("Done").await,
+    );
     let moves = [asked(planning.clone()), asked(done), asked(planning)];
     let moves = moves.map(|asked| desktop.desk.tell(asked));
     for moved in futures_util::future::join_all(moves).await {

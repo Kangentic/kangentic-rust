@@ -45,7 +45,9 @@ pub fn ArchivedTaskContextMenu(
     use_escape(true, move |_| onclose.call(()));
     let restore_targets: Vec<&Shared<Swimlane>> = swimlanes
         .iter()
-        .filter(|lane| lane_role(lane) != Some(SwimlaneRole::Done) && !lane.is_archived && !lane.is_ghost)
+        .filter(|lane| {
+            lane_role(lane) != Some(SwimlaneRole::Done) && !lane.is_archived && !lane.is_ghost
+        })
         .collect();
     let (width, height) = page::window_size();
     let left = position.x.min(width - 200.0);

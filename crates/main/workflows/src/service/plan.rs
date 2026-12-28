@@ -11,12 +11,13 @@ use kangentic_db_repositories::WorkflowCreateInput;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{has_run_settings, normalize_task_plan_approval};
 use kangentic_shared_types::{
-    Number, OrUnknown, PermissionMode, PlanApproval, Swimlane, TaskRunMode, Workflow, WorkflowDraft,
-    WorkflowDraftLink, WorkflowDraftTask, WorkflowState,
+    Number, OrUnknown, PermissionMode, PlanApproval, Swimlane, TaskRunMode, Workflow,
+    WorkflowDraft, WorkflowDraftLink, WorkflowDraftTask, WorkflowState,
 };
 
 use super::board::{
-    Board, TaskRoute, each_once, refuse_reversed_route, route_column_id, skipped_ids, started_route_refusal,
+    Board, TaskRoute, each_once, refuse_reversed_route, route_column_id, skipped_ids,
+    started_route_refusal,
 };
 use crate::error::{Result, WorkflowError};
 use crate::wait::{BoardWaitReader, Refusing, resolve_wait_names, split_plan_step_waits};
@@ -27,7 +28,11 @@ pub const MAX_WORKFLOW_TASKS: usize = 100;
 
 /// A task of a plan, as an agent's tool or a screen sends it.
 #[derive(Debug, Clone, Default, PartialEq)]
-#[cfg_attr(test, derive(serde::Deserialize), serde(rename_all = "camelCase", default))]
+#[cfg_attr(
+    test,
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase", default)
+)]
 pub struct PlannedTaskInput {
     pub key: Option<String>,
     pub title: Option<String>,
@@ -57,14 +62,22 @@ pub struct PlannedTaskInput {
 
 /// One task of a plan waits for another, by their keys.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[cfg_attr(test, derive(serde::Deserialize), serde(rename_all = "camelCase", default))]
+#[cfg_attr(
+    test,
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase", default)
+)]
 pub struct PlanLinkInput {
     pub blocker: Option<String>,
     pub blocked: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
-#[cfg_attr(test, derive(serde::Deserialize), serde(rename_all = "camelCase", default))]
+#[cfg_attr(
+    test,
+    derive(serde::Deserialize),
+    serde(rename_all = "camelCase", default)
+)]
 pub struct PlanInput {
     pub title: Option<String>,
     /// `None` when what was sent is not a list, here and below.
@@ -90,7 +103,11 @@ impl Workflows {
     ///
     /// # Errors
     /// When the project's database cannot be written, here and below.
-    pub fn create_workflow(&self, home_project_id: &str, input: &WorkflowCreateInput) -> Result<Workflow> {
+    pub fn create_workflow(
+        &self,
+        home_project_id: &str,
+        input: &WorkflowCreateInput,
+    ) -> Result<Workflow> {
         let database = self.database(home_project_id)?;
         let created = self.workflows_in(&database).create(input)?;
         self.notify_changed(home_project_id, &created.id);
@@ -101,7 +118,12 @@ impl Workflows {
     ///
     /// # Errors
     /// Why the plan is not valid, or when a database fails.
-    pub fn save_plan(&self, home_project_id: &str, workflow_id: &str, input: &PlanInput) -> Result<Workflow> {
+    pub fn save_plan(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+        input: &PlanInput,
+    ) -> Result<Workflow> {
         let workflow = self.require_workflow(home_project_id, workflow_id)?;
         let workflow = adopt_legacy_plan_approval(self, home_project_id, workflow)?;
         let title = &workflow.title;
@@ -112,7 +134,10 @@ impl Workflows {
                  kangentic_remove_from_workflow."
             )));
         }
-        if let Some(read) = input.revision.filter(|revision| *revision != workflow.revision) {
+        if let Some(read) = input
+            .revision
+            .filter(|revision| *revision != workflow.revision)
+        {
             return Err(WorkflowError::request(format!(
                 "\"{title}\" changed since you read it (revision {}, you sent {read}). Read it again with \
                  kangentic_get_workflow and apply your change to what is there now.",
@@ -122,7 +147,8 @@ impl Workflows {
         let draft = self.validate_plan(home_project_id, workflow.draft.as_ref(), input)?;
         let database = self.database(home_project_id)?;
         let workflows = self.workflows_in(&database);
-        let saved = workflows.save_draft(workflow_id, &draft, input.title.as_deref(), input.revision)?;
+        let saved =
+            workflows.save_draft(workflow_id, &draft, input.title.as_deref(), input.revision)?;
         self.notify_changed(home_project_id, workflow_id);
         Ok(saved)
     }
@@ -190,17 +216,20 @@ impl Workflows {
                 task.canvas_y = before.canvas_y;
             }
         }
-        let links = input
-            .links
-            .as_ref()
-            .ok_or_else(|| WorkflowError::request("links must be a list (an empty one for none)."))?;
+        let links = input.links.as_ref().ok_or_else(|| {
+            WorkflowError::request("links must be a list (an empty one for none).")
+        })?;
         Ok(WorkflowDraft {
             links: self.plan_links(&reading.keys, links)?,
             tasks: planned,
         })
     }
 
-    fn plan_links(&self, keys: &HashSet<String>, links: &[PlanLinkInput]) -> Result<Vec<WorkflowDraftLink>> {
+    fn plan_links(
+        &self,
+        keys: &HashSet<String>,
+        links: &[PlanLinkInput],
+    ) -> Result<Vec<WorkflowDraftLink>> {
         let mut planned: Vec<WorkflowDraftLink> = Vec::new();
         for link in links {
             let (Some(blocker), Some(blocked)) = (&link.blocker, &link.blocked) else {
@@ -225,7 +254,11 @@ impl Workflows {
                 .iter()
                 .map(|known| (known.blocker.as_str(), known.blocked.as_str()))
                 .collect();
-            if self.app.engine_core.would_create_cycle(&known, blocker, blocked) {
+            if self
+                .app
+                .engine_core
+                .would_create_cycle(&known, blocker, blocked)
+            {
                 return Err(WorkflowError::request(format!(
                     "Linking \"{blocked}\" to wait for \"{blocker}\" closes a loop. A workflow's links cannot \
                      go in a circle."
@@ -257,7 +290,9 @@ impl Workflows {
             return Ok(Some(plan_approval));
         };
         Ok(match plan_approval.known() {
-            Some(known) => normalize_task_plan_approval(Some(known), &view.column_value).map(Into::into),
+            Some(known) => {
+                normalize_task_plan_approval(Some(known), &view.column_value).map(Into::into)
+            }
             // A value of a newer version of the app stays as it is.
             None => Some(plan_approval).filter(|unknown| *unknown != view.column_value),
         })
@@ -275,21 +310,25 @@ impl PlanReading<'_> {
             let text = js::trim(text.as_deref()?);
             (!text.is_empty()).then(|| text.to_owned())
         };
-        let key =
-            filled(&entry.key).ok_or_else(|| WorkflowError::request(format!("{label} needs a key.")))?;
+        let key = filled(&entry.key)
+            .ok_or_else(|| WorkflowError::request(format!("{label} needs a key.")))?;
         if !self.keys.insert(key.clone()) {
             return Err(WorkflowError::request(format!(
                 "Two tasks share the key \"{key}\". Keys must be unique."
             )));
         }
-        let title =
-            filled(&entry.title).ok_or_else(|| WorkflowError::request(format!("{label} needs a title.")))?;
+        let title = filled(&entry.title)
+            .ok_or_else(|| WorkflowError::request(format!("{label} needs a title.")))?;
         let workflows = self.workflows;
         let home_project_id = self.home_project_id;
         let project_id = workflows.resolve_project_id(home_project_id, entry.project.as_deref())?;
         let board = workflows.board(&project_id)?;
         let columns = &board.columns;
-        let existing = match entry.existing_task.as_deref().filter(|task| !task.is_empty()) {
+        let existing = match entry
+            .existing_task
+            .as_deref()
+            .filter(|task| !task.is_empty())
+        {
             Some(selector) => Some(self.take_in(&project_id, &board, selector, &label)?),
             None => None,
         };
@@ -322,7 +361,8 @@ impl PlanReading<'_> {
         let skipped = each_once(&route.skipped);
         let source = PlannedTask {
             key: &key,
-            project_id: Some(project_id.as_str()).filter(|project_id| *project_id != home_project_id),
+            project_id: Some(project_id.as_str())
+                .filter(|project_id| *project_id != home_project_id),
             route: route.as_route(),
             profile_id: run_settings.profile_id.as_deref(),
             agent_override: run_settings.agent_override.as_deref(),
@@ -330,10 +370,16 @@ impl PlanReading<'_> {
         };
         let boards = workflows.plan_boards(&project_id)?;
         let plan_steps = read_planned_plan_step_ids(boards, home_project_id, &source, columns);
-        let split = split_plan_step_waits(columns, named_waits, &plan_steps, entry.plan_approval, &prefix)?;
-        let waits = self
-            .board_waits
-            .asked_waits(&project_id, columns, route.as_route(), &split.waits);
+        let split = split_plan_step_waits(
+            columns,
+            named_waits,
+            &plan_steps,
+            entry.plan_approval,
+            &prefix,
+        )?;
+        let waits =
+            self.board_waits
+                .asked_waits(&project_id, columns, route.as_route(), &split.waits);
         let plan_approval = split.plan_approval.map(Into::into);
         let plan_approval =
             workflows.planned_plan_approval(home_project_id, &source, plan_approval, columns)?;
@@ -380,7 +426,10 @@ impl PlanReading<'_> {
             return Err(refused(refusal));
         }
         if !self.taken_in.insert(task.id.clone()) {
-            return Err(refused(format!("#{} is in the plan twice.", task.display_id)));
+            return Err(refused(format!(
+                "#{} is in the plan twice.",
+                task.display_id
+            )));
         }
         Ok(task)
     }

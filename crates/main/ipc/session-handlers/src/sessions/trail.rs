@@ -12,11 +12,15 @@ use kangentic_agent_core::transcripts::{
 };
 use kangentic_artifacts::artifacts::detection::ArtifactDetection;
 use kangentic_ipc_helpers::task_report::ConversationFacts;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call};
+use kangentic_retrieval_index::calls::{
+    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
+};
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, RemoteTargets, collect_remote_targets,
 };
-use kangentic_shared_types::{AssistantMessageTrailEntry, EventType, OrUnknown, TaskArtifactInput, ipc};
+use kangentic_shared_types::{
+    AssistantMessageTrailEntry, EventType, OrUnknown, TaskArtifactInput, ipc,
+};
 use serde::Serialize;
 use serde_json::json;
 
@@ -85,7 +89,12 @@ impl AppSessions {
     }
 
     /// `trail`: a session's agent wrote something.
-    pub fn trail_changed(&self, session_id: &str, trail: &[AssistantMessageTrailEntry], project_id: &str) {
+    pub fn trail_changed(
+        &self,
+        session_id: &str,
+        trail: &[AssistantMessageTrailEntry],
+        project_id: &str,
+    ) {
         let windows = &self.parts.windows;
         if !windows.is_closed() {
             let values = [json!(session_id), json!(trail), json!(project_id)];
@@ -147,14 +156,24 @@ impl MessageTrailHost for TrailHost {
             .tell(move |app| app.parts.sessions.trail_read_dropped(&session_id));
     }
 
-    fn trail_changed(&self, session_id: &str, trail: &[AssistantMessageTrailEntry], project_id: &str) {
+    fn trail_changed(
+        &self,
+        session_id: &str,
+        trail: &[AssistantMessageTrailEntry],
+        project_id: &str,
+    ) {
         let (session_id, project_id) = (session_id.to_owned(), project_id.to_owned());
         let trail = trail.to_vec();
         self.app
             .tell(move |app| app.trail_changed(&session_id, &trail, &project_id));
     }
 
-    fn artifact_links_found(&self, session_id: &str, links: &[TaskArtifactInput], project_id: &str) {
+    fn artifact_links_found(
+        &self,
+        session_id: &str,
+        links: &[TaskArtifactInput],
+        project_id: &str,
+    ) {
         self.artifacts
             .named_in_message(session_id, links.to_vec(), project_id);
     }

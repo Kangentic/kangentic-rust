@@ -246,7 +246,8 @@ impl<'a> AgentAccountRepository<'a> {
     /// # Errors
     /// When the database does not open, or `SQLite` fails.
     pub fn clear_pick(&self, agent: &str) -> Result<bool> {
-        let sql = "UPDATE agent_accounts SET picked_at = NULL WHERE agent = ? AND picked_at IS NOT NULL";
+        let sql =
+            "UPDATE agent_accounts SET picked_at = NULL WHERE agent = ? AND picked_at IS NOT NULL";
         Ok(run(self.database.connection()?, sql, [agent])? > 0)
     }
 
@@ -302,7 +303,8 @@ impl<'a> AgentAccountRepository<'a> {
     /// When the database does not open, or `SQLite` fails.
     pub fn usage_source_of(&self, id: &str) -> Result<Option<AccountUsageSource>> {
         let sql = "SELECT usage_source FROM agent_accounts WHERE id = ?";
-        let source: Option<Option<String>> = first(self.database.connection()?, sql, [id], |row| at(row, 0))?;
+        let source: Option<Option<String>> =
+            first(self.database.connection()?, sql, [id], |row| at(row, 0))?;
         Ok(match source.flatten().as_deref() {
             Some("idle") => Some(AccountUsageSource::Idle),
             Some("live") => Some(AccountUsageSource::Live),
@@ -353,9 +355,9 @@ impl<'a> AgentAccountRepository<'a> {
     /// When the database does not open, or `SQLite` fails.
     pub fn hide(&self, id: &str) -> Result<()> {
         let account = self.get_by_id(id)?;
-        let Some(account) = account
-            .filter(|account| account.kind == AgentAccountKind::Default && !is_hidden_account(account))
-        else {
+        let Some(account) = account.filter(|account| {
+            account.kind == AgentAccountKind::Default && !is_hidden_account(account)
+        }) else {
             return Ok(());
         };
         let hidden_at = self.stamps.now();
@@ -378,7 +380,10 @@ impl<'a> AgentAccountRepository<'a> {
             return Ok(());
         }
         write_transaction(self.database.connection()?, |_| {
-            self.change("UPDATE agent_accounts SET hidden_at = NULL WHERE id = ?", [id])?;
+            self.change(
+                "UPDATE agent_accounts SET hidden_at = NULL WHERE id = ?",
+                [id],
+            )?;
             self.change("DELETE FROM removed_agent_accounts WHERE id = ?", [id])
         })
     }

@@ -129,7 +129,11 @@ impl dyn HostTransport {
             options,
             Box::new(move |answer| drop(sender.send(answer))),
         );
-        Box::pin(async move { answered.await.unwrap_or_else(|_| Err(HostRequestError::exited())) })
+        Box::pin(async move {
+            answered
+                .await
+                .unwrap_or_else(|_| Err(HostRequestError::exited()))
+        })
     }
 
     /// Asks, and reads the answer.
@@ -258,14 +262,22 @@ impl dyn HostTransport {
     }
 
     /// `requestPtyHostAppNapCheck(transport, timeoutMs)`
-    pub fn check_app_nap(&self, timeout: Duration) -> Later<Result<AppNapCheckResult, HostRequestError>> {
-        self.ask(HostRequest::AppNapSelfCheck {}, RequestOptions::within(timeout))
+    pub fn check_app_nap(
+        &self,
+        timeout: Duration,
+    ) -> Later<Result<AppNapCheckResult, HostRequestError>> {
+        self.ask(
+            HostRequest::AppNapSelfCheck {},
+            RequestOptions::within(timeout),
+        )
     }
 }
 
 /// The original takes whatever the host answers. Both ends are built together, so an answer of another shape is
 /// a defect.
-pub(super) fn read_answer<T: DeserializeOwned>(answer: Option<Value>) -> Result<T, HostRequestError> {
+pub(super) fn read_answer<T: DeserializeOwned>(
+    answer: Option<Value>,
+) -> Result<T, HostRequestError> {
     serde_json::from_value(answer.unwrap_or_default())
         .map_err(|error| RemoteError::named("TypeError", error.to_string()).into())
 }

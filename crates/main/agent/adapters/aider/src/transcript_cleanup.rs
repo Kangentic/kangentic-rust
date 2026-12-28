@@ -31,7 +31,9 @@ static AIDER_NOISE_PATTERNS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
         (r"^Linter output:", ""),
         (r"^Use \/help ", ""),
     ];
-    sources.map(|(source, flags)| JsRegex::new(source, flags)).into()
+    sources
+        .map(|(source, flags)| JsRegex::new(source, flags))
+        .into()
 });
 
 /// `cleanAiderTranscript(rawText)`

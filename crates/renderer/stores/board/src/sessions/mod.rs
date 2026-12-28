@@ -15,9 +15,9 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    BrowserCrashKind, BrowserOffscreenSurface, GitWorktreeHeadResult, Session, SessionInjectSettingsInput,
-    SessionInjectSettingsResult, ShellPaneOwner, SpawnTransientSessionInput, SpawnTransientSessionResult,
-    TaskDetailViewState,
+    BrowserCrashKind, BrowserOffscreenSurface, GitWorktreeHeadResult, Session,
+    SessionInjectSettingsInput, SessionInjectSettingsResult, ShellPaneOwner,
+    SpawnTransientSessionInput, SpawnTransientSessionResult, TaskDetailViewState,
 };
 use serde_json::Value;
 
@@ -39,13 +39,19 @@ use crate::window::{Answer, Window};
 /// function in `window.electronAPI`.
 pub trait SessionWindow: Window {
     /// `sessions.spawnTransient`
-    fn spawn_transient(&self, input: SpawnTransientSessionInput) -> Answer<SpawnTransientSessionResult>;
+    fn spawn_transient(
+        &self,
+        input: SpawnTransientSessionInput,
+    ) -> Answer<SpawnTransientSessionResult>;
     /// `sessions.killTransient`. `respawn` says that another session takes the slot at once.
     fn kill_transient(&self, session_id: &str, respawn: bool) -> Answer<()>;
     /// `sessions.setTransientBranch`
     fn set_transient_branch(&self, session_id: &str, branch: &str) -> Answer<()>;
     /// `sessions.injectSettings`
-    fn inject_settings(&self, input: SessionInjectSettingsInput) -> Answer<SessionInjectSettingsResult>;
+    fn inject_settings(
+        &self,
+        input: SessionInjectSettingsInput,
+    ) -> Answer<SessionInjectSettingsResult>;
     /// `sessions.startShell`
     fn start_shell(&self, project_id: &str, owner: &ShellPaneOwner) -> Answer<Session>;
     /// `git.worktreeHead`

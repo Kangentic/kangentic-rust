@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_common::shared::cli_output_shape::{classify_cli_output_shape, cli_output_length_bucket};
+use kangentic_agent_common::shared::cli_output_shape::{
+    classify_cli_output_shape, cli_output_length_bucket,
+};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::{
     self, ChokepointDetails, ChokepointReporter, ErrorReports,
@@ -103,7 +105,9 @@ fn caught_board(error: &BoardError) -> Caught {
                 CommandCode::Name(name) => ErrorCode::Text(name),
             });
         }
-        BoardError::Service(failure) => facts.error.code = failure.code.clone().map(ErrorCode::Text),
+        BoardError::Service(failure) => {
+            facts.error.code = failure.code.clone().map(ErrorCode::Text)
+        }
         // `fetch` keeps the system's code on the error it wraps.
         BoardError::Network(NetworkFailure::Failed { code: Some(code) }) => {
             let error = CaughtError {
@@ -140,7 +144,10 @@ mod tests {
     impl ErrorReports for Sent {
         fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
             let name = error.error().name.clone().unwrap();
-            self.0.lock().unwrap().push((name, details.tags, details.level));
+            self.0
+                .lock()
+                .unwrap()
+                .push((name, details.tags, details.level));
             true
         }
 

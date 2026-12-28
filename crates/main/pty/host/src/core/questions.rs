@@ -149,7 +149,9 @@ fn color(bytes: &[u8]) -> Found {
         return Found::Unfinished;
     };
     match ending(&bytes[end..]) {
-        Found::Question(length) if asked.contains(&b'?') => Found::Question("\x1b]".len() + end + length),
+        Found::Question(length) if asked.contains(&b'?') => {
+            Found::Question("\x1b]".len() + end + length)
+        }
         Found::Unfinished if asked.contains(&b'?') => Found::Unfinished,
         _ => Found::Other,
     }

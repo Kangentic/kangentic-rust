@@ -1,5 +1,8 @@
 //! What opens, what is refused, and that a refusal changes nothing.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -12,8 +15,8 @@ use std::time::Duration;
 
 use common::{DataFolder, FixedStamps, KINDS, object_names, objects, plain, rows};
 use kangentic_database::{
-    DatabaseError, DatabaseKind, OpenStage, Stamps, SystemStamps, attach_project, open_global, open_project,
-    project_database_path, project_in_memory, set_wal_auto_checkpoint,
+    DatabaseError, DatabaseKind, OpenStage, Stamps, SystemStamps, attach_project, open_global,
+    open_project, project_database_path, project_in_memory, set_wal_auto_checkpoint,
 };
 use kangentic_run_guard::RunGuard;
 use rusqlite::Connection;
@@ -45,7 +48,10 @@ fn assert_refused(data: &DataFolder, kind: DatabaseKind, reason: &str) {
         matches!(refused.error, DatabaseError::OtherTables { .. }),
         "{refused}"
     );
-    assert_eq!((refused.database, refused.stage), (kind, OpenStage::Migrate));
+    assert_eq!(
+        (refused.database, refused.stage),
+        (kind, OpenStage::Migrate)
+    );
     let text = refused.to_string();
     assert!(text.contains(reason), "{text}");
     assert!(
@@ -54,7 +60,10 @@ fn assert_refused(data: &DataFolder, kind: DatabaseKind, reason: &str) {
     );
     assert_eq!(refused.error.code(), None);
     let after = data.files();
-    assert!(before == after, "a refusal for {reason:?} changed the files");
+    assert!(
+        before == after,
+        "a refusal for {reason:?} changed the files"
+    );
 }
 
 #[test]
@@ -179,7 +188,11 @@ fn a_table_with_another_rule_is_refused() {
         ),
         (
             DatabaseKind::Project,
-            restated("memory_chunks_fts", "unicode61 remove_diacritics 2", "porter"),
+            restated(
+                "memory_chunks_fts",
+                "unicode61 remove_diacritics 2",
+                "porter",
+            ),
             "the table memory_chunks_fts is another one",
         ),
         // 0.74.0 drops this one, which only an older version leaves. No handoff could be added with it.
@@ -253,7 +266,8 @@ fn a_refused_file_keeps_the_log_a_crash_left() {
     let log = file.with_file_name("board.db-wal");
     fs::copy(made.file(DatabaseKind::Project), &file).unwrap();
     fs::copy(
-        made.file(DatabaseKind::Project).with_file_name("board.db-wal"),
+        made.file(DatabaseKind::Project)
+            .with_file_name("board.db-wal"),
         &log,
     )
     .unwrap();
@@ -265,7 +279,9 @@ fn a_refused_file_keeps_the_log_a_crash_left() {
         .open(DatabaseKind::Project, &FixedStamps::default())
         .unwrap_err();
     assert!(
-        refused.to_string().contains("there is no table task_issue_links"),
+        refused
+            .to_string()
+            .contains("there is no table task_issue_links"),
         "{refused}"
     );
     assert!(before == (fs::read(&file).unwrap(), fs::read(&log).unwrap()));
@@ -346,7 +362,10 @@ fn two_that_open_a_new_file_at_once_make_it_once() {
                 })
             })
             .collect();
-        openers.into_iter().map(|opener| opener.join().unwrap()).collect()
+        openers
+            .into_iter()
+            .map(|opener| opener.join().unwrap())
+            .collect()
     });
     assert_eq!(lanes, [7, 7, 7, 7]);
 }
@@ -380,7 +399,9 @@ fn a_database_that_was_not_finished_is_left_empty() {
         object_names(&plain(&data.file(DatabaseKind::Project))),
         Vec::<String>::new()
     );
-    let connection = data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap();
+    let connection = data
+        .open(DatabaseKind::Project, &FixedStamps::default())
+        .unwrap();
     assert_eq!(rows(&connection)["swimlanes"].as_array().unwrap().len(), 7);
 }
 
@@ -400,7 +421,10 @@ fn a_repair_that_fails_undoes_the_ones_before_it() {
         .open(DatabaseKind::Project, &FixedStamps::default())
         .unwrap_err();
     assert_eq!(failed.stage, OpenStage::Migrate);
-    assert_eq!(failed.error.code().as_deref(), Some("SQLITE_CONSTRAINT_TRIGGER"));
+    assert_eq!(
+        failed.error.code().as_deref(),
+        Some("SQLITE_CONSTRAINT_TRIGGER")
+    );
     assert_eq!(rows(&plain(&data.file(DatabaseKind::Project))), before);
 }
 
@@ -441,7 +465,9 @@ fn a_global_database_that_lacks_nothing_opens_beside_a_long_write() {
     writer
         .execute_batch("BEGIN IMMEDIATE; INSERT INTO global_config VALUES ('key', 'value')")
         .unwrap();
-    let connection = data.open(DatabaseKind::Global, &FixedStamps::default()).unwrap();
+    let connection = data
+        .open(DatabaseKind::Global, &FixedStamps::default())
+        .unwrap();
     assert_eq!(rows(&connection)["global_config"], serde_json::json!([]));
 }
 
@@ -455,7 +481,9 @@ fn a_connection_keeps_the_safe_settings() {
     assert_eq!(synchronous, 2);
 
     let data = DataFolder::new();
-    let connection = data.open(DatabaseKind::Global, &FixedStamps::default()).unwrap();
+    let connection = data
+        .open(DatabaseKind::Global, &FixedStamps::default())
+        .unwrap();
     let by_hand = connection.execute_batch(
         "PRAGMA writable_schema = ON; UPDATE sqlite_schema SET sql = sql WHERE name = 'projects'",
     );
@@ -468,7 +496,10 @@ fn a_connection_keeps_the_safe_settings() {
 fn a_project_id_names_one_file_in_the_projects_folder() {
     let data = DataFolder::new();
     let expected = data.guard.data_dir().join("projects").join("0a-B_9.db");
-    assert_eq!(project_database_path(&data.guard, "0a-B_9").unwrap(), expected);
+    assert_eq!(
+        project_database_path(&data.guard, "0a-B_9").unwrap(),
+        expected
+    );
     for id in [
         "",
         "..",
@@ -498,7 +529,9 @@ fn a_second_process_opens_only_a_file_that_is_there() {
     assert_eq!(failed.to_string(), "unable to open database file");
     assert_eq!(data.files(), []);
 
-    let first = data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap();
+    let first = data
+        .open(DatabaseKind::Project, &FixedStamps::default())
+        .unwrap();
     let second = attach_project(&data.guard, "board", Some(0)).unwrap();
     let pages = |connection: &Connection| -> i64 {
         connection
@@ -519,11 +552,16 @@ fn a_second_process_opens_only_a_file_that_is_there() {
 #[test]
 fn a_second_process_repairs_nothing() {
     let data = changed(DatabaseKind::Project, "DROP INDEX idx_sessions_status");
-    let has_index =
-        |connection: &Connection| object_names(connection).contains(&"index idx_sessions_status".to_owned());
-    assert!(!has_index(&attach_project(&data.guard, "board", None).unwrap()));
+    let has_index = |connection: &Connection| {
+        object_names(connection).contains(&"index idx_sessions_status".to_owned())
+    };
+    assert!(!has_index(
+        &attach_project(&data.guard, "board", None).unwrap()
+    ));
     assert!(has_index(
-        &data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap()
+        &data
+            .open(DatabaseKind::Project, &FixedStamps::default())
+            .unwrap()
     ));
 }
 
@@ -535,7 +573,10 @@ fn a_file_in_place_of_the_projects_folder_is_an_error() {
     fs::write(&projects, "").unwrap();
     for kind in KINDS {
         let failed = data.open(kind, &FixedStamps::default()).unwrap_err();
-        assert!(matches!(failed.error, DatabaseError::Folder { .. }), "{failed}");
+        assert!(
+            matches!(failed.error, DatabaseError::Folder { .. }),
+            "{failed}"
+        );
         assert_eq!(failed.stage, OpenStage::Open);
     }
 }
@@ -572,7 +613,10 @@ fn a_link_in_place_of_the_projects_folder_is_not_followed() {
             .unwrap_err(),
         attach_project(&data.guard, "board", None).unwrap_err(),
     ] {
-        assert!(matches!(refused.error, DatabaseError::Link { .. }), "{refused}");
+        assert!(
+            matches!(refused.error, DatabaseError::Link { .. }),
+            "{refused}"
+        );
         assert_eq!(refused.stage, OpenStage::Open);
     }
     assert!(before == elsewhere.files());
@@ -594,7 +638,10 @@ fn a_link_in_place_of_the_data_folder_is_not_followed() {
         open_project(&guard, "board", None, &FixedStamps::default()).unwrap_err(),
         attach_project(&guard, "board", None).unwrap_err(),
     ] {
-        assert!(matches!(refused.error, DatabaseError::Link { .. }), "{refused}");
+        assert!(
+            matches!(refused.error, DatabaseError::Link { .. }),
+            "{refused}"
+        );
     }
     assert!(before == elsewhere.files());
 }
@@ -608,11 +655,17 @@ fn a_link_in_place_of_a_database_is_refused() {
     for kind in KINDS {
         link_folder(elsewhere.path(), &data.file(kind));
         let refused = data.open(kind, &FixedStamps::default()).unwrap_err();
-        assert!(matches!(refused.error, DatabaseError::Link { .. }), "{refused}");
+        assert!(
+            matches!(refused.error, DatabaseError::Link { .. }),
+            "{refused}"
+        );
         assert_eq!(refused.stage, OpenStage::Open);
     }
     let refused = attach_project(&data.guard, "board", None).unwrap_err();
-    assert!(matches!(refused.error, DatabaseError::Link { .. }), "{refused}");
+    assert!(
+        matches!(refused.error, DatabaseError::Link { .. }),
+        "{refused}"
+    );
 }
 
 #[cfg(unix)]
@@ -626,6 +679,9 @@ fn a_link_in_place_of_a_database_is_not_followed() {
     let refused = data
         .open(DatabaseKind::Global, &FixedStamps::default())
         .unwrap_err();
-    assert!(matches!(refused.error, DatabaseError::Link { .. }), "{refused}");
+    assert!(
+        matches!(refused.error, DatabaseError::Link { .. }),
+        "{refused}"
+    );
     assert_eq!(fs::read(&target).unwrap(), b"");
 }

@@ -119,7 +119,8 @@ fn a_failure_of_the_host_is_sent_with_its_code_and_without_its_text() {
         "TypeError",
         "could not open C:\\Users\\dev\\fix-acme-billing",
     ));
-    app.reports.handled_error(HandledErrorCode::OrphanCleanup, &error);
+    app.reports
+        .handled_error(HandledErrorCode::OrphanCleanup, &error);
     let (_, details) = app.last();
     assert_eq!(details.tags["source"], "pty_host");
     assert_eq!(details.tags["code"], "orphan_cleanup");
@@ -139,7 +140,8 @@ fn only_a_failure_to_hold_off_app_nap_marks_the_run() {
     ];
     for (code, marks) in codes {
         let app = app();
-        app.reports.handled_error(code, &HostError(RemoteError::new("x")));
+        app.reports
+            .handled_error(code, &HostError(RemoteError::new("x")));
         assert_eq!(app.app_nap_failures.load(Ordering::SeqCst), marks, "{code}");
         assert_eq!(app.sent_count(), 1, "{code}");
     }
@@ -152,7 +154,10 @@ fn a_stall_is_sent_once_a_run() {
     app.reports.heartbeat_stall(&stall(StallOutcome::Answered));
     assert_eq!(app.sent_count(), 1);
     let (_, details) = app.last();
-    assert_eq!(details.fingerprint.unwrap(), ["pty-host", "heartbeat-stall"]);
+    assert_eq!(
+        details.fingerprint.unwrap(),
+        ["pty-host", "heartbeat-stall"]
+    );
     assert_eq!(details.tags["code"], "heartbeat_stall");
     assert_eq!(details.tags["outcome"], "answered");
 }
@@ -190,7 +195,10 @@ fn a_held_step_is_only_named_from_a_line_of_the_stall() {
         watchdog_lines_before: Number::new(1.0),
         ..stall(StallOutcome::NoAnswer)
     });
-    assert_eq!(held_before.last_context("pty_host", "heldStep"), Value::Null);
+    assert_eq!(
+        held_before.last_context("pty_host", "heldStep"),
+        Value::Null
+    );
 }
 
 #[test]

@@ -17,7 +17,8 @@ use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfig, AppConfigAutomation, AppConfigBacklogPriority, BacklogTask,
-    BoardConnectPrefill, ImportSource, LinkClickTarget, Swimlane, Task, TaskIssueLink, TaskIssueLinkChanges,
+    BoardConnectPrefill, ImportSource, LinkClickTarget, Swimlane, Task, TaskIssueLink,
+    TaskIssueLinkChanges,
 };
 use kangentic_ui_backlog::asking::{Host, go_on, use_life};
 use kangentic_ui_backlog::backlog_context_menu::BacklogContextMenu;
@@ -55,12 +56,14 @@ use kangentic_ui_hooks::ipc_error::{as_sentence, describe_ipc_error, ipc_failure
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_all_existing_labels::use_all_existing_labels;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over, provide_drag_help};
-use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core, use_core_provider};
+use kangentic_ui_kit::link::{
+    Answer, Core, CoreLink, Following, RawUpdate, use_core, use_core_provider,
+};
 use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::{Shared, rows};
 use kangentic_ui_utils_board::dnd_accessibility::{
-    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
-    sortable_role_description,
+    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text,
+    drag_started_text, sortable_role_description,
 };
 use kangentic_ui_utils_board::keybindings::{ClickModifiers, format_combo_segments};
 use kangentic_ui_utils_board::open::{FailureFields, TimedToastInput};
@@ -170,7 +173,12 @@ impl Outside for Reporting {
         self.outside.use_keybinding(action_id, options, handle);
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+    ) {
         // Each look at the stage starts anew, so nothing is left out for being told twice.
         self.failures.reset_renderer_failure_reports();
         self.failures
@@ -476,7 +484,9 @@ fn Cells(menu_item_id: Option<String>, told: Callback<Value>) -> Element {
         select_all: use_callback(move |ids: Vec<String>| {
             selects.set(|state| state.select_all(&ids));
         }),
-        open_row_menu: use_callback(move |(id, _): (String, _)| told.call(json!(["told", "menu", id]))),
+        open_row_menu: use_callback(move |(id, _): (String, _)| {
+            told.call(json!(["told", "menu", id]))
+        }),
     });
     let heads = columns.iter().map(|column| {
         let props = column_cell_props(column);
@@ -492,7 +502,10 @@ fn Cells(menu_item_id: Option<String>, told: Callback<Value>) -> Element {
     });
     let rows = items.iter().map(|item| {
         let sorts = columns.iter().map(|column| {
-            let value = column.sort_value.as_ref().and_then(|value| value.call(item));
+            let value = column
+                .sort_value
+                .as_ref()
+                .and_then(|value| value.call(item));
             match value {
                 Some(SortValue::Number(number)) => number.to_string(),
                 Some(SortValue::Text(text)) => text,
@@ -528,7 +541,8 @@ fn Cells(menu_item_id: Option<String>, told: Callback<Value>) -> Element {
 fn Editor(issue_links: Vec<TaskIssueLink>, told: Callback<Value>) -> Element {
     let mut changes = use_signal(TaskIssueLinkChanges::default);
     let shown = changes();
-    let urls = |urls: Option<Vec<String>>| urls.map_or_else(|| "-".to_owned(), |urls| urls.join(","));
+    let urls =
+        |urls: Option<Vec<String>>| urls.map_or_else(|| "-".to_owned(), |urls| urls.join(","));
     let added = shown.add.clone();
     let added = urls(added.map(|added| added.into_iter().map(|link| link.url).collect()));
     let removed = urls(shown.remove.clone());
@@ -578,7 +592,8 @@ pub fn Stage() -> Element {
     });
     use_core_provider(|| Core::new(core.clone()));
     use_context_provider(|| PageText(Rc::new(FixedText)));
-    let stores = use_context_provider(|| held_app::held_stores(Core::new(core.clone()), core.clone()));
+    let stores =
+        use_context_provider(|| held_app::held_stores(Core::new(core.clone()), core.clone()));
     let told = use_callback(move |what: Value| core.hear(what));
     let onclose = use_callback(move |()| told.call(json!(["told", "close"])));
     let onsaved = use_callback(move |()| told.call(json!(["told", "saved"])));
@@ -588,7 +603,8 @@ pub fn Stage() -> Element {
     let onsourcereplaced =
         use_callback(move |source: ImportSource| told.call(json!(["told", "replaced", source.id])));
     let onback = use_callback(move |()| told.call(json!(["told", "back"])));
-    let onauthfailed = use_callback(move |error: String| told.call(json!(["told", "auth-failed", error])));
+    let onauthfailed =
+        use_callback(move |error: String| told.call(json!(["told", "auth-failed", error])));
 
     let (walk, turn) = SHOWN();
     let drawn = walk.map(|walk| {

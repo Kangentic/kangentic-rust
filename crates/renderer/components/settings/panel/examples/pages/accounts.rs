@@ -29,7 +29,12 @@ impl OpenParts for PlainMeter {
         })
     }
 
-    fn rate_limit_track(&self, limit_window: Option<&RateLimitWindow>, _: f64, class: &str) -> Element {
+    fn rate_limit_track(
+        &self,
+        limit_window: Option<&RateLimitWindow>,
+        _: f64,
+        class: &str,
+    ) -> Element {
         let id = limit_window.map(|window| window.id.clone());
         rsx! {
             span { class: "relative h-1.5 bg-surface-hover rounded-full {class}", "data-meter-track": "", {id} }

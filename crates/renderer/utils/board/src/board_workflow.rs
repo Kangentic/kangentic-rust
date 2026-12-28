@@ -8,7 +8,8 @@ use kangentic_shared_domain::workflows::{
     WorkflowMoveCheck, WorkflowMoveOrigin, refusals, waiting_label, workflow_move_refusal,
 };
 use kangentic_shared_types::{
-    Number, OrUnknown, SwimlaneRole, Task, Workflow, WorkflowBoardTask, WorkflowState, WorkflowSummary,
+    Number, OrUnknown, SwimlaneRole, Task, Workflow, WorkflowBoardTask, WorkflowState,
+    WorkflowSummary,
 };
 use serde::Serialize;
 
@@ -59,7 +60,9 @@ pub fn board_workflow_source<'a>(
     } else {
         home_summaries.get(home_project_id)?
     };
-    let summary = list.iter().find(|summary| summary.workflow.id == workflow_id)?;
+    let summary = list
+        .iter()
+        .find(|summary| summary.workflow.id == workflow_id)?;
     Some(BoardWorkflowSource {
         workflow: &summary.workflow,
         facts: summary.board_tasks.get(&task.id),
@@ -69,14 +72,18 @@ pub fn board_workflow_source<'a>(
 
 #[must_use]
 pub fn to_board_workflow(source: &BoardWorkflowSource<'_>) -> BoardWorkflow {
-    let BoardWorkflowSource { workflow, facts, .. } = source;
+    let BoardWorkflowSource {
+        workflow, facts, ..
+    } = source;
     BoardWorkflow {
         workflow_id: workflow.id.clone(),
         home_project_id: source.home_project_id.to_owned(),
         title: workflow.title.clone(),
         color_slot: workflow.color_slot,
         state: workflow.state.clone(),
-        waiting_for: facts.map(|facts| facts.waiting_for.clone()).unwrap_or_default(),
+        waiting_for: facts
+            .map(|facts| facts.waiting_for.clone())
+            .unwrap_or_default(),
         has_links: facts.is_some_and(|facts| facts.has_links),
         stall_reason: facts.and_then(|facts| facts.stall_reason.clone()),
     }
@@ -139,8 +146,14 @@ pub fn board_move_refusal(
 /// Whether an error of the main process is one of the lock's refusals for this task. The main process writes
 /// errors in English, whatever language the user reads.
 #[must_use]
-pub fn is_workflow_lock_message(message: &str, display_id: Number, workflow: Option<&BoardWorkflow>) -> bool {
-    let Some(workflow) = workflow else { return false };
+pub fn is_workflow_lock_message(
+    message: &str,
+    display_id: Number,
+    workflow: Option<&BoardWorkflow>,
+) -> bool {
+    let Some(workflow) = workflow else {
+        return false;
+    };
     let label = format!("#{display_id}");
     [
         refusals::pause_to_move(),
@@ -201,9 +214,12 @@ pub struct BoardWaiting {
 
 #[must_use]
 pub fn board_waiting(workflow: Option<&BoardWorkflow>) -> Option<BoardWaiting> {
-    let workflow =
-        workflow.filter(|of| of.state != WorkflowState::Draft && of.state != WorkflowState::Done)?;
-    let waiting = waiting_label(&workflow.waiting_for, workflow.state == WorkflowState::Paused);
+    let workflow = workflow
+        .filter(|of| of.state != WorkflowState::Draft && of.state != WorkflowState::Done)?;
+    let waiting = waiting_label(
+        &workflow.waiting_for,
+        workflow.state == WorkflowState::Paused,
+    );
     Some(BoardWaiting {
         label: waiting.label.show(),
         paused: waiting.paused,

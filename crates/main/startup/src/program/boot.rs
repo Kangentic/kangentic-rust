@@ -89,7 +89,9 @@ impl Program {
         let program = self.this();
         Box::pin(async move {
             if let Err(error) = program.boot().await {
-                program.uncaught.report(UncaughtSource::Startup, &*error, false);
+                program
+                    .uncaught
+                    .report(UncaughtSource::Startup, &*error, false);
                 program.gate.mark_complete();
             }
         })
@@ -99,7 +101,9 @@ impl Program {
         let (app, facts) = (&self.app, &self.facts);
         self.startup_timer.mark("app_ready");
         if let Err(error) = self.run(Step::InitLanguage) {
-            tracing::error!("[I18N] Failed to load the display language; staying in English: {error}");
+            tracing::error!(
+                "[I18N] Failed to load the display language; staying in English: {error}"
+            );
         }
         self.run(Step::AttachCheckpointDriver)?;
         self.run(Step::SetWorktreeRemovedListener)?;
@@ -166,11 +170,16 @@ impl Program {
             tracing::warn!("[AGENT-LAUNCH] Reading the launches a quit ended failed: {error}");
         }
         if let Err(error) = self.run(Step::ReportPtyHostStall) {
-            tracing::warn!("[pty-host] Reading the heartbeat stall the last quit ended failed: {error}");
+            tracing::warn!(
+                "[pty-host] Reading the heartbeat stall the last quit ended failed: {error}"
+            );
         }
         self.report_pending_gpu_escalation(&previous_run).await;
         let mut launch = UmamiProps::from([
-            ("platform".to_owned(), PropValue::from(facts.platform.as_str())),
+            (
+                "platform".to_owned(),
+                PropValue::from(facts.platform.as_str()),
+            ),
             ("arch".to_owned(), PropValue::from(facts.arch.as_str())),
             ("clientId".to_owned(), PropValue::from(client_id)),
         ]);

@@ -50,7 +50,10 @@ pub(super) fn put_back(config: &mut Record, key: &str, part: Record) {
 }
 
 pub(super) fn write(files: &dyn Files, path: &str, config: Record) -> std::io::Result<()> {
-    files.write(path, js::stringify_pretty(&Value::Object(config)).as_bytes())
+    files.write(
+        path,
+        js::stringify_pretty(&Value::Object(config)).as_bytes(),
+    )
 }
 
 /// `fs.rmSync(path, { force: true })`

@@ -7,7 +7,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use kangentic_boards_shared::error::{BoardError, ServiceError};
 use kangentic_boards_shared::outside::{Http, HttpRequest, fetch};
-use kangentic_boards_shared::shared::rate_limit::{BackoffOptions, retry_after_ms_from, with_backoff};
+use kangentic_boards_shared::shared::rate_limit::{
+    BackoffOptions, retry_after_ms_from, with_backoff,
+};
 use kangentic_shared_domain::js::{encode_uri_component, first_units};
 use kangentic_shared_types::{JiraConnectMethod, JiraDeployment, Number};
 use serde_json::Value;
@@ -22,8 +24,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_RETRY_AFTER_MS: f64 = 10_000.0;
 const GATEWAY: &str = "https://api.atlassian.com/ex/jira";
 const HTTP_ERROR: &str = "JiraHttpError";
-const ISSUE_FIELDS: &str =
-    "summary,status,issuetype,priority,labels,assignee,duedate,created,updated,attachment,description";
+const ISSUE_FIELDS: &str = "summary,status,issuetype,priority,labels,assignee,duedate,created,updated,attachment,description";
 
 /// `JiraHttpError`. Its code is what Jira says is wrong.
 pub(super) fn http_error(message: String, status: u16) -> ServiceError {
@@ -197,13 +198,18 @@ impl JiraClient {
 
     fn api_base(&self) -> String {
         self.with(|credential| match &credential.cloud_id {
-            Some(cloud_id) if credential.via_gateway == Some(true) => format!("{GATEWAY}/{cloud_id}"),
+            Some(cloud_id) if credential.via_gateway == Some(true) => {
+                format!("{GATEWAY}/{cloud_id}")
+            }
             _ => credential.site.clone(),
         })
     }
 
     fn api(&self, path: &str) -> String {
-        format!("/rest/api/{}/{path}", if self.is_cloud() { '3' } else { '2' })
+        format!(
+            "/rest/api/{}/{path}",
+            if self.is_cloud() { '3' } else { '2' }
+        )
     }
 
     fn can_renew(&self) -> bool {
@@ -238,7 +244,8 @@ impl JiraClient {
         let (Ok(target), Ok(site)) = (Url::parse(url), Url::parse(&self.site())) else {
             return false;
         };
-        let is_on = |scheme: &str, host: &str| target.scheme() == scheme && host_of(&target) == host;
+        let is_on =
+            |scheme: &str, host: &str| target.scheme() == scheme && host_of(&target) == host;
         is_on(site.scheme(), &host_of(&site))
             || (self.with(|credential| credential.via_gateway == Some(true))
                 && is_on("https", "api.atlassian.com"))
@@ -379,7 +386,10 @@ impl JiraClient {
         let mut query = vec![("jql", jql.to_owned())];
         query.extend(as_query(fields));
         query.push(("maxResults", max_results.to_string()));
-        query.push(("nextPageToken", next_page_token.unwrap_or_default().to_owned()));
+        query.push((
+            "nextPageToken",
+            next_page_token.unwrap_or_default().to_owned(),
+        ));
         JiraPage::read(self.get("/rest/api/3/search/jql", &query).await?)
     }
 
@@ -401,7 +411,8 @@ impl JiraClient {
         let secret = || self.with(|credential| credential.secret.clone());
         let sent = secret();
         let answer = self.request(path, query).await;
-        let is_refused = |error: &BoardError| as_http_error(error).is_some_and(|error| error.status == 401);
+        let is_refused =
+            |error: &BoardError| as_http_error(error).is_some_and(|error| error.status == 401);
         if !self.can_renew() || !answer.as_ref().is_err_and(is_refused) {
             return answer;
         }
@@ -415,7 +426,10 @@ impl JiraClient {
     async fn request(&self, path: &str, query: &Query<'_>) -> Result<Value, BoardError> {
         let mut url = Url::parse(&format!("{}{path}", self.api_base()))
             .map_err(|_| BoardError::unexpected_shape("Invalid URL"))?;
-        let query: Vec<_> = query.iter().filter(|(_, value)| !value.is_empty()).collect();
+        let query: Vec<_> = query
+            .iter()
+            .filter(|(_, value)| !value.is_empty())
+            .collect();
         if !query.is_empty() {
             url.query_pairs_mut()
                 .extend_pairs(query.iter().map(|(name, value)| (*name, value)));
@@ -430,7 +444,8 @@ impl JiraClient {
             if let Ok(answer) = parse_json(&body) {
                 return Ok(answer);
             }
-            let message = format!("Jira GET {path} answered with a page that is not JSON ({status})");
+            let message =
+                format!("Jira GET {path} answered with a page that is not JSON ({status})");
             (message, body)
         } else {
             let message = format!("Jira GET {path} failed ({status})");
@@ -457,8 +472,12 @@ impl JiraClient {
 }
 
 /// `fetchCloudId`: Atlassian's id for a site, when the site has one.
-pub(super) async fn fetch_cloud_id(http: &dyn Http, site: &str) -> Result<Option<String>, BoardError> {
-    let request = HttpRequest::get(format!("{site}/_edge/tenant_info")).header("accept", "application/json");
+pub(super) async fn fetch_cloud_id(
+    http: &dyn Http,
+    site: &str,
+) -> Result<Option<String>, BoardError> {
+    let request =
+        HttpRequest::get(format!("{site}/_edge/tenant_info")).header("accept", "application/json");
     let answer = fetch(http, request, REQUEST_TIMEOUT).await?;
     if !answer.is_ok() {
         return Ok(None);

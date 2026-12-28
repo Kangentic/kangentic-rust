@@ -76,8 +76,11 @@ fn gives_a_session_its_hooks() {
     each_case("event-command-arguments", |case| {
         let (hook, events): (_, String) = (hook(), case.argument(0));
         let command = claude_event_command(&hook, &events);
-        let hooks = build_hooks(&command, ClaudeHooks::new(), &BuildHooksOptions::default()).unwrap();
-        let command = hooks["SubagentStop"][0]["hooks"][0]["command"].as_str().unwrap();
+        let hooks =
+            build_hooks(&command, ClaudeHooks::new(), &BuildHooksOptions::default()).unwrap();
+        let command = hooks["SubagentStop"][0]["hooks"][0]["command"]
+            .as_str()
+            .unwrap();
         let (_, arguments) = command.split_once("event-bridge ").unwrap();
         case.assert_returns(&arguments);
     });
@@ -186,7 +189,8 @@ fn finds_the_servers_that_drive_a_browser() {
                     ServerStep::Ask(ask) => {
                         assert_eq!(ask, "ask");
                         let configured = servers.configured(&cwd, place.as_ref());
-                        let configured: Vec<Value> = configured.into_iter().map(description).collect();
+                        let configured: Vec<Value> =
+                            configured.into_iter().map(description).collect();
                         answers.push((configured, servers.names(&cwd, place.as_ref())));
                     }
                 }
@@ -205,9 +209,9 @@ fn a_project_behind_a_link_has_its_servers() {
     let disk = &computer.disk;
     disk.put_folder("/real/project");
     disk.put_link("/linked", "/real");
-    let browser =
-        json!({ "mcpServers": { "e2e-browser": { "command": "npx", "args": ["@playwright/mcp"] } } });
-    let claude_json = json!({ "projects": { "/real/project": browser, "/real/not-made-yet": browser } });
+    let browser = json!({ "mcpServers": { "e2e-browser": { "command": "npx", "args": ["@playwright/mcp"] } } });
+    let claude_json =
+        json!({ "projects": { "/real/project": browser, "/real/not-made-yet": browser } });
     disk.put(CLAUDE_JSON, claude_json.to_string());
     let servers = ClaudeBrowserServers::new(computer.machine.clone());
     for cwd in ["/linked/project", "/linked/not-made-yet"] {

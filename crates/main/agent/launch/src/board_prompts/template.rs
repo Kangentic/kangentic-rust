@@ -32,7 +32,8 @@ pub trait PromptVarsHost: TaskVarsHost {
     ///
     /// # Errors
     /// When the project's database cannot be read.
-    fn attachment_paths(&self, project_id: &str, task_id: &str) -> Result<Vec<String>, VarsFailure>;
+    fn attachment_paths(&self, project_id: &str, task_id: &str)
+    -> Result<Vec<String>, VarsFailure>;
 
     /// `getDevPortForTask`
     fn dev_port(&self, task_id: &str) -> Option<u16>;

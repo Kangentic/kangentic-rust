@@ -14,32 +14,40 @@ use kangentic_agent_common::agent::artifact_publishing::{
 };
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, SessionIdRead, ShimLauncher};
+use kangentic_agent_launch::launch::{
+    ConversationResume, CreateSessionRequest, SessionIdRead, ShimLauncher,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::design_agent::{
     DesignAgentParts, DesignAgentStarter, DesignAgents, StartWaits,
 };
-use kangentic_artifacts::artifacts::design_agent_conversation::{DesignAgentConversations, REPORT_SOURCE};
+use kangentic_artifacts::artifacts::design_agent_conversation::{
+    DesignAgentConversations, REPORT_SOURCE,
+};
 use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
 use kangentic_artifacts::artifacts::design_agent_resume_report::DesignAgentResumeReports;
 use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
-use kangentic_artifacts::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
+use kangentic_artifacts::artifacts::design_guide_delivery::{
+    DesignGuideDeliveries, GuideConversation,
+};
 use kangentic_artifacts::artifacts::outside::{
-    Agents, ArtifactAgent, CliQuestion, DesignAccount, DesignAdapter, DesignAgentHost, DesignCommand,
-    Designers, HostFiles, ResumedOnAccount, ServedBuilds, SessionOutputs, SpawnCli, SpawnPlaces, ToolServer,
-    TurnWrite,
+    Agents, ArtifactAgent, CliQuestion, DesignAccount, DesignAdapter, DesignAgentHost,
+    DesignCommand, Designers, HostFiles, ResumedOnAccount, ServedBuilds, SessionOutputs, SpawnCli,
+    SpawnPlaces, ToolServer, TurnWrite,
 };
 use kangentic_shared_types::{
-    AgentPermissionEntry, AppConfigBrowserAutomation, PermissionMode, ProjectRemote, Secret, Session,
-    SessionIdCreation, SpawnSessionInput, Task,
+    AgentPermissionEntry, AppConfigBrowserAutomation, PermissionMode, ProjectRemote, Secret,
+    Session, SessionIdCreation, SpawnSessionInput, Task,
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
-use crate::artifact_app::{FakeDatabases, FakeProjects, FakeSessions, FakeSettings, PROJECT, Reports};
+use crate::artifact_app::{
+    FakeDatabases, FakeProjects, FakeSessions, FakeSettings, PROJECT, Reports,
+};
 use crate::design_agent_facts::{NoProcesses, cli_targets};
 use crate::memory::MemoryFiles;
 
@@ -167,7 +175,10 @@ impl DesignAdapter for FakeDesigner {
     }
 
     fn permissions(&self) -> Vec<AgentPermissionEntry> {
-        let modes = [PermissionMode::BypassPermissions, PermissionMode::AcceptEdits];
+        let modes = [
+            PermissionMode::BypassPermissions,
+            PermissionMode::AcceptEdits,
+        ];
         let entry = |mode: PermissionMode| AgentPermissionEntry {
             mode: mode.into(),
             label: String::new(),
@@ -191,7 +202,11 @@ impl DesignAdapter for FakeDesigner {
         self.facts.lock().unwrap().takes_system_prompt
     }
 
-    async fn ensure_trust(&self, _cwd: &str, _place: Option<&CliPlace>) -> Result<(), ArtifactError> {
+    async fn ensure_trust(
+        &self,
+        _cwd: &str,
+        _place: Option<&CliPlace>,
+    ) -> Result<(), ArtifactError> {
         self.facts.lock().unwrap().trust.map_err(failure)
     }
 
@@ -436,7 +451,11 @@ impl DesignAgentHost for FakeHost {
         self.is_memory_low.load(Ordering::Relaxed)
     }
 
-    async fn write_canvas_sheet(&self, _project_path: &str, task: &Task) -> Result<(), ArtifactError> {
+    async fn write_canvas_sheet(
+        &self,
+        _project_path: &str,
+        task: &Task,
+    ) -> Result<(), ArtifactError> {
         self.sheets.lock().unwrap().push(task.id.clone());
         if self.fails_to_write_sheet.load(Ordering::Relaxed) {
             return Err(failure("disk full"));
@@ -445,7 +464,10 @@ impl DesignAgentHost for FakeHost {
     }
 
     fn report_preflight_failure(&self, error: &ArtifactError) {
-        self.preflight_failures.lock().unwrap().push(error.to_string());
+        self.preflight_failures
+            .lock()
+            .unwrap()
+            .push(error.to_string());
     }
 
     fn close_design_browser(&self, task_id: &str) -> Result<(), ArtifactError> {
@@ -473,7 +495,10 @@ impl DesignAgentHost for FakeHost {
 /// An answer that comes when the test sends it.
 pub fn gate<T: Default + Send + 'static>() -> (oneshot::Sender<T>, BoxFuture<'static, T>) {
     let (sender, answer) = oneshot::channel();
-    (sender, Box::pin(async move { answer.await.unwrap_or_default() }))
+    (
+        sender,
+        Box::pin(async move { answer.await.unwrap_or_default() }),
+    )
 }
 
 /// Waits until `condition` holds.
@@ -525,7 +550,10 @@ impl Rig {
         });
         let (settings, reports) = (FakeSettings::new(None), Arc::new(Reports::default()));
         let designers = Arc::new(FakeDesigners::default());
-        let (places, builds) = (Arc::new(FakePlaces::default()), Arc::new(FakeBuilds::default()));
+        let (places, builds) = (
+            Arc::new(FakePlaces::default()),
+            Arc::new(FakeBuilds::default()),
+        );
         let (host, files) = (
             Arc::new(FakeHost::default()),
             Arc::new(MemoryFiles::new(&BTreeMap::new())),
@@ -550,7 +578,8 @@ impl Rig {
             Box::new(conversation_of),
             reports.clone(),
         ));
-        let conversations = DesignAgentConversations::new(databases.clone(), cli_targets(), reporter.clone());
+        let conversations =
+            DesignAgentConversations::new(databases.clone(), cli_targets(), reporter.clone());
         let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), Platform::Linux, None));
         let shims = ShimLauncher::new(
             off_main,

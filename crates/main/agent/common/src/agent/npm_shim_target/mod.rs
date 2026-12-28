@@ -359,7 +359,10 @@ impl<'files> NpmShims<'files> {
         if !EXE.is_match(program_path) {
             return ShimProgramState::Whole;
         }
-        match self.files.read_start(program_path, WINDOWS_PROGRAM_MAGIC.len()) {
+        match self
+            .files
+            .read_start(program_path, WINDOWS_PROGRAM_MAGIC.len())
+        {
             Ok(head) if head == WINDOWS_PROGRAM_MAGIC => ShimProgramState::Whole,
             Ok(_) => ShimProgramState::NotAProgram,
             Err(error) if is_not_found(&error) => ShimProgramState::Missing,
@@ -374,7 +377,9 @@ impl<'files> NpmShims<'files> {
             return ShimProgramState::Unknown;
         };
         match self.program_file_state_of(&program_path) {
-            ShimProgramState::Missing if self.has_set_aside_copy(&program_path) => ShimProgramState::SetAside,
+            ShimProgramState::Missing if self.has_set_aside_copy(&program_path) => {
+                ShimProgramState::SetAside
+            }
             state => state,
         }
     }
@@ -392,10 +397,16 @@ impl<'files> NpmShims<'files> {
     /// `isMissing(candidatePath)`: only when the disk says so. Any other failure counts as there.
     fn is_missing(&self, candidate_path: &str) -> bool {
         let says_missing = |error: io::Error| is_not_found(&error) || is_not_a_directory(&error);
-        self.files.link_stat(candidate_path).is_err_and(says_missing)
+        self.files
+            .link_stat(candidate_path)
+            .is_err_and(says_missing)
     }
 
-    fn batch_shim_launch_outcome(&self, shim_path: &str, environment: &Environment) -> BatchShimOutcome {
+    fn batch_shim_launch_outcome(
+        &self,
+        shim_path: &str,
+        environment: &Environment,
+    ) -> BatchShimOutcome {
         self.shim_chain_outcome(
             shim_path,
             &mut |path| self.read_shim(path),
@@ -437,7 +448,11 @@ impl<'files> NpmShims<'files> {
 
     /// `batchShimProgramsOf(shimPath, { environment })`: every file the shim leads to, there or not.
     #[must_use]
-    pub fn batch_shim_programs_of(&self, shim_path: &str, environment: &Environment) -> Vec<String> {
+    pub fn batch_shim_programs_of(
+        &self,
+        shim_path: &str,
+        environment: &Environment,
+    ) -> Vec<String> {
         let mut contents: HashMap<String, String> = HashMap::new();
         let mut read = |path: &str| {
             if let Some(content) = contents.get(path) {

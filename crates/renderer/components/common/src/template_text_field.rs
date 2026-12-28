@@ -57,7 +57,10 @@ fn selection(field: &HtmlTextAreaElement) -> (Option<usize>, Option<usize>) {
 
 /// Makes the field as high as its text, up to this many rows.
 fn grow_to_fit(field: &ElementRef, max_rows: u32) {
-    let Some(element) = field.get().and_then(|field| field.dyn_into::<HtmlElement>().ok()) else {
+    let Some(element) = field
+        .get()
+        .and_then(|field| field.dyn_into::<HtmlElement>().ok())
+    else {
         return;
     };
     // Setting a height fails only for a style that cannot change.
@@ -65,7 +68,9 @@ fn grow_to_fit(field: &ElementRef, max_rows: u32) {
     let capped = element
         .scroll_height()
         .min((max_rows * ROW_HEIGHT_PX + VERTICAL_PADDING_PX).cast_signed());
-    let _ = element.style().set_property("height", &format!("{capped}px"));
+    let _ = element
+        .style()
+        .set_property("height", &format!("{capped}px"));
 }
 
 #[component]
@@ -115,7 +120,8 @@ pub fn TemplateTextField(
     });
 
     let available = variables.unwrap_or_else(|| {
-        let of_context = context.map(|context| template_vars_for(context).map(Into::into).collect());
+        let of_context =
+            context.map(|context| template_vars_for(context).map(Into::into).collect());
         of_context.unwrap_or_default()
     });
     let is_known = |name: &str| available.iter().any(|variable| variable.name == name);
@@ -125,7 +131,8 @@ pub fn TemplateTextField(
         .filter_map(|segment| segment.variable.as_deref())
         .filter(|name| !is_known(name))
         .collect();
-    let unknown = (!unknown.is_empty()).then(|| unknown_variables_notice(unknown.len(), &unknown.join(", ")));
+    let unknown =
+        (!unknown.is_empty()).then(|| unknown_variables_notice(unknown.len(), &unknown.join(", ")));
     let matches: Vec<TemplateVariable> = trigger().map_or_else(Vec::new, |trigger| {
         let query = trigger.query.to_lowercase();
         let found = available
@@ -212,7 +219,10 @@ pub fn TemplateTextField(
 
     let handle_key = use_callback({
         let textarea = textarea.clone();
-        let chips: Vec<String> = matches.iter().map(|variable| variable.chip.clone()).collect();
+        let chips: Vec<String> = matches
+            .iter()
+            .map(|variable| variable.chip.clone())
+            .collect();
         move |event: KeyboardEvent| {
             let key = event.key();
             if chips.is_empty() {

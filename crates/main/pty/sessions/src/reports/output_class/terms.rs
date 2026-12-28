@@ -7,7 +7,8 @@ use kangentic_agent_common::shared::paths::build_spawn_clear_prelude;
 use kangentic_shared_domain::js;
 
 use super::{
-    POSIX_NOT_FOUND_SHAPES, QUOTED_TERM_SHAPES, TypedInput, class_of_line, deciding_lines_of, pattern,
+    POSIX_NOT_FOUND_SHAPES, QUOTED_TERM_SHAPES, TypedInput, class_of_line, deciding_lines_of,
+    pattern,
 };
 use crate::words::words;
 
@@ -61,7 +62,11 @@ fn names_shim_program(term: &str, typed: TypedInput<'_>) -> bool {
 }
 
 /// The term the line that decides the class names, when it is a line of one of these shapes.
-fn term_of_deciding_line(raw_scrollback: &str, shapes: &[JsRegex], typed: TypedInput<'_>) -> Option<String> {
+fn term_of_deciding_line(
+    raw_scrollback: &str,
+    shapes: &[JsRegex],
+    typed: TypedInput<'_>,
+) -> Option<String> {
     for line in deciding_lines_of(raw_scrollback, typed) {
         if let Some(named) = shapes.iter().find_map(|shape| shape.captures(&line)) {
             return named.get(1).map(|term| term.as_str().to_owned());
@@ -112,7 +117,9 @@ fn head_at(typed_line: &str, start: usize) -> Option<Head> {
 
 fn typed_line_head_of(typed_line: &str) -> Option<Head> {
     let start = windows_clear_prelude_of(typed_line).len();
-    let operator = CALL_OPERATOR.group(&typed_line[start..], 0).map_or(0, str::len);
+    let operator = CALL_OPERATOR
+        .group(&typed_line[start..], 0)
+        .map_or(0, str::len);
     head_at(typed_line, start + operator)
 }
 
@@ -123,7 +130,10 @@ fn posix_typed_line_head_of(typed_line: &str) -> Option<String> {
 
 /// `unrecognizedTermOf(rawScrollback, typedLine, typed)`
 #[must_use]
-pub fn unrecognized_term_of(raw_scrollback: &str, typed: TypedInput<'_>) -> Option<UnrecognizedTerm> {
+pub fn unrecognized_term_of(
+    raw_scrollback: &str,
+    typed: TypedInput<'_>,
+) -> Option<UnrecognizedTerm> {
     let typed_line = typed.typed_line()?;
     let quoted_term = term_of_deciding_line(raw_scrollback, &QUOTED_TERM_SHAPES, typed)?;
     let term = without_spaces(without_cmd_quotes(&quoted_term));
@@ -174,9 +184,8 @@ pub fn missing_program_of(raw_scrollback: &str, typed: TypedInput<'_>) -> Option
         return Some(MissingProgram::Node);
     }
     let head = match typed.typed_line() {
-        Some(line) => {
-            posix_typed_line_head_of(line).or_else(|| typed_line_head_of(line).map(|head| head.text))
-        }
+        Some(line) => posix_typed_line_head_of(line)
+            .or_else(|| typed_line_head_of(line).map(|head| head.text)),
         None => Some(typed.command_head()?.to_owned()),
     };
     let is_head = head.is_some_and(|head| !head.is_empty() && names_head(term, &head));
@@ -190,7 +199,9 @@ pub fn missing_program_of(raw_scrollback: &str, typed: TypedInput<'_>) -> Option
 fn launch_names(term: &str, typed: TypedInput<'_>) -> bool {
     match typed.typed_line() {
         Some(line) => without_spaces(line).contains(&without_spaces(term)),
-        None => typed.command_head().is_some_and(|head| names_head(term, head)),
+        None => typed
+            .command_head()
+            .is_some_and(|head| names_head(term, head)),
     }
 }
 
@@ -199,11 +210,16 @@ pub(super) fn refuses_foreign_term(line: &str, typed: TypedInput<'_>) -> bool {
     if typed.typed_line().is_none() && typed.command_head().is_none() {
         return false;
     }
-    let mut shapes = QUOTED_TERM_SHAPES.iter().chain(POSIX_NOT_FOUND_SHAPES.iter());
+    let mut shapes = QUOTED_TERM_SHAPES
+        .iter()
+        .chain(POSIX_NOT_FOUND_SHAPES.iter());
     let Some(named) = shapes.find_map(|shape| shape.captures(line)) else {
         return false;
     };
     let term = named.get(1).map_or("", |term| js::trim(term.as_str()));
     let term = without_cmd_quotes(term);
-    !(term.is_empty() || names_node(term) || launch_names(term, typed) || names_shim_program(term, typed))
+    !(term.is_empty()
+        || names_node(term)
+        || launch_names(term, typed)
+        || names_shim_program(term, typed))
 }

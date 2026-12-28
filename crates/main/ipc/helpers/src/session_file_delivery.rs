@@ -145,7 +145,9 @@ impl SessionFiles {
         }
         let paths = self.hosts.paths_of(&target.project_path)?;
         let Some(host_id) = paths.host_id.clone().filter(|id| !id.is_empty()) else {
-            let here = local_paths.iter().map(|path| self.delivered_here(target, path));
+            let here = local_paths
+                .iter()
+                .map(|path| self.delivered_here(target, path));
             return Ok(here.collect());
         };
         let project = Some(target.project_path.as_str());
@@ -176,7 +178,12 @@ impl SessionFiles {
     }
 
     fn delivered_here(&self, target: &SessionFileTarget, local_path: &str) -> SessionFileOutcome {
-        let path = path_for_agent(&*self.rules, self.platform(), &target.agent_folder, local_path);
+        let path = path_for_agent(
+            &*self.rules,
+            self.platform(),
+            &target.agent_folder,
+            local_path,
+        );
         let agent_path = if self.platform().is_windows() {
             path.replace('\\', "/")
         } else {
@@ -189,9 +196,15 @@ impl SessionFiles {
         }
     }
 
-    fn delivered_there(&self, host_id: &str, local_path: &str, host_path: String) -> SessionFileOutcome {
+    fn delivered_there(
+        &self,
+        host_id: &str,
+        local_path: &str,
+        host_path: String,
+    ) -> SessionFileOutcome {
         let (disk, access) = (self.disk.clone(), self.hosts.access.clone());
-        let (host_id, local_path, on_host) = (host_id.to_owned(), local_path.to_owned(), host_path.clone());
+        let (host_id, local_path, on_host) =
+            (host_id.to_owned(), local_path.to_owned(), host_path.clone());
         let remove = async move {
             remove_local(disk, local_path).await;
             if let Some(host) = access(&host_id) {
@@ -288,6 +301,8 @@ fn replace_unsafe(name: &str) -> String {
 
 impl fmt::Debug for SessionFiles {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SessionFiles").finish_non_exhaustive()
+        formatter
+            .debug_struct("SessionFiles")
+            .finish_non_exhaustive()
     }
 }

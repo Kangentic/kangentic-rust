@@ -116,7 +116,12 @@ impl WindowMessages {
         let rect = capture_rect(rect)?;
         let zoom = self.pages.zoom(page_id);
         let [x, y, width, height] = rect.map(|part| Number::new(js::round(part * zoom)));
-        let place = WindowCaptureRegionRect { x, y, width, height };
+        let place = WindowCaptureRegionRect {
+            x,
+            y,
+            width,
+            height,
+        };
         let picture = self.pages.capture(page_id, place).await.ok()?;
         if picture.is_empty() {
             return None;
@@ -128,6 +133,8 @@ impl WindowMessages {
 
 impl fmt::Debug for WindowMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("WindowMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("WindowMessages")
+            .finish_non_exhaustive()
     }
 }

@@ -94,7 +94,9 @@ pub fn packaged_plugin_script(
     if files.exists(&script) {
         return Some(script);
     }
-    tracing::warn!("[opencode-hooks] Plugin source not found at {script}; the session runs without it.");
+    tracing::warn!(
+        "[opencode-hooks] Plugin source not found at {script}; the session runs without it."
+    );
     None
 }
 
@@ -134,7 +136,8 @@ pub fn read_plugin_load_evidence(
     let Some(setup_at) = js::number(marker.get("setupAt")) else {
         return SessionIdHookLoadEvidence::Unknown;
     };
-    if spawned_at_ms.is_some_and(|spawned_at| setup_at.get() < (spawned_at - clock_slack_ms) as f64) {
+    if spawned_at_ms.is_some_and(|spawned_at| setup_at.get() < (spawned_at - clock_slack_ms) as f64)
+    {
         // An earlier run of the same session left it.
         return SessionIdHookLoadEvidence::None;
     }

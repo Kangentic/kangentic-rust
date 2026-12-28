@@ -51,7 +51,10 @@ impl Modes {
             b'l' => false,
             _ => return,
         };
-        for number in code[..end].split(';').filter_map(|number| number.parse().ok()) {
+        for number in code[..end]
+            .split(';')
+            .filter_map(|number| number.parse().ok())
+        {
             self.switch(number, is_on);
         }
     }
@@ -90,7 +93,8 @@ impl Modes {
 pub(super) fn cut_switch(text: &str) -> &str {
     let is_cut = |rest: &&str| {
         let code = &rest[1..];
-        let is_parameter = |character: char| character.is_ascii_digit() || matches!(character, '?' | ';');
+        let is_parameter =
+            |character: char| character.is_ascii_digit() || matches!(character, '?' | ';');
         let after = code
             .strip_prefix('[')
             .map(|code| code.trim_start_matches(is_parameter));
@@ -111,7 +115,8 @@ mod tests {
     use crate::text::pattern;
 
     /// The patterns of the original.
-    static SWITCHES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\x1b\[\?([0-9;]+)([hl])|\x1bc|\x1b\[!p"));
+    static SWITCHES: LazyLock<Regex> =
+        LazyLock::new(|| pattern(r"\x1b\[\?([0-9;]+)([hl])|\x1bc|\x1b\[!p"));
     static CUT_SWITCH: LazyLock<Regex> = LazyLock::new(|| pattern(r"^\x1b(?:\[[0-9?;]*!?)?$"));
 
     fn read_by_pattern(text: &str) -> Modes {
@@ -154,7 +159,8 @@ mod tests {
             "99999999999",
             "é",
         ];
-        prop::collection::vec(prop::sample::select(pieces.to_vec()), 0..16).prop_map(|pieces| pieces.concat())
+        prop::collection::vec(prop::sample::select(pieces.to_vec()), 0..16)
+            .prop_map(|pieces| pieces.concat())
     }
 
     proptest! {

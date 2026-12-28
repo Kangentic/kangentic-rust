@@ -32,11 +32,17 @@ pub enum IndexError {
 pub trait IndexDatabase: Send + Sync {
     /// # Errors
     /// [`IndexError::Closed`] when the database was closed since, and what `work` returned.
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError>;
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError>;
 }
 
 impl IndexDatabase for DatabaseHandle {
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
         let connection = self.connection()?;
         work(&connection)
     }
@@ -75,7 +81,9 @@ pub(crate) struct ConnectionState {
 
 /// Waits until no document is half written, and keeps it so until the answer is dropped. For who writes a document in
 /// turns, and for who removes one. None when the database was closed. The caller finds that out at its next use.
-pub async fn document_turn(database: &impl IndexDatabase) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+pub async fn document_turn(
+    database: &impl IndexDatabase,
+) -> Option<tokio::sync::OwnedMutexGuard<()>> {
     let state = database.with(|connection| Ok(state_of(connection))).ok()?;
     Some(Arc::clone(&state.document_turn).lock_owned().await)
 }
@@ -157,7 +165,8 @@ mod tests {
         assert!(!state_of(&two).vec_capable.load(Ordering::Relaxed));
 
         // Not lost in a transaction that is undone, nor with every statement SQLite kept.
-        one.execute_batch("BEGIN; CREATE TABLE a (b); ROLLBACK").unwrap();
+        one.execute_batch("BEGIN; CREATE TABLE a (b); ROLLBACK")
+            .unwrap();
         one.flush_prepared_statement_cache();
         assert!(state_of(&one).vec_capable.load(Ordering::Relaxed));
 

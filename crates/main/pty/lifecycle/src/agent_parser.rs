@@ -5,7 +5,8 @@ use std::rc::Rc;
 use kangentic_activity_tracking::SessionParser;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
-    RemoteResumeSeed, SessionUsageModel, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StoredCliTarget,
+    RemoteResumeSeed, SessionUsageModel, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor,
+    StoredCliTarget,
 };
 
 use crate::Platform;

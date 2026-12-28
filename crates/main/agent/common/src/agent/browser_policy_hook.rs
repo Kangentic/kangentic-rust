@@ -157,7 +157,9 @@ pub fn browser_policy_spec(input: BrowserPolicyInput) -> BrowserPolicyHookSpec {
     let segments: IndexSet<String> = segments.collect();
     BrowserPolicyHookSpec {
         tool_field: input.tool_field,
-        tool_prefix: input.tool_prefix.unwrap_or_else(|| MCP_TOOL_PREFIX.to_owned()),
+        tool_prefix: input
+            .tool_prefix
+            .unwrap_or_else(|| MCP_TOOL_PREFIX.to_owned()),
         server_separator: input
             .server_separator
             .unwrap_or_else(|| MCP_SERVER_SEPARATOR.to_owned()),
@@ -262,7 +264,8 @@ mod tests {
         }
         for case in cases("browser-policy-matcher") {
             let spec: Value = case.argument(0);
-            let list = |key: &str| serde_json::from_value::<Vec<String>>(spec[key].clone()).unwrap();
+            let list =
+                |key: &str| serde_json::from_value::<Vec<String>>(spec[key].clone()).unwrap();
             let text = |key: &str| spec[key].as_str().unwrap();
             case.assert_returns(&browser_policy_matcher(
                 text("toolPrefix"),
@@ -275,7 +278,12 @@ mod tests {
         for case in cases("browser-policy-command") {
             let shell = case.argument(0);
             let command = browser_policy_command(&hook, shell, &case.argument(2));
-            case.assert_result(&as_original(&hook, shell, HookScript::BrowserPolicy, command));
+            case.assert_result(&as_original(
+                &hook,
+                shell,
+                HookScript::BrowserPolicy,
+                command,
+            ));
         }
     }
 }

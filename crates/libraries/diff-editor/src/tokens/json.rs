@@ -107,7 +107,10 @@ impl Scanner<'_> {
     }
 
     fn skip_digits(&mut self) {
-        while self.at(self.position).is_some_and(|byte| byte.is_ascii_digit()) {
+        while self
+            .at(self.position)
+            .is_some_and(|byte| byte.is_ascii_digit())
+        {
             self.position += 1;
         }
     }
@@ -129,7 +132,11 @@ impl Scanner<'_> {
             }
             b'\n' => single(self, Part::Other),
             b'\r' => {
-                self.position += if self.at(start + 1) == Some(b'\n') { 2 } else { 1 };
+                self.position += if self.at(start + 1) == Some(b'\n') {
+                    2
+                } else {
+                    1
+                };
                 Part::Other
             }
             b'{' => single(self, Part::OpenBrace),
@@ -251,7 +258,10 @@ impl Scanner<'_> {
         }
         if self.at(self.position) == Some(b'.') {
             self.position += 1;
-            if !self.at(self.position).is_some_and(|byte| byte.is_ascii_digit()) {
+            if !self
+                .at(self.position)
+                .is_some_and(|byte| byte.is_ascii_digit())
+            {
                 self.problem = Problem::EndOfNumber;
                 return;
             }
@@ -262,7 +272,10 @@ impl Scanner<'_> {
             if matches!(self.at(self.position), Some(b'+' | b'-')) {
                 self.position += 1;
             }
-            if self.at(self.position).is_some_and(|byte| byte.is_ascii_digit()) {
+            if self
+                .at(self.position)
+                .is_some_and(|byte| byte.is_ascii_digit())
+            {
                 self.skip_digits();
             } else {
                 self.problem = Problem::EndOfNumber;

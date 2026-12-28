@@ -190,7 +190,10 @@ fn session_parts(
     let (live, sides, agents) = (from.live, from.sides, &shared.agents);
     let terminals = Rc::new(live.sessions.terminals.clone());
     let (repos, settings) = (shared.repos(), Rc::new(shared.settings.clone()));
-    let (locks, running) = (Rc::new(shared.locks.clone()), Rc::new(shared.running.clone()));
+    let (locks, running) = (
+        Rc::new(shared.locks.clone()),
+        Rc::new(shared.running.clone()),
+    );
     let tasks = task_sessions(shared, &sides.board.settings.reconcile);
     let resumes = resumes(shared, sides.starts, from.started, tasks.clone());
     let history = Rc::clone(from.history);

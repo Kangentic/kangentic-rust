@@ -10,7 +10,9 @@ use futures_util::FutureExt;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_mcp_http::browser_capture_file::{CaptureCaller, CaptureParts, Captures};
 use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::{ToolError, ToolReports, Toolbox};
@@ -22,7 +24,9 @@ use kangentic_devtools::preview::lockfile::Lockfiles;
 use kangentic_devtools_screens::mcp::bridge::{
     Asked, BridgeServers, LocalBridgeServers, Method, NoReply, Reply,
 };
-use kangentic_devtools_screens::mcp::{FindWorktrees, PreviewToolParts, register_devtools_mcp_tools};
+use kangentic_devtools_screens::mcp::{
+    FindWorktrees, PreviewToolParts, register_devtools_mcp_tools,
+};
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
 use kangentic_port_fixtures::load;
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
@@ -100,7 +104,8 @@ async fn serve(listener: TcpListener, requests: Requests, answer: Answers) {
                 };
                 let expected = head.lines().find_map(|line| {
                     let (name, value) = line.split_once(": ")?;
-                    (name.eq_ignore_ascii_case("content-length")).then(|| value.parse::<usize>().unwrap())
+                    (name.eq_ignore_ascii_case("content-length"))
+                        .then(|| value.parse::<usize>().unwrap())
                 });
                 if body.len() >= expected.unwrap_or(0) {
                     break format!(
@@ -143,7 +148,10 @@ impl Desk {
         Self::with(answer, Arc::new(|| async { Ok(Vec::new()) }.boxed())).await
     }
 
-    async fn with(answer: impl Fn(&str) -> String + Send + Sync + 'static, worktrees: FindWorktrees) -> Self {
+    async fn with(
+        answer: impl Fn(&str) -> String + Send + Sync + 'static,
+        worktrees: FindWorktrees,
+    ) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         let project = folder.path().join("test-projects").join("app");
@@ -222,7 +230,8 @@ impl Desk {
     }
 
     async fn ask(&self, method: &str, params: Value) -> Value {
-        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
+        let body =
+            json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
         let host = self.server.base_url().strip_prefix("http://").unwrap();
         let host = host.split_once('/').map_or(host, |(host, _)| host);
         let head = format!(
@@ -231,7 +240,10 @@ impl Desk {
             body.len()
         );
         let mut connection = TcpStream::connect(host).await.unwrap();
-        connection.write_all((head + &body).as_bytes()).await.unwrap();
+        connection
+            .write_all((head + &body).as_bytes())
+            .await
+            .unwrap();
         let mut answer = String::new();
         connection.read_to_string(&mut answer).await.unwrap();
         let (_, body) = answer.split_once("\r\n\r\n").unwrap();
@@ -242,8 +254,11 @@ impl Desk {
 
     async fn call(&self, tool: &str, arguments: Value) -> Value {
         let name = format!("kangentic_devtools_{tool}");
-        self.ask("tools/call", json!({ "name": name, "arguments": arguments }))
-            .await
+        self.ask(
+            "tools/call",
+            json!({ "name": name, "arguments": arguments }),
+        )
+        .await
     }
 
     /// Why a call failed.
@@ -265,8 +280,7 @@ fn answer(request: &str) -> String {
     match route {
         "/info" => http("200 OK", "{}"),
         "/screenshot" => {
-            let shot =
-                json!({ "mode": "inline", "format": "jpeg", "base64": "cGljdHVyZQ==", "byteLength": 7 });
+            let shot = json!({ "mode": "inline", "format": "jpeg", "base64": "cGljdHVyZQ==", "byteLength": 7 });
             http("200 OK", &shot.to_string())
         }
         "/eval" => http(
@@ -291,7 +305,9 @@ async fn an_agent_reads_the_tools_of_the_original() {
         for (tool, original) in listed.iter().zip(&mut original) {
             let name = original["name"].as_str().unwrap().to_owned();
             if name == "kangentic_devtools_react_tree" {
-                let fields = original["inputSchema"]["properties"].as_object_mut().unwrap();
+                let fields = original["inputSchema"]["properties"]
+                    .as_object_mut()
+                    .unwrap();
                 fields.shift_remove("rootSelector").unwrap();
             }
             // These two say what Dioxus tells, not what React does.
@@ -354,7 +370,9 @@ async fn a_call_finds_a_preview_or_says_why_not_as_the_original_does() {
     for (case, expected) in cases.iter().zip(outputs("preview-of-a-call")) {
         let desk = Desk::new(answer).await;
         let here = |recorded: &str| recorded.replace("/work/app", &desk.project);
-        let instance = case.argument::<Option<String>>(0).map(|instance| here(&instance));
+        let instance = case
+            .argument::<Option<String>>(0)
+            .map(|instance| here(&instance));
         let found: Value = case.argument(1);
         if let Some(pid) = found["previewLockfile"]["pid"].as_u64() {
             desk.lock_at(instance.as_deref().unwrap(), pid.try_into().unwrap());
@@ -400,9 +418,15 @@ async fn a_call_says_why_the_preview_gave_no_answer() {
     let desk = Desk::new(answer).await;
     desk.lock();
     let off = ("eval-disabled".to_owned(), "Off.".to_owned());
-    assert_eq!(desk.failure("eval", json!({ "expression": "1" })).await, off);
+    assert_eq!(
+        desk.failure("eval", json!({ "expression": "1" })).await,
+        off
+    );
     // A second more than the server was given.
-    let silent = ("timeout".to_owned(), "No response within 1001ms.".to_owned());
+    let silent = (
+        "timeout".to_owned(),
+        "No response within 1001ms.".to_owned(),
+    );
     assert_eq!(
         desk.failure("wait", json!({ "selector": "a", "timeoutMs": 1 }))
             .await,
@@ -427,7 +451,9 @@ async fn a_server_that_is_gone_is_told_in_the_words_of_node() {
     let reply: Result<Reply, NoReply> = LocalBridgeServers::new().unwrap().ask(asked).await;
     assert_eq!(
         reply,
-        Err(NoReply::Request(format!("connect ECONNREFUSED 127.0.0.1:{port}")))
+        Err(NoReply::Request(format!(
+            "connect ECONNREFUSED 127.0.0.1:{port}"
+        )))
     );
 }
 
@@ -502,7 +528,9 @@ async fn a_large_screenshot_is_named_by_its_copy() {
     );
 
     // One that no preview saved keeps its own name.
-    let answered = desk.call("screenshot_element", json!({ "selector": "a" })).await;
+    let answered = desk
+        .call("screenshot_element", json!({ "selector": "a" }))
+        .await;
     assert_eq!(answered["structuredContent"]["filePath"], other);
     assert_eq!(answered["content"][0]["uri"], "file:///shot.png");
 }

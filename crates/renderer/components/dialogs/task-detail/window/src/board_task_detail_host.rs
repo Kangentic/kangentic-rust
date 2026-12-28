@@ -6,7 +6,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    BacklogDemoteInput, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput, TaskUpdateInput,
+    BacklogDemoteInput, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput,
+    TaskUpdateInput,
 };
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_cross_project_page::use_app_page_showing;
@@ -38,8 +39,15 @@ impl TaskDetailActions for BoardActions {
         self.app.board.delete_task(task_id)
     }
 
-    fn move_task(&self, input: TaskMoveInput, skip_confirmation: bool) -> Running<Result<bool, CaughtError>> {
-        let moved = self.app.board.move_task(input, skip_confirmation, self.project());
+    fn move_task(
+        &self,
+        input: TaskMoveInput,
+        skip_confirmation: bool,
+    ) -> Running<Result<bool, CaughtError>> {
+        let moved = self
+            .app
+            .board
+            .move_task(input, skip_confirmation, self.project());
         self.app.start(async move { Ok(moved.await) })
     }
 
@@ -109,7 +117,8 @@ pub fn BoardTaskDetailHost(children: Element) -> Element {
             board.board_manager_open,
         )
     });
-    let command_terminal_open = use_shown(&SESSIONS, (), |sessions, ()| sessions.command_bar_visible);
+    let command_terminal_open =
+        use_shown(&SESSIONS, (), |sessions, ()| sessions.command_bar_visible);
     let (config, settings_open) = use_store(app.configs.store(), |configs| {
         let config = &configs.config;
         let config = TaskDetailBundleConfig {
@@ -117,7 +126,8 @@ pub fn BoardTaskDetailHost(children: Element) -> Element {
             default_base_branch: config.git.default_base_branch.clone(),
             worktrees_enabled: config.git.worktrees_enabled,
             agent_execution: config.agent.execution.clone(),
-            browser_enabled: config.browser.as_ref().and_then(|browser| browser.enabled) != Some(false),
+            browser_enabled: config.browser.as_ref().and_then(|browser| browser.enabled)
+                != Some(false),
         };
         (Rc::new(config), configs.settings_open)
     });
@@ -139,7 +149,10 @@ pub fn BoardTaskDetailHost(children: Element) -> Element {
         swimlanes,
         shortcuts,
         config,
-        shortcuts_suppressed: board_manager_open || settings_open || command_terminal_open || page_showing,
+        shortcuts_suppressed: board_manager_open
+            || settings_open
+            || command_terminal_open
+            || page_showing,
         can_open_conversation: true,
         has_column_manager: true,
         actions,

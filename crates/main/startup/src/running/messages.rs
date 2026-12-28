@@ -105,7 +105,8 @@ impl RegisteredApp for PartsOfApp {
 }
 
 /// Makes the parts over the window, the tool server and the open project of the app. It starts none of them.
-pub type MakeParts = Box<dyn Fn(&Rc<IpcContext>, &Rc<Program>) -> Result<Rc<dyn RegisteredApp>, StepError>>;
+pub type MakeParts =
+    Box<dyn Fn(&Rc<IpcContext>, &Rc<Program>) -> Result<Rc<dyn RegisteredApp>, StepError>>;
 
 /// The main window, as the messages ask it.
 pub type WindowForMessages = Box<dyn Fn(&Rc<dyn MainWindow>) -> Rc<dyn AppWindow>>;
@@ -216,8 +217,14 @@ impl OpenProject for MessagesOfApp {
 }
 
 impl AppMessages for MessagesOfApp {
-    fn register(&self, program: &Rc<Program>, window: &Rc<dyn MainWindow>) -> Result<(), StepError> {
-        self.register_with((self.window)(window), |context| (self.make)(context, program))
+    fn register(
+        &self,
+        program: &Rc<Program>,
+        window: &Rc<dyn MainWindow>,
+    ) -> Result<(), StepError> {
+        self.register_with((self.window)(window), |context| {
+            (self.make)(context, program)
+        })
     }
 
     fn is_registered(&self) -> bool {
@@ -466,8 +473,14 @@ mod tests {
         messages.resume_phone_sessions("wake");
         assert_eq!(messages.id(), None);
         let refused = "IPC not initialized -- call registerAllIpc first";
-        assert_eq!(messages.delete_from_index("p").unwrap_err().to_string(), refused);
-        assert_eq!(messages.last_opened_project().unwrap_err().to_string(), refused);
+        assert_eq!(
+            messages.delete_from_index("p").unwrap_err().to_string(),
+            refused
+        );
+        assert_eq!(
+            messages.last_opened_project().unwrap_err().to_string(),
+            refused
+        );
         let opened = messages.open_project("/a").now_or_never().unwrap();
         assert_eq!(opened.unwrap_err().to_string(), refused);
         let activated = messages.activate_all_projects().now_or_never().unwrap();
@@ -486,7 +499,11 @@ mod tests {
         messages.delete_from_index("p").unwrap();
         assert!(messages.last_opened_project().unwrap().is_none());
         assert!(messages.open_project("/a").now_or_never().unwrap().is_err());
-        messages.activate_all_projects().now_or_never().unwrap().unwrap();
+        messages
+            .activate_all_projects()
+            .now_or_never()
+            .unwrap()
+            .unwrap();
         messages
             .prune_stale_worktree_projects()
             .now_or_never()
@@ -515,7 +532,10 @@ mod tests {
         assert_eq!(messages.id().as_deref(), Some("p"));
 
         world.app.fails.set(true);
-        let failed = messages.prune_stale_worktree_projects().now_or_never().unwrap();
+        let failed = messages
+            .prune_stale_worktree_projects()
+            .now_or_never()
+            .unwrap();
         assert_eq!(failed.unwrap_err().to_string(), "prune");
         assert!(messages.last_opened_project().is_err());
     }

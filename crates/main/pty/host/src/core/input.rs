@@ -79,7 +79,10 @@ fn write_through_queue(
 ) {
     let mut target = Target(&*pty.root.terminal);
     let target = (!pty.root.has_exited.get()).then_some(&mut target as &mut dyn PtyWriteTarget);
-    let written = write(pty.typing.queue.borrow_mut().get_or_insert_default(), target);
+    let written = write(
+        pty.typing.queue.borrow_mut().get_or_insert_default(),
+        target,
+    );
     if written.is_err() {
         pty.typing.drop_queue();
     }
@@ -127,7 +130,9 @@ impl<G: Grid + 'static> Core<G> {
     pub(super) fn attach_port(&self, renderer_id: u64, port: Arc<dyn RendererPort>) -> u64 {
         let number = self.ports_attached.get() + 1;
         self.ports_attached.set(number);
-        self.ports.borrow_mut().insert(renderer_id, Port { number, port });
+        self.ports
+            .borrow_mut()
+            .insert(renderer_id, Port { number, port });
         number
     }
 
@@ -137,7 +142,10 @@ impl<G: Grid + 'static> Core<G> {
             PortInput::Message(message) => message,
             PortInput::Closed => {
                 let mut ports = self.ports.borrow_mut();
-                if ports.get(&renderer_id).is_some_and(|port| port.number == number) {
+                if ports
+                    .get(&renderer_id)
+                    .is_some_and(|port| port.number == number)
+                {
                     ports.remove(&renderer_id);
                 }
                 return;
@@ -292,7 +300,9 @@ impl<G: Grid + 'static> Core<G> {
     ) -> usize {
         let showing: Vec<Port> = {
             let (focus, ports) = (self.renderer_focus.borrow(), self.ports.borrow());
-            let shows = focus.iter().filter(|(_, sessions)| sessions.contains(session_id));
+            let shows = focus
+                .iter()
+                .filter(|(_, sessions)| sessions.contains(session_id));
             shows
                 .filter_map(|(renderer_id, _)| ports.get(renderer_id).cloned())
                 .collect()
@@ -308,9 +318,17 @@ impl<G: Grid + 'static> Core<G> {
             self.renderer_focus.borrow_mut().shift_remove(&renderer_id);
         } else {
             let sessions: HashSet<String> = session_ids.into_iter().collect();
-            self.renderer_focus.borrow_mut().insert(renderer_id, sessions);
+            self.renderer_focus
+                .borrow_mut()
+                .insert(renderer_id, sessions);
         }
-        let focused = self.renderer_focus.borrow().values().flatten().cloned().collect();
+        let focused = self
+            .renderer_focus
+            .borrow()
+            .values()
+            .flatten()
+            .cloned()
+            .collect();
         *self.attention.focused.borrow_mut() = focused;
     }
 

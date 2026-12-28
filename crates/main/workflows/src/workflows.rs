@@ -7,8 +7,8 @@ use std::task::{Context, Waker};
 
 use futures_util::FutureExt;
 use kangentic_db_repositories::{
-    AutomationRepository, SessionRepository, SwimlaneRepository, TaskLinkRepository, TaskRepository,
-    WorkflowRepository,
+    AutomationRepository, SessionRepository, SwimlaneRepository, TaskLinkRepository,
+    TaskRepository, WorkflowRepository,
 };
 use rusqlite::Connection;
 
@@ -65,7 +65,10 @@ impl Workflows {
                 let this = this.clone();
                 recovery.set_forget_listener(Some(Rc::new(move |task_id| {
                     if let Some(workflows) = this.upgrade() {
-                        workflows.memory_gate.borrow_mut().drop_key(&gate_key(task_id));
+                        workflows
+                            .memory_gate
+                            .borrow_mut()
+                            .drop_key(&gate_key(task_id));
                     }
                 })));
                 recovery
@@ -178,7 +181,10 @@ impl Workflows {
         SessionRepository::new(database, &*self.app.stamps)
     }
 
-    pub(crate) fn automations_in<'a>(&'a self, database: &'a Connection) -> AutomationRepository<'a> {
+    pub(crate) fn automations_in<'a>(
+        &'a self,
+        database: &'a Connection,
+    ) -> AutomationRepository<'a> {
         AutomationRepository::new(database, &*self.app.stamps, &*self.app.failure_log)
     }
 }

@@ -17,8 +17,9 @@ use kangentic_agent_common::agent::cli_target::{CliPlace, cli_home_dir, cli_path
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_agent_launch::conversation::{
     CallWindow, JsonlHistory, JsonlWindowOptions, MAX_PARSE_SOURCE_BYTES, ToolCallCursors,
-    TranscriptPageRead, TranscriptPageReadRequest, jsonl_earlier_history, prepend_truncation_marker,
-    read_jsonl_history_page, read_jsonl_window, split_jsonl_lines, stream_jsonl_views,
+    TranscriptPageRead, TranscriptPageReadRequest, jsonl_earlier_history,
+    prepend_truncation_marker, read_jsonl_history_page, read_jsonl_window, split_jsonl_lines,
+    stream_jsonl_views,
 };
 use kangentic_shared_types::{Number, TranscriptEntry, TranscriptToolCounts, TranscriptUsage};
 
@@ -224,8 +225,12 @@ impl ClaudeTranscripts {
                         && stat.size - previous.window_start_byte
                             <= MAX_RETAINED_WINDOWS * self.limits.window_bytes
                 })
-                .and_then(|previous| self.read_on(path, previous, stat.size, stat.modified_ns).ok());
-            let Some(parsed) = grown.or_else(|| self.parse_tail(path, stat.size, stat.modified_ns)) else {
+                .and_then(|previous| {
+                    self.read_on(path, previous, stat.size, stat.modified_ns)
+                        .ok()
+                });
+            let Some(parsed) = grown.or_else(|| self.parse_tail(path, stat.size, stat.modified_ns))
+            else {
                 return Arc::default();
             };
             let entries = Arc::clone(&parsed.entries);
@@ -296,8 +301,12 @@ impl ClaudeTranscripts {
                 &mut entries,
             );
         let history = jsonl_earlier_history(conversation_id, &window, UUIDS_NUMBER_LINES);
-        let entries =
-            prepend_truncation_marker(entries, window.omitted_bytes, window.total_bytes, Some(&history));
+        let entries = prepend_truncation_marker(
+            entries,
+            window.omitted_bytes,
+            window.total_bytes,
+            Some(&history),
+        );
         Some(ParsedConversation {
             modified_ns,
             size,
@@ -342,7 +351,9 @@ impl ClaudeTranscripts {
                 &split_jsonl_lines(&window.text, window.start_byte, None),
                 &mut entries,
             );
-        let too_many = attributed_message_ids.len().saturating_sub(SEAM_CARRY_LIMIT);
+        let too_many = attributed_message_ids
+            .len()
+            .saturating_sub(SEAM_CARRY_LIMIT);
         attributed_message_ids.drain(..too_many);
         ClaudeTranscriptWindow {
             entries,
@@ -377,7 +388,8 @@ impl ClaudeTranscripts {
         if !read_whole_file || usage_by_message_id.is_empty() {
             return None;
         }
-        let sum = |tokens: fn(&TranscriptUsage) -> Number| usage_by_message_id.values().map(tokens).sum();
+        let sum =
+            |tokens: fn(&TranscriptUsage) -> Number| usage_by_message_id.values().map(tokens).sum();
         Some(TranscriptUsage {
             input_tokens: sum(|usage| usage.input_tokens),
             output_tokens: sum(|usage| usage.output_tokens),
@@ -385,9 +397,14 @@ impl ClaudeTranscripts {
     }
 
     /// `parseClaudeTranscriptToolCounts(...)`: how often each tool was called in a span of time.
-    pub fn parse_tool_counts(&self, path: &str, window: CallWindow) -> Option<TranscriptToolCounts> {
-        self.tool_calls
-            .read(&*self.machine.disk, path, |cursor| cursor.tool_counts_in(window))
+    pub fn parse_tool_counts(
+        &self,
+        path: &str,
+        window: CallWindow,
+    ) -> Option<TranscriptToolCounts> {
+        self.tool_calls.read(&*self.machine.disk, path, |cursor| {
+            cursor.tool_counts_in(window)
+        })
     }
 
     /// `parseClaudeTranscriptToolResultTokens(...)`: about how many tokens the results of each tool cost.

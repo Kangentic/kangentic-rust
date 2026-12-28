@@ -238,7 +238,9 @@ fn a_cache_is_cut_to_one_project() {
 #[test]
 fn an_event_the_app_made_is_told_from_a_hook() {
     for case in load("synthetic-event") {
-        case.assert_returns(&is_synthetic_session_event(&case.argument::<SessionEvent>(0)));
+        case.assert_returns(&is_synthetic_session_event(
+            &case.argument::<SessionEvent>(0),
+        ));
     }
 }
 
@@ -382,7 +384,8 @@ fn queue_step(queue: &Rc<SessionQueue>, host: &Host, step: &[Value]) -> Option<V
         "blocks" => return Some(json!(queue.gate_blocks(&(&start()).into()))),
         "clear" => queue.clear(),
         "look" => {
-            let ids: Vec<Option<String>> = queue.entries().into_iter().map(|input| input.id).collect();
+            let ids: Vec<Option<String>> =
+                queue.entries().into_iter().map(|input| input.id).collect();
             // Infinity is written as null.
             let max = queue.max_concurrent_sessions();
             return Some(json!([queue.len(), queue.blocked_count(), ids, max]));
@@ -423,7 +426,8 @@ fn starts_wait_in_line_as_in_the_original() {
                 }
             }
             fake.advance(10_000);
-            fake.log.note(json!(["ends", queue.len(), host.active.get()]));
+            fake.log
+                .note(json!(["ends", queue.len(), host.active.get()]));
         });
         case.assert_returns(&fake.log.take());
     }

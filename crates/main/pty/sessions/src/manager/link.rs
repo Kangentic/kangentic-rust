@@ -6,16 +6,20 @@ use std::rc::{Rc, Weak};
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{
-    ActivitySource, AgentSessionIdReport, EndedTurn, SessionIdCaptureSource, TelemetryHost, TurnStartCause,
-    mark_rate_limits, with_rate_limit_agent,
+    ActivitySource, AgentSessionIdReport, EndedTurn, SessionIdCaptureSource, TelemetryHost,
+    TurnStartCause, mark_rate_limits, with_rate_limit_agent,
 };
 use kangentic_agent_common::agent::cli_target::is_plain_id_name;
 use kangentic_agent_launch::launch::headless_cli_path;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_host::client::{RawScrollbackOptions, SessionsLifecycle};
 use kangentic_pty_host::protocol::HostCommand;
-use kangentic_pty_lifecycle::lifecycle::session_id_manager::{SessionIdCaptureOutcome, SessionIdHost};
-use kangentic_pty_lifecycle::readers::session_history_reader::{SessionHistoryAttach, SessionHistoryHost};
+use kangentic_pty_lifecycle::lifecycle::session_id_manager::{
+    SessionIdCaptureOutcome, SessionIdHost,
+};
+use kangentic_pty_lifecycle::readers::session_history_reader::{
+    SessionHistoryAttach, SessionHistoryHost,
+};
 use kangentic_pty_lifecycle::readers::status_file_reader::StatusFileHost;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::sessions::{is_command_terminal_session, is_workflow_agent_session};
@@ -57,7 +61,8 @@ impl QueueHost for Link {
     }
 
     fn is_shutting_down(&self) -> bool {
-        self.manager().is_none_or(|manager| manager.is_shutting_down())
+        self.manager()
+            .is_none_or(|manager| manager.is_shutting_down())
     }
 
     fn spawn(&self, input: SpawnSessionInput) -> LocalBoxFuture<'static, Result<(), Caught>> {
@@ -85,7 +90,12 @@ impl SessionsLifecycle for Link {
         let Some(manager) = self.manager() else {
             return;
         };
-        let renderer_ids = manager.connected_renderers.borrow().iter().copied().collect();
+        let renderer_ids = manager
+            .connected_renderers
+            .borrow()
+            .iter()
+            .copied()
+            .collect();
         manager.emit(&ManagerEvent::RendererPortsLost { renderer_ids });
         let focused: Vec<(u64, Vec<String>)> = manager
             .focused
@@ -137,7 +147,9 @@ impl SessionIdHost for Link {
             return HashSet::new();
         };
         let session = manager.registry.get(session_id);
-        session.map_or_else(HashSet::new, |session| manager.claimed_ids_besides(&session))
+        session.map_or_else(HashSet::new, |session| {
+            manager.claimed_ids_besides(&session)
+        })
     }
 
     fn typed_line_ran_at(&self, session_id: &str) -> Option<f64> {
@@ -174,12 +186,12 @@ impl SessionIdHost for Link {
             .registry
             .get(session_id)
             .map(|session| session.status.get());
-        manager
-            .parts
-            .launches
-            .report_session_id_capture_outcome(session_id, outcome, status, |session| {
-                manager.launch_output_reader_of(session)
-            });
+        manager.parts.launches.report_session_id_capture_outcome(
+            session_id,
+            outcome,
+            status,
+            |session| manager.launch_output_reader_of(session),
+        );
     }
 }
 
@@ -208,7 +220,8 @@ fn capture_checks(manager: &Rc<SessionManager>, session: &Rc<ManagedSession>) ->
     let spawned_at = Some(session.started_at_ms()).filter(|at| at.is_finite());
 
     let store = agent.session_id_store().map(|look| {
-        let (manager, session, cli_target) = (Rc::downgrade(manager), session.clone(), cli_target.clone());
+        let (manager, session, cli_target) =
+            (Rc::downgrade(manager), session.clone(), cli_target.clone());
         let check: Check<_> = Rc::new(move || {
             let claimed = manager
                 .upgrade()
@@ -263,7 +276,9 @@ impl SessionHistoryHost for Link {
             let account_id = session
                 .as_ref()
                 .and_then(|session| session.account_id.borrow().clone());
-            let agent_name = session.as_ref().and_then(|session| session.agent_name.as_deref());
+            let agent_name = session
+                .as_ref()
+                .and_then(|session| session.agent_name.as_deref());
             mark_rate_limits(
                 usage.rate_limits.as_deref_mut(),
                 agent_name,
@@ -276,7 +291,9 @@ impl SessionHistoryHost for Link {
     fn on_events(&self, session_id: &str, events: Vec<SessionEvent>) {
         if let Some(manager) = self.manager() {
             let suppresses = manager.history_suppresses_output_guess(session_id);
-            manager.telemetry.ingest_events(session_id, events, suppresses);
+            manager
+                .telemetry
+                .ingest_events(session_id, events, suppresses);
         }
     }
 
@@ -291,7 +308,8 @@ impl SessionHistoryHost for Link {
             return;
         };
         let source = manager.activity_source_of(session_id);
-        if source == Some(ActivitySource::HooksAndPty) && manager.history_suppresses_output_guess(session_id)
+        if source == Some(ActivitySource::HooksAndPty)
+            && manager.history_suppresses_output_guess(session_id)
         {
             manager.telemetry.suppress_pty(session_id);
         }
@@ -321,14 +339,20 @@ impl StatusFileHost for Link {
                     OrUnknown::Known(EventType::SessionEnd) => {
                         session.agent_announced_end_at.set(Some(manager.now()))
                     }
-                    OrUnknown::Known(EventType::SessionStart) => session.agent_announced_end_at.set(None),
+                    OrUnknown::Known(EventType::SessionStart) => {
+                        session.agent_announced_end_at.set(None)
+                    }
                     _ => {}
                 }
             }
             manager.telemetry.notify_hook_lines(session_id);
         }
-        manager.telemetry.capture_hook_session_ids(session_id, raw_lines);
-        manager.telemetry.note_session_start_hooks(session_id, raw_lines);
+        manager
+            .telemetry
+            .capture_hook_session_ids(session_id, raw_lines);
+        manager
+            .telemetry
+            .note_session_start_hooks(session_id, raw_lines);
         manager.telemetry.ingest_events(session_id, events, false);
     }
 
@@ -416,7 +440,12 @@ impl SessionManager {
         });
     }
 
-    fn note_agent_session_id(&self, session_id: &str, agent_session_id: &str, report: AgentSessionIdReport) {
+    fn note_agent_session_id(
+        &self,
+        session_id: &str,
+        agent_session_id: &str,
+        report: AgentSessionIdReport,
+    ) {
         let Some(session) = self.registry.get(session_id) else {
             return;
         };
@@ -450,7 +479,10 @@ impl SessionManager {
             project_id: session.project_id.clone(),
             agent_session_id: agent_session_id.to_owned(),
         });
-        let hook = session.agent.as_ref().and_then(|agent| agent.session_history());
+        let hook = session
+            .agent
+            .as_ref()
+            .and_then(|agent| agent.session_history());
         let Some(hook) = hook.filter(|_| !self.status.has_received_status(session_id)) else {
             return;
         };
@@ -512,7 +544,12 @@ impl TelemetryHost for Link {
         }
     }
 
-    fn on_activity_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason) {
+    fn on_activity_change(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+        reason: &ActivityReason,
+    ) {
         let Some(manager) = self.manager() else {
             return;
         };
@@ -656,7 +693,12 @@ impl TelemetryHost for Link {
         }
     }
 
-    fn on_agent_session_id(&self, session_id: &str, agent_session_id: &str, report: AgentSessionIdReport) {
+    fn on_agent_session_id(
+        &self,
+        session_id: &str,
+        agent_session_id: &str,
+        report: AgentSessionIdReport,
+    ) {
         if let Some(manager) = self.manager() {
             manager.note_agent_session_id(session_id, agent_session_id, report);
         }
@@ -688,13 +730,16 @@ impl TelemetryHost for Link {
             return;
         };
         let confirmed = manager.registry.get(session_id).and_then(|session| {
-            session.agent.as_ref()?.confirm_background_move(BackgroundMove {
-                cwd: session.cwd.clone(),
-                from_agent_session_id: from_agent_session_id.to_owned(),
-                to_agent_session_id: to_agent_session_id.to_owned(),
-                cli_target: session.cli_target.clone(),
-                transcript_path: manager.telemetry.reported_transcript_path(session_id),
-            })
+            session
+                .agent
+                .as_ref()?
+                .confirm_background_move(BackgroundMove {
+                    cwd: session.cwd.clone(),
+                    from_agent_session_id: from_agent_session_id.to_owned(),
+                    to_agent_session_id: to_agent_session_id.to_owned(),
+                    cli_target: session.cli_target.clone(),
+                    transcript_path: manager.telemetry.reported_transcript_path(session_id),
+                })
         });
         manager.parts.main.spawn(async move {
             done(match confirmed {
@@ -786,7 +831,9 @@ impl TelemetryHost for Link {
     }
 
     fn may_approve_plan_tool(&self, session_id: &str, tool: &str) -> bool {
-        let agent = self.session(session_id).and_then(|session| session.agent.clone());
+        let agent = self
+            .session(session_id)
+            .and_then(|session| session.agent.clone());
         agent.is_some_and(|agent| agent.may_approve_plan_tool(tool))
     }
 

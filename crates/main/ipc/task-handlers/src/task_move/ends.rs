@@ -106,7 +106,12 @@ impl Move {
             let (stamps, browser) = (&*self.parts.repos.stamps, &*self.parts.browser);
             self.parts.with_sessions(project_id, |sessions| {
                 let rows = SessionRows { sessions, stamps };
-                rows.settle_queued(browser, record, SuspendedBy::System, QueuedFreshStartFate::End)
+                rows.settle_queued(
+                    browser,
+                    record,
+                    SuspendedBy::System,
+                    QueuedFreshStartFate::End,
+                )
             })?;
             return Ok(Settled::Queued);
         }
@@ -151,7 +156,9 @@ impl Move {
         };
         text("agent", task.agent.as_deref());
         let latest = self.latest_record(moved)?;
-        let model = latest.as_ref().and_then(|record| record.model_id.as_deref());
+        let model = latest
+            .as_ref()
+            .and_then(|record| record.model_id.as_deref());
         let model = filled(model).map(|model| parse_model_id(model).base_id);
         text("model", model.as_deref());
         text(
@@ -236,7 +243,9 @@ impl Move {
                 .unwrap_or_default();
             match settled {
                 Settled::Suspended => {
-                    tracing::info!("[TASK_MOVE] Suspended session record {record_id} for task {short_id}");
+                    tracing::info!(
+                        "[TASK_MOVE] Suspended session record {record_id} for task {short_id}"
+                    );
                 }
                 Settled::Queued => {
                     tracing::info!(
@@ -245,7 +254,8 @@ impl Move {
                 }
                 Settled::Untouched => {}
             }
-            self.end_session(moved, session_id, no_change(&task.id)).await?;
+            self.end_session(moved, session_id, no_change(&task.id))
+                .await?;
         } else if let Some(record) = self.latest_record(moved)?.filter(|record| {
             has_conversation(record)
                 && record.session_type != "run_script"
@@ -318,7 +328,8 @@ impl Move {
             self.wait_if_own_session(moved, session_id).await;
             let record = self.own_record(moved, Some(session_id))?;
             self.settle_record(moved, session_id, record.as_ref(), true)?;
-            self.end_session(moved, session_id, no_change(&task.id)).await?;
+            self.end_session(moved, session_id, no_change(&task.id))
+                .await?;
             tracing::info!(
                 "[TASK_MOVE] Suspended session for task {short_id} (target column has auto_spawn=false)"
             );

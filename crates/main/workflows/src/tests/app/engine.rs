@@ -55,7 +55,10 @@ impl FakeApp {
     pub(super) fn expect_plans(&self, plans: Option<&VecDeque<Value>>) {
         let plans = plans.cloned().unwrap_or_default();
         let left = self.engine.plans.replace(plans);
-        assert!(left.is_empty(), "the original looked once more, at {left:?}");
+        assert!(
+            left.is_empty(),
+            "the original looked once more, at {left:?}"
+        );
     }
 
     /// Reads a database that the app has not opened.
@@ -68,7 +71,10 @@ impl FakeApp {
         match problem.as_deref() {
             Some("locked") => {
                 let busy = ffi::Error::new(ffi::SQLITE_BUSY);
-                Err(rusqlite::Error::SqliteFailure(busy, Some("database is locked".to_owned())).into())
+                Err(
+                    rusqlite::Error::SqliteFailure(busy, Some("database is locked".to_owned()))
+                        .into(),
+                )
             }
             Some(_) => Err(WorkflowError::App("This is no database.".into())),
             None => Ok(connection.clone()),
@@ -103,7 +109,12 @@ impl FakeApp {
 
 /// The engine's core is stood in for. Its answers are the original's, for the same questions.
 impl EngineCore for FakeApp {
-    fn would_create_cycle(&self, links: &[(&str, &str)], blocker_id: &str, blocked_id: &str) -> bool {
+    fn would_create_cycle(
+        &self,
+        links: &[(&str, &str)],
+        blocker_id: &str,
+        blocked_id: &str,
+    ) -> bool {
         let mut reached = vec![blocked_id];
         let mut next = 0;
         while let Some(&task_id) = reached.get(next) {
@@ -120,9 +131,14 @@ impl EngineCore for FakeApp {
         false
     }
 
-    fn plan_pass(&self, input: PassInput<'_>, room: &mut ColumnRoom<'_>) -> Result<Vec<CoreIntent>> {
+    fn plan_pass(
+        &self,
+        input: PassInput<'_>,
+        room: &mut ColumnRoom<'_>,
+    ) -> Result<Vec<CoreIntent>> {
         let recorded = self.engine.plans.borrow_mut().pop_front();
-        let recorded = recorded.unwrap_or_else(|| panic!("the original plans nothing for {input:?}"));
+        let recorded =
+            recorded.unwrap_or_else(|| panic!("the original plans nothing for {input:?}"));
         let mut rooms = Vec::new();
         for asked in recorded[1]["rooms"].as_array().unwrap() {
             let (project_id, column_id) = (asked[0].as_str().unwrap(), asked[1].as_str().unwrap());
@@ -145,9 +161,15 @@ impl EngineCore for FakeApp {
 }
 
 impl ColumnLimits for FakeApp {
-    fn room(&self, column: &Swimlane, capped: &[CappedColumnTask], claimed: &HashSet<String>) -> f64 {
-        let holds =
-            |task: &&CappedColumnTask| task.swimlane_id == column.id && claimed.contains(&task.task_id);
+    fn room(
+        &self,
+        column: &Swimlane,
+        capped: &[CappedColumnTask],
+        claimed: &HashSet<String>,
+    ) -> f64 {
+        let holds = |task: &&CappedColumnTask| {
+            task.swimlane_id == column.id && claimed.contains(&task.task_id)
+        };
         let limit = column.max_agents.map_or(f64::INFINITY, |limit| limit.get());
         capped
             .iter()
@@ -184,7 +206,11 @@ impl EventLoop for FakeApp {
     }
 
     fn precise_ms(&self) -> f64 {
-        if self.engine.is_pass_over.replace(!self.engine.is_pass_over.get()) {
+        if self
+            .engine
+            .is_pass_over
+            .replace(!self.engine.is_pass_over.get())
+        {
             let took = self.turns.next("passMs").and_then(|took| took.as_f64());
             self.engine
                 .precise_ms

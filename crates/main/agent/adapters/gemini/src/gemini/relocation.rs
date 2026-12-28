@@ -92,7 +92,11 @@ impl Mover<'_> {
 
     /// `readProjectsRegistry()`: the folder's name of each project.
     fn registry(&self) -> IndexMap<String, String> {
-        let text = self.machine.disk.read_text(&self.path(&["projects.json"])).ok();
+        let text = self
+            .machine
+            .disk
+            .read_text(&self.path(&["projects.json"]))
+            .ok();
         let file = text.as_deref().and_then(parse_record).unwrap_or_default();
         let projects = object(&file, "projects").map(js::in_property_order);
         let projects = projects.into_iter().flatten();
@@ -148,13 +152,16 @@ impl Mover<'_> {
     /// `rewriteProjectRootMarker(...)`: the file in a project's folder that says whose it is.
     fn rewrite_marker(&self, path: &str, pair: &RelocationPathPair) {
         let (disk, platform) = (&*self.machine.disk, self.machine.platform);
-        let Ok(content) = disk.read_text(path) else { return };
+        let Ok(content) = disk.read_text(path) else {
+            return;
+        };
         let marked = js::trim(&content);
         let (old, new) = (
             platform.resolve(&[&pair.old_absolute]),
             platform.resolve(&[&pair.new_absolute]),
         );
-        let Some(moved) = replace_path_prefix(marked, &old, &new, platform).filter(|path| !path.is_empty())
+        let Some(moved) =
+            replace_path_prefix(marked, &old, &new, platform).filter(|path| !path.is_empty())
         else {
             return;
         };
@@ -171,7 +178,11 @@ impl Mover<'_> {
     ///
     /// Kept from the original: only `projects` is written back, so any other member of the file is lost, and so is a
     /// project whose name is no text.
-    fn rewrite_registry(&self, registry: &IndexMap<String, String>, moved: &IndexMap<String, MovedProject>) {
+    fn rewrite_registry(
+        &self,
+        registry: &IndexMap<String, String>,
+        moved: &IndexMap<String, MovedProject>,
+    ) {
         let mut rebuilt = Record::new();
         for (path, slug) in registry {
             let (path, slug) = match moved.get(path) {
@@ -179,7 +190,9 @@ impl Mover<'_> {
                 Some(project) => (&project.key, &project.slug),
                 None => (path, slug),
             };
-            rebuilt.entry(path.clone()).or_insert_with(|| slug.clone().into());
+            rebuilt
+                .entry(path.clone())
+                .or_insert_with(|| slug.clone().into());
         }
         let contents = js::stringify_pretty(&json!({ "projects": rebuilt }));
         atomic_write_file_with_backup(
@@ -206,7 +219,10 @@ impl Mover<'_> {
         for (folder, level) in js::in_property_order(&entries) {
             let moved = moved_to(folder);
             has_moved |= moved.is_some();
-            if moved.as_ref().is_some_and(|moved| entries.contains_key(moved)) {
+            if moved
+                .as_ref()
+                .is_some_and(|moved| entries.contains_key(moved))
+            {
                 continue;
             }
             rebuilt

@@ -18,10 +18,14 @@ use kangentic_i18n::Locale;
 use kangentic_shared_types::{ActivityState, TranscriptEntry, TranscriptSource};
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_board::kanban_board::KanbanBoard;
-use kangentic_ui_common::data_table::{ColumnAlign, DataTable, DataTableColumn, SortValue, TableFn};
+use kangentic_ui_common::data_table::{
+    ColumnAlign, DataTable, DataTableColumn, SortValue, TableFn,
+};
 use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
 use kangentic_ui_common::outside::use_outside_provider;
-use kangentic_ui_conversation::conversation::conversation_view::{ConversationView, InitialPosition};
+use kangentic_ui_conversation::conversation::conversation_view::{
+    ConversationView, InitialPosition,
+};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::input::BrowserInput;
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
@@ -77,8 +81,9 @@ fn prepare(kind: &str, text: &str) {
         _ => {
             let mut turns: Vec<TranscriptEntry> = read(text);
             let later = turns.split_off(turns.len() - 1);
-            let shared =
-                |turns: Vec<TranscriptEntry>| Shared::new(turns.into_iter().map(Shared::new).collect());
+            let shared = |turns: Vec<TranscriptEntry>| {
+                Shared::new(turns.into_iter().map(Shared::new).collect())
+            };
             What::Conversation(shared(turns), shared(later))
         }
     };
@@ -118,7 +123,9 @@ fn change(how: &str) {
         }
         query => {
             let query = query.trim_start_matches("search ").to_owned();
-            page.board.store().set(|board| board.board_search_query = query);
+            page.board
+                .store()
+                .set(|board| board.board_search_query = query);
         }
     }
 }
@@ -152,7 +159,9 @@ fn main() {
     // `?language=de`. Without it the compiler leaves out every language but English, and the page is smaller than the
     // app's.
     let address = web_sys::window().unwrap().location().search().unwrap();
-    let language = address.strip_prefix("?language=").and_then(Locale::from_code);
+    let language = address
+        .strip_prefix("?language=")
+        .and_then(Locale::from_code);
     kangentic_i18n::set_language(language.unwrap_or(Locale::En));
     dioxus::launch(Speed);
 }
@@ -217,7 +226,11 @@ fn BoardAround(data: Shared<Value>) -> Element {
 #[component]
 fn Table(rows: Shared<Vec<Shared<Row>>>) -> Element {
     let columns = use_hook(|| {
-        let name = DataTableColumn::new("name", "Name", |row: &Shared<Row>| rsx! { {row.name.clone()} });
+        let name = DataTableColumn::new(
+            "name",
+            "Name",
+            |row: &Shared<Row>| rsx! { {row.name.clone()} },
+        );
         let amount = DataTableColumn::new("amount", "Amount", |row: &Shared<Row>| {
             let amount = row
                 .amount

@@ -5,7 +5,8 @@ use std::ops::ControlFlow;
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_agent_launch::conversation::{
-    CallWindow, ToolCallCursor, ToolCallCursors, ToolCallEntry, stream_jsonl_records, tool_call_timestamp_ms,
+    CallWindow, ToolCallCursor, ToolCallCursors, ToolCallEntry, stream_jsonl_records,
+    tool_call_timestamp_ms,
 };
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_types::{Number, TranscriptToolCounts, TranscriptUsage};
@@ -64,8 +65,14 @@ impl Default for ToolCalls {
 impl ToolCalls {
     /// `parseQwenTranscriptToolCounts(filePath, sinceMs, untilMs)`
     #[must_use]
-    pub fn counts(&self, disk: &dyn Disk, path: &str, window: CallWindow) -> Option<TranscriptToolCounts> {
-        self.0.read(disk, path, |cursor| cursor.tool_counts_in(window))
+    pub fn counts(
+        &self,
+        disk: &dyn Disk,
+        path: &str,
+        window: CallWindow,
+    ) -> Option<TranscriptToolCounts> {
+        self.0
+            .read(disk, path, |cursor| cursor.tool_counts_in(window))
     }
 
     /// `parseQwenTranscriptToolResultTokens(filePath, sinceMs, untilMs)`: an estimate for each tool.

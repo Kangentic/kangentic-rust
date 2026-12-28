@@ -36,12 +36,21 @@ pub(crate) fn theme_choice(config: &AppConfig) -> ThemeChoice {
 
 /// A theme nobody knows counts as a light one, as in the original.
 fn is_dark(theme: &Theme) -> bool {
-    theme.known().is_some_and(|theme| theme.base() == ThemeBase::Dark)
+    theme
+        .known()
+        .is_some_and(|theme| theme.base() == ThemeBase::Dark)
 }
 
 /// Puts the theme on its own side of the pair that follows the system.
 fn pair_patch_for(theme: &Theme) -> ConfigPatch {
-    change(if is_dark(theme) { "themeDark" } else { "themeLight" }, theme)
+    change(
+        if is_dark(theme) {
+            "themeDark"
+        } else {
+            "themeLight"
+        },
+        theme,
+    )
 }
 
 /// What is saved now where this theme would go.
@@ -164,7 +173,8 @@ impl Preview {
     fn clear_unless_pending(&self) {
         let state = self.configs.get();
         let is_pending = state.theme_preview.is_some_and(|shown| {
-            self.last_commit.get() == Some(shown) && *committed_value_for(&state.config, shown) != shown
+            self.last_commit.get() == Some(shown)
+                && *committed_value_for(&state.config, shown) != shown
         });
         if !is_pending {
             self.show(None);
@@ -282,7 +292,12 @@ fn next_by_initial(themes: &[NamedTheme], from: usize, letter: &str) -> Option<u
 
 /// Where a key goes from the tile at `active`. `None` for a key the grid leaves alone, and for a letter no
 /// theme starts with.
-fn next_index(themes: &[NamedTheme], active: usize, key: &Key, modifiers: Modifiers) -> Option<usize> {
+fn next_index(
+    themes: &[NamedTheme],
+    active: usize,
+    key: &Key,
+    modifiers: Modifiers,
+) -> Option<usize> {
     let count = themes.len();
     match key {
         Key::ArrowRight => Some((active + 1) % count),
@@ -325,7 +340,8 @@ fn RadioGrid(
     let on_key_down = {
         let (ordered, grid) = (ordered.clone(), grid.clone());
         move |event: KeyboardEvent| {
-            let Some(next) = next_index(&ordered, active_index, &event.key(), event.modifiers()) else {
+            let Some(next) = next_index(&ordered, active_index, &event.key(), event.modifiers())
+            else {
                 return;
             };
             event.prevent_default();

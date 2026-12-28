@@ -13,7 +13,9 @@ use kangentic_ui_terminal::open::{
     FileDrop, TerminalControl, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
 };
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_text::terminal_find::{FindDirection, FindResults, TerminalBufferReach, TerminalFind};
+use kangentic_ui_utils_text::terminal_find::{
+    FindDirection, FindResults, TerminalBufferReach, TerminalFind,
+};
 use serde_json::{Value, json};
 use web_sys::HtmlElement;
 
@@ -259,7 +261,11 @@ impl TerminalFind for PlayedFind {
     fn find(&self, query: &str, direction: FindDirection) {
         self.play.hear(json!(["find", query, direction]));
         if let Some(results) = self.play.results(query) {
-            self.play.on_results.now().iter().for_each(|call| call(results));
+            self.play
+                .on_results
+                .now()
+                .iter()
+                .for_each(|call| call(results));
         }
     }
 
@@ -277,7 +283,10 @@ impl TerminalFind for PlayedFind {
 
     fn open_history(&self) -> LocalBoxFuture<'static, bool> {
         self.play.hear(json!(["openHistory"]));
-        let answer = self.play.main.answer::<bool>("terminal.openHistory", json!([]));
+        let answer = self
+            .play
+            .main
+            .answer::<bool>("terminal.openHistory", json!([]));
         Box::pin(async move {
             match answer {
                 Some(answer) => answer.await.unwrap_or(false),
@@ -339,7 +348,10 @@ pub fn use_played_terminal(play: &Rc<TerminalPlay>, options: TerminalOptions) ->
             settles: RefCell::default(),
         })
     });
-    UsedTerminal { terminal, made_with }
+    UsedTerminal {
+        terminal,
+        made_with,
+    }
 }
 
 /// `useTerminalRefit`

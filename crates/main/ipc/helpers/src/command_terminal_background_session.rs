@@ -123,7 +123,9 @@ pub async fn settle_command_terminal_resume(
     };
     let short_id = js::first_units(agent_session_id, 8);
     match resolving.await {
-        Ok(resolved) if resolved != agent_session_id && is_plausible_agent_session_id(&resolved) => {
+        Ok(resolved)
+            if resolved != agent_session_id && is_plausible_agent_session_id(&resolved) =>
+        {
             tracing::info!(
                 "[COMMAND_TERMINAL] {short_id} moved into a background session and took no turn there, so it resumes as {}, the conversation it continued.",
                 js::first_units(&resolved, 8)
@@ -132,7 +134,10 @@ pub async fn settle_command_terminal_resume(
         }
         Ok(_) => agent_session_id.to_owned(),
         Err(error) => {
-            warn(&format!("could not resolve which id resumes {short_id}"), &error);
+            warn(
+                &format!("could not resolve which id resumes {short_id}"),
+                &error,
+            );
             agent_session_id.to_owned()
         }
     }
@@ -181,7 +186,11 @@ impl EndedCommandTerminals {
         stop_command_terminal_background_session(&*self.accounts, &conversation).await;
     }
 
-    async fn cli_path(&self, agent: &dyn ServiceAgent, cwd: &str) -> Result<Option<String>, Failure> {
+    async fn cli_path(
+        &self,
+        agent: &dyn ServiceAgent,
+        cwd: &str,
+    ) -> Result<Option<String>, Failure> {
         let config = self.settings.effective(cwd);
         let chosen = config.agent.cli_paths.get(agent.name()).cloned().flatten();
         let detection = agent.detect(chosen.as_deref()).await?;

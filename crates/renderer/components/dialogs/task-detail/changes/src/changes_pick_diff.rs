@@ -87,20 +87,21 @@ pub fn align_diff_lines<'a>(
     let modified_lines = split_lines(modified);
     let mut aligned = Vec::new();
     let (mut original_at, mut modified_at) = (1, 1);
-    let push_unchanged = |aligned: &mut Vec<AlignedLine<'a>>, from: (usize, usize), until: (usize, usize)| {
-        let (mut original_at, mut modified_at) = from;
-        while original_at <= until.0 && modified_at <= until.1 {
-            aligned.push(AlignedLine {
-                kind: ' ',
-                original_line: Some(original_at),
-                modified_line: Some(modified_at),
-                text: line_at(&modified_lines, modified_at),
-            });
-            original_at += 1;
-            modified_at += 1;
-        }
-        (original_at, modified_at)
-    };
+    let push_unchanged =
+        |aligned: &mut Vec<AlignedLine<'a>>, from: (usize, usize), until: (usize, usize)| {
+            let (mut original_at, mut modified_at) = from;
+            while original_at <= until.0 && modified_at <= until.1 {
+                aligned.push(AlignedLine {
+                    kind: ' ',
+                    original_line: Some(original_at),
+                    modified_line: Some(modified_at),
+                    text: line_at(&modified_lines, modified_at),
+                });
+                original_at += 1;
+                modified_at += 1;
+            }
+            (original_at, modified_at)
+        };
     let mut sorted = changes.to_vec();
     sorted.sort_by_key(|change| {
         (
@@ -111,7 +112,13 @@ pub fn align_diff_lines<'a>(
     for change in sorted {
         let has_original = change.original_end_line_number > 0;
         let has_modified = change.modified_end_line_number > 0;
-        let above = |start: usize, has_lines: bool| if has_lines { start.saturating_sub(1) } else { start };
+        let above = |start: usize, has_lines: bool| {
+            if has_lines {
+                start.saturating_sub(1)
+            } else {
+                start
+            }
+        };
         let until = (
             above(change.original_start_line_number, has_original),
             above(change.modified_start_line_number, has_modified),
@@ -168,7 +175,12 @@ pub fn pick_label(pick: LinePick) -> String {
 
 /// The picked lines as a diff, with the removed lines among them. Empty for a pick past the end.
 #[must_use]
-pub fn build_pick_diff(original: &str, modified: &str, changes: &[PickLineChange], pick: LinePick) -> String {
+pub fn build_pick_diff(
+    original: &str,
+    modified: &str,
+    changes: &[PickLineChange],
+    pick: LinePick,
+) -> String {
     let aligned = align_diff_lines(original, modified, changes);
     let is_picked = |entry: &AlignedLine| {
         let line = match pick.side {

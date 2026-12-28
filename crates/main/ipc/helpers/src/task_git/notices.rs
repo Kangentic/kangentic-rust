@@ -92,13 +92,19 @@ impl SpawnNotices {
             return;
         }
         self.warned.borrow_mut().insert(key, now);
-        self.window
-            .spawn_warning(&task.id, warning.message, project_id.as_deref(), warning.kind);
+        self.window.spawn_warning(
+            &task.id,
+            warning.message,
+            project_id.as_deref(),
+            warning.kind,
+        );
     }
 }
 
 impl fmt::Debug for SpawnNotices {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SpawnNotices").finish_non_exhaustive()
+        formatter
+            .debug_struct("SpawnNotices")
+            .finish_non_exhaustive()
     }
 }

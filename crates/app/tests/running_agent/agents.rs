@@ -7,7 +7,9 @@
 
 use std::io::Write as _;
 
-use kangentic_artifact_viewer::bridge::messages::{config, mcp_server, sessions, task_detail_ownership};
+use kangentic_artifact_viewer::bridge::messages::{
+    config, mcp_server, sessions, task_detail_ownership,
+};
 #[cfg(unix)]
 use kangentic_artifact_viewer::bridge::messages::{leftover_processes, own};
 use kangentic_core_link::{Follower, JoinFrom, SnapshotOf};
@@ -41,10 +43,18 @@ fn runs(process_id: u64) -> bool {
 }
 
 /// The state of a task's newest session, and who paused it.
-fn session_of(core: &AgentRun, project_id: &str, task_id: &str) -> Option<(String, Option<String>)> {
-    let file = core.folder.path().join(format!("data/projects/{project_id}.db"));
+fn session_of(
+    core: &AgentRun,
+    project_id: &str,
+    task_id: &str,
+) -> Option<(String, Option<String>)> {
+    let file = core
+        .folder
+        .path()
+        .join(format!("data/projects/{project_id}.db"));
     let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-    let sql = "SELECT status, suspended_by FROM sessions WHERE task_id = ? ORDER BY rowid DESC LIMIT 1";
+    let sql =
+        "SELECT status, suspended_by FROM sessions WHERE task_id = ? ORDER BY rowid DESC LIMIT 1";
     database
         .query_row(sql, [task_id], |row| Ok((row.get(0)?, row.get(1)?)))
         .ok()
@@ -65,7 +75,11 @@ async fn terminals(core: &AgentRun) -> Vec<Value> {
 /// The file that Claude keeps a conversation of this project in.
 pub(super) fn conversation_file(core: &AgentRun, project: &str, conversation: &str) -> PathBuf {
     let kept_in = project.replace(|sign: char| !sign.is_ascii_alphanumeric(), "-");
-    let folder = core.folder.path().join("home/.claude/projects").join(kept_in);
+    let folder = core
+        .folder
+        .path()
+        .join("home/.claude/projects")
+        .join(kept_in);
     fs::create_dir_all(&folder).unwrap();
     folder.join(format!("{conversation}.jsonl"))
 }
@@ -120,7 +134,10 @@ pub(super) async fn type_in_terminal(core: &AgentRun, session_id: &str, typed: &
 #[cfg(unix)]
 async fn type_into(core: &AgentRun, session_id: &str, typed: &str) {
     type_in_terminal(core, session_id, typed).await;
-    until("it has been read", LIMIT, || core.has_read(typed.trim_end())).await;
+    until("it has been read", LIMIT, || {
+        core.has_read(typed.trim_end())
+    })
+    .await;
 }
 
 #[cfg(unix)]
@@ -144,7 +161,9 @@ async fn a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_i
         let [terminal] = &terminals(&core).await[..] else {
             return None;
         };
-        terminal["agentSessionId"].is_string().then(|| terminal.clone())
+        terminal["agentSessionId"]
+            .is_string()
+            .then(|| terminal.clone())
     })
     .await;
     // A conversation nobody wrote in is not worth keeping.
@@ -160,7 +179,10 @@ async fn a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_i
 
     let hosts = hosts_of(&core);
     assert_eq!(hosts.len(), 1, "{hosts:?}");
-    let killed = Command::new("kill").args(["-KILL", &hosts[0]]).status().unwrap();
+    let killed = Command::new("kill")
+        .args(["-KILL", &hosts[0]])
+        .status()
+        .unwrap();
     assert!(killed.success());
 
     let after = found("the terminal is back", async || {
@@ -181,7 +203,9 @@ async fn a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_i
     let others = hosts_of(&core);
     assert!(others.len() == 1 && others != hosts, "{others:?}");
     let asked = json!({ "projectId": project.id });
-    let earlier = core.send::<sessions::ListCommandTerminalHistory>(asked).await;
+    let earlier = core
+        .send::<sessions::ListCommandTerminalHistory>(asked)
+        .await;
     let earlier = serde_json::to_string(&earlier).unwrap();
     assert!(!earlier.contains(conversation), "{earlier}");
     core.finish_run().await;
@@ -225,7 +249,8 @@ async fn a_shell_that_is_ready_becomes_the_next_command_terminal_or_ends_with_th
         .await;
     let starts = core.folder.path().join(STARTS);
     // The app has asked the agent for its version before. Only a start of it has settings.
-    let runs_agent = || fs::read_to_string(&starts).is_ok_and(|starts| starts.contains("--settings"));
+    let runs_agent =
+        || fs::read_to_string(&starts).is_ok_and(|starts| starts.contains("--settings"));
     until("the agent runs", LIMIT, runs_agent).await;
     let took = asked.elapsed();
     assert!(took < PROFILE_TAKES, "it waited for a profile: {took:?}");
@@ -241,7 +266,10 @@ async fn a_shell_that_is_ready_becomes_the_next_command_terminal_or_ends_with_th
     assert!(runs(second));
     core.finish_run().await;
     until("the second shell has ended", LIMIT, || !runs(second)).await;
-    assert!(!runs(shells()[0]), "the terminal's own shell outlived the app");
+    assert!(
+        !runs(shells()[0]),
+        "the terminal's own shell outlived the app"
+    );
 }
 
 #[tokio::test]
@@ -254,7 +282,8 @@ async fn an_agent_that_waits_is_paused_unless_its_task_is_open_in_a_window() {
     core.send::<config::Set>(json!({ "config": agent })).await;
 
     let open = core.working_task().await;
-    let shows = json!({ "host": "board", "entries": [{ "projectId": project.id, "taskId": open.id }] });
+    let shows =
+        json!({ "host": "board", "entries": [{ "projectId": project.id, "taskId": open.id }] });
     core.send::<task_detail_ownership::SyncOwned>(shows).await;
     let closed = core.working_task().await;
     let running = Some(("running".to_owned(), None));
@@ -320,7 +349,10 @@ async fn a_process_that_an_agent_left_is_reported_and_stop_ends_it() {
     };
     assert_eq!(serde_json::to_value(row.pid).unwrap(), json!(process_id));
     assert_eq!((&row.task_id, &row.task_title), (&task.id, &task.title));
-    assert_eq!((row.outcome, row.reason), (LeftoverProcessOutcome::Kept, None));
+    assert_eq!(
+        (row.outcome, row.reason),
+        (LeftoverProcessOutcome::Kept, None)
+    );
 
     let check = async || {
         let asked = json!({ "processIds": [row.id, "one that nobody reported"] });
@@ -332,7 +364,10 @@ async fn a_process_that_an_agent_left_is_reported_and_stop_ends_it() {
     };
     assert_eq!(check().await, Vec::<String>::new());
     // Only what was reported can be stopped, and never by its number.
-    assert_eq!(stop(&process_id.to_string()).await, LeftoverStopOutcome::Ended);
+    assert_eq!(
+        stop(&process_id.to_string()).await,
+        LeftoverStopOutcome::Ended
+    );
     assert!(runs(process_id));
 
     assert_eq!(stop(&row.id).await, LeftoverStopOutcome::Stopped);
@@ -347,14 +382,20 @@ async fn a_process_that_an_agent_left_is_reported_and_stop_ends_it() {
 #[ignore = "needs the VM"]
 async fn the_failed_checks_of_a_pull_request_are_typed_into_the_agent() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
-    let ((pull_request, found), (checks, _)) = (recorded("github-pull-request"), recorded("github-checks"));
+    let ((pull_request, found), (checks, _)) =
+        (recorded("github-pull-request"), recorded("github-checks"));
     write_gh(core.folder.path(), &pull_request, &checks);
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     // Nobody answers there, so nothing of this reaches the real host.
     for words in [
         &["init", "--quiet", "--template="][..],
         &["config", "http.proxy", "http://127.0.0.1:9"],
-        &["remote", "add", "origin", "https://github.com/owner/repo.git"],
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/owner/repo.git",
+        ],
     ] {
         git_in(&project.path, words);
     }
@@ -363,7 +404,10 @@ async fn the_failed_checks_of_a_pull_request_are_typed_into_the_agent() {
     core.send::<tasks::Update>(json!({ "input": input, "projectId": null }))
         .await;
     let conversations = core.folder.path().join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
 
     let sent = core
         .send::<tasks::SendPrChecks>(json!({ "taskId": task.id, "projectId": null }))
@@ -381,7 +425,11 @@ async fn the_failed_checks_of_a_pull_request_are_typed_into_the_agent() {
         read.contains("PR #7 ") && read.contains("1 failed check."),
         "{read}"
     );
-    assert_eq!(read.matches("<failed_check name=\"lint\">").count(), 1, "{read}");
+    assert_eq!(
+        read.matches("<failed_check name=\"lint\">").count(),
+        1,
+        "{read}"
+    );
     core.finish_run().await;
 }
 
@@ -392,10 +440,17 @@ async fn the_sidebar_hears_that_an_agent_is_paused_and_that_it_runs_again() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let mut pushes = core.window.follow::<Pushes>().await.unwrap();
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
-    assert!(core.send::<projects::PausedTasks>(json!({})).await.is_empty());
+    assert!(
+        core.send::<projects::PausedTasks>(json!({}))
+            .await
+            .is_empty()
+    );
     let task = core.working_task().await;
     let conversations = core.folder.path().join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
 
     let asked = json!({ "taskId": task.id, "projectId": null });
     core.send::<sessions::Suspend>(asked.clone()).await;
@@ -491,18 +546,23 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
     let of_session = json!({ "sessionId": id });
     let of_task = json!({ "projectId": project.id, "taskId": task.id });
     let reason = async || {
-        let reason = core.send::<sessions::GetActivityReason>(of_session.clone()).await;
+        let reason = core
+            .send::<sessions::GetActivityReason>(of_session.clone())
+            .await;
         serde_json::to_value(reason).unwrap()
     };
 
     // The find bar opens the agent's own view, and leaves it.
     found("the view opens", async || {
-        let opened = core.send::<sessions::OpenHistoryView>(of_session.clone()).await;
+        let opened = core
+            .send::<sessions::OpenHistoryView>(of_session.clone())
+            .await;
         (serde_json::to_value(opened).unwrap() == json!("opened")).then_some(())
     })
     .await;
     assert!(core.has_read("\u{f}["));
-    core.send::<sessions::CloseHistoryView>(of_session.clone()).await;
+    core.send::<sessions::CloseHistoryView>(of_session.clone())
+        .await;
     until("the agent is back", LIMIT, || core.has_read("\u{f}[\u{f}")).await;
 
     // Its first turn is over. The next one never says that it ended, as after Ctrl+C.
@@ -535,7 +595,9 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
         (reason["kind"] == json!("tool") && reason["currentTool"] == json!("Bash")).then_some(())
     })
     .await;
-    let numbers = core.send::<sessions::GetActivityStats>(of_session.clone()).await;
+    let numbers = core
+        .send::<sessions::GetActivityStats>(of_session.clone())
+        .await;
     let numbers = serde_json::to_value(numbers).unwrap();
     assert_eq!(numbers["sessionId"], json!(id), "{numbers}");
     assert_eq!(
@@ -545,7 +607,9 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
     );
     say(json!({ "ts": now() as u64, "type": "tool_end", "tool": "Bash", "toolId": "t" }));
     found("the call is counted", async || {
-        let calls = core.send::<sessions::GetToolBreakdown>(of_session.clone()).await;
+        let calls = core
+            .send::<sessions::GetToolBreakdown>(of_session.clone())
+            .await;
         let calls = serde_json::to_value(calls).unwrap();
         (calls[0]["toolName"] == json!("Bash") && calls[0]["callCount"] == json!(1)).then_some(())
     })
@@ -554,7 +618,8 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
     // Nothing of these is typed, and only the interrupt ends the turn.
     let read = fs::read_to_string(&core.read).unwrap();
     let settling = Duration::from_secs(1);
-    core.send::<sessions::ResetTerminal>(of_session.clone()).await;
+    core.send::<sessions::ResetTerminal>(of_session.clone())
+        .await;
     sleep(settling).await;
     assert_ne!(reason().await["kind"], json!("idle"));
     core.send::<sessions::NotifyUserInterrupt>(of_session.clone())
@@ -577,7 +642,9 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
         "assistant",
         "The door is fixed.",
     );
-    let last = core.send::<sessions::GetTaskLastMessage>(of_task.clone()).await;
+    let last = core
+        .send::<sessions::GetTaskLastMessage>(of_task.clone())
+        .await;
     assert_eq!(
         serde_json::to_value(last).unwrap()["text"],
         json!("The door is fixed.")
@@ -652,7 +719,10 @@ async fn a_column_shows_a_notice_on_the_desktop_and_a_task_that_is_done_runs_the
     let notice = asked_of_the_window(&mut asks, "showNotice").await;
     assert_eq!(
         (&notice["title"], &notice["body"]),
-        (&json!(format!("Look at {}", task.title)), &json!("It is ready.")),
+        (
+            &json!(format!("Look at {}", task.title)),
+            &json!("It is ready.")
+        ),
         "{notice}"
     );
     let stopped = Path::new(&project.path).join("stopped.txt");
@@ -693,7 +763,10 @@ async fn a_path_that_an_agent_printed_is_shown_in_its_folder() {
         let asked = json!({ "sessionId": session, "printedPath": name });
         assert_eq!(core.send::<sessions::RevealLinkPath>(asked).await, is_there);
     }
-    assert_eq!(asked_of_the_window(&mut asks, "revealPath").await, json!(file));
+    assert_eq!(
+        asked_of_the_window(&mut asks, "revealPath").await,
+        json!(file)
+    );
     core.finish_run().await;
 }
 

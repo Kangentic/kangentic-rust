@@ -6,15 +6,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_agent_core::project_context::AppAgents;
-use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call};
+use kangentic_retrieval_index::calls::{
+    CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call,
+};
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, RemoteTargets, collect_remote_targets,
 };
 use kangentic_shared_types::{
     ConversationSessionMeta, Number, StringEnum, TranscriptGetRequest, TranscriptGetResponse,
-    TranscriptLocateRequest, TranscriptLocateResponse, TranscriptPageDirection, TranscriptPageRequest,
-    TranscriptPageResponse, TranscriptPageUnavailableReason, TranscriptSource, TranscriptTimelineRequest,
-    TranscriptTimelineResponse, TranscriptUnavailableReason,
+    TranscriptLocateRequest, TranscriptLocateResponse, TranscriptPageDirection,
+    TranscriptPageRequest, TranscriptPageResponse, TranscriptPageUnavailableReason,
+    TranscriptSource, TranscriptTimelineRequest, TranscriptTimelineResponse,
+    TranscriptUnavailableReason,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -171,7 +174,11 @@ impl TranscriptMessages {
     }
 
     /// Reports a read that failed, and gives the reason for the page.
-    fn unavailable(&self, error: &CallError, step: &'static str) -> TranscriptPageUnavailableReason {
+    fn unavailable(
+        &self,
+        error: &CallError,
+        step: &'static str,
+    ) -> TranscriptPageUnavailableReason {
         self.reports.report(
             HANDLER_STEP,
             error,
@@ -232,9 +239,9 @@ impl TranscriptMessages {
         let project_id = self.project_of(request);
         let Some((project_id, request)) = project_id.zip(page_request(request)) else {
             let reason = TranscriptPageUnavailableReason::NotFound;
-            return Ok(serde_json::to_string(&TranscriptPageResponse::Unavailable {
-                reason,
-            })?);
+            return Ok(serde_json::to_string(
+                &TranscriptPageResponse::Unavailable { reason },
+            )?);
         };
         let read = ReadTranscriptPage {
             project_id,
@@ -245,9 +252,9 @@ impl TranscriptMessages {
             Ok(page) => Ok(page),
             Err(error) => {
                 let reason = self.unavailable(&error, "page_read");
-                Ok(serde_json::to_string(&TranscriptPageResponse::Unavailable {
-                    reason,
-                })?)
+                Ok(serde_json::to_string(
+                    &TranscriptPageResponse::Unavailable { reason },
+                )?)
             }
         }
     }
@@ -270,9 +277,9 @@ impl TranscriptMessages {
             Ok(found) => Ok(found),
             Err(error) => {
                 let reason = self.unavailable(&error, "locate_read");
-                Ok(serde_json::to_string(&TranscriptLocateResponse::Unavailable {
-                    reason,
-                })?)
+                Ok(serde_json::to_string(
+                    &TranscriptLocateResponse::Unavailable { reason },
+                )?)
             }
         }
     }

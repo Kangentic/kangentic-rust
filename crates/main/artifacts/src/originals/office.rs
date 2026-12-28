@@ -95,7 +95,11 @@ pub enum Unit {
 
 /// A piece of a document, in reading order.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum OfficeBlock {
     Heading {
         level: usize,
@@ -143,7 +147,10 @@ pub struct OfficeDocument {
 ///
 /// # Errors
 /// When it is no zip, or has no document in it.
-pub fn office_blocks(format: OfficeFormat, bytes: &[u8]) -> Result<OfficeDocument, OfficeFileError> {
+pub fn office_blocks(
+    format: OfficeFormat,
+    bytes: &[u8],
+) -> Result<OfficeDocument, OfficeFileError> {
     let parts = match format {
         OfficeFormat::Xlsx => excel::excel_parts(bytes)?,
         OfficeFormat::Docx | OfficeFormat::Pptx => unzip_parts(format, bytes, |_| true)?,
@@ -172,7 +179,9 @@ fn merged_runs(runs: Vec<Run>) -> Vec<Run> {
             continue;
         }
         match merged.last_mut() {
-            Some(last) if last.bold == run.bold && last.italic == run.italic && last.href == run.href => {
+            Some(last)
+                if last.bold == run.bold && last.italic == run.italic && last.href == run.href =>
+            {
                 last.text.push_str(&run.text);
             }
             _ => merged.push(run),

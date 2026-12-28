@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use kangentic_agent_common::process::{ChildEvent, Processes, SpawnOptions, SystemProcesses};
-use kangentic_shared_types::{GitActionResult, GitDiffStatus, GitResolveRefFailure, GitResolveRefResult};
+use kangentic_shared_types::{
+    GitActionResult, GitDiffStatus, GitResolveRefFailure, GitResolveRefResult,
+};
 
 use super::*;
 use crate::core::paths::plain;
@@ -56,11 +58,18 @@ impl Desktop {
     pub async fn give_worktree(&self, task: &Task, project: &Path) -> PathBuf {
         let folder = project.join(".kangentic").join("worktrees").join("work");
         let path = folder.display().to_string();
-        git(project, &["worktree", "add", "-q", "-b", "work", &path, "main"]);
+        git(
+            project,
+            &["worktree", "add", "-q", "-b", "work", &path, "main"],
+        );
         let id = task.id.clone();
         let write = move |desk: &Desk| {
             let sql = "UPDATE tasks SET worktree_path = ?1, branch_name = 'work' WHERE id = ?2";
-            let changed = desk.project(None)?.database().execute(sql, [&path, &id]).unwrap();
+            let changed = desk
+                .project(None)?
+                .database()
+                .execute(sql, [&path, &id])
+                .unwrap();
             assert_eq!(changed, 1);
             Ok(())
         };
@@ -100,7 +109,11 @@ async fn git_reaches_a_remote_folder_only_inside_the_test_projects() {
         ],
     );
 
-    let programs = OnlyGit::new(guard, folder.path().join("texts"), Arc::new(SystemProcesses));
+    let programs = OnlyGit::new(
+        guard,
+        folder.path().join("texts"),
+        Arc::new(SystemProcesses),
+    );
     let fetches = async |remote: &Path| {
         git(
             &project,
@@ -166,7 +179,10 @@ async fn a_window_reads_a_repository_and_commits_to_it() {
             files.sort_by_key(|file| file.0);
             assert_eq!(
                 files,
-                [("changed.txt", GitDiffStatus::M), ("new.txt", GitDiffStatus::U)]
+                [
+                    ("changed.txt", GitDiffStatus::M),
+                    ("new.txt", GitDiffStatus::U)
+                ]
             );
 
             let input = json!({ "projectPath": project, "baseBranch": "main", "scope": "working",
@@ -183,10 +199,14 @@ async fn a_window_reads_a_repository_and_commits_to_it() {
             let asked: git::StageFiles =
                 message(json!({ "target": target, "input": input, "projectId": null }));
             window.request(&asked).await.unwrap();
-            assert_eq!(git(checkout, &["diff", "--cached", "--name-only"]), "changed.txt");
+            assert_eq!(
+                git(checkout, &["diff", "--cached", "--name-only"]),
+                "changed.txt"
+            );
 
             let input = json!({ "message": "second", "pushAfter": true });
-            let asked: git::Commit = message(json!({ "target": target, "input": input, "projectId": null }));
+            let asked: git::Commit =
+                message(json!({ "target": target, "input": input, "projectId": null }));
             let done = window.request(&asked).await.unwrap();
             assert!(matches!(done, GitActionResult::Done { .. }), "{done:?}");
             assert_eq!(git(checkout, &["log", "-1", "--format=%s"]), "second");
@@ -260,7 +280,11 @@ async fn a_typed_base_is_checked_before_the_project_is() {
     let long = "é".repeat(1024);
     let too_long = format!("{long}é");
     let cases = [
-        ("", GitResolveRefFailure::Empty, "Type a branch, tag or commit."),
+        (
+            "",
+            GitResolveRefFailure::Empty,
+            "Type a branch, tag or commit.",
+        ),
         (
             " \u{feff}\n",
             GitResolveRefFailure::Empty,
@@ -280,7 +304,10 @@ async fn a_typed_base_is_checked_before_the_project_is() {
     desktop
         .with_window(async |window| {
             let asked: git::ListBranches = message(json!({ "projectId": null }));
-            assert!(window.request(&asked).await.unwrap().is_empty(), "it has no git");
+            assert!(
+                window.request(&asked).await.unwrap().is_empty(),
+                "it has no git"
+            );
             for (typed, expected, text) in cases {
                 for project in [json!(null), json!(""), json!("nobody")] {
                     let asked: git::ResolveRef =

@@ -118,10 +118,17 @@ pub fn handle_spawn_failure(
         attempt,
         input.project_id.clone(),
         iso_text(context.timers.now_ms()),
-        NewSessionState::Failed { start_blocked_reason },
+        NewSessionState::Failed {
+            start_blocked_reason,
+        },
     ));
-    let scrollback = format!("{}{}", failure.previous_scrollback, diagnostic.scrollback_suffix);
-    context.host.init_session(id, scrollback, FAILED_SESSION_COLS);
+    let scrollback = format!(
+        "{}{}",
+        failure.previous_scrollback, diagnostic.scrollback_suffix
+    );
+    context
+        .host
+        .init_session(id, scrollback, FAILED_SESSION_COLS);
     context.sessions.set_buffer_cols(id, FAILED_SESSION_COLS);
     // The row is on the renderer's side before its exit is.
     context.sessions.session_changed(&row);

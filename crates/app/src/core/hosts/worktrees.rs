@@ -68,13 +68,15 @@ const fn ownership(ownership: host::RemoteWorktreeOwnership) -> RemoteWorktreeOw
 
 fn ensured(result: host::EnsureWorktreeResult) -> EnsureWorktreeResult {
     match result {
-        host::EnsureWorktreeResult::Created(created) => EnsureWorktreeResult::Created(WorktreeCreateResult {
-            worktree_path: created.worktree_path,
-            branch_name: created.branch_name,
-            worktree_folder: created.worktree_folder,
-            base_branch: created.base_branch,
-            fork_point_sha: created.fork_point_sha,
-        }),
+        host::EnsureWorktreeResult::Created(created) => {
+            EnsureWorktreeResult::Created(WorktreeCreateResult {
+                worktree_path: created.worktree_path,
+                branch_name: created.branch_name,
+                worktree_folder: created.worktree_folder,
+                base_branch: created.base_branch,
+                fork_point_sha: created.fork_point_sha,
+            })
+        }
         host::EnsureWorktreeResult::Reused => EnsureWorktreeResult::Skipped(WorktreeSkip::Reused),
         host::EnsureWorktreeResult::Skipped(reason) => {
             EnsureWorktreeResult::Skipped(WorktreeSkip::Because(reason))
@@ -197,7 +199,9 @@ pub fn resolver(hosts: HostsLater) -> RemoteWorktreeResolver {
             },
         };
         match found {
-            Ok(worktrees) => worktrees.map(|there| Arc::new(OnHost(there)) as Arc<dyn RemoteWorktreeBackend>),
+            Ok(worktrees) => {
+                worktrees.map(|there| Arc::new(OnHost(there)) as Arc<dyn RemoteWorktreeBackend>)
+            }
             Err(error) => Some(Arc::new(UnknownPlace(error))),
         }
     })

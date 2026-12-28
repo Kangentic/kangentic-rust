@@ -15,8 +15,8 @@ use kangentic_ui_utils_board::keybindings::ClickModifiers;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    AddEventListenerOptions, Document, Element as WebElement, EventTarget, HtmlElement, HtmlTextAreaElement,
-    ResizeObserver, ResizeObserverEntry, ResizeObserverSize, Window,
+    AddEventListenerOptions, Document, Element as WebElement, EventTarget, HtmlElement,
+    HtmlTextAreaElement, ResizeObserver, ResizeObserverEntry, ResizeObserverSize, Window,
 };
 
 #[must_use]
@@ -44,8 +44,12 @@ pub fn now() -> f64 {
 /// Width and height of the window.
 #[must_use]
 pub fn window_size() -> (f64, f64) {
-    let size =
-        |value: Result<JsValue, JsValue>| value.ok().and_then(|value| value.as_f64()).unwrap_or_default();
+    let size = |value: Result<JsValue, JsValue>| {
+        value
+            .ok()
+            .and_then(|value| value.as_f64())
+            .unwrap_or_default()
+    };
     window().map_or((0.0, 0.0), |window| {
         (size(window.inner_width()), size(window.inner_height()))
     })
@@ -335,7 +339,9 @@ impl ElementRef {
     /// value after it made the element, which puts the caret at the end.
     pub fn keep_text_area(&self, event: &MountedEvent) {
         self.keep(event);
-        let area = self.get().filter(|element| focused().as_ref() != Some(element));
+        let area = self
+            .get()
+            .filter(|element| focused().as_ref() != Some(element));
         if let Some(area) = area.and_then(|area| area.dyn_into::<HtmlTextAreaElement>().ok()) {
             // Fails for an input with no text to select, which this is not.
             let _ = area.set_selection_range(0, 0);
@@ -361,12 +367,20 @@ pub fn mounted(event: &MountedEvent) -> Option<WebElement> {
 }
 
 /// Listens on the document before any element does, for as long as `active`.
-pub fn use_document_capture(active: bool, name: &'static str, call: impl FnMut(web_sys::Event) + 'static) {
+pub fn use_document_capture(
+    active: bool,
+    name: &'static str,
+    call: impl FnMut(web_sys::Event) + 'static,
+) {
     use_document_listener(active, name, true, call);
 }
 
 /// Listens on the document after every element, for as long as `active`.
-pub fn use_document_bubble(active: bool, name: &'static str, call: impl FnMut(web_sys::Event) + 'static) {
+pub fn use_document_bubble(
+    active: bool,
+    name: &'static str,
+    call: impl FnMut(web_sys::Event) + 'static,
+) {
     use_document_listener(active, name, false, call);
 }
 
@@ -380,8 +394,9 @@ fn use_document_listener(
     let listener = use_hook(|| Rc::new(RefCell::new(None::<Listener>)));
     use_effect(use_reactive!(|active| {
         let document = document().filter(|_| active);
-        *listener.borrow_mut() = document
-            .map(|document| Listener::new(&document, name, is_capture, move |event| call.call(event)));
+        *listener.borrow_mut() = document.map(|document| {
+            Listener::new(&document, name, is_capture, move |event| call.call(event))
+        });
     }));
 }
 
@@ -393,7 +408,9 @@ pub fn use_selection_change(field: &ElementRef, mut changed: impl FnMut() + 'sta
     let mut check = {
         let field = field.clone();
         move || {
-            let field = field.get().filter(|field| focused().as_ref() == Some(field));
+            let field = field
+                .get()
+                .filter(|field| focused().as_ref() == Some(field));
             let Some(field) = field.filter(|_| !is_pressed()) else {
                 return;
             };
@@ -434,7 +451,10 @@ pub fn use_outside_press<const COUNT: usize>(
     let inside = inside.map(Clone::clone);
     use_document_capture(active, "mousedown", move |event| {
         let target = target_node(&event);
-        if !inside.iter().any(|element| element.contains(target.as_ref())) {
+        if !inside
+            .iter()
+            .any(|element| element.contains(target.as_ref()))
+        {
             close();
         }
     });
@@ -486,7 +506,9 @@ pub fn all_in(element: &WebElement, selector: &str) -> Vec<WebElement> {
 #[must_use]
 pub fn scroll_offset(element: &WebElement, name: &str) -> f64 {
     let offset = js_sys::Reflect::get(element, &name.into()).ok();
-    offset.and_then(|offset| offset.as_f64()).unwrap_or_default()
+    offset
+        .and_then(|offset| offset.as_f64())
+        .unwrap_or_default()
 }
 
 /// Scrolls one element to where the other is.
@@ -511,7 +533,10 @@ pub fn start_animations_together(element: &WebElement) {
     let ask = js_sys::Reflect::get(&element, &"getAnimations".into()).ok();
     let list = ask.and_then(|ask| ask.dyn_ref::<js_sys::Function>()?.call0(&element).ok());
     let start_time = JsValue::from("startTime");
-    for animation in list.iter().flat_map(|list| js_sys::Array::from(list).to_vec()) {
+    for animation in list
+        .iter()
+        .flat_map(|list| js_sys::Array::from(list).to_vec())
+    {
         let started = js_sys::Reflect::get(&animation, &start_time).ok();
         if started.and_then(|started| started.as_f64()) != Some(0.0) {
             // Fails only on a frozen object, which an animation is not.

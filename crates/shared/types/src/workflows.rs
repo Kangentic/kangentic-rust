@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{Number, OrUnknown, PermissionMode, PlanApproval, Session, SuspendedBy, Task, TaskRunMode};
+use crate::{
+    Number, OrUnknown, PermissionMode, PlanApproval, Session, SuspendedBy, Task, TaskRunMode,
+};
 
 string_enum! {
     /// A workflow's lifecycle.

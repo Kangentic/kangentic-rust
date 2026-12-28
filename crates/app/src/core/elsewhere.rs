@@ -193,7 +193,10 @@ mod tests {
             *self.started_on.lock().unwrap() = Some(thread::current().id());
             self.child.note(format!("{command} {}", args.join(" ")));
             let (events, receiver) = mpsc::unbounded_channel();
-            for event in [ChildEvent::Spawned, ChildEvent::Close(ExitStatus::default())] {
+            for event in [
+                ChildEvent::Spawned,
+                ChildEvent::Close(ExitStatus::default()),
+            ] {
                 events.send(event).unwrap();
             }
             Child {
@@ -202,7 +205,11 @@ mod tests {
             }
         }
 
-        fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
+        fn signal(
+            &self,
+            _target: SignalTarget,
+            _signal: Option<Signal>,
+        ) -> Result<(), SignalError> {
             Err(SignalError::NoSuchProcess)
         }
     }

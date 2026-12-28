@@ -25,8 +25,8 @@ use kangentic_agent_opencode::opencode::clean_open_code_transcript;
 
 pub use adapter::{KiloAdapter, kilo_answer_args, kilo_answer_env};
 pub use command::{
-    KILO_DEFAULT_SERVER_USERNAME, KILO_REMOTE_SESSION_NOT_CREATED, KiloCommandError, KiloEnvironment,
-    build_kilo_command, build_kilo_env, kilo_agent_for, kilo_server_username,
+    KILO_DEFAULT_SERVER_USERNAME, KILO_REMOTE_SESSION_NOT_CREATED, KiloCommandError,
+    KiloEnvironment, build_kilo_command, build_kilo_env, kilo_agent_for, kilo_server_username,
 };
 pub use detector::{kilo_detector, parse_kilo_version};
 pub use events::{KILO_PLAN_FOLLOWUP_QUESTION_KEY, parse_kilo_event, parse_kilo_session_start};

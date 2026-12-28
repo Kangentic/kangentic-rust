@@ -13,7 +13,9 @@ use kangentic_agent_common::agent::agent_detector::{
 };
 use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, run_cli_print_summarize};
 use kangentic_agent_common::agent::cli_print::{CliRuns, CliStart, PromptVia, RunCliPrintOptions};
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTargets, is_plain_id_name, place_from_stored};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTargets, is_plain_id_name, place_from_stored,
+};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_launch::accounts::KeyFileAccountSupport;
 use kangentic_agent_launch::answer::run_cli_print_answer;
@@ -22,8 +24,8 @@ use kangentic_agent_launch::folders::SharedFolderHolds;
 use kangentic_agent_launch::launch::RemoteFileDeclaration;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLiveTelemetryUnsupported, AnswerCapabilities,
-    PermissionMode, StoredCliTarget,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLiveTelemetryUnsupported,
+    AnswerCapabilities, PermissionMode, StoredCliTarget,
 };
 
 use super::capability_discovery::{DroidCapabilities, droid_help_reader};
@@ -60,7 +62,10 @@ pub const DROID: AgentDeclaration = AgentDeclaration {
         (PermissionMode::Default, "Default (Ask for Each Action)"),
         (PermissionMode::AcceptEdits, "Auto Low (Safe Edits)"),
         (PermissionMode::Auto, "Auto Medium (Local Development)"),
-        (PermissionMode::BypassPermissions, "Auto High (Push and Deploy)"),
+        (
+            PermissionMode::BypassPermissions,
+            "Auto High (Push and Deploy)",
+        ),
     ],
     default_permission: PermissionMode::Default,
     exit_sequence: &["\x03", "/quit\r"],
@@ -106,7 +111,9 @@ pub struct DroidAdapter {
 
 impl fmt::Debug for DroidAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("DroidAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("DroidAdapter")
+            .finish_non_exhaustive()
     }
 }
 
@@ -121,7 +128,10 @@ impl DroidAdapter {
         hook: AgentHook,
         config_path: String,
     ) -> Self {
-        let (off_main, targets) = (Arc::clone(&services.off_main), Arc::clone(&services.targets));
+        let (off_main, targets) = (
+            Arc::clone(&services.off_main),
+            Arc::clone(&services.targets),
+        );
         let read_help = droid_help_reader(off_main, Arc::clone(&targets), machine.platform);
         Self {
             detector: droid_detector(&machine, services),
@@ -150,12 +160,17 @@ impl DroidAdapter {
     ) -> Vec<String> {
         let place = place_from_stored(cli_target).filter(CliPlace::is_ssh);
         let place = place.filter(|_| is_plain_id_name(agent_session_id));
-        let file =
-            place.map(|place| droid_transcript_file_path(&self.machine, agent_session_id, cwd, Some(&place)));
+        let file = place.map(|place| {
+            droid_transcript_file_path(&self.machine, agent_session_id, cwd, Some(&place))
+        });
         file.into_iter().collect()
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -261,7 +276,11 @@ impl DroidAdapter {
         read_droid_transcript_page(&self.machine, agent_session_id, &path, request)
     }
 
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         self.capabilities.discover(cli_path, force_refresh).await
     }
 
@@ -277,7 +296,10 @@ impl DroidAdapter {
             cli_path: cli_path.to_owned(),
             args,
             cwd: cwd.to_owned(),
-            cli_target: self.targets.resolve_cli_target(Some(cli_path), true).await?,
+            cli_target: self
+                .targets
+                .resolve_cli_target(Some(cli_path), true)
+                .await?,
             ..CliStart::default()
         })
     }

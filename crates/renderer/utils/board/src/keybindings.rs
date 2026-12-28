@@ -128,7 +128,9 @@ pub fn matches_combo(event: ComboEvent<'_>, combo: &str, is_mac: bool) -> bool {
             held.clone().count() == wanted.clone().count()
                 && wanted.all(|token| held.clone().any(|held| held == token))
         }
-        ComboEvent::Key(event) if !is_mouse_combo(combo) => key_state_matches_combo(event, combo, is_mac),
+        ComboEvent::Key(event) if !is_mouse_combo(combo) => {
+            key_state_matches_combo(event, combo, is_mac)
+        }
         _ => false,
     }
 }
@@ -189,7 +191,11 @@ pub fn format_combo_segments(combo: &str, is_mac: bool) -> Vec<String> {
     let mut parts: Vec<&str> = combo.split('+').collect();
     let main_key = parts.pop().unwrap_or_default();
     let modifiers = parts.into_iter();
-    let modifiers = modifiers.map(|modifier| modifier_label(modifier, is_mac).unwrap_or(modifier).to_owned());
+    let modifiers = modifiers.map(|modifier| {
+        modifier_label(modifier, is_mac)
+            .unwrap_or(modifier)
+            .to_owned()
+    });
     modifiers
         .chain(std::iter::once_with(|| main_key_label(main_key)))
         .collect()
@@ -198,7 +204,10 @@ pub fn format_combo_segments(combo: &str, is_mac: bool) -> Vec<String> {
 /// The modifier keys that were down at a click, which is all a click on a link reads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[expect(clippy::struct_excessive_bools, reason = "the four keys of the page's event")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the four keys of the page's event"
+)]
 pub struct ClickModifiers {
     pub ctrl_key: bool,
     pub meta_key: bool,
@@ -227,7 +236,14 @@ pub fn combo_from_event(event: &ComboKeyState, is_mac: bool) -> Option<String> {
         key => key.to_owned(),
     };
     let modifiers = [
-        ("Mod", if is_mac { event.meta_key } else { event.ctrl_key }),
+        (
+            "Mod",
+            if is_mac {
+                event.meta_key
+            } else {
+                event.ctrl_key
+            },
+        ),
         // Ctrl of its own on a Mac. Elsewhere it is `Mod`.
         ("Ctrl", is_mac && event.ctrl_key),
         ("Alt", event.alt_key),

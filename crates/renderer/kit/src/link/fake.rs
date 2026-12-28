@@ -41,12 +41,19 @@ pub struct FakeCore(Rc<RefCell<State>>);
 
 impl FakeCore {
     /// Answers every request of this kind.
-    pub fn answer<R: Request>(&self, mut answer: impl FnMut(R) -> Result<R::Answer, Failure> + 'static) {
+    pub fn answer<R: Request>(
+        &self,
+        mut answer: impl FnMut(R) -> Result<R::Answer, Failure> + 'static,
+    ) {
         let answer = move |params: Value| {
-            let request = serde_json::from_value(params).map_err(|error| super::unreadable(&error))?;
+            let request =
+                serde_json::from_value(params).map_err(|error| super::unreadable(&error))?;
             serde_json::to_value(answer(request)?).map_err(|error| super::unreadable(&error))
         };
-        self.0.borrow_mut().answers.insert(R::NAME, Box::new(answer));
+        self.0
+            .borrow_mut()
+            .answers
+            .insert(R::NAME, Box::new(answer));
     }
 
     /// The name and the parameters of every request so far.
@@ -113,7 +120,9 @@ impl FakeCore {
             told.revision += 1;
             let update = update(told);
             told.updates.push(update.clone());
-            let hearing = followers.iter().filter(|(_, followed, _)| *followed == topic);
+            let hearing = followers
+                .iter()
+                .filter(|(_, followed, _)| *followed == topic);
             waiting.extend(hearing.map(|(number, ..)| (*number, update.clone())));
         }
         self.deliver();
@@ -131,7 +140,10 @@ impl FakeCore {
                 break;
             };
             let fake = self.0.borrow();
-            let follower = fake.followers.iter().find(|(follower, ..)| *follower == number);
+            let follower = fake
+                .followers
+                .iter()
+                .find(|(follower, ..)| *follower == number);
             let hear = follower.map(|(_, _, hear)| hear.clone());
             drop(fake);
             if let Some(hear) = hear {
@@ -178,7 +190,9 @@ impl CoreLink for FakeCore {
         Following::new(move || {
             let stopped = {
                 let followers = &mut fake.borrow_mut().followers;
-                let place = followers.iter().position(|(follower, ..)| *follower == number);
+                let place = followers
+                    .iter()
+                    .position(|(follower, ..)| *follower == number);
                 place.map(|place| followers.remove(place))
             };
             // What it holds may stop following too, so the fake is not in use while it is dropped.
@@ -187,11 +201,17 @@ impl CoreLink for FakeCore {
     }
 
     /// Says nothing by itself. A test or an example page calls [`FakeCore::tell_terminal`].
-    fn join(&self, terminal: TerminalId, _: JoinFrom, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+    fn join(
+        &self,
+        terminal: TerminalId,
+        _: JoinFrom,
+        hear: Box<dyn FnMut(TerminalUpdate)>,
+    ) -> Joined {
         let mut fake = self.0.borrow_mut();
         fake.last_follower += 1;
         let number = fake.last_follower;
-        fake.joined.push((number, terminal, Rc::new(RefCell::new(hear))));
+        fake.joined
+            .push((number, terminal, Rc::new(RefCell::new(hear))));
         Joined::new(FakeEnds {
             fake: self.0.clone(),
             number,
@@ -217,7 +237,9 @@ impl TerminalEnds for FakeEnds {
     fn leave(&self) {
         let left = {
             let joined = &mut self.fake.borrow_mut().joined;
-            let place = joined.iter().position(|(number, ..)| *number == self.number);
+            let place = joined
+                .iter()
+                .position(|(number, ..)| *number == self.number);
             place.map(|place| joined.remove(place))
         };
         drop(left);
@@ -273,7 +295,10 @@ mod tests {
         fake.answer::<Rename>(|request| Ok(request.title.len()));
         assert_eq!(now(core.request(&rename)), Ok(3));
         fake.answer::<Rename>(|_| Err(Failure::new("TypeError", "no")));
-        assert_eq!(now(core.request(&rename)), Err(Failure::new("TypeError", "no")));
+        assert_eq!(
+            now(core.request(&rename)),
+            Err(Failure::new("TypeError", "no"))
+        );
         assert_eq!(fake.asked()[0], ("rename", json!({ "title": "New" })));
     }
 

@@ -7,7 +7,9 @@ use std::error::Error;
 use std::rc::Rc;
 use std::time::Instant;
 
-use kangentic_pty_output::buffer::manager::{OutputListener, OutputTrace, SampleSource, SettleReason};
+use kangentic_pty_output::buffer::manager::{
+    OutputListener, OutputTrace, SampleSource, SettleReason,
+};
 use serde_json::{Map, Value, json};
 
 /// One piece of news, about a session.
@@ -66,7 +68,9 @@ pub(super) struct NewsKeeper {
 
 impl NewsKeeper {
     fn keep(&self, session_id: &str, news: News) {
-        self.news.borrow_mut().push_back((session_id.to_owned(), news));
+        self.news
+            .borrow_mut()
+            .push_back((session_id.to_owned(), news));
     }
 }
 
@@ -121,7 +125,13 @@ impl OutputListener for NewsKeeper {
     }
 
     fn flush_timer_ran(&mut self, session_id: &str, planned_ms: i64, armed_at: Instant) {
-        self.keep(session_id, News::FlushTimer { planned_ms, armed_at });
+        self.keep(
+            session_id,
+            News::FlushTimer {
+                planned_ms,
+                armed_at,
+            },
+        );
     }
 }
 
@@ -140,7 +150,9 @@ pub(super) fn trace_entry(event: OutputTrace) -> (&'static str, Map<String, Valu
                     SettleReason::Marker
                     | SettleReason::MarkerAndQuiesce
                     | SettleReason::MarkerlessQuiesce
-                    | SettleReason::Deadline => ("waitedMs", "lastColsAtSample", "lastRowsAtSample"),
+                    | SettleReason::Deadline => {
+                        ("waitedMs", "lastColsAtSample", "lastRowsAtSample")
+                    }
                     _ => ("waitedMs", "lastCols", "lastRows"),
                 };
                 members[elapsed] = detail.elapsed_ms.into();

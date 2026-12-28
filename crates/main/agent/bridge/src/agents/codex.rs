@@ -6,7 +6,9 @@ use std::sync::Arc;
 use kangentic_activity_tracking::ActivitySource;
 use kangentic_agent_codex::Machine;
 use kangentic_agent_codex::codex::CodexAdapter;
-use kangentic_agent_codex::codex::hook_manager::{CodexHookLoadQuestion, read_codex_hook_load_evidence};
+use kangentic_agent_codex::codex::hook_manager::{
+    CodexHookLoadQuestion, read_codex_hook_load_evidence,
+};
 use kangentic_agent_codex::codex::program_status_parser::{
     codex_program_status_parser, codex_records_every_turn,
 };
@@ -30,8 +32,12 @@ use crate::terminal::{Reader, StatusRecords};
 /// `machine` is the one the adapter was made with.
 pub(crate) fn runtime(adapter: &Arc<CodexAdapter>, machine: &Machine) -> Runtime {
     let (login, parses) = (Arc::clone(adapter), Arc::clone(adapter));
-    let (scanned, stored, hooks, located) =
-        (machine.clone(), machine.clone(), machine.clone(), machine.clone());
+    let (scanned, stored, hooks, located) = (
+        machine.clone(),
+        machine.clone(),
+        machine.clone(),
+        machine.clone(),
+    );
     Runtime {
         status_file: Some(StatusFile::of_events(CodexAdapter::parse_event)),
         session_id: Some(SessionId {
@@ -41,18 +47,22 @@ pub(crate) fn runtime(adapter: &Arc<CodexAdapter>, machine: &Machine) -> Runtime
                 let (machine, options) = (scanned.clone(), capture_options(search));
                 Box::pin(async move { capture_codex_session_id(&machine, &options).await })
             })),
-            filesystem_match_within_spawn_window: CodexAdapter::FILESYSTEM_MATCH_WITHIN_SPAWN_WINDOW,
+            filesystem_match_within_spawn_window:
+                CodexAdapter::FILESYSTEM_MATCH_WITHIN_SPAWN_WINDOW,
             conversation_starts_at_first_prompt: CodexAdapter::CONVERSATION_STARTS_AT_FIRST_PROMPT,
             follows_session_start_moves: false,
-            store_evidence: Some(look(SessionIdStoreEvidence::Unknown, move |query: StoreQuery| {
-                let options = StoreEvidenceOptions {
-                    cwd: query.cwd,
-                    cli_target: query.cli_target,
-                    spawned_at_ms: whole_ms(query.spawned_at),
-                    claimed_session_ids: query.claimed_session_ids,
-                };
-                codex_store_evidence(&stored, &options)
-            })),
+            store_evidence: Some(look(
+                SessionIdStoreEvidence::Unknown,
+                move |query: StoreQuery| {
+                    let options = StoreEvidenceOptions {
+                        cwd: query.cwd,
+                        cli_target: query.cli_target,
+                        spawned_at_ms: whole_ms(query.spawned_at),
+                        claimed_session_ids: query.claimed_session_ids,
+                    };
+                    codex_store_evidence(&stored, &options)
+                },
+            )),
             login_evidence: Some(Rc::new(move |query: LoginQuery| {
                 let adapter = Arc::clone(&login);
                 Box::pin(async move {
@@ -86,7 +96,9 @@ pub(crate) fn runtime(adapter: &Arc<CodexAdapter>, machine: &Machine) -> Runtime
             }),
             parser: Rc::new(move |_| {
                 let adapter = Arc::clone(&parses);
-                Box::new(move |content, _| Ok(reading_of_launch(adapter.parse_session_history(content))))
+                Box::new(move |content, _| {
+                    Ok(reading_of_launch(adapter.parse_session_history(content)))
+                })
             }),
             is_full_rewrite: CodexAdapter::HISTORY_IS_FULL_REWRITE,
             suppresses_output_guess: CodexAdapter::HISTORY_SUPPRESSES_PTY_FALLBACK,

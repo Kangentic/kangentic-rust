@@ -43,7 +43,11 @@ impl SearchIndex for RetrievalService {
         Box::pin(self.rebuild_everything())
     }
 
-    fn task_summary<'a>(&'a self, project_id: &'a str, task_id: &'a str) -> BoxFuture<'a, Option<String>> {
+    fn task_summary<'a>(
+        &'a self,
+        project_id: &'a str,
+        task_id: &'a str,
+    ) -> BoxFuture<'a, Option<String>> {
         Box::pin(self.task_summary(project_id, task_id))
     }
 

@@ -6,7 +6,8 @@ use std::sync::Arc;
 use kangentic_activity_tracking::ActivitySource;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_cursor::{
-    CursorAdapter, CursorModels, CursorStreamParser, cursor_session_id_from_hook, parse_cursor_hook_event,
+    CursorAdapter, CursorModels, CursorStreamParser, cursor_session_id_from_hook,
+    parse_cursor_hook_event,
 };
 use kangentic_pty_host::core::agent::{StreamParser, StreamTelemetry, TerminalAgent};
 

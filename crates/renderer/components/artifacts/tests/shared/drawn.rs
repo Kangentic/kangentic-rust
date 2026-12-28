@@ -90,7 +90,9 @@ impl Guest for Webview {
         let asked = self.call("executeJavaScript", &[script.into()]);
         Box::pin(async move {
             let answer = settled(asked).await?;
-            let text = JSON::stringify(&answer).ok().and_then(|text| text.as_string());
+            let text = JSON::stringify(&answer)
+                .ok()
+                .and_then(|text| text.as_string());
             Ok(text
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or(Value::Null))
@@ -107,7 +109,10 @@ impl Guest for Webview {
             else {
                 return Ok(None);
             };
-            let url = encode.call0(&image).map_err(|error| caught(&error))?.as_string();
+            let url = encode
+                .call0(&image)
+                .map_err(|error| caught(&error))?
+                .as_string();
             Ok(url.filter(|url| url.len() > "data:image/png;base64,".len()))
         })
     }

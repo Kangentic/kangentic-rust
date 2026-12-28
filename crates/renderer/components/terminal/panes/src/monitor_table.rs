@@ -8,10 +8,13 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::{language_changes, t};
 use kangentic_shared_domain::js::{parse_date, round};
 use kangentic_shared_types::{
-    AgentDetectionInfo, MonitorSessionRow, Number, SessionStatus, default_permissions, permission_label,
+    AgentDetectionInfo, MonitorSessionRow, Number, SessionStatus, default_permissions,
+    permission_label,
 };
 use kangentic_ui_board::activity_cell_content::ActivityCellContent;
-use kangentic_ui_board::automations_disabled_strip::{AutomationsDisabledGlyph, automations_paused_text};
+use kangentic_ui_board::automations_disabled_strip::{
+    AutomationsDisabledGlyph, automations_paused_text,
+};
 use kangentic_ui_board::task_card_view::TicketNumber;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::data_table::{
@@ -275,7 +278,10 @@ fn columns(of: &ColumnsOf, page: &TerminalsPage) -> Vec<Column> {
             t!("Runtime"),
             "w-[88px]",
             |row| {
-                #[expect(clippy::cast_precision_loss, reason = "a time of today is far below 2^53")]
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "a time of today is far below 2^53"
+                )]
                 let started = parse_date(&row.started_at, &TimeZone::UTC).unwrap_or(0) as f64;
                 Some(SortValue::Number(started))
             },
@@ -295,7 +301,11 @@ fn columns(of: &ColumnsOf, page: &TerminalsPage) -> Vec<Column> {
             "context",
             t!("Context"),
             "w-[80px]",
-            |row| Some(SortValue::Number(row.context_percent.map_or(-1.0, Number::get))),
+            |row| {
+                Some(SortValue::Number(
+                    row.context_percent.map_or(-1.0, Number::get),
+                ))
+            },
             |row| {
                 let Some(percent) = row.context_percent else {
                     return nothing();
@@ -311,7 +321,9 @@ fn columns(of: &ColumnsOf, page: &TerminalsPage) -> Vec<Column> {
     };
     let activity = Column {
         initial_sort_direction: Some(SortDirection::Asc),
-        header_tip: Some(t!("What the agent is doing, or how long it has waited on you")),
+        header_tip: Some(t!(
+            "What the agent is doing, or how long it has waited on you"
+        )),
         ..column(
             "activity",
             t!("Activity", context: "activity column"),

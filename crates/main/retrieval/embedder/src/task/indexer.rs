@@ -24,7 +24,9 @@ pub const BACKLOG_DOC_PREFIX: &str = "backlog:";
 ///
 /// # Errors
 /// When the tasks cannot be read. A database without a backlog has none.
-pub fn read_task_record_sources(connection: &Connection) -> Result<Vec<TaskRecordSource>, IndexError> {
+pub fn read_task_record_sources(
+    connection: &Connection,
+) -> Result<Vec<TaskRecordSource>, IndexError> {
     let mut tasks = connection.prepare(
         "SELECT t.id, t.title, t.description, t.labels, t.created_at, t.updated_at, d.summary, d.created_at
          FROM tasks t LEFT JOIN memory_task_summaries d ON d.task_id = t.id",
@@ -45,8 +47,9 @@ pub fn read_task_record_sources(connection: &Connection) -> Result<Vec<TaskRecor
 }
 
 fn read_backlog(connection: &Connection) -> rusqlite::Result<Vec<TaskRecordSource>> {
-    let mut items = connection
-        .prepare("SELECT id, title, description, labels, created_at, updated_at FROM backlog_tasks")?;
+    let mut items = connection.prepare(
+        "SELECT id, title, description, labels, created_at, updated_at FROM backlog_tasks",
+    )?;
     let items = items.query_map([], |row| {
         let source = read_source(row)?;
         Ok(TaskRecordSource {
@@ -84,7 +87,9 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         let source_path = format!("task-record-v{TASK_RECORD_VERSION}");
         let mut result = TaskSweepResult::default();
         let Some(database) = self.projects.open(project_id) else {
-            tracing::warn!("[retrieval] task record sweep could not read the board: it did not open");
+            tracing::warn!(
+                "[retrieval] task record sweep could not read the board: it did not open"
+            );
             return Ok(result);
         };
         let read = database.with(|connection| {
@@ -113,7 +118,10 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
                     && known.source_mtime_ms == changed_ms(source)
             })
         };
-        let stale: Vec<&TaskRecordSource> = sources.iter().filter(|source| !is_current(source)).collect();
+        let stale: Vec<&TaskRecordSource> = sources
+            .iter()
+            .filter(|source| !is_current(source))
+            .collect();
         let written = Arc::new(Tally::default());
         let prepare = |_: &Connection, source: &&TaskRecordSource| {
             let chunks = task_record_chunks(source, &self.zone);
@@ -141,15 +149,25 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         }
 
         // One that was deleted, or that left the backlog and is a task with an id of its own now.
-        let live: HashSet<&str> = sources.iter().map(|source| source.doc_id.as_str()).collect();
+        let live: HashSet<&str> = sources
+            .iter()
+            .map(|source| source.doc_id.as_str())
+            .collect();
         let removed = Arc::new(Tally::default());
         let removal = Removal {
             label: slice_label!("records:task-remove"),
             named: "task record ",
             tally: Arc::clone(&removed),
         };
-        self.remove_gone(&database, CORPUS, &signatures, &live, removal, &should_continue)
-            .await?;
+        self.remove_gone(
+            &database,
+            CORPUS,
+            &signatures,
+            &live,
+            removal,
+            &should_continue,
+        )
+        .await?;
         result.removed = removed.done();
         Ok(result)
     }

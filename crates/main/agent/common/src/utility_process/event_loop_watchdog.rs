@@ -284,7 +284,10 @@ mod tests {
         let line = lines.recv_timeout(Duration::from_secs(30)).unwrap();
         assert_eq!(
             line,
-            format!("[test] event loop held 0 s in {}\n", "é".repeat(LABEL_BYTES / 2))
+            format!(
+                "[test] event loop held 0 s in {}\n",
+                "é".repeat(LABEL_BYTES / 2)
+            )
         );
         watchdog.stop();
         assert!(lock(&labels.0).is_none());

@@ -23,8 +23,12 @@ use kangentic_agent_common::agent::background_shell_hint_hook::background_shell_
 use kangentic_agent_common::agent::browser_policy_hook::{
     browser_policy_command, browser_server_tool_prefix,
 };
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, cli_home_dir, cli_path_for_target};
-use kangentic_agent_common::agent::hook_utils::{AgentHook, HookCommandError, HookScript, encode_hook_spec};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTarget, cli_home_dir, cli_path_for_target,
+};
+use kangentic_agent_common::agent::hook_utils::{
+    AgentHook, HookCommandError, HookScript, encode_hook_spec,
+};
 use kangentic_agent_common::agent::wsl_hook_transport::*;
 use kangentic_agent_common::shared::child_env::{Environment, variable};
 use kangentic_agent_common::shared::paths::{quote_arg, quote_multiline_arg, to_forward_slash};
@@ -150,13 +154,18 @@ fn with_rule(
     if is_there {
         return Ok(None);
     }
-    let mut entries = items_of(list).ok_or_else(|| ClaudeCommandError::NotAList(name.to_owned()))?;
+    let mut entries =
+        items_of(list).ok_or_else(|| ClaudeCommandError::NotAList(name.to_owned()))?;
     entries.push(rule.into());
     Ok(Some(Value::Array(entries)))
 }
 
 fn permission_lists(permissions: Option<&Value>) -> ClaudePermissionLists {
-    let list = |key: &str| permissions.and_then(|permissions| permissions.get(key)).cloned();
+    let list = |key: &str| {
+        permissions
+            .and_then(|permissions| permissions.get(key))
+            .cloned()
+    };
     ClaudePermissionLists {
         allow: list("allow"),
         deny: list("deny"),
@@ -285,7 +294,11 @@ impl ClaudeCommandLines {
     /// chose this one. The classic one writes its whole frame into the scrollback at each change of size.
     #[must_use]
     pub fn fullscreen_by_default(&self, options: &SpawnCommandOptions) -> bool {
-        let chosen = |mut settings: Record| settings.shift_remove("tui").filter(|choice| !choice.is_null());
+        let chosen = |mut settings: Record| {
+            settings
+                .shift_remove("tui")
+                .filter(|choice| !choice.is_null())
+        };
         let choice = chosen(self.base_settings(options));
         let choice = choice.or_else(|| chosen(self.user_settings(options.place())));
         choice.is_none_or(|choice| choice == "fullscreen")
@@ -315,10 +328,12 @@ impl ClaudeCommandLines {
         options: &SpawnCommandOptions,
         environment: &Environment,
     ) -> Option<SpawnVariables> {
-        let own = [NO_FLICKER, CLASSIC_RENDERER].into_iter().filter_map(|name| {
-            let value = self.users_own(options, environment, name)?;
-            Some((name.to_owned(), value))
-        });
+        let own = [NO_FLICKER, CLASSIC_RENDERER]
+            .into_iter()
+            .filter_map(|name| {
+                let value = self.users_own(options, environment, name)?;
+                Some((name.to_owned(), value))
+            });
         let own: SpawnVariables = own.collect();
         if !own.is_empty() {
             return Some(own);
@@ -334,7 +349,11 @@ impl ClaudeCommandLines {
         options: &SpawnCommandOptions,
         environment: &Environment,
     ) -> Option<SpawnVariables> {
-        let own = filled(variable(environment, FORCE_HYPERLINK, self.machine.platform));
+        let own = filled(variable(
+            environment,
+            FORCE_HYPERLINK,
+            self.machine.platform,
+        ));
         let is_inherited = options.cli_target.is_none() && own.is_some();
         (!is_inherited).then(|| one_variable(FORCE_HYPERLINK, "1"))
     }
@@ -375,8 +394,9 @@ impl ClaudeCommandLines {
         let quoted = |argument: &str| quote_arg(argument, shell, platform);
         let cli_path = options.cli_target.as_ref().map(CliTarget::linux_cli_path);
         let mut parts = vec![quoted(cli_path.unwrap_or(&options.agent_path))];
-        let mut add =
-            |arguments: &[&str]| parts.extend(arguments.iter().map(|&argument| argument.to_owned()));
+        let mut add = |arguments: &[&str]| {
+            parts.extend(arguments.iter().map(|&argument| argument.to_owned()))
+        };
 
         let status_path = filled(options.status_output_path.as_deref());
         let files = status_path
@@ -440,7 +460,10 @@ impl ClaudeCommandLines {
         let has_text = |text: &&str| !js::trim(text).is_empty();
         if let Some(model) = options.model.as_deref().filter(has_text) {
             let aliases = (self.parts.known_aliases)(&options.agent_path);
-            add(&["--model", &quoted(&to_claude_model_argument(model, &aliases))]);
+            add(&[
+                "--model",
+                &quoted(&to_claude_model_argument(model, &aliases)),
+            ]);
         }
         if let Some(effort) = options.effort.as_deref().filter(has_text) {
             add(&["--effort", &quoted(js::trim(effort))]);
@@ -456,7 +479,10 @@ impl ClaudeCommandLines {
             } else {
                 prompt.replace('"', "'")
             };
-            add(&[&quoted("--"), &quote_multiline_arg(&prompt, shell, platform)]);
+            add(&[
+                &quoted("--"),
+                &quote_multiline_arg(&prompt, shell, platform),
+            ]);
         }
         Ok(parts.join(" "))
     }
@@ -478,7 +504,8 @@ impl ClaudeCommandLines {
         {
             let path = self.join(&[&options.cwd, ".claude", "settings.local.json"]);
             let own = self.settings_in(&path);
-            base = with_granted_permissions(base, own.as_ref().and_then(|own| own.get("permissions")));
+            base =
+                with_granted_permissions(base, own.as_ref().and_then(|own| own.get("permissions")));
         }
         let base = without_refused_default_mode(base);
 
@@ -552,7 +579,8 @@ impl ClaudeCommandLines {
         let config = json!({ "mcpServers": { "kangentic": claude_mcp_server_entry(&server) } });
         let mcp_config_path = self.join(&[&folder, "mcp.json"]);
         disk.write(&mcp_config_path, js::stringify_pretty(&config).as_bytes())?;
-        let written = with_kangentic_allowed(merged).and_then(|merged| self.write_settings(&folder, merged));
+        let written =
+            with_kangentic_allowed(merged).and_then(|merged| self.write_settings(&folder, merged));
         match written {
             Ok(settings_path) => Ok(SessionFiles {
                 settings_path,
@@ -589,7 +617,8 @@ impl ClaudeCommandLines {
         let servers = self.parts.browser_servers.names(&options.cwd, place);
 
         let user_settings = self.user_settings(place);
-        let layers = [base.get("permissions"), user_settings.get("permissions")].map(permission_lists);
+        let layers =
+            [base.get("permissions"), user_settings.get("permissions")].map(permission_lists);
         let browser_prefixes: Vec<String> = if options.browser_automation_enabled {
             servers
                 .iter()
@@ -600,16 +629,29 @@ impl ClaudeCommandLines {
         };
         let rules = plan_tool_approval_rules(&layers, &browser_prefixes);
         let kind = WslHookReplyKind::PlanApproval;
-        let answers_plan = writer.reply(machine, kind, &claude_plan_approval_spec(), |hook, spec| {
-            plan_approval_command(hook, CLAUDE_BRIDGE_SHELL, &decision_path, &events_path, spec)
-        })?;
+        let answers_plan =
+            writer.reply(machine, kind, &claude_plan_approval_spec(), |hook, spec| {
+                plan_approval_command(
+                    hook,
+                    CLAUDE_BRIDGE_SHELL,
+                    &decision_path,
+                    &events_path,
+                    spec,
+                )
+            })?;
         let answers_tools = rules.map(|rules| {
             writer.reply(
                 machine,
                 kind,
                 &claude_plan_tool_approval_spec(rules),
                 |hook, spec| {
-                    plan_approval_command(hook, CLAUDE_BRIDGE_SHELL, &decision_path, &events_path, spec)
+                    plan_approval_command(
+                        hook,
+                        CLAUDE_BRIDGE_SHELL,
+                        &decision_path,
+                        &events_path,
+                        spec,
+                    )
                 },
             )
         });
@@ -636,18 +678,24 @@ impl ClaudeCommandLines {
         let spec = claude_browser_policy_spec(servers, &self.parts.config_path);
         let browser_policy = MatchedCommand {
             matcher: spec.matcher(),
-            command: writer.reply(machine, WslHookReplyKind::BrowserPolicy, &spec, |hook, spec| {
-                browser_policy_command(hook, CLAUDE_BRIDGE_SHELL, spec)
-            })?,
+            command: writer.reply(
+                machine,
+                WslHookReplyKind::BrowserPolicy,
+                &spec,
+                |hook, spec| browser_policy_command(hook, CLAUDE_BRIDGE_SHELL, spec),
+            )?,
         };
         let design_edit = options
             .edit_folders
             .as_deref()
             .map(|folders| {
                 let spec = claude_design_edit_spec(machine, folders, place);
-                let command = writer.reply(machine, WslHookReplyKind::DesignEdit, &spec, |hook, spec| {
-                    design_edit_command(hook, CLAUDE_BRIDGE_SHELL, spec)
-                });
+                let command = writer.reply(
+                    machine,
+                    WslHookReplyKind::DesignEdit,
+                    &spec,
+                    |hook, spec| design_edit_command(hook, CLAUDE_BRIDGE_SHELL, spec),
+                );
                 command.map(|command| MatchedCommand {
                     matcher: design_edit_matcher(&spec.tools),
                     command,
@@ -656,15 +704,18 @@ impl ClaudeCommandLines {
             .transpose()?;
 
         let context = filled(options.session_start_context.as_deref());
-        let (session_start_context, session_start_context_command) = match (context, &writer.elsewhere) {
-            (Some(text), Some((place, paths))) => {
-                let spec = encode_hook_spec(&json!({ "reply": claude_session_start_context_reply(text) }));
-                let kind = WslHookReplyKind::SessionStartContext;
-                let command = wsl_hook_reply_command(paths, place, kind, &spec, platform);
-                (None, Some(command))
-            }
-            (text, _) => (text.map(str::to_owned), None),
-        };
+        let (session_start_context, session_start_context_command) =
+            match (context, &writer.elsewhere) {
+                (Some(text), Some((place, paths))) => {
+                    let spec = encode_hook_spec(
+                        &json!({ "reply": claude_session_start_context_reply(text) }),
+                    );
+                    let kind = WslHookReplyKind::SessionStartContext;
+                    let command = wsl_hook_reply_command(paths, place, kind, &spec, platform);
+                    (None, Some(command))
+                }
+                (text, _) => (text.map(str::to_owned), None),
+            };
         let hook_options = BuildHooksOptions {
             capture_prompt_text: options.capture_prompt_text,
             plan_approval_command: Some(answers_plan),
@@ -686,7 +737,9 @@ impl ClaudeCommandLines {
             Some((place, paths)) => {
                 let command = |event: EventType, directives: &[String]| {
                     let event = event.as_str();
-                    Ok(wsl_hook_event_command(paths, place, event, directives, platform))
+                    Ok(wsl_hook_event_command(
+                        paths, place, event, directives, platform,
+                    ))
                 };
                 build_hooks(&command, lists, &hook_options)?
             }

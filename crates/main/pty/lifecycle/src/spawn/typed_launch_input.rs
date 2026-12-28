@@ -68,7 +68,9 @@ impl TypedLaunchSource<'_> {
         if typed_launch.refused_shim_path.is_some() {
             return Some(UnreadShimStart::Refused);
         }
-        typed_launch.through_unread_shim.then_some(UnreadShimStart::Runs)
+        typed_launch
+            .through_unread_shim
+            .then_some(UnreadShimStart::Runs)
     }
 }
 
@@ -110,7 +112,8 @@ mod tests {
 
     #[test]
     fn types_a_start_as_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "typed-launch-input") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "typed-launch-input")
+        {
             let recorded: Recorded = case.argument(0);
             let source = TypedLaunchSource {
                 agent: (!recorded.no_agent).then_some(&recorded),
@@ -124,7 +127,13 @@ mod tests {
             let built = source.typed_launch(&command, &recorded.shell, Platform::Windows, &shims);
             let unread = (!recorded.no_agent).then(|| {
                 [false, true].map(|on_host| {
-                    source.unread_shim_start(&command, &recorded.shell, on_host, Platform::Windows, &shims)
+                    source.unread_shim_start(
+                        &command,
+                        &recorded.shell,
+                        on_host,
+                        Platform::Windows,
+                        &shims,
+                    )
                 })
             });
             case.assert_returns(&fold_all(json!({ "built": built, "unread": unread })));

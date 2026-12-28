@@ -41,7 +41,8 @@ impl BoardState {
     fn enqueue_done_confirm(&mut self, next: PendingDoneConfirm) {
         let next = Shared::new(next);
         if self.pending_done_confirm.is_some() {
-            self.pending_done_confirm_queue.change(|queue| queue.push(next));
+            self.pending_done_confirm_queue
+                .change(|queue| queue.push(next));
         } else {
             self.pending_done_confirm = Some(next);
         }
@@ -49,8 +50,13 @@ impl BoardState {
 
     fn advance_done_confirms(&mut self) {
         self.pending_done_confirm = self.pending_done_confirm_queue.first().cloned();
-        self.pending_done_confirm_queue =
-            Shared::new(self.pending_done_confirm_queue.iter().skip(1).cloned().collect());
+        self.pending_done_confirm_queue = Shared::new(
+            self.pending_done_confirm_queue
+                .iter()
+                .skip(1)
+                .cloned()
+                .collect(),
+        );
     }
 }
 
@@ -65,7 +71,11 @@ impl Board {
             board.set(BoardState::advance_done_confirms);
             match &pending.how {
                 DoneMove::Animated { completing } => {
-                    if board.get().completion_gates.contains_key(&completing.task_id) {
+                    if board
+                        .get()
+                        .completion_gates
+                        .contains_key(&completing.task_id)
+                    {
                         board.approve_completion(&completing.task_id);
                     } else {
                         board.set_completing_task(Some(completing), false);

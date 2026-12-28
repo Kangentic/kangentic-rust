@@ -13,7 +13,9 @@ use kangentic_activity_tracking::Timers;
 use kangentic_agent_commands::COMMANDS;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_mobile_bridge_relay::push::registration_store::{PushRegistrationStore, Registrations};
+use kangentic_mobile_bridge_relay::push::registration_store::{
+    PushRegistrationStore, Registrations,
+};
 use kangentic_protocol::capabilities::verbs::{CapabilitySet, CapabilityVerb};
 use kangentic_protocol::crypto::handshake::{SessionHandshakeOptions, create_session_handshake};
 use kangentic_protocol::crypto::primitives::X25519KeyPair;
@@ -21,11 +23,14 @@ use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_protocol::crypto::secretstream::{SecretstreamPair, derive_secretstream_pair};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_protocol::transport::{
-    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState, Unsubscribe,
+    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState,
+    Unsubscribe,
 };
 use kangentic_protocol::version::PROTOCOL_VERSION;
 use kangentic_protocol::wire::framing::decode_message;
-use kangentic_protocol::wire::session_frame::{SessionFrameKind, unwrap_session_frame, wrap_session_frame};
+use kangentic_protocol::wire::session_frame::{
+    SessionFrameKind, unwrap_session_frame, wrap_session_frame,
+};
 use kangentic_pty_sessions::events::ManagerEvent;
 use kangentic_shared_domain::js::length;
 use kangentic_shared_types::Session;
@@ -42,8 +47,8 @@ use crate::app::{ChecksFailure, PhoneApp, PhoneBoards};
 use crate::board_event_bus::{BoardChanged, BoardEventBus};
 use crate::capability_router::{CapabilityRequest, CapabilityRouter};
 use crate::handlers::board_tool_allowlist::{
-    BoardToolAccess, MOBILE_EXCLUDED_BOARD_TOOLS, is_board_tool_allowed, is_known_mobile_board_tool,
-    mobile_board_tool_access,
+    BoardToolAccess, MOBILE_EXCLUDED_BOARD_TOOLS, is_board_tool_allowed,
+    is_known_mobile_board_tool, mobile_board_tool_access,
 };
 use crate::handlers::read_board::start_blocked_reasons_of;
 use crate::handlers::register::{HandlerParts, register_capability_handlers};
@@ -63,7 +68,8 @@ pub(super) struct VerbReports(pub(super) Arc<Log>);
 impl ErrorReports for VerbReports {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
         let tags = json!({ "verb": details.tags["verb"] });
-        self.0.note(json!({ "fails": error.error().name, "tags": tags }));
+        self.0
+            .note(json!({ "fails": error.error().name, "tags": tags }));
         true
     }
 
@@ -179,7 +185,13 @@ impl Transport for Phone {
         match unwrap_session_frame(frame).unwrap() {
             (SessionFrameKind::Handshake, payload) => ends.handshake = payload.to_vec(),
             (SessionFrameKind::Application, payload) => {
-                let (_, plaintext) = ends.streams.as_mut().unwrap().receive.open(payload).unwrap();
+                let (_, plaintext) = ends
+                    .streams
+                    .as_mut()
+                    .unwrap()
+                    .receive
+                    .open(payload)
+                    .unwrap();
                 let message = decode_message(&plaintext).unwrap();
                 let mut told = serde_json::to_value(message).unwrap();
                 if plaintext.len() > 100_000 {
@@ -290,7 +302,13 @@ impl Stage {
         let app = PhoneApp {
             board_events: Rc::clone(&board_events),
             spans: Rc::clone(&spans),
-            ..app_of(&world, &disk, &background, (&clock, &timers), runtime.handle())
+            ..app_of(
+                &world,
+                &disk,
+                &background,
+                (&clock, &timers),
+                runtime.handle(),
+            )
         };
         let spawn_feed = SpawnProgressFeed::new(
             Box::new(|_| Ok(Some("p1".to_owned()))),
@@ -412,9 +430,10 @@ impl Stage {
             }
             "gives" => self.world.answer(Ok(values[0].clone())),
             "fails" => self.world.answer(Err(match text(0) {
-                "sign-in" => {
-                    ChecksFailure::SignInRequired(format!("Connect {} in Backlog > Import Tasks.", text(1)))
-                }
+                "sign-in" => ChecksFailure::SignInRequired(format!(
+                    "Connect {} in Backlog > Import Tasks.",
+                    text(1)
+                )),
                 "unavailable" | "transient" => ChecksFailure::HostFailed,
                 _ => ChecksFailure::Other(Caught::named("TypeError", text(1))),
             })),
@@ -457,7 +476,9 @@ impl Stage {
                 self.log.note(json!({ "listeners": listening }));
             }
             "files-change" => self.world.files_change(text(0)),
-            "link" => self.phone.link(values[0].as_bool().unwrap(), &self.background),
+            "link" => self
+                .phone
+                .link(values[0].as_bool().unwrap(), &self.background),
             "keys" => {
                 let mut keys = self.subscriptions.keys();
                 keys.sort();
@@ -472,7 +493,11 @@ impl Stage {
 
 fn play_scripts(fixture: &str) {
     for case in cases(fixture) {
-        let mut stage = Stage::new(case.argument(0), &case.argument::<Vec<String>>(1), case.files());
+        let mut stage = Stage::new(
+            case.argument(0),
+            &case.argument::<Vec<String>>(1),
+            case.files(),
+        );
         let lines = LogLines {
             log: Arc::clone(&stage.log),
             starts: &[
@@ -590,9 +615,19 @@ fn board_tools() {
 fn a_file_that_cannot_be_read_is_a_failure_of_the_tool() {
     // Its last script sends one file and gives it to `create_task` with the fourth step.
     let case = cases("board-tool").pop().unwrap();
-    let mut stage = Stage::new(case.argument(0), &case.argument::<Vec<String>>(1), case.files());
-    for (number, step) in case.argument::<Vec<Vec<Value>>>(2).iter().take(4).enumerate() {
-        *stage.disk.read_fails.lock().unwrap() = (number == 3).then_some(io::ErrorKind::PermissionDenied);
+    let mut stage = Stage::new(
+        case.argument(0),
+        &case.argument::<Vec<String>>(1),
+        case.files(),
+    );
+    for (number, step) in case
+        .argument::<Vec<Vec<Value>>>(2)
+        .iter()
+        .take(4)
+        .enumerate()
+    {
+        *stage.disk.read_fails.lock().unwrap() =
+            (number == 3).then_some(io::ErrorKind::PermissionDenied);
         stage.step(step[0].as_str().unwrap(), &step[1..]);
     }
     let entries = stage.log.entries();
@@ -631,7 +666,11 @@ fn which_tools_a_phone_may_use() {
 fn every_tool_is_for_a_phone_or_left_out() {
     for tool in COMMANDS {
         let is_left_out = MOBILE_EXCLUDED_BOARD_TOOLS.contains(tool);
-        assert_ne!(is_left_out, mobile_board_tool_access(tool).is_some(), "{tool}");
+        assert_ne!(
+            is_left_out,
+            mobile_board_tool_access(tool).is_some(),
+            "{tool}"
+        );
     }
     assert!(
         MOBILE_EXCLUDED_BOARD_TOOLS
@@ -646,7 +685,9 @@ fn start_blocked_reasons() {
         let sessions: Vec<Session> = case.argument(0);
         let live: Vec<String> = case.argument(1);
         let live = live.iter().map(String::as_str).collect();
-        let reasons: BTreeMap<_, _> = start_blocked_reasons_of(&sessions, &live).into_iter().collect();
+        let reasons: BTreeMap<_, _> = start_blocked_reasons_of(&sessions, &live)
+            .into_iter()
+            .collect();
         let reasons: Vec<_> = reasons.into_iter().collect();
         case.assert_returns(&reasons);
     }

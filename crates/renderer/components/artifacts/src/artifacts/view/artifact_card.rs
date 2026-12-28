@@ -9,7 +9,8 @@ use kangentic_ui_hooks::format_bytes::format_bytes;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    FILE, FILE_HEADPHONE, FILE_PLAY, FILE_SPREADSHEET, FILE_TEXT, GLOBE, LOADER_CIRCLE, PLAY, PRESENTATION,
+    FILE, FILE_HEADPHONE, FILE_PLAY, FILE_SPREADSHEET, FILE_TEXT, GLOBE, LOADER_CIRCLE, PLAY,
+    PRESENTATION,
 };
 use kangentic_ui_stores::local_artifacts::artifact_still_key;
 
@@ -49,12 +50,18 @@ const PREVIEW_ICON_SIZE: f64 = 30.0;
 
 /// What stands in for the picture of an artifact that has none.
 #[component]
-fn PreviewIcon(artifact: Option<LocalArtifact>, url: Option<String>, platform_id: Option<String>) -> Element {
+fn PreviewIcon(
+    artifact: Option<LocalArtifact>,
+    url: Option<String>,
+    platform_id: Option<String>,
+) -> Element {
     let shows_pdf = |artifact: &LocalArtifact| {
         let latest = latest_version(artifact).map(ViewerVersionRef::Number);
         shown_pdf(artifact, latest.as_ref()).is_some()
     };
-    let unversioned = artifact.as_ref().filter(|artifact| artifact.versions.is_empty());
+    let unversioned = artifact
+        .as_ref()
+        .filter(|artifact| artifact.versions.is_empty());
     let original = unversioned.and_then(|artifact| artifact.original.as_ref());
     let file = original.and_then(|original| original.file.as_deref());
     let extension = file.and_then(|file| file.rsplit('.').next());
@@ -65,11 +72,15 @@ fn PreviewIcon(artifact: Option<LocalArtifact>, url: Option<String>, platform_id
         match original.and_then(|original| original.kind.known()) {
             Some(LocalArtifactOriginalKind::Video) => Some(FILE_PLAY),
             Some(LocalArtifactOriginalKind::Audio) => Some(FILE_HEADPHONE),
-            Some(LocalArtifactOriginalKind::Pdf | LocalArtifactOriginalKind::Text) => Some(FILE_TEXT),
+            Some(LocalArtifactOriginalKind::Pdf | LocalArtifactOriginalKind::Text) => {
+                Some(FILE_TEXT)
+            }
             Some(LocalArtifactOriginalKind::Document) if extension.starts_with("xls") => {
                 Some(FILE_SPREADSHEET)
             }
-            Some(LocalArtifactOriginalKind::Document) if extension.starts_with("ppt") => Some(PRESENTATION),
+            Some(LocalArtifactOriginalKind::Document) if extension.starts_with("ppt") => {
+                Some(PRESENTATION)
+            }
             Some(LocalArtifactOriginalKind::Document) => Some(FILE_TEXT),
             Some(LocalArtifactOriginalKind::File) => Some(FILE),
             _ => None,
@@ -144,10 +155,13 @@ pub fn ArtifactCard(
         ArtifactCardKind::Text => t!("Text"),
         ArtifactCardKind::Named { name } => name.clone(),
     };
-    let unversioned = artifact.as_ref().filter(|artifact| artifact.versions.is_empty());
+    let unversioned = artifact
+        .as_ref()
+        .filter(|artifact| artifact.versions.is_empty());
     let original = unversioned.and_then(|artifact| artifact.original.as_ref());
-    let undrawn = original
-        .filter(|original| original.kind.known() == Some(LocalArtifactOriginalKind::File) && still.is_none());
+    let undrawn = original.filter(|original| {
+        original.kind.known() == Some(LocalArtifactOriginalKind::File) && still.is_none()
+    });
     let undrawn_size = undrawn.map(|original| format_bytes(original.bytes.get()));
     let age_label = age.map(|age| {
         if unversioned.is_some() {
@@ -157,7 +171,9 @@ pub fn ArtifactCard(
         }
     });
     let age_label = age_label.filter(|label| !label.is_empty());
-    let published = artifact.as_ref().and_then(|artifact| artifact.published.clone());
+    let published = artifact
+        .as_ref()
+        .and_then(|artifact| artifact.published.clone());
     let picture_menu = use_artifact_picture_menu(&project_id, &task_id);
     let artifact_id = artifact.as_ref().map(|artifact| artifact.id.clone());
     let picture = artifact

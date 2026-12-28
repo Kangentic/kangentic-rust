@@ -32,7 +32,8 @@ pub(super) struct AbsoluteProgramLine {
 pub(super) fn program_line_of(content: &str) -> (BatchShimShape, Option<AbsoluteProgramLine>) {
     static CALL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^call$", "i"));
     static SET: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^set$", "i"));
-    static SHIM_FOLDER_REFERENCE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(SHIM_FOLDER_ROOT, "i"));
+    static SHIM_FOLDER_REFERENCE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(SHIM_FOLDER_ROOT, "i"));
     static SHIM_FOLDER_NAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^~?dp0$", "i"));
 
     let lines: Vec<String> = batch_lines_of(content)
@@ -67,7 +68,10 @@ pub(super) fn program_line_of(content: &str) -> (BatchShimShape, Option<Absolute
     if FULLY_QUALIFIED_WINDOWS_PATH.is_match(target) {
         let absolute = AbsoluteProgramLine {
             target: target.to_owned(),
-            command_words: command_words.iter().map(|word| (*word).to_owned()).collect(),
+            command_words: command_words
+                .iter()
+                .map(|word| (*word).to_owned())
+                .collect(),
             text_after_arguments: !trim(program_line.around_arguments().1).is_empty(),
             single_start: program_lines
                 .iter()
@@ -77,7 +81,9 @@ pub(super) fn program_line_of(content: &str) -> (BatchShimShape, Option<Absolute
         return (BatchShimShape::AbsolutePath, Some(absolute));
     }
     match VARIABLE_ROOT.group(target, 1) {
-        Some(variable) if !SHIM_FOLDER_NAME.is_match(variable) => (BatchShimShape::EnvVarPath, None),
+        Some(variable) if !SHIM_FOLDER_NAME.is_match(variable) => {
+            (BatchShimShape::EnvVarPath, None)
+        }
         _ => (BatchShimShape::Other, None),
     }
 }
@@ -174,7 +180,8 @@ fn running_commands_of(lines: &[&str]) -> Vec<String> {
                 continue;
             }
             let after_parenthesis = matches!(command.after, Separator::Open | Separator::Close);
-            if after_parenthesis && echo_depth.is_some_and(|echo_depth| command.depth >= echo_depth) {
+            if after_parenthesis && echo_depth.is_some_and(|echo_depth| command.depth >= echo_depth)
+            {
                 continue;
             }
             let text = without_command_lead(command.text);
@@ -204,7 +211,8 @@ fn program_started_by(command: &str) -> BatchShimStarts {
     static POWERSHELL: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"(?:^|[\\/]|%~dp0)(?:powershell|pwsh)(?:\.exe)?$", "i"));
     static PS1: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\.ps1$", "i"));
-    static NODE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(?:^|[\\/]|%~dp0)node(?:\.exe)?$", "i"));
+    static NODE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"(?:^|[\\/]|%~dp0)node(?:\.exe)?$", "i"));
     static NODE_SCRIPT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\.[cm]?js$", "i"));
     static EXE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\.exe$", "i"));
 
@@ -231,11 +239,15 @@ fn program_started_by(command: &str) -> BatchShimStarts {
 }
 
 /// `launcherDetailOf(content)`, on a refusal for a file with no program line.
-pub(super) fn with_launcher_detail(content: &str, detail: BatchShimGiveUpDetail) -> BatchShimGiveUpDetail {
+pub(super) fn with_launcher_detail(
+    content: &str,
+    detail: BatchShimGiveUpDetail,
+) -> BatchShimGiveUpDetail {
     static SHIFT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^shift(?:\s|$)", "i"));
     static NUMBERED_ARGUMENT: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"(?<!%)%(?:~[a-z$:]*)?[1-9]", "i"));
-    static VARIABLE_REFERENCE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"%[a-z_][^%\s]*%", "gi"));
+    static VARIABLE_REFERENCE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"%[a-z_][^%\s]*%", "gi"));
 
     let lines = batch_lines_of(content);
     let lines: Vec<&str> = lines

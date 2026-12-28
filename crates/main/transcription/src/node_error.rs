@@ -34,7 +34,11 @@ impl NodeError {
     }
 
     /// A code the system gave, with the call that met it.
-    pub(crate) fn system(code: &'static str, syscall: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn system(
+        code: &'static str,
+        syscall: &'static str,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             syscall: Some(syscall),
             ..Self::coded(code, message)
@@ -99,7 +103,9 @@ fn file_code(error: &io::Error) -> (&'static str, &'static str) {
     match error.kind() {
         io::ErrorKind::NotFound => ("ENOENT", "no such file or directory"),
         // Node reads Windows' "access denied" as EPERM.
-        io::ErrorKind::PermissionDenied if cfg!(windows) || error.raw_os_error() == Some(1) => NOT_PERMITTED,
+        io::ErrorKind::PermissionDenied if cfg!(windows) || error.raw_os_error() == Some(1) => {
+            NOT_PERMITTED
+        }
         io::ErrorKind::PermissionDenied => ("EACCES", "permission denied"),
         io::ErrorKind::AlreadyExists => ("EEXIST", "file already exists"),
         io::ErrorKind::NotADirectory => ("ENOTDIR", "not a directory"),
@@ -154,7 +160,10 @@ mod tests {
         for (number, expected) in cases {
             let failure = NodeError::file_call(&io::Error::from_raw_os_error(number), "write");
             assert_eq!(failure.message, format!("{expected}, write"));
-            assert_eq!(CaughtError::from(&failure).syscall.as_deref(), Some("write"));
+            assert_eq!(
+                CaughtError::from(&failure).syscall.as_deref(),
+                Some("write")
+            );
         }
     }
 

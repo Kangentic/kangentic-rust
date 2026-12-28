@@ -37,12 +37,23 @@ impl FailureLog for Log {
     }
 
     fn degraded(&self, error: &(dyn Error + 'static), access: SoftAccess) {
-        tracing::error!("{} {}: {error}. {}", access.tag, access.operation, access.note);
+        tracing::error!(
+            "{} {}: {error}. {}",
+            access.tag,
+            access.operation,
+            access.note
+        );
     }
 }
 
 impl ErrorReports for Log {
-    fn report(&self, source: &'static str, error: &CaughtError, _tags: ReportTags, _level: ReportLevel) {
+    fn report(
+        &self,
+        source: &'static str,
+        error: &CaughtError,
+        _tags: ReportTags,
+        _level: ReportLevel,
+    ) {
         tracing::error!("[{source}] {}", error.message);
     }
 

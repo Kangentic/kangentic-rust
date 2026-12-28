@@ -31,7 +31,8 @@ pub type LinkOpenPredicate = Box<dyn Fn(&ClickModifiers, TerminalLinkKind) -> bo
 pub const LINK_CLICK_DRAG_THRESHOLD_PX: f64 = 4.0;
 
 /// A complete SGR mouse report: `CSI < button ; x ; y` and `M` (press) or `m` (release).
-static SGR_MOUSE_REPORT: LazyLock<Regex> = LazyLock::new(|| pattern("^\x1b\\[<([0-9]+);[0-9]+;[0-9]+[Mm]$"));
+static SGR_MOUSE_REPORT: LazyLock<Regex> =
+    LazyLock::new(|| pattern("^\x1b\\[<([0-9]+);[0-9]+;[0-9]+[Mm]$"));
 /// A report's button code has this bit for motion.
 const MOUSE_MOTION_BIT: u16 = 32;
 /// And this one for the wheel.
@@ -81,7 +82,10 @@ fn is_wheel_as_motion(button_code: i32) -> bool {
 /// An SGR release says so and holds nothing. The older form does not say, so the report after a held press
 /// is its release.
 #[must_use]
-pub fn held_press_after_report<'report>(report: &'report str, held: Option<&str>) -> Option<&'report str> {
+pub fn held_press_after_report<'report>(
+    report: &'report str,
+    held: Option<&str>,
+) -> Option<&'report str> {
     let is_sgr_release = report.starts_with("\x1b[<") && report.ends_with('m');
     (!is_sgr_release && held.is_none()).then_some(report)
 }
@@ -123,7 +127,11 @@ pub struct TerminalLinkGesture {
 impl TerminalLinkGesture {
     /// `opens_link` says which presses on a link of a known kind claim the click. Without it, and for a hover
     /// that names no kind, that is Ctrl or Cmd.
-    pub fn new(timers: Rc<dyn Timers>, is_mac: bool, opens_link: Option<LinkOpenPredicate>) -> Rc<Self> {
+    pub fn new(
+        timers: Rc<dyn Timers>,
+        is_mac: bool,
+        opens_link: Option<LinkOpenPredicate>,
+    ) -> Rc<Self> {
         Rc::new(Self {
             timers,
             opens_link,
@@ -146,7 +154,8 @@ impl TerminalLinkGesture {
     /// The pointer is on a link. `hover` says where the link is, for its tip.
     pub fn note_link_hover(&self, hover: Option<LinkHover>) {
         self.is_hovering.set(true);
-        self.hovered_kind.set(hover.as_ref().map(|hover| hover.kind));
+        self.hovered_kind
+            .set(hover.as_ref().map(|hover| hover.kind));
         let tip = self.tip.borrow().clone();
         if let (Some(hover), Some(tip)) = (hover, tip) {
             tip.show(hover);
@@ -170,8 +179,10 @@ impl TerminalLinkGesture {
             _ => is_link_open_gesture(&press.modifiers, self.is_mac),
         };
         let is_plain = is_plain_click(&press.modifiers);
-        let claims =
-            self.is_hovering.get() && press.button == 0 && opens && (!is_plain || press.held_keyboard);
+        let claims = self.is_hovering.get()
+            && press.button == 0
+            && opens
+            && (!is_plain || press.held_keyboard);
         self.is_clicking.set(claims);
         if !claims {
             return;
@@ -233,7 +244,8 @@ impl TerminalLinkGesture {
     /// one when its press was claimed and is no drag.
     #[must_use]
     pub fn opens_on_release(&self, click: &ClickModifiers) -> bool {
-        is_link_open_gesture(click, self.is_mac) || self.plain_press.get().is_some_and(|press| !press.dragged)
+        is_link_open_gesture(click, self.is_mac)
+            || self.plain_press.get().is_some_and(|press| !press.dragged)
     }
 
     /// Called when a claimed plain press turns into a drag, so the terminal can send the report it held. A

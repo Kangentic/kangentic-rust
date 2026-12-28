@@ -88,12 +88,18 @@ mod tests {
 
     #[test]
     fn picks_like_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "disambiguate-pr-candidates") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "disambiguate-pr-candidates")
+        {
             let items: Vec<Recorded> = case.argument(0);
             let base: Option<String> = case.argument(1);
             let hint: Option<String> = case.argument(2);
-            let picked =
-                disambiguate_pr_candidates(&items, |item| item.open, base.as_deref(), hint.as_deref());
+            let picked = disambiguate_pr_candidates(
+                &items,
+                |item| item.open,
+                base.as_deref(),
+                hint.as_deref(),
+            );
             case.assert_returns(&picked.map(|item| item.id));
         }
     }

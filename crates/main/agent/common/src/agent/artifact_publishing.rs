@@ -133,7 +133,12 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "upload-groups") {
             let sizes: Vec<u64> = case.argument(0);
             let files: Vec<usize> = (0..sizes.len()).collect();
-            let groups = in_upload_groups(files, |index| sizes[*index], case.argument(1), case.argument(2));
+            let groups = in_upload_groups(
+                files,
+                |index| sizes[*index],
+                case.argument(1),
+                case.argument(2),
+            );
             case.assert_returns(&groups);
         }
     }

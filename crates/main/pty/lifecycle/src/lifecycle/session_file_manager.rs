@@ -65,7 +65,9 @@ impl SessionFileManager {
         let folder = status_output_path
             .filter(|path| !path.is_empty())
             .map(|path| parent_folder(path).to_owned());
-        self.folders.borrow_mut().insert(session_id.to_owned(), folder);
+        self.folders
+            .borrow_mut()
+            .insert(session_id.to_owned(), folder);
     }
 
     /// The session is paused: its files stay for the resume, also when the session is removed later.

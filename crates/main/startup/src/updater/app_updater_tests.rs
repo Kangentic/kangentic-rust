@@ -17,7 +17,9 @@ fn sorted(value: Value) -> Value {
     match value {
         Value::Object(members) => {
             let members: BTreeMap<String, Value> = members.into_iter().collect();
-            let members = members.into_iter().map(|(name, value)| (name, sorted(value)));
+            let members = members
+                .into_iter()
+                .map(|(name, value)| (name, sorted(value)));
             Value::Object(members.collect())
         }
         Value::Array(values) => values.into_iter().map(sorted).collect(),
@@ -37,7 +39,10 @@ fn caught(failure: &Value) -> Caught {
 fn described(error: &Caught) -> Value {
     let error = error.error();
     // Only a stack the recording made up is the same everywhere.
-    let stack = error.stack.as_ref().filter(|stack| stack.contains("at recorded"));
+    let stack = error
+        .stack
+        .as_ref()
+        .filter(|stack| stack.contains("at recorded"));
     json!([error.name, error.message, error.code, stack])
 }
 
@@ -95,7 +100,9 @@ impl UpdateEngine for World {
     }
 
     fn quit_and_install(&self) {
-        self.calls.borrow_mut().push(json!(["install", [true, true]]));
+        self.calls
+            .borrow_mut()
+            .push(json!(["install", [true, true]]));
     }
 }
 
@@ -146,7 +153,10 @@ impl UpdaterOutside for World {
 
     fn folder_entries(&self, path: &str) -> Option<Vec<String>> {
         let folder = format!("{}/", Self::path(path));
-        let below = self.files.keys().filter_map(|file| file.strip_prefix(&folder));
+        let below = self
+            .files
+            .keys()
+            .filter_map(|file| file.strip_prefix(&folder));
         let mut entries: Vec<String> = below
             .filter_map(|file| file.split('/').next())
             .map(str::to_owned)
@@ -384,7 +394,9 @@ impl Run {
             }
             "idle" => world.idle_seconds.set(value.as_f64().unwrap()),
             "working" => {
-                world.working.set(serde_json::from_value(value.clone()).unwrap());
+                world
+                    .working
+                    .set(serde_json::from_value(value.clone()).unwrap());
                 let on_change = world.on_change.borrow().clone();
                 if let Some(on_change) = on_change {
                     on_change();

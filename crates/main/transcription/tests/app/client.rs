@@ -5,10 +5,12 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_shared_types::{DictationConfig, DictationHardwareProfile, DictationHardwareProfileGpu};
+use kangentic_shared_types::{
+    DictationConfig, DictationHardwareProfile, DictationHardwareProfileGpu,
+};
 use kangentic_transcription::client::{
-    ClientEvent, DictationClient, DictationError, FinalizeError, FinalizeTimeout, LateFinalize, LateOutcome,
-    RecycleReason,
+    ClientEvent, DictationClient, DictationError, FinalizeError, FinalizeTimeout, LateFinalize,
+    LateOutcome, RecycleReason,
 };
 use kangentic_transcription::engines::FinalizeStep;
 use kangentic_transcription::messages::{EnsureEngine, WorkerReply, WorkerRequest};
@@ -93,7 +95,10 @@ impl Setup {
     }
 
     async fn create(&self) -> Arc<FakeWorker> {
-        self.client.create_session(SESSION, engine("en")).await.unwrap();
+        self.client
+            .create_session(SESSION, engine("en"))
+            .await
+            .unwrap();
         self.world.worker()
     }
 
@@ -234,7 +239,10 @@ async fn a_load_is_waited_for_two_minutes() {
     pass(MOMENT).await;
     let error = warm.await.unwrap().unwrap_err();
     assert_eq!(error, DictationError::TimedOut);
-    assert_eq!(error.to_string(), "The dictation worker did not respond in time");
+    assert_eq!(
+        error.to_string(),
+        "The dictation worker did not respond in time"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -244,15 +252,24 @@ async fn a_crash_fails_what_waits_and_is_counted() {
     setup.world.worker().exits(Some(1)).await;
     let error = warm.await.unwrap().unwrap_err();
     assert_eq!(error.name(), "DictationWorkerLostError");
-    assert_eq!(error.to_string(), "The dictation worker exited unexpectedly");
+    assert_eq!(
+        error.to_string(),
+        "The dictation worker exited unexpectedly"
+    );
     assert_eq!(setup.crashes(), [Some(1)]);
 
     // The policy says when the next may start.
     setup.world.refuses_start.store(true, Ordering::SeqCst);
     let error = setup.client.ensure_warm(engine("en")).await.unwrap_err();
     assert_eq!(error.name(), "DictationUnavailableError");
-    assert_eq!(error.to_string(), "Dictation is unavailable (exited with code 1)");
-    assert_eq!(setup.client.crash_reason().as_deref(), Some("exited with code 1"));
+    assert_eq!(
+        error.to_string(),
+        "Dictation is unavailable (exited with code 1)"
+    );
+    assert_eq!(
+        setup.client.crash_reason().as_deref(),
+        Some("exited with code 1")
+    );
     assert!(!setup.client.is_given_up());
     assert_eq!(setup.world.started(), 1);
 
@@ -360,7 +377,10 @@ async fn a_worker_that_served_a_session_goes_after_half_an_hour() {
     assert_eq!(worker.kills(), 0);
     pass(MOMENT).await;
     assert_eq!(worker.kills(), 1);
-    assert_eq!(setup.events(), recycled(RecycleReason::ServedSession, Some(1536)));
+    assert_eq!(
+        setup.events(),
+        recycled(RecycleReason::ServedSession, Some(1536))
+    );
 
     // The next one starts with a clean slate.
     let next = setup.warm("en").await;
@@ -384,7 +404,8 @@ async fn an_open_session_keeps_its_worker() {
 async fn a_session_that_was_never_created_keeps_nothing() {
     let setup = Setup::answering_by_hand();
     let client = setup.client.clone();
-    let create = tokio::spawn(async move { client.create_session("dictation-fail", engine("en")).await });
+    let create =
+        tokio::spawn(async move { client.create_session("dictation-fail", engine("en")).await });
     settle().await;
     let worker = setup.world.worker();
     worker.refuses("boom").await;

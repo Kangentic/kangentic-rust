@@ -25,14 +25,16 @@ fn has_tag(element: &impl Element, tag: &str) -> bool {
 
 #[must_use]
 pub fn is_password_field(element: Option<&impl Element>) -> bool {
-    element
-        .is_some_and(|element| has_tag(element, "INPUT") && element.input_type().to_lowercase() == "password")
+    element.is_some_and(|element| {
+        has_tag(element, "INPUT") && element.input_type().to_lowercase() == "password"
+    })
 }
 
 /// Whether it is an editor made of ordinary elements, which has no `value`.
 #[must_use]
 pub fn is_content_editable_target(element: Option<&impl Element>) -> bool {
-    element.is_some_and(|element| element.is_content_editable() && element.closest(DENIED).is_none())
+    element
+        .is_some_and(|element| element.is_content_editable() && element.closest(DENIED).is_none())
 }
 
 /// Whether text may go into the element: a field of a type that holds text, or an editor.
@@ -50,13 +52,17 @@ pub fn is_text_target(element: Option<&impl Element>) -> bool {
         && !element.is_read_only()
         && !element.has_class(XTERM_HELPER_CLASS)
         && element.closest(DENIED).is_none()
-        && (is_textarea || ACCEPTED_INPUT_TYPES.contains(&element.input_type().to_lowercase().as_str()))
+        && (is_textarea
+            || ACCEPTED_INPUT_TYPES.contains(&element.input_type().to_lowercase().as_str()))
 }
 
 /// The field that has the focus, when text may go into it.
 #[must_use]
-pub fn resolve_focused_text_target<PageElement: Element>(active: Option<PageElement>) -> Option<PageElement> {
-    active.filter(|active| !is_content_editable_target(Some(active)) && is_text_target(Some(active)))
+pub fn resolve_focused_text_target<PageElement: Element>(
+    active: Option<PageElement>,
+) -> Option<PageElement> {
+    active
+        .filter(|active| !is_content_editable_target(Some(active)) && is_text_target(Some(active)))
 }
 
 /// The editor that has the focus.

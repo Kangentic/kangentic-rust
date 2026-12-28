@@ -23,7 +23,11 @@ pub fn StatsCustomRangePicker(
 ) -> Element {
     let local = LocalTime::now();
     let mut open = use_signal(|| false);
-    let this_month = || Month::of(local.now, &local).map(Month::value).unwrap_or_default();
+    let this_month = || {
+        Month::of(local.now, &local)
+            .map(Month::value)
+            .unwrap_or_default()
+    };
     let mut from_value = use_signal(this_month);
     let mut to_value = use_signal(this_month);
     let trigger = page::use_element_ref();
@@ -49,7 +53,9 @@ pub fn StatsCustomRangePicker(
     });
     let apply = move |_| {
         let months = Month::parse(&from_value.peek()).zip(Month::parse(&to_value.peek()));
-        if let Some(picked) = months.and_then(|(from, to)| window_between(from, to, &LocalTime::now())) {
+        if let Some(picked) =
+            months.and_then(|(from, to)| window_between(from, to, &LocalTime::now()))
+        {
             onapply.call(picked);
         }
         open.set(false);

@@ -95,7 +95,12 @@ pub trait SessionParser {
 pub trait TelemetryHost {
     fn on_usage_change(&self, session_id: &str, usage: &SessionUsage);
 
-    fn on_activity_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason);
+    fn on_activity_change(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+        reason: &ActivityReason,
+    );
 
     /// The activity is the same, for another reason.
     fn on_reason_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason);
@@ -126,7 +131,12 @@ pub trait TelemetryHost {
 
     fn on_artifact_published_without_link(&self, session_id: &str);
 
-    fn on_agent_session_id(&self, session_id: &str, agent_session_id: &str, report: AgentSessionIdReport);
+    fn on_agent_session_id(
+        &self,
+        session_id: &str,
+        agent_session_id: &str,
+        report: AgentSessionIdReport,
+    );
 
     /// The agent session id the session's row holds.
     fn agent_session_id_of(&self, session_id: &str) -> Option<String>;
@@ -174,8 +184,12 @@ pub trait TelemetryHost {
     fn terminated_background_shells(&self, session_id: &str, shell_ids: &[String]) -> Vec<String>;
 
     /// Which of these tool calls the user refused, by the transcript written since then.
-    fn rejected_permission_tools(&self, session_id: &str, tool_ids: &[&str], since_ms: Number)
-    -> Vec<String>;
+    fn rejected_permission_tools(
+        &self,
+        session_id: &str,
+        tool_ids: &[&str],
+        since_ms: Number,
+    ) -> Vec<String>;
 
     fn approves_plan_automatically(&self, session_id: &str) -> bool;
 

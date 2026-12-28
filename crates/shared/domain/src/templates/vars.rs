@@ -11,7 +11,8 @@ use crate::text_enum::text_enum;
 pub const DEFAULT_SPAWN_PROMPT_TEMPLATE: &str = "{{task_xml}}{{workflow_xml}}{{attachments}}";
 
 /// A variable in a template, with its name as group 1, known or not.
-pub static TEMPLATE_VARIABLE: LazyLock<Regex> = LazyLock::new(|| js::pattern(r"\{\{([0-9A-Za-z_]+)\}\}"));
+pub static TEMPLATE_VARIABLE: LazyLock<Regex> =
+    LazyLock::new(|| js::pattern(r"\{\{([0-9A-Za-z_]+)\}\}"));
 
 text_enum! {
     pub enum TaskTemplateVarName {
@@ -80,7 +81,8 @@ pub struct TaskTemplateVarInfo {
     pub availability: Option<Message>,
 }
 
-const EVERYWHERE: &[TaskTemplateContext] = &[TaskTemplateContext::Automation, TaskTemplateContext::Spawn];
+const EVERYWHERE: &[TaskTemplateContext] =
+    &[TaskTemplateContext::Automation, TaskTemplateContext::Spawn];
 const PROJECT_LEVEL: &[TaskTemplateContext] = &[
     TaskTemplateContext::Automation,
     TaskTemplateContext::Spawn,
@@ -133,7 +135,9 @@ pub const TASK_TEMPLATE_VARS: [TaskTemplateVarInfo; 28] = [
     sometimes(
         TaskTemplateVarName::WorkflowXml,
         EVERYWHERE,
-        msg!("A workflow task's <workflow> block: its route, its neighbours, and how its turns are judged."),
+        msg!(
+            "A workflow task's <workflow> block: its route, its neighbours, and how its turns are judged."
+        ),
         msg!("Empty for a task outside a workflow."),
     ),
     variable(
@@ -155,7 +159,9 @@ pub const TASK_TEMPLATE_VARS: [TaskTemplateVarInfo; 28] = [
     variable(
         TaskTemplateVarName::ProjectPath,
         PROJECT_LEVEL,
-        msg!("Main project checkout path. Always the base repo, even when the task has a worktree."),
+        msg!(
+            "Main project checkout path. Always the base repo, even when the task has a worktree."
+        ),
     ),
     variable(
         TaskTemplateVarName::ProjectName,
@@ -222,7 +228,9 @@ pub const TASK_TEMPLATE_VARS: [TaskTemplateVarInfo; 28] = [
     sometimes(
         TaskTemplateVarName::Artifacts,
         EVERYWHERE,
-        msg!("The task's artifact links, one per line with its name. '{{task_xml}}' already includes them."),
+        msg!(
+            "The task's artifact links, one per line with its name. '{{task_xml}}' already includes them."
+        ),
         msg!("Empty until the task has an artifact."),
     ),
     sometimes(
@@ -236,7 +244,9 @@ pub const TASK_TEMPLATE_VARS: [TaskTemplateVarInfo; 28] = [
     variable(
         TaskTemplateVarName::DesignGuide,
         EVERYWHERE,
-        msg!("The design guide from Settings > Artifacts, for a column whose agent draws a canvas."),
+        msg!(
+            "The design guide from Settings > Artifacts, for a column whose agent draws a canvas."
+        ),
     ),
     variable(
         TaskTemplateVarName::Column,
@@ -280,7 +290,9 @@ pub const TASK_TEMPLATE_VARS: [TaskTemplateVarInfo; 28] = [
 ];
 
 /// The variables a template of this kind can use.
-pub fn template_vars_for(context: TaskTemplateContext) -> impl Iterator<Item = TaskTemplateVarInfo> {
+pub fn template_vars_for(
+    context: TaskTemplateContext,
+) -> impl Iterator<Item = TaskTemplateVarInfo> {
     TASK_TEMPLATE_VARS
         .into_iter()
         .filter(move |info| info.contexts.contains(&context))

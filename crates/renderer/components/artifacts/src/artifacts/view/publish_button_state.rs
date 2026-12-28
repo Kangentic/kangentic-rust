@@ -17,9 +17,9 @@ impl PublishButtonState {
     #[must_use]
     pub const fn version(&self) -> Number {
         match self {
-            Self::Publish { version } | Self::Publishing { version } | Self::Published { version, .. } => {
-                *version
-            }
+            Self::Publish { version }
+            | Self::Publishing { version }
+            | Self::Published { version, .. } => *version,
         }
     }
 }

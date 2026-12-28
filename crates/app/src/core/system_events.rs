@@ -41,10 +41,10 @@ mod on_windows {
         NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DEVICE_NOTIFY_WINDOW_HANDLE, DefWindowProcW, DispatchMessageW, GetMessageW, MSG,
-        PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PostMessageW, PostQuitMessage, RegisterClassW,
-        WINDOW_EX_STYLE, WM_CLOSE, WM_DESTROY, WM_ENDSESSION, WM_POWERBROADCAST, WM_WTSSESSION_CHANGE,
-        WNDCLASSW, WS_OVERLAPPED, WTS_SESSION_UNLOCK,
+        CreateWindowExW, DEVICE_NOTIFY_WINDOW_HANDLE, DefWindowProcW, DispatchMessageW,
+        GetMessageW, MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PostMessageW, PostQuitMessage,
+        RegisterClassW, WINDOW_EX_STYLE, WM_CLOSE, WM_DESTROY, WM_ENDSESSION, WM_POWERBROADCAST,
+        WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED, WTS_SESSION_UNLOCK,
     };
     use windows::core::{PCWSTR, w};
 
@@ -99,7 +99,8 @@ mod on_windows {
 
         pub fn close(&self) {
             // SAFETY: Windows checks the address, and nothing is passed along. It fails when the window is gone.
-            let _ = unsafe { PostMessageW(Some(HWND(self.0 as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+            let _ =
+                unsafe { PostMessageW(Some(HWND(self.0 as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
         }
     }
 
@@ -132,7 +133,9 @@ mod on_windows {
                 None,
             )
         };
-        window.map(|window| window.0 as isize).map_err(io::Error::other)
+        window
+            .map(|window| window.0 as isize)
+            .map_err(io::Error::other)
     }
 
     /// Windows tells of the end to every window, and of these two to one that asks. A computer that only rests with its screen
@@ -145,8 +148,9 @@ mod on_windows {
             tracing::warn!("[power] nobody says that the screen is unlocked: {error}");
         }
         // SAFETY: as above, and the flag says that it is a window.
-        let sleep =
-            unsafe { RegisterSuspendResumeNotification(HANDLE(window.0), DEVICE_NOTIFY_WINDOW_HANDLE) };
+        let sleep = unsafe {
+            RegisterSuspendResumeNotification(HANDLE(window.0), DEVICE_NOTIFY_WINDOW_HANDLE)
+        };
         if let Err(error) = &sleep {
             tracing::warn!("[power] nobody says that the computer sleeps: {error}");
         }
@@ -224,14 +228,23 @@ mod on_windows {
         use std::time::{Duration, Instant};
 
         use windows::Win32::UI::WindowsAndMessaging::{
-            DestroyWindow, IsWindow, PBT_APMRESUMESUSPEND, SendMessageW, WM_QUERYENDSESSION, WTS_SESSION_LOCK,
+            DestroyWindow, IsWindow, PBT_APMRESUMESUSPEND, SendMessageW, WM_QUERYENDSESSION,
+            WTS_SESSION_LOCK,
         };
 
         use super::*;
 
         fn send(to: &Listening, message: u32, given: usize) -> isize {
             // SAFETY: it goes to the window of this test alone.
-            unsafe { SendMessageW(HWND(to.0 as _), message, Some(WPARAM(given)), Some(LPARAM(0))) }.0
+            unsafe {
+                SendMessageW(
+                    HWND(to.0 as _),
+                    message,
+                    Some(WPARAM(given)),
+                    Some(LPARAM(0)),
+                )
+            }
+            .0
         }
 
         // runs-here: the messages go to a window of this test, and nothing ends or sleeps.
@@ -285,7 +298,8 @@ mod on_windows {
             let second = Listening::start(Box::new(|_| {})).unwrap();
             first.close();
             // SAFETY: Windows checks the address.
-            let is_there = |window: &Listening| unsafe { IsWindow(Some(HWND(window.0 as _))) }.as_bool();
+            let is_there =
+                |window: &Listening| unsafe { IsWindow(Some(HWND(window.0 as _))) }.as_bool();
             let began = Instant::now();
             while is_there(&first) && began.elapsed() < Duration::from_secs(5) {
                 thread::sleep(Duration::from_millis(5));

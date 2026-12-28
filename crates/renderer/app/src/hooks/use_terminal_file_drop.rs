@@ -173,7 +173,11 @@ impl FileDrop {
                 let path = file.path();
                 (!path.is_empty()).then_some((file, path))
             };
-            files.await.into_iter().filter_map(with_path).collect::<Vec<_>>()
+            files
+                .await
+                .into_iter()
+                .filter_map(with_path)
+                .collect::<Vec<_>>()
         };
         let (drops, target) = (self.clone(), target.clone());
         if self.asks_permission(&session_id) {
@@ -224,7 +228,12 @@ impl FileDrop {
         }));
     }
 
-    async fn paste(&self, files: Vec<(Rc<dyn DroppedFile>, String)>, session_id: &str, target: &DropTarget) {
+    async fn paste(
+        &self,
+        files: Vec<(Rc<dyn DroppedFile>, String)>,
+        session_id: &str,
+        target: &DropTarget,
+    ) {
         let capability = target.paste_image_capability.as_ref();
         let frame = &self.0.frame;
         let mut items = Vec::new();
@@ -262,7 +271,12 @@ impl FileDrop {
     /// The path of the picture as a PNG file, or `None` when none could be made. Then its own file has to do.
     async fn save_as_png(&self, file: &dyn DroppedFile) -> Option<String> {
         let png_bytes = Bytes(file.png().await?);
-        self.0.frame.ask(SaveImage { png_bytes }).await.ok().flatten()
+        self.0
+            .frame
+            .ask(SaveImage { png_bytes })
+            .await
+            .ok()
+            .flatten()
     }
 }
 
@@ -347,7 +361,9 @@ pub fn use_terminal_file_drop(target: DropTarget) -> TerminalFileDrop {
             .iter()
             .flat_map(|files| (0..files.length()).filter_map(|index| files.item(index)));
         // Asked now, because the list of files is there only as long as the event. The original has each path at once.
-        let files: Vec<_> = files.map(|file| ((page.path_for_file)(&file), file)).collect();
+        let files: Vec<_> = files
+            .map(|file| ((page.path_for_file)(&file), file))
+            .collect();
         let files = async move {
             let mut dropped = Vec::new();
             for (path, file) in files {

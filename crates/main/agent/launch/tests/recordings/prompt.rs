@@ -71,9 +71,17 @@ fn writes_a_task() {
             description,
             artifacts,
         } = case.argument(0);
-        let artifacts = artifacts
-            .into_iter()
-            .map(|Artifact { url, name, platform }| TaskXmlArtifact { url, name, platform });
+        let artifacts = artifacts.into_iter().map(
+            |Artifact {
+                 url,
+                 name,
+                 platform,
+             }| TaskXmlArtifact {
+                url,
+                name,
+                platform,
+            },
+        );
         case.assert_returns(&build_task_xml(&TaskXmlInput {
             title,
             description,
@@ -109,7 +117,8 @@ fn hands_a_task_over() {
         }));
     });
     each_case("map-handoff-session-path", |case| {
-        let mapped = map_handoff_session_path(&case.argument::<String>(0), |path| format!("<$1 {path}>"));
+        let mapped =
+            map_handoff_session_path(&case.argument::<String>(0), |path| format!("<$1 {path}>"));
         case.assert_returns(&mapped);
     });
 }
@@ -141,18 +150,24 @@ fn describes_a_workflow() {
     assert_constant("workflow-lines", &(NEEDS_OWNER, NO_CHANGES));
     each_case("build-workflow-xml", |case| {
         let workflow: Workflow = case.argument(0);
-        let waits_for = workflow.waits_for.into_iter().map(|blocker| WorkflowBlocker {
-            number: blocker.number,
-            title: blocker.title,
-            column: blocker.column,
-            branch: blocker.branch,
-            pr_url: blocker.pr_url,
-        });
-        let blocks = workflow.blocks.into_iter().map(|dependent| WorkflowDependent {
-            number: dependent.number,
-            title: dependent.title,
-            column: dependent.column,
-        });
+        let waits_for = workflow
+            .waits_for
+            .into_iter()
+            .map(|blocker| WorkflowBlocker {
+                number: blocker.number,
+                title: blocker.title,
+                column: blocker.column,
+                branch: blocker.branch,
+                pr_url: blocker.pr_url,
+            });
+        let blocks = workflow
+            .blocks
+            .into_iter()
+            .map(|dependent| WorkflowDependent {
+                number: dependent.number,
+                title: dependent.title,
+                column: dependent.column,
+            });
         let input = WorkflowXmlInput {
             title: workflow.title,
             route: workflow.route,
@@ -269,7 +284,11 @@ impl ExpiredConversationRecapSources for Sources {
         self.answer("tail", json!(["tail", agent_session_id, max_chars]), tail)
     }
 
-    async fn read_git_state(&self, cwd: &str, base_branch: &str) -> Result<Option<RecapGitState>, String> {
+    async fn read_git_state(
+        &self,
+        cwd: &str,
+        base_branch: &str,
+    ) -> Result<Option<RecapGitState>, String> {
         let state = self.git.clone().map(|git| RecapGitState {
             branch: git.branch,
             commits: git.commits,

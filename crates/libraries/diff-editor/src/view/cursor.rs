@@ -313,7 +313,11 @@ impl Default for Cursor {
 impl Cursor {
     /// The start of a selection stays as it was when the selection goes on.
     fn going_on_from(self, old: &Self, selects: bool) -> Self {
-        let first_goal = if selects { old.first_goal } else { self.first_goal };
+        let first_goal = if selects {
+            old.first_goal
+        } else {
+            self.first_goal
+        };
         Self { first_goal, ..self }
     }
 
@@ -323,7 +327,11 @@ impl Cursor {
             cursor: page.text.valid(ends.cursor),
         };
         let first = in_text.first;
-        let goal = if in_text.cursor == ends.cursor { goal } else { 0 };
+        let goal = if in_text.cursor == ends.cursor {
+            goal
+        } else {
+            0
+        };
         Self {
             unit,
             in_text,
@@ -342,7 +350,9 @@ impl Cursor {
         let goal = goal + apart(ends.cursor.column, cursor.column);
         let first = Range::new(settled(ends.first.start), settled(ends.first.end));
         let in_text = Ends {
-            first: page.text.valid_range(page.rows.range_to_text(page.text, first)),
+            first: page
+                .text
+                .valid_range(page.rows.range_to_text(page.text, first)),
             cursor: page.rows.to_text(page.text, cursor),
         };
         Self {
@@ -465,19 +475,27 @@ impl Cursor {
                     _ => word_right,
                 };
                 let cursor = jump(page.text, text.cursor);
-                let anchor = if selects { self.selection().anchor } else { cursor };
+                let anchor = if selects {
+                    self.selection().anchor
+                } else {
+                    cursor
+                };
                 Self::new(page, Selection { anchor, cursor })
             }
             Move::Home => {
                 let Position { line: row, column } = rows.cursor;
                 let units = page.units(row);
-                let is_at_start = first_not_blank(&units).is_some_and(|offset| offset + 1 == column);
+                let is_at_start =
+                    first_not_blank(&units).is_some_and(|offset| offset + 1 == column);
                 if column != text.cursor.column && !is_at_start {
                     let start = start_of(&units, page.rows.first_column(row), column);
                     return by_rows(Position::new(row, start), 0);
                 }
                 let Position { line, column } = text.cursor;
-                by_text(Position::new(line, start_of(page.text.line(line), 1, column)))
+                by_text(Position::new(
+                    line,
+                    start_of(page.text.line(line), 1, column),
+                ))
             }
             Move::End => {
                 let Position { line: row, column } = rows.cursor;
@@ -548,9 +566,15 @@ impl Cursor {
         place.column = place.column.max(page.rows.first_column(place.line));
         let in_text = page.rows.to_text(page.text, place);
         let (cursor, shown) = match press.count {
-            _ if press.on_numbers => (self.with_line(page, in_text, place, press.selects), Shown::Down),
+            _ if press.on_numbers => (
+                self.with_line(page, in_text, place, press.selects),
+                Shown::Down,
+            ),
             4.. => (Self::all(page), Shown::No),
-            3 => (self.with_line(page, in_text, place, press.selects), Shown::Down),
+            3 => (
+                self.with_line(page, in_text, place, press.selects),
+                Shown::Down,
+            ),
             2 if press.on_injected => (*self, Shown::No),
             2 if press.selects => (self.with_words_to(page, in_text), Shown::DownAndAcross),
             2 => {
@@ -616,7 +640,8 @@ impl Cursor {
 
     fn with_words_to(&self, page: Page, in_text: Position) -> Self {
         let cursor = taken_to(page.text, self.in_text.first, in_text);
-        Self::from_text(page, self.unit, self.in_text.moved(true, cursor), 0).going_on_from(self, true)
+        Self::from_text(page, self.unit, self.in_text.moved(true, cursor), 0)
+            .going_on_from(self, true)
     }
 
     /// Selects a line, or goes on by lines.
@@ -648,6 +673,7 @@ impl Cursor {
         } else {
             Position::new(count, page.last_column(count))
         };
-        Self::from_rows(page, self.unit, self.in_rows.moved(true, cursor), 0).going_on_from(self, true)
+        Self::from_rows(page, self.unit, self.in_rows.moved(true, cursor), 0)
+            .going_on_from(self, true)
     }
 }

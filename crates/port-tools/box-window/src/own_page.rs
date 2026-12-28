@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex, Weak};
 
 use futures_util::{SinkExt, StreamExt};
 use kangentic_browser_pane::{
-    Answer, CdpEventSender, CdpEvents, Pane, PaneClient, PaneError, PaneEvent, PaneState, Place, Rect, Reply,
-    ReplyTo, UnavailablePanes, cdp_events, reply,
+    Answer, CdpEventSender, CdpEvents, Pane, PaneClient, PaneError, PaneEvent, PaneState, Place,
+    Rect, Reply, ReplyTo, UnavailablePanes, cdp_events, reply,
 };
 use kangentic_browser_pane_link::{Back, MAIN_WINDOW, PaneNews, PaneServer, Saying};
 use kangentic_core_link::Window;
@@ -50,7 +50,10 @@ impl Back for ToCore {
 }
 
 /// Answers what the core asks of panes. The main window's page is the only one here, once `address` names its DevTools.
-pub(crate) fn pane_server(core: &Arc<Window>, address: watch::Receiver<Option<String>>) -> PaneServer {
+pub(crate) fn pane_server(
+    core: &Arc<Window>,
+    address: watch::Receiver<Option<String>>,
+) -> PaneServer {
     let runtime = Handle::current();
     let of_pages = runtime.clone();
     PaneServer::new(

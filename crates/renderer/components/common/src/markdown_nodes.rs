@@ -6,7 +6,9 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use comrak::nodes::{AstNode, ListType, NodeCodeBlock, NodeLink, NodeList, NodeValue, TableAlignment};
+use comrak::nodes::{
+    AstNode, ListType, NodeCodeBlock, NodeLink, NodeList, NodeValue, TableAlignment,
+};
 use comrak::{Arena, Options, parse_document};
 use kangentic_ui_utils_text::markdown_document_pipeline::{
     Element, ListItem, Node, Properties, PropertyValue,
@@ -163,7 +165,11 @@ impl<'nodes> Reader<'nodes> {
     /// An address in the text that comrak links and remark does not, or not all of it: the text before it, its
     /// address and shown text, and the text after it. `ftp:` is text, after `mailto:` and `xmpp:` only the mail
     /// address is a link, and a bracket at the end is not part of it.
-    fn address_in_text(&self, node: &'nodes AstNode<'nodes>, link: &NodeLink) -> Option<AddressInText> {
+    fn address_in_text(
+        &self,
+        node: &'nodes AstNode<'nodes>,
+        link: &NodeLink,
+    ) -> Option<AddressInText> {
         const TRAIL: [char; 12] = [']', '~', '!', '"', '\'', '*', ',', '.', ':', ';', '?', '_'];
         let start = node.data().sourcepos.start;
         let line = self.lines.get(start.line.checked_sub(1)?)?;
@@ -185,7 +191,10 @@ impl<'nodes> Reader<'nodes> {
             return Some((shown, None, String::new()));
         }
         let mail = shown.split_once(':').filter(|(protocol, _)| {
-            prefix.is_empty() && ["mailto", "xmpp"].iter().any(|known| protocol.ends_with(known))
+            prefix.is_empty()
+                && ["mailto", "xmpp"]
+                    .iter()
+                    .any(|known| protocol.ends_with(known))
         });
         if let Some((protocol, address)) = mail {
             let (email, after) = address.split_at(address.find('/').unwrap_or(address.len()));
@@ -204,14 +213,17 @@ impl<'nodes> Reader<'nodes> {
     fn one(&mut self, node: &'nodes AstNode<'nodes>) -> Vec<Node> {
         let drawn = match &node.data().value {
             NodeValue::BlockQuote => element("blockquote", wrap(self.all(node), true)),
-            NodeValue::Code(code) => {
-                element("code", vec![Node::text(code.literal.replace(['\r', '\n'], " "))])
-            }
+            NodeValue::Code(code) => element(
+                "code",
+                vec![Node::text(code.literal.replace(['\r', '\n'], " "))],
+            ),
             NodeValue::CodeBlock(code) => code_block(code),
             NodeValue::Emph => element("em", self.all(node)),
             NodeValue::FootnoteReference(reference) => self.footnote_reference(&reference.name),
             NodeValue::Heading(heading) => element(heading_tag(heading.level), self.all(node)),
-            NodeValue::HtmlBlock(html) => raw(html.literal.strip_suffix('\n').unwrap_or(&html.literal)),
+            NodeValue::HtmlBlock(html) => {
+                raw(html.literal.strip_suffix('\n').unwrap_or(&html.literal))
+            }
             NodeValue::HtmlInline(html) => raw(html),
             NodeValue::Image(image) => picture(image, plain_text(node)),
             NodeValue::LineBreak => return vec![element("br", Vec::new()), Node::text("\n")],
@@ -241,7 +253,9 @@ impl<'nodes> Reader<'nodes> {
             let mut checked = None;
             if let NodeValue::TaskItem(task) = &item.data().value {
                 match parts.first_mut() {
-                    Some(Node::Element(first)) if first.tag_name == "p" && !first.children.is_empty() => {
+                    Some(Node::Element(first))
+                        if first.tag_name == "p" && !first.children.is_empty() =>
+                    {
                         checked = Some(task.symbol.is_some());
                         if let Some(Node::Text { value }) = first.children.first_mut() {
                             // The line break after the box is not part of the text.
@@ -255,7 +269,9 @@ impl<'nodes> Reader<'nodes> {
                     first => {
                         let shown = Node::text(format!("[{}]", task.symbol.unwrap_or(' ')));
                         match first {
-                            Some(Node::Element(first)) if first.tag_name == "p" => first.children.push(shown),
+                            Some(Node::Element(first)) if first.tag_name == "p" => {
+                                first.children.push(shown)
+                            }
                             _ => parts.insert(0, element("p", vec![shown])),
                         }
                     }
@@ -294,7 +310,11 @@ impl<'nodes> Reader<'nodes> {
                     properties.insert("align".to_owned(), side.into());
                 }
                 let children = cells.next().map(|cell| self.all(cell));
-                drawn.push(element_with(tag_name, properties, children.unwrap_or_default()));
+                drawn.push(element_with(
+                    tag_name,
+                    properties,
+                    children.unwrap_or_default(),
+                ));
             }
             rows.push(element("tr", wrap(drawn, true)));
         }
@@ -430,7 +450,11 @@ fn lines(text: &str) -> Vec<&str> {
     let mut lines = Vec::new();
     let mut rest = text;
     while let Some(index) = rest.find(['\r', '\n']) {
-        let length = if rest[index..].starts_with("\r\n") { 2 } else { 1 };
+        let length = if rest[index..].starts_with("\r\n") {
+            2
+        } else {
+            1
+        };
         let (line, after) = rest.split_at(index + length);
         lines.push(line);
         rest = after;
@@ -501,7 +525,9 @@ fn list_item(mut parts: Vec<Node>, checked: Option<bool>, loose: bool) -> Node {
         }
         properties.insert("className".to_owned(), names(&["task-list-item"]));
     }
-    let ends_in_line_break = parts.last().is_some_and(|tail| loose || !is_paragraph(tail));
+    let ends_in_line_break = parts
+        .last()
+        .is_some_and(|tail| loose || !is_paragraph(tail));
     let mut children = Vec::new();
     for (index, part) in parts.into_iter().enumerate() {
         if loose || index > 0 || !is_paragraph(&part) {
@@ -523,7 +549,10 @@ fn list_item(mut parts: Vec<Node>, checked: Option<bool>, loose: bool) -> Node {
 fn code_block(code: &NodeCodeBlock) -> Node {
     let mut properties = Properties::new();
     if let Some(language) = code.info.split_whitespace().next() {
-        properties.insert("className".to_owned(), names(&[&format!("language-{language}")]));
+        properties.insert(
+            "className".to_owned(),
+            names(&[&format!("language-{language}")]),
+        );
     }
     let mut value = code.literal.clone();
     if value == "\n" {
@@ -578,7 +607,8 @@ fn plain_text<'nodes>(parent: &'nodes AstNode<'nodes>) -> String {
 /// Kept short of the original: an empty title (`[a](b "")`) is none here, because comrak does not tell the two
 /// apart. The original then writes an empty attribute, which shows nothing.
 fn address(property: &str, link: &NodeLink) -> Properties {
-    let mut properties = Properties::from_iter([(property.to_owned(), text(normalize_uri(&link.url)))]);
+    let mut properties =
+        Properties::from_iter([(property.to_owned(), text(normalize_uri(&link.url)))]);
     if !link.title.is_empty() {
         properties.insert("title".to_owned(), text(link.title.clone()));
     }

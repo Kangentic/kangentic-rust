@@ -11,8 +11,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError, SignalTarget,
-    SpawnOptions,
+    Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError,
+    SignalTarget, SpawnOptions,
 };
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
@@ -108,7 +108,11 @@ impl Processes for ScriptedProcesses {
         let (events, receiver) = mpsc::unbounded_channel();
         let mut status = ExitStatus::default();
         let told = match (self.script)(options.cwd.as_deref(), &line) {
-            Answer::Ends { code, stdout, stderr } => {
+            Answer::Ends {
+                code,
+                stdout,
+                stderr,
+            } => {
                 status.code = Some(code);
                 vec![
                     ChildEvent::Spawned,
@@ -159,14 +163,20 @@ impl RemoteGitRunner for ScriptedHost {
         self.lines.lock().unwrap().push(line.clone());
         Box::pin(async move {
             match (self.script)(None, &line) {
-                Answer::Ends { code, stdout, stderr } => Ok(RemoteGitResult {
+                Answer::Ends {
+                    code,
+                    stdout,
+                    stderr,
+                } => Ok(RemoteGitResult {
                     code,
                     stdout: stdout.into_bytes(),
                     stderr,
                 }),
                 Answer::Never => std::future::pending().await,
                 Answer::CannotStart => Err(PlainError::new("the host failed").into()),
-                Answer::Unreachable(message) => Err(RemoteGitUnavailableError::new(message, None).into()),
+                Answer::Unreachable(message) => {
+                    Err(RemoteGitUnavailableError::new(message, None).into())
+                }
             }
         })
     }

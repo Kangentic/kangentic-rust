@@ -20,7 +20,8 @@ const LONGEST_SELECTION: usize = 200;
 
 /// `DEFAULT_WORD_REGEXP`
 static USUAL_WORD: LazyLock<Option<JsRegex>> = LazyLock::new(|| {
-    let source = r#"(-?\d*\.\d\w*)|([^\`\~\!\@\#\$\%\^\&\*\(\)\-\=\+\[\{\]\}\\\|\;\:\'\"\,\.\<\>\/\?\s]+)"#;
+    let source =
+        r#"(-?\d*\.\d\w*)|([^\`\~\!\@\#\$\%\^\&\*\(\)\-\=\+\[\{\]\}\\\|\;\:\'\"\,\.\<\>\/\?\s]+)"#;
     JsRegex::new(source, false)
 });
 
@@ -58,7 +59,13 @@ impl Piece {
     }
 
     /// `_findRegexMatchEnclosingPosition`
-    fn find_around(&self, pattern: &JsRegex, from: usize, place: i64, stop: i64) -> Option<Span<usize>> {
+    fn find_around(
+        &self,
+        pattern: &JsRegex,
+        from: usize,
+        place: i64,
+        stop: i64,
+    ) -> Option<Span<usize>> {
         let mut from = from;
         loop {
             let found = self.find(pattern, from)?;
@@ -203,7 +210,10 @@ pub(super) fn places_beside(
     }
     let search = Search::new(searched, matching.case, matching.whole_words);
     let mut found = search.map_or_else(Vec::new, |search| search.all(text, MOST_MATCHES));
-    let mut selected: Vec<Range> = selections.iter().map(|selection| selection.range()).collect();
+    let mut selected: Vec<Range> = selections
+        .iter()
+        .map(|selection| selection.range())
+        .collect();
     selected.sort_by_key(|range| (range.start, range.end));
     let mut selected = selected.into_iter().peekable();
     found.retain(|range| {

@@ -176,7 +176,9 @@ impl Text {
         let units = self.line(line);
         column > 1
             && column <= units.len()
-            && units.get(column - 2).is_some_and(|unit| is_high_surrogate(*unit))
+            && units
+                .get(column - 2)
+                .is_some_and(|unit| is_high_surrogate(*unit))
     }
 
     /// The nearest range that is in the text. A pair of units that it cuts is in it: `validateRange`.
@@ -199,7 +201,11 @@ impl Text {
         let mut text = String::new();
         for line in start.line..=end.line {
             let units = self.line(line);
-            let from = if line == start.line { start.column - 1 } else { 0 };
+            let from = if line == start.line {
+                start.column - 1
+            } else {
+                0
+            };
             let to = if line == end.line {
                 end.column - 1
             } else {
@@ -222,7 +228,12 @@ struct Difference {
 }
 
 /// `spacesDiff`. `None` is for a difference that says nothing, which the original counts as none.
-fn difference(before: &[u16], before_indent: usize, line: &[u16], indent: usize) -> Option<Difference> {
+fn difference(
+    before: &[u16],
+    before_indent: usize,
+    line: &[u16],
+    indent: usize,
+) -> Option<Difference> {
     let same = before[..before_indent]
         .iter()
         .zip(&line[..indent])

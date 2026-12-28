@@ -1,6 +1,8 @@
 //! `automation-drafts.ts`
 
-use kangentic_shared_content::automations::manifest::{AutomationColumnFacts, AutomationRunnability};
+use kangentic_shared_content::automations::manifest::{
+    AutomationColumnFacts, AutomationRunnability,
+};
 use kangentic_shared_types::{
     AutomationTrigger, AutomationType, ColumnAutomation, Number, SwimlaneRole, TextMatchSource,
 };
@@ -130,7 +132,8 @@ fn makes_a_new_row() {
             "hasUuid": created.id.len() == "new:".len() + 36,
         }));
     }
-    let ids = [(); 2].map(|()| make_new_automation(AutomationType::Notify, AutomationTrigger::Enter).id);
+    let ids =
+        [(); 2].map(|()| make_new_automation(AutomationType::Notify, AutomationTrigger::Enter).id);
     assert_ne!(ids[0], ids[1]);
 }
 
@@ -139,7 +142,9 @@ fn copies_a_row() {
     for case in load("copy-automation") {
         let taken: Vec<String> = case.argument(2);
         let copied = copy_automation(&case.argument(0), case.argument(1), &taken);
-        case.assert_returns(&json!({ "rest": without_id(&copied), "isUnsaved": is_unsaved(&copied) }));
+        case.assert_returns(
+            &json!({ "rest": without_id(&copied), "isUnsaved": is_unsaved(&copied) }),
+        );
     }
 }
 
@@ -248,7 +253,8 @@ fn plans_a_save() {
         }));
     }
     for case in load("automation-guards") {
-        let (condition, max_runs): (Option<String>, Option<Number>) = (case.argument(0), case.argument(1));
+        let (condition, max_runs): (Option<String>, Option<Number>) =
+            (case.argument(0), case.argument(1));
         case.assert_returns(&(
             normalize_draft_condition(condition.as_deref()),
             normalize_draft_max_runs(max_runs),

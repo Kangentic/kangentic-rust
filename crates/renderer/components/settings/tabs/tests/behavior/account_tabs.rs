@@ -27,7 +27,8 @@ fn status(model: Value, more: Value) -> Value {
         "id": "bge-small", "displayName": "bge small", "tier": "light", "approxSizeMb": 33, "dimensions": 384,
         "state": "ready",
     });
-    let status = json!({ "indexingEnabled": true, "semantic": "hybrid", "model": with(base, model) });
+    let status =
+        json!({ "indexingEnabled": true, "semantic": "hybrid", "model": with(base, model) });
     with(status, more)
 }
 
@@ -119,11 +120,18 @@ fn a_model_that_is_not_there_yet_says_how_far_it_is() {
             "Downloading",
             "100%, bge small",
         ),
-        (json!({ "state": "downloading" }), "Downloading", "0%, bge small"),
+        (
+            json!({ "state": "downloading" }),
+            "Downloading",
+            "0%, bge small",
+        ),
         (json!({ "state": "absent" }), "Downloading", "0%, bge small"),
         (json!({ "state": "error" }), "Download failed", "bge small"),
     ] {
-        let page = graph(json!({}), status(state, json!({ "semantic": "downloading" })));
+        let page = graph(
+            json!({}),
+            status(state, json!({ "semantic": "downloading" })),
+        );
         assert_eq!(text(&page, "embedding-model-card-label"), label);
         assert_eq!(text(&page, "embedding-model-card-text"), value);
         assert!(page.find("embedding-model-ready").is_none());
@@ -149,7 +157,10 @@ fn a_choice_is_saved_by_its_id() {
 #[test]
 fn a_retired_model_reads_as_the_default() {
     for retired in ["bge-base", "bge-large"] {
-        let page = graph(json!({ "localModel": retired }), status(json!({}), json!({})));
+        let page = graph(
+            json!({ "localModel": retired }),
+            status(json!({}), json!({})),
+        );
         assert!(page.is_checked("embedding-model-granite-r2"));
         assert!(!page.is_checked("embedding-model-bge-small"));
         assert_eq!(text(&page, "embedding-model-license-link"), "Apache-2.0");
@@ -185,9 +196,16 @@ fn one_switch_holds_the_model_and_the_agent_and_turns_the_index_on_with_it() {
 fn the_index_lists_each_source() {
     let agent = json!({ "agent": "claude", "model": "claude-opus-5-5" });
     let mut page = graph(agent, status(json!({}), everything()));
-    for (source, count) in [("conversations", "1,002"), ("tasks", "684"), ("commits", "2,419")] {
+    for (source, count) in [
+        ("conversations", "1,002"),
+        ("tasks", "684"),
+        ("commits", "2,419"),
+    ] {
         assert_eq!(text(&page, &format!("index-source-{source}-value")), count);
-        assert!(page.get(&format!("index-source-{source}-locked")).is_disabled());
+        assert!(
+            page.get(&format!("index-source-{source}-locked"))
+                .is_disabled()
+        );
     }
     let (summaries, code) = (
         "setting-row-knowledgeGraph.taskSummaries",
@@ -219,8 +237,12 @@ fn the_two_with_a_switch_say_what_they_wait_for() {
     assert!(summaries.contains("Needs an agent") && code.contains("Needs an agent"));
     let [summaries, code] = wait(json!({ "agent": "claude" }));
     assert!(summaries.contains("Needs a model") && !code.contains("Needs"));
-    let [summaries, code] = wait(json!({ "agent": "claude", "model": "claude-opus-5-5", "enabled": false }));
-    assert!(summaries.contains("Needs the Knowledge Graph") && code.contains("Needs the Knowledge Graph"));
+    let [summaries, code] =
+        wait(json!({ "agent": "claude", "model": "claude-opus-5-5", "enabled": false }));
+    assert!(
+        summaries.contains("Needs the Knowledge Graph")
+            && code.contains("Needs the Knowledge Graph")
+    );
 }
 
 #[test]
@@ -230,10 +252,17 @@ fn a_source_that_runs_or_fails_says_so() {
     running["conversations"] = json!({ "count": 1002, "percent": 40, "minutesLeft": 5 });
     let writing = json!({ "written": 148, "state": "writing", "minutesLeft": 3 });
     let indexing = json!({ "state": "indexing", "embedded": 4210, "minutesLeft": 150 });
-    let more = json!({ "sources": running, "summaries": summaries(writing), "code": code(indexing) });
+    let more =
+        json!({ "sources": running, "summaries": summaries(writing), "code": code(indexing) });
     let page = graph(agent(), status(json!({}), more));
-    assert_eq!(text(&page, "index-source-conversations-value"), "40%, 5 min left");
-    assert_eq!(text(&page, "index-source-summaries-value"), "21%, 3 min left");
+    assert_eq!(
+        text(&page, "index-source-conversations-value"),
+        "40%, 5 min left"
+    );
+    assert_eq!(
+        text(&page, "index-source-summaries-value"),
+        "21%, 3 min left"
+    );
     assert_eq!(text(&page, "index-source-code-value"), "34%, 2.5 hr left");
     let bar = page.get("aria-label=Source code embedded");
     assert_eq!(bar.attribute("aria-valuenow"), Some("34"));
@@ -257,7 +286,10 @@ fn a_rebuild_that_spends_nothing_starts_at_once_and_only_once() {
     assert_eq!(times(&page.asked(), REBUILD), 1);
     assert_eq!(text(&page, REBUILD_BUTTON), "Rebuilding...");
     assert!(page.find("rebuild-confirm").is_none());
-    page.inside(|tabs| tabs.main.release(REBUILD, json!({ "summariesToRewrite": 0 })));
+    page.inside(|tabs| {
+        tabs.main
+            .release(REBUILD, json!({ "summariesToRewrite": 0 }))
+    });
     assert_eq!(text(&page, REBUILD_BUTTON), "Rebuild");
     assert!(!page.get(REBUILD_BUTTON).is_disabled());
 }
@@ -267,7 +299,10 @@ fn a_rebuild_that_writes_summaries_again_asks_first() {
     let mut page = graph(json!({}), status(json!({}), json!({})));
     let ask = |page: &mut TabPage, count: u32| {
         page.click(REBUILD_BUTTON);
-        page.inside(|tabs| tabs.main.release(PLAN, json!({ "summariesToRewrite": count })));
+        page.inside(|tabs| {
+            tabs.main
+                .release(PLAN, json!({ "summariesToRewrite": count }))
+        });
         text(page, "rebuild-confirm")
     };
     let question = ask(&mut page, 674);
@@ -291,7 +326,8 @@ fn a_rebuild_that_writes_summaries_again_asks_first() {
 #[test]
 fn a_rebuild_that_fails_says_so() {
     let failing = |answers: Value| {
-        let state = json!({ "agents": [claude()], "global": { "knowledgeGraph": { "enabled": true } } });
+        let state =
+            json!({ "agents": [claude()], "global": { "knowledgeGraph": { "enabled": true } } });
         let mut page = TabPage::open("knowledgeGraph", state, answers);
         page.click(REBUILD_BUTTON);
         assert!(!page.get(REBUILD_BUTTON).is_disabled());
@@ -327,7 +363,12 @@ fn a_computer_that_cannot_run_the_model_has_no_switch_for_it() {
 
 #[test]
 fn a_model_that_does_not_run_says_why() {
-    let note = |more: Value| text(&graph(json!({}), status(json!({}), more)), "semantic-status");
+    let note = |more: Value| {
+        text(
+            &graph(json!({}), status(json!({}), more)),
+            "semantic-status",
+        )
+    };
     let error = |more: Value| note(with(json!({ "semantic": "error" }), more));
     assert_eq!(
         error(json!({ "workerError": "exit 5" })),
@@ -384,7 +425,11 @@ fn two_accounts() -> Value {
 
 fn accounts(cards: Value) -> TabPage {
     let list = json!({ "cards": cards, "checked": true, "removedNames": {} });
-    TabPage::open("accounts", json!({}), json!({ "accounts.list": { "ok": list } }))
+    TabPage::open(
+        "accounts",
+        json!({}),
+        json!({ "accounts.list": { "ok": list } }),
+    )
 }
 
 #[test]
@@ -480,8 +525,10 @@ fn a_key_file_that_cannot_be_added_says_why() {
         page.click("accounts-add-codex");
         assert_eq!(page.asked(), [json!(["accounts.addKeyFile", ["codex"]])]);
         page.inside(|tabs| {
-            tabs.main
-                .release("accounts.addKeyFile", json!({ "ok": false, "reason": reason }));
+            tabs.main.release(
+                "accounts.addKeyFile",
+                json!({ "ok": false, "reason": reason }),
+            );
         });
         let toasts = page.toasts();
         let toast = toasts.last().expect("a toast");
@@ -507,8 +554,10 @@ fn a_sign_in_that_does_not_start_says_so() {
         [json!(["accounts.startLogin", [{ "agent": "claude" }]])]
     );
     page.inside(|tabs| {
-        tabs.main
-            .release("accounts.startLogin", json!({ "ok": false, "reason": "no-cli" }));
+        tabs.main.release(
+            "accounts.startLogin",
+            json!({ "ok": false, "reason": "no-cli" }),
+        );
     });
     assert_eq!(
         page.toasts(),
@@ -523,7 +572,11 @@ fn a_sign_in_that_does_not_start_says_so() {
 #[test]
 fn where_no_account_can_be_added_a_note_stands() {
     let one = json!([account("claude", "one", json!({}))]);
-    let page = accounts(json!([card("claude", one, json!({ "unsupportedTarget": true }))]));
+    let page = accounts(json!([card(
+        "claude",
+        one,
+        json!({ "unsupportedTarget": true })
+    )]));
     assert_eq!(
         text(&page, "accounts-remote-note"),
         "Claude Code runs in WSL here, where it keeps the one login it has."
@@ -541,7 +594,10 @@ fn a_key_of_the_environment_gets_one_line() {
 
 #[test]
 fn a_ready_model_with_no_backend_named_says_its_size_alone() {
-    let page = graph(json!({}), status(json!({}), json!({ "activeBackend": null })));
+    let page = graph(
+        json!({}),
+        status(json!({}), json!({ "activeBackend": null })),
+    );
     assert_eq!(text(&page, "embedding-model-ready"), "bge small, 33 MB");
 }
 
@@ -567,7 +623,10 @@ fn removing_an_account_asks_first_and_names_it_when_it_has_a_name() {
             json!("two@example.com"),
             "two@example.com will be removed from the account list.",
         ),
-        (Value::Null, "This account will be removed from the account list."),
+        (
+            Value::Null,
+            "This account will be removed from the account list.",
+        ),
     ] {
         let listed = json!([
             account("claude", "one", json!({})),

@@ -12,8 +12,8 @@ use kangentic_accounts::report::{
     caught_of, classify_failure_detail, scrub_failure_detail,
 };
 use kangentic_agent_launch::accounts::{
-    AnyError, EmptyUsageReadError, EmptyUsageReadReason, IdentifyError, PlanCheckError, PlanCheckFailure,
-    UsageReadError,
+    AnyError, EmptyUsageReadError, EmptyUsageReadReason, IdentifyError, PlanCheckError,
+    PlanCheckFailure, UsageReadError,
 };
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::ReportDetails;
@@ -67,12 +67,22 @@ fn names_the_levels_and_messages_of_the_original() {
             AccountProblem::IdentityReadFailed,
             AccountProblem::IdentityChanged,
         ]
-        .map(|problem| (problem.as_str(), json!({ "level": problem.level().as_str() })));
+        .map(|problem| {
+            (
+                problem.as_str(),
+                json!({ "level": problem.level().as_str() }),
+            )
+        });
         case.assert_returns(&levels.into_iter().collect::<IndexMap<_, _>>());
     });
     each_case("account-reason-levels", |case| {
         let problem = AccountProblem::SpawnAccountUnresolved;
-        let (_, details) = sent_for(problem, json!({ "reason": ALL_SIGNED_OUT }), None, &Tags::new());
+        let (_, details) = sent_for(
+            problem,
+            json!({ "reason": ALL_SIGNED_OUT }),
+            None,
+            &Tags::new(),
+        );
         let level = details.level.as_str();
         case.assert_returns(&json!({ problem.as_str(): { ALL_SIGNED_OUT: { "level": level } } }));
         assert_eq!(
@@ -255,7 +265,10 @@ fn reads_the_failure_of_a_folder_as_what_failed() {
     let refused = io::Error::from(io::ErrorKind::PermissionDenied);
     let caught = caught_of(&*AnyError::from(FolderError::Disk(refused)));
     assert_eq!(caught.error().name.as_deref(), Some("Error"));
-    assert_eq!(caught.error().code, Some(ErrorCode::Text("EACCES".to_owned())));
+    assert_eq!(
+        caught.error().code,
+        Some(ErrorCode::Text("EACCES".to_owned()))
+    );
     let marked = Caught::named("TypeError", "a defect");
     let again = caught_of(&*AnyError::from(FolderError::Entry(marked.clone().into())));
     assert!(again.is_same(&marked));
@@ -272,7 +285,10 @@ fn reads_an_error_of_the_accounts_as_what_failed() {
     ] {
         assert_eq!(error.to_string(), refused().to_string());
         let caught = caught_of(&error);
-        assert_eq!(caught.error().code, Some(ErrorCode::Text("EACCES".to_owned())));
+        assert_eq!(
+            caught.error().code,
+            Some(ErrorCode::Text("EACCES".to_owned()))
+        );
     }
     let marked = Caught::named("PlanCheckError", "no answer");
     for error in [
@@ -309,6 +325,8 @@ fn reads_the_account_errors_under_the_name_of_the_original() {
     );
     // The same error stays the same one, with its marks.
     let marked = Caught::named("TypeError", "a defect");
-    let again = caught_of(&*AnyError::from(IdentifyError::Other(marked.clone().into())));
+    let again = caught_of(&*AnyError::from(IdentifyError::Other(
+        marked.clone().into(),
+    )));
     assert!(again.is_same(&marked));
 }

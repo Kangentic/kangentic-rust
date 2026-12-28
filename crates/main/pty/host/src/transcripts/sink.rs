@@ -19,7 +19,8 @@ use crate::protocol::HandledErrorCode;
 pub const MAX_WORKER_CRASHES: u32 = 3;
 
 /// Starts a worker, which holds the sender for as long as it lives.
-pub type StartTranscriptWorker = Box<dyn Fn(watch::Sender<()>) -> io::Result<Box<dyn TranscriptWorker>>>;
+pub type StartTranscriptWorker =
+    Box<dyn Fn(watch::Sender<()>) -> io::Result<Box<dyn TranscriptWorker>>>;
 
 struct Worker {
     handle: Box<dyn TranscriptWorker>,
@@ -61,7 +62,8 @@ impl HostTranscripts {
     #[must_use]
     pub fn on_a_thread(options: TranscriptStoreOptions, on_slow_span: Option<SpanRelay>) -> Self {
         let for_worker = options.clone();
-        let start = move |life| start_transcript_worker(for_worker.clone(), on_slow_span.clone(), life);
+        let start =
+            move |life| start_transcript_worker(for_worker.clone(), on_slow_span.clone(), life);
         Self::new(options, Box::new(start))
     }
 
@@ -322,7 +324,10 @@ mod tests {
             transcripts.append("project-b", "session-1", "lost");
             transcripts.drain().await;
             let code = Some("SQLITE_NOTADB".to_owned());
-            assert_eq!(folder.reported(), [(HandledErrorCode::TranscriptOpen, code)]);
+            assert_eq!(
+                folder.reported(),
+                [(HandledErrorCode::TranscriptOpen, code)]
+            );
         })
         .await;
     }

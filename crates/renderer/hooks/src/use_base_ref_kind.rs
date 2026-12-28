@@ -83,7 +83,12 @@ impl BaseRefs {
     ///
     /// `fetch_tag` is for a base the person typed in the picker. A request without it never joins one with it, or
     /// the picker would read a miss from an answer that looked only at this computer.
-    pub fn resolve(&self, reference: &str, project_id: Option<&str>, fetch_tag: bool) -> BaseRefAnswer {
+    pub fn resolve(
+        &self,
+        reference: &str,
+        project_id: Option<&str>,
+        fetch_tag: bool,
+    ) -> BaseRefAnswer {
         let key = self.key_of(reference, project_id);
         if let Some(known) = self.0.answered.borrow().get(&key) {
             return ready(Ok(known.clone())).boxed_local().shared();
@@ -106,7 +111,10 @@ impl BaseRefs {
             answer
         };
         let answer = answer.boxed_local().shared();
-        self.0.in_flight.borrow_mut().insert(request, answer.clone());
+        self.0
+            .in_flight
+            .borrow_mut()
+            .insert(request, answer.clone());
         self.0.window.spawn(answer.clone().map(drop).boxed_local());
         answer
     }
@@ -151,7 +159,12 @@ impl BaseRefRow {
     }
 
     /// What to show, without asking anything.
-    pub fn draw(&self, reference: &str, project_id: Option<&str>, enabled: bool) -> Option<BaseRefKind> {
+    pub fn draw(
+        &self,
+        reference: &str,
+        project_id: Option<&str>,
+        enabled: bool,
+    ) -> Option<BaseRefKind> {
         let reference = js::trim(reference);
         let asked = (enabled && !reference.is_empty()).then(|| Asked {
             key: self.refs.key_of(reference, project_id),
@@ -175,7 +188,9 @@ impl BaseRefRow {
         let drawn = self.drawn.borrow().clone();
         self.asks.update(drawn, |asked| {
             let Asked { key, project_id } = asked.clone()?;
-            let answer = self.refs.resolve(&key.reference, project_id.as_deref(), false);
+            let answer = self
+                .refs
+                .resolve(&key.reference, project_id.as_deref(), false);
             let ((is_over, asking), resolved) = (until_dropped(), self.resolved.clone());
             self.refs.0.window.spawn(Box::pin(async move {
                 // A main process that does not answer leaves it unknown.
@@ -193,7 +208,11 @@ impl BaseRefRow {
 /// Whether `reference` names a branch, a tag or a commit: `useBaseRefKind`. `None` while it is not known, for an
 /// empty base, and for one that names nothing. It looks only at this computer, in the open project without an id.
 #[must_use]
-pub fn use_base_ref_kind(reference: &str, project_id: Option<&str>, enabled: bool) -> Option<BaseRefKind> {
+pub fn use_base_ref_kind(
+    reference: &str,
+    project_id: Option<&str>,
+    enabled: bool,
+) -> Option<BaseRefKind> {
     let refs = use_context::<BaseRefs>();
     let row = use_hook(|| Rc::new(BaseRefRow::new(refs)));
     let _ = use_live(&row.resolved);
@@ -206,8 +225,8 @@ pub fn use_base_ref_kind(reference: &str, project_id: Option<&str>, enabled: boo
 /// looks like a commit.
 #[must_use]
 pub fn short_ref_label(reference: &str, kind: Option<GitResolveRefResultOkKind>) -> &str {
-    let is_sha =
-        (8..=64).contains(&reference.len()) && reference.bytes().all(|byte| byte.is_ascii_hexdigit());
+    let is_sha = (8..=64).contains(&reference.len())
+        && reference.bytes().all(|byte| byte.is_ascii_hexdigit());
     if kind == Some(GitResolveRefResultOkKind::Commit) && is_sha {
         &reference[..7]
     } else {

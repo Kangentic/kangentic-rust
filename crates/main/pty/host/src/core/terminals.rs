@@ -23,13 +23,13 @@ use super::output::short;
 use super::questions::{Part, Questions};
 use super::roots::Root;
 use super::terminal::{
-    LastOutput, StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalListener,
-    TerminalStart, follow_terminal,
+    LastOutput, StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed,
+    TerminalListener, TerminalStart, follow_terminal,
 };
 use super::windows::{ShownTerminal, Typed};
 use crate::protocol::{
-    HandledErrorCode, HostEvent, Outcome, RawArguments, RawSpawnAnswer, RawSpawnParams, RawSpawnRefusal,
-    SpawnAnswer, SpawnParams, SpawnRefusal, Started,
+    HandledErrorCode, HostEvent, Outcome, RawArguments, RawSpawnAnswer, RawSpawnParams,
+    RawSpawnRefusal, SpawnAnswer, SpawnParams, SpawnRefusal, Started,
 };
 use crate::spawn::own_executable::REFUSAL;
 
@@ -60,7 +60,9 @@ impl Session {
     }
 
     pub(super) fn has_agent(&self) -> bool {
-        self.agent_name.as_ref().is_some_and(|name| !name.is_empty())
+        self.agent_name
+            .as_ref()
+            .is_some_and(|name| !name.is_empty())
     }
 
     pub(super) fn know_agent_session_id(&self) {
@@ -86,12 +88,15 @@ impl SessionPty {
     /// Holds its program up, or lets it go on. One that was sent a kill is read to its end, because Windows
     /// closes a console only once somebody reads what is left in it.
     pub(super) fn hold(&self, is_held: bool) {
-        self.is_held.send_replace(is_held && !self.root.is_killed.get());
+        self.is_held
+            .send_replace(is_held && !self.root.is_killed.get());
     }
 
     /// The task it works for.
     pub(super) fn task(&self) -> Option<&str> {
-        self.task_id.as_deref().filter(|task_id| !task_id.is_empty())
+        self.task_id
+            .as_deref()
+            .filter(|task_id| !task_id.is_empty())
     }
 }
 
@@ -116,7 +121,10 @@ pub(super) enum Followed<G> {
 
 /// `isWslRoot(file)`
 fn is_wsl_root(file: &str) -> bool {
-    let program = js::trim(file).rsplit(['\\', '/']).next().unwrap_or_default();
+    let program = js::trim(file)
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or_default();
     program.eq_ignore_ascii_case("wsl") || program.eq_ignore_ascii_case("wsl.exe")
 }
 
@@ -233,7 +241,11 @@ impl<G: Grid + 'static> TerminalListener for RawListener<G> {
 }
 
 impl<G: Grid + 'static> Core<G> {
-    fn start_terminal(&self, label: &str, start: TerminalStart<'_>) -> Result<StartedTerminal, StartFailure> {
+    fn start_terminal(
+        &self,
+        label: &str,
+        start: TerminalStart<'_>,
+    ) -> Result<StartedTerminal, StartFailure> {
         if self.deps.own.is_program(start.file) {
             return Err(StartFailure::Refused(RemoteError::new(REFUSAL)));
         }
@@ -336,7 +348,9 @@ impl<G: Grid + 'static> Core<G> {
             }
         });
         self.mirror_alt_screen(session_id);
-        self.ptys.borrow_mut().insert(params.pty_id, Rc::clone(&pty));
+        self.ptys
+            .borrow_mut()
+            .insert(params.pty_id, Rc::clone(&pty));
         self.pin_root_of(&pty.root);
         self.mirror_live_roots();
         let answer = Outcome(Ok(Started {
@@ -352,7 +366,10 @@ impl<G: Grid + 'static> Core<G> {
     }
 
     /// `spawnRaw(params)`
-    pub(super) fn spawn_raw(&self, params: &RawSpawnParams) -> (RawSpawnAnswer, Option<Followed<G>>) {
+    pub(super) fn spawn_raw(
+        &self,
+        params: &RawSpawnParams,
+    ) -> (RawSpawnAnswer, Option<Followed<G>>) {
         let spawned_at_ms = self.deps.clock.now_ms();
         let started = self.start_terminal(
             "pty:spawnRaw",
@@ -382,7 +399,9 @@ impl<G: Grid + 'static> Core<G> {
             root: Root::new(terminal, spawned_at_ms),
             screen,
         });
-        self.raw_ptys.borrow_mut().insert(params.pty_id, Rc::clone(&pty));
+        self.raw_ptys
+            .borrow_mut()
+            .insert(params.pty_id, Rc::clone(&pty));
         self.pin_root_of(&pty.root);
         self.mirror_live_roots();
         let answer = Outcome(Ok(Started {
@@ -405,7 +424,11 @@ impl<G: Grid + 'static> Core<G> {
                     self.take_typing(&pty.session_id, typed);
                 }
                 let questions = pty.root.terminal.asks_the_host().then(RefCell::default);
-                let listener = SessionListener { core, pty, questions };
+                let listener = SessionListener {
+                    core,
+                    pty,
+                    questions,
+                };
                 tokio::task::spawn_local(follow_terminal(feed, is_held, last_output, listener));
             }
             Followed::Raw(pty, feed) => {
@@ -427,7 +450,10 @@ impl<G: Grid + 'static> Core<G> {
     fn on_input_failed(&self, root: &Root, error: &io::Error) {
         if !root.is_killed.get() && !root.has_exited.get() && !self.is_shutting_down.get() {
             let errors = &self.deps.errors;
-            errors.report(HandledErrorCode::ConsoleInputWrite, &stream_error(error, "write"));
+            errors.report(
+                HandledErrorCode::ConsoleInputWrite,
+                &stream_error(error, "write"),
+            );
         }
     }
 

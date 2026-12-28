@@ -53,10 +53,16 @@ impl AppSessions {
             return;
         }
         for (session_id, (usage, project_id)) in self.held_back.usage.take() {
-            windows.broadcast(ipc::SESSION_USAGE, &[json!(session_id), usage, json!(project_id)]);
+            windows.broadcast(
+                ipc::SESSION_USAGE,
+                &[json!(session_id), usage, json!(project_id)],
+            );
         }
         for (session_id, event, project_id) in self.held_back.events.take() {
-            windows.send(ipc::SESSION_EVENT, &[json!(session_id), event, json!(project_id)]);
+            windows.send(
+                ipc::SESSION_EVENT,
+                &[json!(session_id), event, json!(project_id)],
+            );
         }
     }
 
@@ -80,7 +86,10 @@ impl AppSessions {
         let windows = &self.parts.windows;
         if !windows.is_closed() {
             let project_id = self.parts.sessions.project_of(session_id);
-            windows.broadcast(ipc::SESSION_FIRST_OUTPUT, &[json!(session_id), json!(project_id)]);
+            windows.broadcast(
+                ipc::SESSION_FIRST_OUTPUT,
+                &[json!(session_id), json!(project_id)],
+            );
         }
     }
 
@@ -121,7 +130,12 @@ impl AppSessions {
         self.push_held_back_soon();
     }
 
-    fn push_activity(&self, session_id: &str, state: ActivityState, reason: Option<&ActivityReason>) {
+    fn push_activity(
+        &self,
+        session_id: &str,
+        state: ActivityState,
+        reason: Option<&ActivityReason>,
+    ) {
         let sessions = &self.parts.sessions;
         let values = [
             json!(session_id),
@@ -134,7 +148,12 @@ impl AppSessions {
     }
 
     /// `activity-reason`
-    pub(super) fn reason_changed(&self, session_id: &str, state: ActivityState, reason: &ActivityReason) {
+    pub(super) fn reason_changed(
+        &self,
+        session_id: &str,
+        state: ActivityState,
+        reason: &ActivityReason,
+    ) {
         if !self.parts.windows.is_closed() {
             self.push_activity(session_id, state, Some(reason));
         }
@@ -151,13 +170,16 @@ impl AppSessions {
         if parts.windows.is_closed() {
             return;
         }
-        let reason =
-            reason.map(|reason| mark_own_call_idle(&*parts.own_calls, session_id, state, reason.clone()));
+        let reason = reason
+            .map(|reason| mark_own_call_idle(&*parts.own_calls, session_id, state, reason.clone()));
         self.push_activity(session_id, state, reason.as_ref());
         if state != ActivityState::Idle {
             return;
         }
-        let task_id = parts.sessions.task_of(session_id).filter(|id| !id.is_empty());
+        let task_id = parts
+            .sessions
+            .task_of(session_id)
+            .filter(|id| !id.is_empty());
         let session = parts.sessions.get(session_id);
         if let Some((task_id, project_id)) = task_id.zip(self.project_of(session_id))
             && session.is_some_and(|session| session.transient != Some(true))

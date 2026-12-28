@@ -110,12 +110,16 @@ pub fn extract_numbered_options(screen_text: &str) -> Option<Vec<String>> {
         return None;
     }
     let last_content = lines.iter().rposition(|line| !js::trim(line).is_empty())?;
-    (end + BOTTOM_ANCHOR_ROWS >= last_content).then(|| options.into_iter().map(str::to_owned).collect())
+    (end + BOTTOM_ANCHOR_ROWS >= last_content)
+        .then(|| options.into_iter().map(str::to_owned).collect())
 }
 
 /// `extractPromptOptions`: the same for a frame with its colors and cursor moves.
 #[must_use]
-pub fn extract_prompt_options(serialized_frame: &str, size: Option<GridSize>) -> Option<Vec<String>> {
+pub fn extract_prompt_options(
+    serialized_frame: &str,
+    size: Option<GridSize>,
+) -> Option<Vec<String>> {
     if serialized_frame.is_empty() {
         return None;
     }

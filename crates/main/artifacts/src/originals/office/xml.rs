@@ -108,13 +108,16 @@ enum Reference {
 
 /// The reference that `text` starts with, just after its `&`, and how long it is.
 fn reference(text: &str) -> Option<(Reference, usize)> {
-    let end = text.find(|character: char| !character.is_ascii_alphanumeric() && character != '#')?;
+    let end =
+        text.find(|character: char| !character.is_ascii_alphanumeric() && character != '#')?;
     if !text[end..].starts_with(';') {
         return None;
     }
     let body = &text[..end];
     let found = if let Some(number) = body.strip_prefix('#') {
-        let (digits, radix) = number.strip_prefix('x').map_or((number, 10), |hex| (hex, 16));
+        let (digits, radix) = number
+            .strip_prefix('x')
+            .map_or((number, 10), |hex| (hex, 16));
         if digits.is_empty() || !digits.chars().all(|digit| digit.is_digit(radix)) {
             return None;
         }

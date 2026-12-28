@@ -21,12 +21,14 @@ use crate::live_spawn_refusal::settle_live_refusal;
 use crate::lock;
 use crate::port_forward_plan::PortLease;
 use crate::program_update::{
-    EndedTerminal, HeldRemoteSession, HeldSessionKind, Restartability, SessionsByProject, StillEligible,
-    SuspendOutcome, TerminalEnd,
+    EndedTerminal, HeldRemoteSession, HeldSessionKind, Restartability, SessionsByProject,
+    StillEligible, SuspendOutcome, TerminalEnd,
 };
 use crate::remote_launch::LaunchAgent;
 use crate::report::ReportSource;
-use crate::testing::{Answer, Answers, describe_error, outcome_of, run_in_order, settle, settle_in_order};
+use crate::testing::{
+    Answer, Answers, describe_error, outcome_of, run_in_order, settle, settle_in_order,
+};
 
 const START_MS: u64 = 1_000_000;
 const TICK_MS: u64 = 250;
@@ -241,7 +243,9 @@ impl World {
         let sessions = self.sessions(request["hostId"].as_str().unwrap());
         let state = lock(&self.state);
         match request["method"].as_str().unwrap() {
-            "hostInfo" => json!({ "home": "/home/dev", "shellPath": "/bin/bash", "shellName": "bash" }),
+            "hostInfo" => {
+                json!({ "home": "/home/dev", "shellPath": "/bin/bash", "shellName": "bash" })
+            }
             "programInfo" => json!({
                 "version": state.version, "startedAt": "", "liveSessions": sessions.len(), "installedVersions": [],
             }),
@@ -415,7 +419,11 @@ impl UpdateSessions for Fake {
         self.0.answers.ask("draft", || Ok(false.into()))
     }
 
-    fn suspend_task(&self, _: &HeldRemoteSession, _: StillEligible) -> Later<Result<SuspendOutcome>> {
+    fn suspend_task(
+        &self,
+        _: &HeldRemoteSession,
+        _: StillEligible,
+    ) -> Later<Result<SuspendOutcome>> {
         panic!("no task runs")
     }
 
@@ -459,7 +467,8 @@ impl Reporter for Fake {
         if let Some(ran_for) = ran_for {
             options["detailTags"] = json!({ "ran_for": ran_for.as_str() });
         }
-        self.0.tell(json!(["report", describe_error(error), options]));
+        self.0
+            .tell(json!(["report", describe_error(error), options]));
         false
     }
 }
@@ -496,7 +505,10 @@ fn word(text: &str) -> &'static str {
 fn link_state(name: &str) -> RemoteLinkState {
     use RemoteLinkState::{Connected, Connecting, Reconnecting, Stopped};
     let states = [Connecting, Connected, Reconnecting, Stopped];
-    states.into_iter().find(|state| state.as_str() == name).unwrap()
+    states
+        .into_iter()
+        .find(|state| state.as_str() == name)
+        .unwrap()
 }
 
 fn new_world(setting: &mut Setting) -> Arc<World> {
@@ -546,7 +558,11 @@ fn sender(world: &Arc<World>) -> SendToLinks {
             Some(script) => world.tell(json!(["request", { "script": script }])),
             None => world.tell(json!(["request", request])),
         }
-        let kind = if request["op"] == "helper" { "method" } else { "op" };
+        let kind = if request["op"] == "helper" {
+            "method"
+        } else {
+            "op"
+        };
         let method = word(request[kind].as_str().unwrap());
         let answering = world.clone();
         world
@@ -559,8 +575,7 @@ fn installer(world: &Arc<World>) -> InstallProgram {
     let world = world.clone();
     Arc::new(move |target, _assets| {
         world.tell(json!(["install", target.args]));
-        let usual =
-            json!({ "directory": "/home/dev/.kangentic", "relayCommand": "relay", "installed": true });
+        let usual = json!({ "directory": "/home/dev/.kangentic", "relayCommand": "relay", "installed": true });
         let answer = world.answers.ask::<Value>("install", move || Ok(usual));
         Box::pin(async move {
             let mut answer = answer.await?;
@@ -616,7 +631,9 @@ impl Run {
         let hosting = RemoteHosting::new(RemoteHostingDeps {
             platform,
             disk: Arc::new(MemoryDisk::new(files)),
-            clock: Arc::new(move || START_MS + u64::try_from(started.elapsed().as_millis()).unwrap()),
+            clock: Arc::new(move || {
+                START_MS + u64::try_from(started.elapsed().as_millis()).unwrap()
+            }),
             log: Arc::new(move |line| logged.tell(json!(["log", line]))),
             reporter: fake.clone(),
             config_directory: config_directory.to_owned(),
@@ -646,7 +663,9 @@ impl Run {
                 world: world.clone(),
                 status: status.clone(),
             }),
-            update_sessions: setting.updates.then(|| fake.clone() as Arc<dyn UpdateSessions>),
+            update_sessions: setting
+                .updates
+                .then(|| fake.clone() as Arc<dyn UpdateSessions>),
             is_rename_onto_held_file: |_| false,
         });
         *lock(&status) = Some(hosting.status.clone());
@@ -691,12 +710,12 @@ impl Run {
                     };
                     if removes {
                         let file = "/home/dev/.agent.json".to_owned();
-                        let expect = indexmap::IndexMap::from([(file.clone(), "as it was".to_owned())]);
+                        let expect =
+                            indexmap::IndexMap::from([(file.clone(), "as it was".to_owned())]);
                         let files = place.files.as_ref().unwrap();
                         files.remove_files(vec![file], Some(expect)).await.unwrap();
                     }
-                    let shown =
-                        json!({ "home": place.home, "localHome": place.local_home, "remote": launch.remote });
+                    let shown = json!({ "home": place.home, "localHome": place.local_home, "remote": launch.remote });
                     told = Ok(Some(shown));
                 }
             }
@@ -840,7 +859,8 @@ fn only_a_terminal_that_no_record_names_is_hung_up() {
         terminal("stray", "task-1", 4100),
         terminal("waiting", "task-2", 4200),
     ];
-    let both = json!({ "ownerEpoch": 1, "daemonPid": 1, "daemonStartedAt": "", "sessions": sessions });
+    let both =
+        json!({ "ownerEpoch": 1, "daemonPid": 1, "daemonStartedAt": "", "sessions": sessions });
     let done = json!({ "code": 0, "stdout": "", "stderr": "", "timedOut": false });
     let answer = |value: &Value| Answer {
         value: Some(value.clone()),
@@ -902,9 +922,15 @@ fn only_a_terminal_that_no_record_names_is_hung_up() {
             wait: Duration::from_secs(1),
         };
         let refused = run.hosting.refusals.hang_up(terminals).await.unwrap_err();
-        assert_eq!(refused.message(), "1 of this host's terminals are still running.");
+        assert_eq!(
+            refused.message(),
+            "1 of this host's terminals are still running."
+        );
         let calls = lock(&run.world.calls).clone();
         let ended = calls.iter().filter(|call| call[1] == "hang up");
-        assert_eq!(ended.map(|call| call[2].clone()).collect::<Vec<_>>(), only_stray);
+        assert_eq!(
+            ended.map(|call| call[2].clone()).collect::<Vec<_>>(),
+            only_stray
+        );
     });
 }

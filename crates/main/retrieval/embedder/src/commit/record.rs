@@ -51,8 +51,10 @@ fn parse_commit(record: &str) -> Option<CommitEntry> {
     let mut parts = js::trim_start(record).split('\u{1f}');
     let mut next = || js::trim(parts.next().unwrap_or_default());
     let sha = next();
-    let is_hash =
-        (40..=64).contains(&sha.len()) && sha.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    let is_hash = (40..=64).contains(&sha.len())
+        && sha
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
     if !is_hash {
         return None;
     }
@@ -69,7 +71,8 @@ fn parse_commit(record: &str) -> Option<CommitEntry> {
 /// The body without the lines at its end such as `Co-Authored-By: ...`. They say who and where, and never what.
 #[must_use]
 pub fn without_trailers(body: &str) -> String {
-    static TRAILER: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^[A-Za-z][A-Za-z0-9-]*: \S", ""));
+    static TRAILER: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^[A-Za-z][A-Za-z0-9-]*: \S", ""));
     let body = body.replace("\r\n", "\n");
     let lines: Vec<&str> = body.split('\n').collect();
     let is_blank = |line: &&str| js::trim(line).is_empty();
@@ -117,7 +120,8 @@ pub fn commit_link_phrase(subject: &str) -> Option<String> {
         clippy::expect_used,
         reason = "the pattern is a constant, and the tests use it"
     )]
-    static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]+").expect("a valid pattern"));
+    static WORD: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]+").expect("a valid pattern"));
     let words: Vec<&str> = WORD
         .find_iter(subject)
         .take(LINK_PHRASE_WORDS)

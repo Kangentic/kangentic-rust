@@ -13,8 +13,8 @@ mod text_tokens;
 pub mod worker;
 
 pub use client::{
-    EmbedClient, EmbedClientParts, EmbedClients, EmbedWorkerClient, HEAVY_IDLE_SHUTDOWN, IDLE_SHUTDOWN,
-    resolve_device_chain,
+    EmbedClient, EmbedClientParts, EmbedClients, EmbedWorkerClient, HEAVY_IDLE_SHUTDOWN,
+    IDLE_SHUTDOWN, resolve_device_chain,
 };
 pub use engine::{
     CentralEmbedEngine, CreateEmbedClient, EmbedEngineParts, EmbedPacing, RATE_MIN_BATCHES,
@@ -23,7 +23,10 @@ pub use engine::{
 pub use model::{Device, ModelError, ModelSettings, OnnxModel, SentenceModel};
 pub use models::ModelsOnDisk;
 pub use process::{
-    EmbedWorkerEvent, EmbedWorkerLauncher, EmbedWorkerProcess, EmbedWorkerProgram, StartedEmbedWorker,
+    EmbedWorkerEvent, EmbedWorkerLauncher, EmbedWorkerProcess, EmbedWorkerProgram,
+    StartedEmbedWorker,
 };
-pub use store_access::{EmbedNextBatch, EmbedStoreAccess, EmbedWrite, LocalEmbedStore, WorkerEmbedStore};
+pub use store_access::{
+    EmbedNextBatch, EmbedStoreAccess, EmbedWrite, LocalEmbedStore, WorkerEmbedStore,
+};
 pub use text_tokens::{TextTokens, TokenBatch, TokensError};

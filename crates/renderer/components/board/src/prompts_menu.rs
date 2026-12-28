@@ -21,8 +21,15 @@ const ITEM_CLASS: &str = "flex w-full items-center gap-2 px-3 py-1.5 text-left t
 
 fn open_prompt_settings(page: &BoardPage, project_path: &str) {
     let state = page.projects.get();
-    let known = state.projects.iter().find(|project| project.path == project_path);
-    let folder = || project_path.split(['\\', '/']).rfind(|part| !part.is_empty());
+    let known = state
+        .projects
+        .iter()
+        .find(|project| project.path == project_path);
+    let folder = || {
+        project_path
+            .split(['\\', '/'])
+            .rfind(|part| !part.is_empty())
+    };
     let name = known
         .map(|project| project.name.as_str())
         .or_else(folder)
@@ -261,7 +268,11 @@ pub fn PromptsFlyout(
     };
     let is_left = placement.horizontal == PopoverHorizontal::Left;
     let is_open = open();
-    let look = if is_open { "bg-surface-hover text-fg" } else { "" };
+    let look = if is_open {
+        "bg-surface-hover text-fg"
+    } else {
+        ""
+    };
     rsx! {
         div {
             onmounted: move |event| trigger.keep(&event),

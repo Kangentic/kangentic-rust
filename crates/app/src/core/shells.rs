@@ -148,7 +148,8 @@ impl ShellPlaces for Places {
     }
 
     fn task(&self, project_id: &str, task_id: &str) -> Result<Option<ShellTask>, Caught> {
-        let connection = Databases::get(&self.projects, project_id).map_err(|error| known(&error))?;
+        let connection =
+            Databases::get(&self.projects, project_id).map_err(|error| known(&error))?;
         let task = TaskRepository::new(&connection, &SystemStamps).get_by_id(task_id);
         let task = task.map_err(|error| known(&error))?;
         Ok(task.map(|task| ShellTask {
@@ -157,8 +158,13 @@ impl ShellPlaces for Places {
         }))
     }
 
-    fn shell_remote(&self, project_path: &str, cwd: &str) -> Later<Result<Option<SpawnRemote>, Caught>> {
-        let (hosts, project_path, cwd) = (self.hosts.clone(), project_path.to_owned(), cwd.to_owned());
+    fn shell_remote(
+        &self,
+        project_path: &str,
+        cwd: &str,
+    ) -> Later<Result<Option<SpawnRemote>, Caught>> {
+        let (hosts, project_path, cwd) =
+            (self.hosts.clone(), project_path.to_owned(), cwd.to_owned());
         Box::pin(async move {
             let place = hosts.shell_remote(&project_path, &cwd).await;
             place.map_err(|error| known(&error))

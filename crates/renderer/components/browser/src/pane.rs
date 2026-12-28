@@ -13,7 +13,9 @@ use kangentic_artifact_viewer::bridge::messages::browser::{
 use kangentic_artifact_viewer::bridge::messages::own::AgentInputArmed;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_domain::browser::{MAX_ZOOM, MIN_ZOOM, ZoomDirection, browser_crash_kind, step_zoom};
+use kangentic_shared_domain::browser::{
+    MAX_ZOOM, MIN_ZOOM, ZoomDirection, browser_crash_kind, step_zoom,
+};
 use kangentic_shared_domain::js::round;
 use kangentic_shared_types::{
     BrowserCaptureInput, BrowserCrashKind, BrowserPaneRegisterInput, BrowserPaneVisibility,
@@ -40,7 +42,9 @@ use crate::annotations::annotation_layer_script::AnnotationLayerRect;
 use crate::annotations::use_browser_annotations::{Annotations, Marks, positive_zoom, viewport_of};
 use crate::app::BrowserApp;
 use crate::capture_composite::composite_capture;
-use crate::close_browser::{close_browser_for_dead_guest, close_browser_for_task, forget_url_of_closed_page};
+use crate::close_browser::{
+    close_browser_for_dead_guest, close_browser_for_task, forget_url_of_closed_page,
+};
 use crate::guest_capture::{GUEST_CALL_TIMEOUT_MS, within_timeout};
 use crate::inspect_script::{MARK_HOVER_CLEAR_SCRIPT, hover_at_point_script, pick_at_point_script};
 use crate::latest_only_runner::LatestOnlyRunner;
@@ -226,9 +230,12 @@ impl Pane {
             };
         });
         let measured = elements.clone();
-        let annotations = Annotations::new(app.clone(), Rc::clone(&webview), identity.owner(), move || {
-            bar_rect(&measured)
-        });
+        let annotations = Annotations::new(
+            app.clone(),
+            Rc::clone(&webview),
+            identity.owner(),
+            move || bar_rect(&measured),
+        );
         let hover = hover_runner(&app, &webview, &state);
         Self(Rc::new_cyclic(|this| PaneParts {
             this: this.clone(),
@@ -312,7 +319,9 @@ impl Pane {
     fn is_worked_in(&self) -> bool {
         self.0.is_hovered.get()
             || self.0.is_page_hovered.get()
-            || self.pane_element().is_some_and(|pane| has_focus_inside(&pane))
+            || self
+                .pane_element()
+                .is_some_and(|pane| has_focus_inside(&pane))
     }
 
     /// `paneActive`: the user works in this pane, and not in a text field.
@@ -403,10 +412,12 @@ impl Pane {
             .run_script(&pick_at_point_script(point.x, point.y))
             .await;
         let picked = picked.and_then(|answer| {
-            serde_json::from_value::<Option<BrowserPickedElement>>(answer).map_err(|error| CaughtError {
-                name: Some("SyntaxError".to_owned()),
-                message: error.to_string(),
-                ..CaughtError::default()
+            serde_json::from_value::<Option<BrowserPickedElement>>(answer).map_err(|error| {
+                CaughtError {
+                    name: Some("SyntaxError".to_owned()),
+                    message: error.to_string(),
+                    ..CaughtError::default()
+                }
             })
         });
         match picked {
@@ -417,7 +428,10 @@ impl Pane {
                 self.set(|state| state.note.clear());
             }
             Err(error) => {
-                self.0.app.window.report_failure("browser", "inspect", &error);
+                self.0
+                    .app
+                    .window
+                    .report_failure("browser", "inspect", &error);
                 let shown = if error.name.is_some() {
                     PaneError::Said(rejection_message(&error).to_owned())
                 } else {
@@ -450,7 +464,11 @@ impl Pane {
             return;
         }
         // A wheel that is sent counts the other way from one that is heard.
-        self.send_wheel(point, (-event.delta_x(), -event.delta_y()), event.shift_key());
+        self.send_wheel(
+            point,
+            (-event.delta_x(), -event.delta_y()),
+            event.shift_key(),
+        );
     }
 
     pub fn toggle_mark(&self) {
@@ -655,17 +673,19 @@ impl Pane {
 
     /// Tells the main process how large the page is, now and after each change. It sees only the whole window, and an
     /// agent that asks for a width needs the real one.
-    pub fn follow_size(&self, guest: Option<i64>) -> Option<(SizeWatch, Rc<RefCell<Option<Subscription>>>)> {
+    pub fn follow_size(
+        &self,
+        guest: Option<i64>,
+    ) -> Option<(SizeWatch, Rc<RefCell<Option<Subscription>>>)> {
         let container = in_page(&self.0.elements.container)?;
         let guest = guest?;
         let timer = Rc::new(RefCell::new(None));
         let (pane, waits) = (self.clone(), Rc::clone(&timer));
         let watch = SizeWatch::new(move || {
             let reports = pane.clone();
-            let report = pane
-                .0
-                .app
-                .later(PANE_WIDGET_REPORT_DEBOUNCE_MS, move || reports.report_size(guest));
+            let report = pane.0.app.later(PANE_WIDGET_REPORT_DEBOUNCE_MS, move || {
+                reports.report_size(guest)
+            });
             waits.replace(Some(report));
         })?;
         watch.watch(&container);
@@ -675,7 +695,9 @@ impl Pane {
 
     /// Keeps the size of the annotation bar. The words that an agent drives keep clear of it.
     pub fn follow_bar(&self) -> Option<SizeWatch> {
-        let bar = in_page(&self.0.elements.bar)?.dyn_into::<HtmlElement>().ok()?;
+        let bar = in_page(&self.0.elements.bar)?
+            .dyn_into::<HtmlElement>()
+            .ok()?;
         let (pane, measured) = (self.clone(), bar.clone());
         let measure = move || {
             let bar_box = BarBox {
@@ -719,7 +741,9 @@ impl Pane {
     /// The user's Close: it ends the page and gives its memory back.
     pub fn close_browser(&self) {
         let PaneIdentity {
-            task_id, project_id, ..
+            task_id,
+            project_id,
+            ..
         } = self.identity();
         let app = &self.0.app;
         drop(close_browser_for_task(
@@ -820,7 +844,11 @@ impl Pane {
                     let fields = ipc_failure_toast_fields(&error);
                     NewToast {
                         reported: fields.reported,
-                        ..NewToast::timed(ToastVariant::Error, t!("Couldn't save URL"), fields.message)
+                        ..NewToast::timed(
+                            ToastVariant::Error,
+                            t!("Couldn't save URL"),
+                            fields.message,
+                        )
                     }
                 }
             };
@@ -943,7 +971,9 @@ impl Pane {
     pub fn follow_shortcuts(&self) -> Subscription {
         let pane = self.clone();
         self.0.app.hear(move |push: OnPaneShortcut| {
-            if pane.is_own(push.web_contents_id) && push.action_id == GuestBrowserShortcut::BrowserInspect {
+            if pane.is_own(push.web_contents_id)
+                && push.action_id == GuestBrowserShortcut::BrowserInspect
+            {
                 pane.toggle_mark();
             }
         })
@@ -1069,7 +1099,9 @@ impl Pane {
                 {
                     // One that was pushed meanwhile is newer.
                     pane.set(|state| {
-                        state.viewport_override.get_or_insert_with(|| Shared::new(seeded));
+                        state
+                            .viewport_override
+                            .get_or_insert_with(|| Shared::new(seeded));
                     });
                 }
             }));
@@ -1169,7 +1201,8 @@ impl BrowserNavigationTarget for NavigationTarget {
     }
 
     fn can_go_forward(&self) -> bool {
-        self.pane().is_some_and(|pane| pane.0.webview.can_go_forward())
+        self.pane()
+            .is_some_and(|pane| pane.0.webview.can_go_forward())
     }
 
     fn go_back(&self) {

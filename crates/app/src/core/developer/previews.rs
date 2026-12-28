@@ -18,12 +18,16 @@ use kangentic_agent_mcp_http::ToolError;
 use kangentic_agent_mcp_http::diagnostics_tools::RunningApp as _;
 use kangentic_browser_cdp::DiskShotFiles;
 use kangentic_devtools::app_data::AppData;
-use kangentic_devtools::preview::clones::{PreviewAgents, PreviewCloneParts, PreviewClones, PreviewGit};
+use kangentic_devtools::preview::clones::{
+    PreviewAgents, PreviewCloneParts, PreviewClones, PreviewGit,
+};
 use kangentic_devtools::preview::instances::{LocalPreviewServers, Previews, ProjectWorktrees};
 use kangentic_devtools::preview::lockfile::Lockfiles;
 use kangentic_devtools::preview::stop::{PreviewStopBounds, PreviewStops, ProcessListing};
 use kangentic_devtools_screens::mcp::bridge::LocalBridgeServers;
-use kangentic_devtools_screens::mcp::{FindWorktrees, PreviewToolParts, register_devtools_mcp_tools};
+use kangentic_devtools_screens::mcp::{
+    FindWorktrees, PreviewToolParts, register_devtools_mcp_tools,
+};
 use kangentic_ipc_helpers::task_cleanup::outside::WorktreePreviews;
 use kangentic_run_guard::RunGuard;
 use kangentic_workflows::app::Projects as _;
@@ -50,7 +54,8 @@ pub struct ToolsLater {
 
 /// Registers the tools that inspect a preview, once for each caller.
 pub fn tools_of_agents(later: Arc<OnceLock<ToolsLater>>) -> Option<DevtoolsRegister> {
-    let servers = LocalPreviewServers::new().and_then(|servers| Ok((servers, LocalBridgeServers::new()?)));
+    let servers =
+        LocalPreviewServers::new().and_then(|servers| Ok((servers, LocalBridgeServers::new()?)));
     let (servers, bridges) = match servers {
         Ok(servers) => servers,
         Err(error) => {
@@ -87,7 +92,9 @@ pub fn tools_of_agents(later: Arc<OnceLock<ToolsLater>>) -> Option<DevtoolsRegis
     }))
 }
 
-fn worktrees_of(itself: Arc<CoreItself>) -> BoxFuture<'static, Result<Vec<ProjectWorktrees>, ToolError>> {
+fn worktrees_of(
+    itself: Arc<CoreItself>,
+) -> BoxFuture<'static, Result<Vec<ProjectWorktrees>, ToolError>> {
     async move {
         let listed = itself.worktrees(None, Arc::new(|_| None)).await?;
         let of_project = listed.into_iter().map(|project| ProjectWorktrees {
@@ -138,9 +145,14 @@ impl PreviewAgents for TrustOfAgents {
         trusted.await.map_err(|error| error.to_string())
     }
 
-    async fn decline_external_instruction_imports(&self, agent: &str, folder: &str) -> Result<(), String> {
+    async fn decline_external_instruction_imports(
+        &self,
+        agent: &str,
+        folder: &str,
+    ) -> Result<(), String> {
         let adapter = self.0.get(agent);
-        let Some(declined) = adapter.and_then(|adapter| adapter.decline_external_instruction_imports(folder))
+        let Some(declined) =
+            adapter.and_then(|adapter| adapter.decline_external_instruction_imports(folder))
         else {
             return Ok(());
         };
@@ -149,7 +161,11 @@ impl PreviewAgents for TrustOfAgents {
 }
 
 /// The projects of a preview. Each is a clone below the test projects.
-pub fn clones(app: AppData, off_main: Arc<OffMain>, agents: Arc<dyn PreviewAgents>) -> PreviewClones {
+pub fn clones(
+    app: AppData,
+    off_main: Arc<OffMain>,
+    agents: Arc<dyn PreviewAgents>,
+) -> PreviewClones {
     PreviewClones::new(PreviewCloneParts {
         app,
         git: PreviewGit {
@@ -186,7 +202,11 @@ mod tests {
             Ok(())
         }
 
-        async fn decline_external_instruction_imports(&self, _: &str, _: &str) -> Result<(), String> {
+        async fn decline_external_instruction_imports(
+            &self,
+            _: &str,
+            _: &str,
+        ) -> Result<(), String> {
             Ok(())
         }
     }
@@ -215,7 +235,11 @@ mod tests {
             roots: Arc::new(NoReports),
             log: Arc::new(Log),
         };
-        let only_git = OnlyGit::new(guard, folder.path().join("texts"), Arc::new(SystemProcesses));
+        let only_git = OnlyGit::new(
+            guard,
+            folder.path().join("texts"),
+            Arc::new(SystemProcesses),
+        );
         let programs = Elsewhere(Arc::new(only_git.previews(Some(from.clone()))));
         let off_main = OffMain::new(Arc::new(programs), Platform::current(), None);
 

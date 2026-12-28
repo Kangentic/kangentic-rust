@@ -26,8 +26,9 @@ use kangentic_agent_common::utility_process::off_main_pty::{
     OffMainPty, OffMainPtyOptions, PtyArguments, PtyError, PtyEvent, PtyHandle,
 };
 use kangentic_agent_launch::accounts::{
-    AccountIdentity, AccountSupportBase, AgentAccountSupport, AnyError, FolderAccountSupport, HomeIdentity,
-    IdentifyError, IdleUsageReading, KeyFileAccountSupport, PlanCheck, PlanCheckFailure, UsageReadError,
+    AccountIdentity, AccountSupportBase, AgentAccountSupport, AnyError, FolderAccountSupport,
+    HomeIdentity, IdentifyError, IdleUsageReading, KeyFileAccountSupport, PlanCheck,
+    PlanCheckFailure, UsageReadError,
 };
 use kangentic_agent_launch::disk::Disk;
 use kangentic_analytics::analytics::caught::Caught;
@@ -46,7 +47,8 @@ use kangentic_pty_sessions::typing::safe_point::SafePointReader;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ActivityState, ActivityStatsSnapshot, AgentAccountsConfig, RateLimitWindow, Session, StoredCliTarget,
+    ActivityState, ActivityStatsSnapshot, AgentAccountsConfig, RateLimitWindow, Session,
+    StoredCliTarget,
 };
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
@@ -55,8 +57,8 @@ use tokio::sync::{mpsc, oneshot};
 use super::fake_disk::FakeDisk;
 use super::world::FakeApp;
 use crate::accounts::{
-    AccountAgent, AccountAgents, AccountHomes, AccountMachine, AccountRows, AccountSessions, AccountSettings,
-    AgentMove, AgentRestarts, KeyFilePicker, TaskRestarts,
+    AccountAgent, AccountAgents, AccountHomes, AccountMachine, AccountRows, AccountSessions,
+    AccountSettings, AgentMove, AgentRestarts, KeyFilePicker, TaskRestarts,
 };
 use crate::app::{Background, Failure, Sessions};
 use crate::session_reconcile::RestartRequest;
@@ -167,7 +169,9 @@ impl Rows {
                 .map(|(index, name)| Ok((name.clone(), value(index)?)))
                 .collect::<rusqlite::Result<Map<_, _>>>()
         });
-        rows.unwrap().map(|row| Value::Object(row.unwrap())).collect()
+        rows.unwrap()
+            .map(|row| Value::Object(row.unwrap()))
+            .collect()
     }
 }
 
@@ -227,7 +231,9 @@ fn folder_support(agent: &'static str, base: AccountSupportBase) -> FolderAccoun
             ..base
         },
         home_env_vars: vec![variable.clone()],
-        account_env: Arc::new(move |folder, _| IndexMap::from([(variable.clone(), folder.to_owned())])),
+        account_env: Arc::new(move |folder, _| {
+            IndexMap::from([(variable.clone(), folder.to_owned())])
+        }),
         default_home: Arc::new(own_home),
         builtin_home: None,
         account_data_subfolder: None,
@@ -259,7 +265,8 @@ fn folder_support(agent: &'static str, base: AccountSupportBase) -> FolderAccoun
         identify: Arc::new(move |cli_path, folder| {
             let name = Some(home_name(folder)).filter(|name| name != "own");
             let email = format!("{}@example.com", name.as_deref().unwrap_or("one"));
-            let usual = json!({ "signedIn": true, "email": email, "plan": "max", "hasSubscription": true });
+            let usual =
+                json!({ "signedIn": true, "email": email, "plan": "max", "hasSubscription": true });
             let answer = of_home("identify", agent, Some(cli_path), folder, usual);
             Box::pin(async move { Ok(identity_of(&answer.await.map_err(IdentifyError::Other)?)) })
         }),
@@ -328,7 +335,10 @@ impl Agents {
 
 impl AccountAgents for Agents {
     fn get(&self, agent: &str) -> Option<AccountAgent> {
-        self.0.iter().find(|known| known.adapter.name == agent).cloned()
+        self.0
+            .iter()
+            .find(|known| known.adapter.name == agent)
+            .cloned()
     }
 
     fn all(&self) -> Vec<AccountAdapter> {
@@ -384,7 +394,11 @@ impl AccountSettings for OfThisThread {
 }
 
 impl AccountMachine for OfThisThread {
-    fn is_elsewhere(&self, cli_path: Option<&str>, supports_wsl: bool) -> Later<Result<bool, AnyError>> {
+    fn is_elsewhere(
+        &self,
+        cli_path: Option<&str>,
+        supports_wsl: bool,
+    ) -> Later<Result<bool, AnyError>> {
         let answer: Option<bool> = fake().tell("is-elsewhere", json!([cli_path, supports_wsl]));
         Box::pin(std::future::ready(Ok(answer.unwrap_or_default())))
     }
@@ -618,7 +632,9 @@ impl PtyHandle for Terminal {
     }
 
     fn resize(&self, cols: u16, rows: u16) {
-        fake().bench.log(json!(["terminal-resize", self.0, cols, rows]));
+        fake()
+            .bench
+            .log(json!(["terminal-resize", self.0, cols, rows]));
     }
 
     fn kill(&self) {
@@ -814,7 +830,9 @@ impl AccountSessions for LiveSessions {
     }
 
     fn repoint_account(&self, home_account_id: &str, to_account_id: &str) -> usize {
-        let moved: Option<usize> = self.fake.tell("repoint", json!([home_account_id, to_account_id]));
+        let moved: Option<usize> = self
+            .fake
+            .tell("repoint", json!([home_account_id, to_account_id]));
         moved.unwrap_or_default()
     }
 
@@ -853,11 +871,13 @@ impl TaskRestarts for Starts {
         });
         let asked = json!([task_id, project_id, project_path, request]);
         let answer = self.0.later("restart", asked);
-        let (fake, project_id, task_id) = (self.0.clone(), project_id.to_owned(), task_id.to_owned());
+        let (fake, project_id, task_id) =
+            (self.0.clone(), project_id.to_owned(), task_id.to_owned());
         Box::pin(async move {
             let answer = answer.await.unwrap();
             if let Some(session) = answer["session"].as_str() {
-                let statement = format!("UPDATE tasks SET session_id = '{session}' WHERE id = '{task_id}'");
+                let statement =
+                    format!("UPDATE tasks SET session_id = '{session}' WHERE id = '{task_id}'");
                 fake.execute(&project_id, &statement);
             }
             if answer["sessions"].is_array() {

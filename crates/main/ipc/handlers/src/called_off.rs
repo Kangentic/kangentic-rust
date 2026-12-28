@@ -59,7 +59,9 @@ mod tests {
         assert!(is_abort(&Caught::named("AbortError", "why")));
         assert!(is_abort(&AutomationError::Aborted));
         assert!(!is_abort(&of_a_group("TypeError")));
-        assert!(!is_abort(&AutomationError::Permanent("AbortError".to_owned())));
+        assert!(!is_abort(&AutomationError::Permanent(
+            "AbortError".to_owned()
+        )));
     }
 
     #[test]

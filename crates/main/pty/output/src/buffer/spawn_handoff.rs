@@ -20,7 +20,8 @@ static SPAWN_HANDOFF_CLEAR: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"\x1b\[[23]J|(?:\x1b\[K\r\n){3,}\x1b\[K\x1b\[H"));
 
 /// A character set choice, such as `ESC ( B`.
-static DESIGNATION_ESCAPE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\x1b[\x20-\x2f]+[\x30-\x7e]"));
+static DESIGNATION_ESCAPE: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"\x1b[\x20-\x2f]+[\x30-\x7e]"));
 
 static STRING_SEQUENCE: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"\x1b[\]P_^X][^\x07\x1b]*(?:\x07|\x1b\\)?"));
@@ -182,7 +183,13 @@ mod tests {
         ] {
             assert!(prints_after_whole_codes(text), "{text:?}");
         }
-        for text in ["", "\x1b[2J\x1b[H\r\n", "\x1b]0;title\x07", "\x1b", "\x1b[1;2"] {
+        for text in [
+            "",
+            "\x1b[2J\x1b[H\r\n",
+            "\x1b]0;title\x07",
+            "\x1b",
+            "\x1b[1;2",
+        ] {
             assert!(!has_printable_output(text), "{text:?}");
         }
     }

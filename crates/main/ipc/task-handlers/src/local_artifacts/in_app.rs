@@ -10,7 +10,9 @@ use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactRemoval, ArtifactScope};
 use kangentic_artifacts::artifacts::design_agent::{DesignAgentStarter, DesignAgents};
 use kangentic_artifacts::artifacts::outside::ProjectDatabases;
-use kangentic_artifacts::delivery::{ArtifactDeliveries, DeliveryScope, DesignSession, DrawingFolder};
+use kangentic_artifacts::delivery::{
+    ArtifactDeliveries, DeliveryScope, DesignSession, DrawingFolder,
+};
 use kangentic_artifacts::error::{ArtifactError, Result};
 use kangentic_artifacts::originals::brought::{
     FileTransfer, OriginalInput, original_from_file, original_from_path,
@@ -34,8 +36,8 @@ use kangentic_artifacts::store::{
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    ArtifactNoteSender, ArtifactPublishing as PublishingNow, ArtifactSendResult, LocalArtifact, Project,
-    ViewerVersionRef,
+    ArtifactNoteSender, ArtifactPublishing as PublishingNow, ArtifactSendResult, LocalArtifact,
+    Project, ViewerVersionRef,
 };
 use serde_json::Value;
 
@@ -195,10 +197,16 @@ impl TaskArtifacts for OpenTask {
         version: Option<&ViewerVersionRef>,
     ) -> Result<Option<Arc<str>>> {
         let ArtifactScope {
-            project_id, task_id, ..
+            project_id,
+            task_id,
+            ..
         } = &self.scope;
         let key = artifact_server_key(project_id, task_id, &artifact.id);
-        let (actions, scope, id) = (self.app.actions.clone(), self.scope.clone(), artifact.id.clone());
+        let (actions, scope, id) = (
+            self.app.actions.clone(),
+            self.scope.clone(),
+            artifact.id.clone(),
+        );
         let viewer_url = async move { actions.served_viewer_url(&scope, &id).await };
         let still = self.app.pictures.still(&key, artifact, viewer_url, version);
         still.await.map_err(not_drawn)
@@ -211,7 +219,10 @@ impl TaskArtifacts for OpenTask {
         board: u32,
         crop: Option<PictureCrop>,
     ) -> Result<Option<DrawnPicture>> {
-        let viewer_url = self.app.actions.served_viewer_url(&self.scope, &artifact.id);
+        let viewer_url = self
+            .app
+            .actions
+            .served_viewer_url(&self.scope, &artifact.id);
         let target = crop.map(PictureTarget::Crop);
         let pictures = &self.app.pictures;
         pictures
@@ -243,7 +254,9 @@ impl TaskArtifacts for OpenTask {
             drawing_folder,
         };
         let deliveries = &self.app.deliveries;
-        deliveries.send(scope, input, ArtifactNoteSender::Owner).await
+        deliveries
+            .send(scope, input, ArtifactNoteSender::Owner)
+            .await
     }
 
     async fn publish(&self, ask: PublishAsk) -> Result<()> {
@@ -310,10 +323,21 @@ impl ArtifactWork for AppArtifacts {
         transfer: FileTransfer,
     ) -> Result<OriginalInput> {
         let (conversions, disk) = (&self.conversions, &self.disk);
-        original_from_path(conversions, disk, Some(file_name), Some(source_path), transfer).await
+        original_from_path(
+            conversions,
+            disk,
+            Some(file_name),
+            Some(source_path),
+            transfer,
+        )
+        .await
     }
 
-    async fn original_from_file(&self, file_name: &str, data_base64: &str) -> Result<OriginalInput> {
+    async fn original_from_file(
+        &self,
+        file_name: &str,
+        data_base64: &str,
+    ) -> Result<OriginalInput> {
         original_from_file(&self.conversions, Some(file_name), Some(data_base64)).await
     }
 
@@ -340,6 +364,8 @@ impl TaskDesigner for Arc<DesignAgents> {
 
 impl fmt::Debug for AppArtifacts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppArtifacts").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppArtifacts")
+            .finish_non_exhaustive()
     }
 }

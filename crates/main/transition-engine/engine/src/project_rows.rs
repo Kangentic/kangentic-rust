@@ -34,7 +34,9 @@ impl dyn ProjectRows {
             }
             Ok(())
         })?;
-        answer.ok_or_else(|| RepositoryError::Failed("The database connection is not open".to_owned()))
+        answer.ok_or_else(|| {
+            RepositoryError::Failed("The database connection is not open".to_owned())
+        })
     }
 
     /// [`read`](Self::read), for the sessions.
@@ -55,7 +57,9 @@ pub(crate) fn caught(error: &RepositoryError) -> Caught {
         RepositoryError::Sqlite(sqlite) => ("SqliteError", sqlite_code(sqlite)),
         RepositoryError::Refused(_) => ("RefusalError", None),
         RepositoryError::StaleWorkflowRevision { .. } => ("StaleWorkflowRevisionError", None),
-        RepositoryError::Failed(_) | RepositoryError::Open(_) | RepositoryError::File(_) => ("Error", None),
+        RepositoryError::Failed(_) | RepositoryError::Open(_) | RepositoryError::File(_) => {
+            ("Error", None)
+        }
     };
     let error = CaughtError {
         name: Some(name.to_owned()),

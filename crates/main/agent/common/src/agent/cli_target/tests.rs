@@ -3,8 +3,8 @@
 use super::*;
 use crate::agent::fake_wsl::{TestTags, wsl_distros_with};
 use crate::agent::host_files::{
-    HostAnswer, HostCommandResult, HostFileContent, HostFileWrite, HostFilesChanged, JsonPatchRequest,
-    JsonPatchResult, PathPresence, SshPlaceFiles,
+    HostAnswer, HostCommandResult, HostFileContent, HostFileWrite, HostFilesChanged,
+    JsonPatchRequest, JsonPatchResult, PathPresence, SshPlaceFiles,
 };
 use crate::lock;
 use crate::process::fake::FakeProcesses;
@@ -24,14 +24,21 @@ fn facts() -> WslDistroFacts {
         home_unc: r"\\wsl.localhost\Ubuntu\home\dev".to_owned(),
         unc_root: r"\\wsl.localhost\Ubuntu".to_owned(),
         interactive_path: "/home/dev/.nvm/bin:/usr/bin".to_owned(),
-        env: IndexMap::from([("CODEX_HOME".to_owned(), "/home/dev/.config/codex".to_owned())]),
+        env: IndexMap::from([(
+            "CODEX_HOME".to_owned(),
+            "/home/dev/.config/codex".to_owned(),
+        )]),
         networking_mode: NetworkingMode::Nat,
     }
 }
 
 /// A place as a recording holds it.
 #[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 enum RecordedPlace {
     Wsl {
         distro: String,
@@ -82,7 +89,9 @@ impl From<RecordedPlace> for CliPlace {
 
 fn place_json(place: &CliPlace) -> Value {
     let mut value = match place {
-        CliPlace::Wsl(place) => json!({ "kind": "wsl", "distro": place.distro, "facts": place.facts }),
+        CliPlace::Wsl(place) => {
+            json!({ "kind": "wsl", "distro": place.distro, "facts": place.facts })
+        }
         CliPlace::Ssh(place) => json!({
             "kind": "ssh",
             "hostId": place.host_id,
@@ -114,7 +123,9 @@ fn maps_each_path_as_the_original_on_each_platform() {
     for platform in [Platform::Windows, Platform::Linux] {
         for case in load(FOLDER, &format!("place-paths-{platform}")) {
             let path: String = case.argument(0);
-            let place = case.argument::<Option<RecordedPlace>>(1).map(CliPlace::from);
+            let place = case
+                .argument::<Option<RecordedPlace>>(1)
+                .map(CliPlace::from);
             // Node gives such a path the drive of the working folder, and only Windows has one. With the drive it is
             // inside the home on `C:`, and without it is not.
             let is_by_drive = path.starts_with("/Users/dev/homes/a/")
@@ -165,7 +176,9 @@ fn stores_and_reads_a_place_as_the_original() {
 #[test]
 fn answers_about_a_place_as_the_original() {
     for case in load(FOLDER, "places") {
-        let place = case.argument::<Option<RecordedPlace>>(0).map(CliPlace::from);
+        let place = case
+            .argument::<Option<RecordedPlace>>(0)
+            .map(CliPlace::from);
         let place = place.as_ref();
         let platform = Platform::Windows;
         let session = "a1b2.c-d";
@@ -216,7 +229,8 @@ fn builds_a_run_in_a_distro_as_the_original() {
         let target = CliTarget::new(place, "/home/dev/bin/claude");
         let variables: Vec<(String, Option<String>)> = case.argument(2);
         let args: Vec<String> = case.argument(1);
-        let built = targets.cli_invocation_for_target(&target, &args, &variables.into_iter().collect());
+        let built =
+            targets.cli_invocation_for_target(&target, &args, &variables.into_iter().collect());
         case.assert_result(&built.map_err(|error| error.to_string()));
     }
 }
@@ -245,14 +259,23 @@ async fn finds_the_place_only_for_a_path_and_an_adapter_that_has_one() {
         Ok(None)
     );
     assert_eq!(
-        on_windows.resolve_cli_target(Some(r"C:\bin\a.exe"), true).await,
+        on_windows
+            .resolve_cli_target(Some(r"C:\bin\a.exe"), true)
+            .await,
         Ok(None)
     );
     assert_eq!(on_windows.resolve_cli_target(None, true).await, Ok(None));
     let (_, on_linux) = targets(Platform::Linux, Environment::new());
-    assert_eq!(on_linux.resolve_cli_target(Some(CLI_PATH), true).await, Ok(None));
+    assert_eq!(
+        on_linux.resolve_cli_target(Some(CLI_PATH), true).await,
+        Ok(None)
+    );
     // The list of the test names no distro as running.
-    assert!(!on_windows.may_read_place_unattended(Some(found.place())).await);
+    assert!(
+        !on_windows
+            .may_read_place_unattended(Some(found.place()))
+            .await
+    );
     assert!(on_windows.may_read_place_unattended(None).await);
 }
 
@@ -287,7 +310,10 @@ async fn runs_a_cli_in_its_distro() {
     child.exits(0);
     assert_eq!(run.await.unwrap().unwrap().stdout, "usage");
     assert_eq!(child.command, r"D:\Win\System32\wsl.exe");
-    assert_eq!(child.args[child.args.len() - 2..], ["/bin/claude", "--help"]);
+    assert_eq!(
+        child.args[child.args.len() - 2..],
+        ["/bin/claude", "--help"]
+    );
     assert_eq!(child.options.cwd.as_deref(), Some(r"C:\proj"));
     let environment: Vec<(&str, &str)> = child
         .options

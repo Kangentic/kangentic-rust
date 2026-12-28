@@ -49,7 +49,9 @@ struct Connection {
 
 impl Inner {
     fn connection(&self) -> MutexGuard<'_, Connection> {
-        self.connection.lock().unwrap_or_else(PoisonError::into_inner)
+        self.connection
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn hear(&self, connection_number: u64, event: &PageEvent) {
@@ -170,7 +172,9 @@ impl PageDriver {
 
     /// Ends when the page hands its dialogs to us. Every call that drives the page waits for this first.
     pub fn wait_for_dialog_interception(&self) -> Started<()> {
-        let ready = self.session().map(|session| session.interception_ready.clone());
+        let ready = self
+            .session()
+            .map(|session| session.interception_ready.clone());
         self.run(|_| async {
             if let Some(mut ready) = ready {
                 let _ = ready.wait_for(|is_ready| *is_ready).await;

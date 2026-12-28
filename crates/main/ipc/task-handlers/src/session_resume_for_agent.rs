@@ -10,7 +10,9 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_automations::held_messages::HoldOutcome;
 use kangentic_automations::turn_end::OwnerTurns;
 use kangentic_ipc_helpers::idle_pause_lift::{WorkflowHolds, is_held_by_workflow};
-use kangentic_shared_domain::sessions::{ResumeBlockReason, is_task_paused, resume_block_reason_for_task};
+use kangentic_shared_domain::sessions::{
+    ResumeBlockReason, is_task_paused, resume_block_reason_for_task,
+};
 use kangentic_shared_types::{LaunchStartPath, Number, Session, SessionStatus, Task};
 use serde::Serialize;
 
@@ -26,11 +28,15 @@ const START_SETTLE_WAIT_MS: f64 = 600_000.0;
 
 /// `isOwnersCall`
 pub trait OwnersCalls {
-    fn is_owners_call<'a>(&'a self, caller_session_id: Option<&'a str>) -> LocalBoxFuture<'a, bool>;
+    fn is_owners_call<'a>(&'a self, caller_session_id: Option<&'a str>)
+    -> LocalBoxFuture<'a, bool>;
 }
 
 impl OwnersCalls for OwnerTurns {
-    fn is_owners_call<'a>(&'a self, caller_session_id: Option<&'a str>) -> LocalBoxFuture<'a, bool> {
+    fn is_owners_call<'a>(
+        &'a self,
+        caller_session_id: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, bool> {
         Box::pin(Self::is_owners_call(self, caller_session_id))
     }
 }
@@ -59,7 +65,11 @@ pub enum ResumeForAgentRefusal {
 
 /// `ResumeTaskForAgentOutcome`. `held` says that the message is held for the agent.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum ResumeForAgentOutcome {
     Refused {
         display_id: Number,
@@ -149,7 +159,12 @@ impl ResumesForAgents {
         let parts = &self.parts;
         drop(parts.resumes.repos.of(Some(input.project_id))?);
         let display_id = self.task(&input)?.display_id;
-        let refused = |refusal| Ok(ResumeForAgentOutcome::Refused { display_id, refusal });
+        let refused = |refusal| {
+            Ok(ResumeForAgentOutcome::Refused {
+                display_id,
+                refusal,
+            })
+        };
         if !parts.owners.is_owners_call(input.caller_session_id).await {
             return refused(ResumeForAgentRefusal::NotOwner);
         }
@@ -205,7 +220,8 @@ impl ResumesForAgents {
             }
             return Ok(ResumeForAgentOutcome::InFlight { display_id, held });
         }
-        let (failures, failed_project) = (parts.resumes.failures.clone(), input.project_id.to_owned());
+        let (failures, failed_project) =
+            (parts.resumes.failures.clone(), input.project_id.to_owned());
         let options = ResumeOptions {
             project_id: Some(input.project_id.to_owned()),
             start_path: Some(LaunchStartPath::Agent),
@@ -230,7 +246,12 @@ impl ResumesForAgents {
     }
 
     /// `isStartComingUp`
-    fn is_start_coming_up(&self, task_id: &str, live_session: Option<&Session>, is_writable: bool) -> bool {
+    fn is_start_coming_up(
+        &self,
+        task_id: &str,
+        live_session: Option<&Session>,
+        is_writable: bool,
+    ) -> bool {
         let is_silent = live_session.is_some_and(|session| session.status != SessionStatus::Queued);
         self.parts.resumes.resumes.is_in_flight(task_id) || (is_silent && !is_writable)
     }
@@ -284,6 +305,8 @@ impl fmt::Debug for ResumeForAgent<'_> {
 
 impl fmt::Debug for ResumesForAgents {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ResumesForAgents").finish_non_exhaustive()
+        formatter
+            .debug_struct("ResumesForAgents")
+            .finish_non_exhaustive()
     }
 }

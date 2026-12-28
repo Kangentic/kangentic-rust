@@ -11,7 +11,9 @@ use kangentic_ui_settings_panel::settings::setting_scope::SettingScope;
 use kangentic_ui_settings_panel::settings::settings_registry::{
     PROJECT_TAB_GLOBALS, registry_of, setting_by_id,
 };
-use kangentic_ui_settings_panel::settings::settings_search::{SettingsSearch, compute_search_results};
+use kangentic_ui_settings_panel::settings::settings_search::{
+    SettingsSearch, compute_search_results,
+};
 use kangentic_ui_settings_panel::settings::settings_tabs::{
     SettingsTab, SettingsTabCategory, SettingsTabTier,
 };
@@ -97,8 +99,14 @@ fn a_development_build_has_four_settings_more() {
         .expect("a setting after them");
     assert_eq!(next.id, "mobileBridge.enabled");
     for (id, place) in more {
-        let setting = registry_of(true).nth(place).expect("the setting at its place");
-        assert_eq!(setting_by_id(id).is_some(), cfg!(feature = "devtools"), "{id}");
+        let setting = registry_of(true)
+            .nth(place)
+            .expect("the setting at its place");
+        assert_eq!(
+            setting_by_id(id).is_some(),
+            cfg!(feature = "devtools"),
+            "{id}"
+        );
         assert_eq!(
             (setting.tab, setting.scope),
             (SettingsTab::Developer, SettingScope::Global)
@@ -109,7 +117,11 @@ fn a_development_build_has_four_settings_more() {
 /// The hard rule of `settings-tab-scope-parity.test.ts`.
 #[test]
 fn each_setting_stands_on_a_tab_of_its_scope() {
-    let is_allowed = |id: &str| PROJECT_TAB_GLOBALS.iter().any(|(allowed, _)| *allowed == id);
+    let is_allowed = |id: &str| {
+        PROJECT_TAB_GLOBALS
+            .iter()
+            .any(|(allowed, _)| *allowed == id)
+    };
     let mut ids = HashSet::new();
     for setting in registry_of(true) {
         assert!(ids.insert(setting.id), "{} is there twice", setting.id);

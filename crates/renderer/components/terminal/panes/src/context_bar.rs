@@ -17,7 +17,9 @@ use kangentic_ui_common::page::{ElementRef, use_element_ref};
 use kangentic_ui_common::tooltip::TooltipHeader;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_kit::icon::{ARROW_DOWN, ARROW_UP, CHEVRON_DOWN, HOURGLASS, LOADER_CIRCLE, TIMER, WRENCH};
+use kangentic_ui_kit::icon::{
+    ARROW_DOWN, ARROW_UP, CHEVRON_DOWN, HOURGLASS, LOADER_CIRCLE, TIMER, WRENCH,
+};
 use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_stores::accounts::account_name_for;
 use kangentic_ui_stores_board::Shared;
@@ -182,7 +184,9 @@ fn RateLimitsPill(
         .iter()
         .map(|window| format!("{}:{}", window.id, used(window)))
         .collect();
-    let pulse = page.terminals().use_value_pulse(Some(key.join("|")), &session_id);
+    let pulse = page
+        .terminals()
+        .use_value_pulse(Some(key.join("|")), &session_id);
     if windows.is_empty() {
         return VNode::empty();
     }
@@ -290,7 +294,11 @@ impl ContextMeter {
         let cached = window.cache_tokens.get();
         let window_known = is_context_window_known(size);
         let fraction = if window_known {
-            format!("{} / {}", format_token_count(used), format_token_count(size))
+            format!(
+                "{} / {}",
+                format_token_count(used),
+                format_token_count(size)
+            )
         } else {
             String::new()
         };
@@ -345,7 +353,9 @@ impl Shown {
 
     /// The start, when the bar shows how long ago it was.
     fn shown_start(&self) -> Option<&str> {
-        self.started_at.as_deref().filter(|_| self.config.show_elapsed)
+        self.started_at
+            .as_deref()
+            .filter(|_| self.config.show_elapsed)
     }
 
     /// The copy of a pill for the list, where the bar shows it at all.
@@ -516,7 +526,10 @@ impl Shown {
 }
 
 fn version_text(version: &str) -> String {
-    t!("v{taskAgentVersionNumber}", taskAgentVersionNumber = version)
+    t!(
+        "v{taskAgentVersionNumber}",
+        taskAgentVersionNumber = version
+    )
 }
 
 /// The pills that folded, as the list shows them. The version comes with the agent's name, and the count of
@@ -531,7 +544,9 @@ fn overflow_items(
         ContextBarFoldId::Version => {
             is_folded(ContextBarFoldId::Version) || is_folded(ContextBarFoldId::Agent)
         }
-        ContextBarFoldId::ContextFraction => is_folded(*id) && !is_folded(ContextBarFoldId::Context),
+        ContextBarFoldId::ContextFraction => {
+            is_folded(*id) && !is_folded(ContextBarFoldId::Context)
+        }
         id => is_folded(*id),
     });
     items
@@ -565,12 +580,17 @@ pub fn ContextBar(
     });
     let latest_rate_limits = use_shown(&SESSIONS, (), |state, ()| state.latest_rate_limits.clone());
     let session = use_shown(&SESSIONS, session_id.clone(), |state, id| {
-        state.sessions.iter().find(|session| session.id == *id).cloned()
+        state
+            .sessions
+            .iter()
+            .find(|session| session.id == *id)
+            .cloned()
     });
     let project_id = session.as_ref().map(|session| session.project_id.clone());
     let projects = use_store(page.projects.store(), |state| state.projects.clone());
     let on_host = projects.iter().any(|project| {
-        Some(&project.id) == project_id.as_ref() && project.remote.as_ref().is_some_and(Option::is_some)
+        Some(&project.id) == project_id.as_ref()
+            && project.remote.as_ref().is_some_and(Option::is_some)
     });
     let task_id = session.as_ref().map(|session| session.task_id.clone());
     let task = use_shown(&BOARD, task_id, |state, task_id| {
@@ -582,17 +602,27 @@ pub fn ContextBar(
         .as_ref()
         .and_then(|(_, agent)| agent.clone())
         .or(agent_fallback);
-    let reported = usage.as_ref().and_then(|usage| usage.rate_limits.as_deref());
+    let reported = usage
+        .as_ref()
+        .and_then(|usage| usage.rate_limits.as_deref());
     let account_id = session
         .as_ref()
         .and_then(|session| session.account_id.clone())
-        .or_else(|| reported?.iter().find_map(|window| window.account_id.clone()));
+        .or_else(|| {
+            reported?
+                .iter()
+                .find_map(|window| window.account_id.clone())
+        });
     let account_cards = use_store(page.accounts().store(), |state| state.cards.clone());
     let account_name = account_name_for(&account_cards, account_id.as_deref()).map(str::to_owned);
     let limit_agent = session_rate_limit_agent(reported, task_agent.as_deref()).map(str::to_owned);
     let agents = use_store(page.configs.store(), |state| state.agent_list.clone());
-    let info = agents.iter().find(|info| task_agent.as_ref() == Some(&info.name));
-    let config = use_store(page.configs.store(), |state| state.config.context_bar.clone());
+    let info = agents
+        .iter()
+        .find(|info| task_agent.as_ref() == Some(&info.name));
+    let config = use_store(page.configs.store(), |state| {
+        state.config.context_bar.clone()
+    });
 
     let window = usage.as_ref().map(|usage| usage.context_window);
     let text = |value: Option<Number>| value.map(|value| value.to_string());
@@ -644,7 +674,9 @@ pub fn ContextBar(
     let is_transient = session
         .as_ref()
         .is_some_and(|session| session.transient == Some(true));
-    let transient_agent = task_agent.clone().filter(|_| task.is_none() && is_transient);
+    let transient_agent = task_agent
+        .clone()
+        .filter(|_| task.is_none() && is_transient);
     let inject = use_callback({
         let (page, session_id, agent) = (page.clone(), session_id.clone(), transient_agent.clone());
         move |patch: RuntimePatch| {
@@ -734,7 +766,11 @@ pub fn ContextBar(
         is_folded: folded.contains(&id),
     };
     let telemetry_landed = usage.model.reported_by_agent == Some(true);
-    let live_effort = usage.model.effort.clone().filter(|effort| !effort.is_empty());
+    let live_effort = usage
+        .model
+        .effort
+        .clone()
+        .filter(|effort| !effort.is_empty());
     let target = match (&task, &transient_agent) {
         (Some((task_id, _)), _) => Some((
             ModelEffortTarget::Task {
@@ -936,7 +972,11 @@ fn ToolCallsPill(
 ) -> Element {
     let trigger = use_element_ref();
     let is_open = breakdown.is_some();
-    let place = if fold.is_folded { fold.class() } else { "relative" };
+    let place = if fold.is_folded {
+        fold.class()
+    } else {
+        "relative"
+    };
     let button = trigger.clone();
     rsx! {
         span {
@@ -1089,7 +1129,10 @@ fn ContextPart(
         };
     }
     let remaining = Number::new(100.0 - meter.percent).to_string();
-    let remaining = t!("{remainingPercent}% remaining", remainingPercent = remaining);
+    let remaining = t!(
+        "{remainingPercent}% remaining",
+        remainingPercent = remaining
+    );
     let percent = meter.percent_text();
     let filled = meter.clone();
     rsx! {

@@ -6,9 +6,9 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    AddEventListenerOptions, CssStyleDeclaration, Document, Element, Event, EventTarget, FocusOptions,
-    HtmlElement, Node, PointerEvent, ResizeObserver, ResizeObserverEntry, ScrollBehavior,
-    ScrollIntoViewOptions, ScrollLogicalPosition, ScrollToOptions, Window,
+    AddEventListenerOptions, CssStyleDeclaration, Document, Element, Event, EventTarget,
+    FocusOptions, HtmlElement, Node, PointerEvent, ResizeObserver, ResizeObserverEntry,
+    ScrollBehavior, ScrollIntoViewOptions, ScrollLogicalPosition, ScrollToOptions, Window,
 };
 
 use crate::page_timers;
@@ -114,7 +114,12 @@ fn transform_of(style: &CssStyleDeclaration) -> Option<(f64, f64, f64, f64)> {
     };
     if let Some(rest) = transform.strip_prefix("matrix3d(") {
         let part = numbers(rest);
-        Some((*part.get(12)?, *part.get(13)?, *part.first()?, *part.get(5)?))
+        Some((
+            *part.get(12)?,
+            *part.get(13)?,
+            *part.first()?,
+            *part.get(5)?,
+        ))
     } else {
         let part = numbers(transform.strip_prefix("matrix(")?);
         Some((*part.get(4)?, *part.get(5)?, *part.first()?, *part.get(3)?))
@@ -140,9 +145,11 @@ pub(crate) fn resting_rect(element: &Element) -> Rect {
         return rect.moved(Point::new(-x, -y));
     }
     let origin = value(&style, "transform-origin");
-    let mut origin = origin
-        .split(' ')
-        .map(|part| part.trim_end_matches("px").parse::<f64>().unwrap_or_default());
+    let mut origin = origin.split(' ').map(|part| {
+        part.trim_end_matches("px")
+            .parse::<f64>()
+            .unwrap_or_default()
+    });
     let (origin_x, origin_y) = (
         origin.next().unwrap_or_default(),
         origin.next().unwrap_or_default(),
@@ -208,13 +215,21 @@ pub(crate) fn window_rect() -> Rect {
         left: 0.0,
         top: 0.0,
         width: size(window.as_ref().and_then(|window| window.inner_width().ok())),
-        height: size(window.as_ref().and_then(|window| window.inner_height().ok())),
+        height: size(
+            window
+                .as_ref()
+                .and_then(|window| window.inner_height().ok()),
+        ),
     }
 }
 
 pub(crate) fn scroller(element: &Element) -> Scroller {
     let page = is_page(element);
-    let rect = if page { window_rect() } else { drawn_rect(element) };
+    let rect = if page {
+        window_rect()
+    } else {
+        drawn_rect(element)
+    };
     let (width, height) = if page {
         (rect.width, rect.height)
     } else {
@@ -249,8 +264,10 @@ pub(crate) fn glide_to(scroller: &Element, offset: Point) {
 /// Brings an element that is wholly outside the window back to its middle.
 pub(crate) fn show_if_outside(element: &Element, rect: Rect) {
     let window = window_rect();
-    let outside =
-        rect.bottom() <= 0.0 || rect.right() <= 0.0 || rect.top >= window.height || rect.left >= window.width;
+    let outside = rect.bottom() <= 0.0
+        || rect.right() <= 0.0
+        || rect.top >= window.height
+        || rect.left >= window.width;
     if outside && !scrollers_of(element).is_empty() {
         let options = ScrollIntoViewOptions::new();
         options.set_block(ScrollLogicalPosition::Center);
@@ -260,7 +277,10 @@ pub(crate) fn show_if_outside(element: &Element, rect: Rect) {
 }
 
 pub(crate) fn has_focus(element: &Element) -> bool {
-    document().and_then(|document| document.active_element()).as_ref() == Some(element)
+    document()
+        .and_then(|document| document.active_element())
+        .as_ref()
+        == Some(element)
 }
 
 /// Gives the keyboard to the element, or to the first one in it that takes it. False when none does.
@@ -301,7 +321,9 @@ pub(crate) fn clear_selection() {
 }
 
 pub(crate) fn contains(element: &Element, event: &Event) -> bool {
-    let target = event.target().and_then(|target| target.dyn_into::<Node>().ok());
+    let target = event
+        .target()
+        .and_then(|target| target.dyn_into::<Node>().ok());
     target.is_some_and(|target| element.contains(Some(&target)))
 }
 
@@ -375,7 +397,10 @@ impl Listener {
     }
 
     /// A scroll of `scroller`. The page's own scroll is told to the document.
-    pub(crate) fn on_scroll(scroller: &Element, handler: impl FnMut(Event) + 'static) -> Option<Self> {
+    pub(crate) fn on_scroll(
+        scroller: &Element,
+        handler: impl FnMut(Event) + 'static,
+    ) -> Option<Self> {
         let target: EventTarget = if is_page(scroller) {
             document()?.into()
         } else {
@@ -423,8 +448,10 @@ pub(crate) fn after(milliseconds: i32, call: impl FnOnce() + 'static) {
     if let Some(window) = window() {
         let call = Closure::once_into_js(call);
         // Fails only for a handler that is not a function.
-        let _ =
-            window.set_timeout_with_callback_and_timeout_and_arguments_0(call.unchecked_ref(), milliseconds);
+        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+            call.unchecked_ref(),
+            milliseconds,
+        );
     }
 }
 

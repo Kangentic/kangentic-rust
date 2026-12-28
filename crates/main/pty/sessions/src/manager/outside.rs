@@ -22,7 +22,9 @@ use kangentic_pty_output::process_tag;
 use kangentic_pty_output::process_tag::directories::resolve_task_directories;
 use kangentic_pty_output::process_tag::paths::Files;
 use kangentic_pty_output::process_tag::tag::WslShellSpec;
-use kangentic_pty_output::process_tag::wsl::{Wsl, WslReap, WslReapTask, reap_tagged_processes_in_wsl};
+use kangentic_pty_output::process_tag::wsl::{
+    Wsl, WslReap, WslReapTask, reap_tagged_processes_in_wsl,
+};
 use kangentic_remote_hosts::live_spawn_refusal::{sibling_host_removal, unsettled_refusal};
 use kangentic_shared_types::{ExitSequenceStep, Session};
 use kangentic_usage_stats::ToolCallTotals;
@@ -151,7 +153,9 @@ impl Files for TaskFoldersOnDisk {
     }
 
     fn is_file(&self, path: &str) -> bool {
-        self.0.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+        self.0
+            .stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 }
 

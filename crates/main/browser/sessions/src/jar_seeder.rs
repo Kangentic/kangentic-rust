@@ -25,8 +25,8 @@ use tokio::task::AbortHandle;
 use tokio::time::timeout;
 
 use crate::cookies::{
-    Cookie, CookieCopyFilter, CookieJar, CookieJarError, cookie_to_set_details, is_local_cookie_domain,
-    write_cookies,
+    Cookie, CookieCopyFilter, CookieJar, CookieJarError, cookie_to_set_details,
+    is_local_cookie_domain, write_cookies,
 };
 use crate::guests::Guest;
 use crate::sync::lock;
@@ -154,7 +154,11 @@ impl JarSeeder {
 
     /// Empties a jar with this. No task gets what an identity jar held before. Begin `emptying` only when it is waited for,
     /// or a copy that runs still writes what it read before.
-    pub async fn empty<Output>(&self, partition: &str, emptying: impl Future<Output = Output>) -> Output {
+    pub async fn empty<Output>(
+        &self,
+        partition: &str,
+        emptying: impl Future<Output = Output>,
+    ) -> Output {
         let remembered = self.0.remembered(partition);
         let mut cookies = remembered.cookies.lock().await;
         *cookies = None;
@@ -229,7 +233,11 @@ impl Seeder {
     }
 
     fn remembered(&self, identity: &str) -> Arc<Remembered> {
-        Arc::clone(lock(&self.remembered).entry(identity.to_owned()).or_default())
+        Arc::clone(
+            lock(&self.remembered)
+                .entry(identity.to_owned())
+                .or_default(),
+        )
     }
 
     async fn identity_cookies(&self, identity: &str) -> Result<Vec<Cookie>, CookieJarError> {
@@ -252,7 +260,8 @@ impl Seeder {
         // A page can have closed right after a sign-in, before anybody looked.
         let bring_news = join_all(others.iter().map(|(other_partition, other)| async move {
             let is_open = || self.jars.jar(other_partition).is_open();
-            if other.was_used.load(Ordering::SeqCst) || (other_partition != partition && is_open()) {
+            if other.was_used.load(Ordering::SeqCst) || (other_partition != partition && is_open())
+            {
                 self.write_back(other_partition, other).await;
             }
         }));

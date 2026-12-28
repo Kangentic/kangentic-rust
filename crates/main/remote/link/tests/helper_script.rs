@@ -20,7 +20,8 @@ use kangentic_remote_link::link::remote_link::Answer;
 use kangentic_remote_link::link::{PortInput, RendererPort};
 use kangentic_remote_link::protocol::messages::{PortMessage, PtyCommand, PtyEvent};
 use kangentic_remote_link::protocol::resume_endpoint::{
-    ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, ProtocolRange, ResumeEndpoint, Role,
+    ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, ProtocolRange,
+    ResumeEndpoint, Role,
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value, json};
@@ -154,7 +155,10 @@ struct PlayedCore {
 impl PlayedCore {
     fn answer(&self, method: &str, answer: Answer) {
         let mut waiting = self.waiting.lock().unwrap();
-        let index = waiting.iter().position(|(asked, _)| asked == method).unwrap();
+        let index = waiting
+            .iter()
+            .position(|(asked, _)| asked == method)
+            .unwrap();
         let (_, oldest) = waiting.remove(index).unwrap();
         drop(waiting);
         oldest.send(answer).unwrap();
@@ -266,7 +270,11 @@ impl App {
         given
     }
 
-    async fn run_connection(self: Arc<Self>, id: ConnectionId, mut input: mpsc::Receiver<StreamEvent>) {
+    async fn run_connection(
+        self: Arc<Self>,
+        id: ConnectionId,
+        mut input: mpsc::Receiver<StreamEvent>,
+    ) {
         let every = EndpointLimits::default().tick_interval();
         let mut ticks = interval_at(Instant::now() + every, every);
         while self.with(|endpoint, _| endpoint.holds(id)) {
@@ -306,9 +314,13 @@ impl World {
             alt_screen: Mutex::default(),
         });
         let env = setting.env.unwrap_or_else(|| {
-            [("HOME", "/home/dev"), ("SHELL", "/bin/zsh"), ("PATH", "/usr/bin")]
-                .map(|(name, value)| (name.to_owned(), value.to_owned()))
-                .into()
+            [
+                ("HOME", "/home/dev"),
+                ("SHELL", "/bin/zsh"),
+                ("PATH", "/usr/bin"),
+            ]
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .into()
         });
         let outside = HelperOutside {
             files: Arc::new(disk),
@@ -345,9 +357,17 @@ impl World {
 
     fn run(&mut self, step: Step) {
         match step {
-            Step::App { app, identity, role } => {
+            Step::App {
+                app,
+                identity,
+                role,
+            } => {
                 let endpoint = ResumeEndpoint::new(EndpointOptions {
-                    role: if role.is_some() { Role::Helper } else { Role::Link },
+                    role: if role.is_some() {
+                        Role::Helper
+                    } else {
+                        Role::Link
+                    },
                     protocol: ProtocolRange { min: 1, max: 1 },
                     identity,
                     vets_peers: false,
@@ -376,7 +396,8 @@ impl World {
             }
             Step::Say { app, message, text } => {
                 let raw = text.unwrap_or_default();
-                self.apps[&app].with(|endpoint, now| endpoint.send(&message, raw.as_bytes(), now).unwrap());
+                self.apps[&app]
+                    .with(|endpoint, now| endpoint.send(&message, raw.as_bytes(), now).unwrap());
             }
             Step::Answer {
                 method,
@@ -405,9 +426,11 @@ impl World {
                 };
                 self.core.answer(&method, Ok(Some(result)));
             }
-            Step::Replay { request_id, letters } => {
-                let replay =
-                    json!({ "type": "scrollback", "requestId": request_id, "data": "x".repeat(letters) });
+            Step::Replay {
+                request_id,
+                letters,
+            } => {
+                let replay = json!({ "type": "scrollback", "requestId": request_id, "data": "x".repeat(letters) });
                 self.core.post(serde_json::from_value(replay).unwrap());
                 self.core.answer(
                     "getScrollbackForRenderer",
@@ -462,7 +485,11 @@ async fn a_helper_does_what_the_original_does() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "helper-script") {
         let mut world = World::new(case.argument(0));
         for step in case.argument::<Vec<Step>>(1) {
-            let ms = if let Step::Advance { ms } = step { ms } else { 1 };
+            let ms = if let Step::Advance { ms } = step {
+                ms
+            } else {
+                1
+            };
             world.run(step);
             pass(ms).await;
         }

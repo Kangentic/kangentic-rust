@@ -23,7 +23,9 @@ pub type Settled<End> = LocalBoxFuture<'static, End>;
 /// `StartTaskSessionResult`
 pub enum TaskStart {
     Live,
-    Starting { settled: Settled<Result<(), Failure>> },
+    Starting {
+        settled: Settled<Result<(), Failure>>,
+    },
 }
 
 /// `OpenTaskSessionResult`
@@ -110,7 +112,8 @@ impl SessionStarts {
             Decided::Live => Ok(TaskStart::Live),
             Decided::Start { task, lane_id } => {
                 let launches = &self.resumes.launches;
-                let start = launches.start_explicitly(project_id, &task, &lane_id, LaunchStartPath::Phone);
+                let start =
+                    launches.start_explicitly(project_id, &task, &lane_id, LaunchStartPath::Phone);
                 Ok(TaskStart::Starting {
                     settled: detach(&*self.background, start),
                 })
@@ -136,10 +139,15 @@ impl SessionStarts {
             ..ResumeOptions::default()
         };
         let resume = self.resumes.resume(task_id, options);
-        let settled = detach(&*self.background, Box::pin(resume.map(|ended| ended.map(drop))));
+        let settled = detach(
+            &*self.background,
+            Box::pin(resume.map(|ended| ended.map(drop))),
+        );
         match select(accepted, settled).await {
             Either::Left((Ok(ResumeAcceptance::Live), _)) => Ok(TaskStart::Live),
-            Either::Left((Ok(ResumeAcceptance::Resuming), settled)) => Ok(TaskStart::Starting { settled }),
+            Either::Left((Ok(ResumeAcceptance::Resuming), settled)) => {
+                Ok(TaskStart::Starting { settled })
+            }
             // It ended before it was certain.
             Either::Left((Err(_), settled)) => settled.await.map(|()| already_settled()),
             Either::Right((ended, _)) => ended.map(|()| already_settled()),
@@ -167,7 +175,8 @@ impl SessionStarts {
         let done = self.opens.resume(task_id, Some(project_id), options);
         let done = detach(&*self.background, done);
         // The open always decides before it is over.
-        let (outcome, settled): (OpenResumeOutcome, Settled<()>) = match select(decided, done).await {
+        let (outcome, settled): (OpenResumeOutcome, Settled<()>) = match select(decided, done).await
+        {
             Either::Left((Ok(outcome), done)) => (outcome, Box::pin(done.map(drop))),
             Either::Left((Err(_), done)) => (done.await, Box::pin(ready(()))),
             Either::Right((outcome, _)) => (outcome, Box::pin(ready(()))),
@@ -207,6 +216,8 @@ impl fmt::Debug for TaskOpen {
 
 impl fmt::Debug for SessionStarts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SessionStarts").finish_non_exhaustive()
+        formatter
+            .debug_struct("SessionStarts")
+            .finish_non_exhaustive()
     }
 }

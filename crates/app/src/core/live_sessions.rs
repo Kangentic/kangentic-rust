@@ -41,7 +41,8 @@ use kangentic_retrieval_index::retrieval_service::{
     IndexedSession, IndexedSessions, SessionListener, SessionNews,
 };
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, Number, Session, SessionStatus, SpawnSessionInput, StoredCliTarget,
+    ActivityReason, ActivityState, Number, Session, SessionStatus, SpawnSessionInput,
+    StoredCliTarget,
 };
 use kangentic_transition_engine::cleanup_outside::SessionEnds;
 use kangentic_transition_engine::column_capacity::ColumnHolder;
@@ -161,7 +162,9 @@ impl StartSessions for LiveSessions {
     }
 
     fn mark_idle(&self, session_id: &str) {
-        self.manager().telemetry().mark_idle_authoritative(session_id);
+        self.manager()
+            .telemetry()
+            .mark_idle_authoritative(session_id);
     }
 
     fn reported_transcript_path(&self, session_id: &str) -> Option<String> {
@@ -193,7 +196,10 @@ impl StartSessions for LiveSessions {
     }
 
     fn agent_session_id(&self, session_id: &str) -> Option<String> {
-        self.manager().sessions().session(session_id)?.agent_session_id
+        self.manager()
+            .sessions()
+            .session(session_id)?
+            .agent_session_id
     }
 
     fn has_free_agent_slot(&self) -> bool {
@@ -239,7 +245,10 @@ impl ColumnSlots for LiveSessions {
     }
 
     fn claims(&self, project_id: &str) -> HashSet<String> {
-        self.manager().column_claims(project_id).into_iter().collect()
+        self.manager()
+            .column_claims(project_id)
+            .into_iter()
+            .collect()
     }
 
     fn queued(&self) -> Vec<QueuedStart> {
@@ -299,7 +308,11 @@ impl ReapReportHold for HeldReport {
 }
 
 impl TaskSessions for LiveSessions {
-    fn remove_by_task_id(&self, task_id: &str, keep_shell_panes: bool) -> LocalBoxFuture<'static, ()> {
+    fn remove_by_task_id(
+        &self,
+        task_id: &str,
+        keep_shell_panes: bool,
+    ) -> LocalBoxFuture<'static, ()> {
         self.manager()
             .remove_by_task_id(task_id, keep_shell_panes)
             .boxed_local()
@@ -337,10 +350,12 @@ impl TaskSessions for LiveSessions {
         &self,
         processes: Vec<ProcessIdentity>,
     ) -> LocalBoxFuture<'static, Vec<Option<bool>>> {
-        let processes = processes.into_iter().map(|process| protocol::ProcessIdentity {
-            pid: process.pid,
-            start_key: process.start_key,
-        });
+        let processes = processes
+            .into_iter()
+            .map(|process| protocol::ProcessIdentity {
+                pid: process.pid,
+                start_key: process.start_key,
+            });
         self.manager().check_reported_processes(processes.collect())
     }
 }
@@ -353,7 +368,10 @@ impl workflows::Sessions for LiveSessions {
     }
 
     fn current_work_serial(&self, session_id: &str) -> Option<f64> {
-        self.manager().telemetry().work_serial(session_id).map(f64::from)
+        self.manager()
+            .telemetry()
+            .work_serial(session_id)
+            .map(f64::from)
     }
 
     fn find_live_by_task(&self, task_id: &str) -> Option<Session> {
@@ -381,7 +399,9 @@ impl workflows::Sessions for LiveSessions {
     }
 
     fn reported_transcript_path(&self, session_id: &str) -> Option<String> {
-        self.manager().telemetry().reported_transcript_path(session_id)
+        self.manager()
+            .telemetry()
+            .reported_transcript_path(session_id)
     }
 
     fn shell(&self) -> Work<'_, String> {
@@ -398,11 +418,18 @@ impl workflows::Sessions for LiveSessions {
             agent,
             ..input.into()
         });
-        Box::pin(async move { started.await.map_err(|error| WorkflowError::App(error.into())) })
+        Box::pin(async move {
+            started
+                .await
+                .map_err(|error| WorkflowError::App(error.into()))
+        })
     }
 
     fn suspend<'a>(&'a self, session_id: &'a str) -> Work<'a, ()> {
-        self.manager().suspend(session_id, None).map(Ok).boxed_local()
+        self.manager()
+            .suspend(session_id, None)
+            .map(Ok)
+            .boxed_local()
     }
 
     fn kill(&self, session_id: &str) {
@@ -419,11 +446,17 @@ impl workflows::Sessions for LiveSessions {
 
     fn raw_scrollback<'a>(&'a self, session_id: &'a str) -> Work<'a, String> {
         let asked = self.manager().raw_scrollback(session_id, None);
-        Box::pin(async move { asked.await.map_err(|error| WorkflowError::App(error.into())) })
+        Box::pin(async move {
+            asked
+                .await
+                .map_err(|error| WorkflowError::App(error.into()))
+        })
     }
 
     fn mark_idle(&self, session_id: &str) {
-        self.manager().telemetry().mark_idle_authoritative(session_id);
+        self.manager()
+            .telemetry()
+            .mark_idle_authoritative(session_id);
     }
 
     fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool {
@@ -435,7 +468,9 @@ impl workflows::Sessions for LiveSessions {
     }
 
     fn held_background_shell_ids(&self, session_id: &str) -> Vec<String> {
-        self.manager().telemetry().held_background_shell_ids(session_id)
+        self.manager()
+            .telemetry()
+            .held_background_shell_ids(session_id)
     }
 
     fn current_turn_anchor(&self, session_id: &str) -> Option<TranscriptAnchor> {
@@ -459,9 +494,16 @@ impl workflows::Sessions for LiveSessions {
         session_id: &'a str,
         shell_id: &'a str,
     ) -> LocalBoxFuture<'a, Option<f64>> {
-        let bytes = self.manager().background_shell_output_bytes(session_id, shell_id);
-        #[expect(clippy::cast_precision_loss, reason = "Node gives the same rounded number")]
-        bytes.map(|bytes| bytes.map(|bytes| bytes as f64)).boxed_local()
+        let bytes = self
+            .manager()
+            .background_shell_output_bytes(session_id, shell_id);
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Node gives the same rounded number"
+        )]
+        bytes
+            .map(|bytes| bytes.map(|bytes| bytes as f64))
+            .boxed_local()
     }
 
     fn activity_reason(&self, session_id: &str) -> Option<ActivityReason> {
@@ -490,7 +532,10 @@ impl workflows::Sessions for LiveSessions {
     }
 
     fn column_claims(&self, project_id: &str) -> HashSet<String> {
-        self.manager().column_claims(project_id).into_iter().collect()
+        self.manager()
+            .column_claims(project_id)
+            .into_iter()
+            .collect()
     }
 }
 
@@ -531,7 +576,8 @@ impl SessionTurns for SessionsAfar {
 
 impl GitActionSessions for SessionsAfar {
     fn list(&self) -> Vec<Session> {
-        self.ask(|manager| manager.list_sessions()).unwrap_or_default()
+        self.ask(|manager| manager.list_sessions())
+            .unwrap_or_default()
     }
 
     fn command_cwd(&self, session_id: &str) -> Option<String> {
@@ -572,7 +618,9 @@ impl artifacts::Sessions for SessionsAfar {
     }
 
     fn task_id(&self, session_id: &str) -> Option<String> {
-        self.of(session_id, |manager, id| manager.sessions().session_task_id(id))
+        self.of(session_id, |manager, id| {
+            manager.sessions().session_task_id(id)
+        })
     }
 
     fn design_agent_for(&self, session_id: &str) -> Option<String> {
@@ -593,7 +641,9 @@ impl artifacts::Sessions for SessionsAfar {
             tokio::task::spawn_local(async move {
                 let read = asked.await.map_err(|error| {
                     let error: &(dyn std::error::Error + 'static) = &error;
-                    ArtifactError::from(kangentic_ipc_handlers::register_all::messages::caught(error))
+                    ArtifactError::from(kangentic_ipc_handlers::register_all::messages::caught(
+                        error,
+                    ))
                 });
                 // Nobody waits any more when this fails.
                 let _ = answer.send(read);
@@ -639,16 +689,27 @@ impl IndexedSessions for SessionsAfar {
 
     fn listen(&self, listener: SessionListener) {
         self.0.tell(move |manager| {
-            for kind in [EventKind::Exit, EventKind::SessionChanged, EventKind::Activity] {
+            for kind in [
+                EventKind::Exit,
+                EventKind::SessionChanged,
+                EventKind::Activity,
+            ] {
                 let listener = SessionListener::clone(&listener);
                 let listening = manager.events().on(kind, move |event| match event {
-                    ManagerEvent::Exit { session_id, .. } => listener(SessionNews::Exited { session_id }),
-                    ManagerEvent::SessionChanged { session_id, session } => listener(SessionNews::Changed {
+                    ManagerEvent::Exit { session_id, .. } => {
+                        listener(SessionNews::Exited { session_id })
+                    }
+                    ManagerEvent::SessionChanged {
+                        session_id,
+                        session,
+                    } => listener(SessionNews::Changed {
                         session_id,
                         status: session.status,
                     }),
                     ManagerEvent::Activity {
-                        session_id, activity, ..
+                        session_id,
+                        activity,
+                        ..
                     } => listener(SessionNews::Activity {
                         session_id,
                         activity: *activity,

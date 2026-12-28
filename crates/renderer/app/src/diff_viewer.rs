@@ -37,7 +37,12 @@ impl DiffViewers {
             reporting.report_handled_renderer_error(error.clone(), tags, contexts, None);
         };
         Self {
-            errors: Rc::new(MonacoErrorFunnel::new(clock, throw_later, report, stack_here)),
+            errors: Rc::new(MonacoErrorFunnel::new(
+                clock,
+                throw_later,
+                report,
+                stack_here,
+            )),
         }
     }
 

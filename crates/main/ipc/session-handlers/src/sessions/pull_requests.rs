@@ -19,8 +19,12 @@ impl AppSessions {
         let (app, session_id) = (self.clone(), session_id.to_owned());
         self.spawn(async move {
             if let Err(error) = linking.await {
-                app.parts.reports.report("pr", &*error, &[("stage", "link")], &[]);
-                tracing::error!("[pr-candidate] Failed to resolve PR for session {session_id}: {error}");
+                app.parts
+                    .reports
+                    .report("pr", &*error, &[("stage", "link")], &[]);
+                tracing::error!(
+                    "[pr-candidate] Failed to resolve PR for session {session_id}: {error}"
+                );
             }
         });
     }
@@ -31,7 +35,10 @@ impl AppSessions {
         if session.is_none_or(|session| session.transient == Some(true)) {
             return;
         }
-        let recording = self.parts.pull_requests.record_pushed_branch(session_id, branch);
+        let recording = self
+            .parts
+            .pull_requests
+            .record_pushed_branch(session_id, branch);
         let (app, session_id) = (self.clone(), session_id.to_owned());
         self.spawn(async move {
             if let Err(error) = recording.await {

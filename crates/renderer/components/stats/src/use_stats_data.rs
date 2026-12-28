@@ -99,7 +99,8 @@ impl ModelStack {
     /// Whether no bar would show. There is a row for each bucket, also for a quiet one.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        let is_quiet = |row: &ModelStackRow| self.series.iter().all(|entry| row.value(&entry.key) == 0.0);
+        let is_quiet =
+            |row: &ModelStackRow| self.series.iter().all(|entry| row.value(&entry.key) == 0.0);
         self.rows.iter().all(is_quiet)
     }
 }
@@ -126,7 +127,9 @@ impl BreakdownEntry {
 /// The colors go by that order and not by the entry. An entry with a cost and no tokens stays: its sessions are
 /// from before the tokens were counted by turn. [`visible_slices`] hides it where tokens are shown.
 #[must_use]
-pub fn fold_breakdown_for_donut(entries: impl IntoIterator<Item = BreakdownEntry>) -> Vec<DonutSlice> {
+pub fn fold_breakdown_for_donut(
+    entries: impl IntoIterator<Item = BreakdownEntry>,
+) -> Vec<DonutSlice> {
     let mut head: Vec<_> = entries
         .into_iter()
         .filter(|entry| entry.tokens() > 0.0 || entry.cost_usd > 0.0)
@@ -157,9 +160,9 @@ pub fn fold_breakdown_for_donut(entries: impl IntoIterator<Item = BreakdownEntry
         slices.push(DonutSlice {
             id: OTHER_ID.to_owned(),
             label: t!("Other ({foldedCount})", foldedCount = tail.len()),
-            value: tail
-                .iter()
-                .fold(0.0, |sum, entry| sum + entry.input_tokens + entry.output_tokens),
+            value: tail.iter().fold(0.0, |sum, entry| {
+                sum + entry.input_tokens + entry.output_tokens
+            }),
             cost_usd: tail.iter().fold(0.0, |sum, entry| sum + entry.cost_usd),
             color_var: OTHER_SLICE_VAR.to_owned(),
         });
@@ -179,7 +182,10 @@ fn turn_metric(point: &TokenSeriesPoint, metric: UsageMetricMode) -> f64 {
     }
 }
 
-fn points(token_series: &[TokenSeriesPoint], value: impl Fn(&TokenSeriesPoint) -> f64) -> Vec<TimePoint> {
+fn points(
+    token_series: &[TokenSeriesPoint],
+    value: impl Fn(&TokenSeriesPoint) -> f64,
+) -> Vec<TimePoint> {
     let point = |point: &TokenSeriesPoint| TimePoint {
         x: point.bucket_start_ms.get(),
         y: value(point),
@@ -229,7 +235,10 @@ pub fn derive_model_stack(
         .iter()
         .map(|point| {
             let x = point.bucket_start_ms.get();
-            let mut values: IndexMap<_, _> = series.iter().map(|entry| (entry.key.clone(), 0.0)).collect();
+            let mut values: IndexMap<_, _> = series
+                .iter()
+                .map(|entry| (entry.key.clone(), 0.0))
+                .collect();
             for model in &point.by_model {
                 let value = match metric {
                     UsageMetricMode::Cost => model.cost_usd.get(),
@@ -284,8 +293,12 @@ pub fn fit_ratio_domain(points: &[TimePoint]) -> (f64, f64) {
     if points.is_empty() {
         return (0.0, 1.0);
     }
-    let lowest = points.iter().fold(1.0_f64, |lowest, point| lowest.min(point.y));
-    let highest = points.iter().fold(0.0_f64, |highest, point| highest.max(point.y));
+    let lowest = points
+        .iter()
+        .fold(1.0_f64, |lowest, point| lowest.min(point.y));
+    let highest = points
+        .iter()
+        .fold(0.0_f64, |highest, point| highest.max(point.y));
     let padding = ((highest - lowest) * 0.25).max(0.01);
     ((lowest - padding).max(0.0), (highest + padding).min(1.0))
 }
@@ -333,7 +346,10 @@ fn running_sum(values: impl Iterator<Item = (Number, f64)>) -> Vec<TimePoint> {
 }
 
 #[must_use]
-pub fn derive_cumulative(cost_series: &[CostSeriesPoint], metric: UsageMetricMode) -> Vec<TimePoint> {
+pub fn derive_cumulative(
+    cost_series: &[CostSeriesPoint],
+    metric: UsageMetricMode,
+) -> Vec<TimePoint> {
     running_sum(cost_series.iter().map(|point| {
         let value = match metric {
             UsageMetricMode::Cost => point.cost_usd.get(),
@@ -362,7 +378,10 @@ pub fn derive_token_type_stack(
     // Cache write has the sixth color: the fourth is a green beside the green of the output.
     let parts = [
         (t!("Input", context: "Usage statistics"), CHART_SLOT_VARS[0]),
-        (t!("Output", context: "Usage statistics"), CHART_SLOT_VARS[1]),
+        (
+            t!("Output", context: "Usage statistics"),
+            CHART_SLOT_VARS[1],
+        ),
         (t!("Cache read"), CHART_SLOT_VARS[2]),
         (t!("Cache write"), CHART_SLOT_VARS[5]),
     ];
@@ -466,14 +485,16 @@ pub fn resolve_token_buckets(kpis: Option<&UsageKpis>) -> TokenBuckets {
         output_tokens,
         cache_creation_tokens,
         cache_read_tokens,
-        has_tokens: fresh_input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens > 0.0,
+        has_tokens: fresh_input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens
+            > 0.0,
     }
 }
 
 /// How much of all input came from the cache, or `None` with no input.
 #[must_use]
 pub fn resolve_cache_read_share(buckets: &TokenBuckets) -> Option<f64> {
-    let all = buckets.cache_read_tokens + buckets.cache_creation_tokens + buckets.fresh_input_tokens;
+    let all =
+        buckets.cache_read_tokens + buckets.cache_creation_tokens + buckets.fresh_input_tokens;
     (all > 0.0).then(|| buckets.cache_read_tokens / all)
 }
 
@@ -565,7 +586,11 @@ impl Default for StatsDerivedData {
 
 impl StatsDerivedData {
     #[must_use]
-    pub fn new(payload: &Shared<UsageDashboardStats>, metric: UsageMetricMode, local: &LocalTime) -> Self {
+    pub fn new(
+        payload: &Shared<UsageDashboardStats>,
+        metric: UsageMetricMode,
+        local: &LocalTime,
+    ) -> Self {
         let bucket_size_ms = payload.bucket_size_ms.get();
         let cost_bucket_size_ms = payload.cost_bucket_size_ms.get();
         let by_turn = |start: f64| format_bucket_label(start, bucket_size_ms, local);
@@ -591,7 +616,12 @@ impl StatsDerivedData {
         });
         // No effort is the agent's own, which is an entry like the others and not an unknown one.
         let by_effort = payload.by_effort.iter().map(|effort| BreakdownEntry {
-            id: Some(effort.effort.clone().unwrap_or_else(|| "(default)".to_owned())),
+            id: Some(
+                effort
+                    .effort
+                    .clone()
+                    .unwrap_or_else(|| "(default)".to_owned()),
+            ),
             label: Some(effort.effort.clone().unwrap_or_else(|| t!("(default)"))),
             input_tokens: effort.input_tokens.get(),
             output_tokens: effort.output_tokens.get(),
@@ -606,9 +636,12 @@ impl StatsDerivedData {
         });
         Self {
             burn_rate: derive_burn_rate_series(turns, bucket_size_ms, metric),
-            model_stack: derive_model_stack(&payload.cost_series, &by_model_slices, metric, |start| {
-                format_bucket_label(start, cost_bucket_size_ms, local)
-            }),
+            model_stack: derive_model_stack(
+                &payload.cost_series,
+                &by_model_slices,
+                metric,
+                |start| format_bucket_label(start, cost_bucket_size_ms, local),
+            ),
             token_model_stack: derive_model_stack(
                 payload.token_model_series.as_deref().unwrap_or_default(),
                 &by_model_slices,
@@ -639,10 +672,13 @@ pub fn use_stats_data(dashboard: &UsageDashboard, metric: UsageMetricMode) -> Rc
         Some(entry.payload.clone())
     });
     // The labels are in the language they were made in.
-    use_memo_with((payload, metric, language_changes()), |(payload, metric, _)| {
-        let data = payload
-            .as_ref()
-            .map(|payload| StatsDerivedData::new(payload, *metric, &LocalTime::now()));
-        Rc::new(data.unwrap_or_default())
-    })
+    use_memo_with(
+        (payload, metric, language_changes()),
+        |(payload, metric, _)| {
+            let data = payload
+                .as_ref()
+                .map(|payload| StatsDerivedData::new(payload, *metric, &LocalTime::now()));
+            Rc::new(data.unwrap_or_default())
+        },
+    )
 }

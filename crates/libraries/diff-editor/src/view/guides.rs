@@ -97,7 +97,13 @@ pub fn guides(text: &Text, off_side: bool, first: usize, last: usize) -> Vec<usi
 
 /// The block a line is in, looked for between two lines.
 #[must_use]
-pub fn active_guide(text: &Text, off_side: bool, line: usize, first: usize, last: usize) -> ActiveGuide {
+pub fn active_guide(
+    text: &Text,
+    off_side: bool,
+    line: usize,
+    first: usize,
+    last: usize,
+) -> ActiveGuide {
     let mut depths = Depths {
         text,
         off_side,
@@ -154,7 +160,10 @@ fn extend(
     last: Option<usize>,
 ) -> ActiveGuide {
     if let Some(first) = first {
-        let from = line.saturating_sub(FURTHEST).max(first.min(line - 1)).max(1);
+        let from = line
+            .saturating_sub(FURTHEST)
+            .max(first.min(line - 1))
+            .max(1);
         for above in (from..line).rev() {
             if depths.level(above) < guide.level {
                 break;
@@ -163,7 +172,9 @@ fn extend(
         }
     }
     if let Some(last) = last {
-        let to = (line + FURTHEST).min(last.max(line + 1)).min(depths.text.count());
+        let to = (line + FURTHEST)
+            .min(last.max(line + 1))
+            .min(depths.text.count());
         for below in line + 1..=to {
             if depths.level(below) < guide.level {
                 break;
@@ -176,7 +187,13 @@ fn extend(
 
 /// How many guides each of these rows has: `getViewLinesIndentGuides`.
 #[must_use]
-pub fn guides_of_rows(text: &Text, rows: &Rows, off_side: bool, first: usize, last: usize) -> Vec<usize> {
+pub fn guides_of_rows(
+    text: &Text,
+    rows: &Rows,
+    off_side: bool,
+    first: usize,
+    last: usize,
+) -> Vec<usize> {
     let mut depths = Depths {
         text,
         off_side,

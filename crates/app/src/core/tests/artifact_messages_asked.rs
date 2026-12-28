@@ -47,7 +47,10 @@ async fn a_task_that_is_done_loses_its_artifacts_only_when_the_setting_says_so()
         desktop.send::<config::Set>(settings).await.unwrap();
         let (task, project, folder) = task_with_folder(&desktop).await;
         let of_task = json!({ "taskId": task.id, "projectId": project });
-        let canvas = desktop.send::<asked::NewCanvas>(of_task.clone()).await.unwrap();
+        let canvas = desktop
+            .send::<asked::NewCanvas>(of_task.clone())
+            .await
+            .unwrap();
         desktop.move_to(&task, "Done", None).await;
         // They go after the answer to the move.
         let gone = async {
@@ -73,14 +76,22 @@ async fn a_canvas_is_kept_in_the_projects_folder_shown_and_deleted() {
     let desktop = start();
     let (task, project, folder) = task_with_folder(&desktop).await;
     let of_task = json!({ "taskId": task.id, "projectId": project });
-    assert_eq!(desktop.send::<asked::List>(of_task.clone()).await.unwrap(), []);
+    assert_eq!(
+        desktop.send::<asked::List>(of_task.clone()).await.unwrap(),
+        []
+    );
 
-    let canvas = desktop.send::<asked::NewCanvas>(of_task.clone()).await.unwrap();
+    let canvas = desktop
+        .send::<asked::NewCanvas>(of_task.clone())
+        .await
+        .unwrap();
     assert_eq!(canvas.versions.len(), 1);
     let kept = folder.join(&canvas.id);
     assert!(kept.join("artifact.json").is_file());
     assert!(kept.join("v1").is_dir());
-    let index = cell(&desktop, "SELECT local_artifacts FROM tasks").await.unwrap();
+    let index = cell(&desktop, "SELECT local_artifacts FROM tasks")
+        .await
+        .unwrap();
     assert!(index.contains(&canvas.id), "{index}");
     assert_eq!(
         desktop.send::<asked::List>(of_task).await.unwrap(),
@@ -116,12 +127,22 @@ async fn a_file_that_is_dropped_becomes_an_original() {
     let texts: Vec<String> = files
         .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
         .collect();
-    assert!(texts.iter().any(|text| text.contains("<p>hi</p>")), "{texts:?}");
+    assert!(
+        texts.iter().any(|text| text.contains("<p>hi</p>")),
+        "{texts:?}"
+    );
 
     // The original takes any file of the computer. This one takes those of the test projects.
-    let outside = desktop.guard.data_dir().join("index.db").display().to_string();
+    let outside = desktop
+        .guard
+        .data_dir()
+        .join("index.db")
+        .display()
+        .to_string();
     let refused = desktop
-        .send::<asked::ImportFile>(import(json!({ "fileName": "index.db", "sourcePath": outside })))
+        .send::<asked::ImportFile>(import(
+            json!({ "fileName": "index.db", "sourcePath": outside }),
+        ))
         .await;
     assert!(refused.is_err());
     let inside = Path::new(&desktop.project_path().await).join("notes.html");
@@ -154,7 +175,8 @@ async fn notes_on_a_canvas_wait_for_the_next_agent_of_the_task() {
         .unwrap();
     assert!(held.contains("Make it blue"), "{held}");
 
-    let publish = json!({ "taskId": task.id, "artifactId": canvas.id, "version": 1, "projectId": project });
+    let publish =
+        json!({ "taskId": task.id, "artifactId": canvas.id, "version": 1, "projectId": project });
     assert!(
         desktop.send::<asked::Publish>(publish).await.is_err(),
         "nobody can publish"

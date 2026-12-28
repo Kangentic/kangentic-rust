@@ -4,7 +4,9 @@
 use std::io::ErrorKind;
 
 use kangentic_agent_claude::claude::subagent_usage_parser::*;
-use kangentic_agent_claude::claude::transcript_locator::{ClaudeTranscriptLocator, ClaudeTranscriptQuery};
+use kangentic_agent_claude::claude::transcript_locator::{
+    ClaudeTranscriptLocator, ClaudeTranscriptQuery,
+};
 use kangentic_agent_common::Platform;
 use serde_json::{Value, json};
 
@@ -73,7 +75,8 @@ fn message(id: &str, tokens: [u32; 4]) -> String {
 /// A message that calls a tool, without its tokens when `tokens` is `None`.
 fn calling(id: &str, tokens: Option<[u32; 4]>, tool: &str, call: &str) -> String {
     record(id, tokens.unwrap_or_default(), |record| {
-        record["message"]["content"] = json!([{ "type": "tool_use", "id": call, "name": tool, "input": {} }]);
+        record["message"]["content"] =
+            json!([{ "type": "tool_use", "id": call, "name": tool, "input": {} }]);
         if tokens.is_none() {
             record["message"].as_object_mut().unwrap().remove("usage");
         }
@@ -202,7 +205,10 @@ fn leaves_out_what_used_no_tokens() {
     ]
     .concat();
     let parsed = with(&[("agent-a", &text)]).parse();
-    assert_eq!(turns_of(&parsed), [("sub:agent-a:m-1", [0.0, 5.0, 0.0, 0.0])]);
+    assert_eq!(
+        turns_of(&parsed),
+        [("sub:agent-a:m-1", [0.0, 5.0, 0.0, 0.0])]
+    );
 }
 
 #[test]
@@ -245,7 +251,10 @@ fn says_when_a_file_was_not_read_to_its_end() {
     disk.fail("read", &path, ErrorKind::PermissionDenied);
     let parsed = conversation.parse();
     assert!(parsed.directory_present && !parsed.complete);
-    assert_eq!(turns_of(&parsed), [("sub:agent-b:m-1", [0.0, 2.0, 0.0, 0.0])]);
+    assert_eq!(
+        turns_of(&parsed),
+        [("sub:agent-b:m-1", [0.0, 2.0, 0.0, 0.0])]
+    );
 }
 
 #[test]

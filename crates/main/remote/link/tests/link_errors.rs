@@ -4,8 +4,8 @@ use kangentic_port_fixtures::load;
 use kangentic_remote_link::error::{RemoteError, YesNo};
 use kangentic_remote_link::link::host_request_unanswered::{
     HostRequestLinkState, HostRequestWait, UnansweredReason, host_request_unanswered_error,
-    host_request_wait_of, is_host_link_down_error, is_host_link_stopped_error, is_host_no_answer_error,
-    is_host_reply_lost_error, note_host_request_wait,
+    host_request_wait_of, is_host_link_down_error, is_host_link_stopped_error,
+    is_host_no_answer_error, is_host_reply_lost_error, note_host_request_wait,
 };
 use kangentic_remote_link::link::host_unreachable::HostUnreachableError;
 use kangentic_remote_link::link::repeat_safe_request::is_repeat_safe_request;
@@ -86,7 +86,10 @@ fn notes_no_wait_on_another_error() {
 fn repeats_only_what_is_safe_to_repeat() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "repeat-safe-request") {
         let params: Value = case.argument(1);
-        case.assert_returns(&is_repeat_safe_request(&case.argument::<String>(0), &params));
+        case.assert_returns(&is_repeat_safe_request(
+            &case.argument::<String>(0),
+            &params,
+        ));
     }
 }
 

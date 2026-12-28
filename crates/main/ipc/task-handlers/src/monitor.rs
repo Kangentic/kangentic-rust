@@ -22,7 +22,9 @@ use kangentic_monitor::{
 use kangentic_shared_types::{MonitorSnapshot, TaskDetailBundle};
 use tokio::sync::mpsc;
 
-use crate::app::{Background, Failure, HANDLER_STEP, PageEvent, RaisedWindow, Reports, Timers, raise};
+use crate::app::{
+    Background, Failure, HANDLER_STEP, PageEvent, RaisedWindow, Reports, Timers, raise,
+};
 
 /// `MONITOR_PUSH_DEBOUNCE_MS`: a move changes several things one after the other.
 pub const MONITOR_PUSH_DEBOUNCE: Duration = Duration::from_millis(250);
@@ -36,7 +38,11 @@ pub trait MonitorReads {
     ///
     /// # Errors
     /// When the project's database cannot be read.
-    fn task_detail(&self, project_id: &str, task_id: &str) -> Result<Option<TaskDetailBundle>, Failure>;
+    fn task_detail(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<TaskDetailBundle>, Failure>;
 
     /// `browserPaneRegistry.taskIds()`
     fn browser_tasks(&self) -> HashSet<String>;
@@ -61,8 +67,13 @@ impl MonitorReads for AppMonitorReads {
         })
     }
 
-    fn task_detail(&self, project_id: &str, task_id: &str) -> Result<Option<TaskDetailBundle>, Failure> {
-        let detail = build_task_detail_bundle(&*self.projects, &*self.settings, project_id, task_id);
+    fn task_detail(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<TaskDetailBundle>, Failure> {
+        let detail =
+            build_task_detail_bundle(&*self.projects, &*self.settings, project_id, task_id);
         Ok(detail?)
     }
 
@@ -192,7 +203,10 @@ impl MonitorMessages {
 
     /// `IPC.MONITOR_SUBSCRIBE`: the first rows of a page that shows the monitor. It counts from this call on, and
     /// not from the first poll of the answer.
-    pub fn subscribe(&self, page_id: u32) -> impl Future<Output = MonitorSnapshot> + 'static + use<> {
+    pub fn subscribe(
+        &self,
+        page_id: u32,
+    ) -> impl Future<Output = MonitorSnapshot> + 'static + use<> {
         self.0.subscribers.borrow_mut().insert(page_id);
         let monitor = self.clone();
         async move { monitor.snapshot().await }
@@ -207,7 +221,11 @@ impl MonitorMessages {
     ///
     /// # Errors
     /// When the project's database cannot be read.
-    pub fn task_detail(&self, project_id: &str, task_id: &str) -> Result<Option<TaskDetailBundle>, Failure> {
+    pub fn task_detail(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<TaskDetailBundle>, Failure> {
         self.0.parts.reads.task_detail(project_id, task_id)
     }
 

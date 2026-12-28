@@ -5,7 +5,9 @@ use std::sync::Arc;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_grok::AgentServices;
 use kangentic_agent_grok::GrokAdapter;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
@@ -20,9 +22,9 @@ use super::facts::keys;
 use super::gemini::spawn_options;
 use super::run::{blocking, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature, ParsedTranscript,
-    ParsedTranscriptWindow, PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
-    SubmissionVerifier, Variables, WindowRequest,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature,
+    ParsedTranscript, ParsedTranscriptWindow, PromptDelivery, RunTranscript, SettingsChangeSpec,
+    SpawnCommandOptions, SubmissionVerifier, Variables, WindowRequest,
 };
 
 pub struct GrokAgent {
@@ -68,7 +70,9 @@ impl GrokAgent {
             subagent_spawn_tools: &[GrokAdapter::SUBAGENT_SPAWN_TOOL_NAME],
             file_change_tools: Vec::new(),
             can_verify_slash_submission: Some(GrokAdapter::CAN_VERIFY_SLASH_SUBMISSION),
-            can_escalate_on_verification_failure: Some(GrokAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE),
+            can_escalate_on_verification_failure: Some(
+                GrokAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE,
+            ),
             requires_agent_session_id_for_verification: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
@@ -104,9 +108,17 @@ impl GrokAgent {
 impl AgentAdapter for GrokAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn probe_auth(&self, cli_path: &str) -> Option<Asked<Option<bool>>> {
@@ -289,7 +301,11 @@ impl AgentAdapter for GrokAgent {
         }))
     }
 
-    fn on_worktree_removed(&self, worktree_path: &str, place: Option<&CliPlace>) -> Option<Asked<()>> {
+    fn on_worktree_removed(
+        &self,
+        worktree_path: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<Asked<()>> {
         let adapter = self.adapter.clone();
         let (path, place) = (worktree_path.to_owned(), place.cloned());
         Some(blocking(move || {

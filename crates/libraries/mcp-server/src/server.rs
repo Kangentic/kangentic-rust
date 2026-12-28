@@ -26,7 +26,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::javascript::parse_json;
 use crate::protocol::{PARSE_ERROR, error_message};
-use crate::refusal::{Accepted, Caller, Head, Refusal, accept, allowed_hosts, caller_of, is_same_token};
+use crate::refusal::{
+    Accepted, Caller, Head, Refusal, accept, allowed_hosts, caller_of, is_same_token,
+};
 use crate::session;
 use crate::tool::Tools;
 
@@ -93,7 +95,10 @@ impl McpServer {
     ///
     /// # Errors
     /// When the address cannot be listened on.
-    pub async fn start(host: Arc<dyn ToolHost>, network: &NetworkConfig) -> Result<Self, StartError> {
+    pub async fn start(
+        host: Arc<dyn ToolHost>,
+        network: &NetworkConfig,
+    ) -> Result<Self, StartError> {
         let token = random_token()?;
         let (listener, port) = listen(&network.bind_address).await?;
         // Loopback whatever it listens on: every agent on this computer reaches it there. An address of
@@ -147,10 +152,12 @@ impl Drop for McpServer {
 fn random_token() -> Result<String, getrandom::Error> {
     let mut bytes = [0_u8; 32];
     getrandom::fill(&mut bytes)?;
-    Ok(bytes.iter().fold(String::with_capacity(64), |mut token, byte| {
-        let _ = write!(token, "{byte:02x}");
-        token
-    }))
+    Ok(bytes
+        .iter()
+        .fold(String::with_capacity(64), |mut token, byte| {
+            let _ = write!(token, "{byte:02x}");
+            token
+        }))
 }
 
 async fn listen(bind_address: &str) -> Result<(TcpListener, u16), StartError> {
@@ -174,7 +181,11 @@ async fn listen(bind_address: &str) -> Result<(TcpListener, u16), StartError> {
 }
 
 fn bind(address: SocketAddr) -> io::Result<std::net::TcpListener> {
-    let socket = Socket::new(Domain::for_address(address), Type::STREAM, Some(Protocol::TCP))?;
+    let socket = Socket::new(
+        Domain::for_address(address),
+        Type::STREAM,
+        Some(Protocol::TCP),
+    )?;
     if address.is_ipv6() {
         // `::` takes IPv4 as well, as it does in Node. Windows leaves that off by itself.
         socket.set_only_v6(false)?;
@@ -452,7 +463,13 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "exchanges") {
             let (head, body) = head(&case, "POST", "/mcp/project");
             let message = (head.method == "POST").then(|| parse_json(&body).unwrap());
-            let reply = exchange(&head, message, test_tools::all(), &allowed_hosts(4000, &network)).await;
+            let reply = exchange(
+                &head,
+                message,
+                test_tools::all(),
+                &allowed_hosts(4000, &network),
+            )
+            .await;
             let (status, headers, body) = written(reply).await;
             case.assert_returns(&json!({ "status": status, "headers": headers, "body": body }));
         }
@@ -466,7 +483,9 @@ mod tests {
         let (head, hosts) = (json_head(), ["localhost".to_owned()]);
         for case in load(env!("CARGO_MANIFEST_DIR"), "batches") {
             let reply = exchange(&head, Some(case.argument(0)), test_tools::all(), &hosts);
-            let answer = tokio::time::timeout(Duration::from_secs(1), reply).await.ok();
+            let answer = tokio::time::timeout(Duration::from_secs(1), reply)
+                .await
+                .ok();
             case.assert_returns(&answer.map(|reply| match reply.body {
                 HttpBody::Text(text) => text,
                 other => format!("{other:?}"),
@@ -537,8 +556,13 @@ mod tests {
         head.target = "/mcp/broken".to_owned();
         head.headers
             .push(("x-kangentic-token".to_owned(), "the-token".to_owned()));
-        let reply = gate().answer(&head, async { Some(Bytes::from("{}")) }).await;
-        assert_eq!(written(reply).await, (500, BTreeMap::new(), Some(String::new())));
+        let reply = gate()
+            .answer(&head, async { Some(Bytes::from("{}")) })
+            .await;
+        assert_eq!(
+            written(reply).await,
+            (500, BTreeMap::new(), Some(String::new()))
+        );
     }
 
     #[test]

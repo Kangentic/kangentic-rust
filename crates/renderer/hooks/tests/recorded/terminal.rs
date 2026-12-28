@@ -12,7 +12,9 @@ use kangentic_ui_hooks::panel_drag::PanelDrag;
 use kangentic_ui_hooks::use_deferred_terminal_init::{
     DeferredTerminalInit, TerminalInitCallbacks, use_deferred_terminal_init,
 };
-use kangentic_ui_hooks::use_device_pixel_ratio::{DevicePixelRatio, PixelRatioPage, use_device_pixel_ratio};
+use kangentic_ui_hooks::use_device_pixel_ratio::{
+    DevicePixelRatio, PixelRatioPage, use_device_pixel_ratio,
+};
 use kangentic_ui_hooks::use_terminal_resize::{
     TerminalPanel, TerminalPanelGiven, TerminalPanelPage, TerminalPanelWindow, TerminalResize,
     resolve_content_action, use_terminal_resize,
@@ -159,7 +161,8 @@ impl TerminalPanelWindow for PanelHost {
         change();
     }
     fn refit_terminals(&self) {
-        self.window.note(json!(["page hears", "terminal-panel-resize"]));
+        self.window
+            .note(json!(["page hears", "terminal-panel-resize"]));
     }
 }
 
@@ -233,7 +236,8 @@ impl Layout {
             }
             "sessions" => {
                 let sessions: Vec<Session> = read(&values[0]);
-                self.sessions.set(|state| state.sessions = rows(sessions).into());
+                self.sessions
+                    .set(|state| state.sessions = rows(sessions).into());
             }
             "toggle" => self.panel().toggle_collapse(),
             "press" => {
@@ -283,7 +287,10 @@ fn the_panel_keeps_its_height_and_its_terminal() {
             window: Rc::clone(&window),
             claim: RefCell::default(),
         });
-        let (sessions, config) = (Store::<SessionState>::default(), Store::<ConfigState>::default());
+        let (sessions, config) = (
+            Store::<SessionState>::default(),
+            Store::<ConfigState>::default(),
+        );
         sessions.set(|state| state.sessions = rows(start.sessions).into());
         config.set(|config| config.config_loaded = start.loaded);
         let page = TerminalPanelPage {
@@ -561,7 +568,8 @@ fn the_hooks_of_a_terminal_are_drawn() {
     draw_twice(
         |dom| dom.with_root_context(queue),
         || {
-            let is_built = use_deferred_terminal_init(None, (), || {}, TerminalInitCallbacks::default());
+            let is_built =
+                use_deferred_terminal_init(None, (), || {}, TerminalInitCallbacks::default());
             assert!(!is_built.get());
         },
     );

@@ -39,13 +39,21 @@ impl PageGlobals {
     }
 
     /// Puts one function there. It gets the first two arguments, `undefined` for one that is missing.
-    pub fn call(&mut self, name: &'static str, call: impl Fn(JsValue, JsValue) -> Answer + 'static) {
+    pub fn call(
+        &mut self,
+        name: &'static str,
+        call: impl Fn(JsValue, JsValue) -> Answer + 'static,
+    ) {
         let function = self.function(call);
         self.put(name, &function);
     }
 
     /// Puts an object with several functions there.
-    pub fn methods<const COUNT: usize>(&mut self, name: &'static str, methods: [(&str, Box<Call>); COUNT]) {
+    pub fn methods<const COUNT: usize>(
+        &mut self,
+        name: &'static str,
+        methods: [(&str, Box<Call>); COUNT],
+    ) {
         let object = Object::new();
         for (method, call) in methods {
             let function = self.function(call);

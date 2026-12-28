@@ -29,7 +29,11 @@ string_enum! {
 
 /// Why the activity engine reports its current state.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum ActivityReason {
     Idle {
         since: Number,

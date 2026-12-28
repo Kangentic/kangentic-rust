@@ -39,11 +39,19 @@ impl GrokCapabilities {
         if let Some((_, capabilities)) = known.filter(|(path, _)| path == cli_path) {
             return capabilities;
         }
-        let Ok(target) = detection.targets.resolve_cli_target(Some(cli_path), true).await else {
+        let Ok(target) = detection
+            .targets
+            .resolve_cli_target(Some(cli_path), true)
+            .await
+        else {
             return AgentCapabilities::default();
         };
-        let (reader, place) = (machine.clone(), target.as_ref().map(CliTarget::place).cloned());
-        let from_cache = blocking(move || capabilities_in_models_cache(&reader, place.as_ref())).await;
+        let (reader, place) = (
+            machine.clone(),
+            target.as_ref().map(CliTarget::place).cloned(),
+        );
+        let from_cache =
+            blocking(move || capabilities_in_models_cache(&reader, place.as_ref())).await;
         let capabilities = match from_cache {
             Some(capabilities) => capabilities,
             None => capabilities_in_help(detection, cli_path, target.as_ref()).await,
@@ -54,7 +62,10 @@ impl GrokCapabilities {
 }
 
 /// `readModelsCache(place)`
-fn capabilities_in_models_cache(machine: &Machine, place: Option<&CliPlace>) -> Option<AgentCapabilities> {
+fn capabilities_in_models_cache(
+    machine: &Machine,
+    place: Option<&CliPlace>,
+) -> Option<AgentCapabilities> {
     let home = grok_home_directory(machine, place);
     let path = machine.platform.join(&[&home, "models_cache.json"]);
     let file = parse_record(&machine.disk.read_text(&path).ok()?)?;
@@ -99,13 +110,23 @@ async fn capabilities_in_help(
     cli_path: &str,
     target: Option<&CliTarget>,
 ) -> AgentCapabilities {
-    static MODEL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"--model\s+<|-m,\s*--model", ""));
-    static EFFORT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"--reasoning-effort\s+<|--effort", ""));
-    let help = cli_output(detection, cli_path, target, &["--help"], Some(HELP_MAX_BUFFER));
+    static MODEL: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"--model\s+<|-m,\s*--model", ""));
+    static EFFORT: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"--reasoning-effort\s+<|--effort", ""));
+    let help = cli_output(
+        detection,
+        cli_path,
+        target,
+        &["--help"],
+        Some(HELP_MAX_BUFFER),
+    );
     let Ok(help) = help.await else {
         return AgentCapabilities::default();
     };
-    let efforts = EFFORT.is_match(&help).then(|| EFFORTS.map(str::to_owned).into());
+    let efforts = EFFORT
+        .is_match(&help)
+        .then(|| EFFORTS.map(str::to_owned).into());
     AgentCapabilities {
         supports_model_override: Some(MODEL.is_match(&help)),
         effort_levels: Some(efforts.unwrap_or_default()),

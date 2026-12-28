@@ -11,7 +11,11 @@ use kangentic_activity_tracking::local_time::{LocalTime, iso_text};
 /// `now_ms` is the computer's clock. The original reads it here even where its caller works with
 /// another time.
 #[must_use]
-pub fn compute_period_cutoff(period: UsageTimePeriod, now_ms: f64, zone: &TimeZone) -> Option<String> {
+pub fn compute_period_cutoff(
+    period: UsageTimePeriod,
+    now_ms: f64,
+    zone: &TimeZone,
+) -> Option<String> {
     let now = LocalTime::new(now_ms, zone)?;
     let start_ms = match period {
         UsageTimePeriod::Live | UsageTimePeriod::All => return None,

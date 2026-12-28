@@ -9,8 +9,9 @@ use kangentic_shared_content::automations::manifest::can_task_run_automations;
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_domain::sessions::is_context_occupancy_known;
 use kangentic_shared_types::{
-    ActivityReason, AgentLiveTelemetryUnsupported, AppConfigCardDensity, AssistantMessageTrailEntry,
-    BrowserCrashKind, Number, OrUnknown, SessionDisplayState, StartBlockedReason, SuspendedBy, Task,
+    ActivityReason, AgentLiveTelemetryUnsupported, AppConfigCardDensity,
+    AssistantMessageTrailEntry, BrowserCrashKind, Number, OrUnknown, SessionDisplayState,
+    StartBlockedReason, SuspendedBy, Task,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::ActivityMark;
@@ -28,7 +29,9 @@ use kangentic_ui_kit::icon::{
 };
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_shown};
-use kangentic_ui_stores_board::sessions::{SessionState, shown_activity_session_id, working_design_agent_id};
+use kangentic_ui_stores_board::sessions::{
+    SessionState, shown_activity_session_id, working_design_agent_id,
+};
 use kangentic_ui_utils_board::format_tokens::context_window_display_percent;
 use kangentic_ui_utils_board::task_progress::{TaskProgressInputs, get_task_progress};
 use kangentic_ui_utils_text::strip_markdown::strip_markdown;
@@ -92,7 +95,10 @@ fn use_queued_status(session_id: Option<&str>) -> QueuedStatus {
     };
     let tip = match place.column_name {
         None => t!("Waiting for a free agent slot."),
-        Some(column_name) => t!("Waiting for a slot in {columnName}.", columnName = column_name),
+        Some(column_name) => t!(
+            "Waiting for a slot in {columnName}.",
+            columnName = column_name
+        ),
     };
     QueuedStatus {
         label,
@@ -175,7 +181,11 @@ fn start_blocked_copy(reason: StartBlockedReason) -> StartBlockedCopy {
 }
 
 #[component]
-fn StartBlockedFooter(reason: StartBlockedReason, divider: bool, test_id: Option<String>) -> Element {
+fn StartBlockedFooter(
+    reason: StartBlockedReason,
+    divider: bool,
+    test_id: Option<String>,
+) -> Element {
     let StartBlockedCopy { label, tip } = start_blocked_copy(reason);
     rsx! {
         CardStatusBar {
@@ -259,8 +269,12 @@ impl TaskCardViewModel {
 
 /// `useLiveTelemetryUnsupported`
 #[must_use]
-pub fn use_live_telemetry_unsupported(agent_name: Option<&str>) -> Option<AgentLiveTelemetryUnsupported> {
-    let agents = use_store(use_board_page().configs.store(), |state| state.agent_list.clone());
+pub fn use_live_telemetry_unsupported(
+    agent_name: Option<&str>,
+) -> Option<AgentLiveTelemetryUnsupported> {
+    let agents = use_store(use_board_page().configs.store(), |state| {
+        state.agent_list.clone()
+    });
     let agent_name = agent_name.filter(|name| !name.is_empty())?;
     let agent = agents.iter().find(|agent| agent.name == agent_name)?;
     agent.live_telemetry_unsupported.clone()
@@ -463,9 +477,9 @@ pub fn BrowserAliveGlobe(
             t!("The page in this task's browser crashed. Open the task to reload it.")
         }
     });
-    let label = crash_label
-        .or(tip)
-        .unwrap_or_else(|| t!("Browser running for the agent. Close it from the task menu to free memory."));
+    let label = crash_label.or(tip).unwrap_or_else(|| {
+        t!("Browser running for the agent. Close it from the task menu to free memory.")
+    });
     let name = if crash.is_some() {
         t!("Browser page stopped")
     } else {
@@ -678,10 +692,12 @@ fn TaskCardBodyContent(
     let pr_on_own_row = has_issues && has_artifacts && pr_url.is_some();
     let blocked = match &view.display_state {
         SessionDisplayState::Suspended {
-            start_blocked_reason, ..
+            start_blocked_reason,
+            ..
         }
         | SessionDisplayState::Exited {
-            start_blocked_reason, ..
+            start_blocked_reason,
+            ..
         } => known_reason(start_blocked_reason.as_ref()),
         _ => None,
     };
@@ -820,12 +836,14 @@ fn TaskCardFooter(view: TaskCardViewModel, idle_footer: Option<Element>, divider
                 }
             }
         }
-        SessionDisplayState::Preparing { label } | SessionDisplayState::Initializing { label } => rsx! {
-            CardStatusBar { test_id: "status-bar", tip: label.clone(), divider,
-                Icon { icon: LOADER_CIRCLE, size: 12.0, class: "animate-spin shrink-0" }
-                span { class: "truncate", {label} }
+        SessionDisplayState::Preparing { label } | SessionDisplayState::Initializing { label } => {
+            rsx! {
+                CardStatusBar { test_id: "status-bar", tip: label.clone(), divider,
+                    Icon { icon: LOADER_CIRCLE, size: 12.0, class: "animate-spin shrink-0" }
+                    span { class: "truncate", {label} }
+                }
             }
-        },
+        }
         SessionDisplayState::Queued => rsx! {
             PendingFooter { state: PendingFooterState::Queued { session_id: view.session_id }, divider }
         },
@@ -836,7 +854,8 @@ fn TaskCardFooter(view: TaskCardViewModel, idle_footer: Option<Element>, divider
             PendingFooter { state: PendingFooterState::Paused { start_blocked_reason, suspended_by }, divider }
         },
         SessionDisplayState::Exited {
-            start_blocked_reason, ..
+            start_blocked_reason,
+            ..
         } => match known_reason(start_blocked_reason.as_ref()) {
             Some(reason) => rsx! {
                 StartBlockedFooter { reason, divider }

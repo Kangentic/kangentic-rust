@@ -9,7 +9,9 @@ use kangentic_agent_common::agent::cli_target::{
 };
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts, WslDistros};
 use kangentic_agent_common::clock::SystemClock;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOutput;
@@ -27,7 +29,9 @@ use kangentic_db_repositories::DesignAgentUsageRepository;
 use kangentic_shared_types::{Number, Session, SessionUsage};
 use serde_json::json;
 
-use crate::artifact_app::{FakeAgent, FakeAgents, FakeDatabases, FakeSessions, PROJECT, Reports, session};
+use crate::artifact_app::{
+    FakeAgent, FakeAgents, FakeDatabases, FakeSessions, PROJECT, Reports, session,
+};
 use crate::design_agent_app::{DesignerFacts, FakeDesigner};
 use crate::load;
 
@@ -62,9 +66,11 @@ fn answers_for_sessions_that_ended() {
         for row in rows {
             database.execute_batch(&row).unwrap();
         }
-        let all = design_agent_session_records(&database, &*agents, "task-1", "/repos/app").unwrap();
-        let find =
-            |id: &String| find_design_agent_session_record(&database, &*agents, id, "/repos/app").unwrap();
+        let all =
+            design_agent_session_records(&database, &*agents, "task-1", "/repos/app").unwrap();
+        let find = |id: &String| {
+            find_design_agent_session_record(&database, &*agents, id, "/repos/app").unwrap()
+        };
         let found: Vec<_> = ids.iter().map(find).collect();
         case.assert_returns(&json!({ "all": all, "found": found }));
     }
@@ -86,7 +92,12 @@ impl Processes for NoProcesses {
 struct NoTags;
 
 impl WslTags for NoTags {
-    fn list_in_wsl_env(&self, environment: Environment, _: &[String], _: Option<&str>) -> Environment {
+    fn list_in_wsl_env(
+        &self,
+        environment: Environment,
+        _: &[String],
+        _: Option<&str>,
+    ) -> Environment {
         environment
     }
 
@@ -188,11 +199,19 @@ impl Keeper {
 fn keeps_a_conversation_on_its_own_task() {
     let keeper = keeper();
     let (one, two) = (keeper.databases.add_task(), keeper.databases.add_task());
-    assert!(keeper.conversations.store(PROJECT, &one, Some(&conversation())));
+    assert!(
+        keeper
+            .conversations
+            .store(PROJECT, &one, Some(&conversation()))
+    );
     assert_eq!(keeper.kept(&one), Some(conversation()));
     assert_eq!(keeper.kept(&two), None);
     // A project with no database keeps nothing, and that is no failure.
-    assert!(!keeper.conversations.store("gone", &two, Some(&conversation())));
+    assert!(
+        !keeper
+            .conversations
+            .store("gone", &two, Some(&conversation()))
+    );
     assert!(keeper.conversations.store(PROJECT, &one, None));
     assert_eq!(keeper.kept(&one), None);
     assert!(keeper.reports.stages().is_empty());
@@ -248,9 +267,10 @@ async fn resumes_only_what_the_agent_still_has() {
     let keeper = keeper();
     for (index, (conversation, facts, place, resumes, asks)) in cases.into_iter().enumerate() {
         let agent = FakeDesigner::new(facts);
-        let answer = keeper
-            .conversations
-            .can_resume(&conversation, &agent, "/work", place.as_ref());
+        let answer =
+            keeper
+                .conversations
+                .can_resume(&conversation, &agent, "/work", place.as_ref());
         assert_eq!(answer.await, resumes, "case {index}");
         let asked = asks.then(|| "conversation-1 in /work".to_owned());
         assert_eq!(
@@ -397,7 +417,10 @@ fn a_resumed_conversation_is_counted_once() {
         let (conversation, kind) = ("conversation-1".to_owned(), "claude_agent".to_owned());
         (id.to_owned(), Some(conversation), Some(cost), Some(kind))
     };
-    assert_eq!(meter.ledger(), [leg("session-1", 6.0), leg("session-2", 4.0)]);
+    assert_eq!(
+        meter.ledger(),
+        [leg("session-1", 6.0), leg("session-2", 4.0)]
+    );
 }
 
 #[test]

@@ -35,8 +35,8 @@ impl SecretStore for BoxSecrets {
     async fn decrypt(&self, bytes: &[u8]) -> Result<DecryptedText, BoardError> {
         let text = bytes.strip_prefix(MARK).map(<[u8]>::to_vec);
         let text = text.and_then(|text| String::from_utf8(text).ok());
-        let text =
-            text.ok_or_else(|| BoardError::Other("the test container did not save this".to_owned()))?;
+        let text = text
+            .ok_or_else(|| BoardError::Other("the test container did not save this".to_owned()))?;
         Ok(DecryptedText {
             text,
             should_re_encrypt: false,

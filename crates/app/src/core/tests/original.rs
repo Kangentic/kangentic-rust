@@ -44,7 +44,9 @@ impl Desktop {
     }
 
     async fn items(&self) -> Vec<kangentic_shared_types::BacklogTask> {
-        self.send::<messages::backlog::List>(json!({})).await.unwrap()
+        self.send::<messages::backlog::List>(json!({}))
+            .await
+            .unwrap()
     }
 
     /// The board's file, once the start has written it. That is after the project is open.
@@ -64,7 +66,10 @@ impl Desktop {
         let hears = async {
             let window = Window::connect(&self.guard, Role::Core).await.unwrap();
             let mut follower = window.follow::<AppPushes>().await.unwrap();
-            assert!(matches!(follower.next().await.unwrap(), Update::Whole { .. }));
+            assert!(matches!(
+                follower.next().await.unwrap(),
+                Update::Whole { .. }
+            ));
             work.await;
             let mut heard = Vec::new();
             loop {
@@ -104,7 +109,10 @@ pub async fn until_written(file: &Path, text: &str) -> Value {
 #[tokio::test]
 async fn work_that_panics_fails_alone() {
     let desktop = start();
-    let broken = desktop.desk.ask(|_| -> Result<()> { panic!("on purpose") }).await;
+    let broken = desktop
+        .desk
+        .ask(|_| -> Result<()> { panic!("on purpose") })
+        .await;
     assert!(broken.unwrap_err().message.contains("its log says why"));
     desktop.create("still here", "To Do").await;
     assert_eq!(desktop.titles("To Do").await, ["still here"]);
@@ -126,12 +134,12 @@ async fn a_failed_write_is_told_only_when_a_window_is_there() {
 #[tokio::test]
 async fn the_boards_file_has_the_projects_own_names_of_priorities() {
     let desktop = start();
-    let levels = ["Someday", "Soon", "Today"].map(|label| json!({ "label": label, "color": "#fff" }));
+    let levels =
+        ["Someday", "Soon", "Today"].map(|label| json!({ "label": label, "color": "#fff" }));
     let patch = json!({ "config": { "backlog": { "priorities": levels } } });
     desktop.send::<config::Set>(patch).await.unwrap();
     let column = desktop.column("Planning").await;
-    let filter =
-        json!({ "priorities": { "with": [1], "without": [] }, "labels": { "with": [], "without": [] } });
+    let filter = json!({ "priorities": { "with": [1], "without": [] }, "labels": { "with": [], "without": [] } });
     let rows = [automation("Say it", filter)];
     let asked = json!({ "swimlaneId": column, "rows": rows, "projectId": null });
     let saved = desktop
@@ -188,14 +196,21 @@ async fn another_project_is_answered_from_its_own_board() {
         .send::<automations::ReplaceForColumn>(asked)
         .await
         .unwrap();
-    until_written(&Path::new(&other.path).join("kangentic.json"), "Say it there").await;
+    until_written(
+        &Path::new(&other.path).join("kangentic.json"),
+        "Say it there",
+    )
+    .await;
     let own = std::fs::read_to_string(desktop.team_file().await).unwrap();
     assert!(!own.contains("Say it there"));
     let asked = json!({ "projectId": other.id });
     let listed = desktop.send::<automations::List>(asked).await.unwrap();
     assert!(listed.iter().any(|row| row.name == "Say it there"));
     let asked = json!({ "taskId": there.id, "projectId": other.id });
-    let runs = desktop.send::<automations::RunsForTask>(asked).await.unwrap();
+    let runs = desktop
+        .send::<automations::RunsForTask>(asked)
+        .await
+        .unwrap();
     assert!(runs.is_empty());
 
     let input = json!({ "id": there.id, "title": "still there" });
@@ -235,7 +250,10 @@ async fn a_project_whose_database_does_not_open_is_the_open_one_all_the_same() {
         .send::<swimlanes::List>(json!({ "projectId": null }))
         .await;
     assert!(lanes.unwrap_err().message.contains("not a database"));
-    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    let listed = desktop
+        .send::<project_messages::List>(json!({}))
+        .await
+        .unwrap();
     assert_eq!(listed.len(), 2, "the desk goes on");
 }
 
@@ -243,7 +261,10 @@ async fn a_project_whose_database_does_not_open_is_the_open_one_all_the_same() {
 async fn an_empty_project_id_is_the_open_project_but_for_its_automations() {
     let desktop = start();
     let empty = json!({ "projectId": "" });
-    let lanes = desktop.send::<swimlanes::List>(empty.clone()).await.unwrap();
+    let lanes = desktop
+        .send::<swimlanes::List>(empty.clone())
+        .await
+        .unwrap();
     assert_eq!(lanes, desktop.columns().await);
     let refused = desktop.send::<automations::List>(empty).await;
     assert_eq!(refused.unwrap_err().message, "No project is currently open");
@@ -284,7 +305,10 @@ async fn a_deleted_column_leaves_the_boards_files_too() {
 async fn a_save_of_the_profiles_keeps_what_the_page_does_not_show_in_its_place() {
     let desktop = start();
     let file = desktop.team_file().await;
-    let (planning, testing) = (desktop.column("Planning").await, desktop.column("Testing").await);
+    let (planning, testing) = (
+        desktop.column("Planning").await,
+        desktop.column("Testing").await,
+    );
     let reverted = desktop.column("Executing").await;
     let mut team: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let odd = json!({ "id": "odd", "name": 7, "columns": {} });
@@ -446,12 +470,17 @@ async fn an_item_whose_file_cannot_be_copied_stays_where_it_is() {
              BEGIN SELECT RAISE(ABORT, 'no room'); END",
         )
         .await;
-    let refused = desktop.send::<messages::backlog::Promote>(promote.clone()).await;
+    let refused = desktop
+        .send::<messages::backlog::Promote>(promote.clone())
+        .await;
     assert!(refused.unwrap_err().message.contains("no room"));
     assert!(desktop.titles("To Do").await.is_empty());
     assert_eq!(desktop.items().await[0].attachment_count, Number::new(1.0));
     desktop.sql("DROP TRIGGER full").await;
-    let promoted = desktop.send::<messages::backlog::Promote>(promote).await.unwrap();
+    let promoted = desktop
+        .send::<messages::backlog::Promote>(promote)
+        .await
+        .unwrap();
 
     // The same on the way back.
     desktop
@@ -461,7 +490,9 @@ async fn an_item_whose_file_cannot_be_copied_stays_where_it_is() {
         )
         .await;
     let demote = json!({ "input": { "taskId": promoted[0].id }, "projectId": null });
-    let refused = desktop.send::<messages::backlog::Demote>(demote.clone()).await;
+    let refused = desktop
+        .send::<messages::backlog::Demote>(demote.clone())
+        .await;
     assert!(refused.unwrap_err().message.contains("no room"));
     assert!(desktop.items().await.is_empty());
     assert_eq!(desktop.titles("To Do").await, ["later"]);
@@ -471,7 +502,10 @@ async fn an_item_whose_file_cannot_be_copied_stays_where_it_is() {
     let files = json!({ "taskId": promoted[0].id });
     let files = desktop.send::<attachments::List>(files).await.unwrap();
     std::fs::remove_file(&files[0].file_path).unwrap();
-    let back = desktop.send::<messages::backlog::Demote>(demote).await.unwrap();
+    let back = desktop
+        .send::<messages::backlog::Demote>(demote)
+        .await
+        .unwrap();
     assert_eq!(
         (back.title.as_str(), back.attachment_count),
         ("later", Number::ZERO)
@@ -482,13 +516,17 @@ async fn an_item_whose_file_cannot_be_copied_stays_where_it_is() {
 #[tokio::test]
 async fn a_file_with_a_comma_in_its_type_is_copied_whole() {
     let desktop = start();
-    let pending = json!([{ "filename": "a", "data": "YWJj", "media_type": "text/plain;note=\"a,b\"" }]);
+    let pending =
+        json!([{ "filename": "a", "data": "YWJj", "media_type": "text/plain;note=\"a,b\"" }]);
     let item = desktop
         .item(json!({ "title": "later", "pendingAttachments": pending }))
         .await;
     let column = desktop.column("To Do").await;
     let asked = json!({ "input": { "backlogTaskIds": [item.id], "targetSwimlaneId": column } });
-    let promoted = desktop.send::<messages::backlog::Promote>(asked).await.unwrap();
+    let promoted = desktop
+        .send::<messages::backlog::Promote>(asked)
+        .await
+        .unwrap();
     let asked = json!({ "taskId": promoted[0].id });
     let files = desktop.send::<attachments::List>(asked).await.unwrap();
     assert_eq!(std::fs::read_to_string(&files[0].file_path).unwrap(), "abc");
@@ -497,10 +535,11 @@ async fn a_file_with_a_comma_in_its_type_is_copied_whole() {
 #[tokio::test]
 async fn new_priority_levels_reach_the_filters_or_nothing() {
     let desktop = start();
-    let item = desktop.item(json!({ "title": "later", "priority": 4 })).await;
+    let item = desktop
+        .item(json!({ "title": "later", "priority": 4 }))
+        .await;
     let column = desktop.column("Planning").await;
-    let filter =
-        json!({ "priorities": { "with": [4], "without": [] }, "labels": { "with": [], "without": [] } });
+    let filter = json!({ "priorities": { "with": [4], "without": [] }, "labels": { "with": [], "without": [] } });
     let rows = [automation("Say it", filter)];
     let asked = json!({ "swimlaneId": column, "rows": rows, "projectId": null });
     desktop
@@ -524,7 +563,9 @@ async fn new_priority_levels_reach_the_filters_or_nothing() {
     assert!(refused.unwrap_err().message.contains("shut"));
     assert_eq!(desktop.items().await[0].priority, item.priority);
     desktop.sql("DROP TRIGGER shut").await;
-    let changed = desktop.send::<messages::backlog::RemapPriorities>(mapping).await;
+    let changed = desktop
+        .send::<messages::backlog::RemapPriorities>(mapping)
+        .await;
     assert_eq!(changed.unwrap(), Number::new(2.0));
     let all = desktop
         .send::<automations::List>(json!({ "projectId": null }))
@@ -538,11 +579,12 @@ async fn new_priority_levels_reach_the_filters_or_nothing() {
 #[tokio::test]
 async fn labels_change_on_both_sides_and_items_keep_their_order() {
     let desktop = start();
-    let one = desktop.item(json!({ "title": "one", "labels": ["old"] })).await;
+    let one = desktop
+        .item(json!({ "title": "one", "labels": ["old"] }))
+        .await;
     let two = desktop.item(json!({ "title": "two" })).await;
     let column = desktop.column("To Do").await;
-    let input =
-        json!({ "title": "now", "description": "", "swimlane_id": column, "labels": ["old", "kept"] });
+    let input = json!({ "title": "now", "description": "", "swimlane_id": column, "labels": ["old", "kept"] });
     let asked = json!({ "input": input, "projectId": null });
     desktop.send::<task_messages::Create>(asked).await.unwrap();
     let names = json!({ "oldName": "old", "newName": "new" });
@@ -555,7 +597,13 @@ async fn labels_change_on_both_sides_and_items_keep_their_order() {
         .send::<messages::backlog::DeleteLabel>(json!({ "name": "new" }))
         .await;
     assert_eq!(deleted.unwrap(), Number::new(2.0));
-    assert!(desktop.items().await.iter().all(|item| item.labels.is_empty()));
+    assert!(
+        desktop
+            .items()
+            .await
+            .iter()
+            .all(|item| item.labels.is_empty())
+    );
     let cards = desktop
         .send::<task_messages::List>(json!({ "swimlaneId": column }))
         .await;
@@ -563,7 +611,10 @@ async fn labels_change_on_both_sides_and_items_keep_their_order() {
 
     for ids in [[&two.id, &one.id], [&one.id, &two.id]] {
         let asked = json!({ "ids": ids, "movedId": ids[0] });
-        desktop.send::<messages::backlog::Reorder>(asked).await.unwrap();
+        desktop
+            .send::<messages::backlog::Reorder>(asked)
+            .await
+            .unwrap();
         let listed = desktop.items().await;
         let order: Vec<&String> = listed.iter().map(|item| &item.id).collect();
         assert_eq!(order, ids);
@@ -615,8 +666,14 @@ async fn prompts_and_the_stop_script_are_kept_in_the_boards_file() {
         .unwrap();
     assert_eq!(serde_json::to_value(made).unwrap()["ok"], json!(true));
     let read = json!({ "projectPath": path });
-    let kept = desktop.send::<board_config::GetPrompts>(read).await.unwrap();
-    assert_eq!(serde_json::to_value(kept).unwrap()["team"][0]["name"], "Say it");
+    let kept = desktop
+        .send::<board_config::GetPrompts>(read)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(kept).unwrap()["team"][0]["name"],
+        "Say it"
+    );
     let nobody = Path::new(&path).with_file_name("nobody");
     let refused = json!({ "projectPath": nobody.display().to_string() });
     let refused = desktop.send::<board_config::GetPrompts>(refused).await;
@@ -628,7 +685,10 @@ async fn prompts_and_the_stop_script_are_kept_in_the_boards_file() {
         .unwrap()
         .unwrap();
     let asked = json!({ "projectId": current.id, "script": "echo stop" });
-    desktop.send::<board_config::SetStopScript>(asked).await.unwrap();
+    desktop
+        .send::<board_config::SetStopScript>(asked)
+        .await
+        .unwrap();
     until_written(&desktop.team_file().await, "echo stop").await;
     let asked = json!({ "projectId": "other", "script": "echo stop" });
     let refused = desktop.send::<board_config::SetStopScript>(asked).await;
@@ -636,9 +696,22 @@ async fn prompts_and_the_stop_script_are_kept_in_the_boards_file() {
 
     // The file can be made again from the board.
     std::fs::remove_file(desktop.team_file().await).unwrap();
-    assert!(!desktop.send::<board_config::Exists>(json!({})).await.unwrap());
-    desktop.send::<board_config::Export>(json!({})).await.unwrap();
-    assert!(desktop.send::<board_config::Exists>(json!({})).await.unwrap());
+    assert!(
+        !desktop
+            .send::<board_config::Exists>(json!({}))
+            .await
+            .unwrap()
+    );
+    desktop
+        .send::<board_config::Export>(json!({}))
+        .await
+        .unwrap();
+    assert!(
+        desktop
+            .send::<board_config::Exists>(json!({}))
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]

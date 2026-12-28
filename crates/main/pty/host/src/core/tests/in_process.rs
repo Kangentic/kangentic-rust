@@ -1,6 +1,8 @@
 //! The client over the core inside the app.
 
-use kangentic_agent_common::utility_process::off_main_pty::{OffMainPtyOptions, PtyArguments, PtyEvent};
+use kangentic_agent_common::utility_process::off_main_pty::{
+    OffMainPtyOptions, PtyArguments, PtyEvent,
+};
 use kangentic_pty_lifecycle::pty_handle::PtyHandle as _;
 use kangentic_pty_lifecycle::session_host::{PtyExit, SessionHost as _, SpawnParams};
 use kangentic_pty_lifecycle::session_row::Grid;
@@ -27,7 +29,11 @@ fn client() -> (Rig, Rc<PtyHostClient>, Arc<InProcessTransport>) {
     let describe: DescribeTimeout = Rc::new(|_| panic!("nothing times out inside the app"));
     let rig = started.unwrap();
     let clock = Arc::clone(&rig.clock) as Arc<dyn Clock>;
-    let client = PtyHostClient::new(Arc::clone(&transport) as Arc<dyn HostTransport>, clock, describe);
+    let client = PtyHostClient::new(
+        Arc::clone(&transport) as Arc<dyn HostTransport>,
+        clock,
+        describe,
+    );
     (rig, client, transport)
 }
 
@@ -55,7 +61,10 @@ async fn a_session_starts_types_and_ends_through_the_transport() {
             args: Vec::new(),
             cwd: "/mock/project".to_owned(),
             env: IndexMap::default(),
-            grid: Grid { cols: 100, rows: 40 },
+            grid: Grid {
+                cols: 100,
+                rows: 40,
+            },
             carryover_from_session_id: None,
             agent_session_id_known: false,
             exit_sequence: Vec::new(),
@@ -95,13 +104,18 @@ async fn a_probe_reads_its_own_terminal_and_ends_it_once() {
     on_local_set(async {
         let (rig, client, _transport) = client();
         let arguments = PtyArguments::List(vec!["--safe-mode".to_owned()]);
-        let opening = client.programs().spawn_raw("claude", &arguments, &raw_options());
+        let opening = client
+            .programs()
+            .spawn_raw("claude", &arguments, &raw_options());
         let mut raw = opening.await.unwrap();
         assert_eq!(raw.handle.pid(), ROOT_PID);
         let terminal = rig.newest();
         for text in ["\u{276f} ", "Select model"] {
             rig.feed(&terminal, text).await;
-            assert_eq!(raw.events.recv().await, Some(PtyEvent::Data(text.to_owned())));
+            assert_eq!(
+                raw.events.recv().await,
+                Some(PtyEvent::Data(text.to_owned()))
+            );
         }
         raw.handle.write("/model");
         raw.handle.kill();

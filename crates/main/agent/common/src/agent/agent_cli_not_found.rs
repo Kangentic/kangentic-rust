@@ -57,7 +57,8 @@ mod tests {
     #[test]
     fn has_the_message_and_the_kind_of_the_original() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "cli-not-found") {
-            let error = AgentCliNotFoundError::new(case.argument::<String>(0), case.argument::<String>(1));
+            let error =
+                AgentCliNotFoundError::new(case.argument::<String>(0), case.argument::<String>(1));
             case.assert_returns(&(
                 agent_cli_not_found_message(error.display_name()),
                 error.to_string(),

@@ -33,8 +33,13 @@ impl BoardDragWindow for BoardPage {
         }));
     }
 
-    fn check_pending_changes(&self, input: &GitPendingChangesInput) -> Answer<GitPendingChangesResult> {
-        let checked = self.ask(git::CheckPendingChanges { input: input.clone() });
+    fn check_pending_changes(
+        &self,
+        input: &GitPendingChangesInput,
+    ) -> Answer<GitPendingChangesResult> {
+        let checked = self.ask(git::CheckPendingChanges {
+            input: input.clone(),
+        });
         Box::pin(checked)
     }
 
@@ -43,7 +48,8 @@ impl BoardDragWindow for BoardPage {
     }
 
     fn expand_column(&self, project_id: &str, lane_id: &str) {
-        self.configs.set_column_collapsed(project_id, lane_id, false);
+        self.configs
+            .set_column_collapsed(project_id, lane_id, false);
     }
 
     fn clear_workflow_links(&self) {

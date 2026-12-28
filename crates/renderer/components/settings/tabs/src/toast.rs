@@ -115,8 +115,8 @@ pub(crate) fn show_in_folder(core: &Core) -> Rc<dyn Fn(&str)> {
     let core = core.clone();
     Rc::new(move |path| {
         let (core, full_path) = (core.clone(), path.to_owned());
-        drop(go_on(
-            async move { ask(&core, ShowItemInFolder { full_path }).await },
-        ));
+        drop(go_on(async move {
+            ask(&core, ShowItemInFolder { full_path }).await
+        }));
     })
 }

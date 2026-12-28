@@ -1,6 +1,8 @@
 //! What a task's details need when its project is not the open one: `task-detail-bundle.ts`.
 
-use kangentic_shared_types::{AppConfig, TaskDetailBundle, TaskDetailBundleConfig, TaskDetailBundleShortcut};
+use kangentic_shared_types::{
+    AppConfig, TaskDetailBundle, TaskDetailBundleConfig, TaskDetailBundleShortcut,
+};
 
 use super::MonitorProjects;
 use crate::error::BoardError;

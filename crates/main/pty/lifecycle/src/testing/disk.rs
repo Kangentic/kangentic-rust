@@ -28,7 +28,9 @@ impl Entries {
         let below = format!("{path}/");
         if self.files.contains_key(path) {
             Ok(EntryKind::File)
-        } else if self.folders.contains(path) || self.files.keys().any(|file| file.starts_with(&below)) {
+        } else if self.folders.contains(path)
+            || self.files.keys().any(|file| file.starts_with(&below))
+        {
             Ok(EntryKind::Directory)
         } else {
             Err(io::ErrorKind::NotFound.into())
@@ -55,9 +57,16 @@ impl MemoryDisk {
     }
 
     pub fn set_modified_ms(&self, path: &str, milliseconds: f64) {
-        #[expect(clippy::cast_possible_truncation, reason = "a time is a whole number here")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a time is a whole number here"
+        )]
         let modified_ns = milliseconds as i128 * 1_000_000;
-        self.0.lock().unwrap().modified_ns.insert(key(path), modified_ns);
+        self.0
+            .lock()
+            .unwrap()
+            .modified_ns
+            .insert(key(path), modified_ns);
     }
 
     /// Makes every call on `path` fail, or work again.
@@ -126,7 +135,8 @@ impl Files for MemoryDisk {
     }
 
     fn is_executable(&self, path: &str) -> bool {
-        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+        self.stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
@@ -239,7 +249,10 @@ impl Files for MemoryDisk {
 impl SessionFiles for MemoryDisk {
     fn read_at(&self, path: &str, from: u64, length: u64) -> io::Result<Vec<u8>> {
         let contents = self.read(path)?;
-        let (from, length) = (usize::try_from(from).unwrap(), usize::try_from(length).unwrap());
+        let (from, length) = (
+            usize::try_from(from).unwrap(),
+            usize::try_from(length).unwrap(),
+        );
         let mut read: Vec<u8> = contents.into_iter().skip(from).take(length).collect();
         read.resize(length, 0);
         Ok(read)

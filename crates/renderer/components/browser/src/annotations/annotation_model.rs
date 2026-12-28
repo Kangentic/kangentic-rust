@@ -184,7 +184,9 @@ pub fn toggle_element(
         active.items.remove(place);
     } else {
         let id = create_id();
-        active.items.push(BrowserAnnotationItem::Element { id, element });
+        active
+            .items
+            .push(BrowserAnnotationItem::Element { id, element });
     }
     Shared::new(started.replacing(active).pruned())
 }
@@ -201,7 +203,10 @@ fn distance_to_stroke(point: &BrowserAnnotationPoint, stroke: &BrowserAnnotation
 
 /// Whether any point of a new stroke comes within the join distance of the drawing's ink.
 #[must_use]
-pub fn stroke_joins_drawing(stroke: &BrowserAnnotationStroke, drawing: &[BrowserAnnotationStroke]) -> bool {
+pub fn stroke_joins_drawing(
+    stroke: &BrowserAnnotationStroke,
+    drawing: &[BrowserAnnotationStroke],
+) -> bool {
     stroke.iter().any(|point| {
         drawing
             .iter()
@@ -308,18 +313,25 @@ pub const fn is_element(item: &BrowserAnnotationItem) -> bool {
 #[must_use]
 pub fn item_id(item: &BrowserAnnotationItem) -> Option<&str> {
     match item {
-        BrowserAnnotationItem::Element { id, .. } | BrowserAnnotationItem::Drawing { id, .. } => Some(id),
+        BrowserAnnotationItem::Element { id, .. } | BrowserAnnotationItem::Drawing { id, .. } => {
+            Some(id)
+        }
         BrowserAnnotationItem::Unknown(value) => value.get("id").and_then(Value::as_str),
     }
 }
 
 #[must_use]
-pub fn remove_item(session: &SharedSession, annotation_id: &str, item_id_to_remove: &str) -> SharedSession {
+pub fn remove_item(
+    session: &SharedSession,
+    annotation_id: &str,
+    item_id_to_remove: &str,
+) -> SharedSession {
     let Some(annotation) = session.find(annotation_id) else {
         return session.clone();
     };
     let mut next = BrowserAnnotation::clone(annotation);
-    next.items.retain(|item| item_id(item) != Some(item_id_to_remove));
+    next.items
+        .retain(|item| item_id(item) != Some(item_id_to_remove));
     drop_if_empty(Shared::new(session.replacing(next)), annotation_id)
 }
 
@@ -345,17 +357,20 @@ pub fn remove_annotation(session: &SharedSession, annotation_id: &str) -> Shared
 #[must_use]
 pub fn set_note(session: &SharedSession, annotation_id: &str, note: &str) -> SharedSession {
     match session.find(annotation_id) {
-        Some(annotation) if annotation.note != note => Shared::new(session.replacing(BrowserAnnotation {
-            note: note.to_owned(),
-            ..BrowserAnnotation::clone(annotation)
-        })),
+        Some(annotation) if annotation.note != note => {
+            Shared::new(session.replacing(BrowserAnnotation {
+                note: note.to_owned(),
+                ..BrowserAnnotation::clone(annotation)
+            }))
+        }
         _ => session.clone(),
     }
 }
 
 #[must_use]
 pub fn activate(session: &SharedSession, annotation_id: &str) -> SharedSession {
-    if session.active_id.as_deref() == Some(annotation_id) || session.find(annotation_id).is_none() {
+    if session.active_id.as_deref() == Some(annotation_id) || session.find(annotation_id).is_none()
+    {
         return session.clone();
     }
     let next = AnnotationSession {
@@ -369,7 +384,9 @@ pub fn activate(session: &SharedSession, annotation_id: &str) -> SharedSession {
 #[must_use]
 pub fn can_start_next(session: &AnnotationSession) -> bool {
     session.annotations.len() < MAX_ANNOTATIONS
-        && session.active().is_none_or(|active| !is_annotation_empty(active))
+        && session
+            .active()
+            .is_none_or(|active| !is_annotation_empty(active))
 }
 
 /// Starts the next annotation and makes it active. An empty active one already is the next one.

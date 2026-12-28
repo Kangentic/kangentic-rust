@@ -14,22 +14,24 @@ use kangentic_protocol::crypto::push::{
 };
 use kangentic_protocol::events::event::{parse_activity_event_payload, parse_bridge_event};
 use kangentic_protocol::events::payloads::{
-    BOARD_TASK_ARTIFACT_URL_MAX_LENGTH, BOARD_TASK_ARTIFACTS_MAX, BOARD_TASK_ISSUE_LINK_URL_MAX_LENGTH,
-    BOARD_TASK_ISSUE_LINKS_MAX, BoardColumnRole, DiffFileStatus, PausedBy, PermissionWaitKind,
-    is_activity_reason, is_done_role, is_todo_role, parse_activity_reason, parse_backlog_item,
-    parse_board_column, parse_board_task, parse_board_task_artifacts, parse_board_task_issue_links,
-    parse_board_task_queue_place, parse_board_task_workflow, parse_command_terminal, parse_diff_file_content,
+    BOARD_TASK_ARTIFACT_URL_MAX_LENGTH, BOARD_TASK_ARTIFACTS_MAX,
+    BOARD_TASK_ISSUE_LINK_URL_MAX_LENGTH, BOARD_TASK_ISSUE_LINKS_MAX, BoardColumnRole,
+    DiffFileStatus, PausedBy, PermissionWaitKind, is_activity_reason, is_done_role, is_todo_role,
+    parse_activity_reason, parse_backlog_item, parse_board_column, parse_board_task,
+    parse_board_task_artifacts, parse_board_task_issue_links, parse_board_task_queue_place,
+    parse_board_task_workflow, parse_command_terminal, parse_diff_file_content,
     parse_diff_file_list, parse_session_event, parse_session_summary, parse_session_usage,
     parse_terminal_dimensions, parse_transcript_entries, parse_transcript_event_payload,
 };
 use kangentic_protocol::wire::PayloadError;
 use kangentic_protocol::wire::payloads::{
     AlwaysTrue, AnswerPermissionPromptResponse, BoardToolResponse, CommandTerminalResponse,
-    CommandTerminalStopResponse, InteractiveTerminalResponse, MoveTaskResponse, PRIORITY_FALLBACK_COLOR,
-    PULL_REQUEST_CHECKS_POLL_MS, PULL_REQUEST_CHECKS_SHARED_READ_MS, PULL_REQUEST_CHECKS_TIMEOUT_MS,
-    PULL_REQUEST_PROBLEMS_TIMEOUT_MS, PullRequestCheckStatus, RegisterPushResponse, SendUserMessageResponse,
-    UPLOAD_ATTACHMENT_MAX_BYTES, UPLOAD_IDS_PER_REQUEST_MAX, UPLOAD_PIECE_MAX_BYTES,
-    UploadAttachmentResponse, UploadDiscardResponse, UploadPasteResponse, parse_capability_request_payload,
+    CommandTerminalStopResponse, InteractiveTerminalResponse, MoveTaskResponse,
+    PRIORITY_FALLBACK_COLOR, PULL_REQUEST_CHECKS_POLL_MS, PULL_REQUEST_CHECKS_SHARED_READ_MS,
+    PULL_REQUEST_CHECKS_TIMEOUT_MS, PULL_REQUEST_PROBLEMS_TIMEOUT_MS, PullRequestCheckStatus,
+    RegisterPushResponse, SendUserMessageResponse, UPLOAD_ATTACHMENT_MAX_BYTES,
+    UPLOAD_IDS_PER_REQUEST_MAX, UPLOAD_PIECE_MAX_BYTES, UploadAttachmentResponse,
+    UploadDiscardResponse, UploadPasteResponse, parse_capability_request_payload,
     parse_command_terminal_earlier_response, parse_command_terminal_start_response,
     parse_pause_session_response, parse_pull_request_checks_response, parse_read_board_response,
     parse_read_diff_response, parse_read_stream_response, parse_register_push_request,
@@ -77,12 +79,16 @@ fn parse(name: &str, value: &Value) -> Parsed {
         "parseCommandTerminalEarlierResponsePayload" => {
             checked(parse_command_terminal_earlier_response(value))
         }
-        "parseCommandTerminalStartResponsePayload" => checked(parse_command_terminal_start_response(value)),
+        "parseCommandTerminalStartResponsePayload" => {
+            checked(parse_command_terminal_start_response(value))
+        }
         "parseCommandTerminalWire" => checked(parse_command_terminal(value)),
         "parseDiffFileContentWire" => checked(parse_diff_file_content(value)),
         "parseDiffFileListWire" => checked(parse_diff_file_list(value)),
         "parsePauseSessionResponsePayload" => checked(parse_pause_session_response(value)),
-        "parsePullRequestChecksResponsePayload" => checked(parse_pull_request_checks_response(value)),
+        "parsePullRequestChecksResponsePayload" => {
+            checked(parse_pull_request_checks_response(value))
+        }
         "parsePushClearEntries" => always(parse_push_clear_entries(value)),
         "parsePushClearPlaintext" => checked(parse_push_clear_plaintext(value)),
         "parsePushEnvelopePlaintext" => checked(parse_push_envelope_plaintext(value)),
@@ -104,9 +110,13 @@ fn parse(name: &str, value: &Value) -> Parsed {
         "parseTranscriptWindowResponsePayload" => checked(parse_transcript_window_response(value)),
         "parseUnsavedWorkRefusalPayload" => checked(parse_unsaved_work_refusal(Some(value))),
         "parseUploadAttachmentBeginResponsePayload" => checked(parse_upload_begin_response(value)),
-        "parseUploadAttachmentFinishResponsePayload" => checked(parse_upload_finish_response(value)),
+        "parseUploadAttachmentFinishResponsePayload" => {
+            checked(parse_upload_finish_response(value))
+        }
         "parseUploadAttachmentPieceResponsePayload" => checked(parse_upload_piece_response(value)),
-        "parseUploadAttachmentStatusResponsePayload" => checked(parse_upload_status_response(value)),
+        "parseUploadAttachmentStatusResponsePayload" => {
+            checked(parse_upload_status_response(value))
+        }
         _ => panic!("no parser is named {name}"),
     }
 }
@@ -151,14 +161,20 @@ fn same(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Number(left), Value::Number(right)) => left.as_f64() == right.as_f64(),
         (Value::Array(left), Value::Array(right)) => {
-            left.len() == right.len() && left.iter().zip(right).all(|(left, right)| same(left, right))
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left, right)| same(left, right))
         }
         (Value::Object(left), Value::Object(right)) => {
             left.len() == right.len()
                 && left
                     .iter()
                     .zip(right)
-                    .all(|((left_key, left), (right_key, right))| left_key == right_key && same(left, right))
+                    .all(|((left_key, left), (right_key, right))| {
+                        left_key == right_key && same(left, right)
+                    })
         }
         _ => left == right,
     }
@@ -296,10 +312,14 @@ fn errors_come_in_the_originals_order() {
 #[test]
 fn a_push_registration_does_not_show_its_token_or_key() {
     let key = "A".repeat(43);
-    let request = json!({ "action": "register", "expoPushToken": "the-token", "pushKeyBase64": key });
+    let request =
+        json!({ "action": "register", "expoPushToken": "the-token", "pushKeyBase64": key });
     let shown = format!("{:?}", parse_register_push_request(&request).unwrap());
     assert!(shown.contains("Register"));
-    assert!(!shown.contains("the-token") && !shown.contains(&key), "{shown}");
+    assert!(
+        !shown.contains("the-token") && !shown.contains(&key),
+        "{shown}"
+    );
 }
 
 #[test]

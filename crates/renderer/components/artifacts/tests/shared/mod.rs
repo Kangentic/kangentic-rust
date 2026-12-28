@@ -127,9 +127,15 @@ impl FakeWindow {
     /// Tells who follows this message of the main process.
     pub fn push(&self, channel: &str, change: &Value) {
         let followers = self.followers.borrow().clone();
-        for (_, hear) in followers.iter().filter(|(followed, _)| *followed == channel) {
+        for (_, hear) in followers
+            .iter()
+            .filter(|(followed, _)| *followed == channel)
+        {
             let change = change.clone();
-            hear.borrow_mut()(RawUpdate::Change { revision: 1, change });
+            hear.borrow_mut()(RawUpdate::Change {
+                revision: 1,
+                change,
+            });
         }
     }
 }
@@ -164,7 +170,11 @@ impl CoreLink for LinkTo {
             .map(|params| params.values().cloned().collect())
             .unwrap_or_default();
         let answer: Answer<Value> = self.0.call(method_of(name), Value::Array(given));
-        Box::pin(async move { answer.await.map_err(|error| Failure::new("Error", error.message)) })
+        Box::pin(async move {
+            answer
+                .await
+                .map_err(|error| Failure::new("Error", error.message))
+        })
     }
 
     fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following {
@@ -200,10 +210,13 @@ impl Window for FakeWindow {
 
     fn current_project(&self) -> Option<OpenProject> {
         let projects = self.projects.get();
-        projects.current_project.as_ref().map(|project| OpenProject {
-            id: project.id.clone(),
-            path: project.path.clone(),
-        })
+        projects
+            .current_project
+            .as_ref()
+            .map(|project| OpenProject {
+                id: project.id.clone(),
+                path: project.path.clone(),
+            })
     }
 
     fn add_toast(&self, toast: Toast) {
@@ -215,7 +228,9 @@ impl Window for FakeWindow {
     }
 
     fn report_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
-        self.asked.borrow_mut().push(("report", json!([area, operation])));
+        self.asked
+            .borrow_mut()
+            .push(("report", json!([area, operation])));
     }
 
     fn describe_error(&self, error: &CaughtError) -> String {
@@ -417,7 +432,8 @@ pub struct FakePopOut(pub Cell<bool>);
 
 impl PopOutPage for FakePopOut {
     fn window_start(&self) -> kangentic_artifact_viewer::bridge::window_start::WindowStart {
-        let mut start = kangentic_artifact_viewer::bridge::window_start::WindowStart::read::<&str>(&[]);
+        let mut start =
+            kangentic_artifact_viewer::bridge::window_start::WindowStart::read::<&str>(&[]);
         if self.0.get() {
             let descriptor = json!({ "kind": "task-detail", "params": { "projectId": "p1", "taskId": "t1", "taskDisplayId": 1, "taskTitle": "" } });
             start.pop_out = Some(serde_json::from_value(descriptor).unwrap());
@@ -521,7 +537,9 @@ impl TypingPage for FakeTyping {
         let (id, every) = (self.next(), f64::from(milliseconds));
         let next = self.now.get() + every;
         let call = Rc::from(call);
-        self.timers.borrow_mut().insert(id, Repeats { every, next, call });
+        self.timers
+            .borrow_mut()
+            .insert(id, Repeats { every, next, call });
         let timers = self.timers.clone();
         Subscription::new(move || {
             let ended = timers.borrow_mut().shift_remove(&id);
@@ -564,7 +582,10 @@ fn shown_lanes(swimlanes: &[Shared<Swimlane>]) -> Vec<&Shared<Swimlane>> {
 fn signature(swimlanes: &[Shared<Swimlane>]) -> String {
     let or_empty = |value: &Option<String>| value.clone().unwrap_or_default();
     let lanes = shown_lanes(swimlanes).into_iter().map(|lane| {
-        let permission_mode = lane.permission_mode.as_ref().map(|mode| mode.as_str().to_owned());
+        let permission_mode = lane
+            .permission_mode
+            .as_ref()
+            .map(|mode| mode.as_str().to_owned());
         [
             lane.id.clone(),
             lane.name.clone(),
@@ -640,7 +661,11 @@ impl Elsewhere for FakeElsewhere {
     }
 
     fn is_arrival_claimed(&self, session_id: &str) -> bool {
-        self.window.claimed.borrow().iter().any(|id| id == session_id)
+        self.window
+            .claimed
+            .borrow()
+            .iter()
+            .any(|id| id == session_id)
     }
 
     fn fit_textarea(&self, area: &web_sys::HtmlTextAreaElement) {
@@ -664,11 +689,18 @@ impl Elsewhere for FakeElsewhere {
         let (swimlanes, tasks) = use_store(&self.board, |board| {
             (board.swimlanes.clone(), board.tasks.clone())
         });
-        let project = use_store(&self.window.projects, |projects| projects.current_project.clone());
-        let (config, completed) = use_store(self.configs.store(), |configs| {
-            (configs.config.clone(), configs.onboarding_steps_completed.clone())
+        let project = use_store(&self.window.projects, |projects| {
+            projects.current_project.clone()
         });
-        let recorded = project.as_ref().and_then(|project| completed.get(&project.id));
+        let (config, completed) = use_store(self.configs.store(), |configs| {
+            (
+                configs.config.clone(),
+                configs.onboarding_steps_completed.clone(),
+            )
+        });
+        let recorded = project
+            .as_ref()
+            .and_then(|project| completed.get(&project.id));
         let baseline = project.as_ref().and_then(|project| {
             let baseline = config.onboarding_baseline.as_ref()?.get(&project.id)?;
             Some((project, baseline))
@@ -750,7 +782,10 @@ impl FakeApp {
             reasons: Rc::new(ReasonStarts::default()),
         };
         let typing = Rc::new(FakeTyping::default());
-        let (storage, pop_out) = (Rc::new(FakeStorage::default()), Rc::new(FakePopOut::default()));
+        let (storage, pop_out) = (
+            Rc::new(FakeStorage::default()),
+            Rc::new(FakePopOut::default()),
+        );
         let board: Store<BoardState> = Store::default();
         let elsewhere = Rc::new(FakeElsewhere {
             window: window.clone(),
@@ -828,9 +863,12 @@ impl Queue {
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         for _ in 0..30 {
             let work = self.0.take();
-            let unfinished = work
-                .into_iter()
-                .filter_map(|mut work| work.as_mut().poll(&mut context).is_pending().then_some(work));
+            let unfinished = work.into_iter().filter_map(|mut work| {
+                work.as_mut()
+                    .poll(&mut context)
+                    .is_pending()
+                    .then_some(work)
+            });
             let unfinished: Vec<_> = unfinished.collect();
             self.0.borrow_mut().splice(0..0, unfinished);
         }

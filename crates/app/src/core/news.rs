@@ -21,7 +21,8 @@ use kangentic_config::disk::LocalDisk;
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_startup::announcements::{
-    ANNOUNCEMENTS_URL_VARIABLE, Announcements, AnnouncementsOutside, AnnouncementsSettings, FETCH_TIMEOUT,
+    ANNOUNCEMENTS_URL_VARIABLE, Announcements, AnnouncementsOutside, AnnouncementsSettings,
+    FETCH_TIMEOUT,
 };
 use kangentic_startup::quit::QuitCause;
 use kangentic_startup::running::updates::updater_deps;
@@ -160,7 +161,11 @@ impl AgentActivitySource for NobodyWorks {
     }
 }
 
-async fn ask(http: &dyn Http, request: HttpRequest, limit: Duration) -> Result<JsonAnswer, BoardError> {
+async fn ask(
+    http: &dyn Http,
+    request: HttpRequest,
+    limit: Duration,
+) -> Result<JsonAnswer, BoardError> {
     let answer = fetch(http, request, limit).await?;
     if answer.is_ok() {
         Ok(JsonAnswer::Json(answer.json()?))
@@ -208,7 +213,8 @@ impl UpdaterOutside for Outside {
 
     fn folder_entries(&self, path: &str) -> Option<Vec<String>> {
         let entries = std::fs::read_dir(path).ok()?;
-        let names = entries.map(|entry| Some(entry.ok()?.file_name().to_string_lossy().into_owned()));
+        let names =
+            entries.map(|entry| Some(entry.ok()?.file_name().to_string_lossy().into_owned()));
         names.collect()
     }
 

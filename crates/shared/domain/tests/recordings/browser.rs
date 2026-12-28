@@ -105,7 +105,10 @@ fn reads_a_profiles_folder_name() {
     each_case("parse-kng-partition-dir", |case| {
         let name: String = case.argument(0);
         let parsed = parse_kng_partition_dir(&name).map(|parsed| match parsed {
-            ParsedPartitionDir::Task { project_id, task_id } => {
+            ParsedPartitionDir::Task {
+                project_id,
+                task_id,
+            } => {
                 json!({ "kind": "task", "projectId": project_id, "taskId": task_id })
             }
             ParsedPartitionDir::Identity { project_id } => {
@@ -136,7 +139,10 @@ fn allows_addresses_by_scheme() {
     each_case("is-allowed-external-url", |case| {
         let schemes: Vec<String> = case.argument(1);
         let schemes: Vec<&str> = schemes.iter().map(String::as_str).collect();
-        case.assert_returns(&is_allowed_external_url(&case.argument::<String>(0), &schemes));
+        case.assert_returns(&is_allowed_external_url(
+            &case.argument::<String>(0),
+            &schemes,
+        ));
     });
 }
 

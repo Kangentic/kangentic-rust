@@ -67,7 +67,11 @@ struct FakeSessions {
 
 impl DictationSessions for FakeSessions {
     fn is_active(&self, id: &str) -> bool {
-        self.active.lock().unwrap().iter().any(|active| active == id)
+        self.active
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|active| active == id)
     }
 
     fn cancel(&self, id: &str) {
@@ -99,7 +103,10 @@ impl FakeSessions {
 
 fn setup() -> (Arc<FakeSessions>, Arc<SessionOwners<FakeWindow>>) {
     let sessions = Arc::new(FakeSessions::default());
-    (Arc::clone(&sessions), Arc::new(SessionOwners::new(sessions)))
+    (
+        Arc::clone(&sessions),
+        Arc::new(SessionOwners::new(sessions)),
+    )
 }
 
 /// Starts a session at once, and gives the answer as the window gets it.
@@ -206,7 +213,10 @@ async fn a_window_that_goes_away_ends_its_sessions() {
         Ok::<_, String>(sessions.begin("d3"))
     };
     let outcome = owners.start(&pop_out, begin).await.unwrap();
-    assert!(matches!(outcome, DictationStartOutcome::DictationStartResult(_)));
+    assert!(matches!(
+        outcome,
+        DictationStartOutcome::DictationStartResult(_)
+    ));
     assert_eq!(sessions.cancelled(), ["d1", "d2", "d0", "d3"]);
 }
 

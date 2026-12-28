@@ -28,7 +28,10 @@ fn ConfigChangeDialog(
     let (project_name, is_cross_project) = use_store(page.projects.store(), move |state| {
         let project = state.project(&project_id);
         let is_cross_project = state.current_id() != Some(project_id.as_str());
-        (project.map(|project| project.name.clone()), is_cross_project)
+        (
+            project.map(|project| project.name.clone()),
+            is_cross_project,
+        )
     });
     let message = match project_name {
         _ if !is_cross_project => {
@@ -63,7 +66,10 @@ fn with_element(text: &str, inside: impl Fn(String) -> Element) -> Element {
         Piece::Text(text) => rsx! {
             {text}
         },
-        Piece::Element { name, inside: within } if name == "0" => inside(text_inside(within)),
+        Piece::Element {
+            name,
+            inside: within,
+        } if name == "0" => inside(text_inside(within)),
         Piece::Element { inside: within, .. } => rsx! {
             {text_inside(within)}
         },
@@ -135,7 +141,10 @@ fn MoveConfirmMessage(
 #[component]
 fn DoneConfirmMessage(pending: Shared<PendingDoneConfirm>) -> Element {
     let changes = &pending.changes;
-    let (files, commits) = (changes.uncommitted_file_count, changes.unpushed_commit_count);
+    let (files, commits) = (
+        changes.uncommitted_file_count,
+        changes.unpushed_commit_count,
+    );
     let branch = changes
         .current_branch
         .clone()

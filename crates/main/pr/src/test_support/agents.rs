@@ -29,7 +29,8 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{BackgroundCallRepository, RecordBackgroundCallInput};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{
-    AgentCallUsage, AgentCapabilities, AnswerCapabilities, Number, Session, SessionRecord, SwimlaneRole, Task,
+    AgentCallUsage, AgentCapabilities, AnswerCapabilities, Number, Session, SessionRecord,
+    SwimlaneRole, Task,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::agent_app::Background;
@@ -79,7 +80,9 @@ impl AgentSessions for Agents {
     }
 
     fn agent_name(&self, session_id: &str) -> Option<String> {
-        self.0.session(session_id)["agent"].as_str().map(str::to_owned)
+        self.0.session(session_id)["agent"]
+            .as_str()
+            .map(str::to_owned)
     }
 
     fn command_folder(&self, _session_id: &str) -> Option<String> {
@@ -94,7 +97,12 @@ impl AgentSessions for Agents {
         panic!("nothing here asks for the mode")
     }
 
-    fn agent_launched(&self, session_id: &str, _: f64, _: &AbortSignal) -> LocalBoxFuture<'static, bool> {
+    fn agent_launched(
+        &self,
+        session_id: &str,
+        _: f64,
+        _: &AbortSignal,
+    ) -> LocalBoxFuture<'static, bool> {
         match self.0.session(session_id)["launches"].as_bool() {
             Some(has_launched) => Box::pin(async move { has_launched }),
             None => Box::pin(std::future::pending()),
@@ -109,7 +117,10 @@ impl AgentSessions for Agents {
         Box::pin(async { true })
     }
 
-    fn read_pending_draft(&self, _: &str) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
+    fn read_pending_draft(
+        &self,
+        _: &str,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
         panic!("no agent gets this far")
     }
 
@@ -169,7 +180,8 @@ impl TerminalPaste for Agents {
             options.clearance_timeout_ms.map(Number::new),
             options.verifier.is_some(),
         ]);
-        self.0.note(format!("submit to {session_id} {told} {content}"));
+        self.0
+            .note(format!("submit to {session_id} {told} {content}"));
         let outcome: Result<(), Failure> = match self.0.paste_fails.as_deref() {
             None => Ok(()),
             Some("timeout") => Err(PasteTimedOut.into()),
@@ -302,7 +314,11 @@ impl CallRecords for Agents {
 }
 
 impl BackgroundAccounts for Agents {
-    fn for_run<'a>(&'a self, _: &'a str, _: &'a str) -> LocalBoxFuture<'a, Option<BackgroundRunAccount>> {
+    fn for_run<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> LocalBoxFuture<'a, Option<BackgroundRunAccount>> {
         let account = self.0.helper["account"] == true;
         let account = account.then(|| BackgroundRunAccount {
             id: "two".to_owned(),
@@ -429,7 +445,10 @@ impl AnswerAgent for Helper {
             account
         ]);
         Box::pin(async move {
-            let reply = self.world.answer(format!("helper {told} {}", run.prompt)).await;
+            let reply = self
+                .world
+                .answer(format!("helper {told} {}", run.prompt))
+                .await;
             let reply = reply.map_err(|error| -> Failure { error.to_string().into() })?;
             Ok(reply["says"].as_str().unwrap().to_owned())
         })
@@ -442,7 +461,8 @@ impl AnswerAgent for Helper {
 
 /// `agentRegistry.get(name)?.getSubmissionVerifier?.('paste')`
 fn paste_verifier_of(agent: &str) -> Option<CommandVerifier> {
-    (agent == "helper").then(|| -> CommandVerifier { Rc::new(|_, _, _| Box::pin(async { Ok(true) })) })
+    (agent == "helper")
+        .then(|| -> CommandVerifier { Rc::new(|_, _, _| Box::pin(async { Ok(true) })) })
 }
 
 /// What sends messages to the agents of a board.
@@ -483,7 +503,17 @@ pub(crate) fn delivery_of(world: &Arc<BoardWorld>) -> AgentDelivery {
 pub(crate) fn drafts_of(world: &Arc<BoardWorld>, actions: GitActions) -> DraftWriter {
     let agents = Rc::new(Agents(Arc::clone(world)));
     let timers = Rc::new(Timers::new(agents.clone()));
-    let calls = BackgroundCalls::new(agents.clone(), agents.clone(), Rc::new(SystemStamps), timers);
-    let agent = AutomationAgent::new(agents.clone(), agents.clone(), agents.clone(), calls.clone());
+    let calls = BackgroundCalls::new(
+        agents.clone(),
+        agents.clone(),
+        Rc::new(SystemStamps),
+        timers,
+    );
+    let agent = AutomationAgent::new(
+        agents.clone(),
+        agents.clone(),
+        agents.clone(),
+        calls.clone(),
+    );
     DraftWriter::new(actions, Rc::new(agent), agents, calls)
 }

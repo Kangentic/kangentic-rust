@@ -581,7 +581,11 @@ pub enum GitResolveRefResult {
 
 /// The checkout a git action runs in.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum GitActionTarget {
     Task { task_id: String },
     Terminal { slot: String },
@@ -612,7 +616,11 @@ string_enum! {
 
 /// How a git action ended.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "outcome", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "outcome",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum GitActionResult {
     Done {
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -808,8 +816,7 @@ mod tests {
     /// Not recorded: the original sends a `Uint8Array` and never writes one as JSON.
     #[test]
     fn carries_the_bytes_of_an_image() {
-        let text =
-            r#"{"original":null,"modified":{"kind":"bytes","size":3,"bytes":"+/8A","fingerprint":"a"}}"#;
+        let text = r#"{"original":null,"modified":{"kind":"bytes","size":3,"bytes":"+/8A","fingerprint":"a"}}"#;
         let read: GitImageContentResult = serde_json::from_str(text).unwrap();
         assert_eq!(
             read.modified,

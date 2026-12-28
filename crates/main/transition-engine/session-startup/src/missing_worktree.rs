@@ -5,7 +5,8 @@ use kangentic_agent_common::files::Files;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_db_repositories::{RepositoryError, TaskRepository};
 use kangentic_shared_types::{
-    AgentProjectExecutionMode, AppConfig, DEFAULT_AGENT, Swimlane, Task, TaskUpdateInput, WorktreeSkipReason,
+    AgentProjectExecutionMode, AppConfig, DEFAULT_AGENT, Swimlane, Task, TaskUpdateInput,
+    WorktreeSkipReason,
 };
 use kangentic_transition_engine::project_rows::ProjectRows;
 
@@ -17,7 +18,11 @@ use super::task_update::no_change;
 pub trait StartupWorktrees {
     /// `(await backend.worktreeOwnership(cwd, owner)) === 'not-ours'`, on the host the folder is on. No for a folder on
     /// this computer.
-    fn is_taken<'a>(&'a self, cwd: &'a str, task: &'a Task) -> LocalBoxFuture<'a, Result<bool, Caught>>;
+    fn is_taken<'a>(
+        &'a self,
+        cwd: &'a str,
+        task: &'a Task,
+    ) -> LocalBoxFuture<'a, Result<bool, Caught>>;
 
     /// `worktreeSkipBeforeBase(..) === null`: nothing keeps the task from getting a worktree of its own.
     fn may_have_worktree<'a>(
@@ -51,7 +56,10 @@ pub async fn demote_missing_worktree(
     task: &Task,
     project_path: &str,
 ) -> Result<(), RepositoryError> {
-    let branch = task.branch_name.as_deref().filter(|branch| !branch.is_empty());
+    let branch = task
+        .branch_name
+        .as_deref()
+        .filter(|branch| !branch.is_empty());
     let sha = match branch {
         Some(branch) => worktrees.local_branch_sha(project_path, branch).await,
         None => None,
@@ -81,22 +89,31 @@ impl StartupParts {
         config: &AppConfig,
     ) -> Result<Option<bool>, StartupError> {
         let state = || -> Result<_, StartupError> {
-            let row = self
-                .rows
-                .read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(&task.id))?;
+            let row = self.rows.read(|connection, stamps| {
+                TaskRepository::new(connection, stamps).get_by_id(&task.id)
+            })?;
             let row = row.map(|task| (task.swimlane_id, task.session_id, task.worktree_path));
             let has_session = self.sessions.has_session_for_task(&task.id);
-            Ok((row, has_session, self.app.is_board_spawn_in_flight(&task.id)))
+            Ok((
+                row,
+                has_session,
+                self.app.is_board_spawn_in_flight(&task.id),
+            ))
         };
         let before = state()?;
-        let (worktrees, default_agent) = (&*self.worktrees, project.defaults.default_agent.as_deref());
-        let can = can_recreate_worktree(worktrees, task, lane, default_agent, &project.path, config).await;
+        let (worktrees, default_agent) =
+            (&*self.worktrees, project.defaults.default_agent.as_deref());
+        let can =
+            can_recreate_worktree(worktrees, task, lane, default_agent, &project.path, config)
+                .await;
         Ok((state()? == before).then_some(can))
     }
 }
 
 fn worktree_of(task: &Task) -> Option<&str> {
-    task.worktree_path.as_deref().filter(|path| !path.is_empty())
+    task.worktree_path
+        .as_deref()
+        .filter(|path| !path.is_empty())
 }
 
 /// `task.worktree_path || projectPath`
@@ -121,5 +138,7 @@ pub async fn can_recreate_worktree(
         return false;
     }
     let is_enabled = config.git.worktrees_enabled;
-    worktrees.may_have_worktree(task, project_path, is_enabled).await
+    worktrees
+        .may_have_worktree(task, project_path, is_enabled)
+        .await
 }

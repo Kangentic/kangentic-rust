@@ -88,11 +88,21 @@ impl ColumnStopJudgment<'_> {
         work: impl FnOnce(&AutomationRunRepository<'_>) -> Result<T, RepositoryError>,
     ) -> Result<T, Failure> {
         let connection = self.databases.get(self.project_id)?;
-        Ok(work(&AutomationRunRepository::new(&connection, self.stamps))?)
+        Ok(work(&AutomationRunRepository::new(
+            &connection,
+            self.stamps,
+        ))?)
     }
 
-    fn stop(&self, cause: ColumnStopCause, reason: &str, call_id: Option<&str>) -> Result<(), Failure> {
-        self.with_runs(|runs| runs.record_column_stop(self.task_id, self.swimlane_id, cause, reason, call_id))
+    fn stop(
+        &self,
+        cause: ColumnStopCause,
+        reason: &str,
+        call_id: Option<&str>,
+    ) -> Result<(), Failure> {
+        self.with_runs(|runs| {
+            runs.record_column_stop(self.task_id, self.swimlane_id, cause, reason, call_id)
+        })
     }
 
     /// `clearReplyStop`
@@ -126,8 +136,9 @@ impl ColumnStopJudgment<'_> {
     /// When the runs cannot be read or written, or a part of the turn fails.
     pub async fn judge(&self) -> Result<(), Failure> {
         let turn = &self.turn;
-        let current =
-            self.with_runs(|runs| runs.column_stop(self.task_id, self.swimlane_id, self.visit_started_at))?;
+        let current = self.with_runs(|runs| {
+            runs.column_stop(self.task_id, self.swimlane_id, self.visit_started_at)
+        })?;
         let is_spent = current
             .as_ref()
             .is_some_and(|stop| stop.cause == ColumnStopCause::SpentRow);
@@ -216,7 +227,9 @@ impl ColumnStopJudgment<'_> {
                     .unwrap_or("The agent cannot continue until a person acts.");
                 self.stop(ColumnStopCause::Reply, reason, call_id.as_deref())
             }
-            Some(ConditionAnswer { reason, call_id, .. }) => {
+            Some(ConditionAnswer {
+                reason, call_id, ..
+            }) => {
                 let reason = reason.as_deref().unwrap_or("The agent can continue.");
                 self.clear(is_stopped, reason, call_id.as_deref())
             }

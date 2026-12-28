@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use kangentic_artifacts::picture::{
     BitmapOrder, BitmapShape, DecodedPicture, HeifDecoder, HeifImage, PictureError, PictureJob,
-    PictureLimits, PictureThreadError, PictureThreads, PictureWork, PictureWorker, RgbaPicture, Stop,
-    bitmap_picture, decode_heic, encode_png, fitted_size, is_heic, picture_to_png, png_that_fits, scale_down,
+    PictureLimits, PictureThreadError, PictureThreads, PictureWork, PictureWorker, RgbaPicture,
+    Stop, bitmap_picture, decode_heic, encode_png, fitted_size, is_heic, picture_to_png,
+    png_that_fits, scale_down,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -111,7 +112,13 @@ fn a_picture_is_fitted_to_its_longest_edge() {
 fn a_smaller_picture_has_the_averages() {
     for case in load("picture-scale-down") {
         let picture = case.argument::<HexPicture>(0).picture();
-        let scaled = scale_down(&picture, case.argument(1), case.argument(2), &Stop::default()).unwrap();
+        let scaled = scale_down(
+            &picture,
+            case.argument(1),
+            case.argument(2),
+            &Stop::default(),
+        )
+        .unwrap();
         case.assert_returns(&HexPicture::of(&scaled));
     }
 }
@@ -124,7 +131,11 @@ fn a_bitmap_gets_its_colors_back() {
             "bgra" => BitmapOrder::Bgra,
             _ => BitmapOrder::Rgba,
         };
-        let shape = BitmapShape { width, height, order };
+        let shape = BitmapShape {
+            width,
+            height,
+            order,
+        };
         let picture = bitmap_picture(case.argument::<HexPicture>(0).bytes(), shape);
         case.assert_result(&picture.map(|picture| HexPicture::of(&picture)));
     }
@@ -229,7 +240,10 @@ impl HeifDecoder for FakeDecoder {
             b'd' => FakeImage(2, 2, None),
             _ => FakeImage(3, 2, Some(red(3))),
         };
-        Some(vec![Box::new(image), Box::new(FakeImage(9, 2, Some(red(9))))])
+        Some(vec![
+            Box::new(image),
+            Box::new(FakeImage(9, 2, Some(red(9)))),
+        ])
     }
 }
 
@@ -240,9 +254,18 @@ fn an_heic_that_cannot_be_drawn_says_why() {
     let file = PictureError::File;
     assert_eq!(told(b"no ftyp box here"), file("The file is not an HEIC."));
     assert_eq!(told(b"\0\0\0\x18ftyphei"), file("The file is not an HEIC."));
-    assert_eq!(told(b"\0\0\0\x18ftypnone"), file("The HEIC could not be read."));
-    assert_eq!(told(b"\0\0\0\x18ftyp0000"), file("The HEIC holds no image."));
-    assert_eq!(told(b"\0\0\0\x18ftypzero"), file("The picture has no size."));
+    assert_eq!(
+        told(b"\0\0\0\x18ftypnone"),
+        file("The HEIC could not be read.")
+    );
+    assert_eq!(
+        told(b"\0\0\0\x18ftyp0000"),
+        file("The HEIC holds no image.")
+    );
+    assert_eq!(
+        told(b"\0\0\0\x18ftypzero"),
+        file("The picture has no size.")
+    );
     assert_eq!(
         told(b"\0\0\0\x18ftyplong"),
         file("The picture has more pixels than are drawn.")
@@ -278,7 +301,11 @@ struct Handed(Mutex<Sender<(PictureJob, Stop, Sender<Answer>)>>);
 impl PictureWork for Handed {
     fn run(&self, job: PictureJob, stop: &Stop) -> Answer {
         let (answer, answered) = channel();
-        self.0.lock().unwrap().send((job, stop.clone(), answer)).unwrap();
+        self.0
+            .lock()
+            .unwrap()
+            .send((job, stop.clone(), answer))
+            .unwrap();
         answered.recv().unwrap()
     }
 }
@@ -317,7 +344,10 @@ async fn each_way_a_thread_fails_has_its_error() {
     answer.send(Ok(picture(1))).unwrap();
     assert_eq!(done.await.unwrap(), Ok(picture(1)));
     for (sent, expected) in [
-        (PictureError::File("damaged"), PictureThreadError::Unreadable),
+        (
+            PictureError::File("damaged"),
+            PictureThreadError::Unreadable,
+        ),
         (PictureError::DoesNotFit, PictureThreadError::Failed),
     ] {
         let failed = decode(b"a");
@@ -406,20 +436,27 @@ async fn a_thread_that_takes_too_long_is_told_to_stop() {
 async fn the_real_work_makes_a_png_of_a_bitmap() {
     let decoder = Arc::new(FakeDecoder);
     let threads = PictureThreads::new(Arc::new(PictureWorker { decoder }), LONG, LONG);
-    let bitmap = vec![30, 20, 10, 255, 200, 100, 50, 255, 0, 0, 255, 255, 255, 0, 0, 255];
+    let bitmap = vec![
+        30, 20, 10, 255, 200, 100, 50, 255, 0, 0, 255, 255, 255, 0, 0, 255,
+    ];
     let shape = BitmapShape {
         width: 2,
         height: 2,
         order: BitmapOrder::Bgra,
     };
     let read = read_png(&threads.encode(bitmap, shape).await.unwrap());
-    let expected = [10, 20, 30, 255, 50, 100, 200, 255, 255, 0, 0, 255, 0, 0, 255, 255];
+    let expected = [
+        10, 20, 30, 255, 50, 100, 200, 255, 255, 0, 0, 255, 0, 0, 255, 255,
+    ];
     assert_eq!(
         (read.width, read.height, read.rgba.as_slice()),
         (2, 2, expected.as_slice())
     );
     let wrong = threads.encode(vec![0; 12], shape).await;
     assert_eq!(wrong, Err(PictureThreadError::Failed));
-    let decoded = threads.decode(b"\0\0\0\x18ftypheic".to_vec()).await.unwrap();
+    let decoded = threads
+        .decode(b"\0\0\0\x18ftypheic".to_vec())
+        .await
+        .unwrap();
     assert_eq!((decoded.width, decoded.height), (3, 2));
 }

@@ -9,7 +9,9 @@ use kangentic_boards_shared::error::{BoardError, ServiceError};
 use kangentic_boards_shared::outside::{Clock, Fetched, Http, HttpRequest, fetch};
 use kangentic_boards_shared::shared::service_parts::ServiceParts;
 use kangentic_boards_shared::shared::sign_in_renewal::is_sign_in_renewal_due;
-use kangentic_boards_shared::shared::site_credential_store::{SiteCredential, SiteCredentialStore, Sites};
+use kangentic_boards_shared::shared::site_credential_store::{
+    SiteCredential, SiteCredentialStore, Sites,
+};
 use kangentic_shared_domain::js::parse_date;
 use kangentic_shared_types::{JiraConnectMethod, JiraDeployment, Secret};
 use serde::{Deserialize as _, Serialize};
@@ -95,7 +97,8 @@ impl SiteCredential for JiraCredential {
 /// `holdsGrant`
 fn holds_grant(credential: Option<&JiraCredential>, refresh_token: Option<&Secret>) -> bool {
     credential.is_some_and(|credential| {
-        credential.method == JiraConnectMethod::Oauth && credential.refresh_token.as_ref() == refresh_token
+        credential.method == JiraConnectMethod::Oauth
+            && credential.refresh_token.as_ref() == refresh_token
     })
 }
 
@@ -111,7 +114,9 @@ pub(super) struct JiraTokens {
 /// last date there is fails with an error of its own.
 pub(super) fn parse_token_answer(text: &str, now: i64) -> Result<Option<JiraTokens>, BoardError> {
     let answer = parse_json(text).unwrap_or_default();
-    let lifetime = answer["expires_in"].as_f64().filter(|seconds| *seconds > 0.0);
+    let lifetime = answer["expires_in"]
+        .as_f64()
+        .filter(|seconds| *seconds > 0.0);
     let (Some(access_token), Some(refresh_token), Some(lifetime)) = (
         filled(&answer["access_token"]),
         filled(&answer["refresh_token"]),
@@ -122,7 +127,8 @@ pub(super) fn parse_token_answer(text: &str, now: i64) -> Result<Option<JiraToke
     Ok(Some(JiraTokens {
         access_token: Secret(access_token.to_owned()),
         refresh_token: Secret(refresh_token.to_owned()),
-        expires_at: to_iso_string((now as f64 + lifetime * 1000.0) as i64).ok_or_else(invalid_time)?,
+        expires_at: to_iso_string((now as f64 + lifetime * 1000.0) as i64)
+            .ok_or_else(invalid_time)?,
     }))
 }
 
@@ -130,7 +136,10 @@ pub(super) fn parse_token_answer(text: &str, now: i64) -> Result<Option<JiraToke
 fn oauth_error_code(text: &str) -> Option<String> {
     let body = parse_json(text).ok()?;
     let code = filled(&body["error"])?;
-    let is_code = code.len() <= 64 && code.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_');
+    let is_code = code.len() <= 64
+        && code
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte == b'_');
     is_code.then(|| code.to_owned())
 }
 
@@ -161,9 +170,12 @@ async fn refresh_tokens(
     now: impl Fn() -> i64,
 ) -> Result<JiraTokens, BoardError> {
     let refresh_token = refresh_token.map_or("", |token| token.0.as_str());
-    let request = HttpRequest::post(REFRESH_URL, json!({ "refresh_token": refresh_token }).to_string())
-        .header("content-type", "application/json")
-        .header("accept", "application/json");
+    let request = HttpRequest::post(
+        REFRESH_URL,
+        json!({ "refresh_token": refresh_token }).to_string(),
+    )
+    .header("content-type", "application/json")
+    .header("accept", "application/json");
     let read = |answer: Fetched| Ok((answer.status, answer.is_ok(), answer.text()?));
     let answer = fetch(http, request, REFRESH_TIMEOUT).await.and_then(read);
     let (status, is_ok, text) = answer.map_err(|error| {
@@ -247,7 +259,8 @@ impl JiraAccounts {
         force: bool,
         now: Option<i64>,
     ) -> Result<JiraCredential, BoardError> {
-        if credential.method != JiraConnectMethod::Oauth || (!force && !self.needs_refresh(&credential, now))
+        if credential.method != JiraConnectMethod::Oauth
+            || (!force && !self.needs_refresh(&credential, now))
         {
             return Ok(credential);
         }
@@ -276,7 +289,9 @@ impl JiraAccounts {
         let stored = self.stored(&site).await;
         let unsaved = lock(&self.unsaved).get(&site).cloned();
         let live = match unsaved {
-            Some(unsaved) if holds_grant(stored.as_ref(), unsaved.stored_refresh_token.as_ref()) => {
+            Some(unsaved)
+                if holds_grant(stored.as_ref(), unsaved.stored_refresh_token.as_ref()) =>
+            {
                 Some(unsaved.renewed)
             }
             _ => stored.clone(),
@@ -294,7 +309,10 @@ impl JiraAccounts {
             Some(stored) => stored.refresh_token,
             None => current.refresh_token.clone(),
         };
-        let tokens = refresh_tokens(&*self.http, current.refresh_token.as_ref(), || self.now(now)).await?;
+        let tokens = refresh_tokens(&*self.http, current.refresh_token.as_ref(), || {
+            self.now(now)
+        })
+        .await?;
         let renewed = JiraCredential {
             secret: tokens.access_token,
             refresh_token: Some(tokens.refresh_token),

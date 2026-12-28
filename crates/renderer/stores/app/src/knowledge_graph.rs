@@ -111,7 +111,10 @@ pub struct ChatTurn {
 
 impl ChatTurn {
     fn is_in_flight(&self) -> bool {
-        matches!(self.status, ChatTurnStatus::Finding | ChatTurnStatus::Answering)
+        matches!(
+            self.status,
+            ChatTurnStatus::Finding | ChatTurnStatus::Answering
+        )
     }
 }
 
@@ -340,8 +343,9 @@ impl KnowledgeGraph {
         if state.graph_open {
             return;
         }
-        let switches =
-            project_id.is_some() && state.project_id.is_some() && project_id != state.project_id.as_deref();
+        let switches = project_id.is_some()
+            && state.project_id.is_some()
+            && project_id != state.project_id.as_deref();
         if switches {
             if !state.thread.is_empty() {
                 self.end_chat();
@@ -366,7 +370,9 @@ impl KnowledgeGraph {
         if !state.has_turn_in_flight() {
             self.window().prewarm_answer(&KnowledgeGraphAnswerPrewarm {
                 chat_id,
-                project_id: project_id.map(str::to_owned).or_else(|| state.project_id.clone()),
+                project_id: project_id
+                    .map(str::to_owned)
+                    .or_else(|| state.project_id.clone()),
             });
         }
     }
@@ -629,7 +635,9 @@ impl KnowledgeGraph {
                 this.window()
                     .report_failure("knowledge_graph", "scope_snapshot", &error);
                 this.set(|state| {
-                    if state.scope_has(&project_id) && !state.scope_snapshots.contains_key(&project_id) {
+                    if state.scope_has(&project_id)
+                        && !state.scope_snapshots.contains_key(&project_id)
+                    {
                         state.put_scoped(&project_id, None);
                     }
                 });
@@ -643,17 +651,24 @@ impl KnowledgeGraph {
         })
     }
 
-    async fn take_scope_snapshot(&self, project_id: &str, from_push: bool) -> Result<(), CaughtError> {
+    async fn take_scope_snapshot(
+        &self,
+        project_id: &str,
+        from_push: bool,
+    ) -> Result<(), CaughtError> {
         let state = self.get();
-        let own = state.snapshot.clone().filter(|own| own.project_id == project_id);
+        let own = state
+            .snapshot
+            .clone()
+            .filter(|own| own.project_id == project_id);
         let held = state.scoped(project_id).or(own);
         let mut snapshot = self.read_snapshot(Some(project_id), held).await?;
         if !self.get().scope_has(project_id) {
             return Ok(());
         }
-        let build = snapshot
-            .clone()
-            .filter(|read| needs_first_build(read) && (!from_push || self.asked_rebuild(project_id)));
+        let build = snapshot.clone().filter(|read| {
+            needs_first_build(read) && (!from_push || self.asked_rebuild(project_id))
+        });
         let first_build = build.is_some();
         if let Some(read) = build {
             snapshot = Some(self.start_first_build(project_id, read).await);
@@ -791,11 +806,18 @@ impl KnowledgeGraph {
         Ok(())
     }
 
-    async fn read_snapshot(&self, project_id: Option<&str>, held: Held) -> Result<Held, CaughtError> {
+    async fn read_snapshot(
+        &self,
+        project_id: Option<&str>,
+        held: Held,
+    ) -> Result<Held, CaughtError> {
         let key = held
             .as_ref()
             .and_then(|held| held.projection_key.clone().flatten());
-        let wire = self.window().graph_snapshot(project_id, key.as_deref()).await?;
+        let wire = self
+            .window()
+            .graph_snapshot(project_id, key.as_deref())
+            .await?;
         if let FromWire::Snapshot(snapshot) =
             snapshot_from_wire(wire, held.as_ref()).map_err(|error| parse_error(&error))?
         {
@@ -835,7 +857,12 @@ impl KnowledgeGraph {
         }
     }
 
-    fn rebuild_if_stale(&self, project_id: &str, snapshot: Option<&GraphSnapshot>, from_push: bool) {
+    fn rebuild_if_stale(
+        &self,
+        project_id: &str,
+        snapshot: Option<&GraphSnapshot>,
+        from_push: bool,
+    ) {
         let Some(snapshot) = snapshot.filter(|snapshot| !snapshot.building) else {
             return;
         };
@@ -884,7 +911,9 @@ impl KnowledgeGraph {
                 doc_keys,
                 request_id,
             } if request_id == active => {
-                self.update_turn(&active, |turn| turn.searches.push(ChatSearch { query, doc_keys }));
+                self.update_turn(&active, |turn| {
+                    turn.searches.push(ChatSearch { query, doc_keys })
+                });
             }
             KnowledgeGraphAnswerStreamPush::Text { text, request_id } if request_id == active => {
                 self.update_turn(&active, |turn| {

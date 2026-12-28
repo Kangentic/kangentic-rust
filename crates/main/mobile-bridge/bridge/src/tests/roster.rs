@@ -78,7 +78,12 @@ fn take_step(store: &RosterStore, step: &[Value]) -> Value {
                 },
             )
         }
-        "grant" => store.set_capabilities(&identity, text(1), &verbs(&step[2]), level(&step[3]).unwrap()),
+        "grant" => store.set_capabilities(
+            &identity,
+            text(1),
+            &verbs(&step[2]),
+            level(&step[3]).unwrap(),
+        ),
         "rename" => store.set_display_name(&identity, text(1), text(2)),
         "mark" => store.mark_dev_rig(&identity, text(1), text(2)),
         "revoke" => store.revoke(&identity, text(1)),
@@ -89,7 +94,9 @@ fn take_step(store: &RosterStore, step: &[Value]) -> Value {
     };
     match result {
         Ok(roster) => shown(&roster),
-        Err(RosterError::Refused(error)) => json!({ "threw": "RefusalError", "message": error.to_string() }),
+        Err(RosterError::Refused(error)) => {
+            json!({ "threw": "RefusalError", "message": error.to_string() })
+        }
         Err(error) => json!({ "threw": "Error", "message": error.to_string() }),
     }
 }

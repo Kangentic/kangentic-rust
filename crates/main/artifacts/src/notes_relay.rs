@@ -9,7 +9,9 @@ use crate::artifacts::drawing_folder::drawing_folder_for;
 use crate::artifacts::outside::{ProjectDatabases, Projects};
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_types::{ArtifactNoteSender, Number, Task};
@@ -47,7 +49,11 @@ pub trait RelayDesigner: Send + Sync {
     fn is_up(&self, task_id: &str) -> bool;
 
     /// `designAgentSessionFor(context, projectId, taskId, 'send')`
-    fn session(&self, project_id: &str, task_id: &str) -> BoxFuture<'static, Result<Option<String>>>;
+    fn session(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> BoxFuture<'static, Result<Option<String>>>;
 }
 
 /// The Design agents of the running app.
@@ -66,7 +72,11 @@ impl RelayDesigner for AppDesigner {
         self.gateway.is_up(task_id)
     }
 
-    fn session(&self, project_id: &str, task_id: &str) -> BoxFuture<'static, Result<Option<String>>> {
+    fn session(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> BoxFuture<'static, Result<Option<String>>> {
         let agents = Arc::clone(&self.agents);
         let (project_id, task_id) = (project_id.to_owned(), task_id.to_owned());
         async move {
@@ -99,7 +109,12 @@ impl NotesRelay {
     ///
     /// # Errors
     /// When the Design agent cannot take it, or one that is up did not.
-    pub async fn relay(&self, project_id: &str, task: &Task, input: RelayedNotes) -> Result<RelayOutcome> {
+    pub async fn relay(
+        &self,
+        project_id: &str,
+        task: &Task,
+        input: RelayedNotes,
+    ) -> Result<RelayOutcome> {
         if let Some(refusal) = self.designer.refusal(project_id, &task.id)? {
             return Err(ArtifactError::Refused(refusal));
         }
@@ -126,7 +141,12 @@ impl NotesRelay {
                         Ok(TaskRepository::new(connection, &SystemStamps).get_by_id(&task_id)?)
                     })?;
                     Ok(task.map(|task| {
-                        drawing_folder_for(platform, &task.id, task.worktree_path.as_deref(), &project.path)
+                        drawing_folder_for(
+                            platform,
+                            &task.id,
+                            task.worktree_path.as_deref(),
+                            &project.path,
+                        )
                     }))
                 })
             },

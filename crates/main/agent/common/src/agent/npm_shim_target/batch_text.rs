@@ -97,7 +97,8 @@ pub(super) fn batch_commands_of(line: &str, depth: usize) -> (Vec<BatchCommand<'
 
 /// `batchWords(text)`
 pub(super) fn batch_words(text: &str) -> Vec<&str> {
-    static WORDS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#""[^"]*"|[&|()]+|[^\s"&|()]+"#, "g"));
+    static WORDS: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r#""[^"]*"|[&|()]+|[^\s"&|()]+"#, "g"));
     WORDS.all(text)
 }
 
@@ -182,9 +183,15 @@ pub(super) fn program_lines_of(lines: &[String]) -> Vec<ProgramLine<'_>> {
         .enumerate()
         .filter_map(|(index, line)| {
             let (before_arguments, _) = line.rsplit_once("%*")?;
-            let command = unquoted_commands_of(before_arguments).pop().unwrap_or_default();
+            let command = unquoted_commands_of(before_arguments)
+                .pop()
+                .unwrap_or_default();
             let runs = !COMMENT_LINE.is_match(line) && !NON_PROGRAM_COMMAND.is_match(command);
-            runs.then_some(ProgramLine { line, index, command })
+            runs.then_some(ProgramLine {
+                line,
+                index,
+                command,
+            })
         })
         .collect()
 }

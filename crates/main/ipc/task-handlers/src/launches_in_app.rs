@@ -15,7 +15,9 @@ use kangentic_ipc_helpers::owed_message_delivery::{OwedDelivery, OwedMessages};
 use kangentic_ipc_helpers::spawn_failure::{PreflightFailure, SpawnFailureStep};
 use kangentic_ipc_helpers::task_git::{EnsureOptions, TaskGit};
 use kangentic_ipc_helpers::task_profile::load_task_profile;
-use kangentic_shared_types::{AutomationTrigger, BoardProfile, LaunchStartPath, Project, Swimlane, Task};
+use kangentic_shared_types::{
+    AutomationTrigger, BoardProfile, LaunchStartPath, Project, Swimlane, Task,
+};
 use kangentic_transition_engine::transition_engine::{
     GroupColumns, SpawnOutcome, SpawnOverrides, StartOptions,
 };
@@ -68,7 +70,12 @@ impl AgentLaunches for AppLaunches {
         )
     }
 
-    fn overrides(&self, task: &Task, lane: Option<&Swimlane>, project: Option<&Project>) -> SpawnOverrides {
+    fn overrides(
+        &self,
+        task: &Task,
+        lane: Option<&Swimlane>,
+        project: Option<&Project>,
+    ) -> SpawnOverrides {
         let project = project.map(defaults_of);
         let resolved = resolve_spawn_overrides(task, lane, project.as_ref());
         SpawnOverrides {
@@ -81,7 +88,12 @@ impl AgentLaunches for AppLaunches {
         }
     }
 
-    fn condition_check(&self, project: &TaskProject, task: &Task, lane: &Swimlane) -> CheckConditions {
+    fn condition_check(
+        &self,
+        project: &TaskProject,
+        task: &Task,
+        lane: &Swimlane,
+    ) -> CheckConditions {
         let engine = self.spawns.engines.of(&project.id, project.path.as_deref());
         let (automations, asked) = (engine.automations, Rc::new((task.clone(), lane.clone())));
         Rc::new(move |rows, limits| {
@@ -138,7 +150,12 @@ impl AgentLaunches for AppLaunches {
             continuation_prompt: start.continuation_prompt,
             suppress_auto_command: start.suppress_auto_command,
             resumes_entry: true,
-            ..SpawnRequest::new(&project.id, project.path.as_deref(), start.task, start.to_lane)
+            ..SpawnRequest::new(
+                &project.id,
+                project.path.as_deref(),
+                start.task,
+                start.to_lane,
+            )
         };
         Box::pin(async move { spawns.spawn(request).await })
     }
@@ -151,7 +168,8 @@ impl AgentLaunches for AppLaunches {
         start_path: LaunchStartPath,
     ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let (autos, project_id) = (self.autos.clone(), project_id.to_owned());
-        let (task_id, title, swimlane_id) = (task.id.clone(), task.title.clone(), swimlane_id.to_owned());
+        let (task_id, title, swimlane_id) =
+            (task.id.clone(), task.title.clone(), swimlane_id.to_owned());
         let options = AutoSpawnOptions {
             explicit_start: true,
             start_path: Some(start_path),
@@ -214,6 +232,8 @@ impl OwedToAgents for OwedMessages {
 
 impl fmt::Debug for AppLaunches {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppLaunches").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppLaunches")
+            .finish_non_exhaustive()
     }
 }

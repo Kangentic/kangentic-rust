@@ -36,11 +36,15 @@ const COLLECTED: &[Message] = &[
     msg!(
         "When a cleanup of leftover task folders stops itself, how many folders and tasks it counted and a range for the newest folder's age (never their names)"
     ),
-    msg!("When the app's search file is missing, a range for how many of the app's packages are missing"),
+    msg!(
+        "When the app's search file is missing, a range for how many of the app's packages are missing"
+    ),
     msg!(
         "When the app holds many file handles, ranges for how many it held, of which kinds, and how long it had been running"
     ),
-    msg!("When a database write had to wait, a range for how long a background write held the database"),
+    msg!(
+        "When a database write had to wait, a range for how long a background write held the database"
+    ),
     msg!(
         "When the computer runs low on memory, ranges for how much the app, its agents and other programs were using"
     ),

@@ -1,6 +1,9 @@
 //! The open databases, over real files in a folder of the test's own, and the dialog over windows that only note
 //! what they are asked.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 use std::collections::VecDeque;
 use std::error::Error;
@@ -15,11 +18,13 @@ use std::time::Duration;
 
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{
-    ConnectionClosed, Databases, DialogWindows, GlobalDatabaseDialog, MessageBox, OpenError, ProjectAccess,
-    SoftDatabase, SoftlyOptions,
+    ConnectionClosed, Databases, DialogWindows, GlobalDatabaseDialog, MessageBox, OpenError,
+    ProjectAccess, SoftDatabase, SoftlyOptions,
 };
 use kangentic_config::disk::LocalDisk;
-use kangentic_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags, ShutdownState};
+use kangentic_config::outside::{
+    ErrorReports, HandledReport, ReportLevel, ReportTags, ShutdownState,
+};
 use kangentic_database::{DatabaseKind, SystemStamps};
 use kangentic_db_repositories::{GlobalDatabase, RepositoryError};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -44,7 +49,12 @@ fn paths(folder: &Path) -> AppPaths {
 }
 
 fn databases(folder: &Path, access: ProjectAccess) -> Databases {
-    Databases::new(paths(folder), Arc::new(LocalDisk), Arc::new(SystemStamps), access)
+    Databases::new(
+        paths(folder),
+        Arc::new(LocalDisk),
+        Arc::new(SystemStamps),
+        access,
+    )
 }
 
 fn app() -> App {
@@ -59,7 +69,9 @@ fn app() -> App {
         } else {
             "project"
         };
-        log.lock().unwrap().push(format!("{database} {}", step.word()));
+        log.lock()
+            .unwrap()
+            .push(format!("{database} {}", step.word()));
     })));
     App {
         folder,
@@ -95,13 +107,19 @@ fn a_database_is_opened_once_and_shared() {
     let app = app();
     {
         let first = app.databases.project("one").unwrap();
-        first.execute_batch("CREATE TEMP TABLE only_here (id)").unwrap();
+        first
+            .execute_batch("CREATE TEMP TABLE only_here (id)")
+            .unwrap();
         // The same thread gets it again while it holds it, and a temporary table shows it is the same one.
         let again = app.databases.project("one").unwrap();
-        again.execute_batch("INSERT INTO only_here VALUES (1)").unwrap();
+        again
+            .execute_batch("INSERT INTO only_here VALUES (1)")
+            .unwrap();
         assert_eq!(lanes(&again), 7);
         let global = app.databases.global().unwrap();
-        global.execute_batch("CREATE TEMP TABLE only_here (id)").unwrap();
+        global
+            .execute_batch("CREATE TEMP TABLE only_here (id)")
+            .unwrap();
     }
     app.databases
         .global()
@@ -164,7 +182,10 @@ fn a_file_that_is_no_database_is_told_once_and_tried_again() {
     assert_eq!(app.failures(), ["global pragma", "project pragma"]);
 
     let when_needed = app.databases.global_when_needed();
-    assert!(matches!(when_needed.connection(), Err(RepositoryError::Open(_))));
+    assert!(matches!(
+        when_needed.connection(),
+        Err(RepositoryError::Open(_))
+    ));
     fs::remove_file(&global).unwrap();
     let count: i64 = when_needed
         .connection()
@@ -179,7 +200,10 @@ fn a_folder_that_cannot_be_made_is_no_open_failure() {
     let app = app();
     fs::write(app.folder.path().join("data"), "in the way").unwrap();
     assert!(matches!(app.databases.global(), Err(OpenError::Folder(_))));
-    assert!(matches!(app.databases.project("one"), Err(OpenError::Folder(_))));
+    assert!(matches!(
+        app.databases.project("one"),
+        Err(OpenError::Folder(_))
+    ));
     assert!(app.failures().is_empty());
 }
 
@@ -234,8 +258,13 @@ fn a_guest_makes_nothing() {
 fn only_a_project_with_a_file_is_opened_for_a_stored_id() {
     let app = app();
     for id in ["gone", "../index", ""] {
-        assert!(app.databases.existing_project(id).unwrap().is_none(), "{id}");
-        let peeked = app.databases.peek_project(id, |_| Ok::<_, rusqlite::Error>(1));
+        assert!(
+            app.databases.existing_project(id).unwrap().is_none(),
+            "{id}"
+        );
+        let peeked = app
+            .databases
+            .peek_project(id, |_| Ok::<_, rusqlite::Error>(1));
         assert_eq!(peeked.unwrap(), None, "{id}");
     }
     assert!(!app.folder.path().join("data").exists());
@@ -256,12 +285,13 @@ fn a_peek_reads_the_file_as_it_is_and_closes_it() {
         .execute_batch("DROP TABLE task_issue_links")
         .unwrap();
     app.databases.close_project("one");
-    let read =
-        |connection: &Connection| connection.query_row("PRAGMA busy_timeout", [], |row| row.get::<_, i64>(0));
+    let read = |connection: &Connection| {
+        connection.query_row("PRAGMA busy_timeout", [], |row| row.get::<_, i64>(0))
+    };
     assert_eq!(app.databases.peek_project("one", read).unwrap(), Some(100));
-    let failed = app
-        .databases
-        .peek_project("one", |_| Err::<(), _>(rusqlite::Error::QueryReturnedNoRows));
+    let failed = app.databases.peek_project("one", |_| {
+        Err::<(), _>(rusqlite::Error::QueryReturnedNoRows)
+    });
     assert!(failed.is_err());
     assert!(app.databases.open_project_ids().is_empty());
     let file = app.project_file("one");
@@ -278,7 +308,9 @@ fn a_peek_follows_no_link() {
     fs::create_dir_all(app.databases.paths().config_dir()).unwrap();
     link_folder(&elsewhere.databases.paths().projects_dir(), &projects);
     assert!(app.project_file("one").exists());
-    let peeked = app.databases.peek_project("one", |_| Ok::<_, rusqlite::Error>(1));
+    let peeked = app
+        .databases
+        .peek_project("one", |_| Ok::<_, rusqlite::Error>(1));
     assert_eq!(peeked.unwrap(), None);
     assert!(app.databases.existing_project("one").unwrap().is_none());
 }
@@ -341,7 +373,11 @@ impl DialogWindows for Windows {
         parent: Option<&&'static str>,
         message: MessageBox,
     ) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        self.0.shown.lock().unwrap().push((parent.copied(), message));
+        self.0
+            .shown
+            .lock()
+            .unwrap()
+            .push((parent.copied(), message));
         tokio::task::yield_now().await;
         let press = self.0.presses.lock().unwrap().pop_front().unwrap();
         press.ok_or_else(|| io::Error::other("no display").into())
@@ -431,7 +467,10 @@ impl Screen {
 
     async fn notify(&self, parent: Option<&'static str>) {
         let error = self.app.databases.global().err().unwrap();
-        if let Some(work) = self.dialog.notify_unavailable(&error, "project:list", parent) {
+        if let Some(work) = self
+            .dialog
+            .notify_unavailable(&error, "project:list", parent)
+        {
             tokio::spawn(work).await.unwrap();
         }
     }
@@ -541,7 +580,9 @@ async fn a_retry_that_works_loads_the_list_again_and_lets_the_next_failure_speak
     assert_eq!(screen.shown()[0].0, Some("other"));
     assert_eq!(screen.asked(), ["list other"]);
 
-    let next = screen.dialog.notify_unavailable(&error, "project:list", None);
+    let next = screen
+        .dialog
+        .notify_unavailable(&error, "project:list", None);
     next.unwrap().await;
     assert_eq!(screen.asked(), ["list other", "quit"]);
 }
@@ -556,7 +597,10 @@ async fn a_dialog_that_cannot_be_shown_is_reported() {
         false,
     );
     screen.notify(Some("main")).await;
-    assert_eq!(*screen.reports.0.lock().unwrap(), ["db dialog_show no display"]);
+    assert_eq!(
+        *screen.reports.0.lock().unwrap(),
+        ["db dialog_show no display"]
+    );
     assert!(screen.asked().is_empty());
     let error = screen.dialog.ensure_readable().await.unwrap_err();
     assert_eq!(error.to_string(), "no display");

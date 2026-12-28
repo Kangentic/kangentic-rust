@@ -102,10 +102,17 @@ pub(crate) fn attempt_of(start_path: Option<LaunchStartPath>) -> &'static str {
 }
 
 pub(crate) fn start_path_of(session: &ManagedSession) -> &'static str {
-    session.start_path.unwrap_or(LaunchStartPath::Board).as_str()
+    session
+        .start_path
+        .unwrap_or(LaunchStartPath::Board)
+        .as_str()
 }
 
-pub(super) fn place_of(host_id: Option<&str>, target: Option<&StoredCliTarget>, shell: &str) -> LaunchPlace {
+pub(super) fn place_of(
+    host_id: Option<&str>,
+    target: Option<&StoredCliTarget>,
+    shell: &str,
+) -> LaunchPlace {
     if host_id.is_some() || matches!(target, Some(StoredCliTarget::StoredSshCliTarget(_))) {
         LaunchPlace::Ssh
     } else if target.is_some() || parse_wsl_shell_spec(shell).is_some() {
@@ -180,7 +187,8 @@ pub const fn is_user_setup_failure_class(output_class: LaunchOutputClass) -> boo
 /// `isLaunchRetryPointless(outputClass)`
 #[must_use]
 pub const fn is_launch_retry_pointless(output_class: LaunchOutputClass) -> bool {
-    is_user_setup_failure_class(output_class) || matches!(output_class, LaunchOutputClass::LineTooLong)
+    is_user_setup_failure_class(output_class)
+        || matches!(output_class, LaunchOutputClass::LineTooLong)
 }
 
 /// The sweep for agents that are gone ended it, so nobody stopped the agent.

@@ -54,7 +54,9 @@ where
         elapsed: page::now,
         now: js_sys::Date::now,
     });
-    let subscriber = tracing_subscriber::registry().with(log).with(walker.layer());
+    let subscriber = tracing_subscriber::registry()
+        .with(log)
+        .with(walker.layer());
     if tracing::subscriber::set_global_default(subscriber).is_err() {
         web_sys::console::warn_1(
             &"[devtools] The page has its log already, so the component tree stays empty.".into(),

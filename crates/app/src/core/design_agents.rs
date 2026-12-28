@@ -21,7 +21,9 @@ use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_artifacts::artifacts::design_guide_delivery::DesignGuideDeliveries;
 use kangentic_artifacts::delivery::guide_conversation_of;
 use kangentic_artifacts::publish::publisher::ArtifactPublisher;
-use kangentic_automations::turn_end::{OPENING_INPUT_WAIT_MS, OwnerTurns, TextObserver, TypedMessages};
+use kangentic_automations::turn_end::{
+    OPENING_INPUT_WAIT_MS, OwnerTurns, TextObserver, TypedMessages,
+};
 use kangentic_design_serve::DesignServes;
 use kangentic_design_serve::app_deps::{DesignServeApp, register_design_serve};
 use kangentic_ipc_handlers::browser_payload::CaptureRules;
@@ -230,16 +232,23 @@ impl DesignAgentSide {
             let agents = Arc::clone(&self.agents);
             events.on(kind, move |event| match event {
                 ManagerEvent::SessionChanged { session_id, .. }
-                | ManagerEvent::AgentSessionId { session_id, .. } => agents.session_changed(session_id),
+                | ManagerEvent::AgentSessionId { session_id, .. } => {
+                    agents.session_changed(session_id)
+                }
                 ManagerEvent::IdleTimeout { session_id, .. } => agents.idle_timeout(session_id),
-                ManagerEvent::SessionRemoved { session_id, session } => {
+                ManagerEvent::SessionRemoved {
+                    session_id,
+                    session,
+                } => {
                     agents.session_removed(session_id, Some(session));
                 }
                 ManagerEvent::TransientTurnEnded { session_id, .. } => {
                     agents.transient_turn_ended(session_id);
                 }
                 ManagerEvent::Activity {
-                    session_id, activity, ..
+                    session_id,
+                    activity,
+                    ..
                 } => agents.activity_changed(session_id, *activity),
                 ManagerEvent::Exit { session_id, .. } => agents.exited(session_id),
                 _ => {}
@@ -276,7 +285,9 @@ impl DesignAgentSide {
         let hear = |kind| {
             let (publisher, sessions) = (Arc::clone(publisher), Rc::downgrade(&live.side.manager));
             events.on(kind, move |event| match event {
-                ManagerEvent::ArtifactLinks { session_id, urls, .. } => publisher.on_links(session_id, urls),
+                ManagerEvent::ArtifactLinks {
+                    session_id, urls, ..
+                } => publisher.on_links(session_id, urls),
                 ManagerEvent::ArtifactPublishedWithoutLink { session_id } => {
                     publisher.on_publish_without_link(session_id);
                 }
@@ -313,10 +324,15 @@ impl DesignAgentSide {
         let hear = |kind| {
             let answers = Arc::clone(answers);
             events.on(kind, move |event| match event {
-                ManagerEvent::Event { session_id, event } => answers.on_session_event(session_id, event),
-                ManagerEvent::TransientTurnEnded { session_id, .. } => answers.on_turn_ended(session_id),
+                ManagerEvent::Event { session_id, event } => {
+                    answers.on_session_event(session_id, event)
+                }
+                ManagerEvent::TransientTurnEnded { session_id, .. } => {
+                    answers.on_turn_ended(session_id)
+                }
                 ManagerEvent::TurnEnded(turn) => answers.on_turn_ended(&turn.session_id),
-                ManagerEvent::Exit { session_id, .. } | ManagerEvent::SessionRemoved { session_id, .. } => {
+                ManagerEvent::Exit { session_id, .. }
+                | ManagerEvent::SessionRemoved { session_id, .. } => {
                     answers.on_session_gone(session_id);
                 }
                 _ => {}

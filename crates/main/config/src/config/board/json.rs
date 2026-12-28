@@ -38,7 +38,10 @@ pub(super) fn list(value: Option<&Value>) -> Option<&Vec<Value>> {
 
 /// The entries that are objects, or none when it is no list (`readObjectList`).
 pub(super) fn objects(value: Option<&Value>) -> impl Iterator<Item = &Values> {
-    list(value).into_iter().flatten().filter_map(Value::as_object)
+    list(value)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object)
 }
 
 /// A value that is there and is no list (`isMalformedList`). A warning says so. A missing one is fine.
@@ -69,9 +72,9 @@ pub(super) fn json_equal(left: &Value, right: &Value) -> bool {
         }
         (Value::Object(left), Value::Object(right)) => {
             left.len() == right.len()
-                && left
-                    .iter()
-                    .all(|(key, value)| right.get(key).is_some_and(|other| json_equal(value, other)))
+                && left.iter().all(|(key, value)| {
+                    right.get(key).is_some_and(|other| json_equal(value, other))
+                })
         }
         _ => is_same(Some(left), Some(right)),
     }

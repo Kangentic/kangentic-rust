@@ -95,7 +95,9 @@ impl BoardRegistry {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::shared::adapter::{Downloads, FindImported, PrerequisiteResult, SourceProject, Supported};
+    use crate::shared::adapter::{
+        Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    };
     use async_trait::async_trait;
     use kangentic_shared_types::{ImportFetchInput, ImportFetchResult};
     use std::sync::Mutex;
@@ -171,10 +173,15 @@ pub(crate) mod tests {
         let again = registry
             .register(Arc::new(NamedAdapter::new(ExternalSource::Trello)))
             .unwrap_err();
-        assert_eq!(again.to_string(), "Board adapter 'trello' is already registered");
+        assert_eq!(
+            again.to_string(),
+            "Board adapter 'trello' is already registered"
+        );
         let ids: Vec<_> = registry.list().iter().map(|adapter| adapter.id()).collect();
         assert_eq!(ids, [ExternalSource::Trello, ExternalSource::Asana]);
-        assert!(registry.has(ExternalSource::Asana) && registry.get(ExternalSource::Jira).is_none());
+        assert!(
+            registry.has(ExternalSource::Asana) && registry.get(ExternalSource::Jira).is_none()
+        );
         let missing = registry.get_or_error(ExternalSource::Jira).err().unwrap();
         assert_eq!(missing.to_string(), "Board adapter not registered: jira");
     }
@@ -183,7 +190,9 @@ pub(crate) mod tests {
     fn counts_only_an_import_that_can_start() {
         let used = Arc::new(Mutex::new(Vec::new()));
         let counted = used.clone();
-        let mut registry = BoardRegistry::new(Box::new(move |feature| counted.lock().unwrap().push(feature)));
+        let mut registry = BoardRegistry::new(Box::new(move |feature| {
+            counted.lock().unwrap().push(feature)
+        }));
         let stub = NamedAdapter {
             status: AdapterStatus::Stub,
             ..NamedAdapter::new(ExternalSource::Asana)
@@ -192,7 +201,10 @@ pub(crate) mod tests {
         registry
             .register(Arc::new(NamedAdapter::new(ExternalSource::Trello)))
             .unwrap();
-        let refused = registry.require_stable(ExternalSource::Asana).err().unwrap();
+        let refused = registry
+            .require_stable(ExternalSource::Asana)
+            .err()
+            .unwrap();
         assert_eq!(
             refused,
             BoardError::refusal("Sample integration is not yet implemented.")

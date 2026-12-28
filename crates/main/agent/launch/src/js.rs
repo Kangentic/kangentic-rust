@@ -100,8 +100,9 @@ impl Pattern {
         reason = "every pattern is a constant, and the tests use each one"
     )]
     fn regex(&self) -> &Regex {
-        self.compiled
-            .get_or_init(|| Regex::with_flags(self.source, self.flags).expect("a pattern of the original"))
+        self.compiled.get_or_init(|| {
+            Regex::with_flags(self.source, self.flags).expect("a pattern of the original")
+        })
     }
 
     /// `pattern.test(text)`

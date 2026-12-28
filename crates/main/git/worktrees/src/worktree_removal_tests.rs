@@ -63,7 +63,11 @@ impl Real {
 
     /// Nothing of the project's own went with the worktree.
     fn assert_project_is_whole(&self) {
-        for file in ["node_modules/package/index.js", "datasets/big.bin", "first.txt"] {
+        for file in [
+            "node_modules/package/index.js",
+            "datasets/big.bin",
+            "first.txt",
+        ] {
             assert!(self.repository.exists(file), "{file} is gone");
         }
     }
@@ -126,7 +130,10 @@ impl Scripted {
     }
 
     async fn remove(&self, options: &WorktreeRemovalOptions) -> bool {
-        self.manager.remove_worktree(&self.tree(), options).await.unwrap()
+        self.manager
+            .remove_worktree(&self.tree(), options)
+            .await
+            .unwrap()
     }
 }
 
@@ -162,9 +169,14 @@ fn holder(from_kangentic: bool) -> WorktreeHolder {
 
 #[test]
 fn only_a_folder_right_below_the_worktrees_is_ever_removed() {
-    for (platform, project) in [(Platform::Windows, "C:\\dev\\app"), (Platform::Linux, "/dev/app")] {
+    for (platform, project) in [
+        (Platform::Windows, "C:\\dev\\app"),
+        (Platform::Linux, "/dev/app"),
+    ] {
         let at = |parts: &[&str]| {
-            let parts: Vec<&str> = std::iter::once(project).chain(parts.iter().copied()).collect();
+            let parts: Vec<&str> = std::iter::once(project)
+                .chain(parts.iter().copied())
+                .collect();
             platform.join(&parts)
         };
         let check = |path: &str| assert_removable_worktree_path(platform, project, path);
@@ -244,7 +256,12 @@ fn names_how_long_a_folder_stayed_and_what_would_not_go() {
 async fn git_removes_a_worktree_and_what_its_links_name_stays() {
     let real = Real::new().await;
     real.link().await;
-    assert!(real.manager.remove_worktree(&real.tree(), &fast()).await.unwrap());
+    assert!(
+        real.manager
+            .remove_worktree(&real.tree(), &fast())
+            .await
+            .unwrap()
+    );
     assert!(!real.repository.exists(TREE) && !real.is_known_to_git());
     real.assert_project_is_whole();
     assert!(
@@ -252,7 +269,12 @@ async fn git_removes_a_worktree_and_what_its_links_name_stays() {
         "a removal that works looks for no process"
     );
     // One that is gone counts as removed.
-    assert!(real.manager.remove_worktree(&real.tree(), &fast()).await.unwrap());
+    assert!(
+        real.manager
+            .remove_worktree(&real.tree(), &fast())
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]
@@ -282,7 +304,8 @@ async fn a_worktree_moves_aside_without_its_links_and_git_forgets_it() {
     real.assert_project_is_whole();
 
     // The branch can have its worktree at the same path again.
-    real.repository.git(&["worktree", "add", "-q", TREE, "five"]);
+    real.repository
+        .git(&["worktree", "add", "-q", TREE, "five"]);
     assert!(real.repository.exists(&format!("{TREE}/first.txt")));
 }
 
@@ -296,7 +319,9 @@ async fn a_move_that_fails_changes_nothing_and_one_of_nothing_still_prunes() {
         *count.lock().unwrap() += 1;
         Box::pin(async { Ok(()) })
     });
-    real.fake.worktrees.set_worktree_removed_listener(Some(listener));
+    real.fake
+        .worktrees
+        .set_worktree_removed_listener(Some(listener));
     real.disk.fail_always("rename", "5", "EBUSY");
     let options = WorktreeRemovalOptions::default();
     let move_aside = async || {
@@ -306,7 +331,12 @@ async fn a_move_that_fails_changes_nothing_and_one_of_nothing_still_prunes() {
             .unwrap()
     };
     assert!(!move_aside().await);
-    assert!(real.is_known_to_git() && real.repository.exists(&format!("{TREE}/node_modules/package")));
+    assert!(
+        real.is_known_to_git()
+            && real
+                .repository
+                .exists(&format!("{TREE}/node_modules/package"))
+    );
     assert_eq!(*told.lock().unwrap(), 0);
 
     real.disk.heal();
@@ -329,7 +359,13 @@ async fn a_path_a_creation_holds_is_only_the_holders_to_remove() {
         .try_hold_worktree_creation(&real.tree())
         .unwrap();
     let others = fast();
-    assert!(!real.manager.remove_worktree(&real.tree(), &others).await.unwrap());
+    assert!(
+        !real
+            .manager
+            .remove_worktree(&real.tree(), &others)
+            .await
+            .unwrap()
+    );
     assert!(
         !real
             .manager
@@ -343,9 +379,18 @@ async fn a_path_a_creation_holds_is_only_the_holders_to_remove() {
         own_creation: true,
         ..fast()
     };
-    assert!(real.manager.remove_worktree(&real.tree(), &own).await.unwrap());
+    assert!(
+        real.manager
+            .remove_worktree(&real.tree(), &own)
+            .await
+            .unwrap()
+    );
     assert!(!real.is_known_to_git());
-    assert!(real.fake.worktrees.is_worktree_creation_in_flight(&real.tree()));
+    assert!(
+        real.fake
+            .worktrees
+            .is_worktree_creation_in_flight(&real.tree())
+    );
     drop(hold);
 }
 
@@ -356,7 +401,13 @@ async fn a_link_that_will_not_come_out_stops_the_removal_before_anything_goes() 
     for call in ["unlink", "rmdir"] {
         real.disk.fail_always(call, "datasets", "EACCES");
     }
-    assert!(!real.manager.remove_worktree(&real.tree(), &fast()).await.unwrap());
+    assert!(
+        !real
+            .manager
+            .remove_worktree(&real.tree(), &fast())
+            .await
+            .unwrap()
+    );
     assert!(real.is_known_to_git() && real.repository.exists(&format!("{TREE}/first.txt")));
     real.assert_project_is_whole();
     let reports = real.fake.reports.all();
@@ -400,13 +451,27 @@ async fn a_folder_that_is_held_costs_no_more_than_its_profile_allows() {
         let project = Scripted::new().await;
         project.hold("EBUSY");
         let started_at = Instant::now();
-        assert!(!project.remove(&by(WorktreeRemovalCaller::Cleanup, profile)).await);
+        assert!(
+            !project
+                .remove(&by(WorktreeRemovalCaller::Cleanup, profile))
+                .await
+        );
         let took = started_at.elapsed().as_millis();
         assert!((least..=limit).contains(&took), "{profile:?} took {took}ms");
         let looked = [format!("reap {scan}"), format!("holders {scan}")];
         assert_eq!(project.fake.processes.calls(), looked);
-        assert_eq!(project.fake.processes.paths(), [project.tree(), project.tree()]);
-        assert!(project.remote.asked().last().unwrap().contains("worktree prune"));
+        assert_eq!(
+            project.fake.processes.paths(),
+            [project.tree(), project.tree()]
+        );
+        assert!(
+            project
+                .remote
+                .asked()
+                .last()
+                .unwrap()
+                .contains("worktree prune")
+        );
         let timed_out = format!("timed_out={}", profile == WorktreeRemovalProfile::Thorough);
         assert!(project.fake.reports.all()[0].contains(&timed_out));
     }
@@ -445,7 +510,10 @@ async fn node_modules_gets_at_most_ten_seconds_of_the_thirty() {
         git_timeout_within(GIT_REMOVAL_TIMEOUT, Some(Instant::now())),
         Duration::from_secs(1)
     );
-    assert_eq!(git_timeout_within(GIT_REMOVAL_TIMEOUT, None), GIT_REMOVAL_TIMEOUT);
+    assert_eq!(
+        git_timeout_within(GIT_REMOVAL_TIMEOUT, None),
+        GIT_REMOVAL_TIMEOUT
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -453,7 +521,10 @@ async fn tries_once_more_when_a_reap_ended_something() {
     let project = Scripted::new().await;
     project.hold("EBUSY");
     let disk = project.disk.clone();
-    project.fake.processes.reaps(vec![reaped()], move || disk.heal());
+    project
+        .fake
+        .processes
+        .reaps(vec![reaped()], move || disk.heal());
     assert!(project.remove(&fast()).await);
     assert!(!project.is_there());
     assert!(project.fake.reports.all().is_empty());
@@ -555,10 +626,18 @@ async fn a_busy_folder_nobody_holds_is_counted_while_another_try_follows() {
     let fast = WorktreeRemovalProfile::Fast;
     for (caller, holders, is_counted) in [
         (WorktreeRemovalCaller::DoneFallback, Vec::new(), is_windows),
-        (WorktreeRemovalCaller::DoneRetryDelayed, Vec::new(), is_windows),
+        (
+            WorktreeRemovalCaller::DoneRetryDelayed,
+            Vec::new(),
+            is_windows,
+        ),
         (WorktreeRemovalCaller::StartupRetry, Vec::new(), is_windows),
         (WorktreeRemovalCaller::DoneRetryFinal, Vec::new(), false),
-        (WorktreeRemovalCaller::DoneFallback, vec![holder(false)], false),
+        (
+            WorktreeRemovalCaller::DoneFallback,
+            vec![holder(false)],
+            false,
+        ),
     ] {
         let project = Scripted::new().await;
         project.hold("EBUSY");
@@ -569,15 +648,20 @@ async fn a_busy_folder_nobody_holds_is_counted_while_another_try_follows() {
         let reports = project.fake.reports.all();
         assert_eq!(reports.len(), usize::from(!is_counted), "{caller:?}");
         assert!(reports.iter().all(|report| report.ends_with(" warning")));
-        assert!(counted.iter().all(|line| line.contains("reason=no_holder_seen")));
+        assert!(
+            counted
+                .iter()
+                .all(|line| line.contains("reason=no_holder_seen"))
+        );
     }
 }
 
 #[tokio::test(start_paused = true)]
 async fn the_listeners_hear_of_a_removal_and_cannot_stop_it() {
-    let listener = |work: fn() -> BoxFuture<'static, Result<(), Cause>>| -> Option<WorktreeListener> {
-        Some(Arc::new(move |_path| work()))
-    };
+    let listener =
+        |work: fn() -> BoxFuture<'static, Result<(), Cause>>| -> Option<WorktreeListener> {
+            Some(Arc::new(move |_path| work()))
+        };
     let failing = || listener(|| Box::pin(async { Err(Arc::new(PlainError::new("no")) as Cause) }));
 
     let project = Scripted::new().await;
@@ -595,7 +679,10 @@ async fn the_listeners_hear_of_a_removal_and_cannot_stop_it() {
     // One that hangs has two seconds.
     let project = Scripted::new().await;
     let hanging = listener(|| Box::pin(std::future::pending()));
-    project.fake.worktrees.set_worktree_removing_listener(hanging);
+    project
+        .fake
+        .worktrees
+        .set_worktree_removing_listener(hanging);
     let started_at = Instant::now();
     assert!(project.remove(&fast()).await);
     let took = started_at.elapsed().as_millis();
@@ -609,7 +696,9 @@ async fn the_first_listener_goes_before_everything_and_the_last_only_after_succe
     let listener = |word: &'static str| -> Option<WorktreeListener> {
         let (told, disk) = (Arc::clone(&told), project.disk.clone());
         Some(Arc::new(move |path: String| {
-            told.lock().unwrap().push((word, path, disk.calls("rmdir").len()));
+            told.lock()
+                .unwrap()
+                .push((word, path, disk.calls("rmdir").len()));
             Box::pin(async { Ok(()) })
         }))
     };
@@ -668,7 +757,12 @@ async fn a_removal_stops_the_setup_and_waits_for_the_creation() {
     assert!(!real.repository.exists(&format!("{TREE}/node_modules")));
     assert!(!real.repository.exists(&format!("{TREE}/datasets")));
     real.assert_project_is_whole();
-    assert!(real.manager.remove_worktree(&real.tree(), &fast()).await.unwrap());
+    assert!(
+        real.manager
+            .remove_worktree(&real.tree(), &fast())
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]
@@ -689,7 +783,10 @@ async fn clears_the_big_part_of_a_tasks_own_leftover_and_of_nothing_else() {
     };
     leave_modules();
     assert!(!prepare(&task(6), &project, true).await, "nothing is there");
-    assert!(!prepare(&task(5), &project, false).await, "worktrees are off");
+    assert!(
+        !prepare(&task(5), &project, false).await,
+        "worktrees are off"
+    );
     let mut has_one = task(5);
     has_one.worktree_path = Some(real.tree());
     assert!(
@@ -697,14 +794,18 @@ async fn clears_the_big_part_of_a_tasks_own_leftover_and_of_nothing_else() {
         "the worktree is the task's, and lives"
     );
     let nested = real.tree();
-    std::fs::create_dir_all(Platform::current().join(&[&nested, ".kangentic", "worktrees", "5"])).unwrap();
+    std::fs::create_dir_all(Platform::current().join(&[&nested, ".kangentic", "worktrees", "5"]))
+        .unwrap();
     assert!(
         !prepare(&task(5), &nested, true).await,
         "the project is a worktree itself"
     );
     let plain = TempFolder::new();
     plain.make_folder(TREE);
-    assert!(!prepare(&task(5), &plain.path(), true).await, "there is no git");
+    assert!(
+        !prepare(&task(5), &plain.path(), true).await,
+        "there is no git"
+    );
     assert!(real.repository.exists(&modules) && phases.lock().unwrap().is_empty());
 
     assert!(prepare(&task(5), &project, true).await);
@@ -714,7 +815,11 @@ async fn clears_the_big_part_of_a_tasks_own_leftover_and_of_nothing_else() {
     // A mark that names another task keeps everything.
     leave_modules();
     let git_folder = git_in(&real.tree(), &["rev-parse", "--absolute-git-dir"]);
-    std::fs::write(format!("{}/kangentic-task", git_folder.trim()), "another-task\n").unwrap();
+    std::fs::write(
+        format!("{}/kangentic-task", git_folder.trim()),
+        "another-task\n",
+    )
+    .unwrap();
     assert!(!prepare(&task(5), &project, true).await);
     assert!(real.repository.exists(&modules));
 }
@@ -732,7 +837,12 @@ async fn a_folder_link_git_never_knew_stays_whole_too() {
     let plain = by(WorktreeRemovalCaller::Cleanup, WorktreeRemovalProfile::Fast);
     // Git leaves the link to this app when it is told that it cannot remove the folder.
     std::fs::remove_file(real.repository.at(&format!("{TREE}/.git"))).unwrap();
-    assert!(real.manager.remove_worktree(&real.tree(), &plain).await.unwrap());
+    assert!(
+        real.manager
+            .remove_worktree(&real.tree(), &plain)
+            .await
+            .unwrap()
+    );
     assert!(!real.repository.exists(TREE));
     assert!(real.repository.exists("shared/file.txt"));
 }
@@ -762,7 +872,10 @@ async fn neither_way_to_remove_touches_anything_but_a_worktree() {
     ] {
         let path = real.repository.at(&path);
         real.manager.remove_worktree(&path, &own).await.unwrap_err();
-        real.manager.move_worktree_aside(&path, &own).await.unwrap_err();
+        real.manager
+            .move_worktree_aside(&path, &own)
+            .await
+            .unwrap_err();
     }
     assert_eq!(changes(), before);
     real.assert_project_is_whole();
@@ -780,7 +893,14 @@ async fn a_prune_that_fails_after_a_move_is_not_the_moves_failure() {
     let moved = project.manager.move_worktree_aside(&tree, &options);
     assert!(moved.await.unwrap());
     assert!(!project.is_there());
-    assert!(project.remote.asked().last().unwrap().contains("worktree prune"));
+    assert!(
+        project
+            .remote
+            .asked()
+            .last()
+            .unwrap()
+            .contains("worktree prune")
+    );
     assert_eq!(
         project.remote.timeouts().last(),
         Some(&Some(Duration::from_secs(3)))
@@ -815,7 +935,10 @@ async fn a_busy_folder_inside_is_counted_and_a_busy_file_is_reported() {
         let file = Platform::current().join(&[&project.tree(), "src", "a.txt"]);
         std::fs::write(file, "a").unwrap();
         project.disk.fail_always(call, name, "EBUSY");
-        let options = by(WorktreeRemovalCaller::DoneFallback, WorktreeRemovalProfile::Fast);
+        let options = by(
+            WorktreeRemovalCaller::DoneFallback,
+            WorktreeRemovalProfile::Fast,
+        );
         assert!(!project.remove(&options).await);
         assert_eq!(
             project.fake.counted.all().len(),

@@ -15,7 +15,8 @@ fn collator(strength: Strength) -> CollatorBorrowed<'static> {
     Collator::try_new(icu_locale_core::locale!("en").into(), options).expect("order data")
 }
 
-static COLLATOR: LazyLock<CollatorBorrowed<'static>> = LazyLock::new(|| collator(Strength::Tertiary));
+static COLLATOR: LazyLock<CollatorBorrowed<'static>> =
+    LazyLock::new(|| collator(Strength::Tertiary));
 
 /// The place of each printable ASCII character in the order, from 1. An `a` and an `A` share theirs. The others
 /// have 0.
@@ -28,8 +29,9 @@ static ASCII_PLACES: LazyLock<[u8; 256]> = LazyLock::new(|| {
     let mut place = 0;
     let mut before = None;
     for byte in printable {
-        let is_same = before
-            .is_some_and(|before: u8| by_letter.compare(&text_of(before), &text_of(byte)) == Ordering::Equal);
+        let is_same = before.is_some_and(|before: u8| {
+            by_letter.compare(&text_of(before), &text_of(byte)) == Ordering::Equal
+        });
         if !is_same {
             place += 1;
         }

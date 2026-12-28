@@ -4,11 +4,15 @@ use dioxus::prelude::*;
 use kangentic_i18n::{Piece, pieces, t};
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{ElementRef, use_element_ref, use_escape, use_outside_press};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverVertical, use_popover_position};
+use kangentic_ui_common::popover_position::{
+    PopoverOptions, PopoverVertical, use_popover_position,
+};
 use kangentic_ui_common::{Portal, Tooltip};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN};
-use kangentic_ui_utils_board::format_tokens::{model_alias_group_heading, model_version_section_label};
+use kangentic_ui_utils_board::format_tokens::{
+    model_alias_group_heading, model_version_section_label,
+};
 
 /// What the list opens as: over its pill.
 pub(crate) const ABOVE: PopoverOptions = PopoverOptions {
@@ -72,7 +76,8 @@ fn OptionRow(
     };
     let option_id = part_id(test_id.as_ref(), &format!("option-{value}"));
     let context_id = part_id(test_id.as_ref(), &format!("option-context-{value}"));
-    let context_label = context_label.filter(|label| one_million_value.is_none() && !label.is_empty());
+    let context_label =
+        context_label.filter(|label| one_million_value.is_none() && !label.is_empty());
     rsx! {
         div { class: "flex items-center hover:bg-surface-hover/40",
             Tooltip {
@@ -282,7 +287,8 @@ pub fn ContextBarPopover(
 
     let current_is_demoted = current_value.is_some()
         && pinned_options.iter().any(|option| {
-            current_value.as_ref() == Some(&option.value) || option.one_million_value == current_value
+            current_value.as_ref() == Some(&option.value)
+                || option.one_million_value == current_value
         });
     let show_pinned = pinned_expanded() || (expand_to_current && current_is_demoted);
     let has_aliases = !alias_options.is_empty();

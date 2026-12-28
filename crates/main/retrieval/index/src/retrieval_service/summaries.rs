@@ -8,7 +8,9 @@ use kangentic_config::outside::Later;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::{AgentJob, task_summaries_on};
 use kangentic_shared_content::retrieval::index_summary::SummaryActivity;
-use kangentic_shared_types::{BackgroundCallJob, KnowledgeGraphSummaryCountsState, Number, SummaryChoice};
+use kangentic_shared_types::{
+    BackgroundCallJob, KnowledgeGraphSummaryCountsState, Number, SummaryChoice,
+};
 use tokio::sync::oneshot;
 
 use super::schedule::Timer;
@@ -92,7 +94,8 @@ impl SummaryWork for Work {
         let service = self.0.upgrade();
         let project_id = project_id.to_owned();
         Box::pin(async move {
-            let Some(service) = service.filter(|service| service.project_still_exists(&project_id)) else {
+            let Some(service) = service.filter(|service| service.project_still_exists(&project_id))
+            else {
                 return Ok(None);
             };
             let request = ReadSummaryFingerprint { project_id };
@@ -104,7 +107,8 @@ impl SummaryWork for Work {
         let service = self.0.upgrade();
         let project_id = project_id.to_owned();
         Box::pin(async move {
-            let Some(service) = service.filter(|service| service.project_still_exists(&project_id)) else {
+            let Some(service) = service.filter(|service| service.project_still_exists(&project_id))
+            else {
                 return Ok(None);
             };
             let resolved = service.resolve_summary_run(&project_id).await;
@@ -128,7 +132,10 @@ impl SummaryWork for Work {
     fn on_written(&self, project_id: &str, caught_up: bool) {
         if let Some(service) = self.0.upgrade() {
             // Sent before the sweep, which may start on another thread as soon as it is queued.
-            service.parts.graph.request_region_names(project_id, caught_up);
+            service
+                .parts
+                .graph
+                .request_region_names(project_id, caught_up);
             service.queue_record_sweeps(project_id);
         }
     }
@@ -151,7 +158,10 @@ impl Inner {
     }
 
     /// How the summaries of a project are written. None when Settings or the CLI misses something.
-    async fn resolve_summary_run(&self, project_id: &str) -> Result<Option<AnswerRun>, AnswerRunError> {
+    async fn resolve_summary_run(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<AnswerRun>, AnswerRunError> {
         let wanted = AnswerRunFor {
             home_project_id: project_id,
             chat_id: "summary",
@@ -163,7 +173,11 @@ impl Inner {
     }
 
     fn writer(&self, project_id: String, run: AnswerRun) -> SummaryWriter {
-        let SummaryChoice { agent, model, effort } = choice_of(&run);
+        let SummaryChoice {
+            agent,
+            model,
+            effort,
+        } = choice_of(&run);
         let call = BackgroundCall {
             project_id,
             job: BackgroundCallJob::TaskSummary,
@@ -229,7 +243,9 @@ impl Inner {
     }
 
     /// Who a rebuild has write the summaries again. None leaves them as they are.
-    pub(super) async fn resolve_rewrite_choice(&self) -> Result<Option<SummaryChoice>, RebuildError> {
+    pub(super) async fn resolve_rewrite_choice(
+        &self,
+    ) -> Result<Option<SummaryChoice>, RebuildError> {
         if self.is_disposed() || !self.summaries_enabled() {
             return Ok(None);
         }
@@ -388,7 +404,8 @@ impl Inner {
             clippy::cast_precision_loss,
             reason = "a wait in milliseconds fits a JavaScript number"
         )]
-        let wait = |retry_at: i64| Number::new((retry_at - self.parts.clock.now_ms()).max(0) as f64);
+        let wait =
+            |retry_at: i64| Number::new((retry_at - self.parts.clock.now_ms()).max(0) as f64);
         #[expect(
             clippy::cast_precision_loss,
             reason = "a count of tasks fits a JavaScript number"
@@ -407,7 +424,9 @@ impl Inner {
         let activity = self.summary_activity(project_id);
         let key = key_of(&activity);
         let mut state = lock(&self.state);
-        state.shown_summary_activity.insert(project_id.to_owned(), key);
+        state
+            .shown_summary_activity
+            .insert(project_id.to_owned(), key);
         activity
     }
 

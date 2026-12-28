@@ -26,8 +26,15 @@ fn view_label(input: &ChangesCommentInput) -> String {
         ChangesCommentView::Staged => "staged changes".to_owned(),
         ChangesCommentView::Branch => "all changes on the branch".to_owned(),
         ChangesCommentView::Commit => {
-            let commit = input.commit.iter().flatten().find(|commit| !commit.is_empty());
-            commit.map_or_else(|| "a commit".to_owned(), |commit| format!("commit {commit}"))
+            let commit = input
+                .commit
+                .iter()
+                .flatten()
+                .find(|commit| !commit.is_empty());
+            commit.map_or_else(
+                || "a commit".to_owned(),
+                |commit| format!("commit {commit}"),
+            )
         }
     }
 }

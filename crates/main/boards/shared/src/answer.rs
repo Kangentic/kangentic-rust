@@ -81,7 +81,9 @@ pub fn field_of<'answer>(
 
 /// V8's own text, which a connect dialog can show.
 fn read_into(nothing: &str, key: &str) -> BoardError {
-    BoardError::unexpected_shape(format!("Cannot read properties of {nothing} (reading '{key}')"))
+    BoardError::unexpected_shape(format!(
+        "Cannot read properties of {nothing} (reading '{key}')"
+    ))
 }
 
 /// `value[key]`, for a list the original goes through.

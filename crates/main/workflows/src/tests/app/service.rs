@@ -30,7 +30,11 @@ impl FakeApp {
     }
 
     fn stored_task(&self, project_id: &str, task_id: &str) -> Option<Task> {
-        let workflows = self.workflows.get().and_then(std::rc::Weak::upgrade).unwrap();
+        let workflows = self
+            .workflows
+            .get()
+            .and_then(std::rc::Weak::upgrade)
+            .unwrap();
         let database = self.open(project_id);
         workflows.tasks_in(&database).get_by_id(task_id).unwrap()
     }
@@ -48,8 +52,14 @@ impl Selectors for FakeApp {
         Ok(tasks.get_by_id(selector)?)
     }
 
-    fn profile<'a>(&self, profiles: &'a [BoardProfile], selector: &str) -> Option<&'a BoardProfile> {
-        let by_id = profiles.iter().find(|profile| profile.id == js::trim(selector));
+    fn profile<'a>(
+        &self,
+        profiles: &'a [BoardProfile],
+        selector: &str,
+    ) -> Option<&'a BoardProfile> {
+        let by_id = profiles
+            .iter()
+            .find(|profile| profile.id == js::trim(selector));
         by_id.or_else(|| {
             profiles
                 .iter()
@@ -67,7 +77,10 @@ impl PlannedAgents for FakeApp {
         self.registered_agents()
     }
 
-    fn rejection<'a>(&'a self, overrides: PlannedOverrides<'a>) -> LocalBoxFuture<'a, Option<String>> {
+    fn rejection<'a>(
+        &'a self,
+        overrides: PlannedOverrides<'a>,
+    ) -> LocalBoxFuture<'a, Option<String>> {
         self.log.push(json!(["validate", {
             "agentOverride": overrides.agent, "modelOverride": overrides.model, "effortOverride": overrides.effort,
             "laneAgentOverride": overrides.column_agent, "projectDefaultAgent": overrides.project_agent,
@@ -108,7 +121,9 @@ impl TaskAgents for FakeApp {
         }
         soon(Ok(match live {
             None => PauseOutcome::NotLive,
-            Some(live) if only_session_id.is_some_and(|only| only != live.id) => PauseOutcome::Declined,
+            Some(live) if only_session_id.is_some_and(|only| only != live.id) => {
+                PauseOutcome::Declined
+            }
             Some(live) => {
                 self.set_status(&live.id, SessionStatus::Suspended);
                 PauseOutcome::Paused
@@ -136,19 +151,30 @@ impl TaskAgents for FakeApp {
         ))
     }
 
-    fn start(&self, project_id: &str, task: &Task, swimlane_id: &str) -> LocalBoxFuture<'static, Result<()>> {
+    fn start(
+        &self,
+        project_id: &str,
+        task: &Task,
+        swimlane_id: &str,
+    ) -> LocalBoxFuture<'static, Result<()>> {
         let (task, options) = (
             json!({ "id": task.id, "title": task.title }),
             json!({ "startPath": "workflow" }),
         );
-        self.log
-            .push(json!(["start-task", project_id, task, swimlane_id, options]));
+        self.log.push(json!([
+            "start-task",
+            project_id,
+            task,
+            swimlane_id,
+            options
+        ]));
         soon(self.fail_as_told("startFails"))
     }
 
     fn reconcile(&self, project_id: &str, task_id: &str) -> Result<(Task, Option<Session>)> {
         let task = self.stored_task(project_id, task_id);
-        let task = task.ok_or_else(|| WorkflowError::Refused(format!("Task {task_id} not found")))?;
+        let task =
+            task.ok_or_else(|| WorkflowError::Refused(format!("Task {task_id} not found")))?;
         Ok((task, self.find_live_by_task(task_id)))
     }
 
@@ -170,7 +196,11 @@ impl TaskAgents for FakeApp {
         })
     }
 
-    fn wait_for_own_turn<'a>(&'a self, session_id: &'a str, call: &'a str) -> LocalBoxFuture<'a, Result<()>> {
+    fn wait_for_own_turn<'a>(
+        &'a self,
+        session_id: &'a str,
+        call: &'a str,
+    ) -> LocalBoxFuture<'a, Result<()>> {
         self.log.push(json!(["own-turn", session_id, call]));
         self.meanwhile("own-turn");
         soon(self.fail_as_told("ownTurnFails"))
@@ -206,15 +236,22 @@ impl TaskRemovals for FakeApp {
     fn delete_row(&self, database: &Connection, task_id: &str) -> Result<()> {
         let sql = "SELECT swimlane_id, position, workflow_id IS NOT NULL FROM tasks WHERE id = ?";
         let (column_id, position, is_member): (String, f64, bool) =
-            database.query_row(sql, [task_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+            database.query_row(sql, [task_id], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })?;
         kangentic_database::write_transaction(database, |database| {
-            database.execute("DELETE FROM session_messages_sent WHERE task_id = ?", [task_id])?;
+            database.execute(
+                "DELETE FROM session_messages_sent WHERE task_id = ?",
+                [task_id],
+            )?;
             database.execute("DELETE FROM tasks WHERE id = ?", [task_id])?;
             database.execute("DELETE FROM task_issue_links WHERE task_id = ?", [task_id])?;
-            let shift = "UPDATE tasks SET position = position - 1 WHERE swimlane_id = ? AND position > ?";
+            let shift =
+                "UPDATE tasks SET position = position - 1 WHERE swimlane_id = ? AND position > ?";
             database.execute(shift, params![column_id, position])?;
             if is_member {
-                let unlink = "DELETE FROM task_links WHERE blocker_task_id = ?1 OR blocked_task_id = ?1";
+                let unlink =
+                    "DELETE FROM task_links WHERE blocker_task_id = ?1 OR blocked_task_id = ?1";
                 database.execute(unlink, [task_id])?;
             }
             Ok(())

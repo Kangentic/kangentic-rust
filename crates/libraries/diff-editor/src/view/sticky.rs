@@ -110,7 +110,10 @@ pub fn blocks_by_indent(text: &Text, language: LanguageId) -> Vec<(usize, usize)
     if found.len() > MOST_BLOCKS {
         found = least_indented(&found);
     }
-    found.into_iter().map(|(first, last, _)| (first, last)).collect()
+    found
+        .into_iter()
+        .map(|(first, last, _)| (first, last))
+        .collect()
 }
 
 /// As many as there may be, those that are indented least: `toIndentRanges`.

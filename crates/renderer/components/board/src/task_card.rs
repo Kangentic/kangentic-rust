@@ -25,7 +25,9 @@ use kangentic_ui_utils_text::session_toggle::{
 use kangentic_ui_utils_text::task_automations::{
     TaskAutomationsContext, offers_automations_switch, toggle_task_automations,
 };
-use kangentic_ui_utils_text::workflow_refusal::{board_workflow_now, refused_board_move, task_stopped_now};
+use kangentic_ui_utils_text::workflow_refusal::{
+    board_workflow_now, refused_board_move, task_stopped_now,
+};
 use serde_json::{Map, json};
 
 use crate::archived_task_context_menu::ArchivedTaskContextMenu;
@@ -35,7 +37,8 @@ use crate::delete_task_dialog::DeleteTaskDialog;
 use crate::open::CompletedTab;
 use crate::send_to_backlog_dialog::SendToBacklogDialog;
 use crate::task_card_view::{
-    TaskCardBody, TaskCardCompactBody, TaskCardViewModel, task_card_frame_class, use_task_card_view_model,
+    TaskCardBody, TaskCardCompactBody, TaskCardViewModel, task_card_frame_class,
+    use_task_card_view_model,
 };
 use crate::task_context_menu::{MenuSessionToggle, TaskContextMenu};
 use crate::workflow_menu_items::OpenWorkflowMenuItem;
@@ -44,7 +47,10 @@ use crate::workflow_task_card_body::WorkflowTaskCardBody;
 /// The role of the column a task is in, as the board has it now.
 fn lane_role_now(page: &BoardPage, task: &Task) -> Option<SwimlaneRole> {
     let board = page.board.get();
-    let lane = board.swimlanes.iter().find(|lane| lane.id == task.swimlane_id)?;
+    let lane = board
+        .swimlanes
+        .iter()
+        .find(|lane| lane.id == task.swimlane_id)?;
     lane_role(lane)
 }
 
@@ -69,7 +75,12 @@ fn send_to_backlog(page: &BoardPage, task: &Shared<Task>) {
             priority: None,
             labels: None,
         };
-        if this.backlog.demote_task(&input, InProject::Open).await.is_err() {
+        if this
+            .backlog
+            .demote_task(&input, InProject::Open)
+            .await
+            .is_err()
+        {
             return;
         }
         this.toasts.add_toast(NewToast::timed(
@@ -160,9 +171,18 @@ fn archive(page: &BoardPage, task: &Shared<Task>) {
 fn delete(page: &BoardPage, task: &Shared<Task>, deleted: impl FnOnce() + 'static) {
     let (this, task_id) = (page.clone(), task.id.clone());
     drop(page.start(async move {
-        let session = this.sessions.get().session_by_task_id.get(&task_id).cloned();
+        let session = this
+            .sessions
+            .get()
+            .session_by_task_id
+            .get(&task_id)
+            .cloned();
         if let Some(session) = session
-            && this.session_replica.kill_session(&session.id).await.is_err()
+            && this
+                .session_replica
+                .kill_session(&session.id)
+                .await
+                .is_err()
         {
             return;
         }
@@ -440,7 +460,8 @@ fn live_menu(
     };
     let session_toggle = session_toggle_row_for(&view.display_state, lane_role, task).map(|row| {
         let (page, task_id) = (page.clone(), task.id.clone());
-        let ontoggle = EventHandler::new(move |direction| toggle_session(&page, &task_id, direction));
+        let ontoggle =
+            EventHandler::new(move |direction| toggle_session(&page, &task_id, direction));
         MenuSessionToggle { row, ontoggle }
     });
     let navigation_item = workflow.clone().map(|workflow| {
@@ -457,7 +478,11 @@ fn live_menu(
     let move_refusal = workflow.as_ref().map(|_| {
         let (page, task) = (page.clone(), task.clone());
         let board = page.board.get();
-        let lanes: Vec<_> = board.swimlanes.iter().map(|lane| (**lane).clone()).collect();
+        let lanes: Vec<_> = board
+            .swimlanes
+            .iter()
+            .map(|lane| (**lane).clone())
+            .collect();
         Callback::new(move |lane_id: String| refused_board_move(&task, &lane_id, &lanes, &page))
     });
     let onmoveto = {
@@ -488,8 +513,8 @@ fn live_menu(
     };
     let ontoggleautomations = offers_automations_switch(task, workflow.is_some())
         .then(|| EventHandler::new(act(toggle_automations)));
-    let onnewworkflow =
-        offers_new_workflow.then(|| EventHandler::new(act(|page, task| new_workflow(page, &task.id))));
+    let onnewworkflow = offers_new_workflow
+        .then(|| EventHandler::new(act(|page, task| new_workflow(page, &task.id))));
     rsx! {
         TaskContextMenu {
             position,

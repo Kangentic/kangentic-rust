@@ -37,7 +37,11 @@ fn request(verb: CapabilityVerb) -> CapabilityRequest {
     }
 }
 
-async fn dispatch(router: &CapabilityRouter, transport: Arc<StillTransport>, granted: &[&str]) -> Value {
+async fn dispatch(
+    router: &CapabilityRouter,
+    transport: Arc<StillTransport>,
+    granted: &[&str],
+) -> Value {
     let session = session_over(transport, granted);
     let response = router
         .dispatch(request(CapabilityVerb::ReadBoard), &session)
@@ -95,7 +99,11 @@ async fn a_verb_without_a_handler_is_refused() {
 /// The report names the connection the request came on, though the handler outlasts it.
 #[tokio::test]
 async fn a_handler_that_fails_is_reported_and_answered() {
-    for (dial, tag) in [(Some("first"), Some("first")), (Some(""), None), (None, None)] {
+    for (dial, tag) in [
+        (Some("first"), Some("first")),
+        (Some(""), None),
+        (None, None),
+    ] {
         let sent = Arc::new(Sent::default());
         let router = CapabilityRouter::new(sent.clone(), Rc::new(PlainFacts));
         let transport = Arc::new(StillTransport::default());

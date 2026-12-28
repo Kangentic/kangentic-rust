@@ -24,7 +24,10 @@ pub enum MachineIdError {
 }
 
 fn without(text: &str, dropped: impl Fn(char) -> bool) -> String {
-    let kept: String = text.chars().filter(|character| !dropped(*character)).collect();
+    let kept: String = text
+        .chars()
+        .filter(|character| !dropped(*character))
+        .collect();
     kept.to_lowercase()
 }
 
@@ -69,7 +72,12 @@ pub type ProgramOutput<'a> = Pin<Box<dyn Future<Output = Result<String, BoxError
 /// What the lookup asks this computer.
 pub trait MachineFacts: Send + Sync {
     /// Runs a program with no window, and gives what it printed.
-    fn run<'a>(&'a self, program: &'a str, arguments: &'a [&'a str], timeout: Duration) -> ProgramOutput<'a>;
+    fn run<'a>(
+        &'a self,
+        program: &'a str,
+        arguments: &'a [&'a str],
+        timeout: Duration,
+    ) -> ProgramOutput<'a>;
 
     /// `SystemRoot`, or `windir` when that is not set.
     fn system_root(&self) -> Option<String>;

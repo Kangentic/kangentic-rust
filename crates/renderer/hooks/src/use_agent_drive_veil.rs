@@ -74,7 +74,11 @@ fn interrupts_of(state: &AgentDriveState, session_id: Option<&str>) -> u32 {
 impl AgentDriveVeilDrawn {
     /// `is_offscreen_driving` says that an agent works in the page of this session where no pane shows it.
     #[must_use]
-    pub fn read(page: &AgentDriveVeilPage, session_id: Option<&str>, is_offscreen_driving: bool) -> Self {
+    pub fn read(
+        page: &AgentDriveVeilPage,
+        session_id: Option<&str>,
+        is_offscreen_driving: bool,
+    ) -> Self {
         let drives = page.drives.get();
         Self {
             session_id: session_id.map(str::to_owned),
@@ -202,7 +206,10 @@ impl Drop for AgentDriveVeil {
 /// `useAgentDriveVeil`. Every mark of a pane reads it, so that they come and go together. `is_offscreen_driving` is
 /// for the Browser button of a window, and a pane itself gives `false`.
 #[must_use]
-pub fn use_agent_drive_veil(session_id: Option<&str>, is_offscreen_driving: bool) -> AgentDriveVeilState {
+pub fn use_agent_drive_veil(
+    session_id: Option<&str>,
+    is_offscreen_driving: bool,
+) -> AgentDriveVeilState {
     let page = use_context::<AgentDriveVeilPage>();
     let veil = use_hook(|| Rc::new(AgentDriveVeil::new(Rc::clone(&page.timers))));
     let _ = use_live(veil.is_visible());

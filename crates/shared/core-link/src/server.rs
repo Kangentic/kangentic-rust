@@ -21,10 +21,12 @@ use uuid::Uuid;
 use crate::endpoint::{self, Listener, Lock, ServerStream};
 use crate::error::LinkError;
 use crate::frame::{
-    AnyVersion, FrameReader, FromCore, Hello, Kind, Outcome, Purpose, ToCore, ToWindow, Welcome, encode,
-    encode_json,
+    AnyVersion, FrameReader, FromCore, Hello, Kind, Outcome, Purpose, ToCore, ToWindow, Welcome,
+    encode, encode_json,
 };
-use crate::message::{Failure, JoinFrom, PROTOCOL_VERSION, Request, Role, RunId, TerminalId, Topic};
+use crate::message::{
+    Failure, JoinFrom, PROTOCOL_VERSION, Request, Role, RunId, TerminalId, Topic,
+};
 use crate::output::{Chunk, OutputLimits, OutputReader, TerminalOutput};
 use crate::state::{AnyState, Joined, Published, SharedState};
 
@@ -81,12 +83,15 @@ impl Services {
             return Err(LinkError::DuplicateName { name: R::NAME });
         };
         free.insert(Box::new(move |window, id, params| {
-            let answering = serde_json::from_str(params.get()).map(|request| handler(window, request));
+            let answering =
+                serde_json::from_str(params.get()).map(|request| handler(window, request));
             Box::pin(async move {
                 let value = &answering.map_err(json_failure)?.await?;
-                encode_json(Kind::Message, &FromCore::Answer { id, value }).map_err(|error| match error {
-                    LinkError::Json(error) => json_failure(error),
-                    error => too_large(&error),
+                encode_json(Kind::Message, &FromCore::Answer { id, value }).map_err(|error| {
+                    match error {
+                        LinkError::Json(error) => json_failure(error),
+                        error => too_large(&error),
+                    }
                 })
             })
         }));
@@ -280,7 +285,11 @@ impl Shared {
                     self.control(reader, writer).await;
                 }
             }
-            Purpose::Terminal { run, terminal, from } => match self.join(&run, terminal, from) {
+            Purpose::Terminal {
+                run,
+                terminal,
+                from,
+            } => match self.join(&run, terminal, from) {
                 Ok((output, input)) => {
                     let joined = Outcome::Joined(output.position());
                     if self.say(&mut writer, joined).await.is_ok() {
@@ -301,8 +310,14 @@ impl Shared {
         if *run != self.run {
             return Err(Outcome::OtherRun);
         }
-        let open = self.terminals.find(terminal).ok_or(Outcome::UnknownTerminal)?;
-        let output = open.output.join(from).map_err(|end| Outcome::PastEnd { end })?;
+        let open = self
+            .terminals
+            .find(terminal)
+            .ok_or(Outcome::UnknownTerminal)?;
+        let output = open
+            .output
+            .join(from)
+            .map_err(|end| Outcome::PastEnd { end })?;
         Ok((output, open.input))
     }
 
@@ -312,7 +327,9 @@ impl Shared {
             run: self.run.clone(),
             outcome,
         };
-        writer.write_all(&encode_json(Kind::Hello, &welcome)?).await?;
+        writer
+            .write_all(&encode_json(Kind::Hello, &welcome)?)
+            .await?;
         Ok(())
     }
 
@@ -466,14 +483,34 @@ async fn follow(id: u64, state: Arc<dyn AnyState>, queue: mpsc::Sender<Vec<u8>>)
             send(&queue, id, &ToWindow::Failed { id, failure }).await;
             return;
         };
-        if !send(&queue, id, &ToWindow::Whole { id, revision, state }).await {
+        if !send(
+            &queue,
+            id,
+            &ToWindow::Whole {
+                id,
+                revision,
+                state,
+            },
+        )
+        .await
+        {
             return;
         }
         loop {
             match changes.recv().await {
                 Ok(Published::Change { revision, change }) => {
                     let change = change.as_ref();
-                    if !send(&queue, id, &FromCore::Change { id, revision, change }).await {
+                    if !send(
+                        &queue,
+                        id,
+                        &FromCore::Change {
+                            id,
+                            revision,
+                            change,
+                        },
+                    )
+                    .await
+                    {
                         return;
                     }
                 }
@@ -498,7 +535,9 @@ async fn serve_terminal(
             let ended = matches!(chunk, Chunk::Ended { .. });
             let frame = match chunk {
                 Chunk::Bytes { at, bytes } => encode(Kind::Output, &[&at.to_be_bytes(), &bytes]),
-                Chunk::Gap { from, to } => encode(Kind::Gap, &[&from.to_be_bytes(), &to.to_be_bytes()]),
+                Chunk::Gap { from, to } => {
+                    encode(Kind::Gap, &[&from.to_be_bytes(), &to.to_be_bytes()])
+                }
                 Chunk::Ended { at } => encode(Kind::Ended, &[&at.to_be_bytes()]),
             };
             let Ok(frame) = frame else { return };

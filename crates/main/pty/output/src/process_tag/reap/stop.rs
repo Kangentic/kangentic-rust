@@ -8,7 +8,9 @@ use super::{
     live_root_pids, running_identities, scan,
 };
 use crate::process_tag::plan::{ProcessTable, safety_protected_pids, subtree_of};
-use crate::process_tag::scan::{KillStrength, ProcessReader, ScanOptions, ScannedProcess, ToolFailureCause};
+use crate::process_tag::scan::{
+    KillStrength, ProcessReader, ScanOptions, ScannedProcess, ToolFailureCause,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -82,7 +84,10 @@ fn stop(
     pass: &mut ReapPass,
 ) -> Result<LeftoverStopOutcome, ReapError> {
     let first = scan(reader, ScanOptions::default())?;
-    let named = first.processes.iter().find(|scanned| request.names(scanned));
+    let named = first
+        .processes
+        .iter()
+        .find(|scanned| request.names(scanned));
     let Some(target) = named.filter(|scanned| !scanned.exited) else {
         return Ok(LeftoverStopOutcome::Ended);
     };

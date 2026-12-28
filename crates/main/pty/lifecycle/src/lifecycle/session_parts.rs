@@ -15,7 +15,12 @@ use crate::readers::status_file_reader::{StatusFileAttach, StatusFileReader};
 /// The telemetry, the readers and the trackers of the sessions. [`LiveParts`] is the app's.
 pub trait SessionParts {
     /// `is_turn_active`: the agent starts with a prompt to work on.
-    fn init_telemetry(&self, session_id: &str, agent: Option<&dyn AgentParser>, is_turn_active: bool);
+    fn init_telemetry(
+        &self,
+        session_id: &str,
+        agent: Option<&dyn AgentParser>,
+        is_turn_active: bool,
+    );
     fn remove_telemetry(&self, session_id: &str);
     fn set_usage(&self, session_id: &str, usage: SessionUsagePatch);
     fn emit_session_end(&self, session_id: &str);
@@ -59,9 +64,15 @@ pub struct LiveParts {
 }
 
 impl SessionParts for LiveParts {
-    fn init_telemetry(&self, session_id: &str, agent: Option<&dyn AgentParser>, is_turn_active: bool) {
+    fn init_telemetry(
+        &self,
+        session_id: &str,
+        agent: Option<&dyn AgentParser>,
+        is_turn_active: bool,
+    ) {
         let parser = agent.and_then(AgentParser::session_parser);
-        self.telemetry.init_session(session_id, parser, is_turn_active);
+        self.telemetry
+            .init_session(session_id, parser, is_turn_active);
     }
 
     fn remove_telemetry(&self, session_id: &str) {
@@ -85,7 +96,8 @@ impl SessionParts for LiveParts {
     }
 
     fn clear_pending_pull_request_command(&self, session_id: &str) {
-        self.telemetry.clear_pending_pull_request_command(session_id);
+        self.telemetry
+            .clear_pending_pull_request_command(session_id);
     }
 
     fn init_ids(&self, start: SessionIdStart<'_>) {
@@ -137,7 +149,8 @@ impl SessionParts for LiveParts {
     }
 
     fn trace_into(&self, session_id: &str, folder: &str) {
-        self.traces.set_session_folder(session_id, Path::new(folder));
+        self.traces
+            .set_session_folder(session_id, Path::new(folder));
     }
 
     fn end_trace(&self, session_id: &str) {

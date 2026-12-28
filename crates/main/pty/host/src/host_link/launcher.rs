@@ -151,14 +151,20 @@ async fn hear_news(window: &Window, stderr: &StderrTail, hear: &HearHost) -> Lin
             match serde_json::from_str(item.get()) {
                 Ok(OutboxItem::Message(message)) => hear(HostNews::Message(message)),
                 Ok(OutboxItem::Stderr(text)) => stderr.append_text(&text),
-                Err(error) => tracing::warn!("[pty-host] a message of the host cannot be read: {error}"),
+                Err(error) => {
+                    tracing::warn!("[pty-host] a message of the host cannot be read: {error}")
+                }
             }
         }
     }
 }
 
 /// Tells the host what the app says. Returns when the host refuses to hear it.
-async fn tell(window: &Window, mut queue: mpsc::UnboundedReceiver<ToHost>, hear: &HearHost) -> LinkError {
+async fn tell(
+    window: &Window,
+    mut queue: mpsc::UnboundedReceiver<ToHost>,
+    hear: &HearHost,
+) -> LinkError {
     let mut messages = Vec::new();
     while queue.recv_many(&mut messages, MOST_TOLD).await > 0 {
         let told = TellHost(mem::take(&mut messages));
@@ -177,7 +183,11 @@ async fn tell(window: &Window, mut queue: mpsc::UnboundedReceiver<ToHost>, hear:
 }
 
 /// One at a time, so that only the message that is too large is not sent.
-async fn tell_each(window: &Window, messages: Vec<ToHost>, hear: &HearHost) -> Result<(), LinkError> {
+async fn tell_each(
+    window: &Window,
+    messages: Vec<ToHost>,
+    hear: &HearHost,
+) -> Result<(), LinkError> {
     for message in messages {
         let told = TellHost(vec![message]);
         match window.request(&told).await {

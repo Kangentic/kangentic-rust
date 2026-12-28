@@ -44,9 +44,11 @@ pub fn parse_shell_pane_owner(value: &Value) -> Result<ShellPaneOwner, RefusalEr
         Some("task") => text(&value["taskId"]).map(|task_id| ShellPaneOwner::Task {
             task_id: task_id.to_owned(),
         }),
-        Some("command-terminal") => text(&value["slot"]).map(|slot| ShellPaneOwner::CommandTerminal {
-            slot: slot.to_owned(),
-        }),
+        Some("command-terminal") => {
+            text(&value["slot"]).map(|slot| ShellPaneOwner::CommandTerminal {
+                slot: slot.to_owned(),
+            })
+        }
         _ => None,
     }
     .ok_or_else(|| RefusalError::new("A shell needs a task or a Command Terminal to start beside."))

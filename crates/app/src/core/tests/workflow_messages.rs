@@ -67,7 +67,9 @@ async fn a_plan_is_made_changed_and_deleted() {
     assert_eq!(itself.message, "A task cannot wait for itself.");
 
     let positions = json!({ "positions": [{ "key": first, "x": 40, "y": 60 }] });
-    plan.send::<workflows::SetPositions>(positions).await.unwrap();
+    plan.send::<workflows::SetPositions>(positions)
+        .await
+        .unwrap();
     let approval = json!({ "key": first, "planApproval": "automatic" });
     plan.send::<workflows::SetTaskPlanApproval>(approval)
         .await
@@ -89,7 +91,10 @@ async fn a_plan_is_made_changed_and_deleted() {
     assert_eq!(stored["tasks"][0]["canvas_x"], 40);
     assert_eq!(stored["tasks"][0]["plan_approval"], "automatic");
     assert_eq!(stored["tasks"][1]["labels"], json!(["core"]));
-    assert_eq!(stored["links"], json!([{ "blocker": first, "blocked": second }]));
+    assert_eq!(
+        stored["links"],
+        json!([{ "blocker": first, "blocked": second }])
+    );
     let title = cell(&desktop, "SELECT title FROM workflows").await;
     assert_eq!(title.as_deref(), Some("Release"));
 
@@ -100,12 +105,19 @@ async fn a_plan_is_made_changed_and_deleted() {
     let listed = desktop.send::<workflows::ListAll>(json!({})).await.unwrap();
     assert_eq!(listed.len(), 1);
     let of_project = json!({ "projectId": project });
-    let summaries = desktop.send::<workflows::List>(of_project.clone()).await.unwrap();
+    let summaries = desktop
+        .send::<workflows::List>(of_project.clone())
+        .await
+        .unwrap();
     assert_eq!(summaries[0].workflow.title, "Release");
 
     let gone = json!({ "key": first });
     plan.send::<workflows::RemoveTask>(gone).await.unwrap();
-    assert_eq!(plan.stored().await["links"], json!([]), "its link goes with it");
+    assert_eq!(
+        plan.stored().await["links"],
+        json!([]),
+        "its link goes with it"
+    );
 
     let report = plan
         .send::<workflows::Delete>(json!({ "options": null }))
@@ -146,7 +158,10 @@ async fn a_card_of_the_board_joins_a_plan_with_its_columns() {
 
     let joins = json!({ "blockedKey": waits, "cardProjectId": project, "cardTaskId": card.id });
     plan.send::<workflows::AddCardBlocker>(joins).await.unwrap();
-    let offered = plan.send::<workflows::ListJoinCandidates>(board).await.unwrap();
+    let offered = plan
+        .send::<workflows::ListJoinCandidates>(board)
+        .await
+        .unwrap();
     assert!(offered.is_empty(), "the plan has it already");
     let stored = plan.stored().await;
     assert_eq!(stored["tasks"][1]["existing_task_id"], json!(card.id));
@@ -182,7 +197,10 @@ async fn a_page_hears_of_a_change_and_no_workflow_starts() {
                 "projectId": project, "workflowId": made.id, "resetTaskIds": [],
             }));
             let refused = window.request(&start).await.unwrap_err();
-            assert!(matches!(refused, LinkError::UnknownName { .. }), "{refused}");
+            assert!(
+                matches!(refused, LinkError::UnknownName { .. }),
+                "{refused}"
+            );
         })
         .await;
 }
@@ -232,6 +250,10 @@ async fn an_open_page_of_workflows_hears_that_a_task_is_deleted() {
         desktop.send::<task_messages::Delete>(asked).await.unwrap();
     };
     let heard = desktop.heard(deletes, is_told).await;
-    let told = heard.last().unwrap().read::<workflows::OnChanged>().unwrap();
+    let told = heard
+        .last()
+        .unwrap()
+        .read::<workflows::OnChanged>()
+        .unwrap();
     assert_eq!(told.event.workflow_id, made.id);
 }

@@ -32,7 +32,10 @@ mod tests {
         };
         assert_eq!(network_code(&failed(Some("ENOTFOUND"))), Some("ENOTFOUND"));
         assert_eq!(network_code(&failed(None)), None);
-        assert_eq!(network_code(&NetworkFailure::TimedOut.into()), Some("ETIMEDOUT"));
+        assert_eq!(
+            network_code(&NetworkFailure::TimedOut.into()),
+            Some("ETIMEDOUT")
+        );
         assert_eq!(network_code(&BoardError::refusal("ENOTFOUND")), None);
     }
 

@@ -13,7 +13,9 @@ use kangentic_automations::turn_end::{
     TurnEndParts, TurnEndRunner,
 };
 use kangentic_automations::workflows::{AppWorkflow, connect_workflows};
-use kangentic_automations::{AutomationFailureNotices, AutomationRunSummary, OnProgress, StoppedMarks};
+use kangentic_automations::{
+    AutomationFailureNotices, AutomationRunSummary, OnProgress, StoppedMarks,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
 use kangentic_ipc_handlers::board::AutomationReruns;
@@ -236,7 +238,9 @@ fn turns_heard(events: &Events, runner: &Rc<TurnEndRunner>) -> Vec<Subscription>
             ManagerEvent::TurnAnchor(turn) => runner.turn_anchored(anchored(turn)),
             ManagerEvent::SessionResumed(session) => runner.session_resumed(resumed(session)),
             ManagerEvent::Activity {
-                session_id, activity, ..
+                session_id,
+                activity,
+                ..
             } => runner.activity_changed(session_id, *activity),
             ManagerEvent::Event { session_id, event } => runner.event(session_id, event),
             ManagerEvent::SessionRemoved { session_id, .. } => runner.session_removed(session_id),
@@ -261,8 +265,12 @@ fn held_messages_heard(events: &Events, held: &Rc<HeldMessages>) -> Vec<Subscrip
             ManagerEvent::AgentRan { session_id } => held.agent_ran(session_id),
             ManagerEvent::TurnEnded(turn) => held.turn_ended(&ended(turn), false),
             ManagerEvent::TurnEndedHeld(turn) => held.turn_ended(&ended(turn), true),
-            ManagerEvent::SessionChanged { session_id, session } => held.session_changed(session_id, session),
-            ManagerEvent::SessionRemoved { session_id, .. } | ManagerEvent::Exit { session_id, .. } => {
+            ManagerEvent::SessionChanged {
+                session_id,
+                session,
+            } => held.session_changed(session_id, session),
+            ManagerEvent::SessionRemoved { session_id, .. }
+            | ManagerEvent::Exit { session_id, .. } => {
                 held.session_gone(session_id);
             }
             _ => {}
@@ -281,10 +289,14 @@ fn queued_starts_heard(events: &Events, messages: &Rc<AgentMessages>) -> Vec<Sub
     let hear = |kind| {
         let messages = Rc::clone(messages);
         events.on(kind, move |event| match event {
-            ManagerEvent::SessionChanged { session_id, session } => {
+            ManagerEvent::SessionChanged {
+                session_id,
+                session,
+            } => {
                 messages.session_changed(session_id, session.status);
             }
-            ManagerEvent::SessionRemoved { session_id, .. } | ManagerEvent::Exit { session_id, .. } => {
+            ManagerEvent::SessionRemoved { session_id, .. }
+            | ManagerEvent::Exit { session_id, .. } => {
                 messages.session_gone(session_id);
             }
             _ => {}
@@ -316,7 +328,13 @@ impl TurnEndHost for AroundTurn {
     ) -> Result<Option<String>, Failure> {
         let connection = Databases::get(&self.projects, project_id)?;
         let columns = SwimlaneRepository::new(&connection, &SystemStamps);
-        let target = plan_exit_target_for(&*self.profiles, task, from_swimlane_id, &columns, project_path)?;
+        let target = plan_exit_target_for(
+            &*self.profiles,
+            task,
+            from_swimlane_id,
+            &columns,
+            project_path,
+        )?;
         Ok(target.map(|column| column.id))
     }
 

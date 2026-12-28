@@ -153,7 +153,10 @@ fn a_panel_whose_code_did_not_load_offers_to_reload() {
     });
     assert!(html.contains("Failed to load the panel"), "{html}");
     let button = html.split("panel-error-retry").nth(1).expect("a button");
-    assert!(button.contains("Reload") && !button.contains("Retry"), "{button}");
+    assert!(
+        button.contains("Reload") && !button.contains("Retry"),
+        "{button}"
+    );
 }
 
 static IS_BROKEN: GlobalSignal<bool> = Signal::global(|| false);

@@ -124,7 +124,9 @@ impl VirtualScreen {
         };
         let covered = |cell: &Cell| cell.base.is_none() && cell.marks.is_empty();
         if row.get(column).is_some_and(covered) {
-            let Some(left) = column.checked_sub(1) else { return };
+            let Some(left) = column.checked_sub(1) else {
+                return;
+            };
             column = left;
         }
         if let Some(cell) = row.get_mut(column) {
@@ -202,7 +204,10 @@ impl VirtualScreen {
     /// Skips one UTF-16 unit. The original draws the half of a character that leaves as a broken one.
     fn after_one_unit<'a>(&mut self, text: &'a str) -> &'a str {
         let mut characters = text.chars();
-        if characters.next().is_some_and(|skipped| skipped.len_utf16() == 2) {
+        if characters
+            .next()
+            .is_some_and(|skipped| skipped.len_utf16() == 2)
+        {
             self.put(char::REPLACEMENT_CHARACTER);
         }
         characters.as_str()
@@ -216,7 +221,10 @@ impl VirtualScreen {
         let count = first.filter(|first| *first > 0.0).unwrap_or(1.0);
         let place = |number: Option<f64>| number.unwrap_or(1.0) - 1.0;
         // A screen is far smaller than what an f64 counts exactly.
-        #[expect(clippy::cast_precision_loss, reason = "a row and a column are small numbers")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a row and a column are small numbers"
+        )]
         let (row, column) = (self.cursor_row as f64, self.cursor_column as f64);
         match last {
             b'H' | b'f' => {

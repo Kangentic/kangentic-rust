@@ -103,13 +103,15 @@ impl SpawnProgressFeed {
             if label.is_none() && !states.contains_key(task_id) {
                 return;
             }
-            let state = states.entry(task_id.to_owned()).or_insert_with(|| TaskThrottle {
-                delivered: None,
-                latest: None,
-                window: None,
-                touched_at: now,
-                project_id: None,
-            });
+            let state = states
+                .entry(task_id.to_owned())
+                .or_insert_with(|| TaskThrottle {
+                    delivered: None,
+                    latest: None,
+                    window: None,
+                    touched_at: now,
+                    project_id: None,
+                });
             state.latest = label.map(str::to_owned);
             state.touched_at = now;
             if state.window.is_some() {
@@ -164,20 +166,20 @@ impl SpawnProgressFeed {
             .borrow()
             .get(task_id)
             .and_then(|state| state.project_id.clone());
-        let project_id = match known.map_or_else(|| (self.project_of_task)(task_id), |known| Ok(Some(known)))
-        {
-            Ok(Some(project_id)) if !project_id.is_empty() => project_id,
-            // The next words ask again. The same ones do not.
-            Ok(_) => return,
-            Err(error) => {
-                tracing::warn!(
-                    %error,
-                    "[mobile-bridge] could not resolve the project for a spawn-progress change"
-                );
-                self.reports.failed(&*error, &[("stage", "spawn_feed")]);
-                return;
-            }
-        };
+        let project_id =
+            match known.map_or_else(|| (self.project_of_task)(task_id), |known| Ok(Some(known))) {
+                Ok(Some(project_id)) if !project_id.is_empty() => project_id,
+                // The next words ask again. The same ones do not.
+                Ok(_) => return,
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "[mobile-bridge] could not resolve the project for a spawn-progress change"
+                    );
+                    self.reports.failed(&*error, &[("stage", "spawn_feed")]);
+                    return;
+                }
+            };
         if let Some(state) = self.states.borrow_mut().get_mut(task_id) {
             state.project_id = Some(project_id.clone());
         }
@@ -193,7 +195,9 @@ impl SpawnProgressFeed {
             .states
             .borrow()
             .iter()
-            .filter(|(_, state)| state.window.is_none() && now - state.touched_at > SPAWN_PROGRESS_TTL_MS)
+            .filter(|(_, state)| {
+                state.window.is_none() && now - state.touched_at > SPAWN_PROGRESS_TTL_MS
+            })
             .map(|(task_id, _)| task_id.clone())
             .collect();
         for task_id in stale {

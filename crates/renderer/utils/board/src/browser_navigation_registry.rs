@@ -43,7 +43,10 @@ impl BrowserNavigationTargets {
 
     /// The pane that holds this guest page, else an active pane whose guest is not known yet.
     #[must_use]
-    pub fn resolve_for_guest(&self, web_contents_id: i64) -> Option<Rc<dyn BrowserNavigationTarget>> {
+    pub fn resolve_for_guest(
+        &self,
+        web_contents_id: i64,
+    ) -> Option<Rc<dyn BrowserNavigationTarget>> {
         self.find(|pane| pane.web_contents_id() == Some(web_contents_id))
             .or_else(|| self.find(|pane| pane.web_contents_id().is_none() && pane.is_active()))
     }

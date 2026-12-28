@@ -81,8 +81,9 @@ pub(super) fn map_checklist(
     vault_root: &Path,
 ) -> Vec<VaultItem> {
     // The mark is one UTF-16 unit, so an emoji is none.
-    static TASK_LINE: LazyLock<Regex> =
-        LazyLock::new(|| js_pattern(r"^\s*(?:[-*+]|[0-9]+[.)])\s+\[([\x00-\u{FFFF}&&ANY])\]\s+(ANY*)$"));
+    static TASK_LINE: LazyLock<Regex> = LazyLock::new(|| {
+        js_pattern(r"^\s*(?:[-*+]|[0-9]+[.)])\s+\[([\x00-\u{FFFF}&&ANY])\]\s+(ANY*)$")
+    });
     static HEADING: LazyLock<Regex> = LazyLock::new(|| js_pattern(r"^(#{1,6})\s+(ANY*?)\s*#*\s*$"));
     let (properties, body) = split_note(&note.text);
     let is_kanban = is_kanban_board(&properties);
@@ -136,7 +137,11 @@ pub(super) fn map_checklist(
             let id = format!("{}#{words}", note.vault_path);
             let seen = repeats.entry(words).or_default();
             *seen += 1;
-            if *seen == 1 { id } else { format!("{id}~{seen}") }
+            if *seen == 1 {
+                id
+            } else {
+                format!("{id}~{seen}")
+            }
         };
         let (place, state, is_closed) = checkbox_state(&task[1]);
         let (embedded_files, skipped_embed_count) =

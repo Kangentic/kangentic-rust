@@ -3,7 +3,8 @@
 use kangentic_db_repositories::{NewAttachment, attachment_from_bytes};
 use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_types::{
-    BacklogAttachment, BacklogTask, BacklogTaskCreateInput, BacklogTaskUpdateInput, Number, Swimlane, Task,
+    BacklogAttachment, BacklogTask, BacklogTaskCreateInput, BacklogTaskUpdateInput, Number,
+    Swimlane, Task,
 };
 use serde_json::{Value, json};
 
@@ -14,7 +15,8 @@ use crate::context::CommandContext;
 use crate::error::{CommandError, Result, decline};
 use crate::js::{count, cut, rewritten, to_text};
 use crate::label_and_priority::{
-    checked_priority, keep_label_colors, label_list, priority_name, priority_scale_of, split_label_entries,
+    checked_priority, keep_label_colors, label_list, priority_name, priority_scale_of,
+    split_label_entries,
 };
 use crate::params::Params;
 use crate::response::CommandResponse;
@@ -29,7 +31,10 @@ pub(crate) fn cut_text(value: Option<&Value>, units: usize) -> String {
     value.map_or_else(String::new, |value| cut(&to_text(Some(value)), units))
 }
 
-pub(crate) fn list_backlog(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn list_backlog(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let query = params.filled("query").map(str::to_lowercase);
     let mut items = context.backlog(&*context.database()?).list()?;
     if let Some(priority) = params.value("priority") {
@@ -37,7 +42,9 @@ pub(crate) fn list_backlog(params: Params<'_>, context: &CommandContext) -> Resu
     }
     if let Some(query) = &query {
         items.retain(|item| {
-            let mut texts = [&item.title, &item.description].into_iter().chain(&item.labels);
+            let mut texts = [&item.title, &item.description]
+                .into_iter()
+                .chain(&item.labels);
             texts.any(|text| text.to_lowercase().contains(query))
         });
     }
@@ -179,8 +186,8 @@ pub(crate) async fn update_backlog_item(
         let title = params
             .value("title")
             .map(|title| cut_text(Some(title), TITLE_MAX_LENGTH));
-        let description =
-            description.map(|description| cut_text(Some(description), BACKLOG_DESCRIPTION_MAX_LENGTH));
+        let description = description
+            .map(|description| cut_text(Some(description), BACKLOG_DESCRIPTION_MAX_LENGTH));
         let changed = [
             ("title", title.is_some()),
             ("description", description.is_some()),
@@ -250,7 +257,10 @@ pub(crate) async fn update_backlog_item(
     ))
 }
 
-pub(crate) fn delete_backlog_item(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn delete_backlog_item(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(item_id) = params.id("itemId") else {
         return decline("itemId is required");
     };
@@ -273,7 +283,10 @@ pub(crate) fn delete_backlog_item(params: Params<'_>, context: &CommandContext) 
     ))
 }
 
-pub(crate) fn promote_backlog(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn promote_backlog(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let ids = params
         .given("itemIds")
         .and_then(Value::as_array)
@@ -291,7 +304,8 @@ pub(crate) fn promote_backlog(params: Params<'_>, context: &CommandContext) -> R
         ..ColumnChoice::default()
     };
     let database = context.database()?;
-    let column = resolve_column(&context.swimlanes(&database), params.text("column"), choice)?.swimlane;
+    let column =
+        resolve_column(&context.swimlanes(&database), params.text("column"), choice)?.swimlane;
     drop(database);
     let mut promoted: Vec<Task> = Vec::new();
     let mut not_found: Vec<Value> = Vec::new();
@@ -304,9 +318,16 @@ pub(crate) fn promote_backlog(params: Params<'_>, context: &CommandContext) -> R
             not_found.push(rewritten(id));
             continue;
         };
-        context.app.task_changes.created(&task, &column.name, &column.id);
+        context
+            .app
+            .task_changes
+            .created(&task, &column.name, &column.id);
         if let Some(external_url) = item.external_url.filter(|url| !url.is_empty()) {
-            start(link_pull_request(context.clone(), task.id.clone(), external_url));
+            start(link_pull_request(
+                context.clone(),
+                task.id.clone(),
+                external_url,
+            ));
         }
         promoted.push(task);
     }
@@ -344,13 +365,21 @@ pub(crate) fn promote_backlog(params: Params<'_>, context: &CommandContext) -> R
 }
 
 /// Makes the task of one item, and deletes the item. `None` when there is no such item.
-fn promote(id: &str, column: &Swimlane, context: &CommandContext) -> Result<Option<(BacklogTask, Task)>> {
+fn promote(
+    id: &str,
+    column: &Swimlane,
+    context: &CommandContext,
+) -> Result<Option<(BacklogTask, Task)>> {
     let database = context.database()?;
     let backlog = context.backlog(&database);
     let Some(item) = backlog.get_by_id(id)? else {
         return Ok(None);
     };
-    let mut input = new_task(item.title.clone(), item.description.clone(), column.id.clone());
+    let mut input = new_task(
+        item.title.clone(),
+        item.description.clone(),
+        column.id.clone(),
+    );
     input.labels = Some(item.labels.clone());
     input.priority = Some(item.priority);
     input.external_id.clone_from(&item.external_id);
@@ -366,8 +395,8 @@ fn promote(id: &str, column: &Swimlane, context: &CommandContext) -> Result<Opti
             .files
             .read(&attachment.file_path)
             .map_err(|error| CommandError::App(error.into()));
-        let copied =
-            file.and_then(|bytes| copy_attachment(&bytes, &attachment, &task.id, &database, context));
+        let copied = file
+            .and_then(|bytes| copy_attachment(&bytes, &attachment, &task.id, &database, context));
         if let Err(error) = copied {
             tracing::error!(
                 "[promote_backlog] Failed to copy attachment \"{}\": {error}",

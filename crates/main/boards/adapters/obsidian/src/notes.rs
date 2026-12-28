@@ -28,7 +28,14 @@ const CONSUMED_PROPERTIES: [&str; 9] = [
     "cssclasses",
     "cssclass",
 ];
-const CLOSED_STATUSES: [&str; 6] = ["done", "complete", "completed", "closed", "cancelled", "canceled"];
+const CLOSED_STATUSES: [&str; 6] = [
+    "done",
+    "complete",
+    "completed",
+    "closed",
+    "cancelled",
+    "canceled",
+];
 
 /// `mapNote`. `None` for a Kanban board, whose cards are checkboxes.
 pub(super) fn map_note(
@@ -57,7 +64,8 @@ pub(super) fn map_note(
         priority_name: property_text(&properties, "priority").map(str::to_owned),
         state: status.unwrap_or("No status").to_owned(),
         state_order: None,
-        closed: status.is_some_and(|status| CLOSED_STATUSES.contains(&status.to_lowercase().as_str())),
+        closed: status
+            .is_some_and(|status| CLOSED_STATUSES.contains(&status.to_lowercase().as_str())),
         note_vault_path: note.vault_path.clone(),
         display_text: note
             .vault_path

@@ -167,7 +167,9 @@ impl Pattern {
                 .get_or_init(|| self.compile(&self.source, place))
                 .clone();
         }
-        let mut last = self.last[index].lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = self.last[index]
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         if let Some((known, regex)) = last.as_ref()
             && known == state
         {
@@ -426,7 +428,9 @@ impl<'json> Compiler<'json> {
             include_line_feed: self.json["includeLF"].as_bool().unwrap_or(false),
             ignore_case: self.ignore_case,
             default_action: Action::Give(self.outcome(&self.default_token, false)),
-            start: start.ok_or_else(|| self.error("no first state"))?.to_owned(),
+            start: start
+                .ok_or_else(|| self.error("no first state"))?
+                .to_owned(),
             brackets: self.brackets()?,
             states,
             rules,
@@ -508,7 +512,9 @@ impl<'json> Compiler<'json> {
                 expanded.push_str(&rest[..start]);
                 rest = &rest[start + 1..];
                 let length = rest
-                    .find(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
+                    .find(|character: char| {
+                        !(character.is_ascii_alphanumeric() || character == '_')
+                    })
                     .unwrap_or(rest.len());
                 if length == 0 {
                     expanded.push('@');
@@ -578,7 +584,8 @@ impl<'json> Compiler<'json> {
                 .as_str()
                 .filter(|state| !state.is_empty())
                 .map(str::to_owned),
-            go_back: usize::try_from(go_back).map_err(|_| self.error("a step back that is too long"))?,
+            go_back: usize::try_from(go_back)
+                .map_err(|_| self.error("a step back that is too long"))?,
             embedded: raw["nextEmbedded"]
                 .as_str()
                 .filter(|language| !language.is_empty())
@@ -610,7 +617,10 @@ impl<'json> Compiler<'json> {
             };
             cases.push(Case { test, value });
         }
-        Ok(Action::Choose(Choice { cases, ends_embedded }))
+        Ok(Action::Choose(Choice {
+            cases,
+            ends_embedded,
+        }))
     }
 
     /// `createGuard`: `$1~pattern`, `$S2==name`, `@keywords` and the like.
@@ -641,9 +651,11 @@ impl<'json> Compiler<'json> {
                 words(pattern.split('|').map(str::to_owned).collect())
             }
             "@" | "!@" => {
-                let list: Option<Vec<String>> = self.json[pattern]
-                    .as_array()
-                    .and_then(|list| list.iter().map(|word| word.as_str().map(str::to_owned)).collect());
+                let list: Option<Vec<String>> = self.json[pattern].as_array().and_then(|list| {
+                    list.iter()
+                        .map(|word| word.as_str().map(str::to_owned))
+                        .collect()
+                });
                 words(list.ok_or_else(|| self.error(format!("no list {pattern}")))?)
             }
             "~" | "!~" if is_template => Tester::MatchesTemplate(pattern.to_owned()),

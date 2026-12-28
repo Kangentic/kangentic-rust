@@ -86,7 +86,9 @@ impl Files for MemoryFiles {
         let files = lock(&self.0);
         match files.get(&key(path)) {
             Some(contents) => Ok(contents.clone()),
-            None if names_under(&files, path).is_some() => Err(io::Error::from(io::ErrorKind::IsADirectory)),
+            None if names_under(&files, path).is_some() => {
+                Err(io::Error::from(io::ErrorKind::IsADirectory))
+            }
             None => Err(missing()),
         }
     }

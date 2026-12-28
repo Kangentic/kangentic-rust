@@ -92,7 +92,8 @@ async fn agent_rig(write_out_delay_ms: u64) -> (Rig, Rc<FakeTerminal>) {
     let terminal = rig.spawn(json!({ "agentName": "claude" })).await;
     play_agent(&terminal, write_out_delay_ms);
     rig.show(&["session-1"]).await;
-    rig.feed(&terminal, &format!("\x1b[?1049h{PROMPT_FRAME}")).await;
+    rig.feed(&terminal, &format!("\x1b[?1049h{PROMPT_FRAME}"))
+        .await;
     flush().await;
     (rig, terminal)
 }
@@ -122,7 +123,8 @@ async fn a_view_is_shown_and_kept_out_of_the_transcript_and_the_activity() {
         flush().await;
         assert!(rig.shown().contains("conversation line two"));
         let seen = rig.of("outputSeen").len();
-        rig.feed(&terminal, "more of the conversation line\r\n").await;
+        rig.feed(&terminal, "more of the conversation line\r\n")
+            .await;
         assert_eq!(rig.of("outputSeen").len(), seen);
         assert_eq!(rig.of("agentOutput"), [Value::Null; 0]);
 
@@ -154,7 +156,8 @@ async fn an_agent_without_a_view_is_typed_nothing() {
 async fn a_sealed_terminal_opens_no_view() {
     on_local_set(async {
         let (rig, terminal) = agent_rig(0).await;
-        rig.command(json!({ "type": "sealUserInput", "ptyId": 1 })).await;
+        rig.command(json!({ "type": "sealUserInput", "ptyId": 1 }))
+            .await;
         assert_eq!(open(&rig).await, "not-running");
         assert_eq!(terminal.written(), [""; 0]);
         assert!(!is_active(&rig));
@@ -171,10 +174,13 @@ async fn a_view_ends_with_its_terminal_and_with_the_next_one() {
         assert!(!is_active(&rig));
 
         let (rig, _terminal) = opened().await;
-        let next = rig.spawn(json!({ "ptyId": 2, "agentName": "claude" })).await;
+        let next = rig
+            .spawn(json!({ "ptyId": 2, "agentName": "claude" }))
+            .await;
         assert!(!is_active(&rig));
         let seen = rig.of("outputSeen").len();
-        rig.feed(&next, "\x1b[?1049loutput of the new agent\r\n").await;
+        rig.feed(&next, "\x1b[?1049loutput of the new agent\r\n")
+            .await;
         rig.exit(&next, 0).await;
         assert!(rig.of("outputSeen").len() > seen);
         assert!(rig.transcripts.text().contains("output of the new agent"));
@@ -213,7 +219,8 @@ async fn a_view_closes_once_no_window_that_showed_it_is_left() {
         assert!(is_active(&rig));
         rig.show(&["session-1"]).await;
         let forget = || json!({ "type": "forgetRenderer", "rendererId": WINDOW });
-        let other = |ids: Value| json!({ "type": "setRendererFocus", "rendererId": 2, "sessionIds": ids });
+        let other =
+            |ids: Value| json!({ "type": "setRendererFocus", "rendererId": 2, "sessionIds": ids });
         rig.command(other(json!(["session-1"]))).await;
         rig.command(forget()).await;
         assert_eq!(terminal.written(), [TOGGLE, "["]);

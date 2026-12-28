@@ -47,7 +47,10 @@ fn failure(reason: ViewerShowFailure, detail: Option<String>) -> ViewerShowResul
 /// A version's revision, which is part of its address.
 fn revision(value: &Loose) -> Option<&str> {
     let is_revision = |text: &&str| {
-        (1..=12).contains(&text.len()) && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'z'))
+        (1..=12).contains(&text.len())
+            && text
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'z'))
     };
     value.as_text().filter(is_revision)
 }
@@ -154,7 +157,8 @@ impl<P: Page> Viewer<P> {
         if request.get("kind").as_text() == Some("page") {
             self.wait_for_digests(generation);
         } else {
-            self.page.fetch(&manifest_url, false, Fetch::Manifest(generation));
+            self.page
+                .fetch(&manifest_url, false, Fetch::Manifest(generation));
         }
     }
 
@@ -316,7 +320,10 @@ impl<P: Page> Viewer<P> {
         self.keep_shown_boards();
         self.clear_artifact();
 
-        let pdf = request.get("pdf").as_text().filter(|pdf| is_viewer_pdf_file(pdf));
+        let pdf = request
+            .get("pdf")
+            .as_text()
+            .filter(|pdf| is_viewer_pdf_file(pdf));
         if let (None, Some(pdf)) = (&boards, pdf) {
             self.show_pdf(&format!("{folder_url}{}", encode_uri_component(pdf)));
             self.finish_shown(generation, version, LocalArtifactKind::Page, 0, answer);
@@ -340,7 +347,9 @@ impl<P: Page> Viewer<P> {
         self.start_drawing();
         self.mount(boards, &folder_url, on_canvas, digest);
         let is_beside = request.get("beside").as_text() == Some("original");
-        if let (true, ViewerVersionRef::Number(_), Some(base_url)) = (is_beside, &version, &self.base_url) {
+        if let (true, ViewerVersionRef::Number(_), Some(base_url)) =
+            (is_beside, &version, &self.base_url)
+        {
             self.beside = Some(self.mount_beside(&format!("{base_url}{ORIGINAL_FOLDER}/")));
         }
         self.drop_leaving_once_drawn();
@@ -379,7 +388,11 @@ impl<P: Page> Viewer<P> {
             kind,
             boards,
         });
-        let result = ViewerShowResult::Shown { ok: Is, kind, boards };
+        let result = ViewerShowResult::Shown {
+            ok: Is,
+            kind,
+            boards,
+        };
         self.finish(generation, &result, answer);
     }
 
@@ -415,7 +428,13 @@ impl<P: Page> Viewer<P> {
         }
     }
 
-    fn mount(&mut self, boards: Vec<CanvasBoard>, folder_url: &str, on_canvas: bool, digest: Option<u32>) {
+    fn mount(
+        &mut self,
+        boards: Vec<CanvasBoard>,
+        folder_url: &str,
+        on_canvas: bool,
+        digest: Option<u32>,
+    ) {
         let shown = self.version_to_keep_from(on_canvas);
         let keep = shown.as_ref().map(|shown| {
             let entries: Vec<ShownBoard<'_>> = shown
@@ -428,7 +447,12 @@ impl<P: Page> Viewer<P> {
                 })
                 .collect();
             let digest_of = |id: Option<u32>| self.digests.get(&id?)?.value.as_ref();
-            boards_to_keep(&entries, digest_of(shown.digest), &boards, digest_of(digest))
+            boards_to_keep(
+                &entries,
+                digest_of(shown.digest),
+                &boards,
+                digest_of(digest),
+            )
         });
         let mut keep = keep.unwrap_or_default().into_iter();
         let mut mounted = Vec::with_capacity(boards.len());

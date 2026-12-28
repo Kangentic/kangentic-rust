@@ -32,7 +32,9 @@ use kangentic_shared_types::{
 };
 use rusqlite::Connection;
 
-pub use entry::{LinkPrOptions, pr_repoll_in_flight_from_git_config, pr_resolve_options_from_git_config};
+pub use entry::{
+    LinkPrOptions, pr_repoll_in_flight_from_git_config, pr_resolve_options_from_git_config,
+};
 
 use crate::readiness_note::pr_readiness_note;
 use crate::registry::PullRequestRegistry;
@@ -276,7 +278,10 @@ impl PrLinks {
 
     fn state(&self) -> MutexGuard<'_, State> {
         // Nothing here panics halfway a change.
-        self.inner.state.lock().unwrap_or_else(PoisonError::into_inner)
+        self.inner
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// `lastPRCheckAt(taskId)`
@@ -307,7 +312,9 @@ impl PrLinks {
             project_path,
         } = (self.parts().project_context)(project_id)?;
         let is_there = |text: &String| !text.is_empty();
-        Ok(project_id.filter(is_there).zip(project_path.filter(is_there)))
+        Ok(project_id
+            .filter(is_there)
+            .zip(project_path.filter(is_there)))
     }
 
     /// Does `work` on the board of a project that is there.
@@ -339,8 +346,9 @@ impl PrLinks {
         request: &PrLinkRequest,
     ) -> Result<PrLinkResult, ArtifactError> {
         let _held = self.parts().locks.lock(task_id).await;
-        let read =
-            |connection: &Connection| TaskRepository::new(connection, &SystemStamps).get_by_id(task_id);
+        let read = |connection: &Connection| {
+            TaskRepository::new(connection, &SystemStamps).get_by_id(task_id)
+        };
         let Some(task) = self.on_board(&request.project_id, read)? else {
             self.cancel_verdict_repolls_for_task(task_id);
             return Ok(PrLinkResult::of(PRLinkStatus::NoAnchor, None));
@@ -351,7 +359,11 @@ impl PrLinks {
         self.stamp(task_id);
 
         let checkout = filled(task.worktree_path.as_deref());
-        let cwd = filled(task.worktree_path.as_deref().or(request.project_path.as_deref()));
+        let cwd = filled(
+            task.worktree_path
+                .as_deref()
+                .or(request.project_path.as_deref()),
+        );
         let (worktree_branch, fresh_sha) = match checkout {
             Some(checkout) => {
                 let head = self.parts().git.read_worktree_head(checkout).await;
@@ -427,13 +439,16 @@ impl PrLinks {
 
     /// Whether a trigger that nobody forced has nothing to do here now.
     fn is_not_due(&self, task: &Task, request: &PrLinkRequest) -> bool {
-        let is_over = |state: &OrUnknown<PRState>| *state == PRState::Merged || *state == PRState::Closed;
+        let is_over =
+            |state: &OrUnknown<PRState>| *state == PRState::Merged || *state == PRState::Closed;
         if task.pr_state.as_ref().is_some_and(is_over) {
             return true;
         }
         let last = self.state().last_resolve_at.get(&task.id).copied();
         let now = self.parts().clock.now_ms();
-        let Some(last) = last.filter(|last| !request.bypass_throttle && now - last < RESOLVE_TTL_MS) else {
+        let Some(last) =
+            last.filter(|last| !request.bypass_throttle && now - last < RESOLVE_TTL_MS)
+        else {
             return false;
         };
         if repolls::wants_in_flight(task, request) {
@@ -471,7 +486,9 @@ impl PrLinks {
                     ..Look::default()
                 };
             }
-            Err(LookFailure::Lookup(error)) if error.is_transient() || error.is_unavailable() => error,
+            Err(LookFailure::Lookup(error)) if error.is_transient() || error.is_unavailable() => {
+                error
+            }
             Err(failure) => {
                 let error = match failure {
                     LookFailure::Lookup(error) => caught(&error),
@@ -552,8 +569,10 @@ impl PrLinks {
         });
         // Right after a push the platform has no verdict yet. The old one stays while it is asked again.
         let holds = next.is_some_and(|next| {
-            let is_live = |state: &OrUnknown<PRState>| *state == PRState::Open || *state == PRState::Draft;
-            let is_determined = |verdict: &OrUnknown<PRMergeReadiness>| *verdict != PRMergeReadiness::Unknown;
+            let is_live =
+                |state: &OrUnknown<PRState>| *state == PRState::Open || *state == PRState::Draft;
+            let is_determined =
+                |verdict: &OrUnknown<PRMergeReadiness>| *verdict != PRMergeReadiness::Unknown;
             next.merge_readiness == Some(PRMergeReadiness::Unknown)
                 && is_same
                 && next.state.as_ref().is_some_and(is_live)
@@ -593,7 +612,8 @@ impl PrLinks {
             patch.pr_merge_readiness = Some(None);
         }
         let pushed_branch = discovered.filter(|branch| task.pushed_branch.as_ref() != Some(branch));
-        let mut writes = changed.is_some() || is_cleared || changed_sha.is_some() || pushed_branch.is_some();
+        let mut writes =
+            changed.is_some() || is_cleared || changed_sha.is_some() || pushed_branch.is_some();
         patch.head_sha = changed_sha.map(Some);
         patch.pushed_branch = pushed_branch.map(Some);
         writes |= self

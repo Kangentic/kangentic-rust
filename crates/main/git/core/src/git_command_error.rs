@@ -150,9 +150,11 @@ pub fn git_os_reason(stderr: &str) -> GitOsReason {
         .flat_map(|prefix| lines(stderr).filter_map(move |line| line.strip_prefix(prefix)))
         .find_map(|line| {
             let tail = js::trim(line.rsplit_once(": ")?.1);
-            OS_REASONS
-                .iter()
-                .find(|(_, phrases)| phrases.iter().any(|phrase| phrase.eq_ignore_ascii_case(tail)))
+            OS_REASONS.iter().find(|(_, phrases)| {
+                phrases
+                    .iter()
+                    .any(|phrase| phrase.eq_ignore_ascii_case(tail))
+            })
         })
         .map_or(GitOsReason::Other, |(reason, _)| *reason)
 }
@@ -316,7 +318,9 @@ impl Error for GitCommandError {
 /// `dubiousOwnershipRefusalText(error)`: git's own words when it refuses a folder another user owns, from the
 /// error or from what caused it.
 #[must_use]
-pub fn dubious_ownership_refusal_text<'error>(error: &'error (dyn Error + 'static)) -> Option<&'error str> {
+pub fn dubious_ownership_refusal_text<'error>(
+    error: &'error (dyn Error + 'static),
+) -> Option<&'error str> {
     chain(error)
         .take(2)
         .filter_map(as_a::<GitCommandError>)
@@ -327,7 +331,8 @@ pub fn dubious_ownership_refusal_text<'error>(error: &'error (dyn Error + 'stati
 /// `isNotARepositoryError(error)`
 #[must_use]
 pub fn is_not_a_repository_error(error: &(dyn Error + 'static)) -> bool {
-    as_a::<GitCommandError>(error).is_some_and(|error| error.git_cause == GitFailureCause::NotARepository)
+    as_a::<GitCommandError>(error)
+        .is_some_and(|error| error.git_cause == GitFailureCause::NotARepository)
 }
 
 #[cfg(test)]

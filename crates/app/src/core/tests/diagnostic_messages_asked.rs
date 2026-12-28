@@ -11,7 +11,10 @@ use super::*;
 #[tokio::test]
 async fn the_monitor_has_no_rows_without_agents_and_hears_of_a_change_on_a_board() {
     let desktop = start();
-    let shown = desktop.send::<monitor::GetSnapshot>(json!({})).await.unwrap();
+    let shown = desktop
+        .send::<monitor::GetSnapshot>(json!({}))
+        .await
+        .unwrap();
     assert!(shown.rows.is_empty() && shown.generated_at.ends_with('Z'));
 
     // Nobody hears of a change before a page shows the monitor, nor after it left.
@@ -35,7 +38,10 @@ async fn the_monitor_has_no_rows_without_agents_and_hears_of_a_change_on_a_board
         desktop.send::<workflows::Create>(asked).await.unwrap();
     };
     desktop.heard(plans, is_changed).await;
-    desktop.send::<monitor::Unsubscribe>(json!({})).await.unwrap();
+    desktop
+        .send::<monitor::Unsubscribe>(json!({}))
+        .await
+        .unwrap();
     desktop.desk.finish().await;
 }
 
@@ -54,8 +60,7 @@ async fn the_details_of_a_task_come_with_what_its_project_says() {
         .send::<board_config::SetDefaultBaseBranch>(branch)
         .await
         .unwrap();
-    let shortcuts =
-        json!({ "actions": [{ "id": "s", "label": "Open", "command": "code ." }], "target": "local" });
+    let shortcuts = json!({ "actions": [{ "id": "s", "label": "Open", "command": "code ." }], "target": "local" });
     desktop
         .send::<board_config::SetShortcuts>(shortcuts)
         .await
@@ -88,7 +93,10 @@ async fn the_details_of_a_task_come_with_what_its_project_says() {
     ]);
     assert_eq!(json!(detail.shortcuts), expected);
 
-    for (project_id, task_id) in [(project.id.as_str(), "nobody"), ("nothing", task.id.as_str())] {
+    for (project_id, task_id) in [
+        (project.id.as_str(), "nobody"),
+        ("nothing", task.id.as_str()),
+    ] {
         let asked = json!({ "projectId": project_id, "taskId": task_id });
         assert!(
             desktop
@@ -142,8 +150,15 @@ async fn the_details_of_a_task_open_where_they_are_asked_for_and_once() {
     let is_told = |push: &SentPush| push.read::<task_detail_ownership::OnOpenHere>().is_some();
     let heard = desktop.heard(open, is_told).await;
     let told: task_detail_ownership::OnOpenHere = heard.last().unwrap().read().unwrap();
-    assert_eq!((told.task_id.as_str(), told.host), ("t", TaskDetailHost::Board));
-    assert_eq!(heard.last().unwrap().to, Some(1), "only the page that asked");
+    assert_eq!(
+        (told.task_id.as_str(), told.host),
+        ("t", TaskDetailHost::Board)
+    );
+    assert_eq!(
+        heard.last().unwrap().to,
+        Some(1),
+        "only the page that asked"
+    );
 
     // The page says that it shows them now, so the next one who asks is sent there.
     let shown = json!({ "host": "board", "entries": [{ "projectId": "p", "taskId": "t" }] });
@@ -185,9 +200,13 @@ async fn a_window_that_is_gone_shows_no_task_any_more() {
     let shows = json!({ "host": "monitor", "entries": [{ "projectId": "p", "taskId": "t" }] });
     let elsewhere = async || {
         let asked = json!({ "projectId": "p", "taskId": "t", "host": "board" });
-        let opened = desktop.send::<task_detail_ownership::RequestOpen>(asked).await;
+        let opened = desktop
+            .send::<task_detail_ownership::RequestOpen>(asked)
+            .await;
         match opened.unwrap() {
-            TaskDetailDestination::OpenHere { closed_elsewhere, .. } => closed_elsewhere.is_some(),
+            TaskDetailDestination::OpenHere {
+                closed_elsewhere, ..
+            } => closed_elsewhere.is_some(),
             focused @ TaskDetailDestination::FocusedExisting { .. } => panic!("{focused:?}"),
         }
     };

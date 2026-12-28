@@ -32,7 +32,9 @@ pub(super) fn parse_script_output(
 ) -> Result<Vec<ScriptImportItem>, BoardError> {
     let text = trim(stdout.strip_prefix('\u{FEFF}').unwrap_or(stdout));
     let Ok(Value::Array(printed)) = parse_json(text) else {
-        return Err(BoardError::refusal("The script did not print a JSON array."));
+        return Err(BoardError::refusal(
+            "The script did not print a JSON array.",
+        ));
     };
     if printed.len() > MAX_ITEMS {
         let refusal = format!("The script printed more than {MAX_ITEMS} items.");

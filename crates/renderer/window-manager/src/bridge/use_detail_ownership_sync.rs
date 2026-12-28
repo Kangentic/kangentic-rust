@@ -127,13 +127,17 @@ pub fn board_detail_ownership(app: &WindowsApp) -> DetailOwnership {
     DetailOwnership {
         ready: Rc::new(move || ready.current_project_id().is_some()),
         extra_triggers: Rc::new(move |changed| vec![board.subscribe(move |_, _| changed())]),
-        ..DetailOwnership::new(app.layers.board.clone(), TaskDetailHost::Board, move |anchor| {
-            let project_id = named.current_project_id()?;
-            named.board_task(anchor)?;
-            Some(OwnedDetail {
-                project_id,
-                task_id: anchor.to_owned(),
-            })
-        })
+        ..DetailOwnership::new(
+            app.layers.board.clone(),
+            TaskDetailHost::Board,
+            move |anchor| {
+                let project_id = named.current_project_id()?;
+                named.board_task(anchor)?;
+                Some(OwnedDetail {
+                    project_id,
+                    task_id: anchor.to_owned(),
+                })
+            },
+        )
     }
 }

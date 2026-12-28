@@ -10,7 +10,10 @@ const WEEK_MINUTES: f64 = 7.0 * DAY_MINUTES;
 
 /// `parseCodexRateLimits(raw, recordTimeMs)`: `None` when no window is known, as for a login with an API key.
 #[must_use]
-pub fn parse_codex_rate_limits(raw: Option<&Value>, record_time_ms: Number) -> Option<Vec<RateLimitWindow>> {
+pub fn parse_codex_rate_limits(
+    raw: Option<&Value>,
+    record_time_ms: Number,
+) -> Option<Vec<RateLimitWindow>> {
     let raw = raw?.as_object()?;
     // Another limit than Codex's main one has ids of its own.
     let prefix = match filled_text(raw, "limit_id") {
@@ -19,7 +22,13 @@ pub fn parse_codex_rate_limits(raw: Option<&Value>, record_time_ms: Number) -> O
     };
     let windows: Vec<RateLimitWindow> = ["primary", "secondary"]
         .into_iter()
-        .filter_map(|slot| window_of(object(raw, slot)?, record_time_ms, format!("{prefix}-{slot}")))
+        .filter_map(|slot| {
+            window_of(
+                object(raw, slot)?,
+                record_time_ms,
+                format!("{prefix}-{slot}"),
+            )
+        })
         .collect();
     (!windows.is_empty()).then_some(windows)
 }
@@ -59,7 +68,9 @@ fn resets_at_of(raw: &Record, record_time_ms: Number) -> f64 {
     // What older builds wrote.
     number(raw, "resets_in_seconds")
         .filter(|seconds| *seconds >= 0.0)
-        .map_or(0.0, |seconds| (record_time_ms.get() / 1000.0 + seconds).floor())
+        .map_or(0.0, |seconds| {
+            (record_time_ms.get() / 1000.0 + seconds).floor()
+        })
 }
 
 fn label_for(minutes: Option<f64>) -> String {

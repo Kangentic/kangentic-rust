@@ -107,7 +107,10 @@ async fn the_commit_of_a_folder_is_forgotten_before_it_may_move() {
     assert_eq!(checkout.head().await.unwrap(), "main");
     assert_eq!(checkout.commit().as_ref(), Some(&first));
     let asked = "origin/main";
-    assert!(checkout.fast_forward(asked).await.is_err(), "origin has no main");
+    assert!(
+        checkout.fast_forward(asked).await.is_err(),
+        "origin has no main"
+    );
     assert_eq!(checkout.commit(), None);
 
     git(&["checkout", "-q", "-b", "other"]);

@@ -12,8 +12,8 @@ use super::variables::{
 };
 use super::{
     BatchShimGiveUp, BatchShimGiveUpDetail, BatchShimLaunch, BatchShimPs1Refusal, BatchShimShape,
-    BatchShimTargetKind, MAX_SHIM_HOPS, NpmShims, ROOTED_BATCH_ARGUMENT, SHIM_FOLDER_ROOT, TargetPresence,
-    is_windows_batch_shim, last_path_segment, parse_npm_shim_target,
+    BatchShimTargetKind, MAX_SHIM_HOPS, NpmShims, ROOTED_BATCH_ARGUMENT, SHIM_FOLDER_ROOT,
+    TargetPresence, is_windows_batch_shim, last_path_segment, parse_npm_shim_target,
 };
 use crate::Platform;
 use crate::agent::lines_of;
@@ -114,8 +114,13 @@ fn program_path_in_full(spelling: &str, environment: &Environment) -> Option<Str
     static REFERENCE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("%([^%]+)%", "g"));
     let mut every_name_set = true;
     let expanded = REFERENCE.replace_all_with(spelling, |reference| {
-        let wanted = reference.get(1).map_or("", |name| name.as_str()).to_lowercase();
-        let entry = environment.iter().find(|(key, _)| key.to_lowercase() == wanted);
+        let wanted = reference
+            .get(1)
+            .map_or("", |name| name.as_str())
+            .to_lowercase();
+        let entry = environment
+            .iter()
+            .find(|(key, _)| key.to_lowercase() == wanted);
         every_name_set &= entry.is_some();
         entry.map(|(_, value)| value.clone()).unwrap_or_default()
     });
@@ -138,7 +143,8 @@ impl PowerShellStart {
 impl NpmShims<'_> {
     /// `wrapperNodeOf(word, shimPath, fileExists)`
     fn wrapper_node_of(&self, word: &str, shim_path: &str) -> Option<String> {
-        static BARE_NODE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^node(?:\.exe)?$", "i"));
+        static BARE_NODE: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new(r"^node(?:\.exe)?$", "i"));
         let spelling = unquoted(word.strip_prefix('@').unwrap_or(word));
         if BARE_NODE.is_match(spelling) {
             return Some("node".to_owned());
@@ -267,8 +273,9 @@ impl NpmShims<'_> {
         let mut bare_name: Option<String> = None;
         for line in lines_of(content) {
             for found in script.captures_iter(line) {
-                let wanted = relative_target
-                    .is_none_or(|target| found.get(1).is_some_and(|group| group.as_str() == target));
+                let wanted = relative_target.is_none_or(|target| {
+                    found.get(1).is_some_and(|group| group.as_str() == target)
+                });
                 let Some(argument) = found.get(0).filter(|_| wanted) else {
                     continue;
                 };
@@ -307,7 +314,10 @@ impl NpmShims<'_> {
                     if name != "pwsh" && name != "powershell" {
                         return Err(BatchShimPs1Refusal::OtherProgram);
                     }
-                    if power_shell_name.as_ref().is_some_and(|earlier| earlier != name) {
+                    if power_shell_name
+                        .as_ref()
+                        .is_some_and(|earlier| earlier != name)
+                    {
                         return Err(BatchShimPs1Refusal::TwoStarts);
                     }
                     power_shell_name = Some(name.to_owned());
@@ -356,8 +366,8 @@ impl NpmShims<'_> {
         let content = read(shim_path).ok_or_else(|| gave_up(BatchShimGiveUp::Unreadable))?;
         let node_path_set = chain.node_path_set || content.to_uppercase().contains("NODE_PATH");
         let relative_target = parse_npm_shim_target(&content);
-        let target =
-            relative_target.and_then(|target| Some((target, self.under_shim_folder(shim_path, target)?)));
+        let target = relative_target
+            .and_then(|target| Some((target, self.under_shim_folder(shim_path, target)?)));
         let Some((relative_target, target)) = target else {
             let (shape, absolute) = program_line_of(&content);
             let Some(absolute) = absolute else {
@@ -376,7 +386,13 @@ impl NpmShims<'_> {
                 node_path_set,
                 variables: chain.variables.clone(),
             };
-            return self.absolute_wrapper_outcome(shim_path, &content, &absolute, &chain, environment);
+            return self.absolute_wrapper_outcome(
+                shim_path,
+                &content,
+                &absolute,
+                &chain,
+                environment,
+            );
         };
         let variables = chain_variables_after(
             shim_path,

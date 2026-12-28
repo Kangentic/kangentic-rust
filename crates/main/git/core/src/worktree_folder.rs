@@ -27,7 +27,9 @@ pub fn worktree_folder_under_root(
     };
     let (root, candidate) = (comparable(worktrees_root), comparable(candidate_path));
     match path_segments(&candidate).as_slice() {
-        [parent @ .., _] if parent == path_segments(&root) => worktree_folder_from_path(Some(candidate_path)),
+        [parent @ .., _] if parent == path_segments(&root) => {
+            worktree_folder_from_path(Some(candidate_path))
+        }
         _ => None,
     }
 }

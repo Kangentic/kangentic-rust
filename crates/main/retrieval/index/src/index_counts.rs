@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use kangentic_shared_content::retrieval::index_summary::NO_SUMMARIES;
 use kangentic_shared_types::{
-    KnowledgeGraphIndexCorpusSummary, KnowledgeGraphIndexCounts, KnowledgeGraphSummaryCounts, Number,
-    SummaryChoiceCount,
+    KnowledgeGraphIndexCorpusSummary, KnowledgeGraphIndexCounts, KnowledgeGraphSummaryCounts,
+    Number, SummaryChoiceCount,
 };
 
 use crate::connection::IndexError;
@@ -62,7 +62,9 @@ pub fn corpora_of(
             .as_ref()
             .filter(|_| embeds)
             .map(|waiting| waiting.get(corpus.as_str()).copied().unwrap_or(0));
-        let chunks = row.map_or(0, |row| row.chunks).max(waiting_here.unwrap_or(0));
+        let chunks = row
+            .map_or(0, |row| row.chunks)
+            .max(waiting_here.unwrap_or(0));
         let embedded = match waiting_here {
             Some(waiting) => chunks - waiting,
             None => row.map_or(0, |row| row.embedded_chunks),

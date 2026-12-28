@@ -82,7 +82,8 @@ impl SessionManager {
         self.telemetry.note_link_restored(&session_ids);
         for session_id in &session_ids {
             let is_failed = self.registry.get(session_id).is_some_and(|session| {
-                session.launch_failure_identified_at.get().is_some() && !session.launch_failure_noted.get()
+                session.launch_failure_identified_at.get().is_some()
+                    && !session.launch_failure_noted.get()
             });
             if is_failed {
                 self.retire_agentless_session(session_id);
@@ -102,7 +103,10 @@ impl SessionManager {
             } => {
                 let is_gone = draft.is_none();
                 match draft {
-                    Some(draft) => self.prompt_drafts.borrow_mut().insert(session_id.clone(), draft),
+                    Some(draft) => self
+                        .prompt_drafts
+                        .borrow_mut()
+                        .insert(session_id.clone(), draft),
                     None => self.prompt_drafts.borrow_mut().remove(&session_id),
                 };
                 if is_gone && sent != Some(false) {
@@ -152,9 +156,13 @@ impl SessionManager {
             }
             HostEvent::AgentOutput { session_id } => {
                 let session = self.registry.get(&session_id);
-                if let Some(session) = session.filter(|session| session.agent_output_at.get().is_none()) {
+                if let Some(session) =
+                    session.filter(|session| session.agent_output_at.get().is_none())
+                {
                     session.agent_output_at.set(Some(self.now()));
-                    self.parts.launches.log_step(&session, LaunchStep::TypedLineRan);
+                    self.parts
+                        .launches
+                        .log_step(&session, LaunchStep::TypedLineRan);
                     self.parts.launches.note_typed_line_ran(&session);
                 }
                 self.mark_agent_ready(&session_id);
@@ -175,7 +183,11 @@ impl SessionManager {
                 self.set_once(&session.alt_screen_entered_at);
                 self.note_agent_ran(&session, AgentRanBy::AltScreen);
                 self.mark_agent_ready(&session_id);
-                self.reassert_grid_of_booting_program(&session_id, ReassertTrigger::AltScreenEnter, true);
+                self.reassert_grid_of_booting_program(
+                    &session_id,
+                    ReassertTrigger::AltScreenEnter,
+                    true,
+                );
                 self.alt_screen_entered.notify_waiters();
             }
             HostEvent::PasteMode {
@@ -183,7 +195,9 @@ impl SessionManager {
                 bracketed,
             } => {
                 if self.registry.has(&session_id) {
-                    self.bracketed_paste.borrow_mut().insert(session_id, bracketed);
+                    self.bracketed_paste
+                        .borrow_mut()
+                        .insert(session_id, bracketed);
                 }
             }
             HostEvent::PtyIdle { session_id } => {
@@ -200,7 +214,9 @@ impl SessionManager {
                 session_id,
                 captured_id,
             } => {
-                if self.registry.has(&session_id) && !self.telemetry.has_agent_session_id(&session_id) {
+                if self.registry.has(&session_id)
+                    && !self.telemetry.has_agent_session_id(&session_id)
+                {
                     self.telemetry.notify_agent_session_id(
                         &session_id,
                         &captured_id,
@@ -231,7 +247,8 @@ impl SessionManager {
                         .agent
                         .as_ref()
                         .is_none_or(|agent| agent.stream_suppresses_output_guess());
-                    self.telemetry.ingest_events(&session_id, events, suppresses);
+                    self.telemetry
+                        .ingest_events(&session_id, events, suppresses);
                 }
             }
             HostEvent::ProgramStatus { session_id, facts } => {
@@ -246,7 +263,9 @@ impl SessionManager {
                 ts,
             } => {
                 let process = TerminalTraceProcess::PtyHost;
-                self.parts.trace.record(&session_id, &event, detail, ts, process);
+                self.parts
+                    .trace
+                    .record(&session_id, &event, detail, ts, process);
             }
             HostEvent::RemoteLink {
                 host_id,
@@ -259,7 +278,9 @@ impl SessionManager {
                         self.note_link_restored(&host_id);
                     }
                 } else {
-                    self.hosts_with_link_down.borrow_mut().insert(host_id.clone());
+                    self.hosts_with_link_down
+                        .borrow_mut()
+                        .insert(host_id.clone());
                 }
                 self.emit(&ManagerEvent::RemoteLink {
                     host_id,
@@ -335,7 +356,9 @@ impl SessionManager {
         if let Some(session) = &session {
             if session.first_output_at.get().is_none() {
                 session.first_output_at.set(Some(self.now()));
-                self.parts.launches.log_step(session, LaunchStep::FirstOutput);
+                self.parts
+                    .launches
+                    .log_step(session, LaunchStep::FirstOutput);
             }
             session.last_output_at.set(Some(self.now()));
         }
@@ -433,7 +456,10 @@ impl SessionManager {
             for session_id in session_ids {
                 let activity = manager.shown_activity(&session_id);
                 if let Some(activity) = activity.filter(|activity| is_active(Some(*activity))) {
-                    manager.post(HostCommand::SetActivity { session_id, activity });
+                    manager.post(HostCommand::SetActivity {
+                        session_id,
+                        activity,
+                    });
                 }
             }
             Ok(answer)
@@ -441,7 +467,10 @@ impl SessionManager {
     }
 
     /// `closeProjectInPtyHost(projectId)`: the host lets go of the project's database.
-    pub fn close_project_in_host(self: &Rc<Self>, project_id: &str) -> impl Future<Output = ()> + 'static {
+    pub fn close_project_in_host(
+        self: &Rc<Self>,
+        project_id: &str,
+    ) -> impl Future<Output = ()> + 'static {
         // They end now, and nothing here has to wait for it.
         drop(self.end_ready_shells_of(project_id));
         let request = HostRequest::CloseProject {
@@ -457,7 +486,10 @@ impl SessionManager {
             if let Err(error) = closed.await {
                 let error = super::caught(&error);
                 manager.report(&error, "project_close");
-                tracing::warn!("[pty-host] closing a project database failed: {}", logged(&error));
+                tracing::warn!(
+                    "[pty-host] closing a project database failed: {}",
+                    logged(&error)
+                );
             }
         }
     }
@@ -469,7 +501,10 @@ impl SessionManager {
         leg: &str,
         trigger: Option<ReassertTrigger>,
     ) {
-        let message = format!("Error: {}", kangentic_pty_lifecycle::pty_handle::PtyExitedError);
+        let message = format!(
+            "Error: {}",
+            kangentic_pty_lifecycle::pty_handle::PtyExitedError
+        );
         let detail = match trigger {
             Some(trigger) => json!({ "trigger": trigger.as_str(), "leg": leg, "message": message }),
             None => json!({ "leg": leg, "message": message }),

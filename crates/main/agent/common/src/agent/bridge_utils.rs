@@ -33,14 +33,24 @@ pub fn resolve_plugin_script(
     name: &str,
 ) -> String {
     let file = format!("{name}.mjs");
-    let in_source = ["src", "main", "agent", "adapters", adapter_name, "plugin", &file];
+    let in_source = [
+        "src",
+        "main",
+        "agent",
+        "adapters",
+        adapter_name,
+        "plugin",
+        &file,
+    ];
     let installed = platform.join(&[program_directory, "plugins", adapter_name, &file]);
     let candidates = [
         installed.clone(),
         platform.resolve(&[&[program_directory, "..", ".."], &in_source[..]].concat()),
         platform.resolve(&[&[working_directory], &in_source[..]].concat()),
     ];
-    let found = candidates.into_iter().find(|candidate| files.exists(candidate));
+    let found = candidates
+        .into_iter()
+        .find(|candidate| files.exists(candidate));
     found.unwrap_or(installed)
 }
 
@@ -52,7 +62,9 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn resolve(present: &[&str], adapter: &str, name: &str) -> String {
-        let files = present.iter().map(|path| ((*path).to_owned(), String::new()));
+        let files = present
+            .iter()
+            .map(|path| ((*path).to_owned(), String::new()));
         let files = MemoryFiles::new(&BTreeMap::from_iter(files));
         resolve_plugin_script(
             &files,

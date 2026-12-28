@@ -25,8 +25,8 @@ use kangentic_ipc_helpers::automation_agent_deps::automation_agent_config;
 use kangentic_remote_hosts::remote_hosting::RemoteHosting;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AgentExecutionServer, AgentSummarizeInput, AgentSummarizeResult, BackgroundCallJob,
-    Is, RemoteServerStatus, ipc,
+    AgentDetectionInfo, AgentExecutionServer, AgentSummarizeInput, AgentSummarizeResult,
+    BackgroundCallJob, Is, RemoteServerStatus, ipc,
 };
 use kangentic_workflows::agent_app::Settings;
 
@@ -120,7 +120,9 @@ impl AgentCatalog for AppAgentCatalog {
 
 impl fmt::Debug for AppAgentCatalog {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppAgentCatalog").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppAgentCatalog")
+            .finish_non_exhaustive()
     }
 }
 
@@ -152,12 +154,16 @@ impl AgentHosts for Arc<RemoteHosting> {
 }
 
 /// Asks the agent that was found for a name.
-pub type AskForName = Box<dyn FnOnce(String, NamingCall) -> LocalBoxFuture<'static, Result<String, Failure>>>;
+pub type AskForName =
+    Box<dyn FnOnce(String, NamingCall) -> LocalBoxFuture<'static, Result<String, Failure>>>;
 
 /// The agent that names tasks.
 pub trait NamingAgent {
     /// `resolveAutomationAgent(automationAgentDeps(context, projectPath), 'naming')`, and why there is none.
-    fn resolve(&self, project_path: Option<&str>) -> LocalBoxFuture<'static, Result<AskForName, String>>;
+    fn resolve(
+        &self,
+        project_path: Option<&str>,
+    ) -> LocalBoxFuture<'static, Result<AskForName, String>>;
 }
 
 /// The one that Settings names.
@@ -168,7 +174,10 @@ pub struct AppNamingAgent {
 }
 
 impl NamingAgent for AppNamingAgent {
-    fn resolve(&self, project_path: Option<&str>) -> LocalBoxFuture<'static, Result<AskForName, String>> {
+    fn resolve(
+        &self,
+        project_path: Option<&str>,
+    ) -> LocalBoxFuture<'static, Result<AskForName, String>> {
         let config = automation_agent_config(&*self.settings, project_path);
         let agent = self.agent.clone();
         Box::pin(async move {
@@ -184,7 +193,9 @@ impl NamingAgent for AppNamingAgent {
 
 impl fmt::Debug for AppNamingAgent {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppNamingAgent").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppNamingAgent")
+            .finish_non_exhaustive()
     }
 }
 
@@ -263,10 +274,14 @@ impl AgentMessages {
             && let Some(host_id) = hosts.host_of(path)?
         {
             let probe = hosts.probe(&host_id);
-            let agents = self.catalog.list_on_host(&host_id, probe, force_refresh).await?;
+            let agents = self
+                .catalog
+                .list_on_host(&host_id, probe, force_refresh)
+                .await?;
             return Ok(agents.to_vec());
         }
-        let effective = project_path.map_or_else(|| global.clone(), |path| self.settings.effective(&path));
+        let effective =
+            project_path.map_or_else(|| global.clone(), |path| self.settings.effective(&path));
         let agents = self.catalog.list(&effective.agent.cli_paths, force_refresh);
         let agents = agents.await?;
         let learned = &global.discovered_models_by_agent;
@@ -283,7 +298,8 @@ impl AgentMessages {
         }
         let config = self.settings.global();
         let server = config.agent.execution_servers.get(agent_name).cloned();
-        let Some(probing) = server.and_then(|server| self.catalog.probe_server(agent_name, server)) else {
+        let Some(probing) = server.and_then(|server| self.catalog.probe_server(agent_name, server))
+        else {
             return not_reachable(t!("No server configured"));
         };
         probing.await.unwrap_or_else(|error| {
@@ -322,7 +338,10 @@ impl AgentMessages {
         };
         let resolved = self.naming.resolve(project_path.as_deref()).await;
         let ask = resolved.map_err(NoName::NoAgent)?;
-        #[expect(clippy::cast_possible_truncation, reason = "a whole number of milliseconds")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a whole number of milliseconds"
+        )]
         let now_ms = self.timers.now_ms() as i64;
         if !self.slots.try_acquire(limit.get(), now_ms) {
             return Err(NoName::RateLimit(limit.to_string()).into());
@@ -355,6 +374,8 @@ enum NoName {
 
 impl fmt::Debug for AgentMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AgentMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("AgentMessages")
+            .finish_non_exhaustive()
     }
 }

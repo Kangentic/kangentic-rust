@@ -33,10 +33,13 @@ impl Inner {
                 AgentAccountsCardKind::Folder,
                 support.login_is_interactive,
             ),
-            AgentAccountSupport::KeyFile(support) => (&support.base, AgentAccountsCardKind::KeyFile, false),
+            AgentAccountSupport::KeyFile(support) => {
+                (&support.base, AgentAccountsCardKind::KeyFile, false)
+            }
         };
         let is_set = |name: &&String| {
-            variable(environment, name, self.platform).is_some_and(|value| !js::trim(value).is_empty())
+            variable(environment, name, self.platform)
+                .is_some_and(|value| !js::trim(value).is_empty())
         };
         Ok(AgentAccountsCard {
             agent: adapter.name.clone(),
@@ -77,7 +80,9 @@ impl Inner {
                 unsupported_target: card.unsupported_target,
             })
             .collect();
-        if self.saved_listed_agents().as_ref() != Some(&listed) && self.host.save_listed_agents(&listed) {
+        if self.saved_listed_agents().as_ref() != Some(&listed)
+            && self.host.save_listed_agents(&listed)
+        {
             self.state().listed_agents = Some(Some(listed));
         }
     }
@@ -129,7 +134,12 @@ impl Inner {
                 continue;
             };
             if !self.accounts_of(&listed.agent)?.is_empty() {
-                cards.push(self.card_for(&adapter, &support, listed.unsupported_target, &environment)?);
+                cards.push(self.card_for(
+                    &adapter,
+                    &support,
+                    listed.unsupported_target,
+                    &environment,
+                )?);
             }
         }
         Ok(cards)
@@ -146,7 +156,10 @@ impl Inner {
                 .ok()
                 .flatten();
             let cli_path = cli_path.filter(|path| !path.is_empty())?;
-            Some(self.uses_remote_target(&adapter.name, Some(&cli_path)).await)
+            Some(
+                self.uses_remote_target(&adapter.name, Some(&cli_path))
+                    .await,
+            )
         }))
         .await;
         let mut cards = Vec::new();

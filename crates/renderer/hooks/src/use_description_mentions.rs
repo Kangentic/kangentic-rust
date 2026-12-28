@@ -6,7 +6,9 @@ use std::rc::{Rc, Weak};
 use dioxus::core::{queue_effect, use_hook};
 use kangentic_i18n::{Message, msg};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{ProjectSearchEntriesInput, ProjectSearchEntriesResult, ProjectSearchEntry};
+use kangentic_shared_types::{
+    ProjectSearchEntriesInput, ProjectSearchEntriesResult, ProjectSearchEntry,
+};
 use kangentic_ui_stores::{Rows, Shared, rows};
 use kangentic_ui_utils_board::description_mentions::{
     DescriptionMentionTrigger, detect_description_mention_trigger,
@@ -28,7 +30,8 @@ const SEARCH_DELAY_MS: f64 = 120.0;
 const SEARCH_LIMIT: u32 = 80;
 
 /// `projects.searchEntries`
-pub type SearchEntries = Rc<dyn Fn(ProjectSearchEntriesInput) -> Answer<ProjectSearchEntriesResult>>;
+pub type SearchEntries =
+    Rc<dyn Fn(ProjectSearchEntriesInput) -> Answer<ProjectSearchEntriesResult>>;
 
 /// What the menu needs of the window.
 #[derive(Clone)]
@@ -142,7 +145,10 @@ impl DescriptionMentions {
     pub fn follow_up(&self) {
         let inner = &self.0;
         inner.searching.want(self.search());
-        let shown = self.state().trigger.filter(|_| !inner.inputs.borrow().disabled);
+        let shown = self
+            .state()
+            .trigger
+            .filter(|_| !inner.inputs.borrow().disabled);
         inner.escape.update(shown, |shown| {
             let (shown, mentions) = (shown.clone()?, Rc::downgrade(inner));
             let on_key = move |event: &dyn crate::input::InputEvent| {
@@ -160,7 +166,12 @@ impl DescriptionMentions {
                 });
             };
             let page = &inner.page.page;
-            Some(page.listen(InputTarget::Document, InputKind::KeyDown, true, Rc::new(on_key)))
+            Some(page.listen(
+                InputTarget::Document,
+                InputKind::KeyDown,
+                true,
+                Rc::new(on_key),
+            ))
         });
     }
 
@@ -315,8 +326,11 @@ impl DescriptionMentions {
         };
         let MentionInputs { value, field, .. } = self.0.inputs.borrow().clone();
         let replacement = format!("@{} ", entry.path);
-        let end =
-            extend_description_mention_range_for_trailing_space(&value, trigger.range_end, &replacement);
+        let end = extend_description_mention_range_for_trailing_space(
+            &value,
+            trigger.range_end,
+            &replacement,
+        );
         let next = replace_description_range(&value, trigger.range_start, end, &replacement);
         self.change(|state| state.dismissed = None);
         field.change(&next.text);

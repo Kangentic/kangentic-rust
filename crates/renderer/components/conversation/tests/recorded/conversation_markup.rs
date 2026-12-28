@@ -6,14 +6,16 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_shared_types::{
-    TaskReportColumn, TaskReportRouteColumn, TranscriptEntry, TranscriptGetResponse, TranscriptSource,
-    TranscriptUnavailableReason,
+    TaskReportColumn, TaskReportRouteColumn, TranscriptEntry, TranscriptGetResponse,
+    TranscriptSource, TranscriptUnavailableReason,
 };
 use kangentic_ui_conversation::conversation::conversation_body::ConversationBody;
 use kangentic_ui_conversation::conversation::conversation_paging::{
     PagingInput, PagingWindow, Timelines, WindowEdge, build_paging_window,
 };
-use kangentic_ui_conversation::conversation::conversation_search_bar::{build_snippet, find_matches};
+use kangentic_ui_conversation::conversation::conversation_search_bar::{
+    build_snippet, find_matches,
+};
 use kangentic_ui_conversation::conversation::conversation_skeleton::{
     ConversationSkeleton, skeleton_row_heights,
 };

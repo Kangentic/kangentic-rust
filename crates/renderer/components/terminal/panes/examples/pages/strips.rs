@@ -28,7 +28,10 @@ fn track_stops(track: &MonitorRowTrack) -> Vec<Stop> {
         end: Some(role),
         state,
     };
-    let is_at_start = matches!(track.place, WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo);
+    let is_at_start = matches!(
+        track.place,
+        WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo
+    );
     let is_at_end = track.place == WorkflowTaskPlace::Done;
     let ends = track.ends.as_ref();
     let todo = ends.and_then(|ends| ends.todo.as_ref());
@@ -137,7 +140,12 @@ pub fn StepTrack(track: MonitorRowTrack) -> Element {
 
 /// `WorkflowStripLabel`
 #[component]
-pub fn StripLabel(icon: Element, label: String, class: &'static str, test_id: &'static str) -> Element {
+pub fn StripLabel(
+    icon: Element,
+    label: String,
+    class: &'static str,
+    test_id: &'static str,
+) -> Element {
     rsx! {
         span { class: "inline-flex items-center text-xs min-w-0 {class}", "data-testid": test_id,
             span { class: "inline-flex shrink-0", {icon} }

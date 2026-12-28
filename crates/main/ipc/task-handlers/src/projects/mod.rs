@@ -23,14 +23,19 @@ use kangentic_config::databases::{SoftDatabase, SoftlyOptions};
 use kangentic_git_core::git_checks::EnsureGitRepoResult;
 use kangentic_ipc_helpers::hide_project::{ProjectWork, PullRequestRefresh};
 use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::project_create::{ProjectCreation, ProjectMcpConfig, find_project_at_path};
+use kangentic_ipc_helpers::project_create::{
+    ProjectCreation, ProjectMcpConfig, find_project_at_path,
+};
 use kangentic_ipc_helpers::project_entry_search::ProjectEntrySearch;
-use kangentic_ipc_helpers::project_folder_removal::{ProjectDeletions, ProjectFolderRemover, SentReports};
+use kangentic_ipc_helpers::project_folder_removal::{
+    ProjectDeletions, ProjectFolderRemover, SentReports,
+};
 use kangentic_ipc_helpers::task_windows::TaskWindows;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     Project, ProjectCreateInput, ProjectEnsureGitResult, ProjectGroup, ProjectPathProbe,
-    ProjectRelocateOptions, ProjectRelocateResult, ProjectSearchEntriesInput, ProjectSearchEntriesResult,
+    ProjectRelocateOptions, ProjectRelocateResult, ProjectSearchEntriesInput,
+    ProjectSearchEntriesResult,
 };
 
 use crate::app::{AppState, Background, Failure, ProjectRepos, Reports, TaskWriteAnnouncer};
@@ -39,11 +44,11 @@ use crate::project_relocate::ProjectRelocation;
 
 pub use delete::FolderRemoval;
 pub use outside::{
-    AppProjectBoard, AppProjectGit, BoardSnapshot, DeletedProjectParts, FirstAgentStarter, HostSnapshots,
-    HostedTerminal, HostedTerminals, OpenedProjectParts, OpenedProjects, OwnedSweeps, ProjectAgents,
-    ProjectAutoSpawn, ProjectBoard, ProjectGit, ProjectHosts, ProjectResume, ProjectRows, ProjectSessions,
-    ProjectWindow, ProjectWorktreeRemoval, RecoveryPasses, ResumeListener, ShownProject, Standing,
-    TerminalRestores,
+    AppProjectBoard, AppProjectGit, BoardSnapshot, DeletedProjectParts, FirstAgentStarter,
+    HostSnapshots, HostedTerminal, HostedTerminals, OpenedProjectParts, OpenedProjects,
+    OwnedSweeps, ProjectAgents, ProjectAutoSpawn, ProjectBoard, ProjectGit, ProjectHosts,
+    ProjectResume, ProjectRows, ProjectSessions, ProjectWindow, ProjectWorktreeRemoval,
+    RecoveryPasses, ResumeListener, ShownProject, Standing, TerminalRestores,
 };
 pub use parts_in_app::{AppHosts, AppOpenedParts, BootWork};
 pub use passes_in_app::{
@@ -239,12 +244,20 @@ impl ProjectMessages {
     }
 
     /// `PROJECT_SET_DEFAULT_MODEL`
-    pub fn set_default_model(&self, project_id: &str, model: Option<&str>) -> Result<Project, Failure> {
+    pub fn set_default_model(
+        &self,
+        project_id: &str,
+        model: Option<&str>,
+    ) -> Result<Project, Failure> {
         Ok(self.parts.rows.set_default_model(project_id, model)?)
     }
 
     /// `PROJECT_SET_DEFAULT_EFFORT`
-    pub fn set_default_effort(&self, project_id: &str, effort: Option<&str>) -> Result<Project, Failure> {
+    pub fn set_default_effort(
+        &self,
+        project_id: &str,
+        effort: Option<&str>,
+    ) -> Result<Project, Failure> {
         Ok(self.parts.rows.set_default_effort(project_id, effort)?)
     }
 
@@ -254,7 +267,10 @@ impl ProjectMessages {
     /// When the projects cannot be read, or the folder's host cannot be asked.
     pub async fn probe_path(&self, folder: &str) -> Result<ProjectPathProbe, Failure> {
         let ProjectParts {
-            platform, files, git, ..
+            platform,
+            files,
+            git,
+            ..
         } = &*self.parts;
         let folder = platform.resolve(&[folder]);
         let projects = self.parts.rows.list()?;
@@ -328,7 +344,9 @@ impl ProjectMessages {
     pub fn groups(&self) -> Vec<ProjectGroup> {
         let parts = &self.parts;
         let read = || parts.rows.groups();
-        parts.soft.softly("projectGroup:list", Vec::new(), read, TOLD)
+        parts
+            .soft
+            .softly("projectGroup:list", Vec::new(), read, TOLD)
     }
 
     /// `PROJECT_GROUP_CREATE`
@@ -353,18 +371,25 @@ impl ProjectMessages {
 
     /// `PROJECT_GROUP_SET_COLLAPSED`
     pub fn set_group_collapsed(&self, group_id: &str, is_collapsed: bool) -> Result<(), Failure> {
-        Ok(self.parts.rows.set_group_collapsed(group_id, is_collapsed)?)
+        Ok(self
+            .parts
+            .rows
+            .set_group_collapsed(group_id, is_collapsed)?)
     }
 }
 
 impl fmt::Debug for ProjectMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectMessages")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for ProjectParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ProjectParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("ProjectParts")
+            .finish_non_exhaustive()
     }
 }

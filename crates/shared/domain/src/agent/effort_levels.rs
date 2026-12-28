@@ -24,8 +24,8 @@ pub fn session_effort_levels<'a>(
     capabilities: Option<&'a AgentCapabilities>,
     model: Option<&str>,
 ) -> &'a [String] {
-    let follows_model =
-        capabilities.is_some_and(|capabilities| capabilities.session_effort_follows_model == Some(true));
+    let follows_model = capabilities
+        .is_some_and(|capabilities| capabilities.session_effort_follows_model == Some(true));
     if !follows_model {
         return effort_levels_for_model(capabilities, None);
     }

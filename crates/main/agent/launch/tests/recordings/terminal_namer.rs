@@ -49,7 +49,10 @@ impl TerminalNamerHost for Host {
         self.note(format!("label {session_id} {label}"));
     }
 
-    async fn resolve_naming_agent(&self, project_id: Option<&str>) -> Result<Option<&'static str>, String> {
+    async fn resolve_naming_agent(
+        &self,
+        project_id: Option<&str>,
+    ) -> Result<Option<&'static str>, String> {
         self.note(format!("agent for {project_id:?}"));
         self.agent.clone()
     }
@@ -160,7 +163,11 @@ fn spends_no_slot_without_an_agent() {
 
 #[test]
 fn keeps_the_title_when_no_name_comes() {
-    for title in [Err("cli crashed".to_owned()), Ok(None), Ok(Some(String::new()))] {
+    for title in [
+        Err("cli crashed".to_owned()),
+        Ok(None),
+        Ok(Some(String::new())),
+    ] {
         let (mut host, calls) = host(json!({}));
         host.title = title;
         assert_eq!(calls_for(host, &calls, &[prompt("find flags")]), NAMED[..2]);

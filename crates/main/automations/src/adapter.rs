@@ -8,10 +8,12 @@ use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_i18n::Locale;
 use kangentic_remote_hosts::host_script::{HostScriptResult, HostScriptRun};
 use kangentic_shared_content::automations::describe::describe_automation;
-use kangentic_shared_content::automations::manifest::{AutomationManifestEntry, automation_manifest};
+use kangentic_shared_content::automations::manifest::{
+    AutomationManifestEntry, automation_manifest,
+};
 use kangentic_shared_types::{
-    AutoCommandMode, AutomationConfig, AutomationTrigger, AutomationType, NotificationInput, OrUnknown,
-    Swimlane, Task,
+    AutoCommandMode, AutomationConfig, AutomationTrigger, AutomationType, NotificationInput,
+    OrUnknown, Swimlane, Task,
 };
 use serde::Serialize;
 
@@ -19,7 +21,8 @@ use crate::abort::AbortSignal;
 use crate::app::Failure;
 
 /// A call of another part of the app that is waited for.
-pub type Call<Input, Answer> = Rc<dyn Fn(Input) -> LocalBoxFuture<'static, Result<Answer, Failure>>>;
+pub type Call<Input, Answer> =
+    Rc<dyn Fn(Input) -> LocalBoxFuture<'static, Result<Answer, Failure>>>;
 
 /// Hears a line about what runs.
 pub type OnProgress = Rc<dyn Fn(&str)>;

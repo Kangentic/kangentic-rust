@@ -143,7 +143,11 @@ fn title(row: &TaskRow) -> Element {
 }
 
 fn completed(row: &TaskRow, others: &dyn BoardOthers) -> Element {
-    let archived_at = row.task.archived_at.as_ref().filter(|time| !time.is_empty());
+    let archived_at = row
+        .task
+        .archived_at
+        .as_ref()
+        .filter(|time| !time.is_empty());
     let Some(archived_at) = archived_at else {
         return nothing();
     };
@@ -224,97 +228,104 @@ pub fn use_completed_columns(input: ColumnsInput) -> Vec<CompletedColumn> {
         view_detail,
     } = input;
     let of = (selected_ids, swimlanes, restore_popover_id, language());
-    use_memo_with(of, move |(selected_ids, swimlanes, restore_popover_id, _)| {
-        let (swimlanes, restore_popover_id) = (swimlanes.clone(), restore_popover_id.clone());
-        vec![
-            select_column(selected_ids.clone(), toggle_select, toggle_select_all),
-            DataTableColumn {
-                sort_value: Some(TableFn::new(|row: &TaskRow| {
-                    Some(SortValue::Text(row.task.title.to_lowercase()))
-                })),
-                ..DataTableColumn::new("title", t!("Title", context: "column header"), title)
-            },
-            number_column(
-                "cost",
-                t!("Cost", context: "column header"),
-                "w-[80px]",
-                |summary| summary.total_cost_usd.get(),
-                |summary| {
-                    let cost = summary.total_cost_usd.get();
-                    (cost > 0.0).then(|| number(format_cost(cost)))
+    use_memo_with(
+        of,
+        move |(selected_ids, swimlanes, restore_popover_id, _)| {
+            let (swimlanes, restore_popover_id) = (swimlanes.clone(), restore_popover_id.clone());
+            vec![
+                select_column(selected_ids.clone(), toggle_select, toggle_select_all),
+                DataTableColumn {
+                    sort_value: Some(TableFn::new(|row: &TaskRow| {
+                        Some(SortValue::Text(row.task.title.to_lowercase()))
+                    })),
+                    ..DataTableColumn::new("title", t!("Title", context: "column header"), title)
                 },
-            ),
-            number_column(
-                "duration",
-                t!("Agent runtime", context: "column header"),
-                "w-[90px]",
-                |summary| summary.duration_ms.get(),
-                |summary| {
-                    let duration = summary.duration_ms.get();
-                    (duration > 0.0).then(|| number(format_span(duration)))
+                number_column(
+                    "cost",
+                    t!("Cost", context: "column header"),
+                    "w-[80px]",
+                    |summary| summary.total_cost_usd.get(),
+                    |summary| {
+                        let cost = summary.total_cost_usd.get();
+                        (cost > 0.0).then(|| number(format_cost(cost)))
+                    },
+                ),
+                number_column(
+                    "duration",
+                    t!("Agent runtime", context: "column header"),
+                    "w-[90px]",
+                    |summary| summary.duration_ms.get(),
+                    |summary| {
+                        let duration = summary.duration_ms.get();
+                        (duration > 0.0).then(|| number(format_span(duration)))
+                    },
+                ),
+                number_column(
+                    "tokens",
+                    t!("Tokens", context: "column header"),
+                    "w-[120px]",
+                    |summary| summary.total_input_tokens.get() + summary.total_output_tokens.get(),
+                    tokens,
+                ),
+                number_column(
+                    "tools",
+                    t!("Tools", context: "column header"),
+                    "w-[70px]",
+                    |summary| summary.tool_call_count.get(),
+                    tools,
+                ),
+                number_column(
+                    "files",
+                    t!("Files", context: "column header"),
+                    "w-[60px]",
+                    |summary| summary.files_changed.get(),
+                    |summary| {
+                        let files = summary.files_changed;
+                        (files.get() > 0.0).then(|| number(files.to_string()))
+                    },
+                ),
+                number_column(
+                    "lines",
+                    t!("Lines", context: "column header"),
+                    "w-[100px]",
+                    |summary| summary.lines_added.get() + summary.lines_removed.get(),
+                    lines,
+                ),
+                DataTableColumn {
+                    align: ColumnAlign::Right,
+                    width: "w-[140px]",
+                    sort_value: Some(TableFn::new(|row: &TaskRow| {
+                        let time = row
+                            .task
+                            .archived_at
+                            .as_ref()
+                            .unwrap_or(&row.task.updated_at);
+                        Some(SortValue::Text(time.clone()))
+                    })),
+                    ..DataTableColumn::new(
+                        "completed",
+                        t!("Completed", context: "column header"),
+                        move |row: &TaskRow| completed(row, &*others),
+                    )
                 },
-            ),
-            number_column(
-                "tokens",
-                t!("Tokens", context: "column header"),
-                "w-[120px]",
-                |summary| summary.total_input_tokens.get() + summary.total_output_tokens.get(),
-                tokens,
-            ),
-            number_column(
-                "tools",
-                t!("Tools", context: "column header"),
-                "w-[70px]",
-                |summary| summary.tool_call_count.get(),
-                tools,
-            ),
-            number_column(
-                "files",
-                t!("Files", context: "column header"),
-                "w-[60px]",
-                |summary| summary.files_changed.get(),
-                |summary| {
-                    let files = summary.files_changed;
-                    (files.get() > 0.0).then(|| number(files.to_string()))
-                },
-            ),
-            number_column(
-                "lines",
-                t!("Lines", context: "column header"),
-                "w-[100px]",
-                |summary| summary.lines_added.get() + summary.lines_removed.get(),
-                lines,
-            ),
-            DataTableColumn {
-                align: ColumnAlign::Right,
-                width: "w-[140px]",
-                sort_value: Some(TableFn::new(|row: &TaskRow| {
-                    let time = row.task.archived_at.as_ref().unwrap_or(&row.task.updated_at);
-                    Some(SortValue::Text(time.clone()))
-                })),
-                ..DataTableColumn::new(
-                    "completed",
-                    t!("Completed", context: "column header"),
-                    move |row: &TaskRow| completed(row, &*others),
-                )
-            },
-            DataTableColumn {
-                width: "w-[120px]",
-                ..DataTableColumn::new("actions", "", move |row: &TaskRow| {
-                    rsx! {
-                        RowActions {
-                            task_id: row.task.id.clone(),
-                            swimlanes: swimlanes.clone(),
-                            restore_popover_id: restore_popover_id.clone(),
-                            ontogglerestore: toggle_restore_popover,
-                            oncloserestore: close_restore_popover,
-                            onrestore: restore,
-                            ondelete: delete,
-                            onviewdetail: view_detail,
+                DataTableColumn {
+                    width: "w-[120px]",
+                    ..DataTableColumn::new("actions", "", move |row: &TaskRow| {
+                        rsx! {
+                            RowActions {
+                                task_id: row.task.id.clone(),
+                                swimlanes: swimlanes.clone(),
+                                restore_popover_id: restore_popover_id.clone(),
+                                ontogglerestore: toggle_restore_popover,
+                                oncloserestore: close_restore_popover,
+                                onrestore: restore,
+                                ondelete: delete,
+                                onviewdetail: view_detail,
+                            }
                         }
-                    }
-                })
-            },
-        ]
-    })
+                    })
+                },
+            ]
+        },
+    )
 }

@@ -1,6 +1,9 @@
 //! How a transcript is cut, the ledger of what each turn used, and the search of the Command Terminals, each compared
 //! with the original.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -177,7 +180,11 @@ fn step(connection: &Connection, step: &[Value]) -> Value {
         "conversations" => json!(store.task_conversation_usage(&named(1)).unwrap()),
         "byType" => {
             let task = text(&value(3));
-            let totals = store.subagent_totals_by_type(number(&value(1)), number(&value(2)), task.as_deref());
+            let totals = store.subagent_totals_by_type(
+                number(&value(1)),
+                number(&value(2)),
+                task.as_deref(),
+            );
             json!(totals.unwrap())
         }
         "fanOuts" => json!(store.task_fan_outs(&named(1)).unwrap()),

@@ -75,7 +75,10 @@ fn decode_entities(text: &str) -> String {
             Some(digits) => u32::from_str_radix(digits, 16),
             None => digits.parse(),
         };
-        match code_point.ok().filter(|code_point| *code_point <= 0x10_FFFF) {
+        match code_point
+            .ok()
+            .filter(|code_point| *code_point <= 0x10_FFFF)
+        {
             None => units.extend(whole.encode_utf16()),
             Some(code_point) => match char::from_u32(code_point) {
                 Some(character) => units.extend_from_slice(character.encode_utf16(&mut [0; 2])),
@@ -100,7 +103,11 @@ pub fn convert_html_to_markdown(html: &str) -> String {
         .into_owned();
     for (level, heading) in HEADINGS.iter().enumerate() {
         let replaced = heading.replace_all(&result, |found: &Captures<'_>| {
-            format!("{} {}\n\n", "#".repeat(level + 1), trim(&strip_tags(&found[1])))
+            format!(
+                "{} {}\n\n",
+                "#".repeat(level + 1),
+                trim(&strip_tags(&found[1]))
+            )
         });
         result = replaced.into_owned();
     }
@@ -108,25 +115,31 @@ pub fn convert_html_to_markdown(html: &str) -> String {
         .replace_all(&result, |found: &Captures<'_>| {
             format!("\n```\n{}\n```\n", decode_entities(&found[1]))
         });
-    let result = html!("<{pre}[^>]*>({any}*?)</{pre}>").replace_all(&result, |found: &Captures<'_>| {
-        format!("\n```\n{}\n```\n", decode_entities(&strip_tags(&found[1])))
-    });
-    let result = html!("<{code}[^>]*>({any}*?)</{code}>").replace_all(&result, |found: &Captures<'_>| {
-        format!("`{}`", decode_entities(&found[1]))
-    });
+    let result = html!("<{pre}[^>]*>({any}*?)</{pre}>")
+        .replace_all(&result, |found: &Captures<'_>| {
+            format!("\n```\n{}\n```\n", decode_entities(&strip_tags(&found[1])))
+        });
+    let result = html!("<{code}[^>]*>({any}*?)</{code}>")
+        .replace_all(&result, |found: &Captures<'_>| {
+            format!("`{}`", decode_entities(&found[1]))
+        });
     let result = html!("<{strong|b}[^>]*>({any}*?)</{strong|b}>").replace_all(&result, "**${1}**");
     let result = html!("<{em|i}[^>]*>({any}*?)</{em|i}>").replace_all(&result, "*${1}*");
     let result = html!(r#"<{a}\s+[^>]*{href}=["']([^"']+)["'][^>]*>({any}*?)</{a}>"#)
         .replace_all(&result, "[${2}](${1})");
-    let result = html!(r#"<{img}\s+[^>]*{src}=["']([^"']+)["'][^>]*{alt}=["']([^"']*?)["'][^>]*/?>"#)
-        .replace_all(&result, "![${2}](${1})");
-    let result = html!(r#"<{img}\s+[^>]*{src}=["']([^"']+)["'][^>]*/?>"#).replace_all(&result, "![](${1})");
-    let result = html!("<{ul}[^>]*>({any}*?)</{ul}>").replace_all(&result, |found: &Captures<'_>| {
-        list_items(&found[1], |_| "-".to_owned())
-    });
-    let result = html!("<{ol}[^>]*>({any}*?)</{ol}>").replace_all(&result, |found: &Captures<'_>| {
-        list_items(&found[1], |number| format!("{number}."))
-    });
+    let result =
+        html!(r#"<{img}\s+[^>]*{src}=["']([^"']+)["'][^>]*{alt}=["']([^"']*?)["'][^>]*/?>"#)
+            .replace_all(&result, "![${2}](${1})");
+    let result =
+        html!(r#"<{img}\s+[^>]*{src}=["']([^"']+)["'][^>]*/?>"#).replace_all(&result, "![](${1})");
+    let result = html!("<{ul}[^>]*>({any}*?)</{ul}>")
+        .replace_all(&result, |found: &Captures<'_>| {
+            list_items(&found[1], |_| "-".to_owned())
+        });
+    let result = html!("<{ol}[^>]*>({any}*?)</{ol}>")
+        .replace_all(&result, |found: &Captures<'_>| {
+            list_items(&found[1], |number| format!("{number}."))
+        });
     let result = html!("<{p}[^>]*>({any}*?)</{p}>").replace_all(&result, "${1}\n\n");
     let result = html!("<{div}[^>]*>({any}*?)</{div}>").replace_all(&result, "${1}\n");
     let result = decode_entities(&strip_tags(&result));

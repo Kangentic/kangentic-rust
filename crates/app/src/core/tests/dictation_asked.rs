@@ -43,14 +43,19 @@ async fn the_settings_hear_what_the_computer_has() {
         .await
         .unwrap();
     let info = json!(info);
-    assert!(info["hardware"]["cpuCores"].as_f64().unwrap() >= 1.0, "{info}");
+    assert!(
+        info["hardware"]["cpuCores"].as_f64().unwrap() >= 1.0,
+        "{info}"
+    );
 }
 
 #[tokio::test]
 async fn text_for_a_session_that_is_not_there_goes_nowhere() {
     let desktop = start();
     let text = desktop
-        .send::<dictation::Stop>(json!({ "dictationSessionId": "dictation-9", "expectedFrames": 2 }))
+        .send::<dictation::Stop>(
+            json!({ "dictationSessionId": "dictation-9", "expectedFrames": 2 }),
+        )
         .await;
     assert_eq!(text.unwrap(), "");
     let sent = desktop

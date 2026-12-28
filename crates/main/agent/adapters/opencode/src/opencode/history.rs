@@ -99,7 +99,9 @@ pub fn open_code_schema_problems(
     let mut problems = Vec::new();
     let mut warn = |problem: String, consequence: &str| {
         let version = agent_version().filter(|version| !version.is_empty());
-        let version = version.map_or_else(String::new, |version| format!(" (detected version: {version})"));
+        let version = version.map_or_else(String::new, |version| {
+            format!(" (detected version: {version})")
+        });
         problems.push(format!(
             "[{}] {} schema mismatch: {problem}{version}. {consequence} Verified against {}.",
             store.log_tag,
@@ -112,14 +114,20 @@ pub fn open_code_schema_problems(
     problems
 }
 
-fn find_schema_problems(database: &Connection, warn: &mut dyn FnMut(String, &str)) -> rusqlite::Result<()> {
+fn find_schema_problems(
+    database: &Connection,
+    warn: &mut dyn FnMut(String, &str),
+) -> rusqlite::Result<()> {
     let holds = |columns: &HashSet<String>, required: &[&str]| {
         required.iter().all(|column| columns.contains(*column))
     };
     let missing_in = |table: &str, required: &[&str], columns: &HashSet<String>| {
         let missing = required.iter().filter(|column| !columns.contains(**column));
         let missing: Vec<String> = missing.map(|column| format!("`{column}`")).collect();
-        format!("missing column(s) {} in `{table}` table", missing.join(", "))
+        format!(
+            "missing column(s) {} in `{table}` table",
+            missing.join(", ")
+        )
     };
     let parts = columns_of(database, "session_part")?;
     if !parts.is_empty() && !holds(&parts, &REQUIRED_PART_COLUMNS) {
@@ -166,7 +174,11 @@ struct SessionRow {
 
 /// Every session made since `floor_ms` that no other one started, the newest first, and whether every table there is
 /// could be read.
-fn root_session_rows(database: &Connection, floor_ms: i64, ceil_ms: i64) -> (Vec<SessionRow>, bool) {
+fn root_session_rows(
+    database: &Connection,
+    floor_ms: i64,
+    ceil_ms: i64,
+) -> (Vec<SessionRow>, bool) {
     let read = |table: &str| -> rusqlite::Result<Option<Vec<SessionRow>>> {
         let columns = columns_of(database, table)?;
         if columns.is_empty() {
@@ -184,7 +196,9 @@ fn root_session_rows(database: &Connection, floor_ms: i64, ceil_ms: i64) -> (Vec
             Ok(SessionRow {
                 id: row.get(0)?,
                 directory: text_column(row, "directory")?,
-                time_created: number_column(row, "time_created")?.unwrap_or_default().get(),
+                time_created: number_column(row, "time_created")?
+                    .unwrap_or_default()
+                    .get(),
             })
         })?;
         rows.collect::<rusqlite::Result<_>>().map(Some)
@@ -264,7 +278,8 @@ impl OpenCodeStore {
         store: &OpenCodeSessionStore,
     ) {
         if self.checked_schemas.is_new(store.db_path.clone()) {
-            for problem in open_code_schema_problems(database, agent_version, store, self.platform) {
+            for problem in open_code_schema_problems(database, agent_version, store, self.platform)
+            {
                 tracing::warn!("{problem}");
             }
         }
@@ -280,8 +295,13 @@ impl OpenCodeStore {
         let mut attempts = 0;
         while capture.max_attempts.is_none_or(|most| attempts < most) {
             attempts += 1;
-            let (store, asked, keys) = (Arc::clone(&self), Arc::clone(&capture), Arc::clone(&cwd_keys));
-            let read = tokio::task::spawn_blocking(move || store.matching_session_id(&asked, &keys));
+            let (store, asked, keys) = (
+                Arc::clone(&self),
+                Arc::clone(&capture),
+                Arc::clone(&cwd_keys),
+            );
+            let read =
+                tokio::task::spawn_blocking(move || store.matching_session_id(&asked, &keys));
             if let Some(id) = read.await.ok().flatten() {
                 return Some(id);
             }
@@ -303,7 +323,11 @@ impl OpenCodeStore {
         None
     }
 
-    fn matching_session_id(&self, capture: &SessionIdCapture, cwd_keys: &HashSet<String>) -> Option<String> {
+    fn matching_session_id(
+        &self,
+        capture: &SessionIdCapture,
+        cwd_keys: &HashSet<String>,
+    ) -> Option<String> {
         self.read(&capture.store.db_path, |database| {
             self.check_schema(database, &*capture.agent_version, &capture.store);
             let (rows, _) = root_session_rows(
@@ -311,7 +335,9 @@ impl OpenCodeStore {
                 capture.spawned_at_ms - CREATED_SLACK_MS,
                 capture.spawned_at_ms + CREATED_WINDOW_MS,
             );
-            let own = first_in(&rows, |directory| cwd_keys.contains(&self.cwd_key(directory)));
+            let own = first_in(&rows, |directory| {
+                cwd_keys.contains(&self.cwd_key(directory))
+            });
             Ok(own.flatten().map(|row| row.id.clone()))
         })?
     }
@@ -338,7 +364,8 @@ impl OpenCodeStore {
         claimed_session_ids: &HashSet<String>,
     ) -> SessionIdStoreEvidence {
         let file = path_store_evidence(&*self.access.files, db_path, EntryKind::File);
-        let Some(spawned_at_ms) = spawned_at_ms.filter(|_| file == SessionIdStoreEvidence::Present) else {
+        let Some(spawned_at_ms) = spawned_at_ms.filter(|_| file == SessionIdStoreEvidence::Present)
+        else {
             return file;
         };
         let rows = self.read(db_path, |database| {
@@ -353,7 +380,9 @@ impl OpenCodeStore {
         };
         let cwd_keys = self.cwd_keys(cwd);
         rows.retain(|row| !claimed_session_ids.contains(&row.id));
-        match first_in(&rows, |directory| cwd_keys.contains(&self.cwd_key(directory))) {
+        match first_in(&rows, |directory| {
+            cwd_keys.contains(&self.cwd_key(directory))
+        }) {
             Some(Some(_)) => SessionIdStoreEvidence::Present,
             Some(None) if complete => SessionIdStoreEvidence::Absent,
             _ => SessionIdStoreEvidence::Unknown,
@@ -363,7 +392,11 @@ impl OpenCodeStore {
     /// `openCodeSessionRowPresence(dbPath, sessionId)`. `None` when the database cannot tell: it cannot be read, or
     /// it holds no session at all.
     #[must_use]
-    pub fn session_row_presence(&self, db_path: &str, session_id: &str) -> Option<SessionRowPresence> {
+    pub fn session_row_presence(
+        &self,
+        db_path: &str,
+        session_id: &str,
+    ) -> Option<SessionRowPresence> {
         self.read(db_path, |database| {
             let mut holds_others = false;
             for table in SESSION_TABLES {
@@ -390,7 +423,9 @@ impl OpenCodeStore {
                 row.get::<_, i64>(0)
             })
         });
-        count.and_then(|count| u64::try_from(count).ok()).unwrap_or(0)
+        count
+            .and_then(|count| u64::try_from(count).ok())
+            .unwrap_or(0)
     }
 
     /// `normalizeCwdForCompare(raw)`
@@ -415,7 +450,8 @@ impl OpenCodeStore {
 }
 
 fn has_session(database: &Connection, table: &str, session_id: &str) -> rusqlite::Result<bool> {
-    let mut statement = database.prepare(&format!("SELECT id FROM {table} WHERE id = ? LIMIT 1"))?;
+    let mut statement =
+        database.prepare(&format!("SELECT id FROM {table} WHERE id = ? LIMIT 1"))?;
     let found = statement.query_row([session_id], |_| Ok(())).optional()?;
     Ok(found.is_some())
 }

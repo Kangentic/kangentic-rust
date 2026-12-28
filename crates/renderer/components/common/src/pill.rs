@@ -83,7 +83,9 @@ fn trim_text_children(children: &VNode) -> VNode {
             if let TemplateNode::Text { text } = root
                 && !text.trim().is_empty()
             {
-                tracing::error!("Pill: write the text {text:?} as {{\"...\"}}, or it is not in the middle");
+                tracing::error!(
+                    "Pill: write the text {text:?} as {{\"...\"}}, or it is not in the middle"
+                );
             }
             close(&mut nodes, &mut run);
             continue;
@@ -158,8 +160,9 @@ pub fn Pill(
     } else {
         ""
     };
-    let class =
-        format!("inline-flex items-center {justify} select-none {size} {shape} {interactive} {class}");
+    let class = format!(
+        "inline-flex items-center {justify} select-none {size} {shape} {interactive} {class}"
+    );
     let children = trim_text_children(&children?);
     let press = move |event: MouseEvent| {
         if let Some(onclick) = onclick {

@@ -76,7 +76,10 @@ impl ProcessTable {
     }
 
     pub(crate) fn reuse_pid_before_terminate(&self, next_owner: FakeProcess) {
-        self.0.next_owners.borrow_mut().insert(next_owner.pid, next_owner);
+        self.0
+            .next_owners
+            .borrow_mut()
+            .insert(next_owner.pid, next_owner);
     }
 
     /// Every pid that was to be ended, in order, whether or not it was.
@@ -105,7 +108,13 @@ impl ProcessTable {
 impl OrphanApi for ProcessTable {
     fn list_processes(&self) -> LocalBoxFuture<'static, Vec<WindowsProcessRow>> {
         self.0.lists.set(self.0.lists.get() + 1);
-        let rows = self.0.alive.borrow().values().map(FakeProcess::row).collect();
+        let rows = self
+            .0
+            .alive
+            .borrow()
+            .values()
+            .map(FakeProcess::row)
+            .collect();
         async move { rows }.boxed_local()
     }
 

@@ -8,8 +8,8 @@ use kangentic_shared_domain::pop_out::*;
 use kangentic_shared_domain::release::*;
 use kangentic_shared_domain::remote::*;
 use kangentic_shared_types::{
-    Announcement, AnnouncementArchiveEntry, NotificationConfig, NotificationEventKey, PopOutDescriptor,
-    PopOutKind, StringEnum,
+    Announcement, AnnouncementArchiveEntry, NotificationConfig, NotificationEventKey,
+    PopOutDescriptor, PopOutKind, StringEnum,
 };
 use serde_json::{Value, json};
 
@@ -63,7 +63,10 @@ fn names_a_window() {
     let stats = resolve_surface_title(&PopOutDescriptor::Stats {});
     assert_eq!(stats.in_language(Locale::De), "Nutzungsstatistik");
     each_case("format-task-anchor", |case| {
-        case.assert_returns(&format_task_anchor(case.argument(0), &case.argument::<String>(1)));
+        case.assert_returns(&format_task_anchor(
+            case.argument(0),
+            &case.argument::<String>(1),
+        ));
     });
     each_case("task-detail-pop-out-key", |case| {
         case.assert_returns(&task_detail_pop_out_key(

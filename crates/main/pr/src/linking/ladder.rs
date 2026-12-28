@@ -32,7 +32,10 @@ pub(super) struct Ladder<'look> {
 impl Ladder<'_> {
     /// The pull request, or `None` when each way was tried and none found one. `pushed_branch` gets the
     /// branch the task's commit was pushed to, also when the look fails after that.
-    pub async fn climb(&self, pushed_branch: &mut Option<String>) -> Result<Option<ResolvedPr>, LookFailure> {
+    pub async fn climb(
+        &self,
+        pushed_branch: &mut Option<String>,
+    ) -> Result<Option<ResolvedPr>, LookFailure> {
         let registry = &self.links.parts().registry;
         let git = &self.links.parts().git;
         let task = self.task;
@@ -44,7 +47,9 @@ impl Ladder<'_> {
         let mut degrade = DeferredDegrade::default();
 
         if let Some(number) = task.pr_number {
-            let found = registry.resolve_pr_by_number(self.cwd, number, options).await;
+            let found = registry
+                .resolve_pr_by_number(self.cwd, number, options)
+                .await;
             if let Some(found) = degrade.attempt(found)? {
                 return Ok(Some(found));
             }
@@ -104,7 +109,9 @@ impl Ladder<'_> {
                 }
             }
         }
-        degrade.pending().map_or(Ok(None), |error| Err(error.into()))
+        degrade
+            .pending()
+            .map_or(Ok(None), |error| Err(error.into()))
     }
 
     async fn of_branch(&self, branch: &str) -> Result<Option<ResolvedPr>, PrError> {
@@ -156,9 +163,11 @@ impl Ladder<'_> {
         list: impl Fn(&TaskRepository<'_>) -> Result<Vec<Task>, RepositoryError>,
         counts: impl Fn(&Task) -> bool,
     ) -> Result<Option<Task>, ArtifactError> {
-        let listed = self.links.on_board(&self.request.project_id, |connection| {
-            list(&TaskRepository::new(connection, &SystemStamps))
-        })?;
+        let listed = self
+            .links
+            .on_board(&self.request.project_id, |connection| {
+                list(&TaskRepository::new(connection, &SystemStamps))
+            })?;
         let mut others = listed.into_iter().filter(|other| other.id != self.task.id);
         Ok(others.find(counts))
     }
@@ -170,7 +179,10 @@ impl Ladder<'_> {
             !filled(other.pr_url.as_deref())
                 .is_some_and(|url| registry.is_foreign_pull_request(url, self.remote_urls))
         };
-        self.other_task(|tasks| tasks.list_by_pr_number(number), is_of_this_repository)
+        self.other_task(
+            |tasks| tasks.list_by_pr_number(number),
+            is_of_this_repository,
+        )
     }
 
     /// Whether another task has this pull request, which one found by a commit alone is then not.
@@ -190,7 +202,10 @@ impl Ladder<'_> {
     }
 
     fn is_branch_of_another(&self, candidate: &str) -> Result<bool, ArtifactError> {
-        let holder = self.other_task(|tasks| tasks.list_by_branch_or_pushed_branch(candidate), |_| true)?;
+        let holder = self.other_task(
+            |tasks| tasks.list_by_branch_or_pushed_branch(candidate),
+            |_| true,
+        )?;
         if let Some(holder) = &holder {
             tracing::info!(
                 "[pr-linking] Refused remote branch \"{candidate}\" at the tip of \"{}\" (#{}): it belongs to \

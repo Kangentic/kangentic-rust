@@ -7,7 +7,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_shared_types::{
-    AppConfig, BoardPromptFiles, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown, Project,
+    AppConfig, BoardPromptFiles, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown,
+    Project,
 };
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_pop_out::app::Pushes;
@@ -63,7 +64,9 @@ impl SettingsTabsApp {
             let _screens = screens.enter();
             match serde_json::from_value(push) {
                 Ok(push) => listener(push),
-                Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),
+                Err(error) => {
+                    tracing::error!(method = Message::METHOD, %error, "a push could not be read")
+                }
             }
         };
         life.keep(self.pushes.hear(Message::CHANNEL, Box::new(hear)));
@@ -117,7 +120,10 @@ pub trait OpenTabParts {
 
     /// `useProjectBoardPromptFiles`: the prompts in the files of the project with this path, and `None` until
     /// they are read. The files keep their identity as long as nothing in them changed.
-    fn use_project_board_prompt_files(&self, project_path: &str) -> Option<Shared<BoardPromptFiles>>;
+    fn use_project_board_prompt_files(
+        &self,
+        project_path: &str,
+    ) -> Option<Shared<BoardPromptFiles>>;
 
     /// Draws `DevToolsSections`, which only a development build has.
     fn dev_tools_sections(&self, global_config: Shared<AppConfig>) -> Element {

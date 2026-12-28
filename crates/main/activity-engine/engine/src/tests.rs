@@ -110,7 +110,10 @@ impl Teller {
             "deleteSession" => engine.delete_session(&session_id()),
             "dispose" => engine.dispose(),
             "forceThinking" => {
-                engine.force_thinking(&session_id(), read::<Option<bool>>(second).unwrap_or_default());
+                engine.force_thinking(
+                    &session_id(),
+                    read::<Option<bool>>(second).unwrap_or_default(),
+                );
             }
             "forceIdle" => {
                 let keep = second.and_then(|options| options["keepBackgroundShells"].as_bool());
@@ -167,8 +170,16 @@ impl Teller {
 }
 
 impl ActivityEngineHost for Teller {
-    fn on_activity_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason) {
-        self.called("activity", [json!(session_id), json(activity), json(reason)]);
+    fn on_activity_change(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+        reason: &ActivityReason,
+    ) {
+        self.called(
+            "activity",
+            [json!(session_id), json(activity), json(reason)],
+        );
     }
 
     fn on_reason_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason) {
@@ -198,12 +209,19 @@ impl ActivityEngineHost for Teller {
     fn on_turn_ended_held(&self, session_id: &str, turn: EndedTurn) {
         self.called(
             "endedHeld",
-            [json!(session_id), json(turn.started_at), json!(turn.work_serial)],
+            [
+                json!(session_id),
+                json(turn.started_at),
+                json!(turn.work_serial),
+            ],
         );
     }
 
     fn on_turn_started(&self, session_id: &str, started_at: Number, cause: TurnStartCause) {
-        self.called("started", [json!(session_id), json(started_at), json(cause)]);
+        self.called(
+            "started",
+            [json!(session_id), json(started_at), json(cause)],
+        );
     }
 
     fn is_held(&self, session_id: &str) -> bool {
@@ -240,12 +258,24 @@ fn fields_of(state: &SessionState) -> Map<String, Value> {
         ("subagentLifecycleById", json(lifecycles)),
         ("startedSubagentIds", json(&state.started_subagents)),
         ("activeBackgroundShellIds", json(&state.shells)),
-        ("anonymousBackgroundShellCount", json(state.anonymous_shell_count)),
+        (
+            "anonymousBackgroundShellCount",
+            json(state.anonymous_shell_count),
+        ),
         ("exemptBackgroundShellIds", json(&state.exempt_shells)),
-        ("pendingExemptShellToolIds", json(&state.exempt_shell_tool_ids)),
-        ("pendingServiceShellIds", json(&state.pending_service_shells)),
+        (
+            "pendingExemptShellToolIds",
+            json(&state.exempt_shell_tool_ids),
+        ),
+        (
+            "pendingServiceShellIds",
+            json(&state.pending_service_shells),
+        ),
         ("permissionPending", json(state.permission_pending)),
-        ("permissionAwaitedToolId", json(&state.permission_awaited_tool_id)),
+        (
+            "permissionAwaitedToolId",
+            json(&state.permission_awaited_tool_id),
+        ),
         ("permissionWaitKind", json(&state.permission_wait_kind)),
         (
             "permissionSiblingToolIds",
@@ -263,7 +293,10 @@ fn fields_of(state: &SessionState) -> Map<String, Value> {
         ("workSerial", json(state.work_serial)),
         ("heldTurnEndSerial", json(state.held_turn_end_serial)),
         ("lastPushedReason", json(&state.last_pushed_reason)),
-        ("turnForcedByHeartbeat", json(state.turn_forced_by_heartbeat)),
+        (
+            "turnForcedByHeartbeat",
+            json(state.turn_forced_by_heartbeat),
+        ),
         ("pendingIdleAt", moment(state.pending_idle_at)),
         ("bgShellHoldSince", moment(state.shell_hold_since)),
         ("idleHintPending", json(state.idle_hint_pending)),
@@ -279,7 +312,10 @@ fn fields_of(state: &SessionState) -> Map<String, Value> {
 /// What the rest of the app reads of a session is what its state holds.
 fn assert_view(view: &EngineState, fields: &Map<String, Value>) {
     let tool_ids = fields["pendingToolStack"].as_array().unwrap().iter();
-    let tool_ids: Vec<&Value> = tool_ids.map(|tool| &tool[0]).filter(|id| !id.is_null()).collect();
+    let tool_ids: Vec<&Value> = tool_ids
+        .map(|tool| &tool[0])
+        .filter(|id| !id.is_null())
+        .collect();
     let shown = [
         ("activity", json(view.activity)),
         ("turnActive", json(view.turn_active)),
@@ -295,7 +331,10 @@ fn assert_view(view: &EngineState, fields: &Map<String, Value>) {
             json(view.anonymous_background_shell_count),
         ),
         ("permissionPending", json(view.permission_pending)),
-        ("permissionAwaitedToolId", json(&view.permission_awaited_tool_id)),
+        (
+            "permissionAwaitedToolId",
+            json(&view.permission_awaited_tool_id),
+        ),
         ("needsUserSince", json(view.needs_user_since)),
         ("idleTimestamp", json(view.idle_timestamp)),
         ("idleHintPending", json(view.idle_hint_pending)),
@@ -377,7 +416,10 @@ fn tell(options: &Value, steps: &[Step]) -> Value {
 
 fn assert_stories(fixture: &str) {
     for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture) {
-        case.assert_returns(&tell(&case.argument::<Value>(0), &case.argument::<Vec<Step>>(1)));
+        case.assert_returns(&tell(
+            &case.argument::<Value>(0),
+            &case.argument::<Vec<Step>>(1),
+        ));
     }
 }
 

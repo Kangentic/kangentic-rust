@@ -46,7 +46,8 @@ use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_config::platform::{
-    AppNapActivity, AppNapActivityState, AppNapFailureStage, AppNapHolder, AppNapReporter, AppNapSwitch, TAIL,
+    AppNapActivity, AppNapActivityState, AppNapFailureStage, AppNapHolder, AppNapReporter,
+    AppNapSwitch, TAIL,
 };
 use kangentic_core_link::Terminals;
 use kangentic_diagnostics::clock::MeasuringClock;
@@ -80,7 +81,9 @@ use crate::handled_errors::{EmitEvent, HostHandledErrors};
 use crate::processes::ProtectedPids;
 use crate::processes::dead_root_orphans::OrphanApi;
 use crate::processes::exited_root_wait::ExitedRoot;
-use crate::protocol::{HandledErrorCode, HostEvent, QueuedMethod, SERIALIZED_SCROLLBACK_LINES, WriteOrigin};
+use crate::protocol::{
+    HandledErrorCode, HostEvent, QueuedMethod, SERIALIZED_SCROLLBACK_LINES, WriteOrigin,
+};
 use crate::spawn::own_executable::OwnExecutables;
 use crate::spawn::service::SpawnService;
 use crate::transcripts::sink::HostTranscripts;
@@ -127,8 +130,9 @@ pub type LoadOrphanApi = Box<dyn Fn() -> Result<Rc<dyn OrphanApi>, RemoteError>>
 pub type ListAll = Box<dyn Fn() -> LocalBoxFuture<'static, Vec<ProcessInfo>>>;
 
 /// Makes the activity that holds off macOS's App Nap. It is told where its failures and its state go.
-pub type CreateAppNap =
-    Box<dyn FnOnce(AppNapReporter, Box<dyn Fn(AppNapActivityState) + Send + Sync>) -> AppNapActivity>;
+pub type CreateAppNap = Box<
+    dyn FnOnce(AppNapReporter, Box<dyn Fn(AppNapActivityState) + Send + Sync>) -> AppNapActivity,
+>;
 
 /// `PtyHostCoreDeps`: what a core is made of.
 pub struct CoreParts<G> {
@@ -267,12 +271,18 @@ impl AppNap {
         let tell_state = move |state| {
             emit(HostEvent::AppNapState {
                 state: match state {
-                    AppNapActivityState::Held => kangentic_config::platform::ProcessAppNapState::Held,
-                    AppNapActivityState::None => kangentic_config::platform::ProcessAppNapState::None,
+                    AppNapActivityState::Held => {
+                        kangentic_config::platform::ProcessAppNapState::Held
+                    }
+                    AppNapActivityState::None => {
+                        kangentic_config::platform::ProcessAppNapState::None
+                    }
                     AppNapActivityState::Unsupported => {
                         kangentic_config::platform::ProcessAppNapState::Unsupported
                     }
-                    AppNapActivityState::Failed => kangentic_config::platform::ProcessAppNapState::Failed,
+                    AppNapActivityState::Failed => {
+                        kangentic_config::platform::ProcessAppNapState::Failed
+                    }
                 },
             });
         };

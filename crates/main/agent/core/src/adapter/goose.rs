@@ -6,10 +6,13 @@ use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_goose::spawn::AdapterServices;
 use kangentic_agent_goose::{GooseAdapter, GooseTranscriptInput};
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, TranscriptToolCounts,
+    TranscriptUsage,
 };
 
 use super::convert::model_by_id;
@@ -18,8 +21,9 @@ use super::facts::keys;
 use super::opencode::{spawn_options, time_window};
 use super::run::{blocking, ready, runs_on};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature, ParsedTranscript,
-    PromptDelivery, RunTranscript, SessionAttachRequest, SessionAttachment, SpawnCommandOptions, Variables,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature,
+    ParsedTranscript, PromptDelivery, RunTranscript, SessionAttachRequest, SessionAttachment,
+    SpawnCommandOptions, Variables,
 };
 
 pub struct GooseAgent {
@@ -102,7 +106,11 @@ fn transcript_input(run: &RunTranscript, window: CallWindow) -> GooseTranscriptI
 impl AgentAdapter for GooseAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, _cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        _cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         ready(GooseAdapter::capabilities())
     }
 
@@ -142,15 +150,18 @@ impl AgentAdapter for GooseAgent {
     fn locate_session_history_file(&self, conversation: Conversation) -> Asked<Option<String>> {
         let adapter = self.adapter.clone();
         blocking(move || {
-            adapter.locate_session_history_file(&conversation.agent_session_id, conversation.place.as_ref())
+            adapter.locate_session_history_file(
+                &conversation.agent_session_id,
+                conversation.place.as_ref(),
+            )
         })
     }
 
     fn parse_transcript(&self, conversation: Conversation) -> Option<Asked<ParsedTranscript>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
-            let parsed =
-                adapter.parse_transcript(&conversation.agent_session_id, conversation.place.as_ref());
+            let parsed = adapter
+                .parse_transcript(&conversation.agent_session_id, conversation.place.as_ref());
             ParsedTranscript {
                 entries: Arc::new(parsed.entries),
                 source_path: parsed.source_path,

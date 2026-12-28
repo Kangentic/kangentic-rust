@@ -50,7 +50,10 @@ impl PageOfTheWindow {
     }
 
     pub fn driver(&self) -> Option<PageDriver> {
-        self.held().window.as_ref().map(|window| window.page.clone())
+        self.held()
+            .window
+            .as_ref()
+            .map(|window| window.page.clone())
     }
 
     /// Attaches to the page or lets go of it, also to one that comes later.
@@ -206,7 +209,12 @@ pub fn follow(
 ) {
     // Only WebView2 lets the program around a page speak the protocol of the tools. Another window's program refuses, and
     // the one of the test container gives the page of its Chromium.
-    let (opened, link, folder, runtime) = (Arc::clone(page), link.clone(), folder.clone(), runtime.clone());
+    let (opened, link, folder, runtime) = (
+        Arc::clone(page),
+        link.clone(),
+        folder.clone(),
+        runtime.clone(),
+    );
     desktop.on_opened(Rc::new(move || {
         let turn = opened.next_turn();
         let adopting = adopt(
@@ -248,16 +256,25 @@ mod tests {
         let page = PageOfTheWindow::default();
         let turn = page.next_turn();
         let mut changes = page.changes.subscribe();
-        assert_eq!(at_once(page.is_wanted_again(turn, &mut changes)).await, None);
+        assert_eq!(
+            at_once(page.is_wanted_again(turn, &mut changes)).await,
+            None
+        );
         page.attach(false);
-        assert_eq!(at_once(page.is_wanted_again(turn, &mut changes)).await, None);
+        assert_eq!(
+            at_once(page.is_wanted_again(turn, &mut changes)).await,
+            None
+        );
         page.attach(true);
         assert_eq!(
             at_once(page.is_wanted_again(turn, &mut changes)).await,
             Some(true)
         );
         // Once for each time, so a window that keeps refusing is not asked without an end.
-        assert_eq!(at_once(page.is_wanted_again(turn, &mut changes)).await, None);
+        assert_eq!(
+            at_once(page.is_wanted_again(turn, &mut changes)).await,
+            None
+        );
     }
 
     #[tokio::test]

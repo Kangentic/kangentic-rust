@@ -12,7 +12,8 @@ use kangentic_shared_types::{
 };
 
 use super::chat_history_markdown::{
-    aider_session_start, is_bare_cost_line, is_split_tokens_report, strip_blockquote, summarize_aider_history,
+    aider_session_start, is_bare_cost_line, is_split_tokens_report, strip_blockquote,
+    summarize_aider_history,
 };
 use super::history_paths::aider_history_path;
 use crate::Machine;
@@ -127,7 +128,11 @@ impl<'text> Reader<'text> {
         }
         let is_command = message.starts_with('/') && message_of_command(message).is_none();
         if is_command {
-            self.push_system(TranscriptSystemSubtype::Command, line_index, message.to_owned());
+            self.push_system(
+                TranscriptSystemSubtype::Command,
+                line_index,
+                message.to_owned(),
+            );
         } else {
             self.entries.push(TranscriptEntry::User {
                 uuid: self.uuid(line_index),
@@ -226,7 +231,8 @@ pub fn parse_aider_transcript(
     if window.total_bytes == 0 {
         return ParsedTranscript::default();
     }
-    let entries = parse_aider_history_markdown(&window.text, agent_session_id, window.omitted_line_count);
+    let entries =
+        parse_aider_history_markdown(&window.text, agent_session_id, window.omitted_line_count);
     ParsedTranscript {
         entries: prepend_truncation_marker(entries, window.omitted_bytes, window.total_bytes, None),
         source_path: Some(path),

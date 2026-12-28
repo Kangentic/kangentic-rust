@@ -103,12 +103,19 @@ struct Preview(Rc<Talk>);
 
 impl CoreLink for Preview {
     fn request(&self, name: &'static str, params: Value) -> link::Answer {
-        let given = params.as_object().into_iter().flat_map(|given| given.values());
+        let given = params
+            .as_object()
+            .into_iter()
+            .flat_map(|given| given.values());
         let answer = self.0.call(
             name.trim_start_matches("dev:"),
             given.cloned().collect::<Vec<_>>(),
         );
-        Box::pin(async move { answer.await.map_err(|message| Failure::new("Error", message)) })
+        Box::pin(async move {
+            answer
+                .await
+                .map_err(|message| Failure::new("Error", message))
+        })
     }
 
     fn follow(&self, _: &'static str, _: Box<dyn FnMut(RawUpdate)>) -> Following {
@@ -160,7 +167,11 @@ fn project(fields: &Value) -> kangentic_shared_types::Project {
         "id": "", "name": "", "path": "", "default_agent": "claude", "position": 0, "last_opened": "",
         "created_at": "",
     });
-    record(whole, "github_url default_model default_effort group_id", fields)
+    record(
+        whole,
+        "github_url default_model default_effort group_id",
+        fields,
+    )
 }
 
 fn swimlane(fields: &Value) -> Swimlane {
@@ -221,7 +232,8 @@ impl FakeApp {
         let answers = scenario.answers.iter();
         let answers = answers.map(|(name, answer)| (name.clone(), given(Says::Ok(answer.clone()))));
         let fails = scenario.fails.iter();
-        let fails = fails.map(|(name, message)| (name.clone(), given(Says::Error(message.clone()))));
+        let fails =
+            fails.map(|(name, message)| (name.clone(), given(Says::Error(message.clone()))));
         talk.says.borrow_mut().extend(answers.chain(fails));
 
         let lanes = scenario.lanes.clone().unwrap_or_else(|| {
@@ -323,7 +335,8 @@ impl DevActions for FakeApp {
     }
 
     fn open_artifacts_view(&self, task_id: &str) {
-        self.talk.say("openArtifactsView", [task_id.into(), Value::Null]);
+        self.talk
+            .say("openArtifactsView", [task_id.into(), Value::Null]);
     }
 
     fn reset_onboarding(&self, project_id: &str) -> Answer<()> {

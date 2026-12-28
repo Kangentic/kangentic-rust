@@ -9,8 +9,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::refusal::SignInRefusedError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BacklogImportSourcesAddInput, BacklogImportSourcesUpdateInput, BoardConnectPrefill, ImportSource,
-    SelectFolderOptions,
+    BacklogImportSourcesAddInput, BacklogImportSourcesUpdateInput, BoardConnectPrefill,
+    ImportSource, SelectFolderOptions,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuItem};
@@ -133,7 +133,8 @@ fn trimmed(text: &str) -> String {
 
 impl ImportMenu {
     fn report(&self, operation: &'static str, error: &CaughtError) {
-        self.outside.report_renderer_failure("backlog", operation, error);
+        self.outside
+            .report_renderer_failure("backlog", operation, error);
     }
 
     fn setup_dialog_is_showing(&self) -> bool {
@@ -220,7 +221,9 @@ impl ImportMenu {
 
     fn advance_after_provider(&self, provider: &'static Provider) {
         match provider.source_types {
-            [only] if only.folder_dialog_title.is_none() => self.open_source_form(only, String::new()),
+            [only] if only.folder_dialog_title.is_none() => {
+                self.open_source_form(only, String::new())
+            }
             _ => self.add_phase.show(Some(AddPhase::SourceType)),
         }
     }
@@ -360,7 +363,8 @@ impl ImportMenu {
         let source_url = trimmed(&picked_url.unwrap_or_else(|| self.new_source_url.peek().clone()));
         let source_type = *self.selected_source_type.peek();
         let source_name = trimmed(&self.source_name.peek());
-        let Some(source_type) = source_type.filter(|_| !source_url.is_empty() && !*self.loading.peek())
+        let Some(source_type) =
+            source_type.filter(|_| !source_url.is_empty() && !*self.loading.peek())
         else {
             return;
         };
@@ -394,7 +398,9 @@ impl ImportMenu {
         let mut saved_sign_in = None;
         let added = async {
             if let Some((provider, auth)) = checked {
-                let status = auth.status(&self.core, Some(adding.source_url.clone())).await?;
+                let status = auth
+                    .status(&self.core, Some(adding.source_url.clone()))
+                    .await?;
                 if status.is_ambiguous_site {
                     let message = t!("Paste a search link so the site is known.");
                     self.error.show(Some(message));
@@ -452,7 +458,8 @@ impl ImportMenu {
             Err(error) => {
                 let reason = describe_ipc_error(&error, Some(&t!("Failed to add source")));
                 self.error.show(Some(reason.clone()));
-                let was_refused = ipc_error_class_name(&error).as_deref() == Some(SignInRefusedError::NAME);
+                let was_refused =
+                    ipc_error_class_name(&error).as_deref() == Some(SignInRefusedError::NAME);
                 if let Some((provider, _)) = checked.filter(|_| was_refused) {
                     self.remembered.connect_after_sign_in.set(true);
                     self.setup_error.show(Some(reason));
@@ -490,7 +497,8 @@ impl ImportMenu {
             menu.selected_provider.show(Some(provider));
             menu.remembered.latest_pick.set(Some(provider.id));
             menu.remembered.reconnecting_source.set(true);
-            menu.setup_notice.show(status.read_only.then(read_only_notice));
+            menu.setup_notice
+                .show(status.read_only.then(read_only_notice));
             menu.setup_prefill.show(status.prefill);
             menu.setup_provider_id.show(Some(provider.id));
         }));
@@ -599,7 +607,8 @@ fn use_ways_out(menu: &ImportMenu, button: &ElementRef, popover: &ElementRef) {
         if in_source_menu {
             return;
         }
-        let is_outside = |element: &ElementRef| element.get().is_some() && !element.contains(target.as_ref());
+        let is_outside =
+            |element: &ElementRef| element.get().is_some() && !element.contains(target.as_ref());
         if is_outside(&popover) && is_outside(&button) {
             pressed.open.show(false);
             pressed.reset_add_flow();
@@ -607,7 +616,10 @@ fn use_ways_out(menu: &ImportMenu, button: &ElementRef, popover: &ElementRef) {
     });
     let menu = menu.clone();
     page::use_document_capture(is_open, "keydown", move |event| {
-        if menu.setup_dialog_is_showing() || !page::is_key(&event, "Escape") || source_menu_is_open() {
+        if menu.setup_dialog_is_showing()
+            || !page::is_key(&event, "Escape")
+            || source_menu_is_open()
+        {
             return;
         }
         event.stop_propagation();
@@ -686,7 +698,11 @@ pub fn ImportPopover(
             })
         });
     let button_padding = collapse.map_or("px-3", |collapse| collapse.button);
-    let dimmed = if setup_dialog_is_showing { "opacity-40" } else { "" };
+    let dimmed = if setup_dialog_is_showing {
+        "opacity-40"
+    } else {
+        ""
+    };
     let toggle = {
         let menu = menu.clone();
         move |_| {
@@ -781,8 +797,8 @@ fn draw_saved_sources(menu: &ImportMenu) -> Element {
 }
 
 fn draw_saved_source(menu: &ImportMenu, source: ImportSource) -> Element {
-    let is_folder =
-        get_source_type_option(&source.source).is_some_and(|option| option.folder_dialog_title.is_some());
+    let is_folder = get_source_type_option(&source.source)
+        .is_some_and(|option| option.folder_dialog_title.is_some());
     let tip = if is_folder {
         source.url.clone()
     } else {
@@ -975,7 +991,8 @@ fn draw_new_source(
     url_input: ElementRef,
 ) -> Element {
     let source_name = menu.source_name;
-    let (changed, labelled, submitted, back) = (menu.clone(), menu.clone(), menu.clone(), menu.clone());
+    let (changed, labelled, submitted, back) =
+        (menu.clone(), menu.clone(), menu.clone(), menu.clone());
     if let Some(picker) = source_type.picker {
         let (opened, failed) = (menu.clone(), menu.clone());
         let picker = picker.draw(SourcePickerProps {

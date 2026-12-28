@@ -14,7 +14,9 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::notifications::{
     BUILT_IN_SOUNDS, EVENT_SOUND_MAX_MS, effective_notification_config, resolve_event_sound,
 };
-use kangentic_shared_types::{NotificationConfig, NotificationEventKey, NotificationSound, OrUnknown};
+use kangentic_shared_types::{
+    NotificationConfig, NotificationEventKey, NotificationSound, OrUnknown,
+};
 
 use crate::page::{Clock, Spawn};
 use crate::registration::Registration;
@@ -114,7 +116,10 @@ impl<Host> fmt::Debug for EventSoundPlayer<Host> {
 impl<Host> Inner<Host> {
     /// Ends this play, unless it has ended.
     fn finish(&self, play: u64) {
-        let ended = self.playing.borrow_mut().take_if(|playing| playing.play == play);
+        let ended = self
+            .playing
+            .borrow_mut()
+            .take_if(|playing| playing.play == play);
         if let Some(ended) = ended {
             ended.sound.stop();
         }
@@ -164,7 +169,11 @@ impl<Host: SoundHost + 'static> EventSoundPlayer<Host> {
     }
 
     /// A sound this version does not know plays nothing, and still counts as a play, as in the original.
-    fn play_safely(&self, event: NotificationEventKey, sound: Option<OrUnknown<NotificationSound>>) {
+    fn play_safely(
+        &self,
+        event: NotificationEventKey,
+        sound: Option<OrUnknown<NotificationSound>>,
+    ) {
         let play = self.0.latest_play.get() + 1;
         self.0.latest_play.set(play);
         let inner = Rc::clone(&self.0);

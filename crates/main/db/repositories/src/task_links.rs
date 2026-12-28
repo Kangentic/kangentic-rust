@@ -40,7 +40,8 @@ impl<'a> TaskLinkRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_for_workflow(&self, workflow_id: &str) -> Result<Vec<TaskLink>> {
-        let sql = "SELECT * FROM task_links WHERE workflow_id = ? ORDER BY created_at ASC, rowid ASC";
+        let sql =
+            "SELECT * FROM task_links WHERE workflow_id = ? ORDER BY created_at ASC, rowid ASC";
         Ok(all(self.connection, sql, [workflow_id], read)?)
     }
 
@@ -49,7 +50,8 @@ impl<'a> TaskLinkRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_blockers_of(&self, blocked_task_id: &str) -> Result<Vec<TaskLink>> {
-        let sql = "SELECT * FROM task_links WHERE blocked_task_id = ? ORDER BY created_at ASC, rowid ASC";
+        let sql =
+            "SELECT * FROM task_links WHERE blocked_task_id = ? ORDER BY created_at ASC, rowid ASC";
         Ok(all(self.connection, sql, [blocked_task_id], read)?)
     }
 
@@ -58,7 +60,8 @@ impl<'a> TaskLinkRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_blocked_by(&self, blocker_task_id: &str) -> Result<Vec<TaskLink>> {
-        let sql = "SELECT * FROM task_links WHERE blocker_task_id = ? ORDER BY created_at ASC, rowid ASC";
+        let sql =
+            "SELECT * FROM task_links WHERE blocker_task_id = ? ORDER BY created_at ASC, rowid ASC";
         Ok(all(self.connection, sql, [blocker_task_id], read)?)
     }
 
@@ -132,7 +135,8 @@ impl<'a> TaskLinkRepository<'a> {
                 "SELECT DISTINCT workflow_id FROM task_links WHERE blocker_project_id = ? OR blocked_project_id = ?",
                 ends,
             )?;
-            let sql = "DELETE FROM task_links WHERE blocker_project_id = ? OR blocked_project_id = ?";
+            let sql =
+                "DELETE FROM task_links WHERE blocker_project_id = ? OR blocked_project_id = ?";
             run(connection, sql, ends)?;
             Ok(workflow_ids)
         })

@@ -150,7 +150,10 @@ impl Git {
         directory: &str,
         args: &[Argument],
     ) -> Result<String, GitError> {
-        let args: Vec<String> = args.iter().map(|argument| argument.as_ref().to_owned()).collect();
+        let args: Vec<String> = args
+            .iter()
+            .map(|argument| argument.as_ref().to_owned())
+            .collect();
         if let Some(remote) = self.remote_git_runner_for(directory) {
             return run_remote_git_command(&*remote, &args).await;
         }
@@ -161,7 +164,12 @@ impl Git {
             max_buffer: Some(GIT_OUTPUT_MAX_BUFFER),
             windows_hide: true,
         };
-        let failure = match self.parts().off_main.exec_file_async("git", &args, options).await {
+        let failure = match self
+            .parts()
+            .off_main
+            .exec_file_async("git", &args, options)
+            .await
+        {
             Ok(output) => return Ok(output.stdout),
             Err(ExecError::Failed(failure)) => failure,
             Err(error) => {
@@ -231,10 +239,12 @@ impl Git {
             })
             .await;
         match looked {
-            Ok(stat) if stat.kind == kangentic_agent_common::files::EntryKind::Directory => Ok(GitClient {
-                git: self.clone(),
-                directory: directory.to_owned(),
-            }),
+            Ok(stat) if stat.kind == kangentic_agent_common::files::EntryKind::Directory => {
+                Ok(GitClient {
+                    git: self.clone(),
+                    directory: directory.to_owned(),
+                })
+            }
             Ok(_) => Err(GitDirectoryMissingError::default()),
             Err(cause) => Err(GitDirectoryMissingError { cause: Some(cause) }),
         }
@@ -243,7 +253,8 @@ impl Git {
 
 /// `bytes.toString('utf8')`, with no second copy of a text that is whole.
 pub(crate) fn into_text(bytes: Vec<u8>) -> String {
-    String::from_utf8(bytes).unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
+    String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
 /// `runRemoteGitCommand(remote, args)`
@@ -299,7 +310,8 @@ fn stat_text_line(line: &str) -> Option<(&str, &str, &str)> {
             || graph.len() < rest.len()
                 && !graph.is_empty()
                 && graph.bytes().all(|sign| matches!(sign, b'+' | b'-'));
-        let is_whole = !name.is_empty() && name.len() < file.len() && numbers.len() < after_bar.len();
+        let is_whole =
+            !name.is_empty() && name.len() < file.len() && numbers.len() < after_bar.len();
         (is_whole && digits > 0 && is_graph).then_some((file, changes, graph))
     };
     let has_other_line_end = || line.contains(['\r', '\u{2028}', '\u{2029}']);
@@ -354,7 +366,9 @@ pub fn parse_status_summary(output: &str) -> GitStatusSummary {
             continue;
         }
         if line.starts_with('R') {
-            line = [&line, entries.next().unwrap_or_default()].join("\0").into();
+            line = [&line, entries.next().unwrap_or_default()]
+                .join("\0")
+                .into();
         }
         let trimmed = js::trim(&line);
         let mut characters = trimmed.chars();
@@ -367,12 +381,15 @@ pub fn parse_status_summary(output: &str) -> GitStatusSummary {
                 let half = char::REPLACEMENT_CHARACTER;
                 (half, half, &trimmed[pair.len_utf8() + 1..])
             }
-            [Some(index), Some(working_dir), Some(' ')] if is_letter(index) && is_letter(working_dir) => {
+            [Some(index), Some(working_dir), Some(' ')]
+                if is_letter(index) && is_letter(working_dir) =>
+            {
                 (index, working_dir, characters.as_str())
             }
             [Some(working_dir), Some(' '), third] => {
                 // The two letters started with a space, which the trim took.
-                let after = trimmed.len() - characters.as_str().len() - third.map_or(0, char::len_utf8);
+                let after =
+                    trimmed.len() - characters.as_str().len() - third.map_or(0, char::len_utf8);
                 (' ', working_dir, &trimmed[after..])
             }
             _ => continue,
@@ -418,7 +435,10 @@ pub struct GitClient {
 
 impl GitClient {
     /// `raw(commands)`
-    pub async fn raw<Argument: AsRef<str>>(&self, commands: &[Argument]) -> Result<String, GitError> {
+    pub async fn raw<Argument: AsRef<str>>(
+        &self,
+        commands: &[Argument],
+    ) -> Result<String, GitError> {
         self.git.run_git_command(&self.directory, commands).await
     }
 
@@ -433,19 +453,27 @@ impl GitClient {
     }
 
     /// `revparse(options)`
-    pub async fn revparse<Argument: AsRef<str>>(&self, options: &[Argument]) -> Result<String, GitError> {
+    pub async fn revparse<Argument: AsRef<str>>(
+        &self,
+        options: &[Argument],
+    ) -> Result<String, GitError> {
         let output = self.run(&["rev-parse"], options).await?;
         Ok(js::trim(&output).to_owned())
     }
 
     /// `status()`
     pub async fn status(&self) -> Result<GitStatusSummary, GitError> {
-        let output = self.raw(&["status", "--porcelain", "-b", "-u", "--null"]).await?;
+        let output = self
+            .raw(&["status", "--porcelain", "-b", "-u", "--null"])
+            .await?;
         Ok(parse_status_summary(&output))
     }
 
     /// `diff(options)`
-    pub async fn diff<Argument: AsRef<str>>(&self, options: &[Argument]) -> Result<String, GitError> {
+    pub async fn diff<Argument: AsRef<str>>(
+        &self,
+        options: &[Argument],
+    ) -> Result<String, GitError> {
         let [flag, setting] = DIFF_QUOTEPATH_ARGS;
         self.run(&[flag, setting, "diff"], options).await
     }
@@ -459,15 +487,22 @@ impl GitClient {
             .iter()
             .any(|option| DIFF_FORMAT_FLAG.is_match(option.as_ref()))
         {
-            return Err(PlainError::new("diffSummary parses the default --stat format only").into());
+            return Err(
+                PlainError::new("diffSummary parses the default --stat format only").into(),
+            );
         }
         let [flag, setting] = DIFF_QUOTEPATH_ARGS;
-        let output = self.run(&[flag, setting, "diff", "--stat=4096"], options).await?;
+        let output = self
+            .run(&[flag, setting, "diff", "--stat=4096"], options)
+            .await?;
         Ok(parse_diff_stat_summary(&output))
     }
 
     /// `show(options)`
-    pub async fn show<Argument: AsRef<str>>(&self, options: &[Argument]) -> Result<String, GitError> {
+    pub async fn show<Argument: AsRef<str>>(
+        &self,
+        options: &[Argument],
+    ) -> Result<String, GitError> {
         self.run(&["show"], options).await
     }
 
@@ -477,7 +512,10 @@ impl GitClient {
     }
 
     /// `merge(options)`
-    pub async fn merge<Argument: AsRef<str>>(&self, options: &[Argument]) -> Result<String, GitError> {
+    pub async fn merge<Argument: AsRef<str>>(
+        &self,
+        options: &[Argument],
+    ) -> Result<String, GitError> {
         self.run(&["merge"], options).await
     }
 }
@@ -671,7 +709,10 @@ mod tests {
         assert_eq!(fake.git.run_git_command("/p", &args).await.unwrap(), "some");
         assert_eq!(fake.git.run_git_command("/p", &args).await.unwrap(), "cut");
         let refused = fake.git.run_git_command("/p", &args).await.unwrap_err();
-        assert_eq!(refused.to_string(), "Preparing\nfatal: not a git repository\n");
+        assert_eq!(
+            refused.to_string(),
+            "Preparing\nfatal: not a git repository\n"
+        );
         let refused = as_a::<GitCommandError>(&refused).unwrap();
         assert_eq!(
             (
@@ -699,7 +740,11 @@ mod tests {
         // The folder is gone, so nobody asks for git.
         for gone in [path("gone"), path("file/inside")] {
             fake.answer(not_started("ENOENT"));
-            let error = fake.git.run_git_command(&gone, &["status"]).await.unwrap_err();
+            let error = fake
+                .git
+                .run_git_command(&gone, &["status"])
+                .await
+                .unwrap_err();
             let error = as_a::<GitRunError>(&error).unwrap();
             assert_eq!((error.code(), error.git_binary), (Some("ENOENT"), None));
         }
@@ -767,7 +812,10 @@ mod tests {
             });
         }
         for _ in 0..2 {
-            assert_eq!(fake.git.run_git_command("ssh:/p", &["log"]).await.unwrap(), "out");
+            assert_eq!(
+                fake.git.run_git_command("ssh:/p", &["log"]).await.unwrap(),
+                "out"
+            );
         }
         let refused = fake
             .git
@@ -848,7 +896,10 @@ mod tests {
                 entry("folder with space/inner.txt", '?', '?', None),
             ]
         );
-        assert_eq!(status.not_added, ["caf\u{e9}.txt", "folder with space/inner.txt"]);
+        assert_eq!(
+            status.not_added,
+            ["caf\u{e9}.txt", "folder with space/inner.txt"]
+        );
 
         let diff = client.diff_summary(&["HEAD~1", "HEAD"]).await.unwrap();
         assert_eq!((diff.changed, diff.insertions, diff.deletions), (4, 3, 2));
@@ -857,13 +908,24 @@ mod tests {
             before: 6,
             after: 7
         }));
-        assert_eq!(client.revparse(&["--abbrev-ref", "HEAD"]).await.unwrap(), "main");
+        assert_eq!(
+            client.revparse(&["--abbrev-ref", "HEAD"]).await.unwrap(),
+            "main"
+        );
         assert_eq!(
             client.show(&["HEAD~1:kept.txt"]).await.unwrap(),
             "one\ntwo\nthree\n"
         );
-        assert_eq!(client.raw(&["config", "--get", "no.such.key"]).await.unwrap(), "");
-        let refused = client.raw(&["rev-parse", "--verify", "no-such-branch"]).await;
+        assert_eq!(
+            client
+                .raw(&["config", "--get", "no.such.key"])
+                .await
+                .unwrap(),
+            ""
+        );
+        let refused = client
+            .raw(&["rev-parse", "--verify", "no-such-branch"])
+            .await;
         assert!(refused.unwrap_err().to_string().starts_with("fatal"));
     }
 

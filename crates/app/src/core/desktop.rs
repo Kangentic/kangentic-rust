@@ -19,7 +19,9 @@ use kangentic_ipc_helpers::clipboard_image::{Clipboard, ClipboardEntry, Picture}
 use kangentic_ipc_helpers::open_path::SystemShell;
 use kangentic_ipc_session_handlers::system::clipboard::ClipboardText;
 use kangentic_ipc_session_handlers::system::dialogs::{Choice, OpenDialog, OpenDialogs};
-use kangentic_ipc_session_handlers::system::notifications::{DesktopNotice, DesktopNotices, NoticeEvent};
+use kangentic_ipc_session_handlers::system::notifications::{
+    DesktopNotice, DesktopNotices, NoticeEvent,
+};
 use kangentic_ipc_session_handlers::system::settings::GlobalShortcuts;
 use kangentic_ipc_session_handlers::system::shell::ExternalLinks;
 use kangentic_ipc_session_handlers::system::windows::{AppWindow, PagePicture, Pages};
@@ -230,7 +232,9 @@ impl Desktop {
             if listeners.focused.replace(page) == Some(page) {
                 return;
             }
-            let once = listeners.once.extract_if(.., |(waits_for, _)| *waits_for == page);
+            let once = listeners
+                .once
+                .extract_if(.., |(waits_for, _)| *waits_for == page);
             let once: Vec<_> = once.collect();
             let returns = if page.is_none() {
                 listeners.returns.clone()
@@ -339,7 +343,11 @@ impl AppWindow for OneWindow {
     }
 
     fn once_focused(&self, then: Box<dyn FnOnce()>) {
-        self.desktop.listeners.borrow_mut().once.push((self.page, then));
+        self.desktop
+            .listeners
+            .borrow_mut()
+            .once
+            .push((self.page, then));
     }
 }
 
@@ -467,7 +475,9 @@ impl Clipboard for Desktop {
     }
 
     fn write_png(&self, png: Vec<u8>) -> LocalBoxFuture<'_, Result<(), Failure>> {
-        let written = self.link.ask(WindowCall::WritePicture(STANDARD.encode(png)));
+        let written = self
+            .link
+            .ask(WindowCall::WritePicture(STANDARD.encode(png)));
         Box::pin(async move { Ok(written.await?) })
     }
 
@@ -486,7 +496,10 @@ impl ClipboardEntry for PngEntry {
         vec![PNG.to_owned()]
     }
 
-    fn bytes<'a>(&'a self, content_type: &'a str) -> LocalBoxFuture<'a, Result<Option<Vec<u8>>, Failure>> {
+    fn bytes<'a>(
+        &'a self,
+        content_type: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<Vec<u8>>, Failure>> {
         let bytes = (content_type == PNG).then(|| self.0.clone());
         Box::pin(std::future::ready(Ok(bytes)))
     }
@@ -539,13 +552,15 @@ impl DesktopNotices for Desktop {
     }
 
     fn show(&self, notice: DesktopNotice, heard: Rc<dyn Fn(NoticeEvent)>) {
-        let ended = self.link.ask::<NoticeEnd>(WindowCall::ShowNotice(ShownNotice {
-            title: notice.title,
-            body: notice.body,
-            silent: notice.silent,
-            id: notice.id,
-            group: notice.group_id,
-        }));
+        let ended = self
+            .link
+            .ask::<NoticeEnd>(WindowCall::ShowNotice(ShownNotice {
+                title: notice.title,
+                body: notice.body,
+                silent: notice.silent,
+                id: notice.id,
+                group: notice.group_id,
+            }));
         tokio::task::spawn_local(async move {
             match ended.await {
                 Ok(NoticeEnd::Clicked) => heard(NoticeEvent::Clicked),
@@ -566,7 +581,9 @@ impl GlobalShortcuts for Desktop {
 
     /// The window's program takes the keys and gives them back at once.
     fn register(&self, accelerator: &str) -> Result<bool, Failure> {
-        Ok(self.link.ask_now(WindowCall::TryKeys(accelerator.to_owned()))?)
+        Ok(self
+            .link
+            .ask_now(WindowCall::TryKeys(accelerator.to_owned()))?)
     }
 
     fn unregister(&self, _accelerator: &str) {}
@@ -622,7 +639,10 @@ mod tests {
         let (once, returns) = (Rc::clone(&heard), Rc::clone(&heard));
         let window = desktop.main_window();
         window.once_focused(Box::new(move || once.borrow_mut().push_str("once ")));
-        BadgeWindow::on_return(&window, Rc::new(move || returns.borrow_mut().push_str("back ")));
+        BadgeWindow::on_return(
+            &window,
+            Rc::new(move || returns.borrow_mut().push_str("back ")),
+        );
         let focused = |focused| Standing {
             focused,
             ..Standing::default()

@@ -100,7 +100,13 @@ fn told(quiet: &QuietApp, now: &Now, step: &Value, has_board: bool) -> Value {
     }
     let windows = quiet.app.windows.get();
     let windows = windows.windows.values();
-    let windows = windows.map(|shown| json!([shown.session_id, shown.scroll_to_turn_uuid, shown.project_id]));
+    let windows = windows.map(|shown| {
+        json!([
+            shown.session_id,
+            shown.scroll_to_turn_uuid,
+            shown.project_id
+        ])
+    });
     json!({ "told": told, "windows": windows.collect::<Vec<_>>() })
 }
 
@@ -130,13 +136,20 @@ fn choose(choices: &mut MapChoices, step: &Value) {
     }
 }
 
-fn look(quiet: &QuietApp, known: &mut Option<MapChoices>, now: &mut Option<Now>, has_board: bool) -> Value {
+fn look(
+    quiet: &QuietApp,
+    known: &mut Option<MapChoices>,
+    now: &mut Option<Now>,
+    has_board: bool,
+) -> Value {
     let graph = &quiet.app.graph;
     let view = use_graph_view(graph);
     let (thread, focused) = use_store(graph.store(), |state| {
         (state.thread.clone(), state.focused_turn_id.clone())
     });
-    let picked = thread.iter().find(|turn| Some(&turn.id) == focused.as_ref());
+    let picked = thread
+        .iter()
+        .find(|turn| Some(&turn.id) == focused.as_ref());
     let turn = picked.or_else(|| thread.last());
     let turn_id = turn.map(|turn| turn.id.as_str());
     let projection = view
@@ -190,7 +203,9 @@ fn detail(map: &ShownMap, view: &GraphView, choices: &MapChoices, is_chat_open: 
     let neighbors = neighbors_of(projection, index);
     let back = back_target(choices, map.nodes(), is_chat_open).map(|target| match target {
         KnowledgeGraphDetailBackTarget::Conversation(title) => json!(["conversation", title]),
-        KnowledgeGraphDetailBackTarget::PreviousConversation => json!(["previous-conversation", null]),
+        KnowledgeGraphDetailBackTarget::PreviousConversation => {
+            json!(["previous-conversation", null])
+        }
         KnowledgeGraphDetailBackTarget::Chat => json!(["chat", null]),
     });
     json!({

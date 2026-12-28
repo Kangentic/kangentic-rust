@@ -212,7 +212,8 @@ pub(super) async fn run_on_host(
 ) -> Result<ScriptRun, BoardError> {
     static TOO_LARGE_RESULT: LazyLock<Regex> =
         LazyLock::new(|| pattern(r"(?i-u)printed more than|byte limit"));
-    static TOO_LARGE_REPLY: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?i-u)over the [0-9]+ byte limit"));
+    static TOO_LARGE_REPLY: LazyLock<Regex> =
+        LazyLock::new(|| pattern(r"(?i-u)over the [0-9]+ byte limit"));
     let too_large = || Ok(ScriptRun::Refused(OUTPUT_TOO_LARGE.to_owned()));
     let Some(access) = hosts.access(&host.host_id) else {
         let refusal = "This project's host is not available, so the script did not run.";

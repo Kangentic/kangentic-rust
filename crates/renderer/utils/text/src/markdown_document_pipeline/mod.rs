@@ -86,7 +86,9 @@ fn convert_alert(blockquote: &mut Element) {
     else {
         return;
     };
-    let marker = ALERT_MARKER.as_ref().and_then(|marker| marker.captures(value));
+    let marker = ALERT_MARKER
+        .as_ref()
+        .and_then(|marker| marker.captures(value));
     let Some((marker, [name])) = marker.map(|marker| marker.extract()) else {
         return;
     };

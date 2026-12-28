@@ -67,13 +67,19 @@ pub fn build_operating_system_props(
 ) -> OperatingSystemProps {
     let (os_name, os_version) = match platform {
         Platform::Windows => ("Windows".to_owned(), kernel_release.to_owned()),
-        Platform::MacOs => ("macOS".to_owned(), mac_product_version(system_version).to_owned()),
+        Platform::MacOs => (
+            "macOS".to_owned(),
+            mac_product_version(system_version).to_owned(),
+        ),
         Platform::Linux => (
             linux_release.name.unwrap_or_else(|| "Linux".to_owned()),
             linux_release.version_id.unwrap_or_default(),
         ),
     };
-    OperatingSystemProps { os_name, os_version }
+    OperatingSystemProps {
+        os_name,
+        os_version,
+    }
 }
 
 /// The version this computer's system gives itself.
@@ -102,7 +108,8 @@ impl SystemVersion for ThisSystem {
     }
 
     fn mac_version(&self) -> String {
-        let property_list = std::fs::read_to_string("/System/Library/CoreServices/SystemVersion.plist");
+        let property_list =
+            std::fs::read_to_string("/System/Library/CoreServices/SystemVersion.plist");
         property_list
             .ok()
             .and_then(|text| product_version(&text).map(str::to_owned))
@@ -128,7 +135,8 @@ pub fn read_operating_system_props(
         Platform::Linux => files.read(Path::new("/etc/os-release")).ok(),
         _ => None,
     };
-    let linux_release = linux_release.map(|bytes| parse_os_release(&String::from_utf8_lossy(&bytes)));
+    let linux_release =
+        linux_release.map(|bytes| parse_os_release(&String::from_utf8_lossy(&bytes)));
     build_operating_system_props(
         platform,
         &system.kernel_release(),

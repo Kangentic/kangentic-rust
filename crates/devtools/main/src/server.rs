@@ -75,7 +75,11 @@ impl InspectionServer {
             .ok()?;
         let closed = CancellationToken::new();
         let inspector = Inspector::new(Arc::clone(&self.app), self.parts.clone(), port);
-        tokio::spawn(accept_connections(listener, Arc::new(inspector), closed.clone()));
+        tokio::spawn(accept_connections(
+            listener,
+            Arc::new(inspector),
+            closed.clone(),
+        ));
         *running = Some(Running { port, closed });
         Some(port)
     }
@@ -102,7 +106,11 @@ fn listen() -> io::Result<(TcpListener, u16)> {
     Ok((TcpListener::from_std(listener)?, port))
 }
 
-async fn accept_connections(listener: TcpListener, inspector: Arc<Inspector>, closed: CancellationToken) {
+async fn accept_connections(
+    listener: TcpListener,
+    inspector: Arc<Inspector>,
+    closed: CancellationToken,
+) {
     loop {
         let accepted = tokio::select! {
             () = closed.cancelled() => return,
@@ -110,7 +118,11 @@ async fn accept_connections(listener: TcpListener, inspector: Arc<Inspector>, cl
         };
         match accepted {
             Ok((stream, _)) => {
-                tokio::spawn(serve_connection(stream, Arc::clone(&inspector), closed.clone()));
+                tokio::spawn(serve_connection(
+                    stream,
+                    Arc::clone(&inspector),
+                    closed.clone(),
+                ));
             }
             Err(error) => {
                 // Too many open files, most likely. The next one may work.
@@ -164,7 +176,8 @@ async fn respond(
         .await
         .unwrap_or_else(|error| Reply::from(Unexpected::from(error)));
     let mut response = Response::new(Full::new(Bytes::from(reply.text())));
-    *response.status_mut() = StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    *response.status_mut() =
+        StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
     if is_quit {

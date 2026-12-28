@@ -10,7 +10,9 @@ pub use queue_place::*;
 pub use resume::*;
 pub use run_order::*;
 
-use kangentic_shared_types::{Session, SessionSpawnStrategy, SessionStatus, SessionTarget, ShellPaneOwner};
+use kangentic_shared_types::{
+    Session, SessionSpawnStrategy, SessionStatus, SessionTarget, ShellPaneOwner,
+};
 
 /// What a session says about whom it belongs to. An empty id is the same as none.
 pub trait SessionOwner {
@@ -116,7 +118,11 @@ pub fn is_context_window_known(context_window_size: f64) -> bool {
 
 /// Whether it is known how full a context is: from its size, or because the agent gave only a percentage.
 #[must_use]
-pub fn is_context_occupancy_known(context_window_size: f64, used_tokens: f64, used_percentage: f64) -> bool {
+pub fn is_context_occupancy_known(
+    context_window_size: f64,
+    used_tokens: f64,
+    used_percentage: f64,
+) -> bool {
     let has_used_tokens = used_tokens > 0.0;
     is_context_window_known(context_window_size)
         || (!has_used_tokens && used_percentage.is_finite() && used_percentage > 0.0)

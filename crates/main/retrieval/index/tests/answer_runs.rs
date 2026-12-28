@@ -1,7 +1,10 @@
 //! Which agent answers, and the sessions that wait for a question. The cases are those of the original's
 //! `knowledge-graph-answer-handler.test.ts`, `background-run-account.test.ts` and `answer-session-pool.test.ts`.
 
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 use std::io;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -22,8 +25,8 @@ use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::{Platform, SharedAnswer};
 use kangentic_config::outside::Later;
 use kangentic_retrieval_index::answer_run::{
-    AnswerAgent, AnswerRequest, AnswerRun, AnswerRunFor, AnswerRuns, AnswerSearch, AnswerSessionInput,
-    BackgroundRunAccount, NoAnswerRun,
+    AnswerAgent, AnswerRequest, AnswerRun, AnswerRunFor, AnswerRuns, AnswerSearch,
+    AnswerSessionInput, BackgroundRunAccount, NoAnswerRun,
 };
 use kangentic_retrieval_index::answer_session_pool::{
     AnswerSessionPool, PooledAnswerSession, RunDirectories, TempRunDirectories,
@@ -31,7 +34,9 @@ use kangentic_retrieval_index::answer_session_pool::{
 use kangentic_retrieval_index::app::{Caught, KnownProjects, SearchSettings};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::AgentJob;
-use kangentic_shared_types::{AgentCapabilities, AnswerCapabilities, AnswerSetupGap, AppConfig, Project};
+use kangentic_shared_types::{
+    AgentCapabilities, AnswerCapabilities, AnswerSetupGap, AppConfig, Project,
+};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
@@ -108,7 +113,10 @@ impl AnswerAgent for Agent {
         Box::pin(async { Ok("answer".to_owned()) })
     }
 
-    fn open_answer_session(&self, _: AnswerSessionInput) -> Result<Option<Arc<dyn AnswerSession>>, Caught> {
+    fn open_answer_session(
+        &self,
+        _: AnswerSessionInput,
+    ) -> Result<Option<Arc<dyn AnswerSession>>, Caught> {
         Ok(None)
     }
 }
@@ -188,7 +196,8 @@ impl Asked {
             knowledge_graph: Some(serde_json::from_value(self.knowledge_graph.clone()).unwrap()),
             ..AppConfig::default()
         };
-        app.agent.cli_paths = IndexMap::from([("claude".to_owned(), Some("/global/claude".to_owned()))]);
+        app.agent.cli_paths =
+            IndexMap::from([("claude".to_owned(), Some("/global/claude".to_owned()))]);
         let mut project = app.clone();
         project.agent.cli_paths = serde_json::from_value(self.cli_paths.clone()).unwrap();
         let agents: Vec<Arc<dyn AnswerAgent>> = self
@@ -234,7 +243,11 @@ impl Asked {
 }
 
 async fn gap(knowledge_graph: Value, agents: Vec<Agent>) -> (Option<AnswerSetupGap>, String) {
-    let missing = Asked::new(knowledge_graph, agents).resolve().await.err().unwrap();
+    let missing = Asked::new(knowledge_graph, agents)
+        .resolve()
+        .await
+        .err()
+        .unwrap();
     (missing.setup(), missing.to_string())
 }
 
@@ -329,11 +342,15 @@ async fn passes_an_effort_only_when_the_cli_lists_it() {
     );
     assert_eq!(effort(levels.clone(), "m", json!(null), answer).await, low);
     assert_eq!(effort(levels.clone(), "m", json!("max"), answer).await, low);
-    assert_eq!(effort(levels, "m", json!("high"), AgentJob::Summary).await, low);
+    assert_eq!(
+        effort(levels, "m", json!("high"), AgentJob::Summary).await,
+        low
+    );
     let others = json!({ "effortLevels": ["medium", "high"] });
     assert_eq!(effort(others, "m", json!("max"), answer).await, None);
 
-    let by_model = json!({ "effortLevels": [], "effortLevelsByModel": { "model-a": ["high", "max"] } });
+    let by_model =
+        json!({ "effortLevels": [], "effortLevelsByModel": { "model-a": ["high", "max"] } });
     assert_eq!(
         effort(by_model.clone(), "model-a", json!("max"), answer).await,
         Some("max".to_owned())
@@ -350,7 +367,11 @@ async fn passes_an_effort_only_when_the_cli_lists_it() {
         ..Agent::new("claude")
     };
     let chosen = json!({ "agent": "claude", "model": "haiku", "effort": "low" });
-    let run = Asked::new(chosen, vec![claude]).resolve().await.ok().unwrap();
+    let run = Asked::new(chosen, vec![claude])
+        .resolve()
+        .await
+        .ok()
+        .unwrap();
     assert_eq!(run.effort, None);
 }
 
@@ -377,7 +398,9 @@ async fn offers_the_search_only_to_an_agent_that_can_use_it() {
     asked.search_is_up = true;
     asked.job = AgentJob::Summary;
     assert_eq!(asked.resolve().await.ok().unwrap().search, None);
-    let run = Asked::new(chosen, vec![Agent::new("claude")]).resolve().await;
+    let run = Asked::new(chosen, vec![Agent::new("claude")])
+        .resolve()
+        .await;
     assert_eq!(run.ok().unwrap().search, None);
 }
 
@@ -401,7 +424,10 @@ async fn another_account_is_another_session() {
     assert_eq!(request.account_env.unwrap()["HOME_OF"], "account-1");
     assert_eq!(request.cwd, first.answer_home);
     let input = own_login.session_input("/run".to_owned());
-    assert_eq!((input.account_env, input.run_directory.as_str()), (None, "/run"));
+    assert_eq!(
+        (input.account_env, input.run_directory.as_str()),
+        (None, "/run")
+    );
 }
 
 // The sessions that wait.
@@ -475,7 +501,10 @@ struct Directories {
 
 impl RunDirectories for Directories {
     fn make(&self) -> io::Result<String> {
-        Ok(format!("dir-{}", self.made.fetch_add(1, Ordering::SeqCst) + 1))
+        Ok(format!(
+            "dir-{}",
+            self.made.fetch_add(1, Ordering::SeqCst) + 1
+        ))
     }
 
     fn remove(&self, directory: &str) {
@@ -690,9 +719,12 @@ async fn keeps_no_more_sessions_than_it_may() {
     let one = AnswerSessionPool::<()>::new(directories, Handle::current());
     let session = Arc::new(FakeSession::new());
     let first = session.clone();
-    one.take("chat-1", "key", None, |_| Ok(Some(first))).unwrap();
-    one.take("chat-2", "key", None, |_| Ok(Some(Arc::new(FakeSession::new()))))
+    one.take("chat-1", "key", None, |_| Ok(Some(first)))
         .unwrap();
+    one.take("chat-2", "key", None, |_| {
+        Ok(Some(Arc::new(FakeSession::new())))
+    })
+    .unwrap();
     assert_eq!((session.disposed(), one.len()), (1, 1));
 
     // The one used longest ago goes.
@@ -701,7 +733,10 @@ async fn keeps_no_more_sessions_than_it_may() {
     pool.take("chat-2", "key");
     pool.take("chat-1", "key");
     pool.take("chat-3", "key");
-    assert_eq!((pool.session(0).disposed(), pool.session(1).disposed()), (0, 1));
+    assert_eq!(
+        (pool.session(0).disposed(), pool.session(1).disposed()),
+        (0, 1)
+    );
 }
 
 #[tokio::test]

@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use kangentic_shared_types::DictationModelEngineKind;
 
 use super::{
-    BoxFuture, EngineError, EngineSession, ResolvedModel, RunningDecode, SessionOptions, TranscriptionEngine,
-    lock,
+    BoxFuture, EngineError, EngineSession, ResolvedModel, RunningDecode, SessionOptions,
+    TranscriptionEngine, lock,
 };
 use crate::models::registry::is_offline_kind;
 use crate::pcm::concat_int16_to_float32;
@@ -65,11 +65,13 @@ pub(super) fn load_offline(
 /// The library's settings for a model of this kind. Any kind that is not named here is a Whisper.
 pub fn build_offline_config(model: &ResolvedModel, language: &str) -> OfflineConfig {
     let files = match model.kind {
-        DictationModelEngineKind::OfflineNemoTransducer => OfflineModel::Transducer(TransducerFiles {
-            encoder: model.path("encoder"),
-            decoder: model.path("decoder"),
-            joiner: model.path("joiner"),
-        }),
+        DictationModelEngineKind::OfflineNemoTransducer => {
+            OfflineModel::Transducer(TransducerFiles {
+                encoder: model.path("encoder"),
+                decoder: model.path("decoder"),
+                joiner: model.path("joiner"),
+            })
+        }
         // The last two write punctuation, and "5" for "five". The language goes with each clip.
         DictationModelEngineKind::OfflineCohereTranscribe => OfflineModel::CohereTranscribe {
             encoder: model.path("encoder"),
@@ -118,7 +120,10 @@ impl TranscriptionEngine for OfflineEngine {
         )
     }
 
-    fn create_session(&self, _options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError> {
+    fn create_session(
+        &self,
+        _options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError> {
         let recognizer = lock(&self.recognizer)
             .clone()
             .ok_or(EngineError::NotLoaded("Offline engine"))?;

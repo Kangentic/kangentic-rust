@@ -17,7 +17,8 @@ use tokio::sync::oneshot;
 use crate::app::Failure;
 
 /// `EXIT_BUDGET_ABORT_REASON`
-pub const EXIT_BUDGET_ABORT_REASON: &str = "The message was not delivered before the exit budget ran out.";
+pub const EXIT_BUDGET_ABORT_REASON: &str =
+    "The message was not delivered before the exit budget ran out.";
 
 /// Makes a `KeysReachedPermissionPromptError`.
 pub type PermissionPromptReached = Rc<dyn Fn() -> Failure>;
@@ -70,7 +71,8 @@ pub(crate) fn deliver_through(
     let abort_reason = abort_reason.unwrap_or(EXIT_BUDGET_ABORT_REASON).to_owned();
     let aborted = settle.clone();
     // As in the original, a signal that was aborted before is not heard.
-    let listener = signal.on_abort(move || aborted.with(Err(RefusalError::new(abort_reason).into())));
+    let listener =
+        signal.on_abort(move || aborted.with(Err(RefusalError::new(abort_reason).into())));
     let command = InjectionCommand {
         text: message.message.clone(),
         verify: InjectionVerifyMode::Submitted,
@@ -121,6 +123,8 @@ impl ExitMessages {
 
 impl fmt::Debug for ExitMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ExitMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("ExitMessages")
+            .finish_non_exhaustive()
     }
 }

@@ -59,19 +59,37 @@ impl ResolvedAccount {
 }
 
 fn unresolved_status_facts(accounts: &[AgentAccount]) -> AccountProblemFacts {
-    let count = |status| accounts.iter().filter(|account| account.status == status).count();
+    let count = |status| {
+        accounts
+            .iter()
+            .filter(|account| account.status == status)
+            .count()
+    };
     let mut counts = facts([
         ("status_ok", json!(count(AgentAccountStatus::Ok))),
-        ("status_signed_out", json!(count(AgentAccountStatus::SignedOut))),
+        (
+            "status_signed_out",
+            json!(count(AgentAccountStatus::SignedOut)),
+        ),
         (
             "status_no_subscription",
             json!(count(AgentAccountStatus::NoSubscription)),
         ),
-        ("status_not_found", json!(count(AgentAccountStatus::NotFound))),
-        ("status_link_failed", json!(count(AgentAccountStatus::LinkFailed))),
-        ("status_replaced", json!(count(AgentAccountStatus::Replaced))),
+        (
+            "status_not_found",
+            json!(count(AgentAccountStatus::NotFound)),
+        ),
+        (
+            "status_link_failed",
+            json!(count(AgentAccountStatus::LinkFailed)),
+        ),
+        (
+            "status_replaced",
+            json!(count(AgentAccountStatus::Replaced)),
+        ),
     ]);
-    let signed_out = count(AgentAccountStatus::SignedOut) + count(AgentAccountStatus::NoSubscription);
+    let signed_out =
+        count(AgentAccountStatus::SignedOut) + count(AgentAccountStatus::NoSubscription);
     if signed_out == accounts.len() {
         counts.extend(facts([("reason", json!(ALL_SIGNED_OUT))]));
     }
@@ -96,7 +114,8 @@ impl Inner {
         if let ([own], None) = (ordered.as_slice(), wanted)
             && own.kind == AgentAccountKind::Default
         {
-            self.carry_conversation(&support, own, &ordered, request).await;
+            self.carry_conversation(&support, own, &ordered, request)
+                .await;
             return Ok(Some(ResolvedAccount::own_login(own)));
         }
         let mut prepared = self.prepare_runnable(&support, &ordered, request).await?;
@@ -117,7 +136,8 @@ impl Inner {
         let Some(own) = self.own_login_row(agent)? else {
             return Ok(None);
         };
-        self.carry_conversation(&support, &own, &ordered, request).await;
+        self.carry_conversation(&support, &own, &ordered, request)
+            .await;
         Ok(Some(ResolvedAccount::own_login(&own)))
     }
 
@@ -130,8 +150,7 @@ impl Inner {
     ) -> Result<Option<ResolvedAccount>, AccountError> {
         let agent = &request.agent;
         let is_ok = |account: &&AgentAccount| account.status == AgentAccountStatus::Ok;
-        let stays =
-            matches!(support, AgentAccountSupport::Folder(support) if support.conversations_stay_on_account);
+        let stays = matches!(support, AgentAccountSupport::Folder(support) if support.conversations_stay_on_account);
         let of_conversation = match &request.conversation_account_id {
             Some(ran_on) if stays => self.accounts_of(agent)?.into_iter().find(|account| {
                 is_ok(&account)
@@ -144,7 +163,10 @@ impl Inner {
         };
         let mut candidates: IndexMap<&str, &AgentAccount> = IndexMap::new();
         if let Some(wanted) = filled(request.override_account_id.as_deref()) {
-            let named = ordered.iter().filter(is_ok).find(|account| account.id == wanted);
+            let named = ordered
+                .iter()
+                .filter(is_ok)
+                .find(|account| account.id == wanted);
             candidates.extend(named.map(|account| (account.id.as_str(), account)));
         } else {
             let preferred = of_conversation
@@ -164,7 +186,12 @@ impl Inner {
                             ("kind", json!(candidate.kind)),
                             ("reason", json!("folder-refresh-threw")),
                         ]);
-                        self.report_error(AccountProblem::SpawnAccountUnresolved, agent, known, &error);
+                        self.report_error(
+                            AccountProblem::SpawnAccountUnresolved,
+                            agent,
+                            known,
+                            &error,
+                        );
                         continue;
                     }
                 }
@@ -210,7 +237,8 @@ impl Inner {
         ordered: &[AgentAccount],
         request: &SpawnRequest,
     ) {
-        let (Some(resume), AgentAccountSupport::Folder(support)) = (&request.resume, support) else {
+        let (Some(resume), AgentAccountSupport::Folder(support)) = (&request.resume, support)
+        else {
             return;
         };
         let Some(carry) = &support.carry_conversation else {

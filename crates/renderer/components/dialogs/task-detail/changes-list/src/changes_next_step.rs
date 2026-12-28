@@ -7,7 +7,8 @@ use kangentic_shared_types::StringEnum;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    ARROW_DOWN, ARROW_UP, GIT_COMMIT_HORIZONTAL, GIT_PULL_REQUEST, IconData, LOADER_CIRCLE, MINUS, PLUS,
+    ARROW_DOWN, ARROW_UP, GIT_COMMIT_HORIZONTAL, GIT_PULL_REQUEST, IconData, LOADER_CIRCLE, MINUS,
+    PLUS,
 };
 use kangentic_ui_task_detail::git::use_git_actions::GitActions;
 

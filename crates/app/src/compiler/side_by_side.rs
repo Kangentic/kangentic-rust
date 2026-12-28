@@ -67,8 +67,9 @@ impl Library {
         }
         arguments.push("-Crelocation-model=pic".into());
         let mut environment = kept.envs;
-        environment
-            .retain(|(name, _)| !NOT_HANDED_ON.contains(&name.as_str()) && !name.starts_with("DX_LINK"));
+        environment.retain(|(name, _)| {
+            !NOT_HANDED_ON.contains(&name.as_str()) && !name.starts_with("DX_LINK")
+        });
         Some(Self {
             repeat: Repeat::from_arguments(&arguments)?,
             arguments,
@@ -77,7 +78,9 @@ impl Library {
     }
 
     fn uses(&self, other: &Self) -> bool {
-        self.repeat.libraries.contains(&other.repeat.output("rmeta"))
+        self.repeat
+            .libraries
+            .contains(&other.repeat.output("rmeta"))
     }
 }
 
@@ -131,7 +134,10 @@ fn is_metadata(line: &str) -> bool {
 
 /// Every library of the page whose arguments `dx` keeps in `folder`.
 fn kept_in(folder: &Path) -> Vec<Library> {
-    let files = fs::read_dir(folder).into_iter().flatten().filter_map(Result::ok);
+    let files = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok);
     files.filter_map(|file| kept_at(&file.path())).collect()
 }
 
@@ -153,7 +159,8 @@ fn with_all_that_use_it(asked: Library, mut others: Vec<Library>) -> Vec<Library
     let mut found = vec![asked];
     let mut looked_at = 0;
     while let Some(used) = found.get(looked_at) {
-        let is_used = |other: &mut Library| other.uses(used) && other.repeat.stem != used.repeat.stem;
+        let is_used =
+            |other: &mut Library| other.uses(used) && other.repeat.stem != used.repeat.stem;
         let users: Vec<Library> = others.extract_if(.., is_used).collect();
         found.extend(users);
         looked_at += 1;
@@ -231,7 +238,11 @@ fn in_order(
                 busy += 1;
                 let (says, compile) = (says.clone(), &compile);
                 scope.spawn(move || {
-                    let mut ending = Ending { says, at, code: None };
+                    let mut ending = Ending {
+                        says,
+                        at,
+                        code: None,
+                    };
                     let code = compile(at, &|| {
                         let _ = ending.says.send(Said::HasMetadata(at));
                     });
@@ -292,7 +303,9 @@ mod tests {
             .map(|used| {
                 format!(
                     "{used}={}",
-                    Path::new("out").join(format!("lib{used}-{used}.rmeta")).display()
+                    Path::new("out")
+                        .join(format!("lib{used}-{used}.rmeta"))
+                        .display()
                 )
             })
             .collect();
@@ -303,13 +316,16 @@ mod tests {
     }
 
     fn keep(folder: &Path, name: &str, uses: &[&str]) {
-        let text =
-            serde_json::json!({ "args": words(name, uses), "envs": [["DX_LINK", "1"], ["PATH", "here"]] });
+        let text = serde_json::json!({ "args": words(name, uses), "envs": [["DX_LINK", "1"], ["PATH", "here"]] });
         fs::write(folder.join(format!("{name}.lib.json")), text.to_string()).unwrap();
     }
 
     fn edited_crate(name: &str) -> Library {
-        let arguments: Vec<OsString> = words(name, &[]).into_iter().skip(1).map(OsString::from).collect();
+        let arguments: Vec<OsString> = words(name, &[])
+            .into_iter()
+            .skip(1)
+            .map(OsString::from)
+            .collect();
         Library::from_dx(Repeat::from_arguments(&arguments).unwrap(), arguments)
     }
 
@@ -353,7 +369,11 @@ mod tests {
     fn asks_with_the_words_of_dx() {
         let mut args = words("board", &["kit"]);
         args.extend(["-C", "linker=dx", "-Clinker=dx", "-C", "opt-level=0"].map(str::to_owned));
-        let envs = [("DX_LINK_TRIPLE", "a"), ("RUSTC_WRAPPER", "b"), ("PATH", "c")];
+        let envs = [
+            ("DX_LINK_TRIPLE", "a"),
+            ("RUSTC_WRAPPER", "b"),
+            ("PATH", "c"),
+        ];
         let envs = envs
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .to_vec();
@@ -426,11 +446,18 @@ mod tests {
         let (says, heard) = mpsc::channel();
         thread::spawn(move || {
             let _ = std::panic::catch_unwind(|| {
-                in_order(&[vec![], vec![0]], 4, || true, |_, _| panic!("a closed pipe"))
+                in_order(
+                    &[vec![], vec![0]],
+                    4,
+                    || true,
+                    |_, _| panic!("a closed pipe"),
+                )
             });
             says.send(()).unwrap();
         });
-        heard.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+        heard
+            .recv_timeout(std::time::Duration::from_secs(20))
+            .unwrap();
     }
 
     #[test]

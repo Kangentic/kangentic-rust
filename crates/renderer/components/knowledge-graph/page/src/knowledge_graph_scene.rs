@@ -220,7 +220,9 @@ fn safe_span(near_inset: f64, far_inset: f64, extent: f64) -> (f64, f64) {
     }
     // Under both panels as much, not under one of them.
     let middle = near + remaining / 2.0;
-    let start = (middle - minimum / 2.0).max(0.0).min((extent - minimum).max(0.0));
+    let start = (middle - minimum / 2.0)
+        .max(0.0)
+        .min((extent - minimum).max(0.0));
     (start, minimum.min(extent))
 }
 
@@ -307,8 +309,12 @@ fn principal_view_direction(positions: &[Vector3], center: Vector3) -> Vector3 {
         return default_view_direction();
     }
 
-    let direction =
-        Vector3::new(vectors[0][thinnest], vectors[1][thinnest], vectors[2][thinnest]).normalized();
+    let direction = Vector3::new(
+        vectors[0][thinnest],
+        vectors[1][thinnest],
+        vectors[2][thinnest],
+    )
+    .normalized();
     // It could as well point the other way, and the same map has to look the same each time.
     let (x, y, z) = (direction.x.abs(), direction.y.abs(), direction.z.abs());
     let dominant = if x >= y && x >= z {
@@ -347,8 +353,12 @@ fn turn_to_diagonal(matrix: &mut [[f64; 3]; 3]) -> [[f64; 3]; 3] {
         let t = sign / (theta.abs() + (theta * theta + 1.0).sqrt());
         let cosine = 1.0 / (t * t + 1.0).sqrt();
         let sine = t * cosine;
-        let turned =
-            |first: f64, second: f64| (cosine * first - sine * second, sine * first + cosine * second);
+        let turned = |first: f64, second: f64| {
+            (
+                cosine * first - sine * second,
+                sine * first + cosine * second,
+            )
+        };
 
         for row in matrix.iter_mut() {
             (row[p], row[q]) = turned(row[p], row[q]);
@@ -511,7 +521,8 @@ pub fn build_edge_strengths(similarities: &[f64]) -> Vec<f32> {
     let span = (order.len() - 1) as f64;
     let mut strengths = vec![0.0; similarities.len()];
     for (rank, index) in order.into_iter().enumerate() {
-        strengths[index] = (MIN_EDGE_STRENGTH + (1.0 - MIN_EDGE_STRENGTH) * (rank as f64 / span)) as f32;
+        strengths[index] =
+            (MIN_EDGE_STRENGTH + (1.0 - MIN_EDGE_STRENGTH) * (rank as f64 / span)) as f32;
     }
     strengths
 }
@@ -560,7 +571,12 @@ impl NodeStyles {
 
     /// Between the two, `share` of the way.
     fn between(&mut self, from: &Self, to: &Self, share: f64) {
-        for ((drawn, from), to) in self.parts_mut().into_iter().zip(from.parts()).zip(to.parts()) {
+        for ((drawn, from), to) in self
+            .parts_mut()
+            .into_iter()
+            .zip(from.parts())
+            .zip(to.parts())
+        {
             for ((drawn, &from), &to) in drawn.iter_mut().zip(from).zip(to) {
                 let from = f64::from(from);
                 *drawn = (from + (f64::from(to) - from) * share) as f32;
@@ -651,7 +667,10 @@ impl KnowledgeGraphScene {
             edge_positions.extend(numbers(first).into_iter().chain(numbers(second)));
 
             // A link inside a region has its hue, so a region is one body and the gray links are the bridges.
-            let regions = nodes.get(from).map(region_of).zip(nodes.get(to).map(region_of));
+            let regions = nodes
+                .get(from)
+                .map(region_of)
+                .zip(nodes.get(to).map(region_of));
             let region = regions.filter(|(first, second)| first == second);
             let tint = region.map_or(neutral, |(region, _)| {
                 from_hsl(cluster_hue(region) / 360.0, 0.62, 0.62)
@@ -764,7 +783,10 @@ impl KnowledgeGraphScene {
             self.target.alphas[index] = style.alpha as f32;
             self.target.rings[index] = style.ring as f32;
         }
-        if !self.styles_applied || is_motion_reduced || (!animate && self.transition_start_ms.is_none()) {
+        if !self.styles_applied
+            || is_motion_reduced
+            || (!animate && self.transition_start_ms.is_none())
+        {
             self.styles_applied = true;
             self.transition_start_ms = None;
             self.write_drawn_styles(1.0);
@@ -782,7 +804,8 @@ impl KnowledgeGraphScene {
         if progress >= 1.0 {
             self.drawn.clone_from(&self.target);
         } else {
-            self.drawn.between(&self.from, &self.target, ease_out(progress));
+            self.drawn
+                .between(&self.from, &self.target, ease_out(progress));
         }
         for (name, data) in ["nodeColor", "nodeSize", "nodeAlpha", "nodeRing"]
             .into_iter()
@@ -877,7 +900,12 @@ impl KnowledgeGraphScene {
             fog[1],
             fog[2],
         ];
-        let edge_uniforms = [("baseOpacity", self.edge_opacity as f32), fog[0], fog[1], fog[2]];
+        let edge_uniforms = [
+            ("baseOpacity", self.edge_opacity as f32),
+            fog[0],
+            fog[1],
+            fog[2],
+        ];
         let nodes = Pass {
             layer: NODES,
             uniforms: &node_uniforms,

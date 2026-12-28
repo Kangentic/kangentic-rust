@@ -13,10 +13,11 @@ pub mod copilot;
 mod folders;
 
 pub use kangentic_agent_adapters_shared::copilot_kimi_cursor::{
-    ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine, McpConnection,
-    OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, RemoteTranscriptIndex,
-    Retrieval, RunRelay, SessionIdSearch, SessionReading, SettingsChangeSpec, SpawnCommandOptions,
-    StartRunRelay, SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine,
+    McpConnection, OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow,
+    RemoteTranscriptIndex, Retrieval, RunRelay, SessionIdSearch, SessionReading,
+    SettingsChangeSpec, SpawnCommandOptions, StartRunRelay, SubagentSpawnLink,
+    SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
 };
 use kangentic_agent_adapters_shared::copilot_kimi_cursor::{
     blocking, cli, json, lock, machine, text, tool_counts,

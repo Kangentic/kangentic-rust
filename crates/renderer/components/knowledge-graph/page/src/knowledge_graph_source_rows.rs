@@ -11,7 +11,8 @@ use kangentic_ui_stores::Shared;
 /// How many rows stand there before all are asked for.
 pub const SOURCE_ROWS_SHOWN: usize = 5;
 
-const MORE_CLASS: &str = "self-start py-0.5 text-[11.5px] text-fg-muted hover:text-fg cursor-pointer";
+const MORE_CLASS: &str =
+    "self-start py-0.5 text-[11.5px] text-fg-muted hover:text-fg cursor-pointer";
 
 #[component]
 fn SourceRow(
@@ -89,7 +90,11 @@ pub fn KnowledgeGraphSourceRows(
             }
         };
     }
-    let shown = if is_expanded { row_count } else { SOURCE_ROWS_SHOWN };
+    let shown = if is_expanded {
+        row_count
+    } else {
+        SOURCE_ROWS_SHOWN
+    };
     let is_long = row_count > SOURCE_ROWS_SHOWN;
     let keys = unique_keys(rows.iter().take(shown).map(|task| task.key.as_str()));
     rsx! {

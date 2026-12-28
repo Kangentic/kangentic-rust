@@ -49,8 +49,11 @@ pub const ISSUE_LINK_TITLE_MAX_LENGTH: usize = 500;
 #[must_use]
 pub fn canonical_issue_links(links: &[Value], servers: &IssueLinkServers) -> Vec<TaskIssueLink> {
     let canonical = |link: &Value| {
-        let parsed =
-            parse_issue_or_pull_request_link(link.get("url")?.as_str()?, servers, parse_artifact_url)?;
+        let parsed = parse_issue_or_pull_request_link(
+            link.get("url")?.as_str()?,
+            servers,
+            parse_artifact_url,
+        )?;
         let title = link.get("title").and_then(Value::as_str);
         let title = title
             .filter(|title| !js::trim(title).is_empty())
@@ -129,16 +132,23 @@ pub async fn resolve_issue_link(
         }
         IssueReference::Url(parsed) => {
             let is_own = parsed.pull_request
-                && is_same_pull_request(&parsed.url, own_pull_request_url, &servers, parse_artifact_url);
+                && is_same_pull_request(
+                    &parsed.url,
+                    own_pull_request_url,
+                    &servers,
+                    parse_artifact_url,
+                );
             if is_own {
                 return refused(IssueLinkRefusal::OwnPullRequest);
             }
             parsed
         }
-        IssueReference::Short { number } => match short_reference_link(host, project_path, &number).await {
-            Some(parsed) => parsed,
-            None => return refused(IssueLinkRefusal::NoRemote),
-        },
+        IssueReference::Short { number } => {
+            match short_reference_link(host, project_path, &number).await {
+                Some(parsed) => parsed,
+                None => return refused(IssueLinkRefusal::NoRemote),
+            }
+        }
     };
     let title = match look_up_issue(host, &parsed).await {
         IssueLookupResult::NotFound => return refused(IssueLinkRefusal::NotFound),

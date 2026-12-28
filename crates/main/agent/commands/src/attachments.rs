@@ -67,7 +67,10 @@ fn requests_of(attachments: Option<&Value>) -> Vec<Request> {
         Request {
             file_path: to_text(file_path),
             refusal: path_refusal(file_path),
-            filename: entry.get("filename").and_then(Value::as_str).map(str::to_owned),
+            filename: entry
+                .get("filename")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
         }
     });
     requests.collect()
@@ -160,7 +163,9 @@ async fn fetch_from_host(requests: Vec<Request>, context: &CommandContext) -> Pr
                 let file = attachment_from_bytes(&bytes, &file_path, filename.as_deref());
                 prepared.ready.push((file_path, Source::Read(file)));
             }
-            Err(reason) => prepared.failures.push(AttachmentFailure { file_path, reason }),
+            Err(reason) => prepared
+                .failures
+                .push(AttachmentFailure { file_path, reason }),
         }
     }
     prepared
@@ -188,7 +193,11 @@ fn read_failure(
     {
         return "EISDIR: illegal operation on a directory, read".to_owned();
     }
-    let call = if files.size(path).is_err() { "stat" } else { "open" };
+    let call = if files.size(path).is_err() {
+        "stat"
+    } else {
+        "open"
+    };
     file_error(error, call, Some(path)).to_string()
 }
 

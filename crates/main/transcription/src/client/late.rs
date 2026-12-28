@@ -105,7 +105,10 @@ impl DictationClient {
                 Err(_) => {
                     let mut state = client.0.lock();
                     state.pending.remove(&id);
-                    (LateOutcome::NoAnswer, state.take_step(&dictation_session_id))
+                    (
+                        LateOutcome::NoAnswer,
+                        state.take_step(&dictation_session_id),
+                    )
                 }
             };
             let answered = matches!(outcome, LateOutcome::LateAnswer | LateOutcome::LateError);
@@ -132,8 +135,10 @@ fn outcome_of(answer: &Result<Option<String>, DictationError>) -> LateOutcome {
         Ok(_) => LateOutcome::LateAnswer,
         Err(DictationError::Worker(_)) => LateOutcome::LateError,
         Err(DictationError::TurnedOff | DictationError::ShutDown) => LateOutcome::TurnedOff,
-        Err(DictationError::WorkerExited | DictationError::Unavailable(_) | DictationError::TimedOut) => {
-            LateOutcome::WorkerExit
-        }
+        Err(
+            DictationError::WorkerExited
+            | DictationError::Unavailable(_)
+            | DictationError::TimedOut,
+        ) => LateOutcome::WorkerExit,
     }
 }

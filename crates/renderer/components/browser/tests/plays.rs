@@ -109,7 +109,10 @@ fn the_addresses_of_a_pane() {
             urls: Live::default(),
         };
         put(&shown.input, (owner(), 0));
-        draw(scene, VirtualDom::new(Urls).with_root_context(shown.clone()));
+        draw(
+            scene,
+            VirtualDom::new(Urls).with_root_context(shown.clone()),
+        );
         let scene = Rc::clone(scene);
         move |name, values| {
             let urls = shown.urls.get().0.clone().unwrap();
@@ -196,7 +199,10 @@ fn a_host_that_gives_up_a_wait_is_asked_again() {
             hidden: false,
         },
     );
-    draw(&scene, VirtualDom::new(AnnotationsHost).with_root_context(shown));
+    draw(
+        &scene,
+        VirtualDom::new(AnnotationsHost).with_root_context(shown),
+    );
     annotations.add_element(picked(&json!("#a")), "");
     scene.settle();
     drop(scene.heard());
@@ -393,7 +399,8 @@ fn pictures_of_the_page() {
                 "capture" => {
                     let attempts = read(&values[0]);
                     says(&scene, "gives", async move {
-                        let frame = capture_guest_frame_with_retry(&*page, &timers, attempts).await?;
+                        let frame =
+                            capture_guest_frame_with_retry(&*page, &timers, attempts).await?;
                         Ok(frame.map(|frame| frame.data_url))
                     });
                 }
@@ -438,8 +445,13 @@ fn closing_a_pane() {
                 }
                 "close" => {
                     let (task_id, project_id) = (text(0).unwrap(), text(1));
-                    let closes =
-                        close_browser_for_task(&app.core, &app.window, &app.sessions, task_id, project_id);
+                    let closes = close_browser_for_task(
+                        &app.core,
+                        &app.window,
+                        &app.sessions,
+                        task_id,
+                        project_id,
+                    );
                     scene.spawn(Box::pin(async move {
                         closes.await;
                         notes.note(json!(["closed"]));
@@ -447,7 +459,8 @@ fn closing_a_pane() {
                 }
                 "dead" => close_browser_for_dead_guest(&app, &text(0).unwrap()),
                 "forget" => {
-                    let forgets = forget_url_of_closed_page(&app, &text(0).unwrap(), text(1).as_deref());
+                    let forgets =
+                        forget_url_of_closed_page(&app, &text(0).unwrap(), text(1).as_deref());
                     scene.spawn(Box::pin(async move {
                         forgets.await;
                         notes.note(json!(["forgotten"]));

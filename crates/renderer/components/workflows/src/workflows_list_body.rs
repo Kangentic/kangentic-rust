@@ -109,7 +109,10 @@ fn ProjectChips(projects: Vec<ProjectChip>, linked: bool) -> Element {
     let (cell, measure) = (use_element_ref(), use_element_ref());
     let mut collapsed = use_signal(|| false);
     let can_collapse = projects.len() > SHOWN_PROJECT_CHIPS;
-    let names: Vec<String> = projects.iter().map(|project| project.name.clone()).collect();
+    let names: Vec<String> = projects
+        .iter()
+        .map(|project| project.name.clone())
+        .collect();
     use_effect_on((can_collapse, names), {
         let (cell, measure) = (cell.clone(), measure.clone());
         move |(can_collapse, _)| {
@@ -118,13 +121,16 @@ fn ProjectChips(projects: Vec<ProjectChip>, linked: bool) -> Element {
                     collapsed.set(next);
                 }
             };
-            let (Some(cell), Some(measure)) = (cell.get(), measure.get().filter(|_| *can_collapse)) else {
+            let (Some(cell), Some(measure)) = (cell.get(), measure.get().filter(|_| *can_collapse))
+            else {
                 show(false);
                 return None;
             };
             let mut update = {
                 let cell = cell.clone();
-                move || show(f64::from(measure.scroll_width()) > f64::from(cell.client_width()) + 0.5)
+                move || {
+                    show(f64::from(measure.scroll_width()) > f64::from(cell.client_width()) + 0.5)
+                }
             };
             update();
             let sizes = SizeWatch::new(update)?;
@@ -278,7 +284,12 @@ fn WorkflowRow(
         let entry = entry.clone();
         move |_| {
             let workflows_page = &app.board.workflows_page;
-            workflows_page.open_workflow(&entry.home_project_id, &entry.summary.workflow.id, None, None);
+            workflows_page.open_workflow(
+                &entry.home_project_id,
+                &entry.summary.workflow.id,
+                None,
+                None,
+            );
         }
     };
     let title = workflow.title.clone();
@@ -455,7 +466,10 @@ pub fn WorkflowsListBody() -> Element {
         )
     });
     let (projects, open_project_id) = use_store(app.board.projects.store(), |state| {
-        (state.projects.clone(), state.current_id().map(str::to_owned))
+        (
+            state.projects.clone(),
+            state.current_id().map(str::to_owned),
+        )
     });
     let folded = use_store(app.board.configs.store(), |state| {
         SectionOf::ALL.map(|section| (section.is_folded)(&state.config))
@@ -463,7 +477,9 @@ pub fn WorkflowsListBody() -> Element {
     let mut query = use_signal(String::new);
     // `None` is every project, the ones that come later too.
     let mut project_filter = use_signal(|| None::<Vec<String>>);
-    let has_counting = entries.iter().any(|entry| is_run_span_counting(&entry.summary));
+    let has_counting = entries
+        .iter()
+        .any(|entry| is_run_span_counting(&entry.summary));
     let now = app.board.others.use_now(CLOCK_TICK_MS, has_counting);
     let linked = !app.board.others.is_pop_out_window();
     use_effect_on((), {
@@ -536,7 +552,8 @@ pub fn WorkflowsListBody() -> Element {
         let holds = |entry: &&Shared<WorkflowListEntry>| entry.project_ids.contains(&project.id);
         let count = entries.iter().filter(holds).count();
         #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds")]
-        let last_activity = js::parse_date(&project.last_opened, &zone).map_or(0.0, |time| time as f64);
+        let last_activity =
+            js::parse_date(&project.last_opened, &zone).map_or(0.0, |time| time as f64);
         ProjectsPickerItem {
             id: project.id.clone(),
             name: project.name.clone(),
@@ -556,7 +573,9 @@ pub fn WorkflowsListBody() -> Element {
             .filter(|project_id| all_project_ids.contains(project_id));
         there.cloned().collect::<Vec<_>>()
     });
-    let selected_ids = live_filter.clone().unwrap_or_else(|| all_project_ids.clone());
+    let selected_ids = live_filter
+        .clone()
+        .unwrap_or_else(|| all_project_ids.clone());
     let trimmed_query = js::trim(&query.read()).to_lowercase();
     let searching = !trimmed_query.is_empty();
     let mut visible: Vec<Shared<WorkflowListEntry>> = entries
@@ -578,14 +597,17 @@ pub fn WorkflowsListBody() -> Element {
             .created_at
             .cmp(&left.summary.workflow.created_at)
     });
-    let sections = SectionOf::ALL.into_iter().zip(folded).map(|(section, folded)| {
-        let rows = visible.iter().filter_map(|entry| {
-            let shown_state = workflow_shown_state(&entry.summary);
-            (shown_state == section.state).then(|| (entry.clone(), section.state))
+    let sections = SectionOf::ALL
+        .into_iter()
+        .zip(folded)
+        .map(|(section, folded)| {
+            let rows = visible.iter().filter_map(|entry| {
+                let shown_state = workflow_shown_state(&entry.summary);
+                (shown_state == section.state).then(|| (entry.clone(), section.state))
+            });
+            let rows: Vec<RowOf> = rows.collect();
+            (section, folded, rows)
         });
-        let rows: Vec<RowOf> = rows.collect();
-        (section, folded, rows)
-    });
     let sections: Vec<_> = sections
         .collect::<Vec<_>>()
         .into_iter()

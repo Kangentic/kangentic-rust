@@ -1,6 +1,8 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_content::artifacts::viewer_protocol::{ViewerInsets, ViewerMarkPlace, ViewerMarkPlaces};
+use kangentic_shared_content::artifacts::viewer_protocol::{
+    ViewerInsets, ViewerMarkPlace, ViewerMarkPlaces,
+};
 use kangentic_shared_types::Number;
 use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_stores_board::screen::use_effect_on;
@@ -67,7 +69,10 @@ pub fn MarkNoteField(
         let (root, area) = (root.clone(), area.clone());
         move |(place, places, _, clear, _)| {
             let root = root.get()?.dyn_into::<web_sys::HtmlElement>().ok()?;
-            let area = area.get()?.dyn_into::<web_sys::HtmlTextAreaElement>().ok()?;
+            let area = area
+                .get()?
+                .dyn_into::<web_sys::HtmlTextAreaElement>()
+                .ok()?;
             let host = root.offset_parent()?;
             let place = (*place)?;
             app.elsewhere.fit_textarea(&area);

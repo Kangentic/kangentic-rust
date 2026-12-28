@@ -57,8 +57,16 @@ fn hero_screenshot(version: Version) -> RgbaPicture {
     const WIDTH: u32 = 180;
     const GAP: u32 = 16;
     const TOP: u32 = 54;
-    const STRIPS: [Pixel; 3] = [opaque(86, 138, 78), opaque(192, 132, 56), opaque(61, 107, 143)];
-    let (height, card_height) = if version == Before { (320, 70) } else { (360, 84) };
+    const STRIPS: [Pixel; 3] = [
+        opaque(86, 138, 78),
+        opaque(192, 132, 56),
+        opaque(61, 107, 143),
+    ];
+    let (height, card_height) = if version == Before {
+        (320, 70)
+    } else {
+        (360, 84)
+    };
     picture(WIDTH, height, |x, y| {
         if (14..24).contains(&y) && (14..90).contains(&x) {
             return opaque(223, 227, 232);
@@ -77,7 +85,8 @@ fn hero_screenshot(version: Version) -> RgbaPicture {
             if (28..33).contains(&y) && (22..150).contains(&x) {
                 return opaque(75, 82, 92);
             }
-            let in_strip = (card_height - 20..card_height - 10).contains(&y) && (22..WIDTH - 22).contains(&x);
+            let in_strip =
+                (card_height - 20..card_height - 10).contains(&y) && (22..WIDTH - 22).contains(&x);
             return if version == After && in_strip {
                 strip
             } else {
@@ -103,8 +112,9 @@ fn logo_image() -> RgbaPicture {
         if corner_x * corner_x + corner_y * corner_y > RADIUS * RADIUS {
             return [0; 4];
         }
-        let is_bar =
-            |(left, height): &(u32, u32)| (*left..left + 14).contains(&x) && (21..21 + height).contains(&y);
+        let is_bar = |(left, height): &(u32, u32)| {
+            (*left..left + 14).contains(&x) && (21..21 + height).contains(&y)
+        };
         if BARS.iter().any(is_bar) {
             opaque(104, 160, 96)
         } else {
@@ -215,7 +225,11 @@ file should still render THIS old content, not a blank page.
 }
 
 fn history_shared_file(revision: u32, index: u32) -> String {
-    let steps = [(2, "Two", "second"), (3, "Three", "third"), (4, "Four", "fourth")];
+    let steps = [
+        (2, "Two", "second"),
+        (3, "Three", "third"),
+        (4, "Four", "fourth"),
+    ];
     let steps = steps.into_iter().filter(|(since, ..)| revision >= *since);
     let steps: String = steps
         .map(|(_, name, order)| {
@@ -264,7 +278,12 @@ fn commit_chain(index: u32) -> Result<[Commit; COMMITS as usize], SeedError> {
         message: format!("{message} {index}"),
         writes,
     };
-    let history = |revision| vec![text("history-shared.ts", history_shared_file(revision, index))];
+    let history = |revision| {
+        vec![text(
+            "history-shared.ts",
+            history_shared_file(revision, index),
+        )]
+    };
     let staged = |revision| vec![text("staged-mod.ts", staged_mod_revision(revision, index))];
     let small = |name, variable| text(name, format!("export const {variable}{index} = {index};\n"));
     Ok([
@@ -317,10 +336,25 @@ fn commit_chain(index: u32) -> Result<[Commit; COMMITS as usize], SeedError> {
             ],
         ),
         commit(BEA, 20, "feat(seed): scaffold staged-mod helper", staged(1)),
-        commit(CHIDI, 15, "feat(seed): introduce shared history file", history(1)),
-        commit(DANA, 10, "feat(seed): extend shared history file", history(2)),
+        commit(
+            CHIDI,
+            15,
+            "feat(seed): introduce shared history file",
+            history(1),
+        ),
+        commit(
+            DANA,
+            10,
+            "feat(seed): extend shared history file",
+            history(2),
+        ),
         commit(ADA, 6, "refactor(seed): tidy staged-mod helper", staged(2)),
-        commit(BEA, 3, "feat(seed): extend shared history file again", history(3)),
+        commit(
+            BEA,
+            3,
+            "feat(seed): extend shared history file again",
+            history(3),
+        ),
         Commit {
             // 0.08 hours
             ago_ms: 288_000,
@@ -342,7 +376,10 @@ fn working_changes(index: u32) -> Result<Vec<Change>, SeedError> {
             format!("export function compute{index}() {{\n    return 1 + 2;   \n}}\n"),
         ),
         ("gone.ts", None),
-        text("newfile.ts", format!("export const fresh{index} = {index};\n")),
+        text(
+            "newfile.ts",
+            format!("export const fresh{index} = {index};\n"),
+        ),
         image("logo.png", &logo_image())?,
         ("blob.bin", Some(BLOB.to_vec())),
         image("assets/hero.png", &hero_screenshot(After))?,
@@ -358,7 +395,10 @@ impl Seeds {
     ///
     /// # Errors
     /// When none of the folders is a clone that could be filled.
-    pub async fn git_changes(&self, targets: &[String]) -> Result<DevSeedGitChangesResult, SeedError> {
+    pub async fn git_changes(
+        &self,
+        targets: &[String],
+    ) -> Result<DevSeedGitChangesResult, SeedError> {
         let index = self.git_runs.fetch_add(1, Ordering::Relaxed) + 1;
         let dir = format!("seed-{index}");
         let platform = self.parts.clones.parts().git.platform;
@@ -390,7 +430,12 @@ impl Seeds {
         })
     }
 
-    async fn seed_repository(&self, repository: &str, dir: &str, index: u32) -> Result<(), SeedError> {
+    async fn seed_repository(
+        &self,
+        repository: &str,
+        dir: &str,
+        index: u32,
+    ) -> Result<(), SeedError> {
         let parts = self.parts.clones.parts();
         let in_seed = |name: &str| format!("{dir}/{name}");
         let git = async |args: &[&str]| parts.git.run(repository, args, &[]).await;
@@ -423,7 +468,8 @@ impl Seeds {
             format!("export const stagedMod{index} = {index};\nexport const stagedExtra = true;\n");
         let added = format!("export const stagedAdd{index} = {index};\n");
         for (name, content) in [("staged-mod.ts", modified), ("staged-add.ts", added)] {
-            self.change(repository, dir, vec![text(name, content)]).await?;
+            self.change(repository, dir, vec![text(name, content)])
+                .await?;
             git(&["add", &in_seed(name)]).await?;
         }
         git(&["rm", "-q", &in_seed("staged-del.ts")]).await?;
@@ -431,7 +477,12 @@ impl Seeds {
         self.change(repository, dir, working_changes(index)?).await
     }
 
-    async fn change(&self, repository: &str, dir: &str, changes: Vec<Change>) -> Result<(), SeedError> {
+    async fn change(
+        &self,
+        repository: &str,
+        dir: &str,
+        changes: Vec<Change>,
+    ) -> Result<(), SeedError> {
         let parts = self.parts.clones.parts();
         let (files, platform) = (Arc::clone(&parts.files), parts.git.platform);
         let folder = platform.join(&[repository, dir]);
@@ -487,7 +538,11 @@ mod tests {
             (picture.width, picture.height, digest)
         };
         for case in load(env!("CARGO_MANIFEST_DIR"), "seed-git-pictures") {
-            let pictures = [hero_screenshot(Before), hero_screenshot(After), logo_image()];
+            let pictures = [
+                hero_screenshot(Before),
+                hero_screenshot(After),
+                logo_image(),
+            ];
             case.assert_returns(&pictures.map(hash));
         }
     }

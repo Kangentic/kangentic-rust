@@ -90,7 +90,11 @@ pub fn place_box(
     };
     Placed {
         left,
-        top: if is_below { below } else { above.max(FREE_ABOVE) },
+        top: if is_below {
+            below
+        } else {
+            above.max(FREE_ABOVE)
+        },
         is_below,
     }
 }

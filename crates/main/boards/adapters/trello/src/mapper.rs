@@ -117,7 +117,9 @@ fn map_card(
             ExternalIssueStateCategory::Open.into()
         },
         work_item_type: None,
-        display_id: Some(number(&card["idShort"]).map_or_else(String::new, |number| format!("#{number}"))),
+        display_id: Some(
+            number(&card["idShort"]).map_or_else(String::new, |number| format!("#{number}")),
+        ),
         priority: None,
         due_date: None,
         state_order: Some(Number::new(
@@ -151,7 +153,11 @@ fn checklists_block(checklists: &[Value]) -> String {
         let items: Vec<String> = by_position(rows(&checklist["checkItems"]))
             .into_iter()
             .filter_map(|item| {
-                let mark = if item["state"] == "complete" { 'x' } else { ' ' };
+                let mark = if item["state"] == "complete" {
+                    'x'
+                } else {
+                    ' '
+                };
                 Some(format!("- [{mark}] {}", trimmed(&item["name"])?))
             })
             .collect();

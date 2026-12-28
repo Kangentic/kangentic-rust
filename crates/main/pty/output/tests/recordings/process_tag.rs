@@ -13,14 +13,17 @@ use kangentic_pty_output::process_tag::connections::{
     SocketRow, SocketState, address_from_v6, connections_to_listeners, listening_pids_of,
     pair_local_connections,
 };
-use kangentic_pty_output::process_tag::directories::{is_usable_reap_root, resolve_task_directories};
+use kangentic_pty_output::process_tag::directories::{
+    is_usable_reap_root, resolve_task_directories,
+};
 use kangentic_pty_output::process_tag::label::{
     is_file_from, label_process, program_name, script_name, split_windows_command_line,
 };
 use kangentic_pty_output::process_tag::paths::Files;
 use kangentic_pty_output::process_tag::plan::{
-    EarlierPass, ProcessTable, ReapPlanInput, ReapTaskScope, connection_query_of, is_inside_directory,
-    normalize_directory, plan_reap, protected_pids, safety_protected_pids, subtree_of,
+    EarlierPass, ProcessTable, ReapPlanInput, ReapTaskScope, connection_query_of,
+    is_inside_directory, normalize_directory, plan_reap, protected_pids, safety_protected_pids,
+    subtree_of,
 };
 use kangentic_pty_output::process_tag::probe::{
     has_outside_client, running_in_task_folders, task_tree_of, top_of_running,
@@ -36,7 +39,8 @@ use serde_json::{Value, json};
 
 use crate::each_case;
 use crate::processes::{
-    PLATFORMS, RecordedFiles, RecordedProcess, ascending, identity, identity_text, pids_of, processes,
+    PLATFORMS, RecordedFiles, RecordedProcess, ascending, identity, identity_text, pids_of,
+    processes,
 };
 
 #[derive(Deserialize)]
@@ -77,8 +81,9 @@ fn plans_the_reaps_the_original_plans() {
             .iter()
             .map(|(task_id, recorded)| (task_id.clone(), scope(recorded)))
             .collect();
-        let identities =
-            |texts: &Option<Vec<String>>| texts.iter().flatten().map(|text| identity(text)).collect();
+        let identities = |texts: &Option<Vec<String>>| {
+            texts.iter().flatten().map(|text| identity(text)).collect()
+        };
         let earlier = EarlierPass {
             kept: identities(&recorded.keep_identities),
             kept_outside: identities(&recorded.kept_outside_identities),
@@ -142,7 +147,8 @@ fn finds_what_is_under_a_process() {
     each_case("seeds-and-descendants", |case| {
         let processes = processes(case.argument(0));
         let tag: String = case.argument(1);
-        let reached = seeds_and_descendants(&processes, |scanned| scanned.tag.as_ref() == Some(&tag));
+        let reached =
+            seeds_and_descendants(&processes, |scanned| scanned.tag.as_ref() == Some(&tag));
         case.assert_returns(&pids_of(reached.into_iter().map(|index| &processes[index])));
     });
 }
@@ -179,7 +185,8 @@ fn finds_what_a_paused_task_runs() {
             live_root_pids: &[],
         };
         let case_insensitive_paths = case.argument::<Option<bool>>(3).unwrap_or_default();
-        let running = running_in_task_folders(table, &protected, task_id, &scope, case_insensitive_paths);
+        let running =
+            running_in_task_folders(table, &protected, task_id, &scope, case_insensitive_paths);
         let tree = task_tree_of(table, &protected, task_id);
         case.assert_returns(&json!({
             "running": pids_of(running.iter().copied()),
@@ -215,7 +222,10 @@ fn adds_up_the_memory_as_the_original_does() {
     });
     each_case("label-is-agent", |case| {
         let agent_process_names: Vec<String> = case.argument(1);
-        case.assert_returns(&label_is_agent(&case.argument::<String>(0), &agent_process_names));
+        case.assert_returns(&label_is_agent(
+            &case.argument::<String>(0),
+            &agent_process_names,
+        ));
     });
 }
 
@@ -270,8 +280,13 @@ fn socket_row(recorded: &Value) -> SocketRow {
 #[test]
 fn pairs_the_connections_the_original_pairs() {
     each_case("local-connections", |case| {
-        let rows: Vec<SocketRow> = case.argument::<Vec<Value>>(0).iter().map(socket_row).collect();
-        let (listeners, clients): (HashSet<u32>, HashSet<u32>) = (case.argument(1), case.argument(2));
+        let rows: Vec<SocketRow> = case
+            .argument::<Vec<Value>>(0)
+            .iter()
+            .map(socket_row)
+            .collect();
+        let (listeners, clients): (HashSet<u32>, HashSet<u32>) =
+            (case.argument(1), case.argument(2));
         let place = |row: &SocketRow| rows.iter().position(|other| std::ptr::eq(other, row));
         let connections: Vec<Value> = connections_to_listeners(&rows, &listeners)
             .iter()
@@ -293,7 +308,10 @@ fn pairs_the_connections_the_original_pairs() {
         // The original writes every group of an IPv6 address out.
         let text = match address_from_v6(case.argument(0)) {
             IpAddr::V4(address) => address.to_string(),
-            IpAddr::V6(address) => address.segments().map(|group| format!("{group:x}")).join(":"),
+            IpAddr::V6(address) => address
+                .segments()
+                .map(|group| format!("{group:x}"))
+                .join(":"),
         };
         case.assert_returns(&text);
     });
@@ -322,7 +340,8 @@ fn reads_and_writes_the_tag_as_the_original_does() {
         let mut environment: IndexMap<String, String> = case.argument(0);
         let names: Vec<String> = case.argument(1);
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let (inherited, flags): (Option<String>, Option<String>) = (case.argument(2), case.argument(3));
+        let (inherited, flags): (Option<String>, Option<String>) =
+            (case.argument(2), case.argument(3));
         list_in_wslenv(
             &mut environment,
             &names,

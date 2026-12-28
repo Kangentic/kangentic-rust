@@ -94,7 +94,8 @@ pub fn has_no_non_console_descendants<'list>(
 /// otherwise hide each shell the agent starts.
 #[must_use]
 pub fn topmost_shells<'list>(descendants: &[&'list ProcessInfo]) -> Vec<&'list ProcessInfo> {
-    let by_pid: HashMap<u32, &ProcessInfo> = descendants.iter().map(|info| (info.pid, *info)).collect();
+    let by_pid: HashMap<u32, &ProcessInfo> =
+        descendants.iter().map(|info| (info.pid, *info)).collect();
     let started_by_shell = |info: &ProcessInfo| {
         by_pid
             .get(&info.ppid)
@@ -110,7 +111,10 @@ pub fn topmost_shells<'list>(descendants: &[&'list ProcessInfo]) -> Vec<&'list P
 /// Reads what `PowerShell`'s `ConvertTo-Csv` writes for `ProcessId,ParentProcessId,Name`.
 #[must_use]
 pub fn parse_windows_csv(csv: &str) -> Vec<ProcessInfo> {
-    let rows = csv.split('\n').filter(|line| !line.trim().is_empty()).skip(1);
+    let rows = csv
+        .split('\n')
+        .filter(|line| !line.trim().is_empty())
+        .skip(1);
     rows.filter_map(|line| {
         let fields = csv_fields(line.strip_suffix('\r').unwrap_or(line));
         let [pid, ppid, name, ..] = fields.as_slice() else {

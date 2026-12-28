@@ -19,8 +19,8 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_devtools::preview::clones::{PreviewCloneParts, PreviewClones, PreviewGit};
 use kangentic_devtools::scroll_latency::HostError;
 use kangentic_devtools::seed::{
-    Chance, CurrentProject, MirrorIndex, RealApp, SeedApp, SeedIndex, SeedParts, SeededTurns, Seeds,
-    WriteDocuments, WrittenChunks,
+    Chance, CurrentProject, MirrorIndex, RealApp, SeedApp, SeedIndex, SeedParts, SeededTurns,
+    Seeds, WriteDocuments, WrittenChunks,
 };
 use kangentic_shared_types::{
     DevSeedKnowledgeGraphDemoPlan, DevSeedKnowledgeGraphOptions, DevSeedKnowledgeGraphRealOptions,
@@ -78,8 +78,15 @@ impl SeedIndex for Index {
         Ok(WRITTEN)
     }
 
-    async fn record_turns(&self, project_id: &str, sessions: Vec<SeededTurns>) -> Result<(), HostError> {
-        self.turns.lock().unwrap().push((project_id.to_owned(), sessions));
+    async fn record_turns(
+        &self,
+        project_id: &str,
+        sessions: Vec<SeededTurns>,
+    ) -> Result<(), HostError> {
+        self.turns
+            .lock()
+            .unwrap()
+            .push((project_id.to_owned(), sessions));
         Ok(())
     }
 
@@ -214,11 +221,18 @@ impl Rig {
 
     /// The rows of a query in a project's database, each as a list.
     pub fn rows(&self, project_id: &str, query: &str) -> Value {
-        rows(&self.test.data.databases.project(project_id).unwrap(), query)
+        rows(
+            &self.test.data.databases.project(project_id).unwrap(),
+            query,
+        )
     }
 
     fn project_names(&self) -> Vec<String> {
-        let projects = self.test.data.with_projects(|projects| projects.list()).unwrap();
+        let projects = self
+            .test
+            .data
+            .with_projects(|projects| projects.list())
+            .unwrap();
         projects.into_iter().map(|project| project.name).collect()
     }
 }
@@ -236,7 +250,9 @@ fn rows(connection: &Connection, query: &str) -> Value {
                 rusqlite::types::Value::Blob(bytes) => json!(bytes),
             })
         });
-        cells.collect::<rusqlite::Result<Vec<Value>>>().map(Value::from)
+        cells
+            .collect::<rusqlite::Result<Vec<Value>>>()
+            .map(Value::from)
     });
     rows.unwrap()
         .collect::<rusqlite::Result<Vec<Value>>>()
@@ -271,12 +287,12 @@ async fn seeds_changes_only_in_the_clones_of_the_preview() {
     ];
     let seeded = rig.seeds.git_changes(&targets).await.unwrap();
     // The run that found nothing has its number too.
-    let expected =
-        json!({ "repos": 1, "dir": "seed-2", "commits": 11, "committed": 13, "staged": 4, "working": 12 });
+    let expected = json!({ "repos": 1, "dir": "seed-2", "commits": 11, "committed": 13, "staged": 4, "working": 12 });
     assert_eq!(serde_json::to_value(&seeded).unwrap(), expected);
     assert!(!outside.join("seed-2").exists());
 
-    let lines = |args: &[&str]| -> Vec<String> { git(&clone, args).lines().map(str::to_owned).collect() };
+    let lines =
+        |args: &[&str]| -> Vec<String> { git(&clone, args).lines().map(str::to_owned).collect() };
     let log = lines(&[
         "log",
         "--reverse",
@@ -295,7 +311,9 @@ async fn seeds_changes_only_in_the_clones_of_the_preview() {
     let dev = at(288_000);
     assert_eq!(
         log[11],
-        format!("Kangentic Dev <dev@kangentic.local>|{dev}|Kangentic Dev|{dev}|test(seed): baseline files 2")
+        format!(
+            "Kangentic Dev <dev@kangentic.local>|{dev}|Kangentic Dev|{dev}|test(seed): baseline files 2"
+        )
     );
     assert_eq!(lines(&["ls-tree", "-r", "--name-only", "HEAD"]).len(), 13);
     let staged = lines(&["diff", "--cached", "--name-status", "-M"]);
@@ -345,7 +363,10 @@ async fn seeds_a_graph_of_made_up_conversations() {
         })
     );
     assert_eq!(rig.index.calls(), ["write", "build", "dirty"]);
-    assert_eq!(*rig.index.projects.lock().unwrap(), vec![project.id.clone(); 3]);
+    assert_eq!(
+        *rig.index.projects.lock().unwrap(),
+        vec![project.id.clone(); 3]
+    );
 
     // The newest conversations wait for the embedding, and each waits with its last chunks.
     let waiting = |document: usize| -> Vec<bool> {
@@ -355,8 +376,15 @@ async fn seeds_a_graph_of_made_up_conversations() {
     assert_eq!(waiting(6), [true; 4]);
     assert_eq!(waiting(5), [false, false, true, true]);
     assert_eq!(waiting(4), [false; 4]);
-    let vectors = write.documents.iter().flat_map(|document| &document.vectors);
-    assert!(vectors.flatten().all(|vector| vector.len() == write.dimensions));
+    let vectors = write
+        .documents
+        .iter()
+        .flat_map(|document| &document.vectors);
+    assert!(
+        vectors
+            .flatten()
+            .all(|vector| vector.len() == write.dimensions)
+    );
 
     let query = "SELECT title, labels FROM tasks ORDER BY display_id";
     let expected = json!([
@@ -365,7 +393,8 @@ async fn seeds_a_graph_of_made_up_conversations() {
         ["[DEV SEED] renderer work 3", r#"["renderer","backend"]"#],
     ]);
     assert_eq!(rig.rows(&project.id, query), expected);
-    let query = "SELECT s.id, s.agent_session_id, s.task_id, s.cwd, s.status, s.started_at, t.display_id
+    let query =
+        "SELECT s.id, s.agent_session_id, s.task_id, s.cwd, s.status, s.started_at, t.display_id
                  FROM sessions s JOIN tasks t ON t.id = s.task_id ORDER BY s.rowid";
     let expected: Vec<Value> = (write.documents.iter().zip([1, 1, 1, 2, 2, 2, 3]))
         .map(|(document, ticket)| {
@@ -449,7 +478,10 @@ async fn goes_on_with_a_conversation_until_the_project_changes() {
     let ids: Vec<Value> = lines().iter().map(|line| line["uuid"].clone()).collect();
     assert_eq!(ids[before], "dev-seed-1-3-user");
     assert_eq!(
-        ids.iter().map(Value::to_string).collect::<HashSet<_>>().len(),
+        ids.iter()
+            .map(Value::to_string)
+            .collect::<HashSet<_>>()
+            .len(),
         ids.len()
     );
     let query = "SELECT s.id, s.task_id, t.title FROM sessions s JOIN tasks t ON t.id = s.task_id";
@@ -460,7 +492,10 @@ async fn goes_on_with_a_conversation_until_the_project_changes() {
     // No turns still add their empty line.
     let before = fs::read_to_string(path).unwrap();
     let nothing = rig.seeds.large_conversation(Number::from(0)).await.unwrap();
-    assert_eq!((nothing.turns_added, nothing.total_turns), (0.into(), 5.into()));
+    assert_eq!(
+        (nothing.turns_added, nothing.total_turns),
+        (0.into(), 5.into())
+    );
     assert_eq!(fs::read_to_string(path).unwrap(), format!("{before}\n"));
 
     rig.open("two");
@@ -516,12 +551,17 @@ async fn seeds_the_usage_of_every_project() {
         "No registered projects to seed usage data into"
     );
 
-    let ids: BTreeSet<String> = ["one", "two"].map(|name| rig.test.add_project(name).id).into();
+    let ids: BTreeSet<String> = ["one", "two"]
+        .map(|name| rig.test.add_project(name).id)
+        .into();
     let seeded = rig.seeds.usage_data(Number::from(20)).await.unwrap();
     assert_eq!((seeded.days, seeded.projects), (20.into(), 2.into()));
     let recorded = rig.index.turns.lock().unwrap();
     assert_eq!(
-        recorded.iter().map(|(id, _)| id.clone()).collect::<BTreeSet<_>>(),
+        recorded
+            .iter()
+            .map(|(id, _)| id.clone())
+            .collect::<BTreeSet<_>>(),
         ids
     );
 
@@ -531,7 +571,10 @@ async fn seeds_the_usage_of_every_project() {
                      FROM usage_history ORDER BY session_record_id";
         let stored = rig.rows(project_id, query);
         let stored = stored.as_array().unwrap();
-        let mut in_ledger: Vec<&str> = ledger.iter().map(|session| session.session_id.as_str()).collect();
+        let mut in_ledger: Vec<&str> = ledger
+            .iter()
+            .map(|session| session.session_id.as_str())
+            .collect();
         in_ledger.sort_unstable();
         assert_eq!(
             stored
@@ -541,7 +584,11 @@ async fn seeds_the_usage_of_every_project() {
             in_ledger
         );
         assert!(stored.iter().all(|row| row[2] == 1));
-        assert!(stored.iter().all(|row| row[1].as_str().unwrap() < "2026-01-01"));
+        assert!(
+            stored
+                .iter()
+                .all(|row| row[1].as_str().unwrap() < "2026-01-01")
+        );
         // One began within the last 70 minutes, so the live window shows something.
         assert!(
             stored
@@ -556,7 +603,10 @@ async fn seeds_the_usage_of_every_project() {
         }
         sessions += u32::try_from(ledger.len()).unwrap();
     }
-    assert_eq!((seeded.sessions, seeded.turns), (sessions.into(), turns.into()));
+    assert_eq!(
+        (seeded.sessions, seeded.turns),
+        (sessions.into(), turns.into())
+    );
     assert!(recorded[0].1.len() > recorded[1].1.len());
 }
 
@@ -601,8 +651,15 @@ fn refuses_a_demo_plan_before_it_writes_anything() {
         let mut bad = planned(&rig, "bad");
         change(&mut bad);
         let plan = plan(&[good.clone(), bad]);
-        let refused = rig.seeds.knowledge_graph_demo(&plan).unwrap_err().to_string();
-        assert!(refused.starts_with(expected), "{refused}\nis not\n{expected}");
+        let refused = rig
+            .seeds
+            .knowledge_graph_demo(&plan)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.starts_with(expected),
+            "{refused}\nis not\n{expected}"
+        );
         assert_eq!(rig.project_names(), ["already"]);
     };
 
@@ -712,7 +769,10 @@ fn registers_the_projects_of_a_demo_plan() {
     for (planned, seeded) in plan.projects.iter().zip(&seeded.projects) {
         let id = &seeded.project_id;
         assert_eq!(seeded.key, planned.key);
-        assert_eq!(seeded.mcp_url, Some(format!("http://127.0.0.1:4000/mcp/{id}")));
+        assert_eq!(
+            seeded.mcp_url,
+            Some(format!("http://127.0.0.1:4000/mcp/{id}"))
+        );
         let is_placed = planned.key == "placed";
         let tasks =
             "SELECT t.display_id, t.title, t.labels, w.name, t.archived_at IS NOT NULL, t.branch_name,
@@ -757,15 +817,15 @@ fn registers_the_projects_of_a_demo_plan() {
         ]);
         assert_eq!(rig.rows(id, tasks), expected);
 
-        let agents =
-            "SELECT name, agent_override FROM swimlanes WHERE agent_override IS NOT NULL ORDER BY position";
+        let agents = "SELECT name, agent_override FROM swimlanes WHERE agent_override IS NOT NULL ORDER BY position";
         let expected = if is_placed {
             json!([["Code Review", "claude"], ["Merge", "copilot"]])
         } else {
             json!([])
         };
         assert_eq!(rig.rows(id, agents), expected);
-        let backlog = "SELECT title, description, priority, labels FROM backlog_tasks ORDER BY position";
+        let backlog =
+            "SELECT title, description, priority, labels FROM backlog_tasks ORDER BY position";
         let expected = json!([
             ["First idea", "Maybe later.", 2, r#"["idea"]"#],
             ["Second idea", "", 0, "[]"]
@@ -927,7 +987,10 @@ async fn copies_what_is_odd_in_another_install() {
     }
 
     let whole = options(json!({ "embeddingBacklog": 0 }));
-    rig.seeds.knowledge_graph_from_real_index(whole).await.unwrap();
+    rig.seeds
+        .knowledge_graph_from_real_index(whole)
+        .await
+        .unwrap();
     // The board's own come after those that were copied, in their order.
     let tasks = "SELECT display_id, title FROM tasks ORDER BY display_id";
     let expected = json!([
@@ -975,9 +1038,14 @@ async fn copies_what_is_odd_in_another_install() {
 }
 
 async fn unavailable(rig: &Rig, seed: Value) -> String {
-    let answer = rig.seeds.knowledge_graph_from_real_index(options(seed)).await;
+    let answer = rig
+        .seeds
+        .knowledge_graph_from_real_index(options(seed))
+        .await;
     match answer.unwrap() {
-        DevSeedKnowledgeGraphRealOutcome::DevSeedKnowledgeGraphRealUnavailable(answer) => answer.unavailable,
+        DevSeedKnowledgeGraphRealOutcome::DevSeedKnowledgeGraphRealUnavailable(answer) => {
+            answer.unavailable
+        }
         answer => panic!("{answer:?}"),
     }
 }
@@ -1007,7 +1075,11 @@ async fn copies_the_conversations_of_another_install() {
 
     let seed: DevSeedKnowledgeGraphRealOptions =
         options(json!({ "sourceProject": " rEAL ", "embeddingBacklog": 2 }));
-    let seeded = rig.seeds.knowledge_graph_from_real_index(seed).await.unwrap();
+    let seeded = rig
+        .seeds
+        .knowledge_graph_from_real_index(seed)
+        .await
+        .unwrap();
     let expected = json!({
         "sourceProject": "Real", "documents": 3, "chunks": 90, "tasks": 4, "dimensions": 384,
         "modelTag": "small@384", "pendingChunks": 7,
@@ -1024,7 +1096,16 @@ async fn copies_the_conversations_of_another_install() {
     let expected = json!([
         [5, "Shipped", filler, "[]", "done", 1, null, null],
         [7, "Quiet", "No conversation", "[]", "todo", 0, null, null],
-        [12, "First", "What it is", r#"["bug"]"#, "todo", 0, 34, "merged"],
+        [
+            12,
+            "First",
+            "What it is",
+            r#"["bug"]"#,
+            "todo",
+            0,
+            34,
+            "merged"
+        ],
         // It has no ticket there, so it comes after all that have one.
         [
             13,
@@ -1116,11 +1197,19 @@ async fn copies_the_conversations_of_another_install() {
         documents.collect::<Vec<_>>(),
         [("d-new", 1), ("d-loose", 1), ("d-old", 0)]
     );
-    assert!(mirror.source_database.ends_with(&format!("{}.db", source.id)));
+    assert!(
+        mirror
+            .source_database
+            .ends_with(&format!("{}.db", source.id))
+    );
 
     // Without a name it is the project the checkout belongs to.
     let limited = options(json!({ "documentLimit": 1 }));
-    let seeded = rig.seeds.knowledge_graph_from_real_index(limited).await.unwrap();
+    let seeded = rig
+        .seeds
+        .knowledge_graph_from_real_index(limited)
+        .await
+        .unwrap();
     assert_eq!(serde_json::to_value(&seeded).unwrap()["documents"], 1);
 }
 

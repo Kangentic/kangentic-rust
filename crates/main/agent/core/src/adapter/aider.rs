@@ -13,8 +13,9 @@ use super::codex::spawn_options;
 use super::convert::usage_listener;
 use super::run::{blocking, ready, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature, ParsedTranscript,
-    PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions, SubmissionVerifier,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature,
+    ParsedTranscript, PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
+    SubmissionVerifier,
 };
 
 pub struct AiderAgent {
@@ -60,7 +61,9 @@ impl AiderAgent {
             subagent_spawn_tools: &[],
             file_change_tools: Vec::new(),
             can_verify_slash_submission: None,
-            can_escalate_on_verification_failure: Some(AiderAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE),
+            can_escalate_on_verification_failure: Some(
+                AiderAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE,
+            ),
             requires_agent_session_id_for_verification: Some(
                 AiderAdapter::REQUIRES_AGENT_SESSION_ID_FOR_VERIFICATION,
             ),
@@ -86,9 +89,17 @@ impl AiderAgent {
 impl AgentAdapter for AiderAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn accounts(&self) -> Option<AgentAccountSupport> {
@@ -157,7 +168,13 @@ impl AgentAdapter for AiderAgent {
             };
             let model = request.model.as_deref();
             adapter
-                .answer_from_context(&request.prompt, &request.cli_path, &request.cwd, model, options)
+                .answer_from_context(
+                    &request.prompt,
+                    &request.cli_path,
+                    &request.cwd,
+                    model,
+                    options,
+                )
                 .await
         }))
     }

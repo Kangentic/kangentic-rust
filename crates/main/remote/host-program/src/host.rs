@@ -11,7 +11,9 @@ use kangentic_pty_lifecycle::spawn::FISH_START_ARGS;
 use kangentic_pty_screen_grid::ScreenGrid;
 use kangentic_pty_sessions::typing::prompt_drafts::PromptDraftLedger;
 use kangentic_remote_link::connection::system_clock;
-use kangentic_remote_link::helper::helper_server::{CoreEvents, HelperOutside, HelperServerOptions, PtyCore};
+use kangentic_remote_link::helper::helper_server::{
+    CoreEvents, HelperOutside, HelperServerOptions, PtyCore,
+};
 use kangentic_remote_link::helper::host_files::Disk;
 use kangentic_remote_link::helper::host_program::{COALESCE_MS, HostProgram};
 use kangentic_remote_link::helper::system_host::SystemHost;
@@ -22,7 +24,11 @@ use crate::exit_steps::write_exit_steps;
 
 /// The value of the parameter is the proof of where this is.
 pub fn run(_: TestBox) -> ExitCode {
-    let runtime = match Builder::new_multi_thread().enable_all().worker_threads(2).build() {
+    let runtime = match Builder::new_multi_thread()
+        .enable_all()
+        .worker_threads(2)
+        .build()
+    {
         Ok(runtime) => runtime,
         Err(error) => {
             eprintln!("{error}");
@@ -33,7 +39,9 @@ pub fn run(_: TestBox) -> ExitCode {
         let program = program();
         let home = program.home_directory.clone();
         let daemon = move || (options(&home), move |tell| core(tell, home.clone()));
-        program.run(tokio::io::stdin(), tokio::io::stdout(), daemon).await
+        program
+            .run(tokio::io::stdin(), tokio::io::stdout(), daemon)
+            .await
     });
     if let Some(complaint) = ended.complaint {
         eprintln!("{complaint}");
@@ -64,7 +72,13 @@ fn options(home: &str) -> HelperServerOptions {
         write_exit_steps: Arc::new(move |write, steps| write_exit_steps(&runtime, write, steps)),
         fish_start_args: FISH_START_ARGS.map(str::to_owned).to_vec(),
     };
-    HelperServerOptions::new(home, environment(), std::process::id(), system_clock(), outside)
+    HelperServerOptions::new(
+        home,
+        environment(),
+        std::process::id(),
+        system_clock(),
+        outside,
+    )
 }
 
 /// The original has no such failure of its own. One would be uncaught there, and [`HostProgram`] writes down a panic as

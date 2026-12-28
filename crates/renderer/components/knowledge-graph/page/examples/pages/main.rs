@@ -38,7 +38,10 @@ fn set_theme() {
         .split(['?', '&'])
         .find_map(|part| part.strip_prefix("theme="))
         .unwrap_or("night");
-    if let Some(root) = window.document().and_then(|document| document.document_element()) {
+    if let Some(root) = window
+        .document()
+        .and_then(|document| document.document_element())
+    {
         root.set_class_name(&format!("theme-{theme}"));
     }
 }

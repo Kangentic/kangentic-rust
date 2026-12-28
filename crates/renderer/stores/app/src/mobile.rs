@@ -149,7 +149,11 @@ impl Mobile {
         })
     }
 
-    pub fn rename_device(&self, device_id: &str, display_name: &str) -> Running<Result<(), CaughtError>> {
+    pub fn rename_device(
+        &self,
+        device_id: &str,
+        display_name: &str,
+    ) -> Running<Result<(), CaughtError>> {
         self.then_load_devices(self.window().rename_mobile_device(device_id, display_name))
     }
 

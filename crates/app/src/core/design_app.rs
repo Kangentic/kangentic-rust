@@ -46,11 +46,13 @@ use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::conversation::indexer::OffTaskRun;
 use kangentic_retrieval_worker::worker::requests::RecordOffTaskAgentTurns;
 use kangentic_shared_types::{
-    ActivityState, AppConfigBrowserAutomation, LaunchStartPath, Number, OrUnknown, Session, SessionUsage,
-    SpawnSessionInput, StoredCliTarget, Task,
+    ActivityState, AppConfigBrowserAutomation, LaunchStartPath, Number, OrUnknown, Session,
+    SessionUsage, SpawnSessionInput, StoredCliTarget, Task,
 };
 use kangentic_transition_engine::session_paths::session_output_paths;
-use kangentic_transition_engine::transition_engine::{LaunchAgent as _, PulledFiles, ResumedConversation};
+use kangentic_transition_engine::transition_engine::{
+    LaunchAgent as _, PulledFiles, ResumedConversation,
+};
 use kangentic_workflows::Workflows;
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
@@ -210,7 +212,11 @@ impl DesignApp {
             .of(session_id, |manager, id| Some(work(manager, id)))
     }
 
-    fn tell(&self, session_id: &str, work: impl FnOnce(&Rc<SessionManager>, &str) + Send + 'static) {
+    fn tell(
+        &self,
+        session_id: &str,
+        work: impl FnOnce(&Rc<SessionManager>, &str) + Send + 'static,
+    ) {
         let id = session_id.to_owned();
         self.0.sessions.0.tell(move |manager| work(manager, &id));
     }
@@ -238,8 +244,15 @@ impl Sessions for DesignApp {
         self.0.sessions.design_agent_for(session_id)
     }
 
-    async fn raw_scrollback(&self, session_id: &str, tail_characters: Option<usize>) -> Result<String> {
-        self.0.sessions.raw_scrollback(session_id, tail_characters).await
+    async fn raw_scrollback(
+        &self,
+        session_id: &str,
+        tail_characters: Option<usize>,
+    ) -> Result<String> {
+        self.0
+            .sessions
+            .raw_scrollback(session_id, tail_characters)
+            .await
     }
 }
 
@@ -262,7 +275,11 @@ impl DesignerSessions for DesignApp {
 
     fn has_background_shells(&self, session_id: &str) -> bool {
         let has_some = self.of(session_id, |manager, id| {
-            !manager.telemetry().open_work(id).background_shells.is_empty()
+            !manager
+                .telemetry()
+                .open_work(id)
+                .background_shells
+                .is_empty()
         });
         has_some.unwrap_or_default()
     }
@@ -285,13 +302,18 @@ impl DesignerSessions for DesignApp {
 
     async fn await_agent_ready(&self, session_id: &str, ceiling: Duration) -> bool {
         let id = session_id.to_owned();
-        let asked = self.later(move |desk| desk.manager.await_agent_ready(&id, ceiling).boxed_local());
+        let asked =
+            self.later(move |desk| desk.manager.await_agent_ready(&id, ceiling).boxed_local());
         asked.await.unwrap_or_default()
     }
 
     async fn await_input_ready(&self, session_id: &str, wait: Duration) -> bool {
         let id = session_id.to_owned();
-        let asked = self.later(move |desk| desk.manager.await_input_ready(&id, wait, None).boxed_local());
+        let asked = self.later(move |desk| {
+            desk.manager
+                .await_input_ready(&id, wait, None)
+                .boxed_local()
+        });
         asked.await.unwrap_or_default()
     }
 
@@ -300,7 +322,11 @@ impl DesignerSessions for DesignApp {
         let given_up = CancellationToken::new();
         // The caller may let go of this, and then the wait on the desk ends too.
         let _guard = given_up.clone().drop_guard();
-        let asked = self.later(move |desk| desk.manager.await_startup_drawn(&id, &given_up).boxed_local());
+        let asked = self.later(move |desk| {
+            desk.manager
+                .await_startup_drawn(&id, &given_up)
+                .boxed_local()
+        });
         asked.await;
     }
 
@@ -360,17 +386,23 @@ impl DesignerSessions for DesignApp {
     }
 
     fn usage(&self, session_id: &str) -> Option<SessionUsage> {
-        self.of(session_id, |manager, id| manager.telemetry().usage_of_session(id))
-            .flatten()
+        self.of(session_id, |manager, id| {
+            manager.telemetry().usage_of_session(id)
+        })
+        .flatten()
     }
 
     fn tool_call_count(&self, session_id: &str) -> Number {
-        let count = self.of(session_id, |manager, id| manager.telemetry().tool_call_count(id));
+        let count = self.of(session_id, |manager, id| {
+            manager.telemetry().tool_call_count(id)
+        });
         count.unwrap_or_default()
     }
 
     fn compaction_count(&self, session_id: &str) -> Number {
-        let count = self.of(session_id, |manager, id| manager.telemetry().compaction_count(id));
+        let count = self.of(session_id, |manager, id| {
+            manager.telemetry().compaction_count(id)
+        });
         count.unwrap_or_default()
     }
 }
@@ -412,7 +444,10 @@ impl HostFiles for Pulled {
 impl Drop for Pulled {
     fn drop(&mut self) {
         let number = self.number;
-        self.app.0.desk.tell(move |desk| drop(desk.pulled.take(number)));
+        self.app
+            .0
+            .desk
+            .tell(move |desk| drop(desk.pulled.take(number)));
     }
 }
 
@@ -421,7 +456,10 @@ impl SpawnPlaces for DesignApp {
     async fn resolve_cli(&self, question: &CliQuestion) -> Result<Option<SpawnCli>> {
         let question = question.clone();
         let finding = self.try_later(move |desk| {
-            let (agent, hosts) = (desk.agents.find(&question.agent), Rc::clone(&desk.starts.hosts));
+            let (agent, hosts) = (
+                desk.agents.find(&question.agent),
+                Rc::clone(&desk.starts.hosts),
+            );
             async move {
                 let Some(agent) = agent else {
                     return Ok(None);
@@ -433,7 +471,12 @@ impl SpawnPlaces for DesignApp {
                     ..
                 } = &question;
                 let found = hosts
-                    .find_cli(Some(project_path), cwd, &*agent, cli_path_override.as_deref())
+                    .find_cli(
+                        Some(project_path),
+                        cwd,
+                        &*agent,
+                        cli_path_override.as_deref(),
+                    )
                     .await?;
                 Ok(found.map(|cli| SpawnCli {
                     cli_path: cli.cli_path,
@@ -460,10 +503,10 @@ impl SpawnPlaces for DesignApp {
                 let Some(agent) = desk.agents.find(&agent) else {
                     return Ok(None);
                 };
-                let pulling = desk
-                    .starts
-                    .hosts
-                    .pull_files(agent.remote_files(), &cwd, place.as_ref());
+                let pulling =
+                    desk.starts
+                        .hosts
+                        .pull_files(agent.remote_files(), &cwd, place.as_ref());
                 Ok(pulling.await?.map(|files| desk.pulled.keep(files)))
             }
             .boxed_local()
@@ -476,7 +519,12 @@ impl SpawnPlaces for DesignApp {
         }))
     }
 
-    async fn end_session_left_running(&self, host: &str, project: &str, session: &str) -> Result<()> {
+    async fn end_session_left_running(
+        &self,
+        host: &str,
+        project: &str,
+        session: &str,
+    ) -> Result<()> {
         // None in a core without agents, which left none on a host either.
         let Some(hosting) = self.0.hosts.get() else {
             return Ok(());
@@ -486,7 +534,9 @@ impl SpawnPlaces for DesignApp {
             ..EndSessions::default()
         };
         let projects = HashSet::from([project.to_owned()]);
-        let ending = hosting.service.end_sessions_left_running(host, &projects, &only);
+        let ending = hosting
+            .service
+            .end_sessions_left_running(host, &projects, &only);
         ending.await.map(drop).map_err(|error| failed(&error))
     }
 }
@@ -519,7 +569,8 @@ impl DesignAgentHost for DesignApp {
     ) -> Option<DesignAccount> {
         let agent = agent.to_owned();
         let account = conversation_account_id.map(str::to_owned);
-        let resumed = resumed.map(|resumed| (resumed.agent_session_id.to_owned(), resumed.cwd.to_owned()));
+        let resumed =
+            resumed.map(|resumed| (resumed.agent_session_id.to_owned(), resumed.cwd.to_owned()));
         let resolving = self.later(move |desk| {
             let accounts = Rc::clone(&desk.starts.accounts);
             async move {
@@ -560,7 +611,11 @@ impl DesignAgentHost for DesignApp {
         let (worktrees, runtime) = (&self.0.worktrees, &self.0.runtime);
         let skip = std::thread::scope(|scope| {
             let looking = scope.spawn(|| {
-                runtime.block_on(worktrees.worktree_skip_before_base(task, project_root, worktrees_enabled))
+                runtime.block_on(worktrees.worktree_skip_before_base(
+                    task,
+                    project_root,
+                    worktrees_enabled,
+                ))
             });
             looking.join()
         });
@@ -642,6 +697,9 @@ mod tests {
         assert_eq!(kept.take(first), None);
         let third = kept.keep("c");
         assert!(third != first && third != second);
-        assert_eq!((kept.take(second), kept.take(third)), (Some("b"), Some("c")));
+        assert_eq!(
+            (kept.take(second), kept.take(third)),
+            (Some("b"), Some("c"))
+        );
     }
 }

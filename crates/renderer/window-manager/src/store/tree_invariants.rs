@@ -7,7 +7,10 @@ use crate::tiling::tree_ops::collect_window_ids;
 
 /// Every rule the two break, in words.
 #[must_use]
-pub fn find_window_tree_violations(windows: &WindowMap, tile_tree: Option<&TileTree>) -> Vec<String> {
+pub fn find_window_tree_violations(
+    windows: &WindowMap,
+    tile_tree: Option<&TileTree>,
+) -> Vec<String> {
     let mut violations = Vec::new();
     let leaves = collect_window_ids(tile_tree);
     if tile_tree.is_some() && leaves.len() < 2 {
@@ -47,7 +50,9 @@ pub fn find_window_tree_violations(windows: &WindowMap, tile_tree: Option<&TileT
         match window.state {
             WindowState::Tiled => {
                 if !in_tree {
-                    violations.push(format!("window {id} is 'tiled' but is not in the tile tree"));
+                    violations.push(format!(
+                        "window {id} is 'tiled' but is not in the tile tree"
+                    ));
                 }
                 if !has_leaf {
                     violations.push(format!("window {id} is 'tiled' but has no leafId"));
@@ -55,7 +60,9 @@ pub fn find_window_tree_violations(windows: &WindowMap, tile_tree: Option<&TileT
             }
             WindowState::Maximized => {
                 if in_tree && !has_leaf {
-                    violations.push(format!("window {id} is a tiled-maximized pane but has no leafId"));
+                    violations.push(format!(
+                        "window {id} is a tiled-maximized pane but has no leafId"
+                    ));
                 }
                 if !in_tree && has_leaf {
                     violations.push(format!(

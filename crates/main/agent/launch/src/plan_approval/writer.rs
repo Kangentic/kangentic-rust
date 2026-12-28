@@ -114,8 +114,9 @@ impl<Host: PlanApprovalHost> PlanApprovalWriter<Host> {
                 bypass_available: true,
                 ignore_disabled_automations: true,
             };
-            let decision = read_plan_approval_decision(&*reader, &session, &mut DecisionReadCache::new())
-                .map_err(|failure| failure.to_string())?;
+            let decision =
+                read_plan_approval_decision(&*reader, &session, &mut DecisionReadCache::new())
+                    .map_err(|failure| failure.to_string())?;
             Ok(decision
                 .filter(|decision| decision.approve)
                 .map(|decision| decision.mode))
@@ -372,11 +373,14 @@ impl<Host: PlanApprovalHost> PlanApprovalWriter<Host> {
             bypass_available: tracked.bypass_available,
             ignore_disabled_automations: false,
         };
-        let decision = read_plan_approval_decision(&*self.host, &session, cache).unwrap_or_else(|failure| {
-            let id = js::first_units(session_id, 8);
-            tracing::warn!("[plan-approval] Could not read the decision for session {id}: {failure}");
-            None
-        });
+        let decision =
+            read_plan_approval_decision(&*self.host, &session, cache).unwrap_or_else(|failure| {
+                let id = js::first_units(session_id, 8);
+                tracing::warn!(
+                    "[plan-approval] Could not read the decision for session {id}: {failure}"
+                );
+                None
+            });
         decision.unwrap_or_else(|| PlanApprovalDecision {
             approve: false,
             mode: PermissionMode::Default.into(),

@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 use indexmap::IndexSet;
 use kangentic_agent_launch::plan_approval::*;
 use kangentic_shared_types::{
-    BoardProfile, OrUnknown, PermissionMode, PlanApproval, Project, Swimlane, Task, Workflow, WorkflowDraft,
-    WorkflowStepPlan,
+    BoardProfile, OrUnknown, PermissionMode, PlanApproval, Project, Swimlane, Task, Workflow,
+    WorkflowDraft, WorkflowStepPlan,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -70,13 +70,20 @@ impl Boards {
     }
 
     pub fn count(&self, call: &str) -> usize {
-        self.calls.borrow().iter().filter(|made| *made == call).count()
+        self.calls
+            .borrow()
+            .iter()
+            .filter(|made| *made == call)
+            .count()
     }
 
     fn approvals(&self) -> Vec<Option<String>> {
         let tasks = self.tasks.borrow();
-        let approval =
-            |(_, task): &(String, Task)| task.plan_approval.as_ref().map(|set| set.as_str().to_owned());
+        let approval = |(_, task): &(String, Task)| {
+            task.plan_approval
+                .as_ref()
+                .map(|set| set.as_str().to_owned())
+        };
         tasks.iter().map(approval).collect()
     }
 
@@ -138,7 +145,10 @@ impl PlanBoards for Boards {
 
     /// `resolveTargetAgent`, which another crate ports.
     fn target_agent(&self, choice: AgentChoice<'_>) -> String {
-        let set = choice.task_override.or(choice.column).or(choice.project_default);
+        let set = choice
+            .task_override
+            .or(choice.column)
+            .or(choice.project_default);
         set.unwrap_or("claude").to_owned()
     }
 
@@ -173,11 +183,19 @@ impl WorkflowStore for Boards {
         self.columns.clone()
     }
 
-    fn workflow(&self, _home_project_id: &str, _workflow_id: &str) -> Result<Option<Workflow>, Failure> {
+    fn workflow(
+        &self,
+        _home_project_id: &str,
+        _workflow_id: &str,
+    ) -> Result<Option<Workflow>, Failure> {
         Ok(self.workflow.borrow().clone())
     }
 
-    fn workflow_tasks(&self, _home_project_id: &str, _workflow_id: &str) -> Result<WorkflowTasks, Failure> {
+    fn workflow_tasks(
+        &self,
+        _home_project_id: &str,
+        _workflow_id: &str,
+    ) -> Result<WorkflowTasks, Failure> {
         self.note("tasks");
         let is_read = |project_id: &String| !self.unread.contains(project_id.as_str());
         let tasks = self.tasks.borrow().clone();
@@ -201,7 +219,11 @@ impl WorkflowStore for Boards {
         Ok(is_draft)
     }
 
-    fn clear_legacy_plan_approval(&self, _home_project_id: &str, _workflow_id: &str) -> Result<(), Failure> {
+    fn clear_legacy_plan_approval(
+        &self,
+        _home_project_id: &str,
+        _workflow_id: &str,
+    ) -> Result<(), Failure> {
         self.write("clear")?;
         self.workflow.borrow_mut().as_mut().unwrap().plan_approval = None;
         Ok(())
@@ -244,7 +266,11 @@ impl DecisionHost for Boards {
         Ok(self.columns.clone())
     }
 
-    fn workflow_of_task(&self, task: &Task, _project_id: &str) -> Result<Option<Workflow>, Failure> {
+    fn workflow_of_task(
+        &self,
+        task: &Task,
+        _project_id: &str,
+    ) -> Result<Option<Workflow>, Failure> {
         let workflow = self.workflow.borrow().clone();
         Ok(workflow.filter(|workflow| task.workflow_id.as_deref() == Some(&workflow.id)))
     }
@@ -258,7 +284,12 @@ impl DecisionHost for Boards {
         Ok(self.board_waits.clone())
     }
 
-    fn plan_exit_target(&self, task: &Task, columns: &[Swimlane], _path: Option<&str>) -> Option<Swimlane> {
+    fn plan_exit_target(
+        &self,
+        task: &Task,
+        columns: &[Swimlane],
+        _path: Option<&str>,
+    ) -> Option<Swimlane> {
         let by_id = |id: &str| columns.iter().find(|column| column.id == id);
         let profile = self.task_profile(&task.id, task.profile_id.as_deref(), None);
         let column = self.with_profile(by_id(&task.swimlane_id)?, profile.as_ref(), columns);
@@ -399,7 +430,10 @@ fn moves_the_approval_of_a_workflow_onto_its_tasks() {
     boards.tasks.borrow_mut()[1].1.plan_approval = Some(PlanApproval::Manual.into());
     boards.adopt().unwrap();
     let approvals = [None, Some("manual"), Some("automatic")];
-    assert_eq!(boards.approvals(), approvals.map(|set| set.map(str::to_owned)));
+    assert_eq!(
+        boards.approvals(),
+        approvals.map(|set| set.map(str::to_owned))
+    );
 }
 
 fn draft_task(key: &str, plan_approval: Option<&str>) -> Value {
@@ -415,8 +449,7 @@ fn draft_task(key: &str, plan_approval: Option<&str>) -> Value {
 
 #[test]
 fn moves_the_approval_of_a_planned_workflow_onto_its_plan() {
-    let draft =
-        json!({ "tasks": [draft_task("api", Some("automatic")), draft_task("ui", None)], "links": [] });
+    let draft = json!({ "tasks": [draft_task("api", Some("automatic")), draft_task("ui", None)], "links": [] });
     let boards = Boards {
         workflow: RefCell::new(Some(workflow("draft", Some("manual"), draft))),
         ..Boards::default()
@@ -513,7 +546,8 @@ const SESSION: DecisionSession<'_> = DecisionSession {
 
 /// Whether the plan is approved, the mode it goes on in, and what the activity log says.
 fn decided(boards: &Boards, session: &DecisionSession<'_>) -> Option<(bool, String, String)> {
-    let decision = read_plan_approval_decision(boards, session, &mut DecisionReadCache::new()).unwrap()?;
+    let decision =
+        read_plan_approval_decision(boards, session, &mut DecisionReadCache::new()).unwrap()?;
     Some((
         decision.approve,
         decision.mode.as_str().to_owned(),
@@ -693,7 +727,11 @@ impl WorkflowNotices for Notices {
         if self.is_list_unread {
             return Err(Failure::Locked);
         }
-        Ok(self.projects.iter().map(|(id, _)| (*id).to_owned()).collect())
+        Ok(self
+            .projects
+            .iter()
+            .map(|(id, _)| (*id).to_owned())
+            .collect())
     }
 
     fn open_workflows(&self, project_id: &str) -> Result<Vec<Workflow>, Failure> {
@@ -745,7 +783,12 @@ fn tells_every_workflow_that_reads_a_board() {
     };
     assert_eq!(
         told(every),
-        ["home both", "mobile on-board", "home draft-here", "mobile own"]
+        [
+            "home both",
+            "mobile on-board",
+            "home draft-here",
+            "mobile own"
+        ]
     );
     let board_unread = Notices {
         memberships: memberships.clone(),
@@ -753,7 +796,10 @@ fn tells_every_workflow_that_reads_a_board() {
         is_board_unread: true,
         ..Notices::default()
     };
-    assert_eq!(told(board_unread), ["home draft-here", "home both", "mobile own"]);
+    assert_eq!(
+        told(board_unread),
+        ["home draft-here", "home both", "mobile own"]
+    );
     let list_unread = Notices {
         memberships,
         projects: projects(),

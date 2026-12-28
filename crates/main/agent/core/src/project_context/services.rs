@@ -125,7 +125,10 @@ impl ProjectContext {
         task: &Task,
         owner_project_id: &str,
     ) -> Result<TaskRunningWork, ContextError> {
-        let has_worktree = task.worktree_path.as_deref().is_some_and(|path| !path.is_empty());
+        let has_worktree = task
+            .worktree_path
+            .as_deref()
+            .is_some_and(|path| !path.is_empty());
         let has_base = task
             .resolved_base_branch
             .as_deref()
@@ -137,7 +140,11 @@ impl ProjectContext {
             self.app.projects.get(owner_project_id)?
         };
         let project_path = owner.map_or_else(|| self.project_path.clone(), |owner| owner.path);
-        Ok(self.app.task_services.running_work(task, &project_path).await)
+        Ok(self
+            .app
+            .task_services
+            .running_work(task, &project_path)
+            .await)
     }
 }
 
@@ -175,7 +182,8 @@ impl TaskServices for AppTaskServices {
         column_id: &str,
     ) -> LocalBoxFuture<'static, Result<(), ContextError>> {
         let (starts, project_id) = (self.starts.clone(), project_id.to_owned());
-        let (task_id, title, column_id) = (task.id.clone(), task.title.clone(), column_id.to_owned());
+        let (task_id, title, column_id) =
+            (task.id.clone(), task.title.clone(), column_id.to_owned());
         Box::pin(async move {
             let options = AutoSpawnOptions::default();
             let starting = starts.start(&project_id, &task_id, &title, &column_id, options);
@@ -207,7 +215,9 @@ impl TaskServices for AppTaskServices {
         options: TaskReportOptions,
     ) -> LocalBoxFuture<'a, Result<TaskReport, ContextError>> {
         Box::pin(async move {
-            let reading = self.reports.read(project_id, task_id, read_options(options));
+            let reading = self
+                .reports
+                .read(project_id, task_id, read_options(options));
             reading.await.map_err(ContextError::App)
         })
     }

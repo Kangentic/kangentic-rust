@@ -21,8 +21,8 @@ use crate::first_cards::all_are_drawn;
 use crate::motion::motion_reduced;
 use crate::open::BoardOthers;
 use crate::workflow_links_geometry::{
-    ARROWHEAD_PATH, ARROWHEAD_STROKES, CardBox, LinkRequest, PORT_RADIUS, Port, arrowhead_length, link_paths,
-    link_ports,
+    ARROWHEAD_PATH, ARROWHEAD_STROKES, CardBox, LinkRequest, PORT_RADIUS, Port, arrowhead_length,
+    link_paths, link_ports,
 };
 
 const LINE_WIDTH: f64 = 2.0;
@@ -150,7 +150,11 @@ struct Drawn {
     phase: Phase,
 }
 
-fn next_drawn(drawn: Option<Drawn>, relations: Option<&Rc<Relations>>, motion: bool) -> Option<Drawn> {
+fn next_drawn(
+    drawn: Option<Drawn>,
+    relations: Option<&Rc<Relations>>,
+    motion: bool,
+) -> Option<Drawn> {
     match (drawn, relations) {
         (Some(drawn), Some(relations)) if drawn.relations == *relations => Some(drawn),
         (drawn, Some(relations)) => {
@@ -350,12 +354,19 @@ pub fn WorkflowLinksOverlay(board: ElementRef, dragging: bool) -> Element {
 
     // The original makes these once for each read of the workflow.
     let known = use_hook(|| Rc::new(RefCell::new(None::<Rc<Relations>>)));
-    let relations = focus.filter(|(focus_id, _)| !focus_id.is_empty()).map(|focus| {
-        let (focus_id, detail) = &focus;
-        let is_known = |known: &Rc<Relations>| known.focus_id == *focus_id && known.detail == *detail;
-        let same = known.borrow().as_ref().filter(|known| is_known(known)).cloned();
-        same.unwrap_or_else(|| Rc::new(Relations::new(focus_id, detail, &*page.others)))
-    });
+    let relations = focus
+        .filter(|(focus_id, _)| !focus_id.is_empty())
+        .map(|focus| {
+            let (focus_id, detail) = &focus;
+            let is_known =
+                |known: &Rc<Relations>| known.focus_id == *focus_id && known.detail == *detail;
+            let same = known
+                .borrow()
+                .as_ref()
+                .filter(|known| is_known(known))
+                .cloned();
+            same.unwrap_or_else(|| Rc::new(Relations::new(focus_id, detail, &*page.others)))
+        });
     known.replace(relations.clone());
 
     // What is drawn follows from the links in the same drawing. Only a timer and an effect ask for another one.
@@ -400,7 +411,9 @@ pub fn WorkflowLinksOverlay(board: ElementRef, dragging: bool) -> Element {
     });
     // A linked card can be one that a large board draws later.
     let is_whole = use_memo(all_are_drawn)();
-    use_effect_on((drawn_relations.clone(), is_whole), move |_| measure.call(()));
+    use_effect_on((drawn_relations.clone(), is_whole), move |_| {
+        measure.call(())
+    });
     // The first drawing is clear, and reading a size makes the page take it, so that the next one fades in.
     use_effect_on(phase, {
         let board = board.clone();
@@ -537,7 +550,11 @@ pub fn WorkflowLinksOverlay(board: ElementRef, dragging: bool) -> Element {
         let text = |value| Number::new(value).to_string();
         (text(clip.top), text(clip.width), text(clip.height))
     });
-    let opacity = if drawn.phase == Phase::Shown { "1" } else { "0" };
+    let opacity = if drawn.phase == Phase::Shown {
+        "1"
+    } else {
+        "0"
+    };
     rsx! {
         style { "data-testid": "workflow-links-style", {focus_style(&drawn, motion)} }
         svg {

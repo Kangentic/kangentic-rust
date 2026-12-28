@@ -47,7 +47,11 @@ impl LeftoverProcessesState {
     /// Adds a report as the newest, and gives back the toasts of the reports it pushed out. The one that is
     /// open stays, whatever its age.
     #[must_use = "these toasts open a report that is gone"]
-    pub fn add_report(&mut self, report: LeftoverProcessReport, toast_id: Option<String>) -> Vec<String> {
+    pub fn add_report(
+        &mut self,
+        report: LeftoverProcessReport,
+        toast_id: Option<String>,
+    ) -> Vec<String> {
         let report_id = report.id.clone();
         let mut kept: Vec<String> = self
             .reports
@@ -138,8 +142,12 @@ impl LeftoverProcessesState {
     fn mark_ended(&mut self, ended_ids: &[String]) {
         let ended: Vec<&String> = {
             let listed = listed_process_ids(self.reports.values());
-            let is_open =
-                |id: &String| matches!(self.stop_states.get(id), None | Some(LeftoverStopState::Failed));
+            let is_open = |id: &String| {
+                matches!(
+                    self.stop_states.get(id),
+                    None | Some(LeftoverStopState::Failed)
+                )
+            };
             ended_ids
                 .iter()
                 .filter(|id| listed.contains(id.as_str()) && is_open(id))
@@ -147,7 +155,11 @@ impl LeftoverProcessesState {
         };
         if !ended.is_empty() {
             self.stop_states.change(|stop_states| {
-                stop_states.extend(ended.into_iter().map(|id| (id.clone(), LeftoverStopState::Ended)));
+                stop_states.extend(
+                    ended
+                        .into_iter()
+                        .map(|id| (id.clone(), LeftoverStopState::Ended)),
+                );
             });
         }
     }

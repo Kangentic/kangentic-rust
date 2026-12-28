@@ -1,6 +1,9 @@
 //! The plain functions beside what the original answers. `fixtures/record.ts` has the inputs.
 
-#[expect(clippy::expect_used, reason = "markup that does not close fails its test")]
+#[expect(
+    clippy::expect_used,
+    reason = "markup that does not close fails its test"
+)]
 #[path = "../../common/tests/pieces/mod.rs"]
 mod pieces;
 
@@ -12,9 +15,9 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{
-    AppConfigCardDensity, Number, OrUnknown, SessionStatus, SuspendedBy, UpdateStatus, WorkflowBoardEnds,
-    WorkflowDetail, WorkflowRouteStep, WorkflowSummary, WorkflowTaskPlace, WorkflowViewLink,
-    WorkflowViewTask,
+    AppConfigCardDensity, Number, OrUnknown, SessionStatus, SuspendedBy, UpdateStatus,
+    WorkflowBoardEnds, WorkflowDetail, WorkflowRouteStep, WorkflowSummary, WorkflowTaskPlace,
+    WorkflowViewLink, WorkflowViewTask,
 };
 use kangentic_ui_board::activity_line::{ActivityLineMark, ActivityLineTone};
 use kangentic_ui_hooks::datetime::LocalTime;
@@ -37,13 +40,17 @@ use kangentic_ui_workflows::workflow_inspector::matches_find;
 use kangentic_ui_workflows::workflow_layout::{
     LaidOutEdge, LayoutTask, Point, edge_id, layout_workflow, smooth_path, transitive_reduction,
 };
-use kangentic_ui_workflows::workflow_live_tasks::{TaskSession, WorkflowTaskSession, workflow_live_state};
+use kangentic_ui_workflows::workflow_live_tasks::{
+    TaskSession, WorkflowTaskSession, workflow_live_state,
+};
 use kangentic_ui_workflows::workflow_progress::{ProgressCounts, progress_shape};
 use kangentic_ui_workflows::workflow_run_span::{
     is_run_span_counting, row_clock, run_span_ms, shown_pause_at,
 };
 use kangentic_ui_workflows::workflow_strip::{CurrentStepStyle, WorkflowStepTrack};
-use kangentic_ui_workflows::workflow_text::{counts_line, progress_bar_title, progress_text, tasks_text};
+use kangentic_ui_workflows::workflow_text::{
+    counts_line, progress_bar_title, progress_text, tasks_text,
+};
 use kangentic_ui_workflows::workflow_track::track_stops;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -189,8 +196,8 @@ fn line(blocker: &str, blocked: &str, waypoints: &[(f64, f64)]) -> LaidOutEdge {
 
 #[test]
 fn auto_layout_knows_what_moves() {
-    let start =
-        [("a", 0.0, 0.0), ("b", 352.0, 10.5), ("c", 704.0, 0.0)].map(|(key, x, y)| (key, Point { x, y }));
+    let start = [("a", 0.0, 0.0), ("b", 352.0, 10.5), ("c", 704.0, 0.0)]
+        .map(|(key, x, y)| (key, Point { x, y }));
     let before = [
         line("a", "b", &[]),
         line("b", "c", &[]),
@@ -376,7 +383,8 @@ fn a_track_goes_from_to_do_to_done() {
 fn a_card_of_the_board_shows_its_step_as_a_bar() {
     for case in cases("step-track-bar") {
         let steps: Rc<Vec<WorkflowRouteStep>> = Rc::new(case.argument(0));
-        let ends: Option<Rc<WorkflowBoardEnds>> = case.argument::<Option<WorkflowBoardEnds>>(1).map(Rc::new);
+        let ends: Option<Rc<WorkflowBoardEnds>> =
+            case.argument::<Option<WorkflowBoardEnds>>(1).map(Rc::new);
         let place: WorkflowTaskPlace = case.argument(2);
         let html = dioxus_ssr::render_element(rsx! {
             WorkflowStepTrack { steps, ends, place, current_step: CurrentStepStyle::Bar }
@@ -412,7 +420,8 @@ fn the_cloud_says_what_the_updater_does() {
 #[test]
 fn a_screen_reader_hears_the_same() {
     for case in cases("aria-labels") {
-        let moved = ["left", "right", "up", "down", ""].map(|direction| moved_text(direction, 1234.0, -7.0));
+        let moved = ["left", "right", "up", "down", ""]
+            .map(|direction| moved_text(direction, 1234.0, -7.0));
         case.assert_returns(&json!({
             "on": node_description(false),
             "off": node_description(true),

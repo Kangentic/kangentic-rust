@@ -142,7 +142,11 @@ mod mac {
         let statistics = unsafe { statistics.assume_init() };
         // SAFETY: it takes one number and gives one.
         let page_bytes = u64::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).ok()?;
-        let pages = u64::from(statistics.free_count.saturating_sub(statistics.speculative_count));
+        let pages = u64::from(
+            statistics
+                .free_count
+                .saturating_sub(statistics.speculative_count),
+        );
         Some(pages * page_bytes)
     }
 }

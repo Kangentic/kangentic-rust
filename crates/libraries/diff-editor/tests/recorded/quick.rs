@@ -248,12 +248,20 @@ fn asks_for_a_line_as_monaco_does() {
         ("providers-on-a-mac", System::Mac),
     ] {
         for case in load(env!("CARGO_MANIFEST_DIR"), name) {
-            let mut page = Page::new(&case.argument::<String>(0), &case.argument::<Size>(1), system);
+            let mut page = Page::new(
+                &case.argument::<String>(0),
+                &case.argument::<Size>(1),
+                system,
+            );
             page.quick.ask_for_line(&page.text);
             page.is_in = true;
             page.draw("");
             let kind = |page: &Page| {
-                let rows = page.quick.rows_markup(system).matches("role=\"option\"").count();
+                let rows = page
+                    .quick
+                    .rows_markup(system)
+                    .matches("role=\"option\"")
+                    .count();
                 (page.quick.button().is_some(), rows)
             };
             let mut kinds = vec![kind(&page)];

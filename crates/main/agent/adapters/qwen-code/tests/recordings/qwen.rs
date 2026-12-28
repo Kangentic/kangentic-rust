@@ -66,13 +66,20 @@ fn reads_a_terminal() {
     let none: IdentifyRejectedHomeSettings = Arc::new(|_, _| None);
     for case in load("qwen-startup") {
         let output: String = case.argument(0);
-        case.assert_returns(&identify_user_setup_failure(&output, "/settings.json", &none));
+        case.assert_returns(&identify_user_setup_failure(
+            &output,
+            "/settings.json",
+            &none,
+        ));
     }
     for case in load("qwen-idle") {
         case.assert_returns(&shows_idle_prompt(&case.argument::<String>(0)));
     }
     for case in load("qwen-cleanup") {
-        case.assert_returns(&clean_qwen_transcript(&case.argument::<String>(0), &Cleanup));
+        case.assert_returns(&clean_qwen_transcript(
+            &case.argument::<String>(0),
+            &Cleanup,
+        ));
     }
 }
 

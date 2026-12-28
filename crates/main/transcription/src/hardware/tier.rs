@@ -1,6 +1,8 @@
 //! Which class of engine a computer can run.
 
-use kangentic_shared_types::{DictationEngineTier, DictationHardwareProfile, DictationHardwareProfileGpu};
+use kangentic_shared_types::{
+    DictationEngineTier, DictationHardwareProfile, DictationHardwareProfileGpu,
+};
 
 /// Maps a computer to a tier, from its cores, its memory and a known GPU. AVX2 does not count:
 /// Windows and macOS do not say whether they have it.

@@ -40,8 +40,13 @@ impl Databases for AppDatabases {
         self.open_project(project_id).map(held)
     }
 
-    fn peek(&self, project_id: &str, read: &mut dyn FnMut(&Connection) -> Result<()>) -> Result<()> {
-        self.peek_project(project_id, read).map(Option::unwrap_or_default)
+    fn peek(
+        &self,
+        project_id: &str,
+        read: &mut dyn FnMut(&Connection) -> Result<()>,
+    ) -> Result<()> {
+        self.peek_project(project_id, read)
+            .map(Option::unwrap_or_default)
     }
 }
 
@@ -51,7 +56,8 @@ impl Branches for Git {
         worktree_path: &'a str,
         base_branch: &'a str,
     ) -> LocalBoxFuture<'a, Option<WorktreeWork>> {
-        self.read_worktree_work(worktree_path, base_branch).boxed_local()
+        self.read_worktree_work(worktree_path, base_branch)
+            .boxed_local()
     }
 }
 

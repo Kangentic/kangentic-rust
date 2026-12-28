@@ -64,7 +64,9 @@ pub(super) fn wait(one: Weak<dyn Waiting>) -> Result<(), Error> {
 fn new_queue() -> Result<Queue, Error> {
     let channel = MessageChannel::new()?;
     let run = Closure::<dyn FnMut()>::new(run);
-    channel.port1().set_onmessage(Some(run.as_ref().unchecked_ref()));
+    channel
+        .port1()
+        .set_onmessage(Some(run.as_ref().unchecked_ref()));
     Ok(Queue {
         waiting: VecDeque::new(),
         is_asked: false,

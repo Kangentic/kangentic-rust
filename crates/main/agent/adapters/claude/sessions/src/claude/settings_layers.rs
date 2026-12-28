@@ -19,7 +19,9 @@ pub(super) fn spread(value: Option<&Value>) -> Record {
         Some(Value::Object(members)) => members.clone(),
         Some(value) => {
             let items = items_of(value).unwrap_or_default().into_iter().enumerate();
-            items.map(|(index, item)| (index.to_string(), item)).collect()
+            items
+                .map(|(index, item)| (index.to_string(), item))
+                .collect()
         }
         None => Record::new(),
     }
@@ -29,7 +31,11 @@ pub(super) fn spread(value: Option<&Value>) -> Record {
 pub(super) fn items_of(value: &Value) -> Option<Vec<Value>> {
     match value {
         Value::Array(items) => Some(items.clone()),
-        Value::String(text) => Some(text.chars().map(|letter| letter.to_string().into()).collect()),
+        Value::String(text) => Some(
+            text.chars()
+                .map(|letter| letter.to_string().into())
+                .collect(),
+        ),
         _ => None,
     }
 }
@@ -107,7 +113,9 @@ pub(super) fn with_local_settings(base: Record, local: Record) -> Record {
     };
     let mut merged = overlay_layer(&below, above);
     merged.insert("hooks".to_owned(), Value::Object(hooks));
-    if let Some(permissions) = merge_permissions(base_permissions.as_ref(), local_permissions.as_ref()) {
+    if let Some(permissions) =
+        merge_permissions(base_permissions.as_ref(), local_permissions.as_ref())
+    {
         merged.insert("permissions".to_owned(), Value::Object(permissions));
     }
     merged
@@ -116,7 +124,8 @@ pub(super) fn with_local_settings(base: Record, local: Record) -> Record {
 /// The settings with what the user allowed in a worktree while an agent ran there.
 pub(super) fn with_granted_permissions(mut settings: Record, granted: Option<&Value>) -> Record {
     let granted = truthy(granted);
-    let merged = granted.and_then(|granted| merge_permissions(settings.get("permissions"), Some(granted)));
+    let merged =
+        granted.and_then(|granted| merge_permissions(settings.get("permissions"), Some(granted)));
     if let Some(permissions) = merged {
         settings.insert("permissions".to_owned(), Value::Object(permissions));
     }

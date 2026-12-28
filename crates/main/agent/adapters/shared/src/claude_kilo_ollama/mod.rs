@@ -16,7 +16,9 @@ pub fn held<T>(state: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// Does work that waits for the disk on a thread for that.
-pub async fn blocking<Answer: Send + 'static>(work: impl FnOnce() -> Answer + Send + 'static) -> Answer {
+pub async fn blocking<Answer: Send + 'static>(
+    work: impl FnOnce() -> Answer + Send + 'static,
+) -> Answer {
     answer_of(tokio::task::spawn_blocking(work)).await
 }
 

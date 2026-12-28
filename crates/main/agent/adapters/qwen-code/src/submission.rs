@@ -5,7 +5,9 @@ use std::sync::{Mutex, PoisonError};
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target, place_identity};
-use kangentic_agent_launch::conversation::{SubmittedTextReader, TranscriptTailCache, UserTurnRecord};
+use kangentic_agent_launch::conversation::{
+    SubmittedTextReader, TranscriptTailCache, UserTurnRecord,
+};
 use kangentic_agent_launch::disk::{Disk, is_confirmed_missing};
 use kangentic_agent_launch::folders::{list_project_folders, no_folder_holds};
 use kangentic_shared_types::SubmissionContext;
@@ -99,7 +101,9 @@ pub fn extract_user_turn(line: &str) -> Option<UserTurnRecord> {
     }
     let parts = message.get("parts")?.as_array()?.iter();
     Some(UserTurnRecord {
-        text: parts.filter_map(|part| part.get("text")?.as_str()).collect(),
+        text: parts
+            .filter_map(|part| part.get("text")?.as_str())
+            .collect(),
         timestamp_ms: text("timestamp").and_then(js::parse_date),
     })
 }

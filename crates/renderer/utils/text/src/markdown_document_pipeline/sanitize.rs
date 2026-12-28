@@ -41,7 +41,11 @@ fn allowed_on(tag_name: &str) -> &'static [Allowed] {
         "blockquote" | "del" | "ins" | "q" => &[Any("cite")],
         "code" => &[LanguageClass(CLASS)],
         "div" => &[Any("itemScope"), Any("itemType")],
-        "dl" | "summary" | "table" => &[Any("ariaDescribedBy"), Any("ariaLabel"), Any("ariaLabelledBy")],
+        "dl" | "summary" | "table" => &[
+            Any("ariaDescribedBy"),
+            Any("ariaLabel"),
+            Any("ariaLabelledBy"),
+        ],
         "h2" => &[Text(CLASS, "sr-only")],
         "img" => &[
             Any("ariaDescribedBy"),
@@ -152,7 +156,8 @@ fn safe_properties(tag_name: &str, properties: Properties) -> Properties {
     if tag_name == "input" {
         safe.entry("disabled".to_owned())
             .or_insert(PropertyValue::Flag(true));
-        safe.entry("type".to_owned()).or_insert_with(|| "checkbox".into());
+        safe.entry("type".to_owned())
+            .or_insert_with(|| "checkbox".into());
     }
     safe
 }

@@ -57,7 +57,10 @@ pub struct Shipped {
 }
 
 fn shipped(from: Source, to: impl Into<String>) -> Shipped {
-    Shipped { from, to: to.into() }
+    Shipped {
+        from,
+        to: to.into(),
+    }
 }
 
 /// What a package for this system holds. `system` and `processor` are named as in `std::env::consts`.
@@ -76,7 +79,9 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
     // OpenCode loads its plugin as JavaScript, so these stay what the original ships.
     for plugin in ["kangentic-activity", "kangentic-activity-v2"] {
         files.push(shipped(
-            Source::Checkout(format!("src/main/agent/adapters/opencode/plugin/{plugin}.mjs")),
+            Source::Checkout(format!(
+                "src/main/agent/adapters/opencode/plugin/{plugin}.mjs"
+            )),
             format!("plugins/opencode/{plugin}.mjs"),
         ));
     }
@@ -226,7 +231,9 @@ pub fn libraries(name: &str) -> io::Result<Option<PathBuf>> {
 /// The folder of the libraries inside `node_modules`.
 fn npm_folder(name: &str, system: &str, processor: &str) -> Option<PathBuf> {
     let files = list(system, processor);
-    let library = files.iter().find(|file| Path::new(&file.to).starts_with(name))?;
+    let library = files
+        .iter()
+        .find(|file| Path::new(&file.to).starts_with(name))?;
     match &library.from {
         Source::Npm(file) => Some(Path::new(file).parent()?.to_path_buf()),
         _ => None,
@@ -273,7 +280,14 @@ mod tests {
             assert!(holds(&hook), "{hook}");
             // No plugin is at any of these places, so it answers with the one an installed app has.
             for name in [OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN] {
-                let plugin = resolve_plugin_script(&SystemFiles, platform, "/app", "/work", "opencode", name);
+                let plugin = resolve_plugin_script(
+                    &SystemFiles,
+                    platform,
+                    "/app",
+                    "/work",
+                    "opencode",
+                    name,
+                );
                 assert!(holds(&plugin), "{plugin}");
             }
             let viewer = kangentic_artifacts::server::ARTIFACT_VIEWER_FOLDER;
@@ -289,7 +303,10 @@ mod tests {
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let openers = [
             (SPEECH_FOLDER, "main/transcription/src/speech/sherpa.rs"),
-            (SEARCH_FOLDER, "main/retrieval/embedder/src/embedder/model.rs"),
+            (
+                SEARCH_FOLDER,
+                "main/retrieval/embedder/src/embedder/model.rs",
+            ),
         ];
         for (folder, opener) in openers {
             let source = std::fs::read_to_string(crates.join(opener)).unwrap();
@@ -301,7 +318,10 @@ mod tests {
                 let opened = names
                     .iter()
                     .filter(|name| source.contains(&format!("\"{name}\"")));
-                assert!(opened.count() > 0, "{system}: {opener} opens none of {names:?}");
+                assert!(
+                    opened.count() > 0,
+                    "{system}: {opener} opens none of {names:?}"
+                );
             }
         }
     }
@@ -354,7 +374,11 @@ mod tests {
     fn goes_without_search_only_where_the_original_does() {
         let gaps = include_str!("../../../src/shared/retrieval/embedding-runtime-gaps.json");
         let gaps: Vec<String> = serde_json::from_str(gaps).unwrap();
-        for (system, node_system) in [("windows", "win32"), ("macos", "darwin"), ("linux", "linux")] {
+        for (system, node_system) in [
+            ("windows", "win32"),
+            ("macos", "darwin"),
+            ("linux", "linux"),
+        ] {
             for (processor, node_processor) in [("x86_64", "x64"), ("aarch64", "arm64")] {
                 let files = list(system, processor);
                 let has_search = files.iter().any(|file| file.to.starts_with(SEARCH_FOLDER));
@@ -391,9 +415,16 @@ mod tests {
         let place = place.display().to_string().replace('\\', "/");
         assert!(script.contains(&format!("sandbox={place}\n")), "{place}");
         assert!(places("linux").contains(&"/app/chromium/chrome-sandbox".to_owned()));
-        assert!(!places("windows").iter().any(|place| place.contains("chromium")));
+        assert!(
+            !places("windows")
+                .iter()
+                .any(|place| place.contains("chromium"))
+        );
         let settings = include_str!("../tauri.linux.conf.json");
-        assert_eq!(settings.matches("installer/sandbox-of-chromium.sh").count(), 2);
+        assert_eq!(
+            settings.matches("installer/sandbox-of-chromium.sh").count(),
+            2
+        );
     }
 
     /// The deb owns its folders itself. The rpm owns only the first one, so a script takes the others away.
@@ -423,7 +454,8 @@ mod tests {
 
     #[test]
     fn knows_the_folder_of_each_system() {
-        let folder = |program: &str, system| folder(Path::new(program), system).display().to_string();
+        let folder =
+            |program: &str, system| folder(Path::new(program), system).display().to_string();
         let slashes = |path: String| path.replace('\\', "/");
         let installed = "/Users/dev/Applications/KangenticPort.app/Contents";
         assert_eq!(

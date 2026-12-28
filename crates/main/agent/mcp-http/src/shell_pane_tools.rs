@@ -68,7 +68,12 @@ pub fn tail_shell_output(raw_output: &str, line_count: usize, is_cut: bool) -> S
 }
 
 /// The caller comes from the request's address, so an agent reads only the shell beside it.
-pub fn register(tools: &mut Toolbox, panes: Arc<dyn ShellPanes>, project_id: &str, caller: &McpCaller) {
+pub fn register(
+    tools: &mut Toolbox,
+    panes: Arc<dyn ShellPanes>,
+    project_id: &str,
+    caller: &McpCaller,
+) {
     let owner = shell_owner_of_caller(caller);
     let project_id = project_id.to_owned();
     tools.add(

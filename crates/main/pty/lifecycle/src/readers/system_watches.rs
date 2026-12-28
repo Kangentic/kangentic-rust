@@ -10,7 +10,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
-use notify::{Config, Event, EventKindMask, RecommendedWatcher, RecursiveMode, WatchPathConfig, Watcher};
+use notify::{
+    Config, Event, EventKindMask, RecommendedWatcher, RecursiveMode, WatchPathConfig, Watcher,
+};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::file_watcher::{FileWatches, WatchEvent};
@@ -100,7 +102,8 @@ impl Watches {
             },
             config,
         )?;
-        self.tasks.spawn(Box::pin(deliver(self.this.clone(), events)));
+        self.tasks
+            .spawn(Box::pin(deliver(self.this.clone(), events)));
         Ok(watcher)
     }
 
@@ -122,10 +125,12 @@ impl Watches {
             listener: self.next_number(),
         };
         let mut paths = self.paths.borrow_mut();
-        let watched = paths.entry(path.to_path_buf()).or_insert_with(|| WatchedPath {
-            number,
-            listeners: BTreeMap::new(),
-        });
+        let watched = paths
+            .entry(path.to_path_buf())
+            .or_insert_with(|| WatchedPath {
+                number,
+                listeners: BTreeMap::new(),
+            });
         watched.listeners.insert(listening.listener, listener);
         Ok(Box::new(listening))
     }
@@ -156,7 +161,12 @@ impl Watches {
             .iter()
             .filter(|(_, watched)| number.is_none_or(|number| number == watched.number));
         concerned
-            .flat_map(|(path, watched)| watched.listeners.keys().map(|listener| (path.clone(), *listener)))
+            .flat_map(|(path, watched)| {
+                watched
+                    .listeners
+                    .keys()
+                    .map(|listener| (path.clone(), *listener))
+            })
             .collect()
     }
 
@@ -205,7 +215,9 @@ impl Watches {
             }
             Ok(event) => {
                 for path in &event.paths {
-                    let entry = path.file_name().map(|name| name.to_string_lossy().into_owned());
+                    let entry = path
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned());
                     self.tell(event.user_data(), &WatchEvent::Changed(entry));
                 }
                 if event.kind.is_remove()
@@ -223,7 +235,9 @@ impl Watches {
 
 async fn deliver(watches: Weak<Watches>, mut events: UnboundedReceiver<notify::Result<Event>>) {
     while let Some(event) = events.recv().await {
-        let Some(watches) = watches.upgrade() else { return };
+        let Some(watches) = watches.upgrade() else {
+            return;
+        };
         watches.on_event(event);
     }
 }

@@ -14,7 +14,9 @@ use crate::app::BranchReadError;
 use crate::artifact_params::parse_artifact_inputs;
 use crate::attachments::{add_attachments, attachments_of_call};
 use crate::background::start;
-use crate::backlog::{BACKLOG_DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, create_backlog_task, cut_text};
+use crate::backlog::{
+    BACKLOG_DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, create_backlog_task, cut_text,
+};
 use crate::column_resolver::{ColumnChoice, resolve_column};
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
@@ -40,10 +42,14 @@ async fn check_branch(context: &CommandContext, branch: &str) -> Result<String> 
             "Cannot create this task: branch '{branch}' is already checked out at {path}. Git allows a branch in only one working tree at a time, so this task's worktree could not be created and its agent would never start. No task was created. Retrying this same call will fail identically: if you can free that branch, check out a different branch in {path} and re-run, otherwise stop and tell the user that {path} is holding '{branch}' and has to move off it before this task can run. Use a different branchName only if this task's work is not actually on that branch."
         )),
         Err(error) => {
-            tracing::warn!("[create_task] Could not check whether branch \"{branch}\" is in use: {error}");
+            tracing::warn!(
+                "[create_task] Could not check whether branch \"{branch}\" is in use: {error}"
+            );
             Ok(match error {
                 BranchReadError::HostUnavailable(reason) => {
-                    format!(" Branch '{branch}' was not checked against the host's worktrees: {reason}")
+                    format!(
+                        " Branch '{branch}' was not checked against the host's worktrees: {reason}"
+                    )
                 }
                 BranchReadError::Failed(_) => String::new(),
             })
@@ -51,7 +57,10 @@ async fn check_branch(context: &CommandContext, branch: &str) -> Result<String> 
     }
 }
 
-pub(crate) async fn create_task(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn create_task(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let title = cut_text(params.value("title"), TITLE_MAX_LENGTH);
     let description = params
         .value("description")
@@ -107,7 +116,10 @@ pub(crate) async fn create_task(params: Params<'_>, context: &CommandContext) ->
 
     let mut input = new_task(title, description, column.id.clone());
     input.base_branch = filled("baseBranch");
-    input.use_worktree = params.value("useWorktree").and_then(Value::as_bool).map(Some);
+    input.use_worktree = params
+        .value("useWorktree")
+        .and_then(Value::as_bool)
+        .map(Some);
     input.custom_branch_name = branch_name.map(str::to_owned);
     input.labels = Some(labels.names).filter(|names| !names.is_empty());
     input.priority = priority;

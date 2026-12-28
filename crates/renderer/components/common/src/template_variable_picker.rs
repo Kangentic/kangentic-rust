@@ -1,6 +1,8 @@
 use dioxus::prelude::*;
 use kangentic_i18n::{Message, t};
-use kangentic_shared_domain::templates::{TaskTemplateContext, TaskTemplateVarInfo, template_vars_for};
+use kangentic_shared_domain::templates::{
+    TaskTemplateContext, TaskTemplateVarInfo, template_vars_for,
+};
 use kangentic_shared_types::StringEnum;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::BRACES;
@@ -61,7 +63,8 @@ pub fn TemplateVariablePicker(
     let button = use_element_ref();
     let menu = use_element_ref();
     let mut variables = variables.unwrap_or_else(|| {
-        let of_context = context.map(|context| template_vars_for(context).map(Into::into).collect());
+        let of_context =
+            context.map(|context| template_vars_for(context).map(Into::into).collect());
         of_context.unwrap_or_default()
     });
     variables.retain(|variable| !exclude.contains(&variable.name));

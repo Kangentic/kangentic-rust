@@ -19,7 +19,9 @@ async fn a_real_ssh_runs_a_command_and_carries_a_stream() {
     let host = std::env::var("PORT_TEST_SSH_HOST").unwrap_or_else(|_| "localhost".to_owned());
     let target = SshTarget {
         ssh_path: "ssh".to_owned(),
-        args: ["-T", "-o", "BatchMode=yes", &host].map(str::to_owned).to_vec(),
+        args: ["-T", "-o", "BatchMode=yes", &host]
+            .map(str::to_owned)
+            .to_vec(),
     };
     let env: ProgramEnv = Arc::new(|| std::env::vars().collect());
     // Every program here ends by itself once its input does, so none has to be stopped.

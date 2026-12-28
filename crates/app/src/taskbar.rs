@@ -19,7 +19,11 @@ mod tests {
     fn windows_knows_the_program_by_its_id() {
         name_process("com.kangentic.port.test").unwrap();
         // SAFETY: Windows gives a text that this process owns. It ends with the test.
-        let known = unsafe { GetCurrentProcessExplicitAppUserModelID().unwrap().to_string() };
+        let known = unsafe {
+            GetCurrentProcessExplicitAppUserModelID()
+                .unwrap()
+                .to_string()
+        };
         assert_eq!(known.unwrap(), "com.kangentic.port.test");
     }
 }

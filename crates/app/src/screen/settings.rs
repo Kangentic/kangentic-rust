@@ -18,7 +18,8 @@ use crate::dev::IS_DEV;
 
 impl OpenTabParts for Links {
     fn use_project_relocation(&self, onrelocated: Callback<Shared<Project>>) -> ProjectRelocation {
-        let moved = Rc::new(move |project: &Project| onrelocated.call(Shared::new(project.clone())));
+        let moved =
+            Rc::new(move |project: &Project| onrelocated.call(Shared::new(project.clone())));
         let relocation = use_project_relocation(Some(moved));
         ProjectRelocation {
             request_move: relocation.request_move,
@@ -26,7 +27,10 @@ impl OpenTabParts for Links {
         }
     }
 
-    fn use_project_board_prompt_files(&self, project_path: &str) -> Option<Shared<BoardPromptFiles>> {
+    fn use_project_board_prompt_files(
+        &self,
+        project_path: &str,
+    ) -> Option<Shared<BoardPromptFiles>> {
         let files = use_project_board_prompt_files(Some(project_path), true);
         // The tab takes another value for changed files, so one read stays one value.
         let mut kept = use_hook(|| CopyValue::new((None::<Rc<BoardPromptFiles>>, None)));

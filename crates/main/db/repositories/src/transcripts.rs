@@ -95,7 +95,8 @@ impl<'a> TranscriptRepository<'a> {
             .as_ref()
             .map(|[_, created_at, updated_at]| [created_at.as_str(), updated_at.as_str()]);
         let (condition, values) = pieces_of(session_id, times);
-        let sql = format!("SELECT text FROM session_transcript_chunks WHERE {condition} ORDER BY seq");
+        let sql =
+            format!("SELECT text FROM session_transcript_chunks WHERE {condition} ORDER BY seq");
         let pieces: Vec<String> = column_of_all(self.connection, &sql, params_from_iter(values))?;
         if oldest.is_none() && pieces.is_empty() {
             return Ok(None);
@@ -108,7 +109,11 @@ impl<'a> TranscriptRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn get_transcript_tail(&self, session_id: &str, max_chars: usize) -> Result<Option<TranscriptTail>> {
+    pub fn get_transcript_tail(
+        &self,
+        session_id: &str,
+        max_chars: usize,
+    ) -> Result<Option<TranscriptTail>> {
         let legacy = self.legacy(session_id)?;
         let (condition, values) = pieces_of(session_id, legacy.as_ref().map(Legacy::times));
         let sql = format!(
@@ -126,19 +131,25 @@ impl<'a> TranscriptRepository<'a> {
             })
         })?;
         // The sums always give one row, so only an empty transcript ends here.
-        let Some(totals) = totals.filter(|totals| totals.pieces > Number::ZERO || legacy.is_some()) else {
+        let Some(totals) = totals.filter(|totals| totals.pieces > Number::ZERO || legacy.is_some())
+        else {
             return Ok(None);
         };
 
         let (mut text, collected) = self.newest_pieces(condition, &values, max_chars)?;
-        if collected < max_chars && legacy.as_ref().is_some_and(|legacy| legacy.chars > Number::ZERO) {
+        if collected < max_chars
+            && legacy
+                .as_ref()
+                .is_some_and(|legacy| legacy.chars > Number::ZERO)
+        {
             // KEPT BUG: SQLite counts characters where the newer table counts UTF-16 units, so this can be longer
             // than what is missing, and `full_length` adds the two.
             let missing = Number::from(max_chars - collected).get();
             let sql = "SELECT substr(transcript, ?) FROM session_transcripts WHERE session_id = ?";
-            let older: Option<String> = first(self.connection, sql, params![-missing, session_id], |row| {
-                at(row, 0)
-            })?;
+            let older: Option<String> =
+                first(self.connection, sql, params![-missing, session_id], |row| {
+                    at(row, 0)
+                })?;
             text.insert_str(0, &older.unwrap_or_default());
         }
         let mut answer = TranscriptTail {
@@ -164,16 +175,27 @@ impl<'a> TranscriptRepository<'a> {
     pub fn get_size_bytes(&self, session_id: &str) -> Result<Number> {
         let legacy = self.legacy(session_id)?;
         let (condition, values) = pieces_of(session_id, legacy.as_ref().map(Legacy::times));
-        let sql = format!("SELECT COALESCE(SUM(bytes), 0) FROM session_transcript_chunks WHERE {condition}");
+        let sql = format!(
+            "SELECT COALESCE(SUM(bytes), 0) FROM session_transcript_chunks WHERE {condition}"
+        );
         let pieces: Option<Number> =
-            first(self.connection, &sql, params_from_iter(values), |row| at(row, 0))?;
+            first(self.connection, &sql, params_from_iter(values), |row| {
+                at(row, 0)
+            })?;
         let older = legacy.map_or(Number::ZERO, |legacy| legacy.size_bytes);
         Ok(pieces.unwrap_or(Number::ZERO) + older)
     }
 
     /// The newest pieces that together have at least `max_chars` units, and how many units they have.
-    fn newest_pieces(&self, condition: &str, values: &[&str], max_chars: usize) -> Result<(String, usize)> {
-        let sql = format!("SELECT text FROM session_transcript_chunks WHERE {condition} ORDER BY seq DESC");
+    fn newest_pieces(
+        &self,
+        condition: &str,
+        values: &[&str],
+        max_chars: usize,
+    ) -> Result<(String, usize)> {
+        let sql = format!(
+            "SELECT text FROM session_transcript_chunks WHERE {condition} ORDER BY seq DESC"
+        );
         let mut statement = self.connection.prepare_cached(&sql)?;
         let mut rows = statement.query(params_from_iter(values))?;
         let mut newest_first: Vec<String> = Vec::new();
@@ -204,7 +226,10 @@ impl<'a> TranscriptRepository<'a> {
 
 /// The condition for a session's pieces, with its values. While the older row is there, the pieces already cut
 /// from it are left out: they have a negative `seq` and one of its two times.
-fn pieces_of<'a>(session_id: &'a str, legacy_times: Option<[&'a str; 2]>) -> (&'static str, Vec<&'a str>) {
+fn pieces_of<'a>(
+    session_id: &'a str,
+    legacy_times: Option<[&'a str; 2]>,
+) -> (&'static str, Vec<&'a str>) {
     match legacy_times {
         None => ("session_id = ?", vec![session_id]),
         Some([created_at, updated_at]) => (

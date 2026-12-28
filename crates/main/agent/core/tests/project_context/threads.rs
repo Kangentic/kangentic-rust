@@ -60,7 +60,12 @@ impl ToolCommands for Echo {
         if command == HANGS {
             return Box::pin(std::future::pending());
         }
-        told(json!([project.project_path(), command, params, facts.task_id]))
+        told(json!([
+            project.project_path(),
+            command,
+            params,
+            facts.task_id
+        ]))
     }
 
     fn local_artifacts_move_refusal(
@@ -88,11 +93,16 @@ impl ToolCommands for Echo {
 }
 
 /// The app's thread. It ends when it is told to, or when nobody can hand it work any more.
-fn serve_on_a_thread(work: AppThreadWork, commands: &Echo) -> (oneshot::Sender<()>, JoinHandle<ThreadId>) {
+fn serve_on_a_thread(
+    work: AppThreadWork,
+    commands: &Echo,
+) -> (oneshot::Sender<()>, JoinHandle<ThreadId>) {
     let (stop, stopped) = oneshot::channel::<()>();
     let commands = commands.clone();
     let thread = std::thread::spawn(move || {
-        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
         LocalSet::new().block_on(&runtime, async {
             let app = ContextApp {
                 commands: Rc::new(commands),
@@ -116,7 +126,9 @@ struct Setup {
 }
 
 /// Contexts over databases of their own, in a folder that goes with the last value.
-pub fn contexts_of(projects: Arc<dyn Projects>) -> (ToolContexts, AppThreadWork, tempfile::TempDir) {
+pub fn contexts_of(
+    projects: Arc<dyn Projects>,
+) -> (ToolContexts, AppThreadWork, tempfile::TempDir) {
     let root = tempfile::tempdir().unwrap();
     let text = |name: &str| root.path().join(name).to_string_lossy().into_owned();
     let paths = AppPaths::new(&LaunchEnvironment {
@@ -178,7 +190,11 @@ async fn a_command_runs_on_the_thread_of_the_app() {
         ..
     } = setup();
     let (stop, app) = serve_on_a_thread(work, &commands);
-    assert!(context.run("unknown", Map::new(), CallFacts::default()).is_none());
+    assert!(
+        context
+            .run("unknown", Map::new(), CallFacts::default())
+            .is_none()
+    );
 
     let ran = in_time(call_tool(&*context, "create_task")).await.unwrap();
     assert_eq!(
@@ -244,7 +260,9 @@ async fn an_app_that_ends_answers_every_call_with_an_error() {
 #[test]
 fn what_answers_at_once_never_waits_for_the_app() {
     let Setup {
-        context, work: _work, ..
+        context,
+        work: _work,
+        ..
     } = setup();
     let mut names = Vec::new();
     context
@@ -274,5 +292,8 @@ fn what_answers_at_once_never_waits_for_the_app() {
     ] {
         assert_eq!(context.column_with_agent_state("Review", state), shown);
     }
-    assert_eq!(context.agent_paths().to_agent("/work/p1/src"), "/work/p1/src");
+    assert_eq!(
+        context.agent_paths().to_agent("/work/p1/src"),
+        "/work/p1/src"
+    );
 }

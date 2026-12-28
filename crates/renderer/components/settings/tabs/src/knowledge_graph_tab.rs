@@ -4,13 +4,17 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::knowledge_graph::{GetStatus, RebuildIndex, RebuildPlan};
+use kangentic_artifact_viewer::bridge::messages::knowledge_graph::{
+    GetStatus, RebuildIndex, RebuildPlan,
+};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::{
     AgentJob, agent_job_choice, answer_setup_gap, task_summaries_on,
 };
-use kangentic_shared_content::retrieval::embedding_models::{EMBEDDING_MODELS, resolve_embedding_model};
+use kangentic_shared_content::retrieval::embedding_models::{
+    EMBEDDING_MODELS, resolve_embedding_model,
+};
 use kangentic_shared_content::retrieval::task_summaries::SUMMARY_BATCH_SIZE;
 use kangentic_shared_domain::dictation::license_links;
 use kangentic_shared_types::{
@@ -30,17 +34,19 @@ use kangentic_ui_settings_panel::app::use_stats_accounts_app;
 use kangentic_ui_settings_panel::setting_props;
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
 use kangentic_ui_settings_panel::settings::settings_card::{
-    CardChoiceRow, CardLink, CardLinkRow, CardSource, CardSourceList, CardSourceToggle, CardStatusRow,
-    CardStatusTone, CardTile, SettingsCard,
+    CardChoiceRow, CardLink, CardLinkRow, CardSource, CardSourceList, CardSourceToggle,
+    CardStatusRow, CardStatusTone, CardTile, SettingsCard,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 
-use crate::answer_agent_rows::{AnswerAgentChoice, AnswerAgentPatch, AnswerAgentRows, AnswerAgentSettings};
+use crate::answer_agent_rows::{
+    AnswerAgentChoice, AnswerAgentPatch, AnswerAgentRows, AnswerAgentSettings,
+};
 use crate::app::use_settings_tabs_app;
 use crate::index_sources::{
-    SourceRequirementInput, SourceRequirements, always_on_line, code_info, code_line, source_requirements,
-    summaries_info, summaries_line,
+    SourceRequirementInput, SourceRequirements, always_on_line, code_info, code_line,
+    source_requirements, summaries_info, summaries_line,
 };
 use crate::tile::{change, choice, glyph, ids, saves, tile};
 use crate::toast::failure_toast;
@@ -81,7 +87,11 @@ fn semantic_platform_note(status: &KnowledgeGraphStatus) -> Option<String> {
     }
 }
 
-fn option_with_id<Of>(value: impl Into<Of>, label: String, test_id: String) -> SegmentedControlOption<Of> {
+fn option_with_id<Of>(
+    value: impl Into<Of>,
+    label: String,
+    test_id: String,
+) -> SegmentedControlOption<Of> {
     SegmentedControlOption {
         test_id: Some(test_id),
         ..choice(value, label, None)
@@ -89,7 +99,10 @@ fn option_with_id<Of>(value: impl Into<Of>, label: String, test_id: String) -> S
 }
 
 /// The status, asked for again and again while the index is on.
-fn use_polled_status(indexing_enabled: bool, semantic_enabled: bool) -> Option<Shared<KnowledgeGraphStatus>> {
+fn use_polled_status(
+    indexing_enabled: bool,
+    semantic_enabled: bool,
+) -> Option<Shared<KnowledgeGraphStatus>> {
     let core = use_core();
     let mut status = use_signal(|| None::<Shared<KnowledgeGraphStatus>>);
     use_effect_on(
@@ -132,15 +145,19 @@ pub fn KnowledgeGraphTab(global_config: Shared<AppConfig>) -> Element {
     let update_global = use_scoped_update(SettingScope::Global);
     let computer = use_settings_tabs_app().computer.clone();
     let config = global_config.knowledge_graph.as_ref();
-    let indexing_enabled = config.and_then(|config| config.indexing_enabled).unwrap_or(true);
+    let indexing_enabled = config
+        .and_then(|config| config.indexing_enabled)
+        .unwrap_or(true);
     let supported = computer.knowledge_graph_supported();
     let semantic_enabled = computer.knowledge_graph_on(config);
-    let embedding_model = resolve_embedding_model(config.and_then(|config| config.local_model.as_deref()));
+    let embedding_model =
+        resolve_embedding_model(config.and_then(|config| config.local_model.as_deref()));
     let acceleration = config.and_then(|config| config.acceleration.clone());
     let acceleration = acceleration.unwrap_or_else(|| KnowledgeGraphAcceleration::Auto.into());
     let agents = use_store(app.configs.store(), |state| state.agent_list.clone());
-    let answers =
-        |agent: &&AgentDetectionInfo| agent.found && agent.supports_answer_from_context == Some(true);
+    let answers = |agent: &&AgentDetectionInfo| {
+        agent.found && agent.supports_answer_from_context == Some(true)
+    };
     let capable_agents: Vec<_> = agents.iter().filter(answers).cloned().collect();
     let summaries_on = task_summaries_on(config);
     let code_on = config.and_then(|config| config.source_code) != Some(false);
@@ -448,7 +465,11 @@ fn source_lines(
         CardSource {
             label: summaries.label,
             info: Some(summaries_info().show()),
-            toggle: switch(summaries_on, summaries.search_id, "knowledgeGraph.taskSummaries"),
+            toggle: switch(
+                summaries_on,
+                summaries.search_id,
+                "knowledgeGraph.taskSummaries",
+            ),
             test_id: Some("index-source-summaries".to_owned()),
             ..summaries_state.into()
         },
@@ -463,7 +484,10 @@ fn source_lines(
 }
 
 #[component]
-fn EmbeddingModelStatus(model: KnowledgeGraphModelStatus, active_backend: Option<String>) -> Element {
+fn EmbeddingModelStatus(
+    model: KnowledgeGraphModelStatus,
+    active_backend: Option<String>,
+) -> Element {
     let name = model.display_name;
     match model.state {
         KnowledgeGraphModelState::Ready => {

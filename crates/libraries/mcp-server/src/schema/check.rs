@@ -6,7 +6,9 @@ use url::Url;
 
 use super::{Check, Kind, Rest, Rule, Schema};
 use crate::issue::{After, Issue, Step};
-use crate::javascript::{MAX_SAFE_INTEGER, is_prototype_key, number_of, object, same_primitive, trim};
+use crate::javascript::{
+    MAX_SAFE_INTEGER, is_prototype_key, number_of, object, same_primitive, trim,
+};
 
 /// What a schema made of a value. `None` is JavaScript's `undefined`.
 pub(super) struct Outcome {
@@ -146,16 +148,27 @@ impl Schema {
             | (Kind::String, Some(Value::String(_)))
             | (Kind::Number, Some(Value::Number(_)))
             | (Kind::Boolean, Some(Value::Bool(_)))
-            | (Kind::AnyObject, Some(Value::Array(_) | Value::Object(_))) => Outcome::fits(input.cloned()),
+            | (Kind::AnyObject, Some(Value::Array(_) | Value::Object(_))) => {
+                Outcome::fits(input.cloned())
+            }
             (Kind::String, _) => self.wrong_type("string", input),
             (Kind::Number, _) => self.wrong_type("number", input),
             (Kind::Boolean, _) => self.wrong_type("boolean", input),
             (Kind::AnyObject, _) => {
                 let facts = object([("code", Value::from("custom"))]);
-                Outcome::fails(input, self.issue(facts, "Invalid input".to_owned(), After::GoOn))
+                Outcome::fails(
+                    input,
+                    self.issue(facts, "Invalid input".to_owned(), After::GoOn),
+                )
             }
             (Kind::Values { allowed, .. }, _) => self.parse_values(allowed, input),
-            (Kind::Array { element, issue_limit }, Some(Value::Array(items))) => {
+            (
+                Kind::Array {
+                    element,
+                    issue_limit,
+                },
+                Some(Value::Array(items)),
+            ) => {
                 let mut outcome = Outcome::fits(None);
                 let mut cleaned = Vec::with_capacity(items.len());
                 for (index, item) in items.iter().enumerate() {
@@ -184,7 +197,9 @@ impl Schema {
                 Some(Value::Object(members)),
             ) => {
                 let mut outcome = match &key.kind {
-                    Kind::Values { allowed, .. } => self.parse_closed_record(allowed, value, members),
+                    Kind::Values { allowed, .. } => {
+                        self.parse_closed_record(allowed, value, members)
+                    }
                     _ => self.parse_open_record(key, value, members, *issue_limit),
                 };
                 stop_at_limit(&mut outcome, *issue_limit);
@@ -201,7 +216,9 @@ impl Schema {
             }
             (Kind::Nullable(_), Some(Value::Null)) => Outcome::fits(Some(Value::Null)),
             (Kind::Default(_, value), None) => Outcome::fits(Some(value.clone())),
-            (Kind::Optional(inner) | Kind::Nullable(inner) | Kind::Default(inner, _), _) => inner.run(input),
+            (Kind::Optional(inner) | Kind::Nullable(inner) | Kind::Default(inner, _), _) => {
+                inner.run(input)
+            }
             (Kind::Catch(inner, value), _) => {
                 let result = inner.run(input);
                 Outcome::fits(if result.issues.is_empty() {
@@ -258,7 +275,8 @@ impl Schema {
                 let absent = schema.when_absent();
                 // Left out and allowed to be. A field that would put a value in its place, and failed to, is
                 // left out as well.
-                if schema.may_stay_absent() && (absent == Some(Absent::Allowed) || !result.issues.is_empty())
+                if schema.may_stay_absent()
+                    && (absent == Some(Absent::Allowed) || !result.issues.is_empty())
                 {
                     continue;
                 }
@@ -273,7 +291,8 @@ impl Schema {
                         result.issues.push(Issue {
                             facts,
                             path: Vec::new(),
-                            message: "Invalid input: expected nonoptional, received undefined".to_owned(),
+                            message: "Invalid input: expected nonoptional, received undefined"
+                                .to_owned(),
                             after: After::Stop,
                         });
                     }
@@ -358,7 +377,10 @@ impl Schema {
                 let facts = object([
                     ("code", Value::from("invalid_key")),
                     ("origin", Value::from("record")),
-                    ("issues", name_result.issues.iter().map(Issue::to_json).collect()),
+                    (
+                        "issues",
+                        name_result.issues.iter().map(Issue::to_json).collect(),
+                    ),
                 ]);
                 let issue = self.issue(facts, "Invalid key in record".to_owned(), After::Stop);
                 outcome.add_nested(step, vec![issue]);
@@ -399,7 +421,10 @@ impl Schema {
             .map(|result| result.issues.iter().map(Issue::to_json).collect::<Value>())
             .collect();
         let facts = object([("code", Value::from("invalid_union")), ("errors", errors)]);
-        Outcome::fails(input, self.issue(facts, "Invalid input".to_owned(), After::Stop))
+        Outcome::fails(
+            input,
+            self.issue(facts, "Invalid input".to_owned(), After::Stop),
+        )
     }
 
     /// A list over a limit that comes before every other check is refused unread.
@@ -419,7 +444,10 @@ impl Schema {
         for check in &self.checks {
             let is_length = check.rule.is_length();
             let skipped = if is_length {
-                outcome.issues.iter().any(|issue| issue.after == After::StopAll)
+                outcome
+                    .issues
+                    .iter()
+                    .any(|issue| issue.after == After::StopAll)
             } else {
                 is_aborted
             };
@@ -526,7 +554,10 @@ impl Schema {
             Rule::StartsWith(prefix) if !text.starts_with(prefix.as_str()) => {
                 let mut facts = format("starts_with");
                 facts.insert("prefix".to_owned(), Value::from(prefix.as_str()));
-                (facts, format!("Invalid string: must start with \"{prefix}\""))
+                (
+                    facts,
+                    format!("Invalid string: must start with \"{prefix}\""),
+                )
             }
             Rule::EndsWith(suffix) if !text.ends_with(suffix.as_str()) => {
                 let mut facts = format("ends_with");
@@ -557,10 +588,14 @@ impl Schema {
             Rule::Whole if number.abs() > MAX_SAFE_INTEGER => {
                 return Some(self.unsafe_integer(check, number > 0.0));
             }
-            Rule::AtLeast { bound, inclusive } if number < bound || (!inclusive && number <= bound) => {
+            Rule::AtLeast { bound, inclusive }
+                if number < bound || (!inclusive && number <= bound) =>
+            {
                 (true, bound, inclusive)
             }
-            Rule::AtMost { bound, inclusive } if number > bound || (!inclusive && number >= bound) => {
+            Rule::AtMost { bound, inclusive }
+                if number > bound || (!inclusive && number >= bound) =>
+            {
                 (false, bound, inclusive)
             }
             Rule::MultipleOf(step) if !is_multiple(number, step) => {

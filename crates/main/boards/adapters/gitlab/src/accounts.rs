@@ -25,7 +25,8 @@ use crate::site_service::{REQUEST_TIMEOUT, SiteService};
 
 const TOKEN_URL: &str = "https://gitlab.com/oauth/token";
 /// Kangentic's own, registered with GitLab. It is public.
-pub(super) const CLIENT_ID: &str = "1e2a6e0a14da5d8c8eaeff00263fa26fa8243ba1580d5653d38bd6ad83607e50";
+pub(super) const CLIENT_ID: &str =
+    "1e2a6e0a14da5d8c8eaeff00263fa26fa8243ba1580d5653d38bd6ad83607e50";
 /// Lets a token do everything the app does.
 pub(super) const SCOPE: &str = "api";
 /// `GITLAB_REFRESH_REDIRECT_URI`. GitLab takes any port of this computer.
@@ -157,7 +158,10 @@ impl SiteAccount for GitLabCredential {
     }
 
     async fn renew(self, accounts: &GitLabAccounts, _now: i64) -> Result<Self, BoardError> {
-        let refresh_token = self.refresh_token.as_ref().map_or("", |token| token.0.as_str());
+        let refresh_token = self
+            .refresh_token
+            .as_ref()
+            .map_or("", |token| token.0.as_str());
         let form = [
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh_token),
@@ -210,9 +214,11 @@ async fn post_form(
     let answer = fetch(http, request, REQUEST_TIMEOUT).await?;
     let body = answer.json().unwrap_or_default();
     let known = |key: &str| body[key].as_str().map(str::to_owned);
-    let (Some(access_token), Some(refresh_token), true) =
-        (known("access_token"), known("refresh_token"), answer.is_ok())
-    else {
+    let (Some(access_token), Some(refresh_token), true) = (
+        known("access_token"),
+        known("refresh_token"),
+        answer.is_ok(),
+    ) else {
         let said = known("error_description").or_else(|| known("error"));
         return Err(GITLAB.http_error(answer.status, said, None));
     };
@@ -346,7 +352,10 @@ async fn ask_scopes(
     let scopes = match client.token_scopes(credential.method).await {
         Ok(scopes) => scopes,
         Err(error) if is_expected_scopes_failure(&error) => {
-            tracing::warn!(error = error.name(), "[gitlab/scopes] token scopes unavailable");
+            tracing::warn!(
+                error = error.name(),
+                "[gitlab/scopes] token scopes unavailable"
+            );
             let at = accounts.clock.now_ms();
             lock(&accounts.memory.asked).insert(key, AskedScopes::Failed { at });
             return Ok(credential);
@@ -363,5 +372,8 @@ async fn ask_scopes(
         let scopes = scopes.clone();
         accounts.save(GitLabCredential { scopes, ..stored }).await?;
     }
-    Ok(GitLabCredential { scopes, ..credential })
+    Ok(GitLabCredential {
+        scopes,
+        ..credential
+    })
 }

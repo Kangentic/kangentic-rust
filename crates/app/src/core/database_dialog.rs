@@ -49,17 +49,19 @@ impl DialogWindows for OverTheMainWindow {
         _parent: Option<&()>,
         message: MessageBox,
     ) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let shown = self.link.ask::<usize>(WindowCall::ShowMessage(ShownMessage {
-            page: None,
-            is_error: true,
-            title: message.title.to_owned(),
-            message: message.message,
-            detail: message.detail,
-            buttons: message.buttons,
-            plain_buttons: true,
-            default_button: Some(message.default_button),
-            cancel_button: Some(message.cancel_button),
-        }));
+        let shown = self
+            .link
+            .ask::<usize>(WindowCall::ShowMessage(ShownMessage {
+                page: None,
+                is_error: true,
+                title: message.title.to_owned(),
+                message: message.message,
+                detail: message.detail,
+                buttons: message.buttons,
+                plain_buttons: true,
+                default_button: Some(message.default_button),
+                cancel_button: Some(message.cancel_button),
+            }));
         Ok(shown.await?)
     }
 

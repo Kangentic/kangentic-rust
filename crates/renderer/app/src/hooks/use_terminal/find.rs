@@ -10,8 +10,8 @@ use kangentic_artifact_viewer::bridge::messages::sessions::{CloseHistoryView, Op
 use kangentic_shared_types::HistoryViewOpenResult;
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_text::terminal_find::{
-    FindDirection, FindResults, TerminalBufferReach, TerminalFind, TerminalSearch, clear_terminal_find,
-    run_terminal_find,
+    FindDirection, FindResults, TerminalBufferReach, TerminalFind, TerminalSearch,
+    clear_terminal_find, run_terminal_find,
 };
 
 use super::TerminalPane;
@@ -101,7 +101,11 @@ impl TerminalPane {
         self.find.buffer_changes.tell(());
     }
 
-    async fn open_conversation(self: Rc<Self>, terminal: Rc<dyn PageTerminal>, session_id: String) -> bool {
+    async fn open_conversation(
+        self: Rc<Self>,
+        terminal: Rc<dyn PageTerminal>,
+        session_id: String,
+    ) -> bool {
         self.find.is_history_open.set(true);
         let opened = self.frame.ask(OpenHistoryView { session_id }).await;
         // A question that failed is one that did not open it.
@@ -109,7 +113,9 @@ impl TerminalPane {
             return true;
         }
         if self.find.is_history_open.replace(false) {
-            let is_same = self.terminal().is_some_and(|now| Rc::ptr_eq(&now, &terminal));
+            let is_same = self
+                .terminal()
+                .is_some_and(|now| Rc::ptr_eq(&now, &terminal));
             if is_same {
                 terminal.set_scrollback(TERMINAL_SCROLLBACK_LINES);
             }
@@ -147,7 +153,13 @@ impl TerminalFind for TerminalPane {
         };
         let background = self.background.borrow().clone();
         let warning_color = terminal.warning_color();
-        run_terminal_find(&*search, query, direction, &warning_color, Some(&background));
+        run_terminal_find(
+            &*search,
+            query,
+            direction,
+            &warning_color,
+            Some(&background),
+        );
         let mut kept = self.find.search.borrow_mut();
         if kept.is_none() {
             *kept = Some(search);
@@ -161,7 +173,9 @@ impl TerminalFind for TerminalPane {
         let terminal = self.terminal();
         let search = self.find.search.take();
         clear_terminal_find(
-            terminal.as_ref().map(|terminal| || terminal.clear_selection()),
+            terminal
+                .as_ref()
+                .map(|terminal| || terminal.clear_selection()),
             search,
         );
         if let Some(terminal) = terminal {
@@ -182,7 +196,9 @@ impl TerminalFind for TerminalPane {
     }
 
     fn open_history(&self) -> LocalBoxFuture<'static, bool> {
-        let terminal = self.terminal().filter(|terminal| terminal.place().is_alternate);
+        let terminal = self
+            .terminal()
+            .filter(|terminal| terminal.place().is_alternate);
         let (Some(pane), Some(terminal), Some(session_id)) =
             (self.itself.upgrade(), terminal, self.session_id())
         else {

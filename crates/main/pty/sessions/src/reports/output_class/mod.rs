@@ -32,7 +32,10 @@ macro_rules! pattern {
 use pattern;
 
 fn patterns(sources: &[&str]) -> Vec<JsRegex> {
-    sources.iter().map(|source| JsRegex::new(source, "")).collect()
+    sources
+        .iter()
+        .map(|source| JsRegex::new(source, ""))
+        .collect()
 }
 
 fn matches_any(shapes: &[JsRegex], line: &str) -> bool {
@@ -77,7 +80,8 @@ impl From<UserSetupFailure> for LaunchOutputClass {
     }
 }
 
-const CMD_UNRECOGNIZED_TERM: &str = r"^'([^']+)' is not recognized as an internal or external command";
+const CMD_UNRECOGNIZED_TERM: &str =
+    r"^'([^']+)' is not recognized as an internal or external command";
 const POWERSHELL_UNRECOGNIZED_TERM: &str = r"^[^:]+\s?: The term '([^']+)' is not recognized";
 const CMD_PATH_NOT_FOUND: &str = r"^The system cannot find the (?:path|file) specified";
 const CMD_NOT_A_PROGRAM: &str =
@@ -87,7 +91,8 @@ const CMD_FILE_IN_USE: &str =
 const CMD_ACCESS_DENIED: &str = r"^Access is denied\.$";
 const POWERSHELL_NOT_A_PROGRAM: &str = r"^(?:[^\s:]+: )?Program '[^']*' failed to run: .*The specified executable is not a valid application for this OS platform";
 const POWERSHELL_FILE_IN_USE: &str = r"^(?:[^\s:]+: )?Program '[^']*' failed to run: .*The process cannot access the file because it is being used by another process";
-const ZSH_COMMAND_NOT_FOUND: &str = r"^(?:[\w./-]*\/)?[a-z]*sh:\s(?:\d+:\s)?command not found:(?:\s*(\S.*))?";
+const ZSH_COMMAND_NOT_FOUND: &str =
+    r"^(?:[\w./-]*\/)?[a-z]*sh:\s(?:\d+:\s)?command not found:(?:\s*(\S.*))?";
 const SH_COMMAND_NOT_FOUND: &str =
     r"^(?:[\w./-]*\/)?[a-z]*sh:\s(?:line \d+:\s)?(?:\d+:\s)?([^:]+):\s(?:command )?not found$";
 const LINE_TOO_LONG: [&str; 2] = [
@@ -213,7 +218,9 @@ static OUTPUT_SHAPES: LazyLock<Vec<(LaunchOutputClass, Vec<JsRegex>)>> = LazyLoc
     ];
     let compiled = shapes.into_iter().map(|(class, sources)| {
         let shapes = match class {
-            Class::UnknownOption => unknown_option.map(|source| JsRegex::new(source, "i")).into(),
+            Class::UnknownOption => unknown_option
+                .map(|source| JsRegex::new(source, "i"))
+                .into(),
             _ => patterns(sources),
         };
         (class, shapes)
@@ -348,9 +355,14 @@ fn refuses_user_input(line: &str, typed: TypedInput<'_>) -> bool {
 
 /// Which lines are a refusal from before the agent's own command, such as of a profile that starts a program
 /// that is gone.
-fn startup_refusals_of(raw_scrollback: &str, lines: &[String], typed: TypedInput<'_>) -> HashSet<usize> {
-    let refuses_command =
-        |line: &str| refuses_foreign_term(line, typed) || matches_any(&STARTUP_PROGRAM_REFUSALS, line);
+fn startup_refusals_of(
+    raw_scrollback: &str,
+    lines: &[String],
+    typed: TypedInput<'_>,
+) -> HashSet<usize> {
+    let refuses_command = |line: &str| {
+        refuses_foreign_term(line, typed) || matches_any(&STARTUP_PROGRAM_REFUSALS, line)
+    };
     let mut refusals: HashSet<usize> = lines
         .iter()
         .enumerate()
@@ -431,7 +443,9 @@ pub fn launch_output_detail_tags(
             let lines = whole_tail_lines_of(raw_scrollback);
             let mut origin = origin_of(raw_scrollback);
             // The refusal is of what the user typed, and says nothing about the launch.
-            if origin.from == OtherFrom::Shell && lines.iter().any(|line| refuses_user_input(line, typed)) {
+            if origin.from == OtherFrom::Shell
+                && lines.iter().any(|line| refuses_user_input(line, typed))
+            {
                 origin = Origin::unknown(OtherUnknownBy::UserTyped);
             }
             add("other_from", origin.from.as_str());
@@ -454,7 +468,8 @@ pub fn launch_output_detail_tags(
             }
         }
         LaunchOutputClass::StartupScreen => {
-            if let Some(screen) = agent.and_then(|agent| agent.names_startup_screen(raw_scrollback)) {
+            if let Some(screen) = agent.and_then(|agent| agent.names_startup_screen(raw_scrollback))
+            {
                 add("startup_screen", screen.as_str());
             }
         }

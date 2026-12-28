@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use kangentic_accounts::usage::{
-    AccountUsageHost, AccountUsageRefresher, READ_BEFORE_RANKING_TIMEOUT, STARTUP_DELAY, USAGE_FRESH,
-    USAGE_REFRESH_INTERVAL, USAGE_STALE_FOR_RANKING, UsageRefreshScope, needs_read_before_ranking,
+    AccountUsageHost, AccountUsageRefresher, READ_BEFORE_RANKING_TIMEOUT, STARTUP_DELAY,
+    USAGE_FRESH, USAGE_REFRESH_INTERVAL, USAGE_STALE_FOR_RANKING, UsageRefreshScope,
+    needs_read_before_ranking,
 };
 use kangentic_agent_launch::accounts::{AnyError, PlanCheckError, PlanCheckFailure};
 use kangentic_config::outside::Later;
@@ -44,17 +45,19 @@ impl AccountUsageHost for World {
 
     fn refresh_usage(&self, account_id: &str) -> Later<Result<(), AnyError>> {
         let (facts, id) = (Arc::clone(&self.facts), account_id.to_owned());
-        self.outside.later(json!(["refreshUsage", account_id]), move || {
-            let mut facts = lock(&facts);
-            let now = Timestamp::from_millisecond(facts.now_ms).unwrap();
-            if let Some(row) = facts.accounts.iter_mut().find(|row| row["id"] == id) {
-                row["lastUsageAt"] = json!(format!("{now:.3}"));
-            }
-        })
+        self.outside
+            .later(json!(["refreshUsage", account_id]), move || {
+                let mut facts = lock(&facts);
+                let now = Timestamp::from_millisecond(facts.now_ms).unwrap();
+                if let Some(row) = facts.accounts.iter_mut().find(|row| row["id"] == id) {
+                    row["lastUsageAt"] = json!(format!("{now:.3}"));
+                }
+            })
     }
 
     fn refresh_identity(&self, account_id: &str) -> Later<Result<(), AnyError>> {
-        self.outside.later(json!(["refreshIdentity", account_id]), || ())
+        self.outside
+            .later(json!(["refreshIdentity", account_id]), || ())
     }
 
     fn check_home_identity(&self, account_id: &str) -> Later<Result<(), AnyError>> {
@@ -140,7 +143,10 @@ async fn run(accounts: Vec<Value>, steps: &[Value]) -> Vec<Value> {
             }));
         } else if let Some(account_id) = step["account"].as_str() {
             let mut facts = lock(&facts);
-            let row = facts.accounts.iter_mut().find(|row| row["id"] == account_id);
+            let row = facts
+                .accounts
+                .iter_mut()
+                .find(|row| row["id"] == account_id);
             assign(row.unwrap(), &step["is"]);
         } else if step.get("removeAll").is_some() {
             lock(&facts).accounts.clear();
@@ -166,7 +172,10 @@ fn reads_the_usage_as_the_original() {
         case.assert_returns(&replay(run(case.argument(0), &steps)));
     });
     each_case("needs-read-before-ranking", |case| {
-        case.assert_returns(&needs_read_before_ranking(&case.argument(0), case.argument(1)));
+        case.assert_returns(&needs_read_before_ranking(
+            &case.argument(0),
+            case.argument(1),
+        ));
     });
     each_case("account-usage-times", |case| {
         let times = [
@@ -242,8 +251,11 @@ fn reported(scope: UsageRefreshScope, more: &Value, no_plan_answer: bool) -> Vec
     };
     let sent = Arc::new(Sent::default());
     replay(async {
-        let refresher =
-            AccountUsageRefresher::new(Arc::new(host), Some(sent.reports_into()), Handle::current());
+        let refresher = AccountUsageRefresher::new(
+            Arc::new(host),
+            Some(sent.reports_into()),
+            Handle::current(),
+        );
         refresher.refresh_all(scope).await.unwrap();
     });
     sent.stages()

@@ -177,7 +177,9 @@ impl FakeLayout {
             }
         };
         let id = self.app.toasts.add_toast(NewToast {
-            on_open: toast.opens.then(|| self.does(format!("open {}", toast.title))),
+            on_open: toast
+                .opens
+                .then(|| self.does(format!("open {}", toast.title))),
             title: toast.title,
             title_tag: toast.title_tag,
             message: toast.message,
@@ -189,7 +191,11 @@ impl FakeLayout {
         let now = kangentic_shared_types::Number::from(self.app.clock.now());
         // The ids count up, so a page and its port show the same ones. The window of the dialogs has a time of its own.
         self.app.toasts.set(|state| {
-            let place = state.toasts.iter().position(|toast| toast.id == id).unwrap();
+            let place = state
+                .toasts
+                .iter()
+                .position(|toast| toast.id == id)
+                .unwrap();
             let is_taken = |id: &String| state.toasts.iter().any(|toast| toast.id == *id);
             let ids = (place + 1..).map(|number| format!("toast-{number}"));
             let id = ids.into_iter().find(|id| !is_taken(id)).unwrap();

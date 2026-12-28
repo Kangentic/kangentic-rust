@@ -46,12 +46,15 @@ mod tests {
         let emitted = Arc::new(Mutex::new(Vec::new()));
         let events = Arc::clone(&emitted);
         let errors = HostHandledErrors::new(Arc::new(move |event| lock(&events).push(event)));
-        let busy =
-            RemoteError::named("SqliteError", "SQLITE_BUSY: database is locked").with_code("SQLITE_BUSY");
+        let busy = RemoteError::named("SqliteError", "SQLITE_BUSY: database is locked")
+            .with_code("SQLITE_BUSY");
 
         errors.report(HandledErrorCode::TranscriptFlush, &busy);
         errors.report(HandledErrorCode::TranscriptFlush, &busy);
-        errors.report(HandledErrorCode::RootPin, &RemoteError::named("TypeError", "x"));
+        errors.report(
+            HandledErrorCode::RootPin,
+            &RemoteError::named("TypeError", "x"),
+        );
 
         let emitted = lock(&emitted);
         assert_eq!(emitted.len(), 2);

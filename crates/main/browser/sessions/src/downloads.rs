@@ -56,7 +56,11 @@ fn free_name(file_name: &str, is_windows: bool, is_taken: impl Fn(&str) -> bool)
 }
 
 /// Where a file with this name goes in a folder.
-pub fn unique_download_path(folder: &Path, file_name: &str, exists: impl Fn(&Path) -> bool) -> PathBuf {
+pub fn unique_download_path(
+    folder: &Path,
+    file_name: &str,
+    exists: impl Fn(&Path) -> bool,
+) -> PathBuf {
     folder.join(free_name(file_name, cfg!(windows), |name| {
         exists(&folder.join(name))
     }))
@@ -79,7 +83,9 @@ impl Download {
         disk: &dyn DownloadDisk,
     ) -> Option<Self> {
         let Some(folder) = disk.downloads_folder() else {
-            tracing::warn!("[BROWSER_DOWNLOAD] no downloads folder; leaving the save path to Chromium");
+            tracing::warn!(
+                "[BROWSER_DOWNLOAD] no downloads folder; leaving the save path to Chromium"
+            );
             return None;
         };
         let path = unique_download_path(&folder, file_name, |path| disk.exists(path));
@@ -100,7 +106,9 @@ impl Download {
         #[expect(clippy::cast_precision_loss, reason = "a share of a bar")]
         let share = total
             .filter(|total| *total > 0)
-            .map_or(INDETERMINATE_PROGRESS, |total| received as f64 / total as f64);
+            .map_or(INDETERMINATE_PROGRESS, |total| {
+                received as f64 / total as f64
+            });
         if let Some(window) = self.live_window() {
             window.set_progress_bar(share);
         }
@@ -113,7 +121,10 @@ impl Download {
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        tracing::info!("[BROWSER_DOWNLOAD] {file_name} finished: {}", state.as_str());
+        tracing::info!(
+            "[BROWSER_DOWNLOAD] {file_name} finished: {}",
+            state.as_str()
+        );
         if let Some(window) = self.live_window() {
             window.set_progress_bar(NO_PROGRESS);
             window.download_done(BrowserDownloadDone {
@@ -131,7 +142,10 @@ mod tests {
 
     #[test]
     fn a_file_gets_the_name_the_original_gives_it() {
-        for (recording, is_windows) in [("download-name-windows", true), ("download-name-posix", false)] {
+        for (recording, is_windows) in [
+            ("download-name-windows", true),
+            ("download-name-posix", false),
+        ] {
             for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), recording) {
                 let name: String = case.argument(0);
                 let taken: Vec<String> = case.argument(1);

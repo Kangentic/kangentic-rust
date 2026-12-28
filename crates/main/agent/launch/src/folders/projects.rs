@@ -20,7 +20,9 @@ pub fn list_project_folders(
         disk.stat(path)
             .map_or(true, |stat| stat.kind == EntryKind::Directory)
     };
-    let entries = entries_in_order(disk, platform, projects_root).ok()?.into_iter();
+    let entries = entries_in_order(disk, platform, projects_root)
+        .ok()?
+        .into_iter();
     let folders = entries.filter_map(|(name, kind)| {
         let path = platform.join(&[projects_root, &name]);
         let is_folder = match kind {

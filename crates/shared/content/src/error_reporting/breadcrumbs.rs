@@ -63,15 +63,19 @@ pub const RELAY_DIAL_BREADCRUMB_CATEGORY: &str = "mobile-bridge.relay-dial";
 const REDACTED_PATH: &str = "<path>";
 
 static FILE_URL: Pattern = Pattern::with_flags(r#"file:\/\/[^\s"'<>)\]]*"#, "i");
-static EXTENDED_LENGTH_PATH: Pattern =
-    Pattern::new(r#"\\\\[?.]\\(?:UNC\\|[A-Za-z]:[\\/])(?:[^\\/\r\n"'<>|*?:]*[\\/])*[^\s\\/"'<>|*?:,;)\]]*"#);
-static WINDOWS_DRIVE_PATH: Pattern =
-    Pattern::new(r#"(^|[^A-Za-z0-9])[A-Za-z]:[\\/](?:[^\\/\r\n"'<>|*?:]*[\\/])*[^\s\\/"'<>|*?:,;)\]]*"#);
-static UNC_PATH: Pattern = Pattern::new(r#"\\\\(?:[^\\/\r\n"'<>|*?:]*[\\/])+[^\s\\/"'<>|*?:,;)\]]*"#);
+static EXTENDED_LENGTH_PATH: Pattern = Pattern::new(
+    r#"\\\\[?.]\\(?:UNC\\|[A-Za-z]:[\\/])(?:[^\\/\r\n"'<>|*?:]*[\\/])*[^\s\\/"'<>|*?:,;)\]]*"#,
+);
+static WINDOWS_DRIVE_PATH: Pattern = Pattern::new(
+    r#"(^|[^A-Za-z0-9])[A-Za-z]:[\\/](?:[^\\/\r\n"'<>|*?:]*[\\/])*[^\s\\/"'<>|*?:,;)\]]*"#,
+);
+static UNC_PATH: Pattern =
+    Pattern::new(r#"\\\\(?:[^\\/\r\n"'<>|*?:]*[\\/])+[^\s\\/"'<>|*?:,;)\]]*"#);
 static POSIX_PATH: Pattern =
     Pattern::new(r#"(^|[^\w.~/\\-])\/(?!\/)(?:[^/\r\n"'<>|*?:]*\/)+[^\s/"'<>|*?:,;)\]]*"#);
 static ERROR_CODE: Pattern = Pattern::new(r"^(?:[A-Z][A-Z0-9_]{0,63}|-?\d{1,10})$");
-static STRIPPED_SELECTOR_ATTRIBUTE: Pattern = Pattern::new(r#"\[(title|aria-label|name|alt)="[\s\S]*?"\]"#);
+static STRIPPED_SELECTOR_ATTRIBUTE: Pattern =
+    Pattern::new(r#"\[(title|aria-label|name|alt)="[\s\S]*?"\]"#);
 static KEPT_SELECTOR_ATTRIBUTE: Pattern = Pattern::new(r#"\[type="[^"]*"\]"#);
 static RELAY_DIAL_ID: Pattern = Pattern::new("^[0-9a-f]{16}$");
 static RELAY_DIAL_STACK: Pattern = Pattern::new("^[a-z]{1,16}$");
@@ -239,7 +243,11 @@ fn strip_request_crumb(crumb: &mut Breadcrumb) {
             kept.insert(field.to_owned(), value.clone());
         }
     }
-    if let Some(url) = data.get("url").and_then(Value::as_str).and_then(kangentic_url) {
+    if let Some(url) = data
+        .get("url")
+        .and_then(Value::as_str)
+        .and_then(kangentic_url)
+    {
         kept.insert("url".to_owned(), url.into());
     }
     crumb.data = Some(kept);

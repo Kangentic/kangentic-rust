@@ -8,10 +8,12 @@ use kangentic_port_fixtures::Case;
 use kangentic_pty_output::process_tag::connections::{SocketRow, SocketState};
 use kangentic_pty_output::process_tag::readers::Signals;
 use kangentic_pty_output::process_tag::readers::linux::{
-    LinuxReader, ProcError, ProcFiles, address_from_proc_hex, find_tag_in_environ, parse_proc_net_tcp,
-    parse_proc_stat,
+    LinuxReader, ProcError, ProcFiles, address_from_proc_hex, find_tag_in_environ,
+    parse_proc_net_tcp, parse_proc_stat,
 };
-use kangentic_pty_output::process_tag::scan::{KillStrength, ProcessReader, ScanOptions, ScannedProcess};
+use kangentic_pty_output::process_tag::scan::{
+    KillStrength, ProcessReader, ScanOptions, ScannedProcess,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -55,7 +57,10 @@ impl ProcFiles for &RecordedProc {
         } else {
             format!("{folder}/")
         };
-        let inside = self.entries.keys().filter_map(|path| path.strip_prefix(&start));
+        let inside = self
+            .entries
+            .keys()
+            .filter_map(|path| path.strip_prefix(&start));
         let names: IndexSet<&str> = inside.filter_map(|path| path.split('/').next()).collect();
         if names.is_empty() {
             return Err(ProcError::Missing);
@@ -131,7 +136,8 @@ fn scans_as_the_original_does() {
 fn finds_the_connections_the_original_finds() {
     each_case("linux-connections", |case| {
         let (listeners, clients) = (recorded_processes(case, 1), recorded_processes(case, 2));
-        let (listeners, clients): (Vec<_>, Vec<_>) = (listeners.iter().collect(), clients.iter().collect());
+        let (listeners, clients): (Vec<_>, Vec<_>) =
+            (listeners.iter().collect(), clients.iter().collect());
         on_proc(case, |reader| {
             shown_connections(reader.connections(&listeners, &clients))
         });
@@ -189,7 +195,9 @@ pub fn shown_socket(row: &SocketRow) -> Value {
 fn shown_address(address: &std::net::IpAddr) -> String {
     match address {
         std::net::IpAddr::V4(address) => address.to_string(),
-        std::net::IpAddr::V6(address) => address.segments().map(|part| format!("{part:x}")).join(":"),
+        std::net::IpAddr::V6(address) => {
+            address.segments().map(|part| format!("{part:x}")).join(":")
+        }
     }
 }
 

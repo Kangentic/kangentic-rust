@@ -74,7 +74,10 @@ pub fn humanize_model_id(model_id: &str) -> Option<String> {
 
     let mut names = Vec::new();
     let mut versions = Vec::new();
-    for segment in without_vendor.split('-').filter(|segment| !segment.is_empty()) {
+    for segment in without_vendor
+        .split('-')
+        .filter(|segment| !segment.is_empty())
+    {
         if !js::is_digits(segment) {
             names.push(js::capitalize(segment));
         } else if segment.len() < 6 {
@@ -188,7 +191,8 @@ pub fn parse_model_family(base_id: &str) -> ParsedModelFamily {
 /// Orders versions part by part. A missing part comes before `0`, so `4` is before `4.0`.
 #[must_use]
 pub fn compare_model_version(first: &[Number], second: &[Number]) -> Ordering {
-    let part = |version: &[Number], index: usize| version.get(index).map_or(-1.0, |part| part.get());
+    let part =
+        |version: &[Number], index: usize| version.get(index).map_or(-1.0, |part| part.get());
     (0..first.len().max(second.len()))
         .map(|index| part(first, index).total_cmp(&part(second, index)))
         .find(|order| order.is_ne())
@@ -227,7 +231,10 @@ pub fn group_model_ids<Id: AsRef<str>>(ids: &[Id]) -> Vec<ModelDisplayGroup> {
         .collect();
 
     let mut newest_by_family: IndexMap<String, Vec<Number>> = IndexMap::new();
-    for (parsed, _) in groups.iter().filter(|(parsed, _)| !parsed.version.is_empty()) {
+    for (parsed, _) in groups
+        .iter()
+        .filter(|(parsed, _)| !parsed.version.is_empty())
+    {
         let newest = newest_by_family
             .entry(parsed.family.clone())
             .or_insert_with(|| parsed.version.clone());
@@ -250,9 +257,9 @@ pub fn group_model_ids<Id: AsRef<str>>(ids: &[Id]) -> Vec<ModelDisplayGroup> {
 /// The group for the forms of one model, all with the same base id.
 fn group_of(members: &[ParsedModelId]) -> Option<ModelDisplayGroup> {
     let undated = |one_million: bool| {
-        members
-            .iter()
-            .find(|member| member.is_one_million_variant == one_million && member.dated_snapshot.is_none())
+        members.iter().find(|member| {
+            member.is_one_million_variant == one_million && member.dated_snapshot.is_none()
+        })
     };
     let plain_one_million = undated(true);
     let mut dated: Vec<&ParsedModelId> = members
@@ -292,7 +299,11 @@ fn group_of(members: &[ParsedModelId]) -> Option<ModelDisplayGroup> {
 
 /// A row under the picker's "All versions".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ModelVersionRow {
     Group {
         group: ModelDisplayGroup,
@@ -336,7 +347,10 @@ fn family_of(id: &str) -> ParsedModelFamily {
 
 /// Splits the ids into the picker's rows: aliases, the newest models, and all versions.
 #[must_use]
-pub fn plan_model_picker_rows<Id: AsRef<str>>(ids: &[Id], aliases: &[ModelAliasOption]) -> ModelPickerRows {
+pub fn plan_model_picker_rows<Id: AsRef<str>>(
+    ids: &[Id],
+    aliases: &[ModelAliasOption],
+) -> ModelPickerRows {
     let alias_ids: HashSet<&str> = aliases.iter().map(|alias| alias.id.as_str()).collect();
     let resolved = aliases
         .iter()
@@ -405,7 +419,9 @@ pub fn newer_model_for<Id: AsRef<str>>(value: &str, ids: &[Id]) -> Option<String
     let mut newest: Option<(String, Vec<Number>)> = None;
     for group in group_model_ids(&family_ids) {
         let version = family_of(&group.primary_id).version;
-        let known = newest.as_ref().map_or(&current.version, |(_, version)| version);
+        let known = newest
+            .as_ref()
+            .map_or(&current.version, |(_, version)| version);
         if !version.is_empty() && compare_model_version(&version, known).is_gt() {
             newest = Some((group.primary_id, version));
         }

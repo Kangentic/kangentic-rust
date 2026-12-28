@@ -29,14 +29,22 @@ fn shortcuts(rows: Value) -> TabPage {
 fn labels(page: &TabPage) -> Value {
     let tabs = page.tabs();
     let files = tabs.main.files.borrow();
-    let of = |rows: &[Value]| rows.iter().map(|row| row["label"].clone()).collect::<Vec<_>>();
+    let of = |rows: &[Value]| {
+        rows.iter()
+            .map(|row| row["label"].clone())
+            .collect::<Vec<_>>()
+    };
     json!([of(&files.team), of(&files.local)])
 }
 
 fn commands(page: &TabPage) -> Value {
     let tabs = page.tabs();
     let files = tabs.main.files.borrow();
-    files.team.iter().map(|row| row["command"].clone()).collect()
+    files
+        .team
+        .iter()
+        .map(|row| row["command"].clone())
+        .collect()
 }
 
 /// The ids of the rows, from top to bottom.
@@ -58,7 +66,10 @@ fn names(page: &TabPage, prefix: &str) -> Vec<String> {
 }
 
 fn value(page: &TabPage, field: &str) -> String {
-    page.get(field).attribute("value").unwrap_or_default().to_owned()
+    page.get(field)
+        .attribute("value")
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn fill(page: &mut TabPage, field: &str, text: &str) {
@@ -197,7 +208,10 @@ fn a_saved_command_cannot_be_cleared_and_a_blank_one_in_the_file_stays() {
     ]));
     page.click("shortcut-summary-alpha");
     fill(&mut page, COMMAND, "");
-    assert_eq!(page.get("shortcut-error").text, "Enter a label and a command.");
+    assert_eq!(
+        page.get("shortcut-error").text,
+        "Enter a label and a command."
+    );
     page.click("shortcut-summary-alpha");
     assert!(page.find("shortcut-error").is_some());
     assert_eq!(page.asked(), Vec::<Value>::new());
@@ -386,7 +400,10 @@ fn a_starter_is_edited_in_its_place_and_moves_between_the_files() {
         (sent.len(), &sent[0]["kind"], &sent[0]["scope"]),
         (1, &json!("update"), &Value::Null)
     );
-    assert_eq!(sent[0]["prompt"]["body"], "Check the board for stuck cards.");
+    assert_eq!(
+        sent[0]["prompt"]["body"],
+        "Check the board for stuck cards."
+    );
     page.click("text:Personal");
     assert_eq!(tag(&page, REVIEW_BOARD), "personal");
     assert_eq!(changes(&page)[0]["scope"], "personal");
@@ -431,9 +448,16 @@ fn a_draft_stays_when_it_was_not_written() {
     fill(&mut page, BODY, "A draft the file refused.");
     assert_eq!(
         page.toasts()[0],
-        json!(["error", "Setting not saved", "The board file is not writable."])
+        json!([
+            "error",
+            "Setting not saved",
+            "The board file is not writable."
+        ])
     );
-    assert_eq!(page.tabs().app.toasts.get().toasts[0].duration_ms.get(), 12_000.0);
+    assert_eq!(
+        page.tabs().app.toasts.get().toasts[0].duration_ms.get(),
+        12_000.0
+    );
     assert_eq!(
         (value(&page, BODY), tag(&page, REVIEW_BOARD)),
         ("A draft the file refused.".into(), "built-in".into())
@@ -470,13 +494,19 @@ fn a_prompt_that_cannot_be_saved_says_why() {
     page.click(&format!("board-prompt-summary-{REVIEW_BOARD}"));
     fill(&mut page, NAME, "");
     let error = "board-prompt-error";
-    assert_eq!(page.get(error).text, "Enter a name and a plain-text message.");
+    assert_eq!(
+        page.get(error).text,
+        "Enter a name and a plain-text message."
+    );
     // It stays open until it can be saved.
     page.click(&format!("board-prompt-summary-{REVIEW_BOARD}"));
     assert!(page.find(BODY).is_some());
     assert!(changes(&page).is_empty());
     fill(&mut page, NAME, "Right-size models");
-    assert_eq!(page.get(error).text, "Another prompt already has this name.");
+    assert_eq!(
+        page.get(error).text,
+        "Another prompt already has this name."
+    );
     page.type_in(NAME, "Mine");
     assert!(page.find(error).is_none());
     page.inside(|tabs| {

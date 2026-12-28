@@ -8,12 +8,15 @@ use kangentic_artifacts::actions::{ArtifactActions, ArtifactRemoval, ArtifactSco
 use kangentic_artifacts::board_pick::{PickInput, ViewerPages, pick_board_element};
 use kangentic_artifacts::browser::{AgentBrowser, HiddenPages};
 use kangentic_artifacts::design_kit::{
-    KitCapture, KitKey, KitRecord, choose_kit_to_copy, copy_kit_into, list_kit_records, write_design_kit,
+    KitCapture, KitKey, KitRecord, choose_kit_to_copy, copy_kit_into, list_kit_records,
+    write_design_kit,
 };
 use kangentic_artifacts::files::ArtifactFs;
 use kangentic_artifacts::live_page::{SnapshotPages, StillPages};
 use kangentic_artifacts::notes_relay::{NotesRelay, RelayedNotes};
-use kangentic_artifacts::originals::brought::{FileTransfer, original_from_file, original_from_path};
+use kangentic_artifacts::originals::brought::{
+    FileTransfer, original_from_file, original_from_path,
+};
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::originals::link::{LinkOriginals, LinkRequest};
 use kangentic_artifacts::originals::pane::{CallerBrowser, kit_from_pane, original_from_pane};
@@ -22,7 +25,9 @@ use kangentic_artifacts::publish::build::{PublishBuildInput, PublishBuilder};
 use kangentic_artifacts::publish::publisher::{ArtifactPublisher, PublishRequest};
 use kangentic_artifacts::service::{ArtifactPlace, LocalArtifacts, TaskArtifactIndex};
 use kangentic_artifacts::source_files::{read_host_source, read_local_source};
-use kangentic_artifacts::store::{Content, LocalArtifactStore, SaveOriginalInput, SaveVersionInput};
+use kangentic_artifacts::store::{
+    Content, LocalArtifactStore, SaveOriginalInput, SaveVersionInput,
+};
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::host_transfer::HostCommandAccess;
 use kangentic_shared_types::{LocalArtifact, Task, ViewerVersionRef};
@@ -31,16 +36,17 @@ fn spawned(_work: impl Future + Send) {}
 
 #[test]
 fn every_kind_of_work_can_change_threads() {
-    let _ = |store: &LocalArtifactStore, version: &SaveVersionInput, original: SaveOriginalInput| {
-        spawned(store.list(""));
-        spawned(store.save_version(version));
-        spawned(store.save_original(original));
-        spawned(store.retake_original("", "", &[], None, false));
-        spawned(store.delete_versions("", "", &[]));
-        spawned(store.delete_task(""));
-        spawned(store.version_files("", "", 1.into()));
-        spawned(store.content_bytes("", "", Content::Original));
-    };
+    let _ =
+        |store: &LocalArtifactStore, version: &SaveVersionInput, original: SaveOriginalInput| {
+            spawned(store.list(""));
+            spawned(store.save_version(version));
+            spawned(store.save_original(original));
+            spawned(store.retake_original("", "", &[], None, false));
+            spawned(store.delete_versions("", "", &[]));
+            spawned(store.delete_task(""));
+            spawned(store.version_files("", "", 1.into()));
+            spawned(store.content_bytes("", "", Content::Original));
+        };
     let _ = |artifacts: &LocalArtifacts,
              index: &Arc<dyn TaskArtifactIndex>,
              place: &ArtifactPlace,
@@ -65,9 +71,11 @@ fn every_kind_of_work_can_change_threads() {
         spawned(original_from_pane(browser));
         spawned(pick_board_element(viewers, 1, input));
     };
-    let _ = |browser: AgentBrowser| spawned(async move { original_from_pane(&browser).await.is_ok() });
     let _ =
-        |pages: Arc<HiddenPages>| -> (Arc<dyn StillPages>, Arc<dyn SnapshotPages>) { (pages.clone(), pages) };
+        |browser: AgentBrowser| spawned(async move { original_from_pane(&browser).await.is_ok() });
+    let _ = |pages: Arc<HiddenPages>| -> (Arc<dyn StillPages>, Arc<dyn SnapshotPages>) {
+        (pages.clone(), pages)
+    };
     let _ = |links: &LinkOriginals, link: &LinkRequest| spawned(links.original_from_link(link));
     let _ = |conversions: &FileConversions, disk: &Arc<dyn Disk>, transfer: FileTransfer| {
         spawned(original_from_file(conversions, None, None));
@@ -96,6 +104,10 @@ fn every_kind_of_work_can_change_threads() {
     let _ = |builder: &PublishBuilder, input: &PublishBuildInput<'_>, url: ViewerUrl| {
         spawned(builder.build(input, ready(Ok(url))));
     };
-    let _ = |publisher: &Arc<ArtifactPublisher>, request: PublishRequest| spawned(publisher.publish(request));
-    let _ = |relay: &NotesRelay, task: &Task, notes: RelayedNotes| spawned(relay.relay("", task, notes));
+    let _ = |publisher: &Arc<ArtifactPublisher>, request: PublishRequest| {
+        spawned(publisher.publish(request))
+    };
+    let _ = |relay: &NotesRelay, task: &Task, notes: RelayedNotes| {
+        spawned(relay.relay("", task, notes))
+    };
 }

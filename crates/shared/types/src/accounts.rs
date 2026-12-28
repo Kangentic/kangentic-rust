@@ -310,7 +310,11 @@ pub struct AgentAccountSwitched {
 
 /// A session waits where it is.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "reason", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "reason",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum AgentAccountsAllFull {
     Limit {
         agent: String,

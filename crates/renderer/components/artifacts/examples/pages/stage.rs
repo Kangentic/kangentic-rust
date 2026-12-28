@@ -81,7 +81,8 @@ static TURN: GlobalSignal<usize> = Signal::global(|| 0);
 async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
@@ -148,7 +149,8 @@ fn heard() -> String {
         board.new_task_request_nonce,
         board.new_task_dismiss_nonce,
     ]);
-    let guest = shared::drawn::guest_stage("heard", None).and_then(|heard| serde_json::from_str(&heard).ok());
+    let guest = shared::drawn::guest_stage("heard", None)
+        .and_then(|heard| serde_json::from_str(&heard).ok());
     // The terminal is another crate's, and so is what is asked of a session. The original's stage leaves it out too.
     let mut asked = app.asked();
     asked.retain(|question| {
@@ -247,7 +249,10 @@ fn OneWalk(shown: Shown) -> Element {
     app.provide();
     let window = app.window.clone();
     let told = use_callback(move |(name, value): (&'static str, Value)| {
-        window.asked.borrow_mut().push(("told", json!([name, value])));
+        window
+            .asked
+            .borrow_mut()
+            .push(("told", json!([name, value])));
     });
     use_context_provider(|| Told(told));
     let Drawing { draw, props, .. } = walk.drawing;

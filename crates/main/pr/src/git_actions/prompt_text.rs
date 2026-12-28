@@ -37,7 +37,11 @@ mod tests {
                 Some("tail") => Keep::Tail,
                 _ => Keep::Head,
             };
-            case.assert_returns(&cut_text(&case.argument::<String>(0), case.argument(1), keep));
+            case.assert_returns(&cut_text(
+                &case.argument::<String>(0),
+                case.argument(1),
+                keep,
+            ));
         }
     }
 }

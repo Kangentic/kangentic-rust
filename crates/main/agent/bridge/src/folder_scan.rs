@@ -48,7 +48,10 @@ impl Asks {
     #[must_use]
     pub fn claimed_session_ids(&self) -> Arc<dyn Fn() -> HashSet<String> + Send + Sync> {
         let asks = self.clone();
-        Arc::new(move || asks.ask(FolderScan::claimed_session_ids).unwrap_or_default())
+        Arc::new(move || {
+            asks.ask(FolderScan::claimed_session_ids)
+                .unwrap_or_default()
+        })
     }
 }
 

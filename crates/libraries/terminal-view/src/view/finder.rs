@@ -97,8 +97,10 @@ impl View {
         self.finder.term = None;
         self.finder.is_open = false;
         self.finder.lines.forget();
-        self.effects
-            .extend([Effect::Stop(Timer::FindAgain), Effect::Stop(Timer::ForgetLines)]);
+        self.effects.extend([
+            Effect::Stop(Timer::FindAgain),
+            Effect::Stop(Timer::ForgetLines),
+        ]);
         if had_marks {
             self.refresh_all();
         }
@@ -115,7 +117,8 @@ impl View {
         } else {
             if self.finder.term.as_deref() != Some(term) {
                 self.finder.drop_results();
-                let results = Search::new(content, &mut self.finder.lines, term).all(self.finder.most);
+                let results =
+                    Search::new(content, &mut self.finder.lines, term).all(self.finder.most);
                 for found in &results {
                     self.finder.add(content, *found, false);
                 }
@@ -138,7 +141,12 @@ impl View {
             }
         }
         let active = self.finder.active;
-        let index = active.and_then(|active| self.finder.results.iter().position(|found| *found == active));
+        let index = active.and_then(|active| {
+            self.finder
+                .results
+                .iter()
+                .position(|found| *found == active)
+        });
         self.effects.push(Effect::Found {
             index,
             count: self.finder.results.len(),
@@ -167,7 +175,12 @@ impl View {
         if !self.finder.is_open {
             return;
         }
-        if self.finder.term.as_ref().is_some_and(|term| !term.is_empty()) {
+        if self
+            .finder
+            .term
+            .as_ref()
+            .is_some_and(|term| !term.is_empty())
+        {
             self.start(Timer::FindAgain, FIND_AGAIN);
         } else {
             self.effects.push(Effect::Stop(Timer::FindAgain));

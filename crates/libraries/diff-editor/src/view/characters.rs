@@ -37,7 +37,8 @@ pub(crate) fn is_full_width(unit: u16) -> bool {
 }
 
 pub(crate) fn is_basic_ascii(text: &[u16]) -> bool {
-    text.iter().all(|unit| matches!(unit, 9 | 10 | 13 | 0x20..=0x7E))
+    text.iter()
+        .all(|unit| matches!(unit, 9 | 10 | 13 | 0x20..=0x7E))
 }
 
 /// Whether a character is written from right to left: Hebrew, Arabic and the like.

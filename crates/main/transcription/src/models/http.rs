@@ -25,7 +25,8 @@ pub struct HttpAnswer {
     pub body: Box<dyn HttpBody>,
 }
 
-pub type NextBytes<'body> = Pin<Box<dyn Future<Output = Result<Option<Vec<u8>>, NodeError>> + Send + 'body>>;
+pub type NextBytes<'body> =
+    Pin<Box<dyn Future<Output = Result<Option<Vec<u8>>, NodeError>> + Send + 'body>>;
 
 /// The bytes of an answer, as they arrive.
 pub trait HttpBody: Send {
@@ -90,7 +91,8 @@ impl DownloadHttp for NodeHttp {
             let location = answer.headers().get(reqwest::header::LOCATION);
             Ok(HttpAnswer {
                 status: answer.status().as_u16(),
-                location: location.map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned()),
+                location: location
+                    .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned()),
                 body: Box::new(NetworkBody { answer, place }),
             })
         })
@@ -144,7 +146,11 @@ fn lookup_code(error: &io::Error) -> &'static str {
     let is_temporary = (cfg!(windows) && error.raw_os_error() == Some(WINDOWS_TRY_AGAIN))
         || text.contains("temporary failure in name resolution")
         || text.ends_with("try again");
-    if is_temporary { "EAI_AGAIN" } else { "ENOTFOUND" }
+    if is_temporary {
+        "EAI_AGAIN"
+    } else {
+        "ENOTFOUND"
+    }
 }
 
 impl Resolve for Lookup {
@@ -292,7 +298,11 @@ mod tests {
             ("UnknownIssuer", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"),
         ] {
             let failure = certificate_failure(&[format!("invalid peer certificate: {reason}")]);
-            assert_eq!(failure.and_then(|failure| failure.code), Some(code), "{reason}");
+            assert_eq!(
+                failure.and_then(|failure| failure.code),
+                Some(code),
+                "{reason}"
+            );
         }
     }
 }

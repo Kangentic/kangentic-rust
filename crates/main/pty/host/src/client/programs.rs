@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::{mem, time::Duration};
 
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ChildStdio, CliStopMode, ExitStatus, NodeError, Signal, SpawnOptions,
+    Child, ChildEvent, ChildHandle, ChildStdio, CliStopMode, ExitStatus, NodeError, Signal,
+    SpawnOptions,
 };
 use kangentic_agent_common::utility_process::off_main_cli::OffMainCliSpawner;
 use kangentic_agent_common::utility_process::off_main_exec::{
@@ -25,8 +26,8 @@ use super::SPAWN_REQUEST_TIMEOUT;
 use super::transport::{HostTransport, RequestOptions, read_answer};
 use crate::lock;
 use crate::protocol::{
-    CliSpawnParams, CliStdio, CliStream, ExecAnswer, ExecRequest, ExecRequestOptions, HostCommand, HostEvent,
-    HostExecFailure, HostRequest, RawArguments, RawSpawnAnswer, RawSpawnParams,
+    CliSpawnParams, CliStdio, CliStream, ExecAnswer, ExecRequest, ExecRequestOptions, HostCommand,
+    HostEvent, HostExecFailure, HostRequest, RawArguments, RawSpawnAnswer, RawSpawnParams,
 };
 use crate::request_errors::HostRequestError;
 
@@ -195,14 +196,19 @@ impl HostPrograms {
 
     /// `exec(request, timeoutMs)`
     #[must_use]
-    pub fn exec(&self, request: HostExecRequest, timeout: Duration) -> Later<Result<ExecOutput, ExecError>> {
+    pub fn exec(
+        &self,
+        request: HostExecRequest,
+        timeout: Duration,
+    ) -> Later<Result<ExecOutput, ExecError>> {
         let request = HostRequest::Exec(Box::new(exec_request(request)));
         let answer = self
             .transport
             .ask::<ExecAnswer>(request, RequestOptions::within(timeout));
         Box::pin(async move {
             let printed = answer.await.map_err(exec_error)?.0;
-            let printed = printed.map_err(|failure| ExecError::Failed(Box::new(exec_failure(*failure))))?;
+            let printed =
+                printed.map_err(|failure| ExecError::Failed(Box::new(exec_failure(*failure))))?;
             Ok(ExecOutput {
                 stdout: printed.stdout,
                 stderr: printed.stderr,
@@ -309,7 +315,8 @@ impl HostPrograms {
         let lost: Vec<Run> = {
             let mut runs = lock(&self.runs);
             runs.losses_heard = losses;
-            let had_it = |run: &mut Run| run.sent_after.is_some_and(|sent_after| sent_after < losses);
+            let had_it =
+                |run: &mut Run| run.sent_after.is_some_and(|sent_after| sent_after < losses);
             let lost = runs.by_id.extract_if(.., |_, run| had_it(run));
             lost.map(|(_, run)| run).collect()
         };
@@ -333,7 +340,12 @@ pub(super) fn stop_lost_tree(transport: &dyn HostTransport, pid: u32) {
     }
 }
 
-fn open_raw(raw_ptys: &RawPtys, transport: Arc<dyn HostTransport>, pty_id: u64, pid: u32) -> OffMainPty {
+fn open_raw(
+    raw_ptys: &RawPtys,
+    transport: Arc<dyn HostTransport>,
+    pty_id: u64,
+    pid: u32,
+) -> OffMainPty {
     let handle = Arc::new(RemoteRawPty {
         pty_id,
         pid,
@@ -394,7 +406,9 @@ impl PtyHandle for RemoteRawPty {
     }
 
     fn kill(&self) {
-        self.post(HostCommand::Kill { pty_id: self.pty_id });
+        self.post(HostCommand::Kill {
+            pty_id: self.pty_id,
+        });
     }
 }
 
@@ -513,12 +527,18 @@ impl ChildHandle for RemoteCliProcess {
             state.is_closed || (state.has_exited() && mode != CliStopMode::TreeNow)
         };
         if !is_over {
-            self.transport.post(HostCommand::cli_stop(self.process_id, mode));
+            self.transport
+                .post(HostCommand::cli_stop(self.process_id, mode));
         }
     }
 }
 
-fn cli_params(process_id: u64, command: &str, args: &[String], options: &SpawnOptions) -> CliSpawnParams {
+fn cli_params(
+    process_id: u64,
+    command: &str,
+    args: &[String],
+    options: &SpawnOptions,
+) -> CliSpawnParams {
     CliSpawnParams {
         process_id,
         command: command.to_owned(),

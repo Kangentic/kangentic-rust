@@ -63,7 +63,9 @@ impl Layout {
         }
         let begins = starts.get(..=last).unwrap_or_default();
         let offset = self.offset;
-        let first = begins.partition_point(|start| *start <= offset).saturating_sub(1);
+        let first = begins
+            .partition_point(|start| *start <= offset)
+            .saturating_sub(1);
         let below = begins.partition_point(|start| *start < offset + self.outer);
         Some((first, below.saturating_sub(1).max(first)))
     }

@@ -23,7 +23,10 @@ pub trait ProjectWork {
     fn end_workflow_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, ()>;
 
     /// `endDesignAgentsOfProject`
-    fn end_design_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>>;
+    fn end_design_agents<'a>(
+        &'a self,
+        project_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>>;
 
     /// `pauseTaskSession(context, taskId, { projectId, suspendedBy: 'system' })`
     fn pause_task<'a>(
@@ -113,11 +116,16 @@ impl HideProject {
         }))
         .await;
         for session in &sessions {
-            if is_transient(session) && !is_shell_pane_session(session) && !is_design_agent_session(session) {
+            if is_transient(session)
+                && !is_shell_pane_session(session)
+                && !is_design_agent_session(session)
+            {
                 self.sessions.end_command_terminal(&session.id);
             }
         }
-        let shells = sessions.iter().filter(|session| is_shell_pane_session(*session));
+        let shells = sessions
+            .iter()
+            .filter(|session| is_shell_pane_session(*session));
         // The original goes on as soon as one fails, while the others still end. Here they all end first.
         let ended = join_all(shells.map(|session| self.sessions.end_shell_pane(&session.id))).await;
         ended.into_iter().collect::<Result<(), Failure>>()?;
@@ -145,6 +153,8 @@ impl HideProject {
 
 impl fmt::Debug for HideProject {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("HideProject").finish_non_exhaustive()
+        formatter
+            .debug_struct("HideProject")
+            .finish_non_exhaustive()
     }
 }

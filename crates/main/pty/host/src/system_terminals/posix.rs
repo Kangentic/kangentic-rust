@@ -83,7 +83,11 @@ impl Program {
             args: arg_list,
             env: pointers(&env_texts),
             descriptors: descriptor_limit(),
-            _texts: arg_texts.into_iter().chain(env_texts).chain([shell]).collect(),
+            _texts: arg_texts
+                .into_iter()
+                .chain(env_texts)
+                .chain([shell])
+                .collect(),
         }
     }
 
@@ -185,7 +189,11 @@ fn descriptor_limit() -> RawFd {
     // SAFETY: it takes a number and gives one.
     let limit = unsafe { libc::sysconf(libc::_SC_OPEN_MAX) };
     // It is -1 when there is none.
-    let limit = if limit < 0 { MOST } else { limit.clamp(16, MOST) };
+    let limit = if limit < 0 {
+        MOST
+    } else {
+        limit.clamp(16, MOST)
+    };
     RawFd::try_from(limit).unwrap_or(RawFd::MAX)
 }
 
@@ -225,7 +233,8 @@ unsafe fn close_on_exec(descriptor: RawFd) -> Result<(), ()> {
 fn settings() -> libc::termios {
     // SAFETY: it holds only numbers, for which zero is a value.
     let mut settings: libc::termios = unsafe { std::mem::zeroed() };
-    settings.c_iflag = libc::ICRNL | libc::IXON | libc::IXANY | libc::IMAXBEL | libc::BRKINT | libc::IUTF8;
+    settings.c_iflag =
+        libc::ICRNL | libc::IXON | libc::IXANY | libc::IMAXBEL | libc::BRKINT | libc::IUTF8;
     settings.c_oflag = libc::OPOST | libc::ONLCR;
     settings.c_cflag = libc::CREAD | libc::CS8 | libc::HUPCL;
     settings.c_lflag = libc::ICANON
@@ -280,7 +289,11 @@ fn window_size(columns: u32, rows: u32) -> libc::winsize {
 }
 
 /// Starts the program in a terminal of its own. Gives its pid and the end of the terminal that is ours.
-fn fork_into_terminal(program: &Program, columns: u32, rows: u32) -> io::Result<(libc::pid_t, File)> {
+fn fork_into_terminal(
+    program: &Program,
+    columns: u32,
+    rows: u32,
+) -> io::Result<(libc::pid_t, File)> {
     let mut settings = settings();
     let mut size = window_size(columns, rows);
     let mut terminal = -1;
@@ -302,7 +315,11 @@ fn fork_into_terminal(program: &Program, columns: u32, rows: u32) -> io::Result<
         );
         if pid == 0 {
             // As node-pty has it: on macOS the program holds no signal back, elsewhere those this thread does.
-            program.run(if cfg!(target_os = "macos") { &none } else { &old });
+            program.run(if cfg!(target_os = "macos") {
+                &none
+            } else {
+                &old
+            });
         }
         let error = errno();
         libc::pthread_sigmask(libc::SIG_SETMASK, &raw const old, std::ptr::null_mut());
@@ -357,7 +374,11 @@ fn wait_for(pid: libc::pid_t) -> TerminalExit {
 type Shared = Arc<AsyncFd<File>>;
 
 /// Reads until the terminal has no program any more, or nobody takes what is read.
-async fn read_output(terminal: Shared, output: mpsc::Sender<Vec<u8>>, _is_over: oneshot::Sender<()>) {
+async fn read_output(
+    terminal: Shared,
+    output: mpsc::Sender<Vec<u8>>,
+    _is_over: oneshot::Sender<()>,
+) {
     let mut buffer = vec![0; READ_BYTES];
     loop {
         // Not read before there is room, so the program is held up instead.
@@ -435,7 +456,9 @@ impl Terminal for PosixTerminal {
         check_size(columns, rows)?;
         let size = window_size(columns, rows);
         let terminal = self.terminal.upgrade();
-        let descriptor = terminal.as_ref().map_or(-1, |terminal| terminal.as_raw_fd());
+        let descriptor = terminal
+            .as_ref()
+            .map_or(-1, |terminal| terminal.as_raw_fd());
         // SAFETY: `size` lives through the call, and a descriptor that is not open is an error.
         if unsafe { libc::ioctl(descriptor, libc::TIOCSWINSZ, &raw const size) } != -1 {
             return Ok(());
@@ -487,7 +510,11 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     } else if env.get("TERM").is_none_or(String::is_empty) {
         env.insert("TERM".to_owned(), "xterm".to_owned());
     }
-    let file = if start.file.is_empty() { "sh" } else { start.file };
+    let file = if start.file.is_empty() {
+        "sh"
+    } else {
+        start.file
+    };
     let (columns, rows) = size_or_default(start.columns, start.rows);
     let program = Program::new(file, args, &cwd, &env);
 

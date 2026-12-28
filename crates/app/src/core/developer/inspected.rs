@@ -10,7 +10,9 @@ use async_trait::async_trait;
 use kangentic_agent_mcp_http::diagnostics_tools::RunningApp as _;
 use kangentic_config::config::ConfigManager;
 use kangentic_devtools::reply::Unexpected;
-use kangentic_devtools::server::app::{AppContext, InspectedApp, InspectedSessions, MainWindow, NativeMenu};
+use kangentic_devtools::server::app::{
+    AppContext, InspectedApp, InspectedSessions, MainWindow, NativeMenu,
+};
 use kangentic_devtools::terminal::trace::{TerminalTraceEvent, TerminalTraceListener};
 use kangentic_devtools_screens::install::TerminalTrace as TraceForTools;
 use kangentic_devtools_screens::worker::SyncWork;
@@ -18,7 +20,9 @@ use kangentic_ipc_handlers::app::OpenProject as _;
 use kangentic_ipc_handlers::task_detail_ownership::TaskDetails;
 use kangentic_ipc_helpers::app::ToolServer;
 use kangentic_ipc_session_handlers::app_thread::AppThread;
-use kangentic_pty_sessions::terminal_trace::{TerminalTrace, TerminalTraceProcess, TraceSubscription};
+use kangentic_pty_sessions::terminal_trace::{
+    TerminalTrace, TerminalTraceProcess, TraceSubscription,
+};
 use kangentic_retrieval_index::calls::{CallTimeout, call};
 use kangentic_retrieval_index::retrieval_client::RetrievalClient;
 use kangentic_shared_types::{Number, ProcessMetrics};
@@ -211,7 +215,9 @@ impl InspectedApp for RunningCore {
         let id = session_id.map(str::to_owned);
         let read = self.desk.ask(move |here| {
             let entries = here.trace.read(id.as_deref()).into_iter();
-            entries.filter_map(|entry| as_the_other(&*entry).ok()).collect()
+            entries
+                .filter_map(|entry| as_the_other(&*entry).ok())
+                .collect()
         });
         read.unwrap_or_default()
     }

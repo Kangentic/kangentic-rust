@@ -104,7 +104,9 @@ fn copy_attachments(
         });
         if let Err(error) = copied {
             let filename = &attachment.filename;
-            tracing::error!("[move_task_to_project] Failed to copy attachment \"{filename}\": {error}");
+            tracing::error!(
+                "[move_task_to_project] Failed to copy attachment \"{filename}\": {error}"
+            );
             failed.push(filename.clone());
         }
     }
@@ -143,7 +145,11 @@ fn move_to(
             ..ColumnChoice::default()
         };
         let column = resolve_column(&target.swimlanes(&database), column, choice)?.swimlane;
-        let mut input = new_task(task.title.clone(), task.description.clone(), column.id.clone());
+        let mut input = new_task(
+            task.title.clone(),
+            task.description.clone(),
+            column.id.clone(),
+        );
         input.labels = Some(task.labels.clone());
         input.priority = Some(task.priority);
         if !task.artifacts.is_empty() {
@@ -170,7 +176,10 @@ fn move_to(
         let database = source.database()?;
         source.app.delete_row(&source.tasks(&database), &task.id)?;
     }
-    target.app.task_changes.created(&new, &column.name, &column.id);
+    target
+        .app
+        .task_changes
+        .created(&new, &column.name, &column.id);
     Ok(CommandResponse::told(
         format!(
             "Moved \"{}\" (was #{}) to the {} column (now #{}, id: {}).",

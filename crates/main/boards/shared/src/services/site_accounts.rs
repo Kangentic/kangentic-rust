@@ -218,7 +218,12 @@ impl<Account: SiteAccount> SiteAccounts<Account> {
     }
 
     /// The same at this time, and always with `force`.
-    pub async fn fresh_at(&self, account: Account, force: bool, now: i64) -> Result<Account, BoardError> {
+    pub async fn fresh_at(
+        &self,
+        account: Account,
+        force: bool,
+        now: i64,
+    ) -> Result<Account, BoardError> {
         let Some((refresh_token, expires_at)) = account.renewal() else {
             return Ok(account);
         };
@@ -253,7 +258,9 @@ impl<Account: SiteAccount> SiteAccounts<Account> {
     /// The sign-in that the last renewal on this server bought with this token.
     fn renewed_with(&self, site: &str, refresh_token: &Secret) -> Option<Account> {
         let renewed = lock(&self.renewed);
-        let last = renewed.get(site).filter(|last| last.spent == *refresh_token);
+        let last = renewed
+            .get(site)
+            .filter(|last| last.spent == *refresh_token);
         last.map(|last| last.renewed.clone())
     }
 
@@ -296,6 +303,10 @@ impl<Account: SiteAccount> SiteAccounts<Account> {
                 },
             },
         };
-        Ok(if is_served { Probe::Served } else { Probe::Other })
+        Ok(if is_served {
+            Probe::Served
+        } else {
+            Probe::Other
+        })
     }
 }

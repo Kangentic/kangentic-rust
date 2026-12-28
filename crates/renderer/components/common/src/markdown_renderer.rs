@@ -13,7 +13,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::image_kind_for_path;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    INFO, LIGHTBULB, MESSAGE_SQUARE_EXCLAMATION_POINT, OCTAGON_EXCLAMATION_POINT, TRIANGLE_EXCLAMATION_POINT,
+    INFO, LIGHTBULB, MESSAGE_SQUARE_EXCLAMATION_POINT, OCTAGON_EXCLAMATION_POINT,
+    TRIANGLE_EXCLAMATION_POINT,
 };
 use kangentic_ui_kit::link::use_core;
 use kangentic_ui_utils_text::markdown_alert_kinds::MarkdownAlertKind;
@@ -182,8 +183,9 @@ fn draw_children(element: &MarkdownElement, is_document: bool, depth: usize) -> 
 }
 
 fn draw_element(element: &MarkdownElement, is_document: bool, depth: usize) -> Element {
-    let address =
-        |property: &str| text(element, property).map(|address| default_url_transform(&address).to_owned());
+    let address = |property: &str| {
+        text(element, property).map(|address| default_url_transform(&address).to_owned())
+    };
     let children = draw_children(element, is_document, depth);
     match element.tag_name.as_str() {
         "table" => rsx! {
@@ -355,7 +357,9 @@ fn DocumentLink(href: Option<String>, attributes: Vec<Attribute>, children: Elem
             };
         }
         MarkdownHrefTarget::Anchor { anchor } => (None, Some(anchor)),
-        MarkdownHrefTarget::File { path, anchor } if path == options.base_file_path => (None, anchor),
+        MarkdownHrefTarget::File { path, anchor } if path == options.base_file_path => {
+            (None, anchor)
+        }
         MarkdownHrefTarget::File { path, anchor } => (Some(path), anchor),
     };
     if let Some(path) = path
@@ -465,7 +469,8 @@ fn is_web_address(address: &str) -> bool {
 
 /// The path of a picture that can be shown.
 fn readable(path: Option<&String>) -> Option<String> {
-    path.filter(|path| image_kind_for_path(path).is_some()).cloned()
+    path.filter(|path| image_kind_for_path(path).is_some())
+        .cloned()
 }
 
 #[component]
@@ -516,19 +521,27 @@ fn color_scheme_of(media: &str) -> Option<ColorScheme> {
 
 fn web_only_src_set(src_set: &str) -> Option<String> {
     let candidates = src_set.split(',').map(str::trim);
-    let kept: Vec<&str> = candidates.filter(|candidate| is_web_address(candidate)).collect();
+    let kept: Vec<&str> = candidates
+        .filter(|candidate| is_web_address(candidate))
+        .collect();
     (!kept.is_empty()).then(|| kept.join(", "))
 }
 
 #[component]
-fn DocumentSource(src_set: Option<String>, media: Option<String>, attributes: Vec<Attribute>) -> Element {
+fn DocumentSource(
+    src_set: Option<String>,
+    media: Option<String>,
+    attributes: Vec<Attribute>,
+) -> Element {
     let options = use_document_options();
     let scheme = media.as_deref().and_then(color_scheme_of);
     let src_set = src_set.unwrap_or_default();
     let mut candidates = src_set.split_whitespace();
     let path = match (candidates.next(), candidates.next()) {
         (_, Some(_)) => None,
-        (only, None) => resolve_repo_asset_path(Some(only.unwrap_or_default()), &options.base_file_path),
+        (only, None) => {
+            resolve_repo_asset_path(Some(only.unwrap_or_default()), &options.base_file_path)
+        }
     };
     let image = use_repo_image(readable(path.as_ref()), options.load_image);
     // The other theme's picture. The computer's own theme has no say.
@@ -553,7 +566,11 @@ fn alert_kind(element: &MarkdownElement) -> Option<MarkdownAlertKind> {
 }
 
 #[component]
-fn DocumentDiv(alert: Option<MarkdownAlertKind>, attributes: Vec<Attribute>, children: Element) -> Element {
+fn DocumentDiv(
+    alert: Option<MarkdownAlertKind>,
+    attributes: Vec<Attribute>,
+    children: Element,
+) -> Element {
     let Some(kind) = alert else {
         return rsx! {
             div { ..attributes, {children} }

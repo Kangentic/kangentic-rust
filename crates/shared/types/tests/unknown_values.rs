@@ -21,28 +21,49 @@ fn an_unknown_value_is_kept() {
         let is_unknown = match name.as_str() {
             "Swimlane" => {
                 let lane: Swimlane = read_and_check(case);
-                lane.role.unwrap().known().is_none() && lane.permission_mode.unwrap().known().is_none()
+                lane.role.unwrap().known().is_none()
+                    && lane.permission_mode.unwrap().known().is_none()
             }
             "AgentExecutionServerAuth" => {
                 matches!(read_and_check(case), AgentExecutionServerAuth::Unknown(_))
             }
-            "BrowserAnnotationItem" => matches!(read_and_check(case), BrowserAnnotationItem::Unknown(_)),
+            "BrowserAnnotationItem" => {
+                matches!(read_and_check(case), BrowserAnnotationItem::Unknown(_))
+            }
             "SerializedTileNode" => matches!(read_and_check(case), SerializedTileNode::Unknown(_)),
             "TranscriptEntry" => matches!(read_and_check(case), TranscriptEntry::Unknown(_)),
             "TranscriptBlock" => matches!(read_and_check(case), TranscriptBlock::Unknown(_)),
             "BoardAutomationConfig" => {
                 let row: BoardAutomationConfig = read_and_check(case);
                 row.filter.is_some_and(|filter| filter.read().is_none())
-                    || row.condition.is_some_and(|condition| condition.read().is_none())
+                    || row
+                        .condition
+                        .is_some_and(|condition| condition.read().is_none())
             }
             "BoardConfig" => {
                 let board: BoardConfig = read_and_check(case);
                 let rows_kept = [
                     board.columns.iter().any(|row| row.read().is_none()),
-                    board.actions.iter().flatten().any(|row| row.read().is_none()),
-                    board.transitions.iter().flatten().any(|row| row.read().is_none()),
-                    board.shortcuts.iter().flatten().any(|row| row.read().is_none()),
-                    board.profiles.iter().flatten().any(|row| row.read().is_none()),
+                    board
+                        .actions
+                        .iter()
+                        .flatten()
+                        .any(|row| row.read().is_none()),
+                    board
+                        .transitions
+                        .iter()
+                        .flatten()
+                        .any(|row| row.read().is_none()),
+                    board
+                        .shortcuts
+                        .iter()
+                        .flatten()
+                        .any(|row| row.read().is_none()),
+                    board
+                        .profiles
+                        .iter()
+                        .flatten()
+                        .any(|row| row.read().is_none()),
                 ];
                 rows_kept == [true; 5]
             }

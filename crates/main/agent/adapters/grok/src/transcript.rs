@@ -11,13 +11,14 @@ use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_cursor::{
-    cursor_assistant_blocks, cursor_displayed_user_text, cursor_minute_mark, cursor_timestamp_before,
-    cursor_user_timestamp_ms,
+    cursor_assistant_blocks, cursor_displayed_user_text, cursor_minute_mark,
+    cursor_timestamp_before, cursor_user_timestamp_ms,
 };
 use kangentic_agent_launch::conversation::{
-    JsonlHistory, JsonlLine, JsonlWindow, JsonlWindowOptions, TranscriptPageRead, TranscriptPageReadRequest,
-    jsonl_earlier_history, prepend_truncation_marker, read_jsonl_history_page, read_jsonl_window,
-    split_jsonl_lines, stamp_origin, stream_jsonl_records,
+    JsonlHistory, JsonlLine, JsonlWindow, JsonlWindowOptions, TranscriptPageRead,
+    TranscriptPageReadRequest, jsonl_earlier_history, prepend_truncation_marker,
+    read_jsonl_history_page, read_jsonl_window, split_jsonl_lines, stamp_origin,
+    stream_jsonl_records,
 };
 use kangentic_shared_types::{
     Number, PerToolStat, TranscriptBlock, TranscriptEntry, TranscriptTimestampPrecision,
@@ -25,8 +26,12 @@ use kangentic_shared_types::{
 };
 use serde_json::Value;
 
-use super::session_paths::{grok_agent_host_usage_path, grok_transcript_read_path, grok_updates_path};
-use crate::json::{Record, as_javascript_holds_it, filled_text, list, object, parse, parse_record, text};
+use super::session_paths::{
+    grok_agent_host_usage_path, grok_transcript_read_path, grok_updates_path,
+};
+use crate::json::{
+    Record, as_javascript_holds_it, filled_text, list, object, parse, parse_record, text,
+};
 use crate::{Machine, ParsedTranscript, ParsedTranscriptWindow};
 
 /// An entry is named by the number of its line, so lines are counted.
@@ -152,7 +157,8 @@ fn parse_grok_lines(
         let mut entries = Vec::new();
         for line in lines {
             let uuid = format!("{agent_session_id}:{}", line.line.unwrap_or(0));
-            let entry = parse_record(line.text).and_then(|record| entry_of(uuid, &record, now, &mut clock));
+            let entry =
+                parse_record(line.text).and_then(|record| entry_of(uuid, &record, now, &mut clock));
             if let Some(entry) = entry {
                 let first_new = entries.len();
                 entries.push(entry);
@@ -180,7 +186,13 @@ fn entry_of(
                     return None;
                 }
                 let ts = Number::new(clock.read() as f64);
-                return Some(assistant_entry(uuid, ts, cursor_minute_mark(ts), None, blocks));
+                return Some(assistant_entry(
+                    uuid,
+                    ts,
+                    cursor_minute_mark(ts),
+                    None,
+                    blocks,
+                ));
             }
             _ => {}
         }
@@ -193,7 +205,12 @@ fn entry_of(
                 return None;
             }
             let said = extract_text_content(record.get("content"))?;
-            Some(user_entry(uuid, now, None, unwrap_user_query(&said).to_owned()))
+            Some(user_entry(
+                uuid,
+                now,
+                None,
+                unwrap_user_query(&said).to_owned(),
+            ))
         }
         "reasoning" => {
             // `extractReasoningSummary(summary)`: read as any other content, but an object says nothing.
@@ -278,7 +295,9 @@ fn tool_use_block(call: &Record) -> TranscriptBlock {
     // `parseToolArguments(argumentsValue)`: a text that is not JSON is shown as it is.
     let input = match call.get("arguments") {
         None | Some(Value::Null) => Value::Object(Record::new()),
-        Some(Value::String(arguments)) => parse(arguments).unwrap_or_else(|| arguments.clone().into()),
+        Some(Value::String(arguments)) => {
+            parse(arguments).unwrap_or_else(|| arguments.clone().into())
+        }
         Some(arguments) => arguments.clone(),
     };
     TranscriptBlock::ToolUse {
@@ -310,8 +329,12 @@ pub fn extract_text_content(content: Option<&Value>) -> Option<String> {
 /// `unwrapUserQuery(text)`
 #[must_use]
 pub fn unwrap_user_query(text: &str) -> &str {
-    static QUERY: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(r"^\s*<user_query>\r?\n?([\s\S]*?)\r?\n?<\/user_query>\s*$", ""));
+    static QUERY: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            r"^\s*<user_query>\r?\n?([\s\S]*?)\r?\n?<\/user_query>\s*$",
+            "",
+        )
+    });
     QUERY.group(text, 1).unwrap_or(text)
 }
 
@@ -325,7 +348,8 @@ fn for_each_update(
 ) -> bool {
     let path = grok_updates_path(machine, cwd, agent_session_id, place);
     stream_jsonl_records(&*machine.disk, &path, |record, _| {
-        if let Some(update) = object(&record, "params").and_then(|params| object(params, "update")) {
+        if let Some(update) = object(&record, "params").and_then(|params| object(params, "update"))
+        {
             on_update(update);
         }
         ControlFlow::Continue(())

@@ -8,8 +8,8 @@ use serde_json::Value;
 use super::app::PopOutApp;
 use super::roots;
 use super::surfaces::{
-    browser_surface, changes_surface, command_terminal_surface, knowledge_graph_surface, monitor_surface,
-    shell_surface, stats_surface, task_detail_surface, workflows_surface,
+    browser_surface, changes_surface, command_terminal_surface, knowledge_graph_surface,
+    monitor_surface, shell_surface, stats_surface, task_detail_surface, workflows_surface,
 };
 use kangentic_ui_stores_board::screen::Life;
 
@@ -48,7 +48,9 @@ pub(super) fn bootstrap(app: &PopOutApp, descriptor: &PopOutDescriptor, life: &L
         // The original starts to load the code of the diff here. This one is there already.
         PopOutDescriptor::ChangesFile(_) => {}
         PopOutDescriptor::KnowledgeGraph {} => knowledge_graph_surface::bootstrap(app, life),
-        PopOutDescriptor::CommandTerminal(params) => command_terminal_surface::bootstrap(app, params, life),
+        PopOutDescriptor::CommandTerminal(params) => {
+            command_terminal_surface::bootstrap(app, params, life)
+        }
         PopOutDescriptor::Workflows(params) => workflows_surface::bootstrap(app, params, life),
         PopOutDescriptor::Shell(_) => shell_surface::bootstrap(app, life),
         PopOutDescriptor::TaskDetail(params) => task_detail_surface::bootstrap(app, params, life),
@@ -62,9 +64,13 @@ pub(super) fn draw_root(descriptor: PopOutDescriptor, seed: Option<Value>) -> El
         PopOutDescriptor::Changes(params) => rsx! { roots::PopOutChangesRoot { params } },
         PopOutDescriptor::Browser(params) => rsx! { roots::PopOutBrowserRoot { params } },
         PopOutDescriptor::Monitor {} => rsx! { roots::PopOutMonitorRoot {} },
-        PopOutDescriptor::ChangesFile(params) => rsx! { roots::PopOutChangesFileRoot { params, seed } },
+        PopOutDescriptor::ChangesFile(params) => {
+            rsx! { roots::PopOutChangesFileRoot { params, seed } }
+        }
         PopOutDescriptor::KnowledgeGraph {} => rsx! { roots::PopOutKnowledgeGraphRoot {} },
-        PopOutDescriptor::CommandTerminal(params) => rsx! { roots::PopOutCommandTerminalRoot { params } },
+        PopOutDescriptor::CommandTerminal(params) => {
+            rsx! { roots::PopOutCommandTerminalRoot { params } }
+        }
         PopOutDescriptor::Workflows(_) => rsx! { roots::PopOutWorkflowsRoot {} },
         PopOutDescriptor::Shell(params) => rsx! { roots::PopOutShellRoot { params } },
         PopOutDescriptor::TaskDetail(params) => rsx! { roots::PopOutTaskDetailRoot { params } },

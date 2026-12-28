@@ -14,7 +14,9 @@ use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::{
 };
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{SerializedWorkspace, Task, TaskDetailDestination, TaskDetailOwner, ipc};
+use kangentic_shared_types::{
+    SerializedWorkspace, Task, TaskDetailDestination, TaskDetailOwner, ipc,
+};
 use kangentic_ui_browser::close_browser::close_browser_for_task;
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::page;
@@ -54,7 +56,10 @@ use crate::shared::{self, FakeApp};
 use crate::stage::{Scene, SceneCore, SceneOutside, Stage, put_sessions, read};
 use crate::views::{Views, links};
 
-#[expect(clippy::duplicate_mod, reason = "the one in the stage is private to it")]
+#[expect(
+    clippy::duplicate_mod,
+    reason = "the one in the stage is private to it"
+)]
 #[path = "../../../pop-out/examples/pages/quiet_app.rs"]
 mod quiet_app;
 
@@ -179,7 +184,8 @@ impl Main {
             host,
         };
         let main = self.clone();
-        self.timers.set_timeout(0.0, Box::new(move || main.push(&push)));
+        self.timers
+            .set_timeout(0.0, Box::new(move || main.push(&push)));
         TaskDetailDestination::OpenHere {
             owner: TaskDetailOwner {
                 web_contents_id: 1.into(),
@@ -271,7 +277,12 @@ impl WindowsHost for Host {
         self.1.note(json!(["opened project", project_id]));
     }
     fn load_archived_tasks(&self) -> LocalBoxFuture<'static, ()> {
-        self.0.app.board.load_archived_tasks().map(drop).boxed_local()
+        self.0
+            .app
+            .board
+            .load_archived_tasks()
+            .map(drop)
+            .boxed_local()
     }
     fn set_detail_task_id(&self, task_id: Option<&str>) {
         let replica = &self.0.app.replica;
@@ -284,7 +295,10 @@ impl WindowsHost for Host {
         self.0.app.replica.resume_on_open(task_id, Some(project_id));
     }
     fn set_browser_open(&self, owner_key: &str, open: bool, options: &BrowserOpenOptions) {
-        self.0.app.sessions.set_browser_open(owner_key, open, options);
+        self.0
+            .app
+            .sessions
+            .set_browser_open(owner_key, open, options);
     }
     fn close_browser_for_task(&self, task_id: &str, project_id: &str) {
         let (task_id, project_id) = (task_id.to_owned(), Some(project_id.to_owned()));
@@ -299,10 +313,14 @@ impl WindowsHost for Host {
         ));
     }
     fn save_workspace_for_project(&self, project_id: &str, workspace: SerializedWorkspace) {
-        self.0.configs.save_workspace_for_project(project_id, workspace);
+        self.0
+            .configs
+            .save_workspace_for_project(project_id, workspace);
     }
     fn flush_workspace_for_project(&self, project_id: &str, workspace: SerializedWorkspace) {
-        self.0.configs.flush_workspace_for_project(project_id, workspace);
+        self.0
+            .configs
+            .flush_workspace_for_project(project_id, workspace);
     }
 }
 
@@ -349,8 +367,17 @@ impl ExampleApp {
             views: Rc::<Views>::default(),
             core,
             pushes: Rc::new(main),
-            resizes: WindowTerminalResizes::new(gate, Rc::clone(&window) as _, Rc::clone(&window) as _),
-            layouts: TerminalLayouts::new(Rc::clone(&timers) as _, window, trace, Box::new(is_hidden)),
+            resizes: WindowTerminalResizes::new(
+                gate,
+                Rc::clone(&window) as _,
+                Rc::clone(&window) as _,
+            ),
+            layouts: TerminalLayouts::new(
+                Rc::clone(&timers) as _,
+                window,
+                trace,
+                Box::new(is_hidden),
+            ),
             timers: Rc::clone(&timers) as _,
             closing: Rc::default(),
             overlays: outside(&stage).overlay_gate(),
@@ -391,7 +418,11 @@ pub fn use_app(app: &ExampleApp) {
         let window = &fake.window;
         BranchSettingsPage {
             window: window.clone(),
-            branches: Rc::new(GitBranches::new(window.clone(), window.clone(), window.clone())),
+            branches: Rc::new(GitBranches::new(
+                window.clone(),
+                window.clone(),
+                window.clone(),
+            )),
             probes: ProjectProbes::new(window.clone(), window.clone(), window.clone()),
             base_refs,
         }

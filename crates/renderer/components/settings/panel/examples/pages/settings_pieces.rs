@@ -12,16 +12,18 @@ use kangentic_ui_kit::drag::{
 };
 use kangentic_ui_kit::icon::BELL;
 use kangentic_ui_settings_panel::settings::keybindings::hotkey_row::HotkeyRow;
-use kangentic_ui_settings_panel::settings::keybindings::key_capture_input::{KeyCaptureInput, SaveCombo};
+use kangentic_ui_settings_panel::settings::keybindings::key_capture_input::{
+    KeyCaptureInput, SaveCombo,
+};
 use kangentic_ui_settings_panel::settings::keybindings::key_combo::KeyCombo;
 use kangentic_ui_settings_panel::settings::keybindings::os_hotkey_banner::OsHotkeyBanner;
 use kangentic_ui_settings_panel::settings::saved_list::{
     IconSquareButton, SavedItemRow, SavedItemTag, SavedListFooter,
 };
 use kangentic_ui_settings_panel::settings::settings_card::{
-    CardAddRow, CardAttachedLine, CardChoiceRow, CardGroupTile, CardLink, CardLinkRow, CardRow, CardSource,
-    CardSourceList, CardSourceToggle, CardSourceTone, CardStatusRow, CardStatusTone, CardTableHeads,
-    CardTableRow, CardTile, CardToggleRow, SettingsCard,
+    CardAddRow, CardAttachedLine, CardChoiceRow, CardGroupTile, CardLink, CardLinkRow, CardRow,
+    CardSource, CardSourceList, CardSourceToggle, CardSourceTone, CardStatusRow, CardStatusTone,
+    CardTableHeads, CardTableRow, CardTile, CardToggleRow, SettingsCard,
 };
 use kangentic_ui_settings_panel::settings::settings_editor_dialog::SettingsEditorDialog;
 use kangentic_ui_settings_panel::settings::settings_search::SettingsSearchProvider;
@@ -270,7 +272,9 @@ fn CardPiece(name: String) -> Element {
         "card with a switch that is off" => rsx! {
             SettingsCard { icon: bell(), label: "Sounds", checked: false, onchange: |_| {} }
         },
-        "card that waits" => rsx! { SettingsCard { icon: bell(), label: "Sounds", placeholder: true } },
+        "card that waits" => {
+            rsx! { SettingsCard { icon: bell(), label: "Sounds", placeholder: true } }
+        }
         "card found by a setting in it" => rsx! {
             Search { found: "b",
                 SettingsCard { icon: bell(), label: "Sounds", search_id: "a", search_ids: vec!["b".to_owned()] }
@@ -282,7 +286,9 @@ fn CardPiece(name: String) -> Element {
             }
         },
         "add row" => rsx! { CardAddRow { onclick: |()| {}, test_id: "add", "Add one" } },
-        "add row that is off" => rsx! { CardAddRow { onclick: |()| {}, disabled: true, "Add one" } },
+        "add row that is off" => {
+            rsx! { CardAddRow { onclick: |()| {}, disabled: true, "Add one" } }
+        }
         "group open" => rsx! {
             CardGroupTile { label: "Tasks", count: 12, open: true, ontoggle: |()| {}, test_id: "group", p { "Inside" } }
         },
@@ -464,15 +470,21 @@ fn HotkeyPiece(name: String) -> Element {
         "hotkey that stays" => rsx! { Hotkey { id: "description.bold" } },
         "no combo" => rsx! { KeyCombo { combo: "" } },
         "combo with an arrow" => rsx! { KeyCombo { combo: "Mod+Alt+ArrowLeft" } },
-        "capture" => rsx! { KeyCaptureInput { combo: "Mod+K", oncommit: |_| Box::new(|| {}) as SaveCombo } },
+        "capture" => {
+            rsx! { KeyCaptureInput { combo: "Mod+K", oncommit: |_| Box::new(|| {}) as SaveCombo } }
+        }
         "banner" => rsx! { OsHotkeyBanner {} },
         "banner with all" => rsx! {
             OsHotkeyBanner { action: rsx! { b { "Reset" } }, status: rsx! { p { "2 taken" } } }
         },
         "saved item" => rsx! { Saved { name: "Review", tag: SavedItemTag::BuiltIn } },
         "saved item, open" => rsx! { Saved { name: "", tag: SavedItemTag::Team, open: true } },
-        "saved item, new" => rsx! { Saved { name: "Review", tag: SavedItemTag::Personal, unsaved: true } },
-        "saved item, off" => rsx! { Saved { name: "Review", tag: SavedItemTag::Personal, disabled: true } },
+        "saved item, new" => {
+            rsx! { Saved { name: "Review", tag: SavedItemTag::Personal, unsaved: true } }
+        }
+        "saved item, off" => {
+            rsx! { Saved { name: "Review", tag: SavedItemTag::Personal, disabled: true } }
+        }
         "icon button" => rsx! {
             IconSquareButton { glyph: bell(), selected_icon: "bell", onselect: |_| {}, test_id: "icon" }
         },

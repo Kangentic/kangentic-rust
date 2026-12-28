@@ -50,7 +50,10 @@ impl Message {
 #[must_use]
 pub fn long_line_message(length: usize, place: Range) -> Option<Message> {
     let (what, setting) = if length > LONGEST_LINE && place.start.column >= LONGEST_LINE {
-        ("Rendering paused for long line", "editor.stopRenderingLineAfter")
+        (
+            "Rendering paused for long line",
+            "editor.stopRenderingLineAfter",
+        )
     } else if length >= LONGEST_COLORED {
         (
             "Tokenization is skipped for long lines",

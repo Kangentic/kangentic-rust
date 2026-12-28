@@ -94,7 +94,9 @@ pub fn summary_input_hash(input: &SummaryInput) -> String {
 
 /// The prompt for these tasks, which it calls `D1`, `D2` and so on.
 #[must_use]
-pub fn build_summary_prompt<'input>(inputs: impl IntoIterator<Item = &'input SummaryInput>) -> String {
+pub fn build_summary_prompt<'input>(
+    inputs: impl IntoIterator<Item = &'input SummaryInput>,
+) -> String {
     static TASK_TAG: LazyLock<JsRegex> = LazyLock::new(|| prompt_tag_pattern(&["task"]));
     let task = |(label, input): (usize, &SummaryInput)| {
         // Made harmless here and not in the block, whose hash must not change.

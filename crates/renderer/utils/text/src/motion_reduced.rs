@@ -7,6 +7,9 @@ pub const NO_MOTION_CLASS: &str = "no-motion";
 /// `prefers_reduced_motion` asks the system (`(prefers-reduced-motion: reduce)`).
 ///
 /// With no page, as in a test, there is nothing to animate: use true.
-pub fn motion_reduced(has_no_motion_class: bool, prefers_reduced_motion: impl FnOnce() -> bool) -> bool {
+pub fn motion_reduced(
+    has_no_motion_class: bool,
+    prefers_reduced_motion: impl FnOnce() -> bool,
+) -> bool {
     has_no_motion_class || prefers_reduced_motion()
 }

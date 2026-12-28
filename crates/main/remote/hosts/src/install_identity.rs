@@ -81,7 +81,11 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "read-install-id") {
             let disk = MemoryDisk::new(case.files());
             let directory: String = case.argument(0);
-            let (made, lines, told) = (Cell::new(0), RefCell::new(Vec::new()), Told(Vec::new().into()));
+            let (made, lines, told) = (
+                Cell::new(0),
+                RefCell::new(Vec::new()),
+                Told(Vec::new().into()),
+            );
             let read = || {
                 let new_id = || {
                     made.set(made.get() + 1);
@@ -117,13 +121,15 @@ mod tests {
             log,
         );
         assert_eq!(id, "new");
-        assert_eq!(*crate::lock(&told.0), ["remote_host install_identity_write"]);
+        assert_eq!(
+            *crate::lock(&told.0),
+            ["remote_host install_identity_write"]
+        );
         let lines = lines.into_inner();
         assert_eq!(lines.len(), 1);
-        assert!(
-            lines[0]
-                .starts_with("[remote] could not keep the installation id (EACCES: permission denied, open")
-        );
+        assert!(lines[0].starts_with(
+            "[remote] could not keep the installation id (EACCES: permission denied, open"
+        ));
         assert!(lines[0].ends_with("); it lasts for this run only"));
     }
 }

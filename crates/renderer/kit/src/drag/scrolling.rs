@@ -66,21 +66,35 @@ impl Intent {
 
 /// The scroll one step makes, zero when the pointer is not near an edge that can scroll.
 #[must_use]
-pub fn edge_scroll(pointer: Point, scroller: &Scroller, settings: AutoScroll, intent: Intent) -> Point {
+pub fn edge_scroll(
+    pointer: Point,
+    scroller: &Scroller,
+    settings: AutoScroll,
+    intent: Intent,
+) -> Point {
     let Scroller {
-        rect, offset, limit, ..
+        rect,
+        offset,
+        limit,
+        ..
     } = scroller;
     let edge = Point::new(rect.width * settings.edge.x, rect.height * settings.edge.y);
     let speed = |depth: f64, edge: f64| settings.acceleration * (depth / edge).abs();
     let y = if offset.y > 0.0 && pointer.y <= rect.top + edge.y {
         (-speed(rect.top + edge.y - pointer.y, edge.y), intent.up)
     } else if offset.y < limit.y && pointer.y >= rect.bottom() - edge.y {
-        (speed(rect.bottom() - edge.y - pointer.y, edge.y), intent.down)
+        (
+            speed(rect.bottom() - edge.y - pointer.y, edge.y),
+            intent.down,
+        )
     } else {
         (0.0, false)
     };
     let x = if offset.x < limit.x && pointer.x >= rect.right() - edge.x {
-        (speed(rect.right() - edge.x - pointer.x, edge.x), intent.right)
+        (
+            speed(rect.right() - edge.x - pointer.x, edge.x),
+            intent.right,
+        )
     } else if offset.x > 0.0 && pointer.x <= rect.left + edge.x {
         (-speed(rect.left + edge.x - pointer.x, edge.x), intent.left)
     } else {
@@ -155,7 +169,11 @@ pub fn follow_with_scroll(arrow: Arrow, from: Point, to: Point, scrollers: &[Scr
             continue;
         }
         let wanted = offset_now + step_along;
-        let reachable = if forward { wanted <= end } else { wanted >= 0.0 };
+        let reachable = if forward {
+            wanted <= end
+        } else {
+            wanted >= 0.0
+        };
         let along = |value: f64, rest: f64| {
             if horizontal {
                 Point::new(value, rest)
@@ -213,8 +231,12 @@ mod tests {
     #[test]
     // How fast, and when, is in the recording `edge-scroll`. The original keeps the ways in a React hook.
     fn scrolls_only_the_way_the_pointer_went() {
-        let (down, up) = (moved((0.0, 0.0), (0.0, 1.0)), moved((0.0, 0.0), (0.0, -1.0)));
-        let near = |y: f64, intent| edge_scroll(Point::new(50.0, y), &LIST, AutoScroll::default(), intent);
+        let (down, up) = (
+            moved((0.0, 0.0), (0.0, 1.0)),
+            moved((0.0, 0.0), (0.0, -1.0)),
+        );
+        let near =
+            |y: f64, intent| edge_scroll(Point::new(50.0, y), &LIST, AutoScroll::default(), intent);
         assert!(near(500.0, down).y > 0.0);
         assert_eq!(near(500.0, up), Point::default());
         assert!(near(0.0, up).y < 0.0);

@@ -19,7 +19,10 @@ pub async fn run_cli(
     arguments: &[&str],
     options: ExecOptions,
 ) -> Result<ExecOutput, CliRunError> {
-    let owned: Vec<String> = arguments.iter().map(|argument| (*argument).to_owned()).collect();
+    let owned: Vec<String> = arguments
+        .iter()
+        .map(|argument| (*argument).to_owned())
+        .collect();
     if let Some(target) = target {
         let options = ExecCliOptions {
             cwd: options.cwd,
@@ -45,7 +48,11 @@ pub async fn run_cli(
 }
 
 /// `readHelpText(cliPath, target)` of Copilot and Kimi. Empty when the CLI did not answer.
-pub async fn help_text(detection: &DetectionServices, cli_path: &str, target: Option<&CliTarget>) -> String {
+pub async fn help_text(
+    detection: &DetectionServices,
+    cli_path: &str,
+    target: Option<&CliTarget>,
+) -> String {
     let options = ExecOptions {
         timeout: Some(HELP_TIMEOUT),
         max_buffer: Some(HELP_MAX_BUFFER),

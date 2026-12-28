@@ -35,7 +35,11 @@ pub struct BrowserMicrophone;
 impl Microphone for BrowserMicrophone {
     fn start(&self, on_frame: Box<dyn Fn(Bytes)>) -> Answer<Subscription> {
         let opening = open_microphone();
-        Box::pin(async move { record(opening, on_frame).await.map_err(|error| caught(&error)) })
+        Box::pin(async move {
+            record(opening, on_frame)
+                .await
+                .map_err(|error| caught(&error))
+        })
     }
 }
 
@@ -63,7 +67,9 @@ fn open_microphone() -> Result<JsFuture, JsValue> {
     let constraints = MediaStreamConstraints::new();
     constraints.set_audio(&sound);
     let devices = window.navigator().media_devices()?;
-    Ok(devices.get_user_media_with_constraints(&constraints)?.into())
+    Ok(devices
+        .get_user_media_with_constraints(&constraints)?
+        .into())
 }
 
 fn stop_tracks(stream: &MediaStream) {

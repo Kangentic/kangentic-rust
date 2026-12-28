@@ -49,7 +49,9 @@ pub struct ProgramRun {
 impl fmt::Debug for ProgramRun {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut shown = formatter.debug_struct("ProgramRun");
-        let shown = shown.field("program", &self.program).field("args", &self.args);
+        let shown = shown
+            .field("program", &self.program)
+            .field("args", &self.args);
         shown.finish_non_exhaustive()
     }
 }
@@ -128,7 +130,11 @@ pub struct ProgramFile {
 }
 
 /// A name nothing has yet, for a folder that lives as long as one step.
-pub(crate) fn scratch_folder(platform: Platform, temporary_directory: &str, purpose: &str) -> String {
+pub(crate) fn scratch_folder(
+    platform: Platform,
+    temporary_directory: &str,
+    purpose: &str,
+) -> String {
     let random = uuid::Uuid::new_v4().simple().to_string();
     let name = format!("kangentic-{purpose}-{}", &random[..12]);
     platform.join(&[temporary_directory, &name])
@@ -169,7 +175,11 @@ pub struct ResolvedTarget {
 
 /// # Errors
 /// When the text names no host.
-pub fn parse_ssh_config_dump(text: &str, home_directory: &str, platform: Platform) -> Result<ResolvedTarget> {
+pub fn parse_ssh_config_dump(
+    text: &str,
+    home_directory: &str,
+    platform: Platform,
+) -> Result<ResolvedTarget> {
     let value = |name: &str| {
         let entries = lines(text).filter_map(|line| line.split_once(' '));
         let mut values = entries.filter(|(key, _)| !key.is_empty() && *key == name);
@@ -342,7 +352,10 @@ impl SshSetup {
     /// Whether there is an `ssh` to run, and which.
     pub async fn detect_ssh_client(&self) -> SshClientStatus {
         // Without the options, which the original leaves out here too.
-        match self.run(&self.ssh_path, vec!["-V".to_owned()], &[], 10_000).await {
+        match self
+            .run(&self.ssh_path, vec!["-V".to_owned()], &[], 10_000)
+            .await
+        {
             Ok(result) => {
                 let printed = if result.stderr.is_empty() {
                     &result.stdout
@@ -386,7 +399,11 @@ impl SshSetup {
         self.probe_key_of(destination, &target).await
     }
 
-    async fn probe_key_of(&self, destination: &str, target: &ResolvedTarget) -> Result<HostKeyProbe> {
+    async fn probe_key_of(
+        &self,
+        destination: &str,
+        target: &ResolvedTarget,
+    ) -> Result<HostKeyProbe> {
         let scratch = scratch_folder(self.platform, &self.temporary_directory, "probe");
         let make = |disk: &dyn Disk, path: &str| disk.create_private_directories(path);
         self.on_disk("mkdir", &scratch, make).await?;
@@ -457,7 +474,11 @@ impl SshSetup {
     ///
     /// # Errors
     /// When the host shows another key, or the file of known hosts cannot be written.
-    pub async fn trust_host_key(&self, destination: &str, shown_fingerprint: &str) -> Result<HostKeyProbe> {
+    pub async fn trust_host_key(
+        &self,
+        destination: &str,
+        shown_fingerprint: &str,
+    ) -> Result<HostKeyProbe> {
         let (target, probe) = self
             .probe_shown_key(destination, shown_fingerprint, "trusted")
             .await?;
@@ -470,7 +491,11 @@ impl SshSetup {
     ///
     /// # Errors
     /// When the host shows another key than the user was shown, or the file cannot be changed.
-    pub async fn replace_host_key(&self, destination: &str, shown_fingerprint: &str) -> Result<HostKeyProbe> {
+    pub async fn replace_host_key(
+        &self,
+        destination: &str,
+        shown_fingerprint: &str,
+    ) -> Result<HostKeyProbe> {
         let (target, probe) = self
             .probe_shown_key(destination, shown_fingerprint, "changed")
             .await?;
@@ -497,10 +522,15 @@ impl SshSetup {
         Ok((target, probe))
     }
 
-    async fn record_known_hosts_line(&self, target: &ResolvedTarget, known_hosts_line: &str) -> Result<()> {
+    async fn record_known_hosts_line(
+        &self,
+        target: &ResolvedTarget,
+        known_hosts_line: &str,
+    ) -> Result<()> {
         let file = &target.user_known_hosts_file;
         let make = |disk: &dyn Disk, path: &str| disk.create_private_directories(path);
-        self.on_disk("mkdir", &self.platform.dirname(file), make).await?;
+        self.on_disk("mkdir", &self.platform.dirname(file), make)
+            .await?;
         // A file that cannot be read counts as empty, as in the original. The line is only added to it.
         let existing = self.read_text(file).await.unwrap_or_default();
         if lines(&existing).any(|line| trim(line) == known_hosts_line) {
@@ -509,8 +539,9 @@ impl SshSetup {
         let has_open_line = !existing.is_empty() && !existing.ends_with('\n');
         let separator = if has_open_line { "\n" } else { "" };
         let added = format!("{separator}{known_hosts_line}\n");
-        let add =
-            move |disk: &dyn Disk, path: &str| disk.append_with_mode(path, added.as_bytes(), OWNER_ONLY_FILE);
+        let add = move |disk: &dyn Disk, path: &str| {
+            disk.append_with_mode(path, added.as_bytes(), OWNER_ONLY_FILE)
+        };
         self.on_disk("open", file, add).await
     }
 
@@ -522,11 +553,17 @@ impl SshSetup {
         self.remove_recorded_key(&target, &recorded_host).await
     }
 
-    async fn remove_recorded_key(&self, target: &ResolvedTarget, recorded_host: &str) -> Result<()> {
+    async fn remove_recorded_key(
+        &self,
+        target: &ResolvedTarget,
+        recorded_host: &str,
+    ) -> Result<()> {
         static NOT_FOUND: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("not found", "i"));
         let args = ["-R", recorded_host, "-f", &target.user_known_hosts_file];
         let result = self.keygen(&args, 15_000).await?;
-        if result.code != Some(0) && !NOT_FOUND.is_match(&format!("{}{}", result.stdout, result.stderr)) {
+        if result.code != Some(0)
+            && !NOT_FOUND.is_match(&format!("{}{}", result.stdout, result.stderr))
+        {
             let words = words_or(&result.stderr, "ssh-keygen could not remove the old key.");
             return Err(HostError::refusal(words));
         }

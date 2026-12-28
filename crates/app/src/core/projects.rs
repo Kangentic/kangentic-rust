@@ -37,7 +37,8 @@ use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
 use kangentic_ipc_helpers::hide_project::{HideProject, ProjectWork};
 use kangentic_ipc_helpers::owed_message_delivery::OwedMessages;
 use kangentic_ipc_helpers::project_create::{
-    InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, RemoteProjects, UsageCounts,
+    InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, RemoteProjects,
+    UsageCounts,
 };
 use kangentic_ipc_helpers::project_entry_search::{
     DiskFolders, EntrySearchParts, OffMainGit, ProjectEntrySearch,
@@ -50,11 +51,13 @@ use kangentic_ipc_session_handlers::ssh_hosts::{AppHostedProjects, HostProjects}
 use kangentic_ipc_task_handlers::app::MainThread;
 use kangentic_ipc_task_handlers::directory_move::{DirectoryMover, FolderRenames};
 use kangentic_ipc_task_handlers::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
-use kangentic_ipc_task_handlers::project_relocate::{AppRelocatedFolders, ProjectRelocation, RelocatingApp};
+use kangentic_ipc_task_handlers::project_relocate::{
+    AppRelocatedFolders, ProjectRelocation, RelocatingApp,
+};
 use kangentic_ipc_task_handlers::projects::{
-    AppDeletedParts, AppHosts, AppOpenedParts, AppProjectBoard, AppProjectGit, AppRecovery, OpenedProjects,
-    ProjectHosts, ProjectMessages, ProjectParts, ProjectRows, ProjectSweeps, ShownProject as _,
-    ToolBreakdownReplays,
+    AppDeletedParts, AppHosts, AppOpenedParts, AppProjectBoard, AppProjectGit, AppRecovery,
+    OpenedProjects, ProjectHosts, ProjectMessages, ProjectParts, ProjectRows, ProjectSweeps,
+    ShownProject as _, ToolBreakdownReplays,
 };
 use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
 use kangentic_retrieval_index::calls::{CallTimeout, call};
@@ -62,8 +65,8 @@ use kangentic_retrieval_index::retrieval_client::RetrievalClient;
 use kangentic_retrieval_index::retrieval_service::RetrievalService;
 use kangentic_retrieval_worker::worker::requests::ReplayToolBreakdowns;
 use kangentic_shared_types::{
-    Number, Project, ProjectCreateInput, ProjectGroup, ProjectGroupCreateInput, ProjectMoveProgress,
-    ProjectRelocateMode, ipc,
+    Number, Project, ProjectCreateInput, ProjectGroup, ProjectGroupCreateInput,
+    ProjectMoveProgress, ProjectRelocateMode, ipc,
 };
 use kangentic_startup::updater::AutoUpdateSetting;
 use kangentic_transition_engine::cleanup_worktrees::ProjectWorktrees;
@@ -119,7 +122,14 @@ impl ProjectSide {
             runtime: Rc::clone(&shared.agents.runtime),
         };
         let deletions = ProjectDeletions::new(Platform::current());
-        let parts = parts(desk, shared, context, sides, work.clone(), deletions.clone());
+        let parts = parts(
+            desk,
+            shared,
+            context,
+            sides,
+            work.clone(),
+            deletions.clone(),
+        );
         let hiding = HideProject {
             work: Rc::clone(&parts.work),
             pull_requests: Rc::clone(&parts.pull_requests),
@@ -159,7 +169,9 @@ fn paused_tasks_of(desk: &Desk, shared: &Shared) -> PausedTaskMessages {
         databases: Arc::clone(&desk.databases),
         sessions: Rc::clone(&shared.agents.sessions),
         window: Rc::new(shared.window.clone()),
-        send: Rc::new(move |paused| pushes.send_on(ipc::PROJECT_PAUSED_TASKS_CHANGED, &[json!(paused)])),
+        send: Rc::new(move |paused| {
+            pushes.send_on(ipc::PROJECT_PAUSED_TASKS_CHANGED, &[json!(paused)])
+        }),
         timers: Rc::clone(&desk.timers),
         reports: shared.reports.clone(),
     })
@@ -256,9 +268,13 @@ fn parts(
         board_files: desk.board_files.clone(),
         opened: context.opened.clone(),
         terminals: sides.terminals.map(|side| Rc::clone(&side.terminals)),
-        pauses: sides
-            .live
-            .map(|live| pauses(shared, live, task_sessions(shared, &board.settings.reconcile))),
+        pauses: sides.live.map(|live| {
+            pauses(
+                shared,
+                live,
+                task_sessions(shared, &board.settings.reconcile),
+            )
+        }),
         design_agents: sides.designs.map(|side| Arc::clone(&side.agents)),
     });
     let cleanup = board.deletion.cleanup.clone();
@@ -580,7 +596,10 @@ impl ProjectWork for WorkOnProjects {
         Box::pin(self.workflows.end_agents_of_project(project_id))
     }
 
-    fn end_design_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+    fn end_design_agents<'a>(
+        &'a self,
+        project_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
         let ending = self
             .design_agents
             .as_ref()

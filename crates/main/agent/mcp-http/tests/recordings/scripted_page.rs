@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_browser_cdp::{
-    CommandError, DevTools, DialogResponse, EventListener, FrameOptions, FrameReply, Host, Page, PageEvent,
-    Reply, Subscription, Surface, WindowState,
+    CommandError, DevTools, DialogResponse, EventListener, FrameOptions, FrameReply, Host, Page,
+    PageEvent, Reply, Subscription, Surface, WindowState,
 };
 use kangentic_browser_sessions::guests::{GuestPage, LoadReply};
 use serde::Deserialize;
@@ -96,10 +96,9 @@ impl DevTools for ScriptedPage {
         let text = params.to_string();
         let mut state = lock(&self.0);
         state.sent.push((method.to_owned(), params));
-        let rule = state
-            .rules
-            .iter_mut()
-            .find(|rule| rule.on == method && rule.times != Some(0) && text.contains(rule.having.as_str()));
+        let rule = state.rules.iter_mut().find(|rule| {
+            rule.on == method && rule.times != Some(0) && text.contains(rule.having.as_str())
+        });
         let Some(rule) = rule else {
             return Box::pin(async { Ok(json!({})) });
         };

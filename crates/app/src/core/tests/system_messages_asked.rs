@@ -20,7 +20,12 @@ async fn a_conversation_is_read_page_by_page() {
     desktop.past_session(&task).await;
 
     let sessions = json!({ "taskId": task.id, "projectId": null });
-    let sessions = as_json(desktop.send::<transcripts::ListSessions>(sessions).await.unwrap());
+    let sessions = as_json(
+        desktop
+            .send::<transcripts::ListSessions>(sessions)
+            .await
+            .unwrap(),
+    );
     assert_eq!(sessions[0]["sessionId"], "s", "{sessions}");
     assert_eq!(sessions[0]["agentName"], "Claude Code");
 
@@ -68,7 +73,12 @@ async fn the_usage_page_counts_what_the_sessions_used() {
         json!({ "kind": "all" }),
     ] {
         let asked = json!({ "scope": scope, "period": "all", "drill": null, "customWindow": null });
-        let stats = as_json(desktop.send::<usage::GetDashboardStats>(asked).await.unwrap());
+        let stats = as_json(
+            desktop
+                .send::<usage::GetDashboardStats>(asked)
+                .await
+                .unwrap(),
+        );
         let kpis = &stats["kpis"];
         assert_eq!(kpis["totalCostUsd"], 1.5, "{stats}");
         assert_eq!(kpis["totalTokens"], 120);
@@ -78,7 +88,9 @@ async fn the_usage_page_counts_what_the_sessions_used() {
         );
         assert_eq!(stats["byAgent"][0]["agent"], "claude");
         assert!(
-            stats["skippedProjects"].as_array().is_none_or(Vec::is_empty),
+            stats["skippedProjects"]
+                .as_array()
+                .is_none_or(Vec::is_empty),
             "{stats}"
         );
     }
@@ -99,7 +111,10 @@ async fn the_agents_are_listed_and_none_is_installed() {
 async fn the_commands_of_a_project_are_found() {
     let desktop = start();
     let project = desktop.project_path().await;
-    let commands = Path::new(&project).join(".claude").join("commands").join("jam");
+    let commands = Path::new(&project)
+        .join(".claude")
+        .join("commands")
+        .join("jam");
     std::fs::create_dir_all(&commands).unwrap();
     let text = "---\ndescription: Boils it\nargument-hint: [fruit]\n---\n";
     std::fs::write(commands.join("boil.md"), text).unwrap();
@@ -122,7 +137,11 @@ fn a_part_that_looks_upwards_stays_in_the_cores_own_folder() {
     assert_eq!(text_of(data.join("ours.md")).unwrap(), "ours");
     assert!(text_of(folder.path().join("theirs.md")).is_err());
     assert!(text_of(data.join("..").join("theirs.md")).is_err());
-    assert!(files.names_in(&folder.path().display().to_string()).is_err());
+    assert!(
+        files
+            .names_in(&folder.path().display().to_string())
+            .is_err()
+    );
     let ours = data.join("ours.md").display().to_string();
     assert!(files.write(&ours, b"new").is_err());
 }
@@ -132,7 +151,10 @@ async fn the_version_and_the_shells_are_told_and_nothing_is_opened() {
     let desktop = start();
     let version = desktop.send::<app::GetVersion>(json!({})).await.unwrap();
     assert_eq!(version, env!("CARGO_PKG_VERSION"));
-    let shells = desktop.send::<shell::GetAvailable>(json!({})).await.unwrap();
+    let shells = desktop
+        .send::<shell::GetAvailable>(json!({}))
+        .await
+        .unwrap();
     assert!(!shells.is_empty());
     assert!(
         !desktop
@@ -165,7 +187,10 @@ async fn a_command_of_the_user_does_not_start() {
     assert!(started.pid.is_none());
     let asked = json!({ "command": " ", "cwd": project });
     let refused = desktop.send::<shell::Exec>(asked).await.unwrap_err();
-    assert_eq!(refused.message, "shell:exec requires a non-empty command string");
+    assert_eq!(
+        refused.message,
+        "shell:exec requires a non-empty command string"
+    );
 }
 
 #[tokio::test]
@@ -176,7 +201,10 @@ async fn the_handoffs_of_a_task_are_listed() {
     let insert = move |desk: &Desk| {
         let sql = "INSERT INTO handoffs (id, task_id, from_agent, to_agent, trigger, created_at)
                    VALUES ('h', ?1, 'claude', 'codex', 'column_transition', '2026-01-01T00:00:00.000Z')";
-        assert_eq!(desk.project(None)?.database().execute(sql, [&id]).unwrap(), 1);
+        assert_eq!(
+            desk.project(None)?.database().execute(sql, [&id]).unwrap(),
+            1
+        );
         Ok(())
     };
     desktop.desk.ask(insert).await.unwrap();
@@ -204,7 +232,12 @@ async fn a_saved_setting_is_told_to_every_window() {
 async fn no_key_is_taken_from_the_whole_computer() {
     let desktop = start();
     let asked = json!({ "combos": ["Ctrl+Shift+K"] });
-    let keys = as_json(desktop.send::<keybindings::ProbeGlobal>(asked).await.unwrap());
+    let keys = as_json(
+        desktop
+            .send::<keybindings::ProbeGlobal>(asked)
+            .await
+            .unwrap(),
+    );
     assert_eq!(keys, json!({ "Ctrl+Shift+K": "unsupported" }));
 }
 
@@ -213,11 +246,17 @@ async fn a_finished_task_says_what_its_sessions_used() {
     let desktop = start();
     let task = desktop.create("Used something", "Planning").await;
     desktop.past_session(&task).await;
-    let used = "UPDATE sessions SET total_cost_usd = 1.5, total_input_tokens = 100, status = 'exited',
+    let used =
+        "UPDATE sessions SET total_cost_usd = 1.5, total_input_tokens = 100, status = 'exited',
         exited_at = '2026-01-02T00:00:00.000Z'";
     desktop.sql(used).await;
     desktop.move_to(&task, "Done", None).await;
-    let all = as_json(desktop.send::<sessions::ListSummaries>(json!({})).await.unwrap());
+    let all = as_json(
+        desktop
+            .send::<sessions::ListSummaries>(json!({}))
+            .await
+            .unwrap(),
+    );
     let one = json!({ "taskId": task.id });
     let one = as_json(desktop.send::<sessions::GetSummary>(one).await.unwrap());
     assert_eq!(one["totalCostUsd"], 1.5, "{one}");
@@ -231,7 +270,10 @@ async fn a_finished_task_says_what_its_sessions_used() {
 async fn a_setting_of_a_project_wins_and_a_new_default_reaches_the_projects() {
     let desktop = start();
     let own = json!({ "overrides": { "git": { "defaultBaseBranch": "trunk" } } });
-    let saved = desktop.send::<config::SetProjectOverrides>(own).await.unwrap();
+    let saved = desktop
+        .send::<config::SetProjectOverrides>(own)
+        .await
+        .unwrap();
     assert!(saved.persisted);
     let kept = as_json(
         desktop
@@ -244,7 +286,9 @@ async fn a_setting_of_a_project_wins_and_a_new_default_reaches_the_projects() {
     let whole = as_json(desktop.send::<config::Get>(project).await.unwrap());
     assert_eq!(whole["git"]["defaultBaseBranch"], "trunk");
     let everywhere = json!({ "partial": { "git": { "defaultBaseBranch": "develop" } } });
-    let changed = desktop.send::<config::SyncDefaultToProjects>(everywhere).await;
+    let changed = desktop
+        .send::<config::SyncDefaultToProjects>(everywhere)
+        .await;
     assert_eq!(changed.unwrap(), Number::new(1.0));
     let kept = as_json(
         desktop

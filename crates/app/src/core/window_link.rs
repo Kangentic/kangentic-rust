@@ -18,8 +18,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
 use crate::window_messages::{
-    Happened, OpenAsks, OpenedWindow, PanesSaid, Place, ProcessGone, Standing, SystemEvent, SystemTold,
-    WindowAnswer, WindowAsk, WindowAsks, WindowCall, WindowHappened, WindowStands,
+    Happened, OpenAsks, OpenedWindow, PanesSaid, Place, ProcessGone, Standing, SystemEvent,
+    SystemTold, WindowAnswer, WindowAsk, WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
 
 /// How long the window's program gets. A dialog and a notice wait for a person, and have no end.
@@ -212,7 +212,9 @@ impl WindowLink {
 
     pub fn happened(&self, page: Option<u32>, what: Happened) {
         // Fails only while the core ends.
-        let _ = self.news.send(News::Happened(WindowHappened { page, what }));
+        let _ = self
+            .news
+            .send(News::Happened(WindowHappened { page, what }));
     }
 
     /// How a window stood when it last said so. None for one that is not there.
@@ -221,12 +223,19 @@ impl WindowLink {
     }
 
     pub fn is_any_focused(&self) -> bool {
-        self.inner().standing.values().any(|standing| standing.focused)
+        self.inner()
+            .standing
+            .values()
+            .any(|standing| standing.focused)
     }
 
     /// The pages of the windows beside the main one.
     pub fn pages_beside(&self) -> Vec<u32> {
-        self.inner().standing.keys().filter_map(|page| *page).collect()
+        self.inner()
+            .standing
+            .keys()
+            .filter_map(|page| *page)
+            .collect()
     }
 
     /// A window that could not be made counts as closed.
@@ -249,18 +258,20 @@ impl WindowLink {
         };
         self.inner().standing.insert(Some(page), standing);
         let link = self.clone();
-        self.questions.put(WindowCall::OpenWindow(window), move |answer| {
-            then(answer.is_ok());
-            if let Err(error) = answer {
-                tracing::error!("[window] a window did not open: {error}");
-                // One that went with the window's program was told of already.
-                let is_told = error == WindowError::NoWindow && link.standing(Some(page)).is_none();
-                link.destroyed(page);
-                if !is_told {
-                    link.happened(Some(page), Happened::Closed);
+        self.questions
+            .put(WindowCall::OpenWindow(window), move |answer| {
+                then(answer.is_ok());
+                if let Err(error) = answer {
+                    tracing::error!("[window] a window did not open: {error}");
+                    // One that went with the window's program was told of already.
+                    let is_told =
+                        error == WindowError::NoWindow && link.standing(Some(page)).is_none();
+                    link.destroyed(page);
+                    if !is_told {
+                        link.happened(Some(page), Happened::Closed);
+                    }
                 }
-            }
-        });
+            });
     }
 
     /// The question is on the line when this returns.
@@ -288,7 +299,11 @@ impl Questions {
     }
 
     /// Puts the question on the line. `answered` runs on any thread, once.
-    fn put(&self, call: WindowCall, answered: impl FnOnce(Answered) + Send + 'static) -> Option<u64> {
+    fn put(
+        &self,
+        call: WindowCall,
+        answered: impl FnOnce(Answered) + Send + 'static,
+    ) -> Option<u64> {
         if !self.has_window() {
             answered(Err(WindowError::NoWindow));
             return None;
@@ -361,8 +376,8 @@ impl Questions {
         let wait = || answered.recv_timeout(PATIENCE_OF_THE_DESK);
         // A tool of an agent asks on a thread of the link, which keeps the tasks that it woke, and the one that sends
         // this question is among them. The desk's runtime has no other thread to give them to, and needs none.
-        let is_of_the_link =
-            Handle::try_current().is_ok_and(|runtime| runtime.runtime_flavor() == RuntimeFlavor::MultiThread);
+        let is_of_the_link = Handle::try_current()
+            .is_ok_and(|runtime| runtime.runtime_flavor() == RuntimeFlavor::MultiThread);
         let answer = if is_of_the_link {
             tokio::task::block_in_place(wait)
         } else {
@@ -519,7 +534,10 @@ mod tests {
             focused: true,
             ..Standing::default()
         };
-        program.request(&WindowStands { page: None, now }).await.unwrap();
+        program
+            .request(&WindowStands { page: None, now })
+            .await
+            .unwrap();
         let first = News::Stands(WindowStands { page: None, now });
         assert_eq!(news.recv().await.unwrap(), first);
         assert_eq!(link.standing(None), Some(now));
@@ -531,7 +549,10 @@ mod tests {
             panic!("the line starts over");
         };
         assert!(matches!(change.call, WindowCall::Pane(_)));
-        for (id, answer) in [(2, Ok(Value::from("no"))), (3, Err("it is not there".to_owned()))] {
+        for (id, answer) in [
+            (2, Ok(Value::from("no"))),
+            (3, Err("it is not there".to_owned())),
+        ] {
             let Update::Change { change, .. } = asks.next().await.unwrap() else {
                 panic!("the line starts over");
             };

@@ -9,7 +9,9 @@ use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::{FINAL_LINES, FINAL_OUTPUT_TAIL_CHARACTERS, final_lines_of};
-use kangentic_pty_output::buffer::spawn_handoff::{find_spawn_handoff_clear, strip_designation_escapes};
+use kangentic_pty_output::buffer::spawn_handoff::{
+    find_spawn_handoff_clear, strip_designation_escapes,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::readable_terminal_text;
 
@@ -133,7 +135,8 @@ fn is_shell_refusal(family: ShellFamily, line: &str) -> bool {
     match family {
         ShellFamily::Posix => matches_any(&POSIX_SHELL_DIAGNOSTICS, line),
         ShellFamily::PowerShell => {
-            POWERSHELL_ERROR_POSITION.is_match(line) || POWERSHELL_CONCISE_ERROR_POSITION.is_match(line)
+            POWERSHELL_ERROR_POSITION.is_match(line)
+                || POWERSHELL_CONCISE_ERROR_POSITION.is_match(line)
         }
         ShellFamily::Cmd => matches_any(&CMD_REFUSALS, line),
     }
@@ -249,7 +252,12 @@ fn typed_launch_of(
     let after = &raw_scrollback[handoff.end..];
     let printed = readable_lines(js::last_units(after, FINAL_OUTPUT_TAIL_CHARACTERS));
     let posix = || shell_prompt(ShellFamily::Posix, posix_echoed_prompt(shell_rows)?);
-    let powershell = || shell_prompt(ShellFamily::PowerShell, powershell_echoed_prompt(shell_rows)?);
+    let powershell = || {
+        shell_prompt(
+            ShellFamily::PowerShell,
+            powershell_echoed_prompt(shell_rows)?,
+        )
+    };
     let shell = cmd_prompt_of(shell_rows)
         .or_else(posix)
         .or_else(powershell)
@@ -262,10 +270,16 @@ fn missing_prompt_of(shell_rows: &[String]) -> OtherUnknownBy {
         posix_echoed_prompt(shell_rows),
         powershell_echoed_prompt(shell_rows),
     ];
-    if prompts.into_iter().flatten().any(|prompt| js::length(prompt) < 2) {
+    if prompts
+        .into_iter()
+        .flatten()
+        .any(|prompt| js::length(prompt) < 2)
+    {
         return OtherUnknownBy::ShortPrompt;
     }
-    let is_echoed = shell_rows.iter().any(|row| row.contains(CMD_TYPED_LINE_START));
+    let is_echoed = shell_rows
+        .iter()
+        .any(|row| row.contains(CMD_TYPED_LINE_START));
     if is_cmd_session(shell_rows) && !is_echoed {
         OtherUnknownBy::EchoCleared
     } else {
@@ -321,7 +335,8 @@ pub fn shell_at_bare_prompt(raw_scrollback: &str) -> bool {
     let origin = origin_of(raw_scrollback);
     origin.from == OtherFrom::AgentExited
         && origin.launch.is_some_and(|launch| {
-            launch.shell.family == ShellFamily::Posix && launch.newest() == Some(launch.shell.prompt.as_str())
+            launch.shell.family == ShellFamily::Posix
+                && launch.newest() == Some(launch.shell.prompt.as_str())
         })
 }
 
@@ -339,8 +354,12 @@ pub fn newest_line_of(raw_scrollback: &str) -> NewestLine {
         .filter_map(|start| newest.find(start))
         .min();
     let shown = typed_at.map_or(newest.as_str(), |typed_at| js::trim(&newest[..typed_at]));
-    let is_cursor_after = || typed_at.is_some() || !ENDS_ON_NEW_ROW.is_match(&readable_terminal_text(&tail));
-    if shown.ends_with('?') || CHOICE_END.is_match(shown) || shown.ends_with(':') && is_cursor_after() {
+    let is_cursor_after =
+        || typed_at.is_some() || !ENDS_ON_NEW_ROW.is_match(&readable_terminal_text(&tail));
+    if shown.ends_with('?')
+        || CHOICE_END.is_match(shown)
+        || shown.ends_with(':') && is_cursor_after()
+    {
         NewestLine::Question
     } else if typed_at.is_some() {
         NewestLine::TypedLine

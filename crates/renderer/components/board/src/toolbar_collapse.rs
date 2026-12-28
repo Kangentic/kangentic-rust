@@ -134,7 +134,9 @@ pub fn use_toolbar_collapse_step(row: &ElementRef) -> usize {
             let (row, mut choose) = (row.clone(), choose.clone());
             move || {
                 let rendered = row.get_attribute(COLLAPSE_STEP_ATTRIBUTE);
-                let rendered = rendered.and_then(|step| step.parse().ok()).unwrap_or_default();
+                let rendered = rendered
+                    .and_then(|step| step.parse().ok())
+                    .unwrap_or_default();
                 costs.set(measure_step_costs(&row));
                 apply_step_attributes(&row, rendered);
                 choose();

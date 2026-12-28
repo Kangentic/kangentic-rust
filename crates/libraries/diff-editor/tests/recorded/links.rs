@@ -17,7 +17,9 @@ fn finds_the_links_of_a_text() {
         let found = links(&text, &case.argument::<String>(1), ADDRESS);
         let found: Vec<_> = found
             .into_iter()
-            .map(|Link { range, url }| (range.start.line, range.start.column, range.end.column, url))
+            .map(|Link { range, url }| {
+                (range.start.line, range.start.column, range.end.column, url)
+            })
             .collect();
         case.assert_returns(&found);
     }
@@ -55,12 +57,19 @@ fn tells_where_a_link_goes() {
         ("FILE:///tmp/a", "FILE:///tmp/a", false),
     ] {
         let href = if is_known { title } else { "" };
-        assert_eq!(told(url, System::Windows), [(title.to_owned(), href.to_owned())]);
+        assert_eq!(
+            told(url, System::Windows),
+            [(title.to_owned(), href.to_owned())]
+        );
     }
     for (url, on_windows, elsewhere) in [
         ("file:///C:/a%20b?q#L3", "c:\\a b#L3", "c:/a b#L3"),
         ("file:///c%3A/a/b.ts", "c:\\a\\b.ts", "c:/a/b.ts"),
-        ("file://host/share/x", "\\\\host\\share\\x", "//host/share/x"),
+        (
+            "file://host/share/x",
+            "\\\\host\\share\\x",
+            "//host/share/x",
+        ),
         ("file://host", "\\", "/"),
         ("file:///tmp/a%23b", "\\tmp\\a#b", "/tmp/a#b"),
     ] {
@@ -68,7 +77,10 @@ fn tells_where_a_link_goes() {
             told(url, System::Windows),
             [(on_windows.to_owned(), String::new())]
         );
-        assert_eq!(told(url, System::Linux), [(elsewhere.to_owned(), String::new())]);
+        assert_eq!(
+            told(url, System::Linux),
+            [(elsewhere.to_owned(), String::new())]
+        );
     }
 }
 
@@ -81,5 +93,8 @@ fn knows_where_a_link_leads() {
     assert_eq!(leads("file:///a"), Leads::Nowhere);
     assert_eq!(leads("a.html"), Leads::Nowhere);
     assert_eq!(leads(ADDRESS), Leads::Nowhere);
-    assert_eq!(leads("inmemory://model/1#3,14"), Leads::To(Position::new(3, 14)));
+    assert_eq!(
+        leads("inmemory://model/1#3,14"),
+        Leads::To(Position::new(3, 14))
+    );
 }

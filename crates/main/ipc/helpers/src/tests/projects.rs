@@ -11,7 +11,8 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, NodeError, Signal, SpawnOptions, SystemProcesses,
+    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, NodeError, Signal, SpawnOptions,
+    SystemProcesses,
 };
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::disk::Disk;
@@ -34,9 +35,9 @@ use super::terminals::FakeAgents;
 use super::world::{FakeApp, World, project};
 use crate::app::{Failure, FixedTags, McpConnection, Reports, ToolServer};
 use crate::project_create::{
-    FirstDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, ProjectOverrides, RemoteProjects,
-    UsageCounts, find_project_at_path, last_project_agent_defaults, last_project_overrides,
-    resolve_default_agent,
+    FirstDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, ProjectOverrides,
+    RemoteProjects, UsageCounts, find_project_at_path, last_project_agent_defaults,
+    last_project_overrides, resolve_default_agent,
 };
 use crate::project_entry_search::{
     EntrySearchParts, FolderEntries, GitAnswer, OffMainGit, ProjectEntrySearch, WorkspaceFolders,
@@ -194,7 +195,9 @@ struct GitRun {
 }
 
 /// Tells `null` from a value that is not there.
-fn present<'de, From: serde::Deserializer<'de>>(from: From) -> Result<Option<Option<i64>>, From::Error> {
+fn present<'de, From: serde::Deserializer<'de>>(
+    from: From,
+) -> Result<Option<Option<i64>>, From::Error> {
     Option::deserialize(from).map(Some)
 }
 
@@ -203,7 +206,10 @@ impl GitRun {
         // Nobody listens any more once a run has ended.
         let tell = |event| _ = events.send(event);
         if let Some(message) = self.error {
-            tell(ChildEvent::Failed(NodeError { message, code: None }));
+            tell(ChildEvent::Failed(NodeError {
+                message,
+                code: None,
+            }));
         }
         let files = (0..self.many).map(|index| format!("H {index:f>40}\0"));
         let out: String = files.chain([self.out]).collect();
@@ -480,9 +486,9 @@ impl App {
                 let (path, given) = (values.text(0), removal_of(&values.get(1)));
                 let remover = self.remover.clone();
                 Answer::later(async move {
-                    let deleting = creation
-                        .deletions
-                        .track(&path, async |signal| remover.remove(&given, Some(&signal)).await);
+                    let deleting = creation.deletions.track(&path, async |signal| {
+                        remover.remove(&given, Some(&signal)).await
+                    });
                     Ok(json!(deleting.await))
                 })
             }
@@ -537,15 +543,15 @@ fn finds_the_files_of_a_project() {
 #[test]
 fn leaves_out_links_and_what_it_cannot_read() {
     let bench = Bench::new();
-    let files =
-        json!({ "/app/a.txt": "", "/app/held/b.txt": "", "/app/open/c.txt": "", "/elsewhere/d.txt": "" });
+    let files = json!({ "/app/a.txt": "", "/app/held/b.txt": "", "/app/open/c.txt": "", "/elsewhere/d.txt": "" });
     let git = json!({ "git": { "code": 128 } });
     let app = app(
         &bench,
         serde_json::from_value(json!({ "files": files, "answers": git })).unwrap(),
     );
     app.disk.put_link("/app/linked", "/elsewhere");
-    app.disk.fail("list", "/app/held", ErrorKind::PermissionDenied);
+    app.disk
+        .fail("list", "/app/held", ErrorKind::PermissionDenied);
     app.disk.list_backwards();
     let input = ProjectSearchEntriesInput {
         cwd: "/app".to_owned(),
@@ -553,7 +559,11 @@ fn leaves_out_links_and_what_it_cannot_read() {
         limit: 50.into(),
     };
     let found = app.search.search(&input).now_or_never().unwrap().unwrap();
-    let paths: Vec<&str> = found.entries.iter().map(|entry| entry.path.as_str()).collect();
+    let paths: Vec<&str> = found
+        .entries
+        .iter()
+        .map(|entry| entry.path.as_str())
+        .collect();
     assert_eq!(paths, ["held", "open", "a.txt", "open/c.txt"]);
 }
 

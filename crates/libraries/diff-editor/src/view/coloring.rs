@@ -4,7 +4,9 @@ use std::ops::Range;
 
 use super::colorize::by_end;
 use super::text::Text;
-use crate::tokens::{Brackets, Known, LanguageId, LineState, StyledToken, Theme, TokenStyle, tokenize_line};
+use crate::tokens::{
+    Brackets, Known, LanguageId, LineState, StyledToken, Theme, TokenStyle, tokenize_line,
+};
 
 /// A part of a line that is in one language.
 pub(super) type Stretch = (Range<usize>, LanguageId);
@@ -73,9 +75,10 @@ impl Coloring {
             return true;
         }
         let lines = text.lines().iter().zip(&self.lines);
-        self.brackets = Some(Brackets::read(
-            lines.map(|(units, tokens)| (units.as_slice(), tokens.as_slice())),
-        ));
+        self.brackets =
+            Some(Brackets::read(lines.map(|(units, tokens)| {
+                (units.as_slice(), tokens.as_slice())
+            })));
         false
     }
 
@@ -91,7 +94,12 @@ impl Coloring {
 
     /// The part of a line around an offset that is in one language, and the one before it when that ends right there:
     /// `_findLanguageBoundaries`.
-    pub(super) fn stretches_at(&self, text: &Text, line: usize, offset: usize) -> (Stretch, Option<Stretch>) {
+    pub(super) fn stretches_at(
+        &self,
+        text: &Text,
+        line: usize,
+        offset: usize,
+    ) -> (Stretch, Option<Stretch>) {
         let length = text.line(line).len();
         let all = (0..length, self.language);
         let Some(tokens) = line.checked_sub(1).and_then(|index| self.lines.get(index)) else {
@@ -114,7 +122,9 @@ impl Coloring {
         let Some(own) = own else {
             return (all, None);
         };
-        let before = own.checked_sub(1).filter(|_| stretches[own].0.start == offset);
+        let before = own
+            .checked_sub(1)
+            .filter(|_| stretches[own].0.start == offset);
         let before = before.map(|index| stretches[index].clone());
         (stretches[own].clone(), before)
     }

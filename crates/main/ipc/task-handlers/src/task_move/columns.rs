@@ -82,7 +82,8 @@ impl TaskMover {
 
     /// `reportAutoCommandOutcome`, for a message of this task.
     pub(super) fn reports_outcome(&self, project_id: &str, task: &Task) -> OnMessageOutcome {
-        let (outcomes, project_id, task) = (self.outcomes.clone(), project_id.to_owned(), task.clone());
+        let (outcomes, project_id, task) =
+            (self.outcomes.clone(), project_id.to_owned(), task.clone());
         Rc::new(move |report| outcomes.report(&project_id, &task, &report))
     }
 
@@ -111,8 +112,12 @@ impl TaskMover {
             freshly_spawned: false,
         };
         let to_card = self.reports_outcome(project_id, task);
-        let on_outcome =
-            self.revising_sent_run(project_id, Some(delivery.run_id), ProjectRepos::kept, to_card);
+        let on_outcome = self.revising_sent_run(
+            project_id,
+            Some(delivery.run_id),
+            ProjectRepos::kept,
+            to_card,
+        );
         self.in_background.send(message, on_outcome);
         Ok(None)
     }
@@ -196,10 +201,13 @@ impl Move {
                         message: delivery.message,
                         run_id: delivery.run_id,
                     };
-                    let detail = carry_exit_message(&mut carried.borrow_mut(), message, fate, &column)?;
+                    let detail =
+                        carry_exit_message(&mut carried.borrow_mut(), message, fate, &column)?;
                     return Ok(Some(detail));
                 }
-                let verifier = mover.verifiers.for_agent(&project_id, agent.as_deref(), &task_id);
+                let verifier = mover
+                    .verifiers
+                    .for_agent(&project_id, agent.as_deref(), &task_id);
                 let waited = WaitedMessage {
                     message: AgentMessage {
                         task_id,

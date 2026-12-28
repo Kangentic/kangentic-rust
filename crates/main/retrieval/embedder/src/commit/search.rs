@@ -84,7 +84,10 @@ pub fn search_commits(
     let tasks = read_tasks(connection, &found)?;
     let hits = found.into_iter().map(|(sha, commit)| {
         // A task that was deleted counts as none.
-        let task = commit.task_id.as_ref().and_then(|task_id| tasks.get(task_id));
+        let task = commit
+            .task_id
+            .as_ref()
+            .and_then(|task_id| tasks.get(task_id));
         CommitHit {
             sha,
             subject: subject_for_agents(commit_subject_of(&commit.text)),

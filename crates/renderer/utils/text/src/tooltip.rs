@@ -31,10 +31,12 @@ pub const STACK_TIP_HEAD_WITH_ICON_CLASS: &str =
 pub const STACK_TIP_TITLE_CLASS: &str = "truncate px-2 pt-1";
 pub const STACK_TIP_DESTINATION_CLASS: &str = "truncate px-2 pb-1 text-tooltip-muted";
 pub const STACK_TIP_RULE_CLASS: &str = "h-px shrink-0 bg-tooltip-chip-edge/40";
-pub const STACK_TIP_ROWS_CLASS: &str = "grid grid-cols-[auto_auto] items-center gap-x-4 gap-y-1 px-2 py-1";
+pub const STACK_TIP_ROWS_CLASS: &str =
+    "grid grid-cols-[auto_auto] items-center gap-x-4 gap-y-1 px-2 py-1";
 /// A stacked tip of facts, not actions: each row led by its mark, in one column.
 pub const STACK_TIP_FACTS_HEAD_CLASS: &str = "flex items-center gap-1.5 px-2 py-1";
-pub const STACK_TIP_FACTS_CLASS: &str = "grid grid-cols-[auto_1fr] items-center gap-x-1.5 gap-y-1 px-2 py-1";
+pub const STACK_TIP_FACTS_CLASS: &str =
+    "grid grid-cols-[auto_1fr] items-center gap-x-1.5 gap-y-1 px-2 py-1";
 pub const STACK_TIP_ROW_KEYS_CLASS: &str = "flex items-center gap-0.5 justify-self-end";
 
 /// How long the pointer rests before a cold tip opens.
@@ -87,7 +89,12 @@ fn clamp(value: f64, low: f64, high: f64) -> f64 {
 /// `prefers_right` is for a control in a stack along the window's left edge, where a tip above or below
 /// would cover the next control. It goes back to above, then below, when there is no room at the right.
 #[must_use]
-pub fn place_tip(anchor: TipAnchor, size: TipSize, viewport: TipSize, prefers_right: bool) -> TipPlacement {
+pub fn place_tip(
+    anchor: TipAnchor,
+    size: TipSize,
+    viewport: TipSize,
+    prefers_right: bool,
+) -> TipPlacement {
     let lowest = viewport.height - size.height - VIEWPORT_PADDING;
     let beside = anchor.left + anchor.width + TIP_OFFSET;
     if prefers_right && beside + size.width <= viewport.width - VIEWPORT_PADDING {
@@ -120,7 +127,10 @@ pub fn place_tip(anchor: TipAnchor, size: TipSize, viewport: TipSize, prefers_ri
 }
 
 fn normalize(text: &str) -> String {
-    let words: Vec<&str> = text.split(is_space).filter(|word| !word.is_empty()).collect();
+    let words: Vec<&str> = text
+        .split(is_space)
+        .filter(|word| !word.is_empty())
+        .collect();
     words.join(" ").to_lowercase()
 }
 

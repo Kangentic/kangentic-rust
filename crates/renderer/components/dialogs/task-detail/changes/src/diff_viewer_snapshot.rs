@@ -62,7 +62,10 @@ fn format_ranges(ranges: &[LineRange]) -> String {
 
 /// What is sent with the report of a failure.
 #[must_use]
-pub fn snapshot_diff_viewer(reads: &ViewerReads, state: &DiffViewerSnapshotState) -> DiffViewerSnapshot {
+pub fn snapshot_diff_viewer(
+    reads: &ViewerReads,
+    state: &DiffViewerSnapshotState,
+) -> DiffViewerSnapshot {
     let mut snapshot = DiffViewerSnapshot::new();
     let mut tell = |name: String, value: Value| {
         snapshot.insert(name, value);
@@ -93,7 +96,10 @@ pub fn snapshot_diff_viewer(reads: &ViewerReads, state: &DiffViewerSnapshotState
             ("scroll_height", &reads.scroll_height),
             ("viewport_height", &reads.viewport_height),
         ] {
-            tell(format!("{side}_{name}"), told(pixels, |pixels| json!(pixels)));
+            tell(
+                format!("{side}_{name}"),
+                told(pixels, |pixels| json!(pixels)),
+            );
         }
         tell(
             format!("{side}_visible_ranges"),
@@ -118,7 +124,8 @@ pub fn read_viewer(viewer: &DiffEditor) -> ViewerReads {
         .closest(".monaco-diff-editor")
         .ok()
         .flatten();
-    let folded = root.map(|root| kangentic_ui_common::page::all_in(&root, ".diff-hidden-lines").len());
+    let folded =
+        root.map(|root| kangentic_ui_common::page::all_in(&root, ".diff-hidden-lines").len());
     ViewerReads {
         line_change_count: Ok(viewer.changes().map(|changes| changes.len())),
         folded_region_count: Ok(folded),

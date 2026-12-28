@@ -88,7 +88,9 @@ fn set(state: &Value) {
     };
     if let Some(index) = state["openToast"].as_u64() {
         let toasts = page.toasts.get().toasts.clone();
-        let toast = usize::try_from(index).ok().and_then(|index| toasts.get(index));
+        let toast = usize::try_from(index)
+            .ok()
+            .and_then(|index| toasts.get(index));
         if let Some(open) = toast.and_then(|toast| toast.on_open.clone()) {
             open.run();
         }
@@ -105,7 +107,10 @@ fn answer(more: &str) {
         return;
     };
     let more: Answers = read(&serde_json::from_str(more).unwrap_or(Value::Null));
-    main.answers.borrow_mut().get_or_insert_default().extend(more);
+    main.answers
+        .borrow_mut()
+        .get_or_insert_default()
+        .extend(more);
 }
 
 fn heard() -> String {
@@ -176,8 +181,16 @@ fn poke(state: &Value) {
         given.set_bubbles(true);
         given.set_cancelable(true);
         given.set_button(2);
-        given.set_client_x(x.as_i64().and_then(|x| x.try_into().ok()).unwrap_or_default());
-        given.set_client_y(y.as_i64().and_then(|y| y.try_into().ok()).unwrap_or_default());
+        given.set_client_x(
+            x.as_i64()
+                .and_then(|x| x.try_into().ok())
+                .unwrap_or_default(),
+        );
+        given.set_client_y(
+            y.as_i64()
+                .and_then(|y| y.try_into().ok())
+                .unwrap_or_default(),
+        );
         if let Some(card) = find(&format!("[data-task-id=\"{task_id}\"]")) {
             tell_mouse(&card, "contextmenu", &given);
         }
@@ -252,7 +265,9 @@ pub fn Walks() -> Element {
 
 #[component]
 fn OneWalk(shown: Shown) -> Element {
-    let Shown { walk, main, page, .. } = shown;
+    let Shown {
+        walk, main, page, ..
+    } = shown;
     let time = LocalTime {
         now: NOW,
         zone: TimeZone::UTC,

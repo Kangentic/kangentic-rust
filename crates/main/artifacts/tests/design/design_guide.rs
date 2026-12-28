@@ -50,7 +50,10 @@ fn conversation(id: Option<&str>, reports_compaction: bool) -> GuideConversation
 
 impl Rig {
     fn on(databases: Arc<FakeDatabases>) -> Self {
-        let (sessions, reports) = (Arc::new(FakeSessions::default()), Arc::new(Reports::default()));
+        let (sessions, reports) = (
+            Arc::new(FakeSessions::default()),
+            Arc::new(Reports::default()),
+        );
         let asked = sessions.clone();
         let conversation_of = move |session_id: &str| {
             use kangentic_artifacts::artifacts::outside::Sessions as _;
@@ -83,8 +86,9 @@ impl Rig {
     /// A session of the project, in a conversation its agent may have named.
     fn in_conversation(id: Option<&str>) -> Self {
         let rig = Self::new();
-        rig.sessions
-            .add("session-1", |row| row.agent_session_id = id.map(str::to_owned));
+        rig.sessions.add("session-1", |row| {
+            row.agent_session_id = id.map(str::to_owned)
+        });
         rig
     }
 
@@ -156,9 +160,12 @@ fn goes_again_after_a_compaction() {
     assert!(rig.restarted().deliver("session-2", Some("c")));
 
     let rig = Rig::in_conversation(Some("i"));
-    let delivery = rig
-        .deliveries
-        .delivery(PROJECT, Some("session-1"), GUIDE, &conversation(Some("i"), true));
+    let delivery = rig.deliveries.delivery(
+        PROJECT,
+        Some("session-1"),
+        GUIDE,
+        &conversation(Some("i"), true),
+    );
     assert_eq!(delivery.guide.as_deref(), Some(GUIDE));
     rig.compact("session-1");
     rig.deliveries.delivered(&delivery);
@@ -252,7 +259,10 @@ fn a_compaction_loses_the_guide_of_the_conversation_the_session_is_in_now() {
 
 #[test]
 fn a_column_message_that_carries_it_counts() {
-    for message in [column_message(GUIDE), column_message(GUIDE).replace('\n', "\r\n")] {
+    for message in [
+        column_message(GUIDE),
+        column_message(GUIDE).replace('\n', "\r\n"),
+    ] {
         let rig = Rig::in_conversation(Some("k"));
         rig.given(&message);
         assert!(!rig.deliver("session-1", Some("k")));
@@ -280,7 +290,8 @@ fn a_message_that_never_went_in_takes_it_back() {
     rig.deliveries
         .text_not_delivered(PROJECT, "session-1", "Nudge: carry on.");
     assert!(!rig.deliver("session-1", Some("s")));
-    rig.deliveries.text_not_delivered(PROJECT, "session-1", &text);
+    rig.deliveries
+        .text_not_delivered(PROJECT, "session-1", &text);
     assert!(!rig.has_guide("s"));
     assert!(rig.deliver("session-1", Some("s")));
     rig.deliveries
@@ -319,7 +330,10 @@ fn the_configured_guide_has_the_owners_changes() {
     let asked = [Some("/mock/project".to_owned()), None, None];
     assert_eq!(*settings.asked.lock().unwrap(), asked);
     let default = design_guide_in_effect(&[]);
-    assert_eq!(configured_design_guide(&*FakeSettings::new(None), None), default);
+    assert_eq!(
+        configured_design_guide(&*FakeSettings::new(None), None),
+        default
+    );
 }
 
 /// A terminal's conversation: what the newest turn holds, and which of it the app typed.
@@ -395,7 +409,10 @@ impl TerminalConversations for Conversation {
     }
 }
 
-async fn source_of(session: &str, conversation: Conversation) -> (DesignGuideSource, u32, usize, Duration) {
+async fn source_of(
+    session: &str,
+    conversation: Conversation,
+) -> (DesignGuideSource, u32, usize, Duration) {
     let conversation = Arc::new(conversation);
     let reports = Arc::new(Reports::default());
     let sources = DesignGuideSources::new(conversation.clone(), reports.clone());

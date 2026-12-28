@@ -9,7 +9,9 @@ use kangentic_analytics::analytics::usage::bucket_task_count;
 use kangentic_config::config::{log_has_details_reason, team_not_applied_warning};
 use kangentic_database::DEFAULT_SWIMLANES;
 use kangentic_db_repositories::{AttachmentRepository, BacklogAttachmentRepository};
-use kangentic_diagnostics::project_log::{ProjectLogTarget, run_with_project_log, with_project_log};
+use kangentic_diagnostics::project_log::{
+    ProjectLogTarget, run_with_project_log, with_project_log,
+};
 use kangentic_ipc_helpers::project_create::find_project_at_path;
 use kangentic_ipc_helpers::recovery_report::{RecoveryPass, report_recovery_pass_failure};
 use kangentic_ipc_helpers::tool_breakdown_repair::ToolBreakdownRepair;
@@ -18,7 +20,9 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::ipc::{PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX};
 use kangentic_shared_types::{Project, ProjectOpenByPathOverrides};
 
-use super::{BoardSnapshot, OwnedSweeps, ProjectAutoSpawn, ProjectMessages, ProjectParts, Standing, host_of};
+use super::{
+    BoardSnapshot, OwnedSweeps, ProjectAutoSpawn, ProjectMessages, ProjectParts, Standing, host_of,
+};
 use crate::app::{Failure, HANDLER_STEP, TaskBoardChange};
 
 /// Whose log the lines of work on a project go to.
@@ -53,8 +57,9 @@ impl ProjectParts {
         let healing = || {
             let database = self.repos.databases.get(&project.id)?;
             let (stamps, files) = (&*self.repos.stamps, &*self.repos.attachment_files);
-            let replace =
-                |path: &str, from: &str, to: &str| replace_path_prefix(path, from, to, self.platform);
+            let replace = |path: &str, from: &str, to: &str| {
+                replace_path_prefix(path, from, to, self.platform)
+            };
             let of_tasks = AttachmentRepository::new(&database, stamps, files);
             let of_items = BacklogAttachmentRepository::new(&database, stamps, files);
             Ok::<_, Failure>(
@@ -333,7 +338,11 @@ impl ProjectMessages {
         })
     }
 
-    async fn clean_and_resume(&self, project: &Project, standing: &Standing) -> Result<(), Failure> {
+    async fn clean_and_resume(
+        &self,
+        project: &Project,
+        standing: &Standing,
+    ) -> Result<(), Failure> {
         let parts = &self.parts;
         let owned = match standing {
             Standing::Owned(owned) => Some(&**owned),
@@ -417,7 +426,9 @@ impl ProjectMessages {
     /// The project, when it can be opened.
     fn to_open(&self, project_id: &str) -> Result<Project, Failure> {
         let Some(project) = self.parts.rows.get(project_id)? else {
-            return Err(RefusalError::new(format!("{PROJECT_NOT_FOUND_PREFIX}{project_id}")).into());
+            return Err(
+                RefusalError::new(format!("{PROJECT_NOT_FOUND_PREFIX}{project_id}")).into(),
+            );
         };
         if !self.parts.files.exists(&project.path) {
             let why = format!("{PROJECT_PATH_MISSING_PREFIX}{}", project.path);
@@ -545,7 +556,10 @@ impl ProjectMessages {
                 }
                 (project, false)
             }
-            None => (parts.creation.register_local(&folder, overrides).await?, true),
+            None => (
+                parts.creation.register_local(&folder, overrides).await?,
+                true,
+            ),
         };
         let is_warm = parts.opened.is_recovered(&project.id);
         parts.show(&project)?;

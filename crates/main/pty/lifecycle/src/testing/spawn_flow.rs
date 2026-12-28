@@ -7,14 +7,16 @@ use std::sync::Arc;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_activity_tracking::SessionParser;
 use kangentic_agent_common::agent::cli_target::ReadEnvironment;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::hooks::HookNode;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
-    RemoteResumeSeed, SessionEvent, SessionUsage, SessionUsageModel, SessionUsagePatch, SpawnFolderTrust,
-    SpawnHookTrust, SpawnPluginMajor, StoredCliTarget,
+    RemoteResumeSeed, SessionEvent, SessionUsage, SessionUsageModel, SessionUsagePatch,
+    SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StoredCliTarget,
 };
 use serde_json::{Value, json};
 
@@ -57,7 +59,10 @@ impl StatusFileHook for Unread {
 }
 
 impl SessionHistoryHook for Unread {
-    fn locate(&self, _lookup: HistoryLookup) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
+    fn locate(
+        &self,
+        _lookup: HistoryLookup,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
         unreachable!("nothing looks for a history here")
     }
 
@@ -131,7 +136,9 @@ impl AgentParser for FullAgent {
     }
 
     fn configured_model_from_command(&self, command: &str) -> Option<SessionUsageModel> {
-        command.contains("--model").then(|| model("model-1", "Model 1"))
+        command
+            .contains("--model")
+            .then(|| model("model-1", "Model 1"))
     }
 
     fn attach_session(&self, context: SessionContext) -> Option<Box<dyn FnOnce()>> {
@@ -142,7 +149,8 @@ impl AgentParser for FullAgent {
     }
 
     fn remove_hooks(&self, directory: &str, session_id: &str) -> Result<(), Caught> {
-        self.log.push(json!(["agent.removeHooks", directory, session_id]));
+        self.log
+            .push(json!(["agent.removeHooks", directory, session_id]));
         Ok(())
     }
 
@@ -185,7 +193,12 @@ impl FakeParts {
 }
 
 impl SessionParts for FakeParts {
-    fn init_telemetry(&self, session_id: &str, agent: Option<&dyn AgentParser>, is_turn_active: bool) {
+    fn init_telemetry(
+        &self,
+        session_id: &str,
+        agent: Option<&dyn AgentParser>,
+        is_turn_active: bool,
+    ) {
         self.log.push(json!([
             "telemetry.initSession",
             session_id,
@@ -301,7 +314,8 @@ impl SessionParts for FakeParts {
     }
 
     fn end_trace(&self, session_id: &str) {
-        self.log.push(json!(["unrecorded", "trace ended", session_id]));
+        self.log
+            .push(json!(["unrecorded", "trace ended", session_id]));
     }
 }
 
@@ -316,7 +330,10 @@ pub struct FakeRemote {
 }
 
 impl RemoteSessions for FakeRemote {
-    fn register(&self, registration: RemoteRegistration) -> LocalBoxFuture<'static, Result<(), StartError>> {
+    fn register(
+        &self,
+        registration: RemoteRegistration,
+    ) -> LocalBoxFuture<'static, Result<(), StartError>> {
         let launcher = registration
             .launcher
             .as_ref()
@@ -559,7 +576,9 @@ impl FlowStory {
     pub fn recorded_calls(&self) -> Vec<Value> {
         let is_recorded = |entry: &Value| match entry {
             Value::Array(call) => call[0] != "unrecorded" && call[0] != "count",
-            entry => !entry.as_str().is_some_and(|line| line.starts_with("report ")),
+            entry => !entry
+                .as_str()
+                .is_some_and(|line| line.starts_with("report ")),
         };
         self.log.take().into_iter().filter(is_recorded).collect()
     }

@@ -85,7 +85,11 @@ impl IpcHandlerReports {
     }
 
     /// Runs the handler of a message the window does not wait on. A failure ends here.
-    pub async fn run_listener(&self, channel: &str, listener: impl Future<Output = Result<(), Caught>>) {
+    pub async fn run_listener(
+        &self,
+        channel: &str,
+        listener: impl Future<Output = Result<(), Caught>>,
+    ) {
         if let Err(error) = listener.await {
             let details = ChokepointDetails {
                 tags: tags([("channel", channel), ("kind", "listener")]),

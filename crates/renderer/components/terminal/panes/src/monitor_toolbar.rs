@@ -6,9 +6,13 @@ use kangentic_i18n::{Message, Piece, compare_text, msg, pieces, t};
 use kangentic_shared_types::{MonitorGroupBy, MonitorLayout, MonitorSort, MonitorView, OrUnknown};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::button_group::{ButtonGroup, ButtonGroupOption, ButtonGroupSize};
-use kangentic_ui_common::multi_select_dropdown::{MultiSelectAlign, MultiSelectDropdown, MultiSelectOption};
+use kangentic_ui_common::multi_select_dropdown::{
+    MultiSelectAlign, MultiSelectDropdown, MultiSelectOption,
+};
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{ARROW_UP_DOWN, GROUP, IconData, LAYOUT_GRID, ROWS_3, SEARCH, TABLE_2};
+use kangentic_ui_kit::icon::{
+    ARROW_UP_DOWN, GROUP, IconData, LAYOUT_GRID, ROWS_3, SEARCH, TABLE_2,
+};
 use kangentic_ui_stores_board::Shared;
 
 use crate::monitor_view_model::MonitorRow;
@@ -83,7 +87,11 @@ fn count_piece(piece: Piece) -> Element {
 
 /// `rows` are all sessions, and `visible_count` how many of them the filters leave.
 #[component]
-pub fn MonitorToolbar(view: Shared<MonitorView>, rows: Vec<MonitorRow>, visible_count: usize) -> Element {
+pub fn MonitorToolbar(
+    view: Shared<MonitorView>,
+    rows: Vec<MonitorRow>,
+    visible_count: usize,
+) -> Element {
     let page = use_terminals_page();
     let set_view = use_callback(move |change: Box<dyn FnOnce(&mut MonitorView)>| {
         page.monitor().set_view(change);
@@ -105,7 +113,8 @@ pub fn MonitorToolbar(view: Shared<MonitorView>, rows: Vec<MonitorRow>, visible_
             representableSelectionCount = selected_count
         )
     };
-    let shows_projects = projects.len() >= 2 || (!view.project_filter.is_empty() && !projects.is_empty());
+    let shows_projects =
+        projects.len() >= 2 || (!view.project_filter.is_empty() && !projects.is_empty());
     let total_count = rows.len();
     let toggle_project = move |project_id: String| {
         set_view.call(Box::new(move |view| {

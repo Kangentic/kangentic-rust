@@ -23,7 +23,9 @@ use kangentic_accounts::login::{AccountLoginRunner, LoginMachine};
 use kangentic_accounts::login_watch::{AccountLoginWatch, WatchLoginFile, WatchedLoginFile};
 use kangentic_accounts::order::multi_account_agents;
 use kangentic_accounts::order_follow::AutomaticOrderFollower;
-use kangentic_accounts::report::{AccountProblem, AccountProblemFacts, caught_of, scrub_failure_detail};
+use kangentic_accounts::report::{
+    AccountProblem, AccountProblemFacts, caught_of, scrub_failure_detail,
+};
 use kangentic_accounts::service::{AccountService, AddKeyFileRefusal, PlanOutcome, SignInEnd};
 use kangentic_accounts::session_move::{MoveOrigin, MoveRequestOutcome, SessionAccountMover};
 use kangentic_accounts::task_switch::TaskAccountSwitcher;
@@ -39,17 +41,17 @@ use kangentic_shared_types::{
     AgentAccountKeyFileResult, AgentAccountKeyFileResultFailedReason, AgentAccountKind,
     AgentAccountLoginEnded, AgentAccountLoginRequest, AgentAccountLoginStart,
     AgentAccountLoginStartFailedReason, AgentAccountOrderMode, AgentAccountPlanCheckResult,
-    AgentAccountPlanCheckResultOutcome, AgentAccountSwitchResult, AgentAccountsList, EventType, Is, Number,
-    Session, SessionEvent, SessionUsage, ipc,
+    AgentAccountPlanCheckResultOutcome, AgentAccountSwitchResult, AgentAccountsList, EventType, Is,
+    Number, Session, SessionEvent, SessionUsage, ipc,
 };
 use serde_json::{Value, json};
 
 use self::hosts::Host;
 use self::moves::ToolEnd;
 pub use self::parts::{
-    AccountAgent, AccountAgents, AccountHomes, AccountMachine, AccountOutside, AccountParts, AccountRows,
-    AccountSessions, AccountSettings, AgentMove, AgentRestarts, KeyFilePicker, SavedAccounts, TaskRestarts,
-    ThisComputer,
+    AccountAgent, AccountAgents, AccountHomes, AccountMachine, AccountOutside, AccountParts,
+    AccountRows, AccountSessions, AccountSettings, AgentMove, AgentRestarts, KeyFilePicker,
+    SavedAccounts, TaskRestarts, ThisComputer,
 };
 use crate::app::Failure;
 use crate::detached::detach;
@@ -90,7 +92,9 @@ pub struct AccountMessages {
 
 impl fmt::Debug for AccountMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AccountMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("AccountMessages")
+            .finish_non_exhaustive()
     }
 }
 
@@ -113,9 +117,11 @@ impl AccountOutside {
     }
 
     fn problem(&self, problem: AccountProblem, agent: &str, detail: Option<&str>) {
-        let detail = detail.map(|detail| ("detail".to_owned(), json!(scrub_failure_detail(detail))));
+        let detail =
+            detail.map(|detail| ("detail".to_owned(), json!(scrub_failure_detail(detail))));
         let facts = AccountProblemFacts::from_iter(detail);
-        self.reports.problem(problem, agent, facts, None, &Tags::new());
+        self.reports
+            .problem(problem, agent, facts, None, &Tags::new());
     }
 }
 
@@ -139,7 +145,9 @@ const fn login_failed(
     }
 }
 
-const fn key_file_failed(reason: AgentAccountKeyFileResultFailedReason) -> AgentAccountKeyFileResult {
+const fn key_file_failed(
+    reason: AgentAccountKeyFileResultFailedReason,
+) -> AgentAccountKeyFileResult {
     AgentAccountKeyFileResult::Failed { ok: Is, reason }
 }
 
@@ -176,11 +184,19 @@ impl AccountMessages {
                     outside.config_dir.clone(),
                     runtime.clone(),
                 ),
-                usage: AccountUsageRefresher::new(host.clone(), Some(reports.clone()), runtime.clone()),
+                usage: AccountUsageRefresher::new(
+                    host.clone(),
+                    Some(reports.clone()),
+                    runtime.clone(),
+                ),
                 logins: AccountLoginRunner::new(host.clone(), login, runtime.clone()),
                 login_files: AccountLoginWatch::new(Arc::new(changed), watch),
                 switcher: Arc::new(TaskAccountSwitcher::new(host.clone(), runtime.clone())),
-                continuation: AccountContinuation::new(host.clone(), reports.clone(), runtime.clone()),
+                continuation: AccountContinuation::new(
+                    host.clone(),
+                    reports.clone(),
+                    runtime.clone(),
+                ),
                 follower: AutomaticOrderFollower::new(host.clone(), runtime.clone()),
                 mover: SessionAccountMover::new(host, runtime),
                 background: weak.clone(),
@@ -205,13 +221,19 @@ impl AccountMessages {
         let outside = self.outside.clone();
         // A report about the id of a conversation asks which home the login that the session read is in.
         let home_of = move |account_id: &str| match outside.account(account_id) {
-            Ok(Some(account)) => account.folder_path.map_or(AccountHome::Default, AccountHome::At),
+            Ok(Some(account)) => account
+                .folder_path
+                .map_or(AccountHome::Default, AccountHome::At),
             Ok(None) | Err(_) => AccountHome::Unknown,
         };
-        self.parts.sessions.set_account_home_resolver(Box::new(home_of));
+        self.parts
+            .sessions
+            .set_account_home_resolver(Box::new(home_of));
         let main = MainThread::of(self, &*self.parts.background);
         let changed = move || main.tell(|app| only_logged("order", app.settings_changed()));
-        self.parts.config_changes.set_listener(Some(Arc::new(changed)));
+        self.parts
+            .config_changes
+            .set_listener(Some(Arc::new(changed)));
 
         let kinds = [
             EventKind::Usage,
@@ -270,7 +292,9 @@ impl AccountMessages {
 
     fn session(&self, session_id: &str) -> Option<Session> {
         let sessions = self.parts.sessions.list();
-        sessions.into_iter().find(|session| session.id == session_id)
+        sessions
+            .into_iter()
+            .find(|session| session.id == session_id)
     }
 
     /// The list changed. Other files may be worth watching now, and an account may be free for a session that waits.
@@ -285,7 +309,8 @@ impl AccountMessages {
     /// The settings name another order. The list is shown again, and sessions go to the account that is first now.
     /// Manual order keeps no account that Switch to picked.
     fn settings_changed(&self) -> Result<(), Failure> {
-        let is_manual = self.outside.settings.accounts().order_mode == AgentAccountOrderMode::Manual;
+        let is_manual =
+            self.outside.settings.accounts().order_mode == AgentAccountOrderMode::Manual;
         // A pick that is dropped has told of the change already.
         if !(is_manual && self.service.clear_picks()?) {
             self.notify_changed()?;
@@ -302,7 +327,9 @@ impl AccountMessages {
         let Some(account) = self.outside.account(account_id)? else {
             return Ok(());
         };
-        let accounts = self.outside.rows(|rows| rows.list_for_agent(&account.agent))?;
+        let accounts = self
+            .outside
+            .rows(|rows| rows.list_for_agent(&account.agent))?;
         if multi_account_agents(&accounts).contains(&account.agent) {
             drop(self.usage.check_home(account_id));
         }
@@ -333,10 +360,14 @@ impl AccountMessages {
             if is_folder && folder.is_none_or(str::is_empty) {
                 continue;
             }
-            files.extend(login_files(folder).into_iter().map(|file_path| WatchedLoginFile {
-                account_id: account.id.clone(),
-                file_path,
-            }));
+            files.extend(
+                login_files(folder)
+                    .into_iter()
+                    .map(|file_path| WatchedLoginFile {
+                        account_id: account.id.clone(),
+                        file_path,
+                    }),
+            );
         }
         self.login_files.sync(&files);
         Ok(())
@@ -351,7 +382,8 @@ impl AccountMessages {
                 self.check_home_of(&turn.session_id);
                 self.check_move_soon(&turn.session_id);
                 // A listener may take itself away.
-                let listeners: Vec<TurnListener> = self.turn_listeners.borrow().values().cloned().collect();
+                let listeners: Vec<TurnListener> =
+                    self.turn_listeners.borrow().values().cloned().collect();
                 for listener in listeners {
                     listener(&turn.session_id);
                 }
@@ -417,7 +449,8 @@ impl AccountMessages {
     fn report_turn_failure(&self, session_id: &str, detail: &str) {
         let session = self.session(session_id);
         let agent = self.parts.sessions.agent_name(session_id);
-        let (Some(session), Some(agent)) = (session, agent.filter(|agent| !agent.is_empty())) else {
+        let (Some(session), Some(agent)) = (session, agent.filter(|agent| !agent.is_empty()))
+        else {
             return;
         };
         let has_account = session.account_id.is_some_and(|id| !id.is_empty());
@@ -444,7 +477,9 @@ impl AccountMessages {
 
     /// Marks the account when the provider refused it, whatever the session was for, so that no session starts on it.
     fn mark_if_plan_refused(&self, session_id: &str, detail: &str) {
-        let account_id = self.session(session_id).and_then(|session| session.account_id);
+        let account_id = self
+            .session(session_id)
+            .and_then(|session| session.account_id);
         let agent = self.parts.sessions.agent_name(session_id);
         let (Some(account_id), Some(agent)) = (account_id, agent) else {
             return;
@@ -563,12 +598,15 @@ impl AccountMessages {
         created: &mut Option<String>,
     ) -> Result<AgentAccountLoginStart, Failure> {
         let (account, is_new) = match request {
-            AgentAccountLoginRequest::AccountId { account_id } => (self.outside.account(&account_id)?, false),
+            AgentAccountLoginRequest::AccountId { account_id } => {
+                (self.outside.account(&account_id)?, false)
+            }
             AgentAccountLoginRequest::Agent { agent } => {
                 (self.service.create_folder_account(&agent).await?, true)
             }
         };
-        let Some(account) = account.filter(|account| account.kind != AgentAccountKind::KeyFile) else {
+        let Some(account) = account.filter(|account| account.kind != AgentAccountKind::KeyFile)
+        else {
             return Ok(login_failed(
                 AgentAccountLoginStartFailedReason::Unsupported,
                 None,
@@ -581,7 +619,10 @@ impl AccountMessages {
             if let Some(created) = created {
                 self.service.remove(created)?;
             }
-            return Ok(login_failed(AgentAccountLoginStartFailedReason::NoCli, None));
+            return Ok(login_failed(
+                AgentAccountLoginStartFailedReason::NoCli,
+                None,
+            ));
         };
         let login_id = self.logins.start(&account.id, command).await?;
         Ok(AgentAccountLoginStart::Ok {
@@ -607,8 +648,11 @@ impl AccountMessages {
 
     /// `ACCOUNTS_LOGIN_RESIZE`
     pub fn login_resize(&self, login_id: &Value, cols: &Value, rows: &Value) {
-        if let (Some(login_id), Some(cols), Some(rows)) = (login_id.as_str(), cols.as_f64(), rows.as_f64()) {
-            self.logins.resize(login_id, Number::new(cols), Number::new(rows));
+        if let (Some(login_id), Some(cols), Some(rows)) =
+            (login_id.as_str(), cols.as_f64(), rows.as_f64())
+        {
+            self.logins
+                .resize(login_id, Number::new(cols), Number::new(rows));
         }
     }
 
@@ -621,7 +665,10 @@ impl AccountMessages {
 
     /// `ACCOUNTS_ADD_KEY_FILE`: asks the user for a file of keys, and adds it as an account. `None` when they
     /// picked none.
-    pub async fn add_key_file(&self, agent: &Value) -> Result<Option<AgentAccountKeyFileResult>, Failure> {
+    pub async fn add_key_file(
+        &self,
+        agent: &Value,
+    ) -> Result<Option<AgentAccountKeyFileResult>, Failure> {
         type Reason = AgentAccountKeyFileResultFailedReason;
         let Some(agent) = agent.as_str() else {
             return Ok(Some(key_file_failed(Reason::Unsupported)));
@@ -629,15 +676,17 @@ impl AccountMessages {
         let Some(picked) = self.parts.key_files.pick().await? else {
             return Ok(None);
         };
-        Ok(Some(match self.service.add_key_file_account(agent, &picked)? {
-            Ok(account) => AgentAccountKeyFileResult::Ok { ok: Is, account },
-            Err(refusal) => key_file_failed(match refusal {
-                AddKeyFileRefusal::Unsupported => Reason::Unsupported,
-                AddKeyFileRefusal::Unreadable => Reason::Unreadable,
-                AddKeyFileRefusal::NoKeys => Reason::NoKeys,
-                AddKeyFileRefusal::Duplicate => Reason::Duplicate,
-            }),
-        }))
+        Ok(Some(
+            match self.service.add_key_file_account(agent, &picked)? {
+                Ok(account) => AgentAccountKeyFileResult::Ok { ok: Is, account },
+                Err(refusal) => key_file_failed(match refusal {
+                    AddKeyFileRefusal::Unsupported => Reason::Unsupported,
+                    AddKeyFileRefusal::Unreadable => Reason::Unreadable,
+                    AddKeyFileRefusal::NoKeys => Reason::NoKeys,
+                    AddKeyFileRefusal::Duplicate => Reason::Duplicate,
+                }),
+            },
+        ))
     }
 
     /// `ACCOUNTS_REMOVE`
@@ -682,13 +731,19 @@ impl AccountMessages {
             self.follower.note_top(agent, account_id);
             // An agent whose conversations stay on their account keeps its sessions where they are.
             if self.outside.sessions_can_move(agent) == Some(true) {
-                outcome = self.mover.request(agent, account_id, MoveOrigin::Switch)?.await?;
+                outcome = self
+                    .mover
+                    .request(agent, account_id, MoveOrigin::Switch)?
+                    .await?;
             }
         }
         Ok(AgentAccountSwitchResult {
             ok: true,
             agent: agent.map(str::to_owned),
-            account_name: account.as_ref().and_then(account_display_name).map(str::to_owned),
+            account_name: account
+                .as_ref()
+                .and_then(account_display_name)
+                .map(str::to_owned),
             moved: outcome.moved.into(),
             pending: outcome.pending.into(),
             failed: outcome.failed.into(),
@@ -737,7 +792,10 @@ impl AccountMessages {
     ///
     /// # Errors
     /// When the provider gave no answer, too.
-    pub async fn check_plan(&self, account_id: &Value) -> Result<AgentAccountPlanCheckResult, Failure> {
+    pub async fn check_plan(
+        &self,
+        account_id: &Value,
+    ) -> Result<AgentAccountPlanCheckResult, Failure> {
         let Some(account_id) = account_id.as_str() else {
             let message = "accounts:checkPlan takes an account id";
             return Err(Caught::named("TypeError", message).into());
@@ -749,7 +807,10 @@ impl AccountMessages {
                 PlanOutcome::Answered => AgentAccountPlanCheckResultOutcome::Answered,
                 PlanOutcome::Refused => AgentAccountPlanCheckResultOutcome::Refused,
             },
-            account_name: account.as_ref().and_then(account_display_name).map(str::to_owned),
+            account_name: account
+                .as_ref()
+                .and_then(account_display_name)
+                .map(str::to_owned),
             agent: account.map(|account| account.agent),
         })
     }

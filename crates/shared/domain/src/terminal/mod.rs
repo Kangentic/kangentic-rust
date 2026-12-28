@@ -11,7 +11,8 @@ use kangentic_shared_types::{
 
 pub use ansi::{
     HyperlinkStripper, carry_for_partial_escape, expose_hyperlink_targets, readable_terminal_text,
-    skip_truncated_string_sequence, strip_ansi_control_codes, strip_ansi_escapes, trailing_partial_escape,
+    skip_truncated_string_sequence, strip_ansi_control_codes, strip_ansi_escapes,
+    trailing_partial_escape,
 };
 pub use paste::{
     convert_path_for_shell, drop_paste_packets, format_image_reference, needs_image_normalization,

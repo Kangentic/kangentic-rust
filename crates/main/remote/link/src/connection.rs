@@ -49,7 +49,9 @@ pub type Clock = Arc<dyn Fn() -> Millis + Send + Sync>;
 #[must_use]
 pub fn system_clock() -> Clock {
     Arc::new(|| {
-        let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let since = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
         Millis::try_from(since.as_millis()).unwrap_or(Millis::MAX)
     })
 }
@@ -206,9 +208,9 @@ pub(crate) struct HandledErrors(HashSet<&'static str>);
 impl HandledErrors {
     /// The `handledError` event for this error, unless its code was sent before.
     pub(crate) fn event(&mut self, code: &'static str, error: &RemoteError) -> Option<PtyEvent> {
-        self.0
-            .insert(code)
-            .then(|| event(json!({ "type": "handledError", "code": code, "error": error.to_wire() })))
+        self.0.insert(code).then(|| {
+            event(json!({ "type": "handledError", "code": code, "error": error.to_wire() }))
+        })
     }
 }
 

@@ -54,11 +54,13 @@ impl GridLine for ScreenLine<'_> {
         self.0.width(column) as usize
     }
     fn style(&self, column: usize) -> Style {
-        self.0.cell(column).map_or_else(Style::default, |cell| Style {
-            fg: cell.fg,
-            bg: cell.bg,
-            extended: self.0.extended(column).underline,
-        })
+        self.0
+            .cell(column)
+            .map_or_else(Style::default, |cell| Style {
+                fg: cell.fg,
+                bg: cell.bg,
+                extended: self.0.extended(column).underline,
+            })
     }
     fn push_text(&self, column: usize, text: &mut String) {
         self.0.push_text(column, text);
@@ -207,8 +209,8 @@ fn sum(text: &String) -> String {
 fn main() {
     let speed = Speed::start();
     let output: serde_json::Value = serde_json::from_str(&speed.read("output.json")).unwrap();
-    let [agent, log] =
-        ["agent", "log"].map(|name| serde_json::from_value::<Vec<String>>(output[name].clone()).unwrap());
+    let [agent, log] = ["agent", "log"]
+        .map(|name| serde_json::from_value::<Vec<String>>(output[name].clone()).unwrap());
 
     let hold = |name: &str, chunks: &[String], sessions: usize| {
         speed.case_from(

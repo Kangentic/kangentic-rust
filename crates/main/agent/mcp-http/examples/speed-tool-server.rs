@@ -48,14 +48,17 @@ use kangentic_agent_mcp_http::browser_tools::BrowserTools;
 use kangentic_agent_mcp_http::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::search_tools::SearchTools;
-use kangentic_agent_mcp_http::server_instructions::{BrowserInstructions, build_server_instructions};
+use kangentic_agent_mcp_http::server_instructions::{
+    BrowserInstructions, build_server_instructions,
+};
 use kangentic_agent_mcp_http::steering_tools::SteeringTools;
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
 use kangentic_speed_kit::{Counted, Speed};
 
 use kangentic_agent_mcp_http::{
-    RequestResolver, Toolbox, artifact_tools, browser_tools, search_tools, steering_tools, turn_wait_tools,
+    RequestResolver, Toolbox, artifact_tools, browser_tools, search_tools, steering_tools,
+    turn_wait_tools,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -82,7 +85,8 @@ struct Host {
 impl Host {
     fn new(projects: &Value, folder: &TempDir) -> Self {
         let world = World::new(json!({ "projects": projects }));
-        let (steering, clock) = steering::steering_tools_of(&json!({}), &world.log, DesignRole::Unset, None);
+        let (steering, clock) =
+            steering::steering_tools_of(&json!({}), &world.log, DesignRole::Unset, None);
         Self {
             artifacts: artifacts::listed_artifact_tools(&world, DesignRole::Unset, true),
             browser: browser::listed_browser_tools(),
@@ -116,7 +120,11 @@ impl ToolHost for Host {
         };
         let projects = resolver.list_projects().unwrap();
         let instructions = build_server_instructions(&projects, Some(pane), DesignRole::Unset);
-        let mut tools = Toolbox::new(instructions, Arc::clone(&world.reports), ToolCaller::External);
+        let mut tools = Toolbox::new(
+            instructions,
+            Arc::clone(&world.reports),
+            ToolCaller::External,
+        );
         let mut add = |set: &str| add_set(&mut tools, set, &world, &Who::default());
         for set in [
             "task",
@@ -154,7 +162,10 @@ async fn ask(server: &McpServer, method: &str, params: &Value) -> String {
         body.len()
     );
     let mut connection = TcpStream::connect(host).await.unwrap();
-    connection.write_all((head + &body).as_bytes()).await.unwrap();
+    connection
+        .write_all((head + &body).as_bytes())
+        .await
+        .unwrap();
     let mut answer = String::new();
     connection.read_to_string(&mut answer).await.unwrap();
     answer

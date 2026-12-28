@@ -129,8 +129,13 @@ pub fn format_note(note: &ArtifactNoteInput, board_files: &[String]) -> String {
     }
     if let Some(board) = note.board.map(place_of) {
         // The files are those of the version the message names.
-        let file = note.version.is_none().then(|| board_files.get(board)).flatten();
-        let file = said(file.map(String::as_str)).map_or_else(String::new, |file| format!(" in {file}"));
+        let file = note
+            .version
+            .is_none()
+            .then(|| board_files.get(board))
+            .flatten();
+        let file =
+            said(file.map(String::as_str)).map_or_else(String::new, |file| format!(" in {file}"));
         let title = said(note.board_title.as_deref());
         let title = title.map_or_else(String::new, |title| format!(" \"{title}\""));
         place.push(format!("board {}{title}{file}", board_letter(board)));
@@ -204,7 +209,11 @@ fn about_lines(about: &MessageBrief<'_>) -> Vec<String> {
 
 fn brief_lines(about: &MessageBrief<'_>) -> Vec<String> {
     let mut lines: Vec<String> = said(about.brief).map(str::to_owned).into_iter().collect();
-    lines.extend(said(about.guide).into_iter().flat_map(design_guide_block_lines));
+    lines.extend(
+        said(about.guide)
+            .into_iter()
+            .flat_map(design_guide_block_lines),
+    );
     lines
 }
 
@@ -242,7 +251,8 @@ struct SplitNotes<'notes> {
 
 impl<'notes> SplitNotes<'notes> {
     fn new(notes: &'notes [ArtifactNoteInput]) -> Self {
-        let (unmarked, marked): (Vec<_>, Vec<_>) = notes.iter().partition(|note| note.board.is_none());
+        let (unmarked, marked): (Vec<_>, Vec<_>) =
+            notes.iter().partition(|note| note.board.is_none());
         // A program would run a text that opens like this as a command.
         let is_command = unmarked
             .first()
@@ -272,7 +282,11 @@ impl<'notes> SplitNotes<'notes> {
 }
 
 /// `guideRuleLines(notes, place, noteIds)`: the ids that a rule for the design guide needs, and when a note is one.
-fn guide_rule_line(notes: &[ArtifactNoteInput], place: &str, note_ids: &[String]) -> Option<String> {
+fn guide_rule_line(
+    notes: &[ArtifactNoteInput],
+    place: &str,
+    note_ids: &[String],
+) -> Option<String> {
     if note_ids.is_empty() || note_ids.len() != notes.len() {
         return None;
     }
@@ -298,7 +312,12 @@ fn guide_rule_line(notes: &[ArtifactNoteInput], place: &str, note_ids: &[String]
 }
 
 /// `changeLine(..)`: what to do with the notes, and where the files are, which saves the agent a step.
-fn change_line(artifact: &LocalArtifact, has_marks: bool, saves: &str, about: &MessageBrief<'_>) -> String {
+fn change_line(
+    artifact: &LocalArtifact,
+    has_marks: bool,
+    saves: &str,
+    about: &MessageBrief<'_>,
+) -> String {
     let change = if has_marks {
         "make the changes"
     } else {
@@ -313,11 +332,15 @@ fn change_line(artifact: &LocalArtifact, has_marks: bool, saves: &str, about: &M
         };
         let into = folder.map_or_else(String::new, |folder| format!(" into {folder}"));
         let from = &files.folder;
-        return format!("Its files are in {from}. {copy} them{into}, {change} in the copy, then {saves}");
+        return format!(
+            "Its files are in {from}. {copy} them{into}, {change} in the copy, then {saves}"
+        );
     }
     if latest_version(artifact).is_none() && artifact.original.is_none() {
         let within = folder.map_or_else(String::new, |folder| format!(" in {folder}"));
-        return format!("It is blank, with no files to read. Draw what is asked for{within}, then {saves}");
+        return format!(
+            "It is blank, with no files to read. Draw what is asked for{within}, then {saves}"
+        );
     }
     if has_marks {
         format!("Read it with {READ_TOOL} if you need its files, {change}, then {saves}")
@@ -518,7 +541,9 @@ fn how_to_read(original: Option<&LocalArtifactOriginal>, boards: usize) -> Strin
         }
         Some(Kind::Web | Kind::Claude) => {
             let from = url.map_or_else(String::new, |url| format!(" ({url})"));
-            format!("Its Original is a saved web page{from}. Read it with {READ_TOOL}, version \"original\".")
+            format!(
+                "Its Original is a saved web page{from}. Read it with {READ_TOOL}, version \"original\"."
+            )
         }
         _ => format!(
             "Its Original is the file {file} ({kind}). Read it with {READ_TOOL}, version \"original\"."
@@ -593,7 +618,9 @@ pub fn build_edit_message(
         } else {
             "images show"
         };
-        lines.push(format!("Once it matches, make what the owner's {shown} too."));
+        lines.push(format!(
+            "Once it matches, make what the owner's {shown} too."
+        ));
         lines.extend(image_lines(input.images));
     }
     lines.push(CLOSING_TAG.to_owned());

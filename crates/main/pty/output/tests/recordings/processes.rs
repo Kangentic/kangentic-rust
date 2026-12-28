@@ -8,7 +8,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use kangentic_pty_output::process_tag::paths::{Files, Platform};
 use kangentic_pty_output::process_tag::scan::{
-    CommitRead, LocalConnectionRead, ProcessIdentity, ProcessScan, ReaderError, ScanStep, ScannedProcess,
+    CommitRead, LocalConnectionRead, ProcessIdentity, ProcessScan, ReaderError, ScanStep,
+    ScannedProcess,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -35,7 +36,9 @@ impl From<Value> for RecordedProcess {
             role: serde_json::from_value(recorded["role"].clone()).unwrap(),
             commit: match recorded.get("commitBytes") {
                 None => CommitRead::NotRead,
-                Some(bytes) => bytes.as_u64().map_or(CommitRead::Unreadable, CommitRead::Bytes),
+                Some(bytes) => bytes
+                    .as_u64()
+                    .map_or(CommitRead::Unreadable, CommitRead::Bytes),
             },
         })
     }

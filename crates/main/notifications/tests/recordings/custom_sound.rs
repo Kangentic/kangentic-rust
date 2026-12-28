@@ -52,7 +52,10 @@ fn refuses_a_file_over_two_megabytes() {
     for (size, shown) in [(3 * 1024 * 1024, "3.0"), (2_359_296, "2.3")] {
         disk.put(SOURCE, vec![0; size]);
         let reason = format!("gong.wav is {shown} MB, over the 2 MB limit");
-        assert_eq!(import(&disk), json!({ "status": "refused", "reason": reason }));
+        assert_eq!(
+            import(&disk),
+            json!({ "status": "refused", "reason": reason })
+        );
     }
     let kept = sounds(&disk).read(&idle()).unwrap();
     assert_eq!(kept.as_deref(), Some(&b"old"[..]));
@@ -66,7 +69,11 @@ fn a_copy_that_breaks_off_keeps_the_earlier_sound() {
     let staged = format!("{SOUND}.importing");
     for (call, failing, reason) in [
         ("write", folder, format!("mkdir '{folder}'")),
-        ("write", &staged, format!("copyfile '{SOURCE}' -> '{staged}'")),
+        (
+            "write",
+            &staged,
+            format!("copyfile '{SOURCE}' -> '{staged}'"),
+        ),
         ("rename", &staged, format!("rename '{staged}' -> '{SOUND}'")),
     ] {
         let disk = Arc::new(FakeDisk::default());
@@ -75,7 +82,10 @@ fn a_copy_that_breaks_off_keeps_the_earlier_sound() {
         let before = disk.files();
         disk.fail(call, failing, ErrorKind::StorageFull);
         let reason = format!("ENOSPC: no space left on device, {reason}");
-        assert_eq!(import(&disk), json!({ "status": "refused", "reason": reason }));
+        assert_eq!(
+            import(&disk),
+            json!({ "status": "refused", "reason": reason })
+        );
         assert_eq!(disk.files(), before);
     }
 }
@@ -86,7 +96,9 @@ fn a_sound_that_cannot_be_read_is_an_error() {
     disk.put("/data/notification-sounds/onAgentIdle.m4a", "m4a");
     disk.fail("read", SOUND, ErrorKind::IsADirectory);
     let error = sounds(&disk).read(&idle()).unwrap_err();
-    assert!(matches!(error, CustomSoundError::Read(error) if error.kind() == ErrorKind::IsADirectory));
+    assert!(
+        matches!(error, CustomSoundError::Read(error) if error.kind() == ErrorKind::IsADirectory)
+    );
 }
 
 #[tokio::test]
@@ -113,5 +125,8 @@ async fn asks_the_user_for_a_file() {
     let refused = sounds
         .pick(&unknown, async |_| unreachable!("a dialog opened"))
         .await;
-    assert_eq!(refused.unwrap_err().to_string(), "Unknown notification event");
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "Unknown notification event"
+    );
 }

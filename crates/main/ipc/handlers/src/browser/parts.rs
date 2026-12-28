@@ -9,7 +9,9 @@ use kangentic_browser_pane::{PaneSystem, ProfileName};
 use kangentic_browser_sessions::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
 use kangentic_browser_sessions::design_browser::DesignBrowser;
-use kangentic_browser_sessions::guest_stores::{GuestCrashes, GuestId, ViewportOverride, ViewportOverrides};
+use kangentic_browser_sessions::guest_stores::{
+    GuestCrashes, GuestId, ViewportOverride, ViewportOverrides,
+};
 use kangentic_browser_sessions::guests::Guests;
 use kangentic_browser_sessions::jar_seeder::JarSeeder;
 use kangentic_browser_sessions::jar_sweep::{SavedJars, project_partitions};
@@ -26,7 +28,9 @@ use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_config::config::{ConfigManager, Values};
 use kangentic_design_serve::{DesignServes, ServeState};
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
-use kangentic_shared_types::{BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState};
+use kangentic_shared_types::{
+    BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState,
+};
 use serde_json::Value;
 
 use crate::app::{Failure, Sessions};
@@ -150,10 +154,16 @@ pub trait BrowserStores {
     fn clear_url(&self, project_path: &str, owner: &str);
 
     /// `commandTerminalBrowserStore.get`
-    fn terminal_state(&self, project_path: &str, slot: &str) -> Option<CommandTerminalBrowserState>;
+    fn terminal_state(&self, project_path: &str, slot: &str)
+    -> Option<CommandTerminalBrowserState>;
 
     /// `commandTerminalBrowserStore.set`
-    fn set_terminal_state(&self, project_path: &str, slot: &str, state: &CommandTerminalBrowserState);
+    fn set_terminal_state(
+        &self,
+        project_path: &str,
+        slot: &str,
+        state: &CommandTerminalBrowserState,
+    );
 
     /// `loadAnnotationDraft`
     fn load_draft(
@@ -179,7 +189,11 @@ pub trait BrowserStores {
     ) -> LocalBoxFuture<'static, Result<String, Failure>>;
 
     /// `discardAnnotationDraft`. The owner can make a new one.
-    fn discard_draft(&self, project_path: &str, owner: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn discard_draft(
+        &self,
+        project_path: &str,
+        owner: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// `enumerateProjectPartitions`: the jars of a project, and the one that all share.
     fn partitions(&self, project_id: Option<&str>) -> Vec<String>;
@@ -188,7 +202,12 @@ pub trait BrowserStores {
     fn empty_partition(&self, partition: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// `syncJarFromIdentity`, for a page of the app that shows a browser page of this jar next. It begins with this call.
-    fn sync_jar(&self, page: SenderPage, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()>;
+    fn sync_jar(
+        &self,
+        page: SenderPage,
+        partition: &str,
+        project_id: &str,
+    ) -> LocalBoxFuture<'static, ()>;
 }
 
 /// Opens browser pages before the page of the app asks for them.
@@ -281,7 +300,8 @@ impl BrowserSurfaces for AppBrowser {
     }
 
     fn destroy_lane(&self, handle: &str) -> bool {
-        self.lanes.destroy(handle, PaneUnregisterReason::LaneDestroyed)
+        self.lanes
+            .destroy(handle, PaneUnregisterReason::LaneDestroyed)
     }
 
     fn offscreen_url(&self, owner: &str, project_id: &str) -> Option<String> {
@@ -310,11 +330,20 @@ impl BrowserStores for AppBrowser {
         self.addresses.clear(Path::new(project_path), owner);
     }
 
-    fn terminal_state(&self, project_path: &str, slot: &str) -> Option<CommandTerminalBrowserState> {
+    fn terminal_state(
+        &self,
+        project_path: &str,
+        slot: &str,
+    ) -> Option<CommandTerminalBrowserState> {
         self.layouts.get(Path::new(project_path), slot)
     }
 
-    fn set_terminal_state(&self, project_path: &str, slot: &str, state: &CommandTerminalBrowserState) {
+    fn set_terminal_state(
+        &self,
+        project_path: &str,
+        slot: &str,
+        state: &CommandTerminalBrowserState,
+    ) {
         self.layouts.set(Path::new(project_path), slot, state);
     }
 
@@ -349,7 +378,11 @@ impl BrowserStores for AppBrowser {
         Box::pin(async { Ok(saving?.await?) })
     }
 
-    fn discard_draft(&self, project_path: &str, owner: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn discard_draft(
+        &self,
+        project_path: &str,
+        owner: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let discarding = self.drafts.discard(Path::new(project_path), owner, false);
         Box::pin(async { Ok(discarding?.await?) })
     }
@@ -378,7 +411,12 @@ impl BrowserStores for AppBrowser {
         })
     }
 
-    fn sync_jar(&self, page: SenderPage, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()> {
+    fn sync_jar(
+        &self,
+        page: SenderPage,
+        partition: &str,
+        project_id: &str,
+    ) -> LocalBoxFuture<'static, ()> {
         // First, so that the jar is asked through that page.
         self.ahead.open_ahead(page, partition);
         Box::pin(self.seeder.sync_from_identity(partition, Some(project_id)))

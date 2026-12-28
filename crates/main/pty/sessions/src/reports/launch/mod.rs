@@ -41,8 +41,8 @@ pub use preflight::{PreflightError, PreflightFailure, describe_timeout, is_remot
 pub use session_id::{CaptureChecks, Check, OutputReadMoment};
 
 use self::facts::{
-    PutTag, agent_tag, is_identified_failure_class, is_user_setup_failure_class, label_of, place_of,
-    place_tag_of, shell_label_of, typed_line_tag, yes_no,
+    PutTag, agent_tag, is_identified_failure_class, is_user_setup_failure_class, label_of,
+    place_of, place_tag_of, shell_label_of, typed_line_tag, yes_no,
 };
 use self::session_id::CaptureReports;
 use super::network::{NetworkCheck, NetworkState};
@@ -189,7 +189,11 @@ impl LaunchFailure {
     }
 
     fn message(&self) -> String {
-        format!("Agent launch failed: {} ({})", self.stage.as_str(), self.cause)
+        format!(
+            "Agent launch failed: {} ({})",
+            self.stage.as_str(),
+            self.cause
+        )
     }
 
     /// The error to send: a name and message of fixed words, with the frames of the error that was caught.
@@ -335,7 +339,10 @@ impl LaunchReporter {
 
     /// The network at the start, and also now when no report waits for a fresh look at it.
     fn put_network(&self, tags: &mut Tags, session: &ManagedSession, with_known: bool) {
-        let at_spawn = session.network_at_spawn.get().unwrap_or(NetworkState::Unknown);
+        let at_spawn = session
+            .network_at_spawn
+            .get()
+            .unwrap_or(NetworkState::Unknown);
         tags.put("network", at_spawn.as_str());
         if with_known {
             let now = self
@@ -377,7 +384,11 @@ impl LaunchReporter {
             } else {
                 "reported"
             },
-            if failure.is_unwatched { ":unwatched" } else { "" },
+            if failure.is_unwatched {
+                ":unwatched"
+            } else {
+                ""
+            },
         );
         if !self.reported.borrow_mut().insert(key) {
             return None;
@@ -519,7 +530,9 @@ impl LaunchReporter {
             if let Some(presence) = agent_process {
                 tags.put("agent_process", presence.await.as_str());
             }
-            if this.is_shutting_down() || only_when_identified && !is_identified_failure_class(output_class) {
+            if this.is_shutting_down()
+                || only_when_identified && !is_identified_failure_class(output_class)
+            {
                 return output_class;
             }
             this.put_network(&mut tags, &of_session, judged.network_at_judge.is_none());
@@ -576,7 +589,12 @@ impl LaunchReporter {
     }
 
     /// A start that waits for the user on a screen of the agent's own is no defect, so it is only counted.
-    fn count_stall_on_user_screen(&self, agent: &str, session_id: &str, screen: AgentStartupScreen) {
+    fn count_stall_on_user_screen(
+        &self,
+        agent: &str,
+        session_id: &str,
+        screen: AgentStartupScreen,
+    ) {
         tracing::warn!(
             "[AGENT-LAUNCH] {agent} stopped at its {screen} screen as session {} started, so nothing is reported.",
             label_of(session_id),
@@ -724,7 +742,9 @@ impl LaunchReporter {
             return;
         }
         let mut slowest = self.slowest_typed_line_ms.borrow_mut();
-        let slowest = slowest.entry(typed_line_shell_key(session)).or_insert(elapsed_ms);
+        let slowest = slowest
+            .entry(typed_line_shell_key(session))
+            .or_insert(elapsed_ms);
         *slowest = slowest.max(elapsed_ms);
     }
 
@@ -742,7 +762,11 @@ impl LaunchReporter {
     }
 
     /// `countStopBeforeShellsUsualLine(session, endedBy)`
-    pub fn count_stop_before_shells_usual_line(&self, session: &ManagedSession, ended_by: LaunchEndedBy) {
+    pub fn count_stop_before_shells_usual_line(
+        &self,
+        session: &ManagedSession,
+        ended_by: LaunchEndedBy,
+    ) {
         let agent = agent_tag(session.agent_name.as_deref());
         let shell = shell_label_of(&session.shell);
         let ended_by = ended_by.as_str();
@@ -812,7 +836,11 @@ fn user_setup_error(failure: UserSetupFailure) -> Caught {
 /// Each shell of each place has its own pace.
 fn typed_line_shell_key(session: &ManagedSession) -> (&'static str, String, String) {
     let host_id = session.host_id.clone().unwrap_or_default();
-    (place_tag_of(session).as_str(), host_id, session.shell.clone())
+    (
+        place_tag_of(session).as_str(),
+        host_id,
+        session.shell.clone(),
+    )
 }
 
 impl LaunchReports for LaunchReporter {
@@ -848,7 +876,11 @@ impl LaunchReports for LaunchReporter {
         self.claim(&LaunchFailure::new(LaunchStage::PtySpawn, cause, tags))
     }
 
-    fn send_at_outcome(&self, settled: Option<LocalBoxFuture<'static, Tags>>, send: Box<dyn FnOnce(Tags)>) {
+    fn send_at_outcome(
+        &self,
+        settled: Option<LocalBoxFuture<'static, Tags>>,
+        send: Box<dyn FnOnce(Tags)>,
+    ) {
         let Some(settled) = settled else {
             send(Tags::new());
             return;
@@ -864,6 +896,7 @@ impl LaunchReports for LaunchReporter {
     }
 
     fn note_session_id_capture_window_opened(&self, row: &Rc<dyn SessionRow>) {
-        self.capture.note_window_opened(row, self.parts.host_gap.mark());
+        self.capture
+            .note_window_opened(row, self.parts.host_gap.mark());
     }
 }

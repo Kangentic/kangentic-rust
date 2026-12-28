@@ -33,7 +33,9 @@ impl History {
     }
 
     fn text_at(&self, place: HistoryPlace) -> Option<&str> {
-        self.texts.get(place.index.checked_sub(1)?).map(String::as_str)
+        self.texts
+            .get(place.index.checked_sub(1)?)
+            .map(String::as_str)
     }
 
     fn follow(&self, place: &mut HistoryPlace) {

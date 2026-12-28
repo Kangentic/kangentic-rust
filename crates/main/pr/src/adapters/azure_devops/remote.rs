@@ -42,14 +42,17 @@ impl AzureRemote {
     #[must_use]
     pub fn parse(remote_url: &str) -> Option<Self> {
         let trimmed = js::trim(remote_url);
-        let found = REMOTES.iter().find_map(|pattern| pattern.captures(trimmed))?;
+        let found = REMOTES
+            .iter()
+            .find_map(|pattern| pattern.captures(trimmed))?;
         let repo = decoded(found.get(3)?.as_str());
         let remote = Self {
             org: decoded(found.get(1)?.as_str()),
             project: decoded(found.get(2)?.as_str()),
             repo: without_git_suffix(&repo).to_owned(),
         };
-        let is_whole = !remote.org.is_empty() && !remote.project.is_empty() && !remote.repo.is_empty();
+        let is_whole =
+            !remote.org.is_empty() && !remote.project.is_empty() && !remote.repo.is_empty();
         is_whole.then_some(remote)
     }
 
@@ -99,7 +102,10 @@ impl AzureRemote {
     /// `buildAzureBuildResultsUrl`
     #[must_use]
     pub fn build_results_url(&self, build_id: Number) -> String {
-        format!("{}/_build/results?buildId={build_id}", self.project_web_url())
+        format!(
+            "{}/_build/results?buildId={build_id}",
+            self.project_web_url()
+        )
     }
 }
 
@@ -134,7 +140,8 @@ mod tests {
 
     #[test]
     fn takes_the_first_like_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-azure-remote") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-azure-remote")
+        {
             let first = AzureRemote::first_of(&case.argument::<Vec<String>>(0));
             case.assert_returns(&first.map(|remote| remote.key()));
         }

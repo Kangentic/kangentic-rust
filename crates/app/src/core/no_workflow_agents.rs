@@ -19,16 +19,17 @@ use kangentic_shared_types::{
 use kangentic_transition_engine::held_pause::is_held_pause_source;
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::agent_app::{
-    AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage, BuiltCommand,
-    HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages, OffTaskAgentTurns,
-    PromptLaunch, SpawnCli, Spending,
+    AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage,
+    BuiltCommand, HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages,
+    OffTaskAgentTurns, PromptLaunch, SpawnCli, Spending,
 };
 use kangentic_workflows::app::{Deliveries, Sessions};
 use kangentic_workflows::engine_app::TaskStarts;
 use kangentic_workflows::service_app::{Held, PauseOutcome, TaskAgents};
 use kangentic_workflows::turn_app::{
-    ConditionAnswers, ConditionGap, ConditionGapCause, EndedTaskTurn, HungTurn, Judge, MovedMessage, Nudge,
-    Nudges, Replies, StepQuestions, TaskMove, TaskMoves, UndeliveredNudge, UnreadReply,
+    ConditionAnswers, ConditionGap, ConditionGapCause, EndedTaskTurn, HungTurn, Judge,
+    MovedMessage, Nudge, Nudges, Replies, StepQuestions, TaskMove, TaskMoves, UndeliveredNudge,
+    UnreadReply,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -268,7 +269,9 @@ impl TaskAgents for NoWorkflowAgents {
     }
 
     fn reconcile(&self, project_id: &str, task_id: &str) -> Result<(Task, Option<Session>)> {
-        let reconciled = self.reconcile.reconcile_task_session_ref(project_id, task_id);
+        let reconciled = self
+            .reconcile
+            .reconcile_task_session_ref(project_id, task_id);
         let reconciled = reconciled.map_err(WorkflowError::App)?;
         Ok((reconciled.task, reconciled.live_session))
     }
@@ -346,7 +349,11 @@ impl AgentAdapters for NoWorkflowAgents {
         no_agent()
     }
 
-    fn session_env(&self, _agent: &str, _command: &AgentCommand) -> Result<Option<IndexMap<String, Secret>>> {
+    fn session_env(
+        &self,
+        _agent: &str,
+        _command: &AgentCommand,
+    ) -> Result<Option<IndexMap<String, Secret>>> {
         Ok(None)
     }
 

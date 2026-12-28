@@ -8,7 +8,9 @@ use std::io;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::agent::hook_utils::AgentHook;
-use kangentic_agent_common::agent::wsl_hook_transport::{WslHookCopyError, prepare_wsl_hook_transport};
+use kangentic_agent_common::agent::wsl_hook_transport::{
+    WslHookCopyError, prepare_wsl_hook_transport,
+};
 use kangentic_agent_common::files::{EntryKind, Files, is_not_found};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;
@@ -124,7 +126,10 @@ pub fn write_kimi_project_mcp_config(
     servers.insert(SERVER.to_owned(), entry);
     config.insert("mcpServers".to_owned(), Value::Object(servers));
     disk.create_directories(&platform.dirname(&path))?;
-    disk.write(&path, js::stringify_pretty(&Value::Object(config)).as_bytes())?;
+    disk.write(
+        &path,
+        js::stringify_pretty(&Value::Object(config)).as_bytes(),
+    )?;
     Ok(true)
 }
 
@@ -136,7 +141,10 @@ pub fn kimi_project_mcp_config_problem(
     directory: &str,
 ) -> Option<String> {
     let path = config_path_of(directory, platform);
-    let is_unusable = matches!(read_config(files, platform, &path), ProjectMcpConfig::Unusable);
+    let is_unusable = matches!(
+        read_config(files, platform, &path),
+        ProjectMcpConfig::Unusable
+    );
     is_unusable.then(|| {
         t!(
             "{configPath} is not JSON Kangentic can add its server to",
@@ -169,7 +177,10 @@ pub fn remove_kimi_project_mcp_config(files: &dyn Files, platform: Platform, dir
             if is_gone { Ok(()) } else { Err(error) }
         })
     } else {
-        files.write(&path, js::stringify_pretty(&Value::Object(config)).as_bytes())
+        files.write(
+            &path,
+            js::stringify_pretty(&Value::Object(config)).as_bytes(),
+        )
     };
     if let Err(error) = cleaned {
         tracing::error!("[kimi] Failed to clean up MCP config: {path} {error}");

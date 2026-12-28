@@ -44,7 +44,9 @@ impl Default for ColumnChoice<'_> {
 ///
 /// # Errors
 /// When the board cannot be read.
-pub fn list_active_swimlanes(swimlanes: &SwimlaneRepository<'_>) -> Result<Vec<Swimlane>, RepositoryError> {
+pub fn list_active_swimlanes(
+    swimlanes: &SwimlaneRepository<'_>,
+) -> Result<Vec<Swimlane>, RepositoryError> {
     list_resolvable(swimlanes, false)
 }
 
@@ -89,7 +91,9 @@ fn list_resolvable(
 /// The column with this name, whatever the case of its letters.
 pub(crate) fn column_named<'a>(columns: &'a [Swimlane], name: &str) -> Option<&'a Swimlane> {
     let wanted = name.to_lowercase();
-    columns.iter().find(|column| column.name.to_lowercase() == wanted)
+    columns
+        .iter()
+        .find(|column| column.name.to_lowercase() == wanted)
 }
 
 /// The names of the columns, for a refusal.

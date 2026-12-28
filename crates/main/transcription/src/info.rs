@@ -18,7 +18,11 @@ pub fn build_dictation_info(
 ) -> DictationInfo {
     let selected = select_engine(&profile, config);
     let finals: Vec<_> = final_capable_models().map(model_option).collect();
-    let size_mb: u32 = selected.models.iter().map(|model| model.approx_size_mb).sum();
+    let size_mb: u32 = selected
+        .models
+        .iter()
+        .map(|model| model.approx_size_mb)
+        .sum();
     DictationInfo {
         tier: select_tier(&profile),
         hardware: profile,
@@ -52,7 +56,11 @@ fn model_option(model: &'static ModelDef) -> DictationModelOption {
         display_name: model.display_name.to_owned(),
         size_mb: Number::new(model.approx_size_mb.into()),
         engine_kind: model.engine_kind,
-        languages: model.languages().iter().map(|code| (*code).to_owned()).collect(),
+        languages: model
+            .languages()
+            .iter()
+            .map(|code| (*code).to_owned())
+            .collect(),
         accuracy_rank: Number::new(model.accuracy.rank.into()),
         accuracy_label: model.accuracy.label,
         license: model.license,

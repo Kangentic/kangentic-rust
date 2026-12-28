@@ -178,7 +178,10 @@ pub(crate) fn first_line(text: &str) -> &str {
 }
 
 /// `describeSpawnFailure`
-pub(crate) fn describe_spawn_failure(step: SpawnFailureStep, error: &(dyn Error + 'static)) -> String {
+pub(crate) fn describe_spawn_failure(
+    step: SpawnFailureStep,
+    error: &(dyn Error + 'static),
+) -> String {
     let error = thrown(error);
     let is_worded_for_the_user = error.is::<BranchCheckoutBlockedError>()
         || error.is::<AgentCliNotFoundError>()

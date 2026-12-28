@@ -5,16 +5,20 @@ use std::collections::BTreeMap;
 use indexmap::IndexSet;
 use kangentic_shared_types::{BoardProfile, BoardProfileEntry, Swimlane};
 use kangentic_ui_board_manager::column_drafts::{
-    Columns, build_create_input, build_update_input, carry_unmapped_entry_keys, diff_strategy_against_base,
-    fold_profile_over_draft, is_dirty, is_new_draft_id, is_order_changed, overview_value_changed,
-    plan_exit_choices, profile_sets_field, reconcile_lane_order, reordered_column_ids,
+    Columns, build_create_input, build_update_input, carry_unmapped_entry_keys,
+    diff_strategy_against_base, fold_profile_over_draft, is_dirty, is_new_draft_id,
+    is_order_changed, overview_value_changed, plan_exit_choices, profile_sets_field,
+    reconcile_lane_order, reordered_column_ids,
 };
 use serde_json::{Value, json};
 
 use crate::load;
 
 fn by_id(lanes: Vec<Swimlane>) -> Columns {
-    lanes.into_iter().map(|lane| (lane.id.clone(), lane)).collect()
+    lanes
+        .into_iter()
+        .map(|lane| (lane.id.clone(), lane))
+        .collect()
 }
 
 #[test]
@@ -29,7 +33,12 @@ fn a_plan_goes_on_in_these_columns() {
     for case in load("column-plan-exits") {
         let order: Vec<String> = case.argument(0);
         let new_ids: IndexSet<String> = case.argument(3);
-        let choices = plan_exit_choices(&order, &by_id(case.argument(1)), &case.argument(2), &new_ids);
+        let choices = plan_exit_choices(
+            &order,
+            &by_id(case.argument(1)),
+            &case.argument(2),
+            &new_ids,
+        );
         let choices = choices.into_iter().map(|choice| {
             json!({
                 "value": choice.value,
@@ -46,7 +55,8 @@ fn a_plan_goes_on_in_these_columns() {
 #[test]
 fn a_profile_lies_over_a_column() {
     for case in load("profile-folded") {
-        let (base, profile): (Swimlane, Option<BoardProfile>) = (case.argument(0), case.argument(1));
+        let (base, profile): (Swimlane, Option<BoardProfile>) =
+            (case.argument(0), case.argument(1));
         case.assert_returns(&fold_profile_over_draft(&base, profile.as_ref()));
     }
     for case in load("profile-sets") {
@@ -55,7 +65,8 @@ fn a_profile_lies_over_a_column() {
     }
     for case in load("profile-chip") {
         let (profile, id): (Option<BoardProfile>, String) = (case.argument(0), case.argument(1));
-        let changed = overview_value_changed(profile.as_ref(), &id, case.argument(2), case.argument(3));
+        let changed =
+            overview_value_changed(profile.as_ref(), &id, case.argument(2), case.argument(3));
         case.assert_returns(&changed);
     }
 }
@@ -63,7 +74,10 @@ fn a_profile_lies_over_a_column() {
 #[test]
 fn a_profile_stores_what_differs() {
     for case in load("profile-diff") {
-        case.assert_returns(&diff_strategy_against_base(&case.argument(0), &case.argument(1)));
+        case.assert_returns(&diff_strategy_against_base(
+            &case.argument(0),
+            &case.argument(1),
+        ));
     }
     for case in load("profile-carried") {
         let entry: Option<BoardProfileEntry> = case.argument(0);

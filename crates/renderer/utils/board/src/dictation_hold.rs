@@ -4,7 +4,9 @@ use kangentic_shared_content::keybindings::registry::is_mouse_combo;
 use kangentic_shared_types::DictationHoldEndReason;
 use serde::{Deserialize, Serialize};
 
-use crate::keybindings::{PointerEventKind, PointerInput, is_mouse_combo_button, matches_mouse_release};
+use crate::keybindings::{
+    PointerEventKind, PointerInput, is_mouse_combo_button, matches_mouse_release,
+};
 
 /// What dictation is doing when the shortcut is pressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

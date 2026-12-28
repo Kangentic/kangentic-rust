@@ -145,7 +145,10 @@ fn AgentTurn(
             }
         };
     }
-    let is_in_flight = matches!(turn.status, ChatTurnStatus::Finding | ChatTurnStatus::Answering);
+    let is_in_flight = matches!(
+        turn.status,
+        ChatTurnStatus::Finding | ChatTurnStatus::Answering
+    );
     let tasks: TasksByTicket = Rc::new(tasks_by_ticket(&turn, home_project_id.as_deref()));
     let can_open = move |task: KnowledgeGraphRelatedTask| can_open_task.0(&task);
     rsx! {
@@ -217,7 +220,14 @@ fn use_followed_down(thread: &[Shared<ChatTurn>]) -> ElementRef {
     let body = use_element_ref();
     let growth: Vec<(String, ChatTurnStatus, usize, usize)> = thread
         .iter()
-        .map(|turn| (turn.id.clone(), turn.status, turn.text.len(), turn.searches.len()))
+        .map(|turn| {
+            (
+                turn.id.clone(),
+                turn.status,
+                turn.text.len(),
+                turn.searches.len(),
+            )
+        })
         .collect();
     let followed = body.clone();
     use_effect_on(growth, move |_| {
@@ -248,9 +258,12 @@ pub fn KnowledgeGraphChat(
     ondraftchange: EventHandler<String>,
 ) -> Element {
     let body = use_followed_down(&thread);
-    let is_busy = thread
-        .iter()
-        .any(|turn| matches!(turn.status, ChatTurnStatus::Finding | ChatTurnStatus::Answering));
+    let is_busy = thread.iter().any(|turn| {
+        matches!(
+            turn.status,
+            ChatTurnStatus::Finding | ChatTurnStatus::Answering
+        )
+    });
     let question = kangentic_shared_domain::js::trim(&draft).to_owned();
     let cannot_send = is_busy || question.is_empty();
     let latest = thread.len().saturating_sub(1);

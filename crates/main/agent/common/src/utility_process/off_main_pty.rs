@@ -80,7 +80,11 @@ pub enum PtyError {
 
 /// `OffMainPtySpawner`: opens a terminal, in the host or here.
 pub type OffMainPtySpawner = Arc<
-    dyn Fn(&str, &PtyArguments, &OffMainPtyOptions) -> BoxFuture<'static, Result<OffMainPty, PtyError>>
+    dyn Fn(
+            &str,
+            &PtyArguments,
+            &OffMainPtyOptions,
+        ) -> BoxFuture<'static, Result<OffMainPty, PtyError>>
         + Send
         + Sync,
 >;
@@ -123,7 +127,11 @@ mod tests {
     use crate::process::fake::FakeProcesses;
     use std::sync::Mutex;
 
-    fn refusing(log: &Arc<Mutex<Vec<String>>>, name: &'static str, error: PtyError) -> OffMainPtySpawner {
+    fn refusing(
+        log: &Arc<Mutex<Vec<String>>>,
+        name: &'static str,
+        error: PtyError,
+    ) -> OffMainPtySpawner {
         let log = Arc::clone(log);
         Arc::new(move |file, _, options| {
             lock(&log).push(format!("{name} {file} {}", options.env.len()));
@@ -149,7 +157,9 @@ mod tests {
         let args = PtyArguments::List(Vec::new());
         for in_host in [None, Some(gone), Some(failed.clone())] {
             off_main.set_pty_spawner(in_host.map(|error| refusing(&log, "host", error)));
-            let answer = off_main.spawn_off_main_pty("agent", &args, &options, &here).await;
+            let answer = off_main
+                .spawn_off_main_pty("agent", &args, &options, &here)
+                .await;
             assert_eq!(answer.err(), Some(failed.clone()));
             lock(&log).push("-".to_owned());
         }

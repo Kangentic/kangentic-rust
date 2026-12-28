@@ -191,7 +191,10 @@ pub fn ToastItem(
     let reported_line = t!("This issue has been automatically reported to Kangentic");
     let title_tag = toast.title_tag.as_ref().filter(|tag| !tag.is_empty());
     let since = toast.since.as_ref().filter(|since| !since.is_empty());
-    let title = title_tag.map_or_else(|| toast.title.clone(), |tag| format!("{} {tag}", toast.title));
+    let title = title_tag.map_or_else(
+        || toast.title.clone(),
+        |tag| format!("{} {tag}", toast.title),
+    );
     let copy_text = if toast.reported {
         format!("{title}\n{}\n{reported_line}", toast.message)
     } else {

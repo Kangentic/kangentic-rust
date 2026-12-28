@@ -16,7 +16,8 @@ use kangentic_agent_claude_sessions::adapter as claude;
 use kangentic_agent_claude_sessions::claude::adapter::CommandInjection;
 use kangentic_agent_claude_sessions::claude::answers::{self, ClaudeRunOptions};
 use kangentic_agent_claude_sessions::claude::conversation_gone::{
-    claude_running_home_may_hold, prove_claude_conversation_gone, prove_claude_conversation_gone_on_host,
+    claude_running_home_may_hold, prove_claude_conversation_gone,
+    prove_claude_conversation_gone_on_host,
 };
 use kangentic_agent_claude_sessions::claude::queued_user_messages;
 use kangentic_agent_claude_sessions::claude::resume_transcript::describe_claude_resume_transcript;
@@ -30,15 +31,17 @@ use kangentic_agent_common::agent::answer_session::AnswerSession;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_common::agent::cli_target::{CliPlace, RunVariables};
 use kangentic_agent_launch::accounts::AgentAccountSupport;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_lifecycle::terminal_submit::InjectionVerifyMode;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_types::{
     AgentCapabilities, AgentStartupScreen, ExitSequenceStep, Number, ResumeTranscriptFacts,
-    SubmissionContext, SubmissionContextCommandInjectionMode, SubmissionContextType, TranscriptToolCounts,
-    TranscriptUsage,
+    SubmissionContext, SubmissionContextCommandInjectionMode, SubmissionContextType,
+    TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::errors::Failure;
@@ -46,10 +49,11 @@ use super::facts::pause;
 use super::run::{blocking, may_fail, runs_on, waits};
 use super::{
     AgentAdapter, AgentFacts, AnswerRequest, AnswerSessionInput, Asked, BackgroundSession,
-    CapabilitiesListener, ConfiguredModel, Conversation, ConversationProof, Feature, GoneConversation,
-    GoneConversationOnHost, HungTurnSpec, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow,
-    PromptDelivery, QueuedUserMessage, Retrieval, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
-    SubagentTranscriptSignature, SubmissionVerifier, Variables, WindowRequest,
+    CapabilitiesListener, ConfiguredModel, Conversation, ConversationProof, Feature,
+    GoneConversation, GoneConversationOnHost, HungTurnSpec, ParsedSubagentUsage, ParsedTranscript,
+    ParsedTranscriptWindow, PromptDelivery, QueuedUserMessage, Retrieval, RunTranscript,
+    SettingsChangeSpec, SpawnCommandOptions, SubagentTranscriptSignature, SubmissionVerifier,
+    Variables, WindowRequest,
 };
 
 pub struct ClaudeAgent {
@@ -177,7 +181,9 @@ pub(super) fn exit_steps(steps: &[claude::ExitStep]) -> Vec<ExitSequenceStep> {
         .iter()
         .map(|step| match step {
             claude::ExitStep::Keys(keys) => ExitSequenceStep::Keys((*keys).to_owned()),
-            claude::ExitStep::Wait(time) => pause(u32::try_from(time.as_millis()).unwrap_or(u32::MAX)),
+            claude::ExitStep::Wait(time) => {
+                pause(u32::try_from(time.as_millis()).unwrap_or(u32::MAX))
+            }
         })
         .collect()
 }
@@ -254,9 +260,17 @@ fn retrieval(retrieval: Retrieval) -> answers::Retrieval {
 impl AgentAdapter for ClaudeAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
-        waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
+        waits(async move {
+            adapter
+                .discover_capabilities(&cli_path, force_refresh)
+                .await
+        })
     }
 
     fn on_capabilities_changed(&self, listener: CapabilitiesListener) {
@@ -264,7 +278,9 @@ impl AgentAdapter for ClaudeAgent {
     }
 
     fn accounts(&self) -> Option<AgentAccountSupport> {
-        Some(AgentAccountSupport::Folder(Box::new(self.adapter.accounts())))
+        Some(AgentAccountSupport::Folder(Box::new(
+            self.adapter.accounts(),
+        )))
     }
 
     fn artifact_publishing(&self) -> Option<Arc<dyn ArtifactPublishing>> {
@@ -278,7 +294,8 @@ impl AgentAdapter for ClaudeAgent {
     }
 
     fn first_prompt_may_be_typed(&self, options: &SpawnCommandOptions) -> bool {
-        self.adapter.first_prompt_may_be_typed(&spawn_options(options))
+        self.adapter
+            .first_prompt_may_be_typed(&spawn_options(options))
     }
 
     fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {
@@ -337,7 +354,9 @@ impl AgentAdapter for ClaudeAgent {
         let adapter = self.adapter.clone();
         Some(Arc::new(move |context| {
             let adapter = adapter.clone();
-            blocking(move || injection(context).is_some_and(|injection| adapter.verify_command(&injection)))
+            blocking(move || {
+                injection(context).is_some_and(|injection| adapter.verify_command(&injection))
+            })
         }))
     }
 
@@ -356,7 +375,10 @@ impl AgentAdapter for ClaudeAgent {
     }
 
     /// Only where a resume of Claude's own looks, so a history under an old folder's name is still moved.
-    fn locate_resume_history_file(&self, conversation: Conversation) -> Option<Asked<Option<String>>> {
+    fn locate_resume_history_file(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<Option<String>>> {
         let locator = self.adapter.locator().clone();
         let query = query(Conversation {
             reported_path: None,
@@ -392,7 +414,10 @@ impl AgentAdapter for ClaudeAgent {
     fn decline_external_instruction_imports(&self, project_root: &str) -> Option<Asked<()>> {
         let (adapter, root) = (self.adapter.clone(), project_root.to_owned());
         Some(may_fail(async move {
-            adapter.trust().decline_external_claude_md_imports(&root).await
+            adapter
+                .trust()
+                .decline_external_claude_md_imports(&root)
+                .await
         }))
     }
 
@@ -422,7 +447,10 @@ impl AgentAdapter for ClaudeAgent {
         }))
     }
 
-    fn prove_conversation_gone(&self, conversation: GoneConversation) -> Option<Asked<ConversationProof>> {
+    fn prove_conversation_gone(
+        &self,
+        conversation: GoneConversation,
+    ) -> Option<Asked<ConversationProof>> {
         let (machine, locator) = (self.machine.clone(), self.adapter.locator().clone());
         Some(blocking(move || {
             prove_claude_conversation_gone(
@@ -437,7 +465,10 @@ impl AgentAdapter for ClaudeAgent {
         }))
     }
 
-    fn prove_conversation_gone_on_host(&self, conversation: GoneConversationOnHost) -> Option<Asked<bool>> {
+    fn prove_conversation_gone_on_host(
+        &self,
+        conversation: GoneConversationOnHost,
+    ) -> Option<Asked<bool>> {
         Some(waits(async move {
             prove_claude_conversation_gone_on_host(
                 &conversation.agent_session_id,
@@ -525,11 +556,20 @@ impl AgentAdapter for ClaudeAgent {
         }))
     }
 
-    fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {
-        subagent_signature!(self.adapter.subagent_signature(&query(conversation.clone())))
+    fn stat_subagent_transcripts(
+        &self,
+        conversation: &Conversation,
+    ) -> Option<SubagentTranscriptSignature> {
+        subagent_signature!(
+            self.adapter
+                .subagent_signature(&query(conversation.clone()))
+        )
     }
 
-    fn parse_subagent_usage(&self, conversation: Conversation) -> Option<Asked<ParsedSubagentUsage>> {
+    fn parse_subagent_usage(
+        &self,
+        conversation: Conversation,
+    ) -> Option<Asked<ParsedSubagentUsage>> {
         let adapter = self.adapter.clone();
         Some(blocking(move || {
             subagent_usage!(adapter.subagent_usage(&query(conversation)))
@@ -538,9 +578,9 @@ impl AgentAdapter for ClaudeAgent {
 
     fn transcript_usage(&self, run: RunTranscript) -> Option<Asked<Option<TranscriptUsage>>> {
         let adapter = self.adapter.clone();
-        Some(waits(
-            async move { adapter.transcript_usage(run.as_input()).await },
-        ))
+        Some(waits(async move {
+            adapter.transcript_usage(run.as_input()).await
+        }))
     }
 
     fn transcript_tool_counts(
@@ -622,15 +662,18 @@ impl AgentAdapter for ClaudeAgent {
         &self,
         input: AnswerSessionInput,
     ) -> Option<Result<Arc<dyn AnswerSession>, Caught>> {
-        let session = self.adapter.answers().open_session(answers::AnswerSessionInput {
-            cli_path: input.cli_path,
-            cwd: input.cwd,
-            run_directory: input.run_directory,
-            model: input.model,
-            effort: input.effort,
-            retrieval: input.retrieval.map(retrieval),
-            account_env: account_variables(input.account_env),
-        });
+        let session = self
+            .adapter
+            .answers()
+            .open_session(answers::AnswerSessionInput {
+                cli_path: input.cli_path,
+                cwd: input.cwd,
+                run_directory: input.run_directory,
+                model: input.model,
+                effort: input.effort,
+                retrieval: input.retrieval.map(retrieval),
+                account_env: account_variables(input.account_env),
+            });
         Some(session.map_err(|error| error.caught()))
     }
 
@@ -642,7 +685,11 @@ impl AgentAdapter for ClaudeAgent {
         }))
     }
 
-    fn on_worktree_removed(&self, worktree_path: &str, place: Option<&CliPlace>) -> Option<Asked<()>> {
+    fn on_worktree_removed(
+        &self,
+        worktree_path: &str,
+        place: Option<&CliPlace>,
+    ) -> Option<Asked<()>> {
         let adapter = self.adapter.clone();
         let (path, place) = (worktree_path.to_owned(), place.cloned());
         Some(may_fail(async move {
@@ -678,7 +725,9 @@ fn injection(context: SubmissionContext) -> Option<CommandInjection> {
             transcript_path: transcript_path.flatten(),
             sent_at_ms: sent_at.and_then(Number::as_i64),
             mode: mode.map(|mode| match mode {
-                SubmissionContextCommandInjectionMode::CommandMatch => InjectionVerifyMode::CommandMatch,
+                SubmissionContextCommandInjectionMode::CommandMatch => {
+                    InjectionVerifyMode::CommandMatch
+                }
                 SubmissionContextCommandInjectionMode::Submitted => InjectionVerifyMode::Submitted,
             }),
         }),

@@ -18,7 +18,8 @@ use kangentic_agent_common::agent::hook_utils::{AgentHook, parse_bridge_event_li
 use kangentic_agent_launch::answer::run_cli_print_answer;
 use kangentic_agent_launch::bounded::bounded_wait;
 use kangentic_agent_launch::conversation::{
-    CallWindow, MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest, TranscriptTailCache,
+    CallWindow, MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest,
+    TranscriptTailCache,
 };
 use kangentic_agent_launch::folders::SharedFolderHolds;
 use kangentic_agent_launch::launch::{RemoteFileDeclaration, shim_family_key};
@@ -26,10 +27,10 @@ use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentLaunchOptionInfo, AgentPermissionEntry, AnswerCapabilities, ExitSequencePause,
-    ExitSequenceStep, Number, PermissionMode, RemoteTranscriptSearch, SessionEvent, SpawnFolderTrust,
-    SpawnHookTrust, StoredCliTarget, SubmissionContext, TranscriptPageUnavailableReason,
-    TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentLaunchOptionInfo, AgentPermissionEntry, AnswerCapabilities,
+    ExitSequencePause, ExitSequenceStep, Number, PermissionMode, RemoteTranscriptSearch,
+    SessionEvent, SpawnFolderTrust, SpawnHookTrust, StoredCliTarget, SubmissionContext,
+    TranscriptPageUnavailableReason, TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::accounts::CodexAccounts;
@@ -51,17 +52,21 @@ use super::model_command::{codex_model_command, takes_model_command_arguments};
 use super::permissions::codex_permissions;
 use super::session_history_parser::CodexHistoryReader;
 use super::subagent_usage::{
-    CODEX_SUBAGENT_SPAWN_TOOL, CodexSubagentRollouts, ParsedSubagentUsage, SubagentTranscriptSignature,
+    CODEX_SUBAGENT_SPAWN_TOOL, CodexSubagentRollouts, ParsedSubagentUsage,
+    SubagentTranscriptSignature,
 };
 use super::transcript_parser::{
     CODEX_PATCH_PATH_FIELD, CODEX_PATCH_TOOL, FoundCodexRollouts, codex_host_rollout_search,
     locate_codex_transcript_file, parse_codex_transcript, read_codex_transcript_page,
 };
-use super::transcript_usage::{CodexResultCursors, codex_transcript_tool_counts, codex_transcript_usage};
+use super::transcript_usage::{
+    CodexResultCursors, codex_transcript_tool_counts, codex_transcript_usage,
+};
 use crate::Machine;
 use crate::json::{Record, parse};
 use crate::launch::{
-    AnswerError, ConfiguredModel, HistoryParse, ParsedTranscript, SettingsChangeSpec, SpawnCommandOptions,
+    AnswerError, ConfiguredModel, HistoryParse, ParsedTranscript, SettingsChangeSpec,
+    SpawnCommandOptions,
 };
 use crate::shared::{filled, js_regex, locked, share};
 
@@ -128,7 +133,9 @@ pub struct CodexAdapter {
 
 impl fmt::Debug for CodexAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("CodexAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("CodexAdapter")
+            .finish_non_exhaustive()
     }
 }
 
@@ -309,7 +316,10 @@ impl CodexAdapter {
             ..
         } = &services;
         let platform = machine.platform;
-        let (off_main, targets) = (Arc::clone(&detection.off_main), Arc::clone(&detection.targets));
+        let (off_main, targets) = (
+            Arc::clone(&detection.off_main),
+            Arc::clone(&detection.targets),
+        );
         let help_features = CodexHelpFeaturesCache::new(off_main, targets, platform);
         let capabilities = CapabilitiesCache::default();
         let detector = codex_detector(machine, Arc::clone(detection));
@@ -359,7 +369,11 @@ impl CodexAdapter {
 
     /// `detect(overridePath, options)`. A Codex it finds is asked for its help, its trust in the hooks and its
     /// models, so that the first start does not wait. One an earlier launch found is only shown.
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         let info = self.detector.detect(override_path, options).await;
         let path = filled(info.path.as_deref()).filter(|_| info.found && !info.remembered);
         let Some(path) = path else {
@@ -388,7 +402,9 @@ impl CodexAdapter {
 
     async fn start_trust_read(&self, path: &str, wsl: Option<CodexTrustReadTarget>) {
         let (check, path) = (self.hook_trust.clone(), path.to_owned());
-        self.machine().blocking(move |_| check.start(&path, wsl)).await;
+        self.machine()
+            .blocking(move |_| check.start(&path, wsl))
+            .await;
     }
 
     /// `invalidateDetectionCache()`
@@ -420,7 +436,10 @@ impl CodexAdapter {
     /// `ensureTrust(workingDirectory, place)`: lets Codex start in the folder without asking, and waits until what
     /// [`Self::build_command`] needs was read. What takes longer than eight seconds is left out of the command.
     pub async fn ensure_trust(&self, working_directory: &str, place: Option<&CliPlace>) {
-        let outcome = self.config.ensure_worktree_trust(working_directory, place).await;
+        let outcome = self
+            .config
+            .ensure_worktree_trust(working_directory, place)
+            .await;
         let key = folder_trust_key(self.machine(), working_directory, place);
         locked(&self.folder_trust).insert(key, outcome);
 
@@ -440,7 +459,9 @@ impl CodexAdapter {
             self.hook_trust.start_on_host(host, &version);
             let (cache, host) = (self.help_features.clone(), host.clone());
             // It goes on when the wait below is over.
-            host_help = Some(share(async move { cache.read_on_host(&host, &version).await }));
+            host_help = Some(share(
+                async move { cache.read_on_host(&host, &version).await },
+            ));
         }
         let host_help = async {
             if let Some(host_help) = host_help {
@@ -504,7 +525,8 @@ impl CodexAdapter {
         let wants_hooks = filled(options.events_output_path.as_deref()).is_some();
         if wants_hooks {
             let root = filled(options.project_root.as_deref()).unwrap_or(&options.cwd);
-            self.hook_holds.retain(options.pty_session_id.as_deref(), root);
+            self.hook_holds
+                .retain(options.pty_session_id.as_deref(), root);
         }
         if let Some(session_id) = filled(options.pty_session_id.as_deref()) {
             let hook_trust = if !wants_hooks {
@@ -577,18 +599,28 @@ impl CodexAdapter {
         agent_session_id: &str,
         place: Option<&CliPlace>,
     ) -> Option<String> {
-        self.found_rollouts.find(self.machine(), agent_session_id, place)
+        self.found_rollouts
+            .find(self.machine(), agent_session_id, place)
     }
 
     /// `parseTranscript(agentSessionId, cwd, place)`. Reads the disk.
     #[must_use]
-    pub fn parse_transcript(&self, agent_session_id: &str, place: Option<&CliPlace>) -> ParsedTranscript {
+    pub fn parse_transcript(
+        &self,
+        agent_session_id: &str,
+        place: Option<&CliPlace>,
+    ) -> ParsedTranscript {
         let machine = self.machine();
         let Some(path) = locate_codex_transcript_file(machine, agent_session_id, place) else {
             return ParsedTranscript::default();
         };
         ParsedTranscript {
-            entries: parse_codex_transcript(machine, agent_session_id, &path, MAX_PARSE_SOURCE_BYTES),
+            entries: parse_codex_transcript(
+                machine,
+                agent_session_id,
+                &path,
+                MAX_PARSE_SOURCE_BYTES,
+            ),
             source_path: Some(path),
         }
     }
@@ -608,7 +640,11 @@ impl CodexAdapter {
         )
     }
 
-    fn rollout_for(&self, agent_session_id: Option<&str>, place: Option<&CliPlace>) -> Option<String> {
+    fn rollout_for(
+        &self,
+        agent_session_id: Option<&str>,
+        place: Option<&CliPlace>,
+    ) -> Option<String> {
         self.locate_session_history_file(filled(agent_session_id)?, place)
     }
 
@@ -643,7 +679,8 @@ impl CodexAdapter {
         place: Option<&CliPlace>,
     ) -> Option<Record> {
         let path = self.rollout_for(agent_session_id, place)?;
-        self.result_cursors.result_tokens(self.machine(), &path, window)
+        self.result_cursors
+            .result_tokens(self.machine(), &path, window)
     }
 
     /// `statSubagentTranscripts(agentSessionId, cwd, place)`. Reads the disk.
@@ -653,7 +690,8 @@ impl CodexAdapter {
         agent_session_id: &str,
         place: Option<&CliPlace>,
     ) -> Option<SubagentTranscriptSignature> {
-        self.subagents.signature(self.machine(), agent_session_id, place)
+        self.subagents
+            .signature(self.machine(), agent_session_id, place)
     }
 
     /// `parseSubagentUsage(agentSessionId, cwd, place)`. Reads the disk.
@@ -663,14 +701,19 @@ impl CodexAdapter {
         agent_session_id: &str,
         place: Option<&CliPlace>,
     ) -> ParsedSubagentUsage {
-        self.subagents.usage(self.machine(), agent_session_id, place)
+        self.subagents
+            .usage(self.machine(), agent_session_id, place)
     }
 
     /// `discoverCapabilities(cliPath, forceRefresh)`: the models, efforts and permissions of one Codex.
     ///
     /// An answer with Codex's own list of models counts for as long as that list. One without counts for five
     /// minutes, when Codex gave none, and not at all when it is still being asked.
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         let clock = &self.machine().clock;
         let key = self.capabilities_key(cli_path);
         if !force_refresh
@@ -684,16 +727,24 @@ impl CodexAdapter {
         let help = self.help_features.read(cli_path);
         let read_catalog = async |target: Option<CliTarget>| {
             self.model_catalog.start(cli_path, target, force_refresh);
-            let catalog = self.model_catalog.wait(cli_path, CATALOG_DISCOVERY_WAIT).await;
+            let catalog = self
+                .model_catalog
+                .wait(cli_path, CATALOG_DISCOVERY_WAIT)
+                .await;
             from_list.get_or_init(|| catalog.is_some());
             catalog
         };
         let help_of = help.clone();
         let read_model_flag = async { help_of.await.is_some_and(|help| help.model_override) };
         let targets = &self.services.detection.targets;
-        let mut capabilities =
-            discover_codex_capabilities(self.machine(), targets, cli_path, read_catalog, read_model_flag)
-                .await;
+        let mut capabilities = discover_codex_capabilities(
+            self.machine(),
+            targets,
+            cli_path,
+            read_catalog,
+            read_model_flag,
+        )
+        .await;
         let help = help.await;
         if help.is_some_and(|help| help.approve_for_me) {
             capabilities.permissions = Some(codex_permissions(true));
@@ -832,7 +883,9 @@ impl CodexAdapter {
         // The removal does not always say which computer the worktree was for.
         let end = folder_trust_key_end(self.machine(), worktree_path);
         locked(&self.folder_trust).retain(|key, _| !key.ends_with(&end));
-        self.config.remove_worktree_trust(worktree_path, place).await;
+        self.config
+            .remove_worktree_trust(worktree_path, place)
+            .await;
     }
 
     /// `sweepRemovedFolderTrust()`

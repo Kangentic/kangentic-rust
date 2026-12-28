@@ -9,8 +9,8 @@ use indexmap::IndexMap;
 use kangentic_database::{Stamps, project_in_memory};
 use kangentic_devtools::seed;
 use kangentic_devtools_screens::worker::{
-    DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, MirrorIndex, SessionTurns, TurnLedger,
-    TurnUsageInput, TurnUsageOwner, WriteDocuments,
+    DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, MirrorIndex, SessionTurns,
+    TurnLedger, TurnUsageInput, TurnUsageOwner, WriteDocuments,
 };
 use kangentic_port_fixtures::load;
 use kangentic_retrieval_index::calls::RetrievalRequest;
@@ -54,7 +54,10 @@ impl Shared {
 }
 
 impl IndexDatabase for Shared {
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
         work(&self.0.lock().unwrap())
     }
 }
@@ -94,8 +97,16 @@ impl GraphPass for Noted {
         Ok(self.graph.clone())
     }
 
-    fn write_cache(&self, _: &Connection, projection: &KnowledgeGraphProjection) -> Result<(), IndexError> {
-        self.note(json!(["cache", projection.nodes.len(), projection.edges.len()]));
+    fn write_cache(
+        &self,
+        _: &Connection,
+        projection: &KnowledgeGraphProjection,
+    ) -> Result<(), IndexError> {
+        self.note(json!([
+            "cache",
+            projection.nodes.len(),
+            projection.edges.len()
+        ]));
         Ok(())
     }
 }
@@ -137,7 +148,9 @@ fn methods(database: &Shared, noted: &Arc<Noted>) -> DevIndexMethods<Shared> {
         turns: Arc::clone(noted) as Arc<dyn TurnLedger>,
         stamps: Arc::new(RecordedStamps),
         sync_work: Arc::new(IndexMap::new),
-        graph_changed: Arc::new(move |project_id| changes.note(json!(["graph-changed", project_id]))),
+        graph_changed: Arc::new(move |project_id| {
+            changes.note(json!(["graph-changed", project_id]))
+        }),
     })
 }
 
@@ -162,7 +175,11 @@ fn rows(connection: &Connection, sql: &str) -> Value {
     Value::Array(rows.unwrap().map(Result::unwrap).collect())
 }
 
-const TABLES: [&str; 3] = ["memory_vec_conversation", "memory_vec_task", "memory_vec_code"];
+const TABLES: [&str; 3] = [
+    "memory_vec_conversation",
+    "memory_vec_task",
+    "memory_vec_code",
+];
 
 fn contents(connection: &Connection) -> Value {
     let made = |table: &&str| {
@@ -207,15 +224,18 @@ struct World {
 /// The index to copy from, as a file. The extension writes its vectors, and the file is a copy of the whole.
 async fn source_file(source: Source, folder: &TempDir) -> String {
     let database = Shared::new(true);
-    let write =
-        json!({ "projectId": "p1", "dimensions": 2, "modelTag": "m@2", "documents": source.documents });
+    let write = json!({ "projectId": "p1", "dimensions": 2, "modelTag": "m@2", "documents": source.documents });
     let methods = methods(&database, &Arc::default());
     methods
         .handle(WriteDocuments::METHOD, write)
         .await
         .unwrap()
         .unwrap();
-    let file = folder.path().join("source.db").to_string_lossy().into_owned();
+    let file = folder
+        .path()
+        .join("source.db")
+        .to_string_lossy()
+        .into_owned();
     let connection = database.0.lock().unwrap();
     connection
         .execute_batch(source.sql.as_deref().unwrap_or_default())
@@ -307,8 +327,15 @@ async fn an_index_of_the_daily_app_is_never_opened() {
 async fn a_missing_file_and_a_project_the_worker_does_not_know_are_errors() {
     let folder = tempfile::tempdir().unwrap();
     let methods = methods(&Shared::new(true), &Arc::default());
-    let missing = folder.path().join("missing.db").to_string_lossy().into_owned();
-    let error = methods.mirror_index(mirror_from(missing)).await.unwrap_err();
+    let missing = folder
+        .path()
+        .join("missing.db")
+        .to_string_lossy()
+        .into_owned();
+    let error = methods
+        .mirror_index(mirror_from(missing))
+        .await
+        .unwrap_err();
     assert_eq!(error.to_string(), "unable to open database file");
     // better-sqlite3 looks for the folder itself, which the recorder has no way to miss.
     let missing = folder.path().join("nowhere").join("missing.db");

@@ -12,7 +12,8 @@ use kangentic_ui_common::swimlane_icons::ColumnIcon;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::{
-    CollisionInput, Direction, DragArea, DragEvent, DragId, DragItemOptions, SortableList, use_drag_item,
+    CollisionInput, Direction, DragArea, DragEvent, DragId, DragItemOptions, SortableList,
+    use_drag_item,
 };
 use kangentic_ui_kit::icon::{BOT, COLUMNS_3, COLUMNS_3_COG, GRIP_VERTICAL, PLUS};
 use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
@@ -41,13 +42,16 @@ pub struct RailRow {
 
 impl RailRow {
     fn is_todo(&self) -> bool {
-        self.role.as_ref().is_some_and(|role| *role == SwimlaneRole::Todo)
+        self.role
+            .as_ref()
+            .is_some_and(|role| *role == SwimlaneRole::Todo)
     }
 }
 
 /// The order after `active` was dropped on `over`. To Do is always first.
 fn reordered(rows: &[RailRow], active: &str, over: &str) -> Option<Vec<String>> {
-    let (todo, mut sortable): (Vec<&RailRow>, Vec<&RailRow>) = rows.iter().partition(|row| row.is_todo());
+    let (todo, mut sortable): (Vec<&RailRow>, Vec<&RailRow>) =
+        rows.iter().partition(|row| row.is_todo());
     let place = |id: &str| sortable.iter().position(|row| row.id == id);
     let (from, to) = (place(active)?, place(over)?);
     if from == to {
@@ -63,7 +67,8 @@ fn reordered(rows: &[RailRow], active: &str, over: &str) -> Option<Vec<String>> 
 fn neighbour(ids: &[&str], active: &str, is_next: bool) -> Option<String> {
     let index = ids.iter().position(|id| *id == active)?;
     let step = if is_next { 1 } else { ids.len() - 1 };
-    ids.get((index + step) % ids.len()).map(|id| (*id).to_owned())
+    ids.get((index + step) % ids.len())
+        .map(|id| (*id).to_owned())
 }
 
 #[component]
@@ -104,7 +109,9 @@ pub fn ColumnRail(
             // A grip that has the focus moves its row with these keys.
             let target = event.web().and_then(|event| event.target());
             let target = target.and_then(|target| target.dyn_into::<web_sys::Element>().ok());
-            if target.is_some_and(|target| matches!(target.closest("[data-drag-handle]"), Ok(Some(_)))) {
+            if target
+                .is_some_and(|target| matches!(target.closest("[data-drag-handle]"), Ok(Some(_))))
+            {
                 return;
             }
             event.prevent_default();
@@ -121,7 +128,10 @@ pub fn ColumnRail(
     };
     let todo = rows.iter().find(|row| row.is_todo()).cloned();
     let sortable: Vec<RailRow> = rows.iter().filter(|row| !row.is_todo()).cloned().collect();
-    let ids: Vec<DragId> = sortable.iter().map(|row| DragId::from(row.id.as_str())).collect();
+    let ids: Vec<DragId> = sortable
+        .iter()
+        .map(|row| DragId::from(row.id.as_str()))
+        .collect();
     let overview_look = if is_overview {
         "bg-surface-hover text-fg"
     } else {
@@ -189,7 +199,12 @@ pub fn ColumnRail(
 }
 
 #[component]
-fn ColumnRailRow(row: RailRow, active: bool, sortable: bool, onselect: EventHandler<String>) -> Element {
+fn ColumnRailRow(
+    row: RailRow,
+    active: bool,
+    sortable: bool,
+    onselect: EventHandler<String>,
+) -> Element {
     let item = use_drag_item(DragItemOptions {
         can_drag: sortable,
         can_drop: sortable,

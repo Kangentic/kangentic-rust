@@ -21,7 +21,9 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use url::{Host, Url};
 
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_remote_link::node_error::code_of;
 use kangentic_shared_domain::js;
 
@@ -56,7 +58,10 @@ fn object(members: impl IntoIterator<Item = (&'static str, Json)>) -> Json {
 }
 
 /// One answer for each call that wants one, in the shape the message came in.
-fn answer_each(message: Option<&Json>, answer_of: impl Fn(&Json) -> (&'static str, Json)) -> Option<String> {
+fn answer_each(
+    message: Option<&Json>,
+    answer_of: impl Fn(&Json) -> (&'static str, Json),
+) -> Option<String> {
     let message = message?;
     let entries = message.as_list().unwrap_or(std::slice::from_ref(message));
     // A method with an id. A notification has none.
@@ -104,7 +109,9 @@ fn empty_server_answer(line: &str) -> Option<String> {
                 let requested = call
                     .named("params")
                     .and_then(|params| params.named("protocolVersion"));
-                let version = requested.filter(|version| version.as_text().is_some()).cloned();
+                let version = requested
+                    .filter(|version| version.as_text().is_some())
+                    .cloned();
                 let result = object([
                     (
                         "protocolVersion",
@@ -129,7 +136,8 @@ fn empty_server_answer(line: &str) -> Option<String> {
 /// The address, when it is Kangentic's own server on this computer. A token never goes anywhere else.
 fn kangentic_server(url: &str) -> Option<Url> {
     let url = Url::parse(url).ok()?;
-    let is_local = matches!(url.host(), Some(Host::Ipv4(address)) if address.octets() == [127, 0, 0, 1]);
+    let is_local =
+        matches!(url.host(), Some(Host::Ipv4(address)) if address.octets() == [127, 0, 0, 1]);
     (url.scheme() == "http" && is_local && url.path().starts_with("/mcp/")).then_some(url)
 }
 
@@ -203,9 +211,10 @@ async fn post(line: &str, url: &Url, token: &str) -> Option<Posted> {
         || url.path().to_owned(),
         |query| format!("{}?{query}", url.path()),
     );
-    let host = url
-        .port()
-        .map_or_else(|| "127.0.0.1".to_owned(), |port| format!("127.0.0.1:{port}"));
+    let host = url.port().map_or_else(
+        || "127.0.0.1".to_owned(),
+        |port| format!("127.0.0.1:{port}"),
+    );
     let request = Request::post(target)
         .header(HOST, host)
         .header(CONTENT_TYPE, "application/json")
@@ -219,10 +228,11 @@ async fn post(line: &str, url: &Url, token: &str) -> Option<Posted> {
         Ok(stream) => stream,
         Err(error) => return Some(Posted::Unreachable(Some(code_of(&error)))),
     };
-    let (mut sender, connection) = match hyper::client::conn::http1::handshake(TokioIo::new(stream)).await {
-        Ok(opened) => opened,
-        Err(error) => return Some(Posted::Unreachable(node_code(&error))),
-    };
+    let (mut sender, connection) =
+        match hyper::client::conn::http1::handshake(TokioIo::new(stream)).await {
+            Ok(opened) => opened,
+            Err(error) => return Some(Posted::Unreachable(node_code(&error))),
+        };
     tokio::spawn(connection);
     let response = match sender.send_request(request).await {
         Ok(response) => response,
@@ -314,7 +324,9 @@ pub(super) fn run() {
         url: variable(KANGENTIC_MCP_URL_ENV),
         token: variable(KANGENTIC_MCP_TOKEN_ENV),
     };
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_io().build();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_io()
+        .build();
     let Ok(runtime) = runtime else {
         return;
     };
@@ -326,7 +338,9 @@ pub(super) fn run() {
                 Ok(answer) => print_answer(answer),
                 Err(url) => {
                     let token = server.token.clone();
-                    tokio::spawn(async move { print_answer(answer_from(&line, &url, &token).await) });
+                    tokio::spawn(
+                        async move { print_answer(answer_from(&line, &url, &token).await) },
+                    );
                 }
             }
         }

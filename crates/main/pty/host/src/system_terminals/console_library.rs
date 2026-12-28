@@ -9,7 +9,9 @@ use windows::Win32::Foundation::{FreeLibrary, HANDLE, HMODULE};
 use windows::Win32::System::Console::{
     COORD, ClosePseudoConsole, CreatePseudoConsole, HPCON, ResizePseudoConsole,
 };
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
+use windows::Win32::System::LibraryLoader::{
+    GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW,
+};
 use windows::core::{Error, HRESULT, HSTRING, PCSTR, s};
 
 type Create = unsafe extern "system" fn(COORD, HANDLE, HANDLE, u32, *mut HPCON) -> HRESULT;
@@ -100,7 +102,10 @@ impl Console {
         }
         // SAFETY: as above.
         let handle = unsafe { CreatePseudoConsole(size, input, output, 0) }?;
-        Ok(Self { handle, newer: None })
+        Ok(Self {
+            handle,
+            newer: None,
+        })
     }
 
     /// Whether it waits for an answer before it lets its program run.

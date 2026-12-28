@@ -110,7 +110,13 @@ impl SeamDrag {
 
     /// The person pressed the seam. Gives whether it begins a drag, and then nothing around it hears the press.
     #[must_use]
-    pub fn press(&self, at: &SeamPlace, pointer: Pointer, splitter: Pane, overlay: Option<Pane>) -> bool {
+    pub fn press(
+        &self,
+        at: &SeamPlace,
+        pointer: Pointer,
+        splitter: Pane,
+        overlay: Option<Pane>,
+    ) -> bool {
         let is_free = pointer.button == 0 && self.0.session.borrow().is_none();
         let is_free = is_free && at.is_movable(self.0.min_size);
         let Some(overlay) = overlay.filter(|_| is_free) else {
@@ -181,7 +187,9 @@ impl SeamDrag {
         let current = seam_pair_ratio(&at.tile_tree, &split_id, index);
         if current.is_some_and(|current| (current - 0.5).abs() >= 0.001) {
             let manager = self.0.manager.clone();
-            change_layout(overlay, move || manager.set_seam_ratio(&split_id, index, 0.5));
+            change_layout(overlay, move || {
+                manager.set_seam_ratio(&split_id, index, 0.5)
+            });
         }
         true
     }

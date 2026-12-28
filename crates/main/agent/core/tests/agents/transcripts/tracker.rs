@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use kangentic_agent_core::transcripts::{
     MESSAGE_TRAIL_FALLBACK_MIN_INTERVAL, MESSAGE_TRAIL_MAX_SESSIONS, MESSAGE_TRAIL_MIN_INTERVAL,
-    MESSAGE_TRAIL_TAIL_BYTES, MessageTrailHost, MessageTrailTracker, ReadFacts, SessionFacts, TrailRead,
-    TrailSession, TranscriptCache, TurnReader,
+    MESSAGE_TRAIL_TAIL_BYTES, MessageTrailHost, MessageTrailTracker, ReadFacts, SessionFacts,
+    TrailRead, TrailSession, TranscriptCache, TurnReader,
 };
 use kangentic_agent_launch::conversation::{TranscriptAnchor, TranscriptPositionSource};
 use kangentic_shared_types::{AssistantMessageTrailEntry, EventType, TaskArtifactInput};
@@ -99,22 +99,34 @@ impl MessageTrailHost for Host {
             tracker.has_pending_read(session_id),
             tracker.has_read_in_flight(session_id),
         );
-        self.0
-            .say(format!("landed {session_id} pending={pending} running={running}"));
+        self.0.say(format!(
+            "landed {session_id} pending={pending} running={running}"
+        ));
     }
 
     fn read_dropped(&self, session_id: &str) {
         self.0.say(format!("dropped {session_id}"));
     }
 
-    fn trail_changed(&self, session_id: &str, trail: &[AssistantMessageTrailEntry], project_id: &str) {
+    fn trail_changed(
+        &self,
+        session_id: &str,
+        trail: &[AssistantMessageTrailEntry],
+        project_id: &str,
+    ) {
         self.0
             .say(format!("trail {project_id} {session_id}: {}", texts(trail)));
     }
 
-    fn artifact_links_found(&self, session_id: &str, links: &[TaskArtifactInput], project_id: &str) {
+    fn artifact_links_found(
+        &self,
+        session_id: &str,
+        links: &[TaskArtifactInput],
+        project_id: &str,
+    ) {
         let links = json!(links);
-        self.0.say(format!("links {project_id} {session_id}: {links}"));
+        self.0
+            .say(format!("links {project_id} {session_id}: {links}"));
     }
 }
 
@@ -462,7 +474,12 @@ async fn an_id_that_comes_before_the_lookup_begins_wins_over_the_row() {
 async fn a_read_is_pending_until_the_last_one_landed() {
     let board = Board::new(None);
     let tracker = &board.tracker;
-    let state = || (tracker.has_pending_read("s1"), tracker.has_read_in_flight("s1"));
+    let state = || {
+        (
+            tracker.has_pending_read("s1"),
+            tracker.has_read_in_flight("s1"),
+        )
+    };
     assert_eq!(state(), (false, false));
     assert!(!tracker.has_pending_read("never-seen"));
     board.event(EventType::Idle).await;
@@ -565,7 +582,9 @@ async fn a_read_that_runs_is_dropped_with_the_oldest_session() {
     assert!(!board.tracker.has_read_in_flight("s0"));
     let oldest = {
         let mut reads = held(&board.sessions.reads);
-        let at = reads.iter().position(|read| read.facts.agent_session_id == "s0");
+        let at = reads
+            .iter()
+            .position(|read| read.facts.agent_session_id == "s0");
         reads.remove(at.expect("the read of the oldest"))
     };
     // What it found is still told, and nothing is read after it.
@@ -613,7 +632,8 @@ async fn a_link_is_announced_once_and_again_when_it_gets_a_name() {
         &says("a3", &format!("Updated the [Checkout flow]({FIGMA}).")),
     );
     board.event_and_reads(EventType::ToolStart).await;
-    let named = format!(r#"links p1 s1: [{{"url":"{FIGMA}","name":"Checkout flow","nameFrom":"link"}}]"#);
+    let named =
+        format!(r#"links p1 s1: [{{"url":"{FIGMA}","name":"Checkout flow","nameFrom":"link"}}]"#);
     assert_eq!(links(), [named]);
     files.add(
         "s1",

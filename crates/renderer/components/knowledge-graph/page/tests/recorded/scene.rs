@@ -10,13 +10,17 @@ use kangentic_graph_view::controls::{Area, Pointer, PointerKind, Wheel};
 use kangentic_graph_view::draw::{Layer, Pass, Shape, Surface};
 use kangentic_graph_view::math::Vector3;
 use kangentic_graph_view::web::Input;
-use kangentic_shared_types::{KnowledgeGraphEdge, KnowledgeGraphGranularity, KnowledgeGraphNode, Number};
+use kangentic_shared_types::{
+    KnowledgeGraphEdge, KnowledgeGraphGranularity, KnowledgeGraphNode, Number,
+};
 use kangentic_ui_knowledge_graph::active_clustering::region_at;
 use kangentic_ui_knowledge_graph::knowledge_graph_scene::{
-    KnowledgeGraphScene, SceneNodeStyle, SceneOptions, ViewportInsets, apply_viewport, build_edge_strengths,
-    cluster_hue, describe_viewport, fit_default_view,
+    KnowledgeGraphScene, SceneNodeStyle, SceneOptions, ViewportInsets, apply_viewport,
+    build_edge_strengths, cluster_hue, describe_viewport, fit_default_view,
 };
-use kangentic_ui_knowledge_graph::scene_host::{Modifiers, Pane, RememberedCamera, SceneHost, ViewInputs};
+use kangentic_ui_knowledge_graph::scene_host::{
+    Modifiers, Pane, RememberedCamera, SceneHost, ViewInputs,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -33,7 +37,10 @@ fn rounded(values: &[f64]) -> Vec<f64> {
 }
 
 fn rounded_small(values: &[f32]) -> Vec<f64> {
-    values.iter().map(|&value| round(f64::from(value))).collect()
+    values
+        .iter()
+        .map(|&value| round(f64::from(value)))
+        .collect()
 }
 
 type Triple = [f64; 3];
@@ -78,7 +85,10 @@ fn viewport() {
             height: 100.0,
         });
         if width > 0.0 && height > 0.0 {
-            assert_eq!(apply_viewport(&mut camera, width, height, &insets), viewport);
+            assert_eq!(
+                apply_viewport(&mut camera, width, height, &insets),
+                viewport
+            );
         }
         case.assert_returns(&json!({
             "numbers": rounded(&[
@@ -92,7 +102,11 @@ fn viewport() {
 #[test]
 fn default_views() {
     for case in load("fit-default-view") {
-        let points: Vec<Vector3> = case.argument::<Vec<Triple>>(0).into_iter().map(vector).collect();
+        let points: Vec<Vector3> = case
+            .argument::<Vec<Triple>>(0)
+            .into_iter()
+            .map(vector)
+            .collect();
         let (width, height, insets): (f64, f64, Insets) = case.argument(1);
         let from = case.argument::<Option<Triple>>(2).map(vector);
         let framing = fit_default_view(
@@ -176,7 +190,8 @@ impl Surface for Noted {
                 .iter()
                 .map(|(name, value)| ((*name).to_owned(), json!(round(f64::from(*value)))))
                 .collect();
-            card.uniforms.insert(LAYERS[pass.layer], Value::Object(uniforms));
+            card.uniforms
+                .insert(LAYERS[pass.layer], Value::Object(uniforms));
         }
     }
 
@@ -360,11 +375,14 @@ impl Page<'_> {
             let mut card = self.card.borrow_mut();
             (card.size, card.view) = (NEW_CANVAS, NEW_CANVAS);
         }
-        let host = self.host.get_or_insert_with(|| SceneHost::new(inputs.clone()));
+        let host = self
+            .host
+            .get_or_insert_with(|| SceneHost::new(inputs.clone()));
         host.set_inputs(inputs);
         let seen = self.seen.replace(given.clone());
-        let is_other =
-            |differs: fn(&Given, &Given) -> bool| seen.as_ref().is_none_or(|seen| differs(seen, &given));
+        let is_other = |differs: fn(&Given, &Given) -> bool| {
+            seen.as_ref().is_none_or(|seen| differs(seen, &given))
+        };
         let is_other_map = is_other(|seen, given| seen.map != given.map);
         if is_other_map && let Some((_, remembered)) = host.leave() {
             self.memory = Some(remembered);
@@ -373,7 +391,11 @@ impl Page<'_> {
             host.follow_extent();
         }
         if is_other_map {
-            let map = self.setting.maps.iter().find(|map| map.signature == given.map);
+            let map = self
+                .setting
+                .maps
+                .iter()
+                .find(|map| map.signature == given.map);
             let map = map.unwrap();
             let options = SceneOptions {
                 nodes: &map.nodes,
@@ -402,7 +424,9 @@ impl Page<'_> {
             }
             host.request_render(self.clock);
         }
-        if is_other(|seen, given| ViewportInsets::from(seen.insets) != ViewportInsets::from(given.insets)) {
+        if is_other(|seen, given| {
+            ViewportInsets::from(seen.insets) != ViewportInsets::from(given.insets)
+        }) {
             host.aim(self.pane, self.clock);
         }
     }
@@ -466,7 +490,12 @@ impl Page<'_> {
                         self.pane.height = (height + 0.5).floor();
                         host.resized(width, height, self.pane, now);
                     }
-                    Step::Keydown { key, ctrl, meta, alt } => {
+                    Step::Keydown {
+                        key,
+                        ctrl,
+                        meta,
+                        alt,
+                    } => {
                         answer = json!(host.key_down(&key, Modifiers { ctrl, meta, alt }, now));
                     }
                     Step::Keyup { key } => host.key_up(&key),
@@ -475,7 +504,8 @@ impl Page<'_> {
                     Step::Anchor { index } => host.set_orbit_anchor(index, now),
                     Step::Fly { indices } => host.frame_nodes(&indices, pane, now),
                     Step::Styles { styles, animate } => {
-                        let styles: Vec<SceneNodeStyle> = styles.into_iter().map(Into::into).collect();
+                        let styles: Vec<SceneNodeStyle> =
+                            styles.into_iter().map(Into::into).collect();
                         let scene = host.scene_mut().unwrap();
                         scene.set_node_styles(&styles, animate, self.setting.reduced, now);
                         host.request_render(now);
@@ -504,7 +534,10 @@ impl Page<'_> {
         }
         let mut shown = Map::new();
         shown.insert("camera".into(), json!(triple(scene.camera.position)));
-        shown.insert("projection".into(), json!(rounded(&scene.camera.projection.0)));
+        shown.insert(
+            "projection".into(),
+            json!(rounded(&scene.camera.projection.0)),
+        );
         shown.insert("view".into(), json!(rounded(&scene.camera.view.0)));
         shown.insert("canvas".into(), json!(card.size));
         shown.insert("stretched".into(), json!(card.view));

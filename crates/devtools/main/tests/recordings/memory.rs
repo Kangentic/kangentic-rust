@@ -179,7 +179,9 @@ impl Files for MemoryFiles {
         let mut entries = self.0.lock().unwrap();
         entries.refuse_held(&key(path))?;
         let removed = entries.files.remove(&key(path));
-        removed.map(|_| ()).ok_or_else(|| io::ErrorKind::NotFound.into())
+        removed
+            .map(|_| ())
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
     }
 
     fn remove_directory(&self, _: &str) -> io::Result<()> {

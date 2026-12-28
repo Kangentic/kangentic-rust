@@ -5,7 +5,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::header_action_button::{HeaderActionButton, HeaderActionSize};
-use kangentic_ui_common::page::{self, ElementRef, WebEvent, use_document_capture, use_element_ref};
+use kangentic_ui_common::page::{
+    self, ElementRef, WebEvent, use_document_capture, use_element_ref,
+};
 use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_kit::icon::{CHEVRON_DOWN, CHEVRON_UP, X};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};

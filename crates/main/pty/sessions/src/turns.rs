@@ -52,7 +52,11 @@ pub(crate) fn soon<T: Clone + 'static>(
 }
 
 /// Waits for the work, but no longer than this. `None` when the time was up first.
-pub(crate) async fn within<T>(main: &MainThread, wait: Duration, work: impl Future<Output = T>) -> Option<T> {
+pub(crate) async fn within<T>(
+    main: &MainThread,
+    wait: Duration,
+    work: impl Future<Output = T>,
+) -> Option<T> {
     let (expire, expired) = oneshot::channel();
     let timer = main.timers.after(wait, move || {
         // Nobody waits any more when this fails.

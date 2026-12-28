@@ -36,7 +36,9 @@ fn reads_what_the_cli_prints() {
         ));
     });
     each_case("grok-first-output", |case| {
-        case.assert_returns(&GrokAdapter::detect_first_output(&case.argument::<String>(0)));
+        case.assert_returns(&GrokAdapter::detect_first_output(
+            &case.argument::<String>(0),
+        ));
     });
     each_case("grok-event-line", |case| {
         case.assert_returns(&GrokAdapter::parse_event(&case.argument::<String>(0)));
@@ -224,7 +226,10 @@ fn finds_the_files_of_a_session() {
     }
     each_case("grok-remote-files", |case| {
         let adapter = GrokAdapter::new(Computer::new(WINDOWS, FakeDisk::default()).services());
-        let (cwd, place) = (case.argument::<String>(0), stored_place_of(case, 1).unwrap());
+        let (cwd, place) = (
+            case.argument::<String>(0),
+            stored_place_of(case, 1).unwrap(),
+        );
         case.assert_returns(&adapter.remote_transcript_files(ID, &cwd, &place));
     });
 }

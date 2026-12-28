@@ -105,7 +105,8 @@ pub fn ConversationSearchBar(
         Rc::new(find_matches(rows, query))
     });
     let count = matches.len();
-    let current = current_match().and_then(|uuid| matches.iter().position(|found| found.uuid == uuid));
+    let current =
+        current_match().and_then(|uuid| matches.iter().position(|found| found.uuid == uuid));
     let go_to = {
         let matches = Rc::clone(&matches);
         use_callback(move |index: usize| {

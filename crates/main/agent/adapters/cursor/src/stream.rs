@@ -7,7 +7,8 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_agent_launch::terminal::TuiStatusBarReader;
 use kangentic_shared_domain::js::{self, in_property_order};
 use kangentic_shared_types::{
-    EventType, Number, SessionEvent, SessionUsageCost, SessionUsageModel, SessionUsagePatchContextWindow,
+    EventType, Number, SessionEvent, SessionUsageCost, SessionUsageModel,
+    SessionUsagePatchContextWindow,
 };
 
 use super::capability_discovery::CursorModels;
@@ -50,7 +51,9 @@ impl CursorStreamParser {
         let mut reading = SessionReading::default();
         for line in whole {
             // The escapes a terminal starts with can stand before the first line.
-            let record = line.find('{').and_then(|start| parse_record(&line[start..]));
+            let record = line
+                .find('{')
+                .and_then(|start| parse_record(&line[start..]));
             if let Some(record) = record {
                 self.read_record(&record, &mut reading);
             }
@@ -77,10 +80,14 @@ impl CursorStreamParser {
                 }
             }
             (Some("tool_call"), Some("started")) => {
-                reading.events.push(self.tool_event(EventType::ToolStart, record));
+                reading
+                    .events
+                    .push(self.tool_event(EventType::ToolStart, record));
             }
             (Some("tool_call"), Some("completed")) => {
-                reading.events.push(self.tool_event(EventType::ToolEnd, record));
+                reading
+                    .events
+                    .push(self.tool_event(EventType::ToolEnd, record));
             }
             (Some("result"), Some("success")) => {
                 let duration = count(record, "duration_ms");

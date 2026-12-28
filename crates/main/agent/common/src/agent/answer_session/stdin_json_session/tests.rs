@@ -116,7 +116,11 @@ async fn tells_a_failure_of_the_agent_from_the_end_of_its_process() {
     child.prints("text:x\nend:  \n");
     assert_eq!(
         answer.await,
-        failed("the agent returned nothing", AnswerSessionFailure::Agent, false)
+        failed(
+            "the agent returned nothing",
+            AnswerSessionFailure::Agent,
+            false
+        )
     );
     assert!(session.is_alive());
     let answer = session.ask("q", None);
@@ -157,7 +161,11 @@ async fn tells_that_the_process_did_not_start() {
     child.tell(ChildEvent::Close(ExitStatus::default()));
     assert_eq!(
         answer.await,
-        failed("spawn /bin/agent ENOENT", AnswerSessionFailure::Exited, true)
+        failed(
+            "spawn /bin/agent ENOENT",
+            AnswerSessionFailure::Exited,
+            true
+        )
     );
     assert_eq!(session.ready().await, Err(error));
     session.exited().await;

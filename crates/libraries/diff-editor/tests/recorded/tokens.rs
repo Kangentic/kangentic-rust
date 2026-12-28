@@ -1,7 +1,8 @@
 //! The colors of code against recordings of monaco's own.
 
 use kangentic_diff_editor::tokens::{
-    Bracket, Brackets, Known, LanguageId, LineState, StyledToken, Theme, Token, TokenType, try_tokenize_line,
+    Bracket, Brackets, Known, LanguageId, LineState, StyledToken, Theme, Token, TokenType,
+    try_tokenize_line,
 };
 use kangentic_port_fixtures::load;
 use serde_json::{Value, json};
@@ -13,7 +14,12 @@ const OPENED: Known = Known { json: true };
 fn written(language: LanguageId, tokens: &[Token]) -> String {
     let written = tokens.iter().map(|token| {
         let other = (token.language != language).then(|| format!("@{}", token.language.name()));
-        format!("{}:{}{}", token.offset, token.kind, other.unwrap_or_default())
+        format!(
+            "{}:{}{}",
+            token.offset,
+            token.kind,
+            other.unwrap_or_default()
+        )
     });
     written.collect::<Vec<_>>().join(" ")
 }
@@ -68,7 +74,9 @@ fn reads_every_language_as_monaco_does() {
                 lines_read += 1;
                 let found = found.unwrap_or_else(|| "stuck".to_owned());
                 if found != *expected {
-                    different.push(format!("{name}: {line}\n  monaco {expected}\n  here   {found}"));
+                    different.push(format!(
+                        "{name}: {line}\n  monaco {expected}\n  here   {found}"
+                    ));
                 }
             }
         }
@@ -92,7 +100,12 @@ fn leaves_a_very_long_line_without_colors() {
         let read = each_line(OPENED, language, [&*line, "const b = 1;"], |tokens| {
             written(language, &tokens)
         });
-        case.assert_returns(&read.into_iter().map(|(_, tokens)| tokens).collect::<Vec<_>>());
+        case.assert_returns(
+            &read
+                .into_iter()
+                .map(|(_, tokens)| tokens)
+                .collect::<Vec<_>>(),
+        );
     }
 }
 
@@ -118,13 +131,22 @@ fn number(style: kangentic_diff_editor::tokens::TokenStyle, brackets_count: bool
         TokenType::String => 2,
         TokenType::Regex => 3,
     };
-    let font = u32::from(style.italic) | u32::from(style.bold) << 1 | u32::from(style.underline) << 2;
+    let font =
+        u32::from(style.italic) | u32::from(style.bold) << 1 | u32::from(style.underline) << 2;
     // The second color of each theme is the one behind the text.
-    token_type | u32::from(brackets_count) << 2 | font << 3 | u32::from(style.foreground) << 7 | 2 << 16
+    token_type
+        | u32::from(brackets_count) << 2
+        | font << 3
+        | u32::from(style.foreground) << 7
+        | 2 << 16
 }
 
 fn theme(name: &str) -> Theme {
-    if name == "vs" { Theme::Light } else { Theme::Dark }
+    if name == "vs" {
+        Theme::Light
+    } else {
+        Theme::Dark
+    }
 }
 
 #[test]
@@ -155,7 +177,8 @@ fn finds_the_brackets_that_belong_together_as_monaco_does() {
                 .into_iter()
                 .map(|(line, tokens)| (line.encode_utf16().collect(), tokens.unwrap_or_default()))
                 .collect();
-            let brackets = Brackets::read(lines.iter().map(|(units, tokens)| (&**units, &**tokens)));
+            let brackets =
+                Brackets::read(lines.iter().map(|(units, tokens)| (&**units, &**tokens)));
             let colored = (1..=lines.len()).flat_map(|line| brackets.colored(line));
             let colored = colored.map(|(bracket, level)| {
                 let [line, start, end] = place(*bracket);
@@ -175,7 +198,8 @@ fn draws_the_same_runs_of_a_line_as_monaco() {
     for case in load(FOLDER, "encoded-tokens") {
         let theme = theme(&case.argument::<String>(0));
         let text: String = case.argument(2);
-        let numbers = |token: &StyledToken| [token.offset, number(token.style, token.brackets_count)];
+        let numbers =
+            |token: &StyledToken| [token.offset, number(token.style, token.brackets_count)];
         let read = each_line(
             OPENED,
             LanguageId::new(&case.argument::<String>(1)),

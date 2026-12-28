@@ -16,14 +16,16 @@ use crate::form_layout::{SECTION_FULL_SPAN, SECTION_GRID_CLASS, SectionCard};
 use crate::manager_state::ManagerState;
 
 const PRESET_COLORS: [&str; 10] = [
-    "#6b7280", "#ef4444", "#f43f5e", "#f97316", "#f59e0b", "#10b981", "#06b6d4", "#3b82f6", "#8b5cf6",
-    "#ec4899",
+    "#6b7280", "#ef4444", "#f43f5e", "#f97316", "#f59e0b", "#10b981", "#06b6d4", "#3b82f6",
+    "#8b5cf6", "#ec4899",
 ];
 
 /// `/^#[0-9a-fA-F]{6}$/`
 fn is_hex_color(text: &str) -> bool {
     let digits = text.strip_prefix('#');
-    digits.is_some_and(|digits| digits.len() == 6 && digits.bytes().all(|digit| digit.is_ascii_hexdigit()))
+    digits.is_some_and(|digits| {
+        digits.len() == 6 && digits.bytes().all(|digit| digit.is_ascii_hexdigit())
+    })
 }
 
 #[component]
@@ -115,7 +117,11 @@ fn ColorField(
         "border-edge-input hover:border-fg-muted bg-surface"
     };
     let custom_style = is_custom.then(|| format!("background-color:{}", one_color(&color)));
-    let palette_class = if is_custom { "text-white" } else { "text-fg-muted" };
+    let palette_class = if is_custom {
+        "text-white"
+    } else {
+        "text-fg-muted"
+    };
     rsx! {
         SettingField { label: t!("Color"),
             div { class: "flex gap-2 flex-wrap items-center",

@@ -106,7 +106,11 @@ impl Inspector {
     /// `POST /command` with `{ command, params, projectId }`
     pub(super) async fn command(&self, body: &Value) -> Answer {
         let Some(command) = string(body, "command") else {
-            return Err(Reply::error(400, "missing-command", "`command` is required."));
+            return Err(Reply::error(
+                400,
+                "missing-command",
+                "`command` is required.",
+            ));
         };
         let Some(context) = self.app.context() else {
             let detail = "IPC context is not available yet.";
@@ -133,7 +137,9 @@ impl Inspector {
                 Err(Reply::error(400, "unknown-command", &detail))
             }
             CommandOutcome::Answered(body) => Ok(Reply { status: 200, body }),
-            CommandOutcome::Failed(error) => Ok(Reply::ok(&json!({ "success": false, "error": error }))),
+            CommandOutcome::Failed(error) => {
+                Ok(Reply::ok(&json!({ "success": false, "error": error })))
+            }
         }
     }
 
@@ -141,16 +147,25 @@ impl Inspector {
     pub(super) fn pty_input(&self, body: &Value) -> Answer {
         let sessions = self.sessions(NO_SESSIONS)?;
         let Some(session_id) = string(body, "sessionId") else {
-            return Err(Reply::error(400, "missing-sessionId", "`sessionId` is required."));
+            return Err(Reply::error(
+                400,
+                "missing-sessionId",
+                "`sessionId` is required.",
+            ));
         };
         if let Some(keys) = string(body, "keys") {
             sessions.write(session_id, key_bytes(keys));
         } else if let Some(bytes) = string(body, "bytes") {
-            let detail = "Raw `bytes` form requires Settings → Developer → Allow Unsafe Operations.";
+            let detail =
+                "Raw `bytes` form requires Settings → Developer → Allow Unsafe Operations.";
             self.require_unsafe(detail)?;
             sessions.write(session_id, &String::from_utf8_lossy(&from_base64(bytes)));
         } else {
-            return Err(Reply::error(400, "missing-input", "Provide `keys` or `bytes`."));
+            return Err(Reply::error(
+                400,
+                "missing-input",
+                "Provide `keys` or `bytes`.",
+            ));
         }
         Ok(Reply::ok(&json!({ "ok": true })))
     }
@@ -169,14 +184,22 @@ impl Inspector {
     /// `POST /capture-trace` with `{ sessionId }`: copies what a session's agent did to a folder of its own.
     pub(super) async fn capture_trace(&self, body: &Value) -> Answer {
         let Some(session_id) = text(body, "sessionId").map(str::to_owned) else {
-            return Err(Reply::error(400, "missing-sessionId", "`sessionId` is required."));
+            return Err(Reply::error(
+                400,
+                "missing-sessionId",
+                "`sessionId` is required.",
+            ));
         };
         if session_id.contains(['/', '\\', '\0']) || session_id.contains("..") {
             let detail = "`sessionId` contains illegal characters.";
             return Err(Reply::error(400, "invalid-sessionId", detail));
         }
         let Some(root) = self.app.project_root().filter(|root| !root.is_empty()) else {
-            return Err(Reply::error(503, "no-project", "Preview has no project open."));
+            return Err(Reply::error(
+                503,
+                "no-project",
+                "Preview has no project open.",
+            ));
         };
         let sessions = self.sessions(NO_SESSIONS)?;
         let (files, platform) = (self.parts.files.clone(), self.parts.platform);

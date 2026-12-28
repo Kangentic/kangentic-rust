@@ -46,8 +46,10 @@ impl HostTransport for InProcessTransport {
 
     /// Without a time to answer in, as in the original.
     fn request(&self, request: HostRequest, _options: RequestOptions, take: TakeAnswer) {
-        self.core
-            .request(request, Box::new(move |answer| take(answer.map_err(Into::into))));
+        self.core.request(
+            request,
+            Box::new(move |answer| take(answer.map_err(Into::into))),
+        );
     }
 
     fn set_event_listener(&self, listener: HearEvent) {

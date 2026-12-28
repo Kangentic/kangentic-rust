@@ -4,7 +4,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::shared::priority_scale::{priority_index_for_name, priority_scale_from};
+use kangentic_agent_common::shared::priority_scale::{
+    priority_index_for_name, priority_scale_from,
+};
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::shared::adapter::{
     BoardAdapter, DownloadedAttachment, FindImported, PreparedSource, SourceProject,
@@ -16,11 +18,11 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AppConfigBacklogPriority, BacklogImportSourcesAddInput, BacklogImportSourcesUpdateInput, BacklogTask,
-    BacklogTaskCreateInput, ExternalIssue, ExternalSource, ImportCacheQuery, ImportCheckCliResult,
-    ImportExecuteInput, ImportExecuteInputIssue, ImportExecuteResult, ImportFetchInput,
-    ImportFetchInputState, ImportReconcileInput, ImportReconcileInputMode, ImportSource, Number, OrUnknown,
-    OrValue,
+    AppConfigBacklogPriority, BacklogImportSourcesAddInput, BacklogImportSourcesUpdateInput,
+    BacklogTask, BacklogTaskCreateInput, ExternalIssue, ExternalSource, ImportCacheQuery,
+    ImportCheckCliResult, ImportExecuteInput, ImportExecuteInputIssue, ImportExecuteResult,
+    ImportFetchInput, ImportFetchInputState, ImportReconcileInput, ImportReconcileInputMode,
+    ImportSource, Number, OrUnknown, OrValue,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -78,7 +80,10 @@ fn stamp_already_imported(
     mut issues: Vec<OrValue<ExternalIssue>>,
     repository: &str,
 ) -> Result<Vec<OrValue<ExternalIssue>>, Failure> {
-    let ids: Vec<String> = issues.iter().map(|issue| external_id(issue).to_owned()).collect();
+    let ids: Vec<String> = issues
+        .iter()
+        .map(|issue| external_id(issue).to_owned())
+        .collect();
     let items = backlog.items();
     let imported = items.find_by_external_ids(source.as_str(), &ids, Some(repository))?;
     for issue in &mut issues {
@@ -113,12 +118,18 @@ impl Import<'_> {
             .map(|file| json!({ "originalUrl": file.source_url, "filename": file.filename }));
         let files: Vec<Value> = files.collect();
         let filled = |text: Option<String>| text.filter(|text| !text.is_empty());
-        let item_type = filled(issue.item_type).filter(|_| self.adapter.work_item_type_is_item_type());
+        let item_type =
+            filled(issue.item_type).filter(|_| self.adapter.work_item_type_is_item_type());
         BacklogTaskCreateInput {
             title: issue.title,
             description: Some(issue.body),
-            priority: Some(priority_index_for_name(issue.priority.as_deref(), &self.priorities).into()),
-            labels: Some(with_source_task_label(issue.labels, self.task_label.as_deref())),
+            priority: Some(
+                priority_index_for_name(issue.priority.as_deref(), &self.priorities).into(),
+            ),
+            labels: Some(with_source_task_label(
+                issue.labels,
+                self.task_label.as_deref(),
+            )),
             assignee: issue.assignee,
             item_type,
             due_date: filled(issue.due_date),
@@ -181,7 +192,9 @@ impl BacklogMessages {
 
     /// The project a dialog was opened for, or else the open one.
     fn import_project(&self, project_id: Option<&str>) -> Result<String, Failure> {
-        let id = project_id.map(str::to_owned).or_else(|| self.repos.open.id());
+        let id = project_id
+            .map(str::to_owned)
+            .or_else(|| self.repos.open.id());
         id.filter(|id| !id.is_empty()).ok_or_else(no_project)
     }
 
@@ -206,7 +219,10 @@ impl BacklogMessages {
     /// # Errors
     /// A refusal without a project, and for a service this version has no board for. Otherwise when the service or the
     /// database fails.
-    pub async fn reconcile_issues(&self, input: &ImportReconcileInput) -> Result<ReconciledIssues, Failure> {
+    pub async fn reconcile_issues(
+        &self,
+        input: &ImportReconcileInput,
+    ) -> Result<ReconciledIssues, Failure> {
         let project_id = self.import_project(input.project_id.as_deref())?;
         let key = format!("{project_id}::{}::{}", input.source, input.repository);
         let _turn = self.reconciles.place(&key).await;
@@ -280,7 +296,8 @@ impl BacklogMessages {
         });
 
         let backlog = self.kept_backlog(&project_id)?;
-        let all = RemoteItemCacheRepository::new(backlog.connection()).get_for_source(source, repository)?;
+        let all = RemoteItemCacheRepository::new(backlog.connection())
+            .get_for_source(source, repository)?;
         Ok(ReconciledIssues {
             issues: stamp_already_imported(&backlog, source, all, repository)?,
             added: counts.added,
@@ -346,7 +363,10 @@ impl BacklogMessages {
     /// # Errors
     /// A refusal without an open project, and for a service this version has no board for. Otherwise when the service or
     /// the database fails. What was imported before that stays.
-    pub async fn import_issues(&self, input: ImportExecuteInput) -> Result<ImportExecuteResult, Failure> {
+    pub async fn import_issues(
+        &self,
+        input: ImportExecuteInput,
+    ) -> Result<ImportExecuteResult, Failure> {
         let project = self.open_project()?;
         let (source, adapter) = self.stable_board(&input.source)?;
         let count = input.issues.len();
@@ -357,10 +377,11 @@ impl BacklogMessages {
             .collect();
         let here: HashSet<String> = {
             let backlog = self.backlog_of(&project.id)?;
-            let here =
-                backlog
-                    .items()
-                    .find_by_external_ids(source.as_str(), &ids, Some(&input.repository))?;
+            let here = backlog.items().find_by_external_ids(
+                source.as_str(),
+                &ids,
+                Some(&input.repository),
+            )?;
             here.into_iter().collect()
         };
         let mut detail_unavailable = 0;
@@ -378,7 +399,8 @@ impl BacklogMessages {
         }
         let import = Import {
             priorities: self.priorities(),
-            task_label: self.label_of_import(input.task_label.as_deref(), input.source_id.as_deref())?,
+            task_label: self
+                .label_of_import(input.task_label.as_deref(), input.source_id.as_deref())?,
             servers: self.servers.ready().await,
             project,
             adapter,
@@ -486,10 +508,15 @@ impl BacklogMessages {
     /// # Errors
     /// A refusal without an open project, and for a link that is not one of the service. A service that looks at a source
     /// before it is saved refuses one it cannot open.
-    pub async fn add_source(&self, input: &BacklogImportSourcesAddInput) -> Result<ImportSource, Failure> {
+    pub async fn add_source(
+        &self,
+        input: &BacklogImportSourcesAddInput,
+    ) -> Result<ImportSource, Failure> {
         let store = self.sources()?;
         let Some(kind) = input.source.known() else {
-            return Err(BoardError::Other(format!("Unsupported source type: {}", input.source)).into());
+            return Err(
+                BoardError::Other(format!("Unsupported source type: {}", input.source)).into(),
+            );
         };
         let board = self.board(&input.source);
         let (url, task_label) = (&*input.url, input.task_label.as_deref());
@@ -539,7 +566,10 @@ impl BacklogMessages {
     ///
     /// # Errors
     /// A refusal without an open project, and when the source is gone.
-    pub fn update_source(&self, input: &BacklogImportSourcesUpdateInput) -> Result<ImportSource, Failure> {
+    pub fn update_source(
+        &self,
+        input: &BacklogImportSourcesUpdateInput,
+    ) -> Result<ImportSource, Failure> {
         let name = input.name.as_deref().map(js::trim);
         let name = name.map(|name| js::first_units(name, LONGEST_NAME));
         let updated = self.sources()?.update(&input.id, &input.task_label, name);

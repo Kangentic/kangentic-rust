@@ -23,7 +23,11 @@ pub fn header_label_width(label: &str, measurer: &dyn TextMeasurer) -> f64 {
 /// The Priority column: as wide as its head or its pill. As in the original it is the pill's width at a pixel
 /// ratio of 1, also where the bars are drawn a little wider.
 #[must_use]
-pub fn priority_column_width_px(header_label: &str, level_count: usize, measurer: &dyn TextMeasurer) -> f64 {
+pub fn priority_column_width_px(
+    header_label: &str,
+    level_count: usize,
+    measurer: &dyn TextMeasurer,
+) -> f64 {
     let header = header_label_width(header_label, measurer) + SORT_SLOT_PX;
     let pill = priority_meter_width(level_count, 1.0) + PRIORITY_PILL_CHROME_PX;
     (header.max(pill) + CELL_PADDING_PX).ceil()
@@ -57,7 +61,12 @@ pub const LABEL_PILL_BORDER_PX: f64 = 2.0;
 
 /// A label's pill. One with a color has a heavier text and a border.
 #[must_use]
-pub fn label_pill_width_px(text: &str, colored: bool, measurer: &dyn TextMeasurer, font_family: &str) -> f64 {
+pub fn label_pill_width_px(
+    text: &str,
+    colored: bool,
+    measurer: &dyn TextMeasurer,
+    font_family: &str,
+) -> f64 {
     let weight = if colored { "500 " } else { "" };
     let border = if colored { LABEL_PILL_BORDER_PX } else { 0.0 };
     let text = measure_text_width(measurer, text, &format!("{weight}12px {font_family}"), 0.0);
@@ -69,7 +78,11 @@ pub fn label_pill_width_px(text: &str, colored: bool, measurer: &dyn TextMeasure
 /// How many labels, from the first, fit in one line together with the "+N" for the others. At least one, when
 /// there are any.
 #[must_use]
-pub fn fit_labels(pill_widths: &[f64], available_px: f64, chip_width_px: impl Fn(usize) -> f64) -> usize {
+pub fn fit_labels(
+    pill_widths: &[f64],
+    available_px: f64,
+    chip_width_px: impl Fn(usize) -> f64,
+) -> usize {
     let mut total = 0.0;
     for (place, width) in pill_widths.iter().enumerate() {
         total += width + if place > 0 { LABEL_PILL_GAP_PX } else { 0.0 };
@@ -113,12 +126,17 @@ pub fn layout_labels(
     font_family: &str,
     available_px: f64,
 ) -> LabelLayout {
-    let is_colored = |label: &String| label_colors.get(label).is_some_and(|color| !color.is_empty());
+    let is_colored = |label: &String| {
+        label_colors
+            .get(label)
+            .is_some_and(|color| !color.is_empty())
+    };
     let widths: Vec<f64> = labels
         .iter()
         .map(|label| label_pill_width_px(label, is_colored(label), measurer, font_family))
         .collect();
-    let chip_width = |hidden: usize| label_pill_width_px(&format!("+{hidden}"), false, measurer, font_family);
+    let chip_width =
+        |hidden: usize| label_pill_width_px(&format!("+{hidden}"), false, measurer, font_family);
     let shown_count = fit_labels(&widths, available_px, chip_width);
     let hidden_count = labels.len() - shown_count;
     let chip = if hidden_count > 0 {
@@ -128,6 +146,8 @@ pub fn layout_labels(
     };
     LabelLayout {
         shown_count,
-        first_truncates: widths.first().is_some_and(|first| *first > available_px - chip),
+        first_truncates: widths
+            .first()
+            .is_some_and(|first| *first > available_px - chip),
     }
 }

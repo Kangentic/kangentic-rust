@@ -12,8 +12,8 @@ use kangentic_shared_content::automations::final_line_match::{
 use kangentic_shared_content::automations::manifest::{AutomationFieldKind, automation_manifest};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AutomationConfig, AutomationTrigger, AutomationType, AutomationWriteInput, ColumnAutomation, Number,
-    OrUnknown, TextMatchSource,
+    AutomationConfig, AutomationTrigger, AutomationType, AutomationWriteInput, ColumnAutomation,
+    Number, OrUnknown, TextMatchSource,
 };
 use rusqlite::{Connection, Params, params};
 use serde_json::{Map, Value};
@@ -31,7 +31,11 @@ pub struct AutomationRepository<'a> {
 
 impl<'a> AutomationRepository<'a> {
     #[must_use]
-    pub fn new(connection: &'a Connection, stamps: &'a dyn Stamps, log: &'a dyn FailureLog) -> Self {
+    pub fn new(
+        connection: &'a Connection,
+        stamps: &'a dyn Stamps,
+        log: &'a dyn FailureLog,
+    ) -> Self {
         Self {
             connection,
             stamps,
@@ -91,12 +95,17 @@ impl<'a> AutomationRepository<'a> {
     ) -> Result<Vec<ColumnAutomation>> {
         let now = self.stamps.now();
         write_transaction(self.connection, |connection| {
-            let sql =
-                "SELECT id, name, type, trigger, created_at FROM column_automations WHERE swimlane_id = ?";
+            let sql = "SELECT id, name, type, trigger, created_at FROM column_automations WHERE swimlane_id = ?";
             let mut created_at: HashMap<String, String> = HashMap::new();
             let mut id_by_identity: HashMap<String, String> = HashMap::new();
             let existing: Vec<[String; 5]> = all(connection, sql, [swimlane_id], |row| {
-                Ok([at(row, 0)?, at(row, 1)?, at(row, 2)?, at(row, 3)?, at(row, 4)?])
+                Ok([
+                    at(row, 0)?,
+                    at(row, 1)?,
+                    at(row, 2)?,
+                    at(row, 3)?,
+                    at(row, 4)?,
+                ])
             })?;
             for [id, name, kind, trigger, created] in existing {
                 id_by_identity.insert(identity(&name, &kind, &trigger), id.clone());
@@ -116,7 +125,11 @@ impl<'a> AutomationRepository<'a> {
             for automation in automations {
                 let trigger = automation.trigger.as_str();
                 let kept = id_by_identity
-                    .get(&identity(&automation.name, automation.r#type.as_str(), trigger))
+                    .get(&identity(
+                        &automation.name,
+                        automation.r#type.as_str(),
+                        trigger,
+                    ))
                     .filter(|id| !explicit.contains(id.as_str()) && !used.contains(*id));
                 let id = automation
                     .id
@@ -179,10 +192,14 @@ impl<'a> AutomationRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn remap_filter_priorities(&self, new_level: impl Fn(Number) -> Option<Number>) -> Result<usize> {
+    pub fn remap_filter_priorities(
+        &self,
+        new_level: impl Fn(Number) -> Option<Number>,
+    ) -> Result<usize> {
         let sql = "SELECT id, filter_json FROM column_automations WHERE filter_json IS NOT NULL";
-        let rows: Vec<(String, String)> =
-            all(self.connection, sql, [], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
+        let rows: Vec<(String, String)> = all(self.connection, sql, [], |row| {
+            Ok((at(row, 0)?, at(row, 1)?))
+        })?;
         let now = self.stamps.now();
         write_transaction(self.connection, |connection| {
             let sql = "UPDATE column_automations SET filter_json = ?, updated_at = ? WHERE id = ?";
@@ -210,7 +227,9 @@ impl<'a> AutomationRepository<'a> {
         let Some(trigger) = stored.known() else {
             let id: String = column(row, "id")?;
             let start: String = id.chars().take(8).collect();
-            tracing::warn!("[automations] skipped automation {start} with an unknown trigger \"{stored}\"");
+            tracing::warn!(
+                "[automations] skipped automation {start} with an unknown trigger \"{stored}\""
+            );
             return Ok(None);
         };
         let text = |name| column::<Option<String>>(row, name);
@@ -236,7 +255,9 @@ impl<'a> AutomationRepository<'a> {
             Ok(_) => AutomationConfig::default(),
             Err(error) => {
                 self.log.report(&error, "automation_config_parse");
-                tracing::error!("[automations] could not parse a config blob; treating it as empty");
+                tracing::error!(
+                    "[automations] could not parse a config blob; treating it as empty"
+                );
                 AutomationConfig::default()
             }
         }
@@ -250,7 +271,9 @@ fn config_from(members: Map<String, Value>) -> AutomationConfig {
             let alone = Map::from_iter([(name.clone(), value.clone())]);
             serde_json::from_value::<AutomationConfig>(Value::Object(alone)).is_ok()
         };
-        let fitting = members.into_iter().filter(|(name, value)| fits(name, value));
+        let fitting = members
+            .into_iter()
+            .filter(|(name, value)| fits(name, value));
         serde_json::from_value(Value::Object(fitting.collect())).unwrap_or_default()
     })
 }
@@ -289,9 +312,10 @@ pub fn rename_automation_column_references(
         for field in fields.filter(|field| field.kind == AutomationFieldKind::Column) {
             let path = format!("$.{}", field.key);
             let sql = "SELECT id, json_extract(config_json, ?) FROM column_automations WHERE type = ? AND json_valid(config_json)";
-            let rows: Vec<(String, Option<String>)> = all(connection, sql, [&path, kind.as_str()], |row| {
-                Ok((at(row, 0)?, at(row, 1)?))
-            })?;
+            let rows: Vec<(String, Option<String>)> =
+                all(connection, sql, [&path, kind.as_str()], |row| {
+                    Ok((at(row, 0)?, at(row, 1)?))
+                })?;
             for (id, target) in rows {
                 if target.is_some_and(|target| column_name_key(&target) == old_key) {
                     let sql = "UPDATE column_automations SET config_json = json_set(config_json, ?, ?) WHERE id = ?";
@@ -322,7 +346,10 @@ pub fn normalize_condition(condition: Option<&str>) -> Option<String> {
 
 /// A Text match, which only a turn's end has.
 #[must_use]
-pub fn normalize_final_line(final_line: Option<&str>, trigger: AutomationTrigger) -> Option<String> {
+pub fn normalize_final_line(
+    final_line: Option<&str>,
+    trigger: AutomationTrigger,
+) -> Option<String> {
     normalize_text_match(final_line.filter(|_| trigger == AutomationTrigger::TurnEnd))
 }
 

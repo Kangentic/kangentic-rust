@@ -15,7 +15,8 @@ use kangentic_pty_lifecycle::spawn::start_error::{LiveRefusal, StartError};
 use kangentic_pty_sessions::events::{RemoteFileChunk, RemoteHookFile};
 use kangentic_pty_sessions::manager::{HearSessionId, RemoteRelay};
 use kangentic_remote_hosts::live_spawn_refusal::{
-    LIVE_REFUSAL_POLL, LIVE_REFUSAL_WAIT, LiveRefusalHost, settle_live_refusal, sibling_host_removal,
+    LIVE_REFUSAL_POLL, LIVE_REFUSAL_WAIT, LiveRefusalHost, settle_live_refusal,
+    sibling_host_removal,
 };
 use kangentic_remote_hosts::remote_session_relay::{
     FileChunkEvent, HookFileEvent, HookFolder, RemoteSessionRegistration, RemoteSessionRelay,
@@ -63,10 +64,17 @@ impl SessionRelay {
 }
 
 impl RemoteSessions for SessionRelay {
-    fn register(&self, registration: RemoteRegistration) -> LocalBoxFuture<'static, Result<(), StartError>> {
+    fn register(
+        &self,
+        registration: RemoteRegistration,
+    ) -> LocalBoxFuture<'static, Result<(), StartError>> {
         let _inside = self.runtime.enter();
         let registering = self.relay.register(self.registration(registration));
-        Box::pin(async move { registering.await.map_err(|error| StartError::from(*error.error)) })
+        Box::pin(async move {
+            registering
+                .await
+                .map_err(|error| StartError::from(*error.error))
+        })
     }
 
     fn release(&self, session_id: &str) {
@@ -91,7 +99,8 @@ impl RemoteRelay for SessionRelay {
 
     fn set_agent_session_id(&self, session_id: &str, agent_session_id: &str) {
         let _inside = self.runtime.enter();
-        self.relay.set_agent_session_id(session_id, agent_session_id);
+        self.relay
+            .set_agent_session_id(session_id, agent_session_id);
     }
 
     fn transcript_settled(&self, session_id: &str) -> Option<LocalBoxFuture<'static, ()>> {
@@ -116,7 +125,10 @@ impl RemoteRelay for SessionRelay {
         });
     }
 
-    #[expect(clippy::cast_precision_loss, reason = "the size of a file, far below 2^53")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the size of a file, far below 2^53"
+    )]
     fn deliver_chunk(&self, chunk: &RemoteFileChunk) {
         let _inside = self.runtime.enter();
         self.relay.deliver_chunk(&FileChunkEvent {
@@ -136,9 +148,9 @@ pub struct SettleRefusals(pub Arc<dyn LiveRefusalHost>);
 impl LiveRefusals for SettleRefusals {
     fn settle(&self, input: LiveRefusalInput) -> LocalBoxFuture<'static, LiveRefusal> {
         let host = Arc::clone(&self.0);
-        Box::pin(
-            async move { settle_live_refusal(&*host, &input, LIVE_REFUSAL_WAIT, LIVE_REFUSAL_POLL).await },
-        )
+        Box::pin(async move {
+            settle_live_refusal(&*host, &input, LIVE_REFUSAL_WAIT, LIVE_REFUSAL_POLL).await
+        })
     }
 
     fn sibling_host_removal(

@@ -69,7 +69,9 @@ pub fn in_order(value: Value) -> Value {
 pub fn entries_of(value: &Value) -> Vec<(String, Value)> {
     let numbered = |items: Vec<Value>| {
         let keyed = items.into_iter().enumerate();
-        keyed.map(|(index, item)| (index.to_string(), item)).collect()
+        keyed
+            .map(|(index, item)| (index.to_string(), item))
+            .collect()
     };
     match value {
         Value::Object(members) => {
@@ -116,7 +118,9 @@ pub fn number(value: Option<&Value>) -> Option<f64> {
 
 /// A text that is not empty.
 pub fn full_text(value: Option<&Value>) -> Option<&str> {
-    value.and_then(Value::as_str).filter(|text| !text.is_empty())
+    value
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
 }
 
 /// `Date.parse(text)`, or `None` for `NaN`.
@@ -131,7 +135,10 @@ pub fn parse_date(text: &str) -> Option<f64> {
 
 /// A count of things, as JavaScript holds it.
 pub fn count(things: usize) -> Number {
-    #[expect(clippy::cast_precision_loss, reason = "JavaScript counts in the same type")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "JavaScript counts in the same type"
+    )]
     Number::new(things as f64)
 }
 

@@ -28,7 +28,9 @@ pub fn translate_paste_submit_error(
         PasteFailure::NoSubmissionEvidence => {
             "Paste landed but Enter did not submit. Press Enter in the terminal to submit."
         }
-        PasteFailure::Aborted | PasteFailure::Held if held_reason == Some(SESSION_EXITED_REASON) => {
+        PasteFailure::Aborted | PasteFailure::Held
+            if held_reason == Some(SESSION_EXITED_REASON) =>
+        {
             "The agent exited before it took the message. Send it again."
         }
         PasteFailure::Aborted | PasteFailure::Held => "Paste was cancelled.",

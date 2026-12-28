@@ -93,7 +93,8 @@ impl Listening {
         RebindCapture::page().set_active(true);
         let mut hint = capture.shows_no_key_hint;
         Self {
-            _pointer: page::document().map(|document| pointer_listeners(&document, capture, field, commit)),
+            _pointer: page::document()
+                .map(|document| pointer_listeners(&document, capture, field, commit)),
             _no_key: Timeout::new(NO_KEY_HINT_DELAY_MS, move || hint.set(true)),
         }
     }
@@ -114,7 +115,8 @@ fn pointer_listeners(
 ) -> [Listener; 2] {
     let held_chord = Rc::new(Cell::new(Vec::<&'static str>::new()));
     let down = {
-        let (held_chord, field, mut capture) = (Rc::clone(&held_chord), field.clone(), capture.clone());
+        let (held_chord, field, mut capture) =
+            (Rc::clone(&held_chord), field.clone(), capture.clone());
         move |event: web_sys::Event| {
             let buttons = event
                 .dyn_ref::<web_sys::PointerEvent>()
@@ -234,7 +236,10 @@ pub fn KeyCaptureInput(
         // An answer that comes after the panel closed still saves.
         app.window.spawn(Box::pin(async move {
             // Without an answer the combo is taken as free.
-            let status = probe.await.ok().and_then(|found| found.get(&captured).cloned());
+            let status = probe
+                .await
+                .ok()
+                .and_then(|found| found.get(&captured).cloned());
             let is_taken = status == Some(KeybindingsProbeGlobalResultValue::Taken);
             if !capture.life.is_over() {
                 capture.is_checking.set(false);

@@ -123,7 +123,11 @@ pub struct SshHostKeyProbe {
 
 /// How Kangentic signs in to a host.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "method", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "method",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum SshSignIn {
     Config,
     KeyFile { key_file_path: String },

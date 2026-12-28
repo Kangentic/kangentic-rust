@@ -28,7 +28,10 @@ fn read<T: Default>(
 
 /// The tasks of the project's board.
 #[must_use]
-pub fn board_record_tasks(databases: &impl ProjectDatabases, project_id: &str) -> Vec<RelatedWorkRecordTask> {
+pub fn board_record_tasks(
+    databases: &impl ProjectDatabases,
+    project_id: &str,
+) -> Vec<RelatedWorkRecordTask> {
     read(databases, project_id, |store| store.board_task_titles())
 }
 

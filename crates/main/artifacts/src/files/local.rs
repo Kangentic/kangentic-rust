@@ -11,8 +11,8 @@ use kangentic_shared_content::artifacts::local_artifacts::ARTIFACTS_FOLDER;
 use kangentic_shared_types::ValueLocation;
 
 use super::{
-    ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle, is_inside_root, map_in_batches,
-    outside_folder,
+    ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle, is_inside_root,
+    map_in_batches, outside_folder,
 };
 use crate::blocking;
 use crate::error::{Result, copy_failed, disk_failed, failed, open_file_failed, rename_failed};
@@ -51,7 +51,11 @@ fn is_missing(error: &io::Error) -> bool {
 
 /// The names in a folder, in the order Node has them: by their bytes on macOS and Linux, and as the disk has them on
 /// Windows.
-pub(crate) fn sorted_names(disk: &dyn Disk, platform: Platform, folder: &str) -> io::Result<Vec<String>> {
+pub(crate) fn sorted_names(
+    disk: &dyn Disk,
+    platform: Platform,
+    folder: &str,
+) -> io::Result<Vec<String>> {
     let mut names = disk.names_in(folder)?;
     if !platform.is_windows() {
         names.sort_unstable();
@@ -74,7 +78,11 @@ impl LocalArtifactFs {
     pub fn new(local: LocalDisk, project_path: &str, folder: Option<&str>) -> Self {
         let folder = folder.unwrap_or(ARTIFACTS_FOLDER).to_owned();
         let root = local.platform.join(&[project_path, ".kangentic", &folder]);
-        Self { local, folder, root }
+        Self {
+            local,
+            folder,
+            root,
+        }
     }
 
     fn disk(&self) -> &dyn Disk {
@@ -85,19 +93,25 @@ impl LocalArtifactFs {
         if is_inside_root(self.local.platform, &self.root, target) {
             return Ok(());
         }
-        Err(outside_folder(&self.folder, self.local.platform.basename(target)))
+        Err(outside_folder(
+            &self.folder,
+            self.local.platform.basename(target),
+        ))
     }
 
     /// Refuses a path whose nearest folder that exists is, with its links resolved, outside the real root.
     fn guard_real_parent(&self, target: &str) -> Result<()> {
         let platform = self.local.platform;
-        let Some(real_root) = unless_missing(self.disk().real_path(&self.root), "realpath", &self.root)?
+        let Some(real_root) =
+            unless_missing(self.disk().real_path(&self.root), "realpath", &self.root)?
         else {
             return Ok(());
         };
         let mut nearest = platform.dirname(target);
         loop {
-            if let Some(real) = unless_missing(self.disk().real_path(&nearest), "realpath", &nearest)? {
+            if let Some(real) =
+                unless_missing(self.disk().real_path(&nearest), "realpath", &nearest)?
+            {
                 if platform.relative(&real_root, &real).is_empty()
                     || is_inside_root(platform, &real_root, &real)
                 {
@@ -143,9 +157,14 @@ impl LocalArtifactFs {
 
     /// `real_root` keeps where the root really is for the files that are read together. To resolve it takes
     /// as long as to read a small file.
-    fn plain_file_inside(&self, file_path: &str, real_root: &OnceLock<String>) -> Result<Option<FileStat>> {
+    fn plain_file_inside(
+        &self,
+        file_path: &str,
+        real_root: &OnceLock<String>,
+    ) -> Result<Option<FileStat>> {
         self.guard(file_path)?;
-        let Some(stat) = unless_missing(self.disk().link_stat(file_path), "lstat", file_path)? else {
+        let Some(stat) = unless_missing(self.disk().link_stat(file_path), "lstat", file_path)?
+        else {
             return Ok(None);
         };
         if stat.kind != EntryKind::File {
@@ -153,15 +172,20 @@ impl LocalArtifactFs {
         }
         let real_root = match real_root.get() {
             Some(known) => known,
-            None => match unless_missing(self.disk().real_path(&self.root), "realpath", &self.root)? {
-                Some(found) => real_root.get_or_init(|| found),
-                None => return Ok(None),
-            },
+            None => {
+                match unless_missing(self.disk().real_path(&self.root), "realpath", &self.root)? {
+                    Some(found) => real_root.get_or_init(|| found),
+                    None => return Ok(None),
+                }
+            }
         };
-        let Some(real_file) = unless_missing(self.disk().real_path(file_path), "realpath", file_path)? else {
+        let Some(real_file) =
+            unless_missing(self.disk().real_path(file_path), "realpath", file_path)?
+        else {
             return Ok(None);
         };
-        let is_inside = |real_root: &str| is_inside_root(self.local.platform, real_root, &real_file);
+        let is_inside =
+            |real_root: &str| is_inside_root(self.local.platform, real_root, &real_file);
         if is_inside(real_root) {
             return Ok(Some(stat));
         }
@@ -297,10 +321,13 @@ impl ArtifactFs for LocalArtifactFs {
             let Some(stat) = this.plain_file_inside(&path, &OnceLock::new())? else {
                 return Ok(None);
             };
-            let Some(mut file) = unless_missing(this.disk().open_to_read(&path), "open", &path)? else {
+            let Some(mut file) = unless_missing(this.disk().open_to_read(&path), "open", &path)?
+            else {
                 return Ok(None);
             };
-            let size = file.size().map_err(|error| open_file_failed(&error, "fstat"))?;
+            let size = file
+                .size()
+                .map_err(|error| open_file_failed(&error, "fstat"))?;
             #[expect(
                 clippy::cast_precision_loss,
                 reason = "`mtimeMs` is a number with the same loss"
@@ -318,11 +345,12 @@ impl ArtifactFs for LocalArtifactFs {
     async fn write_file(&self, file_path: &str, bytes: &[u8]) -> Result<()> {
         let bytes = bytes.to_vec();
         self.write_through_staging(file_path, move |disk, staging| {
-            disk.write(staging, &bytes).map_err(|error| match error.kind() {
-                // Only the write itself finds the disk full, and Node names no path for it.
-                io::ErrorKind::StorageFull => open_file_failed(&error, "write"),
-                _ => disk_failed(&error, "open", staging),
-            })
+            disk.write(staging, &bytes)
+                .map_err(|error| match error.kind() {
+                    // Only the write itself finds the disk full, and Node names no path for it.
+                    io::ErrorKind::StorageFull => open_file_failed(&error, "write"),
+                    _ => disk_failed(&error, "open", staging),
+                })
         })
         .await
     }
@@ -351,7 +379,9 @@ impl ArtifactFs for LocalArtifactFs {
         self.guard(folder_path)?;
         let (this, folder) = (self.clone(), folder_path.to_owned());
         blocking(move || {
-            let Some(mut found) = unless_missing(this.disk().kinds_in(&folder), "scandir", &folder)? else {
+            let Some(mut found) =
+                unless_missing(this.disk().kinds_in(&folder), "scandir", &folder)?
+            else {
                 return Ok(None);
             };
             if !this.local.platform.is_windows() {

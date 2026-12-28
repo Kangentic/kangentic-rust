@@ -42,7 +42,10 @@ impl RunsNow {
             .filter(|process| !own.contains(&process.pid()));
         let programs = others.map(|process| RunsFrom {
             // Its name says at least whether it is a build.
-            file: process.exe().unwrap_or(Path::new(process.name())).to_owned(),
+            file: process
+                .exe()
+                .unwrap_or(Path::new(process.name()))
+                .to_owned(),
             folder: process.cwd().map(Path::to_owned),
         });
         Self(programs.collect())
@@ -66,14 +69,17 @@ impl RunsNow {
                 "cargo" | "rustdoc" => "a build or a test runs there",
                 "dx" => "a preview or live updates run there",
                 // Tests and examples. The app itself runs from the folder above these.
-                _ if is_below(&program.file, &builds) && is_in(&program.file, &["deps", "examples"]) => {
+                _ if is_below(&program.file, &builds)
+                    && is_in(&program.file, &["deps", "examples"]) =>
+                {
                     return Some("a test runs there");
                 }
                 _ => return None,
             };
             // The innermost one, because a worktree lies in its project. One that hides its folder can be anywhere.
             let works_here = program.folder.as_deref().is_none_or(|folder| {
-                checkout_around(&folder.join("here")).is_some_and(|around| is_same(&around, checkout))
+                checkout_around(&folder.join("here"))
+                    .is_some_and(|around| is_same(&around, checkout))
             });
             works_here.then_some(who)
         })
@@ -141,7 +147,10 @@ mod tests {
         assert_eq!(made_up(&cargo, Some(home.path())).uses(&project), None);
         let of_docs = home.path().join("rustdoc.exe");
         assert!(made_up(&of_docs, Some(&project)).uses(&project).is_some());
-        assert!(made_up(&cargo, None).uses(&project).is_some(), "it can be there");
+        assert!(
+            made_up(&cargo, None).uses(&project).is_some(),
+            "it can be there"
+        );
         assert!(
             made_up(&home.path().join("dx"), Some(&project))
                 .uses(&project)

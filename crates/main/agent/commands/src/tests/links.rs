@@ -66,7 +66,10 @@ fn added_links_are_compared_with_the_ones_there() {
     }
     for case in cases("unknown-artifact-urls") {
         let held: Vec<TaskArtifact> = case.argument(0);
-        case.assert_returns(&unknown_artifact_urls(&held, &case.argument::<Vec<String>>(1)));
+        case.assert_returns(&unknown_artifact_urls(
+            &held,
+            &case.argument::<Vec<String>>(1),
+        ));
     }
     for case in cases("artifact-room") {
         let held: Vec<TaskArtifact> = case.argument(0);
@@ -75,6 +78,8 @@ fn added_links_are_compared_with_the_ones_there() {
         case.assert_returns(&room.err().map(|error| error.to_string()));
     }
     for case in cases("artifact-lines") {
-        case.assert_returns(&format_artifact_lines(&case.argument::<Vec<TaskArtifact>>(0)));
+        case.assert_returns(&format_artifact_lines(
+            &case.argument::<Vec<TaskArtifact>>(0),
+        ));
     }
 }

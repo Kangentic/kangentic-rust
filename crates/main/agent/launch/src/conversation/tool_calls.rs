@@ -67,7 +67,8 @@ impl<Extra> ToolCallCursor<Extra> {
             if self.place_by_id.contains_key(call_id) {
                 return;
             }
-            self.place_by_id.insert(call_id.to_owned(), self.calls.len());
+            self.place_by_id
+                .insert(call_id.to_owned(), self.calls.len());
         }
         self.calls.push(entry);
     }
@@ -111,17 +112,18 @@ impl<Extra> ToolCallCursor<Extra> {
                 *tokens.get_or_insert(Number::ZERO) += result;
             }
         }
-        let stat = |(tool_name, (count, result_tokens)): (&str, (u64, Option<Number>))| PerToolStat {
-            tool_name: tool_name.to_owned(),
-            call_count: Number::new(count as f64),
-            total_duration_ms: Number::ZERO,
-            interrupted_count: Number::ZERO,
-            waited_count: None,
-            cost_usd: None,
-            input_tokens: None,
-            output_tokens: None,
-            result_tokens,
-        };
+        let stat =
+            |(tool_name, (count, result_tokens)): (&str, (u64, Option<Number>))| PerToolStat {
+                tool_name: tool_name.to_owned(),
+                call_count: Number::new(count as f64),
+                total_duration_ms: Number::ZERO,
+                interrupted_count: Number::ZERO,
+                waited_count: None,
+                cost_usd: None,
+                input_tokens: None,
+                output_tokens: None,
+                result_tokens,
+            };
         (tool_call_count > 0).then(|| TranscriptToolCounts {
             tool_call_count: Number::new(f64::from(tool_call_count)),
             tool_breakdown: by_tool.into_iter().map(stat).collect(),
@@ -134,7 +136,9 @@ impl<Extra> ToolCallCursor<Extra> {
         let mut by_tool = IndexMap::new();
         for call in self.calls_in(window) {
             if let Some(result) = call.result_tokens {
-                *by_tool.entry(call.tool_name.clone()).or_insert(Number::ZERO) += result;
+                *by_tool
+                    .entry(call.tool_name.clone())
+                    .or_insert(Number::ZERO) += result;
             }
         }
         by_tool
@@ -213,7 +217,12 @@ impl<Extra> ToolCallCursors<Extra> {
             size_of: |held: &ToolCallCursor<Extra>| held.calls.len() as u64 * BYTES_PER_CALL,
             min_retained: 1,
         };
-        touch_bounded(&mut locked(&self.by_path), path.to_owned(), cursor, &options);
+        touch_bounded(
+            &mut locked(&self.by_path),
+            path.to_owned(),
+            cursor,
+            &options,
+        );
     }
 
     fn advanced(
@@ -225,7 +234,9 @@ impl<Extra> ToolCallCursors<Extra> {
         // A plain `stat` has no file number on Windows.
         let stat = disk.identity(path)?;
         let is_unchanged = |cursor: &ToolCallCursor<Extra>| {
-            stat.size == cursor.offset && stat.modified_ns == cursor.modified_ns && stat.inode == cursor.inode
+            stat.size == cursor.offset
+                && stat.modified_ns == cursor.modified_ns
+                && stat.inode == cursor.inode
         };
         let cursor = match cursor {
             Some(cursor) if is_unchanged(&cursor) => return Ok(cursor),
@@ -264,7 +275,10 @@ fn read_tail(file: &dyn OpenFile, offset: u64) -> io::Result<Vec<u8>> {
     if length == 0 {
         return Ok(Vec::new());
     }
-    file.read_at(offset - length, usize::try_from(length).unwrap_or(usize::MAX))
+    file.read_at(
+        offset - length,
+        usize::try_from(length).unwrap_or(usize::MAX),
+    )
 }
 
 /// Hands over every whole line between two places of a file, without the empty ones, and returns the place after

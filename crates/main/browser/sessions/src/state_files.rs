@@ -20,7 +20,10 @@ pub trait StateFiles: Send + Sync {
 }
 
 fn read_members(files: &dyn StateFiles, file: &Path) -> Map<String, Value> {
-    match files.read(file).and_then(|text| serde_json::from_str(&text).ok()) {
+    match files
+        .read(file)
+        .and_then(|text| serde_json::from_str(&text).ok())
+    {
         Some(Value::Object(members)) => members,
         _ => Map::new(),
     }
@@ -110,7 +113,9 @@ impl CommandTerminalBrowserStore {
     }
 
     fn file(project: &Path) -> PathBuf {
-        project.join(".kangentic").join("command-terminal-browser.json")
+        project
+            .join(".kangentic")
+            .join("command-terminal-browser.json")
     }
 
     fn read(&self, project: &Path) -> Map<String, Value> {

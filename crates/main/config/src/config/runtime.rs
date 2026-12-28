@@ -34,7 +34,11 @@ pub trait RuntimeSettings {
 }
 
 /// `project` is the open one.
-pub fn apply_runtime_config(runtime: &dyn RuntimeSettings, configs: &ConfigManager, project: Option<&Path>) {
+pub fn apply_runtime_config(
+    runtime: &dyn RuntimeSettings,
+    configs: &ConfigManager,
+    project: Option<&Path>,
+) {
     apply(runtime, &configs.effective_config(project), &configs.load());
 }
 
@@ -110,8 +114,9 @@ mod tests {
     }
 
     fn told(effective: &Value, global: &Value) -> Vec<Value> {
-        let merged =
-            |changes: &Value| deep_merge_config(platform_defaults("linux"), changes.as_object().unwrap());
+        let merged = |changes: &Value| {
+            deep_merge_config(platform_defaults("linux"), changes.as_object().unwrap())
+        };
         let told = Told::default();
         apply(&told, &merged(effective), &merged(global));
         told.0.into_inner()
@@ -132,7 +137,10 @@ mod tests {
             },
         });
         assert_eq!(
-            told(&effective, &json!({ "agent": { "idleTimeoutMinutes": 45 } })),
+            told(
+                &effective,
+                &json!({ "agent": { "idleTimeoutMinutes": 45 } })
+            ),
             [
                 json!(["setMaxConcurrent", 5]),
                 json!(["setShell", "/usr/bin/fish"]),
@@ -150,10 +158,8 @@ mod tests {
 
     #[test]
     fn a_switch_that_is_off_wins_over_its_number() {
-        let effective =
-            json!({ "agent": { "maxConcurrentSessionsEnabled": false, "maxConcurrentSessions": 5 } });
-        let global =
-            json!({ "agent": { "idleTimeoutEnabled": false }, "autoUpdate": false, "stayAwake": false });
+        let effective = json!({ "agent": { "maxConcurrentSessionsEnabled": false, "maxConcurrentSessions": 5 } });
+        let global = json!({ "agent": { "idleTimeoutEnabled": false }, "autoUpdate": false, "stayAwake": false });
         assert_eq!(
             told(&effective, &global),
             [

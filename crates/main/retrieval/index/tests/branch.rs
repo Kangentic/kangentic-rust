@@ -1,6 +1,9 @@
 //! Which branch the index reads, and what git says of it: the cases of the original's `branch-git.test.ts`.
 
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -12,7 +15,9 @@ use common::Shared;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_common::utility_process::off_main_exec::{ExecCommand, ExecOutput, HostExecRequest};
+use kangentic_agent_common::utility_process::off_main_exec::{
+    ExecCommand, ExecOutput, HostExecRequest,
+};
 use kangentic_retrieval_index::branch_git::{
     BranchGit, BranchHead, TreeEntry, parse_batch, parse_ref_list, parse_tree, read_indexed_head,
     write_indexed_head,
@@ -78,8 +83,11 @@ fn head(reference: &str, sha: &str) -> BranchHead {
 async fn reads_the_branch_the_project_has() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path();
-    let read =
-        async |folder: &Path, base: &str| real_git().read_branch_head(folder.to_str().unwrap(), base).await;
+    let read = async |folder: &Path, base: &str| {
+        real_git()
+            .read_branch_head(folder.to_str().unwrap(), base)
+            .await
+    };
     let with_main = repository(root, "with-main", "main", false);
     let sha = git(&with_main, &["rev-parse", "HEAD"]);
     assert_eq!(read(&with_main, "main").await, Some(head("main", &sha)));
@@ -114,7 +122,11 @@ async fn reads_the_branch_the_project_has() {
 async fn reads_the_files_of_a_commit() {
     let root = tempfile::tempdir().unwrap();
     let folder = repository(root.path(), "tree", "main", false);
-    let trick = format!("{} missing\n{} blob 3\nabc\n", "d".repeat(40), "e".repeat(40));
+    let trick = format!(
+        "{} missing\n{} blob 3\nabc\n",
+        "d".repeat(40),
+        "e".repeat(40)
+    );
     let files: [(&str, &[u8]); 5] = [
         ("docs/my notes.md", b"# Notes\n\nline two\n"),
         (
@@ -241,7 +253,10 @@ fn reads_a_tree() {
         ]
     );
     let odd = format!("100644 blob {blob}      42\tdocs/odd\tname\nfile.md\0");
-    assert_eq!(parse_tree(&odd), [entry("docs/odd\tname\nfile.md", &blob, 42)]);
+    assert_eq!(
+        parse_tree(&odd),
+        [entry("docs/odd\tname\nfile.md", &blob, 42)]
+    );
     assert!(parse_tree("").is_empty());
     assert!(parse_tree("\0").is_empty());
 }
@@ -276,7 +291,11 @@ fn reads_a_batch_by_the_size_of_each_object() {
 
     // What looks like a header in a file is its content.
     let lookalike = format!("{} blob 2\nxx\n{} missing", id("6"), id("2"));
-    let output = [object(&id("5"), lookalike.as_bytes()), object(&id("1"), b"after")].concat();
+    let output = [
+        object(&id("5"), lookalike.as_bytes()),
+        object(&id("1"), b"after"),
+    ]
+    .concat();
     let read = parse_batch(&output);
     assert_eq!(read.len(), 2);
     assert_eq!(read[&id("5")], lookalike.as_bytes());

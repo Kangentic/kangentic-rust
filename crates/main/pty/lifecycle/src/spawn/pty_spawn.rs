@@ -1,7 +1,9 @@
 //! `pty-spawn.ts`: the arguments, the environment and the folder a terminal's shell starts with.
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over};
 use kangentic_agent_common::shared::paths::is_unc_path;
@@ -164,7 +166,10 @@ pub fn resolve_spawn_cwd(
         effective_cwd = home;
         let props = [
             ("source", "pty_spawn_cwd_missing"),
-            ("message", "CWD does not exist, falling back to home directory"),
+            (
+                "message",
+                "CWD does not exist, falling back to home directory",
+            ),
             ("platform", platform.as_str()),
         ];
         let props = props.map(|(name, value)| (name.to_owned(), value.into()));
@@ -173,7 +178,10 @@ pub fn resolve_spawn_cwd(
     let mut cwd_fixup_command = None;
     if platform.is_windows() {
         if is_unc_path(effective_cwd) && is_cmd_shell(shell_name) {
-            cwd_fixup_command = Some(format!("pushd \"{}\"", escape_percent_for_cmd(effective_cwd)));
+            cwd_fixup_command = Some(format!(
+                "pushd \"{}\"",
+                escape_percent_for_cmd(effective_cwd)
+            ));
             effective_cwd = home;
         } else if is_powershell_shell(shell_name) && effective_cwd.contains(['[', ']']) {
             let escaped = escape_for_powershell_single_quoted(effective_cwd);

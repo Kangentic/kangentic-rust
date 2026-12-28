@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 use super::{Step, json as answer, load, steps};
 use crate::timers::{Clock, ManualClock, Timers};
 use crate::{
-    EngineState, InterruptHost, PlanApprovalGate, PlanApprovalHost, PtyActivityHost, PtyActivityTracker,
-    TurnEngine, UserInterruptCoordinator, UserInterruptReason,
+    EngineState, InterruptHost, PlanApprovalGate, PlanApprovalHost, PtyActivityHost,
+    PtyActivityTracker, TurnEngine, UserInterruptCoordinator, UserInterruptReason,
 };
 
 /// The owner of the part under test: facts a script sets, and the calls the part made back.
@@ -29,7 +29,9 @@ impl Owner {
 
     /// Notes a call with the time it came at.
     fn call(&self, mut call: Value) {
-        call.as_array_mut().unwrap().push(json!(self.clock.now_ms()));
+        call.as_array_mut()
+            .unwrap()
+            .push(json!(self.clock.now_ms()));
         self.calls.borrow_mut().push(call);
     }
 }
@@ -118,7 +120,10 @@ fn assert_waiting_scripts<Target>(
                         Value::Null
                     }
                     "set" => {
-                        owner.facts.borrow_mut().insert(step.text(0), step.argument(1));
+                        owner
+                            .facts
+                            .borrow_mut()
+                            .insert(step.text(0), step.argument(1));
                         Value::Null
                     }
                     _ => run(&target, &owner, step),

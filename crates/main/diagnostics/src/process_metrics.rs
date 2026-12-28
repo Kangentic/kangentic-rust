@@ -2,8 +2,8 @@
 
 use kangentic_agent_common::Platform;
 use kangentic_shared_types::{
-    DescriptorReading, Number, ProcessMetrics, ProcessMetricsMain, ProcessMetricsMainDescriptorTable,
-    ProcessMetricsProcess, ProcessMetricsVersions,
+    DescriptorReading, Number, ProcessMetrics, ProcessMetricsMain,
+    ProcessMetricsMainDescriptorTable, ProcessMetricsProcess, ProcessMetricsVersions,
 };
 
 use crate::clock::{MeasuringClock, iso_string};

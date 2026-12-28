@@ -1,7 +1,9 @@
 //! The properties of a Markdown node as the attributes React writes for them.
 
 use dioxus::core::{Attribute, AttributeValue};
-use kangentic_ui_utils_text::markdown_document_pipeline::{Element as Node, ListItem, PropertyValue};
+use kangentic_ui_utils_text::markdown_document_pipeline::{
+    Element as Node, ListItem, PropertyValue,
+};
 
 /// How React writes a value of a property.
 #[derive(Clone, Copy, PartialEq)]

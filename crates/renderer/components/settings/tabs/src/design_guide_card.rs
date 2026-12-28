@@ -25,7 +25,10 @@ pub(crate) fn age_of(app: &StatsAccountsApp, at: &str) -> String {
 }
 
 #[component]
-pub fn DesignGuideCard(artifacts: Option<ArtifactsConfig>, onsave: Callback<DesignGuideEdit>) -> Element {
+pub fn DesignGuideCard(
+    artifacts: Option<ArtifactsConfig>,
+    onsave: Callback<DesignGuideEdit>,
+) -> Element {
     let app = use_stats_accounts_app();
     let mut expanded = use_signal(|| false);
     let mut confirm_reset = use_signal(|| false);
@@ -37,7 +40,10 @@ pub fn DesignGuideCard(artifacts: Option<ArtifactsConfig>, onsave: Callback<Desi
     let summary = if count == 0 {
         t!("No changes")
     } else {
-        t!("{count, plural, one {# change} other {# changes}}", count = count)
+        t!(
+            "{count, plural, one {# change} other {# changes}}",
+            count = count
+        )
     };
     let age = latest.map(|latest| age_of(&app, latest));
     rsx! {

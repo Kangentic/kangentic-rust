@@ -67,7 +67,8 @@ impl DiffSubscriptionRegistry {
         let paths: Vec<String> = self.entries.keys().cloned().collect();
         for path in paths {
             let is_released = self.entries.get_mut(&path).is_some_and(|entry| {
-                entry.refs_by_sender.shift_remove(&sender).is_some() && entry.refs_by_sender.is_empty()
+                entry.refs_by_sender.shift_remove(&sender).is_some()
+                    && entry.refs_by_sender.is_empty()
             });
             if is_released {
                 self.release_path(&path);
@@ -105,7 +106,8 @@ mod tests {
             let (note, path) = (note.clone(), path.to_owned());
             Box::new(move || note("teardown", &path)) as Teardown
         };
-        let registry = DiffSubscriptionRegistry::new(subscribe, move |path| released("released", path));
+        let registry =
+            DiffSubscriptionRegistry::new(subscribe, move |path| released("released", path));
         (registry, move || std::mem::take(&mut *did.lock().unwrap()))
     }
 

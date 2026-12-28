@@ -5,7 +5,9 @@ use kangentic_i18n::t;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::overlay_popover::OverlayPopover;
 use kangentic_ui_common::page::{self, use_element_ref};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverVertical, use_popover_position};
+use kangentic_ui_common::popover_position::{
+    PopoverOptions, PopoverVertical, use_popover_position,
+};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{INFO, PLUS};

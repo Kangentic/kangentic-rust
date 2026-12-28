@@ -107,7 +107,11 @@ pub fn run(dry_run: bool, only_here: bool) -> Result<ExitCode, AppError> {
 }
 
 fn ended(all: Freed, dry_run: bool) -> ExitCode {
-    let did = if dry_run { "Would give back" } else { "Gave back" };
+    let did = if dry_run {
+        "Would give back"
+    } else {
+        "Gave back"
+    };
     println!("{did} {} GB.", gigabytes(all.bytes));
     ExitCode::SUCCESS
 }
@@ -169,7 +173,10 @@ impl Checkouts {
     }
 
     fn read(list: &str) -> Self {
-        let words = |start: &'static str| list.lines().filter_map(move |line| line.strip_prefix(start));
+        let words = |start: &'static str| {
+            list.lines()
+                .filter_map(move |line| line.strip_prefix(start))
+        };
         Self {
             // Git writes `/` on Windows too.
             folders: words("worktree ")
@@ -197,7 +204,9 @@ fn worked_on(checkout: &Path, main: &str) -> Option<BTreeSet<String>> {
         saved.is_ok_and(|saved| !is_older(saved, now, WORKED_ON))
     };
     let files = changed.lines().chain(new.lines()).filter(was_saved_lately);
-    let folders: BTreeSet<&str> = files.filter_map(|file| folder_of_crate(checkout, file)).collect();
+    let folders: BTreeSet<&str> = files
+        .filter_map(|file| folder_of_crate(checkout, file))
+        .collect();
     Some(
         folders
             .into_iter()
@@ -210,7 +219,12 @@ fn worked_on(checkout: &Path, main: &str) -> Option<BTreeSet<String>> {
 fn folder_of_crate<'a>(checkout: &Path, file: &'a str) -> Option<&'a str> {
     let (mut folder, mut name) = file.strip_prefix("crates/")?.rsplit_once('/')?;
     let is_manifest = name == "Cargo.toml";
-    while !checkout.join("crates").join(folder).join("Cargo.toml").is_file() {
+    while !checkout
+        .join("crates")
+        .join(folder)
+        .join("Cargo.toml")
+        .is_file()
+    {
         (folder, name) = folder.rsplit_once('/')?;
     }
     (!is_manifest || name != "Cargo.toml").then_some(folder)
@@ -220,12 +234,17 @@ fn name_of_crate(checkout: &Path, folder: &str) -> Option<String> {
     let manifest = checkout.join("crates").join(folder).join("Cargo.toml");
     let manifest = fs::read_to_string(manifest).ok()?;
     // The name of the package stands before every other one.
-    let name = manifest.lines().find_map(|line| line.strip_prefix("name = \""))?;
+    let name = manifest
+        .lines()
+        .find_map(|line| line.strip_prefix("name = \""))?;
     Some(name.split('"').next()?.replace('-', "_"))
 }
 
 fn git(checkout: &Path, arguments: &[&str]) -> Option<String> {
-    let answer = plain(Path::new("git"), checkout).args(arguments).output().ok()?;
+    let answer = plain(Path::new("git"), checkout)
+        .args(arguments)
+        .output()
+        .ok()?;
     answer
         .status
         .success()

@@ -9,13 +9,15 @@ use kangentic_shared_domain::js::{is_space, trim};
 use kangentic_shared_types::Number;
 
 use super::{
-    HeldRemoteSession, HeldSessionKind, HostPhase, HostState, LinkGoal, PROGRAM_UPDATE_STEP_ERROR_NAME,
-    ProgramUpdateStage, Release, Restartability, StillEligible, SuspendOutcome, SuspendedSet, TerminalEnd,
-    Updater, older_version,
+    HeldRemoteSession, HeldSessionKind, HostPhase, HostState, LinkGoal,
+    PROGRAM_UPDATE_STEP_ERROR_NAME, ProgramUpdateStage, Release, Restartability, StillEligible,
+    SuspendOutcome, SuspendedSet, TerminalEnd, Updater, older_version,
 };
 use crate::error::{HostError, Result};
 use crate::host_transfer::command;
-use crate::program_update_scripts::{LIST_CHILDREN_SCRIPT, STOP_DAEMON_SCRIPT, WAIT_FOR_EXIT_SCRIPT};
+use crate::program_update_scripts::{
+    LIST_CHILDREN_SCRIPT, STOP_DAEMON_SCRIPT, WAIT_FOR_EXIT_SCRIPT,
+};
 use crate::{lock, short_id};
 
 const SCRIPT_TIMEOUT_MS: f64 = 20_000.0;
@@ -112,7 +114,12 @@ impl Swap {
     async fn resume(&mut self) {
         if !self.suspended.is_empty() {
             self.updater
-                .resume_suspended(&self.host_id, &self.host, &mut self.suspended, self.started_at)
+                .resume_suspended(
+                    &self.host_id,
+                    &self.host,
+                    &mut self.suspended,
+                    self.started_at,
+                )
                 .await;
         }
     }
@@ -131,7 +138,8 @@ impl Swap {
         let SwapFailure { error, stage } = failure;
         if self.is_still_ours() {
             let ran_for = self.updater.elapsed_since(self.started_at);
-            self.updater.report(&error, stage.unwrap_or(self.stage), ran_for);
+            self.updater
+                .report(&error, stage.unwrap_or(self.stage), ran_for);
         }
         self.log(&format!(
             "the program update of host {} stopped at {}: {}",
@@ -155,7 +163,10 @@ impl Swap {
             return Ok(());
         };
         let snapshot = deps.host.snapshot(&self.host_id).await?;
-        if !self.updater.holds_every_live_session(&self.host_id, &snapshot) {
+        if !self
+            .updater
+            .holds_every_live_session(&self.host_id, &snapshot)
+        {
             self.log(&format!(
                 "host {} runs a terminal this app does not hold; its program update waits for a remote project's next cold open",
                 self.short_id()
@@ -178,7 +189,10 @@ impl Swap {
 
         self.stage = ProgramUpdateStage::Stop;
         if !self.is_still_ours() {
-            return Err(step_failed(self.stage, "the host was removed before the stop"));
+            return Err(step_failed(
+                self.stage,
+                "the host was removed before the stop",
+            ));
         }
         let before = self.updater.link_of(&self.host_id);
         self.stop_program(&snapshot, &old_version).await?;
@@ -202,12 +216,19 @@ impl Swap {
             ));
         }
         if new_info.version != app_version {
-            return Err(step_failed(self.stage, "the link came back to another version"));
+            return Err(step_failed(
+                self.stage,
+                "the link came back to another version",
+            ));
         }
         self.release_starts();
 
         self.stage = ProgramUpdateStage::Resume;
-        let how = if self.suspended.is_empty() { "idle" } else { "busy" };
+        let how = if self.suspended.is_empty() {
+            "idle"
+        } else {
+            "busy"
+        };
         self.resume().await;
         self.updater.set_phase(&self.host, HostPhase::Done);
         let first_connected_at = lock(&self.host.progress).first_connected_at;
@@ -227,7 +248,10 @@ impl Swap {
 
     /// Stops every session on the host and waits until nothing runs there. `false` when one was in a turn after
     /// all, and the swap waits again.
-    async fn stop_agents(&mut self, snapshot: &HelperSnapshot) -> std::result::Result<bool, SwapFailure> {
+    async fn stop_agents(
+        &mut self,
+        snapshot: &HelperSnapshot,
+    ) -> std::result::Result<bool, SwapFailure> {
         let held = self.updater.deps.sessions.held_sessions(&self.host_id);
         if !self.is_everyone_still_idle(&held).await? {
             self.log(&format!(
@@ -332,7 +356,11 @@ impl Swap {
     }
 
     async fn run_script(&self, request: HostCommandRequest) -> Result<HostCommandResult> {
-        self.updater.deps.host.run_command(&self.host_id, request).await
+        self.updater
+            .deps
+            .host
+            .run_command(&self.host_id, request)
+            .await
     }
 
     /// The agents under these shells. `None` when the host could not say.
@@ -346,7 +374,10 @@ impl Swap {
         if result.code != Some(0) {
             return None;
         }
-        let words = result.stdout.split(is_space).filter_map(|word| word.parse().ok());
+        let words = result
+            .stdout
+            .split(is_space)
+            .filter_map(|word| word.parse().ok());
         Some(words.filter(|pid| is_safe_pid(*pid)).collect())
     }
 
@@ -425,7 +456,10 @@ impl Swap {
             .await?;
         if result.code != Some(0) || !result.stdout.contains("kangentic-stop:scheduled") {
             // The original means to say "no answer" for an empty one, and says nothing between the brackets.
-            let last = trim(&result.stdout).rsplit(is_space).next().unwrap_or_default();
+            let last = trim(&result.stdout)
+                .rsplit(is_space)
+                .next()
+                .unwrap_or_default();
             return failed(format!("the stop was refused ({last})"));
         }
         Ok(())

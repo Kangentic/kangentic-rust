@@ -11,8 +11,8 @@ use super::claude::{settings_change, spawn_options};
 use super::facts::keys;
 use super::run::{ready, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature, PromptDelivery,
-    SettingsChangeSpec, SpawnCommandOptions,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature,
+    PromptDelivery, SettingsChangeSpec, SpawnCommandOptions,
 };
 
 pub struct OllamaAgent {
@@ -82,7 +82,11 @@ impl AgentAdapter for OllamaAgent {
         Some(OllamaAdapter::live_telemetry_unsupported())
     }
 
-    fn discover_capabilities(&self, cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
         waits(async move { adapter.discover_capabilities(&cli_path).await })
     }
@@ -118,7 +122,13 @@ impl AgentAdapter for OllamaAgent {
         Some(runs_on(async move {
             let (model, effort) = (request.model.as_deref(), request.effort.as_deref());
             adapter
-                .answer_from_context(request.prompt, &request.cli_path, &request.cwd, model, effort)
+                .answer_from_context(
+                    request.prompt,
+                    &request.cli_path,
+                    &request.cwd,
+                    model,
+                    effort,
+                )
                 .await
         }))
     }

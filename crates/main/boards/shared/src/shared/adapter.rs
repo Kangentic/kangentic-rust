@@ -6,8 +6,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_shared_types::{
-    ExternalSource, FileAttachmentRef, ImportCheckCliResult, ImportExecuteInputIssue, ImportFetchInput,
-    ImportFetchResult, ImportSourceScopeKind,
+    ExternalSource, FileAttachmentRef, ImportCheckCliResult, ImportExecuteInputIssue,
+    ImportFetchInput, ImportFetchResult, ImportSourceScopeKind,
 };
 
 use super::in_order::blocking;
@@ -154,7 +154,10 @@ pub trait BoardAdapter: Send + Sync {
     }
 
     /// Whether the service is set up.
-    async fn check_prerequisites(&self, repository: Option<&str>) -> Result<PrerequisiteResult, BoardError>;
+    async fn check_prerequisites(
+        &self,
+        repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError>;
 
     /// The same, for the import dialog.
     async fn check_cli(
@@ -213,7 +216,10 @@ pub trait BoardAdapter: Send + Sync {
     }
 
     /// The name the service has for a source.
-    fn resolve_label<'call>(&'call self, _repository: &'call str) -> Supported<'call, Option<String>> {
+    fn resolve_label<'call>(
+        &'call self,
+        _repository: &'call str,
+    ) -> Supported<'call, Option<String>> {
         None
     }
 
@@ -223,7 +229,10 @@ pub trait BoardAdapter: Send + Sync {
     }
 
     /// Looks up one linked issue.
-    fn get_issue<'call>(&'call self, _link: &'call ParsedIssueLink) -> Supported<'call, IssueLookupResult> {
+    fn get_issue<'call>(
+        &'call self,
+        _link: &'call ParsedIssueLink,
+    ) -> Supported<'call, IssueLookupResult> {
         None
     }
 }

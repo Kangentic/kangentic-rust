@@ -11,8 +11,8 @@ use tokio::time::sleep;
 use super::ssh_run::SshTarget;
 use crate::connection::{Connection, StreamEvent};
 use crate::process::{
-    ProgramEnv, ProgramEvent, ProgramExit, ProgramInput, ProgramStarter, ProgramStop, ProgramWriter,
-    RunningProgram, StopMode,
+    ProgramEnv, ProgramEvent, ProgramExit, ProgramInput, ProgramStarter, ProgramStop,
+    ProgramWriter, RunningProgram, StopMode,
 };
 use crate::protocol::resume_endpoint::LinkStream;
 use crate::text::Complaints;
@@ -36,7 +36,8 @@ pub fn open_ssh_stream(
     let (events, input) = mpsc::channel(UNREAD_EVENTS);
     let runtime = Handle::current();
     let cut = Arc::new(Cut::default());
-    let started = programs.start(target.start(target.args_for(remote_command), env, ProgramInput::Written));
+    let started =
+        programs.start(target.start(target.args_for(remote_command), env, ProgramInput::Written));
     let (writer, stop) = match started {
         Ok(program) => {
             let kept = (program.input.clone(), Some(Arc::clone(&program.stop)));

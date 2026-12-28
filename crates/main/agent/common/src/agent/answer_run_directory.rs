@@ -141,7 +141,8 @@ impl AnswerDirectories {
         let (files, prefix) = (Arc::clone(&self.files), format!("{directory}-"));
         let (kept, key) = (Arc::clone(&self.fallback_homes), directory.to_owned());
         let home = share(async move {
-            let made = blocking(move || files.real_path(&files.create_temp_directory(&prefix)?)).await;
+            let made =
+                blocking(move || files.real_path(&files.create_temp_directory(&prefix)?)).await;
             if made.is_err() {
                 // Here and not at the caller, which may have stopped waiting. The next call tries again.
                 lock(&kept).remove(&key);
@@ -202,7 +203,11 @@ impl AnswerDirectories {
         let mut delay = REMOVE_RETRY_DELAY;
         for _ in 0..REMOVE_RETRIES {
             let removed = directory.clone();
-            if self.disk(move |files| files.remove_tree(&removed)).await.is_ok() {
+            if self
+                .disk(move |files| files.remove_tree(&removed))
+                .await
+                .is_ok()
+            {
                 return answer;
             }
             tokio::time::sleep(delay).await;
@@ -349,7 +354,9 @@ mod tests {
     async fn tries_again_when_no_other_home_could_be_made() {
         let files = disk();
         files.act_as(1000);
-        files.create_directories("/tmp/kangentic-ask-home-1000").unwrap();
+        files
+            .create_directories("/tmp/kangentic-ask-home-1000")
+            .unwrap();
         files.set_owner("/tmp/kangentic-ask-home-1000", 1, 0o700);
         let homes = directories(&files, Some(1000), "/tmp");
         files.refuse_temp_directories(1);
@@ -367,7 +374,11 @@ mod tests {
     #[tokio::test]
     async fn sweeps_only_old_run_folders_of_this_user() {
         let files = disk();
-        for (name, owner) in [("answer-old", 1000), ("answer-theirs", 1), ("ask-home", 1000)] {
+        for (name, owner) in [
+            ("answer-old", 1000),
+            ("answer-theirs", 1),
+            ("ask-home", 1000),
+        ] {
             let path = format!("/tmp/kangentic-{name}");
             files.create_directories(&path).unwrap();
             files.set_owner(&path, owner, 0o700);
@@ -392,7 +403,13 @@ mod tests {
         let root = folder.path().to_str().unwrap();
         let clock = Arc::new(crate::clock::SystemClock);
         let user = crate::files::current_user_id();
-        let homes = AnswerDirectories::new(Arc::new(SystemFiles), clock, Platform::current(), user, root);
+        let homes = AnswerDirectories::new(
+            Arc::new(SystemFiles),
+            clock,
+            Platform::current(),
+            user,
+            root,
+        );
         for fails in [false, true] {
             let answer: Result<bool, AnswerDirectoryError> = homes
                 .with_answer_run_directory(|directory| async move {

@@ -7,7 +7,11 @@ pub const SCREEN_DOCK_EDGE_PX: f64 = 6.0;
 
 /// The edge the pointer is at. The top one wins in a corner.
 #[must_use]
-pub fn detect_screen_dock_edge(pointer_x: f64, pointer_y: f64, overlay: ContainerSize) -> Option<SnapEdge> {
+pub fn detect_screen_dock_edge(
+    pointer_x: f64,
+    pointer_y: f64,
+    overlay: ContainerSize,
+) -> Option<SnapEdge> {
     if pointer_y <= SCREEN_DOCK_EDGE_PX {
         Some(SnapEdge::Maximize)
     } else if pointer_x <= SCREEN_DOCK_EDGE_PX {

@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::{self, UnboundedSender};
 
 use super::{
-    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError, SignalTarget,
-    SpawnOptions,
+    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError,
+    SignalTarget, SpawnOptions,
 };
 use crate::lock;
 

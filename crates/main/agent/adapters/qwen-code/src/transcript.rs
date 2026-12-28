@@ -6,8 +6,8 @@ use std::sync::LazyLock;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::{
     JsonlHistory, JsonlLine, JsonlWindowOptions, TranscriptPageRead, TranscriptPageReadRequest,
-    count_newlines_before, jsonl_earlier_history, prepend_truncation_marker, read_jsonl_history_page,
-    read_jsonl_window, split_jsonl_lines, stamp_origin,
+    count_newlines_before, jsonl_earlier_history, prepend_truncation_marker,
+    read_jsonl_history_page, read_jsonl_window, split_jsonl_lines, stamp_origin,
 };
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_types::{
@@ -137,7 +137,10 @@ impl LineReader<'_> {
                         uuid,
                         ts,
                         ts_precision: None,
-                        model: record.get("model").and_then(Value::as_str).map(str::to_owned),
+                        model: record
+                            .get("model")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned),
                         agent_name: None,
                         usage: turn_usage(record.get("usageMetadata")),
                         blocks,
@@ -151,7 +154,12 @@ impl LineReader<'_> {
 }
 
 /// Adds the answers of tools among the parts, and gives the text of the others.
-fn read_user_parts(parts: &[Value], uuid: &str, ts: Number, entries: &mut Vec<TranscriptEntry>) -> String {
+fn read_user_parts(
+    parts: &[Value],
+    uuid: &str,
+    ts: Number,
+    entries: &mut Vec<TranscriptEntry>,
+) -> String {
     let mut text = String::new();
     for part in parts.iter().filter_map(Value::as_object) {
         if let Some(Value::Object(response)) = part.get("functionResponse") {
@@ -226,9 +234,18 @@ pub fn parse_transcript(
         now_ms,
     };
     let first_line = line_number(window.omitted_line_count);
-    let entries = reader.read(&split_jsonl_lines(&window.text, window.start_byte, first_line));
+    let entries = reader.read(&split_jsonl_lines(
+        &window.text,
+        window.start_byte,
+        first_line,
+    ));
     let history = jsonl_earlier_history(agent_session_id, &window, UUIDS_NUMBER_LINES);
-    prepend_truncation_marker(entries, window.omitted_bytes, window.total_bytes, Some(&history))
+    prepend_truncation_marker(
+        entries,
+        window.omitted_bytes,
+        window.total_bytes,
+        Some(&history),
+    )
 }
 
 /// `parseQwenTranscriptWindow(agentSessionId, filePath, startByte, maxBytes)`: the next part of a conversation.
@@ -252,7 +269,8 @@ pub fn parse_transcript_window(
     };
     let window = read_jsonl_window(disk, path, options);
     let mut lines = split_jsonl_lines(&window.text, window.start_byte, Some(0));
-    let has_no_id = |line: &JsonlLine<'_>| !line.text.is_empty() && !STARTS_WITH_ID.is_match(line.text);
+    let has_no_id =
+        |line: &JsonlLine<'_>| !line.text.is_empty() && !STARTS_WITH_ID.is_match(line.text);
     if lines.iter().any(has_no_id) {
         let first_line = line_number(count_newlines_before(disk, path, window.start_byte));
         lines = split_jsonl_lines(&window.text, window.start_byte, first_line);
@@ -297,10 +315,17 @@ pub fn read_transcript_page(
 #[must_use]
 pub fn parse_session_history(content: &str) -> SessionHistoryParseResult {
     let mut records = content.rsplit('\n').filter_map(js::parse_object);
-    let is_answer =
-        |record: &Map<String, Value>| record.get("type").and_then(Value::as_str) == Some("assistant");
+    let is_answer = |record: &Map<String, Value>| {
+        record.get("type").and_then(Value::as_str) == Some("assistant")
+    };
     let usage = records.find(is_answer).map(|answer| {
-        let count = |name: &str| js::number(answer.get("usageMetadata").and_then(|usage| usage.get(name)));
+        let count = |name: &str| {
+            js::number(
+                answer
+                    .get("usageMetadata")
+                    .and_then(|usage| usage.get(name)),
+            )
+        };
         let input = count("promptTokenCount").unwrap_or(0.0);
         let window = js::number(answer.get("contextWindowSize")).unwrap_or(0.0);
         let used = if window > 0.0 {

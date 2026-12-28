@@ -4,7 +4,8 @@ use dioxus::prelude::*;
 use kangentic_i18n::{Message, msg, t};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    BoardConnectPrefill, ExternalSource, ImportSource, ImportSourceScopeKind, JiraAuthStatusReason, OrUnknown,
+    BoardConnectPrefill, ExternalSource, ImportSource, ImportSourceScopeKind, JiraAuthStatusReason,
+    OrUnknown,
 };
 use kangentic_ui_common::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_kit::Icon;
@@ -19,8 +20,8 @@ use crate::gitlab::GitLabConnectDialog;
 use crate::jira::JiraConnectDialog;
 use crate::linear::{LinearSetupDialog, LinearTeamPicker};
 use crate::messages::{
-    AskAsanaAuthStatus, AskBitbucketAuthStatus, AskGitLabAuthStatus, AskJiraAuthStatus, AskLinearAuthStatus,
-    AskTrelloAuthStatus,
+    AskAsanaAuthStatus, AskBitbucketAuthStatus, AskGitLabAuthStatus, AskJiraAuthStatus,
+    AskLinearAuthStatus, AskTrelloAuthStatus,
 };
 use crate::trello::trello_board_picker::TrelloBoardPicker;
 use crate::trello::trello_setup_dialog::TrelloSetupDialog;
@@ -352,7 +353,9 @@ pub static PROVIDERS: [Provider; 10] = [
             },
             SourceTypeOption {
                 placeholder: Some("https://github.com/orgs/owner/projects/1"),
-                hint: Some(msg!("Paste the full URL to your GitHub Project", context: "import source type")),
+                hint: Some(
+                    msg!("Paste the full URL to your GitHub Project", context: "import source type"),
+                ),
                 icon: Some(ProviderMark::new(MarkShape::SquareKanban, 16.0)),
                 ..SourceTypeOption::new(
                     ExternalSource::GithubProjects,
@@ -409,7 +412,9 @@ pub static PROVIDERS: [Provider; 10] = [
             ..ProviderAuth::new(SignInKind::Jira)
         }),
         &[SourceTypeOption {
-            placeholder: Some("https://your-site.atlassian.net/jira/software/projects/ENG/boards/12"),
+            placeholder: Some(
+                "https://your-site.atlassian.net/jira/software/projects/ENG/boards/12",
+            ),
             hint: Some(msg!("Paste a Jira link, or type JQL.", context: "import source type")),
             icon: Some(ProviderMark::platform("jira", 16.0)),
             ..SourceTypeOption::new(
@@ -426,7 +431,9 @@ pub static PROVIDERS: [Provider; 10] = [
         Some(ProviderAuth::new(SignInKind::Linear)),
         &[SourceTypeOption {
             placeholder: Some("https://linear.app/acme/team/ENG/all"),
-            hint: Some(msg!("Paste the URL of any page in your Linear team.", context: "import source type")),
+            hint: Some(
+                msg!("Paste the URL of any page in your Linear team.", context: "import source type"),
+            ),
             icon: Some(ProviderMark::platform("linear", 16.0)),
             picker: Some(SourcePicker::LinearTeam),
             ..SourceTypeOption::new(
@@ -447,7 +454,9 @@ pub static PROVIDERS: [Provider; 10] = [
         }),
         &[SourceTypeOption {
             placeholder: Some("https://gitlab.com/acme/web"),
-            hint: Some(msg!("Paste a GitLab project, group or board link.", context: "import source type")),
+            hint: Some(
+                msg!("Paste a GitLab project, group or board link.", context: "import source type"),
+            ),
             icon: Some(ProviderMark::platform("gitlab", 16.0)),
             ..SourceTypeOption::new(
                 ExternalSource::Gitlab,
@@ -547,7 +556,9 @@ pub static PROVIDERS: [Provider; 10] = [
 ];
 
 /// The provider and the kind of a source. Nothing for one a newer version saved.
-fn find_source(source: &OrUnknown<ExternalSource>) -> Option<(&'static Provider, &'static SourceTypeOption)> {
+fn find_source(
+    source: &OrUnknown<ExternalSource>,
+) -> Option<(&'static Provider, &'static SourceTypeOption)> {
     let source = source.known()?;
     PROVIDERS.iter().find_map(|provider| {
         let mut source_types = provider.source_types.iter();
@@ -557,7 +568,9 @@ fn find_source(source: &OrUnknown<ExternalSource>) -> Option<(&'static Provider,
 }
 
 #[must_use]
-pub fn get_source_type_option(source: &OrUnknown<ExternalSource>) -> Option<&'static SourceTypeOption> {
+pub fn get_source_type_option(
+    source: &OrUnknown<ExternalSource>,
+) -> Option<&'static SourceTypeOption> {
     find_source(source).map(|(_, source_type)| source_type)
 }
 
@@ -623,7 +636,9 @@ pub fn get_saved_source_label(source: &ImportSource) -> String {
 
 /// The mark of a source. GitHub's stands in for a source nobody here knows.
 pub fn get_source_icon(source: &OrUnknown<ExternalSource>, size: Option<f64>) -> Element {
-    let icon = &get_provider_for_source(source).unwrap_or(&PROVIDERS[0]).icon;
+    let icon = &get_provider_for_source(source)
+        .unwrap_or(&PROVIDERS[0])
+        .icon;
     icon.draw_sized(size.unwrap_or(icon.size))
 }
 

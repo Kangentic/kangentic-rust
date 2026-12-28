@@ -8,9 +8,12 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::terminal::native_terminal_defaults;
 use kangentic_shared_types::{
-    AppConfig, Number, ShellGetAvailableResultItem, TerminalColorOverrides, TerminalCursorStyle, ThemeMode,
+    AppConfig, Number, ShellGetAvailableResultItem, TerminalColorOverrides, TerminalCursorStyle,
+    ThemeMode,
 };
-use kangentic_ui_backlog::manage_labels::color_picker_popover::{ColorPickerPopover, PRESET_COLORS};
+use kangentic_ui_backlog::manage_labels::color_picker_popover::{
+    ColorPickerPopover, PRESET_COLORS,
+};
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_common::pill::{Pill, PillSize, Trans};
 use kangentic_ui_common::tooltip::Tooltip;
@@ -90,7 +93,10 @@ pub fn presets_with_default_first(default_color: &str, theme_match_color: &str) 
     let (first, rest) = if theme_match_color == default_color {
         (vec![default_color], &PRESET_COLORS[..last])
     } else {
-        (vec![default_color, theme_match_color], &PRESET_COLORS[1..last])
+        (
+            vec![default_color, theme_match_color],
+            &PRESET_COLORS[1..last],
+        )
     };
     let presets = first.into_iter().chain(rest.iter().copied());
     presets.map(str::to_owned).collect()
@@ -171,10 +177,12 @@ fn FontSizeField(value: f64, default_size: f64, oncommit: EventHandler<f64>) -> 
     // What stood in the field when it was left. React writes no number over a text that says the same one, such as `014`.
     let left = use_hook(|| Rc::new(RefCell::new(None::<String>)));
     let redraw = use_hook(schedule_update);
-    let range_message_id: Rc<str> = use_hook(|| format!("font-size-range-{}", current_scope_id().0).into());
+    let range_message_id: Rc<str> =
+        use_hook(|| format!("font-size-range-{}", current_scope_id().0).into());
     // A setting that changed from outside ends the draft.
     draft.borrow_mut().take_if(|draft| {
-        !is_at(draft.seen_value, value) && !draft.pending_values.iter().any(|size| is_at(*size, value))
+        !is_at(draft.seen_value, value)
+            && !draft.pending_values.iter().any(|size| is_at(*size, value))
     });
     left.borrow_mut()
         .take_if(|text| !text.parse().is_ok_and(|size| is_at(size, value)));
@@ -189,7 +197,9 @@ fn FontSizeField(value: f64, default_size: f64, oncommit: EventHandler<f64>) -> 
             let text = event.value();
             let committed = size_in_range(&text);
             let in_flight = draft.borrow_mut().take();
-            let mut pending_values = in_flight.map(|draft| draft.pending_values).unwrap_or_default();
+            let mut pending_values = in_flight
+                .map(|draft| draft.pending_values)
+                .unwrap_or_default();
             // What the settings have passed does not come any more.
             if let Some(settled) = pending_values.iter().position(|size| is_at(*size, value)) {
                 pending_values.drain(..settled);
@@ -371,7 +381,10 @@ mod tests {
         let same = presets_with_default_first("#e4e4e7", "#e4e4e7");
         assert_eq!(same, [&["#e4e4e7"], &PRESET_COLORS[..last]].concat());
         let two = presets_with_default_first("#0c0c0c", "#18181b");
-        assert_eq!(two, [&["#0c0c0c", "#18181b"], &PRESET_COLORS[1..last]].concat());
+        assert_eq!(
+            two,
+            [&["#0c0c0c", "#18181b"], &PRESET_COLORS[1..last]].concat()
+        );
         for presets in [same, two] {
             assert_eq!(presets.len(), PRESET_COLORS.len());
             assert_eq!(presets.iter().collect::<HashSet<_>>().len(), presets.len());

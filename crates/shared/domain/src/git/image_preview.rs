@@ -21,7 +21,9 @@ const GIT_LFS_POINTER_MAX_BYTES: usize = 1024;
 pub fn image_mime_type_for_path(file_path: &str) -> Option<&'static str> {
     let base_name = file_path.rsplit(['/', '\\']).next()?;
     // A name that starts with its only dot has no extension.
-    let (_, extension) = base_name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty())?;
+    let (_, extension) = base_name
+        .rsplit_once('.')
+        .filter(|(stem, _)| !stem.is_empty())?;
     match extension.to_lowercase().as_str() {
         "png" => Some("image/png"),
         "jpg" | "jpeg" => Some("image/jpeg"),

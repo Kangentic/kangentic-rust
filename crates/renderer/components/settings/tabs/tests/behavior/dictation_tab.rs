@@ -38,7 +38,8 @@ fn best(installed: &[&str]) -> Value {
 
 fn model(id: &str) -> Value {
     let info = recorded("custom");
-    let lists = ["liveModels", "finalModels"].map(|list| info[list].as_array().cloned().expect("models"));
+    let lists =
+        ["liveModels", "finalModels"].map(|list| info[list].as_array().cloned().expect("models"));
     let mut models = lists.into_iter().flatten();
     models
         .find(|model| model["id"] == id)
@@ -46,7 +47,10 @@ fn model(id: &str) -> Value {
 }
 
 fn name(id: &str) -> String {
-    model(id)["displayName"].as_str().expect("a name").to_owned()
+    model(id)["displayName"]
+        .as_str()
+        .expect("a name")
+        .to_owned()
 }
 
 fn ready_text(id: &str) -> String {
@@ -76,7 +80,8 @@ fn chosen(page: &TabPage, name: &str) -> String {
 
 fn licenses(page: &TabPage) -> Vec<String> {
     let elements = page.elements().into_iter();
-    let links = elements.filter(|element| element.attribute("data-testid") == Some("dictation-license-link"));
+    let links = elements
+        .filter(|element| element.attribute("data-testid") == Some("dictation-license-link"));
     links.map(|link| link.text).collect()
 }
 
@@ -108,7 +113,11 @@ fn downloading(page: &mut TabPage, id: &str, share: u32) {
 }
 
 fn has_class(page: &TabPage, name: &str, class: &str) -> bool {
-    let classes = page.get(name).attribute("class").unwrap_or_default().to_owned();
+    let classes = page
+        .get(name)
+        .attribute("class")
+        .unwrap_or_default()
+        .to_owned();
     classes.split(' ').any(|known| known == class)
 }
 
@@ -137,10 +146,16 @@ fn each_line_names_its_model_and_how_far_it_is() {
     assert_eq!(text(&page, REFINEMENT_VALUE), ready_text(PARAKEET));
     assert!(has_class(&page, REFINEMENT_VALUE, "text-fg-muted"));
     downloading(&mut page, PARAKEET, 42);
-    assert_eq!(text(&page, REFINEMENT_VALUE), format!("{}, 42%", name(PARAKEET)));
+    assert_eq!(
+        text(&page, REFINEMENT_VALUE),
+        format!("{}, 42%", name(PARAKEET))
+    );
     let bar = page.get("role=progressbar");
     assert_eq!(bar.attribute("aria-valuenow"), Some("42"));
-    assert_eq!(bar.attribute("aria-label"), Some("Refinement model downloaded"));
+    assert_eq!(
+        bar.attribute("aria-label"),
+        Some("Refinement model downloaded")
+    );
     assert!(page.find("role=progressbar@1").is_none());
 }
 
@@ -158,7 +173,10 @@ fn a_model_that_has_come_reads_ready_while_the_next_one_comes() {
     page.tabs().main.answers.replace(answers);
     downloading(&mut page, PARAKEET, 10);
     assert_eq!(asks_for_info(&page).len(), 1);
-    assert_eq!(text(&page, REFINEMENT_VALUE), format!("{}, 10%", name(PARAKEET)));
+    assert_eq!(
+        text(&page, REFINEMENT_VALUE),
+        format!("{}, 10%", name(PARAKEET))
+    );
     assert_eq!(text(&page, LIVE_VALUE), ready_text(NEMOTRON));
 }
 
@@ -246,7 +264,10 @@ fn a_language_in_custom_keeps_the_models_that_know_it() {
     } });
     for (settings, expected) in [
         (json!({ "liveModelId": PARAKEET, "modelId": "none" }), &kept),
-        (json!({ "liveModelId": PARAKEET, "engineMode": "remote" }), &kept),
+        (
+            json!({ "liveModelId": PARAKEET, "engineMode": "remote" }),
+            &kept,
+        ),
         (
             json!({ "liveModelId": NEMOTRON, "engineMode": "remote", "modelId": PARAKEET }),
             &light,
@@ -256,7 +277,10 @@ fn a_language_in_custom_keeps_the_models_that_know_it() {
             &light,
         ),
     ] {
-        let mut page = dictating(with(json!({ "mode": "custom" }), settings), recorded("custom"));
+        let mut page = dictating(
+            with(json!({ "mode": "custom" }), settings),
+            recorded("custom"),
+        );
         page.asked();
         page.choose(LANGUAGE_SELECT, "de");
         assert_eq!(written(&page), [saved(expected.clone())]);
@@ -299,13 +323,23 @@ fn custom_lists_the_most_accurate_model_first() {
             .iter()
             .map(|(id, _)| model(id)["accuracyRank"].as_u64())
             .collect();
-        assert!(ranks.is_sorted_by(|first, second| first >= second), "{ranks:?}");
+        assert!(
+            ranks.is_sorted_by(|first, second| first >= second),
+            "{ranks:?}"
+        );
         assert!(ranks.first() != ranks.last());
     }
-    let shown = options.iter().find(|(id, _)| id == NEMOTRON).expect("the model");
+    let shown = options
+        .iter()
+        .find(|(id, _)| id == NEMOTRON)
+        .expect("the model");
     let nemotron = model(NEMOTRON);
     let accuracy = nemotron["accuracyLabel"].as_str().expect("a word");
-    let expected = format!("{} - {accuracy} ({} MB)", name(NEMOTRON), nemotron["sizeMb"]);
+    let expected = format!(
+        "{} - {accuracy} ({} MB)",
+        name(NEMOTRON),
+        nemotron["sizeMb"]
+    );
     assert_eq!(shown.1, expected);
 }
 
@@ -403,7 +437,10 @@ fn the_share_of_a_download_is_a_whole_percent_up_to_100() {
             "modelId": NEMOTRON, "status": "downloading", "modelDownloadedBytes": bytes, "modelTotalBytes": total,
         });
         download(&mut page, progress);
-        assert_eq!(text(&page, LIVE_VALUE), format!("{}, {percent}%", name(NEMOTRON)));
+        assert_eq!(
+            text(&page, LIVE_VALUE),
+            format!("{}, {percent}%", name(NEMOTRON))
+        );
     }
 }
 
@@ -418,9 +455,9 @@ fn main_is_asked_again_when_a_download_ends() {
 
 #[test]
 fn the_cloud_shows_what_is_stored() {
-    let remote = json!({ "url": "https://speech.example.com/v1", "apiKey": "a-key", "model": "whisper" });
-    let settings =
-        json!({ "mode": "custom", "engineMode": "remote", "liveModelId": NEMOTRON, "remote": remote });
+    let remote =
+        json!({ "url": "https://speech.example.com/v1", "apiKey": "a-key", "model": "whisper" });
+    let settings = json!({ "mode": "custom", "engineMode": "remote", "liveModelId": NEMOTRON, "remote": remote });
     let page = dictating(settings, best(&[]));
     for (label, stored) in [
         ("endpoint", "https://speech.example.com/v1"),

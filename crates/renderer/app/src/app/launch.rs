@@ -47,7 +47,9 @@ fn load(app: &MainWindow) {
             previous_version: last_seen_version.clone(),
             running_version: running_version.unwrap_or_default().to_owned(),
         };
-        stores.updater.set(|state| state.finish_launch_check(result));
+        stores
+            .updater
+            .set(|state| state.finish_launch_check(result));
     });
 
     app.run_unhandled(stores.configs.load_agent_list(None));
@@ -66,12 +68,18 @@ fn load(app: &MainWindow) {
         // Who had projects before there was a Get started panel does not see it in them.
         if config.onboarded_project_ids.is_none() {
             let projects = stores.projects.get();
-            let ids: Vec<&String> = projects.projects.iter().map(|project| &project.id).collect();
+            let ids: Vec<&String> = projects
+                .projects
+                .iter()
+                .map(|project| &project.id)
+                .collect();
             let patch = Map::from_iter([("onboardedProjectIds".to_owned(), json!(ids))]);
             window.run_unhandled(stores.configs.update_config(ConfigPatch(patch)));
         }
         let view = json!(config.monitor);
-        stores.monitor.set(|state| state.hydrate_view(view.as_object()));
+        stores
+            .monitor
+            .set(|state| state.hydrate_view(view.as_object()));
         Ok(())
     });
 }
@@ -153,7 +161,10 @@ fn read_graphics(app: &MainWindow) {
         let status = match status.await {
             Ok(status) => status,
             Err(error) => {
-                tracing::warn!("[GPU-HEALTH] Could not read graphics status: {}", error.message);
+                tracing::warn!(
+                    "[GPU-HEALTH] Could not read graphics status: {}",
+                    error.message
+                );
                 return;
             }
         };

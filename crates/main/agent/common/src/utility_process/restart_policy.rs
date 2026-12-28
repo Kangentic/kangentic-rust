@@ -410,11 +410,19 @@ impl UtilityRestartPolicy {
         )
     }
 
-    fn report_latch(&self, record: &CrashRecord, crash_number: usize, crashes: &[Arc<CrashRecord>]) {
+    fn report_latch(
+        &self,
+        record: &CrashRecord,
+        crash_number: usize,
+        crashes: &[Arc<CrashRecord>],
+    ) {
         let mut context = self.report_context(record, crash_number);
         let crashes: Vec<String> = crashes
             .iter()
-            .map(|crash| self.telemetry.redact_event_text(&describe_crash_record(crash)))
+            .map(|crash| {
+                self.telemetry
+                    .redact_event_text(&describe_crash_record(crash))
+            })
             .collect();
         context.insert("crashes".to_owned(), json!(crashes));
         self.report(
@@ -547,7 +555,8 @@ impl UtilityRestartPolicy {
             ("cause".to_owned(), json!(record.detail.cause)),
             ("phase".to_owned(), json!(phase.as_str())),
         ]);
-        self.telemetry.track_event("utility_worker_crashed", properties);
+        self.telemetry
+            .track_event("utility_worker_crashed", properties);
     }
 }
 
@@ -567,7 +576,9 @@ fn describe_crash_for_people(record: &CrashRecord) -> String {
         (UtilityCrashCause::ForkFailed, _) => "failed to start".to_owned(),
         (UtilityCrashCause::ReadyTimeout, _) => "did not start in time".to_owned(),
         (UtilityCrashCause::RequestTimeout, None | Some("")) => "did not answer in time".to_owned(),
-        (UtilityCrashCause::RequestTimeout, Some(method)) => format!("did not answer {method} in time"),
+        (UtilityCrashCause::RequestTimeout, Some(method)) => {
+            format!("did not answer {method} in time")
+        }
     }
 }
 

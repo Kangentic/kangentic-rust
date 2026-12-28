@@ -5,7 +5,9 @@ use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::commit_file_count;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{ConfigPatch, GitActionTarget, GitDraftInput, GitDraftKind, GitWorkState};
+use kangentic_shared_types::{
+    ConfigPatch, GitActionTarget, GitDraftInput, GitDraftKind, GitWorkState,
+};
 use kangentic_ui_common::dialogs::base_dialog::{
     BaseDialog, DialogFooterActions, DialogSaveAction, use_close_ref,
 };
@@ -62,7 +64,9 @@ pub fn CommitDialog(
     let mut message = use_signal(String::new);
     let mut drafting = use_signal(|| true);
     let mut committing = use_signal(|| false);
-    let push_after = use_store(app.configs.store(), |state| state.config.git_push_after_commit);
+    let push_after = use_store(app.configs.store(), |state| {
+        state.config.git_push_after_commit
+    });
     let close = use_close_ref();
 
     let draft = use_callback({
@@ -118,7 +122,8 @@ pub fn CommitDialog(
             });
         }
     });
-    let keep_push_after = use_callback(move |is_on| keep_setting(&app, "gitPushAfterCommit", is_on));
+    let keep_push_after =
+        use_callback(move |is_on| keep_setting(&app, "gitPushAfterCommit", is_on));
 
     let cancel = close.clone();
     rsx! {

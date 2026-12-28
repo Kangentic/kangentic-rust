@@ -1,7 +1,9 @@
 //! The pointer, the wheel and the keyboard.
 
 use kangentic_shared_content::artifacts::marks::moved_past_slop;
-use kangentic_shared_content::artifacts::view_zoom::{KEYBOARD_ZOOM_STEP, WheelTurn, wheel_pan, wheel_zoom};
+use kangentic_shared_content::artifacts::view_zoom::{
+    KEYBOARD_ZOOM_STEP, WheelTurn, wheel_pan, wheel_zoom,
+};
 use kangentic_shared_content::artifacts::viewer_protocol::{
     MOUSE_BACK_BUTTON, ViewerEvent, ViewerTool, ViewerViewKey,
 };
@@ -28,7 +30,9 @@ impl<P: Page> Viewer<P> {
                 }
             }
             Some("zoom") => {
-                let (Some(delta_y), Some(x), Some(y)) = (number("deltaY"), number("x"), number("y")) else {
+                let (Some(delta_y), Some(x), Some(y)) =
+                    (number("deltaY"), number("x"), number("y"))
+                else {
                     return;
                 };
                 let frame = self.page.bounds(&entry.page.frame_box);
@@ -111,7 +115,8 @@ impl<P: Page> Viewer<P> {
             (None, true) => "ready",
             (None, false) => "",
         };
-        self.page.set_attribute(&self.canvas, "data-panning", panning);
+        self.page
+            .set_attribute(&self.canvas, "data-panning", panning);
     }
 
     pub fn on_wheel(&mut self, event: &WheelEvent) -> Verdict {
@@ -140,7 +145,8 @@ impl<P: Page> Viewer<P> {
         let target = &event.target;
         let is_left = event.button == 0;
         let live = self.live_board.and_then(|index| self.mounted.get(index));
-        let on_live_frame = live.is_some_and(|entry| self.page.contains(&entry.page.frame_box, target));
+        let on_live_frame =
+            live.is_some_and(|entry| self.page.contains(&entry.page.frame_box, target));
         let on_live_board = on_live_frame && self.page.closest(target, "board-shield").is_none();
         if is_left && self.page.closest(target, "board-action").is_some() {
             return Verdict::PASS;
@@ -233,7 +239,9 @@ impl<P: Page> Viewer<P> {
     pub fn on_double_click(&mut self, target: &P::Node, x: f64, y: f64) {
         self.cancel_view_click();
         if let Some(pick) = self.last_pick.take() {
-            self.emit(ViewerEvent::PickWithdrawn { pick_id: pick.into() });
+            self.emit(ViewerEvent::PickWithdrawn {
+                pick_id: pick.into(),
+            });
         }
         if self.page.closest(target, "mark-badge").is_some() {
             return;

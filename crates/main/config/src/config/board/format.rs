@@ -6,7 +6,9 @@
 use kangentic_i18n::{Text, Value as Shown, text};
 use kangentic_protocol::wire::json_value::parse_json;
 use kangentic_shared_content::automations::filter::board_filter_uses_modes;
-use kangentic_shared_content::automations::manifest::{AUTOMATION_TRIGGERS, automation_trigger_file_key};
+use kangentic_shared_content::automations::manifest::{
+    AUTOMATION_TRIGGERS, automation_trigger_file_key,
+};
 use kangentic_shared_domain::js::{stringify, trim};
 use kangentic_shared_types::BoardServeConfig;
 use serde_json::Value;
@@ -42,7 +44,10 @@ pub(super) fn trigger_keys() -> impl Iterator<Item = &'static str> {
 #[must_use]
 pub fn read_serve_config(serve: Option<&Value>) -> Option<BoardServeConfig> {
     let serve = object(serve)?;
-    let (command, url) = (trim(text(serve.get("command"))?), trim(text(serve.get("url"))?));
+    let (command, url) = (
+        trim(text(serve.get("command"))?),
+        trim(text(serve.get("url"))?),
+    );
     (!command.is_empty() && !url.is_empty()).then(|| BoardServeConfig {
         command: command.to_owned(),
         url: url.to_owned(),
@@ -52,7 +57,11 @@ pub fn read_serve_config(serve: Option<&Value>) -> Option<BoardServeConfig> {
 /// The lowest version that holds these columns, prompts and serve command. An older build refuses a version it
 /// does not know, so a file says no higher one than it needs.
 #[must_use]
-pub fn file_format_version_for(columns: &[Value], prompts: Option<&Value>, serve: Option<&Value>) -> u32 {
+pub fn file_format_version_for(
+    columns: &[Value],
+    prompts: Option<&Value>,
+    serve: Option<&Value>,
+) -> u32 {
     if read_serve_config(serve).is_some() {
         return FORMAT_WITH_SERVE;
     }
@@ -180,7 +189,11 @@ pub(super) fn migrate_board_column_fields(config: &mut Values) {
     let moves_strategy = LegacyKey::PermissionStrategy.is_readable(config.get("version"));
     let renames_values = LegacyKey::PermissionValue.is_readable(config.get("version"));
     let columns = config.get_mut("columns").and_then(Value::as_array_mut);
-    for column in columns.into_iter().flatten().filter_map(Value::as_object_mut) {
+    for column in columns
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object_mut)
+    {
         if moves_strategy
             && !is_truthy(column.get("permissionMode"))
             && is_truthy(column.get("permissionStrategy"))
@@ -188,7 +201,8 @@ pub(super) fn migrate_board_column_fields(config: &mut Values) {
         {
             column.insert("permissionMode".to_owned(), strategy);
         }
-        if renames_values && let Some(mode) = renamed_permission_mode(column.get("permissionMode")) {
+        if renames_values && let Some(mode) = renamed_permission_mode(column.get("permissionMode"))
+        {
             column.insert("permissionMode".to_owned(), mode.into());
         }
     }
@@ -214,7 +228,8 @@ mod tests {
     fn writes_the_lowest_version_that_holds_the_board() {
         for case in load(CRATE, "board-file-format-version") {
             let columns: Vec<Value> = case.argument(0);
-            let (prompts, serve): (Option<Value>, Option<Value>) = (case.argument(1), case.argument(2));
+            let (prompts, serve): (Option<Value>, Option<Value>) =
+                (case.argument(1), case.argument(2));
             case.assert_returns(&(
                 file_format_version_for(&columns, prompts.as_ref(), serve.as_ref()),
                 read_serve_config(serve.as_ref()),

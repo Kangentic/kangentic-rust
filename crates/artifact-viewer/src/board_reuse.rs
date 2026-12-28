@@ -23,7 +23,10 @@ pub fn linked_files_key<'viewer>(
     digest: &VersionDigest,
     boards: impl IntoIterator<Item = &'viewer CanvasBoard>,
 ) -> Option<String> {
-    let pages: HashSet<&str> = boards.into_iter().map(|board| board.file.as_str()).collect();
+    let pages: HashSet<&str> = boards
+        .into_iter()
+        .map(|board| board.file.as_str())
+        .collect();
     let mut files: Vec<_> = digest.files.iter().collect();
     files.sort_by(|(left, _), (right, _)| compare_units(left, right));
     let linked = files

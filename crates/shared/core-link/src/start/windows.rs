@@ -47,6 +47,7 @@ fn keep_own_output() {
     for handle in own {
         // SAFETY: only a flag of this process's own handle changes. A window with no console has no such
         // handles, and the call then fails, which leaves nothing to keep.
-        let _ = unsafe { SetHandleInformation(HANDLE(handle), HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0)) };
+        let _ =
+            unsafe { SetHandleInformation(HANDLE(handle), HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0)) };
     }
 }

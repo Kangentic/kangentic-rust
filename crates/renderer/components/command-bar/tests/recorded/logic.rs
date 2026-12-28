@@ -3,12 +3,15 @@
 use std::rc::Rc;
 
 use futures_util::FutureExt;
-use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, CommandTerminalHistoryEntry, Session};
+use kangentic_shared_types::{
+    BoardConfigGetShortcutsResultItem, CommandTerminalHistoryEntry, Session,
+};
 use kangentic_ui_command_bar::command_terminal_browser::{
-    drop_browser_of_failed_start, hydrate_command_terminal_browser, is_command_terminal_panel_detached,
-    show_command_terminal_browser, toggle_command_terminal_browser, toggle_command_terminal_changes,
-    toggle_command_terminal_shell, use_command_terminal_browser_alive, use_command_terminal_browser_bridge,
-    use_command_terminal_browser_crash,
+    drop_browser_of_failed_start, hydrate_command_terminal_browser,
+    is_command_terminal_panel_detached, show_command_terminal_browser,
+    toggle_command_terminal_browser, toggle_command_terminal_changes,
+    toggle_command_terminal_shell, use_command_terminal_browser_alive,
+    use_command_terminal_browser_bridge, use_command_terminal_browser_crash,
 };
 use kangentic_ui_command_bar::command_terminal_grid_fit::{
     COMMAND_TERMINAL_FLOOR, command_terminal_area_min_width, command_terminal_grid_minimum,
@@ -49,7 +52,11 @@ fn which_windows_stand() {
 #[test]
 fn the_least_room_for_the_terminals() {
     for case in cases("grid-fit") {
-        let least = command_terminal_grid_minimum(case.argument(0), case.argument(1), COMMAND_TERMINAL_FLOOR);
+        let least = command_terminal_grid_minimum(
+            case.argument(0),
+            case.argument(1),
+            COMMAND_TERMINAL_FLOOR,
+        );
         // A whole number has no `.0` in JavaScript.
         #[expect(clippy::cast_possible_truncation, reason = "whole pixels")]
         let (width, height) = (least.width as i64, least.height as i64);
@@ -66,7 +73,10 @@ fn what_a_search_finds() {
             .into_iter()
             .map(Shared::new)
             .collect();
-        case.assert_returns(&match_earlier_entries(&entries, &case.argument::<String>(1)));
+        case.assert_returns(&match_earlier_entries(
+            &entries,
+            &case.argument::<String>(1),
+        ));
     }
 }
 
@@ -156,10 +166,13 @@ fn play_logic(fixture: &str) {
                 }
             }
             "detached" => {
-                let is_detached = is_command_terminal_panel_detached(page, &read::<String>(values, 0));
+                let is_detached =
+                    is_command_terminal_panel_detached(page, &read::<String>(values, 0));
                 play.scene.note(json!(["detached", is_detached]));
             }
-            "skipped" => play.scene.note(json!(["skipped", is_panel_enter_skipped(page)])),
+            "skipped" => play
+                .scene
+                .note(json!(["skipped", is_panel_enter_skipped(page)])),
             "clear" => clear_panel_enter_skip(page),
             name => panic!("no step {name}"),
         });

@@ -9,8 +9,8 @@
 use kangentic_port_fixtures::load;
 use kangentic_shared_content::artifacts::viewer_protocol::{ViewerInsets, ViewerViewState};
 use kangentic_shared_types::{
-    ArtifactPickedElement, LocalArtifact, LocalArtifactPublished, Number, TaskArtifact, TaskArtifactChanges,
-    ViewerRect, ViewerVersionRef,
+    ArtifactPickedElement, LocalArtifact, LocalArtifactPublished, Number, TaskArtifact,
+    TaskArtifactChanges, ViewerRect, ViewerVersionRef,
 };
 use kangentic_ui_artifacts::artifacts::artifact_draft::{
     draft_add_artifact, draft_name_of, draft_remove_artifact, draft_rename_artifact, links_to_add,
@@ -18,8 +18,8 @@ use kangentic_ui_artifacts::artifacts::artifact_draft::{
 };
 use kangentic_ui_artifacts::artifacts::view::artifact_notes_model::{
     add_image_note, add_note, add_stroke, can_add_note, can_send, clear_pending, image_numbers,
-    images_to_send, note_pick, notes_to_send, notes_version, place_pick, read_notes_draft, remove_note,
-    update_note, viewer_marks, without_notes,
+    images_to_send, note_pick, notes_to_send, notes_version, place_pick, read_notes_draft,
+    remove_note, update_note, viewer_marks, without_notes,
 };
 use kangentic_ui_artifacts::artifacts::view::artifacts_view_model::{
     ORIGINAL, artifact_bytes, artifact_card_kind, building_version_of, link_name,
@@ -27,7 +27,8 @@ use kangentic_ui_artifacts::artifacts::view::artifacts_view_model::{
 };
 use kangentic_ui_artifacts::artifacts::view::mark_note_place::{PlaceBox, place_note_field};
 use kangentic_ui_artifacts::artifacts::view::overview_layout::{
-    OverviewLayout, OverviewSize, fit_layout, full_size_layout, held_overview, room_under, shift_into_view,
+    OverviewLayout, OverviewSize, fit_layout, full_size_layout, held_overview, room_under,
+    shift_into_view,
 };
 use kangentic_ui_artifacts::artifacts::view::publish_button_state::publish_button_state;
 use kangentic_ui_artifacts::artifacts::view::timeline_model::{
@@ -80,7 +81,12 @@ fn take(draft: &Shared<ArtifactNotesDraft>, step: &[Value]) -> Shared<ArtifactNo
             &value(step, 2),
             &value::<String>(step, 3),
         ),
-        "image" => add_image_note(draft, value(step, 1), &value(step, 2), &value::<String>(step, 3)),
+        "image" => add_image_note(
+            draft,
+            value(step, 1),
+            &value(step, 2),
+            &value::<String>(step, 3),
+        ),
         "update" => update_note(draft, &value::<String>(step, 1), &value::<String>(step, 2)),
         "remove" => remove_note(draft, &value::<String>(step, 1)),
         "without" => without_notes(draft, &value::<Vec<String>>(step, 1)),
@@ -130,7 +136,9 @@ fn notes_go_through_the_same_states() {
 fn a_saved_draft_reads_the_same() {
     for case in load(CRATE, "notes-read") {
         // An `undefined` draft is one that was never saved.
-        let saved = case.raw_argument(0).filter(|value| value.get("$js").is_none());
+        let saved = case
+            .raw_argument(0)
+            .filter(|value| value.get("$js").is_none());
         case.assert_returns(&read_notes_draft(saved.unwrap_or(&Value::Null)));
     }
 }
@@ -312,7 +320,11 @@ fn a_note_field_goes_to_the_same_place() {
         height: size.height,
     };
     for case in load(CRATE, "note-field-place") {
-        let others: Vec<PlaceBox> = case.argument::<Vec<ViewerRect>>(4).iter().map(place).collect();
+        let others: Vec<PlaceBox> = case
+            .argument::<Vec<ViewerRect>>(4)
+            .iter()
+            .map(place)
+            .collect();
         let clear: ViewerInsets = case.argument(3);
         let spot = place_note_field(
             &place(&case.argument(0)),
@@ -352,7 +364,11 @@ fn a_draft_of_links_changes_the_same() {
     }
     for case in load(CRATE, "draft-name") {
         let saved: Option<String> = case.argument(2);
-        case.assert_returns(&draft_name_of(&change(&case), &url(&case), saved.as_deref()));
+        case.assert_returns(&draft_name_of(
+            &change(&case),
+            &url(&case),
+            saved.as_deref(),
+        ));
     }
     for case in load(CRATE, "draft-preview") {
         let saved: Vec<TaskArtifact> = case.argument(0);

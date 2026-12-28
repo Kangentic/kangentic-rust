@@ -16,13 +16,14 @@ use serde_json::{Value, json};
 
 use super::load;
 use crate::{
-    BackgroundCallGroupRow, ChartBucketKind, DesignAgentGroupRow, GroupedTurnUsageRow, RepresentedSums,
-    UsageCostGroupRow, UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsError,
-    UsageStatsHost, UsageStatsRequest, UsageStatsService, UsageWindow, UsageWindowTotals, bucket_start_for,
-    build_agent_breakdown, build_bucket_starts, build_effort_breakdown, build_model_breakdown, compute_kpis,
-    fold_background_usage, fold_cost_series, fold_design_agent_usage, fold_token_model_series,
-    fold_token_series, merge_subagent_totals, merge_usage_totals, next_bucket_start,
-    resolve_all_time_bucket_kinds, resolve_bucketing, resolve_previous_window,
+    BackgroundCallGroupRow, ChartBucketKind, DesignAgentGroupRow, GroupedTurnUsageRow,
+    RepresentedSums, UsageCostGroupRow, UsageProject, UsageReadError, UsageReader, UsageRollupRow,
+    UsageStatsError, UsageStatsHost, UsageStatsRequest, UsageStatsService, UsageWindow,
+    UsageWindowTotals, bucket_start_for, build_agent_breakdown, build_bucket_starts,
+    build_effort_breakdown, build_model_breakdown, compute_kpis, fold_background_usage,
+    fold_cost_series, fold_design_agent_usage, fold_token_model_series, fold_token_series,
+    merge_subagent_totals, merge_usage_totals, next_bucket_start, resolve_all_time_bucket_kinds,
+    resolve_bucketing, resolve_previous_window,
 };
 use kangentic_activity_tracking::ActivityTotals;
 
@@ -57,7 +58,8 @@ fn a_period_has_a_start_and_buckets() {
 #[test]
 fn a_window_follows_another() {
     in_zones("previous-window", |case, zone| {
-        let previous = resolve_previous_window(case.argument(0), case.argument(1), case.argument(2), zone);
+        let previous =
+            resolve_previous_window(case.argument(0), case.argument(1), case.argument(2), zone);
         // The original has these in another order.
         case.assert_result(&previous.map(|window| {
             window.map(|window| {
@@ -87,7 +89,10 @@ fn buckets_follow_the_local_clock() {
         ));
     });
     for case in load("all-time-buckets") {
-        case.assert_returns(&resolve_all_time_bucket_kinds(case.argument(0), case.argument(1)));
+        case.assert_returns(&resolve_all_time_bucket_kinds(
+            case.argument(0),
+            case.argument(1),
+        ));
     }
 }
 
@@ -175,7 +180,11 @@ struct FakeReader {
 }
 
 impl FakeReader {
-    fn answer<Answer: DeserializeOwned>(&self, read: &str, values: Value) -> Result<Answer, UsageReadError> {
+    fn answer<Answer: DeserializeOwned>(
+        &self,
+        read: &str,
+        values: Value,
+    ) -> Result<Answer, UsageReadError> {
         self.calls
             .borrow_mut()
             .push(json!([self.project.id, read, values]));
@@ -203,11 +212,20 @@ impl FakeReader {
 }
 
 impl UsageReader for FakeReader {
-    async fn usage_totals(&self, window: &UsageWindow) -> Result<UsageWindowTotals, UsageReadError> {
-        self.answer("getUsageTotals", json!([window.since_iso, window.until_iso]))
+    async fn usage_totals(
+        &self,
+        window: &UsageWindow,
+    ) -> Result<UsageWindowTotals, UsageReadError> {
+        self.answer(
+            "getUsageTotals",
+            json!([window.since_iso, window.until_iso]),
+        )
     }
 
-    async fn usage_rollup(&self, window: &UsageWindow) -> Result<Vec<UsageRollupRow>, UsageReadError> {
+    async fn usage_rollup(
+        &self,
+        window: &UsageWindow,
+    ) -> Result<Vec<UsageRollupRow>, UsageReadError> {
         let values = json!([
             window.since_iso,
             window.until_iso,
@@ -263,15 +281,24 @@ impl UsageReader for FakeReader {
         &self,
         window: &UsageWindow,
     ) -> Result<Vec<SubagentUsageTotals>, UsageReadError> {
-        self.answer("listSubagentTotals", json!([window.since_ms, window.until_ms]))
+        self.answer(
+            "listSubagentTotals",
+            json!([window.since_ms, window.until_ms]),
+        )
     }
 
     async fn earliest_turn_ms(&self) -> Result<Option<Number>, UsageReadError> {
         self.answer("getEarliestTurnMs", json!([]))
     }
 
-    async fn activity_totals(&self, window: &UsageWindow) -> Result<ActivityTotals, UsageReadError> {
-        self.answer("getActivityTotals", json!([window.since_ms, window.until_ms]))
+    async fn activity_totals(
+        &self,
+        window: &UsageWindow,
+    ) -> Result<ActivityTotals, UsageReadError> {
+        self.answer(
+            "getActivityTotals",
+            json!([window.since_ms, window.until_ms]),
+        )
     }
 
     async fn background_call_groups(
@@ -307,7 +334,10 @@ impl UsageStatsHost for FakeHost {
     type Reader = FakeReader;
 
     fn open_reader(&self, project_id: &str) -> Result<FakeReader, UsageReadError> {
-        let project = self.projects.iter().find(|project| project.id == project_id);
+        let project = self
+            .projects
+            .iter()
+            .find(|project| project.id == project_id);
         let reader = FakeReader {
             project: project.unwrap().clone(),
             made: RefCell::default(),
@@ -329,7 +359,10 @@ impl UsageStatsHost for FakeHost {
     }
 
     fn project_db_exists(&self, project_id: &str) -> bool {
-        let project = self.projects.iter().find(|project| project.id == project_id);
+        let project = self
+            .projects
+            .iter()
+            .find(|project| project.id == project_id);
         !project.is_some_and(|project| project.missing)
     }
 
@@ -365,7 +398,9 @@ impl From<PageRequest> for UsageStatsRequest {
 }
 
 fn run<Answer>(work: impl Future<Output = Answer>) -> Answer {
-    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
     runtime.block_on(work)
 }
 

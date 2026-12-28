@@ -251,7 +251,10 @@ fn braille<P: Pen>(pen: &mut P, dots: u32, area: Area) {
     let radius = across.min(down);
     for (bit, (x, y)) in BRAILLE_DOTS.into_iter().enumerate() {
         if dots & (1 << bit) != 0 {
-            let center = (area.x + (x + 1.0) * across, area.y + above + (y + 1.0) * down);
+            let center = (
+                area.x + (x + 1.0) * across,
+                area.y + above + (y + 1.0) * down,
+            );
             pen.begin();
             pen.ellipse(center, (radius, radius), (0.0, PI * 2.0), false);
             pen.fill();
@@ -293,7 +296,8 @@ impl Path {
             if let Some(count) = term.strip_suffix('x') {
                 value += count.parse().unwrap_or(0.0) * across;
             } else if let Some(count) = term.strip_suffix('y') {
-                value += count.parse().unwrap_or(0.0) * (across / self.area.height * self.area.width);
+                value +=
+                    count.parse().unwrap_or(0.0) * (across / self.area.height * self.area.width);
             } else {
                 value += term.parse().unwrap_or(0.0);
             }
@@ -383,7 +387,13 @@ impl Path {
             ("A", 7) => {
                 let radii = (numbers[0] * self.area.width, numbers[1] * self.area.height);
                 let to = point(5);
-                arc(pen, self.now, radii, (numbers[3] != 0.0, numbers[4] != 0.0), to);
+                arc(
+                    pen,
+                    self.now,
+                    radii,
+                    (numbers[3] != 0.0, numbers[4] != 0.0),
+                    to,
+                );
                 self.now = to;
                 // As in xterm, a `T` after it goes by the step before it.
                 return;
@@ -413,8 +423,8 @@ fn arc<P: Pen>(
         down *= too_far.sqrt();
     }
     let (across_2, down_2) = (across * across, down * down);
-    let rest =
-        (across_2 * down_2 - across_2 * (y * y) - down_2 * (x * x)) / (across_2 * (y * y) + down_2 * (x * x));
+    let rest = (across_2 * down_2 - across_2 * (y * y) - down_2 * (x * x))
+        / (across_2 * (y * y) + down_2 * (x * x));
     let side = if is_large == is_clockwise { -1.0 } else { 1.0 };
     let scale = side * rest.max(0.0).sqrt();
     let (middle_x, middle_y) = (scale * (across * y / down), scale * -(down * x / across));

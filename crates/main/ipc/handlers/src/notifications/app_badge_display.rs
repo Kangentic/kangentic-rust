@@ -49,7 +49,11 @@ pub struct TaskbarBadge {
 
 impl TaskbarBadge {
     #[must_use]
-    pub fn new(window: MainBadgeWindow, background: Rc<dyn Background>, images: OverlayImages) -> Rc<Self> {
+    pub fn new(
+        window: MainBadgeWindow,
+        background: Rc<dyn Background>,
+        images: OverlayImages,
+    ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             window,

@@ -10,12 +10,15 @@ use kangentic_boards_shared::shared::loopback_sign_in::{
 use kangentic_boards_shared::shared::network_error::network_code;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{
-    BitbucketAuthStatus, BitbucketConnectErrorCode, BitbucketConnectResult, BitbucketConnectTokenInput,
-    BitbucketDeployment, BitbucketDetectServerResult, BitbucketDetectServerResultFailedCode, Is, Secret,
+    BitbucketAuthStatus, BitbucketConnectErrorCode, BitbucketConnectResult,
+    BitbucketConnectTokenInput, BitbucketDeployment, BitbucketDetectServerResult,
+    BitbucketDetectServerResultFailedCode, Is, Secret,
 };
 use regex::Regex;
 
-use super::accounts::{BITBUCKET, BitbucketAccounts, BitbucketCredential, BitbucketMethod, BitbucketTokens};
+use super::accounts::{
+    BITBUCKET, BitbucketAccounts, BitbucketCredential, BitbucketMethod, BitbucketTokens,
+};
 use super::adapter::{auth_status, deployment_of, probe};
 use super::client::BitbucketClient;
 use super::oauth::sign_in_options;
@@ -79,7 +82,10 @@ impl BitbucketConnection {
     /// # Errors
     ///
     /// When it is not a link to a Bitbucket.
-    pub async fn auth_status(&self, target: Option<&str>) -> Result<BitbucketAuthStatus, BoardError> {
+    pub async fn auth_status(
+        &self,
+        target: Option<&str>,
+    ) -> Result<BitbucketAuthStatus, BoardError> {
         auth_status(&self.accounts, target).await
     }
 
@@ -88,7 +94,10 @@ impl BitbucketConnection {
     /// # Errors
     ///
     /// When it cannot be asked for a reason other than the network.
-    pub async fn detect_server(&self, site_or_url: &str) -> Result<BitbucketDetectServerResult, BoardError> {
+    pub async fn detect_server(
+        &self,
+        site_or_url: &str,
+    ) -> Result<BitbucketDetectServerResult, BoardError> {
         use BitbucketDetectServerResultFailedCode as Code;
 
         let failed = |code, site, detail| BitbucketDetectServerResult::Failed {
@@ -130,7 +139,9 @@ impl BitbucketConnection {
             return Ok(failed(BitbucketConnectErrorCode::Invalid, None, None, None));
         }
         let (site, deployment) = match self.detect_server(&input.site).await? {
-            BitbucketDetectServerResult::Ok { site, deployment, .. } => (site, deployment),
+            BitbucketDetectServerResult::Ok {
+                site, deployment, ..
+            } => (site, deployment),
             BitbucketDetectServerResult::Failed {
                 code, site, detail, ..
             } => {
@@ -183,7 +194,12 @@ impl BitbucketConnection {
         let tokens = match result {
             LoopbackSignInResult::Done(tokens) => tokens,
             LoopbackSignInResult::Cancelled => {
-                return Ok(failed(BitbucketConnectErrorCode::Cancelled, None, None, None));
+                return Ok(failed(
+                    BitbucketConnectErrorCode::Cancelled,
+                    None,
+                    None,
+                    None,
+                ));
             }
             LoopbackSignInResult::Failed(message) => {
                 let code = BitbucketConnectErrorCode::SignInFailed;
@@ -216,7 +232,12 @@ impl BitbucketConnection {
             Ok(account) => account,
             Err(error) => {
                 if let Some(code) = network_code(&error) {
-                    return Ok(failed(Code::Unreachable, Some(site), None, Some(code.to_owned())));
+                    return Ok(failed(
+                        Code::Unreachable,
+                        Some(site),
+                        None,
+                        Some(code.to_owned()),
+                    ));
                 }
                 if error.is_refusal() {
                     return Ok(failed(Code::NotBitbucket, Some(site), None, None));

@@ -79,7 +79,10 @@ pub(super) fn follow_artifact_work(app: &PopOutApp, life: &Life) {
 pub(super) fn follow_watched_workflows(app: &PopOutApp, life: &Life) {
     let window = app.clone();
     app.hear(life, move |changed: workflows::OnChanged| {
-        if window.stores.is_workflow_watched(&changed.event.workflow_id) {
+        if window
+            .stores
+            .is_workflow_watched(&changed.event.workflow_id)
+        {
             window.stores.handle_workflow_changed(&changed.event);
         }
     });

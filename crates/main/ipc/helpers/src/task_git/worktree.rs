@@ -121,7 +121,11 @@ pub(super) struct WorktreeStart {
 
 impl TaskGit {
     /// `resolveWorktreeCheckAgentName`
-    fn agent_that_will_run(&self, task: &Task, project_path: &str) -> Result<String, WorktreeError> {
+    fn agent_that_will_run(
+        &self,
+        task: &Task,
+        project_path: &str,
+    ) -> Result<String, WorktreeError> {
         if let Some(agent) = filled(task.agent_override.as_deref()) {
             return Ok(agent.to_owned());
         }
@@ -130,8 +134,15 @@ impl TaskGit {
                 error.to_string(),
             ))
         };
-        let projects = self.repos.projects.list().map_err(|error| failed(error.into()))?;
-        let Some(project) = projects.into_iter().find(|project| project.path == project_path) else {
+        let projects = self
+            .repos
+            .projects
+            .list()
+            .map_err(|error| failed(error.into()))?;
+        let Some(project) = projects
+            .into_iter()
+            .find(|project| project.path == project_path)
+        else {
             return Ok(DEFAULT_AGENT.to_owned());
         };
         if !project.id.is_empty() && !task.swimlane_id.is_empty() {
@@ -168,7 +179,9 @@ impl TaskGit {
             return Ok(());
         }
         let task_id = task.borrow().id.clone();
-        read_tasks(rows, |tasks| tasks.set_worktree_skip_reason(&task_id, reason))?;
+        read_tasks(rows, |tasks| {
+            tasks.set_worktree_skip_reason(&task_id, reason)
+        })?;
         task.borrow_mut().worktree_skip_reason = reason_now;
         Ok(())
     }
@@ -182,8 +195,8 @@ impl TaskGit {
         reason: WorktreeSkipReason,
     ) -> Result<(), WorktreeError> {
         let task_id = task.borrow().id.clone();
-        let may_demote =
-            !self.worktrees.is_on_host(project_path) && is_worktree_missing(&*self.files, &task.borrow());
+        let may_demote = !self.worktrees.is_on_host(project_path)
+            && is_worktree_missing(&*self.files, &task.borrow());
         let current = if may_demote {
             read_tasks(rows, |tasks| tasks.get_by_id(&task_id))?
         } else {
@@ -217,7 +230,9 @@ impl TaskGit {
         options: EnsureOptions,
     ) -> Result<EarlyStart, WorktreeError> {
         throw_if_aborted(options.signal.as_ref())?;
-        let project_path = project_path.map(str::to_owned).or_else(|| self.repos.open.path());
+        let project_path = project_path
+            .map(str::to_owned)
+            .or_else(|| self.repos.open.path());
         let Some(project_path) = project_path.filter(|path| !path.is_empty()) else {
             return Ok(None);
         };
@@ -298,7 +313,8 @@ impl TaskGit {
             return;
         };
         let tail = js::last_units(detail, SETUP_FAILURE_DETAIL_CHARS);
-        let is_cut_in_half = tail.len() < detail.len() && js::length(tail) < SETUP_FAILURE_DETAIL_CHARS;
+        let is_cut_in_half =
+            tail.len() < detail.len() && js::length(tail) < SETUP_FAILURE_DETAIL_CHARS;
         let tail = format!("{}{tail}", if is_cut_in_half { "\u{FFFD}" } else { "" });
         let fence = code_fence_for(&tail);
         let held = self.messages.hold(&HoldTaskMessage {
@@ -315,12 +331,16 @@ impl TaskGit {
         match held {
             Ok(HoldOutcome::Held { .. }) => {}
             Ok(HoldOutcome::Refused { error }) => {
-                tracing::warn!("[INIT-SCRIPT] Could not tell the agent of task {short_id}: {error}");
+                tracing::warn!(
+                    "[INIT-SCRIPT] Could not tell the agent of task {short_id}: {error}"
+                );
             }
             Err(error) => {
                 let tags = [("area", "task_git"), ("step", "setup_failure_notice")];
                 self.reports.report(HANDLER_STEP, &*error, &tags, &[]);
-                tracing::warn!("[INIT-SCRIPT] Could not tell the agent of task {short_id}: {error}");
+                tracing::warn!(
+                    "[INIT-SCRIPT] Could not tell the agent of task {short_id}: {error}"
+                );
             }
         }
     }
@@ -383,7 +403,11 @@ impl WorktreeStart {
         created
     }
 
-    async fn create(self: Rc<Self>, worktree_path: &str, waited: bool) -> Result<EarlyStart, WorktreeError> {
+    async fn create(
+        self: Rc<Self>,
+        worktree_path: &str,
+        waited: bool,
+    ) -> Result<EarlyStart, WorktreeError> {
         let git = &self.git;
         // The original makes it before it takes the folder. Here that has to wait for the disk, so the folder comes
         // first, and no other start gets in between.
@@ -538,7 +562,9 @@ impl WorktreeStart {
         crate::detach(&*self.git.background, async move {
             let started = launching.await.unwrap_or_else(|error| {
                 if !is_abort(&*error) {
-                    tracing::warn!("[INIT-SCRIPT] Early agent launch failed for task {short_id}: {error}");
+                    tracing::warn!(
+                        "[INIT-SCRIPT] Early agent launch failed for task {short_id}: {error}"
+                    );
                 }
                 None
             });
@@ -560,7 +586,9 @@ impl WorktreeStart {
             resolved_base_branch: created.base_branch.as_deref(),
             fork_point_sha: created.fork_point_sha.as_deref(),
         };
-        read_tasks(&self.rows, |tasks| tasks.record_worktree(&task_id, worktree))?;
+        read_tasks(&self.rows, |tasks| {
+            tasks.record_worktree(&task_id, worktree)
+        })?;
         assign_row(&self.task, &self.rows)?;
         self.made_worktree.set(true);
         Ok(())

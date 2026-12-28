@@ -11,7 +11,11 @@ pub fn current_workflow_origin(app: &WorkflowsApp) -> Option<WorkflowOrigin> {
     if app.board.workflows_page.get().page_open {
         return None;
     }
-    let is_monitor_out = app.board.pop_outs.get().is_open(&PopOutDescriptor::Monitor {});
+    let is_monitor_out = app
+        .board
+        .pop_outs
+        .get()
+        .is_open(&PopOutDescriptor::Monitor {});
     if app.monitor.get().monitor_open && !is_monitor_out {
         return Some(WorkflowOrigin::Monitor);
     }

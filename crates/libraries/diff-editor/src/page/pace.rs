@@ -66,7 +66,8 @@ impl Pace for PagePace {
         if before - self.since.get() >= PIECE {
             take_turns().await;
             self.since.set(self.look());
-            self.rested.set(self.rested.get() + self.since.get() - before);
+            self.rested
+                .set(self.rested.get() + self.since.get() - before);
         }
     }
 }
@@ -126,6 +127,9 @@ fn message() -> Result<Promise, Error> {
             resolve.call0(&wasm_bindgen::JsValue::NULL).ok();
         });
         port.set_onmessage(Some(heard.unchecked_ref()));
-        channel.port2().post_message(&wasm_bindgen::JsValue::NULL).ok();
+        channel
+            .port2()
+            .post_message(&wasm_bindgen::JsValue::NULL)
+            .ok();
     }))
 }

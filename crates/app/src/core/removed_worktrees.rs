@@ -75,6 +75,7 @@ pub fn tell_the_agents(
             Ok(())
         }) as _
     };
-    git.worktrees.set_worktree_removed_listener(Some(Arc::new(gone)));
+    git.worktrees
+        .set_worktree_removed_listener(Some(Arc::new(gone)));
     removed
 }

@@ -42,7 +42,12 @@ const FALLBACK_EXPLAINED_BY_DEATH_MS: i64 = 5_000;
 /// A fault this close to the last sign of life is part of how the run ended. Such a sign comes once a minute.
 const DEATH_NEAR_RUN_END_MS: i64 = 90_000;
 
-const FAULT_REASONS: [&str; 4] = ["crashed", "abnormal-exit", "launch-failed", "integrity-failure"];
+const FAULT_REASONS: [&str; 4] = [
+    "crashed",
+    "abnormal-exit",
+    "launch-failed",
+    "integrity-failure",
+];
 
 /// Exit codes of Windows that say the session or its console was ending: `STATUS_DLL_INIT_FAILED_LOGOFF`,
 /// `DBG_TERMINATE_PROCESS` and `STATUS_CONTROL_C_EXIT`.
@@ -187,7 +192,10 @@ impl GpuHealth {
         let mut phases = Vec::new();
         let record = {
             let state = &mut *lock(&self.state);
-            if state.last_crash_at.is_some_and(|last| now_ms - last >= DECAY_MS) {
+            if state
+                .last_crash_at
+                .is_some_and(|last| now_ms - last >= DECAY_MS)
+            {
                 state.crash_count = 0;
                 state.fault_count = 0;
                 state.first_crash_at = None;
@@ -309,7 +317,11 @@ impl GpuHealth {
     fn write(&self, record: GpuEscalationRecord) {
         let path = Path::new(&self.path);
         let folder = path.parent().unwrap_or(Path::new("."));
-        if self.files.create_directories(&folder.to_string_lossy()).is_err() {
+        if self
+            .files
+            .create_directories(&folder.to_string_lossy())
+            .is_err()
+        {
             return;
         }
         let record = serde_json::to_value(record).unwrap_or_default();
@@ -383,7 +395,10 @@ pub fn read_pending_gpu_escalation(files: &dyn Files, path: &str) -> Option<GpuE
         feature_status: (record.get("featureStatus").and_then(Value::as_object))
             .cloned()
             .unwrap_or_default(),
-        deaths: list(&record, "deaths").iter().filter_map(read_death).collect(),
+        deaths: list(&record, "deaths")
+            .iter()
+            .filter_map(read_death)
+            .collect(),
         mode_changes: list(&record, "modeChanges")
             .iter()
             .filter_map(read_mode_change)
@@ -425,8 +440,9 @@ pub fn is_gpu_fault_death(death: &GpuDeathRecord) -> bool {
 #[must_use]
 pub fn is_gpu_fault(reason: &str, exit_code: Option<Number>, quit_begun: bool) -> bool {
     // A record has the code with a sign, and `>>> 0` takes the sign off.
-    let is_teardown =
-        |code: Number| SESSION_TEARDOWN_EXIT_CODES.contains(&code.get().trunc().rem_euclid(4_294_967_296.0));
+    let is_teardown = |code: Number| {
+        SESSION_TEARDOWN_EXIT_CODES.contains(&code.get().trunc().rem_euclid(4_294_967_296.0))
+    };
     !quit_begun && FAULT_REASONS.contains(&reason) && !exit_code.is_some_and(is_teardown)
 }
 
@@ -445,10 +461,15 @@ pub struct GpuFaultSummary {
 /// `summarizeGpuFaults(record)`
 #[must_use]
 pub fn summarize_gpu_faults(record: &GpuEscalationRecord) -> GpuFaultSummary {
-    let (faults, others): (Vec<_>, Vec<_>) =
-        record.deaths.iter().partition(|death| is_gpu_fault_death(death));
+    let (faults, others): (Vec<_>, Vec<_>) = record
+        .deaths
+        .iter()
+        .partition(|death| is_gpu_fault_death(death));
     let mut fault_count: Number = faults.len().into();
-    let mut times: Vec<i64> = faults.iter().filter_map(|death| time_of(&death.at)).collect();
+    let mut times: Vec<i64> = faults
+        .iter()
+        .filter_map(|death| time_of(&death.at))
+        .collect();
     // A record from before `deaths` existed has only its count.
     if record.deaths.is_empty() && record.count > 0.0 {
         fault_count = record.count;
@@ -456,7 +477,8 @@ pub fn summarize_gpu_faults(record: &GpuEscalationRecord) -> GpuFaultSummary {
     }
     let explains = |change_at: i64| {
         let mut deaths = others.iter().filter_map(|death| time_of(&death.at));
-        deaths.any(|death_at| (0..=FALLBACK_EXPLAINED_BY_DEATH_MS).contains(&(change_at - death_at)))
+        deaths
+            .any(|death_at| (0..=FALLBACK_EXPLAINED_BY_DEATH_MS).contains(&(change_at - death_at)))
     };
     let changes = record
         .mode_changes
@@ -485,20 +507,27 @@ pub struct EscalationReportContext<'a> {
 /// drawing on the GPU off, so all of it has to hold: the run ended with no word, the GPU failed again and
 /// again, and the last failure was near the end.
 #[must_use]
-pub fn gpu_ended_previous_run(record: &GpuEscalationRecord, context: EscalationReportContext<'_>) -> bool {
+pub fn gpu_ended_previous_run(
+    record: &GpuEscalationRecord,
+    context: EscalationReportContext<'_>,
+) -> bool {
     let faults = summarize_gpu_faults(record);
     let is_loop = faults.fault_count >= f64::from(MAX_CRASHES) || faults.unexplained_fallback;
     let last_fault = faults.last_fault_at.as_deref().and_then(time_of);
     let last_alive = context.last_known_alive_at.and_then(time_of);
     context.previous_run_exit == Some("abrupt")
         && is_loop
-        && (last_fault.zip(last_alive)).is_some_and(|(fault, alive)| fault >= alive - DEATH_NEAR_RUN_END_MS)
+        && (last_fault.zip(last_alive))
+            .is_some_and(|(fault, alive)| fault >= alive - DEATH_NEAR_RUN_END_MS)
 }
 
 /// `shouldReportEscalation(record, context)`: whether the record is worth a report. A crash loop the app got
 /// over is, though the user saw nothing. A single step down on a run that went on is not.
 #[must_use]
-pub fn should_report_escalation(record: &GpuEscalationRecord, context: EscalationReportContext<'_>) -> bool {
+pub fn should_report_escalation(
+    record: &GpuEscalationRecord,
+    context: EscalationReportContext<'_>,
+) -> bool {
     summarize_gpu_faults(record).fault_count >= f64::from(MAX_CRASHES)
         || gpu_ended_previous_run(record, context)
 }
@@ -520,7 +549,10 @@ fn pci_id(value: Option<&Value>) -> String {
         return unknown();
     };
     // These are whole numbers. JavaScript would write a fraction in base 16 as well.
-    #[expect(clippy::cast_possible_truncation, reason = "a card's number has 16 bits")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a card's number has 16 bits"
+    )]
     let id = id as i64;
     let digits = format!("{}{:x}", if id < 0 { "-" } else { "" }, id.unsigned_abs());
     format!("0x{digits:0>4}")
@@ -606,7 +638,10 @@ pub fn summarize_gpu_info(info: &Value) -> Option<Map<String, Value>> {
         return None;
     }
     let attributes = info.get("auxAttributes").unwrap_or(&Value::Null);
-    let devices = list(info, "gpuDevice").iter().take(4).map(describe_gpu_device);
+    let devices = list(info, "gpuDevice")
+        .iter()
+        .take(4)
+        .map(describe_gpu_device);
     let devices = devices.collect::<Vec<_>>().join("; ");
     let mut summary = Map::from_iter([("gpuDevice".to_owned(), Value::from(devices))]);
     let parts = [

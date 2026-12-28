@@ -56,7 +56,12 @@ pub fn parse_codex_transcript(
     };
     let entries = parse_lines(machine, agent_session_id, &lines, Some(usage));
     let history = jsonl_earlier_history(agent_session_id, &window, NAMES_COUNT_LINES);
-    prepend_truncation_marker(entries, window.omitted_bytes, window.total_bytes, Some(&history))
+    prepend_truncation_marker(
+        entries,
+        window.omitted_bytes,
+        window.total_bytes,
+        Some(&history),
+    )
 }
 
 /// `readCodexTranscriptPage(agentSessionId, filePath, request)`: one page of what the end left out. Its entries
@@ -118,7 +123,11 @@ fn parse_lines(
         }
         let first_new = reader.entries.len();
         reader.entries.push(entry);
-        stamp_origin(&mut reader.entries[first_new..], agent_session_id, line.byte);
+        stamp_origin(
+            &mut reader.entries[first_new..],
+            agent_session_id,
+            line.byte,
+        );
     }
     reader.entries
 }
@@ -134,7 +143,11 @@ struct Reader<'read> {
 
 impl Reader<'_> {
     /// `parseCodexRecord`. No record makes more than one entry.
-    fn read_record(&mut self, record: &RecordView<'_>, line_number: i64) -> Option<TranscriptEntry> {
+    fn read_record(
+        &mut self,
+        record: &RecordView<'_>,
+        line_number: i64,
+    ) -> Option<TranscriptEntry> {
         let payload = record.object("payload")?;
         match record.text("type")? {
             "turn_context" => {
@@ -162,7 +175,12 @@ impl Reader<'_> {
         Number::new(time.unwrap_or_else(|| self.machine.clock.now_ms()) as f64)
     }
 
-    fn entry_of_item(&self, payload: &RecordView<'_>, uuid: String, ts: Number) -> Option<TranscriptEntry> {
+    fn entry_of_item(
+        &self,
+        payload: &RecordView<'_>,
+        uuid: String,
+        ts: Number,
+    ) -> Option<TranscriptEntry> {
         let call_id = || payload.text("call_id").unwrap_or_default().to_owned();
         let tool_use = |name: &str, input: Value| {
             vec![TranscriptBlock::ToolUse {
@@ -222,7 +240,9 @@ impl Reader<'_> {
                 tool_use(name, input)
             }
             kind @ ("local_shell_call" | "web_search_call") => {
-                let action = payload.get("action").filter(|action| **action != JsonView::Null);
+                let action = payload
+                    .get("action")
+                    .filter(|action| **action != JsonView::Null);
                 let input = action.map_or_else(|| json!({}), JsonView::to_value);
                 tool_use(kind.trim_end_matches("_call"), input)
             }
@@ -319,7 +339,9 @@ pub(super) fn join_content_text(content: Option<&JsonView<'_>>) -> String {
 }
 
 fn texts_of<'items>(items: &'items [JsonView<'_>]) -> impl Iterator<Item = &'items str> {
-    items.iter().filter_map(|item| item.as_object()?.text("text"))
+    items
+        .iter()
+        .filter_map(|item| item.as_object()?.text("text"))
 }
 
 /// The text of a tool's output: a text, or a list of items that may hold some.
@@ -391,7 +413,8 @@ pub fn locate_codex_transcript_file(
             let month = join(&year, &month);
             for day in names_descending(machine, &month) {
                 let day = join(&month, &day);
-                let names = names_in_order(&*machine.disk, machine.platform, &day).unwrap_or_default();
+                let names =
+                    names_in_order(&*machine.disk, machine.platform, &day).unwrap_or_default();
                 if let Some(name) = names.iter().find(|name| pattern.is_match(name)) {
                     return Some(join(&day, name));
                 }
@@ -478,7 +501,9 @@ pub fn codex_host_rollout_search(
     RemoteTranscriptSearch {
         depth: Number::new(HOST_COPY_FOLDERS.len() as f64),
         file_name: rollout_file_pattern(agent_session_id),
-        local_path: machine.platform.join(&[&directory, year, month, day, &copy_name]),
+        local_path: machine
+            .platform
+            .join(&[&directory, year, month, day, &copy_name]),
         directory,
     }
 }

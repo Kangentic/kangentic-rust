@@ -62,5 +62,10 @@ pub fn use_sidebar_app() -> SidebarApp {
 /// The components that crates which are not here yet own. `open` in `Cargo.toml` names each original.
 pub trait Elsewhere {
     /// `<CommandTerminalIcon>`
-    fn command_terminal_icon(&self, tone: CommandTerminalTone, size: f64, test_id: String) -> Element;
+    fn command_terminal_icon(
+        &self,
+        tone: CommandTerminalTone,
+        size: f64,
+        test_id: String,
+    ) -> Element;
 }

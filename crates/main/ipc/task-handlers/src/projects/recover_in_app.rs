@@ -14,8 +14,8 @@ use kangentic_remote_link::protocol::messages::HelperSnapshot;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{BoardProfile, Project};
 use kangentic_transition_engine_session_startup::{
-    AutoSpawnOptions, McpEndpoint, RemoteRejoin, ResumeSuspendedOptions, StartupParts, StartupProject,
-    auto_spawn_tasks, resume_suspended_sessions,
+    AutoSpawnOptions, McpEndpoint, RemoteRejoin, ResumeSuspendedOptions, StartupParts,
+    StartupProject, auto_spawn_tasks, resume_suspended_sessions,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -93,7 +93,11 @@ impl AppStartup {
         profiles: Vec<BoardProfile>,
     ) -> impl Future<Output = StartupProject> + use<> {
         let mcp = (self.mcp_of)(&project.id);
-        let (id, path, defaults) = (project.id.clone(), project.path.clone(), defaults_of(project));
+        let (id, path, defaults) = (
+            project.id.clone(),
+            project.path.clone(),
+            defaults_of(project),
+        );
         async move {
             StartupProject {
                 id,
@@ -145,7 +149,9 @@ impl AppStartup {
                 on_messages_owed: Some(&|owed| {
                     // The original counts this as a failed start, though the agent runs by then.
                     if let Err(error) = told.messages_owed(owed) {
-                        tracing::error!("[SESSION_RESUME] Could not type the owed messages: {error}");
+                        tracing::error!(
+                            "[SESSION_RESUME] Could not type the owed messages: {error}"
+                        );
                     }
                 }),
             };
@@ -174,10 +180,12 @@ impl AppStartup {
                 move |agent| -> LocalBoxFuture<'static, Result<(), Caught>> {
                     let starting = start(agent);
                     Box::pin(async move {
-                        starting.await.map_err(|error| match error.downcast::<Caught>() {
-                            Ok(caught) => *caught,
-                            Err(error) => Caught::named("Error", &error.to_string()),
-                        })
+                        starting
+                            .await
+                            .map_err(|error| match error.downcast::<Caught>() {
+                                Ok(caught) => *caught,
+                                Err(error) => Caught::named("Error", &error.to_string()),
+                            })
                     })
                 }
             });

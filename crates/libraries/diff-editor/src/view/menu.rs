@@ -192,7 +192,11 @@ impl Menu {
         if self.pressed == Some(index) {
             class.push_str(" active");
         }
-        let color = if is_focused { FOCUSED_COLOR } else { USUAL_COLOR };
+        let color = if is_focused {
+            FOCUSED_COLOR
+        } else {
+            USUAL_COLOR
+        };
         let mut style = format!("color: {color};");
         if is_focused {
             style.push_str(
@@ -265,7 +269,10 @@ pub fn deleted_items(change: &Change, line: usize) -> Vec<String> {
     if change.original.len() <= 1 {
         return vec![format!("Copy {what} line")];
     }
-    vec![format!("Copy {what} lines"), format!("Copy {what} line ({line})")]
+    vec![
+        format!("Copy {what} lines"),
+        format!("Copy {what} line ({line})"),
+    ]
 }
 
 /// What one of these copies.
@@ -348,7 +355,9 @@ fn pixel_offset(position: f64, ratio: f64, rounding: Rounding, size: f64, end: O
     let device = position * ratio;
     let nearest = round(device);
     let target = match rounding {
-        Rounding::NearestEnd if end.is_none() && (nearest - device).abs() <= tolerance => return 0.0,
+        Rounding::NearestEnd if end.is_none() && (nearest - device).abs() <= tolerance => {
+            return 0.0;
+        }
         Rounding::NearestEnd => round(end.unwrap_or(position + size) * ratio) - round(size * ratio),
         Rounding::Start => (device + tolerance).floor(),
         Rounding::End => (device - tolerance).ceil(),
@@ -367,7 +376,8 @@ fn on_pixels(start: f64, (size, drawn): (f64, f64), anchor: Anchor, room: f64, r
     let anchor_end = anchor.start + anchor.size;
     let is_before = start + size <= anchor.start + NEAR;
     let is_beside = is_before || start + NEAR >= anchor_end;
-    let ends_with_anchor = (start + size - anchor_end).abs() <= NEAR && (start - anchor.start).abs() > NEAR;
+    let ends_with_anchor =
+        (start + size - anchor_end).abs() <= NEAR && (start - anchor.start).abs() > NEAR;
     let first = if is_before || (!is_beside && ends_with_anchor) {
         Rounding::NearestEnd
     } else {
@@ -413,7 +423,13 @@ impl Placed {
 /// Finds the place of a menu for an anchor, given as its top, left, width and height: `doLayout`. The menu is `size` in
 /// whole pixels, and `drawn` on the screen.
 #[must_use]
-pub fn place(room: (f64, f64), size: (f64, f64), drawn: (f64, f64), anchor: [f64; 4], ratio: f64) -> Placed {
+pub fn place(
+    room: (f64, f64),
+    size: (f64, f64),
+    drawn: (f64, f64),
+    anchor: [f64; 4],
+    ratio: f64,
+) -> Placed {
     let [top, left, width, height] = anchor;
     let down = Anchor {
         start: top,

@@ -81,7 +81,9 @@ impl PlanApprovalSpawns {
             .clone()?;
         resolver(project_id, task_id).unwrap_or_else(|error| {
             let task = js::first_units(task_id, 8);
-            tracing::warn!("[plan-approval] Could not resolve the plan exit mode for task {task}: {error}");
+            tracing::warn!(
+                "[plan-approval] Could not resolve the plan exit mode for task {task}: {error}"
+            );
             None
         })
     }

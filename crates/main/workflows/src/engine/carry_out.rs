@@ -125,7 +125,11 @@ impl WorkflowEngine {
                 self.failed_drops.borrow_mut().remove(workflow_id);
             }
             Err(error) => {
-                if self.failed_drops.borrow_mut().insert(workflow_id.to_owned()) {
+                if self
+                    .failed_drops
+                    .borrow_mut()
+                    .insert(workflow_id.to_owned())
+                {
                     tracing::error!(
                         "[WORKFLOW] Could not drop the links to removed tasks of workflow {}: {error}",
                         first_eight(workflow_id)
@@ -157,7 +161,9 @@ impl WorkflowEngine {
         if start.takes_slot {
             self.in_flight_slots.borrow_mut().insert(key.clone());
         }
-        let Some(engine) = self.this.upgrade() else { return };
+        let Some(engine) = self.this.upgrade() else {
+            return;
+        };
         let owner = workflows.clone();
         workflows.detach(async move {
             let started = start_task(&owner, &start, &workflow_title).await;
@@ -199,9 +205,10 @@ impl WorkflowEngine {
                 (timer, kept, failure.reason.clone())
             })
         };
-        let (timer, kept, previous_reason) = previous.map_or((None, None, None), |(timer, kept, reason)| {
-            (timer, Some(kept), Some(reason))
-        });
+        let (timer, kept, previous_reason) = previous
+            .map_or((None, None, None), |(timer, kept, reason)| {
+                (timer, Some(kept), Some(reason))
+            });
         self.clear(timer);
         let now = self.timers.now_ms();
         let (attempts, first_failed_at, was_noticed) = kept.unwrap_or((0, now, false));
@@ -266,8 +273,12 @@ impl WorkflowEngine {
             }
             return;
         }
-        self.reopen_resumes.borrow_mut().insert(workflow_id.to_owned());
-        let Some(engine) = self.this.upgrade() else { return };
+        self.reopen_resumes
+            .borrow_mut()
+            .insert(workflow_id.to_owned());
+        let Some(engine) = self.this.upgrade() else {
+            return;
+        };
         let owner = workflows.clone();
         let (home_project_id, workflow_id) = (home_project_id.to_owned(), workflow_id.to_owned());
         let (task_ids, waited_on) = (task_ids.to_vec(), waited_on.to_vec());
@@ -337,7 +348,11 @@ fn complete(
 }
 
 /// `startTask`. A task that moved on since the pass is left alone, and so is one whose workflow stopped.
-async fn start_task(workflows: &Workflows, start: &StartIntent, workflow_title: &str) -> Result<()> {
+async fn start_task(
+    workflows: &Workflows,
+    start: &StartIntent,
+    workflow_title: &str,
+) -> Result<()> {
     if !can_still_start(workflows, start)? {
         return Ok(());
     }
@@ -375,7 +390,9 @@ fn can_still_start(workflows: &Workflows, start: &StartIntent) -> Result<bool> {
     let Some(task) = workflows.tasks_in(&database).get_by_id(&start.task_id)? else {
         return Ok(false);
     };
-    if task.workflow_id.as_ref() != Some(&start.workflow_id) || given(task.archived_at.as_ref()).is_some() {
+    if task.workflow_id.as_ref() != Some(&start.workflow_id)
+        || given(task.archived_at.as_ref()).is_some()
+    {
         return Ok(false);
     }
     let columns = workflows.columns_in(&database).list()?;
@@ -389,7 +406,9 @@ fn can_still_start(workflows: &Workflows, start: &StartIntent) -> Result<bool> {
 
 fn is_in_state(workflows: &Workflows, start: &StartIntent, state: WorkflowState) -> Result<bool> {
     let home = workflows.database(&start.home_project_id)?;
-    let workflow = workflows.workflows_in(&home).get_by_id(&start.workflow_id)?;
+    let workflow = workflows
+        .workflows_in(&home)
+        .get_by_id(&start.workflow_id)?;
     Ok(workflow.is_some_and(|workflow| workflow.state == state))
 }
 

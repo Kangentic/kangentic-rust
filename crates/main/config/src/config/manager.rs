@@ -272,7 +272,11 @@ impl ConfigManager {
                 return true;
             }
         }
-        match inner.outside.open_reads.blocking_rename(&config_file(project)) {
+        match inner
+            .outside
+            .open_reads
+            .blocking_rename(&config_file(project))
+        {
             Some(read) => {
                 inner.write_after(project, key, Some(read));
                 true
@@ -292,7 +296,10 @@ impl ConfigManager {
         if turn.borrow().queued.contains_key(&key) {
             return;
         }
-        let read = inner.outside.open_reads.blocking_rename(&config_file(project));
+        let read = inner
+            .outside
+            .open_reads
+            .blocking_rename(&config_file(project));
         inner.write_after(project, key, read);
     }
 
@@ -317,7 +324,10 @@ impl ConfigManager {
             let _writing = inner.writing.lock();
             let turn = inner.turn.lock();
             let state = turn.borrow();
-            state.projects.get(&key).is_some_and(|known| known.is_unwritten)
+            state
+                .projects
+                .get(&key)
+                .is_some_and(|known| known.is_unwritten)
         };
         self.inner.blocking(is_unwritten).await == Some(false)
     }
@@ -330,16 +340,25 @@ impl ConfigManager {
         let (last_save, queued, unwritten): (u64, _, Vec<(PathBuf, ProjectSettings)>) = {
             let turn = inner.turn.lock();
             let state = turn.borrow();
-            let unwritten = state.projects.iter().filter(|(_, known)| known.is_unwritten);
+            let unwritten = state
+                .projects
+                .iter()
+                .filter(|(_, known)| known.is_unwritten);
             let unwritten = unwritten.map(|(key, known)| (key.clone(), known.clone()));
-            (state.global_saves, state.queued.clone(), unwritten.collect())
+            (
+                state.global_saves,
+                state.queued.clone(),
+                unwritten.collect(),
+            )
         };
         if last_save > 0 {
             inner.write_global(last_save);
         }
         for (key, known) in unwritten {
             // The original writes a save that waits for no read at once, and makes the folder for it.
-            let is_first_try = queued.get(&key).is_some_and(|queued| !queued.waits_for_read);
+            let is_first_try = queued
+                .get(&key)
+                .is_some_and(|queued| !queued.waits_for_read);
             if !is_first_try && !inner.outside.disk.exists(&config_folder(&known.project)) {
                 continue;
             }
@@ -375,7 +394,8 @@ impl ConfigManager {
         };
         let mut state = turn.borrow_mut();
         let known = state.projects.get_mut(&key);
-        if let Some((merged_over, effective)) = known.as_ref().and_then(|known| known.effective.as_ref())
+        if let Some((merged_over, effective)) =
+            known.as_ref().and_then(|known| known.effective.as_ref())
             && Arc::ptr_eq(merged_over, &global)
         {
             return Arc::clone(effective);
@@ -418,7 +438,9 @@ impl Inner {
         }
         if let Err(error) = self.paths.ensure_folders(&*self.outside.disk) {
             let tags = error.failure.tags();
-            self.outside.notices.failed(&error.error, FOLDERS_SOURCE, tags);
+            self.outside
+                .notices
+                .failed(&error.error, FOLDERS_SOURCE, tags);
         }
         let file = self.paths.config_file();
         let defaults = platform_defaults(self.outside.platform);
@@ -539,7 +561,14 @@ impl Inner {
             return None;
         };
         let settings = parse_project_settings(&raw).flatten();
-        self.remember(turn, project, settings.clone(), Some(raw.into()), stamp, false);
+        self.remember(
+            turn,
+            project,
+            settings.clone(),
+            Some(raw.into()),
+            stamp,
+            false,
+        );
         settings
     }
 
@@ -602,7 +631,11 @@ impl Inner {
             answer,
             waits_for_read: has_waited,
         };
-        self.turn.lock().borrow_mut().queued.insert(key.clone(), queued);
+        self.turn
+            .lock()
+            .borrow_mut()
+            .queued
+            .insert(key.clone(), queued);
         let inner = Arc::clone(self);
         let folder = config_folder(project);
         self.outside.runtime.spawn(async move {
@@ -632,10 +665,14 @@ impl Inner {
             return false;
         }
         let file = config_file(&known.project);
-        let value = known
-            .values
-            .map_or(Value::Null, |values| Value::Object(Arc::unwrap_or_clone(values)));
-        if !self.outside.writer.write_json(&file, &value, PROJECT_SOURCE) {
+        let value = known.values.map_or(Value::Null, |values| {
+            Value::Object(Arc::unwrap_or_clone(values))
+        });
+        if !self
+            .outside
+            .writer
+            .write_json(&file, &value, PROJECT_SOURCE)
+        {
             return false;
         }
         let stamp = self.outside.disk.stamp(&file).ok();
@@ -707,7 +744,13 @@ impl Inner {
     }
 
     /// Looks whether the file changed, and reads it again when it did.
-    async fn check(self: &Arc<Self>, project: &Path, key: &Path, last_stamp: Option<FileStamp>, entry: u64) {
+    async fn check(
+        self: &Arc<Self>,
+        project: &Path,
+        key: &Path,
+        last_stamp: Option<FileStamp>,
+        entry: u64,
+    ) {
         let file = config_file(project);
         let look = {
             let (project, key, file) = (project.to_path_buf(), key.to_path_buf(), file.clone());
@@ -715,7 +758,9 @@ impl Inner {
                 let stamped = inner
                     .may_open(&project)
                     .then(|| inner.outside.disk.stamp(&file))?;
-                let is_same = stamped.as_ref().is_ok_and(|stamp| last_stamp == Some(*stamp));
+                let is_same = stamped
+                    .as_ref()
+                    .is_ok_and(|stamp| last_stamp == Some(*stamp));
                 (!is_same && inner.is_current(&inner.turn.lock(), &key, entry)).then_some(stamped)
             }
         };
@@ -739,7 +784,13 @@ impl Inner {
     }
 
     /// Takes over what a check read, unless a save or another read came first.
-    fn take_read(&self, project: &Path, key: &Path, entry: u64, read: io::Result<(Vec<u8>, FileStamp)>) {
+    fn take_read(
+        &self,
+        project: &Path,
+        key: &Path,
+        entry: u64,
+        read: io::Result<(Vec<u8>, FileStamp)>,
+    ) {
         let turn = self.turn.lock();
         if !self.is_current(&turn, key, entry) {
             return;
@@ -757,7 +808,14 @@ impl Inner {
                     }
                 } else if let Some(settings) = parse_project_settings(&raw) {
                     // A text that is no JSON is one somebody is still typing. The last good settings stay.
-                    self.remember(&turn, project, settings, Some(raw.into()), Some(stamp), false);
+                    self.remember(
+                        &turn,
+                        project,
+                        settings,
+                        Some(raw.into()),
+                        Some(stamp),
+                        false,
+                    );
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -769,8 +827,15 @@ impl Inner {
 }
 
 /// The project's settings, unless others took their place.
-fn current<'state>(state: &'state mut State, key: &Path, entry: u64) -> Option<&'state mut ProjectSettings> {
-    state.projects.get_mut(key).filter(|known| known.entry == entry)
+fn current<'state>(
+    state: &'state mut State,
+    key: &Path,
+    entry: u64,
+) -> Option<&'state mut ProjectSettings> {
+    state
+        .projects
+        .get_mut(key)
+        .filter(|known| known.entry == entry)
 }
 
 #[cfg(test)]

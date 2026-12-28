@@ -96,7 +96,14 @@ pub fn WarmDiff(original: &'static str, modified: &'static str, on_drawn: Callba
         };
         let language = LanguageId::new("plaintext");
         let texts = (original, modified);
-        match DiffEditor::mount(&place, texts, language, options, &FindMemory::default(), told) {
+        match DiffEditor::mount(
+            &place,
+            texts,
+            language,
+            options,
+            &FindMemory::default(),
+            told,
+        ) {
             Ok(editor) => drop(viewer.replace(Some(editor))),
             Err(error) => {
                 let error = CaughtError {

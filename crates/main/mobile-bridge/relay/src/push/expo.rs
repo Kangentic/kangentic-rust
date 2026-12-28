@@ -53,10 +53,19 @@ fn request(message: &WakeMessage) -> ExpoRequest {
         ("to", Some(message.token.as_str().into())),
         ("title", message.title.as_deref().map(Value::from)),
         ("body", message.body.as_deref().map(Value::from)),
-        ("data", Some(json!({ message.data_key.as_str(): message.blob }))),
+        (
+            "data",
+            Some(json!({ message.data_key.as_str(): message.blob })),
+        ),
         ("priority", Some(message.priority.as_str().into())),
-        ("mutableContent", message.mutable_content.then(|| true.into())),
-        ("contentAvailable", message.content_available.then(|| true.into())),
+        (
+            "mutableContent",
+            message.mutable_content.then(|| true.into()),
+        ),
+        (
+            "contentAvailable",
+            message.content_available.then(|| true.into()),
+        ),
     ]);
     ExpoRequest {
         url: EXPO_PUSH_ENDPOINT,
@@ -71,7 +80,9 @@ fn request(message: &WakeMessage) -> ExpoRequest {
 
 /// The service answers one message with a ticket, alone or in a list.
 fn ticket(json: Option<&Value>) -> &Value {
-    let data = json.and_then(|json| json.get("data")).unwrap_or(&Value::Null);
+    let data = json
+        .and_then(|json| json.get("data"))
+        .unwrap_or(&Value::Null);
     match data {
         Value::Array(tickets) => tickets.first().unwrap_or(&Value::Null),
         ticket => ticket,

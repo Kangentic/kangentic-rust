@@ -22,7 +22,9 @@ fn describes_a_report() {
     check("describe-leftover-report", |case| {
         describe_leftover_report(&case.argument(0))
     });
-    check("leftover-report-title", |case| report_title_of(&case.argument(0)));
+    check("leftover-report-title", |case| {
+        report_title_of(&case.argument(0))
+    });
     check("leftover-report-age", |case| {
         let report = LeftoverProcessReport {
             id: String::new(),

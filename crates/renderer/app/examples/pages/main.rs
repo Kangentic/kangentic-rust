@@ -2,7 +2,10 @@
 //! `scripts/port-walk.ts` goes through the walks of `../original/walks.ts` on both.
 
 mod app;
-#[expect(clippy::unwrap_used, reason = "a list that does not read stops the page")]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a list that does not read stops the page"
+)]
 #[path = "../../tests/shared/messages.rs"]
 mod messages;
 #[path = "../../../components/common/examples/pages/outside.rs"]

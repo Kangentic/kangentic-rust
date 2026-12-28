@@ -49,7 +49,8 @@ impl Disk {
     }
 
     fn append_capped(&self, line: &str, max_bytes: u64) {
-        self.queue.append_with_rotation(FILE, line.to_owned(), max_bytes);
+        self.queue
+            .append_with_rotation(FILE, line.to_owned(), max_bytes);
     }
 
     fn append_capped_and_wait(&self, line: &str, max_bytes: u64) {
@@ -63,7 +64,10 @@ impl Disk {
 
     fn count(&self, change: &str) -> usize {
         let changes = self.changes.lock().unwrap();
-        changes.iter().filter(|noted| noted.starts_with(change)).count()
+        changes
+            .iter()
+            .filter(|noted| noted.starts_with(change))
+            .count()
     }
 
     fn assert_left(&self, expected: &[(&str, &str)]) {
@@ -189,7 +193,10 @@ fn counts_from_the_size_on_disk_in_bytes_and_then_in_utf16_units() {
     disk.append_capped_and_wait("\u{e9}\u{e9}", 10);
     assert_eq!(disk.count("rename"), 0);
     disk.append_capped_and_wait("x", 10);
-    disk.assert_left(&[(FILE, "x"), (ROTATED, "\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}")]);
+    disk.assert_left(&[
+        (FILE, "x"),
+        (ROTATED, "\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}"),
+    ]);
 }
 
 #[test]
@@ -296,11 +303,18 @@ fn writes_to_a_real_disk() {
     queue.append_with_rotation(path, "two\n".to_owned(), 4);
     queue.wait_until_written();
     assert_eq!(std::fs::read_to_string(path).unwrap(), "two\n");
-    assert_eq!(std::fs::read_to_string(format!("{path}.1")).unwrap(), "one\n");
+    assert_eq!(
+        std::fs::read_to_string(format!("{path}.1")).unwrap(),
+        "one\n"
+    );
     // A file with no limit, because a drain during a turn over leaves its lines in the other file.
     let unlimited = folder.path().join("nested").join("other.log");
     queue.append(unlimited.to_str().unwrap(), "three\n".to_owned());
     queue.drain();
     queue.wait_until_written();
-    assert!(std::fs::read_to_string(unlimited).unwrap().starts_with("three\n"));
+    assert!(
+        std::fs::read_to_string(unlimited)
+            .unwrap()
+            .starts_with("three\n")
+    );
 }

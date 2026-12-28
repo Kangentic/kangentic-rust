@@ -26,7 +26,8 @@ text_enum! {
 }
 
 /// `UTILITY_PROCESS_STDIO`: a worker's stdin, stdout and stderr.
-pub const UTILITY_PROCESS_STDIO: [StdioMode; 3] = [StdioMode::Ignore, StdioMode::Ignore, StdioMode::Pipe];
+pub const UTILITY_PROCESS_STDIO: [StdioMode; 3] =
+    [StdioMode::Ignore, StdioMode::Ignore, StdioMode::Pipe];
 
 /// How much of a worker's stderr is kept unless a caller says otherwise.
 pub const DEFAULT_STDERR_TAIL_BYTES: usize = 8 * 1024;
@@ -72,12 +73,20 @@ impl StderrTail {
     /// A tail of [`DEFAULT_STDERR_TAIL_BYTES`] that takes the home folder out of what it gives.
     #[must_use]
     pub fn new(home_directory: &str, platform: Platform) -> Self {
-        Self::with_budget(DEFAULT_STDERR_TAIL_BYTES, home_directory, platform.is_windows())
+        Self::with_budget(
+            DEFAULT_STDERR_TAIL_BYTES,
+            home_directory,
+            platform.is_windows(),
+        )
     }
 
     /// `new StderrTail(maxBytes, homeDirectory, caseInsensitiveHome)`
     #[must_use]
-    pub fn with_budget(max_bytes: usize, home_directory: &str, case_insensitive_home: bool) -> Self {
+    pub fn with_budget(
+        max_bytes: usize,
+        home_directory: &str,
+        case_insensitive_home: bool,
+    ) -> Self {
         Self {
             state: Arc::new(Mutex::new(State {
                 max_bytes,
@@ -207,7 +216,8 @@ impl State {
             return;
         };
         let (complete, unfinished) = self.text.split_at(last_break + 1);
-        let mut to_drop = not_scheduled_line_count(complete).saturating_sub(NOT_SCHEDULED_LINES_KEPT);
+        let mut to_drop =
+            not_scheduled_line_count(complete).saturating_sub(NOT_SCHEDULED_LINES_KEPT);
         if to_drop == 0 {
             return;
         }
@@ -237,14 +247,17 @@ impl State {
             let rest = &self.text[start..];
             start = match rest.find('\n') {
                 Some(line_break) if line_break + 1 < rest.len() => start + line_break + 1,
-                _ => self.text.ceil_char_boundary(self.text.len() - self.max_bytes),
+                _ => self
+                    .text
+                    .ceil_char_boundary(self.text.len() - self.max_bytes),
             };
         }
         let watchdog_lines = watchdog_line_count(&self.text);
         let not_scheduled_lines = not_scheduled_line_count(&self.text);
         self.text.drain(..start);
         self.watchdog_lines_dropped += watchdog_lines - watchdog_line_count(&self.text);
-        self.not_scheduled_lines_dropped += not_scheduled_lines - not_scheduled_line_count(&self.text);
+        self.not_scheduled_lines_dropped +=
+            not_scheduled_lines - not_scheduled_line_count(&self.text);
     }
 }
 
@@ -262,7 +275,10 @@ impl PathPattern {
     /// `text.replace(pattern, replacement)`. The replacement is plain text.
     #[must_use]
     pub fn replace_all(&self, text: &str, replacement: &str) -> String {
-        match self.0.try_replacen(text, 0, fancy_regex::NoExpand(replacement)) {
+        match self
+            .0
+            .try_replacen(text, 0, fancy_regex::NoExpand(replacement))
+        {
             Ok(replaced) => replaced.into_owned(),
             // Only a pattern that runs out of memory ends here. The text may hold the folder, so none of it
             // is given.
@@ -303,7 +319,9 @@ pub fn path_pattern(path_to_redact: &str, case_insensitive: bool) -> Option<Path
         clippy::expect_used,
         reason = "every character is escaped, and the tests give it the odd ones"
     )]
-    Some(PathPattern(pattern.expect("an escaped path is a valid pattern")))
+    Some(PathPattern(
+        pattern.expect("an escaped path is a valid pattern"),
+    ))
 }
 
 /// One character as itself or as a URL or a form spells it.
@@ -357,12 +375,19 @@ pub const STDERR_SUMMARY_LENGTH: usize = 160;
 /// `summarizeStderrTail(tail, maxLength)`: the first line that names an error, or else the first line.
 #[must_use]
 pub fn summarize_stderr_tail(tail: &str, max_length: usize) -> Option<String> {
-    let lines = || tail.split('\n').map(js::trim).filter(|line| !line.is_empty());
+    let lines = || {
+        tail.split('\n')
+            .map(js::trim)
+            .filter(|line| !line.is_empty())
+    };
     let chosen = lines()
         .find(|line| line.to_ascii_lowercase().contains("error"))
         .or_else(|| lines().next())?;
     Some(if js::length(chosen) > max_length {
-        format!("{}...", js::first_units(chosen, max_length.saturating_sub(3)))
+        format!(
+            "{}...",
+            js::first_units(chosen, max_length.saturating_sub(3))
+        )
     } else {
         chosen.to_owned()
     })

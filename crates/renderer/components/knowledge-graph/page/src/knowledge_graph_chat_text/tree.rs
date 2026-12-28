@@ -33,7 +33,9 @@ pub fn keep_marks_with_punctuation(children: &mut [Node]) {
             continue;
         }
         let mut group = Vec::new();
-        if let Some(Node::Text { value }) = index.checked_sub(1).and_then(|before| children.get_mut(before))
+        if let Some(Node::Text { value }) = index
+            .checked_sub(1)
+            .and_then(|before| children.get_mut(before))
             && value.ends_with('(')
         {
             value.pop();
@@ -90,5 +92,9 @@ fn split_after_slashes(node: Node) -> Vec<Node> {
         }
         pieces.push(Node::text(piece));
     }
-    if pieces.is_empty() { vec![node] } else { pieces }
+    if pieces.is_empty() {
+        vec![node]
+    } else {
+        pieces
+    }
 }

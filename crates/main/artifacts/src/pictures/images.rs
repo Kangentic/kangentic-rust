@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use crate::picture::{BitmapOrder, BitmapShape, PictureThreads, RgbaPicture, Stop, encode_png, scale_down};
+use crate::picture::{
+    BitmapOrder, BitmapShape, PictureThreads, RgbaPicture, Stop, encode_png, scale_down,
+};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use image::ExtendedColorType;
@@ -73,11 +75,19 @@ impl PicturePngs {
     ///
     /// # Errors
     /// When the pixels do not match the size.
-    pub async fn png(&self, picture: &Arc<RgbaPicture>, purpose: PicturePurpose) -> Result<Vec<u8>> {
+    pub async fn png(
+        &self,
+        picture: &Arc<RgbaPicture>,
+        purpose: PicturePurpose,
+    ) -> Result<Vec<u8>> {
         if is_empty(picture) {
             return Ok(Vec::new());
         }
-        let RgbaPicture { width, height, rgba } = &**picture;
+        let RgbaPicture {
+            width,
+            height,
+            rgba,
+        } = &**picture;
         if rgba.len() as u64 == u64::from(*width) * u64::from(*height) * 4 {
             let shape = BitmapShape {
                 width: *width,
@@ -124,7 +134,12 @@ pub(super) fn jpeg(picture: &RgbaPicture, quality: u8) -> Result<Vec<u8>> {
         .collect();
     let mut bytes = Vec::new();
     JpegEncoder::new_with_quality(&mut bytes, quality)
-        .encode(&colors, picture.width, picture.height, ExtendedColorType::Rgb8)
+        .encode(
+            &colors,
+            picture.width,
+            picture.height,
+            ExtendedColorType::Rgb8,
+        )
         .map_err(|error| failed(&error.to_string()))?;
     Ok(bytes)
 }

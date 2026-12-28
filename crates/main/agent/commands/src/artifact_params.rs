@@ -19,7 +19,11 @@ const SHAPE_HINT: &str = "Send a list such as [{ \"url\": \"https://www.figma.co
 const RENAME_HINT: &str = "Send a list such as [{ \"url\": \"https://www.figma.com/design/abc/Checkout\", \"name\": \"Checkout flow\" }]; a null or empty \"name\" clears it.";
 
 /// The argument as a list of at most as many links as a task holds. `None` when there is none.
-fn entries_of<'a>(value: Option<&'a Value>, parameter: &str, hint: &str) -> Result<Option<&'a [Value]>> {
+fn entries_of<'a>(
+    value: Option<&'a Value>,
+    parameter: &str,
+    hint: &str,
+) -> Result<Option<&'a [Value]>> {
     let entries = match value {
         None | Some(Value::Null) => return Ok(None),
         Some(Value::Array(entries)) => entries,
@@ -71,7 +75,9 @@ pub(crate) fn parse_artifact_inputs(
             entry => url_of(entry),
         };
         let Some(url) = url else {
-            return decline(format!("{parameter}: each entry needs a \"url\". {SHAPE_HINT}"));
+            return decline(format!(
+                "{parameter}: each entry needs a \"url\". {SHAPE_HINT}"
+            ));
         };
         let name = match entry.get("name") {
             None | Some(Value::Null) => None,
@@ -90,10 +96,16 @@ pub(crate) fn parse_artifact_inputs(
 }
 
 /// `parseArtifactUrls`
-pub(crate) fn parse_artifact_urls(value: Option<&Value>, parameter: &str) -> Result<Option<Vec<String>>> {
+pub(crate) fn parse_artifact_urls(
+    value: Option<&Value>,
+    parameter: &str,
+) -> Result<Option<Vec<String>>> {
     let urls = match value {
         None | Some(Value::Null) => return Ok(None),
-        Some(Value::Array(entries)) => entries.iter().map(Value::as_str).collect::<Option<Vec<_>>>(),
+        Some(Value::Array(entries)) => entries
+            .iter()
+            .map(Value::as_str)
+            .collect::<Option<Vec<_>>>(),
         Some(_) => None,
     };
     let Some(urls) = urls else {
@@ -128,7 +140,9 @@ pub(crate) fn parse_artifact_renames(
             ));
         }
         let Some(url) = url_of(entry) else {
-            return decline(format!("{parameter}: each entry needs a \"url\". {RENAME_HINT}"));
+            return decline(format!(
+                "{parameter}: each entry needs a \"url\". {RENAME_HINT}"
+            ));
         };
         let name = match entry.get("name") {
             Some(Value::Null) => None,
@@ -193,7 +207,10 @@ pub(crate) fn already_linked_notes(
 }
 
 /// `unknownArtifactUrls`: the links that are not on the task.
-pub(crate) fn unknown_artifact_urls<'a>(artifacts: &[TaskArtifact], urls: &'a [String]) -> Vec<&'a str> {
+pub(crate) fn unknown_artifact_urls<'a>(
+    artifacts: &[TaskArtifact],
+    urls: &'a [String],
+) -> Vec<&'a str> {
     let held: HashSet<String> = artifacts
         .iter()
         .map(|artifact| artifact_key(&artifact.url))

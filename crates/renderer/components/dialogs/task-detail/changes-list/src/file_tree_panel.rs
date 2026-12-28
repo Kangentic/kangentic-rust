@@ -18,8 +18,8 @@ use kangentic_ui_common::popover_position::{PopoverOptions, PreferRight, use_pop
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    ARROW_DOWN_UP, ARROWS_FROM_AXIS_DASHED_HORIZONTAL, ARROWS_TO_AXIS_DASHED_HORIZONTAL, CHECK, GIT_BRANCH,
-    LIST, LIST_TREE, SEARCH,
+    ARROW_DOWN_UP, ARROWS_FROM_AXIS_DASHED_HORIZONTAL, ARROWS_TO_AXIS_DASHED_HORIZONTAL, CHECK,
+    GIT_BRANCH, LIST, LIST_TREE, SEARCH,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_task_detail::app::{TaskDetailApp, use_task_detail_app};
@@ -33,8 +33,8 @@ use menus::{FileContextMenu, FileHistoryPopover, MenuPlace};
 use rows::{RowMenu, VirtualizedFileTree};
 pub use tree::PickedFiles;
 use tree::{
-    Chosen, ExpansionCommand, FileEntry, FlatRow, PickAnchor, RowPress, all_paths, pick, sections_of,
-    stage_targets,
+    Chosen, ExpansionCommand, FileEntry, FlatRow, PickAnchor, RowPress, all_paths, pick,
+    sections_of, stage_targets,
 };
 
 /// What the rows can do with git's index.
@@ -204,7 +204,9 @@ fn scope_choice(scope: LiveChangesScope, on_change: EventHandler<LiveChangesScop
 #[component]
 fn SortMenu() -> Element {
     let app = use_task_detail_app();
-    let sort = use_store(app.configs.store(), |state| state.config.diff_file_sort.known());
+    let sort = use_store(app.configs.store(), |state| {
+        state.config.diff_file_sort.known()
+    });
     let mut open = use_signal(|| false);
     let button = use_element_ref();
     let menu = use_element_ref();
@@ -217,7 +219,9 @@ fn SortMenu() -> Element {
         let (button, menu) = (button.clone(), menu.clone());
         move |event| {
             let target = page::target_node(&event);
-            if button.get().is_some() && !button.contains(target.as_ref()) && !menu.contains(target.as_ref())
+            if button.get().is_some()
+                && !button.contains(target.as_ref())
+                && !menu.contains(target.as_ref())
             {
                 open.set(false);
             }
@@ -458,7 +462,8 @@ pub fn FileTreePanel(
     /// Whether the base is another one than the project's.
     #[props(default)]
     base_label_custom: bool,
-    #[props(default = GitResolveRefResultOkKind::Branch)] base_label_kind: GitResolveRefResultOkKind,
+    #[props(default = GitResolveRefResultOkKind::Branch)]
+    base_label_kind: GitResolveRefResultOkKind,
     #[props(default = true)] loaded: bool,
     worktree_path: Option<String>,
     project_path: Option<String>,
@@ -468,7 +473,10 @@ pub fn FileTreePanel(
 ) -> Element {
     let app = use_task_detail_app();
     let (sort, flat) = use_store(app.configs.store(), |state| {
-        (state.config.diff_file_sort.known(), state.config.diff_flat_list)
+        (
+            state.config.diff_file_sort.known(),
+            state.config.diff_flat_list,
+        )
     });
     let mut query = use_signal(String::new);
     let mut context_menu = use_signal(|| None::<MenuPlace>);
@@ -483,7 +491,10 @@ pub fn FileTreePanel(
         (entries(files), staged.as_ref().map(entries))
     });
     let paths = use_memo_with(entries.clone(), |(files, staged)| {
-        Shared::new(all_paths(files, staged.as_ref().map(|staged| staged.as_slice())))
+        Shared::new(all_paths(
+            files,
+            staged.as_ref().map(|staged| staged.as_slice()),
+        ))
     });
     let sections = use_memo_with((entries.clone(), query()), |((files, staged), query)| {
         Shared::new(sections_of(
@@ -494,7 +505,10 @@ pub fn FileTreePanel(
     });
     let has_stages = entries.1.is_some();
     let staging = staging.filter(|_| has_stages);
-    let viewed_count = paths.iter().filter(|path| viewed_files.contains(*path)).count();
+    let viewed_count = paths
+        .iter()
+        .filter(|path| viewed_files.contains(*path))
+        .count();
 
     let press_row = {
         let (picked, selected) = (picked_files.clone(), selected_file.clone());
@@ -549,7 +563,8 @@ pub fn FileTreePanel(
     let menu = context_menu().map(|place| {
         let path = place.file.path.clone();
         let staged = entries.1.as_ref();
-        let has_staged_edits = staged.is_some_and(|staged| staged.iter().any(|file| file.path == path));
+        let has_staged_edits =
+            staged.is_some_and(|staged| staged.iter().any(|file| file.path == path));
         let targets = stage_targets(&path, place.group, picked_files.as_ref());
         rsx! {
             FileContextMenu {

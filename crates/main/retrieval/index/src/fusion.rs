@@ -29,9 +29,15 @@ pub struct FusedHit {
 /// Each list gives a piece more the higher it is there, and a piece in both lists gets both.
 #[must_use]
 pub fn reciprocal_rank_fusion(lexical: &[LexicalHit], semantic: &[SemanticHit]) -> Vec<FusedHit> {
-    let by_words = lexical
-        .iter()
-        .map(|hit| (hit.chunk_id, hit.rank, MatchKind::Lexical, Some(hit.bm25), None));
+    let by_words = lexical.iter().map(|hit| {
+        (
+            hit.chunk_id,
+            hit.rank,
+            MatchKind::Lexical,
+            Some(hit.bm25),
+            None,
+        )
+    });
     let by_meaning = semantic.iter().map(|hit| {
         (
             hit.chunk_id,

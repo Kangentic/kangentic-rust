@@ -11,8 +11,8 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_hooks::audio_capture::Microphone;
 use kangentic_ui_hooks::use_dictation::{
-    Dictation, DictationActions, DictationCore, DictationPage, HearsText, ResolveTarget, to_preview_case,
-    use_dictation,
+    Dictation, DictationActions, DictationCore, DictationPage, HearsText, ResolveTarget,
+    to_preview_case, use_dictation,
 };
 use kangentic_ui_hooks::use_dictation_chip_position::{
     ChipPosition, ChipPositionPage, ChipTarget, use_dictation_chip_position,
@@ -93,7 +93,9 @@ fn shown(state: &DictationState) -> Value {
         "modelProgress": state.model_progress.as_deref(),
         "concealed": state.concealed,
     });
-    let said = |(_, value): &(&String, &Value)| !value.is_null() && **value != json!(false) && **value != "";
+    let said = |(_, value): &(&String, &Value)| {
+        !value.is_null() && **value != json!(false) && **value != ""
+    };
     let parts = parts.as_object().unwrap().iter().filter(said);
     parts
         .map(|(name, value)| (name.clone(), value.clone()))
@@ -181,7 +183,8 @@ impl DictationCore for Main {
         self.0.follow("dictation.onModelProgress", Rc::new(hears))
     }
     fn on_window_blur(&self, run: Rc<dyn Fn()>) -> Subscription {
-        self.0.follow("dictation.onWindowBlur", Rc::new(move |_| run()))
+        self.0
+            .follow("dictation.onWindowBlur", Rc::new(move |_| run()))
     }
     fn on_guest_mouse_button(&self, run: Rc<dyn Fn(&GuestMouseButtonEvent)>) -> Subscription {
         let hears = move |event: &Value| run(&read(event));
@@ -342,7 +345,8 @@ fn push_to_talk() {
                         name: values[0].clone(),
                         says,
                     };
-                    held.borrow_mut().push(Box::new(panes.register(Rc::new(pane))));
+                    held.borrow_mut()
+                        .push(Box::new(panes.register(Rc::new(pane))));
                 }
                 "page" => {
                     let (notes, name) = (Rc::clone(&window), values[0].clone());
@@ -390,8 +394,9 @@ fn the_place_of_the_chip() {
         ];
         nodes[4]["attributes"] = json!({ "data-anchor-bounds": "" });
         nodes[9]["zoom"] = json!(2);
-        let page =
-            FakePage::new(json!({ "nodes": nodes.clone(), "active": "body", "viewport": [1000, 800] }));
+        let page = FakePage::new(
+            json!({ "nodes": nodes.clone(), "active": "body", "viewport": [1000, 800] }),
+        );
         let dictation: Store<DictationState> = Store::default();
         let terminals = TerminalAnchors::<FakeElement>::default();
         let chip = Rc::new(RefCell::new(None::<FakeElement>));
@@ -456,7 +461,11 @@ fn the_place_of_the_chip() {
                 held.borrow_mut().push(Box::new(registered));
             }
             "size" => {
-                let mut moved = nodes.iter().find(|node| node["id"] == values[0]).unwrap().clone();
+                let mut moved = nodes
+                    .iter()
+                    .find(|node| node["id"] == values[0])
+                    .unwrap()
+                    .clone();
                 moved["rect"] = values[1].clone();
                 page.change(values[0].as_str().unwrap(), |node| *node = read(&moved));
             }
@@ -516,7 +525,8 @@ fn a_text_all_in_capitals() {
 #[test]
 fn the_script_of_the_microphone_is_the_originals() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
-    let original = std::fs::read_to_string(format!("{root}/src/renderer/audio/pcm-worklet.js")).unwrap();
+    let original =
+        std::fs::read_to_string(format!("{root}/src/renderer/audio/pcm-worklet.js")).unwrap();
     let own = include_str!("../../src/pcm-worklet.js");
     let lines = |script: &str| script.lines().map(str::to_owned).collect::<Vec<_>>();
     assert_eq!(lines(own), lines(&original));
@@ -542,7 +552,10 @@ fn the_hooks_of_dictation_are_drawn() {
         actions: DictationActions::<FakePage>::default(),
         is_pop_out_window: false,
     };
-    draw_twice(|dom| dom.with_root_context(parts), use_dictation::<FakePage>);
+    draw_twice(
+        |dom| dom.with_root_context(parts),
+        use_dictation::<FakePage>,
+    );
     window.take_lines();
     window.note_listeners();
     assert_eq!(window.take_lines(), [json!(["listeners", []])]);

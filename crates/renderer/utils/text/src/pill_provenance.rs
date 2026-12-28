@@ -31,7 +31,10 @@ pub fn resolve_effort_display<'a>(sources: &PillSources<'a>) -> PillProvenance<'
 /// `telemetry_landed` is whether the live name came with the agent's own numbers. An empty override counts as none
 /// here, which it does not for an effort.
 #[must_use]
-pub fn resolve_model_display<'a>(sources: &PillSources<'a>, telemetry_landed: bool) -> PillProvenance<'a> {
+pub fn resolve_model_display<'a>(
+    sources: &PillSources<'a>,
+    telemetry_landed: bool,
+) -> PillProvenance<'a> {
     let is_set = |name: &&str| !name.is_empty();
     let configured = sources.task_override.filter(is_set);
     let configured = configured.or_else(|| sources.swimlane_override.filter(is_set));

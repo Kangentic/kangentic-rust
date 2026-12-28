@@ -19,8 +19,8 @@ use kangentic_git_worktrees::spare_worktree::{ReferencedFolders, SpareInputs, Sp
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
-    AppConfigGit, LeftoverProcessOutcome, LeftoverProcessPlace, LeftoverProcessReport, Number, PerToolStat,
-    Task,
+    AppConfigGit, LeftoverProcessOutcome, LeftoverProcessPlace, LeftoverProcessReport, Number,
+    PerToolStat, Task,
 };
 use kangentic_transition_engine::injection_plan::InjectionRestartReason;
 use kangentic_transition_engine::terminal_submit_scheduler::{InjectionReport, ReportOutcome};
@@ -33,10 +33,13 @@ use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow};
 use crate::default_base_branch::first_named;
 use crate::exit_message_carry::{
-    CarriedExitMessage, CarriedExitMessages, CarriedTo, CarryingFate, MessageHolder, carry_exit_message,
+    CarriedExitMessage, CarriedExitMessages, CarriedTo, CarryingFate, MessageHolder,
+    carry_exit_message,
 };
 use crate::exit_message_delivery::deliver_through;
-use crate::leftover_process_reports::{LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET, ReapInFlight};
+use crate::leftover_process_reports::{
+    LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET, ReapInFlight,
+};
 use crate::session_file_delivery::capture_name;
 use crate::spare_worktrees::{
     SparePool, SpareSweeps, inputs_of, is_unplaced, spare_inputs, worktree_folders_of,
@@ -361,18 +364,26 @@ fn call(app: &Delivery, method: &str, values: &Values<'_>) -> Answer {
         "release" => drop(app.reaps.borrow_mut()[values.get::<usize>(0)].take()),
         "add" => {
             let (name, showing) = (values.text(0), fake.clone());
-            let send =
-                Rc::new(move |report: &LeftoverProcessReport| showing.ask(&name, json!([report])).map(drop));
+            let send = Rc::new(move |report: &LeftoverProcessReport| {
+                showing.ask(&name, json!([report])).map(drop)
+            });
             let entries: Vec<LeftoverEntry> = values.get(1);
             let titles: HashMap<String, String> = values.get(2);
-            app.reports
-                .add(send, &entries, &titles, values.get(3), optional(4).as_deref());
+            app.reports.add(
+                send,
+                &entries,
+                &titles,
+                values.get(3),
+                optional(4).as_deref(),
+            );
         }
         "remember" => app
             .reports
             .remember_left(&values.get::<Vec<LeftoverEntry>>(0), &values.text(1)),
         "left" => {
-            let left = app.reports.left_in_worktree(&values.text(0), &values.text(1));
+            let left = app
+                .reports
+                .left_in_worktree(&values.text(0), &values.text(1));
             return Answer::Now(Ok(left.iter().map(identity_of).collect()));
         }
         "resolve" => {
@@ -401,12 +412,12 @@ fn call(app: &Delivery, method: &str, values: &Values<'_>) -> Answer {
         "repair" => return repair(app, values.text(0)),
         "close" => fake.close(&values.text(0)),
         "breakdowns" => {
-            let query =
-                "SELECT id, tool_breakdown FROM sessions WHERE tool_breakdown LIKE '%:1,%' ORDER BY id";
+            let query = "SELECT id, tool_breakdown FROM sessions WHERE tool_breakdown LIKE '%:1,%' ORDER BY id";
             return Answer::Now(Ok(fake.rows("p", query)));
         }
         "saved" => {
-            let query = "SELECT key, value FROM schema_meta WHERE key LIKE 'tool_breakdown%' ORDER BY key";
+            let query =
+                "SELECT key, value FROM schema_meta WHERE key LIKE 'tool_breakdown%' ORDER BY key";
             return Answer::Now(Ok(fake.rows("p", query)));
         }
         "sweep-at-open" => app
@@ -451,7 +462,9 @@ fn says_what_a_spare_is_made_with() {
             .as_deref()
             .is_some_and(|script| !script.trim().is_empty());
         let is_ours = git.worktrees_enabled && !has_script;
-        let inputs = spare_inputs(git.clone(), || first_named(case.argument(1), || of_settings));
+        let inputs = spare_inputs(git.clone(), || {
+            first_named(case.argument(1), || of_settings)
+        });
         if is_ours {
             // Better than the original, which makes none without a script.
             case.assert_returns(&Value::Null);
@@ -474,7 +487,9 @@ fn says_what_a_spare_is_made_with() {
 #[test]
 fn knows_the_worktree_folders_that_tasks_name() {
     for case in cases("worktree-folders") {
-        case.assert_returns(&in_order(worktree_folders_of(&case.argument::<Vec<Task>>(0))));
+        case.assert_returns(&in_order(worktree_folders_of(
+            &case.argument::<Vec<Task>>(0),
+        )));
     }
     for case in cases("spare-unplaced") {
         case.assert_returns(&is_unplaced(&case.argument(0)));
@@ -510,8 +525,13 @@ fn keeps_only_the_newest_ids_of_processes() {
             place: LeftoverProcessPlace::Worktree,
         })
         .collect();
-    app.reports
-        .add(Rc::new(|_| Ok(())), &entries, &HashMap::new(), true, Some("/p"));
+    app.reports.add(
+        Rc::new(|_| Ok(())),
+        &entries,
+        &HashMap::new(),
+        true,
+        Some("/p"),
+    );
     let left = app.reports.left_in_worktree("/p", "t");
     assert_eq!(left.len(), 500);
     assert_eq!(left[0].pid, 1);

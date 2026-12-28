@@ -20,7 +20,11 @@ pub enum WidthAcceptReason {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(tag = "action", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "action",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ReplayWidthDecision {
     Accept {
         reason: WidthAcceptReason,

@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{
-    PopOutChangesFileParams, PopOutDescriptor, PopOutKind, PopOutProjectParams, PopOutTaskDetailParams,
-    PopOutTaskParams,
+    PopOutChangesFileParams, PopOutDescriptor, PopOutKind, PopOutProjectParams,
+    PopOutTaskDetailParams, PopOutTaskParams,
 };
 use kangentic_ui_kit::icon::{CHART_COLUMN, Icon};
 use kangentic_ui_kit::pages::{Page, Pages};

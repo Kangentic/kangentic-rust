@@ -72,7 +72,9 @@ impl CodexModelCatalog {
     }
 
     fn add(&mut self, entry: &Value) {
-        let Some(entry) = entry.as_object() else { return };
+        let Some(entry) = entry.as_object() else {
+            return;
+        };
         let model = filled_text(entry, "model").or_else(|| filled_text(entry, "id"));
         let Some(model) = model.filter(|_| entry.get("hidden") != Some(&Value::Bool(true))) else {
             return;
@@ -85,7 +87,10 @@ impl CodexModelCatalog {
             self.display_names.insert(model.to_owned(), name.to_owned());
         }
         let mut levels: Vec<String> = Vec::new();
-        for option in list(entry, "supportedReasoningEfforts").into_iter().flatten() {
+        for option in list(entry, "supportedReasoningEfforts")
+            .into_iter()
+            .flatten()
+        {
             let level = match option.as_object() {
                 Some(option) => text(option, "reasoningEffort"),
                 None => option.as_str(),
@@ -111,7 +116,9 @@ async fn list_model_pages(run: &mut OffMainChild) -> Result<Vec<Value>, AppServe
             return Err(AppServerError::RequestFailed("model/list"));
         }
         let page = message.remove("result").unwrap_or_default();
-        let cursor = page.as_object().and_then(|page| filled_text(page, "nextCursor"));
+        let cursor = page
+            .as_object()
+            .and_then(|page| filled_text(page, "nextCursor"));
         params = json!({ "includeHidden": false, "cursor": cursor });
         let is_last = cursor.is_none();
         pages.push(page);
@@ -209,7 +216,9 @@ impl CodexModelCatalogCache {
                 return;
             };
             let now = self.machine.clock.now_ms();
-            if !existing.is_stale(settled_at, now) && (!force || now - settled_at < FORCED_REFRESH_MIN_MS) {
+            if !existing.is_stale(settled_at, now)
+                && (!force || now - settled_at < FORCED_REFRESH_MIN_MS)
+            {
                 return;
             }
             catalog.clone_from(&existing.catalog);
@@ -244,7 +253,10 @@ impl CodexModelCatalogCache {
     /// `catalogFor(codexPath)`: what is known now.
     #[must_use]
     pub fn catalog_for(&self, codex_path: &str) -> Option<Arc<CodexModelCatalog>> {
-        locked(&self.reads).get(&self.key(codex_path))?.catalog.clone()
+        locked(&self.reads)
+            .get(&self.key(codex_path))?
+            .catalog
+            .clone()
     }
 
     /// `isSettled(codexPath)`: whether a read ended and none runs.
@@ -266,7 +278,11 @@ impl CodexModelCatalogCache {
     }
 
     /// `wait(codexPath, timeoutMs)`: the list, or what is known when the time is up.
-    pub async fn wait(&self, codex_path: &str, timeout: Duration) -> Option<Arc<CodexModelCatalog>> {
+    pub async fn wait(
+        &self,
+        codex_path: &str,
+        timeout: Duration,
+    ) -> Option<Arc<CodexModelCatalog>> {
         let pending = {
             let reads = locked(&self.reads);
             let read = reads.get(&self.key(codex_path))?;

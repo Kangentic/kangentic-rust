@@ -10,9 +10,9 @@ use std::collections::HashMap;
 
 use kangentic_port_fixtures::Case;
 use kangentic_pty_output::process_tag::readers::windows::{
-    AddressFamily, Handle, ProcessTimes, Terminator, VisibleWindow, WindowEdges, WindowsApi, WindowsOrphans,
-    WindowsProcessRow, WindowsReader, find_tag_in_windows_environment, parse_tcp_owner_pid_table,
-    user_visible_window_pids, window_size,
+    AddressFamily, Handle, ProcessTimes, Terminator, VisibleWindow, WindowEdges, WindowsApi,
+    WindowsOrphans, WindowsProcessRow, WindowsReader, find_tag_in_windows_environment,
+    parse_tcp_owner_pid_table, user_visible_window_pids, window_size,
 };
 use kangentic_pty_output::process_tag::scan::{ProcessIdentity, ProcessReader, ScanOptions};
 use serde::Deserialize;
@@ -84,7 +84,10 @@ impl FakeWindows {
     }
 
     fn process(&self, pid: u32) -> Option<&MadeProcess> {
-        self.computer.processes.iter().find(|process| process.pid == pid)
+        self.computer
+            .processes
+            .iter()
+            .find(|process| process.pid == pid)
     }
 
     fn opened(&self, handle: Handle) -> &MadeProcess {
@@ -110,11 +113,15 @@ impl WindowsApi for &FakeWindows {
         if self.listings.get() <= self.computer.empty_listings {
             return Vec::new();
         }
-        let rows = self.computer.processes.iter().map(|process| WindowsProcessRow {
-            pid: process.pid,
-            parent_pid: process.ppid,
-            image: process.image.clone(),
-        });
+        let rows = self
+            .computer
+            .processes
+            .iter()
+            .map(|process| WindowsProcessRow {
+                pid: process.pid,
+                parent_pid: process.ppid,
+                image: process.image.clone(),
+            });
         rows.collect()
     }
 
@@ -271,7 +278,9 @@ fn scans_as_the_original_does() {
         };
         on_reader(case, |reader, _| match reader.scan(options) {
             Ok(scan) => shown_scan(&scan),
-            Err(error) => json!({ "failed": error.step.map(step_name), "message": error.to_string() }),
+            Err(error) => {
+                json!({ "failed": error.step.map(step_name), "message": error.to_string() })
+            }
         });
     });
 }
@@ -280,10 +289,15 @@ fn scans_as_the_original_does() {
 fn finds_the_connections_the_original_finds() {
     each_case("windows-connections", |case| {
         let (listeners, clients) = (recorded_processes(case, 1), recorded_processes(case, 2));
-        let (listeners, clients): (Vec<_>, Vec<_>) = (listeners.iter().collect(), clients.iter().collect());
-        on_reader(case, |reader, _| match reader.connections(&listeners, &clients) {
-            Ok(read) => json!(read),
-            Err(error) => json!({ "failed": error.step.map(step_name), "message": error.to_string() }),
+        let (listeners, clients): (Vec<_>, Vec<_>) =
+            (listeners.iter().collect(), clients.iter().collect());
+        on_reader(case, |reader, _| {
+            match reader.connections(&listeners, &clients) {
+                Ok(read) => json!(read),
+                Err(error) => {
+                    json!({ "failed": error.step.map(step_name), "message": error.to_string() })
+                }
+            }
         });
     });
 }
@@ -374,7 +388,9 @@ fn handles_orphans_as_the_original_does() {
 #[test]
 fn reads_the_records_as_the_original_does() {
     each_case("find-tag-in-windows-environment", |case| {
-        case.assert_returns(&find_tag_in_windows_environment(&case.argument::<Vec<u8>>(0)));
+        case.assert_returns(&find_tag_in_windows_environment(
+            &case.argument::<Vec<u8>>(0),
+        ));
     });
     each_case("parse-tcp-owner-pid-table", |case| {
         let family = match case.argument::<String>(1).as_str() {

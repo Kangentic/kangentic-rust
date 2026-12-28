@@ -8,8 +8,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use kangentic_database::DatabaseKind::Project;
 use kangentic_db_repositories::{
-    AttachmentFiles, AttachmentRepository, BacklogAttachmentRepository, LocalAttachmentFiles, NewAttachment,
-    RepositoryError, read_file_as_attachment,
+    AttachmentFiles, AttachmentRepository, BacklogAttachmentRepository, LocalAttachmentFiles,
+    NewAttachment, RepositoryError, read_file_as_attachment,
 };
 use kangentic_port_fixtures::load;
 use serde_json::{Value, json};
@@ -126,7 +126,12 @@ impl AttachmentFiles for Computer<'_> {
         let key = slashes(path);
         if self.disk.has_entries(&key) {
             let kind = io::ErrorKind::DirectoryNotEmpty;
-            return Err(failed(kind, "ENOTEMPTY: directory not empty", "rmdir", path));
+            return Err(failed(
+                kind,
+                "ENOTEMPTY: directory not empty",
+                "rmdir",
+                path,
+            ));
         }
         if self.disk.folders.borrow_mut().remove(&key) {
             Ok(())
@@ -160,7 +165,12 @@ fn add_a_task(world: &World) {
 }
 
 /// Makes the calls that change the disk itself, and says what each call left there.
-fn on_disk(world: &World, method: &str, values: &Values<'_>, call: impl FnOnce() -> Answer) -> Answer {
+fn on_disk(
+    world: &World,
+    method: &str,
+    values: &Values<'_>,
+    call: impl FnOnce() -> Answer,
+) -> Answer {
     let disk = &world.disk;
     let before = disk.contents();
     let result = match method {
@@ -209,10 +219,14 @@ macro_rules! replay_attachments {
                     "remove" => answer(attachments.remove(&values.text(0))),
                     "deleteByTaskId" => answer(attachments.delete_by_task_id(&values.text(0))),
                     "getDataUrl" => answer(attachments.get_data_url(&values.text(0))),
-                    "rewritePathPrefix" => {
-                        answer(attachments.rewrite_path_prefix(&values.text(0), &values.text(1), &replace))
+                    "rewritePathPrefix" => answer(attachments.rewrite_path_prefix(
+                        &values.text(0),
+                        &values.text(1),
+                        &replace,
+                    )),
+                    "healMovedFiles" => {
+                        answer(attachments.heal_moved_files(&values.text(0), &replace))
                     }
-                    "healMovedFiles" => answer(attachments.heal_moved_files(&values.text(0), &replace)),
                     other => panic!("{other}"),
                 })
             });
@@ -222,7 +236,11 @@ macro_rules! replay_attachments {
 
 #[test]
 fn attachments() {
-    replay_attachments!(AttachmentRepository, "attachments-windows", "attachments-linux");
+    replay_attachments!(
+        AttachmentRepository,
+        "attachments-windows",
+        "attachments-linux"
+    );
 }
 
 #[test]
@@ -246,7 +264,10 @@ fn files_to_attach() {
                 let bytes = text.clone().into_bytes();
                 disk.files.borrow_mut().insert(slashes(path), bytes);
             }
-            let computer = Computer { disk: &disk, windows };
+            let computer = Computer {
+                disk: &disk,
+                windows,
+            };
             let (path, name): (String, Option<String>) = (case.argument(0), case.argument(1));
             case.assert_result(&read_file_as_attachment(&computer, &path, name.as_deref()));
         }

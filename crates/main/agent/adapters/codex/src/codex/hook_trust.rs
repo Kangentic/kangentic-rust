@@ -28,8 +28,8 @@ use super::app_server_rpc::{
     AppServer, AppServerError, initialize_request, initialized_notification, line_of, request,
 };
 use super::hook_manager::{
-    CodexHookDefinition, CodexHookRunner, CodexHookSet, CodexHookTrustEntry, codex_hook_definitions,
-    codex_hook_state_override,
+    CodexHookDefinition, CodexHookRunner, CodexHookSet, CodexHookTrustEntry,
+    codex_hook_definitions, codex_hook_state_override,
 };
 use crate::Machine;
 use crate::json::{Record, list, text};
@@ -78,7 +78,11 @@ pub enum HookTrustError {
 }
 
 fn hooks_list_request(folder: &str) -> Value {
-    request(HOOKS_LIST_REQUEST_ID, "hooks/list", json!({ "cwds": [folder] }))
+    request(
+        HOOKS_LIST_REQUEST_ID,
+        "hooks/list",
+        json!({ "cwds": [folder] }),
+    )
 }
 
 /// The result in an answer to `hooks/list`. An `error` of any kind is a failure, `null` included.
@@ -144,8 +148,9 @@ pub fn trust_entries_of(
 /// `hooksListResultOf(output)`
 fn hooks_list_result_of(output: &str) -> Result<Value, HookTrustError> {
     let mut lines = output.split('\n');
-    let answer =
-        lines.find_map(|line| host_command_reply_of(line, Number::new(f64::from(HOOKS_LIST_REQUEST_ID))));
+    let answer = lines.find_map(|line| {
+        host_command_reply_of(line, Number::new(f64::from(HOOKS_LIST_REQUEST_ID)))
+    });
     Ok(result_of(answer.ok_or(HookTrustError::NoAnswer)?)?)
 }
 
@@ -189,7 +194,10 @@ struct TrustReader {
 /// The Codex a read asks.
 #[derive(Clone)]
 enum Asked {
-    Here { path: String, target: Option<CliTarget> },
+    Here {
+        path: String,
+        target: Option<CliTarget>,
+    },
     OnHost(SshCliPlace),
 }
 
@@ -200,7 +208,9 @@ impl TrustReader {
         definitions: &[CodexHookDefinition],
     ) -> Result<Entries, HookTrustError> {
         match asked {
-            Asked::Here { path, target } => Ok(self.read_here(path, target.as_ref(), definitions).await?),
+            Asked::Here { path, target } => {
+                Ok(self.read_here(path, target.as_ref(), definitions).await?)
+            }
             Asked::OnHost(place) => self.read_on_host(place, definitions).await,
         }
     }
@@ -214,7 +224,9 @@ impl TrustReader {
         definitions: &[CodexHookDefinition],
     ) -> Result<Entries, AppServerError> {
         let make_scratch = |machine: &Machine| {
-            let prefix = machine.platform.join(&[&machine.temp, "kangentic-codex-hooks-"]);
+            let prefix = machine
+                .platform
+                .join(&[&machine.temp, "kangentic-codex-hooks-"]);
             machine.disk.create_temp_directory(&prefix)
         };
         let scratch = self.machine.blocking(make_scratch).await?;
@@ -225,14 +237,20 @@ impl TrustReader {
         if let Some(run) = &run {
             stop_cli(&run.stopper);
         }
-        tokio::spawn(remove_scratch_after_exit(self.machine.clone(), run, scratch));
+        tokio::spawn(remove_scratch_after_exit(
+            self.machine.clone(),
+            run,
+            scratch,
+        ));
         match &answer {
             Ok(Some(_)) => {}
             Ok(None) => tracing::warn!(
                 "[codex] hook trust read did not list Kangentic's hooks as passed; sessions run without hooks"
             ),
             Err(error) => {
-                tracing::warn!("[codex] hook trust read failed, sessions run without hooks: {error}");
+                tracing::warn!(
+                    "[codex] hook trust read failed, sessions run without hooks: {error}"
+                );
             }
         }
         answer
@@ -284,7 +302,8 @@ impl TrustReader {
         let make = host_command("sh", &["-c", MAKE_SCRATCH_SCRIPT], HOST_SCRATCH_TIMEOUT_MS);
         let made = files.run_command(make).await?;
         let scratch = js::trim(&made.stdout);
-        let is_scratch = js_regex!(r#"^\/[^\s'"]*kangentic-codex-hooks-[A-Za-z0-9]+$"#).is_match(scratch);
+        let is_scratch =
+            js_regex!(r#"^\/[^\s'"]*kangentic-codex-hooks-[A-Za-z0-9]+$"#).is_match(scratch);
         if filled(made.error.as_deref()).is_some() || made.code != Some(0) || !is_scratch {
             return Err(HookTrustError::NoScratchFolder);
         }
@@ -522,7 +541,12 @@ impl CodexHookTrustCheck {
             state: Mutex::default(),
         };
         let asked = Asked::OnHost(place.clone());
-        self.begin(host_read_key(&place.host_id), read, asked, CodexHookRunner::Wsl);
+        self.begin(
+            host_read_key(&place.host_id),
+            read,
+            asked,
+            CodexHookRunner::Wsl,
+        );
     }
 
     fn begin(&self, key: String, read: TrustRead, asked: Asked, runner: CodexHookRunner) {
@@ -532,8 +556,9 @@ impl CodexHookTrustCheck {
             && known.stamp == read.stamp
         {
             let now = self.reader.machine.clock.now_ms();
-            let is_due =
-                |failed_at: Option<i64>| failed_at.is_some_and(|at| now - at >= FAILED_READ_RETRY_MS);
+            let is_due = |failed_at: Option<i64>| {
+                failed_at.is_some_and(|at| now - at >= FAILED_READ_RETRY_MS)
+            };
             let mut state = locked(&known.state);
             if !is_due(state.failed_at) {
                 if is_due(state.extended_failed_at) {
@@ -549,7 +574,12 @@ impl CodexHookTrustCheck {
             }
         }
         let read = Arc::new(read);
-        let pending = share(settle_read(self.reader.clone(), Arc::clone(&read), asked, runner));
+        let pending = share(settle_read(
+            self.reader.clone(),
+            Arc::clone(&read),
+            asked,
+            runner,
+        ));
         reads.insert(key, KeptRead { read, pending });
     }
 
@@ -566,7 +596,9 @@ impl CodexHookTrustCheck {
     }
 
     fn reading_under(&self, key: &str) -> HookTrustReading {
-        let read = locked(&self.reads).get(key).map(|kept| Arc::clone(&kept.read));
+        let read = locked(&self.reads)
+            .get(key)
+            .map(|kept| Arc::clone(&kept.read));
         let Some(read) = read else {
             return HookTrustReading {
                 trust: SpawnHookTrust::Unread,
@@ -614,7 +646,12 @@ impl CodexHookTrustCheck {
     }
 }
 
-async fn settle_read(reader: TrustReader, read: Arc<TrustRead>, asked: Asked, runner: CodexHookRunner) {
+async fn settle_read(
+    reader: TrustReader,
+    read: Arc<TrustRead>,
+    asked: Asked,
+    runner: CodexHookRunner,
+) {
     let answer = reader.read_with_fallback(&asked, runner).await;
     let now = reader.machine.clock.now_ms();
     let mut state = locked(&read.state);
@@ -642,14 +679,20 @@ async fn settle_read(reader: TrustReader, read: Arc<TrustRead>, asked: Asked, ru
 }
 
 /// `retryExtended(...)`: the base set stays until Codex confirms the extended one.
-async fn retry_extended(reader: TrustReader, read: Arc<TrustRead>, asked: Asked, runner: CodexHookRunner) {
+async fn retry_extended(
+    reader: TrustReader,
+    read: Arc<TrustRead>,
+    asked: Asked,
+    runner: CodexHookRunner,
+) {
     let extended = codex_hook_definitions(reader.machine.platform, runner, CodexHookSet::Extended);
     let answer = reader.read(&asked, &extended).await;
     let now = reader.machine.clock.now_ms();
     let mut state = locked(&read.state);
     match answer {
         Ok(entries) => {
-            if let Some(confirmed) = entries.and_then(|entries| codex_hook_state_override(&entries)) {
+            if let Some(confirmed) = entries.and_then(|entries| codex_hook_state_override(&entries))
+            {
                 state.state_override = Some(Some(confirmed));
                 state.hook_set = CodexHookSet::Extended;
                 tracing::info!(

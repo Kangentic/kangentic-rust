@@ -84,24 +84,30 @@ impl ResumesOnOpen {
         if refusal_of(task, lane.as_ref()).is_some() {
             return Ok(false);
         }
-        let latest = self
-            .resumes
-            .with_sessions(project_id, |sessions| sessions.get_latest_for_task(&task.id))?;
-        let Some(latest) = latest.filter(|latest| !self.declined.borrow().contains(&latest.id)) else {
+        let latest = self.resumes.with_sessions(project_id, |sessions| {
+            sessions.get_latest_for_task(&task.id)
+        })?;
+        let Some(latest) = latest.filter(|latest| !self.declined.borrow().contains(&latest.id))
+        else {
             return Ok(false);
         };
         let (workflows, reports) = (&*self.workflows, &*self.resumes.reports);
         if !is_liftable_idle_pause(workflows, reports, task, project_id, Some(&latest)) {
             return Ok(false);
         }
-        Ok(self.resumes.entered_while_paused(project_id, task)?.is_none())
+        Ok(self
+            .resumes
+            .entered_while_paused(project_id, task)?
+            .is_none())
     }
 
     fn decline(&self, project_id: &str, task_id: &str) -> Result<(), Failure> {
         let latest = self
             .resumes
             .with_sessions(project_id, |sessions| sessions.get_latest_for_task(task_id))?;
-        self.declined.borrow_mut().extend(latest.map(|latest| latest.id));
+        self.declined
+            .borrow_mut()
+            .extend(latest.map(|latest| latest.id));
         Ok(())
     }
 
@@ -134,7 +140,8 @@ impl ResumesOnOpen {
         let project = project_id.to_owned();
         let accepted = decision.clone();
         let (eligible, eligible_project) = (self.clone(), project.clone());
-        let (declines, declined_project, declined_task) = (self.clone(), project.clone(), task_id.to_owned());
+        let (declines, declined_project, declined_task) =
+            (self.clone(), project.clone(), task_id.to_owned());
         let (failures, failed_project) = (self.resumes.failures.clone(), project.clone());
         let options = ResumeOptions {
             project_id: Some(project),
@@ -147,7 +154,9 @@ impl ResumesOnOpen {
                 Ok(())
             })),
             plain: Some(PlainResume {
-                still_eligible: Rc::new(move |task| eligible.is_plain_idle_resume(&eligible_project, task)),
+                still_eligible: Rc::new(move |task| {
+                    eligible.is_plain_idle_resume(&eligible_project, task)
+                }),
                 on_declined: Rc::new(move || declines.decline(&declined_project, &declined_task)),
             }),
             on_failed: Some(Rc::new(move |step, error, task| {
@@ -210,6 +219,8 @@ impl fmt::Debug for ResumeOnOpenOptions {
 
 impl fmt::Debug for ResumesOnOpen {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ResumesOnOpen").finish_non_exhaustive()
+        formatter
+            .debug_struct("ResumesOnOpen")
+            .finish_non_exhaustive()
     }
 }

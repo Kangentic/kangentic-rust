@@ -30,7 +30,9 @@ pub fn DiscardChanges(
         .collect();
     let automations = manager.automation_changes();
     let staged = manager.pending_delete_ids.iter();
-    let staged: Vec<String> = staged.map(|id| name_of(manager.originals.get(id))).collect();
+    let staged: Vec<String> = staged
+        .map(|id| name_of(manager.originals.get(id)))
+        .collect();
     let (has_changed, has_staged) = (!changed.is_empty(), !staged.is_empty());
     let is_order_dirty = manager.is_order_dirty();
     let order = is_order_dirty.then(|| {

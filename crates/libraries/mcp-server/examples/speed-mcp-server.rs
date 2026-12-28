@@ -30,14 +30,29 @@ fn main() {
 
     speed.case(
         "write the list of 116 tools",
-        || Value::Array(tools.iter().map(|tool| tool.definition().to_json()).collect()).to_string(),
+        || {
+            Value::Array(
+                tools
+                    .iter()
+                    .map(|tool| tool.definition().to_json())
+                    .collect(),
+            )
+            .to_string()
+        },
         |text| length(text),
     );
     speed.case(
         "check the arguments of 100 new tasks",
-        || calls.iter().map(|call| schema.check(call)).collect::<Vec<_>>(),
+        || {
+            calls
+                .iter()
+                .map(|call| schema.check(call))
+                .collect::<Vec<_>>()
+        },
         |checked| {
-            let values = checked.iter().map(|result| result.as_ref().unwrap().clone());
+            let values = checked
+                .iter()
+                .map(|result| result.as_ref().unwrap().clone());
             length(&Value::Array(values.collect()).to_string())
         },
     );

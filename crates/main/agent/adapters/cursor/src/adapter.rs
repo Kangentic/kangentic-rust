@@ -15,16 +15,21 @@ use kangentic_agent_common::agent::cli_print::{CliStart, OnChunk, PromptVia, Run
 use kangentic_agent_common::agent::cli_target::{
     CliPlace, CliRunError, CliTarget, RunVariables, place_from_stored,
 };
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions};
 use kangentic_agent_launch::accounts::{AgentAccountSupport, KeyFileAccountSupport};
-use kangentic_agent_launch::answer::{ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer};
+use kangentic_agent_launch::answer::{
+    ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer,
+};
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::folders::SharedFolderHolds;
 use kangentic_agent_launch::hooks::{
-    KangenticMcpServer, McpServerInput, kangentic_mcp_server, mcp_bridge_script_env, start_run_mcp_relay,
+    KangenticMcpServer, McpServerInput, kangentic_mcp_server, mcp_bridge_script_env,
+    start_run_mcp_relay,
 };
 use kangentic_agent_launch::launch::{
     CreateSessionRequest, DiscoveryWarmup, FreshLaunch, FreshSessionAgent, RemoteFileDeclaration,
@@ -47,7 +52,8 @@ use super::command_builder::{
 };
 use super::hook_config::{CursorWslHooks, remove_cursor_project_hooks, write_cursor_project_hooks};
 use super::project_mcp_config::{
-    cursor_project_mcp_config_problem, remove_cursor_project_mcp_config, write_cursor_project_mcp_config,
+    cursor_project_mcp_config_problem, remove_cursor_project_mcp_config,
+    write_cursor_project_mcp_config,
 };
 use super::session_paths::{
     cursor_transcript_file_path, locate_cursor_transcript_file, resolve_cursor_transcript_read_path,
@@ -58,8 +64,8 @@ use crate::cli::run_cli;
 use crate::json::{filled_text, parse_record};
 use crate::text::{filled, first_units};
 use crate::{
-    ActivityDetection, AgentServices, AnswerError, AnswerOptions, Machine, McpConnection, OnAnswerEvent,
-    ParsedTranscript, SettingsChangeSpec, SpawnCommandOptions, blocking, lock,
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, Machine, McpConnection,
+    OnAnswerEvent, ParsedTranscript, SettingsChangeSpec, SpawnCommandOptions, blocking, lock,
 };
 
 const CREATE_CHAT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -143,7 +149,9 @@ impl CursorAdapter {
     #[must_use]
     pub fn accounts() -> AgentAccountSupport {
         AgentAccountSupport::KeyFile(KeyFileAccountSupport {
-            key_env_vars: ["CURSOR_API_KEY", "CURSOR_AUTH_TOKEN"].map(str::to_owned).into(),
+            key_env_vars: ["CURSOR_API_KEY", "CURSOR_AUTH_TOKEN"]
+                .map(str::to_owned)
+                .into(),
             ..KeyFileAccountSupport::default()
         })
     }
@@ -154,7 +162,10 @@ impl CursorAdapter {
             (PermissionMode::Default, "Interactive (Confirm Changes)"),
             (PermissionMode::AcceptEdits, "Interactive (Skip Approvals)"),
             (PermissionMode::Plan, "Plan (Read-Only)"),
-            (PermissionMode::BypassPermissions, "Non-Interactive (Full Access)"),
+            (
+                PermissionMode::BypassPermissions,
+                "Non-Interactive (Full Access)",
+            ),
         ];
         let entries = entries.map(|(mode, label)| AgentPermissionEntry {
             mode: mode.into(),
@@ -183,8 +194,9 @@ impl CursorAdapter {
         cli_target: &StoredCliTarget,
     ) -> Vec<String> {
         let place = place_from_stored(cli_target).filter(CliPlace::is_ssh);
-        let path = place
-            .map(|place| cursor_transcript_file_path(self.machine(), cwd, agent_session_id, Some(&place)));
+        let path = place.map(|place| {
+            cursor_transcript_file_path(self.machine(), cwd, agent_session_id, Some(&place))
+        });
         path.into_iter().collect()
     }
 
@@ -199,11 +211,17 @@ impl CursorAdapter {
             .map(|source| JsRegex::new(source, ""))
         });
         identify_login_failure(final_output, |line| {
-            LOGIN_SENTENCES.iter().any(|sentence| sentence.is_match(line))
+            LOGIN_SENTENCES
+                .iter()
+                .any(|sentence| sentence.is_match(line))
         })
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -216,7 +234,10 @@ impl CursorAdapter {
     /// called inside a tokio runtime.
     pub async fn ensure_trust(&self) {
         let discover = |cli_path: &str| {
-            let (models, detection) = (Arc::clone(&self.models), Arc::clone(&self.services.detection));
+            let (models, detection) = (
+                Arc::clone(&self.models),
+                Arc::clone(&self.services.detection),
+            );
             let cli_path = cli_path.to_owned();
             async move { Ok::<_, Infallible>(models.discover(&detection, &cli_path, false).await) }
         };
@@ -273,7 +294,9 @@ impl CursorAdapter {
         let entry = options
             .mcp_connection()
             .and_then(|connection| self.session_mcp_entry(options, connection));
-        entry.is_some_and(|entry| write_cursor_project_mcp_config(disk, platform, &options.cwd, entry))
+        entry.is_some_and(|entry| {
+            write_cursor_project_mcp_config(disk, platform, &options.cwd, entry)
+        })
     }
 
     /// `cursorSessionMcpEntry(options)`
@@ -313,7 +336,8 @@ impl CursorAdapter {
     #[must_use]
     pub fn kangentic_mcp_blocked_reason(&self, working_directory: &str) -> Option<String> {
         let machine = self.machine();
-        let path = cursor_project_mcp_config_problem(&*machine.disk, machine.platform, working_directory)?;
+        let path =
+            cursor_project_mcp_config_problem(&*machine.disk, machine.platform, working_directory)?;
         Some(t!(
             "{agentName} cannot load Kangentic's tools here: {configPath} is not JSON Kangentic can add its server to. Fix or remove it, then close Settings to retry.",
             agentName = Self::DISPLAY_NAME,
@@ -325,8 +349,7 @@ impl CursorAdapter {
     #[must_use]
     pub fn session_id_from_output(data: &str) -> Option<String> {
         static SESSION: LazyLock<JsRegex> = LazyLock::new(|| {
-            let source =
-                r#""session_id"\s*:\s*"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})""#;
+            let source = r#""session_id"\s*:\s*"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})""#;
             JsRegex::new(source, "")
         });
         SESSION.group(data, 1).map(str::to_owned)
@@ -433,7 +456,13 @@ impl CursorAdapter {
         reported_path: Option<&str>,
     ) -> ParsedTranscript {
         let machine = self.machine();
-        let path = resolve_cursor_transcript_read_path(machine, agent_session_id, cwd, place, reported_path);
+        let path = resolve_cursor_transcript_read_path(
+            machine,
+            agent_session_id,
+            cwd,
+            place,
+            reported_path,
+        );
         let most = self.services.limits.parse_window_bytes;
         parse_cursor_transcript(machine, agent_session_id, &path, most)
     }
@@ -448,14 +477,26 @@ impl CursorAdapter {
         reported_path: Option<&str>,
     ) -> TranscriptPageRead {
         let machine = self.machine();
-        let path = resolve_cursor_transcript_read_path(machine, agent_session_id, cwd, place, reported_path);
+        let path = resolve_cursor_transcript_read_path(
+            machine,
+            agent_session_id,
+            cwd,
+            place,
+            reported_path,
+        );
         read_cursor_transcript_page(machine, agent_session_id, &path, request)
     }
 
     /// `discoverCapabilities(cliPath, forceRefresh)`. Has to be called inside a tokio runtime.
-    pub async fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
+    pub async fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         let detection = &self.services.detection;
-        self.models.discover(detection, cli_path, force_refresh).await
+        self.models
+            .discover(detection, cli_path, force_refresh)
+            .await
     }
 
     /// What to type for settings the user changed.
@@ -477,7 +518,9 @@ impl CursorAdapter {
         cwd: &str,
         model: Option<&str>,
     ) -> Result<String, AnswerError> {
-        let mut args = ["--trust", "--output-format", "text"].map(str::to_owned).to_vec();
+        let mut args = ["--trust", "--output-format", "text"]
+            .map(str::to_owned)
+            .to_vec();
         args.extend(self.model_arguments(model));
         args.push("-p".to_owned());
         let options = RunCliPrintOptions {
@@ -541,7 +584,8 @@ impl CursorAdapter {
             return answers.with_answer_run_directory(run).await;
         }
         let directory = run_directory.unwrap_or(answer_home);
-        self.search_and_answer(prompt, start, options, directory).await
+        self.search_and_answer(prompt, start, options, directory)
+            .await
     }
 
     /// Runs with the app's search, from a folder of the run.
@@ -597,11 +641,16 @@ impl CursorAdapter {
     ) -> Result<String, AnswerError> {
         let place = start.cli_target.as_ref().map(CliTarget::place).cloned();
         let fixed = ["--trust", "--mode", "ask", "--output-format", "stream-json"];
-        let streams = options.on_event.is_some().then_some("--stream-partial-output");
+        let streams = options
+            .on_event
+            .is_some()
+            .then_some("--stream-partial-output");
         let searches = options.retrieval.is_some().then_some("--approve-mcps");
         let flags = fixed.into_iter().chain(streams).chain(searches);
         start.args = flags.map(str::to_owned).collect();
-        start.args.extend(self.model_arguments(options.model.as_deref()));
+        start
+            .args
+            .extend(self.model_arguments(options.model.as_deref()));
         start.args.push("-p".to_owned());
         let chat = Arc::default();
         let run = RunCliPrintOptions {
@@ -700,7 +749,11 @@ impl FreshSessionAgent for CursorAdapter {
     /// A run that prints its events says its id first.
     fn reports_launch_session_id(&self, launch: &FreshLaunch) -> bool {
         let non_interactive = launch.non_interactive == Some(true);
-        !keeps_session_screen(launch.permission_mode, non_interactive, launch.prompt.as_deref())
+        !keeps_session_screen(
+            launch.permission_mode,
+            non_interactive,
+            launch.prompt.as_deref(),
+        )
     }
 
     fn create_session_id(&self, request: CreateSessionRequest) -> SessionIdRead<Infallible> {
@@ -718,7 +771,10 @@ enum CreateChatError {
     Run(#[from] CliRunError),
 }
 
-async fn create_chat(detection: &DetectionServices, request: CreateSessionRequest) -> SessionIdCreation {
+async fn create_chat(
+    detection: &DetectionServices,
+    request: CreateSessionRequest,
+) -> SessionIdCreation {
     static CHAT_ID_LINE: LazyLock<JsRegex> = LazyLock::new(|| {
         let source = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
         JsRegex::new(source, "im")
@@ -726,16 +782,24 @@ async fn create_chat(detection: &DetectionServices, request: CreateSessionReques
     let printed = match run_create_chat(detection, request).await {
         Ok(printed) => printed,
         Err(error) => {
-            tracing::warn!("[cursor] create-chat failed; the session starts without a known id: {error}");
+            tracing::warn!(
+                "[cursor] create-chat failed; the session starts without a known id: {error}"
+            );
             let was_killed = match error {
-                CreateChatError::Run(CliRunError::Exec(ExecError::Failed(failure))) => failure.killed,
+                CreateChatError::Run(CliRunError::Exec(ExecError::Failed(failure))) => {
+                    failure.killed
+                }
                 CreateChatError::Run(CliRunError::Host(failure)) => failure.killed,
                 _ => false,
             };
             return if was_killed {
-                SessionIdCreation::Timeout { agent_session_id: () }
+                SessionIdCreation::Timeout {
+                    agent_session_id: (),
+                }
             } else {
-                SessionIdCreation::Failed { agent_session_id: () }
+                SessionIdCreation::Failed {
+                    agent_session_id: (),
+                }
             };
         }
     };
@@ -746,7 +810,9 @@ async fn create_chat(detection: &DetectionServices, request: CreateSessionReques
     }
     let start = first_units(js::trim(&printed), 200);
     tracing::warn!("[cursor] create-chat printed no chat id: {start}");
-    SessionIdCreation::NoId { agent_session_id: () }
+    SessionIdCreation::NoId {
+        agent_session_id: (),
+    }
 }
 
 async fn run_create_chat(
@@ -772,14 +838,22 @@ async fn run_create_chat(
         windows_hide: true,
         ..ExecOptions::default()
     };
-    let output = run_cli(detection, &cli_path, target.as_ref(), &["create-chat"], options).await?;
+    let output = run_cli(
+        detection,
+        &cli_path,
+        target.as_ref(),
+        &["create-chat"],
+        options,
+    )
+    .await?;
     Ok(output.stdout)
 }
 
 /// `parseVersion(raw)` of the detector. Other CLIs are called `agent` as well, and their versions start with a name.
 #[must_use]
 pub fn parse_cursor_version(raw: &str) -> Option<String> {
-    static NAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^(?:cursor\s+)?agent\s*", "i"));
+    static NAME: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^(?:cursor\s+)?agent\s*", "i"));
     let version = NAME.replace(raw, "");
     let version = js::trim(&version);
     version

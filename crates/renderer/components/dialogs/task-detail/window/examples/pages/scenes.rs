@@ -17,10 +17,13 @@ use crate::outside::PageOutside;
 use crate::stage::{Drawn, RootProps, SceneOutside, Shown, Stage, Subject, root};
 
 /// Gives a stand-in a box, so the look of what is around it can be compared. `../original/index.html` has the same.
-const STAND_INS: &str = "other-part { display: block; min-width: 40px; min-height: 20px; flex: 1 1 0; }";
+const STAND_INS: &str =
+    "other-part { display: block; min-width: 40px; min-height: 20px; flex: 1 1 0; }";
 
 /// What a person does. `compare.ts` does it to both pages.
-const BY_HAND: [&str; 8] = ["click", "type", "ended", "press", "enter", "key", "drag", "wait"];
+const BY_HAND: [&str; 8] = [
+    "click", "type", "ended", "press", "enter", "key", "drag", "wait",
+];
 
 type Steps = Vec<Vec<Value>>;
 
@@ -82,7 +85,8 @@ pub fn Scenes(of: Recorded) -> Element {
             let play = shown.borrow().clone();
             play.unwrap()(&step);
         });
-        let cases = Closure::<dyn Fn() -> String>::new(move || serde_json::to_string(&*all).unwrap());
+        let cases =
+            Closure::<dyn Fn() -> String>::new(move || serde_json::to_string(&*all).unwrap());
         let stage = js_sys::Object::new();
         let has = |name: &str, function: &wasm_bindgen::JsValue| {
             js_sys::Reflect::set(&stage, &name.into(), function).unwrap();
@@ -228,7 +232,8 @@ fn Drawing(of: Recorded, first: Steps, play: Playing) -> Element {
     // What this scene was asked and what its stand-ins said since the last time.
     let scene = Rc::clone(&given.stage.scene);
     use_hook(move || {
-        let heard = Closure::<dyn Fn() -> String>::new(move || Value::from(scene.take_lines()).to_string());
+        let heard =
+            Closure::<dyn Fn() -> String>::new(move || Value::from(scene.take_lines()).to_string());
         let stage = js_sys::Reflect::get(&page::window().unwrap(), &"stage".into()).unwrap();
         js_sys::Reflect::set(&stage, &"heard".into(), heard.as_ref()).unwrap();
         // The next scene puts its own in place of it.

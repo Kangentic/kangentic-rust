@@ -17,10 +17,14 @@ fn project(home: &Path) {
         "Cargo.toml",
         "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"3\"\n",
     );
-    let package =
-        |name: &str| format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \"2024\"\n");
+    let package = |name: &str| {
+        format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \"2024\"\n")
+    };
     write("crates/below/Cargo.toml", &package("below"));
-    write("crates/below/src/lib.rs", "pub fn number() -> u8 {\n    1\n}\n");
+    write(
+        "crates/below/src/lib.rs",
+        "pub fn number() -> u8 {\n    1\n}\n",
+    );
     write("crates/beside/Cargo.toml", &package("beside"));
     write("crates/beside/src/lib.rs", "");
     let above = format!(
@@ -78,7 +82,11 @@ fn only_what_cargo_would_compile_again_goes() {
     let home = home.path();
     project(home);
     assert_eq!(build(home), ["above", "below"]);
-    assert_eq!(copies(home, DAY, true), Freed::default(), "all of it is fresh");
+    assert_eq!(
+        copies(home, DAY, true),
+        Freed::default(),
+        "all of it is fresh"
+    );
     assert!(build(home).is_empty());
 
     // An edit of the lower one makes both worthless.
@@ -96,7 +104,10 @@ fn only_what_cargo_would_compile_again_goes() {
     assert_eq!(copies(home, DAY, false).things, 2);
     assert!(files_of(home, "libbelow-") > 0, "it only looked");
     assert_eq!(copies(home, DAY, true).things, 2);
-    assert_eq!((files_of(home, "libbelow-"), files_of(home, "libabove-")), (0, 0));
+    assert_eq!(
+        (files_of(home, "libbelow-"), files_of(home, "libabove-")),
+        (0, 0)
+    );
     assert_eq!(build(home), ["above", "below"]);
 
     // With another crate below it, it has another name, and nobody asks for the old one again.
@@ -107,7 +118,10 @@ fn only_what_cargo_would_compile_again_goes() {
     let before = files_of(home, "libabove-");
     assert_eq!(copies(home, DAY, true).things, 1);
     assert!(files_of(home, "libabove-") < before);
-    assert!(build(home).is_empty(), "what the last build made is still there");
+    assert!(
+        build(home).is_empty(),
+        "what the last build made is still there"
+    );
 }
 
 /// A checkout with one cache that is old enough to go.
@@ -149,7 +163,13 @@ fn a_checkout_in_use_is_left_as_it_is() {
     let Cleaned::Took { caches, .. } = looked else {
         panic!("nothing runs there");
     };
-    assert_eq!(caches, Freed { things: 1, bytes: 5 });
+    assert_eq!(
+        caches,
+        Freed {
+            things: 1,
+            bytes: 5
+        }
+    );
     assert!(cache.exists(), "it only looked");
     clean(home, "HEAD", RunsNow::default, true).unwrap();
     assert!(!cache.exists());
@@ -163,7 +183,13 @@ fn nothing_behind_a_link_goes() {
     use std::os::unix::fs::symlink;
     let (home, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let kept = with_a_cache(other.path());
-    fs::create_dir_all(home.path().join("target").join("debug").join(".fingerprint")).unwrap();
+    fs::create_dir_all(
+        home.path()
+            .join("target")
+            .join("debug")
+            .join(".fingerprint"),
+    )
+    .unwrap();
     symlink(
         kept.parent().unwrap(),
         home.path().join("target/debug/incremental"),
@@ -210,7 +236,10 @@ fn a_cache_stays_while_its_crate_is_worked_on() {
     );
     assert_eq!(
         locked.caches(Some(&worked_on), soon, true),
-        Freed { things: 1, bytes: 5 }
+        Freed {
+            things: 1,
+            bytes: 5
+        }
     );
     assert!(cache(names[0]).exists() && !cache(names[1]).exists() && cache(names[2]).exists());
     assert_eq!(locked.caches(Some(&worked_on), soon + DAY, true).things, 2);
@@ -227,8 +256,14 @@ fn the_worktrees_are_read_from_git() {
 
 #[test]
 fn a_crate_is_known_by_its_name_in_a_build() {
-    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap();
-    assert_eq!(folder_of_crate(checkout, "crates/app/src/main.rs"), Some("app"));
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap();
+    assert_eq!(
+        folder_of_crate(checkout, "crates/app/src/main.rs"),
+        Some("app")
+    );
     assert_eq!(
         folder_of_crate(checkout, "crates/shared/types/src/ipc.rs"),
         Some("shared/types")
@@ -239,7 +274,10 @@ fn a_crate_is_known_by_its_name_in_a_build() {
         "a new dependency is no work on it"
     );
     assert_eq!(folder_of_crate(checkout, "docs/index.md"), None);
-    assert_eq!(name_of_crate(checkout, "app").as_deref(), Some("kangentic_app"));
+    assert_eq!(
+        name_of_crate(checkout, "app").as_deref(),
+        Some("kangentic_app")
+    );
     assert_eq!(name_of_crate(checkout, "not-there"), None);
 }
 

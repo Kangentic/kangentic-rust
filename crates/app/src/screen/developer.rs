@@ -64,7 +64,11 @@ impl DevRestartHost for Host {
 /// `None` in a build for users, whose title bar has no badge.
 ///
 /// The original's development script also tells the window when the main process was built again. Nothing here does.
-pub fn dev_build(core: &Core, stores: &AppStores, preview_task_title: Option<String>) -> Option<DevBuild> {
+pub fn dev_build(
+    core: &Core,
+    stores: &AppStores,
+    preview_task_title: Option<String>,
+) -> Option<DevBuild> {
     IS_DEV.then(|| {
         let host = Host {
             stores: stores.clone(),
@@ -95,7 +99,9 @@ pub fn provide_devtools(app: &App) {
             usage: stores.usage_dashboard.clone(),
             updater: stores.updater.store().clone(),
             announcements: stores.announcements.store().clone(),
-            open_artifacts_view: Rc::new(move |task_id| open_artifacts_view(&artifacts, task_id, None)),
+            open_artifacts_view: Rc::new(move |task_id| {
+                open_artifacts_view(&artifacts, task_id, None)
+            }),
         })
     });
 }

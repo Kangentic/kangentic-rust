@@ -128,7 +128,9 @@ pub struct SpawnFailure {
 
 /// `capturedOutputOf(error)`
 #[must_use]
-pub fn captured_output_of<'error>(error: &'error (dyn Error + 'static)) -> Option<&'error CapturedOutput> {
+pub fn captured_output_of<'error>(
+    error: &'error (dyn Error + 'static),
+) -> Option<&'error CapturedOutput> {
     as_a::<SpawnFailure>(error)?.captured.as_ref()
 }
 
@@ -296,9 +298,9 @@ impl Git {
             stderr: Captured::new(),
         };
         let off_main = Arc::clone(&parts.off_main);
-        joined(tokio::spawn(
-            run.run_to_the_end(started, off_main, options, deadline, kills_tree),
-        ))
+        joined(tokio::spawn(run.run_to_the_end(
+            started, off_main, options, deadline, kills_tree,
+        )))
         .await
     }
 }
@@ -357,7 +359,10 @@ impl Run {
             match (event, killed_for) {
                 (Some(ChildEvent::Stdout(chunk)), _) => self.stdout.append(&chunk, keep, limit),
                 (Some(ChildEvent::Stderr(chunk)), _) => self.stderr.append(&chunk, keep, limit),
-                (Some(ChildEvent::Spawned | ChildEvent::StdinFailed(_) | ChildEvent::Exit(_)), _) => {}
+                (
+                    Some(ChildEvent::Spawned | ChildEvent::StdinFailed(_) | ChildEvent::Exit(_)),
+                    _,
+                ) => {}
                 (Some(ChildEvent::Failed(error)), _) => {
                     // The host is gone, and what it ran for the user is not.
                     if is_hosted
@@ -419,7 +424,8 @@ mod tests {
         options: SpawnWithAbortOptions,
     ) -> JoinHandle<Outcome> {
         let git = fake.git.clone();
-        let running = tokio::spawn(async move { told(git.spawn_with_abort(target, options).await) });
+        let running =
+            tokio::spawn(async move { told(git.spawn_with_abort(target, options).await) });
         tokio::task::yield_now().await;
         running
     }
@@ -446,7 +452,10 @@ mod tests {
         for hosted in [true, false] {
             let fake = fake_git();
             fake.host_children(hosted);
-            fake.set_environment(&[("PROBE", "inherited"), ("CHROME_CRASHPAD_PIPE_NAME", "pipe")]);
+            fake.set_environment(&[
+                ("PROBE", "inherited"),
+                ("CHROME_CRASHPAD_PIPE_NAME", "pipe"),
+            ]);
             let git = fake.git.clone();
             let running = tokio::spawn(async move {
                 let options = GitSpawnOptions::within(Duration::from_secs(15));
@@ -466,7 +475,12 @@ mod tests {
             assert_eq!(fake.processes.lines(), ["git fetch origin"]);
             let options = &child.options;
             assert_eq!(options.cwd.as_deref(), Some("/mock/repo"));
-            assert!(!options.shell && !options.detached && !options.outlives_app && !options.user_command);
+            assert!(
+                !options.shell
+                    && !options.detached
+                    && !options.outlives_app
+                    && !options.user_command
+            );
             assert_eq!(options.env, environment(&[("PROBE", "inherited")]));
             assert_eq!(child.asked(), [Asked::EndStdin]);
         }
@@ -523,7 +537,10 @@ mod tests {
             failure.to_string(),
             "init script exited with code 2: npm ERR! code ENOENT"
         );
-        assert_eq!((failure.exit_code, failure.timed_out), (Some(2), Some(false)));
+        assert_eq!(
+            (failure.exit_code, failure.timed_out),
+            (Some(2), Some(false))
+        );
         let failure = GitError::Spawn(failure);
         let captured = captured_output_of(&failure).unwrap();
         assert_eq!(
@@ -552,7 +569,10 @@ mod tests {
     async fn blames_the_time_limit_for_a_signal_only_when_told_to() {
         for (asserts, message) in [
             (false, "init script killed by signal SIGKILL"),
-            (true, "init script killed by signal SIGKILL after 60000ms timeout"),
+            (
+                true,
+                "init script killed by signal SIGKILL after 60000ms timeout",
+            ),
         ] {
             let fake = fake_git();
             let target = SpawnTarget {
@@ -621,7 +641,10 @@ mod tests {
         assert!(!is_git_timeout_error(&*failure) && captured_output_of(&*failure).is_none());
 
         let late = fake.git.spawn_with_abort(target, options).await;
-        assert_eq!(late.unwrap_err().to_string(), "git fetch aborted before spawn");
+        assert_eq!(
+            late.unwrap_err().to_string(),
+            "git fetch aborted before spawn"
+        );
         assert_eq!(fake.processes.started().len(), 1);
     }
 
@@ -803,7 +826,11 @@ mod tests {
 
     #[tokio::test]
     async fn ends_what_a_script_left_when_its_host_is_lost() {
-        for (hosted, pid, signals) in [(true, Some(4242), 1), (true, None, 0), (false, Some(4242), 0)] {
+        for (hosted, pid, signals) in [
+            (true, Some(4242), 1),
+            (true, None, 0),
+            (false, Some(4242), 0),
+        ] {
             let fake = fake_git_on(Platform::Linux);
             fake.host_children(hosted);
             fake.processes.give_pid(pid);

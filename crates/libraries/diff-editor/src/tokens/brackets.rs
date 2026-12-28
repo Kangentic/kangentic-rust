@@ -55,7 +55,10 @@ impl BracketKinds {
         // A text that opens and closes counts as one that closes.
         for (is_colored, list) in [(false, &all), (true, &colored)] {
             for (open, close) in list {
-                let closes = kinds.entry(units(close)).or_default().get_or_insert_default();
+                let closes = kinds
+                    .entry(units(close))
+                    .or_default()
+                    .get_or_insert_default();
                 closes.any.push(units(open));
                 if is_colored {
                     closes.colored.push(units(open));
@@ -64,7 +67,9 @@ impl BracketKinds {
         }
         let kinds = kinds.into_iter().rev();
         Self {
-            kinds: kinds.map(|(text, closes)| BracketKind { text, closes }).collect(),
+            kinds: kinds
+                .map(|(text, closes)| BracketKind { text, closes })
+                .collect(),
         }
     }
 
@@ -110,7 +115,9 @@ impl BracketKind {
                 .zip(&self.text)
                 .all(|(unit, other)| small(*unit) == small(*other))
         });
-        is_equal && self.is_apart(piece, at, self.text.first()) && self.is_apart(piece, end, self.text.last())
+        is_equal
+            && self.is_apart(piece, at, self.text.first())
+            && self.is_apart(piece, end, self.text.last())
     }
 
     /// Whether a word ends or starts there, which only a bracket made of letters asks for.
@@ -169,7 +176,9 @@ impl Closes {
 
 impl Brackets {
     /// Reads the brackets of lines with their tokens.
-    pub fn read<'line>(lines: impl IntoIterator<Item = (&'line [u16], &'line [StyledToken])>) -> Self {
+    pub fn read<'line>(
+        lines: impl IntoIterator<Item = (&'line [u16], &'line [StyledToken])>,
+    ) -> Self {
         let mut pairs: Vec<Pair> = Vec::new();
         let mut strays: Vec<Bracket> = Vec::new();
         let mut open: Vec<Open> = Vec::new();
@@ -178,7 +187,9 @@ impl Brackets {
                 let kinds = &language.settings().brackets;
                 let mut at = start;
                 while let Some((offset, which)) = kinds.first_in(&units[at..end]) {
-                    let Some(kind) = kinds.known(which) else { break };
+                    let Some(kind) = kinds.known(which) else {
+                        break;
+                    };
                     let bracket = Bracket {
                         line: index + 1,
                         start: at + offset,
@@ -202,9 +213,9 @@ impl Brackets {
                         }
                         continue;
                     };
-                    let closed = open
-                        .iter()
-                        .rposition(|open| open.language == language && Closes::has(&closes.any, open.text));
+                    let closed = open.iter().rposition(|open| {
+                        open.language == language && Closes::has(&closes.any, open.text)
+                    });
                     let Some(closed) = closed else {
                         strays.push(bracket);
                         continue;
@@ -239,8 +250,12 @@ impl Brackets {
     /// The brackets of a line that have a color, with how deep each is. One with no partner has no depth.
     #[must_use]
     pub fn colored(&self, line: usize) -> &[(Bracket, Option<usize>)] {
-        let start = self.colored.partition_point(|(bracket, _)| bracket.line < line);
-        let end = self.colored.partition_point(|(bracket, _)| bracket.line <= line);
+        let start = self
+            .colored
+            .partition_point(|(bracket, _)| bracket.line < line);
+        let end = self
+            .colored
+            .partition_point(|(bracket, _)| bracket.line <= line);
         &self.colored[start..end]
     }
 
@@ -252,11 +267,16 @@ impl Brackets {
 
 /// The pieces of a line whose brackets count. Tokens that look the same are one, as in monaco, so a bracket can be in
 /// two of them.
-fn pieces(units: &[u16], tokens: &[StyledToken]) -> impl Iterator<Item = (super::LanguageId, usize, usize)> {
+fn pieces(
+    units: &[u16],
+    tokens: &[StyledToken],
+) -> impl Iterator<Item = (super::LanguageId, usize, usize)> {
     let mut index = 0;
     let offset = |index: usize| {
         let next: Option<&StyledToken> = tokens.get(index);
-        next.map_or(units.len(), |token| (token.offset as usize).min(units.len()))
+        next.map_or(units.len(), |token| {
+            (token.offset as usize).min(units.len())
+        })
     };
     std::iter::from_fn(move || {
         loop {

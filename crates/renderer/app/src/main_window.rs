@@ -15,12 +15,15 @@ use std::rc::Rc;
 use dioxus::prelude::Element;
 use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::tasks::TakeConversationExpired;
-use kangentic_artifact_viewer::bridge::messages::{Push, agent, backlog, monitor, swimlanes, tasks};
+use kangentic_artifact_viewer::bridge::messages::{
+    Push, agent, backlog, monitor, swimlanes, tasks,
+};
 use kangentic_i18n::language;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentSummarizeInput, AgentSummarizeResult, ArtifactPublishEndedEvent, ConfigPatch,
-    ConversationExpiredNotice, DesignGuideChangedEvent, LocalArtifactsChangedEvent, Task, TaskDetailBundle,
+    ConversationExpiredNotice, DesignGuideChangedEvent, LocalArtifactsChangedEvent, Task,
+    TaskDetailBundle,
 };
 use kangentic_ui_hooks::auto_name_scheduler::AutoNameWindow;
 use kangentic_ui_hooks::conversation_expired_toast::ConversationExpiredWindow;
@@ -176,7 +179,10 @@ impl MainWindow {
     /// A click that opens a task, or none without a project.
     pub(crate) fn opens_task(&self, project_id: Option<&str>, task_id: &str) -> Option<Callback> {
         let project_id = project_id.filter(|id| !id.is_empty())?;
-        Some(self.stores.opens_task(project_id.to_owned(), task_id.to_owned()))
+        Some(
+            self.stores
+                .opens_task(project_id.to_owned(), task_id.to_owned()),
+        )
     }
 
     /// Shows a toast, and gives back its id.
@@ -185,9 +191,14 @@ impl MainWindow {
     }
 
     /// Hears what the main process tells this window, until what comes back is dropped.
-    pub(crate) fn hear<Message: Push>(&self, listener: impl Fn(&Self, Message) + 'static) -> Subscription {
+    pub(crate) fn hear<Message: Push>(
+        &self,
+        listener: impl Fn(&Self, Message) + 'static,
+    ) -> Subscription {
         let app = self.clone();
-        self.stores.window.hear(move |message| listener(&app, message))
+        self.stores
+            .window
+            .hear(move |message| listener(&app, message))
     }
 
     /// Runs `work` up to its first wait at once, and the rest without anybody waiting for it.
@@ -233,7 +244,10 @@ impl HooksWindow for AppStores {
 }
 
 impl ConversationExpiredWindow for AppStores {
-    fn take_conversation_expired(&self, project_id: &str) -> Answer<Vec<ConversationExpiredNotice>> {
+    fn take_conversation_expired(
+        &self,
+        project_id: &str,
+    ) -> Answer<Vec<ConversationExpiredNotice>> {
         self.window.ask(TakeConversationExpired {
             project_id: project_id.to_owned(),
         })
@@ -249,7 +263,9 @@ impl AutoNameWindow for AppStores {
     }
 
     fn summarize(&self, input: &AgentSummarizeInput) -> Answer<AgentSummarizeResult> {
-        self.window.ask(agent::Summarize { input: input.clone() })
+        self.window.ask(agent::Summarize {
+            input: input.clone(),
+        })
     }
 
     fn rename_task(&self, task_id: &str, title: &str, project_id: &str) -> Answer<Task> {

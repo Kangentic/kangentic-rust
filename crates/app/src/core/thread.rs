@@ -116,7 +116,8 @@ impl Handlers {
     }
 }
 
-type Registering = Box<dyn FnOnce(&mut Services, &DeskThread) -> std::result::Result<(), LinkError> + Send>;
+type Registering =
+    Box<dyn FnOnce(&mut Services, &DeskThread) -> std::result::Result<(), LinkError> + Send>;
 
 /// Takes the handlers of the app's parts while they are made on the thread.
 #[derive(Default)]
@@ -126,7 +127,10 @@ pub struct Registry {
 }
 
 impl Answers for Registry {
-    fn answer<R: Request>(&mut self, handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static) {
+    fn answer<R: Request>(
+        &mut self,
+        handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static,
+    ) {
         let handler: HandlerOf<R> = Rc::new(handler);
         self.handlers.by_name.insert(R::NAME, Box::new(handler));
         // A name that is there twice is refused by `Services`.
@@ -145,7 +149,10 @@ impl Registry {
 
     /// `start` runs once the first board can be used. `name` is the one in `SERVICES`.
     pub fn after_the_board(&mut self, name: &'static str, start: impl FnOnce() + 'static) {
-        self.handlers.services.get_mut().insert(name, Box::new(start));
+        self.handlers
+            .services
+            .get_mut()
+            .insert(name, Box::new(start));
     }
 
     /// `end` runs before the databases are closed.
@@ -237,7 +244,12 @@ impl DeskThread {
     }
 
     /// [`DeskThread::start_with`] over these disks.
-    pub fn start_on(guard: &RunGuard, runtime: Handle, records: &Records, disks: Disks) -> io::Result<Self> {
+    pub fn start_on(
+        guard: &RunGuard,
+        runtime: Handle,
+        records: &Records,
+        disks: Disks,
+    ) -> io::Result<Self> {
         let (jobs, waiting) = mpsc::unbounded_channel::<Job>();
         let (ready, is_ready) = std::sync::mpsc::channel::<Ready>();
         let guard = guard.clone();
@@ -282,7 +294,10 @@ impl DeskThread {
 
     /// Puts the messages that the app's parts answer into `services`. Only the first call has any.
     pub fn register(&self, services: &mut Services) -> std::result::Result<(), LinkError> {
-        let mut registering = self.registering.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut registering = self
+            .registering
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         std::mem::take(&mut *registering)
             .into_iter()
             .try_for_each(|register| register(services, self))?;
@@ -491,7 +506,10 @@ impl DeskThread {
     ) -> impl Future<Output = std::result::Result<T, Failure>> + Send + use<T, W>
     where
         T: Send + 'static,
-        W: FnOnce(&Rc<Desk>, &Handlers) -> Option<LocalBoxFuture<'static, std::result::Result<T, Failure>>>
+        W: FnOnce(
+                &Rc<Desk>,
+                &Handlers,
+            ) -> Option<LocalBoxFuture<'static, std::result::Result<T, Failure>>>
             + Send
             + 'static,
     {
@@ -516,7 +534,9 @@ impl DeskThread {
         let queued = self.jobs.send(Job::Begin(name, of_message, begin));
         async move {
             queued.map_err(|_| Failure::from(DeskError::Stopped))?;
-            answered.await.map_err(|_| Failure::from(DeskError::Stopped))?
+            answered
+                .await
+                .map_err(|_| Failure::from(DeskError::Stopped))?
         }
     }
 
@@ -575,7 +595,9 @@ fn run(
     waiting: mpsc::UnboundedReceiver<Job>,
     ready: &std::sync::mpsc::Sender<Ready>,
 ) {
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
     let runtime = match runtime {
         Ok(runtime) => runtime,
         Err(error) => {
@@ -704,8 +726,14 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         Some(Rc::new(server.clone())),
         |context| {
             started = Some(
-                PartsOfCore::new(&desk, &mut shared, context, (&starting, &known), live.as_ref())
-                    .map(PartsOfCore::start),
+                PartsOfCore::new(
+                    &desk,
+                    &mut shared,
+                    context,
+                    (&starting, &known),
+                    live.as_ref(),
+                )
+                .map(PartsOfCore::start),
             );
             config = Some(tools_file(&shared, context));
         },
@@ -731,15 +759,17 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     // A start of an agent looks for its program first, so its account and its files wait too. Its command names the tool
     // server, so that has to listen by then. Nobody has looked yet, because making the parts does no work.
     let (homes, tried) = (known.homes.clone(), tools.tried.clone());
-    known.detection.set_wait_before_detection(Some(Arc::new(move || {
-        let (homes, tried) = (homes.clone(), tried.clone());
-        Box::pin(async move {
-            homes.settled().await;
-            if has_sessions {
-                tried.wait().await;
-            }
-        })
-    })));
+    known
+        .detection
+        .set_wait_before_detection(Some(Arc::new(move || {
+            let (homes, tried) = (homes.clone(), tried.clone());
+            Box::pin(async move {
+                homes.settled().await;
+                if has_sessions {
+                    tried.wait().await;
+                }
+            })
+        })));
     let quit_cause = Arc::<QuitCause>::default();
     let news = Rc::new(News::new(
         &desk,
@@ -757,12 +787,14 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     });
     let awake = Awake::new(&desk, retrieval, kept);
     let agents = live.as_ref().zip(stop_scripts).zip(removed_worktrees);
-    let agents = agents.map(|((live, stop_scripts), removed_worktrees)| AgentsOfProgram {
-        removed_worktrees,
-        sessions: Rc::clone(&live.side.manager),
-        stop_scripts,
-        launches: Rc::clone(&live.side.launches),
-    });
+    let agents = agents.map(
+        |((live, stop_scripts), removed_worktrees)| AgentsOfProgram {
+            removed_worktrees,
+            sessions: Rc::clone(&live.side.manager),
+            stop_scripts,
+            launches: Rc::clone(&live.side.launches),
+        },
+    );
     let usage = LastNumbers {
         metrics,
         design_agents: design_usage,
@@ -880,7 +912,10 @@ async fn poll_once(work: &mut Pin<Box<impl Future<Output = ()>>>) -> Poll<()> {
 }
 
 /// Work whose steps the watch over the thread knows by this name.
-pub(super) fn named(name: &'static str, mut work: LocalBoxFuture<'static, ()>) -> impl Future<Output = ()> {
+pub(super) fn named(
+    name: &'static str,
+    mut work: LocalBoxFuture<'static, ()>,
+) -> impl Future<Output = ()> {
     poll_fn(move |context| stretches::part(name, || work.as_mut().poll(context)))
 }
 

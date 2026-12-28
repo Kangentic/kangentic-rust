@@ -9,8 +9,8 @@ use std::future::{Future, pending, ready};
 use std::vec;
 
 use rmcp::model::{
-    CallToolRequest, CallToolRequestParams, ClientNotification, ClientRequest, CustomResult, ErrorCode,
-    ErrorData, InitializeResult, JsonRpcMessage, RequestId, ServerResult,
+    CallToolRequest, CallToolRequestParams, ClientNotification, ClientRequest, CustomResult,
+    ErrorCode, ErrorData, InitializeResult, JsonRpcMessage, RequestId, ServerResult,
 };
 use rmcp::service::{
     NotificationContext, RequestContext, RxJsonRpcMessage, TxJsonRpcMessage, serve_directly,
@@ -51,7 +51,9 @@ async fn run(tools: SharedTools, messages: Vec<Message>, reply: oneshot::Sender<
     // The original keeps one signal per id, so only the last request of an id can be taken back.
     let is_taken_back = |index: usize, request: &Request| {
         let is_same = |later: &Request| later.is_known() && later.id == request.id;
-        request.is_known() && taken_back.contains(&request.id) && !requests[index + 1..].iter().any(is_same)
+        request.is_known()
+            && taken_back.contains(&request.id)
+            && !requests[index + 1..].iter().any(is_same)
     };
     let mut answers = Answers::new(&requests, reply);
     let mut calls = Vec::new();
@@ -280,7 +282,9 @@ impl Service<RoleServer> for ToolRunner {
             tracing::error!(%error, "a tool panicked");
             ToolResult::error("Internal error")
         });
-        Ok(ServerResult::CustomResult(CustomResult::new(result.into_json())))
+        Ok(ServerResult::CustomResult(CustomResult::new(
+            result.into_json(),
+        )))
     }
 
     async fn handle_notification(
@@ -328,7 +332,10 @@ mod tests {
             let call = |id: u8, name: &str| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": "look", "arguments": { "name": name } } });
             let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 2 } });
             let messages = [call(1, "kept"), call(2, "taken back"), cancel];
-            let messages = messages.iter().map(|message| read(message).unwrap()).collect();
+            let messages = messages
+                .iter()
+                .map(|message| read(message).unwrap())
+                .collect();
             let waiting = tokio::spawn(answer(Arc::new(tools), messages));
             let mut seen = [heard.recv().await.unwrap(), heard.recv().await.unwrap()];
             seen.sort_by_key(|(_, is_cancelled)| *is_cancelled);
@@ -351,8 +358,7 @@ mod tests {
         tools.add(tool).unwrap();
         let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "look" } });
         // Of two requests with one id, the last is the one taken back.
-        let cancel =
-            json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 } });
+        let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 } });
         let messages = [&call, &call, &cancel].map(|message| read(message).unwrap());
         let answer = answer(Arc::new(tools), messages.into()).await;
         assert_eq!(answer["result"]["content"][0]["text"], "kept");

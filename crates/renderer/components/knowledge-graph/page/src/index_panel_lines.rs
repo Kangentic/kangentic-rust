@@ -4,11 +4,14 @@
 //! of the projects on the map, and have no rate, so a source that is still read shows no time left.
 
 use kangentic_i18n::{Locale, Message, format_number, msg, t};
-use kangentic_shared_content::retrieval::index_summary::{NO_SOURCE, source_status_of, summary_status_of};
+use kangentic_shared_content::retrieval::index_summary::{
+    NO_SOURCE, source_status_of, summary_status_of,
+};
 use kangentic_shared_types::{
     KnowledgeGraphBuildProgress, KnowledgeGraphBuildProgressStage, KnowledgeGraphCodeStatus,
     KnowledgeGraphCodeStatusState, KnowledgeGraphCoverageSummary, KnowledgeGraphIndexCorpus,
-    KnowledgeGraphIndexCorpusSummary, KnowledgeGraphIndexCounts, KnowledgeGraphIndexSummary, Number,
+    KnowledgeGraphIndexCorpusSummary, KnowledgeGraphIndexCounts, KnowledgeGraphIndexSummary,
+    Number,
 };
 use kangentic_ui_hooks::format_bytes::format_bytes;
 use kangentic_ui_settings_panel::setting_props;
@@ -40,12 +43,13 @@ pub fn index_source_lines(input: &IndexSourceLinesInput<'_>) -> Vec<CardSource> 
         always_on_line(Some(&status.unwrap_or(NO_SOURCE)), progress_label)
     };
     let summaries = summary_status_of(&counts.summaries, None);
-    let named = |label: String, info: Option<String>, state: SourceLineState, test_id: &str| CardSource {
-        label,
-        info,
-        test_id: Some(test_id.to_owned()),
-        ..state.into()
-    };
+    let named =
+        |label: String, info: Option<String>, state: SourceLineState, test_id: &str| CardSource {
+            label,
+            info,
+            test_id: Some(test_id.to_owned()),
+            ..state.into()
+        };
     vec![
         named(
             t!("Conversations"),
@@ -100,7 +104,8 @@ fn code_source(
             ..SourceLineState::default()
         };
     }
-    let is_code = |entry: &&KnowledgeGraphIndexCorpusSummary| entry.corpus == KnowledgeGraphIndexCorpus::Code;
+    let is_code =
+        |entry: &&KnowledgeGraphIndexCorpusSummary| entry.corpus == KnowledgeGraphIndexCorpus::Code;
     match counts.corpora.iter().find(is_code) {
         Some(entry) if entry.documents != 0.0 => {
             let is_embedding = entry.embedded_chunks < entry.chunks;

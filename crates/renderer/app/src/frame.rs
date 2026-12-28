@@ -9,7 +9,9 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{ConfigPatch, ConfigSetResult, ProjectRelocateOptions, ProjectRelocateResult};
+use kangentic_shared_types::{
+    ConfigPatch, ConfigSetResult, ProjectRelocateOptions, ProjectRelocateResult,
+};
 use kangentic_ui_hooks::panel_drag::PanelCursor;
 use kangentic_ui_hooks::reactive::Live;
 use kangentic_ui_kit::link::Core;
@@ -150,7 +152,10 @@ impl Frame {
     }
 
     /// Asks the core at once. Drop what comes back when no answer is needed.
-    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    pub fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.host.spawn(rest), message)
     }
 
@@ -196,7 +201,10 @@ impl Frame {
 }
 
 /// Hears one of the main process's messages, until what comes back is dropped.
-pub(crate) fn hear<Message: Push>(pushes: &dyn Pushes, listener: impl Fn(Message) + 'static) -> Subscription {
+pub(crate) fn hear<Message: Push>(
+    pushes: &dyn Pushes,
+    listener: impl Fn(Message) + 'static,
+) -> Subscription {
     let hear = move |push: Value| match serde_json::from_value(push) {
         Ok(push) => listener(push),
         Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),

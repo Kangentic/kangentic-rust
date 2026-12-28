@@ -4,7 +4,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_ui_common::page::{self, ElementRef, Listener, Resized, SizeWatch, Timeout, use_element_ref};
+use kangentic_ui_common::page::{
+    self, ElementRef, Listener, Resized, SizeWatch, Timeout, use_element_ref,
+};
 use kangentic_ui_common::virtual_rows::Scroller;
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement, ScrollToOptions};

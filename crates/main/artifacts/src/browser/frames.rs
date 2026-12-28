@@ -95,10 +95,20 @@ impl PageFrames {
     /// When the page gives no picture.
     pub async fn capture(&self, part: Option<PictureCrop>) -> Result<RgbaPicture> {
         let mut params = json!({ "format": "png" });
-        if let Some(PictureCrop { x, y, width, height }) = part {
+        if let Some(PictureCrop {
+            x,
+            y,
+            width,
+            height,
+        }) = part
+        {
             // The part is counted from the corner of the view, and the browser counts from that of the document.
             let layout = self.send(PAGE, "Page.getLayoutMetrics", json!({})).await?;
-            let scrolled = |axis: &str| layout["cssVisualViewport"][axis].as_f64().unwrap_or_default();
+            let scrolled = |axis: &str| {
+                layout["cssVisualViewport"][axis]
+                    .as_f64()
+                    .unwrap_or_default()
+            };
             params["clip"] = json!({
                 "x": x + scrolled("pageX"),
                 "y": y + scrolled("pageY"),
@@ -175,7 +185,12 @@ impl PageFrames {
             .map(|element| text(&element["value"]["objectId"]))
             .filter(|element| !element.is_empty())
             .collect();
-        let found = join_all(elements.iter().map(|element| self.held_by(session, element))).await;
+        let found = join_all(
+            elements
+                .iter()
+                .map(|element| self.held_by(session, element)),
+        )
+        .await;
         for object in elements
             .iter()
             .map(|element| json!(element))

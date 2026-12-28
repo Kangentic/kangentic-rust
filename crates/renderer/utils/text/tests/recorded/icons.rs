@@ -7,12 +7,12 @@ use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::icon_registry::{
-    CatalogIcon, ICON_CATALOG_TEXT, IconCatalog, IconCatalogSource, IconRegistry, canonical_icon_name,
-    to_display_label, to_kebab_case,
+    CatalogIcon, ICON_CATALOG_TEXT, IconCatalog, IconCatalogSource, IconRegistry,
+    canonical_icon_name, to_display_label, to_kebab_case,
 };
 use kangentic_ui_utils_text::swimlane_icons::{
-    COLUMN_DOT_FALLBACK_COLOR, COLUMN_ICON_STROKE_WIDTH, column_dot_size, shortcut_icon, swimlane_icon_name,
-    used_icons,
+    COLUMN_DOT_FALLBACK_COLOR, COLUMN_ICON_STROKE_WIDTH, column_dot_size, shortcut_icon,
+    swimlane_icon_name, used_icons,
 };
 use serde_json::{Value, json};
 
@@ -33,7 +33,8 @@ fn hash(text: &str) -> u32 {
 #[test]
 fn has_every_icon_of_the_picker() {
     let catalog = IconCatalog::read(ICON_CATALOG_TEXT);
-    let line = |icon: &Rc<CatalogIcon>| format!("{}|{}|{}", icon.name, icon.label, hash(&drawn(icon)));
+    let line =
+        |icon: &Rc<CatalogIcon>| format!("{}|{}|{}", icon.name, icon.label, hash(&drawn(icon)));
     let lines: Vec<String> = catalog.icons().iter().map(line).collect();
     for case in cases("icon-catalog") {
         case.assert_returns(&lines);
@@ -93,7 +94,8 @@ fn loads_the_catalog_once_for_all_who_need_it() {
         let listener = heard.clone();
         drop(icons.subscribe(move || listener.add("two")));
         let before = said_of(&names, &icons);
-        let waits_for = |name: &Option<String>| icons.ensure([Some("zap"), None, name.as_deref()]).is_some();
+        let waits_for =
+            |name: &Option<String>| icons.ensure([Some("zap"), None, name.as_deref()]).is_some();
         let waits: Vec<bool> = names.iter().map(waits_for).collect();
         let is_loaded = icons.loaded_catalog().is_some();
         // Nobody waits for the load any more, and it ends all the same.

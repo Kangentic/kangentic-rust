@@ -46,7 +46,10 @@ pub fn strip_markdown(text: &str) -> String {
             .map_or_else(|| found[0].to_owned(), |_| String::new())
     });
     output = replace(&LINK, &output, |found| {
-        found.get(1).map_or(&found[0], |label| label.as_str()).to_owned()
+        found
+            .get(1)
+            .map_or(&found[0], |label| label.as_str())
+            .to_owned()
     });
     output = replace_at_line_starts(&output, quote_marker);
     output = replace(&ONLY_REFERENCE, &output, |_| String::new());
@@ -73,11 +76,14 @@ static TILDE_FENCE: LazyLock<Regex> = LazyLock::new(|| pattern(r"~{3}D*(\n)?"));
 static CODE_BLOCK: LazyLock<Regex> = LazyLock::new(|| pattern(r"```D*(?:\n((?s:.)*?)```)?"));
 static ONLY_UNDERLINE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\A[=\-]{2,}S*\z"));
 static FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\[\^(?:D+?\]|D*)"));
-static FOOTNOTE_ON_LAST_LINE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\[\^(?:D+?\](?:: D*?\z)?|D*)"));
+static FOOTNOTE_ON_LAST_LINE: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"\[\^(?:D+?\](?:: D*?\z)?|D*)"));
 static LAST_REFERENCE: LazyLock<Regex> = LazyLock::new(|| pattern(r"S{0,2}\[D*?\]: D*?\z"));
 static IMAGE: LazyLock<Regex> = LazyLock::new(|| pattern(r"!\[(?:(D*?)\][\[(]D*?[\])]|D*)"));
-static LINK: LazyLock<Regex> = LazyLock::new(|| pattern(r"\[(?:((?s:.)*?)\]S*[(\[]D*?[)\]]|(?s:.)*)"));
-static ONLY_REFERENCE: LazyLock<Regex> = LazyLock::new(|| pattern(r#"\AS{1,2}\[D*?\]: N+(?: "D*?")?S*\z"#));
+static LINK: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"\[(?:((?s:.)*?)\]S*[(\[]D*?[)\]]|(?s:.)*)"));
+static ONLY_REFERENCE: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r#"\AS{1,2}\[D*?\]: N+(?: "D*?")?S*\z"#));
 static INLINE_CODE: LazyLock<Regex> = LazyLock::new(|| pattern(r"`(D+?)`"));
 static STRUCK: LazyLock<Regex> = LazyLock::new(|| pattern(r"~(D*?)~"));
 
@@ -175,7 +181,10 @@ fn rule_end(text: &str, start: usize) -> Option<usize> {
 
 fn without_rules(text: &str) -> String {
     replace_at_line_starts(text, |text, start| {
-        rule_end(text, start).map(|end| Found { end, kept_to: start })
+        rule_end(text, start).map(|end| Found {
+            end,
+            kept_to: start,
+        })
     })
 }
 
@@ -231,7 +240,9 @@ fn without_html(text: &str) -> String {
         let start = at + next;
         output.push_str(&html[at..start]);
         at = if html[start..].starts_with('<') {
-            html[start..].find('>').map_or(html.len(), |end| start + end + 1)
+            html[start..]
+                .find('>')
+                .map_or(html.len(), |end| start + end + 1)
         } else {
             let end = comparison_end(html, start).unwrap_or(start + 1);
             output.push_str(&html[start..end]);
@@ -275,7 +286,11 @@ fn without_last_reference(text: &str) -> String {
     if !is_reference {
         return text.to_owned();
     }
-    let start = text[..line].char_indices().rev().nth(1).map_or(0, |(at, _)| at);
+    let start = text[..line]
+        .char_indices()
+        .rev()
+        .nth(1)
+        .map_or(0, |(at, _)| at);
     let (kept, last) = text.split_at(start);
     kept.to_owned() + &replace(&LAST_REFERENCE, last, |_| String::new())
 }
@@ -305,7 +320,11 @@ fn without_heading_marks(text: &str) -> String {
             from = after(text, line_end(text, marks + 1));
             continue;
         };
-        let line_break = if text[start..].starts_with('\n') { "\n" } else { "" };
+        let line_break = if text[start..].starts_with('\n') {
+            "\n"
+        } else {
+            ""
+        };
         let marks_end = run_end(text, marks, 6, |character| character == '#');
         let content = run_end(text, marks_end, usize::MAX, is_space);
         if content == text.len() {
@@ -319,7 +338,10 @@ fn without_heading_marks(text: &str) -> String {
             .map(|at| marks_end + at);
         let line_start = last_break.map_or(marks_end, |at| after(text, at));
         let end = line_end(text, content);
-        if let Some(space) = text[line_start..content].rfind(' ').map(|at| line_start + at) {
+        if let Some(space) = text[line_start..content]
+            .rfind(' ')
+            .map(|at| line_start + at)
+        {
             let mut kept = space + 1..end;
             let closing = content + text[content..end].trim_end_matches('#').len();
             if closing < end {
@@ -412,7 +434,8 @@ fn without_delimiters(text: &str, delimiter: u8, shortest: usize, at_word_edge: 
         }
 
         let mut index = 0;
-        while let (Some(&Run { start, end, .. }), Some(&later)) = (runs.get(index), longest_later.get(index))
+        while let (Some(&Run { start, end, .. }), Some(&later)) =
+            (runs.get(index), longest_later.get(index))
         {
             let length = end - start;
             if at_word_edge && start > 0 && (start <= used_to || is_word_at(text, start - 1)) {
@@ -421,7 +444,14 @@ fn without_delimiters(text: &str, delimiter: u8, shortest: usize, at_word_edge: 
             }
             // How long a pair this run makes with a later one, and with itself.
             let (opens, alone) = if shortest > 1 {
-                (length, if length >= 2 * shortest { length / 2 } else { 0 })
+                (
+                    length,
+                    if length >= 2 * shortest {
+                        length / 2
+                    } else {
+                        0
+                    },
+                )
             } else {
                 let opens = if end < end_of_line && !is_space_at(text, end) {
                     length

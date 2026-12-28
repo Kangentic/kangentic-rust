@@ -86,12 +86,19 @@ pub fn locate_claude_subagent_dir(
     locator: &ClaudeTranscriptLocator,
     query: &ClaudeTranscriptQuery,
 ) -> String {
-    directory_of(locator.machine(), &locator.peek(query), &query.agent_session_id)
+    directory_of(
+        locator.machine(),
+        &locator.peek(query),
+        &query.agent_session_id,
+    )
 }
 
 /// `None` when the folder is not there.
 #[must_use]
-pub fn stat_claude_subagent_dir(machine: &Machine, directory: &str) -> Option<SubagentTranscriptSignature> {
+pub fn stat_claude_subagent_dir(
+    machine: &Machine,
+    directory: &str,
+) -> Option<SubagentTranscriptSignature> {
     let names = machine.names_in(directory).ok()?;
     let files = names.iter().filter(|name| name.ends_with(".jsonl"));
     let (mut file_count, mut total_size, mut newest_ns) = (0_u32, 0_u64, 0_i128);
@@ -129,7 +136,10 @@ fn read_meta(machine: &Machine, path: &str) -> SubagentMeta {
     let filled = |key| json::filled_text(&record, key).map(str::to_owned);
     SubagentMeta {
         agent_type: filled("agentType"),
-        spawn_depth: record.get("spawnDepth").and_then(Value::as_f64).map(Number::new),
+        spawn_depth: record
+            .get("spawnDepth")
+            .and_then(Value::as_f64)
+            .map(Number::new),
         parent_tool_use_id: filled("toolUseId"),
     }
 }
@@ -176,7 +186,8 @@ impl SubagentFile {
             return;
         };
         if self.inline_agent_type.is_none() {
-            self.inline_agent_type = json::filled_text(record, "attributionAgent").map(str::to_owned);
+            self.inline_agent_type =
+                json::filled_text(record, "attributionAgent").map(str::to_owned);
         }
         let counts = [
             "input_tokens",
@@ -185,11 +196,16 @@ impl SubagentFile {
             "cache_read_input_tokens",
         ]
         .map(|key| json::number_or_zero(usage, key).get());
-        let at_ms = json::text(record, "timestamp").and_then(|text| js::parse_date(text, &machine.zone));
+        let at_ms =
+            json::text(record, "timestamp").and_then(|text| js::parse_date(text, &machine.zone));
         let model = model.map(str::to_owned);
         match self.messages.entry(id.to_owned()) {
             Entry::Vacant(entry) => {
-                entry.insert(FoldedMessage { counts, at_ms, model });
+                entry.insert(FoldedMessage {
+                    counts,
+                    at_ms,
+                    model,
+                });
             }
             Entry::Occupied(mut entry) => {
                 let known = entry.get_mut();
@@ -208,7 +224,8 @@ impl SubagentFile {
             let starts_an_agent = json::text(block, "type") == Some("tool_use")
                 && json::text(block, "name") == Some(CLAUDE_SUBAGENT_SPAWN_TOOL);
             if let Some(call) = json::filled_text(block, "id").filter(|_| starts_an_agent) {
-                self.spawned_by.insert(call.to_owned(), message_id.to_owned());
+                self.spawned_by
+                    .insert(call.to_owned(), message_id.to_owned());
             }
         }
     }
@@ -243,7 +260,10 @@ impl SubagentFile {
         })
     }
 
-    fn spawn_links<'a>(&'a self, subagent_id: &'a str) -> impl Iterator<Item = SubagentSpawnLink> + 'a {
+    fn spawn_links<'a>(
+        &'a self,
+        subagent_id: &'a str,
+    ) -> impl Iterator<Item = SubagentSpawnLink> + 'a {
         self.spawned_by
             .iter()
             .map(move |(call, message)| SubagentSpawnLink {

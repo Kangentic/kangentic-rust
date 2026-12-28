@@ -22,14 +22,14 @@ use super::early::Adoption;
 use super::launch::{LaunchInput, ResolvedLaunch, SessionFacts, join_follow_up};
 use super::outside::{AgentStart, FreshConversation, LaunchAgent, PulledFiles, RebuildCommand};
 use super::{
-    AgentStarts, SpawnOutcome, SpawnOverrides, StartConfig, StartError, StartOptions, StartOverReason,
-    has_text, throw_if_called_off,
+    AgentStarts, SpawnOutcome, SpawnOverrides, StartConfig, StartError, StartOptions,
+    StartOverReason, has_text, throw_if_called_off,
 };
 use crate::StoredMode;
 use crate::agent_cwd::agent_cwd_for;
 use crate::resume_conversation_guard::{
-    ResumeConversation, ResumeConversationVerdict, assess_resume_conversation_with_evidence, owed_prompt_of,
-    resolve_resume_lineage,
+    ResumeConversation, ResumeConversationVerdict, assess_resume_conversation_with_evidence,
+    owed_prompt_of, resolve_resume_lineage,
 };
 use crate::resume_cwd_migration::{ResumeFolders, migrate_resume_cwd_if_renamed};
 use crate::resume_id_reconcile::{ResumeTarget, reconcile_resume_agent_session_id};
@@ -132,19 +132,24 @@ impl AgentStarts {
             .or(overrides.agent.as_deref())
             .or(start.agent)
             .unwrap_or(&config.default_agent);
-        let agent =
-            (parts.agents)(agent_name).ok_or_else(|| StartError::UnknownAgent(agent_name.to_owned()))?;
+        let agent = (parts.agents)(agent_name)
+            .ok_or_else(|| StartError::UnknownAgent(agent_name.to_owned()))?;
         let cli_path_override = config
             .cli_path_overrides
             .get(agent_name)
             .and_then(Option::as_deref);
-        let cwd = agent_cwd_for(task.worktree_path.as_deref(), project_path, &*parts.app_folder);
+        let cwd = agent_cwd_for(
+            task.worktree_path.as_deref(),
+            project_path,
+            &*parts.app_folder,
+        );
         let cli = parts
             .hosts
             .find_cli(project_path, &cwd, &*agent, cli_path_override)
             .await?;
         throw_if_called_off(signal)?;
-        let cli = cli.ok_or_else(|| AgentCliNotFoundError::new(agent_name, agent.display_name()))?;
+        let cli =
+            cli.ok_or_else(|| AgentCliNotFoundError::new(agent_name, agent.display_name()))?;
         let cli_target = cli.cli_target.as_ref();
         let place = cli_target.map(CliTarget::place);
         match &cli.remote {
@@ -159,12 +164,13 @@ impl AgentStarts {
                 cli.version.as_deref().unwrap_or("null")
             ),
         }
-        let handoff_prompt_prefix = given(options.handoff_prompt_prefix).map(|prefix| match place {
-            Some(_) => map_handoff_session_path(prefix, |path| {
-                cli_path_for_target(path, place, parts.disk.platform)
-            }),
-            None => prefix.to_owned(),
-        });
+        let handoff_prompt_prefix =
+            given(options.handoff_prompt_prefix).map(|prefix| match place {
+                Some(_) => map_handoff_session_path(prefix, |path| {
+                    cli_path_for_target(path, place, parts.disk.platform)
+                }),
+                None => prefix.to_owned(),
+            });
         if cli.remote.is_some() {
             let local_paths = self.attachment_paths(&task.id)?;
             let text = vars.get("attachments").cloned();
@@ -181,7 +187,10 @@ impl AgentStarts {
             options.permission_override,
             &config.permission_mode,
         );
-        *pulled = parts.hosts.pull_files(agent.remote_files(), &cwd, place).await?;
+        *pulled = parts
+            .hosts
+            .pull_files(agent.remote_files(), &cwd, place)
+            .await?;
         agent.ensure_trust(&cwd, cli_target).await?;
         tracing::info!("[spawnAgent] Trust ensured for {cwd}");
 
@@ -228,8 +237,8 @@ impl AgentStarts {
             && !owed_prompt_replayed
             && has_text(resume_prompt)
             && given(start.prompt_template).is_some();
-        let carried_follow_up =
-            resume_prompt.filter(|_| template_took_slot && overrides.carried_message_joins_template);
+        let carried_follow_up = resume_prompt
+            .filter(|_| template_took_slot && overrides.carried_message_joins_template);
         let opens_on_slash_command =
             given(intent.prompt.as_deref()).is_some_and(|prompt| (parts.is_slash_command)(prompt));
         let prompt_prefix = handoff_prompt_prefix
@@ -258,7 +267,11 @@ impl AgentStarts {
             overrides,
             retired_permission_mode: None,
         };
-        if let Some(early_agent) = overrides.early_agent.as_ref().filter(|early| !early.is_settled()) {
+        if let Some(early_agent) = overrides
+            .early_agent
+            .as_ref()
+            .filter(|early| !early.is_settled())
+        {
             let opens_as_it_began =
                 !can_resume && start_over.is_none() && !recap_only && prompt_prefix.is_none();
             if opens_as_it_began {
@@ -295,7 +308,10 @@ impl AgentStarts {
                 agent_session_id: resumed.as_deref(),
                 prompt: prompt.as_deref(),
                 prompt_follow_up: carried_follow_up,
-                retired_permission_mode: intent.retired_permission_mode.as_deref().filter(|_| can_resume),
+                retired_permission_mode: intent
+                    .retired_permission_mode
+                    .as_deref()
+                    .filter(|_| can_resume),
                 ..base
             })
             .await?;
@@ -355,7 +371,9 @@ impl AgentStarts {
         if let Some(files) = pulled
             && let Err(error) = files.push(&pty_session_id).await
         {
-            parts.holds.release(Some(&*agent.parser()), &cwd, &pty_session_id);
+            parts
+                .holds
+                .release(Some(&*agent.parser()), &cwd, &pty_session_id);
             abandon_fresh_session();
             return Err(error.into());
         }
@@ -364,13 +382,18 @@ impl AgentStarts {
         tracing::info!("[spawnAgent] Spawning PTY session for {agent_name}...");
         let command = prepared.command.clone();
         let rebuild = rebuild_command(&agent, &launch);
-        let account_id = launch.options.account.as_ref().map(|account| account.id.clone());
-        let resume_evidence = evidence
-            .filter(|_| can_resume)
-            .map(|evidence| ResumeEvidenceSummary {
-                account: Some(launch.resume_account),
-                ..evidence
-            });
+        let account_id = launch
+            .options
+            .account
+            .as_ref()
+            .map(|account| account.id.clone());
+        let resume_evidence =
+            evidence
+                .filter(|_| can_resume)
+                .map(|evidence| ResumeEvidenceSummary {
+                    account: Some(launch.resume_account),
+                    ..evidence
+                });
         let (prompt_kept_off, follow_up_joined) = (launch.prompt_kept_off, launch.follow_up_joined);
         let (prompt, opening_prompt) = (launch.prompt.take(), launch.opening_prompt);
         let mut input = launch.session_input(SessionFacts {
@@ -389,10 +412,12 @@ impl AgentStarts {
         });
         input.opening_prompt = Some(opening_prompt);
         input.resume_evidence = Some(resume_evidence);
-        input.restored_grid = intent.restored_grid.map(|grid| SpawnSessionInputRestoredGrid {
-            cols: grid.cols,
-            rows: grid.rows,
-        });
+        input.restored_grid = intent
+            .restored_grid
+            .map(|grid| SpawnSessionInputRestoredGrid {
+                cols: grid.cols,
+                rows: grid.rows,
+            });
         input.remote.clone_from(&cli.remote);
         let request = SpawnRequest {
             input,
@@ -517,13 +542,18 @@ impl AgentStarts {
             place: lookup.place,
         })
         .await;
-        let Some(resumed) = given(opening.resumed_agent_session_id.as_deref()).map(str::to_owned) else {
+        let Some(resumed) = given(opening.resumed_agent_session_id.as_deref()).map(str::to_owned)
+        else {
             return Ok(Some(opening));
         };
         let records = parts
             .rows
             .sessions(|sessions| sessions.list_for_task_newest_first(&lookup.task.id))?;
-        let lineage = resolve_resume_lineage(&records, opening.intent.retire_record_id.as_deref(), &resumed);
+        let lineage = resolve_resume_lineage(
+            &records,
+            opening.intent.retire_record_id.as_deref(),
+            &resumed,
+        );
         let assessment = assess_resume_conversation_with_evidence(ResumeConversation {
             agent: &**lookup.agent,
             disk: &parts.disk,
@@ -575,7 +605,11 @@ impl AgentStarts {
                     recap
                 } else {
                     let pieces = [given(Some(&recap)), own_prompt];
-                    pieces.into_iter().flatten().collect::<Vec<_>>().join("\n\n")
+                    pieces
+                        .into_iter()
+                        .flatten()
+                        .collect::<Vec<_>>()
+                        .join("\n\n")
                 });
                 opening.recap_only = is_main;
                 opening.expired_notice = Some(ConversationExpiredNotice {
@@ -626,7 +660,11 @@ impl AgentStarts {
     }
 
     /// The commit a column's own conversation starts at. The task's conversation does not note one.
-    pub(super) async fn start_head(&self, isolated_swimlane_id: Option<&str>, cwd: &str) -> Option<String> {
+    pub(super) async fn start_head(
+        &self,
+        isolated_swimlane_id: Option<&str>,
+        cwd: &str,
+    ) -> Option<String> {
         isolated_swimlane_id?;
         // A start goes on without it.
         self.parts.app.start_head(cwd).await.unwrap_or_default()
@@ -645,7 +683,8 @@ impl AgentStarts {
         })?;
         if let Some(retired) = given(record.retire_record_id) {
             parts.rows.read(|connection, stamps| {
-                let sessions = &kangentic_db_repositories::SessionRepository::new(connection, stamps);
+                let sessions =
+                    &kangentic_db_repositories::SessionRepository::new(connection, stamps);
                 SessionRows { sessions, stamps }.retire(retired)
             })?;
         }

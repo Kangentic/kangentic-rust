@@ -78,7 +78,10 @@ fn draws_a_line_as_monaco_does() {
                 offsets.push([part, character, offset]);
             }
         }
-        let places: Vec<_> = places.iter().map(|place| [place.part, place.character]).collect();
+        let places: Vec<_> = places
+            .iter()
+            .map(|place| [place.part, place.character])
+            .collect();
         case.assert_returns(&json!({
             "html": drawn.html,
             "foreign": u8::from(drawn.foreign.before) | u8::from(drawn.foreign.after) << 1,
@@ -94,7 +97,10 @@ fn says_how_much_of_a_line_is_not_drawn() {
     for case in load(FOLDER, "cut-lines") {
         let mut text = units(&case.argument::<String>(0));
         let longest = text.len();
-        text.extend(std::iter::repeat_n(u16::from(b'x'), case.argument::<usize>(1)));
+        text.extend(std::iter::repeat_n(
+            u16::from(b'x'),
+            case.argument::<usize>(1),
+        ));
         let drawn = draw_line(LineInput {
             text: &text,
             tokens: &styled(vec![(text.len(), 2)]),
@@ -153,7 +159,9 @@ fn wrapped(case: &Case) -> Option<Value> {
         (0..breaks.count())
             .map(|index| {
                 let offsets = 0..=breaks.length(index);
-                offsets.map(|offset| read(ShownPlace { index, offset })).collect()
+                offsets
+                    .map(|offset| read(ShownPlace { index, offset }))
+                    .collect()
             })
             .collect()
     };
@@ -198,7 +206,12 @@ fn wraps_a_line_where_monaco_does() {
 fn json_outside_an_editor_has_no_colors_before_a_json_file_was_opened() {
     for case in load(FOLDER, "fence-without-json") {
         let text: String = case.argument(0);
-        let colored = colorize(Known::default(), Theme::Dark, LanguageId::new("json"), &text);
+        let colored = colorize(
+            Known::default(),
+            Theme::Dark,
+            LanguageId::new("json"),
+            &text,
+        );
         case.assert_returns(&colored.unwrap_or_default());
     }
 }

@@ -28,7 +28,9 @@ use kangentic_pty_lifecycle::readers::session_history_reader::{
 };
 use kangentic_pty_lifecycle::readers::status_file_reader::StatusFileHook;
 use kangentic_pty_sessions::agent::{BackgroundMove, Conversation};
-use kangentic_shared_types::{Number, SessionEvent, SessionStartReport, SessionUsage, StoredCliTarget};
+use kangentic_shared_types::{
+    Number, SessionEvent, SessionStartReport, SessionUsage, StoredCliTarget,
+};
 
 use crate::runtime::AgentRuntime;
 
@@ -65,7 +67,10 @@ impl AgentRuntime for ClaudeRuntime {
         Some(parse_session_start)
     }
 
-    fn confirm_background_move(&self, moved: BackgroundMove) -> Option<LocalBoxFuture<'static, bool>> {
+    fn confirm_background_move(
+        &self,
+        moved: BackgroundMove,
+    ) -> Option<LocalBoxFuture<'static, bool>> {
         let adapter = Arc::clone(&self.adapter);
         // It reads two conversations.
         let looked = tokio::task::spawn_blocking(move || {
@@ -91,11 +96,17 @@ impl AgentRuntime for ClaudeRuntime {
         shell_id: &str,
         cli_target: Option<&StoredCliTarget>,
     ) -> Option<PathBuf> {
-        let file = self.adapter.background_output_file(cwd, shell_id, cli_target);
+        let file = self
+            .adapter
+            .background_output_file(cwd, shell_id, cli_target);
         file.map(PathBuf::from)
     }
 
-    fn terminated_shells(&self, conversation: Conversation<'_>, shell_ids: &[String]) -> Vec<String> {
+    fn terminated_shells(
+        &self,
+        conversation: Conversation<'_>,
+        shell_ids: &[String],
+    ) -> Vec<String> {
         self.adapter
             .report_terminated_shells(&query(conversation), shell_ids)
     }
@@ -122,7 +133,10 @@ impl AgentRuntime for ClaudeRuntime {
 }
 
 impl SessionHistoryHook for ClaudeRuntime {
-    fn locate(&self, lookup: HistoryLookup) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
+    fn locate(
+        &self,
+        lookup: HistoryLookup,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
         let adapter = Arc::clone(&self.adapter);
         let query = ClaudeTranscriptQuery::new(lookup.agent_session_id, lookup.cwd)
             .in_place(lookup.cli_target.as_ref().and_then(place_from_stored));

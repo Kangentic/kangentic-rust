@@ -109,7 +109,10 @@ fn usage_message(stats: &UsageDashboardStats, period: UsageTimePeriod) -> String
         }
     };
     let models = stats.by_model.iter().take(TOP).map(|model| {
-        let name = model.model_display_name.as_deref().or(model.model_id.as_deref());
+        let name = model
+            .model_display_name
+            .as_deref()
+            .or(model.model_id.as_deref());
         format!(
             "{} ({} tokens, {})",
             name.unwrap_or("(unknown)"),
@@ -178,7 +181,10 @@ fn usage_message(stats: &UsageDashboardStats, period: UsageTimePeriod) -> String
         } else {
             String::new()
         };
-        lines.push(format!("  Projects aggregated: {}{skipped}", projects.len()));
+        lines.push(format!(
+            "  Projects aggregated: {}{skipped}",
+            projects.len()
+        ));
     }
     lines.extend(design_agents_line(stats));
     lines.extend(stats.background.as_ref().and_then(background_line));
@@ -196,7 +202,10 @@ fn design_agents_line(stats: &UsageDashboardStats) -> Option<String> {
         .by_model_effort
         .iter()
         .map(|entry| {
-            let model = entry.model_display_name.as_deref().or(entry.model_id.as_deref());
+            let model = entry
+                .model_display_name
+                .as_deref()
+                .or(entry.model_id.as_deref());
             format!(
                 "{} {} {}",
                 model.unwrap_or("(unknown)"),
@@ -248,7 +257,11 @@ fn background_line(background: &BackgroundUsage) -> Option<String> {
                 || job.job.to_string(),
                 |known| background_call_job_label(known).english(),
             );
-            let label = if index == 0 { label } else { in_a_sentence(&label) };
+            let label = if index == 0 {
+                label
+            } else {
+                in_a_sentence(&label)
+            };
             let cost = job.cost_usd;
             let cost = cost.map_or_else(String::new, |cost| format!(" ({})", dollars(cost)));
             format!("{label} {}{cost}", tokens(job.calls))
@@ -265,7 +278,12 @@ fn background_line(background: &BackgroundUsage) -> Option<String> {
 fn without_series(stats: &UsageDashboardStats) -> Value {
     let mut data = json!(stats);
     if let Some(members) = data.as_object_mut() {
-        for series in ["tokenSeries", "costSeries", "tokenModelSeries", "background"] {
+        for series in [
+            "tokenSeries",
+            "costSeries",
+            "tokenModelSeries",
+            "background",
+        ] {
             members.shift_remove(series);
         }
         if let Some(background) = &stats.background {
@@ -277,7 +295,10 @@ fn without_series(stats: &UsageDashboardStats) -> Value {
 }
 
 /// `get_usage_stats`
-pub(crate) async fn get_usage_stats(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn get_usage_stats(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let raw_period = params.text("period").unwrap_or("all");
     let Some(period) = UsageTimePeriod::from_text(raw_period) else {
         let valid: Vec<&str> = UsageTimePeriod::ALL

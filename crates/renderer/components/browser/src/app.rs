@@ -93,7 +93,10 @@ impl BrowserApp {
     }
 
     /// Asks the core at once. Drop what comes back when no answer is needed.
-    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    pub fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.window.spawn(rest), message)
     }
 
@@ -106,7 +109,9 @@ impl BrowserApp {
     pub fn hear<Message: Push>(&self, listener: impl Fn(Message) + 'static) -> Subscription {
         let hear = move |push: Value| match serde_json::from_value(push) {
             Ok(push) => listener(push),
-            Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),
+            Err(error) => {
+                tracing::error!(method = Message::METHOD, %error, "a push could not be read")
+            }
         };
         self.pushes.hear(Message::CHANNEL, Box::new(hear))
     }

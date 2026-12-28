@@ -9,7 +9,11 @@
 //! npx tsc --ignoreConfig --noEmit --strict --skipLibCheck --target esnext --module esnext
 //!   --moduleResolution bundler --types node crates/shared/types/fixtures/record.ts
 //! ```
-#![expect(clippy::panic, clippy::unwrap_used, reason = "helpers of the tests below")]
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "helpers of the tests below"
+)]
 
 use std::fmt::Debug;
 
@@ -23,8 +27,8 @@ fn check_shape<T: Debug + Serialize + DeserializeOwned>(case: &Case, name: &str)
     let written: Vec<String> = texts
         .iter()
         .map(|text| {
-            let read: T =
-                serde_json::from_str(text).unwrap_or_else(|error| panic!("{name}: {error}\n{text}"));
+            let read: T = serde_json::from_str(text)
+                .unwrap_or_else(|error| panic!("{name}: {error}\n{text}"));
             // An `Unknown` writes back whatever it read, so a wrong field in a variant would pass unseen.
             let shown = format!("{read:?}");
             assert!(

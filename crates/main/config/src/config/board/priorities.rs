@@ -24,7 +24,10 @@ pub type PriorityLevelLookup =
 
 /// The names of a project's levels. Without a lookup, or when it fails or answers none, they are the app's own.
 #[must_use]
-pub fn board_priority_levels(lookup: Option<&PriorityLevelLookup>, project_id: &str) -> Vec<PriorityLevel> {
+pub fn board_priority_levels(
+    lookup: Option<&PriorityLevelLookup>,
+    project_id: &str,
+) -> Vec<PriorityLevel> {
     let levels = lookup
         .filter(|_| !project_id.is_empty())
         .and_then(|lookup| lookup(project_id).ok().flatten())

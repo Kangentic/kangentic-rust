@@ -9,7 +9,9 @@ use std::sync::Mutex;
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
-use kangentic_agent_launch::conversation::{CallWindow, for_each_complete_line, stream_jsonl_views};
+use kangentic_agent_launch::conversation::{
+    CallWindow, for_each_complete_line, stream_jsonl_views,
+};
 use kangentic_i18n::compare_text;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::json_view::{JsonView, RecordView, read_record};
@@ -283,7 +285,12 @@ impl CodexResultCursors {
     /// About how many tokens the results of each tool took in the window, by the tool's name. `None` when the file
     /// cannot be read. Reads the disk.
     #[must_use]
-    pub fn result_tokens(&self, machine: &Machine, path: &str, window: CallWindow) -> Option<Record> {
+    pub fn result_tokens(
+        &self,
+        machine: &Machine,
+        path: &str,
+        window: CallWindow,
+    ) -> Option<Record> {
         self.reading.take(path, || {
             let held = locked(&self.by_path).shift_remove(path);
             // A cursor that could not be moved is dropped.
@@ -305,7 +312,12 @@ impl CodexResultCursors {
                 // The rollout that is being watched. Without its cursor each look would read it whole.
                 min_retained: 1,
             };
-            touch_bounded(&mut locked(&self.by_path), path.to_owned(), cursor, &options);
+            touch_bounded(
+                &mut locked(&self.by_path),
+                path.to_owned(),
+                cursor,
+                &options,
+            );
             Some(tokens)
         })
     }
@@ -364,7 +376,8 @@ fn turn_usage(number_or_zero: impl Fn(&str) -> f64) -> TranscriptTurnUsage {
 /// `isEmptyTurnUsage(usage)`
 #[must_use]
 pub fn is_empty_turn_usage(usage: &TranscriptTurnUsage) -> bool {
-    let input = usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens;
+    let input =
+        usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens;
     input + usage.output_tokens == Number::ZERO
 }
 

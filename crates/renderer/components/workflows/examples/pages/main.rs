@@ -67,7 +67,9 @@ fn set_theme() {
         .location()
         .search()
         .is_ok_and(|search| search.contains("theme=light"));
-    let root = window.document().and_then(|document| document.document_element());
+    let root = window
+        .document()
+        .and_then(|document| document.document_element());
     if let Some(root) = root.filter(|_| is_light) {
         // Fails only for a class name with a space in it.
         let _ = root.class_list().add_1("theme-light");

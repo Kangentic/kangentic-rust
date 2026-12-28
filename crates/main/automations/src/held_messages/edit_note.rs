@@ -38,7 +38,8 @@ impl HeldMessages {
         let role = match role {
             Some(role) => role,
             None => {
-                let column = SwimlaneRepository::new(&connection, stamps).get_by_id(&task.swimlane_id)?;
+                let column =
+                    SwimlaneRepository::new(&connection, stamps).get_by_id(&task.swimlane_id)?;
                 column
                     .and_then(|column| column.role)
                     .and_then(|role| role.known())
@@ -97,7 +98,9 @@ impl HeldMessages {
         };
         let hold = move |held: &Rc<Self>| -> Result<(), Failure> {
             if let HoldOutcome::Refused { error } = held.hold(&input, None)? {
-                tracing::warn!("[held-messages] An edit note for task #{number} was not held: {error}");
+                tracing::warn!(
+                    "[held-messages] An edit note for task #{number} was not held: {error}"
+                );
             }
             Ok(())
         };

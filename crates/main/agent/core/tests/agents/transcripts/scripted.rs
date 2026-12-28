@@ -8,8 +8,9 @@ use indexmap::IndexMap;
 use kangentic_agent_core::adapter::{AgentAdapter, Feature, ParsedTranscript};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::transcripts::{
-    ArchivedConversation, ArchivedPage, ConversationStore, HistoryPageRequest, LocateRequest, ReadFacts,
-    StitchedEntries, TranscriptCache, TranscriptError, Transcripts, TurnReader, clamp_span,
+    ArchivedConversation, ArchivedPage, ConversationStore, HistoryPageRequest, LocateRequest,
+    ReadFacts, StitchedEntries, TranscriptCache, TranscriptError, Transcripts, TurnReader,
+    clamp_span,
 };
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_analytics::analytics::caught::Caught;
@@ -45,7 +46,8 @@ fn turns(first: i64, count: i64, minutes: i64, padding: usize) -> String {
         let stamp = if minutes == 0 {
             String::new()
         } else {
-            let at = jiff::Timestamp::from_millisecond(EPOCH_MS + turn * minutes * 60_000).expect("a time");
+            let at = jiff::Timestamp::from_millisecond(EPOCH_MS + turn * minutes * 60_000)
+                .expect("a time");
             format!(r#","timestamp":"{at:.3}""#)
         };
         let details = "detail ".repeat(padding);
@@ -78,13 +80,19 @@ fn wide(count: usize) -> String {
 fn shown(value: Value) -> Value {
     match value {
         Value::String(text) if js::length(&text) > 300 => {
-            json!(format!("{}: {}", js::length(&text), js::last_units(&text, 60)))
+            json!(format!(
+                "{}: {}",
+                js::length(&text),
+                js::last_units(&text, 60)
+            ))
         }
         Value::Array(items) => items.into_iter().map(shown).collect(),
         Value::Object(members) => {
             let mut members: Vec<_> = members.into_iter().collect();
             members.sort_by(|(left, _), (right, _)| left.cmp(right));
-            let members = members.into_iter().map(|(key, member)| (key, shown(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, shown(member)));
             Value::Object(members.collect::<Map<_, _>>())
         }
         value => value,
@@ -139,7 +147,10 @@ struct Archive {
 struct Database(Mutex<Connection>);
 
 impl IndexDatabase for Database {
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
         work(&held(&self.0))
     }
 }
@@ -174,7 +185,9 @@ impl Project {
 
     fn archive(&self, id: &str) -> Result<Option<(Archive, Arc<ArchivedConversation>)>, Caught> {
         match held(&self.archives).get(id) {
-            Some((archive, _)) if archive.fails => Err(Caught::named("Error", "the archive is broken")),
+            Some((archive, _)) if archive.fails => {
+                Err(Caught::named("Error", "the archive is broken"))
+            }
             archive => Ok(archive.cloned()),
         }
     }
@@ -212,9 +225,10 @@ impl ConversationStore for Project {
         let row = match direction {
             TranscriptPageDirection::Before => rows.iter().rfind(|row| row.line_start() < position),
             TranscriptPageDirection::After => rows.iter().find(|row| row.end >= position),
-            TranscriptPageDirection::Around => {
-                rows.iter().rfind(|row| row.start <= position).or(rows.first())
-            }
+            TranscriptPageDirection::Around => rows
+                .iter()
+                .rfind(|row| row.start <= position)
+                .or(rows.first()),
         };
         Ok(row.map(|row| {
             let (mut start, mut end) = (row.line_start(), row.end);
@@ -365,7 +379,11 @@ impl Questions {
         };
         let last = held(&self.last_entries).replace(Arc::clone(&resolved.entries));
         let is_same = last.is_some_and(|last| Arc::ptr_eq(&last, &resolved.entries));
-        let entries: Vec<_> = resolved.entries.iter().map(|entry| (**entry).clone()).collect();
+        let entries: Vec<_> = resolved
+            .entries
+            .iter()
+            .map(|entry| (**entry).clone())
+            .collect();
         let answer = json!({
             "record": resolved.record.id,
             "taskTitle": resolved.task_title,
@@ -383,8 +401,13 @@ impl Questions {
         Ok(with(answer, "unavailableReason", reason))
     }
 
-    async fn page(&self, request: &HistoryPageRequest) -> Result<TranscriptPageResponse, TranscriptError> {
-        self.transcripts.read_history_page(&self.project, request).await
+    async fn page(
+        &self,
+        request: &HistoryPageRequest,
+    ) -> Result<TranscriptPageResponse, TranscriptError> {
+        self.transcripts
+            .read_history_page(&self.project, request)
+            .await
     }
 
     /// Every page from the end to the start: where each begins, and what it holds.
@@ -448,7 +471,11 @@ impl Questions {
                 }
                 read
             }
-            "reply" => json!(turns.read_final_reply(adapter, &facts, since().as_ref()).await?),
+            "reply" => json!(
+                turns
+                    .read_final_reply(adapter, &facts, since().as_ref())
+                    .await?
+            ),
             "turn" => json!(
                 turns
                     .read_turn_user_messages(adapter, &facts, since().as_ref())
@@ -488,16 +515,20 @@ impl Questions {
             "saved" => {
                 let saved = transcripts.read_saved(project, &values.id()).await;
                 saved.map_or(Value::Null, |saved| {
-                    let answer = json!({ "entries": listed(&saved.entries), "source": saved.source });
+                    let answer =
+                        json!({ "entries": listed(&saved.entries), "source": saved.source });
                     let total = saved.total_position.map(|total| json!(total));
                     with(answer, "totalPosition", total)
                 })
             }
             "page" => {
                 let asked: Value = values.get(0);
-                let direction = serde_json::from_value(asked["direction"].clone()).expect("a direction");
-                let mut request =
-                    HistoryPageRequest::new(asked["conversationId"].as_str().expect("an id"), direction);
+                let direction =
+                    serde_json::from_value(asked["direction"].clone()).expect("a direction");
+                let mut request = HistoryPageRequest::new(
+                    asked["conversationId"].as_str().expect("an id"),
+                    direction,
+                );
                 let text = |member: &str| asked[member].as_str().map(str::to_owned);
                 (request.cursor, request.source_token) = (text("cursor"), text("sourceToken"));
                 request.position = asked["position"].as_u64();
@@ -506,7 +537,11 @@ impl Questions {
                 with_listed(json!(self.page(&request).await?))
             }
             "walk" => self.walk(values).await?,
-            "timeline" => json!(transcripts.read_history_timeline(project, &values.id()).await?),
+            "timeline" => json!(
+                transcripts
+                    .read_history_timeline(project, &values.id())
+                    .await?
+            ),
             "locate" => {
                 let asked: Value = values.get(0);
                 let text = |member: &str| asked[member].as_str().expect("an id").to_owned();
@@ -626,7 +661,9 @@ async fn joining_again_keeps_the_entries_that_did_not_change() {
         ));
     }
     let joined = async || {
-        let task = questions.transcripts.resolve_task(&questions.project, "s1", None);
+        let task = questions
+            .transcripts
+            .resolve_task(&questions.project, "s1", None);
         task.await.expect("an answer").expect("a task")
     };
     let first = joined().await;
@@ -685,7 +722,9 @@ async fn the_cache_keeps_the_64_conversations_read_last() {
     world.files.add("c0", "a third line");
     let broken = async || Err(Caught::named("Error", "no such format"));
     assert!(cache.get("whole_agent", "c0", broken).await.is_err());
-    let kept = cache.signature_of("whole_agent", "c0").expect("the read before");
+    let kept = cache
+        .signature_of("whole_agent", "c0")
+        .expect("the read before");
     assert_eq!(kept.size, "a lineanother line".len() as u64);
     assert_eq!(cache.signature_of("whole_agent", "c64"), None);
 }

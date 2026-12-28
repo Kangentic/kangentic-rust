@@ -25,9 +25,9 @@ use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, W
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput,
-    GitDiffFilesResult, GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult, Project,
-    ProjectGroup, PtyResizeOrigin, QueueSnapshot, ResolvedExecutionTarget, Session, SessionSummary,
-    SessionUsage, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
+    GitDiffFilesResult, GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult,
+    Project, ProjectGroup, PtyResizeOrigin, QueueSnapshot, ResolvedExecutionTarget, Session,
+    SessionSummary, SessionUsage, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
 };
 use kangentic_transition_engine::column_capacity::ColumnHolder;
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
@@ -37,7 +37,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-use crate::app::{Asked, ChecksFailure, PhoneBoards, PhoneDiffs, PhonePullRequests, PhoneWorkflows};
+use crate::app::{
+    Asked, ChecksFailure, PhoneBoards, PhoneDiffs, PhonePullRequests, PhoneWorkflows,
+};
 use crate::phone_sessions::{OpenPrompt, PhoneSessions};
 use crate::report::{PhoneReports, caught_error};
 use crate::testing::{Log, PlainFacts};
@@ -138,7 +140,12 @@ impl Worker {
 }
 
 impl RetrievalCalls for Worker {
-    fn send(&self, method: &'static str, params: Value, _: CallTimeout) -> Later<Result<Value, CallError>> {
+    fn send(
+        &self,
+        method: &'static str,
+        params: Value,
+        _: CallTimeout,
+    ) -> Later<Result<Value, CallError>> {
         self.log.note(json!({ "worker": method, "asked": params }));
         let failed = |name: &str, message: &str| {
             CallError::Failed(WorkerFailure {
@@ -167,7 +174,8 @@ impl RetrievalCalls for Worker {
     }
 
     fn notify_running(&self, method: &'static str, params: Value) {
-        self.log.note(json!({ "workerHears": method, "asked": params }));
+        self.log
+            .note(json!({ "workerHears": method, "asked": params }));
     }
 
     fn unavailable_reason(&self) -> Option<String> {
@@ -299,7 +307,11 @@ impl World {
 
     pub(super) fn list<T: DeserializeOwned>(&self, path: &[&str]) -> Asked<Vec<T>> {
         let rows = or_gone(self.fact(path))?;
-        Ok(if rows.is_null() { Vec::new() } else { read(&rows) })
+        Ok(if rows.is_null() {
+            Vec::new()
+        } else {
+            read(&rows)
+        })
     }
 
     pub(super) fn change(&self, changes: &Value) {
@@ -336,7 +348,10 @@ impl World {
     }
 
     /// `untilCertain` of the recorder.
-    pub(super) fn until_certain(&self, becomes_certain: Certain) -> LocalBoxFuture<'static, Asked<Value>> {
+    pub(super) fn until_certain(
+        &self,
+        becomes_certain: Certain,
+    ) -> LocalBoxFuture<'static, Asked<Value>> {
         let how = self.fact(&["atOnce"]);
         if how.is_null() {
             self.certain.borrow_mut().push_back(becomes_certain);
@@ -374,7 +389,9 @@ impl World {
     pub(super) fn files_change(&self, folder: &str) {
         let watched = self.watched.borrow();
         let of_folder = watched.iter().filter(|(_, watched, _)| watched == folder);
-        let listeners: Vec<_> = of_folder.map(|(_, _, listener)| Rc::clone(listener)).collect();
+        let listeners: Vec<_> = of_folder
+            .map(|(_, _, listener)| Rc::clone(listener))
+            .collect();
         drop(watched);
         for listener in listeners {
             listener();
@@ -393,7 +410,9 @@ impl Projects for World {
 
     fn get(&self, project_id: &str) -> Known<Option<Project>> {
         let projects = Projects::list(self)?;
-        Ok(projects.into_iter().find(|project| project.id == project_id))
+        Ok(projects
+            .into_iter()
+            .find(|project| project.id == project_id))
     }
 
     fn is_hidden(&self, _project_id: &str) -> Known<bool> {
@@ -426,7 +445,8 @@ impl PhoneBoards for World {
         let mut tasks: Vec<Task> = self.list(&["tasks", project_id])?;
         let column_id = column_id.filter(|id| !id.is_empty());
         tasks.retain(|task| {
-            task.archived_at.is_none() && column_id.is_none_or(|column_id| task.swimlane_id == column_id)
+            task.archived_at.is_none()
+                && column_id.is_none_or(|column_id| task.swimlane_id == column_id)
         });
         Ok(tasks)
     }
@@ -448,12 +468,20 @@ impl PhoneBoards for World {
         ))
     }
 
-    fn archived_tasks(&self, project_id: &str, limit: u64, offset: u64) -> Asked<ArchivedTasksPreview> {
+    fn archived_tasks(
+        &self,
+        project_id: &str,
+        limit: u64,
+        offset: u64,
+    ) -> Asked<ArchivedTasksPreview> {
         let mut tasks: Vec<Task> = self.list(&["tasks", project_id])?;
         tasks.retain(|task| task.archived_at.is_some());
         self.log.note(json!({ "archivedPage": [limit, offset] }));
         let total = tasks.len();
-        let (limit, offset) = (usize::try_from(limit).unwrap(), usize::try_from(offset).unwrap());
+        let (limit, offset) = (
+            usize::try_from(limit).unwrap(),
+            usize::try_from(offset).unwrap(),
+        );
         Ok(ArchivedTasksPreview {
             total_count: u32::try_from(total).unwrap().into(),
             tasks: tasks.into_iter().skip(offset).take(limit).collect(),
@@ -550,7 +578,9 @@ fn size_of(size: &Value) -> Option<Grid> {
 impl PhoneSessions for World {
     fn session(&self, session_id: &str) -> Option<Session> {
         let sessions = PhoneSessions::list(self);
-        sessions.into_iter().find(|session| session.id == session_id)
+        sessions
+            .into_iter()
+            .find(|session| session.id == session_id)
     }
 
     fn list(&self) -> Vec<Session> {
@@ -672,7 +702,8 @@ impl PhoneSessions for World {
         session_id: &str,
         history: Option<u32>,
     ) -> LocalBoxFuture<'static, Asked<SeedFrame>> {
-        self.log.note(json!({ "seedOf": session_id, "history": history }));
+        self.log
+            .note(json!({ "seedOf": session_id, "history": history }));
         let key = history.map_or_else(
             || session_id.to_owned(),
             |history| format!("{session_id}:{history}"),
@@ -736,7 +767,8 @@ impl PhoneDiffs for World {
         git_directory: &str,
         input: GitDiffFilesInput,
     ) -> LocalBoxFuture<'static, Asked<GitDiffFilesResult>> {
-        self.log.note(json!({ "filesIn": git_directory, "input": input }));
+        self.log
+            .note(json!({ "filesIn": git_directory, "input": input }));
         let mut files = self.fact(&["diffs", git_directory]);
         if files.is_null() {
             files = json!({ "files": [], "totalInsertions": 0, "totalDeletions": 0 });
@@ -773,7 +805,9 @@ impl PhoneDiffs for World {
         let (this, folder) = (self.this(), git_directory.to_owned());
         Box::new(move || {
             this.log.note(json!({ "watchesNoMore": folder }));
-            this.watched.borrow_mut().retain(|(other, _, _)| *other != number);
+            this.watched
+                .borrow_mut()
+                .retain(|(other, _, _)| *other != number);
         })
     }
 

@@ -60,7 +60,11 @@ impl<T> fmt::Debug for ReadSecret<T> {
 impl EncryptedSecretFile {
     /// The file with these names.
     #[must_use]
-    pub fn new(names: SecretFileNames, vault: Arc<SecretVault>, files: Arc<dyn SecretFiles>) -> Self {
+    pub fn new(
+        names: SecretFileNames,
+        vault: Arc<SecretVault>,
+        files: Arc<dyn SecretFiles>,
+    ) -> Self {
         Self {
             names,
             vault,
@@ -78,7 +82,9 @@ impl EncryptedSecretFile {
         match self.try_read(parse).await {
             Ok(read) => read,
             Err(error) => {
-                let SecretFileNames { log_prefix, noun, .. } = self.names;
+                let SecretFileNames {
+                    log_prefix, noun, ..
+                } = self.names;
                 tracing::warn!(error = error.name(), "{log_prefix} failed to load {noun}");
                 None
             }
@@ -143,7 +149,9 @@ impl EncryptedSecretFile {
             .await
         };
         if let Err(error) = result.await {
-            let SecretFileNames { log_prefix, noun, .. } = self.names;
+            let SecretFileNames {
+                log_prefix, noun, ..
+            } = self.names;
             tracing::warn!(
                 error = error.name(),
                 "{log_prefix} could not rewrite the {noun} in the current format"
@@ -244,7 +252,11 @@ mod tests {
             log_prefix: "[test/widget-secret]",
             noun: "widget",
         };
-        let file = EncryptedSecretFile::new(names, Arc::new(SecretVault::new(store.clone())), files.clone());
+        let file = EncryptedSecretFile::new(
+            names,
+            Arc::new(SecretVault::new(store.clone())),
+            files.clone(),
+        );
         Rig { store, files, file }
     }
 

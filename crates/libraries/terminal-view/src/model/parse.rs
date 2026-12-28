@@ -142,8 +142,9 @@ impl Parser {
                     .open(self.intermediates.get() == b"$" && code == b'q'),
                 Action::DcsPut => {
                     // xterm's bug, kept: a DEL is taken here, and left out where a piece begins with it.
-                    end =
-                        scan::end_of_string(bytes, end, |byte| matches!(byte, CANCEL | SUBSTITUTE | ESCAPE));
+                    end = scan::end_of_string(bytes, end, |byte| {
+                        matches!(byte, CANCEL | SUBSTITUTE | ESCAPE)
+                    });
                     self.status_request.push(&text[index..end]);
                 }
                 Action::OscStart => self.system_command.open(),
@@ -164,7 +165,8 @@ impl Parser {
                 }
             }
             // An 8 bit code ends a string too, and has an action of its own.
-            if next != self.state && matches!(self.state, State::OscString | State::DcsPassthrough) {
+            if next != self.state && matches!(self.state, State::OscString | State::DcsPassthrough)
+            {
                 self.system_command.close();
                 self.status_request.close();
             }
@@ -175,7 +177,12 @@ impl Parser {
 
     /// Reads a control sequence from after its `ESC [`, with no look at the table. Returns where it stopped: after the
     /// last byte, or at the first one the table has to decide on.
-    fn read_control_sequence(&mut self, commands: &mut impl Commands, bytes: &[u8], start: usize) -> usize {
+    fn read_control_sequence(
+        &mut self,
+        commands: &mut impl Commands,
+        bytes: &[u8],
+        start: usize,
+    ) -> usize {
         self.clear();
         let mut index = start;
         if let Some(mark @ b'<'..=b'?') = bytes.get(index) {

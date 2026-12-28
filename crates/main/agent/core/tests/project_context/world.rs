@@ -9,8 +9,9 @@ use indexmap::IndexMap;
 use kangentic_agent_commands::app::MovedSettings;
 use kangentic_agent_common::Platform;
 use kangentic_agent_core::project_context::{
-    AgentLinks, AgentMessages, AgentMove, AgentSlotSessions, Approvals, BoardRows, ContextApp, ContextError,
-    ProjectContext, PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles, TaskWork, ToolCommands,
+    AgentLinks, AgentMessages, AgentMove, AgentSlotSessions, Approvals, BoardRows, ContextApp,
+    ContextError, ProjectContext, PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles,
+    TaskWork, ToolCommands,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_agent_mcp_http::context::{CallFacts, CommandResponse};
@@ -72,7 +73,11 @@ impl World {
             answers: scene["answers"].clone(),
             settings: serde_json::from_value(settings).unwrap(),
             open: scene["open"].as_str().map(str::to_owned),
-            project: if extra.is_null() { json!({}) } else { extra.clone() },
+            project: if extra.is_null() {
+                json!({})
+            } else {
+                extra.clone()
+            },
             window_is_gone: scene["windowGone"] == json!(true),
         }
     }
@@ -99,7 +104,9 @@ impl World {
             task_locks: shared.clone(),
             pull_requests: own.clone(),
             retrieval: shared,
-            hosts: Arc::new(|host_id| Some(Arc::new(OneHost(host_id.to_owned())) as Arc<dyn HostAccess>)),
+            hosts: Arc::new(|host_id| {
+                Some(Arc::new(OneHost(host_id.to_owned())) as Arc<dyn HostAccess>)
+            }),
             background: own,
             commands: Rc::new(NoCommands),
             priority_levels: None,
@@ -128,7 +135,10 @@ impl World {
     }
 
     /// Writes a question down once it is polled, and answers it when the scene says.
-    pub fn later(&self, question: Value) -> impl Future<Output = Result<Value, String>> + Send + use<> {
+    pub fn later(
+        &self,
+        question: Value,
+    ) -> impl Future<Output = Result<Value, String>> + Send + use<> {
         let world = self.clone();
         async move {
             let name = question[0].as_str().unwrap().to_owned();
@@ -212,7 +222,9 @@ impl Announcements for World {
 
 impl SavedFiles for World {
     fn board_base_branch(&self, project_path: &str) -> Option<String> {
-        let branch = self.ask(json!(["board base branch", project_path])).unwrap();
+        let branch = self
+            .ask(json!(["board base branch", project_path]))
+            .unwrap();
         branch.as_str().map(str::to_owned)
     }
 
@@ -221,7 +233,11 @@ impl SavedFiles for World {
         serde_json::from_value(profiles).unwrap_or_default()
     }
 
-    fn set_board_profiles(&self, profiles: Vec<Values>, project_path: &str) -> Result<(), BoardFileError> {
+    fn set_board_profiles(
+        &self,
+        profiles: Vec<Values>,
+        project_path: &str,
+    ) -> Result<(), BoardFileError> {
         let saved = self.ask(json!(["save profiles", profiles, project_path]));
         saved
             .map(drop)
@@ -272,7 +288,9 @@ impl SavedFiles for World {
         project_path: &str,
         change: &BoardPromptChange,
     ) -> Result<BoardPromptChangeResult, BoardFileError> {
-        let result = self.ask(json!(["change prompts", project_path, change])).unwrap();
+        let result = self
+            .ask(json!(["change prompts", project_path, change]))
+            .unwrap();
         Ok(serde_json::from_value(result).unwrap())
     }
 
@@ -310,7 +328,9 @@ impl AgentSlotSessions for World {
     }
 
     fn work_turn_started_at(&self, session_id: &str) -> Option<i64> {
-        self.ask(json!(["turn started", session_id])).unwrap().as_i64()
+        self.ask(json!(["turn started", session_id]))
+            .unwrap()
+            .as_i64()
     }
 
     fn drain_queue(&self) {
@@ -319,13 +339,23 @@ impl AgentSlotSessions for World {
 }
 
 impl BoardRows for World {
-    fn column_of_task(&self, project_id: &str, task_id: &str) -> Result<Option<String>, ContextError> {
+    fn column_of_task(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<String>, ContextError> {
         let row = self.ask(json!(["task row", project_id, task_id])).unwrap();
         Ok(row["swimlane_id"].as_str().map(str::to_owned))
     }
 
-    fn column_name(&self, project_id: &str, column_id: &str) -> Result<Option<String>, ContextError> {
-        let row = self.ask(json!(["column row", project_id, column_id])).unwrap();
+    fn column_name(
+        &self,
+        project_id: &str,
+        column_id: &str,
+    ) -> Result<Option<String>, ContextError> {
+        let row = self
+            .ask(json!(["column row", project_id, column_id]))
+            .unwrap();
         Ok(row["name"].as_str().map(str::to_owned))
     }
 }
@@ -340,11 +370,22 @@ impl AgentMessages for World {
         self.state(json!(["agent state", project_id, task.id, role]))
     }
 
-    fn note_edit(&self, project_id: &str, task: &Task, note: &str) -> Result<TaskAgentState, ContextError> {
+    fn note_edit(
+        &self,
+        project_id: &str,
+        task: &Task,
+        note: &str,
+    ) -> Result<TaskAgentState, ContextError> {
         self.state(json!(["edit note", project_id, task.id, note]))
     }
 
-    fn deliver_after_move(&self, project_id: &str, task_id: &str, column_name: &str, message: &str) {
+    fn deliver_after_move(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        column_name: &str,
+        message: &str,
+    ) {
         let event = json!(["deliver message", project_id, task_id, column_name, message]);
         let delivering = self.later(event);
         tokio::task::spawn_local(async move { delivering.await.unwrap() });
@@ -438,8 +479,18 @@ impl RunningAgents for World {
     /// The columns are written down by what a recording says of them.
     fn column_changed(&self, project_id: &str, before: &Swimlane, after: &Swimlane) {
         let named = |column: &Swimlane| json!({ "id": column.id, "name": column.name });
-        let changes = self.ask(json!(["column changes", project_id, named(before), named(after)]));
-        let spread = json!(["spread column", "MCP_UPDATE_COLUMN", changes.unwrap(), project_id]);
+        let changes = self.ask(json!([
+            "column changes",
+            project_id,
+            named(before),
+            named(after)
+        ]));
+        let spread = json!([
+            "spread column",
+            "MCP_UPDATE_COLUMN",
+            changes.unwrap(),
+            project_id
+        ]);
         self.ask(spread).unwrap();
     }
 
@@ -480,7 +531,14 @@ impl TaskWork for World {
                 options.insert("carriesMessage".to_owned(), json!(true));
             }
             let (project_id, project_path) = (asked.project_id, asked.project_path);
-            let question = json!(["move", asked.input, "agent", project_id, project_path, options]);
+            let question = json!([
+                "move",
+                asked.input,
+                "agent",
+                project_id,
+                project_path,
+                options
+            ]);
             world.ask(question).map_err(|text| failure(&text))?;
             let learned = asked.owner_requested.await;
             world.log.add(json!(["move learns", learned]));

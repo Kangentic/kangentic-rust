@@ -134,16 +134,19 @@ impl PlayedRelay {
 }
 
 impl RemoteSessions for PlayedRelay {
-    fn register(&self, asked: RemoteRegistration) -> LocalBoxFuture<'static, Result<(), StartError>> {
+    fn register(
+        &self,
+        asked: RemoteRegistration,
+    ) -> LocalBoxFuture<'static, Result<(), StartError>> {
         let place = &asked.place;
         let roots: Vec<Value> = place
             .roots
             .iter()
             .map(|root| json!({ "local": root.local, "host": root.host }))
             .collect();
-        let launcher = asked
-            .launcher
-            .map(|launcher| json!({ "filePath": launcher.file_path, "contents": launcher.contents }));
+        let launcher = asked.launcher.map(
+            |launcher| json!({ "filePath": launcher.file_path, "contents": launcher.contents }),
+        );
         self.log.note(json!(["register", {
             "hostId": asked.host_id,
             "sessionId": asked.session_id,
@@ -219,7 +222,8 @@ impl LiveRefusals for PlayedSettler {
         let settlement = LiveRefusal {
             outcome: serde_json::from_value(self.settlement["outcome"].clone()).unwrap(),
             ran_for_ms: self.settlement["ranForMs"].as_i64().unwrap(),
-            live_session_ids: serde_json::from_value(self.settlement["liveSessionIds"].clone()).unwrap(),
+            live_session_ids: serde_json::from_value(self.settlement["liveSessionIds"].clone())
+                .unwrap(),
         };
         Box::pin(std::future::ready(settlement))
     }

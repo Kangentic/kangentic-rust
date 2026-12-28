@@ -231,7 +231,11 @@ pub struct ProjectArtifactIndex {
 }
 
 impl TaskArtifactIndex for ProjectArtifactIndex {
-    fn set_local_artifacts(&self, task_id: &str, summaries: &[LocalArtifactSummary]) -> Result<bool> {
+    fn set_local_artifacts(
+        &self,
+        task_id: &str,
+        summaries: &[LocalArtifactSummary],
+    ) -> Result<bool> {
         in_project(&*self.databases, &self.project_id, |connection| {
             let tasks = TaskRepository::new(connection, &SystemStamps);
             Ok(tasks.set_local_artifacts(task_id, summaries)?)

@@ -3,7 +3,9 @@
 //! The classes matter beyond this crate: error reports leave some out by their name, a refusal is shown to
 //! the user as it is, and a lookup answers "unavailable" for some and passes the others on.
 
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, is_runtime_defect};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, is_runtime_defect,
+};
 use thiserror::Error;
 
 /// A failure of an import, a sign-in or a lookup. Its text is the original's `message`.

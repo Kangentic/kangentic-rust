@@ -8,9 +8,15 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::benign_renderer_errors::BENIGN_RENDERER_ERRORS;
-use kangentic_shared_content::error_reporting::breadcrumbs::{Breadcrumb, RELAY_DIAL_BREADCRUMB_CATEGORY};
-use kangentic_shared_content::error_reporting::data_collection::{DataCollection, SENTRY_DATA_COLLECTION};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::breadcrumbs::{
+    Breadcrumb, RELAY_DIAL_BREADCRUMB_CATEGORY,
+};
+use kangentic_shared_content::error_reporting::data_collection::{
+    DataCollection, SENTRY_DATA_COLLECTION,
+};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
 use kangentic_shared_types::HostMemorySample;
 use serde::Serialize;
@@ -257,7 +263,8 @@ struct State {
 
 fn as_context(tags: Tags) -> IndexMap<String, Value> {
     let tags = tags.into_iter();
-    tags.map(|(name, value)| (name, Value::String(value))).collect()
+    tags.map(|(name, value)| (name, Value::String(value)))
+        .collect()
 }
 
 /// Marks an event whose stack the SDK cut.
@@ -265,12 +272,16 @@ fn tag_truncated_stack(event: &mut ErrorEvent) {
     let exceptions = event
         .get("exception")
         .and_then(|exception| exception.get("values"));
-    let was_cut = exceptions.and_then(Value::as_array).is_some_and(|exceptions| {
-        exceptions.iter().any(|exception| {
-            let frames = exception.pointer("/stacktrace/frames").and_then(Value::as_array);
-            frames.is_some_and(|frames| frames.len() == SENTRY_STACK_FRAME_LIMIT)
-        })
-    });
+    let was_cut = exceptions
+        .and_then(Value::as_array)
+        .is_some_and(|exceptions| {
+            exceptions.iter().any(|exception| {
+                let frames = exception
+                    .pointer("/stacktrace/frames")
+                    .and_then(Value::as_array);
+                frames.is_some_and(|frames| frames.len() == SENTRY_STACK_FRAME_LIMIT)
+            })
+        });
     if was_cut {
         edit_members(event, "tags", |tags| {
             tags.insert("stack_truncated".to_owned(), json!("true"));
@@ -280,7 +291,8 @@ fn tag_truncated_stack(event: &mut ErrorEvent) {
 
 /// The folder a path is in, and its name there. The top folder is in itself, and keeps its separator.
 fn split_path(path: &str, platform: Platform) -> (&str, &str) {
-    let is_separator = |character| character == '/' || (platform == Platform::Windows && character == '\\');
+    let is_separator =
+        |character| character == '/' || (platform == Platform::Windows && character == '\\');
     match path.rfind(is_separator) {
         None => (".", path),
         Some(at) => (&path[..at.max(1)], &path[at + 1..]),
@@ -519,7 +531,9 @@ impl ErrorReporting {
             return;
         }
         restore_own_renderer_process_tag(event);
-        let minidump = attachments.iter().find(|attachment| attachment.is_minidump());
+        let minidump = attachments
+            .iter()
+            .find(|attachment| attachment.is_minidump());
         let Some(AttachmentData::Bytes(dump)) = minidump.map(|minidump| &minidump.data) else {
             return;
         };

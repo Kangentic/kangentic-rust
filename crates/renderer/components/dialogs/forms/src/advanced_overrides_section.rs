@@ -124,7 +124,9 @@ pub fn AdvancedOverridesSection(
     let app = use_dialogs_app();
     let elsewhere = use_dialog_pieces();
     let configs = app.configs.store();
-    let open_project = use_store(app.projects.store(), |projects| projects.current_project.clone());
+    let open_project = use_store(app.projects.store(), |projects| {
+        projects.current_project.clone()
+    });
     let open_lane = use_store(app.board.store(), move |board| {
         board
             .swimlanes
@@ -133,7 +135,9 @@ pub fn AdvancedOverridesSection(
             .cloned()
     });
     let open_profiles = use_store(app.board.store(), |board| board.board_profiles.clone());
-    let open_permission = use_store(configs, |configs| configs.config.agent.permission_mode.clone());
+    let open_permission = use_store(configs, |configs| {
+        configs.config.agent.permission_mode.clone()
+    });
     let names_board = board.is_some();
     let AdvancedOverridesBoard {
         project,
@@ -168,7 +172,11 @@ pub fn AdvancedOverridesSection(
     let lane = lane.as_deref();
     let fallback_agent = lane
         .and_then(|lane| lane.agent_override.clone())
-        .or_else(|| project.as_ref().map(|project| project.default_agent.clone()))
+        .or_else(|| {
+            project
+                .as_ref()
+                .map(|project| project.default_agent.clone())
+        })
         .unwrap_or_else(|| DEFAULT_AGENT.to_owned());
     let agent = if agent_override.is_empty() {
         &fallback_agent
@@ -203,10 +211,12 @@ pub fn AdvancedOverridesSection(
         .iter()
         .find(|entry| entry.name == fallback_agent)
         .map_or(fallback_agent.clone(), |entry| entry.display_name.clone());
-    let model_placeholder = fallback_model.filter(|model| !model.is_empty()).map_or_else(
-        || t!("Agent default"),
-        |model| model_row_label(&model, &model_display_names),
-    );
+    let model_placeholder = fallback_model
+        .filter(|model| !model.is_empty())
+        .map_or_else(
+            || t!("Agent default"),
+            |model| model_row_label(&model, &model_display_names),
+        );
     let effort_placeholder = lane
         .and_then(|lane| lane.effort_override.clone())
         .or_else(|| project.as_ref()?.default_effort.clone())
@@ -214,7 +224,8 @@ pub fn AdvancedOverridesSection(
     let fallback_permission = lane
         .and_then(|lane| lane.permission_mode.clone())
         .unwrap_or(permission_mode);
-    let permission_placeholder = permission_label(&permissions, fallback_permission.as_str()).to_owned();
+    let permission_placeholder =
+        permission_label(&permissions, fallback_permission.as_str()).to_owned();
     let agent_tip = if can_pick_agent {
         t!("The agent CLI this task runs on")
     } else if agents.len() == 1 {
@@ -244,9 +255,9 @@ pub fn AdvancedOverridesSection(
     };
 
     // A planned task can name a profile its board no longer has. It stays in the list, so the task can leave it.
-    let removed_profile = profile_id
-        .clone()
-        .filter(|id| names_board && !is_loading && !board_profiles.iter().any(|profile| profile.id == *id));
+    let removed_profile = profile_id.clone().filter(|id| {
+        names_board && !is_loading && !board_profiles.iter().any(|profile| profile.id == *id)
+    });
     let has_profiles = !board_profiles.is_empty() || removed_profile.is_some();
     let profile_tip = if has_profiles {
         t!("An alternate set of per-column agent, model, and effort settings")

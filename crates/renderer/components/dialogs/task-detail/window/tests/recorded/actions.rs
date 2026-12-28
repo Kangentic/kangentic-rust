@@ -208,7 +208,12 @@ fn draw(props: &Value, stage: &Stage) -> Drawing {
     let is_editing = use_signal(|| false);
     let is_in_todo = shows.role == Some(SwimlaneRole::Todo);
     // Asks nothing of git: what the row asks is recorded in `ui-hooks`.
-    let branch = Rc::new(use_branch_config(&shows.task, &form.read().title, false, false));
+    let branch = Rc::new(use_branch_config(
+        &shows.task,
+        &form.read().title,
+        false,
+        false,
+    ));
     let task = Shared::new(shows.task);
     let session = use_task_session_state(TaskSessionInput {
         task: task.clone(),
@@ -252,7 +257,9 @@ fn step(stage: &Stage, name: &str, values: &[Value]) {
         "skipDeleteConfirm" => {
             let skips = values[0] == true;
             drop(stage.fake.app.configs.store().set(|state| {
-                state.config.change(|config| config.skip_delete_confirm = skips);
+                state
+                    .config
+                    .change(|config| config.skip_delete_confirm = skips);
             }));
         }
         other => unreachable!("{other}"),

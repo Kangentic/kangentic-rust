@@ -16,9 +16,12 @@ use jiff::tz::TimeZone;
 use kangentic_retrieval_index::connection::IndexError;
 use kangentic_retrieval_index::corpora::IndexCorpus;
 use kangentic_retrieval_index::index_builds::{build_retrieval_index, missing_retrieval_indexes};
-use kangentic_retrieval_index::index_counts::{IndexCountsOptions, SummaryCountSource, read_index_counts};
+use kangentic_retrieval_index::index_counts::{
+    IndexCountsOptions, SummaryCountSource, read_index_counts,
+};
 use kangentic_retrieval_index::store::{
-    DocSumWrite, EmbeddingWrite, RetrievalStore, delete_doc_sums, purge_corpora, reconcile_vec_orphans,
+    DocSumWrite, EmbeddingWrite, RetrievalStore, delete_doc_sums, purge_corpora,
+    reconcile_vec_orphans,
 };
 use kangentic_retrieval_index::task_knowledge::{
     TaskKnowledgeLimits, TaskRecords, TaskSummary, read_task_knowledge,
@@ -59,15 +62,19 @@ fn recorded(value: impl Serialize) -> Result<Value, IndexError> {
 }
 
 /// A map as the recording has it: pairs, in the order of their keys.
-fn pairs<K: Serialize, V: Serialize>(map: impl IntoIterator<Item = (K, V)>) -> Result<Value, IndexError> {
+fn pairs<K: Serialize, V: Serialize>(
+    map: impl IntoIterator<Item = (K, V)>,
+) -> Result<Value, IndexError> {
     let mut pairs: Vec<[Value; 2]> = map
         .into_iter()
         .map(|(key, value)| [json!(key), json!(value)])
         .collect();
-    pairs.sort_by(|[left, _], [right, _]| match (left.as_i64(), right.as_i64()) {
-        (Some(left), Some(right)) => left.cmp(&right),
-        _ => left.as_str().cmp(&right.as_str()),
-    });
+    pairs.sort_by(
+        |[left, _], [right, _]| match (left.as_i64(), right.as_i64()) {
+            (Some(left), Some(right)) => left.cmp(&right),
+            _ => left.as_str().cmp(&right.as_str()),
+        },
+    );
     recorded(pairs)
 }
 
@@ -136,7 +143,11 @@ impl TaskRecords for Records {
     }
 }
 
-async fn long_step(database: &Shared, name: &str, arguments: &Arguments) -> Result<Value, IndexError> {
+async fn long_step(
+    database: &Shared,
+    name: &str,
+    arguments: &Arguments,
+) -> Result<Value, IndexError> {
     let turns = Cell::new(0_u64);
     let stop_at = |index: usize| arguments.get::<Option<u64>>(index).unwrap_or(u64::MAX);
     let turn = || {
@@ -227,10 +238,11 @@ fn other_step(
         }
         "taskKnowledge" => {
             let limits = arguments.get::<Option<HashMap<String, Option<usize>>>>(1);
-            let limits = limits.map_or_else(TaskKnowledgeLimits::default, |limits| TaskKnowledgeLimits {
-                commits: limits["commits"],
-                files: limits["files"],
-            });
+            let limits =
+                limits.map_or_else(TaskKnowledgeLimits::default, |limits| TaskKnowledgeLimits {
+                    commits: limits["commits"],
+                    files: limits["files"],
+                });
             let ids: Vec<String> = arguments.get(0);
             read_task_knowledge(connection, &ids, limits, &Records).and_then(pairs)
         }
@@ -259,7 +271,9 @@ fn write_step(
     let (first, second) = (|| arguments.text(0), || arguments.text(1));
     Some(match name {
         "upsertDocument" => upsert(store, arguments),
-        "deleteDocument" => store.delete_document(&first(), &second()).and_then(recorded),
+        "deleteDocument" => store
+            .delete_document(&first(), &second())
+            .and_then(recorded),
         "resetIndexState" => store.reset_index_state().and_then(recorded),
         "setIndexState" => store
             .set_index_state(&arguments.get::<IndexStateRow>(0))
@@ -277,14 +291,18 @@ fn write_step(
         }
         "writeDocSums" => {
             let writes: Vec<DocSumWrite> = arguments.get(1);
-            store.write_doc_sums(arguments.get(0), &writes).and_then(recorded)
+            store
+                .write_doc_sums(arguments.get(0), &writes)
+                .and_then(recorded)
         }
         "beginConversationVecCopy" => store.begin_conversation_vec_copy().and_then(recorded),
         "copyConversationVecBatch" => store
             .copy_conversation_vec_batch(arguments.get(0))
             .and_then(recorded),
         "finishConversationVecCopy" => store.finish_conversation_vec_copy().and_then(recorded),
-        "freeLegacyConversationVecStep" => store.free_legacy_conversation_vec_step().and_then(recorded),
+        "freeLegacyConversationVecStep" => {
+            store.free_legacy_conversation_vec_step().and_then(recorded)
+        }
         _ => return None,
     })
 }
@@ -333,15 +351,19 @@ fn search_step(
             .has_embeddings_from_other_model(&arguments.text(0))
             .and_then(recorded),
         "storedEmbeddingSignature" => store.stored_embedding_signature().and_then(recorded),
-        "getChunkIdsForTask" => store.chunk_ids_for_task(&arguments.text(0)).and_then(|ids| {
-            let mut ids: Vec<i64> = ids.into_iter().collect();
-            ids.sort_unstable();
-            recorded(ids)
-        }),
+        "getChunkIdsForTask" => store
+            .chunk_ids_for_task(&arguments.text(0))
+            .and_then(|ids| {
+                let mut ids: Vec<i64> = ids.into_iter().collect();
+                ids.sort_unstable();
+                recorded(ids)
+            }),
         "getChunkPlacements" => store
             .chunk_placements(&arguments.get::<Vec<i64>>(0))
             .and_then(recorded),
-        "getChunks" => store.chunks(&arguments.get::<Vec<i64>>(0)).and_then(recorded),
+        "getChunks" => store
+            .chunks(&arguments.get::<Vec<i64>>(0))
+            .and_then(recorded),
         "getChunksForDoc" => store
             .chunks_for_doc(&arguments.text(0), &arguments.text(1))
             .and_then(recorded),
@@ -366,7 +388,11 @@ fn search_step(
 }
 
 /// Any other method of the store.
-fn read_step(store: &RetrievalStore<'_>, name: &str, arguments: &Arguments) -> Result<Value, IndexError> {
+fn read_step(
+    store: &RetrievalStore<'_>,
+    name: &str,
+    arguments: &Arguments,
+) -> Result<Value, IndexError> {
     let (first, second) = (|| arguments.text(0), || arguments.text(1));
     let corpus = || arguments.get::<IndexCorpus>(0);
     match name {
@@ -383,10 +409,17 @@ fn read_step(store: &RetrievalStore<'_>, name: &str, arguments: &Arguments) -> R
         "documentMetadata" => {
             let after = arguments.get::<Option<String>>(0).unwrap_or_default();
             let limit = arguments.get::<Option<i64>>(1);
-            recorded(store.document_metadata(&after, limit.and_then(|limit| usize::try_from(limit).ok()))?)
+            recorded(
+                store.document_metadata(
+                    &after,
+                    limit.and_then(|limit| usize::try_from(limit).ok()),
+                )?,
+            )
         }
         "deletedSessionDocuments" => recorded(store.deleted_session_documents(arguments.get(0))?),
-        "deletedSessionChunkDocuments" => recorded(store.deleted_session_chunk_documents(arguments.get(0))?),
+        "deletedSessionChunkDocuments" => {
+            recorded(store.deleted_session_chunk_documents(arguments.get(0))?)
+        }
         "orphanedCommandTerminalDocuments" => {
             recorded(store.orphaned_command_terminal_documents(arguments.get(0))?)
         }
@@ -454,10 +487,13 @@ async fn does_what_the_original_does() {
     for (recording, zone) in [("store", "UTC"), ("store-new-york", "America/New_York")] {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), recording) {
             let zone = TimeZone::get(zone).unwrap();
-            let steps = case.argument::<Vec<Vec<Value>>>(0).into_iter().map(|mut step| {
-                let name = step.remove(0).as_str().unwrap().to_owned();
-                (name, Arguments(step, zone.clone()))
-            });
+            let steps = case
+                .argument::<Vec<Vec<Value>>>(0)
+                .into_iter()
+                .map(|mut step| {
+                    let name = step.remove(0).as_str().unwrap().to_owned();
+                    (name, Arguments(step, zone.clone()))
+                });
             let answers = run(&Shared::project(), steps.collect()).await;
             case.assert_returns(&answers);
         }

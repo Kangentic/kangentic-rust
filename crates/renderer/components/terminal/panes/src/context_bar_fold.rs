@@ -57,7 +57,9 @@ impl ContextBarFoldId {
 
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        CONTEXT_BAR_FOLD_ORDER.into_iter().find(|id| id.as_str() == name)
+        CONTEXT_BAR_FOLD_ORDER
+            .into_iter()
+            .find(|id| id.as_str() == name)
     }
 
     /// Whether it folds before a meter gets shorter than it wants to be.
@@ -106,12 +108,21 @@ fn shown_width(input: &ContextBarFoldInput, folded: &BTreeSet<ContextBarFoldId>)
     let shown = || input.items.iter().filter(|item| !folded.contains(&item.id));
     let comfort = if shown().any(|item| item.id.is_optional()) {
         shown().fold(0.0, |total, item| {
-            total + input.meter_comfort.get(&item.id).copied().unwrap_or_default()
+            total
+                + input
+                    .meter_comfort
+                    .get(&item.id)
+                    .copied()
+                    .unwrap_or_default()
         })
     } else {
         0.0
     };
-    let more = if folded.is_empty() { 0.0 } else { input.more_width };
+    let more = if folded.is_empty() {
+        0.0
+    } else {
+        input.more_width
+    };
     shown().fold(input.fixed_width + more + comfort, |total, item| {
         total + item.width
     })

@@ -22,7 +22,8 @@ impl DesignAgents {
         let agent = parts.sessions.agent_name(&session.id);
         let adapter = agent.and_then(|agent| parts.designers.get(&agent));
         let session_type = adapter.map(|adapter| adapter.session_type());
-        let (Some(session_type), Some(agent_session_id)) = (session_type, session.agent_session_id.clone())
+        let (Some(session_type), Some(agent_session_id)) =
+            (session_type, session.agent_session_id.clone())
         else {
             return;
         };
@@ -46,7 +47,9 @@ impl DesignAgents {
             }
             writes.insert(session.id.clone(), None);
         }
-        self.parts.runtime.spawn(Arc::clone(self).write_turns(write));
+        self.parts
+            .runtime
+            .spawn(Arc::clone(self).write_turns(write));
     }
 
     async fn write_turns(self: Arc<Self>, mut write: TurnWrite) {

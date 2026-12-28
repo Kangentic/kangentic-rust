@@ -38,7 +38,10 @@ fn named(task_title: Option<&str>) -> Option<&str> {
 
 /// A session went on with another account.
 #[must_use]
-pub fn describe_account_switched(switched: &AgentAccountSwitched, task_title: Option<&str>) -> ToastText {
+pub fn describe_account_switched(
+    switched: &AgentAccountSwitched,
+    task_title: Option<&str>,
+) -> ToastText {
     let account_name = switched
         .account_name
         .clone()
@@ -84,7 +87,10 @@ pub fn describe_plan_still_refused(result: &AgentAccountPlanCheckResult) -> Toas
     let message = if agent_name.is_empty() {
         t!("The agent still refuses this account.")
     } else {
-        let account_name = result.account_name.clone().unwrap_or_else(|| agent_name.clone());
+        let account_name = result
+            .account_name
+            .clone()
+            .unwrap_or_else(|| agent_name.clone());
         t!(
             "{agentName} still refuses {accountName}.",
             agentName = agent_name,
@@ -99,7 +105,9 @@ pub fn describe_plan_still_refused(result: &AgentAccountPlanCheckResult) -> Toas
 
 /// The user switched to another account.
 #[must_use]
-pub fn describe_account_switch_result(result: &AgentAccountSwitchResult) -> (ToastVariant, ToastText) {
+pub fn describe_account_switch_result(
+    result: &AgentAccountSwitchResult,
+) -> (ToastVariant, ToastText) {
     let error = |title, message| (ToastVariant::Error, ToastText { title, message });
     if !result.ok {
         return error(
@@ -117,7 +125,10 @@ pub fn describe_account_switch_result(result: &AgentAccountSwitchResult) -> (Toa
         );
     }
     let agent_name = agent_name_or_empty(result.agent.as_deref());
-    let account_name = result.account_name.clone().unwrap_or_else(|| agent_name.clone());
+    let account_name = result
+        .account_name
+        .clone()
+        .unwrap_or_else(|| agent_name.clone());
     let has_moved = result.moved > 0.0;
     let message = match (result.pending > 0.0, has_moved) {
         (true, true) => t!(

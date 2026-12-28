@@ -6,11 +6,13 @@
 use indexmap::IndexMap;
 use kangentic_shared_content::artifacts::local_artifacts::MAX_MESSAGE_IMAGES;
 use kangentic_shared_content::artifacts::marks::{box_around, shape_boxes, strokes_box};
-use kangentic_shared_content::artifacts::viewer_protocol::{VIEWER_MAX_STROKES, ViewerMark, ViewerPoint};
+use kangentic_shared_content::artifacts::viewer_protocol::{
+    VIEWER_MAX_STROKES, ViewerMark, ViewerPoint,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    ArtifactBoardSize, ArtifactImageInput, ArtifactNoteInput, ArtifactNoteRect, ArtifactPickedElement,
-    Number, ViewerRect, ViewerVersionRef, ViewerVersionRefOriginal,
+    ArtifactBoardSize, ArtifactImageInput, ArtifactNoteInput, ArtifactNoteRect,
+    ArtifactPickedElement, Number, ViewerRect, ViewerVersionRef, ViewerVersionRefOriginal,
 };
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::{
@@ -104,7 +106,10 @@ pub fn place_pick(
 ) -> Shared<ArtifactNotesDraft> {
     let nested_in = |mark: Option<&ArtifactNoteMark>| {
         mark.is_some_and(|mark| {
-            mark.board == board && picks_of(mark).iter().any(|entry| nests(&entry.rect, &pick.rect))
+            mark.board == board
+                && picks_of(mark)
+                    .iter()
+                    .any(|entry| nests(&entry.rect, &pick.rect))
         })
     };
     let hit_notes: Vec<usize> = draft
@@ -218,7 +223,11 @@ pub fn place_pick(
         .collect();
     Shared::new(ArtifactNotesDraft {
         notes,
-        pending: if hit_pending { None } else { draft.pending.clone() },
+        pending: if hit_pending {
+            None
+        } else {
+            draft.pending.clone()
+        },
     })
 }
 
@@ -269,7 +278,10 @@ pub fn add_note(
         version: version.clone(),
         mark: draft.pending.clone(),
     });
-    Shared::new(ArtifactNotesDraft { notes, pending: None })
+    Shared::new(ArtifactNotesDraft {
+        notes,
+        pending: None,
+    })
 }
 
 /// Adds a picture as a note of its own.
@@ -280,7 +292,11 @@ pub fn add_image_note(
     version: &ViewerVersionRef,
     id: &str,
 ) -> Shared<ArtifactNotesDraft> {
-    let images = draft.notes.iter().filter(|note| note.image.is_some()).count();
+    let images = draft
+        .notes
+        .iter()
+        .filter(|note| note.image.is_some())
+        .count();
     if draft.notes.len() >= MAX_VIEW_NOTES || images >= MAX_VIEW_IMAGES {
         return draft.clone();
     }
@@ -336,13 +352,19 @@ fn kept(
 
 /// Takes a note out.
 #[must_use]
-pub fn remove_note(draft: &Shared<ArtifactNotesDraft>, note_id: &str) -> Shared<ArtifactNotesDraft> {
+pub fn remove_note(
+    draft: &Shared<ArtifactNotesDraft>,
+    note_id: &str,
+) -> Shared<ArtifactNotesDraft> {
     kept(draft, |note| note.id != note_id)
 }
 
 /// The draft without the notes that are on their way.
 #[must_use]
-pub fn without_notes(draft: &Shared<ArtifactNotesDraft>, note_ids: &[String]) -> Shared<ArtifactNotesDraft> {
+pub fn without_notes(
+    draft: &Shared<ArtifactNotesDraft>,
+    note_ids: &[String],
+) -> Shared<ArtifactNotesDraft> {
     kept(draft, |note| !note_ids.contains(&note.id))
 }
 
@@ -445,7 +467,10 @@ pub fn notes_to_send(draft: &ArtifactNotesDraft) -> Vec<ArtifactNoteInput> {
             board: mark.map(|mark| mark.board),
             board_title: mark.map(|mark| mark.board_title.clone()),
             selector: joined(picks.iter().map(|pick| pick.selector.as_str()), ", "),
-            element_text: joined(picks.iter().filter_map(|pick| pick.element_text.as_deref()), "; "),
+            element_text: joined(
+                picks.iter().filter_map(|pick| pick.element_text.as_deref()),
+                "; ",
+            ),
             rect: mark.and_then(mark_rect).map(|rect| ArtifactNoteRect {
                 x: rect.x,
                 y: rect.y,
@@ -453,7 +478,9 @@ pub fn notes_to_send(draft: &ArtifactNotesDraft) -> Vec<ArtifactNoteInput> {
                 height: rect.height,
             }),
             drawn: has_drawing.then_some(drawn),
-            board_size: mark.and_then(|mark| mark.board_size).filter(|_| has_drawing),
+            board_size: mark
+                .and_then(|mark| mark.board_size)
+                .filter(|_| has_drawing),
             version: (Some(&note.version) != message_version).then(|| note.version.clone()),
         }
     };
@@ -485,7 +512,9 @@ fn text(value: Option<&Value>) -> Option<&str> {
 
 fn read_version(value: Option<&Value>) -> Option<ViewerVersionRef> {
     if text(value) == Some("original") {
-        return Some(ViewerVersionRef::Original(ViewerVersionRefOriginal::Original));
+        return Some(ViewerVersionRef::Original(
+            ViewerVersionRefOriginal::Original,
+        ));
     }
     finite(value)
         .filter(|number| number.get().fract() == 0.0 && number.get() >= 1.0)
@@ -549,7 +578,8 @@ fn read_picks(value: Option<&Value>) -> Option<Vec<ArtifactNotePick>> {
 
 fn read_mark(value: Option<&Value>) -> Option<ArtifactNoteMark> {
     let mark = value?;
-    let board = finite(mark.get("board")).filter(|board| board.get().fract() == 0.0 && board.get() >= 0.0)?;
+    let board = finite(mark.get("board"))
+        .filter(|board| board.get().fract() == 0.0 && board.get() >= 0.0)?;
     let picks = read_picks(mark.get("picks"));
     let strokes = read_strokes(mark.get("strokes"));
     if picks.is_none() && strokes.is_none() {

@@ -26,14 +26,16 @@ use kangentic_automations::{AbortListener, AbortSignal};
 use kangentic_database::SystemStamps;
 use kangentic_ipc_helpers::exit_message_delivery::ExitMessages;
 use kangentic_ipc_helpers::owed_message_delivery::sent_report;
-use kangentic_ipc_helpers::paste_error_message::{self as sender_words, translate_paste_submit_error};
+use kangentic_ipc_helpers::paste_error_message::{
+    self as sender_words, translate_paste_submit_error,
+};
 use kangentic_ipc_task_handlers::own_call_turn_wait::OwnCalls;
 use kangentic_pty_host::protocol::WriteOrigin;
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_READY_CEILING_MS;
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::terminal_submit::{
-    CommandVerifier, EventListener, InjectionCommand, InjectionVerifyMode, KeysClearance, OutputSettle,
-    SubmitSessions, TerminalSubmit, TypedOrigin,
+    CommandVerifier, EventListener, InjectionCommand, InjectionVerifyMode, KeysClearance,
+    OutputSettle, SubmitSessions, TerminalSubmit, TypedOrigin,
 };
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
@@ -44,10 +46,13 @@ use kangentic_pty_sessions::typing::automated_keys::{
 };
 use kangentic_pty_sessions::typing::output_settle::{SettleOptions, wait_for_output_settle};
 use kangentic_pty_sessions::typing::paste_engine::{
-    self, PasteEngine, PasteError, PasteFailure, PasteHeldStage, PasteSubmitError, SubmissionVerifier,
+    self, PasteEngine, PasteError, PasteFailure, PasteHeldStage, PasteSubmitError,
+    SubmissionVerifier,
 };
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{ActivityState, Session, SessionEvent, SessionStatus, SubmissionContext};
+use kangentic_shared_types::{
+    ActivityState, Session, SessionEvent, SessionStatus, SubmissionContext,
+};
 use kangentic_transition_engine::main_thread::{self as transitions, Listening};
 use kangentic_transition_engine::paint_give_up::PAINT_GIVE_UP;
 use kangentic_transition_engine::terminal_submit_scheduler::{
@@ -55,7 +60,8 @@ use kangentic_transition_engine::terminal_submit_scheduler::{
     TerminalSubmitScheduler,
 };
 use kangentic_transition_engine::turn_completion::{
-    self, ActivityListener, SessionListener, TurnCompletionOptions, TurnSessions, wait_for_turn_completion,
+    self, ActivityListener, SessionListener, TurnCompletionOptions, TurnSessions,
+    wait_for_turn_completion,
 };
 use kangentic_workflows::app::Databases;
 use tokio_util::sync::CancellationToken;
@@ -81,7 +87,8 @@ fn check_cheap(typed: &str) -> Result<(), Caught> {
     tracing::warn!("[preview] a change of the model or the effort was not typed");
     let error = CaughtError {
         name: Some("Error".to_owned()),
-        message: "This preview keeps its agents on the cheapest model at the lowest effort".to_owned(),
+        message: "This preview keeps its agents on the cheapest model at the lowest effort"
+            .to_owned(),
         ..CaughtError::default()
     };
     let facts = Facts {
@@ -180,7 +187,9 @@ impl TurnSessions for LiveTyping {
     fn on_activity(&self, listener: ActivityListener) -> Listening {
         self.on(EventKind::Activity, move |event| {
             if let ManagerEvent::Activity {
-                session_id, activity, ..
+                session_id,
+                activity,
+                ..
             } = event
             {
                 listener(session_id, *activity);
@@ -207,7 +216,10 @@ impl TurnSessions for LiveTyping {
 
 impl turn_end::TurnSessions for LiveTyping {
     fn current_work_serial(&self, session_id: &str) -> Option<f64> {
-        self.manager.telemetry().work_serial(session_id).map(f64::from)
+        self.manager
+            .telemetry()
+            .work_serial(session_id)
+            .map(f64::from)
     }
 
     fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool {
@@ -221,7 +233,9 @@ impl turn_end::TurnSessions for LiveTyping {
     }
 
     fn had_left_plan_mode_by(&self, session_id: &str, at_ms: f64) -> bool {
-        self.manager.telemetry().had_left_plan_mode_by(session_id, at_ms)
+        self.manager
+            .telemetry()
+            .had_left_plan_mode_by(session_id, at_ms)
     }
 
     fn is_in_own_call(&self, session_id: &str) -> bool {
@@ -253,12 +267,19 @@ impl SchedulerSessions for LiveTyping {
         &self,
         session_id: &str,
     ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
-        self.manager.read_pending_draft(session_id).map(Ok).boxed_local()
+        self.manager
+            .read_pending_draft(session_id)
+            .map(Ok)
+            .boxed_local()
     }
 
     fn on_session_changed(&self, listener: StatusListener) -> Listening {
         self.on(EventKind::SessionChanged, move |event| {
-            if let ManagerEvent::SessionChanged { session_id, session } = event {
+            if let ManagerEvent::SessionChanged {
+                session_id,
+                session,
+            } = event
+            {
                 listener(session_id, &session.status);
             }
         })
@@ -302,7 +323,11 @@ impl SubmitSessions for LiveTyping {
         })
     }
 
-    fn wait_for_output_settle(&self, session_id: &str, settle: OutputSettle) -> LocalBoxFuture<'static, ()> {
+    fn wait_for_output_settle(
+        &self,
+        session_id: &str,
+        settle: OutputSettle,
+    ) -> LocalBoxFuture<'static, ()> {
         let options = SettleOptions {
             idle: settle.idle,
             cap: settle.cap,
@@ -311,7 +336,8 @@ impl SubmitSessions for LiveTyping {
         let sessions: &SessionManager = &self.manager;
         // Whoever gives the wait up drops it.
         let never = CancellationToken::new();
-        let settled = wait_for_output_settle(&self.main.timers, sessions, session_id, options, &never);
+        let settled =
+            wait_for_output_settle(&self.main.timers, sessions, session_id, options, &never);
         Box::pin(settled.map(drop))
     }
 
@@ -384,7 +410,9 @@ impl AgentSessions for LiveTyping {
 
     fn agent_ready(&self, session_id: &str) -> LocalBoxFuture<'static, bool> {
         let ceiling = Duration::from_millis(AGENT_READY_CEILING_MS);
-        self.manager.await_agent_ready(session_id, ceiling).boxed_local()
+        self.manager
+            .await_agent_ready(session_id, ceiling)
+            .boxed_local()
     }
 
     fn input_ready(
@@ -404,7 +432,10 @@ impl AgentSessions for LiveTyping {
         &self,
         session_id: &str,
     ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
-        self.manager.read_pending_draft(session_id).map(Ok).boxed_local()
+        self.manager
+            .read_pending_draft(session_id)
+            .map(Ok)
+            .boxed_local()
     }
 
     fn current_turn_anchor(&self, session_id: &str) -> Option<TranscriptAnchor> {
@@ -413,7 +444,11 @@ impl AgentSessions for LiveTyping {
 }
 
 impl TurnWaits for LiveTyping {
-    fn completion(&self, session_id: &str, wait: TurnWait) -> LocalBoxFuture<'static, TurnCompletion> {
+    fn completion(
+        &self,
+        session_id: &str,
+        wait: TurnWait,
+    ) -> LocalBoxFuture<'static, TurnCompletion> {
         let sessions: Rc<dyn TurnSessions> = Rc::new(self.clone());
         let main = self.thread_of_engine();
         let otherwise = TurnCompletionOptions::default();
@@ -465,8 +500,12 @@ impl KeyScheduler for LiveKeys {
             })),
             ..ScheduleKeystrokesOptions::default()
         };
-        self.scheduler
-            .schedule_keystrokes(&message.task_id, &message.session_id, &[command], options);
+        self.scheduler.schedule_keystrokes(
+            &message.task_id,
+            &message.session_id,
+            &[command],
+            options,
+        );
     }
 
     fn deliver(
@@ -544,7 +583,11 @@ impl TerminalPaste for LivePaste {
             on_entered: options.on_entered,
             ..paste_engine::PasteOptions::default()
         };
-        let (typing, session_id, content) = (Rc::clone(&self.0), session_id.to_owned(), content.to_owned());
+        let (typing, session_id, content) = (
+            Rc::clone(&self.0),
+            session_id.to_owned(),
+            content.to_owned(),
+        );
         Box::pin(async move {
             let _token = token;
             let pasted = typing
@@ -610,8 +653,12 @@ impl PasteErrors for LivePasteErrors {
         let (code, held_reason) = match &error.failure {
             PasteFailure::Aborted { .. } => (sender_words::PasteFailure::Aborted, None),
             PasteFailure::Timeout => (sender_words::PasteFailure::Timeout, None),
-            PasteFailure::NoSubmissionEvidence(_) => (sender_words::PasteFailure::NoSubmissionEvidence, None),
-            PasteFailure::Held { reason, .. } => (sender_words::PasteFailure::Held, Some(reason.as_str())),
+            PasteFailure::NoSubmissionEvidence(_) => {
+                (sender_words::PasteFailure::NoSubmissionEvidence, None)
+            }
+            PasteFailure::Held { reason, .. } => {
+                (sender_words::PasteFailure::Held, Some(reason.as_str()))
+            }
         };
         Some(translate_paste_submit_error(code, &error.to_string(), held_reason).to_owned())
     }

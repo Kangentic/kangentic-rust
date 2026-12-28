@@ -56,7 +56,9 @@ pub enum ListItem {
 impl Node {
     #[must_use]
     pub fn text(value: impl Into<String>) -> Self {
-        Self::Text { value: value.into() }
+        Self::Text {
+            value: value.into(),
+        }
     }
 
     /// Text that is only spaces.

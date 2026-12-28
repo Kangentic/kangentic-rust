@@ -9,7 +9,9 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::{EventType, IdleReason, OrUnknown, SessionEvent};
 use kangentic_ui_common::list_keys::unique_keys;
-use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, SizeWatch, Timeout, use_element_ref};
+use kangentic_ui_common::page::{
+    self, ElementRef, Frame, Listener, SizeWatch, Timeout, use_element_ref,
+};
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_settings_panel::settings::shared::{Select, SelectOption};
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
@@ -269,7 +271,8 @@ fn renderable_events(
         .collect();
     events.sort_by(|(_, left), (_, right)| {
         let (left, right) = (left.ts.get(), right.ts.get());
-        left.partial_cmp(&right).unwrap_or(std::cmp::Ordering::Equal)
+        left.partial_cmp(&right)
+            .unwrap_or(std::cmp::Ordering::Equal)
     });
     events
 }
@@ -294,7 +297,10 @@ pub fn ActivityLog(
     let page = use_terminals_page();
     let session_events = use_shown(&SESSIONS, session_ids.clone(), |state, session_ids| {
         let events = |id: &String| Some((id.clone(), state.session_events.get(id)?.clone()));
-        session_ids.iter().filter_map(events).collect::<IndexMap<_, _>>()
+        session_ids
+            .iter()
+            .filter_map(events)
+            .collect::<IndexMap<_, _>>()
     });
     let element = use_element_ref();
     let redraw = use_signal(|| 0_u32);
@@ -312,10 +318,13 @@ pub fn ActivityLog(
         },
     );
 
-    let shown_ids = filter.clone().map_or_else(|| session_ids.clone(), |id| vec![id]);
-    let events = use_memo_with((shown_ids, session_events), |(session_ids, session_events)| {
-        Shared::new(renderable_events(session_ids, session_events))
-    });
+    let shown_ids = filter
+        .clone()
+        .map_or_else(|| session_ids.clone(), |id| vec![id]);
+    let events = use_memo_with(
+        (shown_ids, session_events),
+        |(session_ids, session_events)| Shared::new(renderable_events(session_ids, session_events)),
+    );
     let count = events.len();
     redraw();
     let shown = list.rows.borrow_mut().draw(count);
@@ -386,7 +395,9 @@ pub fn ActivityLog(
                 return;
             };
             let forget = || page.sessions.set(|state| state.scroll_to_event_key = None);
-            let session_id = wanted.rsplit_once('-').map_or("", |(session_id, _)| session_id);
+            let session_id = wanted
+                .rsplit_once('-')
+                .map_or("", |(session_id, _)| session_id);
             if !session_ids.iter().any(|id| id == session_id) {
                 forget();
                 return;
@@ -484,7 +495,8 @@ fn keyed(events: &[LoggedEvent], first: usize, last: usize) -> Vec<(usize, Strin
         .map(|(_, (id, event))| event_key(id, event))
         .collect();
     let keys = unique_keys(names.iter().map(String::as_str));
-    let row = |((index, logged), key): ((usize, &LoggedEvent), String)| (index, key, logged.clone());
+    let row =
+        |((index, logged), key): ((usize, &LoggedEvent), String)| (index, key, logged.clone());
     drawn.zip(keys).map(row).collect()
 }
 
@@ -495,7 +507,8 @@ fn FilterPill(
     filter_session_id: Option<String>,
     onfilter: Callback<Option<String>>,
 ) -> Element {
-    let onchange = use_callback(move |id: String| onfilter.call(Some(id).filter(|id| !id.is_empty())));
+    let onchange =
+        use_callback(move |id: String| onfilter.call(Some(id).filter(|id| !id.is_empty())));
     let mut options = vec![SelectOption::new("", t!("All"))];
     options.extend(session_ids.into_iter().map(|id| {
         let label = label_of(&task_labels, &id);
@@ -579,7 +592,9 @@ fn line_of(event: &SessionEvent) -> Option<Line> {
 /// Whether an event of this type has a line in the log.
 #[must_use]
 pub fn is_renderable_event_type(r#type: &OrUnknown<EventType>) -> bool {
-    r#type.known().is_some_and(|known| !WITHOUT_LINE.contains(&known))
+    r#type
+        .known()
+        .is_some_and(|known| !WITHOUT_LINE.contains(&known))
 }
 
 /// One line. It draws nothing for an event that has none.

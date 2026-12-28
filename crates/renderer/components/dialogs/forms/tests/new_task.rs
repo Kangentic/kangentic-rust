@@ -23,13 +23,15 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{Project, ProjectGroup, Swimlane};
 use kangentic_ui_dialogs::new_task_dialog::{
     CloseForm, LocalFile, NewTaskDialog, NewTaskDraft, NewTaskForm, NewTaskStart, NewTaskWorkflow,
-    PastedFile, PendingAttachment, Sending, branch_from, is_dirty, planned_task, projects_in_sidebar_order,
-    use_close_form,
+    PastedFile, PendingAttachment, Sending, branch_from, is_dirty, planned_task,
+    projects_in_sidebar_order, use_close_form,
 };
 use kangentic_ui_dialogs::workflow_task_form::{
     WorkflowTaskInitial, run_settings_from, shows_planned_task_rows,
 };
-use kangentic_ui_hooks::use_branch_settings::{BranchChoice, BranchSettings, BranchSettingsOptions};
+use kangentic_ui_hooks::use_branch_settings::{
+    BranchChoice, BranchSettings, BranchSettingsOptions,
+};
 use kangentic_ui_stores::Shared;
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue};
@@ -45,7 +47,8 @@ fn rows<Row>(rows: Vec<Row>) -> Shared<Vec<Shared<Row>>> {
 /// Puts what a case says the stores hold in them.
 fn fill(state: &Value, app: &FakeApp) {
     app.app.projects.set(|projects| {
-        projects.current_project = given::<Option<Project>>(state, "project", None).map(Shared::new);
+        projects.current_project =
+            given::<Option<Project>>(state, "project", None).map(Shared::new);
         projects.projects = rows(given(state, "projects", Vec::<Project>::new()));
         projects.groups = rows(given(state, "groups", Vec::<ProjectGroup>::new()));
     });
@@ -75,7 +78,9 @@ fn fill(state: &Value, app: &FakeApp) {
     app.app.workflows.set(|workflows| {
         workflows.selected_workflow_id = Some("w".to_owned());
     });
-    app.elsewhere.is_agent_working.set(given(state, "working", false));
+    app.elsewhere
+        .is_agent_working
+        .set(given(state, "working", false));
 }
 
 fn attachment(row: &Value) -> PendingAttachment {
@@ -116,7 +121,9 @@ fn is_held(case: &Case, filled: &Filled) -> bool {
     let is_working = given(&case.argument(2), "working", false);
     let planned = filled.is_workflow.then_some(before.description.as_str());
     let overage = task_description_overage(js::trim(&now.draft.description), planned);
-    (!name.is_empty() && !is_valid_git_branch_name(name)) || (filled.is_workflow && is_working) || overage > 0
+    (!name.is_empty() && !is_valid_git_branch_name(name))
+        || (filled.is_workflow && is_working)
+        || overage > 0
 }
 
 /// A form as it opens, and as somebody left it.
@@ -196,7 +203,9 @@ fn the_form_draws_what_the_original_draws() {
                 submit_label: given(planned, "submitLabel", None),
                 initial: initial(Some(planned)),
                 home_project_id: given(planned, "homeProjectId", None),
-                onsubmit: Callback::new(|_| -> LocalBoxFuture<'static, bool> { Box::pin(ready(true)) }),
+                onsubmit: Callback::new(|_| -> LocalBoxFuture<'static, bool> {
+                    Box::pin(ready(true))
+                }),
             });
             // A form nobody typed in has to open the way it does in the app.
             let is_untouched = case.argument::<Value>(0) == json!({});
@@ -379,7 +388,10 @@ struct Opened {
 #[component]
 fn Opener() -> Element {
     let opened = use_context::<Opened>();
-    let (closed, in_store) = (Rc::clone(&opened.closed), Rc::clone(&opened.closed_in_store));
+    let (closed, in_store) = (
+        Rc::clone(&opened.closed),
+        Rc::clone(&opened.closed_in_store),
+    );
     let close = use_close_form(move || closed.set(closed.get() + 1));
     let of_store = use_hook(|| CloseForm::of_store(move || in_store.set(in_store.get() + 1)));
     opened.close.replace(Some([close, of_store]));
@@ -440,7 +452,9 @@ fn made_smaller(row: &Value) -> Value {
         return row.clone();
     };
     let name = text(row, "name");
-    let stem = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem);
+    let stem = name
+        .rsplit_once('.')
+        .map_or(name.as_str(), |(stem, _)| stem);
     json!({ "name": format!("{stem}.webp"), "type": "image/webp", "text": smaller })
 }
 

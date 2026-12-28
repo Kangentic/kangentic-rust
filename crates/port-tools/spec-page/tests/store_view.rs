@@ -48,7 +48,9 @@ fn a_write_changes_its_fields_at_once_and_names_them() {
     let (store, view) = backlog();
     let heard = Rc::new(RefCell::new(Vec::new()));
     let hears = Rc::clone(&heard);
-    let subscription = view.subscribe(Box::new(move |names| hears.borrow_mut().push(names.to_vec())));
+    let subscription = view.subscribe(Box::new(move |names| {
+        hears.borrow_mut().push(names.to_vec())
+    }));
     view.write(part(
         &json!({ "backlogSearchQuery": "one", "showNewDialog": true }),
     ))
@@ -63,7 +65,8 @@ fn a_write_changes_its_fields_at_once_and_names_them() {
     names.sort_unstable();
     assert_eq!(names, ["backlogSearchQuery", "showNewDialog"]);
     drop(subscription);
-    view.write(part(&json!({ "showNewDialog": false }))).unwrap();
+    view.write(part(&json!({ "showNewDialog": false })))
+        .unwrap();
     assert_eq!(heard.borrow().len(), 1, "nobody hears after the end");
 }
 
@@ -82,7 +85,11 @@ fn a_write_that_is_refused_changes_nothing_and_says_that_the_rig_refused_it() {
     assert!(matches!(&errors[0], RigError::NoMember { member, .. } if member == "noSuchField"));
     assert!(matches!(&errors[1], RigError::Refused { member, .. } if member == "showNewDialog"));
     assert!(matches!(&errors[2], RigError::ReplacesAction { member, .. } if member == "search"));
-    assert!(errors.iter().all(|error| error.to_string().starts_with("rig: ")));
+    assert!(
+        errors
+            .iter()
+            .all(|error| error.to_string().starts_with("rig: "))
+    );
     assert_eq!(store.get().search_query, "");
 }
 

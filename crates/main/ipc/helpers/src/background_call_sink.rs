@@ -20,13 +20,19 @@ impl CallRecords for BackgroundCallSink {
         let exists = match self.repos.projects.get(project_id) {
             Ok(project) => project.is_some(),
             Err(error) => {
-                let tags = [("area", "projects"), ("step", "background_call_project_read")];
+                let tags = [
+                    ("area", "projects"),
+                    ("step", "background_call_project_read"),
+                ];
                 self.reports.report(HANDLER_STEP, &error, &tags, &[]);
                 false
             }
         };
         if exists {
-            self.repos.of(Some(project_id))?.background_calls().record(call)?;
+            self.repos
+                .of(Some(project_id))?
+                .background_calls()
+                .record(call)?;
         }
         Ok(())
     }

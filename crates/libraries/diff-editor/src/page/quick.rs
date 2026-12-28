@@ -6,7 +6,9 @@
 use std::rc::{Rc, Weak};
 
 use wasm_bindgen::JsCast;
-use web_sys::{Element, FocusEvent, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent, WheelEvent};
+use web_sys::{
+    Element, FocusEvent, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent, WheelEvent,
+};
 
 use super::app::SavedSide;
 use super::aria::{Urgency, tell};
@@ -120,15 +122,27 @@ impl QuickView {
     }
 
     /// Shows what the box says now.
-    fn draw(&mut self, quick: &mut QuickBox, platform: Platform, frame: Frame) -> Result<(), Error> {
+    fn draw(
+        &mut self,
+        quick: &mut QuickBox,
+        platform: Platform,
+        frame: Frame,
+    ) -> Result<(), Error> {
         self.place(frame);
         // The highest it can be has the free room below the rows in it.
-        quick.set_room(quick.rows_height().min(frame.list_height - BELOW_ROWS).max(0));
+        quick.set_room(
+            quick
+                .rows_height()
+                .min(frame.list_height - BELOW_ROWS)
+                .max(0),
+        );
         if self.field.value() != quick.value() {
             self.field.set_value(quick.value());
         }
         let is_empty = quick.value().is_empty();
-        self.field.class_list().toggle_with_force("empty", is_empty)?;
+        self.field
+            .class_list()
+            .toggle_with_force("empty", is_empty)?;
         let row = quick.named();
         self.tell_row(row)?;
         let id = row.map(|row| format!("list_id_{row}"));
@@ -288,7 +302,9 @@ impl State {
                 element.focus()?;
                 return Ok(());
             }
-            next = element.parent_element().and_then(|parent| parent.dyn_into().ok());
+            next = element
+                .parent_element()
+                .and_then(|parent| parent.dyn_into().ok());
         }
         self.focus(side)
     }
@@ -301,7 +317,9 @@ impl State {
         }
         let sizes = self.pane(side).sizes();
         let frame = Frame::over(sizes.width, sizes.height);
-        let is_same = view.as_ref().is_some_and(|view| view.title == quick.title());
+        let is_same = view
+            .as_ref()
+            .is_some_and(|view| view.title == quick.title());
         if !is_same {
             let new = self.make_quick(side, frame)?;
             let old = self.quick[at(side)].view.replace(new);
@@ -361,13 +379,20 @@ impl State {
             Listener::new(root, "input", Order::Usual, move |_: &web_sys::Event| {
                 act(&typed, move |state| state.see_quick_typed(side));
             })?,
-            Listener::new(root, "keydown", Order::Usual, move |event: &KeyboardEvent| {
-                let event = event.clone();
-                act(&keyed, move |state| state.quick_key_down(side, &event));
-            })?,
+            Listener::new(
+                root,
+                "keydown",
+                Order::Usual,
+                move |event: &KeyboardEvent| {
+                    let event = event.clone();
+                    act(&keyed, move |state| state.quick_key_down(side, &event));
+                },
+            )?,
             Listener::new(root, "focusin", Order::Usual, move |event: &FocusEvent| {
                 let target = target_of(event);
-                act(&entered, move |state| state.enter_quick(side, target.as_ref()));
+                act(&entered, move |state| {
+                    state.enter_quick(side, target.as_ref())
+                });
             })?,
             Listener::new(root, "focusout", Order::Usual, move |_: &FocusEvent| {
                 act(&left, move |state| state.leave_quick(side));
@@ -473,7 +498,9 @@ impl State {
     /// Hears that the focus left a part of the box. It can have gone to another part of it.
     fn leave_quick(&mut self, side: Side) -> Result<(), Error> {
         let itself = Weak::clone(&self.itself);
-        let leaving = Timer::after(0, move || act(&itself, move |state| state.close_left_quick(side)))?;
+        let leaving = Timer::after(0, move || {
+            act(&itself, move |state| state.close_left_quick(side))
+        })?;
         self.quick[at(side)].leaving = Some(leaving);
         Ok(())
     }
@@ -493,7 +520,9 @@ impl State {
         if in_box {
             self.return_focus(side)?;
         }
-        self.quick[at(side)].quick.close(Closing::ByFocus { in_text });
+        self.quick[at(side)]
+            .quick
+            .close(Closing::ByFocus { in_text });
         self.follow_quick(side)
     }
 

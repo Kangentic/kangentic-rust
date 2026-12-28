@@ -30,7 +30,8 @@ impl PopOutState {
 
     #[must_use]
     pub fn is_open(&self, window: &PopOutDescriptor) -> bool {
-        self.open_instance_keys.contains(&pop_out_instance_key(window))
+        self.open_instance_keys
+            .contains(&pop_out_instance_key(window))
     }
 }
 

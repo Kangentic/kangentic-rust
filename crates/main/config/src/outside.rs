@@ -26,7 +26,13 @@ pub type ReportTags = IndexMap<&'static str, String>;
 pub trait ErrorReports: Send + Sync {
     /// A failure that was caught where it happened: `createChokepointReporter(source).report(error, options)`.
     /// The implementation drops repeats and expected failures, and builds the copy that names no path.
-    fn report(&self, source: &'static str, error: &CaughtError, tags: ReportTags, level: ReportLevel);
+    fn report(
+        &self,
+        source: &'static str,
+        error: &CaughtError,
+        tags: ReportTags,
+        level: ReportLevel,
+    );
 
     /// A report that is built already: `reportHandledError`.
     fn send(&self, report: HandledReport);
@@ -79,7 +85,8 @@ pub trait SessionEvents: Send + Sync {
     fn list_sessions(&self) -> Vec<Session>;
 
     /// Tells `listener` each event, in order, until the result is dropped.
-    fn listen(&self, listener: Box<dyn Fn(SessionEvent<'_>) + Send + Sync>) -> Box<dyn Send + Sync>;
+    fn listen(&self, listener: Box<dyn Fn(SessionEvent<'_>) + Send + Sync>)
+    -> Box<dyn Send + Sync>;
 }
 
 /// The events of `SessionManager` this crate listens to.

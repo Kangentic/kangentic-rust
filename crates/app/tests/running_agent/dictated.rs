@@ -21,7 +21,10 @@ async fn spoken_words_are_typed_replaced_and_sent() {
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     let task = core.working_task().await;
     let conversations = core.folder.path().join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
     let session = session_of(&core, &project.id, &task);
 
     core.send::<dictation::LiveWrite>(json!({ "sessionId": session, "payload": LIVE }))
@@ -32,7 +35,10 @@ async fn spoken_words_are_typed_replaced_and_sent() {
     let changed = "\u{7f}\u{7f}\u{7f}\u{7f}door";
     core.send::<dictation::LiveWrite>(json!({ "sessionId": session, "payload": changed }))
         .await;
-    until("the changed word is typed", LIMIT, || core.has_read(changed)).await;
+    until("the changed word is typed", LIMIT, || {
+        core.has_read(changed)
+    })
+    .await;
     let read = fs::read_to_string(&core.read).unwrap();
     let (_, after) = read.split_once(LIVE).unwrap();
     assert!(!after.contains('\r'), "the live words were sent: {after:?}");

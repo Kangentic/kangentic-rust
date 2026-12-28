@@ -67,7 +67,11 @@ pub struct FolderRenames {
 }
 
 impl DirectoryMoves for FolderRenames {
-    fn rename_with_retry<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<(), DiskError>> {
+    fn rename_with_retry<'a>(
+        &'a self,
+        from: &'a str,
+        to: &'a str,
+    ) -> BoxFuture<'a, Result<(), DiskError>> {
         Box::pin(async move {
             let mut attempt = 0;
             loop {
@@ -76,7 +80,9 @@ impl DirectoryMoves for FolderRenames {
                 let renamed = blocking(move || disk.rename_path(&source, &target)).await;
                 attempt += 1;
                 match renamed {
-                    Err(error) if self.is_transient(error.code()) && attempt < MAX_RENAME_ATTEMPTS => {
+                    Err(error)
+                        if self.is_transient(error.code()) && attempt < MAX_RENAME_ATTEMPTS =>
+                    {
                         tokio::time::sleep(Duration::from_millis(100 << (attempt - 1))).await;
                     }
                     ended => return ended,
@@ -92,7 +98,9 @@ impl DirectoryMoves for FolderRenames {
 
 impl fmt::Debug for FolderRenames {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("FolderRenames").finish_non_exhaustive()
+        formatter
+            .debug_struct("FolderRenames")
+            .finish_non_exhaustive()
     }
 }
 
@@ -168,7 +176,9 @@ impl DirectoryMover {
 
 impl fmt::Debug for DirectoryMover {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("DirectoryMover").finish_non_exhaustive()
+        formatter
+            .debug_struct("DirectoryMover")
+            .finish_non_exhaustive()
     }
 }
 
@@ -268,7 +278,11 @@ impl Copy {
         Ok(total)
     }
 
-    fn entries(&self, folder: &Place, call: &'static str) -> Result<Vec<(String, EntryKind)>, MoveError> {
+    fn entries(
+        &self,
+        folder: &Place,
+        call: &'static str,
+    ) -> Result<Vec<(String, EntryKind)>, MoveError> {
         let entries = self.disk.entries_in(&folder.exact);
         Ok(entries.map_err(|error| DiskError::new(&error, call, &folder.shown))?)
     }
@@ -296,7 +310,12 @@ impl Copy {
     }
 
     /// `checkPaths`, and that nothing is at the target, which `errorOnExist` refuses for each kind of entry.
-    fn check_target(&self, stat: FileStat, source: &Place, target: &Place) -> Result<(), MoveError> {
+    fn check_target(
+        &self,
+        stat: FileStat,
+        source: &Place,
+        target: &Place,
+    ) -> Result<(), MoveError> {
         let is_folder = stat.kind == EntryKind::Directory;
         match self.disk.link_stat(&target.exact) {
             Err(error) if is_not_found(&error) => {}
@@ -332,7 +351,10 @@ impl Copy {
 
     /// `isSrcSubdir`
     fn is_inside(&self, folder: &str, path: &str) -> bool {
-        let (folder, path) = (self.platform.resolve(&[folder]), self.platform.resolve(&[path]));
+        let (folder, path) = (
+            self.platform.resolve(&[folder]),
+            self.platform.resolve(&[path]),
+        );
         let parts = |path: &str| -> Vec<String> {
             let parts = path
                 .split(self.platform.separator())
@@ -342,7 +364,12 @@ impl Copy {
         parts(&path).starts_with(&parts(&folder))
     }
 
-    fn copy_entry(&mut self, stat: FileStat, source: &Place, target: &Place) -> Result<(), MoveError> {
+    fn copy_entry(
+        &mut self,
+        stat: FileStat,
+        source: &Place,
+        target: &Place,
+    ) -> Result<(), MoveError> {
         match stat.kind {
             EntryKind::Directory => self.copy_folder(stat, source, target),
             EntryKind::File => self.copy_file(stat, source, target),
@@ -369,7 +396,12 @@ impl Copy {
         }
     }
 
-    fn copy_folder(&mut self, stat: FileStat, source: &Place, target: &Place) -> Result<(), MoveError> {
+    fn copy_folder(
+        &mut self,
+        stat: FileStat,
+        source: &Place,
+        target: &Place,
+    ) -> Result<(), MoveError> {
         let made = self.disk.make_directory(&target.exact);
         made.map_err(|error| DiskError::new(&error, "mkdir", &target.shown))?;
         for (name, _) in self.entries(source, "opendir")? {
@@ -402,7 +434,9 @@ impl Copy {
     fn copy_file(&self, stat: FileStat, source: &Place, target: &Place) -> Result<(), MoveError> {
         let mode = self.mode_of(stat, source)?;
         let copied = self.disk.copy(&source.exact, &target.exact);
-        copied.map_err(|error| DiskError::between(&error, "copyfile", &source.shown, Some(&target.shown)))?;
+        copied.map_err(|error| {
+            DiskError::between(&error, "copyfile", &source.shown, Some(&target.shown))
+        })?;
         if mode & 0o200 == 0 {
             // Else its times cannot be set.
             self.set_mode(target, mode | 0o200)?;
@@ -436,7 +470,8 @@ impl Copy {
             LinkKind::File
         };
         let made = self.disk.make_link(&link, &target.exact, kind);
-        Ok(made.map_err(|error| DiskError::between(&error, "symlink", &link, Some(&target.shown)))?)
+        Ok(made
+            .map_err(|error| DiskError::between(&error, "symlink", &link, Some(&target.shown)))?)
     }
 }
 
@@ -473,11 +508,18 @@ fn refusal(refusal: Refusal, what: &str, target: &Place) -> MoveError {
         Refusal::Invalid => ("ERR_FS_CP_EINVAL", "Invalid src or dest", "EINVAL"),
         Refusal::Socket => ("ERR_FS_CP_SOCKET", "Cannot copy a socket file", "EINVAL"),
         Refusal::Pipe => ("ERR_FS_CP_FIFO_PIPE", "Cannot copy a FIFO pipe", "EINVAL"),
-        Refusal::Unknown => ("ERR_FS_CP_UNKNOWN", "Cannot copy an unknown file type", "EINVAL"),
+        Refusal::Unknown => (
+            "ERR_FS_CP_UNKNOWN",
+            "Cannot copy an unknown file type",
+            "EINVAL",
+        ),
     };
     MoveError::Refused {
         code,
-        message: format!("{text}: cp returned {system_code} ({what}) {}", target.shown),
+        message: format!(
+            "{text}: cp returned {system_code} ({what}) {}",
+            target.shown
+        ),
     }
 }
 

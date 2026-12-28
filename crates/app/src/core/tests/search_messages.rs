@@ -17,7 +17,8 @@ impl Desktop {
     }
 
     async fn found(&self, query: &str) -> Vec<Value> {
-        let input = json!({ "query": query, "scope": "all", "currentProjectId": self.project_id().await });
+        let input =
+            json!({ "query": query, "scope": "all", "currentProjectId": self.project_id().await });
         let hits: Vec<SearchHit> = self
             .send::<search::Everything>(json!({ "input": input }))
             .await
@@ -100,7 +101,10 @@ async fn a_search_finds_tasks_events_and_conversations() {
     desktop.past_session(&task).await;
 
     let hits = desktop.found("marmalade").await;
-    let kinds: Vec<&str> = hits.iter().map(|hit| hit["kind"].as_str().unwrap()).collect();
+    let kinds: Vec<&str> = hits
+        .iter()
+        .map(|hit| hit["kind"].as_str().unwrap())
+        .collect();
     assert_eq!(kinds, ["task", "session_event"]);
     assert_eq!(hits[0]["taskId"], json!(task.id));
     assert_eq!(hits[1]["taskTitle"], "Boil the Marmalade");
@@ -127,7 +131,11 @@ async fn a_search_finds_tasks_events_and_conversations() {
         .await
         .unwrap();
     let graphs = serde_json::to_value(graphs).unwrap();
-    assert_eq!(graphs[0]["id"], json!(desktop.project_id().await), "{graphs}");
+    assert_eq!(
+        graphs[0]["id"],
+        json!(desktop.project_id().await),
+        "{graphs}"
+    );
 
     // The worker lets go of the databases before the core ends.
     desktop.desk.finish().await;

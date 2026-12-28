@@ -77,7 +77,8 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         kind: Removal,
         should_continue: impl Fn() -> bool,
     ) -> Result<bool, IndexError> {
-        let written = database.with(|connection| RetrievalStore::new(connection).document_ids(corpus))?;
+        let written =
+            database.with(|connection| RetrievalStore::new(connection).document_ids(corpus))?;
         let in_index: IndexSet<&str> = known.keys().chain(&written).map(String::as_str).collect();
         let gone: Vec<&str> = in_index
             .into_iter()
@@ -86,14 +87,18 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         let prepare = |connection: &Connection, doc_id: &&str| {
             // The original does not count this as a failed removal either, so the document stays until the
             // branch moves.
-            let rows = RetrievalStore::new(connection).document_chunk_count(corpus.as_str(), doc_id)?;
+            let rows =
+                RetrievalStore::new(connection).document_chunk_count(corpus.as_str(), doc_id)?;
             let (doc_id, tally) = ((*doc_id).to_owned(), Arc::clone(&kind.tally));
             Ok(Some(PreparedWrite {
                 rows: usize::try_from(rows).unwrap_or(usize::MAX - 1) + 1,
                 bytes: 0,
                 write: Box::new(move |connection| {
-                    let removed = RetrievalStore::new(connection).delete_document(corpus.as_str(), &doc_id);
-                    tally.count(removed, || format!("{}{doc_id} failed to remove", kind.named));
+                    let removed =
+                        RetrievalStore::new(connection).delete_document(corpus.as_str(), &doc_id);
+                    tally.count(removed, || {
+                        format!("{}{doc_id} failed to remove", kind.named)
+                    });
                     Ok(())
                 }),
             }))

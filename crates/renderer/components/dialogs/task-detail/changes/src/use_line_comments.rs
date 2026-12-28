@@ -223,7 +223,10 @@ fn field_style(room: Room) -> String {
         format!("top: {}px", room.pick_bottom + 2.0)
     } else {
         let highest = room.height - FIELD_HEIGHT - FIELD_INSET;
-        format!("bottom: {}px", highest.min(room.height - room.pick_top + 2.0))
+        format!(
+            "bottom: {}px",
+            highest.min(room.height - room.pick_top + 2.0)
+        )
     };
     if room.width < DOCKED_PANE_WIDTH {
         return format!("{place}; left: {FIELD_INSET}px; right: {FIELD_INSET}px;");
@@ -248,7 +251,11 @@ fn lines_down(lines: usize) -> f64 {
 fn place_field(viewer: &DiffEditor, area: &ElementRef, pick: &ActivePick) -> Option<String> {
     let area = area.get()?.get_bounding_client_rect();
     let LinePick { side, start, end } = pick.lines;
-    let shown_in = if pick.zone.is_some() { Side::Modified } else { side };
+    let shown_in = if pick.zone.is_some() {
+        Side::Modified
+    } else {
+        side
+    };
     let editor = viewer.element(shown_in).get_bounding_client_rect();
     let (pick_top, pick_bottom) = if let Some(zone) = &pick.zone {
         let top = zone.margin.get_bounding_client_rect().top() - area.top();
@@ -260,7 +267,10 @@ fn place_field(viewer: &DiffEditor, area: &ElementRef, pick: &ActivePick) -> Opt
         let top = editor.top() - area.top();
         let first = viewer.line_place(side, start);
         let last = viewer.line_place(side, end);
-        (top + pixels(first.top), top + pixels(last.top + last.height))
+        (
+            top + pixels(first.top),
+            top + pixels(last.top + last.height),
+        )
     };
     Some(field_style(Room {
         width: area.width(),

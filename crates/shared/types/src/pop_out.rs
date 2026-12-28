@@ -167,7 +167,9 @@ mod tests {
             .unwrap();
         let mut seen = Vec::new();
         for text in case.argument::<Vec<String>>(1) {
-            let kind = serde_json::from_str::<PopOutDescriptor>(&text).unwrap().kind();
+            let kind = serde_json::from_str::<PopOutDescriptor>(&text)
+                .unwrap()
+                .kind();
             assert_eq!(
                 serde_json::from_str::<Value>(&text).unwrap()["kind"],
                 kind.as_str()

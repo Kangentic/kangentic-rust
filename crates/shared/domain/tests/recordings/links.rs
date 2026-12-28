@@ -1,13 +1,15 @@
 //! Issue links, the relay and dictation.
 
-use kangentic_protocol::pairing::relay_address::{MAX_RELAY_ADDRESS_LENGTH, is_secure_relay_address};
+use kangentic_protocol::pairing::relay_address::{
+    MAX_RELAY_ADDRESS_LENGTH, is_secure_relay_address,
+};
 use kangentic_shared_domain::dictation::*;
 use kangentic_shared_domain::issue_links::*;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::mobile_bridge::*;
 use kangentic_shared_types::{
-    AppConfigMobileBridge, AppConfigMobileBridgeRelayMode, DictationConfig, DictationEngineTier, OrUnknown,
-    StringEnum,
+    AppConfigMobileBridge, AppConfigMobileBridgeRelayMode, DictationConfig, DictationEngineTier,
+    OrUnknown, StringEnum,
 };
 use serde_json::{Value, json};
 use url::Url;
@@ -39,7 +41,10 @@ fn reads_issue_links() {
             is_pull_request_link(&link, &servers, parse_artifact_url),
         ));
     });
-    let refusals = [IssueReferenceRefusal::Empty, IssueReferenceRefusal::NotAnIssue];
+    let refusals = [
+        IssueReferenceRefusal::Empty,
+        IssueReferenceRefusal::NotAnIssue,
+    ];
     assert_constant(
         "issue-reference-refusals",
         &refusals.map(|refusal| (refusal, refusal.message())),
@@ -143,7 +148,9 @@ fn lists_the_dictation_languages() {
     each_case("order-languages", |case| {
         let codes: Vec<String> = case.argument(0);
         let codes: Vec<&str> = codes.iter().map(String::as_str).collect();
-        let ordered: Vec<&str> = order_languages(&codes).map(|language| language.code).collect();
+        let ordered: Vec<&str> = order_languages(&codes)
+            .map(|language| language.code)
+            .collect();
         case.assert_returns(&ordered);
     });
 }

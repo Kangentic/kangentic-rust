@@ -15,7 +15,9 @@ use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::{
     CommandTerminalEnd, EndCommandTerminal, MobileTerminals, SessionManager,
 };
-use kangentic_shared_types::{ActivityReason, ActivityState, PtyResizeOrigin, Session, SessionUsage};
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, PtyResizeOrigin, Session, SessionUsage,
+};
 
 use crate::app::Asked;
 
@@ -86,8 +88,11 @@ pub trait PhoneSessions {
     fn tap_output(&self, session_id: &str) -> Box<dyn Any>;
 
     /// The screen with `history` lines above it, and how much had been printed by then.
-    fn seed_frame(&self, session_id: &str, history: Option<u32>)
-    -> LocalBoxFuture<'static, Asked<SeedFrame>>;
+    fn seed_frame(
+        &self,
+        session_id: &str,
+        history: Option<u32>,
+    ) -> LocalBoxFuture<'static, Asked<SeedFrame>>;
 
     fn screen(&self, session_id: &str) -> LocalBoxFuture<'static, Asked<String>>;
 
@@ -121,7 +126,8 @@ impl PhoneSessions for SessionManager {
         Some(PushActivitySnapshot {
             activity: snapshot.activity,
             permission_pending: snapshot.permission_pending,
-            permission_wait_kind: kind.and_then(|kind| PermissionWaitKind::from_wire(kind.as_str())),
+            permission_wait_kind: kind
+                .and_then(|kind| PermissionWaitKind::from_wire(kind.as_str())),
         })
     }
 
@@ -138,7 +144,9 @@ impl PhoneSessions for SessionManager {
 
     fn open_tool_call(&self, session_id: &str, tool_id: &str) -> Option<OpenToolCall> {
         let calls = self.telemetry().open_work(session_id).tool_calls;
-        calls.into_iter().find(|call| call.id.as_deref() == Some(tool_id))
+        calls
+            .into_iter()
+            .find(|call| call.id.as_deref() == Some(tool_id))
     }
 
     fn last_user_input_at(&self, session_id: &str) -> Option<f64> {

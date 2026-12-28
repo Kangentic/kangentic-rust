@@ -7,8 +7,8 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    AgentDetectionInfo, GitWorkState, GitWorkStateInput, LeftoverStopOutcome, Number, ProjectEnsureGitResult,
-    ProjectPathProbe, SelectFolderOptions,
+    AgentDetectionInfo, GitWorkState, GitWorkStateInput, LeftoverStopOutcome, Number,
+    ProjectEnsureGitResult, ProjectPathProbe, SelectFolderOptions,
 };
 use kangentic_ui_hooks::use_add_project::{AddProject, AddProjectWindow, use_add_project};
 use kangentic_ui_hooks::use_agent_capability_resolution::{
@@ -34,7 +34,9 @@ use kangentic_ui_stores::leftover_processes::{LeftoverProcesses, LeftoverProcess
 use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores::ssh::{AddProjectDialog, SshState};
 use kangentic_ui_stores::toasts::{NewToast, Toast, ToastsState};
-use kangentic_ui_stores::window::{FailureText, OpenProject, Toast as WindowToast, ToastVariant, Window};
+use kangentic_ui_stores::window::{
+    FailureText, OpenProject, Toast as WindowToast, ToastVariant, Window,
+};
 use kangentic_ui_stores::{Shared, Store, Subscription, rows};
 use kangentic_ui_stores_board::board::BoardState;
 use kangentic_ui_utils_board::page::Spawn as _;
@@ -51,11 +53,16 @@ fn labels_are_counted_as_they_were() {
         let input: Value = case.argument(0);
         let with_labels = |name: &str| -> Vec<Value> {
             let lists = input[name].as_array().unwrap();
-            lists.iter().map(|labels| json!({ "labels": labels })).collect()
+            lists
+                .iter()
+                .map(|labels| json!({ "labels": labels }))
+                .collect()
         };
         let tasks = |name: &str| Shared::new(rows(with_labels(name).iter().map(task).collect()));
         let backlog = BacklogState {
-            items: Shared::new(rows(with_labels("backlog").iter().map(backlog_task).collect())),
+            items: Shared::new(rows(
+                with_labels("backlog").iter().map(backlog_task).collect(),
+            )),
             ..BacklogState::default()
         };
         let board = BoardState {
@@ -179,7 +186,8 @@ impl Badge {
     ) -> Rc<Self> {
         let badge = Rc::new_cyclic(|badge: &std::rc::Weak<Self>| {
             let badge = badge.clone();
-            let redraw = window.redraws(move || badge.upgrade().iter().for_each(|badge| badge.draw()));
+            let redraw =
+                window.redraws(move || badge.upgrade().iter().for_each(|badge| badge.draw()));
             Self {
                 badge: GitWorkBadge::new(states.clone(), redraw),
                 sessions: sessions.clone(),
@@ -190,7 +198,9 @@ impl Badge {
         });
         let draws = Rc::downgrade(&badge);
         let redraw = window.redraws(move || draws.upgrade().iter().for_each(|badge| badge.draw()));
-        let _ = badge.following.set(sessions.subscribe(move |_, _| redraw()));
+        let _ = badge
+            .following
+            .set(sessions.subscribe(move |_, _| redraw()));
         badge.draw();
         badge
     }
@@ -208,7 +218,10 @@ fn a_checkout_is_read_when_it_was() {
     check("git-work-state", |case| {
         let steps: Vec<Vec<Value>> = case.argument(0);
         let window = Rc::new(FakeWindow::default());
-        let states = GitWorkStates::new(Rc::<FakeWindow>::clone(&window), Rc::<FakeWindow>::clone(&window));
+        let states = GitWorkStates::new(
+            Rc::<FakeWindow>::clone(&window),
+            Rc::<FakeWindow>::clone(&window),
+        );
         let sessions = Store::<SessionState>::default();
         let badges: RefCell<IndexMap<String, Rc<Badge>>> = RefCell::default();
         play(&window, &steps, |name, values| {
@@ -229,7 +242,11 @@ fn a_checkout_is_read_when_it_was() {
                 "hide" => drop(badges.borrow_mut().shift_remove(&text(0).unwrap())),
                 "activity" => {
                     let activity = [(text(0).unwrap(), read(&values[1]))];
-                    sessions.set(|state| state.session_activity.change(|known| known.extend(activity)));
+                    sessions.set(|state| {
+                        state
+                            .session_activity
+                            .change(|known| known.extend(activity))
+                    });
                 }
                 "changed" => window.push("git.onDiffChanged", &values[0]),
                 "focus" => window.focus(),
@@ -283,7 +300,8 @@ impl LeftoverProcessesWindow for StoreWindow {
         unreachable!()
     }
     fn check_leftover_processes(&self, process_ids: &[String]) -> Answer<Vec<String>> {
-        self.0.call("leftoverProcesses.check", &[json!(process_ids)])
+        self.0
+            .call("leftoverProcesses.check", &[json!(process_ids)])
     }
 }
 
@@ -293,7 +311,8 @@ fn programs_are_asked_about_when_they_were() {
         let steps: Vec<Vec<Value>> = case.argument(0);
         let window = Rc::new(FakeWindow::default());
         let toasts = Store::<ToastsState>::default();
-        let leftovers = LeftoverProcesses::new(Store::default(), Rc::new(StoreWindow(Rc::clone(&window))));
+        let leftovers =
+            LeftoverProcesses::new(Store::default(), Rc::new(StoreWindow(Rc::clone(&window))));
         let page = LeftoverRecheckPage {
             leftovers: leftovers.clone(),
             toasts: toasts.clone(),
@@ -359,7 +378,10 @@ impl AddProjectWindow for FakeWindow {
     }
 
     fn open_project_by_path(&self, path: &str, name: &str) -> Answer<bool> {
-        let project = self.call::<Value>("projects.openByPath", &[json!(path), json!({ "name": name })]);
+        let project = self.call::<Value>(
+            "projects.openByPath",
+            &[json!(path), json!({ "name": name })],
+        );
         Box::pin(async move { project.await.map(|project| !project.is_null()) })
     }
 }
@@ -416,7 +438,10 @@ fn the_hooks_of_data_are_drawn() {
     );
 
     let recheck = LeftoverRecheckPage {
-        leftovers: LeftoverProcesses::new(Store::default(), Rc::new(StoreWindow(Rc::clone(&window)))),
+        leftovers: LeftoverProcesses::new(
+            Store::default(),
+            Rc::new(StoreWindow(Rc::clone(&window))),
+        ),
         toasts: Store::default(),
         timers: Rc::<FakeWindow>::clone(&window),
         clock: Rc::<FakeWindow>::clone(&window),

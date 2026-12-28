@@ -63,7 +63,10 @@ pub struct SavedView {
 }
 
 fn top_of(pane: &Pane, place: Position) -> i64 {
-    let row = pane.rows().to_rows(pane.text(), place, BreakSide::Either).line;
+    let row = pane
+        .rows()
+        .to_rows(pane.text(), place, BreakSide::Either)
+        .line;
     i64::try_from(pane.layout().top(row)).unwrap_or(0)
 }
 

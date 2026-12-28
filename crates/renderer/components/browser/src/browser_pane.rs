@@ -75,7 +75,10 @@ pub fn BrowserPane(
         tokens.get(task_id).copied().unwrap_or(0)
     });
     let (urls, url_state) = use_browser_url(&app, &owner, refresh_token);
-    let effective_url = url_state.resolved().effective_url.filter(|url| !url.is_empty());
+    let effective_url = url_state
+        .resolved()
+        .effective_url
+        .filter(|url| !url.is_empty());
 
     let request = use_shown(&SESSIONS, owner.task_id.clone(), |sessions, task_id| {
         sessions.browser_navigate_requests.get(task_id).cloned()
@@ -204,8 +207,9 @@ fn BrowserPaneActive(
         requested.unwrap_or(effective_url)
     });
     let first_request = use_hook(|| request.as_ref().map(|request| request.id));
-    let partition =
-        use_hook(|| browser_partition_for_owner(identity.project_id.as_deref(), Some(&identity.task_id)));
+    let partition = use_hook(|| {
+        browser_partition_for_owner(identity.project_id.as_deref(), Some(&identity.task_id))
+    });
     let page = use_hook(|| {
         Rc::new(OpenWebview(app.webviews.open(WebviewSetup {
             src: first_url.clone(),
@@ -433,7 +437,12 @@ fn use_requests(
     );
 }
 
-fn use_shortcuts(pane: &Pane, overlay: &DrawingOverlay, state: &PaneState, annotations: &AnnotationsState) {
+fn use_shortcuts(
+    pane: &Pane,
+    overlay: &DrawingOverlay,
+    state: &PaneState,
+    annotations: &AnnotationsState,
+) {
     let does = pane.clone();
     use_keybinding(
         "browser.reload",
@@ -446,7 +455,11 @@ fn use_shortcuts(pane: &Pane, overlay: &DrawingOverlay, state: &PaneState, annot
     );
     let does = pane.clone();
     use_effect_on(state.mark_mode, move |is_marking| {
-        if *is_marking { does.follow_escape() } else { None }
+        if *is_marking {
+            does.follow_escape()
+        } else {
+            None
+        }
     });
     // Each needs the pane to be the one the user works in: several panes can be there at once, and every one of them
     // hears every key.
@@ -468,7 +481,9 @@ fn use_shortcuts(pane: &Pane, overlay: &DrawingOverlay, state: &PaneState, annot
     use_keybinding(
         "browser.inspect",
         move |_| does.toggle_mark(),
-        options(true, |pane, event| pane.is_note(event) || pane.is_active(event)),
+        options(true, |pane, event| {
+            pane.is_note(event) || pane.is_active(event)
+        }),
     );
     let does = pane.annotations().clone();
     use_keybinding(
@@ -480,7 +495,10 @@ fn use_shortcuts(pane: &Pane, overlay: &DrawingOverlay, state: &PaneState, annot
     use_keybinding(
         "browser.sendAnnotations",
         move |_| does.send(&overlay),
-        options(annotations.sendable_count() > 0 && !state.sending, Pane::is_note),
+        options(
+            annotations.sendable_count() > 0 && !state.sending,
+            Pane::is_note,
+        ),
     );
     let does = pane.clone();
     use_keybinding(

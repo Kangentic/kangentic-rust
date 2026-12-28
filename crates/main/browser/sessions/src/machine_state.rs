@@ -15,7 +15,8 @@ pub struct CpuSpeedLimits {
 impl CpuSpeedLimits {
     /// `None`, or a number that is not finite, makes it unknown again.
     pub fn note(&self, limit: Option<f64>) {
-        *self.latest.lock().unwrap_or_else(PoisonError::into_inner) = limit.filter(|limit| limit.is_finite());
+        *self.latest.lock().unwrap_or_else(PoisonError::into_inner) =
+            limit.filter(|limit| limit.is_finite());
     }
 
     #[must_use]
@@ -66,12 +67,18 @@ pub struct WakeClock {
 
 impl WakeClock {
     pub fn note_wake(&self, now: i64) {
-        *self.last_wake_at.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
+        *self
+            .last_wake_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(now);
     }
 
     #[must_use]
     pub fn since_wake(&self, now: i64) -> SinceWake {
-        let last_wake_at = *self.last_wake_at.lock().unwrap_or_else(PoisonError::into_inner);
+        let last_wake_at = *self
+            .last_wake_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let Some(last_wake_at) = last_wake_at else {
             return SinceWake::None;
         };

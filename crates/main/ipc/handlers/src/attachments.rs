@@ -7,7 +7,9 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
-use kangentic_ipc_helpers::attachment_open::{AttachmentPlace, OpenableAttachment, open_attachment_file};
+use kangentic_ipc_helpers::attachment_open::{
+    AttachmentPlace, OpenableAttachment, open_attachment_file,
+};
 use kangentic_ipc_helpers::open_path::PathOpener;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
@@ -19,7 +21,10 @@ const MOST_BYTES: usize = 10 * 1024 * 1024;
 /// `openAttachmentFile`
 pub trait AttachmentOpener {
     /// Gives an empty text when it opened, and otherwise why it did not.
-    fn open(&self, attachment: OpenableAttachment<'_>) -> LocalBoxFuture<'static, Result<String, Failure>>;
+    fn open(
+        &self,
+        attachment: OpenableAttachment<'_>,
+    ) -> LocalBoxFuture<'static, Result<String, Failure>>;
 }
 
 /// Opens an attachment with the system's own program for it.
@@ -33,7 +38,10 @@ pub struct SystemAttachmentOpener {
 }
 
 impl AttachmentOpener for SystemAttachmentOpener {
-    fn open(&self, attachment: OpenableAttachment<'_>) -> LocalBoxFuture<'static, Result<String, Failure>> {
+    fn open(
+        &self,
+        attachment: OpenableAttachment<'_>,
+    ) -> LocalBoxFuture<'static, Result<String, Failure>> {
         let this = self.clone();
         let [id, filename, file_path] =
             [attachment.id, attachment.filename, attachment.file_path].map(str::to_owned);

@@ -26,7 +26,10 @@ pub const AEAD_TAG_LENGTH: usize = 16;
 ///
 /// # Errors
 /// When there are not exactly `N` bytes.
-pub fn exact_length<const N: usize>(bytes: &[u8], label: &'static str) -> Result<[u8; N], CryptoError> {
+pub fn exact_length<const N: usize>(
+    bytes: &[u8],
+    label: &'static str,
+) -> Result<[u8; N], CryptoError> {
     bytes.try_into().map_err(|_| CryptoError::Length {
         label,
         expected: N,
@@ -90,7 +93,9 @@ impl Ed25519KeyPair {
     pub fn from_secret_key(secret_key: [u8; ED25519_KEY_LENGTH]) -> Self {
         Self {
             secret_key,
-            public_key: SigningKey::from_bytes(&secret_key).verifying_key().to_bytes(),
+            public_key: SigningKey::from_bytes(&secret_key)
+                .verifying_key()
+                .to_bytes(),
         }
     }
 
@@ -139,10 +144,15 @@ pub fn ed25519_sign(
 ///
 /// # Errors
 /// When the signature is not 64 bytes, or the key not 32.
-pub fn ed25519_verify(signature: &[u8], message: &[u8], public_key: &[u8]) -> Result<bool, CryptoError> {
+pub fn ed25519_verify(
+    signature: &[u8],
+    message: &[u8],
+    public_key: &[u8],
+) -> Result<bool, CryptoError> {
     let signature = Signature::from_bytes(&exact_length(signature, "ed25519 signature")?);
     let public_key = exact_length(public_key, "ed25519 public key")?;
-    Ok(VerifyingKey::from_bytes(&public_key).is_ok_and(|key| key.verify(message, &signature).is_ok()))
+    Ok(VerifyingKey::from_bytes(&public_key)
+        .is_ok_and(|key| key.verify(message, &signature).is_ok()))
 }
 
 /// A key of its own for one purpose, from a secret used for several. Each purpose has its own label, so
@@ -287,7 +297,8 @@ pub fn hex_to_bytes(hex: &str) -> Result<Vec<u8>, CryptoError> {
     if units.len() % 2 == 1 {
         return Err(CryptoError::HexLength(units.len()));
     }
-    let digit = |unit: u16| char::from_u32(unit.into()).and_then(|character| character.to_digit(16));
+    let digit =
+        |unit: u16| char::from_u32(unit.into()).and_then(|character| character.to_digit(16));
     units
         .chunks_exact(2)
         .enumerate()

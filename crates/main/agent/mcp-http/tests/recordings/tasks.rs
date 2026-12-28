@@ -6,7 +6,9 @@ use kangentic_agent_mcp_http::Toolbox;
 use kangentic_agent_mcp_http::handler_helpers::TaskCounter;
 use kangentic_agent_mcp_http::project_resolver::AgentValidationConfig;
 use kangentic_agent_mcp_http::reports::ToolCaller;
-use kangentic_agent_mcp_http::spawn_override_validation::{SpawnOverrides, validate_spawn_overrides};
+use kangentic_agent_mcp_http::spawn_override_validation::{
+    SpawnOverrides, validate_spawn_overrides,
+};
 use kangentic_agent_mcp_http::task_tools::{self, TaskTools};
 use kangentic_agent_mcp_http::tool_call_logging::{ToolArgumentNotices, log_mcp_tool_arguments};
 use kangentic_port_fixtures::{Case, load};
@@ -32,7 +34,11 @@ async fn called(agent: &Agent, case: &Case) -> Value {
     let (world, request): (World, Value) = (World::new(case.argument(2)), case.argument(3));
     let log = world.log.clone();
     agent.give(move || {
-        let mut app = task_tools_of(&world, request["taskId"].as_str(), request["sessionId"].as_str());
+        let mut app = task_tools_of(
+            &world,
+            request["taskId"].as_str(),
+            request["sessionId"].as_str(),
+        );
         if let Some(limit) = request["limit"].as_u64() {
             app.counter = Arc::new(TaskCounter::new(limit.try_into().unwrap()));
         }
@@ -82,7 +88,9 @@ async fn checks_what_a_task_may_start_with() {
         let started_at = Instant::now();
         let rejection = validate_spawn_overrides(&overrides, &config, &world.app).await;
         let waited = u64::try_from(started_at.elapsed().as_millis()).unwrap();
-        case.assert_returns(&json!({ "rejection": rejection, "waited": (waited > 0).then_some(waited) }));
+        case.assert_returns(
+            &json!({ "rejection": rejection, "waited": (waited > 0).then_some(waited) }),
+        );
     }
 }
 
@@ -93,13 +101,16 @@ async fn refuses_a_description_that_is_too_long() {
     let world = World::new(json!({}));
     agent.give(move || {
         let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
-        task_tools::register(&mut tools, &world.resolver, &task_tools_of(&world, None, None));
+        task_tools::register(
+            &mut tools,
+            &world.resolver,
+            &task_tools_of(&world, None, None),
+        );
         tools.finish().unwrap()
     });
     let arguments = json!({ "title": "T", "description": "d".repeat(27_501) });
     let result = agent.call("kangentic_create_task", &arguments).await;
     let text = result["content"][0]["text"].as_str().unwrap();
-    let words =
-        "The description is over the 27500 character limit. Shorten it, or attach the rest as a file.";
+    let words = "The description is over the 27500 character limit. Shorten it, or attach the rest as a file.";
     assert!(text.contains(words), "{text}");
 }

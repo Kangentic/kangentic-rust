@@ -35,8 +35,8 @@ impl AgentCapabilityResolution {
                 && info.host_status != Some(AgentDetectionInfoHostStatus::Missing)
                 && info.unsupported_on_host != Some(true)
         });
-        let supports_override =
-            capabilities.is_some_and(|capabilities| capabilities.supports_model_override == Some(true));
+        let supports_override = capabilities
+            .is_some_and(|capabilities| capabilities.supports_model_override == Some(true));
         let available_agents: Vec<AgentDetectionInfo> = state
             .agent_list
             .iter()

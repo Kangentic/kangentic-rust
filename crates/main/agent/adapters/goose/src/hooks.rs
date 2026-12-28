@@ -86,7 +86,10 @@ pub fn goose_windows_hook_path(
     }
     let candidates = git_for_windows_bin_candidates(environment, &folders, &exists);
     let git_bin = candidates.into_iter().find(holds_sh)?;
-    Some((path_key.to_owned(), append_path_folder(current_path, &git_bin)))
+    Some((
+        path_key.to_owned(),
+        append_path_folder(current_path, &git_bin),
+    ))
 }
 
 /// `buildGooseHooks(eventBridge, eventCommand)`. `event_command` writes the command for an event and its directives.
@@ -119,7 +122,12 @@ pub fn build_goose_hooks(
             command: event_command(event, &directives)?,
             timeout: GOOSE_HOOK_TIMEOUT_SECONDS,
         };
-        Ok((hook, vec![GooseHookRule { hooks: vec![action] }]))
+        Ok((
+            hook,
+            vec![GooseHookRule {
+                hooks: vec![action],
+            }],
+        ))
     });
     let hooks = rules.collect::<Result<_, GooseHookError>>()?;
     Ok(GooseHooksFile { hooks })
@@ -167,7 +175,8 @@ fn try_write(
         }) => {
             // The hooks run the folder's copy, because the folder's sessions share one hooks file.
             let mut paths = prepare_wsl_hook_transport(files, session_directory, platform)?;
-            paths.script = copy_wsl_hook_script_into(files, directory, GOOSE_WSL_HOOK_COPY_NAME, platform)?;
+            paths.script =
+                copy_wsl_hook_script_into(files, directory, GOOSE_WSL_HOOK_COPY_NAME, platform)?;
             Some((paths, place))
         }
     };
@@ -190,7 +199,9 @@ fn try_write(
         }
         Some((paths, place)) => {
             let event = event.as_str();
-            Ok(wsl_hook_event_command(paths, place, event, directives, platform))
+            Ok(wsl_hook_event_command(
+                paths, place, event, directives, platform,
+            ))
         }
     })?;
     files.write(

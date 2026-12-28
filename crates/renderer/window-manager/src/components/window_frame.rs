@@ -97,7 +97,12 @@ pub fn WindowFrame(
     let is_behind_expanded = expanded_window_id.is_some() && !is_expanded;
 
     let finish_close = {
-        let (manager, layer, id, frame) = (manager.clone(), Rc::clone(&layer), id.clone(), frame.clone());
+        let (manager, layer, id, frame) = (
+            manager.clone(),
+            Rc::clone(&layer),
+            id.clone(),
+            frame.clone(),
+        );
         let page = app.gestures();
         move || {
             let current = manager.get().window(&id).cloned();
@@ -123,7 +128,11 @@ pub fn WindowFrame(
             }
         }
     };
-    let overlay_phase = use_overlay_phase(OverlayVariant::Dialog, window.skip_enter_animation, finish_close);
+    let overlay_phase = use_overlay_phase(
+        OverlayVariant::Dialog,
+        window.skip_enter_animation,
+        finish_close,
+    );
     // A parked window that is shown again must not still be on its way out.
     use_effect_on(window.parked, move |is_parked| {
         if *is_parked {

@@ -34,7 +34,12 @@ pub struct HeadlessFrame<G> {
 impl<G: Grid> HeadlessFrame<G> {
     /// `history` is `SERIALIZED_SCROLLBACK_LINES` in the original: the most lines a frame carries, and so
     /// the most the grid has to keep.
-    pub fn new(new_grid: impl FnOnce(GridSize) -> G, columns: usize, rows: usize, history: usize) -> Self {
+    pub fn new(
+        new_grid: impl FnOnce(GridSize) -> G,
+        columns: usize,
+        rows: usize,
+        history: usize,
+    ) -> Self {
         let grid = new_grid(GridSize {
             columns: columns.max(MIN_COLUMNS),
             rows: rows.max(MIN_ROWS),
@@ -60,7 +65,8 @@ impl<G: Grid> HeadlessFrame<G> {
     }
 
     pub fn resize(&mut self, columns: usize, rows: usize) {
-        self.grid.resize(columns.max(MIN_COLUMNS), rows.max(MIN_ROWS));
+        self.grid
+            .resize(columns.max(MIN_COLUMNS), rows.max(MIN_ROWS));
         self.grid.cut_alternate_lines();
     }
 
@@ -72,7 +78,9 @@ impl<G: Grid> HeadlessFrame<G> {
 
     /// The first line a peek reads: this many above the screen.
     pub fn peek_floor_row(&self, lookback_rows: usize) -> usize {
-        self.grid.base(self.grid.active()).saturating_sub(lookback_rows)
+        self.grid
+            .base(self.grid.active())
+            .saturating_sub(lookback_rows)
     }
 
     /// The text of a line without the empty cells at its end. Empty when there is no such line.
@@ -81,7 +89,9 @@ impl<G: Grid> HeadlessFrame<G> {
         let Some(line) = self.grid.line(self.grid.active(), row) else {
             return text;
         };
-        let last = (0..line.cell_count()).rev().find(|column| line.has_text(*column));
+        let last = (0..line.cell_count())
+            .rev()
+            .find(|column| line.has_text(*column));
         let end = last.map_or(0, |column| column + line.width(column));
         let mut column = 0;
         while column < end.min(line.cell_count()) {

@@ -10,9 +10,9 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_common::outside::{
-    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, PrCardLook,
-    PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions, SuggestionMenuState,
-    TemplateSegment, TemplateVariableTrigger,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside,
+    PrCardLook, PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions,
+    SuggestionMenuState, TemplateSegment, TemplateVariableTrigger,
 };
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_hooks::input::{InputEvent, InputTarget};
@@ -94,7 +94,13 @@ impl Outside for WalkOutside {
         self.fields.template_variable_trigger(value, start, end)
     }
 
-    fn splice_at_range(&self, value: &str, start: usize, end: usize, inserted: &str) -> SplicedText {
+    fn splice_at_range(
+        &self,
+        value: &str,
+        start: usize,
+        end: usize,
+        inserted: &str,
+    ) -> SplicedText {
         self.fields.splice_at_range(value, start, end, inserted)
     }
 
@@ -110,7 +116,12 @@ impl Outside for WalkOutside {
         self.page.configs.get().global_config.automation.clone()
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+    ) {
         self.page.window.report_failure(area, operation, error);
     }
 
@@ -156,7 +167,11 @@ impl Outside for WalkOutside {
         self.under.use_link_opener(task_id)
     }
 
-    fn pr_state_label(&self, state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> String {
+    fn pr_state_label(
+        &self,
+        state: Option<PRState>,
+        readiness: Option<PRMergeReadiness>,
+    ) -> String {
         self.under.pr_state_label(state, readiness)
     }
 

@@ -17,12 +17,16 @@ use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use indexmap::IndexSet;
 use kangentic_activity_tracking::background_shell::{OutputFileSample, OutputFiles};
-use kangentic_activity_tracking::{ActivityEngine, CommandReader, Timers, TraceFiles, TraceRecorder};
+use kangentic_activity_tracking::{
+    ActivityEngine, CommandReader, Timers, TraceFiles, TraceRecorder,
+};
 use kangentic_agent_common::agent::cli_identity::CliIdentities;
 use kangentic_agent_common::agent::which::which_all;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::hooks::HookNode;
@@ -37,10 +41,14 @@ use kangentic_pty_lifecycle::main_thread::SessionFiles;
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{
     HookBridges, HookEvent, PlanApproval, PlanApprovalQuestion, WslHooks,
 };
-use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelay, RelayAnswer, RelayHttp, RelayPost};
+use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{
+    McpRelay, RelayAnswer, RelayHttp, RelayPost,
+};
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use kangentic_pty_output::process_tag::tag::WslShellSpec;
-use kangentic_pty_output::process_tag::wsl::{Wsl, WslReap, WslReapTask, reap_tagged_processes_in_wsl};
+use kangentic_pty_output::process_tag::wsl::{
+    Wsl, WslReap, WslReapTask, reap_tagged_processes_in_wsl,
+};
 use kangentic_remote_hosts::rejoin_sessions::RunSoFar;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -53,12 +61,14 @@ use self::looks::Looks;
 use crate::agent::SessionAgent;
 use crate::events::Subscription;
 use crate::manager::{
-    AccountHome, CommandSettings, DataTapHold, DistroReaper, ManagerParts, RESTING_GRID_DELAY, ReapOptions,
-    RebuildCommand, RemoteAdoption, SessionManager, StartInput, TaskFoldersOnDisk,
+    AccountHome, CommandSettings, DataTapHold, DistroReaper, ManagerParts, RESTING_GRID_DELAY,
+    ReapOptions, RebuildCommand, RemoteAdoption, SessionManager, StartInput, TaskFoldersOnDisk,
 };
 use crate::reports::history_view::HistoryViewReports;
 use crate::reports::launch::{LaunchParts, LaunchReporter, LaunchRetryOutcome, describe_timeout};
-use crate::reports::task_reap::{LaterReapOutcome, TaskReapCaller, TaskReapReportHold, TaskReapReporter};
+use crate::reports::task_reap::{
+    LaterReapOutcome, TaskReapCaller, TaskReapReportHold, TaskReapReporter,
+};
 use crate::terminal_trace::TerminalTrace;
 use crate::testing::agent::FakeAgent;
 use crate::testing::disk::MemoryDisk;
@@ -157,7 +167,9 @@ impl Wsl for PlayedWsl {
         self.log
             .note(json!(["wsl", arguments, timeout_ms, timeout_ms + 5_000]));
         let answer = self.answers.borrow_mut().pop_front().unwrap();
-        answer.fails.map_or(Ok(answer.prints.unwrap_or_default()), Err)
+        answer
+            .fails
+            .map_or(Ok(answer.prints.unwrap_or_default()), Err)
     }
 
     fn now_ms(&self) -> i64 {
@@ -414,7 +426,10 @@ impl Player {
         });
         let listening = listening.collect();
         Self {
-            agent: story.agent.clone().map(|agent| agent.in_story(&fake, &disk)),
+            agent: story
+                .agent
+                .clone()
+                .map(|agent| agent.in_story(&fake, &disk)),
             engine: engine.take().unwrap(),
             fake,
             outside,
@@ -491,7 +506,8 @@ impl Player {
     fn reap(&self, step: &Step) {
         let project_path: Option<String> = step.get(1);
         let options: Value = step.get(3);
-        let distros: Option<Vec<String>> = serde_json::from_value(options["wslDistros"].clone()).unwrap();
+        let distros: Option<Vec<String>> =
+            serde_json::from_value(options["wslDistros"].clone()).unwrap();
         let hold = options["hold"].as_str().map(|name| {
             let mut holds = self.reap_holds.borrow_mut();
             let hold = holds.entry(name.to_owned());
@@ -536,7 +552,9 @@ impl Player {
                     self.host.tell(event.clone());
                 }
             }
-            "ends" => self.host.end_terminal(step.text(1), step.get(2), step.get(3)),
+            "ends" => self
+                .host
+                .end_terminal(step.text(1), step.get(2), step.get(3)),
             "gone" => {
                 let gone = step
                     .values()
@@ -558,16 +576,18 @@ impl Player {
             "signalled" => {
                 let signal = CancellationToken::new();
                 let answer = call(manager, step, 2, Some(signal.clone()));
-                self.aborts.borrow_mut().insert(step.text(1).to_owned(), signal);
+                self.aborts
+                    .borrow_mut()
+                    .insert(step.text(1).to_owned(), signal);
                 self.answered(step.text(2), answer);
             }
             "abort" => self.aborts.borrow()[step.text(1)].cancel(),
             "look" => {
                 let task_ids: Option<Vec<String>> = step.get(2);
                 let session_ids: Vec<String> = step.get(1);
-                let changes = self
-                    .looks
-                    .changes(manager, &session_ids, &task_ids.unwrap_or_default());
+                let changes =
+                    self.looks
+                        .changes(manager, &session_ids, &task_ids.unwrap_or_default());
                 self.fake.log.note(json!(["look", changes]));
             }
             "adopt" => self.adopt(step.get(1)),
@@ -577,7 +597,10 @@ impl Player {
                 self.reap_holds.borrow()[step.text(1)].settle(outcome);
             }
             "write" => Files::write(&*self.disk, step.text(1), step.text(2).as_bytes()).unwrap(),
-            "append" => self.disk.append(step.text(1), step.text(2).as_bytes()).unwrap(),
+            "append" => self
+                .disk
+                .append(step.text(1), step.text(2).as_bytes())
+                .unwrap(),
             "files" => self
                 .fake
                 .log
@@ -596,8 +619,12 @@ impl Player {
             "hold" => {
                 let held = match step.text(2) {
                     "subscribeDataTap" => Held::Tap(manager.tap_output(step.text(3))),
-                    "holdColumnSlot" => Held::Slot(manager.hold_column_slot(step.text(3), step.text(4))),
-                    "launchRetryReporter" => Held::Retry(manager.launch_retry_reporter(step.text(3))),
+                    "holdColumnSlot" => {
+                        Held::Slot(manager.hold_column_slot(step.text(3), step.text(4)))
+                    }
+                    "launchRetryReporter" => {
+                        Held::Retry(manager.launch_retry_reporter(step.text(3)))
+                    }
                     other => panic!("{other} cannot be taken back"),
                 };
                 self.held.borrow_mut().insert(step.text(1).to_owned(), held);
@@ -618,14 +645,22 @@ impl Player {
             "gate" => manager.set_queue_gate(Rc::new(PlayedGate(step.get(1)))),
             "open" => {
                 let tasks: Vec<String> = step.get(1);
-                manager.set_task_window_lookup(move |_, task_id| tasks.iter().any(|open| open == task_id));
+                manager.set_task_window_lookup(move |_, task_id| {
+                    tasks.iter().any(|open| open == task_id)
+                });
             }
             "approves" => {
                 let sessions: Vec<String> = step.get(1);
-                manager.set_plan_approval_lookup(move |id| sessions.iter().any(|approved| approved == id));
+                manager.set_plan_approval_lookup(move |id| {
+                    sessions.iter().any(|approved| approved == id)
+                });
             }
             "relay" => {
-                let relay = Rc::new(PlayedRelay::new(step.get(1), &self.fake.log, &self.fake.timers));
+                let relay = Rc::new(PlayedRelay::new(
+                    step.get(1),
+                    &self.fake.log,
+                    &self.fake.timers,
+                ));
                 *self.relay.borrow_mut() = Some(relay.clone());
                 manager.set_relay(relay);
             }
@@ -792,7 +827,10 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
                 && entry[1] == "step"
                 && matches!(entry[2].as_str(), Some("host" | "call"))
         };
-        assert!(played.iter().any(is_its_step), "{label}: no news at {came} ms");
+        assert!(
+            played.iter().any(is_its_step),
+            "{label}: no news at {came} ms"
+        );
     }
     for (index, (played, expected)) in played.iter().zip(&expected).enumerate() {
         let difference = first_difference(played, expected, "");
@@ -810,15 +848,21 @@ fn first_difference(played: &Value, expected: &Value, at: &str) -> Option<String
     match (played, expected) {
         (Value::Array(left), Value::Array(right)) if left.len() == right.len() => {
             let mut pairs = left.iter().zip(right).enumerate();
-            pairs.find_map(|(index, (left, right))| first_difference(left, right, &format!("{at}[{index}]")))
+            pairs.find_map(|(index, (left, right))| {
+                first_difference(left, right, &format!("{at}[{index}]"))
+            })
         }
         (Value::Object(left), Value::Object(right)) => {
             let names: IndexSet<&String> = left.keys().chain(right.keys()).collect();
             names
                 .into_iter()
                 .find_map(|name| match (left.get(name), right.get(name)) {
-                    (Some(left), Some(right)) => first_difference(left, right, &format!("{at}.{name}")),
-                    (left, right) => Some(format!("{at}.{name}: played {left:?}, recorded {right:?}")),
+                    (Some(left), Some(right)) => {
+                        first_difference(left, right, &format!("{at}.{name}"))
+                    }
+                    (left, right) => {
+                        Some(format!("{at}.{name}: played {left:?}, recorded {right:?}"))
+                    }
                 })
         }
         _ => (played != expected).then(|| format!("{at}: played {played}, recorded {expected}")),
@@ -831,7 +875,10 @@ impl Drop for ShownOnPanic {
     fn drop(&mut self) {
         let entries = self.0.take();
         for entry in &entries[entries.len().saturating_sub(6)..] {
-            println!("{}", entry.to_string().chars().take(400).collect::<String>());
+            println!(
+                "{}",
+                entry.to_string().chars().take(400).collect::<String>()
+            );
         }
     }
 }

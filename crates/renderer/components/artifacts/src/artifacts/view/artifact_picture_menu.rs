@@ -18,7 +18,10 @@ pub fn ArtifactPictureMenu(
     onclose: EventHandler<()>,
 ) -> Element {
     let element = use_element_ref();
-    let pointer = Pointer { x: menu.x, y: menu.y };
+    let pointer = Pointer {
+        x: menu.x,
+        y: menu.y,
+    };
     let mut corner = use_signal(|| (pointer.x, pointer.y));
     let place = use_callback({
         let element = element.clone();

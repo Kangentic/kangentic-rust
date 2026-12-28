@@ -92,7 +92,12 @@ struct FakeFiles {
 }
 
 impl FakeFiles {
-    fn answer<T: Send + 'static>(&self, name: &str, given: &[Value], result: T) -> Later<Result<T>> {
+    fn answer<T: Send + 'static>(
+        &self,
+        name: &str,
+        given: &[Value],
+        result: T,
+    ) -> Later<Result<T>> {
         let mut asked = vec![json!(name), json!(self.host_id)];
         asked.extend_from_slice(given);
         lock(&self.asked).push(Value::Array(asked));
@@ -237,7 +242,12 @@ impl LocalCli for FakeLaunch {
 
 /// Every call a place offers, once.
 async fn use_files(files: &place::PlaceFiles) -> Vec<Value> {
-    let at = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    let at = |names: &[&str]| {
+        names
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>()
+    };
     let read = files.read_file("/home/dev/a").await.unwrap();
     let request = place::JsonPatchRequest {
         path: "/home/dev/b".to_owned(),
@@ -276,9 +286,15 @@ async fn use_files(files: &place::PlaceFiles) -> Vec<Value> {
         keep_existing_mode: Some(true),
         ..write("/x", "c")
     };
-    let written = files.write_files(vec![whole, write("/y", "")]).await.unwrap();
+    let written = files
+        .write_files(vec![whole, write("/y", "")])
+        .await
+        .unwrap();
     let expect = IndexMap::from_iter([("/x".to_owned(), "c".to_owned())]);
-    let removed = files.remove_files(at(&["/x", "/y"]), Some(expect)).await.unwrap();
+    let removed = files
+        .remove_files(at(&["/x", "/y"]), Some(expect))
+        .await
+        .unwrap();
     let presence = files.path_presence(at(&["/x", "/y"])).await.unwrap();
     let command = place::HostCommandRequest {
         file: "claude".to_owned(),
@@ -344,9 +360,13 @@ async fn launch(fake: &Arc<FakeLaunch>, start: Start<'_>) -> Result<Value> {
         let Some(cli) = resolve_spawn_cli(resolver, &**fake, input).await? else {
             return Ok(Value::Null);
         };
-        let on_host = cli
-            .cli_target
-            .map(|target| if target.place().is_ssh() { "ssh" } else { "wsl" });
+        let on_host = cli.cli_target.map(|target| {
+            if target.place().is_ssh() {
+                "ssh"
+            } else {
+                "wsl"
+            }
+        });
         return Ok(json!({
             "cliPath": cli.cli_path, "onHost": on_host,
             "remote": cli.remote_launch.map(|launch| launch.remote), "version": cli.version,

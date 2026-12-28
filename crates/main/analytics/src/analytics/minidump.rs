@@ -130,7 +130,11 @@ impl<'a> Dump<'a> {
         let count = u64::from(count);
         let slack = i64::from(location.size) - 4 - (count * stride).cast_signed();
         if slack != 0 && slack != LIST_PADDING {
-            return Err(MinidumpError::Stride { what, slack, stride });
+            return Err(MinidumpError::Stride {
+                what,
+                slack,
+                stride,
+            });
         }
         let first = u64::from(location.start) + 4 + slack.cast_unsigned();
         Ok((0..count).map(move |index| first + index * stride))
@@ -164,7 +168,11 @@ impl<'a> Dump<'a> {
         records
             .map(|record| {
                 let name = self.number(record + MODULE_NAME_AT, STREAM)?;
-                let name = self.text(name, ["module name length", "a module name length"], MODULE_NAME)?;
+                let name = self.text(
+                    name,
+                    ["module name length", "a module name length"],
+                    MODULE_NAME,
+                )?;
                 Ok(decode_utf16(name))
             })
             .collect()
@@ -175,9 +183,13 @@ impl<'a> Dump<'a> {
         const DICTIONARY: &str = "the annotation dictionary";
         self.range(u64::from(location.start), u64::from(location.size), STREAM)?;
         if u64::from(location.size) < MINIMUM_CRASHPAD_INFO_BYTES {
-            return Err(MinidumpError::TooSmallToHold(STREAM, "its location descriptors"));
+            return Err(MinidumpError::TooSmallToHold(
+                STREAM,
+                "its location descriptors",
+            ));
         }
-        let dictionary = self.location(u64::from(location.start) + SIMPLE_ANNOTATIONS_AT, STREAM)?;
+        let dictionary =
+            self.location(u64::from(location.start) + SIMPLE_ANNOTATIONS_AT, STREAM)?;
         if dictionary.start == 0 || dictionary.size == 0 {
             return Ok(Vec::new());
         }

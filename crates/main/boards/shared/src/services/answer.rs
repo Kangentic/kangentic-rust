@@ -94,7 +94,9 @@ pub fn nested<'answer>(
 
 /// V8's own text, which a connect dialog can show.
 fn nothing(what: &str, key: &str) -> BoardError {
-    BoardError::unexpected_shape(format!("Cannot read properties of {what} (reading '{key}')"))
+    BoardError::unexpected_shape(format!(
+        "Cannot read properties of {what} (reading '{key}')"
+    ))
 }
 
 /// `value ?? []`, for a list the original goes through.

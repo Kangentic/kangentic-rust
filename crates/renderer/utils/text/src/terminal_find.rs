@@ -120,8 +120,9 @@ fn build_decorations(warning_color: &str, terminal_background: Option<&str>) -> 
     };
     let highlight = known(js::trim(warning_color), FALLBACK_HIGHLIGHT);
     let background = known(terminal_background.unwrap_or_default(), FALLBACK_BACKGROUND);
-    let fill =
-        |amount| blend_to_opaque_hex(&highlight, &background, amount).unwrap_or_else(|| highlight.clone());
+    let fill = |amount| {
+        blend_to_opaque_hex(&highlight, &background, amount).unwrap_or_else(|| highlight.clone())
+    };
     let (match_fill, active_fill) = (fill(MATCH_FILL), fill(ACTIVE_MATCH_FILL));
     FindDecorations {
         match_background: match_fill.clone(),
@@ -162,7 +163,10 @@ pub trait TerminalSearch {
 }
 
 /// Ends a search and drops its selection: the interrupt key copies while something is selected.
-pub fn clear_terminal_find(clear_selection: Option<impl FnOnce()>, search: Option<Box<dyn TerminalSearch>>) {
+pub fn clear_terminal_find(
+    clear_selection: Option<impl FnOnce()>,
+    search: Option<Box<dyn TerminalSearch>>,
+) {
     if let Some(search) = search {
         search.dispose();
     }

@@ -38,8 +38,9 @@ impl<Value: Default> CachedFiles<Value> {
 
     fn try_read(&self, files: &dyn Files, path: &str) -> io::Result<Arc<Value>> {
         let stat = files.stat(path)?;
-        let is_same =
-            |cached: &&Cached<Value>| cached.size == stat.size && cached.modified_ns == stat.modified_ns;
+        let is_same = |cached: &&Cached<Value>| {
+            cached.size == stat.size && cached.modified_ns == stat.modified_ns
+        };
         if let Some(cached) = lock(&self.by_path).get(path).filter(is_same) {
             return Ok(Arc::clone(&cached.value));
         }

@@ -4,7 +4,11 @@
 //! models are too large to commit, so a model that is not on this computer is skipped, and said so.
 //! They are read from the folder `scripts/smoke-dictation.mjs` keeps them in. The library is the
 //! app's own, from `node_modules`.
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -102,7 +106,10 @@ fn library() -> Option<Arc<dyn SpeechLibrary>> {
     )
     .unwrap();
     if !SherpaOnnx::is_in(&folder) {
-        say(&format!("SKIPPED: no speech library in {}", folder.display()));
+        say(&format!(
+            "SKIPPED: no speech library in {}",
+            folder.display()
+        ));
         return None;
     }
     Some(Arc::new(SherpaOnnx::new(folder)))
@@ -156,7 +163,11 @@ impl Run {
             .iter()
             .filter(|clip| !cache().join(&clip.clip).is_file());
         if let Some(clip) = missing.next() {
-            say(&format!("SKIPPED: {} is not in {}", clip.clip, cache().display()));
+            say(&format!(
+                "SKIPPED: {} is not in {}",
+                clip.clip,
+                cache().display()
+            ));
             return false;
         }
         self.model.is_here()
@@ -216,7 +227,11 @@ fn differences(run: &Run, frame_samples: usize, library: &Arc<dyn SpeechLibrary>
     let folder = cache().join(&run.model.folder);
     for (file, size) in &run.sizes {
         let actual = folder.join(file).metadata().unwrap().len();
-        assert_eq!(actual, *size, "{file} of {} is another model", run.model.folder);
+        assert_eq!(
+            actual, *size,
+            "{file} of {} is another model",
+            run.model.folder
+        );
     }
     let engine = run.model.engine(library);
     let mut different = Vec::new();

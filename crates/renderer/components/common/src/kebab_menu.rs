@@ -26,7 +26,8 @@ fn keep_in_window(popover: &HtmlElement) {
     // A margin is refused only when it is no text the browser knows.
     let _ = style.set_property("margin-top", "");
     let top = f64::from(popover.offset_top());
-    let overflow = top + f64::from(popover.offset_height()) - (page::window_size().1 - MENU_EDGE_GAP_PX);
+    let overflow =
+        top + f64::from(popover.offset_height()) - (page::window_size().1 - MENU_EDGE_GAP_PX);
     if overflow > 0.0 {
         let margin = overflow.min((top - MENU_EDGE_GAP_PX).max(0.0));
         let _ = style.set_property("margin-top", &format!("-{margin}px"));

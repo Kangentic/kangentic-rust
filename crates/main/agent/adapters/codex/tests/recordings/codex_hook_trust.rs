@@ -15,7 +15,9 @@ use kangentic_shared_types::SpawnHookTrust;
 use serde_json::{Value, json};
 
 use crate::fake_disk::FakeDisk;
-use crate::outside::{AppServers, Host, detection_of, failed, host_gone, host_printed, pretend_programs};
+use crate::outside::{
+    AppServers, Host, detection_of, failed, host_gone, host_printed, pretend_programs,
+};
 use crate::{Computer, target_named};
 
 const CODEX: &str = "/bin/codex";
@@ -43,7 +45,8 @@ pub fn listing_for(args: &[String]) -> Value {
 }
 
 fn has_extended_hooks(args: &[String]) -> bool {
-    args.iter().any(|arg| arg.starts_with("hooks.SubagentStart="))
+    args.iter()
+        .any(|arg| arg.starts_with("hooks.SubagentStart="))
 }
 
 /// What Codex says to one list of hooks.
@@ -78,7 +81,16 @@ fn checked_on(platform: Platform, says: impl Fn(bool) -> Says + Send + Sync + 's
         if method != "hooks/list" {
             return Vec::new();
         }
-        let server = Arc::clone(known.lock().unwrap().as_ref().unwrap().started().last().unwrap());
+        let server = Arc::clone(
+            known
+                .lock()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .started()
+                .last()
+                .unwrap(),
+        );
         let mut args = server.args.clone();
         if args.is_empty() {
             // cmd gets a script and its arguments as one line.
@@ -136,7 +148,10 @@ pub async fn others_go_on() {
 #[tokio::test(start_paused = true)]
 async fn asks_codex_in_a_scratch_home() {
     let checked = checked(|_| Says::Listed);
-    assert_eq!(checked.check.reading_for(CODEX).trust, SpawnHookTrust::Unread);
+    assert_eq!(
+        checked.check.reading_for(CODEX).trust,
+        SpawnHookTrust::Unread
+    );
     assert_eq!(checked.read().await, SpawnHookTrust::Confirmed);
     let server = &checked.servers.started()[0];
     let scratch = "/tmp/kangentic-codex-hooks-000001";
@@ -151,7 +166,10 @@ async fn asks_codex_in_a_scratch_home() {
         Some(&format!("{scratch}/home"))
     );
     let messages = server.messages();
-    assert_eq!(server.methods(), ["initialize", "initialized", "hooks/list"]);
+    assert_eq!(
+        server.methods(),
+        ["initialize", "initialized", "hooks/list"]
+    );
     assert_eq!(
         messages[2]["params"],
         json!({ "cwds": [format!("{scratch}/folder")] })
@@ -161,11 +179,19 @@ async fn asks_codex_in_a_scratch_home() {
         state.starts_with("hooks.state={") && state.contains("SubagentStart"),
         "{state}"
     );
-    assert_eq!(checked.check.reading_for(CODEX).hook_set, CodexHookSet::Extended);
+    assert_eq!(
+        checked.check.reading_for(CODEX).hook_set,
+        CodexHookSet::Extended
+    );
     assert!(server.is_stopped());
     others_go_on().await;
     assert_eq!(
-        checked.computer.disk.files().into_keys().collect::<Vec<_>>(),
+        checked
+            .computer
+            .disk
+            .files()
+            .into_keys()
+            .collect::<Vec<_>>(),
         [CODEX]
     );
 }
@@ -178,7 +204,10 @@ async fn reads_a_program_once_and_again_after_it_changed() {
     assert_eq!(checked.read().await, SpawnHookTrust::Confirmed);
     assert_eq!(checked.asked(), (1, 0));
     checked.computer.disk.put(CODEX, "codex 1.1");
-    assert_eq!(checked.check.reading_for(CODEX).trust, SpawnHookTrust::Stale);
+    assert_eq!(
+        checked.check.reading_for(CODEX).trust,
+        SpawnHookTrust::Stale
+    );
     assert_eq!(checked.check.reading_for(CODEX).state_override, None);
     assert_eq!(checked.read().await, SpawnHookTrust::Confirmed);
     assert_eq!(checked.asked(), (2, 0));
@@ -212,7 +241,10 @@ async fn answers_for_the_other_files_of_one_program() {
             .is_some()
     );
     assert_eq!(
-        checked.check.reading_for(r"C:\other\codex.ps1").state_override,
+        checked
+            .check
+            .reading_for(r"C:\other\codex.ps1")
+            .state_override,
         None
     );
     // Finding another of them is a new read.
@@ -227,10 +259,14 @@ async fn answers_for_the_other_files_of_one_program() {
 #[tokio::test(start_paused = true)]
 async fn falls_back_to_the_base_hooks() {
     for otherwise in [Says::Unlisted, Says::Error] {
-        let checked = checked(move |is_extended| if is_extended { otherwise } else { Says::Listed });
+        let checked =
+            checked(move |is_extended| if is_extended { otherwise } else { Says::Listed });
         assert_eq!(checked.read().await, SpawnHookTrust::Confirmed);
         assert_eq!(checked.asked(), (1, 1));
-        assert_eq!(checked.check.reading_for(CODEX).hook_set, CodexHookSet::Base);
+        assert_eq!(
+            checked.check.reading_for(CODEX).hook_set,
+            CodexHookSet::Base
+        );
         let state = checked.check.reading_for(CODEX).state_override.unwrap();
         assert!(!state.contains("SubagentStart"), "{state}");
     }
@@ -309,16 +345,25 @@ async fn asks_for_the_extended_hooks_again_after_their_read_failed() {
         checked.computer.clock.move_by(after);
         checked.check.start(CODEX, None);
         // The base hooks stay while the others are asked for.
-        assert_eq!(checked.check.reading_for(CODEX).trust, SpawnHookTrust::Confirmed);
+        assert_eq!(
+            checked.check.reading_for(CODEX).trust,
+            SpawnHookTrust::Confirmed
+        );
         others_go_on().await;
         (checked.asked(), checked.check.reading_for(CODEX).hook_set)
     };
     assert_eq!(checked.read().await, SpawnHookTrust::Confirmed);
-    assert_eq!(start_again(FIVE_MINUTES - 1).await, ((1, 1), CodexHookSet::Base));
+    assert_eq!(
+        start_again(FIVE_MINUTES - 1).await,
+        ((1, 1), CodexHookSet::Base)
+    );
     assert_eq!(start_again(1).await, ((2, 1), CodexHookSet::Base));
     // It failed again, so it waits again.
     *extended.lock().unwrap() = Says::Listed;
-    assert_eq!(start_again(FIVE_MINUTES - 1).await, ((2, 1), CodexHookSet::Base));
+    assert_eq!(
+        start_again(FIVE_MINUTES - 1).await,
+        ((2, 1), CodexHookSet::Base)
+    );
     assert_eq!(start_again(1).await, ((3, 1), CodexHookSet::Extended));
     assert!(
         checked
@@ -328,7 +373,10 @@ async fn asks_for_the_extended_hooks_again_after_their_read_failed() {
             .unwrap()
             .contains("SubagentStart")
     );
-    assert_eq!(start_again(FIVE_MINUTES).await, ((3, 1), CodexHookSet::Extended));
+    assert_eq!(
+        start_again(FIVE_MINUTES).await,
+        ((3, 1), CodexHookSet::Extended)
+    );
 }
 
 /// An answer without the extended hooks is an answer, so they are not asked for again.
@@ -353,7 +401,10 @@ async fn asks_no_more_for_extended_hooks_codex_does_not_list() {
         }
         let retries = usize::from(first == Says::Error);
         assert_eq!(checked.asked(), (1 + retries, 1), "{first:?}");
-        assert_eq!(checked.check.reading_for(CODEX).hook_set, CodexHookSet::Base);
+        assert_eq!(
+            checked.check.reading_for(CODEX).hook_set,
+            CodexHookSet::Base
+        );
     }
 }
 
@@ -364,7 +415,10 @@ async fn stops_waiting_at_the_bound() {
     let started = tokio::time::Instant::now();
     checked.check.settle(Duration::from_secs(2)).await;
     assert_eq!(started.elapsed(), Duration::from_secs(2));
-    assert_eq!(checked.check.reading_for(CODEX).trust, SpawnHookTrust::Unread);
+    assert_eq!(
+        checked.check.reading_for(CODEX).trust,
+        SpawnHookTrust::Unread
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -401,7 +455,10 @@ async fn asks_the_codex_in_a_distro_about_the_script() {
     checked.check.start(path, Some(read("1")));
     checked.check.settle(BOUND).await;
     // The file is behind the share, so its version stands for it.
-    assert_eq!(checked.check.reading_for(path).trust, SpawnHookTrust::Confirmed);
+    assert_eq!(
+        checked.check.reading_for(path).trust,
+        SpawnHookTrust::Confirmed
+    );
     checked.check.start(path, Some(read("1")));
     assert_eq!(checked.asked(), (1, 0));
     let server = &checked.servers.started()[0];
@@ -440,7 +497,9 @@ pub fn place_on(host: &Host) -> SshCliPlace {
 const HOST_SCRATCH: &str = "/tmp/kangentic-codex-hooks-a1B2c3";
 
 /// A host whose Codex `codex` answers for.
-fn host_with(codex: impl Fn(&HostCommandRequest) -> HostCommandResult + Send + Sync + 'static) -> Host {
+fn host_with(
+    codex: impl Fn(&HostCommandRequest) -> HostCommandResult + Send + Sync + 'static,
+) -> Host {
     Host::that_answers(move |request| {
         Ok(match request.file.as_str() {
             "sh" => host_printed(HOST_SCRATCH),
@@ -476,12 +535,21 @@ async fn asks_the_codex_of_a_host_once_for_each_version() {
         checked.check.reading_for_host("host-1").hook_set,
         CodexHookSet::Base
     );
-    assert_eq!(read_host(&checked, &host, "1").await, SpawnHookTrust::Confirmed);
+    assert_eq!(
+        read_host(&checked, &host, "1").await,
+        SpawnHookTrust::Confirmed
+    );
     assert_eq!(
         checked.check.reading_for_host("host-1").hook_set,
         CodexHookSet::Extended
     );
-    assert!(checked.check.reading_for_host("host-1").state_override.is_some());
+    assert!(
+        checked
+            .check
+            .reading_for_host("host-1")
+            .state_override
+            .is_some()
+    );
     let [make, ask, remove] = &host.asked()[..] else {
         panic!("{:?}", host.asked())
     };
@@ -524,7 +592,10 @@ async fn asks_the_codex_of_a_host_once_for_each_version() {
     assert_eq!(host.asked().len(), 3);
     read_host(&checked, &host, "2").await;
     assert_eq!(host.asked().len(), 6);
-    assert_eq!(checked.check.reading_for(CODEX).trust, SpawnHookTrust::Unread);
+    assert_eq!(
+        checked.check.reading_for(CODEX).trust,
+        SpawnHookTrust::Unread
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -536,8 +607,9 @@ async fn takes_only_a_whole_answer_from_a_host() {
             result
         })
     };
-    let unlisted =
-        |result: &mut HostCommandResult| result.stdout = json!({ "id": 2, "result": {} }).to_string();
+    let unlisted = |result: &mut HostCommandResult| {
+        result.stdout = json!({ "id": 2, "result": {} }).to_string()
+    };
     let cases: [(Host, SpawnHookTrust); 7] = [
         (
             failing(|result| result.error = Some("not started".to_owned())),
@@ -567,7 +639,10 @@ async fn takes_only_a_whole_answer_from_a_host() {
             SpawnHookTrust::ReadFailed,
         ),
         // It listed them all, so how it ended does not matter.
-        (failing(|result| result.code = None), SpawnHookTrust::Confirmed),
+        (
+            failing(|result| result.code = None),
+            SpawnHookTrust::Confirmed,
+        ),
     ];
     for (index, (host, state)) in cases.into_iter().enumerate() {
         assert_eq!(
@@ -588,7 +663,10 @@ async fn takes_only_a_whole_answer_from_a_host() {
             read_host(&checked(|_| Says::Nothing), &host, "1").await,
             SpawnHookTrust::ReadFailed
         );
-        assert!(host.asked().iter().all(|asked| asked.file == "sh"), "{scratch}");
+        assert!(
+            host.asked().iter().all(|asked| asked.file == "sh"),
+            "{scratch}"
+        );
     }
     // A folder that is named is no folder when making it failed.
     let failures: [fn(&mut HostCommandResult); 2] = [
@@ -647,7 +725,10 @@ async fn falls_back_to_the_base_hooks_on_a_host() {
         listed_on_host(request)
     });
     let checked = checked(|_| Says::Nothing);
-    assert_eq!(read_host(&checked, &host, "1").await, SpawnHookTrust::Confirmed);
+    assert_eq!(
+        read_host(&checked, &host, "1").await,
+        SpawnHookTrust::Confirmed
+    );
     assert_eq!(
         checked.check.reading_for_host("host-1").hook_set,
         CodexHookSet::Base

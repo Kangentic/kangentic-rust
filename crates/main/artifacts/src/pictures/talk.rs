@@ -12,7 +12,9 @@ use super::{DrawError, LabeledFrame, NotDrawn, Taken};
 use crate::error::{Result, failed};
 use crate::js::to_number;
 use crate::live_page::{LivePage, PageFrame, StillPage, frame_at, frame_below, within};
-use crate::motion_steps::{MotionStep, MotionStepMiss, StepMissReason, click_script, quoted, wheel_script};
+use crate::motion_steps::{
+    MotionStep, MotionStepMiss, StepMissReason, click_script, quoted, wheel_script,
+};
 use crate::picture_size::{
     PAGE_HEIGHT, PAGE_WIDTH, PictureCrop, PictureSize, StillPurpose, crop_on_page, picture_size,
 };
@@ -36,7 +38,8 @@ pub const VIDEOS_LOADED_SCRIPT: &str = include_str!("../scripts/videos-loaded.js
 const FRAMES_ON_PAGE_SCRIPT: &str = include_str!("../scripts/frames-on-page.js").trim_ascii_end();
 /// Where the element is that a selector finds on the board.
 const SELECTOR_BOX_SCRIPT: &str = include_str!("../scripts/selector-box.js").trim_ascii_end();
-const BOARD_ADDRESS_SCRIPT: &str = "document.querySelector('[data-still-board] iframe')?.src ?? null";
+const BOARD_ADDRESS_SCRIPT: &str =
+    "document.querySelector('[data-still-board] iframe')?.src ?? null";
 const PAGE_SIZE_SCRIPT: &str = "[window.innerWidth, window.innerHeight]";
 
 /// Waits until the page drew twice, or for `longest_ms`.
@@ -90,7 +93,8 @@ pub async fn board_drawn(page: &dyn LivePage, playing: bool) {
     }
     let longest = Instant::now() + BOARD_DRAWN_MAX;
     if let Some(frame) = &frame
-        && within(BOARD_DRAWN_MAX, frame.evaluate(BOARD_DRAWN_SCRIPT)).await == Some(Value::Bool(true))
+        && within(BOARD_DRAWN_MAX, frame.evaluate(BOARD_DRAWN_SCRIPT)).await
+            == Some(Value::Bool(true))
     {
         return;
     }
@@ -145,7 +149,9 @@ struct FrameOnPage {
 async fn selector_box(page: &dyn LivePage, selector: &str) -> Result<PictureCrop, DrawError> {
     let main = page.main_frame();
     let mut frames: Vec<FrameOnPage> = match main.evaluate(FRAMES_ON_PAGE_SCRIPT).await? {
-        Value::String(frames) => serde_json::from_str(&frames).map_err(|error| failed(&error.to_string()))?,
+        Value::String(frames) => {
+            serde_json::from_str(&frames).map_err(|error| failed(&error.to_string()))?
+        }
         _ => Vec::new(),
     };
     frames.retain(|frame| frame.shown > 0.0);

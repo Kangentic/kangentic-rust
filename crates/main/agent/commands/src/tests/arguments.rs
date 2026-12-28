@@ -11,7 +11,8 @@ use crate::automations::read_condition_param;
 #[test]
 fn members_are_read_in_the_order_of_javascript() {
     let condition = json!({ "text": { "b": 1, "2": 1 } });
-    let refusal = read_condition_param(Some(&condition), None, AutomationTrigger::TurnEnd).unwrap_err();
+    let refusal =
+        read_condition_param(Some(&condition), None, AutomationTrigger::TurnEnd).unwrap_err();
     assert!(
         refusal.starts_with("condition.text has an unknown key \"2\""),
         "{refusal}"
@@ -61,7 +62,10 @@ fn a_profile_javascript_fails_on_is_not_saved() {
         ),
         ("list_board_profiles", json!({})),
     ]);
-    assert_eq!(answers[0], json!("Cannot convert undefined or null to object"));
+    assert_eq!(
+        answers[0],
+        json!("Cannot convert undefined or null to object")
+    );
     assert_eq!(answers[1]["data"], json!([]));
     assert_eq!(answers[3], json!("newName.trim is not a function"));
     let profile = &answers[4]["data"][0];

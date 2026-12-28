@@ -141,7 +141,9 @@ async fn paste_into_agent<Host: PromptSendHost>(
         Ok(()) => Ok(BoardPromptSendResult {
             outcome: BoardPromptSendResultOutcome::Sent,
         }),
-        Err(PasteFailure::Submit { message, cause }) => Err(RefusalError::with_cause(message, cause).into()),
+        Err(PasteFailure::Submit { message, cause }) => {
+            Err(RefusalError::with_cause(message, cause).into())
+        }
         Err(PasteFailure::Other(failure)) => Err(PromptSendError::Failed(failure)),
     }
 }
@@ -158,17 +160,22 @@ pub async fn send_board_prompt_to_task<Host: PromptSendHost>(
 ) -> Result<BoardPromptSendResult, PromptSendError<Host::Failure>> {
     let context = host.project_context(project_id);
     let filled = |text: Option<String>| text.filter(|text| !text.is_empty());
-    let (Some(project_id), Some(project_path)) = (filled(context.project_id), filled(context.project_path))
+    let (Some(project_id), Some(project_path)) =
+        (filled(context.project_id), filled(context.project_path))
     else {
         return Err(refused("No project is open").into());
     };
-    let message = resolve_saved_prompt_message(host, &project_path, Some(prompt_id), host.locale())?;
+    let message =
+        resolve_saved_prompt_message(host, &project_path, Some(prompt_id), host.locale())?;
     let task = host
         .task(&project_id, task_id)
         .map_err(PromptSendError::Failed)?
         .ok_or_else(|| refused("Task not found"))?;
     match host.send_target(task_id) {
-        TaskSendTarget::Hold { session_id, outcome } => {
+        TaskSendTarget::Hold {
+            session_id,
+            outcome,
+        } => {
             let prompt = HeldPrompt {
                 project_id: &project_id,
                 task_id,
@@ -209,7 +216,14 @@ pub async fn send_board_prompt_to_command_terminal<Host: PromptSendHost>(
     };
     let message = resolve_saved_prompt_message(host, &project_path, prompt_id, host.locale())?;
     if !host.is_agent_ready(&session_id) {
-        return Err(refused("That Command Terminal is still starting. Try again in a moment.").into());
+        return Err(
+            refused("That Command Terminal is still starting. Try again in a moment.").into(),
+        );
     }
-    paste_into_agent(host, &session_id, &interpolate_prompt_without_task(&message)).await
+    paste_into_agent(
+        host,
+        &session_id,
+        &interpolate_prompt_without_task(&message),
+    )
+    .await
 }

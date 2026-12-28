@@ -12,8 +12,8 @@ use kangentic_browser_sessions::lanes::{self, ArtifactStill, LaneManager, OneSho
 
 use crate::error::{ArtifactError, Result, failed};
 use crate::live_page::{
-    LivePage, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, SnapshotWork, StillPage,
-    StillPages, StillWork,
+    LivePage, PageFiles, PageFrame, SnapshotPage, SnapshotPages, SnapshotRequest, SnapshotWork,
+    StillPage, StillPages, StillWork,
 };
 use crate::picture_size::{PictureCrop, PictureSize};
 
@@ -53,23 +53,34 @@ const DEVELOPER_TOOLS_REFUSED: &str = "The page refused its developer tools";
 
 #[async_trait]
 impl StillPages for HiddenPages {
-    async fn with_still_page(&self, url: &str, size: PictureSize, work: StillWork<'_>) -> Result<()> {
+    async fn with_still_page(
+        &self,
+        url: &str,
+        size: PictureSize,
+        work: StillWork<'_>,
+    ) -> Result<()> {
         let input = ArtifactStill {
             url: url.to_owned(),
             size: viewport(size),
         };
-        let used = self.lanes.with_artifact_still_page(input, |still| async move {
-            let page = OpenedPage::new(Arc::clone(&still.guest), still).map_err(NotOpened)?;
-            work(Arc::new(page)).await;
-            Ok(())
-        });
+        let used = self
+            .lanes
+            .with_artifact_still_page(input, |still| async move {
+                let page = OpenedPage::new(Arc::clone(&still.guest), still).map_err(NotOpened)?;
+                work(Arc::new(page)).await;
+                Ok(())
+            });
         used.await.map_err(|NotOpened(error)| error)
     }
 }
 
 #[async_trait]
 impl SnapshotPages for HiddenPages {
-    async fn with_snapshot_page(&self, request: SnapshotRequest, work: SnapshotWork<'_>) -> Result<()> {
+    async fn with_snapshot_page(
+        &self,
+        request: SnapshotRequest,
+        work: SnapshotWork<'_>,
+    ) -> Result<()> {
         let input = lanes::SnapshotPage {
             project_id: request.project_id,
             owner_key: request.owner_key,
@@ -79,7 +90,9 @@ impl SnapshotPages for HiddenPages {
             let page = OpenedPage::new(Arc::clone(&guest), Signed).map_err(NotOpened)?;
             // The driver lets go of every frame it did not ask for, unless the page is slowed down. This counts
             // as slowed and has no limit in it.
-            let keeps_frames = guest.driver.set_network_conditions(Some(NO_NETWORK_CONDITIONS));
+            let keeps_frames = guest
+                .driver
+                .set_network_conditions(Some(NO_NETWORK_CONDITIONS));
             if !keeps_frames.await {
                 return Err(NotOpened(failed(DEVELOPER_TOOLS_REFUSED)));
             }
@@ -154,6 +167,8 @@ impl StillPage for OpenedPage<lanes::StillPage> {
 
 impl SnapshotPage for OpenedPage<Signed> {
     fn files(&self) -> Arc<dyn PageFiles> {
-        Arc::new(DriverFiles::new(Arc::<dyn GuestPage>::clone(&self.guest.page)))
+        Arc::new(DriverFiles::new(Arc::<dyn GuestPage>::clone(
+            &self.guest.page,
+        )))
     }
 }

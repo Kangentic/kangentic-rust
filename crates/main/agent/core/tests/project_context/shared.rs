@@ -22,7 +22,10 @@ fn a_project_has_its_own_priorities_and_the_users_servers_and_ports() {
     let asked = Rc::clone(&asked_for_ports);
     let app = ContextApp {
         priority_levels: Some(Arc::new(|project_id| {
-            Ok(Some(vec!["Later".to_owned(), format!("Now in {project_id}")]))
+            Ok(Some(vec![
+                "Later".to_owned(),
+                format!("Now in {project_id}"),
+            ]))
         })),
         issue_link_servers: Rc::new(move || of_user.clone()),
         port_forwards: Rc::new(move || {

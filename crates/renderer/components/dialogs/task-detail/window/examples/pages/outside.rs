@@ -46,7 +46,12 @@ impl Outside for PageOutside {
         self.scene.failure_toast_fields(error, reason_fallback)
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+    ) {
         self.scene.report_renderer_failure(area, operation, error);
     }
 
@@ -84,7 +89,11 @@ impl Outside for PageOutside {
         self.page.use_suggestion_menu(options)
     }
 
-    fn pr_state_label(&self, state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> String {
+    fn pr_state_label(
+        &self,
+        state: Option<PRState>,
+        readiness: Option<PRMergeReadiness>,
+    ) -> String {
         self.page.pr_state_label(state, readiness)
     }
 

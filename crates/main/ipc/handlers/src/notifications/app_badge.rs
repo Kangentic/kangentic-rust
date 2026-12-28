@@ -120,15 +120,24 @@ impl AppBadge {
         let sessions = self.parts.sessions.list();
         let design_agent_works = tasks_with_working_design_agent(&sessions, &activity);
         let waiting = sessions.iter().filter(|session| {
-            let of_workflow = session.workflow_id.iter().flatten().any(|id| !id.is_empty());
-            if session.status != SessionStatus::Running || of_workflow || is_design_agent_session(*session) {
+            let of_workflow = session
+                .workflow_id
+                .iter()
+                .flatten()
+                .any(|id| !id.is_empty());
+            if session.status != SessionStatus::Running
+                || of_workflow
+                || is_design_agent_session(*session)
+            {
                 return false;
             }
             let state = activity.get(&session.id).copied();
             if state != Some(ActivityState::Idle) {
                 return requires_user_interaction(state);
             }
-            if design_agent_works.contains(&session.task_id) || (self.parts.is_in_own_call)(&session.id) {
+            if design_agent_works.contains(&session.task_id)
+                || (self.parts.is_in_own_call)(&session.id)
+            {
                 return false;
             }
             let reason = self.parts.sessions.activity_reason(&session.id);
@@ -166,6 +175,8 @@ impl fmt::Debug for AppBadge {
 
 impl fmt::Debug for AppBadgeParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppBadgeParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppBadgeParts")
+            .finish_non_exhaustive()
     }
 }

@@ -93,7 +93,8 @@ fn resolve_session(params: Params<'_>, context: &CommandContext) -> Result<Sessi
         if let Some(row) = row.optional()? {
             return Ok(row);
         }
-        let session = find_design_agent_session_record(&database, agents, session_id, context.project_path());
+        let session =
+            find_design_agent_session_record(&database, agents, session_id, context.project_path());
         return match session.map_err(failed)? {
             Some(session) => Ok(session.into()),
             None => decline(format!("Session \"{session_id}\" not found")),
@@ -107,27 +108,35 @@ fn resolve_session(params: Params<'_>, context: &CommandContext) -> Result<Sessi
     let Some(task) = resolve_task(&context.tasks(&database), task_id)? else {
         return decline(format!("Task \"{task_id}\" not found"));
     };
-    let of_design_agent = design_agent_session_records(&database, agents, &task.id, context.project_path());
+    let of_design_agent =
+        design_agent_session_records(&database, agents, &task.id, context.project_path());
     let of_design_agent = of_design_agent.map_err(failed)?;
     let has_design_agent = !of_design_agent.is_empty();
     let rows: Vec<SessionRow> = if wants_design_agent {
         of_design_agent.into_iter().map(SessionRow::from).collect()
     } else {
-        let sql = format!("SELECT {COLUMNS} FROM sessions WHERE task_id = ? ORDER BY started_at DESC");
+        let sql =
+            format!("SELECT {COLUMNS} FROM sessions WHERE task_id = ? ORDER BY started_at DESC");
         let mut statement = database.prepare(&sql)?;
         let rows = statement.query_map([&task.id], SessionRow::read)?;
         rows.collect::<rusqlite::Result<_>>()?
     };
     if rows.is_empty() {
         if wants_design_agent {
-            return decline(format!("Task \"{}\"'s Design agent has not run yet", task.title));
+            return decline(format!(
+                "Task \"{}\"'s Design agent has not run yet",
+                task.title
+            ));
         }
         let hint = if has_design_agent {
             ". Its Design agent has one: pass agent \"design\""
         } else {
             ""
         };
-        return decline(format!("No sessions found for task \"{}\"{hint}", task.title));
+        return decline(format!(
+            "No sessions found for task \"{}\"{hint}",
+            task.title
+        ));
     }
     let index = params.given("sessionIndex").and_then(Value::as_f64);
     let index = Number::new(index.unwrap_or(0.0));
@@ -184,9 +193,15 @@ async fn describe_files(
 }
 
 /// `locateNativeSessionFile`: the file in which the agent keeps the conversation itself.
-async fn native_session_file(session: &SessionRow, context: &CommandContext) -> Result<Option<String>> {
+async fn native_session_file(
+    session: &SessionRow,
+    context: &CommandContext,
+) -> Result<Option<String>> {
     let histories = &context.app.histories;
-    let agent_session_id = session.agent_session_id.as_ref().filter(|id| !id.is_empty());
+    let agent_session_id = session
+        .agent_session_id
+        .as_ref()
+        .filter(|id| !id.is_empty());
     let Some(agent_session_id) = agent_session_id else {
         return Ok(None);
     };
@@ -199,7 +214,9 @@ async fn native_session_file(session: &SessionRow, context: &CommandContext) -> 
         place: place_of_record(session.cli_target.as_deref()),
         reported_path: session.transcript_path.clone(),
     };
-    let path = histories.locate(&session.session_type, &conversation).await?;
+    let path = histories
+        .locate(&session.session_type, &conversation)
+        .await?;
     Ok(path.filter(|path| !path.is_empty()))
 }
 
@@ -322,7 +339,11 @@ pub(crate) async fn get_session_events(
     let tail = number("tail").unwrap_or(DEFAULT_TAIL).clamp(1.0, MAX_TAIL);
     let since = number("since");
     let types = params.given("eventTypes").and_then(Value::as_array);
-    let types: HashSet<&str> = types.into_iter().flatten().filter_map(Value::as_str).collect();
+    let types: HashSet<&str> = types
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
     let read = read_bounded_tail(files, &path, MAX_EVENTS_READ_BYTES.into()).await;
     let read = read.map_err(|error| CommandError::App(error.message.into()))?;
     let is_wanted = |event: &Value| {

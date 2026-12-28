@@ -10,8 +10,8 @@ use kangentic_port_fixtures::load;
 use kangentic_remote_link::Millis;
 use kangentic_remote_link::protocol::frame_codec::{encode_frame, frame_kind};
 use kangentic_remote_link::protocol::resume_endpoint::{
-    ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, LinkStream, PeerHello, ProtocolRange,
-    ResumeEndpoint, Role,
+    ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, LinkStream, PeerHello,
+    ProtocolRange, ResumeEndpoint, Role,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -167,12 +167,16 @@ impl Side {
         let defaults = EndpointLimits::default();
         let limits = options.limits;
         let limits = EndpointLimits {
-            retain_limit_bytes: limits.retain_limit_bytes.unwrap_or(defaults.retain_limit_bytes),
+            retain_limit_bytes: limits
+                .retain_limit_bytes
+                .unwrap_or(defaults.retain_limit_bytes),
             ack_every_bytes: limits.ack_every_bytes.unwrap_or(defaults.ack_every_bytes),
             ack_interval_ms: limits.ack_interval_ms.unwrap_or(defaults.ack_interval_ms),
             heartbeat_ms: limits.heartbeat_ms.unwrap_or(defaults.heartbeat_ms),
             dead_after_ms: limits.dead_after_ms.unwrap_or(defaults.dead_after_ms),
-            max_writable_bytes: limits.max_writable_bytes.unwrap_or(defaults.max_writable_bytes),
+            max_writable_bytes: limits
+                .max_writable_bytes
+                .unwrap_or(defaults.max_writable_bytes),
         };
         let protocol = options.protocol.unwrap_or(Range { min: 1, max: 1 });
         let named = || Map::from_iter([("name".to_owned(), Value::from(name))]);
@@ -203,7 +207,9 @@ impl Side {
             let told = match event {
                 Event::Message { json, raw } => {
                     if let Some(ask) = json.as_ref().and_then(|json| json.get("ask")) {
-                        self.endpoint.send(&json!({ "answer": ask }), &[], now).unwrap();
+                        self.endpoint
+                            .send(&json!({ "answer": ask }), &[], now)
+                            .unwrap();
                     }
                     let raw = format!("+{} #{:x}", raw.len(), crc32fast::hash(&raw));
                     match json {
@@ -263,7 +269,10 @@ struct End {
 }
 
 enum Timer {
-    Tick { side: String, connection: ConnectionId },
+    Tick {
+        side: String,
+        connection: ConnectionId,
+    },
     Destroy(FakeStream),
 }
 
@@ -398,11 +407,16 @@ impl World {
                     }
                 }
                 for name in &names {
-                    let Some(other) = other_of(name) else { continue };
-                    let is_closed = |name: &String| self.wires[index][name].stream.with(|pipe| pipe.closed);
+                    let Some(other) = other_of(name) else {
+                        continue;
+                    };
+                    let is_closed =
+                        |name: &String| self.wires[index][name].stream.with(|pipe| pipe.closed);
                     if is_closed(name) && !is_closed(other) {
                         moved = true;
-                        self.wires[index][other].stream.with(|pipe| pipe.closed = true);
+                        self.wires[index][other]
+                            .stream
+                            .with(|pipe| pipe.closed = true);
                         let connection = self.wires[index][other].connection;
                         self.side(other, |endpoint, _| endpoint.stream_closed(connection));
                     }
@@ -420,7 +434,9 @@ impl World {
                 fill,
             } => {
                 let raw = vec![fill.unwrap_or_default(); bytes.unwrap_or_default()];
-                self.side(&side, |endpoint, now| endpoint.send(&json, &raw, now).unwrap());
+                self.side(&side, |endpoint, now| {
+                    endpoint.send(&json, &raw, now).unwrap()
+                });
             }
             Step::Connect { first, second } => {
                 self.wires.push(IndexMap::new());
@@ -470,8 +486,12 @@ impl World {
                 });
             }
             Step::Advance { ms } => self.advance(ms),
-            Step::Detach { side, reason } => self.side(&side, |endpoint, _| endpoint.detach(&reason)),
-            Step::BeginNewStream { side } => self.side(&side, |endpoint, _| endpoint.begin_new_stream()),
+            Step::Detach { side, reason } => {
+                self.side(&side, |endpoint, _| endpoint.detach(&reason))
+            }
+            Step::BeginNewStream { side } => {
+                self.side(&side, |endpoint, _| endpoint.begin_new_stream())
+            }
             Step::Stats { side } => {
                 let side = &mut self.sides[&side];
                 let stats = side.endpoint.stats();
@@ -500,7 +520,12 @@ impl World {
             .iter()
             .map(|wire| {
                 wire.iter()
-                    .map(|(name, end)| (name.clone(), end.stream.with(|pipe| pipe.written.clone()).into()))
+                    .map(|(name, end)| {
+                        (
+                            name.clone(),
+                            end.stream.with(|pipe| pipe.written.clone()).into(),
+                        )
+                    })
                     .collect::<Map<String, Value>>()
                     .into()
             })

@@ -43,8 +43,8 @@ use kangentic_port_fixtures::load;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_domain::sessions::is_shell_pane_session;
 use kangentic_shared_types::{
-    ActivityState, AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock, Project, Session,
-    SessionStatus, Task,
+    ActivityState, AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock, Project,
+    Session, SessionStatus, Task,
 };
 use parking_lot::ReentrantMutex;
 use rusqlite::types::{Value as Cell, ValueRef};
@@ -61,19 +61,21 @@ use super::agents::{delivery_of, drafts_of};
 use super::play::failure_of;
 use super::{Answer, NoTelemetry, ScriptedGit};
 use crate::agent_delivery::AgentDelivery;
-use crate::git_actions::action_target::{GitActionError, GitActionSessions, GitActions, GitActionsParts};
+use crate::git_actions::action_target::{
+    GitActionError, GitActionSessions, GitActions, GitActionsParts,
+};
 use crate::git_actions::actions::GitActionsReporter;
 use crate::git_actions::draft_text::DraftWriter;
 use crate::linking::{
-    LinkPrOptions, OnLinked, PrLinkRequest, PrLinkResult, PrLinks, PrLinksParts, ProjectContext, TaskLock,
-    TaskLocks,
+    LinkPrOptions, OnLinked, PrLinkRequest, PrLinkResult, PrLinks, PrLinksParts, ProjectContext,
+    TaskLock, TaskLocks,
 };
 use crate::refresh_scheduler::PrRefreshScheduler;
 use crate::registry::{PullRequestRegistry, WorktreePullRequests};
 use crate::report::PrReporter;
 use crate::shared::connector::{
-    DetectedPr, PrConnector, PrCreateInput, PrCreated, PrLookupCaller, PrResolveOptions, ResolvedPr,
-    Supported,
+    DetectedPr, PrConnector, PrCreateInput, PrCreated, PrLookupCaller, PrResolveOptions,
+    ResolvedPr, Supported,
 };
 use crate::shared::errors::PrError;
 use crate::shared::remotes::{GitRemote, Remotes};
@@ -253,7 +255,9 @@ impl BoardWorld {
         if !rows.is_empty() {
             self.run_sql(&format!("DELETE FROM {table}"));
         }
-        rows.into_iter().map(|row| row.into_values().collect()).collect()
+        rows.into_iter()
+            .map(|row| row.into_values().collect())
+            .collect()
     }
 
     fn run_sql(&self, sql: &str) {
@@ -266,9 +270,13 @@ impl BoardWorld {
         let database = self.database("p").unwrap();
         let connection = database.lock();
         connection.execute_batch("DELETE FROM swimlanes").unwrap();
-        for (position, (id, role)) in [("todo", Some("todo")), ("doing", None), ("done", Some("done"))]
-            .into_iter()
-            .enumerate()
+        for (position, (id, role)) in [
+            ("todo", Some("todo")),
+            ("doing", None),
+            ("done", Some("done")),
+        ]
+        .into_iter()
+        .enumerate()
         {
             let sql = "INSERT INTO swimlanes (id, name, role, position, created_at) VALUES (?, ?, ?, ?, 't')";
             connection
@@ -288,7 +296,10 @@ impl BoardWorld {
             row.extend(task);
             let columns: Vec<&str> = row.keys().map(String::as_str).collect();
             let marks = vec!["?"; columns.len()].join(", ");
-            let sql = format!("INSERT INTO tasks ({}) VALUES ({marks})", columns.join(", "));
+            let sql = format!(
+                "INSERT INTO tasks ({}) VALUES ({marks})",
+                columns.join(", ")
+            );
             let cells = row.values().map(|value| match value {
                 Value::Null => Cell::Null,
                 Value::String(text) => Cell::Text(text.clone()),
@@ -363,7 +374,9 @@ impl BoardWorld {
             return Answer::printed(&lines.collect::<String>());
         }
         let line = match line.split_once(" -F ") {
-            Some((command, file)) => format!("{command} -F <{}>", fs::read_to_string(file).unwrap()),
+            Some((command, file)) => {
+                format!("{command} -F <{}>", fs::read_to_string(file).unwrap())
+            }
             None => line.to_owned(),
         };
         let reply = match self.reply_to(folder, &line) {
@@ -394,7 +407,9 @@ impl BoardWorld {
         let mut printed = Vec::new();
         for line in ["git rev-parse --abbrev-ref HEAD", "git rev-parse HEAD"] {
             match self.git_answer(folder, line) {
-                Answer::Ends { code: 0, stdout, .. } => printed.push(stdout.trim().to_owned()),
+                Answer::Ends {
+                    code: 0, stdout, ..
+                } => printed.push(stdout.trim().to_owned()),
                 failed => return failed,
             }
         }
@@ -440,10 +455,14 @@ impl BoardWorld {
             return None;
         }
         Some(Box::pin(async move {
-            let caller = options.lookup_caller.map_or("nobody", PrLookupCaller::as_str);
+            let caller = options
+                .lookup_caller
+                .map_or("nobody", PrLookupCaller::as_str);
             let is_bypassing = options.bypass_counts_as_ready == Some(true);
             let bypassing = if is_bypassing { " bypassing" } else { "" };
-            let reply = self.answer(format!("{line} for {caller}{bypassing}")).await?;
+            let reply = self
+                .answer(format!("{line} for {caller}{bypassing}"))
+                .await?;
             let part = |name: &str| reply.get(name).cloned();
             let Some(number) = part("number") else {
                 return Ok(None);
@@ -506,7 +525,8 @@ impl PrConnector for Platform {
             let digits = text[after..].bytes().take_while(u8::is_ascii_digit).count();
             let url = &text[..after + digits];
             let (repository, number) = pull_of(url)?;
-            let is_name = |character: char| character.is_ascii_alphanumeric() || "_/-".contains(character);
+            let is_name =
+                |character: char| character.is_ascii_alphanumeric() || "_/-".contains(character);
             repository.chars().all(is_name).then(|| DetectedPr {
                 url: url.to_owned(),
                 number: Number::from(number),
@@ -520,7 +540,11 @@ impl PrConnector for Platform {
     }
 
     fn remote_repository(&self, remote_url: &str) -> Option<Option<String>> {
-        let lacks = self.0.lacks.iter().any(|lacking| lacking == "remoteRepository");
+        let lacks = self
+            .0
+            .lacks
+            .iter()
+            .any(|lacking| lacking == "remoteRepository");
         (!lacks).then(|| repository_before(remote_url, ".git").map(str::to_owned))
     }
 
@@ -606,9 +630,14 @@ impl PrConnector for Platform {
         check: &'call PRCheck,
         max_units: usize,
     ) -> Supported<'call, Option<String>> {
-        let line = format!("{repo_cwd}> log of {} of {pr_number} up to {max_units}", check.id);
+        let line = format!(
+            "{repo_cwd}> log of {} of {pr_number} up to {max_units}",
+            check.id
+        );
         Some(Box::pin(async move {
-            Ok(self.0.answer(line).await?["log"].as_str().map(str::to_owned))
+            Ok(self.0.answer(line).await?["log"]
+                .as_str()
+                .map(str::to_owned))
         }))
     }
 
@@ -624,16 +653,21 @@ impl PrConnector for Platform {
             body,
             draft,
         } = input;
-        let input = json!({ "head": head, "base": base, "title": title, "body": body, "draft": draft });
-        self.0.has("createPullRequest").then(|| -> BoxFuture<'call, _> {
-            Box::pin(async move {
-                let number = self.0.answer(format!("{repo_cwd}> create {input}")).await?["number"].clone();
-                Ok(PrCreated {
-                    url: format!("https://git.test/team/app/pull/{number}"),
-                    number: read(number),
+        let input =
+            json!({ "head": head, "base": base, "title": title, "body": body, "draft": draft });
+        self.0
+            .has("createPullRequest")
+            .then(|| -> BoxFuture<'call, _> {
+                Box::pin(async move {
+                    let number =
+                        self.0.answer(format!("{repo_cwd}> create {input}")).await?["number"]
+                            .clone();
+                    Ok(PrCreated {
+                        url: format!("https://git.test/team/app/pull/{number}"),
+                        number: read(number),
+                    })
                 })
             })
-        })
     }
 
     fn create_blocked_reason<'call>(
@@ -648,7 +682,10 @@ impl PrConnector for Platform {
 }
 
 impl Remotes for BoardWorld {
-    fn read_remotes<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Arc<[GitRemote]>>> {
+    fn read_remotes<'call>(
+        &'call self,
+        _repo_cwd: &'call str,
+    ) -> BoxFuture<'call, Option<Arc<[GitRemote]>>> {
         Box::pin(async { Some(super::remotes_of(self.remotes.as_ref()?)) })
     }
 }
@@ -677,7 +714,11 @@ impl ProjectDatabases for BoardWorld {
         Ok(())
     }
 
-    fn with_project(&self, project_id: &str, work: &mut dyn FnMut(&Connection)) -> Result<(), ArtifactError> {
+    fn with_project(
+        &self,
+        project_id: &str,
+        work: &mut dyn FnMut(&Connection),
+    ) -> Result<(), ArtifactError> {
         if project_id == "broken" {
             return Err(Caught::named("Error", "no database").into());
         }
@@ -755,12 +796,15 @@ impl GitActionSessions for BoardWorld {
     }
 
     fn command_cwd(&self, session_id: &str) -> Option<String> {
-        self.session(session_id)["commandCwd"].as_str().map(str::to_owned)
+        self.session(session_id)["commandCwd"]
+            .as_str()
+            .map(str::to_owned)
     }
 
     fn live_session_of_task(&self, task_id: &str) -> Option<String> {
         let sessions = self.sessions.lock().unwrap();
-        let is_live = |session: &&Value| session["status"] == "running" || session["status"] == "queued";
+        let is_live =
+            |session: &&Value| session["status"] == "running" || session["status"] == "queued";
         let mut live = sessions.iter().filter(is_live);
         let session = live.find(|session| session["taskId"] == task_id)?;
         Some(session["id"].as_str().unwrap().to_owned())
@@ -769,11 +813,15 @@ impl GitActionSessions for BoardWorld {
     fn has_live_session_in(&self, directory: &str) -> bool {
         let is_occupant = |session: Session| {
             let is_of_workflow = session.workflow_id.as_ref().and_then(Option::as_deref);
-            matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
-                && is_of_workflow.is_none_or(str::is_empty)
+            matches!(
+                session.status,
+                SessionStatus::Running | SessionStatus::Queued
+            ) && is_of_workflow.is_none_or(str::is_empty)
                 && !is_shell_pane_session(&session)
                 && !session.cwd.is_empty()
-                && System::current().relative(&session.cwd, directory).is_empty()
+                && System::current()
+                    .relative(&session.cwd, directory)
+                    .is_empty()
         };
         self.list().into_iter().any(is_occupant)
     }
@@ -783,7 +831,11 @@ impl GitActionSessions for BoardWorld {
 struct Unreached;
 
 impl DirectoryMoves for Unreached {
-    fn rename_with_retry<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, Result<(), DiskError>> {
+    fn rename_with_retry<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> BoxFuture<'a, Result<(), DiskError>> {
         panic!("nothing here moves a folder")
     }
 
@@ -858,7 +910,8 @@ impl Announcements for BoardWorld {
     }
 
     fn board_changed(&self, event: BoardChanged) {
-        let event = json!({ "projectId": event.project_id, "change": event.change, "ids": event.ids });
+        let event =
+            json!({ "projectId": event.project_id, "change": event.change, "ids": event.ids });
         self.note(format!("changed {event}"));
     }
 }
@@ -941,8 +994,11 @@ impl Subscriber for Log {
             _ => "info",
         };
         let project = current_project_log().map(|project| format!(" {}", project.name));
-        self.0
-            .note(format!("{level}{}: {}", project.unwrap_or_default(), message.0));
+        self.0.note(format!(
+            "{level}{}: {}",
+            project.unwrap_or_default(),
+            message.0
+        ));
     }
 
     fn enter(&self, _span: &span::Id) {}
@@ -1088,15 +1144,24 @@ impl Player {
         let resolved = actions.resolve_git_target(read(given[0].clone()), None)?;
         let input = given.get(1).cloned().unwrap_or_default();
         Ok(json!(match step {
-            "commit" => actions.commit_target(agents, &resolved, &read(input)).await?,
+            "commit" =>
+                actions
+                    .commit_target(agents, &resolved, &read(input))
+                    .await?,
             "push" => actions.push_target(agents, &resolved).await?,
-            "pull" => actions.pull_pull_request_for_target(agents, &resolved).await?,
+            "pull" =>
+                actions
+                    .pull_pull_request_for_target(agents, &resolved)
+                    .await?,
             "create" => {
                 let input = read(input);
                 let creating = actions.create_pull_request_for_target(agents, &resolved, &input);
                 creating.await?
             }
-            _ => return Ok(json!(self.drafts.draft_git_text(&resolved, &read(input)).await?)),
+            _ =>
+                return Ok(json!(
+                    self.drafts.draft_git_text(&resolved, &read(input)).await?
+                )),
         }))
     }
 
@@ -1135,7 +1200,8 @@ impl Player {
                 let database = world.database("p").unwrap();
                 let connection = database.lock();
                 let tasks = TaskRepository::new(&connection, &SystemStamps);
-                let mut snapshot = serde_json::to_value(tasks.get_by_id(first).unwrap().unwrap()).unwrap();
+                let mut snapshot =
+                    serde_json::to_value(tasks.get_by_id(first).unwrap().unwrap()).unwrap();
                 if let Some(Value::Object(changes)) = given.get(1) {
                     snapshot.as_object_mut().unwrap().extend(changes.clone());
                 }
@@ -1155,13 +1221,19 @@ impl Player {
                 json!([sent.count, sent.message])
             }
             "send checks" => {
-                let sending = self.delivery.send_failed_pr_checks(links, first, text(1), 20_000);
+                let sending = self
+                    .delivery
+                    .send_failed_pr_checks(links, first, text(1), 20_000);
                 json!(sending.await?)
             }
             "commit" | "push" | "pull" | "create" | "draft" => return self.act(step, given).await,
             "eligible" => {
                 let tasks = links.list_refresh_eligible_tasks(first);
-                tasks.into_iter().map(|task| task.id).collect::<Vec<_>>().into()
+                tasks
+                    .into_iter()
+                    .map(|task| task.id)
+                    .collect::<Vec<_>>()
+                    .into()
             }
             "checked" => json!(links.last_pr_check_at(first).map(|at| at - START)),
             "cancel" => {
@@ -1245,7 +1317,14 @@ fn options_of(given: &Value) -> LinkPrOptions {
 /// `resultOf`
 fn result_json(result: &PrLinkResult) -> Value {
     let task = result.task.as_ref();
-    let task = task.map(|task| json!([task.id, task.pr_number, task.pr_state, task.pr_merge_readiness]));
+    let task = task.map(|task| {
+        json!([
+            task.id,
+            task.pr_number,
+            task.pr_state,
+            task.pr_merge_readiness
+        ])
+    });
     json!([result.status, task, result.message])
 }
 
@@ -1263,7 +1342,9 @@ async fn play(board: Value, steps: Value) -> Vec<Value> {
         world.asked.lock().unwrap().clear();
         let name = step[0].as_str().unwrap().to_owned();
         let is_on_checkout = ["commit", "push", "pull", "create", "draft"].contains(&name.as_str());
-        world.is_on_checkout.store(is_on_checkout, Ordering::Relaxed);
+        world
+            .is_on_checkout
+            .store(is_on_checkout, Ordering::Relaxed);
         let mut told_here = Map::new();
         if name == "wait" {
             let milliseconds = step[1].as_u64().unwrap();
@@ -1294,8 +1375,7 @@ async fn play(board: Value, steps: Value) -> Vec<Value> {
         told_step.extend(told_here);
         told_step.insert("changes".to_owned(), world.changes());
         let held = world.take_rows("task_id, message", "session_messages_sent");
-        let columns =
-            "job, task_id, swimlane_id, agent, requested_model, model, effort, input_tokens, outcome, detail";
+        let columns = "job, task_id, swimlane_id, agent, requested_model, model, effort, input_tokens, outcome, detail";
         let calls = world.take_rows(columns, "background_calls");
         for (name, rows) in [("held", held), ("calls", calls)] {
             if !rows.is_empty() {
@@ -1319,7 +1399,10 @@ async fn play(board: Value, steps: Value) -> Vec<Value> {
             "TypeError: The database connection is not open",
             "Error: database is not open",
         )
-        .replace("The database connection is not open", "database is not open")
+        .replace(
+            "The database connection is not open",
+            "database is not open",
+        )
         .replace(
             r#""name\":\"TypeError\",\"message\":\"database"#,
             r#""name\":\"Error\",\"message\":\"database"#,

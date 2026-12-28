@@ -96,7 +96,10 @@ fn scrolls_to_several_cursors_as_monaco_does() {
         let area = axis(case.argument(1), 1_000_000, case.argument(0));
         let room = case.argument(2);
         let pieces: Vec<(f64, f64)> = case.argument(3);
-        let left = pieces.iter().map(|(from, _)| *from).fold(f64::INFINITY, f64::min);
+        let left = pieces
+            .iter()
+            .map(|(from, _)| *from)
+            .fold(f64::INFINITY, f64::min);
         let right = pieces.iter().map(|(_, to)| *to).fold(0.0, f64::max);
         let is_shown = fits_across(area, room, left, right);
         case.assert_returns(&is_shown.then(|| reveal_across(area, 14, room, left, right, false)));

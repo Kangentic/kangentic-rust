@@ -195,8 +195,13 @@ impl World {
 fn script_answer(args: &[String]) -> Value {
     let stdout = match args[2].as_str() {
         "kangentic-list" => {
-            let children = args[3..].iter().map(|pid| pid.parse::<i64>().unwrap() + 100);
-            children.map(|pid| pid.to_string()).collect::<Vec<_>>().join("\n")
+            let children = args[3..]
+                .iter()
+                .map(|pid| pid.parse::<i64>().unwrap() + 100);
+            children
+                .map(|pid| pid.to_string())
+                .collect::<Vec<_>>()
+                .join("\n")
         }
         "kangentic-wait" => "0\n".to_owned(),
         "kangentic-stop" => "kangentic-stop:scheduled\n".to_owned(),
@@ -243,7 +248,11 @@ impl UpdateHost for Fake {
         })
     }
 
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>> {
         let HostCommandRequest { file, args, .. } = &request;
         let script = sum(args[1].as_bytes());
         self.0.note(json!([
@@ -283,7 +292,9 @@ struct FakeTerminal {
 impl EndedTerminal for FakeTerminal {
     fn start_again(&self) -> Later<Result<()>> {
         self.world.note(json!(["start again", self.session_id]));
-        self.world.answers.ask(Method::StartAgain, || Ok(Value::Null))
+        self.world
+            .answers
+            .ask(Method::StartAgain, || Ok(Value::Null))
     }
 
     fn give_up(&self) {
@@ -367,7 +378,10 @@ impl UpdateSessions for Fake {
         }
         self.0.end(&session_id);
         let world = self.0.clone();
-        Ok(TerminalEnd::Ended(Arc::new(FakeTerminal { world, session_id })))
+        Ok(TerminalEnd::Ended(Arc::new(FakeTerminal {
+            world,
+            session_id,
+        })))
     }
 
     fn end_unused_terminal(&self, session: &HeldRemoteSession) {
@@ -410,9 +424,9 @@ impl Reporter for Fake {
         ran_for: Option<RanForBucket>,
     ) -> bool {
         assert_eq!(source, ReportSource::ProgramUpdate);
-        let options =
-            json!({ "tags": { "stage": stage }, "detailTags": { "ran_for": ran_for.unwrap().as_str() } });
-        self.0.note(json!({ "report": [describe_error(error), options] }));
+        let options = json!({ "tags": { "stage": stage }, "detailTags": { "ran_for": ran_for.unwrap().as_str() } });
+        self.0
+            .note(json!({ "report": [describe_error(error), options] }));
         false
     }
 }
@@ -482,7 +496,9 @@ async fn run_update(app_version: Option<String>, steps: Vec<Step>) -> Value {
                 }
             }
             UpdateStep::Dispose => updater.dispose(),
-            UpdateStep::Link { state, host } => updater.on_link_state(&named(host), link_state(&state)),
+            UpdateStep::Link { state, host } => {
+                updater.on_link_state(&named(host), link_state(&state))
+            }
             UpdateStep::Consider { host } => {
                 let (answer, considered) = (updater.consider(&named(host)), considered.clone());
                 tokio::spawn(async move {
@@ -511,7 +527,9 @@ async fn run_update(app_version: Option<String>, steps: Vec<Step>) -> Value {
 #[test]
 fn a_hosts_program_is_swapped_between_turns_as_before() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "program-update") {
-        run_in_order(async { case.assert_returns(&run_update(case.argument(0), case.argument(1)).await) });
+        run_in_order(async {
+            case.assert_returns(&run_update(case.argument(0), case.argument(1)).await)
+        });
     }
 }
 

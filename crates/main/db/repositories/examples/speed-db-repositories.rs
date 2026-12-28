@@ -7,7 +7,8 @@ mod board;
 use board::Data;
 use kangentic_database::{SystemStamps, open_project};
 use kangentic_db_repositories::{
-    AttachmentRepository, LocalAttachmentFiles, SessionRepository, SwimlaneRepository, TaskRepository,
+    AttachmentRepository, LocalAttachmentFiles, SessionRepository, SwimlaneRepository,
+    TaskRepository,
 };
 use kangentic_shared_types::{TaskCreateInput, TaskUpdateInput};
 use kangentic_speed_kit::{Counted, Speed};
@@ -22,7 +23,10 @@ fn sorted(row: &impl Serialize) -> Value {
     let Value::Object(fields) = serde_json::to_value(row).unwrap() else {
         return Value::Null;
     };
-    let mut fields: Vec<_> = fields.into_iter().filter(|(_, value)| !value.is_null()).collect();
+    let mut fields: Vec<_> = fields
+        .into_iter()
+        .filter(|(_, value)| !value.is_null())
+        .collect();
     fields.sort_by(|one, other| one.0.cmp(&other.0));
     Value::Object(fields.into_iter().collect())
 }

@@ -8,9 +8,9 @@ use std::io;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::directive_builders::{
-    DirectiveError, PermissionWaitForToolRule, append_background_hold, append_permission_wait_for_tool,
-    capture_hook_context_fields, drop_when_fields_differ, extract_detail_path, extract_tool_id,
-    extract_tool_path, reply_json,
+    DirectiveError, PermissionWaitForToolRule, append_background_hold,
+    append_permission_wait_for_tool, capture_hook_context_fields, drop_when_fields_differ,
+    extract_detail_path, extract_tool_id, extract_tool_path, reply_json,
 };
 use kangentic_agent_common::agent::hook_utils::{
     AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookScript, safely_update_settings_file,
@@ -19,7 +19,8 @@ use kangentic_agent_common::files::{EntryKind, Files, is_not_found};
 use kangentic_agent_common::shared::paths::to_forward_slash;
 use kangentic_agent_launch::hooks::copy_hook_program_into;
 use kangentic_shared_types::{
-    EventType, PermissionWaitKind, SessionIdHookLoadEvidence, SessionIdHookLoadPhase, StoredCliTarget,
+    EventType, PermissionWaitKind, SessionIdHookLoadEvidence, SessionIdHookLoadPhase,
+    StoredCliTarget,
 };
 use serde_json::{Map, Value, json};
 
@@ -80,11 +81,19 @@ pub enum HookCall {
 impl HookCall {
     fn command(&self, event: EventType, directives: &[String]) -> String {
         let head: &[&str] = match self {
-            Self::Program(program) => &[program, HookScript::Event.as_str(), EVENTS_PATH_FROM_ENVIRONMENT],
+            Self::Program(program) => &[
+                program,
+                HookScript::Event.as_str(),
+                EVENTS_PATH_FROM_ENVIRONMENT,
+            ],
             Self::Script(script) => &["sh", script, "event"],
         };
         let directives = directives.iter().map(String::as_str);
-        let words = head.iter().copied().chain([event.as_str()]).chain(directives);
+        let words = head
+            .iter()
+            .copied()
+            .chain([event.as_str()])
+            .chain(directives);
         words.collect::<Vec<_>>().join(" ")
     }
 
@@ -213,8 +222,8 @@ pub fn filter_our_hooks(
         if name.starts_with("kangentic-") {
             continue;
         }
-        let survivor =
-            strip_kangentic_handlers(hook, entry).map_err(|()| HooksError::Malformed(name.clone()))?;
+        let survivor = strip_kangentic_handlers(hook, entry)
+            .map_err(|()| HooksError::Malformed(name.clone()))?;
         if let Some(survivor) = survivor.filter(js::is_truthy) {
             kept.insert(name.clone(), survivor);
         }
@@ -305,7 +314,10 @@ pub fn hook_load_evidence(
     question: &HookLoadQuestion<'_>,
 ) -> SessionIdHookLoadEvidence {
     use SessionIdHookLoadEvidence::{Events, None as NoHooks, Replaced, Setup, Unknown};
-    let is_ssh = matches!(question.cli_target, Some(StoredCliTarget::StoredSshCliTarget(_)));
+    let is_ssh = matches!(
+        question.cli_target,
+        Some(StoredCliTarget::StoredSshCliTarget(_))
+    );
     let events_path = question.events_output_path.filter(|path| !path.is_empty());
     let Some(events_path) = events_path.filter(|_| !is_ssh) else {
         return Unknown;
@@ -331,7 +343,10 @@ pub fn hook_load_evidence(
     let Some(root) = js::parse_object(&hooks) else {
         return Unknown;
     };
-    let Some(entry) = root.get(KANGENTIC_HOOK_NAME).filter(|entry| js::is_truthy(entry)) else {
+    let Some(entry) = root
+        .get(KANGENTIC_HOOK_NAME)
+        .filter(|entry| js::is_truthy(entry))
+    else {
         return NoHooks;
     };
     // A hook of 0.74.0 can name the events file itself.
@@ -357,7 +372,9 @@ fn handler_commands(entry: &Value) -> Vec<&str> {
             Some(member) => std::slice::from_ref(member),
         }
     }
-    let flat = HANDLER_EVENTS.iter().flat_map(|event| members(entry, event));
+    let flat = HANDLER_EVENTS
+        .iter()
+        .flat_map(|event| members(entry, event));
     let grouped = GROUP_EVENTS
         .iter()
         .flat_map(|event| members(entry, event))
@@ -381,7 +398,13 @@ pub fn remove_hooks(files: &dyn Files, platform: Platform, hook: &AgentHook, dir
         (kept.len() != root.len()).then_some(Value::Object(kept))
     };
     let path = hooks_path(platform, directory);
-    safely_update_settings_file(files, platform, &path, without_ours, "antigravity-removeHooks");
+    safely_update_settings_file(
+        files,
+        platform,
+        &path,
+        without_ours,
+        "antigravity-removeHooks",
+    );
 
     let agents = platform.join(&[directory, ".agents"]);
     let plugins = platform.join(&[&agents, "plugins"]);

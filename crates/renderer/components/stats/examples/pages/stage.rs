@@ -101,7 +101,9 @@ fn fill(app: &StatsAccountsApp, state: &Value) {
         });
     }
     if let Some(usage) = said::<IndexMap<String, SessionUsage>>(state, "sessionUsage") {
-        let usage = usage.into_iter().map(|(id, usage)| (id, Shared::from(usage)));
+        let usage = usage
+            .into_iter()
+            .map(|(id, usage)| (id, Shared::from(usage)));
         app.sessions
             .set(|state| state.session_usage = Shared::new(usage.collect()));
     }
@@ -138,7 +140,10 @@ fn fill(app: &StatsAccountsApp, state: &Value) {
     }
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "a time in whole milliseconds")]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a time in whole milliseconds"
+)]
 fn now() -> i64 {
     js_sys::Date::now() as i64
 }
@@ -257,7 +262,9 @@ pub fn Walks() -> Element {
 
 #[component]
 fn OneWalk(shown: Shown) -> Element {
-    let Shown { walk, app, talk, .. } = shown;
+    let Shown {
+        walk, app, talk, ..
+    } = shown;
     use_outside_provider(|| Rc::new(PageOutside));
     use_stats_accounts_app_provider(|| app);
     match walk.draw.as_str() {
@@ -316,10 +323,15 @@ fn Field(talk: Told) -> Element {
 #[component]
 fn Row(talk: Told) -> Element {
     let act = use_callback(move |what: &'static str| {
-        talk.0.asked.borrow_mut().push(("told", json!(["row", what])));
+        talk.0
+            .asked
+            .borrow_mut()
+            .push(("told", json!(["row", what])));
     });
     let rows = use_hook(|| {
-        named_cases::<RowCase>(include_str!("../../../settings/panel/fixtures/account-row.json"))
+        named_cases::<RowCase>(include_str!(
+            "../../../settings/panel/fixtures/account-row.json"
+        ))
     });
     let shown = rows.into_iter().find(|(name, _)| *name == ROW());
     rsx! {

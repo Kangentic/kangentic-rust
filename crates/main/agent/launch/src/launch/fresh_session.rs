@@ -30,7 +30,8 @@ pub struct CreateSessionRequest {
 }
 
 /// The answer to a [`CreateSessionRequest`]. An error counts as `failed`.
-pub type SessionIdRead<Failure> = Pin<Box<dyn Future<Output = Result<SessionIdCreation, Failure>> + Send>>;
+pub type SessionIdRead<Failure> =
+    Pin<Box<dyn Future<Output = Result<SessionIdCreation, Failure>> + Send>>;
 
 /// How an agent names a new conversation.
 pub trait FreshSessionAgent: Send + Sync + 'static {

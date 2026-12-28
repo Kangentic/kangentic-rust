@@ -120,7 +120,12 @@ struct Also {
     told: Option<String>,
 }
 
-fn select_several(find: &mut Find, pane: &mut Pane, name: &str, is_in_text: bool) -> (Option<Range>, Also) {
+fn select_several(
+    find: &mut Find,
+    pane: &mut Pane,
+    name: &str,
+    is_in_text: bool,
+) -> (Option<Range>, Also) {
     let before = pane.cursors().clone();
     let found = match name {
         "addNext" => find.add_next(pane, is_in_text),
@@ -222,7 +227,10 @@ pub const FONT: Font = Font {
 /// What there is to see after a step, as the recording has it.
 fn answer(find: &Find, pane: &Pane, found: Option<Range>, is_in_text: bool) -> Value {
     let [marks, others] = marks(find, pane);
-    let Flags { matching, is_pattern } = find.flags();
+    let Flags {
+        matching,
+        is_pattern,
+    } = find.flags();
     let same = find.same_texts(pane, is_in_text);
     let mut same_texts = vec![json!(same.len())];
     same_texts.extend(same.into_iter().take(20).map(|range| json!(numbers(range))));
@@ -250,7 +258,12 @@ fn ends(selection: Selection) -> [usize; 4] {
 
 fn say(wrong: &[String]) {
     let first: Vec<_> = wrong.iter().take(6).cloned().collect();
-    assert!(wrong.is_empty(), "{} differ\n{}", wrong.len(), first.join("\n"));
+    assert!(
+        wrong.is_empty(),
+        "{} differ\n{}",
+        wrong.len(),
+        first.join("\n")
+    );
 }
 
 #[test]
@@ -259,10 +272,18 @@ fn tells_how_many_it_found_as_monaco_does() {
         let text = Text::new(&case.argument::<String>(0));
         let current = case.argument::<Option<[usize; 4]>>(4);
         let current = current.map(|[line, column, end_line, end_column]| {
-            Range::new(Position::new(line, column), Position::new(end_line, end_column))
+            Range::new(
+                Position::new(line, column),
+                Position::new(end_line, end_column),
+            )
         });
         let place = (case.argument(2), case.argument(3));
-        case.assert_returns(&Counted::new(place, &case.argument::<String>(1), current, &text));
+        case.assert_returns(&Counted::new(
+            place,
+            &case.argument::<String>(1),
+            current,
+            &text,
+        ));
     }
 }
 
@@ -300,7 +321,8 @@ fn finds_with_several_cursors_as_monaco_does() {
                     if let Some(found) = found {
                         pane.select(selection_of(found));
                     }
-                    also.shows_flags = matches!(own.as_str(), "case" | "words" | "pattern") && !was_open;
+                    also.shows_flags =
+                        matches!(own.as_str(), "case" | "words" | "pattern") && !was_open;
                     found
                 }
             };
@@ -310,7 +332,10 @@ fn finds_with_several_cursors_as_monaco_does() {
             }
             was_in_text = is_in_text;
             let mut answer = answer(&find, &pane, found, is_in_text);
-            let Flags { matching, is_pattern } = find.own_flags();
+            let Flags {
+                matching,
+                is_pattern,
+            } = find.own_flags();
             let scopes: Vec<_> = find.scopes().iter().copied().map(numbers).collect();
             let selections: Vec<_> = pane.cursors().selections().map(ends).collect();
             answer["scopes"] = json!(scopes);

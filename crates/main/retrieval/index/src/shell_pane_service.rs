@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use kangentic_agent_common::files::Files;
 use kangentic_config::outside::Later;
 use kangentic_shared_domain::sessions::find_live_command_terminal_session;
-use kangentic_shared_types::{LaunchStartPath, Session, ShellPaneOwner, SpawnRemote, SpawnSessionInput};
+use kangentic_shared_types::{
+    LaunchStartPath, Session, ShellPaneOwner, SpawnRemote, SpawnSessionInput,
+};
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
@@ -79,7 +81,11 @@ pub trait ShellPlaces: Send + Sync {
     fn task(&self, project_id: &str, task_id: &str) -> Result<Option<ShellTask>, Caught>;
 
     /// `resolveShellRemote`: the place on a server. None for a project on this computer.
-    fn shell_remote(&self, project_path: &str, cwd: &str) -> Later<Result<Option<SpawnRemote>, Caught>>;
+    fn shell_remote(
+        &self,
+        project_path: &str,
+        cwd: &str,
+    ) -> Later<Result<Option<SpawnRemote>, Caught>>;
 }
 
 type Started = Result<Session, ShellPaneError>;
@@ -153,7 +159,9 @@ impl Inner {
             .ok_or(ShellPaneError::TaskGone)?;
         let worktree = match task.worktree_path.filter(|path| !path.is_empty()) {
             // Only the server can say that a folder there is gone.
-            Some(path) if self.is_remote(project_id)? || path_exists(&self.files, path.clone()).await => {
+            Some(path)
+                if self.is_remote(project_id)? || path_exists(&self.files, path.clone()).await =>
+            {
                 Some(path)
             }
             _ => None,
@@ -178,7 +186,9 @@ impl Inner {
         let project_path = project_path
             .filter(|path| !path.is_empty())
             .ok_or(ShellPaneError::ProjectNotOpen)?;
-        let place = self.place_of(project_id, project_path.clone(), owner).await?;
+        let place = self
+            .place_of(project_id, project_path.clone(), owner)
+            .await?;
         let remote = self.places.shell_remote(&project_path, &place.cwd).await?;
         let input = shell_input(project_id, owner, place, remote);
         let shell = self.sessions.spawn(input).await?;
@@ -300,7 +310,11 @@ impl ShellPaneService {
     ///
     /// # Errors
     /// When the owner is gone or the shell does not start.
-    pub fn start(&self, project_id: &str, owner: &ShellPaneOwner) -> impl Future<Output = Started> + use<> {
+    pub fn start(
+        &self,
+        project_id: &str,
+        owner: &ShellPaneOwner,
+    ) -> impl Future<Output = Started> + use<> {
         let live = self.0.sessions.live_shell_pane(project_id, owner);
         let outcome = live.ok_or_else(|| self.begin(project_id, owner));
         async move {
@@ -330,7 +344,8 @@ impl ShellPaneService {
         let (project_id, owner) = (project_id.to_owned(), owner.clone());
         self.0.runtime.spawn(async move {
             let started = service.spawn(&project_id, &owner).await;
-            lock(&service.starts).retain(|start| start.project_id != project_id || start.owner != owner);
+            lock(&service.starts)
+                .retain(|start| start.project_id != project_id || start.owner != owner);
             starting.send_replace(Some(started));
         });
         outcome
@@ -354,7 +369,11 @@ impl ShellPaneService {
     ///
     /// # Errors
     /// When a shell does not end.
-    pub async fn end_of_command_terminal(&self, project_id: &str, slot: &str) -> Result<(), ShellPaneError> {
+    pub async fn end_of_command_terminal(
+        &self,
+        project_id: &str,
+        slot: &str,
+    ) -> Result<(), ShellPaneError> {
         let owner = ShellPaneOwner::CommandTerminal {
             slot: slot.to_owned(),
         };

@@ -11,7 +11,10 @@ const METRIC_TOGGLE_OPTIONS: [(UsageMetricMode, Message, IconData); 2] = [
 
 /// Whether the charts show costs or tokens.
 #[component]
-pub fn StatsMetricToggle(metric: UsageMetricMode, onchange: EventHandler<UsageMetricMode>) -> Element {
+pub fn StatsMetricToggle(
+    metric: UsageMetricMode,
+    onchange: EventHandler<UsageMetricMode>,
+) -> Element {
     let options = METRIC_TOGGLE_OPTIONS.into_iter().map(|(value, label, icon)| {
         let is_chosen = metric == value;
         rsx! {

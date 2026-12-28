@@ -66,7 +66,11 @@ fn command_head(command: &str) -> String {
     if let Some(quoted) = trimmed.strip_prefix('"') {
         return quoted.split('"').next().unwrap_or_default().to_owned();
     }
-    trimmed.split(js::is_space).next().unwrap_or_default().to_owned()
+    trimmed
+        .split(js::is_space)
+        .next()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// A text in single quotes up to its last quote, where `'\''` stands for one. `None` with no closing quote.
@@ -134,12 +138,18 @@ pub struct TypedLaunchInput<'a> {
 
 /// `buildEnvReassertPrelude(env, shellName, platform)`
 #[must_use]
-pub fn build_env_reassert_prelude(env: Option<&Environment>, shell_name: &str, platform: Platform) -> String {
+pub fn build_env_reassert_prelude(
+    env: Option<&Environment>,
+    shell_name: &str,
+    platform: Platform,
+) -> String {
     let Some(env) = env.filter(|_| !platform.is_windows()) else {
         return String::new();
     };
     let fish = is_fish_shell(shell_name);
-    if !fish && !["bash", "zsh", "sh", "dash", "ksh"].contains(&shell_program_name(shell_name).as_str()) {
+    if !fish
+        && !["bash", "zsh", "sh", "dash", "ksh"].contains(&shell_program_name(shell_name).as_str())
+    {
         return String::new();
     }
     env.iter()
@@ -379,8 +389,11 @@ pub fn launch_refusal(
     let typed_launch = typed_launch?;
     let shim_path = typed_launch.refused_shim_path.as_deref()?;
     let refusal = StartRefusal::BatchShimUnresolved {
-        detail: shim_give_up_detail_of(shim_path).unwrap_or_else(|| gave_up(BatchShimGiveUp::Unreadable)),
-        refused_for: typed_launch.refused_for.unwrap_or(BatchShimRefusedFor::TooLong),
+        detail: shim_give_up_detail_of(shim_path)
+            .unwrap_or_else(|| gave_up(BatchShimGiveUp::Unreadable)),
+        refused_for: typed_launch
+            .refused_for
+            .unwrap_or(BatchShimRefusedFor::TooLong),
     };
     Some(refusal.into())
 }
@@ -546,7 +559,13 @@ fn cmd_launch(
     TypedLaunch {
         environment,
         unset,
-        ..TypedLaunch::through_file(typed_line, Launcher { file_path, contents })
+        ..TypedLaunch::through_file(
+            typed_line,
+            Launcher {
+                file_path,
+                contents,
+            },
+        )
     }
 }
 
@@ -577,7 +596,11 @@ fn typed_past_batch_shim(
         } else {
             BatchShimRefusedFor::CmdOperator
         };
-        let sentence = quote_arg(shim_refusal_text(refused_for), Some(shell_name), input.platform);
+        let sentence = quote_arg(
+            shim_refusal_text(refused_for),
+            Some(shell_name),
+            input.platform,
+        );
         return TypedLaunch::refused(format!("{prelude}echo {sentence}"), head, refused_for);
     };
     let words = shim_target_words(&direct, |word| {
@@ -628,9 +651,18 @@ pub fn build_typed_launch(input: &TypedLaunchInput<'_>) -> TypedLaunch {
     };
     let form = launcher_form_for(&shell_name);
     let quoted_path = quote_multiline_arg(&shell_path, Some(&shell_name), platform);
-    let typed_line = format!("{prelude}{}{quoted_path}{}", form.before_path, form.after_path);
+    let typed_line = format!(
+        "{prelude}{}{quoted_path}{}",
+        form.before_path, form.after_path
+    );
     let contents = format!("{adapted}\n");
-    TypedLaunch::through_file(typed_line, Launcher { file_path, contents })
+    TypedLaunch::through_file(
+        typed_line,
+        Launcher {
+            file_path,
+            contents,
+        },
+    )
 }
 
 #[cfg(test)]
@@ -654,7 +686,10 @@ mod tests {
         for shell in ["powershell.exe", "pwsh"] {
             let clear = build_spawn_clear_prelude(shell);
             let direct = adapt_command_for_shell("", shell, Platform::Windows);
-            assert!(setup.contains(&format!("-clike '{clear}{direct}*'")), "{shell}");
+            assert!(
+                setup.contains(&format!("-clike '{clear}{direct}*'")),
+                "{shell}"
+            );
             let form = launcher_form_for(shell);
             let from_file = format!("-clike '{clear}{}*{}*'", form.before_path, form.file_name);
             assert!(setup.contains(&from_file), "{shell}");
@@ -699,7 +734,9 @@ mod tests {
 
         /// The recorder fills in `node_path` where a case says nothing.
         fn give_up(&self, says_nothing: bool) -> Option<BatchShimGiveUpDetail> {
-            use kangentic_agent_common::agent::npm_shim_target::{BatchShimPs1Refusal, BatchShimShape};
+            use kangentic_agent_common::agent::npm_shim_target::{
+                BatchShimPs1Refusal, BatchShimShape,
+            };
             let mut detail = gave_up(BatchShimGiveUp::NodePath);
             if says_nothing {
                 return Some(detail);
@@ -709,7 +746,8 @@ mod tests {
             detail.gave_up = serde_json::from_value(read("gaveUp")?).unwrap();
             detail.shape =
                 read("shape").map(|shape| serde_json::from_value::<BatchShimShape>(shape).unwrap());
-            detail.ps1 = read("ps1").map(|ps1| serde_json::from_value::<BatchShimPs1Refusal>(ps1).unwrap());
+            detail.ps1 =
+                read("ps1").map(|ps1| serde_json::from_value::<BatchShimPs1Refusal>(ps1).unwrap());
             Some(detail)
         }
     }
@@ -768,11 +806,19 @@ mod tests {
         }
         for case in load(CRATE, "command-line-limit") {
             let input: Input = case.argument(0);
-            case.assert_returns(&command_line_limit(&input.program, &input.shell, input.platform));
+            case.assert_returns(&command_line_limit(
+                &input.program,
+                &input.shell,
+                input.platform,
+            ));
         }
         for case in load(CRATE, "command-fits-shell") {
             let (command, shell): (String, String) = (case.argument(0), case.argument(1));
-            case.assert_returns(&command_fits_shell(&expand(&command), &shell, case.argument(2)));
+            case.assert_returns(&command_fits_shell(
+                &expand(&command),
+                &shell,
+                case.argument(2),
+            ));
         }
     }
 

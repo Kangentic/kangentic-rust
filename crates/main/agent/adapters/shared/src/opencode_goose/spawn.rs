@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::answer_run_directory::{AnswerDirectories, AnswerDirectoryError};
+use kangentic_agent_common::agent::answer_run_directory::{
+    AnswerDirectories, AnswerDirectoryError,
+};
 use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns};
 use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, ReadEnvironment};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
@@ -15,7 +17,9 @@ use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_boards_shared::outside::Http;
 use kangentic_shared_domain::utils::is_unix_like_shell;
-use kangentic_shared_types::{Number, OrUnknown, PermissionMode, ResolvedExecutionTarget, TranscriptEntry};
+use kangentic_shared_types::{
+    Number, OrUnknown, PermissionMode, ResolvedExecutionTarget, TranscriptEntry,
+};
 
 use super::store::StoreAccess;
 

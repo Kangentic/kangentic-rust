@@ -100,7 +100,10 @@ impl TailedFile {
 
     fn searching(request: &HostFileSearch) -> Result<SharedFile, RemoteError> {
         let pattern = Regex::new(&request.file_name).map_err(|error| {
-            let message = format!("Invalid regular expression: /{}/: {error}", request.file_name);
+            let message = format!(
+                "Invalid regular expression: /{}/: {error}",
+                request.file_name
+            );
             RemoteError::named("SyntaxError", message)
         })?;
         let search = Search {
@@ -150,7 +153,11 @@ pub struct FileTail {
 
 impl FileTail {
     #[must_use]
-    pub fn new(files: Arc<dyn HostFiles>, sink: Arc<dyn EventSink>, limits: FileTailLimits) -> Self {
+    pub fn new(
+        files: Arc<dyn HostFiles>,
+        sink: Arc<dyn EventSink>,
+        limits: FileTailLimits,
+    ) -> Self {
         Self {
             shared: Arc::new(Shared {
                 files,
@@ -181,17 +188,24 @@ impl FileTail {
             Some(state) if !state.closing && !state.stale => &state.files,
             _ => &[],
         };
-        let kept =
-            |matches: &dyn Fn(&TailedFile) -> bool| held.iter().find(|file| matches(&lock(file))).cloned();
+        let kept = |matches: &dyn Fn(&TailedFile) -> bool| {
+            held.iter().find(|file| matches(&lock(file))).cloned()
+        };
         let mut named = Vec::with_capacity(files.len() + searches.len());
         for file in files {
             let same = kept(&|kept| {
-                kept.search.is_none() && kept.key == file.key && kept.path.as_ref() == Some(&file.path)
+                kept.search.is_none()
+                    && kept.key == file.key
+                    && kept.path.as_ref() == Some(&file.path)
             });
             named.push(same.unwrap_or_else(|| TailedFile::new(&file.key, Some(&file.path), None)));
         }
         for search in searches {
-            let same = kept(&|kept| kept.search.as_ref().is_some_and(|kept| kept.request == *search));
+            let same = kept(&|kept| {
+                kept.search
+                    .as_ref()
+                    .is_some_and(|kept| kept.request == *search)
+            });
             named.push(match same {
                 Some(same) => same,
                 None => TailedFile::searching(search)?,
@@ -267,7 +281,14 @@ impl FileTail {
             let chunks = shared.limits.final_chunks;
             let last_pass = {
                 let state = lock(&tailing.state);
-                start_scan(&shared, &session_id, &tailing.scan, &state.files, chunks, true)
+                start_scan(
+                    &shared,
+                    &session_id,
+                    &tailing.scan,
+                    &state.files,
+                    chunks,
+                    true,
+                )
             };
             last_pass.await;
             warn_when_behind(&shared, &session_id, &tailing).await;
@@ -291,13 +312,16 @@ impl FileTail {
     /// The session sends nothing from this call until the answer is dropped.
     pub fn sizes(&self, session_id: &str) -> impl Future<Output = HeldSizes> + Send + use<> {
         let shared = Arc::clone(&self.shared);
-        let reading = lock(&shared.sessions).get(session_id).cloned().map(|tailing| {
-            let mut state = lock(&tailing.state);
-            state.size_reads += 1;
-            let files = state.files.clone();
-            drop(state);
-            (files, SizeRead(tailing))
-        });
+        let reading = lock(&shared.sessions)
+            .get(session_id)
+            .cloned()
+            .map(|tailing| {
+                let mut state = lock(&tailing.state);
+                state.size_reads += 1;
+                let files = state.files.clone();
+                drop(state);
+                (files, SizeRead(tailing))
+            });
         async move {
             let mut sizes = IndexMap::new();
             let Some((files, reading)) = reading else {
@@ -351,7 +375,9 @@ impl Drop for SizeRead {
 }
 
 fn scan_all(shared: &Weak<Shared>) {
-    let Some(shared) = shared.upgrade() else { return };
+    let Some(shared) = shared.upgrade() else {
+        return;
+    };
     let sessions: Vec<(String, Arc<Tailing>)> = lock(&shared.sessions)
         .iter()
         .map(|(session_id, tailing)| (session_id.clone(), Arc::clone(tailing)))
@@ -430,7 +456,9 @@ impl Pass {
         let (folder, pattern, depth) = {
             let file = lock(file);
             let Some(search) = &file.search else { return };
-            let too_soon = search.next_at.is_some_and(|next_at| Instant::now() < next_at);
+            let too_soon = search
+                .next_at
+                .is_some_and(|next_at| Instant::now() < next_at);
             if self.wait_until.is_none() && too_soon {
                 return;
             }
@@ -536,7 +564,10 @@ impl Pass {
         let reset = file.pending_reset;
         let event = Map::from_iter([
             ("type".to_owned(), Value::from("fileChunk")),
-            ("sessionId".to_owned(), Value::from(self.session_id.as_str())),
+            (
+                "sessionId".to_owned(),
+                Value::from(self.session_id.as_str()),
+            ),
             ("key".to_owned(), Value::from(file.key.as_str())),
             ("offset".to_owned(), Value::from(offset)),
             ("reset".to_owned(), Value::from(reset)),

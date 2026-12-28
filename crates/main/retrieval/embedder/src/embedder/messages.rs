@@ -6,7 +6,11 @@ use kangentic_shared_content::retrieval::embedding_models::{EmbeddingDtype, Embe
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum EmbedRequest {
     /// Load the model. Always the first.
     Init(EmbedInit),

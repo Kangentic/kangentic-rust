@@ -6,7 +6,9 @@ use kangentic_shared_types::{
     AutoCommandMode, AutomationConfig, AutomationTrigger, AutomationType, OrUnknown,
 };
 
-use crate::adapter::{AutomationAdapter, AutomationOutcome, MessageDelivery, PendingPrompt, RunContext};
+use crate::adapter::{
+    AutomationAdapter, AutomationOutcome, MessageDelivery, PendingPrompt, RunContext,
+};
 use crate::app::Failure;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -57,7 +59,9 @@ impl AutomationAdapter for SendMessageAdapter {
                 "Delivered"
             };
             let detail = detail.filter(|detail| !detail.is_empty());
-            Ok(AutomationOutcome::new(detail.unwrap_or_else(|| usual.to_owned())))
+            Ok(AutomationOutcome::new(
+                detail.unwrap_or_else(|| usual.to_owned()),
+            ))
         })
     }
 }

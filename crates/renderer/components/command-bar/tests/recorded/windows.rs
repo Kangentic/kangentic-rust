@@ -41,7 +41,11 @@ fn hooks(name: &str, values: &[Value], given: &Given) {
         "window" => {
             let hide_layer = use_callback(says("hides"));
             use_context_provider(|| CommandTerminalLayerContext::without_panel(&page, hide_layer));
-            let terminal = use_window_terminal(&page, &read::<String>(values, 0), &read::<String>(values, 1));
+            let terminal = use_window_terminal(
+                &page,
+                &read::<String>(values, 0),
+                &read::<String>(values, 1),
+            );
             let shown = use_shown_terminal(&page, &terminal);
             given.shows.replace(json!({
                 "sessionId": shown.session_id,
@@ -83,31 +87,32 @@ fn play_windows(fixture: &str) {
         let _toasts = note_toasts(&play);
         let page = &play.page;
         let windows = &page.windows.layers.command;
-        let mut left = play.play(&case.argument::<Vec<Step>>(1), |name, values| {
-            assert_eq!(name, "call");
-            let text = |index| read::<String>(values, index);
-            match text(0).as_str() {
-                "open" => drop(open_command_terminal_window_in_slot(page, &text(1))),
-                "spawn" => spawn_additional_command_terminal(page),
-                "resume" => resume_command_terminal_conversation(page, &text(1)),
-                "beside" => resume_command_terminal_beside(page, &text(1)),
-                "reconcile" => reconcile_command_terminal_windows(page, read(values, 1)),
-                "restore" => restore_command_windows(page),
-                "landed" => show_landed_start(page, &text(1), &text(2)),
-                "close" => close_command_terminal_window_in_slot(page, &text(1)),
-                "focus" => windows.focus_window(&text(1)),
-                "expand" => windows.set_expanded_window(read::<Option<String>>(values, 1).as_deref()),
-                "askResume" => drop(
-                    page.sessions
-                        .set(|state| state.request_command_terminal_resume("p", &text(1), &text(2))),
-                ),
-                "askPrompt" => drop(
-                    page.sessions
-                        .set(|state| state.request_command_terminal_prompt("p", &text(1), &text(2))),
-                ),
-                name => panic!("no function {name}"),
-            }
-        });
+        let mut left =
+            play.play(&case.argument::<Vec<Step>>(1), |name, values| {
+                assert_eq!(name, "call");
+                let text = |index| read::<String>(values, index);
+                match text(0).as_str() {
+                    "open" => drop(open_command_terminal_window_in_slot(page, &text(1))),
+                    "spawn" => spawn_additional_command_terminal(page),
+                    "resume" => resume_command_terminal_conversation(page, &text(1)),
+                    "beside" => resume_command_terminal_beside(page, &text(1)),
+                    "reconcile" => reconcile_command_terminal_windows(page, read(values, 1)),
+                    "restore" => restore_command_windows(page),
+                    "landed" => show_landed_start(page, &text(1), &text(2)),
+                    "close" => close_command_terminal_window_in_slot(page, &text(1)),
+                    "focus" => windows.focus_window(&text(1)),
+                    "expand" => {
+                        windows.set_expanded_window(read::<Option<String>>(values, 1).as_deref())
+                    }
+                    "askResume" => drop(page.sessions.set(|state| {
+                        state.request_command_terminal_resume("p", &text(1), &text(2))
+                    })),
+                    "askPrompt" => drop(page.sessions.set(|state| {
+                        state.request_command_terminal_prompt("p", &text(1), &text(2))
+                    })),
+                    name => panic!("no function {name}"),
+                }
+            });
         for lines in &mut left {
             lines.retain(|line| line[1] != "browser.getCommandTerminalState");
         }

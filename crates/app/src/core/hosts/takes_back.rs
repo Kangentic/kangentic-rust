@@ -52,7 +52,10 @@ impl RecordAdopterHost for TakesBack {
         session_output_paths(Platform::current(), session_directory)
     }
 
-    fn adopt_remote_session(&self, adoption: RemoteSessionAdoption) -> Later<Result<Option<Session>>> {
+    fn adopt_remote_session(
+        &self,
+        adoption: RemoteSessionAdoption,
+    ) -> Later<Result<Option<Session>>> {
         let (answer, answered) = oneshot::channel();
         self.sessions.tell(move |sessions| {
             let name = adoption.input.agent_name.as_deref();

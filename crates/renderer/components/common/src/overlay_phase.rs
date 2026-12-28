@@ -149,7 +149,8 @@ pub fn use_overlay_phase(
     let fallback = use_hook(|| Rc::new(RefCell::new(None::<Timeout>)));
     use_effect(move || {
         let is_exiting = phase() == OverlayPhaseName::Exiting;
-        let timeout = is_exiting.then(|| Timeout::new(EXIT_FALLBACK_MS, move || overlay.finish_exit()));
+        let timeout =
+            is_exiting.then(|| Timeout::new(EXIT_FALLBACK_MS, move || overlay.finish_exit()));
         *fallback.borrow_mut() = timeout.flatten();
     });
     overlay

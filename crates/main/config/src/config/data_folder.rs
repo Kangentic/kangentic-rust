@@ -187,8 +187,14 @@ fn parts(folder: &str, windows: bool) -> (String, Vec<&str>) {
         ("/".to_owned(), folder)
     } else if folder.len() >= 2 && folder.chars().take(2).all(is_separator) {
         let mut share = folder.splitn(5, is_separator).skip(2);
-        let (server, name) = (share.next().unwrap_or_default(), share.next().unwrap_or_default());
-        (format!(r"\\{server}\{name}\"), share.next().unwrap_or_default())
+        let (server, name) = (
+            share.next().unwrap_or_default(),
+            share.next().unwrap_or_default(),
+        );
+        (
+            format!(r"\\{server}\{name}\"),
+            share.next().unwrap_or_default(),
+        )
     } else {
         match folder.get(..2).filter(|drive| drive.ends_with(':')) {
             Some(drive) => (format!(r"{drive}\"), &folder[2..]),
@@ -267,7 +273,9 @@ mod tests {
                 links: case.argument(2),
             };
             let windows = case.argument::<String>(3) == "win32";
-            case.assert_returns(&classify_data_folder(&case.argument::<String>(0), &disk, windows).word());
+            case.assert_returns(
+                &classify_data_folder(&case.argument::<String>(0), &disk, windows).word(),
+            );
         }
     }
 
@@ -286,7 +294,9 @@ mod tests {
             )
             .unwrap_err()
         };
-        let tags = |error: &(dyn Error + 'static)| data_folder_failure_of(error).map(DataFolderFailure::tags);
+        let tags = |error: &(dyn Error + 'static)| {
+            data_folder_failure_of(error).map(DataFolderFailure::tags)
+        };
         let expected = ReportTags::from([
             ("config_dir", "models".to_owned()),
             ("config_dir_origin", "flag".to_owned()),
@@ -297,8 +307,10 @@ mod tests {
             tags(&crate::databases::OpenError::from(make())),
             Some(expected.clone())
         );
-        let repository =
-            kangentic_db_repositories::RepositoryError::from(io::Error::new(io::ErrorKind::NotFound, make()));
+        let repository = kangentic_db_repositories::RepositoryError::from(io::Error::new(
+            io::ErrorKind::NotFound,
+            make(),
+        ));
         assert_eq!(tags(&repository), Some(expected));
         assert_eq!(tags(&io::Error::from(io::ErrorKind::NotFound)), None);
         assert_eq!(tags(&rusqlite::Error::QueryReturnedNoRows), None);

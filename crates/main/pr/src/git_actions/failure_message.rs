@@ -56,19 +56,31 @@ fn asked_text(text: &str, max_units: usize) -> String {
 
 fn pull_request_parts(pull_request: &GitCreatePullRequestInput) -> Vec<String> {
     vec![
-        block("title", &asked_text(&pull_request.title, ASKED_TITLE_MAX_UNITS)),
-        block("body", &asked_text(&pull_request.body, ASKED_TEXT_MAX_UNITS)),
+        block(
+            "title",
+            &asked_text(&pull_request.title, ASKED_TITLE_MAX_UNITS),
+        ),
+        block(
+            "body",
+            &asked_text(&pull_request.body, ASKED_TEXT_MAX_UNITS),
+        ),
     ]
 }
 
 /// ` <word> <place>`, or nothing without a place.
 fn to_place(word: &str, place: Option<&str>) -> String {
     let place = place.filter(|place| !place.is_empty());
-    place.map(|place| format!(" {word} {place}")).unwrap_or_default()
+    place
+        .map(|place| format!(" {word} {place}"))
+        .unwrap_or_default()
 }
 
 const fn as_draft(pull_request: &GitCreatePullRequestInput) -> &'static str {
-    if pull_request.draft { " as a draft" } else { "" }
+    if pull_request.draft {
+        " as a draft"
+    } else {
+        ""
+    }
 }
 
 fn push_failed(push_to: Option<&str>, then: &str) -> String {
@@ -122,7 +134,10 @@ fn lead_and_parts(asked: &AskedGitAction, failed_step: GitActionStep) -> (String
             };
             (lead, pull_request_parts(pull_request))
         }
-        AskedGitAction::Pull { pull_from, head_sha } => {
+        AskedGitAction::Pull {
+            pull_from,
+            head_sha,
+        } => {
             let from = to_place("from", pull_from.as_deref());
             let lead = format!(
                 "The user pulled the pull request's newer commits{from} into this checkout, and git could not fast-forward to {head_sha}: this branch has commits the pull request does not. Bring the pull request's head in (rebase this branch onto it, or merge it), then push. Never force push."

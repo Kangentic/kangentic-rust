@@ -48,7 +48,8 @@ const NOT_ATTACHED: TerminalRendererStatus = TerminalRendererStatus {
 };
 
 /// How long to wait after each failure. The last one repeats for good.
-pub const DEFAULT_RETRY_DELAYS_MS: [f64; 6] = [2_000.0, 10_000.0, 30_000.0, 30_000.0, 60_000.0, 120_000.0];
+pub const DEFAULT_RETRY_DELAYS_MS: [f64; 6] =
+    [2_000.0, 10_000.0, 30_000.0, 30_000.0, 60_000.0, 120_000.0];
 
 /// The most terminals with WebGL at a time, half of what the browser engine allows a page.
 pub const WEBGL_ATTACH_BUDGET: usize = 8;
@@ -127,7 +128,11 @@ pub struct WebglAttachments(Rc<Page>);
 
 impl WebglAttachments {
     #[must_use]
-    pub fn new(timers: Rc<dyn Timers>, trace: Rc<TerminalTrace>, failures: Rc<RendererFailures>) -> Self {
+    pub fn new(
+        timers: Rc<dyn Timers>,
+        trace: Rc<TerminalTrace>,
+        failures: Rc<RendererFailures>,
+    ) -> Self {
         let graphics = GraphicsSupport {
             is_webgl_unavailable: false,
             webgl_feature_status: "unknown".to_owned(),
@@ -300,7 +305,10 @@ impl Attachment {
     }
 
     fn current_addon(&self) -> Option<Rc<dyn WebglAddon>> {
-        self.current.borrow().as_ref().map(|(_, addon)| Rc::clone(addon))
+        self.current
+            .borrow()
+            .as_ref()
+            .map(|(_, addon)| Rc::clone(addon))
     }
 
     fn dispose_current(&self) {
@@ -320,7 +328,9 @@ impl Attachment {
     }
 
     fn trace(&self, event: &str, detail: serde_json::Value) {
-        self.page.trace.trace_with(Some(&self.key), event, || detail);
+        self.page
+            .trace
+            .trace_with(Some(&self.key), event, || detail);
     }
 
     fn clear_retry_timer(&self) {
@@ -389,7 +399,9 @@ impl Attachment {
             };
             tracing::warn!("[terminal-webgl] {what} for {key}; retrying in {delay_ms}ms");
         } else if failures == scheduled + 1 {
-            tracing::warn!("[terminal-webgl] WebGL still unavailable for {key}; retrying every {delay_ms}ms");
+            tracing::warn!(
+                "[terminal-webgl] WebGL still unavailable for {key}; retrying every {delay_ms}ms"
+            );
             self.report_fallback(failure, context_losses);
         }
         self.arm_retry_timer(delay_ms);
@@ -409,13 +421,21 @@ impl Attachment {
             ("contextLosses".to_owned(), context_losses.into()),
             (
                 "featureStatus".to_owned(),
-                self.page.graphics.borrow().webgl_feature_status.clone().into(),
+                self.page
+                    .graphics
+                    .borrow()
+                    .webgl_feature_status
+                    .clone()
+                    .into(),
             ),
         ]);
         let contexts = IndexMap::from([("webgl".to_owned(), facts)]);
-        self.page
-            .failures
-            .report_renderer_failure("terminal", "webgl_fallback", &fallback, contexts);
+        self.page.failures.report_renderer_failure(
+            "terminal",
+            "webgl_fallback",
+            &fallback,
+            contexts,
+        );
     }
 
     fn retry(&self) {
@@ -432,13 +452,19 @@ impl Attachment {
             }
             self.is_suspended.set(true);
             self.status.borrow_mut().suspended_by_budget = true;
-            self.trace("webgl-suspend", json!({ "reason": "budget", "from": "retry" }));
+            self.trace(
+                "webgl-suspend",
+                json!({ "reason": "budget", "from": "retry" }),
+            );
             self.page.listeners.call_all();
             return;
         }
         let attempt = self.status.borrow().failed_attempts + 1;
         let attached = self.try_attach();
-        self.trace("webgl-retry", json!({ "attempt": attempt, "attached": attached }));
+        self.trace(
+            "webgl-retry",
+            json!({ "attempt": attempt, "attached": attached }),
+        );
         if attached {
             tracing::warn!("[terminal-webgl] WebGL renderer recovered for {}", self.key);
             return;

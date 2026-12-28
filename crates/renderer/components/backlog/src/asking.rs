@@ -25,7 +25,10 @@ pub fn go_on<T: 'static>(work: impl Future<Output = T> + 'static) -> Running<T> 
 ///
 /// # Errors
 /// When the core refused, or did not answer.
-pub async fn ask<Message: Request>(core: &Core, message: Message) -> Result<Message::Answer, CaughtError> {
+pub async fn ask<Message: Request>(
+    core: &Core,
+    message: Message,
+) -> Result<Message::Answer, CaughtError> {
     core.request(&message).await.map_err(caught)
 }
 

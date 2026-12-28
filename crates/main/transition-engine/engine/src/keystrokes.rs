@@ -27,8 +27,8 @@ impl<Engine: PasteEngine + 'static> Keystrokes for Rc<TerminalSubmit<Engine>> {
         options: SubmitKeystrokesOptions,
     ) -> LocalBoxFuture<'static, Result<SubmitKeystrokesResult, Caught>> {
         let (typing, session_id) = (Rc::clone(self), session_id.to_owned());
-        Box::pin(
-            async move { TerminalSubmit::submit_keystrokes(&typing, &session_id, &commands, options).await },
-        )
+        Box::pin(async move {
+            TerminalSubmit::submit_keystrokes(&typing, &session_id, &commands, options).await
+        })
     }
 }

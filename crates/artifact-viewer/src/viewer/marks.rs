@@ -53,7 +53,10 @@ impl<P: Page> Viewer<P> {
     }
 
     pub(super) fn stroke_path(&self, points: &[ViewerPoint]) -> P::Node {
-        self.svg("path", &[("class", "mark-stroke"), ("d", &path_data(points))])
+        self.svg(
+            "path",
+            &[("class", "mark-stroke"), ("d", &path_data(points))],
+        )
     }
 
     /// The board a mark is on.
@@ -76,7 +79,8 @@ impl<P: Page> Viewer<P> {
             .iter()
             .rev()
             .filter(|mark| mark.board == number_of_index(index));
-        let mut hit = on_board.filter(|mark| badge_boxes(&shown_mark(entry, mark)).iter().any(inside));
+        let mut hit =
+            on_board.filter(|mark| badge_boxes(&shown_mark(entry, mark)).iter().any(inside));
         hit.next().map(|mark| mark.number)
     }
 
@@ -134,7 +138,8 @@ impl<P: Page> Viewer<P> {
                 left + shown_box.x.get() + shown_box.width.get() / 2.0,
                 top + shown_box.y.get() + shown_box.height.get() / 2.0,
             );
-            let on_board = |strokes: &Vec<Vec<ViewerPoint>>| strokes_on_board(strokes, entry.size());
+            let on_board =
+                |strokes: &Vec<Vec<ViewerPoint>>| strokes_on_board(strokes, entry.size());
             let parts = badge_boxes(&ViewerMark {
                 strokes: mark.strokes.as_ref().map(on_board),
                 ..mark.clone()
@@ -253,10 +258,16 @@ impl<P: Page> Viewer<P> {
             let badge = self.page.find(&self.layer, &selector)?;
             let center = |name: &str| {
                 let written = self.page.attribute(&badge, name)?;
-                written.parse::<f64>().ok().filter(|center| center.is_finite())
+                written
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|center| center.is_finite())
             };
             let center = point_at(center("data-center-x")?, center("data-center-y")?);
-            Some((view_centered_on(&self.view, &center, self.viewport()), badge))
+            Some((
+                view_centered_on(&self.view, &center, self.viewport()),
+                badge,
+            ))
         };
         let Some((target, badge)) = glide() else {
             return false;

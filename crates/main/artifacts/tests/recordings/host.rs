@@ -62,7 +62,12 @@ impl HostCommandAccess for AnsweringHost {
 }
 
 fn on_host(host: &Arc<AnsweringHost>, folder: Option<&str>) -> HostArtifactFs {
-    HostArtifactFs::new(host.clone(), Arc::new(SystemFiles), "/home/dev/project", folder)
+    HostArtifactFs::new(
+        host.clone(),
+        Arc::new(SystemFiles),
+        "/home/dev/project",
+        folder,
+    )
 }
 
 async fn call(files: &HostArtifactFs, name: &str, path: &str, second: &Value) -> Result<Value> {
@@ -140,7 +145,10 @@ async fn a_copy_that_was_stopped_ends_with_the_reason_it_was_given() {
     stop.stop(plain_error("The upload was cancelled."));
     source.stop = Some(stop);
     let host = AnsweringHost::new(vec![AnsweringHost::says(&["ok"])]);
-    let error = on_host(&host, None).copy_in(FILE, &source).await.unwrap_err();
+    let error = on_host(&host, None)
+        .copy_in(FILE, &source)
+        .await
+        .unwrap_err();
     assert_eq!(error.to_string(), "The upload was cancelled.");
 }
 

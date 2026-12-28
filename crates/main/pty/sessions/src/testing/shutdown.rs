@@ -85,8 +85,11 @@ impl Shutdown for FakeShutdown {
                     write_steps(&self.timers, &pty, &session.exit_sequence);
                 }
                 let now = self.timers.now_ms();
-                let is_young =
-                    is_young_session(&session.started_at, session.alt_screen_entered_at.get(), now);
+                let is_young = is_young_session(
+                    &session.started_at,
+                    session.alt_screen_entered_at.get(),
+                    now,
+                );
                 if sessions.allow_grace && !is_graceful && is_young {
                     sessions.deferred_kills.schedule(DeferredKill {
                         session_id: session.id.clone(),

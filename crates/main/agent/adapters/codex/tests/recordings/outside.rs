@@ -10,13 +10,13 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
 use kangentic_agent_common::agent::host_files::{
-    HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite, HostFilesChanged,
-    JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,
+    HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite,
+    HostFilesChanged, JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,
 };
 use kangentic_agent_common::agent::wsl_distro::{WslDistros, WslExec};
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, NodeError, Processes, Signal, SignalError,
-    SignalTarget, SpawnOptions,
+    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, NodeError, Processes, Signal,
+    SignalError, SignalTarget, SpawnOptions,
 };
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -53,7 +53,10 @@ impl Runs {
     }
 
     /// What `describe` says of each, from its program, its arguments and the request.
-    pub fn asked(&self, describe: impl Fn(&str, &[String], &HostExecRequest) -> Value) -> Vec<Value> {
+    pub fn asked(
+        &self,
+        describe: impl Fn(&str, &[String], &HostExecRequest) -> Value,
+    ) -> Vec<Value> {
         let describe = |request: &HostExecRequest| match &request.command {
             ExecCommand::File { file, args } => describe(file, args, request),
             ExecCommand::Line(line) => json!(line),
@@ -275,7 +278,10 @@ pub struct Host {
 
 impl Host {
     pub fn that_answers(
-        reply: impl Fn(&HostCommandRequest) -> Result<HostCommandResult, NodeError> + Send + Sync + 'static,
+        reply: impl Fn(&HostCommandRequest) -> Result<HostCommandResult, NodeError>
+        + Send
+        + Sync
+        + 'static,
     ) -> Self {
         let reply = Arc::new(reply);
         Self {
@@ -388,7 +394,8 @@ pub fn detection_with(
         }
         let root = r"\\wsl.localhost\Ubuntu";
         let answer = match args.len() {
-            6 => "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/usr/bin\n__KANGENTIC_ENV_END__\n".to_owned(),
+            6 => "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/usr/bin\n__KANGENTIC_ENV_END__\n"
+                .to_owned(),
             _ => format!("{root}\\home\\dev\n{root}\nnat\n"),
         };
         std::future::ready(printed(&answer)).boxed()

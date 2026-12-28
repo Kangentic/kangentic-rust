@@ -34,13 +34,16 @@ mod replay {
     use kangentic_diagnostics::event_loop_lag::LagMonitor;
     use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
     use kangentic_pty_host::core::terminal::{
-        StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart, TerminalStarter,
+        StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart,
+        TerminalStarter,
     };
     use kangentic_pty_host::core::{CoreDeps, CoreParts, PromptDrafts};
     use kangentic_pty_host::entry::{CoreWiring, HostParts, RemoteParts, run_host};
     use kangentic_pty_host::host_link::{LauncherParts, LinkLauncher, Outbox, SnapshotOf};
     use kangentic_pty_host::host_transport::{HostLauncher as _, HostNews};
-    use kangentic_pty_host::protocol::{FromHost, HostCommand, HostInit, HostRequest, ToHost, WriteOrigin};
+    use kangentic_pty_host::protocol::{
+        FromHost, HostCommand, HostInit, HostRequest, ToHost, WriteOrigin,
+    };
     use kangentic_pty_host::spawn::own_executable::OwnExecutables;
     use kangentic_pty_host::spawn::service::LocalSpawnService;
     use kangentic_pty_host::spawn::starter::ProgramStarter;
@@ -74,7 +77,12 @@ mod replay {
                 number % 97,
                 number * 7
             );
-            write!(text, "\x1b[{row};1H\x1b[3{}m{line}\x1b[0m\x1b[K", 1 + number % 6).unwrap();
+            write!(
+                text,
+                "\x1b[{row};1H\x1b[3{}m{line}\x1b[0m\x1b[K",
+                1 + number % 6
+            )
+            .unwrap();
         }
         text
     }
@@ -96,7 +104,8 @@ mod replay {
             let output = self.output.borrow().clone();
             if let (Some(output), "F") = (output, data) {
                 tokio::spawn(async move {
-                    let line = "the quick brown fox jumps over the lazy dog \x1b[32m0123456789\x1b[0m\r\n";
+                    let line =
+                        "the quick brown fox jumps over the lazy dog \x1b[32m0123456789\x1b[0m\r\n";
                     let piece = line.repeat(64 * 1024 / line.len()).into_bytes();
                     let mut left = FLOOD;
                     while left > 0 {
@@ -214,7 +223,11 @@ mod replay {
                 terminals: Box::new(Player),
                 windows: Some(wiring.terminals),
                 own,
-                programs: Rc::new(LocalSpawnService::new(wiring.emit, Arc::new(|_| None), starter)),
+                programs: Rc::new(LocalSpawnService::new(
+                    wiring.emit,
+                    Arc::new(|_| None),
+                    starter,
+                )),
                 load_orphan_api: None,
                 list_processes: Box::new(|| async { Vec::new() }.boxed_local()),
                 list_before_kill: None,
@@ -246,7 +259,12 @@ mod replay {
         // writes, and `size` is the size of the first.
         unsafe {
             let process = GetCurrentProcess();
-            GetProcessMemoryInfo(process, (&raw mut memory).cast::<PROCESS_MEMORY_COUNTERS>(), size).unwrap();
+            GetProcessMemoryInfo(
+                process,
+                (&raw mut memory).cast::<PROCESS_MEMORY_COUNTERS>(),
+                size,
+            )
+            .unwrap();
             GetProcessTimes(
                 process,
                 &raw mut made,
@@ -256,7 +274,8 @@ mod replay {
             )
             .unwrap();
         }
-        let ticks = |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+        let ticks =
+            |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
         Used {
             private: memory.PrivateWorkingSetSize,
             commit: memory.PrivateUsage,

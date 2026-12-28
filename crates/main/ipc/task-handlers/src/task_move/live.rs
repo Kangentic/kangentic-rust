@@ -22,7 +22,9 @@ use kangentic_transition_engine::injection_plan::{
     InjectionPlan, InjectionPlanInput, InjectionRestartReason, prepare_injection_plan,
     resolve_reported_effort, restart_phase_for,
 };
-use kangentic_transition_engine::session_isolation::{resolve_force_fresh, resolve_isolated_swimlane_id};
+use kangentic_transition_engine::session_isolation::{
+    resolve_force_fresh, resolve_isolated_swimlane_id,
+};
 use kangentic_transition_engine::spawn_progress::SpawnPhase;
 use kangentic_transition_engine::terminal_submit_scheduler::ScheduleKeystrokesOptions;
 
@@ -122,7 +124,9 @@ impl Move {
                     "[TASK_MOVE] Session switch for task {short_id}: {active} -> {target} ({how}; suspended live \
                      session; Phase 3 will spawn/resume the target)."
                 );
-                Ok(Some(Planned::Start(Box::new(moved.start(task.clone(), None)))))
+                Ok(Some(Planned::Start(Box::new(
+                    moved.start(task.clone(), None),
+                ))))
             }
             LiveSessionFate::Handoff { target_agent } => {
                 let is_locked = filled(task.agent_override.as_deref()).is_some();
@@ -215,7 +219,9 @@ impl Move {
             }
         };
         let column_message = column_message.filter(|message| !message.guarded);
-        let of_column = column_message.as_ref().map(|message| message.message.as_str());
+        let of_column = column_message
+            .as_ref()
+            .map(|message| message.message.as_str());
         let template = resolve_effective_auto_command(task.auto_command.as_deref(), of_column);
         let mut text = String::new();
         let mut has_template = false;
@@ -242,7 +248,12 @@ impl Move {
             )?;
             if template_uses_var(template, TaskTemplateVarName::Attachments) {
                 vars = variables
-                    .with_attachments_on_host(project_path, &attachment_paths, vars, &self.stop.token)
+                    .with_attachments_on_host(
+                        project_path,
+                        &attachment_paths,
+                        vars,
+                        &self.stop.token,
+                    )
                     .await?;
             }
             text = interpolate_task_template(template, &vars);
@@ -311,11 +322,14 @@ impl Move {
             .map(|row_id| (row_id, self.parts.repos.stamps.new_id()));
         let run_id = delivered.as_ref().map(|(_, run_id)| run_id.clone());
         let to_card = self.parts.reports_outcome(&moved.project.id, task);
-        let to_row = self
-            .parts
-            .revising_sent_run(&moved.project.id, run_id, opened, to_card.clone());
+        let to_row =
+            self.parts
+                .revising_sent_run(&moved.project.id, run_id, opened, to_card.clone());
         let commands = plan.as_ref().map_or(&[][..], |plan| &plan.sequence[..]);
-        let texts: Vec<&str> = commands.iter().map(|command| command.text.as_str()).collect();
+        let texts: Vec<&str> = commands
+            .iter()
+            .map(|command| command.text.as_str())
+            .collect();
         let injecting = format!(
             "[TASK_MOVE] Injecting {} command(s) for task {short_id} into running session{}: {}{}",
             texts.len(),
@@ -347,7 +361,9 @@ impl Move {
                 on_outcome: Box::new(move |sent| {
                     if let Err(error) = to_row(report_of_paste(&task_id, &pasted, sent)) {
                         let task = short(&task_id);
-                        tracing::error!("[agent-message] Outcome handler threw for task {task}: {error}");
+                        tracing::error!(
+                            "[agent-message] Outcome handler threw for task {task}: {error}"
+                        );
                     }
                 }),
                 accept_held: false,
@@ -376,7 +392,8 @@ impl Move {
             return;
         }
         let task_id = &moved.task.id;
-        let (mover, project, restarted) = (self.parts.clone(), moved.project.clone(), task_id.clone());
+        let (mover, project, restarted) =
+            (self.parts.clone(), moved.project.clone(), task_id.clone());
         let options = ScheduleKeystrokesOptions {
             verifier: plan.verifier,
             mode: Some(mode),
@@ -388,7 +405,10 @@ impl Move {
                     }
                     let _lock = mover.tasks.lock(&task_id).await;
                     let resume_prompt = commands.join("\n");
-                    mover.restarts.resend(&project, &task_id, resume_prompt).await
+                    mover
+                        .restarts
+                        .resend(&project, &task_id, resume_prompt)
+                        .await
                 })
             })),
             on_outcome: Some(Rc::new(move |report| {
@@ -406,5 +426,6 @@ impl Move {
 /// Whether what the agent is told is the column's own message. A task with a message of its own can have the
 /// same one, and the original takes that for the column's.
 fn template_is(row: &ColumnMessage, task: &Task) -> bool {
-    resolve_effective_auto_command(task.auto_command.as_deref(), Some(&row.message)) == Some(&row.message)
+    resolve_effective_auto_command(task.auto_command.as_deref(), Some(&row.message))
+        == Some(&row.message)
 }

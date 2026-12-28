@@ -131,11 +131,18 @@ impl<Host: TerminalNamerHost> CommandTerminalNamer<Host> {
         let Some(agent) = self.host.resolve_naming_agent(project_id).await? else {
             return Ok(());
         };
-        if !self.slots.try_acquire(self.host.rate_limit(), self.host.now_ms()) {
+        if !self
+            .slots
+            .try_acquire(self.host.rate_limit(), self.host.now_ms())
+        {
             return Ok(());
         }
-        let title = self.host.run_naming_call(&agent, &job.prompt, project_id).await?;
-        if let Some(title) = title.filter(|title| !title.is_empty() && !self.attempts().is_disposed) {
+        let title = self
+            .host
+            .run_naming_call(&agent, &job.prompt, project_id)
+            .await?;
+        if let Some(title) = title.filter(|title| !title.is_empty() && !self.attempts().is_disposed)
+        {
             self.host.set_label(&job.session_id, &title);
         }
         Ok(())

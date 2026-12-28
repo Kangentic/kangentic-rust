@@ -16,9 +16,13 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{CrashRecord, CrashRecordKind, CrashRecordSource, CrashRecordVersions, Number};
+use kangentic_shared_types::{
+    CrashRecord, CrashRecordKind, CrashRecordSource, CrashRecordVersions, Number,
+};
 use serde_json::{Value, json};
 
 use crate::clock::{MeasuringClock, iso_string};
@@ -125,7 +129,8 @@ impl CrashCapture {
             MainFailure::UnhandledRejection => CrashRecordKind::MainUnhandledRejection,
         };
         // The original makes an error of a rejection that is none, and such an error has a stack.
-        let made = (failure == MainFailure::UnhandledRejection).then(|| format!("Error: {message}"));
+        let made =
+            (failure == MainFailure::UnhandledRejection).then(|| format!("Error: {message}"));
         let record = self.record(kind, CrashRecordSource::Main, message.to_owned());
         self.write(&CrashRecord {
             stack: stack.or(made),
@@ -194,7 +199,11 @@ impl CrashCapture {
         ];
         self.write(&CrashRecord {
             context: Some(context_of(context)),
-            ..self.record(CrashRecordKind::GpuProcessGone, CrashRecordSource::Gpu, message)
+            ..self.record(
+                CrashRecordKind::GpuProcessGone,
+                CrashRecordSource::Gpu,
+                message,
+            )
         });
         self.options
             .gpu_health
@@ -208,7 +217,9 @@ impl CrashCapture {
             probe.discover();
         }
         let snapshot = || probe.map(LinuxGpuZygoteProbe::snapshot);
-        self.options.gpu_health.record_mode(feature_status, snapshot);
+        self.options
+            .gpu_health
+            .record_mode(feature_status, snapshot);
     }
 
     /// The message `crash:report`: a page caught an error itself.
@@ -219,7 +230,12 @@ impl CrashCapture {
         }
     }
 
-    fn record(&self, kind: CrashRecordKind, source: CrashRecordSource, message: String) -> CrashRecord {
+    fn record(
+        &self,
+        kind: CrashRecordKind,
+        source: CrashRecordSource,
+        message: String,
+    ) -> CrashRecord {
         CrashRecord {
             ts: iso_string(self.options.clock.now_ms()),
             kind: kind.into(),
@@ -234,9 +250,12 @@ impl CrashCapture {
 
     /// A record that cannot be written is lost. There is nobody left to tell.
     fn write(&self, record: &CrashRecord) {
-        let CrashCaptureOptions { files, platform, .. } = &self.options;
+        let CrashCaptureOptions {
+            files, platform, ..
+        } = &self.options;
         let root = (self.options.project_root)();
-        let logs = resolve_log_directory(root.as_deref(), &self.options.config_directory, *platform);
+        let logs =
+            resolve_log_directory(root.as_deref(), &self.options.config_directory, *platform);
         let directory = platform.join(&[&logs, "crashes"]);
         if files.create_directories(&directory).is_err() {
             return;
@@ -249,5 +268,7 @@ impl CrashCapture {
 
 fn context_of<const N: usize>(members: [(&str, Value); N]) -> IndexMap<String, Value> {
     let members = members.into_iter();
-    members.map(|(name, value)| (name.to_owned(), value)).collect()
+    members
+        .map(|(name, value)| (name.to_owned(), value))
+        .collect()
 }

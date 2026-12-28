@@ -21,8 +21,12 @@ use kangentic_ipc_helpers::command_terminal_background_session::EndedCommandTerm
 use kangentic_ipc_helpers::command_terminal_browser::{
     CommandTerminalBrowserCleanup, CommandTerminalBrowserParts, TerminalStarts,
 };
-use kangentic_ipc_helpers::command_terminal_history::{CommandTerminalHistory, CommandTerminalHistoryParts};
-use kangentic_ipc_helpers::remote_command_terminals::{RemoteCommandTerminalParts, RemoteCommandTerminals};
+use kangentic_ipc_helpers::command_terminal_history::{
+    CommandTerminalHistory, CommandTerminalHistoryParts,
+};
+use kangentic_ipc_helpers::remote_command_terminals::{
+    RemoteCommandTerminalParts, RemoteCommandTerminals,
+};
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_remote_hosts::program_update::Restartability;
 use kangentic_shared_domain::pty::PTY_HOST_LOST_EXIT_CODE;
@@ -35,16 +39,16 @@ use tokio::runtime::Runtime;
 use super::bench::{Answer, Bench, Values, replay};
 use super::fake_disk::FakeDisk;
 use super::terminal_world::{
-    DiskWork, Events, FakeAgents, FakeGit, FakeHosts, FakeSessions, FakeSettings, HistoryApp, NoPrograms,
-    NoReports, asks_disk, is_slash_command, with,
+    DiskWork, Events, FakeAgents, FakeGit, FakeHosts, FakeSessions, FakeSettings, HistoryApp,
+    NoPrograms, NoReports, asks_disk, is_slash_command, with,
 };
 use super::world::{FakeApp, World};
 use crate::accounts::AgentMove;
 use crate::app::{Failure, Sessions};
 use crate::command_terminals::{
-    CommandTerminalParts, CommandTerminalRestoreStart, CommandTerminalSlots, CommandTerminalStartError,
-    CommandTerminals, EndedForRestart, LostCommandTerminal, StartAgainOptions, StartCommandTerminalInput,
-    TerminalRestartEnd,
+    CommandTerminalParts, CommandTerminalRestoreStart, CommandTerminalSlots,
+    CommandTerminalStartError, CommandTerminals, EndedForRestart, LostCommandTerminal,
+    StartAgainOptions, StartCommandTerminalInput, TerminalRestartEnd,
 };
 
 #[derive(Deserialize)]
@@ -231,7 +235,10 @@ fn said<Done: Serialize>(done: Result<Done, Failure>) -> Result<Value, Failure> 
 
 fn asks_safe(fake: &Rc<FakeApp>) -> impl Fn() -> bool + use<> {
     let fake = fake.clone();
-    move || fake.tell::<Option<bool>>("still-safe", json!([])).unwrap_or(true)
+    move || {
+        fake.tell::<Option<bool>>("still-safe", json!([]))
+            .unwrap_or(true)
+    }
 }
 
 fn starts(app: &App, method: &str, values: &Values<'_>) -> Option<Answer> {
@@ -254,7 +261,8 @@ fn starts(app: &App, method: &str, values: &Values<'_>) -> Option<Answer> {
                 if let Err(error) = &started
                     && let Some(refused) = error.downcast_ref::<CommandTerminalStartError>()
                 {
-                    fake.bench.log(json!(["refused", refused.name(), refused.code()]));
+                    fake.bench
+                        .log(json!(["refused", refused.name(), refused.code()]));
                 }
                 said(started)
             })
@@ -375,7 +383,9 @@ fn messages(app: &App, method: &str, values: &Values<'_>) -> Option<Answer> {
     let [first, second, third]: [Value; 3] = std::array::from_fn(|index| values.get(index));
     Some(match method {
         "list" => Answer::later(async move { said(terminals.history_list(&first).await) }),
-        "search-rows" => Answer::later(async move { said(terminals.history_search(&first, &second).await) }),
+        "search-rows" => {
+            Answer::later(async move { said(terminals.history_search(&first, &second).await) })
+        }
         "rename-row" => Answer::Now(said(terminals.history_rename(&first, &second, &third))),
         "remove-row" => Answer::Now(said(terminals.history_remove(&first, &second))),
         "set-branch" => {

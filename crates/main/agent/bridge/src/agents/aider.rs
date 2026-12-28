@@ -23,7 +23,11 @@ pub(crate) fn runtime(machine: Machine) -> Runtime {
                 Box::pin(async move { looking.await.unwrap_or(None) })
             }),
             parser: Rc::new(|_| {
-                Box::new(|content, _| Ok(reading_of_launch(AiderAdapter::parse_session_history(content))))
+                Box::new(|content, _| {
+                    Ok(reading_of_launch(AiderAdapter::parse_session_history(
+                        content,
+                    )))
+                })
             }),
             is_full_rewrite: AiderAdapter::HISTORY_IS_FULL_REWRITE,
             suppresses_output_guess: true,

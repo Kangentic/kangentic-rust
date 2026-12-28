@@ -92,7 +92,8 @@ async fn own_page(
 ) -> Result<OwnPage, DriveRefusal> {
     let (answer, note) = read_own_page(browser, script).await?;
     let address = Url::parse(&answer.url).ok();
-    let Some(address) = address.filter(|address| matches!(address.scheme(), "http" | "https")) else {
+    let Some(address) = address.filter(|address| matches!(address.scheme(), "http" | "https"))
+    else {
         return Err(DriveRefusal::new(PAGE_NOT_SAVED, no_page));
     };
     let read = answer

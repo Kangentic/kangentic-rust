@@ -45,7 +45,11 @@ struct Stops {
 
 impl TaskCleanup {
     /// `stopTaskBackgroundSessions`. It never fails, and after 20 seconds the reap goes on without it.
-    pub(super) async fn stop_background_sessions(&self, project_path: Option<&str>, task_ids: &[String]) {
+    pub(super) async fn stop_background_sessions(
+        &self,
+        project_path: Option<&str>,
+        task_ids: &[String],
+    ) {
         let Some(project_path) = given(project_path).filter(|_| !task_ids.is_empty()) else {
             return;
         };
@@ -58,11 +62,20 @@ impl TaskCleanup {
         }
     }
 
-    fn stops_of(&self, project_path: &str, task_ids: &[String]) -> Result<Option<Rc<Stops>>, Failure> {
+    fn stops_of(
+        &self,
+        project_path: &str,
+        task_ids: &[String],
+    ) -> Result<Option<Rc<Stops>>, Failure> {
         let Some(project_id) = self.open_project_at(project_path)? else {
             return Ok(None);
         };
-        let chosen_cli_paths = self.settings.effective(project_path).agent.cli_paths.clone();
+        let chosen_cli_paths = self
+            .settings
+            .effective(project_path)
+            .agent
+            .cli_paths
+            .clone();
         let Some(repos) = self.repos.when_open(&project_id) else {
             return Ok(None);
         };
@@ -137,7 +150,10 @@ impl Stops {
         let Some(agent_session_id) = given(record.agent_session_id.as_deref()) else {
             return Ok(());
         };
-        let agent = self.cleanup.agents.get_by_session_type(&record.session_type);
+        let agent = self
+            .cleanup
+            .agents
+            .get_by_session_type(&record.session_type);
         let Some(agent) = agent.filter(|agent| agent.stops_background_sessions()) else {
             return Ok(());
         };
@@ -177,7 +193,9 @@ impl Stops {
             let agent = agent.clone();
             let finding = async move {
                 let detection = agent.detect(chosen.as_deref()).await?;
-                Ok(detection.path.filter(|path| detection.found && !path.is_empty()))
+                Ok(detection
+                    .path
+                    .filter(|path| detection.found && !path.is_empty()))
             };
             finding.boxed_local().shared()
         });

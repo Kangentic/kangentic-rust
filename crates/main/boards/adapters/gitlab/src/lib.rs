@@ -17,10 +17,13 @@ mod testing;
 mod tests;
 
 // The modules name these as `crate::answer`.
-use kangentic_boards_shared::services::{answer, downloads, js, service, site_accounts, site_service};
+use kangentic_boards_shared::services::{
+    answer, downloads, js, service, site_accounts, site_service,
+};
 
 pub use accounts::{
-    GitLabAccounts, GitLabCredential, GitLabMethod, connected_hosts, gitlab_accounts, with_known_scopes,
+    GitLabAccounts, GitLabCredential, GitLabMethod, connected_hosts, gitlab_accounts,
+    with_known_scopes,
 };
 pub use adapter::GitLabAdapter;
 pub use client::{GitLabClient, http_error_of};

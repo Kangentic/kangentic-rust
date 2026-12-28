@@ -20,8 +20,9 @@ use windows_sys::Win32::System::ProcessStatus::{
     K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
 };
 use windows_sys::Win32::System::Threading::{
-    CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS, OpenProcess, PROCESS_ACCESS_RIGHTS,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+    CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS, OpenProcess,
+    PROCESS_ACCESS_RIGHTS, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    WaitForSingleObject,
 };
 
 use super::{SignalError, SystemProcesses};
@@ -142,13 +143,21 @@ mod tests {
     // runs-here: It only reads how much memory this test's own process has.
     #[test]
     fn measures_a_process() {
-        assert!(SystemProcesses.private_kilobytes(std::process::id()).unwrap() > 100);
+        assert!(
+            SystemProcesses
+                .private_kilobytes(std::process::id())
+                .unwrap()
+                > 100
+        );
         assert_eq!(SystemProcesses.private_kilobytes(0x7FFF_FFF0), None);
     }
 
     #[test]
     fn no_program_gets_a_console_that_shows() {
         assert_eq!(creation_flags(false), CREATE_NO_WINDOW);
-        assert_eq!(creation_flags(true), DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+        assert_eq!(
+            creation_flags(true),
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        );
     }
 }

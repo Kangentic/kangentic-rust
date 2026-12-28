@@ -65,7 +65,8 @@ fn unique_display_names(models: &[(String, Option<String>)]) -> IndexMap<String,
 /// `parseOpenCodeModels(output)`: a line with the id of each model, and with `--verbose` its record below it.
 #[must_use]
 pub fn parse_open_code_models(output: &str) -> OpenCodeModelInventory {
-    static MODEL_ID_LINE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#"^[^\s{}"[\]]+\/\S+$"#, ""));
+    static MODEL_ID_LINE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r#"^[^\s{}"[\]]+\/\S+$"#, ""));
     let output = output.replace("\r\n", "\n");
     let mut lines = output.split('\n').peekable();
     let mut models = Vec::new();
@@ -117,7 +118,11 @@ pub struct OpenCodeCatalogModel {
 #[must_use]
 pub fn parse_open_code_catalog(raw: &str) -> Vec<OpenCodeCatalogModel> {
     let catalog = js::parse_json(raw).unwrap_or_default();
-    if catalog.get("kangenticOpenCodeCatalog").and_then(Value::as_f64) != Some(1.0) {
+    if catalog
+        .get("kangenticOpenCodeCatalog")
+        .and_then(Value::as_f64)
+        != Some(1.0)
+    {
         return Vec::new();
     }
     let models = catalog.get("models").and_then(Value::as_array);
@@ -142,10 +147,15 @@ pub fn parse_open_code_catalog(raw: &str) -> Vec<OpenCodeCatalogModel> {
 
 /// `openCodeV2Inventory(listing, catalog)`: the models OpenCode 2 printed, with what the catalog knows of each.
 #[must_use]
-pub fn open_code_v2_inventory(listing: &str, catalog: &[OpenCodeCatalogModel]) -> OpenCodeModelInventory {
+pub fn open_code_v2_inventory(
+    listing: &str,
+    catalog: &[OpenCodeCatalogModel],
+) -> OpenCodeModelInventory {
     let models = parse_open_code_models(listing).models;
-    let by_id: HashMap<&str, &OpenCodeCatalogModel> =
-        catalog.iter().map(|model| (model.id.as_str(), model)).collect();
+    let by_id: HashMap<&str, &OpenCodeCatalogModel> = catalog
+        .iter()
+        .map(|model| (model.id.as_str(), model))
+        .collect();
     let named: Vec<_> = models
         .iter()
         .map(|id| {
@@ -186,7 +196,10 @@ impl OpenCodeDiscovery {
 
     /// Where the CLI is, when that is a distro. `Err` when the distro could not be read.
     async fn target(&self, cli_path: &str) -> Result<Option<CliTarget>, ()> {
-        let target = self.services.targets.resolve_cli_target(Some(cli_path), true);
+        let target = self
+            .services
+            .targets
+            .resolve_cli_target(Some(cli_path), true);
         target.await.map_err(drop)
     }
 
@@ -206,7 +219,10 @@ impl OpenCodeDiscovery {
                 max_buffer: Some(max_buffer),
                 ..ExecCliOptions::default()
             };
-            let run = self.services.targets.exec_cli_for_target(target, &words, options);
+            let run = self
+                .services
+                .targets
+                .exec_cli_for_target(target, &words, options);
             return Some(run.await.ok()?.stdout);
         }
         let is_windows = self.services.platform.is_windows();
@@ -228,17 +244,33 @@ impl OpenCodeDiscovery {
     }
 
     /// `discoverOpenCodeModels(cliPath, cliVersion)`. `None` when the CLI lists none.
-    pub async fn models(&self, cli_path: &str, cli_version: Option<&str>) -> Option<OpenCodeModelInventory> {
+    pub async fn models(
+        &self,
+        cli_path: &str,
+        cli_version: Option<&str>,
+    ) -> Option<OpenCodeModelInventory> {
         const LIMITS: (Duration, usize) = (MODELS_TIMEOUT, MODELS_MAX_BUFFER);
         let target = self.target(cli_path).await.ok()?;
         if !is_open_code_v2(cli_version) {
             let args = ["models", "--verbose"];
-            let output = self.output(cli_path, target.as_ref(), &args, LIMITS, LocalRun::default());
+            let output = self.output(
+                cli_path,
+                target.as_ref(),
+                &args,
+                LIMITS,
+                LocalRun::default(),
+            );
             return parse_open_code_models(&output.await?).or_none();
         }
         let args = ["models", "--standalone"];
         if target.is_some() {
-            let output = self.output(cli_path, target.as_ref(), &args, LIMITS, LocalRun::default());
+            let output = self.output(
+                cli_path,
+                target.as_ref(),
+                &args,
+                LIMITS,
+                LocalRun::default(),
+            );
             return open_code_v2_inventory(&output.await?, &[]).or_none();
         }
         let answers = &self.services.answers;
@@ -249,10 +281,16 @@ impl OpenCodeDiscovery {
                 .services
                 .platform
                 .join(&[&run_directory, "opencode-catalog.json"]);
-            let variable = ("KANGENTIC_OPENCODE_CATALOG_PATH", Some(catalog_path.as_str()));
+            let variable = (
+                "KANGENTIC_OPENCODE_CATALOG_PATH",
+                Some(catalog_path.as_str()),
+            );
             let local = LocalRun {
                 cwd: Some(answer_home),
-                env: Some(child_process_env_over(&(self.services.environment)(), [variable])),
+                env: Some(child_process_env_over(
+                    &(self.services.environment)(),
+                    [variable],
+                )),
             };
             let Some(output) = self.output(cli_path, None, &args, LIMITS, local).await else {
                 return Ok::<_, AnswerDirectoryError>(None);
@@ -282,9 +320,14 @@ impl OpenCodeDiscovery {
     }
 
     /// `discoverOpenCodeCapabilities(cliPath, cliVersion)`
-    pub async fn capabilities(&self, cli_path: &str, cli_version: Option<&str>) -> AgentCapabilities {
-        static MODEL_FLAG: LazyLock<JsRegex> =
-            LazyLock::new(|| JsRegex::new(r"--model\s+<|--model\s+[A-Za-z]|-m\s+<|-m\s+[A-Za-z]", ""));
+    pub async fn capabilities(
+        &self,
+        cli_path: &str,
+        cli_version: Option<&str>,
+    ) -> AgentCapabilities {
+        static MODEL_FLAG: LazyLock<JsRegex> = LazyLock::new(|| {
+            JsRegex::new(r"--model\s+<|--model\s+[A-Za-z]|-m\s+<|-m\s+[A-Za-z]", "")
+        });
         let found = |supports_model: bool, effort_follows_model: Option<bool>| AgentCapabilities {
             supports_model_override: Some(supports_model),
             effort_levels: Some(Vec::new()),

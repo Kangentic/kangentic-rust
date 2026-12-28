@@ -232,7 +232,8 @@ impl UnitRows {
                 continue;
             };
             let is_remounted = self.remounted.remove(&unit.key);
-            let (changed, scrolled) = self.resize(*index, *height, is_remounted, has_scrolled, scroller);
+            let (changed, scrolled) =
+                self.resize(*index, *height, is_remounted, has_scrolled, scroller);
             is_changed |= changed;
             has_scrolled |= scrolled;
         }
@@ -291,13 +292,19 @@ impl UnitRows {
 
     fn clamped_by(target: f64, scroller: &impl Scroller) -> Option<Clamped> {
         let max_at_write = scroller.max_offset();
-        (target > max_at_write + 0.5).then_some(Clamped { target, max_at_write })
+        (target > max_at_write + 0.5).then_some(Clamped {
+            target,
+            max_at_write,
+        })
     }
 
     /// Scrolls the rest of the way once the page is higher. The answer is whether it did.
     fn retry_clamped(&mut self, scroller: &impl Scroller) -> bool {
         let max = scroller.max_offset();
-        let Some(clamped) = self.clamped.filter(|clamped| max > clamped.max_at_write + 0.5) else {
+        let Some(clamped) = self
+            .clamped
+            .filter(|clamped| max > clamped.max_at_write + 0.5)
+        else {
             return false;
         };
         self.clamped = Self::clamped_by(clamped.target, scroller);

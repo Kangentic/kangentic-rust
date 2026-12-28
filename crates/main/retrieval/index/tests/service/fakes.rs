@@ -15,18 +15,22 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_config::outside::Later;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_retrieval_index::answer_run::{AnswerAgent, AnswerRequest, AnswerRuns, AnswerSessionInput};
+use kangentic_retrieval_index::answer_run::{
+    AnswerAgent, AnswerRequest, AnswerRuns, AnswerSessionInput,
+};
 use kangentic_retrieval_index::app::{Caught, KnownProjects, SearchSettings};
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_retrieval_index::graph_facade::GraphService;
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
-use kangentic_retrieval_index::retrieval_client::{RetrievalEvent, RetrievalEvents, RetrievalListener};
+use kangentic_retrieval_index::retrieval_client::{
+    RetrievalEvent, RetrievalEvents, RetrievalListener,
+};
 use kangentic_retrieval_index::retrieval_queries::RetrievalQueries;
 use kangentic_retrieval_index::retrieval_service::{
-    BackgroundCall, BoardListener, BoardNews, BranchReading, CodeStatus, CodeStatusInput, EmbedEngine,
-    EmbedEngineState, EmbeddingModels, IndexedSession, IndexedSessions, OnDownloadProgress, RetrievalService,
-    RetrievalServiceParts, SessionListener, SessionNews, SummaryScheduler, SummarySchedulerStatus,
-    SummaryWork,
+    BackgroundCall, BoardListener, BoardNews, BranchReading, CodeStatus, CodeStatusInput,
+    EmbedEngine, EmbedEngineState, EmbeddingModels, IndexedSession, IndexedSessions,
+    OnDownloadProgress, RetrievalService, RetrievalServiceParts, SessionListener, SessionNews,
+    SummaryScheduler, SummarySchedulerStatus, SummaryWork,
 };
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -117,7 +121,10 @@ impl Worker {
 
     pub fn indexes(&self, project_id: &str, held: &Held) {
         let read = held.read(project_id);
-        self.index.lock().unwrap().insert(project_id.to_owned(), read);
+        self.index
+            .lock()
+            .unwrap()
+            .insert(project_id.to_owned(), read);
     }
 
     pub fn tells(&self, event: &RetrievalEvent) {
@@ -128,7 +135,12 @@ impl Worker {
     }
 
     pub fn methods(&self) -> Vec<&'static str> {
-        self.calls.lock().unwrap().iter().map(|call| call.0).collect()
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|call| call.0)
+            .collect()
     }
 
     /// What was asked with this method. The work of the background may take as long as it takes.
@@ -351,7 +363,10 @@ impl Sessions {
 
     pub fn add_as(&self, session_id: &str, project_id: &str, session: IndexedSession) {
         let entry = (session, project_id.to_owned());
-        self.known.lock().unwrap().insert(session_id.to_owned(), entry);
+        self.known
+            .lock()
+            .unwrap()
+            .insert(session_id.to_owned(), entry);
     }
 
     pub fn remove(&self, session_id: &str) {
@@ -407,7 +422,9 @@ impl IndexedSessions for Sessions {
 
     fn project_id_of(&self, session_id: &str) -> Option<String> {
         let known = self.known.lock().unwrap();
-        known.get(session_id).map(|(_, project_id)| project_id.clone())
+        known
+            .get(session_id)
+            .map(|(_, project_id)| project_id.clone())
     }
 
     fn remote_transcript_settled(&self, session_id: &str) -> Option<Later<()>> {
@@ -536,7 +553,12 @@ pub struct Code {
 }
 
 impl CodeStatus for Code {
-    fn branch_size(&self, project_id: &str, project_path: &str, base_branch: &str) -> BranchReading {
+    fn branch_size(
+        &self,
+        project_id: &str,
+        project_path: &str,
+        base_branch: &str,
+    ) -> BranchReading {
         self.sized
             .lock()
             .unwrap()
@@ -546,8 +568,7 @@ impl CodeStatus for Code {
 
     fn status(&self, input: &CodeStatusInput) -> Option<KnowledgeGraphCodeStatus> {
         self.inputs.lock().unwrap().push(input.clone());
-        let status =
-            json!({ "state": "ready", "files": 0, "passages": 0, "embedded": 0, "minutesLeft": null });
+        let status = json!({ "state": "ready", "files": 0, "passages": 0, "embedded": 0, "minutesLeft": null });
         Some(serde_json::from_value(status).unwrap())
     }
 }
@@ -567,7 +588,12 @@ impl Scheduler {
         std::mem::take(&mut self.told.lock().unwrap())
     }
 
-    pub fn is(&self, project_id: &str, state: KnowledgeGraphSummaryCountsState, retry_at_ms: Option<i64>) {
+    pub fn is(
+        &self,
+        project_id: &str,
+        state: KnowledgeGraphSummaryCountsState,
+        retry_at_ms: Option<i64>,
+    ) {
         let status = SummarySchedulerStatus { state, retry_at_ms };
         self.statuses
             .lock()
@@ -576,7 +602,10 @@ impl Scheduler {
     }
 
     fn tell(&self, what: &str, project_id: &str) {
-        self.told.lock().unwrap().push(format!("{what} {project_id}"));
+        self.told
+            .lock()
+            .unwrap()
+            .push(format!("{what} {project_id}"));
     }
 }
 
@@ -698,7 +727,9 @@ impl AnswerAgent for Agent {
             request.effort.unwrap_or_default(),
             request.run_directory.unwrap_or_default(),
         ]);
-        if let (Some(usage), Some(on_usage)) = (self.cli.usage.lock().unwrap().clone(), request.on_usage) {
+        if let (Some(usage), Some(on_usage)) =
+            (self.cli.usage.lock().unwrap().clone(), request.on_usage)
+        {
             on_usage(usage);
         }
         let fails = *self.cli.fails.lock().unwrap();
@@ -710,7 +741,10 @@ impl AnswerAgent for Agent {
         })
     }
 
-    fn open_answer_session(&self, _: AnswerSessionInput) -> Result<Option<Arc<dyn AnswerSession>>, Caught> {
+    fn open_answer_session(
+        &self,
+        _: AnswerSessionInput,
+    ) -> Result<Option<Arc<dyn AnswerSession>>, Caught> {
         Ok(None)
     }
 }
@@ -751,7 +785,11 @@ impl ErrorReports for Reports {
     }
 }
 
-pub type Recorded = (BackgroundCall, Option<AgentCallUsage>, Result<String, String>);
+pub type Recorded = (
+    BackgroundCall,
+    Option<AgentCallUsage>,
+    Result<String, String>,
+);
 
 pub struct App {
     pub worker: Arc<Worker>,
@@ -848,7 +886,11 @@ impl App {
                 "/tmp",
             )),
         };
-        let graph = Arc::new(GraphService::new(Arc::clone(&calls), &*worker, Handle::current()));
+        let graph = Arc::new(GraphService::new(
+            Arc::clone(&calls),
+            &*worker,
+            Handle::current(),
+        ));
         let changed: Arc<Mutex<Vec<String>>> = Arc::default();
         let hears = Arc::clone(&changed);
         graph.set_on_changed(Arc::new(move |project_id| {
@@ -882,7 +924,8 @@ impl App {
                 Box::pin(async move {
                     let usage = Arc::new(Mutex::new(None));
                     let told = Arc::clone(&usage);
-                    let answer = run(Box::new(move |usage| *told.lock().unwrap() = Some(usage))).await;
+                    let answer =
+                        run(Box::new(move |usage| *told.lock().unwrap() = Some(usage))).await;
                     let outcome = answer.clone().map_err(|error| error.message);
                     let usage = usage.lock().unwrap().take();
                     records.lock().unwrap().push((call, usage, outcome));

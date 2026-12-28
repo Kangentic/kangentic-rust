@@ -5,13 +5,16 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_launch::accounts::{
-    AgentAccountSupport, EmptyUsageReadError, EmptyUsageReadReason, IdleUsageReading, UsageReadError,
+    AgentAccountSupport, EmptyUsageReadError, EmptyUsageReadReason, IdleUsageReading,
+    UsageReadError,
 };
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_db_repositories::AccountUsageSource;
 use kangentic_shared_domain::agent::is_hidden_account;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus, Number, RateLimitWindow};
+use kangentic_shared_types::{
+    AgentAccount, AgentAccountKind, AgentAccountStatus, Number, RateLimitWindow,
+};
 use serde_json::json;
 
 use super::plan::{DoubtCause, DoubtCheckOutcome};
@@ -126,7 +129,8 @@ impl Inner {
         let is_stale = reason == EmptyUsageReadReason::CacheStale;
         let plan_check = if is_stale {
             let (inner, id) = (Arc::clone(self), id.clone());
-            let check = self.begin(async move { inner.doubt_check(&id, DoubtCause::StaleUsage).await });
+            let check =
+                self.begin(async move { inner.doubt_check(&id, DoubtCause::StaleUsage).await });
             // The check goes on after the wait ends.
             match tokio::time::timeout(STALE_READ_CHECK_WAIT, check).await {
                 Ok(outcome) => Some(outcome?),
@@ -149,8 +153,11 @@ impl Inner {
         if is_stale && self.is_marked_refused(id)? {
             if !streak.counted {
                 keep_counted();
-                self.reports
-                    .count(problem, agent, AccountProblemCountReason::CacheStalePlanRefused);
+                self.reports.count(
+                    problem,
+                    agent,
+                    AccountProblemCountReason::CacheStalePlanRefused,
+                );
             }
             return Ok(());
         }
@@ -160,7 +167,8 @@ impl Inner {
         let known = facts([("kind", json!(account.kind)), ("reason", json!(reason))]);
         let cause = failure.and_then(|failure| failure.cause.as_ref());
         let cause = cause.map(|cause| caught_of(&**cause));
-        self.reports.problem(problem, agent, known, cause.as_ref(), &tags);
+        self.reports
+            .problem(problem, agent, known, cause.as_ref(), &tags);
         Ok(())
     }
 
@@ -176,7 +184,9 @@ impl Inner {
         match reason {
             EmptyUsageReadReason::RunFailed => {
                 let run_failure = failure.and_then(|failure| failure.run_failure.as_ref());
-                return Ok(self.run_failed_tags(&account.agent, run_failure, host_gap).await);
+                return Ok(self
+                    .run_failed_tags(&account.agent, run_failure, host_gap)
+                    .await);
             }
             EmptyUsageReadReason::CacheStale => {
                 let age = failure.and_then(|failure| failure.cache_age);
@@ -201,11 +211,14 @@ impl Inner {
         Ok(tags)
     }
 
-    pub(super) async fn refresh_usage(self: &Arc<Self>, account_id: &str) -> Result<bool, AccountError> {
+    pub(super) async fn refresh_usage(
+        self: &Arc<Self>,
+        account_id: &str,
+    ) -> Result<bool, AccountError> {
         let account = self.account(account_id)?;
-        let Some(account) = account
-            .filter(|account| account.kind != AgentAccountKind::KeyFile && !is_hidden_account(account))
-        else {
+        let Some(account) = account.filter(|account| {
+            account.kind != AgentAccountKind::KeyFile && !is_hidden_account(account)
+        }) else {
             return Ok(false);
         };
         if let Some(
@@ -232,7 +245,9 @@ impl Inner {
         let Some(cli_path) = self.cli_path(&account.agent).await? else {
             return Ok(false);
         };
-        if account.kind == AgentAccountKind::Folder && self.uses_remote_target(&account.agent, None).await {
+        if account.kind == AgentAccountKind::Folder
+            && self.uses_remote_target(&account.agent, None).await
+        {
             return Ok(false);
         }
         let host_gap = self.host.scheduling_gap().mark();
@@ -265,7 +280,8 @@ impl Inner {
                 } else {
                     EmptyUsageReadReason::NoAnswer
                 };
-                self.note_empty_usage_read(&account, reason, None, None).await?;
+                self.note_empty_usage_read(&account, reason, None, None)
+                    .await?;
                 return Ok(false);
             }
         };
@@ -285,22 +301,31 @@ impl Inner {
         let absent = absent_window_ids.as_deref();
         stored.retain(|window| !absent.is_some_and(|absent| absent.contains(&window.id)));
         let next = keep_full_windows(&stored, &windows, self.now_seconds());
-        self.rows(|rows| rows.update_usage(account_id, &next, absent, Some(AccountUsageSource::Idle)))?;
+        self.rows(|rows| {
+            rows.update_usage(account_id, &next, absent, Some(AccountUsageSource::Idle))
+        })?;
         self.changed();
         Ok(true)
     }
 
-    pub(super) fn record_usage(&self, windows: &[RateLimitWindow]) -> Result<Vec<String>, AccountError> {
+    pub(super) fn record_usage(
+        &self,
+        windows: &[RateLimitWindow],
+    ) -> Result<Vec<String>, AccountError> {
         let mut by_account: IndexMap<&str, Vec<RateLimitWindow>> = IndexMap::new();
         for window in windows {
             if let Some(account_id) = filled(window.account_id.as_deref()) {
-                by_account.entry(account_id).or_default().push(window.clone());
+                by_account
+                    .entry(account_id)
+                    .or_default()
+                    .push(window.clone());
             }
         }
         let mut changed = Vec::new();
         for (account_id, reported) in by_account {
             let account = self.account(account_id)?;
-            let Some(account) = account.filter(|account| account.status != AgentAccountStatus::Replaced)
+            let Some(account) =
+                account.filter(|account| account.status != AgentAccountStatus::Replaced)
             else {
                 continue;
             };

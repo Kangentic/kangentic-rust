@@ -195,7 +195,11 @@ mod tests {
             frames += 1;
         }
         assert_eq!(frames, (100 - first).div_ceil(FEWEST));
-        assert_eq!(after(first, FEWEST, 3), None, "a short board is there at once");
+        assert_eq!(
+            after(first, FEWEST, 3),
+            None,
+            "a short board is there at once"
+        );
     }
 
     #[test]

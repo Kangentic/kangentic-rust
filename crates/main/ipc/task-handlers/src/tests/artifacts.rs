@@ -60,7 +60,9 @@ fn failed(message: &str) -> ArtifactError {
 
 /// What the app answers after a while.
 async fn asked(name: &str, values: Value) -> Result<Value> {
-    later(name, values).await.map_err(|message| failed(&message))
+    later(name, values)
+        .await
+        .map_err(|message| failed(&message))
 }
 
 /// What the app answers at once.
@@ -203,9 +205,19 @@ impl TaskArtifacts for TaskOf {
         crop: Option<PictureCrop>,
     ) -> Result<Option<DrawnPicture>> {
         let crop = crop.map(|crop| {
-            let PictureCrop { x, y, width, height } = crop;
+            let PictureCrop {
+                x,
+                y,
+                width,
+                height,
+            } = crop;
             let [x, y, width, height] = [x, y, width, height].map(Number::new);
-            ViewerRect { x, y, width, height }
+            ViewerRect {
+                x,
+                y,
+                width,
+                height,
+            }
         });
         let size = asked("picture", json!([artifact.id, version, board, crop])).await?;
         let side = |name: &str| u32::try_from(size[name].as_u64().unwrap()).unwrap();
@@ -253,7 +265,12 @@ impl TaskArtifacts for TaskOf {
         let unfinished = files
             .unfinished
             .map(|page| json!({ "url": page.url, "form": page.form, "files": page.files }));
-        let values = json!([files.artifact.id, files.version, files.run_folder, unfinished]);
+        let values = json!([
+            files.artifact.id,
+            files.version,
+            files.run_folder,
+            unfinished
+        ]);
         asked("build", values).await?;
         Ok(PublishBuild {
             form: LocalArtifactPublishedForm::Page,
@@ -322,7 +339,11 @@ impl ArtifactWork for Around {
         }
     }
 
-    async fn original_from_file(&self, file_name: &str, data_base64: &str) -> Result<OriginalInput> {
+    async fn original_from_file(
+        &self,
+        file_name: &str,
+        data_base64: &str,
+    ) -> Result<OriginalInput> {
         let answer = asked("read-file", json!([file_name, data_base64])).await?;
         Ok(original(&answer))
     }
@@ -412,7 +433,10 @@ impl SenderPages for Around {
 
 impl Clock for Around {
     fn now_ms(&self) -> i64 {
-        #[expect(clippy::cast_possible_truncation, reason = "a whole number of milliseconds")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a whole number of milliseconds"
+        )]
         let now = fake().bench.timers.now_ms() as i64;
         now
     }
@@ -514,7 +538,9 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
         clock: around.clone(),
         platform: Platform::Windows,
         changed: Listeners::default(),
-        announce: Arc::new(|project_id, task_id| fake().tell("announce", json!([project_id, task_id]))),
+        announce: Arc::new(|project_id, task_id| {
+            fake().tell("announce", json!([project_id, task_id]))
+        }),
     };
     let windows = ArtifactWindows {
         views: around.clone(),
@@ -610,7 +636,9 @@ fn send(app: &App, values: &Values<'_>) -> Answer {
             let version: Option<ViewerVersionRef> = values.get(5);
             let messages = messages.clone();
             Answer::later(async move {
-                let still = messages.still(&task, &id, &project, version.as_ref()).await?;
+                let still = messages
+                    .still(&task, &id, &project, version.as_ref())
+                    .await?;
                 Ok(json!(still.as_deref()))
             })
         }
@@ -687,7 +715,9 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         }
         "watched" => return Answer::Now(Ok(json!(transfer().on_progress.is_some()))),
         "live-guests" => {
-            let live = GUESTS.into_iter().filter(|guest| app.guests.contains(*guest));
+            let live = GUESTS
+                .into_iter()
+                .filter(|guest| app.guests.contains(*guest));
             return Answer::Now(Ok(live.collect()));
         }
         "showing" => return Answer::Now(Ok(json!(app.buttons.windows_showing(&values.text(0))))),

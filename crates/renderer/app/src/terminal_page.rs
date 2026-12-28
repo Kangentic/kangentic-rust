@@ -61,7 +61,10 @@ pub trait SessionLine {
     /// Hears what every session prints, as the session's id and the text, until what comes back is dropped.
     fn on_data(&self, hear: HearOutput) -> Subscription;
     /// Asks for what the session printed before. It is asked by the call, not by the first poll.
-    fn get_scrollback(&self, session_id: &str) -> LocalBoxFuture<'static, Result<String, CaughtError>>;
+    fn get_scrollback(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<String, CaughtError>>;
 }
 
 impl<Port: PtyPort + 'static> SessionLine for PtyPortClient<Port> {
@@ -81,7 +84,10 @@ impl<Port: PtyPort + 'static> SessionLine for PtyPortClient<Port> {
         Subscription::new(move || drop(hears))
     }
 
-    fn get_scrollback(&self, session_id: &str) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+    fn get_scrollback(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
         let (answer, answered) = oneshot::channel();
         Self::get_scrollback(self, session_id, move |scrollback| {
             // Nobody may be waiting any more.
@@ -195,8 +201,9 @@ pub fn use_terminal_page_provider(make: impl FnOnce() -> TerminalPage) -> Termin
 pub fn use_terminal_presses(page: &TerminalPage) {
     let typing = Rc::clone(&page.typing);
     use_hook(move || {
-        let listener = page::window()
-            .map(|window| Listener::capture(&window, "pointerdown", move |_| typing.note_pointer_down()));
+        let listener = page::window().map(|window| {
+            Listener::capture(&window, "pointerdown", move |_| typing.note_pointer_down())
+        });
         Rc::new(listener)
     });
 }
@@ -301,7 +308,8 @@ pub struct AgentInterrupts {
 
 impl UserInterrupts for AgentInterrupts {
     fn note_user_interrupt(&self, session_id: &str) {
-        self.drives.set(|drives| drives.note_user_interrupt(session_id));
+        self.drives
+            .set(|drives| drives.note_user_interrupt(session_id));
     }
 
     fn notify_user_interrupt(&self, session_id: &str) {

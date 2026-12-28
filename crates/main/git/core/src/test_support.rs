@@ -12,8 +12,8 @@ use kangentic_agent_common::agent::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError, SignalTarget,
-    SpawnOptions, SystemProcesses,
+    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError,
+    SignalTarget, SpawnOptions, SystemProcesses,
 };
 use kangentic_agent_common::shared::child_env::{Environment, process_environment};
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
@@ -30,7 +30,9 @@ use crate::error::{GitError, PlainError};
 use crate::git::{Git, GitParts};
 use crate::git_object_reader::{GitObjectRead, GitObjectReadOptions};
 use crate::line_count::line_count_client::{StartLineCountWorker, line_count_policy_options};
-use crate::remote_git::{RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile};
+use crate::remote_git::{
+    RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile,
+};
 use crate::spawn_with_abort::ShellLaunch;
 
 /// What was asked of a [`FakeChild`].
@@ -157,7 +159,10 @@ impl FakeProcesses {
 
     /// Every start as one line.
     pub fn lines(&self) -> Vec<String> {
-        self.started().iter().map(|child| child.line.clone()).collect()
+        self.started()
+            .iter()
+            .map(|child| child.line.clone())
+            .collect()
     }
 
     pub fn signals(&self) -> Vec<(SignalTarget, Option<Signal>)> {
@@ -208,7 +213,10 @@ impl Reports {
 
 impl ErrorReports for Reports {
     fn report_handled_error(&self, _error: &Caught, details: ReportDetails) -> bool {
-        let tags = details.tags.iter().map(|(tag, value)| format!("{tag}={value}"));
+        let tags = details
+            .tags
+            .iter()
+            .map(|(tag, value)| format!("{tag}={value}"));
         let level = match details.level {
             ReportLevel::Error => "error",
             ReportLevel::Warning => "warning",
@@ -252,7 +260,11 @@ impl Clock for TokioClock {
 }
 
 fn line_count_policy() -> UtilityRestartPolicy {
-    UtilityRestartPolicy::new(line_count_policy_options(), Arc::new(NoTelemetry), Arc::default())
+    UtilityRestartPolicy::new(
+        line_count_policy_options(),
+        Arc::new(NoTelemetry),
+        Arc::default(),
+    )
 }
 
 /// A disk where every file has the same contents, except the ones that fail.
@@ -421,9 +433,9 @@ impl FakeGit {
             .iter()
             .map(|request| match &request.command {
                 ExecCommand::Line(line) => line.clone(),
-                ExecCommand::File { file, args } => {
-                    [std::slice::from_ref(file), args.as_slice()].concat().join(" ")
-                }
+                ExecCommand::File { file, args } => [std::slice::from_ref(file), args.as_slice()]
+                    .concat()
+                    .join(" "),
             })
             .collect()
     }
@@ -436,7 +448,10 @@ impl FakeGit {
     }
 
     pub fn put_on_path(&self, programs: &[&str]) {
-        *self.on_path.lock().unwrap() = programs.iter().map(|program| (*program).to_owned()).collect();
+        *self.on_path.lock().unwrap() = programs
+            .iter()
+            .map(|program| (*program).to_owned())
+            .collect();
     }
 
     /// How often the search path was read.
@@ -448,9 +463,11 @@ impl FakeGit {
     pub fn host_children(&self, hosted: bool) {
         let processes = Arc::clone(&self.processes);
         self.git.parts().off_main.set_cli_spawner(hosted.then(|| {
-            Arc::new(move |command: &str, args: &[String], options: &SpawnOptions| {
-                processes.start(command, args, options, true)
-            }) as _
+            Arc::new(
+                move |command: &str, args: &[String], options: &SpawnOptions| {
+                    processes.start(command, args, options, true)
+                },
+            ) as _
         }));
     }
 }
@@ -483,8 +500,8 @@ pub(crate) fn fake_git_over(
         off_main.set_executor(Some(Arc::new(move |request, _budget| {
             requests.lock().unwrap().push(request);
             let answer = answers.lock().unwrap().pop_front();
-            let answer =
-                answer.unwrap_or_else(|| Err(ExecError::Other("the test gave no answer".to_owned())));
+            let answer = answer
+                .unwrap_or_else(|| Err(ExecError::Other("the test gave no answer".to_owned())));
             Box::pin(async move { answer })
         })));
     }
@@ -623,14 +640,20 @@ impl FakeRemote {
 }
 
 impl RemoteGitRunner for FakeRemote {
-    fn run<'a>(&'a self, args: &'a [String], timeout: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult> {
+    fn run<'a>(
+        &'a self,
+        args: &'a [String],
+        timeout: Option<Duration>,
+    ) -> RemoteAnswer<'a, RemoteGitResult> {
         let limit = timeout.map_or_else(String::new, |timeout| format!(" ({timeout:?})"));
         self.asked
             .lock()
             .unwrap()
             .push(format!("{}{limit}", args.join(" ")));
         let answer = self.answers.lock().unwrap().pop_front();
-        Box::pin(async { answer.unwrap_or_else(|| Err(PlainError::new("the test gave no answer").into())) })
+        Box::pin(async {
+            answer.unwrap_or_else(|| Err(PlainError::new("the test gave no answer").into()))
+        })
     }
 
     fn read_object<'a>(
@@ -649,7 +672,10 @@ impl RemoteGitRunner for FakeRemote {
         self.unanswered(format!("file {relative_path}"))
     }
 
-    fn count_untracked<'a>(&'a self, relative_paths: &'a [String]) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
+    fn count_untracked<'a>(
+        &'a self,
+        relative_paths: &'a [String],
+    ) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
         self.unanswered(format!("count {}", relative_paths.join(" ")))
     }
 
@@ -666,7 +692,10 @@ pub(crate) struct Repository {
 impl Repository {
     pub fn new() -> Self {
         let repository = Self {
-            folder: tempfile::Builder::new().prefix("git-core-").tempdir().unwrap(),
+            folder: tempfile::Builder::new()
+                .prefix("git-core-")
+                .tempdir()
+                .unwrap(),
         };
         repository.git(&["init", "-q", "-b", "main"]);
         repository.configure();
@@ -708,7 +737,10 @@ impl Repository {
 
     /// Commits a new file, and gives the id of the commit.
     pub fn commit_file(&self, message: &str) -> String {
-        self.write(&format!("{}.txt", message.replace(' ', "-")), message.as_bytes());
+        self.write(
+            &format!("{}.txt", message.replace(' ', "-")),
+            message.as_bytes(),
+        );
         self.commit(message);
         self.git(&["rev-parse", "HEAD"]).trim().to_owned()
     }
@@ -716,7 +748,10 @@ impl Repository {
     /// A clone of it, in a temp folder of its own.
     pub fn clone_here(&self) -> Self {
         let clone = Self {
-            folder: tempfile::Builder::new().prefix("git-core-").tempdir().unwrap(),
+            folder: tempfile::Builder::new()
+                .prefix("git-core-")
+                .tempdir()
+                .unwrap(),
         };
         clone.git(&["clone", "-q", &self.path(), "."]);
         clone.configure();

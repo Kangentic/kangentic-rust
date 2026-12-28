@@ -253,7 +253,11 @@ async fn a_killed_program_is_read_to_its_end_however_much_waits() {
             flush().await;
         }
         rig.feed(&terminal, "the last words").await;
-        assert!(rig.raw_scrollback("session-1").await.ends_with("the last words"));
+        assert!(
+            rig.raw_scrollback("session-1")
+                .await
+                .ends_with("the last words")
+        );
     })
     .await;
 }

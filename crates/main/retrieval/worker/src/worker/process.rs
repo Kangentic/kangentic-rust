@@ -41,7 +41,9 @@ use kangentic_retrieval_index::worker_messages::{
     FromWorkerMessage, HandledErrorMessage, ReplyMessage, ToWorkerMessage, VEC_LOAD_FAILURE_CODE,
     write_hold_message_for,
 };
-use kangentic_retrieval_index::write_budget::{SystemWorkClock, WorkClock as _, install_write_budget};
+use kangentic_retrieval_index::write_budget::{
+    SystemWorkClock, WorkClock as _, install_write_budget,
+};
 use kangentic_shared_domain::js;
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -271,7 +273,9 @@ impl Running {
             is_development: setup.is_development,
         };
         let worker = Worker::new(Arc::clone(&host), tools);
-        let development = setup.development.map(|make| make(DevelopmentParts::of(&worker)));
+        let development = setup
+            .development
+            .map(|make| make(DevelopmentParts::of(&worker)));
         let running = Rc::new(Self {
             _watching: watching,
             host,
@@ -303,7 +307,8 @@ impl Running {
             let label = format!("method:{method}");
             // The step up to its first wait has the name of the method, for the watchdog. Later steps have their own.
             let first = poll_fn(|context| {
-                let polled = LagMonitor::global().time_sync_work(&label, || handling.as_mut().poll(context));
+                let polled =
+                    LagMonitor::global().time_sync_work(&label, || handling.as_mut().poll(context));
                 Poll::Ready(polled)
             });
             match first.await {
@@ -365,7 +370,11 @@ fn vec_load_report(failure: IndexError) -> FromWorkerMessage {
     let failure = failure_of(&failure.into());
     FromWorkerMessage::HandledError(HandledErrorMessage {
         code: VEC_LOAD_FAILURE_CODE.to_owned(),
-        load_cause: Some(VecLoadCause::of_message(&failure.message).as_str().to_owned()),
+        load_cause: Some(
+            VecLoadCause::of_message(&failure.message)
+                .as_str()
+                .to_owned(),
+        ),
         error_name: failure.name,
         error_code: failure.code,
         ..HandledErrorMessage::default()
@@ -402,7 +411,9 @@ pub fn run_search_worker(make: impl FnOnce() -> WorkerSetup) -> ! {
         // The app is gone.
         std::process::exit(0)
     });
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
     let ended = match runtime {
         Ok(runtime) => LocalSet::new()
             .block_on(&runtime, async { serve(make(), received, post).await })

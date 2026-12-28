@@ -174,7 +174,10 @@ pub trait Http: Send + Sync {
 
 /// The value of a header, whatever the case of its name.
 #[must_use]
-pub fn header_value<'headers>(headers: &'headers [(String, String)], name: &str) -> Option<&'headers str> {
+pub fn header_value<'headers>(
+    headers: &'headers [(String, String)],
+    name: &str,
+) -> Option<&'headers str> {
     headers
         .iter()
         .find(|(header, _)| header.eq_ignore_ascii_case(name))
@@ -247,7 +250,11 @@ impl Fetched {
 /// # Errors
 ///
 /// When no answer came, or not in time.
-pub async fn fetch(http: &dyn Http, request: HttpRequest, limit: Duration) -> Result<Fetched, BoardError> {
+pub async fn fetch(
+    http: &dyn Http,
+    request: HttpRequest,
+    limit: Duration,
+) -> Result<Fetched, BoardError> {
     let deadline = tokio::time::Instant::now() + limit;
     let HttpResponse {
         status,
@@ -299,7 +306,9 @@ impl SystemHttp {
                 .redirect(reqwest::redirect::Policy::limited(20))
                 .connect_timeout(Duration::from_secs(10))
                 .build()?,
-            direct: client().redirect(reqwest::redirect::Policy::none()).build()?,
+            direct: client()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()?,
         })
     }
 }
@@ -324,7 +333,10 @@ impl Http for SystemHttp {
         if let Some(body) = request.body {
             sending = sending.body(body);
         }
-        let response = sending.send().await.map_err(|error| network_failure(&error))?;
+        let response = sending
+            .send()
+            .await
+            .map_err(|error| network_failure(&error))?;
         let headers = response
             .headers()
             .iter()
@@ -426,7 +438,11 @@ pub struct CommandRequest {
 /// Without the values of the environment, which hold the user's tokens.
 impl fmt::Debug for CommandRequest {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names: Vec<&str> = self.environment.iter().map(|(name, _)| name.as_str()).collect();
+        let names: Vec<&str> = self
+            .environment
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect();
         formatter
             .debug_struct("CommandRequest")
             .field("program", &self.program)
@@ -558,7 +574,8 @@ mod tests {
                     _ => "200 OK",
                 };
                 requests.lock().unwrap().push(request);
-                let answer = format!("HTTP/1.1 {answer}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                let answer =
+                    format!("HTTP/1.1 {answer}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                 stream.write_all(answer.as_bytes()).await.unwrap();
             }
         });
@@ -567,7 +584,9 @@ mod tests {
 
     async fn ask(url: String) -> Result<u16, NetworkFailure> {
         let http = SystemHttp::new().unwrap();
-        http.send(HttpRequest::get(url)).await.map(|answer| answer.status)
+        http.send(HttpRequest::get(url))
+            .await
+            .map(|answer| answer.status)
     }
 
     fn failed(code: Option<&str>) -> Result<u16, NetworkFailure> {
@@ -583,10 +602,15 @@ mod tests {
         let requests = std::mem::take(&mut *asked.lock().unwrap());
         assert_eq!(requests.len(), 2);
         for request in &requests {
-            assert!(request.contains("\r\nuser-agent: node\r\n") && !request.contains("\r\nreferer:"));
+            assert!(
+                request.contains("\r\nuser-agent: node\r\n") && !request.contains("\r\nreferer:")
+            );
         }
         // Node 24 asks 21 times too, and its failure has no code.
-        assert_eq!(ask(format!("http://127.0.0.1:{port}/again")).await, failed(None));
+        assert_eq!(
+            ask(format!("http://127.0.0.1:{port}/again")).await,
+            failed(None)
+        );
         assert_eq!(asked.lock().unwrap().len(), 21);
     }
 
@@ -612,7 +636,10 @@ mod tests {
                 text("invalid peer certificate: UnknownIssuer"),
                 "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
             ),
-            (text("invalid peer certificate: Expired"), "CERT_HAS_EXPIRED"),
+            (
+                text("invalid peer certificate: Expired"),
+                "CERT_HAS_EXPIRED",
+            ),
             (
                 text("invalid peer certificate: NotValidForName"),
                 "ERR_TLS_CERT_ALTNAME_INVALID",

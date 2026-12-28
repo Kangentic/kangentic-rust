@@ -32,7 +32,9 @@ fn fold(vault_path: &str) -> String {
 
 /// `path.posix.dirname`
 fn folder_of(vault_path: &str) -> &str {
-    vault_path.rsplit_once('/').map_or(".", |(folder, _)| folder)
+    vault_path
+        .rsplit_once('/')
+        .map_or(".", |(folder, _)| folder)
 }
 
 impl VaultIndex {
@@ -69,13 +71,19 @@ impl VaultIndex {
         }
         if target.contains('/') {
             let from_top = normalize(target.trim_start_matches('/'));
-            return self.at_path(&from_top).or_else(|| self.at_path(&beside_note()));
+            return self
+                .at_path(&from_top)
+                .or_else(|| self.at_path(&beside_note()));
         }
         let candidates = self.by_name.get(&fold(target))?;
         candidates
             .iter()
             .find(|candidate| folder_of(candidate) == folder)
-            .or_else(|| candidates.iter().min_by(|left, right| closer_to_top(left, right)))
+            .or_else(|| {
+                candidates
+                    .iter()
+                    .min_by(|left, right| closer_to_top(left, right))
+            })
             .map(String::as_str)
     }
 }
@@ -143,8 +151,9 @@ fn decode_uri(text: &str) -> Option<String> {
 /// `embedTargets`: what `![[...]]` and `![](...)` name, in that order.
 pub(super) fn embed_targets(text: &str) -> Vec<String> {
     static WIKI: LazyLock<Regex> = LazyLock::new(|| js_pattern(r"!\[\[([^\]\n]+)\]\]"));
-    static MARKDOWN: LazyLock<Regex> =
-        LazyLock::new(|| js_pattern(r#"!\[[^\]\n]*\]\(\s*(<[^>\n]+>|[^)\s]+)(?:\s+"[^"\n]*")?\s*\)"#));
+    static MARKDOWN: LazyLock<Regex> = LazyLock::new(|| {
+        js_pattern(r#"!\[[^\]\n]*\]\(\s*(<[^>\n]+>|[^)\s]+)(?:\s+"[^"\n]*")?\s*\)"#)
+    });
     static SCHEME: LazyLock<Regex> = LazyLock::new(|| js_pattern(r"^(?i-u)[a-z][a-z0-9+.\-]*:"));
     let until = |text: &str, end: char| trim(text.split(end).next().unwrap_or_default()).to_owned();
     let wiki = WIKI.captures_iter(text).map(|found| {
@@ -163,12 +172,18 @@ pub(super) fn embed_targets(text: &str) -> Vec<String> {
         let target = decode_uri(target).unwrap_or_else(|| target.to_owned());
         Some(until(&target, '#'))
     });
-    wiki.chain(markdown).filter(|target| !target.is_empty()).collect()
+    wiki.chain(markdown)
+        .filter(|target| !target.is_empty())
+        .collect()
 }
 
 /// `EmbedResolution`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub(super) enum EmbedResolution {
     File {
         vault_path: String,
@@ -226,7 +241,9 @@ pub(super) fn collect_embedded_files(
             continue;
         }
         let size = *index.sizes.entry(vault_path.clone()).or_insert_with(|| {
-            let stats = files.stats(&from_vault_path(vault_root, &vault_path)).ok()?;
+            let stats = files
+                .stats(&from_vault_path(vault_root, &vault_path))
+                .ok()?;
             Some(stats.size)
         });
         match size.filter(|size| *size <= MAX_ATTACHMENT_SIZE as u64) {

@@ -49,7 +49,9 @@ pub fn guest_shortcut_for(
             let combo = shortcuts.effective_combo(StringEnum::as_str(*shortcut));
             // `Mod` is one of the two keys. The other one pressed with it is another shortcut.
             let other_modifier = if is_mac { input.control } else { input.meta };
-            let uses_mod = combo.split('+').any(|part| part.eq_ignore_ascii_case("mod"));
+            let uses_mod = combo
+                .split('+')
+                .any(|part| part.eq_ignore_ascii_case("mod"));
             let excluded = combo.is_empty() || (uses_mod && other_modifier);
             !excluded && shortcuts.matches_combo(input, &combo, is_mac)
         })

@@ -61,7 +61,8 @@ pub fn parse(text: &str) -> Option<Rgb> {
     }
     let width = digits.len() / 3;
     let part = |index: usize| {
-        let value = u32::from_str_radix(digits.get(width * index..width * (index + 1))?, 16).ok()?;
+        let value =
+            u32::from_str_radix(digits.get(width * index..width * (index + 1))?, 16).ok()?;
         let value = match width {
             1 => value << 4,
             2 => value,

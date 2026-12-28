@@ -90,7 +90,8 @@ pub fn workflow_wire_facts(
                 .collect(),
             waiting_for: on_board.map_or_else(Vec::new, |task| task.waiting_for.clone()),
             // As on the desktop's board: only a card in motion is locked. One in Done may be reopened.
-            lock_reason: (is_running && !is_stopped && !is_done).then(|| refusals::pause_to_move().english()),
+            lock_reason: (is_running && !is_stopped && !is_done)
+                .then(|| refusals::pause_to_move().english()),
             gate_target_id: gate.map(|column| column.id.clone()),
             automations_pausable: Some(!is_running && workflow.state != WorkflowState::Paused),
         };

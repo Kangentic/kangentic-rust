@@ -23,9 +23,13 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
-use kangentic_shared_content::artifacts::design_agent_choice::{DesignAgentChoice, design_agent_choice};
+use kangentic_shared_content::artifacts::design_agent_choice::{
+    DesignAgentChoice, design_agent_choice,
+};
 use kangentic_shared_domain::activity_engine::requires_user_interaction;
-use kangentic_shared_domain::git::{resolve_project_root, stored_worktree_choice, task_uses_worktree};
+use kangentic_shared_domain::git::{
+    resolve_project_root, stored_worktree_choice, task_uses_worktree,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::{SessionOwner as _, is_live_session_status};
 use kangentic_shared_types::{ActivityState, Project, Session, SwimlaneRole, Task};
@@ -42,8 +46,8 @@ use super::design_agent_resume_report::DesignAgentResumeReports;
 use super::design_agent_usage::DesignAgentUsage;
 use super::design_guide_delivery::DesignGuideDeliveries;
 use super::outside::{
-    DesignAgentHost, DesignerSessions, Designers, ProjectDatabases, Projects, ServedBuilds, Settings,
-    SpawnPlaces,
+    DesignAgentHost, DesignerSessions, Designers, ProjectDatabases, Projects, ServedBuilds,
+    Settings, SpawnPlaces,
 };
 use crate::lock;
 
@@ -206,12 +210,18 @@ struct TaskRow {
 
 impl TaskRow {
     /// Reads a task with the role of its column.
-    fn read(connection: &rusqlite::Connection, task_id: &str) -> Result<Option<Self>, RepositoryError> {
+    fn read(
+        connection: &rusqlite::Connection,
+        task_id: &str,
+    ) -> Result<Option<Self>, RepositoryError> {
         let Some(task) = TaskRepository::new(connection, &SystemStamps).get_by_id(task_id)? else {
             return Ok(None);
         };
-        let lane = SwimlaneRepository::new(connection, &SystemStamps).get_by_id(&task.swimlane_id)?;
-        let role = lane.and_then(|lane| lane.role).and_then(|role| role.known());
+        let lane =
+            SwimlaneRepository::new(connection, &SystemStamps).get_by_id(&task.swimlane_id)?;
+        let role = lane
+            .and_then(|lane| lane.role)
+            .and_then(|role| role.known());
         Ok(Some(Self { task, role }))
     }
 }
@@ -264,7 +274,9 @@ impl DesignAgents {
     fn sessions_of(&self, task_id: &str) -> Vec<Session> {
         let mut sessions = self.parts.sessions.list();
         let state = lock(&self.state);
-        sessions.retain(|session| drawn_task(session) == Some(task_id) && !state.ended.contains(&session.id));
+        sessions.retain(|session| {
+            drawn_task(session) == Some(task_id) && !state.ended.contains(&session.id)
+        });
         sessions
     }
 
@@ -297,7 +309,10 @@ impl DesignAgents {
     /// # Errors
     ///
     /// When the project cannot be read.
-    pub fn publishing(&self, project_id: &str) -> Result<Option<Arc<dyn ArtifactPublishing>>, ArtifactError> {
+    pub fn publishing(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Arc<dyn ArtifactPublishing>>, ArtifactError> {
         let agent = self.choice(project_id)?.and_then(|choice| choice.agent);
         let adapter = agent.and_then(|agent| self.parts.designers.designer(&agent));
         Ok(adapter.and_then(|adapter| adapter.artifact_publishing()))
@@ -409,7 +424,9 @@ impl DesignAgents {
                 return Ok(pending.clone());
             }
             state.starting.insert(task_id.to_owned(), start.clone());
-            state.designed.insert(task_id.to_owned(), project_id.to_owned());
+            state
+                .designed
+                .insert(task_id.to_owned(), project_id.to_owned());
             if let Some(chosen) = warmed_on {
                 state.warmed.insert(task_id.to_owned(), chosen);
                 state.unwanted_at_last_check.remove(task_id);
@@ -453,7 +470,11 @@ impl DesignAgents {
 
     /// `awaitsWorktree(context, project, task)`
     fn awaits_worktree(&self, project: &Project, task: &Task) -> bool {
-        if task.worktree_path.as_ref().is_some_and(|path| !path.is_empty()) {
+        if task
+            .worktree_path
+            .as_ref()
+            .is_some_and(|path| !path.is_empty())
+        {
             return false;
         }
         let project_root = resolve_project_root(&project.path);
@@ -466,12 +487,15 @@ impl DesignAgents {
         if project.remote.as_ref().is_some_and(Option::is_some) {
             return task_uses_worktree(is_enabled, stored_worktree_choice(task.use_worktree));
         }
-        self.parts.host.awaits_worktree(task, project_root, is_enabled)
+        self.parts
+            .host
+            .awaits_worktree(task, project_root, is_enabled)
     }
 
     fn task_row(&self, project_id: &str, task_id: &str) -> Result<Option<TaskRow>, ArtifactError> {
         let mut row = Ok(None);
-        let read = &mut |connection: &rusqlite::Connection| row = TaskRow::read(connection, task_id);
+        let read =
+            &mut |connection: &rusqlite::Connection| row = TaskRow::read(connection, task_id);
         self.parts.databases.with_project(project_id, read)?;
         Ok(row?)
     }
@@ -507,7 +531,10 @@ impl DesignAgents {
         let (Some(project), Some(TaskRow { task, role })) = (project, row) else {
             return Ok(());
         };
-        if role.is_none() && !self.awaits_worktree(&project, &task) && !self.parts.host.is_memory_low() {
+        if role.is_none()
+            && !self.awaits_worktree(&project, &task)
+            && !self.parts.host.is_memory_low()
+        {
             // It says no only for a task that is ending, which wants no agent.
             let _ = self.begin_start(project_id, task_id, DesignAgentStarter::View, Some(chosen));
         }
@@ -536,7 +563,9 @@ impl DesignAgents {
         for task_id in warmed {
             if let Err(error) = self.end_unused(&task_id) {
                 // It ends this round, as in the original, and the next one comes.
-                tracing::warn!("[DESIGN-AGENT] Could not read which Design agent is chosen: {error}");
+                tracing::warn!(
+                    "[DESIGN-AGENT] Could not read which Design agent is chosen: {error}"
+                );
                 return true;
             }
         }
@@ -553,11 +582,14 @@ impl DesignAgents {
                 continue;
             }
             let (task, id) = (short(&task_id), short(&session.id));
-            tracing::info!("[DESIGN-AGENT] ended after its turn: task closed (task {task}, session {id})");
+            tracing::info!(
+                "[DESIGN-AGENT] ended after its turn: task closed (task {task}, session {id})"
+            );
             self.end_and_report(&session.id, "closed_end");
         }
-        let is_live =
-            |session: &Session| drawn_task(session).is_some() && is_live_session_status(session.status);
+        let is_live = |session: &Session| {
+            drawn_task(session).is_some() && is_live_session_status(session.status)
+        };
         let any_live = self.parts.sessions.list().iter().any(is_live);
         let mut state = lock(&self.state);
         state.is_check_running = any_live || !state.warmed.is_empty() || !state.starting.is_empty();
@@ -566,7 +598,9 @@ impl DesignAgents {
 
     /// The part of [`Self::end_closed`] for an agent that was started for a view.
     fn end_unused(self: &Arc<Self>, task_id: &str) -> Result<(), ArtifactError> {
-        let session = self.live_of(task_id).filter(|session| !has_user_input(session));
+        let session = self
+            .live_of(task_id)
+            .filter(|session| !has_user_input(session));
         let is_starting = self.is_starting(task_id);
         let Some(session) = session.filter(|_| !is_starting) else {
             let mut state = lock(&self.state);
@@ -677,7 +711,8 @@ impl DesignAgents {
         let Some(task_id) = session.and_then(drawn_task) else {
             return;
         };
-        let is_another = |other: &Session| other.id != session_id && is_live_session_status(other.status);
+        let is_another =
+            |other: &Session| other.id != session_id && is_live_session_status(other.status);
         if !self.sessions_of(task_id).iter().any(is_another) {
             self.close_browser(task_id, "browser_agent_end");
         }
@@ -691,18 +726,25 @@ impl DesignAgents {
 
     /// `handOver(context, sessionId)`: the agent of the session can take a message.
     fn hand_over(&self, session_id: &str) {
-        lock(&self.recording).handed_over.insert(session_id.to_owned());
+        lock(&self.recording)
+            .handed_over
+            .insert(session_id.to_owned());
         self.record_conversation(session_id);
     }
 
     /// The conversation of a session as it is now, with its project and its task. `None` before the first
     /// message.
-    fn conversation_of(&self, session_id: &str) -> Option<(DesignAgentConversation, String, String)> {
+    fn conversation_of(
+        &self,
+        session_id: &str,
+    ) -> Option<(DesignAgentConversation, String, String)> {
         let sessions = &self.parts.sessions;
         let session = sessions.get(session_id).filter(has_user_input)?;
         let task_id = drawn_task(&session)?.to_owned();
         let conversation = DesignAgentConversation {
-            agent_name: sessions.agent_name(session_id).filter(|name| !name.is_empty())?,
+            agent_name: sessions
+                .agent_name(session_id)
+                .filter(|name| !name.is_empty())?,
             agent_session_id: session.agent_session_id.filter(|id| !id.is_empty())?,
             session_id: session_id.to_owned(),
             cwd: session.cwd,
@@ -760,7 +802,9 @@ impl DesignAgents {
         work: impl Future<Output = Result<(), ArtifactError>> + Send + 'static,
     ) -> BoxFuture<'static, Result<(), ArtifactError>> {
         let work = AssertUnwindSafe(work).catch_unwind();
-        let mut work = work.map(|done| done.unwrap_or_else(|_| Err(broke_off()))).boxed();
+        let mut work = work
+            .map(|done| done.unwrap_or_else(|_| Err(broke_off())))
+            .boxed();
         let runtime = &self.parts.runtime;
         let first_part = {
             let _entered = runtime.enter();
@@ -794,7 +838,10 @@ impl DesignAgents {
     /// `endDesignAgentSession(context, sessionId)`: ends one session, and keeps its conversation. The session is
     /// gone from the list when this returns. The future ends once its agent has exited, and goes on when it is
     /// dropped.
-    pub fn end_session(self: &Arc<Self>, session_id: &str) -> BoxFuture<'static, Result<(), ArtifactError>> {
+    pub fn end_session(
+        self: &Arc<Self>,
+        session_id: &str,
+    ) -> BoxFuture<'static, Result<(), ArtifactError>> {
         let claimed = self.parts.sessions.get(session_id).and_then(|session| {
             let task_id = drawn_task(&session)?.to_owned();
             let ending = Ending::claim(&mut lock(&self.state), session_id, &task_id)?;
@@ -862,7 +909,10 @@ impl DesignAgents {
         self.begin(async move {
             agents.stop_all_of(stopping).await?;
             if let Some(project_id) = project_id.filter(|id| !id.is_empty()) {
-                agents.parts.conversations.store(&project_id, &task_id, None);
+                agents
+                    .parts
+                    .conversations
+                    .store(&project_id, &task_id, None);
             }
             Ok(())
         })
@@ -888,9 +938,13 @@ impl DesignAgents {
             .collect();
         let (agents, project_id) = (Arc::clone(self), project_id.to_owned());
         self.begin(async move {
-            let stops = stopping.into_iter().map(|stopping| agents.stop_all_of(stopping));
-            let (stopped, ()) =
-                tokio::join!(join_all(stops), agents.parts.builds.stop_of_project(&project_id));
+            let stops = stopping
+                .into_iter()
+                .map(|stopping| agents.stop_all_of(stopping));
+            let (stopped, ()) = tokio::join!(
+                join_all(stops),
+                agents.parts.builds.stop_of_project(&project_id)
+            );
             stopped.into_iter().collect()
         })
     }

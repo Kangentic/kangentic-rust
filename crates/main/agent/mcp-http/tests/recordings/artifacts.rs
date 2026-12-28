@@ -152,8 +152,12 @@ async fn handles_artifacts_as_the_original_does() {
     for case in cases("artifact-calls") {
         let (scene, tool): (Value, String) = (case.argument(0), case.argument(1));
         let world = World::new(scene.get("world").cloned().unwrap_or_else(|| json!({})));
-        let (log, files) = (world.log.clone(), Arc::new(MemoryFiles::new(&BTreeMap::new())));
-        let role = serde_json::from_value(scene.get("role").cloned().unwrap_or_else(|| json!("unset")));
+        let (log, files) = (
+            world.log.clone(),
+            Arc::new(MemoryFiles::new(&BTreeMap::new())),
+        );
+        let role =
+            serde_json::from_value(scene.get("role").cloned().unwrap_or_else(|| json!("unset")));
         let page = scene.get("page").cloned().unwrap_or_default();
         let captures = (scene["savesNothing"] != true).then(|| usual_captures(&files));
         let is_nobody = scene["nobody"] == true;

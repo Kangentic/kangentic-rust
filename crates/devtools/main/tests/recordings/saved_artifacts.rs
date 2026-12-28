@@ -194,7 +194,12 @@ impl StillPage for Viewer {
 
 #[async_trait]
 impl StillPages for Viewer {
-    async fn with_still_page(&self, url: &str, _: PictureSize, work: StillWork<'_>) -> ArtifactResult<()> {
+    async fn with_still_page(
+        &self,
+        url: &str,
+        _: PictureSize,
+        work: StillWork<'_>,
+    ) -> ArtifactResult<()> {
         self.0.lock().unwrap().push(url.to_owned());
         work(Arc::new(self.clone())).await;
         Ok(())
@@ -245,8 +250,11 @@ impl Stage {
 
     fn seeds(&self, app: &Arc<App>) -> ArtifactSeeds {
         let worktree = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        let conversions =
-            FileConversions::new(Platform::current(), self.threads.clone(), Arc::new(NoReports));
+        let conversions = FileConversions::new(
+            Platform::current(),
+            self.threads.clone(),
+            Arc::new(NoReports),
+        );
         ArtifactSeeds {
             data: self.board.test.data.clone(),
             locks: app.clone(),
@@ -277,15 +285,22 @@ async fn seeds_an_artifact_of_every_sample() {
     let changes = Arc::new(Mutex::new(Vec::new()));
     let heard = changes.clone();
     let _listening = stage.artifacts.changed().listen(move |event| {
-        heard.lock().unwrap().push(event.artifact_id.clone().unwrap());
+        heard
+            .lock()
+            .unwrap()
+            .push(event.artifact_id.clone().unwrap());
     });
     let seeds = stage.seeds(&app);
     let task_id = &stage.board.task_id;
     let seeded = seeds.seed(&stage.project.id, task_id).await.unwrap();
 
-    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/artifact-samples");
+    let samples =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/artifact-samples");
     let entries: Vec<_> = fs::read_dir(samples).unwrap().map(Result::unwrap).collect();
-    assert_eq!(seeded.artifacts, f64::from(u32::try_from(entries.len()).unwrap()));
+    assert_eq!(
+        seeded.artifacts,
+        f64::from(u32::try_from(entries.len()).unwrap())
+    );
     let held = stage.held().await;
     assert_eq!(held.len(), entries.len());
 
@@ -293,7 +308,11 @@ async fn seeds_an_artifact_of_every_sample() {
         .iter()
         .find(|artifact| artifact.name == "Checkout canvas")
         .unwrap();
-    let numbers: Vec<_> = canvas.versions.iter().map(|version| version.number).collect();
+    let numbers: Vec<_> = canvas
+        .versions
+        .iter()
+        .map(|version| version.number)
+        .collect();
     assert_eq!(numbers, [1.0, 2.0, 3.0]);
     assert!(canvas.original.is_none());
     for artifact in held.iter().filter(|artifact| artifact.id != canvas.id) {
@@ -335,7 +354,10 @@ async fn seeds_in_the_order_the_overview_turns_around() {
     }
     let mut seeds = stage.seeds(&Arc::new(App::default()));
     seeds.worktree = worktree.path().to_string_lossy().into_owned();
-    seeds.seed(&stage.project.id, &stage.board.task_id).await.unwrap();
+    seeds
+        .seed(&stage.project.id, &stage.board.task_id)
+        .await
+        .unwrap();
 
     let held = stage.held().await;
     let names: Vec<_> = held.iter().map(|artifact| artifact.name.as_str()).collect();
@@ -358,7 +380,10 @@ async fn seeds_only_a_task_that_is_on_the_board() {
         refused.unwrap_err().to_string()
     };
     let task_id = &stage.board.task_id;
-    assert_eq!(refusal("none", task_id).await, "The project is not registered");
+    assert_eq!(
+        refusal("none", task_id).await,
+        "The project is not registered"
+    );
     assert_eq!(
         refusal(&stage.project.id, "none").await,
         "The task is not on the board"
@@ -371,7 +396,10 @@ async fn seeds_only_a_task_that_is_on_the_board() {
 async fn draws_the_asked_board_of_a_saved_version() {
     let stage = Stage::new();
     let seeds = stage.seeds(&Arc::new(App::default()));
-    seeds.seed(&stage.project.id, &stage.board.task_id).await.unwrap();
+    seeds
+        .seed(&stage.project.id, &stage.board.task_id)
+        .await
+        .unwrap();
     let held = stage.held().await;
     let canvas = held
         .iter()

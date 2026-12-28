@@ -27,8 +27,8 @@ use serde::{Deserialize, Serialize};
 
 use super::chunker::{CHUNKER_VERSION, chunk_transcript};
 use super::usage::{
-    ConversationUsageStore, SubagentSpawnLink, TURNS_PER_TRANSACTION, TurnUsageInput, TurnUsageOwner,
-    turn_spawn_links, turn_usage_records,
+    ConversationUsageStore, SubagentSpawnLink, TURNS_PER_TRANSACTION, TurnUsageInput,
+    TurnUsageOwner, turn_spawn_links, turn_usage_records,
 };
 use crate::agents::WorkerAgents;
 use crate::archive::{ArchiveFiles, blocking, is_truncation_note};
@@ -222,7 +222,11 @@ pub struct ConversationIndexer<Databases> {
 }
 
 impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
-    async fn signature_of(&self, adapter: &dyn AgentAdapter, conversation: &Conversation) -> SourceSignature {
+    async fn signature_of(
+        &self,
+        adapter: &dyn AgentAdapter,
+        conversation: &Conversation,
+    ) -> SourceSignature {
         if conversation.agent_session_id.is_empty() {
             return SourceSignature::default();
         }
@@ -288,7 +292,11 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         signature: &SourceSignature,
         outcome: IndexOutcome,
     ) -> Result<IndexOutcome, WorkerError> {
-        let doc_id = record.agent_session_id.as_ref().unwrap_or(&record.id).clone();
+        let doc_id = record
+            .agent_session_id
+            .as_ref()
+            .unwrap_or(&record.id)
+            .clone();
         let row = self.state_row(
             CORPUS.as_str(),
             doc_id,
@@ -323,11 +331,12 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         let point = read_well
             .and_then(|state| state.resume_point.as_deref())
             .and_then(|json| serde_json::from_str::<ResumePoint>(json).ok());
-        let (Some(point), Some(agent_session_id)) = (point, record.agent_session_id.as_deref()) else {
+        let (Some(point), Some(agent_session_id)) = (point, record.agent_session_id.as_deref())
+        else {
             return Ok(None);
         };
-        let is_of_the_record =
-            point.session_id == record.id && point.task_id.as_deref() == Some(record.task_id.as_str());
+        let is_of_the_record = point.session_id == record.id
+            && point.task_id.as_deref() == Some(record.task_id.as_str());
         let is_in_the_file = signature.path.as_deref() == Some(point.source_path.as_str())
             && signature
                 .size
@@ -345,7 +354,9 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         if kept != point.start.chunk_count {
             return Ok(None);
         }
-        let hash = self.hash_before(&point.source_path, point.start.offset).await;
+        let hash = self
+            .hash_before(&point.source_path, point.start.offset)
+            .await;
         Ok((hash.as_deref() == Some(point.check_hash.as_str())).then_some(point))
     }
 
@@ -391,7 +402,8 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         let Some(adapter) = adapter else {
             return self.note(&database, &record, &nowhere, IndexOutcome::Unsupported);
         };
-        let Some(agent_session_id) = record.agent_session_id.clone().filter(|id| !id.is_empty()) else {
+        let Some(agent_session_id) = record.agent_session_id.clone().filter(|id| !id.is_empty())
+        else {
             return self.note(&database, &record, &nowhere, IndexOutcome::MissingSource);
         };
         let conversation = Conversation {
@@ -400,7 +412,12 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             place: place_of_record(record.cli_target.as_deref()),
             reported_path: record.transcript_path.clone(),
         };
-        if !self.agents.places.may_read(conversation.place.as_ref()).await {
+        if !self
+            .agents
+            .places
+            .may_read(conversation.place.as_ref())
+            .await
+        {
             return Ok(IndexOutcome::Skipped);
         }
         let signature = self.signature_of(adapter, &conversation).await;
@@ -426,7 +443,11 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             // What had the turn before can have removed the pieces that this read goes on behind.
             let kept = database.with(|connection| {
                 let store = RetrievalStore::new(connection);
-                store.document_chunk_count_below(CORPUS.as_str(), &agent_session_id, walked.from_seq)
+                store.document_chunk_count_below(
+                    CORPUS.as_str(),
+                    &agent_session_id,
+                    walked.from_seq,
+                )
             })?;
             if kept != walked.from_seq {
                 let Ok(whole) = self.walk(adapter, &conversation, None).await else {
@@ -452,7 +473,12 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         };
         self.write_pieces(&database, &document, &walked).await?;
         let owner = owner_of(&record);
-        let recorded = self.record_usage(&database, &owner, &walked.usage_records, &walked.spawn_links);
+        let recorded = self.record_usage(
+            &database,
+            &owner,
+            &walked.usage_records,
+            &walked.spawn_links,
+        );
         if let Err(error) = recorded.await {
             tracing::warn!(
                 "[retrieval] turn-usage record failed for session {}: {error}",
@@ -487,7 +513,15 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
     ) -> Result<(), IndexError> {
         let yield_turn = || self.clock.yield_turn();
         let (chunks, from_seq) = (&walked.chunks, walked.from_seq);
-        upsert_document_in_turns(database, document, chunks, from_seq, &*self.stamps, yield_turn).await?;
+        upsert_document_in_turns(
+            database,
+            document,
+            chunks,
+            from_seq,
+            &*self.stamps,
+            yield_turn,
+        )
+        .await?;
         Ok(())
     }
 
@@ -548,7 +582,8 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         let row = on(database, |connection| {
             CommandTerminalHistoryRepository::new(connection, &*self.stamps).get(agent_session_id)
         })?;
-        let used = |touched_at: &Option<String>| touched_at.as_ref().is_some_and(|at| !at.is_empty());
+        let used =
+            |touched_at: &Option<String>| touched_at.as_ref().is_some_and(|at| !at.is_empty());
         let Some(row) = row.filter(|row| used(&row.touched_at)) else {
             let _turn = document_turn(database).await;
             database.with(|connection| {
@@ -574,7 +609,11 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             .named(&row.agent_name)
             .filter(|adapter| reads_transcripts(*adapter));
         let Some(adapter) = adapter else {
-            return note(&SourceSignature::default(), IndexOutcome::Unsupported, (0, 0));
+            return note(
+                &SourceSignature::default(),
+                IndexOutcome::Unsupported,
+                (0, 0),
+            );
         };
         let conversation = Conversation {
             agent_session_id: agent_session_id.to_owned(),
@@ -582,12 +621,18 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             place: place_of_record(row.cli_target.as_deref()),
             reported_path: None,
         };
-        if !self.agents.places.may_read(conversation.place.as_ref()).await {
+        if !self
+            .agents
+            .places
+            .may_read(conversation.place.as_ref())
+            .await
+        {
             return Ok(IndexOutcome::Skipped);
         }
         let signature = self.signature_of(adapter, &conversation).await;
         let state = database.with(|connection| {
-            RetrievalStore::new(connection).index_state(COMMAND_TERMINAL_CORPUS.as_str(), agent_session_id)
+            RetrievalStore::new(connection)
+                .index_state(COMMAND_TERMINAL_CORPUS.as_str(), agent_session_id)
         })?;
         if !needs_index(state.as_ref(), &signature) {
             return Ok(IndexOutcome::Skipped);
@@ -625,7 +670,9 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         project_id: &str,
         should_continue: &dyn Fn() -> bool,
     ) {
-        let swept = self.sweep_command_terminals(project_id, should_continue).await;
+        let swept = self
+            .sweep_command_terminals(project_id, should_continue)
+            .await;
         if let Err(error) = swept {
             tracing::warn!("[retrieval] Command Terminal sweep of {project_id} stopped: {error}");
         }
@@ -688,7 +735,11 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
     }
 
     /// Writes down what an agent used that worked for no task. Its words are not indexed.
-    pub async fn record_off_task_agent_turns(&self, project_id: &str, run: &OffTaskRun) -> IndexOutcome {
+    pub async fn record_off_task_agent_turns(
+        &self,
+        project_id: &str,
+        run: &OffTaskRun,
+    ) -> IndexOutcome {
         let Ok(database) = self.databases.open_or_fail(project_id) else {
             return IndexOutcome::Error;
         };
@@ -743,12 +794,17 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         let Some(record) = self.record_of(&database, session_id)? else {
             return Ok(IndexOutcome::Skipped);
         };
-        let Some(agent_session_id) = record.agent_session_id.clone().filter(|id| !id.is_empty()) else {
+        let Some(agent_session_id) = record.agent_session_id.clone().filter(|id| !id.is_empty())
+        else {
             return Ok(IndexOutcome::Skipped);
         };
-        let adapter = self.agents.of_session(&record.session_type).filter(|adapter| {
-            adapter.has(Feature::ParsesSubagentUsage) && adapter.has(Feature::StatsSubagentTranscripts)
-        });
+        let adapter = self
+            .agents
+            .of_session(&record.session_type)
+            .filter(|adapter| {
+                adapter.has(Feature::ParsesSubagentUsage)
+                    && adapter.has(Feature::StatsSubagentTranscripts)
+            });
         let Some(adapter) = adapter else {
             return Ok(IndexOutcome::Skipped);
         };
@@ -758,20 +814,25 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             place: place_of_record(record.cli_target.as_deref()),
             reported_path: record.transcript_path.clone(),
         };
-        if !self.agents.places.may_read(conversation.place.as_ref()).await {
+        if !self
+            .agents
+            .places
+            .may_read(conversation.place.as_ref())
+            .await
+        {
             return Ok(IndexOutcome::Skipped);
         }
         let doc_id = format!("{agent_session_id}{SUBAGENT_DOC_SUFFIX}");
-        let state = database
-            .with(|connection| RetrievalStore::new(connection).index_state(CORPUS.as_str(), &doc_id))?;
-        let signature =
-            adapter
-                .stat_subagent_transcripts(&conversation)
-                .map_or_else(SourceSignature::default, |stats| SourceSignature {
-                    path: Some(format!("{doc_id}:{}", stats.file_count.get())),
-                    modified_ms: Some(stats.max_mtime_ms),
-                    size: Some(stats.total_size),
-                });
+        let state = database.with(|connection| {
+            RetrievalStore::new(connection).index_state(CORPUS.as_str(), &doc_id)
+        })?;
+        let signature = adapter
+            .stat_subagent_transcripts(&conversation)
+            .map_or_else(SourceSignature::default, |stats| SourceSignature {
+                path: Some(format!("{doc_id}:{}", stats.file_count.get())),
+                modified_ms: Some(stats.max_mtime_ms),
+                size: Some(stats.total_size),
+            });
         if !needs_index(state.as_ref(), &signature) {
             return Ok(IndexOutcome::Skipped);
         }
@@ -840,7 +901,9 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             let mut walked = Walked::default();
             if let Some(parsed) = adapter.parse_transcript(conversation.clone()) {
                 let ParsedTranscript {
-                    entries, source_path, ..
+                    entries,
+                    source_path,
+                    ..
                 } = parsed.await?;
                 walked.source_path = source_path;
                 walked = chunked(walked, move |walked| {
@@ -867,7 +930,8 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
                 max_bytes: self.window_bytes,
                 attributed_message_ids: next.carry.clone(),
             };
-            let Some(window) = adapter.parse_transcript_window(conversation.clone(), request) else {
+            let Some(window) = adapter.parse_transcript_window(conversation.clone(), request)
+            else {
                 break;
             };
             let window = window.await?;
@@ -957,7 +1021,8 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             return Ok(());
         };
         let version = CHUNKER_VERSION.to_string();
-        let stored = database.with(|connection| RetrievalStore::new(connection).meta(CHUNKER_VERSION_KEY))?;
+        let stored = database
+            .with(|connection| RetrievalStore::new(connection).meta(CHUNKER_VERSION_KEY))?;
         if stored.as_deref() != Some(version.as_str()) {
             let corpora = [CORPUS, IndexCorpus::Change, COMMAND_TERMINAL_CORPUS];
             let await_turn = || await_write_turn(&database, &*self.clock);
@@ -965,8 +1030,9 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             if !purge_corpora(&database, &corpora, await_turn, should_continue).await? {
                 return Ok(());
             }
-            database
-                .with(|connection| RetrievalStore::new(connection).set_meta(CHUNKER_VERSION_KEY, &version))?;
+            database.with(|connection| {
+                RetrievalStore::new(connection).set_meta(CHUNKER_VERSION_KEY, &version)
+            })?;
         }
         let session_ids: Vec<String> = database.with(|connection| {
             let mut statement = connection.prepare_cached(

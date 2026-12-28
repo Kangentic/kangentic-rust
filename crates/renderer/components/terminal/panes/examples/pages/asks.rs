@@ -20,7 +20,9 @@ use kangentic_ui_stores::projects::ProjectWindow;
 use kangentic_ui_stores_board::board::BoardWindow;
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::sessions::SessionWindow;
-use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
+use kangentic_ui_stores_board::window::{
+    Answer, FailureText, OpenProject, Toast, ToastVariant, Window,
+};
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::page::Clock;
 use kangentic_ui_utils_text::page::Timers;
@@ -59,7 +61,10 @@ impl PageTime {
 }
 
 impl Clock for PageTime {
-    #[expect(clippy::cast_possible_truncation, reason = "a time in whole milliseconds")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a time in whole milliseconds"
+    )]
     fn now(&self) -> i64 {
         self.here().now as i64
     }
@@ -161,7 +166,8 @@ impl BoardWindow for Asks {
     }
 
     fn track_feature_used(&self, feature: &'static str) {
-        self.main.tell("analytics.trackFeatureUsed", json!([feature]));
+        self.main
+            .tell("analytics.trackFeatureUsed", json!([feature]));
     }
 
     fn open_project(&self, _: &str) -> LocalBoxFuture<'static, bool> {
@@ -191,7 +197,9 @@ impl BoardWindow for Asks {
     }
 
     fn clear_pending_command_label(&self, task_id: &str) {
-        self.page.session_replica.clear_pending_command_label(task_id);
+        self.page
+            .session_replica
+            .clear_pending_command_label(task_id);
     }
 
     fn sync_sessions(&self) -> LocalBoxFuture<'static, ()> {

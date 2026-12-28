@@ -28,9 +28,9 @@ use kangentic_pr::git_actions::action_target::GitActionError;
 use kangentic_pr::linking::PrLinks;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
-    AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult, GitFileContentInput,
-    GitFileContentResult, Number, PRChecks, PrChecksSendResult, ProjectGroup, QueueSnapshot, SessionSummary,
-    Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
+    AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult,
+    GitFileContentInput, GitFileContentResult, Number, PRChecks, PrChecksSendResult, ProjectGroup,
+    QueueSnapshot, SessionSummary, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
 };
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
 use kangentic_usage_stats::merge_tool_breakdowns;
@@ -40,7 +40,9 @@ use kangentic_workflows::agent_app::Background;
 use kangentic_workflows::app::Projects;
 use tokio::sync::mpsc;
 
-use crate::app::{Asked, ChecksFailure, PhoneBoards, PhoneDiffs, PhonePullRequests, PhoneWorkflows};
+use crate::app::{
+    Asked, ChecksFailure, PhoneBoards, PhoneDiffs, PhonePullRequests, PhoneWorkflows,
+};
 use crate::report::caught_error;
 
 /// The databases and the settings of the desktop.
@@ -76,7 +78,11 @@ impl PhoneBoards for DesktopBoards {
     }
 
     fn task(&self, project_id: &str, task_id: &str) -> Asked<Option<Task>> {
-        Ok(self.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?)
+        Ok(self
+            .repos
+            .of(Some(project_id))?
+            .tasks()
+            .get_by_id(task_id)?)
     }
 
     fn last_move_origin(
@@ -90,7 +96,12 @@ impl PhoneBoards for DesktopBoards {
         Ok(visit.and_then(|visit| visit.origin.known()))
     }
 
-    fn archived_tasks(&self, project_id: &str, limit: u64, offset: u64) -> Asked<ArchivedTasksPreview> {
+    fn archived_tasks(
+        &self,
+        project_id: &str,
+        limit: u64,
+        offset: u64,
+    ) -> Asked<ArchivedTasksPreview> {
         #[expect(
             clippy::cast_precision_loss,
             reason = "every number of the original is a double"
@@ -359,7 +370,10 @@ mod tests {
         let refused = other(RefusalError::new("No check failed.").into());
         assert_eq!(refused.error().message, "No check failed.");
         assert!(refused.facts().is_user_configuration);
-        let agents = other(GitActionError::Agents(Caught::named("TypeError", "it broke")));
+        let agents = other(GitActionError::Agents(Caught::named(
+            "TypeError",
+            "it broke",
+        )));
         assert_eq!(agents.error().name.as_deref(), Some("TypeError"));
         let disk = other(io::Error::other("the disk is full").into());
         assert_eq!(disk.error().message, "the disk is full");

@@ -21,9 +21,9 @@ use kangentic_retrieval_index::store::{CorpusTotals, RetrievalStore};
 use kangentic_retrieval_index::timed_slices::time_sync_work;
 use kangentic_retrieval_index::write_budget::WorkClock;
 use kangentic_shared_types::{
-    KnowledgeGraphBuildProgress, KnowledgeGraphBuildProgressStage as Stage, KnowledgeGraphCoverageSummary,
-    KnowledgeGraphIndexCorpus as IndexCorpus, KnowledgeGraphIndexSummary, KnowledgeGraphProjection,
-    KnowledgeGraphSnapshotWire, Number,
+    KnowledgeGraphBuildProgress, KnowledgeGraphBuildProgressStage as Stage,
+    KnowledgeGraphCoverageSummary, KnowledgeGraphIndexCorpus as IndexCorpus,
+    KnowledgeGraphIndexSummary, KnowledgeGraphProjection, KnowledgeGraphSnapshotWire, Number,
 };
 use rusqlite::Connection;
 use tokio::task::AbortHandle;
@@ -151,7 +151,11 @@ struct Embedding {
 
 impl Embedding {
     /// What is stored, or this when nothing is.
-    fn resolve(store: &RetrievalStore<'_>, model_tag: &str, dimensions: Number) -> Result<Self, IndexError> {
+    fn resolve(
+        store: &RetrievalStore<'_>,
+        model_tag: &str,
+        dimensions: Number,
+    ) -> Result<Self, IndexError> {
         Ok(match store.stored_embedding_signature()? {
             Some(stored) => Self {
                 dimensions: Number::new(stored.dimensions),
@@ -167,7 +171,9 @@ impl Embedding {
     /// 0 when it is no width at all, which a pass refuses.
     fn width(&self) -> usize {
         let whole = self.dimensions.as_i64();
-        whole.and_then(|width| usize::try_from(width).ok()).unwrap_or(0)
+        whole
+            .and_then(|width| usize::try_from(width).ok())
+            .unwrap_or(0)
     }
 }
 
@@ -214,7 +220,10 @@ where
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn projection(&self, project_id: &str) -> Result<Option<KnowledgeGraphProjection>, WorkerError> {
+    pub fn projection(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<KnowledgeGraphProjection>, WorkerError> {
         let database = self.0.deps.databases.open_or_fail(project_id)?;
         let named = database.with(|connection| self.named_projection(project_id, connection))?;
         Ok(named.map(|(projection, _)| projection))
@@ -245,7 +254,10 @@ where
             return Ok(wire);
         }
         let mut kept = self.0.projection_json.borrow_mut();
-        if let Some((_, json)) = kept.get(project_id).filter(|(kept_key, _)| *kept_key == key) {
+        if let Some((_, json)) = kept
+            .get(project_id)
+            .filter(|(kept_key, _)| *kept_key == key)
+        {
             wire.projection_json = Some(json.clone());
             return Ok(wire);
         }
@@ -276,7 +288,12 @@ where
             }
         };
         if start.is_first_build {
-            let failed_at = self.0.first_build_failed_at.borrow().get(project_id).copied();
+            let failed_at = self
+                .0
+                .first_build_failed_at
+                .borrow()
+                .get(project_id)
+                .copied();
             if failed_at.is_some_and(|failed_at| self.now() - failed_at < FIRST_BUILD_RETRY_MS) {
                 return None;
             }
@@ -499,7 +516,12 @@ where
             semantic: true,
             summaries: true,
         };
-        let counts = read_index_counts(&store, &SummaryStore::new(connection), &cached.totals, options);
+        let counts = read_index_counts(
+            &store,
+            &SummaryStore::new(connection),
+            &cached.totals,
+            options,
+        );
         let other_embedded: i64 = cached
             .totals
             .iter()
@@ -619,7 +641,9 @@ where
             Err(error) => tracing::error!("[knowledge-graph] region names failed: {error}"),
         }
         let reading_ms = placing_at.get().unwrap_or(naming_at) - started_at;
-        let placing_ms = placing_at.get().map_or(0.0, |placing_at| naming_at - placing_at);
+        let placing_ms = placing_at
+            .get()
+            .map_or(0.0, |placing_at| naming_at - placing_at);
         tracing::info!(
             "[knowledge-graph] map rebuilt: {} conversations, {} read again ({} vectors) in {:.0} ms \
              (reading {reading_ms:.0} ms, placing {placing_ms:.0} ms, naming {:.0} ms)",
@@ -665,7 +689,11 @@ where
         let mut names = IndexMap::new();
         for clustering in &projection.clusterings {
             let named = time_sync_work(&deps.timer, "graph:region-names", || {
-                name_regions(&projection, clustering.granularity, summary_by_task.as_ref())
+                name_regions(
+                    &projection,
+                    clustering.granularity,
+                    summary_by_task.as_ref(),
+                )
             });
             names.insert(clustering.granularity, named);
             deps.clock.yield_turn().await;
@@ -773,7 +801,11 @@ impl<Databases: 'static> ProgressReporter<Databases> {
             return;
         };
         let percent = build_percent(stage, share);
-        let progress = KnowledgeGraphBuildProgress { pass, stage, percent };
+        let progress = KnowledgeGraphBuildProgress {
+            pass,
+            stage,
+            percent,
+        };
         let previous = self.entry.progress.get();
         if previous.as_ref() == Some(&progress) {
             return;
@@ -789,7 +821,8 @@ impl<Databases: 'static> ProgressReporter<Databases> {
             return;
         }
         let clock = &self.service.0.deps.clock;
-        let wait_ms = (self.entry.last_push_at.get() + BUILD_PROGRESS_INTERVAL_MS - clock.now()).max(0.0);
+        let wait_ms =
+            (self.entry.last_push_at.get() + BUILD_PROGRESS_INTERVAL_MS - clock.now()).max(0.0);
         if wait_ms == 0.0 {
             push_latest(&self.service, &self.project_id, &self.entry);
             return;
@@ -802,11 +835,17 @@ impl<Databases: 'static> ProgressReporter<Databases> {
             wait.await;
             push_latest(&service, &project_id, &entry);
         });
-        self.entry.progress_timer.replace(Some(timer.abort_handle()));
+        self.entry
+            .progress_timer
+            .replace(Some(timer.abort_handle()));
     }
 }
 
-fn push_latest<Databases>(service: &GraphService<Databases>, project_id: &str, entry: &RunningPass) {
+fn push_latest<Databases>(
+    service: &GraphService<Databases>,
+    project_id: &str,
+    entry: &RunningPass,
+) {
     entry.progress_timer.take();
     if entry.aborted.get() || entry.pushed.get() {
         return;

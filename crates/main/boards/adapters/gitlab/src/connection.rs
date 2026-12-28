@@ -37,7 +37,11 @@ pub struct GitLabConnection {
 /// `normalizeServerBase`: the address of a server as the user typed it.
 pub(super) fn server_base(text: &str) -> Option<String> {
     let url = to_web_url(text)?;
-    Some(format!("{}{}", origin_of(&url), url.path().trim_end_matches('/')))
+    Some(format!(
+        "{}{}",
+        origin_of(&url),
+        url.path().trim_end_matches('/')
+    ))
 }
 
 fn failed(code: GitLabConnectErrorCode) -> GitLabConnectResult {
@@ -91,7 +95,10 @@ impl GitLabConnection {
     /// # Errors
     ///
     /// When it cannot be asked for a reason other than the network.
-    pub async fn detect_server(&self, site_or_url: &str) -> Result<GitLabDetectServerResult, BoardError> {
+    pub async fn detect_server(
+        &self,
+        site_or_url: &str,
+    ) -> Result<GitLabDetectServerResult, BoardError> {
         let failed = |code, site, detail| GitLabDetectServerResult::Failed {
             ok: Is,
             code,
@@ -99,7 +106,11 @@ impl GitLabConnection {
             detail,
         };
         let Some(base) = server_base(site_or_url) else {
-            return Ok(failed(GitLabDetectServerResultFailedCode::Invalid, None, None));
+            return Ok(failed(
+                GitLabDetectServerResultFailedCode::Invalid,
+                None,
+                None,
+            ));
         };
         let label = || Some(server_label(&base).to_owned());
         Ok(match check(&self.accounts, &base).await? {
@@ -138,8 +149,12 @@ impl GitLabConnection {
                 code, site, detail, ..
             } => {
                 let code = match code {
-                    GitLabDetectServerResultFailedCode::NotGitlab => GitLabConnectErrorCode::NotGitlab,
-                    GitLabDetectServerResultFailedCode::Unreachable => GitLabConnectErrorCode::Unreachable,
+                    GitLabDetectServerResultFailedCode::NotGitlab => {
+                        GitLabConnectErrorCode::NotGitlab
+                    }
+                    GitLabDetectServerResultFailedCode::Unreachable => {
+                        GitLabConnectErrorCode::Unreachable
+                    }
                     GitLabDetectServerResultFailedCode::Invalid => GitLabConnectErrorCode::Invalid,
                 };
                 return Ok(failed_at(code, site, None, detail));
@@ -179,7 +194,9 @@ impl GitLabConnection {
     ) -> Result<GitLabConnectResult, BoardError> {
         let tokens = match result {
             LoopbackSignInResult::Done(tokens) => tokens,
-            LoopbackSignInResult::Cancelled => return Ok(failed(GitLabConnectErrorCode::Cancelled)),
+            LoopbackSignInResult::Cancelled => {
+                return Ok(failed(GitLabConnectErrorCode::Cancelled));
+            }
             LoopbackSignInResult::Failed(message) => {
                 let code = GitLabConnectErrorCode::SignInFailed;
                 return Ok(failed_at(code, None, Some(message), None));
@@ -199,7 +216,10 @@ impl GitLabConnection {
     }
 
     /// `verifyAndSave`: asks who the sign-in is, and saves it with the answer.
-    async fn verify_and_save(&self, credential: GitLabCredential) -> Result<GitLabConnectResult, BoardError> {
+    async fn verify_and_save(
+        &self,
+        credential: GitLabCredential,
+    ) -> Result<GitLabConnectResult, BoardError> {
         let site = server_label(&credential.site).to_owned();
         let client = GitLabClient::new(&self.accounts, &credential);
         let user = match client.current_user().await {
@@ -207,7 +227,12 @@ impl GitLabConnection {
             Err(error) => {
                 let unreachable = GitLabConnectErrorCode::Unreachable;
                 if let Some(code) = network_code(&error) {
-                    return Ok(failed_at(unreachable, Some(site), None, Some(code.to_owned())));
+                    return Ok(failed_at(
+                        unreachable,
+                        Some(site),
+                        None,
+                        Some(code.to_owned()),
+                    ));
                 }
                 let Some(refusal) = GITLAB.refusal(&error) else {
                     return Err(error);
@@ -216,7 +241,12 @@ impl GitLabConnection {
                     let said = refusal.code.clone();
                     failed_at(GitLabConnectErrorCode::Rejected, Some(site), said, None)
                 } else {
-                    failed_at(unreachable, Some(site), None, Some(refusal.status.to_string()))
+                    failed_at(
+                        unreachable,
+                        Some(site),
+                        None,
+                        Some(refusal.status.to_string()),
+                    )
                 });
             }
         };
@@ -253,7 +283,10 @@ impl GitLabConnection {
                 };
                 self.reports.report(&error, report);
             }
-            tracing::warn!(error = error.name(), "[gitlab/connect] token scopes unavailable");
+            tracing::warn!(
+                error = error.name(),
+                "[gitlab/connect] token scopes unavailable"
+            );
             None
         })
     }
@@ -264,7 +297,10 @@ impl GitLabConnection {
     ///
     /// When there is no browser to open it.
     pub async fn reopen_sign_in(&self) -> Result<(), BoardError> {
-        self.sign_ins.reopen(LoopbackProvider::Gitlab).await.map(|_| ())
+        self.sign_ins
+            .reopen(LoopbackProvider::Gitlab)
+            .await
+            .map(|_| ())
     }
 
     /// Stops the waiting sign-in.

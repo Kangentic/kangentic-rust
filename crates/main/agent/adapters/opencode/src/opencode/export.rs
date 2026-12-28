@@ -16,7 +16,10 @@ use crate::store::TimeWindow;
 
 /// `readOpenCodeExportFile(filePath)`: empty for a file that cannot be read. It blocks.
 #[must_use]
-pub fn read_open_code_export_file(files: &dyn Files, path: &str) -> Vec<OpenCodeRemoteMessageEntry> {
+pub fn read_open_code_export_file(
+    files: &dyn Files,
+    path: &str,
+) -> Vec<OpenCodeRemoteMessageEntry> {
     files
         .read_text(path)
         .map_or_else(|_| Vec::new(), |text| parse_open_code_export(&text))
@@ -77,19 +80,23 @@ pub fn open_code_export_usage(messages: &[OpenCodeRemoteMessageEntry]) -> Option
 fn tool_calls_in(messages: &[OpenCodeRemoteMessageEntry], window: TimeWindow) -> Vec<ToolCall> {
     let in_window = messages.iter().filter(|message| {
         let created = js::number(js::record(&message.info, "time").get("created"));
-        created.map_or(window == TimeWindow::default(), |created| window.holds(created))
-    });
-    let calls = in_window.flat_map(|message| &message.parts).filter_map(|part| {
-        let text = |name| part.get(name).and_then(Value::as_str);
-        if text("type") != Some("tool") {
-            return None;
-        }
-        Some(ToolCall {
-            id: text("callID")?.to_owned(),
-            name: text("tool")?.to_owned(),
-            characters: js::length(&tool_result_text(part.get("state"))) as u64,
+        created.map_or(window == TimeWindow::default(), |created| {
+            window.holds(created)
         })
     });
+    let calls = in_window
+        .flat_map(|message| &message.parts)
+        .filter_map(|part| {
+            let text = |name| part.get(name).and_then(Value::as_str);
+            if text("type") != Some("tool") {
+                return None;
+            }
+            Some(ToolCall {
+                id: text("callID")?.to_owned(),
+                name: text("tool")?.to_owned(),
+                characters: js::length(&tool_result_text(part.get("state"))) as u64,
+            })
+        });
     calls.collect()
 }
 

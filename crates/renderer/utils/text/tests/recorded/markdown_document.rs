@@ -1,5 +1,7 @@
 use kangentic_ui_utils_text::markdown_alert_kinds::MarkdownAlertKind;
-use kangentic_ui_utils_text::markdown_document_pipeline::{Element, Node, PipelineError, document_nodes};
+use kangentic_ui_utils_text::markdown_document_pipeline::{
+    Element, Node, PipelineError, document_nodes,
+};
 
 use crate::cases;
 
@@ -65,5 +67,8 @@ fn refuses_a_document_too_deep_to_draw() {
     }];
     assert_eq!(document_nodes(&deep_html), Err(PipelineError::TooDeep));
 
-    assert_eq!(document_nodes(&[nested(1_500)]), Err(PipelineError::TooDeep));
+    assert_eq!(
+        document_nodes(&[nested(1_500)]),
+        Err(PipelineError::TooDeep)
+    );
 }

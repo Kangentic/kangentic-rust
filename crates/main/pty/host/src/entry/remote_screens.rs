@@ -20,7 +20,9 @@ use kangentic_remote_link::link::remote_link::Answer;
 use kangentic_remote_link::link::{PortInput, PortListener, RendererPort};
 use kangentic_remote_link::protocol::messages::{PortMessage, PtyCommand};
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::pty::{FromPtyHostPortMessage, ScrollbackInvokeResult, ToPtyHostPortMessage};
+use kangentic_shared_domain::pty::{
+    FromPtyHostPortMessage, ScrollbackInvokeResult, ToPtyHostPortMessage,
+};
 use kangentic_shared_types::Number;
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot};
@@ -110,7 +112,8 @@ impl WindowsPort {
     }
 
     fn send(&self, message: &ToPtyHostPortMessage) {
-        let Ok(message) = serde_json::to_value(message).and_then(serde_json::from_value::<PortMessage>)
+        let Ok(message) =
+            serde_json::to_value(message).and_then(serde_json::from_value::<PortMessage>)
         else {
             return;
         };
@@ -125,7 +128,10 @@ impl WindowsPort {
         if units == 0 {
             return;
         }
-        #[expect(clippy::cast_precision_loss, reason = "a piece is far smaller than that")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a piece is far smaller than that"
+        )]
         let bytes = Number::new(units as f64);
         self.send(&ToPtyHostPortMessage::Ack {
             session_id: session_id.to_owned(),
@@ -187,7 +193,10 @@ impl RendererPort for WindowsPort {
                     let _ = question.answer.send(Ok(TerminalSnapshot { data, place }));
                 }
             }
-            FromPtyHostPortMessage::ScrollbackFailed { request_id, message } => {
+            FromPtyHostPortMessage::ScrollbackFailed {
+                request_id,
+                message,
+            } => {
                 if let Some(question) = self.question(request_id) {
                     let _ = question.answer.send(Err(Failure::new("Error", message)));
                 }
@@ -225,7 +234,11 @@ impl RemoteScreens {
     /// The scrollback of a session on a host, and where to join it. `None` for a session of this computer.
     ///
     /// The question goes out in this call.
-    pub(super) fn snapshot(self: &Arc<Self>, session_id: &str, settle: bool) -> Option<Later<Answered>> {
+    pub(super) fn snapshot(
+        self: &Arc<Self>,
+        session_id: &str,
+        settle: bool,
+    ) -> Option<Later<Answered>> {
         let request_id = {
             let mut state = lock(&self.port.state);
             state.last_request += 1;
@@ -409,7 +422,9 @@ mod tests {
             came,
             asked_at: Instant::now(),
         };
-        lock(&port.state).shown.insert("session-1".to_owned(), shown);
+        lock(&port.state)
+            .shown
+            .insert("session-1".to_owned(), shown);
         let data = json!({ "type": "data", "sessionId": "session-1", "data": "new" });
         port.post_message(serde_json::from_value(data).unwrap());
 

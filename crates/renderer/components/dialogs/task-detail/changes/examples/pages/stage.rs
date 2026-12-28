@@ -141,7 +141,8 @@ pub fn now() -> f64 {
 async fn after(milliseconds: i32) {
     let waited = Promise::new(&mut |resolve, _| {
         if let Some(window) = page::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
+            let _ = window
+                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, milliseconds);
         }
     });
     let _ = JsFuture::from(waited).await;
@@ -256,7 +257,11 @@ impl CoreLink for MainProcess {
         if name == pop_out::Open::NAME
             && let Some(members) = params.as_object_mut()
         {
-            let first = members.values_mut().next().map(Value::take).unwrap_or_default();
+            let first = members
+                .values_mut()
+                .next()
+                .map(Value::take)
+                .unwrap_or_default();
             let rest: Vec<Value> = members.values_mut().skip(1).map(Value::take).collect();
             let all = [first["kind"].clone(), first["params"].clone()]
                 .into_iter()
@@ -267,7 +272,10 @@ impl CoreLink for MainProcess {
                 .collect();
         }
         let mut given: Vec<Value> = match params {
-            Value::Object(members) => members.into_iter().map(|(_, value)| with_values(value)).collect(),
+            Value::Object(members) => members
+                .into_iter()
+                .map(|(_, value)| with_values(value))
+                .collect(),
             _ => Vec::new(),
         };
         // An argument that was left out has no value in the message.
@@ -275,7 +283,11 @@ impl CoreLink for MainProcess {
             given.pop();
         }
         let answer = self.0.asked(method_of(name).unwrap_or(name), given.into());
-        Box::pin(async move { answer.await.map_err(|message| Failure::new("Error", message)) })
+        Box::pin(async move {
+            answer
+                .await
+                .map_err(|message| Failure::new("Error", message))
+        })
     }
 
     fn follow(&self, _: &'static str, _: Box<dyn FnMut(RawUpdate)>) -> Following {
@@ -311,7 +323,12 @@ impl HooksWindow for Stage {
 struct Reports(Rc<Stage>);
 
 impl Elsewhere for Reports {
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        _: &CaughtError,
+    ) {
         self.0.report(area, operation);
     }
 
@@ -379,8 +396,15 @@ fn page_theme() -> String {
 
 fn new_app(stage: &Rc<Stage>) -> (ChangesApp, FakeApp) {
     let core = Core::new(MainProcess(Rc::clone(stage)));
-    let fake = FakeApp::around(stage.clone(), core.clone(), Rc::new(PanelPage(Rc::clone(stage))));
-    #[expect(clippy::cast_possible_truncation, reason = "milliseconds since 1970 fit")]
+    let fake = FakeApp::around(
+        stage.clone(),
+        core.clone(),
+        Rc::new(PanelPage(Rc::clone(stage))),
+    );
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "milliseconds since 1970 fit"
+    )]
     fake.window.now.set(now() as i64);
     stage.toasts.replace(Some(fake.toasts.clone()));
     let app = ChangesApp::new(ChangesParts {
@@ -455,7 +479,8 @@ fn heard() -> String {
     // React runs the effects of a child first, and Dioxus those of its parent. So the graph has a list of its own.
     let all = stage.heard.take().into_iter();
     let (graph, asked): (Vec<Value>, Vec<Value>) = all.partition(|one| one[0] == "git.commitGraph");
-    let mut heard = json!({ "asked": asked, "graph": graph, "toasts": toasts, "settings": settings });
+    let mut heard =
+        json!({ "asked": asked, "graph": graph, "toasts": toasts, "settings": settings });
     if walk.draw == "panel" {
         heard["kept"] = panel::kept(&fake);
     }
@@ -543,7 +568,9 @@ fn Frame(shown: Shown) -> Element {
 #[component]
 fn OneWalk(shown: Shown) -> Element {
     panel::use_app_around(&shown);
-    let Shown { app, stage, walk, .. } = shown;
+    let Shown {
+        app, stage, walk, ..
+    } = shown;
     use_core_provider(|| app.core.clone());
     use_changes_app_provider(|| app.clone());
     use_outside_provider(|| Rc::new(Example::default()));
@@ -656,7 +683,8 @@ fn Viewer() -> Element {
         None => Some(file_path.clone()),
         Some(path) => path.as_str().map(str::to_owned),
     };
-    let pending_change_focus = match given::<Option<String>>(&props, "pendingChangeFocus").flatten() {
+    let pending_change_focus = match given::<Option<String>>(&props, "pendingChangeFocus").flatten()
+    {
         Some(focus) if focus == "first" => Some(ChangeFocus::First),
         Some(_) => Some(ChangeFocus::Last),
         None => None,

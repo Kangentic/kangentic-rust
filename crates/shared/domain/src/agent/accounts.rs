@@ -1,6 +1,8 @@
 //! Agent accounts and their usage windows. The types are in `kangentic_shared_types`.
 
-use kangentic_shared_types::{AgentAccount, AgentAccountKind, AgentAccountStatus, Number, RateLimitWindow};
+use kangentic_shared_types::{
+    AgentAccount, AgentAccountKind, AgentAccountStatus, Number, RateLimitWindow,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -55,14 +57,21 @@ pub fn is_live_rate_limit_window(window: &RateLimitWindow, now_seconds: Number) 
 pub fn account_frees_at(windows: &[RateLimitWindow], now_seconds: Number) -> Option<Number> {
     let full: Vec<Number> = windows
         .iter()
-        .filter(|window| window.used_percentage >= 100.0 && is_live_rate_limit_window(window, now_seconds))
+        .filter(|window| {
+            window.used_percentage >= 100.0 && is_live_rate_limit_window(window, now_seconds)
+        })
         .map(|window| window.resets_at)
         .collect();
     if full.iter().any(|resets_at| *resets_at <= 0.0) {
         return None;
     }
-    full.into_iter()
-        .reduce(|latest, resets_at| if resets_at > latest { resets_at } else { latest })
+    full.into_iter().reduce(|latest, resets_at| {
+        if resets_at > latest {
+            resets_at
+        } else {
+            latest
+        }
+    })
 }
 
 /// An agent the accounts list showed last time, kept in a file so the list opens at once.

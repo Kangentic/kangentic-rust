@@ -7,7 +7,9 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 use kangentic_shared_types::GuestMouseButtonEvent;
 use kangentic_ui_hooks::input::{InputEvent, InputTarget};
-use kangentic_ui_hooks::use_browser_mouse_navigation::{MouseNavigation, use_browser_mouse_navigation};
+use kangentic_ui_hooks::use_browser_mouse_navigation::{
+    MouseNavigation, use_browser_mouse_navigation,
+};
 use kangentic_ui_hooks::use_cross_project_page::{
     AppPages, CrossProjectPage, use_app_page_showing, use_cross_project_page_showing,
 };
@@ -15,8 +17,8 @@ use kangentic_ui_hooks::use_description_mentions::{
     DescriptionMentions, MentionField, MentionInputs, MentionPage, use_description_mentions,
 };
 use kangentic_ui_hooks::use_keybinding::{
-    Handler, Keybinding, KeybindingOptions, Shortcuts, When, combo_of, formatted_combo, use_effective_combo,
-    use_formatted_combo, use_keybinding,
+    Handler, Keybinding, KeybindingOptions, Shortcuts, When, combo_of, formatted_combo,
+    use_effective_combo, use_formatted_combo, use_keybinding,
 };
 use kangentic_ui_hooks::use_link_opener::{LinkOpener, Links, use_link_opener};
 use kangentic_ui_stores::config::ConfigState;
@@ -85,7 +87,8 @@ fn shortcuts_run() {
                 let handler: Handler = Rc::new(move |event| {
                     notes.note(json!(["runs", label, input_kind(event).name()]));
                 });
-                let (label, notes, wants) = (values[1].clone(), Rc::clone(&window), Rc::clone(&wants));
+                let (label, notes, wants) =
+                    (values[1].clone(), Rc::clone(&window), Rc::clone(&wants));
                 let when: When = Rc::new(move |event| {
                     notes.note(json!(["asks", label, input_kind(event).name()]));
                     wants.get()
@@ -107,7 +110,8 @@ fn shortcuts_run() {
                 let known = if is_other { None } else { bound.take() };
                 let known = known.map(|(keybinding, ..)| keybinding);
                 let action: &'static str = values[0].as_str().unwrap().to_owned().leak();
-                let keybinding = known.unwrap_or_else(|| Keybinding::new(shortcuts.clone(), action));
+                let keybinding =
+                    known.unwrap_or_else(|| Keybinding::new(shortcuts.clone(), action));
                 let drawn = (keybinding, handler, options);
                 if is_other {
                     others.borrow_mut().push(drawn);
@@ -138,7 +142,10 @@ fn shortcuts_run() {
 fn the_keys_of_an_action() {
     check("combos", |case| {
         let config: Store<ConfigState> = Store::default();
-        set_global_config(&config, &json!({ "hotkeyOverrides": case.argument::<Value>(1) }));
+        set_global_config(
+            &config,
+            &json!({ "hotkeyOverrides": case.argument::<Value>(1) }),
+        );
         let Some(action) = case.argument::<Option<String>>(0) else {
             return json!(["", null]);
         };
@@ -174,7 +181,9 @@ fn the_pages_over_the_board() {
             match name.as_str() {
                 "stats" => drop(pages.usage.set(|state| state.stats_open = true)),
                 "monitor" => drop(pages.monitor.set(|state| state.monitor_open = true)),
-                "knowledge-graph" => drop(pages.knowledge_graph.set(|state| state.graph_open = true)),
+                "knowledge-graph" => {
+                    drop(pages.knowledge_graph.set(|state| state.graph_open = true))
+                }
                 "workflows" => drop(pages.workflows.set(|state| state.page_open = true)),
                 "announcements" => drop(pages.announcements.set(|state| state.page_open = true)),
                 _ => drop(pages.updater.set(|state| state.page_open = true)),
@@ -254,7 +263,8 @@ fn the_buttons_of_a_mouse() {
                     .push(Box::new(navigation.panes.register(Rc::new(pane))));
             }
             "page" => {
-                let (window, name, goes) = (Rc::clone(&window), values[0].clone(), values[1] == true);
+                let (window, name, goes) =
+                    (Rc::clone(&window), values[0].clone(), values[1] == true);
                 let back = navigation.pages.register(Rc::new(move || {
                     window.note(json!(["page back", name]));
                     goes
@@ -408,7 +418,8 @@ fn the_menu_of_files() {
                 }
                 "menu" => {
                     let menu = menu().menu();
-                    let paths: Vec<&str> = menu.items.iter().map(|entry| entry.path.as_str()).collect();
+                    let paths: Vec<&str> =
+                        menu.items.iter().map(|entry| entry.path.as_str()).collect();
                     let text = menu.helper_text.show();
                     window.note(json!([
                         menu.is_open,
@@ -622,7 +633,13 @@ fn the_hooks_of_keys_are_drawn() {
     };
     draw_twice(
         |dom| dom,
-        move || assert!(!use_description_mentions(&page, inputs.clone()).menu().is_open),
+        move || {
+            assert!(
+                !use_description_mentions(&page, inputs.clone())
+                    .menu()
+                    .is_open
+            )
+        },
     );
 
     let links = links(&window);

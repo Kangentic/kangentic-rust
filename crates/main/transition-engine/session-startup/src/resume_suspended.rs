@@ -11,8 +11,8 @@ use futures_util::pin_mut;
 use indexmap::IndexMap;
 use kangentic_config::databases::recorded_pty_grid;
 use kangentic_db_repositories::{
-    AppliedSettings, OwedMessage, RepositoryError, SessionInput, SessionRepository, SwimlaneRepository,
-    TaskRepository,
+    AppliedSettings, OwedMessage, RepositoryError, SessionInput, SessionRepository,
+    SwimlaneRepository, TaskRepository,
 };
 use kangentic_remote_hosts::error::HostError;
 use kangentic_remote_hosts::rejoin_sessions::{
@@ -24,9 +24,9 @@ use kangentic_remote_hosts::report::Reporter;
 use kangentic_shared_content::automations::manifest::can_task_run_automations;
 use kangentic_shared_domain::sessions::RESUME_HIDDEN_ROLES;
 use kangentic_shared_types::{
-    AppConfig, ConversationExpiredNotice, OrUnknown, SessionRecord, SessionRecordStatus, SessionResumer,
-    SessionStatus, SpawnSessionInputRestoredGrid, StartBlockedReason, SuspendedBy, Swimlane, Task,
-    TaskUpdateInput, WorkflowState,
+    AppConfig, ConversationExpiredNotice, OrUnknown, SessionRecord, SessionRecordStatus,
+    SessionResumer, SessionStatus, SpawnSessionInputRestoredGrid, StartBlockedReason, SuspendedBy,
+    Swimlane, Task, TaskUpdateInput, WorkflowState,
 };
 use kangentic_transition_engine::column_capacity::order_by_column_line;
 use kangentic_transition_engine::column_strategy::{apply_profile_to_lane, find_task_profile};
@@ -148,8 +148,12 @@ pub async fn resume_suspended_sessions(
         None => TakenBack::default(),
     };
     let live = parts.sessions.sessions().into_iter();
-    let live =
-        live.filter(|session| matches!(session.status, SessionStatus::Running | SessionStatus::Queued));
+    let live = live.filter(|session| {
+        matches!(
+            session.status,
+            SessionStatus::Running | SessionStatus::Queued
+        )
+    });
     let (live_task_ids, live_ids): (HashSet<String>, HashSet<String>) =
         live.map(|session| (session.task_id, session.id)).unzip();
     if options.only_session_ids.is_none() {
@@ -162,7 +166,8 @@ pub async fn resume_suspended_sessions(
             if live_task_ids.is_empty() && taken_back.keep_running.is_empty() {
                 sessions.mark_all_running_as_orphaned()
             } else {
-                sessions.mark_running_as_orphaned_excluding(&live_task_ids, &taken_back.keep_running)
+                sessions
+                    .mark_running_as_orphaned_excluding(&live_task_ids, &taken_back.keep_running)
             }
         })?;
     }
@@ -185,7 +190,10 @@ pub async fn resume_suspended_sessions(
         live_task_ids,
         skipped: Cell::new(0),
     };
-    let tasks: HashMap<String, Task> = tasks.into_iter().map(|task| (task.id.clone(), task)).collect();
+    let tasks: HashMap<String, Task> = tasks
+        .into_iter()
+        .map(|task| (task.id.clone(), task))
+        .collect();
     let record_count = records.len();
     let latest = pass.latest_of_each_track(records)?;
     let to_recover = pass.on_target_track(latest, &tasks)?;
@@ -226,7 +234,9 @@ async fn take_back(
     project: &StartupProject,
     rejoin: &RemoteRejoin,
 ) -> Result<TakenBack, StartupError> {
-    let running = parts.rows.sessions(|sessions| sessions.get_running_remote())?;
+    let running = parts
+        .rows
+        .sessions(|sessions| sessions.get_running_remote())?;
     if running.is_empty() {
         return Ok(TakenBack::default());
     }
@@ -234,9 +244,9 @@ async fn take_back(
         .rows
         .read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list())?;
     let may_adopt = |record: &SessionRecord| -> Result<bool, RepositoryError> {
-        let task = parts
-            .rows
-            .read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(&record.task_id))?;
+        let task = parts.rows.read(|connection, stamps| {
+            TaskRepository::new(connection, stamps).get_by_id(&record.task_id)
+        })?;
         Ok(task.is_some_and(|task| {
             let lane = lanes.iter().find(|lane| lane.id == task.swimlane_id);
             filled(task.archived_at.as_deref()).is_none() && !lane.is_some_and(never_auto_spawns)
@@ -278,7 +288,8 @@ async fn take_back(
             match select(rejoining.as_mut(), next).await {
                 Either::Left((outcomes, _)) => break outcomes,
                 Either::Right((Some((record, answer)), _)) => {
-                    let allowed = may_adopt(&record).map_err(|error| HostError::new(error.to_string()));
+                    let allowed =
+                        may_adopt(&record).map_err(|error| HostError::new(error.to_string()));
                     // The answer is dropped when nobody waits for it any more.
                     let _ = answer.send(allowed);
                 }
@@ -401,7 +412,11 @@ impl Pass<'_> {
 
     /// The task's column, with what its profile changes there.
     fn lane_for(&self, task: &Task) -> Option<Cow<'_, Swimlane>> {
-        let profile = find_task_profile(&self.project.profiles, task.profile_id.as_deref(), Some(&task.id));
+        let profile = find_task_profile(
+            &self.project.profiles,
+            task.profile_id.as_deref(),
+            Some(&task.id),
+        );
         apply_profile_to_lane(self.lane(&task.swimlane_id), profile, Some(&self.lanes))
     }
 
@@ -523,7 +538,10 @@ impl Pass<'_> {
     }
 
     /// The last session of each track. The ones before it are retired.
-    fn latest_of_each_track(&self, records: Vec<SessionRecord>) -> Result<Vec<SessionRecord>, StartupError> {
+    fn latest_of_each_track(
+        &self,
+        records: Vec<SessionRecord>,
+    ) -> Result<Vec<SessionRecord>, StartupError> {
         let mut latest: IndexMap<TrackKey, SessionRecord> = IndexMap::new();
         let mut retired = 0;
         for record in records {
@@ -561,7 +579,9 @@ impl Pass<'_> {
                 continue;
             };
             let lane = self.lane_for(task);
-            if record.isolated_swimlane_id.as_deref() == resolve_isolated_swimlane_id(lane.as_deref()) {
+            if record.isolated_swimlane_id.as_deref()
+                == resolve_isolated_swimlane_id(lane.as_deref())
+            {
                 on_target.push(record);
                 continue;
             }
@@ -571,7 +591,9 @@ impl Pass<'_> {
             preserved += 1;
         }
         if preserved > 0 {
-            tracing::info!("[SESSION_RECOVERY] Preserved {preserved} non-target session(s) for later resume");
+            tracing::info!(
+                "[SESSION_RECOVERY] Preserved {preserved} non-target session(s) for later resume"
+            );
         }
         Ok(on_target)
     }
@@ -582,7 +604,12 @@ impl Pass<'_> {
         records: Vec<SessionRecord>,
         tasks: &HashMap<String, Task>,
     ) -> Result<Vec<Interrupted>, StartupError> {
-        let resumes_by_itself = self.parts.settings.load()?.agent.auto_resume_sessions_on_restart;
+        let resumes_by_itself = self
+            .parts
+            .settings
+            .load()?
+            .agent
+            .auto_resume_sessions_on_restart;
         let mut chosen = Vec::new();
         for record in records {
             // Every record here has a task: the ones without were retired with their track.
@@ -641,8 +668,14 @@ impl Pass<'_> {
         if !is_memory_pause || can_task_run_automations(task.automations_disabled).is_err() {
             return false;
         }
-        match self.parts.workflows.workflow_of_task(task, &self.project.id) {
-            Ok(workflow) => workflow.is_some_and(|workflow| workflow.state == WorkflowState::Running),
+        match self
+            .parts
+            .workflows
+            .workflow_of_task(task, &self.project.id)
+        {
+            Ok(workflow) => {
+                workflow.is_some_and(|workflow| workflow.state == WorkflowState::Running)
+            }
             Err(error) => {
                 tracing::warn!(
                     "[RESUME_SUSPENDED] Could not read the workflow of task {}: {error}",
@@ -703,7 +736,11 @@ impl Pass<'_> {
         let (parts, project) = (self.parts, self.project);
         let own = parts.rows.sessions(|sessions| {
             let track = record.isolated_swimlane_id.as_deref();
-            sessions.get_latest_for_task_by_type_and_isolation(&record.task_id, &record.session_type, track)
+            sessions.get_latest_for_task_by_type_and_isolation(
+                &record.task_id,
+                &record.session_type,
+                track,
+            )
         })?;
         *can_resume = is_resume_eligible(own.as_ref());
         if !parts.exists(&record.cwd) {
@@ -770,10 +807,12 @@ impl Pass<'_> {
         let (parts, project) = (self.parts, self.project);
         if is_worktree_missing(&*parts.disk.files, task) {
             let lane = self.lane_for(task);
-            let can_recreate = parts.can_recreate_unless_changed(project, task, lane.as_deref(), config);
+            let can_recreate =
+                parts.can_recreate_unless_changed(project, task, lane.as_deref(), config);
             let can_recreate = can_recreate.await?;
             if can_recreate != Some(false) {
-                let is_left = can_recreate.is_some() && self.keep_in_turn(record, task, None).await?;
+                let is_left =
+                    can_recreate.is_some() && self.keep_in_turn(record, task, None).await?;
                 let left = if is_left {
                     "left not running for Resume to recreate"
                 } else {
@@ -787,7 +826,10 @@ impl Pass<'_> {
             }
             demote_missing_worktree(&*parts.worktrees, &*parts.rows, task, &project.path).await?;
         }
-        tracing::info!("[SESSION_RECOVERY] CWD {} missing -- marking exited", record.cwd);
+        tracing::info!(
+            "[SESSION_RECOVERY] CWD {} missing -- marking exited",
+            record.cwd
+        );
         retire(parts, &record.id)?;
         Ok(())
     }
@@ -812,7 +854,12 @@ impl Pass<'_> {
         Ok(())
     }
 
-    fn report(&self, cause: PreflightCause, error: Option<&StartupError>, prepared: Option<&PreparedSpawn>) {
+    fn report(
+        &self,
+        cause: PreflightCause,
+        error: Option<&StartupError>,
+        prepared: Option<&PreparedSpawn>,
+    ) {
         self.parts.app.report_preflight_failure(PreflightFailure {
             cause,
             error: error.map(StartupError::caught),
@@ -824,16 +871,16 @@ impl Pass<'_> {
     /// Answers how many started.
     async fn spawn_all(&self, inputs: Vec<SpawnInput>) -> Result<usize, StartupError> {
         let inputs: Vec<Rc<SpawnInput>> = inputs.into_iter().map(Rc::new).collect();
-        let capped = self
-            .parts
-            .rows
-            .read(|connection, stamps| TaskRepository::new(connection, stamps).list_capped_column_tasks())?;
+        let capped = self.parts.rows.read(|connection, stamps| {
+            TaskRepository::new(connection, stamps).list_capped_column_tasks()
+        })?;
         let was_waiting = |input: &Rc<SpawnInput>| {
             let record = &input.record;
             filled(record.queued_at.as_deref()).is_some()
                 || filled(record.agent_never_ran_at.as_deref()).is_some()
         };
-        let in_line = order_by_column_line(inputs.clone(), &capped, |input| &input.task.id, was_waiting);
+        let in_line =
+            order_by_column_line(inputs.clone(), &capped, |input| &input.task.id, was_waiting);
         let results = join_all(in_line.iter().map(|input| self.spawn_in_turn(input))).await;
         let mut recovered = 0;
         // Kept from the original: the results are in the order of the line, and the inputs are not. When the line changed
@@ -910,7 +957,8 @@ impl Pass<'_> {
         let current = current.filter(|current| {
             current.swimlane_id == task.swimlane_id && current.session_id == task.session_id
         });
-        let record_now = record_now.filter(|now| now.id == record.id && now.status == record.status);
+        let record_now =
+            record_now.filter(|now| now.id == record.id && now.status == record.status);
         if let (Some(current), Some(record_now)) = (current, record_now)
             && !self.parts.sessions.has_live_session(&task.id)
         {

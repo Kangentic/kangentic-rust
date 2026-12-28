@@ -32,7 +32,10 @@ pub fn split_typed_directory(text: &str) -> TypedDirectory {
 }
 
 #[must_use]
-pub fn matching_folders<'a>(entries: &'a [SshDirectoryEntry], tail: &str) -> Vec<&'a SshDirectoryEntry> {
+pub fn matching_folders<'a>(
+    entries: &'a [SshDirectoryEntry],
+    tail: &str,
+) -> Vec<&'a SshDirectoryEntry> {
     let wanted = tail.to_lowercase();
     let matches = |entry: &&SshDirectoryEntry| entry.name.to_lowercase().starts_with(&wanted);
     entries.iter().filter(matches).collect()

@@ -18,7 +18,9 @@ use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
 use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_pop_out::app::Pushes;
@@ -173,7 +175,9 @@ impl AppWindow {
 
     /// Asks, and only says whether it worked.
     fn ask_only<Message: Request>(&self, message: Message) -> Answer<()> {
-        self.ask(message).map(|answer| answer.map(drop)).boxed_local()
+        self.ask(message)
+            .map(|answer| answer.map(drop))
+            .boxed_local()
     }
 
     /// Tells the main process something it does not answer.

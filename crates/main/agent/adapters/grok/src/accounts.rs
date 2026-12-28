@@ -10,8 +10,8 @@ use kangentic_agent_common::process::ChildEvent;
 use kangentic_agent_common::shared::child_env::variable;
 use kangentic_agent_common::utility_process::off_main_cli::OffMainChild;
 use kangentic_agent_launch::accounts::{
-    AccountIdentity, AccountSupportBase, FolderAccountSupport, IdleUsageReading, UnreadableUsageError,
-    UsageReadError, unreadable_usage_keys_of,
+    AccountIdentity, AccountSupportBase, FolderAccountSupport, IdleUsageReading,
+    UnreadableUsageError, UsageReadError, unreadable_usage_keys_of,
 };
 use kangentic_agent_launch::bounded::bounded_wait;
 use kangentic_shared_domain::js;
@@ -60,7 +60,11 @@ pub fn parse_grok_billing(machine: &Machine, result: &Value) -> Option<Vec<RateL
     let end = time_of("end", "billingPeriodEnd");
     let used = config.get("creditUsagePercent").and_then(Value::as_f64);
     let is_weekly = text(period, "type").is_some_and(|kind| kind.to_uppercase().contains("WEEK"));
-    let label = if is_weekly { "7d weekly" } else { "Plan credits" };
+    let label = if is_weekly {
+        "7d weekly"
+    } else {
+        "Plan credits"
+    };
     let duration = start.zip(end).filter(|(start, end)| end > start);
     Some(vec![RateLimitWindow {
         id: "grok-credits".to_owned(),
@@ -70,7 +74,8 @@ pub fn parse_grok_billing(machine: &Machine, result: &Value) -> Option<Vec<RateL
         resets_at: Number::new(end.map_or(0.0, |end| (end / 1000.0).floor())),
         agent: None,
         account_id: None,
-        window_duration_seconds: duration.map(|(start, end)| Number::new(js::round((end - start) / 1000.0))),
+        window_duration_seconds: duration
+            .map(|(start, end)| Number::new(js::round((end - start) / 1000.0))),
         generation: None,
     }])
 }
@@ -103,7 +108,8 @@ impl GrokAccounts {
     /// `identifyGrokAccount(cliPath, home)`: who is signed in to a home, or to Grok's own.
     #[must_use]
     pub fn identify(&self, home: Option<&str>) -> AccountIdentity {
-        let path = filled(home).map_or_else(|| self.own_auth_path(), |home| self.auth_path_in(home));
+        let path =
+            filled(home).map_or_else(|| self.own_auth_path(), |home| self.auth_path_in(home));
         identify_grok_auth_file(self.machine.disk.read_text(&path).ok().as_deref())
     }
 
@@ -167,7 +173,11 @@ impl GrokAccounts {
         });
         let (for_environment, for_identity, for_usage) = (self.clone(), self.clone(), self.clone());
         let machine = self.machine.clone();
-        let credential_variables = ["GROK_AUTH", "GROK_AUTH_PROVIDER_COMMAND", "GROK_DEPLOYMENT_KEY"];
+        let credential_variables = [
+            "GROK_AUTH",
+            "GROK_AUTH_PROVIDER_COMMAND",
+            "GROK_DEPLOYMENT_KEY",
+        ];
         FolderAccountSupport {
             base: AccountSupportBase {
                 overriding_credential_env_vars: credential_variables.map(str::to_owned).into(),
@@ -195,7 +205,9 @@ impl GrokAccounts {
             is_conversation_refusal: None,
             identify: Arc::new(move |_cli_path, home| {
                 let (accounts, home) = (for_identity.clone(), home.map(str::to_owned));
-                Box::pin(async move { Ok(blocking(move || accounts.identify(home.as_deref())).await) })
+                Box::pin(
+                    async move { Ok(blocking(move || accounts.identify(home.as_deref())).await) },
+                )
             }),
             read_idle_usage: Some(Arc::new(move |cli_path, home| {
                 let (accounts, cli_path) = (for_usage.clone(), cli_path.to_owned());
@@ -215,7 +227,8 @@ fn request(id: u32, method: &str, params: Value) -> Value {
 /// or answers with an error.
 async fn ask_for_billing(run: &mut OffMainChild) -> Option<Value> {
     let handle = &run.child.handle;
-    let send = |message: &Value| handle.write_stdin(format!("{}\n", js::stringify(message)).as_bytes());
+    let send =
+        |message: &Value| handle.write_stdin(format!("{}\n", js::stringify(message)).as_bytes());
     let files = json!({ "readTextFile": false, "writeTextFile": false });
     let client = json!({ "fs": files, "terminal": false });
     let hello = json!({ "protocolVersion": 1, "clientCapabilities": client });

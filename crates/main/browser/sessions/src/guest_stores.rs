@@ -151,7 +151,11 @@ impl GuestCrashes {
                 .on_dom_ready(Box::new(move || crashes.note_cleared(id))),
         );
         let crashes = Arc::clone(self);
-        guest.keep(guest.page.on_gone(Box::new(move || crashes.note_cleared(id))));
+        guest.keep(
+            guest
+                .page
+                .on_gone(Box::new(move || crashes.note_cleared(id))),
+        );
     }
 
     /// The page's process went away. `reason` is Electron's word for it: `crashed`, `oom`, `killed` and so on.

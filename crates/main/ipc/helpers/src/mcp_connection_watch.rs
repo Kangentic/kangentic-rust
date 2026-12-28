@@ -66,7 +66,10 @@ impl McpConnectionWatch {
             return;
         }
         // A plain shell has no agent.
-        if sessions.agent_name(session_id).is_none_or(|name| name.is_empty()) {
+        if sessions
+            .agent_name(session_id)
+            .is_none_or(|name| name.is_empty())
+        {
             return;
         }
         let Some(session) = sessions.get(session_id) else {
@@ -84,7 +87,9 @@ impl McpConnectionWatch {
             || "local".to_owned(),
             |distro| format!("wsl:{}", distro.to_lowercase()),
         );
-        if self.answered.borrow().contains(&place) || !self.checking.borrow_mut().insert(place.clone()) {
+        if self.answered.borrow().contains(&place)
+            || !self.checking.borrow_mut().insert(place.clone())
+        {
             return;
         }
         let distros: Vec<String> = distro.into_iter().collect();
@@ -108,7 +113,11 @@ impl McpConnectionWatch {
                 }
             }
             Err(error) => {
-                if self.parts.connections.is_defect_or_environment_failure(&error) {
+                if self
+                    .parts
+                    .connections
+                    .is_defect_or_environment_failure(&error)
+                {
                     let tags = [("area", "mcp_watch"), ("step", "session_start_check")];
                     self.parts.reports.report(HANDLER_STEP, &*error, &tags, &[]);
                 }

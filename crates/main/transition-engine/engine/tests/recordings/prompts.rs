@@ -11,7 +11,9 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::launch::ShimLaunchStrategy;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportDetails};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointReporter, ErrorReports, ReportDetails,
+};
 use kangentic_db_repositories::{IsolatedRunRecord, RepositoryError};
 use kangentic_git_core::worktree_head::{CommitSubject, CommitsSince};
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
@@ -20,9 +22,9 @@ use kangentic_shared_types::{
 };
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery, SubmissionVerifier};
 use kangentic_transition_engine::injection_plan::{
-    EffortReports, InjectionPlanInput, PlanModeFacts, ReportedEffort, RestartInput, SourceEffortInput,
-    prepare_injection_plan, resolve_reported_effort, resolve_restart_reason, resolve_source_effort,
-    resolve_target_settings, restart_phase_for,
+    EffortReports, InjectionPlanInput, PlanModeFacts, ReportedEffort, RestartInput,
+    SourceEffortInput, prepare_injection_plan, resolve_reported_effort, resolve_restart_reason,
+    resolve_source_effort, resolve_target_settings, restart_phase_for,
 };
 use kangentic_transition_engine::project_rows::ProjectRows;
 use kangentic_transition_engine::resume_prompt_delivery::{
@@ -104,7 +106,10 @@ impl Agent for TestAgent {
         let shown = self.facts.verifier.clone()?;
         let asked = Rc::clone(&self.asked);
         Some(Rc::new(move |context| {
-            let SubmissionContext::CommandInjection { agent_session_id, .. } = &context else {
+            let SubmissionContext::CommandInjection {
+                agent_session_id, ..
+            } = &context
+            else {
                 panic!("not a command");
             };
             let is_shown = shown.contains(&agent_session_id.clone().unwrap_or_default());
@@ -208,7 +213,8 @@ fn compares_the_settings_of_two_columns() {
         let session_id: Option<String> = case.argument(2);
         case.assert_returns(&resolve_reported_effort(&reports, session_id.as_deref()));
     }
-    let text = |input: &Value, name: &str| input.get(name).and_then(Value::as_str).map(str::to_owned);
+    let text =
+        |input: &Value, name: &str| input.get(name).and_then(Value::as_str).map(str::to_owned);
     for case in cases("source-effort") {
         let input: Value = case.argument(0);
         let [task, live, first, applied, target] = [
@@ -230,7 +236,8 @@ fn compares_the_settings_of_two_columns() {
     for case in cases("restart-reason") {
         let input: Value = case.argument(0);
         let [source_model, target_model, source_effort, target_effort] =
-            ["sourceModel", "targetModel", "sourceEffort", "targetEffort"].map(|name| text(&input, name));
+            ["sourceModel", "targetModel", "sourceEffort", "targetEffort"]
+                .map(|name| text(&input, name));
         let flag = |name: &str| input.get(name).and_then(Value::as_bool);
         let reason = resolve_restart_reason(&RestartInput {
             source_model: source_model.as_deref(),
@@ -247,7 +254,11 @@ fn compares_the_settings_of_two_columns() {
         let task: Task = case.argument(0);
         let lane: Option<Swimlane> = case.argument(1);
         let project: Option<SpawnPreambleProjectDefaults> = case.argument(2);
-        case.assert_returns(&resolve_target_settings(&task, lane.as_ref(), project.as_ref()));
+        case.assert_returns(&resolve_target_settings(
+            &task,
+            lane.as_ref(),
+            project.as_ref(),
+        ));
     }
 }
 
@@ -330,7 +341,10 @@ fn launch_strategy(name: &str) -> ShimLaunchStrategy {
 
 /// A long prompt is recorded as its pieces.
 fn spelled_out(pieces: &[(String, usize)]) -> String {
-    pieces.iter().map(|(piece, count)| piece.repeat(*count)).collect()
+    pieces
+        .iter()
+        .map(|(piece, count)| piece.repeat(*count))
+        .collect()
 }
 
 #[test]
@@ -465,7 +479,10 @@ fn types_what_a_start_could_not_send() {
     }
     for case in cases("text-left-to-type") {
         let outcome: Outcome = case.argument::<Option<Outcome>>(0).unwrap_or_default();
-        let left = text_left_to_type(outcome.typed_opening.as_deref(), outcome.unsent_prompt.as_deref());
+        let left = text_left_to_type(
+            outcome.typed_opening.as_deref(),
+            outcome.unsent_prompt.as_deref(),
+        );
         case.assert_returns(&left);
     }
 }
@@ -569,16 +586,22 @@ fn tells_a_conversation_what_it_missed() {
             replies: map("replies"),
             asked: RefCell::default(),
         };
-        let facts = block_on(gather_return_recap("/repo", &runs, case.argument(1), &fakes));
-        case.assert_result(
-            &facts
-                .map(|facts| json!({ "facts": facts.as_ref().map(facts_json), "asked": fakes.asked.take() })),
-        );
+        let facts = block_on(gather_return_recap(
+            "/repo",
+            &runs,
+            case.argument(1),
+            &fakes,
+        ));
+        case.assert_result(&facts.map(
+            |facts| json!({ "facts": facts.as_ref().map(facts_json), "asked": fakes.asked.take() }),
+        ));
     }
     for case in cases("return-recap-opening") {
         let lead: Option<String> = case.argument(0);
         let rules: Rules = case.argument(2);
-        let opening = return_recap_opening_for(lead.as_deref(), case.argument(1), |_| rules.is_slash_command);
+        let opening = return_recap_opening_for(lead.as_deref(), case.argument(1), |_| {
+            rules.is_slash_command
+        });
         case.assert_returns(&opening);
     }
     for case in cases("format-return-recap") {
@@ -639,7 +662,11 @@ fn gives_up_on_a_recap_that_takes_too_long() {
             })
         };
         {
-            let (main, reporter, answer) = (thread.main.clone(), Arc::clone(&reporter), Rc::clone(&answer));
+            let (main, reporter, answer) = (
+                thread.main.clone(),
+                Arc::clone(&reporter),
+                Rc::clone(&answer),
+            );
             (thread.main.spawn)(Box::pin(async move {
                 let budget = Duration::from_millis(budget);
                 let value = within_budget(&main, &reporter, work, budget, "fallback").await;
@@ -693,14 +720,19 @@ fn shows_how_far_a_start_is() {
             match text(0) {
                 "wait" => thread.advance(step[1].as_u64().unwrap()),
                 "emit" => {
-                    let phase = SpawnPhase::ALL.iter().find(|phase| phase.as_str() == text(2));
+                    let phase = SpawnPhase::ALL
+                        .iter()
+                        .find(|phase| phase.as_str() == text(2));
                     progress.emit(text(1), *phase.unwrap());
                 }
                 "waiting" => {
-                    let running = step.get(3).filter(|job| job.is_object()).map(|job| RunningJob {
-                        label: job["label"].as_str().unwrap(),
-                        elapsed: Duration::from_millis(job["elapsedMs"].as_u64().unwrap()),
-                    });
+                    let running = step
+                        .get(3)
+                        .filter(|job| job.is_object())
+                        .map(|job| RunningJob {
+                            label: job["label"].as_str().unwrap(),
+                            elapsed: Duration::from_millis(job["elapsedMs"].as_u64().unwrap()),
+                        });
                     let ahead = usize::try_from(step[2].as_u64().unwrap()).unwrap();
                     progress.emit_waiting(text(1), ahead, running);
                 }
@@ -722,18 +754,23 @@ fn shows_how_far_a_start_is() {
                     let (progress_again, note) = (Rc::downgrade(&progress), text(1).to_owned());
                     listening.push(progress.on_transition(Rc::new(move |id, active| {
                         if active {
-                            progress_again.upgrade().unwrap().set_stale_note(id, &note, None);
+                            progress_again
+                                .upgrade()
+                                .unwrap()
+                                .set_stale_note(id, &note, None);
                         }
                     })));
                 }
                 "stopLater" => {
                     let later = Rc::new(RefCell::new(None));
-                    let (stops, stop_log, later_log) = (Rc::clone(&later), log.clone(), log.clone());
+                    let (stops, stop_log, later_log) =
+                        (Rc::clone(&later), log.clone(), log.clone());
                     listening.push(progress.on_change(Rc::new(move |id, _| {
                         stop_log.push(json!(["stops-later", id]));
                         drop(stops.take());
                     })));
-                    let next = progress.on_change(Rc::new(move |id, _| later_log.push(json!(["later", id]))));
+                    let next = progress
+                        .on_change(Rc::new(move |id, _| later_log.push(json!(["later", id]))));
                     later.replace(Some(next));
                 }
                 "stopListening" => listening.clear(),

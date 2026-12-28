@@ -36,7 +36,8 @@ use crate::program_update_sessions::{
     SessionRestarts, StillEligible, SystemPause, TerminalEnd,
 };
 use crate::remote_command_terminals::{
-    RemoteCommandTerminalParts, RemoteCommandTerminals, TerminalHosts, TerminalLaunch, TerminalSessions,
+    RemoteCommandTerminalParts, RemoteCommandTerminals, TerminalHosts, TerminalLaunch,
+    TerminalSessions,
 };
 use crate::resume_miss::{FailedResume, LaunchOutputs, ResumeMissOutcome, ResumeMisses};
 
@@ -49,7 +50,11 @@ impl FakeApp {
         values: Value,
     ) -> impl Future<Output = Result<Value, HostError>> + 'static {
         let answer = self.later(name, values);
-        async { answer.await.map_err(|error| HostError::new(error.to_string())) }
+        async {
+            answer
+                .await
+                .map_err(|error| HostError::new(error.to_string()))
+        }
     }
 
     fn is(&self, name: &str, values: Value) -> bool {
@@ -58,7 +63,10 @@ impl FakeApp {
 }
 
 impl LaunchOutputs for FakeApp {
-    fn is_conversation_missing(&self, session_id: &str) -> LocalBoxFuture<'static, Result<bool, Failure>> {
+    fn is_conversation_missing(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<bool, Failure>> {
         let class = self.later("output-class", json!([session_id]));
         Box::pin(class.map(|class| Ok(class? == json!("conversation_missing"))))
     }
@@ -194,7 +202,10 @@ impl EndedRestart for Restart {
         self.1.clone()
     }
 
-    fn start_again(&self, account_id: Option<&str>) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn start_again(
+        &self,
+        account_id: Option<&str>,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let changes = account_id.map(|account_id| ("accountId".to_owned(), json!(account_id)));
         let changes: Map<_, _> = changes.into_iter().collect();
         self.0.done("start-again", json!([changes]))
@@ -208,7 +219,10 @@ impl EndedRestart for Restart {
 struct Restarts(Rc<FakeApp>);
 
 impl SessionRestarts for Restarts {
-    fn pause_task(&self, pause: SystemPause) -> LocalBoxFuture<'static, Result<SuspendOutcome, Failure>> {
+    fn pause_task(
+        &self,
+        pause: SystemPause,
+    ) -> LocalBoxFuture<'static, Result<SuspendOutcome, Failure>> {
         let SystemPause {
             task_id,
             project_id,
@@ -248,14 +262,20 @@ impl SessionRestarts for Restarts {
             return Ok(RestartEnd::Deferred);
         }
         let account_id = ended["accountId"].as_str().map(str::to_owned);
-        Ok(RestartEnd::Ended(Rc::new(Restart(self.0.clone(), account_id))))
+        Ok(RestartEnd::Ended(Rc::new(Restart(
+            self.0.clone(),
+            account_id,
+        ))))
     }
 
     fn end_design_agent(&self, session_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         self.0.done("end-design-agent", json!([session_id]))
     }
 
-    fn resume_sessions(&self, sessions: SessionsByProject) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn resume_sessions(
+        &self,
+        sessions: SessionsByProject,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         self.0.done("resume-sessions", json!([sessions]))
     }
 }
@@ -449,8 +469,7 @@ fn call(app: &Hosts, method: &str, values: &Values<'_>) -> Answer {
         "now" => fake.now_answers(&values.text(0), values.get(1)),
         "sql" => fake.execute(&values.text(0), &values.text(1)),
         "records" => {
-            let query =
-                "SELECT id, status, launch_failed_at, conversation_missing_at FROM sessions ORDER BY id";
+            let query = "SELECT id, status, launch_failed_at, conversation_missing_at FROM sessions ORDER BY id";
             return Answer::Now(Ok(fake.rows("p", query)));
         }
         "rows" => {
@@ -476,7 +495,11 @@ fn call(app: &Hosts, method: &str, values: &Values<'_>) -> Answer {
         "slots" => return Answer::Now(terminals.slots(&values.text(0)).map(|slots| json!(slots))),
         "conversation" => {
             let (project_id, session_id) = (values.text(0), values.text(1));
-            return nothing_or(terminals.set_conversation(&project_id, &session_id, &values.text(2)));
+            return nothing_or(terminals.set_conversation(
+                &project_id,
+                &session_id,
+                &values.text(2),
+            ));
         }
         "end-terminal" => return nothing_or(terminals.end(&values.text(0), &values.text(1))),
         "settle-failed" => {
@@ -523,6 +546,10 @@ fn recovers_when_nobody_waits() {
     let project = serde_json::from_value(steps[2][1].clone()).unwrap();
     drop(terminals.recover(&project));
     bench.settle();
-    let asked: Vec<Value> = bench.events().iter().map(|event| event[0].clone()).collect();
+    let asked: Vec<Value> = bench
+        .events()
+        .iter()
+        .map(|event| event[0].clone())
+        .collect();
     assert_eq!(json!(asked), json!(["snapshot", "resolve-launch", "adopt"]));
 }

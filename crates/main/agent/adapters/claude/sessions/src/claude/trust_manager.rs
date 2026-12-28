@@ -20,7 +20,8 @@ use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target};
 use kangentic_agent_common::files::{SystemFiles, is_not_found};
 use kangentic_agent_common::shared::paths::to_forward_slash;
 use kangentic_agent_launch::folders::{
-    folder_exists, gone_kangentic_made_folders, is_kangentic_made_folder, preview_project_root, still_gone,
+    folder_exists, gone_kangentic_made_folders, is_kangentic_made_folder, preview_project_root,
+    still_gone,
 };
 use kangentic_shared_domain::js;
 use serde_json::{Value, json};
@@ -108,7 +109,10 @@ fn apply_folder_trust(data: &mut Record, folder: &str) -> bool {
     let approved = approved.filter(|servers| servers.is_array()).cloned();
     let mut entry = Record::new();
     entry.insert("allowedTools".to_owned(), json!([]));
-    entry.insert(ENABLED_SERVERS.to_owned(), approved.unwrap_or_else(|| json!([])));
+    entry.insert(
+        ENABLED_SERVERS.to_owned(),
+        approved.unwrap_or_else(|| json!([])),
+    );
     entry.insert("disabledMcpjsonServers".to_owned(), json!([]));
     entry.extend(spread(truthy(projects.get(folder))));
     entry.insert(TRUSTED.to_owned(), Value::Bool(true));
@@ -186,7 +190,10 @@ fn apply_entries_removed(data: &mut Record, folders: &[&str], platform: Platform
 }
 
 fn is_below(folder: &str, key: &str, platform: Platform) -> bool {
-    let below = format!("{}/", comparable_key(folder.trim_end_matches('/'), platform));
+    let below = format!(
+        "{}/",
+        comparable_key(folder.trim_end_matches('/'), platform)
+    );
     comparable_key(key, platform).starts_with(&below)
 }
 
@@ -195,7 +202,10 @@ fn changed_only_below(folder: &str, before: &Record, after: &Record, platform: P
     let is_below = |key: &String| is_below(folder, key, platform);
     let mut changed = before.clone();
     let none = Record::new();
-    let wanted = after.get("projects").and_then(Value::as_object).unwrap_or(&none);
+    let wanted = after
+        .get("projects")
+        .and_then(Value::as_object)
+        .unwrap_or(&none);
     // Looking for the list would add an empty one.
     if !before.contains_key("projects") && !wanted.keys().any(is_below) {
         return changed;
@@ -247,7 +257,11 @@ fn is_held(error: &io::Error) -> bool {
     matches!(
         error.kind(),
         ErrorKind::PermissionDenied | ErrorKind::ResourceBusy
-    ) || cfg!(windows) && matches!(error.raw_os_error(), Some(SHARING_VIOLATION | LOCK_VIOLATION))
+    ) || cfg!(windows)
+        && matches!(
+            error.raw_os_error(),
+            Some(SHARING_VIOLATION | LOCK_VIOLATION)
+        )
 }
 
 /// `false` when the target is still held after the last try.
@@ -278,14 +292,20 @@ pub struct ClaudeTrust {
 
 impl std::fmt::Debug for ClaudeTrust {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("ClaudeTrust").finish_non_exhaustive()
+        formatter
+            .debug_struct("ClaudeTrust")
+            .finish_non_exhaustive()
     }
 }
 
 impl ClaudeTrust {
     /// `lock` is the one every writer of the file shares.
     #[must_use]
-    pub fn new(machine: Machine, lock: ClaudeJsonLock, private_files: Arc<dyn WriteWithMode>) -> Self {
+    pub fn new(
+        machine: Machine,
+        lock: ClaudeJsonLock,
+        private_files: Arc<dyn WriteWithMode>,
+    ) -> Self {
         Self {
             machine,
             lock,
@@ -314,7 +334,8 @@ impl ClaudeTrust {
     ) -> Result<(), ClaudeTrustError> {
         let key = self.key_of(worktree_path, place).await;
         let apply = move |_: &Machine, data: &mut Record| apply_folder_trust(data, &key);
-        self.update_claude_json("worktree trust", place, apply).await
+        self.update_claude_json("worktree trust", place, apply)
+            .await
     }
 
     /// `declineExternalClaudeMdImports(projectRoot)`: only for a project of the dev preview.
@@ -326,7 +347,8 @@ impl ClaudeTrust {
         project_root: &str,
     ) -> Result<(), ClaudeTrustError> {
         let key = self.key_of(project_root, None).await;
-        let apply = move |_: &Machine, data: &mut Record| apply_external_imports_declined(data, &key);
+        let apply =
+            move |_: &Machine, data: &mut Record| apply_external_imports_declined(data, &key);
         self.update_claude_json("external imports answer", None, apply)
             .await
     }
@@ -335,10 +357,14 @@ impl ClaudeTrust {
     ///
     /// # Errors
     /// When the file cannot be written.
-    pub async fn ensure_mcp_server_trust(&self, project_path: &str) -> Result<(), ClaudeTrustError> {
+    pub async fn ensure_mcp_server_trust(
+        &self,
+        project_path: &str,
+    ) -> Result<(), ClaudeTrustError> {
         let key = self.key_of(project_path, None).await;
         let apply = move |_: &Machine, data: &mut Record| apply_mcp_server_trust(data, &key);
-        self.update_claude_json("MCP server trust", None, apply).await
+        self.update_claude_json("MCP server trust", None, apply)
+            .await
     }
 
     /// `ensureClaudeSpawnConfig(workingDirectory, place)`: all a start needs, in one write. The folder is trusted, the
@@ -435,7 +461,8 @@ impl ClaudeTrust {
     }
 
     async fn key_of(&self, directory: &str, place: Option<&CliPlace>) -> String {
-        let (machine, directory, place) = (self.machine.clone(), directory.to_owned(), place.cloned());
+        let (machine, directory, place) =
+            (self.machine.clone(), directory.to_owned(), place.cloned());
         blocking(move || trust_key(&machine, &directory, place.as_ref())).await
     }
 
@@ -460,7 +487,8 @@ impl ClaudeTrust {
             match before {
                 None => trust.write_claude_json(&path, data),
                 Some((folder, before)) => {
-                    let changed = changed_only_below(folder, &before, &data, trust.machine.platform);
+                    let changed =
+                        changed_only_below(folder, &before, &data, trust.machine.platform);
                     if changed == before {
                         return Ok(());
                     }
@@ -554,7 +582,10 @@ fn trust_key(machine: &Machine, directory: &str, place: Option<&CliPlace>) -> St
 /// The folders the app made that `.claude.json` still names and that are gone.
 fn gone_folders(machine: &Machine) -> Vec<String> {
     let raw = machine.disk.read_text(&claude_json_path(machine, None));
-    let data = raw.ok().and_then(|raw| parse_object(&raw)).unwrap_or_default();
+    let data = raw
+        .ok()
+        .and_then(|raw| parse_object(&raw))
+        .unwrap_or_default();
     let Some(Value::Object(projects)) = data.get("projects") else {
         return Vec::new();
     };

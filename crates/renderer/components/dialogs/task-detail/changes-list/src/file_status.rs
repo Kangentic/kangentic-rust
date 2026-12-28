@@ -9,15 +9,31 @@ use kangentic_ui_task_detail::elsewhere::FileStatusLook;
 #[must_use]
 pub fn file_status_config(status: GitDiffStatus) -> FileStatusLook {
     let (icon, color_class, label) = match status {
-        GitDiffStatus::A => (PLUS, "text-green-400", msg!("Added", context: "file status")),
-        GitDiffStatus::M => (PENCIL, "text-modified", msg!("Modified", context: "file status")),
-        GitDiffStatus::D => (MINUS, "text-red-400", msg!("Deleted", context: "file status")),
+        GitDiffStatus::A => (
+            PLUS,
+            "text-green-400",
+            msg!("Added", context: "file status"),
+        ),
+        GitDiffStatus::M => (
+            PENCIL,
+            "text-modified",
+            msg!("Modified", context: "file status"),
+        ),
+        GitDiffStatus::D => (
+            MINUS,
+            "text-red-400",
+            msg!("Deleted", context: "file status"),
+        ),
         GitDiffStatus::R => (
             ARROW_RIGHT,
             "text-blue-400",
             msg!("Renamed", context: "file status"),
         ),
-        GitDiffStatus::C => (COPY, "text-blue-400", msg!("Copied", context: "file status")),
+        GitDiffStatus::C => (
+            COPY,
+            "text-blue-400",
+            msg!("Copied", context: "file status"),
+        ),
         GitDiffStatus::U => (
             FILE_QUESTION_MARK,
             "text-green-300",

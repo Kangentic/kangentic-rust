@@ -81,7 +81,11 @@ impl Iterator for Matches<'_> {
 
     fn next(&mut self) -> Option<Span<usize>> {
         loop {
-            if self.last.as_ref().is_some_and(|last| last.end == self.text.len()) {
+            if self
+                .last
+                .as_ref()
+                .is_some_and(|last| last.end == self.text.len())
+            {
                 return None;
             }
             let found = (self.finder)(self.from)?;
@@ -91,7 +95,11 @@ impl Iterator for Matches<'_> {
                     return None;
                 }
                 // An empty match is found again, until the search starts after the next character.
-                let is_pair = self.text.get(self.from).copied().is_some_and(is_high_surrogate);
+                let is_pair = self
+                    .text
+                    .get(self.from)
+                    .copied()
+                    .is_some_and(is_high_surrogate);
                 self.from += if is_pair { 2 } else { 1 };
                 continue;
             }
@@ -123,7 +131,9 @@ impl Joined {
                 joined.units.push(LINE_FEED);
             }
             joined.starts.push(joined.units.len());
-            joined.units.extend_from_slice(piece(text, line, start, end).0);
+            joined
+                .units
+                .extend_from_slice(piece(text, line, start, end).0);
         }
         joined
     }
@@ -142,7 +152,11 @@ impl Joined {
 /// What is between two places in one line, and where it starts there.
 fn piece(text: &Text, line: usize, start: Position, end: Position) -> (&[u16], usize) {
     let units = text.line(line);
-    let from = if line == start.line { start.column - 1 } else { 0 };
+    let from = if line == start.line {
+        start.column - 1
+    } else {
+        0
+    };
     let to = if line == end.line {
         end.column - 1
     } else {

@@ -184,11 +184,27 @@ async fn a_development_build_seeds_the_index_and_builds_its_map() {
         answers
     };
     let answers = LocalSet::new().run_until(work).await;
-    let [early, written, changed, built, recorded, work, unknown, summaries] = &*answers else {
+    let [
+        early,
+        written,
+        changed,
+        built,
+        recorded,
+        work,
+        unknown,
+        summaries,
+    ] = &*answers
+    else {
         unreachable!("{answers:#?}")
     };
-    assert_eq!((&early["ok"], &early["result"]), (&json!(true), &Value::Null));
-    assert_eq!(written["result"], json!({ "chunks": 2, "pendingChunks": 0 }));
+    assert_eq!(
+        (&early["ok"], &early["result"]),
+        (&json!(true), &Value::Null)
+    );
+    assert_eq!(
+        written["result"],
+        json!({ "chunks": 2, "pendingChunks": 0 })
+    );
     assert_eq!(
         (&changed["event"], &changed["projectId"]),
         (&json!("graph-changed"), &json!("p"))
@@ -205,6 +221,7 @@ async fn a_development_build_seeds_the_index_and_builds_its_map() {
         query(&project, turns).unwrap(),
         json!([{ "session_id": "s", "turn_uuid": "t" }])
     );
-    let kept = format!("SELECT count(*) AS kept FROM memory_meta WHERE key = '{PROJECTION_CACHE_KEY}'");
+    let kept =
+        format!("SELECT count(*) AS kept FROM memory_meta WHERE key = '{PROJECTION_CACHE_KEY}'");
     assert_eq!(query(&project, &kept).unwrap(), json!([{ "kept": 1 }]));
 }

@@ -68,10 +68,16 @@ fn without_assistant_heading(markdown: &str) -> &str {
     let Some(rest) = markdown.strip_prefix("## Assistant") else {
         return markdown;
     };
-    let named = rest.strip_prefix(" (").and_then(|name| name.split_once(')'));
+    let named = rest
+        .strip_prefix(" (")
+        .and_then(|name| name.split_once(')'));
     let after = named.map_or(rest, |(_, after)| after);
     let body = after.trim_start_matches('\n');
-    if body.len() == after.len() { markdown } else { body }
+    if body.len() == after.len() {
+        markdown
+    } else {
+        body
+    }
 }
 
 pub(crate) fn not_supported(label: &str) -> CommandResponse {
@@ -178,10 +184,12 @@ pub async fn render_structured_transcript(
     ];
     match (saved_from, &host_source_path) {
         (Some(SavedFrom::Archive), _) => {
-            header.push("Source: Kangentic's saved copy (the agent deleted its own file)".to_owned());
+            header
+                .push("Source: Kangentic's saved copy (the agent deleted its own file)".to_owned());
         }
         (Some(SavedFrom::Index), _) => header.push(
-            "Source: indexed text only (the agent deleted its own file; tool calls are flattened)".to_owned(),
+            "Source: indexed text only (the agent deleted its own file; tool calls are flattened)"
+                .to_owned(),
         ),
         (None, Some(path)) => header.push(format!(
             "Source: a copy of {path} on the host, as far as it has arrived"

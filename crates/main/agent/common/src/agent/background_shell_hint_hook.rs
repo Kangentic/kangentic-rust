@@ -66,9 +66,17 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "background-hint-command") {
             let shell = case.argument(0);
             let command = if case.argument::<Value>(2).get("launch").is_some() {
-                background_shell_hint_command(&hook, shell, &case.argument::<BackgroundShellHintSpecV2>(2))
+                background_shell_hint_command(
+                    &hook,
+                    shell,
+                    &case.argument::<BackgroundShellHintSpecV2>(2),
+                )
             } else {
-                background_shell_hint_command(&hook, shell, &case.argument::<BackgroundShellHintSpec>(2))
+                background_shell_hint_command(
+                    &hook,
+                    shell,
+                    &case.argument::<BackgroundShellHintSpec>(2),
+                )
             };
             case.assert_result(&as_original(
                 &hook,

@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_shared_domain::browser::{
-    is_design_agent_browser_owner, parse_command_terminal_browser_owner, parse_design_agent_browser_owner,
+    is_design_agent_browser_owner, parse_command_terminal_browser_owner,
+    parse_design_agent_browser_owner,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{BROWSER_PANE_OPEN_TIMEOUT_MS, BrowserPaneOpenPurpose};
@@ -24,8 +25,8 @@ use crate::pane_reasons::{BrowserPaneReason, PaneReasons};
 use crate::passkeys::PasskeyGuard;
 use crate::pop_out::{PopOutOwner, PopOutWindows};
 use crate::registry::{
-    AwaitedPane, BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason,
-    short,
+    AwaitedPane, BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind, PaneRegistry,
+    PaneUnregisterReason, short,
 };
 use crate::state_files::BrowserUrlStore;
 use crate::surface_reach::{NO_CALLER_BROWSER_DETAIL, caller_may_reach_surface};
@@ -294,7 +295,12 @@ impl PaneOpener {
         lock(&self.host).clone()
     }
 
-    fn live_surface(&self, owner: &str, project: &str, kind: BrowserSurfaceKind) -> Option<BrowserPaneEntry> {
+    fn live_surface(
+        &self,
+        owner: &str,
+        project: &str,
+        kind: BrowserSurfaceKind,
+    ) -> Option<BrowserPaneEntry> {
         let registry = &self.parts.registry;
         registry
             .by_task(owner, Some(project))
@@ -414,7 +420,8 @@ impl PaneOpener {
         });
         let lane = opening.await?;
         let pane = registry.status(&lane.lane_id);
-        let pane = pane.ok_or_else(|| gone("The browser surface closed immediately after opening."))?;
+        let pane =
+            pane.ok_or_else(|| gone("The browser surface closed immediately after opening."))?;
         Ok(OpenPaneData::hidden(true, true, url, pane))
     }
 
@@ -447,7 +454,9 @@ impl PaneOpener {
                 .is_some()
             || self.parts.lanes.has_lane_for(owner)
         {
-            return self.open_offscreen(input, owner, input.url.as_deref()).await;
+            return self
+                .open_offscreen(input, owner, input.url.as_deref())
+                .await;
         }
         let build = host.served_build(task);
         if input.for_capture && build == Some(ServedBuild::Starting) {
@@ -544,7 +553,9 @@ impl PaneOpener {
         if let Some(live) = self.live_pane(owner, project) {
             let handle = live.session_id.as_str();
             if let Some(url) = asked {
-                let (url, pane) = self.navigate(caller, handle, url, "The Browser pane").await?;
+                let (url, pane) = self
+                    .navigate(caller, handle, url, "The Browser pane")
+                    .await?;
                 show();
                 return Ok(OpenPaneData::shown(false, true, url, pane));
             }
@@ -556,9 +567,13 @@ impl PaneOpener {
                 return Ok(OpenPaneData::shown(false, false, url, pane));
             }
         }
-        let path = current.path.filter(|_| current.id.as_deref() == Some(project));
+        let path = current
+            .path
+            .filter(|_| current.id.as_deref() == Some(project));
         let Some(path) = path else {
-            return self.open_offscreen(input, owner, input.url.as_deref()).await;
+            return self
+                .open_offscreen(input, owner, input.url.as_deref())
+                .await;
         };
         let terminal = parse_command_terminal_browser_owner(owner);
         // With no window open for the task, a pane would only load the page again where nobody sees it.
@@ -568,7 +583,9 @@ impl PaneOpener {
                 .is_some()
             && !host.detail_is_open(project, owner)
         {
-            return self.open_offscreen(input, owner, input.url.as_deref()).await;
+            return self
+                .open_offscreen(input, owner, input.url.as_deref())
+                .await;
         }
         let overrides = host.browser_overrides(&path).unwrap_or_default();
         if overrides.enabled == Some(false) {
@@ -607,7 +624,9 @@ impl PaneOpener {
         let url = validate_navigation_url(&url, &caller.config)?;
         // The pane reads its address when it mounts, and its page is guarded before the first load.
         self.parts.urls.set(&path, owner, &url);
-        self.parts.passkeys.mark_agent_control(Some(project), Some(owner));
+        self.parts
+            .passkeys
+            .mark_agent_control(Some(project), Some(owner));
         if !host.request_open(project, owner, input.purpose) {
             return refuse("app-not-ready", APP_WINDOW_GONE);
         }
@@ -616,7 +635,10 @@ impl PaneOpener {
             project_id: project.to_owned(),
             exclude: Vec::new(),
         };
-        let Some(entry) = registry.wait_for_live_pane(&awaited, PANE_OPEN_TIMEOUT).await else {
+        let Some(entry) = registry
+            .wait_for_live_pane(&awaited, PANE_OPEN_TIMEOUT)
+            .await
+        else {
             let waited = format!("{}s", PANE_OPEN_TIMEOUT.as_secs());
             let cause = if registry.has_unregistered_guest(project, owner) {
                 format!(
@@ -634,7 +656,8 @@ impl PaneOpener {
             );
         };
         let pane = self.prove(caller, &entry.session_id).await?;
-        let pane = pane.ok_or_else(|| gone("The Browser pane closed immediately after opening."))?;
+        let pane =
+            pane.ok_or_else(|| gone("The Browser pane closed immediately after opening."))?;
         Ok(OpenPaneData::shown(true, true, url, pane))
     }
 
@@ -788,10 +811,11 @@ impl PaneOpener {
             },
         };
         let host = self.host();
-        let has_window = |project: &str, owner: &str| host.is_some() && self.is_detached(project, owner);
+        let has_window =
+            |project: &str, owner: &str| host.is_some() && self.is_detached(project, owner);
         // A window can be there with no page registered in it.
-        let own_window =
-            given(caller).filter(|owner| !input.all && !names_target(&input) && has_window(project, owner));
+        let own_window = given(caller)
+            .filter(|owner| !input.all && !names_target(&input) && has_window(project, owner));
         let targets = self.targets_of(&input, listed.panes, own_window.is_some())?;
 
         let mut windows: Vec<ClosedWindowSummary> = Vec::new();
@@ -856,7 +880,9 @@ impl PaneOpener {
             .into_iter()
             .filter(|window| self.close_detached(&window.project_id, &window.task_id))
             .collect();
-        let still_open = registry.wait_for_panes_gone(&handles, PANE_CLOSE_TIMEOUT).await;
+        let still_open = registry
+            .wait_for_panes_gone(&handles, PANE_CLOSE_TIMEOUT)
+            .await;
         for pane in panes {
             if still_open.contains(&pane.session_id) {
                 outcome.skipped.push(SkippedPaneSummary {

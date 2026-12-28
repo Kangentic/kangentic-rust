@@ -84,7 +84,12 @@ impl SpawnCommandOptions {
 
 /// The original writes the whole of the place, with functions left out. Two launches are only ever compared in
 /// one run of the app, so the form of a session's row says enough.
-fn stored_place<S: Serializer>(target: &Option<CliTarget>, serializer: S) -> Result<S::Ok, S::Error> {
-    let stored = target.as_ref().map(|target| to_stored_cli_target(target.place()));
+fn stored_place<S: Serializer>(
+    target: &Option<CliTarget>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let stored = target
+        .as_ref()
+        .map(|target| to_stored_cli_target(target.place()));
     stored.serialize(serializer)
 }

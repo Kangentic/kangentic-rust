@@ -7,7 +7,8 @@ use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::git::CommitGraph;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
-    GitCommitGraphCommit, GitCommitGraphInput, GitCommitGraphResult, GitTaskChangesEmptyReason, Number, Task,
+    GitCommitGraphCommit, GitCommitGraphInput, GitCommitGraphResult, GitTaskChangesEmptyReason,
+    Number, Task,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::messages::open_external;
@@ -147,7 +148,11 @@ fn commit_hash(
     provider_name: Option<&str>,
 ) -> Element {
     let short_hash = commit.short_hash.clone();
-    let web_url = commit.web_url.clone().flatten().filter(|url| !url.is_empty());
+    let web_url = commit
+        .web_url
+        .clone()
+        .flatten()
+        .filter(|url| !url.is_empty());
     let provider_name = provider_name.filter(|name| !name.is_empty());
     let (Some(web_url), Some(provider_name)) = (web_url, provider_name) else {
         return rsx! {
@@ -242,7 +247,12 @@ fn commit_row(
     let is_pr = marks.pr_hash.as_ref() == Some(&commit.hash);
     let name = format!("{} {}", commit.short_hash, commit.subject);
     let detail = marks.compact.then(|| {
-        let base = is_base.then(|| t!("Base: {baseBranch}", baseBranch = marks.base_branch.as_str()));
+        let base = is_base.then(|| {
+            t!(
+                "Base: {baseBranch}",
+                baseBranch = marks.base_branch.as_str()
+            )
+        });
         let pr = is_pr.then(|| marks.pr_label());
         let lines: Vec<String> = [Some(commit.author_name.clone()), base, pr]
             .into_iter()
@@ -389,14 +399,17 @@ pub fn CommitGraphPanel(
         let reader = Rc::clone(&reader);
         move |()| reader.life.clone().end_on_drop()
     });
-    use_effect_on((worktree_path, project_path, base_branch.clone(), is_static), {
-        let reader = Rc::clone(&reader);
-        move |_| {
-            if !is_static {
-                reader.read();
+    use_effect_on(
+        (worktree_path, project_path, base_branch.clone(), is_static),
+        {
+            let reader = Rc::clone(&reader);
+            move |_| {
+                if !is_static {
+                    reader.read();
+                }
             }
-        }
-    });
+        },
+    );
     use_effect_on(static_history.clone(), {
         let reader = Rc::clone(&reader);
         move |history| {

@@ -68,9 +68,16 @@ pub fn partition_dir_name(partition: &str) -> &str {
 /// What a profile's folder name says about it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ParsedPartitionDir<'a> {
-    Task { project_id: &'a str, task_id: &'a str },
-    Identity { project_id: &'a str },
-    Terminals { project_id: &'a str },
+    Task {
+        project_id: &'a str,
+        task_id: &'a str,
+    },
+    Identity {
+        project_id: &'a str,
+    },
+    Terminals {
+        project_id: &'a str,
+    },
 }
 
 /// Reads a profile's folder name. The ids in it have no dashes.
@@ -83,7 +90,10 @@ pub fn parse_kng_partition_dir(name: &str) -> Option<ParsedPartitionDir<'_>> {
     match rest {
         "identity" => Some(ParsedPartitionDir::Identity { project_id }),
         "terminals" => Some(ParsedPartitionDir::Terminals { project_id }),
-        task_id if is_lower_hex(task_id, 32) => Some(ParsedPartitionDir::Task { project_id, task_id }),
+        task_id if is_lower_hex(task_id, 32) => Some(ParsedPartitionDir::Task {
+            project_id,
+            task_id,
+        }),
         _ => None,
     }
 }
@@ -101,5 +111,8 @@ pub fn is_legacy_worktree_jar_dir_name(name: &str) -> bool {
 }
 
 fn is_lower_hex(text: &str, length: usize) -> bool {
-    text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    text.len() == length
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }

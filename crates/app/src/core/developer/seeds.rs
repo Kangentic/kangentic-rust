@@ -20,13 +20,16 @@ use kangentic_devtools::preview::clones::{PreviewCloneError, PreviewClones};
 use kangentic_devtools::scroll_latency::HostError;
 use kangentic_devtools::seed::artifacts::ArtifactSeeds;
 use kangentic_devtools::seed::{
-    CurrentProject, MirrorIndex, SeedApp, SeedIndex, SeededTurns, Seeds, WriteDocuments, WrittenChunks,
+    CurrentProject, MirrorIndex, SeedApp, SeedIndex, SeededTurns, Seeds, WriteDocuments,
+    WrittenChunks,
 };
 use kangentic_devtools_screens::messages::{
-    CreateEphemeralProject, SeedArtifacts, SeedGitChanges, SeedKnowledgeGraph, SeedKnowledgeGraphReal,
-    SeedLargeConversation, SeedUsageData, SimulateLowMemory,
+    CreateEphemeralProject, SeedArtifacts, SeedGitChanges, SeedKnowledgeGraph,
+    SeedKnowledgeGraphReal, SeedLargeConversation, SeedUsageData, SimulateLowMemory,
 };
-use kangentic_devtools_screens::worker::{self as messages, BuildGraphNow, PurgeCorpora, RecordTurns};
+use kangentic_devtools_screens::worker::{
+    self as messages, BuildGraphNow, PurgeCorpora, RecordTurns,
+};
 use kangentic_diagnostics::host_memory::HostMemory;
 use kangentic_ipc_handlers::app::{Failure, OpenProject as _};
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
@@ -63,7 +66,9 @@ impl SeedApp for AppForSeeds {
     }
 
     fn embedding_model(&self) -> Option<String> {
-        app_config(&self.settings.load()).knowledge_graph?.local_model
+        app_config(&self.settings.load())
+            .knowledge_graph?
+            .local_model
     }
 
     fn session_type(&self, agent: &str) -> Option<String> {
@@ -94,7 +99,10 @@ pub struct IndexForSeeds {
 
 impl IndexForSeeds {
     /// A seed takes as long as it takes.
-    async fn ask<Request: RetrievalRequest>(&self, request: Request) -> Result<Request::Answer, HostError> {
+    async fn ask<Request: RetrievalRequest>(
+        &self,
+        request: Request,
+    ) -> Result<Request::Answer, HostError> {
         let asked = call(&self.calls, &request, CallTimeout::Never);
         asked.await.map_err(|error| HostError(error.to_string()))
     }
@@ -112,7 +120,11 @@ impl SeedIndex for IndexForSeeds {
         Ok(written.into())
     }
 
-    async fn record_turns(&self, project_id: &str, sessions: Vec<SeededTurns>) -> Result<(), HostError> {
+    async fn record_turns(
+        &self,
+        project_id: &str,
+        sessions: Vec<SeededTurns>,
+    ) -> Result<(), HostError> {
         self.ask(RecordTurns {
             project_id: project_id.to_owned(),
             sessions: sessions.into_iter().map(Into::into).collect(),
@@ -187,7 +199,10 @@ impl PreviewFiller {
         if !carries_on() {
             return Ok(HashSet::new());
         }
-        let projects = self.artifacts.data.with_projects(|projects| projects.list())?;
+        let projects = self
+            .artifacts
+            .data
+            .with_projects(|projects| projects.list())?;
         Ok(projects.into_iter().map(|project| project.id).collect())
     }
 
@@ -210,7 +225,8 @@ impl PreviewFiller {
     fn simulate_low_memory(&self, is_on: bool) {
         self.memory.set_simulated_low(is_on);
         if let Some(sample) = self.memory.last_sample().filter(|_| is_on) {
-            self.workflows.note_memory_sample(&self.memory.as_read(&sample));
+            self.workflows
+                .note_memory_sample(&self.memory.as_read(&sample));
         }
     }
 }
@@ -327,7 +343,10 @@ mod tests {
     async fn a_core_that_carries_on_makes_a_new_project() {
         let count = Cell::new(0);
         assert_eq!(pressed(&count, &["id-1", "id-2"]).await, "Project 3");
-        assert_eq!(pressed(&count, &["id-1", "id-2", "id-3"]).await, "Project 4");
+        assert_eq!(
+            pressed(&count, &["id-1", "id-2", "id-3"]).await,
+            "Project 4"
+        );
         // The first core of a preview counts on, whatever is there.
         assert_eq!(pressed(&Cell::new(2), &[]).await, "Project 3");
     }

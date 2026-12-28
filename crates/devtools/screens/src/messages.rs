@@ -3,8 +3,9 @@
 use kangentic_core_link::Request;
 use kangentic_shared_types::{
     DevSeedArtifactsResult, DevSeedGitChangesResult, DevSeedKnowledgeGraphOptions,
-    DevSeedKnowledgeGraphRealOptions, DevSeedKnowledgeGraphRealOutcome, DevSeedKnowledgeGraphResult,
-    DevSeedLargeConversationResult, DevSeedUsageDataResult, Number, Project, ipc,
+    DevSeedKnowledgeGraphRealOptions, DevSeedKnowledgeGraphRealOutcome,
+    DevSeedKnowledgeGraphResult, DevSeedLargeConversationResult, DevSeedUsageDataResult, Number,
+    Project, ipc,
 };
 use serde::{Deserialize, Serialize};
 

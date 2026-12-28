@@ -51,7 +51,9 @@ pub fn interactive_terminal(
                 cols: dimensions.cols.into(),
                 rows: dimensions.rows.into(),
             };
-            let cols_changed = app.sessions.resize(session_id, size, PtyResizeOrigin::Mobile);
+            let cols_changed = app
+                .sessions
+                .resize(session_id, size, PtyResizeOrigin::Mobile);
             Answer::done(&InteractiveTerminalResponse::Resize {
                 resized: true,
                 cols_changed,

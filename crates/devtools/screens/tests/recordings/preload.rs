@@ -119,7 +119,10 @@ fn the_last_drawings_come_back_as_in_the_original() {
                 .in_scope(|| ELAPSED.set(ELAPSED.get() + f64::from(index) + 0.5));
             tracing::trace_span!("render", scope = "of another crate").in_scope(|| {});
         }
-        let renders: Vec<_> = limits.iter().map(|limit| walker.recent_renders(*limit)).collect();
+        let renders: Vec<_> = limits
+            .iter()
+            .map(|limit| walker.recent_renders(*limit))
+            .collect();
         case.assert_returns(&renders);
     }
 }
@@ -187,7 +190,10 @@ fn app() -> Element {
 }
 
 fn children(tree: &TreeNode) -> Vec<&str> {
-    tree.children.iter().map(|child| child.name.as_str()).collect()
+    tree.children
+        .iter()
+        .map(|child| child.name.as_str())
+        .collect()
 }
 
 #[test]
@@ -219,7 +225,10 @@ fn a_component_that_goes_leaves_the_tree_with_all_below_it() {
     assert_eq!(children(&walker.tree(20).unwrap()), ["Header", "Footer"]);
     // The app drew itself again, and nothing below it did.
     let again = walker.recent_renders(0).split_off(drawn);
-    let again: Vec<_> = again.iter().map(|drawn| drawn.fiber_name.as_str()).collect();
+    let again: Vec<_> = again
+        .iter()
+        .map(|drawn| drawn.fiber_name.as_str())
+        .collect();
     assert_eq!(again, ["root"]);
 
     // What comes back stands before its neighbors, because it is the newest.

@@ -30,7 +30,10 @@ impl Workflows {
             }
         };
         for (workflow_id, home_project_id) in &homes {
-            if let Err(error) = self.pause_for_removed_host(home_project_id, workflow_id).await {
+            if let Err(error) = self
+                .pause_for_removed_host(home_project_id, workflow_id)
+                .await
+            {
                 self.report(&error, "hidden_project_pause");
                 tracing::warn!(
                     "[WORKFLOW] Could not pause workflow {} for a removed host: {error}",
@@ -63,8 +66,13 @@ impl Workflows {
         let workflow = self.stored_workflow(home_project_id, workflow_id)?;
         if workflow.is_some_and(|workflow| workflow.state == WorkflowState::Running) {
             let source = "its host being removed";
-            self.pause_workflow(home_project_id, workflow_id, source, PauseOptions::default())
-                .await?;
+            self.pause_workflow(
+                home_project_id,
+                workflow_id,
+                source,
+                PauseOptions::default(),
+            )
+            .await?;
         }
         Ok(())
     }
@@ -78,7 +86,9 @@ impl Workflows {
         let mut candidates: IndexMap<String, Candidate> = IndexMap::new();
         if let Err(error) = self.release_board(deleted_project_id, &mut candidates) {
             self.report(&error, "project_delete_detach");
-            tracing::error!("[PROJECT_DELETE] Could not read the workflows of project {short_id}: {error}");
+            tracing::error!(
+                "[PROJECT_DELETE] Could not read the workflows of project {short_id}: {error}"
+            );
         }
         let mut unread_boards: Vec<String> = Vec::new();
         for project in self.app.projects.list_including_hidden()? {
@@ -159,7 +169,9 @@ impl Workflows {
         if tasks.release_members_of_home(deleted_project_id)? > 0 {
             self.announce_board_change(project_id);
         }
-        let unlinked = self.links_in(&database).delete_for_project(deleted_project_id)?;
+        let unlinked = self
+            .links_in(&database)
+            .delete_for_project(deleted_project_id)?;
         for workflow_id in &unlinked {
             self.workflows_in(&database).bump_revision(workflow_id)?;
             self.notify_changed(project_id, workflow_id);
@@ -167,7 +179,8 @@ impl Workflows {
         for (workflow_id, candidate) in candidates {
             let members = tasks.list_by_workflow(workflow_id)?;
             let survivors = members.iter().filter(|task| {
-                task.workflow_project_id.as_deref().unwrap_or(project_id) == candidate.home_project_id
+                task.workflow_project_id.as_deref().unwrap_or(project_id)
+                    == candidate.home_project_id
             });
             candidate.survivors += survivors.count();
         }

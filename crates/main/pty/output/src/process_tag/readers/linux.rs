@@ -16,8 +16,8 @@ use crate::process_tag::connections::{
 use crate::process_tag::label::{is_file_from, label_process};
 use crate::process_tag::paths::{Files, Platform};
 use crate::process_tag::scan::{
-    KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessRole, ProcessScan, ReaderError,
-    ScanOptions, ScanStep, ScannedProcess, seeds_and_descendants,
+    KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessRole, ProcessScan,
+    ReaderError, ScanOptions, ScanStep, ScannedProcess, seeds_and_descendants,
 };
 use crate::process_tag::tag::TASK_PROCESS_TAG_ENV;
 use crate::text::pattern;
@@ -191,7 +191,10 @@ struct SocketOwners {
 impl SocketOwners {
     fn fill_in(&self, rows: &mut [SocketRow]) {
         for row in rows {
-            let owners = row.inode.as_ref().and_then(|inode| self.by_inode.get(inode));
+            let owners = row
+                .inode
+                .as_ref()
+                .and_then(|inode| self.by_inode.get(inode));
             row.owner_pids = owners.into_iter().flatten().copied().collect();
         }
     }
@@ -220,7 +223,9 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> LinuxReader<Proc, Signal, Di
 
     fn is_own_process(&self, pid: u32) -> bool {
         let status = self.text(&format!("{pid}/status")).unwrap_or_default();
-        let user = OWN_USER.captures(&status).and_then(|found| found[1].parse().ok());
+        let user = OWN_USER
+            .captures(&status)
+            .and_then(|found| found[1].parse().ok());
         user == Some(self.own_user)
     }
 
@@ -238,7 +243,9 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> LinuxReader<Proc, Signal, Di
             parent_pid: stat.parent_pid,
             start_key: stat.start_ticks,
             environment_unreadable: environ.is_err(),
-            tag: environ.ok().and_then(|environ| find_tag_in_environ(&environ)),
+            tag: environ
+                .ok()
+                .and_then(|environ| find_tag_in_environ(&environ)),
             working_directory: folder.ok().map(without_deleted_suffix),
             ..ScannedProcess::default()
         };
@@ -246,7 +253,10 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> LinuxReader<Proc, Signal, Di
     }
 
     fn role(&self, pid: u32) -> Option<ProcessRole> {
-        let program = self.proc.link(&format!("{pid}/exe")).map(without_deleted_suffix);
+        let program = self
+            .proc
+            .link(&format!("{pid}/exe"))
+            .map(without_deleted_suffix);
         if program.is_ok_and(|path| path.rsplit('/').next() == Some("tmux")) {
             return Some(ProcessRole::Multiplexer);
         }
@@ -267,11 +277,16 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> LinuxReader<Proc, Signal, Di
         } else {
             whole.split('\0').map(str::to_owned).collect()
         };
-        let program = self.proc.link(&format!("{pid}/exe")).map(without_deleted_suffix);
+        let program = self
+            .proc
+            .link(&format!("{pid}/exe"))
+            .map(without_deleted_suffix);
         let folder = target.working_directory.as_deref();
-        Some(label_process(program.ok().as_deref(), &arguments, |candidate| {
-            is_file_from(folder, candidate, Platform::Linux, &self.files)
-        }))
+        Some(label_process(
+            program.ok().as_deref(),
+            &arguments,
+            |candidate| is_file_from(folder, candidate, Platform::Linux, &self.files),
+        ))
     }
 
     fn tcp_table(&self, name: &str) -> Result<Vec<SocketRow>, ProcError> {
@@ -284,7 +299,9 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> LinuxReader<Proc, Signal, Di
             let message = format!("{error}, open '/proc/net/{name}'");
             ReaderError::at(ScanStep::ConnectionList, None, message)
         };
-        let mut rows = self.tcp_table("tcp").map_err(|error| failed("tcp", &error))?;
+        let mut rows = self
+            .tcp_table("tcp")
+            .map_err(|error| failed("tcp", &error))?;
         match self.tcp_table("tcp6") {
             // A kernel without IPv6.
             Err(ProcError::Missing) => {}
@@ -306,14 +323,20 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> LinuxReader<Proc, Signal, Di
                     .strip_prefix("socket:[")
                     .and_then(|rest| rest.strip_suffix(']'));
                 if let Some(inode) = socket.filter(|inode| is_digits(inode)) {
-                    owners.by_inode.entry(inode.to_owned()).or_default().insert(pid);
+                    owners
+                        .by_inode
+                        .entry(inode.to_owned())
+                        .or_default()
+                        .insert(pid);
                 }
             }
         }
     }
 }
 
-impl<Proc: ProcFiles, Signal: Signals, Disk: Files> ProcessReader for LinuxReader<Proc, Signal, Disk> {
+impl<Proc: ProcFiles, Signal: Signals, Disk: Files> ProcessReader
+    for LinuxReader<Proc, Signal, Disk>
+{
     /// Kept from the original: a `/proc` that cannot be listed is a computer with no processes. The reap
     /// takes an empty scan for a failed one.
     fn scan(&self, _options: ScanOptions) -> Result<ProcessScan, ReaderError> {
@@ -405,7 +428,11 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> ProcessReader for LinuxReade
         }
         owners.fill_in(&mut rows);
         Ok(LocalConnectionRead {
-            pairs: pair_local_connections(&rows, &listener_pids, &client_pids.into_iter().collect()),
+            pairs: pair_local_connections(
+                &rows,
+                &listener_pids,
+                &client_pids.into_iter().collect(),
+            ),
             listening_pids,
         })
     }

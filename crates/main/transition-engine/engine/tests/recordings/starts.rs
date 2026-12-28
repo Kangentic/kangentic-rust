@@ -4,7 +4,9 @@ use std::rc::{Rc, Weak};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::node_path::WorkingDirectory;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_types::{AutomationTrigger, OrUnknown, SessionRecord, Swimlane, SwimlaneRole, Task};
+use kangentic_shared_types::{
+    AutomationTrigger, OrUnknown, SessionRecord, Swimlane, SwimlaneRole, Task,
+};
 use kangentic_transition_engine::StoredMode;
 use kangentic_transition_engine::agent_cwd::{agent_cwd_for, automation_task_view};
 use kangentic_transition_engine::agent_resolver::{AgentResolutionInput, resolve_target_agent};
@@ -14,8 +16,9 @@ use kangentic_transition_engine::owed_messages::owed_messages_of;
 use kangentic_transition_engine::owed_queued_prompt::owed_queued_prompt_of;
 use kangentic_transition_engine::session_paths::session_output_paths;
 use kangentic_transition_engine::spawn_preamble::{
-    PreambleFacts, SpawnPreambleProjectDefaults, keeps_session_permission_mode, preview_spawn_preamble,
-    project_model_defaults_apply, resolve_effective_permission_mode, run_spawn_preamble,
+    PreambleFacts, SpawnPreambleProjectDefaults, keeps_session_permission_mode,
+    preview_spawn_preamble, project_model_defaults_apply, resolve_effective_permission_mode,
+    run_spawn_preamble,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -34,7 +37,11 @@ impl WorkingDirectory for App {
 fn finds_the_folder_an_agent_runs_in() {
     for case in cases("agent-cwd-for") {
         let [worktree, project]: [Option<String>; 2] = [case.argument(0), case.argument(1)];
-        case.assert_returns(&agent_cwd_for(worktree.as_deref(), project.as_deref(), &App));
+        case.assert_returns(&agent_cwd_for(
+            worktree.as_deref(),
+            project.as_deref(),
+            &App,
+        ));
     }
     for case in cases("automation-task-view") {
         let task: Task = case.argument(0);
@@ -82,7 +89,8 @@ async fn an_early_agent_settles_once() {
         let answers = Rc::new(RefCell::new(Vec::<Value>::new()));
         let teardowns = Rc::new(Cell::new(0));
         let handle = Rc::new_cyclic(|this: &Weak<EarlyAgentHandle>| {
-            let (this, answers, teardowns) = (this.clone(), Rc::clone(&answers), Rc::clone(&teardowns));
+            let (this, answers, teardowns) =
+                (this.clone(), Rc::clone(&answers), Rc::clone(&teardowns));
             EarlyAgentHandle::new(
                 EarlyAgent {
                     session_id: "session-1".to_owned(),
@@ -218,7 +226,10 @@ fn picks_the_mode_an_agent_starts_in() {
     for case in cases("project-model-defaults-apply") {
         let agent: String = case.argument(0);
         let project_agent: Option<String> = case.argument(1);
-        case.assert_returns(&project_model_defaults_apply(&agent, project_agent.as_deref()));
+        case.assert_returns(&project_model_defaults_apply(
+            &agent,
+            project_agent.as_deref(),
+        ));
     }
     for case in cases("resolve-effective-permission-mode") {
         let [task, lane]: [Option<StoredMode>; 2] = [case.argument(0), case.argument(1)];

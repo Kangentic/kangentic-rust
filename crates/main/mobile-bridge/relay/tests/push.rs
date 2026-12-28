@@ -12,7 +12,9 @@ use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use common::{KeptLog, KeptReports, MemoryFiles, PausedClock, START, Step, cases, settle, steps, wait};
+use common::{
+    KeptLog, KeptReports, MemoryFiles, PausedClock, START, Step, cases, settle, steps, wait,
+};
 use kangentic_analytics::outside::{BoxError, Clock, Files};
 use kangentic_mobile_bridge_relay::push::clear_ledger::{
     OutstandingNotification, PickedClear, PushClearIdentity, PushClearLedger,
@@ -21,13 +23,14 @@ use kangentic_mobile_bridge_relay::push::expo::{
     ExpoPost, ExpoPostOff, ExpoRequest, ExpoResponse, ExpoWakeChannel, Posting,
 };
 use kangentic_mobile_bridge_relay::push::notifier::{
-    AutomationNotice, BoardChanged, EndedTurn, PushActivitySnapshot, PushNotifier, PushNotifierParts,
-    PushTaskContext, PushTaskPlacement, PushWorld, SendNotice, WorkflowCompleteNotice, WorkflowTaskNotice,
-    collect_connected_device_ids, redact_push_tokens, truncate_text,
+    AutomationNotice, BoardChanged, EndedTurn, PushActivitySnapshot, PushNotifier,
+    PushNotifierParts, PushTaskContext, PushTaskPlacement, PushWorld, SendNotice,
+    WorkflowCompleteNotice, WorkflowTaskNotice, collect_connected_device_ids, redact_push_tokens,
+    truncate_text,
 };
 use kangentic_mobile_bridge_relay::push::registration_store::{
-    GuardedWrites, PushRegistration, PushRegistrationEntry, PushRegistrationState, PushRegistrationStore,
-    Registrations,
+    GuardedWrites, PushRegistration, PushRegistrationEntry, PushRegistrationState,
+    PushRegistrationStore, Registrations,
 };
 use kangentic_mobile_bridge_relay::push::spawn_stall::SpawnStallWatcher;
 use kangentic_mobile_bridge_relay::push::wake_channel::{
@@ -70,7 +73,9 @@ fn registration(value: &Value) -> PushRegistration {
         registered_at: text(value, "registeredAt"),
         categories: value["categories"].as_array().map(|names| {
             let names = names.iter().map(|name| name.as_str().unwrap());
-            names.map(|name| PushCategory::from_wire(name).unwrap()).collect()
+            names
+                .map(|name| PushCategory::from_wire(name).unwrap())
+                .collect()
         }),
         accepts_clears: value["acceptsClears"].as_bool(),
     }
@@ -202,14 +207,22 @@ impl PushWorld for World {
 
     fn task_context(&self, session_id: &str) -> Option<PushTaskContext> {
         let facts = self.facts();
-        facts.contexts.get(session_id).or(facts.context.as_ref()).cloned()
+        facts
+            .contexts
+            .get(session_id)
+            .or(facts.context.as_ref())
+            .cloned()
     }
 
     fn task_context_by_task_id(&self, task_id: &str) -> Option<PushTaskContext> {
         self.task_context(task_id)
     }
 
-    fn read_task_placement(&self, _: &str, task_id: &str) -> Result<Option<PushTaskPlacement>, BoxError> {
+    fn read_task_placement(
+        &self,
+        _: &str,
+        task_id: &str,
+    ) -> Result<Option<PushTaskPlacement>, BoxError> {
         let facts = self.facts();
         if facts.placement == "throws" {
             return Err("database is locked".into());
@@ -258,7 +271,9 @@ impl Registrations for World {
     fn remove(&self, device_id: &str) {
         let mut facts = self.facts();
         facts.removed.push(device_id.to_owned());
-        facts.registrations.retain(|entry| entry.device_id != device_id);
+        facts
+            .registrations
+            .retain(|entry| entry.device_id != device_id);
     }
 }
 
@@ -287,7 +302,10 @@ fn answer_with(answer: &str) -> Result<WakeResult, BoxError> {
 }
 
 impl WakeChannel for World {
-    #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds is exact")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a time in milliseconds is exact"
+    )]
     fn send(&self, message: WakeMessage) -> Sending {
         let device_id = message.token.strip_prefix("ExponentPushToken[").unwrap();
         let (key, device) = keys_of(device_id.strip_suffix(']').unwrap());
@@ -510,7 +528,10 @@ fn an_answer_that_comes_while_its_prompt_goes_out_takes_it_back() {
             .collect();
         assert_eq!(
             sent,
-            [(&json!(2000), &json!("blob")), (&json!(7000), &json!("clear"))]
+            [
+                (&json!(2000), &json!("blob")),
+                (&json!(7000), &json!("clear"))
+            ]
         );
     });
 }
@@ -536,7 +557,11 @@ fn a_send_that_fails_leaves_no_push_token_in_the_log() {
         });
         wait(6000, 500).await;
         let lines = log.0.lock().unwrap().join("\n");
-        assert_eq!(lines.matches("ExponentPushToken[redacted]").count(), 3, "{lines}");
+        assert_eq!(
+            lines.matches("ExponentPushToken[redacted]").count(),
+            3,
+            "{lines}"
+        );
         assert!(!lines.contains("ExponentPushToken[android-1]"));
     });
 }
@@ -555,7 +580,10 @@ fn takes_push_tokens_out_of_a_text() {
 #[test]
 fn cuts_a_text_at_whole_characters() {
     for case in cases("truncate-text") {
-        case.assert_returns(&truncate_text(&case.argument::<String>(0), case.argument(1)));
+        case.assert_returns(&truncate_text(
+            &case.argument::<String>(0),
+            case.argument(1),
+        ));
     }
 }
 
@@ -669,7 +697,8 @@ fn ledger_step(
         }
         "pick" => {
             let at_most = step.value(2).as_u64().unwrap_or(99);
-            let pick = ledger.pick_for_message(step.text(1), |entries| entries.len() as u64 <= at_most);
+            let pick =
+                ledger.pick_for_message(step.text(1), |entries| entries.len() as u64 <= at_most);
             let picked = pick.picked.iter();
             let picked: Vec<_> = picked
                 .map(|pick| json!({ "key": pick.key, "entry": pick.entry }))
@@ -741,7 +770,9 @@ impl ExpoPost for RecordedExpo {
 fn result_json(result: &WakeResult) -> Value {
     match result {
         WakeResult::Delivered => json!({ "delivered": true }),
-        WakeResult::DeviceNotRegistered => json!({ "delivered": false, "reason": "device-not-registered" }),
+        WakeResult::DeviceNotRegistered => {
+            json!({ "delivered": false, "reason": "device-not-registered" })
+        }
         WakeResult::SendFailed { detail } => {
             json!({ "delivered": false, "reason": "send-failed", "detail": detail })
         }

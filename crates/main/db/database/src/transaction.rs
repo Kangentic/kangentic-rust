@@ -132,7 +132,10 @@ where
     result
 }
 
-fn run<T, E>(connection: &Connection, body: impl FnOnce(&Connection) -> Result<T, E>) -> Result<T, E>
+fn run<T, E>(
+    connection: &Connection,
+    body: impl FnOnce(&Connection) -> Result<T, E>,
+) -> Result<T, E>
 where
     E: From<rusqlite::Error>,
 {

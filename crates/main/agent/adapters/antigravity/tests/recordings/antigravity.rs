@@ -52,7 +52,11 @@ fn reads_the_status_line() {
     for case in load("agy-status-events") {
         let previous: Option<String> = case.argument(1);
         let raw: String = case.argument(0);
-        case.assert_returns(&parse_status_events(&raw, previous.as_deref(), case.argument(2)));
+        case.assert_returns(&parse_status_events(
+            &raw,
+            previous.as_deref(),
+            case.argument(2),
+        ));
     }
     let event = parse_event(r#"{"ts":1,"type":"idle"}"#);
     assert_eq!(json!(event), json!({ "ts": 1, "type": "idle" }));
@@ -102,8 +106,7 @@ fn reads_a_conversation() {
 fn counts_the_calls_of_each_tool() {
     let disk = FakeDisk::default();
     let call = |name: &str| json!({ "name": name, "args": {} });
-    let step =
-        |index: u32, calls| json!({ "step_index": index, "type": "PLANNER_RESPONSE", "tool_calls": calls });
+    let step = |index: u32, calls| json!({ "step_index": index, "type": "PLANNER_RESPONSE", "tool_calls": calls });
     let lines = [
         step(0, json!([call("list"), call("view_file")])),
         step(1, json!([call("list")])),
@@ -143,7 +146,9 @@ fn reads_an_answer() {
     }
     for case in load("agy-answer-stream") {
         let stdout: String = case.argument(0);
-        case.assert_returns(&json!({ "usage": stream_usage(&stdout), "response": stream_response(&stdout) }));
+        case.assert_returns(
+            &json!({ "usage": stream_usage(&stdout), "response": stream_response(&stdout) }),
+        );
     }
     for case in load("agy-answer-args") {
         let [model, effort]: [Option<String>; 2] = [case.argument(0), case.argument(1)];
@@ -258,7 +263,9 @@ fn names_the_conversation_to_fetch_from_a_host() {
     let bench = Bench::new(Platform::Linux, Environment::new());
     let adapter = AntigravityAdapter::new(bench.services);
     let id = "6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f";
-    let copy = format!("/mirror/.gemini/antigravity-cli/brain/{id}/.system_generated/logs/transcript.jsonl");
+    let copy = format!(
+        "/mirror/.gemini/antigravity-cli/brain/{id}/.system_generated/logs/transcript.jsonl"
+    );
     assert_eq!(
         adapter.remote_transcript_files(id, &host),
         std::slice::from_ref(&copy)
@@ -266,7 +273,12 @@ fn names_the_conversation_to_fetch_from_a_host() {
     assert!(adapter.remote_transcript_files(id, &distro).is_empty());
 
     let place = place_from_stored(&host).unwrap();
-    assert!(adapter.parse_transcript(id, Some(&place)).entries.is_empty());
+    assert!(
+        adapter
+            .parse_transcript(id, Some(&place))
+            .entries
+            .is_empty()
+    );
     let line = json!({ "step_index": 0, "type": "USER_INPUT", "created_at": "2026-12-24T10:00:00Z", "content": "Fix it" });
     bench.disk.put(&copy, line.to_string());
     let parsed = adapter.parse_transcript(id, Some(&place));

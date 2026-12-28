@@ -37,7 +37,9 @@ const IMAGE_EXTENSIONS: &[&str] = &[
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".bmp", ".ico", ".jxl",
 ];
 const VIDEO_EXTENSIONS: &[&str] = &[".mp4", ".m4v", ".webm", ".mov", ".ogv"];
-const AUDIO_EXTENSIONS: &[&str] = &[".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".oga", ".opus"];
+const AUDIO_EXTENSIONS: &[&str] = &[
+    ".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".oga", ".opus",
+];
 const MARKDOWN_EXTENSIONS: &[&str] = &[".md", ".markdown", ".mdown", ".mkd"];
 
 /// What a file became.
@@ -111,7 +113,11 @@ struct Incoming<'file> {
 impl<'file> Incoming<'file> {
     fn new(platform: Platform, file_name: &'file str, size: u64) -> Self {
         let extension = platform.extname(file_name).to_lowercase();
-        let ending = if extension.is_empty() { ".bin" } else { &extension };
+        let ending = if extension.is_empty() {
+            ".bin"
+        } else {
+            &extension
+        };
         let mut kept = safe_file_name(platform, file_name, &format!("original{ending}"));
         if kept == PAGE_ENTRY_FILE || kept == CANVAS_MANIFEST_FILE {
             kept = format!("original-{kept}");
@@ -150,7 +156,8 @@ impl<'file> Incoming<'file> {
             return Some((Kind::Pdf, pdf_embed(&self.kept)));
         }
         if self.is_one_of(IMAGE_EXTENSIONS) {
-            let image = format!(r#"<img src="{source}" alt="" decoding="async" onerror="{SHOW_CARD}">"#);
+            let image =
+                format!(r#"<img src="{source}" alt="" decoding="async" onerror="{SHOW_CARD}">"#);
             let body = format!(r#"<div class="center">{}</div>"#, self.playable(&image));
             return Some((Kind::Image, body));
         }
@@ -247,7 +254,9 @@ impl<'file> Incoming<'file> {
             return text::markdown_body(text);
         }
         match self.extension.as_str() {
-            ".ipynb" => notebook_body(text).unwrap_or_else(|| text::text_body(text, &self.extension)),
+            ".ipynb" => {
+                notebook_body(text).unwrap_or_else(|| text::text_body(text, &self.extension))
+            }
             ".csv" => text::table_body(text, ','),
             ".tsv" | ".tab" => text::table_body(text, '\t'),
             extension => text::text_body(text, extension),
@@ -260,7 +269,10 @@ impl<'file> Incoming<'file> {
 pub fn convert_file(platform: Platform, file_name: &str, bytes: Vec<u8>) -> ConvertedFile {
     let file = Incoming::new(platform, file_name, bytes.len() as u64);
     if file.is_page() {
-        return ConvertedFile::new(Kind::Web, vec![ArtifactFileInput::bytes(PAGE_ENTRY_FILE, bytes)]);
+        return ConvertedFile::new(
+            Kind::Web,
+            vec![ArtifactFileInput::bytes(PAGE_ENTRY_FILE, bytes)],
+        );
     }
     let (kind, body) = if let Some(drawn) = file.browser_drawn() {
         drawn
@@ -280,7 +292,11 @@ pub fn convert_file(platform: Platform, file_name: &str, bytes: Vec<u8>) -> Conv
 }
 
 /// [`convert_file`] away from the threads that answer the app.
-async fn convert_aside(platform: Platform, file_name: &str, bytes: Vec<u8>) -> Result<ConvertedFile> {
+async fn convert_aside(
+    platform: Platform,
+    file_name: &str,
+    bytes: Vec<u8>,
+) -> Result<ConvertedFile> {
     let file_name = file_name.to_owned();
     blocking(move || Ok(convert_file(platform, &file_name, bytes))).await
 }
@@ -333,7 +349,11 @@ pub async fn convert_file_at(
     if source.size <= MAX_DRAWN_FILE_BYTES {
         let bytes = at.read_bytes(MAX_DRAWN_FILE_BYTES).await?;
         let mut converted = convert_aside(platform, at.file_name(), bytes).await?;
-        for kept in converted.files.iter_mut().filter(|entry| entry.path == file.kept) {
+        for kept in converted
+            .files
+            .iter_mut()
+            .filter(|entry| entry.path == file.kept)
+        {
             kept.content = copied();
         }
         return Ok(converted);

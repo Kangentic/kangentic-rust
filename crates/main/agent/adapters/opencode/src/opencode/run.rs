@@ -6,7 +6,9 @@ use indexmap::IndexMap;
 use kangentic_agent_common::agent::auto_name::{build_summarize_prompt, title_from_answer};
 use kangentic_agent_common::agent::cli_print::{CliStart, RunCliPrintOptions};
 use kangentic_agent_common::agent::cli_target::CliTarget;
-use kangentic_agent_launch::answer::{ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer};
+use kangentic_agent_launch::answer::{
+    ANSWER_STREAM_OUTPUT_BUDGET, StreamLines, run_cli_print_answer,
+};
 use kangentic_agent_launch::hooks::{
     KangenticMcpServer, McpServerInput, kangentic_mcp_server, start_run_mcp_relay,
 };
@@ -22,7 +24,8 @@ use crate::spawn::{AgentRunError, AnswerOptions, AnswerRetrieval, full};
 
 /// `/^[\w<others>]+$/`
 fn is_word(text: &str, others: &[u8]) -> bool {
-    let is_allowed = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || others.contains(&byte);
+    let is_allowed =
+        |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || others.contains(&byte);
     !text.is_empty() && text.bytes().all(is_allowed)
 }
 
@@ -35,7 +38,11 @@ pub fn open_code_answer_args(
 ) -> Vec<String> {
     let is_version_2 = is_open_code_v2(version);
     let mut args = vec!["run", "--agent", "plan", "--format", "json"];
-    args.push(if is_version_2 { "--standalone" } else { "--pure" });
+    args.push(if is_version_2 {
+        "--standalone"
+    } else {
+        "--pure"
+    });
     if open_code_has_archived_run(version) {
         args.push("--archived");
     }
@@ -54,18 +61,26 @@ pub fn open_code_answer_args(
 #[must_use]
 pub fn open_code_session_delete_args(session_id: &str, open_code_2: bool) -> Vec<String> {
     let own_server = open_code_2.then_some("--standalone");
-    let args = ["session", "delete", session_id].into_iter().chain(own_server);
+    let args = ["session", "delete", session_id]
+        .into_iter()
+        .chain(own_server);
     args.map(str::to_owned).collect()
 }
 
 /// `openCodeAnswerConfig(server, openCode2)`: OpenCode 2 lets its plan agent run a shell and edit, unless it is told
 /// not to. `None` when there is nothing to tell it.
 #[must_use]
-pub fn open_code_answer_config(server: Option<&KangenticMcpServer>, open_code_2: bool) -> Option<Value> {
+pub fn open_code_answer_config(
+    server: Option<&KangenticMcpServer>,
+    open_code_2: bool,
+) -> Option<Value> {
     let mut config = Map::new();
     if open_code_2 {
         let deny = |action: &str| json!({ "action": action, "resource": "*", "effect": "deny" });
-        config.insert("permissions".to_owned(), json!([deny("shell"), deny("edit")]));
+        config.insert(
+            "permissions".to_owned(),
+            json!([deny("shell"), deny("edit")]),
+        );
     }
     if let Some(server) = server {
         let entry = open_code_kangentic_mcp_entry(server);
@@ -122,7 +137,8 @@ impl OpenCodeAdapter {
         let cli_target = targets.resolve_cli_target(Some(cli_path), true).await?;
         let own_directory = full(options.run_directory);
         // An OpenCode in a distro reaches the tools through files, which need a folder of the run's own.
-        let needs_directory = options.retrieval.is_some() && cli_target.is_some() && own_directory.is_none();
+        let needs_directory =
+            options.retrieval.is_some() && cli_target.is_some() && own_directory.is_none();
         let question = Question {
             prompt,
             cli_path,
@@ -135,7 +151,8 @@ impl OpenCodeAdapter {
             return self.answer(question, options, directory).await;
         }
         let answers = &self.services.answers;
-        let answer = answers.with_answer_run_directory(|directory| self.answer(question, options, directory));
+        let answer = answers
+            .with_answer_run_directory(|directory| self.answer(question, options, directory));
         answer.await
     }
 
@@ -183,7 +200,12 @@ impl OpenCodeAdapter {
         let version = self.version_for(cli_path).await;
         let is_version_2 = is_open_code_v2(version.as_deref());
         let config = open_code_answer_config(server.as_ref(), is_version_2);
-        let env = config.map(|config| ("OPENCODE_CONFIG_CONTENT".to_owned(), Some(config.to_string())));
+        let env = config.map(|config| {
+            (
+                "OPENCODE_CONFIG_CONTENT".to_owned(),
+                Some(config.to_string()),
+            )
+        });
         let relay = start_run_mcp_relay(
             &directory,
             self.services.platform,
@@ -208,7 +230,9 @@ impl OpenCodeAdapter {
                     *seen = open_code_session_id(line);
                 }
                 drop(seen);
-                if let (Some(on_event), Some(event)) = (&mut on_event, open_code_answer_events(line)) {
+                if let (Some(on_event), Some(event)) =
+                    (&mut on_event, open_code_answer_events(line))
+                {
                     on_event(event);
                 }
             });
@@ -223,7 +247,10 @@ impl OpenCodeAdapter {
         };
         let answer = run_cli_print_answer(&self.services.runs, run).await;
         drop(relay);
-        let session_id = session_id.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let session_id = session_id
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
         if let Some(session_id) = session_id.filter(|id| is_word(id, b"-")) {
             let delete = CliStart {
                 args: open_code_session_delete_args(&session_id, is_version_2),

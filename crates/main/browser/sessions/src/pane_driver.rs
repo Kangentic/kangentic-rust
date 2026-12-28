@@ -98,7 +98,9 @@ fn refusal_of(error: &BodyError) -> DriveRefusal {
         BodyError::Driver(DriverError::PageNotAnswering(error)) => {
             DriveRefusal::new("page-not-answering", error.to_string())
         }
-        BodyError::Driver(_) | BodyError::Other(_) => DriveRefusal::new("driver-error", error.to_string()),
+        BodyError::Driver(_) | BodyError::Other(_) => {
+            DriveRefusal::new("driver-error", error.to_string())
+        }
     }
 }
 
@@ -139,7 +141,10 @@ pub fn capability_gate(
     if is_allowed {
         return Ok(());
     }
-    Err(DriveRefusal::new(kind, format!("{what} in {SETTINGS_HINT}.")))
+    Err(DriveRefusal::new(
+        kind,
+        format!("{what} in {SETTINGS_HINT}."),
+    ))
 }
 
 /// One call on a page.
@@ -267,7 +272,10 @@ impl PaneDriver {
 
     /// Loads a crashed page again, and says whether it came back in time. Callers that come meanwhile share
     /// the one reload, which starts at the call.
-    pub fn revive_crashed_guest(&self, guest: &Arc<Guest>) -> impl Future<Output = bool> + Send + use<> {
+    pub fn revive_crashed_guest(
+        &self,
+        guest: &Arc<Guest>,
+    ) -> impl Future<Output = bool> + Send + use<> {
         let mut outcome = self.start_revive(guest);
         async move {
             let settled = outcome.wait_for(Option::is_some).await;
@@ -286,7 +294,9 @@ impl PaneDriver {
         }
         let is_ready = Arc::new(Notify::new());
         let ready = Arc::clone(&is_ready);
-        let listening = guest.page.on_dom_ready(Box::new(move || ready.notify_one()));
+        let listening = guest
+            .page
+            .on_dom_ready(Box::new(move || ready.notify_one()));
         let (revives, id) = (Arc::clone(&self.revives), guest.id);
         let finish = move |is_back| {
             lock(&revives).remove(&id);
@@ -343,7 +353,8 @@ impl PaneDriver {
         };
 
         if self.is_guest_crashed(&guest) {
-            let is_back = capability == DriveTier::Navigate && self.revive_crashed_guest(&guest).await;
+            let is_back =
+                capability == DriveTier::Navigate && self.revive_crashed_guest(&guest).await;
             if !is_back {
                 log(0).write("page-crashed");
                 return Err(self.page_crashed(&entry.session_id, guest.id));
@@ -365,7 +376,8 @@ impl PaneDriver {
         let takes_pane = capability_takes_pane(capability);
         if takes_pane {
             let project = entry.project_id.as_deref();
-            self.passkeys.mark_agent_control(project, Some(&entry.task_id));
+            self.passkeys
+                .mark_agent_control(project, Some(&entry.task_id));
             let _turn = guest.arming.lock().await;
             self.passkeys
                 .arm_attached(&guest, PasskeyGuardSurface::Drive)
@@ -393,7 +405,8 @@ impl PaneDriver {
                 }
                 // As it is now: the pane can have said another size while the call waited.
                 let handed = registry.latest(&entry);
-                let outcome = run_with_drive_tier(capability, async move { body(guest, handed).await }).await;
+                let outcome =
+                    run_with_drive_tier(capability, async move { body(guest, handed).await }).await;
                 outcome.map_or_else(
                     |error| {
                         let refusal = refusal_of(&error);

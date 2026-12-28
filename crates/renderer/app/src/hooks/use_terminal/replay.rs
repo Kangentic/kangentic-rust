@@ -160,7 +160,11 @@ impl TerminalPane {
             pane.focus_on_arrival(ArrivalFocusSite::ReplayWatchdog);
             let recoveries = pane.replay.stuck_recoveries.get();
             let can_recover = recoveries < MAX_STUCK_REPLAY_RECOVERIES;
-            pane.trace_replay("replay-watchdog", replay, || json!({ "recovering": can_recover }));
+            pane.trace_replay(
+                "replay-watchdog",
+                replay,
+                || json!({ "recovering": can_recover }),
+            );
             if can_recover {
                 pane.replay.stuck_recoveries.set(recoveries + 1);
                 pane.reload_scrollback(ReloadOptions::QUIET);
@@ -178,14 +182,19 @@ impl TerminalPane {
         let is_stale = self.is_stale(replay);
         if is_stale {
             let current = self.replay.generation.get();
-            self.trace_replay("replay-abort", replay, || json!({ "current": current, "at": at }));
+            self.trace_replay(
+                "replay-abort",
+                replay,
+                || json!({ "current": current, "at": at }),
+            );
         }
         is_stale
     }
 
     fn trace_replay(&self, event: &str, replay: Replay, detail: impl FnOnce() -> Value) {
         self.trace(event, || {
-            let mut line = json!({ "trigger": replay.trigger.name(), "generation": replay.generation });
+            let mut line =
+                json!({ "trigger": replay.trigger.name(), "generation": replay.generation });
             if let (Value::Object(line), Value::Object(detail)) = (&mut line, detail()) {
                 line.extend(detail);
             }
@@ -212,9 +221,17 @@ impl TerminalPane {
 
     /// Writes what the session printed before into a terminal that was just made.
     /// Gives how long the fit took, in milliseconds.
-    pub(super) fn replay_on_mount(self: &Rc<Self>, terminal: &dyn PageTerminal, session_id: &str) -> f64 {
+    pub(super) fn replay_on_mount(
+        self: &Rc<Self>,
+        terminal: &dyn PageTerminal,
+        session_id: &str,
+    ) -> f64 {
         let is_suppressed = self.is_suppressed.get();
-        let replay = self.begin_replay(Trigger::Mount, false, json!({ "suppressed": is_suppressed }));
+        let replay = self.begin_replay(
+            Trigger::Mount,
+            false,
+            json!({ "suppressed": is_suppressed }),
+        );
         let cols_before = terminal.grid().cols;
         let (outcome, took) = self.first_fit(terminal);
         self.trace("fit", || {
@@ -250,7 +267,8 @@ impl TerminalPane {
         self.trace("fit", || {
             self.describe_fit("reload-initial", Some(cols_before), &outcome)
         });
-        let asked = (!options.skip_resize).then(|| self.request_grid(&session_id, terminal.grid(), "reload"));
+        let asked = (!options.skip_resize)
+            .then(|| self.request_grid(&session_id, terminal.grid(), "reload"));
         self.run_replay(replay, &session_id, asked, true);
     }
 
@@ -387,7 +405,9 @@ impl TerminalPane {
                 let terminal = terminal.as_ref();
                 terminal.map_or(gone, |terminal| terminal.scroll_region())
             });
-            if let (Some(ScrollRegion { top, bottom, rows }), Value::Object(detail)) = (region, &mut detail) {
+            if let (Some(ScrollRegion { top, bottom, rows }), Value::Object(detail)) =
+                (region, &mut detail)
+            {
                 let is_full = match (top, bottom, rows) {
                     (Some(top), Some(bottom), Some(rows)) => Some(top == 0 && bottom + 1 >= rows),
                     _ => None,

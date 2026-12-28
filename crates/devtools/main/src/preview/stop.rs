@@ -93,10 +93,19 @@ impl PreviewStopOutcome {
 
 /// How the rest of a preview went once its launcher was gone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "outcome", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "outcome",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum PreviewTreeEnd {
-    Gone { elapsed_ms: i64 },
-    Listed { elapsed_ms: i64, leftovers: Vec<String> },
+    Gone {
+        elapsed_ms: i64,
+    },
+    Listed {
+        elapsed_ms: i64,
+        leftovers: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -159,7 +168,10 @@ type Tree = IndexMap<u32, String>;
 /// Adds the children of every process in the tree, and theirs. A process that is gone still has children on
 /// Windows.
 fn adopt_children(tree: &mut Tree, rows: &[HostProcessInfo]) {
-    let names: IndexMap<u32, &str> = rows.iter().map(|row| (row.pid, row.comm.as_str())).collect();
+    let names: IndexMap<u32, &str> = rows
+        .iter()
+        .map(|row| (row.pid, row.comm.as_str()))
+        .collect();
     loop {
         let before = tree.len();
         for row in rows {
@@ -189,7 +201,10 @@ fn describe_tree(tree: Option<&PreviewTreeEnd>) -> String {
         Some(PreviewTreeEnd::Listed {
             elapsed_ms,
             leftovers,
-        }) => format!("; still listed {elapsed_ms} ms later: {}", leftovers.join(", ")),
+        }) => format!(
+            "; still listed {elapsed_ms} ms later: {}",
+            leftovers.join(", ")
+        ),
     }
 }
 
@@ -234,7 +249,8 @@ impl PreviewStops {
                 let pid = js::parse_int(js::trim(&stops.files.read_text(&file).ok()?))?;
                 // Node knows no process past 32 bits.
                 let pid = u32::try_from(Number::new(pid).as_i64()?).ok()?;
-                let is_running = pid > 0 && !stops.is_own(pid) && is_process_alive(&*stops.processes, pid);
+                let is_running =
+                    pid > 0 && !stops.is_own(pid) && is_process_alive(&*stops.processes, pid);
                 is_running.then(|| RunningPreview {
                     worktree_path: worktree.clone(),
                     port,
@@ -307,7 +323,8 @@ impl PreviewStops {
             return tree;
         };
         tree.insert(launcher.pid, launcher.comm.clone());
-        if let Some(shell) = find(launcher.ppid).filter(|parent| parent.comm == LAUNCHER_SHELL_NAME) {
+        if let Some(shell) = find(launcher.ppid).filter(|parent| parent.comm == LAUNCHER_SHELL_NAME)
+        {
             tree.insert(shell.pid, shell.comm.clone());
         }
         adopt_children(&mut tree, rows);
@@ -325,8 +342,12 @@ impl PreviewStops {
             let rows = self.list().await?;
             adopt_children(tree, &rows);
             self.forget_own(tree);
-            let remaining = rows.iter().filter(|row| tree.get(&row.pid) == Some(&row.comm));
-            let leftovers: Vec<String> = remaining.map(|row| format!("{} {}", row.comm, row.pid)).collect();
+            let remaining = rows
+                .iter()
+                .filter(|row| tree.get(&row.pid) == Some(&row.comm));
+            let leftovers: Vec<String> = remaining
+                .map(|row| format!("{} {}", row.comm, row.pid))
+                .collect();
             let elapsed_ms = self.clock.now_ms() - started_at;
             if leftovers.is_empty() {
                 return Some(PreviewTreeEnd::Gone { elapsed_ms });

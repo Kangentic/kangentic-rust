@@ -15,7 +15,9 @@ use kangentic_retrieval_index::answer_prompt::{
 };
 use kangentic_retrieval_index::answer_run::AnswerRun;
 use kangentic_retrieval_index::answer_session_pool::{PooledAnswerSession, PrimedAnswerChat};
-use kangentic_retrieval_index::answer_tasks::{AnswerTaskRow, AnswerTaskTable, ref_prefix_for, task_ref};
+use kangentic_retrieval_index::answer_tasks::{
+    AnswerTaskRow, AnswerTaskTable, ref_prefix_for, task_ref,
+};
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, call};
 use kangentic_retrieval_index::query_text::{
     PASSAGES_SHOWN, UNTITLED_CONVERSATION, estimate_tokens, passage_key, related_query_texts,
@@ -84,7 +86,11 @@ impl Chat {
 
     /// `takeAnswerSession`: the chat's session. None when the agent has no such thing, when none starts, and when
     /// the chat ended meanwhile. An agent without sessions leaves an older one of the chat where it is.
-    pub(super) fn take_session(&self, answerers: &dyn Answerers, run: &AnswerRun) -> Option<Arc<Session>> {
+    pub(super) fn take_session(
+        &self,
+        answerers: &dyn Answerers,
+        run: &AnswerRun,
+    ) -> Option<Arc<Session>> {
         if !answerers.has_sessions(run) {
             return None;
         }
@@ -133,7 +139,11 @@ struct Scope {
 
 impl Scope {
     /// None when no project is left.
-    fn new(open_project_id: Option<String>, wanted: Option<&[String]>, known: &[Project]) -> Option<Self> {
+    fn new(
+        open_project_id: Option<String>,
+        wanted: Option<&[String]>,
+        known: &[Project],
+    ) -> Option<Self> {
         let open = open_project_id.as_ref().filter(|id| !id.is_empty());
         let wanted = wanted
             .filter(|ids| !ids.is_empty())
@@ -154,7 +164,10 @@ impl Scope {
     }
 
     fn ids(&self) -> Vec<String> {
-        self.projects.iter().map(|project| project.id.clone()).collect()
+        self.projects
+            .iter()
+            .map(|project| project.id.clone())
+            .collect()
     }
 
     /// The projects for the worker. Across several, every ticket names its project, the open one's too, so that an
@@ -162,7 +175,9 @@ impl Scope {
     fn asked(&self) -> Vec<AskedProject> {
         let mut taken = HashSet::new();
         let asked = self.projects.iter().map(|project| {
-            let ref_prefix = self.is_across().then(|| ref_prefix_for(&project.name, &taken));
+            let ref_prefix = self
+                .is_across()
+                .then(|| ref_prefix_for(&project.name, &taken));
             taken.extend(ref_prefix.clone());
             AskedProject {
                 id: project.id.clone(),
@@ -193,7 +208,14 @@ impl Scope {
             keys.sort();
             keys
         });
-        serde_json::json!([self.ids(), self.home.id, granularity, filter, is_code_indexed]).to_string()
+        serde_json::json!([
+            self.ids(),
+            self.home.id,
+            granularity,
+            filter,
+            is_code_indexed
+        ])
+        .to_string()
     }
 
     /// `indexRefs`
@@ -254,10 +276,11 @@ impl Sources<'_> {
         &self,
         ProjectRelatedWorkTask { task, project_id }: &ProjectRelatedWorkTask,
     ) -> KnowledgeGraphRelatedTask {
-        let passage = filled(task.session_id.as_deref()).map(|session_id| KnowledgeGraphRelatedTaskPassage {
-            session_id: session_id.to_owned(),
-            turn_uuid: task.turn_uuid.clone(),
-        });
+        let passage =
+            filled(task.session_id.as_deref()).map(|session_id| KnowledgeGraphRelatedTaskPassage {
+                session_id: session_id.to_owned(),
+                turn_uuid: task.turn_uuid.clone(),
+            });
         let shown = KnowledgeGraphRelatedTask {
             key: task.key.clone(),
             task_id: task.task_id.clone(),
@@ -295,7 +318,8 @@ impl Sources<'_> {
         let handed = self.related.handed.iter().enumerate();
         let shown = handed.filter_map(|(index, ProjectRelatedWorkTask { task, project_id })| {
             let chunk_id = task.best_chunk_id.filter(|_| index < PASSAGES_SHOWN);
-            let passage = chunk_id.and_then(|id| self.related.passages.get(&passage_key(project_id, id)));
+            let passage =
+                chunk_id.and_then(|id| self.related.passages.get(&passage_key(project_id, id)));
             let task_id = filled(task.task_id.as_deref());
             Some(RelatedPromptTask {
                 reference: self.refs.by_key.get(&task.key)?.clone(),
@@ -305,8 +329,12 @@ impl Sources<'_> {
                 first_ms: task.first_ms,
                 last_ms: task.last_ms,
                 passage: passage.cloned(),
-                facts: self.row_of.get(task.key.as_str()).map(|row| row.facts.clone()),
-                summary: task_id.and_then(|id| summaries.get(&format!("{project_id}:{id}")).cloned()),
+                facts: self
+                    .row_of
+                    .get(task.key.as_str())
+                    .map(|row| row.facts.clone()),
+                summary: task_id
+                    .and_then(|id| summaries.get(&format!("{project_id}:{id}")).cloned()),
             })
         });
         shown.collect()
@@ -329,13 +357,19 @@ impl Sources<'_> {
             handed.map(|task| (task.task.key.as_str(), task)).collect();
         let trusted = related.keys().map(|key| (*key).to_owned()).collect();
         let refs = parse_answer_refs(raw, &self.refs.key_of, &trusted);
-        let strength = |key: &String| related.get(key.as_str()).map_or(0.0, |task| task.task.strength);
+        let strength = |key: &String| {
+            related
+                .get(key.as_str())
+                .map_or(0.0, |task| task.task.strength)
+        };
         let mut others = refs.selected;
         others.retain(|key| !refs.mentioned.contains(key));
         others.sort_by(|left, right| strength(right).total_cmp(&strength(left)));
         let keys = refs.mentioned.iter().chain(&others);
         let rows = keys.filter_map(|key| {
-            let found = related.get(key.as_str()).map(|task| self.related_task(task));
+            let found = related
+                .get(key.as_str())
+                .map(|task| self.related_task(task));
             found.or_else(|| self.row_of.get(key.as_str()).map(|row| self.table_row(row)))
         });
         (refs.text, rows.collect())
@@ -362,8 +396,12 @@ impl Stream {
         let stream = self.clone();
         Box::new(move |event| {
             stream.push(|request_id| match event {
-                AnswerStreamEvent::Text { text } => KnowledgeGraphAnswerStreamPush::Text { text, request_id },
-                AnswerStreamEvent::Tool { name } => KnowledgeGraphAnswerStreamPush::Tool { name, request_id },
+                AnswerStreamEvent::Text { text } => {
+                    KnowledgeGraphAnswerStreamPush::Text { text, request_id }
+                }
+                AnswerStreamEvent::Tool { name } => {
+                    KnowledgeGraphAnswerStreamPush::Tool { name, request_id }
+                }
             });
         })
     }
@@ -424,13 +462,17 @@ impl Asking<'_> {
         let asked = session.session.ask(prompt, Some(self.stream.listener()));
         match asked.await {
             Ok(answer) => {
-                *session.primed.lock().unwrap_or_else(PoisonError::into_inner) = Some(primed);
+                *session
+                    .primed
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = Some(primed);
                 sessions.touch(session);
                 Ok(answer)
             }
             Err(error) => {
                 sessions.discard(session);
-                let ended_early = error.failure == AnswerSessionFailure::Exited && error.before_text;
+                let ended_early =
+                    error.failure == AnswerSessionFailure::Exited && error.before_text;
                 if !ended_early || self.chat.is_some_and(Chat::has_ended) {
                     return Err(error.into());
                 }
@@ -442,7 +484,10 @@ impl Asking<'_> {
 
 fn primed_of(session: Option<&Arc<Session>>) -> Option<PrimedAnswerChat> {
     let primed = &session?.primed;
-    primed.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    primed
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
 }
 
 impl SearchMessages {
@@ -456,16 +501,22 @@ impl SearchMessages {
         })
     }
 
-    async fn answered(&self, asked: AnswerQuestion) -> Result<KnowledgeGraphAnswerResult, AskError> {
+    async fn answered(
+        &self,
+        asked: AnswerQuestion,
+    ) -> Result<KnowledgeGraphAnswerResult, AskError> {
         let parts = &self.0;
         let question = js::trim(&asked.question);
         if question.is_empty() {
             return Ok(failed("ask a question first", None));
         }
-        let open_project_id = asked.project_id.or_else(|| parts.projects.open_project_id());
+        let open_project_id = asked
+            .project_id
+            .or_else(|| parts.projects.open_project_id());
         let context = asked.context;
         let known = parts.projects.list().map_err(AskError::Projects)?;
-        let Some(scope) = Scope::new(open_project_id, context.project_ids.as_deref(), &known) else {
+        let Some(scope) = Scope::new(open_project_id, context.project_ids.as_deref(), &known)
+        else {
             return Ok(failed("no project open", None));
         };
 
@@ -476,7 +527,11 @@ impl SearchMessages {
         let request_id = Some(asked.request_id.as_str()).filter(|id| is_caller_segment(id));
         let caller_chat = chat.as_ref().map(|chat| chat.id.as_str());
         let caller_chat = caller_chat.or(request_id).unwrap_or("oneshot").to_owned();
-        let run = match parts.answerers.resolve(&scope.home.id, &caller_chat).await? {
+        let run = match parts
+            .answerers
+            .resolve(&scope.home.id, &caller_chat)
+            .await?
+        {
             Ok(run) => run,
             Err(missing) => return Ok(failed(missing.to_string(), missing.setup())),
         };
@@ -484,9 +539,12 @@ impl SearchMessages {
         // The code is never indexed where no model runs, whatever the settings say.
         let config = parts.settings.app().knowledge_graph;
         let is_code_indexed = parts.models.is_supported() && code_index_on(config.as_ref());
-        let granularity = asked.granularity.unwrap_or(KnowledgeGraphGranularity::Balanced);
+        let granularity = asked
+            .granularity
+            .unwrap_or(KnowledgeGraphGranularity::Balanced);
         let scope_doc_keys = context.scope_doc_keys.flatten();
-        let scope_signature = scope.signature(granularity, scope_doc_keys.as_deref(), is_code_indexed);
+        let scope_signature =
+            scope.signature(granularity, scope_doc_keys.as_deref(), is_code_indexed);
         let take_session = || chat.as_ref()?.take_session(&*parts.answerers, &run);
         let mut session = take_session();
         let mut primed = primed_of(session.as_ref());
@@ -507,10 +565,12 @@ impl SearchMessages {
 
         let mut history = context.history.unwrap_or_default();
         history.drain(..history.len().saturating_sub(HISTORY_TURNS));
-        let anchor_questions: Vec<String> = history.iter().map(|turn| turn.question.clone()).collect();
+        let anchor_questions: Vec<String> =
+            history.iter().map(|turn| turn.question.clone()).collect();
         let embedder = parts.index.embedder();
         let texts = related_query_texts(question, &anchor_questions);
-        let query_vectors = embed_query_texts(embedder.as_deref(), &texts, Some(RELATED_EMBED_WAIT_MS)).await;
+        let query_vectors =
+            embed_query_texts(embedder.as_deref(), &texts, Some(RELATED_EMBED_WAIT_MS)).await;
         let request = PrepareAnswer {
             projects: scope.asked(),
             granularity,
@@ -545,7 +605,12 @@ impl SearchMessages {
             return Ok(failed("the chat ended", None));
         }
         let agent_name = run.agent.display_name().to_owned();
-        if primed_table.as_ref().unwrap_or(&fresh_table).rows.is_empty() {
+        if primed_table
+            .as_ref()
+            .unwrap_or(&fresh_table)
+            .rows
+            .is_empty()
+        {
             return Ok(KnowledgeGraphAnswerResult::Ok {
                 ok: Is,
                 answer: t!(

@@ -141,7 +141,11 @@ string_enum! {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum BoardPromptChange {
     Create {
         prompt: BoardPromptInput,
@@ -215,7 +219,8 @@ mod tests {
     #[test]
     fn reads_a_board_file_s_prompts_and_writes_them_as_the_original_does() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "saved-prompts") {
-            let entries: Vec<BoardPromptEntry> = serde_json::from_str(&case.argument::<String>(0)).unwrap();
+            let entries: Vec<BoardPromptEntry> =
+                serde_json::from_str(&case.argument::<String>(0)).unwrap();
             case.assert_returns(&serde_json::to_string(&entries).unwrap());
         }
     }

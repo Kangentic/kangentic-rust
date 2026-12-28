@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use super::{load, steps};
 use crate::background_shell::process_tree::{
-    ProcessIndexByParent, ProcessInfo, has_no_non_console_descendants, is_console_host, is_shell_like,
-    parse_posix_ps, parse_windows_csv, topmost_shells,
+    ProcessIndexByParent, ProcessInfo, has_no_non_console_descendants, is_console_host,
+    is_shell_like, parse_posix_ps, parse_windows_csv, topmost_shells,
 };
 use crate::background_shell::{
     BgShellHost, BgShellWatcher, BgShellWatcherOptions, OutputFileSample, OutputFiles, ProcessProbe,
@@ -77,12 +77,18 @@ impl World {
     }
 
     fn note(&self, mut call: Value) {
-        call.as_array_mut().unwrap().push(json!(self.clock.now_ms()));
+        call.as_array_mut()
+            .unwrap()
+            .push(json!(self.clock.now_ms()));
         self.calls.borrow_mut().push(call);
     }
 
     fn shells_of(&self, session_id: &str) -> Shells {
-        self.shells.borrow().get(session_id).cloned().unwrap_or_default()
+        self.shells
+            .borrow()
+            .get(session_id)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn drops(&self, name: &str, session_id: &str, shell_id: &str) {
@@ -160,7 +166,11 @@ impl BgShellHost for World {
         self.sample_of(shell_id).map(|_| shell_id.into())
     }
 
-    fn terminated_shells_in_transcript(&self, session_id: &str, shell_ids: &[String]) -> Vec<String> {
+    fn terminated_shells_in_transcript(
+        &self,
+        session_id: &str,
+        shell_ids: &[String],
+    ) -> Vec<String> {
         self.note(json!(["transcript", session_id, shell_ids]));
         let terminated: Vec<String> = self.fact("terminated");
         shell_ids
@@ -185,7 +195,11 @@ impl BgShellHost for World {
 
     fn on_natural_exit(&self, session_id: &str, exited_count: u32) {
         self.note(json!(["naturalExit", session_id, exited_count]));
-        self.shells.borrow_mut().get_mut(session_id).unwrap().unnamed -= exited_count;
+        self.shells
+            .borrow_mut()
+            .get_mut(session_id)
+            .unwrap()
+            .unnamed -= exited_count;
     }
 
     fn on_shell_pid_exited(&self, session_id: &str, shell_id: &str) {
@@ -250,7 +264,10 @@ fn bg_shell_watcher() {
                 }
                 "set" if step.text(0) == "shells" => *world.shells.borrow_mut() = step.argument(1),
                 "set" => {
-                    world.facts.borrow_mut().insert(step.text(0), step.argument(1));
+                    world
+                        .facts
+                        .borrow_mut()
+                        .insert(step.text(0), step.argument(1));
                 }
                 "registerSession" => watcher.register_session(&step.text(0)),
                 "unregisterSession" => watcher.unregister_session(&step.text(0)),
@@ -260,14 +277,20 @@ fn bg_shell_watcher() {
                     watcher.register_shell_pid(&step.text(0), &step.text(1), step.argument(2));
                 }
                 "noteBackgroundShellStarted" => {
-                    watcher.note_background_shell_started(&step.text(0), &step.text(1), step.argument(2));
+                    watcher.note_background_shell_started(
+                        &step.text(0),
+                        &step.text(1),
+                        step.argument(2),
+                    );
                 }
                 "dispose" => watcher.dispose(),
                 other => panic!("{other}"),
             }
             let calls = world.calls.take();
             for call in &calls {
-                *kinds.entry(call[0].as_str().unwrap().to_owned()).or_default() += 1;
+                *kinds
+                    .entry(call[0].as_str().unwrap().to_owned())
+                    .or_default() += 1;
             }
             answers.push(calls);
         }

@@ -30,7 +30,8 @@ impl RoutedCore for LocalCore {
     }
 
     fn attach_renderer_port(&self, renderer_id: u64, port: &Arc<dyn RendererPort>) {
-        self.core.attach_renderer_port(renderer_id, Arc::clone(port));
+        self.core
+            .attach_renderer_port(renderer_id, Arc::clone(port));
     }
 
     fn note_remote_activity(&self, session_id: &str, activity: &str) {

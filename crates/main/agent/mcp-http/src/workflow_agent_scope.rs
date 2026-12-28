@@ -20,12 +20,14 @@ pub const WORKFLOW_AGENT_PLANNING_TOOLS: [&str; 7] = [
 /// The tool that reads any workflow, and the agent's own when it names none.
 const OWN_WORKFLOW_READ: &str = "kangentic_get_workflow";
 const EXCLUDED_PREFIX: &str = "kangentic_browser_";
-const OWN_WORKFLOW_DESCRIPTION: &str = "Leave out: these tools act on the workflow you are planning.";
+const OWN_WORKFLOW_DESCRIPTION: &str =
+    "Leave out: these tools act on the workflow you are planning.";
 const OWN_WORKFLOW_READ_DESCRIPTION: &str = "The workflow's id, or its exact title (case-insensitive). Leave out to read the workflow you are planning.";
 
 #[must_use]
 pub fn workflow_agent_may_use(name: &str, is_read_only: bool) -> bool {
-    !name.starts_with(EXCLUDED_PREFIX) && (is_read_only || WORKFLOW_AGENT_PLANNING_TOOLS.contains(&name))
+    !name.starts_with(EXCLUDED_PREFIX)
+        && (is_read_only || WORKFLOW_AGENT_PLANNING_TOOLS.contains(&name))
 }
 
 fn with_workflow(arguments: ObjectSchema, description: &str) -> ObjectSchema {

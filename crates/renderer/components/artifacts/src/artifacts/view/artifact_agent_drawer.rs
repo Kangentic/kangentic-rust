@@ -60,8 +60,12 @@ pub fn use_drawer_may_hold_task_session(project_id: Option<&str>, task_id: &str)
         let Some((project_id, own)) = project_id.as_ref().zip(own) else {
             return false;
         };
-        let shown =
-            select_artifact_agent_session(&state.sessions, project_id, &task_id, design_agent.as_deref());
+        let shown = select_artifact_agent_session(
+            &state.sessions,
+            project_id,
+            &task_id,
+            design_agent.as_deref(),
+        );
         shown.is_some_and(|shown| shown.id == own.id)
     })
 }
@@ -125,10 +129,15 @@ fn use_runs_on(session: Option<&Session>, agent_name: Option<&str>) -> Vec<Strin
         let permissions = permissions.unwrap_or_else(default_permissions);
         without_aside(permission_label(&permissions, mode.as_str())).to_owned()
     });
-    [Some(agent_short_name(agent_name)), model, effort, permission]
-        .into_iter()
-        .filter_map(filled)
-        .collect()
+    [
+        Some(agent_short_name(agent_name)),
+        model,
+        effort,
+        permission,
+    ]
+    .into_iter()
+    .filter_map(filled)
+    .collect()
 }
 
 /// How long this turn has gone on. Another start is another clock.
@@ -226,7 +235,8 @@ pub fn ArtifactAgentDrawer(
     );
     let height = agent_drawer_height(drag_height().or(stored_height));
     use_effect_on(phase(), move |now| {
-        (*now == Phase::Closing).then(|| Timeout::new(CLOSE_FALLBACK_MS, move || phase.set(Phase::Closed)))
+        (*now == Phase::Closing)
+            .then(|| Timeout::new(CLOSE_FALLBACK_MS, move || phase.set(Phase::Closed)))
     });
     let Some(session) = session else {
         return rsx! {};
@@ -242,12 +252,17 @@ pub fn ArtifactAgentDrawer(
     let start_resize = {
         let (root, body, edge, app) = (root.clone(), body.clone(), edge.clone(), app.clone());
         move |event: MouseEvent| {
-            let Some(body) = body.get().and_then(|body| body.dyn_into::<HtmlElement>().ok()) else {
+            let Some(body) = body
+                .get()
+                .and_then(|body| body.dyn_into::<HtmlElement>().ok())
+            else {
                 return;
             };
             let start = press_point(&event).y;
             let view = root.get().and_then(|root| root.parent_element());
-            let view_height = view.map_or(f64::INFINITY, |view| view.get_bounding_client_rect().height());
+            let view_height = view.map_or(f64::INFINITY, |view| {
+                view.get_bounding_client_rect().height()
+            });
             let tallest = (view_height - VIEW_KEEPS_PX).max(AGENT_DRAWER_MIN_HEIGHT);
             let latest = Rc::new(Cell::new(height));
             resizing.set(true);
@@ -421,7 +436,9 @@ fn ArtifactAgentTerminal(terminal: AgentTerminal) -> Element {
         move |session_id| {
             sessions.set(|state| state.register_shell_pane_mount(session_id));
             let session_id = session_id.clone();
-            Subscription::new(move || drop(sessions.set(|state| state.release_shell_pane_mount(&session_id))))
+            Subscription::new(move || {
+                drop(sessions.set(|state| state.release_shell_pane_mount(&session_id)))
+            })
         }
     });
     let background = app.elsewhere.terminal_background();

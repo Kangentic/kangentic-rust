@@ -18,7 +18,9 @@ use crate::disk::{Disk, DiskFile};
 use crate::error::{ErrorKind, HostError, Result};
 use crate::host_paths::{AgentPaths, RemoteProjectLookup};
 use crate::remote_host_service::RemoteHostService;
-use crate::script_answer::{ScriptFailure, from_base64, line_value, read_answer, says, whole_number};
+use crate::script_answer::{
+    ScriptFailure, from_base64, line_value, read_answer, says, whole_number,
+};
 use crate::{blocking, lock};
 
 /// Three bytes make four of base64, so this many fit in one message to the host.
@@ -280,9 +282,14 @@ fn script_request(script: &str, args: &[&str]) -> HostCommandRequest {
 }
 
 /// The script's lines without their prefix. `what` finishes the sentence "The host could not".
-async fn ask(access: &dyn HostCommandAccess, request: HostCommandRequest, what: &str) -> Result<Vec<String>> {
+async fn ask(
+    access: &dyn HostCommandAccess,
+    request: HostCommandRequest,
+    what: &str,
+) -> Result<Vec<String>> {
     let result = access.run_command(request).await.map_err(|error| {
-        transfer_error(format!("The host could not be reached to {what}: {error}")).with_cause(error)
+        transfer_error(format!("The host could not be reached to {what}: {error}"))
+            .with_cause(error)
     })?;
     let answer = read_answer(result);
     let message = match answer.failure {
@@ -302,14 +309,16 @@ fn refuse_if_refused(lines: &[String], host_path: &str, within: Option<&str>) ->
     if !says(lines, "refused") {
         return Ok(());
     }
-    Err(transfer_error(match within.filter(|within| !within.is_empty()) {
-        Some(within) => format!(
-            "The host refused {host_path}: it is not a plain file inside {within}, so Kangentic did not touch it."
-        ),
-        None => format!(
-            "{host_path} is not a plain file beneath this host's home folder, so Kangentic did not touch it. Copy it into your working folder and use that path."
-        ),
-    }))
+    Err(transfer_error(
+        match within.filter(|within| !within.is_empty()) {
+            Some(within) => format!(
+                "The host refused {host_path}: it is not a plain file inside {within}, so Kangentic did not touch it."
+            ),
+            None => format!(
+                "{host_path} is not a plain file beneath this host's home folder, so Kangentic did not touch it. Copy it into your working folder and use that path."
+            ),
+        },
+    ))
 }
 
 fn size_line(lines: &[String], host_path: &str) -> Result<u64> {
@@ -323,7 +332,9 @@ fn changed_while_read(host_path: &str) -> HostError {
 }
 
 fn sent_too_little(host_path: &str) -> HostError {
-    transfer_error(format!("The host sent less of {host_path} than it said it held."))
+    transfer_error(format!(
+        "The host sent less of {host_path} than it said it held."
+    ))
 }
 
 fn sent_bytes(lines: &[String]) -> Vec<u8> {
@@ -544,7 +555,9 @@ impl Source<'_> {
                 *file = Some(open);
                 let chunk = read.map_err(|error| HostError::open_file(&error, "read"))?;
                 if chunk.len() as u64 != length {
-                    return Err(transfer_error(format!("{path} changed while it was being sent.")));
+                    return Err(transfer_error(format!(
+                        "{path} changed while it was being sent."
+                    )));
                 }
                 Ok(chunk)
             }
@@ -561,7 +574,16 @@ pub async fn write_host_bytes(
     within: Option<&str>,
 ) -> Result<()> {
     let total = bytes.len() as u64;
-    write_host_chunks(access, host_path, total, Source::Bytes(bytes), stop, within, None).await
+    write_host_chunks(
+        access,
+        host_path,
+        total,
+        Source::Bytes(bytes),
+        stop,
+        within,
+        None,
+    )
+    .await
 }
 
 /// Sends a file of this computer in chunks, so it is never whole in memory. Gives its size.
@@ -602,7 +624,9 @@ async fn write_host_chunks(
     let check_stop = || match stop.and_then(|stop| stop()) {
         None => Ok(()),
         Some(reason) if reason.kind == ErrorKind::Refusal => Err(reason),
-        Some(_) => Err(transfer_error(format!("Copying {host_path} ran out of time."))),
+        Some(_) => Err(transfer_error(format!(
+            "Copying {host_path} ran out of time."
+        ))),
     };
     check_stop()?;
     let (id, size) = (transfer_id(), total.to_string());

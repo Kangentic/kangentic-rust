@@ -21,7 +21,8 @@ pub trait ProjectPaths {
 }
 
 /// The answer, for everyone who asked while it was on its way.
-pub type ProbeAnswer = Shared<LocalBoxFuture<'static, Result<Rc<ProjectPathProbe>, Rc<CaughtError>>>>;
+pub type ProbeAnswer =
+    Shared<LocalBoxFuture<'static, Result<Rc<ProjectPathProbe>, Rc<CaughtError>>>>;
 
 struct CachedProbe {
     probe: Rc<ProjectPathProbe>,
@@ -41,7 +42,11 @@ impl ProjectProbes {
     /// The page has one of these. `spawn` ends an ask that nobody waits for any more, so its answer is kept and
     /// the next one asks again after a failure.
     #[must_use]
-    pub fn new(paths: Rc<dyn ProjectPaths>, clock: Rc<dyn Clock>, spawn: Rc<dyn Spawn>) -> Rc<Self> {
+    pub fn new(
+        paths: Rc<dyn ProjectPaths>,
+        clock: Rc<dyn Clock>,
+        spawn: Rc<dyn Spawn>,
+    ) -> Rc<Self> {
         Rc::new(Self {
             paths,
             clock,
@@ -87,7 +92,9 @@ impl ProjectProbes {
                 probe: Rc::clone(probe),
                 fetched_at_ms: self.clock.now(),
             };
-            self.cached.borrow_mut().insert(project_path.to_owned(), cached);
+            self.cached
+                .borrow_mut()
+                .insert(project_path.to_owned(), cached);
         }
         let mut in_flight = self.in_flight.borrow_mut();
         if in_flight

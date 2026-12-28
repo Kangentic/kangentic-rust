@@ -69,7 +69,13 @@ mod tests {
                 "un \u{e9}t\u{e9} \u{1f600}\r\n",
                 |path| {
                     seen = std::fs::read_to_string(path).unwrap();
-                    async move { if fails { Err(io::Error::other("no")) } else { Ok(1) } }
+                    async move {
+                        if fails {
+                            Err(io::Error::other("no"))
+                        } else {
+                            Ok(1)
+                        }
+                    }
                 },
             )
             .await;

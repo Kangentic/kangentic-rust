@@ -20,8 +20,8 @@ use html5ever::buffer_queue::BufferQueue;
 use html5ever::interface::tree_builder::{ElementFlags, Tracer, TreeSink};
 use html5ever::tokenizer::states::{RawKind, State};
 use html5ever::tokenizer::{
-    CharacterTokens, CommentToken, DoctypeToken, EOFToken, EndTag, StartTag, Tag, TagKind, TagToken, Token,
-    TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
+    CharacterTokens, CommentToken, DoctypeToken, EOFToken, EndTag, StartTag, Tag, TagKind,
+    TagToken, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
 };
 use html5ever::tree_builder::{TreeBuilder, TreeBuilderOpts};
 use html5ever::{Attribute, LocalName, QualName, TokenizerResult, local_name, ns};
@@ -150,8 +150,8 @@ impl Parser {
 }
 
 const VOID_ELEMENTS: &[&str] = &[
-    "area", "base", "basefont", "bgsound", "br", "col", "command", "embed", "frame", "hr", "image", "img",
-    "input", "keygen", "link", "meta", "param", "source", "track", "wbr",
+    "area", "base", "basefont", "bgsound", "br", "col", "command", "embed", "frame", "hr", "image",
+    "img", "input", "keygen", "link", "meta", "param", "source", "track", "wbr",
 ];
 
 const fn tag(kind: TagKind, name: LocalName, attrs: Vec<Attribute>) -> Token {
@@ -183,7 +183,9 @@ impl TokenSink for Tokens {
         self.0.process(token);
         match self.0.content.get() {
             Content::Markup => TokenSinkResult::Continue,
-            Content::RawText(kind) if self.0.has_just_opened.take() => TokenSinkResult::RawData(kind),
+            Content::RawText(kind) if self.0.has_just_opened.take() => {
+                TokenSinkResult::RawData(kind)
+            }
             Content::Plaintext if self.0.has_just_opened.take() => TokenSinkResult::Plaintext,
             Content::RawText(_) | Content::Plaintext => TokenSinkResult::Continue,
         }
@@ -267,7 +269,8 @@ impl Builder {
             | (Content::RawText(_), CommentToken(_)) => {}
             (_, CharacterTokens(text)) => {
                 // html5ever drops the line break itself when nothing came between.
-                let drops = self.drops_line_break.take() == DropsLineBreak::Later && text.starts_with('\n');
+                let drops =
+                    self.drops_line_break.take() == DropsLineBreak::Later && text.starts_with('\n');
                 let text = if drops {
                     text.subtendril(1, text.len32() - 1)
                 } else {
@@ -337,8 +340,9 @@ impl Builder {
 
     /// parse5's `inForeignNode`: in SVG or MathML, and not where HTML may start again.
     fn is_in_foreign_element(&self) -> bool {
-        self.current_element()
-            .is_some_and(|current| current.name.ns != ns!(html) && !self.tree.sink.takes_html(&current))
+        self.current_element().is_some_and(|current| {
+            current.name.ns != ns!(html) && !self.tree.sink.takes_html(&current)
+        })
     }
 
     /// What parse5's "in select" and "in select in table" modes do with a tag.
@@ -367,7 +371,8 @@ impl Builder {
         let is_table_tag = is_table_tag(&tag.name);
         if is_table_tag && around().next().is_some() {
             let is_open = || {
-                around().find(|name| **name == tag.name || **name == local_name!("table")) == Some(&tag.name)
+                around().find(|name| **name == tag.name || **name == local_name!("table"))
+                    == Some(&tag.name)
             };
             return if tag.kind == StartTag || is_open() {
                 InSelect::CloseFirst
@@ -423,8 +428,9 @@ impl Tracer for OpenElements {
     /// table part, a `select` or a `template`, other than the context.
     fn trace_handle(&self, handle: &Handle) {
         let QualName { ns, local, .. } = &*handle.name;
-        let matters =
-            *local == local_name!("select") || *local == local_name!("template") || is_table_tag(local);
+        let matters = *local == local_name!("select")
+            || *local == local_name!("template")
+            || is_table_tag(local);
         if handle.id != CONTEXT && *ns == ns!(html) && matters {
             self.0.borrow_mut().push(local.clone());
         }
@@ -451,8 +457,12 @@ fn to_nodes(nodes: &[Slot], children: &[usize], depth: usize) -> Result<Vec<Node
     for child in children.iter().filter_map(|&child| nodes.get(child)) {
         result.push(match &child.kind {
             Kind::Text(value) => Node::text(value),
-            Kind::Comment(value) => Node::Comment { value: value.clone() },
-            Kind::Element { name, attributes, .. } => {
+            Kind::Comment(value) => Node::Comment {
+                value: value.clone(),
+            },
+            Kind::Element {
+                name, attributes, ..
+            } => {
                 let children = to_nodes(nodes, &child.children, depth + 1)?;
                 to_element(name, attributes, children)?
             }
@@ -465,7 +475,11 @@ fn to_nodes(nodes: &[Slot], children: &[usize], depth: usize) -> Result<Vec<Node
 /// What `hastscript` makes of a parsed element.
 ///
 /// A `template` keeps its contents to itself. Nothing after this step looks there, so they are gone.
-fn to_element(name: &QualName, attributes: &[Attribute], children: Vec<Node>) -> Result<Node, PipelineError> {
+fn to_element(
+    name: &QualName,
+    attributes: &[Attribute],
+    children: Vec<Node>,
+) -> Result<Node, PipelineError> {
     let space = if name.ns == ns!(svg) {
         Space::Svg
     } else {
@@ -496,7 +510,10 @@ fn parse_selector(selector: &str) -> (&str, Properties) {
     let mut tag_name = None;
     let mut previous = None;
     for part in selector.split_inclusive(['#', '.']) {
-        let next = part.chars().next_back().filter(|last| matches!(last, '#' | '.'));
+        let next = part
+            .chars()
+            .next_back()
+            .filter(|last| matches!(last, '#' | '.'));
         let value = part.strip_suffix(['#', '.']).unwrap_or(part);
         if !value.is_empty() {
             match previous {

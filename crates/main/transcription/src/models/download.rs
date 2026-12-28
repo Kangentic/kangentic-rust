@@ -130,10 +130,9 @@ impl Downloader {
                 }
                 match outcome {
                     Some(outcome) => break outcome?,
-                    None => state
-                        .changed()
-                        .await
-                        .map_err(|_| NodeError::plain(format!("The download of {} stopped", file.url)))?,
+                    None => state.changed().await.map_err(|_| {
+                        NodeError::plain(format!("The download of {} stopped", file.url))
+                    })?,
                 }
             }
         }
@@ -189,7 +188,10 @@ impl Downloader {
                 Err(failure) => {
                     // The original clears an older download's part here, but not for an address it
                     // cannot use.
-                    if !matches!(failure.code, Some("ERR_INVALID_URL" | "ERR_INVALID_PROTOCOL")) {
+                    if !matches!(
+                        failure.code,
+                        Some("ERR_INVALID_URL" | "ERR_INVALID_PROTOCOL")
+                    ) {
                         self.remove_part(target).await?;
                     }
                     return Err(failure);
@@ -202,7 +204,9 @@ impl Downloader {
                     ..
                 } if !location.is_empty() => {
                     if redirects_left == 0 {
-                        return Err(NodeError::plain(format!("Too many redirects downloading {url}")));
+                        return Err(NodeError::plain(format!(
+                            "Too many redirects downloading {url}"
+                        )));
                     }
                     redirects_left -= 1;
                     // The original has no answer to an address it cannot read: the error ended the app.

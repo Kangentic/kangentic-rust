@@ -68,7 +68,9 @@ fn main() {
     speed.case_from(
         "decide what 20 agents do by 400 events",
         || {
-            let given = turns.iter().map(|turn| (turn.id.as_str(), turn.events.clone()));
+            let given = turns
+                .iter()
+                .map(|turn| (turn.id.as_str(), turn.events.clone()));
             given.collect::<Vec<_>>()
         },
         |given| {

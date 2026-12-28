@@ -386,7 +386,11 @@ impl Terminal {
     }
 
     /// Takes output of the program in. `done` runs once all of it was. Fails when 50 MB wait already.
-    pub fn write(&self, text: impl Into<String>, done: Option<Box<dyn FnOnce()>>) -> Result<(), Error> {
+    pub fn write(
+        &self,
+        text: impl Into<String>,
+        done: Option<Box<dyn FnOnce()>>,
+    ) -> Result<(), Error> {
         let inner = &self.0;
         let text = text.into();
         if inner.is_closed.get() {
@@ -398,10 +402,11 @@ impl Terminal {
         inner
             .waiting_length
             .set(inner.waiting_length.get() + length_of(&text));
-        inner
-            .waiting
-            .borrow_mut()
-            .push_back(Output { text, start: 0, done });
+        inner.waiting.borrow_mut().push_back(Output {
+            text,
+            start: 0,
+            done,
+        });
         if inner.is_queued.replace(true) {
             return Ok(());
         }
@@ -806,7 +811,9 @@ impl Inner {
     fn show_link(&self, is_on: bool) {
         let classes = self.elements.screen.class_list();
         // Only a bad class name makes it fail.
-        classes.toggle_with_force("xterm-cursor-pointer", is_on).ok();
+        classes
+            .toggle_with_force("xterm-cursor-pointer", is_on)
+            .ok();
     }
 
     fn show_theme(&self) {

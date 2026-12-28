@@ -89,7 +89,8 @@ impl browser::OnAgentInput {
     #[must_use]
     pub fn armed(&self) -> Option<own::AgentInputArmed> {
         let web_contents_id: Number = self.web_contents_id;
-        self.active.then_some(own::AgentInputArmed { web_contents_id })
+        self.active
+            .then_some(own::AgentInputArmed { web_contents_id })
     }
 }
 
@@ -236,7 +237,8 @@ mod tests {
         }
 
         let file = format!("{}/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
-        let recording: Recording = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let recording: Recording =
+            serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
         let cases = recording
             .cases
             .into_iter()
@@ -331,7 +333,11 @@ mod tests {
             // A key of a JSON object is text, and this one is always a whole number.
             ("backlog.remapPriorities", "mapping", "IndexMap<i64,Number>"),
             // The preload fills in `manual`.
-            ("updater.checkForUpdate", "reason", "UpdaterCheckForUpdateReason"),
+            (
+                "updater.checkForUpdate",
+                "reason",
+                "UpdaterCheckForUpdateReason",
+            ),
         ];
 
         let written = written();
@@ -341,8 +347,11 @@ mod tests {
             let Some(one) = written.get(method.as_str()) else {
                 continue;
             };
-            let mut takes: Vec<Parameter> = serde_json::from_value(output["takes"].clone()).unwrap();
-            if method.starts_with("popOut.") && takes.get(1).is_some_and(|second| second.name == "params") {
+            let mut takes: Vec<Parameter> =
+                serde_json::from_value(output["takes"].clone()).unwrap();
+            if method.starts_with("popOut.")
+                && takes.get(1).is_some_and(|second| second.name == "params")
+            {
                 takes.remove(0);
                 takes[0] = Parameter {
                     name: "descriptor".to_owned(),
@@ -359,7 +368,11 @@ mod tests {
                 assert_eq!(one.gives, Some("ScrollbackReply"));
                 continue;
             }
-            let names: Vec<_> = one.takes.iter().map(|(name, _)| in_camel_case(name)).collect();
+            let names: Vec<_> = one
+                .takes
+                .iter()
+                .map(|(name, _)| in_camel_case(name))
+                .collect();
             assert_eq!(
                 names,
                 takes.iter().map(|one| one.name.clone()).collect::<Vec<_>>(),
@@ -376,7 +389,12 @@ mod tests {
                 }
                 match rust_type(&parameter.r#type) {
                     Some(named) if parameter.optional && !named.starts_with("Option<") => {
-                        assert_eq!(written, format!("Option<{named}>"), "{method} {}", parameter.name);
+                        assert_eq!(
+                            written,
+                            format!("Option<{named}>"),
+                            "{method} {}",
+                            parameter.name
+                        );
                         compared += 1;
                     }
                     Some(named) => {
@@ -384,7 +402,11 @@ mod tests {
                         compared += 1;
                     }
                     None => {
-                        assert_eq!(parameter.optional, written.starts_with("Option<"), "{method}");
+                        assert_eq!(
+                            parameter.optional,
+                            written.starts_with("Option<"),
+                            "{method}"
+                        );
                         named_here += 1;
                     }
                 }
@@ -420,7 +442,12 @@ mod tests {
         channels.dedup();
         assert_eq!(channels.len(), shapes.len(), "a channel has two pushes");
 
-        let shape = |channel| shapes.iter().find(|shape| shape.channel == channel).unwrap();
+        let shape = |channel| {
+            shapes
+                .iter()
+                .find(|shape| shape.channel == channel)
+                .unwrap()
+        };
         let moved = shape(tasks::OnAutoMoved::CHANNEL);
         assert_eq!(moved.method, "tasks.onAutoMoved");
         let params = moved.params(&[json!("task-1"), json!("lane-2"), json!("Title")]);
@@ -496,6 +523,9 @@ mod tests {
             text,
             r#"{"taskId":"task-1","targetSwimlaneId":"lane-2","taskTitle":"Title","projectId":null}"#
         );
-        assert_eq!(serde_json::from_str::<tasks::OnAutoMoved>(&text).unwrap(), moved);
+        assert_eq!(
+            serde_json::from_str::<tasks::OnAutoMoved>(&text).unwrap(),
+            moved
+        );
     }
 }

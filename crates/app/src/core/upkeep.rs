@@ -76,7 +76,9 @@ impl UpkeepSide {
     pub fn look_at_windows(&self) {
         let windows = Rc::clone(&self.windows);
         self.manager
-            .set_task_window_lookup(move |project_id, task_id| windows.is_open(project_id, task_id));
+            .set_task_window_lookup(move |project_id, task_id| {
+                windows.is_open(project_id, task_id)
+            });
     }
 
     /// What it gives back stops it.
@@ -104,11 +106,14 @@ impl UpkeepSide {
     /// `McpConnectionWatch.start`. What it gives back is its `dispose`.
     pub fn check_connections(&self, server: &McpServerMessages) -> impl FnOnce() + use<> {
         let server = server.clone();
-        let heard = self.manager.events().on(EventKind::FirstOutput, move |event| {
-            if let ManagerEvent::FirstOutput { session_id } = event {
-                server.first_output(session_id);
-            }
-        });
+        let heard = self
+            .manager
+            .events()
+            .on(EventKind::FirstOutput, move |event| {
+                if let ManagerEvent::FirstOutput { session_id } = event {
+                    server.first_output(session_id);
+                }
+            });
         move || drop(heard)
     }
 

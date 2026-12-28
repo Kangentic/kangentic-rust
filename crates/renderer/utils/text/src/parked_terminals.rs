@@ -59,6 +59,9 @@ impl ParkedTerminals {
         let mut by_session = self.reveal_listeners.borrow_mut();
         // A session nobody listens for any more leaves with the next one that joins.
         by_session.retain(|_, listeners| !listeners.is_empty());
-        by_session.entry(session_id.to_owned()).or_default().add(listener)
+        by_session
+            .entry(session_id.to_owned())
+            .or_default()
+            .add(listener)
     }
 }

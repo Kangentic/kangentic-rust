@@ -117,7 +117,11 @@ impl Inner {
             ),
         };
         let opening = if cli_runs_through_shell(&command.cli_path, machine.platform) {
-            let args: Vec<String> = command.args.iter().map(|arg| quote_for_cmd_shell(arg)).collect();
+            let args: Vec<String> = command
+                .args
+                .iter()
+                .map(|arg| quote_for_cmd_shell(arg))
+                .collect();
             let line = format!(
                 r#"/d /s /c "{} {}""#,
                 quote_cmd_executable(&command.cli_path),
@@ -229,7 +233,11 @@ impl fmt::Debug for AccountLoginRunner {
 
 impl AccountLoginRunner {
     #[must_use]
-    pub fn new(listener: Arc<dyn AccountLoginListener>, machine: LoginMachine, runtime: Handle) -> Self {
+    pub fn new(
+        listener: Arc<dyn AccountLoginListener>,
+        machine: LoginMachine,
+        runtime: Handle,
+    ) -> Self {
         Self(Arc::new(Inner {
             listener,
             machine,
@@ -260,12 +268,13 @@ impl AccountLoginRunner {
         }
         let (inner, id) = (Arc::clone(&self.0), account_id.to_owned());
         // It cannot end before the start is stored below, because it takes the same lock then.
-        let started = begin(
-            &self.0.runtime,
-            async move { inner.spawn_login(id, &command).await },
-        )
+        let started = begin(&self.0.runtime, async move {
+            inner.spawn_login(id, &command).await
+        })
         .shared();
-        state.starting.insert(account_id.to_owned(), started.clone());
+        state
+            .starting
+            .insert(account_id.to_owned(), started.clone());
         started
     }
 

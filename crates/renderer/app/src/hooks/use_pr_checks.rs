@@ -9,7 +9,9 @@ use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared as SharedAnswer};
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::tasks::ListPrChecks;
-use kangentic_shared_types::{Number, OrUnknown, PRCheckStatus, PRChecks, PRMergeReadiness, PRState, Task};
+use kangentic_shared_types::{
+    Number, OrUnknown, PRCheckStatus, PRChecks, PRMergeReadiness, PRState, Task,
+};
 use kangentic_ui_hooks::reactive::{Live, use_effect_with, use_live};
 use kangentic_ui_stores_board::{Subscription, start};
 
@@ -94,7 +96,9 @@ pub fn task_has_checkable_pr(task: Option<&Task>) -> bool {
             task.pr_state,
             Some(OrUnknown::Known(PRState::Open | PRState::Draft))
         );
-        task.pr_url.as_ref().is_some_and(|url| !url.is_empty()) && task.pr_number.is_some() && is_open
+        task.pr_url.as_ref().is_some_and(|url| !url.is_empty())
+            && task.pr_number.is_some()
+            && is_open
     })
 }
 
@@ -104,7 +108,8 @@ pub fn pr_fix_count(task: Option<&Task>, checks: Option<&PRChecks>) -> usize {
     let Some(task) = task.filter(|task| task_has_checkable_pr(Some(task))) else {
         return 0;
     };
-    let conflicts = task.pr_merge_readiness == Some(OrUnknown::Known(PRMergeReadiness::Conflicting));
+    let conflicts =
+        task.pr_merge_readiness == Some(OrUnknown::Known(PRMergeReadiness::Conflicting));
     let failed = checks.map_or(0, |checks| count_of(checks, PRCheckStatus::Failed));
     failed + usize::from(conflicts)
 }
@@ -180,7 +185,10 @@ pub fn use_pr_checks(task: Option<&Task>, project_id: Option<&str>) -> PrChecksS
         let project = project_id.unwrap_or_default();
         let answer_key = format!("{project}\0{}\0{number}", task.id);
         let state = task.pr_state.as_ref().map_or("", OrUnknown::as_str);
-        let readiness = task.pr_merge_readiness.as_ref().map_or("", OrUnknown::as_str);
+        let readiness = task
+            .pr_merge_readiness
+            .as_ref()
+            .map_or("", OrUnknown::as_str);
         Subject {
             task_id: task.id.clone(),
             project_id: project_id.map(str::to_owned),
@@ -208,7 +216,8 @@ pub fn use_pr_checks(task: Option<&Task>, project_id: Option<&str>) -> PrChecksS
     let refresh = use_callback(move |()| {
         force_token.set(|token| token.0 += 1);
     });
-    let current = use_live(&answer).filter(|(key, _)| subject.is_some_and(|of| of.answer_key == *key));
+    let current =
+        use_live(&answer).filter(|(key, _)| subject.is_some_and(|of| of.answer_key == *key));
     PrChecksState {
         checks: current.and_then(|(_, checks)| checks),
         refresh,

@@ -5,7 +5,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jiff::tz::TimeZone;
 use kangentic_shared_types::{
-    ExternalIssue, ExternalIssueStateCategory, ExternalSource, ImportFetchInput, ImportFetchResult, Number,
+    ExternalIssue, ExternalIssueStateCategory, ExternalSource, ImportFetchInput, ImportFetchResult,
+    Number,
 };
 
 use super::parse_output::{ScriptImportItem, parse_script_output};
@@ -16,7 +17,8 @@ use crate::error::BoardError;
 use crate::js::{to_iso_string, trim};
 use crate::outside::Clock;
 use crate::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported, look_up_imported,
+    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    look_up_imported,
 };
 use crate::shared::recent::Recent;
 use crate::shared::source_store::SourceUrlParser;
@@ -70,11 +72,16 @@ async fn run(
             format!("Script exited with code {code}.{space}{reason}")
         }
         ScriptRun::TimedOut => {
-            format!("The script did not finish within {} s.", TIME_LIMIT.as_secs())
+            format!(
+                "The script did not finish within {} s.",
+                TIME_LIMIT.as_secs()
+            )
         }
         ScriptRun::Refused(refusal) => refusal,
         ScriptRun::NotStarted(error) => {
-            return Err(BoardError::Other(format!("The script could not start: {error}")));
+            return Err(BoardError::Other(format!(
+                "The script could not start: {error}"
+            )));
         }
     };
     Err(BoardError::Refusal(refusal))
@@ -83,7 +90,11 @@ async fn run(
 impl ImportScriptAdapter {
     /// An adapter over these programs and hosts.
     #[must_use]
-    pub fn new(local: Arc<dyn LocalScripts>, hosts: Arc<dyn ScriptHosts>, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(
+        local: Arc<dyn LocalScripts>,
+        hosts: Arc<dyn ScriptHosts>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         Self {
             local,
             hosts,
@@ -114,7 +125,12 @@ impl ImportScriptAdapter {
         }
     }
 
-    fn to_issue(&self, item: &ScriptImportItem, fetched_at: &str, already_imported: bool) -> ExternalIssue {
+    fn to_issue(
+        &self,
+        item: &ScriptImportItem,
+        fetched_at: &str,
+        already_imported: bool,
+    ) -> ExternalIssue {
         ExternalIssue {
             external_id: item.id.clone(),
             external_source: self.id().into(),
@@ -131,7 +147,10 @@ impl ImportScriptAdapter {
             due_date: None,
             state_order: None,
             created_at: item.updated_at.clone().unwrap_or_default(),
-            updated_at: item.updated_at.clone().unwrap_or_else(|| fetched_at.to_owned()),
+            updated_at: item
+                .updated_at
+                .clone()
+                .unwrap_or_else(|| fetched_at.to_owned()),
             already_imported,
             attachment_count: Number::ZERO,
             file_attachments: None,
@@ -153,7 +172,10 @@ impl BoardAdapter for ImportScriptAdapter {
         "terminal"
     }
 
-    async fn check_prerequisites(&self, _repository: Option<&str>) -> Result<PrerequisiteResult, BoardError> {
+    async fn check_prerequisites(
+        &self,
+        _repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError> {
         Ok(PrerequisiteResult {
             cli_ok: true,
             auth_ok: true,

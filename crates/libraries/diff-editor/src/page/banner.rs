@@ -21,7 +21,11 @@ pub(super) struct Bannering {
 impl Bannering {
     /// How much of the height of a text its bar takes.
     pub(super) fn height(&self) -> i64 {
-        if self.banner.shown().is_some() { HEIGHT } else { 0 }
+        if self.banner.shown().is_some() {
+            HEIGHT
+        } else {
+            0
+        }
     }
 }
 
@@ -64,24 +68,30 @@ impl State {
         outer.element.prepend_with_node_1(&node.element)?;
         let itself = Weak::clone(&self.itself);
         let mut listeners = vec![
-            Listener::new(&node.element, "click", Order::Usual, move |event: &MouseEvent| {
-                if is_on(event, ".action-item") {
-                    stop(event);
-                    act(&itself, move |state| {
-                        state.bannering[at(side)].banner.close();
-                        state.show_banner(side)
-                    });
-                } else if is_on(event, ".monaco-link") {
-                    // It changes a setting that no editor reads, so the bar stays and so do its characters. Kept.
-                    stop(event);
-                }
-            })?,
+            Listener::new(
+                &node.element,
+                "click",
+                Order::Usual,
+                move |event: &MouseEvent| {
+                    if is_on(event, ".action-item") {
+                        stop(event);
+                        act(&itself, move |state| {
+                            state.bannering[at(side)].banner.close();
+                            state.show_banner(side)
+                        });
+                    } else if is_on(event, ".monaco-link") {
+                        // It changes a setting that no editor reads, so the bar stays and so do its characters. Kept.
+                        stop(event);
+                    }
+                },
+            )?,
             Listener::new(
                 &node.element,
                 "keydown",
                 Order::Usual,
                 move |event: &KeyboardEvent| {
-                    if is_on(event, ".monaco-link") && matches!(event.key().as_str(), "Enter" | " ") {
+                    if is_on(event, ".monaco-link") && matches!(event.key().as_str(), "Enter" | " ")
+                    {
                         stop(event);
                     }
                 },

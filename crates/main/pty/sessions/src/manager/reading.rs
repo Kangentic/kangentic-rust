@@ -20,8 +20,8 @@ use kangentic_shared_domain::sessions::{
     find_live_command_terminal_session, is_command_terminal_session, is_shell_pane_session,
 };
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, HistoryViewOpenResult, Number, PerToolStat, Session, SessionEvent,
-    SessionStatus, SessionUsage, StoredCliTarget,
+    ActivityReason, ActivityState, HistoryViewOpenResult, Number, PerToolStat, Session,
+    SessionEvent, SessionStatus, SessionUsage, StoredCliTarget,
 };
 use kangentic_usage_stats::merge_tool_breakdowns;
 use serde::Serialize;
@@ -29,7 +29,9 @@ use serde::Serialize;
 use super::SessionManager;
 use super::launches::is_on_ssh_host;
 use crate::events::ManagerEvent;
-use crate::registry::{ManagedSession, ManagedSessionSummary, SessionRegistry, filter_cache_by_project};
+use crate::registry::{
+    ManagedSession, ManagedSessionSummary, SessionRegistry, filter_cache_by_project,
+};
 use crate::reports::launch::OutputUnreadable;
 use crate::reports::launch::facts::ended_on_its_own;
 
@@ -141,7 +143,9 @@ impl SessionManager {
     #[must_use]
     pub fn seed_frame(&self, session_id: &str, scrollback_lines: Option<u32>) -> Asked<SeedFrame> {
         let settle = self.has_terminal(session_id);
-        self.parts.host.seed_frame(session_id, settle, scrollback_lines)
+        self.parts
+            .host
+            .seed_frame(session_id, settle, scrollback_lines)
     }
 
     /// `getRawScrollback(sessionId, { tailChars })`
@@ -208,7 +212,9 @@ impl SessionManager {
         Box::pin(async move {
             let pipeline = diagnostics.await?.pipeline;
             let stats_of = |session: Rc<ManagedSession>| {
-                let buffer = pipeline.iter().rfind(|entry| entry.session_id == session.id);
+                let buffer = pipeline
+                    .iter()
+                    .rfind(|entry| entry.session_id == session.id);
                 SessionPipelineStats {
                     session_id: session.id.clone(),
                     task_id: session.task_id.clone(),
@@ -220,7 +226,12 @@ impl SessionManager {
                     in_flight_bytes: buffer.map_or(0, |buffer| buffer.in_flight_bytes),
                 }
             };
-            Ok(manager.registry.values().into_iter().map(stats_of).collect())
+            Ok(manager
+                .registry
+                .values()
+                .into_iter()
+                .map(stats_of)
+                .collect())
         })
     }
 
@@ -230,7 +241,9 @@ impl SessionManager {
         Box::pin(async move {
             let dimensions = diagnostics.await?.dimensions;
             let row_of = |session: Rc<ManagedSession>| {
-                let buffer = dimensions.iter().rfind(|entry| entry.session_id == session.id);
+                let buffer = dimensions
+                    .iter()
+                    .rfind(|entry| entry.session_id == session.id);
                 let pty = session.pty.borrow().clone();
                 let desktop = manager.last_desktop_grid(&session.id);
                 let pending = manager.pending_resizes.borrow().get(&session.id).copied();
@@ -247,7 +260,8 @@ impl SessionManager {
                     pending_resize_cols: pending.map(|grid| grid.cols),
                     pending_resize_rows: pending.map(|grid| grid.rows),
                     pending_repaint_at: buffer.and_then(|buffer| buffer.pending_repaint_at),
-                    pending_repaint_stacked: buffer.is_some_and(|buffer| buffer.pending_repaint_stacked),
+                    pending_repaint_stacked: buffer
+                        .is_some_and(|buffer| buffer.pending_repaint_stacked),
                     in_alt_screen: buffer.is_some_and(|buffer| buffer.in_alt_screen),
                     geometry_changed_at_ring_index: buffer
                         .and_then(|buffer| buffer.geometry_changed_at_ring_index),
@@ -321,7 +335,10 @@ impl SessionManager {
             .as_ref()
             .is_some_and(|label| !label.is_empty());
         let label = js::trim(label);
-        if has_label || session.command_terminal_named_by_user.get() == Some(true) || label.is_empty() {
+        if has_label
+            || session.command_terminal_named_by_user.get() == Some(true)
+            || label.is_empty()
+        {
             return false;
         }
         *session.command_terminal_label.borrow_mut() = Some(label.to_owned());
@@ -330,11 +347,17 @@ impl SessionManager {
     }
 
     /// `renameCommandTerminal(sessionId, name)`: whether the name is another one now.
-    pub fn rename_command_terminal(&self, session_id: &str, name: Option<&str>, locale: Locale) -> bool {
+    pub fn rename_command_terminal(
+        &self,
+        session_id: &str,
+        name: Option<&str>,
+        locale: Locale,
+    ) -> bool {
         let Some(session) = self.command_terminal(session_id) else {
             return false;
         };
-        let label = normalize_command_terminal_name(name, session.command_terminal_slot.as_deref(), locale);
+        let label =
+            normalize_command_terminal_name(name, session.command_terminal_slot.as_deref(), locale);
         let changed = *session.command_terminal_label.borrow() != label;
         if !changed && session.command_terminal_named_by_user.get() == Some(true) {
             return false;
@@ -348,14 +371,19 @@ impl SessionManager {
     /// `setCommandTerminalBranch(sessionId, branch)`. Nobody is told.
     pub fn set_command_terminal_branch(&self, session_id: &str, branch: &str) {
         let branch = js::trim(branch);
-        if let Some(session) = self.command_terminal(session_id).filter(|_| !branch.is_empty()) {
+        if let Some(session) = self
+            .command_terminal(session_id)
+            .filter(|_| !branch.is_empty())
+        {
             *session.command_terminal_branch.borrow_mut() = Some(branch.to_owned());
         }
     }
 
     #[must_use]
     pub fn command_terminal_slot(&self, session_id: &str) -> Option<String> {
-        self.command_terminal(session_id)?.command_terminal_slot.clone()
+        self.command_terminal(session_id)?
+            .command_terminal_slot
+            .clone()
     }
 
     #[must_use]
@@ -427,7 +455,11 @@ impl SessionManager {
 
     /// One of the caches above, for one project.
     #[must_use]
-    pub fn of_project<T>(&self, cache: IndexMap<String, T>, project_id: &str) -> IndexMap<String, T> {
+    pub fn of_project<T>(
+        &self,
+        cache: IndexMap<String, T>,
+        project_id: &str,
+    ) -> IndexMap<String, T> {
         filter_cache_by_project(
             cache,
             |session_id| self.registry.session_project_id(session_id),
@@ -453,7 +485,10 @@ impl SessionManager {
         let standing = stop.filter(|stop| *stop != TaskStop::Turn || !is_working);
         match standing {
             None => self.stopped_tasks.borrow_mut().remove(task_id),
-            Some(stop) => self.stopped_tasks.borrow_mut().insert(task_id.to_owned(), stop),
+            Some(stop) => self
+                .stopped_tasks
+                .borrow_mut()
+                .insert(task_id.to_owned(), stop),
         };
         if was_stopped == standing.is_some() {
             return;
@@ -473,7 +508,11 @@ impl SessionManager {
         }
     }
 
-    pub(super) fn with_stopped_mark(&self, session_id: &str, mut reason: ActivityReason) -> ActivityReason {
+    pub(super) fn with_stopped_mark(
+        &self,
+        session_id: &str,
+        mut reason: ActivityReason,
+    ) -> ActivityReason {
         if let ActivityReason::Idle { stopped, .. } = &mut reason {
             let task_id = self.registry.session_task_id(session_id);
             let stops = self.stopped_tasks.borrow();
@@ -561,7 +600,8 @@ impl SessionManager {
     #[must_use]
     pub fn agent_died_unasked(&self, session_id: &str) -> bool {
         let session = self.registry.get(session_id);
-        let Some(session) = session.filter(|session| session.status.get() == SessionStatus::Exited) else {
+        let Some(session) = session.filter(|session| session.status.get() == SessionStatus::Exited)
+        else {
             return false;
         };
         !self.is_shutting_down()

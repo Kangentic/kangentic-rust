@@ -49,7 +49,9 @@ impl From<Answer> for Result<CommandOutput, BoardError> {
             } => Err(CommandFailure {
                 message,
                 stderr: Some(stderr),
-                code: exit_code.map(CommandCode::Exit).or(code.map(CommandCode::Name)),
+                code: exit_code
+                    .map(CommandCode::Exit)
+                    .or(code.map(CommandCode::Name)),
                 killed,
             }
             .into()),
@@ -107,11 +109,14 @@ async fn ask(github: &Arc<GitHubClient>, method: &str, given: &Value) -> Result<
         hostname: named["hostname"].as_str().unwrap().to_owned(),
     });
     let folder = text("cwd");
-    let place = named.as_ref().map_or(GhPlace::Checkout(&folder), GhPlace::Named);
+    let place = named
+        .as_ref()
+        .map_or(GhPlace::Checkout(&folder), GhPlace::Named);
     let number = given["number"].as_i64().unwrap_or_default();
     let positive = u64::try_from(number).unwrap_or_default();
     let known = given.get("imported").cloned().unwrap_or(json!([]));
-    let imported: FindImported = Arc::new(move |_, _| Ok(serde_json::from_value(known.clone()).unwrap()));
+    let imported: FindImported =
+        Arc::new(move |_, _| Ok(serde_json::from_value(known.clone()).unwrap()));
     let issues = GitHubIssuesAdapter::new(github.clone());
     let projects = GitHubProjectsAdapter::new(github.clone());
     let input = || serde_json::from_value(given["input"].clone()).unwrap();
@@ -119,7 +124,11 @@ async fn ask(github: &Arc<GitHubClient>, method: &str, given: &Value) -> Result<
     Ok(match method {
         "byBranch" => to_json(github.resolve_pr_by_branch(place, &branch, None).await?),
         "byNumber" => to_json(github.resolve_pr_by_number(place, positive, None).await?),
-        "byCommit" => to_json(github.resolve_pr_by_commit(place, &text("commit"), None).await?),
+        "byCommit" => to_json(
+            github
+                .resolve_pr_by_commit(place, &text("commit"), None)
+                .await?,
+        ),
         "checks" => to_json(github.view_pull_request_checks(place, positive).await?),
         "log" => to_json(github.view_job_failed_log(place, &text("job")).await?),
         "create" => {
@@ -135,12 +144,18 @@ async fn ask(github: &Arc<GitHubClient>, method: &str, given: &Value) -> Result<
             to_json(github.create_pull_request(&new).await?)
         }
         "bypass" => to_json(github.resolve_merge_bypass(place, positive).await),
-        "permission" => to_json(github.resolve_head_repository_permission(place, positive).await),
+        "permission" => to_json(
+            github
+                .resolve_head_repository_permission(place, positive)
+                .await,
+        ),
         "requiredChecks" => to_json(github.resolve_required_status_checks(place, &branch).await),
         "branchRules" => to_json(github.resolve_branch_rules(place, &branch).await),
         "ruleset" => to_json(github.resolve_ruleset_bypass(place, number).await),
         "issue" => {
-            let title = github.view_issue(&text("repository"), &text("issue")).await?;
+            let title = github
+                .view_issue(&text("repository"), &text("issue"))
+                .await?;
             to_json(title.map(|title| json!({ "title": title })))
         }
         "fetchIssues" => to_json(issues.fetch(&input(), imported, None).await?),
@@ -170,7 +185,14 @@ async fn outcome(case: &Case) -> Value {
     let rig = rig(case.argument(2));
     let method: String = case.argument(0);
     let result = ask(&rig.github, &method, case.raw_argument(1).unwrap()).await;
-    let requests: Vec<_> = rig.commands.requests.lock().unwrap().iter().map(seen).collect();
+    let requests: Vec<_> = rig
+        .commands
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(seen)
+        .collect();
     match result {
         Ok(result) => json!({ "requests": requests, "result": result }),
         Err(error) => {
@@ -262,9 +284,17 @@ async fn reports_output_it_cannot_read() {
 async fn leaves_the_search_for_the_program_out_of_the_time() {
     let rig = printing("not json");
     let place = GhPlace::Checkout("/repo");
-    assert!(rig.github.resolve_pr_by_number(place, 31, None).await.is_err());
+    assert!(
+        rig.github
+            .resolve_pr_by_number(place, 31, None)
+            .await
+            .is_err()
+    );
     let (_, report) = rig.reports.taken().remove(0);
-    assert_eq!(report.detail_tags.last(), Some(&("ran_for", "0 ms".to_owned())));
+    assert_eq!(
+        report.detail_tags.last(),
+        Some(&("ran_for", "0 ms".to_owned()))
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -302,7 +332,11 @@ async fn looks_up_a_linked_issue_on_its_own_server() {
     let github = IssueTracker::Github;
     for (link, output, expected, asked) in [
         (
-            link("https://github.com/acme/web/pull/7", github, Some("acme/web")),
+            link(
+                "https://github.com/acme/web/pull/7",
+                github,
+                Some("acme/web"),
+            ),
             title,
             found.clone(),
             Some("acme/web"),
@@ -318,13 +352,21 @@ async fn looks_up_a_linked_issue_on_its_own_server() {
             Some("git.example.com/acme/web"),
         ),
         (
-            link("https://github.com/acme/web/pull/7", github, Some("acme/web")),
+            link(
+                "https://github.com/acme/web/pull/7",
+                github,
+                Some("acme/web"),
+            ),
             "{}",
             IssueLookupResult::NotFound,
             Some("acme/web"),
         ),
         (
-            link("https://github.com/acme/web/pull/7", github, Some("acme/web")),
+            link(
+                "https://github.com/acme/web/pull/7",
+                github,
+                Some("acme/web"),
+            ),
             "x",
             IssueLookupResult::Unavailable,
             Some("acme/web"),
@@ -336,7 +378,11 @@ async fn looks_up_a_linked_issue_on_its_own_server() {
             None,
         ),
         (
-            link("https://linear.app/a/issue/A-7", IssueTracker::Linear, Some("a")),
+            link(
+                "https://linear.app/a/issue/A-7",
+                IssueTracker::Linear,
+                Some("a"),
+            ),
             title,
             IssueLookupResult::Unavailable,
             None,
@@ -365,5 +411,8 @@ async fn downloads_the_images_of_a_text() {
         .await
         .unwrap();
     assert_eq!(downloads.attachments[0].filename, "a.png");
-    assert_eq!((downloads.attachments.len(), downloads.skipped_count), (1, 0));
+    assert_eq!(
+        (downloads.attachments.len(), downloads.skipped_count),
+        (1, 0)
+    );
 }

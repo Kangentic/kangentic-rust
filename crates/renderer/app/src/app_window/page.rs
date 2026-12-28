@@ -22,7 +22,10 @@ fn root_classes() -> Option<DomTokenList> {
 /// method threw.
 fn call(object: &str, method: &str, arguments: &[&str]) -> Option<JsValue> {
     let object = Reflect::get(page::window()?.as_ref(), &object.into()).ok()?;
-    let method: Function = Reflect::get(&object, &method.into()).ok()?.dyn_into().ok()?;
+    let method: Function = Reflect::get(&object, &method.into())
+        .ok()?
+        .dyn_into()
+        .ok()?;
     let arguments = arguments.iter().copied().map(JsValue::from).collect();
     method.apply(&object, &arguments).ok()
 }
@@ -44,7 +47,9 @@ impl StorePage for BrowserStorePage {
     }
 
     fn paint_theme(&self, theme: &str) {
-        let Some(classes) = root_classes() else { return };
+        let Some(classes) = root_classes() else {
+            return;
+        };
         let painted: Vec<String> = (0..classes.length())
             .filter_map(|place| classes.item(place))
             .filter(|class| class.starts_with("theme-"))
@@ -65,7 +70,8 @@ impl StorePage for BrowserStorePage {
     }
 
     fn on_dark_change(&self, listener: Box<dyn Fn(bool)>) -> Subscription {
-        let query = page::window().and_then(|window| window.match_media("(prefers-color-scheme: dark)").ok());
+        let query = page::window()
+            .and_then(|window| window.match_media("(prefers-color-scheme: dark)").ok());
         let hears = query.flatten().map(|query| {
             let asked = query.clone();
             Listener::bubble(&query, "change", move |_| listener(asked.matches()))

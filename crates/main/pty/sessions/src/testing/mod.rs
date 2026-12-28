@@ -22,7 +22,9 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{Clock, Timers};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportDetails};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointReporter, ErrorReports, ReportDetails,
+};
 use kangentic_pty_lifecycle::main_thread::{MainThread, SessionFiles, Tasks};
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatches, WatchEvent};
 use serde_json::{Value, json};
@@ -120,7 +122,8 @@ impl StoryLog {
     /// [`Self::with_lines`], until the answer is dropped.
     pub fn listen(&self) -> tracing::subscriber::DefaultGuard {
         static EVERY_THREAD_LISTENS: Once = Once::new();
-        EVERY_THREAD_LISTENS.call_once(|| tracing::subscriber::set_global_default(Lines(None)).unwrap());
+        EVERY_THREAD_LISTENS
+            .call_once(|| tracing::subscriber::set_global_default(Lines(None)).unwrap());
         tracing::subscriber::set_default(Lines(Some(self.clone())))
     }
 }
@@ -182,7 +185,8 @@ impl ErrorReports for LoggedReports {
         for tag in ["source", "error_name"] {
             details.tags.shift_remove(tag);
         }
-        self.0.note(json!(["report", error.error().name, details.tags]));
+        self.0
+            .note(json!(["report", error.error().name, details.tags]));
         true
     }
 
@@ -241,7 +245,11 @@ impl FakeTasks {
         let waker = Waker::from(self.woken.clone());
         while self.woken.0.swap(false, Ordering::Relaxed) {
             let mut running = self.tasks.take();
-            running.retain_mut(|task| task.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
+            running.retain_mut(|task| {
+                task.as_mut()
+                    .poll(&mut Context::from_waker(&waker))
+                    .is_pending()
+            });
             // A task can have started others.
             let started = self.tasks.replace(running);
             self.tasks.borrow_mut().extend(started);
@@ -338,7 +346,10 @@ impl FakeMain {
         };
         // A timer for a part of a millisecond runs at the next whole one.
         let order = Duration::from_nanos(ORDER_NANOSECONDS);
-        let moment = deadline.saturating_sub(order).as_nanos().div_ceil(1_000_000);
+        let moment = deadline
+            .saturating_sub(order)
+            .as_nanos()
+            .div_ceil(1_000_000);
         let moment = u64::try_from(moment).unwrap();
         if moment > end {
             return false;
@@ -350,6 +361,9 @@ impl FakeMain {
     }
 
     fn move_to(&self, milliseconds: u64) {
-        self.clock.clock.0.fetch_max(milliseconds, Ordering::Relaxed);
+        self.clock
+            .clock
+            .0
+            .fetch_max(milliseconds, Ordering::Relaxed);
     }
 }

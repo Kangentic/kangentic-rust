@@ -4,7 +4,9 @@
 use kangentic_agent_common::agent::answer_session;
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::conversation::RunTranscriptInput;
-use kangentic_shared_types::{AgentCallUsage, AgentPermissionEntry, PermissionMode, SessionUsageModel};
+use kangentic_shared_types::{
+    AgentCallUsage, AgentPermissionEntry, PermissionMode, SessionUsageModel,
+};
 
 use super::types::{ConfiguredModel, OnAnswerEvent, OnUsage, RunTranscript};
 
@@ -166,16 +168,23 @@ pub(super) fn session_event_listener(
     on_event.map(|on_event| -> answer_session::OnAnswerEvent {
         Box::new(move |event| {
             on_event(match event {
-                answer_session::AnswerStreamEvent::Text { text } => AnswerStreamEvent::Text { text },
-                answer_session::AnswerStreamEvent::Tool { name } => AnswerStreamEvent::Tool { name },
+                answer_session::AnswerStreamEvent::Text { text } => {
+                    AnswerStreamEvent::Text { text }
+                }
+                answer_session::AnswerStreamEvent::Tool { name } => {
+                    AnswerStreamEvent::Tool { name }
+                }
             });
         })
     })
 }
 
-pub(super) fn usage_listener(on_usage: Option<OnUsage>) -> Option<Box<dyn FnOnce(AgentCallUsage) + Send>> {
-    on_usage
-        .map(|on_usage| -> Box<dyn FnOnce(AgentCallUsage) + Send> { Box::new(move |usage| on_usage(usage)) })
+pub(super) fn usage_listener(
+    on_usage: Option<OnUsage>,
+) -> Option<Box<dyn FnOnce(AgentCallUsage) + Send>> {
+    on_usage.map(|on_usage| -> Box<dyn FnOnce(AgentCallUsage) + Send> {
+        Box::new(move |usage| on_usage(usage))
+    })
 }
 
 impl RunTranscript {

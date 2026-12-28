@@ -80,9 +80,14 @@ impl Watch {
                     });
                 },
             )?,
-            Listener::new(&target, "pointerup", Order::Usual, move |_: &PointerEvent| {
-                act(&on_end, ended);
-            })?,
+            Listener::new(
+                &target,
+                "pointerup",
+                Order::Usual,
+                move |_: &PointerEvent| {
+                    act(&on_end, ended);
+                },
+            )?,
         ];
         Ok(Self {
             element: element.clone(),
@@ -184,15 +189,25 @@ impl Grip {
         let window = window()?;
         let (on_move, on_end) = (Weak::clone(inner), Weak::clone(inner));
         let listeners = vec![
-            Listener::new(&window, "mousemove", Order::Usual, move |event: &MouseEvent| {
-                stop(event);
-                let across = f64::from(event.client_x());
-                act(&on_move, move |state| moved(state, across));
-            })?,
-            Listener::new(&window, "mouseup", Order::Usual, move |event: &MouseEvent| {
-                stop(event);
-                act(&on_end, ended);
-            })?,
+            Listener::new(
+                &window,
+                "mousemove",
+                Order::Usual,
+                move |event: &MouseEvent| {
+                    stop(event);
+                    let across = f64::from(event.client_x());
+                    act(&on_move, move |state| moved(state, across));
+                },
+            )?,
+            Listener::new(
+                &window,
+                "mouseup",
+                Order::Usual,
+                move |event: &MouseEvent| {
+                    stop(event);
+                    act(&on_end, ended);
+                },
+            )?,
         ];
         head.append_child(&look.element)?;
         for_each_frame(|frame| frame.class_list().add_1("pointer-events-disabled").ok())?;
@@ -319,7 +334,9 @@ impl SideView {
             Target::Zone(zone) => self.past_zone(zone),
             _ => None,
         };
-        let place = target.place().filter(|_| !matches!(target, Target::Zone(_)));
+        let place = target
+            .place()
+            .filter(|_| !matches!(target, Target::Zone(_)));
         Some(Found::Inside {
             place: past_zone.or(target.place())?,
             columns: self.columns_at(pointer, place),
@@ -389,10 +406,15 @@ impl State {
                     state.mouse_up(side, event)
                 },
             )?;
-            self.listen(&editor, "pointerup", Order::Usual, |state, _: &PointerEvent| {
-                state.stop_selecting();
-                Ok(())
-            })?;
+            self.listen(
+                &editor,
+                "pointerup",
+                Order::Usual,
+                |state, _: &PointerEvent| {
+                    state.stop_selecting();
+                    Ok(())
+                },
+            )?;
             self.listen(
                 &editor,
                 "contextmenu",
@@ -483,9 +505,18 @@ impl State {
             event.prevent_default();
             self.focus(side)?;
             let on_numbers = matches!(target, Target::Numbers(_));
-            return self.start_selecting(side, event, pointer, target_of(event).as_ref(), on_numbers);
+            return self.start_selecting(
+                side,
+                event,
+                pointer,
+                target_of(event).as_ref(),
+                on_numbers,
+            );
         }
-        if matches!(target, Target::Glyphs(_) | Target::Numbers(_) | Target::Signs(_)) {
+        if matches!(
+            target,
+            Target::Glyphs(_) | Target::Numbers(_) | Target::Signs(_)
+        ) {
             // The text does not get the focus from here.
             event.prevent_default();
         }
@@ -543,15 +574,20 @@ impl State {
         )?;
         let itself = Weak::clone(&self.itself);
         let page = document()?;
-        let keys = Listener::new(&page, "keydown", Order::First, move |event: &KeyboardEvent| {
-            let is_held = matches!(event.key().as_str(), "Control" | "Shift" | "Alt" | "Meta");
-            if !is_held {
-                act(&itself, |state| {
-                    state.stop_selecting();
-                    Ok(())
-                });
-            }
-        })?;
+        let keys = Listener::new(
+            &page,
+            "keydown",
+            Order::First,
+            move |event: &KeyboardEvent| {
+                let is_held = matches!(event.key().as_str(), "Control" | "Shift" | "Alt" | "Meta");
+                if !is_held {
+                    act(&itself, |state| {
+                        state.stop_selecting();
+                        Ok(())
+                    });
+                }
+            },
+        )?;
         self.mouse.selecting = Some(Selecting {
             side,
             count,
@@ -582,7 +618,8 @@ impl State {
         match found {
             None => Ok(()),
             Some(Found::Outside(outside)) => {
-                let is_same_way = |old: &Outside| old.edge.is_upright() == outside.edge.is_upright();
+                let is_same_way =
+                    |old: &Outside| old.edge.is_upright() == outside.edge.is_upright();
                 let since = selecting.outside.filter(|(old, _)| is_same_way(old));
                 selecting.outside = Some((outside, since.map_or_else(now, |(_, since)| since)));
                 if since.is_none() {
@@ -631,7 +668,12 @@ impl State {
             Shown::First | Shown::Last => view.reveal_end_of_block(shown, Room::Row),
             _ if follows => {
                 let cursor = at(view.pane.cursor_in_rows());
-                view.reveal(cursor, Reveal::Near, Room::Nothing, shown == Shown::DownAndAcross);
+                view.reveal(
+                    cursor,
+                    Reveal::Near,
+                    Room::Nothing,
+                    shown == Shown::DownAndAcross,
+                );
             }
             _ => {}
         }
@@ -652,7 +694,9 @@ impl State {
     /// A text that gets another height ends the selecting.
     pub(super) fn check_selecting(&mut self) {
         let selecting = self.mouse.selecting.as_ref();
-        if selecting.is_some_and(|selecting| selecting.height != self.pane(selecting.side).sizes().height) {
+        if selecting
+            .is_some_and(|selecting| selecting.height != self.pane(selecting.side).sizes().height)
+        {
             self.stop_selecting();
         }
     }
@@ -724,7 +768,13 @@ impl State {
     }
 
     /// The place in the first or last row that is under the mouse, or the end of that row.
-    fn place_at_edge(&mut self, side: Side, edge: Edge, across: f64, columns: i64) -> (Position, bool, i64) {
+    fn place_at_edge(
+        &mut self,
+        side: Side,
+        edge: Edge,
+        across: f64,
+        columns: i64,
+    ) -> (Position, bool, i64) {
         let view = self.side(side);
         let visible = view.pane.visible();
         let is_above = edge == Edge::Above;
@@ -791,7 +841,12 @@ impl State {
     }
 
     /// Scrolls to where the bar was pressed, and drags on from there.
-    fn press_bar(&mut self, side: Side, direction: Direction, event: &PointerEvent) -> Result<(), Error> {
+    fn press_bar(
+        &mut self,
+        side: Side,
+        direction: Direction,
+        event: &PointerEvent,
+    ) -> Result<(), Error> {
         let is_left = event.button() == LEFT_BUTTON;
         let rect = self
             .side(side)
@@ -820,7 +875,12 @@ impl State {
         }
     }
 
-    fn start_sliding(&mut self, side: Side, direction: Direction, event: &PointerEvent) -> Result<(), Error> {
+    fn start_sliding(
+        &mut self,
+        side: Side,
+        direction: Direction,
+        event: &PointerEvent,
+    ) -> Result<(), Error> {
         let Some(element) = target_of(event) else {
             return Ok(());
         };
@@ -829,7 +889,9 @@ impl State {
             Direction::Down => self.pane(side).down(),
         };
         let (across, down) = (f64::from(event.client_x()), f64::from(event.client_y()));
-        self.side(side).bar(direction).start_drag(axis, across, down);
+        self.side(side)
+            .bar(direction)
+            .start_drag(axis, across, down);
         let watch = Watch::new(
             &self.itself,
             &element,
@@ -846,7 +908,10 @@ impl State {
     }
 
     fn slide(&mut self, event: &PointerEvent) -> Result<(), Error> {
-        let Some(Sliding { side, direction, .. }) = self.mouse.sliding else {
+        let Some(Sliding {
+            side, direction, ..
+        }) = self.mouse.sliding
+        else {
             return Ok(());
         };
         let is_windows = self.platform == Platform::Windows;
@@ -862,7 +927,10 @@ impl State {
     }
 
     fn stop_sliding(&mut self) -> Result<(), Error> {
-        if let Some(Sliding { side, direction, .. }) = self.mouse.sliding.take() {
+        if let Some(Sliding {
+            side, direction, ..
+        }) = self.mouse.sliding.take()
+        {
             self.side(side).bar(direction).end_drag();
             self.hide_bars_later(side)?;
         }
@@ -873,35 +941,53 @@ impl State {
 
     fn listen_to_sash(&mut self) -> Result<(), Error> {
         let sash = self.sash.element.clone();
-        self.listen(&sash, "mousedown", Order::Usual, |state, event: &MouseEvent| {
-            state.start_splitting(event)
-        })?;
+        self.listen(
+            &sash,
+            "mousedown",
+            Order::Usual,
+            |state, event: &MouseEvent| state.start_splitting(event),
+        )?;
         self.listen(&sash, "dblclick", Order::Usual, |state, _: &MouseEvent| {
             state.split = None;
             state.lay_out_again()
         })?;
-        self.listen(&sash, "mouseenter", Order::Usual, |state, _: &MouseEvent| {
-            let sash = state.sash.element.clone();
-            if state.mouse.splitting.is_some() {
+        self.listen(
+            &sash,
+            "mouseenter",
+            Order::Usual,
+            |state, _: &MouseEvent| {
+                let sash = state.sash.element.clone();
+                if state.mouse.splitting.is_some() {
+                    state.mouse.hovering = None;
+                    sash.class_list().add_1("hover")?;
+                } else {
+                    state.mouse.hovering = Some(Timer::after(HOVER_WAIT, move || {
+                        // Only a name with a blank in it is refused.
+                        sash.class_list().add_1("hover").ok();
+                    })?);
+                }
+                Ok(())
+            },
+        )?;
+        self.listen(
+            &sash,
+            "mouseleave",
+            Order::Usual,
+            |state, _: &MouseEvent| {
                 state.mouse.hovering = None;
-                sash.class_list().add_1("hover")?;
-            } else {
-                state.mouse.hovering = Some(Timer::after(HOVER_WAIT, move || {
-                    // Only a name with a blank in it is refused.
-                    sash.class_list().add_1("hover").ok();
-                })?);
-            }
-            Ok(())
-        })?;
-        self.listen(&sash, "mouseleave", Order::Usual, |state, _: &MouseEvent| {
-            state.mouse.hovering = None;
-            Ok(state.sash.element.class_list().remove_1("hover")?)
-        })
+                Ok(state.sash.element.class_list().remove_1("hover")?)
+            },
+        )
     }
 
     fn start_splitting(&mut self, event: &MouseEvent) -> Result<(), Error> {
         stop(event);
-        let grip = Grip::new(&self.itself, self.platform, Self::split_at, Self::stop_splitting)?;
+        let grip = Grip::new(
+            &self.itself,
+            self.platform,
+            Self::split_at,
+            Self::stop_splitting,
+        )?;
         self.sash.element.class_list().add_1("active")?;
         self.mouse.splitting = Some(Splitting {
             from: f64::from(event.client_x()),

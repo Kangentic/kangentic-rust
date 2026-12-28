@@ -40,7 +40,12 @@ pub fn parse_kimi_transcript(
     let lines = split_jsonl_lines(&window.text, window.start_byte, first_line);
     let entries = parse_kimi_lines(&*machine.clock, agent_session_id, &lines);
     let history = jsonl_earlier_history(agent_session_id, &window, UUIDS_NUMBER_LINES);
-    prepend_truncation_marker(entries, window.omitted_bytes, window.total_bytes, Some(&history))
+    prepend_truncation_marker(
+        entries,
+        window.omitted_bytes,
+        window.total_bytes,
+        Some(&history),
+    )
 }
 
 /// `parseKimiTranscriptWindow(agentSessionId, filePath, startByte, maxBytes)`
@@ -163,7 +168,9 @@ impl Entries<'_> {
         let Some(record) = parse_record(line.text) else {
             return;
         };
-        let Some(kind) = text(&record, "type") else { return };
+        let Some(kind) = text(&record, "type") else {
+            return;
+        };
         let stand = Stand {
             uuid: format!("{}:{}", self.conversation_id, line.line.unwrap_or(0)),
             ts: parse_record_time(record.get("time"), clock),
@@ -196,7 +203,10 @@ impl Entries<'_> {
                 self.finish_reply();
                 let summary = text(&record, "summary").or_else(|| text(&record, "contextSummary"));
                 let summary = summary.map(js::trim).filter(|summary| !summary.is_empty());
-                self.add_compaction(stand, summary.unwrap_or("Conversation compacted").to_owned());
+                self.add_compaction(
+                    stand,
+                    summary.unwrap_or("Conversation compacted").to_owned(),
+                );
             }
             "turn.ended" => self.finish_reply(),
             "context.append_loop_event" => {

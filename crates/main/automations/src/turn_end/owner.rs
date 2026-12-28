@@ -47,7 +47,9 @@ impl OwnerTurns {
         };
         let reader = self.reader.clone();
         let read = Started::new(&*self.background, async move {
-            reader.user_messages(&turn, OWNER_TURN_READ_TIMEOUT_MS, &[]).await
+            reader
+                .user_messages(&turn, OWNER_TURN_READ_TIMEOUT_MS, &[])
+                .await
         });
         let deadline = pin!(sleep(&self.timers, OWNER_TURN_READ_TIMEOUT_MS));
         // When both are there at once, the original has the deadline first.

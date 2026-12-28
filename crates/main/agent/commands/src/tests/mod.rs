@@ -13,7 +13,9 @@ use crate::{COMMANDS, MOVE_MESSAGE_MAX_CHARS};
 #[test]
 fn every_command_of_the_original_is_there() {
     for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "command-names") {
-        case.assert_returns(&json!({ "names": COMMANDS, "longestMessage": MOVE_MESSAGE_MAX_CHARS }));
+        case.assert_returns(
+            &json!({ "names": COMMANDS, "longestMessage": MOVE_MESSAGE_MAX_CHARS }),
+        );
     }
     // Each one runs: a name that nothing answers to stops the test.
     let without_params: Vec<_> = COMMANDS.iter().map(|name| (*name, json!({}))).collect();

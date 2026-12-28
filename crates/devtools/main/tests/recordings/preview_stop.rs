@@ -8,8 +8,12 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
-use kangentic_devtools::preview::stop::{PreviewStopBounds, PreviewStopResult, PreviewStops, ProcessListing};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
+use kangentic_devtools::preview::stop::{
+    PreviewStopBounds, PreviewStopResult, PreviewStops, ProcessListing,
+};
 use kangentic_devtools::scroll_latency::HostError;
 use kangentic_pty_host::protocol::HostProcessInfo;
 use serde_json::{Value, json};
@@ -139,7 +143,10 @@ impl Rig {
             .unwrap();
         self.alive.0.lock().unwrap().push(pid);
         let (files, alive) = (Arc::clone(&self.files), Arc::clone(&self.alive));
-        let (stop, marker) = (file(worktree, port, "stop"), file(worktree, port, "stopping"));
+        let (stop, marker) = (
+            file(worktree, port, "stop"),
+            file(worktree, port, "stopping"),
+        );
         tokio::spawn(async move {
             let exits_after = match mode {
                 Mode::Deaf => return,
@@ -167,7 +174,10 @@ impl Rig {
         self
     }
 
-    fn listing(self, rows: impl Fn(bool, i64) -> Vec<HostProcessInfo> + Send + Sync + 'static) -> Self {
+    fn listing(
+        self,
+        rows: impl Fn(bool, i64) -> Vec<HostProcessInfo> + Send + Sync + 'static,
+    ) -> Self {
         self.asking(move |lives, gone_for| Ok(rows(lives, gone_for)))
     }
 
@@ -283,7 +293,9 @@ async fn leaves_one_that_never_answers_to_the_reap() {
 
 #[tokio::test(start_paused = true)]
 async fn gives_up_on_one_that_answered_and_stayed() {
-    let rig = rig().launch(WORKTREE, 5174, DEV, Mode::Hangs).within(300, 900);
+    let rig = rig()
+        .launch(WORKTREE, 5174, DEV, Mode::Hangs)
+        .within(300, 900);
     let result = rig.stop_one().await;
     assert_eq!(
         (&result["outcome"], &result["elapsedMs"]),
@@ -308,7 +320,9 @@ async fn only_waits_for_one_that_is_stopping_already() {
 
 #[tokio::test(start_paused = true)]
 async fn takes_an_old_marker_for_none() {
-    let rig = rig().launch(WORKTREE, 5174, DEV, Mode::Deaf).within(300, 2000);
+    let rig = rig()
+        .launch(WORKTREE, 5174, DEV, Mode::Deaf)
+        .within(300, 2000);
     let marker = file(WORKTREE, 5174, "stopping");
     rig.files.write(&marker, b"100").unwrap();
     // The files in memory are all from the start.
@@ -320,10 +334,12 @@ async fn takes_an_old_marker_for_none() {
 
 #[tokio::test(start_paused = true)]
 async fn stops_all_at_once() {
-    let rig =
-        rig()
-            .launch(WORKTREE, 5174, DEV, Mode::Stops(1000))
-            .launch("/second", 5180, 101, Mode::Stops(1000));
+    let rig = rig().launch(WORKTREE, 5174, DEV, Mode::Stops(1000)).launch(
+        "/second",
+        5180,
+        101,
+        Mode::Stops(1000),
+    );
     let worktrees = [WORKTREE.to_owned(), "/second".to_owned()];
     let results = rig.stops.stop(&worktrees).await;
     let pids: Vec<u32> = results.iter().map(|result| result.pid).collect();
@@ -354,7 +370,10 @@ async fn waits_for_the_shell_and_for_a_child_of_the_last_moment() {
         rows
     });
     let result = shell.stop_one().await;
-    assert_eq!(result["tree"], json!({ "outcome": "gone", "elapsedMs": 400 }));
+    assert_eq!(
+        result["tree"],
+        json!({ "outcome": "gone", "elapsedMs": 400 })
+    );
     // The time of the launcher alone.
     assert!(result["elapsedMs"].as_i64().unwrap() < 300);
 
@@ -366,7 +385,10 @@ async fn waits_for_the_shell_and_for_a_child_of_the_last_moment() {
         rows
     });
     let result = late_child.stop_one().await;
-    assert_eq!(result["tree"], json!({ "outcome": "gone", "elapsedMs": 400 }));
+    assert_eq!(
+        result["tree"],
+        json!({ "outcome": "gone", "elapsedMs": 400 })
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -414,8 +436,8 @@ async fn never_waits_for_another_parent_or_for_itself() {
     let gone = json!({ "outcome": "gone", "elapsedMs": 0 });
     let preview = || rig().launch(WORKTREE, 5174, DEV, Mode::Stops(100));
     // The parent is no shell of the launcher.
-    let terminal =
-        preview().listing(|lives, _| [usual(lives), vec![row(SHELL, 9, "windowsterminal")]].concat());
+    let terminal = preview()
+        .listing(|lives, _| [usual(lives), vec![row(SHELL, 9, "windowsterminal")]].concat());
     assert_eq!(terminal.stop_one().await["tree"], gone);
     // This process, listed below the launcher.
     let itself = preview().listing(|lives, _| {
@@ -461,7 +483,13 @@ async fn waits_for_no_tree_it_cannot_see() {
         ),
         (
             "fails",
-            preview().asking(move |lives, _| if lives { Ok(usual(true)) } else { Err(failed()) }),
+            preview().asking(move |lives, _| {
+                if lives {
+                    Ok(usual(true))
+                } else {
+                    Err(failed())
+                }
+            }),
         ),
         ("always fails", preview().asking(move |_, _| Err(failed()))),
         ("without the launcher", preview().listing(without_launcher)),
@@ -478,10 +506,16 @@ async fn finds_the_child_of_a_child_wherever_it_is_listed() {
     let mut rig = rig()
         .launch(WORKTREE, 5174, DEV, Mode::Stops(100))
         .listing(|lives, _| {
-            let below = [row(300, LATE_CHILD, "electron"), row(LATE_CHILD, DEV, "node")];
+            let below = [
+                row(300, LATE_CHILD, "electron"),
+                row(LATE_CHILD, DEV, "node"),
+            ];
             [below.to_vec(), usual(lives)].concat()
         });
     rig.stops.bounds.tree_ms = 100;
     let result = rig.stop_one().await;
-    assert_eq!(result["tree"]["leftovers"], json!(["electron 300", "node 201"]));
+    assert_eq!(
+        result["tree"]["leftovers"],
+        json!(["electron 300", "node 201"])
+    );
 }

@@ -22,11 +22,11 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{
-    AutomationRunAgainResult, AutomationWriteInput, BoardArchivedPreview, BoardConfigGetShortcutsResultItem,
-    BoardProfile, ColumnAutomation, GitPendingChangesInput, GitPendingChangesResult, Swimlane,
-    SwimlaneCreateInput, SwimlaneUpdateInput, Task, TaskBulkDeleteProgress, TaskBulkDeleteResult,
-    TaskCreateInput, TaskMoveInput, TaskSetRuntimeOverrideInput, TaskSetRuntimeOverrideResult,
-    TaskUnarchiveInput, TaskUpdateInput,
+    AutomationRunAgainResult, AutomationWriteInput, BoardArchivedPreview,
+    BoardConfigGetShortcutsResultItem, BoardProfile, ColumnAutomation, GitPendingChangesInput,
+    GitPendingChangesResult, Swimlane, SwimlaneCreateInput, SwimlaneUpdateInput, Task,
+    TaskBulkDeleteProgress, TaskBulkDeleteResult, TaskCreateInput, TaskMoveInput,
+    TaskSetRuntimeOverrideInput, TaskSetRuntimeOverrideResult, TaskUnarchiveInput, TaskUpdateInput,
 };
 
 pub use archived_tasks::*;
@@ -76,7 +76,10 @@ pub trait BoardWindow: Window {
         project_id: Option<&str>,
     ) -> Answer<TaskBulkDeleteResult>;
     /// `tasks.onBulkDeleteProgress`
-    fn on_bulk_delete_progress(&self, listener: Box<dyn Fn(TaskBulkDeleteProgress)>) -> Subscription;
+    fn on_bulk_delete_progress(
+        &self,
+        listener: Box<dyn Fn(TaskBulkDeleteProgress)>,
+    ) -> Subscription;
     /// `tasks.bulkUnarchive`
     fn bulk_unarchive_tasks(
         &self,
@@ -88,9 +91,17 @@ pub trait BoardWindow: Window {
     /// `swimlanes.list`
     fn list_swimlanes(&self) -> Answer<Vec<Swimlane>>;
     /// `swimlanes.create`
-    fn create_swimlane(&self, input: &SwimlaneCreateInput, project_id: Option<&str>) -> Answer<Swimlane>;
+    fn create_swimlane(
+        &self,
+        input: &SwimlaneCreateInput,
+        project_id: Option<&str>,
+    ) -> Answer<Swimlane>;
     /// `swimlanes.update`
-    fn update_swimlane(&self, input: &SwimlaneUpdateInput, project_id: Option<&str>) -> Answer<Swimlane>;
+    fn update_swimlane(
+        &self,
+        input: &SwimlaneUpdateInput,
+        project_id: Option<&str>,
+    ) -> Answer<Swimlane>;
     /// `swimlanes.delete`
     fn delete_swimlane(&self, swimlane_id: &str, project_id: Option<&str>) -> Answer<()>;
     /// `swimlanes.reorder`
@@ -116,7 +127,8 @@ pub trait BoardWindow: Window {
     /// `boardConfig.getBoardProfiles`
     fn board_profiles(&self, project_id: Option<&str>) -> Answer<Vec<BoardProfile>>;
     /// `boardConfig.setBoardProfiles`
-    fn set_board_profiles(&self, profiles: &[BoardProfile], project_id: Option<&str>) -> Answer<()>;
+    fn set_board_profiles(&self, profiles: &[BoardProfile], project_id: Option<&str>)
+    -> Answer<()>;
     /// `boardConfig.getShortcuts`
     fn shortcuts(&self) -> Answer<Vec<BoardConfigGetShortcutsResultItem>>;
     /// `boardConfig.getLastWarnings`
@@ -125,7 +137,10 @@ pub trait BoardWindow: Window {
     fn apply_board_config(&self, project_id: &str) -> Answer<Vec<String>>;
 
     /// `git.checkPendingChanges`
-    fn check_pending_changes(&self, input: &GitPendingChangesInput) -> Answer<GitPendingChangesResult>;
+    fn check_pending_changes(
+        &self,
+        input: &GitPendingChangesInput,
+    ) -> Answer<GitPendingChangesResult>;
     /// `analytics.trackFeatureUsed`
     fn track_feature_used(&self, feature: &'static str);
 
@@ -182,7 +197,11 @@ impl Board {
     /// `sessions` is the store of the window's [`crate::Sessions`]: a task that moves or goes takes its
     /// sessions along.
     #[must_use]
-    pub fn new(store: Store<BoardState>, sessions: Store<SessionState>, window: Rc<dyn BoardWindow>) -> Self {
+    pub fn new(
+        store: Store<BoardState>,
+        sessions: Store<SessionState>,
+        window: Rc<dyn BoardWindow>,
+    ) -> Self {
         Self(Rc::new(Inner {
             store,
             sessions,

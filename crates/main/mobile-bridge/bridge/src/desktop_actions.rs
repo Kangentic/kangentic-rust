@@ -24,15 +24,17 @@ use kangentic_ipc_task_handlers::git_diff::{GitDiffMessages, ProbeOptions};
 use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
 use kangentic_ipc_task_handlers::session_start::{self, SessionStarts, TaskOpen};
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
-use kangentic_mobile_bridge_relay::uploads::paste::{PastePlace, PasteSessions, Pasting, SessionPathContext};
+use kangentic_mobile_bridge_relay::uploads::paste::{
+    PastePlace, PasteSessions, Pasting, SessionPathContext,
+};
 use kangentic_protocol::wire::payloads::StartSessionOutcome;
 use kangentic_pty_lifecycle::terminal_submit::{TerminalSubmit, TypedOrigin};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::typing::paste_engine::{PasteEngine, PasteOnlyOptions, PasteOptions};
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
-    CommandTerminalHistoryEntry, GitPendingChangesResult, PastedImageCapability, SpawnTransientSessionInput,
-    SpawnTransientSessionResult, StoredCliTarget,
+    CommandTerminalHistoryEntry, GitPendingChangesResult, PastedImageCapability,
+    SpawnTransientSessionInput, SpawnTransientSessionResult, StoredCliTarget,
 };
 use kangentic_workflows::agent_app::Background;
 use kangentic_workflows::service_app;
@@ -40,8 +42,8 @@ use tokio::sync::oneshot;
 
 use crate::app::Asked;
 use crate::phone_tasks::{
-    Held, MessageToHold, PauseOutcome, PhoneMessages, PhoneMove, PhoneTasks, PhoneTerminals, PhoneTools,
-    TaskStart, ToolCall, ToolRun, UnsavedWorkProbe, Work,
+    Held, MessageToHold, PauseOutcome, PhoneMessages, PhoneMove, PhoneTasks, PhoneTerminals,
+    PhoneTools, TaskStart, ToolCall, ToolRun, UnsavedWorkProbe, Work,
 };
 
 /// Who types, for the log of the terminal.
@@ -138,7 +140,12 @@ impl PhoneTasks for DesktopTasks {
         })
     }
 
-    fn pause(&self, project_id: &str, task_id: &str, on_accepted: Box<dyn FnOnce()>) -> Work<PauseOutcome> {
+    fn pause(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        on_accepted: Box<dyn FnOnce()>,
+    ) -> Work<PauseOutcome> {
         let pauses = self.pauses.clone();
         let (project_id, task_id) = (project_id.to_owned(), task_id.to_owned());
         begun(async move {
@@ -158,7 +165,11 @@ impl PhoneTasks for DesktopTasks {
         })
     }
 
-    fn unsaved_in_worktree(&self, worktree: &str, probe: UnsavedWorkProbe) -> Work<GitPendingChangesResult> {
+    fn unsaved_in_worktree(
+        &self,
+        worktree: &str,
+        probe: UnsavedWorkProbe,
+    ) -> Work<GitPendingChangesResult> {
         let (checkouts, worktree) = (Rc::clone(&self.checkouts), worktree.to_owned());
         begun(async move {
             let options = probe_options(probe);
@@ -188,7 +199,11 @@ pub struct DesktopTerminals {
 }
 
 impl PhoneTerminals for DesktopTerminals {
-    fn start(&self, project_id: &str, agent_session_id: Option<&str>) -> Work<SpawnTransientSessionResult> {
+    fn start(
+        &self,
+        project_id: &str,
+        agent_session_id: Option<&str>,
+    ) -> Work<SpawnTransientSessionResult> {
         let terminals = Rc::clone(&self.terminals);
         let input = StartCommandTerminalInput {
             asked: SpawnTransientSessionInput {
@@ -240,7 +255,8 @@ impl PhoneMessages for DesktopMessages {
             ..PasteOptions::default()
         };
         begun(async move {
-            let submitted = terminal.submit_content(&session_id, &text, TypedOrigin::Person, options);
+            let submitted =
+                terminal.submit_content(&session_id, &text, TypedOrigin::Person, options);
             Ok(submitted.await.map_err(Caught::from)?)
         })
     }
@@ -273,7 +289,8 @@ pub struct DesktopPaste {
 
 /// Holds the parts on their own thread until the last handle is gone.
 struct PartsKept(
-    #[expect(dead_code, reason = "dropping it ends the work that holds the parts")] oneshot::Sender<()>,
+    #[expect(dead_code, reason = "dropping it ends the work that holds the parts")]
+    oneshot::Sender<()>,
 );
 
 impl DesktopPaste {
@@ -418,7 +435,11 @@ impl PhoneTools for DesktopTools {
                 match kangentic_agent_commands::run(&call.tool, &call.params, &context).await {
                     Some(response) => Ok(response?),
                     // The list of what a phone may use has only commands that are there.
-                    None => Err(Caught::named("TypeError", "commandHandlers[tool] is not a function").into()),
+                    None => Err(Caught::named(
+                        "TypeError",
+                        "commandHandlers[tool] is not a function",
+                    )
+                    .into()),
                 }
             }
             .boxed_local()

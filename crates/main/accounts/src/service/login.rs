@@ -7,7 +7,8 @@ use super::identity::{IdentityRead, status_for};
 use super::{Inner, new_row};
 use crate::error::AccountError;
 use crate::identity::{
-    LoginIdentity, NO_LOGIN, filled, is_signed_in, login_from_read, login_of, prefer_signed_in, same_login,
+    LoginIdentity, NO_LOGIN, filled, is_signed_in, login_from_read, login_of, prefer_signed_in,
+    same_login,
 };
 use crate::key_file::read_key_file;
 use crate::login::AccountLoginCommand;
@@ -61,7 +62,8 @@ impl Inner {
             return Ok(None);
         }
         let mut args = support.login_args.clone();
-        if let (Some(email), Some(email_args)) = (filled(account.email.as_deref()), &support.login_email_args)
+        if let (Some(email), Some(email_args)) =
+            (filled(account.email.as_deref()), &support.login_email_args)
         {
             args.extend(email_args(email));
         }
@@ -118,7 +120,8 @@ impl Inner {
             .sign_ins_ended
             .entry(before.agent.clone())
             .or_default() += 1;
-        let never_signed_in = before.email.is_none() && before.status == AgentAccountStatus::SignedOut;
+        let never_signed_in =
+            before.email.is_none() && before.status == AgentAccountStatus::SignedOut;
         if before.kind == AgentAccountKind::Folder && (is_new_row || never_signed_in) {
             return self.complete_new_row_login(before).await;
         }
@@ -142,14 +145,21 @@ impl Inner {
     }
 
     /// Ends the first sign-in of a new row. A login another row has goes to that row, and the new one goes away.
-    async fn complete_new_row_login(&self, before: AgentAccount) -> Result<SignInEnd, AccountError> {
+    async fn complete_new_row_login(
+        &self,
+        before: AgentAccount,
+    ) -> Result<SignInEnd, AccountError> {
         let signed_in_as = |row_id: &str| -> Result<SignInEnd, AccountError> {
             Ok(SignInEnd {
                 account: self.account(row_id)?,
                 duplicate_of: None,
             })
         };
-        let IdentityRead::Answer { identity, is_linked } = self.read_identity(&before).await? else {
+        let IdentityRead::Answer {
+            identity,
+            is_linked,
+        } = self.read_identity(&before).await?
+        else {
             return signed_in_as(&before.id);
         };
         if !identity.signed_in {
@@ -186,7 +196,8 @@ impl Inner {
             }
             if named.kind == AgentAccountKind::Default {
                 self.set_aside(&named.id, named.plan.as_ref(), &NO_LOGIN)?;
-                self.apply_identity(&before.id, &identity, is_linked).await?;
+                self.apply_identity(&before.id, &identity, is_linked)
+                    .await?;
                 self.copy_refusal(named, &before.id)?;
                 if named.status != AgentAccountStatus::Replaced {
                     self.repoint_sessions(&named.id, &before.id)?;
@@ -207,7 +218,8 @@ impl Inner {
                 return self.end_as_duplicate(&before, confirmed);
             }
         }
-        self.apply_identity(&before.id, &identity, is_linked).await?;
+        self.apply_identity(&before.id, &identity, is_linked)
+            .await?;
         self.changed();
         signed_in_as(&before.id)
     }
@@ -253,7 +265,9 @@ impl Inner {
             return Ok(None);
         };
         let held = self.home_login_of(&own).await;
-        Ok(held.is_some_and(|held| same_login(&held, login)).then_some(own))
+        Ok(held
+            .is_some_and(|held| same_login(&held, login))
+            .then_some(own))
     }
 
     pub(super) fn add_key_file_account(
@@ -265,7 +279,8 @@ impl Inner {
         let Some(AgentAccountSupport::KeyFile(support)) = support.as_deref() else {
             return Ok(Err(AddKeyFileRefusal::Unsupported));
         };
-        let Some(keys) = read_key_file(self.host.disk(), key_file_path, &support.key_env_vars) else {
+        let Some(keys) = read_key_file(self.host.disk(), key_file_path, &support.key_env_vars)
+        else {
             return Ok(Err(if self.is_readable_file(key_file_path) {
                 AddKeyFileRefusal::NoKeys
             } else {

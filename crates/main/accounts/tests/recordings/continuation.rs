@@ -9,7 +9,9 @@ use kangentic_accounts::continuation::{
 };
 use kangentic_agent_launch::accounts::AnyError;
 use kangentic_config::outside::Later;
-use kangentic_shared_types::{AgentAccount, AgentAccountContinuationReason, AgentAccountsConfig, Number};
+use kangentic_shared_types::{
+    AgentAccount, AgentAccountContinuationReason, AgentAccountsConfig, Number,
+};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
@@ -48,7 +50,8 @@ fn weekly(used: f64) -> Value {
 impl AccountContinuationHost for World {
     fn read_config(&self) -> AgentAccountsConfig {
         let auto_switch = lock(&self.facts).auto_switch;
-        serde_json::from_value(json!({ "orderMode": "manual", "autoSwitchAtLimit": auto_switch })).unwrap()
+        serde_json::from_value(json!({ "orderMode": "manual", "autoSwitchAtLimit": auto_switch }))
+            .unwrap()
     }
 
     fn find_task_session(&self, session_id: &str) -> Option<LimitedSession> {
@@ -73,7 +76,8 @@ impl AccountContinuationHost for World {
     }
 
     fn notify_refused_waiting(&self, session: &LimitedSession) {
-        self.outside.tell(json!(["refusedWaiting", session.session_id]));
+        self.outside
+            .tell(json!(["refusedWaiting", session.session_id]));
     }
 
     fn ordered(&self, agent: &str) -> Result<Vec<AgentAccount>, AnyError> {
@@ -92,14 +96,18 @@ impl AccountContinuationHost for World {
 
     fn read_usage_now(&self, account_id: &str) -> Later<Result<(), AnyError>> {
         let (facts, id) = (Arc::clone(&self.facts), account_id.to_owned());
-        self.outside.later(json!(["readUsageNow", account_id]), move || {
-            let mut facts = lock(&facts);
-            let fresh = facts.fresh.get(&id).copied();
-            let row = facts.accounts.iter_mut().find(|account| account["id"] == id);
-            if let Some((row, fresh)) = row.zip(fresh) {
-                row["lastUsage"] = weekly(fresh);
-            }
-        })
+        self.outside
+            .later(json!(["readUsageNow", account_id]), move || {
+                let mut facts = lock(&facts);
+                let fresh = facts.fresh.get(&id).copied();
+                let row = facts
+                    .accounts
+                    .iter_mut()
+                    .find(|account| account["id"] == id);
+                if let Some((row, fresh)) = row.zip(fresh) {
+                    row["lastUsage"] = weekly(fresh);
+                }
+            })
     }
 
     fn opening_prompt(&self, _: &LimitedSession) -> Option<String> {
@@ -192,7 +200,8 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
         opening_prompt: opening_prompt.map(str::to_owned),
     };
     let sent = Arc::new(Sent::default());
-    let continuation = AccountContinuation::new(Arc::new(world), sent.reports_into(), Handle::current());
+    let continuation =
+        AccountContinuation::new(Arc::new(world), sent.reports_into(), Handle::current());
     let handling = || {
         let live = lock(&facts).live.keys().cloned().collect::<Vec<String>>();
         let handled = live.into_iter().filter(|id| continuation.is_handling(id));
@@ -217,7 +226,10 @@ async fn run(setup: &Value, steps: &[Value]) -> Vec<Value> {
             lock(&facts).fresh = serde_json::from_value(fresh.clone()).unwrap();
         } else if let Some(account_id) = step["account"].as_str() {
             let mut facts = lock(&facts);
-            let row = facts.accounts.iter_mut().find(|row| row["id"] == account_id);
+            let row = facts
+                .accounts
+                .iter_mut()
+                .find(|row| row["id"] == account_id);
             assign(row.unwrap(), &step["is"]);
         } else if let Some(account_id) = step["removed"].as_str() {
             lock(&facts).accounts.retain(|row| row["id"] != account_id);
@@ -245,5 +257,7 @@ fn continues_sessions_as_the_original() {
         let steps = case.argument::<Vec<Value>>(1);
         case.assert_returns(&replay(run(&case.argument(0), &steps)));
     });
-    each_case("continue-prompt", |case| case.assert_returns(&CONTINUE_PROMPT));
+    each_case("continue-prompt", |case| {
+        case.assert_returns(&CONTINUE_PROMPT)
+    });
 }

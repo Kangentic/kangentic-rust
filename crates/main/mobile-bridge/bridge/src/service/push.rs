@@ -14,9 +14,9 @@ use kangentic_ipc_handlers::app::WatchedSessions;
 use kangentic_ipc_handlers::notifications::design_agent_hold::DesignAgentHold;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
 use kangentic_mobile_bridge_relay::push::notifier::{
-    AutomationNotice, EndedTurn, PushActivitySnapshot, PushNotifier, PushNotifierParts, PushTaskContext,
-    PushTaskPlacement, PushWorld, SendNotice, WorkflowCompleteNotice, WorkflowTaskNotice,
-    collect_connected_device_ids,
+    AutomationNotice, EndedTurn, PushActivitySnapshot, PushNotifier, PushNotifierParts,
+    PushTaskContext, PushTaskPlacement, PushWorld, SendNotice, WorkflowCompleteNotice,
+    WorkflowTaskNotice, collect_connected_device_ids,
 };
 use kangentic_mobile_bridge_relay::push::registration_store::Registrations;
 use kangentic_mobile_bridge_relay::push::spawn_stall::SpawnStallWatcher;
@@ -25,7 +25,8 @@ use kangentic_protocol::crypto::push::PushSessionKind;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_shared_domain::command_terminal::command_terminal_display_name;
 use kangentic_shared_domain::sessions::{
-    is_command_terminal_session, is_design_agent_session, is_shell_pane_session, is_workflow_agent_session,
+    is_command_terminal_session, is_design_agent_session, is_shell_pane_session,
+    is_workflow_agent_session,
 };
 use kangentic_shared_types::Session;
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
@@ -50,7 +51,10 @@ const NOTIFIER_EVENTS: [EventKind; 5] = [
 ///
 /// # Errors
 /// When the list of projects cannot be read.
-pub(super) fn find_task(boards: &dyn PhoneBoards, task_id: &str) -> Result<Option<PushTaskContext>, Failure> {
+pub(super) fn find_task(
+    boards: &dyn PhoneBoards,
+    task_id: &str,
+) -> Result<Option<PushTaskContext>, Failure> {
     let projects = boards.projects().list()?;
     let found = projects.into_iter().find_map(|project| {
         let task = boards.task(&project.id, task_id).ok().flatten()?;
@@ -110,7 +114,9 @@ impl Notifications {
 fn tell_notifier(notifier: &PushNotifier, event: &ManagerEvent) {
     match event {
         ManagerEvent::Activity {
-            session_id, activity, ..
+            session_id,
+            activity,
+            ..
         } => notifier.session_activity(session_id, *activity),
         ManagerEvent::Exit {
             session_id,
@@ -124,7 +130,10 @@ fn tell_notifier(notifier: &PushNotifier, event: &ManagerEvent) {
             #[expect(clippy::cast_possible_truncation, reason = "a date in milliseconds")]
             turn_started_at: turn.turn_started_at.map(|at| at.get() as i64),
         }),
-        ManagerEvent::SessionChanged { session_id, session } => notifier.session_changed(session_id, session),
+        ManagerEvent::SessionChanged {
+            session_id,
+            session,
+        } => notifier.session_changed(session_id, session),
         _ => {}
     }
 }
@@ -189,7 +198,10 @@ impl MobileBridge {
     /// `notifyWorkflowComplete`
     pub fn notify_workflow_complete(&self, notice: WorkflowCompleteNotice) {
         if let Some(attached) = self.live() {
-            attached.notifications.notifier.notify_workflow_complete(notice);
+            attached
+                .notifications
+                .notifier
+                .notify_workflow_complete(notice);
         }
     }
 
@@ -278,8 +290,14 @@ impl MobileBridge {
 }
 
 fn terminal_name(session: &Session) -> String {
-    let label = session.command_terminal_label.as_ref().and_then(Option::as_deref);
-    let slot = session.command_terminal_slot.as_ref().and_then(Option::as_deref);
+    let label = session
+        .command_terminal_label
+        .as_ref()
+        .and_then(Option::as_deref);
+    let slot = session
+        .command_terminal_slot
+        .as_ref()
+        .and_then(Option::as_deref);
     command_terminal_display_name(label, slot, kangentic_i18n::language())
 }
 
@@ -314,7 +332,10 @@ struct PushReports {
 
 impl BridgeReports for PushReports {
     fn report(&self, report: BridgeReport) {
-        let is_placement = report.tags.iter().any(|(_, stage)| stage == PLACEMENT_STAGE);
+        let is_placement = report
+            .tags
+            .iter()
+            .any(|(_, stage)| stage == PLACEMENT_STAGE);
         if is_placement && self.placement_reported.swap(false, Ordering::SeqCst) {
             return;
         }
@@ -342,7 +363,8 @@ impl PushWorld for AskedBridge {
 
     fn task_context(&self, session_id: &str) -> Option<PushTaskContext> {
         let session_id = session_id.to_owned();
-        self.bridge.ask(move |bridge| bridge.task_context(&session_id))?
+        self.bridge
+            .ask(move |bridge| bridge.task_context(&session_id))?
     }
 
     fn task_context_by_task_id(&self, task_id: &str) -> Option<PushTaskContext> {
@@ -374,7 +396,11 @@ impl PushWorld for AskedBridge {
                     return Ok(None);
                 };
                 Ok(Some(PushTaskPlacement {
-                    last_move_origin: boards.last_move_origin(&project_id, &task_id, &task.swimlane_id)?,
+                    last_move_origin: boards.last_move_origin(
+                        &project_id,
+                        &task_id,
+                        &task.swimlane_id,
+                    )?,
                     swimlane_id: task.swimlane_id,
                     archived: task.archived_at.is_some(),
                 }))
@@ -399,8 +425,13 @@ impl PushWorld for AskedBridge {
 
     fn activity_snapshot(&self, session_id: &str) -> Option<PushActivitySnapshot> {
         let session_id = session_id.to_owned();
-        self.bridge
-            .ask(move |bridge| bridge.attached()?.app.sessions.activity_snapshot(&session_id))?
+        self.bridge.ask(move |bridge| {
+            bridge
+                .attached()?
+                .app
+                .sessions
+                .activity_snapshot(&session_id)
+        })?
     }
 
     fn is_workflow_step_session(&self, session_id: &str) -> bool {

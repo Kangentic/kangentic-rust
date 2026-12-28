@@ -9,7 +9,11 @@ pub enum ForcedRedialReason {
 }
 
 impl ForcedRedialReason {
-    pub const ALL: [Self; 3] = [Self::PairedSilent, Self::ParkedStale, Self::ParkedPingSilent];
+    pub const ALL: [Self; 3] = [
+        Self::PairedSilent,
+        Self::ParkedStale,
+        Self::ParkedPingSilent,
+    ];
 
     #[must_use]
     pub const fn as_str(self) -> &'static str {

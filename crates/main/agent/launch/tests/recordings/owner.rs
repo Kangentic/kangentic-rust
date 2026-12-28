@@ -36,7 +36,9 @@ struct Step {
     later: u64,
 }
 
-fn given<'de, Source: serde::Deserializer<'de>>(source: Source) -> Result<Option<Value>, Source::Error> {
+fn given<'de, Source: serde::Deserializer<'de>>(
+    source: Source,
+) -> Result<Option<Value>, Source::Error> {
     Value::deserialize(source).map(Some)
 }
 
@@ -63,8 +65,7 @@ struct Host {
 
 impl Host {
     fn new(changes: Value) -> Self {
-        let mut session =
-            json!({ "id": "s1", "projectId": "home", "cwd": "/mock/project", "agentSessionId": "c1" });
+        let mut session = json!({ "id": "s1", "projectId": "home", "cwd": "/mock/project", "agentSessionId": "c1" });
         let changes = changes.as_object().unwrap().clone();
         session.as_object_mut().unwrap().extend(changes);
         Self {
@@ -133,7 +134,11 @@ impl ApprovalHost for Host {
         }
     }
 
-    async fn are_owners(&self, _session: &Session, texts: Vec<String>) -> Result<Option<Vec<bool>>, String> {
+    async fn are_owners(
+        &self,
+        _session: &Session,
+        texts: Vec<String>,
+    ) -> Result<Option<Vec<bool>>, String> {
         if let Some(meeting) = &self.meeting {
             meeting.wait();
         }
@@ -162,7 +167,14 @@ impl ApprovalHost for Host {
     }
 
     fn random_bytes(&self) -> [u8; 6] {
-        [0, 0, 0, 0, 0, self.markers.fetch_add(1, Ordering::Relaxed) + 1]
+        [
+            0,
+            0,
+            0,
+            0,
+            0,
+            self.markers.fetch_add(1, Ordering::Relaxed) + 1,
+        ]
     }
 }
 
@@ -193,7 +205,12 @@ async fn run(steps: Vec<Step>) -> Vec<Value> {
             let mut session = host.session.lock().unwrap();
             session.as_mut().unwrap().agent_session_id = conversation.as_str().map(str::to_owned);
         }
-        host.typed.as_ref().unwrap().lock().unwrap().extend(step.typed);
+        host.typed
+            .as_ref()
+            .unwrap()
+            .lock()
+            .unwrap()
+            .extend(step.typed);
         tokio::time::advance(Duration::from_millis(step.later)).await;
         *host.reads.lock().unwrap() = step.reads;
         host.read_count.store(0, Ordering::Relaxed);
@@ -262,7 +279,8 @@ fn finds_the_conversation_of_a_session() {
 }
 
 fn asked() -> Vec<ApprovalTask> {
-    serde_json::from_value(json!([{ "taskId": "t1", "displayId": 212, "projectId": "home" }])).unwrap()
+    serde_json::from_value(json!([{ "taskId": "t1", "displayId": 212, "projectId": "home" }]))
+        .unwrap()
 }
 
 fn yes() -> Read {
@@ -289,7 +307,9 @@ fn lets_a_task_ask_only_in_its_owners_turn() {
             let refused = approvals.resolve(&host, "s1", &asked()).await;
             assert_eq!(refused, OwnerApproval::Refused);
             host.is_owners_turn = true;
-            assert!(is_unapproved(&approvals.resolve(&host, "s1", &asked()).await));
+            assert!(is_unapproved(
+                &approvals.resolve(&host, "s1", &asked()).await
+            ));
         }
         let host = Host::new(json!({}));
         let gone = OwnerApprovals::new()
@@ -351,7 +371,9 @@ fn drops_the_questions_of_a_session_that_is_gone() {
         approvals.resolve(&host, "s1", &asked()).await;
         let other = Host::new(json!({ "id": "s2" }));
         approvals.resolve(&other, "s2", &asked()).await;
-        assert!(is_unapproved(&approvals.resolve(&host, "s1", &asked()).await));
+        assert!(is_unapproved(
+            &approvals.resolve(&host, "s1", &asked()).await
+        ));
         assert_eq!(host.read_count.load(Ordering::Relaxed), 0);
     });
 }
@@ -363,7 +385,9 @@ fn reports_a_read_that_fails() {
         let host = Host::new(json!({}));
         *host.reads.lock().unwrap() = vec![Read::Fails("worker failed".to_owned())];
         approvals.resolve(&host, "s1", &asked()).await;
-        assert!(is_unapproved(&approvals.resolve(&host, "s1", &asked()).await));
+        assert!(is_unapproved(
+            &approvals.resolve(&host, "s1", &asked()).await
+        ));
         assert_eq!(host.reported.load(Ordering::Relaxed), 7);
     });
 }

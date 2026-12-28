@@ -50,13 +50,20 @@ pub fn resolve_shell_launch(
     } else {
         None
     };
-    let owned = |arguments: &[&str]| arguments.iter().map(|&argument| argument.to_owned()).collect();
+    let owned = |arguments: &[&str]| {
+        arguments
+            .iter()
+            .map(|&argument| argument.to_owned())
+            .collect()
+    };
     let (file, args, shell) = match (target, helper) {
         (ShellLaunchTarget::Command(command), None) => (command.to_owned(), Vec::new(), true),
         (ShellLaunchTarget::Command(command), Some(helper)) => {
             (helper, owned(&["", "/bin/sh", "-c", command]), false)
         }
-        (ShellLaunchTarget::Program { file, args }, None) => (file.to_owned(), args.to_vec(), false),
+        (ShellLaunchTarget::Program { file, args }, None) => {
+            (file.to_owned(), args.to_vec(), false)
+        }
         (ShellLaunchTarget::Program { file, args }, Some(helper)) => {
             let mut all: Vec<String> = owned(&["", file]);
             all.extend_from_slice(args);

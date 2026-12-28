@@ -20,7 +20,10 @@ pub(super) enum Urgency {
 /// The page has one place for all viewers, and it stays when they go, as the original's does.
 pub(super) fn install() -> Result<Element, Error> {
     let page = document()?;
-    if let Some(known) = page.get_elements_by_class_name("monaco-aria-container").item(0) {
+    if let Some(known) = page
+        .get_elements_by_class_name("monaco-aria-container")
+        .item(0)
+    {
         return Ok(known);
     }
     let container = Node::new("div", "monaco-aria-container")?;

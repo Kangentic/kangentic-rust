@@ -13,7 +13,11 @@ use crate::launch::HistoryParse;
 
 /// `AiderSessionHistoryParser.locate(...)`: the session's history file, once it is there. Reads the disk.
 #[must_use]
-pub fn locate_aider_history(machine: &Machine, agent_session_id: &str, cwd: &str) -> Option<String> {
+pub fn locate_aider_history(
+    machine: &Machine,
+    agent_session_id: &str,
+    cwd: &str,
+) -> Option<String> {
     let path = aider_history_path(cwd, Some(agent_session_id), machine.platform);
     let disk: &dyn Disk = &*machine.disk;
     disk.exists(&path).then_some(path)

@@ -28,7 +28,10 @@ fn cli_target_of(database: &Connection, session_id: Option<&str>) -> Result<Opti
 }
 
 /// `get_handoff_context`
-pub(crate) fn get_handoff_context(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn get_handoff_context(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let Some(task_id) = params.filled("taskId") else {
         return decline("taskId is required");
     };

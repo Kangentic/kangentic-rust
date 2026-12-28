@@ -11,7 +11,8 @@ pub const SIGN_IN_RENEWAL_AFTER_MS: i64 = 7 * 24 * 60 * 60_000;
 /// UTC.
 #[must_use]
 pub fn is_sign_in_renewal_due(saved_at: &str, now: i64) -> bool {
-    parse_date(saved_at, &TimeZone::UTC).is_none_or(|saved_at| now - saved_at >= SIGN_IN_RENEWAL_AFTER_MS)
+    parse_date(saved_at, &TimeZone::UTC)
+        .is_none_or(|saved_at| now - saved_at >= SIGN_IN_RENEWAL_AFTER_MS)
 }
 
 #[cfg(test)]

@@ -3,7 +3,8 @@
 use indexmap::IndexMap;
 use kangentic_shared_types::{
     AnnouncementArchiveEntry, LeftoverStopOutcome, MobileBridgeStatus, MobileCapabilityVerb,
-    MobilePairedDevice, MobileStartPairingResult, PopOutDescriptor, ReleaseHistoryResult, UpdateStatus,
+    MobilePairedDevice, MobileStartPairingResult, PopOutDescriptor, ReleaseHistoryResult,
+    UpdateStatus,
 };
 use kangentic_ui_stores::announcements::{AnnouncementsWindow, select_unread_announcement_count};
 use kangentic_ui_stores::leftover_processes::LeftoverProcessesWindow;
@@ -33,7 +34,10 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
     Some(match name {
         "agentDrive.setAgentDriving" => {
             let reason = given.has(2).then(|| given.maybe_text(2));
-            nothing(agent_drive.set(|state| state.set_agent_driving(given.text(0), given.flag(1), reason)))
+            nothing(
+                agent_drive
+                    .set(|state| state.set_agent_driving(given.text(0), given.flag(1), reason)),
+            )
         }
         "agentDrive.noteUserInterrupt" => {
             nothing(agent_drive.set(|state| state.note_user_interrupt(given.text(0))))
@@ -60,7 +64,9 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
         "leftoverProcesses.openReport" => {
             nothing(leftover_processes.set(|state| state.open_report(given.text(0))))
         }
-        "leftoverProcesses.closeReport" => nothing(leftover_processes.set(|state| state.close_report())),
+        "leftoverProcesses.closeReport" => {
+            nothing(leftover_processes.set(|state| state.close_report()))
+        }
         "leftoverProcesses.settleStop" => {
             nothing(leftover_processes.set(|state| state.settle_stop(given.text(0), given.at(1))))
         }
@@ -82,13 +88,19 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
         }
         "mobile.setPairingSas" => nothing(mobile.set(|state| state.set_pairing_sas(given.at(0)))),
         "mobile.clearPairingSas" => nothing(mobile.set(MobileState::clear_pairing_sas)),
-        "mobile.setPairingConfirmed" => nothing(mobile.set(|state| state.set_pairing_confirmed(given.at(0)))),
+        "mobile.setPairingConfirmed" => {
+            nothing(mobile.set(|state| state.set_pairing_confirmed(given.at(0))))
+        }
         "mobile.clearPairingConfirmed" => nothing(mobile.set(MobileState::clear_pairing_confirmed)),
-        "mobile.setPairingEnded" => nothing(mobile.set(|state| state.set_pairing_ended(given.at(0)))),
+        "mobile.setPairingEnded" => {
+            nothing(mobile.set(|state| state.set_pairing_ended(given.at(0))))
+        }
         "mobile.clearPairingEnded" => nothing(mobile.set(MobileState::clear_pairing_ended)),
 
         "popOut.loadOpen" => or_error(pop_out.load_open()),
-        "popOut.setOpen" => nothing(pop_out.set(|state| state.set_open(given.at::<Vec<String>>(0)))),
+        "popOut.setOpen" => {
+            nothing(pop_out.set(|state| state.set_open(given.at::<Vec<String>>(0))))
+        }
         "popOut.isOpen" => {
             let window: PopOutDescriptor =
                 read(json!({ "kind": given.text(0), "params": given.at::<Value>(1) }));
@@ -105,7 +117,9 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
         "prSignIn.recheck" => nothing(pr_sign_in.recheck(given.text(0))),
         "prSignIn.loadSignIns" => later(pr_sign_in.load_sign_ins()),
 
-        "updater.finishLaunchCheck" => nothing(updater.set(|state| state.finish_launch_check(given.at(0)))),
+        "updater.finishLaunchCheck" => {
+            nothing(updater.set(|state| state.finish_launch_check(given.at(0))))
+        }
         "updater.endLanding" => nothing(updater.set(UpdaterState::end_landing)),
         "updater.receiveStatus" => nothing(updater.set(|state| state.receive_status(given.at(0)))),
         "updater.loadStatus" => later(updater.load_status()),
@@ -113,7 +127,9 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
         "updater.closePage" => nothing(updater.set(UpdaterState::close_page)),
         "updater.togglePage" => nothing(updater.set(UpdaterState::toggle_page)),
         "updater.loadHistory" => later(updater.load_history()),
-        "updater.toggleExpanded" => nothing(updater.set(|state| state.toggle_expanded(given.text(0)))),
+        "updater.toggleExpanded" => {
+            nothing(updater.set(|state| state.toggle_expanded(given.text(0))))
+        }
         "updater.checkNow" => later(updater.check_now()),
         "updater.restartToUpdate" => nothing(updater.restart_to_update()),
         "updater.cancelRestart" => nothing(updater.cancel_restart()),
@@ -176,7 +192,10 @@ impl MobileWindow for FakeWindow {
     }
 
     fn rename_mobile_device(&self, device_id: &str, display_name: &str) -> Answer<()> {
-        self.call("mobile.renameDevice", vec![json!(device_id), json!(display_name)])
+        self.call(
+            "mobile.renameDevice",
+            vec![json!(device_id), json!(display_name)],
+        )
     }
 
     fn set_mobile_device_capabilities(

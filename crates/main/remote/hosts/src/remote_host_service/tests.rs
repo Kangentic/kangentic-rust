@@ -18,7 +18,10 @@ use crate::testing::{advance, describe_error, settle};
 fn builds_the_arguments_of_ssh() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "ssh-args") {
         let key_path: Option<String> = case.argument(1);
-        case.assert_result(&ssh_args_for(&case.argument::<String>(0), key_path.as_deref()));
+        case.assert_result(&ssh_args_for(
+            &case.argument::<String>(0),
+            key_path.as_deref(),
+        ));
     }
 }
 
@@ -146,7 +149,12 @@ fn call(service: &RemoteHostService, method: &str, args: &[Value]) -> Later<Resu
         "unwatchHooks" => shown(service.unwatch_hooks(id, &text(1))),
         "watchFiles" => {
             let searches: Option<Vec<HostFileSearch>> = argument(args, 3);
-            shown(service.watch_files(id, &text(1), argument(args, 2), searches.unwrap_or_default()))
+            shown(service.watch_files(
+                id,
+                &text(1),
+                argument(args, 2),
+                searches.unwrap_or_default(),
+            ))
         }
         "unwatchFiles" => shown(service.unwatch_files(id, &text(1))),
         "removeFiles" => shown(service.remove_files(id, argument(args, 1), argument(args, 2))),
@@ -165,7 +173,10 @@ fn call(service: &RemoteHostService, method: &str, args: &[Value]) -> Later<Resu
 fn link_state(name: &str) -> RemoteLinkState {
     use RemoteLinkState::{Connected, Connecting, Reconnecting, Stopped};
     let states = [Connecting, Connected, Reconnecting, Stopped];
-    states.into_iter().find(|state| state.as_str() == name).unwrap()
+    states
+        .into_iter()
+        .find(|state| state.as_str() == name)
+        .unwrap()
 }
 
 fn wait_of(error: &HostError) -> Value {
@@ -174,7 +185,10 @@ fn wait_of(error: &HostError) -> Value {
     };
     let mut told = json!({ "method": wait.method, "waitedMs": wait.waited_ms as u64 });
     let members = [
-        ("linkState", wait.link_state.map(HostRequestLinkState::as_str)),
+        (
+            "linkState",
+            wait.link_state.map(HostRequestLinkState::as_str),
+        ),
         ("hostGap", wait.host_gap.map(YesNo::as_str)),
         ("hostTookRequest", wait.host_took_request.map(YesNo::as_str)),
     ];
@@ -206,7 +220,9 @@ impl Run {
         let (installs, requests): (Held<InstalledHost>, Held<Option<Value>>) = Default::default();
         let tell = {
             let told = told.clone();
-            move |key: &str, value: Value| lock(&told).push(json!({ "at": at(started), key: value }))
+            move |key: &str, value: Value| {
+                lock(&told).push(json!({ "at": at(started), key: value }))
+            }
         };
         let hosts = setting
             .hosts
@@ -262,7 +278,9 @@ impl Run {
                     hold(&installs)
                 })
             },
-            live_sessions: Arc::new(move |id| setting.sessions.get(id).cloned().unwrap_or_default()),
+            live_sessions: Arc::new(move |id| {
+                setting.sessions.get(id).cloned().unwrap_or_default()
+            }),
             capture_key_prompt: (setting.prompt.is_some() || setting.prompt_fails).then(
                 || -> CaptureKeyPrompt {
                     let prompt = setting.prompt.flatten();
@@ -318,7 +336,9 @@ impl Run {
                 };
                 finish(&self.installs, Ok(installed));
             }
-            Step::Installed { fails: Some(message) } => finish(&self.installs, Err(HostError::new(message))),
+            Step::Installed {
+                fails: Some(message),
+            } => finish(&self.installs, Err(HostError::new(message))),
             Step::Answer { with } => finish(&self.requests, Ok(with)),
             Step::Refuse {
                 name,

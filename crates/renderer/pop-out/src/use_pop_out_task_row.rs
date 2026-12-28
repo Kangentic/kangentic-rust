@@ -24,7 +24,10 @@ pub fn use_pop_out_task_row(project_id: &str, task_id: Option<&str>) -> PopOutTa
         let life = Life::default();
         let of = key.clone();
         if let (project_id, Some(task_id)) = key.clone() {
-            let answer = app.ask(monitor::GetTaskDetail { project_id, task_id });
+            let answer = app.ask(monitor::GetTaskDetail {
+                project_id,
+                task_id,
+            });
             let life = life.clone();
             drop(app.start(async move {
                 let row = match answer.await {

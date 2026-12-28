@@ -116,15 +116,22 @@ impl Inner {
         let (identity, is_linked) = match self.read_identity(&account).await? {
             IdentityRead::Skipped => return Ok(Some(account)),
             IdentityRead::NoAnswer => return self.account(account_id),
-            IdentityRead::Answer { identity, is_linked } => (identity, is_linked),
+            IdentityRead::Answer {
+                identity,
+                is_linked,
+            } => (identity, is_linked),
         };
-        self.apply_identity(account_id, &identity, is_linked).await?;
+        self.apply_identity(account_id, &identity, is_linked)
+            .await?;
         self.reconcile_duplicate_logins(&account.agent)?;
         self.changed();
         self.account(account_id)
     }
 
-    pub(super) async fn read_identity(&self, account: &AgentAccount) -> Result<IdentityRead, AccountError> {
+    pub(super) async fn read_identity(
+        &self,
+        account: &AgentAccount,
+    ) -> Result<IdentityRead, AccountError> {
         let support = self.support(&account.agent);
         let Some(AgentAccountSupport::Folder(support)) = support.as_deref() else {
             return Ok(IdentityRead::Skipped);
@@ -135,10 +142,13 @@ impl Inner {
         let Some(cli_path) = self.cli_path(&account.agent).await? else {
             return Ok(IdentityRead::Skipped);
         };
-        if account.kind == AgentAccountKind::Folder && self.uses_remote_target(&account.agent, None).await {
+        if account.kind == AgentAccountKind::Folder
+            && self.uses_remote_target(&account.agent, None).await
+        {
             return Ok(IdentityRead::Skipped);
         }
-        let is_linked = account.kind == AgentAccountKind::Default || self.refresh_folder(account).await?;
+        let is_linked =
+            account.kind == AgentAccountKind::Default || self.refresh_folder(account).await?;
         let read_number = {
             let mut state = self.state();
             state.identity_reads_started += 1;
@@ -148,7 +158,10 @@ impl Inner {
         match (support.identify)(&cli_path, account.folder_path.as_deref()).await {
             Ok(identity) => {
                 self.state().identity_failures.remove(&account.id);
-                Ok(IdentityRead::Answer { identity, is_linked })
+                Ok(IdentityRead::Answer {
+                    identity,
+                    is_linked,
+                })
             }
             Err(IdentifyError::Other(error)) => Err(error.into()),
             Err(IdentifyError::NoAnswer(error)) => {
@@ -174,13 +187,19 @@ impl Inner {
         host_gap: Option<SchedulingGap>,
     ) {
         let (problem, agent) = (AccountProblem::IdentityReadFailed, &account.agent);
-        let known = facts([("kind", json!(account.kind)), ("reason", json!(error.reason))]);
+        let known = facts([
+            ("kind", json!(account.kind)),
+            ("reason", json!(error.reason)),
+        ]);
         if error.reason != IdentityReadReason::RunFailed {
             self.state().identity_failures.remove(&account.id);
             let mut tags = Tags::new();
             if let Some(output) = &error.output {
                 tags.insert("output_shape".to_owned(), output.shape.as_str().to_owned());
-                tags.insert("output_length".to_owned(), output.length.as_str().to_owned());
+                tags.insert(
+                    "output_length".to_owned(),
+                    output.length.as_str().to_owned(),
+                );
             }
             self.add_cli_version(&mut tags, agent).await;
             self.reports.problem(problem, agent, known, None, &tags);
@@ -199,7 +218,8 @@ impl Inner {
             failures
         };
         let is_repeated = failures.streak.reads >= REPORTED_REPEATS;
-        let is_counted = is_repeated && self.count_in_place_of_report(problem, agent, &mut failures.streak);
+        let is_counted =
+            is_repeated && self.count_in_place_of_report(problem, agent, &mut failures.streak);
         self.state()
             .identity_failures
             .insert(account.id.clone(), failures);
@@ -210,7 +230,8 @@ impl Inner {
             .run_failed_tags(agent, error.run_failure.as_ref(), host_gap)
             .await;
         let cause = error.cause.as_ref().map(|cause| caught_of(&**cause));
-        self.reports.problem(problem, agent, known, cause.as_ref(), &tags);
+        self.reports
+            .problem(problem, agent, known, cause.as_ref(), &tags);
     }
 
     pub(super) fn take_found(
@@ -316,7 +337,8 @@ impl Inner {
                     let is_first = self.state().outside_sign_ins_counted.insert(agent.clone());
                     if is_first {
                         let reason = AccountProblemCountReason::OutsideSignInWhileAway;
-                        self.reports.count(AccountProblem::IdentityChanged, agent, reason);
+                        self.reports
+                            .count(AccountProblem::IdentityChanged, agent, reason);
                     }
                     return Ok(());
                 }
@@ -361,7 +383,9 @@ impl Inner {
                     self.keep_replaced_login(&account).await?;
                 }
                 let moved = self.repoint_sessions(account_id, account_id)?;
-                let known = self.identity_change_facts(&account, &found, moved, None).await?;
+                let known = self
+                    .identity_change_facts(&account, &found, moved, None)
+                    .await?;
                 self.note_identity_changed(&account, "to-new", known);
             }
         }
@@ -369,7 +393,11 @@ impl Inner {
     }
 
     /// The refusal goes where the login goes.
-    pub(super) fn copy_refusal(&self, from: &AgentAccount, to_id: &str) -> Result<(), AccountError> {
+    pub(super) fn copy_refusal(
+        &self,
+        from: &AgentAccount,
+        to_id: &str,
+    ) -> Result<(), AccountError> {
         if let Some(refused_at) = filled(from.refused_at.as_deref()) {
             let text = from.refusal_text.as_deref();
             self.rows(|rows| rows.set_refusal(to_id, refused_at, text))?;
@@ -392,7 +420,12 @@ impl Inner {
         let kept = self.rows(|rows| rows.insert(&kept))?;
         if let Err(error) = self.refresh_folder(&kept).await {
             let known = facts([("threw", json!(true)), ("kind", json!("folder"))]);
-            self.report_error(AccountProblem::FolderLinkFailed, &previous.agent, known, &error);
+            self.report_error(
+                AccountProblem::FolderLinkFailed,
+                &previous.agent,
+                known,
+                &error,
+            );
         }
         Ok(())
     }
@@ -409,9 +442,16 @@ impl Inner {
         self.rows(|rows| rows.clear_refusal(row_id))
     }
 
-    fn note_identity_changed(&self, account: &AgentAccount, change: &str, more: AccountProblemFacts) {
+    fn note_identity_changed(
+        &self,
+        account: &AgentAccount,
+        change: &str,
+        more: AccountProblemFacts,
+    ) {
         let (kind, agent) = (account.kind.as_str(), &account.agent);
-        tracing::warn!("[ACCOUNTS] The login in a {kind} account's home of {agent} changed ({change})");
+        tracing::warn!(
+            "[ACCOUNTS] The login in a {kind} account's home of {agent} changed ({change})"
+        );
         let mut known = facts([
             ("kind", json!(account.kind)),
             ("change", json!(change)),
@@ -431,7 +471,9 @@ impl Inner {
             at_ms: self.host.now_ms(),
             sign_ins_ended: self.sign_ins_ended(&account.agent),
         };
-        self.state().own_login_reads.insert(account.id.clone(), read);
+        self.state()
+            .own_login_reads
+            .insert(account.id.clone(), read);
     }
 
     fn own_login_read(&self, account_id: &str) -> Option<OwnLoginRead> {
@@ -473,7 +515,11 @@ impl Inner {
     }
 
     /// Whether a listed login reached this home by a sign-in outside the app, while the user was elsewhere.
-    fn is_outside_sign_in_while_away(&self, account: &AgentAccount, known: &AccountProblemFacts) -> bool {
+    fn is_outside_sign_in_while_away(
+        &self,
+        account: &AgentAccount,
+        known: &AccountProblemFacts,
+    ) -> bool {
         let is_apart = matches!(
             self.support(&account.agent).as_deref(),
             Some(AgentAccountSupport::Folder(support)) if support.home_logins_kept_apart
@@ -536,9 +582,13 @@ impl Inner {
         Ok(!yielding.is_empty())
     }
 
-    pub(super) async fn check_home_identity(self: &Arc<Self>, account_id: &str) -> Result<(), AccountError> {
+    pub(super) async fn check_home_identity(
+        self: &Arc<Self>,
+        account_id: &str,
+    ) -> Result<(), AccountError> {
         let account = self.account(account_id)?;
-        let Some(account) = account.filter(|account| account.kind != AgentAccountKind::KeyFile) else {
+        let Some(account) = account.filter(|account| account.kind != AgentAccountKind::KeyFile)
+        else {
             return Ok(());
         };
         let Some(found) = self.home_login_of(&account).await else {
@@ -557,7 +607,8 @@ impl Inner {
                 IdentityDecision::Merged { replaced_id } => {
                     let listed = accounts.iter().find(|other| other.id == replaced_id);
                     let status = listed.map(|listed| listed.status.as_str().to_owned());
-                    let checked = self.check_set_aside_row(account_id, (found, replaced_id, status));
+                    let checked =
+                        self.check_set_aside_row(account_id, (found, replaced_id, status));
                     return Ok(checked.await?);
                 }
                 _ => {}
@@ -577,9 +628,9 @@ impl Inner {
             let mut state = self.state();
             if let Some(last) = state.set_aside_checks.get(account_id)
                 && last.question == question
-                && last
-                    .ended_at
-                    .is_none_or(|ended| now - ended.get() < SET_ASIDE_RECHECK.as_secs_f64() * 1000.0)
+                && last.ended_at.is_none_or(|ended| {
+                    now - ended.get() < SET_ASIDE_RECHECK.as_secs_f64() * 1000.0
+                })
             {
                 return last.running.clone();
             }
@@ -601,7 +652,9 @@ impl Inner {
             running: running.clone(),
             ended_at: None,
         };
-        self.state().set_aside_checks.insert(account_id.to_owned(), check);
+        self.state()
+            .set_aside_checks
+            .insert(account_id.to_owned(), check);
         running
     }
 

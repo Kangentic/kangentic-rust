@@ -53,7 +53,10 @@ fn open_behavior_settings(app: &DialogsApp, onclose: EventHandler<()>) {
 }
 
 #[component]
-fn LeftoverProcessesDialogBody(report: Shared<LeftoverProcessReport>, onclose: EventHandler<()>) -> Element {
+fn LeftoverProcessesDialogBody(
+    report: Shared<LeftoverProcessReport>,
+    onclose: EventHandler<()>,
+) -> Element {
     let app = use_dialogs_app();
     let now = app.elsewhere.use_now(AGE_TICK_MS);
     let (still_running, stopped) = sections_of(&report);

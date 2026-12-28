@@ -60,7 +60,8 @@ fn join_by_shifting(
             let shift = (0..length)
                 .take_while(|by| {
                     first.is_strongly_equal(current.first.start + by, current.first.end + by)
-                        && second.is_strongly_equal(current.second.start + by, current.second.end + by)
+                        && second
+                            .is_strongly_equal(current.second.start + by, current.second.end + by)
                 })
                 .count();
             if shift == length {
@@ -159,7 +160,8 @@ pub(super) fn remove_short_matches(diffs: Vec<SequenceDiff>) -> Vec<SequenceDiff
     for diff in diffs {
         match result.last_mut() {
             Some(last)
-                if diff.first.start - last.first.end <= 2 || diff.second.start - last.second.end <= 2 =>
+                if diff.first.start - last.first.end <= 2
+                    || diff.second.start - last.second.end <= 2 =>
             {
                 *last = last.join(&diff)
             }
@@ -222,7 +224,9 @@ fn scan_word(
     if at.first < last.first || at.second < last.second {
         return;
     }
-    let (Some(first_word), Some(second_word)) = (first.word_at(at.first), second.word_at(at.second)) else {
+    let (Some(first_word), Some(second_word)) =
+        (first.word_at(at.first), second.word_at(at.second))
+    else {
         return;
     };
     let mut word = SequenceDiff::new(first_word, second_word);
@@ -235,9 +239,10 @@ fn scan_word(
         if !next.first.intersects(&word.first) && !next.second.intersects(&word.second) {
             break;
         }
-        let (Some(first_word), Some(second_word)) =
-            (first.word_at(next.first.start), second.word_at(next.second.start))
-        else {
+        let (Some(first_word), Some(second_word)) = (
+            first.word_at(next.first.start),
+            second.word_at(next.second.start),
+        ) else {
             break;
         };
         let other = SequenceDiff::new(first_word, second_word);
@@ -310,9 +315,14 @@ pub(super) fn remove_short_lines_between(
             .lines
             .get(before.first.end..after.first.start)
             .unwrap_or_default();
-        let characters = lines.iter().flatten().filter(|unit| !is_js_space(**unit)).count();
+        let characters = lines
+            .iter()
+            .flatten()
+            .filter(|unit| !is_js_space(**unit))
+            .count();
         characters <= 4
-            && (before.first.len() + before.second.len() > 5 || after.first.len() + after.second.len() > 5)
+            && (before.first.len() + before.second.len() > 5
+                || after.first.len() + after.second.len() > 5)
     })
 }
 
@@ -329,7 +339,8 @@ pub(super) fn remove_short_text_between(
         let size = (slice.count_lines(span) * 40 + span.len()) as f64;
         libm::pow(size.min(MOST), 1.5)
     };
-    let weight = |diff: &SequenceDiff| libm::pow(size(first, diff.first) + size(second, diff.second), 1.5);
+    let weight =
+        |diff: &SequenceDiff| libm::pow(size(first, diff.first) + size(second, diff.second), 1.5);
     let limit = libm::pow(libm::pow(MOST, 1.5), 1.5) * 1.3;
     let diffs = join_neighbors(diffs, |before, after| {
         let between = Span::new(before.first.end, after.first.start);
@@ -350,7 +361,9 @@ pub(super) fn remove_short_text_between(
     let mut result: Vec<SequenceDiff> = Vec::with_capacity(diffs.len());
     for (index, current) in diffs.iter().enumerate() {
         let is_rest = |text: &[u16]| {
-            !text.is_empty() && js_trim(text).len() <= 3 && current.first.len() + current.second.len() > 100
+            !text.is_empty()
+                && js_trim(text).len() <= 3
+                && current.first.len() + current.second.len() > 100
         };
         let mut extended = *current;
         let lines = first.whole_lines(current.first);
@@ -368,7 +381,9 @@ pub(super) fn remove_short_text_between(
             .checked_sub(1)
             .and_then(|before| diffs.get(before))
             .map_or(OffsetPair::ZERO, SequenceDiff::ends);
-        let end = diffs.get(index + 1).map_or(OffsetPair::MAX, SequenceDiff::starts);
+        let end = diffs
+            .get(index + 1)
+            .map_or(OffsetPair::MAX, SequenceDiff::starts);
         let extended = extended
             .intersect(&SequenceDiff::between(start, end))
             .unwrap_or(*current);

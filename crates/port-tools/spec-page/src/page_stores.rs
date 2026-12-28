@@ -5,15 +5,19 @@ use kangentic_devtools_screens::renderer::state_mirror::PreviewStores;
 use kangentic_devtools_screens::renderer::store_state::StateValue;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, BacklogTask, BoardProfile, ConfigPatch, ConversationTabRequest,
-    MonitorView, Number, OnboardingStepKey, ProjectCreateInput, ProjectGroupCreateInput, SerializedWorkspace,
-    Session, SessionUsage, Task, TaskMoveInput, TaskUnarchiveInput, ThemeMode,
+    MonitorView, Number, OnboardingStepKey, ProjectCreateInput, ProjectGroupCreateInput,
+    SerializedWorkspace, Session, SessionUsage, Task, TaskMoveInput, TaskUnarchiveInput, ThemeMode,
 };
 use kangentic_ui_stores::accounts::{Accounts, AccountsField, AccountsState};
 use kangentic_ui_stores::announcements::{Announcements, AnnouncementsField, AnnouncementsState};
 use kangentic_ui_stores::backlog::{Backlog, BacklogField, BacklogState};
 use kangentic_ui_stores::config::{ConfigField, ConfigState, Configs};
-use kangentic_ui_stores::dictation::{DictationField, DictationState, DictationTarget, DictationTargetKind};
-use kangentic_ui_stores::knowledge_graph::{KnowledgeGraph, KnowledgeGraphField, KnowledgeGraphState};
+use kangentic_ui_stores::dictation::{
+    DictationField, DictationState, DictationTarget, DictationTargetKind,
+};
+use kangentic_ui_stores::knowledge_graph::{
+    KnowledgeGraph, KnowledgeGraphField, KnowledgeGraphState,
+};
 use kangentic_ui_stores::monitor::{Monitor, MonitorField, MonitorState};
 use kangentic_ui_stores::pop_out::{PopOutField, PopOutState, PopOuts};
 use kangentic_ui_stores::projects::{Projects, ProjectsField, ProjectsState};
@@ -32,7 +36,9 @@ use kangentic_ui_stores::workflows_page::{
 use kangentic_ui_stores::{Shared, State, Store};
 use kangentic_ui_stores_board::board::{CompletingTask, PendingChangesInfo};
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
-use kangentic_ui_stores_board::{Board, BoardField, BoardState, SessionField, SessionState, Sessions};
+use kangentic_ui_stores_board::{
+    Board, BoardField, BoardState, SessionField, SessionState, Sessions,
+};
 use kangentic_ui_window_manager::store::types::{FractionalRect, WindowContentKind};
 use kangentic_ui_window_manager::store::window_store::{
     OpenWindow, WindowManager, WindowManagers, WindowStoreField, WindowStoreState,
@@ -275,7 +281,10 @@ fn window_view(name: &'static str, manager: &WindowManager) -> Box<dyn StoreView
 }
 
 /// Reads through the names of the developer tools, which know what the original keeps as a `Map` or a `Set`.
-fn reads(stores: &PreviewStores, name: &'static str) -> Box<dyn Fn() -> Result<StateValue, String>> {
+fn reads(
+    stores: &PreviewStores,
+    name: &'static str,
+) -> Box<dyn Fn() -> Result<StateValue, String>> {
     let stores = stores.clone();
     Box::new(move || {
         stores

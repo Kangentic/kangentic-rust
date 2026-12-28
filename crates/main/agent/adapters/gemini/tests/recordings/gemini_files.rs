@@ -7,7 +7,9 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_gemini::gemini::*;
-use kangentic_agent_gemini::{AnswerOptions, SessionIdSearch, SpawnCommandOptions, TranscriptSource};
+use kangentic_agent_gemini::{
+    AnswerOptions, SessionIdSearch, SpawnCommandOptions, TranscriptSource,
+};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::conversation::CallWindow;
 use kangentic_port_fixtures::Case;
@@ -109,7 +111,8 @@ fn check_reads(case: &Case, platform: Platform) {
 
     let parsed = adapter.parse_transcript(&id, &cwd, place, reported);
     let window = adapter.parse_transcript_window(&id, &cwd, 0, 1500, place, reported);
-    let page = page_summary(adapter.read_transcript_page(&id, &cwd, &first_page(), place, reported));
+    let page =
+        page_summary(adapter.read_transcript_page(&id, &cwd, &first_page(), place, reported));
     let source = TranscriptSource {
         transcript_path: reported,
         agent_session_id: Some(&id),
@@ -130,7 +133,10 @@ fn check_reads(case: &Case, platform: Platform) {
         place: None,
         ..source
     };
-    let without_folder = TranscriptSource { cwd: None, ..source };
+    let without_folder = TranscriptSource {
+        cwd: None,
+        ..source
+    };
     let subagents = adapter.parse_subagent_usage(&id, &cwd, place, reported);
     case.assert_returns(&json!({
         "located": located,
@@ -206,7 +212,10 @@ fn check_capture(case: &Case, computer: Computer) {
                 cli_target: search.cli_target,
                 max_attempts,
             };
-            let located = [sessions.locate(&search).await, sessions.locate(&search).await];
+            let located = [
+                sessions.locate(&search).await,
+                sessions.locate(&search).await,
+            ];
             (json!([id, located]), waits_since(started))
         })
     });
@@ -223,7 +232,12 @@ fn proves_that_a_conversation_is_gone() {
             let adapter = GeminiAdapter::new(Computer::of(platform, case).services());
             let (reported, place): (Vec<String>, _) = (case.argument(0), place_of(case, 2));
             let id = "7d21b8e4-5a63-4f0c-b19d-3e8a2c6f4b70";
-            case.assert_returns(&adapter.prove_conversation_gone(id, &reported, cwd, place.as_ref()));
+            case.assert_returns(&adapter.prove_conversation_gone(
+                id,
+                &reported,
+                cwd,
+                place.as_ref(),
+            ));
         });
     }
 }
@@ -241,7 +255,8 @@ fn builds_the_command_of_a_launch() {
             let computer = Computer::of(platform, case);
             let mut options = case.argument::<Launch>(0).options("/usr/bin/gemini");
             let place = place_of(case, 1);
-            options.cli_target = place.map(|place| CliTarget::new(place, "/home/dev/my bin/gemini"));
+            options.cli_target =
+                place.map(|place| CliTarget::new(place, "/home/dev/my bin/gemini"));
             let adapter = GeminiAdapter::new(computer.services());
             let (command, lines) = logged(|| adapter.build_command(&options).unwrap());
             case.assert_returns(&json!({
@@ -303,7 +318,8 @@ fn keeps_the_hooks_while_a_session_of_the_folder_runs() {
             "missing" => json!({ "missing": true }),
             printed => json!({ "stdout": printed }),
         };
-        let computer = Computer::with_programs(LINUX, FakeDisk::of(case), move |_| answered(&answer));
+        let computer =
+            Computer::with_programs(LINUX, FakeDisk::of(case), move |_| answered(&answer));
         let adapter = GeminiAdapter::new(computer.services());
         for step in case.argument::<Vec<Step>>(0) {
             match step {
@@ -314,7 +330,9 @@ fn keeps_the_hooks_while_a_session_of_the_folder_runs() {
                     root,
                     mcp,
                 } => {
-                    adapter.build_command(&launch(start, &cwd, root, mcp)).unwrap();
+                    adapter
+                        .build_command(&launch(start, &cwd, root, mcp))
+                        .unwrap();
                 }
                 Step::Write { write, text } => computer.disk.put(&write, text),
                 Step::End { end, cwd } => adapter.remove_hooks(&cwd, end.as_deref()),
@@ -336,7 +354,12 @@ fn takes_the_hooks_out_of_a_folder() {
         let computer = Computer::of(LINUX, case);
         let hook = computer.services().hook;
         let (_, lines) = logged(|| remove_gemini_hooks(&*computer.disk, LINUX, &hook, "/p"));
-        case.assert_returns(&lines.iter().map(|line| without_reason(line)).collect::<Vec<_>>());
+        case.assert_returns(
+            &lines
+                .iter()
+                .map(|line| without_reason(line))
+                .collect::<Vec<_>>(),
+        );
         case.assert_files(&computer.disk.files());
     });
 }
@@ -399,7 +422,8 @@ fn asks_the_cli_what_it_can_do() {
     ] {
         each_case(fixture, |case| {
             let answer: Value = case.argument(1);
-            let computer = Computer::with_programs(platform, FakeDisk::of(case), move |_| answered(&answer));
+            let computer =
+                Computer::with_programs(platform, FakeDisk::of(case), move |_| answered(&answer));
             let adapter = GeminiAdapter::new(computer.services());
             let result = finish(adapter.discover_capabilities(&case.argument::<String>(2)));
             case.assert_returns(&json!({ "result": result, "asked": computer.runs.asked() }));
@@ -456,7 +480,8 @@ fn check_answer(case: &Case) {
         Ok(answer) => json!({ "answer": answer, "events": events }),
         Err(error) => json!({ "failed": error.to_string(), "events": events }),
     };
-    let mut seen = json!({ "result": result, "started": with_recorded_session(&started, "--session-id") });
+    let mut seen =
+        json!({ "result": result, "started": with_recorded_session(&started, "--session-id") });
     if asked.in_distro {
         seen["relays"] = json!(computer.relays.noted());
     } else {

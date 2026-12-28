@@ -25,8 +25,9 @@ fn focus_selected_option(menu: &ElementRef) {
         return;
     };
     let options = page::all_in(&menu, OPTION);
-    let is_selected =
-        |option: &&web_sys::Element| option.get_attribute("aria-selected").as_deref() == Some("true");
+    let is_selected = |option: &&web_sys::Element| {
+        option.get_attribute("aria-selected").as_deref() == Some("true")
+    };
     if let Some(option) = options.iter().find(is_selected).or_else(|| options.first()) {
         page::focus(option);
     }
@@ -181,7 +182,9 @@ fn GlyphOption(
                     .map(|menu| page::all_in(&menu, OPTION))
                     .unwrap_or_default();
                 let own = own.get();
-                let place = options.iter().position(|option| Some(option) == own.as_ref());
+                let place = options
+                    .iter()
+                    .position(|option| Some(option) == own.as_ref());
                 let next = place.and_then(|place| {
                     if is_down {
                         Some(place + 1)

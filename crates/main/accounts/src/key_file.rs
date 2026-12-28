@@ -32,10 +32,12 @@ fn unquote(value: &str) -> String {
 #[must_use]
 pub fn parse_key_file_text(text: &str, allowed: &[String]) -> KeyFileValues {
     let is_allowed = |name: &str| {
-        allowed.iter().any(|allowed| match allowed.strip_suffix('*') {
-            Some(prefix) => !prefix.is_empty() && name.starts_with(prefix),
-            None => allowed == name,
-        })
+        allowed
+            .iter()
+            .any(|allowed| match allowed.strip_suffix('*') {
+                Some(prefix) => !prefix.is_empty() && name.starts_with(prefix),
+                None => allowed == name,
+            })
     };
     let mut values = KeyFileValues::new();
     for raw_line in LINE_END.split(text) {
@@ -43,7 +45,8 @@ pub fn parse_key_file_text(text: &str, allowed: &[String]) -> KeyFileValues {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let (Some(name), Some(raw_value)) = (ASSIGNMENT.group(line, 1), ASSIGNMENT.group(line, 2)) else {
+        let (Some(name), Some(raw_value)) = (ASSIGNMENT.group(line, 1), ASSIGNMENT.group(line, 2))
+        else {
             continue;
         };
         if !is_allowed(name) {
@@ -58,7 +61,11 @@ pub fn parse_key_file_text(text: &str, allowed: &[String]) -> KeyFileValues {
 }
 
 /// The keys the file sets, or `None` when it cannot be read or sets none.
-pub fn read_key_file(files: &dyn Files, file_path: &str, allowed: &[String]) -> Option<KeyFileValues> {
+pub fn read_key_file(
+    files: &dyn Files,
+    file_path: &str,
+    allowed: &[String],
+) -> Option<KeyFileValues> {
     let text = files.read_text(file_path).ok()?;
     Some(parse_key_file_text(&text, allowed)).filter(|values| !values.is_empty())
 }

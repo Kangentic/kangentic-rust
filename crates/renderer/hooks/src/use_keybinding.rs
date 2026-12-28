@@ -7,7 +7,9 @@ use std::rc::Rc;
 
 use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
-use kangentic_shared_content::keybindings::registry::{effective_combo, get_keybinding, is_mouse_combo};
+use kangentic_shared_content::keybindings::registry::{
+    effective_combo, get_keybinding, is_mouse_combo,
+};
 use kangentic_ui_stores::Store;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_utils_board::keybindings::{
@@ -158,7 +160,8 @@ impl Keybinding {
         drop(before);
         let bound = Bound {
             combo: combo_of(&self.shortcuts.config.get(), self.action_id),
-            alternative: get_keybinding(self.action_id).and_then(|definition| definition.default_combo_alt),
+            alternative: get_keybinding(self.action_id)
+                .and_then(|definition| definition.default_combo_alt),
             enabled: options.enabled,
             capture: options.capture,
             target: options.target,
@@ -186,7 +189,9 @@ impl Keybinding {
                     page.listen(bound.target, kind, bound.capture, Rc::clone(&run))
                 })
                 .collect();
-            Some(kangentic_ui_stores::Subscription::new(move || drop(listeners)))
+            Some(kangentic_ui_stores::Subscription::new(move || {
+                drop(listeners)
+            }))
         });
     }
 }

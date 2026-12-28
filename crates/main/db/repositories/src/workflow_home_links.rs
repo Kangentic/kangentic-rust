@@ -30,7 +30,11 @@ impl WorkflowHomeLinks {
     /// What the remover failed with.
     pub fn remove(&self, task: &Task) -> Result<(), Box<dyn Error + Send + Sync>> {
         // Not under the lock, so the remover may set another.
-        let remover = self.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let remover = self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
         remover.map_or(Ok(()), |remover| remover(task))
     }
 

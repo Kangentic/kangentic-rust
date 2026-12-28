@@ -110,16 +110,23 @@ impl RolloutHead {
             .and_then(Value::as_object)
             .and_then(|subagent| object(subagent, "thread_spawn"));
         let of_payload = |key| filled_text(payload, key).map(str::to_owned);
-        let of_spawn = |key| spawn.and_then(|spawn| filled_text(spawn, key)).map(str::to_owned);
+        let of_spawn = |key| {
+            spawn
+                .and_then(|spawn| filled_text(spawn, key))
+                .map(str::to_owned)
+        };
         // The agents Codex starts for itself are named by a text alone.
         let own_kind = || {
-            let kind = subagent.and_then(Value::as_str).filter(|kind| !kind.is_empty());
+            let kind = subagent
+                .and_then(Value::as_str)
+                .filter(|kind| !kind.is_empty());
             kind.map(str::to_owned)
         };
         Some(Self {
             thread_id: of_payload("id")?,
             session_id: of_payload("session_id"),
-            parent_thread_id: of_payload("parent_thread_id").or_else(|| of_spawn("parent_thread_id")),
+            parent_thread_id: of_payload("parent_thread_id")
+                .or_else(|| of_spawn("parent_thread_id")),
             is_subagent: subagent.is_some(),
             agent_type: if spawn.is_some() {
                 of_spawn("agent_role")
@@ -197,7 +204,12 @@ impl CodexSubagentRollouts {
         };
         usage.directory_present = true;
         let mut calls = SpawnCalls::default();
-        usage.complete = read_session_calls(machine, agent_session_id, &found.session_rollout, &mut calls);
+        usage.complete = read_session_calls(
+            machine,
+            agent_session_id,
+            &found.session_rollout,
+            &mut calls,
+        );
         let mut turns_by_rollout = Vec::new();
         for rollout in &found.subagents {
             let parsed = parse_rollout(machine, rollout, &mut calls);
@@ -259,7 +271,8 @@ impl CodexSubagentRollouts {
         if let Some(known) = locked(&self.heads).get(path) {
             return known.clone();
         }
-        let Ok(FirstLine::Whole(line)) = read_first_line(&*machine.disk, path, HEAD_MAX_BYTES) else {
+        let Ok(FirstLine::Whole(line)) = read_first_line(&*machine.disk, path, HEAD_MAX_BYTES)
+        else {
             return None;
         };
         let head = RolloutHead::parse(&line).map(Arc::new);
@@ -301,7 +314,9 @@ fn candidate_rollouts(machine: &Machine, root: &str, session_rollout: &str) -> V
             for day in names_sorted(machine, &platform.join(&[root, &year, &month])) {
                 let key = format!("{year}/{month}/{day}");
                 let from_first = js::compare_units(&key, &first_day);
-                if from_first == Ordering::Less || js::compare_units(&key, &last_day) == Ordering::Greater {
+                if from_first == Ordering::Less
+                    || js::compare_units(&key, &last_day) == Ordering::Greater
+                {
                     continue;
                 }
                 let folder = platform.join(&[root, &year, &month, &day]);
@@ -329,7 +344,12 @@ fn day_after_last_write(machine: &Machine, path: &str) -> Option<String> {
     let time_ms = i64::try_from(modified_ms).ok()?.checked_add(DAY_MS)?;
     let time = Timestamp::from_millisecond(time_ms).ok()?;
     let date = machine.zone.to_datetime(time).date();
-    Some(format!("{}/{:02}/{:02}", date.year(), date.month(), date.day()))
+    Some(format!(
+        "{}/{:02}/{:02}",
+        date.year(),
+        date.month(),
+        date.day()
+    ))
 }
 
 /// How the output of a call names the agent it started.
@@ -407,7 +427,12 @@ fn spawn_step_of(line: &Record, calls: &mut HashSet<String>) -> Option<SpawnStep
 }
 
 /// `readSessionSpawnCalls`: whether the session's own rollout could be read to its end.
-fn read_session_calls(machine: &Machine, agent_session_id: &str, path: &str, calls: &mut SpawnCalls) -> bool {
+fn read_session_calls(
+    machine: &Machine,
+    agent_session_id: &str,
+    path: &str,
+    calls: &mut SpawnCalls,
+) -> bool {
     let mut seen_calls = HashSet::new();
     stream_jsonl_records(&*machine.disk, path, |line, _| {
         if let Some(SpawnStep::Started(call_id, spawned)) = spawn_step_of(&line, &mut seen_calls) {
@@ -427,7 +452,11 @@ struct ParsedRollout {
 
 /// `parseSubagentRollout`: one turn for each response. Its calls come before its usage, so a call belongs to the next
 /// usage record.
-fn parse_rollout(machine: &Machine, rollout: &SubagentRollout, calls: &mut SpawnCalls) -> ParsedRollout {
+fn parse_rollout(
+    machine: &Machine,
+    rollout: &SubagentRollout,
+    calls: &mut SpawnCalls,
+) -> ParsedRollout {
     let head = &*rollout.head;
     let subagent_id = &head.thread_id;
     let mut parsed = ParsedRollout::default();
@@ -435,55 +464,62 @@ fn parse_rollout(machine: &Machine, rollout: &SubagentRollout, calls: &mut Spawn
     let mut seen_calls = HashSet::new();
     let mut waiting_calls: Vec<String> = Vec::new();
     let mut model: Option<String> = None;
-    parsed.is_read_whole = stream_jsonl_records(&*machine.disk, &rollout.path, |line, line_index| {
-        let Some(payload) = object(&line, "payload") else {
-            return ControlFlow::Continue(());
-        };
-        let kind = text(&line, "type");
-        if kind == Some("turn_context") {
-            if let Some(named) = filled_text(payload, "model") {
-                model = Some(named.to_owned());
+    parsed.is_read_whole =
+        stream_jsonl_records(&*machine.disk, &rollout.path, |line, line_index| {
+            let Some(payload) = object(&line, "payload") else {
+                return ControlFlow::Continue(());
+            };
+            let kind = text(&line, "type");
+            if kind == Some("turn_context") {
+                if let Some(named) = filled_text(payload, "model") {
+                    model = Some(named.to_owned());
+                }
+                return ControlFlow::Continue(());
             }
-            return ControlFlow::Continue(());
-        }
-        match spawn_step_of(&line, &mut seen_calls) {
-            Some(SpawnStep::Call(call_id)) => waiting_calls.push(call_id),
-            Some(SpawnStep::Started(call_id, spawned)) => calls.record(subagent_id, call_id, spawned),
-            None => {}
-        }
-        let is_own = text(payload, "thread_id").is_none_or(|thread_id| thread_id == subagent_id);
-        if kind != Some("token_usage_record") || !is_own {
-            return ControlFlow::Continue(());
-        }
-        let response_id =
-            filled_text(payload, "response_id").map_or_else(|| format!("line-{line_index}"), str::to_owned);
-        let turn_uuid = format!("{subagent_id}:{response_id}");
-        if !seen_responses.insert(response_id) {
-            return ControlFlow::Continue(());
-        }
-        // Before the look at the tokens: without its link, the agent a call started has no parent.
-        let links = waiting_calls.drain(..).map(|tool_use_id| SubagentSpawnLink {
-            tool_use_id,
-            turn_uuid: turn_uuid.clone(),
+            match spawn_step_of(&line, &mut seen_calls) {
+                Some(SpawnStep::Call(call_id)) => waiting_calls.push(call_id),
+                Some(SpawnStep::Started(call_id, spawned)) => {
+                    calls.record(subagent_id, call_id, spawned)
+                }
+                None => {}
+            }
+            let is_own =
+                text(payload, "thread_id").is_none_or(|thread_id| thread_id == subagent_id);
+            if kind != Some("token_usage_record") || !is_own {
+                return ControlFlow::Continue(());
+            }
+            let response_id = filled_text(payload, "response_id")
+                .map_or_else(|| format!("line-{line_index}"), str::to_owned);
+            let turn_uuid = format!("{subagent_id}:{response_id}");
+            if !seen_responses.insert(response_id) {
+                return ControlFlow::Continue(());
+            }
+            // Before the look at the tokens: without its link, the agent a call started has no parent.
+            let links = waiting_calls
+                .drain(..)
+                .map(|tool_use_id| SubagentSpawnLink {
+                    tool_use_id,
+                    turn_uuid: turn_uuid.clone(),
+                });
+            parsed.spawn_links.extend(links);
+            if let Some(usage) =
+                codex_turn_usage(payload.get("usage")).filter(|usage| !is_empty_turn_usage(usage))
+            {
+                let time =
+                    text(&line, "timestamp").and_then(|text| js::parse_date(text, &machine.zone));
+                parsed.turns.push(SubagentUsageTurn {
+                    turn_uuid,
+                    subagent_id: subagent_id.clone(),
+                    agent_type: head.agent_type.clone(),
+                    spawn_depth: head.depth.map(Number::new),
+                    parent_tool_use_id: None,
+                    ts: time.map(|time| Number::new(time as f64)),
+                    model: model.clone(),
+                    usage,
+                });
+            }
+            ControlFlow::Continue(())
         });
-        parsed.spawn_links.extend(links);
-        if let Some(usage) =
-            codex_turn_usage(payload.get("usage")).filter(|usage| !is_empty_turn_usage(usage))
-        {
-            let time = text(&line, "timestamp").and_then(|text| js::parse_date(text, &machine.zone));
-            parsed.turns.push(SubagentUsageTurn {
-                turn_uuid,
-                subagent_id: subagent_id.clone(),
-                agent_type: head.agent_type.clone(),
-                spawn_depth: head.depth.map(Number::new),
-                parent_tool_use_id: None,
-                ts: time.map(|time| Number::new(time as f64)),
-                model: model.clone(),
-                usage,
-            });
-        }
-        ControlFlow::Continue(())
-    });
     // The rollout ends before the usage of these.
     let links = waiting_calls.into_iter().map(|call_id| SubagentSpawnLink {
         turn_uuid: format!("{subagent_id}:call-{call_id}"),

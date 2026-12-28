@@ -111,7 +111,10 @@ impl DroppedFiles {
 /// Where a file is that the page got from a drop or from the clipboard. Empty for one that is on no disk, as in the
 /// original. The page learns only of files that a person gave it just now.
 #[tauri::command(async)]
-#[cfg_attr(windows, expect(clippy::needless_pass_by_value, reason = "Tauri gives it"))]
+#[cfg_attr(
+    windows,
+    expect(clippy::needless_pass_by_value, reason = "Tauri gives it")
+)]
 pub fn file_path(
     name: String,
     size: u64,
@@ -144,7 +147,8 @@ pub fn file_path(
 /// WebKit gives a folder a size of its own. Of two files that are alike it is the one that was `modified` then, in ms.
 fn path_among(given: &[PathBuf], name: &str, size: u64, modified: f64) -> String {
     let is_it = |path: &&PathBuf| {
-        path.file_name().is_some_and(|own| own.to_string_lossy() == name)
+        path.file_name()
+            .is_some_and(|own| own.to_string_lossy() == name)
             && fs::metadata(path).is_ok_and(|about| about.is_dir() || about.len() == size)
     };
     let was_then = |path: &&PathBuf| {
@@ -184,7 +188,11 @@ mod on_windows {
             Ok(())
         }));
         // SAFETY: this is the web view's thread, and WebView2 keeps its own reference to the handler.
-        unsafe { controller.CoreWebView2()?.add_WebMessageReceived(&asked, &mut 0) }
+        unsafe {
+            controller
+                .CoreWebView2()?
+                .add_WebMessageReceived(&asked, &mut 0)
+        }
     }
 
     /// None for a message that asks for no path.
@@ -232,13 +240,18 @@ mod tests {
         fs::create_dir_all(place("third")).unwrap();
         fs::write(place("third/notes.txt"), "five").unwrap();
         let then = UNIX_EPOCH + std::time::Duration::from_millis(1_700_000_000_123);
-        let third = fs::File::options().write(true).open(place("third/notes.txt"));
+        let third = fs::File::options()
+            .write(true)
+            .open(place("third/notes.txt"));
         third.unwrap().set_modified(then).unwrap();
         let given = ["notes.txt", "other/notes.txt", "other", "third/notes.txt"].map(place);
         let found_of = |name, size, modified| path_among(&given, name, size, modified);
         let found = |name, size| found_of(name, size, 0.0);
         assert_eq!(found("notes.txt", 4), place("notes.txt").to_string_lossy());
-        assert_eq!(found("notes.txt", 6), place("other/notes.txt").to_string_lossy());
+        assert_eq!(
+            found("notes.txt", 6),
+            place("other/notes.txt").to_string_lossy()
+        );
         assert_eq!(found("other", 0), place("other").to_string_lossy());
         // Two are alike but for the time.
         let of_then = found_of("notes.txt", 4, 1_700_000_000_123.0);

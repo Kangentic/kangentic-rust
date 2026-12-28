@@ -170,8 +170,14 @@ impl FakeApp {
     /// From now on the app has this project too, with the rows the world has for it.
     pub fn add(&self, project: Project) {
         let connection = project_in_memory(&SystemStamps).unwrap();
-        for statement in self.world["sql"][&project.id].as_array().into_iter().flatten() {
-            connection.execute_batch(statement.as_str().unwrap()).unwrap();
+        for statement in self.world["sql"][&project.id]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            connection
+                .execute_batch(statement.as_str().unwrap())
+                .unwrap();
         }
         lock(&self.databases).insert(project.id.clone(), Arc::new(Mutex::new(connection)));
         lock(&self.projects).push(project);
@@ -222,7 +228,10 @@ impl ToolApp for FakeApp {
         Ok(serde_json::from_value(config).unwrap())
     }
 
-    fn command_context(&self, project_id: &str) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
+    fn command_context(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Arc<dyn CommandContext>>, ToolError> {
         let gone = self.world["gone"].as_array().into_iter().flatten();
         if gone.into_iter().any(|gone| gone == project_id) {
             return Ok(None);
@@ -316,7 +325,12 @@ fn response(answer: &Value) -> CommandResponse {
 }
 
 impl CommandContext for FakeContext {
-    fn run(&self, command: &str, params: Map<String, Value>, facts: CallFacts) -> Option<Answering> {
+    fn run(
+        &self,
+        command: &str,
+        params: Map<String, Value>,
+        facts: CallFacts,
+    ) -> Option<Answering> {
         if !COMMANDS.iter().any(|known| known == command) {
             return None;
         }
@@ -401,7 +415,10 @@ impl CommandContext for FakeContext {
         format!("{column}{words}")
     }
 
-    fn local_artifacts_move_refusal(&self, _: &str) -> BoxFuture<'static, Result<Option<String>, ToolError>> {
+    fn local_artifacts_move_refusal(
+        &self,
+        _: &str,
+    ) -> BoxFuture<'static, Result<Option<String>, ToolError>> {
         let kept = &self.app.world["kept"];
         let answer = match kept["throws"].as_str() {
             Some(message) => Err(ToolError::new(message)),
@@ -477,7 +494,9 @@ impl Agent {
     pub async fn start() -> Self {
         let tools = Arc::new(Mutex::new(None));
         let host = Arc::new(Host(Arc::clone(&tools)));
-        let server = McpServer::start(host, &NetworkConfig::default()).await.unwrap();
+        let server = McpServer::start(host, &NetworkConfig::default())
+            .await
+            .unwrap();
         Self { server, tools }
     }
 
@@ -487,7 +506,8 @@ impl Agent {
     }
 
     async fn ask(&self, method: &str, params: Value) -> Value {
-        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
+        let body =
+            json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
         let host = self.server.base_url().strip_prefix("http://").unwrap();
         let host = host.split_once('/').map_or(host, |(host, _)| host);
         let head = format!(
@@ -496,7 +516,10 @@ impl Agent {
             body.len()
         );
         let mut connection = TcpStream::connect(host).await.unwrap();
-        connection.write_all((head + &body).as_bytes()).await.unwrap();
+        connection
+            .write_all((head + &body).as_bytes())
+            .await
+            .unwrap();
         let mut answer = String::new();
         connection.read_to_string(&mut answer).await.unwrap();
         let (_, body) = answer.split_once("\r\n\r\n").unwrap();
@@ -508,8 +531,11 @@ impl Agent {
 
     /// What a tool answers.
     pub async fn call(&self, name: &str, arguments: &Value) -> Value {
-        self.ask("tools/call", json!({ "name": name, "arguments": arguments }))
-            .await
+        self.ask(
+            "tools/call",
+            json!({ "name": name, "arguments": arguments }),
+        )
+        .await
     }
 
     /// The tools as the agent reads them.

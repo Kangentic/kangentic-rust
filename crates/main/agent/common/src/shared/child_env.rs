@@ -46,7 +46,9 @@ pub fn child_process_env_over<'a>(
 
 /// `childProcessEnv(overrides)`: this process's environment with the overrides on top.
 #[must_use]
-pub fn child_process_env<'a>(overrides: impl IntoIterator<Item = (&'a str, Option<&'a str>)>) -> Environment {
+pub fn child_process_env<'a>(
+    overrides: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
+) -> Environment {
     child_process_env_over(&process_environment(), overrides)
 }
 
@@ -83,7 +85,11 @@ fn started_with() -> Environment {
 
 /// `process.env[name]`, which on Windows finds a name in any case.
 #[must_use]
-pub fn variable<'a>(environment: &'a Environment, name: &str, platform: Platform) -> Option<&'a str> {
+pub fn variable<'a>(
+    environment: &'a Environment,
+    name: &str,
+    platform: Platform,
+) -> Option<&'a str> {
     let exact = environment.get(name).map(String::as_str);
     if !platform.is_windows() {
         return exact;
@@ -104,7 +110,9 @@ mod tests {
     fn a_change_is_there_for_everybody_who_asks_later() {
         const NAME: &str = "KANGENTIC_TEST_OF_A_CHANGE";
         assert_eq!(process_environment().get(NAME), None);
-        change_process_environment(|environment| drop(environment.insert(NAME.to_owned(), "one".to_owned())));
+        change_process_environment(|environment| {
+            drop(environment.insert(NAME.to_owned(), "one".to_owned()))
+        });
         assert_eq!(process_environment()[NAME], "one");
         change_process_environment(|environment| drop(environment.shift_remove(NAME)));
         assert_eq!(process_environment(), started_with());
@@ -112,7 +120,9 @@ mod tests {
 
     #[test]
     fn drops_the_pipe_name_as_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "without-crashpad-pipe-name") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "without-crashpad-pipe-name")
+        {
             // A value that is not set arrives as a missing key, and the original drops it as well.
             case.assert_returns(&without_crashpad_pipe_name(&case.argument(0)));
         }

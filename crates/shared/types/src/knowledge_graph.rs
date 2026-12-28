@@ -384,7 +384,11 @@ string_enum! {
 
 /// One step of an answer in flight.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum KnowledgeGraphAnswerStreamEvent {
     Set {
         related: Vec<KnowledgeGraphRelatedTask>,
@@ -405,7 +409,11 @@ pub enum KnowledgeGraphAnswerStreamEvent {
 
 /// A stream event as pushed, tagged with the question it belongs to.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum KnowledgeGraphAnswerStreamPush {
     Set {
         related: Vec<KnowledgeGraphRelatedTask>,

@@ -47,7 +47,9 @@ impl UsageCounts for CountsInApp {
 
 impl fmt::Debug for CountsInApp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("CountsInApp").finish_non_exhaustive()
+        formatter
+            .debug_struct("CountsInApp")
+            .finish_non_exhaustive()
     }
 }
 
@@ -78,7 +80,10 @@ pub fn track_renderer_error(counts: &dyn UsageCounts, message: &Value, context: 
     };
     let mut props = UmamiProps::from_iter([
         ("source".to_owned(), "error_boundary".into()),
-        ("message".to_owned(), sanitize_error_message(&message).into()),
+        (
+            "message".to_owned(),
+            sanitize_error_message(&message).into(),
+        ),
     ]);
     let member = |name: &str| context?.get(name)?.as_str();
     if let Some(boundary) = member("boundary") {

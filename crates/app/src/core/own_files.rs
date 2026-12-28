@@ -230,7 +230,10 @@ mod tests {
             assert_eq!(files.entries(vault).is_ok(), is_ours);
             assert_eq!(files.stats(&note).is_ok(), is_ours);
             assert_eq!(VaultFiles::read(&files, &note).is_ok(), is_ours);
-            assert_eq!(files.open_to_read(&note.display().to_string()).is_ok(), is_ours);
+            assert_eq!(
+                files.open_to_read(&note.display().to_string()).is_ok(),
+                is_ours
+            );
         }
     }
 }

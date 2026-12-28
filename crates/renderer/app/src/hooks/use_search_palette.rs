@@ -85,5 +85,9 @@ pub fn use_search_palette(on_plain_find_key: Option<Rc<dyn Fn() -> bool>>) -> Se
             ..KeybindingOptions::default()
         },
     );
-    SearchPalette { is_open, open, close }
+    SearchPalette {
+        is_open,
+        open,
+        close,
+    }
 }

@@ -17,7 +17,8 @@ use kangentic_agent_launch::accounts::KeyFileAccountSupport;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLiveTelemetryUnsupported, PermissionMode,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLiveTelemetryUnsupported,
+    PermissionMode,
 };
 
 use super::mcp_config::write_warp_mcp_config;
@@ -62,7 +63,9 @@ pub struct WarpAdapter {
 
 impl fmt::Debug for WarpAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("WarpAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("WarpAdapter")
+            .finish_non_exhaustive()
     }
 }
 
@@ -81,7 +84,11 @@ impl WarpAdapter {
         WARP.key_file_accounts()
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -171,7 +178,11 @@ pub fn configured_model_from_command(command: &str) -> Option<String> {
         LazyLock::new(|| JsRegex::new(r#"\s(?:--|'--'|"--")\s+--prompt(?:\s|$)"#, ""));
     static MODEL: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r#"\s--model\s+(?:"([^"]+)"|'([^']+)'|(\S+))"#, ""));
-    let flags = END_OF_FLAGS.split(command).into_iter().next().unwrap_or(command);
+    let flags = END_OF_FLAGS
+        .split(command)
+        .into_iter()
+        .next()
+        .unwrap_or(command);
     let id = (1..=3).find_map(|group| MODEL.group(flags, group))?;
     let id = js::trim(id);
     (!id.is_empty()).then(|| id.to_owned())

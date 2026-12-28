@@ -84,7 +84,8 @@ impl WorkerHandler {
             Arc::new(move |pid| {
                 drop(news.send(FromWorker::TreeKillStarted(pid)));
                 let news = news.clone();
-                let ended: Unpin = Box::new(move || drop(news.send(FromWorker::TreeKillEnded(pid))));
+                let ended: Unpin =
+                    Box::new(move || drop(news.send(FromWorker::TreeKillEnded(pid))));
                 Some(ended)
             })
         };
@@ -161,7 +162,9 @@ mod tests {
     use tokio::sync::mpsc::UnboundedReceiver;
 
     use super::*;
-    use crate::spawn::testing::{Asked, FakeProcesses, cli_params, on_local_set, settle, starter_over};
+    use crate::spawn::testing::{
+        Asked, FakeProcesses, cli_params, on_local_set, settle, starter_over,
+    };
 
     struct Bench {
         processes: Arc<FakeProcesses>,

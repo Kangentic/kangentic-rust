@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use super::RelatedWorkRecordTask;
 use super::rank::{
-    CodePassage, Ranked, RelatedWorkNode, RelatedWorkTask, RollUp, SemanticRelevance, code_floor_for,
-    related_keyword_query, roll_up_related_work, select_code_passages, select_handed_tasks, strength_of,
+    CodePassage, Ranked, RelatedWorkNode, RelatedWorkTask, RollUp, SemanticRelevance,
+    code_floor_for, related_keyword_query, roll_up_related_work, select_code_passages,
+    select_handed_tasks, strength_of,
 };
 use crate::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use crate::corpora::{CONVERSATION_CORPUS, IndexCorpus};
@@ -26,7 +27,8 @@ const SEMANTIC_POOL: usize = 1_000;
 const LEXICAL_POOL: usize = 500;
 const TASK_SEMANTIC_POOL: usize = 500;
 /// How many pieces of each other corpus the search by words gives.
-const SIDE_LEXICAL_POOLS: [(IndexCorpus, usize); 2] = [(IndexCorpus::Task, 200), (IndexCorpus::Commit, 200)];
+const SIDE_LEXICAL_POOLS: [(IndexCorpus, usize); 2] =
+    [(IndexCorpus::Task, 200), (IndexCorpus::Commit, 200)];
 /// Descriptions read closer to a question than conversations do, so their best is brought near the best
 /// conversation, within these.
 const SIDE_SCALE_MIN: f64 = 0.5;
@@ -163,7 +165,9 @@ impl<Database: IndexDatabase> Search<'_, Database> {
 
     async fn semantic(&self) -> IndexMap<i64, f64> {
         let mut relevance_by_chunk = self.semantic_pool(CONVERSATION_CORPUS, SEMANTIC_POOL).await;
-        let of_tasks = self.semantic_pool(&[IndexCorpus::Task], TASK_SEMANTIC_POOL).await;
+        let of_tasks = self
+            .semantic_pool(&[IndexCorpus::Task], TASK_SEMANTIC_POOL)
+            .await;
         let (conversation_best, task_best) = (best_of(&relevance_by_chunk), best_of(&of_tasks));
         let scale = if conversation_best > 0.0 && task_best > 0.0 {
             (conversation_best / task_best).clamp(SIDE_SCALE_MIN, SIDE_SCALE_MAX)
@@ -303,7 +307,15 @@ pub async fn search_related_work(
     tools: RelatedWorkTools<'_>,
 ) -> RelatedWork {
     let started = whole_ms(tools.clock);
-    let found = search_project(question, project_id, nodes, record_only_tasks, databases, tools).await;
+    let found = search_project(
+        question,
+        project_id,
+        nodes,
+        record_only_tasks,
+        databases,
+        tools,
+    )
+    .await;
     RelatedWork {
         elapsed_ms: whole_ms(tools.clock) - started,
         ..found
@@ -350,7 +362,9 @@ async fn search_project(
         .collect();
     let chunk_ids: Vec<i64> = chunk_ids.into_iter().collect();
     let placements = search
-        .timed("related:placements", |store| store.chunk_placements(&chunk_ids))
+        .timed("related:placements", |store| {
+            store.chunk_placements(&chunk_ids)
+        })
         .await;
     let Ok(placements) = placements else {
         return RelatedWork {
@@ -364,7 +378,10 @@ async fn search_project(
         .collect();
     let semantic: Vec<SemanticRelevance> = relevance_by_chunk
         .into_iter()
-        .map(|(chunk_id, relevance)| SemanticRelevance { chunk_id, relevance })
+        .map(|(chunk_id, relevance)| SemanticRelevance {
+            chunk_id,
+            relevance,
+        })
         .collect();
     let ranked = roll_up_related_work(&RollUp {
         semantic: &semantic,

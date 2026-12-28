@@ -9,7 +9,9 @@ use kangentic_devtools::preview::stop::ProcessListing;
 use kangentic_devtools::reply::Unexpected;
 use kangentic_devtools::scroll_latency::{HostDiagnostics, HostError};
 use kangentic_devtools::server::app::{InspectedSessions, SessionDimensions, SessionPipelineStats};
-use kangentic_devtools::terminal::composed_width_sampler::{ComposedSampleDimensions, ComposedSampleSource};
+use kangentic_devtools::terminal::composed_width_sampler::{
+    ComposedSampleDimensions, ComposedSampleSource,
+};
 use kangentic_diagnostics::round_trip_probe::HostRoundTripReading;
 use kangentic_pty_host::client::transport::{HostTransport, RequestOptions};
 use kangentic_pty_host::host_transport::UtilityHostTransport;
@@ -83,12 +85,19 @@ impl HostDiagnostics for SessionsForTools {
     }
 
     async fn read_round_trip_probe(&self) -> Result<HostRoundTripReading, HostError> {
-        self.ask_host(HostRequest::DevReadRoundTripProbe {}, RequestOptions::default())
-            .await
+        self.ask_host(
+            HostRequest::DevReadRoundTripProbe {},
+            RequestOptions::default(),
+        )
+        .await
     }
 
     /// V8 writes such a profile. The port's host has no V8.
-    async fn cpu_profile(&self, _duration_ms: Number, _timeout: Duration) -> Result<String, HostError> {
+    async fn cpu_profile(
+        &self,
+        _duration_ms: Number,
+        _timeout: Duration,
+    ) -> Result<String, HostError> {
         Err(HostError(
             "The terminal host has no CPU profiler in this app".to_owned(),
         ))
@@ -107,12 +116,15 @@ impl InspectedSessions for SessionsForTools {
 
     async fn terminal_dimensions(&self) -> Result<Vec<SessionDimensions>, Unexpected> {
         let read = self.ask(|manager| manager.terminal_dimensions()).await;
-        read.and_then(|read| as_the_other(&read)).map_err(Unexpected)
+        read.and_then(|read| as_the_other(&read))
+            .map_err(Unexpected)
     }
 
     async fn raw_scrollback(&self, session_id: &str) -> Result<String, Unexpected> {
         let id = session_id.to_owned();
-        let read = self.ask(move |manager| manager.raw_scrollback(&id, None)).await;
+        let read = self
+            .ask(move |manager| manager.raw_scrollback(&id, None))
+            .await;
         read.map_err(Unexpected)
     }
 
@@ -124,7 +136,8 @@ impl InspectedSessions for SessionsForTools {
 
     async fn pipeline_stats(&self) -> Result<Vec<SessionPipelineStats>, Unexpected> {
         let read = self.ask(|manager| manager.pipeline_stats()).await;
-        read.and_then(|read| as_the_other(&read)).map_err(Unexpected)
+        read.and_then(|read| as_the_other(&read))
+            .map_err(Unexpected)
     }
 
     fn activity_stats(&self, session_id: &str) -> Value {
@@ -159,15 +172,16 @@ impl ComposedSampleSource for SessionsForTools {
         &self,
     ) -> Result<Vec<ComposedSampleDimensions>, Box<dyn std::error::Error + Send + Sync>> {
         let read = self.ask(|manager| manager.terminal_dimensions()).await?;
-        let sample =
-            |of: kangentic_pty_sessions::manager::SessionTerminalDimensions| ComposedSampleDimensions {
+        let sample = |of: kangentic_pty_sessions::manager::SessionTerminalDimensions| {
+            ComposedSampleDimensions {
                 session_id: of.session_id,
                 pty_cols: of.pty_cols,
                 pty_rows: of.pty_rows,
                 last_cols: of.last_cols,
                 last_rows: of.last_rows,
                 in_alt_screen: of.in_alt_screen,
-            };
+            }
+        };
         Ok(read.into_iter().map(sample).collect())
     }
 
@@ -176,7 +190,9 @@ impl ComposedSampleSource for SessionsForTools {
         session_id: &str,
     ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         let id = session_id.to_owned();
-        Ok(self.ask(move |manager| manager.raw_scrollback(&id, None)).await?)
+        Ok(self
+            .ask(move |manager| manager.raw_scrollback(&id, None))
+            .await?)
     }
 }
 

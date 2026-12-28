@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
-use kangentic_core_link::{Follower, Request, Role, Services, SharedState, Topic, Update, Window, claim};
+use kangentic_core_link::{
+    Follower, Request, Role, Services, SharedState, Topic, Update, Window, claim,
+};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::Task;
 use kangentic_speed_kit::{Counted, Speed};
@@ -98,14 +100,21 @@ fn main() {
     });
     let follower = runtime.block_on(async {
         let mut follower = window.follow::<Pushed>().await.unwrap();
-        assert!(matches!(follower.next().await.unwrap(), Update::Whole { .. }));
+        assert!(matches!(
+            follower.next().await.unwrap(),
+            Update::Whole { .. }
+        ));
         Mutex::new(follower)
     });
 
     let id = || "task-7".to_owned();
     speed.case(
         "ask a small question",
-        || runtime.block_on(window.request(&Small { id: id() })).unwrap(),
+        || {
+            runtime
+                .block_on(window.request(&Small { id: id() }))
+                .unwrap()
+        },
         |known| serde_json::to_string(known).unwrap().len().to_string(),
     );
     speed.case(
@@ -118,5 +127,9 @@ fn main() {
         runtime.block_on(told(&follower))
     };
     speed.case("tell a window of one task", || push(&one), usize::to_string);
-    speed.case("tell a window of 2,000 tasks", || push(&tasks), usize::to_string);
+    speed.case(
+        "tell a window of 2,000 tasks",
+        || push(&tasks),
+        usize::to_string,
+    );
 }

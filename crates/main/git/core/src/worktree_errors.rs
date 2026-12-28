@@ -93,7 +93,10 @@ pub fn is_folder_gone_code(code: Option<&str>) -> bool {
 #[must_use]
 pub fn is_folder_gone_error(error: &(dyn Error + 'static)) -> bool {
     as_a::<GitDirectoryMissingError>(error).is_some_and(|missing| {
-        let code = missing.cause.as_ref().and_then(|cause| cause.code.as_deref());
+        let code = missing
+            .cause
+            .as_ref()
+            .and_then(|cause| cause.code.as_deref());
         code.is_none() || is_folder_gone_code(code)
     })
 }
@@ -222,7 +225,10 @@ static WORKTREE_REFUSALS: LazyLock<Vec<(WorktreeFailureCause, JsRegex)>> = LazyL
             Cause::PathRegistered,
             "is a missing but already registered worktree",
         ),
-        phrase(Cause::BranchExists, "^fatal: a branch named '.*' already exists"),
+        phrase(
+            Cause::BranchExists,
+            "^fatal: a branch named '.*' already exists",
+        ),
         phrase(Cause::PathExists, "^fatal: '.*' already exists"),
         phrase(Cause::InvalidReference, "^fatal: invalid reference: "),
         phrase(
@@ -370,18 +376,20 @@ mod tests {
                 let link: &(dyn Error + 'static) = &*error;
                 let gone = is_folder_gone_error(link);
                 let converted = project_folder_missing_or(error.clone());
-                let setup = link.downcast_ref::<WorktreeSetupScriptError>().map(|setup| {
-                    json!({
-                        "code": setup.end.code.as_ref().map(|code| match code {
-                            ErrorCode::Text(text) => json!(text),
-                            ErrorCode::Number(number) => json!(number),
-                        }),
-                        "exitCode": setup.end.exit_code,
-                        "signal": setup.end.signal,
-                        "timedOut": setup.end.timed_out,
-                        "plainExit": setup.plain_exit,
-                    })
-                });
+                let setup = link
+                    .downcast_ref::<WorktreeSetupScriptError>()
+                    .map(|setup| {
+                        json!({
+                            "code": setup.end.code.as_ref().map(|code| match code {
+                                ErrorCode::Text(text) => json!(text),
+                                ErrorCode::Number(number) => json!(number),
+                            }),
+                            "exitCode": setup.end.exit_code,
+                            "signal": setup.end.signal,
+                            "timedOut": setup.end.timed_out,
+                            "plainExit": setup.plain_exit,
+                        })
+                    });
                 case.assert_returns(&json!({
                     "name": plain_name(name),
                     "message": error.to_string(),

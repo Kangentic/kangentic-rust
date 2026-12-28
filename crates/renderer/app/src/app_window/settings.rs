@@ -5,21 +5,24 @@
 use super::AppWindow;
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::{
-    accounts, agents, analytics, announcements, app, config, git, leftover_processes, local_artifacts,
-    mobile, pop_out, project_groups, projects, ssh, updater,
+    accounts, agents, analytics, announcements, app, config, git, leftover_processes,
+    local_artifacts, mobile, pop_out, project_groups, projects, ssh, updater,
 };
 use kangentic_shared_types::{
-    AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult, AgentAccountSwitchResult,
-    AgentAccountsList, AgentDetectionInfo, AnnouncementArchiveEntry, AppConfig, ConfigPatch, ConfigSetResult,
-    DesignGuideEdit, GitDetectResult, LeftoverStopOutcome, MobileBridgeStatus, MobileCapabilityVerb,
-    MobilePairedDevice, MobileStartPairingResult, OrUnknown, PausedTasksByProject, Project,
-    ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult, ProjectGroup, ProjectGroupCreateInput,
-    ProjectOpenByPathOverrides, ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult,
-    ReleaseHistoryResult, SshClearHostDataResult, SshClientStatus, SshConfigHost, SshDetectClientOptions,
-    SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram, SshHostStatus, SshHostUpdateInput,
-    SshRemoteFolderProbe, ThemeMode, UpdateStatus, UpdaterCheckForUpdateReason,
+    AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult,
+    AgentAccountSwitchResult, AgentAccountsList, AgentDetectionInfo, AnnouncementArchiveEntry,
+    AppConfig, ConfigPatch, ConfigSetResult, DesignGuideEdit, GitDetectResult, LeftoverStopOutcome,
+    MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobileStartPairingResult,
+    OrUnknown, PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult,
+    ProjectEnsureGitResult, ProjectGroup, ProjectGroupCreateInput, ProjectOpenByPathOverrides,
+    ProjectPathProbe, ProjectRelocateOptions, ProjectRelocateResult, ReleaseHistoryResult,
+    SshClearHostDataResult, SshClientStatus, SshConfigHost, SshDetectClientOptions,
+    SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram, SshHostStatus,
+    SshHostUpdateInput, SshRemoteFolderProbe, ThemeMode, UpdateStatus, UpdaterCheckForUpdateReason,
 };
-use kangentic_ui_hooks::account_toasts::{describe_account_switch_result, describe_plan_still_refused};
+use kangentic_ui_hooks::account_toasts::{
+    describe_account_switch_result, describe_plan_still_refused,
+};
 use kangentic_ui_stores::accounts::AccountsWindow;
 use kangentic_ui_stores::announcements::AnnouncementsWindow;
 use kangentic_ui_stores::config::ConfigWindow;
@@ -43,7 +46,10 @@ impl AccountsWindow for AppWindow {
         self.ask(accounts::RefreshUsage {})
     }
 
-    fn start_account_login(&self, request: &AgentAccountLoginRequest) -> Answer<AgentAccountLoginStart> {
+    fn start_account_login(
+        &self,
+        request: &AgentAccountLoginRequest,
+    ) -> Answer<AgentAccountLoginStart> {
         self.ask(accounts::StartLogin {
             request: request.clone(),
         })
@@ -130,7 +136,11 @@ impl ConfigWindow for AppWindow {
         })
     }
 
-    fn set_project_overrides(&self, project_path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult> {
+    fn set_project_overrides(
+        &self,
+        project_path: &str,
+        overrides: &ConfigPatch,
+    ) -> Answer<ConfigSetResult> {
         self.ask(config::SetProjectOverridesByPath {
             project_path: project_path.to_owned(),
             overrides: overrides.clone(),
@@ -263,7 +273,9 @@ impl ProjectWindow for AppWindow {
     }
 
     fn create_project(&self, input: &ProjectCreateInput) -> Answer<Project> {
-        self.ask(projects::Create { input: input.clone() })
+        self.ask(projects::Create {
+            input: input.clone(),
+        })
     }
 
     fn delete_project(&self, id: &str) -> Answer<ProjectDeleteResult> {
@@ -362,7 +374,9 @@ impl ProjectWindow for AppWindow {
     }
 
     fn create_group(&self, input: &ProjectGroupCreateInput) -> Answer<ProjectGroup> {
-        self.ask(project_groups::Create { input: input.clone() })
+        self.ask(project_groups::Create {
+            input: input.clone(),
+        })
     }
 
     fn update_group(&self, id: &str, name: &str) -> Answer<ProjectGroup> {
@@ -389,7 +403,10 @@ impl ProjectWindow for AppWindow {
 }
 
 impl SshWindow for AppWindow {
-    fn detect_ssh_client(&self, options: Option<SshDetectClientOptions>) -> Answer<SshClientStatus> {
+    fn detect_ssh_client(
+        &self,
+        options: Option<SshDetectClientOptions>,
+    ) -> Answer<SshClientStatus> {
         self.ask(ssh::DetectClient { options })
     }
 
@@ -408,7 +425,9 @@ impl SshWindow for AppWindow {
     }
 
     fn add_ssh_host(&self, input: &SshHostAddInput) -> Answer<SshHostStatus> {
-        self.ask(ssh::AddHost { input: input.clone() })
+        self.ask(ssh::AddHost {
+            input: input.clone(),
+        })
     }
 
     fn remove_ssh_host(&self, host_id: &str) -> Answer<()> {

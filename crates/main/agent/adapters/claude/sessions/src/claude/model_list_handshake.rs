@@ -80,7 +80,8 @@ pub fn map_supported_models(rows: &Value) -> Option<ClaudeModelList> {
     let mut aliases = IndexMap::new();
     let mut display_names = IndexMap::new();
     for row in rows.as_array()? {
-        let Some(value) = model_value(row, "value").filter(|value| value != DEFAULT_ROW_VALUE) else {
+        let Some(value) = model_value(row, "value").filter(|value| value != DEFAULT_ROW_VALUE)
+        else {
             continue;
         };
         let resolves_to = model_value(row, "resolvedModel");
@@ -118,7 +119,10 @@ fn answer_in(line: &str) -> Option<Result<ClaudeModelList, ModelListError>> {
     if record.get("type")? != "control_response" || !is_ours {
         return None;
     }
-    if response.get("subtype").is_none_or(|subtype| subtype != "success") {
+    if response
+        .get("subtype")
+        .is_none_or(|subtype| subtype != "success")
+    {
         return Some(Err(ModelListError::Refused));
     }
     let rows = response

@@ -8,13 +8,14 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
-    ConversationGoneRefusal, ResumeTranscriptFacts, SessionStartReport, SessionUsage, StoredCliTarget,
-    SubmissionContext, SubmissionContextType,
+    ConversationGoneRefusal, ResumeTranscriptFacts, SessionStartReport, SessionUsage,
+    StoredCliTarget, SubmissionContext, SubmissionContextType,
 };
 use serde::Deserialize;
 
 /// Whether the agent's conversation shows what was sent.
-pub type SubmissionVerifier = Rc<dyn Fn(SubmissionContext) -> LocalBoxFuture<'static, Result<bool, Caught>>>;
+pub type SubmissionVerifier =
+    Rc<dyn Fn(SubmissionContext) -> LocalBoxFuture<'static, Result<bool, Caught>>>;
 
 /// How a resumed conversation gets the message it opens on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -55,7 +56,10 @@ pub trait StatusFile {
 
     /// `confirmsBackgroundMove`: whether the conversation moved, and was not copied. `None` for an agent that
     /// cannot tell.
-    fn confirms_background_move<'a>(&'a self, _moved: BackgroundMove<'a>) -> Option<Asked<'a, bool>> {
+    fn confirms_background_move<'a>(
+        &'a self,
+        _moved: BackgroundMove<'a>,
+    ) -> Option<Asked<'a, bool>> {
         None
     }
 }
@@ -157,7 +161,11 @@ pub trait Agent {
 
     /// `onProjectRelocated`: takes what the agent keeps for a folder along to its new name. `None` for an agent that
     /// keeps nothing by folder.
-    fn on_project_relocated<'a>(&'a self, _old_path: &'a str, _new_path: &'a str) -> Option<Asked<'a, ()>> {
+    fn on_project_relocated<'a>(
+        &'a self,
+        _old_path: &'a str,
+        _new_path: &'a str,
+    ) -> Option<Asked<'a, ()>> {
         None
     }
 

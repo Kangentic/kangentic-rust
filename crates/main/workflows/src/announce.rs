@@ -30,12 +30,14 @@ impl Workflows {
             "[WORKFLOW] \"{}\" is complete ({task_count} tasks in Done)",
             workflow.title
         );
-        self.app.notices.workflow_completed(&WorkflowCompletedEvent {
-            workflow_id: workflow_id.to_owned(),
-            title: workflow.title,
-            task_count: Number::from(task_count),
-            project_id: home_project_id.to_owned(),
-        });
+        self.app
+            .notices
+            .workflow_completed(&WorkflowCompletedEvent {
+                workflow_id: workflow_id.to_owned(),
+                title: workflow.title,
+                task_count: Number::from(task_count),
+                project_id: home_project_id.to_owned(),
+            });
         Ok(())
     }
 }

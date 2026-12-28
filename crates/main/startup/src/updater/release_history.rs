@@ -14,7 +14,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 /// Where the published versions are listed.
-pub const RELEASES_URL: &str = "https://api.github.com/repos/kangentic/kangentic/releases?per_page=20";
+pub const RELEASES_URL: &str =
+    "https://api.github.com/repos/kangentic/kangentic/releases?per_page=20";
 
 /// `versionFromTag(tag)`
 #[must_use]
@@ -40,7 +41,9 @@ pub fn parse_github_releases(json: &Value, running_version: &str) -> Vec<Release
         .filter_map(|release| {
             let tag = text(release, "tag_name")?;
             let version = version_from_tag(&tag);
-            let is_version = VERSION.as_ref().is_some_and(|pattern| pattern.is_match(version));
+            let is_version = VERSION
+                .as_ref()
+                .is_some_and(|pattern| pattern.is_match(version));
             Some(ReleaseHistoryEntry {
                 version: is_version.then(|| version.to_owned())?,
                 published_at: text(release, "published_at")?,
@@ -226,7 +229,10 @@ mod tests {
         assert_eq!(server.fetches.get(), 1);
         server.answers(Err(Caught::named("Error", "no network")));
         for answer in [first, second] {
-            assert_eq!(json!(answer.now_or_never().unwrap()), json!({ "ok": false }));
+            assert_eq!(
+                json!(answer.now_or_never().unwrap()),
+                json!({ "ok": false })
+            );
         }
         assert_eq!(*server.failures.borrow(), ["no network"]);
 
@@ -244,7 +250,10 @@ mod tests {
         // The list stays when it cannot be fetched anew.
         let failed = history.get(Some("0.75.0"));
         server.answers(Err(Caught::named("Error", "no network")));
-        assert_eq!(json!(failed.now_or_never().unwrap()), json!({ "ok": false }));
+        assert_eq!(
+            json!(failed.now_or_never().unwrap()),
+            json!({ "ok": false })
+        );
         assert_eq!(json!(history.get(None).now_or_never().unwrap()), releases);
         assert_eq!(server.fetches.get(), 3);
 

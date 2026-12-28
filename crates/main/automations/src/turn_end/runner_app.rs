@@ -94,10 +94,14 @@ impl fmt::Debug for EngineRun {
 pub trait ColumnEngine {
     /// `checkConditions(conditionCheckInput(...), { signal }, conditionCheckCall(...))`, with the variables of
     /// `resolveGroupTemplateVars`.
-    fn check(&self, check: EngineCheck) -> LocalBoxFuture<'static, Result<ConditionCheckOutcome, Failure>>;
+    fn check(
+        &self,
+        check: EngineCheck,
+    ) -> LocalBoxFuture<'static, Result<ConditionCheckOutcome, Failure>>;
 
     /// `executeTransition`
-    fn run(&self, run: EngineRun) -> LocalBoxFuture<'static, Result<AutomationRunSummary, Failure>>;
+    fn run(&self, run: EngineRun)
+    -> LocalBoxFuture<'static, Result<AutomationRunSummary, Failure>>;
 }
 
 /// The small parts of the app around a turn that ended.

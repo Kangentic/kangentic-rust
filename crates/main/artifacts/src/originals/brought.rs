@@ -42,7 +42,11 @@ pub struct OriginalInput {
 
 impl OriginalInput {
     #[must_use]
-    pub const fn new(name: String, kind: LocalArtifactOriginalKind, files: Vec<ArtifactFileInput>) -> Self {
+    pub const fn new(
+        name: String,
+        kind: LocalArtifactOriginalKind,
+        files: Vec<ArtifactFileInput>,
+    ) -> Self {
         Self {
             name,
             kind,
@@ -73,7 +77,9 @@ pub fn link_board_manifest(title: &str, page_width: Option<f64>) -> Result<Artif
         boards: vec![CanvasBoard {
             file: PAGE_ENTRY_FILE.to_owned(),
             title: cut(title, MAX_BOARD_TITLE_LENGTH).into_owned(),
-            width: Number::new(allowed_board_width(page_width.unwrap_or(DEFAULT_LANE_WIDTH))),
+            width: Number::new(allowed_board_width(
+                page_width.unwrap_or(DEFAULT_LANE_WIDTH),
+            )),
             options: None,
             fidelity: None,
         }],

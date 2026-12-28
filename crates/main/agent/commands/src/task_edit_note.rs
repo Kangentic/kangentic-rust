@@ -56,7 +56,8 @@ fn defuse_quote_tags(text: &str) -> String {
     )]
     static TAGS: LazyLock<Regex> = LazyLock::new(|| {
         // JavaScript's `i` does not fold the long s and the Kelvin sign into ASCII letters.
-        Regex::new(r"(?i-u)<(/?)(edited_to|appended|owner_note)\b").expect("a pattern in the source is valid")
+        Regex::new(r"(?i-u)<(/?)(edited_to|appended|owner_note)\b")
+            .expect("a pattern in the source is valid")
     });
     TAGS.replace_all(text, "&lt;$1$2").into_owned()
 }
@@ -127,7 +128,10 @@ fn change_sentence(change: &DescriptionChange) -> Option<String> {
         1 => Some("It edited one place".to_owned()),
         edits => Some(format!("It edited {edits} places")),
     };
-    let appended = change.appended.as_ref().is_some_and(|text| !text.is_empty());
+    let appended = change
+        .appended
+        .as_ref()
+        .is_some_and(|text| !text.is_empty());
     match (edited, appended) {
         (edited, false) => edited,
         (None, true) => Some("It appended text".to_owned()),
@@ -172,7 +176,11 @@ pub(crate) fn build_task_edit_note(input: &TaskEditNoteInput) -> String {
 }
 
 fn joined(parts: &[&str]) -> String {
-    let filled: Vec<&str> = parts.iter().copied().filter(|part| !part.is_empty()).collect();
+    let filled: Vec<&str> = parts
+        .iter()
+        .copied()
+        .filter(|part| !part.is_empty())
+        .collect();
     filled.join(PART_SEPARATOR)
 }
 
@@ -209,14 +217,18 @@ fn quoted_change(change: &DescriptionChange, mut room: isize) -> Vec<String> {
 /// `editNoteReply`: what the agent that made the change is told about the task's own agent.
 pub(crate) fn edit_note_reply(state: TaskAgentState, column: &str) -> Option<String> {
     let route = match state {
-        TaskAgentState::Running => "running, so that agent gets a note about this change when its turn ends",
+        TaskAgentState::Running => {
+            "running, so that agent gets a note about this change when its turn ends"
+        }
         TaskAgentState::Suspended => {
             "paused, so a note about this change is held for that agent's next start"
         }
         TaskAgentState::Starting => {
             "starting, so that agent gets a note about this change once it has started"
         }
-        TaskAgentState::Queued => "queued, so that agent gets a note about this change once it has started",
+        TaskAgentState::Queued => {
+            "queued, so that agent gets a note about this change once it has started"
+        }
         TaskAgentState::None => return None,
     };
     Some(format!(

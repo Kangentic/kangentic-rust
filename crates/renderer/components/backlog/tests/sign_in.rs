@@ -12,7 +12,9 @@ use kangentic_shared_types::{IssueTracker, TaskIssueLink};
 use kangentic_ui_backlog::connect::use_browser_sign_in::{
     BrowserSignIn, BrowserSignInAnswer, BrowserSignInOutcome, BrowserSignInProvider,
 };
-use kangentic_ui_backlog::issue_links::pending_issue_lookups::{pending_issue_lookup, track_issue_lookup};
+use kangentic_ui_backlog::issue_links::pending_issue_lookups::{
+    pending_issue_lookup, track_issue_lookup,
+};
 use kangentic_ui_backlog::messages::CancelJiraSignIn;
 use kangentic_ui_common::outside::Outside;
 use kangentic_ui_kit::link::{Core, FakeCore};
@@ -60,8 +62,15 @@ type Reports = Rc<RefCell<Vec<(&'static str, &'static str, String)>>>;
 struct Reported(Reports);
 
 impl Outside for Reported {
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
-        self.0.borrow_mut().push((area, operation, error.message.clone()));
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+    ) {
+        self.0
+            .borrow_mut()
+            .push((area, operation, error.message.clone()));
     }
 }
 
@@ -115,7 +124,10 @@ impl Page {
     }
 
     /// How it ended, once all that can go on has gone on.
-    fn outcome(&mut self, mut running: Running<BrowserSignInOutcome>) -> Option<BrowserSignInOutcome> {
+    fn outcome(
+        &mut self,
+        mut running: Running<BrowserSignInOutcome>,
+    ) -> Option<BrowserSignInOutcome> {
         self.settle();
         match Pin::new(&mut running).poll(&mut Context::from_waker(Waker::noop())) {
             Poll::Ready(outcome) => Some(outcome),
@@ -196,7 +208,10 @@ fn an_answer_the_dialog_moved_past_is_stale() {
     let (second, second_running) = page.run();
     first.answer(Ok(failed("x")));
     second.answer(Ok(failed("y")));
-    assert_eq!(page.outcome(first_running), Some(BrowserSignInOutcome::Stale));
+    assert_eq!(
+        page.outcome(first_running),
+        Some(BrowserSignInOutcome::Stale)
+    );
     let failure = BrowserSignInOutcome::Failed(Some("y".to_owned()));
     assert_eq!(page.outcome(second_running), Some(failure));
 }
@@ -209,7 +224,10 @@ fn an_answer_that_counts_says_how_it_ended() {
     later.answer(Ok(failed("x")));
 
     for (answer, outcome) in [
-        (failed("x"), BrowserSignInOutcome::Failed(Some("x".to_owned()))),
+        (
+            failed("x"),
+            BrowserSignInOutcome::Failed(Some("x".to_owned())),
+        ),
         (cancelled(), BrowserSignInOutcome::Cancelled),
     ] {
         let (later, running) = page.run();
@@ -287,7 +305,9 @@ fn a_save_finds_the_newest_lookup_until_it_ends() {
     assert!(!is_pending(&page, "t"));
     let found = waiting.map(|lookup| {
         let mut lookup = std::pin::pin!(lookup);
-        lookup.as_mut().poll(&mut Context::from_waker(Waker::noop()))
+        lookup
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
     });
     assert_eq!(found, Some(Poll::Ready(Some(link("2")))));
 }

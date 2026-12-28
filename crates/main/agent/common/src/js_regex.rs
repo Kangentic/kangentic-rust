@@ -10,8 +10,7 @@ use std::sync::LazyLock;
 use fancy_regex::{Captures, Regex, RegexBuilder};
 
 /// The characters of JavaScript's `\s`, for inside a class.
-const SPACES: &str =
-    r"\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
+const SPACES: &str = r"\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
 const WORD: &str = "0-9A-Za-z_";
 const DIGITS: &str = "0-9";
 /// JavaScript's line ends.
@@ -33,7 +32,9 @@ impl JsRegex {
     pub fn new(source: &str, flags: &str) -> Self {
         let translated = Translator::translate(source, flags.contains('i'), flags.contains('m'));
         // The original has no limit on how long it tries.
-        let regex = RegexBuilder::new(&translated).backtrack_limit(usize::MAX).build();
+        let regex = RegexBuilder::new(&translated)
+            .backtrack_limit(usize::MAX)
+            .build();
         #[expect(
             clippy::expect_used,
             reason = "the patterns are constants, and the tests use every one"
@@ -61,7 +62,10 @@ impl JsRegex {
     }
 
     /// `text.matchAll(regex)`
-    pub fn captures_iter<'text>(&self, text: &'text str) -> impl Iterator<Item = Captures<'text, str>> {
+    pub fn captures_iter<'text>(
+        &self,
+        text: &'text str,
+    ) -> impl Iterator<Item = Captures<'text, str>> {
         self.0.captures_iter(text).map_while(Result::ok)
     }
 
@@ -100,7 +104,9 @@ impl JsRegex {
         let mut replaced = String::with_capacity(text.len());
         let mut copied = 0;
         for captures in self.captures_iter(text) {
-            let Some(found) = captures.get(0) else { continue };
+            let Some(found) = captures.get(0) else {
+                continue;
+            };
             replaced.push_str(&text[copied..found.start()]);
             replaced.push_str(&replacement(&captures));
             copied = found.end();
@@ -456,14 +462,19 @@ mod tests {
         let text = r"C:\a (b)\[c]{d}^$.*+?|e-f";
         assert_eq!(escape(text), r"C:\\a \(b\)\\\[c\]\{d\}\^\$\.\*\+\?\|e-f");
         assert_eq!(
-            JsRegex::new(&escape(text), "i").all(&text.to_uppercase()).len(),
+            JsRegex::new(&escape(text), "i")
+                .all(&text.to_uppercase())
+                .len(),
             1
         );
     }
 
     #[test]
     fn splits_as_javascript_does() {
-        assert_eq!(JsRegex::new(r"\r?\n", "").split("a\r\n\nb\r"), ["a", "", "b\r"]);
+        assert_eq!(
+            JsRegex::new(r"\r?\n", "").split("a\r\n\nb\r"),
+            ["a", "", "b\r"]
+        );
         assert_eq!(JsRegex::new(r"\s+", "").split(" a b"), ["", "a", "b"]);
     }
 }

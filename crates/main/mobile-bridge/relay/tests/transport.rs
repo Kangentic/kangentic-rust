@@ -14,8 +14,8 @@ use kangentic_mobile_bridge_relay::transport::proxy::{
     Proxy, ProxyDecisions, ProxyLookup, SystemProxy, is_never_proxied,
 };
 use kangentic_mobile_bridge_relay::transport::relay_client::{
-    CHROMIUM_STACK, FallbackStack, NODE_STACK, NamedStack, RedialOptions, RelayClient, RelayClientParts,
-    RelayDialError, RelayDialOutcome,
+    CHROMIUM_STACK, FallbackStack, NODE_STACK, NamedStack, RedialOptions, RelayClient,
+    RelayClientParts, RelayDialError, RelayDialOutcome,
 };
 use kangentic_mobile_bridge_relay::transport::socket::{
     RelaySocket, SocketEvent, SocketEvents, WebSocketStack,
@@ -201,17 +201,23 @@ impl Bench {
         }));
         let states = Arc::new(Mutex::new(Vec::new()));
         let kick_on = Arc::new(Mutex::new(None::<String>));
-        let (kept_states, kicks, kicked) =
-            (Arc::clone(&states), Arc::clone(&kick_on), Arc::downgrade(&client));
+        let (kept_states, kicks, kicked) = (
+            Arc::clone(&states),
+            Arc::clone(&kick_on),
+            Arc::downgrade(&client),
+        );
         let stop_states = client.on_state_change(Box::new(move |state| {
             kept_states.lock().unwrap().push(json!(state));
-            let is_kicked = kicks.lock().unwrap().take_if(|kick| *kick == state.as_str());
+            let is_kicked = kicks
+                .lock()
+                .unwrap()
+                .take_if(|kick| *kick == state.as_str());
             if is_kicked.is_some() {
                 let reason = Some("kick from a listener");
-                kicked
-                    .upgrade()
-                    .unwrap()
-                    .redial_now(RedialOptions { force: false, reason });
+                kicked.upgrade().unwrap().redial_now(RedialOptions {
+                    force: false,
+                    reason,
+                });
             }
         }));
         Self {
@@ -353,7 +359,12 @@ async fn whoever_connects_goes_on_after_the_listeners() {
     let connecting = Arc::new(Mutex::new(client.connect()));
     let is_answered = |connecting: &Mutex<Connecting<'static>>| {
         let mut waits = Context::from_waker(Waker::noop());
-        connecting.lock().unwrap().as_mut().poll(&mut waits).is_ready()
+        connecting
+            .lock()
+            .unwrap()
+            .as_mut()
+            .poll(&mut waits)
+            .is_ready()
     };
     let seen = Arc::new(Mutex::new(Vec::new()));
     let (kept, asked) = (Arc::clone(&seen), Arc::clone(&connecting));
@@ -450,7 +461,10 @@ async fn asks_once_for_everyone_who_dials_before_the_answer() {
     settle().await;
     assert!(decisions.is_proxied(RELAY));
     assert!(decisions.is_proxied("wss://relay.example.com"));
-    assert_eq!(*settings.asked.lock().unwrap(), ["https://relay.example.com"]);
+    assert_eq!(
+        *settings.asked.lock().unwrap(),
+        ["https://relay.example.com"]
+    );
 }
 
 #[tokio::test(start_paused = true)]

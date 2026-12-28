@@ -16,14 +16,18 @@ use kangentic_ipc_task_handlers::session_start::SessionStarts;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_mobile_bridge::app::PhoneApp;
 use kangentic_mobile_bridge::board_event_bus::{BoardChanged, BoardEventBus};
-use kangentic_mobile_bridge::desktop::{DesktopBoards, DesktopDiffs, DesktopPullRequests, DesktopWorkflows};
+use kangentic_mobile_bridge::desktop::{
+    DesktopBoards, DesktopDiffs, DesktopPullRequests, DesktopWorkflows,
+};
 use kangentic_mobile_bridge::desktop_actions::{
     DesktopMessages, DesktopPaste, DesktopTasks, DesktopTerminals, DesktopTools,
 };
 use kangentic_mobile_bridge::listeners::Listening;
 use kangentic_mobile_bridge::phone_tasks::{PhoneActions, PhoneUploads};
 use kangentic_mobile_bridge::service::push::{AutomationRequest, WaitingWorkflowTask};
-use kangentic_mobile_bridge::service::{BridgeContext, BridgeNotice, MobileBridge, MobileBridgeConfig};
+use kangentic_mobile_bridge::service::{
+    BridgeContext, BridgeNotice, MobileBridge, MobileBridgeConfig,
+};
 use kangentic_mobile_bridge::transcripts::Transcripts;
 use kangentic_mobile_bridge_relay::push::notifier::WorkflowCompleteNotice;
 use kangentic_mobile_bridge_relay::uploads::store::UploadStore;
@@ -89,7 +93,11 @@ impl PhonesLater {
     /// Whether a phone still has a use for this folder of an upload. It can be asked from any thread.
     pub fn holds_upload(&self) -> impl Fn(&str) -> bool + Send + Sync + use<> {
         let uploads = Arc::clone(&self.0.uploads);
-        move |folder| uploads.get().is_some_and(|uploads| uploads.holds_folder(folder))
+        move |folder| {
+            uploads
+                .get()
+                .is_some_and(|uploads| uploads.holds_folder(folder))
+        }
     }
 
     /// The computer has slept.
@@ -135,7 +143,9 @@ impl PhonesLater {
                 project_id: event.project_id.clone(),
                 workflow_id: event.workflow_id.clone(),
                 title: event.title.clone(),
-                task_count: count.and_then(|count| count.try_into().ok()).unwrap_or_default(),
+                task_count: count
+                    .and_then(|count| count.try_into().ok())
+                    .unwrap_or_default(),
             });
         }
     }
@@ -240,7 +250,9 @@ impl PhoneSide {
                     // The core makes it once.
                     let _ = later.0.link.set(link);
                 }
-                Some(Err(error)) => tracing::error!("[mobile-bridge] the link could not be made: {error}"),
+                Some(Err(error)) => {
+                    tracing::error!("[mobile-bridge] the link could not be made: {error}")
+                }
                 None => {}
             }
             later.0.has_begun.send_replace(true);
@@ -260,7 +272,9 @@ impl PhoneSide {
 fn news_of(notice: &BridgeNotice) -> MobileNews {
     match notice {
         BridgeNotice::StateChanged => MobileNews::StateChanged,
-        BridgeNotice::TerminalStreamsChanged(ids) => MobileNews::TerminalStreamsChanged(ids.clone()),
+        BridgeNotice::TerminalStreamsChanged(ids) => {
+            MobileNews::TerminalStreamsChanged(ids.clone())
+        }
         BridgeNotice::PairingSas(payload) => MobileNews::PairingSas(payload.clone()),
         BridgeNotice::PairingConfirmed(payload) => MobileNews::PairingConfirmed(payload.clone()),
         BridgeNotice::PairingEnded(payload) => MobileNews::PairingEnded(payload.clone()),
@@ -269,11 +283,15 @@ fn news_of(notice: &BridgeNotice) -> MobileNews {
 
 fn send(pushes: &Pushes, news: &MobileNews) {
     match news {
-        MobileNews::PairingSas(payload) => pushes.send_on(ipc::MOBILE_PAIRING_SAS, &[json!(payload)]),
+        MobileNews::PairingSas(payload) => {
+            pushes.send_on(ipc::MOBILE_PAIRING_SAS, &[json!(payload)])
+        }
         MobileNews::PairingConfirmed(payload) => {
             pushes.send_on(ipc::MOBILE_PAIRING_CONFIRMED, &[json!(payload)]);
         }
-        MobileNews::PairingEnded(payload) => pushes.send_on(ipc::MOBILE_PAIRING_ENDED, &[json!(payload)]),
+        MobileNews::PairingEnded(payload) => {
+            pushes.send_on(ipc::MOBILE_PAIRING_ENDED, &[json!(payload)])
+        }
         MobileNews::StateChanged => pushes.send_on(ipc::MOBILE_STATE_CHANGED, &[]),
         MobileNews::TerminalStreamsChanged(ids) => {
             pushes.send_on(ipc::MOBILE_TERMINAL_STREAMS_CHANGED, &[json!(ids)]);
@@ -327,7 +345,12 @@ fn phone_app(
     }
 }
 
-fn actions(desk: &Desk, shared: &Shared, from: &PhonesFrom<'_>, outside: &PhonesOutside) -> PhoneActions {
+fn actions(
+    desk: &Desk,
+    shared: &Shared,
+    from: &PhonesFrom<'_>,
+    outside: &PhonesOutside,
+) -> PhoneActions {
     let (live, sides) = (from.live, from.sides);
     let tasks = task_sessions(shared, &sides.board.settings.reconcile);
     let resumes = resumes(shared, sides.starts, from.started, Rc::clone(&tasks));

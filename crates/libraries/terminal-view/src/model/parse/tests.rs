@@ -56,7 +56,8 @@ impl Commands for Log {
     fn escape_sequence(&mut self, intermediates: &[u8], last: u8) {
         // xterm's parser takes the end of a string itself.
         if (intermediates, last) != (b"", b'\\') {
-            self.calls.push(format!("esc {}", name(intermediates, last)));
+            self.calls
+                .push(format!("esc {}", name(intermediates, last)));
         }
     }
 

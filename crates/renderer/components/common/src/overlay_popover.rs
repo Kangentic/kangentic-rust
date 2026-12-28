@@ -86,7 +86,9 @@ fn OverlayPopoverContent(
     children: Element,
 ) -> Element {
     let own = use_element_ref();
-    let phase = use_overlay_phase(OverlayVariant::Popover, skip_enter, move || onexited.call(()));
+    let phase = use_overlay_phase(OverlayVariant::Popover, skip_enter, move || {
+        onexited.call(())
+    });
     use_effect(use_reactive!(|closing| {
         if closing {
             phase.request_close();

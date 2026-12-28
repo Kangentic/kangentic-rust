@@ -140,7 +140,11 @@ fn shared_entries() -> Vec<SharedEntry> {
 ///
 /// The user's own home may use a key instead, which Gemini takes from the environment, so it counts as signed in.
 #[must_use]
-pub fn identify_gemini_home(machine: &Machine, data_folder: &str, is_own_home: bool) -> AccountIdentity {
+pub fn identify_gemini_home(
+    machine: &Machine,
+    data_folder: &str,
+    is_own_home: bool,
+) -> AccountIdentity {
     let read = |name: &str, parse: fn(&str) -> Option<Record>| {
         let path = machine.platform.join(&[data_folder, name]);
         parse(&machine.disk.read_text(&path).ok()?)
@@ -164,7 +168,8 @@ pub fn identify_gemini_home(machine: &Machine, data_folder: &str, is_own_home: b
 /// `GEMINI_ACCOUNT_SUPPORT`. The adapter does not offer it yet, as in the original.
 #[must_use]
 pub fn gemini_account_support(machine: &Machine) -> FolderAccountSupport {
-    let (for_home, for_environment, for_identity) = (machine.clone(), machine.clone(), machine.clone());
+    let (for_home, for_environment, for_identity) =
+        (machine.clone(), machine.clone(), machine.clone());
     let credential_variables = [
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY",
@@ -183,9 +188,12 @@ pub fn gemini_account_support(machine: &Machine) -> FolderAccountSupport {
         account_env: Arc::new(move |account_folder, default_home| {
             let machine = &for_environment;
             let set = (machine.environment)();
-            let mut environment = IndexMap::from([("GEMINI_CLI_HOME".to_owned(), account_folder.to_owned())]);
+            let mut environment =
+                IndexMap::from([("GEMINI_CLI_HOME".to_owned(), account_folder.to_owned())]);
             if filled(variable(&set, TRUSTED_FOLDERS_VARIABLE, machine.platform)).is_none() {
-                let trusted = machine.platform.join(&[default_home, "trustedFolders.json"]);
+                let trusted = machine
+                    .platform
+                    .join(&[default_home, "trustedFolders.json"]);
                 environment.insert(TRUSTED_FOLDERS_VARIABLE.to_owned(), trusted);
             }
             environment.insert(
@@ -218,7 +226,9 @@ pub fn gemini_account_support(machine: &Machine) -> FolderAccountSupport {
                         let data_folder = machine.platform.join(&[&home, DATA_FOLDER]);
                         identify_gemini_home(&machine, &data_folder, false)
                     }
-                    None => identify_gemini_home(&machine, &gemini_home_directory(&machine, None), true),
+                    None => {
+                        identify_gemini_home(&machine, &gemini_home_directory(&machine, None), true)
+                    }
                 });
                 Ok(identity.await)
             })

@@ -15,7 +15,10 @@ pub struct MonitorAnchor<'a> {
 #[must_use]
 pub fn parse_monitor_anchor(anchor: &str) -> Option<MonitorAnchor<'_>> {
     let (project_id, task_id) = anchor.split_once(':')?;
-    (!project_id.is_empty()).then_some(MonitorAnchor { project_id, task_id })
+    (!project_id.is_empty()).then_some(MonitorAnchor {
+        project_id,
+        task_id,
+    })
 }
 
 /// The task of an anchor. One without a project is the task itself.

@@ -92,7 +92,11 @@ pub fn format_workflow(view: &WorkflowView, shown_state: Option<WorkflowState>) 
         lines.push(format!("{} of {} done.", done.count(), view.tasks.len()));
     }
     lines.push("Tasks:".to_owned());
-    lines.extend(view.tasks.iter().map(|task| task_line(task, is_draft(workflow))));
+    lines.extend(
+        view.tasks
+            .iter()
+            .map(|task| task_line(task, is_draft(workflow))),
+    );
     lines.join("\n")
 }
 
@@ -207,13 +211,19 @@ fn describe_default_route_gates(tasks: &[WorkflowTaskView], is_draft: bool) -> S
     let stops: Vec<String> = groups
         .into_iter()
         .map(|((board, column, purpose), names)| {
-            let place = board.map_or_else(|| column.to_owned(), |board| format!("{column} on \"{board}\""));
+            let place = board.map_or_else(
+                || column.to_owned(),
+                |board| format!("{column} on \"{board}\""),
+            );
             let end = if purpose.ends_with(['.', '!', '?']) {
                 ""
             } else {
                 "."
             };
-            format!("{} in {place}. Its purpose: {purpose}{end}", list_of(&names))
+            format!(
+                "{} in {place}. Its purpose: {purpose}{end}",
+                list_of(&names)
+            )
         })
         .collect();
     let reroute = if is_draft {
@@ -264,7 +274,9 @@ pub fn board_task_label(board: Option<&str>, display_id: Number) -> String {
     )
 }
 
-fn plan_approvals(view: &WorkflowView) -> impl Iterator<Item = (&WorkflowTaskView, &TaskPlanApproval)> {
+fn plan_approvals(
+    view: &WorkflowView,
+) -> impl Iterator<Item = (&WorkflowTaskView, &TaskPlanApproval)> {
     view.tasks
         .iter()
         .filter_map(|task| Some((task, task.plan_approval.as_ref()?)))
@@ -330,15 +342,22 @@ fn describe_run_settings(task: &WorkflowTaskView) -> String {
         Some(format!("{name} \"{value}\""))
     };
     let wait = (!task.wait.is_empty()).then(|| {
-        let columns: Vec<String> = task.wait.iter().map(|column| format!("\"{column}\"")).collect();
+        let columns: Vec<String> = task
+            .wait
+            .iter()
+            .map(|column| format!("\"{column}\""))
+            .collect();
         format!("wait [{}]", columns.join(", "))
     });
-    let agent_override = (settings.run_mode == TaskRunMode::AgentOverride).then_some("agent_override");
+    let agent_override =
+        (settings.run_mode == TaskRunMode::AgentOverride).then_some("agent_override");
     let permission_mode = settings.permission_mode.as_ref().map(|mode| mode.as_str());
     let plan_approval = task.own_plan_approval.as_ref().map(|value| value.as_str());
     let parts: Vec<String> = [
         // A board is named even when its name is empty.
-        task.board.as_ref().map(|board| format!("project \"{board}\"")),
+        task.board
+            .as_ref()
+            .map(|board| format!("project \"{board}\"")),
         quoted("existingTask", task.task_id.as_deref()),
         wait,
         quoted("baseBranch", settings.base_branch.as_deref()),

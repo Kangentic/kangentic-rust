@@ -12,7 +12,8 @@ fn collapse_to_preview_text(text: &str) -> String {
         r"^[\s\-=_*~#>|+:.\u00B7\u2012-\u2015\u2026\u2212\u22EF\u23AF\u23E4\u2500-\u257F\u2580-\u259F]+$",
     );
     static CODE_FENCE_LINE: Pattern = Pattern::new(r"^(?:`{3,}|~{3,})[\w-]*$");
-    static LEADING_STRUCTURE_MARKERS: Pattern = Pattern::new(r"^(?:#{1,6}\s+|>\s*|[-*+]\s+|\d{1,3}[.)]\s+)+");
+    static LEADING_STRUCTURE_MARKERS: Pattern =
+        Pattern::new(r"^(?:#{1,6}\s+|>\s*|[-*+]\s+|\d{1,3}[.)]\s+)+");
     static LINK: Pattern = Pattern::new(r"\[([^\]]*)\]\([^)]*\)");
 
     let mut kept: Vec<&str> = Vec::new();
@@ -50,7 +51,10 @@ pub fn assistant_message_previews(
     max_chars: usize,
 ) -> Vec<AssistantMessageTrailEntry> {
     let previews = entries.iter().rev().filter_map(|entry| {
-        let TranscriptEntry::Assistant { uuid, ts, blocks, .. } = entry else {
+        let TranscriptEntry::Assistant {
+            uuid, ts, blocks, ..
+        } = entry
+        else {
             return None;
         };
         let texts: Vec<&str> = blocks

@@ -17,7 +17,12 @@ use kangentic_shared_types::{PopOutDescriptor, PopOutKind};
 use serde_json::{Value, json};
 
 pub const fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
-    Rect { x, y, width, height }
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
 }
 
 pub const WORK_AREA: Rect = rect(0.0, 0.0, 1920.0, 1080.0);
@@ -225,7 +230,10 @@ pub struct FakeReports(pub Mutex<Vec<(Caught, Value)>>);
 
 impl ErrorReports for FakeReports {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
-        self.0.lock().unwrap().push((error.clone(), json!(details.tags)));
+        self.0
+            .lock()
+            .unwrap()
+            .push((error.clone(), json!(details.tags)));
         true
     }
 
@@ -428,7 +436,11 @@ impl Bench {
     /// Lets the time pass, and stops at each timer on the way.
     pub fn passes(&self, time: Duration) {
         let end = self.clock.0.get() + time;
-        while let Some(deadline) = self.timers.next_deadline().filter(|deadline| *deadline <= end) {
+        while let Some(deadline) = self
+            .timers
+            .next_deadline()
+            .filter(|deadline| *deadline <= end)
+        {
             self.clock.0.set(deadline);
             self.timers.run_due();
         }
@@ -451,7 +463,9 @@ impl Bench {
     pub fn open_with(&self, descriptor: PopOutDescriptor, options: OpenOptions) -> Rc<FakeWindow> {
         let window = self.manager.open(descriptor, options).unwrap().unwrap();
         let windows = self.desk.windows.borrow();
-        let window = windows.iter().find(|fake| fake.id == window.web_contents_id());
+        let window = windows
+            .iter()
+            .find(|fake| fake.id == window.web_contents_id());
         window.unwrap().clone()
     }
 

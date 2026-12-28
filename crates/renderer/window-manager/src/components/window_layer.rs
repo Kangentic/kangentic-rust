@@ -28,7 +28,9 @@ use crate::bridge::use_window_auto_close_on_done::use_window_auto_close_on_done;
 use crate::bridge::use_window_focus_reconcile::use_window_focus_reconcile;
 use crate::bridge::use_window_session_claims::use_window_session_claims;
 use crate::bridge::use_workspace_persistence::use_workspace_persistence;
-use crate::bridge::window_parking::{should_park_task_detail_window_on_close, use_parked_window_reaper};
+use crate::bridge::window_parking::{
+    should_park_task_detail_window_on_close, use_parked_window_reaper,
+};
 use crate::context::{
     RevealTask, WindowManagerLayerOptions, use_window_manager, use_window_manager_provider,
 };
@@ -180,7 +182,11 @@ fn WindowManagerSurface(
                 seam_px: TILE_SEAM_PX,
             })
         });
-    let place_of = |id: &str| layout.as_ref().and_then(|layout| layout.rects.get(id).copied());
+    let place_of = |id: &str| {
+        layout
+            .as_ref()
+            .and_then(|layout| layout.rects.get(id).copied())
+    };
 
     let place = {
         let overlay = overlay.clone();
@@ -282,7 +288,9 @@ pub fn WindowLayer() -> Element {
     });
     let parks = use_callback({
         let sessions = app.sessions.clone();
-        move |window: Shared<ManagedWindow>| should_park_task_detail_window_on_close(&sessions.get(), &window)
+        move |window: Shared<ManagedWindow>| {
+            should_park_task_detail_window_on_close(&sessions.get(), &window)
+        }
     });
     // The first is `BESIDE_RAIL_CLASS`: the rail is never covered.
     let overlay_class_name = if hidden_by_view {

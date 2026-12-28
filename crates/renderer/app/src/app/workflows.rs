@@ -18,7 +18,9 @@ fn receive_completed(app: &MainWindow, notifier: &Rc<Notifier>, push: tasks::OnW
     let completed = push.event;
     let settings = app.sounds().notification_config_now();
     let title = completed.title.as_str();
-    if app.project_id().as_ref() == Some(&completed.project_id) && settings.toasts.on_workflow_complete {
+    if app.project_id().as_ref() == Some(&completed.project_id)
+        && settings.toasts.on_workflow_complete
+    {
         app.sounds()
             .play_event_sound(NotificationEventKey::OnWorkflowComplete);
         let message = t!(
@@ -48,7 +50,9 @@ fn receive_completed(app: &MainWindow, notifier: &Rc<Notifier>, push: tasks::OnW
 fn receive_stalled(app: &MainWindow, push: tasks::OnWorkflowStalled) {
     let stalled = push.event;
     let settings = app.sounds().notification_config_now();
-    if app.project_id().as_ref() != Some(&stalled.project_id) || !settings.toasts.on_workflow_stalled {
+    if app.project_id().as_ref() != Some(&stalled.project_id)
+        || !settings.toasts.on_workflow_stalled
+    {
         return;
     }
     app.sounds()
@@ -100,9 +104,13 @@ fn receive_reopen_notice(app: &MainWindow, push: tasks::OnWorkflowReopenNotice) 
 pub(super) fn follow(app: &MainWindow, notifier: &Rc<Notifier>) -> Vec<Subscription> {
     let notifier = Rc::clone(notifier);
     vec![
-        app.hear(move |app, push: tasks::OnWorkflowCompleted| receive_completed(app, &notifier, push)),
+        app.hear(move |app, push: tasks::OnWorkflowCompleted| {
+            receive_completed(app, &notifier, push)
+        }),
         app.hear(receive_stalled),
         app.hear(receive_reopen_notice),
-        app.hear(|app, push: workflows::OnChanged| app.stores.workflows.handle_changed(&push.event)),
+        app.hear(|app, push: workflows::OnChanged| {
+            app.stores.workflows.handle_changed(&push.event)
+        }),
     ]
 }

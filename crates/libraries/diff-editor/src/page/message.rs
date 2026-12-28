@@ -4,7 +4,9 @@ use std::rc::Weak;
 
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
-use web_sys::{ClipboardEvent, Element, Event as PageEvent, EventTarget, KeyboardEvent, MouseEvent};
+use web_sys::{
+    ClipboardEvent, Element, Event as PageEvent, EventTarget, KeyboardEvent, MouseEvent,
+};
 
 use super::aria::{Urgency, tell};
 use super::diff::{BOTH, Side, State, act, at};
@@ -78,7 +80,9 @@ impl Telling {
 /// Whether a change of typed text has something in it. The browser tells of some that have nothing.
 fn changes_text(event: &PageEvent) -> bool {
     let read = |name: &str| js_sys::Reflect::get(event, &name.into()).unwrap_or(JsValue::UNDEFINED);
-    let has_text = read("text").as_string().is_some_and(|text| !text.is_empty());
+    let has_text = read("text")
+        .as_string()
+        .is_some_and(|text| !text.is_empty());
     has_text || read("updateRangeStart") != read("updateRangeEnd")
 }
 
@@ -104,7 +108,8 @@ impl SideView {
             return Ok(None);
         }
         let measured = self.reader().pieces(place.line, place.column, place.column);
-        let Some(left) = measured.and_then(|measured| Some(measured.pieces.first()?.left.round())) else {
+        let Some(left) = measured.and_then(|measured| Some(measured.pieces.first()?.left.round()))
+        else {
             return Ok(None);
         };
         let rect = self.editor.element.get_bounding_client_rect();
@@ -120,7 +125,13 @@ impl SideView {
             width: 0.0,
             height: as_float(ROW_HEIGHT),
         };
-        Ok(Some(place_box(window_size()?, editor, row, size, wants_below)))
+        Ok(Some(place_box(
+            window_size()?,
+            editor,
+            row,
+            size,
+            wants_below,
+        )))
     }
 }
 
@@ -206,7 +217,12 @@ impl State {
         let view = self.side(side);
         let place = view.pane.selection().cursor;
         let row = view.pane.cursor_in_rows();
-        view.reveal(Range::new(row, row), Reveal::CenterIfOutside, Room::Usual, false);
+        view.reveal(
+            Range::new(row, row),
+            Reveal::CenterIfOutside,
+            Room::Usual,
+            false,
+        );
         let mut node = Node::new("div", &format!("{CLASS} fadeIn"))?;
         node.attribute("widgetId", "messageoverlay")?;
         node.attribute("monaco-visible-content-widget", "true")?;

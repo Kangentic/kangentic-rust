@@ -41,8 +41,12 @@ static NOISE_PATTERNS: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {
 pub fn clean_grok_transcript(raw_text: &str) -> Option<String> {
     static PROMPT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\s*>\s+\S", ""));
     static PROMPT_MARK: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^\s*>\s+", ""));
-    static RESUME: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(r"^\s*(Resume this session with:|grok\s+--resume\s+\S+)\s*$", ""));
+    static RESUME: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            r"^\s*(Resume this session with:|grok\s+--resume\s+\S+)\s*$",
+            "",
+        )
+    });
     static BLANK_LINES: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\n{3,}", "g"));
 
     let mut kept = filter_noise_lines(raw_text.split('\n'), &NOISE_PATTERNS);

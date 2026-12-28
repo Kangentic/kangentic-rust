@@ -94,7 +94,8 @@ fn status_of(parsed: &JsonView<'_>) -> StatusWithMeta {
     let empty = RecordView::default();
     let data = parsed.as_object().unwrap_or(&empty);
     let part = |key| data.object(key).unwrap_or(&empty);
-    let number_or_zero = |record: &RecordView<'_>, key| Number::new(record.number(key).unwrap_or(0.0));
+    let number_or_zero =
+        |record: &RecordView<'_>, key| Number::new(record.number(key).unwrap_or(0.0));
     let (context, cost, model) = (part("context_window"), part("cost"), part("model"));
 
     let window_size = number_or_zero(context, "context_window_size");
@@ -103,7 +104,8 @@ fn status_of(parsed: &JsonView<'_>) -> StatusWithMeta {
         Some(current) if is_truthy(current) => {
             let current = current.as_object().unwrap_or(&empty);
             let tokens = |key| number_or_zero(current, key);
-            let cache_tokens = tokens("cache_creation_input_tokens") + tokens("cache_read_input_tokens");
+            let cache_tokens =
+                tokens("cache_creation_input_tokens") + tokens("cache_read_input_tokens");
             (
                 tokens("input_tokens") + tokens("output_tokens") + cache_tokens,
                 cache_tokens,
@@ -180,12 +182,17 @@ const BACKGROUND_SOURCE: &str = "fork";
 pub fn parse_session_start(hook_context: &str) -> Option<SessionStartReport> {
     static SESSION_ID: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r#""session_id"\s*:\s*"([^"\\]+)""#, ""));
-    static SOURCE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#""source"\s*:\s*"([^"\\]+)""#, ""));
+    static SOURCE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r#""source"\s*:\s*"([^"\\]+)""#, ""));
     let (session_id, source, transcript_path) = match json::parse(hook_context) {
         Some(payload) => {
             let payload = payload.as_object()?;
             let owned = |key| json::filled_text(payload, key).map(str::to_owned);
-            (owned("session_id"), owned("source"), owned("transcript_path"))
+            (
+                owned("session_id"),
+                owned("source"),
+                owned("transcript_path"),
+            )
         }
         None => {
             let found = |pattern: &JsRegex| pattern.group(hook_context, 1).map(str::to_owned);
@@ -194,7 +201,9 @@ pub fn parse_session_start(hook_context: &str) -> Option<SessionStartReport> {
     };
     Some(SessionStartReport {
         agent_session_id: session_id?,
-        moves_conversation: source.as_deref().is_some_and(|source| source != LAUNCH_SOURCE),
+        moves_conversation: source
+            .as_deref()
+            .is_some_and(|source| source != LAUNCH_SOURCE),
         in_background_session: source.as_deref() == Some(BACKGROUND_SOURCE),
         transcript_path,
     })

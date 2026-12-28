@@ -102,9 +102,17 @@ pub(super) fn use_task_window_keys(taken: TakenKeys, actions: &KeyActions, title
         true,
         Some(no_overlay),
     );
-    key("taskDetail.toggleBrowser", actions.toggle_browser, taken.browser);
+    key(
+        "taskDetail.toggleBrowser",
+        actions.toggle_browser,
+        taken.browser,
+    );
     key("taskDetail.toggleArtifacts", actions.toggle_artifacts, true);
-    key("taskDetail.toggleChanges", actions.toggle_changes, taken.changes);
+    key(
+        "taskDetail.toggleChanges",
+        actions.toggle_changes,
+        taken.changes,
+    );
     key("taskDetail.toggleShell", actions.toggle_shell, taken.shell);
     key(
         "taskDetail.toggleDescription",
@@ -132,14 +140,22 @@ pub(super) fn use_task_window_keys(taken: TakenKeys, actions: &KeyActions, title
         ("window.snapUp", SnapDirection::Up),
         ("window.snapDown", SnapDirection::Down),
     ] {
-        use_key(id, actions.snap, direction, taken.any && taken.snap, false, None);
+        use_key(
+            id,
+            actions.snap,
+            direction,
+            taken.any && taken.snap,
+            false,
+            None,
+        );
     }
 }
 
 /// Whether the key goes to a field that has a use for it. The one that a terminal listens with has none.
 fn is_in_text_field(event: &web_sys::Event) -> bool {
     let target = event.target();
-    let Some(field) = target.and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) else {
+    let Some(field) = target.and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
+    else {
         return false;
     };
     !field.class_list().contains("xterm-helper-textarea")
@@ -155,7 +171,8 @@ pub(super) fn use_escape(is_taken: bool, close: Callback<()>) {
     use_effect_on(is_taken, move |is_taken| {
         is_taken.then(|| {
             let run = move |event: &dyn InputEvent| {
-                let is_escape = matches!(event.input(), ComboEvent::Key(key) if key.key == "Escape");
+                let is_escape =
+                    matches!(event.input(), ComboEvent::Key(key) if key.key == "Escape");
                 // A dialog over the window takes the key alone.
                 if !is_escape || app.overlays.is_any_overlay_open() {
                     return;
@@ -163,9 +180,12 @@ pub(super) fn use_escape(is_taken: bool, close: Callback<()>) {
                 let _screens = screens.enter();
                 close.call(());
             };
-            shortcuts
-                .page
-                .listen(InputTarget::Document, InputKind::KeyDown, false, Rc::new(run))
+            shortcuts.page.listen(
+                InputTarget::Document,
+                InputKind::KeyDown,
+                false,
+                Rc::new(run),
+            )
         })
     });
 }

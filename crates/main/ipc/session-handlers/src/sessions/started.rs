@@ -39,7 +39,12 @@ impl AppSessions {
             let mut times = self.starts.times.borrow_mut();
             times.entry(session_id.to_owned()).or_insert(now);
             drop(times);
-            if self.starts.counted.borrow_mut().insert(session_id.to_owned()) {
+            if self
+                .starts
+                .counted
+                .borrow_mut()
+                .insert(session_id.to_owned())
+            {
                 self.count_start(session_id, session);
             }
             if let Some(project_id) = self.project_of(session_id)
@@ -111,7 +116,9 @@ impl AppSessions {
         let Some(session) = self.parts.sessions.get(session_id) else {
             return Ok(());
         };
-        if let Some(record) = resolve_own_session_record(&records, Some(session_id), &session.task_id)? {
+        if let Some(record) =
+            resolve_own_session_record(&records, Some(session_id), &session.task_id)?
+        {
             let rows = SessionRows {
                 sessions: &records,
                 stamps: &*self.parts.repos.stamps,

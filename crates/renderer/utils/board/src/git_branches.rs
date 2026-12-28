@@ -64,7 +64,10 @@ impl GitBranches {
     }
 
     /// The branches of a project, or of the open one. An error is not kept, so the next call asks again.
-    pub fn fetch(&self, project_id: Option<&str>) -> Shared<LocalBoxFuture<'static, BranchesAnswer>> {
+    pub fn fetch(
+        &self,
+        project_id: Option<&str>,
+    ) -> Shared<LocalBoxFuture<'static, BranchesAnswer>> {
         let current = self.source.current_project_id();
         let target = project_id.map(str::to_owned).or_else(|| current.clone());
         if let Some(cached) = self.cache.result.borrow().as_ref()
@@ -127,7 +130,10 @@ async fn land(
         });
     }
     let mut in_flight = cache.in_flight.borrow_mut();
-    if in_flight.as_ref().is_some_and(|request| request.number == number) {
+    if in_flight
+        .as_ref()
+        .is_some_and(|request| request.number == number)
+    {
         *in_flight = None;
     }
     drop(in_flight);

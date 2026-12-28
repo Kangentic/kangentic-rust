@@ -74,7 +74,13 @@ pub trait PromotedStarts {
     fn spawn(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// `notifySpawnBlocked`
-    fn blocked(&self, task: &Task, step: SpawnFailureStep, error: &(dyn Error + 'static), project_id: &str);
+    fn blocked(
+        &self,
+        task: &Task,
+        step: SpawnFailureStep,
+        error: &(dyn Error + 'static),
+        project_id: &str,
+    );
 }
 
 /// The real steps.
@@ -138,7 +144,13 @@ impl PromotedStarts for AgentStarts {
         })
     }
 
-    fn blocked(&self, task: &Task, step: SpawnFailureStep, error: &(dyn Error + 'static), project_id: &str) {
+    fn blocked(
+        &self,
+        task: &Task,
+        step: SpawnFailureStep,
+        error: &(dyn Error + 'static),
+        project_id: &str,
+    ) {
         let notices = &self.git.notices;
         notices.spawn_blocked(task, step, error, Some(project_id), LaunchStartPath::Board);
     }
@@ -156,7 +168,8 @@ pub trait PromotedPullRequests {
     ) -> LocalBoxFuture<'static, Result<bool, Failure>>;
 
     /// `linkPR` as a link pass, which keeps the link when the platform does not find it.
-    fn read(&self, project_id: &str, task_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn read(&self, project_id: &str, task_id: &str)
+    -> LocalBoxFuture<'static, Result<(), Failure>>;
 }
 
 impl PromotedPullRequests for PrLinks {
@@ -178,7 +191,11 @@ impl PromotedPullRequests for PrLinks {
         })
     }
 
-    fn read(&self, project_id: &str, task_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn read(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let links = self.clone();
         let options = LinkPrOptions {
             force: true,
@@ -319,7 +336,8 @@ impl ProjectOverrides for SettingsWithSources {
     }
 
     fn save(&self, project_path: &str, overrides: Map<String, Value>) -> bool {
-        self.0.save_project_overrides(Path::new(project_path), overrides)
+        self.0
+            .save_project_overrides(Path::new(project_path), overrides)
     }
 }
 

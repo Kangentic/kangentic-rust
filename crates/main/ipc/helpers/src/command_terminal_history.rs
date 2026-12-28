@@ -12,8 +12,8 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::Timers;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
-    CommandTerminalHistoryRepository, CommandTerminalHistoryRow, RecordConversationInput, RepositoryError,
-    TerminalGrid,
+    CommandTerminalHistoryRepository, CommandTerminalHistoryRow, RecordConversationInput,
+    RepositoryError, TerminalGrid,
 };
 use kangentic_i18n::Locale;
 use kangentic_shared_domain::agent::parse_model_id;
@@ -21,14 +21,16 @@ use kangentic_shared_domain::command_terminal::normalize_command_terminal_name;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{
-    CommandTerminalHistoryEntry, CommandTerminalHistorySearchResult, EventType, OrUnknown, PromptReason,
-    Session, SessionEvent, SessionStatus, SessionUsage,
+    CommandTerminalHistoryEntry, CommandTerminalHistorySearchResult, EventType, OrUnknown,
+    PromptReason, Session, SessionEvent, SessionStatus, SessionUsage,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::agent_app::Background;
 use kangentic_workflows::app::{Database, Databases};
 
-use crate::app::{AgentSessionReport, Failure, HANDLER_STEP, Listening, Reports, SessionEvents, Sessions};
+use crate::app::{
+    AgentSessionReport, Failure, HANDLER_STEP, Listening, Reports, SessionEvents, Sessions,
+};
 
 const FIRST_PROMPT_MAX_LENGTH: usize = 200;
 const AVAILABILITY_CHECKS_AT_ONCE: usize = 8;
@@ -262,7 +264,9 @@ impl CommandTerminalHistory {
 
     fn report(&self, reported_step: &'static str, step: &str, error: &Failure) {
         let tags = [("area", "command_terminal"), ("step", reported_step)];
-        self.parts.reports.report(HANDLER_STEP, &**error, &tags, &[]);
+        self.parts
+            .reports
+            .report(HANDLER_STEP, &**error, &tags, &[]);
         tracing::warn!("[COMMAND_TERMINAL] history {step} failed (non-fatal): {error}");
     }
 
@@ -283,7 +287,11 @@ impl CommandTerminalHistory {
             return;
         }
         let mut state = self.state.borrow_mut();
-        state.restore_facts.entry(session_id.to_owned()).or_default().grid = Some(grid);
+        state
+            .restore_facts
+            .entry(session_id.to_owned())
+            .or_default()
+            .grid = Some(grid);
         drop(state);
         if let Some(held) = self.held(session_id) {
             self.write(&held.project_id, "grid", |table| {
@@ -293,7 +301,12 @@ impl CommandTerminalHistory {
     }
 
     /// `recordRuntimeSettings`. A model the agent does not show yet waits until it does.
-    pub fn record_runtime_settings(&self, session_id: &str, model: Option<&str>, effort: Option<&str>) {
+    pub fn record_runtime_settings(
+        &self,
+        session_id: &str,
+        model: Option<&str>,
+        effort: Option<&str>,
+    ) {
         if self.is_disposed.get() {
             return;
         }
@@ -319,7 +332,10 @@ impl CommandTerminalHistory {
             return;
         }
         let mut state = self.state.borrow_mut();
-        let facts = state.restore_facts.entry(session_id.to_owned()).or_default();
+        let facts = state
+            .restore_facts
+            .entry(session_id.to_owned())
+            .or_default();
         if let Some(model) = model {
             facts.model = Some(model.to_owned());
         }
@@ -387,14 +403,21 @@ impl CommandTerminalHistory {
             return false;
         }
         let mut state = self.state.borrow_mut();
-        state.resumes_in_flight.insert(agent_session_id.to_owned(), None);
+        state
+            .resumes_in_flight
+            .insert(agent_session_id.to_owned(), None);
         drop(state);
         app.notify_changed(project_id);
         true
     }
 
     /// `settleResume`: the resume started `session_id`, or nothing.
-    pub fn settle_resume(&self, project_id: &str, agent_session_id: &str, session_id: Option<&str>) {
+    pub fn settle_resume(
+        &self,
+        project_id: &str,
+        agent_session_id: &str,
+        session_id: Option<&str>,
+    ) {
         let resuming = self
             .state
             .borrow()
@@ -452,7 +475,9 @@ impl CommandTerminalHistory {
         app.claim_restore(project_id);
         let live = self.live_conversation_ids(project_id);
         let table = self.repository(&database);
-        let rows = table.delete_unused_except(&live).and_then(|()| table.list_used());
+        let rows = table
+            .delete_unused_except(&live)
+            .and_then(|()| table.list_used());
         drop(database);
         let rows = match rows {
             Ok(rows) => rows,
@@ -492,7 +517,9 @@ impl CommandTerminalHistory {
                 continue;
             }
             if !is_available {
-                self.write_kept(project_id, "drop", |table| table.delete(&row.agent_session_id));
+                self.write_kept(project_id, "drop", |table| {
+                    table.delete(&row.agent_session_id)
+                });
                 app.conversation_ended(project_id, &row.agent_session_id);
                 continue;
             }
@@ -551,7 +578,9 @@ impl CommandTerminalHistory {
         let mut state = self.state.borrow_mut();
         state.transcript_found_at.remove(agent_session_id);
         drop(state);
-        self.parts.app.conversation_ended(project_id, agent_session_id);
+        self.parts
+            .app
+            .conversation_ended(project_id, agent_session_id);
         self.parts.app.notify_changed(project_id);
         Ok(true)
     }
@@ -577,7 +606,9 @@ impl CommandTerminalHistory {
         if self.repository(&database).get(agent_session_id)?.is_none() {
             return Ok(None);
         }
-        let is_live = self.live_conversation_ids(project_id).contains(agent_session_id);
+        let is_live = self
+            .live_conversation_ids(project_id)
+            .contains(agent_session_id);
         Ok((!is_live).then_some(database))
     }
 
@@ -601,8 +632,9 @@ impl CommandTerminalHistory {
     fn live_conversation_ids(&self, project_id: &str) -> HashSet<String> {
         let mut live = HashSet::from_iter(self.parts.app.remote_conversation_ids(project_id));
         let sessions = self.parts.sessions.list().into_iter();
-        let of_project = sessions
-            .filter(|session| session.project_id == project_id && session.status != SessionStatus::Exited);
+        let of_project = sessions.filter(|session| {
+            session.project_id == project_id && session.status != SessionStatus::Exited
+        });
         live.extend(
             of_project
                 .filter_map(|session| session.agent_session_id)
@@ -610,7 +642,10 @@ impl CommandTerminalHistory {
         );
         let state = self.state.borrow();
         live.extend(state.resumes_in_flight.keys().cloned());
-        let held = state.held.values().filter(|held| held.project_id == project_id);
+        let held = state
+            .held
+            .values()
+            .filter(|held| held.project_id == project_id);
         live.extend(held.map(|held| held.agent_session_id.clone()));
         live
     }
@@ -625,7 +660,11 @@ impl CommandTerminalHistory {
     }
 
     #[must_use]
-    pub fn find(&self, project_id: &str, agent_session_id: &str) -> Option<CommandTerminalHistoryRow> {
+    pub fn find(
+        &self,
+        project_id: &str,
+        agent_session_id: &str,
+    ) -> Option<CommandTerminalHistoryRow> {
         let database = self.table(project_id)?;
         let row = self.repository(&database).get(agent_session_id);
         row.unwrap_or_else(|error| {
@@ -685,7 +724,11 @@ impl CommandTerminalHistory {
         let label = session.command_terminal_label.clone().flatten();
         let touched = session.has_user_input == Some(true);
         let mut state = self.state.borrow_mut();
-        let facts = state.restore_facts.get(session_id).cloned().unwrap_or_default();
+        let facts = state
+            .restore_facts
+            .get(session_id)
+            .cloned()
+            .unwrap_or_default();
         let renamed = state.label_before_row.remove(session_id);
         let early_prompt = state.prompt_before_row.remove(session_id);
         let conversation = HeldConversation {
@@ -715,7 +758,9 @@ impl CommandTerminalHistory {
             model: facts.model,
             effort: facts.effort,
         };
-        self.write(project_id, "record", |table| table.record_conversation(&record));
+        self.write(project_id, "record", |table| {
+            table.record_conversation(&record)
+        });
         if let Some(renamed) = renamed {
             self.write(project_id, "label", |table| {
                 table.set_label(agent_session_id, renamed.as_deref(), true)
@@ -774,7 +819,9 @@ impl CommandTerminalHistory {
         let Some(held) = self.held(session_id) else {
             if is_named_by_user && is_command_terminal_session(session) {
                 let mut state = self.state.borrow_mut();
-                state.label_before_row.insert(session_id.to_owned(), live_label);
+                state
+                    .label_before_row
+                    .insert(session_id.to_owned(), live_label);
             }
             return;
         };
@@ -797,7 +844,11 @@ impl CommandTerminalHistory {
         }
         if is_renamed {
             self.write(&held.project_id, "label", |table| {
-                table.set_label(&held.agent_session_id, live_label.as_deref(), is_named_by_user)
+                table.set_label(
+                    &held.agent_session_id,
+                    live_label.as_deref(),
+                    is_named_by_user,
+                )
             });
         }
     }

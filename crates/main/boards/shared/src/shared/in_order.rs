@@ -40,7 +40,11 @@ impl InOrder {
             drop(done);
             result
         });
-        async move { running.await.unwrap_or_else(|error| Err(unfinished(&error))) }
+        async move {
+            running
+                .await
+                .unwrap_or_else(|error| Err(unfinished(&error)))
+        }
     }
 }
 
@@ -82,11 +86,17 @@ pub fn to_the_end<T: Send + 'static>(
     work: impl Future<Output = Result<T, BoardError>> + Send + 'static,
 ) -> impl Future<Output = Result<T, BoardError>> + Send + 'static {
     let running = tokio::spawn(work);
-    async move { running.await.unwrap_or_else(|error| Err(unfinished(&error))) }
+    async move {
+        running
+            .await
+            .unwrap_or_else(|error| Err(unfinished(&error)))
+    }
 }
 
 /// Runs work that blocks on a thread that may wait.
-pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, BoardError> {
+pub async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, BoardError> {
     tokio::task::spawn_blocking(work)
         .await
         .map_err(|error| unfinished(&error))

@@ -81,7 +81,9 @@ fn finds_a_conversation_wherever_claude_wrote_it() {
             match step {
                 WalkStep::Change(change) => change.apply(&computer.disk),
                 WalkStep::Find { find } => answers.push(locator.find(&query(find))),
-                WalkStep::Resolve { resolve } => answers.push(Some(locator.resolve(&query(resolve)))),
+                WalkStep::Resolve { resolve } => {
+                    answers.push(Some(locator.resolve(&query(resolve))))
+                }
                 WalkStep::Peek { peek } => answers.push(Some(locator.peek(&query(peek)))),
                 WalkStep::Resume { resume } => answers.push(locator.find_resume(&query(resume))),
                 WalkStep::Wait { wait } => computer.clock.advance(wait),
@@ -94,7 +96,9 @@ fn finds_a_conversation_wherever_claude_wrote_it() {
             .then(|| place_of(case, 1))
             .flatten();
         let locator = ClaudeTranscriptLocator::new(computer.machine);
-        case.assert_returns(&locator.resume_folder_names(&case.argument::<String>(0), place.as_ref()));
+        case.assert_returns(
+            &locator.resume_folder_names(&case.argument::<String>(0), place.as_ref()),
+        );
     });
 }
 
@@ -109,7 +113,9 @@ fn lists_the_folders_only_when_nothing_else_helps() {
         .put(&format!("{PROJECTS}/-home-dev-app/c-1.jsonl"), "{}");
     assert!(locator.find(&query("c-1")).is_some());
     assert_eq!(computer.disk.count("list"), 0);
-    computer.disk.put(&format!("{PROJECTS}/-other/c-2.jsonl"), "{}");
+    computer
+        .disk
+        .put(&format!("{PROJECTS}/-other/c-2.jsonl"), "{}");
     assert!(locator.find(&query("c-2")).is_some());
     let one_scan = computer.disk.count("list");
     assert!(one_scan > 0);
@@ -138,8 +144,13 @@ fn a_file_that_cannot_be_looked_at_counts_as_there_only_by_its_own_path() {
     }
     let computer = linux();
     let parents = format!("{PROJECTS}/-work/c-1.jsonl");
-    computer.disk.fail("stat", &parents, ErrorKind::PermissionDenied);
-    assert_eq!(ClaudeTranscriptLocator::new(computer.machine).find(&query), None);
+    computer
+        .disk
+        .fail("stat", &parents, ErrorKind::PermissionDenied);
+    assert_eq!(
+        ClaudeTranscriptLocator::new(computer.machine).find(&query),
+        None
+    );
 }
 
 /// Claude names a folder by its physical path, so a conversation in a linked project is filed under that one.
@@ -184,7 +195,11 @@ fn resolves_the_part_of_a_path_that_exists() {
 fn finds_the_repository_claude_asks_to_trust() {
     on_both("repository-root", |case, computer| {
         let (directory, never): (String, Vec<String>) = (case.argument(1), case.argument(2));
-        case.assert_returns(&claude_repository_root(&computer.machine, &directory, &never));
+        case.assert_returns(&claude_repository_root(
+            &computer.machine,
+            &directory,
+            &never,
+        ));
     });
 }
 
@@ -205,14 +220,19 @@ fn a_linked_or_locked_git_folder_is_no_repository() {
     ] {
         computer.disk.put_folder(folder);
     }
-    computer.disk.put_link("/repo/linked/.git", "/elsewhere/.git");
+    computer
+        .disk
+        .put_link("/repo/linked/.git", "/elsewhere/.git");
     computer
         .disk
         .fail("stat", "/repo/locked/.git", ErrorKind::PermissionDenied);
     // Neither goes on to the repository above it.
     assert_eq!(root_of(&computer, "/repo/linked", &[]), None);
     assert_eq!(root_of(&computer, "/repo/locked", &[]), None);
-    assert_eq!(root_of(&computer, "/repo/user", &[]), Some("/repo".to_owned()));
+    assert_eq!(
+        root_of(&computer, "/repo/user", &[]),
+        Some("/repo".to_owned())
+    );
     // A home and a root both count by where their links lead.
     computer.disk.put_link("/home-link", "/repo/user");
     computer.disk.put_link("/alias", "/repo");
@@ -230,7 +250,9 @@ fn a_worktree_whose_main_checkout_cannot_be_read_is_no_repository() {
     computer.disk.put(common, "../..\n");
     let root = || claude_repository_root(&computer.machine, "/tree", &[]);
     assert_eq!(root().as_deref(), Some("/repo"));
-    computer.disk.fail("read", common, ErrorKind::PermissionDenied);
+    computer
+        .disk
+        .fail("read", common, ErrorKind::PermissionDenied);
     assert_eq!(root(), None);
 }
 
@@ -309,7 +331,9 @@ fn says_which_commands_in_the_background_ended() {
 fn the_first_read_of_a_long_conversation_takes_its_end() {
     let window = usize::try_from(FIRST_READ_LOOKBACK_BYTES).unwrap();
     let ended = |id: &str| {
-        format!("<task-notification><task-id>{id}</task-id><status>completed</status></task-notification>\n")
+        format!(
+            "<task-notification><task-id>{id}</task-id><status>completed</status></task-notification>\n"
+        )
     };
     let path = format!("{PROJECTS}/-work/{SESSION}.jsonl");
     // Each text is written and then asked about, for the commands `half` and `whole`.
@@ -330,7 +354,10 @@ fn the_first_read_of_a_long_conversation_takes_its_end() {
     let whole = ended("whole");
     // Before the window, and then once more after it.
     let filler = format!("{}\n", "x".repeat(window + 4096));
-    assert_eq!(walk(&[whole.clone() + &filler, whole.clone()]), ["", "whole"]);
+    assert_eq!(
+        walk(&[whole.clone() + &filler, whole.clone()]),
+        ["", "whole"]
+    );
     // The window starts inside a line, whose end looks like a notification.
     let cut = "y".repeat(window) + &ended("half");
     assert_eq!(walk(&[cut + &whole]), ["whole"]);
@@ -352,7 +379,8 @@ fn the_first_read_of_a_long_conversation_takes_its_end() {
 fn a_conversation_that_could_not_be_opened_is_read_later() {
     let computer = linux();
     let path = format!("{PROJECTS}/-work/{SESSION}.jsonl");
-    let ended = "<task-notification><task-id>b1</task-id><status>completed</status></task-notification>\n";
+    let ended =
+        "<task-notification><task-id>b1</task-id><status>completed</status></task-notification>\n";
     computer.disk.put(&path, ended);
     computer
         .disk
@@ -395,7 +423,8 @@ fn follows_a_conversation_into_the_background_and_back() {
         steps.iter().for_each(|step| step.apply(&computer.disk));
         let answer = |id: String| {
             let locator = ClaudeTranscriptLocator::new(computer.machine.clone());
-            let moved_to = |to: &str| claude_confirms_background_move(&locator, "/work", &id, to, None, None);
+            let moved_to =
+                |to: &str| claude_confirms_background_move(&locator, "/work", &id, to, None, None);
             let moves = [
                 "8c4cb30b-352c-4d33-ba24-3c53324bfd49",
                 "a46702f2-f4fa-4fb4-9a74-2f6226497882",
@@ -408,7 +437,11 @@ fn follows_a_conversation_into_the_background_and_back() {
                 moves,
             )
         };
-        let answers: Vec<_> = case.argument::<Vec<String>>(1).into_iter().map(answer).collect();
+        let answers: Vec<_> = case
+            .argument::<Vec<String>>(1)
+            .into_iter()
+            .map(answer)
+            .collect();
         case.assert_returns(&answers);
     });
 }
@@ -439,7 +472,8 @@ fn a_move_is_confirmed_in_the_file_claude_reported() {
     let text = r#"{"type":"continued-in","continuedInSessionId":"c-2"}"#;
     computer.disk.put(reported, text);
     let locator = ClaudeTranscriptLocator::new(computer.machine);
-    let confirms = |path| claude_confirms_background_move(&locator, "/work", "c-1", "c-2", None, path);
+    let confirms =
+        |path| claude_confirms_background_move(&locator, "/work", "c-1", "c-2", None, path);
     assert!(confirms(Some(reported)));
     assert!(!confirms(None));
 }
@@ -521,16 +555,25 @@ fn a_conversation_that_cannot_be_copied_leaves_nothing_behind() {
     let refuse = |_: &str, _: &str| Err(io::Error::from(ErrorKind::PermissionDenied));
     let failed = carry_claude_transcript(&computer.machine, &to_account(), &refuse).unwrap_err();
     assert_eq!(failed.kind(), ErrorKind::PermissionDenied);
-    assert_eq!(computer.disk.files().into_keys().collect::<Vec<_>>(), [source]);
+    assert_eq!(
+        computer.disk.files().into_keys().collect::<Vec<_>>(),
+        [source]
+    );
 }
 
 #[test]
 fn a_plan_that_goes_away_does_not_stop_the_others() {
     let computer = linux();
     let transcript = format!("/config/projects/-project/{SESSION}.jsonl");
-    computer.disk.put(&transcript, "{\"slug\":\"calm-river\"}\n");
-    computer.disk.put("/config/plans/calm-river.md", "gone soon");
-    computer.disk.put("/config/plans/calm-river-agent-a1.md", "stays");
+    computer
+        .disk
+        .put(&transcript, "{\"slug\":\"calm-river\"}\n");
+    computer
+        .disk
+        .put("/config/plans/calm-river.md", "gone soon");
+    computer
+        .disk
+        .put("/config/plans/calm-river-agent-a1.md", "stays");
     computer
         .disk
         .fail("stat", "/config/plans/calm-river.md", ErrorKind::NotFound);
@@ -549,9 +592,13 @@ fn a_plan_that_cannot_be_copied_is_an_error_unless_it_is_there() {
     let transcript = format!("/config/projects/-project/{SESSION}.jsonl");
     let carry = |to: &str, kind| {
         let computer = linux();
-        computer.disk.put(&transcript, "{\"slug\":\"calm-river\"}\n");
+        computer
+            .disk
+            .put(&transcript, "{\"slug\":\"calm-river\"}\n");
         for name in ["calm-river.md", "calm-river-agent-a1.md"] {
-            computer.disk.put(&format!("/accounts/3/plans/{name}"), "plan");
+            computer
+                .disk
+                .put(&format!("/accounts/3/plans/{name}"), "plan");
         }
         // The first of the two.
         let first = format!("{to}/plans/calm-river-agent-a1.md");
@@ -580,7 +627,8 @@ fn knows_claudes_home_and_its_state_file() {
         let variables = inherited.map(|home| ("CLAUDE_CONFIG_DIR".to_owned(), home));
         let environment: Environment = variables.into_iter().collect();
         let platform = computer.machine.platform;
-        let machine = Computer::with_environment(FakeDisk::default(), platform, environment).machine;
+        let machine =
+            Computer::with_environment(FakeDisk::default(), platform, environment).machine;
         let place = place_of(case, 1);
         let home = claude_home_dir(&machine);
         case.assert_returns(&(

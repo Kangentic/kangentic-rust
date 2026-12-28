@@ -168,7 +168,8 @@ static FILE_NAME: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"^[A-Za-z0-9_.-]*[A-Za-z0-9_-]\.[A-Za-z][A-Za-z0-9]{0,7}$"));
 /// The line an agent prints for a tool: `Update(src/app.ts)`.
 static CALL_SHAPED: LazyLock<Regex> = LazyLock::new(|| pattern(r"^[A-Za-z0-9_-]*\((D+)\)$"));
-static LOCATION_SUFFIX: LazyLock<Regex> = LazyLock::new(|| pattern(r":([0-9]{1,7})(?::([0-9]{1,7}))?$"));
+static LOCATION_SUFFIX: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r":([0-9]{1,7})(?::([0-9]{1,7}))?$"));
 
 const SEPARATORS: [char; 2] = ['\\', '/'];
 
@@ -198,8 +199,9 @@ fn looks_like_path(candidate: &str) -> bool {
         return length(candidate) > 3;
     }
     if candidate.contains(SEPARATORS) {
-        return candidate
-            .contains(|character: char| character.is_ascii_alphanumeric() || "_-".contains(character));
+        return candidate.contains(|character: char| {
+            character.is_ascii_alphanumeric() || "_-".contains(character)
+        });
     }
     FILE_NAME.is_match(candidate)
 }
@@ -210,7 +212,10 @@ fn parse_path_token(token: Piece<'_>) -> Option<ParsedPath> {
         text: trim_trailing(token.text),
         ..token
     };
-    if let Some(inner) = CALL_SHAPED.captures(piece.text).and_then(|call| call.get(1)) {
+    if let Some(inner) = CALL_SHAPED
+        .captures(piece.text)
+        .and_then(|call| call.get(1))
+    {
         piece = Piece {
             text: inner.as_str(),
             ..piece.after(inner.start())
@@ -292,7 +297,8 @@ fn quoted(text: &str) -> impl Iterator<Item = (usize, &str)> {
 pub fn parse_paths(text: &str, urls: &[TextSpan]) -> Vec<ParsedPath> {
     let mut paths = Vec::new();
     let mut taken = urls.to_vec();
-    let is_taken = |taken: &[TextSpan], span: TextSpan| taken.iter().any(|other| span.overlaps(other));
+    let is_taken =
+        |taken: &[TextSpan], span: TextSpan| taken.iter().any(|other| span.overlaps(other));
 
     // A quoted path may hold spaces, so quotes go first and nothing else is read in them.
     for (start, inner) in quoted(text) {

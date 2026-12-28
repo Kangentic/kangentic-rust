@@ -80,7 +80,8 @@ impl GeminiUsageCursors {
                 total.input += tokens.input;
                 total.output += tokens.output;
             }
-            let is_empty = cursor.tokens_by_message.is_empty() && total.input == 0.0 && total.output == 0.0;
+            let is_empty =
+                cursor.tokens_by_message.is_empty() && total.input == 0.0 && total.output == 0.0;
             (!is_empty).then(|| TranscriptUsage {
                 input_tokens: Number::new(total.input),
                 output_tokens: Number::new(total.output),
@@ -135,7 +136,9 @@ impl GeminiUsageCursors {
             let mut by_tool: IndexMap<String, Number> = IndexMap::new();
             for call in cursor.calls_in(window) {
                 if let Some(tokens) = call.result_tokens {
-                    *by_tool.entry(call.tool_name.clone()).or_insert(Number::ZERO) += Number::new(tokens);
+                    *by_tool
+                        .entry(call.tool_name.clone())
+                        .or_insert(Number::ZERO) += Number::new(tokens);
                 }
             }
             by_tool
@@ -143,7 +146,12 @@ impl GeminiUsageCursors {
     }
 
     /// Reads what was added to the file, and shows the whole. Two reads of one file come after one another.
-    fn read<Seen>(&self, machine: &Machine, path: &str, view: impl FnOnce(&Cursor) -> Seen) -> Option<Seen> {
+    fn read<Seen>(
+        &self,
+        machine: &Machine,
+        path: &str,
+        view: impl FnOnce(&Cursor) -> Seen,
+    ) -> Option<Seen> {
         let shared = {
             let mut by_path = lock(&self.by_path);
             let held = by_path.entry(path.to_owned()).or_default();
@@ -178,7 +186,10 @@ fn read_tail(file: &dyn OpenFile, offset: u64) -> io::Result<Vec<u8>> {
     if length == 0 {
         return Ok(Vec::new());
     }
-    file.read_at(offset - length, usize::try_from(length).unwrap_or(usize::MAX))
+    file.read_at(
+        offset - length,
+        usize::try_from(length).unwrap_or(usize::MAX),
+    )
 }
 
 impl Cursor {
@@ -207,8 +218,9 @@ impl Cursor {
                 *self = Self::default();
             }
             let start = self.offset;
-            self.offset =
-                for_each_complete_line(&*file, path, start, stat.size, |line| self.apply_line(line, zone))?;
+            self.offset = for_each_complete_line(&*file, path, start, stat.size, |line| {
+                self.apply_line(line, zone)
+            })?;
             self.tail = read_tail(&*file, self.offset)?;
         }
         self.inode = stat.inode;
@@ -291,7 +303,9 @@ impl Cursor {
     fn apply_patch(&mut self, patch: &Record) {
         let updates = list(patch, "updates").into_iter().flatten();
         let patches = std::iter::once(patch).chain(updates.filter_map(Value::as_object));
-        let calls = patches.filter_map(|patch| list(patch, "toolCalls")).flatten();
+        let calls = patches
+            .filter_map(|patch| list(patch, "toolCalls"))
+            .flatten();
         for call in calls.filter_map(Value::as_object) {
             let known = text(call, "id").and_then(|id| self.call_by_id.get(id));
             let tokens = call.get("result").and_then(estimate_result_tokens);
@@ -312,9 +326,12 @@ pub fn estimate_result_tokens(result: &Value) -> Option<f64> {
         Value::String(text) => js::length(text),
         Value::Object(part) => {
             let said = text(part, "text").map_or(0, js::length);
-            let response = object(part, "functionResponse").and_then(|answer| answer.get("response"));
+            let response =
+                object(part, "functionResponse").and_then(|answer| answer.get("response"));
             let output = response.map_or(0, |response| {
-                let output = response.as_object().and_then(|response| text(response, "output"));
+                let output = response
+                    .as_object()
+                    .and_then(|response| text(response, "output"));
                 output.map_or_else(|| js::length(&js::stringify(response)), js::length)
             });
             said + output

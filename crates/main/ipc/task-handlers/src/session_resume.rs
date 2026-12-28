@@ -9,11 +9,14 @@ use std::rc::Rc;
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_automations::app::InjectionOutcome;
-use kangentic_automations::held_messages::{HeldClaim, HeldMessages, OpeningMessage, OpeningRemainder};
+use kangentic_automations::held_messages::{
+    HeldClaim, HeldMessages, OpeningMessage, OpeningRemainder,
+};
 use kangentic_automations::turn_app::{AgentSessions, InjectionVerifiers, OnReport};
 use kangentic_automations::turn_end::RecapTurns;
 use kangentic_automations::{
-    AbortController, AbortSignal, FirstMessageGateInput, FirstMessageTask, create_first_message_gate,
+    AbortController, AbortSignal, FirstMessageGateInput, FirstMessageTask,
+    create_first_message_gate,
 };
 use kangentic_db_repositories::{OwedMessage, SessionRepository, TaskMoveRepository};
 use kangentic_git_core::worktree_errors::worktree_failure_cause;
@@ -25,18 +28,25 @@ use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::resume_block_reason_for_task;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_domain::workflows::done_column;
-use kangentic_shared_types::{LaunchStartPath, Session, SessionRecord, SessionRecordStatus, Swimlane, Task};
+use kangentic_shared_types::{
+    LaunchStartPath, Session, SessionRecord, SessionRecordStatus, Swimlane, Task,
+};
 use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
 use kangentic_transition_engine::owed_messages::owed_messages_of;
 use kangentic_transition_engine::owed_queued_prompt::owed_queued_prompt_of;
-use kangentic_transition_engine::resume_conversation_guard::{owed_prompt_of, resolve_resume_lineage};
+use kangentic_transition_engine::resume_conversation_guard::{
+    owed_prompt_of, resolve_resume_lineage,
+};
 use kangentic_transition_engine::resume_prompt_delivery::text_left_to_type;
 use kangentic_transition_engine::spawn_progress::{SpawnProgress, SpawnProgressClaim};
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
 
-use crate::app::{Failure, HANDLER_STEP, Held, KeptRepos, ProjectRepos, Reports, TaskSessions, filled};
+use crate::app::{
+    Failure, HANDLER_STEP, Held, KeptRepos, ProjectRepos, Reports, TaskSessions, filled,
+};
 use crate::launches::{
-    AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject, is_abort, thrown,
+    AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject,
+    is_abort, thrown,
 };
 use crate::session_resume_controllers::ResumesInFlight;
 
@@ -56,7 +66,8 @@ pub enum ResumeWithoutStart {
 }
 
 /// Told the step, the error and the task.
-pub type OnResumeFailed = Rc<dyn Fn(SpawnFailureStep, &(dyn Error + 'static), &Task) -> Result<(), Failure>>;
+pub type OnResumeFailed =
+    Rc<dyn Fn(SpawnFailureStep, &(dyn Error + 'static), &Task) -> Result<(), Failure>>;
 
 /// Told something. When it fails, so does the resume.
 pub type Hook<Told> = Rc<dyn Fn(Told) -> Result<(), Failure>>;
@@ -123,10 +134,15 @@ impl SessionResumes {
     pub(crate) fn with_sessions<Answer>(
         &self,
         project_id: &str,
-        read: impl FnOnce(&SessionRepository<'_>) -> Result<Answer, kangentic_db_repositories::RepositoryError>,
+        read: impl FnOnce(
+            &SessionRepository<'_>,
+        ) -> Result<Answer, kangentic_db_repositories::RepositoryError>,
     ) -> Result<Answer, Failure> {
         let database = self.repos.databases.get(project_id)?;
-        Ok(read(&SessionRepository::new(&database, &*self.repos.stamps))?)
+        Ok(read(&SessionRepository::new(
+            &database,
+            &*self.repos.stamps,
+        ))?)
     }
 
     /// `columnEnteredWhilePaused`: the task came to its column after its agent was paused. `None` when it was there
@@ -140,7 +156,8 @@ impl SessionResumes {
         task: &Task,
     ) -> Result<Option<EnteredWhilePaused>, Failure> {
         let database = self.repos.databases.get(project_id)?;
-        let latest = SessionRepository::new(&database, &*self.repos.stamps).get_latest_for_task(&task.id)?;
+        let latest =
+            SessionRepository::new(&database, &*self.repos.stamps).get_latest_for_task(&task.id)?;
         let paused = latest.filter(|record| record.status == SessionRecordStatus::Suspended);
         let Some(paused_at) = paused
             .and_then(|record| record.suspended_at)
@@ -148,7 +165,8 @@ impl SessionResumes {
         else {
             return Ok(None);
         };
-        let visit = TaskMoveRepository::new(&database).current_visit(&task.id, &task.swimlane_id)?;
+        let visit =
+            TaskMoveRepository::new(&database).current_visit(&task.id, &task.swimlane_id)?;
         Ok(visit
             .filter(|visit| visit.at > paused_at)
             .map(|visit| EnteredWhilePaused {
@@ -182,7 +200,8 @@ impl SessionResumes {
     pub fn resume(&self, task_id: &str, options: ResumeOptions) -> Resuming {
         let short_id = js::first_units(task_id, 8);
         let meant = options.project_id.clone().or_else(|| self.repos.open.id());
-        let refusal = filled(meant.as_deref()).and_then(|project| self.refusal_before_lock(project, task_id));
+        let refusal =
+            filled(meant.as_deref()).and_then(|project| self.refusal_before_lock(project, task_id));
         if let Some(refusal) = refusal {
             tracing::info!(
                 "[SESSION_RESUME] Refused resume for task {short_id} before the task lock: {refusal}"
@@ -333,7 +352,9 @@ impl Resume {
         };
         let agent = task.agent_override.as_deref().or(task.agent.as_deref());
         let start_path = self.options.start_path.unwrap_or(LaunchStartPath::Board);
-        self.parts.failures.preflight(cause, error, agent, start_path);
+        self.parts
+            .failures
+            .preflight(cause, error, agent, start_path);
         let told = self
             .options
             .on_failed
@@ -371,7 +392,10 @@ impl Resume {
     async fn plan(&self, lock: LocalBoxFuture<'static, Held>) -> Result<Planned, Failure> {
         let _lock = lock.await;
         self.throw_if_called_off()?;
-        let (task, live_session) = self.parts.tasks.reconcile(&self.project.id, &self.task_id)?;
+        let (task, live_session) = self
+            .parts
+            .tasks
+            .reconcile(&self.project.id, &self.task_id)?;
         if let Some(session) = live_session {
             return Ok(Planned::Live(Box::new(session)));
         }
@@ -383,17 +407,21 @@ impl Resume {
     }
 
     /// Makes the worktree without the task's lock, and starts the agent with it.
-    async fn start(&self, planned: &Task, progress: &SpawnProgressClaim) -> Result<Option<Session>, Failure> {
+    async fn start(
+        &self,
+        planned: &Task,
+        progress: &SpawnProgressClaim,
+    ) -> Result<Option<Session>, Failure> {
         let (show, signal) = (progress.on_progress.clone(), self.signal.clone());
         let on_progress = Rc::new(move |phase: &str| {
             if !signal.is_aborted() {
                 show(phase);
             }
         });
-        let worktree = self
-            .parts
-            .launches
-            .ensure_worktree(&self.project, planned, on_progress, &self.signal);
+        let worktree =
+            self.parts
+                .launches
+                .ensure_worktree(&self.project, planned, on_progress, &self.signal);
         if let Err(error) = worktree.await {
             if is_abort(&*error) {
                 return Err(error);
@@ -403,7 +431,10 @@ impl Resume {
         }
         let _lock = self.parts.tasks.lock(&self.task_id).await;
         self.throw_if_called_off()?;
-        let (current, live_session) = self.parts.tasks.reconcile(&self.project.id, &self.task_id)?;
+        let (current, live_session) = self
+            .parts
+            .tasks
+            .reconcile(&self.project.id, &self.task_id)?;
         if let Some(session) = live_session {
             self.nothing_started(ResumeWithoutStart::Live)?;
             return Ok(Some(session));
@@ -421,7 +452,11 @@ impl Resume {
         started
     }
 
-    async fn start_agent(&self, task: &Task, row: Option<&Swimlane>) -> Result<Option<Session>, Failure> {
+    async fn start_agent(
+        &self,
+        task: &Task,
+        row: Option<&Swimlane>,
+    ) -> Result<Option<Session>, Failure> {
         let profile = self.parts.launches.profile(&self.project, task);
         let lane = apply_profile_to_lane(row, profile.as_ref(), None);
         let starts_agents = lane.as_ref().is_some_and(|lane| lane.auto_spawn);
@@ -450,10 +485,20 @@ impl Resume {
     }
 
     /// The start that the task's entry into its column did not make, because it was paused.
-    async fn enter(&self, task: &Task, row: &Swimlane, entered: EnteredWhilePaused) -> Result<bool, Failure> {
+    async fn enter(
+        &self,
+        task: &Task,
+        row: &Swimlane,
+        entered: EnteredWhilePaused,
+    ) -> Result<bool, Failure> {
         let is_from_done = match entered.from_swimlane_id.as_deref() {
             Some(from) => {
-                let columns = self.parts.repos.kept(&self.project.id)?.swimlanes().list()?;
+                let columns = self
+                    .parts
+                    .repos
+                    .kept(&self.project.id)?
+                    .swimlanes()
+                    .list()?;
                 done_column(&columns).is_some_and(|done| done.id == from)
             }
             None => false,
@@ -470,7 +515,9 @@ impl Resume {
         };
         self.parts.launches.enter(start).await?;
         let after = self.task()?;
-        let session_id = after.as_ref().and_then(|task| filled(task.session_id.as_deref()));
+        let session_id = after
+            .as_ref()
+            .and_then(|task| filled(task.session_id.as_deref()));
         if session_id.is_some() {
             return Ok(true);
         }
@@ -506,7 +553,13 @@ impl Resume {
         };
         let mut is_held_handed_off = false;
         let started = self
-            .open(task, lane, conversation, held.as_ref(), &mut is_held_handed_off)
+            .open(
+                task,
+                lane,
+                conversation,
+                held.as_ref(),
+                &mut is_held_handed_off,
+            )
             .await;
         if let Some(held) = held.filter(|_| !is_held_handed_off) {
             held.release(false);
@@ -539,7 +592,8 @@ impl Resume {
             (plain.on_declined)()?;
             return Ok(None);
         }
-        let failed_launch = latest.filter(|record| filled(record.launch_failed_at.as_deref()).is_some());
+        let failed_launch =
+            latest.filter(|record| filled(record.launch_failed_at.as_deref()).is_some());
         let owed_prompt: Option<Cow<'_, str>> = match failed_launch {
             Some(failed) => prompt_owed_by_lineage(&records, failed).map(Cow::Owned),
             None => owed_column_prompt.map(Cow::Borrowed),
@@ -575,7 +629,10 @@ impl Resume {
                 labels: task.labels.clone(),
             },
             skip,
-            check_alone: self.parts.launches.condition_check(&self.project, task, lane),
+            check_alone: self
+                .parts
+                .launches
+                .condition_check(&self.project, task, lane),
             signal: Some(self.signal.clone()),
             now: self.parts.repos.stamps.now(),
         });
@@ -696,13 +753,21 @@ impl Resume {
         held: Option<&Rc<HeldClaim>>,
         owed_messages: Vec<OwedMessage>,
     ) -> Result<(), Failure> {
-        let unsent = text_left_to_type(outcome.typed_opening.as_deref(), outcome.unsent_prompt.as_deref());
-        let has_text = unsent.as_deref().is_some_and(|text| !js::trim(text).is_empty());
+        let unsent = text_left_to_type(
+            outcome.typed_opening.as_deref(),
+            outcome.unsent_prompt.as_deref(),
+        );
+        let has_text = unsent
+            .as_deref()
+            .is_some_and(|text| !js::trim(text).is_empty());
         let types_prompt_first = has_text && !owed_messages.is_empty();
         let mut remainder = self.remainder(session_id, unsent)?;
-        self.parts
-            .owed
-            .owe_while_queued(&self.project.id, session_id, &task.swimlane_id, &owed_messages)?;
+        self.parts.owed.owe_while_queued(
+            &self.project.id,
+            session_id,
+            &task.swimlane_id,
+            &owed_messages,
+        )?;
         let delivery = OwedDelivery {
             project_id: self.project.id.clone(),
             task_id: self.task_id.clone(),
@@ -740,18 +805,24 @@ fn prompt_owed_by_lineage(records: &[SessionRecord], failed: &SessionRecord) -> 
 
 impl fmt::Debug for ResumeOptions {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ResumeOptions").finish_non_exhaustive()
+        formatter
+            .debug_struct("ResumeOptions")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for PlainResume {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("PlainResume").finish_non_exhaustive()
+        formatter
+            .debug_struct("PlainResume")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for SessionResumes {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SessionResumes").finish_non_exhaustive()
+        formatter
+            .debug_struct("SessionResumes")
+            .finish_non_exhaustive()
     }
 }

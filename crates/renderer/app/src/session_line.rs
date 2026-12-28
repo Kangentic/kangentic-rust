@@ -138,7 +138,8 @@ impl HostLine {
             }
             let in_view = &state.in_view;
             state.sessions.retain(|session_id, session| {
-                let is_waiting = session.is_asking || session.is_stale || !session.unsent.is_empty();
+                let is_waiting =
+                    session.is_asking || session.is_stale || !session.unsent.is_empty();
                 is_waiting || in_view.contains(session_id)
             });
         }
@@ -222,7 +223,10 @@ impl HostLine {
             Want::Next => {
                 let ended = self.with(session_id, |session| session.ended);
                 let next = place.filter(|place| ended != Some(place.terminal));
-                self.stand_at(session_id, next.map(|place| (place.terminal, JoinFrom::Oldest)));
+                self.stand_at(
+                    session_id,
+                    next.map(|place| (place.terminal, JoinFrom::Oldest)),
+                );
             }
             Want::Redraw => {
                 self.stand_at(session_id, from_here);
@@ -336,7 +340,12 @@ impl HostLine {
     }
 
     fn heard(&self, session_id: &str, number: u64, update: TerminalUpdate) {
-        let is_current = |session: &Session| session.line.as_ref().is_some_and(|line| line.number == number);
+        let is_current = |session: &Session| {
+            session
+                .line
+                .as_ref()
+                .is_some_and(|line| line.number == number)
+        };
         if !self
             .state
             .borrow()
@@ -448,7 +457,10 @@ impl SessionLine for HostLine {
         })
     }
 
-    fn get_scrollback(&self, session_id: &str) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+    fn get_scrollback(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
         let (waiting, answer) = oneshot::channel();
         self.ask(session_id, Want::Replay(waiting));
         Box::pin(async move {
@@ -497,7 +509,9 @@ mod tests {
 
     impl TerminalEnds for Ends {
         fn drawn(&self) {
-            self.log.borrow_mut().push(format!("drawn {}", self.terminal));
+            self.log
+                .borrow_mut()
+                .push(format!("drawn {}", self.terminal));
         }
 
         fn type_text(&self, text: &str) {
@@ -505,7 +519,9 @@ mod tests {
         }
 
         fn leave(&self) {
-            self.log.borrow_mut().push(format!("leave {}", self.terminal));
+            self.log
+                .borrow_mut()
+                .push(format!("leave {}", self.terminal));
         }
     }
 
@@ -518,7 +534,12 @@ mod tests {
             self.fake.follow(topic, hear)
         }
 
-        fn join(&self, terminal: TerminalId, from: JoinFrom, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+        fn join(
+            &self,
+            terminal: TerminalId,
+            from: JoinFrom,
+            hear: Box<dyn FnMut(TerminalUpdate)>,
+        ) -> Joined {
             let from_byte = match from {
                 JoinFrom::Oldest => "the oldest".to_owned(),
                 JoinFrom::Offset(offset) => offset.to_string(),
@@ -547,13 +568,16 @@ mod tests {
 
         fn set_timeout(&self, delay_ms: f64, run: Box<dyn FnOnce()>) -> TimerId {
             let mut timers = self.timers.borrow_mut();
-            let number = TimerId::try_from(self.log.borrow().len()).unwrap() * 100 + timers.len() as TimerId;
+            let number =
+                TimerId::try_from(self.log.borrow().len()).unwrap() * 100 + timers.len() as TimerId;
             timers.push((number, delay_ms, run));
             number
         }
 
         fn clear_timeout(&self, timer: TimerId) {
-            self.timers.borrow_mut().retain(|(number, ..)| *number != timer);
+            self.timers
+                .borrow_mut()
+                .retain(|(number, ..)| *number != timer);
         }
     }
 
@@ -607,8 +631,12 @@ mod tests {
         }
 
         fn show(&self, session_ids: &[&str]) {
-            self.line
-                .show(&session_ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>());
+            self.line.show(
+                &session_ids
+                    .iter()
+                    .map(|id| (*id).to_owned())
+                    .collect::<Vec<_>>(),
+            );
         }
 
         fn run(&self) {
@@ -740,7 +768,9 @@ mod tests {
         rig.show(&["a"]);
         rig.holds("", Some((7, 0)));
         rig.replay("a").unwrap();
-        rig.host.fake.tell_terminal(terminal(7), &TerminalUpdate::Ended);
+        rig.host
+            .fake
+            .tell_terminal(terminal(7), &TerminalUpdate::Ended);
         // The process still knows the old one.
         rig.run();
         assert_eq!(rig.log(), ["join 7 from 0", "leave 7"]);
@@ -748,7 +778,9 @@ mod tests {
         rig.ring();
         assert_eq!(rig.log(), ["join 8 from the oldest"]);
         // After a restart the numbers start again, so this 8 is another one.
-        rig.host.fake.tell_terminal(terminal(8), &TerminalUpdate::Lost);
+        rig.host
+            .fake
+            .tell_terminal(terminal(8), &TerminalUpdate::Lost);
         rig.run();
         assert_eq!(rig.log(), ["leave 8", "join 8 from the oldest"]);
     }
@@ -761,7 +793,9 @@ mod tests {
         rig.replay("a").unwrap();
         rig.log();
         rig.holds("the screen", Some((7, 900)));
-        rig.host.fake.tell_terminal(terminal(7), &TerminalUpdate::Gap);
+        rig.host
+            .fake
+            .tell_terminal(terminal(7), &TerminalUpdate::Gap);
         rig.run();
         assert_eq!(rig.log(), ["leave 7", "join 7 from 900"]);
         assert_eq!(rig.heard(), ["a: \x1bcthe screen"]);
@@ -799,10 +833,13 @@ mod tests {
     fn a_refused_question_reaches_who_asked() {
         let rig = Rig::new();
         rig.show(&["a"]);
-        rig.host
-            .fake
-            .answer::<SnapshotOf>(|_| Err(Failure::new("Error", "The pty host is not initialized")));
-        assert_eq!(rig.replay("a"), Err("The pty host is not initialized".to_owned()));
+        rig.host.fake.answer::<SnapshotOf>(|_| {
+            Err(Failure::new("Error", "The pty host is not initialized"))
+        });
+        assert_eq!(
+            rig.replay("a"),
+            Err("The pty host is not initialized".to_owned())
+        );
         assert_eq!(SnapshotOf::NAME, "pty-host:snapshot");
         rig.holds("", Some((7, 0)));
         rig.ring();
@@ -811,9 +848,9 @@ mod tests {
 
     impl Rig {
         fn refuses(&self) {
-            self.host
-                .fake
-                .answer::<SnapshotOf>(|_| Err(Failure::new("Error", "The pty host is not initialized")));
+            self.host.fake.answer::<SnapshotOf>(|_| {
+                Err(Failure::new("Error", "The pty host is not initialized"))
+            });
         }
 
         /// A session in view with a line to terminal 7, and nothing logged yet.
@@ -859,7 +896,9 @@ mod tests {
         let rig = Rig::with_a_line();
         rig.holds("the screen", Some((7, 900)));
         let mut answer = rig.line.get_scrollback("a");
-        rig.host.fake.tell_terminal(terminal(7), &TerminalUpdate::Gap);
+        rig.host
+            .fake
+            .tell_terminal(terminal(7), &TerminalUpdate::Gap);
         rig.run();
         assert_eq!(rig.host.fake.asked().len(), 2);
         assert_eq!(rig.log(), ["leave 7", "join 7 from 900"]);
@@ -872,7 +911,9 @@ mod tests {
         let rig = Rig::with_a_line();
         rig.refuses();
         let mut answer = rig.line.get_scrollback("a");
-        rig.host.fake.tell_terminal(terminal(7), &TerminalUpdate::Gap);
+        rig.host
+            .fake
+            .tell_terminal(terminal(7), &TerminalUpdate::Gap);
         rig.run();
         assert!(poll(&mut answer).unwrap().is_err());
         rig.ring();

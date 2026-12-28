@@ -44,7 +44,11 @@ impl<HasEnded: Fn() -> bool + Send + Sync> ChildHandle for SshProgram<HasEnded> 
 }
 
 /// `runtime` waits between asking a program to end and ending it.
-pub(super) fn stop_tree(processes: Arc<dyn Processes>, platform: Platform, runtime: Handle) -> StopTree {
+pub(super) fn stop_tree(
+    processes: Arc<dyn Processes>,
+    platform: Platform,
+    runtime: Handle,
+) -> StopTree {
     let trees = ChildTrees::new(Arc::clone(&processes), platform);
     Arc::new(move |tree, mode| {
         let _inside = runtime.enter();
@@ -75,7 +79,11 @@ mod tests {
     use crate::spawn::testing::FakeProcesses;
 
     /// Stops a made-up `ssh` that leads no group. It ends by itself after `ends_after`.
-    async fn stopped(platform: Platform, mode: StopMode, ends_after: Duration) -> Arc<FakeProcesses> {
+    async fn stopped(
+        platform: Platform,
+        mode: StopMode,
+        ends_after: Duration,
+    ) -> Arc<FakeProcesses> {
         let processes = Arc::<FakeProcesses>::default();
         let trees = ChildTrees::new(Arc::clone(&processes) as Arc<dyn Processes>, platform);
         let ended = Arc::new(AtomicBool::new(ends_after.is_zero()));

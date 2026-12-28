@@ -81,11 +81,14 @@ fn picks_the_processes_the_original_picks() {
         for case in load(folder, &format!("worktree-pinners-{name}")) {
             let (rows, worktree): (Vec<ProcessRow>, String) = (case.argument(0), case.argument(1));
             let skip = case.argument(2);
-            case.assert_returns(&find_worktree_path_processes(&rows, &worktree, &skip, platform));
+            case.assert_returns(&find_worktree_path_processes(
+                &rows, &worktree, &skip, platform,
+            ));
         }
         for case in load(folder, &format!("worktree-holders-{name}")) {
             let (rows, worktree): (Vec<ProcessRow>, String) = (case.argument(0), case.argument(1));
-            let holders = find_worktree_path_holders(&rows, &worktree, &case.argument(2), u32::MAX, platform);
+            let holders =
+                find_worktree_path_holders(&rows, &worktree, &case.argument(2), u32::MAX, platform);
             let holders: Vec<Value> = holders
                 .iter()
                 .map(|holder| {
@@ -176,14 +179,20 @@ async fn asks_the_system_for_its_processes() {
         .collect();
     assert_eq!(rows, [(123, 1, "node worker.js"), (5, 4, "x  y")]);
     assert_eq!(sorted(reaper.scan_live_pids(LIMIT).await), [123]);
-    assert_eq!(fake.lines(), ["ps -ax -o pid=,ppid=,command=", "ps -ax -o pid="]);
+    assert_eq!(
+        fake.lines(),
+        ["ps -ax -o pid=,ppid=,command=", "ps -ax -o pid="]
+    );
 }
 
 #[tokio::test]
 async fn words_a_scan_that_failed() {
     let (fake, reaper) = reaper_on(Platform::Windows);
     let answers = [
-        (failed(None, None, true, ""), "powershell timed out after 4321ms"),
+        (
+            failed(None, None, true, ""),
+            "powershell timed out after 4321ms",
+        ),
         (
             failed(None, Some(3), false, "  access denied\n"),
             "powershell exited with code 3: access denied",
@@ -195,7 +204,9 @@ async fn words_a_scan_that_failed() {
         let error = reaper.scan_all_processes(LIMIT).await.unwrap_err();
         assert_eq!(error.to_string(), message);
         if !matches!(error, ScanError::Run(_)) {
-            let cause = error.source().and_then(|cause| cause.downcast_ref::<ExecError>());
+            let cause = error
+                .source()
+                .and_then(|cause| cause.downcast_ref::<ExecError>());
             assert_eq!(cause, answer.as_ref().err());
         }
         fake.answer(answer);
@@ -226,7 +237,10 @@ async fn sweeps_nothing_without_a_whole_picture() {
         );
     }
     assert!(fake.processes.signals().is_empty());
-    assert_eq!(fake.requests()[0].options.timeout, Some(DEFAULT_SCAN_TIMEOUT));
+    assert_eq!(
+        fake.requests()[0].options.timeout,
+        Some(DEFAULT_SCAN_TIMEOUT)
+    );
 
     fake.answer(failed(None, Some(1), false, ""));
     assert!(
@@ -236,7 +250,12 @@ async fn sweeps_nothing_without_a_whole_picture() {
             .is_empty()
     );
     fake.answer(failed(None, Some(1), false, ""));
-    assert!(reaper.describe_worktree_holders(WORKTREE, None).await.is_empty());
+    assert!(
+        reaper
+            .describe_worktree_holders(WORKTREE, None)
+            .await
+            .is_empty()
+    );
     let last = fake.requests().pop().unwrap();
     assert_eq!(last.options.timeout, Some(DEFAULT_WORKTREE_SCAN_TIMEOUT));
 }
@@ -291,7 +310,10 @@ async fn ends_an_orphan_with_two_signals_off_windows() {
         .iter()
         .map(|process| (process.pid, process.reason.as_str()))
         .collect();
-    assert_eq!(reasons, [(200, "worktree-orphan"), (300, "main-checkout-orphan")]);
+    assert_eq!(
+        reasons,
+        [(200, "worktree-orphan"), (300, "main-checkout-orphan")]
+    );
     let signals = [200, 300].map(|pid| {
         [Signal::Terminate, Signal::Kill].map(|signal| (SignalTarget::Process(pid), Some(signal)))
     });
@@ -351,7 +373,8 @@ async fn asks_for_every_stop_before_one_answers() {
         (202, WORKTREE, Some(CREATED_AT + 2)),
         (204, WORKTREE, Some(CREATED_AT + 3)),
     ]));
-    let reaping = tokio::spawn(async move { reaper.reap_processes_for_worktree(WORKTREE, None).await });
+    let reaping =
+        tokio::spawn(async move { reaper.reap_processes_for_worktree(WORKTREE, None).await });
     let mut answers = Vec::new();
     for (pid, later) in [(200, 0), (201, 1), (202, 2), (204, 3)] {
         let (target, answer) = asks.recv().await.unwrap();
@@ -401,7 +424,13 @@ async fn keeps_a_scan_for_five_seconds_and_never_an_empty_one() {
     let (fake, reaper) = reaper_on(Platform::Linux);
     fake.answer(printed(""));
     fake.answer(printed(INIT));
-    assert!(reaper.scan_processes_cached(LIMIT).await.unwrap().is_empty());
+    assert!(
+        reaper
+            .scan_processes_cached(LIMIT)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let first = reaper.scan_processes_cached(LIMIT).await.unwrap();
     fake.clock.advance(SCAN_CACHE_TTL_MS - 1);
     let second = reaper.scan_processes_cached(LIMIT).await.unwrap();
@@ -409,7 +438,10 @@ async fn keeps_a_scan_for_five_seconds_and_never_an_empty_one() {
     assert_eq!(fake.lines().len(), 2);
     // The scan of everything is another one.
     fake.answer(printed("2 0 func.exe start\n"));
-    assert_eq!(reaper.scan_all_processes_cached(LIMIT).await.unwrap()[0].pid, 2);
+    assert_eq!(
+        reaper.scan_all_processes_cached(LIMIT).await.unwrap()[0].pid,
+        2
+    );
     fake.clock.advance(1);
     fake.answer(printed(INIT));
     let third = reaper.scan_processes_cached(LIMIT).await.unwrap();
@@ -429,9 +461,18 @@ async fn reads_the_processes_again_after_it_ended_one() {
             .await
             .is_empty()
     );
-    assert!(reaper.describe_worktree_holders(WORKTREE, None).await.is_empty());
+    assert!(
+        reaper
+            .describe_worktree_holders(WORKTREE, None)
+            .await
+            .is_empty()
+    );
     reaper.scan_processes_cached(LIMIT).await.unwrap();
-    assert_eq!(fake.lines().len(), 2, "nothing ended, so nothing is read again");
+    assert_eq!(
+        fake.lines().len(),
+        2,
+        "nothing ended, so nothing is read again"
+    );
 
     fake.clock.advance(SCAN_CACHE_TTL_MS);
     for answer in [printed(INIT), with_orphan(), printed(INIT), printed(INIT)] {
@@ -442,7 +483,12 @@ async fn reads_the_processes_again_after_it_ended_one() {
         pids(&reaper.reap_processes_for_worktree(WORKTREE, None).await),
         [200]
     );
-    assert!(reaper.describe_worktree_holders(WORKTREE, None).await.is_empty());
+    assert!(
+        reaper
+            .describe_worktree_holders(WORKTREE, None)
+            .await
+            .is_empty()
+    );
     reaper.scan_processes_cached(LIMIT).await.unwrap();
     assert_eq!(fake.lines().len(), 6);
 }
@@ -460,7 +506,10 @@ async fn does_not_keep_a_scan_from_before_it_ended_one() {
                 asked.send(answer).unwrap();
                 Box::pin(async move { answered.await.unwrap() }) as BoxFuture<'static, RunAnswer>
             };
-        fake.git.parts().off_main.set_executor(Some(Arc::new(executor)));
+        fake.git
+            .parts()
+            .off_main
+            .set_executor(Some(Arc::new(executor)));
         let reaper = Arc::new(reaper);
         let start = |reaper: &Arc<ZombieReaper>| {
             let reaper = Arc::clone(reaper);

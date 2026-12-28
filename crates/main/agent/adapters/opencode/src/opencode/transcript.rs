@@ -15,7 +15,8 @@ use rusqlite::{Connection, ToSql};
 use super::history::OpenCodeStore;
 use super::messages::{
     OpenCodeMessageRow, OpenCodePartRow, OpenCodeV2MessageRow, OpenCodeV2PartRow, OpenCodeV2Parts,
-    group_open_code_v2_parts, map_open_code_remote_entries, map_open_code_rows, open_code_v2_row_entries,
+    group_open_code_v2_parts, map_open_code_remote_entries, map_open_code_rows,
+    open_code_v2_row_entries,
 };
 use crate::paging::{Extents, MessageKey, TranscriptTail};
 use crate::store::{number_column, text_column};
@@ -105,7 +106,9 @@ fn message_extents(
         let mut statement = database.prepare(&format!(
             "SELECT message_id AS messageId, SUM(length(data)) AS size FROM {parts} WHERE session_id = ? GROUP BY message_id"
         ))?;
-        let sizes = statement.query_map([session_id], |row| Ok((row.get("messageId")?, size_of(row)?)))?;
+        let sizes = statement.query_map([session_id], |row| {
+            Ok((row.get("messageId")?, size_of(row)?))
+        })?;
         sizes.collect()
     };
     let part_sizes = match store {
@@ -375,7 +378,8 @@ impl OpenCodeStore {
         if !self.access.files.exists(db_path) {
             return TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::FileMissing);
         }
-        let unreadable = TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::ReadFailed);
+        let unreadable =
+            TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::ReadFailed);
         self.with_database(db_path, unreadable, |database| {
             let conversation = Conversation::find(database, session_id)?;
             conversation.extents.page(

@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use kangentic_agent_codex::handoff::{SessionHistoryReferenceOptions, build_session_history_reference};
+use kangentic_agent_codex::handoff::{
+    SessionHistoryReferenceOptions, build_session_history_reference,
+};
 use kangentic_agent_common::agent::cli_target::place_of_record;
 use kangentic_agent_launch::prompt::{interpolate_task_template, interpolate_template};
 use kangentic_automations::app::InjectionOutcome;
@@ -78,7 +80,9 @@ fn warn_of_pointer(task_id: &str, outcome: InjectionOutcome) {
         InjectionOutcome::Aborted | InjectionOutcome::Cancelled => "cancelled",
     };
     let task = js::first_units(task_id, 8);
-    tracing::warn!("[spawnAgent] Handoff for task {task}: the history pointer was not pasted ({said}).");
+    tracing::warn!(
+        "[spawnAgent] Handoff for task {task}: the history pointer was not pasted ({said})."
+    );
 }
 
 impl SpawnRun {
@@ -120,7 +124,11 @@ impl SpawnRun {
         );
         let held_text = claim.as_ref().map(|claim| claim.text());
         let opening = is_joined
-            .then(|| self.app.held.compose_opening(column.text.as_deref(), held_text))
+            .then(|| {
+                self.app
+                    .held
+                    .compose_opening(column.text.as_deref(), held_text)
+            })
             .filter(|opening| !opening.is_held_after_turn)
             .and_then(|opening| opening.prompt);
 
@@ -138,7 +146,10 @@ impl SpawnRun {
             signal: &self.stop.token,
         };
         let starts = &self.engine.starts;
-        let outcome = match starts.start(&request.task, template.is_none(), options).await {
+        let outcome = match starts
+            .start(&request.task, template.is_none(), options)
+            .await
+        {
             Ok(outcome) => outcome,
             Err(error) => {
                 let error = Failure::from(error);
@@ -150,7 +161,10 @@ impl SpawnRun {
                 return Ok(());
             }
         };
-        let unsent = text_left_to_type(outcome.typed_opening.as_deref(), outcome.unsent_prompt.as_deref());
+        let unsent = text_left_to_type(
+            outcome.typed_opening.as_deref(),
+            outcome.unsent_prompt.as_deref(),
+        );
         if let Some(task) = self.task_now()?
             && let Some(session_id) = task.session_id.clone().filter(|id| !id.is_empty())
         {
@@ -183,7 +197,9 @@ impl SpawnRun {
     async fn prepare_handoff(&self, source: String) -> Result<Prepared, Failure> {
         let latest = {
             let repos = self.repos()?;
-            repos.sessions().get_latest_for_task(&self.request.task.id)?
+            repos
+                .sessions()
+                .get_latest_for_task(&self.request.task.id)?
         };
         let history = match &latest {
             Some(record) => self.locate_history(&source, record).await?,
@@ -208,16 +224,27 @@ impl SpawnRun {
         })
     }
 
-    async fn locate_history(&self, source: &str, record: &SessionRecord) -> Result<Option<String>, Failure> {
-        let conversation = record.agent_session_id.as_deref().filter(|id| !id.is_empty());
+    async fn locate_history(
+        &self,
+        source: &str,
+        record: &SessionRecord,
+    ) -> Result<Option<String>, Failure> {
+        let conversation = record
+            .agent_session_id
+            .as_deref()
+            .filter(|id| !id.is_empty());
         let adapter = self.app.services().agents.get(source);
         let (Some(conversation), Some(adapter)) = (conversation, adapter) else {
             return Ok(None);
         };
         let place = place_of_record(record.cli_target.as_deref());
         let transcript = record.transcript_path.as_deref();
-        let located =
-            adapter.locate_session_history_file(conversation, &record.cwd, place.as_ref(), transcript);
+        let located = adapter.locate_session_history_file(
+            conversation,
+            &record.cwd,
+            place.as_ref(),
+            transcript,
+        );
         Ok(located.await?)
     }
 
@@ -309,15 +336,21 @@ impl SpawnRun {
             if typed.is_none()
                 && let Some(claim) = &left.held
             {
-                self.app.held.commit_when_session_runs(claim, &left.session_id);
+                self.app
+                    .held
+                    .commit_when_session_runs(claim, &left.session_id);
                 self.held.is_handed_off.set(true);
             }
         } else {
             let held_text = left.held.as_ref().map(|claim| claim.text());
-            let opening = self.app.held.compose_opening(left.text.as_deref(), held_text);
+            let opening = self
+                .app
+                .held
+                .compose_opening(left.text.as_deref(), held_text);
             is_held_after_turn = opening.is_held_after_turn;
             let is_command = |text: &String| self.app.is_slash_command(text);
-            is_pointer_after_turn = left.unsent.is_some() && opening.prompt.as_ref().is_some_and(is_command);
+            is_pointer_after_turn =
+                left.unsent.is_some() && opening.prompt.as_ref().is_some_and(is_command);
             typed = match (
                 left.unsent.clone().filter(|_| !is_pointer_after_turn),
                 opening.prompt,
@@ -354,8 +387,12 @@ impl SpawnRun {
                     mode: left.mode,
                     run_id: None,
                 };
-                app.owed
-                    .owe_while_queued(project_id, &left.session_id, &task.swimlane_id, &[owed])?
+                app.owed.owe_while_queued(
+                    project_id,
+                    &left.session_id,
+                    &task.swimlane_id,
+                    &[owed],
+                )?
             }
             _ => false,
         };
@@ -396,7 +433,12 @@ impl SpawnRun {
     }
 
     /// Pastes what a command could not carry, once the command's turn is over.
-    fn paste_after_lead(&self, session_id: &str, pointer: Option<String>, held: Option<Rc<HeldClaim>>) {
+    fn paste_after_lead(
+        &self,
+        session_id: &str,
+        pointer: Option<String>,
+        held: Option<Rc<HeldClaim>>,
+    ) {
         let parts = [
             pointer.clone(),
             held.as_ref().map(|claim| claim.text().to_owned()),

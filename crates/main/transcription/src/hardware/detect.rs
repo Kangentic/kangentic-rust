@@ -91,7 +91,9 @@ impl HardwareDetector {
                 arch: computer.arch(),
                 processors: computer.processors(),
                 total_memory_bytes: computer.total_memory_bytes(),
-                has_avx2: computer.processor_flags().is_some_and(|flags| has_avx2(&flags)),
+                has_avx2: computer
+                    .processor_flags()
+                    .is_some_and(|flags| has_avx2(&flags)),
             })
             .await;
         let graphics = self
@@ -125,11 +127,19 @@ impl HardwareDetector {
         let kind = if platform == "darwin" {
             DictationHardwareProfileGpu::Metal
         } else {
-            graphics_kind(self.read(|computer| computer.graphics_vendors()).await.as_deref())
+            graphics_kind(
+                self.read(|computer| computer.graphics_vendors())
+                    .await
+                    .as_deref(),
+            )
         };
         let name = if platform == "win32" {
-            let printed = self.computer.run("powershell", &LIST_CARDS, LIST_CARDS_LIMIT);
-            printed.await.and_then(|names| windows_card_name(&names, kind))
+            let printed = self
+                .computer
+                .run("powershell", &LIST_CARDS, LIST_CARDS_LIMIT);
+            printed
+                .await
+                .and_then(|names| windows_card_name(&names, kind))
         } else {
             let renderer = self.computer.gl_renderer();
             renderer.await.map(|renderer| clean_gl_renderer(&renderer))
@@ -145,7 +155,9 @@ impl HardwareDetector {
 fn describe(name: Option<String>, kind: DictationHardwareProfileGpu) -> Option<String> {
     let is_cuda = kind == DictationHardwareProfileGpu::Cuda;
     match name.filter(|name| !name.is_empty()) {
-        Some(name) if is_cuda && !name.to_lowercase().contains("cuda") => Some(format!("{name} (CUDA)")),
+        Some(name) if is_cuda && !name.to_lowercase().contains("cuda") => {
+            Some(format!("{name} (CUDA)"))
+        }
         Some(name) => Some(name),
         None if is_cuda => Some("NVIDIA (CUDA)".to_owned()),
         None if kind == DictationHardwareProfileGpu::Metal => Some("Apple (Metal)".to_owned()),
@@ -156,7 +168,11 @@ fn describe(name: Option<String>, kind: DictationHardwareProfileGpu) -> Option<S
 fn graphics_kind(vendors: Option<&[u32]>) -> DictationHardwareProfileGpu {
     match vendors {
         Some(vendors) if vendors.contains(&NVIDIA) => DictationHardwareProfileGpu::Cuda,
-        Some(vendors) if vendors.iter().any(|vendor| NOT_ACCELERATED.contains(vendor)) => {
+        Some(vendors)
+            if vendors
+                .iter()
+                .any(|vendor| NOT_ACCELERATED.contains(vendor)) =>
+        {
             DictationHardwareProfileGpu::None
         }
         _ => DictationHardwareProfileGpu::Unknown,
@@ -187,9 +203,9 @@ pub fn windows_card_name(names: &str, kind: DictationHardwareProfileGpu) -> Opti
                 .any(|word| name.contains(word))
     };
     let names: Vec<&str> = names.lines().map(js::trim).filter(is_real).collect();
-    let nvidia = names
-        .iter()
-        .find(|name| kind == DictationHardwareProfileGpu::Cuda && name.to_lowercase().contains("nvidia"));
+    let nvidia = names.iter().find(|name| {
+        kind == DictationHardwareProfileGpu::Cuda && name.to_lowercase().contains("nvidia")
+    });
     nvidia.or(names.first()).map(|name| (*name).to_owned())
 }
 

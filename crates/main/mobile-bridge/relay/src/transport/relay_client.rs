@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use kangentic_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_protocol::crypto::random::{RandomSource, random_array};
 use kangentic_protocol::transport::{
-    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState, Unsubscribe,
+    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState,
+    Unsubscribe,
 };
 use serde::Serialize;
 use tokio::runtime::Handle;
@@ -58,7 +59,11 @@ pub struct FallbackStack {
 
 /// Why a connection never opened. It names no address and no slot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum RelayDialCause {
     Closed {
         error_first: bool,
@@ -328,7 +333,10 @@ impl RelayClient {
         if state.transport_state != TransportState::Connected {
             return None;
         }
-        let dial = state.dial.as_ref().filter(|dial| dial.stack == NODE_STACK)?;
+        let dial = state
+            .dial
+            .as_ref()
+            .filter(|dial| dial.stack == NODE_STACK)?;
         Some(self.0.parts.clock.now() - dial.last_ping_at?)
     }
 
@@ -401,7 +409,9 @@ impl Transport for RelayClient {
     fn close(&self) {
         Shared::with_state(&self.0, |state| {
             state.explicitly_closed = true;
-            state.notices.retain(|notice| !matches!(notice, Notice::Frame(_)));
+            state
+                .notices
+                .retain(|notice| !matches!(notice, Notice::Frame(_)));
             state.timers.clear_all();
             let stack = state.last_dial_stack;
             state.abandon_dial(RelayDialCause::Aborted { stack });
@@ -510,15 +520,17 @@ impl Shared {
 
     fn redial(shared: &Arc<Self>, state: &mut State, options: RedialOptions<'_>) {
         let from = state.transport_state;
-        if state.explicitly_closed || matches!(from, TransportState::Idle | TransportState::Closed) {
+        if state.explicitly_closed || matches!(from, TransportState::Idle | TransportState::Closed)
+        {
             return;
         }
         let reason = options.reason.unwrap_or("unspecified");
         state.reconnect_backoff_ms = INITIAL_BACKOFF_MS;
         if let Some(dial) = &state.dial {
             if !options.force {
-                let line =
-                    format!("redial kick ({reason}) skipped: a dial is in flight or the socket is open");
+                let line = format!(
+                    "redial kick ({reason}) skipped: a dial is in flight or the socket is open"
+                );
                 return shared.info(&line);
             }
             let relay_ping = if from == TransportState::Connected {
@@ -537,7 +549,10 @@ impl Shared {
     }
 
     /// Starts a dial. What is returned hears how it ended, and may be dropped.
-    fn dial(shared: &Arc<Self>, state: &mut State) -> oneshot::Receiver<Result<(), TransportError>> {
+    fn dial(
+        shared: &Arc<Self>,
+        state: &mut State,
+    ) -> oneshot::Receiver<Result<(), TransportError>> {
         let (settled, answer) = oneshot::channel();
         let parts = &shared.parts;
         state.set_state(if state.transport_state == TransportState::Idle {
@@ -581,7 +596,9 @@ impl Shared {
         let weak = Arc::downgrade(shared);
         let on_event = Box::new(move |event| {
             if let Some(shared) = weak.upgrade() {
-                Self::with_state(&shared, |state| Self::on_event(&shared, state, number, event));
+                Self::with_state(&shared, |state| {
+                    Self::on_event(&shared, state, number, event)
+                });
             }
         });
         match stack.sockets.dial(&url, on_event) {
@@ -704,14 +721,16 @@ impl Shared {
     fn schedule_reconnect(shared: &Arc<Self>, state: &mut State) -> i64 {
         let delay_ms = state.reconnect_backoff_ms;
         let weak = Arc::downgrade(shared);
-        state.timers.arm(TimerKey::Reconnect, delay_ms, move |timer| {
-            let Some(shared) = weak.upgrade() else { return };
-            Self::with_state(&shared, |state| {
-                if state.timers.take(&TimerKey::Reconnect, timer) {
-                    Self::dial(&shared, state);
-                }
+        state
+            .timers
+            .arm(TimerKey::Reconnect, delay_ms, move |timer| {
+                let Some(shared) = weak.upgrade() else { return };
+                Self::with_state(&shared, |state| {
+                    if state.timers.take(&TimerKey::Reconnect, timer) {
+                        Self::dial(&shared, state);
+                    }
+                });
             });
-        });
         state.reconnect_backoff_ms = (delay_ms * BACKOFF_MULTIPLIER).min(MAX_BACKOFF_MS);
         state.set_state(TransportState::Reconnecting);
         delay_ms
@@ -749,8 +768,9 @@ impl Shared {
         // While both fail they take turns, so a relay that comes back is found on either.
         let has_its_turn = state.consecutive_primary_failures >= PRIMARY_FAILURES_BEFORE_FALLBACK
             && state.last_dial_stack != Some(fallback.stack.name);
-        let uses_fallback =
-            (fallback.is_preferred)() || self.parts.clock.now() < state.fallback_held_until || has_its_turn;
+        let uses_fallback = (fallback.is_preferred)()
+            || self.parts.clock.now() < state.fallback_held_until
+            || has_its_turn;
         if uses_fallback {
             fallback.stack.clone()
         } else {

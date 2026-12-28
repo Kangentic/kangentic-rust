@@ -12,7 +12,9 @@ use std::collections::BTreeMap;
 use std::ops::Bound;
 use std::rc::Rc;
 
-use kangentic_shared_domain::pty::{FromPtyHostPortMessage, ScrollbackInvokeResult, ToPtyHostPortMessage};
+use kangentic_shared_domain::pty::{
+    FromPtyHostPortMessage, ScrollbackInvokeResult, ToPtyHostPortMessage,
+};
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -144,7 +146,11 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
                 previous.close();
                 // A request the app has not answered yet settles by itself: the app fails it when its host
                 // was lost, and the new host answers one it takes on the new line.
-                failed.extend(state.pending.extract_if(.., |_, pending| pending.owed_on_port));
+                failed.extend(
+                    state
+                        .pending
+                        .extract_if(.., |_, pending| pending.owed_on_port),
+                );
             }
             for message in state.unsent.drain(..) {
                 port.send(&message);
@@ -190,7 +196,10 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
     /// A screen's listener goes through [`guard`](super::push_guard::guard) under [`SESSION_DATA_METHOD`], as
     /// every listener of a push does. Its failure is then a crash record, and nothing is left for `log`, which
     /// hears only of a listener that was not guarded.
-    pub fn on_data(&self, listener: impl Fn(&str, &str) -> Result<(), String> + 'static) -> Subscription {
+    pub fn on_data(
+        &self,
+        listener: impl Fn(&str, &str) -> Result<(), String> + 'static,
+    ) -> Subscription {
         let id = {
             let mut state = self.shared.state.borrow_mut();
             let id = state.next_listener;
@@ -260,7 +269,10 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
                     self.settle(request, Ok(data));
                 }
             }
-            FromPtyHostPortMessage::ScrollbackFailed { request_id, message } => {
+            FromPtyHostPortMessage::ScrollbackFailed {
+                request_id,
+                message,
+            } => {
                 if let Some(request) = number(request_id) {
                     self.settle(request, Err(ScrollbackError::Refused(message)));
                 }
@@ -281,7 +293,9 @@ impl<Port: PtyPort + 'static> PtyPortClient<Port> {
             let Some((id, listener)) = next else { return };
             after = Bound::Excluded(id);
             if let Err(error) = listener(session_id, data) {
-                (self.shared.log)(&format!("[pty-port] a terminal data listener threw: {error}"));
+                (self.shared.log)(&format!(
+                    "[pty-port] a terminal data listener threw: {error}"
+                ));
             }
         }
     }
@@ -339,7 +353,9 @@ mod tests {
                 script.ports.borrow_mut().insert(name, Rc::new(messages));
             }
             "write" => script.client.write(&name, text(2)),
-            "ack" => script.client.ack(&name, Number::new(step[2].as_f64().unwrap())),
+            "ack" => script
+                .client
+                .ack(&name, Number::new(step[2].as_f64().unwrap())),
             "hear" => {
                 // A listener can take a new port while this one's message is heard.
                 let port = Rc::clone(&script.ports.borrow()[&name]);
@@ -363,10 +379,16 @@ mod tests {
                 let reply = serde_json::from_value(step[2].clone()).unwrap();
                 script.client.app_answered(request(), Ok(reply));
             }
-            "refuse" => script.client.app_answered(request(), Err(text(2).to_owned())),
+            "refuse" => script
+                .client
+                .app_answered(request(), Err(text(2).to_owned())),
             _ => {
                 let (inner, listener) = (Rc::downgrade(script), name.clone());
-                let reaction = step.get(2).and_then(Value::as_array).cloned().unwrap_or_default();
+                let reaction = step
+                    .get(2)
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
                 let failure = step.get(3).and_then(Value::as_str).map(str::to_owned);
                 let subscription = script.client.on_data(move |session_id, data| {
                     let script = inner.upgrade().unwrap();
@@ -390,7 +412,11 @@ mod tests {
             let log = Log::default();
             let (asked, logged) = (Rc::clone(&log), Rc::clone(&log));
             let client = PtyPortClient::new(
-                move |session_id, request| asked.borrow_mut().push(format!("asked {session_id} {request}")),
+                move |session_id, request| {
+                    asked
+                        .borrow_mut()
+                        .push(format!("asked {session_id} {request}"))
+                },
                 move |text| logged.borrow_mut().push(text.to_owned()),
             );
             let script = Rc::new(Script {

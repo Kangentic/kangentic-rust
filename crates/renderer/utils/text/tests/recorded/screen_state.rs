@@ -21,7 +21,9 @@ use kangentic_ui_utils_text::intent_keyboard_sensor::{
 use kangentic_ui_utils_text::minute_clock::MinuteClock;
 use kangentic_ui_utils_text::on_idle::on_idle;
 use kangentic_ui_utils_text::open::{OpeningToast, OpeningToasts};
-use kangentic_ui_utils_text::open_task_from_notification::{TaskWindows, open_task_from_notification};
+use kangentic_ui_utils_text::open_task_from_notification::{
+    TaskWindows, open_task_from_notification,
+};
 use kangentic_ui_utils_text::page::{IdleCallbacks, Timers};
 use kangentic_ui_utils_text::page_back_registry::PageBacks;
 use kangentic_ui_utils_text::pane_focus::KEEPS_PANE_FOCUS_ATTRIBUTE;
@@ -38,7 +40,9 @@ use kangentic_ui_utils_text::tab_focus::TabFocus;
 use kangentic_ui_utils_text::task_automations::{
     TaskAutomationWrites, TaskAutomationsContext, toggle_task_automations,
 };
-use kangentic_ui_utils_text::task_link_browser::{PENDING_TASK_LINK_MS, TaskBrowserStores, TaskLinkBrowsers};
+use kangentic_ui_utils_text::task_link_browser::{
+    PENDING_TASK_LINK_MS, TaskBrowserStores, TaskLinkBrowsers,
+};
 use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
 use kangentic_ui_utils_text::window_closing::WindowClosing;
 use kangentic_ui_utils_text::workflow_refusal::{
@@ -49,8 +53,8 @@ use serde_json::{Map, Value, json};
 
 use crate::cases;
 use crate::page::{
-    FakeClock, FakeSpawn, FakeTimers, Log, drive, index, leave, logged_failures, number, step_name, text,
-    texts, with_logged_lines,
+    FakeClock, FakeSpawn, FakeTimers, Log, drive, index, leave, logged_failures, number, step_name,
+    text, texts, with_logged_lines,
 };
 use crate::samples::{IPC_ERROR_TEXTS, caught, probe, session, swimlane, task};
 
@@ -280,7 +284,9 @@ fn goes_back_from_the_mouse() {
                     can,
                     log: log.clone(),
                 });
-                let pane = pane.as_ref().map(|pane| pane as &dyn BrowserNavigationTarget);
+                let pane = pane
+                    .as_ref()
+                    .map(|pane| pane as &dyn BrowserNavigationTarget);
                 let button = serde_json::from_value(step[0].clone()).unwrap();
                 json!(backs.navigate_from_mouse(pane, button))
             }
@@ -297,7 +303,10 @@ struct PageDay {
 }
 
 impl Clock for PageDay {
-    #[expect(clippy::cast_possible_truncation, reason = "whole milliseconds, and few")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "whole milliseconds, and few"
+    )]
     fn now(&self) -> i64 {
         self.start + self.timers.now() as i64 - 1000
     }
@@ -347,7 +356,11 @@ impl IdleCallbacks for FakeIdle {
 #[test]
 fn waits_until_the_window_is_idle() {
     for case in cases("on-idle") {
-        let (timers, idle, runs) = (FakeTimers::new(), FakeIdle::default(), Rc::new(Cell::new(0)));
+        let (timers, idle, runs) = (
+            FakeTimers::new(),
+            FakeIdle::default(),
+            Rc::new(Cell::new(0)),
+        );
         let has_idle: bool = case.argument(0);
         let counter = Rc::clone(&runs);
         on_idle(
@@ -409,18 +422,21 @@ fn shares_one_resize_observer() {
             match step_name(step) {
                 "observe" => {
                     let index = places.borrow().len();
-                    let (log, all, leaves_at_once) = (log.clone(), Rc::clone(&places), step[2] == true);
-                    let place = shared.observe_resize(&text(&step[1]).to_owned(), move |width: &u32| {
-                        log.add(format!("{index} sees {width}"));
-                        if leaves_at_once {
-                            leave_place(&all, index);
-                        }
-                    });
+                    let (log, all, leaves_at_once) =
+                        (log.clone(), Rc::clone(&places), step[2] == true);
+                    let place =
+                        shared.observe_resize(&text(&step[1]).to_owned(), move |width: &u32| {
+                            log.add(format!("{index} sees {width}"));
+                            if leaves_at_once {
+                                leave_place(&all, index);
+                            }
+                        });
                     places.borrow_mut().push(Some(place));
                 }
                 "leave" => leave_place(&places, index(&step[1])),
                 _ => {
-                    let entries: Vec<(String, u32)> = serde_json::from_value(step[1].clone()).unwrap();
+                    let entries: Vec<(String, u32)> =
+                        serde_json::from_value(step[1].clone()).unwrap();
                     shared.resized(entries.iter().map(|(element, width)| (element, width)));
                 }
             }
@@ -545,7 +561,8 @@ impl PopOutBrowsers for FakePopOuts {
         owner_key: &str,
         url: &str,
     ) -> LocalBoxFuture<'static, Result<bool, CaughtError>> {
-        self.log.add(format!("relay {project_id} {owner_key} {url}"));
+        self.log
+            .add(format!("relay {project_id} {owner_key} {url}"));
         let answer = match self.answers.borrow_mut().next().as_deref() {
             Some("fails") => Err(caught("TypeError", "gone")),
             answer => Ok(answer != Some("no window")),
@@ -710,7 +727,8 @@ impl TaskSessions for FakeSessions {
         project_id: Option<&str>,
     ) -> LocalBoxFuture<'static, Result<Option<Session>, CaughtError>> {
         let project = none_as_null(project_id);
-        self.log.add(format!("resume {task_id} no prompt {project}"));
+        self.log
+            .add(format!("resume {task_id} no prompt {project}"));
         self.answer()
     }
 }
@@ -859,9 +877,12 @@ impl TerminalLinkBrowser for NumberedBrowser {
 #[test]
 fn opens_a_link_in_its_tasks_browser() {
     for case in cases("task-link-browsers") {
-        let (log, timers, spawn) = (Log::default(), FakeTimers::new(), Rc::new(FakeSpawn::default()));
-        let quiet =
-            json!({ "popOut": false, "browser": null, "project": "p", "running": ["t1"], "poppedOut": [] });
+        let (log, timers, spawn) = (
+            Log::default(),
+            FakeTimers::new(),
+            Rc::new(FakeSpawn::default()),
+        );
+        let quiet = json!({ "popOut": false, "browser": null, "project": "p", "running": ["t1"], "poppedOut": [] });
         let stores = Rc::new(FakeBrowserStores {
             log: log.clone(),
             now: RefCell::new(quiet),
@@ -892,12 +913,15 @@ fn opens_a_link_in_its_tasks_browser() {
                 "leave" => leave(&mut browsers, step),
                 "open" => {
                     let external = log.clone();
-                    let open_external = Rc::new(move |url: &str| external.add(format!("external {url}")));
+                    let open_external =
+                        Rc::new(move |url: &str| external.add(format!("external {url}")));
                     is_opened = Some(links.open(text(&step[1]), text(&step[2]), open_external));
                 }
                 "subscribe" => {
                     let (log, index) = (log.clone(), listeners.len());
-                    listeners.push(Some(links.subscribe(move || log.add(format!("changed {index}")))));
+                    listeners.push(Some(
+                        links.subscribe(move || log.add(format!("changed {index}"))),
+                    ));
                 }
                 "unsubscribe" => leave(&mut listeners, step),
                 "stores" => {

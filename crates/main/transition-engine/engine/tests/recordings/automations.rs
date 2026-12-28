@@ -15,11 +15,13 @@ use kangentic_db_repositories::{
 };
 use kangentic_port_fixtures::Case;
 use kangentic_shared_content::automations::final_line_match::match_final_line;
-use kangentic_shared_types::{AutomationRunStatus, AutomationTrigger, ColumnAutomation, Swimlane, Task};
+use kangentic_shared_types::{
+    AutomationRunStatus, AutomationTrigger, ColumnAutomation, Swimlane, Task,
+};
 use kangentic_transition_engine::project_rows::ProjectRows;
 use kangentic_transition_engine::transition_engine::{
-    AutomationGroup, AutomationRunner, ColumnAutomations, ConditionCall, ConditionGap, ConditionGapCause,
-    ConditionInput, GroupColumns, GroupOptions, HeldRow,
+    AutomationGroup, AutomationRunner, ColumnAutomations, ConditionCall, ConditionGap,
+    ConditionGapCause, ConditionInput, GroupColumns, GroupOptions, HeldRow,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -221,7 +223,11 @@ impl AutomationRunner for FakeRunner {
             let mut unchecked = ("The condition was not checked.".to_owned(), None);
             let mut asked = group.automations.clone();
             asked.retain(|row| row.condition.is_some() && !answers.contains_key(&row.id));
-            if let Some(check) = group.check_conditions.as_ref().filter(|_| !asked.is_empty()) {
+            if let Some(check) = group
+                .check_conditions
+                .as_ref()
+                .filter(|_| !asked.is_empty())
+            {
                 match check(asked, 60_000).await {
                     Ok(checked) => answers.extend(checked),
                     Err(gap) => unchecked = (gap.reason, gap.call_id),
@@ -230,7 +236,8 @@ impl AutomationRunner for FakeRunner {
             let mut outcomes = Vec::new();
             for row in &group.automations {
                 if let Some(run_id) = group.already_delivered.get(&row.id) {
-                    let (status, detail) = (AutomationRunStatus::Succeeded, Self::SENT_WITH_THE_MOVE);
+                    let (status, detail) =
+                        (AutomationRunStatus::Succeeded, Self::SENT_WITH_THE_MOVE);
                     self.write(run_id, row, status, detail, &Written::default());
                     self.apply_parked_revision(run_id);
                     outcomes.push(outcome(run_id, row, &group.column.name, status, detail));
@@ -244,15 +251,20 @@ impl AutomationRunner for FakeRunner {
                     let read = read.map(|reply| match_final_line(pattern, reply.as_deref()));
                     written.final_line_met = read.as_ref().map(|read| read.met);
                     skipped = match read {
-                        None => Some("A text match is checked only at an agent turn end.".to_owned()),
-                        Some(read) if !read.met => Some(format!("Text match not met: {}", read.reason)),
+                        None => {
+                            Some("A text match is checked only at an agent turn end.".to_owned())
+                        }
+                        Some(read) if !read.met => {
+                            Some(format!("Text match not met: {}", read.reason))
+                        }
                         Some(_) => None,
                     };
                 }
                 if row.condition.is_some() {
                     written.answer = answers.get(&row.id).cloned();
                     let answer = written.answer.as_ref();
-                    written.call_id = answer.map_or(unchecked.1.clone(), |answer| answer.call_id.clone());
+                    written.call_id =
+                        answer.map_or(unchecked.1.clone(), |answer| answer.call_id.clone());
                     skipped = match answer {
                         None => Some(unchecked.0.clone()),
                         Some(Answer {
@@ -268,7 +280,9 @@ impl AutomationRunner for FakeRunner {
                 self.write(&run_id, row, status, detail, &written);
                 outcomes.push(outcome(&run_id, row, &group.column.name, status, detail));
                 if skipped.is_none() {
-                    let name = |column: &Option<Swimlane>| column.as_ref().map(|column| column.name.clone());
+                    let name = |column: &Option<Swimlane>| {
+                        column.as_ref().map(|column| column.name.clone())
+                    };
                     let seen = json!({
                         "task": { "id": group.task.id, "worktreePath": group.task.worktree_path },
                         "column": group.column.name,
@@ -366,10 +380,15 @@ async fn tell(case: &Case) -> Value {
         conditions: story.conditions,
         parked: RefCell::default(),
     });
-    let engine = ColumnAutomations::new(world.engine.clone(), Rc::clone(&runner), Rc::new(NoFailures));
+    let engine = ColumnAutomations::new(
+        world.engine.clone(),
+        Rc::clone(&runner),
+        Rc::new(NoFailures),
+    );
 
     let read: &dyn ProjectRows = &*rows;
-    let card = read.read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(TASK));
+    let card =
+        read.read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(TASK));
     let card: Task = card.unwrap().unwrap();
     let columns: Vec<Swimlane> = read
         .read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list())
@@ -435,7 +454,8 @@ async fn tell(case: &Case) -> Value {
             }
         });
     }
-    let written = "SELECT id, automation_id, trigger, status, detail, condition_met, condition_reason,
+    let written =
+        "SELECT id, automation_id, trigger, status, detail, condition_met, condition_reason,
         final_line_met, background_call_id FROM automation_runs ORDER BY rowid";
     json!({ "answers": answers, "log": world.notes.entries(), "runs": select(&rows, written) })
 }

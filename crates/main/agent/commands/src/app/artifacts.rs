@@ -18,14 +18,16 @@ use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_artifacts::pictures::talk::PictureTarget;
 use kangentic_artifacts::pictures::{
-    ArtifactPictures, DrawError, DrawnPicture, LabeledFrame, PictureFor, PicturePngs, PicturePurpose,
-    ShownPicture, motion_strip, shown_picture,
+    ArtifactPictures, DrawError, DrawnPicture, LabeledFrame, PictureFor, PicturePngs,
+    PicturePurpose, ShownPicture, motion_strip, shown_picture,
 };
 use kangentic_artifacts::server::artifact_server_key;
 use kangentic_artifacts::service::TaskArtifactIndex;
 use kangentic_design_serve::{DesignServes, ServedBuild};
 use kangentic_remote_hosts::disk::Disk;
-use kangentic_shared_types::{DesignGuideChange, LocalArtifact, Task, ValueLocation, ViewerVersionRef};
+use kangentic_shared_types::{
+    DesignGuideChange, LocalArtifact, Task, ValueLocation, ViewerVersionRef,
+};
 
 use crate::error::CommandError;
 
@@ -130,11 +132,20 @@ impl Pictures for ViewerPictures {
         shot: Shot<'a>,
     ) -> LocalBoxFuture<'a, Result<Option<DrawnPicture>, DrawError>> {
         let url = self.actions.served_viewer_url(scope, &artifact.id);
-        let Shot { board, target, steps } = shot;
-        Box::pin(
-            self.pictures
-                .picture(artifact, url, version, board, PictureFor::Agent, target, steps),
-        )
+        let Shot {
+            board,
+            target,
+            steps,
+        } = shot;
+        Box::pin(self.pictures.picture(
+            artifact,
+            url,
+            version,
+            board,
+            PictureFor::Agent,
+            target,
+            steps,
+        ))
     }
 
     fn draft<'a>(
@@ -143,9 +154,16 @@ impl Pictures for ViewerPictures {
         shot: Shot<'a>,
     ) -> LocalBoxFuture<'a, Result<Option<DrawnPicture>, DrawError>> {
         Box::pin(async move {
-            let Shot { board, target, steps } = shot;
+            let Shot {
+                board,
+                target,
+                steps,
+            } = shot;
             let draw = move |url| async move {
-                let drawn = self.pictures.draft_picture(&url, board, target, steps).await;
+                let drawn = self
+                    .pictures
+                    .draft_picture(&url, board, target, steps)
+                    .await;
                 Ok(drawn)
             };
             self.actions.with_one_off_viewer_url(files, draw).await?
@@ -167,7 +185,8 @@ impl Pictures for ViewerPictures {
         over_link: bool,
     ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, ArtifactError>> {
         let full = || async { Ok(png.to_vec()) };
-        let sized = move |sized| async move { self.pngs.png(&sized, PicturePurpose::AgentSized).await };
+        let sized =
+            move |sized| async move { self.pngs.png(&sized, PicturePurpose::AgentSized).await };
         Box::pin(shown_picture(picture, full, over_link, sized))
     }
 
@@ -184,14 +203,18 @@ impl Pictures for ViewerPictures {
                 return Ok(None);
             };
             let full = || self.pngs.png(&strip, PicturePurpose::MotionStrip);
-            let sized = move |sized| async move { self.pngs.png(&sized, PicturePurpose::AgentSized).await };
+            let sized =
+                move |sized| async move { self.pngs.png(&sized, PicturePurpose::AgentSized).await };
             shown_picture(&strip, full, over_link, sized).await
         })
     }
 
     fn forget_version(&self, project_id: &str, task_id: &str, artifact_id: &str, version: u32) {
         if let Some(server) = self.actions.servers.running() {
-            server.forget_version(&artifact_server_key(project_id, task_id, artifact_id), version);
+            server.forget_version(
+                &artifact_server_key(project_id, task_id, artifact_id),
+                version,
+            );
         }
     }
 }
@@ -269,7 +292,8 @@ pub trait PictureFolder {
 }
 
 /// Makes a new list of the owner's changes from the one there is. It can say no.
-pub type GuideEdit<'a> = &'a dyn Fn(&[DesignGuideChange]) -> Result<Vec<DesignGuideChange>, CommandError>;
+pub type GuideEdit<'a> =
+    &'a dyn Fn(&[DesignGuideChange]) -> Result<Vec<DesignGuideChange>, CommandError>;
 
 /// The design guide in the app's settings.
 pub trait DesignGuide {

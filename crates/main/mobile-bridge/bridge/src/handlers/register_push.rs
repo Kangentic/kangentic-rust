@@ -34,7 +34,9 @@ pub fn register_push(
         registrations.remove(device_id);
         return Answer::done(&RegisterPushResponse { registered: false });
     }
-    let (Some(expo_push_token), Some(push_key)) = (request.expo_push_token, request.push_key_base64) else {
+    let (Some(expo_push_token), Some(push_key)) =
+        (request.expo_push_token, request.push_key_base64)
+    else {
         return Ok(Answer::refused(
             "register requires \"expoPushToken\" and \"pushKeyBase64\"",
         ));

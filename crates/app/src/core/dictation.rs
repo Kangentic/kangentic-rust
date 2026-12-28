@@ -38,7 +38,8 @@ use kangentic_ipc_session_handlers::transcription::{
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc;
 use kangentic_transcription::client::{
-    ClientParts, DictationClient, RestartPolicy, WorkerLauncher, WorkerMemory, WorkerRun, WorkerStderr,
+    ClientParts, DictationClient, RestartPolicy, WorkerLauncher, WorkerMemory, WorkerRun,
+    WorkerStderr,
 };
 use kangentic_transcription::engines::{EngineParts, HttpCloud};
 use kangentic_transcription::hardware::{HardwareDetector, RunProgram, SystemComputer};
@@ -266,7 +267,10 @@ fn run_with(off_main: Arc<OffMain>) -> RunProgram {
     Arc::new(move |program, arguments, limit| {
         let off_main = Arc::clone(&off_main);
         Box::pin(async move {
-            let arguments: Vec<String> = arguments.iter().map(|&argument| argument.to_owned()).collect();
+            let arguments: Vec<String> = arguments
+                .iter()
+                .map(|&argument| argument.to_owned())
+                .collect();
             let options = ExecOptions {
                 timeout: Some(limit),
                 windows_hide: true,
@@ -556,7 +560,11 @@ mod tests {
         json!(outcome).get("refused").is_none()
     }
 
-    async fn press(owners: &SessionOwners<PageOfDictation>, page: &PageOfDictation, session: &str) -> bool {
+    async fn press(
+        owners: &SessionOwners<PageOfDictation>,
+        page: &PageOfDictation,
+        session: &str,
+    ) -> bool {
         press_and(owners, page, session, || {}).await
     }
 

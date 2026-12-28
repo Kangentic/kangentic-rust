@@ -66,7 +66,10 @@ fn Header(with: Value) -> Element {
     let shortcuts: Vec<BoardConfigGetShortcutsResultItem> =
         with.get("headerShortcuts").map(read).unwrap_or_default();
     let crash: Option<BrowserCrashKind> = with.get("browserCrash").map(read);
-    let artifacts_project_id = with["artifactsProjectId"].as_str().unwrap_or_default().to_owned();
+    let artifacts_project_id = with["artifactsProjectId"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
     rsx! {
         TaskDetailHostProvider { value: host,
             TaskDetailHeader {

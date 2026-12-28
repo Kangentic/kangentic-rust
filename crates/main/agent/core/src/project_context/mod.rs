@@ -45,7 +45,9 @@ pub use self::app_thread::{AppThread, AppThreadWork, app_thread};
 pub use self::command_app::CommandParts;
 pub use self::commands::{AppCommandReports, AppCommands, AppOfProject, ToolCommands};
 pub use self::deletes::{AppTaskEnds, TaskEnds, WorktreeEnds};
-pub use self::landed::{AppApprovals, AppFiles, AppMessages, AppPullRequests, AppRows, PromptWindows};
+pub use self::landed::{
+    AppApprovals, AppFiles, AppMessages, AppPullRequests, AppRows, PromptWindows,
+};
 pub use self::reads::ReadTaskKnowledge;
 pub use self::resolver::{AppTools, EmbedderNow, RequestResolvers};
 pub use self::services::{AppTaskServices, TaskServices};
@@ -84,7 +86,9 @@ impl fmt::Debug for ProjectContext {
 }
 
 /// Work whose first part is done now, as when an `async` function is called. The answer is the rest of it.
-fn started<Answer: 'static>(mut work: LocalBoxFuture<'static, Answer>) -> LocalBoxFuture<'static, Answer> {
+fn started<Answer: 'static>(
+    mut work: LocalBoxFuture<'static, Answer>,
+) -> LocalBoxFuture<'static, Answer> {
     // Whoever waits for the rest polls it again, which is when it learns whom to wake.
     match work.poll_unpin(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(answer) => Box::pin(std::future::ready(answer)),

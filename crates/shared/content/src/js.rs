@@ -95,7 +95,11 @@ pub(crate) fn max(left: f64, right: f64) -> f64 {
 /// `Math.round(value)`: half goes up, toward positive infinity.
 pub(crate) fn round(value: f64) -> f64 {
     let below = value.floor();
-    if value - below >= 0.5 { below + 1.0 } else { below }
+    if value - below >= 0.5 {
+        below + 1.0
+    } else {
+        below
+    }
 }
 
 /// `Math.hypot(x, y)`, rounded the way V8 does it.
@@ -182,7 +186,8 @@ fn without_huge_numbers(text: &str) -> String {
             b'"' => at = end_of_string(bytes, at),
             b'-' | b'0'..=b'9' => {
                 let start = at;
-                let is_part = |byte: &u8| matches!(byte, b'0'..=b'9' | b'+' | b'-' | b'.' | b'e' | b'E');
+                let is_part =
+                    |byte: &u8| matches!(byte, b'0'..=b'9' | b'+' | b'-' | b'.' | b'e' | b'E');
                 while bytes.get(at).is_some_and(is_part) {
                     at += 1;
                 }
@@ -299,8 +304,9 @@ impl Pattern {
         reason = "every pattern is a constant, and the tests use each one"
     )]
     pub(crate) fn regex(&self) -> &Regex {
-        self.compiled
-            .get_or_init(|| Regex::with_flags(self.source, self.flags).expect("a pattern of the original"))
+        self.compiled.get_or_init(|| {
+            Regex::with_flags(self.source, self.flags).expect("a pattern of the original")
+        })
     }
 
     /// `pattern.test(text)`.
@@ -315,7 +321,11 @@ impl Pattern {
     }
 
     /// `text.replace(pattern, ...)`, for a pattern with the `g` flag.
-    pub(crate) fn replace_all(&self, text: &str, written: impl Fn(&str, &Match) -> String) -> String {
+    pub(crate) fn replace_all(
+        &self,
+        text: &str,
+        written: impl Fn(&str, &Match) -> String,
+    ) -> String {
         let mut replaced = String::with_capacity(text.len());
         let mut start = 0;
         for found in self.regex().find_iter(text) {
@@ -363,7 +373,12 @@ mod tests {
     fn reads_json_that_holds_half_an_emoji() {
         assert_eq!(
             parse_json(r#"["\ud83d","\ud83d\ude00","\\ud83d","\ude00x"]"#),
-            Some(serde_json::json!(["\u{fffd}", "😀", "\\ud83d", "\u{fffd}x"]))
+            Some(serde_json::json!([
+                "\u{fffd}",
+                "😀",
+                "\\ud83d",
+                "\u{fffd}x"
+            ]))
         );
         assert_eq!(parse_json(r#"["\"#), None);
         assert_eq!(parse_json("[1,]"), None);
@@ -376,7 +391,9 @@ mod tests {
             parse_json(r#"{"a":[1e999,-1E+999,1e-999,2.5],"b":"1e999 \" 1e999"}"#),
             Some(serde_json::json!({ "a": [most, -most, 0.0, 2.5], "b": "1e999 \" 1e999" }))
         );
-        for refused in ["[01e999]", "[1.e999]", "[.5e999]", "[+1e999]", "[1e999", r#"["\"#] {
+        for refused in [
+            "[01e999]", "[1.e999]", "[.5e999]", "[+1e999]", "[1e999", r#"["\"#,
+        ] {
             assert_eq!(parse_json(refused), None, "{refused}");
         }
     }

@@ -31,7 +31,10 @@ pub struct PreambleFacts<'a> {
 
 /// Whether the project's model and effort are for this agent. They are written for the project's own one.
 #[must_use]
-pub fn project_model_defaults_apply(resolved_agent: &str, project_default_agent: Option<&str>) -> bool {
+pub fn project_model_defaults_apply(
+    resolved_agent: &str,
+    project_default_agent: Option<&str>,
+) -> bool {
     resolved_agent == project_default_agent.unwrap_or(DEFAULT_AGENT)
 }
 
@@ -107,7 +110,9 @@ fn advanced_overrides_to_lock(task: &Task, facts: &PreambleFacts<'_>) -> Option<
     if !(is_first_ever_spawn || is_leaving_todo) || task.run_mode != TaskRunMode::AgentOverride {
         return None;
     }
-    let project_agent = facts.project.and_then(|project| project.default_agent.as_deref());
+    let project_agent = facts
+        .project
+        .and_then(|project| project.default_agent.as_deref());
     let agent = task
         .agent_override
         .as_deref()

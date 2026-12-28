@@ -71,10 +71,13 @@ impl Grid for ScreenGrid {
     fn answer(&mut self, question: &str) -> Option<String> {
         self.0.take_events();
         self.0.write(question);
-        self.0.take_events().into_iter().find_map(|event| match event {
-            Event::Reply(text) => Some(text),
-            _ => None,
-        })
+        self.0
+            .take_events()
+            .into_iter()
+            .find_map(|event| match event {
+                Event::Reply(text) => Some(text),
+                _ => None,
+            })
     }
 
     fn resize(&mut self, columns: usize, rows: usize) {

@@ -97,8 +97,10 @@ mod tests {
 
     #[test]
     fn reads_half_an_emoji_wherever_it_is() {
-        let halves = r#"["\ud83d", "\ud83d\ude00", "\\ud83d", "\ude00x", "\ud83d\u0041", {"\ud83d": 1}]"#;
-        let read = json!(["\u{fffd}", "😀", "\\ud83d", "\u{fffd}x", "\u{fffd}A", { "\u{fffd}": 1 }]);
+        let halves =
+            r#"["\ud83d", "\ud83d\ude00", "\\ud83d", "\ude00x", "\ud83d\u0041", {"\ud83d": 1}]"#;
+        let read =
+            json!(["\u{fffd}", "😀", "\\ud83d", "\u{fffd}x", "\u{fffd}A", { "\u{fffd}": 1 }]);
         assert_eq!(parse(halves), Some(read));
     }
 

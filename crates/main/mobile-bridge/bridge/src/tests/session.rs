@@ -9,14 +9,19 @@ use kangentic_protocol::capabilities::verbs::CapabilitySet;
 use kangentic_protocol::crypto::handshake::{SessionHandshakeOptions, create_session_handshake};
 use kangentic_protocol::crypto::primitives::{X25519KeyPair, hex_to_bytes};
 use kangentic_protocol::crypto::random::SystemRandom;
-use kangentic_protocol::crypto::secretstream::{FrameTag, SecretstreamPair, derive_secretstream_pair};
+use kangentic_protocol::crypto::secretstream::{
+    FrameTag, SecretstreamPair, derive_secretstream_pair,
+};
 use kangentic_protocol::transport::{
-    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState, Unsubscribe,
+    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState,
+    Unsubscribe,
 };
 use kangentic_protocol::version::PROTOCOL_VERSION;
 use kangentic_protocol::wire::framing::decode_message;
 use kangentic_protocol::wire::messages::BridgeMessage;
-use kangentic_protocol::wire::session_frame::{SessionFrameKind, unwrap_session_frame, wrap_session_frame};
+use kangentic_protocol::wire::session_frame::{
+    SessionFrameKind, unwrap_session_frame, wrap_session_frame,
+};
 use serde_json::{Value, json};
 
 use crate::session::bridge_session::{
@@ -51,7 +56,9 @@ impl Phone {
             Err(_) => json!("lost"),
             Ok((FrameTag::Final, _)) => json!("goodbye"),
             Ok((_, plaintext)) if plaintext.len() > 4096 => json!("something large"),
-            Ok((_, plaintext)) => serde_json::to_value(decode_message(&plaintext).unwrap()).unwrap(),
+            Ok((_, plaintext)) => {
+                serde_json::to_value(decode_message(&plaintext).unwrap()).unwrap()
+            }
         }
     }
 }
@@ -445,7 +452,11 @@ fn session() {
             "buffered": session.transport_buffered_bytes(),
         }));
         session.dispose();
-        assert_eq!(stage.timers.next_deadline(), None, "a timer outlives its session");
+        assert_eq!(
+            stage.timers.next_deadline(),
+            None,
+            "a timer outlives its session"
+        );
         case.assert_returns(&stage.log.entries());
     }
 }

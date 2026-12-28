@@ -6,7 +6,9 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_database::DEFAULT_SWIMLANES;
-use kangentic_db_repositories::{BacklogRepository, SessionRepository, SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{
+    BacklogRepository, SessionRepository, SwimlaneRepository, TaskRepository,
+};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -60,7 +62,8 @@ fn check(
         return Err(refused(format!("The plan carries project {key} twice")));
     }
     let sessions = plan.projects.iter().flat_map(|planned| &planned.sessions);
-    if let Some(id) = first_repeat(sessions.filter_map(|session| session.agent_session_id.as_ref())) {
+    if let Some(id) = first_repeat(sessions.filter_map(|session| session.agent_session_id.as_ref()))
+    {
         return Err(refused(format!(
             "The plan points two sessions at the history {id}, so the graph would draw that conversation twice"
         )));
@@ -92,10 +95,14 @@ fn check(
 fn check_board(outside: &dyn SeedApp, planned: &PlannedProject) -> Result<(), SeedError> {
     let name = &planned.name;
     if let Some(key) = first_repeat(planned.tasks.iter().map(|task| &task.key)) {
-        return Err(refused(format!("{name}: the plan carries task {key} twice")));
+        return Err(refused(format!(
+            "{name}: the plan carries task {key} twice"
+        )));
     }
     if let Some(key) = first_repeat(planned.sessions.iter().map(|session| &session.key)) {
-        return Err(refused(format!("{name}: the plan carries session {key} twice")));
+        return Err(refused(format!(
+            "{name}: the plan carries session {key} twice"
+        )));
     }
     let ordered = in_ticket_order(planned);
     let numbered = ordered.iter().zip(1_u32..);
@@ -111,7 +118,9 @@ fn check_board(outside: &dyn SeedApp, planned: &PlannedProject) -> Result<(), Se
     let is_unknown = |lane: &&String| DEFAULT_SWIMLANES.iter().all(|known| known.name != **lane);
     // JavaScript puts a column that is named like a whole number first.
     let agents = planned.column_agents.iter().flatten();
-    let agents: Map<String, Value> = agents.map(|(lane, agent)| (lane.clone(), json!(agent))).collect();
+    let agents: Map<String, Value> = agents
+        .map(|(lane, agent)| (lane.clone(), json!(agent)))
+        .collect();
     let agents = js::in_property_order(&agents);
     let mut lanes = planned.tasks.iter().filter_map(|task| task.lane.as_ref());
     let unknown = lanes.find(is_unknown);
@@ -131,7 +140,9 @@ fn check_board(outside: &dyn SeedApp, planned: &PlannedProject) -> Result<(), Se
     for session in &planned.sessions {
         let (agent, key, task) = (&session.agent, &session.key, &session.task_key);
         if outside.session_type(agent).is_none() {
-            return Err(refused(format!("No adapter is registered for agent \"{agent}\"")));
+            return Err(refused(format!(
+                "No adapter is registered for agent \"{agent}\""
+            )));
         }
         if planned.tasks.iter().all(|planned| planned.key != *task) {
             return Err(refused(format!(
@@ -155,7 +166,8 @@ fn write(
     now: &str,
 ) -> Result<DevSeedKnowledgeGraphDemoResultProject, SeedError> {
     let name = &planned.name;
-    let fields = json!({ "name": name, "path": planned.path, "default_agent": planned.default_agent });
+    let fields =
+        json!({ "name": name, "path": planned.path, "default_agent": planned.default_agent });
     let fields = input(fields)?;
     let project = app.with_projects(|projects| projects.create(&fields))?;
     let database = app.databases.project(&project.id)?;
@@ -183,9 +195,19 @@ fn write(
     let mut id_by_key = HashMap::new();
     // The board numbers its tasks in the order they are made.
     for task in in_ticket_order(planned) {
-        let placed = task.lane.as_deref().and_then(lane_named).unwrap_or(&todo.id);
+        let placed = task
+            .lane
+            .as_deref()
+            .and_then(lane_named)
+            .unwrap_or(&todo.id);
         let lane = if task.done { &done.id } else { placed };
-        let created = create_task(&tasks, &task.title, &task.description, lane, Some(&task.labels))?;
+        let created = create_task(
+            &tasks,
+            &task.title,
+            &task.description,
+            lane,
+            Some(&task.labels),
+        )?;
         if created.display_id != task.display_id {
             return Err(refused(format!(
                 "{name}: \"{}\" was numbered #{}, the dataset says #{}",

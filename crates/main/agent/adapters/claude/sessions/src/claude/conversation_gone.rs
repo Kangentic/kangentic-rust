@@ -5,7 +5,9 @@
 
 use kangentic_agent_claude::Machine;
 use kangentic_agent_claude::claude::claude_json_lock::claude_home_dir;
-use kangentic_agent_claude::claude::transcript_locator::{ClaudeTranscriptLocator, ClaudeTranscriptQuery};
+use kangentic_agent_claude::claude::transcript_locator::{
+    ClaudeTranscriptLocator, ClaudeTranscriptQuery,
+};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{
     CliPlace, SshCliPlace, host_path_for_target, is_plain_id_name,
@@ -32,7 +34,9 @@ enum ProjectsRoot {
 fn search_projects_root(machine: &Machine, projects_root: &str, file_name: &str) -> ProjectsRoot {
     let (disk, platform) = (&*machine.disk, machine.platform);
     match list_project_folders(disk, platform, projects_root) {
-        Some(folders) if no_folder_holds(disk, platform, &folders, file_name) => ProjectsRoot::Empty,
+        Some(folders) if no_folder_holds(disk, platform, &folders, file_name) => {
+            ProjectsRoot::Empty
+        }
         Some(_) => ProjectsRoot::MayHold,
         None if is_confirmed_missing(disk, projects_root) => ProjectsRoot::Missing,
         None => ProjectsRoot::Unreadable,
@@ -40,7 +44,9 @@ fn search_projects_root(machine: &Machine, projects_root: &str, file_name: &str)
 }
 
 fn running_root(machine: &Machine) -> String {
-    machine.platform.join(&[&claude_home_dir(machine), "projects"])
+    machine
+        .platform
+        .join(&[&claude_home_dir(machine), "projects"])
 }
 
 /// `proveClaudeConversationGone(params)`. The file has to be gone from where it was reported, from the home Claude runs
@@ -55,7 +61,14 @@ pub fn prove_claude_conversation_gone(
     cwd: &str,
     place: Option<&CliPlace>,
 ) -> ConversationGoneAnswer {
-    match refusal_of(machine, locator, agent_session_id, reported_paths, cwd, place) {
+    match refusal_of(
+        machine,
+        locator,
+        agent_session_id,
+        reported_paths,
+        cwd,
+        place,
+    ) {
         None => ConversationGoneAnswer::Gone {
             gone: Default::default(),
         },
@@ -81,7 +94,8 @@ fn refusal_of(
         .iter()
         .map(|path| host_path_for_target(path, place, platform));
     // A path of before a `/clear` names another conversation, and a relative one says nothing here.
-    let reported = reported.find(|path| platform.is_absolute(path) && platform.basename(path) == file_name);
+    let reported =
+        reported.find(|path| platform.is_absolute(path) && platform.basename(path) == file_name);
     let Some(reported) = reported.filter(|path| names_a_file_here(path, platform)) else {
         return Some(ConversationGoneRefusal::NoPath);
     };
@@ -91,9 +105,11 @@ fn refusal_of(
 
     // `CLAUDE_CONFIG_DIR` of a distro is not known here, so its running home is not either.
     let running_root = place.is_none().then(|| running_root(machine));
-    let in_running_home = running_root.as_deref().map_or(ProjectsRoot::Missing, |root| {
-        search_projects_root(machine, root, &file_name)
-    });
+    let in_running_home = running_root
+        .as_deref()
+        .map_or(ProjectsRoot::Missing, |root| {
+            search_projects_root(machine, root, &file_name)
+        });
     match in_running_home {
         ProjectsRoot::Unreadable => return Some(ConversationGoneRefusal::RootUnreadable),
         ProjectsRoot::MayHold => return Some(ConversationGoneRefusal::RunningHome),
@@ -107,7 +123,8 @@ fn refusal_of(
     }
 
     let reported_root = platform.dirname(&platform.dirname(&reported));
-    let is_running_root = running_root.is_some_and(|root| is_same_path(&reported_root, &root, platform));
+    let is_running_root =
+        running_root.is_some_and(|root| is_same_path(&reported_root, &root, platform));
     let in_reported_root = if is_running_root {
         in_running_home
     } else {

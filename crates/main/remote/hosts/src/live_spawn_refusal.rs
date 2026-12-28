@@ -38,7 +38,9 @@ pub fn sibling_host_removal(
         return SiblingHostRemoval::AtExit;
     }
     match live_session_ids {
-        Some(live) if !live.iter().any(|session_id| session_id == sibling_id) => SiblingHostRemoval::Now,
+        Some(live) if !live.iter().any(|session_id| session_id == sibling_id) => {
+            SiblingHostRemoval::Now
+        }
         _ => SiblingHostRemoval::Keep,
     }
 }
@@ -91,13 +93,20 @@ async fn live_beside(
     last_seen: &mut Option<Vec<String>>,
 ) -> std::result::Result<Vec<HelperSessionRecord>, LiveRefusalOutcome> {
     let snapshot = host.snapshot(&input.host_id).await;
-    let mut records = snapshot.map_err(|_| LiveRefusalOutcome::CouldNotAsk)?.sessions;
+    let mut records = snapshot
+        .map_err(|_| LiveRefusalOutcome::CouldNotAsk)?
+        .sessions;
     records.retain(|record| {
         record.alive
             && record.task_id.as_ref() == Some(&input.task_id)
             && record.session_id != input.session_id
     });
-    *last_seen = Some(records.iter().map(|record| record.session_id.clone()).collect());
+    *last_seen = Some(
+        records
+            .iter()
+            .map(|record| record.session_id.clone())
+            .collect(),
+    );
     Ok(records)
 }
 
@@ -119,13 +128,18 @@ async fn settle(
     let held = host.held_here(&input.host_id);
     let live_count = live.len();
     let ids = live.into_iter().map(|record| record.session_id);
-    let not_held: Vec<String> = ids.filter(|session_id| !held.contains(session_id)).collect();
+    let not_held: Vec<String> = ids
+        .filter(|session_id| !held.contains(session_id))
+        .collect();
     let has_unowned = !not_held.is_empty();
     if has_unowned {
         let running = host
             .running_record_ids(&input.project_id)
             .map_err(|_| CouldNotAsk)?;
-        if not_held.iter().any(|session_id| running.contains(session_id)) {
+        if not_held
+            .iter()
+            .any(|session_id| running.contains(session_id))
+        {
             return Ok(PendingTakeBack);
         }
         let none_held = not_held.len() == live_count;
@@ -144,7 +158,11 @@ async fn settle(
     }
     loop {
         if live_beside(host, input, last_seen).await?.is_empty() {
-            return Ok(if has_unowned { EndedUnowned } else { ClearedByWait });
+            return Ok(if has_unowned {
+                EndedUnowned
+            } else {
+                ClearedByWait
+            });
         }
         if Instant::now() >= deadline {
             return Ok(StillLive);

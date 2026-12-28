@@ -66,10 +66,12 @@ pub trait HiddenPage: Send + Sync {
 
     /// Calls `listener` for each frame inside the page that does not load, never for the page itself
     /// (`did-fail-load`).
-    fn on_frame_failed(&self, listener: Box<dyn Fn(FailedFrame<'_>) + Send + Sync>) -> Subscription;
+    fn on_frame_failed(&self, listener: Box<dyn Fn(FailedFrame<'_>) + Send + Sync>)
+    -> Subscription;
 }
 
-pub type HiddenPageReply = Pin<Box<dyn Future<Output = Result<Arc<dyn HiddenPage>, CommandError>> + Send>>;
+pub type HiddenPageReply =
+    Pin<Box<dyn Future<Output = Result<Arc<dyn HiddenPage>, CommandError>> + Send>>;
 
 /// Makes the windows. A page it hands out keeps the rules of the embedded browser, permissions and downloads
 /// among them, from before its first load.

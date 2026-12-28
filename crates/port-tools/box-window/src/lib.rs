@@ -74,7 +74,11 @@ pub async fn serve(listener: TcpListener, windows: Arc<Windows>) {
     loop {
         // An error is one connection that was gone before it was taken.
         if let Ok((stream, _)) = listener.accept().await {
-            pages.spawn(serve_page(stream, Arc::clone(&windows), Arc::clone(&terminals)));
+            pages.spawn(serve_page(
+                stream,
+                Arc::clone(&windows),
+                Arc::clone(&terminals),
+            ));
         }
         while pages.try_join_next().is_some() {}
     }
@@ -201,7 +205,9 @@ impl Page {
                 }
             }),
             "terminal_type" => self.with_number(&members, |page, number| {
-                if let (Some(joined), Some(text)) = (page.terminals.get(&number), members["text"].as_str()) {
+                if let (Some(joined), Some(text)) =
+                    (page.terminals.get(&number), members["text"].as_str())
+                {
                     // Fails only when the terminal has ended.
                     let _ = joined.typed.send(text.to_owned());
                 }
@@ -217,7 +223,9 @@ impl Page {
     }
 
     async fn loads(&mut self, members: &Value) -> Result<Value, Failure> {
-        let page = members["page"].as_u64().and_then(|page| u32::try_from(page).ok());
+        let page = members["page"]
+            .as_u64()
+            .and_then(|page| u32::try_from(page).ok());
         let page = page.ok_or_else(|| wrong("window_page takes a page"))?;
         self.window = self.windows.loads(page).await.map_err(|error| {
             eprintln!("box-window: page {page} has no way to the core: {error}");
@@ -251,15 +259,23 @@ impl Page {
 
     /// It waits for the terminals by itself, so that the core still hears the page.
     fn ask_terminals(&mut self, call: u64, members: &Value) {
-        let asked = members["params"].as_str().map(serde_json::from_str::<SnapshotOf>);
+        let asked = members["params"]
+            .as_str()
+            .map(serde_json::from_str::<SnapshotOf>);
         let (terminals, say) = (Arc::clone(&self.terminal_host), self.say.clone());
         self.tasks.spawn(async move {
             let answered = match asked {
-                Some(Ok(asked)) => terminals.window().await.request(&asked).await.map_err(failure),
+                Some(Ok(asked)) => terminals
+                    .window()
+                    .await
+                    .request(&asked)
+                    .await
+                    .map_err(failure),
                 _ => Err(wrong("core_request takes a name and params")),
             };
             let answered = answered.and_then(|snapshot| {
-                let text = serde_json::to_string(&snapshot).map_err(|error| wrong(&error.to_string()))?;
+                let text =
+                    serde_json::to_string(&snapshot).map_err(|error| wrong(&error.to_string()))?;
                 Ok(Value::from(text))
             });
             let _ = say.send(answer(call, answered));
@@ -314,7 +330,11 @@ impl Page {
         Ok(self.last.into())
     }
 
-    fn with_number(&mut self, members: &Value, run: impl FnOnce(&mut Self, u64)) -> Result<Value, Failure> {
+    fn with_number(
+        &mut self,
+        members: &Value,
+        run: impl FnOnce(&mut Self, u64),
+    ) -> Result<Value, Failure> {
         let number = members["number"]
             .as_u64()
             .ok_or_else(|| wrong("a number is missing"))?;

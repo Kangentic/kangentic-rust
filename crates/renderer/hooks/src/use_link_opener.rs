@@ -49,12 +49,15 @@ pub struct LinkOpener {
 #[must_use]
 pub fn use_link_opener(links: &Links, task_id: Option<&str>) -> LinkOpener {
     // Drawn again on a change. The opener reads both for itself.
-    use_store(&links.config, |config| config.config.link_click_target.clone());
+    use_store(&links.config, |config| {
+        config.config.link_click_target.clone()
+    });
     let (browsers, shown) = (Rc::clone(&links.browsers), task_id.map(str::to_owned));
     use_followed(
         |changed| {
             let hear = || Rc::clone(&changed);
-            let (config, sessions, pop_outs, projects, panes) = (hear(), hear(), hear(), hear(), hear());
+            let (config, sessions, pop_outs, projects, panes) =
+                (hear(), hear(), hear(), hear(), hear());
             let panes = links.browsers.subscribe(move || panes());
             vec![
                 links.config.subscribe(move |_, _| config()),
@@ -78,7 +81,11 @@ impl LinkOpener {
             .and_then(|target| target.known())
             .unwrap_or(LinkClickTarget::Default);
         Self {
-            plan: plan_link_actions(click_opens, links.browsers.is_available(task_id), links.is_mac),
+            plan: plan_link_actions(
+                click_opens,
+                links.browsers.is_available(task_id),
+                links.is_mac,
+            ),
             task_id: task_id.filter(|id| !id.is_empty()).map(str::to_owned),
             links: links.clone(),
         }
@@ -102,7 +109,10 @@ impl LinkOpener {
         let open_external = &self.links.open_external;
         if target == LinkTarget::KangenticBrowser
             && let Some(task_id) = &self.task_id
-            && self.links.browsers.open(task_id, url, Rc::clone(open_external))
+            && self
+                .links
+                .browsers
+                .open(task_id, url, Rc::clone(open_external))
         {
             return;
         }

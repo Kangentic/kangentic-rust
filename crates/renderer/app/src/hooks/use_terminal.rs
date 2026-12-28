@@ -30,14 +30,16 @@ use kangentic_ui_hooks::reactive::Effect;
 use kangentic_ui_stores_board::{Running, Subscription, start};
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_utils_board::terminal_capture_registry::{TerminalCaptureReader, TerminalScrollbackCapture};
+use kangentic_ui_utils_board::terminal_capture_registry::{
+    TerminalCaptureReader, TerminalScrollbackCapture,
+};
 use kangentic_ui_utils_text::incoming_write_queue::{
     DEFAULT_INCOMING_CHUNK, IncomingWriteQueue, IncomingWrites, OutputTerminal,
 };
 use kangentic_ui_utils_text::scroll_latency_probe::NotedStage;
 use kangentic_ui_utils_text::terminal_font::{
-    AppliedTerminalFont, PendingFontApply, resolve_terminal_font_size, resolve_terminal_line_height,
-    schedule_font_apply, terminal_font_moved,
+    AppliedTerminalFont, PendingFontApply, resolve_terminal_font_size,
+    resolve_terminal_line_height, schedule_font_apply, terminal_font_moved,
 };
 use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
 use kangentic_ui_utils_text::terminal_repaint_wait::TerminalRepaintWait;
@@ -159,7 +161,10 @@ impl IncomingWrites for Incoming {
     }
 
     fn should_drop(&self) -> bool {
-        let is_suppressed = self.pane.upgrade().is_some_and(|pane| pane.is_suppressed.get());
+        let is_suppressed = self
+            .pane
+            .upgrade()
+            .is_some_and(|pane| pane.is_suppressed.get());
         is_suppressed || self.page.parked.is_parked(&self.session_id)
     }
 
@@ -240,7 +245,9 @@ impl TerminalPane {
     fn trace(&self, event: &str, detail: impl FnOnce() -> Value) {
         if self.page.is_dev {
             let session_id = self.session_id();
-            self.page.trace.trace_with(session_id.as_deref(), event, detail);
+            self.page
+                .trace
+                .trace_with(session_id.as_deref(), event, detail);
         }
     }
 
@@ -250,7 +257,11 @@ impl TerminalPane {
     }
 
     /// Runs `run` later with the pane, unless the pane is gone or what comes back is dropped first.
-    fn later(self: &Rc<Self>, delay_ms: f64, run: impl FnOnce(&Rc<Self>) + 'static) -> Subscription {
+    fn later(
+        self: &Rc<Self>,
+        delay_ms: f64,
+        run: impl FnOnce(&Rc<Self>) + 'static,
+    ) -> Subscription {
         let pane = Rc::downgrade(self);
         self.frame.later(delay_ms, move || {
             if let Some(pane) = pane.upgrade() {
@@ -299,7 +310,10 @@ impl TerminalPane {
         let usual = native_terminal_defaults(&self.page.platform);
         let font_size = self.configured_font_size();
         let options = self.options.borrow();
-        let family = options.font_family.clone().filter(|family| !family.is_empty());
+        let family = options
+            .font_family
+            .clone()
+            .filter(|family| !family.is_empty());
         TerminalLook {
             font_family: family.unwrap_or_else(|| usual.font_family.to_owned()),
             font_size,
@@ -424,9 +438,14 @@ impl TerminalPane {
             session_id: session_id.to_owned(),
         };
         let microtasks = Rc::clone(&self.page.microtasks);
-        let output = IncomingWriteQueue::new(Box::new(incoming), microtasks, DEFAULT_INCOMING_CHUNK);
+        let output =
+            IncomingWriteQueue::new(Box::new(incoming), microtasks, DEFAULT_INCOMING_CHUNK);
         self.output.replace(Some(Rc::clone(&output)));
-        let (pane, queue, session) = (Rc::downgrade(self), Rc::clone(&output), session_id.to_owned());
+        let (pane, queue, session) = (
+            Rc::downgrade(self),
+            Rc::clone(&output),
+            session_id.to_owned(),
+        );
         let data = self.page.line.on_data(Box::new(move |of_session, data| {
             let Some(pane) = pane.upgrade().filter(|_| of_session == session) else {
                 return;
@@ -456,7 +475,9 @@ impl TerminalPane {
                     pane.reload_scrollback(ReloadOptions::QUIET);
                 }
             };
-            self.page.focused.on_terminal_refocus(session_id, Rc::new(reload))
+            self.page
+                .focused
+                .on_terminal_refocus(session_id, Rc::new(reload))
         };
         let pane = Rc::downgrade(self);
         Subscription::new(move || {

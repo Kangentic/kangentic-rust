@@ -11,7 +11,9 @@ use std::time::Duration;
 use kangentic_browser_cdp::{CommandError, Subscription};
 use kangentic_shared_content::artifacts::viewer_protocol::ARTIFACT_VIEWER_PARTITION;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_domain::browser::{browser_partition_for_owner, is_design_agent_browser_owner};
+use kangentic_shared_domain::browser::{
+    browser_partition_for_owner, is_design_agent_browser_owner,
+};
 use kangentic_shared_types::BrowserOffscreenSurface;
 use tokio::runtime::Handle;
 
@@ -255,7 +257,9 @@ impl LaneManager {
         let lanes = lock(&self.state).lanes.clone();
         lanes
             .into_iter()
-            .filter(|lane| !is_design_agent_browser_owner(&lane.owner) && !lane.guest.is_destroyed())
+            .filter(|lane| {
+                !is_design_agent_browser_owner(&lane.owner) && !lane.guest.is_destroyed()
+            })
             .map(|lane| BrowserOffscreenSurface {
                 driving: self.parts.input.is_driving(lane.guest.id),
                 task_id: lane.owner,
@@ -344,7 +348,11 @@ impl LaneManager {
                 ),
             ));
         }
-        if state.opening.iter().any(|opening| opening.owner == input.task_id) {
+        if state
+            .opening
+            .iter()
+            .any(|opening| opening.owner == input.task_id)
+        {
             return Err(DriveRefusal::new(
                 "surface-opening",
                 "A browser surface for this owner is already opening. Retry in a moment.",
@@ -403,18 +411,23 @@ impl LaneManager {
         self.parts
             .passkeys
             .mark_agent_control(Some(&input.project_id), Some(&input.task_id));
-        self.parts.passkeys.arm(&guest, PasskeyGuardSurface::Lane).await;
+        self.parts
+            .passkeys
+            .arm(&guest, PasskeyGuardSurface::Lane)
+            .await;
         if let Err(error) = load_lane_url(&guest, &input.url).await {
             if guest.is_destroyed() {
                 // The load can end before anybody was told that the page did.
                 self.page_ended(guest.id, &lane_id, &input.task_id);
                 return Err(swept());
             }
-            return Err(if self.destroy(&lane_id, PaneUnregisterReason::LaneDestroyed) {
-                did_not_load(&error)
-            } else {
-                swept()
-            });
+            return Err(
+                if self.destroy(&lane_id, PaneUnregisterReason::LaneDestroyed) {
+                    did_not_load(&error)
+                } else {
+                    swept()
+                },
+            );
         }
         if !self.is_open(&lane_id) {
             return Err(swept());
@@ -441,7 +454,10 @@ impl LaneManager {
     }
 
     fn is_open(&self, lane_id: &str) -> bool {
-        lock(&self.state).lanes.iter().any(|lane| lane.lane_id == lane_id)
+        lock(&self.state)
+            .lanes
+            .iter()
+            .any(|lane| lane.lane_id == lane_id)
     }
 
     /// Turns the reservation into a lane, unless somebody took it back while the window was made.
@@ -468,7 +484,12 @@ impl LaneManager {
         true
     }
 
-    fn watch_for_the_end(self: &Arc<Self>, guest: &Guest, lane_id: &str, owner: &str) -> Subscription {
+    fn watch_for_the_end(
+        self: &Arc<Self>,
+        guest: &Guest,
+        lane_id: &str,
+        owner: &str,
+    ) -> Subscription {
         let (lanes, id) = (Arc::downgrade(self), guest.id);
         let (lane_id, owner) = (lane_id.to_owned(), owner.to_owned());
         guest.page.on_gone(Box::new(move || {
@@ -505,7 +526,11 @@ impl LaneManager {
         true
     }
 
-    fn destroy_where(&self, reason: PaneUnregisterReason, is_meant: impl Fn(&Lane) -> bool) -> usize {
+    fn destroy_where(
+        &self,
+        reason: PaneUnregisterReason,
+        is_meant: impl Fn(&Lane) -> bool,
+    ) -> usize {
         let meant: Vec<_> = lock(&self.state)
             .lanes
             .iter()
@@ -531,7 +556,9 @@ impl LaneManager {
 
     /// Closes the owner's lane, also one that is only being made. Answers how many windows it closed.
     pub fn destroy_for_owner(&self, owner: &str, reason: PaneUnregisterReason) -> usize {
-        lock(&self.state).opening.retain(|opening| opening.owner != owner);
+        lock(&self.state)
+            .opening
+            .retain(|opening| opening.owner != owner);
         self.destroy_where(reason, |lane| lane.owner == owner)
     }
 
@@ -541,7 +568,11 @@ impl LaneManager {
             let mut state = lock(&self.state);
             state.sweeps += 1;
             state.opening.clear();
-            let lanes: Vec<_> = state.lanes.iter().map(|lane| lane.lane_id.clone()).collect();
+            let lanes: Vec<_> = state
+                .lanes
+                .iter()
+                .map(|lane| lane.lane_id.clone())
+                .collect();
             (lanes, std::mem::take(&mut state.one_shots))
         };
         for lane_id in lanes {
@@ -555,7 +586,11 @@ impl LaneManager {
     }
 
     /// A page for one look. It is refused when all windows are closed while it is made.
-    async fn one_shot(&self, request: HiddenPageRequest, sweeps: u64) -> Result<OneShot<'_>, OneShotError> {
+    async fn one_shot(
+        &self,
+        request: HiddenPageRequest,
+        sweeps: u64,
+    ) -> Result<OneShot<'_>, OneShotError> {
         let jar = request.jar.clone();
         let window = self.parts.windows.open(request).await?;
         // On its own, so that the lock is not held while the page is added.
@@ -574,7 +609,9 @@ impl LaneManager {
             drop(state);
             return Err(RefusalError::new(CLOSING_WINDOWS).into());
         }
-        state.one_shots.push((shot.number, Arc::clone(&shot.window)));
+        state
+            .one_shots
+            .push((shot.number, Arc::clone(&shot.window)));
         drop(state);
         Ok(shot)
     }
@@ -625,7 +662,8 @@ impl LaneManager {
             .arm(&shot.guest, PasskeyGuardSurface::Lane)
             .await;
         if let Err(error) = load_lane_url(&shot.guest, &input.url).await {
-            let message = "The page did not load. Check the address, or open it in the task's browser first.";
+            let message =
+                "The page did not load. Check the address, or open it in the task's browser first.";
             return Err(RefusalError::with_cause(message, error).into());
         }
         if shot.guest.is_destroyed() {

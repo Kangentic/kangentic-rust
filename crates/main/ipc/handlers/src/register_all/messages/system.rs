@@ -29,7 +29,9 @@ use crate::app::Failure;
 use super::{Answers, Has, later, now, retyped};
 
 /// An answer of the worker, which can be megabytes. The thread that has every other message goes on meanwhile.
-async fn parsed<Answer: DeserializeOwned + Send + 'static>(text: String) -> Result<Answer, Failure> {
+async fn parsed<Answer: DeserializeOwned + Send + 'static>(
+    text: String,
+) -> Result<Answer, Failure> {
     let parsing = tokio::task::spawn_blocking(move || from_str(&text));
     Ok(parsing.await??)
 }
@@ -148,9 +150,11 @@ pub fn settings(to: &mut impl Answers, part: &impl Has<SettingsMessages>) {
         let _ = part.set_now(&asked.config.0);
         Ok(())
     });
-    later(to, part, move |part, _, _: GetProjectOverrides| async move {
-        Ok(patch(part.get_project().await))
-    });
+    later(
+        to,
+        part,
+        move |part, _, _: GetProjectOverrides| async move { Ok(patch(part.get_project().await)) },
+    );
     later(to, part, |part, _, asked: SetProjectOverrides| async move {
         part.set_project(asked.overrides.0).await
     });
@@ -161,17 +165,29 @@ pub fn settings(to: &mut impl Answers, part: &impl Has<SettingsMessages>) {
             Ok(patch(part.get_project_by_path(&asked.project_path).await?))
         },
     );
-    later(to, part, |part, _, asked: SetProjectOverridesByPath| async move {
-        part.set_project_by_path(&asked.project_path, asked.overrides.0)
-            .await
-    });
-    later(to, part, |part, _, asked: SyncDefaultToProjects| async move {
-        let written = part.sync_default_to_projects(&asked.partial.0).await?;
-        Ok(Number::from(u32::try_from(written)?))
-    });
-    now(to, part, |part, _, asked: messages::keybindings::ProbeGlobal| {
-        retyped(part.probe_global_keys(asked.combos))
-    });
+    later(
+        to,
+        part,
+        |part, _, asked: SetProjectOverridesByPath| async move {
+            part.set_project_by_path(&asked.project_path, asked.overrides.0)
+                .await
+        },
+    );
+    later(
+        to,
+        part,
+        |part, _, asked: SyncDefaultToProjects| async move {
+            let written = part.sync_default_to_projects(&asked.partial.0).await?;
+            Ok(Number::from(u32::try_from(written)?))
+        },
+    );
+    now(
+        to,
+        part,
+        |part, _, asked: messages::keybindings::ProbeGlobal| {
+            retyped(part.probe_global_keys(asked.combos))
+        },
+    );
 }
 
 /// The agents that are installed, their servers, and the names an agent gives to tasks.
@@ -181,13 +197,19 @@ pub fn agents(to: &mut impl Answers, part: &impl Has<AgentMessages>) {
     later(to, part, |part, _, asked: List| async move {
         part.list(asked.force_refresh, asked.project_path).await
     });
-    later(to, part, |part, _, asked: ProbeExecutionServer| async move {
-        Ok(part.probe_execution_server(&asked.agent_name).await)
-    });
     later(
         to,
         part,
-        |part, _, asked: messages::agent::Summarize| async move { Ok(part.summarize(asked.input).await) },
+        |part, _, asked: ProbeExecutionServer| async move {
+            Ok(part.probe_execution_server(&asked.agent_name).await)
+        },
+    );
+    later(
+        to,
+        part,
+        |part, _, asked: messages::agent::Summarize| async move {
+            Ok(part.summarize(asked.input).await)
+        },
     );
 }
 
@@ -241,7 +263,8 @@ pub fn project_git(to: &mut impl Answers, part: &impl Has<GitMessages>) {
     });
     later(to, part, |part, _, asked: ResolveRef| async move {
         let (project, options) = (json!(asked.project_id), json!(asked.options));
-        part.resolve_ref(&json!(asked.r#ref), &project, &options).await
+        part.resolve_ref(&json!(asked.r#ref), &project, &options)
+            .await
     });
 }
 
@@ -284,7 +307,9 @@ pub fn windows(to: &mut impl Answers, part: &impl Has<WindowMessages>) {
         part.flash_frame(page.id, asked.flash);
         Ok(())
     });
-    now(to, part, |part, page, _: IsFocused| Ok(part.is_focused(page.id)));
+    now(to, part, |part, page, _: IsFocused| {
+        Ok(part.is_focused(page.id))
+    });
     later(to, part, |part, page, asked: CaptureRegion| async move {
         Ok(part.capture_region(page.id, &json!(asked.rect)).await)
     });

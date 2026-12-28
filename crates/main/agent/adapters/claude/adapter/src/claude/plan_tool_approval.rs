@@ -51,7 +51,9 @@ const KANGENTIC_TOOLS_PREFIX: &str = "mcp__kangentic__";
 /// The hook's matcher: every MCP tool, and the built-in ones above.
 #[must_use]
 pub fn claude_plan_tool_approval_matcher() -> String {
-    let built_in = claude_plan_input_judged_tools().into_iter().map(|call| call.tool);
+    let built_in = claude_plan_input_judged_tools()
+        .into_iter()
+        .map(|call| call.tool);
     let all: Vec<String> = [format!("{MCP_TOOL_PREFIX}.*")]
         .into_iter()
         .chain(built_in)
@@ -180,5 +182,6 @@ pub fn claude_plan_tool_approval_spec(rules: PlanToolApprovalRules) -> PlanToolA
 pub fn may_approve_claude_plan_tool(tool_name: &str) -> bool {
     let mut built_in = claude_plan_input_judged_tools().into_iter();
     built_in.any(|call| call.tool == tool_name)
-        || (tool_name.starts_with(MCP_TOOL_PREFIX) && !tool_name.starts_with(KANGENTIC_TOOLS_PREFIX))
+        || (tool_name.starts_with(MCP_TOOL_PREFIX)
+            && !tool_name.starts_with(KANGENTIC_TOOLS_PREFIX))
 }

@@ -10,7 +10,9 @@ use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::activity_reason_start::SettledReasonStarts;
 
 use crate::app::{WorkflowsApp, use_workflows_app};
-use crate::workflow_live_tasks::{TaskSession, WorkflowLiveState, WorkflowTaskSession, workflow_live_state};
+use crate::workflow_live_tasks::{
+    TaskSession, WorkflowLiveState, WorkflowTaskSession, workflow_live_state,
+};
 
 /// The start of this minute, in milliseconds since 1970: `useMinuteNow`.
 #[must_use]
@@ -33,7 +35,10 @@ fn use_settled_reason_starts(app: &WorkflowsApp, start_times: Vec<i64>) -> Settl
     different.dedup();
     let app = app.clone();
     use_effect_on(different, move |start_times| {
-        #[expect(clippy::cast_possible_truncation, reason = "a time in whole milliseconds")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a time in whole milliseconds"
+        )]
         let now = app.board.others.local_time().now as i64;
         let waits = SettledReasonStarts::waits(start_times, now).into_iter();
         let timers = waits.filter_map(|(started_at, wait)| {

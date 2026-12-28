@@ -1,13 +1,15 @@
 //! What an agent reads of each browser tool: its description and its arguments.
 
 use kangentic_browser_sessions::throttle::{
-    MAX_CPU_SLOWDOWN, MAX_NETWORK_KBPS, MAX_NETWORK_LATENCY_MS, MAX_REQUEST_HOLD_MS, MAX_REQUEST_HOLD_RULES,
-    NETWORK_PRESETS, NetworkPreset,
+    MAX_CPU_SLOWDOWN, MAX_NETWORK_KBPS, MAX_NETWORK_LATENCY_MS, MAX_REQUEST_HOLD_MS,
+    MAX_REQUEST_HOLD_RULES, NETWORK_PRESETS, NetworkPreset,
 };
 use kangentic_browser_sessions::viewport::{
     MAX_VIEWPORT_DIMENSION, MIN_VIEWPORT_DIMENSION, WINDOW_ANCHORS, WindowAnchor,
 };
-use kangentic_mcp_server::schema::{ObjectSchema, SchemaExt, array, boolean, number, object, one_of, string};
+use kangentic_mcp_server::schema::{
+    ObjectSchema, SchemaExt, array, boolean, number, object, one_of, string,
+};
 use kangentic_mcp_server::{Access, Definition, ToolCall};
 use kangentic_shared_types::BROWSER_PANE_REASON_MAX_LENGTH;
 

@@ -14,8 +14,8 @@ use kangentic_agent_commands::app::{
     DesignGuide, GuideEdit, MovedSettings, RunGroupOf, TaskReportOptions, TaskRunningWork,
 };
 use kangentic_agent_core::project_context::{
-    AgentMessages, AgentMove, AgentSlotSessions, Approvals, ContextError, RunningAgents, TaskServices,
-    TaskWork,
+    AgentMessages, AgentMove, AgentSlotSessions, Approvals, ContextError, RunningAgents,
+    TaskServices, TaskWork,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
@@ -46,8 +46,9 @@ use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover
 use kangentic_pty_host::dev_ports::DevPortLedger;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
-    AutomationRunAgainResult, DesignGuideChange, DevPortLease, GitTaskChangesInput, GitTaskChangesResult,
-    LaunchStartPath, OrUnknown, Swimlane, SwimlaneRole, Task, TaskReport, TaskSetRuntimeOverrideResult,
+    AutomationRunAgainResult, DesignGuideChange, DevPortLease, GitTaskChangesInput,
+    GitTaskChangesResult, LaunchStartPath, OrUnknown, Swimlane, SwimlaneRole, Task, TaskReport,
+    TaskSetRuntimeOverrideResult,
 };
 use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
 
@@ -91,7 +92,11 @@ impl RelayDesigner for NoDesignAgent {
         false
     }
 
-    fn session(&self, _project_id: &str, _task_id: &str) -> BoxFuture<'static, StoreResult<Option<String>>> {
+    fn session(
+        &self,
+        _project_id: &str,
+        _task_id: &str,
+    ) -> BoxFuture<'static, StoreResult<Option<String>>> {
         Box::pin(async { Ok(None) })
     }
 }
@@ -110,12 +115,23 @@ impl AgentMessages for WaitingMessages {
         state.map_err(ContextError::App)
     }
 
-    fn note_edit(&self, project_id: &str, task: &Task, note: &str) -> Result<TaskAgentState, ContextError> {
+    fn note_edit(
+        &self,
+        project_id: &str,
+        task: &Task,
+        note: &str,
+    ) -> Result<TaskAgentState, ContextError> {
         let told = self.0.deliver_edit_note(project_id, task, note);
         told.map_err(ContextError::App)
     }
 
-    fn deliver_after_move(&self, project_id: &str, task_id: &str, _column_name: &str, message: &str) {
+    fn deliver_after_move(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        _column_name: &str,
+        message: &str,
+    ) {
         let message = HoldTaskMessage {
             project_id: project_id.to_owned(),
             task_id: task_id.to_owned(),
@@ -124,7 +140,9 @@ impl AgentMessages for WaitingMessages {
         };
         match self.0.hold(&message, None) {
             Ok(HoldOutcome::Held { .. }) => {}
-            Ok(HoldOutcome::Refused { error }) => tracing::error!("[tools] a message was not kept: {error}"),
+            Ok(HoldOutcome::Refused { error }) => {
+                tracing::error!("[tools] a message was not kept: {error}")
+            }
             Err(error) => tracing::error!("[tools] a message was not kept: {error}"),
         }
     }
@@ -160,8 +178,8 @@ impl RunningAgents for ChangedSettings {
     fn column_changed(&self, project_id: &str, before: &Swimlane, after: &Swimlane) {
         let (propagation, project) = (&self.board.propagation, Some(project_id));
         let changes = propagation.column_changes(project, Some(before), after);
-        let spread =
-            changes.and_then(|changes| propagation.propagate("MCP_UPDATE_COLUMN", &changes, project));
+        let spread = changes
+            .and_then(|changes| propagation.propagate("MCP_UPDATE_COLUMN", &changes, project));
         logged("the column did not reach the agents", spread);
     }
 
@@ -177,9 +195,9 @@ impl RunningAgents for ChangedSettings {
                 model: moved.model,
                 effort: moved.effort,
             };
-            let applied = self
-                .settings
-                .apply_to_live_session(project_id, project_path, task_id, changed);
+            let applied =
+                self.settings
+                    .apply_to_live_session(project_id, project_path, task_id, changed);
             applied.await.map_err(ContextError::App)
         })
     }
@@ -268,15 +286,22 @@ impl AgentlessServices {
         );
         let lane = apply_profile_to_lane(lane.as_ref(), profile.as_ref(), None);
         let starts_agents = lane.is_some_and(|lane| {
-            let never = matches!(&lane.role, Some(OrUnknown::Known(role)) if role.never_auto_spawns());
+            let never =
+                matches!(&lane.role, Some(OrUnknown::Known(role)) if role.never_auto_spawns());
             lane.auto_spawn && !never
         });
         Ok(starts_agents.then_some((task, project_path)))
     }
 
     /// `autoSpawnForTask` up to the agent.
-    async fn prepare(&self, project_id: &str, task_id: &str, column_id: &str) -> Result<(), Failure> {
-        let Some((task, project_path)) = self.waiting_task(project_id, task_id, column_id).await? else {
+    async fn prepare(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        column_id: &str,
+    ) -> Result<(), Failure> {
+        let Some((task, project_path)) = self.waiting_task(project_id, task_id, column_id).await?
+        else {
             return Ok(());
         };
         let git = &self.starts.git;
@@ -302,8 +327,13 @@ impl AgentlessServices {
         git.progress.clear(task_id);
         if let Err(error) = done {
             let task = task.borrow().clone();
-            git.notices
-                .spawn_blocked(&task, step, &*error, Some(project_id), LaunchStartPath::Board);
+            git.notices.spawn_blocked(
+                &task,
+                step,
+                &*error,
+                Some(project_id),
+                LaunchStartPath::Board,
+            );
         }
         Ok(())
     }
@@ -317,7 +347,8 @@ impl TaskServices for AgentlessServices {
         column_id: &str,
     ) -> LocalBoxFuture<'static, Result<(), ContextError>> {
         let services = self.clone();
-        let (project_id, task_id, column_id) = (project_id.to_owned(), task.id.clone(), column_id.to_owned());
+        let (project_id, task_id, column_id) =
+            (project_id.to_owned(), task.id.clone(), column_id.to_owned());
         Box::pin(async move {
             let prepared = services.prepare(&project_id, &task_id, &column_id).await;
             prepared.map_err(ContextError::App)
@@ -384,13 +415,15 @@ impl DesignGuide for GuideForTools {
         edit(&self.0.stored())?;
         // As in `SavedDesignGuide`: a save of the settings meanwhile can leave no place for this one.
         let mut refusal = None;
-        let is_saved = self.0.save_agent_change(summary, |current| match edit(&current) {
-            Ok(changed) => changed,
-            Err(error) => {
-                refusal = Some(error);
-                current
-            }
-        });
+        let is_saved = self
+            .0
+            .save_agent_change(summary, |current| match edit(&current) {
+                Ok(changed) => changed,
+                Err(error) => {
+                    refusal = Some(error);
+                    current
+                }
+            });
         refusal.map_or(Ok(is_saved), Err)
     }
 

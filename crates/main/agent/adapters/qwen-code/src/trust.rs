@@ -8,10 +8,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target};
-use kangentic_agent_common::shared::paths::{is_same_path, replace_path_prefix, resolve_forward_slash};
+use kangentic_agent_common::shared::paths::{
+    is_same_path, replace_path_prefix, resolve_forward_slash,
+};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_agent_launch::folders::{
-    RewriteOptions, atomic_write_file_with_backup, collect_relocation_pairs, rename_or_merge_directory,
+    RewriteOptions, atomic_write_file_with_backup, collect_relocation_pairs,
+    rename_or_merge_directory,
 };
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -53,7 +56,12 @@ impl QwenTrust {
 
     /// `readTrustedFolders(place)`
     fn trusted_folders(&self, place: Option<&CliPlace>) -> Option<Map<String, Value>> {
-        js::parse_object(&self.disk.read_text(&self.home.trusted_folders(place)).ok()?)
+        js::parse_object(
+            &self
+                .disk
+                .read_text(&self.home.trusted_folders(place))
+                .ok()?,
+        )
     }
 
     /// `ensureWorktreeTrust(worktreePath, place)`: answers Qwen's question about a folder before it asks, when the
@@ -105,7 +113,12 @@ impl QwenTrust {
             ..RewriteOptions::default()
         };
         let contents = js::stringify_pretty(&Value::Object(entries));
-        atomic_write_file_with_backup(&*self.disk, &self.home.trusted_folders(place), &contents, options);
+        atomic_write_file_with_backup(
+            &*self.disk,
+            &self.home.trusted_folders(place),
+            &contents,
+            options,
+        );
     }
 
     /// `migrateQwenProjectData(oldPath, newPath)`: only for a Qwen on this computer, as in the original.
@@ -122,12 +135,18 @@ impl QwenTrust {
             let projects = |path: &str| ("projects", project_slug(path, platform));
             let temporary = |path: &str| ("tmp", tmp_hash(path, platform));
             let (old, new) = (&pair.old_absolute, &pair.new_absolute);
-            for (from, to) in [(projects(old), projects(new)), (temporary(old), temporary(new))] {
+            for (from, to) in [
+                (projects(old), projects(new)),
+                (temporary(old), temporary(new)),
+            ] {
                 let store = from.0;
-                let folder = |(store, name): (&str, String)| platform.join(&[&runtime, store, &name]);
+                let folder =
+                    |(store, name): (&str, String)| platform.join(&[&runtime, store, &name]);
                 let (from, to) = (folder(from), folder(to));
                 if let Err(error) = rename_or_merge_directory(disk, platform, &from, &to) {
-                    tracing::warn!("[QWEN_RELOCATE] Failed to migrate a folder of {store}: {error}");
+                    tracing::warn!(
+                        "[QWEN_RELOCATE] Failed to migrate a folder of {store}: {error}"
+                    );
                 }
             }
         }

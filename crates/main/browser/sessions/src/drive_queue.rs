@@ -162,7 +162,9 @@ impl GuestDriveQueues {
         };
         match tokio::time::timeout(timeout, &mut call).await {
             Ok(Ok(Some(output))) => Ok(output),
-            Ok(Err(failure)) if failure.is_panic() => std::panic::resume_unwind(failure.into_panic()),
+            Ok(Err(failure)) if failure.is_panic() => {
+                std::panic::resume_unwind(failure.into_panic())
+            }
             // The runtime is ending.
             Ok(_) => Err(busy()),
             Err(_) => {
@@ -175,6 +177,8 @@ impl GuestDriveQueues {
     /// Calls waiting and running on this page.
     #[must_use]
     pub fn depth(&self, guest: GuestId) -> usize {
-        lock(&self.queues).get(&guest).map_or(0, |queue| queue.depth)
+        lock(&self.queues)
+            .get(&guest)
+            .map_or(0, |queue| queue.depth)
     }
 }

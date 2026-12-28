@@ -16,7 +16,11 @@ use super::parts::PauseRequest;
 
 /// Whether the session is no task's agent, and so never pauses for being idle.
 fn is_beside_the_board(session: &Session) -> bool {
-    let of_workflow = session.workflow_id.iter().flatten().any(|id| !id.is_empty());
+    let of_workflow = session
+        .workflow_id
+        .iter()
+        .flatten()
+        .any(|id| !id.is_empty());
     of_workflow
         || is_design_agent_session(session)
         || is_command_terminal_session(session)
@@ -53,7 +57,8 @@ impl AppSessions {
             project_id: Some(project_id.clone()),
             suspended_by: Some(SuspendedBy::Auto),
             still_eligible: Some(Box::new({
-                let (app, session_id, task_id) = (self.clone(), session_id.to_owned(), task_id.to_owned());
+                let (app, session_id, task_id) =
+                    (self.clone(), session_id.to_owned(), task_id.to_owned());
                 move |live| live.id == session_id && app.is_still_idle(&session_id, &task_id)
             })),
             on_accepted: Some(Box::new({
@@ -71,7 +76,9 @@ impl AppSessions {
             match pausing.await {
                 Ok(PauseOutcome::Paused) => {
                     app.announce_idle(&session_id, &task_id, minutes, Some(&project_id));
-                    app.parts.idle_tasks.start_parked_stop(&project_id, &task_id);
+                    app.parts
+                        .idle_tasks
+                        .start_parked_stop(&project_id, &task_id);
                 }
                 Ok(_) => {}
                 Err(error) => {
@@ -94,7 +101,13 @@ impl AppSessions {
             && !self.parts.idle_tasks.is_under_recovery(task_id)
     }
 
-    fn announce_idle(&self, session_id: &str, task_id: &str, minutes: f64, project_id: Option<&str>) {
+    fn announce_idle(
+        &self,
+        session_id: &str,
+        task_id: &str,
+        minutes: f64,
+        project_id: Option<&str>,
+    ) {
         let windows = &self.parts.windows;
         if !windows.is_closed() {
             let values = [

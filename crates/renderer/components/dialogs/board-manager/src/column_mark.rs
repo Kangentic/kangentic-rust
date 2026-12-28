@@ -7,7 +7,11 @@ use kangentic_ui_utils_text::swimlane_icons::{COLUMN_ICON_STROKE_WIDTH, role_ico
 /// The color as a style takes it. It comes from settings a team shares. One with a second property in it is no
 /// color, and React draws none that is `!important`.
 pub fn one_color(color: &str) -> &str {
-    if color.contains([';', '!']) { "" } else { color }
+    if color.contains([';', '!']) {
+        ""
+    } else {
+        color
+    }
 }
 
 /// The icon of the column, else that of its role, else a dot.

@@ -11,7 +11,9 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_i18n::Locale;
 use kangentic_ipc_helpers::app::{ServiceAgent, ToolServer};
-use kangentic_ipc_helpers::command_terminal_background_session::{BackgroundStops, EndedCommandTerminals};
+use kangentic_ipc_helpers::command_terminal_background_session::{
+    BackgroundStops, EndedCommandTerminals,
+};
 use kangentic_ipc_helpers::command_terminal_browser::CommandTerminalBrowserCleanup;
 use kangentic_ipc_helpers::command_terminal_history::CommandTerminalHistory;
 use kangentic_ipc_helpers::command_terminal_leftovers::{CommandTerminalLeftovers, ReapReportHold};
@@ -73,7 +75,10 @@ pub trait CommandTerminalSessions: TerminalSessions {
     fn spawn(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<Session, StartError>>;
 
     /// Opens the shell of this start and types nothing. The start with the same id gets it.
-    fn open_ready_shell(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), StartError>>;
+    fn open_ready_shell(
+        &self,
+        request: SpawnRequest,
+    ) -> LocalBoxFuture<'static, Result<(), StartError>>;
 
     /// Whether the shell for this session still waits.
     fn is_shell_ready(&self, session_id: &str) -> bool;
@@ -137,7 +142,10 @@ impl fmt::Debug for CliSearch<'_> {
 /// The hosts of the projects.
 pub trait TerminalClis {
     /// `resolveSpawnCli`. `None` when the CLI is not installed.
-    fn find<'a>(&'a self, search: CliSearch<'a>) -> LocalBoxFuture<'a, Result<Option<StartCli>, Failure>>;
+    fn find<'a>(
+        &'a self,
+        search: CliSearch<'a>,
+    ) -> LocalBoxFuture<'a, Result<Option<StartCli>, Failure>>;
 
     /// `remoteHosting.status.get(hostId).state`
     fn link_state(&self, host_id: &str) -> Option<SshHostConnectionState>;
@@ -165,7 +173,12 @@ pub trait OpeningPrompts {
     fn queued_started(&self, session_id: &str) -> LocalBoxFuture<'static, bool>;
 
     /// `deliverOpeningPromptAndWait`, with one try and nothing to check it by. Whether it was sent.
-    fn deliver(&self, task_id: &str, session_id: &str, prompt: &str) -> LocalBoxFuture<'static, bool>;
+    fn deliver(
+        &self,
+        task_id: &str,
+        session_id: &str,
+        prompt: &str,
+    ) -> LocalBoxFuture<'static, bool>;
 }
 
 /// Ends what a terminal left running that a lost pty host took down.

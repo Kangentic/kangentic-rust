@@ -23,14 +23,14 @@ use kangentic_diagnostics::gpu_health::{
 };
 use kangentic_diagnostics::host_memory::{
     HostMemory, HostMemoryOptions, HostMemorySource, LowMemoryLatch, LowMemorySpells, MacPressure,
-    MemoryCounters, MemoryHeadroom, memory_headroom, pressure_threshold, recovery_line, sample_host_memory,
-    simulate_low_memory_sample,
+    MemoryCounters, MemoryHeadroom, memory_headroom, pressure_threshold, recovery_line,
+    sample_host_memory, simulate_low_memory_sample,
 };
 use kangentic_diagnostics::host_memory_census::{
-    CensusReports, CensusTaskStanding, HOST_MEMORY_CENSUS_SEND_INTERVAL_MS, HostMemoryCensusOptions,
-    HostMemoryCensusRequester, HostMemoryCensusSendRecord, HostMemoryCensusTaker, bucket_census,
-    bucket_census_bytes, bucket_census_count, census_detail_lines, census_line,
-    classify_task_across_open_projects, groups_of,
+    CensusReports, CensusTaskStanding, HOST_MEMORY_CENSUS_SEND_INTERVAL_MS,
+    HostMemoryCensusOptions, HostMemoryCensusRequester, HostMemoryCensusSendRecord,
+    HostMemoryCensusTaker, bucket_census, bucket_census_bytes, bucket_census_count,
+    census_detail_lines, census_line, classify_task_across_open_projects, groups_of,
 };
 use kangentic_diagnostics::linux_gpu_zygote::{LinuxProcessSnapshot, ZygoteState};
 use kangentic_diagnostics::process_metrics::{AppProcesses, get_process_metrics};
@@ -40,7 +40,9 @@ use kangentic_diagnostics::webgl_availability::{
 use kangentic_pty_output::process_tag::census::{
     CensusSum, CensusTaggedSum, HostMemoryCensus, HostMemoryCensusRequest,
 };
-use kangentic_shared_types::{HostMemorySample, Number, ProcessMetricsProcess, ProcessMetricsVersions};
+use kangentic_shared_types::{
+    HostMemorySample, Number, ProcessMetricsProcess, ProcessMetricsVersions,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -126,7 +128,11 @@ struct Gpu {
 }
 
 fn gpu(files: MemoryFiles, atomic: fn(&Arc<MemoryFiles>) -> AtomicWriteJson) -> Gpu {
-    let (files, clock, events) = (Arc::new(files), HandClock::new(), Arc::new(Events::default()));
+    let (files, clock, events) = (
+        Arc::new(files),
+        HandClock::new(),
+        Arc::new(Events::default()),
+    );
     let health = GpuHealth::new(
         files.clone(),
         atomic(&files),
@@ -160,7 +166,8 @@ fn writes_the_gpu_record_after_each_step() {
                     } else {
                         let reason = step.reason.as_deref().unwrap();
                         let quit = step.quit == Some(true);
-                        gpu.health.record_process_gone(reason, step.code, status, quit);
+                        gpu.health
+                            .record_process_gone(reason, step.code, status, quit);
                     }
                 }
                 gpu.files.left().remove(GPU_FILE)
@@ -306,7 +313,11 @@ fn clears_the_gpu_record_that_was_reported() {
         let files = case
             .argument::<Option<String>>(0)
             .map_or_else(MemoryFiles::default, |text| with_gpu_file(&text));
-        clear_gpu_escalation(&files, GPU_FILE, case.argument::<Option<String>>(1).as_deref());
+        clear_gpu_escalation(
+            &files,
+            GPU_FILE,
+            case.argument::<Option<String>>(1).as_deref(),
+        );
         case.assert_returns(&files.left().contains_key(GPU_FILE));
     }
 }
@@ -472,9 +483,15 @@ fn samples_the_memory_of_each_system() {
                 percent: Mutex::default(),
             };
             let kilobytes = case.argument::<Vec<Option<Number>>>(3);
-            let processes = Processes(kilobytes.into_iter().map(|bytes| process(1, bytes)).collect());
+            let processes = Processes(
+                kilobytes
+                    .into_iter()
+                    .map(|bytes| process(1, bytes))
+                    .collect(),
+            );
             let sessions = case.argument::<Option<Number>>(4);
-            let sample = sample_host_memory(&source, pressure, START_MS, &processes, sessions).unwrap();
+            let sample =
+                sample_host_memory(&source, pressure, START_MS, &processes, sessions).unwrap();
             case.assert_returns(&json!({
                 "sample": sample,
                 "headroom": memory_headroom(&sample).map(headroom_json),
@@ -497,8 +514,9 @@ fn draws_the_two_lines_of_low_memory() {
 fn follows_a_low_spell_with_the_original_lines() {
     for case in load("low-memory-spells") {
         let mut spells = LowMemorySpells::default();
-        let track =
-            |(at, headroom): (Number, Value)| spells.track(headroom_from(&headroom), at.as_i64().unwrap());
+        let track = |(at, headroom): (Number, Value)| {
+            spells.track(headroom_from(&headroom), at.as_i64().unwrap())
+        };
         let readings = case.argument::<Vec<(Number, Value)>>(0);
         case.assert_returns(&readings.into_iter().map(track).collect::<Vec<_>>());
     }
@@ -652,7 +670,8 @@ async fn a_listener_that_panics_costs_one_reading() {
 #[test]
 fn a_played_spell_is_logged_and_its_listeners_get_the_real_reading() {
     let lines = Lines::default();
-    let _logged = tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
+    let _logged =
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
     let memory = HostMemory::new(fake_windows(20.0), HandClock::new(), true);
     let left = Arc::new(Mutex::new(Vec::new()));
     let tell = || {
@@ -692,7 +711,10 @@ fn a_development_build_plays_a_low_spell() {
     .unwrap();
     assert_eq!(memory.as_read(&sample), sample);
     memory.set_simulated_low(true);
-    assert_eq!(memory.as_read(&sample).commit_remaining_bytes, Some(Number::ZERO));
+    assert_eq!(
+        memory.as_read(&sample).commit_remaining_bytes,
+        Some(Number::ZERO)
+    );
 }
 
 #[test]
@@ -999,11 +1021,21 @@ fn finds_where_the_card_of_a_process_is() {
     let tasks = TaskRepository::new(&databases[1], &SystemStamps);
     let add = |column: &str| {
         let sql = "SELECT id FROM swimlanes WHERE name = ?1";
-        let column: String = databases[1].query_row(sql, [column], |row| row.get(0)).unwrap();
+        let column: String = databases[1]
+            .query_row(sql, [column], |row| row.get(0))
+            .unwrap();
         let input = json!({ "title": "a", "description": "", "swimlane_id": column });
-        tasks.create(serde_json::from_value(input).unwrap()).unwrap().id
+        tasks
+            .create(serde_json::from_value(input).unwrap())
+            .unwrap()
+            .id
     };
-    let (todo, done, middle, archived) = (add("To Do"), add("Done"), add("Executing"), add("Executing"));
+    let (todo, done, middle, archived) = (
+        add("To Do"),
+        add("Done"),
+        add("Executing"),
+        add("Executing"),
+    );
     tasks.archive(&archived).unwrap();
     let standing = |id: &str| classify_task_across_open_projects(&databases, id).unwrap();
     assert_eq!(standing(&todo), CensusTaskStanding::Terminal);
@@ -1025,9 +1057,16 @@ fn says_what_each_process_uses() {
         node: String::new(),
         chrome: "145".to_owned(),
     };
-    let table =
-        kangentic_diagnostics::descriptor_table::DescriptorTable::new(FakeTable::new(Platform::Windows));
-    let metrics = get_process_metrics(&processes, &table, &*HandClock::new(), 4321.5, versions.clone());
+    let table = kangentic_diagnostics::descriptor_table::DescriptorTable::new(FakeTable::new(
+        Platform::Windows,
+    ));
+    let metrics = get_process_metrics(
+        &processes,
+        &table,
+        &*HandClock::new(),
+        4321.5,
+        versions.clone(),
+    );
     assert_eq!(metrics.ts, "2026-11-24T04:00:00.000Z");
     assert_eq!(metrics.uptime_sec, 4321.5);
     assert_eq!(metrics.versions, versions);

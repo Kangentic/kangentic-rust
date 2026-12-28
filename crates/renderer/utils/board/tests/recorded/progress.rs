@@ -152,7 +152,12 @@ fn stepping_through_terminals() {
             session_id: read(&target["sessionId"]),
             task_id: read(&target["taskId"]),
         };
-        let list: Vec<CycleTarget> = input["list"].as_array().unwrap().iter().map(agent).collect();
+        let list: Vec<CycleTarget> = input["list"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(agent)
+            .collect();
         place(cycle_step(&CycleStepInput {
             list: &list,
             current_session_id: text(&input["currentSessionId"]),
@@ -268,7 +273,8 @@ fn columns_with_a_limit() {
         let mut drawn = ColumnRunGroups::default();
         let step = |(columns, frozen): &(Vec<RunColumn>, bool)| {
             drawn = next_column_run_groups(&drawn, columns, *frozen);
-            let asked = run_group_of_column(&drawn, "c1").map(|group_of| ["a", "b", "gone"].map(group_of));
+            let asked =
+                run_group_of_column(&drawn, "c1").map(|group_of| ["a", "b", "gone"].map(group_of));
             json!([drawn, asked])
         };
         steps.iter().map(step).collect::<Vec<Value>>()

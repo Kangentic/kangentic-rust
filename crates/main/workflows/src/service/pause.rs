@@ -9,9 +9,9 @@ use kangentic_db_repositories::TaskMoveRepository;
 use kangentic_shared_domain::sessions::{resume_block_reason_for_task, task_session_states_of};
 use kangentic_shared_domain::workflows::{is_shown_paused_by_tasks, refusals, task_place};
 use kangentic_shared_types::{
-    Number, Session, SessionRecordStatus, Swimlane, SwimlaneRole, Task, Workflow, WorkflowAgentFailure,
-    WorkflowPauseReport, WorkflowReopenedTask, WorkflowResumeReport, WorkflowState, WorkflowSummary,
-    WorkflowTaskPlace,
+    Number, Session, SessionRecordStatus, Swimlane, SwimlaneRole, Task, Workflow,
+    WorkflowAgentFailure, WorkflowPauseReport, WorkflowReopenedTask, WorkflowResumeReport,
+    WorkflowState, WorkflowSummary, WorkflowTaskPlace,
 };
 
 use crate::error::{Result, WorkflowError};
@@ -61,7 +61,11 @@ enum ResumeStep {
 
 impl Workflows {
     /// `announceWorkflowBoards`
-    pub(super) fn announce_workflow_boards(&self, home_project_id: &str, workflow_id: &str) -> Result<()> {
+    pub(super) fn announce_workflow_boards(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Result<()> {
         let tasks = self.workflow_tasks(home_project_id, workflow_id)?;
         let projects: IndexSet<String> = tasks.into_iter().map(|task| task.project_id).collect();
         for project_id in &projects {
@@ -90,11 +94,8 @@ impl Workflows {
             )));
         }
         let reopened = options.reopened_tasks;
-        self.workflows_in(&*self.database(home_project_id)?).set_state(
-            workflow_id,
-            WorkflowState::Paused,
-            Some(reopened),
-        )?;
+        self.workflows_in(&*self.database(home_project_id)?)
+            .set_state(workflow_id, WorkflowState::Paused, Some(reopened))?;
         self.recovery().cancel_workflow(workflow_id);
         self.notify_changed(home_project_id, workflow_id);
         self.announce_workflow_boards(home_project_id, workflow_id)?;
@@ -106,7 +107,8 @@ impl Workflows {
         let caller = options.caller_session_id.filter(|id| !id.is_empty());
         let caller = caller.and_then(|session_id| {
             let mut callers = members.iter();
-            let member = callers.find(|member| member.task.session_id.as_deref() == Some(session_id))?;
+            let member =
+                callers.find(|member| member.task.session_id.as_deref() == Some(session_id))?;
             Some((member, session_id))
         });
         let pauses = members.iter().map(async |member| {
@@ -114,7 +116,9 @@ impl Workflows {
                 return Ok(PauseOutcome::Paused);
             }
             let agents = &self.app.task_agents;
-            agents.pause(&member.project_id, &member.task.id, None).await
+            agents
+                .pause(&member.project_id, &member.task.id, None)
+                .await
         });
         let outcomes = join_all(pauses).await;
         if let Some((member, session_id)) = caller {
@@ -126,7 +130,10 @@ impl Workflows {
                 Ok(PauseOutcome::Paused) => paused += 1,
                 Ok(_) => not_live += 1,
                 Err(error) => {
-                    tracing::warn!("[WORKFLOW] Could not pause #{}: {error}", member.task.display_id);
+                    tracing::warn!(
+                        "[WORKFLOW] Could not pause #{}: {error}",
+                        member.task.display_id
+                    );
                     failed.push(failure_of(member));
                 }
             }
@@ -253,8 +260,8 @@ impl Workflows {
     ) -> Result<ResumedWorkflow> {
         let workflow = self.require_workflow(home_project_id, workflow_id)?;
         let title = &workflow.title;
-        let is_shown_paused =
-            workflow.state == WorkflowState::Running && self.is_shown_paused(home_project_id, &workflow)?;
+        let is_shown_paused = workflow.state == WorkflowState::Running
+            && self.is_shown_paused(home_project_id, &workflow)?;
         if workflow.state != WorkflowState::Paused && !is_shown_paused {
             return Err(WorkflowError::request(format!(
                 "\"{title}\" is {}, not paused.",
@@ -268,11 +275,8 @@ impl Workflows {
             return Err(WorkflowError::request(refusal.english()));
         }
         if !is_shown_paused {
-            self.workflows_in(&*self.database(home_project_id)?).set_state(
-                workflow_id,
-                WorkflowState::Running,
-                None,
-            )?;
+            self.workflows_in(&*self.database(home_project_id)?)
+                .set_state(workflow_id, WorkflowState::Running, None)?;
         }
         self.notify_changed(home_project_id, workflow_id);
         self.announce_workflow_boards(home_project_id, workflow_id)?;
@@ -290,7 +294,10 @@ impl Workflows {
                 Ok(ResumeOutcome::AlreadyRunning) => already_running += 1,
                 Ok(ResumeOutcome::Skipped) => {}
                 Err(error) => {
-                    tracing::warn!("[WORKFLOW] Could not resume #{}: {error}", member.task.display_id);
+                    tracing::warn!(
+                        "[WORKFLOW] Could not resume #{}: {error}",
+                        member.task.display_id
+                    );
                     failed.push(failure_of(member));
                 }
             }
@@ -331,7 +338,9 @@ impl Workflows {
             ResumeStep::Resume => match agents.resume(project_id, &task.id).await {
                 Ok(Some(_)) => Ok(ResumeOutcome::Resumed),
                 Ok(None) => Ok(ResumeOutcome::Skipped),
-                Err(_) if self.is_resume_refused_now(project_id, &task.id) => Ok(ResumeOutcome::Skipped),
+                Err(_) if self.is_resume_refused_now(project_id, &task.id) => {
+                    Ok(ResumeOutcome::Skipped)
+                }
                 Err(error) => Err(error),
             },
             ResumeStep::Start { column_id } => {
@@ -339,7 +348,9 @@ impl Workflows {
                 let display_id = task.display_id;
                 self.detach(async move {
                     if let Err(error) = start.await {
-                        tracing::warn!("[WORKFLOW] Could not start #{display_id}'s agent on Resume: {error}");
+                        tracing::warn!(
+                            "[WORKFLOW] Could not start #{display_id}'s agent on Resume: {error}"
+                        );
                     }
                 });
                 Ok(ResumeOutcome::Started)
@@ -348,7 +359,12 @@ impl Workflows {
     }
 
     /// What happens to a task's agent, decided while nothing else changes its session.
-    fn resume_step(&self, project_id: &str, task_id: &str, columns: &[Swimlane]) -> Result<ResumeStep> {
+    fn resume_step(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        columns: &[Swimlane],
+    ) -> Result<ResumeStep> {
         let agents = &self.app.task_agents;
         let (current, live_session) = agents.reconcile(project_id, task_id)?;
         if let Some(session) = live_session {
@@ -370,7 +386,8 @@ impl Workflows {
         let project = self.app.projects.get(project_id)?;
         let project_path = project.as_ref().map(|project| project.path.as_str());
         let profiles = &self.app.board_profiles;
-        let profile = profiles.task_profile(&current.id, current.profile_id.as_deref(), project_path);
+        let profile =
+            profiles.task_profile(&current.id, current.profile_id.as_deref(), project_path);
         // A profile names its plan exit column by name, which only the columns tell. Nothing here asks for it.
         if profiles
             .with_profile(column, profile.as_ref(), columns)
@@ -393,13 +410,16 @@ impl Workflows {
         };
         if let Some(latest) = latest.as_ref().filter(|_| latest_is_suspended) {
             let suspended_by = latest.suspended_by.as_ref().and_then(|by| by.known());
-            return Ok(resume_if(suspended_by.is_some_and(|by| agents.is_held_pause(by))));
+            return Ok(resume_if(
+                suspended_by.is_some_and(|by| agents.is_held_pause(by)),
+            ));
         }
         let paused = sessions
             .iter()
             .find(|session| Some(session.id.as_str()) == paused_session_id);
         let paused_by = paused.and_then(|session| session.suspended_by.as_ref()?.as_ref()?.known());
-        let entered_at = TaskMoveRepository::new(&database).visit_started_at(task_id, &column.id)?;
+        let entered_at =
+            TaskMoveRepository::new(&database).visit_started_at(task_id, &column.id)?;
         let started_before_entry = match (&latest, &entered_at) {
             (Some(latest), Some(entered_at)) => latest.started_at < *entered_at,
             _ => false,

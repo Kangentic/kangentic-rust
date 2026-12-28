@@ -80,6 +80,10 @@ fn sizes_the_rail() {
             width: case.argument(0),
             collapsed: case.argument(1),
         };
-        case.assert_returns(&resolve_rail_width(saved, case.argument(2), case.argument(3)));
+        case.assert_returns(&resolve_rail_width(
+            saved,
+            case.argument(2),
+            case.argument(3),
+        ));
     });
 }

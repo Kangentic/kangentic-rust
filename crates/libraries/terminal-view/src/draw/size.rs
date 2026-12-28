@@ -51,7 +51,10 @@ impl CellSize {
     #[must_use]
     pub fn on_page(&self, columns: usize, rows: usize) -> (f64, f64) {
         let whole = |cells: usize, size: u32| round(cells as f64 * f64::from(size) / self.ratio);
-        (whole(columns, self.cell_width), whole(rows, self.cell_height))
+        (
+            whole(columns, self.cell_width),
+            whole(rows, self.cell_height),
+        )
     }
 
     /// A cell in CSS pixels.

@@ -53,7 +53,10 @@ pub(super) struct OffsetPair {
 }
 
 impl OffsetPair {
-    pub const ZERO: Self = Self { first: 0, second: 0 };
+    pub const ZERO: Self = Self {
+        first: 0,
+        second: 0,
+    };
     pub const MAX: Self = Self {
         first: usize::MAX,
         second: usize::MAX,
@@ -100,7 +103,10 @@ impl SequenceDiff {
     }
 
     pub fn join(&self, other: &Self) -> Self {
-        Self::new(self.first.join(&other.first), self.second.join(&other.second))
+        Self::new(
+            self.first.join(&other.first),
+            self.second.join(&other.second),
+        )
     }
 
     pub fn intersect(&self, other: &Self) -> Option<Self> {
@@ -265,7 +271,11 @@ impl<T: Copy + Default> BothWays<T> {
     /// The original reads `undefined` past the end of its list, for a diagonal it skipped. It then goes on with
     /// `NaN`, on a path that is never the shortest.
     fn get(&self, index: isize) -> T {
-        let list = if index < 0 { &self.negative } else { &self.positive };
+        let list = if index < 0 {
+            &self.negative
+        } else {
+            &self.positive
+        };
         list.get(Self::place(index)).copied().unwrap_or_default()
     }
 
@@ -389,7 +399,9 @@ pub(super) async fn myers<P: Pace>(
     let (mut last_first, mut last_second) = (width, height);
     loop {
         let snake = path.and_then(|index| snakes.get(index));
-        let (end_x, end_y) = snake.map_or((0, 0), |snake| (snake.x + snake.length, snake.y + snake.length));
+        let (end_x, end_y) = snake.map_or((0, 0), |snake| {
+            (snake.x + snake.length, snake.y + snake.length)
+        });
         if end_x != last_first || end_y != last_second {
             diffs.push(SequenceDiff::new(
                 Span::new(end_x, last_first),

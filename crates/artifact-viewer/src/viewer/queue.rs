@@ -62,7 +62,9 @@ impl<P: Page> Viewer<P> {
             answer(json(&std::mem::take(&mut self.queue)));
             return;
         }
-        let (views, ready): (Vec<_>, Vec<_>) = std::mem::take(&mut self.queue).into_iter().partition(is_view);
+        let (views, ready): (Vec<_>, Vec<_>) = std::mem::take(&mut self.queue)
+            .into_iter()
+            .partition(is_view);
         self.queue = views;
         if !ready.is_empty() {
             answer(json(&ready));

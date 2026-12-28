@@ -9,7 +9,11 @@ use kangentic_agent_common::files::{EntryKind, FileStat, Files};
 use kangentic_agent_launch::disk::Disk;
 
 /// `fs.readdirSync(folder)`, in the order Node lists the names.
-pub fn names_in(files: &(impl Files + ?Sized), platform: Platform, folder: &str) -> io::Result<Vec<String>> {
+pub fn names_in(
+    files: &(impl Files + ?Sized),
+    platform: Platform,
+    folder: &str,
+) -> io::Result<Vec<String>> {
     let mut names = files.names_in(folder)?;
     if !platform.is_windows() {
         names.sort_unstable();
@@ -18,7 +22,11 @@ pub fn names_in(files: &(impl Files + ?Sized), platform: Platform, folder: &str)
 }
 
 /// The names in a folder that are folders or links, in the order Node lists them.
-pub fn folders_and_links_in(disk: &dyn Disk, platform: Platform, folder: &str) -> io::Result<Vec<String>> {
+pub fn folders_and_links_in(
+    disk: &dyn Disk,
+    platform: Platform,
+    folder: &str,
+) -> io::Result<Vec<String>> {
     let entries = disk.entries_in(folder)?.into_iter();
     let wanted = entries.filter(|(_, kind)| matches!(kind, EntryKind::Directory | EntryKind::Link));
     let mut names: Vec<String> = wanted.map(|(name, _)| name).collect();

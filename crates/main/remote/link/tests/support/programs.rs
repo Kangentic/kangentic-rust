@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use bytes::Bytes;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::process::{
-    ProgramEvent, ProgramInput, ProgramStart, ProgramStarter, ProgramStop, ProgramWrite, ProgramWriter,
-    ProgramWrites, RunningProgram, StopMode,
+    ProgramEvent, ProgramInput, ProgramStart, ProgramStarter, ProgramStop, ProgramWrite,
+    ProgramWriter, ProgramWrites, RunningProgram, StopMode,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -45,8 +45,10 @@ impl Played {
     }
 
     pub async fn complains(&self, text: impl AsRef<[u8]>) {
-        self.does(ProgramEvent::ErrorOutput(Bytes::copy_from_slice(text.as_ref())))
-            .await;
+        self.does(ProgramEvent::ErrorOutput(Bytes::copy_from_slice(
+            text.as_ref(),
+        )))
+        .await;
     }
 
     /// What it was given to read since the last look: the text, and whether its input ended.
@@ -68,7 +70,10 @@ impl Played {
     }
 
     pub fn stops(&self) -> Vec<StopMode> {
-        self.timed_stops().into_iter().map(|(mode, _)| mode).collect()
+        self.timed_stops()
+            .into_iter()
+            .map(|(mode, _)| mode)
+            .collect()
     }
 
     /// Each stop, and when it came.

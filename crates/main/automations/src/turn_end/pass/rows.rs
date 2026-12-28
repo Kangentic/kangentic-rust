@@ -11,7 +11,9 @@ use kangentic_pty_lifecycle::turn_settled::is_turn_settled;
 use kangentic_shared_content::automations::manifest::{
     automation_move_target_name, can_task_run_automations,
 };
-use kangentic_shared_types::{AutoCommandMode, AutomationTrigger, AutomationType, ColumnAutomation, Task};
+use kangentic_shared_types::{
+    AutoCommandMode, AutomationTrigger, AutomationType, ColumnAutomation, Task,
+};
 use kangentic_workflows::RowMove;
 use kangentic_workflows::turn_app::EndedTaskTurn;
 
@@ -24,7 +26,9 @@ use crate::adapter::{Call, MessageDelivery, MoveRequest};
 use crate::app::Failure;
 use crate::condition_prompt::ConditionAnswer;
 use crate::move_target::{resolve_move_target, route_of};
-use crate::row_guards::{has_condition, has_user_text_match, needs_agent_reply, row_matches_task_filter};
+use crate::row_guards::{
+    has_condition, has_user_text_match, needs_agent_reply, row_matches_task_filter,
+};
 use crate::stopped_mark::show_automation_notification;
 use crate::turn_app::AgentMessage;
 
@@ -75,7 +79,12 @@ impl TurnEndRunner {
         let latest = self.task(turn)?;
         let is_disabled = latest.as_ref().unwrap_or(task).automations_disabled;
         if let Err(reason) = can_task_run_automations(is_disabled) {
-            self.record_skips(turn, &pending, visit_started_at, &reason.in_language(Locale::En))?;
+            self.record_skips(
+                turn,
+                &pending,
+                visit_started_at,
+                &reason.in_language(Locale::En),
+            )?;
             return Ok(RowsOutcome::default());
         }
 
@@ -88,10 +97,14 @@ impl TurnEndRunner {
         if pending.iter().any(has_user_text_match) {
             user_message = Some(reads.user_messages().await);
             let reader = &self.parts.carried.reader;
-            reports_user_messages = reader.reports_user_messages(&turn.project_id, &turn.session_id);
+            reports_user_messages =
+                reader.reports_user_messages(&turn.project_id, &turn.session_id);
         }
-        let conditional: Vec<ColumnAutomation> =
-            pending.iter().filter(|row| has_condition(row)).cloned().collect();
+        let conditional: Vec<ColumnAutomation> = pending
+            .iter()
+            .filter(|row| has_condition(row))
+            .cloned()
+            .collect();
         let mut answers = IndexMap::new();
         let mut unavailable = None;
         if !conditional.is_empty() {
@@ -109,7 +122,12 @@ impl TurnEndRunner {
                         let mut runnable = Vec::new();
                         for row in std::mem::take(&mut pending) {
                             if !has_condition(&row)
-                                || !runs.has_skip_since(&row.id, &task.id, visit_started_at, &gap.reason)?
+                                || !runs.has_skip_since(
+                                    &row.id,
+                                    &task.id,
+                                    visit_started_at,
+                                    &gap.reason,
+                                )?
                             {
                                 runnable.push(row);
                             }
@@ -166,9 +184,16 @@ impl TurnEndRunner {
             condition_answers: answers.clone(),
             condition_unavailable_reason: unavailable_reason,
             condition_unavailable_call_id: unavailable_call_id,
-            deliver_to_agent: self.deliver_call(turn, &current.task, accept_held, &has_messaged_agent),
+            deliver_to_agent: self.deliver_call(
+                turn,
+                &current.task,
+                accept_held,
+                &has_messaged_agent,
+            ),
             move_task: self.move_call(&engine_subject, &current.task),
-            show_notification: Rc::new(move |input| show_automation_notification(&*notices, &input)),
+            show_notification: Rc::new(move |input| {
+                show_automation_notification(&*notices, &input)
+            }),
             on_progress: self.parts.host.on_progress(&task.id),
             hold_moves,
             release_held_moves,
@@ -206,7 +231,10 @@ impl TurnEndRunner {
             let moves = runner.parts.moves.clone();
             let has_messaged_agent = has_messaged_agent.clone();
             let agent = task.agent.as_deref();
-            let verifier = moves.parts.verifiers.for_agent(&turn.project_id, agent, &task.id);
+            let verifier = moves
+                .parts
+                .verifiers
+                .for_agent(&turn.project_id, agent, &task.id);
             let message = MessageToSession {
                 message: AgentMessage {
                     task_id: task.id.clone(),
@@ -229,7 +257,11 @@ impl TurnEndRunner {
         })
     }
 
-    fn move_call(self: &Rc<Self>, subject: &EngineSubject, task: &Rc<Task>) -> Call<MoveRequest, String> {
+    fn move_call(
+        self: &Rc<Self>,
+        subject: &EngineSubject,
+        task: &Rc<Task>,
+    ) -> Call<MoveRequest, String> {
         let (moves, subject, task) = (self.parts.moves.clone(), subject.clone(), task.clone());
         Rc::new(move |request: MoveRequest| {
             let moves = moves.clone();
@@ -261,7 +293,12 @@ impl TurnEndRunner {
         };
         let kind: Option<AutomationType> = row.r#type.known();
         let requested = kind.and_then(|kind| automation_move_target_name(kind, &row.config));
-        let to = resolve_move_target(&columns, &current.column.id, requested, route_of(&current.task));
+        let to = resolve_move_target(
+            &columns,
+            &current.column.id,
+            requested,
+            route_of(&current.task),
+        );
         let row_move = RowMove {
             row_id: row.id.clone(),
             target_name: to.ok().map(|column| column.name.clone()),

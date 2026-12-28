@@ -40,7 +40,10 @@ pub trait ToolApp: Send + Sync {
     ///
     /// # Errors
     /// When the projects cannot be read.
-    fn command_context(&self, project_id: &str) -> Result<Option<Arc<dyn CommandContext>>, ToolError>;
+    fn command_context(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Arc<dyn CommandContext>>, ToolError>;
 
     /// Runs `work` on the database of a project.
     ///
@@ -171,7 +174,9 @@ impl RequestResolver {
         let projects = self.load_projects()?;
         let lower = selector.to_lowercase();
         if is_uuid_shape(selector) {
-            let by_id = projects.iter().find(|project| project.id.to_lowercase() == lower);
+            let by_id = projects
+                .iter()
+                .find(|project| project.id.to_lowercase() == lower);
             if let Some(project) = by_id {
                 return self.resolved(project, selector);
             }
@@ -344,11 +349,14 @@ impl RequestResolver {
         self.read_worktree_base_ref(input).ok().flatten()
     }
 
-    fn read_worktree_base_ref(&self, input: &WorktreeBaseRefInput) -> Result<Option<String>, ToolError> {
+    fn read_worktree_base_ref(
+        &self,
+        input: &WorktreeBaseRefInput,
+    ) -> Result<Option<String>, ToolError> {
         if !input.is_main_checkout {
-            let base = self
-                .task_of_worktree(input)?
-                .and_then(|task| filled(task.base_branch).or_else(|| filled(task.resolved_base_branch)));
+            let base = self.task_of_worktree(input)?.and_then(|task| {
+                filled(task.base_branch).or_else(|| filled(task.resolved_base_branch))
+            });
             if base.is_some() {
                 return Ok(base);
             }
@@ -380,9 +388,9 @@ impl RequestResolver {
                         }
                     };
                     let by_path = tasks.iter().find(|task| {
-                        task.worktree_path
-                            .as_deref()
-                            .is_some_and(|path| is_same_path(path, &input.worktree_path, Platform::current()))
+                        task.worktree_path.as_deref().is_some_and(|path| {
+                            is_same_path(path, &input.worktree_path, Platform::current())
+                        })
                     });
                     if let Some(task) = by_path {
                         return Ok(Some(task.clone()));

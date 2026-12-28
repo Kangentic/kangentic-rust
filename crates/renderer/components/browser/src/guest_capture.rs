@@ -47,7 +47,11 @@ pub(crate) fn sleep(timers: &Rc<dyn Timers>, delay_ms: f64) -> impl Future<Outpu
         }),
     );
     let timers = Rc::clone(timers);
-    Sleep { timers, timer, ring }
+    Sleep {
+        timers,
+        timer,
+        ring,
+    }
 }
 
 impl Future for Sleep {
@@ -109,7 +113,11 @@ pub async fn capture_guest_frame(
     run_outline_script(webview, timers, MARK_CAPTURE_HOLD_SCRIPT).await;
     let image = within_timeout(timers, webview.capture_page(), GUEST_CALL_TIMEOUT_MS).await;
     // Nobody waits for this one. It has started all the same.
-    drop(run_outline_script(webview, timers, MARK_CAPTURE_RELEASE_SCRIPT));
+    drop(run_outline_script(
+        webview,
+        timers,
+        MARK_CAPTURE_RELEASE_SCRIPT,
+    ));
     let image = image.transpose()?;
     Ok(image.filter(|image| image.data_url.len() > EMPTY_PNG_DATA_URL.len()))
 }

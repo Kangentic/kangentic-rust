@@ -84,7 +84,8 @@ pub struct TimeWindow {
 
 impl TimeWindow {
     pub fn holds(self, time: Number) -> bool {
-        self.since_ms.is_none_or(|since| time >= since) && self.until_ms.is_none_or(|until| time < until)
+        self.since_ms.is_none_or(|since| time >= since)
+            && self.until_ms.is_none_or(|until| time < until)
     }
 }
 
@@ -110,7 +111,10 @@ pub struct LoggedOnce(Mutex<HashSet<String>>);
 impl LoggedOnce {
     /// Whether nobody asked with this key before.
     pub fn is_new(&self, key: String) -> bool {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(key)
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key)
     }
 }
 
@@ -138,7 +142,9 @@ pub fn number_column(row: &Row<'_>, name: &str) -> rusqlite::Result<Option<Numbe
     )]
     Ok(match value(row, name)? {
         ValueRef::Integer(number) => Some(Number::new(number as f64)),
-        ValueRef::Real(number) => Some(Number::new(number)).filter(|number| number.get().is_finite()),
+        ValueRef::Real(number) => {
+            Some(Number::new(number)).filter(|number| number.get().is_finite())
+        }
         _ => None,
     })
 }

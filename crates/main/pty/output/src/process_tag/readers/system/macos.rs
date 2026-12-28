@@ -20,7 +20,15 @@ impl LibProc for SystemLibProc {
     fn pid_info(&self, pid: u32, flavor: i32, buffer: &mut [u8]) -> i32 {
         let length = length_of(buffer);
         // SAFETY: the kernel writes at most `length` bytes into `buffer`.
-        unsafe { libc::proc_pidinfo(pid.cast_signed(), flavor, 0, buffer.as_mut_ptr().cast(), length) }
+        unsafe {
+            libc::proc_pidinfo(
+                pid.cast_signed(),
+                flavor,
+                0,
+                buffer.as_mut_ptr().cast(),
+                length,
+            )
+        }
     }
 
     fn file_info(&self, pid: u32, file: i32, flavor: i32, buffer: &mut [u8]) -> i32 {

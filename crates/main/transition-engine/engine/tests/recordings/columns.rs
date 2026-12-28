@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 use kangentic_db_repositories::{CappedColumnTask, RepositoryError};
 use kangentic_shared_content::automations::filter::{has_task_filter, matches_task_filter};
 use kangentic_shared_domain::js::trim;
-use kangentic_shared_types::{AutomationTrigger, BoardProfile, ColumnAutomation, Number, Swimlane, Task};
+use kangentic_shared_types::{
+    AutomationTrigger, BoardProfile, ColumnAutomation, Number, Swimlane, Task,
+};
 use kangentic_transition_engine::column_capacity::{
     ColumnCapacityGate, ColumnCapacityReads, ColumnHolder, GatedStart, column_key, column_room,
     order_by_column_line,
@@ -84,9 +86,17 @@ struct Reads<'a> {
 }
 
 impl ColumnCapacityReads for Reads<'_> {
-    fn list_capped_tasks(&self, project_id: &str) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
+    fn list_capped_tasks(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
         self.read.borrow_mut().push(project_id.to_owned());
-        Ok(self.tasks.get(project_id).cloned().flatten().map(capped_rows))
+        Ok(self
+            .tasks
+            .get(project_id)
+            .cloned()
+            .flatten()
+            .map(capped_rows))
     }
 
     fn list_holders(&self) -> Vec<ColumnHolder> {
@@ -129,7 +139,10 @@ fn the_gate_answers_the_queue() {
 fn a_limit_that_cannot_be_read_is_an_error() {
     struct Broken;
     impl ColumnCapacityReads for Broken {
-        fn list_capped_tasks(&self, _: &str) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
+        fn list_capped_tasks(
+            &self,
+            _: &str,
+        ) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
             Err(RepositoryError::Failed("database is locked".to_owned()))
         }
         fn list_holders(&self) -> Vec<ColumnHolder> {
@@ -247,7 +260,8 @@ impl RowGuards for Guards {
     }
 
     fn has_guard_besides_task_lines(&self, row: &ColumnAutomation) -> bool {
-        let is_set = |text: &Option<String>| text.as_deref().is_some_and(|text| !trim(text).is_empty());
+        let is_set =
+            |text: &Option<String>| text.as_deref().is_some_and(|text| !trim(text).is_empty());
         is_set(&row.condition)
             || (row.trigger == AutomationTrigger::TurnEnd && is_set(&row.final_line))
             || row.max_runs.is_some()
@@ -263,7 +277,11 @@ fn picks_the_message_of_a_column() {
     for case in cases("resolve-column-message") {
         let automations: Vec<ColumnAutomation> = case.argument(0);
         let task: Option<Task> = case.argument(1);
-        case.assert_returns(&resolve_column_message(&automations, task.as_ref(), &Guards));
+        case.assert_returns(&resolve_column_message(
+            &automations,
+            task.as_ref(),
+            &Guards,
+        ));
     }
     for case in cases("resolve-effective-auto-command") {
         let [task, column]: [Option<String>; 2] = [case.argument(0), case.argument(1)];

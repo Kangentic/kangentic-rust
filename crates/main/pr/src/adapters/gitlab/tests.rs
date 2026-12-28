@@ -12,7 +12,9 @@ use crate::test_support::play::{World, replay};
 
 pub(crate) async fn connector(world: Arc<World>, git: Git) -> GitLabConnector {
     GitLabConnector::new(GitLabConnectorParts {
-        accounts: world.signed_in("gitlab-credentials.json", gitlab_accounts).await,
+        accounts: world
+            .signed_in("gitlab-credentials.json", gitlab_accounts)
+            .await,
         git,
         remotes: world.clone(),
         clock: world.clone(),

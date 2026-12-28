@@ -11,7 +11,8 @@ pub fn processor_time() -> f64 {
     static CYCLES_PER_MICROSECOND: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
     let per_microsecond = CYCLES_PER_MICROSECOND.get_or_init(|| {
         let told = std::env::var("PORT_SPEED_CYCLES").ok();
-        told.and_then(|cycles| cycles.parse().ok()).unwrap_or(1000.0)
+        told.and_then(|cycles| cycles.parse().ok())
+            .unwrap_or(1000.0)
     });
     let mut cycles = 0_u64;
     // SAFETY: the handle is this process's own and always good, and `cycles` outlives the call.
@@ -28,5 +29,9 @@ pub fn processor_time() -> f64 {
 #[cfg(not(windows))]
 pub fn processor_time() -> f64 {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1e6
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_secs_f64()
+        * 1e6
 }

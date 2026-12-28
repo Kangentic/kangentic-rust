@@ -48,8 +48,8 @@ pub fn pieces(text: &str) -> Vec<Piece> {
 fn element(text: &str) -> Option<(&str, &str, usize)> {
     let after_open = &text[1..];
     let is_word = |character: char| character.is_ascii_alphanumeric() || character == '_';
-    let name_end =
-        after_open.find(|character: char| !is_word(character) && !matches!(character, '.' | '-'))?;
+    let name_end = after_open
+        .find(|character: char| !is_word(character) && !matches!(character, '.' | '-'))?;
     let (name, rest) = after_open.split_at(name_end);
     if !name.starts_with(is_word) || !name.ends_with(is_word) {
         return None;
@@ -60,5 +60,9 @@ fn element(text: &str) -> Option<(&str, &str, usize)> {
     let inside = rest.strip_prefix('>')?;
     let close = format!("</{name}>");
     let length = inside.find(&close)?;
-    Some((name, &inside[..length], 1 + name_end + 1 + length + close.len()))
+    Some((
+        name,
+        &inside[..length],
+        1 + name_end + 1 + length + close.len(),
+    ))
 }

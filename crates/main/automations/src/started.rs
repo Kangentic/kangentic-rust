@@ -17,7 +17,10 @@ pub struct Started<T>(oneshot::Receiver<T>);
 
 impl<T: 'static> Started<T> {
     /// Does what the work does before its first wait now, as the call of an `async` function does.
-    pub(crate) fn new(background: &dyn Background, work: impl Future<Output = T> + 'static) -> Self {
+    pub(crate) fn new(
+        background: &dyn Background,
+        work: impl Future<Output = T> + 'static,
+    ) -> Self {
         let (sender, receiver) = oneshot::channel();
         let mut work: LocalBoxFuture<'static, ()> = Box::pin(async move {
             // Nobody has to wait for the answer.

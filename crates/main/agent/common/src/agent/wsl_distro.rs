@@ -61,8 +61,11 @@ pub const WSL_ENV_KEYS: [&str; 10] = [
 ];
 
 /// `WslExec`: runs `wsl.exe` with these arguments, for at most this long.
-pub type WslExec =
-    Arc<dyn Fn(Vec<String>, Duration) -> BoxFuture<'static, Result<ExecOutput, ExecError>> + Send + Sync>;
+pub type WslExec = Arc<
+    dyn Fn(Vec<String>, Duration) -> BoxFuture<'static, Result<ExecOutput, ExecError>>
+        + Send
+        + Sync,
+>;
 
 const WSL_FACTS_TIMEOUT: Duration = Duration::from_secs(30);
 const ENV_BEGIN_MARKER: &str = "__KANGENTIC_ENV_BEGIN__";
@@ -153,9 +156,15 @@ pub fn parse_paths_and_mode(stdout: &str) -> Option<PathsAndMode> {
 /// `describeWslFailure(error)`: the first line the run printed, or else the first of its message.
 #[must_use]
 pub fn describe_wsl_failure(error: &ExecError) -> String {
-    let first_line = |text: &str| full_lines_of(&clean_wsl_text(text)).next().map(str::to_owned);
+    let first_line = |text: &str| {
+        full_lines_of(&clean_wsl_text(text))
+            .next()
+            .map(str::to_owned)
+    };
     let printed = match error {
-        ExecError::Failed(failure) => first_line(&failure.stderr).or_else(|| first_line(&failure.stdout)),
+        ExecError::Failed(failure) => {
+            first_line(&failure.stderr).or_else(|| first_line(&failure.stdout))
+        }
         _ => None,
     };
     printed.unwrap_or_else(|| {
@@ -180,7 +189,11 @@ pub enum WslFactsError {
 async fn read_distro_facts(distro: String, run: WslExec) -> Result<WslDistroFacts, WslFactsError> {
     let run_script = async |script: &str, more: &[&str]| {
         let args = ["-d", distro.as_str(), "-e", "sh", "-c", script];
-        let args = args.iter().chain(more).map(|arg| (*arg).to_owned()).collect();
+        let args = args
+            .iter()
+            .chain(more)
+            .map(|arg| (*arg).to_owned())
+            .collect();
         let output = run(args, WSL_FACTS_TIMEOUT).await;
         output.map_err(|error| WslFactsError::Wsl(describe_wsl_failure(&error)))
     };
@@ -255,11 +268,19 @@ impl WslDistros {
         }
         state.read_count += 1;
         let this_read = state.read_count;
-        let (run, name, shared) = (Arc::clone(&self.run), distro.to_owned(), Arc::clone(&self.state));
+        let (run, name, shared) = (
+            Arc::clone(&self.run),
+            distro.to_owned(),
+            Arc::clone(&self.state),
+        );
         let read = share(async move {
             let result = read_distro_facts(name.clone(), run).await;
             let mut state = lock(&shared);
-            if state.reads.get(&name).is_some_and(|(id, _)| *id == this_read) {
+            if state
+                .reads
+                .get(&name)
+                .is_some_and(|(id, _)| *id == this_read)
+            {
                 match &result {
                     Ok(facts) => {
                         state.settled.insert(name, facts.clone());
@@ -271,7 +292,9 @@ impl WslDistros {
             }
             result
         });
-        state.reads.insert(distro.to_owned(), (this_read, read.clone()));
+        state
+            .reads
+            .insert(distro.to_owned(), (this_read, read.clone()));
         read
     }
 

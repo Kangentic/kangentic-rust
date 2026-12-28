@@ -65,8 +65,9 @@ pub fn convert_html_to_markdown(html: &str) -> Result<String, PasteError> {
         ..ParseOpts::default()
     };
     // One element around it all, for a parser sorts what it reads into a head and a body.
-    let sink = parse_document(Sink::new(), options)
-        .one(format!(r#"<x-turndown id="turndown-root">{html}</x-turndown>"#));
+    let sink = parse_document(Sink::new(), options).one(format!(
+        r#"<x-turndown id="turndown-root">{html}</x-turndown>"#
+    ));
     let mut nodes = sink.nodes.into_inner();
     let root = find_root(&nodes).ok_or(PasteError::NoPage)?;
     collapse_whitespace(&mut nodes, root);
@@ -113,8 +114,8 @@ const BLOCKS: &[&str] = &[
     "output", "p", "pre", "section", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul",
 ];
 const VOIDS: &[&str] = &[
-    "area", "base", "br", "col", "command", "embed", "hr", "img", "input", "keygen", "link", "meta", "param",
-    "source", "track", "wbr",
+    "area", "base", "br", "col", "command", "embed", "hr", "img", "input", "keygen", "link",
+    "meta", "param", "source", "track", "wbr",
 ];
 const MEANINGFUL_WHEN_BLANK: &[&str] = &[
     "a", "table", "thead", "tbody", "tfoot", "th", "td", "iframe", "script", "audio", "video",
@@ -158,7 +159,10 @@ fn collapse_whitespace(nodes: &mut [Slot], root: usize) {
                 previous_text = Some(child);
                 continue;
             }
-            if nodes.get(child).is_some_and(|node| html_name(node) != "pre") {
+            if nodes
+                .get(child)
+                .is_some_and(|node| html_name(node) != "pre")
+            {
                 open.push((child, 0));
             }
             child
@@ -246,7 +250,8 @@ struct Page {
 }
 
 static LANGUAGE: LazyLock<Regex> = LazyLock::new(|| pattern(r"language-(N+)"));
-static HIGHLIGHT: LazyLock<Regex> = LazyLock::new(|| pattern(r"highlight-(?:text|source)-([a-z0-9]+)"));
+static HIGHLIGHT: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"highlight-(?:text|source)-([a-z0-9]+)"));
 static NEEDS_CODE_SPACE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\A`|\A D*?[^ ]D* \z|`\z"));
 static LINE_BREAKS: LazyLock<Regex> = LazyLock::new(|| pattern(r"\nS*"));
 static ORDERED_MARKER: LazyLock<Regex> = LazyLock::new(|| pattern(r"\A([0-9]+)\. "));
@@ -283,7 +288,9 @@ impl Page {
             }
         }
         for &id in order.iter().rev() {
-            let Some(&inner) = facts.get(id) else { continue };
+            let Some(&inner) = facts.get(id) else {
+                continue;
+            };
             if let Some(outer) = facts.get_mut(inner.parent) {
                 outer.is_blank_text &= inner.is_blank_text;
                 outer.has_meaning |= inner.has_meaning;
@@ -303,7 +310,12 @@ impl Page {
         for &id in self.order.iter().rev().chain([&self.root]) {
             let mut output = Output::default();
             for &child in self.children(id) {
-                output.join(&pieces.get_mut(child).and_then(Option::take).unwrap_or_default());
+                output.join(
+                    &pieces
+                        .get_mut(child)
+                        .and_then(Option::take)
+                        .unwrap_or_default(),
+                );
             }
             let content = output.0.concat();
             let piece = match self.nodes.get(id).map(|node| &node.kind) {
@@ -382,7 +394,10 @@ impl Page {
         } else {
             trim(&content).to_owned()
         };
-        Ok(format!("{leading}{}{trailing}", self.replacement(id, content)?))
+        Ok(format!(
+            "{leading}{}{trailing}",
+            self.replacement(id, content)?
+        ))
     }
 
     /// The spaces at the edges of an inline element, which go outside its marks: `<b>a </b>` is `**a** `.
@@ -403,12 +418,14 @@ impl Page {
                 has_text && touches(&self.text_content(sibling))
             })
         };
-        let leading = if leading_other.len() < leading.len() && is_flanked(-1, |text| text.ends_with(' ')) {
-            leading_other
-        } else {
-            leading
-        };
-        let trailing = if trailing_other.len() < trailing.len() && is_flanked(1, |text| text.starts_with(' '))
+        let leading =
+            if leading_other.len() < leading.len() && is_flanked(-1, |text| text.ends_with(' ')) {
+                leading_other
+            } else {
+                leading
+            };
+        let trailing = if trailing_other.len() < trailing.len()
+            && is_flanked(1, |text| text.starts_with(' '))
         {
             trailing_other
         } else {
@@ -469,7 +486,10 @@ impl Page {
             "blockquote" => apart(&quote(content.trim_matches('\n'))),
             "ul" | "ol" => {
                 let siblings = self.children(facts.parent);
-                let last_element = siblings.iter().rev().find(|&&sibling| self.is_element(sibling));
+                let last_element = siblings
+                    .iter()
+                    .rev()
+                    .find(|&&sibling| self.is_element(sibling));
                 if parent == "li" && last_element == Some(&id) {
                     format!("\n{content}")
                 } else {
@@ -487,7 +507,10 @@ impl Page {
             "em" | "i" => format!("_{content}_"),
             "strong" | "b" if trim(&content).is_empty() => String::new(),
             "strong" | "b" => format!("**{content}**"),
-            "code" if html_name == "code" && !(parent == "pre" && self.children(facts.parent).len() == 1) => {
+            "code"
+                if html_name == "code"
+                    && !(parent == "pre" && self.children(facts.parent).len() == 1) =>
+            {
                 inline_code(&content)
             }
             "img" => {
@@ -510,9 +533,8 @@ impl Page {
         let value = self.attribute(id, "type");
         match self.html_name(id) {
             "input" => value.eq_ignore_ascii_case("checkbox"),
-            "a" | "embed" | "link" | "object" | "ol" | "param" | "script" | "source" | "style" | "ul" => {
-                value == "checkbox"
-            }
+            "a" | "embed" | "link" | "object" | "ol" | "param" | "script" | "source" | "style"
+            | "ul" => value == "checkbox",
             _ => false,
         }
     }
@@ -536,14 +558,18 @@ impl Page {
         let Facts { parent, index, .. } = self.facts(id);
         let prefix = if self.html_name(parent) == "ol" {
             let siblings = self.children(parent).iter().take(index);
-            let elements = siblings.filter(|&&sibling| self.is_element(sibling)).count();
+            let elements = siblings
+                .filter(|&&sibling| self.is_element(sibling))
+                .count();
             let index = f64::from(u32::try_from(elements).unwrap_or(u32::MAX));
             let position = match self.attribute(parent, "start") {
                 "" => Some(index + 1.0),
                 start => number(start).map(|start| start + index),
             };
-            let position =
-                position.map_or_else(|| "NaN".to_owned(), |position| Number::new(position).to_string());
+            let position = position.map_or_else(
+                || "NaN".to_owned(),
+                |position| Number::new(position).to_string(),
+            );
             format!("{position}.  ")
         } else {
             "*   ".to_owned()
@@ -551,7 +577,11 @@ impl Page {
         let line_end = if content.ends_with('\n') { "\n" } else { "" };
         let content = format!("{}{line_end}", content.trim_matches('\n'));
         let content = content.replace('\n', &format!("\n{}", " ".repeat(prefix.len())));
-        let next = if self.sibling(id, 1).is_some() { "\n" } else { "" };
+        let next = if self.sibling(id, 1).is_some() {
+            "\n"
+        } else {
+            ""
+        };
         format!("{prefix}{content}{next}")
     }
 
@@ -609,7 +639,8 @@ impl Page {
         let is_first_body = || {
             self.html_name(parent) == "tbody"
                 && self.sibling(parent, -1).is_none_or(|previous| {
-                    self.html_name(previous) == "thead" && self.text_content(previous).chars().all(is_space)
+                    self.html_name(previous) == "thead"
+                        && self.text_content(previous).chars().all(is_space)
                 })
         };
         match self.html_name(parent) {
@@ -668,7 +699,9 @@ impl Page {
                 }
                 Step::Open(id) => id,
             };
-            let Some(node) = self.nodes.get(id) else { continue };
+            let Some(node) = self.nodes.get(id) else {
+                continue;
+            };
             match &node.kind {
                 Kind::Document => {}
                 Kind::Comment(text) => {
@@ -696,7 +729,9 @@ impl Page {
                     html.push_str(&name.local);
                     for Attribute { name, value } in attributes {
                         html.push(' ');
-                        if let Some(prefix) = name.prefix.as_ref().filter(|prefix| !prefix.is_empty()) {
+                        if let Some(prefix) =
+                            name.prefix.as_ref().filter(|prefix| !prefix.is_empty())
+                        {
                             html.push_str(prefix);
                             html.push(':');
                         }
@@ -711,7 +746,12 @@ impl Page {
                     }
                     waiting.push(Step::Close(&name.local));
                     let inside = contents.as_ref().map_or(id, |contents| contents.id);
-                    waiting.extend(self.children(inside).iter().rev().map(|&child| Step::Open(child)));
+                    waiting.extend(
+                        self.children(inside)
+                            .iter()
+                            .rev()
+                            .map(|&child| Step::Open(child)),
+                    );
                 }
             }
         }
@@ -729,8 +769,8 @@ const RAW_TEXT: &[&str] = &[
     "plaintext",
 ];
 const NO_END_TAG: &[&str] = &[
-    "area", "base", "basefont", "bgsound", "br", "col", "embed", "frame", "hr", "img", "input", "keygen",
-    "link", "meta", "param", "source", "track", "wbr",
+    "area", "base", "basefont", "bgsound", "br", "col", "embed", "frame", "hr", "img", "input",
+    "keygen", "link", "meta", "param", "source", "track", "wbr",
 ];
 
 fn escape_html(text: &str) -> String {

@@ -15,8 +15,8 @@ use crate::automation_drafts::{
     drafts_by_column, find_empty_name, unreadable_columns,
 };
 use crate::column_drafts::{
-    Columns, carry_unmapped_entry_keys, diff_strategy_against_base, fold_profile_over_draft, is_dirty,
-    is_new_draft_id, is_order_changed, make_new_draft, reconcile_lane_order,
+    Columns, carry_unmapped_entry_keys, diff_strategy_against_base, fold_profile_over_draft,
+    is_dirty, is_new_draft_id, is_order_changed, make_new_draft, reconcile_lane_order,
 };
 use crate::column_rail::ALL_COLUMNS_ID;
 
@@ -188,13 +188,16 @@ impl ManagerState {
 
     #[must_use]
     pub fn rows_of(&self, column_id: &str) -> &[AutomationDraft] {
-        self.automation_drafts.get(column_id).map_or(&[], Vec::as_slice)
+        self.automation_drafts
+            .get(column_id)
+            .map_or(&[], Vec::as_slice)
     }
 
     #[must_use]
     pub fn is_column_changed(&self, id: &str) -> bool {
         let draft = self.drafts.get(id);
-        self.new_draft_ids.contains(id) || draft.is_none_or(|draft| is_dirty(draft, self.originals.get(id)))
+        self.new_draft_ids.contains(id)
+            || draft.is_none_or(|draft| is_dirty(draft, self.originals.get(id)))
     }
 
     #[must_use]
@@ -238,14 +241,22 @@ impl ManagerState {
     }
 
     /// Adds a column before Done, or at the end where there is no Done, and shows it.
-    pub fn add_column<Lane: Deref<Target = Swimlane>>(&mut self, swimlanes: &[Lane], created_at: String) {
+    pub fn add_column<Lane: Deref<Target = Swimlane>>(
+        &mut self,
+        swimlanes: &[Lane],
+        created_at: String,
+    ) {
         let draft = make_new_draft(created_at);
         let id = draft.id.clone();
         self.drafts.insert(id.clone(), draft);
         self.new_draft_ids.insert(id.clone());
         let is_done = |id: &String| {
             let lane = swimlanes.iter().find(|lane| lane.id == *id);
-            lane.is_some_and(|lane| lane.role.as_ref().is_some_and(|role| *role == SwimlaneRole::Done))
+            lane.is_some_and(|lane| {
+                lane.role
+                    .as_ref()
+                    .is_some_and(|role| *role == SwimlaneRole::Done)
+            })
         };
         let at = self.lane_order.iter().position(is_done);
         self.lane_order
@@ -295,7 +306,9 @@ impl ManagerState {
     /// Adds a profile and shows it. A copy starts with what the profile that shows changes, any other with nothing.
     pub fn add_profile(&mut self, id: String, name: String, is_copy: bool) {
         let copied = self.active_profile().filter(|_| is_copy);
-        let columns = copied.map(|profile| profile.columns.clone()).unwrap_or_default();
+        let columns = copied
+            .map(|profile| profile.columns.clone())
+            .unwrap_or_default();
         self.active_profile_id = Some(id.clone());
         self.profile_drafts.push(BoardProfile {
             id,
@@ -417,7 +430,13 @@ impl ManagerState {
         self.originals.insert(created.id.clone(), created.clone());
         self.new_draft_ids.shift_remove(draft_id);
         let order = std::mem::take(&mut self.lane_order).into_iter();
-        let order = order.map(|id| if id == draft_id { created.id.clone() } else { id });
+        let order = order.map(|id| {
+            if id == draft_id {
+                created.id.clone()
+            } else {
+                id
+            }
+        });
         self.lane_order = order.collect::<IndexSet<String>>().into_iter().collect();
         if self.active_id == draft_id {
             self.active_id.clone_from(&created.id);

@@ -71,7 +71,8 @@ impl PressTarget for Element {
     }
 
     fn cursor(&self) -> String {
-        let style = page::window().and_then(|window| window.get_computed_style(self).ok().flatten());
+        let style =
+            page::window().and_then(|window| window.get_computed_style(self).ok().flatten());
         style
             .and_then(|style| style.get_property_value("cursor").ok())
             .unwrap_or_default()
@@ -128,13 +129,20 @@ impl DeadSpaceClicks {
 
     pub fn moved(&self, pointer: Pointer) {
         let pending = self.0.get();
-        if pending.is_some_and(|press| press.start.id == pointer.id && is_past_click(pointer, press.start)) {
+        if pending.is_some_and(|press| {
+            press.start.id == pointer.id && is_past_click(pointer, press.start)
+        }) {
             self.0.set(None);
         }
     }
 
     /// Whether the press that ends here was a click on empty space.
-    pub fn up(&self, pointer: Pointer, target: Option<&impl PressTarget>, scope: DismissScope) -> bool {
+    pub fn up(
+        &self,
+        pointer: Pointer,
+        target: Option<&impl PressTarget>,
+        scope: DismissScope,
+    ) -> bool {
         let press = self.0.take().filter(|press| {
             press.start.id == pointer.id
                 && !press.dismissable_layer_was_open
@@ -194,7 +202,9 @@ pub fn use_click_outside_to_close(scope: DismissScope) {
             let clicks = Rc::clone(&clicks);
             Listener::bubble(&document, "pointerup", move |event| {
                 let released = pointer_of(&event);
-                if released.is_some_and(|(pointer, target)| clicks.up(pointer, target.as_ref(), scope)) {
+                if released
+                    .is_some_and(|(pointer, target)| clicks.up(pointer, target.as_ref(), scope))
+                {
                     close_by_click(policy, &layer, &app.layers.closers);
                 }
             })

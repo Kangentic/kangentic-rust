@@ -21,7 +21,9 @@ use kangentic_ui_stores::Shared;
 use crate::answer_agent_rows::{
     AgentRun, AnswerAgentChoice, AnswerAgentPatch, AnswerAgentRows, AnswerAgentSettings,
 };
-use crate::prompt_setting_field::{PromptEditorDialog, PromptExpandButton, PromptSetting, PromptSettingSpec};
+use crate::prompt_setting_field::{
+    PromptEditorDialog, PromptExpandButton, PromptSetting, PromptSettingSpec,
+};
 use crate::tile::{change, glyph, ids, tile};
 
 const PROMPT_TEST_ID: &str = "workflow-agent-prompt";

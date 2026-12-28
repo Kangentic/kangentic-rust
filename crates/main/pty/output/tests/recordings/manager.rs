@@ -12,8 +12,8 @@ use std::time::Instant;
 use kangentic_pty_output::buffer::grid::{Grid, GridLine, GridModes, MouseTracking, Screen, Style};
 use kangentic_pty_output::buffer::headless_frame::GridSize;
 use kangentic_pty_output::buffer::manager::{
-    BufferManager, CarryoverGeometry, OutputListener, OutputTrace, RepaintWait, SampleSource, SessionStart,
-    SettleId,
+    BufferManager, CarryoverGeometry, OutputListener, OutputTrace, RepaintWait, SampleSource,
+    SessionStart, SettleId,
 };
 use kangentic_pty_output::buffer::mode_reset::TerminalCursor;
 use kangentic_pty_output::buffer::output_peek::PEEK_LINE_COUNT;
@@ -108,7 +108,10 @@ impl Grid for CountingGrid {
             self.is_alternate = on > off;
         }
         self.count();
-        self.log.lock().unwrap().push(json!(["screen", short(text)]));
+        self.log
+            .lock()
+            .unwrap()
+            .push(json!(["screen", short(text)]));
     }
 
     fn resize(&mut self, columns: usize, rows: usize) {
@@ -354,11 +357,13 @@ impl Driver {
                 self.manager.init_session(text(2), start, now);
             }
             "data" => self.manager.on_data(id, text(2), now),
-            "repeat" => self.manager.on_data(id, &text(2).repeat(number(&event[3])), now),
+            "repeat" => self
+                .manager
+                .on_data(id, &text(2).repeat(number(&event[3])), now),
             "resize" => {
-                let is_wider = self
-                    .manager
-                    .on_resize(id, number(&event[2]), number(&event[3]), now);
+                let is_wider =
+                    self.manager
+                        .on_resize(id, number(&event[2]), number(&event[3]), now);
                 self.note(json!(["wider", is_wider]));
             }
             "input" => self.manager.note_input(id, now),
@@ -388,7 +393,8 @@ impl Driver {
                 self.note(json!(["scrollback", short(&scrollback)]));
             }
             "raw" => {
-                let [all, own] = [false, true].map(|own| short(self.manager.raw_scrollback(id, own)));
+                let [all, own] =
+                    [false, true].map(|own| short(self.manager.raw_scrollback(id, own)));
                 self.note(json!(["raw", all, own]));
             }
             "sums" => {
@@ -404,7 +410,9 @@ impl Driver {
                 self.note(json!(["seed", seed]));
             }
             "peek" => {
-                let count = event[2].as_u64().map_or(PEEK_LINE_COUNT, |count| count as usize);
+                let count = event[2]
+                    .as_u64()
+                    .map_or(PEEK_LINE_COUNT, |count| count as usize);
                 let lines = self.manager.output_peek(id, count);
                 self.note(json!(["peek", lines, self.manager.screen_rows(id)]));
             }
@@ -517,7 +525,12 @@ fn names_why_a_wait_ended() {
         (shell, &[], 500, "no-tui-marker"),
         (shell, &[CLEAR], 500, "no-marker-first-frame"),
         (shell, &["x"], 500, "no-marker-quiesce"),
-        (shell, &["\x1b[?2026h", "keep writing"], 160, "no-marker-deadline"),
+        (
+            shell,
+            &["\x1b[?2026h", "keep writing"],
+            160,
+            "no-marker-deadline",
+        ),
     ];
     for (drawn, answers, duration, reason) in cases {
         let mut driver = Driver::new();
@@ -582,7 +595,10 @@ fn names_a_wait_that_never_began_and_what_a_replay_was_made_from() {
     assert_eq!(wait(&mut driver), RepaintWait::Settled);
 
     let traces = &driver.manager.listener_mut().traces;
-    assert_eq!(settle_reasons(traces), ["not-armed", "joined", "stale-stamp"]);
+    assert_eq!(
+        settle_reasons(traces),
+        ["not-armed", "joined", "stale-stamp"]
+    );
     let source = |trace: &OutputTrace| match trace {
         OutputTrace::ScrollbackSample { source, .. } => Some(*source),
         _ => None,
@@ -612,7 +628,9 @@ fn tells_the_probe_of_each_flush_timer_that_was_set_while_it_measured() {
     driver.manager.on_data("a", "\x1b[?1049h", driver.now);
     driver.pass(16);
     driver.manager.note_input("a", driver.now);
-    driver.manager.on_data("a", "an answer to input", driver.now);
+    driver
+        .manager
+        .on_data("a", "an answer to input", driver.now);
     driver.pass(0);
     driver.manager.on_data("a", "never sent", driver.now);
     driver.manager.remove_session("a");
@@ -632,7 +650,12 @@ fn sends_an_emoji_whole_when_a_batch_ends_inside_it() {
             self.0.push_str(text);
             self.1.push((text.encode_utf16().count(), end_offset));
         }
-        fn drained(&mut self, _: &str, _: &str, _: usize) -> Result<(), Box<dyn Error + Send + Sync>> {
+        fn drained(
+            &mut self,
+            _: &str,
+            _: &str,
+            _: usize,
+        ) -> Result<(), Box<dyn Error + Send + Sync>> {
             Ok(())
         }
         fn drain_failed(&mut self, _: &(dyn Error + Send + Sync)) {}
@@ -645,7 +668,11 @@ fn sends_an_emoji_whole_when_a_batch_ends_inside_it() {
         fn pending_changed(&mut self, _: &str, _: usize) {}
     }
 
-    let mut manager = BufferManager::new(|_| CountingGrid::new(Log::default()), 500, Batches::default());
+    let mut manager = BufferManager::new(
+        |_| CountingGrid::new(Log::default()),
+        500,
+        Batches::default(),
+    );
     let start = SessionStart {
         columns: 80,
         rows: 30,

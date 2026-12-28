@@ -12,8 +12,8 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_command_bar::elsewhere::{
     CommandPalette, CommandTerminalBrowserPane, CommandTerminalChanges, CommandTerminalCheckout,
-    CommandTerminalGit, CommandTerminalOthers, CommandTerminalShell, HeaderParts, HeaderPill, PaneTerminal,
-    SplitResize, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
+    CommandTerminalGit, CommandTerminalOthers, CommandTerminalShell, HeaderParts, HeaderPill,
+    PaneTerminal, SplitResize, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
 };
 use kangentic_ui_common::icon_badge::IconBadgeKind;
 use kangentic_ui_common::page::ElementRef;
@@ -24,7 +24,9 @@ use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{CommandTerminalTone, PaneViewMode};
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_utils_text::registration::Registration;
-use kangentic_ui_utils_text::terminal_find::{FindDirection, FindResults, TerminalBufferReach, TerminalFind};
+use kangentic_ui_utils_text::terminal_find::{
+    FindDirection, FindResults, TerminalBufferReach, TerminalFind,
+};
 use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
 use serde_json::{Value, json};
 use wasm_bindgen::JsCast;
@@ -47,7 +49,11 @@ pub struct StandIns {
 }
 
 impl StandIns {
-    pub fn new(outside: Rc<dyn Outside>, find_bars: TerminalFindRegistry, may_focus: MayFocus) -> Self {
+    pub fn new(
+        outside: Rc<dyn Outside>,
+        find_bars: TerminalFindRegistry,
+        may_focus: MayFocus,
+    ) -> Self {
         Self {
             outside,
             find_bars,
@@ -295,7 +301,8 @@ impl CommandTerminalOthers for StandIns {
     }
 
     fn send_prompt_to_command_terminal(&self, session_id: &str, prompt_id: &str) {
-        self.outside.note(json!(["sends prompt", session_id, prompt_id]));
+        self.outside
+            .note(json!(["sends prompt", session_id, prompt_id]));
     }
 
     fn close_browser_for_task(&self, owner_key: &str, project_id: &str) {
@@ -353,7 +360,10 @@ impl CommandTerminalOthers for StandIns {
         pills: &[HeaderPill],
         frozen: bool,
     ) -> IndexSet<String> {
-        let given: Vec<_> = pills.iter().map(|pill| json!([pill.id, pill.priority])).collect();
+        let given: Vec<_> = pills
+            .iter()
+            .map(|pill| json!([pill.id, pill.priority]))
+            .collect();
         let outside = Rc::clone(&self.outside);
         use_effect_on(json!(["pills", given, frozen]), move |line| {
             outside.note(line.clone());

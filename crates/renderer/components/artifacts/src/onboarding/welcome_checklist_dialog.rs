@@ -10,14 +10,18 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 
 use super::overseer_mascot::{OverseerMascot, OverseerSequence};
 use super::use_walkthrough_activation::use_walkthrough_activation;
-use super::walkthrough_steps::{ONBOARDING_STEP_COUNT, WALKTHROUGH_STEPS, resolve_next_step, step_of};
+use super::walkthrough_steps::{
+    ONBOARDING_STEP_COUNT, WALKTHROUGH_STEPS, resolve_next_step, step_of,
+};
 use crate::app::use_artifacts_app;
 
 /// The welcome screen of a new project: five steps, each of which opens the screen it is about.
 #[component]
 pub fn WelcomeChecklistDialog() -> Element {
     let app = use_artifacts_app();
-    let project = use_store(app.projects.store(), |projects| projects.current_project.clone());
+    let project = use_store(app.projects.store(), |projects| {
+        projects.current_project.clone()
+    });
     let swimlanes = use_store(&app.board, |board| board.swimlanes.clone());
     let permission_mode = use_store(app.configs.store(), |configs| {
         configs.config.agent.permission_mode.clone()
@@ -42,7 +46,8 @@ pub fn WelcomeChecklistDialog() -> Element {
     use_effect_on((set_up.clone(), permission_mode, swimlanes.clone()), {
         let app = app.clone();
         move |(set_up, permission_mode, swimlanes)| {
-            let Some((project_id, defaults)) = set_up.clone().filter(|_| !swimlanes.is_empty()) else {
+            let Some((project_id, defaults)) = set_up.clone().filter(|_| !swimlanes.is_empty())
+            else {
                 return;
             };
             let (default_agent, default_model, default_effort) = defaults;

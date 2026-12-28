@@ -71,7 +71,10 @@ impl PageDriver {
         self.run(move |driver| async move {
             let is_installed = enabled.await.is_ok()
                 && driver
-                    .send("WebAuthn.addVirtualAuthenticator", Some(authenticator_params()))
+                    .send(
+                        "WebAuthn.addVirtualAuthenticator",
+                        Some(authenticator_params()),
+                    )
                     .await
                     .is_ok();
             // Under the lock, so nobody hears the outcome before the session knows it.

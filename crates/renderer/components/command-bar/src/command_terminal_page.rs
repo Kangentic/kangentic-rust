@@ -15,7 +15,9 @@ use kangentic_artifact_viewer::bridge::messages::browser::NavigatePopOut;
 use kangentic_artifact_viewer::bridge::messages::own::ReadyTransient;
 use kangentic_artifact_viewer::bridge::messages::pop_out::Focus;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_types::{
     PopOutDescriptor, Session, SpawnTransientSessionInput, SpawnTransientSessionResult,
 };
@@ -24,12 +26,16 @@ use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::sessions::SessionReplica;
-use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast, ToastAction, ToastStay, Toasts};
+use kangentic_ui_stores::toasts::{
+    Callback as ToastCallback, NewToast, ToastAction, ToastStay, Toasts,
+};
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Running, Sessions, Shared, Subscription, start};
 use kangentic_ui_utils_board::board_prompt_start::{OpenProject, PromptHost};
-use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, ToastVariant as HelperVariant};
+use kangentic_ui_utils_board::open::{
+    PersistentToastInput, TimedToastInput, ToastVariant as HelperVariant,
+};
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_text::pop_out_link_browser::PopOutBrowsers;
@@ -126,7 +132,9 @@ pub(crate) fn failure_toast(title: String, error: &CaughtError) -> NewToast {
 }
 
 /// Gives the page to every component below.
-pub fn use_command_terminal_page_provider(page: impl FnOnce() -> CommandTerminalPage) -> CommandTerminalPage {
+pub fn use_command_terminal_page_provider(
+    page: impl FnOnce() -> CommandTerminalPage,
+) -> CommandTerminalPage {
     use_context_provider(page)
 }
 
@@ -148,7 +156,10 @@ impl CommandTerminalPage {
     }
 
     /// Asks the core at once. Drop what comes back when no answer is needed.
-    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    pub fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         self.windows.ask(message)
     }
 
@@ -172,8 +183,12 @@ impl CommandTerminalPage {
 
     /// `reportRendererFailure('command_terminal', op, error)`
     pub(crate) fn report_failure(&self, op: &'static str, error: &CaughtError) {
-        self.failures
-            .report_renderer_failure("command_terminal", op, error, HandledErrorContexts::default());
+        self.failures.report_renderer_failure(
+            "command_terminal",
+            op,
+            error,
+            HandledErrorContexts::default(),
+        );
     }
 }
 
@@ -257,7 +272,10 @@ impl PromptHost for CommandTerminalPage {
         })
     }
 
-    fn focus_pop_out(&self, window: PopOutDescriptor) -> LocalBoxFuture<'static, Result<bool, CaughtError>> {
+    fn focus_pop_out(
+        &self,
+        window: PopOutDescriptor,
+    ) -> LocalBoxFuture<'static, Result<bool, CaughtError>> {
         Box::pin(self.ask(Focus { descriptor: window }))
     }
 

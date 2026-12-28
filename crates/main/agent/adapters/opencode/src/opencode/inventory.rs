@@ -33,7 +33,9 @@ struct State {
 
 impl State {
     fn entry_of(&self, cli_path: &str) -> Option<&Entry> {
-        self.entry.as_ref().filter(|entry| entry.cli_path == cli_path)
+        self.entry
+            .as_ref()
+            .filter(|entry| entry.cli_path == cli_path)
     }
 }
 

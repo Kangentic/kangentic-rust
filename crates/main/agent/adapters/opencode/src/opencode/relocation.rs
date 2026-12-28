@@ -60,7 +60,10 @@ fn path_of(row: &Row<'_>) -> rusqlite::Result<String> {
     }
 }
 
-fn rewrite_paths(database: &Connection, moved: &dyn Fn(&str) -> Option<String>) -> rusqlite::Result<()> {
+fn rewrite_paths(
+    database: &Connection,
+    moved: &dyn Fn(&str) -> Option<String>,
+) -> rusqlite::Result<()> {
     let mut tables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'")?;
     let tables: HashSet<String> = tables
         .query_map([], |row| row.get(0))?

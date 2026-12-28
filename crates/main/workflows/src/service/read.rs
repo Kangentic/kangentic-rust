@@ -50,7 +50,9 @@ impl<'a> StallReader<'a> {
             IndexMap::new()
         });
         let stall = stalls.get(task_id).cloned();
-        self.by_project.borrow_mut().insert(project_id.to_owned(), stalls);
+        self.by_project
+            .borrow_mut()
+            .insert(project_id.to_owned(), stalls);
         stall
     }
 
@@ -109,7 +111,11 @@ impl Workflows {
             });
         }
         let read = self.read_workflow_tasks(home_project_id, workflow_id)?;
-        let present: HashSet<String> = read.tasks.iter().map(|entry| entry.task.id.clone()).collect();
+        let present: HashSet<String> = read
+            .tasks
+            .iter()
+            .map(|entry| entry.task.id.clone())
+            .collect();
         let links = self
             .links_in(&*self.database(home_project_id)?)
             .list_for_workflow(workflow_id)?;
@@ -117,7 +123,10 @@ impl Workflows {
         let mut tasks = Vec::new();
         for entry in &read.tasks {
             let mut view = reading.created_task(&workflow, entry, &stalls)?;
-            for link in links.iter().filter(|link| link.blocked_task_id == entry.task.id) {
+            for link in links
+                .iter()
+                .filter(|link| link.blocked_task_id == entry.task.id)
+            {
                 view.waits_for
                     .extend(reading.blocker(link, workflow_id, &read, &present)?);
             }
@@ -159,7 +168,10 @@ impl Workflows {
         if project.path.is_empty() {
             return Vec::new();
         }
-        self.app.board_profiles.list(&project.path).unwrap_or_default()
+        self.app
+            .board_profiles
+            .list(&project.path)
+            .unwrap_or_default()
     }
 
     /// `profileNameOn`
@@ -194,7 +206,10 @@ impl Reading<'_> {
         draft: &WorkflowDraft,
         planned: &WorkflowDraftTask,
     ) -> Result<WorkflowTaskView> {
-        let project_id = planned.project_id.as_deref().unwrap_or(self.home_project_id);
+        let project_id = planned
+            .project_id
+            .as_deref()
+            .unwrap_or(self.home_project_id);
         let columns = self.workflows.safe_columns(project_id);
         let existing = given(planned.existing_task_id.as_ref());
         let taken_in = existing.and_then(|task_id| self.workflows.board_task(project_id, task_id));
@@ -219,7 +234,13 @@ impl Reading<'_> {
         );
         let route: Route<'_> = planned.into();
         let route_names = route_columns(&columns, route);
-        let waits = self.wait_names(project_id, &columns, route, &planned.wait_swimlane_ids, &plan);
+        let waits = self.wait_names(
+            project_id,
+            &columns,
+            route,
+            &planned.wait_swimlane_ids,
+            &plan,
+        );
         let gates = default_route_gates(route, &route_names, &waits.board_wait, taken_in_column);
         let links = draft.links.iter();
         Ok(WorkflowTaskView {
@@ -298,7 +319,9 @@ impl Reading<'_> {
             default_route_gates: Some(gates),
             waits_for: Vec::new(),
             run_settings: run_settings(task),
-            profile_name: self.workflows.profile_name(project_id, task.profile_id.as_ref()),
+            profile_name: self
+                .workflows
+                .profile_name(project_id, task.profile_id.as_ref()),
             stalled: if is_done {
                 None
             } else {
@@ -345,7 +368,9 @@ impl Reading<'_> {
             .as_deref()
             .or(hidden.map(|task| task.board.as_str()))
             .unwrap_or("this board");
-        Ok(Some(format!("a task on \"{board}\" that could not be read")))
+        Ok(Some(format!(
+            "a task on \"{board}\" that could not be read"
+        )))
     }
 
     /// `waitNamesOf`
@@ -358,22 +383,30 @@ impl Reading<'_> {
         plan: &TaskPlanRead,
     ) -> WaitNames {
         let on_route = route_columns(columns, route);
-        let asked: IndexSet<String> = waits_on_route(columns, route, wait_ids).into_iter().collect();
+        let asked: IndexSet<String> = waits_on_route(columns, route, wait_ids)
+            .into_iter()
+            .collect();
         let board = self.board_waits.read(project_id, columns, Some(route));
         // A value of a newer version is not "manual".
-        let value = plan.plan_approval.as_ref().map_or(PlanApproval::Manual, |plan| {
-            plan.value.known().unwrap_or(PlanApproval::Automatic)
-        });
+        let value = plan
+            .plan_approval
+            .as_ref()
+            .map_or(PlanApproval::Manual, |plan| {
+                plan.value.known().unwrap_or(PlanApproval::Automatic)
+            });
         let named = |is_wanted: &dyn Fn(&str) -> bool| -> Vec<String> {
             let wanted = on_route.iter().filter(|column| is_wanted(&column.id));
             wanted.map(|column| column.name.clone()).collect()
         };
         WaitNames {
-            wait: named(&|id| asked.contains(id) && !board.contains(id) && !plan.plan_steps.contains_key(id)),
+            wait: named(&|id| {
+                asked.contains(id) && !board.contains(id) && !plan.plan_steps.contains_key(id)
+            }),
             board_wait: named(&|id| board.contains(id)),
             plan_wait: named(&|id| {
                 let step = plan.plan_steps.get(id);
-                !board.contains(id) && step.is_some_and(|step| plan_step_waits_for_person(step, value))
+                !board.contains(id)
+                    && step.is_some_and(|step| plan_step_waits_for_person(step, value))
             }),
         }
     }

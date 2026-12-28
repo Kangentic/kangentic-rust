@@ -39,33 +39,38 @@ pub fn design_agent_session_records(
     let tasks = TaskRepository::new(connection, &SystemStamps);
     let stored = tasks.get_design_agent_conversation(task_id)?;
     let conversation = DesignAgentConversation::parse(stored.as_deref());
-    let mut usage = DesignAgentUsageRepository::new(connection, &SystemStamps).list_for_task(task_id)?;
+    let mut usage =
+        DesignAgentUsageRepository::new(connection, &SystemStamps).list_for_task(task_id)?;
     usage.reverse();
     if conversation.is_none() && usage.is_empty() {
         return Ok(Vec::new());
     }
-    let sessions = SessionRepository::new(connection, &SystemStamps).list_for_task_newest_first(task_id)?;
+    let sessions =
+        SessionRepository::new(connection, &SystemStamps).list_for_task_newest_first(task_id)?;
     let (cwd, cli_target) = if let Some(conversation) = &conversation {
         (conversation.cwd.clone(), conversation.cli_target.clone())
     } else if let Some(session) = sessions.into_iter().next() {
         (session.cwd, session.cli_target)
     } else {
-        let worktree = tasks.get_by_id(task_id)?.and_then(|task| task.worktree_path);
+        let worktree = tasks
+            .get_by_id(task_id)?
+            .and_then(|task| task.worktree_path);
         (worktree.unwrap_or_else(|| project_path.to_owned()), None)
     };
 
     // A session of an agent the app does not know is left out.
-    let record = |id: String, agent: &str, agent_session_id: Option<String>, started_at: Option<String>| {
-        Some(DesignAgentSessionRecord {
-            id,
-            task_id: task_id.to_owned(),
-            session_type: agents.get(agent)?.session_type(),
-            agent_session_id,
-            cwd: cwd.clone(),
-            cli_target: cli_target.clone(),
-            started_at,
-        })
-    };
+    let record =
+        |id: String, agent: &str, agent_session_id: Option<String>, started_at: Option<String>| {
+            Some(DesignAgentSessionRecord {
+                id,
+                task_id: task_id.to_owned(),
+                session_type: agents.get(agent)?.session_type(),
+                agent_session_id,
+                cwd: cwd.clone(),
+                cli_target: cli_target.clone(),
+                started_at,
+            })
+        };
     let left_no_usage = conversation.as_ref().filter(|conversation| {
         !usage
             .iter()
@@ -110,7 +115,8 @@ pub fn find_design_agent_session_record(
     any_id: &str,
     project_path: &str,
 ) -> Result<Option<DesignAgentSessionRecord>, ArtifactError> {
-    let mut task_id = DesignAgentUsageRepository::new(connection, &SystemStamps).task_of_session(any_id)?;
+    let mut task_id =
+        DesignAgentUsageRepository::new(connection, &SystemStamps).task_of_session(any_id)?;
     if task_id.is_none() {
         let conversations =
             TaskRepository::new(connection, &SystemStamps).list_design_agent_conversations()?;

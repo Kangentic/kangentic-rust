@@ -78,7 +78,8 @@ pub fn page_hears(number: u32, start: &WindowStart, push: &SentPush) -> bool {
 pub fn window_arguments() -> Vec<String> {
     use js_sys::{Array, Reflect};
 
-    let given = web_sys::window().and_then(|window| Reflect::get(&window, &WINDOW_ARGUMENTS.into()).ok());
+    let given =
+        web_sys::window().and_then(|window| Reflect::get(&window, &WINDOW_ARGUMENTS.into()).ok());
     let Some(given) = given.filter(Array::is_array) else {
         return Vec::new();
     };
@@ -92,7 +93,10 @@ pub fn window_arguments() -> Vec<String> {
 /// The script that puts them there. A window runs it on each load, so a page that is loaded again has them too.
 #[cfg(not(target_family = "wasm"))]
 pub fn script_with(arguments: &[String]) -> String {
-    format!("window.{WINDOW_ARGUMENTS} = {};", serde_json::json!(arguments))
+    format!(
+        "window.{WINDOW_ARGUMENTS} = {};",
+        serde_json::json!(arguments)
+    )
 }
 
 /// The language that the settings name, as the original reads it before it opens a window. The window's program reads
@@ -100,7 +104,9 @@ pub fn script_with(arguments: &[String]) -> String {
 #[cfg(not(target_family = "wasm"))]
 pub fn locale_argument(guard: &kangentic_run_guard::RunGuard) -> String {
     use kangentic_protocol::wire::json_value::parse_json;
-    use kangentic_shared_domain::i18n::{LOCALE_ARGUMENT_PREFIX, SHIPPED_LOCALES, resolve_active_locale};
+    use kangentic_shared_domain::i18n::{
+        LOCALE_ARGUMENT_PREFIX, SHIPPED_LOCALES, resolve_active_locale,
+    };
 
     let settings = std::fs::read(guard.data_dir().join("config.json"));
     // As Node reads a file as text, and `JSON.parse` that. A half of a character pair or a broken byte is no error there.
@@ -129,7 +135,10 @@ mod tests {
         std::fs::create_dir_all(guard.data_dir()).unwrap();
         assert_eq!(locale_argument(&guard), "--kangentic-locale=en");
         for (settings, expected) in [
-            (br#"{"displayLanguage":"de"}"#.as_slice(), "--kangentic-locale=de"),
+            (
+                br#"{"displayLanguage":"de"}"#.as_slice(),
+                "--kangentic-locale=de",
+            ),
             (br#"{"displayLanguage":"tlh"}"#, "--kangentic-locale=en"),
             (br#"{"displayLanguage":null}"#, "--kangentic-locale=en"),
             (b"not json", "--kangentic-locale=en"),
@@ -160,7 +169,10 @@ mod tests {
     #[test]
     fn a_window_beside_the_main_one_knows_its_number() {
         let given = |arguments: &[&str]| {
-            let arguments: Vec<_> = arguments.iter().map(|&argument| argument.to_owned()).collect();
+            let arguments: Vec<_> = arguments
+                .iter()
+                .map(|&argument| argument.to_owned())
+                .collect();
             page_number(&arguments)
         };
         assert_eq!(given(&["--kangentic-locale=de", "--kangentic-page=7"]), 7);
@@ -172,7 +184,10 @@ mod tests {
         let arguments = with_computer(&["--kangentic-locale=de".to_owned()]);
         assert_eq!(arguments[0], "--kangentic-locale=de");
         let (platform, arch) = computer(&arguments).unwrap();
-        assert!(["win32", "darwin", "linux"].contains(&platform), "{platform}");
+        assert!(
+            ["win32", "darwin", "linux"].contains(&platform),
+            "{platform}"
+        );
         assert!(["x64", "arm64"].contains(&arch), "{arch}");
         assert_eq!(computer(&[]), None);
     }
@@ -195,7 +210,8 @@ mod tests {
             (ipc::MONITOR_CHANGED, [true, false, true]),
             (ipc::PROJECT_LIST_CHANGED, [true, false, false]),
         ] {
-            let heard = [&main, &warm, &monitor].map(|start| page_hears(4, start, &push(channel, None)));
+            let heard =
+                [&main, &warm, &monitor].map(|start| page_hears(4, start, &push(channel, None)));
             assert_eq!(heard, expected, "{channel}");
         }
         assert!(page_hears(4, &warm, &push(ipc::POPOUT_CHANGED, Some(4))));

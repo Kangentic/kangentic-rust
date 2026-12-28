@@ -16,7 +16,9 @@ use kangentic_artifacts::store::{LocalArtifactStore, SaveOriginalInput, SaveVers
 use kangentic_db_repositories::TaskRepository;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_shared_content::artifacts::local_artifacts::version_of_folder;
-use kangentic_shared_types::{DevSeedArtifactsResult, LocalArtifactSummary, LocalArtifactsChangedEvent};
+use kangentic_shared_types::{
+    DevSeedArtifactsResult, LocalArtifactSummary, LocalArtifactsChangedEvent,
+};
 
 use super::{SeedError, refused};
 use crate::app_data::AppData;
@@ -43,7 +45,11 @@ struct Index {
 }
 
 impl TaskArtifactIndex for Index {
-    fn set_local_artifacts(&self, task_id: &str, summaries: &[LocalArtifactSummary]) -> ArtifactResult<bool> {
+    fn set_local_artifacts(
+        &self,
+        task_id: &str,
+        summaries: &[LocalArtifactSummary],
+    ) -> ArtifactResult<bool> {
         let written = self.with_tasks(|tasks| Ok(tasks.set_local_artifacts(task_id, summaries)?));
         written.map_err(|error| ArtifactError::Failed(Caught::named("Error", &error.to_string())))
     }
@@ -71,7 +77,11 @@ impl ArtifactSeeds {
     ///
     /// # Errors
     /// When the project or the task is not there, or a sample cannot be read or saved.
-    pub async fn seed(&self, project_id: &str, task_id: &str) -> Result<DevSeedArtifactsResult, SeedError> {
+    pub async fn seed(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<DevSeedArtifactsResult, SeedError> {
         let index = Index {
             data: self.data.clone(),
             project_id: project_id.to_owned(),
@@ -89,7 +99,9 @@ impl ArtifactSeeds {
             }
         })
         .await?;
-        let store = self.artifacts.store(&self.artifacts.place(&project.path)?)?;
+        let store = self
+            .artifacts
+            .store(&self.artifacts.place(&project.path)?)?;
         let folder = self
             .platform
             .join(&[&self.worktree, "tests", "fixtures", "artifact-samples"]);
@@ -99,8 +111,14 @@ impl ArtifactSeeds {
         for name in &samples.files {
             let path = self.platform.join(&[&folder, name]);
             let transfer = FileTransfer::default();
-            let original =
-                original_from_path(&self.conversions, &self.disk, Some(name), Some(&path), transfer).await?;
+            let original = original_from_path(
+                &self.conversions,
+                &self.disk,
+                Some(name),
+                Some(&path),
+                transfer,
+            )
+            .await?;
             let staged = store
                 .stage_original(SaveOriginalInput {
                     task_id: task_id.to_owned(),
@@ -121,7 +139,10 @@ impl ArtifactSeeds {
         }
 
         let index = index as Arc<dyn TaskArtifactIndex>;
-        let held = self.artifacts.refresh_index(&store, &index, task_id).await?;
+        let held = self
+            .artifacts
+            .refresh_index(&store, &index, task_id)
+            .await?;
         (self.announce)(project_id, task_id);
         for artifact in &held.artifacts {
             self.artifacts.changed().emit(&LocalArtifactsChangedEvent {
@@ -169,7 +190,10 @@ impl ArtifactSeeds {
     ) -> Result<(), SeedError> {
         let (disk, listed) = (Arc::clone(&self.disk), folder.to_owned());
         let names = blocking(move || disk.names_in(&listed)).await?;
-        let mut numbers: Vec<_> = names.iter().filter_map(|name| version_of_folder(name)).collect();
+        let mut numbers: Vec<_> = names
+            .iter()
+            .filter_map(|name| version_of_folder(name))
+            .collect();
         numbers.sort_unstable();
         let mut artifact_id = None;
         for number in numbers {

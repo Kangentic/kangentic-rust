@@ -132,7 +132,10 @@ fn a_file_made_here_opens_in_the_app_and_stays_as_it_is() {
         assert_eq!((objects(&connection), rows(&connection)), made);
         drop(connection);
         assert_eq!(
-            (objects(&plain(&data.file(kind))), rows(&plain(&data.file(kind)))),
+            (
+                objects(&plain(&data.file(kind))),
+                rows(&plain(&data.file(kind)))
+            ),
             made
         );
     }
@@ -145,10 +148,17 @@ fn a_file_made_here_opens_in_the_app_and_stays_as_it_is() {
 #[test]
 fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
     let data = DataFolder::new();
-    let connection = data.open(DatabaseKind::Project, &FixedStamps::default()).unwrap();
+    let connection = data
+        .open(DatabaseKind::Project, &FixedStamps::default())
+        .unwrap();
     let mut app = start_app(&data, DatabaseKind::Project, "write");
     assert_eq!(app.line().trim(), "ready");
-    app.process.stdin.take().unwrap().write_all(b"go\n").unwrap();
+    app.process
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"go\n")
+        .unwrap();
 
     let from_app = |connection: &Connection| -> i64 {
         connection
@@ -200,7 +210,10 @@ fn both_write_one_file_at_the_same_time_and_nothing_is_lost() {
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .unwrap();
-    assert_eq!((count, positions, counter), (total, total, total.to_string()));
+    assert_eq!(
+        (count, positions, counter),
+        (total, total, total.to_string())
+    );
     assert_eq!(from_app(&connection), written_by_app);
     assert_eq!(pragma(&connection, "integrity_check"), "ok");
 

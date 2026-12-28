@@ -24,7 +24,8 @@ use super::workflow::{SeenStep, TestWorkflow};
 const VISIT: f64 = 1_798_016_400_000.0;
 
 fn row(id: &str, kind: &str, line: Option<&str>, condition: Option<&str>) -> String {
-    let text = |value: Option<&str>| value.map_or_else(|| "NULL".to_owned(), |value| format!("'{value}'"));
+    let text =
+        |value: Option<&str>| value.map_or_else(|| "NULL".to_owned(), |value| format!("'{value}'"));
     format!(
         "INSERT INTO column_automations (id, swimlane_id, name, type, trigger, position, enabled, config_json, condition, final_line, created_at, updated_at)
          VALUES ('{id}', (SELECT id FROM swimlanes WHERE name = 'Code Review'), 'Row {id}', '{kind}', 'turn_end', 1, 1,
@@ -35,7 +36,8 @@ fn row(id: &str, kind: &str, line: Option<&str>, condition: Option<&str>) -> Str
 }
 
 fn says(texts: &[&str]) -> Value {
-    let said = |text: &&str| json!({ "value": { "text": text, "uuid": "u", "ts": VISIT + 60_000.0 } });
+    let said =
+        |text: &&str| json!({ "value": { "text": text, "uuid": "u", "ts": VISIT + 60_000.0 } });
     texts.iter().map(said).collect()
 }
 
@@ -310,7 +312,12 @@ fn a_step_is_told_what_the_conditions_were_answered() {
 
 #[test]
 fn a_held_turn_and_its_end_run_each_row_and_the_step_once() {
-    let exit = row("exit", "send_message", Some("Implementation: complete"), None);
+    let exit = row(
+        "exit",
+        "send_message",
+        Some("Implementation: complete"),
+        None,
+    );
     let rows = [keep_going(), exit];
     let session = json!({ "activity": "thinking", "background": true });
     let flow = |outcome: StepOutcome| {
@@ -413,7 +420,10 @@ fn a_rows_held_move_that_does_not_happen_is_held_again() {
     assert_eq!(flow.rows_run(), [json!(["on"])]);
     assert_eq!(flow.held(), Some(held));
 
-    let flow = Flow::new(&[move_on()], &json!({ "run": [{ "fails": "It fell over" }] }));
+    let flow = Flow::new(
+        &[move_on()],
+        &json!({ "run": [{ "fails": "It fell over" }] }),
+    );
     let held = flow.hold(HeldMoveKind::Row);
     flow.end(&json!({}));
     let reports = flow.asked("report");
@@ -454,7 +464,10 @@ fn a_steps_held_move_is_made_when_the_background_work_has_ended() {
             let steps = flow.steps();
             assert_eq!(steps.len(), 1);
             assert_eq!(steps[0].released_move, Some(released));
-            assert_eq!(steps[0].agent_reply.as_deref(), Some("Stopped the gate shell."));
+            assert_eq!(
+                steps[0].agent_reply.as_deref(),
+                Some("Stopped the gate shell.")
+            );
             assert_eq!(flow.held(), is_held_again.then_some(held));
             assert_eq!(flow.workflow().results.borrow().len(), results);
         }
@@ -511,7 +524,8 @@ fn a_held_move_of_another_place_is_not_made() {
 
 #[test]
 fn a_reply_that_says_nothing_changes_runs_no_row_before_its_step() {
-    let reply = "I read the handler and its tests.\n\nNo changes needed: the route already returns 404.";
+    let reply =
+        "I read the handler and its tests.\n\nNo changes needed: the route already returns 404.";
     let replies = json!({ "reply": says(&[reply]) });
     let flow = Flow::new(&[keep_going()], &replies);
     flow.end(&json!({}));
@@ -636,7 +650,11 @@ fn a_session_that_is_back_with_nothing_new_has_no_step() {
         flow.resume();
         assert_eq!(flow.asked("reply").len(), 1);
         assert!(flow.steps().is_empty());
-        let resumes = flow.told().iter().filter(|told| *told == "resumed task").count();
+        let resumes = flow
+            .told()
+            .iter()
+            .filter(|told| *told == "resumed task")
+            .count();
         assert_eq!(resumes, rows.len());
     }
 }
@@ -675,7 +693,9 @@ fn a_session_that_is_back_is_waited_for() {
 
     // It is at its prompt, and its terminal is never quiet.
     let flow = Flow::new(&[], &replies);
-    flow.app.runner.session_resumed(resumed(SessionResumer::User));
+    flow.app
+        .runner
+        .session_resumed(resumed(SessionResumer::User));
     flow.bench.settle();
     for _ in 0..120 {
         flow.bench.tick(1_000.0);
@@ -686,7 +706,9 @@ fn a_session_that_is_back_is_waited_for() {
 
     // The task moves on meanwhile.
     let flow = Flow::new(&[], &replies);
-    flow.app.runner.session_resumed(resumed(SessionResumer::User));
+    flow.app
+        .runner
+        .session_resumed(resumed(SessionResumer::User));
     flow.bench.settle();
     flow.app.inner.inner.passes.supersede("task", false);
     flow.settle();
@@ -708,7 +730,9 @@ fn the_end_of_a_turn_goes_before_a_session_that_is_back() {
             if event == "ended" {
                 flow.app.runner.turn_ended(turn_with(&json!({})), false);
             } else {
-                flow.app.runner.session_resumed(resumed(SessionResumer::User));
+                flow.app
+                    .runner
+                    .session_resumed(resumed(SessionResumer::User));
             }
             flow.bench.settle();
         }
@@ -721,7 +745,11 @@ fn the_end_of_a_turn_goes_before_a_session_that_is_back() {
 #[test]
 fn an_attempt_of_recovery_takes_its_turn() {
     let flow = Flow::new(&[], &json!({}));
-    let attempt = || flow.app.runner.attempt_recovery("project", "task", "session");
+    let attempt = || {
+        flow.app
+            .runner
+            .attempt_recovery("project", "task", "session")
+    };
     let (over, wait) = oneshot::channel();
     *flow.workflow().attempt.borrow_mut() = Some(wait);
     attempt();
@@ -752,13 +780,18 @@ fn what_breaks_is_reported_with_its_stage() {
         reports[0][4]["stage"].clone()
     };
     let flow = Flow::new(&[], &json!({ "reply": says(&[SAID, SAID]) }));
-    flow.workflow().outcomes.borrow_mut().extend([broken(), broken()]);
+    flow.workflow()
+        .outcomes
+        .borrow_mut()
+        .extend([broken(), broken()]);
     flow.end(&json!({}));
     assert_eq!(stage(&flow), "pass");
     flow.resume();
     assert_eq!(stage(&flow), "catch_up");
     flow.workflow().attempt_fails.set(true);
-    flow.app.runner.attempt_recovery("project", "task", "session");
+    flow.app
+        .runner
+        .attempt_recovery("project", "task", "session");
     flow.settle();
     assert_eq!(stage(&flow), "recovery");
 }
@@ -794,7 +827,10 @@ fn a_workflow_is_told_of_the_task_itself_and_who_let_it_go_on() {
     flow.end(&json!({}));
     assert_eq!(flow.aimed(), [("after_step", Some(SessionResumer::User))]);
     let asked = flow.workflow().asked.take();
-    assert!(asked.contains(&json!(["step_applies", "project"])), "{asked:?}");
+    assert!(
+        asked.contains(&json!(["step_applies", "project"])),
+        "{asked:?}"
+    );
 
     for resumed_by in [SessionResumer::User, SessionResumer::Recovery] {
         let flow = Flow::new(&[], &json!({ "reply": says(&[SAID]) }));
@@ -858,7 +894,9 @@ fn a_turn_whose_end_was_told_as_held_is_still_so_when_it_is_taken_up_again() {
     assert!(flow.app.inner.inner.abandoned.has("session"));
 
     // The newer turn is judged while its background work holds it. Then it ends, and says nothing.
-    flow.app.runner.turn_held(turn_with(&json!({ "workSerial": 2 })));
+    flow.app
+        .runner
+        .turn_held(turn_with(&json!({ "workSerial": 2 })));
     flow.settle();
     assert_eq!(flow.steps().len(), 2);
     flow.told();
@@ -938,7 +976,10 @@ fn a_held_move_does_not_take_the_place_of_a_newer_one() {
     newer.target_name = Some("Merge".to_owned());
     let (workflow, held) = (flow.workflow().clone(), newer.clone());
     *flow.workflow().during_step.borrow_mut() = Some(Box::new(move || {
-        workflow.held_moves.borrow_mut().insert("task".to_owned(), held);
+        workflow
+            .held_moves
+            .borrow_mut()
+            .insert("task".to_owned(), held);
     }));
     flow.end(&json!({}));
     assert_eq!(flow.steps().len(), 1);
@@ -984,7 +1025,9 @@ fn a_task_that_moved_on_has_no_step() {
     // While the reply of a session that is back is read.
     let said = json!({ "text": SAID, "uuid": "u", "ts": VISIT + 60_000.0 });
     let flow = Flow::new(&[], &json!({ "reply": [{ "after": 10, "value": said }] }));
-    flow.app.runner.session_resumed(resumed(SessionResumer::User));
+    flow.app
+        .runner
+        .session_resumed(resumed(SessionResumer::User));
     flow.bench.settle();
     flow.bench.tick(1_500.0);
     flow.bench.settle();
@@ -996,7 +1039,12 @@ fn a_task_that_moved_on_has_no_step() {
 
 #[test]
 fn a_row_sends_its_message_while_background_work_goes_on() {
-    let exit = row("exit", "send_message", Some("Implementation: complete"), None);
+    let exit = row(
+        "exit",
+        "send_message",
+        Some("Implementation: complete"),
+        None,
+    );
     let session = json!({ "activity": "thinking", "background": true });
     let replies = json!({ "run": [{ "value": { "deliver": "Keep\ngoing" } }] });
     let flow = Flow::with_session(&[exit], &replies, &session);
@@ -1007,7 +1055,8 @@ fn a_row_sends_its_message_while_background_work_goes_on() {
 
 #[test]
 fn a_rows_held_move_to_a_column_that_is_not_there_names_none() {
-    let nowhere = "UPDATE column_automations SET config_json = '{\"targetColumn\":\"Nowhere\"}'".to_owned();
+    let nowhere =
+        "UPDATE column_automations SET config_json = '{\"targetColumn\":\"Nowhere\"}'".to_owned();
     let replies = json!({ "run": [{ "value": { "heldMove": "on" } }] });
     let flow = Flow::new(&[move_on(), nowhere], &replies);
     flow.end(&json!({}));

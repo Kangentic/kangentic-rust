@@ -117,7 +117,10 @@ fn urls_in(text: &[u16], limit: usize) -> Vec<Units> {
         let scheme = schemes.iter().find(|scheme| rest.starts_with(scheme));
         let length = scheme.map_or(0, |scheme| {
             let tail = &rest[scheme.len()..];
-            let tail = tail.iter().position(|unit| ends_url(*unit)).unwrap_or(tail.len());
+            let tail = tail
+                .iter()
+                .position(|unit| ends_url(*unit))
+                .unwrap_or(tail.len());
             if tail == 0 { 0 } else { scheme.len() + tail }
         });
         if length > 0 {
@@ -134,7 +137,10 @@ fn urls_in(text: &[u16], limit: usize) -> Vec<Units> {
 /// `text.trim()`
 fn trimmed(text: &[u16]) -> &[u16] {
     let is_space = |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(js::is_space);
-    let start = text.iter().position(|unit| !is_space(unit)).unwrap_or(text.len());
+    let start = text
+        .iter()
+        .position(|unit| !is_space(unit))
+        .unwrap_or(text.len());
     let end = text
         .iter()
         .rposition(|unit| !is_space(unit))
@@ -211,8 +217,10 @@ impl<'call> Transform<'call> {
 
     /// Whether the event's detail matches the directive's pattern.
     fn detail_matches(&self, kind: &str, payload: &Json) -> bool {
-        let (Some(detail), Some(pattern)) = (self.detail(), payload.named("pattern").and_then(Json::as_text))
-        else {
+        let (Some(detail), Some(pattern)) = (
+            self.detail(),
+            payload.named("pattern").and_then(Json::as_text),
+        ) else {
             return false;
         };
         if let Some(regex) = compile(pattern) {
@@ -254,7 +262,10 @@ impl<'call> Transform<'call> {
                 }
             }
             "extractDetailPath" => {
-                let detail = first_given(value_at_path(self.context, named("parents")), named("fields"));
+                let detail = first_given(
+                    value_at_path(self.context, named("parents")),
+                    named("fields"),
+                );
                 self.set_once("detail", detail);
             }
             "captureHookContext" => self.capture_context(),
@@ -296,7 +307,9 @@ impl<'call> Transform<'call> {
                     self.suppressed = true;
                 }
             }
-            "appendBackgroundLaunch" => self.append_background_call("background_shell_start", payload),
+            "appendBackgroundLaunch" => {
+                self.append_background_call("background_shell_start", payload)
+            }
             "appendBackgroundStop" => self.append_background_call("background_shell_end", payload),
             "appendBackgroundHold" => self.append_background_hold(payload),
             "dropWhenFieldsDiffer" => {
@@ -314,19 +327,25 @@ impl<'call> Transform<'call> {
                 if is_wait_kind(named("kind")) {
                     self.assign("waitKind", named("kind"));
                 } else {
-                    (self.log_error)(&format!("invalid setWaitKind kind: {}", shown(named("kind"))));
+                    (self.log_error)(&format!(
+                        "invalid setWaitKind kind: {}",
+                        shown(named("kind"))
+                    ));
                 }
             }
             "setWaitKindWhen" => {
                 if !is_wait_kind(named("to")) {
-                    (self.log_error)(&format!("invalid setWaitKindWhen kind: {}", shown(named("to"))));
+                    (self.log_error)(&format!(
+                        "invalid setWaitKindWhen kind: {}",
+                        shown(named("to"))
+                    ));
                     return;
                 }
-                let value =
-                    given(value_at_path(self.context, named("path"))).filter(|value| !value.is_object());
-                if value
-                    .is_some_and(|value| named("equals").and_then(Json::as_text) == Some(&value.to_text()))
-                {
+                let value = given(value_at_path(self.context, named("path")))
+                    .filter(|value| !value.is_object());
+                if value.is_some_and(|value| {
+                    named("equals").and_then(Json::as_text) == Some(&value.to_text())
+                }) {
                     self.assign("waitKind", named("to"));
                 }
             }
@@ -389,7 +408,10 @@ impl<'call> Transform<'call> {
         let fields = fields.and_then(Json::as_list).unwrap_or_default();
         let mut picked = Members::new();
         for field in fields.iter().filter_map(Json::as_text) {
-            if let Some(text) = self.context.and_then(|context| context.get(field)?.as_text()) {
+            if let Some(text) = self
+                .context
+                .and_then(|context| context.get(field)?.as_text())
+            {
                 picked.insert(field.to_vec(), first(text, FIELD_CAP).into());
             }
         }
@@ -451,9 +473,12 @@ impl<'call> Transform<'call> {
         if self.event.named("detail").is_some() {
             return;
         }
-        let field = payload.named("field").filter(|field| field.as_text().is_some());
+        let field = payload
+            .named("field")
+            .filter(|field| field.as_text().is_some());
         let pattern = payload.named("pattern").and_then(Json::as_text);
-        let (Some(value), Some(pattern)) = (self.field(field).and_then(Json::as_text), pattern) else {
+        let (Some(value), Some(pattern)) = (self.field(field).and_then(Json::as_text), pattern)
+        else {
             return;
         };
         let Some(regex) = compile(pattern) else {
@@ -512,13 +537,20 @@ impl<'call> Transform<'call> {
     /// One program writes the tool's start and the wait, in order. A CLI that runs its hooks side by side could
     /// otherwise land the wait first.
     fn append_permission_wait(&mut self, payload: &Json) {
-        let tool = payload.named("tool").filter(|tool| tool.as_text().is_some());
+        let tool = payload
+            .named("tool")
+            .filter(|tool| tool.as_text().is_some());
         let (Some(tool), true) = (tool, is_wait_kind(payload.named("waitKind"))) else {
             let payload = payload.stringify();
-            (self.log_error)(&format!("invalid appendPermissionWaitForTool payload: {payload}"));
+            (self.log_error)(&format!(
+                "invalid appendPermissionWaitForTool payload: {payload}"
+            ));
             return;
         };
-        if !same(value_at_path(self.context, payload.named("toolPath")), Some(tool)) {
+        if !same(
+            value_at_path(self.context, payload.named("toolPath")),
+            Some(tool),
+        ) {
             return;
         }
         let mut event = self.beside("idle");
@@ -547,10 +579,13 @@ impl<'call> Transform<'call> {
                 return;
             }
         }
-        let text = given(value_at_path(self.context, named("responsePath"))).map(|response| match response {
-            Json::Text(text) => text.clone(),
-            other => units(&other.stringify()),
-        });
+        let text =
+            given(value_at_path(self.context, named("responsePath"))).map(
+                |response| match response {
+                    Json::Text(text) => text.clone(),
+                    other => units(&other.stringify()),
+                },
+            );
         // An answer names what it published first, and can go on to name other things.
         let limit = match named("limit") {
             Some(Json::Number(limit)) if *limit > 0.0 && limit.fract() == 0.0 => {
@@ -565,8 +600,10 @@ impl<'call> Transform<'call> {
             self.event.set("urlsMissing", true);
             return;
         }
-        self.event
-            .set("urls", Json::List(urls.into_iter().map(Json::Text).collect()));
+        self.event.set(
+            "urls",
+            Json::List(urls.into_iter().map(Json::Text).collect()),
+        );
         let title = value_at_path(self.context, named("titlePath")).and_then(Json::as_text);
         if let Some(title) = title.map(trimmed).filter(|title| !title.is_empty()) {
             self.event.set("urlsTitle", first(title, URL_TITLE_CAP));

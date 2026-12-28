@@ -16,7 +16,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::error_reporting::ErrorReporting;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ReportLevel};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ReportLevel,
+};
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_analytics::analytics::run_uptime::AtomicWriteJson;
 use kangentic_database::SystemStamps;
@@ -66,9 +68,11 @@ pub fn classify_task_across_open_projects<'a>(
         {
             return Ok(CensusTaskStanding::Terminal);
         }
-        let column = SwimlaneRepository::new(database, &SystemStamps).get_by_id(&task.swimlane_id)?;
+        let column =
+            SwimlaneRepository::new(database, &SystemStamps).get_by_id(&task.swimlane_id)?;
         let role = column.and_then(|column| column.role);
-        let is_terminal = role.is_some_and(|role| role == SwimlaneRole::Todo || role == SwimlaneRole::Done);
+        let is_terminal =
+            role.is_some_and(|role| role == SwimlaneRole::Todo || role == SwimlaneRole::Done);
         return Ok(if is_terminal {
             CensusTaskStanding::Terminal
         } else {
@@ -156,7 +160,9 @@ const BESIDE_SESSION_SPLIT: [(&str, PartOf); 6] = [
     ("earlier_unlabeled", |tagged| tagged.earlier_unlabeled),
     ("parent_gone", |tagged| tagged.parent_gone),
     ("parent_gone_repeated", |tagged| tagged.parent_gone_repeated),
-    ("parent_gone_unlabeled", |tagged| tagged.parent_gone_unlabeled),
+    ("parent_gone_unlabeled", |tagged| {
+        tagged.parent_gone_unlabeled
+    }),
 ];
 
 const fn group_of(standing: CensusTaskStanding, has_live_session: bool) -> CensusGroup {
@@ -173,7 +179,12 @@ pub fn groups_of<E>(
     census: &HostMemoryCensus,
     classify: impl Fn(&str) -> Result<CensusTaskStanding, E>,
 ) -> Result<Vec<CensusGroup>, E> {
-    let group = |tagged: &CensusTaggedSum| Ok(group_of(classify(&tagged.task_id)?, tagged.has_live_session));
+    let group = |tagged: &CensusTaggedSum| {
+        Ok(group_of(
+            classify(&tagged.task_id)?,
+            tagged.has_live_session,
+        ))
+    };
     census.tagged.iter().map(group).collect()
 }
 
@@ -193,10 +204,16 @@ pub fn bucket_census(census: &HostMemoryCensus, groups: &[CensusGroup]) -> Tags 
         if census.failed { "failed" } else { "ok" }.to_owned(),
     );
     let mut add = |name: &str, sum: CensusSum| {
-        #[expect(clippy::cast_precision_loss, reason = "a computer has far under 2^53 bytes")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a computer has far under 2^53 bytes"
+        )]
         let bytes = sum.bytes as f64;
         tags.insert(format!("{name}_gb"), bucket_census_bytes(bytes).to_owned());
-        tags.insert(format!("{name}_count"), bucket_census_count(sum.count).to_owned());
+        tags.insert(
+            format!("{name}_count"),
+            bucket_census_count(sum.count).to_owned(),
+        );
     };
     for group in CensusGroup::ALL {
         let of_tasks = tagged()
@@ -240,14 +257,19 @@ pub fn census_line(tags: &Tags) -> String {
         let name = group.as_str();
         parts.push(entry(name, name));
         if group == CensusGroup::MidBoardBesideSession {
-            parts.extend(BESIDE_SESSION_SPLIT.map(|(part, _)| entry(part, &format!("{name}_{part}"))));
+            parts.extend(
+                BESIDE_SESSION_SPLIT.map(|(part, _)| entry(part, &format!("{name}_{part}"))),
+            );
         }
     }
     parts.push(format!("unmeasured {}", word("unmeasured_count")));
     parts.join(", ")
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a computer has far under 2^53 bytes")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a computer has far under 2^53 bytes"
+)]
 fn megabytes(bytes: u64) -> f64 {
     js::round(bytes as f64 / BYTES_PER_MB)
 }
@@ -271,7 +293,9 @@ fn detail_text(row: &CensusDetail) -> String {
 #[must_use]
 pub fn census_detail_lines(census: &HostMemoryCensus, groups: &[CensusGroup]) -> Vec<String> {
     let rows = groups.iter().zip(&census.tagged);
-    let mut rows: Vec<_> = rows.filter(|(_, tagged)| !tagged.detail.is_empty()).collect();
+    let mut rows: Vec<_> = rows
+        .filter(|(_, tagged)| !tagged.detail.is_empty())
+        .collect();
     rows.sort_by(|(group, sum), (other_group, other_sum)| {
         group.cmp(other_group).then(other_sum.bytes.cmp(&sum.bytes))
     });
@@ -282,7 +306,11 @@ pub fn census_detail_lines(census: &HostMemoryCensus, groups: &[CensusGroup]) ->
             js::first_units(&sum.task_id, 8),
             megabytes(sum.bytes),
             sum.count,
-            sum.detail.iter().map(detail_text).collect::<Vec<_>>().join(", "),
+            sum.detail
+                .iter()
+                .map(detail_text)
+                .collect::<Vec<_>>()
+                .join(", "),
         )
     };
     rows.into_iter().map(line).collect()
@@ -338,9 +366,9 @@ impl HostMemoryCensusSendRecord {
                 at_ms: self.read(),
             };
         }
-        last_sent
-            .at_ms
-            .is_none_or(|at_ms| at_ms > now_ms || now_ms - at_ms >= HOST_MEMORY_CENSUS_SEND_INTERVAL_MS)
+        last_sent.at_ms.is_none_or(|at_ms| {
+            at_ms > now_ms || now_ms - at_ms >= HOST_MEMORY_CENSUS_SEND_INTERVAL_MS
+        })
     }
 
     /// Holds for this run even when the file cannot be written.
@@ -374,7 +402,10 @@ impl ReportedCensus {
     #[must_use]
     pub fn new(reporting: ErrorReporting) -> Self {
         let failures = ChokepointReporter::new("host_memory_census", Arc::new(reporting.clone()));
-        Self { reporting, failures }
+        Self {
+            reporting,
+            failures,
+        }
     }
 }
 
@@ -399,7 +430,10 @@ impl CensusReports for ReportedCensus {
 
 /// Asks the terminals' process for a census, and waits no longer than the time given.
 pub type HostMemoryCensusRequester = Arc<
-    dyn Fn(HostMemoryCensusRequest, Duration) -> BoxFuture<'static, Result<HostMemoryCensus, Caught>>
+    dyn Fn(
+            HostMemoryCensusRequest,
+            Duration,
+        ) -> BoxFuture<'static, Result<HostMemoryCensus, Caught>>
         + Send
         + Sync,
 >;

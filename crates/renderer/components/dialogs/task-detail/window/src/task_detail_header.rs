@@ -10,9 +10,9 @@ use kangentic_shared_domain::git::task_git_base;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::is_live_session_status;
 use kangentic_shared_types::{
-    AgentCommand, BoardConfigGetShortcutsResultItem, BrowserCrashKind, GitActionStep, GitActionTarget,
-    GitResolveRefResultOkKind, OrUnknown, PRLinkStatus, PRMergeReadiness, PRState, Swimlane, Task,
-    TaskResolvePrResult, TaskUpdateFromBaseInput, TaskUpdateFromBaseResult,
+    AgentCommand, BoardConfigGetShortcutsResultItem, BrowserCrashKind, GitActionStep,
+    GitActionTarget, GitResolveRefResultOkKind, OrUnknown, PRLinkStatus, PRMergeReadiness, PRState,
+    Swimlane, Task, TaskResolvePrResult, TaskUpdateFromBaseInput, TaskUpdateFromBaseResult,
     TaskUpdateFromBaseResultFixedBaseBaseKind,
 };
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
@@ -38,10 +38,11 @@ use kangentic_ui_hooks::pr_state::pr_state_presentation;
 use kangentic_ui_hooks::reactive::{Live, use_followed, use_live, use_store};
 use kangentic_ui_hooks::use_base_ref_kind::{short_ref_label, use_base_ref_kind};
 use kangentic_ui_kit::icon::{
-    ALIGN_LEFT, ARCHIVE, ARROW_DOWN, ARROW_RIGHT_LEFT, CHECK, CHEVRON_LEFT, CHEVRON_RIGHT, CIRCLE_PAUSE,
-    CIRCLE_PLAY, CIRCLE_STOP, CLOCK, COPY, FEATHER, FOLDER_GIT, FOLDER_GIT_2, GIT_COMPARE, GIT_PULL_REQUEST,
-    GLOBE, INBOX, LOADER_CIRCLE, MESSAGE_SQUARE, PENCIL, PICTURE_IN_PICTURE_2, REFRESH_CW, SEARCH,
-    SQUARE_CHEVRON_RIGHT, TERMINAL, TRASH_2, WALLPAPER, WORKFLOW, X,
+    ALIGN_LEFT, ARCHIVE, ARROW_DOWN, ARROW_RIGHT_LEFT, CHECK, CHEVRON_LEFT, CHEVRON_RIGHT,
+    CIRCLE_PAUSE, CIRCLE_PLAY, CIRCLE_STOP, CLOCK, COPY, FEATHER, FOLDER_GIT, FOLDER_GIT_2,
+    GIT_COMPARE, GIT_PULL_REQUEST, GLOBE, INBOX, LOADER_CIRCLE, MESSAGE_SQUARE, PENCIL,
+    PICTURE_IN_PICTURE_2, REFRESH_CW, SEARCH, SQUARE_CHEVRON_RIGHT, TERMINAL, TRASH_2, WALLPAPER,
+    WORKFLOW, X,
 };
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_pop_out::pop_out_window_controls::PopOutWindowControls;
@@ -194,7 +195,11 @@ impl TaskDetailHeaderProps {
 
     /// Whether there is a folder to open. An empty path is none.
     fn has_folder(&self) -> bool {
-        has_worktree(&self.task) || self.project_path.as_ref().is_some_and(|path| !path.is_empty())
+        has_worktree(&self.task)
+            || self
+                .project_path
+                .as_ref()
+                .is_some_and(|path| !path.is_empty())
     }
 
     /// The part of the header that opens the workflow.
@@ -451,7 +456,11 @@ fn WindowControls(
 /// The button of the saved prompts, with its menu. The header holds `open`, so a menu that was open is open again
 /// when the button comes back.
 #[component]
-fn PromptsPill(project_path: Option<String>, open: Signal<bool>, onpick: EventHandler<String>) -> Element {
+fn PromptsPill(
+    project_path: Option<String>,
+    open: Signal<bool>,
+    onpick: EventHandler<String>,
+) -> Element {
     let app = use_task_detail_app();
     let mut open = open;
     let anchor = use_element_ref();
@@ -462,7 +471,8 @@ fn PromptsPill(project_path: Option<String>, open: Signal<bool>, onpick: EventHa
         move |refocus_trigger: bool| {
             open.set(false);
             let button = anchor.get().filter(|_| refocus_trigger);
-            let button = button.and_then(|anchor| page::all_in(&anchor, "button").into_iter().next());
+            let button =
+                button.and_then(|anchor| page::all_in(&anchor, "button").into_iter().next());
             if let Some(button) = button {
                 page::focus(&button);
             }
@@ -527,7 +537,8 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
             }
         }
     });
-    let conversation_available = use_conversation_available(&app, &task.id, &host.project_id, &session);
+    let conversation_available =
+        use_conversation_available(&app, &task.id, &host.project_id, &session);
     let find = use_followed(
         {
             let finds = app.finds.clone();
@@ -626,7 +637,10 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
     for shortcut in &props.shortcuts {
         offer(true, &shortcut_pill_id(shortcut), 10);
     }
-    let labels = props.shortcuts.iter().map(|shortcut| shortcut.label.clone());
+    let labels = props
+        .shortcuts
+        .iter()
+        .map(|shortcut| shortcut.label.clone());
     let hidden = use_header_pill_overflow(&refs, &pills, labels.collect(), false);
     let shows = |id: &str| !hidden.contains(id) && pills.iter().any(|pill| pill.id == id);
 
@@ -634,7 +648,13 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
     let folder = props.folder().map(str::to_owned);
     let open_conversation = {
         let (app, task_id) = (app.clone(), task.id.clone());
-        move |_: MouseEvent| drop(open_task_conversation(&app, &task_id, project_id.as_deref()))
+        move |_: MouseEvent| {
+            drop(open_task_conversation(
+                &app,
+                &task_id,
+                project_id.as_deref(),
+            ))
+        }
     };
     let title = task.title.clone();
     let (is_archived, is_isolated) = (props.is_archived, props.is_isolated);
@@ -998,7 +1018,8 @@ fn updated_toast(answer: Result<TaskUpdateFromBaseResult, CaughtError>) -> NewTo
                 ),
                 TaskUpdateFromBaseResultFixedBaseBaseKind::Commit => t!(
                     "The base is the commit {baseLabel}, which does not move.",
-                    baseLabel = short_ref_label(&base_branch, Some(GitResolveRefResultOkKind::Commit))
+                    baseLabel =
+                        short_ref_label(&base_branch, Some(GitResolveRefResultOkKind::Commit))
                 ),
             };
             (ToastVariant::Info, t!("Nothing to pull"), message)
@@ -1029,7 +1050,10 @@ fn updated_toast(answer: Result<TaskUpdateFromBaseResult, CaughtError>) -> NewTo
             t!("Can't pull from {baseBranch}", baseBranch = base_branch),
             t!("The worktree has uncommitted changes."),
         ),
-        Ok(TaskUpdateFromBaseResult::FetchFailed { base_branch, reason }) => {
+        Ok(TaskUpdateFromBaseResult::FetchFailed {
+            base_branch,
+            reason,
+        }) => {
             // A line of git's own.
             let reason = js::trim(reason.split('\n').next().unwrap_or_default());
             let message = if reason.is_empty() {
@@ -1048,7 +1072,9 @@ fn updated_toast(answer: Result<TaskUpdateFromBaseResult, CaughtError>) -> NewTo
                 baseBranch = base_branch
             ),
         ),
-        Err(error) => return failed_toast(ToastVariant::Warning, t!("Couldn't pull"), &error, None),
+        Err(error) => {
+            return failed_toast(ToastVariant::Warning, t!("Couldn't pull"), &error, None);
+        }
     };
     NewToast::timed(variant, title, message)
 }
@@ -1067,7 +1093,10 @@ fn failed_toast(
 }
 
 /// How looking for the task's pull request ended.
-fn resolved_toast(answer: Result<TaskResolvePrResult, CaughtError>, branch: Option<&str>) -> NewToast {
+fn resolved_toast(
+    answer: Result<TaskResolvePrResult, CaughtError>,
+    branch: Option<&str>,
+) -> NewToast {
     let result = match answer {
         Ok(result) => result,
         Err(error) => {
@@ -1077,7 +1106,10 @@ fn resolved_toast(answer: Result<TaskResolvePrResult, CaughtError>, branch: Opti
         }
     };
     // What the core says names the reason, and is shown as it is.
-    let given = result.message.as_deref().filter(|message| !message.is_empty());
+    let given = result
+        .message
+        .as_deref()
+        .filter(|message| !message.is_empty());
     let given = given.map(as_sentence);
     match result.reason {
         PRLinkStatus::ResolverUnavailable => {
@@ -1141,13 +1173,17 @@ fn TaskDetailKebabItems(
     let mut shows_moves = use_signal(|| false);
     let mut shows_commands = use_signal(|| false);
     let opener = use_outside().use_link_opener(Some(&task.id));
-    let (linking, updating) = (use_hook(Live::<bool>::default), use_hook(Live::<bool>::default));
+    let (linking, updating) = (
+        use_hook(Live::<bool>::default),
+        use_hook(Live::<bool>::default),
+    );
     let (is_linking, is_updating) = (use_live(&linking), use_live(&updating));
 
     let in_worktree = has_worktree(&task);
     let base = task.base_branch.clone().unwrap_or_default();
     let base_is_known = in_worktree && !js::trim(&base).is_empty();
-    let base_kind = use_base_ref_kind(&base, project_id.as_deref(), base_is_known).map(|base| base.kind);
+    let base_kind =
+        use_base_ref_kind(&base, project_id.as_deref(), base_is_known).map(|base| base.kind);
     let short_base = short_ref_label(&base, base_kind);
     // A tag and a commit stay where they are, so there is nothing to pull.
     let fixed_base_reason = match base_kind {
@@ -1185,7 +1221,10 @@ fn TaskDetailKebabItems(
     let git_is_pulling = git.busy == Some(GitActionStep::Pull);
     let is_active = header.is_session_active;
     let folder = header.folder().map(str::to_owned);
-    let branch = task.branch_name.clone().or_else(|| task.pushed_branch.clone());
+    let branch = task
+        .branch_name
+        .clone()
+        .or_else(|| task.pushed_branch.clone());
     rsx! {
         KebabMenuItem {
             icon: item_icon(PENCIL),
@@ -1459,11 +1498,17 @@ fn TaskDetailKebabItems(
 
 /// The saved prompts, as an item with a list beside it.
 #[component]
-fn PromptsItem(project_path: Option<String>, onpick: Callback<String>, onclose: Callback<()>) -> Element {
-    use_task_detail_app().elsewhere.prompts_flyout(PromptsFlyout {
-        project_path,
-        onpick,
-        onclose,
-        test_id_prefix: "kebab",
-    })
+fn PromptsItem(
+    project_path: Option<String>,
+    onpick: Callback<String>,
+    onclose: Callback<()>,
+) -> Element {
+    use_task_detail_app()
+        .elsewhere
+        .prompts_flyout(PromptsFlyout {
+            project_path,
+            onpick,
+            onclose,
+            test_id_prefix: "kebab",
+        })
 }

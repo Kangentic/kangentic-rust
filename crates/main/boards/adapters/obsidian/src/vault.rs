@@ -253,7 +253,11 @@ fn is_within(vault_path: &str, folder: &str) -> bool {
 
 /// `readVaultSnapshot`. `scope` is the folder whose notes are wanted. A folder or a note that cannot be read
 /// is passed over.
-pub(super) fn read_snapshot(files: &dyn VaultFiles, vault_root: &Path, scope: &Path) -> VaultSnapshot {
+pub(super) fn read_snapshot(
+    files: &dyn VaultFiles,
+    vault_root: &Path,
+    scope: &Path,
+) -> VaultSnapshot {
     let templates = templates_folder(files, vault_root);
     let scope: Vec<_> = scope
         .strip_prefix(vault_root)

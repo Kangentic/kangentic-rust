@@ -22,7 +22,10 @@ const CHROME_PX: i32 = 18;
 /// The height of a field whose text needs `scroll_height`.
 #[must_use]
 pub fn field_height(scroll_height: i32) -> i32 {
-    (scroll_height + 2).clamp(MIN_ROWS * LINE_PX + CHROME_PX, MAX_ROWS * LINE_PX + CHROME_PX)
+    (scroll_height + 2).clamp(
+        MIN_ROWS * LINE_PX + CHROME_PX,
+        MAX_ROWS * LINE_PX + CHROME_PX,
+    )
 }
 
 /// Makes the field as high as its text, until the person drags it to a height of their own.
@@ -31,7 +34,9 @@ fn use_own_height(field: &ElementRef, value: &str) {
     let sized_by_user = use_hook(|| Rc::new(Cell::new(false)));
     let field = field.clone();
     use_effect_on(value.to_owned(), move |_| {
-        let field = field.get().and_then(|field| field.dyn_into::<HtmlElement>().ok());
+        let field = field
+            .get()
+            .and_then(|field| field.dyn_into::<HtmlElement>().ok());
         let Some(field) = field.filter(|_| !sized_by_user.get()) else {
             return;
         };

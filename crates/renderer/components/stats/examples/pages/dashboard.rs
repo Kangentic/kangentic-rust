@@ -2,8 +2,8 @@
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    OrUnknown, Project, Session, SessionUsage, UsageCustomWindow, UsageDashboardStats, UsageDayDrill,
-    UsageStatsScopeKind, UsageTimePeriod,
+    OrUnknown, Project, Session, SessionUsage, UsageCustomWindow, UsageDashboardStats,
+    UsageDayDrill, UsageStatsScopeKind, UsageTimePeriod,
 };
 use kangentic_ui_settings_panel::app::StatsAccountsApp;
 use kangentic_ui_stores::Shared;
@@ -62,7 +62,8 @@ impl DashboardCase {
         app.sessions.set(|state| {
             state.sessions = Shared::new(self.sessions.into_iter().map(Shared::from).collect());
             let usage = self.session_usage.into_iter();
-            state.session_usage = Shared::new(usage.map(|(id, usage)| (id, Shared::from(usage))).collect());
+            state.session_usage =
+                Shared::new(usage.map(|(id, usage)| (id, Shared::from(usage))).collect());
         });
     }
 }

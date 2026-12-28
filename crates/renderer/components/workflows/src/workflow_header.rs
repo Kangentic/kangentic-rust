@@ -3,7 +3,9 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::workflows::refusals;
-use kangentic_shared_domain::workflows::{ResumeTipSubject, resume_tip_subject, workflow_shown_state};
+use kangentic_shared_domain::workflows::{
+    ResumeTipSubject, resume_tip_subject, workflow_shown_state,
+};
 use kangentic_shared_types::{PopOutWorkflowsParams, WorkflowState, WorkflowSummary};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};

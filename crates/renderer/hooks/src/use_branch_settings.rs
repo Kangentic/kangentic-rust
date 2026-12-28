@@ -17,7 +17,8 @@ use kangentic_ui_stores::Subscription;
 use kangentic_ui_utils_board::git_branches::GitBranches;
 use kangentic_ui_utils_text::project_probe::ProjectProbes;
 use kangentic_ui_utils_text::worktree_placement::{
-    BranchHintInput, HintPart, WorktreeBlocker, WorktreeProbe, compute_branch_hint, resolve_worktree_blocker,
+    BranchHintInput, HintPart, WorktreeBlocker, WorktreeProbe, compute_branch_hint,
+    resolve_worktree_blocker,
 };
 
 use crate::reactive::{Effect, Live, use_live};
@@ -119,12 +120,12 @@ fn branch_name_error(
     }
     match base_ref.filter(|_| runs_in_project_folder)?.kind {
         GitResolveRefResultOkKind::Branch => None,
-        GitResolveRefResultOkKind::Tag => {
-            Some(msg!("Name a branch to start from a tag in the project folder"))
-        }
-        GitResolveRefResultOkKind::Commit => {
-            Some(msg!("Name a branch to start from a commit in the project folder"))
-        }
+        GitResolveRefResultOkKind::Tag => Some(msg!(
+            "Name a branch to start from a tag in the project folder"
+        )),
+        GitResolveRefResultOkKind::Commit => Some(msg!(
+            "Name a branch to start from a commit in the project folder"
+        )),
     }
 }
 
@@ -186,14 +187,17 @@ impl BranchSettings {
         let base_branch = js::trim(&choice.base_branch);
         let branch_name = js::trim(&choice.custom_branch_name);
         let effective_worktree = task_uses_worktree(options.worktrees_enabled, choice.use_worktree);
-        let effective_base_branch = first_non_empty(&[base_branch, &options.default_base_branch, "main"]);
+        let effective_base_branch =
+            first_non_empty(&[base_branch, &options.default_base_branch, "main"]);
         let probe = form.probe.as_deref();
-        let blocker = resolve_worktree_blocker(probe.map(WorktreeProbe::from), options.remote_agent);
+        let blocker =
+            resolve_worktree_blocker(probe.map(WorktreeProbe::from), options.remote_agent);
         let branch_exists = !branch_name.is_empty() && form.known_branches.contains(branch_name);
-        let base_ref =
-            self.0
-                .base_ref
-                .draw(&choice.base_branch, options.project_id.as_deref(), options.active);
+        let base_ref = self.0.base_ref.draw(
+            &choice.base_branch,
+            options.project_id.as_deref(),
+            options.active,
+        );
         let in_worktree = effective_worktree && blocker.is_none();
         let branch_placeholder = if in_worktree {
             let slug = slugify(js::trim(&options.title), SLUG_LENGTH);
@@ -267,7 +271,10 @@ impl BranchSettings {
 
 /// The state of a Branch row: `useBranchSettings`. `initial` counts when it is drawn the first time.
 #[must_use]
-pub fn use_branch_settings(initial: BranchChoice, options: &BranchSettingsOptions) -> BranchSettingsState {
+pub fn use_branch_settings(
+    initial: BranchChoice,
+    options: &BranchSettingsOptions,
+) -> BranchSettingsState {
     let page = use_context::<BranchSettingsPage>();
     let settings = use_hook(|| BranchSettings::new(page, initial));
     let _ = use_live(&settings.0.form);

@@ -117,6 +117,9 @@ mod tests {
     fn a_change_holds_the_groups_of_its_path() {
         let patch = |path, value: Value| Value::Object(change(path, value).0);
         assert_eq!(patch("theme", json!("night")), json!({ "theme": "night" }));
-        assert_eq!(patch("a.b.c", json!(1)), json!({ "a": { "b": { "c": 1 } } }));
+        assert_eq!(
+            patch("a.b.c", json!(1)),
+            json!({ "a": { "b": { "c": 1 } } })
+        );
     }
 }

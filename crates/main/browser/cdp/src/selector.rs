@@ -44,7 +44,10 @@ pub enum SelectorMatch {
     Only,
 }
 
-#[expect(clippy::expect_used, reason = "the patterns are constants a test compiles")]
+#[expect(
+    clippy::expect_used,
+    reason = "the patterns are constants a test compiles"
+)]
 fn pattern(text: &str) -> Regex {
     Regex::new(text).expect("a valid pattern")
 }
@@ -59,7 +62,8 @@ fn prefixed(prefix: &str) -> Regex {
 static TEXT: LazyLock<Regex> = LazyLock::new(|| prefixed("text"));
 static TEXT_CONTAINS: LazyLock<Regex> = LazyLock::new(|| prefixed(r"text\*"));
 static ARIA: LazyLock<Regex> = LazyLock::new(|| prefixed("aria"));
-static HAS_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern(r#":has-text\((?:"([^"]*)"|'([^']*)')\)"#));
+static HAS_TEXT: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r#":has-text\((?:"([^"]*)"|'([^']*)')\)"#));
 
 /// Reads a selector.
 #[must_use]
@@ -130,8 +134,7 @@ fn literal(text: &str) -> String {
 const CANDIDATE_POOL: &str = r#"button, a, input, textarea, select, label, summary, [role], [aria-label], [aria-labelledby], [contenteditable="true"]"#;
 
 /// The elements whose name is their own text, by the WAI-ARIA rules.
-const ARIA_NAMED_BY_TEXT: &str =
-    r#"button, a, [role="button"], [role="link"], [role="menuitem"], [role="tab"], h1, h2, h3, h4, h5, h6"#;
+const ARIA_NAMED_BY_TEXT: &str = r#"button, a, [role="button"], [role="link"], [role="menuitem"], [role="tab"], h1, h2, h3, h4, h5, h6"#;
 
 /// The `document.querySelectorAll(...)` a text match walks.
 fn text_candidates(spec: &SelectorSpec) -> String {

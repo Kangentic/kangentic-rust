@@ -36,7 +36,9 @@ impl RecognizerError {
     /// The addon's text: the config it was given, as indented JSON.
     fn refused(kind: &str, config: &impl Serialize) -> Self {
         let config = serde_json::to_string_pretty(config).unwrap_or_default();
-        Self::Refused(format!("Failed to create {kind} recognizer. Config:\n{config}"))
+        Self::Refused(format!(
+            "Failed to create {kind} recognizer. Config:\n{config}"
+        ))
     }
 }
 
@@ -47,7 +49,10 @@ pub struct UnreadableResult(#[from] pub serde_json::Error);
 
 /// Loads models.
 pub trait SpeechLibrary: Send + Sync {
-    fn online_recognizer(&self, config: &OnlineConfig) -> Result<Box<dyn OnlineRecognizer>, RecognizerError>;
+    fn online_recognizer(
+        &self,
+        config: &OnlineConfig,
+    ) -> Result<Box<dyn OnlineRecognizer>, RecognizerError>;
     fn offline_recognizer(
         &self,
         config: &OfflineConfig,
@@ -72,7 +77,8 @@ pub trait OnlineStream: Send {
 /// A loaded model that reads a whole clip.
 pub trait OfflineRecognizer: Send + Sync {
     /// Decodes one clip. `options` are set on its stream first. Blocks until the text is there.
-    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> Result<String, UnreadableResult>;
+    fn decode(&self, options: &[(&str, &str)], samples: &[f32])
+    -> Result<String, UnreadableResult>;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

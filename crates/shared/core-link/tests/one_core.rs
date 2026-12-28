@@ -8,7 +8,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use common::{Core, DataFolder, PATIENCE, asked_to, soon, this_program_again};
-use kangentic_core_link::{LinkError, Request, Role, Services, Window, claim, find_or_start, start_detached};
+use kangentic_core_link::{
+    LinkError, Request, Role, Services, Window, claim, find_or_start, start_detached,
+};
 use kangentic_run_guard::RunGuard;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
@@ -83,7 +85,10 @@ async fn one_that_never_answers_ends_the_wait_in_time() {
     let silent = find_or_start(&guard, Role::Core, wait, || panic!("one is there"))
         .await
         .err();
-    assert!(matches!(silent, Some(LinkError::ConnectionLost)), "{silent:?}");
+    assert!(
+        matches!(silent, Some(LinkError::ConnectionLost)),
+        "{silent:?}"
+    );
     // It gives up on its own after 10 seconds.
     assert!(started.elapsed() < Duration::from_secs(8));
 }
@@ -132,7 +137,9 @@ async fn windows_that_start_together_end_up_on_one_core() {
                     starts.fetch_add(1, Ordering::Relaxed);
                     start_core()
                 };
-                find_or_start(&guard, Role::Core, PATIENCE, start).await.unwrap()
+                find_or_start(&guard, Role::Core, PATIENCE, start)
+                    .await
+                    .unwrap()
             })
         })
         .collect();
@@ -140,12 +147,20 @@ async fn windows_that_start_together_end_up_on_one_core() {
     for window in opening {
         windows.push(soon(window).await.unwrap());
     }
-    assert!(windows.iter().all(|window| window.run() == windows[0].run()));
+    assert!(
+        windows
+            .iter()
+            .all(|window| window.run() == windows[0].run())
+    );
     // One that was slow to start can find the first already ended, and is a core then. End that too.
     let started = starts.load(Ordering::Relaxed);
     assert!(started >= 1);
     soon(async {
-        while std::fs::read_dir(folder.path().join("ended")).unwrap().count() < started {
+        while std::fs::read_dir(folder.path().join("ended"))
+            .unwrap()
+            .count()
+            < started
+        {
             if let Ok(window) = Window::connect(&guard, Role::Core).await {
                 let _ = window.request(&End { crash: false }).await;
             }
@@ -168,7 +183,10 @@ async fn a_core_goes_on_when_the_window_that_started_it_crashes() {
 
     let started = std::fs::read_to_string(folder.path().join("core-pid")).unwrap();
     let window = Window::connect(&guard, Role::Core).await.unwrap();
-    assert_eq!(window.request(&WhoAreYou).await.unwrap().to_string(), started);
+    assert_eq!(
+        window.request(&WhoAreYou).await.unwrap().to_string(),
+        started
+    );
     let _ = window.request(&End { crash: false }).await;
     soon(window.lost()).await;
 }
@@ -177,7 +195,9 @@ async fn a_core_goes_on_when_the_window_that_started_it_crashes() {
 // runs-here: starts only this test program again, as a core that a request or its own deadline ends
 #[tokio::test]
 async fn again() {
-    let Some((task, folder)) = asked_to() else { return };
+    let Some((task, folder)) = asked_to() else {
+        return;
+    };
     let guard = RunGuard::new(&folder).unwrap();
     match task.as_str() {
         "core" => {

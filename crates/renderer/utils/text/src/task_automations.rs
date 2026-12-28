@@ -56,17 +56,18 @@ pub async fn toggle_task_automations(
 ) -> bool {
     let pause = !task.automations_disabled;
     let open_project_id = context.windows.current_project_id();
-    let written = match project_id.filter(|project_id| Some(*project_id) != open_project_id.as_deref()) {
-        None => context.writes.update_on_board(&task.id, pause).await,
-        Some(project_id) => {
-            let written = context
-                .writes
-                .update_in_project(&task.id, pause, project_id)
-                .await;
-            context.writes.resync_board(project_id);
-            written
-        }
-    };
+    let written =
+        match project_id.filter(|project_id| Some(*project_id) != open_project_id.as_deref()) {
+            None => context.writes.update_on_board(&task.id, pause).await,
+            Some(project_id) => {
+                let written = context
+                    .writes
+                    .update_in_project(&task.id, pause, project_id)
+                    .await;
+                context.writes.resync_board(project_id);
+                written
+            }
+        };
     let Err(error) = written else {
         return true;
     };
@@ -93,7 +94,9 @@ pub async fn toggle_task_automations(
     context.toasts.add_opening_toast(OpeningToast {
         toast,
         is_persistent: false,
-        on_open: Rc::new(move || open_task_from_notification(&windows, &*spawn, &project_id, &task_id)),
+        on_open: Rc::new(move || {
+            open_task_from_notification(&windows, &*spawn, &project_id, &task_id)
+        }),
     });
     false
 }

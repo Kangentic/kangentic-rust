@@ -45,7 +45,9 @@ impl QwenHome {
 
     /// Keeps every other change and read of a folder's shared files waiting. Nothing here may be asked meanwhile.
     pub(super) fn hold_folder_files(&self) -> MutexGuard<'_, ()> {
-        self.folder_files.lock().unwrap_or_else(PoisonError::into_inner)
+        self.folder_files
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn settings_at(&self, path: &str) -> Option<Map<String, Value>> {
@@ -121,13 +123,17 @@ impl QwenHome {
                 |rest| format!("{}{rest}", wsl.facts.home_linux),
             );
             if path.starts_with('/') {
-                return Some(host_path_for_target(&path, place, platform)).filter(|path| !path.is_empty());
+                return Some(host_path_for_target(&path, place, platform))
+                    .filter(|path| !path.is_empty());
             }
             return from_cwd(&path);
         }
         let in_home = value.strip_prefix('~');
         let in_home = in_home.filter(|rest| rest.is_empty() || rest.starts_with(['/', '\\']));
-        let path = in_home.map_or_else(|| value.to_owned(), |rest| platform.join(&[&self.home, rest]));
+        let path = in_home.map_or_else(
+            || value.to_owned(),
+            |rest| platform.join(&[&self.home, rest]),
+        );
         if platform.is_absolute(&path) {
             return Some(path);
         }
@@ -149,7 +155,12 @@ impl QwenHome {
 
     /// `locateQwenTranscriptFile(agentSessionId, cwd, place)`: where a conversation is, there or not.
     #[must_use]
-    pub fn transcript(&self, agent_session_id: &str, cwd: &str, place: Option<&CliPlace>) -> String {
+    pub fn transcript(
+        &self,
+        agent_session_id: &str,
+        cwd: &str,
+        place: Option<&CliPlace>,
+    ) -> String {
         let project = self.project_dir(cwd, place);
         self.platform
             .join(&[&project, "chats", &format!("{agent_session_id}.jsonl")])
@@ -157,9 +168,15 @@ impl QwenHome {
 
     /// `qwenSubagentDir(agentSessionId, cwd, place)`
     #[must_use]
-    pub fn subagent_dir(&self, agent_session_id: &str, cwd: &str, place: Option<&CliPlace>) -> String {
+    pub fn subagent_dir(
+        &self,
+        agent_session_id: &str,
+        cwd: &str,
+        place: Option<&CliPlace>,
+    ) -> String {
         let project = self.project_dir(cwd, place);
-        self.platform.join(&[&project, "subagents", agent_session_id])
+        self.platform
+            .join(&[&project, "subagents", agent_session_id])
     }
 
     /// `trustedFoldersPath(place)`
@@ -171,7 +188,8 @@ impl QwenHome {
     /// The user's own settings file.
     #[must_use]
     pub fn settings(&self, place: Option<&CliPlace>) -> String {
-        self.platform.join(&[&self.home_dir(place), "settings.json"])
+        self.platform
+            .join(&[&self.home_dir(place), "settings.json"])
     }
 
     /// `isFolderTrustEnabled(place)`

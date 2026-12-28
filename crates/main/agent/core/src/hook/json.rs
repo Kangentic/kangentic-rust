@@ -87,15 +87,17 @@ pub fn replace_all(text: &[u16], part: &[u16], other: &[u16]) -> Units {
 /// The place of a key JavaScript keeps before all others: a whole number below 2^32 - 1, written plainly.
 fn array_index(key: &[u16]) -> Option<u32> {
     let is_digit = |unit: &u16| (0x30..=0x39).contains(unit);
-    let is_plain =
-        matches!(key, [0x30]) || (key.first().is_some_and(|first| *first != 0x30) && key.len() <= 10);
+    let is_plain = matches!(key, [0x30])
+        || (key.first().is_some_and(|first| *first != 0x30) && key.len() <= 10);
     if !is_plain || !key.iter().all(is_digit) {
         return None;
     }
     let number = key
         .iter()
         .fold(0_u64, |number, unit| number * 10 + u64::from(unit - 0x30));
-    u32::try_from(number).ok().filter(|index| *index != u32::MAX)
+    u32::try_from(number)
+        .ok()
+        .filter(|index| *index != u32::MAX)
 }
 
 impl Members {
@@ -406,7 +408,10 @@ pub fn list_includes(list: Option<&Json>, value: Option<&Json>) -> bool {
 /// A value in a template text, where a missing one reads `undefined`.
 #[must_use]
 pub fn shown(value: Option<&Json>) -> String {
-    value.map_or_else(|| "undefined".to_owned(), |value| plain_text(&value.to_text()))
+    value.map_or_else(
+        || "undefined".to_owned(),
+        |value| plain_text(&value.to_text()),
+    )
 }
 
 /// Walks a list of keys down from `root`. `None` without one, or where a step has no such member.
@@ -464,11 +469,14 @@ fn number_of_text(text: &str) -> f64 {
         _ => None,
     };
     if let Some(radix) = radix {
-        let digits: Option<Vec<u32>> = text[2..].chars().map(|digit| digit.to_digit(radix)).collect();
+        let digits: Option<Vec<u32>> = text[2..]
+            .chars()
+            .map(|digit| digit.to_digit(radix))
+            .collect();
         return match digits {
-            Some(digits) if !digits.is_empty() => digits
-                .into_iter()
-                .fold(0.0, |number, digit| number * f64::from(radix) + f64::from(digit)),
+            Some(digits) if !digits.is_empty() => digits.into_iter().fold(0.0, |number, digit| {
+                number * f64::from(radix) + f64::from(digit)
+            }),
             _ => f64::NAN,
         };
     }

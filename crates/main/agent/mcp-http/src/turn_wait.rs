@@ -85,14 +85,20 @@ fn newest_since(
         .map(|change| change.ts.get())
 }
 
-fn turn_end_since(transitions: &[ActivityStatsSnapshotRecentTransition], since: f64) -> Option<f64> {
+fn turn_end_since(
+    transitions: &[ActivityStatsSnapshotRecentTransition],
+    since: f64,
+) -> Option<f64> {
     newest_since(transitions, since, |change| {
         disposition_of(change.from) == ActivityDisposition::Active
             && disposition_of(change.to) == ActivityDisposition::Idle
     })
 }
 
-fn is_turn_started_since(transitions: &[ActivityStatsSnapshotRecentTransition], since: f64) -> bool {
+fn is_turn_started_since(
+    transitions: &[ActivityStatsSnapshotRecentTransition],
+    since: f64,
+) -> bool {
     newest_since(transitions, since, |change| {
         disposition_of(change.to) == ActivityDisposition::Active
     })
@@ -133,7 +139,10 @@ impl Wait<'_> {
     fn transitions_of(&self, session_id: &str) -> Vec<ActivityStatsSnapshotRecentTransition> {
         let mut transitions = self.sessions.recent_transitions(session_id);
         let told = self.told_of(session_id);
-        if let Some(last) = transitions.iter().rposition(|change| Some(change.to) == told) {
+        if let Some(last) = transitions
+            .iter()
+            .rposition(|change| Some(change.to) == told)
+        {
             transitions.truncate(last + 1);
         }
         transitions
@@ -158,7 +167,10 @@ impl Wait<'_> {
         if disposition_of(state) == ActivityDisposition::Active {
             return None;
         }
-        turn_end_since(&self.transitions_of(&session_id), self.counts_from(&session_id))?;
+        turn_end_since(
+            &self.transitions_of(&session_id),
+            self.counts_from(&session_id),
+        )?;
         let is_more_coming = self.target.pending_sends(&session_id) > 0 || self.target.arriving();
         (!is_more_coming).then_some(TurnWaitOutcome::Idle)
     }
@@ -218,7 +230,10 @@ pub async fn wait_for_turn_end(
 }
 
 /// How the wait ended, and whether the agent called it off.
-async fn wait_until_decided(wait: &mut Wait<'_>, options: &TurnWaitOptions) -> (TurnWaitOutcome, bool) {
+async fn wait_until_decided(
+    wait: &mut Wait<'_>,
+    options: &TurnWaitOptions,
+) -> (TurnWaitOutcome, bool) {
     if options.cancelled.is_cancelled() {
         return (TurnWaitOutcome::Timeout, true);
     }

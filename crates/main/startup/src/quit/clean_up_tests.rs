@@ -91,7 +91,11 @@ impl EndingSessions for App {
     }
 
     fn abandoned_launch_tags(&self, quit_by: &str) -> Vec<Tags> {
-        vec![[("quit_by".to_owned(), quit_by.to_owned())].into_iter().collect()]
+        vec![
+            [("quit_by".to_owned(), quit_by.to_owned())]
+                .into_iter()
+                .collect(),
+        ]
     }
 
     fn kill_all(&self, allow_grace: bool) -> PtyKillReport {
@@ -129,7 +133,10 @@ impl LastUsage for App {
     }
 
     fn capture_design_agent(&self, _: &Connection, session: &Session) {
-        self.sure_step("captureDesignAgent", json!(["captureDesignAgent", session.id]));
+        self.sure_step(
+            "captureDesignAgent",
+            json!(["captureDesignAgent", session.id]),
+        );
     }
 }
 
@@ -183,7 +190,9 @@ fn rows(database: &Connection, columns: &[&str], table: &str) -> Vec<Value> {
         });
         cells.collect::<rusqlite::Result<serde_json::Map<_, _>>>()
     });
-    rows.unwrap().map(|row| Value::Object(row.unwrap())).collect()
+    rows.unwrap()
+        .map(|row| Value::Object(row.unwrap()))
+        .collect()
 }
 
 const SESSION_COLUMNS: [&str; 7] = [

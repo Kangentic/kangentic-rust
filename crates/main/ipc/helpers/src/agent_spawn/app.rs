@@ -12,7 +12,9 @@ use kangentic_agent_launch::prompt::{
 };
 use kangentic_agent_mcp_http::caller_url::append_caller_session;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_automations::turn_end::{RecapKind, RecapTurns, TurnOfSession, TurnReader, TypedMessages};
+use kangentic_automations::turn_end::{
+    RecapKind, RecapTurns, TurnOfSession, TurnReader, TypedMessages,
+};
 use kangentic_git_core::Git;
 use kangentic_retrieval_index::calls::RetrievalCalls;
 use kangentic_shared_types::{ConversationExpiredNotice, Task};
@@ -25,11 +27,16 @@ use crate::task_git::notices::SpawnNotices;
 /// `readSessionFinalReply`
 pub trait FinalReplies {
     /// The agent's last message of the turn. `None` when it said nothing, and when it cannot be read.
-    fn read(&self, turn: TurnOfSession, timeout_ms: f64) -> LocalBoxFuture<'static, Option<String>>;
+    fn read(&self, turn: TurnOfSession, timeout_ms: f64)
+    -> LocalBoxFuture<'static, Option<String>>;
 }
 
 impl FinalReplies for Rc<TurnReader> {
-    fn read(&self, turn: TurnOfSession, timeout_ms: f64) -> LocalBoxFuture<'static, Option<String>> {
+    fn read(
+        &self,
+        turn: TurnOfSession,
+        timeout_ms: f64,
+    ) -> LocalBoxFuture<'static, Option<String>> {
         let reader = self.clone();
         Box::pin(async move { Some(reader.final_reply(&turn, timeout_ms).await.ok()??.text) })
     }
@@ -104,13 +111,19 @@ impl<Host: PromptVarsHost, Runs: StartGit> StartApp for ProjectStarts<Host, Runs
         self.app.host.dev_port(task_id)
     }
 
-    fn expired_recap<'a>(&'a self, input: &'a ExpiredConversationRecapInput) -> LocalBoxFuture<'a, String> {
+    fn expired_recap<'a>(
+        &'a self,
+        input: &'a ExpiredConversationRecapInput,
+    ) -> LocalBoxFuture<'a, String> {
         let (worker, git) = (self.app.worker.clone(), self.app.git.clone());
         let sources = ExpiredRecapSources::new(worker, git, self.project_id.clone());
         Box::pin(async move { build_expired_conversation_recap(input, &sources).await })
     }
 
-    fn start_head<'a>(&'a self, cwd: &'a str) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
+    fn start_head<'a>(
+        &'a self,
+        cwd: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
         Box::pin(async move { Ok(self.app.git.head(cwd).await) })
     }
 
@@ -119,7 +132,9 @@ impl<Host: PromptVarsHost, Runs: StartGit> StartApp for ProjectStarts<Host, Runs
     }
 
     fn note_typed(&self, project_id: &str, session_id: &str, text: &str) {
-        self.app.typed.record_in_project(project_id, session_id, text);
+        self.app
+            .typed
+            .record_in_project(project_id, session_id, text);
     }
 
     fn mark_recap(&self, session_id: &str) {

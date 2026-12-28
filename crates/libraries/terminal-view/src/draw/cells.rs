@@ -109,7 +109,9 @@ pub fn resolve(
             fg = Some(if is_inverse {
                 named(cell.bg, colors).map_or(selection, |color| color.under(veil))
             } else {
-                named(cell.fg, colors).unwrap_or(colors.foreground).under(veil)
+                named(cell.fg, colors)
+                    .unwrap_or(colors.foreground)
+                    .under(veil)
             });
         }
     }

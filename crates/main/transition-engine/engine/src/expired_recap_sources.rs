@@ -37,7 +37,11 @@ impl RetrievalRequest for ReadRecapTail {
 pub trait GitRuns: Send + Sync {
     type Failure: Display + Send;
 
-    fn run(&self, folder: &str, args: &[&str]) -> impl Future<Output = Result<String, Self::Failure>> + Send;
+    fn run(
+        &self,
+        folder: &str,
+        args: &[&str],
+    ) -> impl Future<Output = Result<String, Self::Failure>> + Send;
 }
 
 impl GitRuns for Git {
@@ -69,7 +73,10 @@ impl<Runs: GitRuns> ExpiredRecapSources<Runs> {
     }
 
     /// The request keeps the wait of its own, because one that runs out of it restarts the worker for everybody.
-    async fn ask_worker(&self, request: &impl RetrievalRequest<Answer = Option<String>>) -> Option<String> {
+    async fn ask_worker(
+        &self,
+        request: &impl RetrievalRequest<Answer = Option<String>>,
+    ) -> Option<String> {
         if self.worker_is_slow.load(Ordering::Relaxed) {
             return None;
         }
@@ -126,7 +133,10 @@ impl<Runs: GitRuns> ExpiredRecapSources<Runs> {
 
 fn split_lines(output: &str) -> Vec<String> {
     let lines = output.split('\n').map(js::trim_end);
-    lines.filter(|line| !line.is_empty()).map(str::to_owned).collect()
+    lines
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 impl<Runs: GitRuns> ExpiredConversationRecapSources for ExpiredRecapSources<Runs> {

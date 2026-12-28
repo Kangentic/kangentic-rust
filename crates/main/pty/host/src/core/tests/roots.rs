@@ -4,7 +4,9 @@ use std::collections::HashSet;
 
 use super::*;
 use crate::processes::dead_root_orphans::{DEAD_ROOT_ORPHAN_EXIT_GRACE_MS, OrphanApi};
-use crate::processes::exited_root_wait::{AGENT_EXIT_WAIT_MS, EXITED_ROOT_LEDGER_MS, KILL_SNAPSHOT_CAP_MS};
+use crate::processes::exited_root_wait::{
+    AGENT_EXIT_WAIT_MS, EXITED_ROOT_LEDGER_MS, KILL_SNAPSHOT_CAP_MS,
+};
 use crate::processes::testing::{FakeProcess, ProcessTable, process};
 use crate::spawn::testing::on_local_set;
 
@@ -105,7 +107,9 @@ async fn after_the_grace_only_what_the_shell_itself_started_is_ended() {
             process(live_shell, ROOT_PID, "pwsh.exe", SPAWNED_AT + 1_000),
         ]);
         let rig = rig_with(setup_with(&table));
-        let dead = rig.spawn(task_session(json!({ "sessionId": "dead" }))).await;
+        let dead = rig
+            .spawn(task_session(json!({ "sessionId": "dead" })))
+            .await;
         rig.spawn(task_session(json!({ "ptyId": 2, "sessionId": "alive" })))
             .await;
         rig.clock.set(EXITED_AT);
@@ -197,7 +201,9 @@ async fn nothing_is_searched_for_after_a_kill_in_a_quit_under_wsl_or_without_the
             platform: Platform::Linux,
             ..setup_with(&table)
         });
-        let terminal = rig.spawn(task_session(json!({ "file": "/bin/bash" }))).await;
+        let terminal = rig
+            .spawn(task_session(json!({ "file": "/bin/bash" })))
+            .await;
         exit_on_its_own(&rig, &table, &terminal).await;
         assert_eq!(table.pins(), []);
         assert_eq!(terminal.called(), [""; 0]);
@@ -225,7 +231,8 @@ async fn calls_that_did_not_load_are_tried_again_at_the_next_start_and_reported_
         assert_eq!(loads.get(), 1);
         let first = rig.spawn(json!({})).await;
         assert_eq!((loads.get(), table.pins()), (2, vec![]));
-        rig.spawn(json!({ "ptyId": 2, "sessionId": "second" })).await;
+        rig.spawn(json!({ "ptyId": 2, "sessionId": "second" }))
+            .await;
         rig.spawn(json!({ "ptyId": 3, "sessionId": "third" })).await;
         assert_eq!(loads.get(), 3);
         assert_eq!(table.pins(), [(ROOT_PID + 1, true), (ROOT_PID + 2, true)]);
@@ -291,7 +298,10 @@ async fn a_wait_is_over_at_once_for_another_task_and_for_a_shell_that_ended_long
         rig.spawn(task_session(json!({}))).await;
         rig.clock.set(EXITED_AT);
         rig.command(KILL(1)).await;
-        assert_eq!(wait_for(&rig, "another-task").await.await.unwrap(), no_wait());
+        assert_eq!(
+            wait_for(&rig, "another-task").await.await.unwrap(),
+            no_wait()
+        );
         rig.clock.set(EXITED_AT + EXITED_ROOT_LEDGER_MS);
         assert_eq!(wait_for(&rig, TASK).await.await.unwrap(), no_wait());
         assert_eq!(table.lists(), 0);
@@ -401,7 +411,9 @@ async fn away_from_windows_the_agent_is_looked_up_before_the_kill() {
     on_local_set(async {
         let posix = posix();
         let rig = &posix.rig;
-        let terminal = rig.spawn(task_session(json!({ "file": "/bin/bash" }))).await;
+        let terminal = rig
+            .spawn(task_session(json!({ "file": "/bin/bash" })))
+            .await;
         rig.command(KILL(1)).await;
         assert_eq!(terminal.count("kill"), 0);
         posix.before_kill.answers(&UNDER_THE_SHELL).await;
@@ -456,7 +468,9 @@ async fn kills_and_the_app_share_a_list_that_is_being_made() {
 
         // The app's own list serves a kill too.
         let third = rig
-            .spawn(task_session(json!({ "ptyId": 3, "sessionId": "session-3" })))
+            .spawn(task_session(
+                json!({ "ptyId": 3, "sessionId": "session-3" }),
+            ))
             .await;
         let listed = rig.handle.handle_request("listProcesses", json!({}));
         settle().await;
@@ -467,8 +481,10 @@ async fn kills_and_the_app_share_a_list_that_is_being_made() {
         assert_eq!(listed.await.unwrap().unwrap().as_array().unwrap().len(), 4);
 
         // Once it has answered, the next kill asks for its own.
-        rig.spawn(task_session(json!({ "ptyId": 4, "sessionId": "session-4" })))
-            .await;
+        rig.spawn(task_session(
+            json!({ "ptyId": 4, "sessionId": "session-4" }),
+        ))
+        .await;
         rig.command(KILL(4)).await;
         assert_eq!(posix.before_kill.asked(), 1);
     })

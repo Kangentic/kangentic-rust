@@ -3,7 +3,9 @@
 use dioxus::prelude::*;
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_types::{AgentSummarizeInput, AgentSummarizeResult, RendererErrorContext, ipc};
+use kangentic_shared_types::{
+    AgentSummarizeInput, AgentSummarizeResult, RendererErrorContext, ipc,
+};
 use kangentic_ui_kit::link::Core;
 use serde::{Deserialize, Serialize};
 

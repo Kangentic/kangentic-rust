@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use kangentic_agent_common::agent::cli_identity::CliIdentitySinceDetection;
 use kangentic_agent_common::agent::npm_shim_target::{
-    BatchShimGiveUpDetail, NpmShims, ShimProgramState, batch_shim_environment_of, is_npm_shim_candidate,
-    is_windows_batch_shim,
+    BatchShimGiveUpDetail, NpmShims, ShimProgramState, batch_shim_environment_of,
+    is_npm_shim_candidate, is_windows_batch_shim,
 };
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::hooks::HookNodeState;
@@ -28,7 +28,11 @@ use crate::reports::output_class::{
 
 /// `resumeEvidenceTagsOf(session)`: what was known of the conversation that the start went on with.
 fn put_resume_evidence(tags: &mut Tags, session: &ManagedSession) {
-    let Some(evidence) = session.resume_evidence.as_ref().filter(|_| session.resuming) else {
+    let Some(evidence) = session
+        .resume_evidence
+        .as_ref()
+        .filter(|_| session.resuming)
+    else {
         return;
     };
     tags.put("resume_turns", evidence.turns.as_str());
@@ -45,7 +49,10 @@ fn put_resume_evidence(tags: &mut Tags, session: &ManagedSession) {
             "resume_transcript_messages",
             evidence.transcript_messages.map(|word| word.as_str()),
         ),
-        ("resume_gone_check", evidence.gone_check.map(|word| word.as_str())),
+        (
+            "resume_gone_check",
+            evidence.gone_check.map(|word| word.as_str()),
+        ),
         (
             "resume_previous_end",
             evidence.previous_end.map(|word| word.as_str()),
@@ -87,7 +94,9 @@ pub(super) const fn hook_node_word(state: HookNodeState) -> &'static str {
 
 /// `commandHeadKindTag(session)`
 fn command_head_kind(session: &ManagedSession) -> &'static str {
-    let Some(head) = filled(session.agent_cli_path.as_ref()).filter(|head| head.contains(['\\', '/'])) else {
+    let Some(head) =
+        filled(session.agent_cli_path.as_ref()).filter(|head| head.contains(['\\', '/']))
+    else {
         return "unknown";
     };
     let ends_with = |extension: &str| {
@@ -114,8 +123,14 @@ pub(super) fn put_batch_shim_detail(tags: &mut Tags, detail: &BatchShimGiveUpDet
         ("batch_shim_shape", detail.shape.map(|word| word.as_str())),
         ("batch_shim_ps1", detail.ps1.map(|word| word.as_str())),
         ("shim_target", detail.target.map(|word| word.as_str())),
-        ("shim_target_kind", detail.target_kind.map(|word| word.as_str())),
-        ("batch_shim_variable", detail.variable.map(|word| word.as_str())),
+        (
+            "shim_target_kind",
+            detail.target_kind.map(|word| word.as_str()),
+        ),
+        (
+            "batch_shim_variable",
+            detail.variable.map(|word| word.as_str()),
+        ),
         (
             "batch_shim_variable_name",
             detail.variable_name.map(|word| word.as_str()),
@@ -162,7 +177,10 @@ impl LaunchReporter {
     }
 
     /// The agent's program, when this computer can look at it.
-    fn checkable_cli_path_of<'session>(&self, session: &'session ManagedSession) -> Option<&'session str> {
+    fn checkable_cli_path_of<'session>(
+        &self,
+        session: &'session ManagedSession,
+    ) -> Option<&'session str> {
         filled(session.agent_cli_path.as_ref()).filter(|path| {
             self.parts.platform.is_absolute(path) && parse_wsl_shell_spec(&session.shell).is_none()
         })
@@ -190,7 +208,9 @@ impl LaunchReporter {
         let launcher = session.launcher_at_end.get();
         tags.put(
             "launcher",
-            launcher.unwrap_or_else(|| self.launcher_tag(session)).as_str(),
+            launcher
+                .unwrap_or_else(|| self.launcher_tag(session))
+                .as_str(),
         );
         tags.put(
             "typed_route",
@@ -230,7 +250,10 @@ impl LaunchReporter {
         tags.put("user_input", yes_no(session.has_user_input.get()));
         let is_ceiling = session.ready_ceiling_at.get().is_some();
         tags.put("overlay_ceiling", if is_ceiling { "tripped" } else { "no" });
-        tags.put("permission_mode", known_word(session.permission_mode.as_ref()));
+        tags.put(
+            "permission_mode",
+            known_word(session.permission_mode.as_ref()),
+        );
         tags.put("account_kind", known_word(session.account_kind.as_ref()));
         if session.hooks_run_node {
             // The app's own PATH says nothing of another place's.
@@ -247,7 +270,10 @@ impl LaunchReporter {
     }
 
     /// `localShimHeadOf(session)`: the npm shim the agent was started through, when it is on this computer.
-    fn local_shim_head_of<'session>(&self, session: &'session ManagedSession) -> Option<&'session str> {
+    fn local_shim_head_of<'session>(
+        &self,
+        session: &'session ManagedSession,
+    ) -> Option<&'session str> {
         filled(session.agent_cli_path.as_ref()).filter(|head| {
             self.parts.platform.is_windows()
                 && runs_here(session)
@@ -277,7 +303,11 @@ impl LaunchReporter {
 
     /// `classifiedOutputOf(session, rawScrollback)`
     #[must_use]
-    pub fn classified_output_of(&self, session: &ManagedSession, raw: &str) -> (LaunchOutputClass, Tags) {
+    pub fn classified_output_of(
+        &self,
+        session: &ManagedSession,
+        raw: &str,
+    ) -> (LaunchOutputClass, Tags) {
         let programs: OnceCell<Rc<[String]>> = OnceCell::new();
         let shim_programs = || {
             let read = || match self.local_shim_head_of(session) {

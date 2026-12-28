@@ -24,7 +24,11 @@ const MAX_PORTS_PER_QUERY: usize = 20;
 /// The id of the task the ports are for: the one named, or the caller's.
 fn port_task(params: Params<'_>, context: &CommandContext) -> Result<String> {
     let named = params.text("taskId").map(trim).filter(|id| !id.is_empty());
-    let own = context.caller.task_id.as_deref().filter(|id| !id.is_empty());
+    let own = context
+        .caller
+        .task_id
+        .as_deref()
+        .filter(|id| !id.is_empty());
     let Some(lookup) = named.or(own) else {
         return decline(
             "taskId is required here: this call comes from no task. Resolve it with kangentic_get_current_task first.",
@@ -35,8 +39,10 @@ fn port_task(params: Params<'_>, context: &CommandContext) -> Result<String> {
         Some(task) => Ok(task.id),
         None => decline(match named {
             Some(named) => format!("No task found for \"{named}\" in this project."),
-            None => "Your own task is not in this project. Pass taskId, or the project your task is in."
-                .to_owned(),
+            None => {
+                "Your own task is not in this project. Pass taskId, or the project your task is in."
+                    .to_owned()
+            }
         }),
     }
 }
@@ -49,7 +55,9 @@ fn whole_number(value: &Value, last: u16) -> Option<u16> {
 }
 
 /// The ports in use on the project's host, or why they could not be read.
-async fn read_host_listening(context: &CommandContext) -> std::result::Result<HashSet<u16>, String> {
+async fn read_host_listening(
+    context: &CommandContext,
+) -> std::result::Result<HashSet<u16>, String> {
     let Some(access) = context.app.remote.host_access() else {
         return Err(HOST_NOT_AVAILABLE.to_owned());
     };
@@ -74,7 +82,10 @@ fn joined(ports: &[u16]) -> String {
 }
 
 /// `reserve_dev_ports`
-pub(crate) async fn reserve_ports(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn reserve_ports(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let task_id = port_task(params, context)?;
     let count = match params.given("count") {
         None => 1,
@@ -166,10 +177,15 @@ fn describe_forward(forward: &PortForwardStatus) -> String {
             "{port} (forwarding: http://localhost:{port} on the user's computer reaches your server at http://localhost:{port} on the host)"
         ),
         PortForwardState::Blocked => {
-            let detail = forward.detail.as_deref().unwrap_or("ssh could not forward it");
+            let detail = forward
+                .detail
+                .as_deref()
+                .unwrap_or("ssh could not forward it");
             format!("{port} (blocked: {detail})")
         }
-        PortForwardState::Waiting => format!("{port} (waiting: nothing is listening on the host yet)"),
+        PortForwardState::Waiting => {
+            format!("{port} (waiting: nothing is listening on the host yet)")
+        }
     }
 }
 
@@ -196,7 +212,9 @@ fn describe_host_status(status: DevPortStatus, on_host: Option<bool>) -> String 
         (None, false) if status.listening => {
             "IN USE on the user's computer by something outside Kangentic, so a forward of it would fail"
         }
-        (None, false) => "free on the host and the user's computer - not reserved, nothing listening",
+        (None, false) => {
+            "free on the host and the user's computer - not reserved, nothing listening"
+        }
     };
     format!("{} ({words})", status.port)
 }
@@ -204,7 +222,9 @@ fn describe_host_status(status: DevPortStatus, on_host: Option<bool>) -> String 
 fn describe_status(status: DevPortStatus) -> String {
     let words = match (status.reservation, status.listening) {
         (Some(DevPortReservation::ThisTask), true) => "yours, server running",
-        (Some(DevPortReservation::ThisTask), false) => "yours, nothing listening - free to start on",
+        (Some(DevPortReservation::ThisTask), false) => {
+            "yours, nothing listening - free to start on"
+        }
         (Some(DevPortReservation::OtherTask), true) => {
             "reserved by another task, server running - do not use"
         }
@@ -250,7 +270,10 @@ fn requested_ports(params: Params<'_>) -> Result<Vec<u16>> {
 }
 
 /// `check_dev_ports`
-pub(crate) async fn check_ports(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn check_ports(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let task_id = port_task(params, context)?;
     let requested = requested_ports(params)?;
     let app = &context.app;
@@ -305,7 +328,9 @@ pub(crate) async fn check_ports(params: Params<'_>, context: &CommandContext) ->
         ));
     }
     if let Some(Err(error)) = &host_read {
-        lines.push(format!("The host's listening ports could not be read: {error}"));
+        lines.push(format!(
+            "The host's listening ports could not be read: {error}"
+        ));
     }
     let mut data = Map::new();
     data.insert("ports".to_owned(), json!(held));

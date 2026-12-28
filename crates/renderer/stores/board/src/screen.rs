@@ -11,8 +11,8 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use dioxus::core::{
-    ReactiveContext, Runtime, RuntimeGuard, current_scope_id, has_context, queue_effect, schedule_update,
-    spawn_forever,
+    ReactiveContext, Runtime, RuntimeGuard, current_scope_id, has_context, queue_effect,
+    schedule_update, spawn_forever,
 };
 use dioxus::prelude::*;
 use futures_util::StreamExt;
@@ -192,7 +192,8 @@ fn readers_of<S: 'static>(shown: &'static GlobalSignal<Rc<S>>) -> Readers<S> {
     let all = runtime.in_scope(ScopeId::ROOT, || {
         has_context::<AllReaders<S>>().unwrap_or_else(|| provide_context(AllReaders(Rc::default())))
     });
-    let of_this = |(known, readers): &ReadersOfOne<S>| std::ptr::eq(*known, shown).then(|| readers.clone());
+    let of_this =
+        |(known, readers): &ReadersOfOne<S>| std::ptr::eq(*known, shown).then(|| readers.clone());
     let known = all.0.borrow().iter().find_map(of_this);
     known.unwrap_or_else(|| {
         let readers = Readers(Rc::new(ReaderList {
@@ -342,7 +343,9 @@ pub fn ask<Message: Request>(
     message: Message,
 ) -> Running<Result<Message::Answer, CaughtError>> {
     let core = core.clone();
-    start(spawn, async move { core.request(&message).await.map_err(caught) })
+    start(spawn, async move {
+        core.request(&message).await.map_err(caught)
+    })
 }
 
 /// A failure of the core, as the stores know one.

@@ -4,7 +4,9 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 use kangentic_i18n::compare_text;
-use kangentic_shared_types::{AppConfigDiffFileSort, ChangesFileGroup, GitDiffFileEntry, GitDiffStatus};
+use kangentic_shared_types::{
+    AppConfigDiffFileSort, ChangesFileGroup, GitDiffFileEntry, GitDiffStatus,
+};
 use kangentic_ui_stores::Shared;
 use serde::Serialize;
 
@@ -41,7 +43,10 @@ pub fn build_directory_tree(files: &[FileEntry]) -> DirectoryNode {
         let parts: Vec<&str> = file.path.split('/').collect();
         let mut current = &mut root;
         for (index, name) in parts[..parts.len() - 1].iter().enumerate() {
-            let place = current.children.iter().position(|child| child.name == *name);
+            let place = current
+                .children
+                .iter()
+                .position(|child| child.name == *name);
             let place = place.unwrap_or_else(|| {
                 current.children.push(DirectoryNode {
                     name: (*name).to_owned(),
@@ -109,7 +114,9 @@ pub fn compare_files(
         AppConfigDiffFileSort::Status => status_rank(left.status).cmp(&status_rank(right.status)),
         // The largest change first.
         AppConfigDiffFileSort::Size => size(right).get().total_cmp(&size(left).get()),
-        AppConfigDiffFileSort::Ext => compare_text(&file_extension(&left.path), &file_extension(&right.path)),
+        AppConfigDiffFileSort::Ext => {
+            compare_text(&file_extension(&left.path), &file_extension(&right.path))
+        }
         AppConfigDiffFileSort::Name => Ordering::Equal,
     };
     first.then_with(|| compare_text(&left.path, &right.path))
@@ -117,7 +124,8 @@ pub fn compare_files(
 
 /// Folders are always by name.
 pub fn sort_directory_tree(node: &mut DirectoryNode, sort: AppConfigDiffFileSort) {
-    node.files.sort_by(|left, right| compare_files(left, right, sort));
+    node.files
+        .sort_by(|left, right| compare_files(left, right, sort));
     node.children
         .sort_by(|left, right| compare_text(&left.name, &right.name));
     for child in &mut node.children {
@@ -227,7 +235,11 @@ pub fn flatten_tree(
         }
     }
     let child_depth = if has_row { depth + 1 } else { depth };
-    rows.extend(node.files.iter().map(|file| file_row(file, child_depth, group)));
+    rows.extend(
+        node.files
+            .iter()
+            .map(|file| file_row(file, child_depth, group)),
+    );
     for child in &node.children {
         flatten_tree(child, child_depth, expanded, rows, group);
     }
@@ -306,7 +318,10 @@ pub fn flat_rows(
                 rows.push(FlatRow::Group(FlatGroupRow {
                     key: format!("group:{}", file.status.as_str()),
                     status: file.status,
-                    count: sorted.iter().filter(|other| other.status == file.status).count(),
+                    count: sorted
+                        .iter()
+                        .filter(|other| other.status == file.status)
+                        .count(),
                 }));
             }
             rows.push(file_row(file, 0, *group));
@@ -378,7 +393,11 @@ impl Expansion {
 
 /// The files with this text in their path, whatever its case.
 #[must_use]
-pub fn sections_of(files: &[FileEntry], staged: Option<&[FileEntry]>, query: &str) -> Vec<FileSection> {
+pub fn sections_of(
+    files: &[FileEntry],
+    staged: Option<&[FileEntry]>,
+    query: &str,
+) -> Vec<FileSection> {
     let query = query.to_lowercase();
     let filter = |files: &[FileEntry]| {
         let files = files.iter();
@@ -491,7 +510,9 @@ pub fn stage_targets(
     picked: Option<&PickedFiles>,
 ) -> Vec<String> {
     match picked {
-        Some(picked) if Some(picked.group) == group && picked.paths.iter().any(|other| other == path) => {
+        Some(picked)
+            if Some(picked.group) == group && picked.paths.iter().any(|other| other == path) =>
+        {
             picked.paths.clone()
         }
         _ => vec![path.to_owned()],

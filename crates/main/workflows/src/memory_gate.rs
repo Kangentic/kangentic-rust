@@ -78,7 +78,9 @@ impl WorkflowMemoryGate {
     /// The last sample, unless it is too old to go by.
     #[must_use]
     pub fn reading(&self, now: f64) -> GateMemoryReading {
-        let fresh = self.last_sample_at.is_some_and(|at| now - at <= SAMPLE_STALE_MS);
+        let fresh = self
+            .last_sample_at
+            .is_some_and(|at| now - at <= SAMPLE_STALE_MS);
         GateMemoryReading {
             low: fresh && self.memory_is_low,
             free_bytes: self.last_free_bytes.filter(|_| fresh),

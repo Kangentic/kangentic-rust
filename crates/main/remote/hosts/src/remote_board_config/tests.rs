@@ -77,12 +77,21 @@ struct Host {
 }
 
 impl RemoteTeamFileHost for Host {
-    fn read_file(&self, host_id: &str, path: &str, max_bytes: usize) -> Later<Result<ReadFileResult>> {
+    fn read_file(
+        &self,
+        host_id: &str,
+        path: &str,
+        max_bytes: usize,
+    ) -> Later<Result<ReadFileResult>> {
         lock(&self.asked).push(json!([host_id, path, max_bytes]));
         self.read.clone().unwrap().later()
     }
 
-    fn write_files(&self, host_id: &str, files: Vec<HostFileWrite>) -> Later<Result<HostWriteResult>> {
+    fn write_files(
+        &self,
+        host_id: &str,
+        files: Vec<HostFileWrite>,
+    ) -> Later<Result<HostWriteResult>> {
         lock(&self.asked).push(json!([host_id, files]));
         self.write.clone().unwrap().later()
     }
@@ -101,8 +110,12 @@ async fn reads_the_team_file() {
             read,
             ..Host::default()
         };
-        let snapshot =
-            read_host_team_file(as_host(&host, is_set), "host-1", "/home/dev/lab/kangentic.json").await;
+        let snapshot = read_host_team_file(
+            as_host(&host, is_set),
+            "host-1",
+            "/home/dev/lab/kangentic.json",
+        )
+        .await;
         let mut shown = json!({ "status": status(&snapshot) });
         match snapshot {
             HostTeamSnapshot::Present(content) => shown["content"] = content.into(),
@@ -136,7 +149,9 @@ async fn writes_the_team_file_only_over_the_text_it_knows() {
             HostTeamWriteResult::Written => json!("written"),
             HostTeamWriteResult::Conflict => json!("conflict"),
             HostTeamWriteResult::Error(None) => json!({ "status": "error" }),
-            HostTeamWriteResult::Error(Some(error)) => json!({ "status": "error", "error": error.message() }),
+            HostTeamWriteResult::Error(Some(error)) => {
+                json!({ "status": "error", "error": error.message() })
+            }
         };
         case.assert_returns(&json!({ "written": written, "asked": *lock(&host.asked) }));
     }

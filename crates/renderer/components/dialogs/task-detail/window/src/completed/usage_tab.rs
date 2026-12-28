@@ -8,25 +8,29 @@ use kangentic_i18n::{Locale, Message, format_number, msg, t};
 use kangentic_shared_content::automations::manifest::automation_manifest;
 use kangentic_shared_domain::js::{parse_date, trim_end};
 use kangentic_shared_types::{
-    AgentDetectionInfo, BackgroundCallJob, Number, OrUnknown, TaskReport, TaskReportAgentTokenSource,
-    TaskReportAgentUsage, TaskReportBackgroundCall, TaskReportCallOutcome, TaskReportRun, permission_label,
+    AgentDetectionInfo, BackgroundCallJob, Number, OrUnknown, TaskReport,
+    TaskReportAgentTokenSource, TaskReportAgentUsage, TaskReportBackgroundCall,
+    TaskReportCallOutcome, TaskReportRun, permission_label,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::data_table::{
-    ColumnAlign, SortIndicator, SortLevel, SortValue, SortableColumn, TableFn, compute_next_sorts, sort_hint,
-    sort_rows, sort_state_of,
+    ColumnAlign, SortIndicator, SortLevel, SortValue, SortableColumn, TableFn, compute_next_sorts,
+    sort_hint, sort_rows, sort_state_of,
 };
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    ARROW_RIGHT, CIRCLE_X, FILE_TEXT, GIT_COMMIT_HORIZONTAL, IconData, SPARKLES, SQUARE_TERMINAL, WORKFLOW,
+    ARROW_RIGHT, CIRCLE_X, FILE_TEXT, GIT_COMMIT_HORIZONTAL, IconData, SPARKLES, SQUARE_TERMINAL,
+    WORKFLOW,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_utils_board::format_session::{format_call_duration, format_cost, format_span};
 use kangentic_ui_utils_board::format_tokens::format_token_count;
 
 use super::agent_kind_labels::agent_kind_label;
-use super::report_parts::{ColumnLabel, LinkButton, ReportCard, SessionPill, ToolCallsPill, ValuePill};
+use super::report_parts::{
+    ColumnLabel, LinkButton, ReportCard, SessionPill, ToolCallsPill, ValuePill,
+};
 use crate::app::use_task_detail_app;
 
 /// So many background calls show before the rest is asked for.
@@ -36,18 +40,12 @@ const LABEL_SHARE_PERCENT: f64 = 30.0;
 
 /// The classes of a cell, whole, because the stylesheet is made from the words in this file.
 mod cell {
-    pub const HEADER_LEFT: &str =
-        "whitespace-nowrap border-b border-edge py-2 text-[11px] font-medium text-fg-muted text-left pl-3";
-    pub const HEADER_RIGHT: &str =
-        "whitespace-nowrap border-b border-edge py-2 text-[11px] font-medium text-fg-muted text-right pl-3";
-    pub const HEADER_FIRST: &str =
-        "whitespace-nowrap border-b border-edge py-2 text-[11px] font-medium text-fg-muted text-left pl-0";
-    pub const LEFT: &str =
-        "h-11 whitespace-nowrap border-b border-edge/50 align-middle text-fg-secondary text-left pl-3";
-    pub const RIGHT: &str =
-        "h-11 whitespace-nowrap border-b border-edge/50 align-middle text-fg-secondary text-right pl-3";
-    pub const FIRST: &str =
-        "h-11 whitespace-nowrap border-b border-edge/50 align-middle text-fg-secondary text-left pl-0";
+    pub const HEADER_LEFT: &str = "whitespace-nowrap border-b border-edge py-2 text-[11px] font-medium text-fg-muted text-left pl-3";
+    pub const HEADER_RIGHT: &str = "whitespace-nowrap border-b border-edge py-2 text-[11px] font-medium text-fg-muted text-right pl-3";
+    pub const HEADER_FIRST: &str = "whitespace-nowrap border-b border-edge py-2 text-[11px] font-medium text-fg-muted text-left pl-0";
+    pub const LEFT: &str = "h-11 whitespace-nowrap border-b border-edge/50 align-middle text-fg-secondary text-left pl-3";
+    pub const RIGHT: &str = "h-11 whitespace-nowrap border-b border-edge/50 align-middle text-fg-secondary text-right pl-3";
+    pub const FIRST: &str = "h-11 whitespace-nowrap border-b border-edge/50 align-middle text-fg-secondary text-left pl-0";
     pub const TOTAL: &str = "h-[46px] whitespace-nowrap border-t border-fg-disabled align-middle font-semibold text-fg text-right pl-3";
     pub const TOTAL_FIRST: &str = "h-[46px] whitespace-nowrap border-t border-fg-disabled align-middle font-semibold text-fg text-left pl-0";
 }
@@ -254,7 +252,10 @@ fn pill_or_dash(value: Option<String>) -> Element {
 
 /// What the agent calls its permission mode, without what stands in brackets after it.
 fn permission_name(agents: &[AgentDetectionInfo], run: &TaskReportRun) -> Option<String> {
-    let mode = run.permission_mode.as_deref().filter(|mode| !mode.is_empty())?;
+    let mode = run
+        .permission_mode
+        .as_deref()
+        .filter(|mode| !mode.is_empty())?;
     let agent = agents.iter().find(|agent| agent.name == run.agent);
     let label = permission_label(agent.map_or(&[], |agent| &agent.permissions), mode);
     let without_end = trim_end(label);
@@ -723,7 +724,10 @@ fn calls_columns() -> Vec<UsageColumn<TaskReportBackgroundCall>> {
             Left,
             |call: &Call| {
                 let job = || Some(job_call(call.job.known()?).0.show());
-                call.automation_name.clone().or_else(job).map(SortValue::Text)
+                call.automation_name
+                    .clone()
+                    .or_else(job)
+                    .map(SortValue::Text)
             },
         ),
         column(
@@ -803,7 +807,10 @@ fn BackgroundCallsCard(report: Shared<TaskReport>) -> Element {
     });
     let key_of = |index: usize, call: &TaskReportBackgroundCall| {
         let name = call.automation_name.as_deref().unwrap_or(call.job.as_str());
-        format!("{}-{name}-{index}", call.call_id.as_deref().unwrap_or("call"))
+        format!(
+            "{}-{name}-{index}",
+            call.call_id.as_deref().unwrap_or("call")
+        )
     };
     rsx! {
         ReportCard { title: t!("Background calls"), action: toggle, test_id: "completed-background-calls",

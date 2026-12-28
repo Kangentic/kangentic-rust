@@ -49,7 +49,13 @@ pub trait Pen {
     fn line_to(&mut self, x: f64, y: f64);
     fn quadratic_to(&mut self, control: (f64, f64), to: (f64, f64));
     fn cubic_to(&mut self, first: (f64, f64), second: (f64, f64), to: (f64, f64));
-    fn ellipse(&mut self, center: (f64, f64), radii: (f64, f64), angles: (f64, f64), is_backwards: bool);
+    fn ellipse(
+        &mut self,
+        center: (f64, f64),
+        radii: (f64, f64),
+        angles: (f64, f64),
+        is_backwards: bool,
+    );
     fn close(&mut self);
     fn fill(&mut self);
     fn stroke(&mut self);

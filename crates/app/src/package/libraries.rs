@@ -222,11 +222,15 @@ fn runtime_folder() -> Result<(PathBuf, Version), AppError> {
         .collect();
     let studios = visual_studios();
     for studio in studios.iter().flatten() {
-        let folders = fs::read_dir(studio.join("VC/Redist/MSVC")).into_iter().flatten();
+        let folders = fs::read_dir(studio.join("VC/Redist/MSVC"))
+            .into_iter()
+            .flatten();
         versions.extend(folders.flatten().map(|entry| entry.path()));
     }
     newest_runtime(&versions, runtime_processor(ARCH)).ok_or_else(|| {
-        let why = studios.err().map(|error| format!(". vswhere failed: {error}"));
+        let why = studios
+            .err()
+            .map(|error| format!(". vswhere failed: {error}"));
         let why = why.unwrap_or_default();
         AppError::NotWhole(format!(
             "this computer has no Visual Studio with the C++ runtime for {ARCH}{why}"
@@ -247,13 +251,23 @@ fn visual_studios() -> std::io::Result<Vec<PathBuf>> {
     let programs = std::env::var_os("ProgramFiles(x86)").unwrap_or_else(|| OsString::from("."));
     let finder = Path::new(&programs).join("Microsoft Visual Studio/Installer/vswhere.exe");
     let answer = Command::new(finder)
-        .args(["-all", "-products", "*", "-utf8", "-property", "installationPath"])
+        .args([
+            "-all",
+            "-products",
+            "*",
+            "-utf8",
+            "-property",
+            "installationPath",
+        ])
         .output()?;
     if !answer.status.success() {
         return Err(std::io::Error::other(answer.status.to_string()));
     }
     let answer = String::from_utf8_lossy(&answer.stdout);
-    let lines = answer.lines().map(str::trim).filter(|line| !line.is_empty());
+    let lines = answer
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
     Ok(lines.map(PathBuf::from).collect())
 }
 
@@ -364,7 +378,10 @@ mod tests {
     fn tells_a_missing_runtime_from_a_library_nobody_has() {
         let system = tempfile::tempdir().unwrap();
         let of_windows = ["kernel32.dll", "msvcp60.dll", "msvcp110_win.dll"];
-        for name in of_windows.iter().chain(&["msvcp120.dll", "vcruntime140d.dll"]) {
+        for name in of_windows
+            .iter()
+            .chain(&["msvcp120.dll", "vcruntime140d.dll"])
+        {
             fs::write(system.path().join(name), "").unwrap();
         }
         let mut asks_for = of_windows.to_vec();
@@ -410,7 +427,9 @@ mod tests {
             fs::write(runtime.path().join(name), name).unwrap();
         }
         let missing_now = || {
-            let next = names.into_iter().find(|name| !folder.path().join(name).exists());
+            let next = names
+                .into_iter()
+                .find(|name| !folder.path().join(name).exists());
             Ok(Missing {
                 runtime: next.into_iter().map(str::to_owned).collect(),
                 at_least: (14, 44),
@@ -449,7 +468,11 @@ mod tests {
     #[test]
     fn a_folder_is_read_by_its_programs_and_a_broken_one_is_refused() {
         let folder = tempfile::tempdir().unwrap();
-        fs::copy(std::env::current_exe().unwrap(), folder.path().join("one.exe")).unwrap();
+        fs::copy(
+            std::env::current_exe().unwrap(),
+            folder.path().join("one.exe"),
+        )
+        .unwrap();
         fs::write(folder.path().join("notes.txt"), "no program").unwrap();
         let missing = missing_in(folder.path()).unwrap();
         assert!(missing.others.is_empty(), "{missing:?}");

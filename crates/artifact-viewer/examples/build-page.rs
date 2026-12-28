@@ -22,7 +22,8 @@ const PAGE: &str = "artifact-viewer-page";
 fn compile(crate_folder: &Path) -> Result<PathBuf, Box<dyn Error>> {
     let workspace = crate_folder.join("../..");
     // Named to cargo too, so what it builds and what is read below are one file wherever this runs.
-    let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| workspace.join("target"), PathBuf::from);
+    let target =
+        env::var_os("CARGO_TARGET_DIR").map_or_else(|| workspace.join("target"), PathBuf::from);
     let target = std::path::absolute(target)?;
     let status = Command::new(env!("CARGO"))
         .current_dir(&workspace)
@@ -45,7 +46,9 @@ fn compile(crate_folder: &Path) -> Result<PathBuf, Box<dyn Error>> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let folder = env::args_os().nth(1).ok_or("name the folder to build into")?;
+    let folder = env::args_os()
+        .nth(1)
+        .ok_or("name the folder to build into")?;
     let folder = PathBuf::from(folder);
     let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let program = compile(crate_folder)?;

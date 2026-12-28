@@ -144,7 +144,10 @@ impl TerminalPane {
             return;
         }
         if self.is_frame_held() {
-            self.trace("echo-reassert-deferred", || json!({ "reason": "frame-hold" }));
+            self.trace(
+                "echo-reassert-deferred",
+                || json!({ "reason": "frame-hold" }),
+            );
             return;
         }
         let was_at_bottom = self.is_at_bottom.get();
@@ -162,10 +165,15 @@ impl TerminalPane {
         };
         if answer.refused == Some(true) {
             self.echo.refused_at.set(Some(self.now()));
-            self.trace("echo-reassert-refused", || json!({ "cols": cols, "rows": rows }));
+            self.trace(
+                "echo-reassert-refused",
+                || json!({ "cols": cols, "rows": rows }),
+            );
             return;
         }
-        let is_same = self.terminal().is_some_and(|now| Rc::ptr_eq(&now, &terminal));
+        let is_same = self
+            .terminal()
+            .is_some_and(|now| Rc::ptr_eq(&now, &terminal));
         if self.replay.is_pending.get() || is_parked() || !is_same {
             return;
         }

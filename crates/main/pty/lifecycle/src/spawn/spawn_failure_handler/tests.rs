@@ -132,9 +132,9 @@ fn a_timeout_is_reported_with_its_outcome() {
     reports.launches = launches.clone();
     let settled = Tags::from([("exec_queue".to_owned(), "answered".to_owned())]);
     let error = StartError {
-        host_request: Some(HostRequestCause::Timeout(Some(Rc::new(Late(RefCell::new(
-            Some(settled),
-        )))))),
+        host_request: Some(HostRequestCause::Timeout(Some(Rc::new(Late(
+            RefCell::new(Some(settled)),
+        ))))),
         ..RemoteError::named("PtyHostTimeoutError", "no answer").into()
     };
     let diagnostic = diagnose_spawn_failure(&error, "/bin/sh", "/", false, &MemoryDisk::default());

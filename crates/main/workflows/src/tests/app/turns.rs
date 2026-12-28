@@ -20,8 +20,8 @@ use super::{FakeApp, Log, TestApp};
 use crate::WorkflowError;
 use crate::error::Result;
 use crate::turn_app::{
-    Branches, ConditionAnswers, ConditionGap, EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges, Replies,
-    StepQuestions, TaskMove, TaskMoves, UndeliveredNudge, UnreadReply,
+    Branches, ConditionAnswers, ConditionGap, EndedTaskTurn, Judge, MovedMessage, Nudge, Nudges,
+    Replies, StepQuestions, TaskMove, TaskMoves, UndeliveredNudge, UnreadReply,
 };
 
 /// `Turns` of the recorder: what a call of `set` changes, a member at a time.
@@ -48,7 +48,11 @@ impl Turns {
     }
 
     fn take(&self, key: &str, id: &str) -> Option<Value> {
-        self.0.borrow_mut().get_mut(key)?.as_object_mut()?.remove(id)
+        self.0
+            .borrow_mut()
+            .get_mut(key)?
+            .as_object_mut()?
+            .remove(id)
     }
 
     /// The first of a list, which is gone from it then.
@@ -82,7 +86,8 @@ impl FakeApp {
         for (key, value) in changes.as_object().unwrap() {
             match key.as_str() {
                 "activity" => {
-                    let changed: std::collections::HashMap<String, ActivityState> = read(value).unwrap();
+                    let changed: std::collections::HashMap<String, ActivityState> =
+                        read(value).unwrap();
                     self.activity.borrow_mut().extend(changed);
                 }
                 "status" => {
@@ -115,7 +120,11 @@ impl Judge for FakeApp {
             "title": questions.task.title, "labels": questions.task.labels, "column": questions.column.name,
         }]));
         let is_asked_again = self.is_judged.replace(true);
-        self.meanwhile(if is_asked_again { "judge-again" } else { "judge" });
+        self.meanwhile(if is_asked_again {
+            "judge-again"
+        } else {
+            "judge"
+        });
         let answer = self.turns.next("judge").expect("an answer of the judge");
         soon(if answer.get("cause").is_some() {
             Err(serde_json::from_value(answer).unwrap())
@@ -132,8 +141,10 @@ impl TaskMoves for FakeApp {
             "to": task_move.to_swimlane_id, "origin": task_move.origin, "reason": task_move.reason,
             "fromTurnEndGroup": task_move.from_turn_end_group,
         });
-        self.log
-            .push(json!(["move", with_send_back(event, task_move.sent_back_in)]));
+        self.log.push(json!([
+            "move",
+            with_send_back(event, task_move.sent_back_in)
+        ]));
         self.meanwhile("move");
         if let Some(milliseconds) = self.turns.get::<u64>("moveTakes").filter(|time| *time > 0) {
             return Box::pin(async move {
@@ -153,7 +164,9 @@ impl FakeApp {
         if self.turns.get("moveStays") != Some(true) {
             let sql = "UPDATE tasks SET swimlane_id = ? WHERE id = ?";
             let values = params![task_move.to_swimlane_id, task_move.task_id];
-            self.open(task_move.project_id).execute(sql, values).unwrap();
+            self.open(task_move.project_id)
+                .execute(sql, values)
+                .unwrap();
         }
         soon(Ok(()))
     }
@@ -168,10 +181,16 @@ impl Branches for FakeApp {
         self.log.push(json!(["branch", worktree_path, base_branch]));
         self.meanwhile("branch");
         let work: Option<Value> = self.turns.of("branches", worktree_path);
-        soon(work.map(|work| WorktreeWork {
-            branch: None,
-            commits_not_on_base: work["commitsNotOnBase"].as_u64(),
-            uncommitted_files: work["uncommittedFiles"].as_u64().unwrap().try_into().unwrap(),
+        soon(work.map(|work| {
+            WorktreeWork {
+                branch: None,
+                commits_not_on_base: work["commitsNotOnBase"].as_u64(),
+                uncommitted_files: work["uncommittedFiles"]
+                    .as_u64()
+                    .unwrap()
+                    .try_into()
+                    .unwrap(),
+            }
         }))
     }
 }
@@ -219,7 +238,8 @@ impl MovedMessage for FakeMovedMessage {
     }
 
     fn hold(&self, project_id: &str, task_id: &str) -> std::result::Result<(), String> {
-        self.log.push(json!(["hold", project_id, task_id, self.text]));
+        self.log
+            .push(json!(["hold", project_id, task_id, self.text]));
         self.hold_fails.clone().map_or(Ok(()), Err)
     }
 }
@@ -239,7 +259,9 @@ impl Nudges for FakeApp {
             None => soon(Ok(())),
             Some("hangs") => async {
                 signal.cancelled().await;
-                Err(UndeliveredNudge::Failed("The message was stopped.".to_owned()))
+                Err(UndeliveredNudge::Failed(
+                    "The message was stopped.".to_owned(),
+                ))
             }
             .boxed_local(),
             Some("permission") => soon(Err(UndeliveredNudge::ReachedPermissionPrompt)),
@@ -275,14 +297,17 @@ impl TestApp {
         let (workflows, fake) = (Rc::downgrade(&self.workflows), self.fake.clone());
         self.workflows
             .set_attempt_runner(Some(Rc::new(move |project_id, task_id, session_id| {
-                fake.log.push(json!(["attempt", project_id, task_id, session_id]));
+                fake.log
+                    .push(json!(["attempt", project_id, task_id, session_id]));
                 let workflows = workflows.upgrade().unwrap();
                 if fake.turns.get("attemptsDropped") == Some(true) {
                     workflows.note_recovery_attempt_dropped(task_id);
                     return;
                 }
-                let (signal, task_id, helped) = (fake.new_signal(), task_id.to_owned(), workflows.clone());
-                workflows.detach(async move { helped.run_recovery_attempt(&task_id, &signal).await });
+                let (signal, task_id, helped) =
+                    (fake.new_signal(), task_id.to_owned(), workflows.clone());
+                workflows
+                    .detach(async move { helped.run_recovery_attempt(&task_id, &signal).await });
             })));
     }
 }

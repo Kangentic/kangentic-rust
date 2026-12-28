@@ -13,8 +13,8 @@ use kangentic_shared_domain::notifications::COMMAND_TERMINAL_NOTIFICATION_TASK_I
 use kangentic_shared_domain::pty::{PTY_HOST_LOST_EXIT_CODE, PTY_HOST_LOST_NOTICE_WINDOW_MS};
 use kangentic_shared_domain::sessions::is_design_agent_session;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, NotificationConfig, NotificationEventKey, NotificationInput, OrUnknown,
-    PermissionWaitKind,
+    ActivityReason, ActivityState, NotificationConfig, NotificationEventKey, NotificationInput,
+    OrUnknown, PermissionWaitKind,
 };
 use kangentic_workflows::turn_app::{TaskNotice, TaskNoticeKind};
 
@@ -72,7 +72,9 @@ pub fn wait_title(state: ActivityState, reason: Option<&ActivityReason>) -> Stri
         return t!("Agent went idle");
     }
     let wait_kind = match reason {
-        Some(ActivityReason::Permission { wait_kind, .. }) => wait_kind.as_ref().and_then(OrUnknown::known),
+        Some(ActivityReason::Permission { wait_kind, .. }) => {
+            wait_kind.as_ref().and_then(OrUnknown::known)
+        }
         _ => None,
     };
     match wait_kind {
@@ -91,7 +93,8 @@ pub fn workflow_label(title: &str) -> String {
     let start = bytes.len().checked_sub(WORD.len());
     let says_so = start.is_some_and(|start| {
         let is_word_character = |byte: &u8| byte.is_ascii_alphanumeric() || *byte == b'_';
-        bytes[start..].eq_ignore_ascii_case(WORD) && !bytes[..start].last().is_some_and(is_word_character)
+        bytes[start..].eq_ignore_ascii_case(WORD)
+            && !bytes[..start].last().is_some_and(is_word_character)
     });
     if says_so {
         return title.to_owned();
@@ -159,7 +162,9 @@ impl DesktopNotifier {
                 reason,
             } => {
                 if let Err(error) = self.activity(session_id, *activity, reason.as_ref()) {
-                    tracing::error!("[NOTIFICATION] desktop notifier activity handler failed {error}");
+                    tracing::error!(
+                        "[NOTIFICATION] desktop notifier activity handler failed {error}"
+                    );
                 }
             }
             ManagerEvent::Exit {
@@ -201,13 +206,19 @@ impl DesktopNotifier {
         reason: Option<&ActivityReason>,
     ) -> Result<(), Failure> {
         let app = &self.parts.app;
-        if !requires_user_interaction(Some(state)) || !app.notification_config().desktop.on_agent_idle {
+        if !requires_user_interaction(Some(state))
+            || !app.notification_config().desktop.on_agent_idle
+        {
             return Ok(());
         }
         let Some(session) = self.parts.sessions.get(session_id) else {
             return Ok(());
         };
-        let of_workflow = session.workflow_id.iter().flatten().any(|id| !id.is_empty());
+        let of_workflow = session
+            .workflow_id
+            .iter()
+            .flatten()
+            .any(|id| !id.is_empty());
         if of_workflow || is_design_agent_session(&session) {
             return Ok(());
         }
@@ -230,19 +241,29 @@ impl DesktopNotifier {
             return Ok(());
         }
         let is_command_terminal = session.transient == Some(true);
-        if is_idle && !is_command_terminal && (self.parts.is_workflow_step_task)(project_id, task_id) {
+        if is_idle
+            && !is_command_terminal
+            && (self.parts.is_workflow_step_task)(project_id, task_id)
+        {
             return Ok(());
         }
         let title = wait_title(state, reason);
         let (body, task_id) = if is_command_terminal {
             let project_name = self.project_name(project_id)?;
-            let body = t!("Command Terminal - {projectName}", projectName = project_name);
+            let body = t!(
+                "Command Terminal - {projectName}",
+                projectName = project_name
+            );
             (body, COMMAND_TERMINAL_NOTIFICATION_TASK_ID)
         } else {
             let task_title = app.task_title(project_id, task_id);
             let task_title = task_title.unwrap_or_else(|| t!("A task"));
             let place = self.task_place(project_id, task_id)?;
-            let body = t!("{taskTitle} - {place}", taskTitle = task_title, place = place);
+            let body = t!(
+                "{taskTitle} - {place}",
+                taskTitle = task_title,
+                place = place
+            );
             (body, task_id)
         };
         self.notify(Notice {
@@ -415,7 +436,9 @@ impl DesktopNotifier {
 
 impl fmt::Debug for DesktopNotifier {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("DesktopNotifier").finish_non_exhaustive()
+        formatter
+            .debug_struct("DesktopNotifier")
+            .finish_non_exhaustive()
     }
 }
 

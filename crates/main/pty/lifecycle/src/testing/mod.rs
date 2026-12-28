@@ -22,7 +22,10 @@ pub mod wsl_hooks;
 /// A refusal as the recordings write it.
 pub fn recorded_form(error: &AgentStartRefusedError) -> Value {
     let shim = match &error.refusal {
-        StartRefusal::BatchShimUnresolved { detail, refused_for } => {
+        StartRefusal::BatchShimUnresolved {
+            detail,
+            refused_for,
+        } => {
             json!({ "refusedFor": refused_for, "detail": detail })
         }
         _ => Value::Null,

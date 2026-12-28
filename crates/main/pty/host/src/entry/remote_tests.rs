@@ -274,7 +274,10 @@ async fn a_host_hears_what_is_shown_before_it_is_asked_and_what_was_drawn_after(
         (first.data.as_str(), first.place.unwrap().offset),
         ("the screen", 0)
     );
-    assert_eq!(far.core.told(), [shown(&["session-1"]), "a question".into()]);
+    assert_eq!(
+        far.core.told(),
+        [shown(&["session-1"]), "a question".into()]
+    );
 
     // Four bytes, and two units of UTF-16.
     far.core.print("\u{1f600}");
@@ -314,7 +317,10 @@ async fn a_terminal_nobody_reads_is_hidden_after_a_while() {
     assert_eq!(far.core.told(), [drawn(1), shown(&[])]);
     let again = far.ask().await.unwrap().place.unwrap();
     assert_ne!(again.terminal, first.terminal);
-    assert_eq!(far.core.told(), [shown(&["session-1"]), "a question".into()]);
+    assert_eq!(
+        far.core.told(),
+        [shown(&["session-1"]), "a question".into()]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -322,7 +328,10 @@ async fn a_replay_that_does_not_arrive_is_told_as_lost() {
     let far = far().await;
     far.core.loses.store(true, Ordering::SeqCst);
     let lost = far.ask().await.unwrap_err().message;
-    assert_eq!(lost, "The host sent the terminal replay, and it did not arrive.");
+    assert_eq!(
+        lost,
+        "The host sent the terminal replay, and it did not arrive."
+    );
 }
 
 /// The whole app with a made-up core on the host.
@@ -381,7 +390,9 @@ async fn a_replay_that_fails_or_whose_session_is_over_leaves_nothing_behind() {
     far.screens.session_ended("session-1");
     assert_eq!(far.ask().await.unwrap().place, Some(before));
     let remove = json!({ "type": "removeSession", "sessionId": "session-1" });
-    far.hub.post(&serde_json::from_value(remove).unwrap()).unwrap();
+    far.hub
+        .post(&serde_json::from_value(remove).unwrap())
+        .unwrap();
     far.screens.session_ended("session-1");
     assert!(far.screens.snapshot("session-1", false).is_none());
     let mut params = spawn_params("echo");

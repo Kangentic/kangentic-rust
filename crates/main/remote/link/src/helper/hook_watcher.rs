@@ -128,7 +128,11 @@ pub struct HookWatcher {
 
 impl HookWatcher {
     #[must_use]
-    pub fn new(files: Arc<dyn HostFiles>, sink: Arc<dyn EventSink>, limits: HookWatcherLimits) -> Self {
+    pub fn new(
+        files: Arc<dyn HostFiles>,
+        sink: Arc<dyn EventSink>,
+        limits: HookWatcherLimits,
+    ) -> Self {
         Self {
             shared: Arc::new(Shared {
                 files,
@@ -151,7 +155,9 @@ impl HookWatcher {
             scan: OneAtATime::default(),
         };
         let mut state = lock(&self.shared.state);
-        state.watched.insert(session_id.to_owned(), Arc::new(watched));
+        state
+            .watched
+            .insert(session_id.to_owned(), Arc::new(watched));
         if state.timer.is_none() {
             let shared = Arc::downgrade(&self.shared);
             state.timer = Some(Repeating::start(self.shared.limits.interval, move || {
@@ -198,7 +204,9 @@ impl HookWatcher {
 }
 
 fn scan_all(shared: &Weak<Shared>) {
-    let Some(shared) = shared.upgrade() else { return };
+    let Some(shared) = shared.upgrade() else {
+        return;
+    };
     let watched = lock(&shared.state).watched.clone();
     for (session_id, watched) in &watched {
         // It runs whether or not anyone waits.

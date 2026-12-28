@@ -5,8 +5,8 @@ use kangentic_shared_content::artifacts::canvas_manifest::is_safe_relative_file;
 use kangentic_shared_content::artifacts::local_artifacts::{parse_published, version_number};
 use kangentic_shared_content::artifacts::viewer_protocol::is_viewer_pdf_file;
 use kangentic_shared_types::{
-    ArtifactNoteSender, LocalArtifact, LocalArtifactKind, LocalArtifactOriginal, LocalArtifactOriginalKind,
-    LocalArtifactVersion, Number, OrUnknown, StringEnum,
+    ArtifactNoteSender, LocalArtifact, LocalArtifactKind, LocalArtifactOriginal,
+    LocalArtifactOriginalKind, LocalArtifactVersion, Number, OrUnknown, StringEnum,
 };
 use serde_json::{Map, Value};
 
@@ -38,7 +38,9 @@ fn senders(value: Option<&Value>, notes: &[String]) -> Option<Vec<ArtifactNoteSe
 pub(super) fn compact_senders(
     senders: Vec<ArtifactNoteSender>,
 ) -> Option<Vec<OrUnknown<ArtifactNoteSender>>> {
-    let other = senders.iter().any(|sender| *sender != ArtifactNoteSender::Owner);
+    let other = senders
+        .iter()
+        .any(|sender| *sender != ArtifactNoteSender::Owner);
     other.then(|| senders.into_iter().map(OrUnknown::Known).collect())
 }
 
@@ -120,7 +122,8 @@ pub(super) fn parse_record(
     const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
     let value = json::parse(bytes).ok()?;
     let record = value.as_object()?;
-    let says = |key: &str, expected: &str| record.get(key).and_then(Value::as_str) == Some(expected);
+    let says =
+        |key: &str, expected: &str| record.get(key).and_then(Value::as_str) == Some(expected);
     if !says("id", artifact_id) || !says("taskId", task_id) {
         return None;
     }

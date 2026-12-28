@@ -6,8 +6,8 @@ use std::sync::LazyLock;
 
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerPoint;
 use kangentic_shared_types::{
-    ArtifactBoardSize, GitFileContentResult, GitFileImageInputKnownFingerprints, Number, ViewerRect,
-    ViewerVersionRef,
+    ArtifactBoardSize, GitFileContentResult, GitFileImageInputKnownFingerprints, Number,
+    ViewerRect, ViewerVersionRef,
 };
 use serde::{Deserialize, Serialize};
 
@@ -83,7 +83,11 @@ impl ArtifactNotesDraft {
 
 /// One side of an image that changed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum DiffImageSide {
     Image {
         size: Number,

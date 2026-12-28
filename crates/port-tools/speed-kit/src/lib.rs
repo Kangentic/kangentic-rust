@@ -100,9 +100,13 @@ impl Speed {
 
     /// One of the input files, as text.
     #[must_use]
-    #[expect(clippy::panic, reason = "a measuring program has nothing to go on with")]
+    #[expect(
+        clippy::panic,
+        reason = "a measuring program has nothing to go on with"
+    )]
     pub fn read(&self, name: &str) -> String {
-        std::fs::read_to_string(self.folder.join(name)).unwrap_or_else(|error| panic!("{name}: {error}"))
+        std::fs::read_to_string(self.folder.join(name))
+            .unwrap_or_else(|error| panic!("{name}: {error}"))
     }
 
     fn runs(&self, name: &str) -> bool {
@@ -110,7 +114,12 @@ impl Speed {
     }
 
     /// Work that can be done again and again.
-    pub fn case<T>(&self, name: &str, mut work: impl FnMut() -> T, answer: impl FnOnce(&T) -> String) {
+    pub fn case<T>(
+        &self,
+        name: &str,
+        mut work: impl FnMut() -> T,
+        answer: impl FnOnce(&T) -> String,
+    ) {
         self.measure(name, GROUP, || (), |()| work(), answer);
     }
 

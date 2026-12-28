@@ -61,7 +61,8 @@ pub struct RemoteReporters {
 impl RemoteReporters {
     #[must_use]
     pub fn new(reports: &Arc<dyn ErrorReports>) -> Self {
-        let reporter = |source: ReportSource| ChokepointReporter::new(source.as_str(), reports.clone());
+        let reporter =
+            |source: ReportSource| ChokepointReporter::new(source.as_str(), reports.clone());
         Self {
             relay: reporter(ReportSource::SessionRelay),
             host: reporter(ReportSource::Host),
@@ -99,7 +100,8 @@ impl Reporter for RemoteReporters {
 fn caught(error: &HostError) -> Caught {
     let cause = error.error.cause.as_deref().map(|cause| {
         // What wraps an error keeps its words, and not whether it was a refusal.
-        let is_refusal = [RefusalError::NAME, UserConfigurationError::NAME].contains(&cause.name.as_str());
+        let is_refusal =
+            [RefusalError::NAME, UserConfigurationError::NAME].contains(&cause.name.as_str());
         Caught::new(facts(cause, None, is_refusal), None)
     });
     let facts = facts(
@@ -154,8 +156,10 @@ mod tests {
         let sent = Arc::new(Sent::default());
         let reports: Arc<dyn ErrorReports> = sent.clone();
         let reporters = RemoteReporters::new(&reports);
-        let report = |source, error: &HostError, ran_for| reporters.report(source, error, "stop", ran_for);
-        let mut failed = HostError::new("cannot open /home/dev/app").with_cause(HostError::new("inner"));
+        let report =
+            |source, error: &HostError, ran_for| reporters.report(source, error, "stop", ran_for);
+        let mut failed =
+            HostError::new("cannot open /home/dev/app").with_cause(HostError::new("inner"));
         failed.error.code = Some("EACCES".to_owned());
 
         assert!(!report(ReportSource::Host, &HostError::refusal("no"), None));

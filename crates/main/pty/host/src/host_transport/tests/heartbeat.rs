@@ -306,7 +306,11 @@ async fn after_an_exit_the_end_of_the_stderr_decides_about_a_late_timer() {
 async fn only_a_line_since_the_question_is_a_hold_in_the_host() {
     let filler = format!("{}\n", "x".repeat(99)).repeat(DEFAULT_STDERR_TAIL_BYTES / 100);
     // What the host writes during the question, and whether the stall is reported.
-    let cases = [("", false), (HELD, true), (&format!("{filler}{HELD}"), true)];
+    let cases = [
+        ("", false),
+        (HELD, true),
+        (&format!("{filler}{HELD}"), true),
+    ];
     for (written, is_reported) in cases {
         let rig = Rig::ready(Setup::default());
         rig.host().writes(HELD);
@@ -500,7 +504,10 @@ async fn a_host_that_said_nothing_about_app_nap_is_looked_at_once() {
     silent.rig.host().writes(NOT_SCHEDULED);
     silent.answers();
     pass(10_000).await;
-    assert_eq!(silent.rig.only_stall().1["hostAppNapActivity"], "unreported");
+    assert_eq!(
+        silent.rig.only_stall().1["hostAppNapActivity"],
+        "unreported"
+    );
 }
 
 #[tokio::test(start_paused = true)]

@@ -54,7 +54,12 @@ impl Glob {
             .collect();
         let patterns = merge_patterns(resolve_dots(parts))
             .iter()
-            .map(|parts| parts.iter().map(|part| Matcher::new(part, ignore_case)).collect())
+            .map(|parts| {
+                parts
+                    .iter()
+                    .map(|part| Matcher::new(part, ignore_case))
+                    .collect()
+            })
             .collect::<Result<_, _>>()?;
         Ok(Self { patterns })
     }
@@ -62,7 +67,9 @@ impl Glob {
     /// `path.matchesGlob(path, glob)`, for a path with `/` between its parts.
     pub fn matches(&self, path: &str) -> bool {
         let file: Vec<&str> = path.split('/').collect();
-        self.patterns.iter().any(|pattern| match_path(&file, pattern))
+        self.patterns
+            .iter()
+            .any(|pattern| match_path(&file, pattern))
     }
 }
 
@@ -74,7 +81,8 @@ fn as_utf16(text: &str) -> String {
     text.chars()
         .flat_map(|character| {
             let encoded = character.encode_utf16(&mut units);
-            let private = |unit: u16| char::from_u32(0xF_0000 + u32::from(unit)).unwrap_or(character);
+            let private =
+                |unit: u16| char::from_u32(0xF_0000 + u32::from(unit)).unwrap_or(character);
             if let [first, second] = *encoded {
                 [Some(private(first)), Some(private(second))]
             } else if matches!(
@@ -117,16 +125,24 @@ impl Matcher {
             PartPattern::Expression { source, unicode } => (source, unicode),
         };
         let refused = |why: &str| {
-            let flags = [if ignore_case { "i" } else { "" }, if unicode { "u" } else { "" }].concat();
-            PlainError::new(format!("Invalid regular expression: /^{source}$/{flags}: {why}"))
+            let flags = [
+                if ignore_case { "i" } else { "" },
+                if unicode { "u" } else { "" },
+            ]
+            .concat();
+            PlainError::new(format!(
+                "Invalid regular expression: /^{source}$/{flags}: {why}"
+            ))
         };
         if unicode && has_identity_escape(&source) {
             return Err(refused("Invalid escape"));
         }
         // Rust repeats no group that is empty, which JavaScript does to no effect.
-        let repeatable = ["*", "+", "?"].iter().fold(source.clone(), |source, repeat| {
-            source.replace(&format!("(?:){repeat}"), "(?:)")
-        });
+        let repeatable = ["*", "+", "?"]
+            .iter()
+            .fold(source.clone(), |source, repeat| {
+                source.replace(&format!("(?:){repeat}"), "(?:)")
+            });
         RegexBuilder::new(&format!("^(?:{repeatable})$"))
             .case_insensitive(ignore_case)
             .backtrack_limit(usize::MAX)
@@ -159,7 +175,8 @@ fn has_identity_escape(source: &str) -> bool {
         match character {
             '\\' => {
                 let escaped = characters.next();
-                let is_allowed = escaped.is_some_and(|escaped| r"^$\.*+?()[]{}|/".contains(escaped));
+                let is_allowed =
+                    escaped.is_some_and(|escaped| r"^$\.*+?()[]{}|/".contains(escaped));
                 if !in_class && !is_allowed {
                     return true;
                 }
@@ -249,7 +266,8 @@ fn expand(text: &str, is_top: bool) -> Result<Vec<String>, PlainError> {
     };
     let with_ends = |middle: &str| {
         let ends = ends.iter();
-        ends.map(|end| format!("{before}{{{middle}}}{end}")).collect()
+        ends.map(|end| format!("{before}{{{middle}}}{end}"))
+            .collect()
     };
     if before.ends_with('$') {
         return Ok(with_ends(inside));
@@ -352,7 +370,11 @@ fn sequence_of(text: &str) -> Result<Option<Vec<String>>, PlainError> {
         let digits = at.unsigned_abs().to_string();
         let sign = if at < 0 { "-" } else { "" };
         let zeros = width.saturating_sub(sign.len() + digits.len());
-        let zeros = if padded { "0".repeat(zeros) } else { String::new() };
+        let zeros = if padded {
+            "0".repeat(zeros)
+        } else {
+            String::new()
+        };
         format!("{sign}{zeros}{digits}")
     });
     Ok(Some(written.collect()))

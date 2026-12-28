@@ -13,8 +13,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use kangentic_core_link::{
-    JoinFrom, OutputLimits, Request, Role, Services, TerminalEvent, TerminalId, TerminalInput, TerminalView,
-    Window, claim, find_or_start, start_detached,
+    JoinFrom, OutputLimits, Request, Role, Services, TerminalEvent, TerminalId, TerminalInput,
+    TerminalView, Window, claim, find_or_start, start_detached,
 };
 use kangentic_run_guard::RunGuard;
 use serde::{Deserialize, Serialize};
@@ -68,12 +68,17 @@ async fn main() {
 
     let started = Instant::now();
     let data_folder = folder.path().to_path_buf();
-    let window = find_or_start(&guard, Role::Terminals, Duration::from_secs(20), move || {
-        let program = std::env::current_exe()?;
-        let process = start_detached(Command::new(program).arg(data_folder))?;
-        println!("free of this process's job: {}", process.free_of_job);
-        Ok(())
-    })
+    let window = find_or_start(
+        &guard,
+        Role::Terminals,
+        Duration::from_secs(20),
+        move || {
+            let program = std::env::current_exe()?;
+            let process = start_detached(Command::new(program).arg(data_folder))?;
+            println!("free of this process's job: {}", process.free_of_job);
+            Ok(())
+        },
+    )
     .await
     .unwrap();
     println!("start the process and connect: {:.1?}", started.elapsed());
@@ -95,8 +100,14 @@ async fn main() {
     report("a request and its answer", times);
 
     let (echoing, flooding) = window.request(&Open).await.unwrap();
-    let (mut echo, keys) = window.join_terminal(echoing, JoinFrom::Oldest).await.unwrap();
-    let (mut flooded, flooded_keys) = window.join_terminal(flooding, JoinFrom::Oldest).await.unwrap();
+    let (mut echo, keys) = window
+        .join_terminal(echoing, JoinFrom::Oldest)
+        .await
+        .unwrap();
+    let (mut flooded, flooded_keys) = window
+        .join_terminal(flooding, JoinFrom::Oldest)
+        .await
+        .unwrap();
 
     let mut quiet = (Vec::new(), Vec::new());
     for _ in 0..KEYS {
@@ -195,7 +206,9 @@ async fn hold_terminals(folder: &Path) {
     }
 
     let mut services = Services::new();
-    services.answer(move |_, Open| async move { Ok(ids) }).unwrap();
+    services
+        .answer(move |_, Open| async move { Ok(ids) })
+        .unwrap();
     services.answer(|_, Nothing| async { Ok(()) }).unwrap();
     let flood = flooding.output;
     services

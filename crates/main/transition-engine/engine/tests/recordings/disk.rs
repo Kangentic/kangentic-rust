@@ -30,7 +30,9 @@ impl RecordedFiles {
         if let Some(kind) = self.refused.get(&path) {
             return Err((*kind).into());
         }
-        self.files.get(&path).ok_or_else(|| ErrorKind::NotFound.into())
+        self.files
+            .get(&path)
+            .ok_or_else(|| ErrorKind::NotFound.into())
     }
 }
 

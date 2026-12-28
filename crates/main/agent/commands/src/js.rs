@@ -25,9 +25,9 @@ pub(crate) fn to_number(text: &str) -> Option<f64> {
         "Infinity" | "+Infinity" => Some(f64::INFINITY),
         "-Infinity" => Some(f64::NEG_INFINITY),
         // Rust also reads "inf" and "nan", which JavaScript does not.
-        _ if text
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-' | b'e' | b'E')) =>
+        _ if text.bytes().all(|byte| {
+            byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-' | b'e' | b'E')
+        }) =>
         {
             text.parse().ok()
         }
@@ -105,7 +105,10 @@ pub(crate) fn rounded(value: f64) -> String {
 
 /// A count as the JSON the original writes.
 pub(crate) fn count(value: usize) -> Number {
-    #[expect(clippy::cast_precision_loss, reason = "a count of rows is far below 2^53")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a count of rows is far below 2^53"
+    )]
     Number::new(value as f64)
 }
 

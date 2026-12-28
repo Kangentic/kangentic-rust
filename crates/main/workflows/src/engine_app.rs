@@ -5,7 +5,9 @@ use std::collections::HashSet;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_db_repositories::CappedColumnTask;
-use kangentic_shared_types::{Number, OrUnknown, Swimlane, Task, WorkflowReopenedTask, WorkflowState};
+use kangentic_shared_types::{
+    Number, OrUnknown, Swimlane, Task, WorkflowReopenedTask, WorkflowState,
+};
 
 use crate::error::Result;
 
@@ -111,7 +113,11 @@ pub struct StartIntent {
 #[cfg_attr(
     test,
     derive(serde::Serialize, serde::Deserialize),
-    serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")
+    serde(
+        tag = "kind",
+        rename_all = "kebab-case",
+        rename_all_fields = "camelCase"
+    )
 )]
 pub enum CoreIntent {
     Start(StartIntent),
@@ -150,20 +156,30 @@ pub struct PassInput<'a> {
 /// The pure core of the engine, which decides: `src/main/workflows/engine/workflow-engine-core.ts`.
 pub trait EngineCore {
     /// `wouldCreateCycle`. `links` are pairs of a blocker and the task that waits for it.
-    fn would_create_cycle(&self, links: &[(&str, &str)], blocker_id: &str, blocked_id: &str) -> bool;
+    fn would_create_cycle(
+        &self,
+        links: &[(&str, &str)],
+        blocker_id: &str,
+        blocked_id: &str,
+    ) -> bool;
 
     /// `planPass`
     ///
     /// # Errors
     /// Only what `room` failed with.
-    fn plan_pass(&self, input: PassInput<'_>, room: &mut ColumnRoom<'_>) -> Result<Vec<CoreIntent>>;
+    fn plan_pass(&self, input: PassInput<'_>, room: &mut ColumnRoom<'_>)
+    -> Result<Vec<CoreIntent>>;
 }
 
 /// `src/main/transition-engine/column-capacity.ts`
 pub trait ColumnLimits {
     /// `columnRoom`: the column's limit without the tasks in it that have a slot or wait for one.
-    fn room(&self, column: &Swimlane, capped: &[CappedColumnTask], claimed_task_ids: &HashSet<String>)
-    -> f64;
+    fn room(
+        &self,
+        column: &Swimlane,
+        capped: &[CappedColumnTask],
+        claimed_task_ids: &HashSet<String>,
+    ) -> f64;
 }
 
 pub trait Fetches {
@@ -178,7 +194,12 @@ pub trait TaskStarts {
     ///
     /// # Errors
     /// When it cannot be shown.
-    fn start_blocked(&self, project_id: &str, task: &Task, error: &crate::WorkflowError) -> Result<()>;
+    fn start_blocked(
+        &self,
+        project_id: &str,
+        task: &Task,
+        error: &crate::WorkflowError,
+    ) -> Result<()>;
 }
 
 /// The thread that the workflows run on.

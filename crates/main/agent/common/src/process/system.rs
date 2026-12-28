@@ -13,8 +13,8 @@ use tokio::process::{ChildStdin, Command};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
 use super::{
-    Child, ChildEvent, ChildHandle, ChildStdio, ExitStatus, NodeError, Processes, Signal, SignalError,
-    SignalTarget, SpawnOptions, launch,
+    Child, ChildEvent, ChildHandle, ChildStdio, ExitStatus, NodeError, Processes, Signal,
+    SignalError, SignalTarget, SpawnOptions, launch,
 };
 use crate::{Platform, lock};
 
@@ -148,7 +148,11 @@ struct StartFailure {
 const TOLD_BY_THE_CHILD: [(&str, i64, i64); 5] = [
     ("ENOENT", -2, -4058),
     ("EACCES", -13, -4092),
-    ("EAGAIN", if cfg!(target_os = "macos") { -35 } else { -11 }, -4088),
+    (
+        "EAGAIN",
+        if cfg!(target_os = "macos") { -35 } else { -11 },
+        -4088,
+    ),
     ("EMFILE", -24, -4066),
     ("ENFILE", -23, -4061),
 ];
@@ -173,7 +177,13 @@ fn start_program(
     options: &SpawnOptions,
 ) -> Result<tokio::process::Child, StartFailure> {
     let comspec = std::env::var("ComSpec").ok();
-    let launch = launch::launch(command, args, options, Platform::current(), comspec.as_deref());
+    let launch = launch::launch(
+        command,
+        args,
+        options,
+        Platform::current(),
+        comspec.as_deref(),
+    );
     let mut program = program(&launch, options)?;
     if let Some(cwd) = &options.cwd {
         program.current_dir(cwd);
@@ -239,7 +249,9 @@ fn program(launch: &launch::Launch<'_>, options: &SpawnOptions) -> Result<Comman
     }
     let mut environment = launch::windows_environment(&options.env);
     let has = |environment: &[(&str, &str)], name: &str| {
-        environment.iter().any(|(key, _)| key.eq_ignore_ascii_case(name))
+        environment
+            .iter()
+            .any(|(key, _)| key.eq_ignore_ascii_case(name))
     };
     let own: Vec<(&str, String)> = launch::REQUIRED_WINDOWS_VARIABLES
         .into_iter()
@@ -257,8 +269,9 @@ fn program(launch: &launch::Launch<'_>, options: &SpawnOptions) -> Result<Comman
         None => here.to_string_lossy().into_owned(),
     };
     let search_cwd = std::env::var_os("NoDefaultCurrentDirectoryInExePath").is_none();
-    let file = launch::find_windows_program(&launch.file, &cwd, path, search_cwd, windows::is_program)
-        .ok_or_else(|| failure(&launch.file, "ENOENT"))?;
+    let file =
+        launch::find_windows_program(&launch.file, &cwd, path, search_cwd, windows::is_program)
+            .ok_or_else(|| failure(&launch.file, "ENOENT"))?;
     let mut program = Command::new(file);
     program.env_clear().envs(environment);
     for arg in &launch.args {
@@ -321,8 +334,16 @@ fn run(
         tokio::spawn(feed(stdin, waiting, events.clone()));
         chunks
     });
-    let stdout = tokio::spawn(read(child.stdout.take(), ChildEvent::Stdout, events.clone()));
-    let stderr = tokio::spawn(read(child.stderr.take(), ChildEvent::Stderr, events.clone()));
+    let stdout = tokio::spawn(read(
+        child.stdout.take(),
+        ChildEvent::Stdout,
+        events.clone(),
+    ));
+    let stderr = tokio::spawn(read(
+        child.stderr.take(),
+        ChildEvent::Stderr,
+        events.clone(),
+    ));
     let ending = Arc::clone(&state);
     tokio::spawn(async move {
         let result = child.wait().await;
@@ -678,7 +699,8 @@ mod tests {
             ]
         );
         if cfg!(windows) {
-            let events = all(SystemProcesses.spawn("no-such-program-here.cmd", &[], &options)).await;
+            let events =
+                all(SystemProcesses.spawn("no-such-program-here.cmd", &[], &options)).await;
             let refused = NodeError {
                 message: "spawn EINVAL".to_owned(),
                 code: Some("EINVAL".to_owned()),
@@ -733,7 +755,10 @@ mod tests {
             let told = all(SystemProcesses.end_tree(pid)).await;
             assert_eq!(
                 told,
-                [ChildEvent::Exit(exited(code)), ChildEvent::Close(exited(code))],
+                [
+                    ChildEvent::Exit(exited(code)),
+                    ChildEvent::Close(exited(code))
+                ],
                 "{pid}"
             );
         }

@@ -85,11 +85,13 @@ pub fn step_to(arrow: Arrow, input: &KeyboardInput) -> Option<Point> {
         _ => nearest,
     };
     // The original gives no answer when the dragged item is not a drop target itself.
-    input.targets.iter().find(|target| target.id == *input.active)?;
+    input
+        .targets
+        .iter()
+        .find(|target| target.id == *input.active)?;
     let corner = Point::new(chosen.rect.left, chosen.rect.top);
     let (from, to) = ((input.place_of)(input.active), (input.place_of)(&chosen.id));
-    let further_in_same_list =
-        matches!((from, to), (Some(from), Some(to)) if from.list == to.list && from.index < to.index);
+    let further_in_same_list = matches!((from, to), (Some(from), Some(to)) if from.list == to.list && from.index < to.index);
     if !further_in_same_list || (input.scrolls_apart)(&chosen.id) {
         return Some(corner);
     }

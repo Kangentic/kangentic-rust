@@ -7,7 +7,9 @@ use crate::line_count::line_count_client::{
     LineCountChild, LineCountEvent, StartLineCountWorker, StartedLineCountWorker,
 };
 use crate::line_count::line_count_worker::{LineCountEntry, LineCountReply, LineCountRequest};
-use crate::remote_git::{RemoteAnswer, RemoteGitResult, RemoteGitUnavailableError, RemoteLineCount};
+use crate::remote_git::{
+    RemoteAnswer, RemoteGitResult, RemoteGitUnavailableError, RemoteLineCount,
+};
 use crate::test_support::{
     FakeClock, FakeGit, Repository, ScriptedFiles, fake_git_over, printed, real_git_at,
 };
@@ -88,12 +90,20 @@ impl ScriptedHost {
     }
 
     fn was_asked(&self, question: &str) -> bool {
-        self.asked.lock().unwrap().iter().any(|asked| asked == question)
+        self.asked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|asked| asked == question)
     }
 }
 
 impl RemoteGitRunner for ScriptedHost {
-    fn run<'a>(&'a self, args: &'a [String], _: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult> {
+    fn run<'a>(
+        &'a self,
+        args: &'a [String],
+        _: Option<Duration>,
+    ) -> RemoteAnswer<'a, RemoteGitResult> {
         let line = args.join(" ");
         self.answer(line.clone(), |script| match script.git.get(&line) {
             Some(output) => RemoteGitResult {
@@ -131,7 +141,11 @@ impl RemoteGitRunner for ScriptedHost {
         })
     }
 
-    fn read_working_file<'a>(&'a self, path: &'a str, limit: u64) -> RemoteAnswer<'a, RemoteWorkingFile> {
+    fn read_working_file<'a>(
+        &'a self,
+        path: &'a str,
+        limit: u64,
+    ) -> RemoteAnswer<'a, RemoteWorkingFile> {
         self.answer(format!("file {path} {limit}"), |script| {
             match script.files.get(path) {
                 None => RemoteWorkingFile::Missing,
@@ -149,7 +163,10 @@ impl RemoteGitRunner for ScriptedHost {
         })
     }
 
-    fn count_untracked<'a>(&'a self, paths: &'a [String]) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
+    fn count_untracked<'a>(
+        &'a self,
+        paths: &'a [String],
+    ) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
         self.answer(format!("count {}", paths.join(" ")), |script| {
             let lines = paths
                 .iter()
@@ -171,7 +188,8 @@ impl RemoteGitRunner for ScriptedHost {
 
 /// An input with the parts every step has.
 fn input<T: DeserializeOwned>(given: &Value) -> T {
-    let mut whole = json!({ "projectPath": FOLDER, "baseBranch": "main", "filePath": "a.ts", "status": "M" });
+    let mut whole =
+        json!({ "projectPath": FOLDER, "baseBranch": "main", "filePath": "a.ts", "status": "M" });
     for (name, value) in given.as_object().unwrap() {
         whole[name] = value.clone();
     }
@@ -192,9 +210,10 @@ async fn play(fixture: &str) {
         let host = Arc::new(ScriptedHost::default());
         *host.script.lock().unwrap() = case.argument(0);
         let runner = Arc::clone(&host);
-        fake.git.set_remote_git_resolver(Some(Arc::new(move |directory| {
-            (directory == FOLDER).then(|| Arc::clone(&runner) as Arc<dyn RemoteGitRunner>)
-        })));
+        fake.git
+            .set_remote_git_resolver(Some(Arc::new(move |directory| {
+                (directory == FOLDER).then(|| Arc::clone(&runner) as Arc<dyn RemoteGitRunner>)
+            })));
         let service = DiffService::new(fake.git.clone(), FOLDER);
         let mut answers = Vec::new();
         for (step, given) in case.argument::<Vec<(String, Value)>>(1) {
@@ -242,7 +261,8 @@ async fn asks_for_the_local_base_beside_the_start_of_the_branch() {
     let service = DiffService::new(fake.git.clone(), FOLDER);
     let input = input(&json!({ "scope": "branch" }));
     // One after the other would wait for ever.
-    let listed = tokio::time::timeout(Duration::from_secs(20), service.get_diff_files(&input)).await;
+    let listed =
+        tokio::time::timeout(Duration::from_secs(20), service.get_diff_files(&input)).await;
     assert!(listed.is_ok(), "{:?}", host.asked.lock().unwrap());
     assert!(host.was_asked("merge-base main HEAD"));
 }
@@ -300,9 +320,11 @@ async fn counts_new_files_here_and_reports_the_ones_it_could_not_read() {
     let paths = ["a.ts", "held.txt", "held2.txt", "gone.txt"].map(str::to_owned);
     let listed = list_untracked(&fake, &paths).await;
     let expected = [3.0, 0.0, 0.0, 0.0];
-    assert_eq!(listed.iter().map(|file| file.1).collect::<Vec<_>>(), expected);
-    let report =
-        "stage=untracked_count source=git_worktree error_name=Error errno=EBUSY syscall=open warning";
+    assert_eq!(
+        listed.iter().map(|file| file.1).collect::<Vec<_>>(),
+        expected
+    );
+    let report = "stage=untracked_count source=git_worktree error_name=Error errno=EBUSY syscall=open warning";
     assert_eq!(fake.reports.all(), [report]);
 }
 
@@ -338,7 +360,10 @@ impl LineCountChild for CountingWorker {
     fn kill(&self) {}
 }
 
-fn counting_worker() -> (StartLineCountWorker, Arc<Mutex<Option<Arc<CountingWorker>>>>) {
+fn counting_worker() -> (
+    StartLineCountWorker,
+    Arc<Mutex<Option<Arc<CountingWorker>>>>,
+) {
     let started = Arc::new(Mutex::new(None));
     let slot = Arc::clone(&started);
     let start = move || {
@@ -370,9 +395,13 @@ async fn leaves_many_new_bytes_to_the_worker() {
     // Over it the worker does, and every path keeps its own count.
     let listed = list_untracked(&fake, &names(3)).await;
     let worker = started.lock().unwrap().clone().unwrap();
-    let absolute: Vec<String> = names(3).iter().map(|name| format!("{FOLDER}/{name}")).collect();
+    let absolute: Vec<String> = names(3)
+        .iter()
+        .map(|name| format!("{FOLDER}/{name}"))
+        .collect();
     assert_eq!(*worker.asked.lock().unwrap(), absolute);
-    let expected = [0_u8, 1, 2].map(|index| (format!("new/{index}.ts"), f64::from(index), index % 2 == 1));
+    let expected =
+        [0_u8, 1, 2].map(|index| (format!("new/{index}.ts"), f64::from(index), index % 2 == 1));
     assert_eq!(listed, expected);
 }
 
@@ -432,7 +461,11 @@ impl Checkout {
 
     /// Each file as its path, its status, and the lines it gained and lost, and the total of both.
     async fn list(&self, given: Value) -> (Vec<String>, (f64, f64)) {
-        let listed = self.service.get_diff_files(&self.input(given)).await.unwrap();
+        let listed = self
+            .service
+            .get_diff_files(&self.input(given))
+            .await
+            .unwrap();
         let mut files: Vec<String> = listed
             .files
             .iter()
@@ -451,18 +484,29 @@ impl Checkout {
     }
 
     async fn sides(&self, given: Value) -> (String, String) {
-        let read = self.service.get_file_content(&self.input(given)).await.unwrap();
+        let read = self
+            .service
+            .get_file_content(&self.input(given))
+            .await
+            .unwrap();
         (read.original, read.modified)
     }
 
     async fn images(&self, given: Value) -> (GitImageSide, GitImageSide) {
-        let read = self.service.get_image_content(&self.input(given)).await.unwrap();
+        let read = self
+            .service
+            .get_image_content(&self.input(given))
+            .await
+            .unwrap();
         (read.original.unwrap(), read.modified.unwrap())
     }
 
     fn commit_all(&self, message: &str) -> String {
         self.repository.commit(message);
-        self.repository.git(&["rev-parse", "HEAD"]).trim().to_owned()
+        self.repository
+            .git(&["rev-parse", "HEAD"])
+            .trim()
+            .to_owned()
     }
 
     /// Writes a file that is ten minutes old, and gives its time as the disk keeps it.
@@ -483,14 +527,20 @@ async fn diffs_a_repository_from_before_its_first_commit() {
     let checkout = Checkout::new();
     checkout.repository.write("notes.txt", b"one\ntwo\n");
     let listed = async || checkout.list(json!({})).await;
-    assert_eq!(listed().await, (vec!["U notes.txt +2 -0".to_owned()], (2.0, 0.0)));
+    assert_eq!(
+        listed().await,
+        (vec!["U notes.txt +2 -0".to_owned()], (2.0, 0.0))
+    );
     let churn = checkout.service.get_churn_summary("main").await.unwrap();
     assert_eq!(
         serde_json::to_value(churn).unwrap(),
         json!({ "linesAdded": 2, "linesRemoved": 0, "filesChanged": 1 })
     );
     checkout.repository.git(&["add", "notes.txt"]);
-    assert_eq!(listed().await, (vec!["A notes.txt +2 -0".to_owned()], (2.0, 0.0)));
+    assert_eq!(
+        listed().await,
+        (vec!["A notes.txt +2 -0".to_owned()], (2.0, 0.0))
+    );
     checkout.commit_all("initial");
     assert_eq!(listed().await, (Vec::new(), (0.0, 0.0)));
 }
@@ -508,7 +558,10 @@ async fn reads_paths_git_quotes() {
         checkout.repository.write(path, contents.as_bytes());
     }
     let expected = [in_folder, by_name].map(|path| format!("M {path} +1 -0"));
-    assert_eq!(checkout.list(json!({ "scope": "branch" })).await.0, expected);
+    assert_eq!(
+        checkout.list(json!({ "scope": "branch" })).await.0,
+        expected
+    );
     let sides = checkout.sides(json!({ "filePath": in_folder })).await;
     assert_eq!(sides, ("one\n".to_owned(), "one\ntwo\n".to_owned()));
     let sides = checkout.sides(json!({ "filePath": by_name })).await;
@@ -631,11 +684,17 @@ async fn reads_an_image_on_the_disk_again_only_when_it_may_have_changed() {
     checkout.clock.set(written + 500);
     let (_, recent) = checkout.images(working(Some(&fingerprint))).await;
     let racy = format!("{fingerprint}{RACY_FINGERPRINT_SUFFIX}");
-    assert_eq!(recent, side_from_bytes(b"\x89PNG\0after".to_vec(), racy.clone()));
+    assert_eq!(
+        recent,
+        side_from_bytes(b"\x89PNG\0after".to_vec(), racy.clone())
+    );
     // Once the time has passed, that fingerprint is worth nothing.
     checkout.clock.set(written + 10_000);
     let (_, settled) = checkout.images(working(Some(&racy))).await;
-    assert_eq!(settled, side_from_bytes(b"\x89PNG\0after".to_vec(), fingerprint));
+    assert_eq!(
+        settled,
+        side_from_bytes(b"\x89PNG\0after".to_vec(), fingerprint)
+    );
 
     // A folder and a lost file have no picture and no text.
     for missing in ["img", "img/none.png"] {
@@ -673,7 +732,11 @@ async fn reads_no_picture_over_the_cap() {
         fake.clock.advance(NOW_MS);
         let service = DiffService::new(fake.git.clone(), FOLDER);
         let given = json!({ "filePath": "a.png", "scope": "working", "status": "A" });
-        service.get_image_content(&input(&given)).await.unwrap().modified
+        service
+            .get_image_content(&input(&given))
+            .await
+            .unwrap()
+            .modified
     };
     let fingerprint = |size: u64| format!("file:{size}:0");
     let cap = IMAGE_PREVIEW_MAX_BYTES;

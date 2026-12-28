@@ -6,7 +6,9 @@ use std::sync::atomic::Ordering;
 use jiff::Timestamp;
 use jiff::civil::{Date, Time, Weekday};
 use jiff::tz::TimeZone;
-use kangentic_db_repositories::{RecordSessionUsageInput, UsageHistoryGitStatsInput, UsageHistoryRepository};
+use kangentic_db_repositories::{
+    RecordSessionUsageInput, UsageHistoryGitStatsInput, UsageHistoryRepository,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{DevSeedUsageDataResult, Number, TranscriptTurnUsage};
 
@@ -56,7 +58,10 @@ fn pick_profile(chance: &dyn Chance) -> &'static Profile {
 }
 
 fn pick_effort(profile: &Profile, chance: &dyn Chance) -> Option<&'static str> {
-    let index = up_to(chance, i64::try_from(profile.efforts.len()).unwrap_or_default());
+    let index = up_to(
+        chance,
+        i64::try_from(profile.efforts.len()).unwrap_or_default(),
+    );
     let index = usize::try_from(index).unwrap_or_default();
     profile.efforts.get(index).copied().flatten()
 }
@@ -219,7 +224,8 @@ impl Run {
         });
 
         let count = Number::from(count).get();
-        let in_context = |tokens: i64| floor(Number::from(tokens).get() / (count / 3.0).max(1.0)).into();
+        let in_context =
+            |tokens: i64| floor(Number::from(tokens).get() / (count / 3.0).max(1.0)).into();
         let millions = Number::from(input + output).get() / 1_000_000.0;
         let cost = millions * profile.cost_per_million * (0.8 + chance.next() * 0.4);
         let tool_calls = floor(count * (1.0 + chance.next() * 2.0));
@@ -264,7 +270,8 @@ mod tests {
 
     #[test]
     fn picks_an_agent_as_the_original_does() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "seed-usage-profile") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "seed-usage-profile")
+        {
             let chance = Always(case.argument(0));
             let profile = pick_profile(&chance);
             let model = profile.model;

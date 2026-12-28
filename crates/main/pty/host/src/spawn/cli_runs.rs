@@ -7,7 +7,8 @@ use std::sync::atomic::AtomicBool;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ChildStdio, CliStopMode, ExitStatus, NodeError, Signal, SpawnOptions,
+    Child, ChildEvent, ChildHandle, ChildStdio, CliStopMode, ExitStatus, NodeError, Signal,
+    SpawnOptions,
 };
 use kangentic_agent_common::shared::child_tree_stop::{
     ChildTreeStopOptions, ChildTrees, Unpin, child_has_exited,
@@ -114,7 +115,12 @@ impl CliRuns {
             stop_requested: Cell::new(false),
         });
         self.runs.borrow_mut().insert(process_id, run);
-        let told = follow(process_id, child, Rc::clone(&self.runs), Arc::clone(&self.emit));
+        let told = follow(
+            process_id,
+            child,
+            Rc::clone(&self.runs),
+            Arc::clone(&self.emit),
+        );
         tokio::task::spawn_local(told);
     }
 
@@ -232,7 +238,10 @@ fn host_error(error: NodeError, child: &dyn ChildHandle) -> RemoteError {
     let mut told = RemoteError::new(error.message);
     told.code = error.code;
     if child.pid().is_none() {
-        let number = child.exit_status().code.and_then(|code| i32::try_from(code).ok());
+        let number = child
+            .exit_status()
+            .code
+            .and_then(|code| i32::try_from(code).ok());
         told.errno = number.map(|number| Number::new(number.into()));
     }
     told
@@ -251,7 +260,8 @@ mod tests {
     use super::*;
     use crate::lock;
     use crate::spawn::testing::{
-        Asked, FakeChild, FakeProcesses, OWN_PROGRAM, cli_params, on_local_set, settle, starter_over,
+        Asked, FakeChild, FakeProcesses, OWN_PROGRAM, cli_params, on_local_set, settle,
+        starter_over,
     };
 
     struct Bench {

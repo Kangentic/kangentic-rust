@@ -102,7 +102,11 @@ fn line_of(recorded: Vec<(f64, f64, f64)>) -> Line {
 fn a_line_moves_the_same_way() {
     for case in load("chart-line-motion") {
         let before = case.argument::<Option<Vec<_>>>(0).map(line_of);
-        let drawn = Line::on_the_way(before.as_ref(), &line_of(case.argument(1)), case.argument(2));
+        let drawn = Line::on_the_way(
+            before.as_ref(),
+            &line_of(case.argument(1)),
+            case.argument(2),
+        );
         let places = drawn.points.iter().map(|point| (point.at.x, point.at.y));
         case.assert_returns(&places.collect::<Vec<_>>());
     }
@@ -167,7 +171,13 @@ fn outlines_are_the_same_text() {
     }
     for case in load("chart-sector-path") {
         let center = Point { x: 70.0, y: 70.0 };
-        case.assert_returns(&sector(center, 47.6, 65.8, case.argument(0), case.argument(1)));
+        case.assert_returns(&sector(
+            center,
+            47.6,
+            65.8,
+            case.argument(0),
+            case.argument(1),
+        ));
     }
     #[derive(Deserialize)]
     struct At {
@@ -189,7 +199,10 @@ fn outlines_are_the_same_text() {
         case.assert_returns(&some(line(&points(case.argument(0)))));
     }
     for case in load("chart-area-path") {
-        case.assert_returns(&some(area_under(&points(case.argument(0)), case.argument(1))));
+        case.assert_returns(&some(area_under(
+            &points(case.argument(0)),
+            case.argument(1),
+        )));
     }
 }
 
@@ -235,8 +248,9 @@ fn a_click_on_a_slice_takes_the_tooltip_from_the_keyboard() {
                 pointing = pointing.then(|now| match (play[0].as_str().expect("a name"), spot) {
                     ("enter", spot) => now.moved_to(spot),
                     ("click", spot) => now.clicked(spot),
-                    ("key", Some(spot)) => (0..spot.index)
-                        .fold(now.focused(&spots), |now, _| now.pressed(ChartKey::Right, &spots)),
+                    ("key", Some(spot)) => (0..spot.index).fold(now.focused(&spots), |now, _| {
+                        now.pressed(ChartKey::Right, &spots)
+                    }),
                     _ => now.left(),
                 });
                 let seen = pointing.seen(3);
@@ -270,7 +284,8 @@ fn a_click_beside_the_plot_shows_no_bucket() {
         buckets: vec![60.0, 100.0, 140.0],
         chart_height: 130.0,
     };
-    let hovered = Pointing::default().then(|now| now.moved_to(field.at(Point { x: 105.0, y: 20.0 })));
+    let hovered =
+        Pointing::default().then(|now| now.moved_to(field.at(Point { x: 105.0, y: 20.0 })));
     assert_eq!(hovered.seen(3).index, Some(1));
     // Fewer buckets than there were when it was pointed at.
     assert_eq!(hovered.seen(1).index, Some(0));

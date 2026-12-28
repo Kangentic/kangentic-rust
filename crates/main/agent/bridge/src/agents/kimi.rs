@@ -25,10 +25,13 @@ pub(crate) fn runtime(adapter: &Arc<KimiAdapter>) -> Runtime {
                 Box::pin(async move { adapter.session_id_from_filesystem(&search).await })
             })),
             conversation_starts_at_first_prompt: KimiAdapter::CONVERSATION_STARTS_AT_FIRST_PROMPT,
-            store_evidence: Some(look(SessionIdStoreEvidence::Unknown, move |query: StoreQuery| {
-                let (target, since) = (query.cli_target.as_ref(), whole_ms(query.spawned_at));
-                stores.store_evidence(&query.cwd, target, since, &query.claimed_session_ids)
-            })),
+            store_evidence: Some(look(
+                SessionIdStoreEvidence::Unknown,
+                move |query: StoreQuery| {
+                    let (target, since) = (query.cli_target.as_ref(), whole_ms(query.spawned_at));
+                    stores.store_evidence(&query.cwd, target, since, &query.claimed_session_ids)
+                },
+            )),
             ..SessionId::default()
         }),
         history: Some(History {

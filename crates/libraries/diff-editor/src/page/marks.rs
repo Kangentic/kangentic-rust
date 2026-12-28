@@ -51,7 +51,10 @@ impl SideView {
     /// What has the focus in it.
     fn focused(&self) -> Option<Element> {
         let focused = document().ok()?.active_element()?;
-        self.editor.element.contains(Some(&focused)).then_some(focused)
+        self.editor
+            .element
+            .contains(Some(&focused))
+            .then_some(focused)
     }
 
     pub(super) fn let_go_of_focus(&self) {
@@ -66,7 +69,12 @@ impl SideView {
 }
 
 impl State {
-    fn after(&self, wait: i32, side: Side, run: fn(&mut Self, Side)) -> Result<Option<Timer>, Error> {
+    fn after(
+        &self,
+        wait: i32,
+        side: Side,
+        run: fn(&mut Self, Side),
+    ) -> Result<Option<Timer>, Error> {
         let itself = Weak::clone(&self.itself);
         let timer = Timer::after(wait, move || {
             act(&itself, move |state| {
@@ -162,7 +170,11 @@ impl State {
         if asked != side || pane.is_marked(Owner::Words, pane.selection().cursor) {
             return;
         }
-        let word = word_to_mark(pane.text(), pane.coloring(), Selection::at(selection.cursor));
+        let word = word_to_mark(
+            pane.text(),
+            pane.coloring(),
+            Selection::at(selection.cursor),
+        );
         let found = word.map_or_else(Vec::new, |word| same_words(pane.text(), word));
         self.unmark_words();
         let look = Look {

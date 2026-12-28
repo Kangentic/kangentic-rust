@@ -69,7 +69,8 @@ fn without_drag_texts(pieces: Vec<String>) -> Vec<String> {
             // The number is a count of the drag areas so far.
             kept.push(match piece.split_once("DndDescribedBy-") {
                 Some((before, after)) => {
-                    let after = after.trim_start_matches(|character: char| character.is_ascii_digit());
+                    let after =
+                        after.trim_start_matches(|character: char| character.is_ascii_digit());
                     format!("{before}DndDescribedBy-N{after}")
                 }
                 None => piece,
@@ -85,8 +86,8 @@ fn without_drag_texts(pieces: Vec<String>) -> Vec<String> {
 /// The port's have it at once.
 fn without_still_rows(pieces: Vec<String>) -> Vec<String> {
     let without = |piece: String| {
-        let is_row =
-            piece.contains("aria-roledescription=sortable") && piece.contains("data-testid=project-row-");
+        let is_row = piece.contains("aria-roledescription=sortable")
+            && piece.contains("data-testid=project-row-");
         if !is_row {
             return piece;
         }
@@ -103,7 +104,11 @@ fn every_walk_starts_as_in_the_original() {
     let cases = load("markup");
     for case in &cases {
         let is_same = std::panic::catch_unwind(AssertUnwindSafe(|| {
-            let (name, props, state) = (case.argument(0), case.argument(1), case.argument::<Value>(2));
+            let (name, props, state) = (
+                case.argument(0),
+                case.argument(1),
+                case.argument::<Value>(2),
+            );
             // Nothing is asked before the first click.
             let app = FakeApp::new(Box::new(drop));
             fill(&app, &state);
@@ -211,6 +216,9 @@ fn pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once() {
             }
         }
         assert_eq!(loads.get(), 1, "{event}");
-        assert!(!dioxus_ssr::render(&page).contains("icon-picker"), "{event}");
+        assert!(
+            !dioxus_ssr::render(&page).contains("icon-picker"),
+            "{event}"
+        );
     }
 }

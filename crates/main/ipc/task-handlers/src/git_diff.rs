@@ -25,7 +25,9 @@ use kangentic_git_core::worktree_head::{WorktreeHead, is_sha_shaped};
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
 use kangentic_git_worktrees::local_only_commits::{LocalBranch, PrMergeContext};
-use kangentic_git_worktrees::remote_worktree::{RemoteWorktreeBackend, WorktreeOwner, worktree_owner_of};
+use kangentic_git_worktrees::remote_worktree::{
+    RemoteWorktreeBackend, WorktreeOwner, worktree_owner_of,
+};
 use kangentic_git_worktrees::task_changes::{
     TASK_CHANGES_MAX_COMMITS, TaskChangesResolution, TaskChangesResolveInput,
 };
@@ -34,17 +36,20 @@ use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_retrieval_index::calls::{CallTimeout, RetrievalCalls, call};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
-    GitBlameInput, GitBlameResult, GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphCommit,
-    GitCommitGraphInput, GitCommitGraphResult, GitDiffFilesInput, GitDiffFilesResult, GitFileContentInput,
-    GitFileContentResult, GitFileHistoryInput, GitFileHistoryResult, GitFileImageInput,
-    GitImageContentResult, GitPendingChangesResult, GitTaskChangesInput, GitTaskChangesResult, GitWorkState,
-    GitWorkStateInput, GitWorktreeHeadInput, GitWorktreeHeadResult, Number, OrUnknown, PRState,
+    GitBlameInput, GitBlameResult, GitBranchSummaryInput, GitBranchSummaryResult,
+    GitCommitGraphCommit, GitCommitGraphInput, GitCommitGraphResult, GitDiffFilesInput,
+    GitDiffFilesResult, GitFileContentInput, GitFileContentResult, GitFileHistoryInput,
+    GitFileHistoryResult, GitFileImageInput, GitImageContentResult, GitPendingChangesResult,
+    GitTaskChangesInput, GitTaskChangesResult, GitWorkState, GitWorkStateInput,
+    GitWorktreeHeadInput, GitWorktreeHeadResult, Number, OrUnknown, PRState,
 };
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use crate::app::{Background, Failure, HANDLER_STEP, KeptRepos, ProjectRepos, Reports, Settings, Timers};
+use crate::app::{
+    Background, Failure, HANDLER_STEP, KeptRepos, ProjectRepos, Reports, Settings, Timers,
+};
 use crate::directory_move::exact_here;
 
 /// A pull request has one head, and one more after somebody pushed to it.
@@ -58,7 +63,8 @@ const SIGN_IN_LINKS_MAX: usize = 500;
 
 pub const WORKTREE_FOLDER_MISSING_MESSAGE: &str = "The task's worktree folder is missing.";
 pub const PROJECT_NOT_A_REPOSITORY_MESSAGE: &str = "The project folder is not a git repository.";
-pub const WORKTREE_NOT_A_REPOSITORY_MESSAGE: &str = "The task's worktree folder is not a git repository.";
+pub const WORKTREE_NOT_A_REPOSITORY_MESSAGE: &str =
+    "The task's worktree folder is not a git repository.";
 
 /// `DiffService` of one checkout.
 pub trait DiffReads: Send + Sync {
@@ -149,23 +155,30 @@ pub trait Checkouts {
     ) -> Result<usize, GitError>;
 
     /// `resolveTaskChanges`
-    async fn task_changes(&self, input: &TaskChangesResolveInput) -> Result<TaskChangesResolution, GitError>;
+    async fn task_changes(
+        &self,
+        input: &TaskChangesResolveInput,
+    ) -> Result<TaskChangesResolution, GitError>;
 
     /// `commitWebLinks`
     async fn web_links<'a>(&'a self, folder: &str) -> Option<WebLinks<'a>>;
 
     /// `commitsMissingFromRemotes`
-    async fn missing_from_remotes(&self, folder: &str, shas: &[String]) -> Option<IndexSet<String>>;
+    async fn missing_from_remotes(&self, folder: &str, shas: &[String])
+    -> Option<IndexSet<String>>;
 
     /// `pullRequestSignInsMissing`
     async fn sign_ins_missing(&self, links: &[String]) -> IndexMap<String, String>;
 
     /// `getBranchSummary`
-    async fn branch_summary(&self, input: &GitBranchSummaryInput)
-    -> Result<GitBranchSummaryResult, GitError>;
+    async fn branch_summary(
+        &self,
+        input: &GitBranchSummaryInput,
+    ) -> Result<GitBranchSummaryResult, GitError>;
 
     /// `readGitWorkState`
-    async fn work_state(&self, input: &GitWorkStateInput) -> Result<Option<GitWorkState>, GitError>;
+    async fn work_state(&self, input: &GitWorkStateInput)
+    -> Result<Option<GitWorkState>, GitError>;
 
     /// `getCommitGraph`
     async fn commit_graph(&self, input: &GitCommitGraphInput) -> GitCommitGraphResult;
@@ -222,12 +235,16 @@ impl Checkouts for AppCheckouts {
     }
 
     async fn head_unqueued(&self, folder: &str) -> WorktreeHead {
-        self.worktrees.git().read_worktree_head_unqueued(folder).await
+        self.worktrees
+            .git()
+            .read_worktree_head_unqueued(folder)
+            .await
     }
 
     async fn fetch_all_remotes(&self, folder: &str, non_interactive: bool) {
         let git = self.worktrees.git();
-        git.fetch_all_remotes_if_stale(folder, non_interactive).await;
+        git.fetch_all_remotes_if_stale(folder, non_interactive)
+            .await;
     }
 
     async fn count_local_only(
@@ -241,7 +258,10 @@ impl Checkouts for AppCheckouts {
             .await
     }
 
-    async fn task_changes(&self, input: &TaskChangesResolveInput) -> Result<TaskChangesResolution, GitError> {
+    async fn task_changes(
+        &self,
+        input: &TaskChangesResolveInput,
+    ) -> Result<TaskChangesResolution, GitError> {
         self.worktrees.resolve_task_changes(input).await
     }
 
@@ -253,12 +273,20 @@ impl Checkouts for AppCheckouts {
         })
     }
 
-    async fn missing_from_remotes(&self, folder: &str, shas: &[String]) -> Option<IndexSet<String>> {
-        self.worktrees.commits_missing_from_remotes(folder, shas).await
+    async fn missing_from_remotes(
+        &self,
+        folder: &str,
+        shas: &[String],
+    ) -> Option<IndexSet<String>> {
+        self.worktrees
+            .commits_missing_from_remotes(folder, shas)
+            .await
     }
 
     async fn sign_ins_missing(&self, links: &[String]) -> IndexMap<String, String> {
-        self.pull_requests.pull_request_sign_ins_missing(links).await
+        self.pull_requests
+            .pull_request_sign_ins_missing(links)
+            .await
     }
 
     async fn branch_summary(
@@ -268,7 +296,10 @@ impl Checkouts for AppCheckouts {
         self.worktrees.git().get_branch_summary(input).await
     }
 
-    async fn work_state(&self, input: &GitWorkStateInput) -> Result<Option<GitWorkState>, GitError> {
+    async fn work_state(
+        &self,
+        input: &GitWorkStateInput,
+    ) -> Result<Option<GitWorkState>, GitError> {
         self.worktrees.read_git_work_state(input).await
     }
 
@@ -287,7 +318,9 @@ impl Checkouts for AppCheckouts {
 
 impl fmt::Debug for AppCheckouts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppCheckouts").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppCheckouts")
+            .finish_non_exhaustive()
     }
 }
 
@@ -352,7 +385,9 @@ pub struct PendingChangesQuestion {
 /// `pendingChangesHeadShas`
 fn pending_changes_head_shas(value: Option<&Value>) -> Vec<String> {
     let shas = value.and_then(Value::as_array).into_iter().flatten();
-    let shas = shas.filter_map(Value::as_str).filter(|sha| is_sha_shaped(sha));
+    let shas = shas
+        .filter_map(Value::as_str)
+        .filter(|sha| is_sha_shaped(sha));
     shas.take(PENDING_CHANGES_HEAD_SHAS_MAX)
         .map(str::to_owned)
         .collect()
@@ -453,7 +488,11 @@ impl GitDiffMessages {
     }
 
     /// `refusalForUnusableFolder`: words for the user when the folder itself is what is wrong.
-    async fn refusal_for_unusable_folder(&self, error: GitError, folders: ReadFolders<'_>) -> Failure {
+    async fn refusal_for_unusable_folder(
+        &self,
+        error: GitError,
+        folders: ReadFolders<'_>,
+    ) -> Failure {
         if is_not_a_repository_error(&error) {
             let message = if folders.has_worktree() {
                 WORKTREE_NOT_A_REPOSITORY_MESSAGE
@@ -480,7 +519,11 @@ impl GitDiffMessages {
         }
     }
 
-    async fn refused<T>(&self, read: Result<T, GitError>, folders: ReadFolders<'_>) -> Result<T, Failure> {
+    async fn refused<T>(
+        &self,
+        read: Result<T, GitError>,
+        folders: ReadFolders<'_>,
+    ) -> Result<T, Failure> {
         match read {
             Ok(answer) => Ok(answer),
             Err(error) => Err(self.refusal_for_unusable_folder(error, folders).await),
@@ -525,9 +568,14 @@ impl GitDiffMessages {
         let mut unpushed = 0;
         let mut is_count_unknown = false;
         if has_remote && options.auto_cleanup.unwrap_or(true) {
-            checkouts.fetch_all_remotes(folder, options.non_interactive).await;
+            checkouts
+                .fetch_all_remotes(folder, options.non_interactive)
+                .await;
             let pull_request = options.pull_request();
-            match checkouts.count_local_only(folder, &pull_request, None).await {
+            match checkouts
+                .count_local_only(folder, &pull_request, None)
+                .await
+            {
                 Ok(count) => unpushed = count,
                 // A branch with no commit has none to lose.
                 Err(_) if head.sha.is_none() => {}
@@ -585,7 +633,12 @@ impl GitDiffMessages {
         if !refs.any(|name| name == branch_ref) {
             return Ok(0);
         }
-        if checkouts.raw(project_path, &["remote"]).await?.trim().is_empty() {
+        if checkouts
+            .raw(project_path, &["remote"])
+            .await?
+            .trim()
+            .is_empty()
+        {
             return Ok(0);
         }
         checkouts
@@ -609,7 +662,11 @@ impl GitDiffMessages {
             return (commits, None);
         };
         let shas: Vec<String> = commits.iter().map(|commit| commit.hash.clone()).collect();
-        let missing = self.parts.checkouts.missing_from_remotes(folder, &shas).await;
+        let missing = self
+            .parts
+            .checkouts
+            .missing_from_remotes(folder, &shas)
+            .await;
         for commit in &mut commits {
             // Without an answer no commit is known to be there.
             let is_there = missing
@@ -682,7 +739,8 @@ impl GitDiffMessages {
     ) -> Result<GitTaskChangesResult, Failure> {
         let context = self.parts.repos.context(Some(&input.project_id))?;
         let filled = |text: Option<String>| text.filter(|text| !text.is_empty());
-        let (Some(project_id), Some(project_path)) = (context.project_id, filled(context.project_path))
+        let (Some(project_id), Some(project_path)) =
+            (context.project_id, filled(context.project_path))
         else {
             return Err(RefusalError::new("The task's project is not open").into());
         };
@@ -725,7 +783,8 @@ impl GitDiffMessages {
         let changes = self.parts.checkouts.task_changes(&question).await;
         let changes = self.refused(changes, folders).await?;
         if is_unavailable && changes.empty_reason.is_some() {
-            let message = "The Knowledge Graph index is restarting, so the task's commits could not be read";
+            let message =
+                "The Knowledge Graph index is restarting, so the task's commits could not be read";
             return Err(RefusalError::new(message).into());
         }
         let (commits, web_provider_name) = if commit_web_links {
@@ -759,7 +818,12 @@ impl GitDiffMessages {
         ) else {
             return Ok(None);
         };
-        if self.parts.checkouts.host_worktree(&question.check_path).is_none() {
+        if self
+            .parts
+            .checkouts
+            .host_worktree(&question.check_path)
+            .is_none()
+        {
             return Ok(None);
         }
         let task = self
@@ -775,7 +839,10 @@ impl GitDiffMessages {
     ///
     /// # Errors
     /// A refusal in words for the user, or what broke.
-    pub async fn diff_files(&self, input: &GitDiffFilesInput) -> Result<GitDiffFilesResult, Failure> {
+    pub async fn diff_files(
+        &self,
+        input: &GitDiffFilesInput,
+    ) -> Result<GitDiffFilesResult, Failure> {
         let folders = ReadFolders {
             project_path: &input.project_path,
             worktree_path: input.worktree_path.as_deref(),
@@ -788,7 +855,10 @@ impl GitDiffMessages {
     ///
     /// # Errors
     /// A refusal in words for the user, or what broke.
-    pub async fn file_content(&self, input: &GitFileContentInput) -> Result<GitFileContentResult, Failure> {
+    pub async fn file_content(
+        &self,
+        input: &GitFileContentInput,
+    ) -> Result<GitFileContentResult, Failure> {
         let folders = ReadFolders {
             project_path: &input.project_path,
             worktree_path: input.worktree_path.as_deref(),
@@ -801,7 +871,10 @@ impl GitDiffMessages {
     ///
     /// # Errors
     /// A refusal in words for the user, or what broke.
-    pub async fn file_image(&self, input: &GitFileImageInput) -> Result<GitImageContentResult, Failure> {
+    pub async fn file_image(
+        &self,
+        input: &GitFileImageInput,
+    ) -> Result<GitImageContentResult, Failure> {
         let folders = ReadFolders {
             project_path: &input.project_path,
             worktree_path: input.worktree_path.as_deref(),
@@ -843,7 +916,9 @@ impl GitDiffMessages {
             non_interactive: false,
             owner: self.host_worktree_owner(question)?,
         };
-        Ok(self.probe_pending_changes(&question.check_path, &options).await)
+        Ok(self
+            .probe_pending_changes(&question.check_path, &options)
+            .await)
     }
 
     /// `GIT_PREFETCH_REMOTES`. What a page sends is not trusted.
@@ -879,7 +954,10 @@ impl GitDiffMessages {
     ///
     /// # Errors
     /// When git cannot be asked.
-    pub async fn work_state(&self, input: &GitWorkStateInput) -> Result<Option<GitWorkState>, GitError> {
+    pub async fn work_state(
+        &self,
+        input: &GitWorkStateInput,
+    ) -> Result<Option<GitWorkState>, GitError> {
         self.parts.checkouts.work_state(input).await
     }
 
@@ -921,7 +999,10 @@ impl GitDiffMessages {
     ///
     /// # Errors
     /// A refusal in words for the user, or what broke.
-    pub async fn task_changes(&self, input: &GitTaskChangesInput) -> Result<GitTaskChangesResult, Failure> {
+    pub async fn task_changes(
+        &self,
+        input: &GitTaskChangesInput,
+    ) -> Result<GitTaskChangesResult, Failure> {
         self.read_task_changes(input, true).await
     }
 
@@ -938,6 +1019,8 @@ impl GitDiffMessages {
 
 impl fmt::Debug for GitDiffMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("GitDiffMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("GitDiffMessages")
+            .finish_non_exhaustive()
     }
 }

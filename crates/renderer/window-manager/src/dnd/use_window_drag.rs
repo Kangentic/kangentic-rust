@@ -7,7 +7,9 @@ use dioxus::prelude::*;
 use kangentic_ui_common::page::{self, ElementRef, Listener, WebEvent};
 use kangentic_ui_stores_board::screen::use_effect_after_children;
 
-use super::drop_zone::{CandidatePane, DragPoint, DropTarget, collect_candidate_panes, resolve_dock_target};
+use super::drop_zone::{
+    CandidatePane, DragPoint, DropTarget, collect_candidate_panes, resolve_dock_target,
+};
 use super::gesture_page::{BrowserGestures, GesturePage, LandingPreview, Pane, Pointer, translate};
 use super::snap::{detect_screen_dock_edge, snap_edge_to_geometry};
 use crate::app::use_windows_app;
@@ -103,8 +105,16 @@ impl DragSession {
         let (x, y) = self.delta();
         let start = self.start_rect;
         let rect = PixelRect {
-            left: clamp(start.left + x, 0.0, (self.overlay.width - start.width).max(0.0)),
-            top: clamp(start.top + y, 0.0, (self.overlay.height - start.height).max(0.0)),
+            left: clamp(
+                start.left + x,
+                0.0,
+                (self.overlay.width - start.width).max(0.0),
+            ),
+            top: clamp(
+                start.top + y,
+                0.0,
+                (self.overlay.height - start.height).max(0.0),
+            ),
             ..start
         };
         pixels_to_fractional(rect, self.overlay_size())
@@ -175,7 +185,8 @@ impl WindowDrag {
             return;
         }
         let (delta_x, delta_y) = drag.delta();
-        drag.frame.set_style("transform", &translate(delta_x, delta_y));
+        drag.frame
+            .set_style("transform", &translate(delta_x, delta_y));
         let point = DragPoint {
             x: drag.last.x - drag.overlay.left,
             y: drag.last.y - drag.overlay.top,
@@ -183,7 +194,11 @@ impl WindowDrag {
             delta_y,
         };
         let size = drag.overlay_size();
-        let Move::Window { candidates, landing } = &mut drag.moves else {
+        let Move::Window {
+            candidates,
+            landing,
+        } = &mut drag.moves
+        else {
             return;
         };
         if let Some(edge) = detect_screen_dock_edge(point.x, point.y, size) {
@@ -256,7 +271,8 @@ impl WindowDrag {
             manager.untile_window(window_id);
         }
         let (overlay, before) = (drag.overlay, drag.start_rect);
-        let extent = |share: f64, least: f64, whole: f64| clamp(share * whole, min(least, whole), whole);
+        let extent =
+            |share: f64, least: f64, whole: f64| clamp(share * whole, min(least, whole), whole);
         let width = extent(restore.w, min_size.width, overlay.width);
         let height = extent(restore.h, min_size.height, overlay.height);
         let (pointer_x, pointer_y) = (drag.last.x - overlay.left, drag.last.y - overlay.top);
@@ -267,7 +283,11 @@ impl WindowDrag {
         };
         let grab_y = clamp(pointer_y - before.top, 0.0, height);
         let rect = PixelRect {
-            left: clamp(pointer_x - grab_x * width, 0.0, (overlay.width - width).max(0.0)),
+            left: clamp(
+                pointer_x - grab_x * width,
+                0.0,
+                (overlay.width - width).max(0.0),
+            ),
             top: clamp(pointer_y - grab_y, 0.0, (overlay.height - height).max(0.0)),
             width,
             height,
@@ -453,7 +473,11 @@ impl WindowDragHandlers {
     }
 }
 
-pub fn use_window_drag(window_id: &str, frame: &ElementRef, overlay: &ElementRef) -> WindowDragHandlers {
+pub fn use_window_drag(
+    window_id: &str,
+    frame: &ElementRef,
+    overlay: &ElementRef,
+) -> WindowDragHandlers {
     let app = use_windows_app();
     let layer = use_window_manager();
     let handlers = use_hook(|| {

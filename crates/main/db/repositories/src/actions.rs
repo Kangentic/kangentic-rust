@@ -1,7 +1,9 @@
 //! Actions, and which of them run when a task moves between two columns (`action-repository.ts`).
 
 use kangentic_database::{Stamps, write_transaction};
-use kangentic_shared_types::{Action, ActionCreateInput, ActionType, ActionUpdateInput, SwimlaneTransition};
+use kangentic_shared_types::{
+    Action, ActionCreateInput, ActionType, ActionUpdateInput, SwimlaneTransition,
+};
 use rusqlite::Connection;
 
 use crate::error::{RepositoryError, Result, refused};
@@ -112,8 +114,7 @@ impl<'a> ActionRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_transitions(&self) -> Result<Vec<SwimlaneTransition>> {
-        let sql =
-            "SELECT * FROM swimlane_transitions ORDER BY from_swimlane_id, to_swimlane_id, execution_order";
+        let sql = "SELECT * FROM swimlane_transitions ORDER BY from_swimlane_id, to_swimlane_id, execution_order";
         Ok(all(self.connection, sql, [], read_transition)?)
     }
 
@@ -121,7 +122,11 @@ impl<'a> ActionRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn get_transitions_for(&self, from_id: &str, to_id: &str) -> Result<Vec<SwimlaneTransition>> {
+    pub fn get_transitions_for(
+        &self,
+        from_id: &str,
+        to_id: &str,
+    ) -> Result<Vec<SwimlaneTransition>> {
         let exact = all(
             self.connection,
             "SELECT * FROM swimlane_transitions WHERE from_swimlane_id = ? AND to_swimlane_id = ? ORDER BY execution_order",
@@ -147,9 +152,9 @@ impl<'a> ActionRepository<'a> {
         let actions = self.list()?;
         let mut ids: Vec<String> = Vec::new();
         for transition in self.list_transitions()? {
-            let starts_agent = actions
-                .iter()
-                .any(|action| action.id == transition.action_id && action.r#type == ActionType::SpawnAgent);
+            let starts_agent = actions.iter().any(|action| {
+                action.id == transition.action_id && action.r#type == ActionType::SpawnAgent
+            });
             if starts_agent && !ids.contains(&transition.to_swimlane_id) {
                 ids.push(transition.to_swimlane_id);
             }

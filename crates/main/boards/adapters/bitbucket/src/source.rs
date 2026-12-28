@@ -155,7 +155,10 @@ pub(super) fn parse(text: &str) -> Result<BitbucketSource, BoardError> {
     if path.contains(|letter| is_space(letter) || letter == '|') {
         return Err(not_a_link());
     }
-    let segments: Vec<&str> = path.split('/').filter(|segment| !segment.is_empty()).collect();
+    let segments: Vec<&str> = path
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect();
     if is_cloud(&base) {
         let [workspace, repo, ..] = segments[..] else {
             return Err(not_a_link());

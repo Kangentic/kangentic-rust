@@ -7,7 +7,9 @@ use indexmap::IndexMap;
 use kangentic_agent_common::shared::priority_scale::priority_scale_from;
 use kangentic_automations::app::Failure;
 use kangentic_ipc_helpers::column_run_groups::positions_in_run_order;
-use kangentic_mobile_bridge_relay::push::registration_store::{PushRegistrationState, PushRegistrationStore};
+use kangentic_mobile_bridge_relay::push::registration_store::{
+    PushRegistrationState, PushRegistrationStore,
+};
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::events::event::{BoardChange, BoardEventPayload, BridgeEvent};
 use kangentic_protocol::events::payloads::{self as wire, Activity, BoardTask, CommandTerminal};
@@ -25,8 +27,8 @@ use kangentic_shared_domain::sessions::{
     is_resume_offered, queue_places_by_task_id, task_session_states_of,
 };
 use kangentic_shared_types::{
-    AppConfig, Number, OrUnknown, QueueSnapshot, Session, SessionStatus, StartBlockedReason, Swimlane,
-    SwimlaneRole, Task,
+    AppConfig, Number, OrUnknown, QueueSnapshot, Session, SessionStatus, StartBlockedReason,
+    Swimlane, SwimlaneRole, Task,
 };
 use serde_json::Value;
 
@@ -34,8 +36,8 @@ use super::known_project::resolve_known_project;
 use super::project_color::project_accent_color;
 use super::send_event::send_event;
 use super::wire_mappers::{
-    BoardTaskSessionFacts, activity_reason_wire, backlog_item_wire, board_column_wire, board_task_wire,
-    queue_place_wire, session_summary_wire,
+    BoardTaskSessionFacts, activity_reason_wire, backlog_item_wire, board_column_wire,
+    board_task_wire, queue_place_wire, session_summary_wire,
 };
 use super::workflow_wire::workflow_wire_facts;
 use crate::app::{Asked, PhoneApp};
@@ -60,8 +62,14 @@ fn command_terminal_wires(app: &PhoneApp, project_id: &str) -> Vec<CommandTermin
             && is_live_session_status(session.status)
     });
     let terminals = live.filter_map(|session| {
-        let slot = session.command_terminal_slot.as_ref().and_then(Option::as_deref);
-        let label = session.command_terminal_label.as_ref().and_then(Option::as_deref);
+        let slot = session
+            .command_terminal_slot
+            .as_ref()
+            .and_then(Option::as_deref);
+        let label = session
+            .command_terminal_label
+            .as_ref()
+            .and_then(Option::as_deref);
         let state = activities.get(&session.id);
         let reason = app.sessions.activity_reason(&session.id);
         Some(CommandTerminal {
@@ -94,7 +102,8 @@ pub fn start_blocked_reasons_of<'a>(
     let mut from_paused = HashSet::new();
     for session in sessions {
         let task_id = session.task_id.as_str();
-        if task_id.is_empty() || session.transient == Some(true) || live_task_ids.contains(task_id) {
+        if task_id.is_empty() || session.transient == Some(true) || live_task_ids.contains(task_id)
+        {
             continue;
         }
         if is_paused_task_session(session) {
@@ -103,7 +112,10 @@ pub fn start_blocked_reasons_of<'a>(
         } else if session.status != SessionStatus::Exited || from_paused.contains(task_id) {
             continue;
         }
-        let reason = session.start_blocked_reason.as_ref().and_then(Option::as_ref);
+        let reason = session
+            .start_blocked_reason
+            .as_ref()
+            .and_then(Option::as_ref);
         if let Some(reason) = reason.and_then(OrUnknown::known) {
             reasons.insert(task_id, reason);
         }
@@ -176,7 +188,10 @@ fn project_list(
     let projects = app.boards.projects().list()?;
     let groups = app.boards.project_groups()?;
     // A phone registers for push once in its life, so this is where one hears that the app lost it.
-    let registration = if session.capabilities().contains(CapabilityVerb::RegisterPush) {
+    let registration = if session
+        .capabilities()
+        .contains(CapabilityVerb::RegisterPush)
+    {
         push_registrations.registration_state(session.device_id())
     } else {
         PushRegistrationState::Unknown
@@ -225,22 +240,24 @@ fn subscribe(
 ) {
     let (phone, reports) = (Rc::clone(session), Rc::clone(&app.reports));
     let own_project = project_id.to_owned();
-    let tell = Rc::new(move |project_id: &str, change: BoardChange, ids: &[String]| {
-        if project_id != own_project {
-            return;
-        }
-        // The id of a Command Terminal is a session's, and no task's.
-        let names_a_task = change != BoardChange::CommandTerminalsChanged;
-        let event = BridgeEvent::Board {
-            project_id: own_project.clone(),
-            task_id: ids.first().filter(|_| names_a_task).cloned(),
-            payload: BoardEventPayload {
-                change,
-                ids: ids.to_vec(),
-            },
-        };
-        send_event(&phone, &*reports, event);
-    });
+    let tell = Rc::new(
+        move |project_id: &str, change: BoardChange, ids: &[String]| {
+            if project_id != own_project {
+                return;
+            }
+            // The id of a Command Terminal is a session's, and no task's.
+            let names_a_task = change != BoardChange::CommandTerminalsChanged;
+            let event = BridgeEvent::Board {
+                project_id: own_project.clone(),
+                task_id: ids.first().filter(|_| names_a_task).cloned(),
+                payload: BoardEventPayload {
+                    change,
+                    ids: ids.to_vec(),
+                },
+            };
+            send_event(&phone, &*reports, event);
+        },
+    );
     let tell_board = Rc::clone(&tell);
     let board = app
         .board_events
@@ -252,9 +269,13 @@ fn subscribe(
         let ids = std::slice::from_ref(&changed.task_id);
         tell_words(&changed.project_id, BoardChange::TaskUpdated, ids);
     });
-    let places = feeds
-        .queue_places
-        .on_changed(move |changed| tell(&changed.project_id, BoardChange::TaskUpdated, &changed.task_ids));
+    let places = feeds.queue_places.on_changed(move |changed| {
+        tell(
+            &changed.project_id,
+            BoardChange::TaskUpdated,
+            &changed.task_ids,
+        )
+    });
     subscriptions.set(&subscription_key(project_id), move || {
         drop((board, words, places));
     });
@@ -324,7 +345,9 @@ pub fn read_board(
         }
         // A task with words on it has no session yet, or none for a moment. One that is paused has none.
         tasks.retain(|task| {
-            task.session_id.is_some() || task.spawn_progress.is_some() || task.resumable == Some(true)
+            task.session_id.is_some()
+                || task.spawn_progress.is_some()
+                || task.resumable == Some(true)
         });
     }
     // A phone that names no view is an old one, which reads the backlog here.

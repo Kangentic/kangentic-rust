@@ -85,7 +85,10 @@ fn names_a_model() {
     });
     each_case("model-argument", |case| {
         let known: HashSet<String> = case.argument(1);
-        case.assert_returns(&to_claude_model_argument(&case.argument::<String>(0), &known));
+        case.assert_returns(&to_claude_model_argument(
+            &case.argument::<String>(0),
+            &known,
+        ));
     });
 }
 

@@ -32,17 +32,24 @@ pub(super) fn external_id(base: &str, issue: &Value) -> String {
 
 /// `projectPathOf`
 fn project_path_of<'issue>(issue: &'issue Value, base: &str) -> Option<&'issue str> {
-    if let Some((path, _)) = filled(&issue["references"]["full"]).and_then(|full| full.rsplit_once('#')) {
+    if let Some((path, _)) =
+        filled(&issue["references"]["full"]).and_then(|full| full.rsplit_once('#'))
+    {
         return Some(path);
     }
-    let rest = issue["web_url"].as_str()?.strip_prefix(base)?.strip_prefix('/')?;
+    let rest = issue["web_url"]
+        .as_str()?
+        .strip_prefix(base)?
+        .strip_prefix('/')?;
     let (path, _) = rest.split_once("/-/")?;
     Some(path).filter(|path| !path.is_empty())
 }
 
 /// `typeName`
 fn type_name(issue: &Value) -> Option<String> {
-    let kind = issue["type"].as_str().or_else(|| issue["issue_type"].as_str());
+    let kind = issue["type"]
+        .as_str()
+        .or_else(|| issue["issue_type"].as_str());
     let kind = kind.unwrap_or_default().to_lowercase();
     let (first, _) = kind.char_indices().nth(1).unwrap_or((kind.len(), ' '));
     let (first, rest) = kind.split_at(first);
@@ -51,7 +58,11 @@ fn type_name(issue: &Value) -> Option<String> {
 }
 
 /// `normalizeDescription`: drops the sizes of images, and gives uploaded files the address of their project.
-pub(super) fn normalize_description(description: &str, base: &str, project_path: Option<&str>) -> String {
+pub(super) fn normalize_description(
+    description: &str,
+    base: &str,
+    project_path: Option<&str>,
+) -> String {
     static SIZED: LazyLock<Regex> =
         LazyLock::new(|| pattern(&format!(r"(!\[[^\]]*\]\([^){SPACE}]+\))\{{[^}}\n]*\}}")));
     static UPLOAD: LazyLock<Regex> = LazyLock::new(|| {
@@ -80,7 +91,10 @@ pub(super) fn section(issue: &Value) -> String {
     };
     let iteration = &issue["iteration"];
     let dates = || {
-        let (start, due) = (filled(&iteration["start_date"])?, filled(&iteration["due_date"])?);
+        let (start, due) = (
+            filled(&iteration["start_date"])?,
+            filled(&iteration["due_date"])?,
+        );
         Some(format!("{start} to {due}"))
     };
     let assignees = items(&issue["assignees"]).iter();
@@ -96,7 +110,10 @@ pub(super) fn section(issue: &Value) -> String {
             number(&issue["weight"]).map(|weight| weight.to_string()),
         ),
         ("Due", filled(&issue["due_date"]).map(str::to_owned)),
-        ("Assignees", (!assignees.is_empty()).then(|| assignees.join(", "))),
+        (
+            "Assignees",
+            (!assignees.is_empty()).then(|| assignees.join(", ")),
+        ),
     ];
     let lines: Vec<_> = lines
         .into_iter()
@@ -112,7 +129,8 @@ pub(super) fn section(issue: &Value) -> String {
 pub(super) fn to_external_issue(issue: &Value, page: &GitLabPage<'_>) -> ExternalIssue {
     let external_id = external_id(page.base, issue);
     let description = issue["description"].as_str().unwrap_or_default();
-    let description = normalize_description(description, page.base, project_path_of(issue, page.base));
+    let description =
+        normalize_description(description, page.base, project_path_of(issue, page.base));
     let parts = [trim(&description).to_owned(), section(issue)];
     let parts: Vec<_> = parts.into_iter().filter(|part| !part.is_empty()).collect();
     let body = parts.join("\n\n");

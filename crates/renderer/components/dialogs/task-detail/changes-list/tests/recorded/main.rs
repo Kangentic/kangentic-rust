@@ -43,7 +43,10 @@ mod sections;
 /// Draws until nothing is left to do.
 fn settle(dom: &mut VirtualDom) {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    while std::pin::pin!(dom.wait_for_work()).poll(&mut context).is_ready() {
+    while std::pin::pin!(dom.wait_for_work())
+        .poll(&mut context)
+        .is_ready()
+    {
         dom.render_immediate(&mut dioxus::core::NoOpMutations);
     }
 }
@@ -69,7 +72,11 @@ impl Outside for Around {
 
 /// An app where a link opens in the default browser.
 impl common::Outside for Around {
-    fn pr_state_label(&self, state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> String {
+    fn pr_state_label(
+        &self,
+        state: Option<PRState>,
+        readiness: Option<PRMergeReadiness>,
+    ) -> String {
         let label = pr_state::pr_state_presentation(state, readiness).label;
         label.map(|label| label.show()).unwrap_or_default()
     }
@@ -116,13 +123,17 @@ fn Drawn(props: DrawnProps) -> Element {
 
 /// What a component draws first, taken apart as the recording is.
 fn drawn(draw: impl Fn() -> Element + 'static) -> Vec<String> {
-    let props = DrawnProps { draw: Rc::new(draw) };
+    let props = DrawnProps {
+        draw: Rc::new(draw),
+    };
     let mut page = VirtualDom::new_with_props(Drawn, props);
     page.rebuild_in_place();
     // HTML reads `viewBox` and `viewbox` alike, and React and Dioxus do not write the same one.
     let lower = |piece: String| {
         let parts = piece.split(" | ").map(|part| match part.split_once('=') {
-            Some((name, value)) if piece.starts_with('<') => format!("{}={value}", name.to_lowercase()),
+            Some((name, value)) if piece.starts_with('<') => {
+                format!("{}={value}", name.to_lowercase())
+            }
             _ => part.to_owned(),
         });
         parts.collect::<Vec<_>>().join(" | ")

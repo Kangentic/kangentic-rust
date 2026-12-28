@@ -12,14 +12,15 @@ use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    AddEventListenerOptions, Document, Element, Event, EventTarget, FocusOptions, HtmlButtonElement,
-    HtmlElement, HtmlIFrameElement, HtmlImageElement, KeyboardEvent, MessageEvent, MouseEvent, RequestCache,
-    RequestInit, ResizeObserver, Response, UrlSearchParams, Window,
+    AddEventListenerOptions, Document, Element, Event, EventTarget, FocusOptions,
+    HtmlButtonElement, HtmlElement, HtmlIFrameElement, HtmlImageElement, KeyboardEvent,
+    MessageEvent, MouseEvent, RequestCache, RequestInit, ResizeObserver, Response, UrlSearchParams,
+    Window,
 };
 
 use super::{
-    Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent, MESSAGE_KEYS, Message,
-    Page, Part, PointerEvent, Timer, Verdict, Viewer, WheelEvent,
+    Bounds, ButtonEvent, Command, Fetch, Fetched, GESTURE_KEY, GESTURE_KEYS, KeyEvent,
+    MESSAGE_KEYS, Message, Page, Part, PointerEvent, Timer, Verdict, Viewer, WheelEvent,
 };
 use crate::loose::Loose;
 use crate::view_math::Size;
@@ -145,7 +146,12 @@ fn posted(value: &JsValue) -> Loose {
     let read = |key: &str| {
         let own = reads(value, key);
         let read = if key == GESTURE_KEY && is_record(&own) {
-            let read = |key: &str| (key.to_owned(), single(&reads(&own, key)).unwrap_or_default());
+            let read = |key: &str| {
+                (
+                    key.to_owned(),
+                    single(&reads(&own, key)).unwrap_or_default(),
+                )
+            };
             Loose::Record(GESTURE_KEYS.map(read).into())
         } else {
             let is_there = || Reflect::has(value, &key.into()).unwrap_or(false);
@@ -274,7 +280,10 @@ fn pass_button_event(running: &Rc<Running>, event: &Event, button: Element) {
             viewer.on_button(&button, happened);
         }));
     } else {
-        obey(event, running.now(|viewer| viewer.on_button(&button, happened)));
+        obey(
+            event,
+            running.now(|viewer| viewer.on_button(&button, happened)),
+        );
     }
 }
 
@@ -443,7 +452,8 @@ impl Page for Browser {
         let once = AddEventListenerOptions::new();
         once.set_once(true);
         let load = &self.callbacks.load;
-        let _ = frame.add_event_listener_with_callback_and_add_event_listener_options("load", load, &once);
+        let _ = frame
+            .add_event_listener_with_callback_and_add_event_listener_options("load", load, &once);
     }
 
     fn is_window_of(&self, window: &JsValue, frame: &Element) -> bool {
@@ -459,11 +469,13 @@ impl Page for Browser {
         self.stop_timer(timer);
         let number = self.timer_count.get() + 1;
         self.timer_count.set(number);
-        let started = self.window.set_timeout_with_callback_and_timeout_and_arguments_1(
-            &self.callbacks.timer,
-            milliseconds as i32,
-            &number.into(),
-        );
+        let started = self
+            .window
+            .set_timeout_with_callback_and_timeout_and_arguments_1(
+                &self.callbacks.timer,
+                milliseconds as i32,
+                &number.into(),
+            );
         if let Ok(id) = started {
             self.timers.borrow_mut().insert(timer, (number, id));
         }
@@ -601,7 +613,8 @@ fn key_event(event: &KeyboardEvent) -> KeyEvent {
             shift_key: event.shift_key(),
         },
         repeat: event.repeat(),
-        on_button: target_of(event).is_some_and(|target| target.is_instance_of::<HtmlButtonElement>()),
+        on_button: target_of(event)
+            .is_some_and(|target| target.is_instance_of::<HtmlButtonElement>()),
     }
 }
 
@@ -623,7 +636,8 @@ fn listen<Heard>(
     let options = AddEventListenerOptions::new();
     options.set_capture(capture);
     options.set_passive(false);
-    let _ = target.add_event_listener_with_callback_and_add_event_listener_options(name, &listener, &options);
+    let _ = target
+        .add_event_listener_with_callback_and_add_event_listener_options(name, &listener, &options);
 }
 
 fn listen_to_pointer(
@@ -702,16 +716,26 @@ fn listen_to_canvas(running: &Rc<Running>, canvas: &Element) {
             Verdict::PASS
         },
     );
-    listen(running, canvas, "click", false, |viewer, event: &MouseEvent| {
-        viewer.on_click(event.detail());
-        Verdict::PASS
-    });
+    listen(
+        running,
+        canvas,
+        "click",
+        false,
+        |viewer, event: &MouseEvent| {
+            viewer.on_click(event.detail());
+            Verdict::PASS
+        },
+    );
 }
 
 fn listen_to_window(running: &Rc<Running>, window: &Window) {
-    listen(running, window, "mouseup", false, |viewer, event: &MouseEvent| {
-        viewer.on_mouse_up(event.button())
-    });
+    listen(
+        running,
+        window,
+        "mouseup",
+        false,
+        |viewer, event: &MouseEvent| viewer.on_mouse_up(event.button()),
+    );
     listen(running, window, "pointerdown", true, |viewer, _: &Event| {
         viewer.on_any_press(false)
     });
@@ -767,7 +791,9 @@ fn method(running: &Rc<Running>, command: Command) -> JsValue {
         if !command.answers_later() {
             let second = read(&second);
             let reply = running.now(|viewer| viewer.run(command, &first, &second));
-            return reply.flatten().map_or(JsValue::UNDEFINED, |reply| to_js(&reply));
+            return reply
+                .flatten()
+                .map_or(JsValue::UNDEFINED, |reply| to_js(&reply));
         }
         let promise: Promise = Promise::new(&mut |resolve: Function, _: Function| {
             let answer = Box::new(move |value: serde_json::Value| {
@@ -793,7 +819,9 @@ fn define_global(running: &Rc<Running>, window: &Window) {
 
 /// Runs the viewer in this page.
 pub fn start() {
-    let Some(window) = web_sys::window() else { return };
+    let Some(window) = web_sys::window() else {
+        return;
+    };
     let Some(document) = window.document() else {
         return;
     };

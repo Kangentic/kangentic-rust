@@ -8,8 +8,8 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::agent::humanize_model_id;
 use kangentic_shared_domain::conversation::{
-    DiffLineType, FileEdit, compute_line_diff, diff_stats, parse_file_edit_tool, plan_approval_message,
-    presented_plan, render_assistant_blocks_markdown,
+    DiffLineType, FileEdit, compute_line_diff, diff_stats, parse_file_edit_tool,
+    plan_approval_message, presented_plan, render_assistant_blocks_markdown,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::strip_ansi_escapes;
@@ -69,7 +69,9 @@ pub fn ConversationRow(
         TranscriptEntry::ToolResult { .. } => rsx! {
             OrphanToolResultRow { row, expanded_keys, ontoggleexpanded }
         },
-        TranscriptEntry::Assistant { agent_name: own, .. } => {
+        TranscriptEntry::Assistant {
+            agent_name: own, ..
+        } => {
             let agent_name = own.clone().unwrap_or(agent_name);
             rsx! {
                 AssistantRow { row, agent_name, expanded_keys, ontoggleexpanded }
@@ -203,15 +205,18 @@ fn system_label(subtype: &OrUnknown<TranscriptSystemSubtype>, text: &str) -> Str
         OrUnknown::Known(TranscriptSystemSubtype::Command) => {
             t!("[command] {commandText}", commandText = clean)
         }
-        OrUnknown::Known(TranscriptSystemSubtype::SessionBoundary | TranscriptSystemSubtype::Truncated) => {
-            match (clean, aider_start_time(clean)) {
-                ("New session", _) => t!("New session"),
-                ("Resumed session", _) => t!("Resumed session"),
-                ("Session resumed", _) => t!("Session resumed"),
-                (_, Some(time)) => t!("Aider chat started at {aiderStartTime}", aiderStartTime = time),
-                _ => clean.to_owned(),
-            }
-        }
+        OrUnknown::Known(
+            TranscriptSystemSubtype::SessionBoundary | TranscriptSystemSubtype::Truncated,
+        ) => match (clean, aider_start_time(clean)) {
+            ("New session", _) => t!("New session"),
+            ("Resumed session", _) => t!("Resumed session"),
+            ("Session resumed", _) => t!("Session resumed"),
+            (_, Some(time)) => t!(
+                "Aider chat started at {aiderStartTime}",
+                aiderStartTime = time
+            ),
+            _ => clean.to_owned(),
+        },
         OrUnknown::Known(TranscriptSystemSubtype::CommandOutput) | OrUnknown::Unknown(_) => {
             t!("Command output")
         }
@@ -271,7 +276,9 @@ struct ToolCall<'a> {
 
 fn tool_call(row: &Row, index: usize) -> ToolCall<'_> {
     match blocks_of(row).get(index) {
-        Some(TranscriptBlock::ToolUse { id, name, input, .. }) => ToolCall {
+        Some(TranscriptBlock::ToolUse {
+            id, name, input, ..
+        }) => ToolCall {
             id,
             name,
             input: Some(input),
@@ -605,7 +612,11 @@ fn DiffView(file_edit: Rc<FileEdit>) -> Element {
 
 /// The result of a call that no turn shows.
 #[component]
-fn OrphanToolResultRow(row: Row, expanded_keys: ExpandedKeys, ontoggleexpanded: Callback<String>) -> Element {
+fn OrphanToolResultRow(
+    row: Row,
+    expanded_keys: ExpandedKeys,
+    ontoggleexpanded: Callback<String>,
+) -> Element {
     let key = orphan_key(&row.uuid);
     let expanded = expanded_keys.read().contains(&key);
     let result = result_of(&row.entry);

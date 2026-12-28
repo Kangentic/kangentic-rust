@@ -233,8 +233,9 @@ fn task() -> ObjectSchema {
 
 fn client_capabilities() -> ObjectSchema {
     let flags = |keys: &[&str]| {
-        keys.iter()
-            .fold(fields(), |shape, key| shape.field(*key, any_object().optional()))
+        keys.iter().fold(fields(), |shape, key| {
+            shape.field(*key, any_object().optional())
+        })
     };
     let form = both(
         fields().field("applyDefaults", boolean().optional()),
@@ -260,7 +261,9 @@ fn client_capabilities() -> ObjectSchema {
         .field("elicitation", elicitation.optional())
         .field(
             "roots",
-            fields().field("listChanged", boolean().optional()).optional(),
+            fields()
+                .field("listChanged", boolean().optional())
+                .optional(),
         )
         .field("tasks", tasks.optional())
         .field("extensions", by_name().optional())
@@ -333,7 +336,10 @@ impl Request {
             "initialize" => welcome(&self.checked(&shapes.initialize)?, tools),
             "tools/list" => {
                 self.checked(&shapes.list)?;
-                let list = tools.iter().map(|tool| tool.definition().to_json()).collect();
+                let list = tools
+                    .iter()
+                    .map(|tool| tool.definition().to_json())
+                    .collect();
                 object([("tools", list)])
             }
             "tools/call" => return Ok(call(self.checked(&shapes.call)?, tools)),
@@ -390,7 +396,10 @@ fn welcome(params: &Map<String, Value>, tools: &Tools) -> Map<String, Value> {
         ),
     ]);
     if let Some(instructions) = &tools.instructions {
-        result.insert("instructions".to_owned(), Value::from(instructions.as_str()));
+        result.insert(
+            "instructions".to_owned(),
+            Value::from(instructions.as_str()),
+        );
     }
     result
 }

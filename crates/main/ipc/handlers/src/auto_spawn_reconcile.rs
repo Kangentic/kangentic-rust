@@ -92,11 +92,19 @@ pub fn plan_auto_spawn_reconcile(
 
 /// `autoSpawnForTask`
 pub trait TaskStarts {
-    fn start(&self, project_id: &str, spawn: &PlannedSpawn) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn start(
+        &self,
+        project_id: &str,
+        spawn: &PlannedSpawn,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
 }
 
 impl TaskStarts for AutoSpawns {
-    fn start(&self, project_id: &str, spawn: &PlannedSpawn) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn start(
+        &self,
+        project_id: &str,
+        spawn: &PlannedSpawn,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let (starts, project_id, spawn) = (self.clone(), project_id.to_owned(), spawn.clone());
         Box::pin(async move {
             let PlannedSpawn {
@@ -106,7 +114,15 @@ impl TaskStarts for AutoSpawns {
                 ..
             } = &spawn;
             let options = AutoSpawnOptions::default();
-            Self::start(&starts, &project_id, task_id, task_title, swimlane_id, options).await
+            Self::start(
+                &starts,
+                &project_id,
+                task_id,
+                task_title,
+                swimlane_id,
+                options,
+            )
+            .await
         })
     }
 }
@@ -162,12 +178,15 @@ impl AutoSpawnReconcile {
             .sessions
             .list()
             .into_iter()
-            .filter(|session| session.project_id == project_id && session.status != SessionStatus::Exited)
+            .filter(|session| {
+                session.project_id == project_id && session.status != SessionStatus::Exited
+            })
             .map(|session| session.task_id)
             .collect();
         let held = repos.sessions().get_held_paused_task_ids()?;
         drop(repos);
-        let plan = plan_auto_spawn_reconcile(changes, |id| held.contains(id), |id| occupied.contains(id));
+        let plan =
+            plan_auto_spawn_reconcile(changes, |id| held.contains(id), |id| occupied.contains(id));
         if plan == AutoSpawnPlan::default() {
             return Ok(());
         }
@@ -222,11 +241,17 @@ impl AutoSpawnReconcile {
         self.typed.cancel(task_id);
         self.passes.supersede_deliveries(task_id);
         let _held = self.locks.lock(task_id).await;
-        let task = self.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?;
+        let task = self
+            .repos
+            .of(Some(project_id))?
+            .tasks()
+            .get_by_id(task_id)?;
         if task.is_none_or(|task| task.swimlane_id != entry.swimlane_id) {
             return Ok(false);
         }
-        let reconciled = self.reconcile.reconcile_task_session_ref(project_id, task_id)?;
+        let reconciled = self
+            .reconcile
+            .reconcile_task_session_ref(project_id, task_id)?;
         let Some(live) = reconciled.live_session else {
             return Ok(false);
         };

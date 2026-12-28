@@ -140,10 +140,13 @@ impl Branch {
         }
         let (head, tail) = token.split_once('.').unwrap_or((token, ""));
         let look = self.look;
-        let child = self.children.entry(head.to_owned()).or_insert_with(|| Branch {
-            look,
-            children: HashMap::new(),
-        });
+        let child = self
+            .children
+            .entry(head.to_owned())
+            .or_insert_with(|| Branch {
+                look,
+                children: HashMap::new(),
+            });
         child.insert(tail, font_style, foreground);
     }
 }

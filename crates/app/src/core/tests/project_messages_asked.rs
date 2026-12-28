@@ -43,7 +43,10 @@ impl Desktop {
     }
 
     /// Keeps the work with the boards' files waiting until the answer is dropped, and does `more` on the core's thread.
-    pub async fn hold_board_files(&self, more: fn(&BoardConfigManager)) -> std::sync::mpsc::Sender<()> {
+    pub async fn hold_board_files(
+        &self,
+        more: fn(&BoardConfigManager),
+    ) -> std::sync::mpsc::Sender<()> {
         let (release, released) = std::sync::mpsc::channel::<()>();
         let hold = move |desk: &Desk| {
             drop(desk.board_files.later(move |_| released.recv()));
@@ -70,7 +73,9 @@ async fn a_folder_is_looked_at_gets_git_and_becomes_a_project() {
     let desktop = start();
     let folder = desktop.folder("fresh").await;
     let asked = json!({ "path": text(&folder) });
-    let probe = desktop.send::<project_messages::ProbePath>(asked.clone()).await;
+    let probe = desktop
+        .send::<project_messages::ProbePath>(asked.clone())
+        .await;
     let expected = ProjectPathProbe {
         exists: true,
         is_directory: true,
@@ -83,11 +88,15 @@ async fn a_folder_is_looked_at_gets_git_and_becomes_a_project() {
     };
     assert_eq!(probe.unwrap(), expected);
 
-    let made = desktop.send::<project_messages::EnsureGit>(asked.clone()).await;
+    let made = desktop
+        .send::<project_messages::EnsureGit>(asked.clone())
+        .await;
     let ProjectEnsureGitResult { ok, created, error } = made.unwrap();
     assert_eq!((ok, created, error), (true, true, None));
     assert!(folder.join(".git").is_dir());
-    let again = desktop.send::<project_messages::EnsureGit>(asked.clone()).await;
+    let again = desktop
+        .send::<project_messages::EnsureGit>(asked.clone())
+        .await;
     assert!(!again.unwrap().created, "it has git");
 
     let project = desktop.made("fresh").await;
@@ -97,7 +106,10 @@ async fn a_folder_is_looked_at_gets_git_and_becomes_a_project() {
             .await,
         Some(text(&folder))
     );
-    let probe = desktop.send::<project_messages::ProbePath>(asked).await.unwrap();
+    let probe = desktop
+        .send::<project_messages::ProbePath>(asked)
+        .await
+        .unwrap();
     assert!(probe.is_git_repo);
     assert_eq!(probe.already_registered_project_id, Some(project.id));
 }
@@ -116,7 +128,9 @@ async fn a_folder_outside_the_test_projects_never_becomes_one() {
         .await;
     let current = desktop.current().await;
     let moved = desktop
-        .send::<project_messages::Relocate>(json!({ "id": current.id, "newPath": path, "options": null }))
+        .send::<project_messages::Relocate>(
+            json!({ "id": current.id, "newPath": path, "options": null }),
+        )
         .await;
     let ensured = desktop
         .send::<project_messages::EnsureGit>(json!({ "path": path }))
@@ -127,7 +141,10 @@ async fn a_folder_outside_the_test_projects_never_becomes_one() {
         moved.unwrap_err(),
         ensured.unwrap_err(),
     ] {
-        assert!(refused.message.contains("is not a project inside"), "{refused}");
+        assert!(
+            refused.message.contains("is not a project inside"),
+            "{refused}"
+        );
     }
     assert!(std::fs::read_dir(outside.path()).unwrap().next().is_none());
     assert_eq!(desktop.current().await, current);
@@ -138,15 +155,25 @@ async fn a_folder_outside_the_test_projects_never_becomes_one() {
 async fn a_project_that_is_recorded_outside_is_not_deleted() {
     let desktop = start();
     let outside = tempfile::tempdir().unwrap();
-    let own = outside.path().join(".kangentic").join("worktrees").join("work");
+    let own = outside
+        .path()
+        .join(".kangentic")
+        .join("worktrees")
+        .join("work");
     std::fs::create_dir_all(&own).unwrap();
     let project = desktop.made("other").await;
     let (id, path) = (project.id.clone(), text(outside.path()));
     let moved = move |desk: &Desk| desk.projects(|projects| projects.update_path(&id, &path));
     desktop.desk.ask(moved).await.unwrap();
     let asked = json!({ "id": project.id });
-    let refused = desktop.send::<project_messages::Delete>(asked).await.unwrap_err();
-    assert!(refused.message.contains("is not a project inside"), "{refused}");
+    let refused = desktop
+        .send::<project_messages::Delete>(asked)
+        .await
+        .unwrap_err();
+    assert!(
+        refused.message.contains("is not a project inside"),
+        "{refused}"
+    );
     assert!(own.is_dir());
 }
 
@@ -176,7 +203,9 @@ async fn a_project_that_moves_outside_is_refused_at_once() {
         let projects = AppProjects::new(desk);
         assert!(Projects::get(&projects, &project.id).unwrap().is_some());
         desk.projects(|projects| projects.update_path(&project.id, &path))?;
-        Ok(Projects::get(&projects, &project.id).unwrap_err().to_string())
+        Ok(Projects::get(&projects, &project.id)
+            .unwrap_err()
+            .to_string())
     };
     let refused = desktop.desk.ask(in_one_turn).await.unwrap();
     assert!(refused.contains("is not a project inside"), "{refused}");
@@ -223,7 +252,10 @@ async fn an_opened_project_is_shown_and_brought_in_order() {
         .unwrap();
 
     let nobody = json!({ "id": "nobody" });
-    let refused = desktop.send::<project_messages::Open>(nobody).await.unwrap_err();
+    let refused = desktop
+        .send::<project_messages::Open>(nobody)
+        .await
+        .unwrap_err();
     assert_eq!(refused.message, "PROJECT_NOT_FOUND:nobody");
     // On Windows a folder that git still reads for the board cannot be moved.
     let moves = async {
@@ -235,8 +267,14 @@ async fn an_opened_project_is_shown_and_brought_in_order() {
         .await
         .unwrap();
     let asked = json!({ "id": first.id });
-    let refused = desktop.send::<project_messages::Open>(asked).await.unwrap_err();
-    assert_eq!(refused.message, format!("PROJECT_PATH_MISSING:{}", first.path));
+    let refused = desktop
+        .send::<project_messages::Open>(asked)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.message,
+        format!("PROJECT_PATH_MISSING:{}", first.path)
+    );
     assert_eq!(desktop.current().await.id, other.id);
 
     // The last one that was open is the one the next start opens.
@@ -254,13 +292,25 @@ async fn a_folder_is_opened_as_a_project_of_its_own() {
     let desktop = start();
     let folder = desktop.folder("by-path").await;
     let asked = json!({ "path": text(&folder), "overrides": { "name": "By path" } });
-    let opened = desktop.send::<project_messages::OpenByPath>(asked).await.unwrap();
-    assert_eq!((opened.name.as_str(), opened.path), ("By path", text(&folder)));
+    let opened = desktop
+        .send::<project_messages::OpenByPath>(asked)
+        .await
+        .unwrap();
+    assert_eq!(
+        (opened.name.as_str(), opened.path),
+        ("By path", text(&folder))
+    );
     assert_eq!(desktop.current().await.id, opened.id);
     let asked = json!({ "path": text(&folder), "overrides": null });
-    let again = desktop.send::<project_messages::OpenByPath>(asked).await.unwrap();
+    let again = desktop
+        .send::<project_messages::OpenByPath>(asked)
+        .await
+        .unwrap();
     assert_eq!((again.id, again.name.as_str()), (opened.id, "By path"));
-    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    let listed = desktop
+        .send::<project_messages::List>(json!({}))
+        .await
+        .unwrap();
     assert_eq!(listed.len(), 2);
 }
 
@@ -275,8 +325,14 @@ async fn a_moved_project_takes_its_worktree_along() {
     desktop.give_worktree(&task, &from).await;
     let to = from.with_file_name("moved");
     let asked = json!({ "id": project.id, "newPath": text(&to), "options": { "mode": "move" } });
-    let moved = desktop.send::<project_messages::Relocate>(asked).await.unwrap();
-    assert_eq!((moved.project.path, moved.warnings), (text(&to), Vec::new()));
+    let moved = desktop
+        .send::<project_messages::Relocate>(asked)
+        .await
+        .unwrap();
+    assert_eq!(
+        (moved.project.path, moved.warnings),
+        (text(&to), Vec::new())
+    );
     assert!(!from.exists());
     assert_eq!(desktop.current().await.path, text(&to));
     let worktree = to.join(".kangentic").join("worktrees").join("work");
@@ -293,7 +349,10 @@ async fn a_moved_project_takes_its_worktree_along() {
 
     let nowhere = json!({ "id": project.id, "newPath": text(&from), "options": null });
     let refused = desktop.send::<project_messages::Relocate>(nowhere).await;
-    let why = format!("New project location is not a directory: {}", from.display());
+    let why = format!(
+        "New project location is not a directory: {}",
+        from.display()
+    );
     assert_eq!(refused.unwrap_err().message, why);
 }
 
@@ -310,7 +369,10 @@ async fn a_deleted_project_leaves_the_users_files_and_nothing_of_the_app() {
     assert!(desktop.database_file(&project).exists());
 
     let asked = json!({ "id": project.id });
-    let deleted = desktop.send::<project_messages::Delete>(asked).await.unwrap();
+    let deleted = desktop
+        .send::<project_messages::Delete>(asked)
+        .await
+        .unwrap();
     assert_eq!(deleted.folder_left, None);
     assert!(!worktree.exists() && !folder.join(".kangentic").exists());
     assert!(!folder.join("kangentic.json").exists());
@@ -320,9 +382,14 @@ async fn a_deleted_project_leaves_the_users_files_and_nothing_of_the_app() {
         "two\n"
     );
     assert_eq!(git(&folder, &["log", "-1", "--format=%s"]), "first");
-    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    let listed = desktop
+        .send::<project_messages::List>(json!({}))
+        .await
+        .unwrap();
     assert!(listed.is_empty());
-    let current = desktop.send::<project_messages::GetCurrent>(json!({})).await;
+    let current = desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await;
     assert_eq!(current.unwrap(), None);
 }
 
@@ -332,30 +399,55 @@ async fn a_project_keeps_its_defaults_its_place_and_its_group() {
     let first = desktop.current().await;
     let other = desktop.made("other").await;
     let ids = json!({ "ids": [other.id, first.id] });
-    desktop.send::<project_messages::Reorder>(ids).await.unwrap();
-    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    desktop
+        .send::<project_messages::Reorder>(ids)
+        .await
+        .unwrap();
+    let listed = desktop
+        .send::<project_messages::List>(json!({}))
+        .await
+        .unwrap();
     let listed: Vec<&str> = listed.iter().map(|project| project.id.as_str()).collect();
     assert_eq!(listed, [&other.id, &first.id]);
 
     let asked = json!({ "id": first.id, "agentName": "nobody" });
-    let refused = desktop.send::<project_messages::SetDefaultAgent>(asked).await;
+    let refused = desktop
+        .send::<project_messages::SetDefaultAgent>(asked)
+        .await;
     assert_eq!(refused.unwrap_err().message, "Unknown agent: \"nobody\"");
     let asked = json!({ "id": first.id, "agentName": "codex" });
-    let changed = desktop.send::<project_messages::SetDefaultAgent>(asked).await;
+    let changed = desktop
+        .send::<project_messages::SetDefaultAgent>(asked)
+        .await;
     assert_eq!(changed.unwrap().default_agent, "codex");
 
     let mut groups = Vec::new();
     for name in ["Work", "Home"] {
         let asked = json!({ "input": { "name": name } });
-        groups.push(desktop.send::<project_groups::Create>(asked).await.unwrap().id);
+        groups.push(
+            desktop
+                .send::<project_groups::Create>(asked)
+                .await
+                .unwrap()
+                .id,
+        );
     }
     let asked = json!({ "id": groups[0], "name": "Office" });
     desktop.send::<project_groups::Update>(asked).await.unwrap();
     let asked = json!({ "ids": [groups[1], groups[0]] });
-    desktop.send::<project_groups::Reorder>(asked).await.unwrap();
+    desktop
+        .send::<project_groups::Reorder>(asked)
+        .await
+        .unwrap();
     let asked = json!({ "id": groups[0], "collapsed": true });
-    desktop.send::<project_groups::SetCollapsed>(asked).await.unwrap();
-    let listed = desktop.send::<project_groups::List>(json!({})).await.unwrap();
+    desktop
+        .send::<project_groups::SetCollapsed>(asked)
+        .await
+        .unwrap();
+    let listed = desktop
+        .send::<project_groups::List>(json!({}))
+        .await
+        .unwrap();
     let listed: Vec<(&str, bool)> = listed
         .iter()
         .map(|group| (group.name.as_str(), group.is_collapsed))
@@ -363,7 +455,10 @@ async fn a_project_keeps_its_defaults_its_place_and_its_group() {
     assert_eq!(listed, [("Home", false), ("Office", true)]);
 
     let asked = json!({ "projectId": first.id, "groupId": groups[0] });
-    desktop.send::<project_messages::SetGroup>(asked).await.unwrap();
+    desktop
+        .send::<project_messages::SetGroup>(asked)
+        .await
+        .unwrap();
     let asked = json!({ "id": groups[0] });
     desktop.send::<project_groups::Delete>(asked).await.unwrap();
     assert_eq!(desktop.current().await.group_id, None);
@@ -380,7 +475,11 @@ async fn the_files_of_a_project_are_found_by_name() {
         .send::<project_messages::SearchEntries>(json!({ "input": input }))
         .await
         .unwrap();
-    let found: Vec<&str> = found.entries.iter().map(|entry| entry.path.as_str()).collect();
+    let found: Vec<&str> = found
+        .entries
+        .iter()
+        .map(|entry| entry.path.as_str())
+        .collect();
     assert_eq!(found, ["changed.txt"]);
 }
 
@@ -392,11 +491,16 @@ async fn a_row_of_a_paused_session_alone_counts_for_nothing() {
     let pause = move |desk: &Desk| {
         let sql = "INSERT INTO sessions (id, task_id, session_type, command, cwd, status, started_at, suspended_by)
                    VALUES ('s', ?1, 'claude_agent', 'agent', '.', 'suspended', '2026-12-25T00:00:00.000Z', 'user')";
-        assert_eq!(desk.project(None)?.database().execute(sql, [&id]).unwrap(), 1);
+        assert_eq!(
+            desk.project(None)?.database().execute(sql, [&id]).unwrap(),
+            1
+        );
         Ok(())
     };
     desktop.desk.ask(pause).await.unwrap();
-    let paused = desktop.send::<project_messages::PausedTasks>(json!({})).await;
+    let paused = desktop
+        .send::<project_messages::PausedTasks>(json!({}))
+        .await;
     assert!(paused.unwrap().is_empty());
 }
 
@@ -412,20 +516,28 @@ async fn a_start_without_the_folder_of_the_last_project_says_which_one_is_gone()
     let (id, path) = (project.id.clone(), gone.clone());
     let lose = move |desk: &Desk| {
         let sql = "UPDATE projects SET path = ?1 WHERE id = ?2";
-        assert_eq!(desk.databases.global()?.execute(sql, [&path, &id]).unwrap(), 1);
+        assert_eq!(
+            desk.databases.global()?.execute(sql, [&path, &id]).unwrap(),
+            1
+        );
         Ok(())
     };
     desktop.desk.ask(lose).await.unwrap();
     desktop.desk.finish().await;
     desktop.desk = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
-    let none = desktop.send::<project_messages::GetCurrent>(json!({})).await;
+    let none = desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await;
     assert_eq!(none.unwrap(), None);
     let is_told = |push: &SentPush| push.read::<project_messages::OnPathMissing>().is_some();
     let heard = desktop
         .heard(async { start_services(&desktop.desk) }, is_told)
         .await;
     let missing: project_messages::OnPathMissing = heard.last().unwrap().read().unwrap();
-    assert_eq!((missing.project.id, missing.project.path), (project.id, gone));
+    assert_eq!(
+        (missing.project.id, missing.project.path),
+        (project.id, gone)
+    );
     let trouble = desktop
         .desk
         .pushes
@@ -464,9 +576,15 @@ async fn a_project_whose_folder_is_gone_can_be_deleted() {
         .await
         .unwrap();
     let asked = json!({ "id": project.id });
-    desktop.send::<project_messages::Delete>(asked).await.unwrap();
+    desktop
+        .send::<project_messages::Delete>(asked)
+        .await
+        .unwrap();
     assert!(!desktop.database_file(&project).exists());
-    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    let listed = desktop
+        .send::<project_messages::List>(json!({}))
+        .await
+        .unwrap();
     assert!(listed.iter().all(|listed| listed.id != project.id));
 }
 
@@ -474,7 +592,12 @@ async fn a_project_whose_folder_is_gone_can_be_deleted() {
 async fn with_a_board_of_its_own(desktop: &Desktop, folder: &Path) {
     let team = std::fs::read_to_string(desktop.team_file().await).unwrap();
     let mut team: Value = serde_json::from_str(&team).unwrap();
-    for (place, column) in team["columns"].as_array_mut().unwrap().iter_mut().enumerate() {
+    for (place, column) in team["columns"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
         column["id"] = json!(format!("00000000-0000-4000-8000-00000000000{place}"));
     }
     std::fs::write(folder.join("kangentic.json"), team.to_string()).unwrap();
@@ -493,9 +616,9 @@ async fn a_new_projects_board_has_its_files_columns_when_the_next_message_asks()
         may_go_on.recv().unwrap();
         Ok(())
     });
-    let opening = desktop
-        .desk
-        .tell(message::<project_messages::Open>(json!({ "id": project.id })));
+    let opening = desktop.desk.tell(message::<project_messages::Open>(
+        json!({ "id": project.id }),
+    ));
     let listing = desktop
         .desk
         .tell(message::<swimlanes::List>(json!({ "projectId": null })));

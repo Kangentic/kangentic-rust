@@ -17,7 +17,8 @@ pub const URL_PARSER: SourceUrlParser = SourceUrlParser {
     parse: |text| parse(text).map(|source| source.encode()),
     build_label: |repository| {
         // Only what `parse` made comes here, and that can always be read.
-        JiraSource::decode(repository).map_or_else(|_| repository.to_owned(), |source| source.label())
+        JiraSource::decode(repository)
+            .map_or_else(|_| repository.to_owned(), |source| source.label())
     },
 };
 
@@ -105,7 +106,8 @@ pub(super) fn parse(text: &str) -> Result<JiraSource, BoardError> {
     static BOARD: LazyLock<Regex> = LazyLock::new(|| pattern("/boards/([0-9]+)"));
     static ISSUE: LazyLock<Regex> =
         LazyLock::new(|| pattern("/browse/([A-Za-z][A-Za-z0-9_]*)(?:-[0-9]+)?(?:/|$)"));
-    static PROJECT: LazyLock<Regex> = LazyLock::new(|| pattern("/projects/([A-Za-z][A-Za-z0-9_]*)(?:/|$)"));
+    static PROJECT: LazyLock<Regex> =
+        LazyLock::new(|| pattern("/projects/([A-Za-z][A-Za-z0-9_]*)(?:/|$)"));
     let text = trim(text);
     if text.is_empty() {
         return Err(BoardError::refusal("Paste a Jira link, or type JQL."));
@@ -132,7 +134,11 @@ pub(super) fn parse(text: &str) -> Result<JiraSource, BoardError> {
             .map(|(_, value)| value.into_owned())
     };
     let number = |name: &str| parameter(name).filter(|value| is_digits(value));
-    let named = |pattern: &Regex| pattern.captures(url.path()).map(|found| found[1].to_owned());
+    let named = |pattern: &Regex| {
+        pattern
+            .captures(url.path())
+            .map(|found| found[1].to_owned())
+    };
     let jql = || {
         let jql = parameter("jql")?;
         Some(trim(&jql).to_owned()).filter(|jql| !jql.is_empty())

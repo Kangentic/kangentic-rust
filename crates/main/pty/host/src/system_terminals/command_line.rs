@@ -113,7 +113,10 @@ mod tests {
     fn a_whole_path_has_to_be_there() {
         let shell = r"C:\Program Files\PowerShell\7\pwsh.exe";
         assert_eq!(check(shell, "", &[shell]), Ok(()));
-        assert_eq!(check(shell, "", &[]), Err(format!("File not found: {shell}")));
+        assert_eq!(
+            check(shell, "", &[]),
+            Err(format!("File not found: {shell}"))
+        );
         assert_eq!(
             check(r"\\host\share\a.exe", "", &[]),
             Err(r"File not found: \\host\share\a.exe".to_owned())
@@ -124,9 +127,15 @@ mod tests {
     fn a_name_is_looked_for_on_the_path_but_not_in_its_last_folder() {
         let cmd = r"C:\Windows\system32\cmd.exe";
         let missing = Err("File not found: ".to_owned());
-        assert_eq!(check("cmd.exe", r"C:\a;C:\Windows\system32;C:\b", &[cmd]), Ok(()));
+        assert_eq!(
+            check("cmd.exe", r"C:\a;C:\Windows\system32;C:\b", &[cmd]),
+            Ok(())
+        );
         assert_eq!(check("cmd.exe", r"C:\Windows\system32\;", &[cmd]), Ok(()));
-        assert_eq!(check("cmd.exe", r"C:\a;C:\Windows\system32", &[cmd]), missing);
+        assert_eq!(
+            check("cmd.exe", r"C:\a;C:\Windows\system32", &[cmd]),
+            missing
+        );
         assert_eq!(
             check("cmd.exe", r"C:\Windows\system32;", &[cmd, "cmd.exe"]),
             missing

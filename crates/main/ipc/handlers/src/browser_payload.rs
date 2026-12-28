@@ -11,8 +11,9 @@ use kangentic_browser_sessions::annotation_drafts::{is_annotation_capture_id, is
 use kangentic_ipc_helpers::session_captures::PayloadRules;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    BrowserAnnotationItem, BrowserAnnotationSendInput, BrowserAnnotationStroke, BrowserAnnotationViewport,
-    BrowserCaptureInput, BrowserPickedElement, BrowserPickedElementAncestor, Number,
+    BrowserAnnotationItem, BrowserAnnotationSendInput, BrowserAnnotationStroke,
+    BrowserAnnotationViewport, BrowserCaptureInput, BrowserPickedElement,
+    BrowserPickedElementAncestor, Number,
 };
 use serde_json::Value;
 
@@ -63,7 +64,9 @@ pub fn format_styles(styles: &IndexMap<String, String>) -> Vec<String> {
     let meaningful = styles
         .iter()
         .filter(|(key, value)| is_meaningful_style(key, value));
-    meaningful.map(|(key, value)| format!("{key}: {value}")).collect()
+    meaningful
+        .map(|(key, value)| format!("{key}: {value}"))
+        .collect()
 }
 
 /// A member of the page that is there and not empty.
@@ -144,7 +147,9 @@ pub fn is_valid_session_id(value: &str) -> bool {
 pub fn is_cross_drive_path(relative_path: &str) -> bool {
     match relative_path.as_bytes() {
         [b'\\', b'\\', ..] => true,
-        [drive, b':', separator, ..] => drive.is_ascii_alphabetic() && matches!(separator, b'\\' | b'/'),
+        [drive, b':', separator, ..] => {
+            drive.is_ascii_alphabetic() && matches!(separator, b'\\' | b'/')
+        }
         _ => false,
     }
 }
@@ -171,10 +176,12 @@ pub fn valid_annotation_inputs(value: &Value) -> Vec<BrowserAnnotationSendInput>
         let items = candidate["items"].as_array();
         let capture = candidate.get("captureId");
         items.is_some_and(|items| items.iter().all(is_annotation_item))
-            && capture.is_some_and(|id| id.is_null() || id.as_str().is_some_and(is_annotation_capture_id))
+            && capture
+                .is_some_and(|id| id.is_null() || id.as_str().is_some_and(is_annotation_capture_id))
     });
-    let read = valid
-        .filter_map(|candidate| serde_json::from_value::<BrowserAnnotationSendInput>(candidate.clone()).ok());
+    let read = valid.filter_map(|candidate| {
+        serde_json::from_value::<BrowserAnnotationSendInput>(candidate.clone()).ok()
+    });
     read.filter(|annotation| {
         let number = annotation.number.as_i64();
         number.is_some_and(|number| (1..=MAX_SENT_ANNOTATION_NUMBER).contains(&number))
@@ -190,12 +197,14 @@ pub fn valid_annotation_inputs(value: &Value) -> Vec<BrowserAnnotationSendInput>
 pub fn read_capture_input(mut input: Value) -> serde_json::Result<BrowserCaptureInput> {
     let annotations = valid_annotation_inputs(&input["annotations"]);
     let side = |name: &str| Number::new(input["viewport"][name].as_f64().unwrap_or(f64::NAN));
-    let viewport = input["viewport"].is_object().then(|| BrowserAnnotationViewport {
-        width: side("width"),
-        height: side("height"),
-        scroll_x: side("scrollX"),
-        scroll_y: side("scrollY"),
-    });
+    let viewport = input["viewport"]
+        .is_object()
+        .then(|| BrowserAnnotationViewport {
+            width: side("width"),
+            height: side("height"),
+            scroll_x: side("scrollX"),
+            scroll_y: side("scrollY"),
+        });
     if let Some(input) = input.as_object_mut() {
         input.insert("annotations".to_owned(), Value::Array(Vec::new()));
         input.insert("viewport".to_owned(), Value::Null);
@@ -276,7 +285,8 @@ fn element_attributes(element: &BrowserPickedElement) -> String {
     };
     let tag = attribute("tag", &element.tag_name.to_lowercase());
     let rect = &element.rect;
-    let sides = [rect.x, rect.y, rect.width, rect.height].map(|side| rounded(side.get()).to_string());
+    let sides =
+        [rect.x, rect.y, rect.width, rect.height].map(|side| rounded(side.get()).to_string());
     let attributes = [
         when_given("role", element.role.as_deref()),
         when_given("name", Some(trimmed(element.accessible_name.as_ref()))),
@@ -285,7 +295,11 @@ fn element_attributes(element: &BrowserPickedElement) -> String {
         when_given("id", element.id.as_deref()),
         Some(attribute("rect", &sides.join(","))),
     ];
-    attributes.into_iter().flatten().collect::<Vec<_>>().join(" ")
+    attributes
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// What an element has beside what finds it in the code. It goes to the file when the message is long.
@@ -376,7 +390,10 @@ fn annotation_lines(
 fn scale_of(viewport: &BrowserAnnotationViewport, image_width: Option<u32>) -> Option<f64> {
     let image_width = image_width.filter(|width| *width > 0)?;
     let scale = js::round(f64::from(image_width) / viewport.width.get() * 100.0) / 100.0;
-    #[expect(clippy::float_cmp, reason = "a rounded number, as the original compares it")]
+    #[expect(
+        clippy::float_cmp,
+        reason = "a rounded number, as the original compares it"
+    )]
     (scale > 0.0 && scale != 1.0).then_some(scale)
 }
 
@@ -384,8 +401,13 @@ fn annotations_root_tag(input: &BrowserCaptureInput, image_width: Option<u32>) -
     let mut tag = format!("<annotations url=\"{}\"", escape_xml(&input.url));
     let is_size = |side: Number| side.get().is_finite() && side > 0.0;
     let viewport = input.viewport.as_ref();
-    if let Some(viewport) = viewport.filter(|viewport| is_size(viewport.width) && is_size(viewport.height)) {
-        let (width, height) = (rounded(viewport.width.get()), rounded(viewport.height.get()));
+    if let Some(viewport) =
+        viewport.filter(|viewport| is_size(viewport.width) && is_size(viewport.height))
+    {
+        let (width, height) = (
+            rounded(viewport.width.get()),
+            rounded(viewport.height.get()),
+        );
         let _ = write!(tag, " viewport=\"{width}x{height}\"");
         let (left, top) = (viewport.scroll_x.get(), viewport.scroll_y.get());
         if left.is_finite() && top.is_finite() {
@@ -423,7 +445,10 @@ fn capture_lines(
     captures: &IndexMap<String, String>,
 ) -> Vec<String> {
     let mut groups: IndexMap<&str, Vec<&BrowserAnnotationSendInput>> = IndexMap::new();
-    for annotation in annotations.iter().filter(|annotation| !annotation.in_viewport) {
+    for annotation in annotations
+        .iter()
+        .filter(|annotation| !annotation.in_viewport)
+    {
         let id = given(annotation.capture_id.as_ref());
         if let Some(id) = id.filter(|id| captures.contains_key(*id)) {
             groups.entry(id).or_default().push(annotation);
@@ -523,7 +548,9 @@ pub fn build_annotations_payload(
     let items = annotations.iter().flat_map(|annotation| &annotation.items);
     // A message that is long for its notes alone stays whole: the file would hold nothing else.
     let has_detail = items.into_iter().any(|item| match item {
-        BrowserAnnotationItem::Element { element, .. } => !element_detail_lines(element, "").is_empty(),
+        BrowserAnnotationItem::Element { element, .. } => {
+            !element_detail_lines(element, "").is_empty()
+        }
         _ => false,
     });
     if js::length(&payload) <= ANNOTATIONS_INLINE_LIMIT || !has_detail {

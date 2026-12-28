@@ -155,7 +155,10 @@ impl PrRefreshScheduler {
     /// Whether a timer that ran out still counts. It is no longer one that can be stopped then.
     fn fires(&self, number: u64) -> bool {
         let mut state = self.state();
-        state.timer.take_if(|timer| timer.number == number).is_some()
+        state
+            .timer
+            .take_if(|timer| timer.number == number)
+            .is_some()
     }
 
     /// Looks at the pull request that is due, and says how long to wait for the next round. `None` ends the
@@ -178,9 +181,12 @@ impl PrRefreshScheduler {
             let wait = due_at.map_or(INTERVAL_MS, |due_at| due_at - now);
             return Some(wait.min(INTERVAL_MS));
         };
-        let options = LinkPrOptions::for_task(Some(&project.id), task_id, PrLookupCaller::RefreshPoll);
+        let options =
+            LinkPrOptions::for_task(Some(&project.id), task_id, PrLookupCaller::RefreshPoll);
         let check = links.link_pr(options);
-        if let Err(error) = with_project_log(ProjectLogTarget::new(&project.name, None), check).await {
+        if let Err(error) =
+            with_project_log(ProjectLogTarget::new(&project.name, None), check).await
+        {
             let error = error.caught();
             tracing::error!("[pr-refresh] check failed: {error}");
             links.parts().reports.report_at("check", &error);

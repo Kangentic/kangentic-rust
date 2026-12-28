@@ -1,7 +1,10 @@
 //! The port beside recordings of the original.
 
 mod completed_tasks;
-#[expect(clippy::expect_used, reason = "markup that does not read fails its test")]
+#[expect(
+    clippy::expect_used,
+    reason = "markup that does not read fails its test"
+)]
 #[path = "../../../forms/tests/drawn/mod.rs"]
 mod drawn;
 

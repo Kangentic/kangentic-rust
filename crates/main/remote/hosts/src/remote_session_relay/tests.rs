@@ -256,7 +256,13 @@ impl RemoteSessionFiles for FakeFiles {
         self.ask(Method::WriteFiles, "writeFiles", host_id, &detail, usual)
     }
 
-    fn write_file_raw(&self, host_id: &str, path: &str, content: String, mode: u32) -> Later<Result<()>> {
+    fn write_file_raw(
+        &self,
+        host_id: &str,
+        path: &str,
+        content: String,
+        mode: u32,
+    ) -> Later<Result<()>> {
         let detail = json!([path, shown(&content), mode]);
         self.told(Method::WriteFileRaw, "writeFileRaw", host_id, &detail)
     }
@@ -273,7 +279,12 @@ impl RemoteSessionFiles for FakeFiles {
     }
 
     fn unwatch_hooks(&self, host_id: &str, session_id: &str) -> Later<Result<()>> {
-        self.told(Method::UnwatchHooks, "unwatchHooks", host_id, &json!(session_id))
+        self.told(
+            Method::UnwatchHooks,
+            "unwatchHooks",
+            host_id,
+            &json!(session_id),
+        )
     }
 
     fn watch_files(
@@ -289,7 +300,12 @@ impl RemoteSessionFiles for FakeFiles {
     }
 
     fn unwatch_files(&self, host_id: &str, session_id: &str) -> Later<Result<()>> {
-        self.told(Method::UnwatchFiles, "unwatchFiles", host_id, &json!(session_id))
+        self.told(
+            Method::UnwatchFiles,
+            "unwatchFiles",
+            host_id,
+            &json!(session_id),
+        )
     }
 
     fn remove_files(
@@ -313,12 +329,17 @@ impl RemoteSessionFiles for FakeFiles {
         self.told(method, call, host_id, &json!(paths))
     }
 
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>> {
         let args: Vec<_> = request.args.iter().map(|arg| shown(arg)).collect();
         let detail = json!({
             "file": request.file, "args": args, "cwd": request.cwd, "timeoutMs": request.timeout_ms,
         });
-        let usual = json!({ "code": 0, "stdout": "replaced 10\n", "stderr": "", "timedOut": false });
+        let usual =
+            json!({ "code": 0, "stdout": "replaced 10\n", "stderr": "", "timedOut": false });
         self.ask(Method::RunCommand, "runCommand", host_id, &detail, usual)
     }
 }
@@ -339,7 +360,9 @@ impl Places {
         } else {
             (self.folders.project.clone(), path)
         };
-        let parts: Vec<_> = std::iter::once(folder.as_str()).chain(path.split('/')).collect();
+        let parts: Vec<_> = std::iter::once(folder.as_str())
+            .chain(path.split('/'))
+            .collect();
         self.platform.join(&parts)
     }
 
@@ -416,7 +439,11 @@ impl Places {
     fn registration(&self, registering: Registering, told: &Told) -> RemoteSessionRegistration {
         let host_id = registering.host.unwrap_or_else(|| "host-1".to_owned());
         let session_directory = self.here(&format!(".kangentic/sessions/{}", registering.session));
-        let files = registering.files.iter().map(|spec| self.file(spec, "")).collect();
+        let files = registering
+            .files
+            .iter()
+            .map(|spec| self.file(spec, ""))
+            .collect();
         RemoteSessionRegistration {
             host_id: host_id.clone(),
             session_id: registering.session,
@@ -455,7 +482,8 @@ impl Places {
 
 /// As `isRenameOntoHeldFile` answers on Windows.
 fn is_held_on_windows(error: &HostError) -> bool {
-    error.syscall.as_deref() == Some("rename") && matches!(error.code(), Some("EPERM" | "EACCES" | "EBUSY"))
+    error.syscall.as_deref() == Some("rename")
+        && matches!(error.code(), Some("EPERM" | "EACCES" | "EBUSY"))
 }
 
 struct Run {
@@ -587,7 +615,8 @@ impl Run {
                     event["size"] = size.into();
                 }
                 let event = serde_json::from_value(event).unwrap();
-                self.relay.deliver_chunk(&FileChunkEvent::read(&event).unwrap());
+                self.relay
+                    .deliver_chunk(&FileChunkEvent::read(&event).unwrap());
             }
             RelayStep::Dispose => self.relay.dispose(),
             RelayStep::Answer {

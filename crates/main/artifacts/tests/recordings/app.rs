@@ -40,21 +40,37 @@ impl FakeDatabases {
     /// Makes a task, and says its id.
     pub fn add_task(&self, title: &str) -> String {
         self.connection(|connection| {
-            let columns = SwimlaneRepository::new(connection, &SystemStamps).list().unwrap();
-            let column = columns.into_iter().find(|column| column.role.is_none()).unwrap();
+            let columns = SwimlaneRepository::new(connection, &SystemStamps)
+                .list()
+                .unwrap();
+            let column = columns
+                .into_iter()
+                .find(|column| column.role.is_none())
+                .unwrap();
             let input = json!({ "title": title, "description": "", "swimlane_id": column.id });
             let tasks = TaskRepository::new(connection, &SystemStamps);
-            tasks.create(serde_json::from_value(input).unwrap()).unwrap().id
+            tasks
+                .create(serde_json::from_value(input).unwrap())
+                .unwrap()
+                .id
         })
     }
 }
 
 impl ProjectDatabases for FakeDatabases {
-    fn with_existing(&self, project_id: &str, work: &mut dyn FnMut(&Connection)) -> Result<(), DesignError> {
+    fn with_existing(
+        &self,
+        project_id: &str,
+        work: &mut dyn FnMut(&Connection),
+    ) -> Result<(), DesignError> {
         self.with_project(project_id, work)
     }
 
-    fn with_project(&self, _project_id: &str, work: &mut dyn FnMut(&Connection)) -> Result<(), DesignError> {
+    fn with_project(
+        &self,
+        _project_id: &str,
+        work: &mut dyn FnMut(&Connection),
+    ) -> Result<(), DesignError> {
         self.connection(work);
         Ok(())
     }
@@ -100,7 +116,11 @@ impl Sessions for FakeSessions {
         self.get(session_id)?.design_agent_for.flatten()
     }
 
-    async fn raw_scrollback(&self, _session_id: &str, _tail: Option<usize>) -> Result<String, DesignError> {
+    async fn raw_scrollback(
+        &self,
+        _session_id: &str,
+        _tail: Option<usize>,
+    ) -> Result<String, DesignError> {
         Ok(String::new())
     }
 }
@@ -278,7 +298,10 @@ pub struct FakeReports {
 
 impl ErrorReports for FakeReports {
     fn report_handled_error(&self, _error: &Caught, details: ReportDetails) -> bool {
-        self.errors.lock().unwrap().push(details.tags["stage"].clone());
+        self.errors
+            .lock()
+            .unwrap()
+            .push(details.tags["stage"].clone());
         true
     }
 

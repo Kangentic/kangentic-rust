@@ -23,7 +23,9 @@ use kangentic_agent_mcp_http::handler_helpers::TaskCounter;
 use kangentic_agent_mcp_http::register_project::Registrations;
 use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::search_tools::{self, SearchTools};
-use kangentic_agent_mcp_http::server_instructions::{BrowserInstructions, build_server_instructions};
+use kangentic_agent_mcp_http::server_instructions::{
+    BrowserInstructions, build_server_instructions,
+};
 use kangentic_agent_mcp_http::session_send::{SendLimits, SessionSends};
 use kangentic_agent_mcp_http::spawn_override_validation::AgentInventory;
 use kangentic_agent_mcp_http::steering_tools::{self, SteeringTools};
@@ -79,7 +81,8 @@ pub type BrowserConfigReader = Arc<dyn Fn() -> ResolvedBrowserAutomationConfig +
 
 /// `registerDevtoolsMcpTools`: adds the tools that inspect the app itself. Its screenshots go to the caller's
 /// captures. Only a build for development has it.
-pub type DevtoolsRegister = Arc<dyn Fn(&mut Toolbox, &Arc<RequestResolver>, &Captures) + Send + Sync>;
+pub type DevtoolsRegister =
+    Arc<dyn Fn(&mut Toolbox, &Arc<RequestResolver>, &Captures) + Send + Sync>;
 
 /// The app's browser. All callers share it.
 #[derive(Clone)]
@@ -226,7 +229,11 @@ impl ToolsOfCaller {
         let reports = Arc::clone(&self.parts.reports);
         let mut tools = Toolbox::new(ANSWER_INSTRUCTIONS, reports, ToolCaller::AnswerAgent);
         // The Knowledge Graph shows which searches an answer came from.
-        search_tools::register(&mut tools, resolver, &self.search_of(session.map(str::to_owned)));
+        search_tools::register(
+            &mut tools,
+            resolver,
+            &self.search_of(session.map(str::to_owned)),
+        );
         tools
     }
 
@@ -237,12 +244,17 @@ impl ToolsOfCaller {
         workflow_id: &str,
         notices: &Arc<ToolArgumentNotices>,
     ) -> Result<Toolbox, ToolError> {
-        let instructions = build_server_instructions(&resolver.list_projects()?, None, DesignRole::Unset);
+        let instructions =
+            build_server_instructions(&resolver.list_projects()?, None, DesignRole::Unset);
         let instructions = format!("{instructions}\n\n{PLANNING_INSTRUCTIONS}");
         let reports = Arc::clone(&self.parts.reports);
         let mut tools = Toolbox::for_workflow_agent(instructions, reports, workflow_id);
         let tools_to_add = &mut tools;
-        task_tools::register(tools_to_add, resolver, &self.task_tools(notices, None, None));
+        task_tools::register(
+            tools_to_add,
+            resolver,
+            &self.task_tools(notices, None, None),
+        );
         profile_tools::register(tools_to_add, resolver);
         automation_tools::register(tools_to_add, resolver, None);
         workflow_tools::register(tools_to_add, resolver, None, None);

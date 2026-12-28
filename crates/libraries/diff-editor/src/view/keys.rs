@@ -229,7 +229,9 @@ fn quick_command(name: &str) -> Option<Command> {
         "pageNext" => QuickKey::Go(Step::NextPage),
         "pagePrevious" => QuickKey::Go(Step::PreviousPage),
         "nextSeparator" | "nextSeparatorWithQuickAccessFallback" => QuickKey::Go(Step::NextGroup),
-        "previousSeparator" | "previousSeparatorWithQuickAccessFallback" => QuickKey::Go(Step::PreviousGroup),
+        "previousSeparator" | "previousSeparatorWithQuickAccessFallback" => {
+            QuickKey::Go(Step::PreviousGroup)
+        }
         _ => return None,
     }))
 }
@@ -248,9 +250,17 @@ fn command(name: &str) -> Command {
         "cursorUp" => Move::Up(1),
         "cursorDown" => Move::Down(1),
         "cursorPageUp" => {
-            return Command::MovePage { down: false, selects };
+            return Command::MovePage {
+                down: false,
+                selects,
+            };
         }
-        "cursorPageDown" => return Command::MovePage { down: true, selects },
+        "cursorPageDown" => {
+            return Command::MovePage {
+                down: true,
+                selects,
+            };
+        }
         "cursorWordLeft" => Move::WordLeft,
         "cursorWordEndRight" => Move::WordRight,
         "cursorWordPartLeft" => Move::WordPartLeft,
@@ -303,8 +313,10 @@ fn table(rows: Vec<Row>) -> Table {
 
 static WINDOWS: LazyLock<Vec<Table>> =
     LazyLock::new(|| tables(include_str!("../../fixtures/keys-windows.json")));
-static MAC: LazyLock<Vec<Table>> = LazyLock::new(|| tables(include_str!("../../fixtures/keys-mac.json")));
-static LINUX: LazyLock<Vec<Table>> = LazyLock::new(|| tables(include_str!("../../fixtures/keys-linux.json")));
+static MAC: LazyLock<Vec<Table>> =
+    LazyLock::new(|| tables(include_str!("../../fixtures/keys-mac.json")));
+static LINUX: LazyLock<Vec<Table>> =
+    LazyLock::new(|| tables(include_str!("../../fixtures/keys-linux.json")));
 
 /// What a key does, or nothing when monaco leaves it to the page.
 #[must_use]
@@ -326,7 +338,11 @@ pub fn command_of(key: Key, system: System, place: Place) -> Option<Command> {
     let command = tables.get(index)?.get(&key).copied()?;
     let is_field = matches!(place, Place::Field | Place::BoxAtEnd | Place::Box);
     let is_of_field = is_field && command == Command::SelectAll;
-    Some(if is_of_field { Command::OfField } else { command })
+    Some(if is_of_field {
+        Command::OfField
+    } else {
+        command
+    })
 }
 
 /// What waits for the Escape key in a text.
@@ -423,7 +439,13 @@ mod tests {
         let recorded = include_str!("../../fixtures/escapes.json");
         let recorded: serde_json::Value = serde_json::from_str(recorded).unwrap();
         for case in recorded["cases"].as_array().unwrap() {
-            let has = |name: &str| case["input"][1].as_array().unwrap().iter().any(|own| own == name);
+            let has = |name: &str| {
+                case["input"][1]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|own| own == name)
+            };
             let waiting = Waiting {
                 has_message: has("messageVisible"),
                 has_find: has("findWidgetVisible"),
@@ -431,7 +453,11 @@ mod tests {
                 has_selection: has("editorHasSelection"),
             };
             let expected = case["output"].as_str().map(command);
-            assert_eq!(escape(case["input"][0] == true, waiting), expected, "{waiting:?}");
+            assert_eq!(
+                escape(case["input"][0] == true, waiting),
+                expected,
+                "{waiting:?}"
+            );
         }
     }
 
@@ -449,7 +475,10 @@ mod tests {
         assert_eq!(on_windows(enter, Place::Field), to_next);
         assert_eq!(on_windows(enter, Place::Widget), None);
         assert_eq!(on_windows(escape, Place::Text), Some(Command::LetGo));
-        assert_eq!(on_windows(escape, Place::TextWithFind), Some(Command::CloseFind));
+        assert_eq!(
+            on_windows(escape, Place::TextWithFind),
+            Some(Command::CloseFind)
+        );
         let to_earlier = Some(Command::History(Way::Previous));
         assert_eq!(on_windows(up, Place::Field), to_earlier);
         let all = Key {
@@ -473,14 +502,26 @@ mod tests {
         };
         let (enter, escape, right, down, letter_a, letter_g) = (13, 27, 39, 40, 65, 71);
         let quick = |key| Some(Command::Quick(key));
-        assert_eq!(on_windows(letter_g, true, Place::Text), Some(Command::GoToLine));
-        assert_eq!(on_windows(letter_g, true, Place::Field), Some(Command::GoToLine));
-        assert_eq!(on_windows(letter_g, true, Place::Box), Some(Command::GoToLine));
+        assert_eq!(
+            on_windows(letter_g, true, Place::Text),
+            Some(Command::GoToLine)
+        );
+        assert_eq!(
+            on_windows(letter_g, true, Place::Field),
+            Some(Command::GoToLine)
+        );
+        assert_eq!(
+            on_windows(letter_g, true, Place::Box),
+            Some(Command::GoToLine)
+        );
         assert_eq!(
             on_windows(enter, false, Place::Box),
             quick(QuickKey::Accept { stays: false })
         );
-        assert_eq!(on_windows(escape, false, Place::BoxList), quick(QuickKey::Close));
+        assert_eq!(
+            on_windows(escape, false, Place::BoxList),
+            quick(QuickKey::Close)
+        );
         assert_eq!(
             on_windows(down, false, Place::Box),
             quick(QuickKey::Go(Step::Next))
@@ -490,7 +531,10 @@ mod tests {
             on_windows(right, false, Place::BoxAtEnd),
             quick(QuickKey::Accept { stays: true })
         );
-        assert_eq!(on_windows(letter_a, true, Place::Box), Some(Command::OfField));
+        assert_eq!(
+            on_windows(letter_a, true, Place::Box),
+            Some(Command::OfField)
+        );
     }
 
     #[test]
@@ -500,7 +544,10 @@ mod tests {
                 System::Windows,
                 include_str!("../../fixtures/key-labels-windows.json"),
             ),
-            (System::Mac, include_str!("../../fixtures/key-labels-mac.json")),
+            (
+                System::Mac,
+                include_str!("../../fixtures/key-labels-mac.json"),
+            ),
             (
                 System::Linux,
                 include_str!("../../fixtures/key-labels-linux.json"),

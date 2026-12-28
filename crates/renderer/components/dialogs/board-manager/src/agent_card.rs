@@ -4,8 +4,8 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::workflows::agent_cannot_approve_plans;
 use kangentic_shared_types::{
-    AgentDetectionInfo, OrUnknown, PermissionMode, PlanApproval, Project, Swimlane, agent_default_permission,
-    default_permissions, permission_label, resolve_permission_for_agent,
+    AgentDetectionInfo, OrUnknown, PermissionMode, PlanApproval, Project, Swimlane,
+    agent_default_permission, default_permissions, permission_label, resolve_permission_for_agent,
 };
 use kangentic_ui_common::column_picker::ColumnPicker;
 use kangentic_ui_common::segmented_control::{SegmentedControl, SegmentedControlOption};
@@ -55,19 +55,20 @@ fn plan_approval_options(
     let profile_reason = is_under_profile
         .then(|| t!("Plan approval is shared by every profile. Switch to Default to change it."));
     let agent_reason = (!can_approve).then(|| agent_cannot_approve_plans(agent_label).show());
-    let option = |value: PlanApproval, label: String, tip: String, test_id: &str, reason: Option<String>| {
-        SegmentedControlOption {
-            value: value.into(),
-            label,
-            aria_label: None,
-            icon: None,
-            trailing: None,
-            test_id: Some(test_id.to_owned()),
-            tip: Some(tip),
-            disabled: reason.is_some(),
-            disabled_reason: reason,
-        }
-    };
+    let option =
+        |value: PlanApproval, label: String, tip: String, test_id: &str, reason: Option<String>| {
+            SegmentedControlOption {
+                value: value.into(),
+                label,
+                aria_label: None,
+                icon: None,
+                trailing: None,
+                test_id: Some(test_id.to_owned()),
+                tip: Some(tip),
+                disabled: reason.is_some(),
+                disabled_reason: reason,
+            }
+        };
     vec![
         option(
             PlanApproval::Automatic,
@@ -162,7 +163,8 @@ fn AgentField(
         move |()| {
             manager.write().update_active(|column| {
                 if column.permission_mode.is_some() {
-                    column.permission_mode = Some(agent_default_permission(&agents, &default_agent));
+                    column.permission_mode =
+                        Some(agent_default_permission(&agents, &default_agent));
                 }
                 column.agent_override = None;
                 column.plan_approval =
@@ -172,7 +174,11 @@ fn AgentField(
     });
     let pick = use_callback(move |name: String| {
         manager.write().update_active(|column| {
-            let agent = if name.is_empty() { &default_agent } else { &name };
+            let agent = if name.is_empty() {
+                &default_agent
+            } else {
+                &name
+            };
             if let Some(mode) = &column.permission_mode {
                 column.permission_mode = Some(resolve_permission_for_agent(&agents, agent, mode));
             }
@@ -213,7 +219,9 @@ fn AgentOptions(
         .agent_override
         .clone()
         .unwrap_or_else(|| default_agent.clone());
-    let default_model = project.as_ref().and_then(|project| project.default_model.clone());
+    let default_model = project
+        .as_ref()
+        .and_then(|project| project.default_model.clone());
     let default_effort = project
         .as_ref()
         .and_then(|project| project.default_effort.clone());
@@ -226,8 +234,8 @@ fn AgentOptions(
     let aliases = use_model_aliases(config, Some(&agent));
     let global_mode = use_store(config, |state| state.config.agent.permission_mode.clone());
 
-    let permissions =
-        agent_named(&agents, &agent).map_or_else(default_permissions, |agent| agent.permissions.clone());
+    let permissions = agent_named(&agents, &agent)
+        .map_or_else(default_permissions, |agent| agent.permissions.clone());
     let default_mode_label = permission_label(&permissions, global_mode.as_str()).to_owned();
     let default_model_label =
         filled(default_model.as_ref()).map(|model| model_row_label(model, &display_names));
@@ -270,7 +278,9 @@ fn AgentOptions(
         &default_agent,
     );
     let efforts = resolved.effort_levels.iter();
-    let efforts: Vec<ComboboxOption> = efforts.map(|level| ComboboxOption::new(level, level)).collect();
+    let efforts: Vec<ComboboxOption> = efforts
+        .map(|level| ComboboxOption::new(level, level))
+        .collect();
     let modes = permissions.iter();
     let modes = modes.map(|entry| ComboboxOption::new(entry.mode.as_str(), &entry.label));
     rsx! {

@@ -220,7 +220,8 @@ pub fn select(rows: &TestRows, query: &str) -> Vec<Value> {
         rows.collect()
     };
     let rows: &dyn ProjectRows = rows;
-    rows.read(|connection, _| Ok(read(connection).unwrap())).unwrap()
+    rows.read(|connection, _| Ok(read(connection).unwrap()))
+        .unwrap()
 }
 
 /// A value that may be `null`, apart from one that is missing.

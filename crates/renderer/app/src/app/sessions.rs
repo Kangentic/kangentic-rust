@@ -7,7 +7,9 @@ use kangentic_artifact_viewer::bridge::messages::{monitor, sessions};
 use kangentic_i18n::t;
 use kangentic_shared_domain::js::first_units;
 use kangentic_shared_domain::pty::{PTY_HOST_LOST_EXIT_CODE, PTY_HOST_LOST_NOTICE_WINDOW_MS};
-use kangentic_shared_types::{ActivityState, NotificationEventKey, Session, SessionStatus, WorkflowState};
+use kangentic_shared_types::{
+    ActivityState, NotificationEventKey, Session, SessionStatus, WorkflowState,
+};
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::usage_dashboard::LoadStats;
 use kangentic_ui_stores::window::ToastVariant;
@@ -27,7 +29,10 @@ use crate::main_window::MainWindow;
 const USAGE_SAVED_MS: f64 = 1000.0;
 
 fn row<'a>(state: &'a SessionState, session_id: &str) -> Option<&'a Shared<Session>> {
-    state.sessions.iter().find(|session| session.id == session_id)
+    state
+        .sessions
+        .iter()
+        .find(|session| session.id == session_id)
 }
 
 /// Whether a push about `project_id` is for the board that shows. One without a project is, and with no project
@@ -35,7 +40,9 @@ fn row<'a>(state: &'a SessionState, session_id: &str) -> Option<&'a Shared<Sessi
 fn shows_here(app: &MainWindow, project_id: Option<&str>) -> bool {
     let is_set = |id: &&str| !id.is_empty();
     let open = app.project_id();
-    let (Some(project_id), Some(open)) = (project_id.filter(is_set), open.as_deref().filter(is_set)) else {
+    let (Some(project_id), Some(open)) =
+        (project_id.filter(is_set), open.as_deref().filter(is_set))
+    else {
         return true;
     };
     project_id == open
@@ -67,7 +74,9 @@ fn receive_status(app: &MainWindow, push: sessions::OnStatus) {
 pub(super) fn follow_rows(app: &MainWindow) -> Vec<Subscription> {
     let following = vec![
         app.hear(receive_status),
-        app.hear(|app, push: sessions::OnRemoved| app.stores.replica.remove_session(&push.session_id)),
+        app.hear(|app, push: sessions::OnRemoved| {
+            app.stores.replica.remove_session(&push.session_id)
+        }),
         app.hear(|app, push: sessions::OnQueueChanged| {
             let snapshot = Shared::new(push.snapshot);
             let replica = &app.stores.replica;
@@ -114,7 +123,8 @@ fn tell_end(app: &MainWindow, push: &sessions::OnExit, session: Option<&Session>
     } else {
         ToastVariant::Warning
     };
-    app.sounds().play_event_sound(NotificationEventKey::OnAgentCrash);
+    app.sounds()
+        .play_event_sound(NotificationEventKey::OnAgentCrash);
     let on_open = task.and_then(|task| app.opens_task(project_id, &task.id));
     app.toast(opening(
         NewToast::timed(variant, t!("Session ended"), message),
@@ -150,7 +160,8 @@ fn receive_exit(app: &MainWindow, push: &sessions::OnExit, last_host_lost: &Cell
         // Every terminal ends with that process, whichever project it is of. One notice is enough.
         let now = stores.window.now();
         if tells && now - last_host_lost.get() >= PTY_HOST_LOST_NOTICE_WINDOW_MS as i64 {
-            app.sounds().play_event_sound(NotificationEventKey::OnAgentCrash);
+            app.sounds()
+                .play_event_sound(NotificationEventKey::OnAgentCrash);
             let message = t!("Running agents are resuming.");
             app.toast(NewToast::timed(
                 ToastVariant::Warning,
@@ -211,7 +222,8 @@ fn receive_usage(app: &MainWindow, push: sessions::OnUsage) {
 /// The sessions whose terminal shows somewhere else than in the bottom panel.
 fn owned_sessions(state: &SessionState) -> IndexSet<String> {
     // Only these count for it, and every push of an agent asks.
-    let elsewhere = |session: &&Shared<Session>| state.remote_detail_task_ids.contains(&session.task_id);
+    let elsewhere =
+        |session: &&Shared<Session>| state.remote_detail_task_ids.contains(&session.task_id);
     let sessions: Vec<Session> = state
         .sessions
         .iter()
@@ -233,7 +245,12 @@ fn receive_activity(app: &MainWindow, push: sessions::OnActivity) {
     let stores = &app.stores;
     let session_id = push.session_id.as_str();
     // Before the change: a push can also bring only another reason.
-    let before = stores.replica.get().session_activity.get(session_id).copied();
+    let before = stores
+        .replica
+        .get()
+        .session_activity
+        .get(session_id)
+        .copied();
     let (activity, reason) = (push.state, push.reason);
     stores
         .replica
@@ -250,7 +267,10 @@ fn receive_activity(app: &MainWindow, push: sessions::OnActivity) {
 
     // The bottom panel goes to the agent that waits.
     let config = &stores.configs.get().config;
-    if shows_here(app, push.project_id.as_deref()) && config.auto_focus_idle_session && !ends_own_call {
+    if shows_here(app, push.project_id.as_deref())
+        && config.auto_focus_idle_session
+        && !ends_own_call
+    {
         let of_project = state
             .sessions
             .iter()
@@ -317,7 +337,8 @@ fn tell_idle(
             session_id_short: first_units(&session.id, 8),
             ends_own_call,
             reason: subject.reason.as_deref(),
-            in_running_workflow: workflow.is_some_and(|workflow| workflow.state == WorkflowState::Running),
+            in_running_workflow: workflow
+                .is_some_and(|workflow| workflow.state == WorkflowState::Running),
         },
         app.outside.agent_wait_kind(),
     );
@@ -329,7 +350,8 @@ fn tell_idle(
         stores.opens_task(session.project_id.clone(), session.task_id.clone())
     };
     let on_open = toast.has_task.then(opens);
-    app.sounds().play_event_sound(NotificationEventKey::OnAgentIdle);
+    app.sounds()
+        .play_event_sound(NotificationEventKey::OnAgentIdle);
     let toast = NewToast::timed(variant(toast.variant), toast.title, toast.message);
     app.toast(opening(toast, on_open));
 }
@@ -340,7 +362,8 @@ fn receive_idle_timeout(app: &MainWindow, push: &sessions::OnIdleTimeout) {
         session.status = SessionStatus::Suspended
     });
     // This toast has no setting of its own.
-    let is_here = app.project_id().as_deref() == Some(push.project_id.as_deref().unwrap_or_default());
+    let is_here =
+        app.project_id().as_deref() == Some(push.project_id.as_deref().unwrap_or_default());
     if !is_here || app.sounds().notification_config_now().muted {
         return;
     }

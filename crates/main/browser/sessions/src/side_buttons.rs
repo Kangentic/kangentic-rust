@@ -91,7 +91,12 @@ impl Held {
             if params.pointer("/frame/parentId").is_some() {
                 return Vec::new();
             }
-            let up = |side| PageInput::Side(SidePress { side, is_down: false });
+            let up = |side| {
+                PageInput::Side(SidePress {
+                    side,
+                    is_down: false,
+                })
+            };
             return self.0.drain(..).map(up).collect();
         }
         let told = PageInput::read(params);
@@ -139,7 +144,9 @@ mod tests {
 
     #[test]
     fn reads_only_its_own_message() {
-        let told = |name: &str, payload: &str| PageInput::read(&json!({ "name": name, "payload": payload }));
+        let told = |name: &str, payload: &str| {
+            PageInput::read(&json!({ "name": name, "payload": payload }))
+        };
         let press = |side, is_down| Some(PageInput::Side(SidePress { side, is_down }));
         assert_eq!(told(TELL, "down back"), press(Side::Back, true));
         assert_eq!(told(TELL, "up forward"), press(Side::Forward, false));
@@ -162,7 +169,10 @@ mod tests {
         let page = json!({ "frame": { "id": "1" } });
         let frame = json!({ "frame": { "id": "2", "parentId": "1" } });
         assert_eq!(tell(&mut held, "down back"), [press(Side::Back, true)]);
-        assert_eq!(tell(&mut held, "down forward"), [press(Side::Forward, true)]);
+        assert_eq!(
+            tell(&mut held, "down forward"),
+            [press(Side::Forward, true)]
+        );
         assert_eq!(tell(&mut held, "up back"), [press(Side::Back, false)]);
         assert_eq!(held.hear("Page.frameNavigated", &frame), []);
         assert_eq!(

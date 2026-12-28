@@ -14,7 +14,9 @@ use kangentic_terminal_view::web::{Event, Options, Terminal};
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_terminal::open::{TerminalControl, TerminalHandle, TerminalOptions, UsedTerminal};
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_text::terminal_find::{FindDirection, FindResults, TerminalBufferReach, TerminalFind};
+use kangentic_ui_utils_text::terminal_find::{
+    FindDirection, FindResults, TerminalBufferReach, TerminalFind,
+};
 use web_sys::HtmlElement;
 
 use super::play::{Calls, shape_of, use_made_with};
@@ -113,7 +115,12 @@ fn fit(terminal: &Terminal, pane: &HtmlElement) {
 }
 
 fn printed() -> String {
-    let line = |number: usize| format!("\x1b[3{}mline\x1b[0m {number} of the run\r\n", number % 7 + 1);
+    let line = |number: usize| {
+        format!(
+            "\x1b[3{}mline\x1b[0m {number} of the run\r\n",
+            number % 7 + 1
+        )
+    };
     (1..=LINES).map(line).collect()
 }
 
@@ -249,7 +256,11 @@ impl TerminalFind for RealFind {
                 terminal.read(|content| {
                     let line = |line: i32| usize::try_from(line).unwrap_or(0);
                     let buffer = content.buffer();
-                    TerminalBufferReach::new(content.is_alternate(), line(buffer.base), line(buffer.y))
+                    TerminalBufferReach::new(
+                        content.is_alternate(),
+                        line(buffer.base),
+                        line(buffer.y),
+                    )
                 })
             })
     }
@@ -284,5 +295,8 @@ pub fn use_real_terminal(options: TerminalOptions) -> UsedTerminal {
             heard: Heard::default(),
         })
     });
-    UsedTerminal { terminal, made_with }
+    UsedTerminal {
+        terminal,
+        made_with,
+    }
 }

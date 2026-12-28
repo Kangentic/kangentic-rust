@@ -86,7 +86,9 @@ impl SessionManager {
         self.first_output.remove_session(session_id);
         self.in_alt_screen.borrow_mut().remove(session_id);
         self.bracketed_paste.borrow_mut().remove(session_id);
-        self.input_in_alternate_screen.borrow_mut().remove(session_id);
+        self.input_in_alternate_screen
+            .borrow_mut()
+            .remove(session_id);
         self.took_prompt.borrow_mut().remove(session_id);
         self.buffer_cols.borrow_mut().remove(session_id);
         self.forget_anchors(session_id);
@@ -95,7 +97,11 @@ impl SessionManager {
 
     /// `listShellPanes(owner, projectId)`
     #[must_use]
-    pub fn shell_panes(&self, owner: &ShellPaneOwner, project_id: Option<&str>) -> Vec<Rc<ManagedSession>> {
+    pub fn shell_panes(
+        &self,
+        owner: &ShellPaneOwner,
+        project_id: Option<&str>,
+    ) -> Vec<Rc<ManagedSession>> {
         let mut sessions = self.registry.values();
         sessions.retain(|session| {
             session.shell_for.as_ref() == Some(owner)
@@ -176,7 +182,11 @@ impl SessionManager {
     }
 
     /// `endCommandTerminal(sessionId, options)`
-    pub fn end_command_terminal(&self, session_id: &str, options: EndCommandTerminal) -> CommandTerminalEnd {
+    pub fn end_command_terminal(
+        &self,
+        session_id: &str,
+        options: EndCommandTerminal,
+    ) -> CommandTerminalEnd {
         let Some(session) = self.registry.get(session_id) else {
             return CommandTerminalEnd::NotFound;
         };
@@ -223,10 +233,15 @@ impl SessionManager {
 
     /// `registerSuspendedPlaceholder(input)`: a row for a paused task. `None` when the task has a row already
     /// that did not exit.
-    pub fn register_suspended_placeholder(&self, input: SuspendedPlaceholderInput) -> Option<Session> {
+    pub fn register_suspended_placeholder(
+        &self,
+        input: SuspendedPlaceholderInput,
+    ) -> Option<Session> {
         let mut exited = self.registry.list_by_task_id(&input.task_id);
         exited.retain(|row| row.status.get() == SessionStatus::Exited);
-        let session = self.registry.register_suspended_placeholder(input, self.now())?;
+        let session = self
+            .registry
+            .register_suspended_placeholder(input, self.now())?;
         for row in exited {
             self.session_ids.remove_session(&row.id);
             dispose_adapter_attachment(&*row);

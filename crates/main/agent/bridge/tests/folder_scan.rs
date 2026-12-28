@@ -11,8 +11,8 @@ use kangentic_agent_bridge::folder_scan::{ScanFolder, scan_with};
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::{
-    FolderScan, FolderScanDone, SessionIdCaptureOutcome, SessionIdHost, SessionIdManager, SessionIdStart,
-    SessionIdStrategy,
+    FolderScan, FolderScanDone, SessionIdCaptureOutcome, SessionIdHost, SessionIdManager,
+    SessionIdStart, SessionIdStrategy,
 };
 use tokio::task::LocalSet;
 
@@ -24,7 +24,12 @@ impl SessionIdHost for Sessions {
         false
     }
 
-    fn notify_agent_session_id(&self, session_id: &str, agent_session_id: &str, _: SessionIdCaptureSource) {
+    fn notify_agent_session_id(
+        &self,
+        session_id: &str,
+        agent_session_id: &str,
+        _: SessionIdCaptureSource,
+    ) {
         let told = format!("{session_id} is {agent_session_id}");
         self.0.borrow_mut().push(told);
     }
@@ -99,7 +104,9 @@ async fn a_search_hears_of_its_session_from_the_thread_of_the_sessions() {
                     // From a third thread, as a search that reads many files does.
                     let free = tokio::task::spawn_blocking(move || {
                         let claimed = claimed();
-                        ["taken", "free"].into_iter().find(|id| !claimed.contains(*id))
+                        ["taken", "free"]
+                            .into_iter()
+                            .find(|id| !claimed.contains(*id))
                     });
                     let free = free.await.ok().flatten().filter(|_| wanted());
                     free.map(str::to_owned)
@@ -124,7 +131,9 @@ async fn a_search_hears_of_its_session_from_the_thread_of_the_sessions() {
 fn a_search_ends_with_the_sessions() {
     let sessions = Rc::<Sessions>::default();
     let (began, has_begun) = mpsc::channel();
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
     let Ok(runtime) = runtime else {
         unreachable!("the runtime of a test starts");
     };

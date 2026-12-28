@@ -275,7 +275,9 @@ fn mode_to_write(files: &dyn HostFiles, target: &str, file: &HostFileWrite) -> u
     if file.keep_existing_mode != Some(true) {
         return requested;
     }
-    files.facts(target).map_or(requested, |facts| facts.mode & 0o777)
+    files
+        .facts(target)
+        .map_or(requested, |facts| facts.mode & 0o777)
 }
 
 /// The file's text, or `None` when there is no file.

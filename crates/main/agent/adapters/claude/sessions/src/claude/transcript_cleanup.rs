@@ -35,7 +35,9 @@ pattern!(EMPTY_LINES, r"\n{3,}");
 /// `/^[✶✻✽✢·◐◑◒◓*].{0,25}$/`: a spinner and a few words. JavaScript counts an emoji as two of the 25.
 fn is_spinner_line(line: &str) -> bool {
     line.strip_prefix(['✶', '✻', '✽', '✢', '·', '◐', '◑', '◒', '◓', '*'])
-        .is_some_and(|words| js::length(words) <= 25 && !words.contains(['\r', '\u{2028}', '\u{2029}']))
+        .is_some_and(|words| {
+            js::length(words) <= 25 && !words.contains(['\r', '\u{2028}', '\u{2029}'])
+        })
 }
 
 /// A long line with nearly no spaces, which a screen drawn over itself leaves.
@@ -48,7 +50,10 @@ fn is_garbled(line: &str) -> bool {
 
 /// Whether an answer starts within the five lines after a prompt, with nothing before it.
 fn is_answered(lines: &[&str], prompt: usize) -> bool {
-    let mut after = lines[prompt + 1..].iter().take(5).map(|line| js::trim(line));
+    let mut after = lines[prompt + 1..]
+        .iter()
+        .take(5)
+        .map(|line| js::trim(line));
     after
         .find(|line| !line.is_empty())
         .is_some_and(|line| RESPONSE.is_match(line))
@@ -66,7 +71,10 @@ pub fn clean_claude_transcript(raw_text: &str) -> Option<String> {
     let prompts: Vec<usize> = (0..lines.len())
         .filter(|&line| PROMPT.is_match(lines[line]))
         .collect();
-    let Some(last) = prompts.iter().rposition(|&prompt| is_answered(&lines, prompt)) else {
+    let Some(last) = prompts
+        .iter()
+        .rposition(|&prompt| is_answered(&lines, prompt))
+    else {
         return finalize_transcript(&text);
     };
     // Back over the prompts before it, to one with no answer or one the screen shows again further down.

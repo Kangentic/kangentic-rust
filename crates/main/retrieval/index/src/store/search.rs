@@ -96,7 +96,8 @@ impl RetrievalStore<'_> {
              ORDER BY score",
             placeholders(limits.len())
         );
-        let values = std::iter::once(match_query).chain(limits.keys().map(|corpus| corpus.as_str()));
+        let values =
+            std::iter::once(match_query).chain(limits.keys().map(|corpus| corpus.as_str()));
         let rows: Vec<(i64, String)> = self.rows(&sql, params_from_iter(values), |row| {
             Ok((row.get(0)?, row.get(1)?))
         })?;

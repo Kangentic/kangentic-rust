@@ -72,16 +72,20 @@ pub fn BreakdownCard(
     let list = rank_slices_by_metric(&shown, by_cost);
     let total: f64 = ring.iter().map(|slice| slice.value).sum();
     // The first of the largest, as in the original. `max_by` would give the last.
-    let leader = ring.iter().fold(None::<&DonutSlice>, |best, slice| match best {
-        Some(best) if slice.value <= best.value => Some(best),
-        _ => Some(slice),
-    });
+    let leader = ring
+        .iter()
+        .fold(None::<&DonutSlice>, |best, slice| match best {
+            Some(best) if slice.value <= best.value => Some(best),
+            _ => Some(slice),
+        });
     let percent = |value: f64| js::round(value / total * 100.0);
     let center_value = match leader {
         Some(leader) if total > 0.0 => format!("{}%", text(percent(leader.value))),
         _ => "-".to_owned(),
     };
-    let center_label = leader.map(|leader| leader.label.clone()).unwrap_or_default();
+    let center_label = leader
+        .map(|leader| leader.label.clone())
+        .unwrap_or_default();
     let written: Vec<String> = list
         .iter()
         .map(|slice| format!("{} {}", slice.label, format.write(slice.shown(by_cost))))

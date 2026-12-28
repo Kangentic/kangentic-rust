@@ -27,15 +27,15 @@ use kangentic_retrieval_embedder::summary::pass_store::{
     LocalSummaryStore, ReadSummaryCandidates, SaveSummaries, SummaryPassStore, WorkerSummaryStore,
 };
 use kangentic_retrieval_embedder::summary::prompt::{
-    SummaryInput, build_summary_prompt, describe_reply_gaps, parse_summary_reply, summary_input_block,
-    summary_input_hash, without_number_refs,
+    SummaryInput, build_summary_prompt, describe_reply_gaps, parse_summary_reply,
+    summary_input_block, summary_input_hash, without_number_refs,
 };
 use kangentic_retrieval_embedder::summary::scheduler::{
     CancelTimer, RuntimeTimers, SummarySchedulerParts, Timers, create_summary_scheduler,
 };
 use kangentic_retrieval_embedder::summary::sources::{
-    SummaryCandidate, changed_files_of, last_assistant_message, rank_changed_files, read_summary_fingerprint,
-    task_change_texts,
+    SummaryCandidate, changed_files_of, last_assistant_message, rank_changed_files,
+    read_summary_fingerprint, task_change_texts,
 };
 use kangentic_retrieval_embedder::summary::store::{IndexedTaskRecords, SummaryRow, SummaryStore};
 use kangentic_retrieval_index::app::Caught;
@@ -71,7 +71,9 @@ fn asks_for_a_task_as_the_original_does() {
         );
     }
     for case in load("summary-prompt") {
-        case.assert_returns(&build_summary_prompt(&case.argument::<Vec<SummaryInput>>(0)));
+        case.assert_returns(&build_summary_prompt(
+            &case.argument::<Vec<SummaryInput>>(0),
+        ));
     }
 }
 
@@ -83,7 +85,9 @@ fn reads_a_reply() {
     for case in load("summary-reply") {
         let (reply, count) = (case.argument::<String>(0), case.argument(1));
         let summaries: Vec<_> = parse_summary_reply(&reply, count).into_iter().collect();
-        case.assert_returns(&json!({ "summaries": summaries, "gaps": describe_reply_gaps(&reply, count) }));
+        case.assert_returns(
+            &json!({ "summaries": summaries, "gaps": describe_reply_gaps(&reply, count) }),
+        );
     }
 }
 
@@ -145,7 +149,8 @@ async fn table_step(database: &Shared, step: &[Value]) -> Value {
             Ok(json!(hashes.into_iter().collect::<BTreeMap<_, _>>()))
         }),
         "for" => on(&|connection| {
-            let summaries = SummaryStore::new(connection).summaries_for(&read::<Vec<_>>(&step[1]))?;
+            let summaries =
+                SummaryStore::new(connection).summaries_for(&read::<Vec<_>>(&step[1]))?;
             Ok(json!(summaries.into_iter().collect::<Vec<_>>()))
         }),
         name @ ("entries" | "all") => on(&|connection| {
@@ -164,7 +169,10 @@ async fn table_step(database: &Shared, step: &[Value]) -> Value {
         }),
         "writtenWith" => on(&|connection| Ok(json!(SummaryStore::new(connection).written_with()?))),
         "mark" => on(&|connection| {
-            let (store, choice) = (SummaryStore::new(connection), read::<SummaryChoice>(&step[1]));
+            let (store, choice) = (
+                SummaryStore::new(connection),
+                read::<SummaryChoice>(&step[1]),
+            );
             let count = store.count_not_written_with(&choice)?;
             Ok(json!([count, store.mark_for_rewrite(&choice)?]))
         }),
@@ -196,7 +204,11 @@ async fn table_step(database: &Shared, step: &[Value]) -> Value {
 async fn keeps_and_finds_summaries_as_the_original_does() {
     for case in load("summary-table") {
         let database = Shared::project();
-        database.on(|connection| connection.pragma_update(None, "foreign_keys", false).unwrap());
+        database.on(|connection| {
+            connection
+                .pragma_update(None, "foreign_keys", false)
+                .unwrap()
+        });
         let mut answers = Vec::new();
         for step in case.argument::<Vec<Vec<Value>>>(0) {
             answers.push(table_step(&database, &step).await);
@@ -216,7 +228,8 @@ struct Lines;
 fn listen_to_lines() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        tracing::subscriber::set_global_default(tracing_subscriber::registry().with(Lines)).unwrap();
+        tracing::subscriber::set_global_default(tracing_subscriber::registry().with(Lines))
+            .unwrap();
     });
 }
 
@@ -263,7 +276,10 @@ struct ScriptedStore {
 }
 
 impl SummaryPassStore for ScriptedStore {
-    fn candidates(&self, request: ReadSummaryCandidates) -> Later<Result<Vec<SummaryCandidate>, CallError>> {
+    fn candidates(
+        &self,
+        request: ReadSummaryCandidates,
+    ) -> Later<Result<Vec<SummaryCandidate>, CallError>> {
         *self.skipped.lock().unwrap() = request.skip;
         let candidate = |index| SummaryCandidate {
             input: SummaryInput {
@@ -284,7 +300,11 @@ impl SummaryPassStore for ScriptedStore {
     fn save(&self, request: SaveSummaries) -> Later<Result<usize, CallError>> {
         let count = request.rows.len();
         *self.saved.lock().unwrap() = Some(request.rows);
-        let answer = if self.save_fails { Err(locked()) } else { Ok(count) };
+        let answer = if self.save_fails {
+            Err(locked())
+        } else {
+            Ok(count)
+        };
         Box::pin(std::future::ready(answer))
     }
 }
@@ -306,8 +326,9 @@ async fn writes_the_summaries_of_a_pass() {
     listen_to_lines();
     for case in load("summary-pass") {
         let script: Value = case.argument(0);
-        let replies =
-            |name: &str| -> VecDeque<Option<String>> { script.get(name).map(read).unwrap_or_default() };
+        let replies = |name: &str| -> VecDeque<Option<String>> {
+            script.get(name).map(read).unwrap_or_default()
+        };
         let waiting = Mutex::new((replies("replies"), replies("lone")));
         let asked: Arc<Mutex<Vec<String>>> = Arc::default();
         let goings = Arc::new(AtomicUsize::new(0));
@@ -330,7 +351,10 @@ async fn writes_the_summaries_of_a_pass() {
                     let titles = prompt
                         .lines()
                         .filter_map(|line| line.strip_prefix("Title: Task "));
-                    heard.lock().unwrap().push(titles.collect::<Vec<_>>().join(" "));
+                    heard
+                        .lock()
+                        .unwrap()
+                        .push(titles.collect::<Vec<_>>().join(" "));
                     let mut waiting = waiting.lock().unwrap();
                     let batch = waiting.0.pop_front();
                     let reply = batch.or_else(|| waiting.1.pop_front());
@@ -449,7 +473,10 @@ async fn a_pass_reads_and_writes_through_the_worker() {
         database: database.clone(),
         asked: Mutex::default(),
     });
-    let run = summary_passes(Arc::new(WorkerSummaryStore(worker.clone())), Arc::new(PassStamps));
+    let run = summary_passes(
+        Arc::new(WorkerSummaryStore(worker.clone())),
+        Arc::new(PassStamps),
+    );
     let pass = || SummaryPass {
         project_id: "p".to_owned(),
         writer: SummaryWriter {
@@ -546,7 +573,10 @@ impl Default for ScriptedWork {
 impl ScriptedWork {
     /// Notes the question, and answers once the gate is open.
     fn at<T: Send + 'static>(&self, stage: &str, project_id: &str, answer: T) -> Later<T> {
-        self.asks.lock().unwrap().push(format!("{stage} {project_id}"));
+        self.asks
+            .lock()
+            .unwrap()
+            .push(format!("{stage} {project_id}"));
         let mut gate = None;
         if let Some((_, waiting)) = self
             .held
@@ -652,7 +682,10 @@ impl Stage {
     fn new() -> Self {
         let work = Arc::new(ScriptedWork::default());
         let clock = Arc::new(HandClock(AtomicI64::new(1_000)));
-        let (timers, running) = (HandTimers::default(), Arc::<Mutex<VecDeque<Running>>>::default());
+        let (timers, running) = (
+            HandTimers::default(),
+            Arc::<Mutex<VecDeque<Running>>>::default(),
+        );
         let (passes, asks) = (Arc::clone(&running), Arc::clone(&work.asks));
         let parts = SummarySchedulerParts {
             run_pass: Arc::new(move |pass| {
@@ -664,7 +697,10 @@ impl Stage {
                 );
                 asks.lock().unwrap().push(line);
                 let (finish, finished) = tokio::sync::oneshot::channel();
-                passes.lock().unwrap().push_back((finish, pass.should_continue));
+                passes
+                    .lock()
+                    .unwrap()
+                    .push_back((finish, pass.should_continue));
                 Box::pin(async move { finished.await.unwrap() })
             }),
             timers: Arc::new(timers.clone()),
@@ -684,7 +720,11 @@ impl Stage {
 
     fn step(&self, step: &[Value]) {
         let text = |index: usize| step[index].as_str().unwrap();
-        let count = |value: &Value| value.as_u64().map_or(0, |count| usize::try_from(count).unwrap());
+        let count = |value: &Value| {
+            value
+                .as_u64()
+                .map_or(0, |count| usize::try_from(count).unwrap())
+        };
         match text(0) {
             "request" => self.scheduler.request(text(1)),
             "invalidate" => self.scheduler.invalidate(text(1)),
@@ -709,7 +749,10 @@ impl Stage {
             "clock" => {
                 self.clock.0.fetch_add(read(&step[1]), Ordering::Relaxed);
             }
-            "enable" => self.work.is_enabled.store(read(&step[1]), Ordering::Relaxed),
+            "enable" => self
+                .work
+                .is_enabled
+                .store(read(&step[1]), Ordering::Relaxed),
             "answer" => {
                 for (name, answer) in step[1].as_object().unwrap() {
                     let held = if name == "writer" {
@@ -746,14 +789,21 @@ impl Stage {
                 KnowledgeGraphSummaryCountsState::Writing => "w",
                 KnowledgeGraphSummaryCountsState::Retrying => "r",
             };
-            let retry_at = status.retry_at_ms.map(|at| at.to_string()).unwrap_or_default();
+            let retry_at = status
+                .retry_at_ms
+                .map(|at| at.to_string())
+                .unwrap_or_default();
             format!("{name}{retry_at}/{}", self.scheduler.skipped(project))
         });
         let rate = self.scheduler.written_per_minute();
-        let rate = rate.map(|rate| js::stringify(&json!(rate))).unwrap_or_default();
+        let rate = rate
+            .map(|rate| js::stringify(&json!(rate)))
+            .unwrap_or_default();
         let pushes = std::mem::take(&mut *self.work.pushes.lock().unwrap());
         let timers = self.timers.live();
-        let timers = timers.iter().map(|(index, delay)| format!("{index}:{delay}"));
+        let timers = timers
+            .iter()
+            .map(|(index, delay)| format!("{index}:{delay}"));
         let running = self.running.lock().unwrap();
         let going = running
             .iter()
@@ -893,7 +943,10 @@ async fn a_thread_outside_the_runtime_may_ask() {
         // The second pass is the one the timer starts.
         let started = std::time::Instant::now();
         while passes.load(Ordering::SeqCst) < 2 {
-            assert!(started.elapsed() < Duration::from_secs(20), "no second pass");
+            assert!(
+                started.elapsed() < Duration::from_secs(20),
+                "no second pass"
+            );
             std::thread::sleep(Duration::from_millis(5));
         }
         scheduler.invalidate("a");

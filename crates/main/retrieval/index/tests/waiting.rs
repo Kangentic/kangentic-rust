@@ -1,6 +1,9 @@
 //! Writes that wait for others: the cases of `tests/unit/write-budget.test.ts`, `timed-slices.test.ts` and
 //! `index-builds-quiet.test.ts`, on a clock the test moves.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -21,7 +24,8 @@ use kangentic_retrieval_index::timed_slices::{
     PREPARE_BUDGET_MS, PreparedWrite, SLICE_BYTES, SLICE_ROWS, SliceLabel, write_in_slices,
 };
 use kangentic_retrieval_index::write_budget::{
-    BUSY_COMMIT_GAP_MS, BUSY_LOCK_DUTY, IDLE_LOCK_DUTY, WorkClock, await_write_turn, record_write_hold,
+    BUSY_COMMIT_GAP_MS, BUSY_LOCK_DUTY, IDLE_LOCK_DUTY, WorkClock, await_write_turn,
+    record_write_hold,
 };
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -37,10 +41,14 @@ fn two_writers() -> TwoWriters {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("project.db");
     let schema = project_in_memory(&RecordedStamps).unwrap();
-    schema.execute("VACUUM INTO ?", [file.to_str().unwrap()]).unwrap();
+    schema
+        .execute("VACUUM INTO ?", [file.to_str().unwrap()])
+        .unwrap();
     let open = || {
         let connection = Connection::open(&file).unwrap();
-        connection.execute_batch("PRAGMA synchronous = OFF").unwrap();
+        connection
+            .execute_batch("PRAGMA synchronous = OFF")
+            .unwrap();
         connection
     };
     let worker = open();
@@ -73,7 +81,11 @@ impl TwoWriters {
 async fn turn_after(writers: &TwoWriters, clock: &Timeline) -> f64 {
     let before = clock.now();
     let woke = Arc::new(AtomicBool::new(false));
-    let (worker, own_clock, done) = (Arc::clone(&writers.worker), clock.clone(), Arc::clone(&woke));
+    let (worker, own_clock, done) = (
+        Arc::clone(&writers.worker),
+        clock.clone(),
+        Arc::clone(&woke),
+    );
     tokio::spawn(async move {
         await_write_turn(&*worker, &own_clock).await;
         done.store(true, Ordering::Relaxed);
@@ -266,7 +278,8 @@ async fn slices(
         left.set(left.get().saturating_sub(1));
         more
     };
-    let finished = write_in_slices(&database, items, prepare, LABEL, going, &clock, &no_timer()).await;
+    let finished =
+        write_in_slices(&database, items, prepare, LABEL, going, &clock, &no_timer()).await;
     Slices {
         finished,
         transactions: per_slice.into_inner(),
@@ -353,9 +366,11 @@ async fn a_failed_write_ends_the_run_and_undoes_its_slice() {
     assert!(!finished);
     let kept: i64 = database.on(|connection| {
         connection
-            .query_row("SELECT COUNT(*) FROM memory_meta WHERE value = 'x'", [], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT COUNT(*) FROM memory_meta WHERE value = 'x'",
+                [],
+                |row| row.get(0),
+            )
             .unwrap()
     });
     assert_eq!(kept, 0);
@@ -441,7 +456,8 @@ async fn the_wait_for_quiet_ends_at_its_cap_or_when_told() {
     assert_ms(clock.now(), 60_000.0);
 
     let clock = scripted(&writers, &[500.0, 1000.0, 1500.0]);
-    let waited = wait_for_quiet_database(&*writers.worker, &clock, || clock.now() < 1200.0, TIMING).await;
+    let waited =
+        wait_for_quiet_database(&*writers.worker, &clock, || clock.now() < 1200.0, TIMING).await;
     assert_eq!(waited.unwrap(), QuietWait::Stopped);
 
     // Closed while it slept: it must not read before it asks.
@@ -461,19 +477,23 @@ async fn the_wait_for_quiet_ends_at_its_cap_or_when_told() {
 #[tokio::test]
 async fn every_missing_index_is_built_after_a_quiet_wait_of_its_own() {
     let writers = two_writers();
-    let missing =
-        |database: &Shared| database.on(|connection| missing_retrieval_indexes(connection).unwrap());
+    let missing = |database: &Shared| {
+        database.on(|connection| missing_retrieval_indexes(connection).unwrap())
+    };
 
     let clock = scripted(&writers, &[]);
     let going = || clock.now() < 2100.0;
-    let built = build_missing_indexes_when_quiet(&*writers.worker, &clock, going, TIMING, &no_timer()).await;
+    let built =
+        build_missing_indexes_when_quiet(&*writers.worker, &clock, going, TIMING, &no_timer())
+            .await;
     assert_eq!(built.unwrap().len(), 1);
     assert_eq!(missing(&writers.worker), RETRIEVAL_INDEXES[1..]);
 
     let clock = scripted(&writers, &[100.0, 300.0]);
-    let built = build_missing_indexes_when_quiet(&*writers.worker, &clock, || true, TIMING, &no_timer())
-        .await
-        .unwrap();
+    let built =
+        build_missing_indexes_when_quiet(&*writers.worker, &clock, || true, TIMING, &no_timer())
+            .await
+            .unwrap();
     let names: Vec<&str> = built.iter().map(|index| index.name).collect();
     assert_eq!(
         names,
@@ -488,6 +508,7 @@ async fn every_missing_index_is_built_after_a_quiet_wait_of_its_own() {
 
     let clock = scripted(&writers, &[]);
     let built =
-        build_missing_indexes_when_quiet(&*writers.worker, &clock, || true, TIMING, &no_timer()).await;
+        build_missing_indexes_when_quiet(&*writers.worker, &clock, || true, TIMING, &no_timer())
+            .await;
     assert!(built.unwrap().is_empty());
 }

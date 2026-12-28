@@ -4,8 +4,8 @@ use indexmap::IndexMap;
 use kangentic_i18n::t;
 use kangentic_shared_domain::sessions::SessionLifecyclePhase;
 use kangentic_shared_types::{
-    ActivityState, Number, Session, SessionDisplayState, SessionStatus, SessionUsage, Swimlane, SwimlaneRole,
-    Task,
+    ActivityState, Number, Session, SessionDisplayState, SessionStatus, SessionUsage, Swimlane,
+    SwimlaneRole, Task,
 };
 use serde::{Deserialize, Serialize};
 
@@ -91,7 +91,9 @@ pub fn opens_on_edit_form(
 pub fn session_lifecycle_phase(kind: SessionDisplayKind) -> SessionLifecyclePhase {
     use SessionDisplayKind as Kind;
     match kind {
-        Kind::Running | Kind::Queued | Kind::Initializing | Kind::Preparing => SessionLifecyclePhase::Active,
+        Kind::Running | Kind::Queued | Kind::Initializing | Kind::Preparing => {
+            SessionLifecyclePhase::Active
+        }
         Kind::Suspended => SessionLifecyclePhase::Paused,
         Kind::Exited | Kind::None => SessionLifecyclePhase::Ended,
     }
@@ -122,7 +124,9 @@ pub fn get_task_progress(inputs: TaskProgressInputs<'_>) -> SessionDisplayState 
     let can_prepare = inputs
         .session
         .is_none_or(|session| session.status == SessionStatus::Suspended);
-    let label = inputs.spawn_progress_label.filter(|label| !label.is_empty());
+    let label = inputs
+        .spawn_progress_label
+        .filter(|label| !label.is_empty());
     if let Some(label) = label.filter(|_| can_prepare) {
         return SessionDisplayState::Preparing {
             label: label.to_owned(),
@@ -179,7 +183,12 @@ pub fn task_progress(
     let session = session_id.and_then(|session_id| {
         let indexed = state.session_by_task_id.get(task_id);
         let indexed = indexed.filter(|session| session.id == session_id);
-        indexed.or_else(|| state.sessions.iter().find(|session| session.id == session_id))
+        indexed.or_else(|| {
+            state
+                .sessions
+                .iter()
+                .find(|session| session.id == session_id)
+        })
     });
     get_task_progress(TaskProgressInputs {
         session,
@@ -217,7 +226,10 @@ pub fn terminal_overlay_label(
     {
         return label.clone();
     }
-    let session = state.sessions.iter().find(|session| session.id == session_id);
+    let session = state
+        .sessions
+        .iter()
+        .find(|session| session.id == session_id);
     if session.is_some_and(|session| session.resuming) {
         return t!("Resuming agent...");
     }

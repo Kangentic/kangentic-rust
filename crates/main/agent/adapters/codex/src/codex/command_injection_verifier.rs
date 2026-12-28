@@ -9,7 +9,9 @@ use std::sync::Mutex;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_launch::conversation::{SubmittedTextReader, TranscriptTailCache, UserTurnRecord};
+use kangentic_agent_launch::conversation::{
+    SubmittedTextReader, TranscriptTailCache, UserTurnRecord,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::SubmissionContext;
 use serde_json::Value;
@@ -68,7 +70,9 @@ impl CodexRolloutPaths {
         SubmittedTextReader {
             cache: tails,
             disk: &*machine.disk,
-            resolve_path: &|agent_session_id, _, place| self.resolve(machine, agent_session_id, place),
+            resolve_path: &|agent_session_id, _, place| {
+                self.resolve(machine, agent_session_id, place)
+            },
             // It takes no zone. Codex writes its times in UTC, so none is needed.
             extract_user_turn: |line| extract_codex_user_turn(line, &TimeZone::UTC),
         }

@@ -22,7 +22,9 @@ use std::future::Future;
 use std::rc::Rc;
 use std::task::{Context, Waker};
 
-use dioxus::core::{AttributeValue, DynamicNode, ElementId, NoOpMutations, TemplateAttribute, TemplateNode};
+use dioxus::core::{
+    AttributeValue, DynamicNode, ElementId, NoOpMutations, TemplateAttribute, TemplateNode,
+};
 use dioxus::prelude::*;
 use dioxus_html::input_data::keyboard_types::{Code, Key, Location, Modifiers};
 use dioxus_html::{
@@ -154,7 +156,8 @@ impl Page {
     }
 
     fn show(&mut self, walk: Option<Walk>) {
-        self.dom.in_scope(ScopeId::ROOT, || stage::show(&self.core, walk));
+        self.dom
+            .in_scope(ScopeId::ROOT, || stage::show(&self.core, walk));
         self.settle();
     }
 
@@ -240,7 +243,8 @@ impl Page {
             }
             Step::Answer(channel, value) => self.core.answer(&channel, Ok(value)),
             Step::Refuse(channel, message) => {
-                self.core.answer(&channel, Err(Failure::new("Error", message)));
+                self.core
+                    .answer(&channel, Err(Failure::new("Error", message)));
             }
             Step::Submit(is_sent) => {
                 assert!(is_sent, "there is no other way");
@@ -258,7 +262,11 @@ impl Page {
     fn markup(&self) -> Vec<String> {
         let mut markup = dioxus_ssr::render(&self.dom);
         // On a layer that is still fading in, which ends by the clock and not by a step.
-        for fade in ["overlay-backdrop-in", "overlay-content-in", "overlay-popover-in"] {
+        for fade in [
+            "overlay-backdrop-in",
+            "overlay-content-in",
+            "overlay-popover-in",
+        ] {
             markup = markup.replace(fade, "");
         }
         let mut pieces = drawn::drawn(&markup);
@@ -314,10 +322,15 @@ fn find_in_template(
             DynamicNode::Text(_) | DynamicNode::Placeholder(_) => None,
         },
         TemplateNode::Element {
-            tag, attrs, children, ..
+            tag,
+            attrs,
+            children,
+            ..
         } => {
             let mut is_it = match wanted {
-                Wanted::Named { attribute, value, .. } => attribute == "tag" && *tag == value,
+                Wanted::Named {
+                    attribute, value, ..
+                } => attribute == "tag" && *tag == value,
                 Wanted::Button(text, _) => *tag == "button" && text_of(dom, node, template) == text,
                 Wanted::Input => *tag == "input",
             };
@@ -344,7 +357,8 @@ fn find_in_template(
                                 (AttributeValue::Text(text), name) => {
                                     is_it |= is_named(name, text);
                                     is_submit |= name == "type" && text == "submit";
-                                    leaves |= name == "class" && text.contains("overlay-popover-out");
+                                    leaves |=
+                                        name == "class" && text.contains("overlay-popover-out");
                                 }
                                 _ => {}
                             }
@@ -392,7 +406,8 @@ fn without_rows(pieces: Vec<&str>) -> Vec<&str> {
     let mut pieces = pieces.into_iter().peekable();
     while let Some(piece) = pieces.next() {
         let is_row = piece.starts_with("<tr | ") && piece.contains("data-testid=backlog-task-row");
-        let is_space = |next: &&str| next.starts_with("<td | colspan=") && next.contains(" | style=height: ");
+        let is_space =
+            |next: &&str| next.starts_with("<td | colspan=") && next.contains(" | style=height: ");
         if is_in_row || is_row || (piece == "<tr" && pieces.peek().is_some_and(is_space)) {
             is_in_row = piece != "</tr";
             continue;
@@ -408,7 +423,9 @@ fn without_rows(pieces: Vec<&str>) -> Vec<&str> {
                 *open += usize::from(piece.split(" | ").next() == Some("<div"));
                 continue;
             }
-        } else if piece.starts_with("<div | style=height: ") && piece.ends_with("position: relative") {
+        } else if piece.starts_with("<div | style=height: ")
+            && piece.ends_with("position: relative")
+        {
             depth = Some(0);
             kept.push("the rows");
             continue;
@@ -451,7 +468,10 @@ fn one_share(rule: &str) -> String {
         return rule.to_owned();
     };
     let rest = share.trim_start_matches(|letter: char| letter.is_ascii_digit());
-    format!("{mix}, transparent{}", rest.strip_prefix('%').unwrap_or(rest))
+    format!(
+        "{mix}, transparent{}",
+        rest.strip_prefix('%').unwrap_or(rest)
+    )
 }
 
 /// The recording has a style as the browser writes it, and the port as it was given.
@@ -474,8 +494,9 @@ fn same_style(piece: &str) -> String {
         };
         let rules = style.split(';').filter_map(|rule| rule.split_once(':'));
         let rules = rules.filter(|(_, value)| !value.trim().is_empty());
-        let rules =
-            rules.map(|(name, value)| one_share(&format!("{}: {}", name.trim(), long_hex(value.trim()))));
+        let rules = rules.map(|(name, value)| {
+            one_share(&format!("{}: {}", name.trim(), long_hex(value.trim())))
+        });
         let style = hex_colors(&rules.collect::<Vec<_>>().join("; ").to_lowercase());
         (!is_unread && !style.is_empty()).then(|| format!("style={style}"))
     });
@@ -543,7 +564,10 @@ fn a_dialog_goes_the_way_the_original_goes() {
             let same = |pieces: Vec<&str>| -> Vec<String> {
                 without_rows(pieces).into_iter().map(same_style).collect()
             };
-            let (markup, found) = (same(markup), same(found.iter().map(String::as_str).collect()));
+            let (markup, found) = (
+                same(markup),
+                same(found.iter().map(String::as_str).collect()),
+            );
             let differ = differences(&markup, &found);
             if !differ.is_empty() {
                 problems.push(format!("{name} {index} {action}\n{}", differ.join("\n")));
@@ -592,9 +616,9 @@ fn a_pick_opens_the_step_that_its_sign_in_allows() {
     let gitlab = "boards:gitlab:authStatus";
     let not_connected = json!({ "connected": false, "signInAvailable": true });
     let on_gitlab_com = json!({ "connected": true, "signInAvailable": true, "account": "dana" });
-    let linear = json!({ "connected": true, "kind": "api_key", "userName": "Dev", "signInAvailable": true });
-    let server =
-        json!({ "ok": true, "site": "https://gitlab.com", "isGitLabCom": true, "signInAvailable": true });
+    let linear =
+        json!({ "connected": true, "kind": "api_key", "userName": "Dev", "signInAvailable": true });
+    let server = json!({ "ok": true, "site": "https://gitlab.com", "isGitLabCom": true, "signInAvailable": true });
 
     // "GitLab with no sign-in saved opens Connect on pick, and a later pick opens no dialog"
     let mut page = picker();

@@ -25,7 +25,9 @@ const SETTLE_DELAY: Duration = Duration::from_secs(1);
 
 /// The agent of a workflow, a shell beside an agent and a Design agent are none of a phone's business.
 fn is_hidden(session: &Session) -> bool {
-    is_workflow_agent_session(session) || is_shell_pane_session(session) || is_design_agent_session(session)
+    is_workflow_agent_session(session)
+        || is_shell_pane_session(session)
+        || is_design_agent_session(session)
 }
 
 pub struct SessionLifecycleFeed {
@@ -82,8 +84,14 @@ impl SessionLifecycleFeed {
 
     fn on_event(&self, event: &ManagerEvent) {
         match event {
-            ManagerEvent::SessionChanged { session_id, session } => self.on_changed(session_id, session),
-            ManagerEvent::SessionRemoved { session_id, session } => self.on_removed(session_id, session),
+            ManagerEvent::SessionChanged {
+                session_id,
+                session,
+            } => self.on_changed(session_id, session),
+            ManagerEvent::SessionRemoved {
+                session_id,
+                session,
+            } => self.on_removed(session_id, session),
             ManagerEvent::Exit { session_id, .. } => self.on_exit(session_id),
             _ => {}
         }
@@ -162,7 +170,9 @@ impl SessionLifecycleFeed {
                 this.tell(&project, BoardChange::TaskUpdated, &task);
             }
         });
-        self.settling.borrow_mut().insert(task_id.to_owned(), settle);
+        self.settling
+            .borrow_mut()
+            .insert(task_id.to_owned(), settle);
     }
 
     pub fn dispose(&self) {

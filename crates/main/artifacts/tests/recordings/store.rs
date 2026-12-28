@@ -41,9 +41,9 @@ fn text(value: &Value) -> Option<String> {
 }
 
 fn content(value: &Value) -> Content {
-    value
-        .as_f64()
-        .map_or(Content::Original, |number| Content::Version(Number::new(number)))
+    value.as_f64().map_or(Content::Original, |number| {
+        Content::Version(Number::new(number))
+    })
 }
 
 fn original_input(input: &Value) -> SaveOriginalInput {
@@ -133,14 +133,19 @@ impl Steps {
                 let name = text(value(3));
                 let provisional = *value(4) == true;
                 let files = file_inputs(value(2));
-                let retaken = store.retake_original(task, artifact, &files, name.as_deref(), provisional);
+                let retaken =
+                    store.retake_original(task, artifact, &files, name.as_deref(), provisional);
                 return returned(retaken.await?);
             }
             "addPendingPrompt" => {
-                store.add_pending_prompt(task, artifact, &notes(), from).await?;
+                store
+                    .add_pending_prompt(task, artifact, &notes(), from)
+                    .await?;
             }
             "dropPendingPrompt" => {
-                store.drop_pending_prompt(task, artifact, &notes(), from).await?;
+                store
+                    .drop_pending_prompt(task, artifact, &notes(), from)
+                    .await?;
             }
             "setPublished" => {
                 let published = value(2);
@@ -173,7 +178,11 @@ impl Steps {
                 return returned(store.version_listing(task, artifact, version).await?);
             }
             "contentBytes" => {
-                return returned(store.content_bytes(task, artifact, content(value(2))).await?);
+                return returned(
+                    store
+                        .content_bytes(task, artifact, content(value(2)))
+                        .await?,
+                );
             }
             "newestCanvasBoards" => return returned(newest_canvas_boards(store, task).await?),
             other => unreachable!("no step {other}"),
@@ -241,20 +250,37 @@ fn two_stores() -> (Arc<MemoryFs>, LocalArtifactStore, LocalArtifactStore) {
 #[tokio::test]
 async fn gives_two_saves_that_race_different_numbers() {
     let (_, first, second) = two_stores();
-    let id = first.save_version(&new_page("Plan")).await.unwrap().artifact.id;
+    let id = first
+        .save_version(&new_page("Plan"))
+        .await
+        .unwrap()
+        .artifact
+        .id;
     let (two, three) = (next_page(&id, "two"), next_page(&id, "three"));
     let (left, right) = tokio::join!(first.save_version(&two), second.save_version(&three));
     let mut numbers = [left.unwrap().version.get(), right.unwrap().version.get()];
     numbers.sort_by(f64::total_cmp);
     assert_eq!(numbers, [2.0, 3.0]);
-    assert_eq!(first.get("task-1", &id).await.unwrap().unwrap().versions.len(), 3);
+    assert_eq!(
+        first
+            .get("task-1", &id)
+            .await
+            .unwrap()
+            .unwrap()
+            .versions
+            .len(),
+        3
+    );
 }
 
 #[tokio::test]
 async fn lets_only_one_of_two_new_artifacts_take_the_last_slot_of_a_task() {
     let (_, first, second) = two_stores();
     for index in 0..49 {
-        first.save_version(&new_page(&format!("A{index}"))).await.unwrap();
+        first
+            .save_version(&new_page(&format!("A{index}")))
+            .await
+            .unwrap();
     }
     let (left, right) = (new_page("Left"), new_page("Right"));
     let (left, right) = tokio::join!(first.save_version(&left), second.save_version(&right));
@@ -265,7 +291,12 @@ async fn lets_only_one_of_two_new_artifacts_take_the_last_slot_of_a_task() {
 #[tokio::test]
 async fn never_lets_a_save_still_writing_put_a_deleted_task_folder_back() {
     let (memory, first, second) = two_stores();
-    let id = first.save_version(&new_page("Plan")).await.unwrap().artifact.id;
+    let id = first
+        .save_version(&new_page("Plan"))
+        .await
+        .unwrap()
+        .artifact
+        .id;
     let next = next_page(&id, "two");
     let (saved, deleted) = tokio::join!(first.save_version(&next), second.delete_task("task-1"));
     deleted.unwrap();
@@ -284,7 +315,12 @@ async fn begun(mut save: Pin<&mut impl Future>) {
 #[tokio::test]
 async fn a_change_that_is_given_up_while_it_waits_lets_nobody_past_the_running_one() {
     let (_, first, second) = two_stores();
-    let id = first.save_version(&new_page("Plan")).await.unwrap().artifact.id;
+    let id = first
+        .save_version(&new_page("Plan"))
+        .await
+        .unwrap()
+        .artifact
+        .id;
     let words = ["one", "lost", "two"].map(|text| [text.to_owned()]);
     let note = |index: usize| {
         let from = ArtifactNoteSender::Owner;
@@ -305,7 +341,12 @@ async fn a_change_that_is_given_up_while_it_waits_lets_nobody_past_the_running_o
 #[tokio::test]
 async fn a_save_its_caller_gave_up_holds_nobody_up() {
     let (_, first, second) = two_stores();
-    let id = first.save_version(&new_page("Plan")).await.unwrap().artifact.id;
+    let id = first
+        .save_version(&new_page("Plan"))
+        .await
+        .unwrap()
+        .artifact
+        .id;
     let next = next_page(&id, "two");
     let mut given_up = Box::pin(first.save_version(&next));
     begun(given_up.as_mut()).await;

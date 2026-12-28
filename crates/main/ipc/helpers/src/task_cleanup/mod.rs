@@ -16,7 +16,9 @@ use kangentic_automations::AbortSignal;
 use kangentic_db_repositories::{RepositoryError, TaskRepository};
 use kangentic_git_core::worktree_head::WorktreeHead;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_git_worktrees::remote_worktree::{RemoteWorktreeOwnership, WorktreeOwner, worktree_owner_of};
+use kangentic_git_worktrees::remote_worktree::{
+    RemoteWorktreeOwnership, WorktreeOwner, worktree_owner_of,
+};
 use kangentic_git_worktrees::worktree_removal::{
     WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile,
 };
@@ -36,8 +38,8 @@ use crate::spawn_failure::thrown;
 use crate::task_update::no_change;
 use crate::task_windows::TaskWindows;
 use outside::{
-    ChurnReads, DesignAgentEnds, DraftRemoval, ReapCaller, RemovableWorktrees, TaskSessions, TerminalStops,
-    WorktreePreviews,
+    ChurnReads, DesignAgentEnds, DraftRemoval, ReapCaller, RemovableWorktrees, TaskSessions,
+    TerminalStops, WorktreePreviews,
 };
 
 pub use leftovers::{ProjectLeftoverSweep, ReapOptions};
@@ -116,7 +118,10 @@ fn with_tasks<Answer>(
 }
 
 /// Changes the task's row, if it is still there.
-fn update_if_there(rows: &Rc<dyn ProjectRows>, change: TaskUpdateInput) -> Result<(), RepositoryError> {
+fn update_if_there(
+    rows: &Rc<dyn ProjectRows>,
+    change: TaskUpdateInput,
+) -> Result<(), RepositoryError> {
     with_tasks(rows, |tasks| {
         if tasks.get_by_id(&change.id)?.is_some() {
             tasks.update(change)?;
@@ -137,7 +142,10 @@ impl TaskCleanup {
         project: ProjectOfTask<'_>,
         options: &CleanupOptions,
     ) -> Result<ReapVerdict, Failure> {
-        let project_id = project.id.map(str::to_owned).or_else(|| self.repos.open.id());
+        let project_id = project
+            .id
+            .map(str::to_owned)
+            .or_else(|| self.repos.open.id());
         let project_path = self.path_of(project.path);
         if let Some(session_id) = given(task.session_id.as_deref()) {
             self.end_terminal(session_id).await;
@@ -176,7 +184,14 @@ impl TaskCleanup {
                 .list_ids_for_task(&task.id);
             if let Some(project_path) = given(project_path.as_deref()) {
                 let (folders, sessions) = (&*self.folders, &*self.sessions);
-                remove_session_folders(self.platform, folders, sessions, project_path, &session_ids?).await;
+                remove_session_folders(
+                    self.platform,
+                    folders,
+                    sessions,
+                    project_path,
+                    &session_ids?,
+                )
+                .await;
             }
             self.repos
                 .of(Some(project_id))?
@@ -188,21 +203,36 @@ impl TaskCleanup {
 
     /// The project's folder that is meant: the one given, and the open one's without it.
     fn path_of(&self, project_path: Option<&str>) -> Option<String> {
-        project_path.map(str::to_owned).or_else(|| self.repos.open.path())
+        project_path
+            .map(str::to_owned)
+            .or_else(|| self.repos.open.path())
     }
 
     /// The first step that fails is the last. The terminal is gone then, or its row soon is.
     async fn end_terminal(&self, session_id: &str) {
-        if self.sessions.kill(session_id).is_ok() && self.sessions.await_exit(session_id).await.is_ok() {
+        if self.sessions.kill(session_id).is_ok()
+            && self.sessions.await_exit(session_id).await.is_ok()
+        {
             // Gone already, as the original has it.
             let _ = self.sessions.remove(session_id);
         }
     }
 
     /// `readOwnWorktreeHead`: of a worktree that another computer has, only when it is the task's.
-    async fn own_head(&self, project_path: &str, worktree_path: &str, owner: &WorktreeOwner) -> WorktreeHead {
-        match self.worktrees.ownership(project_path, worktree_path, owner).await {
-            Ok(None | Some(RemoteWorktreeOwnership::Ours)) => self.worktrees.head(worktree_path).await,
+    async fn own_head(
+        &self,
+        project_path: &str,
+        worktree_path: &str,
+        owner: &WorktreeOwner,
+    ) -> WorktreeHead {
+        match self
+            .worktrees
+            .ownership(project_path, worktree_path, owner)
+            .await
+        {
+            Ok(None | Some(RemoteWorktreeOwnership::Ours)) => {
+                self.worktrees.head(worktree_path).await
+            }
             Ok(Some(_)) => WorktreeHead::default(),
             Err(error) => {
                 tracing::warn!(
@@ -226,7 +256,9 @@ impl TaskCleanup {
         project: ProjectOfTask<'_>,
         options: &CleanupOptions,
     ) -> Result<(), Failure> {
-        let verdict = self.cleanup_task_session(task, rows, project, options).await?;
+        let verdict = self
+            .cleanup_task_session(task, rows, project, options)
+            .await?;
         with_tasks(rows, |tasks| {
             if tasks.get_by_id(&task.id)?.is_some() {
                 tasks.set_worktree_skip_reason(&task.id, None)?;
@@ -304,7 +336,10 @@ impl TaskCleanup {
             .prepare(worktree_path, WorktreeRemovalProfile::Moderate)
             .await;
         let label = format!("cleanup-worktree:{}", short(&task.id));
-        let _held = self.worktrees.lock_in_background(project_path, label).await?;
+        let _held = self
+            .worktrees
+            .lock_in_background(project_path, label)
+            .await?;
         let removed = remover.remove(worktree_path, removal).await?;
         if removed
             && let Some(branch_name) = given(task.branch_name.as_deref())
@@ -349,7 +384,8 @@ impl TaskCleanup {
             )?;
         }
         self.churn.wait_for_churn_read(worktree_path).await;
-        let deleting = self.move_aside_or_remove(task, project_path, worktree_path, owner, deletion);
+        let deleting =
+            self.move_aside_or_remove(task, project_path, worktree_path, owner, deletion);
         let end = deleting.await.unwrap_or_else(|error| {
             self.report("done_worktree_delete", thrown(&error));
             tracing::error!(
@@ -397,12 +433,19 @@ impl TaskCleanup {
             .await;
         let removal = WorktreeRemovalOptions {
             profile: WorktreeRemovalProfile::Moderate,
-            caller: Some(deletion.caller.unwrap_or(WorktreeRemovalCaller::DoneFallback)),
+            caller: Some(
+                deletion
+                    .caller
+                    .unwrap_or(WorktreeRemovalCaller::DoneFallback),
+            ),
             reap_left_running: deletion.reap_left_running,
             stayed_for_ms: deletion.stayed_for_ms,
             ..removal
         };
-        let _held = self.worktrees.lock_in_background(project_path, label).await?;
+        let _held = self
+            .worktrees
+            .lock_in_background(project_path, label)
+            .await?;
         Ok(if remover.remove(worktree_path, &removal).await? {
             WorktreeEnd::Removed
         } else {
@@ -428,6 +471,8 @@ enum WorktreeEnd {
 
 impl fmt::Debug for TaskCleanup {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TaskCleanup").finish_non_exhaustive()
+        formatter
+            .debug_struct("TaskCleanup")
+            .finish_non_exhaustive()
     }
 }

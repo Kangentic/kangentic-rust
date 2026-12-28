@@ -31,7 +31,10 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
 }
 
 /// See [`LinearSetupDialog`].
-#[expect(non_snake_case, reason = "a component with the properties of every such list")]
+#[expect(
+    non_snake_case,
+    reason = "a component with the properties of every such list"
+)]
 pub fn LinearTeamPicker(props: SourcePickerProps) -> Element {
     match use_linear_screens() {
         Some(screens) => (screens.team_picker)(props),

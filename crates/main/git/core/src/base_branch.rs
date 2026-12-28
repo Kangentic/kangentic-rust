@@ -114,14 +114,21 @@ impl RefReader<'_> {
         signal: Option<&CancellationToken>,
     ) -> Result<WorktreeBaseResolution, GitError> {
         let (git, project_path) = (self.git(), self.repository());
-        let task_base = task_base_branch.map(js::trim).filter(|base| !base.is_empty());
+        let task_base = task_base_branch
+            .map(js::trim)
+            .filter(|base| !base.is_empty());
         let explicit = task_base.is_some();
         let candidates = match task_base {
             Some(base) => vec![base.to_owned()],
             None => dedupe(&[default_base_branch, "main", "master"]),
         };
         let mut first = vec!["HEAD".to_owned()];
-        first.extend(candidates.iter().take(1).flat_map(|base| revisions_of_base(base)));
+        first.extend(
+            candidates
+                .iter()
+                .take(1)
+                .flat_map(|base| revisions_of_base(base)),
+        );
         self.read_ahead(first).await;
         // Without the commit's object the original still sees a commit, so git is asked its way before it is given up.
         if self.id_of("HEAD").await.is_none() && !git.has_commits(project_path).await {
@@ -159,7 +166,9 @@ impl RefReader<'_> {
                 FetchIfStaleOutcome::Failed { reason, .. } if is_origin_unreachable(reason)
             );
             if explicit && is_origin_reachable {
-                let has_tag = git.fetch_tag_from_origin(project_path, candidate, signal).await;
+                let has_tag = git
+                    .fetch_tag_from_origin(project_path, candidate, signal)
+                    .await;
                 // Whoever goes on with this reader has to see the tag.
                 self.forget();
                 if has_tag {
@@ -194,10 +203,16 @@ pub fn describe_unresolvable_base(failure: &UnresolvableBase) -> String {
     let branches = if failure.available_branches.is_empty() {
         String::new()
     } else {
-        format!(" Branches found: {}.", failure.available_branches.join(", "))
+        format!(
+            " Branches found: {}.",
+            failure.available_branches.join(", ")
+        )
     };
     if failure.explicit {
-        let base = failure.attempted.first().map_or("undefined", String::as_str);
+        let base = failure
+            .attempted
+            .first()
+            .map_or("undefined", String::as_str);
         return format!(
             "Cannot create worktree: this task's base '{base}' is not a branch, tag or commit, locally or on \
              origin. Pick a different base for the task, or create the branch.{branches}"
@@ -239,7 +254,11 @@ mod tests {
         }
     }
 
-    fn unresolvable(attempted: &[&str], explicit: bool, branches: &[&str]) -> WorktreeBaseResolution {
+    fn unresolvable(
+        attempted: &[&str],
+        explicit: bool,
+        branches: &[&str],
+    ) -> WorktreeBaseResolution {
         let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
         WorktreeBaseResolution::Unresolvable(UnresolvableBase {
             attempted: owned(attempted),
@@ -248,7 +267,11 @@ mod tests {
         })
     }
 
-    async fn resolve(repository: &Repository, task: Option<&str>, default: &str) -> WorktreeBaseResolution {
+    async fn resolve(
+        repository: &Repository,
+        task: Option<&str>,
+        default: &str,
+    ) -> WorktreeBaseResolution {
         real_git()
             .resolve_worktree_base(&repository.path(), task, default, None)
             .await
@@ -288,9 +311,14 @@ mod tests {
         repository.git(&["branch", "-m", "trunk"]);
         for index in 0..12 {
             let tip = format!("{first}\n");
-            repository.write(&format!(".git/refs/heads/branch-{index:02}"), tip.as_bytes());
+            repository.write(
+                &format!(".git/refs/heads/branch-{index:02}"),
+                tip.as_bytes(),
+            );
         }
-        let WorktreeBaseResolution::Unresolvable(failure) = resolve(&repository, None, "master").await else {
+        let WorktreeBaseResolution::Unresolvable(failure) =
+            resolve(&repository, None, "master").await
+        else {
             panic!("no such branch");
         };
         assert_eq!(failure.attempted, ["master", "main"]);
@@ -370,8 +398,10 @@ mod tests {
             let path = folder.path().to_str().unwrap().to_owned();
             let fake = fake_git();
             let git = fake.git.clone();
-            let resolving =
-                tokio::spawn(async move { git.resolve_worktree_base(&path, Some("v1"), "main", None).await });
+            let resolving = tokio::spawn(async move {
+                git.resolve_worktree_base(&path, Some("v1"), "main", None)
+                    .await
+            });
             let mut played = 0;
             let playing = async {
                 while !resolving.is_finished() {

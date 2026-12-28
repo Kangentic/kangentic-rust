@@ -91,7 +91,10 @@ pub(super) fn screenshot_tool_result(
         Ok(_) => &no_facts,
     };
     let text = |name: &str| shot.get(name).and_then(Value::as_str);
-    let in_words = |name: &str| shot.get(name).map_or_else(|| "undefined".to_owned(), in_words);
+    let in_words = |name: &str| {
+        shot.get(name)
+            .map_or_else(|| "undefined".to_owned(), in_words)
+    };
     let mime_type = if text("format") == Some("jpeg") {
         "image/jpeg"
     } else {

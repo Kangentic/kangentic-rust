@@ -11,8 +11,9 @@ use serde::Serialize;
 
 use super::sidebar_drop::{
     DropSide, HeaderHold, OpenSlotAnchor, SidebarContainers, SidebarDropTarget, SidebarDropWrites,
-    UNGROUPED_CONTAINER, VerticalSpan, current_open_slot, group_header_id, is_cross_container_target,
-    is_in_header_hold, resolve_sidebar_drop, sidebar_containers, sidebar_drop_writes, to_static_y,
+    UNGROUPED_CONTAINER, VerticalSpan, current_open_slot, group_header_id,
+    is_cross_container_target, is_in_header_hold, resolve_sidebar_drop, sidebar_containers,
+    sidebar_drop_writes, to_static_y,
 };
 use super::sidebar_project_order::{SidebarProjectGrouping, group_sidebar_projects};
 
@@ -98,7 +99,11 @@ impl SidebarDrag {
     }
 
     /// Which target the held project is over, the nearest first.
-    pub fn collide(&mut self, input: &CollisionInput, containers: &SidebarContainers) -> Vec<Collision> {
+    pub fn collide(
+        &mut self,
+        input: &CollisionInput,
+        containers: &SidebarContainers,
+    ) -> Vec<Collision> {
         self.rects = input
             .targets
             .iter()
@@ -145,7 +150,11 @@ impl SidebarDrag {
     }
 
     /// Works out where a drop would land, and opens or closes the empty row for it.
-    pub fn move_to(&mut self, spot: &DragSpot, containers: &SidebarContainers) -> Option<SidebarDropTarget> {
+    pub fn move_to(
+        &mut self,
+        spot: &DragSpot,
+        containers: &SidebarContainers,
+    ) -> Option<SidebarDropTarget> {
         let mut target = None;
         if let Some((over_id, over_rect)) = &spot.over {
             let mut ghost_center_y = None;
@@ -256,13 +265,15 @@ pub fn use_sidebar_drag_drop(
             drop_preview.set(preview);
         }
     };
-    let collision = use_callback(move |input: CollisionInput| drag.write().collide(&input, &lists.peek().1));
+    let collision =
+        use_callback(move |input: CollisionInput| drag.write().collide(&input, &lists.peek().1));
     let on_start = use_callback(move |event: DragEvent| {
         drag.write().start(&event.active.id);
         show();
     });
     let on_move = use_callback(move |event: DragEvent| {
-        drag.write().move_to(&DragSpot::from(&event), &lists.peek().1);
+        drag.write()
+            .move_to(&DragSpot::from(&event), &lists.peek().1);
         show();
     });
     let on_end = use_callback(move |event: DragEvent| {

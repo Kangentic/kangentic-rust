@@ -81,7 +81,12 @@ pub fn reopen_command_terminal_panel_after_restart(
 async fn reopen(page: CommandTerminalPage, project_id: String) {
     let project_id = project_id.as_str();
     let configs = page.configs.get();
-    if configs.global_config.command_terminal_open_project_id.as_deref() != Some(project_id) {
+    if configs
+        .global_config
+        .command_terminal_open_project_id
+        .as_deref()
+        != Some(project_id)
+    {
         return;
     }
     page.sessions.set(|state| state.command_bar_opening = true);

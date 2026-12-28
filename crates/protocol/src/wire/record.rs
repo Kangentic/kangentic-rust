@@ -71,7 +71,9 @@ pub(crate) fn required_list<'a>(
     error: &str,
 ) -> Result<&'a [Value], PayloadError> {
     let values = payload.get(field).and_then(Value::as_array);
-    values.map(Vec::as_slice).ok_or_else(|| PayloadError::new(error))
+    values
+        .map(Vec::as_slice)
+        .ok_or_else(|| PayloadError::new(error))
 }
 
 pub(crate) trait Fields {
@@ -114,7 +116,8 @@ impl Fields for Record {
         read: impl FnOnce(&Value) -> Option<T>,
         error: &str,
     ) -> Result<T, PayloadError> {
-        self.lenient(field, read).ok_or_else(|| PayloadError::new(error))
+        self.lenient(field, read)
+            .ok_or_else(|| PayloadError::new(error))
     }
 
     fn optional<T>(

@@ -51,7 +51,11 @@ type Contents = BTreeMap<String, [u8; 32]>;
 
 /// `without_runtime`: build it although this computer has no C++ runtime that is new enough to ship.
 /// `built_screens`: take the screens and the viewer's page that `screens` made.
-pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<ExitCode, AppError> {
+pub fn run(
+    place: &Place,
+    without_runtime: bool,
+    built_screens: bool,
+) -> Result<ExitCode, AppError> {
     let checkout = place.checkout()?;
     let tools = Tools::find(place)?;
     let target = left_out::workspace(cargo(checkout))?.target;
@@ -63,7 +67,9 @@ pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<
         chromium: chromium.as_ref(),
     };
     if built_screens && !checkout.join("crates/app/screens/index.html").is_file() {
-        return Err(AppError::NotWhole("nobody has built the screens".to_owned()));
+        return Err(AppError::NotWhole(
+            "nobody has built the screens".to_owned(),
+        ));
     }
     // Whatever can be missing or wrong comes before the screens, which take minutes.
     for file in &list {
@@ -80,7 +86,8 @@ pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<
     let made = made_folder(&target);
     empty_folder(&made)?;
     if built_screens {
-        take_viewer(&made.join(VIEWER_FOLDER)).map_err(AppError::io("cannot take the viewer's page"))?;
+        take_viewer(&made.join(VIEWER_FOLDER))
+            .map_err(AppError::io("cannot take the viewer's page"))?;
     } else {
         live::build_viewer(checkout, &made.join(VIEWER_FOLDER))?;
     }
@@ -112,7 +119,8 @@ pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<
         Chromium::take_symbols_out(&files.join(shipped::CHROMIUM_FOLDER))?;
     }
 
-    let expected = contents(&files).map_err(AppError::io("cannot read the files of the package"))?;
+    let expected =
+        contents(&files).map_err(AppError::io("cannot read the files of the package"))?;
     let settings = target.join("package").join("tauri.json");
     let mut told = resources(&files, &expected);
     if let Some(chromium) = chromium.as_ref().filter(|_| cfg!(target_os = "macos")) {
@@ -134,9 +142,12 @@ pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<
     empty_folder(&bundles)?;
     finish(tools.bundler(checkout, &settings), "tauri")?;
     let mut installers = Vec::new();
-    find_installers(&bundles, &mut installers).map_err(AppError::io("cannot read the bundler's folder"))?;
+    find_installers(&bundles, &mut installers)
+        .map_err(AppError::io("cannot read the bundler's folder"))?;
     if installers.is_empty() {
-        return Err(AppError::NotWhole("the bundler made no installer".to_owned()));
+        return Err(AppError::NotWhole(
+            "the bundler made no installer".to_owned(),
+        ));
     }
     for installer in &installers {
         say_size("The installer", installer);
@@ -169,7 +180,8 @@ impl Tools {
         });
         if let Some(path) = opener.as_ref().filter(|path| !path.is_file()) {
             let how =
-                "Install 7-Zip from https://www.7-zip.org, which opens the finished installer".to_owned();
+                "Install 7-Zip from https://www.7-zip.org, which opens the finished installer"
+                    .to_owned();
             return Err(AppError::NoTool {
                 path: path.clone(),
                 how,
@@ -301,7 +313,10 @@ impl Sources<'_> {
     /// Where a file of the list is now, or why it is not there.
     fn of(&self, file: &Shipped) -> io::Result<PathBuf> {
         let found = match &file.from {
-            Source::Built(name) => self.target.join(PROFILE).join(format!("{name}{EXE_SUFFIX}")),
+            Source::Built(name) => self
+                .target
+                .join(PROFILE)
+                .join(format!("{name}{EXE_SUFFIX}")),
             Source::Checkout(path) => self.checkout.join(path),
             Source::Made(path) => made_folder(self.target).join(path),
             Source::Chromium(name) => {
@@ -536,7 +551,10 @@ fn differences(layout: &Layout, expected: &Contents, found: &Contents) -> Vec<St
             Some(_) => {}
         }
     }
-    let missing = layout.needs.iter().filter(|place| !found.contains_key(*place));
+    let missing = layout
+        .needs
+        .iter()
+        .filter(|place| !found.contains_key(*place));
     faults.extend(missing.map(|place| format!("{place} is not in it")));
     let is_listed = |place: &str| {
         let listed = place.strip_prefix(layout.files);
@@ -617,7 +635,10 @@ mod tests {
             .map(|place| (place.clone(), [1; 32]))
             .collect();
         let expected = files(&[("spawn-helper", 2)]);
-        found.extend(files(&[("KangenticPort.app/Contents/Resources/spawn-helper", 2)]));
+        found.extend(files(&[(
+            "KangenticPort.app/Contents/Resources/spawn-helper",
+            2,
+        )]));
         assert_eq!(differences(&layout, &expected, &found), [""; 0]);
         let helper = "KangenticPort.app/Contents/Frameworks/kangentic-app Helper (GPU).app/Contents/MacOS/kangentic-app Helper (GPU)";
         found.remove(helper).unwrap();
@@ -673,6 +694,9 @@ mod tests {
             chromium: None,
         };
         let refused = sources.of(&file).unwrap_err();
-        assert!(refused.to_string().contains("one.dll is missing"), "{refused}");
+        assert!(
+            refused.to_string().contains("one.dll is missing"),
+            "{refused}"
+        );
     }
 }

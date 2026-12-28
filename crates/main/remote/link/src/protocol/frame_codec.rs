@@ -153,7 +153,9 @@ pub fn frame_overflow_size(message: &str) -> Option<u64> {
     let rest = message.strip_prefix("a ")?;
     let (size, rest) = rest.split_at(digits_at(rest)?);
     let rest = rest.strip_prefix(" byte ")?;
-    let rest = rest.strip_prefix("JSON").or_else(|| rest.strip_prefix("raw"))?;
+    let rest = rest
+        .strip_prefix("JSON")
+        .or_else(|| rest.strip_prefix("raw"))?;
     let rest = rest.strip_prefix(" body is over the ")?;
     let (_, rest) = rest.split_at(digits_at(rest)?);
     (rest == " byte limit").then(|| size.parse().ok())?
@@ -359,7 +361,11 @@ impl FrameDecoder {
         Ok(Some(frame))
     }
 
-    fn complete_frame(&mut self, header: Header, byte_length: usize) -> Result<DecodedFrame, FrameError> {
+    fn complete_frame(
+        &mut self,
+        header: Header,
+        byte_length: usize,
+    ) -> Result<DecodedFrame, FrameError> {
         let body = &self.buffered[FRAME_HEADER_BYTES..byte_length];
         if crc32fast::hash(body) != header.payload_crc {
             return Err(FrameError::new(

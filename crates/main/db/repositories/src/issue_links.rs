@@ -187,8 +187,13 @@ impl<'a> IssueLinkRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn list_untitled(&self, limit: usize, skip_urls: &HashSet<String>) -> Result<Vec<UntitledIssueLink>> {
-        let sql = "SELECT * FROM task_issue_links WHERE title IS NULL ORDER BY created_at DESC, url";
+    pub fn list_untitled(
+        &self,
+        limit: usize,
+        skip_urls: &HashSet<String>,
+    ) -> Result<Vec<UntitledIssueLink>> {
+        let sql =
+            "SELECT * FROM task_issue_links WHERE title IS NULL ORDER BY created_at DESC, url";
         let links = all(self.connection, sql, [], |row| {
             Ok(UntitledIssueLink {
                 link: read(row)?,

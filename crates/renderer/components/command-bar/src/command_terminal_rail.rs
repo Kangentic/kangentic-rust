@@ -104,7 +104,11 @@ fn use_minute_clock(page: &CommandTerminalPage) -> f64 {
     now()
 }
 
-fn tick(page: &CommandTerminalPage, mut now: Signal<f64>, next: &Rc<std::cell::Cell<Option<TimerId>>>) {
+fn tick(
+    page: &CommandTerminalPage,
+    mut now: Signal<f64>,
+    next: &Rc<std::cell::Cell<Option<TimerId>>>,
+) {
     let (again, waits) = (page.clone(), Rc::clone(next));
     let mut ring = here(move |()| {
         now.set(time_of_day(&again));
@@ -493,8 +497,11 @@ fn EarlierRow(
     let is_pending = pending_label.is_some();
     let label = pending_label.unwrap_or_else(|| entry.label.clone());
     let stored_name =
-        command_terminal_history_name(label.as_deref(), entry.first_prompt.as_deref()).map(str::to_owned);
-    let name = stored_name.clone().unwrap_or_else(|| t!("Untitled conversation"));
+        command_terminal_history_name(label.as_deref(), entry.first_prompt.as_deref())
+            .map(str::to_owned);
+    let name = stored_name
+        .clone()
+        .unwrap_or_else(|| t!("Untitled conversation"));
     let ended = ended_label(&entry.ended_at, now);
     let name_element = use_element_ref();
     // Whether the row has no room for the whole name.
@@ -512,7 +519,8 @@ fn EarlierRow(
         }
     };
     let commit_name = {
-        let (entry, stored_name, project_id) = (Shared::clone(&entry), stored_name.clone(), project_id);
+        let (entry, stored_name, project_id) =
+            (Shared::clone(&entry), stored_name.clone(), project_id);
         move |(value, _): (String, bool)| {
             oneditingchange.call(false);
             if js::trim(&value) == stored_name.as_deref().unwrap_or_default() {
@@ -543,7 +551,11 @@ fn EarlierRow(
     } else {
         "hover:bg-surface-hover"
     };
-    let ground = if menu().is_some() { "bg-surface-hover" } else { "" };
+    let ground = if menu().is_some() {
+        "bg-surface-hover"
+    } else {
+        ""
+    };
     let (measure_focused, resumed) = (measure_cut.clone(), Shared::clone(&entry));
     let row_entry = Shared::clone(&entry);
     let row_ended = ended.clone();
@@ -700,7 +712,11 @@ impl EarlierItem {
 }
 
 /// Takes a conversation out of the list for good. The list hears of it from the main process.
-fn remove_conversation(page: &CommandTerminalPage, project_id: String, entry: &CommandTerminalHistoryEntry) {
+fn remove_conversation(
+    page: &CommandTerminalPage,
+    project_id: String,
+    entry: &CommandTerminalHistoryEntry,
+) {
     let removed = page.ask(RemoveCommandTerminalHistory {
         project_id,
         agent_session_id: entry.agent_session_id.clone(),
@@ -717,7 +733,11 @@ fn remove_conversation(page: &CommandTerminalPage, project_id: String, entry: &C
         };
         toasts.add_toast(NewToast {
             reported,
-            ..NewToast::timed(ToastVariant::Error, t!("Couldn't remove conversation"), message)
+            ..NewToast::timed(
+                ToastVariant::Error,
+                t!("Couldn't remove conversation"),
+                message,
+            )
         });
     }));
 }
@@ -977,7 +997,11 @@ pub fn CommandTerminalRail(
         onresume.call(entry);
     });
     let folded = rail.collapsed;
-    let toggle_label = if folded { t!("Show rail") } else { t!("Hide rail") };
+    let toggle_label = if folded {
+        t!("Show rail")
+    } else {
+        t!("Hide rail")
+    };
     let toggle_tip = if folded {
         toggle_label.clone()
     } else {
@@ -986,7 +1010,8 @@ pub fn CommandTerminalRail(
     let has_running = !terminals.is_empty();
     let toggle = rail.toggle;
     let on_edge_pointer_down = rail.on_edge_pointer_down;
-    let is_front = |terminal: &RailCommandTerminal| Some(&terminal.window_id) == front_window_id.as_ref();
+    let is_front =
+        |terminal: &RailCommandTerminal| Some(&terminal.window_id) == front_window_id.as_ref();
     let marks = terminals.iter().map(|terminal| {
         rsx! {
             div { key: "{terminal.window_id}", class: "flex h-9 items-center",
@@ -1013,18 +1038,21 @@ pub fn CommandTerminalRail(
         }
     });
     // In a list, so that another project gets a list of its own.
-    let earlier = project_id.iter().filter(|id| !id.is_empty()).map(|project_id| {
-        rsx! {
-            EarlierList {
-                key: "{project_id}",
-                project_id: project_id.clone(),
-                entries: history.entries.clone(),
-                at_cap,
-                at_cap_reason: at_cap_reason.clone(),
-                onresume: handle_resume,
+    let earlier = project_id
+        .iter()
+        .filter(|id| !id.is_empty())
+        .map(|project_id| {
+            rsx! {
+                EarlierList {
+                    key: "{project_id}",
+                    project_id: project_id.clone(),
+                    entries: history.entries.clone(),
+                    at_cap,
+                    at_cap_reason: at_cap_reason.clone(),
+                    onresume: handle_resume,
+                }
             }
-        }
-    });
+        });
     rsx! {
         nav {
             onmounted: move |event| rail_element.keep(&event),

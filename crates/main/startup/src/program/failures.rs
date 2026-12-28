@@ -70,7 +70,12 @@ impl UncaughtErrors {
     }
 
     /// `is_stream_write` says that a write to the console failed, which the original reads off the error.
-    pub fn report(&self, source: UncaughtSource, error: &(dyn Error + 'static), is_stream_write: bool) {
+    pub fn report(
+        &self,
+        source: UncaughtSource,
+        error: &(dyn Error + 'static),
+        is_stream_write: bool,
+    ) {
         if self.is_suppressible(error, is_stream_write) {
             return;
         }

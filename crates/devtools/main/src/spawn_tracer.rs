@@ -7,7 +7,9 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::utility_process::off_main_cli::DescribeSpawnCaller;
 use kangentic_diagnostics::clock::MeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
@@ -91,7 +93,10 @@ mod tests {
         assert_eq!(windows(".exe"), "unknown");
         assert_eq!(windows(""), "unknown");
         assert_eq!(windows("é.x"), "é.x");
-        assert_eq!(program_name("/usr/bin/node", false, Platform::Linux), "node");
+        assert_eq!(
+            program_name("/usr/bin/node", false, Platform::Linux),
+            "node"
+        );
         assert_eq!(program_name("git status", true, Platform::Windows), "cmd");
         assert_eq!(program_name("git status", true, Platform::MacOs), "sh");
     }
@@ -109,7 +114,11 @@ mod tests {
             platform: Platform::Linux,
         };
         monitor.start();
-        traced(Arc::new(|| Some("refresh<load".to_owned()))).spawn("git", &[], &SpawnOptions::default());
+        traced(Arc::new(|| Some("refresh<load".to_owned()))).spawn(
+            "git",
+            &[],
+            &SpawnOptions::default(),
+        );
         traced(Arc::new(|| None)).spawn("git", &[], &SpawnOptions::default());
         monitor.stop();
         let labels = monitor.sync_work_by_label();

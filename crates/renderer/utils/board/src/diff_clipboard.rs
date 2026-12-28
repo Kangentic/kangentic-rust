@@ -15,7 +15,8 @@ pub fn get_diff_selection_text(
     original: &dyn DiffSide,
     preferred: Option<&dyn DiffSide>,
 ) -> String {
-    let some_text = |side: &dyn DiffSide| Some(side.selected_text()).filter(|text| !text.is_empty());
+    let some_text =
+        |side: &dyn DiffSide| Some(side.selected_text()).filter(|text| !text.is_empty());
     if let Some(text) = preferred.and_then(some_text) {
         text
     } else if modified.has_text_focus() {

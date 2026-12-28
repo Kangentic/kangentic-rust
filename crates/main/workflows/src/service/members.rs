@@ -2,7 +2,8 @@
 
 use indexmap::IndexMap;
 use kangentic_agent_launch::plan_approval::{
-    PlannedTask, StoredApproval, read_planned_plan_step_ids, read_task_plan_approval, read_task_plan_step_ids,
+    PlannedTask, StoredApproval, read_planned_plan_step_ids, read_task_plan_approval,
+    read_task_plan_step_ids,
 };
 use kangentic_database::write_transaction;
 use kangentic_db_repositories::TaskLinkInput;
@@ -21,7 +22,9 @@ use super::run_settings::run_settings_create_input;
 use crate::error::{Result, WorkflowError};
 use crate::requests::require_started;
 use crate::task_plan_approval::TaskOnBoard;
-use crate::wait::{Refusing, refuse_wait_ids, resolve_wait_names, split_plan_step_waits, waits_on_route};
+use crate::wait::{
+    Refusing, refuse_wait_ids, resolve_wait_names, split_plan_step_waits, waits_on_route,
+};
 use crate::workflows::Workflows;
 
 /// Names a task by its number or id, on a board that `project` names. `None` for the workflow's own.
@@ -119,9 +122,14 @@ impl Workflows {
         workflow: &Workflow,
         selector: &LinkEndSelector,
     ) -> Result<LinkEnd> {
-        let project = selector.project.as_deref().filter(|project| !project.is_empty());
+        let project = selector
+            .project
+            .as_deref()
+            .filter(|project| !project.is_empty());
         if project.is_none() {
-            let mut members = self.workflow_tasks(home_project_id, &workflow.id)?.into_iter();
+            let mut members = self
+                .workflow_tasks(home_project_id, &workflow.id)?
+                .into_iter();
             if let Some(member) = members.find(|member| member.task.id == selector.task) {
                 let columns = self.board(&member.project_id)?.columns;
                 return Ok(LinkEnd {
@@ -160,7 +168,11 @@ impl Workflows {
     ) -> Result<Option<ResolvedTask>> {
         let project_id = self.resolve_project_id(home_project_id, project)?;
         let Board { database, columns } = self.board(&project_id)?;
-        if let Some(task) = self.app.selectors.task(&self.tasks_in(&database), selector)? {
+        if let Some(task) = self
+            .app
+            .selectors
+            .task(&self.tasks_in(&database), selector)?
+        {
             return Ok(Some(ResolvedTask {
                 project_id,
                 task,
@@ -186,7 +198,12 @@ impl Workflows {
     }
 
     /// `takeIntoWorkflow`
-    fn take_into_workflow(&self, home_project_id: &str, workflow_id: &str, end: &ResolvedTask) -> Result<()> {
+    fn take_into_workflow(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+        end: &ResolvedTask,
+    ) -> Result<()> {
         let member = NewMember {
             key: &end.label(),
             project_id: &end.project_id,
@@ -220,8 +237,12 @@ impl Workflows {
             agent_override: member.agent_override,
             plan_approval: None,
         };
-        let plan_approval =
-            self.planned_plan_approval(home_project_id, &planned, member.plan_approval, member.columns)?;
+        let plan_approval = self.planned_plan_approval(
+            home_project_id,
+            &planned,
+            member.plan_approval,
+            member.columns,
+        )?;
         Ok(TaskWorkflowMembership {
             workflow_id: workflow_id.to_owned(),
             workflow_project_id: home_project_id.to_owned(),
@@ -280,7 +301,11 @@ impl Workflows {
             self.take_into_workflow(home_project_id, workflow_id, &end.on_board)?;
             joined.push(end.on_board.task.clone());
         }
-        let link = links.insert(link_input(workflow_id, &blocker.on_board, &blocked.on_board))?;
+        let link = links.insert(link_input(
+            workflow_id,
+            &blocker.on_board,
+            &blocked.on_board,
+        ))?;
         self.workflows_in(&home).bump_revision(workflow_id)?;
         self.announce_board_change(&blocked.on_board.project_id);
         if !joined.is_empty() {
@@ -305,7 +330,9 @@ impl Workflows {
         let blocker = self.workflow_member(home_project_id, &workflow, &input.blocker)?;
         let blocked = self.workflow_member(home_project_id, &workflow, &input.blocked)?;
         let home = self.database(home_project_id)?;
-        let is_removed = self.links_in(&home).delete(&blocker.task.id, &blocked.task.id)?;
+        let is_removed = self
+            .links_in(&home)
+            .delete(&blocker.task.id, &blocked.task.id)?;
         if is_removed {
             self.workflows_in(&home).bump_revision(workflow_id)?;
             self.announce_board_change(&blocked.project_id);
@@ -331,10 +358,11 @@ impl Workflows {
         let label = resolved.label();
         let columns = &resolved.columns;
         let current = TaskRoute::of(&resolved.task);
-        let changed = |name: &Option<Option<String>>, field: &str, current: Option<String>| match name {
-            Some(name) => route_column_id(columns, name.as_deref(), field, &label),
-            None => Ok(current),
-        };
+        let changed =
+            |name: &Option<Option<String>>, field: &str, current: Option<String>| match name {
+                Some(name) => route_column_id(columns, name.as_deref(), field, &label),
+                None => Ok(current),
+            };
         let next = TaskRoute {
             start: changed(&input.route_start, "routeStart", current.start)?,
             last: changed(&input.route_last, "routeLast", current.last)?,
@@ -383,7 +411,9 @@ impl Workflows {
                 .is_some_and(|view| view.value == PlanApproval::Manual)
             {
                 if resolved.place() == WorkflowTaskPlace::Done {
-                    return Err(WorkflowError::request(refusals::plan_done(&label).english()));
+                    return Err(WorkflowError::request(
+                        refusals::plan_done(&label).english(),
+                    ));
                 }
                 if let Some(view) = view.filter(|view| view.passed) {
                     let refusal = refusals::plan_passed(&label, &view.column.name);
@@ -392,7 +422,13 @@ impl Workflows {
                 becomes_manual = true;
             }
         }
-        let task = self.apply_route(home_project_id, &workflow.id, resolved, route, Some(&split.waits))?;
+        let task = self.apply_route(
+            home_project_id,
+            &workflow.id,
+            resolved,
+            route,
+            Some(&split.waits),
+        )?;
         if !becomes_manual {
             return Ok(task);
         }
@@ -466,7 +502,9 @@ impl Workflows {
         } = resolved;
         let place = resolved.place();
         if place == WorkflowTaskPlace::Done {
-            return Err(WorkflowError::request(refusals::done_stays(&label).english()));
+            return Err(WorkflowError::request(
+                refusals::done_stays(&label).english(),
+            ));
         }
         refuse_reversed_route(columns, next.as_route(), &label)?;
         let board_waits = self.board_wait_reader();
@@ -494,7 +532,9 @@ impl Workflows {
         self.announce_board_change(project_id);
         self.wake_engine(None);
         self.notify_changed(home_project_id, workflow_id);
-        tasks.get_by_id(&task.id)?.ok_or_else(|| no_such_task(&label))
+        tasks
+            .get_by_id(&task.id)?
+            .ok_or_else(|| no_such_task(&label))
     }
 
     /// `addWorkflowTask`
@@ -519,8 +559,8 @@ impl Workflows {
         let title = title.ok_or_else(|| WorkflowError::request("The task needs a title."))?;
         let project_id = self.resolve_project_id(home_project_id, entry.project.as_deref())?;
         let Board { database, columns } = self.board(&project_id)?;
-        let todo =
-            todo_column(&columns).ok_or_else(|| WorkflowError::request("That board has no To Do column."))?;
+        let todo = todo_column(&columns)
+            .ok_or_else(|| WorkflowError::request("That board has no To Do column."))?;
         let label = format!("\"{title}\"");
         let prefix = format!("{label}: ");
         let route = TaskRoute {
@@ -540,7 +580,8 @@ impl Workflows {
         };
         let planned = PlannedTask {
             key: &label,
-            project_id: Some(project_id.as_str()).filter(|project_id| *project_id != home_project_id),
+            project_id: Some(project_id.as_str())
+                .filter(|project_id| *project_id != home_project_id),
             route: route.as_route(),
             profile_id: run_settings.profile_id.as_deref(),
             agent_override: run_settings.agent_override.as_deref(),
@@ -548,10 +589,19 @@ impl Workflows {
         };
         let boards = self.plan_boards(&project_id)?;
         let plan_steps = read_planned_plan_step_ids(boards, home_project_id, &planned, &columns);
-        let split = split_plan_step_waits(&columns, named_waits, &plan_steps, entry.plan_approval, &prefix)?;
-        let waits =
-            self.board_wait_reader()
-                .asked_waits(&project_id, &columns, route.as_route(), &split.waits);
+        let split = split_plan_step_waits(
+            &columns,
+            named_waits,
+            &plan_steps,
+            entry.plan_approval,
+            &prefix,
+        )?;
+        let waits = self.board_wait_reader().asked_waits(
+            &project_id,
+            &columns,
+            route.as_route(),
+            &split.waits,
+        );
         let member = NewMember {
             key: &label,
             project_id: &project_id,
@@ -631,8 +681,9 @@ fn refuse_reached_change(
     let current = columns
         .iter()
         .find(|column| column.id == resolved.task.swimlane_id);
-    let is_reached =
-        |column: &Swimlane| current.is_some_and(|current| column.position.get() <= current.position.get());
+    let is_reached = |column: &Swimlane| {
+        current.is_some_and(|current| column.position.get() <= current.position.get())
+    };
     let reached_steps = |route| -> Vec<&str> {
         let steps = route_columns(columns, route).into_iter();
         let reached = steps.filter(|column| is_reached(column));

@@ -9,7 +9,9 @@ use kangentic_shared_types::Number;
 
 use super::parts::{Parts, PictureBudget, Relationships, part_text, required_part};
 use super::xml::{Attributes, XmlEvent, walk, xml_events};
-use super::{ListItem, OfficeBlock, OfficeFileError, Run, list_level, merged_runs, runs_text, safe_href};
+use super::{
+    ListItem, OfficeBlock, OfficeFileError, Run, list_level, merged_runs, runs_text, safe_href,
+};
 
 const DOCUMENT: &str = "word/document.xml";
 const STYLES: &str = "word/styles.xml";
@@ -27,9 +29,12 @@ const SKIPPED: &[&str] = &[
 
 /// `<w:b/>` is on, and so is one with any value but these.
 fn toggle_on(attributes: &Attributes<'_>) -> bool {
-    attributes
-        .any("val")
-        .is_none_or(|value| !matches!(value.to_lowercase().as_str(), "0" | "false" | "off" | "none"))
+    attributes.any("val").is_none_or(|value| {
+        !matches!(
+            value.to_lowercase().as_str(),
+            "0" | "false" | "off" | "none"
+        )
+    })
 }
 
 fn heading_level(style_name: &str) -> Option<usize> {
@@ -186,7 +191,9 @@ impl Numbering {
                             .unwrap_or(f64::NAN);
                     }
                     "numFmt" if level >= 0.0 => {
-                        let formats = abstract_id.as_ref().and_then(|id| numbering.formats.get_mut(id));
+                        let formats = abstract_id
+                            .as_ref()
+                            .and_then(|id| numbering.formats.get_mut(id));
                         if let Some(formats) = formats {
                             let format = attributes.any("val").unwrap_or("bullet").to_owned();
                             formats.push((level, format));
@@ -311,7 +318,10 @@ impl Reader<'_, '_> {
                 .as_ref()
                 .and_then(|id| self.heading_levels.get(id));
             self.blocks.push(match level {
-                Some(level) => OfficeBlock::Heading { level: *level, runs },
+                Some(level) => OfficeBlock::Heading {
+                    level: *level,
+                    runs,
+                },
                 None => OfficeBlock::Paragraph {
                     runs,
                     list: self.list_of(&paragraph),
@@ -324,7 +334,9 @@ impl Reader<'_, '_> {
     }
 
     fn end_table(&mut self) {
-        let Some(table) = self.tables.pop() else { return };
+        let Some(table) = self.tables.pop() else {
+            return;
+        };
         if let Some(outer) = self.tables.last_mut().and_then(|outer| outer.cell.as_mut()) {
             for row in table.rows {
                 let cells: Vec<String> = row.into_iter().filter(|cell| !cell.is_empty()).collect();
@@ -379,7 +391,10 @@ impl Reader<'_, '_> {
             }
             "blip" | "imagedata" => {
                 let id = attributes.prefixed(if name == "blip" { "embed" } else { "id" });
-                let source = self.links.part(id).and_then(|part| self.pictures.keep(part));
+                let source = self
+                    .links
+                    .part(id)
+                    .and_then(|part| self.pictures.keep(part));
                 let in_cell = self.tables.last().is_some_and(|table| table.cell.is_some());
                 if let Some(source) = source
                     && !in_cell

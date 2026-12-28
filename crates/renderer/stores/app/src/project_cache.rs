@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use kangentic_shared_types::{
-    AppConfig, BacklogTask, BoardConfigGetShortcutsResultItem, BoardProfile, ColumnAutomation, Number,
-    Swimlane, Task,
+    AppConfig, BacklogTask, BoardConfigGetShortcutsResultItem, BoardProfile, ColumnAutomation,
+    Number, Swimlane, Task,
 };
 
 use crate::{Rows, Shared};

@@ -55,7 +55,10 @@ pub fn extract_tool(field: &str) -> String {
 /// # Errors
 /// When the path is empty.
 pub fn extract_tool_path(path_segments: &[&str]) -> Directive {
-    has(path_segments, "extractToolPath requires at least one segment")?;
+    has(
+        path_segments,
+        "extractToolPath requires at least one segment",
+    )?;
     Ok(encode("extractToolPath", &json!({ "path": path_segments })))
 }
 
@@ -64,7 +67,10 @@ pub fn extract_tool_path(path_segments: &[&str]) -> Directive {
 /// # Errors
 /// When one of the lists is empty.
 pub fn extract_detail_path(parents: &[&str], fields: &[&str]) -> Directive {
-    has(parents, "extractDetailPath requires at least one parent segment")?;
+    has(
+        parents,
+        "extractDetailPath requires at least one parent segment",
+    )?;
     has(fields, "extractDetailPath requires at least one field")?;
     let payload = json!({ "parents": parents, "fields": fields });
     Ok(encode("extractDetailPath", &payload))
@@ -81,8 +87,14 @@ pub fn capture_hook_context() -> String {
 /// # Errors
 /// When there is no field.
 pub fn capture_hook_context_fields(fields: &[&str]) -> Directive {
-    has(fields, "captureHookContextFields requires at least one field")?;
-    Ok(encode("captureHookContextFields", &json!({ "fields": fields })))
+    has(
+        fields,
+        "captureHookContextFields requires at least one field",
+    )?;
+    Ok(encode(
+        "captureHookContextFields",
+        &json!({ "fields": fields }),
+    ))
 }
 
 /// `extractToolId(fields, { nested })`
@@ -108,8 +120,15 @@ pub fn extract_subagent_id(fields: &[&str]) -> Directive {
 ///
 /// # Errors
 /// When there is no value that means plan mode.
-pub fn extract_plan_mode(field: &str, plan_values: &[&str], unless_field: Option<&str>) -> Directive {
-    has(plan_values, "extractPlanMode requires at least one plan value")?;
+pub fn extract_plan_mode(
+    field: &str,
+    plan_values: &[&str],
+    unless_field: Option<&str>,
+) -> Directive {
+    has(
+        plan_values,
+        "extractPlanMode requires at least one plan value",
+    )?;
     let payload = json!({ "field": field, "planValues": plan_values });
     let payload = with_options(payload, &[("unlessField", unless_field)]);
     Ok(encode("extractPlanMode", &payload))
@@ -177,7 +196,10 @@ pub struct ToolUrlsSpec {
 /// When it names no tool, or no place for the links.
 pub fn extract_tool_urls(spec: &ToolUrlsSpec) -> Directive {
     has(&spec.tools, "extractToolUrls requires at least one tool")?;
-    has(&spec.response_path, "extractToolUrls requires a response path")?;
+    has(
+        &spec.response_path,
+        "extractToolUrls requires a response path",
+    )?;
     Ok(encode("extractToolUrls", spec))
 }
 
@@ -302,7 +324,8 @@ pub fn append_background_hold(path: &[&str], expires_after_ms: f64) -> Directive
             "appendBackgroundHold requires a positive expiresAfterMs",
         ));
     }
-    let payload = json!({ "path": path, "holdId": BACKGROUND_HOLD_ID, "expiresAfterMs": expires_after_ms });
+    let payload =
+        json!({ "path": path, "holdId": BACKGROUND_HOLD_ID, "expiresAfterMs": expires_after_ms });
     Ok(encode("appendBackgroundHold", &payload))
 }
 
@@ -377,7 +400,12 @@ mod tests {
                 _ => Vec::new(),
             })
             .collect();
-        let list = |index: usize| lists[index - 1].iter().map(String::as_str).collect::<Vec<_>>();
+        let list = |index: usize| {
+            lists[index - 1]
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+        };
         let option = |index: usize, key: &str| -> Option<String> {
             Some(case.argument::<Value>(index).get(key)?.as_str()?.to_owned())
         };
@@ -390,7 +418,9 @@ mod tests {
             "captureHookContextFields" => capture_hook_context_fields(&list(1)),
             "extractToolId" => extract_tool_id(&list(1), option(2, "nested").as_deref()),
             "extractSubagentId" => extract_subagent_id(&list(1)),
-            "extractPlanMode" => extract_plan_mode(&text(1), &list(2), option(3, "unlessField").as_deref()),
+            "extractPlanMode" => {
+                extract_plan_mode(&text(1), &list(2), option(3, "unlessField").as_deref())
+            }
             "extractDetail" => extract_detail(
                 &list(1),
                 option(2, "nested").as_deref(),

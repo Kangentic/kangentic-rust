@@ -41,7 +41,10 @@ pub trait ClipboardEntry {
     fn types(&self) -> Vec<String>;
 
     /// `getType`: `None` for what is not a file of its own.
-    fn bytes<'a>(&'a self, content_type: &'a str) -> LocalBoxFuture<'a, Result<Option<Vec<u8>>, Failure>>;
+    fn bytes<'a>(
+        &'a self,
+        content_type: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<Vec<u8>>, Failure>>;
 }
 
 /// The clipboard of the system.
@@ -149,9 +152,9 @@ impl PastedImages {
             .and_then(|rest| rest.strip_suffix(".png"));
         let is_ours = middle.is_some_and(|middle| {
             !middle.is_empty()
-                && middle
-                    .chars()
-                    .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '-'))
+                && middle.chars().all(|character| {
+                    character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
+                })
         });
         let folder = self.platform.resolve(&[&self.folder]);
         is_ours && self.platform.resolve(&[path]) == self.platform.join(&[&folder, name])
@@ -172,11 +175,14 @@ impl PastedImages {
             let count = self.count.replace(self.count.get() + 1);
             let name = format!("{CLIPBOARD_TEMP_PREFIX}{now_ms}-{count}.png");
             let path = self.platform.join(&[&self.folder, &name]);
-            self.files.write(&path, &cap_clipboard_image(picture).to_png())?;
+            self.files
+                .write(&path, &cap_clipboard_image(picture).to_png())?;
             Ok(path)
         });
         written
-            .inspect_err(|error| tracing::error!("[clipboard] Failed to save pasted image: {error}"))
+            .inspect_err(|error| {
+                tracing::error!("[clipboard] Failed to save pasted image: {error}")
+            })
             .ok()
     }
 

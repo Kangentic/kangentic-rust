@@ -21,7 +21,9 @@ use tokio::time::Instant;
 use super::cli_target::{CliRunError, CliTarget, CliTargets, RunVariables, cli_path_for_target};
 use super::lines_of;
 use crate::files::Files;
-use crate::process::{Child, ChildEvent, CliStopMode, ExitStatus, NodeError, SpawnOptions, file_error};
+use crate::process::{
+    Child, ChildEvent, CliStopMode, ExitStatus, NodeError, SpawnOptions, file_error,
+};
 use crate::shared::child_env::child_process_env_over;
 use crate::shared::child_tree_stop::child_has_exited;
 use crate::text_decoder::Utf8Decoder;
@@ -163,7 +165,10 @@ pub fn parse_json_line(raw_line: &str) -> Option<Map<String, Value>> {
 
 /// `pickStringField(record, key)`: `None` for one that is blank.
 #[must_use]
-pub fn pick_string_field<'record>(record: &'record Map<String, Value>, key: &str) -> Option<&'record str> {
+pub fn pick_string_field<'record>(
+    record: &'record Map<String, Value>,
+    key: &str,
+) -> Option<&'record str> {
     let value = record.get(key)?.as_str()?;
     (!js::trim(value).is_empty()).then_some(value)
 }
@@ -172,14 +177,17 @@ pub fn pick_string_field<'record>(record: &'record Map<String, Value>, key: &str
 #[must_use]
 pub fn cli_runs_through_shell(cli_path: &str, platform: Platform) -> bool {
     let ending = cli_path.rsplit_once('.').map_or("", |(_, ending)| ending);
-    platform.is_windows() && (ending.eq_ignore_ascii_case("cmd") || ending.eq_ignore_ascii_case("bat"))
+    platform.is_windows()
+        && (ending.eq_ignore_ascii_case("cmd") || ending.eq_ignore_ascii_case("bat"))
 }
 
 /// `stderrExcerpt(stderr)`: the last line that names an error, or else the last three.
 #[must_use]
 pub fn stderr_excerpt(stderr: &str) -> String {
     static NAMES_AN_ERROR: LazyLock<Regex> = LazyLock::new(|| {
-        crate::pattern("(?i-u:error|denied|unauthori[sz]ed|forbidden|not (?:found|available)|limit)")
+        crate::pattern(
+            "(?i-u:error|denied|unauthori[sz]ed|forbidden|not (?:found|available)|limit)",
+        )
     });
     let lines: Vec<&str> = lines_of(stderr)
         .map(js::trim)
@@ -203,12 +211,15 @@ pub fn stderr_excerpt(stderr: &str) -> String {
 #[must_use]
 pub fn quote_for_cmd_shell(value: &str) -> String {
     static BEFORE_A_QUOTE: LazyLock<Regex> = LazyLock::new(|| crate::pattern(r#"(\\*)""#));
-    let needs_quotes = |character: char| "\"&<>|^()%".contains(character) || js::is_space(character);
+    let needs_quotes =
+        |character: char| "\"&<>|^()%".contains(character) || js::is_space(character);
     if !value.is_empty() && !value.contains(needs_quotes) {
         return value.to_owned();
     }
     let mut escaped = BEFORE_A_QUOTE
-        .replace_all(value, |found: &Captures<'_>| format!("{0}{0}\"\"", &found[1]))
+        .replace_all(value, |found: &Captures<'_>| {
+            format!("{0}{0}\"\"", &found[1])
+        })
         .into_owned();
     let last_slashes = escaped.len() - escaped.trim_end_matches('\\').len();
     escaped.push_str(&"\\".repeat(last_slashes));
@@ -386,7 +397,8 @@ impl CliRuns {
             }
             let goes_on = lock(&runs.live).get(number).is_some();
             let answer = if goes_on {
-                runs.print_resolved(options, defaults, None, Some(number)).await
+                runs.print_resolved(options, defaults, None, Some(number))
+                    .await
             } else {
                 // What a CLI answers that a signal ended before it printed anything.
                 Err(CliPrintError::Exited {
@@ -444,9 +456,16 @@ impl CliRuns {
         self.start_run(start, None)
     }
 
-    fn start_run(&self, start: &CliStart, number: Option<u64>) -> Result<OffMainChild, CliRunError> {
+    fn start_run(
+        &self,
+        start: &CliStart,
+        number: Option<u64>,
+    ) -> Result<OffMainChild, CliRunError> {
         let CliStart {
-            cli_path, args, env, ..
+            cli_path,
+            args,
+            env,
+            ..
         } = start;
         let own = self.targets.environment();
         let (command, args, shell, env) = if let Some(target) = &start.cli_target {
@@ -460,7 +479,10 @@ impl CliRuns {
             let overrides = overrides.map(|(name, value)| (name.as_str(), value.as_deref()));
             let env = child_process_env_over(&own, overrides);
             if cli_runs_through_shell(cli_path, self.platform) {
-                let quoted: Vec<String> = args.iter().map(|value| quote_for_cmd_shell(value)).collect();
+                let quoted: Vec<String> = args
+                    .iter()
+                    .map(|value| quote_for_cmd_shell(value))
+                    .collect();
                 let line = format!("{} {}", quote_cmd_executable(cli_path), quoted.join(" "));
                 (line, Vec::new(), true, env)
             } else {

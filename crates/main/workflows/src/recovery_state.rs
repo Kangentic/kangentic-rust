@@ -142,7 +142,9 @@ impl RecoveryStates {
     }
 
     pub fn set_held_move(&self, task_id: &str, held: HeldMove) {
-        self.held_moves.borrow_mut().insert(task_id.to_owned(), held);
+        self.held_moves
+            .borrow_mut()
+            .insert(task_id.to_owned(), held);
     }
 
     pub fn clear_held_move(&self, task_id: &str) {

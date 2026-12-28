@@ -18,10 +18,13 @@ use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::page::{ElementRef, use_element_ref};
 use kangentic_ui_hooks::panel_drag::{PanelCursor, PanelDrag, press_point, start_panel_drag};
 use kangentic_ui_hooks::reactive::{use_followed, use_store};
-use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
+use kangentic_ui_hooks::use_deferred_terminal_init::{
+    TerminalInitCallbacks, use_deferred_terminal_init,
+};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    BOT, INFO, LOADER_CIRCLE, MESSAGE_SQUARE, PANEL_LEFT_CLOSE, PANEL_LEFT_OPEN, PLAY, SEARCH, SETTINGS, X,
+    BOT, INFO, LOADER_CIRCLE, MESSAGE_SQUARE, PANEL_LEFT_CLOSE, PANEL_LEFT_OPEN, PLAY, SEARCH,
+    SETTINGS, X,
 };
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::workflows::summary_of;
@@ -48,8 +51,7 @@ const MAX_PANE_WIDTH: f64 = 960.0;
 pub const WORKFLOW_CANVAS_MIN_WIDTH: f64 = 400.0;
 const COLLAPSED_WIDTH: f64 = 36.0;
 
-const HEADER_BUTTON: &str =
-    "flex-shrink-0 rounded p-1 text-fg-faint transition-colors hover:bg-surface-hover hover:text-fg-tertiary";
+const HEADER_BUTTON: &str = "flex-shrink-0 rounded p-1 text-fg-faint transition-colors hover:bg-surface-hover hover:text-fg-tertiary";
 const BIG_BUTTON: &str = "flex items-center gap-2.5 rounded-lg border border-accent/40 bg-accent/20 px-6 py-3 text-base text-accent-fg transition-colors hover:bg-accent/30";
 
 /// The sessions whose note about a new conversation was closed.
@@ -280,7 +282,11 @@ pub fn WorkflowAgentPane(
     let collapsed = use_store(workflows.store(), |state| state.agent_pane_collapsed);
     let id = workflow_id.clone();
     let main_setup_needed = use_store(workflows.store(), move |state| {
-        state.agent_setup_needed.get(&id).copied().unwrap_or_default()
+        state
+            .agent_setup_needed
+            .get(&id)
+            .copied()
+            .unwrap_or_default()
     });
     let id = workflow_id.clone();
     let starts_on_request = use_store(workflows.store(), move |state| {
@@ -295,7 +301,8 @@ pub fn WorkflowAgentPane(
     });
     let has_setup_gap = use_store(configs.store(), |state| {
         let choice = workflow_agent_choice(state.config.workflows.as_ref());
-        state.agent_list_loaded && workflow_agent_setup_gap(state.agent_list.iter(), &choice).is_some()
+        state.agent_list_loaded
+            && workflow_agent_setup_gap(state.agent_list.iter(), &choice).is_some()
     });
     let agent_list_loaded = use_store(configs.store(), |state| state.agent_list_loaded);
     let settings_open = use_store(configs.store(), |state| state.settings_open);
@@ -307,18 +314,25 @@ pub fn WorkflowAgentPane(
     // The workflow whose agent was asked for. Not again until something changes that refused it.
     let opened_workflow = use_hook(|| Rc::new(Cell::new(None::<String>)));
     // The terminal inside asks for its size first.
-    use_effect_after_children((workflow_id.clone(), has_setup_gap, settings_open, refused), {
-        let (opened, workflows) = (opened_workflow.clone(), workflows.clone());
-        move |(workflow_id, has_setup_gap, settings_open, refused)| {
-            let before = opened.take();
-            if before.as_ref() == Some(workflow_id) || *has_setup_gap || *settings_open || *refused {
-                opened.set(before);
-                return;
+    use_effect_after_children(
+        (workflow_id.clone(), has_setup_gap, settings_open, refused),
+        {
+            let (opened, workflows) = (opened_workflow.clone(), workflows.clone());
+            move |(workflow_id, has_setup_gap, settings_open, refused)| {
+                let before = opened.take();
+                if before.as_ref() == Some(workflow_id)
+                    || *has_setup_gap
+                    || *settings_open
+                    || *refused
+                {
+                    opened.set(before);
+                    return;
+                }
+                opened.set(Some(workflow_id.clone()));
+                drop(workflows.open_agent(None));
             }
-            opened.set(Some(workflow_id.clone()));
-            drop(workflows.open_agent(None));
-        }
-    });
+        },
+    );
     use_effect_after_children((refused, settings_open, workflow_id.clone()), {
         let workflows = workflows.clone();
         move |(refused, settings_open, workflow_id)| {
@@ -338,7 +352,8 @@ pub fn WorkflowAgentPane(
     let live = running || queued;
     let setting_incomplete = has_setup_gap || main_setup_needed;
     let awaits_request = (listed.awaits_agent || starts_on_request) && session.is_none();
-    let held_for_settings = agent_list_loaded && settings_open && session.is_none() && !awaits_request;
+    let held_for_settings =
+        agent_list_loaded && settings_open && session.is_none() && !awaits_request;
     let show_setup = !live && (setting_incomplete || held_for_settings);
     let folded = awaits_request && unfolded_workflow_id.read().as_ref() != Some(&workflow_id);
     let working = running && is_active(activity);
@@ -831,7 +846,9 @@ fn html_of(pane: &ElementRef) -> Option<HtmlElement> {
 fn WorkflowAgentTerminal(session_id: String, shell: String, agent_name: Option<String>) -> Element {
     let app = use_workflows_app();
     let workflows = app.board.workflows.clone();
-    let settings = use_store(app.board.configs.store(), |state| state.config.terminal.clone());
+    let settings = use_store(app.board.configs.store(), |state| {
+        state.config.terminal.clone()
+    });
     let paste_image = use_store(app.board.configs.store(), {
         let agent_name = agent_name.clone();
         move |state| {

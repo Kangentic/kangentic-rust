@@ -31,7 +31,8 @@ pub fn qr_pixels(value: &str, width: u32) -> Result<Vec<Vec<bool>>, QrCodeError>
             is_inside.then(|| whole((position - margin) / scale))
         })
         .collect();
-    let is_dark = |(row, column): (u32, u32)| colors.get((row * modules + column) as usize) == Some(&true);
+    let is_dark =
+        |(row, column): (u32, u32)| colors.get((row * modules + column) as usize) == Some(&true);
     let pixel = |row: Option<u32>, column: Option<u32>| row.zip(column).is_some_and(is_dark);
     let row = |row: &Option<u32>| shown.iter().map(|column| pixel(*row, *column)).collect();
     Ok(shown.iter().map(row).collect())
@@ -83,7 +84,10 @@ fn data_url(rows: &[Vec<bool>]) -> Option<String> {
             file.extend(bits.to_be_bytes());
         }
     }
-    Some(format!("data:image/bmp;base64,{}", BASE64_STANDARD.encode(file)))
+    Some(format!(
+        "data:image/bmp;base64,{}",
+        BASE64_STANDARD.encode(file)
+    ))
 }
 
 #[component]

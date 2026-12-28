@@ -87,7 +87,11 @@ impl FontStyle {
         let mut sample = |look: &Node, character: char| -> Result<(), Error> {
             look.add(&Node::new("br", "")?)?;
             let span = Node::new("span", "")?;
-            let shown = if character == ' ' { '\u{a0}' } else { character };
+            let shown = if character == ' ' {
+                '\u{a0}'
+            } else {
+                character
+            };
             let text: String = std::iter::repeat_n(shown, REPEATED).collect();
             span.element.set_text_content(Some(&text));
             look.add(&span)?;

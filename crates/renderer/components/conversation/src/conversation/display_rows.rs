@@ -57,7 +57,10 @@ impl RowResults {
     fn are_same(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
             || (self.0.len() == other.0.len()
-                && self.0.iter().all(|(id, entry)| other.0.get(id) == Some(entry)))
+                && self
+                    .0
+                    .iter()
+                    .all(|(id, entry)| other.0.get(id) == Some(entry)))
     }
 }
 
@@ -66,7 +69,9 @@ impl RowResults {
 pub fn result_of(entry: &Entry) -> Option<ToolResultForUse<'_>> {
     let entry: &TranscriptEntry = entry;
     let entries = std::slice::from_ref(entry);
-    build_results_by_use_id(entries).pop().map(|(_, result)| result)
+    build_results_by_use_id(entries)
+        .pop()
+        .map(|(_, result)| result)
 }
 
 /// One row: a turn with the results of its tool calls.
@@ -86,7 +91,12 @@ pub struct DisplayRow {
 }
 
 impl DisplayRow {
-    fn new(entry: Entry, results: RowResults, signature: String, input_lengths: Rc<[usize]>) -> Self {
+    fn new(
+        entry: Entry,
+        results: RowResults,
+        signature: String,
+        input_lengths: Rc<[usize]>,
+    ) -> Self {
         Self {
             uuid: entry.uuid().to_owned(),
             estimated_height: estimate_row_height(&entry),
@@ -131,7 +141,8 @@ pub fn is_slash_command_row(entry: &TranscriptEntry) -> bool {
     let Some(name) = js::trim(text).strip_prefix('/') else {
         return false;
     };
-    let is_word = |character: &char| character.is_ascii_alphanumeric() || matches!(character, '_' | '-');
+    let is_word =
+        |character: &char| character.is_ascii_alphanumeric() || matches!(character, '_' | '-');
     let after = name.chars().find(|character| !is_word(character));
     name.starts_with(|first: char| first.is_ascii_alphabetic())
         && after.is_none_or(|character| js::trim(character.encode_utf8(&mut [0; 4])).is_empty())
@@ -275,11 +286,15 @@ fn build_search_index(entry: &TranscriptEntry, results: &RowResults) -> SearchIn
         TranscriptEntry::Assistant { uuid, blocks, .. } => {
             for (index, block) in blocks.iter().enumerate() {
                 match block {
-                    TranscriptBlock::Text { text } => builder.append(&strip_ansi_escapes(text), None),
+                    TranscriptBlock::Text { text } => {
+                        builder.append(&strip_ansi_escapes(text), None)
+                    }
                     TranscriptBlock::Thinking { text } => {
                         builder.append(&strip_ansi_escapes(text), Some(&thinking_key(uuid, index)));
                     }
-                    TranscriptBlock::ToolUse { id, name, input, .. } => {
+                    TranscriptBlock::ToolUse {
+                        id, name, input, ..
+                    } => {
                         builder.append(name, Some(id));
                         builder.append(&tool_input_text(input), Some(id));
                         if let Some(result) = results.get(id) {
@@ -307,7 +322,11 @@ pub fn thinking_key(uuid: &str, block_index: usize) -> String {
     format!("{uuid}:think:{block_index}")
 }
 
-fn compute_signature(entry: &TranscriptEntry, results: &RowResults, input_lengths: &[usize]) -> String {
+fn compute_signature(
+    entry: &TranscriptEntry,
+    results: &RowResults,
+    input_lengths: &[usize],
+) -> String {
     let flag = |is_on: bool| if is_on { "1" } else { "0" };
     let time = Number::new(entry.ts());
     match entry {
@@ -377,7 +396,9 @@ fn compute_signature(entry: &TranscriptEntry, results: &RowResults, input_length
 /// The id of the call an entry answers.
 fn answered_call(entry: &TranscriptEntry) -> Option<&str> {
     match entry {
-        TranscriptEntry::ToolResult { tool_use_id, .. } if !tool_use_id.is_empty() => Some(tool_use_id),
+        TranscriptEntry::ToolResult { tool_use_id, .. } if !tool_use_id.is_empty() => {
+            Some(tool_use_id)
+        }
         _ => None,
     }
 }
@@ -400,7 +421,10 @@ fn calls_of(entry: &TranscriptEntry) -> impl Iterator<Item = &str> {
 /// As in the original, a turn that only looks the same keeps its old row, with the old entry in it.
 #[must_use]
 pub fn reconcile_display_rows(previous: &DisplayRows, entries: &[Entry]) -> DisplayRows {
-    let previous_by_uuid: HashMap<&str, &Row> = previous.iter().map(|row| (row.uuid.as_str(), row)).collect();
+    let previous_by_uuid: HashMap<&str, &Row> = previous
+        .iter()
+        .map(|row| (row.uuid.as_str(), row))
+        .collect();
     let results_by_use_id: HashMap<&str, &Entry> = entries
         .iter()
         .filter_map(|entry| Some((answered_call(entry)?, entry)))
@@ -413,20 +437,27 @@ pub fn reconcile_display_rows(previous: &DisplayRows, entries: &[Entry]) -> Disp
             continue;
         }
         let known = previous_by_uuid.get(entry.uuid()).copied();
-        let results =
-            calls_of(entry).filter_map(|id| Some((id.to_owned(), (*results_by_use_id.get(id)?).clone())));
+        let results = calls_of(entry)
+            .filter_map(|id| Some((id.to_owned(), (*results_by_use_id.get(id)?).clone())));
         let results = RowResults(Rc::new(results.collect()));
         let same_entry = known.filter(|row| row.entry == *entry);
         if let Some(row) = same_entry.filter(|row| row.results.are_same(&results)) {
             rows.push(row.clone());
             continue;
         }
-        let input_lengths =
-            same_entry.map_or_else(|| tool_input_lengths(entry), |row| Rc::clone(&row.input_lengths));
+        let input_lengths = same_entry.map_or_else(
+            || tool_input_lengths(entry),
+            |row| Rc::clone(&row.input_lengths),
+        );
         let signature = compute_signature(entry, &results, &input_lengths);
         rows.push(match known.filter(|row| row.signature == signature) {
             Some(row) => row.clone(),
-            None => Shared::new(DisplayRow::new(entry.clone(), results, signature, input_lengths)),
+            None => Shared::new(DisplayRow::new(
+                entry.clone(),
+                results,
+                signature,
+                input_lengths,
+            )),
         });
     }
     if rows == **previous {

@@ -9,7 +9,8 @@ use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_common::swimlane_icons::ShortcutGlyph;
 use kangentic_ui_kit::icon::{
-    CIRCLE_STOP, FOLDER_OPEN, GIT_BRANCH, GIT_COMPARE, GLOBE, PENCIL, SEARCH, SQUARE_CHEVRON_RIGHT, TERMINAL,
+    CIRCLE_STOP, FOLDER_OPEN, GIT_BRANCH, GIT_COMPARE, GLOBE, PENCIL, SEARCH, SQUARE_CHEVRON_RIGHT,
+    TERMINAL,
 };
 use kangentic_ui_kit::{Icon, IconData};
 
@@ -91,8 +92,14 @@ pub fn CommandTerminalMenuItems(
 ) -> Element {
     let page = use_command_terminal_page();
     let test_id = |name: &str| format!("{test_id_prefix}-{name}");
-    let has_project = actions.project_path.as_ref().is_some_and(|path| !path.is_empty());
-    let prompt_session_id = actions.prompt_session_id.clone().filter(|id| !id.is_empty());
+    let has_project = actions
+        .project_path
+        .as_ref()
+        .is_some_and(|path| !path.is_empty());
+    let prompt_session_id = actions
+        .prompt_session_id
+        .clone()
+        .filter(|id| !id.is_empty());
     let names = actions
         .shortcuts
         .iter()

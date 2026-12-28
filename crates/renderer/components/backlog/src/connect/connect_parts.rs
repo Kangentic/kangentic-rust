@@ -6,7 +6,9 @@ use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page;
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{ARROW_LEFT, CHEVRON_RIGHT, EXTERNAL_LINK, EYE, EYE_OFF, LOADER_CIRCLE};
+use kangentic_ui_kit::icon::{
+    ARROW_LEFT, CHEVRON_RIGHT, EXTERNAL_LINK, EYE, EYE_OFF, LOADER_CIRCLE,
+};
 use kangentic_ui_kit::link::use_core;
 
 use crate::asking::ask_or_report;
@@ -24,7 +26,10 @@ pub struct ConnectChoice {
 }
 
 #[component]
-pub fn ConnectChoices(choices: Vec<ConnectChoice>, onchoose: EventHandler<&'static str>) -> Element {
+pub fn ConnectChoices(
+    choices: Vec<ConnectChoice>,
+    onchoose: EventHandler<&'static str>,
+) -> Element {
     rsx! {
         div { class: "flex flex-col gap-2.5",
             for choice in choices {
@@ -86,7 +91,13 @@ pub fn ConnectOpenLink(
     let (core, outside) = (use_core(), use_outside());
     let open = move |_| {
         let message = OpenExternal { url: href.clone() };
-        ask_or_report(&core, &outside, message, "board-connect", "open-settings-link");
+        ask_or_report(
+            &core,
+            &outside,
+            message,
+            "board-connect",
+            "open-settings-link",
+        );
     };
     rsx! {
         button {

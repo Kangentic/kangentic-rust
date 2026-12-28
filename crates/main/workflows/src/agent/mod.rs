@@ -118,7 +118,9 @@ const fn status(session: Option<Session>) -> WorkflowAgentStatus {
     }
 }
 
-fn answer(status: Result<WorkflowAgentStatus>) -> LocalBoxFuture<'static, Result<WorkflowAgentStatus>> {
+fn answer(
+    status: Result<WorkflowAgentStatus>,
+) -> LocalBoxFuture<'static, Result<WorkflowAgentStatus>> {
     std::future::ready(status).boxed_local()
 }
 
@@ -129,7 +131,9 @@ impl Workflows {
         let session = self.agent_session(workflow_id)?;
         let state = match session.status {
             SessionStatus::Suspended => WorkflowAgentSummaryState::Paused,
-            SessionStatus::Running if self.is_agent_active(&session.id) => WorkflowAgentSummaryState::Active,
+            SessionStatus::Running if self.is_agent_active(&session.id) => {
+                WorkflowAgentSummaryState::Active
+            }
             SessionStatus::Running => WorkflowAgentSummaryState::Idle,
             _ => return None,
         };
@@ -200,8 +204,9 @@ impl Workflows {
             }
             Ok(false) => {}
         }
-        self.agent
-            .with(workflow_id, |remembered| remembered.is_paused_by_user = false);
+        self.agent.with(workflow_id, |remembered| {
+            remembered.is_paused_by_user = false
+        });
         self.start_agent_once(StartRequest::new(home_project_id, workflow_id, grid))
     }
 
@@ -229,10 +234,13 @@ impl Workflows {
         workflow_id: &str,
         grid: AgentGrid,
     ) -> LocalBoxFuture<'static, Result<WorkflowAgentStatus>> {
-        self.agent
-            .with(workflow_id, |remembered| remembered.is_paused_by_user = false);
+        self.agent.with(workflow_id, |remembered| {
+            remembered.is_paused_by_user = false
+        });
         let existing = self.agent_session(workflow_id);
-        if let Some(existing) = existing.filter(|session| session.status != SessionStatus::Suspended) {
+        if let Some(existing) =
+            existing.filter(|session| session.status != SessionStatus::Suspended)
+        {
             return answer(Ok(status(Some(existing))));
         }
         self.start_agent_once(StartRequest::new(home_project_id, workflow_id, grid))
@@ -243,10 +251,12 @@ impl Workflows {
     /// # Errors
     /// When its session cannot be suspended.
     pub async fn pause_agent(&self, workflow_id: &str) -> Result<()> {
-        self.agent
-            .with(workflow_id, |remembered| remembered.is_paused_by_user = true);
+        self.agent.with(workflow_id, |remembered| {
+            remembered.is_paused_by_user = true
+        });
         let session = self.agent_session(workflow_id);
-        let Some(session) = session.filter(|session| session.status != SessionStatus::Suspended) else {
+        let Some(session) = session.filter(|session| session.status != SessionStatus::Suspended)
+        else {
             return Ok(());
         };
         self.capture_spend(&session);
@@ -260,8 +270,9 @@ impl Workflows {
             let _ = opening.await;
         }
         let mut sessions = self.app.sessions.list();
-        sessions
-            .retain(|session| session.workflow_id.as_ref().and_then(Option::as_deref) == Some(workflow_id));
+        sessions.retain(|session| {
+            session.workflow_id.as_ref().and_then(Option::as_deref) == Some(workflow_id)
+        });
         self.agent.remembered.borrow_mut().remove(workflow_id);
         let mut exits = Vec::new();
         for session in &sessions {
@@ -291,15 +302,21 @@ impl Workflows {
     /// `endWorkflowAgentsOfProject`: those that start too.
     pub async fn end_agents_of_project(&self, project_id: &str) {
         let sessions = self.app.sessions.list();
-        let in_project = sessions.iter().filter(|session| session.project_id == project_id);
-        let mut workflow_ids: IndexSet<String> =
-            in_project.filter_map(workflow_of).map(str::to_owned).collect();
+        let in_project = sessions
+            .iter()
+            .filter(|session| session.project_id == project_id);
+        let mut workflow_ids: IndexSet<String> = in_project
+            .filter_map(workflow_of)
+            .map(str::to_owned)
+            .collect();
         for (workflow_id, opening) in self.agent.openings.borrow().iter() {
             if opening.home_project_id == project_id {
                 workflow_ids.insert(workflow_id.clone());
             }
         }
-        let ends = workflow_ids.iter().map(|workflow_id| self.end_agent(workflow_id));
+        let ends = workflow_ids
+            .iter()
+            .map(|workflow_id| self.end_agent(workflow_id));
         join_all(ends).await;
     }
 
@@ -310,7 +327,11 @@ impl Workflows {
     }
 
     /// The id of the conversation the workflow's row has.
-    fn recorded_conversation_id(&self, home_project_id: &str, workflow_id: &str) -> Result<Option<String>> {
+    fn recorded_conversation_id(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Result<Option<String>> {
         let Some(database) = self.existing_database(home_project_id)? else {
             return Ok(None);
         };

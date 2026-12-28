@@ -26,10 +26,15 @@ pub(super) struct Resizing {
 impl State {
     pub(super) fn listen_to_resizes(&mut self) -> Result<(), Error> {
         let window = window()?;
-        self.listen(&window, "resize", Order::Usual, |state, _: &web_sys::Event| {
-            state.resizing.window_changes += 1;
-            state.end_resizing_later()
-        })?;
+        self.listen(
+            &window,
+            "resize",
+            Order::Usual,
+            |state, _: &web_sys::Event| {
+                state.resizing.window_changes += 1;
+                state.end_resizing_later()
+            },
+        )?;
         for name in ["mousedown", "touchstart"] {
             self.listen(&window, name, Order::First, |state, _: &web_sys::Event| {
                 state.resizing.is_down = true;

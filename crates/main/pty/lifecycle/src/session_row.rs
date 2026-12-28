@@ -6,8 +6,9 @@ use indexmap::IndexMap;
 use kangentic_agent_launch::hooks::HookNodeState;
 use kangentic_shared_types::{
     AgentAccountKind, ExitSequenceStep, LaunchStartPath, Number, OpeningPromptDelivery, OrUnknown,
-    PermissionMode, ResumeEvidenceSummary, Secret, SessionIdCreationOutcome, SessionStatus, ShellPaneOwner,
-    SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartBlockedReason, StoredCliTarget,
+    PermissionMode, ResumeEvidenceSummary, Secret, SessionIdCreationOutcome, SessionStatus,
+    ShellPaneOwner, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartBlockedReason,
+    StoredCliTarget,
 };
 use serde::Serialize;
 
@@ -56,7 +57,11 @@ pub struct NewSession {
 
 /// How the start went.
 #[derive(Serialize)]
-#[serde(tag = "status", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "status",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum NewSessionState {
     Running(Box<RunningSession>),
     /// There is no terminal, and its exit code is -1.

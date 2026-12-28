@@ -12,14 +12,15 @@ use kangentic_agent_common::SharedAnswer;
 use kangentic_agent_common::files::{is_not_a_directory, is_not_found};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
-    HostCommandRequest, HostCommandResult, HostFileWrite, HostInfo, HostProgramInfo, HostWriteResult,
-    PathPresence, ReadFileResult, is_host_not_a_directory_error,
+    HostCommandRequest, HostCommandResult, HostFileWrite, HostInfo, HostProgramInfo,
+    HostWriteResult, PathPresence, ReadFileResult, is_host_not_a_directory_error,
 };
 use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_types::{
     Number, Project, ProjectCreateInput, ProjectFolderLeft, ProjectRemote, SshClearHostDataResult,
-    SshClientStatus, SshConfigHost, SshDirectoryListing, SshHost, SshHostAddInput, SshHostConnectionState,
-    SshHostKeyProbe, SshHostProgram, SshHostStatus, SshHostUpdateInput, SshRemoteFolderProbe, SshSignIn,
+    SshClientStatus, SshConfigHost, SshDirectoryListing, SshHost, SshHostAddInput,
+    SshHostConnectionState, SshHostKeyProbe, SshHostProgram, SshHostStatus, SshHostUpdateInput,
+    SshRemoteFolderProbe, SshSignIn,
 };
 
 use crate::disk::Disk;
@@ -66,8 +67,16 @@ pub trait AdminHosting: Send + Sync {
     fn program_info(&self, host_id: &str) -> Later<Result<HostProgramInfo>>;
     fn path_presence(&self, host_id: &str, paths: Vec<String>) -> Later<Result<Vec<PathPresence>>>;
     fn read_file(&self, host_id: &str, path: &str) -> Later<Result<ReadFileResult>>;
-    fn write_files(&self, host_id: &str, files: Vec<HostFileWrite>) -> Later<Result<HostWriteResult>>;
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>>;
+    fn write_files(
+        &self,
+        host_id: &str,
+        files: Vec<HostFileWrite>,
+    ) -> Later<Result<HostWriteResult>>;
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>>;
     fn disconnect(&self, host_id: &str) -> Later<Result<()>>;
     /// Ends once the host is connected, or its status says why it is not.
     fn connect_host(&self, host_id: &str) -> Later<()>;
@@ -308,11 +317,17 @@ impl SshHostAdmin {
         };
         let mut created_key = None;
         let signed_in = self
-            .apply_sign_in(&host.id, &input.destination, &input.sign_in, &mut created_key)
+            .apply_sign_in(
+                &host.id,
+                &input.destination,
+                &input.sign_in,
+                &mut created_key,
+            )
             .await;
         if let Err(error) = signed_in {
             if let Some(key_path) = created_key {
-                self.take_key_off_host(&input.destination, &key_path, name).await;
+                self.take_key_off_host(&input.destination, &key_path, name)
+                    .await;
             }
             // Kept bug: when the row cannot be taken back, that error is shown and the first one is lost.
             if is_restored {
@@ -342,7 +357,11 @@ impl SshHostAdmin {
     /// # Errors
     /// When the input is no use, terminals still run there, or the host cannot be signed in to. Then the host
     /// is as it was.
-    pub async fn update_host(&self, host_id: &str, input: &SshHostUpdateInput) -> Result<SshHostStatus> {
+    pub async fn update_host(
+        &self,
+        host_id: &str,
+        input: &SshHostUpdateInput,
+    ) -> Result<SshHostStatus> {
         let SshHostAdminDeps {
             rows,
             hosting,
@@ -402,7 +421,10 @@ impl SshHostAdmin {
                 setup.trust_host_key(destination, fingerprint).await?;
             }
             let change = match &input.sign_in {
-                Some(sign_in) => Some(self.begin_sign_in_change(&host, destination, sign_in).await?),
+                Some(sign_in) => Some(
+                    self.begin_sign_in_change(&host, destination, sign_in)
+                        .await?,
+                ),
                 None => None,
             };
             if let Err(error) = self.prove_sign_in(host_id, destination).await {
@@ -454,7 +476,11 @@ impl SshHostAdmin {
     pub async fn probe_changed_host_key(&self, host_id: &str) -> Result<SshHostKeyProbe> {
         let host = self.require_host(host_id)?;
         let probe = self.deps.setup.probe_host_key(&host.destination).await?;
-        let previous = self.deps.setup.read_recorded_fingerprint(&host.destination).await;
+        let previous = self
+            .deps
+            .setup
+            .read_recorded_fingerprint(&host.destination)
+            .await;
         Ok(shown_key(probe, Some(previous)))
     }
 
@@ -462,7 +488,11 @@ impl SshHostAdmin {
     ///
     /// # Errors
     /// When the host is not set up, or shows another key than the user saw.
-    pub async fn trust_new_host_key(&self, host_id: &str, shown_fingerprint: &str) -> Result<SshHostStatus> {
+    pub async fn trust_new_host_key(
+        &self,
+        host_id: &str,
+        shown_fingerprint: &str,
+    ) -> Result<SshHostStatus> {
         let host = self.require_host(host_id)?;
         self.deps
             .setup
@@ -522,7 +552,10 @@ impl SshHostAdmin {
             match projects.remove_project(&project).await {
                 Ok(remove_folder) => removals.push((remove_folder, project.path)),
                 Err(error) => {
-                    log(&format!("[remote] could not clear {}: {error}", project.name));
+                    log(&format!(
+                        "[remote] could not clear {}: {error}",
+                        project.name
+                    ));
                     failed.push(format!("{}: {error}", project.name));
                     first_failure.get_or_insert(error);
                 }
@@ -558,7 +591,10 @@ impl SshHostAdmin {
             .iter()
             .map(|left| format!("{} is still on disk", left.path));
         failed.extend(still_there);
-        Err(HostError::new(format!("Could not clear {}", failed.join("; "))).with_cause(first_failure))
+        Err(
+            HostError::new(format!("Could not clear {}", failed.join("; ")))
+                .with_cause(first_failure),
+        )
     }
 
     /// Deletes the folder on this computer that stands for a project on a host, and gives it when it stayed.
@@ -612,7 +648,10 @@ fn find_at(hosts: Vec<SshHost>, address: &str) -> Option<SshHost> {
 }
 
 fn already_added(destination: &str, host: &SshHost) -> HostError {
-    HostError::refusal(format!("{destination} is already added as \"{}\".", host.name))
+    HostError::refusal(format!(
+        "{destination} is already added as \"{}\".",
+        host.name
+    ))
 }
 
 fn being_added(destination: &str) -> HostError {

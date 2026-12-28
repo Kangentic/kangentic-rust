@@ -5,8 +5,8 @@
 use kangentic_database::write_transaction;
 use kangentic_retrieval_index::connection::IndexError;
 use kangentic_shared_types::{
-    ConversationTurnUsageRecord, Number, SubagentUsageTotals, TaskFanOut, TranscriptBlock, TranscriptEntry,
-    TranscriptTurnUsage,
+    ConversationTurnUsageRecord, Number, SubagentUsageTotals, TaskFanOut, TranscriptBlock,
+    TranscriptEntry, TranscriptTurnUsage,
 };
 use kangentic_usage_stats::GroupedTurnUsageRow;
 use rusqlite::types::{Value, ValueRef};
@@ -86,7 +86,10 @@ pub fn turn_usage_records(entries: &[TranscriptEntry]) -> Vec<TurnUsageInput> {
 
 /// The calls of the tools that start a subagent.
 #[must_use]
-pub fn turn_spawn_links(entries: &[TranscriptEntry], spawn_tool_names: &[&str]) -> Vec<SubagentSpawnLink> {
+pub fn turn_spawn_links(
+    entries: &[TranscriptEntry],
+    spawn_tool_names: &[&str],
+) -> Vec<SubagentSpawnLink> {
     let calls = entries.iter().flat_map(|entry| {
         let (turn_uuid, blocks) = match entry {
             TranscriptEntry::Assistant { uuid, blocks, .. } => (uuid.as_str(), blocks.as_slice()),
@@ -109,7 +112,10 @@ pub fn turn_spawn_links(entries: &[TranscriptEntry], spawn_tool_names: &[&str]) 
 }
 
 fn number(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<Number>> {
-    #[expect(clippy::cast_precision_loss, reason = "a JavaScript number is one as well")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a JavaScript number is one as well"
+    )]
     Ok(match row.get_ref(column)? {
         ValueRef::Integer(value) => Some(Number::new(value as f64)),
         ValueRef::Real(value) => Some(Number::new(value)),
@@ -195,7 +201,11 @@ impl<'connection> ConversationUsageStore<'connection> {
 
     /// # Errors
     /// When the database cannot be written.
-    pub fn record_spawn_links(&self, links: &[SubagentSpawnLink], now: &str) -> Result<(), IndexError> {
+    pub fn record_spawn_links(
+        &self,
+        links: &[SubagentSpawnLink],
+        now: &str,
+    ) -> Result<(), IndexError> {
         for batch in links.chunks(TURNS_PER_TRANSACTION) {
             write_transaction(self.0, |connection| {
                 let mut upsert = connection.prepare_cached(
@@ -229,7 +239,10 @@ impl<'connection> ConversationUsageStore<'connection> {
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn for_session(&self, session_id: &str) -> Result<Vec<ConversationTurnUsageRecord>, IndexError> {
+    pub fn for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<ConversationTurnUsageRecord>, IndexError> {
         let sql = "SELECT * FROM conversation_turn_usage
                    WHERE session_id = ? AND subagent_id IS NULL ORDER BY ts ASC";
         self.rows(sql, vec![session_id.to_owned().into()], to_record)
@@ -239,7 +252,10 @@ impl<'connection> ConversationUsageStore<'connection> {
     ///
     /// # Errors
     /// When the database does not answer.
-    pub fn for_turns(&self, turn_uuids: &[String]) -> Result<Vec<ConversationTurnUsageRecord>, IndexError> {
+    pub fn for_turns(
+        &self,
+        turn_uuids: &[String],
+    ) -> Result<Vec<ConversationTurnUsageRecord>, IndexError> {
         if turn_uuids.is_empty() {
             return Ok(Vec::new());
         }

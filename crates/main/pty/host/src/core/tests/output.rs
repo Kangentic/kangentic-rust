@@ -97,7 +97,8 @@ async fn output_goes_to_the_windows_that_show_it_and_to_the_app_while_it_is_tapp
             .await;
         rig.feed(&terminal, "tapped").await;
         flush().await;
-        let tapped = json!({ "type": "tap", "sessionId": "session-1", "data": "tapped", "endOffset": 22 });
+        let tapped =
+            json!({ "type": "tap", "sessionId": "session-1", "data": "tapped", "endOffset": 22 });
         assert_eq!(rig.of("tap"), [tapped]);
         assert_eq!(rig.of("data").len(), 1);
     })
@@ -127,7 +128,8 @@ async fn what_the_status_records_say_is_told_when_it_changes_and_never_as_teleme
         *told.borrow_mut() = facts(working.clone());
         rig.feed(&terminal, "third chunk").await;
         rig.feed(&terminal, "fourth chunk").await;
-        let status = |facts| json!({ "type": "programStatus", "sessionId": "session-1", "facts": facts });
+        let status =
+            |facts| json!({ "type": "programStatus", "sessionId": "session-1", "facts": facts });
         assert_eq!(rig.of("programStatus"), [status(nothing), status(working)]);
         assert_eq!(rig.of("streamTelemetry"), [Value::Null; 0]);
         rig.feed(&terminal, "usage").await;
@@ -189,7 +191,9 @@ async fn an_answer_to_input_is_shown_at_once_and_only_for_the_session_that_was_t
     on_local_set(async {
         let rig = rig();
         let first = rig.spawn(json!({})).await;
-        let second = rig.spawn(json!({ "ptyId": 2, "sessionId": "session-2" })).await;
+        let second = rig
+            .spawn(json!({ "ptyId": 2, "sessionId": "session-2" }))
+            .await;
         let raw = rig.spawn_raw(json!({})).await;
         rig.show(&["session-1", "session-2"]).await;
         rig.feed(&first, "\x1b[?1049h").await;
@@ -207,7 +211,8 @@ async fn an_answer_to_input_is_shown_at_once_and_only_for_the_session_that_was_t
         first.print("nobody typed here");
         second.print("the answer to the key");
         after(1).await;
-        let answer = json!({ "type": "data", "sessionId": "session-2", "data": "the answer to the key" });
+        let answer =
+            json!({ "type": "data", "sessionId": "session-2", "data": "the answer to the key" });
         assert_eq!(rig.of("data"), [answer]);
         flush().await;
         assert_eq!(rig.of("data")[1]["sessionId"], "session-1");
@@ -246,7 +251,8 @@ async fn a_removed_session_tells_nothing_though_its_terminal_still_runs() {
         let rig = rig_of(Agent::default(), 250);
         let terminal = rig.spawn(json!({})).await;
         rig.feed(&terminal, "before").await;
-        rig.feed(&terminal, "counted for the end of the window").await;
+        rig.feed(&terminal, "counted for the end of the window")
+            .await;
         rig.command(json!({ "type": "removeSession", "sessionId": "session-1" }))
             .await;
         rig.feed(&terminal, "after").await;
@@ -321,13 +327,16 @@ async fn the_agents_own_session_id_is_looked_for_until_it_is_known() {
         let terminal = rig.spawn(json!({ "agentName": "fake" })).await;
         rig.feed(&terminal, "id=first-id\n").await;
         rig.feed(&terminal, "id=second-id\n").await;
-        let found = json!({ "type": "agentSessionId", "sessionId": "session-1", "capturedId": "first-id" });
+        let found =
+            json!({ "type": "agentSessionId", "sessionId": "session-1", "capturedId": "first-id" });
         assert_eq!(rig.of("agentSessionId"), [found]);
 
         let known = rig_of(prints_id(), 0);
         let terminal = known.spawn(json!({ "agentSessionIdKnown": true })).await;
         known.feed(&terminal, "id=first-id\n").await;
-        let other = known.spawn(json!({ "ptyId": 2, "sessionId": "session-2" })).await;
+        let other = known
+            .spawn(json!({ "ptyId": 2, "sessionId": "session-2" }))
+            .await;
         known
             .command(json!({ "type": "setAgentSessionIdKnown", "sessionId": "session-2" }))
             .await;
@@ -376,7 +385,12 @@ async fn a_seed_frame_says_what_output_it_covers() {
         let terminal = rig.spawn(json!({})).await;
         rig.feed(&terminal, "hello ").await;
         rig.feed(&terminal, "world").await;
-        let ask = |changes| merged(json!({ "sessionId": "session-1", "settle": false }), changes);
+        let ask = |changes| {
+            merged(
+                json!({ "sessionId": "session-1", "settle": false }),
+                changes,
+            )
+        };
         let seed = rig.answer("getSeedFrame", ask(json!({}))).await;
         assert_eq!(seed["barrierOffset"], 11);
         assert!(text(&seed["frame"]).contains("hello world"));
@@ -390,7 +404,9 @@ async fn a_seed_frame_says_what_output_it_covers() {
             .answer("getSeedFrame", ask(json!({ "scrollbackLines": 0 })))
             .await;
         let alone = text(&alone["frame"]);
-        assert!(!alone.contains("row-070") && alone.contains("row-071") && alone.contains("row-100"));
+        assert!(
+            !alone.contains("row-070") && alone.contains("row-071") && alone.contains("row-100")
+        );
     })
     .await;
 }
@@ -403,8 +419,10 @@ async fn a_seed_frame_can_wait_for_the_program_to_redraw_after_a_resize() {
         let old_frame = "\x1b[?1049h\x1b[2Jold frame at 120 cols";
         rig.feed(&terminal, old_frame).await;
         after(15).await;
-        rig.command(json!({ "type": "resizeBuffer", "sessionId": "session-1", "cols": 190, "rows": 30 }))
-            .await;
+        rig.command(
+            json!({ "type": "resizeBuffer", "sessionId": "session-1", "cols": 190, "rows": 30 }),
+        )
+        .await;
         let seed = rig.handle.handle_request(
             "getSeedFrame",
             json!({ "sessionId": "session-1", "settle": true }),

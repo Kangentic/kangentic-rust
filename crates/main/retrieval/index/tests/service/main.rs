@@ -2,7 +2,10 @@
 //! cases are those of the original's `retrieval-service-*.test.ts`, `retrieval-summary-recording.test.ts` and
 //! `error-reporting-retrieval-service-behavior.test.ts`.
 
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod fakes;
 #[path = "../common/folders.rs"]

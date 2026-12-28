@@ -34,7 +34,9 @@ pub(crate) fn motion_reduced() -> bool {
     let Some(window) = page::window() else {
         return false;
     };
-    let root = window.document().and_then(|document| document.document_element());
+    let root = window
+        .document()
+        .and_then(|document| document.document_element());
     let Some(root) = root else {
         return false;
     };

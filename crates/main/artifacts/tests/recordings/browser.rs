@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use kangentic_artifacts::browser::{DriverFiles, PageFrames};
 use kangentic_artifacts::live_page::PageFiles;
 use kangentic_browser_cdp::{
-    CommandError, DevTools, EventListener, FrameOptions, FrameReply, Host, Page, Reply, Subscription,
-    Surface, WindowState,
+    CommandError, DevTools, EventListener, FrameOptions, FrameReply, Host, Page, Reply,
+    Subscription, Surface, WindowState,
 };
 use serde_json::{Value, json};
 
@@ -76,7 +76,9 @@ impl Page for ScriptedPage {
 /// A page with one frame in a process of its own.
 fn with_one_frame(is_there: bool) -> Arc<ScriptedPage> {
     ScriptedPage::new(move |session, method, _| match method {
-        "Runtime.evaluate" if session == "own" => Ok(json!({ "result": { "value": "in the frame" } })),
+        "Runtime.evaluate" if session == "own" => {
+            Ok(json!({ "result": { "value": "in the frame" } }))
+        }
         "Runtime.evaluate" => Ok(json!({ "result": { "objectId": "list" } })),
         "Runtime.getProperties" => Ok(json!({ "result": [
             { "name": "0", "value": { "objectId": "element" } },
@@ -84,7 +86,9 @@ fn with_one_frame(is_there: bool) -> Arc<ScriptedPage> {
             { "name": "length", "value": { "value": 2 } },
         ] })),
         "DOM.describeNode" => Ok(json!({ "node": { "frameId": "frame" } })),
-        "Target.getTargetInfo" => Ok(json!({ "targetInfo": { "url": "https://example.com/#part" } })),
+        "Target.getTargetInfo" => {
+            Ok(json!({ "targetInfo": { "url": "https://example.com/#part" } }))
+        }
         "Target.attachToTarget" if is_there => Ok(json!({ "sessionId": "own" })),
         "Runtime.releaseObject" => Ok(json!({})),
         _ => Err("No target with given id found"),

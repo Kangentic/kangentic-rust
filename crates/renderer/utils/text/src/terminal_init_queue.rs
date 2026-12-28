@@ -127,7 +127,12 @@ impl TerminalInitQueue {
 
     /// How much longer typing holds the queue.
     fn typing_hold_remaining_ms(&self, now: f64) -> f64 {
-        let Some(enqueued_at) = self.pending.borrow().front().map(|oldest| oldest.enqueued_at) else {
+        let Some(enqueued_at) = self
+            .pending
+            .borrow()
+            .front()
+            .map(|oldest| oldest.enqueued_at)
+        else {
             return 0.0;
         };
         let since_key = self.typing.ms_since_keydown(now);

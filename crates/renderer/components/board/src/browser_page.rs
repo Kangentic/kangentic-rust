@@ -14,7 +14,9 @@ use kangentic_ui_utils_text::page::{Frames, Microtasks};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::{CssStyleDeclaration, Event, EventInit, HtmlElement, KeyboardEvent, KeyboardEventInit, Node};
+use web_sys::{
+    CssStyleDeclaration, Event, EventInit, HtmlElement, KeyboardEvent, KeyboardEventInit, Node,
+};
 
 #[wasm_bindgen]
 extern "C" {
@@ -40,7 +42,12 @@ extern "C" {
     /// `web-sys` has `execCommand` only behind a build flag.
     type Editing;
     #[wasm_bindgen(method, catch, js_name = execCommand)]
-    fn exec_command(this: &Editing, name: &str, shows_ui: bool, value: &str) -> Result<bool, JsValue>;
+    fn exec_command(
+        this: &Editing,
+        name: &str,
+        shows_ui: bool,
+        value: &str,
+    ) -> Result<bool, JsValue>;
 
     type Selected;
     #[wasm_bindgen(method, catch)]
@@ -163,7 +170,10 @@ impl Element for BrowserElement {
     }
 
     fn selection(&self) -> Option<(usize, usize)> {
-        let (start, end) = (self.field().selection_start()?, self.field().selection_end()?);
+        let (start, end) = (
+            self.field().selection_start()?,
+            self.field().selection_end()?,
+        );
         Some((start as usize, end as usize))
     }
 
@@ -231,7 +241,10 @@ impl StyledElement for BrowserElement {
     }
 
     fn query_all(&self, selector: &str) -> Vec<Self> {
-        page::all_in(&self.0, selector).into_iter().map(Self).collect()
+        page::all_in(&self.0, selector)
+            .into_iter()
+            .map(Self)
+            .collect()
     }
 
     fn deep_copy(&self) -> Self {
@@ -259,7 +272,8 @@ impl StyledElement for BrowserElement {
     }
 
     fn padding_top(&self) -> f64 {
-        let style = page::window().and_then(|window| window.get_computed_style(&self.0).ok().flatten());
+        let style =
+            page::window().and_then(|window| window.get_computed_style(&self.0).ok().flatten());
         let padding = style.and_then(|style| style.get_property_value("padding-top").ok());
         let padding = padding.and_then(|padding| padding.trim_end_matches("px").parse().ok());
         padding.unwrap_or_default()
@@ -279,7 +293,9 @@ pub struct BrowserPage;
 fn command(name: &str, value: &str) -> bool {
     page::document().is_some_and(|document| {
         let document = document.unchecked_ref::<Editing>();
-        document.exec_command(name, false, value).unwrap_or_default()
+        document
+            .exec_command(name, false, value)
+            .unwrap_or_default()
     })
 }
 
@@ -324,7 +340,9 @@ impl Page for BrowserPage {
     fn element_from_point(&self, x: f64, y: f64) -> Option<BrowserElement> {
         #[expect(clippy::cast_possible_truncation, reason = "web-sys takes it as f32")]
         let (x, y) = (x as f32, y as f32);
-        page::document()?.element_from_point(x, y).map(BrowserElement)
+        page::document()?
+            .element_from_point(x, y)
+            .map(BrowserElement)
     }
 
     fn viewport(&self) -> ViewportSize {

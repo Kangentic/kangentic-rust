@@ -10,7 +10,9 @@ use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_db_repositories::FailureLog;
 use kangentic_shared_domain::activity_engine::{ActivityDisposition, disposition_of};
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{ActivityState, EventType, PromptReason, SessionEvent, SessionResumer};
+use kangentic_shared_types::{
+    ActivityState, EventType, PromptReason, SessionEvent, SessionResumer,
+};
 use kangentic_workflows::ResumedSession;
 use kangentic_workflows::turn_app::EndedTaskTurn;
 
@@ -234,7 +236,16 @@ impl TurnEndRunner {
     /// `activity`
     pub fn activity_changed(self: &Rc<Self>, session_id: &str, activity: ActivityState) {
         if disposition_of(activity) == ActivityDisposition::Idle {
-            let now = self.parts.moves.parts.held.parts.messages.parts.timers.now_ms();
+            let now = self
+                .parts
+                .moves
+                .parts
+                .held
+                .parts
+                .messages
+                .parts
+                .timers
+                .now_ms();
             self.recaps().note_idle(session_id, now);
         }
         if activity == ActivityState::Idle {
@@ -256,7 +267,9 @@ impl TurnEndRunner {
             self.parts.abandoned.note_user_work(session_id);
         }
         let is_cut_off = match kind {
-            Some(EventType::Interrupted) => !self.parts.sessions.is_internal_event(session_id, event),
+            Some(EventType::Interrupted) => {
+                !self.parts.sessions.is_internal_event(session_id, event)
+            }
             Some(EventType::TurnFailed) => true,
             _ => false,
         };
@@ -276,14 +289,21 @@ impl TurnEndRunner {
 
     /// `takeHeldPassServed`: whether this turn had its pass while it was held.
     pub(super) fn take_held_pass_served(&self, turn: &EndedTaskTurn) -> bool {
-        self.held_passes_served.borrow_mut().remove(&turn.session_id) == Some(turn.work_serial)
+        self.held_passes_served
+            .borrow_mut()
+            .remove(&turn.session_id)
+            == Some(turn.work_serial)
     }
 
     /// `abandonForNewerWork`: keeps the turn, should the work after it say nothing of its own.
     pub(super) fn abandon_for_newer_work(self: &Rc<Self>, request: &PassRequest, column_id: &str) {
         let turn = &request.turn;
         let session_id = &turn.session_id;
-        if self.parts.sessions.current_work_serial(session_id).is_none()
+        if self
+            .parts
+            .sessions
+            .current_work_serial(session_id)
+            .is_none()
             || self.parts.abandoned.turn_end_mark(session_id) != request.marks.turn_end
         {
             return;
@@ -320,7 +340,9 @@ impl TurnEndRunner {
             runner.start(async move {
                 if let Err(error) = reclaiming.reclaim(&session_id, &newer).await {
                     let label = short(&session_id);
-                    tracing::error!("[turn-end] Could not judge session {label}'s earlier turn end: {error}");
+                    tracing::error!(
+                        "[turn-end] Could not judge session {label}'s earlier turn end: {error}"
+                    );
                     reclaiming.report(&error, "reclaim");
                 }
             });
@@ -357,7 +379,10 @@ impl TurnEndRunner {
             ..TurnOfSession::from(turn)
         };
         let reader = &self.parts.carried.reader;
-        let Ok(reply) = reader.final_reply(&newer_turn, AGENT_REPLY_TIMEOUT_MS).await else {
+        let Ok(reply) = reader
+            .final_reply(&newer_turn, AGENT_REPLY_TIMEOUT_MS)
+            .await
+        else {
             tracing::info!("{left} its reply could not be read.");
             return Ok(());
         };
@@ -392,10 +417,15 @@ impl TurnEndRunner {
 
     /// `reclaimSerial`: the session's turn now, when the abandoned one may be judged. Otherwise it waits on, unless
     /// something else came between.
-    fn reclaim_serial(self: &Rc<Self>, abandoned: &AbandonedTurn, newer: &NewerWork) -> Option<f64> {
+    fn reclaim_serial(
+        self: &Rc<Self>,
+        abandoned: &AbandonedTurn,
+        newer: &NewerWork,
+    ) -> Option<f64> {
         let session_id = &abandoned.turn.session_id;
         let marks = self.marks(session_id);
-        if marks.user_work != abandoned.user_work_mark || marks.turn_end != abandoned.turn_end_mark {
+        if marks.user_work != abandoned.user_work_mark || marks.turn_end != abandoned.turn_end_mark
+        {
             return None;
         }
         let work_serial = self.parts.sessions.current_work_serial(session_id)?;
@@ -445,11 +475,16 @@ impl TurnEndRunner {
                 runner.passes.borrow_mut().insert(task_id.clone(), None);
                 let result = match request.kind {
                     PassKind::Recovery => runner.run_recovery(&request.turn).await,
-                    PassKind::CatchUp(resumed_by) => runner.run_catch_up(&request.turn, resumed_by).await,
+                    PassKind::CatchUp(resumed_by) => {
+                        runner.run_catch_up(&request.turn, resumed_by).await
+                    }
                     PassKind::Ended { .. } | PassKind::Held => runner.run_pass(&request).await,
                 };
                 if let Err(error) = result {
-                    tracing::error!("[turn-end] Pass failed for task {}: {error}", short(&task_id));
+                    tracing::error!(
+                        "[turn-end] Pass failed for task {}: {error}",
+                        short(&task_id)
+                    );
                     runner.report(&error, request.kind.stage());
                 }
                 next = runner

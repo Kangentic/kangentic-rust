@@ -58,8 +58,11 @@ pub trait TaskEnds {
     fn reap<'a>(&'a self, project_path: &'a str, task: &'a TerminalStopTask) -> Step<'a, bool>;
 
     /// `removeSessionFolders`
-    fn remove_session_folders<'a>(&'a self, project_path: &'a str, session_ids: &'a [String])
-    -> Step<'a, ()>;
+    fn remove_session_folders<'a>(
+        &'a self,
+        project_path: &'a str,
+        session_ids: &'a [String],
+    ) -> Step<'a, ()>;
 
     /// `waitForChurnRead`
     fn wait_for_churn_read<'a>(&'a self, worktree_path: &'a str) -> Step<'a, ()>;
@@ -69,13 +72,21 @@ pub trait TaskEnds {
 
     /// `new WorktreeManager(projectPath).withLock`, in line with what the user waits for. The turn ends when the
     /// answer is dropped.
-    fn lock_git<'a>(&'a self, project_path: &'a str, label: String) -> Step<'a, Box<dyn WorktreeEnds>>;
+    fn lock_git<'a>(
+        &'a self,
+        project_path: &'a str,
+        label: String,
+    ) -> Step<'a, Box<dyn WorktreeEnds>>;
 }
 
 /// The project's worktrees, while nobody else runs git there.
 pub trait WorktreeEnds {
     /// `removeWorktree`: whether it is gone.
-    fn remove<'a>(&'a self, worktree_path: &'a str, options: &'a WorktreeRemovalOptions) -> Step<'a, bool>;
+    fn remove<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        options: &'a WorktreeRemovalOptions,
+    ) -> Step<'a, bool>;
 
     /// `pruneWorktrees`
     fn prune(&self) -> Step<'_, ()>;
@@ -140,7 +151,8 @@ impl ProjectContext {
             title: Some(task.title.clone()),
         };
         let left_running = ends.reap(project_path, &ended).await?;
-        ends.remove_session_folders(project_path, session_ids).await?;
+        ends.remove_session_folders(project_path, session_ids)
+            .await?;
         let Some(worktree_path) = filled(task.worktree_path.as_ref()) else {
             return Ok(());
         };
@@ -196,7 +208,10 @@ impl TaskEnds for AppTaskEnds {
     }
 
     fn end_design_agent(&self, project_id: &str, task_id: &str) -> Step<'static, ()> {
-        let ended = self.cleanup.design_agents.end_for(Some(project_id), task_id);
+        let ended = self
+            .cleanup
+            .design_agents
+            .end_for(Some(project_id), task_id);
         Box::pin(async move { ended.await.map_err(ContextError::App) })
     }
 
@@ -212,7 +227,10 @@ impl TaskEnds for AppTaskEnds {
             let reaping = self
                 .cleanup
                 .reap_task_leftovers(Some(project_path), tasks, options);
-            Ok(reaping.await.tasks_left_running_in_worktree.contains(&task.id))
+            Ok(reaping
+                .await
+                .tasks_left_running_in_worktree
+                .contains(&task.id))
         })
     }
 
@@ -228,7 +246,14 @@ impl TaskEnds for AppTaskEnds {
                 sessions,
                 ..
             } = &*self.cleanup;
-            remove_session_folders(*platform, &**folders, &**sessions, project_path, session_ids).await;
+            remove_session_folders(
+                *platform,
+                &**folders,
+                &**sessions,
+                project_path,
+                session_ids,
+            )
+            .await;
             Ok(())
         })
     }
@@ -251,7 +276,11 @@ impl TaskEnds for AppTaskEnds {
         })
     }
 
-    fn lock_git<'a>(&'a self, project_path: &'a str, label: String) -> Step<'a, Box<dyn WorktreeEnds>> {
+    fn lock_git<'a>(
+        &'a self,
+        project_path: &'a str,
+        label: String,
+    ) -> Step<'a, Box<dyn WorktreeEnds>> {
         Box::pin(async move {
             let remover = self.cleanup.worktrees.remover(project_path).await;
             let remover = remover.map_err(app_failed)?;
@@ -262,7 +291,10 @@ impl TaskEnds for AppTaskEnds {
             };
             let turn = TaskWorktrees::lock(&self.worktrees, project_path, request).await;
             let held = turn.map_err(app_failed)?;
-            Ok(Box::new(LockedWorktrees { remover, _held: held }) as Box<dyn WorktreeEnds>)
+            Ok(Box::new(LockedWorktrees {
+                remover,
+                _held: held,
+            }) as Box<dyn WorktreeEnds>)
         })
     }
 }
@@ -273,7 +305,11 @@ struct LockedWorktrees {
 }
 
 impl WorktreeEnds for LockedWorktrees {
-    fn remove<'a>(&'a self, worktree_path: &'a str, options: &'a WorktreeRemovalOptions) -> Step<'a, bool> {
+    fn remove<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        options: &'a WorktreeRemovalOptions,
+    ) -> Step<'a, bool> {
         let removing = self.remover.remove(worktree_path, options);
         Box::pin(async move { removing.await.map_err(app_failed) })
     }

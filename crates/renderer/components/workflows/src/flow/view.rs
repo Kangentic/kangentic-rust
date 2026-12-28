@@ -242,7 +242,8 @@ fn Nodes(flow: Flow) -> Element {
     let sizes = use_hook(|| {
         let flow = flow.clone();
         CardSizes(Rc::new(SizeWatch::of_each(move |resized| {
-            let elements: Vec<WebElement> = resized.into_iter().map(|resized| resized.element).collect();
+            let elements: Vec<WebElement> =
+                resized.into_iter().map(|resized| resized.element).collect();
             flow.measure(&elements);
         })))
     });
@@ -406,7 +407,10 @@ fn Edges(flow: Flow, edges: Rc<Vec<Rc<FlowEdge>>>) -> Element {
         let (source, target) = (by_id.get(&*edge.source)?, by_id.get(&*edge.target)?);
         let start = source.handle(HandleType::Source, None)?;
         let end = target.handle(HandleType::Target, None)?;
-        let (start, end) = (start.line_end(source.position), end.line_end(target.position));
+        let (start, end) = (
+            start.line_end(source.position),
+            end.line_end(target.position),
+        );
         Some((edge, start, end, source.selected || target.selected))
     });
     rsx! {
@@ -519,7 +523,8 @@ pub fn Handle(
                 is_linking: connection.is_some(),
                 is_from: connection.is_some_and(|connection| is_this(&connection.from)),
                 is_to,
-                is_valid: is_to && connection.is_some_and(|connection| connection.is_valid == Some(true)),
+                is_valid: is_to
+                    && connection.is_some_and(|connection| connection.is_valid == Some(true)),
             }
         }
     })();

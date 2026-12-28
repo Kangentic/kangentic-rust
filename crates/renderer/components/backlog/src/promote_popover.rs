@@ -10,7 +10,9 @@ use kangentic_ui_stores_board::{Rows, Shared};
 #[must_use]
 pub fn move_targets(swimlanes: &[Shared<Swimlane>]) -> Vec<Shared<Swimlane>> {
     let is_target = |lane: &&Shared<Swimlane>| {
-        lane.role != Some(OrUnknown::Known(SwimlaneRole::Done)) && !lane.is_archived && !lane.is_ghost
+        lane.role != Some(OrUnknown::Known(SwimlaneRole::Done))
+            && !lane.is_archived
+            && !lane.is_ghost
     };
     swimlanes.iter().filter(is_target).cloned().collect()
 }

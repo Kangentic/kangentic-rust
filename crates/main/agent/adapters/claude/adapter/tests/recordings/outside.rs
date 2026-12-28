@@ -12,7 +12,8 @@ use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTag
 use kangentic_agent_common::agent::wsl_distro::{WslDistros, WslExec};
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget,
+    SpawnOptions,
 };
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -124,7 +125,10 @@ impl ChildHandle for FakeChild {
     }
 
     fn write_stdin(&self, chunk: &[u8]) {
-        self.0.lock().unwrap().push_str(&String::from_utf8_lossy(chunk));
+        self.0
+            .lock()
+            .unwrap()
+            .push_str(&String::from_utf8_lossy(chunk));
     }
 
     fn end_stdin(&self) {}

@@ -60,7 +60,9 @@ fn known(agent_id: Option<&str>) -> Option<&'static AgentNames> {
 fn name(agent_id: Option<&str>, field: fn(&AgentNames) -> &'static str) -> String {
     match agent_id {
         None | Some("") => t!("Agent"),
-        Some(id) => known(agent_id).map_or_else(|| js::capitalize(id), |agent| field(agent).to_owned()),
+        Some(id) => {
+            known(agent_id).map_or_else(|| js::capitalize(id), |agent| field(agent).to_owned())
+        }
     }
 }
 

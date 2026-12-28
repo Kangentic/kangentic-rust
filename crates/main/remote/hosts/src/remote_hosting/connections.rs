@@ -7,9 +7,13 @@ use futures_util::FutureExt;
 use futures_util::future::join_all;
 use kangentic_agent_common::SharedAnswer;
 use kangentic_remote_link::Later;
-use kangentic_remote_link::link::host_installer::{HostInstallError, HostInstallErrorCode, HostInstallStep};
+use kangentic_remote_link::link::host_installer::{
+    HostInstallError, HostInstallErrorCode, HostInstallStep,
+};
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, is_runtime_defect};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, is_runtime_defect,
+};
 use kangentic_shared_types::SshHostConnectionState;
 
 use super::app_version;
@@ -70,11 +74,17 @@ fn is_connect_install_defect(error: &HostError) -> bool {
         name: Some(error.name().to_owned()),
         ..CaughtError::default()
     });
-    let named = [HOST_PROGRAM_MISSING_ERROR_NAME, HOST_PROGRAM_MISMATCH_ERROR_NAME];
+    let named = [
+        HOST_PROGRAM_MISSING_ERROR_NAME,
+        HOST_PROGRAM_MISMATCH_ERROR_NAME,
+    ];
     if is_logic || named.contains(&error.name()) {
         return true;
     }
-    let Some(install) = error.install.filter(|_| error.name() == HostInstallError::NAME) else {
+    let Some(install) = error
+        .install
+        .filter(|_| error.name() == HostInstallError::NAME)
+    else {
         return false;
     };
     let has_run_there = install
@@ -120,7 +130,12 @@ impl Connections {
     }
 
     /// `remote-link`: what the link of a host reports of itself.
-    pub fn note_link(self: &Arc<Self>, host_id: &str, state: RemoteLinkState, detail: Option<&str>) {
+    pub fn note_link(
+        self: &Arc<Self>,
+        host_id: &str,
+        state: RemoteLinkState,
+        detail: Option<&str>,
+    ) {
         let is_connected = state == RemoteLinkState::Connected;
         self.status.note_link(host_id, shown_state(state), detail);
         self.service.note_link_state(host_id, state);
@@ -258,14 +273,17 @@ impl Connections {
     fn attempt(self: &Arc<Self>, host_id: &str, retries: bool, attempt: u32) -> SharedAnswer<()> {
         // A later try leaves the row as it is, which already says what is wrong.
         if attempt == 0 {
-            self.status.set(host_id, SshHostConnectionState::Connecting, None);
+            self.status
+                .set(host_id, SshHostConnectionState::Connecting, None);
         }
         let connecting = self.service.connect(host_id);
         let (connections, host_id) = (self.clone(), host_id.to_owned());
         share(async move {
             match connecting.await {
                 Ok(()) => connections.note_connected(&host_id),
-                Err(error) => connections.note_failure(&host_id, &error, retries.then_some(attempt)),
+                Err(error) => {
+                    connections.note_failure(&host_id, &error, retries.then_some(attempt))
+                }
             }
         })
     }
@@ -275,7 +293,8 @@ impl Connections {
         self.forwards.resend_host(host_id);
         // A link that was up already reports nothing new.
         if self.service.link_state(host_id) == Some(RemoteLinkState::Connected) {
-            self.status.set(host_id, SshHostConnectionState::Connected, None);
+            self.status
+                .set(host_id, SshHostConnectionState::Connected, None);
         }
     }
 
@@ -296,22 +315,22 @@ impl Connections {
             return;
         };
         let (connections, id) = (Arc::downgrade(self), host_id.to_owned());
-        self.retries.arm(host_id, connect_retry_delay(attempt), move || {
-            if let Some(connections) = connections.upgrade()
-                && connections.is_retry_due(&id)
-            {
-                drop(connections.attempt(&id, true, attempt + 1));
-            }
-        });
+        self.retries
+            .arm(host_id, connect_retry_delay(attempt), move || {
+                if let Some(connections) = connections.upgrade()
+                    && connections.is_retry_due(&id)
+                {
+                    drop(connections.attempt(&id, true, attempt + 1));
+                }
+            });
     }
 
     /// Whether the host is still set up, stays, and is not up yet. Rows that cannot be read are an uncaught
     /// error in the original, which ends the retries too.
     fn is_retry_due(&self, host_id: &str) -> bool {
-        let is_set_up = self
-            .rows
-            .get_by_id(host_id)
-            .map(|row| row.is_some_and(|row| row.removed_at.as_deref().unwrap_or_default().is_empty()));
+        let is_set_up = self.rows.get_by_id(host_id).map(|row| {
+            row.is_some_and(|row| row.removed_at.as_deref().unwrap_or_default().is_empty())
+        });
         match is_set_up {
             Ok(is_set_up) => {
                 is_set_up && !self.removing.contains(host_id) && !self.service.is_connected(host_id)

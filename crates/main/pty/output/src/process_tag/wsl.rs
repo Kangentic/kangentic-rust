@@ -118,7 +118,10 @@ pub fn batch_wsl_reap_tasks<'a>(
 
 /// The distros to reap in: the shell's own, and the ones an agent runs in.
 #[must_use]
-pub fn wsl_reap_specs(shell_spec: Option<WslShellSpec>, cli_distros: &[String]) -> Vec<WslShellSpec> {
+pub fn wsl_reap_specs(
+    shell_spec: Option<WslShellSpec>,
+    cli_distros: &[String],
+) -> Vec<WslShellSpec> {
     let mut specs: Vec<WslShellSpec> = shell_spec.into_iter().collect();
     let is_listed = |specs: &[WslShellSpec], distro: &str| {
         let mut listed = specs.iter().filter_map(|spec| spec.distro.as_deref());
@@ -137,7 +140,10 @@ pub fn wsl_reap_specs(shell_spec: Option<WslShellSpec>, cli_distros: &[String]) 
 /// `wsl.exe` can print UTF-16 all the same, and read as UTF-8 that has a zero after every letter.
 fn lines_of(output: &str) -> Vec<String> {
     let output = output.replace('\0', "");
-    output.split('\n').map(|line| trim(line).to_owned()).collect()
+    output
+        .split('\n')
+        .map(|line| trim(line).to_owned())
+        .collect()
 }
 
 /// Reads `wsl.exe -l --running -q`.
@@ -185,7 +191,8 @@ fn reap(
     if reapable.is_empty() {
         return Ok(());
     }
-    let run = |arguments: &[&str], timeout_ms| wsl.run(arguments, timeout_ms).map_err(WslReapError::Run);
+    let run =
+        |arguments: &[&str], timeout_ms| wsl.run(arguments, timeout_ms).map_err(WslReapError::Run);
     let running = parse_running_distros(&run(&["-l", "--running", "-q"], WSL_LIST_TIMEOUT_MS)?);
     if running.is_empty() {
         return Ok(());

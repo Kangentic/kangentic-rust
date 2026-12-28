@@ -222,7 +222,10 @@ fn knows_the_icons() {
         case.assert_returns(&is_known_icon_name(&case.argument::<String>(0)));
     });
     each_case("closest-icon-names", |case| {
-        case.assert_returns(&closest_icon_names(&case.argument::<String>(0), case.argument(1)));
+        case.assert_returns(&closest_icon_names(
+            &case.argument::<String>(0),
+            case.argument(1),
+        ));
     });
 }
 

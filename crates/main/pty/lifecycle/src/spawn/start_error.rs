@@ -117,7 +117,10 @@ impl LiveRefusalOutcome {
     /// `isClearedRefusal(outcome)`: the terminal in the way is gone, so the start is worth another try.
     #[must_use]
     pub const fn is_cleared(self) -> bool {
-        matches!(self, Self::Cleared | Self::ClearedByWait | Self::EndedUnowned)
+        matches!(
+            self,
+            Self::Cleared | Self::ClearedByWait | Self::EndedUnowned
+        )
     }
 }
 

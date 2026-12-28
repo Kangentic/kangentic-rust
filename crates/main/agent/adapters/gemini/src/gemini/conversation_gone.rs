@@ -24,7 +24,8 @@ pub fn prove_gemini_conversation_gone(
     let file_name = ChatFileName::of(agent_session_id);
     let reported = reported_paths.iter().find_map(|path| {
         let path = host_path_for_target(path, place, platform);
-        let is_chat_file = platform.is_absolute(&path) && file_name.is_match(platform.basename(&path));
+        let is_chat_file =
+            platform.is_absolute(&path) && file_name.is_match(platform.basename(&path));
         let tmp_root = is_chat_file.then(|| tmp_root_of(&path, platform))??;
         Some((path, tmp_root))
     });
@@ -43,12 +44,14 @@ pub fn prove_gemini_conversation_gone(
             Err(error) => is_not_found(&error) || is_not_a_directory(&error),
         }
     };
-    folders_and_links_in(disk, platform, &tmp_root).is_ok_and(|projects| projects.iter().all(holds_no_chat))
+    folders_and_links_in(disk, platform, &tmp_root)
+        .is_ok_and(|projects| projects.iter().all(holds_no_chat))
 }
 
 /// `tmpRootOfChatFile(chatFile)`: the `tmp` of `tmp/<project>/chats/<file>`.
 fn tmp_root_of(chat_file: &str, platform: Platform) -> Option<String> {
     let chats = platform.dirname(chat_file);
     let tmp_root = platform.dirname(&platform.dirname(&chats));
-    (platform.basename(&chats) == "chats" && platform.basename(&tmp_root) == "tmp").then_some(tmp_root)
+    (platform.basename(&chats) == "chats" && platform.basename(&tmp_root) == "tmp")
+        .then_some(tmp_root)
 }

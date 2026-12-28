@@ -70,7 +70,9 @@ pub const fn crash_word(kind: ProcessKind, reason: ProcessFailureReason) -> Opti
         ProcessFailureReason::OutOfMemory => Some("oom"),
         ProcessFailureReason::LaunchFailed => Some("launch-failed"),
         ProcessFailureReason::Terminated => Some("killed"),
-        ProcessFailureReason::Unexpected | ProcessFailureReason::ProfileDeleted => Some("abnormal-exit"),
+        ProcessFailureReason::Unexpected | ProcessFailureReason::ProfileDeleted => {
+            Some("abnormal-exit")
+        }
     }
 }
 
@@ -122,7 +124,8 @@ impl Pump {
             }
             Message::Connect(connection) => self.connection = Some(connection),
             Message::Disconnect(number) => {
-                self.connection.take_if(|connection| connection.number == number);
+                self.connection
+                    .take_if(|connection| connection.number == number);
             }
             Message::Watch(steps) if !self.is_over => self.loads.push(steps),
             Message::Watch(_) => {}
@@ -163,7 +166,12 @@ impl Pump {
             return;
         };
         let is_of_frame = event.session.is_some() || event.method.starts_with("Target.");
-        if is_of_frame && self.shared.frames_are_not_the_drivers.load(Ordering::SeqCst) {
+        if is_of_frame
+            && self
+                .shared
+                .frames_are_not_the_drivers
+                .load(Ordering::SeqCst)
+        {
             return;
         }
         if let Some(connection) = &self.connection
@@ -174,7 +182,9 @@ impl Pump {
                 method: event.method.to_string(),
                 params: event.params,
             };
-            guarded("[browser-pane] the driver", || (connection.listener)(message));
+            guarded("[browser-pane] the driver", || {
+                (connection.listener)(message)
+            });
         }
     }
 
@@ -205,7 +215,8 @@ impl Pump {
             } => self.tell_loads(&LoadStep::Finished { error: *error }),
             // Electron says nothing about the page it draws for an error.
             PaneEvent::NavigationCommitted {
-                is_error_page: false, ..
+                is_error_page: false,
+                ..
             } => self.shared.commits.tell(""),
             // After a crash the browser draws a page of its own, and the crashed one is not back.
             PaneEvent::DomReady if !self.state.is_crashed => self.shared.dom_ready.tell(""),

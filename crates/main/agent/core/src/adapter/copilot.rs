@@ -5,7 +5,9 @@ use std::sync::Arc;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_copilot as shared;
 use kangentic_agent_copilot::copilot::CopilotAdapter;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
+};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
@@ -18,8 +20,9 @@ use super::errors::Failure;
 use super::facts::keys;
 use super::run::{blocking, ready, runs_on, waits};
 use super::{
-    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature, ParsedTranscript,
-    PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions, SubmissionVerifier,
+    AgentAdapter, AgentFacts, AnswerRequest, Asked, ConfiguredModel, Conversation, Feature,
+    ParsedTranscript, PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
+    SubmissionVerifier,
 };
 
 pub struct CopilotAgent {
@@ -65,7 +68,9 @@ impl CopilotAgent {
             subagent_spawn_tools: &[],
             file_change_tools: Vec::new(),
             can_verify_slash_submission: None,
-            can_escalate_on_verification_failure: Some(CopilotAdapter::ESCALATES_FAILED_VERIFICATION),
+            can_escalate_on_verification_failure: Some(
+                CopilotAdapter::ESCALATES_FAILED_VERIFICATION,
+            ),
             requires_agent_session_id_for_verification: Some(
                 CopilotAdapter::NEEDS_AGENT_SESSION_ID_TO_VERIFY,
             ),
@@ -171,7 +176,11 @@ impl From<AnswerRequest> for Question {
 impl AgentAdapter for CopilotAgent {
     detected_by!(invalidate_detection_cache());
 
-    fn discover_capabilities(&self, cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        _force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
         waits(async move { adapter.discover_capabilities(&cli_path).await })
     }
@@ -234,7 +243,10 @@ impl AgentAdapter for CopilotAgent {
     }
 
     /// Always `None`, so a move of the folder is written into Copilot's files before every resume.
-    fn locate_resume_history_file(&self, _conversation: Conversation) -> Option<Asked<Option<String>>> {
+    fn locate_resume_history_file(
+        &self,
+        _conversation: Conversation,
+    ) -> Option<Asked<Option<String>>> {
         Some(ready(None))
     }
 

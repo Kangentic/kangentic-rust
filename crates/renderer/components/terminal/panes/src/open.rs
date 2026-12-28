@@ -8,7 +8,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{
-    MonitorRowTrack, Number, OrUnknown, PastedImageCapability, TerminalColorOverrides, TerminalCursorStyle,
+    MonitorRowTrack, Number, OrUnknown, PastedImageCapability, TerminalColorOverrides,
+    TerminalCursorStyle,
 };
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;

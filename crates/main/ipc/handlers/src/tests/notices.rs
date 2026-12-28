@@ -9,7 +9,8 @@ use indexmap::IndexMap;
 use kangentic_ipc_helpers::app::{SessionPathContext, Sessions};
 use kangentic_pty_sessions::events::{Events, ManagerEvent};
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AppConfig, NotificationConfig, NotificationInput, Session, StoredCliTarget,
+    ActivityReason, ActivityState, AppConfig, NotificationConfig, NotificationInput, Session,
+    StoredCliTarget,
 };
 use kangentic_workflows::turn_app::{TaskNotice, TaskNoticeKind};
 use serde_json::{Value, json};
@@ -87,10 +88,12 @@ impl WatchedSessions for Watched {
 }
 
 /// Reading 'the app's own settings' takes a while, so it is done once.
-static NOTIFICATIONS: LazyLock<NotificationConfig> = LazyLock::new(|| AppConfig::default().notifications);
+static NOTIFICATIONS: LazyLock<NotificationConfig> =
+    LazyLock::new(|| AppConfig::default().notifications);
 
 fn config(fake: &FakeApp) -> NotificationConfig {
-    fake.quiet("config", "").unwrap_or_else(|| NOTIFICATIONS.clone())
+    fake.quiet("config", "")
+        .unwrap_or_else(|| NOTIFICATIONS.clone())
 }
 
 impl NoticeApp for FakeApp {
@@ -147,7 +150,8 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
         events: Events::default(),
     });
     let asked = fake.clone();
-    let is_in_own_call: OfSession = Rc::new(move |id| asked.quiet("own-call", id).unwrap_or_default());
+    let is_in_own_call: OfSession =
+        Rc::new(move |id| asked.quiet("own-call", id).unwrap_or_default());
     let asked = fake.clone();
     let is_workflow_step_task: OfTask = Rc::new(move |project_id, task_id| {
         let answer = asked.ask("is-step", json!([project_id, task_id])).unwrap();
@@ -182,7 +186,10 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
 
 /// An event as the recording has it. `None` for one that this crate does not hear.
 fn event(values: &[Value]) -> Option<ManagerEvent> {
-    let session_id = values.get(1).map_or("", |id| id.as_str().unwrap()).to_owned();
+    let session_id = values
+        .get(1)
+        .map_or("", |id| id.as_str().unwrap())
+        .to_owned();
     let read = |index: usize| values.get(index).cloned().unwrap_or_default();
     Some(match values[0].as_str().unwrap() {
         "activity" => ManagerEvent::Activity {

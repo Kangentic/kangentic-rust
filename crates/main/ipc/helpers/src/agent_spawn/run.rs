@@ -12,15 +12,16 @@ use kangentic_automations::held_messages::{HeldClaim, OpeningMessage};
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::{RecapKind, TurnOfSession};
 use kangentic_automations::{
-    AbortController, AgentStartReport, Call, FirstMessageGate, MessageDelivery, PendingPrompt, StartAgent,
+    AbortController, AgentStartReport, Call, FirstMessageGate, MessageDelivery, PendingPrompt,
+    StartAgent,
 };
 use kangentic_db_repositories::{IsolatedRunRecord, OwedMessage};
 use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::worktree_head::CommitsSince;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AutoCommandMode, AutomationConfig, AutomationTrigger, LaunchStartPath, OrUnknown, SessionRecord,
-    SessionStatus, Task,
+    AutoCommandMode, AutomationConfig, AutomationTrigger, LaunchStartPath, OrUnknown,
+    SessionRecord, SessionStatus, Task,
 };
 use kangentic_transition_engine::main_thread::MainThread;
 use kangentic_transition_engine::return_recap::{
@@ -28,7 +29,9 @@ use kangentic_transition_engine::return_recap::{
     ReturnRecapOpening, ReturnRecapSources, format_return_recap, gather_return_recap,
     main_conversation_left_at, return_recap_opening_for, within_budget,
 };
-use kangentic_transition_engine::session_isolation::{resolve_force_fresh, resolve_isolated_swimlane_id};
+use kangentic_transition_engine::session_isolation::{
+    resolve_force_fresh, resolve_isolated_swimlane_id,
+};
 use kangentic_transition_engine::spawn_intent::is_resume_eligible;
 use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transition_engine::terminal_submit_scheduler::{InjectionReport, ReportOutcome};
@@ -180,11 +183,15 @@ impl SpawnRun {
     }
 
     pub(super) fn status_of(&self, session_id: &str) -> Option<SessionStatus> {
-        self.app.sessions.get(session_id).map(|session| session.status)
+        self.app
+            .sessions
+            .get(session_id)
+            .map(|session| session.status)
     }
 
     pub(super) fn overrides_for(&self, task: &Task) -> SpawnOverrides {
-        let resolved = resolve_spawn_overrides(task, Some(&self.request.to_lane), self.project.as_ref());
+        let resolved =
+            resolve_spawn_overrides(task, Some(&self.request.to_lane), self.project.as_ref());
         SpawnOverrides {
             agent: Some(resolved.agent),
             model: resolved.model,
@@ -203,10 +210,11 @@ impl SpawnRun {
         freshly_spawned: bool,
     ) -> Result<AgentMessage, Failure> {
         let task_id = self.request.task.id.clone();
-        let verifier =
-            self.app
-                .verifiers
-                .resolve(&self.request.project_id, Some(&self.target_agent), &task_id)?;
+        let verifier = self.app.verifiers.resolve(
+            &self.request.project_id,
+            Some(&self.target_agent),
+            &task_id,
+        )?;
         Ok(AgentMessage {
             task_id,
             session_id: session_id.to_owned(),
@@ -245,7 +253,10 @@ impl SpawnRun {
         let task_id = self.request.task.id.clone();
         let tracked = self.app.passes.track_delivery(&task_id, &controller);
         let waiting = Rc::new(RefCell::new(Some((Waiting { send, dropped }, tracked))));
-        let (repos, project_id) = (self.app.engines.repos.clone(), self.request.project_id.clone());
+        let (repos, project_id) = (
+            self.app.engines.repos.clone(),
+            self.request.project_id.clone(),
+        );
         let settle = Rc::new(move |proceeds: bool| {
             let Some((Waiting { send, dropped }, tracked)) = waiting.take() else {
                 return;
@@ -263,7 +274,9 @@ impl SpawnRun {
             })();
             if let Err(error) = settled {
                 let task = js::first_units(&task_id, 8);
-                tracing::error!("[spawnAgent] Task {task}: a message after its recap was not sent: {error}");
+                tracing::error!(
+                    "[spawnAgent] Task {task}: a message after its recap was not sent: {error}"
+                );
             }
         });
         let called_off = settle.clone();
@@ -277,7 +290,11 @@ impl SpawnRun {
     }
 
     /// `readReturnRecap`
-    async fn read_return_recap(&self, main: &SessionRecord, current: &Task) -> Option<ReturnRecapFacts> {
+    async fn read_return_recap(
+        &self,
+        main: &SessionRecord,
+        current: &Task,
+    ) -> Option<ReturnRecapFacts> {
         let request = &self.request;
         let read = || -> Result<_, Failure> {
             let repos = self.repos()?;
@@ -298,7 +315,10 @@ impl SpawnRun {
                 return None;
             }
         };
-        let folder = current.worktree_path.as_ref().or(request.project_path.as_ref());
+        let folder = current
+            .worktree_path
+            .as_ref()
+            .or(request.project_path.as_ref());
         let folder = folder.unwrap_or(&main.cwd).clone();
         let sources = RecapSources {
             commits: self.app.commits.clone(),
@@ -307,8 +327,9 @@ impl SpawnRun {
             project_id: request.project_id.clone(),
         };
         let includes_replies = !request.move_carries_message;
-        let gathering =
-            async move { gather_return_recap(&folder, &isolated_runs, includes_replies, &sources).await };
+        let gathering = async move {
+            gather_return_recap(&folder, &isolated_runs, includes_replies, &sources).await
+        };
         let background = self.app.background.clone();
         let services = self.app.services();
         let main_thread = MainThread {
@@ -350,11 +371,17 @@ impl SpawnRun {
 
     /// `takeMessage`
     fn take_message(&self, message: &str) -> String {
-        self.task_command.take().unwrap_or_else(|| message.to_owned())
+        self.task_command
+            .take()
+            .unwrap_or_else(|| message.to_owned())
     }
 
     /// What the agent opens on, once it is known whether its conversation goes on.
-    async fn opening_for(&self, pending: Option<&PendingPrompt>, before: &Task) -> Result<Opening, Failure> {
+    async fn opening_for(
+        &self,
+        pending: Option<&PendingPrompt>,
+        before: &Task,
+    ) -> Result<Opening, Failure> {
         let request = &self.request;
         let is_slash = |text: &str| self.app.is_slash_command(text);
         let isolated = resolve_isolated_swimlane_id(Some(&request.to_lane));
@@ -437,15 +464,18 @@ impl SpawnRun {
                         ReturnRecapOpening::Acknowledge => "acknowledge",
                     }
                 );
-                let lead =
-                    lead.filter(|lead| *opening == ReturnRecapOpening::Prefix && !js::trim(lead).is_empty());
+                let lead = lead.filter(|lead| {
+                    *opening == ReturnRecapOpening::Prefix && !js::trim(lead).is_empty()
+                });
                 Some(lead.map_or_else(|| text.clone(), |lead| format!("{text}\n\n{lead}")))
             }
         };
         let carries_held = is_prompt_slot_open || joins_template;
         let message = if !defers_lead && carries_held {
             let held_text = claim.as_ref().map(|claim| claim.text());
-            self.app.held.compose_opening(opening_lead.as_deref(), held_text)
+            self.app
+                .held
+                .compose_opening(opening_lead.as_deref(), held_text)
         } else {
             OpeningMessage {
                 prompt: opening_lead,
@@ -471,7 +501,8 @@ impl SpawnRun {
         pending: Option<PendingPrompt>,
     ) -> Result<AgentStartReport, Failure> {
         let before = self.task_now()?;
-        let before = before.filter(|task| task.session_id.as_deref().unwrap_or_default().is_empty());
+        let before =
+            before.filter(|task| task.session_id.as_deref().unwrap_or_default().is_empty());
         let Some(before) = before else {
             return Ok(self.legacy_report.borrow().clone().unwrap_or_default());
         };
@@ -513,7 +544,11 @@ impl SpawnRun {
         );
     }
 
-    async fn start_on(self: &Rc<Self>, before: &Task, opening: Opening) -> Result<AgentStartReport, Failure> {
+    async fn start_on(
+        self: &Rc<Self>,
+        before: &Task,
+        opening: Opening,
+    ) -> Result<AgentStartReport, Failure> {
         let request = &self.request;
         let prompt = opening.message.prompt.as_deref();
         let opens_on_command = opening.is_prompt_slot_open
@@ -538,7 +573,9 @@ impl SpawnRun {
             signal: &self.stop.token,
         };
         let starts = &self.engine.starts;
-        let outcome = starts.start(before, opening.template.is_none(), options).await?;
+        let outcome = starts
+            .start(before, opening.template.is_none(), options)
+            .await?;
         self.has_started.set(true);
         let has_landed = match outcome.typed_opening {
             Some(typed) => self.type_opening(typed).await?,
@@ -652,9 +689,9 @@ impl SpawnRun {
             .take_if(|taken| taken == message)
             .is_some()
         {
-            let is_queued = self
-                .session_now()?
-                .is_some_and(|session_id| self.status_of(&session_id) == Some(SessionStatus::Queued));
+            let is_queued = self.session_now()?.is_some_and(|session_id| {
+                self.status_of(&session_id) == Some(SessionStatus::Queued)
+            });
             return Ok(queued_text().filter(|_| is_queued));
         }
         let effective = self.take_message(message);
@@ -671,7 +708,10 @@ impl SpawnRun {
             && let Some(claim) = claim
         {
             self.joins_next_message.set(false);
-            let opening = self.app.held.compose_opening(Some(&outgoing), Some(claim.text()));
+            let opening = self
+                .app
+                .held
+                .compose_opening(Some(&outgoing), Some(claim.text()));
             if opening.is_held_after_turn {
                 self.goes_after_lead_turn.set(true);
             } else {
@@ -692,9 +732,9 @@ impl SpawnRun {
             mode,
             run_id: run_id.clone(),
         };
-        let is_queued = app
-            .owed
-            .owe_while_queued(project_id, &session_id, &task.swimlane_id, &[owed])?;
+        let is_queued =
+            app.owed
+                .owe_while_queued(project_id, &session_id, &task.swimlane_id, &[owed])?;
         let to_card = self.reports_to_card(&task.title);
         let mut report = app.owed.revising_sent_run(project_id, run_id, to_card);
         if is_queued {
@@ -768,7 +808,8 @@ impl SpawnRun {
         if self.goes_after_lead_turn.get()
             && let Some(claim) = &held
         {
-            let (messages, claimed, session_id) = (self.app.held.clone(), claim.clone(), session_id.clone());
+            let (messages, claimed, session_id) =
+                (self.app.held.clone(), claim.clone(), session_id.clone());
             let lost = claim.clone();
             self.after_recap_turn(
                 Box::new(move |_, session_now| {
@@ -870,7 +911,12 @@ impl SpawnRun {
         let summary = self
             .engine
             .automations
-            .run(&request.task, &request.to_lane, AutomationTrigger::Enter, options)
+            .run(
+                &request.task,
+                &request.to_lane,
+                AutomationTrigger::Enter,
+                options,
+            )
             .await?;
         self.app.report_failed_rows(request, &summary);
         Ok(())
@@ -881,7 +927,10 @@ impl SpawnRun {
         let request = &self.request;
         let command = js::trim(request.task.auto_command.as_deref().unwrap_or_default());
         if !request.suppress_auto_command && !command.is_empty() {
-            let variables = self.app.variables.for_task(&request.project_id, &request.task)?;
+            let variables = self
+                .app
+                .variables
+                .for_task(&request.project_id, &request.task)?;
             self.task_command
                 .replace(Some(interpolate_task_template(command, &variables)));
         }
@@ -895,7 +944,10 @@ impl SpawnRun {
             return Ok(());
         };
         let has_command = || self.task_command.borrow().is_some();
-        if after.session_id.is_some_and(|session_id| !session_id.is_empty()) {
+        if after
+            .session_id
+            .is_some_and(|session_id| !session_id.is_empty())
+        {
             if self.has_started.get() && has_command() && !request.signal.is_aborted() {
                 if self.legacy_report.borrow().is_some() {
                     tracing::info!(
@@ -921,9 +973,13 @@ impl SpawnRun {
             self.deliver_remainder()
         };
         // What stopped the start has been reported.
-        started
-            .await
-            .or_else(|error| if is_abort(&*error) { Err(error) } else { Ok(()) })
+        started.await.or_else(|error| {
+            if is_abort(&*error) {
+                Err(error)
+            } else {
+                Ok(())
+            }
+        })
     }
 }
 

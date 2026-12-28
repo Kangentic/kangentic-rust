@@ -11,14 +11,16 @@ use kangentic_pr::linking::PrLinkResult;
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
-use kangentic_shared_types::{PlanApproval, ResolveIssueLinkResult, Swimlane, Task, TaskMoveInput, Workflow};
+use kangentic_shared_types::{
+    PlanApproval, ResolveIssueLinkResult, Swimlane, Task, TaskMoveInput, Workflow,
+};
 use kangentic_workflows::TaskOnBoard;
 use serde_json::{Value, json};
 
 use super::{Said, World};
 use crate::app::{
-    BranchReadError, Branches, CommandReports, IssueLinks, MovedSettings, PullRequestLookup, PullRequests,
-    TaskChanges, TaskMoveOptions, TaskWorkflows,
+    BranchReadError, Branches, CommandReports, IssueLinks, MovedSettings, PullRequestLookup,
+    PullRequests, TaskChanges, TaskMoveOptions, TaskWorkflows,
 };
 use crate::{CommandError, StagedAttachment};
 
@@ -47,7 +49,10 @@ fn printed(lines: &[String]) -> HostCommandResult {
 }
 
 /// The answer of the host's shell to the script that reads a file. What another script prints is a list of its own.
-pub(super) async fn host_read(said: Said, request: HostCommandRequest) -> HostResult<HostCommandResult> {
+pub(super) async fn host_read(
+    said: Said,
+    request: HostCommandRequest,
+) -> HostResult<HostCommandResult> {
     let args = &request.args;
     if args[2] != "kangentic-transfer" {
         let asked: Vec<&str> = ["host-run"]
@@ -60,7 +65,9 @@ pub(super) async fn host_read(said: Said, request: HostCommandRequest) -> HostRe
         let next = answers.filter(|answers| !answers.is_empty());
         let next = next.map_or_else(|| json!(["missing", "ok"]), |answers| answers.remove(0));
         said.set("host", Value::Object(host));
-        return Ok(printed(&serde_json::from_value::<Vec<String>>(next).unwrap()));
+        return Ok(printed(
+            &serde_json::from_value::<Vec<String>>(next).unwrap(),
+        ));
     }
     let mut asked = vec![json!("host-read")];
     asked.extend(args[3..].iter().map(|arg| json!(arg)));
@@ -74,7 +81,8 @@ pub(super) async fn host_read(said: Said, request: HostCommandRequest) -> HostRe
     }
     let lines: Vec<String> = match &file {
         Value::String(text) => {
-            let (offset, most): (usize, usize) = (args[4].parse().unwrap(), args[6].parse().unwrap());
+            let (offset, most): (usize, usize) =
+                (args[4].parse().unwrap(), args[6].parse().unwrap());
             let content = if text.len() > most {
                 "toobig".to_owned()
             } else {
@@ -134,11 +142,20 @@ impl TaskChanges for ProjectTasks {
     }
 
     fn deleted(&self, task: &Task, session_ids: &[String]) {
-        self.note(json!(["task-deleted", self.1, seen_task(task), session_ids]));
+        self.note(json!([
+            "task-deleted",
+            self.1,
+            seen_task(task),
+            session_ids
+        ]));
     }
 
     fn reordered(&self, column: &Swimlane, task_ids: &[String]) {
-        self.note(json!(["tasks-reordered", [column.id, column.name], task_ids]));
+        self.note(json!([
+            "tasks-reordered",
+            [column.id, column.name],
+            task_ids
+        ]));
     }
 
     fn move_task(
@@ -239,7 +256,10 @@ impl TaskWorkflows for World {
         plan_approval: Option<PlanApproval>,
     ) -> Result<Task, CommandError> {
         self.waits("a plan approval");
-        let TaskOnBoard { project_id, task_id } = task;
+        let TaskOnBoard {
+            project_id,
+            task_id,
+        } = task;
         self.note(json!([
             "plan-approval",
             home_project_id,
@@ -268,7 +288,8 @@ impl Branches for World {
                 self.waits("a look at git");
                 return Ok(None);
             }
-            self.note_wait(json!(["branch", project_path, branch])).await;
+            self.note_wait(json!(["branch", project_path, branch]))
+                .await;
             let failed: Value = self.part("branchError");
             match failed["message"].as_str().map(str::to_owned) {
                 Some(message) if failed["host"] == json!(true) => {
@@ -360,9 +381,14 @@ impl PullRequests for World {
     }
 
     fn is_pull_request_url(&self, url: &str) -> bool {
-        ["/pull/", "/merge_requests/", "/pullrequest/", "/pull-requests/"]
-            .iter()
-            .any(|part| url.contains(part))
+        [
+            "/pull/",
+            "/merge_requests/",
+            "/pullrequest/",
+            "/pull-requests/",
+        ]
+        .iter()
+        .any(|part| url.contains(part))
             && !url.contains("//a.dev/")
             && !url.contains("//git.a.dev/")
     }
@@ -374,8 +400,13 @@ impl PullRequests for World {
         project_path: &'a str,
     ) -> LocalBoxFuture<'a, Result<Option<Task>, CommandError>> {
         Box::pin(async move {
-            self.note_wait(json!(["link-promoted", task_id, external_url, project_path]))
-                .await;
+            self.note_wait(json!([
+                "link-promoted",
+                task_id,
+                external_url,
+                project_path
+            ]))
+            .await;
             if let Some(error) = self.text_of("promoted", "error") {
                 return Err(CommandError::App(error.into()));
             }
@@ -396,7 +427,13 @@ impl CommandReports for World {
         stage: Option<&'static str>,
         is_warning: bool,
     ) {
-        self.note(json!(["reported", error.to_string(), command, stage, is_warning]));
+        self.note(json!([
+            "reported",
+            error.to_string(),
+            command,
+            stage,
+            is_warning
+        ]));
     }
 
     fn report_artifacts(&self, error: &CommandError, stage: &'static str, is_warning: bool) {

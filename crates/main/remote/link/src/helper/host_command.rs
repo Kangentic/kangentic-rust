@@ -13,7 +13,8 @@ use tokio::time::{Instant, sleep_until};
 use super::host_files::{HostFiles, on_disk};
 use crate::host_path::base_name;
 use crate::process::{
-    ProgramEvent, ProgramInput, ProgramStart, ProgramStarter, ProgramWriter, RunningProgram, StopMode,
+    ProgramEvent, ProgramInput, ProgramStart, ProgramStarter, ProgramWriter, RunningProgram,
+    StopMode,
 };
 use crate::protocol::messages::{HostCommandRequest, HostCommandResult, host_command_reply_of};
 use crate::text::TextPieces;
@@ -239,7 +240,10 @@ pub async fn run_host_command(
     let mut env = options.base_env;
     env.extend(request.env.clone().unwrap_or_default());
     let cwd = options.cwd.clone();
-    if on_disk(files, move |files| files.access(&cwd)).await.is_err() {
+    if on_disk(files, move |files| files.access(&cwd))
+        .await
+        .is_err()
+    {
         return not_run(format!(
             "The folder {} does not exist on this host, so {file} was not run.",
             options.cwd
@@ -268,7 +272,15 @@ pub async fn run_host_command(
         end(input.as_ref());
     }
     let time_limit = timer_delay(request.timeout_ms.get());
-    follow(program, input.as_ref(), printed, time_limit, &plan.file, file).await
+    follow(
+        program,
+        input.as_ref(),
+        printed,
+        time_limit,
+        &plan.file,
+        file,
+    )
+    .await
 }
 
 fn end(input: Option<&ProgramWriter>) {

@@ -14,13 +14,15 @@ use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
 use crate::artifacts::domain_report::MessageReports;
 use crate::artifacts::outside::{ProjectDatabases, Sessions};
 use async_trait::async_trait;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_content::artifacts::local_artifacts::publish_button_key;
 use kangentic_shared_types::{
-    ArtifactPublishEndedEvent, ArtifactPublishFailure, LocalArtifactPublished, LocalArtifactsChangedEvent,
-    Number, OrUnknown, ipc,
+    ArtifactPublishEndedEvent, ArtifactPublishFailure, LocalArtifactPublished,
+    LocalArtifactsChangedEvent, Number, OrUnknown, ipc,
 };
 
 use super::buttons::PublishButtonsShown;
@@ -28,7 +30,8 @@ use super::publisher::{BoundPublish, PublishHost};
 use super::report::{PublishReports, PublishToolOutcome};
 use crate::error::{ArtifactError, Result, refused};
 use crate::outside::{
-    AgentPaste, AgentTerminals, Machine, ProjectArtifactIndex, ViewWindows, in_project, paste_failed,
+    AgentPaste, AgentTerminals, Machine, ProjectArtifactIndex, ViewWindows, in_project,
+    paste_failed,
 };
 use crate::service::{LocalArtifacts, TaskArtifactIndex};
 
@@ -84,7 +87,11 @@ impl PublishHost for AppPublishHost {
             is_from_person: false,
             on_entered: None,
         };
-        self.parts.terminals.paste(paste).await.map_err(paste_failed)
+        self.parts
+            .terminals
+            .paste(paste)
+            .await
+            .map_err(paste_failed)
     }
 
     fn brief_for(&self, session_id: &str) -> &'static str {
@@ -106,7 +113,13 @@ impl PublishHost for AppPublishHost {
         Ok(task.map(|task| task.title))
     }
 
-    fn button_shown(&self, project_id: &str, task_id: &str, artifact_id: &str, version: Number) -> bool {
+    fn button_shown(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        artifact_id: &str,
+        version: Number,
+    ) -> bool {
         let key = publish_button_key(project_id, task_id, artifact_id, version);
         let windows = self.parts.buttons.windows_showing(&key);
         windows
@@ -134,7 +147,9 @@ impl PublishHost for AppPublishHost {
             account_id: account_id.filter(|id| !id.is_empty()),
             published_at: self.parts.machine.now(),
         };
-        let artifact = store.set_published(&task_id, &artifact_id, published).await?;
+        let artifact = store
+            .set_published(&task_id, &artifact_id, published)
+            .await?;
         if artifact.is_none() {
             return refused("That artifact is gone.");
         }
@@ -161,7 +176,10 @@ impl PublishHost for AppPublishHost {
 
     fn ended(&self, event: ArtifactPublishEndedEvent) {
         match serde_json::to_value(event) {
-            Ok(event) => self.parts.windows.broadcast(ipc::ARTIFACTS_PUBLISH_ENDED, event),
+            Ok(event) => self
+                .parts
+                .windows
+                .broadcast(ipc::ARTIFACTS_PUBLISH_ENDED, event),
             Err(error) => self.report(&crate::error::failed(&error.to_string()), "ended"),
         }
     }

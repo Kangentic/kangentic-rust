@@ -9,7 +9,9 @@ use kangentic_ui_stores_board::screen::{BOARD, use_shown};
 use kangentic_ui_task_detail::use_task_detail_host;
 use kangentic_ui_utils_board::agent_display_name::agent_display_name;
 use kangentic_ui_utils_board::format_tokens::model_row_label;
-use kangentic_ui_utils_text::pill_provenance::{PillSources, resolve_effort_display, resolve_model_display};
+use kangentic_ui_utils_text::pill_provenance::{
+    PillSources, resolve_effort_display, resolve_model_display,
+};
 
 use crate::context_bar_pill::{PILL, PLAIN_CONTEXT_BAR_CLASS};
 use crate::terminals_page::use_terminals_page;
@@ -21,7 +23,10 @@ pub fn QueuedContextBar(task: Shared<Task>) -> Element {
     let host = use_task_detail_host();
     let agent = task.agent.clone().or(host.default_agent);
     let agent = agent.unwrap_or_else(|| DEFAULT_AGENT.to_owned());
-    let lane = host.swimlanes.iter().find(|lane| lane.id == task.swimlane_id);
+    let lane = host
+        .swimlanes
+        .iter()
+        .find(|lane| lane.id == task.swimlane_id);
     let project = use_store(page.projects.store(), |state| state.current_project.clone());
     let project = project.filter(|project| project.id == host.project_id);
     let project = project.as_ref();

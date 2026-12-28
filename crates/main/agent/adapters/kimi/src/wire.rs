@@ -6,8 +6,8 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_shared_domain::activity_engine::NO_ACTIVITY_HOLD_FLAG;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    Activity, AgentTool, EventType, IdleReason, Number, PermissionWaitKind, SessionEvent, SessionUsageModel,
-    SessionUsagePatch, SessionUsagePatchContextWindow,
+    Activity, AgentTool, EventType, IdleReason, Number, PermissionWaitKind, SessionEvent,
+    SessionUsageModel, SessionUsagePatch, SessionUsagePatchContextWindow,
 };
 use serde_json::Value;
 
@@ -80,7 +80,9 @@ pub fn parse_wire_jsonl(content: &str, mut options: WireParseOptions<'_>) -> Ses
                 }
                 events.push(match text(&record, "reason") {
                     Some("cancelled") => event(ts, EventType::Interrupted),
-                    Some("failed") => event_with(ts, EventType::TurnFailed, turn_error_detail(&record)),
+                    Some("failed") => {
+                        event_with(ts, EventType::TurnFailed, turn_error_detail(&record))
+                    }
                     _ => event(ts, EventType::Idle),
                 });
             }
@@ -129,7 +131,11 @@ pub fn parse_wire_jsonl(content: &str, mut options: WireParseOptions<'_>) -> Ses
                 let id = filled_text(&record, "subagentId");
                 events.push(SessionEvent {
                     subagent_id: id.map(str::to_owned),
-                    ..event_with(ts, EventType::SubagentStop, id.unwrap_or(SUBAGENT_FALLBACK_NAME))
+                    ..event_with(
+                        ts,
+                        EventType::SubagentStop,
+                        id.unwrap_or(SUBAGENT_FALLBACK_NAME),
+                    )
                 });
             }
             "task.started" | "task.terminated" if options.reports_background_commands => {
@@ -140,8 +146,12 @@ pub fn parse_wire_jsonl(content: &str, mut options: WireParseOptions<'_>) -> Ses
                 activity = Some(Activity::Thinking);
                 events.push(event(ts, EventType::Compact));
             }
-            "plan_mode.enter" => events.push(event_with(ts, EventType::Notification, "plan mode on")),
-            "plan_mode.exit" => events.push(event_with(ts, EventType::Notification, "plan mode off")),
+            "plan_mode.enter" => {
+                events.push(event_with(ts, EventType::Notification, "plan mode on"))
+            }
+            "plan_mode.exit" => {
+                events.push(event_with(ts, EventType::Notification, "plan mode off"))
+            }
             "token_counting.measured"
             | "token_counting.rebased"
             | "token_counting.truncated"
@@ -169,7 +179,11 @@ pub fn parse_wire_jsonl(content: &str, mut options: WireParseOptions<'_>) -> Ses
     }
 }
 
-fn apply_model(record: &Record, usage: &mut UsageCapture, model_by_alias: Option<&ModelByAlias<'_>>) {
+fn apply_model(
+    record: &Record,
+    usage: &mut UsageCapture,
+    model_by_alias: Option<&ModelByAlias<'_>>,
+) {
     let alias = filled_text(record, "modelAlias");
     let Some(id) = alias.or_else(|| filled_text(record, "model")) else {
         return;
@@ -191,7 +205,8 @@ fn background_command_event(kind: &str, info: &Record, ts: Number) -> Option<Ses
     }
     let task_id = filled_text(info, "taskId")?;
     let is_start = kind == "task.started";
-    let is_flagged = is_start && text(info, "command").is_some_and(|it| it.contains(NO_ACTIVITY_HOLD_FLAG));
+    let is_flagged =
+        is_start && text(info, "command").is_some_and(|it| it.contains(NO_ACTIVITY_HOLD_FLAG));
     let kind = if is_start {
         EventType::BackgroundShellStart
     } else {
@@ -236,8 +251,8 @@ fn tool_end(loop_event: &Record, ts: Number, options: &mut WireParseOptions<'_>)
     let result = object(loop_event, "result");
     let is_error = result.is_some_and(|result| is_true(result, "isError"));
     let output = result.and_then(|result| content_parts_text(result.get("output")?));
-    let plan_approved =
-        !is_error && output.is_some_and(|output| js::trim_start(&output).starts_with(APPROVED_PLAN_PREFIX));
+    let plan_approved = !is_error
+        && output.is_some_and(|output| js::trim_start(&output).starts_with(APPROVED_PLAN_PREFIX));
     let open_tool = tool_id.and_then(|id| options.open_tool_names.as_deref_mut()?.remove(id));
     let tool = if plan_approved {
         AgentTool::ExitPlanMode.as_str().to_owned()
@@ -247,7 +262,11 @@ fn tool_end(loop_event: &Record, ts: Number, options: &mut WireParseOptions<'_>)
     SessionEvent {
         tool: Some(tool),
         tool_id: tool_id.map(str::to_owned),
-        ..event_with(ts, EventType::ToolEnd, if is_error { "error" } else { "ok" })
+        ..event_with(
+            ts,
+            EventType::ToolEnd,
+            if is_error { "error" } else { "ok" },
+        )
     }
 }
 

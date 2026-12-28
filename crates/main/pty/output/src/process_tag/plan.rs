@@ -109,7 +109,8 @@ pub struct ReapPlan<'a> {
 /// Takes `prefix` off the front, whatever its case.
 fn strip_prefix_without_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     let head = text.get(..prefix.len())?;
-    head.eq_ignore_ascii_case(prefix).then(|| &text[prefix.len()..])
+    head.eq_ignore_ascii_case(prefix)
+        .then(|| &text[prefix.len()..])
 }
 
 /// A folder in one form: forward slashes, no `\\?\` or `\\.\` prefix, no slash at the end.
@@ -183,7 +184,10 @@ impl<'a> Children<'a> {
     fn of(processes: &'a [ScannedProcess]) -> Self {
         let mut children: HashMap<u32, Vec<&'a ScannedProcess>> = HashMap::new();
         for scanned in processes {
-            children.entry(scanned.parent_pid).or_default().push(scanned);
+            children
+                .entry(scanned.parent_pid)
+                .or_default()
+                .push(scanned);
         }
         Self(children)
     }
@@ -236,7 +240,10 @@ impl<'a> Children<'a> {
 }
 
 pub(super) fn index_by_pid(processes: &[ScannedProcess]) -> ByPid<'_> {
-    processes.iter().map(|scanned| (scanned.pid, scanned)).collect()
+    processes
+        .iter()
+        .map(|scanned| (scanned.pid, scanned))
+        .collect()
 }
 
 fn ancestors_of<'a>(scanned: &'a ScannedProcess, by_pid: &ByPid<'a>) -> Vec<&'a ScannedProcess> {
@@ -292,7 +299,10 @@ fn protected_pids_of(table: ProcessTable<'_>, include_roles: bool) -> HashSet<u3
         let Some(&parent) = by_pid.get(&current.parent_pid) else {
             break;
         };
-        if parent.pid == current.pid || protected.contains(&parent.pid) || !is_real_child(parent, current) {
+        if parent.pid == current.pid
+            || protected.contains(&parent.pid)
+            || !is_real_child(parent, current)
+        {
             break;
         }
         protected.insert(parent.pid);
@@ -361,17 +371,22 @@ impl<'a> Look<'a> {
         let directory = scanned.working_directory.as_deref();
         if let Some(tag) = scanned.tag.as_deref() {
             let task = self.input.tasks.get(tag)?;
-            return self.is_inside(directory, &task.directories).then_some(RootScope {
-                directories: &task.directories,
-                tag: Some(tag),
-                owner: tag,
-            });
+            return self
+                .is_inside(directory, &task.directories)
+                .then_some(RootScope {
+                    directories: &task.directories,
+                    tag: Some(tag),
+                    owner: tag,
+                });
         }
         if !scanned.environment_withheld || scanned.parent_pid != LAUNCHD_PID {
             return None;
         }
         self.input.tasks.iter().find_map(|(task_id, task)| {
-            let worktree = task.worktree_path.as_ref().filter(|path| !path.is_empty())?;
+            let worktree = task
+                .worktree_path
+                .as_ref()
+                .filter(|path| !path.is_empty())?;
             let directories = std::slice::from_ref(worktree);
             self.is_inside(directory, directories).then_some(RootScope {
                 directories,
@@ -382,7 +397,11 @@ impl<'a> Look<'a> {
     }
 
     /// Something under `root` that shows other work uses it, or `None`.
-    fn share_evidence(&self, root: &'a ScannedProcess, scope: RootScope<'a>) -> Option<ShareEvidence<'a>> {
+    fn share_evidence(
+        &self,
+        root: &'a ScannedProcess,
+        scope: RootScope<'a>,
+    ) -> Option<ShareEvidence<'a>> {
         let shared = |process| {
             Some(ShareEvidence {
                 process,
@@ -403,10 +422,13 @@ impl<'a> Look<'a> {
                 }
                 queue.push_back(child);
                 let directory = child.working_directory.as_deref();
-                if child.role == Some(ProcessRole::ConsoleHost) || directory.is_none_or(str::is_empty) {
+                if child.role == Some(ProcessRole::ConsoleHost)
+                    || directory.is_none_or(str::is_empty)
+                {
                     continue;
                 }
-                let environment_known = !child.environment_unreadable && !child.environment_withheld;
+                let environment_known =
+                    !child.environment_unreadable && !child.environment_withheld;
                 let has_own_tag = scope.tag.is_some_and(|tag| child.has_tag(tag));
                 if !self.is_inside(directory, scope.directories) {
                     if !environment_known || !has_own_tag {
@@ -494,8 +516,15 @@ pub fn connection_query_of(input: ReapPlanInput<'_>) -> ConnectionQuery<'_> {
         if look.protected.contains(&scanned.pid) || listener_pids.contains(&scanned.pid) {
             continue;
         }
-        let has_reaped_tag = scanned.tag.as_deref().is_some_and(|tag| look.is_reaped(tag));
-        if has_reaped_tag || look.root_scope(scanned).is_some_and(|scope| scope.tag.is_none()) {
+        let has_reaped_tag = scanned
+            .tag
+            .as_deref()
+            .is_some_and(|tag| look.is_reaped(tag));
+        if has_reaped_tag
+            || look
+                .root_scope(scanned)
+                .is_some_and(|scope| scope.tag.is_none())
+        {
             listener_pids.extend(look.children.whole_subtree(scanned, &look.protected));
         }
     }
@@ -564,7 +593,10 @@ impl<'look, 'a> Planning<'look, 'a> {
             if self.look.protected.contains(&scanned.pid) || !earlier.kept.contains(&identity) {
                 continue;
             }
-            let pids = self.look.children.whole_subtree(scanned, &self.look.protected);
+            let pids = self
+                .look
+                .children
+                .whole_subtree(scanned, &self.look.protected);
             self.spared.extend(&pids);
             if earlier.kept_outside.contains(&identity) {
                 self.outside_trees.push(OutsideTree { entry: None, pids });
@@ -628,7 +660,9 @@ impl<'look, 'a> Planning<'look, 'a> {
             collected.extend(look.children.subtree(scanned, &blocked, |child| {
                 let is_the_tasks = match scope.tag {
                     Some(tag) => {
-                        child.has_tag(tag) || child.environment_unreadable || child.environment_withheld
+                        child.has_tag(tag)
+                            || child.environment_unreadable
+                            || child.environment_withheld
                     }
                     None => child.tag.as_deref().is_none_or(|tag| look.is_reaped(tag)),
                 };
@@ -641,7 +675,9 @@ impl<'look, 'a> Planning<'look, 'a> {
             .processes()
             .iter()
             .map(|scanned| scanned.pid)
-            .filter(|pid| collected.contains(pid) && !blocked.contains(pid) && *pid > LOWEST_KILLABLE_PID)
+            .filter(|pid| {
+                collected.contains(pid) && !blocked.contains(pid) && *pid > LOWEST_KILLABLE_PID
+            })
             .collect();
     }
 
@@ -667,7 +703,8 @@ impl<'look, 'a> Planning<'look, 'a> {
                     continue;
                 };
                 let is_evidence = other_work.includes(client)
-                    || (self.spared.contains(&client.pid) && !self.outside_only.contains(&client.pid));
+                    || (self.spared.contains(&client.pid)
+                        && !self.outside_only.contains(&client.pid));
                 if !is_evidence {
                     continue;
                 }
@@ -756,9 +793,9 @@ impl<'look, 'a> Planning<'look, 'a> {
                 continue;
             }
             let parent = self.look.by_pid.get(&scanned.parent_pid);
-            if parent
-                .is_some_and(|parent| self.targets.contains(&parent.pid) && is_real_child(parent, scanned))
-            {
+            if parent.is_some_and(|parent| {
+                self.targets.contains(&parent.pid) && is_real_child(parent, scanned)
+            }) {
                 continue;
             }
             reported.insert(scanned.pid);
@@ -819,7 +856,9 @@ impl<'look, 'a> Planning<'look, 'a> {
                 continue;
             };
             if !safety.contains(&pid) {
-                let reason = self.reason_of(process, &kept, 0).unwrap_or(KeptReason::Shared);
+                let reason = self
+                    .reason_of(process, &kept, 0)
+                    .unwrap_or(KeptReason::Shared);
                 let because = KeptBecause {
                     basis: KeptBasis::Children,
                     evidence_pid: None,
@@ -878,7 +917,10 @@ impl<'look, 'a> Planning<'look, 'a> {
             .find(|reason| reasons.contains(reason))
     }
 
-    fn identities<'pids>(&self, pids: impl Iterator<Item = &'pids u32>) -> HashSet<ProcessIdentity> {
+    fn identities<'pids>(
+        &self,
+        pids: impl Iterator<Item = &'pids u32>,
+    ) -> HashSet<ProcessIdentity> {
         pids.filter_map(|pid| Some(self.look.by_pid.get(pid)?.identity()))
             .collect()
     }

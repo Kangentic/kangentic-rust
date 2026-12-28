@@ -79,7 +79,10 @@ impl Line {
             Ok::<_, io::Error>(word.trim_end() == SHOWN)
         };
         // One that began to show just in time is still heard. After this its answer finds no reader, and it ends.
-        matches!(timeout(SHOWS_WITHIN + ENDS_WITHIN, shows).await, Ok(Ok(true)))
+        matches!(
+            timeout(SHOWS_WITHIN + ENDS_WITHIN, shows).await,
+            Ok(Ok(true))
+        )
     }
 }
 
@@ -121,7 +124,13 @@ pub struct WaitingWindow {
 
 impl WaitingWindow {
     pub fn new(guard: &RunGuard, build: String, runtime: Handle) -> Self {
-        Self::with(Box::new(ThisProgram { guard: guard.clone() }), build, runtime)
+        Self::with(
+            Box::new(ThisProgram {
+                guard: guard.clone(),
+            }),
+            build,
+            runtime,
+        )
     }
 
     fn with(outside: Box<dyn Outside>, build: String, runtime: Handle) -> Self {
@@ -358,7 +367,10 @@ mod tests {
         /// A window that asks for the next one, and closes.
         async fn window_comes_and_goes(&mut self) -> DuplexStream {
             let window = self.window().await;
-            window.request(&KeepOneReady { kind: PERSON }).await.unwrap();
+            window
+                .request(&KeepOneReady { kind: PERSON })
+                .await
+                .unwrap();
             drop(window);
             let (kind, next) = self.started.recv().await.unwrap();
             assert_eq!(kind, PERSON);
@@ -401,7 +413,10 @@ mod tests {
         );
         // It says that it is there, as each window does. From then on the lock keeps others out.
         let window = core.window().await;
-        window.request(&KeepOneReady { kind: PERSON }).await.unwrap();
+        window
+            .request(&KeepOneReady { kind: PERSON })
+            .await
+            .unwrap();
         assert!(!core.open("1", PERSON).await, "it is open now");
     }
 
@@ -409,24 +424,38 @@ mod tests {
     async fn a_start_before_the_next_window_is_there_leaves_none_beside_it() {
         let mut core = core();
         let window = core.window().await;
-        window.request(&KeepOneReady { kind: PERSON }).await.unwrap();
+        window
+            .request(&KeepOneReady { kind: PERSON })
+            .await
+            .unwrap();
         drop(window);
         // The core hears of it a moment later.
         tokio::time::sleep(Duration::from_millis(300)).await;
         assert!(!core.open("1", PERSON).await);
-        let waited = timeout(AFTER_THE_WINDOW + Duration::from_millis(500), core.started.recv());
+        let waited = timeout(
+            AFTER_THE_WINDOW + Duration::from_millis(500),
+            core.started.recv(),
+        );
         assert!(waited.await.is_err());
     }
 
     #[tokio::test]
     async fn one_that_would_be_wrong_ends_and_is_not_shown() {
         let mut core = core();
-        for (build, kind, locale) in [("2", PERSON, "en"), ("1", SCRIPT, "en"), ("1", PERSON, "de")] {
+        for (build, kind, locale) in [
+            ("2", PERSON, "en"),
+            ("1", SCRIPT, "en"),
+            ("1", PERSON, "de"),
+        ] {
             *core.look.lock().unwrap() = look("en");
             let mut next = BufReader::new(core.window_comes_and_goes().await);
             *core.look.lock().unwrap() = look(locale);
             let ends = async {
-                assert_eq!(word(&mut next).await, "", "its input closes, and no word comes");
+                assert_eq!(
+                    word(&mut next).await,
+                    "",
+                    "its input closes, and no word comes"
+                );
                 drop(next);
             };
             let (opened, ()) = tokio::join!(core.open(build, kind), ends);
@@ -465,9 +494,15 @@ mod tests {
     async fn a_window_that_did_not_ask_leaves_none_behind() {
         let mut core = core();
         let (script, person) = (core.window().await, core.window().await);
-        person.request(&KeepOneReady { kind: PERSON }).await.unwrap();
+        person
+            .request(&KeepOneReady { kind: PERSON })
+            .await
+            .unwrap();
         drop(script);
-        let waited = timeout(AFTER_THE_WINDOW + Duration::from_millis(500), core.started.recv());
+        let waited = timeout(
+            AFTER_THE_WINDOW + Duration::from_millis(500),
+            core.started.recv(),
+        );
         assert!(waited.await.is_err());
         drop(person);
         assert_eq!(core.started.recv().await.unwrap().0, PERSON);

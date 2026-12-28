@@ -199,7 +199,11 @@ impl AgentAdapter for StandIn {
         held(&self.heard).invalidations += 1;
     }
 
-    fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
+    fn discover_capabilities(
+        &self,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> Asked<AgentCapabilities> {
         let asked = (cli_path.to_owned(), force_refresh);
         held(&self.heard).discoveries.push(asked);
         let now = held(&self.now);
@@ -207,7 +211,9 @@ impl AgentAdapter for StandIn {
         let (takes, discoveries) = (now.discovery_takes, Arc::clone(&self.discoveries));
         Box::pin(async move {
             let running = discoveries.running.fetch_add(1, Ordering::SeqCst) + 1;
-            discoveries.most_at_once.fetch_max(running, Ordering::SeqCst);
+            discoveries
+                .most_at_once
+                .fetch_max(running, Ordering::SeqCst);
             tokio::time::sleep(takes).await;
             discoveries.running.fetch_sub(1, Ordering::SeqCst);
             answer

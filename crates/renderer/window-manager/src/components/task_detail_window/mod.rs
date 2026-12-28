@@ -20,7 +20,8 @@ use kangentic_artifact_viewer::bridge::messages::{shell, window as system_window
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     BoardConfigGetShortcutsResultItem, BrowserCrashKind, PopOutDescriptor, PopOutTaskDetailParams,
-    PopOutTaskParams, SessionDisplayState, SessionTarget, ShellPaneOwner, Swimlane, SwimlaneRole, Task,
+    PopOutTaskParams, SessionDisplayState, SessionTarget, ShellPaneOwner, Swimlane, SwimlaneRole,
+    Task,
 };
 use kangentic_ui_artifacts::artifacts::view::artifacts_view::ArtifactsViewMotion;
 use kangentic_ui_board::browser_page::BrowserPage;
@@ -40,16 +41,19 @@ use kangentic_ui_stores_board::sessions::{TaskRequest, select_shell_pane_open};
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_task_detail::app::use_task_detail_app;
 use kangentic_ui_task_detail::open_task_pop_out::open_task_pop_out;
-use kangentic_ui_task_detail::use_task_actions::{AfterSave, TaskActions, TaskActionsInput, TaskForm};
+use kangentic_ui_task_detail::use_task_actions::{
+    AfterSave, TaskActions, TaskActionsInput, TaskForm,
+};
 use kangentic_ui_task_detail::use_task_session_state::TaskSessionInput;
 use kangentic_ui_task_detail::{
-    AttachmentWithPreview, ColumnStepDirection, TaskDetailBody, TaskDetailEditForm, TaskDetailHeader,
-    adjacent_swimlane, task_has_description_content, use_attachments, use_branch_config, use_copy_display_id,
-    use_task_actions, use_task_detail_host, use_task_session_state,
+    AttachmentWithPreview, ColumnStepDirection, TaskDetailBody, TaskDetailEditForm,
+    TaskDetailHeader, adjacent_swimlane, task_has_description_content, use_attachments,
+    use_branch_config, use_copy_display_id, use_task_actions, use_task_detail_host,
+    use_task_session_state,
 };
 use kangentic_ui_utils_board::task_progress::{
-    SessionDisplayKind, TaskDetailSurface, TaskProgressInputs, get_task_progress, opens_on_edit_form,
-    task_detail_surface_for,
+    SessionDisplayKind, TaskDetailSurface, TaskProgressInputs, get_task_progress,
+    opens_on_edit_form, task_detail_surface_for,
 };
 use kangentic_ui_utils_board::terminal_arrival_focus::focus_is_in_typing_surface;
 use kangentic_ui_utils_text::template_vars::{ShortcutContext, resolve_shortcut_command};
@@ -73,11 +77,15 @@ use crate::store::types::WindowState;
 use crate::views::{ArtifactsViewInput, TaskWorkflowPanelInput};
 
 /// The terminal of the task's own agent, never the shell's or a drawer's.
-const AGENT_TERMINAL_INPUT: &str = "[data-testid=\"task-detail-terminal-dim\"] .xterm-helper-textarea";
+const AGENT_TERMINAL_INPUT: &str =
+    "[data-testid=\"task-detail-terminal-dim\"] .xterm-helper-textarea";
 
 /// What the window shows of the task's session and its panels.
 #[derive(Clone, PartialEq)]
-#[expect(clippy::struct_excessive_bools, reason = "each is one flag of the store")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one flag of the store"
+)]
 struct Seen {
     session_id: Option<String>,
     pending_command_label: Option<String>,
@@ -134,7 +142,9 @@ fn display_kind_now(state: &SessionState, task_id: &str) -> SessionDisplayKind {
         usage: session_id
             .and_then(|id| state.session_usage.get(id))
             .map(|usage| &**usage),
-        activity: session_id.and_then(|id| state.session_activity.get(id)).copied(),
+        activity: session_id
+            .and_then(|id| state.session_activity.get(id))
+            .copied(),
         spawn_progress_label: state.spawn_progress.get(task_id).map(String::as_str),
     }))
 }
@@ -179,7 +189,10 @@ pub fn TaskDetailWindow(
         .clone()
         .unwrap_or_else(|| host.project_id.clone());
 
-    let swimlane = host.swimlanes.iter().find(|lane| lane.id == task.swimlane_id);
+    let swimlane = host
+        .swimlanes
+        .iter()
+        .find(|lane| lane.id == task.swimlane_id);
     let lane_role = swimlane.and_then(|lane| lane.role.as_ref()?.known());
     let is_isolated = swimlane.is_some_and(|lane| lane.session_target == SessionTarget::Isolated);
     let is_in_todo = lane_role == Some(SwimlaneRole::Todo);
@@ -260,7 +273,12 @@ pub fn TaskDetailWindow(
     let drive = use_agent_drive_veil(seen.session_id.as_deref(), seen.is_page_driven_out_of_sight);
 
     let attachments = use_attachments(&task_id);
-    let branch = Rc::new(use_branch_config(&task, &form.read().title, is_in_todo, editing));
+    let branch = Rc::new(use_branch_config(
+        &task,
+        &form.read().title,
+        is_in_todo,
+        editing,
+    ));
     let session_state = use_task_session_state(TaskSessionInput {
         task: task.clone(),
         is_editing: editing,
@@ -296,7 +314,10 @@ pub fn TaskDetailWindow(
         &branch,
     );
     let live_view = BodyView {
-        session_id: session_state.session.as_ref().map(|session| session.id.clone()),
+        session_id: session_state
+            .session
+            .as_ref()
+            .map(|session| session.id.clone()),
         display_kind,
         is_suspended: session_state.is_suspended,
         is_toggling: actions.toggling(),
@@ -346,7 +367,14 @@ pub fn TaskDetailWindow(
     let open_in_new_window = use_callback({
         let (detail, project_id) = (detail.clone(), project_id.clone());
         let task = task.clone();
-        move |()| drop(open_task_pop_out(&detail, &task, &project_id, artifacts_shown))
+        move |()| {
+            drop(open_task_pop_out(
+                &detail,
+                &task,
+                &project_id,
+                artifacts_shown,
+            ))
+        }
     });
     let go = use_callback(move |leaving: Leaving| match leaving {
         Leaving::Close => close_frozen.call(()),
@@ -382,7 +410,12 @@ pub fn TaskDetailWindow(
                     let mut saved = Task::clone(&task);
                     saved.title.clone_from(&form.peek().title);
                     AfterSave::Run(Rc::new(move || {
-                        drop(open_task_pop_out(&detail, &saved, &project_id, artifacts_shown));
+                        drop(open_task_pop_out(
+                            &detail,
+                            &saved,
+                            &project_id,
+                            artifacts_shown,
+                        ));
                     }))
                 }
             };
@@ -429,9 +462,13 @@ pub fn TaskDetailWindow(
                 drop(app.ask(system_window::Maximize {}));
                 return;
             }
-            let frame = app.gestures().by_test_id(&format!("window-frame-{window_id}"));
+            let frame = app
+                .gestures()
+                .by_test_id(&format!("window-frame-{window_id}"));
             let (manager, window_id) = (manager.clone(), window_id.clone());
-            change_layout(frame.as_ref(), move || manager.toggle_maximize_window(&window_id));
+            change_layout(frame.as_ref(), move || {
+                manager.toggle_maximize_window(&window_id)
+            });
         }
     });
     let undock = use_callback({
@@ -440,7 +477,9 @@ pub fn TaskDetailWindow(
     });
     let snap = use_callback({
         let (app, window_id) = (app.clone(), window_id.clone());
-        move |direction: SnapDirection| snap_window_by_key(&app.gestures(), &manager, &window_id, direction)
+        move |direction: SnapDirection| {
+            snap_window_by_key(&app.gestures(), &manager, &window_id, direction)
+        }
     });
 
     let toggle = use_callback({
@@ -604,8 +643,10 @@ pub fn TaskDetailWindow(
             if was_maximized.replace(*is_maximized) == *is_maximized {
                 return;
             }
-            let terminal = format!("[data-testid=\"window-frame-{window_id}\"] .xterm-helper-textarea");
-            let found = page::document().and_then(|page| page.query_selector(&terminal).ok().flatten());
+            let terminal =
+                format!("[data-testid=\"window-frame-{window_id}\"] .xterm-helper-textarea");
+            let found =
+                page::document().and_then(|page| page.query_selector(&terminal).ok().flatten());
             if let Some(terminal) = found {
                 page::focus(&terminal);
             }
@@ -634,7 +675,8 @@ pub fn TaskDetailWindow(
         let title_bar = title_bar.clone();
         move |event: PointerEvent| {
             // The middle button closes, by its shortcut.
-            let is_main = event.trigger_button() == Some(dioxus::html::input_data::MouseButton::Primary);
+            let is_main =
+                event.trigger_button() == Some(dioxus::html::input_data::MouseButton::Primary);
             if !owns_os_window && is_main && !is_interactive(event.web(), &title_bar) {
                 title_bar_pointer_down.call(event);
             }
@@ -702,7 +744,8 @@ pub fn TaskDetailWindow(
             move |swimlane_id: String| drop(actions.move_to(&swimlane_id, false))
         };
         let close_browser = {
-            let (host, task_id, project_id) = (Rc::clone(&app.host), task_id.clone(), project_id.clone());
+            let (host, task_id, project_id) =
+                (Rc::clone(&app.host), task_id.clone(), project_id.clone());
             move |()| host.close_browser_for_task(&task_id, &project_id)
         };
         rsx! {
@@ -945,7 +988,8 @@ pub fn TaskDetailWindow(
 fn move_targets(swimlanes: &[Shared<Swimlane>], task: &Task) -> Vec<Shared<Swimlane>> {
     let is_archived = task.archived_at.is_some();
     let is_offered = |lane: &&Shared<Swimlane>| {
-        lane.id != task.swimlane_id && !(is_archived && lane.role == Some(SwimlaneRole::Done.into()))
+        lane.id != task.swimlane_id
+            && !(is_archived && lane.role == Some(SwimlaneRole::Done.into()))
     };
     swimlanes.iter().filter(is_offered).cloned().collect()
 }
@@ -982,7 +1026,9 @@ fn use_requests(task_id: &str, is_retained: bool, is_editing: Signal<bool>, pane
                 let _screens = screens.enter();
                 // Compared by what they are and not by what they say: a second request for the task counts too.
                 let names_task = |request: &Option<Shared<TaskRequest>>| {
-                    request.as_ref().is_some_and(|request| request.task_id == task_id)
+                    request
+                        .as_ref()
+                        .is_some_and(|request| request.task_id == task_id)
                 };
                 if asked.0 != edit && names_task(&asked.0) {
                     let mut is_editing = is_editing;

@@ -187,7 +187,10 @@ impl Inner {
         let number = state.timers.last;
         state.timers.armed.insert(key.clone(), (number, work));
         // It is refused only while the runtime ends.
-        let _ = self.timer_queue.0.send(((Instant::now() + delay, number), key));
+        let _ = self
+            .timer_queue
+            .0
+            .send(((Instant::now() + delay, number), key));
     }
 
     /// How long it is until whole branches may be read.

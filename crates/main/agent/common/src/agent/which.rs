@@ -52,7 +52,8 @@ fn in_path_part(part: &str, command: &str, platform: Platform) -> String {
         .unwrap_or(part);
     let mut start = command.chars();
     // Joining takes a leading `./` off.
-    let is_relative = start.next() == Some('.') && start.next().is_some_and(|next| is_slash(next, platform));
+    let is_relative =
+        start.next() == Some('.') && start.next().is_some_and(|next| is_slash(next, platform));
     let prefix = if part.is_empty() && is_relative {
         &command[..2]
     } else {
@@ -69,7 +70,10 @@ fn is_windows_program(files: &dyn Files, path: &str, extensions: &[&str]) -> boo
             .iter()
             .any(|extension| path.ends_with(&extension.to_lowercase()))
     };
-    files.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File) && has_extension()
+    files
+        .stat(path)
+        .is_ok_and(|stat| stat.kind == EntryKind::File)
+        && has_extension()
 }
 
 /// `which(command, { all: true, nothrow: true })`. On Windows the folder this process works in comes first,
@@ -84,7 +88,9 @@ pub fn which_all(
     platform: Platform,
 ) -> Vec<String> {
     let delimiter = if platform.is_windows() { ';' } else { ':' };
-    let is_path = command.chars().any(|character| is_slash(character, platform));
+    let is_path = command
+        .chars()
+        .any(|character| is_slash(character, platform));
     let parts: Vec<&str> = if is_path {
         vec![""]
     } else {
@@ -92,7 +98,9 @@ pub fn which_all(
         let on_path = path.unwrap_or_default().split(delimiter);
         here.into_iter().chain(on_path).collect()
     };
-    let candidates = parts.iter().map(|part| in_path_part(part, command, platform));
+    let candidates = parts
+        .iter()
+        .map(|part| in_path_part(part, command, platform));
     if !platform.is_windows() {
         return candidates
             .filter(|candidate| files.is_executable(candidate))
@@ -148,10 +156,19 @@ mod tests {
     /// `which` picks its rules when it is loaded, so the recorder on Windows has none for Linux.
     #[test]
     fn finds_programs_on_linux_in_the_order_of_path() {
-        let files = ["/a/cli", "/b/cli", "/b/dir/x", "/here"].map(|path| (path.to_owned(), String::new()));
+        let files =
+            ["/a/cli", "/b/cli", "/b/dir/x", "/here"].map(|path| (path.to_owned(), String::new()));
         let files = MemoryFiles::new(&BTreeMap::from(files));
-        let find =
-            |command: &str, path| which_all(&files, command, Some(path), None, "/unused", Platform::Linux);
+        let find = |command: &str, path| {
+            which_all(
+                &files,
+                command,
+                Some(path),
+                None,
+                "/unused",
+                Platform::Linux,
+            )
+        };
         assert_eq!(find("cli", "/b:/none:/a/"), ["/b/cli", "/a/cli"]);
         assert_eq!(find("/a/cli", "/b"), ["/a/cli"]);
         assert_eq!(find("dir", "/b"), Vec::<String>::new());

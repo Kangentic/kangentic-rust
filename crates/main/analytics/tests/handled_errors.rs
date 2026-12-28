@@ -16,10 +16,11 @@ use kangentic_analytics::analytics::error_reporting::{
 use kangentic_analytics::analytics::event::ErrorEvent;
 use kangentic_analytics::analytics::handled_report::{
     CHROMIUM_NETWORK_CODES, ChokepointDetails, ChokepointReporter, DEFAULT_CHOKEPOINT_KEY_CAP,
-    EXPECTED_FAILURE_NAMES, ErrorReports, NETWORK_ERRNOS, ReportDetails, ReportLevel, az_server_code_of,
-    cause_tags_of, fingerprint_of, first_frame_of, git_binary_of, git_cause_of, git_os_reason_of,
-    git_subcommand_of, is_defect_or_environment_failure, is_environment_failure, is_expected_failure,
-    is_network_failure, paste_facts_of, process_exit_tags_of, ran_for_bucket, send_handled_failure,
+    EXPECTED_FAILURE_NAMES, ErrorReports, NETWORK_ERRNOS, ReportDetails, ReportLevel,
+    az_server_code_of, cause_tags_of, fingerprint_of, first_frame_of, git_binary_of, git_cause_of,
+    git_os_reason_of, git_subcommand_of, is_defect_or_environment_failure, is_environment_failure,
+    is_expected_failure, is_network_failure, paste_facts_of, process_exit_tags_of, ran_for_bucket,
+    send_handled_failure,
 };
 use kangentic_analytics::analytics::ipc_handler_report::{
     IPC_HANDLER_KEY_CAP, IPC_HANDLER_REPORT_SOURCE, IpcHandlerReports, rejection_to_rethrow,
@@ -179,7 +180,9 @@ fn what_an_error_is_read_as() {
 
 fn details(recorded: &Value) -> ChokepointDetails {
     let read = |name: &str| recorded.get(name).cloned();
-    let tags = |name: &str| read(name).map_or_else(Tags::new, |tags| serde_json::from_value(tags).unwrap());
+    let tags = |name: &str| {
+        read(name).map_or_else(Tags::new, |tags| serde_json::from_value(tags).unwrap())
+    };
     let level = read("level").map(|level| ReportLevel::from_text(level.as_str().unwrap()).unwrap());
     ChokepointDetails {
         tags: tags("tags"),
@@ -263,7 +266,10 @@ fn a_report_has_fixed_words_and_no_message() {
     ]);
     assert_eq!(details.tags, expected);
     assert!(details.contexts.is_empty());
-    assert_eq!(details.fingerprint.unwrap(), ["handled-env", "Error", "ENOSPC"]);
+    assert_eq!(
+        details.fingerprint.unwrap(),
+        ["handled-env", "Error", "ENOSPC"]
+    );
     assert!(full.is_reported());
     assert!(!sent.is_reported(), "the copy is another error");
 
@@ -282,7 +288,11 @@ fn a_report_has_fixed_words_and_no_message() {
             "cause_name",
             Some("Error"),
         ),
-        (wrapping(&json!({ "name": null })), "cause_name", Some("NonError")),
+        (
+            wrapping(&json!({ "name": null })),
+            "cause_name",
+            Some("NonError"),
+        ),
         (defect("Fix Acme billing"), "cause_name", None),
         (
             error(&json!({ "gitCause": "missing_object" })),
@@ -348,7 +358,11 @@ fn a_report_has_fixed_words_and_no_message() {
     ] {
         send(&reports, &error);
         let sent = reports.tags(reports.count() - 1);
-        assert_eq!(sent.get(tag).map(String::as_str), value, "{tag} of {error:?}");
+        assert_eq!(
+            sent.get(tag).map(String::as_str),
+            value,
+            "{tag} of {error:?}"
+        );
     }
     assert!(!reports.text().contains("Acme"));
 }
@@ -464,7 +478,8 @@ fn a_repeat_that_comes_while_the_first_is_sent_waits_for_the_answer() {
     *reports.during_send.lock().unwrap() = Some(Box::new(move || {
         // From inside the send, where nobody can wait for it.
         assert!(!own.0.report(&own.1, ChokepointDetails::default()));
-        let waiting = std::thread::spawn(move || others.0.report(&others.1, ChokepointDetails::default()));
+        let waiting =
+            std::thread::spawn(move || others.0.report(&others.1, ChokepointDetails::default()));
         std::thread::sleep(std::time::Duration::from_millis(50));
         tell.send(waiting).unwrap();
     }));
@@ -489,7 +504,10 @@ fn a_reporter_can_be_picky_and_stops_when_the_app_quits() {
 
 #[test]
 fn an_error_with_no_stack_is_known_by_where_it_was_caught() {
-    let (here, there) = (Caught::named("TypeError", "x"), Caught::named("TypeError", "x"));
+    let (here, there) = (
+        Caught::named("TypeError", "x"),
+        Caught::named("TypeError", "x"),
+    );
     assert_ne!(first_frame_of(&here), first_frame_of(&there));
     assert!(first_frame_of(&here).contains("handled_errors.rs"));
 }
@@ -507,7 +525,9 @@ fn handlers(reports: &Arc<FakeReports>) -> (IpcHandlerReports, Arc<FakeClock>) {
 async fn a_failed_handler_is_reported_once_with_its_channel() {
     let reports = FakeReports::new(false);
     let (handlers, clock) = handlers(&reports);
-    let answer = handlers.run_handler("config:get", async { Ok("theme") }).await;
+    let answer = handlers
+        .run_handler("config:get", async { Ok("theme") })
+        .await;
     assert_eq!(answer.unwrap(), "theme");
 
     for (ran_for, times) in [(7_000, 1), (10, 1)] {
@@ -516,7 +536,10 @@ async fn a_failed_handler_is_reported_once_with_its_channel() {
             clock.wait(ran_for);
             Err::<(), _>(failed.clone())
         };
-        let rejection = handlers.run_handler("task:move", handler).await.unwrap_err();
+        let rejection = handlers
+            .run_handler("task:move", handler)
+            .await
+            .unwrap_err();
         assert!(
             rejection.is_same(&failed),
             "nothing was sent, so the error goes on as it is"
@@ -537,7 +560,10 @@ async fn a_rejection_that_was_sent_is_marked() {
     for _ in 0..2 {
         let failed = defect("handler defect");
         let handler = std::future::ready(Err::<(), _>(failed.clone()));
-        let rejection = handlers.run_handler("session:resume", handler).await.unwrap_err();
+        let rejection = handlers
+            .run_handler("session:resume", handler)
+            .await
+            .unwrap_err();
         assert_eq!(
             rejection.to_string(),
             format!("handler defect{REPORTED_FAILURE_MARKER}")
@@ -574,7 +600,9 @@ async fn handlers_have_more_keys_than_other_reporters() {
     let (handlers, _clock) = handlers(&reports);
     for index in 0..IPC_HANDLER_KEY_CAP + 5 {
         let handler = std::future::ready(Err::<(), _>(defect("defect")));
-        let answer = handlers.run_handler(&format!("channel:{index}"), handler).await;
+        let answer = handlers
+            .run_handler(&format!("channel:{index}"), handler)
+            .await;
         assert!(answer.is_err());
     }
     assert_eq!(reports.count(), IPC_HANDLER_KEY_CAP);
@@ -588,7 +616,9 @@ async fn a_failed_listener_is_reported_and_ends_there() {
     let window = handlers.run_listener("window:minimize", fails(defect("Fix Acme billing")));
     window.await;
     let aborted = Caught::named("AbortError", "aborted");
-    handlers.run_listener("git:diffSubscribe", fails(aborted)).await;
+    handlers
+        .run_listener("git:diffSubscribe", fails(aborted))
+        .await;
     assert_eq!(reports.count(), 1);
     let sent = reports.tags(0);
     assert_eq!(sent["channel"], "window:minimize");

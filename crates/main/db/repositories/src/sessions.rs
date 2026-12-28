@@ -6,7 +6,8 @@ use std::collections::{HashMap, HashSet};
 use indexmap::{IndexMap, IndexSet};
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::{
-    Number, PerToolStat, SessionRecord, SessionRecordStatus, SessionSummary, StartBlockedReason, SuspendedBy,
+    Number, PerToolStat, SessionRecord, SessionRecordStatus, SessionSummary, StartBlockedReason,
+    SuspendedBy,
 };
 use rusqlite::types::Value;
 use rusqlite::{Connection, Params, params, params_from_iter};
@@ -15,11 +16,13 @@ use serde::{Deserialize, Serialize};
 use crate::command_terminal_history::TerminalGrid;
 use crate::error::{RepositoryError, Result, as_json, not_json};
 use crate::session_marks::{
-    CarriedOwnerTurn, HELD_PAUSE_SOURCES, OwedMessage, StoredTurnPosition, parse_carried_owner_turn,
-    parse_stored_turn_position, serialize_owed_messages,
+    CarriedOwnerTurn, HELD_PAUSE_SOURCES, OwedMessage, StoredTurnPosition,
+    parse_carried_owner_turn, parse_stored_turn_position, serialize_owed_messages,
 };
 use crate::sql::{Row, all, at, column, column_of_all, exists, first, from_row, places, run};
-use crate::tool_breakdowns::{MergeToolBreakdowns, StoredBreakdown, ToolCallTotals, parse_tool_breakdown};
+use crate::tool_breakdowns::{
+    MergeToolBreakdowns, StoredBreakdown, ToolCallTotals, parse_tool_breakdown,
+};
 use crate::usage_history::UsageHistoryGitStatsInput;
 
 /// A session that is about to start, or to wait for its turn to.
@@ -308,7 +311,11 @@ impl<'a> SessionRepository<'a> {
             values.push(suspended_by.map(|by| by.as_str().to_owned()).into());
         }
         values.push(id.to_owned().into());
-        values.extend(expected.iter().map(|status| status.as_str().to_owned().into()));
+        values.extend(
+            expected
+                .iter()
+                .map(|status| status.as_str().to_owned().into()),
+        );
         let sql = format!(
             "UPDATE sessions SET {} WHERE id = ? AND status IN ({})",
             sets.join(", "),
@@ -369,7 +376,9 @@ impl<'a> SessionRepository<'a> {
         write_transaction(self.connection, |connection| {
             let sql = "SELECT open_turn, carried_owner_turn FROM sessions WHERE id = ?";
             let stored: Option<(Option<String>, Option<String>)> =
-                first(connection, sql, [from_id], |row| Ok((at(row, 0)?, at(row, 1)?)))?;
+                first(connection, sql, [from_id], |row| {
+                    Ok((at(row, 0)?, at(row, 1)?))
+                })?;
             let Some((open_turn, carried_turn)) = stored else {
                 return Ok(None);
             };
@@ -396,7 +405,8 @@ impl<'a> SessionRepository<'a> {
                     return Ok(None);
                 }
             }
-            let sql = "UPDATE sessions SET open_turn = NULL, carried_owner_turn = NULL WHERE id = ?";
+            let sql =
+                "UPDATE sessions SET open_turn = NULL, carried_owner_turn = NULL WHERE id = ?";
             run(connection, sql, [from_id])?;
             Ok::<_, RepositoryError>(carried)
         })
@@ -455,7 +465,8 @@ impl<'a> SessionRepository<'a> {
         session_ids: &HashSet<String>,
     ) -> Result<()> {
         let mut sql =
-            "UPDATE sessions SET status = 'orphaned' WHERE status IN ('running', 'queued')".to_owned();
+            "UPDATE sessions SET status = 'orphaned' WHERE status IN ('running', 'queued')"
+                .to_owned();
         for (name, ids) in [("task_id", task_ids), ("id", session_ids)] {
             if !ids.is_empty() {
                 sql.push_str(&format!(" AND {name} NOT IN ({})", places(ids.len())));
@@ -486,7 +497,10 @@ impl<'a> SessionRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn clear_agent_never_ran(&self, id: &str) -> Result<()> {
-        self.change("UPDATE sessions SET agent_never_ran_at = NULL WHERE id = ?", [id])
+        self.change(
+            "UPDATE sessions SET agent_never_ran_at = NULL WHERE id = ?",
+            [id],
+        )
     }
 
     /// Marks that a waiting session has a prompt it was not sent yet, for the task's stay in this column.
@@ -506,7 +520,12 @@ impl<'a> SessionRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn mark_messages_owed(&self, id: &str, swimlane_id: &str, messages: &[OwedMessage]) -> Result<bool> {
+    pub fn mark_messages_owed(
+        &self,
+        id: &str,
+        swimlane_id: &str,
+        messages: &[OwedMessage],
+    ) -> Result<bool> {
         let owed = serialize_owed_messages(swimlane_id, messages).map_err(not_json)?;
         self.changes(
             "UPDATE sessions SET owed_messages = ? WHERE id = ? AND status = 'queued'",
@@ -615,7 +634,8 @@ impl<'a> SessionRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_task_report_records(&self, task_id: &str) -> Result<Vec<TaskReportSessionRecord>> {
-        let sql = "SELECT id, session_type, isolated_swimlane_id, agent_session_id, permission_mode,
+        let sql =
+            "SELECT id, session_type, isolated_swimlane_id, agent_session_id, permission_mode,
                     started_at, suspended_at, exited_at, exit_code,
                     total_cost_usd, total_input_tokens, total_output_tokens, total_duration_ms,
                     model_id, model_display_name, applied_effort,
@@ -654,7 +674,8 @@ impl<'a> SessionRepository<'a> {
         &self,
         task_id: &str,
     ) -> Result<Option<LatestAgentSessionRecord>> {
-        let sql = "SELECT session_type, agent_session_id, cwd, cli_target, transcript_path FROM sessions
+        let sql =
+            "SELECT session_type, agent_session_id, cwd, cli_target, transcript_path FROM sessions
              WHERE task_id = ? AND agent_session_id IS NOT NULL
              ORDER BY started_at DESC, id DESC LIMIT 1";
         Ok(first(self.connection, sql, [task_id], |row| {
@@ -689,7 +710,11 @@ impl<'a> SessionRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn list_isolated_since(&self, task_id: &str, since: &str) -> Result<Vec<IsolatedRunRecord>> {
+    pub fn list_isolated_since(
+        &self,
+        task_id: &str,
+        since: &str,
+    ) -> Result<Vec<IsolatedRunRecord>> {
         let sql = "SELECT id, isolated_swimlane_id, agent_session_id, start_head_sha, started_at
              FROM sessions WHERE task_id = ? AND isolated_swimlane_id IS NOT NULL AND started_at >= ? ORDER BY started_at";
         Ok(all(self.connection, sql, [task_id, since], |row| {
@@ -724,7 +749,11 @@ impl<'a> SessionRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn has_earlier_record_of_conversation(&self, id: &str, agent_session_id: &str) -> Result<bool> {
+    pub fn has_earlier_record_of_conversation(
+        &self,
+        id: &str,
+        agent_session_id: &str,
+    ) -> Result<bool> {
         let sql = "SELECT 1 AS found FROM sessions
              WHERE agent_session_id = ? AND id != ?
                AND started_at < (SELECT started_at FROM sessions WHERE id = ?)
@@ -961,7 +990,11 @@ impl<'a> SessionRepository<'a> {
     ///
     /// # Errors
     /// When `SQLite` fails.
-    pub fn patch_tool_breakdown_durations(&self, id: &str, replayed: &[PerToolStat]) -> Result<bool> {
+    pub fn patch_tool_breakdown_durations(
+        &self,
+        id: &str,
+        replayed: &[PerToolStat],
+    ) -> Result<bool> {
         self.change_tool_breakdown(id, |stored| stored.set_durations(replayed))
     }
 
@@ -972,14 +1005,20 @@ impl<'a> SessionRepository<'a> {
     ) -> Result<bool> {
         let sql = "SELECT tool_breakdown FROM sessions WHERE id = ?";
         let stored: Option<Option<String>> = first(self.connection, sql, [id], |row| at(row, 0))?;
-        let Some(mut stored) = stored.flatten().and_then(|text| StoredBreakdown::read(&text)) else {
+        let Some(mut stored) = stored
+            .flatten()
+            .and_then(|text| StoredBreakdown::read(&text))
+        else {
             return Ok(false);
         };
         if !change(&mut stored) {
             return Ok(false);
         }
         let text = stored.to_text().map_err(not_json)?;
-        self.change("UPDATE sessions SET tool_breakdown = ? WHERE id = ?", [&text, id])?;
+        self.change(
+            "UPDATE sessions SET tool_breakdown = ? WHERE id = ?",
+            [&text, id],
+        )?;
         Ok(true)
     }
 
@@ -1005,7 +1044,8 @@ impl<'a> SessionRepository<'a> {
     ) -> Result<()> {
         write_transaction(self.connection, |connection| {
             set_git_stats(connection, canonical_id, stats)?;
-            let siblings: Vec<&String> = record_ids.iter().filter(|id| *id != canonical_id).collect();
+            let siblings: Vec<&String> =
+                record_ids.iter().filter(|id| *id != canonical_id).collect();
             if !siblings.is_empty() {
                 let sql = format!(
                     "UPDATE sessions SET lines_added = 0, lines_removed = 0, files_changed = 0 WHERE id IN ({})",
@@ -1058,9 +1098,10 @@ impl<'a> SessionRepository<'a> {
         if task_id.is_some() {
             sql.push_str(" AND task_id = ?1");
         }
-        let rows: Vec<(String, String)> = all(self.connection, &sql, params_from_iter(task_id), |row| {
-            Ok((at(row, 0)?, at(row, 1)?))
-        })?;
+        let rows: Vec<(String, String)> =
+            all(self.connection, &sql, params_from_iter(task_id), |row| {
+                Ok((at(row, 0)?, at(row, 1)?))
+            })?;
         let mut by_task: HashMap<String, Vec<Vec<PerToolStat>>> = HashMap::new();
         for (task_id, breakdown) in rows {
             let groups = by_task.entry(task_id).or_default();
@@ -1257,7 +1298,8 @@ fn set_git_stats(
     id: &str,
     stats: UsageHistoryGitStatsInput,
 ) -> rusqlite::Result<usize> {
-    let sql = "UPDATE sessions SET lines_added = ?, lines_removed = ?, files_changed = ? WHERE id = ?";
+    let sql =
+        "UPDATE sessions SET lines_added = ?, lines_removed = ?, files_changed = ? WHERE id = ?";
     let values = (
         stats.lines_added.get(),
         stats.lines_removed.get(),

@@ -7,7 +7,10 @@ use crate::use_git_work_state::GitWorkStateRequest;
 /// The folder the checkout is in.
 #[must_use]
 pub fn git_work_state_folder_of(request: &GitWorkStateRequest) -> &str {
-    request.worktree_path.as_deref().unwrap_or(&request.project_path)
+    request
+        .worktree_path
+        .as_deref()
+        .unwrap_or(&request.project_path)
 }
 
 /// The same for two requests that get the same answer.

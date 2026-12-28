@@ -87,11 +87,15 @@ impl GitError {
 
 /// The error a [`GitError`] holds, or the error itself.
 pub(crate) fn peel<'error>(error: &'error (dyn Error + 'static)) -> &'error (dyn Error + 'static) {
-    error.downcast_ref::<GitError>().map_or(error, GitError::inner)
+    error
+        .downcast_ref::<GitError>()
+        .map_or(error, GitError::inner)
 }
 
 /// `error instanceof T ? error : null`
-pub(crate) fn as_a<'error, T: Error + 'static>(error: &'error (dyn Error + 'static)) -> Option<&'error T> {
+pub(crate) fn as_a<'error, T: Error + 'static>(
+    error: &'error (dyn Error + 'static),
+) -> Option<&'error T> {
     peel(error).downcast_ref()
 }
 

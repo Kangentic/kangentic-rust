@@ -134,7 +134,11 @@ pub struct DictationSlotIds {
 }
 
 /// The live and the final model of a preset.
-const fn preset_pair(preset: DictationPreset, english: bool, parakeet: bool) -> (&'static str, &'static str) {
+const fn preset_pair(
+    preset: DictationPreset,
+    english: bool,
+    parakeet: bool,
+) -> (&'static str, &'static str) {
     use preset_models::*;
     match preset {
         DictationPreset::Fast if english => (ZIPFORMER, NO_MODEL),
@@ -198,8 +202,15 @@ fn chosen_model(model: &Option<Option<String>>) -> Option<&str> {
 
 /// The quality in use: the one chosen, or the one the chosen models are.
 #[must_use]
-pub fn effective_mode(config: &DictationConfig, tier: DictationEngineTier) -> OrUnknown<DictationMode> {
-    if let Some(mode) = config.mode.as_ref().filter(|mode| !mode.as_str().is_empty()) {
+pub fn effective_mode(
+    config: &DictationConfig,
+    tier: DictationEngineTier,
+) -> OrUnknown<DictationMode> {
+    if let Some(mode) = config
+        .mode
+        .as_ref()
+        .filter(|mode| !mode.as_str().is_empty())
+    {
         return mode.clone();
     }
     let chosen = match (
@@ -231,7 +242,10 @@ pub fn effective_mode(config: &DictationConfig, tier: DictationEngineTier) -> Or
 
 /// The models to run.
 #[must_use]
-pub fn resolve_dictation_slots(config: &DictationConfig, tier: DictationEngineTier) -> DictationSlotIds {
+pub fn resolve_dictation_slots(
+    config: &DictationConfig,
+    tier: DictationEngineTier,
+) -> DictationSlotIds {
     let language = chosen_language(config);
     let preset = match effective_mode(config, tier).known() {
         Some(DictationMode::Custom) => {
@@ -241,7 +255,9 @@ pub fn resolve_dictation_slots(config: &DictationConfig, tier: DictationEngineTi
                 live_model_id: chosen_model(&config.live_model_id)
                     .unwrap_or(live_model_id)
                     .to_owned(),
-                model_id: chosen_model(&config.model_id).unwrap_or(model_id).to_owned(),
+                model_id: chosen_model(&config.model_id)
+                    .unwrap_or(model_id)
+                    .to_owned(),
             };
         }
         Some(DictationMode::Balanced) => DictationPreset::Balanced,

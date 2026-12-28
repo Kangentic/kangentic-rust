@@ -32,7 +32,8 @@ pub struct CursorModelCatalog {
 #[must_use]
 pub fn parse_cursor_models_output(stdout: &str) -> CursorModelCatalog {
     static MODEL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^(\S+)\s+-\s+(.+)$", ""));
-    static STATE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s*\((?:current|default)\)$", ""));
+    static STATE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"\s*\((?:current|default)\)$", ""));
     let mut catalog = CursorModelCatalog::default();
     let mut seen = HashSet::new();
     for line in lines(stdout) {
@@ -217,7 +218,12 @@ impl CursorModels {
     #[must_use]
     pub fn display_name(&self, model_id: &str) -> Option<String> {
         let state = lock(&self.state);
-        let names = state.last.as_ref()?.capabilities.model_display_names.as_ref()?;
+        let names = state
+            .last
+            .as_ref()?
+            .capabilities
+            .model_display_names
+            .as_ref()?;
         names.get(js::trim(model_id)).cloned()
     }
 
@@ -253,7 +259,11 @@ fn knows_nothing() -> AgentCapabilities {
     }
 }
 
-async fn has_model_flag(detection: &DetectionServices, cli_path: &str, target: Option<&CliTarget>) -> bool {
+async fn has_model_flag(
+    detection: &DetectionServices,
+    cli_path: &str,
+    target: Option<&CliTarget>,
+) -> bool {
     static MODEL_FLAG: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"--model\s+<|--model\s+[A-Za-z]", ""));
     let help = ask(detection, cli_path, target, "--help", HELP_TIMEOUT).await;

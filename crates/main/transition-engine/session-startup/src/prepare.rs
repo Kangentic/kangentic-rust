@@ -14,17 +14,19 @@ use kangentic_db_repositories::{SessionInput, TaskRepository};
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::{
-    AgentAccountKind, AppConfig, LaunchStartPath, OpeningPromptDelivery, ResumeEvidenceSummary, Secret,
-    SessionIdCreationOutcome, SessionRecord, SessionRecordStatus, SessionStatus, SpawnRemote,
-    SpawnSessionInput, StoredCliTarget, Swimlane, Task,
+    AgentAccountKind, AppConfig, LaunchStartPath, OpeningPromptDelivery, ResumeEvidenceSummary,
+    Secret, SessionIdCreationOutcome, SessionRecord, SessionRecordStatus, SessionStatus,
+    SpawnRemote, SpawnSessionInput, StoredCliTarget, Swimlane, Task,
 };
 use kangentic_transition_engine::StoredMode;
 use kangentic_transition_engine::column_strategy::{apply_profile_to_lane, find_task_profile};
 use kangentic_transition_engine::resume_conversation_guard::{
-    LineageRecord, ResumeConversation, ResumeConversationVerdict, assess_resume_conversation_with_evidence,
-    owed_prompt_of, resolve_resume_lineage,
+    LineageRecord, ResumeConversation, ResumeConversationVerdict,
+    assess_resume_conversation_with_evidence, owed_prompt_of, resolve_resume_lineage,
 };
-use kangentic_transition_engine::resume_id_reconcile::{ResumeTarget, reconcile_resume_agent_session_id};
+use kangentic_transition_engine::resume_id_reconcile::{
+    ResumeTarget, reconcile_resume_agent_session_id,
+};
 use kangentic_transition_engine::resume_prompt_delivery::resume_prompt_rides_command_line;
 use kangentic_transition_engine::session_paths::session_output_paths;
 use kangentic_transition_engine::spawn_intent::is_resume_eligible;
@@ -33,7 +35,8 @@ use kangentic_transition_engine::spawn_preamble::{
     resolve_effective_permission_mode, run_spawn_preamble,
 };
 use kangentic_transition_engine::transition_engine::{
-    FreshConversation, LaunchAgent, PulledFiles, ResumedConversation, SpawnCommandOptions, StartOverReason,
+    FreshConversation, LaunchAgent, PulledFiles, ResumedConversation, SpawnCommandOptions,
+    StartOverReason,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -193,7 +196,11 @@ async fn prepare(
     } = input;
     let settings = &config.agent;
     let defaults = &project.defaults;
-    let profile = find_task_profile(&project.profiles, task.profile_id.as_deref(), Some(&task.id));
+    let profile = find_task_profile(
+        &project.profiles,
+        task.profile_id.as_deref(),
+        Some(&task.id),
+    );
     let lane = apply_profile_to_lane(input.swimlane, profile, None);
     let lane = lane.as_deref();
     let facts = PreambleFacts {
@@ -203,9 +210,11 @@ async fn prepare(
         global_permission_mode: &|| settings.permission_mode.clone(),
     };
     let resolution = run_spawn_preamble(task, &facts, lane, |update| {
-        parts
-            .rows
-            .read(|connection, stamps| TaskRepository::new(connection, stamps).update(update).map(drop))
+        parts.rows.read(|connection, stamps| {
+            TaskRepository::new(connection, stamps)
+                .update(update)
+                .map(drop)
+        })
     })?;
     let agent = resolution.agent;
     let task: &Task = task;
@@ -226,7 +235,10 @@ async fn prepare(
     };
     let place = cli.cli_target.as_ref().map(CliTarget::place);
     let shell = shell_for_target(place).unwrap_or_else(|| input.shell.to_owned());
-    let host_files = parts.hosts.pull_files(adapter.remote_files(), cwd, place).await?;
+    let host_files = parts
+        .hosts
+        .pull_files(adapter.remote_files(), cwd, place)
+        .await?;
     pulled.clone_from(&host_files);
     adapter.ensure_trust(cwd, cli.cli_target.as_ref()).await?;
     let lane_mode = lane.and_then(|lane| lane.permission_mode.as_ref());
@@ -240,7 +252,9 @@ async fn prepare(
         Some(resume) => {
             let stop = {
                 let (accounts, adapter) = (Rc::clone(&parts.accounts), Rc::clone(&adapter));
-                move |id: &str, cli_path: &str| accounts.stop_background_session(&adapter, id, cli_path)
+                move |id: &str, cli_path: &str| {
+                    accounts.stop_background_session(&adapter, id, cli_path)
+                }
             };
             let target = ResumeTarget {
                 agent: &*adapter,
@@ -290,15 +304,20 @@ async fn prepare(
                 opening.resumes = false;
                 opening.start_over = Some(StartOverReason::NeverStarted);
                 let launch = found.lineage.first().and_then(LineageRecord::row);
-                let launch_failed = launch.and_then(|record| filled(record.launch_failed_at.as_deref()));
-                if (launch_failed.is_some() || assessed.prompt_owed) && !adapter.types_fresh_prompt() {
+                let launch_failed =
+                    launch.and_then(|record| filled(record.launch_failed_at.as_deref()));
+                if (launch_failed.is_some() || assessed.prompt_owed)
+                    && !adapter.types_fresh_prompt()
+                {
                     opening.prompt = filled(owed_prompt_of(&found.lineage)).map(str::to_owned);
                 }
             }
             ResumeConversationVerdict::Expired => {
                 opening.resumes = false;
                 opening.start_over = Some(StartOverReason::Expired);
-                opening.expired_last_active_at.clone_from(&found.last_active_at);
+                opening
+                    .expired_last_active_at
+                    .clone_from(&found.last_active_at);
                 tracing::info!(
                     "[SESSION_RECOVERY] Resume replaced by a fresh session for task {}: the {} conversation {} is gone",
                     short(&task.id),
@@ -337,7 +356,9 @@ async fn prepare(
         expired_last_active_at,
         evidence,
     } = opening;
-    let owed_prompt = resume.as_ref().and_then(|resume| resume.owed_prompt.as_deref());
+    let owed_prompt = resume
+        .as_ref()
+        .and_then(|resume| resume.owed_prompt.as_deref());
     // As in the original, an empty message counts as replayed, though there is nothing to replay.
     let is_replayed = owed_prompt.is_some() && resumes;
     let owed_prompt = filled(owed_prompt);
@@ -373,7 +394,8 @@ async fn prepare(
         return Ok(Err(PrepareRefusal::OwedPromptTyped));
     }
 
-    let server = resolve_execution_target(&agent, &settings.execution_servers, &settings.execution)?;
+    let server =
+        resolve_execution_target(&agent, &settings.execution_servers, &settings.execution)?;
     let (agent_session_id, session_id_creation) = if resumes {
         (resumed_id, SessionIdCreationOutcome::NotAsked)
     } else {
@@ -393,15 +415,20 @@ async fn prepare(
     };
 
     let session_record_id = parts.stamps.new_id();
-    let session_dir = parts
-        .platform()
-        .join(&[&project.path, ".kangentic", "sessions", &session_record_id]);
+    let session_dir =
+        parts
+            .platform()
+            .join(&[&project.path, ".kangentic", "sessions", &session_record_id]);
     make_folder(parts, &session_dir).await?;
     let paths = session_output_paths(parts.platform(), &session_dir);
     let plan_approvals = &parts.holds.plan_approvals;
     let approves_plans = adapter.supports_plan_auto_approval();
-    let bypass_available =
-        plan_approvals.needs_bypass(Some(&permission_mode), approves_plans, &project.id, &task.id);
+    let bypass_available = plan_approvals.needs_bypass(
+        Some(&permission_mode),
+        approves_plans,
+        &project.id,
+        &task.id,
+    );
     // The logins are on this computer, and an agent on a host runs on the one it finds there.
     let (conversation_account, account) = if cli.cli_target.is_some() {
         (None, None)
@@ -590,7 +617,10 @@ fn resume_for_agent(
     })?;
     let own = StartupResume::of(record.as_ref());
     let outcome = if own.is_some() {
-        format!("resuming {}'s own conversation on that track", adapter.name())
+        format!(
+            "resuming {}'s own conversation on that track",
+            adapter.name()
+        )
     } else {
         "starting fresh".to_owned()
     };

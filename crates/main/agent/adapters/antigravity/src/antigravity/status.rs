@@ -119,7 +119,8 @@ fn reports_running_work(payload: Option<&Members>) -> Option<bool> {
         return Some(true);
     }
     let subagents = payload.get("subagents")?.as_array()?;
-    let is_running = |subagent: &Value| subagent.get("status").and_then(Value::as_str) == Some("running");
+    let is_running =
+        |subagent: &Value| subagent.get("status").and_then(Value::as_str) == Some("running");
     Some(subagents.iter().any(is_running))
 }
 
@@ -148,7 +149,11 @@ fn event(now: f64, kind: EventType, detail: &str) -> SessionEvent {
 /// `AntigravityStatusParser.parseStatusEvents(raw, previousRaw, now)`: what changed between two writes. `None` for a
 /// write that cannot be read, so the last whole one stays the one to compare with.
 #[must_use]
-pub fn parse_status_events(raw: &str, previous_raw: Option<&str>, now: f64) -> Option<Vec<SessionEvent>> {
+pub fn parse_status_events(
+    raw: &str,
+    previous_raw: Option<&str>,
+    now: f64,
+) -> Option<Vec<SessionEvent>> {
     let current = js::parse_object(raw)?;
     let previous = previous_raw.and_then(js::parse_object);
     let text = |members: Option<&Members>, name: &str| {
@@ -174,7 +179,9 @@ pub fn parse_status_events(raw: &str, previous_raw: Option<&str>, now: f64) -> O
             )
         });
     }
-    if is_set(current, "tool_confirmation_pending") && !is_set(previous, "tool_confirmation_pending") {
+    if is_set(current, "tool_confirmation_pending")
+        && !is_set(previous, "tool_confirmation_pending")
+    {
         events.push(SessionEvent {
             wait_kind: Some(PermissionWaitKind::Approval.into()),
             ..event(now, EventType::Idle, IdleReason::Permission.as_str())
@@ -182,9 +189,17 @@ pub fn parse_status_events(raw: &str, previous_raw: Option<&str>, now: f64) -> O
     }
     let running = reports_running_work(current);
     let was_idle = text(previous, "agent_state").as_deref() == Some("idle");
-    let work_ended = reports_running_work(previous) == Some(true) || (running == Some(false) && !was_idle);
-    if text(current, "agent_state").as_deref() == Some("idle") && running != Some(true) && work_ended {
-        events.push(event(now, EventType::BackgroundShellEnd, BACKGROUND_HOLD_ID));
+    let work_ended =
+        reports_running_work(previous) == Some(true) || (running == Some(false) && !was_idle);
+    if text(current, "agent_state").as_deref() == Some("idle")
+        && running != Some(true)
+        && work_ended
+    {
+        events.push(event(
+            now,
+            EventType::BackgroundShellEnd,
+            BACKGROUND_HOLD_ID,
+        ));
     }
     Some(events)
 }

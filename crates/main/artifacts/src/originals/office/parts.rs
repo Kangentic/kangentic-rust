@@ -95,7 +95,9 @@ pub(super) fn unzip_parts(
             .data_start()
             .and_then(|start| start.checked_add(packed_size));
         let is_inside = end.is_some_and(|end| end <= bytes.len() as u64);
-        if !is_inside || (is_deflated == Some(true) && size > packed_size.saturating_mul(MAX_GROWTH)) {
+        if !is_inside
+            || (is_deflated == Some(true) && size > packed_size.saturating_mul(MAX_GROWTH))
+        {
             return Err(OfficeFileError::NotAZip);
         }
         let name = if entry.flags().as_u16() & NAME_IS_UTF8 != 0 {
@@ -113,7 +115,9 @@ pub(super) fn unzip_parts(
         let mut content = Vec::new();
         // Data that ends before the size it was given is kept as it is, and data past it is not read.
         let read = match is_deflated {
-            Some(true) => DeflateDecoder::new(entry).take(size).read_to_end(&mut content),
+            Some(true) => DeflateDecoder::new(entry)
+                .take(size)
+                .read_to_end(&mut content),
             Some(false) => entry.take(packed_size).read_to_end(&mut content),
             None => return Err(OfficeFileError::NotAZip),
         };

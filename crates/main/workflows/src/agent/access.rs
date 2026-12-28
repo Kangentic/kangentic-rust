@@ -209,7 +209,9 @@ impl Workflows {
             Some(database) => self.workflows_in(&database).get_by_id(workflow_id)?,
             None => None,
         };
-        let Some(workflow) = workflow else { return Ok(None) };
+        let Some(workflow) = workflow else {
+            return Ok(None);
+        };
         let mut missing = self.readable_projects(home_project_id, &workflow)?;
         self.agent.with(workflow_id, |remembered| {
             missing.retain(|readable| !remembered.granted.contains(&readable.path));
@@ -269,7 +271,9 @@ impl Workflows {
             Ok(_) => {}
             Err(error) => {
                 self.report(&error, "agent_access_restart");
-                tracing::error!("[WORKFLOW-AGENT] Could not restart with the new project access: {error}");
+                tracing::error!(
+                    "[WORKFLOW-AGENT] Could not restart with the new project access: {error}"
+                );
                 if !is_suspended && self.running_agent_session(workflow_id).is_some() {
                     self.agent.with(workflow_id, |remembered| {
                         remembered.pending_access.get_or_insert(pending);

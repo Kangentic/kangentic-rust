@@ -2,7 +2,10 @@
 //! `tests/unit/resync-board-after-monitor-write.test.ts`. Dropping what is kept of another project shows nothing on a
 //! page, so no walk can tell.
 
-#![expect(clippy::expect_used, reason = "a page that is not there fails its test")]
+#![expect(
+    clippy::expect_used,
+    reason = "a page that is not there fails its test"
+)]
 
 #[path = "../examples/pages/app.rs"]
 #[expect(dead_code, reason = "the walks use the rest of it")]

@@ -91,7 +91,11 @@ fn moves(fold: &Fold, end: End) -> (bool, bool) {
 
 fn move_classes((up, down): (bool, bool)) -> String {
     let name = |is_there: bool, name: &'static str| if is_there { name } else { "" };
-    format!("{}{}", name(up, " canMoveTop"), name(down, " canMoveBottom"))
+    format!(
+        "{}{}",
+        name(up, " canMoveTop"),
+        name(down, " canMoveBottom")
+    )
 }
 
 impl FoldBar {
@@ -122,7 +126,9 @@ impl FoldBar {
                     }
                     event.prevent_default();
                     let from = f64::from(event.client_y());
-                    act(&itself, move |state| state.start_folding(side, fold, end, from));
+                    act(&itself, move |state| {
+                        state.start_folding(side, fold, end, from)
+                    });
                 },
             )?);
         }
@@ -166,7 +172,9 @@ impl FoldBar {
                     move |event: &MouseEvent| {
                         if event.button() == LEFT_BUTTON {
                             event.prevent_default();
-                            act(&itself, move |state| state.change_fold(fold, Fold::show_all));
+                            act(&itself, move |state| {
+                                state.change_fold(fold, Fold::show_all)
+                            });
                         }
                     },
                 )?);
@@ -192,7 +200,11 @@ impl FoldBar {
     /// Shows what the fold is like now. `dragged` is the end of it that was pressed on this very bar.
     fn update(&mut self, fold: &Fold, dragged: Option<End>) {
         for (end, name) in [(End::Top, "top"), (End::Bottom, "bottom")] {
-            let dragging = if dragged == Some(end) { " dragging" } else { "" };
+            let dragging = if dragged == Some(end) {
+                " dragging"
+            } else {
+                ""
+            };
             let moves = move_classes(moves(fold, end));
             self.ends[end_index(end)].class(&format!("{name}{moves}{dragging}"));
         }
@@ -311,10 +323,16 @@ impl State {
                 view.bars.clear();
                 view.remove_zones(|zone| zone.maker == Maker::Folds);
                 for (index, fold) in &folds {
-                    let mut zone = ViewZone::new(0, BAR_HEIGHT, Node::new("div", "")?, Maker::Folds);
+                    let mut zone =
+                        ViewZone::new(0, BAR_HEIGHT, Node::new("div", "")?, Maker::Folds);
                     zone.takes_press = false;
                     let zone = view.add_zone(zone)?;
-                    let bar = FoldBar::new(&itself, (side, *index, zone), has_label, fold.hidden_count())?;
+                    let bar = FoldBar::new(
+                        &itself,
+                        (side, *index, zone),
+                        has_label,
+                        fold.hidden_count(),
+                    )?;
                     view.overlay.add(&bar.widget)?;
                     view.bars.push(bar);
                 }
@@ -323,8 +341,8 @@ impl State {
         }
         let folding = self.folding.as_ref();
         let pressed = folding.map(|folding| (folding.side, folding.fold, folding.end));
-        let dragged =
-            pressed.and_then(|(_, index, end)| Some((folds.iter().find(|(own, _)| *own == index)?, end)));
+        let dragged = pressed
+            .and_then(|(_, index, end)| Some((folds.iter().find(|(own, _)| *own == index)?, end)));
         let dragged = dragged.map(|((_, fold), end)| moves(fold, end));
         let theme = self.options.theme;
         for side in BOTH {
@@ -340,7 +358,8 @@ impl State {
                     zone.after = after;
                 }
             }
-            let class = dragged.map(|moves| format!(" draggingUnchangedRegion{}", move_classes(moves)));
+            let class =
+                dragged.map(|moves| format!(" draggingUnchangedRegion{}", move_classes(moves)));
             view.drag_class = class.unwrap_or_default();
             view.set_theme(theme);
         }
@@ -368,7 +387,12 @@ impl State {
         index: usize,
         change: impl FnOnce(&mut Fold),
     ) -> Result<(), Error> {
-        let Some(line) = self.folds.all().get(index).map(|fold| lines_of(fold, side).end) else {
+        let Some(line) = self
+            .folds
+            .all()
+            .get(index)
+            .map(|fold| lines_of(fold, side).end)
+        else {
             return Ok(());
         };
         let position = self.pane(side).down().position();
@@ -379,7 +403,13 @@ impl State {
         Ok(())
     }
 
-    fn start_folding(&mut self, side: Side, index: usize, end: End, from: f64) -> Result<(), Error> {
+    fn start_folding(
+        &mut self,
+        side: Side,
+        index: usize,
+        end: End,
+        from: f64,
+    ) -> Result<(), Error> {
         let Some(fold) = self.folds.get_mut(index) else {
             return Ok(());
         };
@@ -391,10 +421,15 @@ impl State {
         let window = window()?;
         let (moved, ended) = (Weak::clone(&self.itself), Weak::clone(&self.itself));
         let listeners = vec![
-            Listener::new(&window, "mousemove", Order::Usual, move |event: &MouseEvent| {
-                let down = f64::from(event.client_y());
-                act(&moved, move |state| state.go_on_folding(down));
-            })?,
+            Listener::new(
+                &window,
+                "mousemove",
+                Order::Usual,
+                move |event: &MouseEvent| {
+                    let down = f64::from(event.client_y());
+                    act(&moved, move |state| state.go_on_folding(down));
+                },
+            )?,
             Listener::new(&window, "mouseup", Order::Usual, move |_: &MouseEvent| {
                 act(&ended, Self::stop_folding);
             })?,
@@ -418,7 +453,10 @@ impl State {
         let distance = down - folding.from;
         folding.has_moved |= distance.abs() > DRAG_FROM;
         let (side, index, end) = (folding.side, folding.fold, folding.end);
-        #[expect(clippy::cast_possible_truncation, reason = "a window has far fewer rows")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a window has far fewer rows"
+        )]
         let rows = (distance / as_float(ROW_HEIGHT) + 0.5).floor() as isize;
         match end {
             End::Top => {
@@ -428,7 +466,8 @@ impl State {
             End::Bottom => {
                 let count = folding.count.saturating_add_signed(-rows);
                 let fold = self.folds.all().get(index);
-                let is_same = fold.is_none_or(|fold| count.min(fold.count - fold.top) == fold.bottom);
+                let is_same =
+                    fold.is_none_or(|fold| count.min(fold.count - fold.top) == fold.bottom);
                 if is_same {
                     return Ok(());
                 }
@@ -467,7 +506,8 @@ impl State {
             .target()
             .and_then(|target| target.dyn_into::<Element>().ok());
         let is_sign = |element: &Element| element.class_name().contains("fold-unchanged");
-        let Some(element) = element.filter(|element| event.button() != RIGHT_BUTTON && is_sign(element))
+        let Some(element) =
+            element.filter(|element| event.button() != RIGHT_BUTTON && is_sign(element))
         else {
             return Ok(());
         };
@@ -477,7 +517,10 @@ impl State {
         };
         let line = view.place_in_text(place).line;
         let folds = self.shown_folds();
-        let Some(index) = folds.iter().position(|fold| lines_of(fold, side).contains(line)) else {
+        let Some(index) = folds
+            .iter()
+            .position(|fold| lines_of(fold, side).contains(line))
+        else {
             return Ok(());
         };
         event.stop_propagation();

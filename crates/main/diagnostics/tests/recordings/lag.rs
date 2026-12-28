@@ -124,7 +124,12 @@ async fn counts_stalls_and_timed_work_as_the_original_does() {
                 Step::Stop => monitor.stop(),
                 Step::RelayOn => monitor.relay_slow_sync_spans(Some(Arc::new({
                     let happened = Arc::clone(&happened);
-                    move |label, ms| happened.lock().unwrap().push(json!({ "relay": label, "ms": ms }))
+                    move |label, ms| {
+                        happened
+                            .lock()
+                            .unwrap()
+                            .push(json!({ "relay": label, "ms": ms }))
+                    }
                 }))),
                 Step::RelayOff => monitor.relay_slow_sync_spans(None),
                 Step::LabelsOn => monitor.set_sync_span_label_sink(Some(Arc::new({
@@ -135,7 +140,8 @@ async fn counts_stalls_and_timed_work_as_the_original_does() {
                 Step::SinkOn => monitor.set_record_sink(Some(Arc::new({
                     let happened = Arc::clone(&happened);
                     move |record, from| {
-                        let told = json!({ "record": record, "from": from, "block": record.is_block() });
+                        let told =
+                            json!({ "record": record, "from": from, "block": record.is_block() });
                         happened.lock().unwrap().push(told);
                         Ok(())
                     }
@@ -152,7 +158,8 @@ async fn counts_stalls_and_timed_work_as_the_original_does() {
                     labels(&label, times).for_each(|label| monitor.record_sync_span(&label, ms));
                 }
                 Step::Relayed { label, ms, times } => {
-                    labels(&label, times).for_each(|label| monitor.record_relayed_sync_span(&label, ms));
+                    labels(&label, times)
+                        .for_each(|label| monitor.record_relayed_sync_span(&label, ms));
                 }
                 Step::Work { label, ms, times } => {
                     labels(&label, times)
@@ -214,7 +221,10 @@ async fn closes_a_window_with_its_note_and_the_next_has_none() {
     let report = json!(monitor.report());
     monitor.stop();
     let window = |max: Value, mean: Value| json!({ "at": "2026-11-24T04:00:00.000Z", "maxMs": max, "p99Ms": max, "meanMs": mean });
-    let mut expected = [window(json!(30), json!(15)), window(json!(40.3), json!(14.1))];
+    let mut expected = [
+        window(json!(30), json!(15)),
+        window(json!(40.3), json!(14.1)),
+    ];
     expected[0]["note"] = json!("stall-profiler");
     assert_eq!(report["recentDelayWindows"], json!(expected));
     assert_eq!(report["delayWindowMaxAtLeastMs"]["16"], 2);
@@ -261,7 +271,10 @@ async fn a_window_has_the_99th_percentile_and_only_the_newest_windows_stay() {
     waits.extend([5.0, 30.0, 31.0]);
     turns(&waits).await;
     let window = &json!(monitor.report())["recentDelayWindows"][1];
-    assert_eq!((&window["maxMs"], &window["p99Ms"]), (&json!(31), &json!(5)));
+    assert_eq!(
+        (&window["maxMs"], &window["p99Ms"]),
+        (&json!(31), &json!(5))
+    );
 
     for _ in 0..1_080 {
         turns(&[2.0]).await;
@@ -325,9 +338,12 @@ fn a_trace_span_of_the_app_is_timed_like_work() {
         let outer = tracing::trace_span!(target: "kangentic_pty_output::buffer", "pty:flush");
         outer.in_scope(|| {
             clock.forward(20.0);
-            tracing::trace_span!(target: "hyper::client", "request").in_scope(|| clock.forward(1.0));
-            tracing::info_span!(target: "kangentic_app", "not-timed").in_scope(|| clock.forward(1.0));
-            tracing::trace_span!(target: "kangentic_app", "db:read").in_scope(|| clock.forward(5.0));
+            tracing::trace_span!(target: "hyper::client", "request")
+                .in_scope(|| clock.forward(1.0));
+            tracing::info_span!(target: "kangentic_app", "not-timed")
+                .in_scope(|| clock.forward(1.0));
+            tracing::trace_span!(target: "kangentic_app", "db:read")
+                .in_scope(|| clock.forward(5.0));
         });
         // A span that is entered again is timed again.
         outer.in_scope(|| clock.forward(4.0));
@@ -358,7 +374,10 @@ async fn a_probe_window_keeps_what_happens_in_it() {
     assert!(!probe.is_armed());
     assert_eq!(json!(probe.read())["armedAt"], Value::Null);
     let window = probe.arm(10.0);
-    assert_eq!(json!(window), json!({ "armedAt": 1000, "armedUntil": 1100 }));
+    assert_eq!(
+        json!(window),
+        json!({ "armedAt": 1000, "armedUntil": 1100 })
+    );
     assert!(probe.is_armed());
     probe.note_stage("one", HostRoundTripStage::Write, "\x1b[<64;10;5M");
     probe.note_stage("one", HostRoundTripStage::Write, "a");
@@ -421,12 +440,17 @@ async fn a_probe_drops_what_is_past_its_cap_and_a_release_build_records_nothing(
 
     let release = RoundTripProbe::new(HandClock::new(), false);
     let window = release.arm(1_000.0);
-    assert_eq!((window.armed_at.get(), window.armed_until.get()), (0.0, 0.0));
+    assert_eq!(
+        (window.armed_at.get(), window.armed_until.get()),
+        (0.0, 0.0)
+    );
     release.note_stage("one", HostRoundTripStage::Data, "x");
     release.note_flush_timer("one", 16.0, 0.0);
     assert!(!release.is_armed());
     let reading = release.read();
-    assert!(reading.events.is_empty() && reading.flush_timers.is_empty() && reading.armed_at.is_none());
+    assert!(
+        reading.events.is_empty() && reading.flush_timers.is_empty() && reading.armed_at.is_none()
+    );
 }
 
 #[tokio::test(start_paused = true)]

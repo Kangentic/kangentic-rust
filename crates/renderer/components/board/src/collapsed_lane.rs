@@ -47,8 +47,13 @@ pub fn CollapsedLane(swimlane: Shared<Swimlane>, count: usize) -> Element {
     } else {
         ""
     };
-    let name_tone = if is_system { "text-fg" } else { "text-fg-secondary" };
-    let drop_color = (!swimlane.color.is_empty()).then(|| format!("--drop-color: {};", swimlane.color));
+    let name_tone = if is_system {
+        "text-fg"
+    } else {
+        "text-fg-secondary"
+    };
+    let drop_color =
+        (!swimlane.color.is_empty()).then(|| format!("--drop-color: {};", swimlane.color));
     rsx! {
         Tooltip {
             label: swimlane.description.clone().unwrap_or_default(),

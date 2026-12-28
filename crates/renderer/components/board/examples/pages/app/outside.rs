@@ -12,7 +12,9 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_common::messages::open_external;
-use kangentic_ui_common::outside::{LinkOpener, Outside, PrCardLook, PrPillFit, PrPillForm, PrPillLook};
+use kangentic_ui_common::outside::{
+    LinkOpener, Outside, PrCardLook, PrPillFit, PrPillForm, PrPillLook,
+};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_hooks::pr_pill_fit::{self, PrPillFitInput};
@@ -47,7 +49,11 @@ impl Outside for AppOutside {
 
     fn all_existing_labels(&self) -> Vec<String> {
         let board = self.page.board.get();
-        let mut labels: Vec<String> = board.tasks.iter().flat_map(|task| task.labels.clone()).collect();
+        let mut labels: Vec<String> = board
+            .tasks
+            .iter()
+            .flat_map(|task| task.labels.clone())
+            .collect();
         labels.sort();
         labels.dedup();
         labels
@@ -81,7 +87,11 @@ impl Outside for AppOutside {
         }
     }
 
-    fn pr_state_label(&self, state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> String {
+    fn pr_state_label(
+        &self,
+        state: Option<PRState>,
+        readiness: Option<PRMergeReadiness>,
+    ) -> String {
         let label = pr_state::pr_state_presentation(state, readiness).label;
         label.map(|label| label.show()).unwrap_or_default()
     }

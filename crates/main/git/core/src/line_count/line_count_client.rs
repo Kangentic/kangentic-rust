@@ -12,7 +12,9 @@ use kangentic_agent_common::utility_process::restart_policy::{
 };
 use kangentic_agent_common::utility_process::stderr_tail::StderrSource;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ReportLevel};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ReportLevel,
+};
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::Number;
 use tokio::sync::{mpsc, oneshot};
@@ -73,7 +75,8 @@ pub struct StartedLineCountWorker {
 }
 
 /// `utilityProcess.fork`: starts a worker, a [`super::line_count_worker::LineCountWorker`] somewhere else.
-pub type StartLineCountWorker = Arc<dyn Fn() -> Result<StartedLineCountWorker, PlainError> + Send + Sync>;
+pub type StartLineCountWorker =
+    Arc<dyn Fn() -> Result<StartedLineCountWorker, PlainError> + Send + Sync>;
 
 /// `LineCountClient`. A clone is the same client. It has to be used inside a tokio runtime.
 #[derive(Clone)]
@@ -145,7 +148,10 @@ impl LineCountClient {
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.inner.state.lock().unwrap_or_else(PoisonError::into_inner)
+        self.inner
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// `crashed`: whether it gave up on the worker.
@@ -155,7 +161,11 @@ impl LineCountClient {
     }
 
     /// `countFiles(absolutePaths, timeoutMs)`: a count for each path, or `None` when the worker gave none.
-    pub async fn count_files(&self, paths: &[String], timeout: Duration) -> Option<Vec<LineCountEntry>> {
+    pub async fn count_files(
+        &self,
+        paths: &[String],
+        timeout: Duration,
+    ) -> Option<Vec<LineCountEntry>> {
         if paths.is_empty() {
             return Some(Vec::new());
         }
@@ -222,7 +232,9 @@ impl LineCountClient {
             while let Some(event) = events.recv().await {
                 match event {
                     LineCountEvent::Message(reply) => client.on_worker_message(reply),
-                    LineCountEvent::Exit(code) => client.on_worker_exit(&listened, code, stderr.as_ref()),
+                    LineCountEvent::Exit(code) => {
+                        client.on_worker_exit(&listened, code, stderr.as_ref())
+                    }
                 }
             }
         });
@@ -320,7 +332,9 @@ impl LineCountClient {
             level: ReportLevel::Warning,
             ..ChokepointDetails::default()
         };
-        self.inner.reporter.report(&Caught::new(facts, None), details);
+        self.inner
+            .reporter
+            .report(&Caught::new(facts, None), details);
     }
 }
 
@@ -423,7 +437,9 @@ mod tests {
         }
     }
 
-    fn client_starting(start: StartLineCountWorker) -> (LineCountClient, UtilityRestartPolicy, Arc<Reports>) {
+    fn client_starting(
+        start: StartLineCountWorker,
+    ) -> (LineCountClient, UtilityRestartPolicy, Arc<Reports>) {
         let options = UtilityRestartPolicyOptions {
             clock: Arc::new(TokioClock::new()),
             ..line_count_policy_options()
@@ -490,7 +506,10 @@ mod tests {
 
         let answer = setup.count("a.txt").await;
         let worker = setup.worker();
-        assert_eq!(worker.asked(), [r#"{"type":"count","id":1,"paths":["a.txt"]}"#]);
+        assert_eq!(
+            worker.asked(),
+            [r#"{"type":"count","id":1,"paths":["a.txt"]}"#]
+        );
         worker.answers(1, 3).await;
         assert_eq!(answer.await.unwrap(), lines(3));
 
@@ -576,7 +595,10 @@ mod tests {
         assert_eq!(answer.await.unwrap(), None);
         first.exits(Some(0)).await;
         let last = setup.policy.last_crash_description();
-        assert_eq!(last.as_deref(), Some("exited with code 1: Error: worker blew up"));
+        assert_eq!(
+            last.as_deref(),
+            Some("exited with code 1: Error: worker blew up")
+        );
     }
 
     /// The idle time of a worker that crashed runs out with nothing to end.
@@ -658,7 +680,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn counts_a_worker_that_cannot_start_as_a_crash() {
-        let (client, policy, _) = client_starting(Arc::new(|| Err(PlainError::new("spawn ENOENT"))));
+        let (client, policy, _) =
+            client_starting(Arc::new(|| Err(PlainError::new("spawn ENOENT"))));
         let answer = client
             .count_files(&["a.txt".to_owned()], LINE_COUNT_TIMEOUT)
             .await;

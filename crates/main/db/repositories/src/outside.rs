@@ -44,7 +44,12 @@ pub trait FailureLog {
 }
 
 /// `softly`: the answer, or `fallback` when the access failed.
-pub(crate) fn softly<T>(log: &dyn FailureLog, access: SoftAccess, fallback: T, answer: Result<T>) -> T {
+pub(crate) fn softly<T>(
+    log: &dyn FailureLog,
+    access: SoftAccess,
+    fallback: T,
+    answer: Result<T>,
+) -> T {
     answer.unwrap_or_else(|error| {
         log.degraded(&error, access);
         fallback

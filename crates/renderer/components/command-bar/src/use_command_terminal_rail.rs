@@ -44,13 +44,19 @@ struct DraggedRail {
 
 impl DraggedRail {
     const fn shown_width(self) -> f64 {
-        if self.collapsed { COLLAPSED } else { self.width }
+        if self.collapsed {
+            COLLAPSED
+        } else {
+            self.width
+        }
     }
 }
 
 /// Writes the width where the drawing would.
 fn apply_rail(rail: &ElementRef, now: DraggedRail) {
-    let element = rail.get().and_then(|rail| rail.dyn_into::<HtmlElement>().ok());
+    let element = rail
+        .get()
+        .and_then(|rail| rail.dyn_into::<HtmlElement>().ok());
     if let Some(element) = element {
         let style = element.style();
         let least = if now.collapsed {
@@ -194,7 +200,10 @@ impl RailDrag {
                 None => {}
             }
             drag.measure_row();
-            #[expect(clippy::float_cmp, reason = "it asks whether the pointer moved the edge")]
+            #[expect(
+                clippy::float_cmp,
+                reason = "it asks whether the pointer moved the edge"
+            )]
             let is_wider = !ends.collapsed && ends.width != start.width;
             if commit && (ends.collapsed != start.collapsed || is_wider) {
                 let width = if ends.collapsed {
@@ -223,8 +232,9 @@ impl RailDrag {
         let (Some(window), Some(document)) = (page::window(), page::document()) else {
             return Vec::new();
         };
-        let ours =
-            move |event: &web_sys::Event| Pointer::of(event).filter(|pointer| pointer.id == pointer_id);
+        let ours = move |event: &web_sys::Event| {
+            Pointer::of(event).filter(|pointer| pointer.id == pointer_id)
+        };
         // The listeners are in the gesture, and that is in here.
         let on = |call: fn(&Rc<Self>, Pointer)| {
             let drag = Rc::downgrade(self);
@@ -289,7 +299,9 @@ pub fn use_command_terminal_rail(
     terminals_min_width: f64,
 ) -> CommandTerminalRailWidth {
     let page = use_command_terminal_page();
-    let saved = use_store(page.configs.store(), |state| state.config.command_terminal_rail);
+    let saved = use_store(page.configs.store(), |state| {
+        state.config.command_terminal_rail
+    });
     let dragged = use_signal(|| None::<DraggedRail>);
     let row_width = use_signal(|| 0.0);
     let panel_width = use_panel_width_change();

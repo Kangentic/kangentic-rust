@@ -121,7 +121,10 @@ mod tests {
             })
         };
         let (alpha, beta) = tokio::join!(run("alpha"), run("beta"));
-        assert_eq!((alpha.as_deref(), beta.as_deref()), (Some("alpha"), Some("beta")));
+        assert_eq!(
+            (alpha.as_deref(), beta.as_deref()),
+            (Some("alpha"), Some("beta"))
+        );
         assert_eq!(name(), None);
     }
 
@@ -129,7 +132,9 @@ mod tests {
     async fn a_new_task_and_a_new_thread_take_the_project_along() {
         let seen = with_project_log(named("alpha"), async {
             let bare = tokio::spawn(async { name() }).await.unwrap();
-            let task = tokio::spawn(carry_project_log(async { name() })).await.unwrap();
+            let task = tokio::spawn(carry_project_log(async { name() }))
+                .await
+                .unwrap();
             let thread = tokio::task::spawn_blocking(carry_project_log_into(name))
                 .await
                 .unwrap();

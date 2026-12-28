@@ -29,9 +29,12 @@ impl AppNapCalls for ProcessActivities {
             let reason = NSString::from_str(ACTIVITY_REASON);
             // SAFETY: the method takes an `NSActivityOptions`, which is a `uint64_t`, and an `NSString`, and
             // returns an object or nil. The library's own binding would panic on nil.
-            let token: Option<Retained<NSObject>> =
-                unsafe { msg_send![&*info, beginActivityWithOptions: ACTIVITY_OPTIONS, reason: &*reason] };
-            let token = token.ok_or(NativeCallError("beginActivityWithOptions:reason: returned null"))?;
+            let token: Option<Retained<NSObject>> = unsafe {
+                msg_send![&*info, beginActivityWithOptions: ACTIVITY_OPTIONS, reason: &*reason]
+            };
+            let token = token.ok_or(NativeCallError(
+                "beginActivityWithOptions:reason: returned null",
+            ))?;
             Ok(Box::new(Token(token)) as Box<dyn AppNapToken>)
         })
     }

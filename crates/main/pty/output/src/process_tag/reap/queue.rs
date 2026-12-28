@@ -38,7 +38,11 @@ impl Line {
     fn add(&mut self, request: TaggedReapRequest) -> Receiver<TaggedReapResult> {
         let (sender, answer) = channel();
         let waiter = Waiter {
-            task_ids: request.tasks.iter().map(|task| task.task_id.clone()).collect(),
+            task_ids: request
+                .tasks
+                .iter()
+                .map(|task| task.task_id.clone())
+                .collect(),
             answer: sender,
         };
         if let Some(batch) = self.pending.get_mut(&request.stop) {
@@ -128,7 +132,10 @@ impl<Reader: ProcessReader, Around: Surroundings> TaggedReaper<Reader, Around> {
                 self.batch_done.notify_all();
                 continue;
             }
-            line = self.batch_done.wait(line).unwrap_or_else(PoisonError::into_inner);
+            line = self
+                .batch_done
+                .wait(line)
+                .unwrap_or_else(PoisonError::into_inner);
         }
     }
 
@@ -165,7 +172,10 @@ impl<Reader: ProcessReader, Around: Surroundings> TaggedReaper<Reader, Around> {
         let number = line.next_number;
         line.next_number += 1;
         while line.served_number != number {
-            line = self.stop_done.wait(line).unwrap_or_else(PoisonError::into_inner);
+            line = self
+                .stop_done
+                .wait(line)
+                .unwrap_or_else(PoisonError::into_inner);
         }
         StopTurn {
             line: &self.stop_line,

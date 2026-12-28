@@ -7,7 +7,8 @@ use std::rc::{Rc, Weak};
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
-    OnboardingStepKey, PopOutDescriptor, PopOutProjectParams, PopOutWorkflowsParams, Project, Session,
+    OnboardingStepKey, PopOutDescriptor, PopOutProjectParams, PopOutWorkflowsParams, Project,
+    Session,
 };
 use kangentic_ui_board::prompts_button::PromptLaunch;
 use kangentic_ui_common::app_chrome::APP_RAIL_WIDTH_CLASS;
@@ -79,7 +80,9 @@ fn use_pages(app: &LayoutApp) -> Pages {
         graph: use_store(app.knowledge_graph.store(), |graph| graph.graph_open),
         graph_window: use_pop_out(&PopOutDescriptor::KnowledgeGraph {}),
         workflows: use_store(app.workflows_page.store(), |page| page.page_open),
-        workflows_window: use_pop_out(&PopOutDescriptor::Workflows(PopOutWorkflowsParams::default())),
+        workflows_window: use_pop_out(&PopOutDescriptor::Workflows(
+            PopOutWorkflowsParams::default(),
+        )),
         news: use_store(app.announcements.store(), |news| news.page_open),
         updates: use_store(app.updater.store(), |updater| updater.page_open),
     }
@@ -104,7 +107,8 @@ fn close_updates(app: &LayoutApp) {
 }
 
 fn hide_command_bar(app: &LayoutApp) {
-    app.sessions.set(|sessions| sessions.request_hide_command_bar());
+    app.sessions
+        .set(|sessions| sessions.request_hide_command_bar());
 }
 
 /// One page shows at a time: the one that opened last closes the others. A page that opens in a window of its
@@ -124,7 +128,9 @@ fn use_one_page_at_a_time(app: &LayoutApp, pages: &Pages, is_cross_project_page_
     use_when(monitor, app, |app| app.usage.close());
     use_when(is_cross_project_page_showing, app, hide_command_bar);
     use_when(stats, app, |app| app.monitor.close());
-    use_when(pages.graph_window.is_open, app, |app| app.knowledge_graph.close());
+    use_when(pages.graph_window.is_open, app, |app| {
+        app.knowledge_graph.close()
+    });
     use_when(graph, app, |app| {
         app.usage.close();
         app.monitor.close();
@@ -177,7 +183,8 @@ fn use_when_any<const COUNT: usize>(
 fn use_page_shortcuts(app: &LayoutApp, pages: &Pages) {
     macro_rules! page_shortcut {
         ($action:literal, $showing:expr, $window:expr, |$pressed:ident| $toggle:expr) => {{
-            let ($pressed, window, showing) = (app.clone(), $window.clone(), $showing && !$window.is_open);
+            let ($pressed, window, showing) =
+                (app.clone(), $window.clone(), $showing && !$window.is_open);
             use_keybinding(
                 $action,
                 move |_| {
@@ -213,19 +220,27 @@ fn use_page_shortcuts(app: &LayoutApp, pages: &Pages) {
     page_shortcut!("stats.toggle", pages.stats, pages.stats_window, |app| app
         .usage
         .toggle());
-    page_shortcut!("monitor.toggle", pages.monitor, pages.monitor_window, |app| app
-        .monitor
-        .toggle());
+    page_shortcut!(
+        "monitor.toggle",
+        pages.monitor,
+        pages.monitor_window,
+        |app| app.monitor.toggle()
+    );
     page_shortcut!(
         "view.toggleWorkflows",
         pages.workflows,
         pages.workflows_window,
         |app| app.workflows_page.toggle_from_rail()
     );
-    page_shortcut!("knowledgeGraph.toggle", pages.graph, pages.graph_window, |app| {
-        let projects = app.projects.get();
-        app.knowledge_graph.toggle(projects.current_id());
-    });
+    page_shortcut!(
+        "knowledgeGraph.toggle",
+        pages.graph,
+        pages.graph_window,
+        |app| {
+            let projects = app.projects.get();
+            app.knowledge_graph.toggle(projects.current_id());
+        }
+    );
 }
 
 /// Whether the form of a new task is on the page, looked for in every frame while a step of the walkthrough is on.
@@ -273,7 +288,9 @@ impl EveryFrame {
 /// What the checklist of a new project and its walkthrough do by themselves.
 fn use_onboarding(app: &LayoutApp, project: Option<&Shared<Project>>) {
     let settings_open = use_store(app.configs.store(), |config| config.settings_open);
-    let checklist_open = use_store(app.configs.store(), |config| config.onboarding_checklist_open);
+    let checklist_open = use_store(app.configs.store(), |config| {
+        config.onboarding_checklist_open
+    });
     let onboarded_ids = use_store(app.configs.store(), |config| {
         config.config.onboarded_project_ids.clone()
     });
@@ -291,7 +308,8 @@ fn use_onboarding(app: &LayoutApp, project: Option<&Shared<Project>>) {
     let return_step = use_hook(|| Rc::new(Cell::new(None::<OnboardingStepKey>)));
     let surface_was_open = use_hook(|| Rc::new(Cell::new(false)));
     use_effect_on(step, {
-        let (return_step, surface_was_open) = (Rc::clone(&return_step), Rc::clone(&surface_was_open));
+        let (return_step, surface_was_open) =
+            (Rc::clone(&return_step), Rc::clone(&surface_was_open));
         move |step| {
             if return_step.replace(*step) != *step || step.is_none() {
                 surface_was_open.set(false);
@@ -299,7 +317,12 @@ fn use_onboarding(app: &LayoutApp, project: Option<&Shared<Project>>) {
         }
     });
     let is_step_done = step.is_some_and(|step| progress.is_done(step));
-    let surfaces = [settings_open, board_manager_open, new_task_open, task_window_open];
+    let surfaces = [
+        settings_open,
+        board_manager_open,
+        new_task_open,
+        task_window_open,
+    ];
     let followed = (
         step,
         is_step_done,
@@ -315,7 +338,8 @@ fn use_onboarding(app: &LayoutApp, project: Option<&Shared<Project>>) {
                 return;
             };
             let is_dialog_open = settings_open || board_manager_open || new_task_open;
-            let is_surface_open = (is_dialog_open && app.elsewhere.walkthrough_step_opens_dialog(step))
+            let is_surface_open = (is_dialog_open
+                && app.elsewhere.walkthrough_step_opens_dialog(step))
                 || (step == OnboardingStepKey::TaskDetailOpened && task_window_open);
             if is_step_done && !is_surface_open {
                 surface_was_open.set(false);
@@ -420,7 +444,9 @@ pub fn AppLayout() -> Element {
     let pages = use_pages(&app);
     let is_cross_project_page_showing = use_cross_project_page_showing(&use_context::<AppPages>());
     let settings_open = use_store(app.configs.store(), |config| config.settings_open);
-    let checklist_open = use_store(app.configs.store(), |config| config.onboarding_checklist_open);
+    let checklist_open = use_store(app.configs.store(), |config| {
+        config.onboarding_checklist_open
+    });
     let (is_panel_wanted, is_status_bar_shown) = use_store(app.configs.store(), |config| {
         (
             config.config.terminal_panel_visible,
@@ -435,9 +461,13 @@ pub fn AppLayout() -> Element {
         let terminal = &config.global_config.terminal;
         (terminal.panel_height.get(), terminal.panel_collapsed)
     });
-    let project = use_store(app.projects.store(), |projects| projects.current_project.clone());
+    let project = use_store(app.projects.store(), |projects| {
+        projects.current_project.clone()
+    });
     let project_id = project.as_ref().map(|project| project.id.clone());
-    let has_projects = use_store(app.projects.store(), |projects| !projects.projects.is_empty());
+    let has_projects = use_store(app.projects.store(), |projects| {
+        !projects.projects.is_empty()
+    });
     let is_projects_hydrated = use_store(app.projects.store(), |projects| projects.hydrated);
     let is_launch_checked = use_store(app.updater.store(), |updater| updater.launch_checked);
     let is_hydrated = is_projects_hydrated && is_launch_checked;
@@ -525,7 +555,9 @@ pub fn AppLayout() -> Element {
     elsewhere.use_ssh_hosts_sync();
     elsewhere.use_monitor_detail_ownership();
     elsewhere.use_workflows_detail_ownership();
-    use_when(true, &app, |app| app.elsewhere.warm_stats_dashboard_on_idle());
+    use_when(true, &app, |app| {
+        app.elsewhere.warm_stats_dashboard_on_idle()
+    });
     use_one_page_at_a_time(&app, &pages, is_cross_project_page_showing);
 
     use_page_shortcuts(&app, &pages);

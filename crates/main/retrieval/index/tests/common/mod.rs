@@ -52,7 +52,10 @@ impl Shared {
 }
 
 impl IndexDatabase for Shared {
-    fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         work(held.as_ref().ok_or(ConnectionClosed)?)
     }

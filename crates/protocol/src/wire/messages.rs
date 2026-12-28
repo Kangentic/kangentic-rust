@@ -46,7 +46,8 @@ pub enum ResponseCode {
 impl ResponseCode {
     #[must_use]
     pub fn from_wire(code: &str) -> Self {
-        CapabilityErrorCode::from_wire(code).map_or_else(|| Self::Unknown(code.to_owned()), Self::Known)
+        CapabilityErrorCode::from_wire(code)
+            .map_or_else(|| Self::Unknown(code.to_owned()), Self::Known)
     }
 
     #[must_use]
@@ -77,7 +78,11 @@ pub type ReceivedEvent = Map<String, Value>;
 /// One message. `Event` is a [`BridgeEvent`] in a message to send, and a [`ReceivedEvent`] in one that
 /// arrived.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum BridgeMessage<Event = BridgeEvent> {
     Heartbeat,
     CapabilityRequest {

@@ -196,7 +196,11 @@ impl DesignServeDeps for FakeDeps {
         }))
     }
 
-    fn reserve_port<'a>(&'a self, _project_id: &'a str, _task_id: &'a str) -> Answer<'a, Option<u16>> {
+    fn reserve_port<'a>(
+        &'a self,
+        _project_id: &'a str,
+        _task_id: &'a str,
+    ) -> Answer<'a, Option<u16>> {
         Box::pin(async {
             self.port_gate.pass().await;
             Ok(self.port)
@@ -372,7 +376,12 @@ fn asks_for_a_shell_pane_that_belongs_to_no_task() {
             cwd: "/w".to_owned(),
             ..target_of("project", "task")
         };
-        let input = serve_spawn_input("serve-1", &target, "npm run serve; exit $?", remote.as_ref());
+        let input = serve_spawn_input(
+            "serve-1",
+            &target,
+            "npm run serve; exit $?",
+            remote.as_ref(),
+        );
         let mut input = serde_json::to_value(input).unwrap();
         let ids = [input["taskId"].take(), input["shellFor"]["taskId"].take()];
         let ids = ids.map(|id| Uuid::parse_str(id.as_str().unwrap()).unwrap());
@@ -396,7 +405,9 @@ async fn run_script(script: &Value) -> Value {
     };
     let (serves, deps, _) = serves_with(FakeDeps {
         port: script.get("port").is_none().then_some(7123),
-        build: Mutex::new(plain("unreadable").map_or(Ok(build), |error| Err(Arc::new(error) as Cause))),
+        build: Mutex::new(
+            plain("unreadable").map_or(Ok(build), |error| Err(Arc::new(error) as Cause)),
+        ),
         listening: AtomicBool::new(serves_page),
         unlistenable: script["unlistenable"].as_str().map(str::to_owned),
         slept_ms: 60_000,
@@ -422,7 +433,9 @@ async fn run_script(script: &Value) -> Value {
         serves.note_serve_exit(&deps.session(0), exit_code);
     }
     let build = serves.served_build_for("task");
-    let line = serves.design_serve_line_for(Some(PROJECT_PATH), "task").await;
+    let line = serves
+        .design_serve_line_for(Some(PROJECT_PATH), "task")
+        .await;
     *deps.on_spawn.lock().unwrap() = None;
     json!({ "build": build, "line": line })
 }
@@ -463,7 +476,8 @@ async fn fills_in_the_port_and_is_ready_once_it_listens() {
          kangentic_artifact_kit opens it in your browser, a hidden page of your own, \
          and captures the page it shows."
     );
-    let starting = "It is still starting: when kangentic_artifact_kit says so, call it again in a moment.";
+    let starting =
+        "It is still starting: when kangentic_artifact_kit says so, call it again in a moment.";
     let line = serves.design_serve_line_for(Some(PROJECT_PATH), TASK).await;
     assert_eq!(line, Some(format!("{serving} {starting}")));
 
@@ -506,7 +520,9 @@ async fn starts_nothing_for_a_task_with_no_target_or_an_app_that_is_not_there() 
     serves.ensure_design_serve(PROJECT, TASK).wait().await;
     assert!(!serves.has_serve_command(PROJECT_PATH));
     assert_eq!(
-        serves.design_serve_line_for(Some("/projects/other"), TASK).await,
+        serves
+            .design_serve_line_for(Some("/projects/other"), TASK)
+            .await,
         None
     );
 }
@@ -561,7 +577,10 @@ async fn starts_again_after_a_failure() {
 async fn closes_the_page_when_the_server_exits_after_it_served() {
     let (serves, deps, session_id) = serving().await;
     serves.note_serve_exit(&session_id, Some(1));
-    assert_eq!(deps.closed_browsers(), [(TASK.to_owned(), URL.to_owned(), 0)]);
+    assert_eq!(
+        deps.closed_browsers(),
+        [(TASK.to_owned(), URL.to_owned(), 0)]
+    );
     let failure = ServeFailure {
         exit_code: Some(1),
         output_tail: "The serve command exited with no output.".to_owned(),
@@ -596,7 +615,9 @@ async fn stops_when_the_task_leaves_its_column_and_not_on_a_move_within_it() {
         .await;
     assert_eq!(deps.ended(), Vec::<String>::new());
 
-    serves.stop_design_serve_if_left_column(TASK, "lane-review").await;
+    serves
+        .stop_design_serve_if_left_column(TASK, "lane-review")
+        .await;
     assert_eq!(serves.served_build_for(TASK), None);
     assert_eq!(deps.ended(), [session_id]);
 }
@@ -616,7 +637,10 @@ async fn shows_no_failed_build_for_the_exit_a_stop_causes() {
     assert_eq!(serves.served_build_for(TASK), None);
     assert_eq!(deps.ended(), [session_id]);
     // Once, and before the session was ended.
-    assert_eq!(deps.closed_browsers(), [(TASK.to_owned(), URL.to_owned(), 0)]);
+    assert_eq!(
+        deps.closed_browsers(),
+        [(TASK.to_owned(), URL.to_owned(), 0)]
+    );
 }
 
 #[tokio::test]
@@ -632,7 +656,10 @@ async fn stops_every_build_of_a_project_and_none_of_another() {
     let (serves, deps, _) = serves();
     deps.listens(true);
     serves.ensure_design_serve(PROJECT, "task-a").wait().await;
-    serves.ensure_design_serve("project-2", "task-b").wait().await;
+    serves
+        .ensure_design_serve("project-2", "task-b")
+        .wait()
+        .await;
     serves.ensure_design_serve(PROJECT, "task-c").wait().await;
     serves.stop_design_serves_of_project(PROJECT).await;
     let builds = serves.served_builds();
@@ -681,7 +708,9 @@ async fn a_move_right_after_the_ask_finds_the_column_the_start_was_made_in() {
     let start = serves.ensure_design_serve(PROJECT, TASK);
     // The move is written down first, and nothing of the start has run since the ask.
     *deps.lane.lock().unwrap() = "lane-review";
-    serves.stop_design_serve_if_left_column(TASK, "lane-review").await;
+    serves
+        .stop_design_serve_if_left_column(TASK, "lane-review")
+        .await;
     start.wait().await;
     assert_eq!(serves.served_build_for(TASK), None);
     assert_eq!(deps.spawns(), 0);
@@ -705,7 +734,9 @@ async fn a_move_right_after_a_second_ask_finds_the_column_too() {
     let (serves, deps) = failed_start().await;
     let again = serves.ensure_design_serve(PROJECT, TASK);
     *deps.lane.lock().unwrap() = "lane-review";
-    serves.stop_design_serve_if_left_column(TASK, "lane-review").await;
+    serves
+        .stop_design_serve_if_left_column(TASK, "lane-review")
+        .await;
     again.wait().await;
     assert_eq!(serves.served_build_for(TASK), None);
     assert_eq!(deps.spawns(), 1);
@@ -774,7 +805,10 @@ async fn a_stop_takes_a_failure_away_that_comes_after_it() {
     start.wait().await;
     stop.wait().await;
     assert_eq!(serves.served_build_for(TASK), None);
-    assert_eq!(deps.closed_browsers(), [(TASK.to_owned(), URL.to_owned(), 0)]);
+    assert_eq!(
+        deps.closed_browsers(),
+        [(TASK.to_owned(), URL.to_owned(), 0)]
+    );
     assert_eq!(deps.released(), [TASK]);
     assert_eq!(deps.spawns(), 0);
 }
@@ -851,7 +885,9 @@ async fn a_second_stop_calls_off_a_start_made_while_the_first_still_ran() {
 #[tokio::test]
 async fn ends_the_session_of_a_start_that_failed_and_ignores_its_exit() {
     let (serves, deps, reports) = serves();
-    *deps.on_spawn.lock().unwrap() = Some(Box::new(|_| Err(Arc::new(PlainError::new("pty host went away")))));
+    *deps.on_spawn.lock().unwrap() = Some(Box::new(|_| {
+        Err(Arc::new(PlainError::new("pty host went away")))
+    }));
     serves.ensure_design_serve(PROJECT, TASK).wait().await;
     let session_id = deps.session(0);
     assert_eq!(deps.ended(), [session_id.as_str()]);
@@ -886,14 +922,19 @@ async fn says_so_when_a_project_names_no_serve_command() {
     let (serves, deps, reports) = serves();
     assert!(!serves.has_serve_command("/projects/other"));
     assert!(serves.has_serve_command(PROJECT_PATH));
-    let line = serves.design_serve_line_for(Some("/projects/other"), TASK).await;
+    let line = serves
+        .design_serve_line_for(Some("/projects/other"), TASK)
+        .await;
     assert_eq!(line.as_deref(), Some(NO_SERVE_LINE));
     let expected = "This project names no serve command, so Kangentic serves no page to capture. \
                     Draw Current from a screenshot of the app, added with kangentic_artifact_original and path, \
                     and the options as wireframes beside it.";
     assert_eq!(NO_SERVE_LINE, expected);
     // It names one, and nothing was started.
-    assert_eq!(serves.design_serve_line_for(Some(PROJECT_PATH), TASK).await, None);
+    assert_eq!(
+        serves.design_serve_line_for(Some(PROJECT_PATH), TASK).await,
+        None
+    );
     assert_eq!(serves.design_serve_line_for(Some(""), TASK).await, None);
     assert_eq!(serves.design_serve_line_for(None, TASK).await, None);
 

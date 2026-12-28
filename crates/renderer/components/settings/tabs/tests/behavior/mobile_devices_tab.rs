@@ -115,7 +115,11 @@ fn is_read_only(page: &TabPage) -> bool {
 }
 
 fn has_class(page: &TabPage, name: &str, class: &str) -> bool {
-    let classes = page.get(name).attribute("class").unwrap_or_default().to_owned();
+    let classes = page
+        .get(name)
+        .attribute("class")
+        .unwrap_or_default()
+        .to_owned();
     classes.split(' ').any(|known| known == class)
 }
 
@@ -213,7 +217,10 @@ fn the_local_and_the_own_relay_have_no_mark() {
     assert_eq!(value(&page), "");
     assert!(!is_read_only(&page));
     assert!(page.find("mobile-relay-hosted-mark").is_none());
-    assert_eq!(page.get(ADDRESS).attribute("aria-label"), Some("Relay address"));
+    assert_eq!(
+        page.get(ADDRESS).attribute("aria-label"),
+        Some("Relay address")
+    );
 }
 
 #[test]
@@ -226,7 +233,11 @@ fn only_a_development_build_offers_the_local_relay() {
 
 #[test]
 fn an_address_is_saved_once_when_its_field_is_left() {
-    let mut page = mobile(json!({ "relayMode": "custom", "relayUrl": "" }), &[], json!({}));
+    let mut page = mobile(
+        json!({ "relayMode": "custom", "relayUrl": "" }),
+        &[],
+        json!({}),
+    );
     page.type_in(ADDRESS, " wss://relay.mock.dev ");
     assert!(did(&page).is_empty());
     page.leave(ADDRESS);
@@ -241,7 +252,11 @@ fn an_address_is_saved_once_when_its_field_is_left() {
 
 #[test]
 fn an_address_that_is_no_good_is_not_saved() {
-    let mut page = mobile(json!({ "relayMode": "custom", "relayUrl": "" }), &[], json!({}));
+    let mut page = mobile(
+        json!({ "relayMode": "custom", "relayUrl": "" }),
+        &[],
+        json!({}),
+    );
     page.type_in(ADDRESS, "http://relay.mock.dev");
     page.leave(ADDRESS);
     assert!(text(&page, URL_ERROR).starts_with("Your phone will refuse to pair"));
@@ -269,7 +284,11 @@ fn leaving_the_address_of_the_hosted_relay_saves_nothing() {
 #[test]
 fn a_test_says_whether_the_relay_answers() {
     let reachable = json!({ "reachable": true, "version": "0.4.0", "latencyMs": 42 });
-    let mut page = mobile(json!({}), &[], json!({ "mobile.testRelay": { "ok": reachable } }));
+    let mut page = mobile(
+        json!({}),
+        &[],
+        json!({ "mobile.testRelay": { "ok": reachable } }),
+    );
     page.click(TEST);
     assert_eq!(
         did(&page),
@@ -305,7 +324,11 @@ fn a_relay_that_says_nothing_about_itself_is_only_reachable() {
 
 #[test]
 fn an_error_of_the_address_hides_the_one_of_the_test() {
-    let mut page = mobile(json!({ "relayMode": "custom" }), &[], unreachable("NO ANSWER"));
+    let mut page = mobile(
+        json!({ "relayMode": "custom" }),
+        &[],
+        unreachable("NO ANSWER"),
+    );
     page.type_in(ADDRESS, "http://not-a-websocket-url");
     page.leave(ADDRESS);
     page.click(TEST);
@@ -333,7 +356,11 @@ fn an_answer_about_another_address_is_not_shown() {
 
 #[test]
 fn there_is_nothing_to_test_without_an_address() {
-    let page = mobile(json!({ "relayMode": "custom", "relayUrl": "" }), &[], json!({}));
+    let page = mobile(
+        json!({ "relayMode": "custom", "relayUrl": "" }),
+        &[],
+        json!({}),
+    );
     assert!(page.get(TEST).is_disabled());
 }
 
@@ -434,7 +461,11 @@ fn closing_the_tab_calls_the_pairing_off_and_forgets_how_the_last_one_went() {
 #[test]
 fn nothing_can_be_paired_without_secure_storage() {
     let status = with(status(), json!({ "secureStorageAvailable": false }));
-    let page = mobile(json!({}), &[], json!({ "mobile.getStatus": { "ok": status } }));
+    let page = mobile(
+        json!({}),
+        &[],
+        json!({ "mobile.getStatus": { "ok": status } }),
+    );
     assert!(page.get(START).is_disabled());
     assert!(says(&page, "Secure storage is unavailable on this system"));
 }
@@ -442,8 +473,15 @@ fn nothing_can_be_paired_without_secure_storage() {
 #[test]
 fn a_row_shows_the_key_the_connection_and_the_day() {
     let since = json!({ "connectionStateSince": "2026-01-02T15:17:00.000Z" });
-    let page = mobile(json!({}), &[phone(PIXEL, "Seeded iPhone", since)], json!({}));
-    assert_eq!(text(&page, "mobile-device-fingerprint"), "a1b2 c3d4 e5f6 0789");
+    let page = mobile(
+        json!({}),
+        &[phone(PIXEL, "Seeded iPhone", since)],
+        json!({}),
+    );
+    assert_eq!(
+        text(&page, "mobile-device-fingerprint"),
+        "a1b2 c3d4 e5f6 0789"
+    );
     assert_eq!(text(&page, "mobile-device-connection"), "Connected");
     let since = page.get("mobile-device-connection-since");
     // The hour is of the zone of this computer. It is another day than the one of `NOW`, so the day shows.
@@ -466,7 +504,10 @@ fn each_state_of_a_connection_has_its_name_and_color() {
         let shown = phone(PIXEL, "Pixel 9", json!({ "connectionState": state }));
         let page = mobile(json!({}), &[shown], json!({}));
         assert_eq!(text(&page, "mobile-device-connection"), name);
-        assert!(has_class(&page, "mobile-device-connection", class), "{state}");
+        assert!(
+            has_class(&page, "mobile-device-connection", class),
+            "{state}"
+        );
         assert!(page.find("mobile-device-connection-since").is_none());
     }
     let idle = phone(PIXEL, "Pixel 9", json!({ "connectionState": "idle" }));
@@ -478,7 +519,11 @@ fn each_state_of_a_connection_has_its_name_and_color() {
 fn a_phone_that_connects_later_says_so() {
     let steady = phone("steady", "Steady", json!({}));
     let joining = |state: &str| phone("joining", "Joining", json!({ "connectionState": state }));
-    let mut page = mobile(json!({}), &[steady.clone(), joining("connecting")], json!({}));
+    let mut page = mobile(
+        json!({}),
+        &[steady.clone(), joining("connecting")],
+        json!({}),
+    );
     assert_eq!(text(&page, "mobile-device-connection@1"), "Connecting…");
     answer(&page, &[steady, joining("connected")], json!({}));
     push(&mut page, "mobile.onStateChanged", Value::Null);
@@ -495,7 +540,10 @@ fn the_pencil_renames_a_phone() {
     answer(&page, &[phone(PIXEL, "Renamed", json!({}))], json!({}));
     page.click("edit-phone-save");
     // The permissions are as they were, so nobody asks for them.
-    assert_eq!(did(&page), [json!(["mobile.renameDevice", [PIXEL, "Renamed"]])]);
+    assert_eq!(
+        did(&page),
+        [json!(["mobile.renameDevice", [PIXEL, "Renamed"]])]
+    );
     assert!(page.find("edit-phone-dialog").is_none());
     assert_eq!(text(&page, "mobile-device-name"), "Renamed");
 }
@@ -506,7 +554,10 @@ fn enter_in_the_name_saves() {
     page.click("mobile-device-edit");
     page.type_in("edit-phone-name", "Entered");
     page.press("edit-phone-name", "Enter");
-    assert_eq!(did(&page), [json!(["mobile.renameDevice", [PIXEL, "Entered"]])]);
+    assert_eq!(
+        did(&page),
+        [json!(["mobile.renameDevice", [PIXEL, "Entered"]])]
+    );
     assert!(page.find("edit-phone-dialog").is_none());
 }
 
@@ -552,7 +603,11 @@ fn a_refused_level_says_so_and_stays() {
     page.click("mobile-device-access-view");
     assert_eq!(
         page.toasts(),
-        [json!(["error", "Couldn't change permissions", "Stub rejection."])]
+        [json!([
+            "error",
+            "Couldn't change permissions",
+            "Stub rejection."
+        ])]
     );
     assert!(page.is_checked("mobile-device-access-full"));
 }
@@ -560,7 +615,10 @@ fn a_refused_level_says_so_and_stays() {
 #[test]
 fn a_change_refused_after_the_tab_closed_says_so() {
     for (question, title) in [
-        ("mobile.setDeviceCapabilities", "Couldn't change permissions"),
+        (
+            "mobile.setDeviceCapabilities",
+            "Couldn't change permissions",
+        ),
         ("mobile.renameDevice", "Couldn't save phone"),
     ] {
         let mut page = with_phone(json!({}));
@@ -626,7 +684,12 @@ fn the_switches_make_a_level_or_custom() {
     page.click("edit-phone-section-toggle-control");
     page.click("edit-phone-permission-read-diff");
 
-    let kept = ["read-stream", "read-board", "board-tool-read", "register-push"];
+    let kept = [
+        "read-stream",
+        "read-board",
+        "board-tool-read",
+        "register-push",
+    ];
     let custom = json!({ "capabilities": kept, "accessLevel": "custom" });
     answer(&page, &[phone(PIXEL, "Pixel 9", custom)], json!({}));
     page.click("edit-phone-save");
@@ -655,7 +718,11 @@ fn the_dialog_goes_with_its_phone_and_does_not_come_back() {
 #[test]
 fn only_a_phone_of_the_rig_has_the_dev_badge() {
     let rig = phone("aaaa", "Dev phone", json!({ "addedByDevRig": true }));
-    let page = mobile(json!({}), &[phone(PIXEL, "Pixel 9", json!({})), rig], json!({}));
+    let page = mobile(
+        json!({}),
+        &[phone(PIXEL, "Pixel 9", json!({})), rig],
+        json!({}),
+    );
     assert_eq!(text(&page, "mobile-device-dev-badge"), "Dev");
     assert!(page.find("mobile-device-dev-badge@1").is_none());
     assert!(!text(&page, "mobile-device-row").contains("Dev"));

@@ -53,21 +53,22 @@ impl ShownRows {
     fn of(rows: &ModelPickerRows, filter_text: &str, names: &DisplayNames) -> Self {
         let query = filter_text.to_lowercase();
         let matches = |id: &str| {
-            id.to_lowercase().contains(&query) || model_row_label(id, names).to_lowercase().contains(&query)
+            id.to_lowercase().contains(&query)
+                || model_row_label(id, names).to_lowercase().contains(&query)
         };
         let group_matches = |group: &ModelDisplayGroup| {
             matches(&group.primary_id) || group.one_million_id.as_deref().is_some_and(matches)
         };
-        let aliases = rows
-            .alias_rows
-            .iter()
-            .filter(|alias| matches(&alias.id) || alias.resolves_to.as_deref().is_some_and(matches));
+        let aliases = rows.alias_rows.iter().filter(|alias| {
+            matches(&alias.id) || alias.resolves_to.as_deref().is_some_and(matches)
+        });
         let groups = rows.top_groups.iter().filter(|group| group_matches(group));
         let versions = rows.version_rows.iter().filter(|row| match row {
             ModelVersionRow::Group { group, .. } => group_matches(group),
             ModelVersionRow::Pin { id, .. } => matches(id),
         });
-        let (aliases, groups): (Vec<_>, Vec<_>) = (aliases.cloned().collect(), groups.cloned().collect());
+        let (aliases, groups): (Vec<_>, Vec<_>) =
+            (aliases.cloned().collect(), groups.cloned().collect());
         let versions: Vec<_> = versions.cloned().collect();
         Self {
             opens_versions: !query.is_empty()
@@ -126,7 +127,12 @@ pub fn ModelCombobox(
     }
     let has_options = !available_models.is_empty() || !picker_rows.alias_rows.is_empty();
     let shows_menu = is_open() && has_options;
-    let placement = use_popover_position(&menu.field, &menu.menu, shows_menu, PopoverOptions::UNDER_FIELD);
+    let placement = use_popover_position(
+        &menu.field,
+        &menu.menu,
+        shows_menu,
+        PopoverOptions::UNDER_FIELD,
+    );
 
     let commit_typed = use_callback({
         let (models, aliases) = (available_models.clone(), model_aliases.clone());
@@ -370,7 +376,10 @@ pub fn ModelCombobox(
 
 /// Where the keyboard goes, `None` when that is nowhere in the page.
 fn next_focus(event: &FocusEvent) -> Option<web_sys::Node> {
-    let event = event.data().downcast::<web_sys::FocusEvent>()?.related_target()?;
+    let event = event
+        .data()
+        .downcast::<web_sys::FocusEvent>()?
+        .related_target()?;
     event.dyn_into().ok()
 }
 
@@ -417,13 +426,17 @@ pub fn ModelComboboxMenu(
     onchipkey: EventHandler<KeyboardEvent>,
 ) -> Element {
     // Two, because the value changes with each typed character and the rows do not.
-    let newer = use_memo_with((value.clone(), available_models.clone()), |(value, models)| {
-        let value = Some(value).filter(|value| !value.is_empty());
-        value.and_then(|value| newer_model_for(value, models))
-    });
-    let rows = use_memo_with((available_models, model_aliases.clone()), |(models, aliases)| {
-        Rc::new(plan_model_picker_rows(models, aliases))
-    });
+    let newer = use_memo_with(
+        (value.clone(), available_models.clone()),
+        |(value, models)| {
+            let value = Some(value).filter(|value| !value.is_empty());
+            value.and_then(|value| newer_model_for(value, models))
+        },
+    );
+    let rows = use_memo_with(
+        (available_models, model_aliases.clone()),
+        |(models, aliases)| Rc::new(plan_model_picker_rows(models, aliases)),
+    );
     let shown = ShownRows::of(&rows, &filter_text, &model_display_names);
     if shown.aliases.is_empty() && shown.groups.is_empty() && shown.versions.is_empty() {
         return rsx! {

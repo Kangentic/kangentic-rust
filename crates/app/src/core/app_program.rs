@@ -31,7 +31,9 @@ use kangentic_config::disk::LocalDisk;
 use kangentic_config::platform::{LoginManager, LoginNews};
 use kangentic_devtools::server::app::NativeMenuKind;
 use kangentic_diagnostics::crash_capture::CrashCapture;
-use kangentic_diagnostics::descriptor_table::{DescriptorTable, DescriptorTableProbe, SystemDescriptors};
+use kangentic_diagnostics::descriptor_table::{
+    DescriptorTable, DescriptorTableProbe, SystemDescriptors,
+};
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::gpu_health::{
     FeatureStatus, GpuEscalationRecord, clear_gpu_escalation, read_pending_gpu_escalation,
@@ -52,9 +54,9 @@ use kangentic_pty_sessions::reports::abandoned::report_abandoned_launches;
 use kangentic_pty_sessions::reports::launch::LaunchReporter;
 use kangentic_shared_types::{CrashNotice, HostMemorySample, Number, Project};
 use kangentic_startup::program::{
-    LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, PowerEvent, Prepared, Program, ProgramApp,
-    ProgramFacts, ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent, WindowEvents,
-    WindowStep, Work,
+    LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, PowerEvent, Prepared, Program,
+    ProgramApp, ProgramFacts, ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent,
+    WindowEvents, WindowStep, Work,
 };
 use kangentic_startup::quit::QuitCause;
 use kangentic_startup::quit::clean_up::{CleanUpOptions, StepError};
@@ -424,7 +426,9 @@ impl MainWindow for OpenWindow {
             self.desktop.link.tell(WindowCall::OnWindow { page, act });
         }
         let events = self.events.clone();
-        OnTheDesk.spawn(Box::pin(async move { events.send(WindowEvent::FinishedLoading) }));
+        OnTheDesk.spawn(Box::pin(async move {
+            events.send(WindowEvent::FinishedLoading)
+        }));
         Ok(())
     }
 }
@@ -729,7 +733,11 @@ impl ProgramApp for CoreApp {
         Ok(())
     }
 
-    fn begin(&self, _program: &Rc<Program>, work: Work) -> LocalBoxFuture<'static, Result<(), Caught>> {
+    fn begin(
+        &self,
+        _program: &Rc<Program>,
+        work: Work,
+    ) -> LocalBoxFuture<'static, Result<(), Caught>> {
         match work {
             Work::ActivateAllProjects => {
                 self.on_projects(|projects| async move { projects.activate_all().await })
@@ -858,7 +866,11 @@ impl ProgramApp for CoreApp {
     }
 
     fn clear_gpu_escalation(&self, last_at: &str) {
-        clear_gpu_escalation(&SystemFiles, &self.file_text(GPU_HEALTH_FILE), Some(last_at));
+        clear_gpu_escalation(
+            &SystemFiles,
+            &self.file_text(GPU_HEALTH_FILE),
+            Some(last_at),
+        );
     }
 
     /// Only for a report, as the next one.
@@ -915,7 +927,13 @@ impl ProgramApp for CoreApp {
 
     /// The browser shows a menu of its own.
     /// The window's program shows it by itself (`window_menu.rs`), so no click comes here.
-    fn show_context_menu(&self, _window: &Rc<dyn MainWindow>, _kind: NativeMenuKind, _click: &Value) {}
+    fn show_context_menu(
+        &self,
+        _window: &Rc<dyn MainWindow>,
+        _kind: NativeMenuKind,
+        _click: &Value,
+    ) {
+    }
 
     fn show_message(
         &self,
@@ -1121,7 +1139,9 @@ impl AppProgram {
         let quit_by = Arc::clone(&from.quit_cause);
         let uptime = Arc::new(RunUptime::new(
             Arc::new(analytics::SystemFiles),
-            Box::new(|path, value| atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)),
+            Box::new(|path, value| {
+                atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)
+            }),
             Box::new(move || quit_by.noted()),
         ));
         let webgl = Webgl::new();
@@ -1255,7 +1275,8 @@ impl AppProgram {
     /// Shows the window that is open. False without one, and then whoever asks opens it: a window of the port is a
     /// program of its own, so the core never makes the main one.
     pub fn second_start(&self) -> bool {
-        let is_open = self.app.window.borrow().is_some() && self.app.desktop.link.standing(None).is_some();
+        let is_open =
+            self.app.window.borrow().is_some() && self.app.desktop.link.standing(None).is_some();
         if is_open {
             self.program.second_instance();
         }
@@ -1282,7 +1303,9 @@ impl AppProgram {
             let mut manager = match LoginManager::hear().await {
                 Ok(manager) => manager,
                 Err(error) => {
-                    tracing::warn!("[power] nobody says that the computer sleeps or shuts down: {error}");
+                    tracing::warn!(
+                        "[power] nobody says that the computer sleeps or shuts down: {error}"
+                    );
                     return;
                 }
             };

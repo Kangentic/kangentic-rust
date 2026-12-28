@@ -53,7 +53,8 @@ pub fn start_transcript_worker(
     life: watch::Sender<()>,
 ) -> io::Result<Box<dyn TranscriptWorker>> {
     let monitor = Arc::new(LagMonitor::new(Arc::new(SystemMeasuringClock::default())));
-    monitor.relay_slow_sync_spans(on_slow_span.map(|relay| named_spans("transcript-worker", relay)));
+    monitor
+        .relay_slow_sync_spans(on_slow_span.map(|relay| named_spans("transcript-worker", relay)));
     let options = TranscriptStoreOptions { monitor, ..options };
     let (messages, mut waiting) = mpsc::unbounded_channel();
     start_thread("transcript worker", move || async move {

@@ -18,7 +18,11 @@ pub struct Presses {
 impl Presses {
     /// The how many-th press this is. `counted` is what the browser says, and `now` is in milliseconds.
     pub fn next(&mut self, counted: usize, place: Position, now: f64) -> usize {
-        let counted = if now - self.time > TOGETHER { 1 } else { counted };
+        let counted = if now - self.time > TOGETHER {
+            1
+        } else {
+            counted
+        };
         self.time = now;
         self.at_place = if self.place == Some(place) {
             self.at_place + 1

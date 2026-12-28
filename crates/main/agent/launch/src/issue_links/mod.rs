@@ -12,8 +12,8 @@ use kangentic_shared_types::{ExternalSource, IssueTracker};
 
 pub use refresh::{ISSUE_TITLE_REFRESH_LIMIT, IssueLinkTitles, IssueTitleRefresher};
 pub use resolve::{
-    ISSUE_LINK_TITLE_MAX_LENGTH, canonical_issue_links, issue_link_refusal_message, issue_link_removals,
-    look_up_issue, resolve_issue_link,
+    ISSUE_LINK_TITLE_MAX_LENGTH, canonical_issue_links, issue_link_refusal_message,
+    issue_link_removals, look_up_issue, resolve_issue_link,
 };
 
 /// Where a repository is, as its remote names it.
@@ -50,7 +50,10 @@ pub trait IssueLinkHost: Sync {
     fn warm_gitlab_sign_ins(&self) -> impl Future<Output = Result<(), Self::Failure>> + Send;
 
     /// The project's first remote: `readRemoteUrls`, `parseGitHubRemote`, then `parseAzureRemote`.
-    fn primary_remote(&self, project_path: &str) -> impl Future<Output = Option<IssueRemote>> + Send;
+    fn primary_remote(
+        &self,
+        project_path: &str,
+    ) -> impl Future<Output = Option<IssueRemote>> + Send;
 
     /// Asks the board of this source about an issue. `None` when it cannot look one up.
     fn get_issue(

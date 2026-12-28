@@ -84,7 +84,9 @@ fn kept_as(value: StateValue, kept: Kept) -> StateValue {
         }
         (StateValue::List(items), Kept::Flags) => {
             let flag = |item| match item {
-                StateValue::Plain(Value::String(key)) => Some((key, StateValue::Plain(true.into()))),
+                StateValue::Plain(Value::String(key)) => {
+                    Some((key, StateValue::Plain(true.into())))
+                }
                 _ => None,
             };
             StateValue::Object(items.into_iter().filter_map(flag).collect())
@@ -144,12 +146,18 @@ impl PreviewStores {
             ("board", Box::new(|| read(&self.board, BOARD))),
             ("config", Box::new(|| read(&self.config, &[]))),
             ("dictation", Box::new(|| read(&self.dictation, &[]))),
-            ("knowledge-graph", Box::new(|| read(&self.knowledge_graph, &[]))),
+            (
+                "knowledge-graph",
+                Box::new(|| read(&self.knowledge_graph, &[])),
+            ),
             (
                 "leftover-processes",
                 Box::new(|| read(&self.leftover_processes, &[])),
             ),
-            ("local-artifacts", Box::new(|| read(&self.local_artifacts, &[]))),
+            (
+                "local-artifacts",
+                Box::new(|| read(&self.local_artifacts, &[])),
+            ),
             ("mobile", Box::new(|| read(&self.mobile, &[]))),
             ("monitor", Box::new(|| read(&self.monitor, &[]))),
             ("pop-out", Box::new(|| read(&self.pop_out, POP_OUT))),
@@ -159,9 +167,15 @@ impl PreviewStores {
             ("ssh", Box::new(|| read(&self.ssh, &[]))),
             ("toast", Box::new(|| read(&self.toast, &[]))),
             ("updater", Box::new(|| read(&self.updater, &[]))),
-            ("usage-dashboard", Box::new(|| read(&self.usage_dashboard, &[]))),
+            (
+                "usage-dashboard",
+                Box::new(|| read(&self.usage_dashboard, &[])),
+            ),
             ("workflow", Box::new(|| read(&self.workflow, &[]))),
-            ("workflows-page", Box::new(|| read(&self.workflows_page, &[]))),
+            (
+                "workflows-page",
+                Box::new(|| read(&self.workflows_page, &[])),
+            ),
         ]
     }
 

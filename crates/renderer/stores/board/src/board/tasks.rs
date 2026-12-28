@@ -8,10 +8,12 @@ use futures_util::future::try_join;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::sessions::{RunGroup, anchor_to_raw_position, run_drop_at, sort_by_run_order};
+use kangentic_shared_domain::sessions::{
+    RunGroup, anchor_to_raw_position, run_drop_at, sort_by_run_order,
+};
 use kangentic_shared_types::{
-    BoardArchivedPreview, GitPendingChangesInput, Number, Swimlane, SwimlaneRole, Task, TaskCreateInput,
-    TaskMoveInput, TaskSetRuntimeOverrideInput, TaskSetRuntimeOverrideResult,
+    BoardArchivedPreview, GitPendingChangesInput, Number, Swimlane, SwimlaneRole, Task,
+    TaskCreateInput, TaskMoveInput, TaskSetRuntimeOverrideInput, TaskSetRuntimeOverrideResult,
     TaskSetRuntimeOverrideResultOkMode, TaskUpdateInput,
 };
 
@@ -74,7 +76,11 @@ fn move_in_run_order(
     let drawn_index = drawn.iter().position(|task| task.id == task_id)?;
     let over_index = drawn.iter().position(|task| task.id == over_id)?;
     let moved = drawn[drawn_index];
-    let others: Vec<&Task> = drawn.iter().copied().filter(|task| task.id != task_id).collect();
+    let others: Vec<&Task> = drawn
+        .iter()
+        .copied()
+        .filter(|task| task.id != task_id)
+        .collect();
     let drop = run_drop_at(&others, group_of, over_index, group_of(task_id));
     if drop.slot == drawn_index {
         return Some(RunOrderMove::Unmoved);
@@ -154,7 +160,9 @@ impl BoardState {
                     });
                 } else if is_same_lane {
                     // The siblings keep their places. A move within a column goes through the reorder.
-                } else if task.swimlane_id == previous.swimlane_id && task.position > previous.position {
+                } else if task.swimlane_id == previous.swimlane_id
+                    && task.position > previous.position
+                {
                     *task = task.with(|task| task.position -= one);
                 } else if task.swimlane_id == *target_id && task.position >= position {
                     *task = task.with(|task| task.position += one);
@@ -204,7 +212,10 @@ impl Board {
         self.0.moves.borrow().get(task_id) != Some(&generation)
     }
 
-    pub fn create_task(&self, input: TaskCreateInput) -> Running<Result<Shared<Task>, CaughtError>> {
+    pub fn create_task(
+        &self,
+        input: TaskCreateInput,
+    ) -> Running<Result<Shared<Task>, CaughtError>> {
         let board = self.clone();
         self.start(async move {
             let window = board.window();
@@ -218,7 +229,10 @@ impl Board {
         })
     }
 
-    pub fn update_task(&self, input: TaskUpdateInput) -> Running<Result<Shared<Task>, CaughtError>> {
+    pub fn update_task(
+        &self,
+        input: TaskUpdateInput,
+    ) -> Running<Result<Shared<Task>, CaughtError>> {
         let board = self.clone();
         self.start(async move {
             let window = board.window();
@@ -262,7 +276,9 @@ impl Board {
             });
             let window = board.window();
             let project_id = window.current_project_id();
-            let answer = window.set_runtime_override(&input, project_id.as_deref()).await;
+            let answer = window
+                .set_runtime_override(&input, project_id.as_deref())
+                .await;
             match &answer {
                 Err(error) => {
                     put_back();
@@ -346,11 +362,20 @@ impl Board {
         project_id.is_some() && !self.is_open(project_id)
     }
 
-    async fn run_move(&self, input: TaskMoveInput, skip_confirmation: bool, project: InProject) -> bool {
+    async fn run_move(
+        &self,
+        input: TaskMoveInput,
+        skip_confirmation: bool,
+        project: InProject,
+    ) -> bool {
         let window = self.window();
         let project_id = self.project_id(project);
         let state = self.get();
-        let previous = state.tasks.iter().find(|task| task.id == input.task_id).cloned();
+        let previous = state
+            .tasks
+            .iter()
+            .find(|task| task.id == input.task_id)
+            .cloned();
         let target_id = input.target_swimlane_id.as_str();
         if let Some(previous) = &previous
             && let Some(refusal) = window.refused_board_move(previous, target_id, &state.swimlanes)
@@ -434,7 +459,10 @@ impl Board {
         let (uncommitted_file_count, unpushed_commit_count) =
             match self.window().check_pending_changes(&question).await {
                 Ok(changes) if !changes.has_pending_changes => return false,
-                Ok(changes) => (changes.uncommitted_file_count, changes.unpushed_commit_count),
+                Ok(changes) => (
+                    changes.uncommitted_file_count,
+                    changes.unpushed_commit_count,
+                ),
                 Err(_) => (Number::ZERO, Number::ZERO),
             };
         self.set(|state| {
@@ -520,10 +548,13 @@ impl Board {
         let window = self.window();
         let task_id = &moving.input.task_id;
         let previous_session_id = moving.previous_session_id();
-        let started = tasks.iter().find(|task| task.id == *task_id).and_then(|task| {
-            let session_id = filled(task.session_id.as_ref())?;
-            (Some(session_id) != previous_session_id).then_some((task, session_id))
-        });
+        let started = tasks
+            .iter()
+            .find(|task| task.id == *task_id)
+            .and_then(|task| {
+                let session_id = filled(task.session_id.as_ref())?;
+                (Some(session_id) != previous_session_id).then_some((task, session_id))
+            });
         if let Some((task, session_id)) = started {
             self.sessions()
                 .set(|state| state.active_session_id = Some(session_id.to_owned()));
@@ -581,7 +612,12 @@ impl Board {
         }
         let state = self.get();
         let in_run_order = group_of.and_then(|group_of| {
-            move_in_run_order(state.in_lane(swimlane_id).cloned(), task_id, over_id, group_of)
+            move_in_run_order(
+                state.in_lane(swimlane_id).cloned(),
+                task_id,
+                over_id,
+                group_of,
+            )
         });
         if matches!(in_run_order, Some(RunOrderMove::Unmoved)) {
             return self.start(async {});

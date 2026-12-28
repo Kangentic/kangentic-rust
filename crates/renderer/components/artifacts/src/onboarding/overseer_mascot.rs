@@ -80,14 +80,19 @@ impl MascotFrame {
 /// The pictures to draw for these sequences, each once and the resting one first. One the mascot has no picture for is
 /// left out.
 #[must_use]
-pub fn mount_frames_for(contract: MascotAnimations<'_>, sequences: &[OverseerSequence]) -> Vec<MascotFrame> {
+pub fn mount_frames_for(
+    contract: MascotAnimations<'_>,
+    sequences: &[OverseerSequence],
+) -> Vec<MascotFrame> {
     let named = sequences.iter().flat_map(|sequence| {
         let known = contract.sequences.iter().find(|(name, _)| name == sequence);
         known.map_or(&[][..], |(_, frames)| *frames)
     });
     let mut frames = Vec::new();
     for key in [&contract.rest_frame].into_iter().chain(named) {
-        let frame = MascotFrame::ALL.into_iter().find(|frame| frame.key() == *key);
+        let frame = MascotFrame::ALL
+            .into_iter()
+            .find(|frame| frame.key() == *key);
         if let Some(frame) = frame.filter(|frame| !frames.contains(frame)) {
             frames.push(frame);
         }

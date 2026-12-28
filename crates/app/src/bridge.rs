@@ -97,7 +97,11 @@ impl Bridge {
     ///
     /// After `tries` cores in a row that ended soon it stops. `None` goes on for good, for a `find` that starts
     /// nothing.
-    pub fn start<F>(runtime: Handle, tries: Option<u32>, find: impl Fn(bool) -> F + Send + 'static) -> Self
+    pub fn start<F>(
+        runtime: Handle,
+        tries: Option<u32>,
+        find: impl Fn(bool) -> F + Send + 'static,
+    ) -> Self
     where
         F: Future<Output = Result<Window, AppError>> + Send + 'static,
     {
@@ -181,9 +185,17 @@ impl Bridge {
     }
 
     /// None when nothing is passed on any more.
-    fn queue(&self, name: String, params: String) -> Option<oneshot::Receiver<Result<String, Failure>>> {
+    fn queue(
+        &self,
+        name: String,
+        params: String,
+    ) -> Option<oneshot::Receiver<Result<String, Failure>>> {
         let (answer, answered) = oneshot::channel();
-        let queued = self.asked.send(Asked { name, params, answer });
+        let queued = self.asked.send(Asked {
+            name,
+            params,
+            answer,
+        });
         queued.is_ok().then_some(answered)
     }
 
@@ -338,7 +350,12 @@ async fn other_than(
 
 /// Sends the page's messages in their order. The answers come in any.
 async fn pass_on(mut questions: mpsc::UnboundedReceiver<Asked>, mut link: watch::Receiver<Link>) {
-    while let Some(Asked { name, params, answer }) = questions.recv().await {
+    while let Some(Asked {
+        name,
+        params,
+        answer,
+    }) = questions.recv().await
+    {
         let window = match other_than(&mut link, None).await {
             Ok(window) => window,
             Err(failure) => {
@@ -567,7 +584,10 @@ mod tests {
         }
         for number in 0..200 {
             let update = next(&heard).await;
-            assert!(update.ends_with(&format!(r#""change":{number}}}}}"#)), "{update}");
+            assert!(
+                update.ends_with(&format!(r#""change":{number}}}}}"#)),
+                "{update}"
+            );
         }
         let unknown = bridge.request("nothing".to_owned(), "{}".to_owned()).await;
         assert_eq!(unknown.unwrap_err().name, "RefusalError");
@@ -597,7 +617,10 @@ mod tests {
         assert_eq!(next(&heard).await, Heard::Output(b"one".to_vec()));
         output.append(b"two");
         tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(heard.lock().unwrap().try_recv().is_err(), "the page still draws");
+        assert!(
+            heard.lock().unwrap().try_recv().is_err(),
+            "the page still draws"
+        );
         bridge.drawn(number);
         assert_eq!(next(&heard).await, Heard::Output(b"two".to_vec()));
         drop(stop);
@@ -608,7 +631,11 @@ mod tests {
                 break core(&guard);
             }
         };
-        assert_eq!(next(&heard).await, Heard::Lost, "another run has other terminals");
+        assert_eq!(
+            next(&heard).await,
+            Heard::Lost,
+            "another run has other terminals"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -818,7 +845,11 @@ mod tests {
                 tokio::time::sleep(Duration::from_millis(5)).await;
             }
             bridge.renew();
-            assert_eq!(answer.await.unwrap(), "1", "the question waited for the core");
+            assert_eq!(
+                answer.await.unwrap(),
+                "1",
+                "the question waited for the core"
+            );
         };
         tokio::time::timeout(Duration::from_secs(20), checks)
             .await

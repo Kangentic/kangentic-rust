@@ -40,12 +40,17 @@ impl Drop for Observed {
 /// `PerformanceObserver.supportedEntryTypes` has the long frames.
 fn tells_of_long_frames(window: &web_sys::Window) -> bool {
     let observer = Reflect::get(window, &"PerformanceObserver".into());
-    let types = observer.and_then(|observer| Reflect::get(&observer, &"supportedEntryTypes".into()));
-    types.is_ok_and(|types| Array::is_array(&types) && Array::from(&types).includes(&LONG_FRAME.into(), 0))
+    let types =
+        observer.and_then(|observer| Reflect::get(&observer, &"supportedEntryTypes".into()));
+    types.is_ok_and(|types| {
+        Array::is_array(&types) && Array::from(&types).includes(&LONG_FRAME.into(), 0)
+    })
 }
 
 fn read_entries(entries: &Array) -> Vec<LongAnimationFrameTiming> {
-    let text = JSON::stringify(entries).ok().and_then(|text| text.as_string());
+    let text = JSON::stringify(entries)
+        .ok()
+        .and_then(|text| text.as_string());
     text.and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }

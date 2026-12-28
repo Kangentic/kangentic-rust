@@ -153,7 +153,8 @@ pub fn evaluate_diagnostics_budget(
             continue;
         }
         let name = diagnostic.split(':').next().unwrap_or_default();
-        let holds = (stats.at_least_ms.get(&budget.max_hold_ms.to_string())).map_or(0, |holds| *holds);
+        let holds =
+            (stats.at_least_ms.get(&budget.max_hold_ms.to_string())).map_or(0, |holds| *holds);
         let cost = costs.entry(name).or_insert_with(|| DiagnosticCost {
             name: name.to_owned(),
             count: 0,

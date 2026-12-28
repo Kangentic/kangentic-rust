@@ -91,7 +91,9 @@ pub fn WorkflowStepTrack(
                 t!("{stopName}: now", stopName = name),
                 "block w-[15px] h-[6px] rounded-[3px]",
                 color.clone(),
-                Some(format!("0 0 0 2px color-mix(in srgb, {color} 18%, transparent)")),
+                Some(format!(
+                    "0 0 0 2px color-mix(in srgb, {color} 18%, transparent)"
+                )),
                 None,
             ),
             TrackStopState::Done => (

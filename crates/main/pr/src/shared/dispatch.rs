@@ -42,7 +42,10 @@ impl DeferredDegrade {
     ///
     /// # Errors
     /// A failure that says neither "not available" nor "try again".
-    pub fn attempt<T>(&mut self, outcome: Result<Option<T>, PrError>) -> Result<Option<T>, PrError> {
+    pub fn attempt<T>(
+        &mut self,
+        outcome: Result<Option<T>, PrError>,
+    ) -> Result<Option<T>, PrError> {
         let error = match outcome {
             Ok(answer) => return Ok(answer),
             Err(error) => error,
@@ -108,11 +111,16 @@ pub async fn dispatch_resolve<'call>(
     let owning = select_owning_connectors(connectors, remote_urls, kind != ResolveKind::ByNumber);
     if owning.is_empty() {
         return Err(PrError::Unavailable(match remote_urls.first() {
-            None => format!("No git remote is configured for {repo_cwd}, so no PR connector owns it."),
+            None => {
+                format!("No git remote is configured for {repo_cwd}, so no PR connector owns it.")
+            }
             Some(first) => format!("No PR connector matches the remote {first}."),
         }));
     }
-    let lookups: Vec<_> = owning.iter().filter_map(|connector| invoke(*connector)).collect();
+    let lookups: Vec<_> = owning
+        .iter()
+        .filter_map(|connector| invoke(*connector))
+        .collect();
     if lookups.is_empty() {
         let names: Vec<&str> = owning.iter().map(|connector| connector.name()).collect();
         return Err(PrError::Unavailable(format!(
@@ -162,7 +170,9 @@ mod tests {
             self.name
         }
         fn matches_remote(&self, remote_urls: &[String]) -> bool {
-            remote_urls.iter().any(|url| self.recorded.owns.contains(url))
+            remote_urls
+                .iter()
+                .any(|url| self.recorded.owns.contains(url))
         }
         fn matches_command(&self, _command_detail: &str) -> bool {
             false
@@ -200,7 +210,10 @@ mod tests {
         }
     }
 
-    fn connectors(recorded: Vec<Recorded>, asked: &Arc<Mutex<Vec<String>>>) -> Vec<Arc<dyn PrConnector>> {
+    fn connectors(
+        recorded: Vec<Recorded>,
+        asked: &Arc<Mutex<Vec<String>>>,
+    ) -> Vec<Arc<dyn PrConnector>> {
         recorded
             .into_iter()
             .map(|recorded| -> Arc<dyn PrConnector> {
@@ -224,9 +237,15 @@ mod tests {
                 "resolveByNumber" => ResolveKind::ByNumber,
                 _ => ResolveKind::ByCommit,
             };
-            let outcome = dispatch_resolve(&connectors, remote_urls.as_deref(), "/repo", kind, |connector| {
-                connector.resolve_for_branch("/repo", "work", None, PrResolveOptions::default())
-            })
+            let outcome = dispatch_resolve(
+                &connectors,
+                remote_urls.as_deref(),
+                "/repo",
+                kind,
+                |connector| {
+                    connector.resolve_for_branch("/repo", "work", None, PrResolveOptions::default())
+                },
+            )
             .await;
             let (found, error) = match outcome {
                 Ok(found) => (found.map(|found| found.url), None),
@@ -242,11 +261,14 @@ mod tests {
 
     #[test]
     fn selects_owners_like_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "select-owning-connectors") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "select-owning-connectors")
+        {
             let connectors = connectors(case.argument(0), &Arc::default());
             let remote_urls: Vec<String> = case.argument(1);
             let fallback: Option<bool> = case.argument(2);
-            let owning = select_owning_connectors(&connectors, &remote_urls, fallback.unwrap_or(true));
+            let owning =
+                select_owning_connectors(&connectors, &remote_urls, fallback.unwrap_or(true));
             case.assert_returns(&owning.iter().map(|owner| owner.name()).collect::<Vec<_>>());
         }
     }

@@ -191,13 +191,15 @@ fn unchanged(
     modified_count: usize,
     FoldOptions { context, fewest }: FoldOptions,
 ) -> Vec<Fold> {
-    let changed = changes.iter().map(|change| (change.original, change.modified));
+    let changed = changes
+        .iter()
+        .map(|change| (change.original, change.modified));
     let mut folds = Vec::new();
     for (original, modified) in between(changed, original_count, modified_count) {
         let count = original.len();
         let at_start = original.start == 1 && modified.start == 1;
-        let at_end =
-            original.start + count == original_count + 1 && modified.start + count == modified_count + 1;
+        let at_end = original.start + count == original_count + 1
+            && modified.start + count == modified_count + 1;
         let (above, below) = if at_start || at_end {
             (
                 if at_start { 0 } else { context },
@@ -207,7 +209,11 @@ fn unchanged(
             (context, context)
         };
         // At either end of the file the room for one side is enough, even when it is at both.
-        let around = if at_start || at_end { context } else { 2 * context };
+        let around = if at_start || at_end {
+            context
+        } else {
+            2 * context
+        };
         if count >= around + fewest {
             folds.push(Fold::new(
                 original.start + above,

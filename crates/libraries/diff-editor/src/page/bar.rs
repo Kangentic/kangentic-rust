@@ -55,7 +55,10 @@ impl BarView {
                 slider.pixels("width", DOWN_BAR);
             }
         }
-        slider.styles(&[("transform", "translate3d(0px, 0px, 0px)"), ("contain", "strict")]);
+        slider.styles(&[
+            ("transform", "translate3d(0px, 0px, 0px)"),
+            ("contain", "strict"),
+        ]);
         node.add(&slider)?;
         Ok(Self {
             node,

@@ -30,7 +30,10 @@ const RECENT_OUTPUT_UNITS: usize = 8_000;
 pub fn draws_nothing(chunk: &str) -> bool {
     let mut rest = chunk;
     while !rest.is_empty() {
-        match FRAME_MARKERS.iter().find_map(|marker| rest.strip_prefix(marker)) {
+        match FRAME_MARKERS
+            .iter()
+            .find_map(|marker| rest.strip_prefix(marker))
+        {
             Some(after) => rest = after,
             None => return false,
         }
@@ -256,7 +259,12 @@ fn listen(settling: &Rc<Settling>, sessions: &dyn TypingSessions) {
     let tap = sessions.subscribe_data_tap(&settling.session_id);
     let this = Rc::downgrade(settling);
     let data = sessions.events().on(EventKind::DataTap, move |event| {
-        if let (Some(this), ManagerEvent::DataTap { session_id, data, .. }) = (this.upgrade(), event)
+        if let (
+            Some(this),
+            ManagerEvent::DataTap {
+                session_id, data, ..
+            },
+        ) = (this.upgrade(), event)
             && *session_id == this.session_id
         {
             this.on_data(data);

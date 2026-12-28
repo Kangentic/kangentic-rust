@@ -4,7 +4,9 @@
 use std::sync::LazyLock;
 
 use indexmap::IndexMap;
-use kangentic_shared_content::retrieval::embedding_models::{DEFAULT_EMBEDDING_MODEL_ID, EMBEDDING_MODELS};
+use kangentic_shared_content::retrieval::embedding_models::{
+    DEFAULT_EMBEDDING_MODEL_ID, EMBEDDING_MODELS,
+};
 use kangentic_shared_domain::mobile_bridge::resolve_relay_mode;
 use kangentic_shared_types::{AppConfig, AppConfigMobileBridge, OrUnknown};
 use regex::Regex;
@@ -148,7 +150,9 @@ pub static SETTINGS_SNAPSHOT_ALLOWLIST: LazyLock<Vec<SnapshotSetting>> = LazyLoc
 
 /// `config.agent?.idleTimeoutMinutes`. A value of `null` counts as missing, as it does to every reader.
 fn member<'a>(config: &'a Value, id: &str) -> Option<&'a Value> {
-    let found = id.split('.').try_fold(config, |value, name| value.get(name))?;
+    let found = id
+        .split('.')
+        .try_fold(config, |value, name| value.get(name))?;
     (!found.is_null()).then_some(found)
 }
 
@@ -172,7 +176,10 @@ fn relay_mode(config: &Value, is_dev_build: bool) -> Value {
 }
 
 fn is_language(text: &str) -> bool {
-    #[expect(clippy::expect_used, reason = "the pattern is fixed, and a test runs it")]
+    #[expect(
+        clippy::expect_used,
+        reason = "the pattern is fixed, and a test runs it"
+    )]
     static LANGUAGE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new("^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$").expect("a fixed pattern"));
     text.len() <= 16 && LANGUAGE.is_match(text)
@@ -204,7 +211,10 @@ fn deviation(setting: &SnapshotSetting, value: &Value) -> Option<String> {
 /// The settings that are not at their default. It reads the config as JSON, because a file can hold a value
 /// of the wrong type, which is sent as [`SNAPSHOT_OTHER`].
 #[must_use]
-pub fn build_settings_snapshot(config: &Value, is_dev_build: bool) -> IndexMap<&'static str, String> {
+pub fn build_settings_snapshot(
+    config: &Value,
+    is_dev_build: bool,
+) -> IndexMap<&'static str, String> {
     let mut snapshot = IndexMap::new();
     for setting in &*SETTINGS_SNAPSHOT_ALLOWLIST {
         let value = if setting.id == RELAY_MODE {
@@ -220,7 +230,11 @@ pub fn build_settings_snapshot(config: &Value, is_dev_build: bool) -> IndexMap<&
 }
 
 /// Counts the settings that differ. A config that cannot be read sends nothing.
-pub fn track_settings_snapshot(analytics: &Analytics, config: Result<&Value, &BoxError>, is_dev_build: bool) {
+pub fn track_settings_snapshot(
+    analytics: &Analytics,
+    config: Result<&Value, &BoxError>,
+    is_dev_build: bool,
+) {
     let config = match config {
         Ok(config) => config,
         Err(error) => {

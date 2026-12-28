@@ -1,5 +1,8 @@
 //! What turns a question into a search, against recordings of the original.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -7,7 +10,9 @@ use std::sync::Mutex;
 
 use common::Model;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_retrieval_index::corpora::{INDEX_CORPORA, index_corpus, is_embedded_corpus, vec_table_name};
+use kangentic_retrieval_index::corpora::{
+    INDEX_CORPORA, index_corpus, is_embedded_corpus, vec_table_name,
+};
 use kangentic_retrieval_index::fusion::reciprocal_rank_fusion;
 use kangentic_retrieval_index::query_text::{
     content_words, defuse_prompt_tags, escape_fts_match_query, estimate_tokens, passage_key,
@@ -114,7 +119,11 @@ async fn sends_the_vectors_the_original_sends() {
         }
         case.assert_returns(&json!({ "asked": model.asked(), "made": made, "answers": answers }));
     }
-    assert!(embed_query_texts(None, &["one".to_owned()], None).await.is_none());
+    assert!(
+        embed_query_texts(None, &["one".to_owned()], None)
+            .await
+            .is_none()
+    );
 }
 
 type Targets = Vec<(String, ResolvedExecutionTarget)>;
@@ -132,7 +141,9 @@ impl RemoteExecutionAgents for Agents {
 
     fn known_targets(&self, agent: &str) -> Targets {
         let known = self.known.iter().find(|(name, _)| name == agent);
-        known.and_then(|(_, targets)| targets.clone()).unwrap_or_default()
+        known
+            .and_then(|(_, targets)| targets.clone())
+            .unwrap_or_default()
     }
 
     fn adopt_targets(&self, agent: &str, targets: Targets) {

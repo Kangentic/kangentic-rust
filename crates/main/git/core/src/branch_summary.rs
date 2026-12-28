@@ -55,7 +55,10 @@ impl Git {
             return Ok(summary);
         };
         summary.current_branch = self.read_worktree_head_or_unavailable(folder).await?.branch;
-        for base_ref in [format!("origin/{}", input.base_branch), input.base_branch.clone()] {
+        for base_ref in [
+            format!("origin/{}", input.base_branch),
+            input.base_branch.clone(),
+        ] {
             let range = format!("{base_ref}...HEAD");
             let args = ["rev-list", "--left-right", "--count", &range];
             if let Some(output) = unless_unavailable(client.raw(&args).await)? {
@@ -127,7 +130,11 @@ mod tests {
                 vec![Some("4\t0\n")],
                 Some("a1b2\u{1F}fix:\ttabs  and   spaces\u{1F}2026-06-15T14:22:07+05:30\n"),
                 4,
-                commit("a1b2", "fix:\ttabs  and   spaces", "2026-06-15T14:22:07+05:30"),
+                commit(
+                    "a1b2",
+                    "fix:\ttabs  and   spaces",
+                    "2026-06-15T14:22:07+05:30",
+                ),
             ),
             (
                 vec![None, Some("2 0\n")],
@@ -155,7 +162,9 @@ mod tests {
                 }
             );
             let mut lines = vec!["git rev-list --left-right --count origin/main...HEAD"];
-            lines.extend((counts.len() > 1).then_some("git rev-list --left-right --count main...HEAD"));
+            lines.extend(
+                (counts.len() > 1).then_some("git rev-list --left-right --count main...HEAD"),
+            );
             lines.push("git log -1 --format=%h%x1f%s%x1f%cI");
             assert_eq!(fake.lines()[1..], lines);
         }
@@ -194,7 +203,10 @@ mod tests {
         repository.git(&["checkout", "-q", "-b", "task"]);
         repository.commit_file("one");
         let git = real_git();
-        let summary = git.get_branch_summary(&input(&repository.path())).await.unwrap();
+        let summary = git
+            .get_branch_summary(&input(&repository.path()))
+            .await
+            .unwrap();
         assert_eq!(
             (summary.ahead, summary.behind, summary.adds_nothing),
             (1.into(), 0.into(), false)
@@ -205,7 +217,10 @@ mod tests {
         repository.commit("squashed");
         repository.commit_file("more");
         repository.git(&["checkout", "-q", "task"]);
-        let summary = git.get_branch_summary(&input(&repository.path())).await.unwrap();
+        let summary = git
+            .get_branch_summary(&input(&repository.path()))
+            .await
+            .unwrap();
         assert_eq!(
             (summary.ahead, summary.behind, summary.adds_nothing),
             (1.into(), 2.into(), true)

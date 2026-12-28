@@ -11,14 +11,19 @@ use kangentic_port_fixtures::load;
 use kangentic_remote_link::Millis;
 use kangentic_remote_link::connection::{Awaited, Clock, Connect, StreamEvent};
 use kangentic_remote_link::error::RemoteError;
-use kangentic_remote_link::link::link_hub::{CommandRoute, HubOutput, LinkHub, RequestRoute, Routes};
+use kangentic_remote_link::link::link_hub::{
+    CommandRoute, HubOutput, LinkHub, RequestRoute, Routes,
+};
 use kangentic_remote_link::link::remote_link::{
     LinkOutput, Reconnect, Rejoined, RemoteLink, RemoteLinkIdentity, RemoteLinkOptions,
 };
 use kangentic_remote_link::link::{PortInput, PortListener, RendererPort};
-use kangentic_remote_link::protocol::messages::{HelperMethod, PortMessage, PtyCommand, RemoteSessionRoute};
+use kangentic_remote_link::protocol::messages::{
+    HelperMethod, PortMessage, PtyCommand, RemoteSessionRoute,
+};
 use kangentic_remote_link::protocol::resume_endpoint::{
-    ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, ProtocolRange, ResumeEndpoint, Role,
+    ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, ProtocolRange,
+    ResumeEndpoint, Role,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -188,7 +193,12 @@ impl Trace {
     }
 
     fn list(&self, name: &str) -> Vec<Value> {
-        self.lists.lock().unwrap().get(name).cloned().unwrap_or_default()
+        self.lists
+            .lock()
+            .unwrap()
+            .get(name)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn clock(&self) -> Clock {
@@ -266,7 +276,9 @@ fn program(
             identity: Map::from_iter([("startedAt".to_owned(), started_at)]),
             vets_peers: false,
             limits: EndpointLimits {
-                retain_limit_bytes: setting.host_keeps_bytes.unwrap_or(defaults.retain_limit_bytes),
+                retain_limit_bytes: setting
+                    .host_keeps_bytes
+                    .unwrap_or(defaults.retain_limit_bytes),
                 ..defaults
             },
         })),
@@ -462,7 +474,12 @@ impl World {
         }
     }
 
-    fn watch<T: Send + 'static>(&self, name: String, answer: Awaited<T>, write: fn(T) -> Option<Value>) {
+    fn watch<T: Send + 'static>(
+        &self,
+        name: String,
+        answer: Awaited<T>,
+        write: fn(T) -> Option<Value>,
+    ) {
         let trace = self.trace.clone();
         tokio::spawn(async move {
             let mut facts = Map::from_iter([("as".to_owned(), name.into())]);
@@ -489,9 +506,9 @@ impl World {
 
     fn watch_rejoin(&self, name: String, answer: Awaited<Vec<Rejoined>>) {
         self.watch(name, answer, |rejoined| {
-            let outcomes = rejoined
-                .into_iter()
-                .map(|outcome| json!({ "sessionId": outcome.session_id, "rejoined": outcome.rejoined }));
+            let outcomes = rejoined.into_iter().map(
+                |outcome| json!({ "sessionId": outcome.session_id, "rejoined": outcome.rejoined }),
+            );
             Some(outcomes.collect())
         });
     }
@@ -511,7 +528,9 @@ impl World {
                 self.hub().add_host(&name, options, &sessions);
             }
             Step::Hold { sessions } => link(self).adopt_sessions(sessions),
-            Step::Rejoin { r#as, sessions } => self.watch_rejoin(r#as, link(self).rejoin_sessions(sessions)),
+            Step::Rejoin { r#as, sessions } => {
+                self.watch_rejoin(r#as, link(self).rejoin_sessions(sessions))
+            }
             Step::Adopt { r#as, sessions } => {
                 self.host(&name);
                 self.watch_rejoin(r#as, self.hub().adopt(&name, sessions));
@@ -553,7 +572,8 @@ impl World {
             } => {
                 let params = json!({ "path": "x".repeat(param_bytes) });
                 let raw = Bytes::from(vec![0; raw_bytes]);
-                let answer = link(self).request_helper_raw(HelperMethod::WriteFileRaw, params, raw, None);
+                let answer =
+                    link(self).request_helper_raw(HelperMethod::WriteFileRaw, params, raw, None);
                 self.watch(r#as, answer, |result| result);
             }
             Step::Port { renderer } => {
@@ -574,7 +594,10 @@ impl World {
                 self.ports[&renderer].input(&PortInput::Message(message));
             }
             Step::Say { message, text, hex } => {
-                let raw = hex.map_or_else(|| text.unwrap_or_default().into_bytes(), |hex| bytes_of(&hex));
+                let raw = hex.map_or_else(
+                    || text.unwrap_or_default().into_bytes(),
+                    |hex| bytes_of(&hex),
+                );
                 let program = Arc::clone(&self.host(&name).lock().unwrap().program);
                 program.with(|endpoint, now| endpoint.send(&message, &raw, now).unwrap());
             }
@@ -759,7 +782,8 @@ async fn an_exit_is_heard_while_its_pty_is_still_known() {
     sleep(Duration::from_millis(5)).await;
     let params = json!({ "sessionId": "s1", "ptyId": 1, "hostId": "host" });
     let _started = hub.request("spawn", params, None);
-    let exit = json!({ "type": "exit", "ptyId": 1, "sessionId": "s1", "exitCode": 0, "signal": null });
+    let exit =
+        json!({ "type": "exit", "ptyId": 1, "sessionId": "s1", "exitCode": 0, "signal": null });
     step(
         &mut world,
         json!({ "do": "say", "message": { "t": "event", "event": exit } }),
@@ -780,7 +804,10 @@ async fn a_start_nobody_awaits_is_ended_all_the_same() {
     assert!(world.hub().has_live_pty("s1"));
     sleep(Duration::from_millis(300)).await;
     let last = world.trace.list("heard").pop().unwrap();
-    assert_eq!(last["json"]["command"], json!({ "type": "kill", "ptyId": 41 }));
+    assert_eq!(
+        last["json"]["command"],
+        json!({ "type": "kill", "ptyId": 41 })
+    );
     assert_eq!(world.hub().host_of_session("s1"), None);
 }
 

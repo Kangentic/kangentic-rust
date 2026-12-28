@@ -48,15 +48,19 @@ use kangentic_retrieval_index::calls::RetrievalCalls;
 use kangentic_transition_engine::session_lifecycle::BrowserHolds;
 use kangentic_workflows::agent_app::Settings;
 
-use crate::app::{AppState, Background, FixedTags, ProjectRepos, Reports, TaskLocks, TaskWriteAnnouncer};
+use crate::app::{
+    AppState, Background, FixedTags, ProjectRepos, Reports, TaskLocks, TaskWriteAnnouncer,
+};
 use parts::{
-    ArtifactNews, IdleTasks, KeptOfSessions, LaunchAccounts, LinkPaths, LiveSessions, MessageTrails,
-    OwnCalls, PagePorts, QueueReads, ResumeMissMarks, RunMetrics, RunningResumes, SessionCounts,
-    SessionPullRequests, SessionWindows, StartNotices, StartedAgents, TaskMoves, TaskPauses, TaskResumes,
-    TaskSessionRefs, WorkflowRefresh,
+    ArtifactNews, IdleTasks, KeptOfSessions, LaunchAccounts, LinkPaths, LiveSessions,
+    MessageTrails, OwnCalls, PagePorts, QueueReads, ResumeMissMarks, RunMetrics, RunningResumes,
+    SessionCounts, SessionPullRequests, SessionWindows, StartNotices, StartedAgents, TaskMoves,
+    TaskPauses, TaskResumes, TaskSessionRefs, WorkflowRefresh,
 };
 
-pub use messages::{mark_own_call_idle, resolve_task_pull_request, summaries_of_project, summary_of_task};
+pub use messages::{
+    mark_own_call_idle, resolve_task_pull_request, summaries_of_project, summary_of_task,
+};
 
 /// The rest of the app, as the messages about sessions need it.
 #[derive(Clone)]
@@ -191,18 +195,27 @@ impl AppSessions {
                 session_id,
                 urls,
                 title,
-            } => self.parts.artifacts.published(session_id, urls, title.as_deref()),
+            } => self
+                .parts
+                .artifacts
+                .published(session_id, urls, title.as_deref()),
             ManagerEvent::TurnEnded(turn) => {
                 let artifacts = &self.parts.artifacts;
                 self.spawn(artifacts.turn_ended(&turn.session_id, &turn.task_id, &turn.project_id));
             }
-            ManagerEvent::SessionChanged { session_id, session } => {
+            ManagerEvent::SessionChanged {
+                session_id,
+                session,
+            } => {
                 self.parts.trails.session_changed(session_id);
                 self.session_changed(session_id, session);
                 self.push_queue_soon();
                 self.parts.workflows.session_changed(session_id, session);
             }
-            ManagerEvent::SessionRemoved { session_id, session } => {
+            ManagerEvent::SessionRemoved {
+                session_id,
+                session,
+            } => {
                 self.parts.trails.session_removed(session_id);
                 self.session_removed(session_id, session);
                 self.push_queue_soon();
@@ -220,7 +233,9 @@ impl AppSessions {
                 project_id,
                 agent_session_id,
             } => {
-                self.parts.trails.agent_session_id(session_id, agent_session_id);
+                self.parts
+                    .trails
+                    .agent_session_id(session_id, agent_session_id);
                 self.agent_named_itself(session_id, task_id, project_id, agent_session_id);
             }
             ManagerEvent::LaunchEndedBeforeAgentRan {
@@ -233,8 +248,14 @@ impl AppSessions {
                 project_id,
                 task_id,
             } => self.ended_with_agent_unseen(session_id, project_id, task_id),
-            ManagerEvent::AgentAbsent { session_id, session } => self.agent_absent(session_id, session),
-            ManagerEvent::AgentNeverStarted { session_id, session } => {
+            ManagerEvent::AgentAbsent {
+                session_id,
+                session,
+            } => self.agent_absent(session_id, session),
+            ManagerEvent::AgentNeverStarted {
+                session_id,
+                session,
+            } => {
                 self.agent_never_started(session_id, session);
             }
             ManagerEvent::AgentStartRefused {
@@ -251,7 +272,9 @@ impl AppSessions {
                 session_id,
                 scrollback,
             } => self.pull_request_named(session_id, scrollback),
-            ManagerEvent::BranchPushed { session_id, branch } => self.branch_pushed(session_id, branch),
+            ManagerEvent::BranchPushed { session_id, branch } => {
+                self.branch_pushed(session_id, branch)
+            }
             ManagerEvent::PlanExit { session_id } => self.plan_exited(session_id),
             _ => {}
         }
@@ -267,7 +290,12 @@ impl AppSessions {
         self.report_with(stage, error, &[]);
     }
 
-    fn report_with(&self, stage: &'static str, error: &(dyn Error + 'static), detail_tags: FixedTags<'_>) {
+    fn report_with(
+        &self,
+        stage: &'static str,
+        error: &(dyn Error + 'static),
+        detail_tags: FixedTags<'_>,
+    ) {
         let tags = [("stage", stage)];
         self.parts
             .reports
@@ -276,7 +304,9 @@ impl AppSessions {
 
     /// The project a page names, or else the one that is open.
     fn project(&self, named: Option<&str>) -> Option<String> {
-        let project_id = named.map(str::to_owned).or_else(|| self.parts.repos.open.id());
+        let project_id = named
+            .map(str::to_owned)
+            .or_else(|| self.parts.repos.open.id());
         project_id.filter(|id| !id.is_empty())
     }
 
@@ -289,12 +319,16 @@ impl AppSessions {
 
 impl fmt::Debug for SessionParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SessionParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("SessionParts")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for AppSessions {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppSessions").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppSessions")
+            .finish_non_exhaustive()
     }
 }

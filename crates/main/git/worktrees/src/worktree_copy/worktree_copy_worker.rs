@@ -7,7 +7,9 @@ use kangentic_agent_common::Platform;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::copy_entries::{COPY_LIMITS, CopyEntriesRequest, CopyEntriesResult, CopyLimits, copy_entries};
+use super::copy_entries::{
+    COPY_LIMITS, CopyEntriesRequest, CopyEntriesResult, CopyLimits, copy_entries,
+};
 use crate::disk::WorktreeDisk;
 use crate::error::WorktreeError;
 
@@ -24,7 +26,11 @@ pub enum WorktreeCopyMessage {
 
 /// `WorktreeCopyAnswer`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum WorktreeCopyAnswer {
     /// It is done.
     Result {
@@ -109,7 +115,9 @@ mod tests {
         let copy = json!({ "type": "copy", "request": request });
         assert_eq!(
             answer(copy.clone()),
-            Some(json!({ "type": "result", "result": { "copied": 1, "unchanged": 0, "skippedLinks": 0 } }))
+            Some(
+                json!({ "type": "result", "result": { "copied": 1, "unchanged": 0, "skippedLinks": 0 } })
+            )
         );
         for unknown in [
             json!({ "type": "other", "request": request }),

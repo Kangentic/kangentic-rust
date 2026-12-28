@@ -32,14 +32,19 @@ fn moves() -> Moves {
         worktrees: worktrees_on(&disk),
         clock: Arc::new(TokioClock::new()),
     };
-    Moves { folder, disk, mover }
+    Moves {
+        folder,
+        disk,
+        mover,
+    }
 }
 
 impl Moves {
     /// Moves `old`, and gives the progress it told.
     async fn to(&self, name: &str) -> (Result<MovedBy, MoveError>, Vec<(u64, u64)>) {
         let mut told = Vec::new();
-        let hear = |progress: CopyProgress| told.push((progress.copied_entries, progress.total_entries));
+        let hear =
+            |progress: CopyProgress| told.push((progress.copied_entries, progress.total_entries));
         let (from, to) = (self.folder.at("old"), self.folder.at(name));
         let moved = self.mover.move_directory(&from, &to, hear).await;
         (moved, told)
@@ -98,7 +103,9 @@ async fn copies_to_another_disk_and_leaves_the_folder() {
         moves.folder.at("old/deep/x.txt"),
         (1_700_000_001_987_600_000, 1_700_000_000_123_400_000),
     );
-    SystemFiles.set_times(&from, times.0, Some(times.1)).unwrap();
+    SystemFiles
+        .set_times(&from, times.0, Some(times.1))
+        .unwrap();
     moves.disk.fail_always("rename", "old", "EXDEV");
     let (moved, told) = moves.to("made/first/new").await;
     assert_eq!(moved.unwrap(), MovedBy::Copy { total_entries: 3 });
@@ -133,8 +140,12 @@ async fn refuses_what_is_at_the_new_place() {
     moves.folder.write("there/kept.txt", "k");
     moves.folder.write("file", "f");
     let told = |code: &str, message: String| (code.to_owned(), message);
-    let exists = format!("Target already exists: cp returned EEXIST ({there} already exists) {there}");
-    assert_eq!(moves.refused("there").await, told("ERR_FS_CP_EEXIST", exists));
+    let exists =
+        format!("Target already exists: cp returned EEXIST ({there} already exists) {there}");
+    assert_eq!(
+        moves.refused("there").await,
+        told("ERR_FS_CP_EEXIST", exists)
+    );
     // Kept from the original: what was there is taken away all the same.
     assert!(!moves.folder.exists("there"));
     let over_file = format!(
@@ -188,7 +199,12 @@ async fn a_link_leads_to_the_old_place() {
         ),
         ("folder", "deep".to_owned(), LinkKind::Directory, "old/deep"),
         ("nowhere", "gone".to_owned(), LinkKind::File, "old/gone"),
-        ("elsewhere", moves.folder.at("other"), LinkKind::File, "other"),
+        (
+            "elsewhere",
+            moves.folder.at("other"),
+            LinkKind::File,
+            "other",
+        ),
     ];
     for (name, target, kind, _) in &links {
         let link = moves.folder.at(&format!("old/{name}"));
@@ -206,7 +222,9 @@ async fn a_link_leads_to_the_old_place() {
         assert_eq!(link, moves.folder.at(leads_to), "{name}");
     }
     assert_eq!(
-        SystemFiles.read(&moves.folder.at("new/folder/x.txt")).unwrap(),
+        SystemFiles
+            .read(&moves.folder.at("new/folder/x.txt"))
+            .unwrap(),
         b"x"
     );
 }

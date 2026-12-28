@@ -6,7 +6,9 @@ use kangentic_i18n::Locale;
 use kangentic_shared_domain::i18n::{app_locale, locale_native_name};
 use kangentic_shared_types::{AppLocale, ConfigPatch, OrUnknown};
 use kangentic_ui_stores::Subscription;
-use kangentic_ui_stores::toasts::{Callback as Click, NewToast, ToastAction, ToastActionIcon, ToastStay};
+use kangentic_ui_stores::toasts::{
+    Callback as Click, NewToast, ToastAction, ToastActionIcon, ToastStay,
+};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use serde_json::{Map, Value};
@@ -19,7 +21,10 @@ use crate::messages::GetLanguageInfo;
 
 /// The suggestion was answered, so no later start brings it back.
 fn mark_suggestion_answered(app: &ArtifactsApp) {
-    let answered = [("hasAnsweredLanguageSuggestion".to_owned(), Value::Bool(true))];
+    let answered = [(
+        "hasAnsweredLanguageSuggestion".to_owned(),
+        Value::Bool(true),
+    )];
     // A failure costs one more question at the next start.
     drop(
         app.configs
@@ -69,7 +74,8 @@ pub fn LanguageSuggestion() -> Element {
                 let Some(locale) = locale.filter(|_| !life.is_over()) else {
                     return;
                 };
-                let question = SUGGESTION_QUESTION.with([("language", locale_native_name(locale).into())]);
+                let question =
+                    SUGGESTION_QUESTION.with([("language", locale_native_name(locale).into())]);
                 let press = {
                     let (app, raised) = (app.clone(), raised.clone());
                     Click::new(move || {
@@ -91,7 +97,11 @@ pub fn LanguageSuggestion() -> Element {
                         }),
                         on_dismiss: Some(Click::new(move || mark_suggestion_answered(&dismissed))),
                     },
-                    ..NewToast::timed(ToastVariant::Info, question.in_language(locale), question.show())
+                    ..NewToast::timed(
+                        ToastVariant::Info,
+                        question.in_language(locale),
+                        question.show(),
+                    )
                 };
                 raised.replace(Some(app.toasts.add_toast(toast)));
             });

@@ -2,7 +2,9 @@
 
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{BoardProfile, Number, Swimlane, SwimlaneCreateInput, SwimlaneUpdateInput};
+use kangentic_shared_types::{
+    BoardProfile, Number, Swimlane, SwimlaneCreateInput, SwimlaneUpdateInput,
+};
 
 use super::Board;
 use super::structural_sharing::keep_if_same_json;
@@ -38,7 +40,11 @@ impl Board {
     }
 
     /// Saves the whole list of profiles, and says whether that worked. The user hears of it when it did not.
-    pub fn save_board_profiles(&self, profiles: Vec<BoardProfile>, project: InProject) -> Running<bool> {
+    pub fn save_board_profiles(
+        &self,
+        profiles: Vec<BoardProfile>,
+        project: InProject,
+    ) -> Running<bool> {
         let board = self.clone();
         self.start(async move {
             let project_id = board.project_id(project);
@@ -51,7 +57,11 @@ impl Board {
             if board.is_open(project_id) {
                 board.set(|state| state.board_profiles = Shared::new(profiles.clone()));
             }
-            match board.window().set_board_profiles(&profiles, project_id).await {
+            match board
+                .window()
+                .set_board_profiles(&profiles, project_id)
+                .await
+            {
                 Ok(()) => {
                     drop_kept_copy();
                     true
@@ -110,12 +120,19 @@ impl Board {
         })
     }
 
-    pub fn delete_swimlane(&self, swimlane_id: &str, project: InProject) -> Running<Result<(), CaughtError>> {
+    pub fn delete_swimlane(
+        &self,
+        swimlane_id: &str,
+        project: InProject,
+    ) -> Running<Result<(), CaughtError>> {
         let (board, swimlane_id) = (self.clone(), swimlane_id.to_owned());
         self.start(async move {
             let project_id = board.project_id(project);
             let project_id = project_id.as_deref();
-            board.window().delete_swimlane(&swimlane_id, project_id).await?;
+            board
+                .window()
+                .delete_swimlane(&swimlane_id, project_id)
+                .await?;
             if board.may_publish_columns(project_id) {
                 board.set(|state| {
                     state
@@ -144,7 +161,10 @@ impl Board {
                     state.swimlanes = Shared::new(placed.collect());
                 });
             }
-            let saved = board.window().reorder_swimlanes(&swimlane_ids, project_id).await;
+            let saved = board
+                .window()
+                .reorder_swimlanes(&swimlane_ids, project_id)
+                .await;
             let may_publish = board.may_publish_columns(project_id);
             if let Err(error) = saved {
                 if may_publish {

@@ -10,8 +10,8 @@ use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_shared_domain::agent::{base_model_label, parse_model_id};
 use kangentic_shared_types::{
-    AgentUsageBreakdown, CostSeriesModelSlice, CostSeriesPoint, EffortUsageBreakdown, ModelUsageBreakdown,
-    Number, SubagentUsageTotals, TokenSeriesPoint, UsageKpis, UsageTimePeriod,
+    AgentUsageBreakdown, CostSeriesModelSlice, CostSeriesPoint, EffortUsageBreakdown,
+    ModelUsageBreakdown, Number, SubagentUsageTotals, TokenSeriesPoint, UsageKpis, UsageTimePeriod,
 };
 use serde::{Deserialize, Serialize};
 
@@ -303,7 +303,10 @@ pub fn fold_cost_series(
 }
 
 /// The model's slice, which is new at the end when there is none.
-fn slice_of(slices: &mut Vec<CostSeriesModelSlice>, model_id: Option<String>) -> &mut CostSeriesModelSlice {
+fn slice_of(
+    slices: &mut Vec<CostSeriesModelSlice>,
+    model_id: Option<String>,
+) -> &mut CostSeriesModelSlice {
     let wanted = model_id.as_deref().unwrap_or_default();
     let index = slices
         .iter()
@@ -388,7 +391,8 @@ pub fn compute_kpis(
     activity_totals: ActivityTotals,
 ) -> UsageKpis {
     let turns = |of: fn(&GroupedTurnUsageRow) -> Number| groups.iter().map(of).sum::<Number>();
-    let subagents = |of: fn(&SubagentUsageTotals) -> Number| subagent_totals.iter().map(of).sum::<Number>();
+    let subagents =
+        |of: fn(&SubagentUsageTotals) -> Number| subagent_totals.iter().map(of).sum::<Number>();
     let cost_known = totals.cost_known_count > 0.0;
     let turn_input_tokens = turns(|group| group.input_tokens);
     let turn_output_tokens = turns(|group| group.output_tokens);

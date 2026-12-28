@@ -53,7 +53,8 @@ fn writes_a_lockfile_and_empties_the_screenshots() {
     let text = "{\n  \"pid\": 4242,\n  \"port\": 51234,\n  \"worktreePath\": \"/repo\",\n  \"projectRoot\": \"/repo\",\n  \"projectId\": \"proj-uuid-1\",\n  \"startedAt\": \"2026-11-05T12:34:56.789Z\",\n  \"kangenticVersion\": \"9.9.9\"\n}";
     let left = files.left();
     assert_eq!(
-        left.get("/repo/.kangentic/preview.lock").map(String::as_str),
+        left.get("/repo/.kangentic/preview.lock")
+            .map(String::as_str),
         Some(text)
     );
     assert_eq!(left.len(), 1);
@@ -140,7 +141,10 @@ fn previews(found: &[(&str, f64, u16)]) -> (Previews, Arc<Answering>) {
         "/project/.kangentic/worktrees/no-preview/a.txt".to_owned(),
         String::new(),
     );
-    files.insert("/project/.kangentic/worktrees/a-file".to_owned(), String::new());
+    files.insert(
+        "/project/.kangentic/worktrees/a-file".to_owned(),
+        String::new(),
+    );
     let processes = Arc::new(Living {
         own: vec![10],
         ..Living::default()
@@ -203,7 +207,10 @@ async fn lists_every_worktree_with_what_its_lockfile_says() {
             worktrees: ["/project", "/dead", "/none"].map(worktree).to_vec(),
         }])
         .await;
-    let statuses: Vec<_> = records.iter().map(|record| record.lockfile_status).collect();
+    let statuses: Vec<_> = records
+        .iter()
+        .map(|record| record.lockfile_status)
+        .collect();
     assert_eq!(
         statuses,
         [
@@ -253,7 +260,11 @@ async fn asks_a_real_server_for_its_info() {
     let ok = serve(OK, at_once).await;
     let no_json = serve("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi", at_once).await;
     let null = serve("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnull", at_once).await;
-    let missing = serve("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}", at_once).await;
+    let missing = serve(
+        "HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}",
+        at_once,
+    )
+    .await;
     let slow = serve(OK, Duration::from_secs(3)).await;
     let (mut previews, _) = previews(&[]);
     let servers = Arc::new(LocalPreviewServers::new().unwrap());

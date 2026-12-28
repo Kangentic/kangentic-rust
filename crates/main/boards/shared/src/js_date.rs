@@ -115,7 +115,9 @@ impl Iterator for Scanner<'_> {
         }
         if first >= 'A' {
             let mut word = first.to_string();
-            while let Some(letter) = characters.next_if(|letter| *letter >= 'A' && !is_space(*letter)) {
+            while let Some(letter) =
+                characters.next_if(|letter| *letter >= 'A' && !is_space(*letter))
+            {
                 word.push(letter);
             }
             return Some(Token::Word(word_of(&word)));
@@ -177,7 +179,8 @@ impl Time {
         }
         let is_midnight = hour == 24 && minute == 0 && second == 0 && millisecond == 0;
         let is_time = hour < 24 && minute < 60 && second < 60 && millisecond < 1000;
-        (is_midnight || is_time).then_some(((hour * 60 + minute) * 60 + second) * 1000 + millisecond)
+        (is_midnight || is_time)
+            .then_some(((hour * 60 + minute) * 60 + second) * 1000 + millisecond)
     }
 }
 
@@ -295,7 +298,9 @@ fn parse_legacy(text: &str, zone: &TimeZone) -> Option<i64> {
                     time.finish(value)?;
                     let may_follow = matches!(
                         tokens.peek(),
-                        None | Some(Token::Space | Token::Word(Word::Zulu) | Token::Symbol('+' | '-'))
+                        None | Some(
+                            Token::Space | Token::Word(Word::Zulu) | Token::Symbol('+' | '-')
+                        )
                     );
                     if !may_follow {
                         return None;
@@ -305,13 +310,19 @@ fn parse_legacy(text: &str, zone: &TimeZone) -> Option<i64> {
                     tokens.next_if_eq(&Token::Symbol('-'));
                 }
             }
-            Token::Word(Word::HalfDay(hours)) if !time.parts.is_empty() => time.half_day = Some(hours),
+            Token::Word(Word::HalfDay(hours)) if !time.parts.is_empty() => {
+                time.half_day = Some(hours)
+            }
             Token::Word(Word::Month(month)) => {
                 day.month = Some(month);
                 tokens.next_if_eq(&Token::Symbol('-'));
             }
             Token::Word(word @ (Word::Zone(_) | Word::Zulu)) if has_read_number => {
-                let hours = if let Word::Zone(hours) = word { hours } else { 0 };
+                let hours = if let Word::Zone(hours) = word {
+                    hours
+                } else {
+                    0
+                };
                 ahead = Ahead {
                     sign: Some(if hours < 0 { -1 } else { 1 }),
                     hour: Some(hours.abs()),

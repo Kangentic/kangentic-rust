@@ -8,7 +8,9 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{ErrorEvent, PromiseRejectionEvent, window};
 
-use super::crash::{Thrown, WindowError, WindowNow, unhandled_rejection, window_error, window_versions};
+use super::crash::{
+    Thrown, WindowError, WindowNow, unhandled_rejection, window_error, window_versions,
+};
 
 /// A member of an object. `undefined` for one that is not there or cannot be read. The getters of `js-sys` and
 /// `web-sys` throw where a member is not of its usual type, and a page can throw any value.
@@ -97,16 +99,19 @@ pub fn listen_for_uncaught(send: impl Fn(CrashRecord) + 'static) {
             send_error(window_error(&failed, &error, window_now()));
         }
     });
-    let on_rejection = Closure::<dyn Fn(PromiseRejectionEvent)>::new(move |event: PromiseRejectionEvent| {
-        // The original's listener fails on a reason that cannot be made text, and sends nothing.
-        if let Some(reason) = thrown(&event.reason()) {
-            send(unhandled_rejection(&reason, window_now()));
-        }
-    });
+    let on_rejection =
+        Closure::<dyn Fn(PromiseRejectionEvent)>::new(move |event: PromiseRejectionEvent| {
+            // The original's listener fails on a reason that cannot be made text, and sends nothing.
+            if let Some(reason) = thrown(&event.reason()) {
+                send(unhandled_rejection(&reason, window_now()));
+            }
+        });
     // Neither can fail on a window, and there is nobody to tell yet.
     let _ = window.add_event_listener_with_callback("error", on_error.as_ref().unchecked_ref());
-    let _ =
-        window.add_event_listener_with_callback("unhandledrejection", on_rejection.as_ref().unchecked_ref());
+    let _ = window.add_event_listener_with_callback(
+        "unhandledrejection",
+        on_rejection.as_ref().unchecked_ref(),
+    );
     on_error.forget();
     on_rejection.forget();
 }

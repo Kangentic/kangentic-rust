@@ -38,7 +38,9 @@ struct Script {
 mod serde_with_missing {
     use serde::{Deserialize, Deserializer};
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<f64>>, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        value: D,
+    ) -> Result<Option<Option<f64>>, D::Error> {
         Option::deserialize(value).map(Some)
     }
 }
@@ -152,7 +154,10 @@ impl Session {
             self.main.timers.clear(timer);
         }
         let quiet = settling.clone();
-        let timer = self.main.timers.after(settling.idle, move || quiet.finish());
+        let timer = self
+            .main
+            .timers
+            .after(settling.idle, move || quiet.finish());
         settling.idle_timer.set(Some(timer));
     }
 
@@ -162,11 +167,13 @@ impl Session {
             return self.run(action);
         }
         let (session, action) = (self.this.clone(), action.clone());
-        self.main.timers.after(Duration::from_millis(delay), move || {
-            if let Some(session) = session.upgrade() {
-                session.run(&action);
-            }
-        });
+        self.main
+            .timers
+            .after(Duration::from_millis(delay), move || {
+                if let Some(session) = session.upgrade() {
+                    session.run(&action);
+                }
+            });
     }
 }
 
@@ -230,7 +237,11 @@ impl SubmitSessions for Session {
         Box::new(OnDrop(move || drop(listeners.borrow_mut().remove(&number))))
     }
 
-    fn wait_for_output_settle(&self, _session_id: &str, settle: OutputSettle) -> LocalBoxFuture<'static, ()> {
+    fn wait_for_output_settle(
+        &self,
+        _session_id: &str,
+        settle: OutputSettle,
+    ) -> LocalBoxFuture<'static, ()> {
         let (done, settled) = oneshot::channel();
         let settling = Rc::new(Settling {
             idle: settle.idle,
@@ -238,7 +249,9 @@ impl SubmitSessions for Session {
             done: Cell::new(Some(done)),
         });
         self.settling.borrow_mut().push(settling.clone());
-        self.main.timers.after(settle.cap, move || settling.finish());
+        self.main
+            .timers
+            .after(settle.cap, move || settling.finish());
         Box::pin(async move { settled.await.unwrap() })
     }
 
@@ -269,8 +282,9 @@ impl PasteEngine for Engine {
         text: &'a str,
         options: Value,
     ) -> LocalBoxFuture<'a, Result<(), Caught>> {
-        self.0
-            .log(format_args!("paste and submit {session_id} {text} {options}"));
+        self.0.log(format_args!(
+            "paste and submit {session_id} {text} {options}"
+        ));
         let failure = self.0.script.write_fails.as_ref();
         let failure = failure.map(|(_, message)| Caught::named("Error", message));
         Box::pin(std::future::ready(failure.map_or(Ok(()), Err)))
@@ -282,14 +296,19 @@ impl PasteEngine for Engine {
         packets: &'a [String],
         options: Value,
     ) -> LocalBoxFuture<'a, Result<(), Caught>> {
-        self.0
-            .log(format_args!("paste {session_id} {} {options}", json!(packets)));
+        self.0.log(format_args!(
+            "paste {session_id} {} {options}",
+            json!(packets)
+        ));
         Box::pin(std::future::ready(Ok(())))
     }
 }
 
 /// Runs `body` on the clock until it ends. Gives its answer, and everything it logged.
-fn played<Running>(script: Script, body: impl FnOnce(TerminalSubmit<Engine>, Rc<Session>) -> Running) -> Value
+fn played<Running>(
+    script: Script,
+    body: impl FnOnce(TerminalSubmit<Engine>, Rc<Session>) -> Running,
+) -> Value
 where
     Running: Future<Output = Result<Value, Caught>> + 'static,
 {
@@ -386,7 +405,9 @@ fn verifier_of(session: &Rc<Session>) -> Option<CommandVerifier> {
             }
             match &fails {
                 Some(message) => Err(Caught::named("Error", message)),
-                None => Ok(shown_after.is_some_and(|after| main.timers.now_ms() >= sent_at + after)),
+                None => {
+                    Ok(shown_after.is_some_and(|after| main.timers.now_ms() >= sent_at + after))
+                }
             }
         })
     }))
@@ -416,7 +437,9 @@ fn commands_are_typed_as_in_the_original() {
                 source: options.source,
             };
             async move {
-                let result = submit.submit_keystrokes(SESSION, &commands, options).await?;
+                let result = submit
+                    .submit_keystrokes(SESSION, &commands, options)
+                    .await?;
                 Ok(json!(result))
             }
         });
@@ -431,7 +454,9 @@ fn a_message_is_pasted_as_in_the_original() {
         let origin = case.argument::<Option<TypedOrigin>>(1).unwrap_or_default();
         let story = played(case.argument(2), |submit, _| async move {
             let options = json!({ "bracketed": true, "source": "test" });
-            submit.submit_content(SESSION, &text, origin, options).await?;
+            submit
+                .submit_content(SESSION, &text, origin, options)
+                .await?;
             let packets = ["one".to_owned(), text];
             submit
                 .paste_content(SESSION, &packets, json!({ "source": "test" }))

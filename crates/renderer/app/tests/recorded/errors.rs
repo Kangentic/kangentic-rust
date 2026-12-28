@@ -89,7 +89,8 @@ fn error(name: &str, message: &str) -> CaughtError {
 fn starts(service: &Rc<Service>, is_on: bool, window: Window) -> bool {
     window.start.borrow_mut().error_reporting = is_on;
     let failures = RendererFailures::new(|| STACK_HERE.to_owned());
-    ErrorReporting::new(Rc::clone(service) as _).init_renderer_error_reporting(Rc::new(window), &failures);
+    ErrorReporting::new(Rc::clone(service) as _)
+        .init_renderer_error_reporting(Rc::new(window), &failures);
     let failure = error("RangeError", "Invalid time value");
     failures.report_renderer_failure("board", "load", &failure, Default::default())
 }
@@ -106,7 +107,8 @@ fn a_failure_reaches_the_service_only_when_reporting_is_on() {
         report["error"]["message"],
         "Handled board_load failure: RangeError"
     );
-    let tags = json!({ "source": "renderer", "area": "board", "op": "load", "error_name": "RangeError" });
+    let tags =
+        json!({ "source": "renderer", "area": "board", "op": "load", "error_name": "RangeError" });
     assert_eq!(report["tags"], tags);
     assert_eq!(
         report["fingerprint"],
@@ -141,7 +143,11 @@ fn the_window_sends_the_facts_beside_a_failure() {
 #[test]
 fn every_event_says_which_window_sent_it() {
     let service = Rc::new(Service::default());
-    let window = Rc::new(Window::new(&Value::Null, Some("changes-file".to_owned()), ""));
+    let window = Rc::new(Window::new(
+        &Value::Null,
+        Some("changes-file".to_owned()),
+        "",
+    ));
     window.start.borrow_mut().error_reporting = true;
     let failures = RendererFailures::new(String::new);
     ErrorReporting::new(Rc::clone(&service) as _)
@@ -171,7 +177,8 @@ fn a_caught_render_error_is_sent_without_its_text() {
         boundary: RendererErrorContextBoundary::Panel,
         panel: Some("agent monitor".to_owned()),
     };
-    let stack = "\n    at MonitorBody (file:///C:/Users/dev/index.js:12:345)\n    at div (<anonymous>)";
+    let stack =
+        "\n    at MonitorBody (file:///C:/Users/dev/index.js:12:345)\n    at div (<anonymous>)";
     reporting.report_caught_render_error(&failure, Some(&(&panel).into()), Some(stack), STACK_HERE);
     reporting.report_caught_render_error(&error("Error", "x"), None, None, STACK_HERE);
     let diff = BoundaryReportTags::DIFF;
@@ -261,7 +268,10 @@ fn a_viewers_error_goes_where_the_original_sent_it() {
                             serde_json::from_value(reader["snapshot"].clone()).unwrap();
                         Ok(snapshot)
                     };
-                    open.insert(text, errors.register_diff_viewer_snapshot_reader(Rc::new(read)));
+                    open.insert(
+                        text,
+                        errors.register_diff_viewer_snapshot_reader(Rc::new(read)),
+                    );
                 }
                 "close" => drop(open.remove(&text)),
                 "error" => hearing_errors(&log, || errors.handle(&error("Error", &text))),
@@ -348,7 +358,10 @@ fn a_comparison_ends_with_its_viewer() {
                 }
                 "read" => {
                     let read = read_attached_view_model(&*editor);
-                    viewer.log.borrow_mut().push(json!(["reads", read.is_some()]));
+                    viewer
+                        .log
+                        .borrow_mut()
+                        .push(json!(["reads", read.is_some()]));
                     if let Some(read) = read {
                         read.dispose();
                     }

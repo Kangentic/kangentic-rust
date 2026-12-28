@@ -299,7 +299,8 @@ impl ViewPath {
         };
         let gone = time * self.length;
         let cosh_start = cosh(start);
-        let part = from_width / (RHO_2 * distance) * (cosh_start * tanh(RHO * gone + start) - sinh(start));
+        let part =
+            from_width / (RHO_2 * distance) * (cosh_start * tanh(RHO * gone + start) - sinh(start));
         [
             from_x + part * self.delta_x,
             from_y + part * self.delta_y,
@@ -469,7 +470,8 @@ pub fn closest_handle<'a>(
             y: card.rect.y,
         };
         for handle in card.handles {
-            if handle.handle_type == HandleType::Source && (card.key, handle.id.as_deref()) == from {
+            if handle.handle_type == HandleType::Source && (card.key, handle.id.as_deref()) == from
+            {
                 continue;
             }
             let center = handle.center(place);

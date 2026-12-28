@@ -11,7 +11,9 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{OrUnknown, Session, Swimlane, SwimlaneRole, TaskUpdateInput, WorkflowSummary};
+use kangentic_shared_types::{
+    OrUnknown, Session, Swimlane, SwimlaneRole, TaskUpdateInput, WorkflowSummary,
+};
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
 use kangentic_ui_kit::link::Core;
@@ -21,16 +23,22 @@ use kangentic_ui_stores::pop_out::PopOuts;
 use kangentic_ui_stores::projects::{OpenProjectOutcome, Projects};
 use kangentic_ui_stores::sessions::{DetailOptions, SessionReplica};
 use kangentic_ui_stores::ssh::SshHosts;
-use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast, ToastAction, ToastStay, Toasts};
+use kangentic_ui_stores::toasts::{
+    Callback as ToastCallback, NewToast, ToastAction, ToastStay, Toasts,
+};
 use kangentic_ui_stores::workflows::Workflows;
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::window::{ToastVariant, Window};
 use kangentic_ui_stores_board::{Board, Running, Sessions, start};
-use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, ToastVariant as HelperVariant};
+use kangentic_ui_utils_board::open::{
+    PersistentToastInput, TimedToastInput, ToastVariant as HelperVariant,
+};
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::open::{IpcErrorTexts, OpeningToast, OpeningToasts};
-use kangentic_ui_utils_text::open_task_from_notification::{TaskWindows, open_task_from_notification};
+use kangentic_ui_utils_text::open_task_from_notification::{
+    TaskWindows, open_task_from_notification,
+};
 use kangentic_ui_utils_text::session_toggle::TaskSessions;
 use kangentic_ui_utils_text::task_automations::TaskAutomationWrites;
 use kangentic_ui_utils_text::workflow_refusal::{TaskSessionNow, WorkflowStores};
@@ -113,7 +121,10 @@ impl BoardPage {
     }
 
     /// Asks the core at once. Drop what comes back when no answer is needed.
-    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    pub fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.window.spawn(rest), message)
     }
 
@@ -129,7 +140,8 @@ impl BoardPage {
             initial_edit,
             ..DetailOptions::default()
         };
-        self.session_replica.set_detail_task_id(Some(task_id), options);
+        self.session_replica
+            .set_detail_task_id(Some(task_id), options);
     }
 
     /// `openTaskFromNotification`
@@ -232,7 +244,8 @@ impl TaskWindows for BoardPage {
 
     fn set_pending_open_task_id(&self, task_id: Option<&str>) {
         let task_id = task_id.map(str::to_owned);
-        self.sessions.set(|state| state.pending_open_task_id = task_id);
+        self.sessions
+            .set(|state| state.pending_open_task_id = task_id);
     }
 
     fn open_project(&self, project_id: &str) -> LocalBoxFuture<'static, bool> {
@@ -280,7 +293,10 @@ impl WorkflowStores for BoardPage {
     }
 
     fn show_links(&self, task_id: &str, home_project_id: &str, workflow_id: &str) {
-        drop(self.workflows.show_links(task_id, home_project_id, workflow_id));
+        drop(
+            self.workflows
+                .show_links(task_id, home_project_id, workflow_id),
+        );
     }
 }
 
@@ -306,7 +322,9 @@ impl TaskSessions for BoardPage {
         task_id: &str,
         project_id: Option<&str>,
     ) -> LocalBoxFuture<'static, Result<Option<Session>, CaughtError>> {
-        let resumed = self.session_replica.resume_session(task_id, None, project_id);
+        let resumed = self
+            .session_replica
+            .resume_session(task_id, None, project_id);
         Box::pin(async move { Ok(resumed.await?.map(|session| (*session).clone())) })
     }
 }

@@ -145,7 +145,8 @@ pub async fn read_boards(
     sleep(SETTLE).await;
     let frames = main.evaluate(READ_FRAMES_SCRIPT).await?;
     let frames = frames.as_array().filter(|frames| frames.len() == expected);
-    let Some(frames) = frames.and_then(|frames| frames.iter().map(laid_out).collect::<Option<Vec<_>>>())
+    let Some(frames) =
+        frames.and_then(|frames| frames.iter().map(laid_out).collect::<Option<Vec<_>>>())
     else {
         return Ok(None);
     };

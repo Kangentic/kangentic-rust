@@ -13,13 +13,20 @@ use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_window_manager::bridge::use_detail_ownership_sync::{
     DetailOwnership, use_detail_ownership_sync,
 };
-use kangentic_ui_window_manager::store::monitor_anchor::{monitor_detail_anchor, parse_monitor_anchor};
+use kangentic_ui_window_manager::store::monitor_anchor::{
+    monitor_detail_anchor, parse_monitor_anchor,
+};
 use kangentic_ui_window_manager::{OpenWindow, WindowContentKind, WindowsApp, use_windows_app};
 
 use crate::app::{WorkflowsApp, use_workflows_app};
 
 /// Asks for a task's window. The main process answers with which window of the app shows it.
-pub fn request_workflows_detail(app: &WorkflowsApp, project_id: &str, task_id: &str, initial_edit: bool) {
+pub fn request_workflows_detail(
+    app: &WorkflowsApp,
+    project_id: &str,
+    task_id: &str,
+    initial_edit: bool,
+) {
     let anchor = monitor_detail_anchor(project_id, task_id);
     if initial_edit {
         app.pending_edits().borrow_mut().insert(anchor.clone());
@@ -103,12 +110,13 @@ fn follow(app: &WorkflowsApp, windows: &WindowsApp) -> Subscription {
 pub fn use_workflows_detail_ownership() {
     let app = use_workflows_app();
     let windows = use_windows_app();
-    let ownership = DetailOwnership::new(app.windows.clone(), TaskDetailHost::Workflows, |anchor| {
-        parse_monitor_anchor(anchor).map(|detail| OwnedDetail {
-            project_id: detail.project_id.to_owned(),
-            task_id: detail.task_id.to_owned(),
-        })
-    });
+    let ownership =
+        DetailOwnership::new(app.windows.clone(), TaskDetailHost::Workflows, |anchor| {
+            parse_monitor_anchor(anchor).map(|detail| OwnedDetail {
+                project_id: detail.project_id.to_owned(),
+                task_id: detail.task_id.to_owned(),
+            })
+        });
     let hears = windows.clone();
     use_effect_with((), move |()| Some(follow(&app, &hears)));
     use_detail_ownership_sync(&windows, ownership);

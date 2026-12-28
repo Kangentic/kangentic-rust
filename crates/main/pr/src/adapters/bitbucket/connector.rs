@@ -5,22 +5,24 @@ use std::sync::{Arc, LazyLock};
 use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_boards_bitbucket::{BitbucketClient, BitbucketCredential, connected_by_host, http_error_of};
+use kangentic_boards_bitbucket::{
+    BitbucketClient, BitbucketCredential, connected_by_host, http_error_of,
+};
 use kangentic_boards_shared::error::{BoardError, DefectKind};
 use kangentic_boards_shared::shared::unclassified_defect::PrReadProvider;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::strip_ansi_control_codes;
 use kangentic_shared_types::{
-    Number, PRCheck, PRCheckStatus, PRChecks, PRCreateBlock, PRCreateBlockKind, PRHead, PRMergeReadiness,
-    PRState,
+    Number, PRCheck, PRCheckStatus, PRChecks, PRCreateBlock, PRCreateBlockKind, PRHead,
+    PRMergeReadiness, PRState,
 };
 use serde_json::{Value, json};
 
 use super::remote::{BitbucketFlavor, BitbucketRemote};
 use crate::adapters::number_of;
 use crate::adapters::site::{
-    Place, Provider, Site, SiteConnectorParts, filled_in, host_of, id_after, needed, number_in, present,
-    text_in,
+    Place, Provider, Site, SiteConnectorParts, filled_in, host_of, id_after, needed, number_in,
+    present, text_in,
 };
 use crate::shared::base_history::drop_candidates_sharing_base_history;
 use crate::shared::ci_log_tail::{strip_log_timestamp, tail_raw_log};
@@ -76,7 +78,9 @@ fn branch_of(reference: &Value) -> String {
         let id = reference["id"].as_str().unwrap_or_default();
         id.strip_prefix("refs/heads/").unwrap_or(id)
     };
-    filled_in(&reference["displayId"]).unwrap_or_else(id).to_owned()
+    filled_in(&reference["displayId"])
+        .unwrap_or_else(id)
+        .to_owned()
 }
 
 /// The key of the project and the name of the repository, in Data Center's answer.
@@ -181,13 +185,19 @@ impl View {
         Some(PRHead {
             sha: Some(sha),
             branch: Some(self.head_ref_name.clone()).filter(|branch| !branch.is_empty()),
-            repository: fork_repository_of(Some(self.is_cross_repository), self.head_repository.as_deref()),
+            repository: fork_repository_of(
+                Some(self.is_cross_repository),
+                self.head_repository.as_deref(),
+            ),
             maintainer_can_push: None,
         })
     }
 
     /// `toResolvedPR`
-    fn resolved(&self, merge_readiness: Option<PRMergeReadiness>) -> Result<ResolvedPr, BoardError> {
+    fn resolved(
+        &self,
+        merge_readiness: Option<PRMergeReadiness>,
+    ) -> Result<ResolvedPr, BoardError> {
         Ok(ResolvedPr {
             url: needed(self.url.clone(), "address")?,
             number: needed(self.number, "number")?,
@@ -244,7 +254,10 @@ fn fold_cloud(is_draft: bool, checks: Option<&[Value]>, statuses: &[Value]) -> P
     if stops_by("git_mergeability_check") {
         return PRMergeReadiness::Conflicting;
     }
-    let states: Vec<String> = statuses.iter().map(|status| upper(&status["state"])).collect();
+    let states: Vec<String> = statuses
+        .iter()
+        .map(|status| upper(&status["state"]))
+        .collect();
     let has_failed = states
         .iter()
         .any(|state| matches!(state.as_str(), "FAILED" | "STOPPED"));
@@ -262,7 +275,9 @@ fn fold_cloud(is_draft: bool, checks: Option<&[Value]>, statuses: &[Value]) -> P
         PRMergeReadiness::Unknown
     } else if states.iter().any(|state| state == "INPROGRESS") {
         PRMergeReadiness::Running
-    } else if stops_by("merge_queue_check") || (states.is_empty() && stops_by("standard_merge_check")) {
+    } else if stops_by("merge_queue_check")
+        || (states.is_empty() && stops_by("standard_merge_check"))
+    {
         PRMergeReadiness::Queued
     } else {
         PRMergeReadiness::Blocked
@@ -491,12 +506,18 @@ impl BitbucketConnector {
             credential.saved_at
         );
         let named = format!("repository {}/{}", remote.owner, remote.repo);
-        self.site.ensure_visible(key, &named, &session.host, read).await?;
+        self.site
+            .ensure_visible(key, &named, &session.host, read)
+            .await?;
         Ok(session)
     }
 
     /// `pullRequest`. `None` when the repository has none with this number.
-    async fn pull_request(&self, session: &Session<'_>, number: Number) -> Result<Option<View>, BoardError> {
+    async fn pull_request(
+        &self,
+        session: &Session<'_>,
+        number: Number,
+    ) -> Result<Option<View>, BoardError> {
         let route = session.pull_request_route(number);
         match session.client.request(&route, &[]).await {
             Ok(answer) if answer.data["id"].is_number() => session.view(&answer.data).map(Some),
@@ -516,7 +537,9 @@ impl BitbucketConnector {
         let route = format!("{}/mergeability/checks", session.pull_request_route(number));
         let checks = match session.client.paginate(&route, &[], None).await {
             Ok(checks) => Some(checks),
-            Err(error) if http_error_of(&error).is_some_and(|refusal| refusal.status >= 500) => None,
+            Err(error) if http_error_of(&error).is_some_and(|refusal| refusal.status >= 500) => {
+                None
+            }
             Err(error) => return Err(error),
         };
         let statuses = session.statuses(number).await?;
@@ -683,7 +706,11 @@ impl BitbucketConnector {
         Ok(best.map(|best| best.resolved(None)).transpose()?)
     }
 
-    async fn read_checks(&self, session: &Session<'_>, number: Number) -> Result<Option<PRChecks>, PrError> {
+    async fn read_checks(
+        &self,
+        session: &Session<'_>,
+        number: Number,
+    ) -> Result<Option<PRChecks>, PrError> {
         let Some(view) = self.pull_request(session, number).await? else {
             return Ok(None);
         };
@@ -703,11 +730,18 @@ impl BitbucketConnector {
     }
 
     /// The builds of a commit. A server without that service has none.
-    async fn data_center_builds(&self, session: &Session<'_>, sha: &str) -> Result<Vec<Value>, BoardError> {
+    async fn data_center_builds(
+        &self,
+        session: &Session<'_>,
+        sha: &str,
+    ) -> Result<Vec<Value>, BoardError> {
         if sha.is_empty() {
             return Ok(Vec::new());
         }
-        let path = format!("/rest/build-status/1.0/commits/{}", js::encode_uri_component(sha));
+        let path = format!(
+            "/rest/build-status/1.0/commits/{}",
+            js::encode_uri_component(sha)
+        );
         let query = [("limit", "100".to_owned())];
         let mut data = match session.client.request_on_site(&path, &query).await {
             Ok(answer) => answer.data,
@@ -717,7 +751,9 @@ impl BitbucketConnector {
         let Some(Value::Array(builds)) = data.get_mut("values").map(Value::take) else {
             return Ok(Vec::new());
         };
-        builds.iter().try_for_each(|build| present(build).map(drop))?;
+        builds
+            .iter()
+            .try_for_each(|build| present(build).map(drop))?;
         Ok(builds)
     }
 
@@ -736,7 +772,11 @@ impl BitbucketConnector {
         let Some(uuid) = pipeline["uuid"].as_str() else {
             return Ok(None);
         };
-        let route = format!("{}/pipelines/{}", session.route, js::encode_uri_component(uuid));
+        let route = format!(
+            "{}/pipelines/{}",
+            session.route,
+            js::encode_uri_component(uuid)
+        );
         let steps = session
             .client
             .paginate(&format!("{route}/steps"), &[], None)
@@ -755,7 +795,11 @@ impl BitbucketConnector {
         Ok(raw.map(|raw| tail_raw_log(&raw, strip_log_timestamp, max_units)))
     }
 
-    async fn create(&self, session: &Session<'_>, input: &PrCreateInput) -> Result<PrCreated, PrError> {
+    async fn create(
+        &self,
+        session: &Session<'_>,
+        input: &PrCreateInput,
+    ) -> Result<PrCreated, PrError> {
         let is_cloud = session.client.is_cloud();
         let body = if is_cloud {
             json!({
@@ -776,7 +820,10 @@ impl BitbucketConnector {
                 "draft": input.draft,
             })
         };
-        let created = session.client.send(&session.pull_requests_route(), &body).await;
+        let created = session
+            .client
+            .send(&session.pull_requests_route(), &body)
+            .await;
         let created = created.map_err(|error| self.site.create_error(error))?;
         let created = present(&created)?;
         let number = created["id"].as_f64().map(Number::new).ok_or_else(|| {
@@ -812,11 +859,14 @@ impl PrConnector for BitbucketConnector {
     }
 
     fn commit_web_url(&self, remote_urls: &[String], sha: &str) -> Option<String> {
-        BitbucketRemote::first_of(remote_urls, &self.sites()).map(|remote| remote.commit_web_url(sha))
+        BitbucketRemote::first_of(remote_urls, &self.sites())
+            .map(|remote| remote.commit_web_url(sha))
     }
 
     fn matches_command(&self, command_detail: &str) -> bool {
-        COMMANDS.iter().any(|pattern| pattern.is_match(command_detail))
+        COMMANDS
+            .iter()
+            .any(|pattern| pattern.is_match(command_detail))
     }
 
     fn extract(&self, scrollback: &str) -> Option<DetectedPr> {
@@ -841,7 +891,8 @@ impl PrConnector for BitbucketConnector {
             };
             let find = async |credential: BitbucketCredential| {
                 let session = self.open(&credential, &remote).await?;
-                self.find_for_branch(&session, branch_name, base_branch).await
+                self.find_for_branch(&session, branch_name, base_branch)
+                    .await
             };
             let place = place_of(&remote)?;
             self.site
@@ -886,10 +937,12 @@ impl PrConnector for BitbucketConnector {
         options: PrResolveOptions,
     ) -> Supported<'call, Option<ResolvedPr>> {
         Some(Box::pin(async move {
-            let Some((remote, number)) = BitbucketRemote::of_pull_request(url, &self.sites()) else {
+            let Some((remote, number)) = BitbucketRemote::of_pull_request(url, &self.sites())
+            else {
                 return Ok(None);
             };
-            self.find_by_number(&remote, "pr_url", number, options).await
+            self.find_by_number(&remote, "pr_url", number, options)
+                .await
         }))
     }
 
@@ -929,7 +982,9 @@ impl PrConnector for BitbucketConnector {
                 let session = self.open(&credential, &remote).await?;
                 self.read_checks(&session, pr_number).await
             };
-            self.site.ask(&place_of(&remote)?, "pr_checks", None, read).await
+            self.site
+                .ask(&place_of(&remote)?, "pr_checks", None, read)
+                .await
         }))
     }
 
@@ -945,14 +1000,17 @@ impl PrConnector for BitbucketConnector {
                 return Ok(None);
             };
             let remote = self.primary_remote_for(repo_cwd).await;
-            let Some(remote) = remote.filter(|remote| remote.flavor == BitbucketFlavor::Cloud) else {
+            let Some(remote) = remote.filter(|remote| remote.flavor == BitbucketFlavor::Cloud)
+            else {
                 return Ok(None);
             };
             let read = async |credential: BitbucketCredential| {
                 let session = self.open(&credential, &remote).await?;
                 self.read_log(&session, build_number, max_units).await
             };
-            self.site.ask(&place_of(&remote)?, "pr_log", None, read).await
+            self.site
+                .ask(&place_of(&remote)?, "pr_log", None, read)
+                .await
         }))
     }
 
@@ -962,12 +1020,12 @@ impl PrConnector for BitbucketConnector {
         input: &'call PrCreateInput,
     ) -> Supported<'call, PrCreated> {
         Some(Box::pin(async move {
-            let remote = self
-                .primary_remote_for(repo_cwd)
-                .await
-                .ok_or_else(|| PrError::Unavailable("This repository has no Bitbucket remote.".to_owned()))?;
+            let remote = self.primary_remote_for(repo_cwd).await.ok_or_else(|| {
+                PrError::Unavailable("This repository has no Bitbucket remote.".to_owned())
+            })?;
             let create = async |credential: BitbucketCredential| {
-                self.create(&self.session(&credential, &remote)?, input).await
+                self.create(&self.session(&credential, &remote)?, input)
+                    .await
             };
             self.site
                 .ask(&place_of(&remote)?, "pr_create", None, create)
@@ -985,7 +1043,9 @@ impl PrConnector for BitbucketConnector {
                 return Ok(None);
             };
             let site = &self.site;
-            let account = site.account_for(&remote.web_url(), Some(&remote.host_name)).await;
+            let account = site
+                .account_for(&remote.web_url(), Some(&remote.host_name))
+                .await;
             let is_usable = account.is_some_and(|account| !site.was_refused(&account));
             Ok((!is_usable).then(|| PRCreateBlock {
                 kind: PRCreateBlockKind::SignInMissing,
@@ -994,7 +1054,10 @@ impl PrConnector for BitbucketConnector {
         }))
     }
 
-    fn sign_in_missing_for<'call>(&'call self, pr_url: &'call str) -> Supported<'call, Option<String>> {
+    fn sign_in_missing_for<'call>(
+        &'call self,
+        pr_url: &'call str,
+    ) -> Supported<'call, Option<String>> {
         Some(Box::pin(async move {
             Ok(self.site.sign_in_missing_for(pr_url).await)
         }))

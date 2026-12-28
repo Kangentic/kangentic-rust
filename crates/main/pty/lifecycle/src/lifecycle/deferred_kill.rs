@@ -153,7 +153,9 @@ impl DeferredKillRegistry {
         let listing = Duration::from_millis(AWAITING_EXIT_LISTING_MS);
         awaiting.expiry = Some(self.timers.after(listing, move || {
             if let Some(this) = this.upgrade() {
-                this.awaiting_exit.borrow_mut().shift_remove(&parked.session_id);
+                this.awaiting_exit
+                    .borrow_mut()
+                    .shift_remove(&parked.session_id);
             }
         }));
     }
@@ -258,7 +260,11 @@ mod tests {
     fn a_session_is_as_young_as_in_the_original() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "young-session") {
             let started_at: String = case.argument(0);
-            case.assert_returns(&is_young_session(&started_at, case.argument(1), case.argument(2)));
+            case.assert_returns(&is_young_session(
+                &started_at,
+                case.argument(1),
+                case.argument(2),
+            ));
         }
     }
 
@@ -292,7 +298,8 @@ mod tests {
                         });
                         let dispose = |index| {
                             let log = log.clone();
-                            Box::new(move || log.push(format!("dispose {number}.{index}"))) as PtyDisposable
+                            Box::new(move || log.push(format!("dispose {number}.{index}")))
+                                as PtyDisposable
                         };
                         registry.schedule(DeferredKill {
                             session_id,
@@ -320,7 +327,9 @@ mod tests {
                 };
                 let (size, pids) = (registry.len(), registry.pending_pids());
                 assert_eq!(registry.is_empty(), size == 0);
-                story.push(json!({ "answer": answer, "calls": log.take(), "size": size, "pids": pids }));
+                story.push(
+                    json!({ "answer": answer, "calls": log.take(), "size": size, "pids": pids }),
+                );
             }
             case.assert_returns(&story);
         }

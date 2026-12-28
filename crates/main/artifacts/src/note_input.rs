@@ -29,7 +29,9 @@ fn short(value: Option<&Value>, units: usize) -> Option<String> {
 /// `original`, or the number of a version. `None` for anything else.
 pub(crate) fn checked_version(value: Option<&Value>) -> Option<ViewerVersionRef> {
     if value?.as_str() == Some("original") {
-        return Some(ViewerVersionRef::Original(ViewerVersionRefOriginal::Original));
+        return Some(ViewerVersionRef::Original(
+            ViewerVersionRefOriginal::Original,
+        ));
     }
     let version = number(value).filter(|version| *version >= 1.0)?;
     Some(ViewerVersionRef::Number(floored(version)))
@@ -59,8 +61,13 @@ fn checked_board_size(value: Option<&Value>) -> Option<ArtifactBoardSize> {
 
 fn checked_note(note: &Value) -> Option<ArtifactNoteInput> {
     let field = |name| note.get(name);
-    let text = field("text")?.as_str().filter(|text| !trim(text).is_empty())?;
-    let shapes = field("drawn").and_then(Value::as_array).into_iter().flatten();
+    let text = field("text")?
+        .as_str()
+        .filter(|text| !trim(text).is_empty())?;
+    let shapes = field("drawn")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten();
     let drawn: Vec<_> = shapes
         .take(VIEWER_MAX_STROKES)
         .filter_map(|shape| checked_rect(Some(shape)))
@@ -69,7 +76,9 @@ fn checked_note(note: &Value) -> Option<ArtifactNoteInput> {
     Some(ArtifactNoteInput {
         number: floored(number(field("number"))?),
         text: cut(text, MAX_NOTE_CHARACTERS).into_owned(),
-        board: number(field("board")).filter(|board| *board >= 0.0).map(floored),
+        board: number(field("board"))
+            .filter(|board| *board >= 0.0)
+            .map(floored),
         board_title: short(field("boardTitle"), 200),
         selector: short(field("selector"), 300),
         element_text: short(field("elementText"), 120),

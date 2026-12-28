@@ -81,7 +81,9 @@ fn head_of(folder: &str) -> String {
 #[tokio::test]
 async fn makes_a_worktree_on_a_branch_named_after_the_task() {
     let project = Project::new().await;
-    project.repository.write(".claude/commands/deploy.md", "deploy");
+    project
+        .repository
+        .write(".claude/commands/deploy.md", "deploy");
     project.repository.write(".claude/settings.json", "{}");
     project.repository.commit("settings");
     let head = head_of(&project.repository.path());
@@ -331,7 +333,8 @@ async fn cuts_from_origin_unless_the_local_base_is_ahead() {
     let project = Project::of(origin.clone_here()).await;
     let newest = origin.commit_file("on origin");
     let outcomes = Mutex::new(Vec::new());
-    let on_fetch_outcome = |outcome: &FetchIfStaleOutcome| outcomes.lock().unwrap().push(outcome.clone());
+    let on_fetch_outcome =
+        |outcome: &FetchIfStaleOutcome| outcomes.lock().unwrap().push(outcome.clone());
     let options = CreationOptions {
         on_fetch_outcome: Some(&on_fetch_outcome),
         ..CreationOptions::default()
@@ -406,7 +409,8 @@ async fn checks_out_while_origin_is_asked_and_moves_to_what_it_brings() {
     origin_waits_until(&clone, &format!("[ -e {TREE}/first.txt ]"));
     let project = Project::of(clone).await;
     let outcomes = Mutex::new(Vec::new());
-    let on_fetch_outcome = |outcome: &FetchIfStaleOutcome| outcomes.lock().unwrap().push(outcome.clone());
+    let on_fetch_outcome =
+        |outcome: &FetchIfStaleOutcome| outcomes.lock().unwrap().push(outcome.clone());
     let options = CreationOptions {
         on_fetch_outcome: Some(&on_fetch_outcome),
         ..CreationOptions::default()
@@ -464,7 +468,8 @@ async fn wait_for(is_so: impl Fn() -> bool) {
 }
 
 /// A line of a hook, after which nobody clears the folder.
-const MARKS_FOR_ANOTHER: &str = "echo another-task > \"$(git rev-parse --absolute-git-dir)/kangentic-task\"";
+const MARKS_FOR_ANOTHER: &str =
+    "echo another-task > \"$(git rev-parse --absolute-git-dir)/kangentic-task\"";
 
 fn write_hook(repository: &Repository, script: &str) {
     let hook = ".git/hooks/post-checkout";
@@ -472,7 +477,8 @@ fn write_hook(repository: &Repository, script: &str) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(repository.at(hook), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(repository.at(hook), std::fs::Permissions::from_mode(0o755))
+            .unwrap();
     }
 }
 
@@ -519,11 +525,17 @@ async fn a_worktree_that_cannot_be_made_again_leaves_the_branch_at_the_right_com
     let clone = origin.clone_here();
     origin.write("first.txt", "newer");
     origin.commit("newer");
-    write_hook(&clone, &format!("echo hooked > first.txt; {MARKS_FOR_ANOTHER}"));
+    write_hook(
+        &clone,
+        &format!("echo hooked > first.txt; {MARKS_FOR_ANOTHER}"),
+    );
     origin_waits_until(&clone, &format!("[ -e {TREE}/first.txt ]"));
     let project = Project::of(clone).await;
     let error = project.ensure(&task(5)).await.unwrap_err();
-    assert!(crate::remote_worktree::is_worktree_not_ours(&error), "{error}");
+    assert!(
+        crate::remote_worktree::is_worktree_not_ours(&error),
+        "{error}"
+    );
     let tip = project.repository.git(&["rev-parse", BRANCH]);
     assert_eq!(tip.trim(), head_of(&origin.path()));
 }
@@ -651,7 +663,9 @@ async fn an_abort_ends_a_creation_before_git_makes_anything() {
 #[tokio::test]
 async fn clears_its_own_leftover_while_it_holds_the_path() {
     let project = Project::new().await;
-    project.repository.write(&format!("{TREE}/left.txt"), "left");
+    project
+        .repository
+        .write(&format!("{TREE}/left.txt"), "left");
     let told = Arc::new(Mutex::new(0));
     let count = Arc::clone(&told);
     project
@@ -679,7 +693,11 @@ async fn a_folder_marked_for_another_task_is_never_cleared() {
     let project = Project::new().await;
     project.create(&task(5)).await;
     let git_folder = git_in(&project.tree(), &["rev-parse", "--absolute-git-dir"]);
-    std::fs::write(format!("{}/kangentic-task", git_folder.trim()), "another-task\n").unwrap();
+    std::fs::write(
+        format!("{}/kangentic-task", git_folder.trim()),
+        "another-task\n",
+    )
+    .unwrap();
     std::fs::write(format!("{}/work.txt", project.tree()), "work").unwrap();
     let mut other = task(5);
     other.title = "Another".to_owned();
@@ -746,7 +764,10 @@ async fn an_empty_folder_that_stays_is_used() {
     let husk = Husk::new().await;
     husk.create().await.unwrap();
     let asked = husk.remote.asked();
-    let add = asked.iter().find(|line| line.contains("worktree add")).unwrap();
+    let add = asked
+        .iter()
+        .find(|line| line.contains("worktree add"))
+        .unwrap();
     assert!(add.contains("worktree add --force"), "{add}");
     let report = &husk.fake.reports.all()[0];
     assert!(
@@ -807,15 +828,27 @@ async fn names_what_the_user_can_fix_when_git_refuses() {
     assert!(matches!(error, WorktreeError::UserState(_)), "{error}");
 
     let worktrees = &project.fake.worktrees;
-    let refusal =
-        |stderr: &str| GitError::from(GitCommandError::new("", stderr, 128, &["worktree", "add"], None));
+    let refusal = |stderr: &str| {
+        GitError::from(GitCommandError::new(
+            "",
+            stderr,
+            128,
+            &["worktree", "add"],
+            None,
+        ))
+    };
     let plain = worktrees.with_path_length_cause(refusal("fatal: no space"), "5");
     assert!(matches!(plain, WorktreeError::Git(_)));
     if Platform::current().is_windows() {
         let long = format!("C:\\dev\\{}", "x".repeat(200));
-        let error = worktrees.with_path_length_cause(refusal("error: a.txt: Filename too long"), &long);
+        let error =
+            worktrees.with_path_length_cause(refusal("error: a.txt: Filename too long"), &long);
         assert!(matches!(error, WorktreeError::UserState(_)));
-        assert!(error.to_string().starts_with("error: a.txt: Filename too long "));
+        assert!(
+            error
+                .to_string()
+                .starts_with("error: a.txt: Filename too long ")
+        );
     }
 }
 
@@ -825,8 +858,9 @@ async fn a_folder_for_worktrees_that_cannot_be_made_says_so() {
     project.disk.fail_always("mkdir", "worktrees", "EPERM");
     let error = project.ensure(&task(5)).await.unwrap_err();
     let folder = project.repository.at(".kangentic/worktrees");
-    let start =
-        format!("Cannot create worktrees directory at {folder}: EPERM: operation not permitted, mkdir");
+    let start = format!(
+        "Cannot create worktrees directory at {folder}: EPERM: operation not permitted, mkdir"
+    );
     assert!(error.to_string().starts_with(&start), "{error}");
     let caught = crate::error::caught(&error);
     assert_eq!(caught.facts().error.name.as_deref(), Some("Error"));
@@ -883,8 +917,14 @@ async fn as_many_checkout_workers_as_the_computer_has_and_the_user_wins() {
             .unwrap();
         parallel_checkout_config(&git, threads).await
     };
-    assert_eq!(workers(Said::Refuses, 4).await, ["-c", "checkout.workers=4"]);
-    assert_eq!(workers(Said::Refuses, 32).await, ["-c", "checkout.workers=8"]);
+    assert_eq!(
+        workers(Said::Refuses, 4).await,
+        ["-c", "checkout.workers=4"]
+    );
+    assert_eq!(
+        workers(Said::Refuses, 32).await,
+        ["-c", "checkout.workers=8"]
+    );
     assert!(workers(Said::Refuses, 1).await.is_empty());
     assert!(workers(Said::Prints("2\n".to_owned()), 8).await.is_empty());
 }
@@ -907,7 +947,10 @@ async fn a_checkout_that_cannot_note_its_base_goes_on() {
         .unwrap();
     let notes = commands(&remote, "config --worktree").len();
     assert_eq!(
-        (notes, commands(&remote, "config kangentic.baseBranch").len()),
+        (
+            notes,
+            commands(&remote, "config kangentic.baseBranch").len()
+        ),
         (1, 1)
     );
     let reports = fake.reports.all();
@@ -958,7 +1001,10 @@ async fn a_spare_has_no_branch_until_a_task_takes_it() {
     assert_ne!(start, newer);
     assert_eq!(head_of(&spare), newer);
     assert!(project.manager.local_branch_exists("mine").await);
-    assert_eq!(git_in(&spare, &["config", "kangentic.baseBranch"]).trim(), "main");
+    assert_eq!(
+        git_in(&spare, &["config", "kangentic.baseBranch"]).trim(),
+        "main"
+    );
 }
 
 fn setup(init_script: &str) -> WorktreeSetup {
@@ -1015,7 +1061,11 @@ async fn copies_then_links_then_runs_the_script() {
         .set_up_worktree(&tree, &unlinked, options)
         .await
         .unwrap();
-    assert!(!project.repository.exists(".kangentic/worktrees/6/node_modules"));
+    assert!(
+        !project
+            .repository
+            .exists(".kangentic/worktrees/6/node_modules")
+    );
     assert_eq!(phases.lock().unwrap().len(), 1);
 }
 
@@ -1038,7 +1088,10 @@ async fn a_script_that_fails_fails_the_setup_and_says_how_it_ended() {
     let WorktreeError::SetupScript(error) = error else {
         panic!("{error}");
     };
-    assert_eq!((error.end.exit_code, error.end.timed_out), (Some(3), Some(false)));
+    assert_eq!(
+        (error.end.exit_code, error.end.timed_out),
+        (Some(3), Some(false))
+    );
 
     let refused = "echo fatal: 'main' is already used by worktree at 'x' 1>&2 && exit 1";
     let error = run(refused, None).await.unwrap_err();
@@ -1099,7 +1152,9 @@ async fn an_abort_ends_the_setup_where_it_is() {
 async fn only_a_list_with_a_folder_or_a_pattern_goes_to_the_worker() {
     let project = Project::new().await;
     project.repository.write(".env", "secret");
-    project.repository.write(".claude/commands/deploy.md", "deploy");
+    project
+        .repository
+        .write(".claude/commands/deploy.md", "deploy");
     project.repository.write("odd[1].txt", "odd");
     project.repository.write("shared/file.txt", "shared");
     let needs = async |entries: &[&str]| {
@@ -1124,8 +1179,12 @@ async fn only_a_list_with_a_folder_or_a_pattern_goes_to_the_worker() {
 async fn renames_a_branch_after_its_title() {
     let project = Project::new().await;
     project.repository.git(&["branch", BRANCH]);
-    let rename =
-        async |old: &str, title: &str| project.manager.rename_branch("aaaa1111-0000", old, title).await;
+    let rename = async |old: &str, title: &str| {
+        project
+            .manager
+            .rename_branch("aaaa1111-0000", old, title)
+            .await
+    };
     assert_eq!(rename(BRANCH, "Fix the login").await, None);
     assert_eq!(
         rename(BRANCH, "New title").await.as_deref(),
@@ -1151,7 +1210,11 @@ async fn renames_a_branch_after_its_title() {
 #[tokio::test]
 async fn removes_a_branch_and_with_care_only_one_that_loses_nothing() {
     let project = Project::new().await;
-    let branches = || project.repository.git(&["branch", "--format=%(refname:short)"]);
+    let branches = || {
+        project
+            .repository
+            .git(&["branch", "--format=%(refname:short)"])
+    };
     project.repository.git(&["branch", "plain"]);
     project.repository.git(&["checkout", "-q", "-b", "worked"]);
     project.repository.commit_file("work");
@@ -1229,9 +1292,17 @@ async fn lists_origins_branches_then_the_ones_a_person_made_here() {
 
     // One that went on origin goes here too, and without a network the known ones do.
     origin.git(&["branch", "-D", "develop"]);
-    assert_eq!(project.manager.list_remote_branches().await.unwrap().len(), 2);
-    project.repository.git(&["remote", "set-url", "origin", "gone"]);
-    assert_eq!(project.manager.list_remote_branches().await.unwrap().len(), 2);
+    assert_eq!(
+        project.manager.list_remote_branches().await.unwrap().len(),
+        2
+    );
+    project
+        .repository
+        .git(&["remote", "set-url", "origin", "gone"]);
+    assert_eq!(
+        project.manager.list_remote_branches().await.unwrap().len(),
+        2
+    );
 }
 
 #[tokio::test]
@@ -1286,12 +1357,17 @@ async fn lists_the_worktrees_and_finds_the_one_with_a_branch() {
     };
     let paths = manager.list_worktrees().await.unwrap();
     assert!(
-        paths.len() == 2 && same(&paths[0], &project.repository.path()) && same(&paths[1], &project.tree())
+        paths.len() == 2
+            && same(&paths[0], &project.repository.path())
+            && same(&paths[1], &project.tree())
     );
     let holder = manager.find_worktree_holding_branch(BRANCH).await.unwrap();
     assert!(same(&holder.unwrap(), &project.tree()));
     assert_eq!(
-        manager.find_worktree_holding_branch("nowhere").await.unwrap(),
+        manager
+            .find_worktree_holding_branch("nowhere")
+            .await
+            .unwrap(),
         None
     );
     std::fs::remove_dir_all(project.tree()).unwrap();
@@ -1321,7 +1397,10 @@ async fn links_the_folders_of_the_setup_and_copies_none_of_them() {
     assert!(folder.file_type().is_symlink());
     assert!(project.repository.exists(&format!("{TREE}/.env")));
     let copied = project.disk.calls("copyfile");
-    assert!(!copied.iter().any(|path| path.ends_with("big.bin")), "{copied:?}");
+    assert!(
+        !copied.iter().any(|path| path.ends_with("big.bin")),
+        "{copied:?}"
+    );
 }
 
 #[tokio::test]
@@ -1357,7 +1436,12 @@ async fn a_prune_that_fails_before_a_worktree_is_made_again_ends_nothing() {
         .create_worktree(&again, "main", None, CreationOptions::default())
         .await;
     let asked = remote.asked();
-    let place = |command: &str| asked.iter().position(|line| line.contains(command)).unwrap();
+    let place = |command: &str| {
+        asked
+            .iter()
+            .position(|line| line.contains(command))
+            .unwrap()
+    };
     assert!(place("worktree prune") < place("worktree add"), "{asked:?}");
 }
 
@@ -1365,7 +1449,9 @@ async fn a_prune_that_fails_before_a_worktree_is_made_again_ends_nothing() {
 async fn a_branch_whose_commits_a_tag_or_origin_keeps_loses_nothing() {
     let project = Project::new().await;
     let work_on = |branch: &str| {
-        project.repository.git(&["checkout", "-q", "-b", branch, "main"]);
+        project
+            .repository
+            .git(&["checkout", "-q", "-b", branch, "main"]);
         let commit = project.repository.commit_file(branch);
         project.repository.git(&["checkout", "-q", "main"]);
         commit
@@ -1387,7 +1473,10 @@ async fn a_branch_whose_commits_a_tag_or_origin_keeps_loses_nothing() {
     for (branch, is_removed) in [("tagged", true), ("pushed", true), ("half", false)] {
         let removed = project.manager.remove_branch_if_nothing_lost(branch).await;
         assert_eq!(removed, is_removed, "{branch}");
-        assert_eq!(project.manager.local_branch_exists(branch).await, !is_removed);
+        assert_eq!(
+            project.manager.local_branch_exists(branch).await,
+            !is_removed
+        );
     }
 }
 
@@ -1407,9 +1496,13 @@ async fn a_fetch_that_brings_no_branch_of_origin_leaves_the_start_that_was_check
         verified_start_point: Some("develop"),
         ..CreationOptions::default()
     };
-    let start = project.manager.resolve_creation_start_point("develop", options);
+    let start = project
+        .manager
+        .resolve_creation_start_point("develop", options);
     assert_eq!(start.await.unwrap(), "develop");
-    let refs = project.repository.git(&["for-each-ref", "--format=%(refname)"]);
+    let refs = project
+        .repository
+        .git(&["for-each-ref", "--format=%(refname)"]);
     assert!(!refs.contains("origin/develop"), "{refs}");
 }
 

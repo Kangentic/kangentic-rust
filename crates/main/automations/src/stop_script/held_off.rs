@@ -29,7 +29,9 @@ const fn stays_held_off(result: ParkedStopResult) -> bool {
 
 impl HeldOffStops {
     pub(crate) fn add(&self, target: ParkedStopTarget) {
-        self.targets.borrow_mut().insert(target.task_id.clone(), target);
+        self.targets
+            .borrow_mut()
+            .insert(target.task_id.clone(), target);
     }
 
     /// `onTick`. The attempts go one after the other, and never twice at once.

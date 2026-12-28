@@ -15,13 +15,15 @@ use kangentic_db_repositories::{AutomationRunRepository, FailureLog};
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
-    ActivityReason, BoardProfile, ColumnAutomation, Project, Session, SpawnSessionInput, StoredCliTarget,
-    Swimlane, WorkflowCompletedEvent, WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan,
+    ActivityReason, BoardProfile, ColumnAutomation, Project, Session, SpawnSessionInput,
+    StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowReopenNoticeEvent,
+    WorkflowStalledEvent, WorkflowStepPlan,
 };
 use rusqlite::Connection;
 
 use crate::agent_app::{
-    Accounts, AgentAdapters, Background, Folders, Hosts, LaunchRules, McpServer, Messages, Settings, Spending,
+    Accounts, AgentAdapters, Background, Folders, Hosts, LaunchRules, McpServer, Messages,
+    Settings, Spending,
 };
 use crate::engine_app::{ColumnLimits, EngineCore, EventLoop, Fetches, TaskStarts};
 use crate::error::Result;
@@ -196,7 +198,8 @@ pub trait Databases {
     ///
     /// # Errors
     /// When the database is there and does not open, or `read` fails.
-    fn peek(&self, project_id: &str, read: &mut dyn FnMut(&Connection) -> Result<()>) -> Result<()>;
+    fn peek(&self, project_id: &str, read: &mut dyn FnMut(&Connection) -> Result<()>)
+    -> Result<()>;
 }
 
 /// `sessionManager`, as far as workflows ask it. Whoever has it tells the workflows what the sessions of their

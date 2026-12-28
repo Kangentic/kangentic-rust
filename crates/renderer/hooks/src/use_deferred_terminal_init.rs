@@ -50,7 +50,8 @@ impl<Pane: SizedElement> Waiting<Pane> {
                 waiting.take_turn();
             }
         });
-        self.turn.replace(Some(Subscription::new(move || drop(turn))));
+        self.turn
+            .replace(Some(Subscription::new(move || drop(turn))));
     }
 
     fn take_turn(&self) {

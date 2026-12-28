@@ -123,7 +123,8 @@ impl Files for MemoryDisk {
     }
 
     fn is_executable(&self, path: &str) -> bool {
-        self.stat(path).is_ok_and(|stat| stat.kind == EntryKind::File)
+        self.stat(path)
+            .is_ok_and(|stat| stat.kind == EntryKind::File)
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
@@ -210,7 +211,10 @@ impl Files for MemoryDisk {
 impl SessionFiles for MemoryDisk {
     fn read_at(&self, path: &str, from: u64, length: u64) -> io::Result<Vec<u8>> {
         let contents = Files::read(self, path)?;
-        let (from, length) = (usize::try_from(from).unwrap(), usize::try_from(length).unwrap());
+        let (from, length) = (
+            usize::try_from(from).unwrap(),
+            usize::try_from(length).unwrap(),
+        );
         let mut read: Vec<u8> = contents.into_iter().skip(from).take(length).collect();
         read.resize(length, 0);
         Ok(read)

@@ -14,7 +14,8 @@ use kangentic_git_core::git_spawn::GitSpawnOptions;
 use kangentic_git_worktrees::git_queue::{GitLockOptions, GitQueueClearedError, GitWaitProgress};
 use kangentic_git_worktrees::spare_worktree::{SpareClaim, SpareProjectHooks, SpareWorktreePool};
 use kangentic_git_worktrees::worktree_manager::{
-    CreationOptions, EnsureWorktreeResult, WorktreeGitConfig, WorktreeManager, WorktreeSetup, WorktreeSkip,
+    CreationOptions, EnsureWorktreeResult, WorktreeGitConfig, WorktreeManager, WorktreeSetup,
+    WorktreeSkip,
 };
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_shared_types::Task;
@@ -23,8 +24,8 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::outside::{
-    BranchPlace, Creation, EarlyStart, Held, LockRequest, OnProgress, ProjectWorktrees, SpareClaims,
-    SpareRequest, TakenSpare, TaskWorktrees, Told, Work, place_one_by_one,
+    BranchPlace, Creation, EarlyStart, Held, LockRequest, OnProgress, ProjectWorktrees,
+    SpareClaims, SpareRequest, TakenSpare, TaskWorktrees, Told, Work, place_one_by_one,
 };
 
 /// How long the count of the commits between a branch and its base may take.
@@ -52,10 +53,14 @@ impl Told {
     }
 
     /// Runs `work`, and tells here what it tells on its own thread.
-    async fn while_told<Answer>(&self, work: impl AsyncFnOnce(CreationOptions<'_>) -> Answer) -> Answer {
+    async fn while_told<Answer>(
+        &self,
+        work: impl AsyncFnOnce(CreationOptions<'_>) -> Answer,
+    ) -> Answer {
         let (sender, messages) = unbounded_channel();
         let progress = |phase: &str| send(&sender, Telling::Progress(phase.to_owned()));
-        let fetched = |outcome: &FetchIfStaleOutcome| send(&sender, Telling::Fetch(outcome.clone()));
+        let fetched =
+            |outcome: &FetchIfStaleOutcome| send(&sender, Telling::Fetch(outcome.clone()));
         let options = CreationOptions {
             on_progress: Some(&progress),
             signal: self.signal.as_ref(),
@@ -115,8 +120,16 @@ impl TaskWorktrees for Worktrees {
         })
     }
 
-    fn register_background_setup(&self, worktree_path: &str, controller: CancellationToken) -> Held {
-        Box::new(Self::register_background_setup(self, worktree_path, controller))
+    fn register_background_setup(
+        &self,
+        worktree_path: &str,
+        controller: CancellationToken,
+    ) -> Held {
+        Box::new(Self::register_background_setup(
+            self,
+            worktree_path,
+            controller,
+        ))
     }
 
     fn avoid_folder_of_another_task<'a>(
@@ -172,13 +185,15 @@ impl TaskWorktrees for Worktrees {
         let (start, started) = oneshot::channel::<()>();
         let (end, ended) = oneshot::channel::<()>();
         // The job runs whether or not its answer is waited for, and its place in line is taken now.
-        drop(self.with_git_lock(project_path, options, move || async move {
-            if start.send(()).is_ok() {
-                // An answer that is dropped ends it too.
-                let _ = ended.await;
-            }
-            Ok::<(), WorktreeError>(())
-        }));
+        drop(
+            self.with_git_lock(project_path, options, move || async move {
+                if start.send(()).is_ok() {
+                    // An answer that is dropped ends it too.
+                    let _ = ended.await;
+                }
+                Ok::<(), WorktreeError>(())
+            }),
+        );
         let hear = move |progress| {
             if let Some(on_wait_progress) = &on_wait_progress {
                 on_wait_progress(progress);
@@ -201,7 +216,11 @@ impl TaskWorktrees for Worktrees {
         Box::pin(self.git().has_commits(project_path))
     }
 
-    fn classify_base_ref<'a>(&'a self, project_path: &'a str, base: &'a str) -> LocalBoxFuture<'a, BaseRef> {
+    fn classify_base_ref<'a>(
+        &'a self,
+        project_path: &'a str,
+        base: &'a str,
+    ) -> LocalBoxFuture<'a, BaseRef> {
         Box::pin(self.git().classify_base_ref(project_path, base))
     }
 
@@ -229,7 +248,8 @@ impl TaskWorktrees for Worktrees {
             }
             let on_origin = format!("origin/{branch}");
             let refs = Self::git(self).ref_reader(project_path);
-            refs.read_ahead(vec![branch.to_owned(), on_origin.clone()]).await;
+            refs.read_ahead(vec![branch.to_owned(), on_origin.clone()])
+                .await;
             if refs.id_of(branch).await.is_some() {
                 BranchPlace::Here
             } else if refs.id_of(&on_origin).await.is_some() {
@@ -258,7 +278,10 @@ impl TaskWorktrees for Worktrees {
             local_sha: Some(local_sha),
             remote_sha: None,
         };
-        Box::pin(self.git().preferred_branch_start_point(project_path, name, known))
+        Box::pin(
+            self.git()
+                .preferred_branch_start_point(project_path, name, known),
+        )
     }
 
     fn git<'a>(&'a self, project_path: &'a str, args: &'a [&'a str]) -> Work<'a, String> {
@@ -308,7 +331,12 @@ impl ProjectWorktrees for WorktreeManager {
         })
     }
 
-    fn set_up<'a>(&'a self, worktree_path: &'a str, setup: &'a WorktreeSetup, told: Told) -> Work<'a, ()> {
+    fn set_up<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        setup: &'a WorktreeSetup,
+        told: Told,
+    ) -> Work<'a, ()> {
         Box::pin(async move {
             told.while_told(async |options: CreationOptions<'_>| {
                 self.set_up_worktree(worktree_path, setup, options).await

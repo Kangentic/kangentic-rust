@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use kangentic_browser_cdp::{
-    CommandError, CpuSpeedLimit, DevTools, EventListener, FocusedFrame, FrameOptions, FrameReply, Host,
-    HostGapMark, Machine, Page, PageEvent, Reply, ShotFolder, Subscription, Surface, WindowState,
+    CommandError, CpuSpeedLimit, DevTools, EventListener, FocusedFrame, FrameOptions, FrameReply,
+    Host, HostGapMark, Machine, Page, PageEvent, Reply, ShotFolder, Subscription, Surface,
+    WindowState,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -259,7 +260,9 @@ impl DevTools for FakePage {
             return Box::pin(std::future::pending());
         }
         // The page's own time runs from the command, not from the moment somebody waits for the answer.
-        let ready = rule.after_ms.map(|after| sleep(Duration::from_millis(after)));
+        let ready = rule
+            .after_ms
+            .map(|after| sleep(Duration::from_millis(after)));
         Box::pin(async move {
             if let Some(ready) = ready {
                 ready.await;
@@ -317,7 +320,11 @@ impl Surface for FakeHost {
 impl Host for FakeHost {
     fn focused_frame(&self) -> Result<Option<FocusedFrame>, CommandError> {
         Ok(Some(FocusedFrame {
-            path: vec![if self.0.lock().host_has_keyboard { 1 } else { 2 }],
+            path: vec![if self.0.lock().host_has_keyboard {
+                1
+            } else {
+                2
+            }],
             host_main_frame: 1,
         }))
     }

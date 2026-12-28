@@ -17,7 +17,9 @@ use async_trait::async_trait;
 use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, OptionFuture, join_all};
 use kangentic_agent_launch::board_prompts::TaskSendTarget;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SentSessionMessageRepository;
 use kangentic_design_serve::join_design_lines;
@@ -27,8 +29,8 @@ use kangentic_shared_content::artifacts::local_artifacts::{MAX_MESSAGE_IMAGES, l
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{
     ArtifactNoteInput, ArtifactNoteSender, ArtifactSendInputKind, ArtifactSendResult,
-    ArtifactSendResultOutcome, BoardPromptSendResultOutcome, LocalArtifact, LocalArtifactOriginalKind,
-    Number, OrUnknown, Project, ValueLocation, ViewerVersionRef,
+    ArtifactSendResultOutcome, BoardPromptSendResultOutcome, LocalArtifact,
+    LocalArtifactOriginalKind, Number, OrUnknown, Project, ValueLocation, ViewerVersionRef,
 };
 use serde_json::Value;
 
@@ -44,8 +46,8 @@ use crate::messages::{
 use crate::note_input::{checked_notes, checked_version};
 use crate::originals::brought::from_base64;
 use crate::outside::{
-    AgentPaste, AgentTerminals, DeliveredFile, HeldFor, HeldMessages, Machine, PastedImages, ServeLines,
-    SessionFile, SessionFileTarget, SessionFiles, TaskAgents, in_project, paste_failed,
+    AgentPaste, AgentTerminals, DeliveredFile, HeldFor, HeldMessages, Machine, PastedImages,
+    ServeLines, SessionFile, SessionFileTarget, SessionFiles, TaskAgents, in_project, paste_failed,
 };
 use crate::service::LocalArtifacts;
 use crate::store::{Content, LocalArtifactStore};
@@ -138,7 +140,10 @@ impl CheckedSend {
 }
 
 /// `checkedImages(value)`: only a file that the app saved as a pasted image is ever read and sent.
-fn checked_images(value: Option<&Value>, pasted: &dyn PastedImages) -> (Vec<CheckedImage>, Vec<Number>) {
+fn checked_images(
+    value: Option<&Value>,
+    pasted: &dyn PastedImages,
+) -> (Vec<CheckedImage>, Vec<Number>) {
     let (mut images, mut refused_images) = (Vec::new(), Vec::new());
     for image in value.and_then(Value::as_array).into_iter().flatten() {
         let Some(number) = image.get("number").and_then(Value::as_f64) else {
@@ -146,7 +151,8 @@ fn checked_images(value: Option<&Value>, pasted: &dyn PastedImages) -> (Vec<Chec
         };
         let number = Number::new(number.floor());
         let path = image.get("path").and_then(Value::as_str);
-        match path.filter(|path| images.len() < MAX_MESSAGE_IMAGES && pasted.is_pasted_image(path)) {
+        match path.filter(|path| images.len() < MAX_MESSAGE_IMAGES && pasted.is_pasted_image(path))
+        {
             Some(path) => images.push(CheckedImage {
                 number,
                 path: path.to_owned(),
@@ -180,7 +186,9 @@ fn checked_send(input: &Value, pasted: &dyn PastedImages) -> Result<CheckedSend>
         notes,
         images,
         refused_images,
-        capture: capture.filter(|capture| !capture.is_empty()).map(str::to_owned),
+        capture: capture
+            .filter(|capture| !capture.is_empty())
+            .map(str::to_owned),
     })
 }
 
@@ -287,7 +295,10 @@ impl ArtifactDeliveries {
         }
         match self.task_agent_target(&send.task_id).await? {
             TaskSendTarget::Paste { session_id } => send.paste(session_id, None).await,
-            TaskSendTarget::Hold { session_id, outcome } => send.hold(session_id, outcome).await,
+            TaskSendTarget::Hold {
+                session_id,
+                outcome,
+            } => send.hold(session_id, outcome).await,
         }
     }
 
@@ -366,7 +377,12 @@ impl Sending<'_> {
     }
 
     /// `messageFor(..)`
-    fn message(&self, capture: Option<&str>, images: &[MessageImage], about: &MessageBrief<'_>) -> String {
+    fn message(
+        &self,
+        capture: Option<&str>,
+        images: &[MessageImage],
+        about: &MessageBrief<'_>,
+    ) -> String {
         let input = OwnersInput {
             notes: &self.input.notes,
             capture,
@@ -383,8 +399,9 @@ impl Sending<'_> {
     /// `originalBoardCount(..)`: how many boards the Original of an Edit lists.
     async fn original_boards(&self) -> usize {
         let original = self.artifact.original.as_ref();
-        let is_canvas = original
-            .is_some_and(|original| original.kind == OrUnknown::Known(LocalArtifactOriginalKind::Claude));
+        let is_canvas = original.is_some_and(|original| {
+            original.kind == OrUnknown::Known(LocalArtifactOriginalKind::Claude)
+        });
         if self.input.kind != ArtifactSendInputKind::Edit || !is_canvas {
             return 0;
         }
@@ -411,7 +428,11 @@ impl Sending<'_> {
     /// `keepingPrompt(..)`: delivers with the notes kept as the prompt of the next version. They are written first,
     /// because an agent may save before the send is over, and are taken back when it fails.
     async fn keeping_prompt<T>(&self, delivery: impl Future<Output = Result<T>>) -> Result<T> {
-        let notes = self.input.notes.iter().map(|note| trim(&note.text).to_owned());
+        let notes = self
+            .input
+            .notes
+            .iter()
+            .map(|note| trim(&note.text).to_owned());
         let notes: Vec<String> = notes.collect();
         let (task_id, artifact_id) = (&self.task_id, &self.input.artifact_id);
         if notes.is_empty() {
@@ -582,8 +603,8 @@ impl Sending<'_> {
                 .iter()
                 .any(|version| version.number == *number)
         };
-        let version =
-            version.filter(|number| self.input.kind == ArtifactSendInputKind::Notes && is_kept(number));
+        let version = version
+            .filter(|number| self.input.kind == ArtifactSendInputKind::Notes && is_kept(number));
         let Some(version) = version else {
             return Ok(NotedVersion::default());
         };
@@ -632,13 +653,15 @@ impl Sending<'_> {
             });
         }
         let conversation = guide_conversation_of(&*parts.sessions, &*parts.agents, &session_id);
-        let guide = parts
-            .guides
-            .delivery(&self.project_id, Some(&session_id), &guide, &conversation);
+        let guide =
+            parts
+                .guides
+                .delivery(&self.project_id, Some(&session_id), &guide, &conversation);
         let is_design_agent = drawing_folder.is_some();
         // All of them read the project's files, on its host for a remote one, so they go together. Only a Design
         // agent has a served build.
-        let serve_line = is_design_agent.then(|| parts.serves.line(Some(&self.project_path), &self.task_id));
+        let serve_line =
+            is_design_agent.then(|| parts.serves.line(Some(&self.project_path), &self.task_id));
         let (noted, kit_line, serve_line) = tokio::join!(
             self.noted_version(),
             parts.artifacts.design_kit_line(Some(&self.project_path)),
@@ -686,7 +709,8 @@ impl Sending<'_> {
             text,
             source: "artifact-notes",
             // An Edit with no notes is the app's own text. So is a relay, which the task's agent sent.
-            is_from_person: !self.is_relayed() && (!self.input.notes.is_empty() || !files.images.is_empty()),
+            is_from_person: !self.is_relayed()
+                && (!self.input.notes.is_empty() || !files.images.is_empty()),
             on_entered: Some(Box::new(move || answers.note_landed(&landed))),
         };
         let pasting = parts.terminals.paste(paste);
@@ -719,7 +743,10 @@ impl DesignDeliveries for ArtifactDeliveries {
     }
 
     async fn kit_line(&self, project_path: &str) -> Option<String> {
-        self.parts.artifacts.design_kit_line(Some(project_path)).await
+        self.parts
+            .artifacts
+            .design_kit_line(Some(project_path))
+            .await
     }
 
     async fn serve_line(&self, project_path: &str, task_id: &str) -> Option<String> {
@@ -733,7 +760,9 @@ impl DesignDeliveries for ArtifactDeliveries {
     ) -> Result<Vec<WireframeBoard>, ArtifactError> {
         let artifacts = &self.parts.artifacts;
         let store = artifacts.store(&artifacts.place_of(project))?;
-        Ok(wireframe_boards_of(&newest_canvas_boards(&store, task_id).await?))
+        Ok(wireframe_boards_of(
+            &newest_canvas_boards(&store, task_id).await?,
+        ))
     }
 
     fn brief_message(&self, message: &str, about: &BriefAbout<'_>) -> String {

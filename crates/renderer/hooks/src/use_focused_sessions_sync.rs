@@ -25,7 +25,9 @@ use kangentic_ui_stores_board::sessions::{
     transient_key,
 };
 use kangentic_ui_utils_board::Registration;
-use kangentic_ui_utils_board::focused_sessions::{FocusedSessionsInput, derive_focused_session_ids};
+use kangentic_ui_utils_board::focused_sessions::{
+    FocusedSessionsInput, derive_focused_session_ids,
+};
 use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_text::parked_terminals::ParkedTerminals;
 use kangentic_ui_utils_text::terminal_visibility::{
@@ -84,7 +86,13 @@ impl PartialEq for BoardWindow {
     fn eq(&self, other: &Self) -> bool {
         fn key(BoardWindow(window): &BoardWindow) -> (&str, &str, WindowKind, WindowState, i32) {
             let session_id = window.session_id.as_deref().unwrap_or_default();
-            (&window.id, session_id, window.kind, window.state, window.z_index)
+            (
+                &window.id,
+                session_id,
+                window.kind,
+                window.state,
+                window.z_index,
+            )
         }
         key(self) == key(other)
     }
@@ -142,7 +150,12 @@ impl TerminalsOnScreen {
             ),
             workflow_agent_session_id: agent_pane.filter(|_| is_workflows_page_open),
             shell_pane_session_ids: mounted_shell_pane_ids(&sessions),
-            board_windows: page.window.board_windows().into_iter().map(BoardWindow).collect(),
+            board_windows: page
+                .window
+                .board_windows()
+                .into_iter()
+                .map(BoardWindow)
+                .collect(),
             command_windows: page
                 .window
                 .command_windows()
@@ -154,15 +167,16 @@ impl TerminalsOnScreen {
     }
 
     fn windows(&self, sessions: &SessionState) -> Vec<TerminalVisibilityWindow> {
-        let window = |order: usize, window: &TerminalWindow, layer, session_id| TerminalVisibilityWindow {
-            window_id: window.id.clone(),
-            session_id,
-            has_terminal: window.kind != WindowKind::Conversation,
-            is_maximized: window.state == WindowState::Maximized,
-            z_index: window.z_index,
-            order_index: i32::try_from(order).unwrap_or(i32::MAX),
-            layer,
-        };
+        let window =
+            |order: usize, window: &TerminalWindow, layer, session_id| TerminalVisibilityWindow {
+                window_id: window.id.clone(),
+                session_id,
+                has_terminal: window.kind != WindowKind::Conversation,
+                is_maximized: window.state == WindowState::Maximized,
+                z_index: window.z_index,
+                order_index: i32::try_from(order).unwrap_or(i32::MAX),
+                layer,
+            };
         // A task's window keeps the session it was opened with. The terminal goes by the one that runs now.
         let of_task = |task_id: &str| {
             let session = find_session_for_task(&sessions.sessions, task_id);
@@ -180,7 +194,10 @@ impl TerminalsOnScreen {
                 window(order, managed, TerminalLayer::Board, session_id)
             });
         // A panel that is closed has no terminals in the page.
-        let command = self.project_id.iter().filter(|_| self.is_command_bar_visible);
+        let command = self
+            .project_id
+            .iter()
+            .filter(|_| self.is_command_bar_visible);
         let command = command.flat_map(|project_id| {
             self.command_windows
                 .iter()
@@ -262,7 +279,13 @@ impl FocusedSessions {
                     .and_then(|session| session.shell_for.as_ref()?.as_ref());
                 matches!(owner, Some(ShellPaneOwner::Task { .. }))
             };
-            parked.extend(screen.shell_pane_session_ids.iter().filter(is_of_task).cloned());
+            parked.extend(
+                screen
+                    .shell_pane_session_ids
+                    .iter()
+                    .filter(is_of_task)
+                    .cloned(),
+            );
         }
 
         // The order counts. A terminal that comes back into view measures itself at once, and a character of the
@@ -304,7 +327,10 @@ pub fn use_focused_sessions_sync(panel_shows_terminal: bool) {
     let follows = page.clone();
     let screen = use_followed(
         move |changed| {
-            fn each<S: kangentic_ui_stores::State>(store: &Store<S>, changed: &Rc<dyn Fn()>) -> Subscription {
+            fn each<S: kangentic_ui_stores::State>(
+                store: &Store<S>,
+                changed: &Rc<dyn Fn()>,
+            ) -> Subscription {
                 let changed = Rc::clone(changed);
                 store.subscribe(move |_, _| changed())
             }

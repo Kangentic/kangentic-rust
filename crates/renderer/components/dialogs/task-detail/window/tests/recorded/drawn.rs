@@ -3,7 +3,9 @@
 use std::any::Any;
 use std::rc::Rc;
 
-use dioxus::core::{AttributeValue, DynamicNode, ElementId, TemplateAttribute, TemplateNode, VNode};
+use dioxus::core::{
+    AttributeValue, DynamicNode, ElementId, TemplateAttribute, TemplateNode, VNode,
+};
 use dioxus::prelude::*;
 use dioxus_html::{
     PlatformEventData, SerializedAnimationData, SerializedDragData, SerializedFormData,
@@ -111,7 +113,10 @@ impl Page {
                 DynamicNode::Placeholder(_) => {}
             },
             TemplateNode::Element {
-                tag, attrs, children, ..
+                tag,
+                attrs,
+                children,
+                ..
             } => self.element(dom, node, (tag, attrs, children)),
         }
     }
@@ -197,7 +202,12 @@ impl Page {
 }
 
 /// Sends an event to an element with this name, and to what is around it. `at` says which of several.
-fn tell<Data: Any>(dom: &VirtualDom, event: &str, (name, at): (&str, u64), data: Data) -> Event<dyn Any> {
+fn tell<Data: Any>(
+    dom: &VirtualDom,
+    event: &str,
+    (name, at): (&str, u64),
+    data: Data,
+) -> Event<dyn Any> {
     let page = Page::of(dom);
     let mut named = page
         .named
@@ -227,7 +237,12 @@ pub fn press(dom: &VirtualDom, name: &str) {
 
 /// Moves the mouse over an element.
 pub fn enter(dom: &VirtualDom, name: &str, at: u64) {
-    tell(dom, "mouseenter", (name, at), SerializedMouseData::default());
+    tell(
+        dom,
+        "mouseenter",
+        (name, at),
+        SerializedMouseData::default(),
+    );
 }
 
 /// Drags a file `over` an element, lets it `leave` or `drop`. No file comes with it: only a browser has one.

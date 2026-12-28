@@ -221,14 +221,18 @@ impl AttachmentsState {
     /// is saved, it still comes up in that one's list, as in the original.
     pub fn add_file(&self, file: LocalFile, filename: Option<String>) -> Running<()> {
         let this = self.clone();
-        self.app.start(async move { this.add(file, filename).await })
+        self.app
+            .start(async move { this.add(file, filename).await })
     }
 
     async fn add(&self, file: LocalFile, filename: Option<String>) {
         if file.size > MAX_BYTES {
             self.warn(
                 t!("File too large"),
-                t!("\"{fileName}\" is over the 10 MB limit.", fileName = file.name),
+                t!(
+                    "\"{fileName}\" is over the 10 MB limit.",
+                    fileName = file.name
+                ),
             );
             return;
         }
@@ -266,7 +270,10 @@ impl AttachmentsState {
             }
             Err(error) => {
                 tracing::error!("Failed to add attachment: {}", error.message);
-                self.warn_of_failure(t!("Couldn't add \"{filename}\"", filename = filename), &error);
+                self.warn_of_failure(
+                    t!("Couldn't add \"{filename}\"", filename = filename),
+                    &error,
+                );
             }
         }
     }
@@ -277,7 +284,8 @@ impl AttachmentsState {
             match this.app.ask(attachments::Remove { id: id.clone() }).await {
                 Ok(()) => {
                     this.shown.set(|shown| {
-                        Rc::make_mut(&mut shown.0.saved).retain(|attachment| attachment.file.id != id);
+                        Rc::make_mut(&mut shown.0.saved)
+                            .retain(|attachment| attachment.file.id != id);
                     });
                     this.actions.update_attachment_count(&this.task_id, -1);
                 }
@@ -294,13 +302,19 @@ impl AttachmentsState {
         for file in files {
             let media_type = resolve_media_type(&file.name, &file.browser_type);
             let prefix = pasted_attachment_prefix(&media_type);
-            let own_extension = file.name.rfind('.').map(|start| file.name[start..].to_owned());
+            let own_extension = file
+                .name
+                .rfind('.')
+                .map(|start| file.name[start..].to_owned());
             let fallback_extension = media_type_extension(&media_type)
                 .map(str::to_owned)
                 .or(own_extension)
                 .unwrap_or_else(|| ".bin".to_owned());
             let saved = self.saved();
-            let names: Vec<&str> = saved.iter().map(|saved| saved.file.filename.as_str()).collect();
+            let names: Vec<&str> = saved
+                .iter()
+                .map(|saved| saved.file.filename.as_str())
+                .collect();
             let highest = self.issued.borrow().get(prefix).copied().unwrap_or(0);
             let index = reserve_next_pasted_index(prefix, &names, highest);
             self.issued.borrow_mut().insert(prefix, index);

@@ -60,7 +60,11 @@ pub fn design_edit_deny_text(drawing_folder: &str) -> String {
 
 /// This computer's temp folders, each with every name a CLI may know it by: macOS keeps them behind links, and
 /// Windows may write the user's in its short form.
-fn local_temp_folders(files: &dyn Files, platform: Platform, temp_directory: &str) -> Vec<Vec<String>> {
+fn local_temp_folders(
+    files: &dyn Files,
+    platform: Platform,
+    temp_directory: &str,
+) -> Vec<Vec<String>> {
     let system = (!platform.is_windows()).then_some("/tmp");
     let folders = [temp_directory].into_iter().chain(system);
     let names_of = |folder: &str| {
@@ -76,7 +80,8 @@ fn local_temp_folders(files: &dyn Files, platform: Platform, temp_directory: &st
 fn is_under(platform: Platform, folder: &str, child: &str) -> bool {
     let relative = platform.relative(folder, child);
     // A name that only starts with two dots is inside.
-    let is_outside = relative == ".." || relative.starts_with(&format!("..{}", platform.separator()));
+    let is_outside =
+        relative == ".." || relative.starts_with(&format!("..{}", platform.separator()));
     !is_outside && !platform.is_absolute(&relative)
 }
 
@@ -109,7 +114,9 @@ pub fn design_edit_spec(
     // folder that holds the drawings goes with all its names.
     let mut temp_folders: Vec<String> = Vec::new();
     if place.is_some() {
-        let holds_drawings = drawing_folders.iter().any(|folder| folder.starts_with("/tmp/"));
+        let holds_drawings = drawing_folders
+            .iter()
+            .any(|folder| folder.starts_with("/tmp/"));
         temp_folders.extend((!holds_drawings).then(|| "/tmp".to_owned()));
     } else {
         let holds_drawings = |names: &Vec<String>| {
@@ -119,14 +126,19 @@ pub fn design_edit_spec(
             })
         };
         let folders = local_temp_folders(files, platform, input.temp_directory);
-        for name in folders.iter().filter(|names| !holds_drawings(names)).flatten() {
+        for name in folders
+            .iter()
+            .filter(|names| !holds_drawings(names))
+            .flatten()
+        {
             let name = to_forward_slash(name);
             if !temp_folders.contains(&name) {
                 temp_folders.push(name);
             }
         }
     }
-    let refusal = design_edit_deny_text(drawing_folders.first().map_or("undefined", String::as_str));
+    let refusal =
+        design_edit_deny_text(drawing_folders.first().map_or("undefined", String::as_str));
     let tools = input.file_change_tools.iter();
     DesignEditHookSpec {
         tool_field: "tool_name".to_owned(),
@@ -148,7 +160,11 @@ pub fn design_edit_spec(
 /// A hook matcher for the watched tools.
 #[must_use]
 pub fn design_edit_matcher(tools: &IndexMap<String, String>) -> String {
-    tools.keys().map(String::as_str).collect::<Vec<_>>().join("|")
+    tools
+        .keys()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join("|")
 }
 
 /// The hook's command.
@@ -160,5 +176,9 @@ pub fn design_edit_command(
     windows_shell: HookShell,
     spec: &DesignEditHookSpec,
 ) -> Result<String, HookCommandError> {
-    hook.command(windows_shell, HookScript::DesignEdit, &[encode_hook_spec(spec)])
+    hook.command(
+        windows_shell,
+        HookScript::DesignEdit,
+        &[encode_hook_spec(spec)],
+    )
 }

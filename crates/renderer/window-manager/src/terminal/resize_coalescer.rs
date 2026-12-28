@@ -20,7 +20,11 @@ pub struct WindowTerminalResizes(Rc<Resizes>);
 
 impl WindowTerminalResizes {
     #[must_use]
-    pub fn new(gate: ManagerResizeGate, page: Rc<dyn GatePage>, microtasks: Rc<dyn Microtasks>) -> Self {
+    pub fn new(
+        gate: ManagerResizeGate,
+        page: Rc<dyn GatePage>,
+        microtasks: Rc<dyn Microtasks>,
+    ) -> Self {
         Self(Rc::new(Resizes {
             gate,
             page,

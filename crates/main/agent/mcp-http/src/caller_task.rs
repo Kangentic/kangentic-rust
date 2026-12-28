@@ -1,6 +1,8 @@
 //! `caller-task.ts`: which task or Command Terminal a call comes from.
 
-use kangentic_shared_domain::browser::{command_terminal_browser_owner, design_agent_browser_owner};
+use kangentic_shared_domain::browser::{
+    command_terminal_browser_owner, design_agent_browser_owner,
+};
 
 use crate::js::filled;
 
@@ -29,7 +31,9 @@ pub fn resolve_mcp_caller(
     caller_session_id: Option<&str>,
     sessions: Option<&dyn CallerSessions>,
 ) -> McpCaller {
-    let (Some(session_id), Some(sessions)) = (caller_session_id.filter(|id| !id.is_empty()), sessions) else {
+    let (Some(session_id), Some(sessions)) =
+        (caller_session_id.filter(|id| !id.is_empty()), sessions)
+    else {
         return McpCaller::default();
     };
     if let Some(slot) = filled(sessions.command_terminal_slot(session_id)) {

@@ -289,7 +289,10 @@ impl Step {
 
     pub fn number(&self, index: usize) -> i64 {
         #[expect(clippy::cast_possible_truncation, reason = "recorded times are whole")]
-        self.value(index).as_f64().map(|number| number as i64).unwrap()
+        self.value(index)
+            .as_f64()
+            .map(|number| number as i64)
+            .unwrap()
     }
 }
 

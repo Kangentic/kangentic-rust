@@ -56,7 +56,8 @@ const PASTE_TIMEOUT_MARGIN: Duration = Duration::from_secs(8);
 pub const POST_ENTER_DATA_FLOOR_UNITS: usize = 50;
 
 /// Whether the agent took a message. An agent that cannot tell has none.
-pub type SubmissionVerifier = Rc<dyn Fn(SubmissionContext) -> LocalBoxFuture<'static, Result<bool, Caught>>>;
+pub type SubmissionVerifier =
+    Rc<dyn Fn(SubmissionContext) -> LocalBoxFuture<'static, Result<bool, Caught>>>;
 
 pub struct PasteOptions {
     /// Whether the text is marked as a paste.
@@ -259,7 +260,9 @@ impl PasteSubmitError {
 
     fn aborted(message: &str) -> Self {
         Self {
-            failure: PasteFailure::Aborted { before_write: false },
+            failure: PasteFailure::Aborted {
+                before_write: false,
+            },
             message: format!("paste-engine: {message}"),
         }
     }
@@ -270,7 +273,10 @@ impl PasteSubmitError {
                 reason: reason.to_owned(),
                 stage,
             },
-            message: format!("paste-engine: {source} held before {}: {reason}", stage.label()),
+            message: format!(
+                "paste-engine: {source} held before {}: {reason}",
+                stage.label()
+            ),
         }
     }
 
@@ -324,7 +330,9 @@ impl From<PasteError> for Caught {
                 paste_mode_off: Some(facts.paste_mode_off),
                 settle_output: Some(facts.settle_output),
                 first_window_bytes: Some(facts.first_window_bytes.as_str().to_owned()),
-                retry_window_bytes: facts.retry_window_bytes.map(|bucket| bucket.as_str().to_owned()),
+                retry_window_bytes: facts
+                    .retry_window_bytes
+                    .map(|bucket| bucket.as_str().to_owned()),
             }),
             _ => None,
         };
@@ -459,7 +467,11 @@ impl Limit {
 
     /// The time ran out, and the caller did not give up.
     fn is_overrun(&self) -> bool {
-        self.is_timed_out.get() && !self.callers.as_ref().is_some_and(CancellationToken::is_cancelled)
+        self.is_timed_out.get()
+            && !self
+                .callers
+                .as_ref()
+                .is_some_and(CancellationToken::is_cancelled)
     }
 }
 
@@ -520,13 +532,19 @@ impl Submission<'_> {
         if !self.is_automated {
             return Ok(());
         }
-        let PasteEngine { main, sessions, keys } = self.engine;
+        let PasteEngine {
+            main,
+            sessions,
+            keys,
+        } = self.engine;
         let (session_id, source) = (self.session_id, self.source);
         let aborted = || PasteSubmitError {
             failure: PasteFailure::Aborted {
                 before_write: stage == PasteHeldStage::Writing,
             },
-            message: format!("paste-engine: {source} aborted while the session could not take keys"),
+            message: format!(
+                "paste-engine: {source} aborted while the session could not take keys"
+            ),
         };
         let signal = signal.cloned();
         let cleared = match timeout {
@@ -570,7 +588,10 @@ impl Watch {
         let is_exited = Rc::new(Cell::new(false));
         let (mode, id) = (is_paste_mode_off.clone(), session_id.to_owned());
         let modes = sessions.events().on(EventKind::DataTap, move |event| {
-            let ManagerEvent::DataTap { session_id, data, .. } = event else {
+            let ManagerEvent::DataTap {
+                session_id, data, ..
+            } = event
+            else {
                 return;
             };
             if *session_id != id {
@@ -619,7 +640,10 @@ impl PasteEngine {
         let packets = wire_packets(leading.chain(own), options.bracketed);
         let units = packets.iter().map(|packet| js::length(packet)).sum();
         let limit = options.timeout.unwrap_or_else(|| default_timeout(units));
-        let source = options.source.take().unwrap_or_else(|| "unknown".to_owned());
+        let source = options
+            .source
+            .take()
+            .unwrap_or_else(|| "unknown".to_owned());
         let submission = Submission {
             engine: self,
             session_id,
@@ -653,7 +677,10 @@ impl PasteEngine {
         }
     }
 
-    #[expect(clippy::too_many_arguments, reason = "the first half worked them out, once")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the first half worked them out, once"
+    )]
     async fn submit_in_time(
         &self,
         submission: &Submission<'_>,
@@ -819,7 +846,8 @@ impl PasteEngine {
             if time.signal.is_cancelled() {
                 return Err(PasteSubmitError::aborted("aborted before write"));
             }
-            self.write_packets(session_id, &packets, &time.signal).await?;
+            self.write_packets(session_id, &packets, &time.signal)
+                .await?;
             self.settle(session_id, units, &time.signal, None).await
         };
         let settled = match pasted.await {
@@ -827,7 +855,11 @@ impl PasteEngine {
             pasted => pasted?,
         };
         let total_ms = self.main.timers.now_ms() - start;
-        let (count, reason, output) = (packets.len(), settled.reason.as_str(), settled.observed_output);
+        let (count, reason, output) = (
+            packets.len(),
+            settled.reason.as_str(),
+            settled.observed_output,
+        );
         tracing::info!(
             "[paste-engine] {source}: pasted {count} packet(s), {units}b, no Enter + settle ({reason}, output={output}) = {total_ms}ms total"
         );
@@ -878,15 +910,21 @@ impl PasteEngine {
             until: shown_as,
             floor: MIN_GAP,
         };
-        wait_for_output_settle(&self.main.timers, &*self.sessions, session_id, options, signal)
-            .await
-            .map_err(|stage| {
-                PasteSubmitError::aborted(match stage {
-                    SettleAborted::Before => "aborted before settle",
-                    SettleAborted::Floor => "aborted during minimum-gap floor",
-                    SettleAborted::During => "aborted during output settle",
-                })
+        wait_for_output_settle(
+            &self.main.timers,
+            &*self.sessions,
+            session_id,
+            options,
+            signal,
+        )
+        .await
+        .map_err(|stage| {
+            PasteSubmitError::aborted(match stage {
+                SettleAborted::Before => "aborted before settle",
+                SettleAborted::Floor => "aborted during minimum-gap floor",
+                SettleAborted::During => "aborted during output settle",
             })
+        })
     }
 
     /// Waits for the first sign that the agent took the Enter.
@@ -916,12 +954,18 @@ impl PasteEngine {
             }
         };
         let listen = |kind| {
-            let (finish, id, timers) = (finish.clone(), session_id.to_owned(), self.main.timers.clone());
+            let (finish, id, timers) = (
+                finish.clone(),
+                session_id.to_owned(),
+                self.main.timers.clone(),
+            );
             let (output, takes_data, entered_at) =
                 (window.output.clone(), window.takes_data, window.entered_at);
             let is_over = is_over.clone();
             self.sessions.events().on(kind, move |event| match event {
-                ManagerEvent::DataTap { session_id, data, .. } if *session_id == id => {
+                ManagerEvent::DataTap {
+                    session_id, data, ..
+                } if *session_id == id => {
                     if is_over.get() || timers.now_ms() < entered_at || draws_nothing(data) {
                         return;
                     }
@@ -935,7 +979,9 @@ impl PasteEngine {
                     activity: ActivityState::Thinking,
                     ..
                 } if *session_id == id => finish(Evidence::Activity),
-                ManagerEvent::Exit { session_id, .. } if *session_id == id => finish(Evidence::Exited),
+                ManagerEvent::Exit { session_id, .. } if *session_id == id => {
+                    finish(Evidence::Exited)
+                }
                 _ => {}
             })
         };

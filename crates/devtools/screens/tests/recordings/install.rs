@@ -11,7 +11,9 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_devtools::terminal::composed_width_sampler::{ComposedSampleDimensions, ComposedSampleSource};
+use kangentic_devtools::terminal::composed_width_sampler::{
+    ComposedSampleDimensions, ComposedSampleSource,
+};
 use kangentic_devtools::terminal::trace::{
     TerminalTraceEvent, TerminalTraceListener, TerminalTraceProcess, TerminalTraceSource,
 };
@@ -118,7 +120,11 @@ impl Machinery for Scene {
     }
 
     fn start_journal(&self, is_ephemeral_preview: bool, developer_flags: IndexMap<String, bool>) {
-        self.note(json!(["start-journal", is_ephemeral_preview, developer_flags]));
+        self.note(json!([
+            "start-journal",
+            is_ephemeral_preview,
+            developer_flags
+        ]));
     }
 
     fn stop_journal(&self, reason: &str) {
@@ -262,7 +268,10 @@ async fn an_app_that_quits_at_once_starts_no_journal() {
         yield_now().await;
     }
     let calls = scene.calls.lock().unwrap();
-    assert!(calls.iter().all(|call| call[0] != "start-journal"), "{calls:?}");
+    assert!(
+        calls.iter().all(|call| call[0] != "start-journal"),
+        "{calls:?}"
+    );
 }
 
 const SESSION: &str = "session-window";
@@ -386,7 +395,11 @@ async fn an_entry_of_the_trace_is_one_line_below_the_config_folder() {
     let detail = json!({ "origin": "desktop", "cols": 210, "rows": 48 });
     terminals.emit(TerminalTraceProcess::Main, "resize-applied", &detail);
     terminals.queue.wait_until_written();
-    let file = terminals.folder.path().join("logs").join("terminal-trace.jsonl");
+    let file = terminals
+        .folder
+        .path()
+        .join("logs")
+        .join("terminal-trace.jsonl");
     let lines: Vec<Value> = fs::read_to_string(file)
         .unwrap()
         .lines()
@@ -415,13 +428,18 @@ async fn samples(terminals: &Terminals, wait: Duration) -> Vec<Entry> {
 async fn a_resize_is_sampled_a_second_later() {
     let terminals = Terminals::new();
     terminals.resize();
-    assert!(samples(&terminals, Duration::from_millis(300)).await.is_empty());
+    assert!(
+        samples(&terminals, Duration::from_millis(300))
+            .await
+            .is_empty()
+    );
     let samples = samples(&terminals, Duration::from_secs(20)).await;
     let [(session_id, event, detail)] = &samples[..] else {
         unreachable!("one sample, not {samples:?}")
     };
     assert_eq!((&**session_id, &**event), (SESSION, "composed-sample"));
-    let widths = ["composedCols", "ptyCols", "hostCols", "matchesPty"].map(|name| detail[name].clone());
+    let widths =
+        ["composedCols", "ptyCols", "hostCols", "matchesPty"].map(|name| detail[name].clone());
     assert_eq!(widths, [json!(210), json!(210), json!(210), json!(true)]);
 }
 
@@ -431,6 +449,10 @@ async fn a_sample_that_waits_is_dropped_as_the_app_ends() {
     terminals.resize();
     sleep(Duration::from_millis(100)).await;
     terminals.recorders.dispose();
-    assert!(samples(&terminals, Duration::from_millis(1_500)).await.is_empty());
+    assert!(
+        samples(&terminals, Duration::from_millis(1_500))
+            .await
+            .is_empty()
+    );
     assert_eq!(*terminals.sessions.asked.lock().unwrap(), 0);
 }

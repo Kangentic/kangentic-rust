@@ -98,10 +98,13 @@ impl AddProject {
         // A project without git still opens. Its tasks share the folder then.
         let git = window.ensure_git(path).await;
         let (is_ok, is_created) = git.map_or((false, false), |git| (git.ok, git.created));
-        match window.open_project_by_path(path, &probe.suggested_name).await {
+        match window
+            .open_project_by_path(path, &probe.suggested_name)
+            .await
+        {
             Err(error) => {
-                let is_refused =
-                    error.name.is_some() && error.message.contains(PROJECT_FOLDER_NOT_WRITABLE_PREFIX);
+                let is_refused = error.name.is_some()
+                    && error.message.contains(PROJECT_FOLDER_NOT_WRITABLE_PREFIX);
                 let fields = if is_refused {
                     FailureFields {
                         message: t!("Kangentic can't write to that folder."),

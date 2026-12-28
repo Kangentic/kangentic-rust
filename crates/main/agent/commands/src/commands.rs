@@ -7,9 +7,9 @@ use crate::error::{CommandError, Result};
 use crate::params::Params;
 use crate::response::CommandResponse;
 use crate::{
-    accounts, activity_intervals, artifacts, automations, backlog, board_stats, column_detail, columns,
-    design_guide, dev_ports, handoffs, inventory, profiles, prompts, query_db, search, session_files,
-    sessions, task_report, tasks, transcripts, usage, workflows,
+    accounts, activity_intervals, artifacts, automations, backlog, board_stats, column_detail,
+    columns, design_guide, dev_ports, handoffs, inventory, profiles, prompts, query_db, search,
+    session_files, sessions, task_report, tasks, transcripts, usage, workflows,
 };
 
 /// Every command, in the original's order.

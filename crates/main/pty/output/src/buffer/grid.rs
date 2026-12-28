@@ -90,7 +90,8 @@ impl Underline {
     /// Whether two cells are underlined the same, with their marks left out.
     pub(super) fn looks_like(self, other: Self) -> bool {
         let is_plain = |underline: Self| underline.mark == UnderlineMark::None;
-        (is_plain(self) && is_plain(other)) || (self.style == other.style && self.color == other.color)
+        (is_plain(self) && is_plain(other))
+            || (self.style == other.style && self.color == other.color)
     }
 }
 

@@ -26,7 +26,9 @@ pub fn shell_pop_out_params(project_id: &str, owner: &ShellPaneOwner) -> PopOutT
         project_id: project_id.to_owned(),
         task_id: match owner {
             ShellPaneOwner::Task { task_id } => task_id.clone(),
-            ShellPaneOwner::CommandTerminal { slot } => format!("{SHELL_COMMAND_TERMINAL_PREFIX}{slot}"),
+            ShellPaneOwner::CommandTerminal { slot } => {
+                format!("{SHELL_COMMAND_TERMINAL_PREFIX}{slot}")
+            }
         },
     }
 }
@@ -56,9 +58,10 @@ text_enum! {
 #[must_use]
 pub const fn pop_out_scope(kind: PopOutKind) -> PopOutScope {
     match kind {
-        PopOutKind::Stats | PopOutKind::Monitor | PopOutKind::KnowledgeGraph | PopOutKind::Workflows => {
-            PopOutScope::Global
-        }
+        PopOutKind::Stats
+        | PopOutKind::Monitor
+        | PopOutKind::KnowledgeGraph
+        | PopOutKind::Workflows => PopOutScope::Global,
         PopOutKind::CommandTerminal => PopOutScope::Project,
         PopOutKind::Changes
         | PopOutKind::Browser
@@ -107,13 +110,17 @@ pub fn pop_out_instance_key(descriptor: &PopOutDescriptor) -> String {
         PopOutDescriptor::CommandTerminal(params) => format!("{kind}:{}", params.project_id),
         PopOutDescriptor::Changes(params)
         | PopOutDescriptor::Browser(params)
-        | PopOutDescriptor::Shell(params) => task_scoped_key(kind, &params.project_id, &params.task_id),
+        | PopOutDescriptor::Shell(params) => {
+            task_scoped_key(kind, &params.project_id, &params.task_id)
+        }
         PopOutDescriptor::ChangesFile(params) => format!(
             "{}:{}",
             task_scoped_key(kind, &params.project_id, &params.task_id),
             params.file_path
         ),
-        PopOutDescriptor::TaskDetail(params) => task_detail_pop_out_key(&params.project_id, &params.task_id),
+        PopOutDescriptor::TaskDetail(params) => {
+            task_detail_pop_out_key(&params.project_id, &params.task_id)
+        }
     }
 }
 
@@ -157,8 +164,10 @@ pub fn parse_pop_out_instance_key(key: &str) -> Option<PopOutTaskKey<'_>> {
 pub fn parse_project_pop_out_instance_key(key: &str) -> Option<(PopOutKind, &str)> {
     let (kind, project_id) = key.split_once(':')?;
     let kind = PopOutKind::from_text(kind)?;
-    (pop_out_scope(kind) == PopOutScope::Project && !project_id.is_empty() && !project_id.contains(':'))
-        .then_some((kind, project_id))
+    (pop_out_scope(kind) == PopOutScope::Project
+        && !project_id.is_empty()
+        && !project_id.contains(':'))
+    .then_some((kind, project_id))
 }
 
 /// A window's size in pixels.

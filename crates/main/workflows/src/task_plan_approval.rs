@@ -40,7 +40,10 @@ impl Workflows {
         let workflow = self.require_workflow(home_project_id, workflow_id)?;
         let workflow = adopt_legacy_plan_approval(self, home_project_id, workflow)?;
         require_started(&workflow, "setting a task's plan approval")?;
-        let TaskOnBoard { project_id, task_id } = on_board;
+        let TaskOnBoard {
+            project_id,
+            task_id,
+        } = on_board;
         let database = self
             .existing_database(project_id)?
             .ok_or_else(|| WorkflowError::request("That board is no longer in Kangentic."))?;
@@ -57,7 +60,9 @@ impl Workflows {
         let columns = self.columns_in(&database).list()?;
         let column = columns.iter().find(|column| column.id == task.swimlane_id);
         if is_archived(&task) || column.is_some_and(|column| has_role(column, SwimlaneRole::Done)) {
-            return Err(WorkflowError::request(refusals::plan_done(&label).english()));
+            return Err(WorkflowError::request(
+                refusals::plan_done(&label).english(),
+            ));
         }
         let legacy = workflow.plan_approval.as_ref();
         let boards = self.plan_boards(project_id)?;
@@ -140,7 +145,9 @@ impl PlanBoards for Workflows {
         profile: Option<&BoardProfile>,
         columns: &[Swimlane],
     ) -> Swimlane {
-        self.app.board_profiles.with_profile(column, profile, columns)
+        self.app
+            .board_profiles
+            .with_profile(column, profile, columns)
     }
 
     fn target_agent(&self, choice: AgentChoice<'_>) -> String {
@@ -174,7 +181,10 @@ impl WorkflowStore for Workflows {
 
     fn workflow_tasks(&self, home_project_id: &str, workflow_id: &str) -> Result<WorkflowTasks> {
         let read = self.read_workflow_tasks(home_project_id, workflow_id)?;
-        let tasks = read.tasks.into_iter().map(|entry| (entry.project_id, entry.task));
+        let tasks = read
+            .tasks
+            .into_iter()
+            .map(|entry| (entry.project_id, entry.task));
         Ok(WorkflowTasks {
             tasks: tasks.collect(),
             is_partial: !read.unread_project_ids.is_empty(),

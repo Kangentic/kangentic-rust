@@ -9,22 +9,27 @@ use kangentic_mobile_bridge_relay::push::wake_channel::{
 use kangentic_mobile_bridge_relay::transport::relay_client::RelayClientError;
 use kangentic_protocol::crypto::cipher_state::CipherState;
 use kangentic_protocol::crypto::handshake::{
-    Handshake, PairingInitiatorOptions, SessionHandshakeOptions, create_pairing_initiator_handshake,
-    create_session_handshake,
+    Handshake, PairingInitiatorOptions, SessionHandshakeOptions,
+    create_pairing_initiator_handshake, create_session_handshake,
 };
 use kangentic_protocol::crypto::primitives::{X25519KeyPair, bytes_to_hex};
 use kangentic_protocol::crypto::push::{open_push_clear, open_push_envelope};
 use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_protocol::crypto::sas::derive_short_authentication_string;
-use kangentic_protocol::crypto::secretstream::{FrameTag, SecretstreamPair, derive_secretstream_pair};
+use kangentic_protocol::crypto::secretstream::{
+    FrameTag, SecretstreamPair, derive_secretstream_pair,
+};
 use kangentic_protocol::pairing::confirm::seal_pairing_confirm;
 use kangentic_protocol::pairing::qr::PairingQrPayload;
 use kangentic_protocol::transport::{
-    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState, Unsubscribe,
+    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState,
+    Unsubscribe,
 };
 use kangentic_protocol::version::PROTOCOL_VERSION;
 use kangentic_protocol::wire::framing::decode_message;
-use kangentic_protocol::wire::session_frame::{SessionFrameKind, unwrap_session_frame, wrap_session_frame};
+use kangentic_protocol::wire::session_frame::{
+    SessionFrameKind, unwrap_session_frame, wrap_session_frame,
+};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use tokio::task::yield_now;
@@ -184,7 +189,8 @@ impl End {
             pairing_token: &code.pairing_token,
             protocol_version: PROTOCOL_VERSION,
         };
-        let mut handshake = create_pairing_initiator_handshake(&options, Arc::new(SystemRandom)).unwrap();
+        let mut handshake =
+            create_pairing_initiator_handshake(&options, Arc::new(SystemRandom)).unwrap();
         let message = handshake.write_message(name.as_bytes()).unwrap();
         self.inside().pairing = Some(handshake);
         self.arrives(&message);
@@ -305,7 +311,8 @@ impl SessionTransport for End {
     }
 
     fn redial(&self, reason: &str) {
-        self.log.note(json!({ "redials": self.name, "because": reason }));
+        self.log
+            .note(json!({ "redials": self.name, "because": reason }));
         self.set(TransportState::Reconnecting);
     }
 }
@@ -328,12 +335,20 @@ impl FakeRelay {
 
     pub(super) fn end(&self, name: &str) -> Arc<End> {
         let ends = self.ends.lock().unwrap();
-        Arc::clone(ends.get(name).unwrap_or_else(|| panic!("nobody dialed {name}")))
+        Arc::clone(
+            ends.get(name)
+                .unwrap_or_else(|| panic!("nobody dialed {name}")),
+        )
     }
 }
 
 impl Relay for FakeRelay {
-    fn transport(&self, relay_url: &str, slot_id: &str, log_label: &str) -> Arc<dyn SessionTransport> {
+    fn transport(
+        &self,
+        relay_url: &str,
+        slot_id: &str,
+        log_label: &str,
+    ) -> Arc<dyn SessionTransport> {
         let name = if paired_id().starts_with(log_label) {
             "paired"
         } else {

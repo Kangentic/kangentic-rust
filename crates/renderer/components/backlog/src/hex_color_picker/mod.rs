@@ -36,8 +36,10 @@ fn add_styles() {
     ) {
         return;
     }
-    let (Ok(Some(head)), Ok(style)) = (document.query_selector("head"), document.create_element("style"))
-    else {
+    let (Ok(Some(head)), Ok(style)) = (
+        document.query_selector("head"),
+        document.create_element("style"),
+    ) else {
         return;
     };
     style.set_text_content(Some(STYLES));

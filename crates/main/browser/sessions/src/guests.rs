@@ -10,7 +10,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
-use kangentic_browser_cdp::{CommandError, DialogResponse, Machine, Page, PageDriver, Subscription};
+use kangentic_browser_cdp::{
+    CommandError, DialogResponse, Machine, Page, PageDriver, Subscription,
+};
 use tokio::runtime::Handle;
 
 use crate::guest_stores::GuestId;
@@ -186,7 +188,10 @@ impl Guests {
     #[must_use]
     pub fn all_live(&self) -> Vec<Arc<Guest>> {
         let guests: Vec<_> = lock(&self.by_id).values().cloned().collect();
-        guests.into_iter().filter(|guest| !guest.is_destroyed()).collect()
+        guests
+            .into_iter()
+            .filter(|guest| !guest.is_destroyed())
+            .collect()
     }
 
     /// `Date.now()`, in milliseconds since 1970.

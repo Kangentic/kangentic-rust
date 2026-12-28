@@ -93,10 +93,17 @@ pub fn choose_pop_out_placement(input: PlacementInput<'_>) -> Option<Placement> 
     let saved_display = saved.and_then(|saved| display_holding(saved, displays));
     let target = saved_display
         .filter(|saved_display| *saved_display != opener_display)
-        .or_else(|| nearest_display(displays[opener_display].bounds, displays, Some(opener_display)))
+        .or_else(|| {
+            nearest_display(
+                displays[opener_display].bounds,
+                displays,
+                Some(opener_display),
+            )
+        })
         .unwrap_or(opener_display);
     let work_area = displays[target].work_area;
-    if let Some(saved) = saved.filter(|saved| saved_display == Some(target) && fits_inside(*saved, work_area))
+    if let Some(saved) =
+        saved.filter(|saved| saved_display == Some(target) && fits_inside(*saved, work_area))
     {
         return Some(Placement {
             normal_bounds: saved,
@@ -104,7 +111,10 @@ pub fn choose_pop_out_placement(input: PlacementInput<'_>) -> Option<Placement> 
         });
     }
     let (width, height) = saved.map_or(
-        (f64::from(default_size.width), f64::from(default_size.height)),
+        (
+            f64::from(default_size.width),
+            f64::from(default_size.height),
+        ),
         |saved| (saved.width, saved.height),
     );
     let width = clamp_length(width, min_size.width, work_area.width);

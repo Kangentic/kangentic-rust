@@ -30,7 +30,11 @@ pub fn droid_transcript_file_path(
 
 /// The conversation in a file, or its end when it is long. A file that is gone has no entries. It blocks.
 #[must_use]
-pub fn parse_droid_transcript(machine: &Machine, agent_session_id: &str, path: &str) -> Vec<TranscriptEntry> {
+pub fn parse_droid_transcript(
+    machine: &Machine,
+    agent_session_id: &str,
+    path: &str,
+) -> Vec<TranscriptEntry> {
     let options = JsonlWindowOptions {
         start_byte: None,
         max_bytes: MAX_PARSE_SOURCE_BYTES,
@@ -44,7 +48,12 @@ pub fn parse_droid_transcript(machine: &Machine, agent_session_id: &str, path: &
     let lines = split_jsonl_lines(&window.text, window.start_byte, first_line);
     let entries = parse_lines(machine, agent_session_id, &lines);
     let history = jsonl_earlier_history(agent_session_id, &window, UUIDS_NUMBER_LINES);
-    prepend_truncation_marker(entries, window.omitted_bytes, window.total_bytes, Some(&history))
+    prepend_truncation_marker(
+        entries,
+        window.omitted_bytes,
+        window.total_bytes,
+        Some(&history),
+    )
 }
 
 /// One page of a conversation, older or newer than a place in it. It blocks.
@@ -65,7 +74,11 @@ pub fn read_droid_transcript_page(
     })
 }
 
-fn parse_lines(machine: &Machine, agent_session_id: &str, lines: &[JsonlLine<'_>]) -> Vec<TranscriptEntry> {
+fn parse_lines(
+    machine: &Machine,
+    agent_session_id: &str,
+    lines: &[JsonlLine<'_>],
+) -> Vec<TranscriptEntry> {
     let mut entries = Vec::new();
     for line in lines {
         let first_new = entries.len();
@@ -81,7 +94,12 @@ fn parse_lines(machine: &Machine, agent_session_id: &str, lines: &[JsonlLine<'_>
     entries
 }
 
-fn read_record(machine: &Machine, record: &RecordView<'_>, uuid: String, entries: &mut Vec<TranscriptEntry>) {
+fn read_record(
+    machine: &Machine,
+    record: &RecordView<'_>,
+    uuid: String,
+    entries: &mut Vec<TranscriptEntry>,
+) {
     if record.text("type") != Some("message") {
         return;
     }
@@ -188,7 +206,9 @@ fn block_of(block: &RecordView<'_>) -> Option<TranscriptBlock> {
 fn result_text(content: Option<&JsonView<'_>>) -> String {
     let text_of_part = |part: &JsonView<'_>| match part {
         JsonView::Text(text) => Some(text.clone().into_owned()),
-        JsonView::Object(block) if block.text("type") == Some("image") => Some("[image]".to_owned()),
+        JsonView::Object(block) if block.text("type") == Some("image") => {
+            Some("[image]".to_owned())
+        }
         JsonView::Object(block) => text_of(block).map(str::to_owned),
         _ => None,
     };

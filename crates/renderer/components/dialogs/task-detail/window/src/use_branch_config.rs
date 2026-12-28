@@ -42,7 +42,10 @@ impl BranchConfigState {
 
 /// Whether the task's agent runs on a server.
 fn runs_on_server(task: &Task, host: &TaskDetailHost) -> bool {
-    let lane = host.swimlanes.iter().find(|lane| lane.id == task.swimlane_id);
+    let lane = host
+        .swimlanes
+        .iter()
+        .find(|lane| lane.id == task.swimlane_id);
     let agent = task
         .agent_override
         .as_deref()
@@ -50,7 +53,9 @@ fn runs_on_server(task: &Task, host: &TaskDetailHost) -> bool {
         .or(host.default_agent.as_deref())
         .unwrap_or(DEFAULT_AGENT);
     let execution = host.config.agent_execution.get(agent);
-    execution.is_some_and(|execution| execution.mode == OrUnknown::Known(AgentProjectExecutionMode::Remote))
+    execution.is_some_and(|execution| {
+        execution.mode == OrUnknown::Known(AgentProjectExecutionMode::Remote)
+    })
 }
 
 /// What the row is asked with.
@@ -92,7 +97,12 @@ pub fn branch_config(
 
 /// [`branch_config`] of the window's host, and the row itself.
 #[must_use]
-pub fn use_branch_config(task: &Task, title: &str, is_in_todo: bool, is_editing: bool) -> BranchConfigState {
+pub fn use_branch_config(
+    task: &Task,
+    title: &str,
+    is_in_todo: bool,
+    is_editing: bool,
+) -> BranchConfigState {
     let config = branch_config(task, title, is_in_todo, is_editing, &use_task_detail_host());
     BranchConfigState {
         row: use_branch_settings(config.of_task.clone(), &config.options),

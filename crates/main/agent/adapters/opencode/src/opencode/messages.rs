@@ -61,7 +61,9 @@ pub fn open_code_v2_message_entry(
 
 fn v2_part(block: &Record) -> Option<Value> {
     match text_of(block, "type")? {
-        kind @ ("text" | "reasoning") => Some(json!({ "type": kind, "text": text_of(block, "text")? })),
+        kind @ ("text" | "reasoning") => {
+            Some(json!({ "type": kind, "text": text_of(block, "text")? }))
+        }
         "tool" => {
             let from = js::record(block, "state");
             let mut state = Record::new();
@@ -70,12 +72,16 @@ fn v2_part(block: &Record) -> Option<Value> {
                     state.insert(name.to_owned(), value);
                 }
             };
-            let error = js::record(from, "error").get("message").and_then(Value::as_str);
+            let error = js::record(from, "error")
+                .get("message")
+                .and_then(Value::as_str);
             let output = content_text(from.get("content")).or_else(|| error.map(str::to_owned));
             keep("input", from.get("input").cloned());
             keep(
                 "output",
-                output.map(Value::String).or_else(|| from.get("output").cloned()),
+                output
+                    .map(Value::String)
+                    .or_else(|| from.get("output").cloned()),
             );
             keep("status", text_of(from, "status").map(Value::from));
             Some(json!({
@@ -125,7 +131,11 @@ fn by_ordinal(left: &OpenCodeV2PartRow, right: &OpenCodeV2PartRow) -> std::cmp::
 
 /// `foldOpenCodeV2Parts(type, data, partRows)`: an answer's own parts come before the ones still in its record.
 #[must_use]
-pub fn fold_open_code_v2_parts(kind: &str, mut data: Record, part_rows: &[OpenCodeV2PartRow]) -> Record {
+pub fn fold_open_code_v2_parts(
+    kind: &str,
+    mut data: Record,
+    part_rows: &[OpenCodeV2PartRow],
+) -> Record {
     if kind != "assistant" || part_rows.is_empty() {
         return data;
     }
@@ -149,10 +159,15 @@ pub type OpenCodeV2Parts = HashMap<String, Vec<OpenCodeV2PartRow>>;
 
 /// `groupOpenCodeV2Parts(rows)`
 #[must_use]
-pub fn group_open_code_v2_parts(rows: impl IntoIterator<Item = OpenCodeV2PartRow>) -> OpenCodeV2Parts {
+pub fn group_open_code_v2_parts(
+    rows: impl IntoIterator<Item = OpenCodeV2PartRow>,
+) -> OpenCodeV2Parts {
     let mut by_message = OpenCodeV2Parts::new();
     for row in rows {
-        by_message.entry(row.message_id.clone()).or_default().push(row);
+        by_message
+            .entry(row.message_id.clone())
+            .or_default()
+            .push(row);
     }
     by_message
         .values_mut()
@@ -255,7 +270,12 @@ pub fn map_open_code_remote_entries(
 }
 
 /// What one message shows: the person's text, or the answer and then the result of each tool it used.
-fn message_entries(uuid: &str, ts: Number, message: &Record, parts: &[Value]) -> Vec<TranscriptEntry> {
+fn message_entries(
+    uuid: &str,
+    ts: Number,
+    message: &Record,
+    parts: &[Value],
+) -> Vec<TranscriptEntry> {
     let parts = parts.iter().filter_map(Value::as_object);
     match text_of(message, "role") {
         Some("user") => {
@@ -292,7 +312,9 @@ fn answer_entries<'part>(
     for part in parts {
         match text_of(part, "type") {
             Some("text") => blocks.extend(shown(part).map(|text| TranscriptBlock::Text { text })),
-            Some("reasoning") => blocks.extend(shown(part).map(|text| TranscriptBlock::Thinking { text })),
+            Some("reasoning") => {
+                blocks.extend(shown(part).map(|text| TranscriptBlock::Thinking { text }))
+            }
             Some("tool") => {
                 let id = text_of(part, "callID").unwrap_or_default();
                 let state = js::record(part, "state");

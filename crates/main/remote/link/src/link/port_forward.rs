@@ -18,8 +18,8 @@ use super::ssh_run::SshTarget;
 use crate::connection::Outbox;
 use crate::error::RemoteError;
 use crate::process::{
-    ProgramEnv, ProgramEvent, ProgramInput, ProgramStart, ProgramStarter, ProgramStop, RunningProgram,
-    StopMode,
+    ProgramEnv, ProgramEvent, ProgramInput, ProgramStart, ProgramStarter, ProgramStop,
+    RunningProgram, StopMode,
 };
 use crate::protocol::messages::{PortForwardState, PortForwardStatus};
 use crate::text::Complaints;
@@ -33,7 +33,8 @@ const READY_PROBE: Duration = Duration::from_millis(150);
 const SOON: Duration = Duration::from_millis(1);
 
 /// Asks a host which ports something listens on there.
-pub type RequestListening = Arc<dyn Fn(String) -> Later<Result<Vec<u16>, RemoteError>> + Send + Sync>;
+pub type RequestListening =
+    Arc<dyn Fn(String) -> Later<Result<Vec<u16>, RemoteError>> + Send + Sync>;
 
 /// Whether something on this computer holds a port.
 pub type PortProbe = Arc<dyn Fn(u16) -> Later<bool> + Send + Sync>;
@@ -264,7 +265,9 @@ impl PortForwarder {
     /// End every forward now. The ports a host was wanted with stay known.
     pub fn dispose(&self) {
         let hosts = std::mem::take(&mut lock(&self.0.state).hosts);
-        let forwards = hosts.into_values().flat_map(|host| host.forwards.into_values());
+        let forwards = hosts
+            .into_values()
+            .flat_map(|host| host.forwards.into_values());
         stop_all(running(forwards), StopMode::TreeNow);
     }
 }
@@ -277,7 +280,8 @@ fn running(forwards: impl Iterator<Item = Forward>) -> Stops {
 
 impl Shared {
     fn hand_out(&self) {
-        self.notices.hand_out(|notice| (self.options.listener)(notice));
+        self.notices
+            .hand_out(|notice| (self.options.listener)(notice));
     }
 
     /// Take up the wanted ports, and give back what has to be stopped for it.
@@ -319,7 +323,9 @@ impl Shared {
         if host.poll_timer.is_some() || host.polling || !host.link_up {
             return;
         }
-        let waits = |forward: &Forward| forward.state == PortForwardState::Waiting && forward.child.is_none();
+        let waits = |forward: &Forward| {
+            forward.state == PortForwardState::Waiting && forward.child.is_none()
+        };
         if !host.forwards.values().any(waits) {
             return;
         }
@@ -495,7 +501,8 @@ impl Place {
             let is_open = (shared.options.is_local_port_bound)(port).await;
             let stops = {
                 let mut state = lock(&shared.state);
-                let Some(forward) = state.carried_by(&self.host_id, self.forward, self.child) else {
+                let Some(forward) = state.carried_by(&self.host_id, self.forward, self.child)
+                else {
                     return;
                 };
                 if is_open {

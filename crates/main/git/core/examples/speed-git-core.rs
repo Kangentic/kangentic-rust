@@ -120,9 +120,13 @@ fn main() {
         "read the diff stat of 5,000 files",
         || parse_diff_stat_summary(&stat),
         |summary| {
-            let (GitDiffFile::Text { file, .. } | GitDiffFile::Binary { file, .. }) = &summary.files[0];
+            let (GitDiffFile::Text { file, .. } | GitDiffFile::Binary { file, .. }) =
+                &summary.files[0];
             let count = summary.files.len();
-            format!("{count} {} {} {file}", summary.insertions, summary.deletions)
+            format!(
+                "{count} {} {} {file}",
+                summary.insertions, summary.deletions
+            )
         },
     );
     speed.case(
@@ -139,14 +143,21 @@ fn main() {
     let runtime = Runtime::new().unwrap();
     let processes = Arc::new(CountedProcesses::default());
     let git = real_git(Arc::clone(&processes));
-    let repository = speed.folder().join("repository").to_str().unwrap().to_owned();
+    let repository = speed
+        .folder()
+        .join("repository")
+        .to_str()
+        .unwrap()
+        .to_owned();
     let input = serde_json::json!({ "projectPath": repository, "baseBranch": "main" });
     let files_input: GitDiffFilesInput = serde_json::from_value(input.clone()).unwrap();
     let graph_input: GitCommitGraphInput = serde_json::from_value(input).unwrap();
     // A new service for each, because one keeps where the branch began.
     let diff_files = || {
         let service = DiffService::new(git.clone(), repository.clone());
-        runtime.block_on(service.get_diff_files(&files_input)).unwrap()
+        runtime
+            .block_on(service.get_diff_files(&files_input))
+            .unwrap()
     };
     // An answer is asked for after the first call.
     let programs = || processes.0.swap(0, Ordering::Relaxed);

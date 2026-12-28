@@ -18,9 +18,13 @@ use kangentic_diff_editor::page::{DiffEditor, Options, Side};
 use kangentic_diff_editor::tokens::Theme;
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::{ImageKind, image_kind_for_path};
-use kangentic_shared_types::{AppConfigDiffViewMode, GitBlameInput, GitBlameLine, GitDiffStatus, OrUnknown};
+use kangentic_shared_types::{
+    AppConfigDiffViewMode, GitBlameInput, GitBlameLine, GitDiffStatus, OrUnknown,
+};
 use kangentic_ui_changes_list::file_status::file_status_config;
-use kangentic_ui_common::markdown_renderer::{ColorScheme, MarkdownDocumentOptions, MarkdownRenderer};
+use kangentic_ui_common::markdown_renderer::{
+    ColorScheme, MarkdownDocumentOptions, MarkdownRenderer,
+};
 use kangentic_ui_common::page::{self, ElementRef, Listener, use_element_ref};
 use kangentic_ui_common::tooltip::Tooltip;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
@@ -42,8 +46,12 @@ use wasm_bindgen::{JsCast, JsValue};
 pub use self::viewing::{ChangeDirection, ChangeFocus};
 use self::viewing::{Drawn, FIND_MEMORY, Texts, Viewing};
 use crate::app::{ChangesApp, use_changes_app};
-use crate::diff_content::{ImageCompareMode, diff_scope_key, fetch_document_image, image_compare_state};
-use crate::diff_render_options::{DiffAlgorithmOptions, select_diff_algorithm_options, viewer_theme};
+use crate::diff_content::{
+    ImageCompareMode, diff_scope_key, fetch_document_image, image_compare_state,
+};
+use crate::diff_render_options::{
+    DiffAlgorithmOptions, select_diff_algorithm_options, viewer_theme,
+};
 use crate::diff_view_options_menu::{BlameToggle, DiffViewOptionsMenu, diff_toolbar_button_class};
 use crate::image_diff_view::ImageDiffView;
 use crate::markdown_preview_highlight::colorize_fenced_code;
@@ -105,7 +113,12 @@ struct Document {
 type ImageCache = Rc<RefCell<Option<(Document, Images)>>>;
 
 /// Reads a picture once. A read that found nothing is made again the next time.
-fn load_image(app: &ChangesApp, cache: &ImageCache, document: &Document, path: String) -> ImageRead {
+fn load_image(
+    app: &ChangesApp,
+    cache: &ImageCache,
+    document: &Document,
+    path: String,
+) -> ImageRead {
     let images = {
         let mut cache = cache.borrow_mut();
         match &*cache {
@@ -157,7 +170,8 @@ fn scroll_to_anchor(preview: &ElementRef, anchor: &str) {
                 .any(|name| element.get_attribute(name).as_deref() == Some(wanted.as_str()))
         };
         if let Some(target) = named.iter().find(has_it) {
-            let down = target.get_bounding_client_rect().top() - preview.get_bounding_client_rect().top();
+            let down =
+                target.get_bounding_client_rect().top() - preview.get_bounding_client_rect().top();
             preview.scroll_by_with_x_and_y(0.0, down);
             return;
         }
@@ -377,7 +391,11 @@ pub fn DiffViewer(
     };
     let (is_file_listed, open_file) = use_memo_with(linked_files, |linked| {
         let listed = linked.listed.clone();
-        let (open, anchor, target) = (linked.open, Rc::clone(&link_anchor), Rc::clone(&link_target));
+        let (open, anchor, target) = (
+            linked.open,
+            Rc::clone(&link_anchor),
+            Rc::clone(&link_target),
+        );
         (
             Callback::new(move |path: String| listed.contains(&path)),
             Callback::new(move |(path, to): (String, Option<String>)| {
@@ -415,19 +433,26 @@ pub fn DiffViewer(
             images.take();
         }
     });
-    let followed = (file_path.clone(), content_file_path.clone(), is_document_active);
-    use_effect_on(followed, move |(file_path, content_file_path, is_active)| {
-        if content_file_path.as_ref() != Some(file_path) {
-            return;
-        }
-        // Used up, whether or not it leads anywhere.
-        if let Some((path, anchor)) = link_anchor.take()
-            && path == *file_path
-            && *is_active
-        {
-            to_anchor.call(anchor);
-        }
-    });
+    let followed = (
+        file_path.clone(),
+        content_file_path.clone(),
+        is_document_active,
+    );
+    use_effect_on(
+        followed,
+        move |(file_path, content_file_path, is_active)| {
+            if content_file_path.as_ref() != Some(file_path) {
+                return;
+            }
+            // Used up, whether or not it leads anywhere.
+            if let Some((path, anchor)) = link_anchor.take()
+                && path == *file_path
+                && *is_active
+            {
+                to_anchor.call(anchor);
+            }
+        },
+    );
 
     // Blame
     let mut fetched = use_signal(|| None::<FetchedBlame>);
@@ -442,25 +467,28 @@ pub fn DiffViewer(
         .filter(|fetched| blame_on && !is_blame_unavailable && fetched.of == of)
         .map(|fetched| fetched.lines.clone());
     let asks = app.clone();
-    use_effect_on((blame_on && !is_blame_unavailable, of), move |(is_on, of)| {
-        if !is_on {
-            return None;
-        }
-        let life = Life::default();
-        let end = life.clone().end_on_drop();
-        let of = of.clone();
-        let asked = asks.ask(git::Blame { input: of.clone() });
-        drop(asks.start(async move {
-            let lines = asked.await.map(|result| result.lines).unwrap_or_default();
-            if !life.is_over() {
-                fetched.set(Some(FetchedBlame {
-                    of,
-                    lines: Shared::new(lines),
-                }));
+    use_effect_on(
+        (blame_on && !is_blame_unavailable, of),
+        move |(is_on, of)| {
+            if !is_on {
+                return None;
             }
-        }));
-        Some(end)
-    });
+            let life = Life::default();
+            let end = life.clone().end_on_drop();
+            let of = of.clone();
+            let asked = asks.ask(git::Blame { input: of.clone() });
+            drop(asks.start(async move {
+                let lines = asked.await.map(|result| result.lines).unwrap_or_default();
+                if !life.is_over() {
+                    fetched.set(Some(FetchedBlame {
+                        of,
+                        lines: Shared::new(lines),
+                    }));
+                }
+            }));
+            Some(end)
+        },
+    );
 
     // The viewer
     let slot = use_hook(EditorSlot::default);
@@ -468,8 +496,13 @@ pub fn DiffViewer(
     let scope_key = diff_scope_key(&content_scope);
     let view_key = format!("{file_path}\n{scope_key}");
     let is_pickable = line_comments.is_some();
-    let LineComments { events, field } =
-        use_line_comments(line_comments, &slot, &area, view_key.clone(), content.clone());
+    let LineComments { events, field } = use_line_comments(
+        line_comments,
+        &slot,
+        &area,
+        view_key.clone(),
+        content.clone(),
+    );
     let laid_out = use_signal(|| false);
     let memory_key = make_diff_scroll_key(&scroll_key, &file_path);
     let texts = Texts {
@@ -509,7 +542,10 @@ pub fn DiffViewer(
         max_computation_time,
     } = use_memo_with(content.clone(), |content| {
         let length = |text: &str| text.encode_utf16().count();
-        select_diff_algorithm_options(length(&content.text.original), length(&content.text.modified))
+        select_diff_algorithm_options(
+            length(&content.text.original),
+            length(&content.text.modified),
+        )
     });
     let options = Options {
         is_side_by_side: view_mode == AppConfigDiffViewMode::Split,
@@ -551,7 +587,11 @@ pub fn DiffViewer(
     use_effect_on(memory_key.clone(), move |key| of.enter_file(key));
     let of = Rc::clone(&viewing);
     use_effect_on(
-        (memory_key.clone(), content_file_path.clone(), is_editor_hidden),
+        (
+            memory_key.clone(),
+            content_file_path.clone(),
+            is_editor_hidden,
+        ),
         move |_| of.consume_reveal(false),
     );
     let of = Rc::clone(&viewing);
@@ -562,11 +602,14 @@ pub fn DiffViewer(
         }
     });
     let is_focus_lost = is_editor_hidden && !is_document_active && pending_change_focus.is_some();
-    use_effect_on((is_focus_lost, pending_change_focus), move |(is_lost, _)| {
-        if let Some(consumed) = on_pending_change_focus_consumed.filter(|_| *is_lost) {
-            consumed.call(());
-        }
-    });
+    use_effect_on(
+        (is_focus_lost, pending_change_focus),
+        move |(is_lost, _)| {
+            if let Some(consumed) = on_pending_change_focus_consumed.filter(|_| *is_lost) {
+                consumed.call(());
+            }
+        },
+    );
     let of = Rc::clone(&viewing);
     use_effect_on(pane_settle_count, move |_| {
         if let Some(editor) = of.editor() {
@@ -601,8 +644,16 @@ pub fn DiffViewer(
             viewing.enter(|| viewing.navigate(direction));
         }
     };
-    use_keybinding("changes.nextChange", to(ChangeDirection::Next), navigates.clone());
-    use_keybinding("changes.prevChange", to(ChangeDirection::Previous), navigates);
+    use_keybinding(
+        "changes.nextChange",
+        to(ChangeDirection::Next),
+        navigates.clone(),
+    );
+    use_keybinding(
+        "changes.prevChange",
+        to(ChangeDirection::Previous),
+        navigates,
+    );
     let (copies, copied, asked) = (app.clone(), Rc::clone(&viewing), Rc::clone(&viewing));
     use_keybinding(
         "changes.copy",
@@ -669,7 +720,11 @@ pub fn DiffViewer(
     } else {
         "diff-svg-preview"
     };
-    let pickable_class = if is_pickable { " line-pick-enabled" } else { "" };
+    let pickable_class = if is_pickable {
+        " line-pick-enabled"
+    } else {
+        ""
+    };
     let laid_out_state = if laid_out() { "laid-out" } else { "pending" };
 
     let shown = if is_image_active {

@@ -8,8 +8,8 @@ use kangentic_shared_types::{AutomationType, OrUnknown};
 
 use crate::adapter::AutomationAdapter;
 use crate::adapters::{
-    LegacySpawnAgentAdapter, MoveToColumnAdapter, NotifyAdapter, RunScriptAdapter, SendMessageAdapter,
-    WebhookAdapter,
+    LegacySpawnAgentAdapter, MoveToColumnAdapter, NotifyAdapter, RunScriptAdapter,
+    SendMessageAdapter, WebhookAdapter,
 };
 
 /// A type was added twice.
@@ -45,7 +45,10 @@ impl AutomationRegistry {
 
     /// # Errors
     /// When the type is there already.
-    pub fn register(&mut self, adapter: Rc<dyn AutomationAdapter>) -> Result<(), AlreadyRegistered> {
+    pub fn register(
+        &mut self,
+        adapter: Rc<dyn AutomationAdapter>,
+    ) -> Result<(), AlreadyRegistered> {
         if self.get(adapter.id()).is_some() {
             return Err(AlreadyRegistered(adapter.id()));
         }

@@ -147,9 +147,13 @@ impl TaskCleanup {
         let project_path = project_path.map(str::to_owned);
         Rc::new(move |entries: &[LeftoverEntry]| {
             let path = project_path.as_deref();
-            cleanup
-                .leftovers
-                .publish(&cleanup.main_window, entries, &titles, stopping_enabled, path);
+            cleanup.leftovers.publish(
+                &cleanup.main_window,
+                entries,
+                &titles,
+                stopping_enabled,
+                path,
+            );
             let stopped = entries
                 .iter()
                 .filter(|entry| entry.outcome == LeftoverProcessOutcome::Stopped);
@@ -170,7 +174,9 @@ impl TaskCleanup {
     /// The id of the project in this folder, when its database is open.
     pub(super) fn open_project_at(&self, project_path: &str) -> Result<Option<String>, Failure> {
         let projects = self.repos.projects.list()?;
-        let project = projects.into_iter().find(|project| project.path == project_path);
+        let project = projects
+            .into_iter()
+            .find(|project| project.path == project_path);
         Ok(project
             .map(|project| project.id)
             .filter(|project_id| self.repos.databases.open(project_id).is_some()))
@@ -194,9 +200,14 @@ impl TaskCleanup {
             })
     }
 
-    fn read_cli_distros(&self, project_path: &str, task_ids: &[String]) -> Result<Vec<String>, Failure> {
+    fn read_cli_distros(
+        &self,
+        project_path: &str,
+        task_ids: &[String],
+    ) -> Result<Vec<String>, Failure> {
         let project_id = self.open_project_at(project_path)?;
-        let Some(repos) = project_id.and_then(|project_id| self.repos.when_open(&project_id)) else {
+        let Some(repos) = project_id.and_then(|project_id| self.repos.when_open(&project_id))
+        else {
             return Ok(Vec::new());
         };
         let targets = repos.sessions().list_cli_targets_of_tasks(task_ids)?;
@@ -248,7 +259,9 @@ impl LeftoverSweep for ProjectLeftoverSweep {
     }
 
     fn keep(&self, entries: &[LeftoverEntry]) {
-        self.cleanup.leftovers.remember_left(entries, &self.project_path);
+        self.cleanup
+            .leftovers
+            .remember_left(entries, &self.project_path);
     }
 
     fn wsl_distros_of(&self, task_ids: &[String]) -> Result<Vec<String>, Caught> {

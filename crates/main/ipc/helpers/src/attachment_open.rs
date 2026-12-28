@@ -50,7 +50,10 @@ pub async fn open_attachment_file(
 }
 
 /// On Windows a program locks the file it shows, so it gets a copy.
-fn resolve_open_target(place: AttachmentPlace<'_>, attachment: OpenableAttachment<'_>) -> io::Result<String> {
+fn resolve_open_target(
+    place: AttachmentPlace<'_>,
+    attachment: OpenableAttachment<'_>,
+) -> io::Result<String> {
     let AttachmentPlace {
         files,
         platform,
@@ -62,7 +65,10 @@ fn resolve_open_target(place: AttachmentPlace<'_>, attachment: OpenableAttachmen
     }
     let folder = platform.join(&[temp_folder, "kangentic-attachments"]);
     files.create_directories(&folder)?;
-    let copy = platform.join(&[&folder, &attachment_disk_name(attachment.id, attachment.filename)]);
+    let copy = platform.join(&[
+        &folder,
+        &attachment_disk_name(attachment.id, attachment.filename),
+    ]);
     let size = |path: &str| files.stat(path).map(|stat| stat.size).ok();
     let is_current = size(&copy).is_some_and(|copied| size(stored) == Some(copied));
     if is_current || files.copy(stored, &copy).is_ok() {

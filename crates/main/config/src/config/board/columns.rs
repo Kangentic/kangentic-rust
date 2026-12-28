@@ -3,10 +3,14 @@
 use std::collections::HashMap;
 
 use kangentic_database::Stamps;
-use kangentic_db_repositories::{AutomationRepository, FailureLog, RepositoryError, SwimlaneRepository};
+use kangentic_db_repositories::{
+    AutomationRepository, FailureLog, RepositoryError, SwimlaneRepository,
+};
 use kangentic_shared_content::automations::filter::task_filter_to_board;
 use kangentic_shared_content::automations::final_line_match::board_condition_of;
-use kangentic_shared_content::automations::first_message::{FirstMessageFields, serialize_first_message};
+use kangentic_shared_content::automations::first_message::{
+    FirstMessageFields, serialize_first_message,
+};
 use kangentic_shared_content::automations::manifest::{
     AUTOMATION_TRIGGERS, automation_manifest, automation_trigger_file_key, is_retired_action_type,
 };
@@ -27,9 +31,8 @@ use crate::config::Values;
 /// What a key that is not in the file stands for (`COLUMN_FIELD_DEFAULTS`). None for a key that has no default.
 pub(super) fn column_field_default(key: &str) -> Option<Value> {
     Some(match key {
-        "description" | "icon" | "permissionMode" | "agentOverride" | "modelOverride" | "effortOverride" => {
-            Value::Null
-        }
+        "description" | "icon" | "permissionMode" | "agentOverride" | "modelOverride"
+        | "effortOverride" => Value::Null,
         "color" => "#3b82f6".into(),
         "archived" | "handoffContext" => false.into(),
         "autoSpawn" => true.into(),
@@ -152,14 +155,21 @@ impl BoardLanes {
             filled(Some(&lane.color)) && differs("color", &color),
             color,
         );
-        set("autoSpawn", lane.auto_spawn || !has_role, lane.auto_spawn.into());
+        set(
+            "autoSpawn",
+            lane.auto_spawn || !has_role,
+            lane.auto_spawn.into(),
+        );
         let permission_mode = json_of(&lane.permission_mode);
         set(
             "permissionMode",
             is_truthy(Some(&permission_mode)),
             permission_mode,
         );
-        let is_done = lane.role.as_ref().is_some_and(|role| role.as_str() == "done");
+        let is_done = lane
+            .role
+            .as_ref()
+            .is_some_and(|role| role.as_str() == "done");
         set("archived", lane.is_archived && !is_done, true.into());
         for (key, value) in [
             ("agentOverride", &lane.agent_override),
@@ -171,7 +181,10 @@ impl BoardLanes {
         set("handoffContext", lane.handoff_context, true.into());
         for (key, value) in [
             ("sessionTarget", json_of(&lane.session_target)),
-            ("sessionSpawnStrategy", json_of(&lane.session_spawn_strategy)),
+            (
+                "sessionSpawnStrategy",
+                json_of(&lane.session_spawn_strategy),
+            ),
         ] {
             set(key, differs(key, &value), value);
         }
@@ -193,7 +206,11 @@ impl BoardLanes {
             .as_deref()
             .filter(|id| !id.is_empty())
             .and_then(name_of);
-        set("planExitTarget", filled(target.as_deref()), json_of(&target));
+        set(
+            "planExitTarget",
+            filled(target.as_deref()),
+            json_of(&target),
+        );
         column
     }
 
@@ -201,7 +218,11 @@ impl BoardLanes {
     ///
     /// What this build does not know in the file's own is kept: a group, a row of an unknown type, and a key of a
     /// row.
-    pub fn serialize_automations(&self, lane: &Swimlane, existing: Option<&Values>) -> Option<Values> {
+    pub fn serialize_automations(
+        &self,
+        lane: &Swimlane,
+        existing: Option<&Values>,
+    ) -> Option<Values> {
         let mut result = Values::new();
         if let Some(first_message) = self.first_message_of(lane) {
             result.insert(FIRST_MESSAGE_KEY.to_owned(), first_message);
@@ -252,7 +273,9 @@ impl BoardLanes {
         if !automation.enabled {
             set("enabled", false.into());
         }
-        if let Some(filter) = task_filter_to_board(automation.filter.as_ref(), &self.priority_levels) {
+        if let Some(filter) =
+            task_filter_to_board(automation.filter.as_ref(), &self.priority_levels)
+        {
             set("filter", json_of(&filter));
         }
         let condition = board_condition_of(
@@ -266,10 +289,13 @@ impl BoardLanes {
         if let Some(max_runs) = automation.max_runs {
             set("maxRuns", json_of(&max_runs));
         }
-        let existing_row = existing_group.iter().filter_map(Value::as_object).find(|row| {
-            text(row.get("name")) == Some(&automation.name)
-                && text(row.get("type")) == Some(automation.r#type.as_str())
-        });
+        let existing_row = existing_group
+            .iter()
+            .filter_map(Value::as_object)
+            .find(|row| {
+                text(row.get("name")) == Some(&automation.name)
+                    && text(row.get("type")) == Some(automation.r#type.as_str())
+            });
         let automation_type = automation.r#type.known();
         let config = json_of(&automation.config);
         let fields = automation_type.map_or(&[] as &[_], |known| automation_manifest(known).fields);
@@ -327,7 +353,9 @@ fn carry_unknown_rows(group: &mut Vec<Values>, existing_group: &[Value]) {
 
 /// Whether a column is To Do or Done.
 pub(super) fn is_system(lane: &Swimlane) -> bool {
-    lane.role.as_ref().is_some_and(|role| role.known().is_some())
+    lane.role
+        .as_ref()
+        .is_some_and(|role| role.known().is_some())
 }
 
 /// The file's entry of a column: by id, or else by name.
@@ -421,13 +449,16 @@ pub(super) fn assemble_board_config(
         Value::Object(profiles) => match profiles.get("length") {
             Some(Value::Number(length)) => length.as_f64().is_some_and(|length| length > 0.0),
             // JavaScript compares a text as the number in it.
-            Some(Value::String(length)) => length.trim().parse::<f64>().is_ok_and(|length| length > 0.0),
+            Some(Value::String(length)) => length
+                .trim()
+                .parse::<f64>()
+                .is_ok_and(|length| length > 0.0),
             _ => false,
         },
         _ => false,
     });
-    let branch_and_script =
-        ["defaultBaseBranch", "stopScript"].map(|key| (key, of(key).filter(|value| is_truthy(Some(value)))));
+    let branch_and_script = ["defaultBaseBranch", "stopScript"]
+        .map(|key| (key, of(key).filter(|value| is_truthy(Some(value)))));
     let serve = of("serve").filter(|serve| !is_nothing(Some(serve)));
     for (key, value) in [("profiles", profiles)]
         .into_iter()

@@ -85,7 +85,9 @@ pub fn has_user_text_match(row: &ColumnAutomation) -> bool {
 /// when.
 #[must_use]
 pub fn held_for_owner(row: &ColumnAutomation) -> bool {
-    row.r#type.known().is_some_and(automation_needs_agent) && !has_condition(row) && !has_final_line(row)
+    row.r#type.known().is_some_and(automation_needs_agent)
+        && !has_condition(row)
+        && !has_final_line(row)
 }
 
 #[must_use]

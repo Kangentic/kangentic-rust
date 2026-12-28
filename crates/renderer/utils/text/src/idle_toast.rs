@@ -49,7 +49,10 @@ pub struct IdleToast {
 
 /// The toast for a change, or `None` when the user knows already or need not.
 #[must_use]
-pub fn resolve_idle_toast(input: &IdleToastInput<'_>, wait_kind_of: AgentWaitKindOf) -> Option<IdleToast> {
+pub fn resolve_idle_toast(
+    input: &IdleToastInput<'_>,
+    wait_kind_of: AgentWaitKindOf,
+) -> Option<IdleToast> {
     let is_quiet = !input.enabled
         || input.ends_own_call
         || (input.state == ActivityState::Idle && input.in_running_workflow)
@@ -80,7 +83,10 @@ fn message(input: &IdleToastInput<'_>, wait_kind: Option<AgentWaitKind>) -> Text
     let session = input.session_id_short;
     match (wait_kind, input.task_title) {
         (Some(AgentWaitKind::Question), Some(title)) => {
-            text!("\"{taskTitle}\" is asking you a question.", taskTitle = title)
+            text!(
+                "\"{taskTitle}\" is asking you a question.",
+                taskTitle = title
+            )
         }
         (Some(AgentWaitKind::Question), None) => {
             text!(
@@ -89,7 +95,10 @@ fn message(input: &IdleToastInput<'_>, wait_kind: Option<AgentWaitKind>) -> Text
             )
         }
         (Some(AgentWaitKind::Approval), Some(title)) => {
-            text!("\"{taskTitle}\" is waiting for your approval.", taskTitle = title)
+            text!(
+                "\"{taskTitle}\" is waiting for your approval.",
+                taskTitle = title
+            )
         }
         (Some(AgentWaitKind::Approval), None) => {
             text!(
@@ -98,6 +107,9 @@ fn message(input: &IdleToastInput<'_>, wait_kind: Option<AgentWaitKind>) -> Text
             )
         }
         (_, Some(title)) => text!("\"{taskTitle}\" is waiting on you.", taskTitle = title),
-        (_, None) => text!("{sessionIdShort} is waiting on you.", sessionIdShort = session),
+        (_, None) => text!(
+            "{sessionIdShort} is waiting on you.",
+            sessionIdShort = session
+        ),
     }
 }

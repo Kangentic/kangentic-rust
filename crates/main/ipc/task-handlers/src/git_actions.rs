@@ -9,8 +9,8 @@ use kangentic_pr::git_actions::action_target::{GitActionError, GitActions, Resol
 use kangentic_pr::git_actions::draft_text::DraftWriter;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::{
-    GitActionResult, GitActionTarget, GitCommitInput, GitCreatePullRequestInput, GitDiscardFileInput,
-    GitDraftInput, GitDraftResult, GitFileSnapshot, GitStageFilesInput,
+    GitActionResult, GitActionTarget, GitCommitInput, GitCreatePullRequestInput,
+    GitDiscardFileInput, GitDraftInput, GitDraftResult, GitFileSnapshot, GitStageFilesInput,
 };
 
 use crate::app::{SenderPage, TaskBoardChange, TaskWriteAnnouncer};
@@ -24,9 +24,17 @@ pub trait TargetActions {
     ///
     /// # Errors
     /// A refusal when there is no such checkout.
-    fn resolve(&self, target: GitActionTarget, project_id: Option<&str>) -> Answer<ResolvedGitTarget>;
+    fn resolve(
+        &self,
+        target: GitActionTarget,
+        project_id: Option<&str>,
+    ) -> Answer<ResolvedGitTarget>;
 
-    async fn commit(&self, target: &ResolvedGitTarget, input: &GitCommitInput) -> Answer<GitActionResult>;
+    async fn commit(
+        &self,
+        target: &ResolvedGitTarget,
+        input: &GitCommitInput,
+    ) -> Answer<GitActionResult>;
 
     async fn push(&self, target: &ResolvedGitTarget) -> Answer<GitActionResult>;
 
@@ -44,7 +52,11 @@ pub trait TargetActions {
 
     async fn discard(&self, target: &ResolvedGitTarget, input: &GitDiscardFileInput) -> Answer<()>;
 
-    async fn draft(&self, target: &ResolvedGitTarget, input: &GitDraftInput) -> Answer<GitDraftResult>;
+    async fn draft(
+        &self,
+        target: &ResolvedGitTarget,
+        input: &GitDraftInput,
+    ) -> Answer<GitDraftResult>;
 }
 
 /// The real [`TargetActions`].
@@ -57,12 +69,22 @@ pub struct AppTargetActions {
 
 #[async_trait(?Send)]
 impl TargetActions for AppTargetActions {
-    fn resolve(&self, target: GitActionTarget, project_id: Option<&str>) -> Answer<ResolvedGitTarget> {
+    fn resolve(
+        &self,
+        target: GitActionTarget,
+        project_id: Option<&str>,
+    ) -> Answer<ResolvedGitTarget> {
         self.actions.resolve_git_target(target, project_id)
     }
 
-    async fn commit(&self, target: &ResolvedGitTarget, input: &GitCommitInput) -> Answer<GitActionResult> {
-        self.actions.commit_target(&self.agents, target, input).await
+    async fn commit(
+        &self,
+        target: &ResolvedGitTarget,
+        input: &GitCommitInput,
+    ) -> Answer<GitActionResult> {
+        self.actions
+            .commit_target(&self.agents, target, input)
+            .await
     }
 
     async fn push(&self, target: &ResolvedGitTarget) -> Answer<GitActionResult> {
@@ -97,14 +119,20 @@ impl TargetActions for AppTargetActions {
         self.actions.discard_file_in_target(target, input).await
     }
 
-    async fn draft(&self, target: &ResolvedGitTarget, input: &GitDraftInput) -> Answer<GitDraftResult> {
+    async fn draft(
+        &self,
+        target: &ResolvedGitTarget,
+        input: &GitDraftInput,
+    ) -> Answer<GitDraftResult> {
         self.drafts.draft_git_text(target, input).await
     }
 }
 
 impl fmt::Debug for AppTargetActions {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppTargetActions").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppTargetActions")
+            .finish_non_exhaustive()
     }
 }
 
@@ -150,7 +178,8 @@ impl GitActionMessages {
         input: &GitCommitInput,
         project_id: Option<&str>,
     ) -> Answer<GitActionResult> {
-        let commit = async |resolved: &ResolvedGitTarget| self.actions.commit(resolved, input).await;
+        let commit =
+            async |resolved: &ResolvedGitTarget| self.actions.commit(resolved, input).await;
         self.announced(sender, target, project_id, commit).await
     }
 
@@ -178,7 +207,8 @@ impl GitActionMessages {
         target: GitActionTarget,
         project_id: Option<&str>,
     ) -> Answer<GitActionResult> {
-        let pull = async |resolved: &ResolvedGitTarget| self.actions.pull_pull_request(resolved).await;
+        let pull =
+            async |resolved: &ResolvedGitTarget| self.actions.pull_pull_request(resolved).await;
         self.announced(sender, target, project_id, pull).await
     }
 
@@ -193,8 +223,9 @@ impl GitActionMessages {
         input: &GitCreatePullRequestInput,
         project_id: Option<&str>,
     ) -> Answer<GitActionResult> {
-        let create =
-            async |resolved: &ResolvedGitTarget| self.actions.create_pull_request(resolved, input).await;
+        let create = async |resolved: &ResolvedGitTarget| {
+            self.actions.create_pull_request(resolved, input).await
+        };
         self.announced(sender, target, project_id, create).await
     }
 

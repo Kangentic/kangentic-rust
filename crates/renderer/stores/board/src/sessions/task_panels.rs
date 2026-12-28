@@ -10,10 +10,12 @@ use std::rc::{Rc, Weak};
 
 use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_domain::browser::{command_terminal_browser_owner, is_command_terminal_browser_owner};
+use kangentic_shared_domain::browser::{
+    command_terminal_browser_owner, is_command_terminal_browser_owner,
+};
 use kangentic_shared_types::{
-    ArtifactsPlace, BrowserCrashKind, BrowserOffscreenSurface, ChangesFileGroup, GitDiffScope, Number,
-    OrUnknown, Task, TaskDetailViewState,
+    ArtifactsPlace, BrowserCrashKind, BrowserOffscreenSurface, ChangesFileGroup, GitDiffScope,
+    Number, OrUnknown, Task, TaskDetailViewState,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -139,7 +141,9 @@ fn detail_view_state(state: &SessionState, task_id: &str) -> TaskDetailViewState
 fn by_artifact<T: Serialize>(entries: &ById<Shared<T>>) -> Option<IndexMap<String, Value>> {
     let written: IndexMap<String, Value> = entries
         .iter()
-        .filter_map(|(artifact_id, entry)| Some((artifact_id.clone(), serde_json::to_value(entry).ok()?)))
+        .filter_map(|(artifact_id, entry)| {
+            Some((artifact_id.clone(), serde_json::to_value(entry).ok()?))
+        })
         .collect();
     (!written.is_empty()).then_some(written)
 }
@@ -182,7 +186,9 @@ fn read_by_artifact<T>(
         .get(key)?
         .as_object()?
         .iter()
-        .filter_map(|(artifact_id, entry)| Some((artifact_id.clone(), Shared::new(read_entry(entry)?))))
+        .filter_map(|(artifact_id, entry)| {
+            Some((artifact_id.clone(), Shared::new(read_entry(entry)?)))
+        })
         .collect();
     (!restored.is_empty()).then(|| Shared::new(restored))
 }
@@ -220,7 +226,11 @@ impl SessionState {
 
     pub fn set_artifacts_show_version(&mut self, task_id: &str, request: Option<ArtifactsVersion>) {
         match request {
-            Some(request) => put(&mut self.artifacts_show_version, task_id, Shared::new(request)),
+            Some(request) => put(
+                &mut self.artifacts_show_version,
+                task_id,
+                Shared::new(request),
+            ),
             None => take_out(&mut self.artifacts_show_version, task_id),
         }
     }
@@ -255,7 +265,10 @@ impl SessionState {
             .map(|surface| surface.task_id.clone())
             .collect();
         set_ids(&mut self.browser_offscreen_driven_tasks, driven);
-        let shown = surfaces.into_iter().map(|surface| surface.task_id).collect();
+        let shown = surfaces
+            .into_iter()
+            .map(|surface| surface.task_id)
+            .collect();
         set_ids(&mut self.browser_offscreen_tasks, shown);
     }
 
@@ -320,7 +333,11 @@ impl SessionState {
         }
         let has_text = |text: &String| !text.is_empty();
 
-        restore(&mut self.divider_ratio, task_id, read(saved, "dividerRatio"));
+        restore(
+            &mut self.divider_ratio,
+            task_id,
+            read(saved, "dividerRatio"),
+        );
         for (ids, key) in [
             (&mut self.changes_open_tasks, "changesOpen"),
             (&mut self.browser_open_tasks, "browserOpen"),
@@ -384,7 +401,11 @@ impl SessionState {
                 .filter(|files| !files.is_empty())
                 .map(Shared::new),
         );
-        restore(&mut self.changes_scope, task_id, read(saved, "changesScope"));
+        restore(
+            &mut self.changes_scope,
+            task_id,
+            read(saved, "changesScope"),
+        );
         restore(
             &mut self.changes_file_tree_width,
             task_id,
@@ -405,7 +426,10 @@ pub struct BrowserOpenOptions {
 impl Sessions {
     /// Makes every save of this window go to one project. A window of its own calls it when it opens.
     pub fn set_detail_view_save_project(&self, project_id: &str) {
-        self.0.panels.project_id.replace(Some(project_id.to_owned()));
+        self.0
+            .panels
+            .project_id
+            .replace(Some(project_id.to_owned()));
     }
 
     /// Saves a task's panels now, when a save waits.
@@ -526,7 +550,11 @@ impl Sessions {
         }
         self.set(|state| {
             hold(&mut state.artifacts_open_tasks, task_id, true);
-            put(&mut state.artifacts_selected, task_id, artifact_id.to_owned());
+            put(
+                &mut state.artifacts_selected,
+                task_id,
+                artifact_id.to_owned(),
+            );
             if state.changes_open_tasks.contains(task_id) {
                 hold(&mut state.changes_open_tasks, task_id, false);
                 state.changes_view_mode.change(|modes| {
@@ -558,8 +586,8 @@ impl Sessions {
             state.set_artifacts_link(task_id, None);
         });
         let saves = &self.0.panels;
-        let is_saving =
-            saves.pending.borrow().contains_key(task_id) || saves.in_flight.borrow().contains_key(task_id);
+        let is_saving = saves.pending.borrow().contains_key(task_id)
+            || saves.in_flight.borrow().contains_key(task_id);
         if is_saving {
             self.schedule_save(task_id, Some(project_id));
         }
@@ -586,7 +614,11 @@ impl Sessions {
             put(
                 &mut state.artifacts_typed,
                 task_id,
-                with_entry(&entries, artifact_id, (!typed.is_empty()).then(|| typed.into())),
+                with_entry(
+                    &entries,
+                    artifact_id,
+                    (!typed.is_empty()).then(|| typed.into()),
+                ),
             );
         });
         self.schedule_save(task_id, Some(project_id));
@@ -594,12 +626,22 @@ impl Sessions {
 
     pub fn set_artifacts_selected(&self, task_id: &str, artifact_id: Option<&str>) {
         self.set(|state| state.set_artifacts_link(task_id, None));
-        if self.get().artifacts_selected.get(task_id).map(String::as_str) == artifact_id {
+        if self
+            .get()
+            .artifacts_selected
+            .get(task_id)
+            .map(String::as_str)
+            == artifact_id
+        {
             return;
         }
         self.set_and_save(task_id, |state| match artifact_id {
             Some(artifact_id) if !artifact_id.is_empty() => {
-                put(&mut state.artifacts_selected, task_id, artifact_id.to_owned());
+                put(
+                    &mut state.artifacts_selected,
+                    task_id,
+                    artifact_id.to_owned(),
+                );
             }
             _ => state.artifacts_selected.change(|selected| {
                 selected.shift_remove(task_id);
@@ -622,7 +664,12 @@ impl Sessions {
     }
 
     /// Keeps the notes a person has not sent. An artifact with none has [`ArtifactNotesDraft::empty`].
-    pub fn set_artifact_notes(&self, task_id: &str, artifact_id: &str, draft: Shared<ArtifactNotesDraft>) {
+    pub fn set_artifact_notes(
+        &self,
+        task_id: &str,
+        artifact_id: &str,
+        draft: Shared<ArtifactNotesDraft>,
+    ) {
         let entries = self
             .get()
             .artifacts_notes
@@ -662,7 +709,11 @@ impl Sessions {
         let changes = self.get().browser_open_tasks.contains(task_id) != open;
         self.set(|state| {
             hold(&mut state.browser_open_tasks, task_id, open);
-            hold(&mut state.browser_held_tasks, task_id, !open && options.hold);
+            hold(
+                &mut state.browser_held_tasks,
+                task_id,
+                !open && options.hold,
+            );
         });
         if changes {
             self.schedule_save(task_id, options.project_id.as_deref());
@@ -738,7 +789,9 @@ impl Sessions {
     }
 
     pub fn set_divider_ratio(&self, task_id: &str, ratio: Number) {
-        self.set_and_save(task_id, |state| put(&mut state.divider_ratio, task_id, ratio));
+        self.set_and_save(task_id, |state| {
+            put(&mut state.divider_ratio, task_id, ratio)
+        });
     }
 
     pub fn set_changes_scope(&self, task_id: &str, scope: GitDiffScope) {
@@ -836,8 +889,11 @@ impl Sessions {
                 Ok(Value::Object(fields)) => readable.push((*task_id, fields)),
                 Ok(_) => {}
                 Err(error) => {
-                    self.window()
-                        .report_failure("task_detail", "view_state_parse", &parse_error(&error));
+                    self.window().report_failure(
+                        "task_detail",
+                        "view_state_parse",
+                        &parse_error(&error),
+                    );
                 }
             }
         }
@@ -857,7 +913,9 @@ impl Sessions {
             }
             saved_panels!(renew, state);
             for (task_id, fields) in &readable {
-                state.restore_detail_view(task_id, fields, |entry| self.window().read_notes_draft(entry));
+                state.restore_detail_view(task_id, fields, |entry| {
+                    self.window().read_notes_draft(entry)
+                });
             }
         });
     }

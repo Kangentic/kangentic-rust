@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use crate::guests::Guests;
 use crate::lanes::{LaneManager, OpenLane};
-use crate::registry::{BrowserPaneEntry, BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason, short};
+use crate::registry::{
+    BrowserPaneEntry, BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason, short,
+};
 
 /// What the handoff asks the app.
 pub trait HandoffHost: Send + Sync {

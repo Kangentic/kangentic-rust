@@ -79,7 +79,9 @@ mod tests {
 
     #[test]
     fn asks_an_agent_to_exit_as_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "exited-console-input") {
+        for case in
+            kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "exited-console-input")
+        {
             // A terminal with no console of its own never gets here: its owner has no input to hand over.
             let Some(mut input) = case.argument::<Option<Input>>(0) else {
                 continue;

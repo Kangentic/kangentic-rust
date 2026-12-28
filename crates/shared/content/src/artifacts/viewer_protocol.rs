@@ -8,7 +8,8 @@ use std::future::Future;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{
-    Is, LocalArtifactKind, Number, ViewerFit, ViewerRect, ViewerVersionRef, ViewerVersionRefOriginal,
+    Is, LocalArtifactKind, Number, ViewerFit, ViewerRect, ViewerVersionRef,
+    ViewerVersionRefOriginal,
 };
 use serde::{Deserialize, Serialize};
 
@@ -199,7 +200,11 @@ pub const MOUSE_FORWARD_BUTTON: i16 = 4;
 
 /// What happened in the viewer's page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ViewerEvent {
     Loaded {
         version: ViewerVersionRef,

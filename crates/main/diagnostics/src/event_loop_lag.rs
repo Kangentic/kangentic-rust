@@ -405,7 +405,11 @@ impl LagMonitor {
                 mean_ms: rounded_tenth(summary.mean),
                 note: note.filter(|note| !note.is_empty()),
             };
-            push_bounded(&mut seen.recent_windows, window.clone(), DELAY_WINDOW_RING_SIZE);
+            push_bounded(
+                &mut seen.recent_windows,
+                window.clone(),
+                DELAY_WINDOW_RING_SIZE,
+            );
             seen.window_max_at_least_ms.count(summary.max);
             window
         };

@@ -7,7 +7,9 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{Session, SuspendedBy};
 
-use crate::app::{Failure, HANDLER_STEP, OpenProject, PauseOutcome, Reports, SessionManager, TaskSessions};
+use crate::app::{
+    Failure, HANDLER_STEP, OpenProject, PauseOutcome, Reports, SessionManager, TaskSessions,
+};
 use crate::session_resume_controllers::ResumesInFlight;
 
 /// Told once a pause or a resume is certain.
@@ -59,8 +61,15 @@ impl SessionPauses {
         })
     }
 
-    async fn pause_locked(&self, task_id: &str, options: PauseOptions<'_>) -> Result<PauseOutcome, Failure> {
-        let project_id = options.project_id.map(str::to_owned).or_else(|| self.open.id());
+    async fn pause_locked(
+        &self,
+        task_id: &str,
+        options: PauseOptions<'_>,
+    ) -> Result<PauseOutcome, Failure> {
+        let project_id = options
+            .project_id
+            .map(str::to_owned)
+            .or_else(|| self.open.id());
         let project_id = project_id
             .filter(|id| !id.is_empty())
             .ok_or_else(|| RefusalError::new("No project is currently open"))?;
@@ -68,11 +77,15 @@ impl SessionPauses {
         let Some(live_session) = live_session else {
             return Ok(PauseOutcome::NotLive);
         };
-        if options.still_eligible.is_some_and(|holds| !holds(&live_session)) {
+        if options
+            .still_eligible
+            .is_some_and(|holds| !holds(&live_session))
+        {
             return Ok(PauseOutcome::Declined);
         }
         let suspended_by = options.suspended_by.unwrap_or(SuspendedBy::User);
-        self.tasks.write_suspend(&project_id, task_id, suspended_by)?;
+        self.tasks
+            .write_suspend(&project_id, task_id, suspended_by)?;
         if let Some(Err(error)) = options.on_accepted.map(|tell| tell()) {
             let tags = [("area", "session_resume"), ("step", "caller_hook")];
             self.reports.report(HANDLER_STEP, &*error, &tags, &[]);
@@ -87,12 +100,16 @@ impl SessionPauses {
 
 impl fmt::Debug for PauseOptions<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("PauseOptions").finish_non_exhaustive()
+        formatter
+            .debug_struct("PauseOptions")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for SessionPauses {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SessionPauses").finish_non_exhaustive()
+        formatter
+            .debug_struct("SessionPauses")
+            .finish_non_exhaustive()
     }
 }

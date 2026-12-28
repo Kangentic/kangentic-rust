@@ -106,7 +106,9 @@ impl Shared {
 
 impl fmt::Debug for PausedTaskParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("PausedTaskParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("PausedTaskParts")
+            .finish_non_exhaustive()
     }
 }
 

@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 use indexmap::IndexMap;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    Activity, Number, SessionUsageCost, SessionUsageModel, SessionUsagePatch, SessionUsagePatchContextWindow,
+    Activity, Number, SessionUsageCost, SessionUsageModel, SessionUsagePatch,
+    SessionUsagePatchContextWindow,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -49,7 +50,10 @@ impl GrokModels {
     /// `loadModelsCacheMemo()`: reads the file again once it has changed.
     fn load(&self) -> Option<Arc<ModelsCache>> {
         let (disk, platform) = (&*self.machine.disk, self.machine.platform);
-        let path = platform.join(&[&grok_home_directory(&self.machine, None), "models_cache.json"]);
+        let path = platform.join(&[
+            &grok_home_directory(&self.machine, None),
+            "models_cache.json",
+        ]);
         let modified_ms = modified_ms(&disk.stat(&path).ok()?);
         let mut read = lock(&self.read);
         if let Some(cache) = read.as_ref()
@@ -145,7 +149,10 @@ impl GrokModels {
         if told.model_id.is_none() && told.context_tokens.is_none() && told.cost_usd.is_none() {
             return (None, None);
         }
-        let window_size = told.model_id.as_deref().and_then(|id| self.context_window(id));
+        let window_size = told
+            .model_id
+            .as_deref()
+            .and_then(|id| self.context_window(id));
         let used = told.context_tokens;
         let context_window = SessionUsagePatchContextWindow {
             used_percentage: used
@@ -239,7 +246,9 @@ impl Told {
                 }
                 self.activity = Some(Activity::Thinking);
             }
-            Some("agent_message_chunk" | "agent_thought_chunk" | "tool_call" | "tool_call_update") => {
+            Some(
+                "agent_message_chunk" | "agent_thought_chunk" | "tool_call" | "tool_call_update",
+            ) => {
                 self.activity = Some(Activity::Thinking);
             }
             Some("turn_completed") => {

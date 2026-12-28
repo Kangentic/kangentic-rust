@@ -7,7 +7,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use kangentic_agent_common::shared::child_env::process_environment;
-use kangentic_pty_host::core::terminal::{StartedTerminal, TerminalFeed, TerminalStart, TerminalStarter};
+use kangentic_pty_host::core::terminal::{
+    StartedTerminal, TerminalFeed, TerminalStart, TerminalStarter,
+};
 use kangentic_pty_host::protocol::RawArguments;
 use kangentic_pty_host::system_terminals::SystemTerminals;
 use kangentic_pty_lifecycle::spawn::pty_spawn::resolve_agent_shell_args;
@@ -35,7 +37,10 @@ async fn kept_by(program: &str, own_handler: &str, folder: &Path) -> Option<Vec<
     let history = folder.join(format!("{program}-{}.txt", own_handler.len()));
     let mut invocation = resolve_agent_shell_args(program);
     let setup = invocation.args.pop().unwrap();
-    let history_option = format!("Set-PSReadLineOption -HistorySavePath '{}'", history.display());
+    let history_option = format!(
+        "Set-PSReadLineOption -HistorySavePath '{}'",
+        history.display()
+    );
     invocation
         .args
         .push(format!("{history_option}; {own_handler}; {setup}"));
@@ -59,7 +64,11 @@ async fn kept_by(program: &str, own_handler: &str, folder: &Path) -> Option<Vec<
     type_line(&format!("{UP}{UP}"));
     read_until(&mut feed, "of-the-agent").await;
     // An agent's line can also be in a file that the shell reads.
-    std::fs::write(folder.join("launch.ps1"), "Write-Output ('of-the-' + 'file')").unwrap();
+    std::fs::write(
+        folder.join("launch.ps1"),
+        "Write-Output ('of-the-' + 'file')",
+    )
+    .unwrap();
     type_line("Clear-Host; . './launch.ps1'");
     read_until(&mut feed, "of-the-file").await;
     type_line("exit");
@@ -79,12 +88,16 @@ async fn an_agents_line_stays_out_of_the_history_file_and_on_the_arrow_keys() {
             for program in ["powershell.exe", "pwsh.exe"] {
                 let person = "Write-Output ('of-a-' + 'person')";
                 let kept = kept_by(program, "", folder.path()).await;
-                assert!(kept.is_some() || program == "pwsh.exe", "{program} did not start");
+                assert!(
+                    kept.is_some() || program == "pwsh.exe",
+                    "{program} did not start"
+                );
                 if let Some(kept) = kept {
                     assert_eq!(kept, [person, "exit"], "{program}");
                 }
                 // A person's own rule still decides about their lines.
-                let own = "Set-PSReadLineOption -AddToHistoryHandler { param($line) $line -ne 'exit' }";
+                let own =
+                    "Set-PSReadLineOption -AddToHistoryHandler { param($line) $line -ne 'exit' }";
                 if let Some(kept) = kept_by(program, own, folder.path()).await {
                     assert_eq!(kept, [person], "{program} with a rule of the user");
                 }

@@ -52,7 +52,8 @@ fn check(system: &str, folder: &Path) -> Result<(), Box<dyn Error>> {
         .join(format!("cef_{system}"))
         .join("archive.json");
     println!("cargo::rerun-if-changed={}", record.display());
-    let text = fs::read_to_string(&record).map_err(|error| format!("{}: {error}", record.display()))?;
+    let text =
+        fs::read_to_string(&record).map_err(|error| format!("{}: {error}", record.display()))?;
     let found: Value = serde_json::from_str(&text)?;
     if found["sha1"].as_str() != Some(wanted) {
         let version = pin["version"].as_str().unwrap_or_default();

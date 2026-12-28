@@ -122,9 +122,12 @@ fn hints_only_at_a_tool_the_session_has() {
     });
     each_case("background-hint-arguments", |case| {
         let spec = background_spec(case, 2);
-        let command = background_shell_hint_command_for(is_offered(case), &spec, shell(case, 3), &hook());
+        let command =
+            background_shell_hint_command_for(is_offered(case), &spec, shell(case, 3), &hook());
         let command = command.unwrap();
-        case.assert_returns(&command.map(|command| arguments_of(&command, HookScript::BackgroundShellHint)));
+        case.assert_returns(
+            &command.map(|command| arguments_of(&command, HookScript::BackgroundShellHint)),
+        );
     });
     each_case("background-hint-wsl", |case| {
         let spec = background_spec(case, 2);
@@ -141,11 +144,12 @@ fn hints_only_at_a_tool_the_session_has() {
 
 #[test]
 fn keeps_a_design_agent_to_its_drawings() {
-    let tools =
-        [("Edit", "file_path"), ("NotebookEdit", "notebook_path")].map(|(tool, field)| FileChangeTool {
+    let tools = [("Edit", "file_path"), ("NotebookEdit", "notebook_path")].map(|(tool, field)| {
+        FileChangeTool {
             tool: tool.to_owned(),
             path_field: field.to_owned(),
-        });
+        }
+    });
     for (fixture, platform) in [
         ("design-edit-spec-win32", WINDOWS),
         ("design-edit-spec-darwin", Platform::MacOs),
@@ -167,7 +171,9 @@ fn keeps_a_design_agent_to_its_drawings() {
                 temp_directory: &case.argument::<String>(2),
             };
             let spec = design_edit_spec(&disk, platform, input, |reason| json!({ "deny": reason }));
-            case.assert_returns(&json!({ "spec": spec, "matcher": design_edit_matcher(&spec.tools) }));
+            case.assert_returns(
+                &json!({ "spec": spec, "matcher": design_edit_matcher(&spec.tools) }),
+            );
         });
     }
     each_case("design-edit-arguments", |case| {
@@ -198,7 +204,10 @@ fn answers_a_plan() {
 
 #[test]
 fn gives_a_cli_the_mcp_server_it_can_take() {
-    for (fixture, platform) in [("mcp-server", Platform::Linux), ("mcp-server-win32", WINDOWS)] {
+    for (fixture, platform) in [
+        ("mcp-server", Platform::Linux),
+        ("mcp-server-win32", WINDOWS),
+    ] {
         each_case(fixture, |case| {
             let disk = FakeDisk::of(case);
             let place = place(&case.argument::<String>(0));
@@ -231,7 +240,8 @@ fn gives_a_cli_a_relay_that_names_no_session() {
         case.assert_files(&disk.files());
     });
     let disk = FakeDisk::default();
-    let here = kangentic_mcp_relay(&disk, WINDOWS, &hook(), None, r"C:\p", "x-wsl-hook.sh").unwrap();
+    let here =
+        kangentic_mcp_relay(&disk, WINDOWS, &hook(), None, r"C:\p", "x-wsl-hook.sh").unwrap();
     assert_eq!(
         (&*here.command, here.args),
         ("C:/app/agent-hook.exe", vec!["mcp-relay-bridge".to_owned()])
@@ -261,10 +271,16 @@ fn starts_a_relay_only_for_a_run_that_needs_one() {
         start_run_mcp_relay("/run", Platform::Linux, Some(&bridge), start),
         Some(("/run".to_owned(), "/run/events.jsonl".to_owned()))
     );
-    let here = McpServerInput { place: None, ..input };
+    let here = McpServerInput {
+        place: None,
+        ..input
+    };
     let direct = kangentic_mcp_server(&FakeDisk::default(), Platform::Linux, here).unwrap();
     for server in [Some(&direct), None] {
-        assert_eq!(start_run_mcp_relay("/run", Platform::Linux, server, start), None);
+        assert_eq!(
+            start_run_mcp_relay("/run", Platform::Linux, server, start),
+            None
+        );
     }
 }
 
@@ -321,7 +337,11 @@ fn moves_a_copy_that_runs_out_of_the_way_on_windows() {
     assert_eq!(copied(&disk, WINDOWS).unwrap().0, COPY);
     let files = disk.files();
     assert_eq!(
-        (files.len(), &*files[COPY], &*files["/w/.kangentic/x-hook.old"]),
+        (
+            files.len(),
+            &*files[COPY],
+            &*files["/w/.kangentic/x-hook.old"]
+        ),
         (3, "new", "old")
     );
 }

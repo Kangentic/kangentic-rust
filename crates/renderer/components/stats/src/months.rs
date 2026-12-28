@@ -64,7 +64,12 @@ impl Month {
     /// When it starts where the reader is.
     #[must_use]
     pub fn start_ms(self, local: &LocalTime) -> Option<f64> {
-        let first = Date::new(self.year.try_into().ok()?, (self.index + 1).try_into().ok()?, 1).ok()?;
+        let first = Date::new(
+            self.year.try_into().ok()?,
+            (self.index + 1).try_into().ok()?,
+            1,
+        )
+        .ok()?;
         let start = first.to_datetime(jiff::civil::Time::midnight());
         // A midnight that a clock change skips or repeats is read as JavaScript reads it.
         let start = local.zone.to_ambiguous_timestamp(start).compatible().ok()?;

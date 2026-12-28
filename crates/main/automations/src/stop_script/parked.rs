@@ -76,7 +76,12 @@ pub(crate) trait ParkedStopDeps {
 
     fn hold_message(&self, target: &ParkedStopTarget, message: String) -> Result<(), Failure>;
 
-    fn report_failure(&self, target: &ParkedStopTarget, task_title: &str, failure: StopScriptFailure);
+    fn report_failure(
+        &self,
+        target: &ParkedStopTarget,
+        task_title: &str,
+        failure: StopScriptFailure,
+    );
 
     fn wait(&self, milliseconds: f64) -> LocalBoxFuture<'static, ()>;
 
@@ -112,7 +117,8 @@ pub(crate) async fn stop_parked_task(
     let script = deps
         .script_of(&target.project_path)
         .filter(|script| !script.is_empty());
-    let Some(script) = script.filter(|_| deps.is_stopping_enabled() && !deps.is_shutting_down()) else {
+    let Some(script) = script.filter(|_| deps.is_stopping_enabled() && !deps.is_shutting_down())
+    else {
         return Ok(ParkedStopResult::Skipped);
     };
     let Some(parked) = deps.parked_task(target)? else {
@@ -166,11 +172,18 @@ pub(crate) async fn stop_parked_task(
         );
         return Ok(ParkedStopResult::NoEffect);
     };
-    let is_left = |probed: &ProbedProcess| after.processes.iter().any(|left| is_same_process(probed, left));
+    let is_left = |probed: &ProbedProcess| {
+        after
+            .processes
+            .iter()
+            .any(|left| is_same_process(probed, left))
+    };
     let ended = found.processes.iter().filter(|probed| !is_left(probed));
     let ended: Vec<&str> = ended.map(|probed| probed.label.as_str()).collect();
     if ended.is_empty() {
-        tracing::warn!("[STOP-SCRIPT] task {task}: the script exited clean and stopped nothing it could see");
+        tracing::warn!(
+            "[STOP-SCRIPT] task {task}: the script exited clean and stopped nothing it could see"
+        );
         return Ok(ParkedStopResult::NoEffect);
     }
     deps.hold_message(target, stopped_processes_message(&ended, &stopped_at))?;

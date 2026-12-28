@@ -88,7 +88,12 @@ fn map_language_tag(tag: &str) -> Option<Locale> {
     match language {
         "zh" if rest.contains(&"hant") => Some(Locale::ZhTw),
         "zh" if rest.contains(&"hans") => Some(Locale::ZhCn),
-        "zh" if rest.iter().any(|subtag| matches!(*subtag, "tw" | "hk" | "mo")) => Some(Locale::ZhTw),
+        "zh" if rest
+            .iter()
+            .any(|subtag| matches!(*subtag, "tw" | "hk" | "mo")) =>
+        {
+            Some(Locale::ZhTw)
+        }
         "zh" => Some(Locale::ZhCn),
         "pt" => Some(Locale::PtBr),
         // The codes with a region are the ones above.
@@ -135,7 +140,8 @@ pub fn compute_language_suggestion(input: LanguageSuggestionInput<'_>) -> Option
         return None;
     }
     let candidates = [&[SOURCE_LOCALE], input.shipped_locales].concat();
-    match_system_locale(input.system_languages, &candidates).filter(|locale| *locale != SOURCE_LOCALE)
+    match_system_locale(input.system_languages, &candidates)
+        .filter(|locale| *locale != SOURCE_LOCALE)
 }
 
 /// A text of the app, or one that stays as it is in every language, such as an example address.

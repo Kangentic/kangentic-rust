@@ -93,7 +93,11 @@ impl GitLabClient {
     /// # Errors
     ///
     /// When GitLab refuses or does not answer.
-    pub async fn request(&self, path: &str, query: &[(&str, String)]) -> Result<SiteAnswer, BoardError> {
+    pub async fn request(
+        &self,
+        path: &str,
+        query: &[(&str, String)],
+    ) -> Result<SiteAnswer, BoardError> {
         self.site.get(&address(&self.api(), path, query)?).await
     }
 
@@ -103,7 +107,9 @@ impl GitLabClient {
     ///
     /// When GitLab refuses or does not answer.
     pub async fn send(&self, path: &str, body: &Value) -> Result<Value, BoardError> {
-        self.site.post(&address(&self.api(), path, &[])?, body).await
+        self.site
+            .post(&address(&self.api(), path, &[])?, body)
+            .await
     }
 
     /// Reads a text, such as the log of a job. `None` when there is none.
@@ -121,7 +127,11 @@ impl GitLabClient {
     /// # Errors
     ///
     /// When GitLab refuses or does not answer.
-    pub async fn paginate(&self, path: &str, query: &[(&str, String)]) -> Result<Vec<Value>, BoardError> {
+    pub async fn paginate(
+        &self,
+        path: &str,
+        query: &[(&str, String)],
+    ) -> Result<Vec<Value>, BoardError> {
         let mut items = Vec::new();
         for page in 1_u32.. {
             let mut query = query.to_vec();
@@ -142,7 +152,10 @@ impl GitLabClient {
     }
 
     /// `tokenScopes`: what the sign-in may do. `None` when this GitLab cannot tell.
-    pub(super) async fn token_scopes(&self, method: GitLabMethod) -> Result<Option<Vec<String>>, BoardError> {
+    pub(super) async fn token_scopes(
+        &self,
+        method: GitLabMethod,
+    ) -> Result<Option<Vec<String>>, BoardError> {
         let answer = match method {
             GitLabMethod::Token => {
                 let answer = self.request("/personal_access_tokens/self", &[]).await;
@@ -166,7 +179,10 @@ impl GitLabClient {
 
     /// `resolveNamespace`: the project with this path, or else the group. `None` when this account sees
     /// neither.
-    pub(super) async fn resolve_namespace(&self, full_path: &str) -> Result<Option<Namespace>, BoardError> {
+    pub(super) async fn resolve_namespace(
+        &self,
+        full_path: &str,
+    ) -> Result<Option<Namespace>, BoardError> {
         let encoded = encode_uri_component(full_path);
         for (kind, route) in [
             (ImportSourceScopeKind::Project, "projects"),
@@ -198,7 +214,10 @@ impl GitLabClient {
         } else {
             "issues"
         };
-        let (project, number) = (encode_uri_component(project_path), encode_uri_component(number));
+        let (project, number) = (
+            encode_uri_component(project_path),
+            encode_uri_component(number),
+        );
         let item = match self
             .request(&format!("/projects/{project}/{kind}/{number}"), &[])
             .await
@@ -242,11 +261,16 @@ impl GitLabClient {
     }
 
     pub(super) async fn boards(&self, namespace: &Namespace) -> Result<Vec<Value>, BoardError> {
-        self.paginate(&format!("{}/boards", namespace.route()), &[]).await
+        self.paginate(&format!("{}/boards", namespace.route()), &[])
+            .await
     }
 
     /// Whether the project or group has this board. It fails when it does not.
-    pub(super) async fn check_board(&self, namespace: &Namespace, id: &str) -> Result<(), BoardError> {
+    pub(super) async fn check_board(
+        &self,
+        namespace: &Namespace,
+        id: &str,
+    ) -> Result<(), BoardError> {
         let path = format!("{}/boards/{}", namespace.route(), encode_uri_component(id));
         self.request(&path, &[]).await.map(|_| ())
     }

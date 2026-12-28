@@ -19,7 +19,9 @@ use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::retrieval::answer_agent::task_summaries_on;
-use kangentic_shared_content::retrieval::embedding_models::{EmbeddingModelDef, resolve_embedding_model};
+use kangentic_shared_content::retrieval::embedding_models::{
+    EmbeddingModelDef, resolve_embedding_model,
+};
 use kangentic_shared_domain::activity_engine::requires_user_interaction;
 use kangentic_shared_types::{
     AppConfigKnowledgeGraph, CommandTerminalHistorySearchResult, KnowledgeGraphRebuildPlan,
@@ -142,7 +144,11 @@ impl Inner {
 
     fn selected_model(&self) -> &'static EmbeddingModelDef {
         let config = self.config();
-        resolve_embedding_model(config.as_ref().and_then(|config| config.local_model.as_deref()))
+        resolve_embedding_model(
+            config
+                .as_ref()
+                .and_then(|config| config.local_model.as_deref()),
+        )
     }
 
     fn open_project_id(&self) -> Option<String> {
@@ -284,7 +290,10 @@ impl Inner {
                 self.schedule_finalize_index(session_id);
                 self.schedule_archive(session_id, FINALIZE_DEBOUNCE);
             }
-            SessionNews::Activity { session_id, activity } if requires_user_interaction(Some(activity)) => {
+            SessionNews::Activity {
+                session_id,
+                activity,
+            } if requires_user_interaction(Some(activity)) => {
                 self.schedule_live_index(session_id);
                 self.schedule_archive(session_id, LIVE_INDEX_DEBOUNCE);
             }
@@ -509,7 +518,9 @@ impl Inner {
         Ok(projects.into_iter().map(|project| project.id).collect())
     }
 
-    async fn rebuild_everything(self: &Arc<Self>) -> Result<KnowledgeGraphRebuildPlan, RebuildError> {
+    async fn rebuild_everything(
+        self: &Arc<Self>,
+    ) -> Result<KnowledgeGraphRebuildPlan, RebuildError> {
         if self.is_disposed() {
             return Ok(NOTHING_TO_REWRITE);
         }
@@ -520,7 +531,10 @@ impl Inner {
         let calls = Arc::clone(&self.parts.calls);
         let rebuilt = self
             .on_chain(async move {
-                let request = RebuildIndex { project_ids, choice };
+                let request = RebuildIndex {
+                    project_ids,
+                    choice,
+                };
                 call(&*calls, &request, CallTimeout::Never).await
             })
             .await?;
@@ -532,13 +546,19 @@ impl Inner {
             "[retrieval] rebuild projects={project_count} summaries marked for rewrite={summaries_to_rewrite}"
         );
         if let Some(open) = self.open_project_id() {
-            let project = self.parts.projects.get(&open).map_err(RebuildError::Projects)?;
+            let project = self
+                .parts
+                .projects
+                .get(&open)
+                .map_err(RebuildError::Projects)?;
             if let Some(project) = project {
                 self.stop(Some(&project.id));
                 self.start_for_project(&project);
                 self.summary_scheduler.request(&project.id);
             }
         }
-        Ok(KnowledgeGraphRebuildPlan { summaries_to_rewrite })
+        Ok(KnowledgeGraphRebuildPlan {
+            summaries_to_rewrite,
+        })
     }
 }

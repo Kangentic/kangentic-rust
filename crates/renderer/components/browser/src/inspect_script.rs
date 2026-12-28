@@ -18,14 +18,17 @@ const FINGERPRINT: &str = concat!("\n", include_str!("scripts/fingerprint.js"));
 const HOVER: &str = include_str!("scripts/hover-at-point.js");
 
 /// Takes the outline away.
-pub const MARK_HOVER_CLEAR_SCRIPT: &str = concat!("\n", include_str!("scripts/mark-hover-clear.js"));
+pub const MARK_HOVER_CLEAR_SCRIPT: &str =
+    concat!("\n", include_str!("scripts/mark-hover-clear.js"));
 
 /// Holds the outline off for a capture. It answers once a frame without it is on the screen, and at once when
 /// there was none.
-pub const MARK_CAPTURE_HOLD_SCRIPT: &str = concat!("\n", include_str!("scripts/mark-capture-hold.js"));
+pub const MARK_CAPTURE_HOLD_SCRIPT: &str =
+    concat!("\n", include_str!("scripts/mark-capture-hold.js"));
 
 /// Ends the hold of one capture.
-pub const MARK_CAPTURE_RELEASE_SCRIPT: &str = concat!("\n", include_str!("scripts/mark-capture-release.js"));
+pub const MARK_CAPTURE_RELEASE_SCRIPT: &str =
+    concat!("\n", include_str!("scripts/mark-capture-release.js"));
 
 /// Both numbers of a point, with 0 for one that is no number.
 fn point(x: f64, y: f64) -> String {

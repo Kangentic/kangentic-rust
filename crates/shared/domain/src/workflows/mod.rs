@@ -17,8 +17,8 @@ pub use run_settings::*;
 
 use kangentic_i18n::{Text, msg, text};
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfigWorkflows, Number, OrUnknown, Workflow, WorkflowPausedTaskSuspendedBy,
-    WorkflowState, WorkflowSummary,
+    AgentDetectionInfo, AppConfigWorkflows, Number, OrUnknown, Workflow,
+    WorkflowPausedTaskSuspendedBy, WorkflowState, WorkflowSummary,
 };
 use serde::Serialize;
 
@@ -116,7 +116,11 @@ pub fn is_shown_paused_by_tasks(summary: &WorkflowSummary) -> bool {
 
 /// Whom the tip of a workflow's Resume names.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ResumeTipSubject<'a> {
     /// One task that was paused because its agent was idle.
     Idle {
@@ -147,7 +151,9 @@ pub fn resume_tip_subject(summary: &WorkflowSummary) -> Option<ResumeTipSubject<
                 display_id: task.display_id,
             },
         },
-        paused => ResumeTipSubject::Several { count: paused.len() },
+        paused => ResumeTipSubject::Several {
+            count: paused.len(),
+        },
     })
 }
 

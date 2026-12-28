@@ -45,7 +45,12 @@ mod tests {
 
     #[test]
     fn sorts_the_names_of_a_folder_where_node_does() {
-        let sorted = |platform| in_node_order(["b", "a10", "B", "a2"].map(str::to_owned).to_vec(), platform);
+        let sorted = |platform| {
+            in_node_order(
+                ["b", "a10", "B", "a2"].map(str::to_owned).to_vec(),
+                platform,
+            )
+        };
         assert_eq!(sorted(Platform::Linux), ["B", "a10", "a2", "b"]);
         assert_eq!(sorted(Platform::Windows), ["b", "a10", "B", "a2"]);
     }

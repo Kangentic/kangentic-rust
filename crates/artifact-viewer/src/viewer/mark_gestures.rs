@@ -70,7 +70,8 @@ impl<P: Page> Viewer<P> {
     pub(super) fn update_marking(&mut self) {
         if let Some(tool) = self.active_tool() {
             self.page.remove_attribute(&self.canvas, "data-marking");
-            self.page.set_attribute(&self.canvas, "data-tool", tool.as_str());
+            self.page
+                .set_attribute(&self.canvas, "data-tool", tool.as_str());
         } else {
             self.page.set_attribute(&self.canvas, "data-marking", "off");
             self.page.remove_attribute(&self.canvas, "data-tool");
@@ -101,7 +102,8 @@ impl<P: Page> Viewer<P> {
     /// The board whose page is under a target, unless the board is live.
     pub(super) fn board_under(&self, target: &P::Node) -> Option<usize> {
         let shield = self.page.closest(target, "board-shield")?;
-        let holds = |entry: &Rc<MountedBoard<P::Node>>| self.page.contains(&entry.page.frame_box, &shield);
+        let holds =
+            |entry: &Rc<MountedBoard<P::Node>>| self.page.contains(&entry.page.frame_box, &shield);
         self.mounted.iter().position(holds)
     }
 
@@ -177,7 +179,8 @@ impl<P: Page> Viewer<P> {
             gesture.screen_points.push(point_at(event.x, event.y));
         }
         if let Some((_, path)) = &gesture.ink {
-            self.page.set_attribute(path, "d", &path_data(&gesture.points));
+            self.page
+                .set_attribute(path, "d", &path_data(&gesture.points));
         }
     }
 
@@ -297,7 +300,9 @@ impl<P: Page> Viewer<P> {
 
     fn end_mark_gesture(&mut self, gesture: &MarkGesture<P::Node>, cancelled: bool) {
         // Without ink the pointer never moved far enough to draw.
-        let Some((ink, path)) = &gesture.ink else { return };
+        let Some((ink, path)) = &gesture.ink else {
+            return;
+        };
         let Some(entry) = self.mounted.get(gesture.board).filter(|_| !cancelled) else {
             self.page.remove(path);
             return;
@@ -326,7 +331,9 @@ impl<P: Page> Viewer<P> {
 
     /// The address a board's frame was loaded from.
     fn frame_url(&self, entry: &MountedBoard<P::Node>) -> String {
-        self.page.attribute(&entry.page.frame, "src").unwrap_or_default()
+        self.page
+            .attribute(&entry.page.frame, "src")
+            .unwrap_or_default()
     }
 
     pub(super) fn send_pick(&mut self, pick: ClickPick) {

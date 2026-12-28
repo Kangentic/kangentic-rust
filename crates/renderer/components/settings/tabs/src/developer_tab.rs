@@ -7,7 +7,9 @@ use kangentic_shared_types::AppConfig;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_kit::icon::BUG;
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
-use kangentic_ui_settings_panel::settings::settings_card::{CardToggleRow, SettingTag, SettingsCard};
+use kangentic_ui_settings_panel::settings::settings_card::{
+    CardToggleRow, SettingTag, SettingsCard,
+};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_utils_board::keybindings::format_combo;
 
@@ -20,7 +22,8 @@ pub fn DeveloperTab(global_config: Shared<AppConfig>) -> Element {
     let is_mac = use_outside().is_mac();
     let update_global = use_scoped_update(SettingScope::Global);
     let developer = global_config.developer.unwrap_or_default();
-    let overlay_combo = effective_combo("debug.toggleOverlay", Some(&global_config.hotkey_overrides));
+    let overlay_combo =
+        effective_combo("debug.toggleOverlay", Some(&global_config.hotkey_overrides));
     let overlay_tag = (!overlay_combo.is_empty()).then(|| {
         rsx! {
             SettingTag { {format_combo(overlay_combo, is_mac)} }

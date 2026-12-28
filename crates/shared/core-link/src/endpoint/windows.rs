@@ -13,7 +13,9 @@ use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions};
+use tokio::net::windows::named_pipe::{
+    ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions,
+};
 use uuid::Uuid;
 use windows::Win32::Foundation::{CloseHandle, ERROR_PIPE_BUSY, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
@@ -21,8 +23,8 @@ use windows::Win32::Security::Authorization::{
     SDDL_REVISION_1, SE_KERNEL_OBJECT,
 };
 use windows::Win32::Security::{
-    GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES,
-    TOKEN_QUERY, TOKEN_USER, TokenUser,
+    GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+    SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{HSTRING, PWSTR};
@@ -130,7 +132,10 @@ pub(crate) async fn connect(data_dir: &Path, role: Role) -> Result<ClientStream,
 }
 
 fn is_busy(error: &io::Error) -> bool {
-    error.raw_os_error().and_then(|code| u32::try_from(code).ok()) == Some(ERROR_PIPE_BUSY.0)
+    error
+        .raw_os_error()
+        .and_then(|code| u32::try_from(code).ok())
+        == Some(ERROR_PIPE_BUSY.0)
 }
 
 fn pipe_name(role: Role, run: Uuid) -> String {
@@ -156,7 +161,9 @@ fn create(name: &str, access: &str, first: bool) -> io::Result<NamedPipeServer> 
         .out_buffer_size(PIPE_BYTES);
     // SAFETY: `attributes` is a whole SECURITY_ATTRIBUTES, and it and the descriptor it points at live
     // until after the call.
-    unsafe { options.create_with_security_attributes_raw(name, (&raw mut attributes).cast::<c_void>()) }
+    unsafe {
+        options.create_with_security_attributes_raw(name, (&raw mut attributes).cast::<c_void>())
+    }
 }
 
 /// A security descriptor the system allocated.
@@ -298,7 +305,8 @@ mod tests {
         let mut listener = Listener::bind(folder.path(), Role::Core).unwrap();
         // The first end is made one way and every later one another.
         for _ in 0..3 {
-            let (server, client) = tokio::join!(listener.accept(), connect(folder.path(), Role::Core));
+            let (server, client) =
+                tokio::join!(listener.accept(), connect(folder.path(), Role::Core));
             let client = client.unwrap();
             let list = access_list(&client);
             // FA is every right a pipe has, which GA turns into.

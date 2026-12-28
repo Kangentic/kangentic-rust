@@ -42,7 +42,8 @@ impl WalkthroughActivation {
         match step.opens(&swimlanes, lane.as_deref()) {
             StepOpens::ProjectSettings(tab) => {
                 let project = app.projects.get().current_project.clone();
-                let named = project.filter(|project| !project.path.is_empty() && !project.name.is_empty());
+                let named =
+                    project.filter(|project| !project.path.is_empty() && !project.name.is_empty());
                 if let Some(project) = named {
                     let configs = app.configs.clone();
                     // The panel closed a moment ago, and would not open again in the same frame.
@@ -52,7 +53,8 @@ impl WalkthroughActivation {
                 }
             }
             StepOpens::BoardManager(lane) => {
-                app.board.set(|board| board.open_board_manager(lane.as_deref()));
+                app.board
+                    .set(|board| board.open_board_manager(lane.as_deref()));
             }
             StepOpens::NewTask => {
                 app.board.set(|board| board.request_new_task());

@@ -114,7 +114,11 @@ impl Drop for ArtifactServer {
     }
 }
 
-async fn accept_connections(listener: TcpListener, site: Arc<ArtifactSite>, closed: CancellationToken) {
+async fn accept_connections(
+    listener: TcpListener,
+    site: Arc<ArtifactSite>,
+    closed: CancellationToken,
+) {
     loop {
         let accepted = tokio::select! {
             () = closed.cancelled() => return,
@@ -199,7 +203,9 @@ fn text_of(headers: &HeaderMap, name: &HeaderName) -> Option<String> {
 fn written(answer: Answer) -> Response<HttpBody> {
     let body = match answer.body {
         AnswerBody::Nothing => Empty::new().map_err(|never| match never {}).boxed_unsync(),
-        AnswerBody::Whole(bytes) => Full::new(bytes).map_err(|never| match never {}).boxed_unsync(),
+        AnswerBody::Whole(bytes) => Full::new(bytes)
+            .map_err(|never| match never {})
+            .boxed_unsync(),
         AnswerBody::Pieces(pieces) => {
             // An error ends the connection, so that nobody takes half a file for the whole one.
             let sent = stream::try_unfold(pieces, async |mut pieces| {
@@ -212,7 +218,8 @@ fn written(answer: Answer) -> Response<HttpBody> {
         }
     };
     let mut response = Response::new(body);
-    *response.status_mut() = StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    *response.status_mut() =
+        StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     for (name, value) in answer.headers {
         if let Ok(value) = HeaderValue::from_str(&value) {
             response.headers_mut().insert(name, value);

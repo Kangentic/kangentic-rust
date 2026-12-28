@@ -51,7 +51,11 @@ struct Index {
 }
 
 impl TaskArtifactIndex for Index {
-    fn set_local_artifacts(&self, _task_id: &str, summaries: &[LocalArtifactSummary]) -> Result<bool> {
+    fn set_local_artifacts(
+        &self,
+        _task_id: &str,
+        summaries: &[LocalArtifactSummary],
+    ) -> Result<bool> {
         if self.is_locked.load(Ordering::SeqCst) {
             return Err(plain_error("database is locked"));
         }
@@ -119,7 +123,9 @@ impl Setup {
         let heard = announced.clone();
         let listening = artifacts
             .changed()
-            .listen(move |event: &LocalArtifactsChangedEvent| heard.lock().unwrap().push(event.clone()));
+            .listen(move |event: &LocalArtifactsChangedEvent| {
+                heard.lock().unwrap().push(event.clone())
+            });
         let index = Arc::new(Index::default());
         *index.stored.lock().unwrap() = indexed;
         Self {
@@ -181,7 +187,10 @@ async fn a_deleted_task_loses_its_artifacts_drawings_and_publish_folder_and_no_o
         setup.make(&["drawings", &other]),
     ];
     let project = setup.project();
-    setup.artifacts.remove_task_artifacts(Some(&project), TASK).await;
+    setup
+        .artifacts
+        .remove_task_artifacts(Some(&project), TASK)
+        .await;
     assert!(gone.iter().all(|folder| !folder.exists()));
     assert!(kept.iter().all(|folder| folder.exists()));
     assert_eq!(setup.reported(), Vec::<String>::new());
@@ -194,7 +203,10 @@ async fn a_removal_that_fails_is_reported_and_one_with_no_project_does_nothing()
     assert_eq!(setup.reported(), Vec::<String>::new());
     setup.disk.is_held.store(true, Ordering::SeqCst);
     let project = setup.project();
-    setup.artifacts.remove_task_artifacts(Some(&project), TASK).await;
+    setup
+        .artifacts
+        .remove_task_artifacts(Some(&project), TASK)
+        .await;
     assert_eq!(setup.reported(), ["task_delete"]);
 }
 
@@ -296,7 +308,11 @@ async fn a_project_whose_host_is_not_set_up_is_refused() {
     let errors = [
         setup.artifacts.store(&place).err().unwrap(),
         setup.artifacts.design_kit(&place).err().unwrap(),
-        setup.artifacts.drawings(&place, "/shells/lab").err().unwrap(),
+        setup
+            .artifacts
+            .drawings(&place, "/shells/lab")
+            .err()
+            .unwrap(),
     ];
     assert!(errors.iter().all(|error| error.to_string() == refusal));
 }
@@ -310,7 +326,10 @@ async fn names_the_newest_design_kit_of_a_project() {
     assert_eq!(setup.artifacts.design_kit_line(Some("")).await, None);
     assert_eq!(setup.artifacts.design_kit_line(Some(&project)).await, None);
     // Its host cannot be reached.
-    assert_eq!(setup.artifacts.design_kit_line(Some("/shells/lab")).await, None);
+    assert_eq!(
+        setup.artifacts.design_kit_line(Some("/shells/lab")).await,
+        None
+    );
 
     let kit = setup
         .artifacts
@@ -342,7 +361,11 @@ async fn names_the_newest_design_kit_of_a_project() {
             .await
             .unwrap();
     }
-    let line = setup.artifacts.design_kit_line(Some(&project)).await.unwrap();
+    let line = setup
+        .artifacts
+        .design_kit_line(Some(&project))
+        .await
+        .unwrap();
     let start = "This project has a design kit, captured from http://localhost:5173/board on 2026-12-17 at 10:00 UTC, a build of 7d41e09. ";
     assert!(line.starts_with(start), "{line}");
 }

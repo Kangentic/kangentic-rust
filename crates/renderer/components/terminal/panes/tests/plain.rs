@@ -19,9 +19,9 @@ use kangentic_ui_terminal::context_bar_fold::{
     ContextBarFoldId, ContextBarFoldInput, ContextBarFoldItem, resolve_context_bar_fold,
 };
 use kangentic_ui_terminal::monitor_view_model::{
-    MonitorGroup, MonitorRenderUnit, MonitorRow, apply_project_scope, bucket_of, filter_rows, group_rows,
-    is_live_bucket, monitor_activity_mark, monitor_activity_sort_value, monitor_line_input,
-    monitor_slot_kind, needs_user, sort_rows, summarize, to_render_units,
+    MonitorGroup, MonitorRenderUnit, MonitorRow, apply_project_scope, bucket_of, filter_rows,
+    group_rows, is_live_bucket, monitor_activity_mark, monitor_activity_sort_value,
+    monitor_line_input, monitor_slot_kind, needs_user, sort_rows, summarize, to_render_units,
 };
 use kangentic_ui_terminal::monitor_workspace_restore::{
     MonitorWorkspaceRestoreInput, plan_monitor_workspace_restore, should_persist_monitor_workspace,
@@ -148,7 +148,8 @@ fn a_row_of_the_monitor_is_in_the_state_the_original_gives_it() {
         let row: MonitorSessionRow = case.argument(0);
         let bucket = bucket_of(&row);
         let mark = |needs_you| monitor_activity_mark(&row, needs_you).as_str();
-        let slot = |shows_trail, has_trail| monitor_slot_kind(&row, shows_trail, has_trail).as_str();
+        let slot =
+            |shows_trail, has_trail| monitor_slot_kind(&row, shows_trail, has_trail).as_str();
         let line = activity_line(
             &monitor_line_input(&row, case.argument(1), case.argument(2)),
             &time(),

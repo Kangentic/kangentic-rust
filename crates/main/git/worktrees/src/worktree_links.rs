@@ -17,7 +17,9 @@ use crate::error::WorktreeError;
 use crate::link_check::{has_link_on_path, may_be_link};
 use crate::node_modules_link::{folder_link_kind, folder_link_name, remove_link_only};
 use crate::rm_with_retry::RemoveWithRetryOptions;
-use crate::worktree_copy::entry_path::{absolute_path, has_glob_magic, is_at_or_under, normalize_entry};
+use crate::worktree_copy::entry_path::{
+    absolute_path, has_glob_magic, is_at_or_under, normalize_entry,
+};
 use crate::worktrees::{Worktrees, random_hex};
 
 const LINK_RECORD_FILE: &str = "kangentic-links.json";
@@ -27,7 +29,11 @@ fn is_there(disk: &dyn WorktreeDisk, path: &str) -> bool {
 }
 
 /// `readLinkRecord(worktreePath)`: the folders that were linked, or `None` when nobody can tell.
-fn read_link_record(disk: &dyn WorktreeDisk, platform: Platform, worktree_path: &str) -> Option<Vec<String>> {
+fn read_link_record(
+    disk: &dyn WorktreeDisk,
+    platform: Platform,
+    worktree_path: &str,
+) -> Option<Vec<String>> {
     let Some(git_dir) = resolve_git_dir(disk, platform, worktree_path) else {
         let has_git = is_there(disk, &platform.join(&[worktree_path, ".git"]));
         return (!has_git).then(Vec::new);
@@ -112,7 +118,9 @@ impl Worktrees {
         };
         if result.is_err() {
             // What stays is one small file.
-            let _ = self.on_disk(move |disk| disk.unlink_path(&temporary_path)).await;
+            let _ = self
+                .on_disk(move |disk| disk.unlink_path(&temporary_path))
+                .await;
         }
         Ok(result?)
     }
@@ -124,7 +132,12 @@ impl Worktrees {
 
     /// `linkWorktreeFolders(worktreePath, rootPath, entries)`. It replaces nothing the worktree has, and a
     /// folder that stays unlinked ends nothing.
-    pub async fn link_worktree_folders(&self, worktree_path: &str, root_path: &str, entries: &[String]) {
+    pub async fn link_worktree_folders(
+        &self,
+        worktree_path: &str,
+        root_path: &str,
+        entries: &[String],
+    ) {
         let platform = self.platform();
         let mut folders = IndexSet::new();
         for entry in entries {
@@ -137,7 +150,11 @@ impl Worktrees {
                 tracing::warn!("[WORKTREE] Skipped a link entry: {entry}");
                 continue;
             };
-            let paths = (worktree_path.to_owned(), root_path.to_owned(), folder.clone());
+            let paths = (
+                worktree_path.to_owned(),
+                root_path.to_owned(),
+                folder.clone(),
+            );
             let looked = self
                 .on_disk(move |disk| look_at_entry(disk, platform, &paths.0, &paths.1, &paths.2))
                 .await;
@@ -167,7 +184,9 @@ impl Worktrees {
             })
             .await;
         let Some(git_dir) = git_dir else {
-            tracing::warn!("[WORKTREE] No git folder for {worktree_path}, so its folders stay unlinked");
+            tracing::warn!(
+                "[WORKTREE] No git folder for {worktree_path}, so its folders stay unlinked"
+            );
             return;
         };
         let Some(recorded) = recorded else {
@@ -176,11 +195,16 @@ impl Worktrees {
             );
             return;
         };
-        let all = recorded.into_iter().chain(folders.iter().cloned()).collect();
+        let all = recorded
+            .into_iter()
+            .chain(folders.iter().cloned())
+            .collect();
         let record_path = platform.join(&[&git_dir, LINK_RECORD_FILE]);
         if let Err(error) = self.write_link_record(&record_path, &all).await {
             self.report(&error, "link_record", ReportLevel::Error);
-            tracing::warn!("[WORKTREE] Could not record the linked folders, so they stay unlinked: {error}");
+            tracing::warn!(
+                "[WORKTREE] Could not record the linked folders, so they stay unlinked: {error}"
+            );
             return;
         }
 
@@ -196,7 +220,11 @@ impl Worktrees {
 
     /// `clearWorktreeLinks(worktreePath, options)`: takes every link out, and `node_modules` whatever it is.
     /// False when a link may still be there, and then nothing may delete the worktree.
-    pub async fn clear_worktree_links(&self, worktree_path: &str, options: &RemoveWithRetryOptions) -> bool {
+    pub async fn clear_worktree_links(
+        &self,
+        worktree_path: &str,
+        options: &RemoveWithRetryOptions,
+    ) -> bool {
         let platform = self.platform();
         let path = worktree_path.to_owned();
         let is_cleared = self
@@ -211,7 +239,9 @@ impl Worktrees {
         let node_modules = platform.join(&[worktree_path, "node_modules"]);
         let is_link_left = self.remove_node_modules_path(&node_modules, options).await;
         if is_link_left {
-            tracing::warn!("[WORKTREE] The node_modules link of {worktree_path} would not come out");
+            tracing::warn!(
+                "[WORKTREE] The node_modules link of {worktree_path} would not come out"
+            );
         }
         is_cleared && !is_link_left
     }
@@ -258,7 +288,9 @@ fn make_links(
 mod tests {
     use super::*;
     use crate::disk::LinkKind;
-    use crate::test_support::{FakeWorktrees, FaultyDisk, Repository, TempFolder, fake_worktrees, make_link};
+    use crate::test_support::{
+        FakeWorktrees, FaultyDisk, Repository, TempFolder, fake_worktrees, make_link,
+    };
 
     /// A project with folders git ignores, and a worktree of it.
     struct Project {
@@ -297,7 +329,10 @@ mod tests {
         async fn clear(&self) -> bool {
             let options = RemoveWithRetryOptions::once();
             let tree = self.root.at("tree");
-            self.fake.worktrees.clear_worktree_links(&tree, &options).await
+            self.fake
+                .worktrees
+                .clear_worktree_links(&tree, &options)
+                .await
         }
 
         fn record(&self) -> Option<String> {
@@ -316,7 +351,10 @@ mod tests {
         assert!(project.root.exists("tree/datasets/big/a.bin"));
         project.root.write("tree/vendor/new.js", "1");
         assert!(project.root.exists("vendor/new.js"));
-        assert_eq!(project.record().unwrap(), "[\n  \"datasets\",\n  \"vendor\"\n]");
+        assert_eq!(
+            project.record().unwrap(),
+            "[\n  \"datasets\",\n  \"vendor\"\n]"
+        );
         assert_eq!(project.git_in_tree(&["status", "--porcelain"]), "");
         // Again, as a spare worktree does it, with one more.
         project.root.make_folder("linked-already");
@@ -342,7 +380,10 @@ mod tests {
             "datasets",
         ];
         project.link(&entries).await;
-        assert_eq!((project.record(), project.disk.calls("symlink")), (None, vec![]));
+        assert_eq!(
+            (project.record(), project.disk.calls("symlink")),
+            (None, vec![])
+        );
         assert!(project.root.exists("tree/datasets/own.txt"));
         assert!(!project.root.exists("datasets/deep"));
     }
@@ -444,7 +485,11 @@ mod tests {
         project.root.write("tree/node_modules/own.js", "1");
         std::fs::rename(project.root.at("tree"), project.root.at("moved")).unwrap();
         let moved = project.root.at("moved");
-        project.fake.worktrees.clear_moved_worktree_links(&moved).await;
+        project
+            .fake
+            .worktrees
+            .clear_moved_worktree_links(&moved)
+            .await;
         assert!(!project.root.exists("moved/datasets"));
         assert!(project.root.exists("datasets/big/a.bin"));
         assert!(project.root.exists("moved/node_modules/own.js"));
@@ -499,7 +544,11 @@ mod tests {
             .write(".git/worktrees/tree/kangentic-links.json", "{ torn");
         std::fs::rename(project.root.at("tree"), project.root.at("moved")).unwrap();
         let moved = project.root.at("moved");
-        project.fake.worktrees.clear_moved_worktree_links(&moved).await;
+        project
+            .fake
+            .worktrees
+            .clear_moved_worktree_links(&moved)
+            .await;
         assert!(!project.root.exists("moved/node_modules"));
         assert!(project.root.exists("node_modules/a.js"));
         // The one that deletes the copy does not enter this link.

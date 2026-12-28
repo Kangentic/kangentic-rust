@@ -28,7 +28,8 @@ pub fn MaximizeOnDoubleClick(
         let target = event
             .target()
             .and_then(|target| target.dyn_into::<WebElement>().ok());
-        let interactive = target.and_then(|target| target.closest(INTERACTIVE_SELECTOR).ok().flatten());
+        let interactive =
+            target.and_then(|target| target.closest(INTERACTIVE_SELECTOR).ok().flatten());
         if interactive.is_some_and(|interactive| header.contains(Some(&interactive))) {
             last_click.set(None);
             return;
@@ -42,7 +43,11 @@ pub fn MaximizeOnDoubleClick(
             last_click.set(Some(now));
         }
     };
-    let select = if ontoggle.is_some() { "select-none " } else { "" };
+    let select = if ontoggle.is_some() {
+        "select-none "
+    } else {
+        ""
+    };
     rsx! {
         div {
             class: "{select}{class}",

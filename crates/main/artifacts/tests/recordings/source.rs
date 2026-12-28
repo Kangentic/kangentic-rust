@@ -53,7 +53,11 @@ struct FakeHost {
 impl FakeHost {
     fn answer(&self, asked: &[String]) -> (Option<i64>, String) {
         if asked[0] == "kangentic-artifact-source" {
-            let lines: Vec<String> = self.lines.iter().map(|line| format!("KG:{line}\n")).collect();
+            let lines: Vec<String> = self
+                .lines
+                .iter()
+                .map(|line| format!("KG:{line}\n"))
+                .collect();
             return (self.code, lines.concat());
         }
         let stdout = match self.files.get(&asked[1]) {
@@ -96,7 +100,8 @@ async fn a_host_folder_is_listed_and_read_as_in_the_original() {
             requests: Mutex::default(),
         };
         let source: String = case.argument(0);
-        let outcome = match read_host_source(&host, &conversions(Platform::Windows), &source).await {
+        let outcome = match read_host_source(&host, &conversions(Platform::Windows), &source).await
+        {
             Ok(files) => json!({ "ok": shown_files(&files) }),
             Err(error) => json!({
                 "error": error.to_string(),
@@ -156,7 +161,10 @@ async fn refuses_a_relative_path_and_one_with_nothing_at_it() {
     assert_eq!(message, "relative/folder is not an absolute path.");
     let folder = tempfile::tempdir().unwrap();
     let gone = folder.path().join("gone");
-    assert_eq!(refusal(&gone).await, format!("Nothing is at {}.", gone.display()));
+    assert_eq!(
+        refusal(&gone).await,
+        format!("Nothing is at {}.", gone.display())
+    );
 }
 
 #[tokio::test]
@@ -228,7 +236,11 @@ async fn refuses_a_folder_with_too_many_bytes_or_files() {
     for part in 0..=400 {
         write_sized(folder.path(), &format!("part{part}"), 0);
     }
-    assert!(refusal(folder.path()).await.contains("holds more than 400 files"));
+    assert!(
+        refusal(folder.path())
+            .await
+            .contains("holds more than 400 files")
+    );
 }
 
 #[tokio::test]

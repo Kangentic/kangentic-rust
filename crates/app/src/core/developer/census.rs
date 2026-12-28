@@ -55,7 +55,10 @@ fn requester(sessions: Option<&SessionsForTools>) -> Option<HostMemoryCensusRequ
 
 fn standing(databases: &Databases, task_id: &str) -> Result<CensusTaskStanding, Caught> {
     let ids = databases.open_project_ids();
-    let open: Vec<_> = ids.iter().filter_map(|id| databases.open_project(id)).collect();
+    let open: Vec<_> = ids
+        .iter()
+        .filter_map(|id| databases.open_project(id))
+        .collect();
     classify_task_across_open_projects(open.iter().map(|database| &**database), task_id)
         .map_err(|error| caught(&error))
 }

@@ -62,7 +62,10 @@ fn lists_a_folder_in_the_order_of_its_names() {
     }
     disk.list_backwards();
     let paths = |folder: &str| ["B", "a", "é"].map(|name| format!("{folder}/{name}"));
-    assert_eq!(list_project_folders(&disk, LINUX, "/p").unwrap(), paths("/p"));
+    assert_eq!(
+        list_project_folders(&disk, LINUX, "/p").unwrap(),
+        paths("/p")
+    );
     let full_path = |entry: RankedEntry| entry.full_path;
     let options = MostRecentDirs::default();
     let folders = list_most_recent_dirs(&disk, LINUX, "/p", 9, options);
@@ -76,7 +79,11 @@ fn lists_a_folder_in_the_order_of_its_names() {
         paths("/files")
     );
     let pairs = collect_relocation_pairs(&disk, LINUX, "/old", "/new", &[]);
-    let moved: Vec<String> = pairs.into_iter().skip(1).map(|pair| pair.new_absolute).collect();
+    let moved: Vec<String> = pairs
+        .into_iter()
+        .skip(1)
+        .map(|pair| pair.new_absolute)
+        .collect();
     assert_eq!(moved, paths("/new/.kangentic/worktrees"));
     let fallbacks = standard_unix_fallback_paths(&disk, LINUX, "/home", "cli");
     let of_nvm = paths("/home/.nvm/versions/node").map(|version| format!("{version}/bin/cli"));
@@ -96,7 +103,10 @@ fn takes_a_folder_it_cannot_ask_about_for_there() {
 
 #[test]
 fn holds_a_file_until_the_last_session_ends() {
-    for (fixture, platform) in [("folder-holds-linux", LINUX), ("folder-holds-win32", WINDOWS)] {
+    for (fixture, platform) in [
+        ("folder-holds-linux", LINUX),
+        ("folder-holds-win32", WINDOWS),
+    ] {
         each_case(fixture, |case| {
             let steps: Vec<Vec<Option<String>>> = case.argument(0);
             let holds = SharedFolderHolds::new(platform);
@@ -140,7 +150,11 @@ fn counts_a_link_that_may_lead_to_a_folder() {
     disk.put("/real/x", "");
     disk.put("/file", "");
     disk.put("/s/a/x", "");
-    for (link, target) in [("/s/dir", "/real"), ("/s/file", "/file"), ("/s/gone", "/gone")] {
+    for (link, target) in [
+        ("/s/dir", "/real"),
+        ("/s/file", "/file"),
+        ("/s/gone", "/gone"),
+    ] {
         disk.put_link(link, target);
     }
     disk.put_link("/s/locked", "/other");
@@ -163,7 +177,9 @@ fn pairs_each_old_path_with_its_new_one() {
             let (old, new): (String, String) = (case.argument(0), case.argument(1));
             let more: Vec<String> = case.argument(2);
             let disk = FakeDisk::of(case);
-            case.assert_returns(&collect_relocation_pairs(&disk, platform, &old, &new, &more));
+            case.assert_returns(&collect_relocation_pairs(
+                &disk, platform, &old, &new, &more,
+            ));
         });
     }
 }
@@ -211,12 +227,17 @@ fn replaces_a_file_and_keeps_the_old_one() {
 fn leaves_a_file_it_cannot_replace_as_it_was() {
     let disk = FakeDisk::default();
     disk.put("/s/a.json", "before");
-    disk.fail("rename", "/s/a.json.kangentic-tmp", ErrorKind::PermissionDenied);
+    disk.fail(
+        "rename",
+        "/s/a.json.kangentic-tmp",
+        ErrorKind::PermissionDenied,
+    );
     let options = RewriteOptions {
         backup: false,
         log_tag: "[X]",
     };
-    let (is_written, lines) = logged(|| atomic_write_file_with_backup(&disk, "/s/a.json", "after", options));
+    let (is_written, lines) =
+        logged(|| atomic_write_file_with_backup(&disk, "/s/a.json", "after", options));
     assert!(!is_written);
     assert_eq!(
         disk.files().into_iter().collect::<Vec<_>>(),
@@ -323,7 +344,13 @@ fn asks_git_whether_it_tracks_a_file() {
         let asked = runs.asked(|file, args, request| {
             let options = &request.options;
             let timeout = options.timeout.unwrap().as_millis();
-            json!([file, args, options.cwd, timeout as u64, options.windows_hide])
+            json!([
+                file,
+                args,
+                options.cwd,
+                timeout as u64,
+                options.windows_hide
+            ])
         });
         case.assert_returns(&json!({ "tracking": tracking_word(tracking), "asked": asked }));
     });
@@ -372,7 +399,10 @@ fn remembers_what_git_said_about_a_folder() {
 
 #[test]
 fn knows_where_a_cli_may_be() {
-    for (fixture, platform) in [("unix-fallback-paths", LINUX), ("win32-fallback-paths", WINDOWS)] {
+    for (fixture, platform) in [
+        ("unix-fallback-paths", LINUX),
+        ("win32-fallback-paths", WINDOWS),
+    ] {
         each_case(fixture, |case| {
             let disk = FakeDisk::of(case);
             let program: String = case.argument(0);
@@ -446,7 +476,9 @@ fn finds_the_conversation_of_a_run() {
         let asked = RefCell::new(Vec::new());
         let locate = |agent_session_id: &str, cwd: &str, place: Option<&_>| {
             assert!(place.is_none());
-            asked.borrow_mut().push(json!([agent_session_id, cwd, null]));
+            asked
+                .borrow_mut()
+                .push(json!([agent_session_id, cwd, null]));
             async { located }
         };
         let answer = finish(resolve_run_transcript_path(&disk, LINUX, input, locate));
@@ -520,8 +552,11 @@ fn says_why_an_account_gave_no_answer() {
         NoWindows,
         NoAnswer,
     ];
-    let identity = [IdentityReadReason::RunFailed, IdentityReadReason::Unreadable]
-        .map(|reason| IdentityReadError::new(reason).to_string());
+    let identity = [
+        IdentityReadReason::RunFailed,
+        IdentityReadReason::Unreadable,
+    ]
+    .map(|reason| IdentityReadError::new(reason).to_string());
     let unreadable = UnreadableUsageError {
         keys: "a,b".to_owned(),
     };

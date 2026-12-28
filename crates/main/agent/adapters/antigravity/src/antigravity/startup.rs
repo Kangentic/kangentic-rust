@@ -3,7 +3,9 @@
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_launch::terminal::{StartupScreenWords, identify_login_failure, named_startup_screen};
+use kangentic_agent_launch::terminal::{
+    StartupScreenWords, identify_login_failure, named_startup_screen,
+};
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::AgentStartupScreen;
 
@@ -53,6 +55,8 @@ pub fn identify_user_setup_failure(final_output: &str) -> Option<UserSetupMatch>
         .map(|sentence| JsRegex::new(sentence, ""))
     });
     identify_login_failure(final_output, |line| {
-        LOGIN_SENTENCES.iter().any(|sentence| sentence.is_match(line))
+        LOGIN_SENTENCES
+            .iter()
+            .any(|sentence| sentence.is_match(line))
     })
 }

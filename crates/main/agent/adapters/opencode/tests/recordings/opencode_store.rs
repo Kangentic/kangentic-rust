@@ -48,7 +48,9 @@ fn picks_the_tables_with_the_newest_message() {
 fn reads_the_end_of_a_conversation() {
     for (case, database, session) in sessions("opencode-tail") {
         let tail = store().tail(&database.path(), &session, case.argument(2));
-        case.assert_returns(&json!({ "entries": tail.entries, "totalPosition": tail.total_position }));
+        case.assert_returns(
+            &json!({ "entries": tail.entries, "totalPosition": tail.total_position }),
+        );
     }
 }
 
@@ -181,7 +183,9 @@ async fn waits_for_the_session_a_terminal_makes() {
             agent_version: Arc::new(|| None),
             should_continue: Arc::new(move || {
                 let asked = asked.fetch_add(1, Ordering::Relaxed) + 1;
-                capture.stop_after.is_none_or(|stop_after| asked < stop_after)
+                capture
+                    .stop_after
+                    .is_none_or(|stop_after| asked < stop_after)
             }),
         });
         let id = id.await;
@@ -203,8 +207,12 @@ fn names_what_a_database_is_missing() {
             log_tag: "kilo",
             verified_against: "7.0",
         };
-        let problems =
-            open_code_schema_problems(&database.connect(), &|| version.clone(), &store, Platform::Linux);
+        let problems = open_code_schema_problems(
+            &database.connect(),
+            &|| version.clone(),
+            &store,
+            Platform::Linux,
+        );
         case.assert_returns(&problems);
     }
 }
@@ -239,11 +247,15 @@ fn finds_a_folder_as_the_disk_names_it() {
     connection.execute(insert, (stored, SPAWNED_AT)).unwrap();
     let evidence = |platform: Platform, cwd: &str| {
         let store = OpenCodeStore::new(store_access(), platform);
-        let evidence = store.store_evidence(&database.path(), cwd, Some(SPAWNED_AT), &HashSet::new());
+        let evidence =
+            store.store_evidence(&database.path(), cwd, Some(SPAWNED_AT), &HashSet::new());
         json!(evidence)
     };
     assert_eq!(evidence(Platform::current(), &folder), "present");
-    assert_eq!(evidence(Platform::Windows, &folder.to_uppercase()), "present");
+    assert_eq!(
+        evidence(Platform::Windows, &folder.to_uppercase()),
+        "present"
+    );
 }
 
 #[test]
@@ -271,7 +283,8 @@ fn counts_the_saved_logins() {
 #[test]
 fn finds_opencodes_folder() {
     let home = |data_home: &str, platform: Platform, home: &str| {
-        let environment = Environment::from_iter([("XDG_DATA_HOME".to_owned(), data_home.to_owned())]);
+        let environment =
+            Environment::from_iter([("XDG_DATA_HOME".to_owned(), data_home.to_owned())]);
         open_code_data_home(&environment, platform, home)
     };
     let own = r"C:\Users\dev\.local\share";
@@ -285,7 +298,10 @@ fn finds_opencodes_folder() {
         ("data", own),
         ("", own),
     ] {
-        assert_eq!(home(data_home, Platform::Windows, r"C:\Users\dev"), expected);
+        assert_eq!(
+            home(data_home, Platform::Windows, r"C:\Users\dev"),
+            expected
+        );
     }
     for (data_home, expected) in [
         ("/data", "/data"),

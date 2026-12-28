@@ -12,20 +12,20 @@ use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfigAutomation, LinkClickTarget, PRMergeReadiness, PRState, ProjectSearchEntry,
-    ProjectSearchEntryKind,
+    AgentDetectionInfo, AppConfigAutomation, LinkClickTarget, PRMergeReadiness, PRState,
+    ProjectSearchEntry, ProjectSearchEntryKind,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_common::outside::{
-    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, PrCardLook,
-    PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions, SuggestionMenuState,
-    TemplateSegment, TemplateVariableTrigger,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside,
+    PrCardLook, PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions,
+    SuggestionMenuState, TemplateSegment, TemplateVariableTrigger,
 };
 use kangentic_ui_common::page::{self, Listener, Timeout, use_element_ref};
 use kangentic_ui_common::popover_position::{
-    PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy, PopoverVertical,
-    PreferRight, use_popover_position,
+    PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy,
+    PopoverVertical, PreferRight, use_popover_position,
 };
 use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_kit::icon::{
@@ -79,7 +79,9 @@ fn tone_class(state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> &'
             FIXABLE_CLASS
         }
         (Some(PRState::Open), Some(PRMergeReadiness::Blocked)) => BLOCKED_CLASS,
-        (Some(PRState::Open), Some(PRMergeReadiness::Queued | PRMergeReadiness::Running)) => IN_FLIGHT_CLASS,
+        (Some(PRState::Open), Some(PRMergeReadiness::Queued | PRMergeReadiness::Running)) => {
+            IN_FLIGHT_CLASS
+        }
         (Some(PRState::Open), _) => OPEN_CLASS,
         (Some(PRState::Merged), _) => MERGED_CLASS,
         _ => NEUTRAL_CLASS,
@@ -181,7 +183,8 @@ impl Outside for Example {
         popover: &web_sys::Element,
         options: PopoverOptions,
     ) -> PopoverPlacement {
-        let (Some(popover), Some(document)) = (popover.dyn_ref::<HtmlElement>(), page::document()) else {
+        let (Some(popover), Some(document)) = (popover.dyn_ref::<HtmlElement>(), page::document())
+        else {
             return PopoverPlacement::default();
         };
         let trigger = trigger.get_bounding_client_rect();
@@ -229,7 +232,8 @@ impl Outside for Example {
             };
             if options.strategy == PopoverStrategy::Fixed {
                 let layout = document.document_element();
-                let layout_size = |size: fn(&web_sys::Element) -> i32| layout.as_ref().map_or(0, size);
+                let layout_size =
+                    |size: fn(&web_sys::Element) -> i32| layout.as_ref().map_or(0, size);
                 let layout_width = f64::from(layout_size(web_sys::Element::client_width));
                 let layout_height = f64::from(layout_size(web_sys::Element::client_height));
                 let (top, bottom) = if is_above {
@@ -281,7 +285,8 @@ impl Outside for Example {
         } else {
             let fits_right = trigger.right() + width + padding <= window_width;
             let fits_left = trigger.left() - width >= padding;
-            let is_right = fits_right || (!fits_left && trigger.left() <= window_width - trigger.right());
+            let is_right =
+                fits_right || (!fits_left && trigger.left() <= window_width - trigger.right());
             horizontal = if is_right {
                 PopoverHorizontal::Right
             } else {
@@ -310,7 +315,10 @@ impl Outside for Example {
             );
         }
         write_styles(popover, &[("visibility", "visible")]);
-        PopoverPlacement { vertical, horizontal }
+        PopoverPlacement {
+            vertical,
+            horizontal,
+        }
     }
 
     fn use_suggestion_menu(&self, options: SuggestionMenuOptions) -> SuggestionMenuState {
@@ -380,7 +388,11 @@ impl Outside for Example {
         }
     }
 
-    fn pr_state_label(&self, state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> String {
+    fn pr_state_label(
+        &self,
+        state: Option<PRState>,
+        readiness: Option<PRMergeReadiness>,
+    ) -> String {
         match (state, readiness) {
             (Some(PRState::Open), Some(PRMergeReadiness::Ready)) => t!("ready"),
             (Some(PRState::Open), Some(PRMergeReadiness::Failing)) => t!("checks failing"),
@@ -447,22 +459,26 @@ impl Outside for Example {
                 Some(CIRCLE_CHECK),
                 t!("Ready", context: "PR state on a board card"),
             ),
-            (Some(PRState::Open), Some(PRMergeReadiness::Failing)) => {
-                (Some(CIRCLE_X), t!("Checks", context: "PR state on a board card"))
-            }
+            (Some(PRState::Open), Some(PRMergeReadiness::Failing)) => (
+                Some(CIRCLE_X),
+                t!("Checks", context: "PR state on a board card"),
+            ),
             (Some(PRState::Open), Some(PRMergeReadiness::Conflicting)) => (
                 Some(CIRCLE_X),
                 t!("Conflicts", context: "PR state on a board card"),
             ),
-            (Some(PRState::Open), Some(PRMergeReadiness::Blocked)) => {
-                (Some(BAN), t!("Blocked", context: "PR state on a board card"))
-            }
-            (Some(PRState::Open), Some(PRMergeReadiness::Queued)) => {
-                (Some(CLOCK), t!("Queued", context: "PR state on a board card"))
-            }
-            (Some(PRState::Open), Some(PRMergeReadiness::Running)) => {
-                (Some(CLOCK), t!("Running", context: "PR state on a board card"))
-            }
+            (Some(PRState::Open), Some(PRMergeReadiness::Blocked)) => (
+                Some(BAN),
+                t!("Blocked", context: "PR state on a board card"),
+            ),
+            (Some(PRState::Open), Some(PRMergeReadiness::Queued)) => (
+                Some(CLOCK),
+                t!("Queued", context: "PR state on a board card"),
+            ),
+            (Some(PRState::Open), Some(PRMergeReadiness::Running)) => (
+                Some(CLOCK),
+                t!("Running", context: "PR state on a board card"),
+            ),
             (Some(PRState::Open), _) => (None, t!("Open", context: "PR state on a board card")),
             (Some(PRState::Draft), _) => (None, t!("Draft", context: "PR state on a board card")),
             (Some(PRState::Merged), _) => (None, t!("Merged", context: "PR state on a board card")),
@@ -546,7 +562,10 @@ impl Outside for Example {
                 if !query.iter().all(is_word) {
                     return None;
                 }
-                let tail = units[caret..].iter().take_while(|unit| is_word(unit)).count();
+                let tail = units[caret..]
+                    .iter()
+                    .take_while(|unit| is_word(unit))
+                    .count();
                 let is_closed = is_unit(caret + tail, '}') && is_unit(caret + tail + 1, '}');
                 return Some(TemplateVariableTrigger {
                     query: String::from_utf16_lossy(query),
@@ -562,7 +581,13 @@ impl Outside for Example {
         None
     }
 
-    fn splice_at_range(&self, value: &str, start: usize, end: usize, inserted: &str) -> SplicedText {
+    fn splice_at_range(
+        &self,
+        value: &str,
+        start: usize,
+        end: usize,
+        inserted: &str,
+    ) -> SplicedText {
         SplicedText {
             text: slice(value, 0, start) + inserted + &slice(value, end, usize::MAX),
             cursor: start + inserted.encode_utf16().count(),
@@ -576,7 +601,9 @@ impl Outside for Example {
         while let Some(at) = rest.find("{{") {
             let after = &rest[at + 2..];
             let is_word = |character: char| character.is_ascii_alphanumeric() || character == '_';
-            let name = &after[..after.find(|character| !is_word(character)).unwrap_or(after.len())];
+            let name = &after[..after
+                .find(|character| !is_word(character))
+                .unwrap_or(after.len())];
             plain.push_str(&rest[..at]);
             if name.is_empty() || !after[name.len()..].starts_with("}}") {
                 plain.push('{');
@@ -585,7 +612,10 @@ impl Outside for Example {
             }
             if !plain.is_empty() {
                 let text = std::mem::take(&mut plain);
-                segments.push(TemplateSegment { text, variable: None });
+                segments.push(TemplateSegment {
+                    text,
+                    variable: None,
+                });
             }
             segments.push(TemplateSegment {
                 text: format!("{{{{{name}}}}}"),
@@ -665,13 +695,18 @@ impl Outside for Example {
             dismissed.set(trigger());
             reset.call(());
         });
-        let (value, onchange, textarea) = (options.value.clone(), options.onchange, options.textarea);
+        let (value, onchange, textarea) =
+            (options.value.clone(), options.onchange, options.textarea);
         let select_item = use_callback(move |entry: ProjectSearchEntry| {
             let Some(at) = trigger() else {
                 return;
             };
             let replacement = format!("@{} ", entry.path);
-            let end = extend_description_mention_range_for_trailing_space(&value, at.range_end, &replacement);
+            let end = extend_description_mention_range_for_trailing_space(
+                &value,
+                at.range_end,
+                &replacement,
+            );
             let next = replace_description_range(&value, at.range_start, end, &replacement);
             dismissed.set(None);
             onchange.call(next.text);
@@ -679,7 +714,9 @@ impl Outside for Example {
             let textarea = textarea.clone();
             page::next_frame(move || {
                 let field = textarea.get();
-                if let Some(field) = field.and_then(|field| field.dyn_into::<HtmlTextAreaElement>().ok()) {
+                if let Some(field) =
+                    field.and_then(|field| field.dyn_into::<HtmlTextAreaElement>().ok())
+                {
                     page::focus(&field);
                     let cursor = u32::try_from(next.cursor).unwrap_or(u32::MAX);
                     let _ = field.set_selection_range(cursor, cursor);

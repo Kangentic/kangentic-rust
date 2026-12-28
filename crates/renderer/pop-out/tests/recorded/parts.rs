@@ -50,7 +50,11 @@ impl<T: ?Sized> Default for Listeners<T> {
 
 impl<T: ?Sized + 'static> Listeners<T> {
     fn add(&self, listener: Rc<T>, at_end: impl FnOnce() + 'static) -> Subscription {
-        let id = self.0.borrow().last_key_value().map_or(0, |(last, _)| last + 1);
+        let id = self
+            .0
+            .borrow()
+            .last_key_value()
+            .map_or(0, |(last, _)| last + 1);
         self.0.borrow_mut().insert(id, listener);
         let all = Rc::clone(&self.0);
         Subscription::new(move || {
@@ -108,7 +112,10 @@ struct Names {
 impl Default for Names {
     fn default() -> Self {
         let recorded = |name: &str| {
-            let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifact-viewer/fixtures");
+            let folder = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../artifact-viewer/fixtures"
+            );
             let text = std::fs::read_to_string(format!("{folder}/{name}.json")).unwrap();
             let recording: Value = serde_json::from_str(&text).unwrap();
             recording["cases"].as_array().unwrap().clone()
@@ -117,7 +124,12 @@ impl Default for Names {
         let by_channel = |name: &str| {
             let cases = recorded(name).into_iter();
             cases
-                .filter_map(|case| Some((case["output"]["channel"].as_str()?.to_owned(), method(&case))))
+                .filter_map(|case| {
+                    Some((
+                        case["output"]["channel"].as_str()?.to_owned(),
+                        method(&case),
+                    ))
+                })
                 .collect()
         };
         Self {
@@ -127,7 +139,9 @@ impl Default for Names {
                 .iter()
                 .filter_map(|case| {
                     let takes = case["output"]["takes"].as_array()?;
-                    let names = takes.iter().map(|one| one["name"].as_str().unwrap().to_owned());
+                    let names = takes
+                        .iter()
+                        .map(|one| one["name"].as_str().unwrap().to_owned());
                     Some((method(case), names.collect()))
                 })
                 .collect(),
@@ -205,7 +219,11 @@ impl CoreLink for FakeLink {
             params.as_object_mut().unwrap().extend(descriptor);
         }
         let names = &page.names.parameters[method];
-        for name in params.as_object().into_iter().flat_map(|params| params.keys()) {
+        for name in params
+            .as_object()
+            .into_iter()
+            .flat_map(|params| params.keys())
+        {
             assert!(
                 name == "descriptor" || names.contains(name),
                 "{method} has no {name}"
@@ -335,7 +353,10 @@ impl AppStores for FakeWindow {
 
     fn mark_session_exited(&self, session_id: &str, exit_code: Number) {
         let updates = json!({ "status": "exited", "exitCode": exit_code });
-        say("session.updateSessionStatus", vec![json!(session_id), updates]);
+        say(
+            "session.updateSessionStatus",
+            vec![json!(session_id), updates],
+        );
     }
 
     fn mark_first_output(&self, session_id: &str) {
@@ -361,7 +382,10 @@ impl AppStores for FakeWindow {
     }
 
     fn set_spawn_progress(&self, task_id: &str, label: Option<&str>) {
-        say("session.setSpawnProgress", vec![json!(task_id), json!(label)]);
+        say(
+            "session.setSpawnProgress",
+            vec![json!(task_id), json!(label)],
+        );
     }
 
     fn enqueue_session_update(&self, update: Box<dyn FnOnce()>) {
@@ -385,7 +409,12 @@ impl AppStores for FakeWindow {
         say("monitor.hydrateView", vec![json!(view)]);
     }
 
-    fn apply_monitor_activity(&self, session_id: &str, state: ActivityState, reason: ActivityReason) {
+    fn apply_monitor_activity(
+        &self,
+        session_id: &str,
+        state: ActivityState,
+        reason: ActivityReason,
+    ) {
         say(
             "monitor.applyActivity",
             vec![json!(session_id), json!(state), json!(reason)],
@@ -505,7 +534,10 @@ impl TaskWindows for FakeWindow {
     }
 
     fn use_task_pop_out_sync(&self) {
-        use_said("taskWindows.useDetailOwnershipSync", vec![json!("task-pop-out")]);
+        use_said(
+            "taskWindows.useDetailOwnershipSync",
+            vec![json!("task-pop-out")],
+        );
     }
 
     fn use_monitor_detail_ownership(&self) {
@@ -531,7 +563,11 @@ impl AppScreens for FakeWindow {
         stand_in("Tooltip", json!({ "label": label }), draw(vec![tip]))
     }
 
-    fn centered_spinner(&self, class: Option<&'static str>, test_id: Option<&'static str>) -> Element {
+    fn centered_spinner(
+        &self,
+        class: Option<&'static str>,
+        test_id: Option<&'static str>,
+    ) -> Element {
         let properties = json!({ "className": class, "testId": test_id });
         stand_in("CenteredSpinner", properties, VNode::empty())
     }
@@ -540,7 +576,12 @@ impl AppScreens for FakeWindow {
         stand_in("ErrorBoundary", json!({}), children)
     }
 
-    fn panel_error_boundary(&self, panel: &'static str, message: String, children: Element) -> Element {
+    fn panel_error_boundary(
+        &self,
+        panel: &'static str,
+        message: String,
+        children: Element,
+    ) -> Element {
         stand_in(
             "PanelErrorBoundary",
             json!({ "panel": panel, "message": message }),
@@ -565,7 +606,11 @@ impl AppScreens for FakeWindow {
     }
 
     fn shell_pane(&self, session_id: String) -> Element {
-        stand_in("ShellPane", json!({ "sessionId": session_id }), VNode::empty())
+        stand_in(
+            "ShellPane",
+            json!({ "sessionId": session_id }),
+            VNode::empty(),
+        )
     }
 
     fn browser_pane(&self, pane: BrowserPane) -> Element {
@@ -707,7 +752,12 @@ impl AppScreens for FakeWindow {
         stand_in("DiffViewer", properties, VNode::empty())
     }
 
-    fn warm_diff(&self, original: &'static str, modified: &'static str, on_drawn: Callback) -> Element {
+    fn warm_diff(
+        &self,
+        original: &'static str,
+        modified: &'static str,
+        on_drawn: Callback,
+    ) -> Element {
         page().can("WarmDiff.onDrawn", move |_| on_drawn(()));
         stand_in(
             "WarmDiff",
@@ -717,7 +767,8 @@ impl AppScreens for FakeWindow {
     }
 
     fn diff_content_from_seed(&self, seed: &Value, file_path: &str) -> Option<DiffContent> {
-        (seed["filePath"] == file_path).then(|| serde_json::from_value(seed["content"].clone()).unwrap())
+        (seed["filePath"] == file_path)
+            .then(|| serde_json::from_value(seed["content"].clone()).unwrap())
     }
 
     fn is_same_diff_content(&self, first: &DiffContent, second: &DiffContent) -> bool {

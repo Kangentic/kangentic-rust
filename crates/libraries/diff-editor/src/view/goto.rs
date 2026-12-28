@@ -87,7 +87,10 @@ fn asked_offset(text: &Text, typed: &str, counts_from_zero: bool) -> Asked {
     Asked {
         is_offset: true,
         place: Some(place),
-        label: format!("Press 'Enter' to go to line {} at column {column}.", place.line),
+        label: format!(
+            "Press 'Enter' to go to line {} at column {column}.",
+            place.line
+        ),
     }
 }
 

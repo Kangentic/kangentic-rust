@@ -8,8 +8,8 @@ use kangentic_agent_common::agent::cli_target::{CliPlace, place_from_stored};
 use kangentic_agent_common::js_regex::{self, JsRegex};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    Number, RemoteTranscriptSearch, SessionUsageModel, SessionUsagePatch, SessionUsagePatchContextWindow,
-    StoredCliTarget,
+    Number, RemoteTranscriptSearch, SessionUsageModel, SessionUsagePatch,
+    SessionUsagePatchContextWindow, StoredCliTarget,
 };
 use serde_json::Value;
 
@@ -47,7 +47,9 @@ impl ChatFileName {
     }
 
     pub(super) fn is_match(&self, name: &str) -> bool {
-        self.0.as_ref().is_some_and(|pattern| pattern.is_match(name))
+        self.0
+            .as_ref()
+            .is_some_and(|pattern| pattern.is_match(name))
     }
 }
 
@@ -71,7 +73,11 @@ pub fn gemini_host_chat_search(
 }
 
 /// `findMatchingFile(directory, pattern)`
-pub(super) fn find_chat_file(machine: &Machine, folder: &str, name: &ChatFileName) -> Option<String> {
+pub(super) fn find_chat_file(
+    machine: &Machine,
+    folder: &str,
+    name: &ChatFileName,
+) -> Option<String> {
     let names = names_in(&*machine.disk, machine.platform, folder).ok()?;
     let found = names.iter().find(|entry| name.is_match(entry))?;
     Some(machine.platform.join(&[folder, found]))
@@ -105,7 +111,10 @@ impl GeminiSessions {
 
     /// `captureSessionIdFromFilesystem(options)`: the session of a launch, by when its chat file says it began.
     pub async fn capture_session_id(&self, search: &SessionIdSearch) -> Option<String> {
-        if matches!(search.cli_target, Some(StoredCliTarget::StoredSshCliTarget(_))) {
+        if matches!(
+            search.cli_target,
+            Some(StoredCliTarget::StoredSshCliTarget(_))
+        ) {
             return None;
         }
         let place = search.cli_target.as_ref().and_then(place_from_stored);
@@ -115,14 +124,19 @@ impl GeminiSessions {
             let (machine, folder) = (self.machine.clone(), folder.clone());
             let spawned_at_ms = search.spawned_at_ms;
             let scanned = folder.clone();
-            let look = blocking(move || session_started_near(&machine, &folder, spawned_at_ms)).await;
+            let look =
+                blocking(move || session_started_near(&machine, &folder, spawned_at_ms)).await;
             if attempt == 0 && look.is_empty {
-                tracing::info!("[gemini] captureSessionId: scanning {scanned} (no matching files yet)");
+                tracing::info!(
+                    "[gemini] captureSessionId: scanning {scanned} (no matching files yet)"
+                );
             }
             if let Some((session_id, path)) = look.found {
                 lock(&self.discovered).insert(session_id.clone(), path);
                 let short_id = js::first_units(&session_id, 8);
-                tracing::info!("[gemini] captureSessionId: found session {short_id} on attempt {attempt}");
+                tracing::info!(
+                    "[gemini] captureSessionId: found session {short_id} on attempt {attempt}"
+                );
                 return Some(session_id);
             }
             tokio::time::sleep(LOOK_AGAIN).await;
@@ -136,7 +150,10 @@ impl GeminiSessions {
 
     /// `locate(options)`: waits for a session's chat file.
     pub async fn locate(&self, search: &ChatFileSearch) -> Option<String> {
-        if matches!(search.cli_target, Some(StoredCliTarget::StoredSshCliTarget(_))) {
+        if matches!(
+            search.cli_target,
+            Some(StoredCliTarget::StoredSshCliTarget(_))
+        ) {
             return None;
         }
         let place = search.cli_target.as_ref().and_then(place_from_stored);
@@ -197,7 +214,8 @@ fn session_started_near(machine: &Machine, folder: &str, spawned_at_ms: i64) -> 
         })
         .collect();
     let is_empty = recent.is_empty();
-    let is_near = |started_at_ms: i64| (floor_ms..=spawned_at_ms + LAUNCH_MARGIN_MS).contains(&started_at_ms);
+    let is_near =
+        |started_at_ms: i64| (floor_ms..=spawned_at_ms + LAUNCH_MARGIN_MS).contains(&started_at_ms);
     let found = recent.into_iter().find_map(|path| {
         let (session_id, started_at_ms) = read_session_start(machine, &path)?;
         is_near(started_at_ms).then_some((session_id, path))
@@ -209,11 +227,13 @@ fn session_started_near(machine: &Machine, folder: &str, spawned_at_ms: i64) -> 
 fn read_session_start(machine: &Machine, path: &str) -> Option<(String, i64)> {
     let content = machine.disk.read_text(path).ok()?;
     let first_line = lines(&content).next().unwrap_or_default();
-    [content.as_str(), first_line].into_iter().find_map(|candidate| {
-        let record = parse_record(candidate)?;
-        let started_at_ms = js::parse_date(text(&record, "startTime")?, &machine.time_zone)?;
-        Some((text(&record, "sessionId")?.to_owned(), started_at_ms))
-    })
+    [content.as_str(), first_line]
+        .into_iter()
+        .find_map(|candidate| {
+            let record = parse_record(candidate)?;
+            let started_at_ms = js::parse_date(text(&record, "startTime")?, &machine.time_zone)?;
+            Some((text(&record, "sessionId")?.to_owned(), started_at_ms))
+        })
 }
 
 fn finite(tokens: Option<&Record>, key: &str) -> Number {
@@ -264,7 +284,9 @@ struct Messages {
 
 impl Messages {
     fn add(&mut self, message: Value) {
-        let Some(record) = message.as_object() else { return };
+        let Some(record) = message.as_object() else {
+            return;
+        };
         self.has_any = true;
         let id = text(record, "id").map(str::to_owned);
         let place = id.as_ref().and_then(|id| self.place_by_id.get(id));
@@ -285,7 +307,12 @@ impl Messages {
     }
 
     fn patch(&mut self, patch: &Record) {
-        let ids = |key| list(patch, key).into_iter().flatten().filter_map(Value::as_str);
+        let ids = |key| {
+            list(patch, key)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+        };
         for id in ids("removeIds") {
             if let Some(place) = self.place_by_id.remove(id) {
                 self.ordered[place] = None;

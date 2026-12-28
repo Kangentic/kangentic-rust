@@ -30,6 +30,8 @@ pub fn resolve_debug_dump_directory<D: WorkingDirectory + ?Sized>(
     {
         return Some(platform.join(&[root, ".kangentic", "debug"]));
     }
-    let data_directory = facts.data_directory.filter(|directory| !directory.is_empty())?;
+    let data_directory = facts
+        .data_directory
+        .filter(|directory| !directory.is_empty())?;
     Some(platform.resolve_from(working_directory, &[data_directory, "..", "debug"]))
 }

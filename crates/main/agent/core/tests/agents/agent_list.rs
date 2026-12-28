@@ -21,12 +21,14 @@ use kangentic_agent_core::agent_list::{
 };
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportDetails};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointReporter, ErrorReports, ReportDetails,
+};
 use kangentic_port_fixtures::load;
 use kangentic_remote_hosts::host_agent_probe::{HostAgentProbe, HostAgentStatus};
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfo, AgentDetectionInfoHostStatus, AgentDetectionInfoKangenticMcp,
-    PermissionMode,
+    AgentCapabilities, AgentDetectionInfo, AgentDetectionInfoHostStatus,
+    AgentDetectionInfoKangenticMcp, PermissionMode,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -69,22 +71,29 @@ struct Bench {
     _folder: TempDir,
 }
 
-const DISTRO_VARIABLES: &str =
-    "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/home/dev/.local/bin:/usr/bin\n__KANGENTIC_ENV_END__";
-const DISTRO_PATHS: &str = "\\\\wsl.localhost\\Ubuntu\\home\\dev\r\n\\\\wsl.localhost\\Ubuntu\\\r\nnat\r\n";
+const DISTRO_VARIABLES: &str = "__KANGENTIC_ENV_BEGIN__\nHOME=/home/dev\nPATH=/home/dev/.local/bin:/usr/bin\n__KANGENTIC_ENV_END__";
+const DISTRO_PATHS: &str =
+    "\\\\wsl.localhost\\Ubuntu\\home\\dev\r\n\\\\wsl.localhost\\Ubuntu\\\r\nnat\r\n";
 
 impl Bench {
     fn new(agents: Vec<(AgentFacts, Option<Cli>)>) -> Self {
         let folder = tempfile::tempdir().expect("a folder");
         let store = AgentProbeStore::new(Arc::new(SystemFiles), Platform::current());
-        store.enable(&folder.path().join("agent-probe-cache.json").to_string_lossy());
+        store.enable(
+            &folder
+                .path()
+                .join("agent-probe-cache.json")
+                .to_string_lossy(),
+        );
         let discoveries = Arc::new(Discoveries::default());
         let wsl_runs = Arc::new(AtomicUsize::new(0));
         let runs = Arc::clone(&wsl_runs);
         let distros = WslDistros::new(
             Arc::new(move |arguments: Vec<String>, _| {
                 runs.fetch_add(1, Ordering::SeqCst);
-                let asks_paths = arguments.iter().any(|argument| argument.contains("wslpath"));
+                let asks_paths = arguments
+                    .iter()
+                    .any(|argument| argument.contains("wslpath"));
                 let stdout = if asks_paths {
                     DISTRO_PATHS
                 } else {
@@ -120,7 +129,9 @@ impl Bench {
     }
 
     fn named(names: &[&'static str]) -> Self {
-        let agents = names.iter().map(|name| (plain_facts(name), Some(Cli::default())));
+        let agents = names
+            .iter()
+            .map(|name| (plain_facts(name), Some(Cli::default())));
         Self::new(agents.collect())
     }
 
@@ -134,7 +145,10 @@ impl Bench {
     }
 
     async fn list_with(&self, paths: &[(&str, &str)]) -> Inventory {
-        self.list.list(&overrides(paths), false).await.expect("a list")
+        self.list
+            .list(&overrides(paths), false)
+            .await
+            .expect("a list")
     }
 
     async fn forced(&self) -> Inventory {
@@ -224,7 +238,10 @@ fn signed_out(models_now: &[&str]) -> Cli {
 #[tokio::test(start_paused = true)]
 async fn an_agent_nothing_has_started_is_listed_from_the_last_launch() {
     let agents = vec![
-        (plain_facts("alpha"), Some(signed_out(&["fast-1", "deep-2"]))),
+        (
+            plain_facts("alpha"),
+            Some(signed_out(&["fast-1", "deep-2"])),
+        ),
         (plain_facts("missing"), None),
     ];
     let mut bench = Bench::new(agents);
@@ -232,7 +249,8 @@ async fn an_agent_nothing_has_started_is_listed_from_the_last_launch() {
     bench.next_launch();
     let list = bench.list().await;
 
-    let shown = |entry: &AgentDetectionInfo| (entry.name.clone(), entry.found, entry.version.clone());
+    let shown =
+        |entry: &AgentDetectionInfo| (entry.name.clone(), entry.found, entry.version.clone());
     let alpha = ("alpha".to_owned(), true, Some("1.0.0".to_owned()));
     assert_eq!(shown(&list[0]), alpha);
     assert_eq!(shown(&list[1]), ("missing".to_owned(), false, None));
@@ -297,7 +315,10 @@ async fn agents_are_read_a_few_at_a_time() {
     }
     let list = bench.forced().await;
     let names: Vec<&str> = list.iter().map(|entry| entry.name.as_str()).collect();
-    assert_eq!(names, ["one", "two", "three", "four", "five", "six", "seven"]);
+    assert_eq!(
+        names,
+        ["one", "two", "three", "four", "five", "six", "seven"]
+    );
     assert_eq!(bench.cli_reads(), [2; 7]);
     assert_eq!(bench.most_at_once(), 4);
 
@@ -538,7 +559,10 @@ async fn a_deferred_read_that_fails_is_reported_and_changes_nothing() {
     let reports = Arc::new(Reports::default());
     bench.list.set_hooks(AgentListHooks {
         on_changed: None,
-        failure_reporter: Some(Arc::new(ChokepointReporter::new("agent_list", reports.clone()))),
+        failure_reporter: Some(Arc::new(ChokepointReporter::new(
+            "agent_list",
+            reports.clone(),
+        ))),
     });
     bench.use_agents(&["alpha"]);
     let listed = bench.list().await;
@@ -617,12 +641,18 @@ async fn an_entry_says_where_the_cli_is_and_what_is_wrong_with_its_path() {
     };
     let list = bench.list().await;
     assert_eq!(json!(list[0].cli_target), target);
-    assert_eq!(list[0].detection_error.as_deref(), Some("It gave no version."));
+    assert_eq!(
+        list[0].detection_error.as_deref(),
+        Some("It gave no version.")
+    );
     assert_eq!(
         (list[0].unsupported_target, list[1].unsupported_target),
         (Some(true), None)
     );
-    assert_eq!((&list[1].cli_target, &list[1].detection_error), (&None, &None));
+    assert_eq!(
+        (&list[1].cli_target, &list[1].detection_error),
+        (&None, &None)
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -662,10 +692,16 @@ async fn an_entry_says_what_the_agent_declares() {
             facts.features = &[Feature::SupportsCallerSessionId];
         }),
         of("all-readers", &|facts| {
-            facts.features = &[Feature::ParsesTranscriptWindow, Feature::ReadsQueuedUserMessages];
+            facts.features = &[
+                Feature::ParsesTranscriptWindow,
+                Feature::ReadsQueuedUserMessages,
+            ];
         }),
         of("no-queued-reader", &|facts| {
-            facts.features = &[Feature::ParsesTranscriptWindow, Feature::SupportsPlanAutoApproval];
+            facts.features = &[
+                Feature::ParsesTranscriptWindow,
+                Feature::SupportsPlanAutoApproval,
+            ];
         }),
     ]);
     let list = bench.list().await;
@@ -674,7 +710,10 @@ async fn an_entry_says_what_the_agent_declares() {
         entries.map(|entry| entry.name.as_str()).collect::<Vec<_>>()
     };
     let can_run_workflows = that(|entry| entry.supports_workflow_agent);
-    assert_eq!(can_run_workflows, ["chosen-id", "captured-id", "created-id"]);
+    assert_eq!(
+        can_run_workflows,
+        ["chosen-id", "captured-id", "created-id"]
+    );
     assert_eq!(that(|entry| entry.reports_user_messages), ["all-readers"]);
     assert_eq!(
         that(|entry| entry.supports_plan_auto_approval),
@@ -774,7 +813,10 @@ async fn the_agents_of_a_host_are_listed_as_the_original_lists_them() {
             })
         });
         let list = list_of_real_agents(&computer);
-        let list = list.list_on_host("host-a", probe, false).await.expect("a list");
+        let list = list
+            .list_on_host("host-a", probe, false)
+            .await
+            .expect("a list");
         let mut shown: Vec<Value> = list.iter().map(|entry| json!(entry)).collect();
         for entry in &mut shown {
             if entry["name"] == "kimi" {
@@ -820,8 +862,14 @@ async fn a_host_is_asked_again_only_when_it_has_to_be() {
     for times in 1..=2 {
         let answer = list.list_on_host("host-c", cannot_say.clone(), false).await;
         let first = &answer.expect("a list")[0];
-        assert_eq!(first.host_status, Some(AgentDetectionInfoHostStatus::Unknown));
-        assert_eq!(first.detection_error.as_deref(), Some("Connection timed out"));
+        assert_eq!(
+            first.host_status,
+            Some(AgentDetectionInfoHostStatus::Unknown)
+        );
+        assert_eq!(
+            first.detection_error.as_deref(),
+            Some("Connection timed out")
+        );
         assert_eq!(asked.load(Ordering::SeqCst), once * times);
     }
 }

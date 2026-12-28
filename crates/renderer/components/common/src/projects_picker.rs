@@ -132,8 +132,10 @@ pub fn ProjectsPicker(
     let (selectable, unselectable): (Vec<_>, Vec<_>) = ordered.into_iter().partition(can_pick);
     let wanted = js::trim(&query.read()).to_lowercase();
     let matches = |project: &&ProjectsPickerItem| project.name.to_lowercase().contains(&wanted);
-    let shown_selectable: Vec<ProjectsPickerItem> = selectable.iter().filter(matches).cloned().collect();
-    let shown_unselectable: Vec<ProjectsPickerItem> = unselectable.iter().filter(matches).cloned().collect();
+    let shown_selectable: Vec<ProjectsPickerItem> =
+        selectable.iter().filter(matches).cloned().collect();
+    let shown_unselectable: Vec<ProjectsPickerItem> =
+        unselectable.iter().filter(matches).cloned().collect();
     let has_nothing = shown_selectable.is_empty() && shown_unselectable.is_empty();
     let selected: IndexSet<String> = selected_ids.iter().cloned().collect();
 
@@ -185,15 +187,22 @@ pub fn ProjectsPicker(
 
     let label = scope_label(&selected_ids, &selectable);
     let (selected_count, selectable_count) = (selected_ids.len(), selectable.len());
-    let open_id = open_project_id.filter(|open_id| selectable.iter().any(|project| project.id == *open_id));
-    let all_ids: Vec<String> = selectable.iter().map(|project| project.id.clone()).collect();
+    let open_id =
+        open_project_id.filter(|open_id| selectable.iter().any(|project| project.id == *open_id));
+    let all_ids: Vec<String> = selectable
+        .iter()
+        .map(|project| project.id.clone())
+        .collect();
     let is_everything_picked = all_ids.iter().all(|id| selected.contains(id));
     let none_tip = if open_id.is_some() {
         t!("Just the open project")
     } else {
         String::new()
     };
-    let only: Vec<String> = open_id.or_else(|| all_ids.first().cloned()).into_iter().collect();
+    let only: Vec<String> = open_id
+        .or_else(|| all_ids.first().cloned())
+        .into_iter()
+        .collect();
     let none_test_id = format!("{test_id_prefix}-none");
     let edge = if open() {
         "border-accent"
@@ -414,7 +423,10 @@ mod tests {
     fn the_open_project_is_first_and_the_rest_go_by_their_last_work() {
         let ids = |projects: &[ProjectsPickerItem], open: Option<&str>| {
             let ordered = order_projects(projects, open);
-            ordered.into_iter().map(|project| project.id).collect::<Vec<_>>()
+            ordered
+                .into_iter()
+                .map(|project| project.id)
+                .collect::<Vec<_>>()
         };
         let one = [
             item("a", "Alpha", Some(900.0)),

@@ -122,7 +122,9 @@ impl CheckpointDriver {
         // The worker's side must not keep the driver, which keeps the worker's side.
         let listener = Arc::downgrade(&driver);
         events.listen(Arc::new(move |event| {
-            let Some(driver) = listener.upgrade() else { return };
+            let Some(driver) = listener.upgrade() else {
+                return;
+            };
             match event {
                 RetrievalEvent::Ready => {
                     driver.databases.set_wal_auto_checkpoint(Some(0));

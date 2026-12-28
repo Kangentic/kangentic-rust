@@ -6,7 +6,8 @@ use kangentic_agent_common::js_regex::JsRegex;
 
 /// A terminal's text without its control sequences and its titles.
 pub fn without_control_codes(data: &str) -> String {
-    static CONTROL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", "g"));
+    static CONTROL: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", "g"));
     static SYSTEM_COMMAND: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"\x1b\][^\x07\x1b]*[\x07\x1b]", "g"));
     SYSTEM_COMMAND.replace_all(&CONTROL.replace_all(data, ""), "")

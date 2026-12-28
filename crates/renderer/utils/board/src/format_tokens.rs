@@ -90,7 +90,10 @@ pub fn model_row_label(id: &str, display_names: &DisplayNames) -> String {
     let Some(name) = display_names.get(id).filter(|name| !name.is_empty()) else {
         return id.to_owned();
     };
-    match parse_model_id(id).dated_snapshot.filter(|date| !date.is_empty()) {
+    match parse_model_id(id)
+        .dated_snapshot
+        .filter(|date| !date.is_empty())
+    {
         None => name.clone(),
         Some(date) => {
             let part = |start, end| js::slice(&date, start, end);
@@ -121,7 +124,8 @@ pub fn alias_row_view(
             .resolves_to
             .as_deref()
             .map(|model| model_row_label(model, display_names)),
-        title: model_alias_title(&alias.id, aliases, display_names).unwrap_or_else(|| alias.id.clone()),
+        title: model_alias_title(&alias.id, aliases, display_names)
+            .unwrap_or_else(|| alias.id.clone()),
     }
 }
 
@@ -172,7 +176,10 @@ pub fn model_alias_title(
 ) -> Option<String> {
     let alias = aliases.iter().find(|candidate| candidate.id == id)?;
     let model_family = model_row_label(&alias.id, display_names);
-    let resolves_to = alias.resolves_to.as_deref().filter(|model| !model.is_empty());
+    let resolves_to = alias
+        .resolves_to
+        .as_deref()
+        .filter(|model| !model.is_empty());
     Some(match resolves_to {
         None => t!("Latest {modelFamily}", modelFamily = model_family),
         Some(model) => t!(

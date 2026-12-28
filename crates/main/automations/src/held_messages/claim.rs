@@ -100,7 +100,9 @@ impl HeldClaim {
                 self.unreserve();
             }
             Err(error) => {
-                tracing::error!("[held-messages] Could not record {label} for task {task}: {error}");
+                tracing::error!(
+                    "[held-messages] Could not record {label} for task {task}: {error}"
+                );
                 self.held.report("write", &*error);
             }
         }
@@ -158,7 +160,9 @@ impl HeldMessages {
             Ok(rows) => rows,
             Err(error) => {
                 let task = short(task_id);
-                tracing::error!("[held-messages] Could not read the held messages of task {task}: {error}");
+                tracing::error!(
+                    "[held-messages] Could not read the held messages of task {task}: {error}"
+                );
                 self.report("read", &*error);
                 return None;
             }
@@ -243,7 +247,13 @@ impl HeldMessages {
     }
 
     /// `rideHeldCarriedByReplay`: a start says an earlier prompt again, which may hold these messages.
-    pub fn ride_replay(self: &Rc<Self>, project_id: &str, task_id: &str, session_id: &str, prompt: &str) {
+    pub fn ride_replay(
+        self: &Rc<Self>,
+        project_id: &str,
+        task_id: &str,
+        session_id: &str,
+        prompt: &str,
+    ) {
         let Some(claim) = self.claim(project_id, task_id) else {
             return;
         };
@@ -261,7 +271,9 @@ impl HeldMessages {
 
     /// `deliverOpeningRemainder`
     pub fn deliver_opening_remainder(self: &Rc<Self>, opening: OpeningRemainder) {
-        let OpeningRemainder { session_id, held, .. } = opening;
+        let OpeningRemainder {
+            session_id, held, ..
+        } = opening;
         let in_prompt = held.clone().filter(|_| opening.is_held_in_prompt);
         let unsent = opening
             .unsent_prompt
@@ -276,17 +288,19 @@ impl HeldMessages {
                 verifier: opening.verifier,
                 freshly_spawned: true,
             };
-            self.parts.messages.deliver_in_background(BackgroundMessage {
-                message,
-                on_outcome: Box::new(move |report| {
-                    if let Some(on_report) = on_report {
-                        on_report(report);
-                    }
-                    if let Some(carried) = in_prompt {
-                        carried.settle_from_report(report, true);
-                    }
-                }),
-            });
+            self.parts
+                .messages
+                .deliver_in_background(BackgroundMessage {
+                    message,
+                    on_outcome: Box::new(move |report| {
+                        if let Some(on_report) = on_report {
+                            on_report(report);
+                        }
+                        if let Some(carried) = in_prompt {
+                            carried.settle_from_report(report, true);
+                        }
+                    }),
+                });
         } else if let Some(claim) = in_prompt {
             self.commit_when_session_runs(&claim, &session_id);
         }

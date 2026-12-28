@@ -4,13 +4,15 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_shared_domain::sessions::{SessionOwner, SessionRow};
 use kangentic_shared_types::{
-    BackgroundCallTotals, BackgroundJobUsage, BackgroundModelCount, CostSeriesPoint, Number, SessionStatus,
-    ShellPaneOwner, TokenSeriesPoint, UsageCustomWindow, UsageDashboardStats, UsageKpis,
+    BackgroundCallTotals, BackgroundJobUsage, BackgroundModelCount, CostSeriesPoint, Number,
+    SessionStatus, ShellPaneOwner, TokenSeriesPoint, UsageCustomWindow, UsageDashboardStats,
+    UsageKpis,
 };
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_stats::background_display::{
     background_calls_title, background_job_title, background_metric_text, background_model_label,
-    background_model_line, format_average_call_time, format_call_count, legend_columns, rank_background_jobs,
+    background_model_line, format_average_call_time, format_call_count, legend_columns,
+    rank_background_jobs,
 };
 use kangentic_ui_stats::months::{
     Month, build_month_options, custom_window_label, last_month, window_between,
@@ -19,8 +21,9 @@ use kangentic_ui_stats::period_options::PERIOD_OPTIONS;
 use kangentic_ui_stats::use_stats_data::{
     BreakdownEntry, LiveScope, StatsDerivedData, TimePoint, delta_percent, derive_burn_rate_series,
     derive_cache_hit_rate_series, derive_model_stack, fit_ratio_domain, fold_breakdown_for_donut,
-    format_bucket_label, rank_slices_by_metric, resolve_cache_read_share, resolve_covered_average_ms,
-    resolve_display_cost, resolve_token_buckets, select_live_session_ids, visible_slices,
+    format_bucket_label, rank_slices_by_metric, resolve_cache_read_share,
+    resolve_covered_average_ms, resolve_display_cost, resolve_token_buckets,
+    select_live_session_ids, visible_slices,
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::usage_dashboard::UsageMetricMode;
@@ -60,8 +63,9 @@ fn the_charts_draw_the_same_data() {
         for case in load(&recording) {
             let payload: Option<UsageDashboardStats> = case.argument(0);
             let payload = payload.map(Shared::from);
-            let data = payload
-                .map(|payload| StatsDerivedData::new(&payload, case.argument(1), &local(&zone, Locale::En)));
+            let data = payload.map(|payload| {
+                StatsDerivedData::new(&payload, case.argument(1), &local(&zone, Locale::En))
+            });
             case.assert_returns(&data.unwrap_or_default());
         }
     }
@@ -70,7 +74,9 @@ fn the_charts_draw_the_same_data() {
 #[test]
 fn a_breakdown_folds_the_same_way() {
     for case in load("stats-fold") {
-        case.assert_returns(&fold_breakdown_for_donut(case.argument::<Vec<BreakdownEntry>>(0)));
+        case.assert_returns(&fold_breakdown_for_donut(
+            case.argument::<Vec<BreakdownEntry>>(0),
+        ));
     }
     for case in load("stats-slices") {
         let slices = fold_breakdown_for_donut(case.argument::<Vec<BreakdownEntry>>(0));
@@ -90,7 +96,9 @@ fn bars_stack_the_same_models() {
     for case in load("stats-model-stack") {
         let slices = fold_breakdown_for_donut(case.argument::<Vec<BreakdownEntry>>(1));
         let series: Vec<CostSeriesPoint> = case.argument(0);
-        let stack = derive_model_stack(&series, &slices, case.argument(2), |start| format!("at {start}"));
+        let stack = derive_model_stack(&series, &slices, case.argument(2), |start| {
+            format!("at {start}")
+        });
         case.assert_returns(&json!([stack, stack.is_empty()]));
     }
 }
@@ -100,8 +108,11 @@ fn rates_are_the_same() {
     // The recording took its points from the live payload, the second one of the other recording.
     let live: UsageDashboardStats = load("stats-derived")[2].argument(0);
     for case in load("stats-burn-rate") {
-        let rates =
-            derive_burn_rate_series(&live.token_series[..2], case.argument(0), UsageMetricMode::Tokens);
+        let rates = derive_burn_rate_series(
+            &live.token_series[..2],
+            case.argument(0),
+            UsageMetricMode::Tokens,
+        );
         case.assert_returns(&rates.iter().map(|point| point.y).collect::<Vec<_>>());
     }
     for case in load("stats-ratio-domain") {
@@ -139,7 +150,10 @@ fn tiles_add_up_the_same() {
         case.assert_returns(&json!([buckets, resolve_cache_read_share(&buckets)]));
     }
     for case in load("stats-average") {
-        case.assert_returns(&resolve_covered_average_ms(case.argument(0), case.argument(1)));
+        case.assert_returns(&resolve_covered_average_ms(
+            case.argument(0),
+            case.argument(1),
+        ));
     }
 }
 
@@ -165,7 +179,8 @@ fn dates_read_the_same_in_every_zone_and_language() {
     for (recording, zone) in in_both_zones("stats-bucket-label") {
         for case in load(&recording) {
             let start: Time =
-                serde_json::from_value(case.raw_argument(0).expect("a start").clone()).expect("a time");
+                serde_json::from_value(case.raw_argument(0).expect("a start").clone())
+                    .expect("a time");
             let local = local(&zone, locale(&case.argument::<String>(2)));
             case.assert_returns(&format_bucket_label(
                 start.milliseconds(),
@@ -203,7 +218,10 @@ fn a_window_is_the_months_that_were_picked() {
         let months = ["2025-10", "2026-2"].map(|value| Month::parse(value).expect("a month"));
         let [november, march] = months;
         let window = window_between(march, november, &local).expect("a window");
-        assert_eq!(window, window_between(november, march, &local).expect("a window"));
+        assert_eq!(
+            window,
+            window_between(november, march, &local).expect("a window")
+        );
         assert_eq!(custom_window_label(&window, &local), "Nov 2025 - Mar 2026");
         assert_eq!(Month::of(window.since_ms.get(), &local), Some(november));
         assert_eq!(last_month(&window, &local), Some(march));
@@ -300,7 +318,10 @@ fn background_calls_read_the_same() {
         case.assert_returns(&format_call_count(case.argument(0)));
     }
     for case in load("background-average") {
-        case.assert_returns(&format_average_call_time(case.argument(0), case.argument(1)));
+        case.assert_returns(&format_average_call_time(
+            case.argument(0),
+            case.argument(1),
+        ));
     }
     for case in load("background-title") {
         let (totals, models): (BackgroundCallTotals, Vec<_>) = (case.argument(0), case.argument(1));

@@ -17,7 +17,10 @@ fn blame_header(line: &str) -> Option<(&str, &str)> {
     let is_hash = hash
         .bytes()
         .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'));
-    let (before, after) = rest.strip_prefix(' ').filter(|_| is_hash)?.split_once(' ')?;
+    let (before, after) = rest
+        .strip_prefix(' ')
+        .filter(|_| is_hash)?
+        .split_once(' ')?;
     let digits = after.bytes().take_while(u8::is_ascii_digit).count();
     let is_number = !before.is_empty() && before.bytes().all(|digit| digit.is_ascii_digit());
     (is_number && digits > 0).then_some((hash, &after[..digits]))
@@ -80,7 +83,12 @@ pub fn parse_blame_porcelain(stdout: &str) -> Option<Vec<GitBlameLine>> {
             line: Number::new(number(line_number)),
             hash: hash.to_owned(),
             short_hash: hash[..7].to_owned(),
-            author: if is_uncommitted { "Uncommitted" } else { author }.to_owned(),
+            author: if is_uncommitted {
+                "Uncommitted"
+            } else {
+                author
+            }
+            .to_owned(),
             date,
         });
     }
@@ -158,7 +166,11 @@ mod tests {
         let found = blame("-a b.txt").await;
         let authors: Vec<&str> = found.iter().map(|line| line.author.as_str()).collect();
         assert_eq!(authors, ["Dev", "Dev", "Uncommitted"]);
-        assert!(repository.git(&["rev-parse", "HEAD"]).starts_with(&found[0].hash));
+        assert!(
+            repository
+                .git(&["rev-parse", "HEAD"])
+                .starts_with(&found[0].hash)
+        );
         assert_eq!(blame("none.txt").await, []);
     }
 }

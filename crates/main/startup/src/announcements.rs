@@ -17,9 +17,12 @@ use kangentic_pop_out::MessageTarget;
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_shared_domain::release::{
     ANNOUNCEMENT_ARCHIVE_CAP, ANNOUNCEMENTS_URL, AnnouncementTargetContext, append_to_archive,
-    mark_archive_entry_read, parse_announcement, parse_announcements_feed, select_active_announcements,
+    mark_archive_entry_read, parse_announcement, parse_announcements_feed,
+    select_active_announcements,
 };
-use kangentic_shared_types::{Announcement, AnnouncementArchiveEntry, AnnouncementsChangedPayload, ipc};
+use kangentic_shared_types::{
+    Announcement, AnnouncementArchiveEntry, AnnouncementsChangedPayload, ipc,
+};
 use serde_json::{Value, json};
 
 use crate::web::JsonAnswer;
@@ -59,9 +62,14 @@ impl Archive {
     /// `readAnnouncementArchive()`
     fn read(&self) -> Vec<AnnouncementArchiveEntry> {
         let content = self.disk.read(&self.file).unwrap_or_default();
-        let parsed = serde_json::from_str::<Value>(&String::from_utf8_lossy(&content)).unwrap_or_default();
+        let parsed =
+            serde_json::from_str::<Value>(&String::from_utf8_lossy(&content)).unwrap_or_default();
         let entries = parsed.as_array();
-        entries.into_iter().flatten().filter_map(parse_entry).collect()
+        entries
+            .into_iter()
+            .flatten()
+            .filter_map(parse_entry)
+            .collect()
     }
 
     /// `writeAnnouncementArchive(entries)`
@@ -72,7 +80,8 @@ impl Archive {
             .create_folder(folder)
             .map_err(|error| error.to_string())
             .and_then(|()| {
-                atomic_write_json(&*self.disk, &self.file, &json!(entries)).map_err(|error| error.to_string())
+                atomic_write_json(&*self.disk, &self.file, &json!(entries))
+                    .map_err(|error| error.to_string())
             });
         if let Err(error) = written {
             tracing::info!("[ANNOUNCEMENTS] archive write skipped: {error}");
@@ -168,7 +177,8 @@ impl Announcements {
 
     fn start_check(&self) {
         if let Some(this) = self.this.upgrade() {
-            self.tasks.spawn(Box::pin(async move { this.check().await }));
+            self.tasks
+                .spawn(Box::pin(async move { this.check().await }));
         }
     }
 
@@ -288,7 +298,9 @@ mod tests {
         }
 
         fn send(&self, channel: &str, values: &[Value]) {
-            self.sent.borrow_mut().push(json!([self.name, channel, values]));
+            self.sent
+                .borrow_mut()
+                .push(json!([self.name, channel, values]));
         }
     }
 

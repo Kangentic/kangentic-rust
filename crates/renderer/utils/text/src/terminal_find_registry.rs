@@ -51,14 +51,19 @@ impl TerminalFindRegistry {
             open: false,
             toggle: Rc::new(toggle),
         };
-        let replaced = self.entries.borrow_mut().insert(session_id.to_owned(), entry);
+        let replaced = self
+            .entries
+            .borrow_mut()
+            .insert(session_id.to_owned(), entry);
         drop(replaced);
         self.listeners.call_live();
         let (registry, session_id) = (self.clone(), session_id.to_owned());
         Registration::new(move || {
             let removed = {
                 let mut entries = registry.entries.borrow_mut();
-                let is_current = entries.get(&session_id).is_some_and(|entry| entry.key == key);
+                let is_current = entries
+                    .get(&session_id)
+                    .is_some_and(|entry| entry.key == key);
                 if is_current {
                     entries.remove(&session_id)
                 } else {
@@ -74,7 +79,9 @@ impl TerminalFindRegistry {
     pub fn set_open(&self, session_id: &str, open: bool) {
         let changed = {
             let mut entries = self.entries.borrow_mut();
-            let entry = entries.get_mut(session_id).filter(|entry| entry.open != open);
+            let entry = entries
+                .get_mut(session_id)
+                .filter(|entry| entry.open != open);
             entry.map(|entry| entry.open = open).is_some()
         };
         if changed {
@@ -86,9 +93,11 @@ impl TerminalFindRegistry {
     #[must_use]
     pub fn state(&self, session_id: Option<&str>) -> TerminalFindState {
         let entries = self.entries.borrow();
-        entry_of(&entries, session_id).map_or_else(TerminalFindState::default, |entry| TerminalFindState {
-            available: true,
-            open: entry.open,
+        entry_of(&entries, session_id).map_or_else(TerminalFindState::default, |entry| {
+            TerminalFindState {
+                available: true,
+                open: entry.open,
+            }
         })
     }
 

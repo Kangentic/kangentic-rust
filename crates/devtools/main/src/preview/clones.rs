@@ -80,7 +80,11 @@ pub trait PreviewAgents: Send + Sync {
     ///
     /// # Errors
     /// With what the agent's settings refused.
-    async fn decline_external_instruction_imports(&self, agent: &str, folder: &str) -> Result<(), String>;
+    async fn decline_external_instruction_imports(
+        &self,
+        agent: &str,
+        folder: &str,
+    ) -> Result<(), String>;
 }
 
 /// Runs git in the clones of a preview.
@@ -112,7 +116,8 @@ impl PreviewGit {
         let ceilings: Vec<&str> = ceilings.chain([above.as_str()]).collect();
         let ceilings = ceilings.join(if self.platform.is_windows() { ";" } else { ":" });
         let own = env.iter().map(|(name, value)| (*name, Some(*value)));
-        let env = child_process_env_over(&self.environment, own.chain([(CEILING, Some(&*ceilings))]));
+        let env =
+            child_process_env_over(&self.environment, own.chain([(CEILING, Some(&*ceilings))]));
         let args: Vec<String> = args.iter().map(|argument| (*argument).to_owned()).collect();
         // The original names the folder with `-C`, which the guard around the port's git refuses.
         let options = ExecOptions {
@@ -208,7 +213,8 @@ impl PreviewClones {
         self.force_cheap_models(&folder).await;
 
         let (clones, clone_folder) = (self.clone(), folder.clone());
-        let project = blocking(move || clones.register(&format!("Project {index}"), &clone_folder)).await?;
+        let project =
+            blocking(move || clones.register(&format!("Project {index}"), &clone_folder)).await?;
         if let Err(error) = self.trust(&project.default_agent, &folder).await {
             tracing::warn!("[DEV] Preview trust seeding failed for {folder}: {error}");
         }
@@ -216,7 +222,11 @@ impl PreviewClones {
         blocking(move || {
             app.with_projects(|projects| {
                 // A new project comes first. Last keeps the order they were made in.
-                let mut ids: Vec<String> = projects.list()?.into_iter().map(|project| project.id).collect();
+                let mut ids: Vec<String> = projects
+                    .list()?
+                    .into_iter()
+                    .map(|project| project.id)
+                    .collect();
                 ids.retain(|other| *other != id);
                 ids.push(id);
                 projects.reorder(&ids)
@@ -264,11 +274,18 @@ impl PreviewClones {
     async fn trust(&self, agent: &str, folder: &str) -> Result<(), String> {
         let agents = &self.parts.agents;
         agents.ensure_trust(agent, folder).await?;
-        agents.decline_external_instruction_imports(agent, folder).await
+        agents
+            .decline_external_instruction_imports(agent, folder)
+            .await
     }
 
     /// `ensurePreviewClone(cloneDir, worktreePath)`. A folder with no `.git` is what a cleanup left.
-    async fn ensure_clone(&self, folder: &str, root: &str, worktree: &str) -> Result<(), PreviewCloneError> {
+    async fn ensure_clone(
+        &self,
+        folder: &str,
+        root: &str,
+        worktree: &str,
+    ) -> Result<(), PreviewCloneError> {
         let git_folder = self.parts.git.platform.join(&[folder, ".git"]);
         if self.exists(git_folder).await {
             return Ok(());
@@ -343,7 +360,11 @@ impl PreviewClones {
 
     /// `fillPreviewClone(clonePath)`: puts the files in, once for each clone.
     pub async fn fill(&self, folder: &str) {
-        let marker = self.parts.git.platform.join(&[folder, ".git", FILLED_MARKER]);
+        let marker = self
+            .parts
+            .git
+            .platform
+            .join(&[folder, ".git", FILLED_MARKER]);
         if self.exists(marker.clone()).await {
             return;
         }

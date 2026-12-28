@@ -305,9 +305,12 @@ impl<'a> Search<'a> {
         }
         from.x = from.x.max(columns);
         let around = if start == bottom { bottom + 1 } else { start };
-        (0..start).rev().chain((around..=bottom).rev()).find_map(|y| {
-            from.y = y;
-            self.in_line(&mut from, true)
-        })
+        (0..start)
+            .rev()
+            .chain((around..=bottom).rev())
+            .find_map(|y| {
+                from.y = y;
+                self.in_line(&mut from, true)
+            })
     }
 }

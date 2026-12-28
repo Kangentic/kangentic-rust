@@ -16,8 +16,8 @@ use kangentic_git_core::worktree_errors::WorktreeCopyLimitError;
 use serde::{Deserialize, Serialize};
 
 use super::entry_path::{
-    PRUNED_FOLDER_NAMES, absolute_path, glob_base_segments, glob_max_depth, has_glob_magic, is_at_or_under,
-    is_claude_path, normalize_entry,
+    PRUNED_FOLDER_NAMES, absolute_path, glob_base_segments, glob_max_depth, has_glob_magic,
+    is_at_or_under, is_claude_path, normalize_entry,
 };
 use super::match_glob::Glob;
 use crate::disk::{DiskError, DiskResult, LinkKind, WorktreeDisk};
@@ -156,7 +156,12 @@ impl Planner<'_> {
     }
 
     fn has_link_on(&self, relative: &str) -> bool {
-        has_link_on_path(self.disk, self.platform, &self.request.project_path, relative)
+        has_link_on_path(
+            self.disk,
+            self.platform,
+            &self.request.project_path,
+            relative,
+        )
     }
 
     fn add_entry(&mut self, raw_entry: &str) -> Outcome<()> {
@@ -175,7 +180,9 @@ impl Planner<'_> {
 
     fn is_linked(&self, relative: &str) -> bool {
         let folders = &self.request.linked_folders;
-        folders.iter().any(|folder| is_at_or_under(relative, folder))
+        folders
+            .iter()
+            .any(|folder| is_at_or_under(relative, folder))
     }
 
     /// The file or folder of an entry. A file it names through a link is that file, and a folder behind a link
@@ -197,7 +204,9 @@ impl Planner<'_> {
             return Ok(());
         };
         match stat.kind {
-            EntryKind::Directory if !self.has_link_on(folder_of(entry)) => self.add_tree(entry, entry),
+            EntryKind::Directory if !self.has_link_on(folder_of(entry)) => {
+                self.add_tree(entry, entry)
+            }
             EntryKind::File => self.add_file(entry.to_owned(), stat, entry),
             _ => Ok(()),
         }
@@ -279,7 +288,9 @@ impl Planner<'_> {
         let most = self.limits.walked_entries;
         if self.walked > most {
             let most = with_commas(most);
-            return Err(over_limit(format!("{entry} has over {most} entries to search")));
+            return Err(over_limit(format!(
+                "{entry} has over {most} entries to search"
+            )));
         }
         let mut listed = Vec::with_capacity(names.len());
         for name in names {
@@ -289,7 +300,11 @@ impl Planner<'_> {
                 Ok((stat, is_link))
             });
             if let Some((stat, is_link)) = reachable(looked_at)? {
-                listed.push(ListedEntry { name, stat, is_link });
+                listed.push(ListedEntry {
+                    name,
+                    stat,
+                    is_link,
+                });
             }
         }
         Ok(listed)
@@ -309,7 +324,10 @@ impl Planner<'_> {
             )));
         }
         if self.bytes > bytes {
-            #[expect(clippy::cast_precision_loss, reason = "JavaScript has it as a double too")]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "JavaScript has it as a double too"
+            )]
             let gibibytes = bytes as f64 / GIBIBYTE as f64;
             return Err(over_limit(format!("{entry} is over {gibibytes} GiB")));
         }
@@ -328,7 +346,9 @@ impl Planner<'_> {
                 && relative_stays_inside(&from_root, platform)
         };
         match self.disk.readlink(&source) {
-            Ok(target) if stays_inside(&target) => self.links.push(PlannedLink { relative, target }),
+            Ok(target) if stays_inside(&target) => {
+                self.links.push(PlannedLink { relative, target })
+            }
             _ => self.skipped_links += 1,
         }
     }
@@ -395,15 +415,19 @@ impl Writer<'_> {
         self.make_directory(&mut lock(&self.directories), relative)
     }
 
-    fn make_directory(&self, known: &mut HashMap<String, bool>, relative: &str) -> DiskResult<bool> {
+    fn make_directory(
+        &self,
+        known: &mut HashMap<String, bool>,
+        relative: &str,
+    ) -> DiskResult<bool> {
         if relative.is_empty() {
             return Ok(true);
         }
         if let Some(is_usable) = known.get(relative) {
             return Ok(*is_usable);
         }
-        let is_usable =
-            self.make_directory(known, folder_of(relative))? && self.make_one_directory(relative)?;
+        let is_usable = self.make_directory(known, folder_of(relative))?
+            && self.make_one_directory(relative)?;
         known.insert(relative.to_owned(), is_usable);
         Ok(is_usable)
     }
@@ -454,7 +478,8 @@ impl Writer<'_> {
             Err(error) if error.is("ENOENT") => return Ok(Copied::Skipped),
             answer => answer?,
         }
-        self.disk.utimes(&destination, accessed_ns, stat.modified_ns)?;
+        self.disk
+            .utimes(&destination, accessed_ns, stat.modified_ns)?;
         Ok(Copied::Yes)
     }
 
@@ -588,7 +613,13 @@ mod tests {
 
         fn try_copy(&self, entries: &[&str]) -> Outcome<CopyEntriesResult> {
             let request = self.request(entries);
-            copy_entries(&self.disk, Platform::current(), &request, self.limits, &|| Ok(()))
+            copy_entries(
+                &self.disk,
+                Platform::current(),
+                &request,
+                self.limits,
+                &|| Ok(()),
+            )
         }
 
         /// Every file and folder in the worktree.
@@ -673,7 +704,9 @@ mod tests {
     fn counts_a_file_once_and_leaves_out_what_is_missing() {
         let setup = setup(&["config/a.json", "package.json"]);
         assert_eq!(
-            setup.copy(&["config", "config/*.json", "config/a.json"]).copied,
+            setup
+                .copy(&["config", "config/*.json", "config/a.json"])
+                .copied,
             1
         );
         // The last one is under a file, for which Windows and Linux have different errors.
@@ -738,7 +771,11 @@ mod tests {
         ]);
         assert!(!setup.folder.exists("worktree/.claude"));
         assert!(setup.folder.exists("worktree/settings.json"));
-        assert!(setup.folder.exists("worktree/packages/app/.claude/keep.json"));
+        assert!(
+            setup
+                .folder
+                .exists("worktree/packages/app/.claude/keep.json")
+        );
     }
 
     #[test]
@@ -774,7 +811,12 @@ mod tests {
             "project/config/escape",
             LinkKind::Junction,
         );
-        make_link(&setup.folder, "outside", "project/shared", LinkKind::Junction);
+        make_link(
+            &setup.folder,
+            "outside",
+            "project/shared",
+            LinkKind::Junction,
+        );
         let result = setup.copy(&[
             "config",
             "**/secret.txt",
@@ -791,7 +833,11 @@ mod tests {
 
     #[test]
     fn makes_a_link_again_that_stays_in_the_copied_folder() {
-        let setup = setup(&["tool/lib/cli.js", "tool/..data/value.txt", "tool/bin/other.js"]);
+        let setup = setup(&[
+            "tool/lib/cli.js",
+            "tool/..data/value.txt",
+            "tool/bin/other.js",
+        ]);
         let up = ["..", "lib", "cli.js"].join(Platform::current().separator());
         if !setup.link(&up, "project/tool/bin/cli", LinkKind::File)
             || !setup.link("..data", "project/tool/current", LinkKind::Directory)
@@ -811,7 +857,10 @@ mod tests {
         assert_eq!(read("worktree/tool/bin/cli"), up);
         assert_eq!(read("worktree/tool/current"), "..data");
         assert_eq!(read("worktree/tool/dangling"), "gone");
-        assert_eq!(setup.contents_of("worktree/tool/current/value.txt"), "contents");
+        assert_eq!(
+            setup.contents_of("worktree/tool/current/value.txt"),
+            "contents"
+        );
         // From a folder further in, the same link leads out of what is copied.
         let inner = Setup {
             folder: TempFolder::new(),
@@ -828,7 +877,11 @@ mod tests {
     fn copies_the_file_behind_a_link_an_entry_names() {
         let setup = setup(&[]);
         setup.folder.write("shared.env", "shared");
-        if !setup.link(&setup.folder.at("shared.env"), "project/.env", LinkKind::File) {
+        if !setup.link(
+            &setup.folder.at("shared.env"),
+            "project/.env",
+            LinkKind::File,
+        ) {
             return;
         }
         setup.copy(&[".env"]);
@@ -883,9 +936,13 @@ mod tests {
         );
         assert_eq!(setup.copy(&["config.json"]).unchanged, 1);
 
-        disk.unlink_path(&setup.folder.at("project/config.json")).unwrap();
+        disk.unlink_path(&setup.folder.at("project/config.json"))
+            .unwrap();
         setup.folder.write("project/config.json", "three");
-        setup.touch("project/config.json", SystemTime::now() + Duration::from_mins(1));
+        setup.touch(
+            "project/config.json",
+            SystemTime::now() + Duration::from_mins(1),
+        );
         setup.folder.set_read_only("project/config.json");
         assert_eq!(setup.copy(&["config.json"]).copied, 1);
         assert_eq!(setup.contents_of("worktree/config.json"), "three");
@@ -941,7 +998,9 @@ mod tests {
 
     #[test]
     fn fails_with_the_disk_once_nothing_runs() {
-        let files: Vec<String> = (0..20).map(|index| format!("config/{index}.json")).collect();
+        let files: Vec<String> = (0..20)
+            .map(|index| format!("config/{index}.json"))
+            .collect();
         let files: Vec<&str> = files.iter().map(String::as_str).collect();
         let setup = setup(&files);
         let (running, began) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
@@ -960,7 +1019,11 @@ mod tests {
         let last = Platform::current().join(&["config", "9.json"]);
         setup.disk.fail_always("copyfile", &last, "EBUSY");
         let error = setup.try_copy(&["config"]).unwrap_err();
-        assert!(error.to_string().starts_with("EBUSY: resource busy or locked"));
+        assert!(
+            error
+                .to_string()
+                .starts_with("EBUSY: resource busy or locked")
+        );
         assert!(began.load(Ordering::SeqCst) > 0);
         assert_eq!(running.load(Ordering::SeqCst), 0);
     }
@@ -983,9 +1046,9 @@ mod tests {
             .unwrap();
         drop(file);
         let name = Platform::current().join(&["config", "a.json"]);
-        setup
-            .disk
-            .on("utime", &name, move || std::fs::remove_file(source).unwrap());
+        setup.disk.on("utime", &name, move || {
+            std::fs::remove_file(source).unwrap()
+        });
         assert_eq!(setup.copy(&["config"]).copied, 1);
         let copy = std::fs::metadata(setup.folder.at("worktree/config/a.json")).unwrap();
         assert_eq!(copy.accessed().unwrap(), read_at);
@@ -1006,7 +1069,9 @@ mod tests {
 
     #[test]
     fn stops_between_two_files() {
-        let files: Vec<String> = (0..60).map(|index| format!("config/{index}.json")).collect();
+        let files: Vec<String> = (0..60)
+            .map(|index| format!("config/{index}.json"))
+            .collect();
         let files: Vec<&str> = files.iter().map(String::as_str).collect();
         let setup = setup(&files);
         let is_called_off = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1022,7 +1087,13 @@ mod tests {
             }
         };
         let request = setup.request(&["config"]);
-        let answer = copy_entries(&setup.disk, Platform::current(), &request, COPY_LIMITS, &check);
+        let answer = copy_entries(
+            &setup.disk,
+            Platform::current(),
+            &request,
+            COPY_LIMITS,
+            &check,
+        );
         assert!(matches!(answer, Err(WorktreeError::Aborted(_))));
         let begun = setup.disk.calls("copyfile").len();
         assert!((1..60).contains(&begun), "{begun}");

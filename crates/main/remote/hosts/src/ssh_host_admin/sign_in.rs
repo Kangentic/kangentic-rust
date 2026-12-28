@@ -1,8 +1,9 @@
 //! How this app signs in to a host: set the first time, changed with a way back, and taken off again.
 
 use super::{
-    Disk, HostError, KEYS_ASIDE_SUFFIX, Result, SshHost, SshHostAdmin, SshSignIn, host_key_directory,
-    is_not_a_directory, is_not_found, key_path_of, remove_key_command, ssh_args_for, trim, words_or,
+    Disk, HostError, KEYS_ASIDE_SUFFIX, Result, SshHost, SshHostAdmin, SshSignIn,
+    host_key_directory, is_not_a_directory, is_not_found, key_path_of, remove_key_command,
+    ssh_args_for, trim, words_or,
 };
 
 use crate::disk::remove_tree_patiently;
@@ -78,7 +79,9 @@ impl SshHostAdmin {
             .await;
         match applied {
             Ok(()) => Ok(change),
-            Err(error) => Err(self.with_rollback(error, &change, Some(&change.aside)).await),
+            Err(error) => Err(self
+                .with_rollback(error, &change, Some(&change.aside))
+                .await),
         }
     }
 
@@ -120,7 +123,8 @@ impl SshHostAdmin {
     /// The new sign-in is proven, so the old key goes. A failure leaves files, and is logged.
     pub(super) async fn commit_sign_in_change(&self, change: &SignInChange) {
         let platform = self.deps.setup.platform;
-        let made_here = key_path_of(&change.host).filter(|_| change.had_keys && change.host.key_created);
+        let made_here =
+            key_path_of(&change.host).filter(|_| change.had_keys && change.host.key_created);
         if let Some(key_path) = made_here {
             let old_key = platform.join(&[&change.aside, platform.basename(key_path)]);
             self.take_key_off_host(&change.host.destination, &old_key, &change.host.name)
@@ -166,7 +170,9 @@ impl SshHostAdmin {
         let place = match aside {
             Some(aside) => format!(", so it is still at {aside}"),
             None => {
-                format!(" (it is still in the folder beside the host's keys, named {KEYS_ASIDE_SUFFIX})")
+                format!(
+                    " (it is still in the folder beside the host's keys, named {KEYS_ASIDE_SUFFIX})"
+                )
             }
         };
         let words = format!("{error} The old key could not be put back{place}: {rollback_error}");
@@ -182,7 +188,11 @@ impl SshHostAdmin {
         )?;
         args.push("true".to_owned());
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        let result = self.deps.setup.ssh(&args, &[], SIGN_IN_PROOF_TIMEOUT_MS).await?;
+        let result = self
+            .deps
+            .setup
+            .ssh(&args, &[], SIGN_IN_PROOF_TIMEOUT_MS)
+            .await?;
         if result.code == Some(0) {
             return Ok(());
         }
@@ -191,14 +201,19 @@ impl SshHostAdmin {
         } else {
             &result.stderr
         };
-        let silent = format!("ssh to {destination} exited with {}.", code_text(result.code));
+        let silent = format!(
+            "ssh to {destination} exited with {}.",
+            code_text(result.code)
+        );
         Err(HostError::refusal(words_or(printed, &silent)))
     }
 
     /// Takes the key this app made off a host. When that fails the key stays there, and is logged.
     pub(super) async fn take_key_off_host(&self, destination: &str, key_path: &str, label: &str) {
         if let Err(error) = self.try_take_key_off(destination, key_path).await {
-            (self.deps.log)(&format!("[remote] could not take the key off {label}: {error}"));
+            (self.deps.log)(&format!(
+                "[remote] could not take the key off {label}: {error}"
+            ));
         }
     }
 

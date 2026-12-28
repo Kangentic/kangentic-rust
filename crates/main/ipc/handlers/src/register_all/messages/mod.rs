@@ -28,15 +28,16 @@ pub use self::own::{
     accounts, analytics, backlog, board, browser, command_terminals, task_details, task_settings,
 };
 pub use self::sessions::{
-    SessionMessages, sessions, shell_panes, task_archive, task_branch, task_crud, workflow_starts, workflows,
+    SessionMessages, sessions, shell_panes, task_archive, task_branch, task_crud, workflow_starts,
+    workflows,
 };
 pub use self::system::{
-    agent_commands, agents, clipboard, dialogs, handoffs, notifications, project_git, settings, shell,
-    transcription, transcripts, usage_stats, windows,
+    agent_commands, agents, clipboard, dialogs, handoffs, notifications, project_git, settings,
+    shell, transcription, transcripts, usage_stats, windows,
 };
 pub use self::tasks::{
-    artifacts, design_guide, git_actions, git_diff, leftover_processes, mcp_server, monitor, paused_tasks,
-    phone_settings, pop_outs, projects, search, task_moves,
+    artifacts, design_guide, git_actions, git_diff, leftover_processes, mcp_server, monitor,
+    paused_tasks, phone_settings, pop_outs, projects, search, task_moves,
 };
 
 /// What a handler gives back. The work of a handler without an `await` is done before it exists.
@@ -48,7 +49,10 @@ pub type Answering<Answer> = LocalBoxFuture<'static, Result<Answer, Failure>>;
 /// message. So whoever calls a handler polls its answer once before it calls another.
 pub trait Answers {
     /// `handler` answers every `R`. It gets the page that asks.
-    fn answer<R: Request>(&mut self, handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static);
+    fn answer<R: Request>(
+        &mut self,
+        handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static,
+    );
 }
 
 /// Who has the part of the app that answers: the part itself, or what holds it.

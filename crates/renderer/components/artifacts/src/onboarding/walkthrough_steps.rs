@@ -97,7 +97,8 @@ fn initial_board_manager_lane_id(
         .iter()
         .filter(|lane| !lane.is_ghost && !lane.is_archived);
     // The first of two at the same place, as a stable sort leaves them.
-    let first = shown.min_by(|first, second| first.position.get().total_cmp(&second.position.get()));
+    let first =
+        shown.min_by(|first, second| first.position.get().total_cmp(&second.position.get()));
     first.map(|lane| lane.id.clone())
 }
 
@@ -106,7 +107,11 @@ fn initial_board_manager_lane_id(
 impl WalkthroughStepDefinition {
     /// What the step opens.
     #[must_use]
-    pub fn opens(self, swimlanes: &[Shared<Swimlane>], auto_spawn_lane: Option<&Swimlane>) -> StepOpens {
+    pub fn opens(
+        self,
+        swimlanes: &[Shared<Swimlane>],
+        auto_spawn_lane: Option<&Swimlane>,
+    ) -> StepOpens {
         match self.key {
             OnboardingStepKey::DefaultsChosen => StepOpens::ProjectSettings("agent"),
             OnboardingStepKey::BoardShaped => {
@@ -129,7 +134,9 @@ impl WalkthroughStepDefinition {
         let column = |lane: &Swimlane| format!("[data-swimlane-id=\"{}\"]", lane.id);
         match self.key {
             OnboardingStepKey::DefaultsChosen | OnboardingStepKey::BoardShaped => None,
-            OnboardingStepKey::TaskCreated => Some("[data-testid=\"swimlane-add-task\"]".to_owned()),
+            OnboardingStepKey::TaskCreated => {
+                Some("[data-testid=\"swimlane-add-task\"]".to_owned())
+            }
             OnboardingStepKey::DraggedToAutoSpawnLane => {
                 let is_source = |lane: &&Shared<Swimlane>| {
                     let role = lane.role.as_ref().and_then(|role| role.known());
@@ -181,7 +188,9 @@ impl WalkthroughStepDefinition {
                     "{laneName} comes preset to start an agent, with the task's title and description as its prompt. Any column can start one; you set that in Board manager.",
                     laneName = &lane.name
                 ),
-                None => t!("No column starts an agent yet. Turn that on for a column in Board manager."),
+                None => {
+                    t!("No column starts an agent yet. Turn that on for a column in Board manager.")
+                }
             },
             OnboardingStepKey::TaskDetailOpened => t!(
                 "This is where the run lives: the agent's terminal, its changes, and a prompt to steer it. Moves to later columns carry this same conversation along."

@@ -28,7 +28,8 @@ pub struct ColumnStrategy {
 }
 
 /// The tasks and profiles already warned about, so a task that spawns often does not fill the log.
-static WARNED_DANGLING_PROFILES: LazyLock<Mutex<HashSet<(String, String)>>> = LazyLock::new(Mutex::default);
+static WARNED_DANGLING_PROFILES: LazyLock<Mutex<HashSet<(String, String)>>> =
+    LazyLock::new(Mutex::default);
 
 /// The profile a task runs with. `None` for a task on no profile, and for one whose profile is gone, which runs
 /// on the columns' own settings.
@@ -41,7 +42,10 @@ pub fn find_task_profile<'a>(
     let profile_id = profile_id.filter(|id| !id.is_empty())?;
     let found = profiles.iter().find(|profile| profile.id == profile_id);
     if found.is_none() {
-        let key = (task_id.unwrap_or("unknown").to_owned(), profile_id.to_owned());
+        let key = (
+            task_id.unwrap_or("unknown").to_owned(),
+            profile_id.to_owned(),
+        );
         let is_new = WARNED_DANGLING_PROFILES
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -96,8 +100,14 @@ pub fn resolve_column_strategy(
     ColumnStrategy {
         agent_override: entry.agent_override.clone().unwrap_or(base.agent_override),
         model_override: entry.model_override.clone().unwrap_or(base.model_override),
-        effort_override: entry.effort_override.clone().unwrap_or(base.effort_override),
-        permission_mode: entry.permission_mode.clone().unwrap_or(base.permission_mode),
+        effort_override: entry
+            .effort_override
+            .clone()
+            .unwrap_or(base.effort_override),
+        permission_mode: entry
+            .permission_mode
+            .clone()
+            .unwrap_or(base.permission_mode),
         auto_spawn: entry.auto_spawn.unwrap_or(base.auto_spawn),
         handoff_context: entry.handoff_context.unwrap_or(base.handoff_context),
         session_target: entry.session_target.clone().unwrap_or(base.session_target),
@@ -206,7 +216,11 @@ pub fn resolve_column_message(
         })
         .filter(|row| task.is_none_or(|task| guards.row_matches_task_filter(row, task)))
         .min_by(|left, right| left.position.get().total_cmp(&right.position.get()))?;
-    let written = row.config.message.as_deref().or(row.config.command.as_deref());
+    let written = row
+        .config
+        .message
+        .as_deref()
+        .or(row.config.command.as_deref());
     let message = trim(written.unwrap_or_default());
     if message.is_empty() {
         return None;

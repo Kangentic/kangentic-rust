@@ -109,7 +109,8 @@ impl DevActions for StoreActions {
     }
 
     fn show_conversation(&self, session_id: &str) {
-        self.sessions.set_conversation_session_id(Some(session_id), None);
+        self.sessions
+            .set_conversation_session_id(Some(session_id), None);
     }
 
     fn reload_usage(&self) {
@@ -143,7 +144,8 @@ impl DevActions for StoreActions {
     }
 
     fn receive_announcements(&self, history: Vec<AnnouncementArchiveEntry>) {
-        self.announcements.set(|state| state.receive_history(history));
+        self.announcements
+            .set(|state| state.receive_history(history));
     }
 }
 

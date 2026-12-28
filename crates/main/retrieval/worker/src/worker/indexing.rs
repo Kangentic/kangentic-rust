@@ -71,7 +71,9 @@ impl<Host: WorkerHost> Worker<Host> {
         ChangeReader {
             tools_for: Arc::new(move |session_type| {
                 let adapter = agents.of_session(session_type);
-                adapter.map_or_else(Vec::new, |adapter| adapter.facts().file_change_tools.clone())
+                adapter.map_or_else(Vec::new, |adapter| {
+                    adapter.facts().file_change_tools.clone()
+                })
             }),
             platform: self.tools.platform,
         }
@@ -95,7 +97,8 @@ impl<Host: WorkerHost> Worker<Host> {
                     }
                     let mut changes_indexed = 0;
                     if let Some(changes) = &request.changes {
-                        let (path, reader) = (changes.project_path.as_deref(), self.change_reader());
+                        let (path, reader) =
+                            (changes.project_path.as_deref(), self.change_reader());
                         changes_indexed = self
                             .sweeps()
                             .sweep_change_records(project_id, path, &reader, || true)
@@ -122,7 +125,10 @@ impl<Host: WorkerHost> Worker<Host> {
                     self.adopt(request.remote_targets);
                     let outcome = self
                         .indexer()
-                        .index_command_terminal_conversation(&request.project_id, &request.agent_session_id)
+                        .index_command_terminal_conversation(
+                            &request.project_id,
+                            &request.agent_session_id,
+                        )
                         .await;
                     Ok(json!({ "outcome": outcome }))
                 })
@@ -207,7 +213,11 @@ impl<Host: WorkerHost> Worker<Host> {
                 .await;
         }
         if steps.tasks && should_continue() {
-            result.tasks = Some(sweeps.sweep_task_records(project_id, should_continue).await?);
+            result.tasks = Some(
+                sweeps
+                    .sweep_task_records(project_id, should_continue)
+                    .await?,
+            );
         }
         if let Some(changes) = &steps.changes
             && should_continue()

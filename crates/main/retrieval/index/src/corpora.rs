@@ -17,8 +17,11 @@ pub const CONVERSATION_CORPUS: &[IndexCorpus] = &[IndexCorpus::Conversation];
 pub const COMMAND_TERMINAL_CORPUS: IndexCorpus = IndexCorpus::CommandTerminal;
 
 /// The corpora that get vectors, in the order they are embedded. The others are searched by their words only.
-pub const EMBEDDED_CORPORA: &[IndexCorpus] =
-    &[IndexCorpus::Conversation, IndexCorpus::Task, IndexCorpus::Code];
+pub const EMBEDDED_CORPORA: &[IndexCorpus] = &[
+    IndexCorpus::Conversation,
+    IndexCorpus::Task,
+    IndexCorpus::Code,
+];
 
 #[must_use]
 pub fn is_embedded_corpus(corpus: IndexCorpus) -> bool {

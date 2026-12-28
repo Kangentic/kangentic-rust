@@ -9,15 +9,17 @@ use kangentic_shared_content::automations::manifest::can_trigger_run;
 use kangentic_shared_domain::agent::newer_model_for;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AutomationTrigger, DEFAULT_AGENT, ModelAliasOption, Project, SessionTarget, Swimlane,
-    default_permissions, permission_label,
+    AgentDetectionInfo, AutomationTrigger, DEFAULT_AGENT, ModelAliasOption, Project, SessionTarget,
+    Swimlane, default_permissions, permission_label,
 };
 use kangentic_ui_hooks::use_known_models::union_known_models;
 use kangentic_ui_utils_board::format_tokens::{
     build_offered_ids_by_display_name, model_alias_title, model_row_label,
 };
 
-use crate::automation_drafts::{column_facts, is_column_dirty, runnable_automation_counts, runnable_rows};
+use crate::automation_drafts::{
+    column_facts, is_column_dirty, runnable_automation_counts, runnable_rows,
+};
 use crate::column_drafts::{ProfileField, overview_value_changed};
 use crate::column_rail::RailRow;
 use crate::columns_overview::{OverviewFlag, OverviewRow, OverviewValue};
@@ -108,7 +110,8 @@ impl RowSources<'_> {
     fn overview_row(&self, lane: Swimlane) -> OverviewRow {
         let manager = self.manager;
         let profile = manager.active_profile();
-        let chipped = |field, column_pins| overview_value_changed(profile, &lane.id, field, column_pins);
+        let chipped =
+            |field, column_pins| overview_value_changed(profile, &lane.id, field, column_pins);
 
         let is_terminal = is_terminal(&lane);
         let terminal_name = lane.role.as_ref().filter(|_| is_terminal).map(role_name);
@@ -136,10 +139,16 @@ impl RowSources<'_> {
             aria_label,
         };
 
-        let named = lane.agent_override.as_deref().filter(|name| !name.is_empty());
+        let named = lane
+            .agent_override
+            .as_deref()
+            .filter(|name| !name.is_empty());
         let agent = self.agent_of(&lane);
         let permissions = agent.map_or_else(default_permissions, |agent| agent.permissions.clone());
-        let effort = lane.effort_override.clone().filter(|effort| !effort.is_empty());
+        let effort = lane
+            .effort_override
+            .clone()
+            .filter(|effort| !effort.is_empty());
         let is_isolated = lane.session_target == SessionTarget::Isolated;
         let default_label = || t!("Default", context: "board overview value");
         let mode = lane.permission_mode.as_ref();
@@ -195,7 +204,10 @@ impl RowSources<'_> {
                 chipped(ProfileField::AgentOverride, named.is_some()),
             ),
             model: self.model_of(&lane, agent, &value, &chipped),
-            permission: value(permission, chipped(ProfileField::PermissionMode, mode.is_some())),
+            permission: value(
+                permission,
+                chipped(ProfileField::PermissionMode, mode.is_some()),
+            ),
             handoff: flag(
                 lane.handoff_context,
                 agent_applies,
@@ -284,11 +296,16 @@ pub fn pickable_models(
     agent: &str,
     default_agent: &str,
 ) -> Vec<String> {
-    let offered = known_models.iter().chain(aliases.iter().map(|alias| &alias.id));
+    let offered = known_models
+        .iter()
+        .chain(aliases.iter().map(|alias| &alias.id));
     let offered: Vec<String> = offered.cloned().collect();
     let offered_by_name = build_offered_ids_by_display_name(&offered, display_names);
     let of_columns = manager.drafts.values().filter_map(|lane| {
-        let model = lane.model_override.as_ref().filter(|model| !model.is_empty())?;
+        let model = lane
+            .model_override
+            .as_ref()
+            .filter(|model| !model.is_empty())?;
         let is_same_agent = lane.agent_override.as_deref().unwrap_or(default_agent) == agent;
         let is_offered = offered_by_name.contains_key(&js::trim(model).to_lowercase());
         (is_same_agent && !is_offered).then_some(model)
@@ -305,7 +322,9 @@ pub fn changed_automation_ids(manager: &ManagerState, column_id: &str) -> Vec<St
     let originals = manager.automation_originals.get(column_id);
     let changed = manager.rows_of(column_id).iter().filter(|row| {
         let before = originals.and_then(|rows| rows.iter().find(|before| before.id == row.id));
-        before.is_none_or(|before| is_column_dirty(Some(&vec![before.clone()]), Some(&vec![(*row).clone()])))
+        before.is_none_or(|before| {
+            is_column_dirty(Some(&vec![before.clone()]), Some(&vec![(*row).clone()]))
+        })
     });
     changed.map(|row| row.id.clone()).collect()
 }

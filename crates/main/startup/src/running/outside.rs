@@ -38,7 +38,9 @@ use crate::quit::app_parts::OpenProject;
 use crate::quit::clean_up::StepError;
 use crate::relaunch::RelaunchApp;
 use crate::updater::Updater;
-use crate::windows::{ApplicationSubmenu, ImageMenuEntry, MessageBox, OpenMenu, TextMenuEntry, TextMenuPage};
+use crate::windows::{
+    ApplicationSubmenu, ImageMenuEntry, MessageBox, OpenMenu, TextMenuEntry, TextMenuPage,
+};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -167,7 +169,11 @@ pub trait Desktop {
     ///
     /// # Errors
     /// When the window library refuses.
-    fn create_window(&self, window: NewMainWindow, events: WindowEvents) -> Result<MadeWindow, StepError>;
+    fn create_window(
+        &self,
+        window: NewMainWindow,
+        events: WindowEvents,
+    ) -> Result<MadeWindow, StepError>;
 
     /// Tells `listener` the level and the text of each line the page writes to its console.
     fn on_console_message(&self, window: &Rc<dyn MainWindow>, listener: ConsoleListener);
@@ -196,7 +202,11 @@ pub trait Desktop {
     /// Puts the picture at `source` on the clipboard. One that cannot be read is not copied, and nobody hears of it.
     fn copy_image(&self, source: &str);
 
-    fn show_message_box(&self, over: Option<&Rc<dyn MainWindow>>, message: MessageBox) -> Later<usize>;
+    fn show_message_box(
+        &self,
+        over: Option<&Rc<dyn MainWindow>>,
+        message: MessageBox,
+    ) -> Later<usize>;
 
     fn displays(&self) -> Vec<Display>;
     /// `nativeTheme.shouldUseDarkColors`
@@ -228,7 +238,8 @@ pub trait AppMessages: OpenProject {
     ///
     /// # Errors
     /// When a part cannot be made.
-    fn register(&self, program: &Rc<Program>, window: &Rc<dyn MainWindow>) -> Result<(), StepError>;
+    fn register(&self, program: &Rc<Program>, window: &Rc<dyn MainWindow>)
+    -> Result<(), StepError>;
 
     /// `getOptionalIpcContext() !== null`
     fn is_registered(&self) -> bool;
@@ -337,7 +348,8 @@ impl DialogWindows for DatabaseDialogWindows {
         parent: Option<&NoticedWindow>,
         message: databases::MessageBox,
     ) -> impl Future<Output = Result<usize, BoxError>> + Send {
-        self.0.show_message_box(parent.map(|parent| &parent.0), message)
+        self.0
+            .show_message_box(parent.map(|parent| &parent.0), message)
     }
 
     fn send_project_list_changed(&self, window: &NoticedWindow) {
@@ -357,11 +369,14 @@ pub struct WindowState {
 
 impl RunStateSource for WindowState {
     fn main_window(&self) -> Result<Option<WindowReading>, Unreadable> {
-        Ok(self.window.get().map(|NoticedWindow(window)| WindowReading {
-            is_destroyed: window.is_destroyed(),
-            is_minimized: window.is_minimized(),
-            is_visible: window.is_visible(),
-        }))
+        Ok(self
+            .window
+            .get()
+            .map(|NoticedWindow(window)| WindowReading {
+                is_destroyed: window.is_destroyed(),
+                is_minimized: window.is_minimized(),
+                is_visible: window.is_visible(),
+            }))
     }
 
     fn app_focused(&self) -> Result<bool, Unreadable> {
@@ -407,7 +422,9 @@ impl GlobalOpenFailure {
 fn is_global_open_failure(error: &(dyn Error + 'static)) -> bool {
     std::iter::successors(Some(error), |&error| error.source()).any(|error| {
         let failure = match (error.downcast_ref(), error.downcast_ref()) {
-            (Some(OpenError::Open(failure)), _) | (_, Some(RepositoryError::Open(failure))) => Some(failure),
+            (Some(OpenError::Open(failure)), _) | (_, Some(RepositoryError::Open(failure))) => {
+                Some(failure)
+            }
             _ => error.downcast_ref::<OpenFailure>(),
         };
         failure.is_some_and(|failure| failure.database == DatabaseKind::Global)
@@ -423,7 +440,8 @@ fn caught_from(error: CaughtError) -> Caught {
 }
 
 fn owned(tags: ReportTags) -> impl Iterator<Item = (String, String)> {
-    tags.into_iter().map(|(name, value)| (name.to_owned(), value))
+    tags.into_iter()
+        .map(|(name, value)| (name.to_owned(), value))
 }
 
 /// The reports of `kangentic-config`, sent through the app's own. Each source has one reporter for the whole run,
@@ -454,13 +472,20 @@ impl SettingsReports {
 }
 
 impl app_config::ErrorReports for SettingsReports {
-    fn report(&self, source: &'static str, error: &CaughtError, tags: ReportTags, level: ReportLevel) {
+    fn report(
+        &self,
+        source: &'static str,
+        error: &CaughtError,
+        tags: ReportTags,
+        level: ReportLevel,
+    ) {
         let details = ChokepointDetails {
             tags: owned(tags).collect(),
             level,
             ..ChokepointDetails::default()
         };
-        self.reporter(source).report(&caught_from(error.clone()), details);
+        self.reporter(source)
+            .report(&caught_from(error.clone()), details);
     }
 
     fn send(&self, report: HandledReport) {
@@ -479,7 +504,9 @@ pub struct DatabaseJarOwners(pub AppData);
 
 impl JarOwners for DatabaseJarOwners {
     fn projects(&self) -> Result<Vec<String>, String> {
-        let projects = self.0.with_projects(|projects| projects.list_including_hidden());
+        let projects = self
+            .0
+            .with_projects(|projects| projects.list_including_hidden());
         let projects = projects.map_err(|error| error.to_string())?;
         Ok(projects.into_iter().map(|project| project.id).collect())
     }
@@ -493,14 +520,28 @@ impl JarOwners for DatabaseJarOwners {
 pub struct ThisMachine(pub Arc<OffMain>);
 
 impl MachineFacts for ThisMachine {
-    fn run<'a>(&'a self, program: &'a str, arguments: &'a [&'a str], timeout: Duration) -> ProgramOutput<'a> {
-        let arguments: Vec<String> = arguments.iter().map(|&argument| argument.to_owned()).collect();
+    fn run<'a>(
+        &'a self,
+        program: &'a str,
+        arguments: &'a [&'a str],
+        timeout: Duration,
+    ) -> ProgramOutput<'a> {
+        let arguments: Vec<String> = arguments
+            .iter()
+            .map(|&argument| argument.to_owned())
+            .collect();
         let options = ExecOptions {
             timeout: Some(timeout),
             windows_hide: true,
             ..ExecOptions::default()
         };
-        Box::pin(async move { Ok(self.0.exec_file_async(program, &arguments, options).await?.stdout) })
+        Box::pin(async move {
+            Ok(self
+                .0
+                .exec_file_async(program, &arguments, options)
+                .await?
+                .stdout)
+        })
     }
 
     fn system_root(&self) -> Option<String> {
@@ -570,9 +611,18 @@ mod tests {
         reports.report("stay_awake", &error(), stage("begin"), ReportLevel::Warning);
         let told: Vec<_> = lock(&sent.0)
             .iter()
-            .map(|(_, details)| (details.tags["source"].clone(), details.tags["stage"].clone()))
+            .map(|(_, details)| {
+                (
+                    details.tags["source"].clone(),
+                    details.tags["stage"].clone(),
+                )
+            })
             .collect();
-        let expected = [("app_nap", "begin"), ("app_nap", "end"), ("stay_awake", "begin")];
+        let expected = [
+            ("app_nap", "begin"),
+            ("app_nap", "end"),
+            ("stay_awake", "begin"),
+        ];
         assert_eq!(
             told,
             expected.map(|(source, stage)| (source.to_owned(), stage.to_owned()))
@@ -591,7 +641,10 @@ mod tests {
         let (message, details) = &sent[0];
         assert_eq!(message, "Handled db failure");
         assert_eq!(details.tags["operation"], "projects.list");
-        assert_eq!(details.fingerprint.as_deref(), Some(["db".to_owned()].as_slice()));
+        assert_eq!(
+            details.fingerprint.as_deref(),
+            Some(["db".to_owned()].as_slice())
+        );
     }
 
     #[test]

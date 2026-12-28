@@ -13,8 +13,16 @@ use crate::app::TaskDetailApp;
 
 /// Raises the window that shows one of the task's sessions already, or else opens one: on the session that stands
 /// for the task, or on its newest.
-pub fn open_task_conversation(app: &TaskDetailApp, task_id: &str, project_id: Option<&str>) -> Running<()> {
-    let (this, task_id, project_id) = (app.clone(), task_id.to_owned(), project_id.map(str::to_owned));
+pub fn open_task_conversation(
+    app: &TaskDetailApp,
+    task_id: &str,
+    project_id: Option<&str>,
+) -> Running<()> {
+    let (this, task_id, project_id) = (
+        app.clone(),
+        task_id.to_owned(),
+        project_id.map(str::to_owned),
+    );
     app.start(async move {
         let registered = this.replica.get().session_by_task_id.get(&task_id).cloned();
         let mut registered_id = registered.as_ref().map(|session| session.id.as_str());
@@ -22,7 +30,12 @@ pub fn open_task_conversation(app: &TaskDetailApp, task_id: &str, project_id: Op
         let capture = this.captures.capture(registered_id);
 
         // Without the list, the registered session is still a conversation to open.
-        let listed = this.ask(transcripts::ListSessions { task_id, project_id }).await;
+        let listed = this
+            .ask(transcripts::ListSessions {
+                task_id,
+                project_id,
+            })
+            .await;
         let was_listed = listed.is_ok();
         let listed = listed.unwrap_or_default();
         let is_listed = |id: &str| listed.iter().any(|session| session.session_id == id);
@@ -70,6 +83,7 @@ pub fn open_task_conversation(app: &TaskDetailApp, task_id: &str, project_id: Op
                 at_bottom: capture.at_bottom,
             }));
         }
-        this.replica.set_conversation_session_id(Some(session_id), None);
+        this.replica
+            .set_conversation_session_id(Some(session_id), None);
     })
 }

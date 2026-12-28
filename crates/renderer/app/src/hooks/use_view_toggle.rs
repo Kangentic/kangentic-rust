@@ -12,10 +12,12 @@ pub fn use_view_toggle() {
     use_keybinding(
         "view.toggleBoardBacklog",
         move |_| {
-            frame.host.set_active_view(match frame.board.get().active_view {
-                BoardView::Board => BoardView::Backlog,
-                BoardView::Backlog => BoardView::Board,
-            });
+            frame
+                .host
+                .set_active_view(match frame.board.get().active_view {
+                    BoardView::Board => BoardView::Backlog,
+                    BoardView::Backlog => BoardView::Board,
+                });
         },
         KeybindingOptions {
             enabled: has_project,

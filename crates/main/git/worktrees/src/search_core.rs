@@ -15,8 +15,8 @@ use kangentic_git_core::error::Cause;
 use kangentic_shared_content::board::ticket_query::{matches_ticket_prefix, parse_ticket_query};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    Number, Project, ProjectRemote, SearchHit, SearchHitBacklogSnippetField, SearchHitConversationMatchKind,
-    SearchHitTaskSnippetField,
+    Number, Project, ProjectRemote, SearchHit, SearchHitBacklogSnippetField,
+    SearchHitConversationMatchKind, SearchHitTaskSnippetField,
 };
 use rusqlite::Row;
 use serde_json::{Map, Value};
@@ -122,7 +122,8 @@ pub struct SearchEverythingInput {
 }
 
 /// `agentPathsForProject({ path, remote })`
-pub type AgentPathsOf = Arc<dyn Fn(&str, Option<&ProjectRemote>) -> Box<dyn AgentPaths> + Send + Sync>;
+pub type AgentPathsOf =
+    Arc<dyn Fn(&str, Option<&ProjectRemote>) -> Box<dyn AgentPaths> + Send + Sync>;
 
 /// `agentRegistry.getBySessionType(sessionType)?.displayName`
 pub type AgentNameOf = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -225,9 +226,15 @@ fn push_titles_first(
     room: &mut usize,
     hits: &mut Vec<SearchHit>,
 ) {
-    let (by_title, by_description): (Vec<_>, Vec<_>) = found.take(*room).partition(|(in_title, _)| *in_title);
+    let (by_title, by_description): (Vec<_>, Vec<_>) =
+        found.take(*room).partition(|(in_title, _)| *in_title);
     *room -= by_title.len() + by_description.len();
-    hits.extend(by_title.into_iter().chain(by_description).map(|(_, hit)| hit));
+    hits.extend(
+        by_title
+            .into_iter()
+            .chain(by_description)
+            .map(|(_, hit)| hit),
+    );
 }
 
 struct TaskRow {
@@ -251,7 +258,12 @@ impl TaskRow {
         })
     }
 
-    fn into_hit(self, project: &Project, field: SearchHitTaskSnippetField, snippet: Snippet) -> SearchHit {
+    fn into_hit(
+        self,
+        project: &Project,
+        field: SearchHitTaskSnippetField,
+        snippet: Snippet,
+    ) -> SearchHit {
         SearchHit::Task {
             project_id: project.id.clone(),
             project_name: project.name.clone(),
@@ -396,7 +408,9 @@ impl SearchParts {
             return Ok(());
         }
         let columns = TaskRow::COLUMNS;
-        let query = format!("SELECT {columns} FROM tasks ORDER BY archived_at IS NOT NULL, display_id DESC");
+        let query = format!(
+            "SELECT {columns} FROM tasks ORDER BY archived_at IS NOT NULL, display_id DESC"
+        );
         let rows = self.rows(&project.id, &query, TaskRow::read)?;
         let matched = rows.into_iter().filter_map(|row| {
             let (in_title, snippet) = match_in_either(&row.title, &row.description, needle_lower)?;
@@ -424,7 +438,10 @@ impl SearchParts {
         }
         let query = format!("SELECT {} FROM tasks", TaskRow::COLUMNS);
         let mut rows = self.rows(&project.id, &query, TaskRow::read)?;
-        rows.retain(|row| row.display_id.is_some_and(|id| matches_ticket_prefix(id, digits)));
+        rows.retain(|row| {
+            row.display_id
+                .is_some_and(|id| matches_ticket_prefix(id, digits))
+        });
         let exact = digits.parse::<f64>().unwrap_or(f64::NAN);
         rows.sort_by(|first, second| {
             let number = |row: &TaskRow| row.display_id.map_or(f64::NAN, Number::get);
@@ -532,9 +549,9 @@ impl SearchParts {
             if !has_room() {
                 return Ok(());
             }
-            let folder = self
-                .platform
-                .join(&[&project.path, ".kangentic", "sessions", &session.id]);
+            let folder =
+                self.platform
+                    .join(&[&project.path, ".kangentic", "sessions", &session.id]);
             let agent_name = (self.agent_name_of)(&session.session_type);
             let agent_name = agent_name.unwrap_or(session.session_type);
             let task_title = titles.get(&session.task_id);
@@ -548,7 +565,10 @@ impl SearchParts {
                     // Every event the app writes has a time and a type.
                     let time = event.get("ts").and_then(Value::as_f64).unwrap_or_default();
                     let time = Number::new(time);
-                    let kind = event.get("type").and_then(Value::as_str).unwrap_or_default();
+                    let kind = event
+                        .get("type")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
                     let mut found = lock(found);
                     found.hits.push(SearchHit::SessionEvent {
                         project_id: project.id.clone(),
@@ -688,8 +708,8 @@ impl SearchParts {
         .await?;
 
         let found = Arc::new(Mutex::new(found));
-        let events =
-            (0..projects.len()).map(|index| self.scan_events(&projects, index, &needle_lower, &found));
+        let events = (0..projects.len())
+            .map(|index| self.scan_events(&projects, index, &needle_lower, &found));
         let conversations = async {
             if let Some(conversations) = input.conversation_search {
                 let projects = projects.to_vec();

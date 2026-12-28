@@ -16,7 +16,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ArtifactPublishEndedEvent, BoardConfigGetShortcutsResultItem,
-    DesignGuideChangedEvent, LocalArtifactsChangedEvent, OrUnknown, PermissionWaitKind, PopOutAdoption,
+    DesignGuideChangedEvent, LocalArtifactsChangedEvent, OrUnknown, PermissionWaitKind,
+    PopOutAdoption,
 };
 use kangentic_ui_app::app_window::{AppStores, AppWindowParts, StorePage};
 use kangentic_ui_app::frame::FramePage;
@@ -47,8 +48,8 @@ use kangentic_ui_window_manager::terminal::manager_resize_gate::{
 };
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_window_manager::{
-    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, OpenWindow, TaskWorkflowPanelInput,
-    WindowManagers, WindowViews, WindowsApp, WindowsParts,
+    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, OpenWindow,
+    TaskWorkflowPanelInput, WindowManagers, WindowViews, WindowsApp, WindowsParts,
 };
 use serde_json::{Map, Value, json};
 
@@ -62,7 +63,8 @@ struct Around(Rc<FakeWindow>, Cell<u32>);
 impl CoreLink for Around {
     fn request(&self, name: &'static str, params: Value) -> Answer {
         let Message { method, parameters } = &MESSAGES[name];
-        let mut arguments: Vec<Value> = parameters.iter().map(|name| params[name].clone()).collect();
+        let mut arguments: Vec<Value> =
+            parameters.iter().map(|name| params[name].clone()).collect();
         // What a call leaves out at its end is no argument.
         while arguments.last().is_some_and(Value::is_null) {
             arguments.pop();
@@ -73,7 +75,11 @@ impl CoreLink for Around {
             let answer = answer
                 .await
                 .map_err(|error| Failure::new(error.name.unwrap_or_default(), error.message))?;
-            Ok(if is_settings { settings_of(&answer) } else { answer })
+            Ok(if is_settings {
+                settings_of(&answer)
+            } else {
+                answer
+            })
         })
     }
 
@@ -85,7 +91,8 @@ impl CoreLink for Around {
 impl Pushes for Around {
     fn hear(&self, channel: &'static str, listener: Box<dyn Fn(Value)>) -> Subscription {
         let method = &MESSAGES[channel].method;
-        self.0.follow(method, Rc::new(move |push| listener(push.clone())))
+        self.0
+            .follow(method, Rc::new(move |push| listener(push.clone())))
     }
 }
 
@@ -95,8 +102,10 @@ impl StorePage for Around {
     fn paint_theme(&self, _theme: &str) {}
     fn turn_motion(&self, _on: bool) {}
     fn on_dark_change(&self, listener: Box<dyn Fn(bool)>) -> Subscription {
-        self.0
-            .follow("dark", Rc::new(move |dark| listener(dark.as_bool().unwrap())))
+        self.0.follow(
+            "dark",
+            Rc::new(move |dark| listener(dark.as_bool().unwrap())),
+        )
     }
     fn leave_unhandled(&self, error: &CaughtError) {
         self.0.note(json!(["unhandled", error.message]));
@@ -168,11 +177,14 @@ impl WindowViews for Around {
 
 impl MainWindowOutside for Around {
     fn reopen_command_terminal_panel(&self, project_id: &str) {
-        self.0
-            .note(json!(["reopenCommandTerminalPanelAfterRestart", project_id]));
+        self.0.note(json!([
+            "reopenCommandTerminalPanelAfterRestart",
+            project_id
+        ]));
     }
     fn pop_outs_changed(&self, open_instance_keys: Vec<String>) {
-        self.0.note(json!(["receivePopOutOpenSet", open_instance_keys]));
+        self.0
+            .note(json!(["receivePopOutOpenSet", open_instance_keys]));
     }
     fn artifacts_changed(&self, event: &LocalArtifactsChangedEvent) {
         self.0.note(plain(json!(["handleArtifactsChanged", event])));
@@ -181,7 +193,8 @@ impl MainWindowOutside for Around {
         self.0.note(plain(json!(["toastPublishEnded", event])));
     }
     fn design_guide_changed(&self, event: &DesignGuideChangedEvent) {
-        self.0.note(plain(json!(["receiveDesignGuideChanged", event])));
+        self.0
+            .note(plain(json!(["receiveDesignGuideChanged", event])));
     }
     fn agent_wait_kind(&self) -> AgentWaitKindOf {
         wait_kind
@@ -201,7 +214,10 @@ impl MainWindowOutside for Around {
 }
 
 /// `agentWaitKind`, which another crate ports.
-fn wait_kind(state: Option<ActivityState>, reason: Option<&ActivityReason>) -> Option<AgentWaitKind> {
+fn wait_kind(
+    state: Option<ActivityState>,
+    reason: Option<&ActivityReason>,
+) -> Option<AgentWaitKind> {
     if state != Some(ActivityState::Permission) {
         return None;
     }
@@ -293,7 +309,10 @@ impl Scene {
                 pop_out: Rc::clone(&around) as _,
                 failures: Rc::clone(&failures),
                 icons: IconRegistry::new(Rc::clone(&around) as _, Rc::clone(&window) as _),
-                arrival: Rc::new(ArrivalFocus::new(Rc::clone(&window) as _, Rc::clone(&trace))),
+                arrival: Rc::new(ArrivalFocus::new(
+                    Rc::clone(&window) as _,
+                    Rc::clone(&trace),
+                )),
                 windows: layers.clone(),
                 read_notes_draft: Rc::new(|_| unreachable!("no artifact has notes here")),
                 current_workflow_origin: Rc::new(|stores| {
@@ -327,7 +346,11 @@ impl Scene {
             pushes: Rc::clone(&around) as _,
             timers: Rc::clone(&window) as _,
             closing: Rc::default(),
-            resizes: WindowTerminalResizes::new(gate, Rc::clone(&around) as _, Rc::clone(&window) as _),
+            resizes: WindowTerminalResizes::new(
+                gate,
+                Rc::clone(&around) as _,
+                Rc::clone(&window) as _,
+            ),
             layouts: TerminalLayouts::new(
                 Rc::clone(&window) as _,
                 Rc::new(BrowserWindow),
@@ -387,7 +410,9 @@ impl Scene {
             let value = value.clone();
             match (store, field.as_str()) {
                 ("project", "currentProject") => {
-                    stores.projects.set(|state| state.current_project = read(&value));
+                    stores
+                        .projects
+                        .set(|state| state.current_project = read(&value));
                 }
                 ("project", "projects") => {
                     stores.projects.set(|state| state.projects = read(&value));
@@ -399,17 +424,25 @@ impl Scene {
                     stores.board.set(|state| state.swimlanes = read(&value));
                 }
                 ("board", "boardManagerOpen") => {
-                    stores.board.set(|state| state.board_manager_open = read(&value));
+                    stores
+                        .board
+                        .set(|state| state.board_manager_open = read(&value));
                 }
                 ("config", "config") => {
-                    let config = json!(*stores.configs.get().config).as_object().unwrap().clone();
-                    let config: Value = deep_merge_config(config, value.as_object().unwrap()).into();
+                    let config = json!(*stores.configs.get().config)
+                        .as_object()
+                        .unwrap()
+                        .clone();
+                    let config: Value =
+                        deep_merge_config(config, value.as_object().unwrap()).into();
                     stores.configs.set(|state| state.config = read(&config));
                 }
                 ("config", "globalConfig") => {
                     let config = json!(*stores.configs.get().global_config);
-                    let config =
-                        deep_merge_config(config.as_object().unwrap().clone(), value.as_object().unwrap());
+                    let config = deep_merge_config(
+                        config.as_object().unwrap().clone(),
+                        value.as_object().unwrap(),
+                    );
                     stores
                         .configs
                         .set(|state| state.global_config = read(&config.clone().into()));
@@ -497,7 +530,9 @@ impl Scene {
 }
 
 fn changes_in(now: &Map<String, Value>, before: &Map<String, Value>) -> Map<String, Value> {
-    let value = |members: &Map<String, Value>, name: &String| members.get(name).cloned().unwrap_or_default();
+    let value = |members: &Map<String, Value>, name: &String| {
+        members.get(name).cloned().unwrap_or_default()
+    };
     let names: std::collections::BTreeSet<&String> = now.keys().chain(before.keys()).collect();
     names
         .into_iter()
@@ -508,7 +543,9 @@ fn changes_in(now: &Map<String, Value>, before: &Map<String, Value>) -> Map<Stri
 
 fn shown(field: &str, now: Value, before: &Value) -> Value {
     match (now, before) {
-        (Value::Object(now), Value::Object(before)) if ["config", "globalConfig"].contains(&field) => {
+        (Value::Object(now), Value::Object(before))
+            if ["config", "globalConfig"].contains(&field) =>
+        {
             changes_in(&now, before).into()
         }
         (Value::Array(rows), Value::Array(before)) => {
@@ -523,7 +560,8 @@ fn shown(field: &str, now: Value, before: &Value) -> Value {
 }
 
 fn toast_line(toast: &Shared<Toast>) -> Value {
-    let mut line = json!({ "title": toast.title, "message": toast.message, "variant": toast.variant });
+    let mut line =
+        json!({ "title": toast.title, "message": toast.message, "variant": toast.variant });
     let action = toast.action.as_ref();
     let more = [
         ("titleTag", json!(toast.title_tag)),
@@ -624,13 +662,19 @@ pub fn compare(fixture: &str, act: impl Fn(&Scene, &str, &[Value]) -> bool) {
 pub fn lines_of(case: &Case, act: impl Fn(&Scene, &str, &[Value]) -> bool) -> Vec<Vec<Value>> {
     let scene = Scene::new();
     let steps: Vec<Vec<Value>> = case.argument(0);
-    let with_looks = steps.into_iter().flat_map(|step| [step, vec![json!("see")]]);
-    let lines = play(&scene.window, &with_looks.collect::<Vec<_>>(), |step, values| {
-        if step == "see" {
-            scene.see();
-        } else if !act(&scene, step, values) {
-            scene.act(step, values);
-        }
-    });
+    let with_looks = steps
+        .into_iter()
+        .flat_map(|step| [step, vec![json!("see")]]);
+    let lines = play(
+        &scene.window,
+        &with_looks.collect::<Vec<_>>(),
+        |step, values| {
+            if step == "see" {
+                scene.see();
+            } else if !act(&scene, step, values) {
+                scene.act(step, values);
+            }
+        },
+    );
     with_unhandled(lines.chunks(2).map(<[_]>::concat).collect())
 }

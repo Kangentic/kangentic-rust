@@ -1,8 +1,8 @@
 //! Reads what the view sends, keeping only what is well formed.
 
 use kangentic_shared_content::artifacts::viewer_protocol::{
-    VIEWER_MAX_STROKE_POINTS, VIEWER_MAX_STROKES, ViewerInsets, ViewerMark, ViewerPoint, ViewerPressedTool,
-    ViewerZoomKey,
+    VIEWER_MAX_STROKE_POINTS, VIEWER_MAX_STROKES, ViewerInsets, ViewerMark, ViewerPoint,
+    ViewerPressedTool, ViewerZoomKey,
 };
 use kangentic_shared_content::keybindings::combo_match::{ComboKeyState, key_state_matches_combo};
 use kangentic_shared_domain::js::{length, trim};
@@ -62,7 +62,8 @@ impl Labels {
             ("playTip", &mut self.play_tip),
         ];
         for (key, slot) in slots {
-            let is_label = |label: &&str| !trim(label).is_empty() && length(label) <= MAX_LABEL_LENGTH;
+            let is_label =
+                |label: &&str| !trim(label).is_empty() && length(label) <= MAX_LABEL_LENGTH;
             if let Some(label) = value.get(key).as_text().filter(is_label) {
                 *slot = label.to_owned();
             }
@@ -102,7 +103,8 @@ impl ToolKeys {
     }
 
     fn pressed<Name: Copy>(&self, bound: &[(Name, String)], keys: &ComboKeyState) -> Option<Name> {
-        let matches = |(_, combo): &&(Name, String)| key_state_matches_combo(keys, combo, self.is_mac);
+        let matches =
+            |(_, combo): &&(Name, String)| key_state_matches_combo(keys, combo, self.is_mac);
         bound.iter().find(matches).map(|(name, _)| *name)
     }
 
@@ -137,7 +139,9 @@ pub(super) fn index_of(number: f64) -> Option<usize> {
 
 pub(super) fn version_ref(value: &Loose) -> Option<ViewerVersionRef> {
     if value.as_text() == Some("original") {
-        return Some(ViewerVersionRef::Original(ViewerVersionRefOriginal::Original));
+        return Some(ViewerVersionRef::Original(
+            ViewerVersionRefOriginal::Original,
+        ));
     }
     let number = value.as_integer().filter(|number| *number >= 1.0)?;
     Some(ViewerVersionRef::Number(number.into()))
@@ -159,11 +163,21 @@ pub(super) fn insets(value: &Loose) -> ViewerInsets {
 
 fn mark_rect(value: &Loose) -> Option<ViewerRect> {
     let part = |key: &str| value.get(key).as_finite();
-    Some(rect_at(part("x")?, part("y")?, part("width")?, part("height")?))
+    Some(rect_at(
+        part("x")?,
+        part("y")?,
+        part("width")?,
+        part("height")?,
+    ))
 }
 
 fn stroke(points: &[Loose]) -> Vec<ViewerPoint> {
-    let point = |value: &Loose| Some(point_at(value.get("x").as_finite()?, value.get("y").as_finite()?));
+    let point = |value: &Loose| {
+        Some(point_at(
+            value.get("x").as_finite()?,
+            value.get("y").as_finite()?,
+        ))
+    };
     let kept = points.iter().take(VIEWER_MAX_STROKE_POINTS);
     kept.filter_map(point).collect()
 }
@@ -194,7 +208,8 @@ pub(super) fn take_marks(value: &Loose) -> Vec<ViewerMark> {
 impl<P: Page> Viewer<P> {
     /// A text the browser reads as a color.
     pub(super) fn color<'value>(&self, value: &'value Loose) -> Option<&'value str> {
-        let is_color = |text: &&str| length(text) <= MAX_COLOR_LENGTH && self.page.supports_color(text);
+        let is_color =
+            |text: &&str| length(text) <= MAX_COLOR_LENGTH && self.page.supports_color(text);
         value.as_text().filter(is_color)
     }
 

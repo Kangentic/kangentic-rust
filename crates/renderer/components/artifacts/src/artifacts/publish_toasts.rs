@@ -79,7 +79,9 @@ pub fn show_publish_button(
 
 fn failure_reason(failure: Option<ArtifactPublishFailure>) -> String {
     match failure {
-        Some(ArtifactPublishFailure::AgentExited) => t!("The Designer stopped before it published."),
+        Some(ArtifactPublishFailure::AgentExited) => {
+            t!("The Designer stopped before it published.")
+        }
         Some(ArtifactPublishFailure::TimedOut) => t!("No link came back within 10 minutes."),
         Some(ArtifactPublishFailure::NotSaved) => {
             t!("The page was published, but its link could not be saved.")
@@ -146,7 +148,10 @@ pub fn publish_ended_toast(
         icon: Some(ToastActionIcon::Retry),
         on_click: Callback::new(options.retry),
     };
-    let title = t!("Couldn't publish {artifactName}", artifactName = artifact_name);
+    let title = t!(
+        "Couldn't publish {artifactName}",
+        artifactName = artifact_name
+    );
     Some(NewToast {
         title_tag,
         ..NewToast::persistent(ToastVariant::Error, title, message, Some(retry))
@@ -164,7 +169,10 @@ fn retry_publish(app: &ArtifactsApp, event: &ArtifactPublishEndedEvent) {
     let (this, artifact_name) = (app.clone(), event.artifact_name.clone());
     app.start(async move {
         if let Err(error) = asked.await {
-            let title = t!("Couldn't publish {artifactName}", artifactName = artifact_name);
+            let title = t!(
+                "Couldn't publish {artifactName}",
+                artifactName = artifact_name
+            );
             this.toast_failure(ToastVariant::Error, title, &error);
         }
     });
@@ -184,7 +192,11 @@ pub fn toast_publish_ended(app: &ArtifactsApp, event: &ArtifactPublishEndedEvent
     let (opens, retries, again) = (app.clone(), app.clone(), event.clone());
     let options = PublishEndedToastOptions {
         project_name,
-        open_page: move |url: &str| drop(opens.ask(OpenExternal { url: url.to_owned() })),
+        open_page: move |url: &str| {
+            drop(opens.ask(OpenExternal {
+                url: url.to_owned(),
+            }))
+        },
         retry: move || retry_publish(&retries, &again),
     };
     if let Some(toast) = publish_ended_toast(event, event.button_shown, options) {

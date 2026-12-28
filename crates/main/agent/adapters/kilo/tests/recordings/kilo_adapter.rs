@@ -9,7 +9,9 @@ use kangentic_agent_common::agent::agent_detector::{DetectOptions, DetectionServ
 use kangentic_agent_kilo::*;
 use kangentic_agent_kilo::{ExitStep, SpawnCommandOptions};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
-use kangentic_agent_opencode::opencode::{OpenCodeStore, OpenCodeTranscriptInput, SessionRowPresence};
+use kangentic_agent_opencode::opencode::{
+    OpenCodeStore, OpenCodeTranscriptInput, SessionRowPresence,
+};
 use kangentic_agent_opencode::spawn::{AnswerOptions, AnswerRetrieval};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{PermissionMode, ResolvedExecutionTarget};
@@ -35,7 +37,8 @@ fn kilo() -> (Bench, KiloAdapter) {
 
 fn server() -> ResolvedExecutionTarget {
     let auth = json!({ "kind": "basic", "username": "", "password": "server-secret" });
-    let target = json!({ "url": "http://10.0.0.5:4096", "auth": auth, "workingDirectory": "/srv/project" });
+    let target =
+        json!({ "url": "http://10.0.0.5:4096", "auth": auth, "workingDirectory": "/srv/project" });
     serde_json::from_value(target).unwrap()
 }
 
@@ -177,8 +180,13 @@ async fn a_server_that_made_no_session_refuses_the_start() {
     let made = json!(adapter.create_session_id(FOLDER, Some(&target), None).await);
     assert_eq!(made, json!({ "agentSessionId": SESSION, "outcome": "ok" }));
     assert_eq!(refusal(FOLDER), KILO_REMOTE_SESSION_NOT_CREATED);
-    adapter.build_command(&on_server(FOLDER, Some(SESSION))).unwrap();
-    assert_eq!(adapter.known_targets(), [(FOLDER.to_owned(), target.clone())]);
+    adapter
+        .build_command(&on_server(FOLDER, Some(SESSION)))
+        .unwrap();
+    assert_eq!(
+        adapter.known_targets(),
+        [(FOLDER.to_owned(), target.clone())]
+    );
 
     // A start on this computer forgets both.
     bench.server.is_down();
@@ -327,7 +335,8 @@ async fn finds_the_session_of_a_terminal() {
             continue;
         }
         let (bench, adapter) = kilo();
-        *bench.databases.0.lock().unwrap() = serde_json::from_value(capture["sql"].clone()).unwrap();
+        *bench.databases.0.lock().unwrap() =
+            serde_json::from_value(capture["sql"].clone()).unwrap();
         bench.disk.put(DATABASE, "");
         let started = tokio::time::Instant::now();
         let cwd = capture["cwd"].as_str().unwrap_or(FOLDER);
@@ -389,7 +398,11 @@ async fn reads_a_session_of_a_server_from_the_server() {
     // The user name of the server's own default.
     let login = "Basic a2lsbzpzZXJ2ZXItc2VjcmV0".to_owned();
     let asked = bench.server.asked();
-    assert!(asked[0].headers.contains(&("Authorization".to_owned(), login)));
+    assert!(
+        asked[0]
+            .headers
+            .contains(&("Authorization".to_owned(), login))
+    );
 }
 
 /// What the database says of a terminal that has no session yet, and what the plugin's marker says.
@@ -409,7 +422,8 @@ fn looks_for_evidence_on_this_computer() {
     let folder = "/projects/my-app/.kangentic/sessions/s1";
     let events = format!("{folder}/events.jsonl");
     let spawned_at = 1_795_608_000_000_i64;
-    let read = |events| json!(adapter.session_id_hook_load_evidence(FOLDER, Some(spawned_at), events));
+    let read =
+        |events| json!(adapter.session_id_hook_load_evidence(FOLDER, Some(spawned_at), events));
     let state = json!({ "setupAt": spawned_at, "firstEventAt": spawned_at + 1 });
     let marker = format!("{folder}/opencode-plugin.json");
     bench.disk.put(&marker, state.to_string());
@@ -532,7 +546,13 @@ async fn deletes_nothing_when_the_id_is_not_kilos() {
     ] {
         let (bench, adapter) = kilo();
         prints(&bench, &[&answer(id, "Four.")]);
-        let run = adapter.answer_from_context("?".to_owned(), CLI, "/work", None, AnswerOptions::default());
+        let run = adapter.answer_from_context(
+            "?".to_owned(),
+            CLI,
+            "/work",
+            None,
+            AnswerOptions::default(),
+        );
         assert_eq!(run.await.unwrap(), "Four.");
         assert_eq!(started(&bench).len(), 1, "{id}");
     }

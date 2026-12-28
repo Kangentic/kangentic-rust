@@ -141,7 +141,8 @@ fn MonitorList() -> Element {
 #[component]
 fn MonitorScene(layout: &'static str) -> Element {
     let (data, now) = use_hook(|| {
-        let mut data: Value = serde_json::from_str(include_str!("monitor.json")).unwrap_or(Value::Null);
+        let mut data: Value =
+            serde_json::from_str(include_str!("monitor.json")).unwrap_or(Value::Null);
         let view = &mut data["config"]["config"]["monitor"];
         view["layout"] = json!(layout);
         let view = view.clone();

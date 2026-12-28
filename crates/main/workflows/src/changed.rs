@@ -100,7 +100,8 @@ impl Workflows {
         self.changed.flush.set(None);
         let window = self.changed.window.borrow().clone();
         let events = std::mem::take(&mut *self.changed.pending.borrow_mut());
-        let listeners: Vec<ChangedListener> = self.changed.listeners.borrow().values().cloned().collect();
+        let listeners: Vec<ChangedListener> =
+            self.changed.listeners.borrow().values().cloned().collect();
         for listener in listeners {
             if let Err(error) = listener() {
                 self.report(&error, "changed_listener");

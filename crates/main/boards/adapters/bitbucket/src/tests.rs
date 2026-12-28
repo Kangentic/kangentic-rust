@@ -90,11 +90,17 @@ fn signed_in(result: &Value) -> LoopbackSignInResult<BitbucketTokens> {
 
 /// A query as the original writes it, where a list repeats its name.
 fn query_of(query: &Value) -> Vec<(&str, String)> {
-    let text = |value: &Value| value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+    let text = |value: &Value| {
+        value
+            .as_str()
+            .map_or_else(|| value.to_string(), str::to_owned)
+    };
     let mut pairs = Vec::new();
     for (name, value) in query.as_object().into_iter().flatten() {
         match value {
-            Value::Array(values) => pairs.extend(values.iter().map(|value| (name.as_str(), text(value)))),
+            Value::Array(values) => {
+                pairs.extend(values.iter().map(|value| (name.as_str(), text(value))))
+            }
             value => pairs.push((name.as_str(), text(value))),
         }
     }
@@ -237,7 +243,8 @@ fn oauth() -> Value {
 }
 
 fn renewed() -> (u16, Value) {
-    let tokens = json!({ "access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 7200 });
+    let tokens =
+        json!({ "access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 7200 });
     (200, tokens)
 }
 
@@ -285,14 +292,19 @@ async fn reads_every_whole_sign_in_of_the_file() {
     let text = json!({ "sites": sites }).to_string();
     let encrypted = vault.encrypt(&text).await.unwrap();
     let file = json!({ "encrypted": encrypted }).to_string();
-    rig.outside.files.put("/config/bitbucket-credentials.json", &file);
+    rig.outside
+        .files
+        .put("/config/bitbucket-credentials.json", &file);
     // Written back as the Electron app wrote it.
     assert_eq!(to_json(rig.saved().await), json!([own(OWN), oauth()]));
     let mut pasted = own(ORG);
     pasted["method"] = json!("api-token");
     pasted["email"] = json!("dana@example.com");
     rig.accounts.save(credential(&pasted)).await.unwrap();
-    assert_eq!(rig.saved().await, [credential(&own(OWN)), credential(&pasted)]);
+    assert_eq!(
+        rig.saved().await,
+        [credential(&own(OWN)), credential(&pasted)]
+    );
     assert_eq!(rig.outside.files.writes(), ["bitbucket_credential"]);
 }
 
@@ -325,7 +337,10 @@ async fn a_server_that_does_not_answer_is_asked_again() {
     let rig = Rig::new(&[], FakeHttp::with([Err(not_found())])).await;
     let target = "https://down.example.com/projects/K/repos/r";
     let error = rig.connection.auth_status(Some(target)).await.unwrap_err();
-    assert_eq!(error, BoardError::refusal("Couldn't reach down.example.com."));
+    assert_eq!(
+        error,
+        BoardError::refusal("Couldn't reach down.example.com.")
+    );
 }
 
 /// From `bitbucket-connect.test.ts` and `bitbucket-adapter.test.ts`.
@@ -337,8 +352,7 @@ async fn a_failed_network_saves_nothing_and_finds_nothing() {
         .connection
         .connect_token(&serde_json::from_value(input).unwrap())
         .await;
-    let expected =
-        json!({ "ok": false, "code": "unreachable", "site": "bitbucket.org", "detail": "ENOTFOUND" });
+    let expected = json!({ "ok": false, "code": "unreachable", "site": "bitbucket.org", "detail": "ENOTFOUND" });
     assert_eq!(to_json(result.unwrap()), expected);
     assert!(rig.saved().await.is_empty());
 
@@ -369,7 +383,10 @@ async fn overlapping_callers_share_one_renewal() {
     let (first, second) = tokio::join!(fresh(), fresh());
     assert_eq!(first, second);
     assert_eq!(rig.saved().await, [first.unwrap()]);
-    assert_eq!(rig.urls(), ["https://kangentic.com/oauth/bitbucket/refresh"]);
+    assert_eq!(
+        rig.urls(),
+        ["https://kangentic.com/oauth/bitbucket/refresh"]
+    );
 }
 
 /// The token is spent by then, so the pair it bought is all there is.
@@ -408,7 +425,8 @@ async fn tries_every_server_before_it_tells_of_a_failure() {
 #[tokio::test]
 async fn reads_what_the_browser_brings() {
     let opened = |answer: Value| SealedCallback::Opened(Secret(answer.to_string()));
-    let whole = json!({ "access_token": "access-1", "refresh_token": "refresh-1", "expires_in": 7200 });
+    let whole =
+        json!({ "access_token": "access-1", "refresh_token": "refresh-1", "expires_in": 7200 });
     let tokens = BitbucketTokens {
         access_token: Secret("access-1".to_owned()),
         refresh_token: Secret("refresh-1".to_owned()),
@@ -442,7 +460,11 @@ async fn reads_what_the_browser_brings() {
     let rig = Rig::new(&[], FakeHttp::default()).await;
     let options = sign_in_options(rig.accounts.clock.clone(), Arc::new(NoBrowser)).unwrap();
     let page = Url::parse(&(options.build_authorize_url)(50_000).unwrap()).unwrap();
-    let state = page.query_pairs().find(|(name, _)| name == "state").unwrap().1;
+    let state = page
+        .query_pairs()
+        .find(|(name, _)| name == "state")
+        .unwrap()
+        .1;
     assert!(!state.is_empty());
     assert_eq!(
         (options.path, options.time_limit.as_secs()),
@@ -455,9 +477,14 @@ async fn reads_what_the_browser_brings() {
 async fn downloads_images_without_a_sign_in() {
     let answers = [(200, json!("one")), (404, json!("")), (200, json!("three"))];
     let rig = Rig::new(&[own(OWN)], FakeHttp::answering(answers)).await;
-    let text = format!("![a]({OWN}/a.png) ![b](https://example.com/b.gif) ![c](https://example.com/c.gif)");
+    let text = format!(
+        "![a]({OWN}/a.png) ![b](https://example.com/b.gif) ![c](https://example.com/c.gif)"
+    );
     let downloads = rig.adapter.download_images(&text).await.unwrap();
-    let types = downloads.attachments.iter().map(|file| file.media_type.as_str());
+    let types = downloads
+        .attachments
+        .iter()
+        .map(|file| file.media_type.as_str());
     assert_eq!(types.collect::<Vec<_>>(), ["image/png", "image/gif"]);
     assert_eq!(downloads.skipped_count, 1);
     assert_eq!(rig.outside.http.authorizations(), [None, None, None]);

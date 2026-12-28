@@ -89,7 +89,11 @@ impl ClaudeBrowserServers {
     pub fn configured(&self, cwd: &str, place: Option<&CliPlace>) -> Vec<McpServerDescription> {
         let machine = &self.machine;
         let project = read_record(machine, &machine.join(&[cwd, ".mcp.json"]));
-        let mut servers = servers_in(project.as_ref().and_then(|project| project.get("mcpServers")));
+        let mut servers = servers_in(
+            project
+                .as_ref()
+                .and_then(|project| project.get("mcpServers")),
+        );
         let home = cli_home_dir(place, &machine.home);
         let claude_json = self.claude_json_servers(&machine.join(&[home, ".claude.json"]));
         servers.extend(claude_json.user.iter().cloned());

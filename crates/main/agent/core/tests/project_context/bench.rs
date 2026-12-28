@@ -65,7 +65,9 @@ fn sorted(value: Value) -> Value {
         Value::Array(items) => items.into_iter().map(sorted).collect(),
         Value::Object(members) => {
             let ordered: BTreeMap<String, Value> = members.into_iter().collect();
-            let members = ordered.into_iter().map(|(key, member)| (key, sorted(member)));
+            let members = ordered
+                .into_iter()
+                .map(|(key, member)| (key, sorted(member)));
             Value::Object(members.collect::<Map<_, _>>())
         }
         other => other,

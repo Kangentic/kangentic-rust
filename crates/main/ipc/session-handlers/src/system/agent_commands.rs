@@ -63,9 +63,14 @@ fn about(content: &str) -> About {
 ///
 /// The original takes any text there, so a skill whose settings end below a heading is described by `---`.
 fn first_text_line(content: &str) -> String {
-    let below = content.split('\n').skip_while(|line| !line.starts_with('#'));
+    let below = content
+        .split('\n')
+        .skip_while(|line| !line.starts_with('#'));
     let mut lines = below.filter(|line| !line.starts_with('#')).map(js::trim);
-    lines.find(|line| !line.is_empty()).unwrap_or_default().to_owned()
+    lines
+        .find(|line| !line.is_empty())
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// The commands that were found. The first of a name counts.
@@ -142,8 +147,13 @@ impl AgentCommandMessages {
             if kind != EntryKind::Directory || found.names.contains(&name) {
                 continue;
             }
-            let content = self.files.read_text(&self.platform.join(&[&path, "SKILL.md"]));
-            if content.as_ref().is_err_and(|error| self.is_out_of_reach(error)) {
+            let content = self
+                .files
+                .read_text(&self.platform.join(&[&path, "SKILL.md"]));
+            if content
+                .as_ref()
+                .is_err_and(|error| self.is_out_of_reach(error))
+            {
                 continue;
             }
             let content = content.unwrap_or_default();

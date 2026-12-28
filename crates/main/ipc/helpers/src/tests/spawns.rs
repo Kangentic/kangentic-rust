@@ -22,12 +22,13 @@ use kangentic_automations::adapters::{RunScriptAdapter, WebhookAdapter};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts, HoldTaskMessage};
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::{
-    AgentMessages, ColumnEngine, EngineCheck, EngineRun, EngineSubject, MessageParts, MoveFromRow, RecapKind,
-    RecapTurns, TurnEndPasses, TypedMessages,
+    AgentMessages, ColumnEngine, EngineCheck, EngineRun, EngineSubject, MessageParts, MoveFromRow,
+    RecapKind, RecapTurns, TurnEndPasses, TypedMessages,
 };
 use kangentic_automations::{
     AbortController, AbortSignal, AutomationAgent, AutomationFailureNotices, AutomationRegistry,
-    AutomationRunner, BackgroundCalls, ConditionChecks, SentMessageRuns, show_automation_notification,
+    AutomationRunner, BackgroundCalls, ConditionChecks, SentMessageRuns,
+    show_automation_notification,
 };
 use kangentic_i18n::Locale;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
@@ -50,9 +51,9 @@ use super::task_cleanup::{DiskWork, asks_disk};
 use super::task_git::FakeWorktrees;
 use super::world::{FakeApp, World};
 use crate::agent_spawn::{
-    AgentSpawns, AppStarts, AutoSpawnOptions, AutoSpawns, EarlyLauncher, ProjectEngines, ProjectVerifiers,
-    SettingsLane, SpawnRequest, StartServices, resolve_init_script_mode, setup_still_running_for,
-    setup_still_running_note,
+    AgentSpawns, AppStarts, AutoSpawnOptions, AutoSpawns, EarlyLauncher, ProjectEngines,
+    ProjectVerifiers, SettingsLane, SpawnRequest, StartServices, resolve_init_script_mode,
+    setup_still_running_for, setup_still_running_note,
 };
 use crate::app::Failure;
 use crate::auto_command_outcome::AutoCommandOutcomes;
@@ -179,7 +180,9 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
     let log = fake.clone();
     let progress = SpawnProgress::new(
         timers.clone(),
-        Rc::new(move |task_id, label| log.tell("send", json!(["task:spawnProgress", task_id, label]))),
+        Rc::new(move |task_id, label| {
+            log.tell("send", json!(["task:spawnProgress", task_id, label]))
+        }),
     );
     let calls = BackgroundCalls::new(
         Rc::new(BackgroundCallSink {
@@ -422,7 +425,9 @@ impl App {
         let (launch, kept) = (launch.into_launch(), self.early.clone());
         self.later(async move {
             let started = launch("/p/.kangentic/worktrees/12").await?;
-            let session_id = started.as_ref().map(|started| started.agent.session_id.clone());
+            let session_id = started
+                .as_ref()
+                .map(|started| started.agent.session_id.clone());
             *kept.borrow_mut() = started;
             Ok(json!(session_id))
         })
@@ -526,12 +531,19 @@ impl App {
         let only_ids = only.unwrap_or_else(|| rows.iter().map(|row| row.id.clone()).collect());
         let check = EngineCheck {
             subject: subject.clone(),
-            rows: rows.into_iter().filter(|row| row.condition.is_some()).collect(),
+            rows: rows
+                .into_iter()
+                .filter(|row| row.condition.is_some())
+                .collect(),
             extra: Vec::new(),
             agent_reply: reply.clone(),
             signal: self.caller.signal().clone(),
         };
-        let (delivering, progress, moving) = (self.fake().clone(), self.fake().clone(), self.fake().clone());
+        let (delivering, progress, moving) = (
+            self.fake().clone(),
+            self.fake().clone(),
+            self.fake().clone(),
+        );
         let (notices, moved) = (self.outside.clone(), subject.clone());
         let run = EngineRun {
             subject,
@@ -558,7 +570,9 @@ impl App {
                 };
                 move_task(&moving, &moved)
             }),
-            show_notification: Rc::new(move |input| show_automation_notification(&*notices, &input)),
+            show_notification: Rc::new(move |input| {
+                show_automation_notification(&*notices, &input)
+            }),
             on_progress: Rc::new(move |label| progress.tell("progress", json!([label]))),
             hold_moves,
             release_held_moves: HashSet::new(),
@@ -600,7 +614,10 @@ impl App {
             "escalated": false,
         });
         let more: Option<Map<String, Value>> = values.get(2);
-        report.as_object_mut().unwrap().extend(more.unwrap_or_default());
+        report
+            .as_object_mut()
+            .unwrap()
+            .extend(more.unwrap_or_default());
         let report: Report = serde_json::from_value(report).unwrap();
         match on_outcome(report.into()) {
             Ok(()) => Answer::Nothing,
@@ -625,8 +642,11 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "close" => fake.close("p"),
         "look" => return Answer::Now(Ok(app.look())),
         "again" => {
-            let (again, project_id, automation_id) = (app.again.clone(), values.text(0), values.text(1));
-            return app.later(async move { Ok(json!(again.run(&project_id, TASK, &automation_id).await?)) });
+            let (again, project_id, automation_id) =
+                (app.again.clone(), values.text(0), values.text(1));
+            return app.later(async move {
+                Ok(json!(again.run(&project_id, TASK, &automation_id).await?))
+            });
         }
         "spawn" => return app.spawn(options()),
         "early" => return app.start_early(&options()),

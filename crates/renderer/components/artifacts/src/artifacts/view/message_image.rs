@@ -27,7 +27,9 @@ pub fn image_files_in(transfer: Option<&DataTransfer>) -> Vec<File> {
         return Vec::new();
     };
     let files = (0..files.length()).filter_map(|place| files.get(place));
-    files.filter(|file| file.type_().starts_with("image/")).collect()
+    files
+        .filter(|file| file.type_().starts_with("image/"))
+        .collect()
 }
 
 /// Whether a drag holds an image. Only the types of its files can be read before the drop.
@@ -36,7 +38,8 @@ pub fn drag_holds_image(transfer: Option<&DataTransfer>) -> bool {
     let Some(items) = transfer.map(DataTransfer::items) else {
         return false;
     };
-    let is_image = |item: DataTransferItem| item.kind() == "file" && item.type_().starts_with("image/");
+    let is_image =
+        |item: DataTransferItem| item.kind() == "file" && item.type_().starts_with("image/");
     (0..items.length())
         .filter_map(|place| items.get(place))
         .any(is_image)

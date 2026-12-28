@@ -33,8 +33,11 @@ pub(crate) fn assistant_usage(tokens: Option<&Value>) -> Option<TranscriptUsage>
 }
 
 /// The sum of the answers that used something. `None` without one.
-pub(crate) fn usage_sum(answers: impl IntoIterator<Item = TranscriptUsage>) -> Option<TranscriptUsage> {
-    let used = |usage: &TranscriptUsage| usage.input_tokens.get() + usage.output_tokens.get() != 0.0;
+pub(crate) fn usage_sum(
+    answers: impl IntoIterator<Item = TranscriptUsage>,
+) -> Option<TranscriptUsage> {
+    let used =
+        |usage: &TranscriptUsage| usage.input_tokens.get() + usage.output_tokens.get() != 0.0;
     answers
         .into_iter()
         .filter(used)
@@ -57,7 +60,9 @@ pub(crate) fn tool_result_text(state: Option<&Value>) -> String {
         return output;
     }
     if let Some(content) = state.get("content").and_then(Value::as_array) {
-        let texts = content.iter().filter_map(|item| text(item.as_object()?, "text"));
+        let texts = content
+            .iter()
+            .filter_map(|item| text(item.as_object()?, "text"));
         return texts.collect();
     }
     text(state, "error")
@@ -81,7 +86,12 @@ fn window_clause(window: TimeWindow, column: &str) -> (String, Vec<SqlValue>) {
         .into_iter()
         .filter_map(|(bound, sign)| Some((bound?, sign)));
     bounds
-        .map(|(bound, sign)| (format!(" AND {column} {sign} ?"), SqlValue::Real(bound.get())))
+        .map(|(bound, sign)| {
+            (
+                format!(" AND {column} {sign} ?"),
+                SqlValue::Real(bound.get()),
+            )
+        })
         .unzip()
 }
 
@@ -106,7 +116,9 @@ fn tool_call(row: &Row<'_>) -> rusqlite::Result<Option<ToolCall>> {
     Ok(id.zip(name).map(|(id, name)| ToolCall {
         id,
         name,
-        characters: characters.and_then(|size| u64::try_from(size).ok()).unwrap_or(0),
+        characters: characters
+            .and_then(|size| u64::try_from(size).ok())
+            .unwrap_or(0),
     }))
 }
 
@@ -232,11 +244,14 @@ pub(crate) fn tool_counts_of<'call>(
 pub(crate) fn tool_result_tokens_of<'call>(
     calls: impl IntoIterator<Item = &'call ToolCall>,
 ) -> IndexMap<String, Number> {
-    let last_by_id: IndexMap<&str, &ToolCall> =
-        calls.into_iter().map(|call| (call.id.as_str(), call)).collect();
+    let last_by_id: IndexMap<&str, &ToolCall> = calls
+        .into_iter()
+        .map(|call| (call.id.as_str(), call))
+        .collect();
     let mut tokens_by_name: IndexMap<String, u64> = IndexMap::new();
     for call in last_by_id.values() {
-        *tokens_by_name.entry(call.name.clone()).or_default() += call.characters.div_ceil(CHARS_PER_TOKEN);
+        *tokens_by_name.entry(call.name.clone()).or_default() +=
+            call.characters.div_ceil(CHARS_PER_TOKEN);
     }
     let tokens = tokens_by_name.into_iter();
     tokens

@@ -60,7 +60,10 @@ pub fn copy(
     } else {
         text.line_end()
     };
-    let mut ranges: Vec<Range> = selections.iter().map(|selection| selection.range()).collect();
+    let mut ranges: Vec<Range> = selections
+        .iter()
+        .map(|selection| selection.range())
+        .collect();
     ranges.sort_by_key(|range| (range.start, range.end));
     let mut copied = String::new();
     let mut before = None;
@@ -225,7 +228,11 @@ impl LineWriter {
             }
             let content = String::from_utf16_lossy(&content);
             // Writing into a `String` never fails.
-            let _ = write!(html, "<span style=\"{}\">{content}</span>", colors.style(*style));
+            let _ = write!(
+                html,
+                "<span style=\"{}\">{content}</span>",
+                colors.style(*style)
+            );
             if *piece_end > range.end || at >= range.end || range.is_empty() {
                 break;
             }

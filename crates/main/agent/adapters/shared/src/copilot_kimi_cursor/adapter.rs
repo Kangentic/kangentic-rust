@@ -5,7 +5,9 @@ use std::io;
 use std::sync::Arc;
 
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
-use kangentic_agent_common::agent::answer_run_directory::{AnswerDirectories, AnswerDirectoryError};
+use kangentic_agent_common::agent::answer_run_directory::{
+    AnswerDirectories, AnswerDirectoryError,
+};
 use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns};
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
@@ -13,8 +15,8 @@ use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::hooks::{SessionMcpServer, offers_mark_background_service};
 use kangentic_shared_types::{
-    Activity, Number, PermissionMode, SessionEvent, SessionUsagePatch, StoredCliTarget, TranscriptEntry,
-    TranscriptTurnUsage,
+    Activity, Number, PermissionMode, SessionEvent, SessionUsagePatch, StoredCliTarget,
+    TranscriptEntry, TranscriptTurnUsage,
 };
 use serde::Serialize;
 

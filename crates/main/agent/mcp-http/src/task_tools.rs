@@ -5,7 +5,8 @@ use std::sync::Arc;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
 use kangentic_mcp_server::schema::{
-    Schema, SchemaExt, array, boolean, literal, number, object, one_of, record, string, union, unknown,
+    Schema, SchemaExt, array, boolean, literal, number, object, one_of, record, string, union,
+    unknown,
 };
 use kangentic_mcp_server::{Access, Definition, ToolCall, ToolResult};
 use kangentic_shared_content::artifacts::task_artifacts::MAX_TASK_ARTIFACTS;
@@ -283,7 +284,9 @@ impl Misrouted {
             Destination::Backlog => format!(
                 "delete this item with kangentic_delete_backlog_item and create it again with project: {target}"
             ),
-            Destination::Column(_) => format!("move it to To Do with kangentic_move_task, then {relocate}"),
+            Destination::Column(_) => {
+                format!("move it to To Do with kangentic_move_task, then {relocate}")
+            }
             Destination::ToDo => relocate,
         };
         Some(format!(
@@ -350,9 +353,15 @@ impl TaskTools {
     }
 
     /// Adds a line when the labels of this call may have been lost on their way here.
-    fn with_labels_notice(&self, result: ToolResult, tool: InspectedTool, follow_up: &str) -> ToolResult {
+    fn with_labels_notice(
+        &self,
+        result: ToolResult,
+        tool: InspectedTool,
+        follow_up: &str,
+    ) -> ToolResult {
         let notices = self.notices.as_ref();
-        let Some(length) = notices.and_then(|notices| notices.labels_absent_with_large_description(tool))
+        let Some(length) =
+            notices.and_then(|notices| notices.labels_absent_with_large_description(tool))
         else {
             return result;
         };
@@ -374,7 +383,12 @@ impl TaskTools {
         )
     }
 
-    async fn create(&self, resolver: &RequestResolver, call: ToolCall, project: ResolvedProject) -> Answer {
+    async fn create(
+        &self,
+        resolver: &RequestResolver,
+        call: ToolCall,
+        project: ResolvedProject,
+    ) -> Answer {
         let given = &call.arguments;
         let has_pin = [
             "agentOverride",
@@ -416,7 +430,9 @@ impl TaskTools {
         if let Some(refusal) = misrouted.as_ref().and_then(Misrouted::refusal) {
             return Ok(ToolResult::error(refusal));
         }
-        let agent = given.text("agentOverride").filter(|agent| !agent.is_empty());
+        let agent = given
+            .text("agentOverride")
+            .filter(|agent| !agent.is_empty());
         let model = cleared_or(given.text("modelOverride"), resolve_spaced_model_name).flatten();
         let effort = cleared_or(given.text("effortOverride"), resolve_effort_selector).flatten();
         let is_set = |text: &Option<String>| text.as_ref().is_some_and(|text| !text.is_empty());
@@ -428,12 +444,18 @@ impl TaskTools {
                 model: model.as_deref(),
                 effort: effort.as_deref(),
                 task_agent: None,
-                column_agent: lane.as_ref().and_then(|lane| lane.agent_override.as_deref()),
+                column_agent: lane
+                    .as_ref()
+                    .and_then(|lane| lane.agent_override.as_deref()),
                 project_agent: project_agent.as_deref(),
             };
             let config = resolver.agent_validation_config();
-            if let Some(rejection) = validate_spawn_overrides(&overrides, &config, &*self.agents).await {
-                return Ok(ToolResult::error(format!("{rejection} No task was created.")));
+            if let Some(rejection) =
+                validate_spawn_overrides(&overrides, &config, &*self.agents).await
+            {
+                return Ok(ToolResult::error(format!(
+                    "{rejection} No task was created."
+                )));
             }
         }
         if !self.counter.try_reserve() {
@@ -494,7 +516,12 @@ impl TaskTools {
         })
     }
 
-    async fn update(&self, resolver: &RequestResolver, call: ToolCall, project: ResolvedProject) -> Answer {
+    async fn update(
+        &self,
+        resolver: &RequestResolver,
+        call: ToolCall,
+        project: ResolvedProject,
+    ) -> Answer {
         let given = &call.arguments;
         let task_id = given.text("taskId").unwrap_or_default();
         let model = cleared_or(given.text("model"), resolve_spaced_model_name);
@@ -505,7 +532,10 @@ impl TaskTools {
             text.filter(|text| !text.is_empty())
         };
         let (new_model, new_effort) = (set(model.as_ref()), set(effort.as_ref()));
-        if new_model.is_some() || new_effort.is_some() || agent.is_some_and(|agent| !agent.is_empty()) {
+        if new_model.is_some()
+            || new_effort.is_some()
+            || agent.is_some_and(|agent| !agent.is_empty())
+        {
             let (task_agent, column_agent) = agents_of(&*project.context, task_id);
             let project_agent = resolver.project_default_agent(&project.project_id)?;
             let overrides = SpawnOverrides {
@@ -518,7 +548,9 @@ impl TaskTools {
                 project_agent: project_agent.as_deref(),
             };
             let config = resolver.agent_validation_config();
-            if let Some(rejection) = validate_spawn_overrides(&overrides, &config, &*self.agents).await {
+            if let Some(rejection) =
+                validate_spawn_overrides(&overrides, &config, &*self.agents).await
+            {
                 return Ok(ToolResult::error(format!(
                     "{rejection} The task was not updated."
                 )));
@@ -544,9 +576,15 @@ impl TaskTools {
             }
         }
         let result = project
-            .call("update_task", params, self.as_agent(), "Failed to update task")
+            .call(
+                "update_task",
+                params,
+                self.as_agent(),
+                "Failed to update task",
+            )
             .await;
-        let follow_up = format!("send a labels-only kangentic_update_task for taskId \"{task_id}\"");
+        let follow_up =
+            format!("send a labels-only kangentic_update_task for taskId \"{task_id}\"");
         Ok(self.with_labels_notice(result, InspectedTool::UpdateTask, &follow_up))
     }
 }
@@ -632,7 +670,8 @@ async fn list_columns(_: ToolCall, project: ResolvedProject) -> Answer {
         return Ok(failed("Failed to list columns", response.error));
     }
     let line = |column: &Column| {
-        let role = filled(column.role.as_deref()).map_or_else(String::new, |role| format!(" ({role})"));
+        let role =
+            filled(column.role.as_deref()).map_or_else(String::new, |role| format!(" ({role})"));
         let count = match column.completed_count {
             Some(count) => format!("{count} completed"),
             None => format!("{} task(s)", column.task_count),
@@ -653,7 +692,10 @@ async fn list_columns(_: ToolCall, project: ResolvedProject) -> Answer {
         };
         let purpose = filled(column.description.as_deref());
         let purpose = purpose.map_or_else(String::new, |purpose| format!("\n  Purpose: {purpose}"));
-        format!("- {}{role}: {count}{isolated}{plan}{gate}{purpose}", column.name)
+        format!(
+            "- {}{role}: {count}{isolated}{plan}{gate}{purpose}",
+            column.name
+        )
     };
     let columns: Vec<Column> = read(response.data)?;
     let lines: Vec<_> = columns.iter().map(line).collect();
@@ -676,13 +718,18 @@ async fn list_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
     }
     let column = call.arguments.get("column").cloned().unwrap_or_default();
     let params = Map::from_iter([("column".to_owned(), column)]);
-    let response = project.run("list_tasks", params, CallFacts::default()).await;
+    let response = project
+        .run("list_tasks", params, CallFacts::default())
+        .await;
     if !response.success {
         return Ok(failed("Failed to list tasks", response.error));
     }
     let tasks: Vec<Listed> = read(response.data)?;
     if tasks.is_empty() {
-        let column = call.arguments.text("column").filter(|column| !column.is_empty());
+        let column = call
+            .arguments
+            .text("column")
+            .filter(|column| !column.is_empty());
         let place = column.map_or_else(String::new, |column| format!(" in \"{column}\""));
         return Ok(ToolResult::text(format!("No tasks found{place}.")));
     }
@@ -742,9 +789,14 @@ async fn search_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
     let scope = given.text("scope").unwrap_or("both");
     let mut params = Map::new();
     params.insert("query".to_owned(), json!(query));
-    params.insert("status".to_owned(), json!(given.text("status").unwrap_or("all")));
+    params.insert(
+        "status".to_owned(),
+        json!(given.text("status").unwrap_or("all")),
+    );
     params.insert("scope".to_owned(), json!(scope));
-    let response = project.run("search_tasks", params, CallFacts::default()).await;
+    let response = project
+        .run("search_tasks", params, CallFacts::default())
+        .await;
     if !response.success {
         return Ok(failed("Failed to search tasks", response.error));
     }
@@ -756,7 +808,11 @@ async fn search_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
             found.scope
         )));
     }
-    let (active, completed, backlog) = (found.total_active, found.total_completed, found.total_backlog);
+    let (active, completed, backlog) = (
+        found.total_active,
+        found.total_completed,
+        found.total_backlog,
+    );
     let mut sections = vec![match scope {
         "both" => format!(
             "Found {} item(s) matching \"{query}\" ({active} active, {completed} completed, {backlog} backlog):",
@@ -803,12 +859,12 @@ async fn search_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
 async fn move_to_project(resolver: &RequestResolver, call: ToolCall) -> Answer {
     let given = &call.arguments;
     let project = |name| resolver.resolve_project(given.text(name));
-    let (target, source) = match project("targetProject").and_then(|target| Ok((target, project("project")?)))
-    {
-        Ok(projects) => projects,
-        Err(Unresolved::Refused(why)) => return Ok(ToolResult::error(why)),
-        Err(Unresolved::Failed(error)) => return Err(error),
-    };
+    let (target, source) =
+        match project("targetProject").and_then(|target| Ok((target, project("project")?))) {
+            Ok(projects) => projects,
+            Err(Unresolved::Refused(why)) => return Ok(ToolResult::error(why)),
+            Err(Unresolved::Failed(error)) => return Err(error),
+        };
     if source.project_id == target.project_id {
         return Ok(ToolResult::error(
             "Source and target are the same project. Use kangentic_move_task to move a task between \

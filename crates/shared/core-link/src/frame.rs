@@ -134,7 +134,10 @@ impl<R: AsyncRead + Unpin> FrameReader<R> {
             }
             let read = if let Some(Unfinished { frame, length }) = &mut self.unfinished {
                 let missing = (*length - frame.body.len()) as u64;
-                (&mut self.reader).take(missing).read_buf(&mut frame.body).await
+                (&mut self.reader)
+                    .take(missing)
+                    .read_buf(&mut frame.body)
+                    .await
             } else {
                 self.buffer.drain(..self.taken);
                 self.taken = 0;
@@ -295,7 +298,9 @@ mod tests {
     use proptest::prelude::*;
 
     fn runtime() -> tokio::runtime::Runtime {
-        tokio::runtime::Builder::new_current_thread().build().unwrap()
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
     }
 
     proptest! {
@@ -333,13 +338,19 @@ mod tests {
         let mut wire = vec![Kind::Message as u8];
         wire.extend(u32::MAX.to_be_bytes());
         let refused = runtime().block_on(FrameReader::new(wire.as_slice()).next());
-        assert!(matches!(refused, Err(LinkError::TooLarge { .. })), "{refused:?}");
+        assert!(
+            matches!(refused, Err(LinkError::TooLarge { .. })),
+            "{refused:?}"
+        );
     }
 
     #[test]
     fn refuses_a_kind_it_does_not_know() {
         let refused = runtime().block_on(FrameReader::new([0_u8, 0, 0, 0, 0].as_slice()).next());
-        assert!(matches!(refused, Err(LinkError::Malformed(_))), "{refused:?}");
+        assert!(
+            matches!(refused, Err(LinkError::Malformed(_))),
+            "{refused:?}"
+        );
     }
 
     #[test]

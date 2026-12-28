@@ -38,7 +38,9 @@ pub const fn can_be_workflow_agent(facts: WorkflowAgentFacts) -> bool {
 
 #[must_use]
 pub const fn can_resume_conversation_by_id(resume: ConversationResume) -> bool {
-    resume.supports_caller_session_id || resume.creates_session_id || resume.captures_interactive_session_id
+    resume.supports_caller_session_id
+        || resume.creates_session_id
+        || resume.captures_interactive_session_id
 }
 
 /// Whether the app can read what the user wrote in a turn.

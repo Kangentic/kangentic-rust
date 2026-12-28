@@ -9,11 +9,13 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, TerminalCursorStyle};
-use kangentic_ui_app::hooks::use_terminal::page_terminal::{BufferPlace, PageTerminal, TerminalLook};
+use kangentic_ui_app::hooks::use_terminal::page_terminal::{
+    BufferPlace, PageTerminal, TerminalLook,
+};
 use kangentic_ui_app::hooks::use_terminal::pty_echo::TerminalGrid;
 use kangentic_ui_app::hooks::use_terminal::{
-    OpenTerminal, PageMenu, PaneLinks, ReloadOptions, TERMINAL_FRAME_HOLD_ATTRIBUTE, TerminalOptions,
-    TerminalPane,
+    OpenTerminal, PageMenu, PaneLinks, ReloadOptions, TERMINAL_FRAME_HOLD_ATTRIBUTE,
+    TerminalOptions, TerminalPane,
 };
 use kangentic_ui_app::terminal_page::{SavedPlaces, SessionLine, TerminalPage, TerminalPageParts};
 use kangentic_ui_hooks::use_keybinding::{Keybinding, Shortcuts};
@@ -26,7 +28,9 @@ use kangentic_ui_utils_board::terminal_anchor_registry::TerminalAnchors;
 use kangentic_ui_utils_board::terminal_capture_registry::{
     ReadableTerminal, TerminalBuffer, TerminalLine, read_viewport_lines,
 };
-use kangentic_ui_utils_board::terminal_grid_registry::{ScrollRegion, TerminalGrids, TerminalTrace};
+use kangentic_ui_utils_board::terminal_grid_registry::{
+    ScrollRegion, TerminalGrids, TerminalTrace,
+};
 use kangentic_ui_utils_text::fit_addon::{CellSize, FitMeasurements, ScrollViewport};
 use kangentic_ui_utils_text::incoming_write_queue::OutputTerminal;
 use kangentic_ui_utils_text::page::{Frames, Timers};
@@ -188,7 +192,9 @@ impl FakeTerminal {
         if self.style(of, property) != value {
             self.note(json!(["style", of, property, value]));
         }
-        self.styles.borrow_mut().insert((of, property), value.to_owned());
+        self.styles
+            .borrow_mut()
+            .insert((of, property), value.to_owned());
     }
 
     fn show(&self, is_alternate: bool) {
@@ -226,7 +232,11 @@ impl FakeTerminal {
 impl OutputTerminal for FakeTerminal {
     fn write(&self, text: &str, done: Box<dyn FnOnce()>) {
         let length = js::length(text);
-        let shown = if length > 60 { json!(length) } else { json!(text) };
+        let shown = if length > 60 {
+            json!(length)
+        } else {
+            json!(text)
+        };
         self.note(json!(["write", shown]));
         let terminal = self.itself.upgrade().unwrap();
         let enters = text.contains("\x1b[?1049h");
@@ -296,7 +306,10 @@ struct FakeWebgl {
 
 impl WebglAddon for FakeWebgl {
     fn clear_texture_atlas(&self) {
-        self.terminal.upgrade().unwrap().note(json!(["forgets glyphs"]));
+        self.terminal
+            .upgrade()
+            .unwrap()
+            .note(json!(["forgets glyphs"]));
     }
     fn dispose(&self) {
         let terminal = self.terminal.upgrade().unwrap();
@@ -425,10 +438,17 @@ impl PageTerminal for FakeTerminal {
         self.around.is_hovered.get()
     }
     fn pane_rect(&self) -> Rect {
-        Rect::new(100.0, 50.0, self.around.width.get(), self.around.height.get())
+        Rect::new(
+            100.0,
+            50.0,
+            self.around.width.get(),
+            self.around.height.get(),
+        )
     }
     fn is_shown(&self) -> bool {
-        self.around.is_page_visible.get() && self.around.width.get() > 0.0 && !self.around.is_hidden.get()
+        self.around.is_page_visible.get()
+            && self.around.width.get() > 0.0
+            && !self.around.is_hidden.get()
     }
     fn is_landing(&self) -> bool {
         self.layouts.is_landing_for(Some(&FakePane::new(false)))
@@ -468,7 +488,11 @@ impl PageTerminal for FakeTerminal {
     }
 
     fn set_clipped(&self, is_clipped: bool) {
-        self.set_style("terminal", "overflow", if is_clipped { "hidden" } else { "" });
+        self.set_style(
+            "terminal",
+            "overflow",
+            if is_clipped { "hidden" } else { "" },
+        );
     }
     fn set_screen_hidden(&self, is_hidden: bool) {
         self.set_style("screen", "opacity", if is_hidden { "0" } else { "" });
@@ -509,7 +533,10 @@ impl SessionLine for FakePage {
         let hear = move |push: &Value| hear(push[0].as_str().unwrap(), push[1].as_str().unwrap());
         self.0.follow("sessions.onData", Rc::new(hear))
     }
-    fn get_scrollback(&self, session_id: &str) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
+    fn get_scrollback(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
         let answer = self
             .0
             .call::<Option<String>>("sessions.getScrollback", &[json!(session_id)]);
@@ -564,7 +591,10 @@ fn terminal_page(window: &Rc<FakeWindow>) -> TerminalPage {
         Rc::clone(window) as Rc<dyn Timers>,
         Rc::clone(window) as Rc<dyn Frames>,
     );
-    let trace = Rc::new(TerminalTrace::new(false, Rc::clone(window) as Rc<dyn Clock>));
+    let trace = Rc::new(TerminalTrace::new(
+        false,
+        Rc::clone(window) as Rc<dyn Clock>,
+    ));
     let failures = Rc::new(RendererFailures::new(String::new));
     let notes = Rc::clone(window);
     failures.set_sink(Some(Rc::new(move |failure| {
@@ -596,7 +626,12 @@ fn terminal_page(window: &Rc<FakeWindow>) -> TerminalPage {
         typing: Rc::default(),
         saved_places: SavedPlaces::default(),
         transient_terminals: Cell::default(),
-        layouts: TerminalLayouts::new(Rc::clone(&timers), frames, Rc::clone(&trace), Box::new(|| false)),
+        layouts: TerminalLayouts::new(
+            Rc::clone(&timers),
+            frames,
+            Rc::clone(&trace),
+            Box::new(|| false),
+        ),
         resize_gate: ManagerResizeGate::new(
             fake,
             Rc::clone(&timers),
@@ -681,7 +716,10 @@ fn plays(fixture: &str) {
         };
         let page = terminal_page(window);
         let around = Rc::<Around>::default();
-        let trace = Rc::new(TerminalTrace::new(false, Rc::clone(window) as Rc<dyn Clock>));
+        let trace = Rc::new(TerminalTrace::new(
+            false,
+            Rc::clone(window) as Rc<dyn Clock>,
+        ));
         let layouts = TerminalLayouts::<FakePane>::new(
             Rc::clone(window) as _,
             Rc::clone(window) as _,
@@ -824,12 +862,13 @@ fn plays(fixture: &str) {
             "type" => given().typed(text(&values[0])),
             "selection" => drop(shown().selection.replace(text(&values[0]).to_owned())),
             "key" => {
-                let answer =
-                    given().key_pressed(&kangentic_ui_utils_text::terminal_clipboard::TerminalKeyEvent {
+                let answer = given().key_pressed(
+                    &kangentic_ui_utils_text::terminal_clipboard::TerminalKeyEvent {
                         key: text(&values[0]["key"]).to_owned(),
                         is_down: true,
                         modifiers: modifiers(&values[0]),
-                    });
+                    },
+                );
                 if answer.stop_propagation {
                     window.note(json!(["stopped"]));
                 }
@@ -868,7 +907,9 @@ fn plays(fixture: &str) {
                 let links = shown().links.clone();
                 links.gesture.released();
                 let fields = values.get(1).cloned().unwrap_or_default();
-                links.program.activate(&modifiers(&fields), text(&values[0]));
+                links
+                    .program
+                    .activate(&modifiers(&fields), text(&values[0]));
             }
             "loses" => {
                 let losses = shown().losses.borrow().clone();

@@ -86,7 +86,10 @@ pub trait SettingsWindow: LoginWindow {
         change: &BoardPromptChange,
     ) -> Answer<BoardPromptChangeResult>;
     /// `keybindings.probeGlobal`: whether another program has each of these combos.
-    fn probe_global(&self, combos: &[String]) -> Answer<IndexMap<String, KeybindingsProbeGlobalResultValue>>;
+    fn probe_global(
+        &self,
+        combos: &[String],
+    ) -> Answer<IndexMap<String, KeybindingsProbeGlobalResultValue>>;
     /// `analytics.trackFeatureUsed`
     fn track_feature_used(&self, feature: &'static str);
 }
@@ -130,7 +133,12 @@ pub trait OpenParts {
     }
 
     /// Draws `RateLimitTrack`, an empty one with no window. `now` is milliseconds since 1970.
-    fn rate_limit_track(&self, limit_window: Option<&RateLimitWindow>, now: f64, class: &str) -> Element {
+    fn rate_limit_track(
+        &self,
+        limit_window: Option<&RateLimitWindow>,
+        now: f64,
+        class: &str,
+    ) -> Element {
         let _ = (limit_window, now, class);
         rsx! {}
     }

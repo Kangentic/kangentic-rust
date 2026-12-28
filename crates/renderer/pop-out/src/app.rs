@@ -11,10 +11,11 @@ use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, AppConfigDiffViewMode, ArtifactBuildEndedEvent,
-    ArtifactPublishEndedEvent, AssistantMessageTrailEntry, GitDiffFileEntry, GitDiffRange, GitDiffScope,
-    GitFileContentInput, GitTaskChangesEmptyReason, GitTaskChangesResult, LocalArtifactsChangedEvent,
-    MonitorSnapshot, MonitorView, OrUnknown, PopOutChangesFileParams, PopOutTaskParams, Project,
-    QueueSnapshot, SessionEvent, SessionUsage, Task, WorkflowChangedEvent,
+    ArtifactPublishEndedEvent, AssistantMessageTrailEntry, GitDiffFileEntry, GitDiffRange,
+    GitDiffScope, GitFileContentInput, GitTaskChangesEmptyReason, GitTaskChangesResult,
+    LocalArtifactsChangedEvent, MonitorSnapshot, MonitorView, OrUnknown, PopOutChangesFileParams,
+    PopOutTaskParams, Project, QueueSnapshot, SessionEvent, SessionUsage, Task,
+    WorkflowChangedEvent,
 };
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
@@ -87,14 +88,18 @@ impl PopOutApp {
     }
 
     /// Asks the core at once. Drop what comes back when no answer is needed.
-    pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
+    pub fn ask<Message: Request>(
+        &self,
+        message: Message,
+    ) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.stores.spawn(rest), message)
     }
 
     /// Changes the session store together with the other changes of this moment.
     pub(crate) fn enqueue(&self, update: impl FnOnce(&Self) + 'static) {
         let app = self.clone();
-        self.stores.enqueue_session_update(Box::new(move || update(&app)));
+        self.stores
+            .enqueue_session_update(Box::new(move || update(&app)));
     }
 
     /// Hears a push until `life` ends. The listener may change what the screens show.
@@ -104,7 +109,9 @@ impl PopOutApp {
             let _screens = screens.enter();
             match serde_json::from_value(push) {
                 Ok(push) => listener(push),
-                Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),
+                Err(error) => {
+                    tracing::error!(method = Message::METHOD, %error, "a push could not be read")
+                }
             }
         };
         life.keep(self.pushes.hear(Message::CHANNEL, Box::new(hear)));
@@ -178,7 +185,12 @@ pub trait AppStores: SessionWindow {
     // monitor-store
     fn open_monitor(&self);
     fn hydrate_monitor_view(&self, view: &MonitorView);
-    fn apply_monitor_activity(&self, session_id: &str, state: ActivityState, reason: ActivityReason);
+    fn apply_monitor_activity(
+        &self,
+        session_id: &str,
+        state: ActivityState,
+        reason: ActivityReason,
+    );
     fn apply_monitor_snapshot(&self, snapshot: MonitorSnapshot);
     fn load_monitor_snapshot(&self);
 
@@ -236,9 +248,18 @@ pub trait AppScreens {
     /// `draw` draws the element the tip explains, with the attributes it gets last: `..tip`.
     fn tooltip(&self, label: String, draw: DrawTrigger) -> Element;
     /// `class` stands in for the usual `h-full`.
-    fn centered_spinner(&self, class: Option<&'static str>, test_id: Option<&'static str>) -> Element;
+    fn centered_spinner(
+        &self,
+        class: Option<&'static str>,
+        test_id: Option<&'static str>,
+    ) -> Element;
     fn error_boundary(&self, children: Element) -> Element;
-    fn panel_error_boundary(&self, panel: &'static str, message: String, children: Element) -> Element;
+    fn panel_error_boundary(
+        &self,
+        panel: &'static str,
+        message: String,
+        children: Element,
+    ) -> Element;
     fn toast_container(&self, bottom_offset_px: u32) -> Element;
     fn window_dictation(&self) -> Element;
 
@@ -274,7 +295,12 @@ pub trait AppScreens {
     fn diff_viewer(&self, viewer: DiffViewer) -> Element;
     /// A diff of two short texts that nobody sees, so that the first real one is there sooner. `on_drawn`
     /// runs once it is drawn.
-    fn warm_diff(&self, original: &'static str, modified: &'static str, on_drawn: Callback) -> Element;
+    fn warm_diff(
+        &self,
+        original: &'static str,
+        modified: &'static str,
+        on_drawn: Callback,
+    ) -> Element;
     fn diff_content_from_seed(&self, seed: &Value, file_path: &str) -> Option<DiffContent>;
     fn is_same_diff_content(&self, first: &DiffContent, second: &DiffContent) -> bool;
     fn fetch_diff_content(

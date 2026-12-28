@@ -17,7 +17,9 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::record::{COMMIT_RECORD_VERSION, CommitEntry, LINK_GRACE_MS, commit_chunks, commit_link_phrase};
+use super::record::{
+    COMMIT_RECORD_VERSION, CommitEntry, LINK_GRACE_MS, commit_chunks, commit_link_phrase,
+};
 use crate::branch::DefaultBranch;
 use crate::code::{holds_any, is_head};
 use crate::sweep::{Record, Removal, Sweeps, Tally, document, slice_label, text_units};
@@ -76,7 +78,11 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
             let stored = read_indexed_head(&RetrievalStore::new(connection), HEAD_META_KEY);
             // An index that was emptied keeps the head, and holds nothing.
             let any = "SELECT 1 FROM memory_index_state WHERE corpus = 'commit' LIMIT 1";
-            Ok(if holds_any(connection, any)? { stored } else { None })
+            Ok(if holds_any(connection, any)? {
+                stored
+            } else {
+                None
+            })
         })?;
         let last = last
             .filter(|last| is_head(last, &head.reference, COMMIT_RECORD_VERSION))
@@ -127,7 +133,9 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         result.relinked = self
             .unlink_commits_of_deleted_tasks(&database, &should_continue)
             .await?;
-        result.relinked += self.relink_young_commits(&database, &should_continue).await?;
+        result.relinked += self
+            .relink_young_commits(&database, &should_continue)
+            .await?;
         Ok(result)
     }
 
@@ -148,7 +156,11 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
             known.and_then(|known| known.source_path.as_ref()) == Some(&record_source)
         };
         // The oldest first, so that a sweep that is stopped leaves no gap.
-        let fresh: Vec<&CommitEntry> = commits.iter().rev().filter(|commit| !is_known(commit)).collect();
+        let fresh: Vec<&CommitEntry> = commits
+            .iter()
+            .rev()
+            .filter(|commit| !is_known(commit))
+            .collect();
         let written = Arc::new(Tally::default());
         // The search for the task takes a while, so it is not in the transaction.
         let prepare = |connection: &Connection, commit: &&CommitEntry| {
@@ -183,7 +195,8 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
 
         let removed = Arc::new(Tally::default());
         if is_whole {
-            let on_branch: HashSet<&str> = commits.iter().map(|commit| commit.sha.as_str()).collect();
+            let on_branch: HashSet<&str> =
+                commits.iter().map(|commit| commit.sha.as_str()).collect();
             let removal = Removal {
                 label: slice_label!("records:commit-remove"),
                 named: "commit ",
@@ -217,7 +230,8 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         database: &Projects::Database,
         should_continue: &(impl Fn() -> bool + Send + Sync),
     ) -> Result<u64, IndexError> {
-        let orphans = |connection: &Connection| RetrievalStore::new(connection).commits_of_deleted_tasks();
+        let orphans =
+            |connection: &Connection| RetrievalStore::new(connection).commits_of_deleted_tasks();
         let orphaned = database.with(orphans).unwrap_or_else(|error| {
             tracing::warn!("[retrieval] commits of deleted tasks could not be unlinked: {error}");
             Vec::new()
@@ -227,7 +241,8 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         }
         let tally = Arc::new(Tally::default());
         let prepare = |_: &Connection, doc_id: &String| {
-            let (doc_id, tally, stamps) = (doc_id.clone(), Arc::clone(&tally), Arc::clone(&self.stamps));
+            let (doc_id, tally, stamps) =
+                (doc_id.clone(), Arc::clone(&tally), Arc::clone(&self.stamps));
             Ok(Some(PreparedWrite {
                 // The passage, of which a commit has one, and its state.
                 rows: 2,
@@ -235,9 +250,10 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
                 write: Box::new(move |connection| {
                     // The state first. When the second write fails, the passage still names the deleted task, so the
                     // next sweep finds it.
-                    let unlinked = mark_linked(connection, &doc_id, false, &stamps.now()).and_then(|()| {
-                        RetrievalStore::new(connection).set_document_task(CORPUS, &doc_id, None)
-                    });
+                    let unlinked =
+                        mark_linked(connection, &doc_id, false, &stamps.now()).and_then(|()| {
+                            RetrievalStore::new(connection).set_document_task(CORPUS, &doc_id, None)
+                        });
                     tally.count(unlinked, || format!("commit {doc_id} failed to unlink"));
                     Ok(())
                 }),
@@ -253,18 +269,22 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
             match database.with(orphans) {
                 Ok(remaining) => {
                     let remaining: HashSet<String> = remaining.into_iter().collect();
-                    let gone = orphaned.iter().filter(|doc_id| !remaining.contains(*doc_id));
+                    let gone = orphaned
+                        .iter()
+                        .filter(|doc_id| !remaining.contains(*doc_id));
                     unlinked = gone.count() as u64;
                 }
                 Err(error) => {
-                    tracing::warn!("[retrieval] commits of deleted tasks could not be counted: {error}");
+                    tracing::warn!(
+                        "[retrieval] commits of deleted tasks could not be counted: {error}"
+                    );
                 }
             }
         }
         if unlinked > 0 {
             // So that a task is looked for, although no conversation is new.
-            let reset =
-                database.with(|connection| RetrievalStore::new(connection).set_meta(RELINK_MARKER_KEY, ""));
+            let reset = database
+                .with(|connection| RetrievalStore::new(connection).set_meta(RELINK_MARKER_KEY, ""));
             if let Err(error) = reset {
                 tracing::warn!("[retrieval] the commit relink marker could not be reset: {error}");
             }
@@ -280,12 +300,14 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         should_continue: &(impl Fn() -> bool + Send + Sync),
     ) -> Result<u64, IndexError> {
         let latest = "SELECT MAX(indexed_at) FROM memory_index_state WHERE corpus = 'conversation'";
-        let marker = database
-            .with(|connection| Ok(connection.query_row(latest, [], |row| row.get::<_, Option<String>>(0))?));
+        let marker = database.with(|connection| {
+            Ok(connection.query_row(latest, [], |row| row.get::<_, Option<String>>(0))?)
+        });
         let Ok(marker) = marker.map(Option::unwrap_or_default) else {
             return Ok(0);
         };
-        let seen = database.with(|connection| RetrievalStore::new(connection).meta(RELINK_MARKER_KEY))?;
+        let seen =
+            database.with(|connection| RetrievalStore::new(connection).meta(RELINK_MARKER_KEY))?;
         if seen.as_ref() == Some(&marker) {
             return Ok(0);
         }
@@ -307,7 +329,8 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
             let store = RetrievalStore::new(connection);
             let task_id = task_of(&store, subject.unwrap_or_default(), *committed_ms)?;
             Ok(task_id.map(|task_id| {
-                let (doc_id, tally, stamps) = (doc_id.clone(), Arc::clone(&tally), Arc::clone(&self.stamps));
+                let (doc_id, tally, stamps) =
+                    (doc_id.clone(), Arc::clone(&tally), Arc::clone(&self.stamps));
                 PreparedWrite {
                     rows: 2,
                     bytes: 0,
@@ -329,8 +352,9 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
                 .write(database, &unlinked, prepare, label, should_continue)
                 .await
         {
-            database
-                .with(|connection| RetrievalStore::new(connection).set_meta(RELINK_MARKER_KEY, &marker))?;
+            database.with(|connection| {
+                RetrievalStore::new(connection).set_meta(RELINK_MARKER_KEY, &marker)
+            })?;
         }
         Ok(tally.done())
     }
@@ -346,7 +370,12 @@ enum Written {
 
 /// Notes in the state of a commit whether it has a task. The time moves too, because the summary of a task is made
 /// of its commits, and that is how it hears of them.
-fn mark_linked(connection: &Connection, doc_id: &str, linked: bool, now: &str) -> Result<(), IndexError> {
+fn mark_linked(
+    connection: &Connection,
+    doc_id: &str,
+    linked: bool,
+    now: &str,
+) -> Result<(), IndexError> {
     connection
         .prepare_cached(
             "UPDATE memory_index_state SET entry_count = ?, indexed_at = ? WHERE corpus = 'commit' AND doc_id = ?",
@@ -355,7 +384,10 @@ fn mark_linked(connection: &Connection, doc_id: &str, linked: bool, now: &str) -
     Ok(())
 }
 
-fn read_unlinked_commits(connection: &Connection, since_ms: i64) -> Result<Vec<(String, f64)>, IndexError> {
+fn read_unlinked_commits(
+    connection: &Connection,
+    since_ms: i64,
+) -> Result<Vec<(String, f64)>, IndexError> {
     let mut statement = connection.prepare(
         "SELECT doc_id, source_mtime_ms FROM memory_index_state
          WHERE corpus = 'commit' AND entry_count = 0 AND source_mtime_ms >= ?",

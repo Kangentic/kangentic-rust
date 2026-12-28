@@ -12,16 +12,34 @@ pub const HOST_TEAM_FILE_MAX_BYTES: usize = 1_000_000;
 
 /// The files of a host, as far as the team file needs them.
 pub trait RemoteTeamFileHost: Send + Sync {
-    fn read_file(&self, host_id: &str, path: &str, max_bytes: usize) -> Later<Result<ReadFileResult>>;
-    fn write_files(&self, host_id: &str, files: Vec<HostFileWrite>) -> Later<Result<HostWriteResult>>;
+    fn read_file(
+        &self,
+        host_id: &str,
+        path: &str,
+        max_bytes: usize,
+    ) -> Later<Result<ReadFileResult>>;
+    fn write_files(
+        &self,
+        host_id: &str,
+        files: Vec<HostFileWrite>,
+    ) -> Later<Result<HostWriteResult>>;
 }
 
 impl RemoteTeamFileHost for RemoteHostService {
-    fn read_file(&self, host_id: &str, path: &str, max_bytes: usize) -> Later<Result<ReadFileResult>> {
+    fn read_file(
+        &self,
+        host_id: &str,
+        path: &str,
+        max_bytes: usize,
+    ) -> Later<Result<ReadFileResult>> {
         self.read_file(host_id, path, Some(max_bytes as f64))
     }
 
-    fn write_files(&self, host_id: &str, files: Vec<HostFileWrite>) -> Later<Result<HostWriteResult>> {
+    fn write_files(
+        &self,
+        host_id: &str,
+        files: Vec<HostFileWrite>,
+    ) -> Later<Result<HostWriteResult>> {
         self.write_files(host_id, files, None)
     }
 }
@@ -45,7 +63,9 @@ pub fn host_read_may_be_cut(content: Option<&str>) -> bool {
 pub fn classify_host_team_read(read: ReadFileResult) -> HostTeamSnapshot {
     match read.content {
         _ if !read.exists => HostTeamSnapshot::Missing,
-        Some(content) if !host_read_may_be_cut(Some(&content)) => HostTeamSnapshot::Present(content),
+        Some(content) if !host_read_may_be_cut(Some(&content)) => {
+            HostTeamSnapshot::Present(content)
+        }
         _ => HostTeamSnapshot::TooLarge,
     }
 }
@@ -64,7 +84,10 @@ pub async fn read_host_team_file(
     let Some(host) = host else {
         return HostTeamSnapshot::Unreachable(None);
     };
-    match host.read_file(host_id, host_path, HOST_TEAM_FILE_MAX_BYTES).await {
+    match host
+        .read_file(host_id, host_path, HOST_TEAM_FILE_MAX_BYTES)
+        .await
+    {
         Ok(read) => classify_host_team_read(read),
         Err(error) => HostTeamSnapshot::Unreachable(Some(error)),
     }
@@ -97,7 +120,13 @@ pub async fn write_host_team_file(
         keep_existing_mode: expected_host_text.map(|_| true),
     };
     match host.write_files(host_id, vec![write]).await {
-        Ok(result) if result.conflicts.iter().flatten().any(|path| path == host_path) => {
+        Ok(result)
+            if result
+                .conflicts
+                .iter()
+                .flatten()
+                .any(|path| path == host_path) =>
+        {
             HostTeamWriteResult::Conflict
         }
         Ok(_) => HostTeamWriteResult::Written,

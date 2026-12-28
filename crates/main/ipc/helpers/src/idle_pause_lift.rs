@@ -64,7 +64,11 @@ pub fn is_liftable_idle_pause(
     let is_idle_pause = record.is_some_and(|record| {
         record.status == SessionRecordStatus::Suspended
             && record.suspended_by.as_ref().and_then(OrUnknown::known) == Some(SuspendedBy::Auto)
-            && record.launch_failed_at.as_deref().unwrap_or_default().is_empty()
+            && record
+                .launch_failed_at
+                .as_deref()
+                .unwrap_or_default()
+                .is_empty()
     });
     is_idle_pause
         && !workflows.is_under_recovery(&task.id)

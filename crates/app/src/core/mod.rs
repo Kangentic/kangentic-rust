@@ -161,7 +161,11 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
     })
 }
 
-async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::Result<(), LinkError> {
+async fn serve(
+    claim: Claim,
+    desk: &DeskThread,
+    build: String,
+) -> std::result::Result<(), LinkError> {
     let stop = Arc::clone(&desk.stop);
     let mut services = Services::new();
     services.share(desk.pushes.state())?;

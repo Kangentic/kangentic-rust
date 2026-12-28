@@ -45,6 +45,10 @@ fn compares_what_was_read_before_and_after() {
     }
     for case in load("within-window") {
         let records: Value = case.argument(0);
-        case.assert_returns(&within_window(Some(&records), case.argument(1), case.argument(2)));
+        case.assert_returns(&within_window(
+            Some(&records),
+            case.argument(1),
+            case.argument(2),
+        ));
     }
 }

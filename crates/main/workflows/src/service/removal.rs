@@ -94,8 +94,12 @@ type Members = IndexMap<String, WorkflowTask>;
 
 impl Workflows {
     fn members_by_id(&self, home_project_id: &str, workflow_id: &str) -> Result<Members> {
-        let members = self.workflow_tasks(home_project_id, workflow_id)?.into_iter();
-        Ok(members.map(|member| (member.task.id.clone(), member)).collect())
+        let members = self
+            .workflow_tasks(home_project_id, workflow_id)?
+            .into_iter();
+        Ok(members
+            .map(|member| (member.task.id.clone(), member))
+            .collect())
     }
 
     /// `placeOfMember`
@@ -131,7 +135,8 @@ impl Workflows {
         let (mut freed, mut still_waiting) = (Vec::new(), Vec::new());
         for link in links.iter().filter(|link| link.blocker_task_id == task_id) {
             let dependent = members.get(&link.blocked_task_id);
-            let is_waiting = |member: &&WorkflowTask| self.member_place(member) == WorkflowTaskPlace::Todo;
+            let is_waiting =
+                |member: &&WorkflowTask| self.member_place(member) == WorkflowTaskPlace::Todo;
             let Some(dependent) = dependent.filter(is_waiting) else {
                 continue;
             };
@@ -175,7 +180,8 @@ impl Workflows {
             return Err(WorkflowError::request(refusal.english()));
         }
         let task_id = &resolved.task.id;
-        let (freed, still_waiting) = self.dependents_of_removal(home_project_id, workflow_id, task_id)?;
+        let (freed, still_waiting) =
+            self.dependents_of_removal(home_project_id, workflow_id, task_id)?;
         let database = self.database(&resolved.project_id)?;
         let tasks = self.tasks_in(&database);
         let home = self.database(home_project_id)?;
@@ -224,8 +230,9 @@ impl Workflows {
             _ => {}
         }
         let todo = todo_column(&on_board.columns).cloned();
-        let todo =
-            todo.ok_or_else(|| WorkflowError::request(format!("{label}'s board has no To Do column.")))?;
+        let todo = todo.ok_or_else(|| {
+            WorkflowError::request(format!("{label}'s board has no To Do column."))
+        })?;
         Ok(SendBack {
             workflow,
             on_board,
@@ -243,7 +250,8 @@ impl Workflows {
         workflow_id: &str,
         task: &LinkEndSelector,
     ) -> Result<TaskToSendBack> {
-        let SendBack { on_board, todo, .. } = self.resolve_send_back(home_project_id, workflow_id, task)?;
+        let SendBack { on_board, todo, .. } =
+            self.resolve_send_back(home_project_id, workflow_id, task)?;
         Ok(TaskToSendBack {
             project_id: on_board.project_id,
             task: on_board.task,
@@ -285,7 +293,8 @@ impl Workflows {
         let members = self.members_by_id(home_project_id, workflow_id)?;
         let home = self.database(home_project_id)?;
         let links = self.links_in(&home).list_blockers_of(task_id)?;
-        let waits_for = self.blockers_not_done(&members, links.iter().map(|link| &link.blocker_task_id));
+        let waits_for =
+            self.blockers_not_done(&members, links.iter().map(|link| &link.blocker_task_id));
         self.wake_engine(None);
         self.notify_changed(home_project_id, workflow_id);
         let task = self.tasks_in(&*database.again()?).get_by_id(task_id)?;
@@ -299,7 +308,11 @@ impl Workflows {
     ///
     /// # Errors
     /// When there is no such workflow, or a database fails.
-    pub fn delete_workflow(&self, home_project_id: &str, workflow_id: &str) -> Result<DeletedWorkflow> {
+    pub fn delete_workflow(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Result<DeletedWorkflow> {
         let workflow = self.require_workflow(home_project_id, workflow_id)?;
         let mut released = Vec::new();
         if workflow.state != WorkflowState::Draft {
@@ -343,7 +356,10 @@ impl Workflows {
     }
 
     /// `deleteNeverStartedTasks`: deletes the tasks a deleted workflow left that no agent worked on.
-    pub async fn delete_never_started(&self, released: Vec<ReleasedWorkflowTask>) -> NeverStartedDeletion {
+    pub async fn delete_never_started(
+        &self,
+        released: Vec<ReleasedWorkflowTask>,
+    ) -> NeverStartedDeletion {
         let mut result = NeverStartedDeletion::default();
         let mut attempted: IndexMap<String, Vec<String>> = IndexMap::new();
         for entry in released {
@@ -387,7 +403,12 @@ impl Workflows {
         };
         let removals = &self.app.task_removals;
         removals
-            .delete(project_id, project_path.as_deref(), &entry.task_id, &is_untouched)
+            .delete(
+                project_id,
+                project_path.as_deref(),
+                &entry.task_id,
+                &is_untouched,
+            )
             .await
     }
 
@@ -395,7 +416,12 @@ impl Workflows {
     ///
     /// # Errors
     /// See [`delete_workflow`](Self::delete_workflow).
-    pub fn rename_workflow(&self, home_project_id: &str, workflow_id: &str, title: &str) -> Result<Workflow> {
+    pub fn rename_workflow(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+        title: &str,
+    ) -> Result<Workflow> {
         self.require_workflow(home_project_id, workflow_id)?;
         let database = self.database(home_project_id)?;
         let renamed = self.workflows_in(&database).rename(workflow_id, title)?;

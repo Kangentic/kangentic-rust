@@ -37,9 +37,9 @@ fn checks_a_pick_like_the_original() {
         let answer = match checked_pick_request(&input(&values)) {
             Ok(request) => {
                 let number = |value: f64| json!(Number::new(value));
-                let size = request
-                    .size
-                    .map(|size| json!({ "width": number(size.width), "height": number(size.height) }));
+                let size = request.size.map(
+                    |size| json!({ "width": number(size.width), "height": number(size.height) }),
+                );
                 json!({ "request": {
                     "webContentsId": request.page_id, "frameUrl": request.frame_url,
                     "x": number(request.x), "y": number(request.y), "box": size,
@@ -164,11 +164,19 @@ async fn asks_only_a_board_in_a_viewer_of_the_window() {
     };
     assert_eq!(
         scripts,
-        [pick_script(15.0, 25.0, None), pick_script(15.0, 25.0, Some(size))]
+        [
+            pick_script(15.0, 25.0, None),
+            pick_script(15.0, 25.0, Some(size))
+        ]
     );
 
     let nothing = Viewers::new(Value::Null);
-    let answer = pick_board_element(&nothing, 1, &input(&[json!(7), json!(BOARD), json!(1), json!(1)])).await;
+    let answer = pick_board_element(
+        &nothing,
+        1,
+        &input(&[json!(7), json!(BOARD), json!(1), json!(1)]),
+    )
+    .await;
     assert_eq!(answer.unwrap(), None);
 }
 

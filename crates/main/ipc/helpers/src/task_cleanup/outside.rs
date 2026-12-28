@@ -67,7 +67,11 @@ pub struct ReapRequest {
 /// `sessionManager`, for a task that ends.
 pub trait TaskSessions: Sessions + SessionEnds {
     /// `removeByTaskId`: ends every terminal of the task, and answers once their processes are gone.
-    fn remove_by_task_id(&self, task_id: &str, keep_shell_panes: bool) -> LocalBoxFuture<'static, ()>;
+    fn remove_by_task_id(
+        &self,
+        task_id: &str,
+        keep_shell_panes: bool,
+    ) -> LocalBoxFuture<'static, ()>;
 
     /// `reapTaskProcesses`
     fn reap_task_processes(
@@ -169,7 +173,11 @@ pub trait RemovableWorktrees {
 /// `WorktreeManager`, as far as a removal asks it.
 pub trait WorktreeRemover {
     /// `removeWorktree`: whether it is gone.
-    fn remove<'a>(&'a self, worktree_path: &'a str, options: &'a WorktreeRemovalOptions) -> Work<'a, bool>;
+    fn remove<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        options: &'a WorktreeRemovalOptions,
+    ) -> Work<'a, bool>;
 
     /// `moveWorktreeAside`: whether it was moved.
     fn move_aside<'a>(

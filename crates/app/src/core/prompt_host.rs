@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use kangentic_agent_launch::board_prompts::{PromptProject, PromptVarsHost, VarsFailure};
-use kangentic_agent_launch::prompt::{RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput};
+use kangentic_agent_launch::prompt::{
+    RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput,
+};
 use kangentic_artifacts::artifacts::design_guide_block::design_guide_block;
 use kangentic_artifacts::artifacts::design_guide_delivery::configured_design_guide;
 use kangentic_boards_gitlab::GitLabAccounts;
@@ -94,9 +96,14 @@ impl PromptVarsHost for PromptHost {
         resolve_default_base_branch(&self.settings, &self.settings, project_path)
     }
 
-    fn attachment_paths(&self, project_id: &str, task_id: &str) -> Result<Vec<String>, VarsFailure> {
+    fn attachment_paths(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Vec<String>, VarsFailure> {
         let database = Databases::get(&self.projects, project_id)?;
-        let attachments = AttachmentRepository::new(&database, &SystemStamps, &LocalAttachmentFiles);
+        let attachments =
+            AttachmentRepository::new(&database, &SystemStamps, &LocalAttachmentFiles);
         Ok(attachments.get_paths_for_task(task_id)?)
     }
 
@@ -162,7 +169,10 @@ mod tests {
         let there = prompts.remote_paths(&project.path).unwrap();
         let picture = Platform::current().join(&[&project.path, ".kangentic", "tasks", "a.png"]);
         assert_eq!(there.project_folder(), "/home/dev/app");
-        assert_eq!(there.to_agent(&picture), "/home/dev/app/.kangentic/tasks/a.png");
+        assert_eq!(
+            there.to_agent(&picture),
+            "/home/dev/app/.kangentic/tasks/a.png"
+        );
         assert!(captures.is_remote_project(&project.path));
     }
 }

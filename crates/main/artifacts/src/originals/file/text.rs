@@ -78,7 +78,10 @@ pub fn parse_delimited(text: &str, separator: char, max_rows: usize) -> Delimite
         row.push(field);
         rows.push(row);
     }
-    Delimited { rows, complete: true }
+    Delimited {
+        rows,
+        complete: true,
+    }
 }
 
 fn cells(row: &[String], tag: &str) -> String {

@@ -62,7 +62,8 @@ pub type Answering = BoxFuture<'static, Result<CommandResponse, ToolError>>;
 /// One project, as the tools see it.
 pub trait CommandContext: Send + Sync {
     /// Starts `commandHandlers[command]`, or `None` when no command has that name.
-    fn run(&self, command: &str, params: Map<String, Value>, facts: CallFacts) -> Option<Answering>;
+    fn run(&self, command: &str, params: Map<String, Value>, facts: CallFacts)
+    -> Option<Answering>;
 
     /// Runs `work` on the project's database.
     ///
@@ -92,7 +93,12 @@ pub trait CommandContext: Send + Sync {
     ) -> BoxFuture<'static, Result<Option<String>, ToolError>>;
 
     /// `handleMoveTaskToProject`: moves a task of this project to another one.
-    fn move_task_to_project(&self, task: &str, column: Option<&str>, target_project_id: &str) -> Answering;
+    fn move_task_to_project(
+        &self,
+        task: &str,
+        column: Option<&str>,
+        target_project_id: &str,
+    ) -> Answering;
 
     /// `agentPathsOf(context)`: where the project's agents find its files.
     fn agent_paths(&self) -> AgentPaths;

@@ -75,10 +75,18 @@ async fn goes_on_with_the_queue_after_a_defect() {
     let interval = PR_REFRESH_INTERVAL_MS;
     let told = play_board(
         board,
-        json!([["start", "p"], ["wait", interval * 2], ["wait", interval * 2]]),
+        json!([
+            ["start", "p"],
+            ["wait", interval * 2],
+            ["wait", interval * 2]
+        ]),
     )
     .await;
-    assert!(told[1].to_string().contains("report tick Error"), "{}", told[1]);
+    assert!(
+        told[1].to_string().contains("report tick Error"),
+        "{}",
+        told[1]
+    );
     for step in &told[1..] {
         assert!(
             step.to_string().contains("tick failed: The round panicked"),
@@ -110,7 +118,11 @@ async fn sweeps_on_after_a_defect() {
         told[0]
     );
     // The queue starts after it.
-    assert!(told[1]["asked"].to_string().contains("number 1"), "{}", told[1]);
+    assert!(
+        told[1]["asked"].to_string().contains("number 1"),
+        "{}",
+        told[1]
+    );
 }
 
 #[test]

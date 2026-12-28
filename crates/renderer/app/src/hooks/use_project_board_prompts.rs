@@ -48,7 +48,10 @@ impl Reads {
                         .set(|read| read.0 = Some((this.path.clone(), Rc::new(files))));
                 }
                 Ok(_) => {}
-                Err(error) => this.frame.host.report_failure("board_prompts", "read", &error),
+                Err(error) => this
+                    .frame
+                    .host
+                    .report_failure("board_prompts", "read", &error),
             }
         };
         drop(start(|rest| self.frame.host.spawn(rest), work));
@@ -64,7 +67,9 @@ pub fn use_project_board_prompt_files(
 ) -> Option<Rc<BoardPromptFiles>> {
     let frame = use_frame();
     let read = use_hook(Live::<Read>::default);
-    let path = project_path.filter(|path| !path.is_empty()).map(str::to_owned);
+    let path = project_path
+        .filter(|path| !path.is_empty())
+        .map(str::to_owned);
     let keeps = read.clone();
     use_effect_with((path.clone(), active), move |(path, active)| {
         let reads = Rc::new(Reads {
@@ -79,7 +84,8 @@ pub fn use_project_board_prompt_files(
                 let reads = Rc::clone(reads);
                 move || reads.read_prompts()
             });
-            let (of_prompts, of_board, of_local) = (Rc::clone(&reads), again(&reads), again(&reads));
+            let (of_prompts, of_board, of_local) =
+                (Rc::clone(&reads), again(&reads), again(&reads));
             follows.replace(vec![
                 frame.hear(move |push: OnPromptsChanged| {
                     if push.project_path == of_prompts.path {

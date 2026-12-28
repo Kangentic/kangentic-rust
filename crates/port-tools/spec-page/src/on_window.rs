@@ -60,7 +60,9 @@ fn plain(value: &Value) -> JsValue {
         Value::Bool(is_so) => (*is_so).into(),
         Value::String(text) => text.into(),
         Value::Number(number) => number.as_f64().into(),
-        Value::Array(_) | Value::Object(_) => JSON::parse(&value.to_string()).unwrap_or(JsValue::NULL),
+        Value::Array(_) | Value::Object(_) => {
+            JSON::parse(&value.to_string()).unwrap_or(JsValue::NULL)
+        }
     }
 }
 
@@ -107,7 +109,9 @@ fn from_page(value: &JsValue, functions: &mut Vec<SpecFunction>) -> Option<Value
         functions.push(Rc::new(move |given| {
             let given: Array = given.iter().map(plain).collect();
             // What it throws is the spec's own.
-            let answer = function.apply(&JsValue::UNDEFINED, &given).unwrap_or_default();
+            let answer = function
+                .apply(&JsValue::UNDEFINED, &given)
+                .unwrap_or_default();
             from_page(&answer, &mut Vec::new()).unwrap_or_default()
         }));
         return Some(serde_json::json!({ FUNCTION: functions.len() - 1 }));
@@ -177,7 +181,8 @@ impl Page {
                 return Ok(state.clone());
             }
         }
-        let StateValue::Object(fields) = self.view.read().map_err(|problem| rig_error(&problem))? else {
+        let StateValue::Object(fields) = self.view.read().map_err(|problem| rig_error(&problem))?
+        else {
             return Err(error("rig: a state is an object"));
         };
         let (last, changed) = {
@@ -206,9 +211,10 @@ impl Page {
 
     fn action(self: &Rc<Self>, name: &'static str) -> JsValue {
         let page = Rc::clone(self);
-        let call = Closure::<dyn Fn(Array) -> Result<JsValue, JsValue>>::new(move |given: Array| {
-            page.call(name, &given)
-        });
+        let call =
+            Closure::<dyn Fn(Array) -> Result<JsValue, JsValue>>::new(move |given: Array| {
+                page.call(name, &given)
+            });
         // `call` takes one list, and an action takes its arguments one by one.
         let spread = Function::new_with_args("call", "return (...given) => call(given);");
         spread
@@ -228,7 +234,10 @@ impl Page {
             .iter()
             .zip(0..count)
             .map(|(value, place)| {
-                let value = filled("argument", &[store.into(), name.into(), place.into(), value]);
+                let value = filled(
+                    "argument",
+                    &[store.into(), name.into(), place.into(), value],
+                );
                 from_page(&value, &mut arguments.functions).unwrap_or_default()
             })
             .collect();
@@ -244,7 +253,9 @@ impl Page {
             Answer::Later(work) => {
                 let promise: Promise = wasm_bindgen_futures::future_to_promise(async move {
                     match work.await {
-                        Ok(value) => Ok(value.map_or(JsValue::UNDEFINED, |value| to_page(&value.into()))),
+                        Ok(value) => {
+                            Ok(value.map_or(JsValue::UNDEFINED, |value| to_page(&value.into())))
+                        }
                         Err(problem) => Err(caught(&problem)),
                     }
                 });
@@ -314,14 +325,17 @@ impl Page {
         let hearing = Rc::new(RefCell::new(Some(hearing)));
         // A spec that never stops listening throws the function away, and the browser then frees what it holds.
         std::mem::forget(Rc::clone(&hearing));
-        Ok(forever(Closure::<dyn Fn()>::new(move || drop(hearing.take()))))
+        Ok(forever(Closure::<dyn Fn()>::new(move || {
+            drop(hearing.take())
+        })))
     }
 }
 
 /// The last argument, with the members a spec left out. `scripts/port-spec/page-core.mjs` puts them in.
 fn filled(way: &str, given: &[JsValue]) -> JsValue {
     let value = given.last().cloned().unwrap_or(JsValue::UNDEFINED);
-    let member = |of: &JsValue, name: &str| Reflect::get(of, &name.into()).unwrap_or(JsValue::UNDEFINED);
+    let member =
+        |of: &JsValue, name: &str| Reflect::get(of, &name.into()).unwrap_or(JsValue::UNDEFINED);
     let ways = member(&js_sys::global(), "__portSpecFill");
     if ways.is_undefined() {
         return value;
@@ -348,7 +362,10 @@ fn named(store: &'static str, members: &Object) -> JsValue {
                         && name != "toJSON"
                         && !is_absent_in_original(store, &name) =>
                 {
-                    Err(rig_error(&RigError::NoMember { store, member: name }))
+                    Err(rig_error(&RigError::NoMember {
+                        store,
+                        member: name,
+                    }))
                 }
                 _ => Reflect::get(&members, &key),
             }
@@ -364,8 +381,9 @@ fn store_object(page: &Rc<Page>) -> Object {
     let get_state = Closure::<dyn Fn() -> Result<JsValue, JsValue>>::new(move || reads.get_state());
     put(&object, "getState", &forever(get_state));
     let writes = Rc::clone(page);
-    let set_state =
-        Closure::<dyn Fn(JsValue) -> Result<(), JsValue>>::new(move |part: JsValue| writes.set_state(&part));
+    let set_state = Closure::<dyn Fn(JsValue) -> Result<(), JsValue>>::new(move |part: JsValue| {
+        writes.set_state(&part)
+    });
     put(&object, "setState", &forever(set_state));
     let hears = Rc::clone(page);
     let subscribe =

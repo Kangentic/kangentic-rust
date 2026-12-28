@@ -3,7 +3,9 @@
 use kangentic_agent_launch::terminal::{
     FINAL_LINES, StartupScreenWords, final_lines_of, identify_login_failure, named_startup_screen,
 };
-use kangentic_shared_content::error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
+use kangentic_shared_content::error_reporting::user_configuration_error::{
+    UserSetupFailure, UserSetupMatch,
+};
 use kangentic_shared_types::{AgentStartupScreen, SpawnHookTrust, StartupScreenFacts};
 
 use super::program_status_parser::codex_open_startup_dialog;
@@ -29,14 +31,19 @@ const STARTUP_SCREENS: [StartupScreenWords<'static>; 3] = [
     // The last two are its footer, so a prompt that quotes the heading does not match.
     StartupScreenWords {
         screen: AgentStartupScreen::ModelMigration,
-        words: &["Codex just got an upgrade. Introducing", "enter/esc", "quit"],
+        words: &[
+            "Codex just got an upgrade. Introducing",
+            "enter/esc",
+            "quit",
+        ],
     },
 ];
 
 /// `codexNamesStartupScreen(finalOutput)`: by Codex's own record, or else by the words on the screen.
 #[must_use]
 pub fn codex_names_startup_screen(final_output: &str) -> Option<AgentStartupScreen> {
-    codex_open_startup_dialog(final_output).or_else(|| named_startup_screen(final_output, &STARTUP_SCREENS))
+    codex_open_startup_dialog(final_output)
+        .or_else(|| named_startup_screen(final_output, &STARTUP_SCREENS))
 }
 
 /// `codexStartupScreenWaitsOnUser(screen, facts)`: whether the screen is the user's to answer.
@@ -44,7 +51,10 @@ pub fn codex_names_startup_screen(final_output: &str) -> Option<AgentStartupScre
 /// A review of hooks is, once Codex trusts the app's own. The app trusts the folder before every launch, so the
 /// prompt for that means the app failed.
 #[must_use]
-pub fn codex_startup_screen_waits_on_user(screen: AgentStartupScreen, facts: &StartupScreenFacts) -> bool {
+pub fn codex_startup_screen_waits_on_user(
+    screen: AgentStartupScreen,
+    facts: &StartupScreenFacts,
+) -> bool {
     match screen {
         AgentStartupScreen::ModelMigration => true,
         AgentStartupScreen::HooksReview => facts.hook_trust == Some(SpawnHookTrust::Confirmed),

@@ -28,7 +28,9 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 pub use peek_tracker::{MonitorPeekTracker, PeeksChanged, SAMPLE_INTERVAL};
-pub use snapshot::{DESCRIPTION_MAX_UNITS, FINISHED_ROWS_MAX, FINISHED_WINDOW_MS, build_monitor_snapshot};
+pub use snapshot::{
+    DESCRIPTION_MAX_UNITS, FINISHED_ROWS_MAX, FINISHED_WINDOW_MS, build_monitor_snapshot,
+};
 pub use task_detail::{ProjectSettings, build_task_detail_bundle};
 
 use crate::error::BoardError;
@@ -61,8 +63,11 @@ pub trait MonitorProjects: Send + Sync {
     /// # Errors
     ///
     /// When its database cannot be read.
-    fn session_record(&self, project_id: &str, session_id: &str)
-    -> Result<Option<SessionRecord>, BoardError>;
+    fn session_record(
+        &self,
+        project_id: &str,
+        session_id: &str,
+    ) -> Result<Option<SessionRecord>, BoardError>;
 
     /// One of its workflows. The project may be deleted by now, which is `None`, and never makes a new
     /// database for it.
@@ -70,7 +75,8 @@ pub trait MonitorProjects: Send + Sync {
     /// # Errors
     ///
     /// When its database cannot be read.
-    fn workflow(&self, project_id: &str, workflow_id: &str) -> Result<Option<Workflow>, BoardError>;
+    fn workflow(&self, project_id: &str, workflow_id: &str)
+    -> Result<Option<Workflow>, BoardError>;
 }
 
 /// `ManagedSessionSummary`: a session the app has now.

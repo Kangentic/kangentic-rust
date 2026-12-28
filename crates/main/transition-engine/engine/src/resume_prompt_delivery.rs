@@ -21,7 +21,10 @@ pub type IsSlashCommand = dyn Fn(&str) -> bool;
 
 /// What a start leaves to be typed: the message it opens on, then the one it could not send.
 #[must_use]
-pub fn text_left_to_type(typed_opening: Option<&str>, unsent_prompt: Option<&str>) -> Option<String> {
+pub fn text_left_to_type(
+    typed_opening: Option<&str>,
+    unsent_prompt: Option<&str>,
+) -> Option<String> {
     let has_text = |piece: &&str| !kangentic_shared_domain::js::trim(piece).is_empty();
     let pieces: Vec<&str> = [typed_opening, unsent_prompt]
         .into_iter()

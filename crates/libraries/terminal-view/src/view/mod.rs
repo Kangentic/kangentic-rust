@@ -460,7 +460,8 @@ impl View {
                         self.finder.drop_alternate_marks(self.terminal.content());
                     }
                     self.refresh_all();
-                    self.effects.extend([Effect::Cleared, Effect::ScreenChanged]);
+                    self.effects
+                        .extend([Effect::Cleared, Effect::ScreenChanged]);
                 }
                 Event::MouseWanted(protocol) => self.want_mouse(protocol),
                 Event::Reset => {
@@ -500,10 +501,14 @@ impl View {
         self.trimmed = trimmed;
         if count > 0 {
             // As in xterm, a mark that goes counts as new content, so a link is looked up again.
-            if self.finder.had_marks_on_dropped(self.terminal.content(), before) {
+            if self
+                .finder
+                .had_marks_on_dropped(self.terminal.content(), before)
+            {
                 self.refresh_all();
             }
-            self.selection.trim(i32::try_from(count).unwrap_or(i32::MAX));
+            self.selection
+                .trim(i32::try_from(count).unwrap_or(i32::MAX));
             self.redraw_marks();
         }
     }
@@ -692,7 +697,10 @@ impl View {
 
     /// Scrolls to a height in pixels, and takes the content along.
     fn move_to(&mut self, top: f64) {
-        if !self.set_position(self.position.moved(top)) || self.is_scrolling || self.cell_height <= 0.0 {
+        if !self.set_position(self.position.moved(top))
+            || self.is_scrolling
+            || self.cell_height <= 0.0
+        {
             return;
         }
         let row = round(self.position.top / self.cell_height) as i32;

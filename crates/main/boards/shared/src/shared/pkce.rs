@@ -39,7 +39,10 @@ pub fn create_pkce_pair() -> Result<PkcePair, BoardError> {
 fn pair_from(bytes: [u8; 32]) -> PkcePair {
     let verifier = encode_base64_url(&bytes);
     let challenge = encode_base64_url(&Sha256::digest(&verifier));
-    PkcePair { verifier, challenge }
+    PkcePair {
+        verifier,
+        challenge,
+    }
 }
 
 #[cfg(test)]
@@ -53,7 +56,10 @@ mod tests {
             // The recorder counts its random bytes up from 1.
             let mut bytes = [0; 32];
             bytes[31] = 1;
-            let PkcePair { verifier, challenge } = pair_from(bytes);
+            let PkcePair {
+                verifier,
+                challenge,
+            } = pair_from(bytes);
             case.assert_returns(&json!({ "verifier": verifier, "challenge": challenge }));
         }
         assert_ne!(create_pkce_pair().unwrap(), create_pkce_pair().unwrap());

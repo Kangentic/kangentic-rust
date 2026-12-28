@@ -38,7 +38,8 @@ impl LaunchArguments {
             browser_data_folder: value_of("--user-data-dir="),
             is_ephemeral: has("--ephemeral"),
             in_background: has(BACKGROUND_LAUNCH_ARG),
-            dev_restart_file: dev_restart_file_from(arguments.iter().map(String::as_str)).map(str::to_owned),
+            dev_restart_file: dev_restart_file_from(arguments.iter().map(String::as_str))
+                .map(str::to_owned),
         }
     }
 

@@ -19,7 +19,9 @@ use kangentic_retrieval_index::write_budget::await_write_turn;
 use kangentic_shared_types::Number;
 use rusqlite::Connection;
 
-use super::record::{CODE_MAX_FILE_BYTES, CODE_RECORD_VERSION, code_chunks, is_indexable_code_path};
+use super::record::{
+    CODE_MAX_FILE_BYTES, CODE_RECORD_VERSION, code_chunks, is_indexable_code_path,
+};
 use crate::branch::DefaultBranch;
 use crate::sweep::{Record, Removal, Sweeps, Tally, document, slice_label};
 
@@ -32,8 +34,9 @@ const BLOB_BATCH_BYTES: u64 = 16 * 1024 * 1024;
 /// The files of a commit that the index holds.
 #[must_use]
 pub fn indexable_entries(entries: Vec<TreeEntry>) -> Vec<TreeEntry> {
-    let is_kept =
-        |entry: &TreeEntry| entry.size <= CODE_MAX_FILE_BYTES && is_indexable_code_path(&entry.path);
+    let is_kept = |entry: &TreeEntry| {
+        entry.size <= CODE_MAX_FILE_BYTES && is_indexable_code_path(&entry.path)
+    };
     entries.into_iter().filter(is_kept).collect()
 }
 
@@ -127,7 +130,8 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
         let on_branch: HashSet<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
         let is_changed = |entry: &&TreeEntry| {
             let known = signatures.get(&entry.path);
-            known.and_then(|known| known.source_path.as_deref()) != Some(source_path(entry).as_str())
+            known.and_then(|known| known.source_path.as_deref())
+                != Some(source_path(entry).as_str())
         };
         let changed: Vec<TreeEntry> = entries.iter().filter(is_changed).cloned().collect();
         let written = Arc::new(Tally::default());
@@ -137,7 +141,9 @@ impl<Projects: ProjectDatabases> Sweeps<Projects> {
             let contents = match git.read_blobs(project_path, &blobs).await {
                 Ok(contents) => contents,
                 Err(error) => {
-                    tracing::warn!("[retrieval] code sweep could not read the branch's files: {error}");
+                    tracing::warn!(
+                        "[retrieval] code sweep could not read the branch's files: {error}"
+                    );
                     return Ok(result);
                 }
             };

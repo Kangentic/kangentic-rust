@@ -58,7 +58,8 @@ use kangentic_retrieval_index::retrieval_service::{
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::worker::checkpoints::is_checkpoint_hold_line;
 use kangentic_shared_types::{
-    KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress, Number, ProjectRemote, ValueLocation, ipc,
+    KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress, Number, ProjectRemote,
+    ValueLocation, ipc,
 };
 use kangentic_transcription::models::{Downloader, NodeHttp, SystemDisk};
 use kangentic_transition_engine::session_paths::session_output_paths;
@@ -117,7 +118,9 @@ impl SearchSide {
                     Arc::new(move || {
                         let homes = homes.clone();
                         let is_waited_for = !homes.are_settled();
-                        is_waited_for.then(|| -> Later<()> { Box::pin(async move { homes.settled().await }) })
+                        is_waited_for.then(|| -> Later<()> {
+                            Box::pin(async move { homes.settled().await })
+                        })
                     })
                 },
                 restart_policy: UtilityRestartPolicy::new(
@@ -245,7 +248,9 @@ impl SearchSide {
             agent_paths_of: Arc::new(move |path, remote| {
                 Box::new(PathsOfAgents::new(path, remote, platform))
             }),
-            events_path_of: Arc::new(move |folder| session_output_paths(platform, folder).events_output_path),
+            events_path_of: Arc::new(move |folder| {
+                session_output_paths(platform, folder).events_output_path
+            }),
             agent_name_of: Arc::new(move |session_type| {
                 let adapter = registry.get_by_session_type(session_type)?;
                 Some(adapter.facts().display_name.to_owned())
@@ -396,7 +401,8 @@ impl GraphWindows for GraphPushes {
     }
 
     fn changed(&self, project_id: &str) {
-        self.0.send_on(ipc::KNOWLEDGE_GRAPH_CHANGED, &[json!(project_id)]);
+        self.0
+            .send_on(ipc::KNOWLEDGE_GRAPH_CHANGED, &[json!(project_id)]);
     }
 
     fn build_progress(&self, project_id: &str, progress: &KnowledgeGraphBuildProgress) {
@@ -405,7 +411,8 @@ impl GraphWindows for GraphPushes {
     }
 
     fn answer_stream(&self, push: &KnowledgeGraphAnswerStreamPush) {
-        self.0.send_on(ipc::KNOWLEDGE_GRAPH_ANSWER_STREAM, &[json!(push)]);
+        self.0
+            .send_on(ipc::KNOWLEDGE_GRAPH_ANSWER_STREAM, &[json!(push)]);
     }
 }
 

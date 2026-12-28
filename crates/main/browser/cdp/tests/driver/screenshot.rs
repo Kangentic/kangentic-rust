@@ -146,7 +146,9 @@ fn reply(stage: &mut Stage, method: &str, params: &Value) -> ReplyRule {
             "cssContentSize": { "width": reading["contentWidth"], "height": reading["contentHeight"] },
         })),
         "DOM.getDocument" => answer(json!({ "root": { "nodeId": 1, "backendNodeId": 1 } })),
-        "DOM.querySelector" => answer(json!({ "nodeId": if stage.element.is_some() { 5 } else { 0 } })),
+        "DOM.querySelector" => {
+            answer(json!({ "nodeId": if stage.element.is_some() { 5 } else { 0 } }))
+        }
         "DOM.getBoxModel" => {
             let [x, y, width, height] = stage.element.unwrap();
             let (right, bottom) = (x + width, y + height);
@@ -213,9 +215,17 @@ impl Studio {
                 Some(reply(&mut scripted.lock().unwrap(), method, params))
             }));
         });
-        let driver = PageDriver::new(Arc::new(page.clone()), Arc::new(page.clone()), Handle::current());
+        let driver = PageDriver::new(
+            Arc::new(page.clone()),
+            Arc::new(page.clone()),
+            Handle::current(),
+        );
         assert!(driver.attach());
-        Self { stage, page, driver }
+        Self {
+            stage,
+            page,
+            driver,
+        }
     }
 
     /// Images of `lengths` bytes, the last one again and again.
@@ -240,11 +250,17 @@ impl Studio {
         assert!(self.driver.set_device_metrics(metrics).await);
     }
 
-    async fn viewport(&self, options: ScreenshotOptions) -> Result<Option<Screenshot>, DriverError> {
+    async fn viewport(
+        &self,
+        options: ScreenshotOptions,
+    ) -> Result<Option<Screenshot>, DriverError> {
         self.driver.screenshot(false, options).await
     }
 
-    async fn full_page(&self, options: ScreenshotOptions) -> Result<Option<Screenshot>, DriverError> {
+    async fn full_page(
+        &self,
+        options: ScreenshotOptions,
+    ) -> Result<Option<Screenshot>, DriverError> {
         self.driver.screenshot(true, options).await
     }
 
@@ -311,7 +327,10 @@ async fn hands_over_an_image_inside_the_budget() {
     assert_eq!(studio.stage().requests.len(), 1);
     let mut described = json!(shot);
     let base64 = described["base64"].take();
-    assert_eq!(base64.as_str().unwrap().len(), 500_000_usize.div_ceil(3) * 4);
+    assert_eq!(
+        base64.as_str().unwrap().len(),
+        500_000_usize.div_ceil(3) * 4
+    );
     // The agent reads this, so the names and their order are the original's.
     let expected = concat!(
         r#"{"mode":"inline","base64":null,"format":"png","byteLength":500000,"width":1280,"height":720,"#,
@@ -358,7 +377,10 @@ async fn lowers_the_quality_until_the_image_fits() {
                 .zip(&expected)
                 .all(|(asked, expected)| *asked.0 == expected.0)
         );
-        assert_eq!(asked.iter().map(|asked| asked.1).collect::<Vec<_>>(), qualities);
+        assert_eq!(
+            asked.iter().map(|asked| asked.1).collect::<Vec<_>>(),
+            qualities
+        );
     }
 }
 
@@ -493,7 +515,11 @@ async fn writes_a_file_past_the_inline_ceiling() {
 async fn weighs_the_budget_against_the_ceiling() {
     // A budget of nothing is no budget.
     let studio = Studio::of_lengths(&[500_000]);
-    let shot = studio.viewport(budget(0, unbounded())).await.unwrap().unwrap();
+    let shot = studio
+        .viewport(budget(0, unbounded()))
+        .await
+        .unwrap()
+        .unwrap();
     assert!(is_inline(&shot));
     assert_eq!(shot.retries, 0);
 
@@ -591,7 +617,10 @@ async fn hands_over_an_image_it_cannot_write() {
 async fn keeps_the_last_image_when_a_retry_gets_none() {
     let studio = Studio::new(|_| None);
     assert_eq!(
-        studio.viewport(budget(1_000_000, unbounded())).await.unwrap(),
+        studio
+            .viewport(budget(1_000_000, unbounded()))
+            .await
+            .unwrap(),
         None
     );
 
@@ -625,7 +654,12 @@ async fn asks_for_the_plain_viewport_when_the_page_cannot_describe_itself() {
         .unwrap();
     let stage = studio.stage();
     assert_eq!(stage.requests.len(), 8);
-    assert!(stage.requests.iter().all(|request| request.get("clip").is_none()));
+    assert!(
+        stage
+            .requests
+            .iter()
+            .all(|request| request.get("clip").is_none())
+    );
 }
 
 /// The page's own density still tells the agent how to turn a place in the image into one on the page.
@@ -696,7 +730,10 @@ async fn names_the_element_it_took() {
     let taken = studio.stage().requests.len();
     for corners in [json!([0, 0, 10, 0, 10, 10]), Value::Null] {
         studio.stage().corners = Some(corners);
-        let found = studio.driver.screenshot_element(".panel", unbounded()).await;
+        let found = studio
+            .driver
+            .screenshot_element(".panel", unbounded())
+            .await;
         assert_eq!(found.unwrap(), ElementScreenshot::SelectorNotFound);
     }
     assert_eq!(studio.stage().requests.len(), taken);
@@ -704,7 +741,10 @@ async fn names_the_element_it_took() {
     // It is there, and the page sends no image.
     let studio = Studio::new(|_| None);
     studio.stage().element = Some([10.0, 20.0, 80.0, 40.0]);
-    let found = studio.driver.screenshot_element(".panel", unbounded()).await;
+    let found = studio
+        .driver
+        .screenshot_element(".panel", unbounded())
+        .await;
     assert_eq!(found.unwrap(), ElementScreenshot::NoImage);
 }
 
@@ -731,7 +771,12 @@ async fn refuses_an_image_past_its_pane() {
     );
     let found = refused.diagnostics;
     assert_eq!(
-        (found.target, found.clipped, found.emulation, found.widget_source),
+        (
+            found.target,
+            found.clipped,
+            found.emulation,
+            found.widget_source
+        ),
         (
             RefusedTarget::FullPage,
             true,
@@ -743,7 +788,10 @@ async fn refuses_an_image_past_its_pane() {
     let studio = tiled();
     studio.stage().element = Some([0.0, 0.0, 2000.0, 3000.0]);
     let found = refusal(studio.element(in_pane()).await).diagnostics;
-    assert_eq!((found.target, found.clipped), (RefusedTarget::Element, true));
+    assert_eq!(
+        (found.target, found.clipped),
+        (RefusedTarget::Element, true)
+    );
 
     // An override asks for a size without a clip.
     let studio = tiled();
@@ -820,7 +868,10 @@ async fn tells_a_sized_request_from_the_connection_when_the_page_says_nothing() 
     studio.driver.detach();
     let _answers = studio.page.listen(Box::new(|_| ())).unwrap();
     let found = refusal(studio.viewport(in_pane()).await).diagnostics;
-    assert_eq!((found.clipped, found.emulation), (false, Emulation::Unknown));
+    assert_eq!(
+        (found.clipped, found.emulation),
+        (false, Emulation::Unknown)
+    );
 }
 
 /// A page busy in its own code answers no read, so the call has to end by itself.
@@ -928,8 +979,15 @@ async fn draws_a_covered_page_and_waits_for_its_zoom() {
     // The same without a capture.
     let studio = Studio::trailing(sized).await;
     studio.cover(|stage| stage.reading = Some(settled_page()));
-    let described = studio.driver.describe_viewport_capture(Some(PANE)).await.unwrap();
-    assert_eq!(json!(described.image), json!({ "width": 740, "height": 518 }));
+    let described = studio
+        .driver
+        .describe_viewport_capture(Some(PANE))
+        .await
+        .unwrap();
+    assert_eq!(
+        json!(described.image),
+        json!({ "width": 740, "height": 518 })
+    );
     assert_near(described.pixels_per_css_pixel, 0.74);
 
     // An element is measured only once the page has its zoom, because that moves it.
@@ -953,7 +1011,10 @@ async fn draws_a_covered_page_and_waits_for_its_zoom() {
     let stage = studio.stage();
     assert_eq!(stage.requests.len(), 1);
     assert_eq!(
-        (stage.clip(0)["width"].as_f64(), stage.clip(0)["height"].as_f64()),
+        (
+            stage.clip(0)["width"].as_f64(),
+            stage.clip(0)["height"].as_f64()
+        ),
         (Some(950.0), Some(500.0))
     );
 }
@@ -976,7 +1037,11 @@ async fn stops_waiting_for_a_page_that_never_takes_its_zoom() {
     studio.cover(|_| ());
     refusal(studio.viewport(in_pane()).await);
     // Each of the two readings waited out its own 800 ms.
-    assert!((1600..2000).contains(&studio.page.at()), "{}", studio.page.at());
+    assert!(
+        (1600..2000).contains(&studio.page.at()),
+        "{}",
+        studio.page.at()
+    );
     let stage = studio.stage();
     assert_eq!(stage.requests.len(), 2);
     assert!((11..60).contains(&stage.readings_before_capture));
@@ -1184,7 +1249,11 @@ async fn shrinks_from_the_second_plan() {
         Some((
             width,
             height,
-            if stage.requests.len() < 3 { 500_000 } else { 100 },
+            if stage.requests.len() < 3 {
+                500_000
+            } else {
+                100
+            },
         ))
     };
     let studio = Studio::trailing(heavy).await;
@@ -1238,7 +1307,8 @@ fn keeps_the_newest_hundred_of_a_day() {
     const DAY: Duration = Duration::from_secs(24 * 60 * 60);
     let folder = tempfile::tempdir().unwrap();
     let folder = folder.path();
-    let prune = |is_own: fn(&str) -> bool| prune_shots(&DiskShotFiles, Timestamp::now(), folder, is_own);
+    let prune =
+        |is_own: fn(&str) -> bool| prune_shots(&DiskShotFiles, Timestamp::now(), folder, is_own);
 
     write_aged(folder, "stale.png", DAY + Duration::from_secs(60));
     write_aged(folder, "border.png", DAY - Duration::from_secs(60));
@@ -1265,7 +1335,10 @@ fn keeps_the_newest_hundred_of_a_day() {
     assert_eq!(left[100], "a folder");
 
     // Nothing to clear is no trouble.
-    prune_shots(&DiskShotFiles, Timestamp::now(), &folder.join("missing"), |_| {
-        true
-    });
+    prune_shots(
+        &DiskShotFiles,
+        Timestamp::now(),
+        &folder.join("missing"),
+        |_| true,
+    );
 }

@@ -58,11 +58,15 @@ impl CommandTerminals {
         agent_session_id: &Value,
         name: &Value,
     ) -> Result<bool, Failure> {
-        let (Some(agent_session_id), Some(name)) = (agent_session_id.as_str(), new_name(name)) else {
+        let (Some(agent_session_id), Some(name)) = (agent_session_id.as_str(), new_name(name))
+        else {
             return Ok(false);
         };
         match self.known_project(project_id)? {
-            Some(project_id) => self.parts.history.rename(project_id, agent_session_id, name),
+            Some(project_id) => self
+                .parts
+                .history
+                .rename(project_id, agent_session_id, name),
             None => Ok(false),
         }
     }
@@ -71,7 +75,11 @@ impl CommandTerminals {
     ///
     /// # Errors
     /// When the history cannot be read or written.
-    pub fn history_remove(&self, project_id: &Value, agent_session_id: &Value) -> Result<bool, Failure> {
+    pub fn history_remove(
+        &self,
+        project_id: &Value,
+        agent_session_id: &Value,
+    ) -> Result<bool, Failure> {
         let Some(agent_session_id) = agent_session_id.as_str() else {
             return Ok(false);
         };
@@ -183,7 +191,10 @@ impl CommandTerminals {
     /// `SESSION_INJECT_SETTINGS`: types a new model or effort into the terminal, and keeps both for when its
     /// conversation is resumed.
     #[must_use]
-    pub fn inject_settings(&self, input: &SessionInjectSettingsInput) -> SessionInjectSettingsResult {
+    pub fn inject_settings(
+        &self,
+        input: &SessionInjectSettingsInput,
+    ) -> SessionInjectSettingsResult {
         let parts = &self.parts;
         let failed = |reason: String| SessionInjectSettingsResult::Failed { ok: Is, reason };
         let session_id = &input.session_id;
@@ -205,8 +216,11 @@ impl CommandTerminals {
         let (model, model_changed) = settled(&input.model, &input.current_model);
         let (effort, effort_changed) = settled(&input.effort, &input.current_effort);
         if is_command_terminal_session(&session) {
-            let [model, effort] = [&input.model, &input.effort].map(|asked| asked.as_ref()?.as_deref());
-            parts.history.record_runtime_settings(session_id, model, effort);
+            let [model, effort] =
+                [&input.model, &input.effort].map(|asked| asked.as_ref()?.as_deref());
+            parts
+                .history
+                .record_runtime_settings(session_id, model, effort);
         }
         let commands = agent.injection_sequence(&SettingsChangeSpec {
             model,

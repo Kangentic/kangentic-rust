@@ -13,7 +13,11 @@ use serde_json::Value;
 /// The original's `init` also says where the extension for vectors and the script of the checkpoint thread are.
 /// Both are part of the worker's program here.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ToWorkerMessage {
     /// Sent once, first.
     Init {
@@ -154,8 +158,12 @@ pub struct HandledErrorMessage {
 pub const VEC_LOAD_FAILURE_CODE: &str = "sqlite_vec_load";
 
 /// `RETRIEVAL_APP_NAP_FAILURE_CODES`
-pub const APP_NAP_FAILURE_CODES: [&str; 4] =
-    ["app_nap_load", "app_nap_begin", "app_nap_end", "app_nap_check"];
+pub const APP_NAP_FAILURE_CODES: [&str; 4] = [
+    "app_nap_load",
+    "app_nap_begin",
+    "app_nap_end",
+    "app_nap_check",
+];
 
 pub const UNPACKED_MISSING_BUCKETS: [&str; 4] = ["0", "1", "2-4", ">=5"];
 

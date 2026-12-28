@@ -109,7 +109,11 @@ fn a_start_gets_the_shell_that_was_opened_for_it() {
     assert!(!story.ready.was_taken_by("session"), "it is told once");
 
     story.main.advance(2 * 60_000);
-    assert_eq!(story.calls(), Vec::<String>::new(), "a taken shell is not ended");
+    assert_eq!(
+        story.calls(),
+        Vec::<String>::new(),
+        "a taken shell is not ended"
+    );
 }
 
 #[test]
@@ -125,7 +129,10 @@ fn a_start_waits_for_a_shell_that_is_still_opening() {
 #[test]
 fn a_shell_gets_the_size_of_its_terminal() {
     let story = Story::with_shell();
-    let wide = Grid { cols: 132, rows: 40 };
+    let wide = Grid {
+        cols: 132,
+        rows: 40,
+    };
     let started = story.start(params("session", "/repo", wide));
     assert_eq!(*started.borrow(), Some(1));
     assert_eq!(
@@ -275,7 +282,10 @@ fn the_end_of_a_projects_shells_is_told_when_they_are_gone() {
 fn a_hint_for_the_next_terminal_leaves_a_claimed_shell_alone() {
     let story = Story::with_shell();
     assert!(story.ready.claim("session"));
-    assert!(!story.ready.is_ready("session"), "the next hint opens another");
+    assert!(
+        !story.ready.is_ready("session"),
+        "the next hint opens another"
+    );
     assert!(story.ready.is_claimed("session"));
     story.ready.open(params("next", "/repo", GRID));
     story.main.settle();
@@ -345,7 +355,10 @@ struct SlowHost {
 }
 
 impl SessionHost for SlowHost {
-    fn spawn(&self, _: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
+    fn spawn(
+        &self,
+        _: SpawnParams,
+    ) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
         let opened = self.opened.borrow_mut().remove(0);
         Box::pin(async { Ok(opened.await.unwrap()) })
     }
@@ -391,7 +404,10 @@ fn a_shell_that_opens_too_late_ends_at_once() {
 
     // A start of the same session needs another folder, and gives up on the shell after two seconds.
     let started = Rc::new(RefCell::new(None));
-    let (spawning, answer) = (ready.spawn(params("session", "/other", GRID)), started.clone());
+    let (spawning, answer) = (
+        ready.spawn(params("session", "/other", GRID)),
+        started.clone(),
+    );
     main.main().spawn(async move {
         *answer.borrow_mut() = spawning.await.ok().map(|pty| pty.pty_id().0);
     });
@@ -409,7 +425,10 @@ fn a_shell_that_opens_too_late_ends_at_once() {
         .ok()
         .unwrap();
     main.settle();
-    assert_eq!(log.take(), [json!(["host.onPtyExit", 1]), json!(["pty.kill", 1])]);
+    assert_eq!(
+        log.take(),
+        [json!(["host.onPtyExit", 1]), json!(["pty.kill", 1])]
+    );
     host.fake.exit(1, EXIT);
     assert!(
         log.take().is_empty(),

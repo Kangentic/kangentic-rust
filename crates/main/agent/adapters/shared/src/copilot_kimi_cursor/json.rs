@@ -12,7 +12,9 @@ pub fn parse(text: &str) -> Option<Value> {
         let object = text.trim_matches([' ', '\t', '\r', '\n']);
         // `parse_json_line` would also skip what `JSON.parse` refuses before and after the object.
         let is_object = object.starts_with('{') && object.ends_with('}');
-        is_object.then(|| parse_json_line(object))?.map(Value::Object)
+        is_object
+            .then(|| parse_json_line(object))?
+            .map(Value::Object)
     })
 }
 
@@ -51,7 +53,9 @@ pub fn number(record: &Record, key: &str) -> Option<f64> {
 
 /// [`number`], when it is above 0. Anything else counts as 0.
 pub fn count(record: &Record, key: &str) -> f64 {
-    number(record, key).filter(|count| *count > 0.0).unwrap_or(0.0)
+    number(record, key)
+        .filter(|count| *count > 0.0)
+        .unwrap_or(0.0)
 }
 
 /// The value with its keys as JavaScript holds them: those that look like an index first.

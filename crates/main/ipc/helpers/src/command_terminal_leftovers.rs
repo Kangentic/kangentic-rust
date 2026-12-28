@@ -72,7 +72,11 @@ pub trait LeftoverApp: AppState {
     fn hold_reports(&self) -> Rc<dyn ReapReportHold>;
 
     /// `holdOutcomeAfterReap`. `None` is `reap_later`.
-    fn hold_outcome_after_reap(&self, attempt: ReapAttempt, finished: bool) -> Option<LaterReapOutcome>;
+    fn hold_outcome_after_reap(
+        &self,
+        attempt: ReapAttempt,
+        finished: bool,
+    ) -> Option<LaterReapOutcome>;
 
     /// Whether the reap finished.
     fn reap(
@@ -141,11 +145,14 @@ impl CommandTerminalLeftoverReaper {
             return;
         }
         let reaper = Rc::downgrade(self);
-        let listening = self.parts.events.on_removed(Rc::new(move |session_id, session| {
-            if let Some(reaper) = reaper.upgrade() {
-                reaper.removed(session_id, session);
-            }
-        }));
+        let listening = self
+            .parts
+            .events
+            .on_removed(Rc::new(move |session_id, session| {
+                if let Some(reaper) = reaper.upgrade() {
+                    reaper.removed(session_id, session);
+                }
+            }));
         *self.listening.borrow_mut() = Some(listening);
     }
 
@@ -199,14 +206,23 @@ impl CommandTerminalLeftoverReaper {
     }
 
     fn schedule_reap(self: &Rc<Self>, session: Session, background_stop: Option<BackgroundStop>) {
-        let label = session.command_terminal_label.as_ref().and_then(Option::as_deref);
-        let slot = session.command_terminal_slot.as_ref().and_then(Option::as_deref);
+        let label = session
+            .command_terminal_label
+            .as_ref()
+            .and_then(Option::as_deref);
+        let slot = session
+            .command_terminal_slot
+            .as_ref()
+            .and_then(Option::as_deref);
         let distro = parse_wsl_shell_spec(&session.shell).and_then(|spec| spec.distro);
         let leftovers = CommandTerminalLeftovers {
             project_path: session.cwd.clone(),
             id: session.task_id.clone(),
             title: command_terminal_display_name(label, slot, (self.parts.locale)()),
-            wsl_distros: distro.filter(|distro| !distro.is_empty()).into_iter().collect(),
+            wsl_distros: distro
+                .filter(|distro| !distro.is_empty())
+                .into_iter()
+                .collect(),
         };
         let hold = self.parts.app.hold_reports();
         self.open_holds.borrow_mut().push(hold.clone());
@@ -281,7 +297,10 @@ impl CommandTerminalLeftoverReaper {
 
     /// What the app only knows of the session until its row is gone.
     fn ended_terminal(&self, session_id: &str, session: &Session) -> Option<EndedCommandTerminal> {
-        let agent_session_id = session.agent_session_id.clone().filter(|id| !id.is_empty())?;
+        let agent_session_id = session
+            .agent_session_id
+            .clone()
+            .filter(|id| !id.is_empty())?;
         let sessions = &self.parts.sessions;
         Some(EndedCommandTerminal {
             agent_name: sessions.agent_name(session_id),
@@ -300,7 +319,9 @@ impl CommandTerminalLeftoverReaper {
         let app = self.parts.app.clone();
         self.parts.background.spawn(Box::pin(async move {
             if let Err(error) = app.stop_background_session(ended).await {
-                tracing::warn!("[COMMAND_TERMINAL] background session stop failed (non-fatal): {error}");
+                tracing::warn!(
+                    "[COMMAND_TERMINAL] background session stop failed (non-fatal): {error}"
+                );
             }
             // Nobody waits once the reaper is disposed.
             let _ = stopped.send(());

@@ -10,7 +10,9 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_remote_link::error::RemoteError;
-use kangentic_remote_link::helper::host_files::{FileFacts, FileKind, FolderEntry, HostFiles, OpenHostFile};
+use kangentic_remote_link::helper::host_files::{
+    FileFacts, FileKind, FolderEntry, HostFiles, OpenHostFile,
+};
 use kangentic_shared_types::ExitSequenceStep;
 use serde::Deserialize;
 use tokio::time::{Instant, sleep};
@@ -88,7 +90,10 @@ pub struct Entry {
 
 impl Entry {
     pub fn bytes(&self) -> Vec<u8> {
-        self.bytes.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.bytes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 
@@ -144,7 +149,10 @@ impl State {
 
     fn put(&mut self, now: f64, path: &str, bytes: &[u8], mode: Option<u32>) {
         if let Some(existing) = self.entries.get_mut(path) {
-            *existing.bytes.lock().unwrap_or_else(PoisonError::into_inner) = bytes.to_vec();
+            *existing
+                .bytes
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = bytes.to_vec();
             existing.modified_ms = now;
             existing.mode = mode.unwrap_or(existing.mode);
             return;
@@ -176,9 +184,11 @@ impl State {
             let Some(staged) = word.strip_suffix(".tmp") else {
                 return word.to_owned();
             };
-            let mut target = staged.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '-');
+            let mut target =
+                staged.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '-');
             target = target.strip_suffix(".kangentic").unwrap_or(target);
-            let target = target.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '.');
+            let target =
+                target.trim_end_matches(|letter: char| letter.is_ascii_digit() || letter == '.');
             format!("{target}.staging")
         });
         let line = words.collect::<Vec<_>>().join(" ");
@@ -303,7 +313,13 @@ impl OpenHostFile for OpenEntry {
     fn read(&mut self, offset: u64, length: usize) -> Result<Vec<u8>, RemoteError> {
         self.disk.called("read", &self.path)?;
         let offset = usize::try_from(offset).unwrap_or(usize::MAX);
-        Ok(self.entry.bytes().into_iter().skip(offset).take(length).collect())
+        Ok(self
+            .entry
+            .bytes()
+            .into_iter()
+            .skip(offset)
+            .take(length)
+            .collect())
     }
 }
 
@@ -460,7 +476,11 @@ impl HostFiles for MemoryFiles {
             return Err(failure("ENOENT", "unlink", path));
         }
         // The original removes a staged file with `rm`.
-        let call = if path.ends_with(".tmp") { "rm" } else { "unlink" };
+        let call = if path.ends_with(".tmp") {
+            "rm"
+        } else {
+            "unlink"
+        };
         state.note(&format!("{call} {path}"));
         Ok(())
     }

@@ -64,7 +64,9 @@ impl TaskWriteAnnouncer {
         if let Err(error) = self.board_events.board_changed(project_id, change) {
             let tags = [("area", "announce"), ("step", "board_listener")];
             self.reports.report(HANDLER_STEP, &*error, &tags, &[]);
-            tracing::warn!("[task-write-announce] A board-changed listener threw on a task write: {error}");
+            tracing::warn!(
+                "[task-write-announce] A board-changed listener threw on a task write: {error}"
+            );
         }
     }
 

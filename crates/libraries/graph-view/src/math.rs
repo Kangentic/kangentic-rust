@@ -418,7 +418,11 @@ impl Ray {
     #[must_use]
     pub fn closest_to(&self, point: Vector3) -> Vector3 {
         let along = (point - self.origin).dot(self.direction);
-        if along < 0.0 { self.origin } else { self.at(along) }
+        if along < 0.0 {
+            self.origin
+        } else {
+            self.at(along)
+        }
     }
 
     #[must_use]
@@ -442,7 +446,11 @@ impl Sphere {
         let mut high = -low;
         for point in vectors(points) {
             low = Vector3::new(low.x.min(point.x), low.y.min(point.y), low.z.min(point.z));
-            high = Vector3::new(high.x.max(point.x), high.y.max(point.y), high.z.max(point.z));
+            high = Vector3::new(
+                high.x.max(point.x),
+                high.y.max(point.y),
+                high.z.max(point.z),
+            );
         }
         let center = if points.is_empty() {
             Vector3::ZERO

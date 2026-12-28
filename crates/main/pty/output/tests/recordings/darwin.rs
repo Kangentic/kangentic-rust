@@ -10,7 +10,9 @@ use kangentic_pty_output::process_tag::readers::darwin::{
     parse_current_directory, parse_short_bsd_info, parse_socket_info, parse_window_owners,
     summarize_arguments,
 };
-use kangentic_pty_output::process_tag::scan::{ProcessReader, ScanOptions, ToolFailureCause, ToolRunner};
+use kangentic_pty_output::process_tag::scan::{
+    ProcessReader, ScanOptions, ToolFailureCause, ToolRunner,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -129,7 +131,12 @@ impl DarwinKernel for Mac<'_> {
 }
 
 impl ToolRunner for Mac<'_> {
-    fn run(&self, program: &str, arguments: &[&str], timeout_ms: u64) -> Result<String, ToolFailureCause> {
+    fn run(
+        &self,
+        program: &str,
+        arguments: &[&str],
+        timeout_ms: u64,
+    ) -> Result<String, ToolFailureCause> {
         let is_run = |call: &&String| call.starts_with(program);
         let runs = self.calls.borrow().iter().filter(is_run).count();
         self.note(format!("{program} {} {timeout_ms}", arguments.join(" ")));
@@ -175,7 +182,8 @@ fn scans_as_the_original_does() {
 fn finds_the_connections_the_original_finds() {
     each_case("darwin-connections", |case| {
         let (listeners, clients) = (recorded_processes(case, 1), recorded_processes(case, 2));
-        let (listeners, clients): (Vec<_>, Vec<_>) = (listeners.iter().collect(), clients.iter().collect());
+        let (listeners, clients): (Vec<_>, Vec<_>) =
+            (listeners.iter().collect(), clients.iter().collect());
         on_mac(case, |reader| {
             json!(reader.connections(&listeners, &clients).ok())
         });
@@ -210,7 +218,9 @@ fn reads_the_kernels_records_as_the_original_does() {
     });
     each_case("arguments-from-proc-args", |case| {
         let arguments = arguments_of(&record(case));
-        case.assert_returns(&arguments.map(|(path, argv)| json!({ "executablePath": path, "argv": argv })));
+        case.assert_returns(
+            &arguments.map(|(path, argv)| json!({ "executablePath": path, "argv": argv })),
+        );
     });
     each_case("parse-bsd-info", |case| {
         case.assert_returns(&shown_row(parse_bsd_info(&record(case))));
@@ -230,7 +240,9 @@ fn reads_the_kernels_records_as_the_original_does() {
 #[test]
 fn tells_an_app_as_the_original_does() {
     each_case("parse-lsappinfo-ui-pids", |case| {
-        case.assert_returns(&ascending(&parse_window_owners(&case.argument::<String>(0))));
+        case.assert_returns(&ascending(&parse_window_owners(
+            &case.argument::<String>(0),
+        )));
     });
     each_case("is-top-level-app-executable", |case| {
         case.assert_returns(&is_top_level_app(&case.argument::<String>(0)));

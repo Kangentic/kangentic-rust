@@ -200,13 +200,17 @@ impl BrowserSignIn {
                         _ if waiting.is_gone.get() => BrowserSignInOutcome::Stale,
                         BrowserSignInAnswer { ok: true, .. } => BrowserSignInOutcome::Saved,
                         _ if !is_newest => BrowserSignInOutcome::Stale,
-                        BrowserSignInAnswer { cancelled: true, .. } => BrowserSignInOutcome::Cancelled,
+                        BrowserSignInAnswer {
+                            cancelled: true, ..
+                        } => BrowserSignInOutcome::Cancelled,
                         BrowserSignInAnswer { error, .. } => BrowserSignInOutcome::Failed(error),
                     }
                 }
                 Err(error) => {
                     let area = waiting.provider.area();
-                    waiting.outside.report_renderer_failure(area, "sign-in", &error);
+                    waiting
+                        .outside
+                        .report_renderer_failure(area, "sign-in", &error);
                     if !is_newest || waiting.is_gone.get() {
                         return BrowserSignInOutcome::Stale;
                     }

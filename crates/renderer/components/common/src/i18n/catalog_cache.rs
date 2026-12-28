@@ -30,7 +30,9 @@ impl<Value: Clone> CachePerCatalogBy<Value> {
         let kept = self.built.borrow().get(key).cloned();
         kept.unwrap_or_else(|| {
             let value = (self.build)(key);
-            self.built.borrow_mut().insert(key.to_owned(), value.clone());
+            self.built
+                .borrow_mut()
+                .insert(key.to_owned(), value.clone());
             value
         })
     }

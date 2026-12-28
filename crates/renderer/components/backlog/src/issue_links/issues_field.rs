@@ -5,7 +5,9 @@ use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{IssueLinkRefusal, ResolveIssueLinkResult, TaskIssueLink, TaskIssueLinkChanges};
+use kangentic_shared_types::{
+    IssueLinkRefusal, ResolveIssueLinkResult, TaskIssueLink, TaskIssueLinkChanges,
+};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
 use kangentic_ui_common::issue_links::issue_links_focus::{
@@ -41,7 +43,9 @@ fn refusal_message(refusal: IssueLinkRefusal) -> String {
             "Not an issue or pull request link from GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear or Trello."
         ),
         IssueLinkRefusal::NoRemote => {
-            t!("This project has no GitHub or Azure DevOps remote to find #n in. Paste the issue's link.")
+            t!(
+                "This project has no GitHub or Azure DevOps remote to find #n in. Paste the issue's link."
+            )
         }
         IssueLinkRefusal::NotFound => t!("That issue was not found."),
     }
@@ -309,8 +313,14 @@ pub fn IssuesField(
 #[component]
 fn IssueLinkRow(link: TaskIssueLink, opener: LinkOpener, onremove: EventHandler<()>) -> Element {
     let title = link.title.clone().filter(|title| !title.is_empty());
-    let tip = link.title.clone().unwrap_or_else(|| link.display_id.clone());
-    let open_label = t!("Open issue {displayId}", displayId = link.display_id.as_str());
+    let tip = link
+        .title
+        .clone()
+        .unwrap_or_else(|| link.display_id.clone());
+    let open_label = t!(
+        "Open issue {displayId}",
+        displayId = link.display_id.as_str()
+    );
     let (url, open) = (link.url.clone(), opener.open);
     rsx! {
         div {

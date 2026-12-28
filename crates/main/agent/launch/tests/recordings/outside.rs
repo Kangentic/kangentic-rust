@@ -4,7 +4,9 @@ use std::fmt::{Debug, Write};
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
     ExecCommand, ExecError, ExecFailure, ExecOutput, HostExecRequest,
@@ -36,7 +38,10 @@ impl Runs {
     }
 
     /// What `describe` says of each, from its program, its arguments and the request.
-    pub fn asked(&self, describe: impl Fn(&str, &[String], &HostExecRequest) -> Value) -> Vec<Value> {
+    pub fn asked(
+        &self,
+        describe: impl Fn(&str, &[String], &HostExecRequest) -> Value,
+    ) -> Vec<Value> {
         let describe = |request: &HostExecRequest| match &request.command {
             ExecCommand::File { file, args } => describe(file, args, request),
             ExecCommand::Line(line) => json!(line),

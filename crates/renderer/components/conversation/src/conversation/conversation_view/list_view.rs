@@ -16,7 +16,8 @@ use crate::conversation::rows_while_scrolling::{
     NextDrawing, SCROLL_RESTS_AFTER_MS, next_drawing, rows_while_scrolling,
 };
 use crate::conversation::scrollbar_math::{
-    BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, MeasuredRow, ScrollGeometry, is_scrolled_to_bottom, shows_rail,
+    BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, MeasuredRow, ScrollGeometry, is_scrolled_to_bottom,
+    shows_rail,
 };
 use crate::conversation::settle_scroll::{SettleAlign, compute_settle_scroll_top};
 use crate::conversation::use_conversation_paging::EdgeStatus;
@@ -203,7 +204,10 @@ impl ListView {
         let has_same_rows = *self.rows.borrow() == rows;
         list.set_rows(rows, options);
         let at_rest = list.drawn_rows();
-        let before = self.drawn.get().filter(|_| has_same_rows && list.is_scrolling());
+        let before = self
+            .drawn
+            .get()
+            .filter(|_| has_same_rows && list.is_scrolling());
         let in_scroll = before
             .zip(list.in_view())
             .map(|(before, in_view)| rows_while_scrolling(before, in_view, last_row));
@@ -255,7 +259,12 @@ impl ListView {
     }
 
     /// The page shows the last drawing. `is_shown` is false for a view with no list in it.
-    pub fn after_draw(&self, rows: DisplayRows, paging: Option<ConversationViewPaging>, is_shown: bool) {
+    pub fn after_draw(
+        &self,
+        rows: DisplayRows,
+        paging: Option<ConversationViewPaging>,
+        is_shown: bool,
+    ) {
         self.rows.replace(rows);
         self.paging.replace(paging);
         let arrived = self.arrived.take();
@@ -370,7 +379,10 @@ impl ListView {
     fn listen(&self, element: &Element) -> Attached {
         let scrolled = self.later(|view| {
             view.scrolled(true);
-            let rest = Timeout::new(SCROLL_RESTS_AFTER_MS, view.later(|view| view.scrolled(false)));
+            let rest = Timeout::new(
+                SCROLL_RESTS_AFTER_MS,
+                view.later(|view| view.scrolled(false)),
+            );
             // Each scroll calls the timer of the one before off.
             drop(view.rest.replace(rest));
         });
@@ -432,7 +444,9 @@ impl ListView {
             drop(self.frame_at_top.replace(frame));
         }
         if asks.frame {
-            let frame = Frame::new(self.later(|view| view.tell(|list, page| list.frame(page::now(), page))));
+            let frame = Frame::new(
+                self.later(|view| view.tell(|list, page| list.frame(page::now(), page))),
+            );
             drop(self.frame.replace(frame));
         }
         if asks.measure {
@@ -503,7 +517,9 @@ impl ListView {
         if paging.top_edge == Some(EdgeStatus::Loading) && from_top < near {
             paging.pager.near_edge(WindowEdge::Top);
         }
-        if paging.bottom_edge == Some(EdgeStatus::Loading) && scroll_height - scroll_top - viewport < near {
+        if paging.bottom_edge == Some(EdgeStatus::Loading)
+            && scroll_height - scroll_top - viewport < near
+        {
             paging.pager.near_edge(WindowEdge::Bottom);
         }
     }
@@ -554,7 +570,8 @@ impl ListView {
                     return;
                 };
                 let drawn = self.drawn_item(index);
-                let estimated_height = |index: usize| rows.get(index).map(|row| row.estimated_height);
+                let estimated_height =
+                    |index: usize| rows.get(index).map(|row| row.estimated_height);
                 let top = compute_settle_scroll_top(
                     SettleAlign::Center,
                     index,
@@ -571,7 +588,9 @@ impl ListView {
             return;
         }
         let top = page.offset();
-        let is_stable = way.previous.is_some_and(|previous| (top - previous).abs() < 1.0);
+        let is_stable = way
+            .previous
+            .is_some_and(|previous| (top - previous).abs() < 1.0);
         way.stable_ticks = if is_stable { way.stable_ticks + 1 } else { 0 };
         way.previous = Some(top);
         way.tick += 1;

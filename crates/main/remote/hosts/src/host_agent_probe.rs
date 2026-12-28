@@ -127,7 +127,10 @@ impl SpawnAgentProbe {
     }
 
     pub fn probe(&self, host_id: &str, cli_name: &str) -> SharedAnswer<HostAgentProbe> {
-        let probes = lock(&self.by_host).entry(host_id.to_owned()).or_default().clone();
+        let probes = lock(&self.by_host)
+            .entry(host_id.to_owned())
+            .or_default()
+            .clone();
         let mut known = lock(&probes);
         if let Some(asked) = known.get(cli_name) {
             return asked.clone();
@@ -213,7 +216,11 @@ mod tests {
                 })
             }));
             let (mut answers, mut running) = (Vec::new(), Vec::new());
-            for step in case.argument::<Vec<Step>>(0).into_iter().chain([Step::Settle]) {
+            for step in case
+                .argument::<Vec<Step>>(0)
+                .into_iter()
+                .chain([Step::Settle])
+            {
                 match step {
                     Step::Probe { host, cli } => {
                         running.push(probes.probe(&host, &cli));

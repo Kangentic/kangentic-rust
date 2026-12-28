@@ -29,7 +29,11 @@ pub fn cwd_to_session_slug(cwd: &str) -> String {
 
 /// The folder of the conversations held in `cwd`.
 #[must_use]
-pub fn droid_sessions_dir_for_cwd(machine: &Machine, cwd: &str, place: Option<&CliPlace>) -> String {
+pub fn droid_sessions_dir_for_cwd(
+    machine: &Machine,
+    cwd: &str,
+    place: Option<&CliPlace>,
+) -> String {
     let slug = if place.is_some() {
         cwd_to_session_slug(&cli_path_for_target(cwd, place, machine.platform))
     } else {
@@ -62,8 +66,12 @@ pub async fn locate_session_file(
 
 /// The id of the newest conversation in a folder that is not older than `floor_ns`.
 fn newest_session_in(machine: &Machine, folder: &str, floor_ns: i128) -> Option<String> {
-    static SESSION_FILE: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(r"^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$", "i"));
+    static SESSION_FILE: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            r"^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$",
+            "i",
+        )
+    });
     let mut newest: Option<(i128, String)> = None;
     for name in machine.names_in(folder).ok()? {
         let Some(id) = SESSION_FILE.group(&name, 1) else {
@@ -73,7 +81,9 @@ fn newest_session_in(machine: &Machine, folder: &str, floor_ns: i128) -> Option<
         let Ok(stat) = machine.disk.stat(&machine.join(&[folder, &name])) else {
             continue;
         };
-        let is_newer = newest.as_ref().is_none_or(|(time, _)| stat.modified_ns > *time);
+        let is_newer = newest
+            .as_ref()
+            .is_none_or(|(time, _)| stat.modified_ns > *time);
         if stat.modified_ns >= floor_ns && is_newer {
             newest = Some((stat.modified_ns, id.to_owned()));
         }

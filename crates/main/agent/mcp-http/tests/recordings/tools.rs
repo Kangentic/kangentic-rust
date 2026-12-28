@@ -12,8 +12,8 @@ use kangentic_agent_mcp_http::shell_pane_tools::{
     self, ShellPanes, shell_owner_of_caller, tail_shell_output,
 };
 use kangentic_agent_mcp_http::{
-    ToolError, Toolbox, automation_tools, diagnostics_tools, profile_tools, project_tools, prompt_tools,
-    search_tools, session_tools, task_tools, usage_tools, workflow_tools,
+    ToolError, Toolbox, automation_tools, diagnostics_tools, profile_tools, project_tools,
+    prompt_tools, search_tools, session_tools, task_tools, usage_tools, workflow_tools,
 };
 use kangentic_mcp_server::Tools;
 use kangentic_port_fixtures::{Case, load};
@@ -64,7 +64,12 @@ pub fn add_set(tools: &mut Toolbox, set: &str, world: &World, who: &Who) {
             );
         }
         "shell" => {
-            shell_pane_tools::register(tools, Arc::new(Shells::default()), OWN, &McpCaller::default());
+            shell_pane_tools::register(
+                tools,
+                Arc::new(Shells::default()),
+                OWN,
+                &McpCaller::default(),
+            );
         }
         other => panic!("{other}"),
     }
@@ -120,7 +125,8 @@ impl ShellPanes for Shells {
         session_id: &str,
         tail_chars: usize,
     ) -> BoxFuture<'static, Result<String, ToolError>> {
-        self.log.push(json!({ "read": session_id, "tail": tail_chars }));
+        self.log
+            .push(json!({ "read": session_id, "tail": tail_chars }));
         let answer = match self.pane["fails"].as_str() {
             Some(message) => Err(ToolError::new(message)),
             None => Ok(self.pane["raw"].as_str().unwrap_or_default().to_owned()),
@@ -162,7 +168,11 @@ async fn reads_the_shell_beside_the_caller() {
     }
     for case in cases("shell-tails") {
         let printed: String = case.argument(0);
-        case.assert_returns(&tail_shell_output(&printed, case.argument(1), case.argument(2)));
+        case.assert_returns(&tail_shell_output(
+            &printed,
+            case.argument(1),
+            case.argument(2),
+        ));
     }
     let agent = Agent::start().await;
     for case in cases("shell-outputs") {
@@ -179,7 +189,9 @@ async fn reads_the_shell_beside_the_caller() {
             shell_pane_tools::register(&mut tools, shells, OWN, &caller);
             tools.finish().unwrap()
         });
-        let result = agent.call("kangentic_get_shell_output", &case.argument(2)).await;
+        let result = agent
+            .call("kangentic_get_shell_output", &case.argument(2))
+            .await;
         case.assert_returns(&json!({ "result": result, "log": log.take() }));
     }
 }
@@ -218,7 +230,9 @@ async fn marks_a_background_shell_as_a_service() {
             tools.finish().unwrap()
         });
         let arguments = json!({ "shellIds": case.argument::<Value>(2) });
-        let result = agent.call("kangentic_mark_background_service", &arguments).await;
+        let result = agent
+            .call("kangentic_mark_background_service", &arguments)
+            .await;
         case.assert_returns(&json!({ "result": result, "log": log.take() }));
     }
 }

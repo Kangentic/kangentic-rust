@@ -11,13 +11,15 @@ use kangentic_agent_common::files::Files as _;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ReportDetails, ReportLevel};
 use kangentic_artifacts::artifacts::design_agent::{CLOSED_CHECK, DesignAgentStarter};
-use kangentic_artifacts::artifacts::design_agent_prompt::{DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER};
+use kangentic_artifacts::artifacts::design_agent_prompt::{
+    DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER,
+};
 use kangentic_artifacts::artifacts::outside::{CommandConversation, DesignAccount, TurnWrite};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::DesignAgentUsageRepository;
 use kangentic_shared_types::{
-    ActivityState, AgentAccountKind, ProjectRemote, SessionIdCreationOutcome, SessionStatus, SessionUsage,
-    StoredCliTarget,
+    ActivityState, AgentAccountKind, ProjectRemote, SessionIdCreationOutcome, SessionStatus,
+    SessionUsage, StoredCliTarget,
 };
 use serde_json::{Value, json};
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -129,7 +131,10 @@ async fn asks_an_agent_for_the_id_of_a_conversation_it_makes_itself() {
     });
     rig.start(&task).await.unwrap();
     let input = &rig.spawned()[0];
-    assert_eq!(input.session_id_creation, Some(SessionIdCreationOutcome::Ok));
+    assert_eq!(
+        input.session_id_creation,
+        Some(SessionIdCreationOutcome::Ok)
+    );
     assert_eq!(input.agent_session_id, Some(Some("made".to_owned())));
 }
 
@@ -143,7 +148,8 @@ async fn tells_the_agent_its_job_once() {
     rig.agents.end_for(Some(PROJECT), &told).await.unwrap();
     assert_eq!(rig.briefs.brief(&session), DESIGN_AGENT_REMINDER);
 
-    rig.designer.change(|facts| facts.takes_system_prompt = true);
+    rig.designer
+        .change(|facts| facts.takes_system_prompt = true);
     let session = rig.start(&prompted).await.unwrap();
     assert_eq!(rig.commands()[1].system_prompt, Some(DESIGN_AGENT_PROMPT));
     assert_eq!(rig.briefs.brief(&session), DESIGN_AGENT_REMINDER);
@@ -228,7 +234,11 @@ async fn forgets_the_effort_of_a_removed_session() {
     let task = rig.databases.add_task();
     rig.designer.change(|facts| facts.effort = Some("high"));
     let id = rig.start(&task).await.unwrap();
-    rig.sessions.usage.lock().unwrap().insert(id.clone(), used(1.0));
+    rig.sessions
+        .usage
+        .lock()
+        .unwrap()
+        .insert(id.clone(), used(1.0));
     let session = rig.sessions.rows.lock().unwrap()[&id].clone();
     // The row keeps an effort that was written, so nothing is written before the removal.
     rig.agents.session_removed(&id, Some(&session));
@@ -257,7 +267,9 @@ async fn starts_again_once_when_the_agent_left_its_shell() {
         .change(&first, |session| session.has_user_input = Some(true));
     rig.keep(&task, json!({}));
     let left = first.clone();
-    rig.sessions.agent_left.always(move |_, session| session == left);
+    rig.sessions
+        .agent_left
+        .always(move |_, session| session == left);
     let (second, third) = tokio::join!(rig.start(&task), rig.start(&task));
     let second = second.unwrap();
     assert_eq!(second, third.unwrap());
@@ -265,7 +277,10 @@ async fn starts_again_once_when_the_agent_left_its_shell() {
     assert_eq!(rig.spawned_ids(), [first, second]);
     let resumed = &rig.spawned()[1];
     assert_eq!(resumed.resuming, Some(true));
-    assert_eq!(resumed.agent_session_id, Some(Some("conversation-1".to_owned())));
+    assert_eq!(
+        resumed.agent_session_id,
+        Some(Some("conversation-1".to_owned()))
+    );
 }
 
 #[tokio::test]
@@ -283,7 +298,10 @@ async fn keeps_an_agent_that_waits_for_the_owner() {
 
     rig.sessions.input_ready.always(|_, _| true);
     assert_eq!(rig.start(&task).await.unwrap(), session);
-    assert_eq!(rig.sessions.called("stalled")[1], format!("{session} false"));
+    assert_eq!(
+        rig.sessions.called("stalled")[1],
+        format!("{session} false")
+    );
     assert_eq!(rig.spawned().len(), 1);
 }
 
@@ -325,7 +343,8 @@ async fn ends_a_session_whose_shell_did_not_start() {
     let rig = Rig::new();
     let task = rig.databases.add_task();
     *rig.sessions.spawn_status.lock().unwrap() = Some(SessionStatus::Exited);
-    let refusal = "The Design agent's shell \"bash\" did not start. Check it in Settings, Terminal.";
+    let refusal =
+        "The Design agent's shell \"bash\" did not start. Check it in Settings, Terminal.";
     assert_eq!(rig.refusal(&task).await, refusal);
     assert_eq!(rig.sessions.called("remove"), rig.spawned_ids());
     assert!(rig.files.names_in(SESSIONS).is_err());
@@ -374,7 +393,11 @@ async fn refuses_an_agent_that_ended_before_its_input_box() {
         assert_eq!(rig.refusal(&task).await, EXITED, "case {index}");
         // Nobody was unaware of it, and its row was still there.
         let told = format!("{} false true", rig.spawned_ids()[0]);
-        assert_eq!(rig.sessions.called("exited_at_start"), [told], "case {index}");
+        assert_eq!(
+            rig.sessions.called("exited_at_start"),
+            [told],
+            "case {index}"
+        );
         assert!(rig.sessions.rows.lock().unwrap().is_empty(), "case {index}");
         assert!(rig.sessions.called("stalled").is_empty(), "case {index}");
     }
@@ -409,7 +432,9 @@ async fn hands_over_an_agent_once_its_first_screen_is_drawn() {
 async fn replaces_a_session_that_ended() {
     let rig = Rig::new();
     let task = rig.databases.add_task();
-    rig.add_designer("stale", &task, |session| session.status = SessionStatus::Exited);
+    rig.add_designer("stale", &task, |session| {
+        session.status = SessionStatus::Exited
+    });
     let session = rig.start(&task).await.unwrap();
     assert_eq!(rig.spawned_ids(), [session]);
     assert_eq!(rig.killed(), ["stale"]);
@@ -454,7 +479,9 @@ async fn undoes_what_a_failed_start_did() {
 fn turn_writes(rig: &Rig, session: &str) -> Vec<String> {
     let turns = rig.host.turns.lock().unwrap();
     let of_session = turns.iter().filter(|turn| turn.session_id == session);
-    of_session.map(|turn| turn.agent_session_id.clone()).collect()
+    of_session
+        .map(|turn| turn.agent_session_id.clone())
+        .collect()
 }
 
 #[tokio::test]
@@ -496,10 +523,21 @@ async fn writes_no_turn_it_knows_too_little_of() {
     let ends = || rig.agents.transient_turn_ended(&session);
     rig.designer.change(|facts| facts.session_type = "");
     ends();
-    rig.designer.change(|facts| facts.session_type = "claude_agent");
-    let name = rig.sessions.agents.lock().unwrap().remove(&session).unwrap();
+    rig.designer
+        .change(|facts| facts.session_type = "claude_agent");
+    let name = rig
+        .sessions
+        .agents
+        .lock()
+        .unwrap()
+        .remove(&session)
+        .unwrap();
     ends();
-    rig.sessions.agents.lock().unwrap().insert(session.clone(), name);
+    rig.sessions
+        .agents
+        .lock()
+        .unwrap()
+        .insert(session.clone(), name);
     rig.sessions
         .change(&session, |session| session.agent_session_id = None);
     ends();
@@ -558,10 +596,13 @@ async fn closes_the_page_when_a_turn_or_the_agent_ends() {
     let rig = Rig::new();
     let task = rig.databases.add_task();
     let session = rig.start(&task).await.unwrap();
-    rig.sessions.add("own", |session| session.task_id = task.clone());
+    rig.sessions
+        .add("own", |session| session.task_id = task.clone());
     let closed = || std::mem::take(&mut *rig.host.closed_pages.lock().unwrap());
-    rig.agents.activity_changed(&session, ActivityState::Thinking);
-    rig.agents.activity_changed(&session, ActivityState::Permission);
+    rig.agents
+        .activity_changed(&session, ActivityState::Thinking);
+    rig.agents
+        .activity_changed(&session, ActivityState::Permission);
     rig.agents.activity_changed("own", ActivityState::Idle);
     assert!(closed().is_empty());
     rig.agents.activity_changed(&session, ActivityState::Idle);
@@ -589,7 +630,10 @@ async fn reports_a_page_that_does_not_close() {
     rig.host.fails_to_close.store(true, Ordering::Relaxed);
     rig.agents.activity_changed(&session, ActivityState::Idle);
     rig.agents.exited(&session);
-    assert_eq!(rig.reports.stages(), ["browser_turn_end", "browser_agent_end"]);
+    assert_eq!(
+        rig.reports.stages(),
+        ["browser_turn_end", "browser_agent_end"]
+    );
     let reported = rig.reports.errors.lock().unwrap();
     let is_warning = |(_, details): &(Caught, ReportDetails)| details.level == ReportLevel::Warning;
     assert!(reported.iter().all(is_warning));
@@ -665,7 +709,8 @@ async fn a_message_joins_the_start_of_a_view() {
 #[tokio::test]
 async fn ends_an_agent_nobody_used_at_the_second_check_that_agrees() {
     let lines = Lines::default();
-    let _logged = tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
+    let _logged =
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
     type Arrange = fn(&Rig, &str);
     let open = |rig: &Rig| rig.sessions.is_open.store(true, Ordering::Relaxed);
     let is_open: Arrange = |rig, _| rig.sessions.is_open.store(true, Ordering::Relaxed);
@@ -686,7 +731,11 @@ async fn ends_an_agent_nobody_used_at_the_second_check_that_agrees() {
         rig.agents.end_closed();
         assert!(rig.killed().is_empty(), "case {index}");
         rig.agents.end_closed();
-        assert_eq!(rig.killed().len(), usize::from(reason.is_some()), "case {index}");
+        assert_eq!(
+            rig.killed().len(),
+            usize::from(reason.is_some()),
+            "case {index}"
+        );
         let expected = reason.map(|reason| {
             let (task, session) = (&task[..8], &session[..8]);
             format!("[DESIGN-AGENT] ended unused: {reason} (task {task}, session {session})")
@@ -828,7 +877,9 @@ async fn the_end_of_a_task_ends_its_agent_and_then_its_folder() {
     ended.await.unwrap();
     assert!(!rig.files.exists(&folder));
     let calls = rig.sessions.calls.lock().unwrap().join("\n");
-    assert!(calls.contains(&format!("kill {session}\nawait_exit {session}\nremove {session}")));
+    assert!(calls.contains(&format!(
+        "kill {session}\nawait_exit {session}\nremove {session}"
+    )));
 }
 
 #[tokio::test]
@@ -1000,7 +1051,10 @@ async fn goes_on_in_the_conversation() {
     assert_eq!(input["sessionIdCreation"], "not_asked");
     let account = json!(["claude", "account-1", ["conversation-1", ROOT]]);
     assert_eq!(*rig.host.accounts_asked.lock().unwrap(), [account]);
-    assert_eq!(rig.sessions.called("idle_authoritative"), from_ref(&session));
+    assert_eq!(
+        rig.sessions.called("idle_authoritative"),
+        from_ref(&session)
+    );
     assert_eq!(rig.briefs.brief(&session), DESIGN_AGENT_REMINDER);
     assert_eq!(rig.kept(&task).unwrap()["lastTurnMs"], 48_000);
     rig.sessions.change(&session, |session| {
@@ -1044,7 +1098,10 @@ async fn starts_a_new_conversation_when_it_cannot_go_on() {
         for member in ["resuming", "hasUserInput", "designAgentLastTurnMs"] {
             assert_eq!(input.get(member), None::<&Value>, "{reason}: {member}");
         }
-        assert!(rig.sessions.called("idle_authoritative").is_empty(), "{reason}");
+        assert!(
+            rig.sessions.called("idle_authoritative").is_empty(),
+            "{reason}"
+        );
     }
 }
 
@@ -1139,7 +1196,11 @@ async fn resting(holds: Holds) -> (Rig, String, String) {
     rig.sessions
         .runs_in_background
         .store(holds == Holds::BackgroundJob, Ordering::Relaxed);
-    let draft = if holds == Holds::Draft { "make it" } else { " \n" };
+    let draft = if holds == Holds::Draft {
+        "make it"
+    } else {
+        " \n"
+    };
     *rig.sessions.draft.lock().unwrap() = Some(draft.to_owned());
     (rig, task, session)
 }
@@ -1147,7 +1208,8 @@ async fn resting(holds: Holds) -> (Rig, String, String) {
 #[tokio::test]
 async fn ends_an_agent_that_rests_while_its_task_is_closed() {
     let lines = Lines::default();
-    let _logged = tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
+    let _logged =
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
     for holds in [
         Holds::Nothing,
         Holds::OpenTask,
@@ -1280,7 +1342,10 @@ async fn a_session_that_is_ending_is_not_ended_again() {
     // Another thread can ask for the same end before the session is out of the list.
     let (agents, asks) = (Arc::downgrade(&rig.agents), AtomicBool::new(true));
     let ends_again = move |session: &str| {
-        if let Some(agents) = agents.upgrade().filter(|_| asks.swap(false, Ordering::Relaxed)) {
+        if let Some(agents) = agents
+            .upgrade()
+            .filter(|_| asks.swap(false, Ordering::Relaxed))
+        {
             drop(agents.end_session(session));
         }
     };
@@ -1430,7 +1495,10 @@ async fn an_agent_on_a_host_has_the_shell_and_the_account_of_the_host() {
         );
         assert_eq!(command.shell, "zsh");
         let input = serde_json::to_value(input).unwrap();
-        assert_eq!((&input["shell"], &input["cliTarget"]), (&json!("zsh"), &target));
+        assert_eq!(
+            (&input["shell"], &input["cliTarget"]),
+            (&json!("zsh"), &target)
+        );
     }
     let tags = json!({ "agent": "claude", "resume_cause": "no_conversation", "cli_place": "ssh" });
     assert_eq!(rig.reports.take_messages()[0][1], tags);

@@ -53,7 +53,8 @@ impl Stage {
         let bus = Rc::new(BoardEventBus::new());
         let board_log = Arc::clone(&log);
         let told = bus.subscribe(move |event| {
-            let board = json!({ "projectId": event.project_id, "change": event.change, "ids": event.ids });
+            let board =
+                json!({ "projectId": event.project_id, "change": event.change, "ids": event.ids });
             board_log.note(json!({ "board": board }));
         });
         let line = Rc::new(RefCell::new(Some(QueueSnapshot {
@@ -94,7 +95,10 @@ impl Stage {
             owners,
             queue,
             progress,
-            listening: HashMap::from([("board".to_owned(), Box::new(told) as Box<dyn std::any::Any>)]),
+            listening: HashMap::from([(
+                "board".to_owned(),
+                Box::new(told) as Box<dyn std::any::Any>,
+            )]),
         }
     }
 
@@ -114,7 +118,8 @@ impl Stage {
         let log = Arc::clone(&self.log);
         let listening: Box<dyn std::any::Any> = if to == "places" {
             Box::new(self.queue.on_changed(move |changed| {
-                let places = json!({ "projectId": changed.project_id, "taskIds": changed.task_ids });
+                let places =
+                    json!({ "projectId": changed.project_id, "taskIds": changed.task_ids });
                 log.note(json!({ "places": places }));
             }))
         } else {
@@ -153,9 +158,15 @@ impl Stage {
                 let session: Box<Session> = Box::new(read(first));
                 let session_id = session.id.clone();
                 self.events.emit(&if what == "changed" {
-                    ManagerEvent::SessionChanged { session_id, session }
+                    ManagerEvent::SessionChanged {
+                        session_id,
+                        session,
+                    }
                 } else {
-                    ManagerEvent::SessionRemoved { session_id, session }
+                    ManagerEvent::SessionRemoved {
+                        session_id,
+                        session,
+                    }
                 });
             }
             "words" => self.words.callback(text())(second.as_str().unwrap()),

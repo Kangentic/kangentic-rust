@@ -10,11 +10,13 @@ use kangentic_artifact_viewer::bridge::messages::mobile::{
 use kangentic_i18n::{Text, t};
 use kangentic_protocol::roster::fingerprint::{FINGERPRINT_GROUPS, format_key_fingerprint};
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::mobile_bridge::{resolve_relay_mode, resolve_relay_url, validate_relay_url};
+use kangentic_shared_domain::mobile_bridge::{
+    resolve_relay_mode, resolve_relay_url, validate_relay_url,
+};
 use kangentic_shared_types::{
     AppConfig, AppConfigMobileBridge, AppConfigMobileBridgeRelayMode, MobileAccessLevel,
-    MobileCapabilityVerb, MobileDeviceConnectionState, MobilePairedDevice, MobilePairingEndedPayloadKind,
-    OrUnknown, RemoteServerStatus,
+    MobileCapabilityVerb, MobileDeviceConnectionState, MobilePairedDevice,
+    MobilePairingEndedPayloadKind, OrUnknown, RemoteServerStatus,
 };
 use kangentic_ui_backlog::asking::{Host, Show as _, ask, go_on, use_life};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
@@ -28,8 +30,8 @@ use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{
-    CHECK, CIRCLE_EXCLAMATION_POINT, CODE, COPY, LOADER_CIRCLE, PENCIL, QR_CODE, SHIELD, SIGNAL, SMARTPHONE,
-    TRASH_2, WIFI_OFF,
+    CHECK, CIRCLE_EXCLAMATION_POINT, CODE, COPY, LOADER_CIRCLE, PENCIL, QR_CODE, SHIELD, SIGNAL,
+    SMARTPHONE, TRASH_2, WIFI_OFF,
 };
 use kangentic_ui_kit::{Icon, use_core};
 use kangentic_ui_settings_panel::app::use_stats_accounts_app;
@@ -85,7 +87,11 @@ fn connection_state_display(
         State::Connecting => (t!("Connecting…"), "text-amber-400", turning()),
         State::Reconnecting => (t!("Reconnecting…"), "text-amber-400", turning()),
         State::Offline => (t!("Offline"), "text-fg-faint", plain(WIFI_OFF)),
-        State::Closed => (t!("Disconnected"), "text-danger", plain(CIRCLE_EXCLAMATION_POINT)),
+        State::Closed => (
+            t!("Disconnected"),
+            "text-danger",
+            plain(CIRCLE_EXCLAMATION_POINT),
+        ),
         State::Idle => return None,
     })
 }
@@ -94,7 +100,10 @@ fn connection_state_display(
 pub fn MobileDevicesTab(global_config: Shared<AppConfig>) -> Element {
     let update_global = use_scoped_update(SettingScope::Global);
     let bridge = global_config.mobile_bridge.clone();
-    let enabled = bridge.as_ref().and_then(|bridge| bridge.enabled).unwrap_or(false);
+    let enabled = bridge
+        .as_ref()
+        .and_then(|bridge| bridge.enabled)
+        .unwrap_or(false);
     let mut card_ids = Vec::new();
     if !enabled {
         card_ids.extend(ids(RELAY_SEARCH_IDS));
@@ -273,7 +282,9 @@ fn RelayCard(bridge: Option<AppConfigMobileBridge>, relay: Relay) -> Element {
         Some(RemoteServerStatus::NotReachable { reason, .. }) => Some(reason.clone()),
         _ => None,
     };
-    let error_message = draft_error.or(probe_reason).filter(|error| !error.is_empty());
+    let error_message = draft_error
+        .or(probe_reason)
+        .filter(|error| !error.is_empty());
     let input_space = if is_hosted { "pl-9" } else { "pl-3" };
     let input_look = if is_custom {
         "text-fg"
@@ -381,13 +392,19 @@ fn RelayVerdict(result: RemoteServerStatus) -> Element {
     let is_reachable = matches!(result, RemoteServerStatus::Reachable { .. });
     let (tip_text, verdict) = match result {
         RemoteServerStatus::Reachable {
-            version, latency_ms, ..
+            version,
+            latency_ms,
+            ..
         } => {
             let version = version.filter(|version| !version.is_empty());
-            let version = version.map(|version| t!("Relay v{relayVersion}", relayVersion = version));
+            let version =
+                version.map(|version| t!("Relay v{relayVersion}", relayVersion = version));
             let verdict = match latency_ms {
                 None => t!("Reachable"),
-                Some(latency) => t!("Reachable, {relayLatencyMs} ms", relayLatencyMs = latency.get()),
+                Some(latency) => t!(
+                    "Reachable, {relayLatencyMs} ms",
+                    relayLatencyMs = latency.get()
+                ),
             };
             (version.unwrap_or_default(), verdict)
         }
@@ -576,7 +593,8 @@ fn DeviceRow(device: MobilePairedDevice, phones: Phones) -> Element {
             return;
         }
         let toasts = app.toasts.clone();
-        let changed = mobile.set_device_capabilities(&device.device_id, &capabilities_for_level(level));
+        let changed =
+            mobile.set_device_capabilities(&device.device_id, &capabilities_for_level(level));
         drop(go_on(async move {
             if let Err(error) = changed.await {
                 toasts.add_toast(failure_toast(t!("Couldn't change permissions"), &error));
@@ -751,7 +769,8 @@ fn Pairing(phones: Phones, can_pair: bool) -> Element {
                 match mobile.start_pairing().await {
                     Ok(pairing) => phones.qr_uri.show(Some(pairing.qr_uri)),
                     Err(error) => {
-                        let reason = describe_ipc_error(&error, Some(&t!("Could not start pairing.")));
+                        let reason =
+                            describe_ipc_error(&error, Some(&t!("Could not start pairing.")));
                         mobile.set(|state| state.set_pairing_ended(reason));
                     }
                 }
@@ -888,7 +907,8 @@ fn PhoneDialogs(phones: Phones) -> Element {
     });
     let close_edit = use_callback(move |()| phones.editing.show(None));
     let edited = edited.zip(target.as_ref());
-    let edited = edited.map(|(device, target)| (Shared::new(device.clone()), target.opened_as_custom));
+    let edited =
+        edited.map(|(device, target)| (Shared::new(device.clone()), target.opened_as_custom));
     let revoking = (phones.revoking)();
     rsx! {
         for (device, opened_as_custom) in edited {

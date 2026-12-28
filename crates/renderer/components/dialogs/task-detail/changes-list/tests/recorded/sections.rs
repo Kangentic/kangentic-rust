@@ -3,7 +3,8 @@
 use dioxus::prelude::*;
 use kangentic_shared_domain::git::{GitActionsAvailable, GitNextStep};
 use kangentic_shared_types::{
-    GitActionStep, GitBranchSummaryResult, GitResolveRefResultOkKind, GitWorkState, PRCheck, PRChecks, Task,
+    GitActionStep, GitBranchSummaryResult, GitResolveRefResultOkKind, GitWorkState, PRCheck,
+    PRChecks, Task,
 };
 use kangentic_ui_changes_list::{
     AheadBehindCounts, BaseKindIcon, BodyHeight, ChangesHistorySection, ChangesNextStep,

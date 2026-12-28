@@ -98,7 +98,8 @@ impl Element for BrowserElement {
     }
 
     fn offset_width(&self) -> f64 {
-        self.html().map_or(0.0, |element| element.offset_width().into())
+        self.html()
+            .map_or(0.0, |element| element.offset_width().into())
     }
 
     fn parent(&self) -> Option<Self> {
@@ -224,7 +225,10 @@ impl StyledElement for BrowserElement {
     }
 
     fn query_all(&self, selector: &str) -> Vec<Self> {
-        page::all_in(&self.0, selector).into_iter().map(Self).collect()
+        page::all_in(&self.0, selector)
+            .into_iter()
+            .map(Self)
+            .collect()
     }
 
     fn deep_copy(&self) -> Self {
@@ -243,11 +247,13 @@ impl StyledElement for BrowserElement {
     }
 
     fn offset_top(&self) -> f64 {
-        self.html().map_or(0.0, |element| element.offset_top().into())
+        self.html()
+            .map_or(0.0, |element| element.offset_top().into())
     }
 
     fn offset_height(&self) -> f64 {
-        self.html().map_or(0.0, |element| element.offset_height().into())
+        self.html()
+            .map_or(0.0, |element| element.offset_height().into())
     }
 
     fn padding_top(&self) -> f64 {
@@ -258,9 +264,12 @@ impl StyledElement for BrowserElement {
 
 /// `String(value)`
 fn text_of(value: &JsValue) -> String {
-    let text = Reflect::get(&js_sys::global(), &"String".into()).and_then(JsValue::dyn_into::<Function>);
+    let text =
+        Reflect::get(&js_sys::global(), &"String".into()).and_then(JsValue::dyn_into::<Function>);
     let text = text.and_then(|text| text.call1(&JsValue::UNDEFINED, value));
-    text.ok().and_then(|text| text.as_string()).unwrap_or_default()
+    text.ok()
+        .and_then(|text| text.as_string())
+        .unwrap_or_default()
 }
 
 /// What JavaScript threw.
@@ -279,7 +288,9 @@ pub(crate) fn thrown(thrown: &JsValue) -> CaughtError {
 }
 
 fn read_json(answer: &JsValue) -> Value {
-    let text = JSON::stringify(answer).ok().and_then(|text| text.as_string());
+    let text = JSON::stringify(answer)
+        .ok()
+        .and_then(|text| text.as_string());
     text.and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }
@@ -288,18 +299,23 @@ fn read_json(answer: &JsValue) -> Value {
 /// there. An element without them is a guest that is not ready.
 impl GuestView for BrowserElement {
     fn run_script(&self, script: &str) -> LocalBoxFuture<'static, Result<Value, CaughtError>> {
-        let not_ready = || CaughtError {
+        let not_ready = || {
+            CaughtError {
             name: Some("Error".to_owned()),
             message:
                 "The WebView must be attached to the DOM and the dom-ready event emitted before this method \
                       can be called."
                     .to_owned(),
             ..CaughtError::default()
+        }
         };
         let started = self
             .method("executeJavaScript")
             .ok_or_else(not_ready)
-            .and_then(|run| run.call1(&self.0, &script.into()).map_err(|error| thrown(&error)));
+            .and_then(|run| {
+                run.call1(&self.0, &script.into())
+                    .map_err(|error| thrown(&error))
+            });
         match started {
             Ok(started) => Box::pin(async move {
                 let answer = JsFuture::from(Promise::resolve(&started)).await;
@@ -393,8 +409,9 @@ impl Page for BrowserPage {
     }
 
     fn insert_text(&self, text: &str) -> bool {
-        let typed = Self::html()
-            .map(|document| document.exec_command_with_show_ui_and_value("insertText", false, text));
+        let typed = Self::html().map(|document| {
+            document.exec_command_with_show_ui_and_value("insertText", false, text)
+        });
         typed.and_then(Result::ok).unwrap_or_default()
     }
 }
@@ -440,7 +457,10 @@ pub fn deep_stack() -> String {
     let _ = Reflect::set(&class, &limit, &200.into());
     let stack = Reflect::get(&js_sys::Error::new(""), &"stack".into());
     let _ = Reflect::set(&class, &limit, &before);
-    stack.ok().and_then(|stack| stack.as_string()).unwrap_or_default()
+    stack
+        .ok()
+        .and_then(|stack| stack.as_string())
+        .unwrap_or_default()
 }
 
 /// Runs work with no screen around it. Such work shows nothing.

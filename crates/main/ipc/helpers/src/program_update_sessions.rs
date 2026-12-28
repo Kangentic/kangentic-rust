@@ -14,7 +14,8 @@ use kangentic_remote_hosts::program_update::{
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::{
-    is_command_terminal_session, is_design_agent_session, is_shell_pane_session, is_workflow_agent_session,
+    is_command_terminal_session, is_design_agent_session, is_shell_pane_session,
+    is_workflow_agent_session,
 };
 use kangentic_shared_types::Session;
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
@@ -122,7 +123,8 @@ pub trait EndedRestart {
     fn account_id(&self) -> Option<String>;
 
     /// Starts it again. The account is the one it had, when `None`.
-    fn start_again(&self, account_id: Option<&str>) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn start_again(&self, account_id: Option<&str>)
+    -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// It will not come back.
     fn give_up(&self);
@@ -139,7 +141,10 @@ pub enum RestartEnd {
 /// How the app stops its sessions and brings them back.
 pub trait SessionRestarts {
     /// `pauseTaskSession`, with `suspendedBy: 'system'`.
-    fn pause_task(&self, pause: SystemPause) -> LocalBoxFuture<'static, Result<SuspendOutcome, Failure>>;
+    fn pause_task(
+        &self,
+        pause: SystemPause,
+    ) -> LocalBoxFuture<'static, Result<SuspendOutcome, Failure>>;
 
     /// `commandTerminalRestartability`
     fn restartability(&self, session_id: &str) -> Restartability;
@@ -148,14 +153,20 @@ pub trait SessionRestarts {
     ///
     /// # Errors
     /// What `still_eligible` fails with.
-    fn end_for_restart(&self, session_id: &str, still_eligible: StillEligible)
-    -> Result<RestartEnd, Failure>;
+    fn end_for_restart(
+        &self,
+        session_id: &str,
+        still_eligible: StillEligible,
+    ) -> Result<RestartEnd, Failure>;
 
     /// `endDesignAgentSession`
     fn end_design_agent(&self, session_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// `resumeSessionsAfterProgramUpdate`
-    fn resume_sessions(&self, sessions: SessionsByProject) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn resume_sessions(
+        &self,
+        sessions: SessionsByProject,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
 }
 
 /// A Command Terminal that ended for the update.
@@ -251,7 +262,10 @@ impl ProgramUpdateSessions {
     }
 
     /// `hasFreshDraft`
-    pub fn has_fresh_draft(&self, session_id: &str) -> LocalBoxFuture<'static, Result<bool, Failure>> {
+    pub fn has_fresh_draft(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<bool, Failure>> {
         let draft = self.sessions.read_pending_draft(session_id);
         Box::pin(async { Ok(!js::trim(&draft.await?.unwrap_or_default()).is_empty()) })
     }
@@ -285,7 +299,10 @@ impl ProgramUpdateSessions {
     }
 
     /// `endShell`: a shell pane, or a Design agent.
-    pub fn end_shell(&self, held: &HeldRemoteSession) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    pub fn end_shell(
+        &self,
+        held: &HeldRemoteSession,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let session = self.sessions.get(&held.session_id);
         if session.is_some_and(|session| is_design_agent_session(&session)) {
             return self.restarts.end_design_agent(&held.session_id);
@@ -302,7 +319,9 @@ impl ProgramUpdateSessions {
         held: &HeldRemoteSession,
         still_eligible: StillEligible,
     ) -> Result<TerminalEnd, Failure> {
-        let ended = self.restarts.end_for_restart(&held.session_id, still_eligible)?;
+        let ended = self
+            .restarts
+            .end_for_restart(&held.session_id, still_eligible)?;
         Ok(match ended {
             RestartEnd::Ended(restart) => TerminalEnd::Ended(EndedTerminal(restart)),
             RestartEnd::Deferred => TerminalEnd::Deferred,
@@ -311,7 +330,10 @@ impl ProgramUpdateSessions {
     }
 
     /// `resumeTasks`
-    pub fn resume_tasks(&self, sessions: SessionsByProject) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    pub fn resume_tasks(
+        &self,
+        sessions: SessionsByProject,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         self.restarts.resume_sessions(sessions)
     }
 }
@@ -324,7 +346,9 @@ impl fmt::Debug for AppWork {
 
 impl fmt::Debug for EndedTerminal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("EndedTerminal").finish_non_exhaustive()
+        formatter
+            .debug_struct("EndedTerminal")
+            .finish_non_exhaustive()
     }
 }
 

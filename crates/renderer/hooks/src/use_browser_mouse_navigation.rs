@@ -61,7 +61,9 @@ impl MouseNavigation {
     fn is_push_to_talk(&self, button: NavigationMouseButton) -> bool {
         let config = self.config.get();
         let dictation = config.global_config.dictation.as_ref();
-        let is_enabled = dictation.and_then(|dictation| dictation.enabled).unwrap_or(false);
+        let is_enabled = dictation
+            .and_then(|dictation| dictation.enabled)
+            .unwrap_or(false);
         let combo = push_to_talk_combo(Some(&config.global_config.hotkey_overrides));
         push_to_talk_mouse_buttons(is_enabled, combo).contains(&button)
     }

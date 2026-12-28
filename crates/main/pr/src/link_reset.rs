@@ -26,7 +26,10 @@ impl PrLinks {
             &snapshot.head_sha,
         ];
         // A task that never worked keeps a link somebody gave it by hand.
-        if own_work.into_iter().all(|text| filled(text.as_deref()).is_none()) {
+        if own_work
+            .into_iter()
+            .all(|text| filled(text.as_deref()).is_none())
+        {
             return Ok(false);
         }
         let Some(current) = tasks.get_by_id(&snapshot.id)?.filter(holds_pr_identity) else {
@@ -55,9 +58,10 @@ impl PrLinks {
             let announcements = &self.parts().announcements;
             announcements.send_to_renderer(TASK_PR_LINK_CHANGED, &[project_id.into()]);
         }
-        let forgotten = current
-            .pr_number
-            .map_or_else(|| "its PR anchors".to_owned(), |number| format!("PR #{number}"));
+        let forgotten = current.pr_number.map_or_else(
+            || "its PR anchors".to_owned(),
+            |number| format!("PR #{number}"),
+        );
         tracing::info!(
             "[TASK_MOVE] Forgot {forgotten} for task {} (moved to To Do)",
             short(&snapshot.id)

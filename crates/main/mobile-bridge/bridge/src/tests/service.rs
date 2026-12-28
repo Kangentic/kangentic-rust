@@ -54,11 +54,13 @@ use crate::report::caught_error;
 use crate::roster_store::{RosterError, RosterParts, RosterStore};
 use crate::service::push::{AutomationRequest, WaitingWorkflowTask};
 use crate::service::{
-    BridgeContext, BridgeNotice, BridgeUsage, DevPairingParts, GrantError, MobileBridge, MobileBridgeConfig,
-    MobileBridgeParts, PairingStart,
+    BridgeContext, BridgeNotice, BridgeUsage, DevPairingParts, GrantError, MobileBridge,
+    MobileBridgeConfig, MobileBridgeParts, PairingStart,
 };
 use crate::session::forced_redial_reason::ForcedRedialReason;
-use crate::testing::{FakeSecretStore, Log, ManualClock, MemoryDisk, PlainFacts, TestBackground, cases};
+use crate::testing::{
+    FakeSecretStore, Log, ManualClock, MemoryDisk, PlainFacts, TestBackground, cases,
+};
 
 impl Sessions for World {
     fn list(&self) -> Vec<Session> {
@@ -453,13 +455,17 @@ impl Stage {
             "cancel" => bridge.cancel_pairing(values.first().and_then(Value::as_str)),
             "scans" => {
                 let code = self.code.borrow();
-                self.relay.end("pairing").scans(code.as_ref().unwrap(), text(0));
+                self.relay
+                    .end("pairing")
+                    .scans(code.as_ref().unwrap(), text(0));
             }
             "confirms" => self.relay.end("pairing").confirms_pairing(),
             "resume" => bridge.resume_all_sessions("the computer woke up"),
             "probe" => bridge.probe_all_presence("screen unlocked"),
             // The original has a watcher of folders from the start. The port gets it with the app.
-            "releases" if !self.is_attached.get() => self.log.note(json!({ "releasesUnder": text(0) })),
+            "releases" if !self.is_attached.get() => {
+                self.log.note(json!({ "releasesUnder": text(0) }))
+            }
             "releases" => bridge.release_diff_handles_under(text(0)),
             "terminals" => {
                 let terminals = self.world.terminals.borrow().clone().unwrap();
@@ -527,7 +533,9 @@ fn told_of(notice: &BridgeNotice, relay: &FakeRelay) -> Value {
             "agrees": shown.digits == relay.end("pairing").digits(),
             "phone": shown.phone_static_public_key_hex,
         }),
-        BridgeNotice::PairingConfirmed(paired) => json!({ "tells": "pairingConfirmed", "value": paired }),
+        BridgeNotice::PairingConfirmed(paired) => {
+            json!({ "tells": "pairingConfirmed", "value": paired })
+        }
         BridgeNotice::PairingEnded(ended) => json!({ "tells": "pairingEnded", "value": ended }),
     }
 }
@@ -612,7 +620,10 @@ fn a_phone_that_is_added_during_a_cancel_is_still_told_of() {
         .iter()
         .filter_map(|entry| entry["tells"].as_str())
         .collect();
-    assert!(told.ends_with(&["stateChanged", "pairingConfirmed"]), "{told:?}");
+    assert!(
+        told.ends_with(&["stateChanged", "pairingConfirmed"]),
+        "{told:?}"
+    );
     assert!(!told.contains(&"pairingEnded"), "{told:?}");
     assert_eq!(stage.bridge.devices()[0].display_name, "Phone");
     assert!(!stage.bridge.status().pairing_in_progress);

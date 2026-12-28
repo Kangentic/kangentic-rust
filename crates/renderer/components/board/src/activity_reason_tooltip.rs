@@ -31,7 +31,9 @@ impl Glyph {
             ActivityReason::Tool { .. } => (Self::Icon(WRENCH), "text-blue-400"),
             ActivityReason::Subagent { .. } => (Self::Icon(ORBIT), "text-purple-400"),
             ActivityReason::BackgroundShell { .. } => (Self::Icon(TERMINAL), "text-active"),
-            ActivityReason::TurnActive => (Self::Mark(ActivityMarkName::AgentWorking), "text-active"),
+            ActivityReason::TurnActive => {
+                (Self::Mark(ActivityMarkName::AgentWorking), "text-active")
+            }
         }
     }
 

@@ -3,14 +3,18 @@
 use futures_util::future::BoxFuture;
 pub use kangentic_boards_shared::shared::unclassified_defect::PrLookupCaller;
 use kangentic_shared_types::{
-    Number, PRCheck, PRChecks, PRCreateBlock, PRHead, PRMergeReadiness, PRState, UNNAMED_FORK_REPOSITORY,
+    Number, PRCheck, PRChecks, PRCreateBlock, PRHead, PRMergeReadiness, PRState,
+    UNNAMED_FORK_REPOSITORY,
 };
 
 use super::errors::PrError;
 
 /// `forkRepositoryOf`: the fork a pull request comes from, or `None` when it comes from no fork.
 #[must_use]
-pub fn fork_repository_of(is_cross_repository: Option<bool>, named: Option<&str>) -> Option<String> {
+pub fn fork_repository_of(
+    is_cross_repository: Option<bool>,
+    named: Option<&str>,
+) -> Option<String> {
     is_cross_repository.unwrap_or(false).then(|| {
         named
             .filter(|named| !named.is_empty())
@@ -203,7 +207,10 @@ pub trait PrConnector: Send + Sync {
     }
 
     /// The server the user has to sign in to before this pull request can be read.
-    fn sign_in_missing_for<'call>(&'call self, _pr_url: &'call str) -> Supported<'call, Option<String>> {
+    fn sign_in_missing_for<'call>(
+        &'call self,
+        _pr_url: &'call str,
+    ) -> Supported<'call, Option<String>> {
         None
     }
 }
@@ -214,7 +221,8 @@ mod tests {
 
     #[test]
     fn names_a_fork_like_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "fork-repository-of") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "fork-repository-of")
+        {
             let named: Option<String> = case.argument(1);
             case.assert_returns(&fork_repository_of(case.argument(0), named.as_deref()));
         }

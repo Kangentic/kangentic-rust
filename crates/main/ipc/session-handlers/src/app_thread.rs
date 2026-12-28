@@ -131,6 +131,8 @@ impl<App> fmt::Debug for AppThread<App> {
 
 impl<App> fmt::Debug for AppThreadJobs<App> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppThreadJobs").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppThreadJobs")
+            .finish_non_exhaustive()
     }
 }

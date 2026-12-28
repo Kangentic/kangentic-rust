@@ -95,7 +95,9 @@ pub struct UmamiContext {
 #[must_use]
 pub fn resolve_umami_url(override_url: Option<&str>) -> String {
     let url = override_url.map(js::trim).filter(|url| !url.is_empty());
-    url.unwrap_or(UMAMI_DEFAULT_URL).trim_end_matches('/').to_owned()
+    url.unwrap_or(UMAMI_DEFAULT_URL)
+        .trim_end_matches('/')
+        .to_owned()
 }
 
 /// A browser's name for this computer, which the server reads the system from.
@@ -177,7 +179,11 @@ impl UmamiClient {
     }
 
     #[must_use]
-    pub fn with_queue_limit(send: SendUmamiBody, clock: Arc<dyn Clock>, queue_limit: usize) -> Self {
+    pub fn with_queue_limit(
+        send: SendUmamiBody,
+        clock: Arc<dyn Clock>,
+        queue_limit: usize,
+    ) -> Self {
         Self {
             send,
             clock,
@@ -206,7 +212,9 @@ impl UmamiClient {
 
     /// Runs under the lock, so two events cannot swap places or both bring the hour's page view.
     fn send_event(&self, state: &mut ClientState, name: &str, props: Option<&UmamiProps>) {
-        let Some(context) = &state.context else { return };
+        let Some(context) = &state.context else {
+            return;
+        };
         let moment = self.clock.now();
         if needs_page_view(state.last_page_view_hour.as_deref(), moment) {
             state.last_page_view_hour = Some(hour_key(moment));

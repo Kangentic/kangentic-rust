@@ -88,7 +88,12 @@ impl TurnReader {
         })
     }
 
-    async fn ask(&self, question: Question, query: TurnQuery, timeout_ms: f64) -> Result<Asked, CallError> {
+    async fn ask(
+        &self,
+        question: Question,
+        query: TurnQuery,
+        timeout_ms: f64,
+    ) -> Result<Asked, CallError> {
         match question {
             Question::Reply => {
                 let reply = self.transcripts.final_reply(query, timeout_ms).await?;
@@ -115,7 +120,9 @@ impl TurnReader {
             };
             SessionRepository::new(&connection, &*self.stamps).find_by_any_id(&turn.session_id)?
         };
-        let Some(record) = record else { return Ok(None) };
+        let Some(record) = record else {
+            return Ok(None);
+        };
         let conversation = record
             .agent_session_id
             .as_ref()
@@ -156,7 +163,9 @@ impl TurnReader {
             Ok(_) => Err(UnreadableReply),
             Err(error) => {
                 let short_id = short(&turn.session_id);
-                tracing::warn!("[automations] Could not read the agent's reply for {short_id}: {error}");
+                tracing::warn!(
+                    "[automations] Could not read the agent's reply for {short_id}: {error}"
+                );
                 Err(UnreadableReply)
             }
         }
@@ -186,7 +195,9 @@ impl TurnReader {
             Ok(_) => UserMessageRead::Unreadable,
             Err(error) => {
                 let short_id = short(&turn.session_id);
-                tracing::warn!("[automations] Could not read the user's messages for {short_id}: {error}");
+                tracing::warn!(
+                    "[automations] Could not read the user's messages for {short_id}: {error}"
+                );
                 UserMessageRead::Unreadable
             }
         }

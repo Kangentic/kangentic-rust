@@ -49,7 +49,9 @@ fn matching<'a, T>(
     selector: &str,
 ) -> Option<&'a T> {
     let selector = trim(selector);
-    let by_id = profiles.iter().find(|profile| id_and_name(profile).0 == selector);
+    let by_id = profiles
+        .iter()
+        .find(|profile| id_and_name(profile).0 == selector);
     by_id.or_else(|| {
         let name = selector.to_lowercase();
         profiles
@@ -65,7 +67,10 @@ pub fn find_profile<'a>(profiles: &'a [BoardProfile], selector: &str) -> Option<
 }
 
 fn text<'a>(profile: &'a Values, name: &str) -> &'a str {
-    profile.get(name).and_then(Value::as_str).unwrap_or_default()
+    profile
+        .get(name)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
 }
 
 fn find<'a>(profiles: &'a [Values], selector: &str) -> Option<&'a Values> {
@@ -77,7 +82,10 @@ fn find<'a>(profiles: &'a [Values], selector: &str) -> Option<&'a Values> {
 }
 
 fn names_of(profiles: &[Values], when_none: &str) -> String {
-    let names: Vec<&str> = profiles.iter().map(|profile| text(profile, "name")).collect();
+    let names: Vec<&str> = profiles
+        .iter()
+        .map(|profile| text(profile, "name"))
+        .collect();
     let names = names.join(", ");
     if names.is_empty() {
         when_none.to_owned()
@@ -151,7 +159,9 @@ fn translate_columns_to_ids(raw_columns: &Values, context: &CommandContext) -> R
                 && !value.is_null()
                 && let Err(error) = parse_enum_param(Some(value), words, field)
             {
-                return decline(format!("Column \"{column_name}\": {error} Nothing was saved."));
+                return decline(format!(
+                    "Column \"{column_name}\": {error} Nothing was saved."
+                ));
             }
             entry.insert(field.to_owned(), value.clone());
         }
@@ -214,7 +224,10 @@ fn name_taken<T>(name: &str) -> Result<T> {
 }
 
 /// `create_board_profile`
-pub(crate) fn create_board_profile(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn create_board_profile(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let name = selector_of(params, "name");
     if name.is_empty() {
         return decline("Profile name is required.");
@@ -263,7 +276,10 @@ fn target_of(params: Params<'_>, context: &CommandContext) -> Result<(Vec<Values
 }
 
 /// `update_board_profile`
-pub(crate) fn update_board_profile(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn update_board_profile(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let (mut profiles, target) = target_of(params, context)?;
     let id = text(&target, "id");
     let new_name = match params.value("name") {
@@ -315,7 +331,10 @@ pub(crate) fn update_board_profile(params: Params<'_>, context: &CommandContext)
 }
 
 /// `delete_board_profile`
-pub(crate) fn delete_board_profile(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn delete_board_profile(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let (mut profiles, target) = target_of(params, context)?;
     let (id, name) = (text(&target, "id"), text(&target, "name"));
     profiles.retain(|profile| text(profile, "id") != id);

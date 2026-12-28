@@ -12,7 +12,9 @@ use indexmap::IndexMap;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::{Clock, Connection};
 use kangentic_remote_link::error::RemoteError;
-use kangentic_remote_link::helper::helper_server::{CoreEvents, HelperOutside, HelperServerOptions, PtyCore};
+use kangentic_remote_link::helper::helper_server::{
+    CoreEvents, HelperOutside, HelperServerOptions, PtyCore,
+};
 use kangentic_remote_link::helper::host_files::HostFiles;
 use kangentic_remote_link::helper::host_program::{
     EndSignal, HostExit, HostProgram, HostSocket, HostSystem, PanicRecord,
@@ -128,12 +130,12 @@ impl HostSystem for FakeSystem {
     }
 
     fn connect(&self, name: &str) -> Later<Result<Box<dyn HostSocket>, RemoteError>> {
-        let found =
-            self.called("connect", name)
-                .and_then(|()| match self.dials.lock().unwrap().pop_front() {
-                    Some(found) => found.map(|socket| Box::new(socket) as Box<dyn HostSocket>),
-                    None => Err(failure("ENOENT", "connect ENOENT s")),
-                });
+        let found = self.called("connect", name).and_then(|()| {
+            match self.dials.lock().unwrap().pop_front() {
+                Some(found) => found.map(|socket| Box::new(socket) as Box<dyn HostSocket>),
+                None => Err(failure("ENOENT", "connect ENOENT s")),
+            }
+        });
         Box::pin(async move { found })
     }
 
@@ -272,7 +274,11 @@ async fn a_daemon_serves_its_folder_until_it_retires() {
     assert_eq!(link.state(), RemoteLinkState::Connected);
     let info = link.request_helper(HelperMethod::ProgramInfo, json!({}), None);
     assert_eq!(info.await.unwrap().unwrap()["version"], "2.0.0");
-    let retire = link.request_helper(HelperMethod::RetireIfIdle, json!({ "daemonPid": 4242 }), None);
+    let retire = link.request_helper(
+        HelperMethod::RetireIfIdle,
+        json!({ "daemonPid": 4242 }),
+        None,
+    );
     retire.await.unwrap();
     assert_eq!(running.await.unwrap(), silent(0));
     let end = system.last_exit().unwrap();
@@ -357,7 +363,10 @@ async fn a_daemon_writes_down_why_it_ends() {
 
     let record = system.panic_record.lock().unwrap().take().unwrap();
     record("a panic\n   at its place");
-    assert_eq!(system.last_exit().unwrap()["detail"], "a panic\n   at its place");
+    assert_eq!(
+        system.last_exit().unwrap()["detail"],
+        "a panic\n   at its place"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -406,9 +415,10 @@ async fn a_relay_gives_up_on_a_daemon_that_never_listens() {
     let (system, _signal) = FakeSystem::new();
     let relay = program(&system, &["relay"]);
     let before = Instant::now();
-    let ended = relay.run(tokio::io::empty(), tokio::io::sink(), no_daemon).await;
-    let complaint =
-        "the Kangentic helper did not start within 8 s (see /home/dev/.kangentic/host/run/daemon.log)";
+    let ended = relay
+        .run(tokio::io::empty(), tokio::io::sink(), no_daemon)
+        .await;
+    let complaint = "the Kangentic helper did not start within 8 s (see /home/dev/.kangentic/host/run/daemon.log)";
     assert_eq!(
         ended,
         HostExit {
@@ -427,7 +437,9 @@ async fn a_relay_gives_up_on_a_daemon_that_never_listens() {
     let (system, _signal) = FakeSystem::new();
     system.fail("connect", failure("EACCES", "connect EACCES s"));
     let relay = program(&system, &["relay"]);
-    let ended = relay.run(tokio::io::empty(), tokio::io::sink(), no_daemon).await;
+    let ended = relay
+        .run(tokio::io::empty(), tokio::io::sink(), no_daemon)
+        .await;
     assert_eq!(ended.complaint.as_deref(), Some("connect EACCES s"));
     assert_eq!(system.calls().len(), 3, "no other error starts a daemon");
 }

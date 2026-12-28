@@ -6,11 +6,13 @@ use std::rc::Rc;
 use futures_util::future::{LocalBoxFuture, join_all};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_db_repositories::{
-    AppliedSettings, AutomationRunRepository, SessionRepository, SwimlaneRepository, TaskMoveRepository,
-    TaskRepository,
+    AppliedSettings, AutomationRunRepository, SessionRepository, SwimlaneRepository,
+    TaskMoveRepository, TaskRepository,
 };
 use kangentic_remote_hosts::record_host::host_of_record;
-use kangentic_shared_types::{SessionRecordStatus, StartBlockedReason, Swimlane, Task, TaskUpdateInput};
+use kangentic_shared_types::{
+    SessionRecordStatus, StartBlockedReason, Swimlane, Task, TaskUpdateInput,
+};
 use kangentic_transition_engine::column_capacity::order_by_column_line;
 use kangentic_transition_engine::column_strategy::{apply_profile_to_lane, find_task_profile};
 use kangentic_transition_engine::session_isolation::resolve_isolated_swimlane_id;
@@ -92,7 +94,10 @@ pub async fn auto_spawn_tasks(
     if parts.app.is_shutting_down() {
         return Ok(());
     }
-    if options.lost_scope.is_some_and(|scope| scope.task_ids.is_empty()) {
+    if options
+        .lost_scope
+        .is_some_and(|scope| scope.task_ids.is_empty())
+    {
         return Ok(());
     }
     let pass = Pass {
@@ -101,7 +106,13 @@ pub async fn auto_spawn_tasks(
         lost_scope: options.lost_scope,
     };
     let clock = &*parts.clock;
-    let timer = StartupTimer::start(clock, parts.is_packaged, "autoSpawnTasks", &project.id, "spawned");
+    let timer = StartupTimer::start(
+        clock,
+        parts.is_packaged,
+        "autoSpawnTasks",
+        &project.id,
+        "spawned",
+    );
     let Some(found) = pass.look(options.start_first_agent.is_some())? else {
         timer.done(clock, 0);
         return Ok(());
@@ -133,10 +144,9 @@ impl Pass<'_> {
     fn has_session(&self, task_id: &str) -> bool {
         let sessions = &self.parts.sessions;
         match self.lost_scope {
-            Some(scope) => sessions
-                .sessions()
-                .iter()
-                .any(|session| session.task_id == task_id && !scope.lost_session_ids.contains(&session.id)),
+            Some(scope) => sessions.sessions().iter().any(|session| {
+                session.task_id == task_id && !scope.lost_session_ids.contains(&session.id)
+            }),
             None => sessions.has_session_for_task(task_id),
         }
     }
@@ -144,13 +154,15 @@ impl Pass<'_> {
     /// `None` when no column runs an agent.
     fn look(&self, starts_first_agents: bool) -> Result<Option<Found>, StartupError> {
         let rows = &self.parts.rows;
-        let lanes = rows.read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list())?;
+        let lanes =
+            rows.read(|connection, stamps| SwimlaneRepository::new(connection, stamps).list())?;
         let some_profile_enables = |lane: &Swimlane| {
-            let entry = |columns: &indexmap::IndexMap<_, kangentic_shared_types::BoardProfileEntry>| {
-                columns
-                    .get(&lane.id)
-                    .is_some_and(|entry| entry.auto_spawn == Some(true))
-            };
+            let entry =
+                |columns: &indexmap::IndexMap<_, kangentic_shared_types::BoardProfileEntry>| {
+                    columns
+                        .get(&lane.id)
+                        .is_some_and(|entry| entry.auto_spawn == Some(true))
+                };
             self.project
                 .profiles
                 .iter()
@@ -169,8 +181,9 @@ impl Pass<'_> {
             first_agents: Vec::new(),
         };
         for lane in scanned {
-            let tasks =
-                rows.read(|connection, stamps| TaskRepository::new(connection, stamps).list(Some(&lane.id)))?;
+            let tasks = rows.read(|connection, stamps| {
+                TaskRepository::new(connection, stamps).list(Some(&lane.id))
+            })?;
             for task in tasks {
                 self.look_at(&lanes, lane, task, starts_first_agents, &mut found);
             }
@@ -193,7 +206,11 @@ impl Pass<'_> {
         {
             return;
         }
-        let profile = find_task_profile(&self.project.profiles, task.profile_id.as_deref(), Some(&task.id));
+        let profile = find_task_profile(
+            &self.project.profiles,
+            task.profile_id.as_deref(),
+            Some(&task.id),
+        );
         let task_lane = apply_profile_to_lane(Some(lane), profile, Some(lanes));
         let task_lane = task_lane.map_or_else(|| lane.clone(), std::borrow::Cow::into_owned);
         if !task_lane.auto_spawn {
@@ -234,7 +251,12 @@ impl Pass<'_> {
         }
     }
 
-    fn wants(&self, task: &Task, lane: &Swimlane, starts_first_agents: bool) -> Result<Wants, StartupError> {
+    fn wants(
+        &self,
+        task: &Task,
+        lane: &Swimlane,
+        starts_first_agents: bool,
+    ) -> Result<Wants, StartupError> {
         let task_id = &task.id;
         let rows = &self.parts.rows;
         let latest = rows.sessions(|sessions| sessions.get_latest_for_task(task_id))?;
@@ -297,7 +319,10 @@ impl Pass<'_> {
         Ok(())
     }
 
-    async fn prepare_all(&self, candidates: Vec<Candidate>) -> Result<Vec<SpawnInput>, StartupError> {
+    async fn prepare_all(
+        &self,
+        candidates: Vec<Candidate>,
+    ) -> Result<Vec<SpawnInput>, StartupError> {
         let parts = self.parts;
         let shell = parts.sessions.shell().await?;
         let config = parts.settings.effective(&self.project.path)?;
@@ -314,16 +339,22 @@ impl Pass<'_> {
                 self.placeholder(&task.id, folder_of(&task, &self.project.path), None)?;
                 continue;
             }
-            let prepared = self.prepare(&lane, &mut task, &shell, &config, &recap).await;
+            let prepared = self
+                .prepare(&lane, &mut task, &shell, &config, &recap)
+                .await;
             match prepared {
                 Ok(None) => {}
                 Ok(Some(prepared)) => inputs.push(SpawnInput {
-                    isolated_swimlane_id: resolve_isolated_swimlane_id(Some(&lane)).map(str::to_owned),
+                    isolated_swimlane_id: resolve_isolated_swimlane_id(Some(&lane))
+                        .map(str::to_owned),
                     prepared: *prepared,
                     task,
                 }),
                 Err(error) => {
-                    tracing::error!("[AUTO_SPAWN] Preparation failed for task {}: {error}", task.id);
+                    tracing::error!(
+                        "[AUTO_SPAWN] Preparation failed for task {}: {error}",
+                        task.id
+                    );
                     self.report(PreflightCause::Prepare, &error);
                 }
             }
@@ -366,7 +397,10 @@ impl Pass<'_> {
             cwd.clone_from(&project.path);
         }
         if !parts.exists(&cwd) {
-            tracing::info!("[AUTO_SPAWN] CWD {cwd} missing -- skipping task {}", task.id);
+            tracing::info!(
+                "[AUTO_SPAWN] CWD {cwd} missing -- skipping task {}",
+                task.id
+            );
             return Ok(None);
         }
         if parts.worktrees.is_taken(&cwd, task).await? {
@@ -416,10 +450,9 @@ impl Pass<'_> {
 
     /// Whether the task still is as it was when it was looked at, and nobody else starts its agent.
     fn is_unchanged(&self, task: &Task, cwd: &str) -> Result<bool, StartupError> {
-        let current = self
-            .parts
-            .rows
-            .read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(&task.id))?;
+        let current = self.parts.rows.read(|connection, stamps| {
+            TaskRepository::new(connection, stamps).get_by_id(&task.id)
+        })?;
         let is_same = current.is_some_and(|current| {
             current.swimlane_id == task.swimlane_id
                 && current.session_id == task.session_id
@@ -444,11 +477,11 @@ impl Pass<'_> {
     /// Answers how many started.
     async fn spawn_all(&self, inputs: Vec<SpawnInput>) -> Result<usize, StartupError> {
         let inputs: Vec<Rc<SpawnInput>> = inputs.into_iter().map(Rc::new).collect();
-        let capped = self
-            .parts
-            .rows
-            .read(|connection, stamps| TaskRepository::new(connection, stamps).list_capped_column_tasks())?;
-        let in_line = order_by_column_line(inputs.clone(), &capped, |input| &input.task.id, |_| false);
+        let capped = self.parts.rows.read(|connection, stamps| {
+            TaskRepository::new(connection, stamps).list_capped_column_tasks()
+        })?;
+        let in_line =
+            order_by_column_line(inputs.clone(), &capped, |input| &input.task.id, |_| false);
         let results = join_all(in_line.iter().map(|input| self.spawn(input))).await;
         let mut spawned = 0;
         // Kept from the original: the results are in the order of the line, and the inputs are not. When the line changed
@@ -462,7 +495,10 @@ impl Pass<'_> {
                     input.task.id
                 ),
                 Err(error) => {
-                    tracing::error!("[AUTO_SPAWN] Spawn failed for task {}: {error}", input.task.id);
+                    tracing::error!(
+                        "[AUTO_SPAWN] Spawn failed for task {}: {error}",
+                        input.task.id
+                    );
                     self.parts.app.report_preflight_failure(PreflightFailure {
                         cause: PreflightCause::Spawn,
                         error: Some(error.caught()),
@@ -485,7 +521,9 @@ impl Pass<'_> {
                 return Err(error);
             }
         };
-        if !is_unchanged || !self.parts.exists(&input.prepared.cwd) || self.is_taken_meanwhile(&input.task.id)
+        if !is_unchanged
+            || !self.parts.exists(&input.prepared.cwd)
+            || self.is_taken_meanwhile(&input.task.id)
         {
             tracing::info!(
                 "[AUTO_SPAWN] Skipped task {}: it changed while its spawn was prepared",
@@ -539,7 +577,10 @@ impl Pass<'_> {
             match self.start_first_agent(task, swimlane_id, start).await {
                 Ok(()) => handed_off += 1,
                 Err(error) => {
-                    tracing::error!("[AUTO_SPAWN] First agent failed for task {}: {error}", task.id);
+                    tracing::error!(
+                        "[AUTO_SPAWN] First agent failed for task {}: {error}",
+                        task.id
+                    );
                     self.report(PreflightCause::FirstAgent, &error);
                 }
             }

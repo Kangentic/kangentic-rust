@@ -164,15 +164,18 @@ impl JsonFiles {
     ) -> Result<(), DiskError> {
         if options.create_folder {
             let folder = path.parent().unwrap_or(path);
-            self.disk.create_folder(folder).map_err(|source| DiskError {
-                syscall: Syscall::Mkdir,
-                path: folder.to_path_buf(),
-                target: None,
-                source,
-            })?;
+            self.disk
+                .create_folder(folder)
+                .map_err(|source| DiskError {
+                    syscall: Syscall::Mkdir,
+                    path: folder.to_path_buf(),
+                    target: None,
+                    source,
+                })?;
         }
         let content = format!("{}\n", stringify_pretty(value));
-        self.disk.write(temporary, content.as_bytes(), options.mode)?;
+        self.disk
+            .write(temporary, content.as_bytes(), options.mode)?;
         let mut delays = RENAME_RETRY_DELAYS.into_iter();
         loop {
             let Err(source) = self.disk.rename(temporary, path) else {
@@ -309,8 +312,11 @@ mod tests {
 
     impl Rig {
         fn write(&self) -> bool {
-            self.files
-                .write_json(Path::new("/data/state.json"), &json!({ "a": 1 }), "test-state")
+            self.files.write_json(
+                Path::new("/data/state.json"),
+                &json!({ "a": 1 }),
+                "test-state",
+            )
         }
 
         fn reported(&self) -> Vec<String> {
@@ -430,8 +436,14 @@ mod tests {
 
         assert!(files.write_json(&path, &json!({ "a": [] }), "test-state"));
         assert!(files.write(&path, &json!({ "a": 2 }), "test-state", private));
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{\n  \"a\": 2\n}\n");
-        assert_eq!(std::fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "{\n  \"a\": 2\n}\n"
+        );
+        assert_eq!(
+            std::fs::read_dir(path.parent().unwrap()).unwrap().count(),
+            1
+        );
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;

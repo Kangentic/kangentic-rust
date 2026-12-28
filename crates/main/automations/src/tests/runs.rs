@@ -11,8 +11,8 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::local_time::InvalidTime;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ChildStdio, CliStopMode, ExitStatus, NodeError, Processes, Signal,
-    SignalError, SignalTarget, SpawnOptions,
+    Child, ChildEvent, ChildHandle, ChildStdio, CliStopMode, ExitStatus, NodeError, Processes,
+    Signal, SignalError, SignalTarget, SpawnOptions,
 };
 use kangentic_agent_common::shared::abort_utils::{AbortError, is_abort_error};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -25,8 +25,8 @@ use kangentic_remote_hosts::host_script::{HostScriptResult, HostScriptRun};
 use kangentic_remote_link::protocol::messages::HostCommandResult;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_shared_types::{
-    AutomationConfig, AutomationRunFailure, AutomationRunFailureStatus, AutomationTrigger, AutomationType,
-    ColumnAutomation, NotificationInput, StopScriptFailedEvent, Swimlane, Task,
+    AutomationConfig, AutomationRunFailure, AutomationRunFailureStatus, AutomationTrigger,
+    AutomationType, ColumnAutomation, NotificationInput, StopScriptFailedEvent, Swimlane, Task,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::{Database, Databases};
@@ -38,10 +38,12 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::bench::{Answer, Bench, Values, hold, replay};
 use super::{TestStamps, cases};
-use crate::adapters::{RunScriptAdapter, WebhookAdapter, WebhookRequest, WebhookResponse, Webhooks};
+use crate::adapters::{
+    RunScriptAdapter, WebhookAdapter, WebhookRequest, WebhookResponse, Webhooks,
+};
 use crate::app::{
-    AutomationNotices, ErrorFacts, Failure, FixedTags, InjectionReport, PasteErrors, Reports, StoppedTasks,
-    TaskStop,
+    AutomationNotices, ErrorFacts, Failure, FixedTags, InjectionReport, PasteErrors, Reports,
+    StoppedTasks, TaskStop,
 };
 use crate::*;
 
@@ -193,7 +195,8 @@ impl Parts {
                     Some("permanent") => AutomationError::Permanent(message).into(),
                     Some("timeout") => AutomationError::Timeout(message).into(),
                     Some("paste") => {
-                        let detail = "The message was pasted, but the agent showed no sign of taking it.";
+                        let detail =
+                            "The message was pasted, but the agent showed no sign of taking it.";
                         PasteFailure {
                             message,
                             detail: Some(detail.to_owned()),
@@ -246,7 +249,14 @@ impl Reports for Parts {
                 .collect()
         };
         let (name, message) = (name_of(error), error.to_string());
-        let event = json!(["report", source, name, message, object(tags), object(detail_tags)]);
+        let event = json!([
+            "report",
+            source,
+            name,
+            message,
+            object(tags),
+            object(detail_tags)
+        ]);
         self.bench.log(event);
     }
 }
@@ -272,7 +282,10 @@ impl PasteErrors for Parts {
 }
 
 impl Webhooks for Parts {
-    fn send(&self, request: WebhookRequest) -> LocalBoxFuture<'static, Result<WebhookResponse, Failure>> {
+    fn send(
+        &self,
+        request: WebhookRequest,
+    ) -> LocalBoxFuture<'static, Result<WebhookResponse, Failure>> {
         let headers: Map<String, Value> = request
             .headers
             .into_iter()
@@ -385,7 +398,11 @@ impl Processes for NoProcesses {
         let SignalTarget::Group(pid) = target else {
             panic!("one process of {target:?}");
         };
-        host_log(json!(["signal", -i64::from(pid), signal.map(Signal::as_str)]));
+        host_log(json!([
+            "signal",
+            -i64::from(pid),
+            signal.map(Signal::as_str)
+        ]));
         Ok(())
     }
 }
@@ -396,8 +413,13 @@ fn fake_host(script: Arc<Mutex<Option<Script>>>, platform: Platform) -> OffMain 
     let off_main = OffMain::new(Arc::new(NoProcesses), platform, None);
     off_main.set_cli_spawner(Some(Arc::new(move |command, args, options| {
         // The app that runs these tests may have set some of its own.
-        let is_ours = |name: &str| name.starts_with("KANGENTIC_") && std::env::var_os(name).is_none();
-        let env: IndexMap<_, _> = options.env.iter().filter(|(name, _)| is_ours(name)).collect();
+        let is_ours =
+            |name: &str| name.starts_with("KANGENTIC_") && std::env::var_os(name).is_none();
+        let env: IndexMap<_, _> = options
+            .env
+            .iter()
+            .filter(|(name, _)| is_ours(name))
+            .collect();
         let mut said = json!({
             "cwd": options.cwd,
             "env": env,
@@ -421,10 +443,14 @@ fn fake_host(script: Arc<Mutex<Option<Script>>>, platform: Platform) -> OffMain 
     off_main
 }
 
-const TASK: &str = "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at)
+const TASK: &str =
+    "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at)
     VALUES ('task', 'T', 1, '00000000-0000-4000-8000-000000000001', 0, 't', 't')";
 
-pub(super) fn database(stamps: &dyn kangentic_database::Stamps, statements: &[String]) -> Rc<Connection> {
+pub(super) fn database(
+    stamps: &dyn kangentic_database::Stamps,
+    statements: &[String],
+) -> Rc<Connection> {
     let connection = project_in_memory(stamps).unwrap();
     connection.execute_batch(TASK).unwrap();
     for statement in statements {
@@ -457,7 +483,9 @@ pub(super) fn query(connection: &Connection, sql: &str) -> Value {
             };
             (name.clone(), value)
         };
-        Ok(Value::Object(names.iter().enumerate().map(member).collect()))
+        Ok(Value::Object(
+            names.iter().enumerate().map(member).collect(),
+        ))
     });
     rows.unwrap().map(Result::unwrap).collect()
 }
@@ -648,7 +676,9 @@ impl App {
                 Rc::new(move |prompt: Option<PendingPrompt>| {
                     let answer = starts.ask("start", [json!(prompt)], None);
                     Box::pin(async move {
-                        let withheld = answer.await?["withholdMessages"].as_str().map(str::to_owned);
+                        let withheld = answer.await?["withholdMessages"]
+                            .as_str()
+                            .map(str::to_owned);
                         Ok(AgentStartReport {
                             withhold_messages: withheld,
                         })
@@ -661,7 +691,8 @@ impl App {
             agent_paused: group.paused,
             agent_ending_reason: group.ending,
             condition_answers: group.answers,
-            check_conditions: has("check").then(|| checker(checks, |row| json!([row.id, row.condition]))),
+            check_conditions: has("check")
+                .then(|| checker(checks, |row| json!([row.id, row.condition]))),
             join_condition: group.join.map(|row| JoinedCondition {
                 row,
                 on_answer: Rc::new(move |answer| joins.bench.log(json!(["joined", answer]))),
@@ -705,7 +736,8 @@ impl App {
                     Ok(())
                 });
                 let bench = self.parts.bench.clone();
-                let heard: OnOutcome = Box::new(move |report| bench.log(json!(["heard", report.outcome])));
+                let heard: OnOutcome =
+                    Box::new(move |report| bench.log(json!(["heard", report.outcome])));
                 sent_runs.revising(with_runs, values.get(0), heard)(&report_of(&values.get(1)));
             }
             "rows" => {
@@ -745,7 +777,11 @@ pub(super) fn whole(value: f64) -> Value {
 fn checker(parts: Parts, shown: fn(&ColumnAutomation) -> Value) -> CheckConditions {
     Rc::new(move |rows, limits| {
         let rows: Value = rows.iter().map(shown).collect();
-        let answer = parts.ask("check", [rows, whole(limits.timeout_ms.unwrap())], limits.signal);
+        let answer = parts.ask(
+            "check",
+            [rows, whole(limits.timeout_ms.unwrap())],
+            limits.signal,
+        );
         Box::pin(async move {
             let answer = answer.await?;
             Ok(if answer["ok"] == json!(true) {
@@ -771,7 +807,8 @@ fn a_run_is_put_right_when_its_message_never_arrived() {
     for case in cases("sent-run-revision") {
         let revision = sent_run_revision(&report_of(&case.argument(0)));
         case.assert_returns(
-            &revision.map(|revision| json!({ "status": revision.status, "detail": revision.detail })),
+            &revision
+                .map(|revision| json!({ "status": revision.status, "detail": revision.detail })),
         );
     }
 }
@@ -909,7 +946,10 @@ fn a_task_is_marked_as_stopped_for_as_long() {
         let stamps = Rc::new(TestStamps::default());
         let marks = Rc::new(Marks::default());
         let stopped = StoppedMarks {
-            databases: Rc::new(OneDatabase(database(&*stamps, &case.argument::<Vec<String>>(0)))),
+            databases: Rc::new(OneDatabase(database(
+                &*stamps,
+                &case.argument::<Vec<String>>(0),
+            ))),
             stamps,
             tasks: marks.clone(),
         };
@@ -1054,7 +1094,10 @@ fn only_a_defect_is_reported_and_without_its_text() {
         reports.report(
             "automation_runner",
             &**error,
-            &[("automation_type", "webhook"), ("automation_trigger", "enter")],
+            &[
+                ("automation_type", "webhook"),
+                ("automation_trigger", "enter"),
+            ],
             &[("attempts", "1")],
         );
     }

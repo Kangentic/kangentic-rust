@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_browser_cdp::{
-    CaptureEmulation, CaptureExceedsSurfaceError, CaptureHoldDiagnostics, CaptureHoldOutcome, DriveTier,
-    DriverError, HostGapMark, ScreenshotNotCompositedError,
+    CaptureEmulation, CaptureExceedsSurfaceError, CaptureHoldDiagnostics, CaptureHoldOutcome,
+    DriveTier, DriverError, HostGapMark, ScreenshotNotCompositedError,
 };
 use kangentic_shared_types::BrowserPaneVisibility;
 use serde::Serialize;
@@ -86,7 +86,10 @@ impl DriveFailures {
         if entry.kind == BrowserSurfaceKind::Lane {
             return "lane";
         }
-        let project = entry.project_id.as_deref().filter(|project| !project.is_empty());
+        let project = entry
+            .project_id
+            .as_deref()
+            .filter(|project| !project.is_empty());
         let is_popped_out = project.is_some_and(|project| {
             let owner = PopOutOwner {
                 project_id: project.to_owned(),
@@ -106,7 +109,9 @@ impl DriveFailures {
     fn count_unavailable(&self, shape: &'static str, surface: &'static str) {
         if lock(&self.counted).insert((shape, surface)) {
             let props = [("shape", shape), ("surface", surface)];
-            self.sources.reports.event("browser_capture_unavailable", &props);
+            self.sources
+                .reports
+                .event("browser_capture_unavailable", &props);
         }
     }
 
@@ -133,20 +138,39 @@ impl DriveFailures {
     }
 
     /// `entry` as it was when the call failed.
-    pub fn route(self: &Arc<Self>, error: &BodyError, capability: DriveTier, entry: &BrowserPaneEntry) {
+    pub fn route(
+        self: &Arc<Self>,
+        error: &BodyError,
+        capability: DriveTier,
+        entry: &BrowserPaneEntry,
+    ) {
         let BodyError::Driver(error) = error else {
             return;
         };
         match error {
-            DriverError::ScreenshotNotComposited(error) => self.route_timeout(error, capability, entry),
+            DriverError::ScreenshotNotComposited(error) => {
+                self.route_timeout(error, capability, entry)
+            }
             DriverError::CaptureExceedsSurface(error) => {
                 let (tags, detail_tags) = refusal_tags(error, self.surface(entry));
                 let level = FailureLevel::Warning;
-                self.report("CaptureExceedsSurface", capability, tags, detail_tags, level);
+                self.report(
+                    "CaptureExceedsSurface",
+                    capability,
+                    tags,
+                    detail_tags,
+                    level,
+                );
             }
             DriverError::ObserveTierInput(_) => {
                 let level = FailureLevel::Error;
-                self.report("ObserveTierInputError", capability, Vec::new(), Vec::new(), level);
+                self.report(
+                    "ObserveTierInputError",
+                    capability,
+                    Vec::new(),
+                    Vec::new(),
+                    level,
+                );
             }
             // The page's own failures, and the agent's.
             _ => {}
@@ -165,7 +189,8 @@ impl DriveFailures {
             self.count_unavailable("cpu_limited", surface);
             return;
         }
-        let needed_a_frame = error.diagnostics.hold == CaptureHoldOutcome::Armed || surface == "lane";
+        let needed_a_frame =
+            error.diagnostics.hold == CaptureHoldOutcome::Armed || surface == "lane";
         if needed_a_frame && schedule.app_may_be_descheduled() {
             self.count_unavailable("not_scheduled", surface);
             return;
@@ -177,9 +202,13 @@ impl DriveFailures {
             mark: error.host_gap_mark.clone(),
         };
         let gap = schedule.since(&lost.mark);
-        if gap != HostGap::Yes && schedule.can_change(&lost.mark) && schedule.app_may_be_descheduled() {
+        if gap != HostGap::Yes
+            && schedule.can_change(&lost.mark)
+            && schedule.app_may_be_descheduled()
+        {
             let this = Arc::clone(self);
-            self.runtime.spawn(async move { this.wait_for_gap(lost).await });
+            self.runtime
+                .spawn(async move { this.wait_for_gap(lost).await });
         } else {
             self.settle_timeout(lost, gap);
         }
@@ -223,7 +252,10 @@ impl DriveFailures {
             ("host_hold", word(found.host_hold)),
             ("guest_hold", word(found.guest_hold)),
             ("since_wake", since_wake.as_str().to_owned()),
-            ("display_server", self.sources.display_server.as_str().to_owned()),
+            (
+                "display_server",
+                self.sources.display_server.as_str().to_owned(),
+            ),
             ("cpu_speed_limit", word(found.cpu_speed_limit)),
             ("document_commits", word(found.document_commits)),
             ("page_loading", word(found.page_loading)),
@@ -249,7 +281,10 @@ fn refusal_tags(error: &CaptureExceedsSurfaceError, surface: &'static str) -> (T
     let tags = vec![
         ("surface", surface.to_owned()),
         ("target", word(found.target)),
-        ("clipped", if found.clipped { "yes" } else { "no" }.to_owned()),
+        (
+            "clipped",
+            if found.clipped { "yes" } else { "no" }.to_owned(),
+        ),
         ("emulated", is_emulated.to_owned()),
         ("widget_size", word(found.widget_source)),
     ];

@@ -137,7 +137,9 @@ struct TreeRemoval {
 impl TreeRemoval {
     async fn remove(&self, path: &str) -> DiskResult<()> {
         let target = path.to_owned();
-        let looked = self.run(move |disk, _| disk.lstat(&target).map(|_| ())).await;
+        let looked = self
+            .run(move |disk, _| disk.lstat(&target).map(|_| ()))
+            .await;
         match looked {
             Ok(()) => {}
             Err(error) if error.is("ENOENT") => return Ok(()),
@@ -234,7 +236,9 @@ impl TreeRemoval {
 /// `_rimraf`, as far as it goes without the entries of a folder.
 fn try_entry(disk: &dyn WorktreeDisk, platform: Platform, path: &str) -> DiskResult<Step> {
     match disk.lstat(path) {
-        Ok(stat) if stat.kind == EntryKind::Directory => return remove_folder(disk, platform, path, None),
+        Ok(stat) if stat.kind == EntryKind::Directory => {
+            return remove_folder(disk, platform, path, None);
+        }
         Err(error) if error.is("ENOENT") => return Ok(Step::Gone),
         Err(error) if platform.is_windows() && error.is("EPERM") => {
             return clear_read_only(disk, platform, path, error);
@@ -261,7 +265,9 @@ fn clear_read_only(
 ) -> DiskResult<Step> {
     let looked = disk.chmod(path, 0o666).and_then(|()| disk.stat_path(path));
     match looked {
-        Ok(stat) if stat.kind == EntryKind::Directory => remove_folder(disk, platform, path, Some(original)),
+        Ok(stat) if stat.kind == EntryKind::Directory => {
+            remove_folder(disk, platform, path, Some(original))
+        }
         Ok(_) => disk.unlink_path(path).map(|()| Step::Gone),
         Err(error) if error.is("ENOENT") => Ok(Step::Gone),
         Err(_) => Err(original),
@@ -403,7 +409,9 @@ pub(crate) const fn retry_delays() -> &'static [Duration] {
 mod tests {
     use super::*;
     use crate::disk::LinkKind;
-    use crate::test_support::{FaultyDisk, TempFolder, fake_worktrees, fake_worktrees_on, make_link};
+    use crate::test_support::{
+        FaultyDisk, TempFolder, fake_worktrees, fake_worktrees_on, make_link,
+    };
     use kangentic_agent_common::files::Files;
     use std::cell::Cell;
 
@@ -496,10 +504,16 @@ mod tests {
         assert_eq!(code_of(failed), "EBUSY");
         // Two retries of the file, inside each of two retries of its folder, for each of two passes.
         assert_eq!(disk.calls("unlink").len(), 3 * 3 * 2);
-        assert_eq!(started.elapsed(), SECOND + Duration::from_millis(300 * 4 * 2));
+        assert_eq!(
+            started.elapsed(),
+            SECOND + Duration::from_millis(300 * 4 * 2)
+        );
         disk.heal();
         disk.fail_times("unlink", "held.txt", "EBUSY", 1);
-        fake.worktrees.remove_with_retry(&tree, &options).await.unwrap();
+        fake.worktrees
+            .remove_with_retry(&tree, &options)
+            .await
+            .unwrap();
         assert!(!folder.exists("tree"));
         // What does not pass is not tried again by the entry.
         folder.write("tree/held.txt", "a");
@@ -553,7 +567,15 @@ mod tests {
             }
         };
         let signal = CancellationToken::new();
-        let run = || remove_until_deadline("a", &[Duration::ZERO, SECOND], SECOND * 30, pass, Some(&signal));
+        let run = || {
+            remove_until_deadline(
+                "a",
+                &[Duration::ZERO, SECOND],
+                SECOND * 30,
+                pass,
+                Some(&signal),
+            )
+        };
         let started = Instant::now();
         let (result, ()) = tokio::join!(run(), async {
             sleep(Duration::from_millis(1500)).await;
@@ -609,7 +631,9 @@ mod tests {
         for call in ["unlink", "lstat"] {
             let (folder, disk) = tree_with_a_held_file();
             disk.fail_times(call, "held.txt", "EPERM", 1);
-            remove_once(Platform::Windows, &folder, &disk).await.unwrap();
+            remove_once(Platform::Windows, &folder, &disk)
+                .await
+                .unwrap();
             assert_eq!(disk.calls("chmod").len(), 1, "{call}");
             assert!(!folder.exists("tree"));
         }
@@ -626,8 +650,12 @@ mod tests {
         let (folder, disk) = tree_with_a_held_file();
         disk.fail_always("unlink", "held.txt", "EPERM");
         let gone = folder.at("tree/deep/held.txt");
-        disk.on("chmod", "held.txt", move || std::fs::remove_file(gone).unwrap());
-        remove_once(Platform::Windows, &folder, &disk).await.unwrap();
+        disk.on("chmod", "held.txt", move || {
+            std::fs::remove_file(gone).unwrap()
+        });
+        remove_once(Platform::Windows, &folder, &disk)
+            .await
+            .unwrap();
         assert!(!folder.exists("tree"));
     }
 
@@ -635,8 +663,12 @@ mod tests {
     async fn a_folder_that_goes_meanwhile_is_gone_and_a_refused_file_stays() {
         let (folder, disk) = tree_with_a_held_file();
         let gone = folder.at("tree/deep");
-        disk.on("scandir", "deep", move || std::fs::remove_dir_all(gone).unwrap());
-        remove_once(Platform::current(), &folder, &disk).await.unwrap();
+        disk.on("scandir", "deep", move || {
+            std::fs::remove_dir_all(gone).unwrap()
+        });
+        remove_once(Platform::current(), &folder, &disk)
+            .await
+            .unwrap();
         assert!(!folder.exists("tree"));
         // Elsewhere than on Windows the refusal may mean a folder, and here it does not.
         let (folder, disk) = tree_with_a_held_file();

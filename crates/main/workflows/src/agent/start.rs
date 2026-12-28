@@ -20,13 +20,14 @@ use kangentic_shared_domain::workflows::{
 };
 use kangentic_shared_types::{
     ExitSequenceStep, LaunchStartPath, OpeningPromptDelivery, PermissionMode, Secret,
-    SessionIdCreationOutcome, SessionStatus, SpawnSessionInput, Workflow, WorkflowAgentStatus, WorkflowState,
+    SessionIdCreationOutcome, SessionStatus, SpawnSessionInput, Workflow, WorkflowAgentStatus,
+    WorkflowState,
 };
 
 use super::{AgentGrid, ResumedConversation, status};
 use crate::agent_app::{
-    AccountResume, AgentCommand, AgentFacts, AgentMessage, BuiltCommand, HostFileSync, McpConnection,
-    PromptLaunch, SpawnCli,
+    AccountResume, AgentCommand, AgentFacts, AgentMessage, BuiltCommand, HostFileSync,
+    McpConnection, PromptLaunch, SpawnCli,
 };
 use crate::agent_prompt::WorkflowAgentContinueReason;
 use crate::error::{Result, WorkflowError};
@@ -239,7 +240,9 @@ impl Workflows {
             .map_err(|error| WorkflowError::App(Box::new(error)))?;
         let (agent, root) = (plan.agent.as_str(), plan.project_root.as_str());
         *host_files = app.hosts.pull_files(agent, root, plan.target()).await?;
-        app.adapters.ensure_trust(agent, root, plan.target()).await?;
+        app.adapters
+            .ensure_trust(agent, root, plan.target())
+            .await?;
         let shim = app
             .launch_rules
             .shim(&plan.cli.cli_path, &shell, prompt.as_deref())
@@ -332,10 +335,12 @@ impl Workflows {
             }
             let mut grid = request.grid;
             if grid.cols.is_none() || grid.rows.is_none() {
-                let recorded = repository.get_agent_grid(workflow_id)?.map(|grid| AgentGrid {
-                    cols: Some(grid.cols),
-                    rows: Some(grid.rows),
-                });
+                let recorded = repository
+                    .get_agent_grid(workflow_id)?
+                    .map(|grid| AgentGrid {
+                        cols: Some(grid.cols),
+                        rows: Some(grid.rows),
+                    });
                 let known = recorded.or_else(|| self.agent.grid(workflow_id));
                 grid = known
                     .filter(|known| known.cols.is_some() && known.rows.is_some())
@@ -379,7 +384,11 @@ impl Workflows {
                 "The workflow agent works through Kangentic's MCP server, which is off. Turn it on in Settings, MCP Server."
             )));
         };
-        let cli_path = config.agent.cli_paths.get(&agent).and_then(Option::as_deref);
+        let cli_path = config
+            .agent
+            .cli_paths
+            .get(&agent)
+            .and_then(Option::as_deref);
         let cli = app
             .hosts
             .resolve_cli(&project.path, &project_root, &agent, cli_path)
@@ -391,9 +400,9 @@ impl Workflows {
                 agentName = facts.display_name.as_str()
             )));
         };
-        let blocked = app
-            .adapters
-            .mcp_blocked_reason(&agent, &project_root, cli.cli_target.as_ref());
+        let blocked =
+            app.adapters
+                .mcp_blocked_reason(&agent, &project_root, cli.cli_target.as_ref());
         if let Some(reason) = blocked.filter(|reason| !reason.is_empty()) {
             return Err(unavailable(reason));
         }
@@ -401,8 +410,10 @@ impl Workflows {
         Ok(Plan {
             model: choice.model.clone().filter(|_| choice_applies),
             effort: choice.effort.clone().filter(|_| choice_applies),
-            has_browser_automation: resolve_browser_automation_config(config.browser_automation.as_ref())
-                .enabled,
+            has_browser_automation: resolve_browser_automation_config(
+                config.browser_automation.as_ref(),
+            )
+            .enabled,
             database,
             workflow,
             project_root,
@@ -433,7 +444,12 @@ impl Workflows {
         } else if abilities.creates_session_id {
             let adapters = &self.app.adapters;
             let created = adapters
-                .create_session_id(&plan.agent, &plan.cli.cli_path, &plan.project_root, plan.target())
+                .create_session_id(
+                    &plan.agent,
+                    &plan.cli.cli_path,
+                    &plan.project_root,
+                    plan.target(),
+                )
                 .await?;
             conversation.agent_session_id = created.agent_session_id;
             conversation.id_creation = created.session_id_creation;
@@ -516,7 +532,10 @@ impl Workflows {
         let rules = &self.app.launch_rules;
         let options = &mut command.options;
         command.env = adapters.session_env(&plan.agent, options)?;
-        let on_the_line = command.prompt.as_deref().filter(|_| command.typed.is_none());
+        let on_the_line = command
+            .prompt
+            .as_deref()
+            .filter(|_| command.typed.is_none());
         if let Some(prompt) = on_the_line
             && rules.may_be_typed_instead(prompt, options.resume, command.may_be_typed)
             && rules.is_cut_short(BuiltCommand {
@@ -539,10 +558,14 @@ impl Workflows {
         }
         let is_restart = request.continuation.is_some() || request.account_id.is_some();
         if is_restart && self.agent.is_paused_by_user(workflow_id) {
-            return Err(Stop::Answer(Box::new(status(self.agent_session(workflow_id)))));
+            return Err(Stop::Answer(Box::new(status(
+                self.agent_session(workflow_id),
+            ))));
         }
         let mut sessions = self.app.sessions.list();
-        sessions.retain(|session| session.workflow_id.as_ref().and_then(Option::as_ref) == Some(workflow_id));
+        sessions.retain(|session| {
+            session.workflow_id.as_ref().and_then(Option::as_ref) == Some(workflow_id)
+        });
         Ok(sessions.into_iter().map(|session| session.id).collect())
     }
 
@@ -590,7 +613,8 @@ impl Workflows {
             ..
         } = command;
         let exit_sequence = app.adapters.exit_sequence(&plan.agent);
-        let exit_sequence = exit_sequence.unwrap_or_else(|| vec![ExitSequenceStep::Keys("\u{3}".to_owned())]);
+        let exit_sequence =
+            exit_sequence.unwrap_or_else(|| vec![ExitSequenceStep::Keys("\u{3}".to_owned())]);
         let input = SpawnSessionInput {
             id: Some(options.pty_session_id),
             task_id: workflow_id.to_owned(),
@@ -649,7 +673,8 @@ impl Workflows {
             self.agent.activity.borrow_mut().remove(replaced);
             self.agent.resumed.borrow_mut().remove(replaced);
         }
-        self.efforts().record(&session.id, options.effort.as_deref());
+        self.efforts()
+            .record(&session.id, options.effort.as_deref());
         let is_told_nothing = is_resuming && prompt.as_deref().is_none_or(str::is_empty);
         if is_told_nothing || typed.is_some() {
             app.sessions.mark_idle(&session.id);
@@ -696,7 +721,9 @@ impl Workflows {
         self.honor_pause_pressed_during_start(workflow_id, &session.id)
             .await;
         recorded?;
-        Ok(status(Some(app.sessions.get(&session.id).unwrap_or(session))))
+        Ok(status(Some(
+            app.sessions.get(&session.id).unwrap_or(session),
+        )))
     }
 
     fn type_opening_message(&self, workflow_id: &str, session_id: &str, message: String) {
@@ -707,7 +734,9 @@ impl Workflows {
         };
         let workflow = js::first_units(workflow_id, 8).to_owned();
         let on_missed = move |reason: &str| {
-            tracing::warn!("[workflow-agent] The message for workflow {workflow} was not typed in: {reason}");
+            tracing::warn!(
+                "[workflow-agent] The message for workflow {workflow} was not typed in: {reason}"
+            );
         };
         self.app.messages.paste(message, Box::new(on_missed));
     }
@@ -720,7 +749,10 @@ impl Workflows {
         let Some(started) = self.app.sessions.get(session_id) else {
             return;
         };
-        if matches!(started.status, SessionStatus::Suspended | SessionStatus::Exited) {
+        if matches!(
+            started.status,
+            SessionStatus::Suspended | SessionStatus::Exited
+        ) {
             return;
         }
         self.capture_spend(&started);

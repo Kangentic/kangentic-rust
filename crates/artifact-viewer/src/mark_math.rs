@@ -72,7 +72,11 @@ fn on_board(point: &ViewerPoint, board: Size) -> bool {
     x >= 0.0 && y >= 0.0 && x <= board.width && y <= board.height
 }
 
-fn segment_on_board(start: &ViewerPoint, end: &ViewerPoint, board: Size) -> Option<[ViewerPoint; 2]> {
+fn segment_on_board(
+    start: &ViewerPoint,
+    end: &ViewerPoint,
+    board: Size,
+) -> Option<[ViewerPoint; 2]> {
     let (start_x, start_y) = (start.x.get(), start.y.get());
     let delta_x = end.x.get() - start_x;
     let delta_y = end.y.get() - start_y;
@@ -209,7 +213,11 @@ pub fn view_showing(
 }
 
 #[must_use]
-pub fn view_centered_on(view: &ViewerViewState, point: &ViewerPoint, canvas: Size) -> ViewerViewState {
+pub fn view_centered_on(
+    view: &ViewerViewState,
+    point: &ViewerPoint,
+    canvas: Size,
+) -> ViewerViewState {
     let zoom = view.zoom.get();
     view_at(
         canvas.width / 2.0 - point.x.get() * zoom,
@@ -219,7 +227,8 @@ pub fn view_centered_on(view: &ViewerViewState, point: &ViewerPoint, canvas: Siz
 }
 
 fn distance_to_rect(point: &ViewerPoint, rect: &ViewerRect) -> f64 {
-    let outside = |at: f64, start: f64, size: f64| js::max(js::max(start - at, 0.0), at - (start + size));
+    let outside =
+        |at: f64, start: f64, size: f64| js::max(js::max(start - at, 0.0), at - (start + size));
     js::hypot(
         outside(point.x.get(), rect.x.get(), rect.width.get()),
         outside(point.y.get(), rect.y.get(), rect.height.get()),
@@ -256,8 +265,18 @@ pub fn box_board(start: &ViewerPoint, drawn: &ViewerRect, boards: &[ViewerRect])
     let mut most = None;
     let mut most_area = 0.0;
     for (index, rect) in boards.iter().enumerate() {
-        let width = shared(rect.x.get(), rect.width.get(), drawn.x.get(), drawn.width.get());
-        let height = shared(rect.y.get(), rect.height.get(), drawn.y.get(), drawn.height.get());
+        let width = shared(
+            rect.x.get(),
+            rect.width.get(),
+            drawn.x.get(),
+            drawn.width.get(),
+        );
+        let height = shared(
+            rect.y.get(),
+            rect.height.get(),
+            drawn.y.get(),
+            drawn.height.get(),
+        );
         let area = if width > 0.0 && height > 0.0 {
             width * height
         } else {

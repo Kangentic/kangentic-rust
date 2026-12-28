@@ -40,12 +40,17 @@ pub(super) fn clearable(params: Params<'_>, name: &str) -> Result<Option<Option<
     Ok(params.given(name).map(|_| given))
 }
 
-fn texts_of(value: Option<&Value>, refusal: impl FnOnce() -> String) -> Result<Option<Vec<String>>> {
+fn texts_of(
+    value: Option<&Value>,
+    refusal: impl FnOnce() -> String,
+) -> Result<Option<Vec<String>>> {
     let Some(value) = value else {
         return Ok(None);
     };
     let texts = value.as_array().and_then(|entries| {
-        let texts = entries.iter().map(|entry| entry.as_str().map(str::to_owned));
+        let texts = entries
+            .iter()
+            .map(|entry| entry.as_str().map(str::to_owned));
         texts.collect()
     });
     match texts {
@@ -56,7 +61,9 @@ fn texts_of(value: Option<&Value>, refusal: impl FnOnce() -> String) -> Result<O
 
 /// `stringListParam`
 pub(super) fn names_given(params: Params<'_>, name: &str) -> Result<Option<Vec<String>>> {
-    texts_of(params.value(name), || format!("{name} must be a list of names."))
+    texts_of(params.value(name), || {
+        format!("{name} must be a list of names.")
+    })
 }
 
 /// `waitsForParam`
@@ -208,7 +215,10 @@ pub(super) fn plan_approval_of(entry: Params<'_>, label: &str) -> Result<Option<
     };
     match value.as_str().and_then(|text| text.parse().ok()) {
         Some(plan_approval) => Ok(Some(plan_approval)),
-        None => decline(format!("{label}: {}", refusals::plan_approval_value().english())),
+        None => decline(format!(
+            "{label}: {}",
+            refusals::plan_approval_value().english()
+        )),
     }
 }
 
@@ -224,7 +234,10 @@ fn labels_of(entry: Params<'_>, label: &str) -> Result<LabelEntries> {
             || name.is_some_and(|name| !name.is_empty())
                 && color.is_none_or(|color| color.as_str().is_some_and(is_hex_label_color))
     };
-    match value.as_array().filter(|entries| entries.iter().all(is_label)) {
+    match value
+        .as_array()
+        .filter(|entries| entries.iter().all(is_label))
+    {
         Some(entries) => Ok(split_label_entries(entries)),
         None => decline(format!("{label}: {LABELS_NOT_A_LIST}")),
     }

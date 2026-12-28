@@ -140,7 +140,8 @@ impl Scene {
             }
             "launch" => {
                 let launch = self.app.elsewhere.launch_prompt.get().unwrap();
-                let [project_id, prompt_id] = [0, 1].map(|at| values[at].as_str().unwrap().to_owned());
+                let [project_id, prompt_id] =
+                    [0, 1].map(|at| values[at].as_str().unwrap().to_owned());
                 self.within(|| {
                     launch.call(PromptLaunch {
                         project_id,
@@ -188,7 +189,11 @@ impl Scene {
             "window goes" | "window parks" => self.within(|| {
                 let board = window_managers().board;
                 let state = board.get();
-                for window in state.windows.values().filter(|window| values[0] == window.anchor) {
+                for window in state
+                    .windows
+                    .values()
+                    .filter(|window| values[0] == window.anchor)
+                {
                     if name == "window goes" {
                         board.close_window(&window.id);
                     } else {
@@ -267,7 +272,9 @@ fn does_what_the_original_does_by_itself() {
             .chain(steps)
             .flat_map(|step| std::iter::once(step).chain(AFTER.map(|name| vec![json!(name)])))
             .collect();
-        let lines = play(&window, &steps, |name, values| scene.act(&window, name, values));
+        let lines = play(&window, &steps, |name, values| {
+            scene.act(&window, name, values)
+        });
         let lines: Vec<Vec<Value>> = lines.chunks(1 + AFTER.len()).map(<[_]>::concat).collect();
         case.assert_returns(&lines);
     });

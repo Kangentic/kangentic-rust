@@ -18,7 +18,8 @@ use crate::automation_agent::{
 };
 use crate::background_calls::BackgroundCallMeta;
 use crate::condition_prompt::{
-    ConditionAnswer, ConditionPromptInput, ConditionPromptRow, build_condition_prompt, parse_condition_reply,
+    ConditionAnswer, ConditionPromptInput, ConditionPromptRow, build_condition_prompt,
+    parse_condition_reply,
 };
 use crate::js::first_units;
 use crate::started::{Started, timer_delay};
@@ -128,7 +129,10 @@ impl CheckSlots {
         // It leaves the line in that moment, so that no slot goes to one that is not there any more.
         let _listener = signal.on_abort(move || {
             if let Some(slots) = slots.upgrade() {
-                slots.waiting.borrow_mut().retain(|(waiter, _)| *waiter != id);
+                slots
+                    .waiting
+                    .borrow_mut()
+                    .retain(|(waiter, _)| *waiter != id);
             }
         });
         slot.await.ok()
@@ -289,12 +293,16 @@ impl ConditionChecks {
                 .map(|position| input.rows[*position].clone())
                 .collect();
             let prompt = build_condition_prompt(&input, true);
-            if let AskResult::Reply { reply, call_id } = self.ask(&agent, prompt, signal, call).await {
+            if let AskResult::Reply { reply, call_id } =
+                self.ask(&agent, prompt, signal, call).await
+            {
                 let (retried, left_out) = answers_from(&reply, &input.rows, &call_id);
                 answers.extend(retried);
                 if !left_out.is_empty() {
-                    let still_unanswered: Vec<usize> =
-                        left_out.iter().map(|position| unanswered[*position]).collect();
+                    let still_unanswered: Vec<usize> = left_out
+                        .iter()
+                        .map(|position| unanswered[*position])
+                        .collect();
                     let consequence = "again, so it counts as not met";
                     warn_unanswered(&still_unanswered, &call_id, &reply, consequence);
                 }
@@ -336,7 +344,10 @@ impl ConditionChecks {
                     let run = agent.of(prompt, home, run_directory, on_usage);
                     Box::pin(async move { adapter.answer(run).await }) as _
                 };
-                automation_agent.folders.with_run_folder(Box::new(work)).await
+                automation_agent
+                    .folders
+                    .with_run_folder(Box::new(work))
+                    .await
             }
             .await;
             if let Err(error) = &answer {
@@ -361,7 +372,9 @@ impl ConditionChecks {
 
 impl fmt::Debug for ConditionChecks {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ConditionChecks").finish_non_exhaustive()
+        formatter
+            .debug_struct("ConditionChecks")
+            .finish_non_exhaustive()
     }
 }
 

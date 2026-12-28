@@ -44,7 +44,9 @@ impl TuiStatusBarReader {
             if found.end() <= carried {
                 continue;
             }
-            let percent = found.group(1).and_then(|number| scan[number].parse::<f64>().ok());
+            let percent = found
+                .group(1)
+                .and_then(|number| scan[number].parse::<f64>().ok());
             if let Some(percent) = percent.filter(|percent| percent.is_finite()) {
                 latest = Some((percent.min(100.0), found.start()));
             }
@@ -76,7 +78,9 @@ pub fn read_tui_model_name(
     let last_line = without_noise(js::trim(&before[line_start..]));
     let tokens: Vec<&str> = js::words(&last_line).collect();
     let readable = tokens.iter().rev().take(TUI_MODEL_MAX_TOKENS);
-    let count = readable.take_while(|token| is_tui_model_token(token)).count();
+    let count = readable
+        .take_while(|token| is_tui_model_token(token))
+        .count();
     let name = &tokens[tokens.len() - count..];
     if !name
         .first()?

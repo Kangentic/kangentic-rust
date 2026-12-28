@@ -136,11 +136,14 @@ pub trait AccountSettings: Send + Sync {
 impl AccountSettings for ConfigManager {
     fn accounts(&self) -> AgentAccountsConfig {
         let settings = self.load();
-        let accounts = settings.get("agent").and_then(|agent| agent.get("accounts"));
+        let accounts = settings
+            .get("agent")
+            .and_then(|agent| agent.get("accounts"));
         // Each by itself, so one that somebody broke in the file leaves the other as it is.
         let own = |name| accounts.and_then(|accounts| accounts.get(name));
         let usual = AgentAccountsConfig::default();
-        let order_mode = own("orderMode").and_then(|mode| serde_json::from_value(mode.clone()).ok());
+        let order_mode =
+            own("orderMode").and_then(|mode| serde_json::from_value(mode.clone()).ok());
         let switches = own("autoSwitchAtLimit").and_then(Value::as_bool);
         AgentAccountsConfig {
             order_mode: order_mode.unwrap_or(usual.order_mode),
@@ -154,12 +157,19 @@ impl AccountSettings for ConfigManager {
         let mut agent = agent.cloned().unwrap_or_default();
         agent.insert("accounts".to_owned(), json!(next));
         // The settings themselves tell when a write fails.
-        drop(self.save_later(&Values::from_iter([("agent".to_owned(), Value::Object(agent))])));
+        drop(self.save_later(&Values::from_iter([(
+            "agent".to_owned(),
+            Value::Object(agent),
+        )])));
     }
 
     fn cli_path(&self, agent: &str) -> Option<String> {
         let settings = self.load();
-        let path = settings.get("agent")?.get("cliPaths")?.get(agent)?.as_str()?;
+        let path = settings
+            .get("agent")?
+            .get("cliPaths")?
+            .get(agent)?
+            .as_str()?;
         Some(path.to_owned())
     }
 }
@@ -185,7 +195,11 @@ impl AccountHomes for AccountFolders {
 /// What the accounts ask about the computer.
 pub trait AccountMachine: Send + Sync {
     /// `resolveCliTarget(cliPath, supportsWsl) !== null`: whether the CLI is not on this computer.
-    fn is_elsewhere(&self, cli_path: Option<&str>, supports_wsl: bool) -> Later<Result<bool, AnyError>>;
+    fn is_elsewhere(
+        &self,
+        cli_path: Option<&str>,
+        supports_wsl: bool,
+    ) -> Later<Result<bool, AnyError>>;
 
     /// `appUnfocusedSince`
     fn unfocused_since(&self, since_ms: i64) -> bool;
@@ -198,7 +212,11 @@ pub struct ThisComputer {
 }
 
 impl AccountMachine for ThisComputer {
-    fn is_elsewhere(&self, cli_path: Option<&str>, supports_wsl: bool) -> Later<Result<bool, AnyError>> {
+    fn is_elsewhere(
+        &self,
+        cli_path: Option<&str>,
+        supports_wsl: bool,
+    ) -> Later<Result<bool, AnyError>> {
         let (targets, cli_path) = (self.cli_targets.clone(), cli_path.map(str::to_owned));
         Box::pin(async move {
             let target = targets
@@ -304,7 +322,8 @@ impl TaskRestarts for SessionReconcile {
         request: RestartRequest,
     ) -> LocalBoxFuture<'static, SettingsRestart> {
         let reconcile = self.clone();
-        let [project_id, project_path, task_id] = [project_id, project_path, task_id].map(str::to_owned);
+        let [project_id, project_path, task_id] =
+            [project_id, project_path, task_id].map(str::to_owned);
         Box::pin(async move {
             reconcile
                 .restart_for_settings_change(&project_id, &project_path, &task_id, request)
@@ -386,4 +405,9 @@ macro_rules! opaque {
     };
 }
 
-opaque!(SavedAccounts<Kept>, ThisComputer, AccountOutside, AccountParts);
+opaque!(
+    SavedAccounts<Kept>,
+    ThisComputer,
+    AccountOutside,
+    AccountParts
+);

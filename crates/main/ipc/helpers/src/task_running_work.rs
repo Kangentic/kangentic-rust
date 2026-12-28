@@ -39,7 +39,8 @@ async fn read_task_worktree(
 ) -> Option<TaskWorktreeRead> {
     let named = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
     let worktree_path = named(&task.worktree_path)?;
-    let base_branch = named(&task.resolved_base_branch).unwrap_or_else(|| default_base_branch_of(task));
+    let base_branch =
+        named(&task.resolved_base_branch).unwrap_or_else(|| default_base_branch_of(task));
     if !worktrees.exists(&worktree_path) {
         return named(&task.branch_name).map(|branch| TaskWorktreeRead::Read {
             branch: Some(branch),

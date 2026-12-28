@@ -6,7 +6,11 @@
 //! Styles are made for the classes that stand in `src` and here, not in `tests`. The tests' stand-in for a file's
 //! status has some of its own: `text-green-400 text-modified text-red-400 text-blue-400 text-green-300`.
 #![expect(clippy::unwrap_used, reason = "an example page fails by panicking")]
-#![allow(unused_imports, dead_code, reason = "the tests use the rest of these files")]
+#![allow(
+    unused_imports,
+    dead_code,
+    reason = "the tests use the rest of these files"
+)]
 
 #[path = "../../tests/recorded/body.rs"]
 mod body;

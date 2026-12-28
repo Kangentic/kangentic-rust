@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use kangentic_ui_board::board_page::BoardPage;
-use kangentic_ui_board::first_cards::{draw_a_small_board_whole, draw_the_rest, draw_the_screen_first};
+use kangentic_ui_board::first_cards::{
+    draw_a_small_board_whole, draw_the_rest, draw_the_screen_first,
+};
 use kangentic_ui_common::page::{Listener, Timeout, next_frame, window};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::board::BoardState;

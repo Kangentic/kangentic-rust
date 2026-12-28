@@ -42,7 +42,10 @@ pub(super) fn build_kimi_command(
     Ok(parts.join(" "))
 }
 
-fn write_mcp_config(services: &AgentServices, options: &SpawnCommandOptions) -> Result<(), KimiMcpError> {
+fn write_mcp_config(
+    services: &AgentServices,
+    options: &SpawnCommandOptions,
+) -> Result<(), KimiMcpError> {
     if options.mcp_connection().is_none() {
         return Ok(());
     }

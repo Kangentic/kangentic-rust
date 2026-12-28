@@ -125,10 +125,12 @@ impl Failure {
 fn partition(input: &Value, key: &str, label: &str) -> Result<String, Failure> {
     let partition = input.get(key).and_then(Value::as_str);
     let partition = partition.filter(|partition| !partition.is_empty());
-    partition.map(str::to_owned).ok_or_else(|| Failure::Request {
-        kind: "missing-target",
-        detail: format!("Provide \"{key}\" (a persist:... partition string) for the {label}."),
-    })
+    partition
+        .map(str::to_owned)
+        .ok_or_else(|| Failure::Request {
+            kind: "missing-target",
+            detail: format!("Provide \"{key}\" (a persist:... partition string) for the {label}."),
+        })
 }
 
 fn domains(input: &Value) -> Result<Vec<String>, Failure> {
@@ -136,7 +138,9 @@ fn domains(input: &Value) -> Result<Vec<String>, Failure> {
         return Ok(Vec::new());
     };
     let texts = |domains: &Vec<Value>| {
-        let texts = domains.iter().map(|domain| domain.as_str().map(str::to_owned));
+        let texts = domains
+            .iter()
+            .map(|domain| domain.as_str().map(str::to_owned));
         texts.collect::<Option<Vec<_>>>()
     };
     (domains.as_array().and_then(texts)).ok_or_else(|| Failure::Request {
@@ -168,8 +172,9 @@ impl CookieJars {
         let domains = domains(input)?;
         let existed_on_disk = self.exists_on_disk(&partition).await;
         let mut cookies = self.profiles.open(&partition)?.cookies().await?;
-        cookies
-            .retain(|cookie| cookie_domain_matches(cookie.domain.as_deref().unwrap_or_default(), &domains));
+        cookies.retain(|cookie| {
+            cookie_domain_matches(cookie.domain.as_deref().unwrap_or_default(), &domains)
+        });
         Ok(JarList {
             ok: true,
             partition,

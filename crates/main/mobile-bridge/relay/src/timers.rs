@@ -35,7 +35,12 @@ impl<Key: Eq + Hash> Timers<Key> {
 
     /// Runs `fire` after `delay_ms`, in place of the key's earlier timer. `fire` takes the owner's lock,
     /// and then asks [`Self::take`] whether it still counts.
-    pub(crate) fn arm(&mut self, key: Key, delay_ms: i64, fire: impl FnOnce(TimerId) + Send + 'static) {
+    pub(crate) fn arm(
+        &mut self,
+        key: Key,
+        delay_ms: i64,
+        fire: impl FnOnce(TimerId) + Send + 'static,
+    ) {
         let id = TimerId(self.next);
         self.next += 1;
         let due = Instant::now() + Duration::from_millis(u64::try_from(delay_ms).unwrap_or(0));

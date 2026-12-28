@@ -53,7 +53,13 @@ impl ToolReports {
         self.tools.report(error, details);
     }
 
-    pub(crate) fn tool_failed(&self, tool: &str, caller: ToolCaller, ran_for: Duration, error: &Caught) {
+    pub(crate) fn tool_failed(
+        &self,
+        tool: &str,
+        caller: ToolCaller,
+        ran_for: Duration,
+        error: &Caught,
+    ) {
         let elapsed = i64::try_from(ran_for.as_millis()).unwrap_or(i64::MAX);
         let details = ChokepointDetails {
             tags: tags([("tool", tool)]),

@@ -48,7 +48,8 @@ impl PlanModeTrail {
             return false;
         };
         let mut reported_by = trail.iter().filter(|change| change.at_ms <= at_ms).rev();
-        reported_by.next().is_some_and(|last| !last.plan_mode) && reported_by.any(|change| change.plan_mode)
+        reported_by.next().is_some_and(|last| !last.plan_mode)
+            && reported_by.any(|change| change.plan_mode)
     }
 
     pub fn remove_session(&mut self, session_id: &str) {
@@ -57,7 +58,7 @@ impl PlanModeTrail {
 }
 
 fn plan_mode_reported_by(event: &SessionEvent) -> Option<bool> {
-    let left_by_its_tool =
-        event.r#type == EventType::ToolEnd && event.tool.as_deref() == Some(AgentTool::ExitPlanMode.as_str());
+    let left_by_its_tool = event.r#type == EventType::ToolEnd
+        && event.tool.as_deref() == Some(AgentTool::ExitPlanMode.as_str());
     event.plan_mode.or(left_by_its_tool.then_some(false))
 }

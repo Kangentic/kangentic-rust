@@ -136,7 +136,8 @@ impl Actions {
             let mut actions = Self(actions.assume_init());
             for descriptor in [libc::STDIN_FILENO, libc::STDOUT_FILENO, libc::STDERR_FILENO] {
                 let from = terminal.as_raw_fd();
-                let added = libc::posix_spawn_file_actions_adddup2(&raw mut actions.0, from, descriptor);
+                let added =
+                    libc::posix_spawn_file_actions_adddup2(&raw mut actions.0, from, descriptor);
                 check_spawn("posix_spawn_file_actions_adddup2 failed", added)?;
             }
             Ok(actions)

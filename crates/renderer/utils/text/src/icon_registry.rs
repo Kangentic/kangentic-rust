@@ -142,7 +142,8 @@ impl IconCatalog {
         let mut catalog = Self::default();
         for line in text.lines() {
             let mut fields = line.splitn(3, '\t');
-            let (Some(key), Some(classes), Some(shapes)) = (fields.next(), fields.next(), fields.next())
+            let (Some(key), Some(classes), Some(shapes)) =
+                (fields.next(), fields.next(), fields.next())
             else {
                 continue;
             };
@@ -177,7 +178,8 @@ pub trait IconCatalogSource {
 }
 
 /// The catalog, once it is there. Everyone who asks while it loads waits for the same one.
-pub type LoadedIconCatalog = Shared<LocalBoxFuture<'static, Result<Rc<IconCatalog>, Rc<CaughtError>>>>;
+pub type LoadedIconCatalog =
+    Shared<LocalBoxFuture<'static, Result<Rc<IconCatalog>, Rc<CaughtError>>>>;
 
 pub struct IconRegistry {
     core: IconCatalog,
@@ -228,7 +230,8 @@ impl IconRegistry {
     /// Whether the name may be an icon once the catalog is loaded.
     #[must_use]
     pub fn is_pending(&self, name: Option<&str>) -> bool {
-        let has_no_icon = |name: &str| !name.is_empty() && self.core.get(canonical_icon_name(name)).is_none();
+        let has_no_icon =
+            |name: &str| !name.is_empty() && self.core.get(canonical_icon_name(name)).is_none();
         self.catalog.borrow().is_none() && name.is_some_and(has_no_icon)
     }
 

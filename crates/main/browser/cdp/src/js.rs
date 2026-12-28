@@ -30,17 +30,26 @@ pub(crate) fn serialize<S: Serializer>(value: &f64, serializer: S) -> Result<S::
 }
 
 /// The same for a number that can be missing.
-pub(crate) fn serialize_option<S: Serializer>(value: &Option<f64>, serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn serialize_option<S: Serializer>(
+    value: &Option<f64>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     serde::Serialize::serialize(&value.map(number), serializer)
 }
 
 /// The same for a list of numbers.
-pub(crate) fn serialize_all<S: Serializer>(values: &[f64], serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn serialize_all<S: Serializer>(
+    values: &[f64],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     serializer.collect_seq(values.iter().copied().map(number))
 }
 
 /// `#[serde(serialize_with)]` for a moment, as `toISOString` writes it.
-pub(crate) fn serialize_moment<S: Serializer>(moment: &Timestamp, serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn serialize_moment<S: Serializer>(
+    moment: &Timestamp,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(&iso_text(*moment))
 }
 
@@ -65,7 +74,11 @@ pub(crate) fn min(left: f64, right: f64) -> f64 {
 /// `Math.round`: a tie goes up, so `-2.5` is `-2`.
 pub(crate) fn round(value: f64) -> f64 {
     let floor = value.floor();
-    if value - floor >= 0.5 { floor + 1.0 } else { floor }
+    if value - floor >= 0.5 {
+        floor + 1.0
+    } else {
+        floor
+    }
 }
 
 /// `String(value)` for a number.
@@ -169,9 +182,16 @@ mod tests {
     #[test]
     fn a_delay_out_of_range_is_one_millisecond() {
         for out_of_range in [0.0, -5.0, 0.9, f64::NAN, f64::INFINITY, 2_147_483_648.0] {
-            assert_eq!(timeout(out_of_range), Duration::from_millis(1), "{out_of_range}");
+            assert_eq!(
+                timeout(out_of_range),
+                Duration::from_millis(1),
+                "{out_of_range}"
+            );
         }
-        assert_eq!(timeout(2_147_483_647.0), Duration::from_millis(2_147_483_647));
+        assert_eq!(
+            timeout(2_147_483_647.0),
+            Duration::from_millis(2_147_483_647)
+        );
     }
 
     /// What Node's `toFixed(2)` gives for each.

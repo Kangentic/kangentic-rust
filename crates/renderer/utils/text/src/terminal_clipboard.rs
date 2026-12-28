@@ -14,7 +14,9 @@ use base64::engine::general_purpose::{GeneralPurpose, NO_PAD};
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::terminal::{drop_paste_packets, quote_for_shell, resolve_image_paste_text};
+use kangentic_shared_domain::terminal::{
+    drop_paste_packets, quote_for_shell, resolve_image_paste_text,
+};
 use kangentic_shared_types::PastedImageCapability;
 use kangentic_ui_utils_board::keybindings::ClickModifiers;
 use kangentic_ui_utils_board::open::{IpcFailureToastFields, Toasts};
@@ -107,7 +109,9 @@ pub fn clean_selection(raw: &str, columns: usize) -> String {
 /// Pastes dropped items one packet at a time. False, and nothing more is pasted, when `paste_text` had no
 /// terminal to paste into.
 pub fn paste_dropped_items(items: &[String], paste_text: impl Fn(&str) -> bool) -> bool {
-    drop_paste_packets(items).iter().all(|packet| paste_text(packet))
+    drop_paste_packets(items)
+        .iter()
+        .all(|packet| paste_text(packet))
 }
 
 /// The computer's clipboard.
@@ -283,12 +287,14 @@ impl TerminalClipboard {
             if !can_write {
                 return;
             }
-            let Some(saved_path) = clipboard.read_image().await.filter(|path| !path.is_empty()) else {
+            let Some(saved_path) = clipboard.read_image().await.filter(|path| !path.is_empty())
+            else {
                 return;
             };
             let outside = (&*host, &*toasts, failure_fields);
             let (session_id, shell_name) = (session_id.as_deref(), shell_name.as_deref());
-            let place = terminal_file_place(outside, session_id, &saved_path, shell_name, &platform).await;
+            let place =
+                terminal_file_place(outside, session_id, &saved_path, shell_name, &platform).await;
             let Some(place) = place else {
                 return;
             };

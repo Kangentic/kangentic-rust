@@ -29,7 +29,8 @@ const RESERVED: [&str; 8] = [
 pub const URL_PARSER: SourceUrlParser = SourceUrlParser {
     parse: |text| parse(text).map(|source| source.encode()),
     build_label: |repository| {
-        GitLabSource::decode(repository).map_or_else(|_| repository.to_owned(), |source| source.path)
+        GitLabSource::decode(repository)
+            .map_or_else(|_| repository.to_owned(), |source| source.path)
     },
 };
 
@@ -123,9 +124,15 @@ pub(super) fn parse(text: &str) -> Result<GitLabSource, BoardError> {
     let path = path.trim_start_matches('/');
     let board = BOARD.captures(path).map(|found| found[1].to_owned());
     let path = path.split_once("/-/").map_or(path, |(path, _)| path);
-    let path = path.strip_suffix("/-").unwrap_or(path).trim_end_matches('/');
+    let path = path
+        .strip_suffix("/-")
+        .unwrap_or(path)
+        .trim_end_matches('/');
     let path = path.strip_prefix("groups/").unwrap_or(path);
-    let segments: Vec<&str> = path.split('/').filter(|segment| !segment.is_empty()).collect();
+    let segments: Vec<&str> = path
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect();
     let is_reserved = |first: &str| RESERVED.contains(&first.to_lowercase().as_str());
     if segments.first().is_none_or(|first| is_reserved(first))
         || path.contains(|letter| is_space(letter) || letter == '|')

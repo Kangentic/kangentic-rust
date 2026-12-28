@@ -83,7 +83,10 @@ impl Components {
         let mut below = Below::new();
         for (id, component) in &self.mounted {
             if let Some(parent) = component.parent {
-                below.entry(parent).or_default().push((component.place, *id));
+                below
+                    .entry(parent)
+                    .or_default()
+                    .push((component.place, *id));
             }
         }
         // Dioxus tells no order. It mounts what is inside one element from the last to the first, so this is the
@@ -99,7 +102,8 @@ impl Components {
         let mut children = Vec::new();
         if depth_remaining > 0 {
             let inside = below.get(&id).into_iter().flatten();
-            children.extend(inside.filter_map(|(_, id)| self.node(below, *id, depth_remaining - 1)));
+            children
+                .extend(inside.filter_map(|(_, id)| self.node(below, *id, depth_remaining - 1)));
         }
         Some(TreeNode {
             name: component.name.clone(),
@@ -149,7 +153,9 @@ fn without_path(name: &str) -> &str {
 
 /// The span that `VirtualDom::run_scope` of `dioxus-core` opens around a component's own function.
 fn is_a_drawing(metadata: &Metadata<'_>) -> bool {
-    metadata.is_span() && metadata.name() == "render" && metadata.target().starts_with("dioxus_core")
+    metadata.is_span()
+        && metadata.name() == "render"
+        && metadata.target().starts_with("dioxus_core")
 }
 
 impl ComponentWalker {

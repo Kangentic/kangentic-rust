@@ -18,7 +18,10 @@ pub async fn cli_output(
     arguments: &[&str],
     max_buffer: Option<usize>,
 ) -> Result<String, CliRunError> {
-    let owned: Vec<String> = arguments.iter().map(|argument| (*argument).to_owned()).collect();
+    let owned: Vec<String> = arguments
+        .iter()
+        .map(|argument| (*argument).to_owned())
+        .collect();
     if let Some(target) = target {
         let options = ExecCliOptions {
             cwd: None,
@@ -26,7 +29,9 @@ pub async fn cli_output(
             max_buffer,
             env: None,
         };
-        let run = detection.targets.exec_cli_for_target(target, &owned, options);
+        let run = detection
+            .targets
+            .exec_cli_for_target(target, &owned, options);
         return Ok(run.await?.stdout);
     }
     let options = ExecOptions {

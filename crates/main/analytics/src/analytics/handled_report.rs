@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::ThreadId;
 
 use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, ErrorCode, HandledErrorContexts, errno_tag_of, error_code_of, error_name_of, frames_of,
-    is_runtime_defect, path_free_copy, syscall_of,
+    CaughtError, ErrorCode, HandledErrorContexts, errno_tag_of, error_code_of, error_name_of,
+    frames_of, is_runtime_defect, path_free_copy, syscall_of,
 };
 
 use super::caught::{Caught, Facts, frame};
@@ -179,13 +179,18 @@ fn word_of<'a>(
     read: impl Fn(&'a Facts) -> &'a Option<String>,
     is_word: fn(&str) -> bool,
 ) -> Option<&'a str> {
-    error
-        .with_cause()
-        .find_map(|candidate| read(candidate.facts()).as_deref().filter(|word| is_word(word)))
+    error.with_cause().find_map(|candidate| {
+        read(candidate.facts())
+            .as_deref()
+            .filter(|word| is_word(word))
+    })
 }
 
 fn is_git_cause(word: &str) -> bool {
-    (1..=40).contains(&word.len()) && word.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_')
+    (1..=40).contains(&word.len())
+        && word
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
 }
 
 /// Why git refused: `ref_lock`, `missing_object` and so on.
@@ -199,8 +204,14 @@ pub fn git_cause_of(error: &Caught) -> Option<&str> {
 pub fn git_os_reason_of(error: &Caught) -> Option<&str> {
     let mut candidates = error.with_cause().map(Caught::facts);
     candidates.find_map(|facts| {
-        facts.git_cause.as_deref().filter(|cause| is_git_cause(cause))?;
-        facts.os_reason.as_deref().filter(|reason| is_git_cause(reason))
+        facts
+            .git_cause
+            .as_deref()
+            .filter(|cause| is_git_cause(cause))?;
+        facts
+            .os_reason
+            .as_deref()
+            .filter(|reason| is_git_cause(reason))
     })
 }
 
@@ -212,7 +223,9 @@ pub fn git_subcommand_of(error: &Caught) -> Option<&str> {
         |word| {
             word.len() <= 31
                 && word.starts_with(|first: char| first.is_ascii_lowercase())
-                && word.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'-')
+                && word
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte == b'-')
         },
     )
 }
@@ -236,7 +249,8 @@ pub fn az_server_code_of(error: &Caught) -> Option<&str> {
             let digits = word.strip_prefix("TF").or_else(|| word.strip_prefix("VS"));
             word == "none"
                 || digits.is_some_and(|digits| {
-                    matches!(digits.len(), 5 | 6) && digits.bytes().all(|digit| digit.is_ascii_digit())
+                    matches!(digits.len(), 5 | 6)
+                        && digits.bytes().all(|digit| digit.is_ascii_digit())
                 })
         },
     )
@@ -304,7 +318,8 @@ pub fn paste_facts_of(error: &Caught) -> Tags {
     };
     let mut tags = Tags::new();
     let mut candidates = error.with_cause();
-    let found = candidates.find_map(|candidate| Some((code_of(candidate)?, &candidate.facts().paste)));
+    let found =
+        candidates.find_map(|candidate| Some((code_of(candidate)?, &candidate.facts().paste)));
     let Some((code, paste)) = found else {
         return tags;
     };
@@ -322,7 +337,10 @@ pub fn paste_facts_of(error: &Caught) -> Tags {
     };
     for (name, word) in [
         ("paste_reason", reason),
-        ("paste_first_window_data", flag(paste.first_window_takes_data)),
+        (
+            "paste_first_window_data",
+            flag(paste.first_window_takes_data),
+        ),
         ("paste_retried", flag(paste.retried)),
         ("paste_mode_off", flag(paste.paste_mode_off)),
         ("paste_settle_output", flag(paste.settle_output)),
@@ -601,7 +619,10 @@ impl ChokepointReporter {
         }
         let key = Self::key(error, &details.tags);
         let report = FirstReport::new();
-        let mut was_sent = report.was_sent.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut was_sent = report
+            .was_sent
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         {
             let mut reported = self.reported();
             if let Some(first) = reported.get(&key).map(Arc::clone) {

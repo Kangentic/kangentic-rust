@@ -6,8 +6,8 @@ use kangentic_diff_editor::view::copied::System;
 use kangentic_diff_editor::view::deleted::{DeletedLines, PagePlace, draw_deleted_lines};
 use kangentic_diff_editor::view::line::{Place, SpaceSigns};
 use kangentic_diff_editor::view::menu::{
-    Menu, Pressed, SIGN_CLASS, anchor_below, deleted_copy, deleted_items, highest, place, sign_place,
-    sign_style,
+    Menu, Pressed, SIGN_CLASS, anchor_below, deleted_copy, deleted_items, highest, place,
+    sign_place, sign_style,
 };
 use kangentic_diff_editor::view::text::Text;
 use kangentic_diff_editor::view::wrap::{Breaks, CharacterWidths};
@@ -78,7 +78,13 @@ impl Page {
         None
     }
 
-    fn said(&self, sign: &Value, anchor: &Value, handled: Option<bool>, written: &[String]) -> Value {
+    fn said(
+        &self,
+        sign: &Value,
+        anchor: &Value,
+        handled: Option<bool>,
+        written: &[String],
+    ) -> Value {
         let markup = self.menu.as_ref().map(|menu| {
             format!(
                 "<div class=\"context-view monaco-component monaco-menu-container\" role=\"presentation\">{}</div>",

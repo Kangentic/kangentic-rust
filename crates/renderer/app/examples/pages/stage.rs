@@ -22,8 +22,8 @@ use kangentic_ui_common::outside::{
 use kangentic_ui_common::overlay_popover::OverlayPopover;
 use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_common::popover_position::{
-    PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy, PopoverVertical,
-    PreferRight, use_popover_position,
+    PopoverHorizontal, PopoverMode, PopoverOptions, PopoverPlacement, PopoverStrategy,
+    PopoverVertical, PreferRight, use_popover_position,
 };
 use kangentic_ui_hooks::input::BrowserInput;
 use kangentic_ui_hooks::reactive::use_store;
@@ -171,13 +171,19 @@ fn fire(event: &Fired) -> Result<(), JsValue> {
     };
     if let Some(name) = &event.file {
         let carried = make("DataTransfer", &Array::new())?;
-        let file = make("File", &Array::of2(&Array::of1(&"text".into()), &name.into()))?;
+        let file = make(
+            "File",
+            &Array::of2(&Array::of1(&"text".into()), &name.into()),
+        )?;
         let items = Reflect::get(&carried, &"items".into())?;
         let add: Function = Reflect::get(&items, &"add".into())?.dyn_into()?;
         add.call1(&items, &file)?;
         Reflect::set(&init, &"dataTransfer".into(), &carried)?;
     }
-    let made = make(&event.kind, &Array::of2(&event.r#type.as_str().into(), &init))?;
+    let made = make(
+        &event.kind,
+        &Array::of2(&event.r#type.as_str().into(), &init),
+    )?;
     let made: web_sys::Event = made.dyn_into()?;
     let on = match &event.on {
         Some(selector) => page::document()
@@ -236,7 +242,11 @@ fn set_theme() {
     let search = page::window().and_then(|window| window.location().search().ok());
     let is_light = search.is_some_and(|search| search.contains("theme=light"));
     if let Some(root) = page::document().and_then(|document| document.document_element()) {
-        root.set_class_name(if is_light { "theme-light" } else { "theme-night" });
+        root.set_class_name(if is_light {
+            "theme-light"
+        } else {
+            "theme-night"
+        });
     }
 }
 
@@ -336,7 +346,12 @@ impl Outside for Around {
         self.example.input_class()
     }
 
-    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
+    fn report_renderer_failure(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        _: &CaughtError,
+    ) {
         self.app.main.note("report", json!([area, operation]));
     }
 
@@ -445,10 +460,8 @@ impl PartialEq for Same {
     }
 }
 
-const MENU: &str =
-    "fixed min-w-[170px] bg-surface-raised border border-edge-input rounded-md shadow-xl z-[2147483646] py-1";
-const FLYOUT: &str =
-    "absolute min-w-[150px] bg-surface-raised border border-edge-input rounded-md shadow-xl z-50 py-1";
+const MENU: &str = "fixed min-w-[170px] bg-surface-raised border border-edge-input rounded-md shadow-xl z-[2147483646] py-1";
+const FLYOUT: &str = "absolute min-w-[150px] bg-surface-raised border border-edge-input rounded-md shadow-xl z-50 py-1";
 
 #[component]
 fn ShownMenu() -> Element {
@@ -528,7 +541,8 @@ fn ShownPopover(walked: Value) -> Element {
     let (x, y): (f64, f64) = given(&walked, "at");
     let (width, height): (f64, f64) = given(&walked, "size");
     let trigger_width: f64 = read(&walked, "triggerWidth").unwrap_or(120.0);
-    let is_fixed = options.strategy == PopoverStrategy::Fixed && options.mode == PopoverMode::Dropdown;
+    let is_fixed =
+        options.strategy == PopoverStrategy::Fixed && options.mode == PopoverMode::Dropdown;
     let vertical = match placement.vertical {
         PopoverVertical::Above => "above",
         PopoverVertical::Below => "below",
@@ -633,7 +647,9 @@ fn ShownSuggestions(walked: Value) -> Element {
 
 #[component]
 fn ShownSidebar(app: Same) -> Element {
-    let config = use_store(app.0.window.stores.configs.store(), |state| state.config.clone());
+    let config = use_store(app.0.window.stores.configs.store(), |state| {
+        state.config.clone()
+    });
     let sidebar = use_sidebar_resize(&config);
     rsx! {
         div {

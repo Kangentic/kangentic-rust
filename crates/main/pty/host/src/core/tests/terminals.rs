@@ -30,7 +30,10 @@ async fn a_start_is_answered_with_its_pid_before_anything_it_prints() {
         assert_eq!(*rig.terminals.starts.borrow(), [started]);
 
         let raw = rig
-            .answer("spawnRaw", raw_spawn_params(json!({ "args": "--one line" })))
+            .answer(
+                "spawnRaw",
+                raw_spawn_params(json!({ "args": "--one line" })),
+            )
             .await;
         assert_eq!(raw, json!({ "ok": true, "pid": ROOT_PID + 1 }));
         let terminal = rig.newest();
@@ -76,7 +79,8 @@ async fn the_app_can_have_a_transcript_written_while_the_program_runs() {
         let rig = rig();
         let terminal = rig.spawn(json!({})).await;
         rig.feed(&terminal, "so far").await;
-        let finalize = |session_id| json!({ "type": "finalizeTranscript", "sessionId": session_id });
+        let finalize =
+            |session_id| json!({ "type": "finalizeTranscript", "sessionId": session_id });
         rig.command(finalize("another")).await;
         assert_eq!(rig.transcripts.text(), "");
         rig.command(finalize("session-1")).await;
@@ -88,7 +92,11 @@ async fn the_app_can_have_a_transcript_written_while_the_program_runs() {
 #[tokio::test(start_paused = true)]
 async fn an_exit_says_which_signal_ended_the_shell() {
     on_local_set(async {
-        for (signal, told) in [(Some(9), json!(9)), (Some(0), Value::Null), (None, Value::Null)] {
+        for (signal, told) in [
+            (Some(9), json!(9)),
+            (Some(0), Value::Null),
+            (None, Value::Null),
+        ] {
             let rig = rig();
             let terminal = rig.spawn(json!({})).await;
             rig.exit_with(&terminal, 0, signal).await;
@@ -117,13 +125,19 @@ async fn output_outlives_its_terminal_and_is_carried_into_the_next_session() {
             "output of the first launch"
         );
 
-        let next = json!({ "ptyId": 2, "sessionId": "session-2", "carryoverFromSessionId": "session-1" });
+        let next =
+            json!({ "ptyId": 2, "sessionId": "session-2", "carryoverFromSessionId": "session-1" });
         let terminal = rig.spawn(next).await;
         rig.feed(&terminal, "output of the second").await;
         let whole = rig.raw_scrollback("session-2").await;
-        assert!(whole.contains("output of the first launch") && whole.ends_with("output of the second"));
+        assert!(
+            whole.contains("output of the first launch") && whole.ends_with("output of the second")
+        );
         let own = json!({ "sessionId": "session-2", "ownOutputOnly": true });
-        assert_eq!(rig.answer("getRawScrollback", own).await, "output of the second");
+        assert_eq!(
+            rig.answer("getRawScrollback", own).await,
+            "output of the second"
+        );
         assert_eq!(
             rig.raw_scrollback("session-1").await,
             "output of the first launch"
@@ -143,8 +157,11 @@ async fn a_failed_start_hands_the_carried_output_back() {
         let terminal = rig.spawn(json!({})).await;
         rig.feed(&terminal, "previous output").await;
         rig.exit(&terminal, 0).await;
-        let next =
-            || spawn_params(json!({ "ptyId": 2, "sessionId": "new", "carryoverFromSessionId": "session-1" }));
+        let next = || {
+            spawn_params(
+                json!({ "ptyId": 2, "sessionId": "new", "carryoverFromSessionId": "session-1" }),
+            )
+        };
 
         let refused = RemoteError::new("File not found: bash").with_code("ENOENT");
         *rig.terminals.failure.borrow_mut() = Some(StartFailure::Refused(refused));
@@ -167,7 +184,10 @@ async fn a_failed_start_hands_the_carried_output_back() {
         *rig.terminals.failure.borrow_mut() = Some(StartFailure::NotStarted { code: 2 });
         let raw = rig.answer("spawnRaw", raw_spawn_params(json!({}))).await;
         assert_eq!(raw["ok"], false);
-        assert_eq!(raw["error"]["message"], "Cannot create process, error code: 2");
+        assert_eq!(
+            raw["error"]["message"],
+            "Cannot create process, error code: 2"
+        );
         assert_eq!(rig.of("handledError"), [Value::Null; 0]);
     })
     .await;
@@ -177,12 +197,17 @@ async fn a_failed_start_hands_the_carried_output_back() {
 async fn a_refused_start_leaves_the_session_as_it_was_and_a_failed_one_ends_it() {
     on_local_set(async {
         let refused = StartFailure::Refused(RemoteError::new("File not found: bash"));
-        for (failure, stays) in [(refused, true), (StartFailure::NotStarted { code: 2 }, false)] {
+        for (failure, stays) in [
+            (refused, true),
+            (StartFailure::NotStarted { code: 2 }, false),
+        ] {
             let rig = rig();
             let terminal = rig.spawn(json!({})).await;
             rig.feed(&terminal, "before").await;
             *rig.terminals.failure.borrow_mut() = Some(failure);
-            let answer = rig.answer("spawn", spawn_params(json!({ "ptyId": 2 }))).await;
+            let answer = rig
+                .answer("spawn", spawn_params(json!({ "ptyId": 2 })))
+                .await;
             assert_eq!(answer["ok"], false);
             let kept = if stays { "before" } else { "" };
             assert_eq!(rig.raw_scrollback("session-1").await, kept);
@@ -336,7 +361,8 @@ async fn a_kill_drops_what_is_still_to_be_typed() {
         let rig = rig();
         let terminal = rig.spawn(json!({})).await;
         let paste = "q".repeat(20 * 1024);
-        let write = json!({ "type": "enqueueWrite", "ptyId": 1, "data": paste, "origin": "system" });
+        let write =
+            json!({ "type": "enqueueWrite", "ptyId": 1, "data": paste, "origin": "system" });
         rig.handle.handle_command(PtyCommand(object(write)));
         rig.handle.handle_command(PtyCommand(object(KILL(1))));
         after(1_000).await;
@@ -361,7 +387,9 @@ async fn a_failed_write_drops_the_rest_and_the_next_text_is_typed() {
         rig.handle.handle_command(enqueue(&paste));
         tokio::task::yield_now().await;
         assert_eq!(terminal.written().len(), 1);
-        terminal.write_error.set(Some(io::ErrorKind::BrokenPipe.into()));
+        terminal
+            .write_error
+            .set(Some(io::ErrorKind::BrokenPipe.into()));
         after(1_000).await;
         assert_eq!(terminal.written().len(), 1);
         assert_eq!(rig.answer("drainWrites", json!({ "ptyId": 1 })).await, true);
@@ -419,7 +447,8 @@ async fn a_terminal_is_resized_while_it_runs() {
         let rig = rig();
         let terminal = rig.spawn(json!({})).await;
         let raw = rig.spawn_raw(json!({})).await;
-        let resize = |pty_id| json!({ "type": "resizePty", "ptyId": pty_id, "cols": 80, "rows": 24 });
+        let resize =
+            |pty_id| json!({ "type": "resizePty", "ptyId": pty_id, "cols": 80, "rows": 24 });
         rig.command(resize(1)).await;
         rig.command(resize(9)).await;
         rig.exit(&terminal, 0).await;

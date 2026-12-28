@@ -14,7 +14,8 @@ use crate::js::{is_space, pattern};
 /// Stands before the number of an address that was taken out. One the text holds itself is doubled.
 pub(super) const OPEN: char = '\u{e000}';
 const CLOSE: char = '\u{e001}';
-pub(super) static PLACE: LazyLock<Regex> = LazyLock::new(|| pattern("\u{e000}(?:\u{e000}|([0-9]+)\u{e001})"));
+pub(super) static PLACE: LazyLock<Regex> =
+    LazyLock::new(|| pattern("\u{e000}(?:\u{e000}|([0-9]+)\u{e001})"));
 
 /// Covers a line of indented code. One byte, so that places in the text stay the same.
 const COVER: &str = "\u{1}";
@@ -39,7 +40,8 @@ fn web_address(text: &str, at: usize) -> Option<Range<usize>> {
     let host = at + text[at..].find("//")? + 2;
     let first = char_at(text, host)?;
     let end = host + text[host..].find(|character| !is_part(character))?;
-    let is_address = end > host && !matches!(first, '/' | '?' | '#') && text[end..].starts_with('>');
+    let is_address =
+        end > host && !matches!(first, '/' | '?' | '#') && text[end..].starts_with('>');
     is_address.then_some(at + 1..end)
 }
 
@@ -63,7 +65,9 @@ pub(super) fn protect(output: &str, text: &str, addresses: &mut Vec<String>) -> 
                 from = address.end + 1;
                 result.take_out(&scan[address], start, addresses);
             } else {
-                from = scan[start..].find('>').map_or(scan.len(), |at| start + at + 1);
+                from = scan[start..]
+                    .find('>')
+                    .map_or(scan.len(), |at| start + at + 1);
             }
         }
         return result.finish();
@@ -75,7 +79,10 @@ pub(super) fn protect(output: &str, text: &str, addresses: &mut Vec<String>) -> 
     let mut code = (!has_lone_return).then(|| CodeLines::new(text));
     let last_candidate = (0..text.len())
         .filter(|&at| starts_web_address(text, at))
-        .filter(|&at| code.as_mut().is_none_or(|code| code.end_of_code(at).is_none()))
+        .filter(|&at| {
+            code.as_mut()
+                .is_none_or(|code| code.end_of_code(at).is_none())
+        })
         .last();
     let Some(last_candidate) = last_candidate else {
         return result.finish();
@@ -86,7 +93,11 @@ pub(super) fn protect(output: &str, text: &str, addresses: &mut Vec<String>) -> 
         scan = covered(text, output);
         code = None;
     }
-    let empty_line = if scan.contains("\r\n") { "\n\r\n" } else { "\n\n" };
+    let empty_line = if scan.contains("\r\n") {
+        "\n\r\n"
+    } else {
+        "\n\n"
+    };
     let mut inline_code = InlineCode::default();
     let mut from = 0;
     while from <= last_candidate {
@@ -181,7 +192,11 @@ fn needs_tokens(text: &str) -> bool {
 }
 
 fn is_indented(text: &str) -> bool {
-    let spaces = text.bytes().take(4).take_while(|&byte| byte == b' ').count();
+    let spaces = text
+        .bytes()
+        .take(4)
+        .take_while(|&byte| byte == b' ')
+        .count();
     spaces == 4 || text.as_bytes().get(spaces) == Some(&b'\t')
 }
 
@@ -317,7 +332,9 @@ fn fence_end(scan: &str, start: usize) -> Option<usize> {
             .count()
     };
     let fence = indent_end(start);
-    let mark = *bytes.get(fence).filter(|&mark| matches!(mark, b'`' | b'~'))?;
+    let mark = *bytes
+        .get(fence)
+        .filter(|&mark| matches!(mark, b'`' | b'~'))?;
     let length = run_length(scan, fence);
     let mut line = scan[fence..].find('\n').map_or(scan.len(), |at| fence + at);
     if length < 3 || (mark == b'`' && scan[fence + length..line].contains('`')) {
@@ -336,7 +353,9 @@ fn fence_end(scan: &str, start: usize) -> Option<usize> {
                 return Some(end);
             }
         }
-        line = scan[line + 1..].find('\n').map_or(scan.len(), |at| line + 1 + at);
+        line = scan[line + 1..]
+            .find('\n')
+            .map_or(scan.len(), |at| line + 1 + at);
     }
     Some(scan.len())
 }
@@ -355,7 +374,8 @@ fn tag_end(scan: &str, at: usize) -> Option<usize> {
                 .bytes()
                 .take_while(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
                 .count();
-        let goes_on = matches!(scan.as_bytes().get(end), Some(b'/' | b'>')) || is_space_at(scan, end);
+        let goes_on =
+            matches!(scan.as_bytes().get(end), Some(b'/' | b'>')) || is_space_at(scan, end);
         if !goes_on {
             return None;
         }
@@ -440,7 +460,8 @@ fn covered<'a>(text: &'a str, output: &'a str) -> Cow<'a, str> {
 
 static NOT_A_PARAGRAPH: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"\A(?:#{1,6}(?:S|\z)|`{3,}[^`]*\z|~{3,}|(?:=+|-+)S*\z)"));
-static LIST_MARKER: LazyLock<Regex> = LazyLock::new(|| pattern(r"\A([-+*]|[0-9]{1,9}[.)])([ \t]+)"));
+static LIST_MARKER: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"\A([-+*]|[0-9]{1,9}[.)])([ \t]+)"));
 
 /// The column after `blanks` when they start at `column`. A tab goes on to the next fourth one.
 fn after_indent(blanks: &str, column: usize) -> usize {
@@ -572,11 +593,16 @@ impl<'a> CodeLines<'a> {
             let next_flush = text[start..]
                 .match_indices('\n')
                 .map(|(at, _)| start + at)
-                .find(|&at| bytes.get(at + 1).is_some_and(|byte| !b" \t\r\n".contains(byte)));
+                .find(|&at| {
+                    bytes
+                        .get(at + 1)
+                        .is_some_and(|byte| !b" \t\r\n".contains(byte))
+                });
             let block = &text[block_start..next_flush.unwrap_or(text.len())];
             self.block_start = block_start;
             self.block = cover_indented_code(block).unwrap_or_else(|| block.to_owned());
         }
-        self.is_code = self.block.as_bytes().get(start - self.block_start) == Some(&COVER.as_bytes()[0]);
+        self.is_code =
+            self.block.as_bytes().get(start - self.block_start) == Some(&COVER.as_bytes()[0]);
     }
 }

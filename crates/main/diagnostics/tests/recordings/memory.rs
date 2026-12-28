@@ -146,7 +146,11 @@ impl Files for MemoryFiles {
     }
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
-        self.0.lock().unwrap().files.insert(key(path), contents.to_vec());
+        self.0
+            .lock()
+            .unwrap()
+            .files
+            .insert(key(path), contents.to_vec());
         Ok(())
     }
 
@@ -162,7 +166,9 @@ impl Files for MemoryFiles {
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
         let removed = self.0.lock().unwrap().files.remove(&key(path));
-        removed.map(|_| ()).ok_or_else(|| io::ErrorKind::NotFound.into())
+        removed
+            .map(|_| ())
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
     }
 
     fn remove_directory(&self, _: &str) -> io::Result<()> {

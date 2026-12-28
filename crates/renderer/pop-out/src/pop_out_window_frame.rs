@@ -3,8 +3,8 @@ use kangentic_shared_domain::pop_out::pop_out_surface;
 use kangentic_shared_types::PopOutKind;
 use kangentic_ui_kit::IconData;
 use kangentic_ui_kit::icon::{
-    ACTIVITY, BRAIN, CHART_COLUMN, FILE_DIFF, GIT_BRANCH, GLOBE, SQUARE_TERMINAL, STICKY_NOTE, TERMINAL,
-    WORKFLOW,
+    ACTIVITY, BRAIN, CHART_COLUMN, FILE_DIFF, GIT_BRANCH, GLOBE, SQUARE_TERMINAL, STICKY_NOTE,
+    TERMINAL, WORKFLOW,
 };
 use kangentic_ui_utils_text::window_closing::WindowClosing;
 

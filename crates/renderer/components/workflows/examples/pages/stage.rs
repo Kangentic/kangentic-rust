@@ -112,7 +112,15 @@ fn shown_app() -> Option<(Rc<MainProcess>, WalkApp)> {
 }
 
 fn set(state: &Value) {
-    let Some((_, WalkApp { app, pushes, dialogs })) = shown_app() else {
+    let Some((
+        _,
+        WalkApp {
+            app,
+            pushes,
+            dialogs,
+        },
+    )) = shown_app()
+    else {
         return;
     };
     let page = &app.board;
@@ -134,7 +142,10 @@ fn set(state: &Value) {
             }
         });
     }
-    if let Some(projects) = state.get("projects").and_then(|fields| fields.get("projects")) {
+    if let Some(projects) = state
+        .get("projects")
+        .and_then(|fields| fields.get("projects"))
+    {
         page.projects.set(|state| state.projects = read(projects));
     }
     if let Some(fields) = state.get("flows") {
@@ -168,7 +179,11 @@ fn set(state: &Value) {
     if let Some(props) = state.get("props") {
         change_props(props);
     }
-    if let Some([channel, what]) = state.get("push").and_then(Value::as_array).map(Vec::as_slice) {
+    if let Some([channel, what]) = state
+        .get("push")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+    {
         pushes.push(channel.as_str().unwrap_or_default(), what);
     }
     if state.get("back").is_some() {
@@ -221,7 +236,12 @@ fn heard() -> String {
     let toasts = page.toasts.get();
     let toasts = toasts.toasts.iter();
     let toasts = toasts.map(|toast| json!([toast.variant, toast.title, toast.message]));
-    let mut asked: Vec<Value> = main.asked.take().into_iter().map(|asked| json!(asked)).collect();
+    let mut asked: Vec<Value> = main
+        .asked
+        .take()
+        .into_iter()
+        .map(|asked| json!(asked))
+        .collect();
     asked.extend(dialogs.app.asked());
     let (flows, flows_page) = (page.workflows.get(), page.workflows_page.get());
     let settings = page.configs.get();
@@ -239,8 +259,8 @@ fn heard() -> String {
 /// A page that has no focus may not write to the clipboard, which is not the walk's either.
 fn hold_clipboard() {
     let write = |text: String| {
-        let copied =
-            shown_app().and_then(|(main, _)| main.answer_now::<()>("clipboard.writeText", json!([text])));
+        let copied = shown_app()
+            .and_then(|(main, _)| main.answer_now::<()>("clipboard.writeText", json!([text])));
         match copied {
             Some(Err(error)) => Promise::reject(&JsError::new(&error.message).into()),
             _ => Promise::resolve(&JsValue::NULL),
@@ -248,7 +268,8 @@ fn hold_clipboard() {
     };
     let write = Closure::<dyn FnMut(String) -> Promise>::new(write).into_js_value();
     let navigator = page::window().map(|window| window.navigator());
-    let clipboard = navigator.and_then(|navigator| Reflect::get(&navigator, &"clipboard".into()).ok());
+    let clipboard =
+        navigator.and_then(|navigator| Reflect::get(&navigator, &"clipboard".into()).ok());
     if let Some(clipboard) = clipboard.filter(JsValue::is_object) {
         let _ = Reflect::set(&clipboard, &"writeText".into(), &write);
     }
@@ -274,7 +295,10 @@ fn offer() {
         if let Some((main, app)) = shown_app() {
             app.dialogs
                 .answer(&serde_json::from_str(text).unwrap_or(Value::Null));
-            main.answers.borrow_mut().get_or_insert_default().extend(more);
+            main.answers
+                .borrow_mut()
+                .get_or_insert_default()
+                .extend(more);
         }
     });
     offer("set", |text| {

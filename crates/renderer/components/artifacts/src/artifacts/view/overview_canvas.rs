@@ -107,7 +107,10 @@ fn keyframe(property: &str, value: &str) -> JsValue {
 fn glide_between(element: &web_sys::Element, property: &str, from: &str, to: &str) -> Glide {
     let frames = Array::of2(&keyframe(property, from), &keyframe(property, to));
     let options = Object::new();
-    for (name, value) in [("duration", GLIDE_MS.into()), ("easing", GLIDE_EASING.into())] {
+    for (name, value) in [
+        ("duration", GLIDE_MS.into()),
+        ("easing", GLIDE_EASING.into()),
+    ] {
         // Fails only for a frozen object.
         let _ = Reflect::set(&options, &JsValue::from(name), &value);
     }
@@ -207,7 +210,10 @@ impl Canvas {
         let cards: Vec<_> = (0..children.length())
             .filter_map(|index| children.item(index))
             .collect();
-        let before: Vec<DomRect> = cards.iter().map(|card| card.get_bounding_client_rect()).collect();
+        let before: Vec<DomRect> = cards
+            .iter()
+            .map(|card| card.get_bounding_client_rect())
+            .collect();
         let dots_before = page::window()
             .and_then(|window| window.get_computed_style(&surface).ok().flatten())
             .and_then(|style| style.get_property_value("background-position").ok())
@@ -296,7 +302,11 @@ impl Canvas {
         if event.ctrl_key() || event.meta_key() {
             let bounds = surface.get_bounding_client_rect();
             let (x, y) = point(event);
-            self.zoom_by(wheel_zoom(&turn, height), x - bounds.left(), y - bounds.top());
+            self.zoom_by(
+                wheel_zoom(&turn, height),
+                x - bounds.left(),
+                y - bounds.top(),
+            );
             return;
         }
         let pan = wheel_pan(&turn, height);
@@ -441,7 +451,8 @@ pub fn OverviewCanvas(
     use_effect_on((), {
         let (canvas, frame) = (Rc::clone(&canvas), frame.clone());
         move |()| {
-            let (frame, surface, layer) = (frame.get()?, canvas.surface.get()?, canvas.layer.get()?);
+            let (frame, surface, layer) =
+                (frame.get()?, canvas.surface.get()?, canvas.layer.get()?);
             let settles = Rc::clone(&canvas);
             let watch = SizeWatch::new(move || settles.settle());
             if let Some(watch) = &watch {
@@ -459,7 +470,9 @@ pub fn OverviewCanvas(
                 hear(&surface, "pointerdown", &canvas, Canvas::press),
                 hear(&surface, "pointermove", &canvas, Canvas::drag_to),
                 Listener::capture(&surface, "click", move |event| {
-                    let detail = event.dyn_ref::<MouseEvent>().map_or(0, |click| click.detail());
+                    let detail = event
+                        .dyn_ref::<MouseEvent>()
+                        .map_or(0, |click| click.detail());
                     // A press of Enter on a card is a click with no detail.
                     if detail != 0 && clicked.dragged.replace(false) {
                         event.prevent_default();
@@ -526,7 +539,11 @@ pub fn OverviewCanvas(
         }
     };
     use_keybinding("browser.zoomIn", zooms(KEYBOARD_ZOOM_STEP), held.clone());
-    use_keybinding("browser.zoomOut", zooms(1.0 / KEYBOARD_ZOOM_STEP), held.clone());
+    use_keybinding(
+        "browser.zoomOut",
+        zooms(1.0 / KEYBOARD_ZOOM_STEP),
+        held.clone(),
+    );
     use_keybinding("browser.zoomReset", glides(glide_to_reset), held);
     let Shown { zoom, fitted } = shown();
     use_keybinding(

@@ -6,14 +6,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kangentic_browser_pane::{
-    Answer, CdpEventSender, CdpEvents, Pane, PaneClient, PaneError, PaneEvent, PaneProcess, PaneSetup,
-    PaneState, PaneSystem, Place, PopupOpener, PopupRequest, ProfileName, Rect, Reply, SavedProfile,
-    WindowHandle, cdp_events, reply,
+    Answer, CdpEventSender, CdpEvents, Pane, PaneClient, PaneError, PaneEvent, PaneProcess,
+    PaneSetup, PaneState, PaneSystem, Place, PopupOpener, PopupRequest, ProfileName, Rect, Reply,
+    SavedProfile, WindowHandle, cdp_events, reply,
 };
 use serde_json::Value;
 
 use crate::lock;
-use crate::wire::{Answered, Decision, Opening, PaneAct, PaneAsk, PaneAsked, PaneNews, Question, Said};
+use crate::wire::{
+    Answered, Decision, Opening, PaneAct, PaneAsk, PaneAsked, PaneNews, Question, Said,
+};
 
 /// The way to the window's program.
 pub trait Line: Send + Sync {
@@ -114,7 +116,11 @@ impl Shared {
         let shared = Arc::clone(self);
         let answered = move |answer: Result<Answered, PaneError>| match answer {
             // Dropped when nobody waits any more, and it closes with that.
-            Ok(_) => to.send(Ok(Arc::new(RemotePane { shared, pane, state }) as Arc<dyn Pane>)),
+            Ok(_) => to.send(Ok(Arc::new(RemotePane {
+                shared,
+                pane,
+                state,
+            }) as Arc<dyn Pane>)),
             Err(error) => {
                 lock(&shared.panes).remove(&pane);
                 to.send(Err(error));
@@ -153,7 +159,12 @@ impl Shared {
         }
     }
 
-    fn popup(self: &Arc<Self>, pane: u64, popup: u64, request: impl FnOnce(RemotePopup) -> PopupRequest) {
+    fn popup(
+        self: &Arc<Self>,
+        pane: u64,
+        popup: u64,
+        request: impl FnOnce(RemotePopup) -> PopupRequest,
+    ) {
         // Dropped without a client, it refuses.
         let request = request(RemotePopup {
             shared: Arc::clone(self),
@@ -248,7 +259,11 @@ impl RemotePanes {
                 } => shared.popup(pane, popup, |opener| {
                     PopupRequest::new(url, is_user_initiated, size, Box::new(opener))
                 }),
-                Said::Asks { pane, question, what } => decisions.push((question, shared.decide(pane, &what))),
+                Said::Asks {
+                    pane,
+                    question,
+                    what,
+                } => decisions.push((question, shared.decide(pane, &what))),
             }
         }
         decisions
@@ -266,12 +281,13 @@ impl PaneSystem for RemotePanes {
 
     fn create(&self, profile: &ProfileName, setup: PaneSetup) -> Reply<Arc<dyn Pane>> {
         let profile = profile.clone();
-        self.shared.open(setup, |call, pane, opening| PaneAsk::Create {
-            call,
-            pane,
-            profile,
-            opening,
-        })
+        self.shared
+            .open(setup, |call, pane, opening| PaneAsk::Create {
+                call,
+                pane,
+                profile,
+                opening,
+            })
     }
 
     fn saved_profiles(&self) -> Result<Vec<SavedProfile>, PaneError> {
@@ -310,7 +326,9 @@ impl PaneSystem for RemotePanes {
 
 impl fmt::Debug for RemotePanes {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("RemotePanes").finish_non_exhaustive()
+        formatter
+            .debug_struct("RemotePanes")
+            .finish_non_exhaustive()
     }
 }
 
@@ -325,12 +343,13 @@ impl PopupOpener for RemotePopup {
         let Some(popup) = self.popup.take() else {
             return Reply::ready(Err(PaneError::Closed));
         };
-        self.shared.open(setup, |call, pane, opening| PaneAsk::OpenPopup {
-            call,
-            popup,
-            pane,
-            opening,
-        })
+        self.shared
+            .open(setup, |call, pane, opening| PaneAsk::OpenPopup {
+                call,
+                popup,
+                pane,
+                opening,
+            })
     }
 }
 
@@ -351,7 +370,8 @@ struct RemotePane {
 impl RemotePane {
     fn act(&self, act: PaneAct) -> Reply<()> {
         let pane = self.pane;
-        self.shared.call_for_done(|call| PaneAsk::Act { call, pane, act })
+        self.shared
+            .call_for_done(|call| PaneAsk::Act { call, pane, act })
     }
 }
 

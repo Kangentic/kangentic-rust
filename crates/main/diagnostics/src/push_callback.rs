@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_shared_types::{CrashRecord, CrashRecordSource};
 use serde_json::Value;
 
@@ -40,7 +42,11 @@ impl PushCallbackReports {
         let mut facts = Facts::default();
         facts.error.name = Some(context("errorName").unwrap_or("Error").to_owned());
         facts.error.stack = record.stack.clone().filter(|stack| !stack.is_empty());
-        let method = if is_api_method(method) { method } else { "unknown" };
+        let method = if is_api_method(method) {
+            method
+        } else {
+            "unknown"
+        };
         let details = ChokepointDetails {
             tags: [("method".to_owned(), method.to_owned())].into(),
             fingerprint: Some(vec!["preload-callback".to_owned(), method.to_owned()]),

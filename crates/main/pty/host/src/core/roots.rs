@@ -13,11 +13,13 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_pty_lifecycle::spawn::exited_console_input::{ConsoleInput, write_to_exited_console};
 use kangentic_pty_output::buffer::grid::Grid;
-use kangentic_pty_output::process_tag::census::{CensusLiveRoot, HostMemoryCensus, HostMemoryCensusRequest};
+use kangentic_pty_output::process_tag::census::{
+    CensusLiveRoot, HostMemoryCensus, HostMemoryCensusRequest,
+};
 use kangentic_pty_output::process_tag::paths;
 use kangentic_pty_output::process_tag::reap::{
-    FailedLook, ReapError, ReapQueue, StopProcessRequest, StopProcessResult, Surroundings, TaggedReapRequest,
-    TaggedReapResult, TaggedReaper, TaskProbeRequest, TaskProbeResult,
+    FailedLook, ReapError, ReapQueue, StopProcessRequest, StopProcessResult, Surroundings,
+    TaggedReapRequest, TaggedReapResult, TaggedReaper, TaskProbeRequest, TaskProbeResult,
 };
 use kangentic_pty_output::process_tag::scan::{ProcessIdentity, ProcessReader};
 use kangentic_remote_link::error::RemoteError;
@@ -36,7 +38,8 @@ use crate::processes::dead_root_orphans::{
 };
 use crate::processes::exited_root_wait::{
     AGENT_EXIT_WAIT_MS, AgentExitWait, ExitedRoot, KILL_SNAPSHOT_CAP_MS, RootDescendant,
-    SPAWN_CLOCK_SLACK_MS, WaitSteps, agent_descendants_of, prune_exited_roots, wait_for_exited_root_trees,
+    SPAWN_CLOCK_SLACK_MS, WaitSteps, agent_descendants_of, prune_exited_roots,
+    wait_for_exited_root_trees,
 };
 use crate::protocol::{HandledErrorCode, HostProcessInfo, QueuedMethod};
 
@@ -164,7 +167,8 @@ impl Surroundings for ReaperSurroundings {
             FailedLook::TaskTreeProbe => HandledErrorCode::TaskTreeProbe,
             FailedLook::HostMemoryCensus => HandledErrorCode::HostMemoryCensus,
         };
-        self.errors.report(code, &RemoteError::new(error.to_string()));
+        self.errors
+            .report(code, &RemoteError::new(error.to_string()));
     }
 }
 
@@ -261,7 +265,9 @@ impl<G: Grid + 'static> Core<G> {
                 Some(api)
             }
             Err(error) => {
-                self.deps.errors.report(HandledErrorCode::OrphanApiLoad, &error);
+                self.deps
+                    .errors
+                    .report(HandledErrorCode::OrphanApiLoad, &error);
                 if !self.has_logged_orphan_api.replace(true) {
                     let message = &error.message;
                     tracing::warn!("[pty-host] could not load the Windows process API: {message}");
@@ -314,11 +320,15 @@ impl<G: Grid + 'static> Core<G> {
 
     /// `isLedgerRoot(entry)`: whether a reap may have to wait for what this terminal leaves running.
     fn task_to_wait_for<'a>(&self, pty: &'a SessionPty) -> Option<&'a str> {
-        pty.task().filter(|_| !self.is_shutting_down.get() && !pty.is_wsl)
+        pty.task()
+            .filter(|_| !self.is_shutting_down.get() && !pty.is_wsl)
     }
 
     /// `listDescendantsBeforeKill(entry)`: away from Windows, the agent of a shell about to be killed.
-    pub(super) fn list_descendants_before_kill(self: &Rc<Self>, pty: &SessionPty) -> Option<Descendants> {
+    pub(super) fn list_descendants_before_kill(
+        self: &Rc<Self>,
+        pty: &SessionPty,
+    ) -> Option<Descendants> {
         let list = self
             .deps
             .list_before_kill
@@ -337,7 +347,10 @@ impl<G: Grid + 'static> Core<G> {
     }
 
     /// Starts a list that every kill until its end shares.
-    fn share_listing(self: &Rc<Self>, listing: LocalBoxFuture<'static, Vec<ProcessInfo>>) -> SharedListing {
+    fn share_listing(
+        self: &Rc<Self>,
+        listing: LocalBoxFuture<'static, Vec<ProcessInfo>>,
+    ) -> SharedListing {
         let number = self.listings_started.get() + 1;
         self.listings_started.set(number);
         let core = Rc::downgrade(self);
@@ -345,7 +358,10 @@ impl<G: Grid + 'static> Core<G> {
             let rows: Rc<[ProcessInfo]> = listing.await.into();
             if let Some(core) = core.upgrade() {
                 let mut shared = core.pre_kill_listing.borrow_mut();
-                if shared.as_ref().is_some_and(|shared| shared.number == number) {
+                if shared
+                    .as_ref()
+                    .is_some_and(|shared| shared.number == number)
+                {
                     *shared = None;
                 }
             }
@@ -374,16 +390,21 @@ impl<G: Grid + 'static> Core<G> {
         } else {
             listing
         };
-        let shell = shell_pid.filter(|_| self.on_windows()).and_then(|shell_pid| {
-            let ptys = self.ptys.borrow();
-            let shell = ptys.values().find(|pty| pty.root.terminal.pid() == shell_pid)?;
-            let started_at_ms = shell.root.started_at_ms.get()?;
-            Some((shell_pid, started_at_ms, self.orphan_api.borrow().clone()?))
-        });
+        let shell = shell_pid
+            .filter(|_| self.on_windows())
+            .and_then(|shell_pid| {
+                let ptys = self.ptys.borrow();
+                let shell = ptys
+                    .values()
+                    .find(|pty| pty.root.terminal.pid() == shell_pid)?;
+                let started_at_ms = shell.root.started_at_ms.get()?;
+                Some((shell_pid, started_at_ms, self.orphan_api.borrow().clone()?))
+            });
         let monitor = Arc::clone(&self.deps.monitor);
         async move {
             let rows = listing.await;
-            let mut rows: Vec<HostProcessInfo> = rows.into_iter().map(HostProcessInfo::from).collect();
+            let mut rows: Vec<HostProcessInfo> =
+                rows.into_iter().map(HostProcessInfo::from).collect();
             if let Some((shell_pid, started_at_ms, api)) = shell {
                 let started_of = |pid| Some(api.identity_of(pid)?.started_at_ms);
                 monitor.time_sync_work("listing:shellChildren", || {
@@ -503,7 +524,8 @@ impl<G: Grid + 'static> Core<G> {
             };
             let is_stopping = || core.is_shutting_down.get();
             let clock = &*core.deps.clock;
-            let result = end_dead_root_orphans(&*api, root, clock, || ask_to_exit(&pty), is_stopping).await;
+            let result =
+                end_dead_root_orphans(&*api, root, clock, || ask_to_exit(&pty), is_stopping).await;
             if !result.found.is_empty() {
                 log_orphans(short(&pty.session_id), &result);
             }
@@ -539,7 +561,9 @@ impl<G: Grid + 'static> Core<G> {
             .map(|reaper| tokio::task::spawn_blocking(move || ask(&*reaper)));
         async move {
             match asked {
-                Some(asked) => asked.await.map_err(|error| RemoteError::new(error.to_string())),
+                Some(asked) => asked
+                    .await
+                    .map_err(|error| RemoteError::new(error.to_string())),
                 None => Ok(otherwise),
             }
         }

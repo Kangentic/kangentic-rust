@@ -79,7 +79,9 @@ fn version_for(segments: &[Segment]) -> Option<Version> {
 fn runs(text: &[u8]) -> Vec<Segment> {
     let mode = |byte: &u8| match byte {
         b'0'..=b'9' => Mode::Numeric,
-        b'A'..=b'Z' | b' ' | b'$' | b'%' | b'*' | b'+' | b'-' | b'.' | b'/' | b':' => Mode::Alphanumeric,
+        b'A'..=b'Z' | b' ' | b'$' | b'%' | b'*' | b'+' | b'-' | b'.' | b'/' | b':' => {
+            Mode::Alphanumeric
+        }
         _ => Mode::Byte,
     };
     let mut begin = 0;
@@ -114,34 +116,41 @@ fn segments(runs: &[Segment], version: Version) -> Vec<Segment> {
         let length = run.end - run.begin;
         let mut before = groups.last_mut();
         let modes = [Mode::Numeric, Mode::Alphanumeric, Mode::Byte];
-        let group = modes.into_iter().filter(|mode| *mode >= run.mode).map(|mode| {
-            let segment = Segment { mode, ..*run };
-            let alone = segment.encoded_len(version);
-            let ways = before.iter_mut().flat_map(|group| group.iter_mut().enumerate());
-            let ways = ways.map(|(index, choice)| {
-                let price = if choice.segment.mode == mode {
-                    let count = choice.last_count;
-                    choice.last_count += length;
-                    mode.data_bits_count(count + length) - mode.data_bits_count(count)
-                } else {
-                    choice.last_count = length;
-                    alone
-                };
-                (choice.cost + price, choice.cost, index)
+        let group = modes
+            .into_iter()
+            .filter(|mode| *mode >= run.mode)
+            .map(|mode| {
+                let segment = Segment { mode, ..*run };
+                let alone = segment.encoded_len(version);
+                let ways = before
+                    .iter_mut()
+                    .flat_map(|group| group.iter_mut().enumerate());
+                let ways = ways.map(|(index, choice)| {
+                    let price = if choice.segment.mode == mode {
+                        let count = choice.last_count;
+                        choice.last_count += length;
+                        mode.data_bits_count(count + length) - mode.data_bits_count(count)
+                    } else {
+                        choice.last_count = length;
+                        alone
+                    };
+                    (choice.cost + price, choice.cost, index)
+                });
+                let best = ways.min();
+                Choice {
+                    segment,
+                    cost: best.map_or(alone, |(cost, ..)| cost),
+                    before: best.map(|(.., index)| index),
+                    last_count: 0,
+                }
             });
-            let best = ways.min();
-            Choice {
-                segment,
-                cost: best.map_or(alone, |(cost, ..)| cost),
-                before: best.map(|(.., index)| index),
-                last_count: 0,
-            }
-        });
         let group = group.collect();
         groups.push(group);
     }
     let last = groups.last().into_iter().flatten().enumerate();
-    let mut index = last.min_by_key(|(_, choice)| choice.cost).map(|(index, _)| index);
+    let mut index = last
+        .min_by_key(|(_, choice)| choice.cost)
+        .map(|(index, _)| index);
     let mut chosen: Vec<Segment> = Vec::new();
     for group in groups.iter().rev() {
         let Some(choice) = index.and_then(|index| group.get(index)) else {
@@ -160,11 +169,18 @@ fn segments(runs: &[Segment], version: Version) -> Vec<Segment> {
 /// How hard a code is to read: `getPenaltyN1` to `getPenaltyN4` of `qrcode/lib/core/mask-pattern.js`.
 fn penalty(modules: &[bool], width: usize) -> usize {
     let rows: Vec<Vec<bool>> = modules.chunks(width).map(<[bool]>::to_vec).collect();
-    let column = |column: usize| rows.iter().filter_map(|row| row.get(column).copied()).collect();
+    let column = |column: usize| {
+        rows.iter()
+            .filter_map(|row| row.get(column).copied())
+            .collect()
+    };
     let columns: Vec<Vec<bool>> = (0..width).map(column).collect();
     let lines = || rows.iter().chain(&columns);
     let runs = lines().flat_map(|line| line.chunk_by(|left, right| left == right));
-    let long_runs: usize = runs.filter(|run| run.len() >= 5).map(|run| run.len() - 2).sum();
+    let long_runs: usize = runs
+        .filter(|run| run.len() >= 5)
+        .map(|run| run.len() - 2)
+        .sum();
     let blocks = rows
         .iter()
         .zip(rows.iter().skip(1))

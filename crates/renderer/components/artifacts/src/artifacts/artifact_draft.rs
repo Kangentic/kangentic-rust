@@ -1,10 +1,13 @@
 //! The changes a person makes to a task's links before they save the task.
 
-use kangentic_shared_content::artifacts::platforms::{artifact_key, find_links, parse_artifact_url};
+use kangentic_shared_content::artifacts::platforms::{
+    artifact_key, find_links, parse_artifact_url,
+};
 use kangentic_shared_content::artifacts::task_artifacts::{ArtifactState, apply_artifact_changes};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    TaskArtifact, TaskArtifactChanges, TaskArtifactChangesRenameItem, TaskArtifactInput, TaskArtifactSource,
+    TaskArtifact, TaskArtifactChanges, TaskArtifactChangesRenameItem, TaskArtifactInput,
+    TaskArtifactSource,
 };
 
 fn same_link(left: &str, right: &str) -> bool {
@@ -12,11 +15,19 @@ fn same_link(left: &str, right: &str) -> bool {
 }
 
 fn adds(draft: &TaskArtifactChanges, url: &str) -> bool {
-    draft.add.iter().flatten().any(|entry| same_link(&entry.url, url))
+    draft
+        .add
+        .iter()
+        .flatten()
+        .any(|entry| same_link(&entry.url, url))
 }
 
 fn removes(draft: &TaskArtifactChanges, url: &str) -> bool {
-    draft.remove.iter().flatten().any(|link| same_link(link, url))
+    draft
+        .remove
+        .iter()
+        .flatten()
+        .any(|link| same_link(link, url))
 }
 
 /// The links as they will be once the draft is saved.

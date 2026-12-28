@@ -8,10 +8,13 @@ use kangentic_artifact_viewer::bridge::messages::analytics::TrackFeatureUsed;
 use kangentic_artifact_viewer::bridge::messages::clipboard::SaveImage;
 use kangentic_artifact_viewer::bridge::messages::shell::OpenExternal;
 use kangentic_artifact_viewer::bridge::messages::{
-    Push, board_config, config, dialog, projects, sessions, ssh, swimlanes, task_detail_ownership, tasks,
+    Push, board_config, config, dialog, projects, sessions, ssh, swimlanes, task_detail_ownership,
+    tasks,
 };
 use kangentic_core_link::{Failure, Request};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_types::{
     AppConfig, BoardProfile, ConfigPatch, ConfigSetResult, Number, OnboardingStepKey, Project,
     ProjectRelocateOptions, ProjectRelocateResult, QueueSnapshot, Session, Swimlane, Task,
@@ -67,7 +70,11 @@ const CALLS: [(&str, &str, &[&str]); 17] = [
         "sessions.sendBoardPrompt",
         &["sessionId", "promptId"],
     ),
-    (TrackFeatureUsed::NAME, "analytics.trackFeatureUsed", &["feature"]),
+    (
+        TrackFeatureUsed::NAME,
+        "analytics.trackFeatureUsed",
+        &["feature"],
+    ),
     (
         sessions::CopyFileToHost::NAME,
         "sessions.copyFileToHost",
@@ -225,7 +232,8 @@ impl CoreLink for FakeLink {
             Ok(match method {
                 "config.get" => serde_json::to_value(whole_config(&answer)).unwrap(),
                 "swimlanes.list" => {
-                    let lanes: Vec<Swimlane> = answer.as_array().unwrap().iter().map(swimlane).collect();
+                    let lanes: Vec<Swimlane> =
+                        answer.as_array().unwrap().iter().map(swimlane).collect();
                     serde_json::to_value(lanes).unwrap()
                 }
                 _ => answer,
@@ -317,7 +325,11 @@ impl FakeApp {
         tell(&self.releases, ());
     }
 
-    fn listen<Heard: 'static>(&self, to: &Listeners<Heard>, run: Rc<dyn Fn(Heard)>) -> Subscription {
+    fn listen<Heard: 'static>(
+        &self,
+        to: &Listeners<Heard>,
+        run: Rc<dyn Fn(Heard)>,
+    ) -> Subscription {
         self.last_listener.set(self.last_listener.get() + 1);
         let (id, listeners) = (self.last_listener.get(), Rc::clone(to));
         listeners.borrow_mut().push((id, run));
@@ -399,7 +411,8 @@ impl FrameHost for FakeApp {
         self.toast_number.set(self.toast_number.get() + 1);
         let id = format!("toast-{}", self.toast_number.get());
         let toast = Toast::resolve(toast, id.clone(), Number::ZERO, Number::ZERO);
-        let mut line = json!({ "title": toast.title, "message": toast.message, "variant": toast.variant });
+        let mut line =
+            json!({ "title": toast.title, "message": toast.message, "variant": toast.variant });
         if toast.persistent {
             line["persistent"] = true.into();
         }
@@ -455,7 +468,9 @@ impl FrameHost for FakeApp {
         options: ProjectRelocateOptions,
     ) -> Running<Result<ProjectRelocateResult, CaughtError>> {
         let arguments = [json!(id), json!(new_path), json!(options)];
-        let moved = self.window.call::<Value>("test.relocateProject", &arguments);
+        let moved = self
+            .window
+            .call::<Value>("test.relocateProject", &arguments);
         let moved = async move {
             moved.await.map(|result| ProjectRelocateResult {
                 project: project(&result["project"]),
@@ -466,7 +481,8 @@ impl FrameHost for FakeApp {
     }
 
     fn set_divider_ratio(&self, task_id: &str, ratio: f64) {
-        self.window.note(json!(["ratio", task_id, Number::new(ratio)]));
+        self.window
+            .note(json!(["ratio", task_id, Number::new(ratio)]));
         lay_ratios(&self.sessions, &json!({ task_id: ratio }));
     }
 
@@ -480,7 +496,10 @@ impl FrameHost for FakeApp {
 
 fn rows<T: PartialEq + 'static>(values: &Value, make: impl Fn(&Value) -> T) -> Vec<Shared<T>> {
     let values = values.as_array().unwrap();
-    values.iter().map(|value| Shared::new(make(value))).collect()
+    values
+        .iter()
+        .map(|value| Shared::new(make(value)))
+        .collect()
 }
 
 fn lay_ratios(sessions: &Store<SessionState>, patch: &Value) {
@@ -525,7 +544,9 @@ pub fn lay(frame: &Frame, store: &str, patch: &Value) {
                     .set(|state| state.swimlanes = rows(value, swimlane).into());
             }
             ("board", "tasks") => {
-                frame.board.set(|state| state.tasks = rows(value, task).into());
+                frame
+                    .board
+                    .set(|state| state.tasks = rows(value, task).into());
             }
             ("board", "boardProfiles") => {
                 let profiles: Vec<BoardProfile> = read(value);
@@ -535,7 +556,9 @@ pub fn lay(frame: &Frame, store: &str, patch: &Value) {
             }
             ("config", "config") => {
                 let config = laid_over(&*frame.configs.get().config, value);
-                frame.configs.set(|state| state.config = Shared::new(config));
+                frame
+                    .configs
+                    .set(|state| state.config = Shared::new(config));
             }
             ("config", "loading") => {
                 frame.configs.set(|state| state.loading = value == true);
@@ -550,7 +573,9 @@ pub fn lay(frame: &Frame, store: &str, patch: &Value) {
                     .set(|state| state.onboarding_steps_completed = Shared::new(steps));
             }
             ("updater", "status") => {
-                frame.updater.set(|state| state.status = Shared::new(read(value)));
+                frame
+                    .updater
+                    .set(|state| state.status = Shared::new(read(value)));
             }
             ("updater", "landing") => {
                 frame.updater.set(|state| state.landing = value == true);

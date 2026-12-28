@@ -46,7 +46,9 @@ pub async fn read_diff(
         return Ok(Answer::Done(None));
     };
     let project_id = request.project_id;
-    if let (Some(ReadDiffAction::PullRequestChecks), Some(task_id)) = (request.action, &request.task_id) {
+    if let (Some(ReadDiffAction::PullRequestChecks), Some(task_id)) =
+        (request.action, &request.task_id)
+    {
         return checks.answer_read(app, &project_id, task_id).await;
     }
     let subscription = match &request.task_id {
@@ -88,7 +90,9 @@ pub async fn read_diff(
 
     if let Some(file_path) = request.file_path.filter(|path| !path.is_empty()) {
         let Some(file) = listed.files.into_iter().find(|file| file.path == file_path) else {
-            return Ok(Answer::refused(format!("No such file in the diff: {file_path}")));
+            return Ok(Answer::refused(format!(
+                "No such file in the diff: {file_path}"
+            )));
         };
         // Its bytes read as text would only fill the line.
         if file.binary {
@@ -121,7 +125,14 @@ pub async fn read_diff(
     let (reports, phone) = (Rc::clone(&app.reports), Rc::clone(session));
     let on_change = Rc::new(move || {
         let subject = subject.clone();
-        send_event(&phone, &*reports, BridgeEvent::Diff { subject, payload: () });
+        send_event(
+            &phone,
+            &*reports,
+            BridgeEvent::Diff {
+                subject,
+                payload: (),
+            },
+        );
     });
     let stop = app.diffs.watch(&git_directory, on_change);
     subscriptions.set(&subscription, stop);

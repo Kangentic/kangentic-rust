@@ -27,7 +27,10 @@ pub(super) static BITBUCKET: SiteService = SiteService {
     probe_path: "/rest/api/1.0/application-properties",
     probe_statuses: &[200],
     is_probe_answer: |_, page| {
-        let name = page["displayName"].as_str().unwrap_or_default().to_lowercase();
+        let name = page["displayName"]
+            .as_str()
+            .unwrap_or_default()
+            .to_lowercase();
         page["version"].is_string() && (name.contains("bitbucket") || name.contains("stash"))
     },
 };
@@ -49,7 +52,9 @@ pub(super) fn message_in(body: &Value) -> Option<String> {
         value => format!("{field}: {}", shown(value)),
     };
     match &error["fields"] {
-        Value::Object(fields) => parts.extend(fields.iter().map(|(field, value)| line(field, value))),
+        Value::Object(fields) => {
+            parts.extend(fields.iter().map(|(field, value)| line(field, value)))
+        }
         Value::Array(values) => {
             let lines = values.iter().enumerate();
             parts.extend(lines.map(|(index, value)| line(&index.to_string(), value)));
@@ -151,7 +156,10 @@ impl SiteAccount for BitbucketCredential {
     }
 
     async fn renew(self, accounts: &BitbucketAccounts, now: i64) -> Result<Self, BoardError> {
-        let refresh_token = self.refresh_token.as_ref().map_or("", |token| token.0.as_str());
+        let refresh_token = self
+            .refresh_token
+            .as_ref()
+            .map_or("", |token| token.0.as_str());
         let tokens = refresh_tokens(&*accounts.http, refresh_token, now).await?;
         Ok(Self {
             secret: tokens.access_token,
@@ -177,13 +185,19 @@ pub(super) struct BitbucketTokens {
 
 /// `parseBitbucketTokenAnswer`: `None` for an answer without tokens. As in the original, a lifetime past the
 /// last date there is fails with an error of its own.
-pub(super) fn parse_token_answer(answer: &str, now: i64) -> Result<Option<BitbucketTokens>, BoardError> {
+pub(super) fn parse_token_answer(
+    answer: &str,
+    now: i64,
+) -> Result<Option<BitbucketTokens>, BoardError> {
     let answer = parse_json(answer).unwrap_or_default();
     let token = |key: &str| filled(&answer[key]).map(|token| Secret(token.to_owned()));
-    let (Some(access_token), Some(refresh_token)) = (token("access_token"), token("refresh_token")) else {
+    let (Some(access_token), Some(refresh_token)) = (token("access_token"), token("refresh_token"))
+    else {
         return Ok(None);
     };
-    let lifetime = answer["expires_in"].as_f64().filter(|seconds| *seconds > 0.0);
+    let lifetime = answer["expires_in"]
+        .as_f64()
+        .filter(|seconds| *seconds > 0.0);
     let lifetime = lifetime.unwrap_or(DEFAULT_LIFETIME_SECONDS) * 1000.0;
     Ok(Some(BitbucketTokens {
         access_token,

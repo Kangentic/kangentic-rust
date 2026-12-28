@@ -82,7 +82,9 @@ impl Scene {
     /// Writes a part down when it changed.
     fn say(&self, name: &str, value: Value) {
         if self.said.borrow().get(name) != Some(&value) {
-            self.said.borrow_mut().insert(name.to_owned(), value.clone());
+            self.said
+                .borrow_mut()
+                .insert(name.to_owned(), value.clone());
             self.note(json!([name, value]));
         }
     }
@@ -90,7 +92,8 @@ impl Scene {
     fn settle_call(&self, method: &str, outcome: Result<Value, Failure>) {
         let mut calls = self.calls.borrow_mut();
         let place = calls.iter().position(|(waits, _)| *waits == method);
-        let (_, waits) = calls.remove(place.unwrap_or_else(|| panic!("nothing waits for {method}")));
+        let (_, waits) =
+            calls.remove(place.unwrap_or_else(|| panic!("nothing waits for {method}")));
         waits.replace(Some(outcome));
     }
 
@@ -105,7 +108,11 @@ impl Scene {
     fn work(&self) {
         let waker = Waker::from(Arc::new(Awake));
         let mut work = self.work.take();
-        work.retain_mut(|work| work.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
+        work.retain_mut(|work| {
+            work.as_mut()
+                .poll(&mut Context::from_waker(&waker))
+                .is_pending()
+        });
         self.work.borrow_mut().splice(0..0, work);
     }
 }
@@ -122,7 +129,9 @@ impl Timers for Scene {
     }
 
     fn clear_timeout(&self, timer: TimerId) {
-        self.timers.borrow_mut().retain(|waiting| waiting.id != timer);
+        self.timers
+            .borrow_mut()
+            .retain(|waiting| waiting.id != timer);
     }
 }
 
@@ -171,7 +180,10 @@ impl Outside for Scene {
         self.work.borrow_mut().push(work);
     }
 
-    #[expect(clippy::cast_possible_truncation, reason = "a scene waits whole milliseconds")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a scene waits whole milliseconds"
+    )]
     fn now(&self) -> i64 {
         self.now.get() as i64
     }
@@ -240,13 +252,26 @@ impl Play {
         );
         let frames = Rc::new(BrowserWindow);
         let find_bars = TerminalFindRegistry::default();
-        let others = StandIns::new(Rc::clone(&scene) as _, find_bars.clone(), Rc::new(|_, _| true));
+        let others = StandIns::new(
+            Rc::clone(&scene) as _,
+            find_bars.clone(),
+            Rc::new(|_, _| true),
+        );
         let page = fake_page(Ground {
             outside: Rc::clone(&scene) as _,
             pushes: Rc::clone(&scene) as _,
             timers: Rc::clone(&scene) as _,
-            resizes: WindowTerminalResizes::new(gate, Rc::clone(&scene) as _, Rc::clone(&scene) as _),
-            layouts: TerminalLayouts::new(Rc::clone(&scene) as _, frames, trace, Box::new(|| false)),
+            resizes: WindowTerminalResizes::new(
+                gate,
+                Rc::clone(&scene) as _,
+                Rc::clone(&scene) as _,
+            ),
+            layouts: TerminalLayouts::new(
+                Rc::clone(&scene) as _,
+                frames,
+                trace,
+                Box::new(|| false),
+            ),
             layers: WindowManagers::default(),
             views: Rc::new(NoViews),
             memory: CommandTerminalMemory::default(),
@@ -287,7 +312,9 @@ impl Play {
         loop {
             let due = {
                 let mut timers = scene.timers.borrow_mut();
-                timers.sort_by(|left, right| left.at.total_cmp(&right.at).then(left.id.cmp(&right.id)));
+                timers.sort_by(|left, right| {
+                    left.at.total_cmp(&right.at).then(left.id.cmp(&right.id))
+                });
                 let is_due = timers.first().is_some_and(|timer| timer.at <= end);
                 is_due.then(|| timers.remove(0))
             };
@@ -314,7 +341,9 @@ impl Play {
         };
         let mut dom = VirtualDom::new(mounted).with_root_context(mount.clone());
         dom.rebuild_in_place();
-        self.mounts.borrow_mut().insert(name, Mounted { mount, dom });
+        self.mounts
+            .borrow_mut()
+            .insert(name, Mounted { mount, dom });
     }
 
     fn look(&self) {

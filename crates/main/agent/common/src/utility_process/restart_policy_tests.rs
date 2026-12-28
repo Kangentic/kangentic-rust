@@ -71,7 +71,10 @@ impl Bench {
         let mut options = UtilityRestartPolicyOptions::new(SERVICE);
         options.clock = clock.clone();
         change(&mut options);
-        let (told, run) = (Arc::new(Told::default()), Arc::new(UtilityCrashRun::default()));
+        let (told, run) = (
+            Arc::new(Told::default()),
+            Arc::new(UtilityCrashRun::default()),
+        );
         Self {
             policy: UtilityRestartPolicy::new(options.clone(), told.clone(), run.clone()),
             clock,
@@ -82,7 +85,10 @@ impl Bench {
     }
 
     /// Another policy in the same run of the app.
-    fn rebuilt(&self, change: impl FnOnce(&mut UtilityRestartPolicyOptions)) -> UtilityRestartPolicy {
+    fn rebuilt(
+        &self,
+        change: impl FnOnce(&mut UtilityRestartPolicyOptions),
+    ) -> UtilityRestartPolicy {
         let mut options = self.options.clone();
         change(&mut options);
         UtilityRestartPolicy::new(options, self.told.clone(), self.run.clone())
@@ -304,7 +310,10 @@ fn says_how_late_the_timers_were_and_whether_the_worker_ran() {
         ("yes", "1-5s")
     );
     assert!(!report.tags.contains_key("request_timer_late"));
-    assert_eq!(report.contexts["utility_process"].get("appNapActivity"), None);
+    assert_eq!(
+        report.contexts["utility_process"].get("appNapActivity"),
+        None
+    );
 }
 
 #[test]
@@ -318,8 +327,9 @@ fn describes_the_newest_crash_in_words() {
     );
     bench.fail(detail(RequestTimeout));
     assert_eq!(bench.description().unwrap(), "did not answer in time");
-    let stderr =
-        printed("node:internal/modules/cjs/loader:1228\n  throw err;\n\nError: sqlite-vec failed to load");
+    let stderr = printed(
+        "node:internal/modules/cjs/loader:1228\n  throw err;\n\nError: sqlite-vec failed to load",
+    );
     bench
         .policy
         .record_crash(None, stderr, Some(detail(ReadyTimeout)));
@@ -426,7 +436,10 @@ fn reports_only_giving_up_when_the_first_crash_does_that() {
         .iter()
         .map(|report| report.fingerprint[0].clone())
         .collect();
-    assert_eq!(kinds, ["utility-process-latched", "utility-process-latched"]);
+    assert_eq!(
+        kinds,
+        ["utility-process-latched", "utility-process-latched"]
+    );
     assert!(!bench.reports()[0].tags.contains_key("phase"));
 }
 
@@ -437,7 +450,9 @@ fn gives_up_for_the_run_when_a_native_module_cannot_load() {
         options.report_first_crash = true;
         options.max_crashes = 1;
     });
-    bench.policy.record_crash(Some(1), printed(DLOPEN_STDERR), None);
+    bench
+        .policy
+        .record_crash(Some(1), printed(DLOPEN_STDERR), None);
     bench.advance(3_000_000);
     bench.policy.reset();
     let rebuilt = bench.rebuilt(|_| {});
@@ -467,7 +482,14 @@ fn gives_up_for_the_run_when_a_native_module_cannot_load() {
     let tags: Vec<&str> = reports[0].tags.keys().map(String::as_str).collect();
     assert_eq!(
         tags,
-        ["source", "service", "exitCode", "crashCount", "cause", "code"]
+        [
+            "source",
+            "service",
+            "exitCode",
+            "crashCount",
+            "cause",
+            "code"
+        ]
     );
     assert_eq!(reports[0].tags["crashCount"], "1");
     let context = reports[0].contexts["utility_process"].as_object().unwrap();
@@ -522,9 +544,11 @@ async fn counts_at_once_and_reports_when_the_stderr_has_ended() {
         .policy
         .record_crash(Some(137), Some(Arc::new(latching.clone())), None);
     let after_latch = open_tail();
-    bench
-        .policy
-        .record_crash(None, Some(Arc::new(after_latch)), Some(detail(RequestTimeout)));
+    bench.policy.record_crash(
+        None,
+        Some(Arc::new(after_latch)),
+        Some(detail(RequestTimeout)),
+    );
     settle().await;
     assert!(bench.policy.exhausted());
     assert_eq!(bench.events()[1]["exitCode"], 137);
@@ -550,7 +574,9 @@ async fn reports_at_the_bound_when_the_stderr_never_ends() {
     let bench = Bench::with(|options| options.max_crashes = 1);
     let tail = StderrTail::new("/home/dev", Platform::Linux);
     tail.mark_stream_open();
-    bench.policy.record_crash(Some(1), Some(Arc::new(tail)), None);
+    bench
+        .policy
+        .record_crash(Some(1), Some(Arc::new(tail)), None);
     tokio::time::sleep(STDERR_DRAIN_BOUND - Duration::from_millis(1)).await;
     assert!(bench.reports().is_empty());
     tokio::time::sleep(Duration::from_millis(2)).await;

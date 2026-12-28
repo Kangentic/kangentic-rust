@@ -14,7 +14,10 @@ const fn option(value: UsageTimePeriod, label: Message) -> PeriodOption {
 }
 
 pub const PERIOD_OPTIONS: [PeriodOption; 5] = [
-    option(UsageTimePeriod::Live, msg!("Live", context: "Usage statistics")),
+    option(
+        UsageTimePeriod::Live,
+        msg!("Live", context: "Usage statistics"),
+    ),
     option(UsageTimePeriod::Today, msg!("Today")),
     option(UsageTimePeriod::Week, msg!("This Week")),
     option(UsageTimePeriod::Month, msg!("This Month")),

@@ -37,7 +37,8 @@ use crate::pages::{Pages, color};
 use crate::place::original_program;
 use crate::window_messages::KeepOneReady;
 use crate::window_messages::{
-    OpenAsks, PickPath, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsk, WindowAsks, WindowCall,
+    OpenAsks, PickPath, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsk, WindowAsks,
+    WindowCall,
 };
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -153,7 +154,10 @@ pub fn answer_the_core(
     let (of_events, own) = (Arc::clone(pages), window.clone());
     window.on_window_event(move |event| of_events.say_event(None, &own, event));
     let hear = Box::new(move |update: String| calls.hear(&update));
-    pages.main.core.follow_always(WindowAsks::NAME.to_owned(), hear);
+    pages
+        .main
+        .core
+        .follow_always(WindowAsks::NAME.to_owned(), hear);
 }
 
 /// Nothing under these locks can be left half written, so a poisoned one is still good.
@@ -233,7 +237,8 @@ impl WindowCalls {
             }
             WindowCall::SetProgress { page, progress } => {
                 let window = self.window(page);
-                let drawn = window.and_then(|window| Ok(window.set_progress_bar(bar_of(progress))?));
+                let drawn =
+                    window.and_then(|window| Ok(window.set_progress_bar(bar_of(progress))?));
                 self.answer(id, drawn.and_then(json));
             }
             WindowCall::Displays => {
@@ -264,7 +269,9 @@ impl WindowCalls {
                 self.pages.main.core.end();
             }
             #[cfg(feature = "devtools")]
-            WindowCall::CloseMenu => self.answer(id, crate::window_menu::close_open_menu().and_then(json)),
+            WindowCall::CloseMenu => {
+                self.answer(id, crate::window_menu::close_open_menu().and_then(json))
+            }
             waits => {
                 self.pages.main.runtime.spawn(async move {
                     let done = calls.wait_for(waits).await;
@@ -319,7 +326,8 @@ impl WindowCalls {
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T, Error> {
         let (tell, told) = oneshot::channel();
-        self.app.run_on_main_thread(move || drop(tell.send(work())))?;
+        self.app
+            .run_on_main_thread(move || drop(tell.send(work())))?;
         Ok(told.await?)
     }
 
@@ -339,7 +347,8 @@ impl WindowCalls {
         #[cfg(windows)]
         {
             let parent = window.hwnd()?.0 as isize;
-            let showing = tokio::task::spawn_blocking(move || message_box::show(Some(parent), &message));
+            let showing =
+                tokio::task::spawn_blocking(move || message_box::show(Some(parent), &message));
             Ok(showing.await??)
         }
         #[cfg(not(windows))]
@@ -382,7 +391,8 @@ impl WindowCalls {
     }
 
     fn write_text(&self, text: String) -> Done {
-        self.clipboard().with(|clipboard| clipboard.set_text(text))?;
+        self.clipboard()
+            .with(|clipboard| clipboard.set_text(text))?;
         json(())
     }
 
@@ -397,7 +407,10 @@ impl WindowCalls {
             Err(arboard::Error::ContentNotAvailable) => return Ok(Value::Null),
             Err(error) => return Err(error.into()),
         };
-        let (width, height) = (u32::try_from(picture.width)?, u32::try_from(picture.height)?);
+        let (width, height) = (
+            u32::try_from(picture.width)?,
+            u32::try_from(picture.height)?,
+        );
         let picture = RgbaImage::from_raw(width, height, picture.bytes.into_owned())
             .ok_or("the clipboard's picture has too few pixels")?;
         let mut png = Cursor::new(Vec::new());
@@ -454,7 +467,11 @@ impl WindowCalls {
             let (_, png) = address.split_once(',').ok_or("the badge is no picture")?;
             let picture = image::load_from_memory(&STANDARD.decode(png)?)?.into_rgba8();
             let (width, height) = picture.dimensions();
-            Ok::<_, Error>(tauri::image::Image::new_owned(picture.into_raw(), width, height))
+            Ok::<_, Error>(tauri::image::Image::new_owned(
+                picture.into_raw(),
+                width,
+                height,
+            ))
         });
         self.window(None)?.set_overlay_icon(icon.transpose()?)?;
         json(())
@@ -560,7 +577,11 @@ pub fn standing(window: &WebviewWindow) -> tauri::Result<Standing> {
 }
 
 /// Shows a window, and the program in front keeps the keyboard.
-pub fn show_without_focus(window: &WebviewWindow, maximize: bool, minimize: bool) -> tauri::Result<()> {
+pub fn show_without_focus(
+    window: &WebviewWindow,
+    maximize: bool,
+    minimize: bool,
+) -> tauri::Result<()> {
     quietly(window, move |window| {
         if maximize {
             window.maximize()?;

@@ -132,7 +132,10 @@ impl ConditionLines {
 
     /// Those of a column's first message, which has no Text match.
     #[must_use]
-    pub fn of_first_message(filter: Option<&AutomationTaskFilter>, condition: Option<&str>) -> Self {
+    pub fn of_first_message(
+        filter: Option<&AutomationTaskFilter>,
+        condition: Option<&str>,
+    ) -> Self {
         Self::new(filter, None, condition)
     }
 
@@ -141,8 +144,8 @@ impl ConditionLines {
         text: Option<(ConditionLineKind, &str)>,
         condition: Option<&str>,
     ) -> Self {
-        let AutomationTaskFilter { priorities, labels } =
-            normalize_task_filter(filter).unwrap_or_else(|| AutomationTaskFilter {
+        let AutomationTaskFilter { priorities, labels } = normalize_task_filter(filter)
+            .unwrap_or_else(|| AutomationTaskFilter {
                 priorities: empty_filter_list(),
                 labels: empty_filter_list(),
             });
@@ -150,13 +153,21 @@ impl ConditionLines {
         for kind in ConditionLineKind::ALL {
             for mode in TaskFilterMode::ALL.iter().copied() {
                 let is_listed = match (kind, mode) {
-                    (ConditionLineKind::Priority, TaskFilterMode::With) => !priorities.with.is_empty(),
-                    (ConditionLineKind::Priority, TaskFilterMode::Without) => !priorities.without.is_empty(),
+                    (ConditionLineKind::Priority, TaskFilterMode::With) => {
+                        !priorities.with.is_empty()
+                    }
+                    (ConditionLineKind::Priority, TaskFilterMode::Without) => {
+                        !priorities.without.is_empty()
+                    }
                     (ConditionLineKind::Labels, TaskFilterMode::With) => !labels.with.is_empty(),
-                    (ConditionLineKind::Labels, TaskFilterMode::Without) => !labels.without.is_empty(),
+                    (ConditionLineKind::Labels, TaskFilterMode::Without) => {
+                        !labels.without.is_empty()
+                    }
                     (_, TaskFilterMode::Without) => false,
                     (ConditionLineKind::Evaluation, TaskFilterMode::With) => condition.is_some(),
-                    (kind, TaskFilterMode::With) => text.is_some_and(|(text_kind, _)| text_kind == kind),
+                    (kind, TaskFilterMode::With) => {
+                        text.is_some_and(|(text_kind, _)| text_kind == kind)
+                    }
                 };
                 if is_listed {
                     entries.push(ConditionLineEntry {
@@ -234,7 +245,9 @@ impl ConditionLines {
             ConditionLineKind::Priority => {
                 std::mem::swap(&mut next.priorities.with, &mut next.priorities.without);
             }
-            ConditionLineKind::Labels => std::mem::swap(&mut next.labels.with, &mut next.labels.without),
+            ConditionLineKind::Labels => {
+                std::mem::swap(&mut next.labels.with, &mut next.labels.without)
+            }
             _ => return None,
         }
         Some(next)
@@ -243,7 +256,10 @@ impl ConditionLines {
 
 /// Why a line of this kind does nothing on this trigger: `conditionKindUnavailable`.
 #[must_use]
-pub fn condition_kind_unavailable(kind: ConditionLineKind, trigger: AutomationTrigger) -> Option<Message> {
+pub fn condition_kind_unavailable(
+    kind: ConditionLineKind,
+    trigger: AutomationTrigger,
+) -> Option<Message> {
     (kind.is_text() && trigger != AutomationTrigger::TurnEnd).then(|| msg!("Turn end only"))
 }
 
@@ -268,7 +284,10 @@ pub fn addable_condition_kinds(
             && !(kind.is_text() && (has_text || trigger != AutomationTrigger::TurnEnd))
             && !(*kind == ConditionLineKind::Prompt && reports_user_messages == Some(false))
     };
-    ConditionLineKind::ALL.into_iter().filter(is_addable).collect()
+    ConditionLineKind::ALL
+        .into_iter()
+        .filter(is_addable)
+        .collect()
 }
 
 /// How a kind reads, in the menu and on its line.
@@ -350,7 +369,12 @@ pub fn ConditionList(
     excluded_kinds: Vec<ConditionLineKind>,
 ) -> Element {
     let list = use_element_ref();
-    let addable = addable_condition_kinds(&lines.entries, trigger, reports_user_messages, &excluded_kinds);
+    let addable = addable_condition_kinds(
+        &lines.entries,
+        trigger,
+        reports_user_messages,
+        &excluded_kinds,
+    );
     let add_line = use_callback({
         let (lines, list) = (lines.clone(), list.clone());
         move |kind: ConditionLineKind| {
@@ -448,7 +472,11 @@ fn ConditionLine(
     let info = kind_info(kind);
     let name = info.name.show();
     let unavailable = condition_kind_unavailable(kind, trigger);
-    let faded = if unavailable.is_some() { "opacity-50" } else { "" };
+    let faded = if unavailable.is_some() {
+        "opacity-50"
+    } else {
+        ""
+    };
     let is_other = |other: &ConditionLineEntry| other.key != key && other.kind == kind;
     let other_line_has_mode = lines.entries.iter().any(is_other);
     let field = match kind {
@@ -621,8 +649,14 @@ fn PriorityLineField(
         .map(ToString::to_string)
         .collect();
     let level_name = move |value: String| {
-        let level = value.parse().ok().and_then(|index: usize| levels.get(index));
-        level.map_or_else(|| value.clone(), |level| display_priority_label(&level.label))
+        let level = value
+            .parse()
+            .ok()
+            .and_then(|index: usize| levels.get(index));
+        level.map_or_else(
+            || value.clone(),
+            |level| display_priority_label(&level.label),
+        )
     };
     rsx! {
         LabelInput {
@@ -816,7 +850,10 @@ fn EvaluationTip() -> Element {
 
 /// The button under the lines, and its menu of the kinds that can still be added.
 #[component]
-fn AddConditionButton(addable: Vec<ConditionLineKind>, onadd: EventHandler<ConditionLineKind>) -> Element {
+fn AddConditionButton(
+    addable: Vec<ConditionLineKind>,
+    onadd: EventHandler<ConditionLineKind>,
+) -> Element {
     let mut open = use_signal(|| false);
     let button = use_element_ref();
     let menu = use_element_ref();

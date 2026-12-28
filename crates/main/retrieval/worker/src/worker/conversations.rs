@@ -15,8 +15,8 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_core::adapter::{AgentAdapter, Asked, Conversation, Feature, RunTranscript};
 use kangentic_agent_core::transcripts::{
-    ArchivedConversation, ArchivedPage, ConversationStore, HistoryPageRequest, LocateRequest, ReadFacts,
-    ResolvedTaskTranscript, TranscriptCache, Transcripts, TurnReader,
+    ArchivedConversation, ArchivedPage, ConversationStore, HistoryPageRequest, LocateRequest,
+    ReadFacts, ResolvedTaskTranscript, TranscriptCache, Transcripts, TurnReader,
 };
 use kangentic_agent_launch::conversation::{CallWindow, format_conversation_tail};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
@@ -39,10 +39,10 @@ use super::methods::{Answered, WorkerHost, answer, unreadable, wire};
 use super::phones::{PhoneTranscripts, Phones};
 use super::read_again::ReadAgain;
 use super::requests::{
-    LocateTurn, MobileRelease, MobileSync, ReadFinalReply, ReadLatestTurnMessages, ReadOwnerReplies,
-    ReadPage, ReadRecapTail, ReadTaskTranscript, ReadTimeline, ReadToolCounts, ReadToolResultTokens,
-    ReadToolResultsWritten, ReadTrail, ReadTranscriptUsage, ReadTurnUserMessages, ReadWindow,
-    RunTranscriptRef,
+    LocateTurn, MobileRelease, MobileSync, ReadFinalReply, ReadLatestTurnMessages,
+    ReadOwnerReplies, ReadPage, ReadRecapTail, ReadTaskTranscript, ReadTimeline, ReadToolCounts,
+    ReadToolResultTokens, ReadToolResultsWritten, ReadTrail, ReadTranscriptUsage,
+    ReadTurnUserMessages, ReadWindow, RunTranscriptRef,
 };
 use crate::agents::WorkerAgents;
 use crate::archive::{ArchiveReader, read_archived_page};
@@ -233,8 +233,9 @@ fn task_transcript_json(
     if let Some((base_revision, base)) = base {
         let changed: Vec<usize> = (0..entries.len())
             .filter(|index| {
-                base.get(*index)
-                    .is_none_or(|before| !Arc::ptr_eq(before, &entries[*index]) && before != &entries[*index])
+                base.get(*index).is_none_or(|before| {
+                    !Arc::ptr_eq(before, &entries[*index]) && before != &entries[*index]
+                })
             })
             .collect();
         #[expect(clippy::cast_precision_loss, reason = "a count of entries")]
@@ -355,7 +356,11 @@ impl Conversations {
         adopt_remote_targets(&self.agents, targets);
     }
 
-    fn store<Host: WorkerHost>(&self, host: &Host, project_id: &str) -> Option<Store<Host::Database>> {
+    fn store<Host: WorkerHost>(
+        &self,
+        host: &Host,
+        project_id: &str,
+    ) -> Option<Store<Host::Database>> {
         Some(self.store_in(host.open_or_fail(project_id).ok()?))
     }
 
@@ -375,11 +380,17 @@ impl Conversations {
         task_id: Option<&str>,
     ) -> Result<Option<ResolvedTaskTranscript>, WorkerError> {
         let store = self.store_in(host.open_or_fail(project_id)?);
-        Ok(self.transcripts.resolve_task(&store, session_id, task_id).await?)
+        Ok(self
+            .transcripts
+            .resolve_task(&store, session_id, task_id)
+            .await?)
     }
 
     /// The agent of a live session's conversation, and where that is.
-    fn reads_of(&self, facts: super::requests::TrailFacts) -> (Option<&dyn AgentAdapter>, ReadFacts) {
+    fn reads_of(
+        &self,
+        facts: super::requests::TrailFacts,
+    ) -> (Option<&dyn AgentAdapter>, ReadFacts) {
         let facts = ReadFacts::from(facts);
         (self.agents.of_session(&facts.session_type), facts)
     }
@@ -403,9 +414,10 @@ impl Conversations {
         params: Value,
     ) -> Answered {
         match method {
-            ReadTaskTranscript::METHOD | ReadWindow::METHOD | MobileSync::METHOD | MobileRelease::METHOD => {
-                self.whole(host, method, params).await
-            }
+            ReadTaskTranscript::METHOD
+            | ReadWindow::METHOD
+            | MobileSync::METHOD
+            | MobileRelease::METHOD => self.whole(host, method, params).await,
             ReadPage::METHOD | LocateTurn::METHOD | ReadTimeline::METHOD => {
                 self.history(host, method, params).await
             }
@@ -413,7 +425,9 @@ impl Conversations {
             | ReadToolCounts::METHOD
             | ReadToolResultTokens::METHOD
             | ReadToolResultsWritten::METHOD => self.run(method, params).await,
-            StructuredTranscript::METHOD | ReadRecapTail::METHOD => self.text(host, method, params).await,
+            StructuredTranscript::METHOD | ReadRecapTail::METHOD => {
+                self.text(host, method, params).await
+            }
             _ => self.turn(method, params).await,
         }
     }
@@ -469,7 +483,12 @@ impl Conversations {
     }
 
     /// The part of a long conversation the viewer does not have. One is read at a time.
-    async fn history<Host: WorkerHost>(&self, host: &Host, method: &str, params: Value) -> Answered {
+    async fn history<Host: WorkerHost>(
+        &self,
+        host: &Host,
+        method: &str,
+        params: Value,
+    ) -> Answered {
         let not_found = TranscriptPageUnavailableReason::NotFound;
         let transcripts = Arc::clone(&self.transcripts);
         match method {
@@ -487,7 +506,8 @@ impl Conversations {
                         source_token: asked.source_token,
                         ..HistoryPageRequest::new(asked.conversation_id, asked.direction)
                     };
-                    let read = async move { Ok(transcripts.read_history_page(&store, &page).await?) };
+                    let read =
+                        async move { Ok(transcripts.read_history_page(&store, &page).await?) };
                     let read = self.history.run(asked.request_key.as_deref(), read).await;
                     let response = read_in_turn(read, |why| match why {
                         NotRead::Busy => TranscriptPageResponse::Busy,
@@ -510,7 +530,8 @@ impl Conversations {
                         turn_ts: asked.turn_ts.flatten(),
                         chunk_id: asked.chunk_id.flatten().and_then(Number::as_i64),
                     };
-                    let read = async move { Ok(transcripts.locate_history_turn(&store, &turn).await?) };
+                    let read =
+                        async move { Ok(transcripts.locate_history_turn(&store, &turn).await?) };
                     let read = self.history.run(asked.request_key.as_deref(), read).await;
                     let response = read_in_turn(read, |why| match why {
                         NotRead::Busy => TranscriptLocateResponse::Busy,
@@ -527,7 +548,8 @@ impl Conversations {
                         return Ok(TranscriptTimelineResponse::Unavailable { reason: not_found });
                     };
                     let (key, id) = (request.request.request_key, request.request.conversation_id);
-                    let read = async move { Ok(transcripts.read_history_timeline(&store, &id).await?) };
+                    let read =
+                        async move { Ok(transcripts.read_history_timeline(&store, &id).await?) };
                     let read = self.history.run(key.as_deref(), read).await;
                     read_in_turn(read, |why| match why {
                         NotRead::Busy => TranscriptTimelineResponse::Busy,
@@ -548,9 +570,16 @@ impl Conversations {
                     let (adapter, facts) = self.reads_of(request.facts);
                     let Some(adapter) = adapter else {
                         let cursor = request.cursor;
-                        return Ok(json!({ "previews": [], "cursor": cursor, "usedFallback": false }));
+                        return Ok(
+                            json!({ "previews": [], "cursor": cursor, "usedFallback": false }),
+                        );
                     };
-                    wire(&self.turns.read_trail(adapter, &facts, request.cursor).await?)
+                    wire(
+                        &self
+                            .turns
+                            .read_trail(adapter, &facts, request.cursor)
+                            .await?,
+                    )
                 })
                 .await
             }
@@ -610,7 +639,10 @@ impl Conversations {
                     let Some(adapter) = adapter else {
                         return Ok(None);
                     };
-                    Ok(self.turns.read_latest_turn_messages(adapter, &facts).await?)
+                    Ok(self
+                        .turns
+                        .read_latest_turn_messages(adapter, &facts)
+                        .await?)
                 })
                 .await
             }
@@ -669,7 +701,10 @@ impl Conversations {
                 answer(params, async |request: ReadToolCounts| {
                     let window = window_of(request.since_ms, request.until_ms);
                     let run = self.run_of(request.run);
-                    asked(run.and_then(|(adapter, run)| adapter.transcript_tool_counts(run, window))).await
+                    asked(
+                        run.and_then(|(adapter, run)| adapter.transcript_tool_counts(run, window)),
+                    )
+                    .await
                 })
                 .await
             }
@@ -677,8 +712,10 @@ impl Conversations {
                 answer(params, async |request: ReadToolResultTokens| {
                     let window = window_of(request.since_ms, request.until_ms);
                     let run = self.run_of(request.run);
-                    asked(run.and_then(|(adapter, run)| adapter.transcript_tool_result_tokens(run, window)))
-                        .await
+                    asked(run.and_then(|(adapter, run)| {
+                        adapter.transcript_tool_result_tokens(run, window)
+                    }))
+                    .await
                 })
                 .await
             }

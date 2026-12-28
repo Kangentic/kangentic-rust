@@ -24,7 +24,9 @@ use super::instance::{Instance, find};
 use super::oauth::{authorize_url, read_callback, sign_in_options};
 use super::*;
 use crate::site_accounts::{credential_for_url, host_name_of};
-use crate::testing::{FakeHttp, NoBrowser, RecordedReports, ServiceRig, already_imported, outcome, to_json};
+use crate::testing::{
+    FakeHttp, NoBrowser, RecordedReports, ServiceRig, already_imported, outcome, to_json,
+};
 
 const NOW: &str = "2026-11-17T12:00:00.000Z";
 const COM: &str = "https://gitlab.com";
@@ -160,7 +162,8 @@ async fn step(rig: &Rig, step: &[Value]) -> Result<Value, BoardError> {
         "sign-in" => to_json(rig.connection.finish(signed_in(&second)).await?),
         "exchange" => {
             let field = |key: &str| first[key].as_str().unwrap();
-            let (code, verifier, uri) = (field("code"), field("codeVerifier"), field("redirectUri"));
+            let (code, verifier, uri) =
+                (field("code"), field("codeVerifier"), field("redirectUri"));
             tokens_of(exchange_code(accounts, code, verifier, uri).await?)
         }
         "paginate" => {
@@ -175,7 +178,10 @@ async fn step(rig: &Rig, step: &[Value]) -> Result<Value, BoardError> {
 
 #[tokio::test(start_paused = true)]
 async fn asks_and_answers_as_the_original_does() {
-    for case in ["gitlab-requests", "gitlab-renewals"].into_iter().flat_map(cases) {
+    for case in ["gitlab-requests", "gitlab-renewals"]
+        .into_iter()
+        .flat_map(cases)
+    {
         let http = FakeHttp::recorded(case.raw_argument(2).unwrap());
         let rig = Rig::new(&case.argument::<Vec<Value>>(0), http).await;
         let mut outcomes = Vec::new();
@@ -232,7 +238,8 @@ fn oauth() -> Value {
 }
 
 fn renewed() -> (u16, Value) {
-    let tokens = json!({ "access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 7200 });
+    let tokens =
+        json!({ "access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 7200 });
     (200, tokens)
 }
 
@@ -250,7 +257,11 @@ fn answer(status: u16, body: &Value) -> Result<HttpResponse, NetworkFailure> {
 #[tokio::test]
 async fn knows_the_servers_without_reading_the_file() {
     let odd = "https://GitLab.Example.com:8443/team";
-    let rig = Rig::new(&[token(odd), token(COM), token("not a url")], FakeHttp::default()).await;
+    let rig = Rig::new(
+        &[token(odd), token(COM), token("not a url")],
+        FakeHttp::default(),
+    )
+    .await;
     let accounts = gitlab_accounts(&rig.outside.parts());
     assert!(accounts.connected_sites().is_empty() && connected_hosts(&accounts).is_empty());
     accounts.warm().await;
@@ -364,7 +375,10 @@ async fn a_server_that_does_not_answer_is_asked_again() {
     let rig = Rig::new(&[], http).await;
     let origin = "https://example.com";
     let find = || find(&rig.accounts, origin, "gitlab/acme/web");
-    assert_eq!(find().await, Ok(Instance::Unreachable("ENOTFOUND".to_owned())));
+    assert_eq!(
+        find().await,
+        Ok(Instance::Unreachable("ENOTFOUND".to_owned()))
+    );
     // One that answered and then does not is no GitLab, and no longer path is tried.
     assert_eq!(find().await, Ok(Instance::Other));
     assert_eq!(
@@ -372,7 +386,10 @@ async fn a_server_that_does_not_answer_is_asked_again() {
         Ok(Instance::GitLab("https://example.com/gitlab".to_owned()))
     );
     let page = |base: &str| format!("https://example.com{base}/api/v4/version");
-    assert_eq!(rig.urls(), [page(""), page(""), page("/gitlab"), page("/gitlab")]);
+    assert_eq!(
+        rig.urls(),
+        [page(""), page(""), page("/gitlab"), page("/gitlab")]
+    );
 
     let rig = Rig::new(&[], FakeHttp::with([Err(not_found())])).await;
     let error = auth_status(&rig.accounts, Some("https://git.example.com/a/b")).await;
@@ -391,7 +408,8 @@ async fn a_server_that_cannot_be_reached_is_told_with_its_reason() {
         let rig = Rig::new(&[], FakeHttp::with([Err(failure)])).await;
         let input = serde_json::from_value(json!({ "site": site, "token": "glpat-x" })).unwrap();
         let result = rig.connection.connect_token(&input).await.unwrap();
-        let expected = json!({ "ok": false, "code": "unreachable", "site": site, "detail": detail });
+        let expected =
+            json!({ "ok": false, "code": "unreachable", "site": site, "detail": detail });
         assert_eq!(to_json(result), expected);
         assert!(rig.saved().await.is_empty());
     }
@@ -472,11 +490,19 @@ async fn reads_what_the_browser_brings() {
             failed("denied"),
         ),
         (
-            &[("state", "s"), ("error", "denied"), ("error_description", "")],
+            &[
+                ("state", "s"),
+                ("error", "denied"),
+                ("error_description", ""),
+            ],
             failed("denied"),
         ),
         (
-            &[("state", "s"), ("error", "denied"), ("error_description", "No.")],
+            &[
+                ("state", "s"),
+                ("error", "denied"),
+                ("error_description", "No."),
+            ],
             failed("No."),
         ),
     ] {
@@ -486,9 +512,16 @@ async fn reads_what_the_browser_brings() {
     let rig = Rig::new(&[], FakeHttp::answering([renewed()])).await;
     let options = sign_in_options(rig.accounts.clone(), Arc::new(NoBrowser)).unwrap();
     let page = Url::parse(&(options.build_authorize_url)(50_000).unwrap()).unwrap();
-    let state = page.query_pairs().find(|(name, _)| name == "state").unwrap().1;
+    let state = page
+        .query_pairs()
+        .find(|(name, _)| name == "state")
+        .unwrap()
+        .1;
     assert_eq!(state.len(), 22);
-    assert_eq!((options.path, options.time_limit.as_secs()), ("/callback", 300));
+    assert_eq!(
+        (options.path, options.time_limit.as_secs()),
+        ("/callback", 300)
+    );
     let tokens = (options.finish)(Secret("c".to_owned())).await.unwrap();
     assert_eq!(tokens.access_token, Secret("access-new".to_owned()));
     let sent = rig.outside.http.requests()[0].body.clone().unwrap();
@@ -542,7 +575,10 @@ async fn an_upload_that_cannot_be_had_is_skipped() {
     for answers in [vec![missing()], vec![(200, json!({ "id": 7 })), missing()]] {
         let rig = Rig::new(&[token(COM)], FakeHttp::answering(answers)).await;
         let downloads = rig.adapter.download_images(&text).await.unwrap();
-        assert_eq!((downloads.attachments.len(), downloads.skipped_count), (0, 1));
+        assert_eq!(
+            (downloads.attachments.len(), downloads.skipped_count),
+            (0, 1)
+        );
         assert_eq!(rig.outside.http.unused_answers(), 0);
     }
     // One renewal for all of them, and none is sent the spent token again.
@@ -551,21 +587,29 @@ async fn an_upload_that_cannot_be_had_is_skipped() {
     answers.extend((0..7).map(|_| (200, project.clone())));
     answers.extend((0..7).map(|_| (200, json!("bytes"))));
     let rig = Rig::new(&[oauth()], FakeHttp::answering(answers)).await;
-    let image = |number: usize| format!("![shot]({COM}/acme/web/uploads/{UPLOAD}{number}/shot-{number}.png)");
+    let image = |number: usize| {
+        format!("![shot]({COM}/acme/web/uploads/{UPLOAD}{number}/shot-{number}.png)")
+    };
     let text: Vec<_> = (0..7).map(image).collect();
     let downloads = rig.adapter.download_images(&text.join(" ")).await.unwrap();
     assert_eq!(downloads.attachments.len(), 7);
-    let renewals = rig.urls().into_iter().filter(|url| url.ends_with("/oauth/token"));
+    let renewals = rig
+        .urls()
+        .into_iter()
+        .filter(|url| url.ends_with("/oauth/token"));
     assert_eq!(renewals.count(), 1);
     let authorizations = rig.outside.http.authorizations();
     let signed = authorizations.iter().flatten();
-    assert!(signed.clone().count() >= 8 && signed.into_iter().all(|sent| sent == "Bearer access-new"));
+    assert!(
+        signed.clone().count() >= 8 && signed.into_iter().all(|sent| sent == "Bearer access-new")
+    );
 }
 
 /// From `gitlab-credential-store.test.ts`.
 #[tokio::test]
 async fn reads_every_whole_sign_in_of_the_file() {
-    let mut sites = json!({ COM: oauth(), OWN: token(OWN), "https://a": "nope", "https://b": null });
+    let mut sites =
+        json!({ COM: oauth(), OWN: token(OWN), "https://a": "nope", "https://b": null });
     for (site, field, value) in [
         ("https://c", "secret", json!("")),
         ("https://d", "method", json!("password")),
@@ -580,7 +624,9 @@ async fn reads_every_whole_sign_in_of_the_file() {
     let text = json!({ "sites": sites }).to_string();
     let encrypted = vault.encrypt(&text).await.unwrap();
     let file = json!({ "encrypted": encrypted }).to_string();
-    rig.outside.files.put("/config/gitlab-credentials.json", &file);
+    rig.outside
+        .files
+        .put("/config/gitlab-credentials.json", &file);
     // Written back as the Electron app wrote it.
     assert_eq!(to_json(rig.saved().await), json!([oauth(), token(OWN)]));
     rig.accounts.save(credential(&token(COM))).await.unwrap();

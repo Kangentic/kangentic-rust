@@ -116,7 +116,8 @@ impl KimiHome {
         while search.max_attempts.is_none_or(|most| attempts < most) {
             attempts += 1;
             let claimed = search.claimed_session_ids.clone();
-            let (home, work_dirs, place) = (Arc::clone(self), Arc::clone(&work_dirs), place.clone());
+            let (home, work_dirs, place) =
+                (Arc::clone(self), Arc::clone(&work_dirs), place.clone());
             let newest = move || {
                 // Asked for just before the look, so that little time is left for another capture to take one.
                 let claimed = claimed.map(|claimed| claimed()).unwrap_or_default();
@@ -130,7 +131,11 @@ impl KimiHome {
             let delay_ms =
                 next_first_message_scan_delay_ms(search.spawned_at_ms, now_ms, capture_ceiling_ms)?;
             tokio::time::sleep(Duration::from_millis(delay_ms.unsigned_abs())).await;
-            if search.should_continue.as_ref().is_some_and(|goes_on| !goes_on()) {
+            if search
+                .should_continue
+                .as_ref()
+                .is_some_and(|goes_on| !goes_on())
+            {
                 return None;
             }
         }
@@ -154,7 +159,8 @@ impl KimiHome {
         }
         let index_path = self.session_index_path(place);
         let evidence = path_store_evidence(&*self.machine.disk, &index_path, EntryKind::File);
-        let Some(spawned_at_ms) = spawned_at_ms.filter(|_| evidence == SessionIdStoreEvidence::Present)
+        let Some(spawned_at_ms) =
+            spawned_at_ms.filter(|_| evidence == SessionIdStoreEvidence::Present)
         else {
             return evidence;
         };

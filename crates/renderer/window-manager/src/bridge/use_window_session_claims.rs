@@ -28,7 +28,8 @@ fn reconcile(app: &WindowsApp) {
                 continue;
             }
             // By its task: the session it was opened with can be another one by now.
-            let session = find_session_for_task(&sessions.sessions, layer.task_id_of(&window.anchor));
+            let session =
+                find_session_for_task(&sessions.sessions, layer.task_id_of(&window.anchor));
             if let Some(session) = session
                 && !owned.contains(&session.id)
             {
@@ -85,7 +86,9 @@ pub fn start_window_session_claims(app: &WindowsApp) -> Subscription {
         .collect();
     let of_sessions = app.clone();
     follows.push(app.sessions.subscribe(move |_, fields| {
-        if fields.contains(&SessionField::Sessions) || fields.contains(&SessionField::DialogSessionIds) {
+        if fields.contains(&SessionField::Sessions)
+            || fields.contains(&SessionField::DialogSessionIds)
+        {
             reconcile(&of_sessions);
         }
     }));

@@ -126,12 +126,19 @@ fn prints_and_keeps_the_lines_the_original_does() {
         let (mirror, printed) = mirror(&disk, case.argument(0), case.argument(1));
         for line in case.argument::<Vec<Line>>(2) {
             match line {
-                Line::Main { level, args, project } => {
+                Line::Main {
+                    level,
+                    args,
+                    project,
+                } => {
                     let level = level.known().unwrap();
                     let write = || mirror.write(level, args);
                     match project {
                         Some(Project { name, path }) => {
-                            run_with_project_log(ProjectLogTarget::new(&name, path.as_deref()), write);
+                            run_with_project_log(
+                                ProjectLogTarget::new(&name, path.as_deref()),
+                                write,
+                            );
                         }
                         None => write(),
                     }

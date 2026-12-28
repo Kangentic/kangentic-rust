@@ -5,7 +5,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_launch::hooks::FileChangeTool;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_retrieval_embedder::change::{
-    ChangedFile, change_record_chunks, changed_files_from_chunk_texts, path_words, repo_relative_path,
+    ChangedFile, change_record_chunks, changed_files_from_chunk_texts, path_words,
+    repo_relative_path,
 };
 use kangentic_retrieval_embedder::code::{
     code_chunks, is_indexable_code_path, names_code_identifier, split_markdown_frontmatter,
@@ -51,7 +52,11 @@ fn takes_a_path_from_the_repository_on() {
     ] {
         for case in recorded(fixture) {
             let project: Option<String> = case.argument(1);
-            case.assert_returns(&repo_relative_path(&text(&case, 0), project.as_deref(), platform));
+            case.assert_returns(&repo_relative_path(
+                &text(&case, 0),
+                project.as_deref(),
+                platform,
+            ));
         }
     }
 }

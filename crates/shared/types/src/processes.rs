@@ -99,7 +99,11 @@ pub struct LeftoverStopSettled {
 /// Why a Stop script failed, as facts the renderer words: a non-zero exit with the last line it
 /// printed, a run past its budget, or a run that never got that far (`detail` is the raw error).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum StopScriptFailure {
     ExitCode { exit_code: Number, detail: String },
     Timeout { timeout_ms: Number },

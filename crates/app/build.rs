@@ -50,13 +50,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         fs::write(page, NO_SCREENS)?;
     }
-    let of_page = Path::new(&folder).join("screens").join(DEVTOOLS_MARK).exists();
+    let of_page = Path::new(&folder)
+        .join("screens")
+        .join(DEVTOOLS_MARK)
+        .exists();
     let of_program = env::var_os("CARGO_FEATURE_DEVTOOLS").is_some();
     if of_page && !of_program && env::var("PROFILE").is_ok_and(|profile| profile == "release") {
         return Err("the screens have the tools for developers, and this program has not. Build them again: cargo run -p kangentic-app -- screens".into());
     }
     if of_page != of_program {
-        println!("cargo::warning=only one of the screens and the program has the tools for developers");
+        println!(
+            "cargo::warning=only one of the screens and the program has the tools for developers"
+        );
     }
     // Named here, a command needs a permission, and only the app's own page gets one (`src/window.rs`).
     let commands = tauri_build::AppManifest::new().commands(&[

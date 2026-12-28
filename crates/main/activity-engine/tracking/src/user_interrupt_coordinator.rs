@@ -59,7 +59,11 @@ pub struct UserInterruptCoordinator {
 
 impl UserInterruptCoordinator {
     #[must_use]
-    pub fn new(timers: Rc<Timers>, engine: Rc<dyn TurnEngine>, host: Rc<dyn InterruptHost>) -> Rc<Self> {
+    pub fn new(
+        timers: Rc<Timers>,
+        engine: Rc<dyn TurnEngine>,
+        host: Rc<dyn InterruptHost>,
+    ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             timers,
@@ -92,7 +96,9 @@ impl UserInterruptCoordinator {
             reason,
             ctrl_c_at_ms,
         };
-        self.windows.borrow_mut().insert(session_id.to_owned(), window);
+        self.windows
+            .borrow_mut()
+            .insert(session_id.to_owned(), window);
     }
 
     /// The agent showed that it still works, so the idle prompt was no end. A Ctrl+C's window stays.
@@ -136,7 +142,10 @@ impl UserInterruptCoordinator {
     }
 
     fn open_reason(&self, session_id: &str) -> Option<UserInterruptReason> {
-        self.windows.borrow().get(session_id).map(|window| window.reason)
+        self.windows
+            .borrow()
+            .get(session_id)
+            .map(|window| window.reason)
     }
 
     fn close_window(&self, session_id: &str) {

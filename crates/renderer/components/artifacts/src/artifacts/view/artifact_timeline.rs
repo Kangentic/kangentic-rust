@@ -1,7 +1,9 @@
 use dioxus::prelude::*;
 use kangentic_i18n::{RelativeStyle, t};
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerViewKey;
-use kangentic_shared_types::{ArtifactNoteSender, LocalArtifact, Number, OrUnknown, ViewerVersionRef};
+use kangentic_shared_types::{
+    ArtifactNoteSender, LocalArtifact, Number, OrUnknown, ViewerVersionRef,
+};
 use kangentic_ui_common::page::{self, SizeWatch, WebEvent, use_element_ref};
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
@@ -11,7 +13,9 @@ use kangentic_ui_stores::local_artifacts::artifact_still_key;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use url::{Position, Url};
 use wasm_bindgen::JsCast;
-use web_sys::{HtmlButtonElement, HtmlTextAreaElement, KeyboardEvent as WebKey, PointerEvent as WebPointer};
+use web_sys::{
+    HtmlButtonElement, HtmlTextAreaElement, KeyboardEvent as WebKey, PointerEvent as WebPointer,
+};
 
 use super::artifact_card::ArtifactSourceIcon;
 use super::artifact_picture_menu::ArtifactPictureMenu;
@@ -133,8 +137,10 @@ pub fn ArtifactTimeline(
             let Some(pressed) = event.dyn_ref::<WebKey>() else {
                 return;
             };
-            let has_modifier =
-                pressed.ctrl_key() || pressed.meta_key() || pressed.alt_key() || pressed.shift_key();
+            let has_modifier = pressed.ctrl_key()
+                || pressed.meta_key()
+                || pressed.alt_key()
+                || pressed.shift_key();
             let Some(key) = view_key(&pressed.key()).filter(|_| !has_modifier) else {
                 return;
             };
@@ -187,7 +193,9 @@ pub fn ArtifactTimeline(
     let pressed = {
         let (row, step) = (row.clone(), step_to_pointer.clone());
         move |event: Event<PointerData>| {
-            let pointer = event.web().and_then(|event| event.dyn_into::<WebPointer>().ok());
+            let pointer = event
+                .web()
+                .and_then(|event| event.dyn_into::<WebPointer>().ok());
             let Some(pointer) = pointer.filter(|pointer| pointer.button() == 0) else {
                 return;
             };
@@ -201,7 +209,9 @@ pub fn ArtifactTimeline(
     let moved = {
         let row = row.clone();
         move |event: Event<PointerData>| {
-            let pointer = event.web().and_then(|event| event.dyn_into::<WebPointer>().ok());
+            let pointer = event
+                .web()
+                .and_then(|event| event.dyn_into::<WebPointer>().ok());
             let held = pointer.filter(|pointer| {
                 row.get()
                     .is_some_and(|row| row.has_pointer_capture(pointer.pointer_id()))
@@ -434,8 +444,9 @@ fn StopPrompt(stop: Option<TimelineStop>, origin: String, open: bool) -> Element
     let (prompt, senders) = stop
         .map(|stop| (stop.prompt, stop.prompt_from))
         .unwrap_or_default();
-    let relayed =
-        |note: usize| senders.get(note).and_then(OrUnknown::known) == Some(ArtifactNoteSender::TaskAgent);
+    let relayed = |note: usize| {
+        senders.get(note).and_then(OrUnknown::known) == Some(ArtifactNoteSender::TaskAgent)
+    };
     let tone = if prompt.is_empty() {
         "text-fg-muted"
     } else {

@@ -14,13 +14,14 @@ use kangentic_shared_content::artifacts::canvas_manifest::{
 use kangentic_shared_content::artifacts::local_artifacts::latest_version;
 use kangentic_shared_domain::js::{join_spaces, length, trim, trim_end};
 use kangentic_shared_types::{
-    ArtifactNoteSender, LocalArtifact, LocalArtifactKind, LocalArtifactOriginalKind, LocalArtifactVersion,
+    ArtifactNoteSender, LocalArtifact, LocalArtifactKind, LocalArtifactOriginalKind,
+    LocalArtifactVersion,
 };
 use serde_json::{Value, json};
 
 use super::{
-    Routing, folder_for_agent, named_artifact, routed, store_of, task_of, version_label, version_of,
-    version_value,
+    Routing, folder_for_agent, named_artifact, routed, store_of, task_of, version_label,
+    version_of, version_value,
 };
 use crate::context::CommandContext;
 use crate::error::Result;
@@ -32,14 +33,21 @@ const LISTED_NOTE_CHARS: usize = 80;
 
 /// What stands behind a note that the task's agent passed on.
 const fn relayed_mark(relayed: bool) -> &'static str {
-    if relayed { " (from the task's agent)" } else { "" }
+    if relayed {
+        " (from the task's agent)"
+    } else {
+        ""
+    }
 }
 
 /// `versionNotes`: the notes behind a version, and whether the task's agent passed each on.
 fn version_notes(version: &LocalArtifactVersion) -> impl Iterator<Item = (&str, bool)> {
     let notes = version.prompt.iter().flatten().enumerate();
     notes.map(|(index, text)| {
-        let from = version.prompt_from.as_ref().and_then(|from| from.get(index));
+        let from = version
+            .prompt_from
+            .as_ref()
+            .and_then(|from| from.get(index));
         let relayed = from.is_some_and(|from| *from == ArtifactNoteSender::TaskAgent);
         (trim(text), relayed)
     })
@@ -83,8 +91,8 @@ fn listed_version_line(artifact: &LocalArtifact) -> String {
 
 fn read_note_lines(version: &LocalArtifactVersion) -> Vec<String> {
     let notes = version_notes(version).enumerate();
-    let notes =
-        notes.map(|(index, (text, relayed))| format!("{}. {text}{}", index + 1, relayed_mark(relayed)));
+    let notes = notes
+        .map(|(index, (text, relayed))| format!("{}. {text}{}", index + 1, relayed_mark(relayed)));
     let mut lines: Vec<String> = notes.collect();
     if !lines.is_empty() {
         let head = format!("The owner's notes behind v{}:", version.number);
@@ -99,7 +107,12 @@ pub(super) async fn boards_in(
     artifact: &LocalArtifact,
     version: Content,
 ) -> Result<Vec<CanvasBoard>> {
-    let manifest = store.read_file(&artifact.task_id, &artifact.id, version, CANVAS_MANIFEST_FILE);
+    let manifest = store.read_file(
+        &artifact.task_id,
+        &artifact.id,
+        version,
+        CANVAS_MANIFEST_FILE,
+    );
     Ok(listed_boards(manifest.await?.as_deref()))
 }
 
@@ -108,9 +121,12 @@ async fn original_kind(store: &LocalArtifactStore, artifact: &LocalArtifact) -> 
     let Some(original) = &artifact.original else {
         return Ok(artifact.kind.to_string());
     };
-    let is_page = [LocalArtifactOriginalKind::Web, LocalArtifactOriginalKind::Claude]
-        .iter()
-        .any(|kind| original.kind == *kind);
+    let is_page = [
+        LocalArtifactOriginalKind::Web,
+        LocalArtifactOriginalKind::Claude,
+    ]
+    .iter()
+    .any(|kind| original.kind == *kind);
     if !is_page {
         return Ok(original.kind.to_string());
     }
@@ -132,7 +148,10 @@ fn with_word(word: &str, text: Option<&String>) -> String {
     text.map_or_else(String::new, |text| format!("{word}{text}"))
 }
 
-pub(crate) async fn list_artifacts(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn list_artifacts(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let task = task_of(params, context)?;
     let store = store_of(context)?;
     let artifacts = store.list(&task.id).await?;
@@ -144,18 +163,29 @@ pub(crate) async fn list_artifacts(params: Params<'_>, context: &CommandContext)
         );
         return Ok(routed(context, Routing::Usual, response));
     }
-    let kinds = try_join_all(artifacts.iter().map(|artifact| shown_kind(&store, artifact))).await?;
+    let kinds = try_join_all(
+        artifacts
+            .iter()
+            .map(|artifact| shown_kind(&store, artifact)),
+    )
+    .await?;
     let what = if artifacts.len() == 1 {
         "artifact"
     } else {
         "artifacts"
     };
-    let mut lines = vec![format!("Task #{number} has {} local {what}:", artifacts.len())];
+    let mut lines = vec![format!(
+        "Task #{number} has {} local {what}:",
+        artifacts.len()
+    )];
     lines.extend(artifacts.iter().zip(&kinds).map(|(artifact, kind)| {
-        let original = artifact.original.as_ref().map_or_else(String::new, |original| {
-            let from = with_word(" from ", original.url.as_ref());
-            format!(" Original: {}{from}.", original.kind)
-        });
+        let original = artifact
+            .original
+            .as_ref()
+            .map_or_else(String::new, |original| {
+                let from = with_word(" from ", original.url.as_ref());
+                format!(" Original: {}{from}.", original.kind)
+            });
         let versions = listed_version_line(artifact);
         format!(
             "- {}: \"{}\" ({kind}), {versions}.{original}",
@@ -194,7 +224,10 @@ fn decision_state(board: &CanvasBoard, board_index: usize) -> String {
     };
     let letter = decision_letter(&first.label, board_index);
     if let Some((_, picked)) = board.picked_option() {
-        return format!(". Board {letter}, settled: picked \"{}\"", trim(&picked.label));
+        return format!(
+            ". Board {letter}, settled: picked \"{}\"",
+            trim(&picked.label)
+        );
     }
     let options = options.iter().map(|option| {
         let recommended = if option.recommended.is_some() {
@@ -209,7 +242,10 @@ fn decision_state(board: &CanvasBoard, board_index: usize) -> String {
 }
 
 fn board_lines(boards: &[CanvasBoard]) -> Vec<String> {
-    let mut lines = vec![format!("{CANVAS_MANIFEST_FILE} lists {} boards:", boards.len())];
+    let mut lines = vec![format!(
+        "{CANVAS_MANIFEST_FILE} lists {} boards:",
+        boards.len()
+    )];
     lines.extend(boards.iter().enumerate().map(|(index, board)| {
         let CanvasBoard {
             file, title, width, ..
@@ -220,7 +256,10 @@ fn board_lines(boards: &[CanvasBoard]) -> Vec<String> {
     lines
 }
 
-pub(crate) async fn read_artifact(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn read_artifact(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let task = task_of(params, context)?;
     let store = store_of(context)?;
     let artifact = named_artifact(params, &store, &task).await?;
@@ -268,7 +307,10 @@ pub(crate) async fn read_artifact(params: Params<'_>, context: &CommandContext) 
         }
     }
     if let Content::Version(number) = version {
-        let version = artifact.versions.iter().find(|entry| entry.number == number);
+        let version = artifact
+            .versions
+            .iter()
+            .find(|entry| entry.number == number);
         lines.extend(version.map(read_note_lines).unwrap_or_default());
     }
     let read_routing = read_routing_line(context.caller.design_role);

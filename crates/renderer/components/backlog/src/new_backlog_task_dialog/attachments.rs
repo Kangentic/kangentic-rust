@@ -25,7 +25,8 @@ use web_sys::{File, Url};
 
 use crate::asking::{Show, ask, go_on, use_life};
 use crate::messages::{
-    GetBacklogAttachmentDataUrl, ListBacklogAttachments, OpenBacklogAttachment, RemoveBacklogAttachment,
+    GetBacklogAttachmentDataUrl, ListBacklogAttachments, OpenBacklogAttachment,
+    RemoveBacklogAttachment,
 };
 
 /// The address a picture shows a file from. The browser forgets the file when this is dropped.
@@ -184,7 +185,10 @@ impl Attachments {
             match ask(&self.core, asked).await {
                 Ok(url) => url,
                 Err(error) => {
-                    tracing::error!(error = error.message, "the preview of an attachment did not load");
+                    tracing::error!(
+                        error = error.message,
+                        "the preview of an attachment did not load"
+                    );
                     return None;
                 }
             }
@@ -206,7 +210,10 @@ impl Attachments {
         if file.size() > MAX_ATTACHMENT_BYTES as f64 {
             self.outside.add_toast(warning(
                 t!("File too large"),
-                t!("\"{fileName}\" is over the 10 MB limit.", fileName = file_name),
+                t!(
+                    "\"{fileName}\" is over the 10 MB limit.",
+                    fileName = file_name
+                ),
             ));
             return;
         }
@@ -242,7 +249,10 @@ impl Attachments {
 
     fn find(&self, id: &str) -> Option<DisplayAttachment> {
         let attachments = self.shown.peek();
-        attachments.iter().find(|attachment| attachment.id == id).cloned()
+        attachments
+            .iter()
+            .find(|attachment| attachment.id == id)
+            .cloned()
     }
 
     /// Takes a file away. A saved one goes when the core has deleted it.
@@ -258,7 +268,9 @@ impl Attachments {
         drop(go_on(async move {
             let asked = RemoveBacklogAttachment { id: id.clone() };
             match ask(&this.core, asked).await {
-                Ok(()) => this.change(|attachments| attachments.retain(|attachment| attachment.id != id)),
+                Ok(()) => {
+                    this.change(|attachments| attachments.retain(|attachment| attachment.id != id))
+                }
                 Err(error) => {
                     let fields = this.outside.failure_toast_fields(&error, "");
                     this.outside.add_toast(TimedToastInput {
@@ -314,7 +326,8 @@ impl Attachments {
                 let file = compress_clipboard_image(&*this.outside, file).await.file;
                 let media_type = resolve_media_type(&file.name(), &file.type_());
                 let extension = media_type_extension(&media_type).unwrap_or(&fallback);
-                this.add(file, Some(format!("{prefix}{number}{extension}"))).await;
+                this.add(file, Some(format!("{prefix}{number}{extension}")))
+                    .await;
             }));
         }
     }

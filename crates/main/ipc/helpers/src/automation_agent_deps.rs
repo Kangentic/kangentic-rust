@@ -9,7 +9,10 @@ use kangentic_workflows::agent_app::Settings;
 
 /// `automationAgentDeps(context, projectPath).loadConfig()`: the project's settings, and the app's without one.
 #[must_use]
-pub fn automation_agent_config(settings: &dyn Settings, project_path: Option<&str>) -> Rc<AppConfig> {
+pub fn automation_agent_config(
+    settings: &dyn Settings,
+    project_path: Option<&str>,
+) -> Rc<AppConfig> {
     match project_path.filter(|path| !path.is_empty()) {
         Some(path) => settings.effective(path),
         None => settings.global(),

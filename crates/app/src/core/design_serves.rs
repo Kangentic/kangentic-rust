@@ -17,7 +17,9 @@ use kangentic_git_core::error::Cause;
 use kangentic_pty_host::dev_ports::{self, DevPortRange, LoopbackProbe};
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
 use kangentic_remote_hosts::host_transfer::{HostAccess as _, ServiceAccess};
-use kangentic_shared_types::{AppConfigDevServer, BoardServeConfig, SpawnRemote, SpawnSessionInput};
+use kangentic_shared_types::{
+    AppConfigDevServer, BoardServeConfig, SpawnRemote, SpawnSessionInput,
+};
 use kangentic_workflows::app::{Databases, Projects};
 
 use super::design_app::DesignApp;
@@ -201,7 +203,10 @@ impl DesignServeApp for DesignApp {
 
     fn on_data_tap(&self, listener: DataTapListener) {
         self.hear(EventKind::DataTap, move |event| {
-            if let ManagerEvent::DataTap { session_id, data, .. } = event {
+            if let ManagerEvent::DataTap {
+                session_id, data, ..
+            } = event
+            {
                 listener(session_id, data);
             }
         });

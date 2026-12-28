@@ -17,8 +17,8 @@ use kangentic_remote_link::protocol::messages::PathPresence;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
 use kangentic_shared_types::{
-    GitTaskChangesResult, ResolvedExecutionTarget, TaskReport, UsageDashboardStats, UsageStatsScope,
-    UsageTimePeriod, Workflow,
+    GitTaskChangesResult, ResolvedExecutionTarget, TaskReport, UsageDashboardStats,
+    UsageStatsScope, UsageTimePeriod, Workflow,
 };
 use kangentic_workflows::{WorkflowError, workflow_title_key};
 use serde::de::DeserializeOwned;
@@ -154,7 +154,10 @@ impl ConversationReader for Said {
         session_type: &str,
         conversation: StoredConversation,
     ) -> Later<Result<ParsedTranscript, ReadError>> {
-        let (said, asked) = (self.clone(), asked_of_agent("parse", session_type, &conversation));
+        let (said, asked) = (
+            self.clone(),
+            asked_of_agent("parse", session_type, &conversation),
+        );
         Box::pin(async move {
             said.note_wait(asked).await;
             if let Some(error) = said.entry("conversation", "error") {
@@ -217,12 +220,13 @@ impl RetrievalCalls for Said {
             let known = |name: &str| said.part::<Option<Value>>(name);
             match method {
                 "sessions.summaries" => Ok(known("summaries").unwrap_or_else(|| json!({}))),
-                "usage.taskSubagents" => {
-                    Ok(known("subagents").unwrap_or_else(|| json!({ "bySubagentType": [], "fanOuts": [] })))
-                }
+                "usage.taskSubagents" => Ok(known("subagents")
+                    .unwrap_or_else(|| json!({ "bySubagentType": [], "fanOuts": [] }))),
                 "transcript.structured" => {
                     let asked: StructuredTranscript = serde_json::from_value(params).unwrap();
-                    let answer = render_structured_transcript(&asked.request, &said, Platform::Windows).await;
+                    let answer =
+                        render_structured_transcript(&asked.request, &said, Platform::Windows)
+                            .await;
                     answer.map(|answer| json!(answer)).map_err(worker_failure)
                 }
                 other => panic!("no method {other}"),
@@ -265,7 +269,11 @@ impl AgentSlots for World {
     fn read(&self) -> AgentSlotsReading {
         let slots: Option<Value> = self.part("slots");
         let slots = slots.unwrap_or_else(|| json!({ "running": 0, "queued": 0, "cap": 8 }));
-        let count = |name: &str| slots[name].as_u64().map(|count| usize::try_from(count).unwrap());
+        let count = |name: &str| {
+            slots[name]
+                .as_u64()
+                .map(|count| usize::try_from(count).unwrap())
+        };
         AgentSlotsReading {
             running: count("running").unwrap(),
             queued: count("queued").unwrap(),
@@ -318,10 +326,18 @@ impl SessionFiles for Disk {
         Box::pin(async move { AttachmentFiles::size(self, path) })
     }
 
-    fn read<'a>(&'a self, path: &'a str, start: u64, most: u64) -> LocalBoxFuture<'a, io::Result<Vec<u8>>> {
+    fn read<'a>(
+        &'a self,
+        path: &'a str,
+        start: u64,
+        most: u64,
+    ) -> LocalBoxFuture<'a, io::Result<Vec<u8>>> {
         Box::pin(async move {
             let bytes = AttachmentFiles::read(self, path)?.into_iter();
-            let (start, most) = (usize::try_from(start).unwrap(), usize::try_from(most).unwrap());
+            let (start, most) = (
+                usize::try_from(start).unwrap(),
+                usize::try_from(most).unwrap(),
+            );
             Ok(bytes.skip(start).take(most).collect())
         })
     }
@@ -345,7 +361,8 @@ impl World {
             return Ok(workflow);
         }
         let mut matches = workflows.list_all()?;
-        matches.retain(|workflow| workflow_title_key(&workflow.title) == workflow_title_key(selector));
+        matches
+            .retain(|workflow| workflow_title_key(&workflow.title) == workflow_title_key(selector));
         let refusal = match matches.len() {
             0 => format!(
                 "No workflow \"{selector}\" in this project. List them with kangentic_list_workflows."

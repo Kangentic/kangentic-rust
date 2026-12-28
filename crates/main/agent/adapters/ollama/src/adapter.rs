@@ -13,7 +13,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::{
     AgentDetector, AgentDetectorConfig, AgentInfo, DetectOptions, DetectionServices,
 };
-use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns, CliStart, RunCliPrintOptions};
+use kangentic_agent_common::agent::cli_print::{
+    CliPrintError, CliRuns, CliStart, RunCliPrintOptions,
+};
 use kangentic_agent_common::agent::cli_target::CliTarget;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::shared::paths::quote_arg;
@@ -89,7 +91,9 @@ pub struct OllamaAdapter {
 
 impl fmt::Debug for OllamaAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("OllamaAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("OllamaAdapter")
+            .finish_non_exhaustive()
     }
 }
 
@@ -125,7 +129,12 @@ impl OllamaAdapter {
             platform: services.platform,
         };
         let config = AgentDetectorConfig {
-            fallback_paths: standard_unix_fallback_paths(&*services.files, services.platform, home, "ollama"),
+            fallback_paths: standard_unix_fallback_paths(
+                &*services.files,
+                services.platform,
+                home,
+                "ollama",
+            ),
             supports_wsl_cli: true,
             ..AgentDetectorConfig::new("ollama", Arc::new(Self::parse_version))
         };
@@ -165,7 +174,11 @@ impl OllamaAdapter {
         }
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -244,7 +257,9 @@ impl OllamaAdapter {
     #[must_use]
     pub fn injection_sequence(spec: &SettingsChangeSpec) -> Vec<String> {
         let model = spec.new_model().map(|model| format!("/load {model}"));
-        let effort = spec.new_effort().map(|effort| format!("/set think {effort}"));
+        let effort = spec
+            .new_effort()
+            .map(|effort| format!("/set think {effort}"));
         model.into_iter().chain(effort).collect()
     }
 

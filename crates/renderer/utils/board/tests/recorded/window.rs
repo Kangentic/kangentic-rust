@@ -7,10 +7,12 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_shared_types::{
-    ActivityState, AppConfig, NotificationConfig, NotificationEventKey, NotificationSound, PopOutDescriptor,
-    Session, SpawnTransientSessionResult,
+    ActivityState, AppConfig, NotificationConfig, NotificationEventKey, NotificationSound,
+    PopOutDescriptor, Session, SpawnTransientSessionResult,
 };
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_board::after_sign_in_saved::{SignInHost, after_sign_in_saved};
@@ -54,7 +56,12 @@ fn renderer_failures() {
         let sent = failures.report_renderer_failure("board", "load", &case.argument(0), contexts);
         let reports = reports.borrow();
         let show = |report: &RendererFailure| {
-            json!([report.error, report.tags, report.contexts, report.fingerprint])
+            json!([
+                report.error,
+                report.tags,
+                report.contexts,
+                report.fingerprint
+            ])
         };
         json!([sent, reports.iter().map(show).collect::<Vec<_>>()])
     });
@@ -93,14 +100,19 @@ fn renderer_failures() {
                 "forget" => failures.reset_renderer_failure_reports(),
                 _ => {
                     let operations = ["load", "save", "other"];
-                    let operation = operations.into_iter().find(|name| step[1] == *name).unwrap();
+                    let operation = operations
+                        .into_iter()
+                        .find(|name| step[1] == *name)
+                        .unwrap();
                     let area = step.get(3).map_or("board", |area| {
                         assert_eq!(area, "pr-sign-in");
                         "pr-sign-in"
                     });
                     let error: CaughtError = serde_json::from_value(step[2].clone()).unwrap();
                     let contexts = HandledErrorContexts::default();
-                    return Some(failures.report_renderer_failure(area, operation, &error, contexts));
+                    return Some(
+                        failures.report_renderer_failure(area, operation, &error, contexts),
+                    );
                 }
             }
             None
@@ -189,7 +201,11 @@ fn a_sign_in() {
         }
         background.run();
         assert!(is_over.get());
-        let tags: Vec<_> = reports.borrow().iter().map(|report| json!(report.tags)).collect();
+        let tags: Vec<_> = reports
+            .borrow()
+            .iter()
+            .map(|report| json!(report.tags))
+            .collect();
         json!([before, *host.asked.borrow(), tags])
     });
 }
@@ -223,7 +239,13 @@ struct Window {
 
 impl Toasts for Window {
     fn add_toast(&self, toast: TimedToastInput) {
-        let line = json!(["toast", toast.title, toast.message, toast.variant, toast.reported]);
+        let line = json!([
+            "toast",
+            toast.title,
+            toast.message,
+            toast.variant,
+            toast.reported
+        ]);
         self.log.borrow_mut().push(line);
     }
     fn add_persistent_toast(&self, _: PersistentToastInput) -> String {
@@ -240,7 +262,11 @@ impl Window {
         &self.case.as_ref().unwrap().0
     }
     /// Shows a scene when main answers, and gives the answer: a text is the error's.
-    fn answer(&self, scene: &Scene, answer: &Value) -> LocalBoxFuture<'static, Result<Value, CaughtError>> {
+    fn answer(
+        &self,
+        scene: &Scene,
+        answer: &Value,
+    ) -> LocalBoxFuture<'static, Result<Value, CaughtError>> {
         let (shown, scene) = (Rc::clone(&self.scene), scene.clone());
         let answer = answer
             .as_str()
@@ -284,7 +310,10 @@ impl PromptHost for Window {
         let answer = self.answer(&case.at_start, &answer);
         async move { Ok(serde_json::from_value(answer.await?).unwrap()) }.boxed_local()
     }
-    fn focus_pop_out(&self, window: PopOutDescriptor) -> LocalBoxFuture<'static, Result<bool, CaughtError>> {
+    fn focus_pop_out(
+        &self,
+        window: PopOutDescriptor,
+    ) -> LocalBoxFuture<'static, Result<bool, CaughtError>> {
         let PopOutDescriptor::CommandTerminal(params) = window else {
             unreachable!("the terminals have one kind of window")
         };
@@ -317,11 +346,18 @@ fn board_prompts() {
         };
         let (failures, reports) = reporting();
         let log = Rc::clone(&host.log);
-        let open_panel =
-            opens_panel.then_some(move |session: &str| log.borrow_mut().push(json!(["open", session])));
-        start_board_prompt_in_background(&host, &failures, failure_fields, "p1", "prompt", open_panel)
-            .now_or_never()
-            .unwrap();
+        let open_panel = opens_panel
+            .then_some(move |session: &str| log.borrow_mut().push(json!(["open", session])));
+        start_board_prompt_in_background(
+            &host,
+            &failures,
+            failure_fields,
+            "p1",
+            "prompt",
+            open_panel,
+        )
+        .now_or_never()
+        .unwrap();
         let mut seen = host.log.take();
         seen.extend(
             reports
@@ -441,7 +477,11 @@ fn dev_restart() {
                 "leave" => drop(requesters.remove(&name())),
                 "request" => restart.request_dev_restart(),
                 "answer" => {
-                    let answer = || step[1].as_str().map_or(Ok(()), |message| Err(failure(message)));
+                    let answer = || {
+                        step[1]
+                            .as_str()
+                            .map_or(Ok(()), |message| Err(failure(message)))
+                    };
                     while host.requests.count() > 0 {
                         host.requests.answer(0, answer());
                         host.requests.forget_first();
@@ -461,7 +501,12 @@ fn dev_restart() {
                 }
             }
             host.background.run();
-            let ids: Vec<_> = host.toasts.borrow().iter().map(|(id, _)| id.clone()).collect();
+            let ids: Vec<_> = host
+                .toasts
+                .borrow()
+                .iter()
+                .map(|(id, _)| id.clone())
+                .collect();
             seen.push(json!([host.log.take(), ids]));
         }
         seen
@@ -568,7 +613,10 @@ fn notifications(given: Value) -> NotificationConfig {
     let mut settings = json!(AppConfig::default().notifications);
     for (key, value) in given.as_object().unwrap().clone() {
         match value.as_object() {
-            Some(entries) => settings[key].as_object_mut().unwrap().extend(entries.clone()),
+            Some(entries) => settings[key]
+                .as_object_mut()
+                .unwrap()
+                .extend(entries.clone()),
             None => settings[key] = value,
         }
     }

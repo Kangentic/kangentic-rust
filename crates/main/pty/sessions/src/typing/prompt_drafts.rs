@@ -34,7 +34,9 @@ impl PromptDrafts for PromptDraftLedger {
                 CARRIAGE_RETURN | LINE_FEED | CTRL_C => draft.clear(),
                 DELETE | BACKSPACE => drop(draft.pop()),
                 ..SPACE => {}
-                _ if origin == WriteOrigin::User && draft.len() < MAX_DRAFT_UNITS => draft.push(unit),
+                _ if origin == WriteOrigin::User && draft.len() < MAX_DRAFT_UNITS => {
+                    draft.push(unit)
+                }
                 _ => {}
             }
             index += 1;

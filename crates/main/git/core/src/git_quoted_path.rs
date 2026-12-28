@@ -8,8 +8,12 @@ const QUOTED_FIELD: &str = r#""(?:[^"\\]|\\.)*""#;
 
 static WHOLE_QUOTED_PATH: LazyLock<JsRegex> =
     LazyLock::new(|| JsRegex::new(&format!("^{QUOTED_FIELD}$"), ""));
-static QUOTED_STAT_RENAME: LazyLock<JsRegex> =
-    LazyLock::new(|| JsRegex::new(&format!("^({QUOTED_FIELD}|.+?) => ({QUOTED_FIELD}|.+)$"), ""));
+static QUOTED_STAT_RENAME: LazyLock<JsRegex> = LazyLock::new(|| {
+    JsRegex::new(
+        &format!("^({QUOTED_FIELD}|.+?) => ({QUOTED_FIELD}|.+)$"),
+        "",
+    )
+});
 
 /// `unquoteGitPath(quotedPath)`
 #[must_use]

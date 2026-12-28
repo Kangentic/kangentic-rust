@@ -179,7 +179,9 @@ fn copy_install_command(app: &WorkflowsApp, command: &str) {
 #[component]
 fn BlockedNotice(blocked: UpdateBlockedInfo) -> Element {
     let app = use_workflows_app();
-    let install_command = blocked.install_command.filter(|command| !command.is_empty());
+    let install_command = blocked
+        .install_command
+        .filter(|command| !command.is_empty());
     let download_url = blocked.download_url.filter(|url| !url.is_empty());
     rsx! {
         div {
@@ -230,7 +232,11 @@ fn BlockedNotice(blocked: UpdateBlockedInfo) -> Element {
 }
 
 /// The line under the version. Empty when nothing is known of its release.
-fn header_meta(app: &WorkflowsApp, status: &UpdateStatus, release_date: Option<&str>) -> Option<String> {
+fn header_meta(
+    app: &WorkflowsApp,
+    status: &UpdateStatus,
+    release_date: Option<&str>,
+) -> Option<String> {
     if status.phase == UpdatePhase::Waiting {
         let agent_count = status.waiting_agent_count.map_or(0, count);
         return Some(t!(
@@ -250,26 +256,38 @@ struct ShownRelease {
     date: Option<String>,
 }
 
-fn shown_release(status: &UpdateStatus, history: &ReleaseHistory, app_version: &str) -> ShownRelease {
+fn shown_release(
+    status: &UpdateStatus,
+    history: &ReleaseHistory,
+    app_version: &str,
+) -> ShownRelease {
     let pending = status
         .version
         .as_deref()
         .filter(|_| shows_pending_version(status.phase));
     let version = pending.unwrap_or(app_version);
     let listed = match history {
-        ReleaseHistory::Ok { releases } => releases.iter().find(|release| release.version == version),
+        ReleaseHistory::Ok { releases } => {
+            releases.iter().find(|release| release.version == version)
+        }
         _ => None,
     };
     let listed_notes = listed.map(|release| release.body.as_str());
     let listed_date = listed.map(|release| release.published_at.as_str());
     let (notes, date) = if pending.is_some() {
-        let own_notes = status.release_notes.as_deref().filter(|notes| !notes.is_empty());
+        let own_notes = status
+            .release_notes
+            .as_deref()
+            .filter(|notes| !notes.is_empty());
         (
             own_notes.or(listed_notes).unwrap_or_default(),
             status.release_date.as_deref().or(listed_date),
         )
     } else {
-        (listed_notes.unwrap_or_else(|| baked_release_notes()), listed_date)
+        (
+            listed_notes.unwrap_or_else(|| baked_release_notes()),
+            listed_date,
+        )
     };
     ShownRelease {
         version: version.to_owned(),
@@ -323,7 +341,11 @@ pub fn UpdatesPage() -> Element {
         }
     });
 
-    let ShownRelease { version, notes, date } = shown_release(&status, &history, &app_version);
+    let ShownRelease {
+        version,
+        notes,
+        date,
+    } = shown_release(&status, &history, &app_version);
     let sections = use_memo_with(notes, |notes| Rc::new(parse_release_sections(notes)));
     let meta = header_meta(&app, &status, date.as_deref());
     let blocked = status

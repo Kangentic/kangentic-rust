@@ -11,7 +11,8 @@ pub fn open_completed_task(app: &TaskDetailApp, task_id: &str, tab: CompletedTab
         tab,
         conversation_tab: None,
     };
-    app.replica.set(|state| state.request_completed_view(request));
+    app.replica
+        .set(|state| state.request_completed_view(request));
     app.replica
         .set_detail_task_id(Some(task_id), DetailOptions::default());
 }

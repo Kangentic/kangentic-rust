@@ -53,7 +53,9 @@ pub fn clean_droid_transcript(raw: &str, shared: &impl SharedCleanup) -> Option<
         return shared.finalize_transcript(&text);
     };
     let response = lines[last..].join("\n");
-    let prompt = lines[..first].iter().rfind(|line| !js::trim(line).is_empty());
+    let prompt = lines[..first]
+        .iter()
+        .rfind(|line| !js::trim(line).is_empty());
     match prompt {
         Some(prompt) => shared.finalize_transcript(&format!("{prompt}\n\n{response}")),
         None => shared.finalize_transcript(&response),

@@ -9,7 +9,9 @@ use kangentic_boards_shared::shared::adapter::{
     BoardAdapter, DownloadedAttachment, Downloads, FindImported, IssueLookupResult, PreparedSource,
     PrerequisiteResult, SourceProject, Supported, look_up_imported,
 };
-use kangentic_boards_shared::shared::connect_messages::{not_connected_message, rejected_token_message};
+use kangentic_boards_shared::shared::connect_messages::{
+    not_connected_message, rejected_token_message,
+};
 use kangentic_boards_shared::shared::download_file::download_file;
 use kangentic_boards_shared::shared::mapping::extract_inline_image_urls;
 use kangentic_boards_shared::shared::network_error::{is_no_answer_status, network_code};
@@ -17,8 +19,8 @@ use kangentic_boards_shared::shared::site_credential_store::Sites;
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{
-    BoardConnectPrefill, ExternalSource, GitLabAuthStatus, GitLabAuthStatusReason, ImportFetchInput,
-    ImportFetchResult, IssueTracker, Number,
+    BoardConnectPrefill, ExternalSource, GitLabAuthStatus, GitLabAuthStatusReason,
+    ImportFetchInput, ImportFetchResult, IssueTracker, Number,
 };
 use regex::Regex;
 
@@ -43,7 +45,9 @@ fn prefill(site: &str) -> Option<BoardConnectPrefill> {
 }
 
 fn cannot_open(path: &str) -> BoardError {
-    BoardError::refusal(format!("No project or group {path} that this account can open."))
+    BoardError::refusal(format!(
+        "No project or group {path} that this account can open."
+    ))
 }
 
 /// `getAuthStatus`: whether the user is signed in to the GitLab that a link or a saved source names.
@@ -118,7 +122,8 @@ impl GitLabAdapter {
         let named = GitLabSource::decode(repository)?;
         let credentials = self.accounts.load().await;
         let url = named.url();
-        let credential = credential_for_url(&credentials, &url).ok_or_else(|| not_connected(&named.base))?;
+        let credential =
+            credential_for_url(&credentials, &url).ok_or_else(|| not_connected(&named.base))?;
         // The server can be in a folder that the link's address has in its path.
         let path = url.get(credential.site.len() + 1..).unwrap_or_default();
         if path.is_empty() {
@@ -130,13 +135,16 @@ impl GitLabAdapter {
             .map_err(|error| GITLAB.shown(error))?
             .ok_or_else(|| cannot_open(path))?;
         if let Some(board) = &named.board {
-            client.check_board(&namespace, board).await.map_err(|error| {
-                if GITLAB.has_status(&error, &[404]) {
-                    BoardError::refusal(format!("No board {board} in {}.", namespace.full_path))
-                } else {
-                    GITLAB.shown(error)
-                }
-            })?;
+            client
+                .check_board(&namespace, board)
+                .await
+                .map_err(|error| {
+                    if GITLAB.has_status(&error, &[404]) {
+                        BoardError::refusal(format!("No board {board} in {}.", namespace.full_path))
+                    } else {
+                        GITLAB.shown(error)
+                    }
+                })?;
         }
         let base = &credential.site;
         let source = GitLabSource {
@@ -173,7 +181,8 @@ impl GitLabAdapter {
             .issues_page(&namespace, input.page, per_page, since)
             .await?;
         let ids = issues.iter().map(|issue| external_id(client.base(), issue));
-        let already_imported = look_up_imported(find_already_imported, self.id(), ids.collect()).await?;
+        let already_imported =
+            look_up_imported(find_already_imported, self.id(), ids.collect()).await?;
         let page = GitLabPage {
             base: client.base(),
             scope_kind: namespace.kind,
@@ -230,7 +239,10 @@ impl GitLabAdapter {
     }
 
     async fn look_up(&self, link: &ParsedIssueLink) -> Result<IssueLookupResult, BoardError> {
-        let project = link.repository.as_deref().filter(|project| !project.is_empty());
+        let project = link
+            .repository
+            .as_deref()
+            .filter(|project| !project.is_empty());
         let (IssueTracker::Gitlab, Some(project)) = (link.tracker, project) else {
             return Ok(IssueLookupResult::Unavailable);
         };
@@ -239,7 +251,11 @@ impl GitLabAdapter {
             return Ok(IssueLookupResult::Unavailable);
         };
         let title = match self.client_for(credential).await {
-            Ok(client) => client.title(project, link.pull_request, &link.issue_id).await,
+            Ok(client) => {
+                client
+                    .title(project, link.pull_request, &link.issue_id)
+                    .await
+            }
             Err(error) => Err(error),
         };
         match title {
@@ -294,14 +310,19 @@ impl GitLabAdapter {
         };
         let (base, secret, file) = (client.base(), &upload[2], &upload[3]);
         let api_url = format!("{base}/api/v4/projects/{project_id}/uploads/{secret}/{file}");
-        let file = download_file(http, &api_url, &filename, &client.authorization_headers()).await?;
+        let file =
+            download_file(http, &api_url, &filename, &client.authorization_headers()).await?;
         Ok(file.map(|file| DownloadedAttachment {
             source_url: url.clone(),
             ..file
         }))
     }
 
-    async fn project_id_for(&self, client: &GitLabClient, path: &str) -> Result<String, BoardError> {
+    async fn project_id_for(
+        &self,
+        client: &GitLabClient,
+        path: &str,
+    ) -> Result<String, BoardError> {
         let key = format!("{}|{path}", client.base());
         let known = lock(&self.project_ids).get(&key).cloned();
         if let Some(known) = known {
@@ -331,7 +352,10 @@ impl BoardAdapter for GitLabAdapter {
         true
     }
 
-    async fn check_prerequisites(&self, repository: Option<&str>) -> Result<PrerequisiteResult, BoardError> {
+    async fn check_prerequisites(
+        &self,
+        repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError> {
         let credentials = self.accounts.load().await;
         let result = |message: Option<String>| PrerequisiteResult {
             cli_ok: true,
@@ -340,7 +364,9 @@ impl BoardAdapter for GitLabAdapter {
         };
         let Some(repository) = repository.filter(|repository| !repository.is_empty()) else {
             let missing = credentials.is_empty();
-            return Ok(result(missing.then(|| not_connected_message("GitLab").show())));
+            return Ok(result(
+                missing.then(|| not_connected_message("GitLab").show()),
+            ));
         };
         let source = GitLabSource::decode(repository)?;
         let Some(credential) = credential_for_url(&credentials, &source.url()) else {
@@ -354,7 +380,9 @@ impl BoardAdapter for GitLabAdapter {
         // Anything but a refusal shows when the issues are read.
         let refusal = user.err().filter(|error| GITLAB.is_auth_refusal(error));
         Ok(result(refusal.map(|error| {
-            let said = GITLAB.refusal(&error).and_then(|refusal| refusal.code.clone());
+            let said = GITLAB
+                .refusal(&error)
+                .and_then(|refusal| refusal.code.clone());
             said.unwrap_or_else(|| rejected_token_message("GitLab").show())
         })))
     }
@@ -400,7 +428,10 @@ impl BoardAdapter for GitLabAdapter {
         Some(Box::pin(self.accounts.keep_alive(now)))
     }
 
-    fn get_issue<'call>(&'call self, link: &'call ParsedIssueLink) -> Supported<'call, IssueLookupResult> {
+    fn get_issue<'call>(
+        &'call self,
+        link: &'call ParsedIssueLink,
+    ) -> Supported<'call, IssueLookupResult> {
         Some(Box::pin(self.look_up(link)))
     }
 }

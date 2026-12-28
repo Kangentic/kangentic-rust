@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use kangentic_diagnostics::round_trip_probe::HostRoundTripStage;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdScanner;
-use kangentic_pty_output::buffer::backpressure::{BackpressureController, PauseResume, STALE_PAUSE_CHECK_MS};
+use kangentic_pty_output::buffer::backpressure::{
+    BackpressureController, PauseResume, STALE_PAUSE_CHECK_MS,
+};
 use kangentic_pty_output::buffer::grid::Grid;
 use kangentic_pty_output::buffer::manager::{BufferManager, RepaintWait};
 use kangentic_pty_output::buffer::transcript::TranscriptStore;
@@ -71,7 +73,9 @@ impl TranscriptStore for TranscriptRoute {
 
     fn project_of(&self, session_id: &str) -> Option<String> {
         let sessions = self.sessions.borrow();
-        let session = sessions.get(session_id).filter(|session| !session.is_transient)?;
+        let session = sessions
+            .get(session_id)
+            .filter(|session| !session.is_transient)?;
         Some(session.project_id.clone())
     }
 
@@ -200,7 +204,10 @@ impl<G: Grid + 'static> Core<G> {
                 let (name, detail) = trace_entry(event);
                 self.trace(session_id, name, detail);
             }
-            News::FlushTimer { planned_ms, armed_at } => {
+            News::FlushTimer {
+                planned_ms,
+                armed_at,
+            } => {
                 let waited_ms = armed_at.elapsed().as_secs_f64() * 1_000.0;
                 let armed_at_ms = self.deps.probe_clock.elapsed_ms() - waited_ms;
                 #[expect(clippy::cast_precision_loss, reason = "a few milliseconds")]
@@ -239,7 +246,11 @@ impl<G: Grid + 'static> Core<G> {
         }
     }
 
-    fn note_backlog(&self, session_id: &str, note: impl FnOnce(&mut BackpressureController<HeldUp>, i64)) {
+    fn note_backlog(
+        &self,
+        session_id: &str,
+        note: impl FnOnce(&mut BackpressureController<HeldUp>, i64),
+    ) {
         let mut backpressure = self.backpressure.borrow_mut();
         let was_paused = backpressure.is_paused(session_id);
         note(&mut backpressure, self.now());
@@ -261,7 +272,10 @@ impl<G: Grid + 'static> Core<G> {
     }
 
     fn check_stale_pauses(&self) {
-        let released = self.backpressure.borrow_mut().release_stale_pauses(self.now());
+        let released = self
+            .backpressure
+            .borrow_mut()
+            .release_stale_pauses(self.now());
         for release in released {
             let (in_flight, idle_ms) = (release.in_flight, release.idle_ms);
             tracing::warn!(
@@ -269,7 +283,8 @@ impl<G: Grid + 'static> Core<G> {
                  ms; resuming it with a raised high water until a renderer acknowledges again",
                 short(&release.session_id)
             );
-            let detail = crate::protocol::object_of(&json!({ "inFlight": in_flight, "idleMs": idle_ms }));
+            let detail =
+                crate::protocol::object_of(&json!({ "inFlight": in_flight, "idleMs": idle_ms }));
             self.trace(&release.session_id, "backpressure-stale-release", detail);
         }
         if self.backpressure.borrow().has_paused_session() {
@@ -296,12 +311,17 @@ impl<G: Grid + 'static> Core<G> {
 
     /// `waitForResizeRepaint(sessionId)`. The wait begins in this call.
     pub(super) fn wait_for_repaint(&self, session_id: &str) -> impl Future<Output = ()> + 'static {
-        let wait = self.with_buffers(|buffers, now| buffers.wait_for_resize_repaint(session_id, now));
+        let wait =
+            self.with_buffers(|buffers, now| buffers.wait_for_resize_repaint(session_id, now));
         let woken = match wait {
             RepaintWait::Settled => None,
             RepaintWait::Until(settle) => {
                 let (sender, woken) = oneshot::channel();
-                self.settles.borrow_mut().entry(settle).or_default().push(sender);
+                self.settles
+                    .borrow_mut()
+                    .entry(settle)
+                    .or_default()
+                    .push(sender);
                 Some(woken)
             }
         };
@@ -326,8 +346,13 @@ impl<G: Grid + 'static> Core<G> {
         let session = self.session(session_id);
         let agent = session.as_ref().and_then(|session| self.agent_for(session));
         let detects = agent.map(|agent| move |chunk: &str| agent.detects_first_output(chunk));
-        let detects = detects.as_ref().map(|detects| detects as &dyn Fn(&str) -> bool);
-        let is_first = self.first_output.borrow_mut().consume(session_id, data, detects);
+        let detects = detects
+            .as_ref()
+            .map(|detects| detects as &dyn Fn(&str) -> bool);
+        let is_first = self
+            .first_output
+            .borrow_mut()
+            .consume(session_id, data, detects);
         if is_first {
             self.emit(HostEvent::FirstOutput {
                 session_id: session_id.to_owned(),
@@ -338,7 +363,10 @@ impl<G: Grid + 'static> Core<G> {
         if has_agent && !self.history_views.is_active(session_id) {
             #[expect(clippy::cast_precision_loss, reason = "a time of day fits a double")]
             let now = self.now() as f64;
-            let is_agents = self.agent_output.borrow_mut().consume(session_id, data, now);
+            let is_agents = self
+                .agent_output
+                .borrow_mut()
+                .consume(session_id, data, now);
             if is_agents {
                 self.emit(HostEvent::AgentOutput {
                     session_id: session_id.to_owned(),
@@ -354,7 +382,8 @@ impl<G: Grid + 'static> Core<G> {
         probe.note_stage(session_id, HostRoundTripStage::Data, data);
         // The conversation an agent writes out for the find bar is nothing new.
         let is_history_view = self.history_views.is_active(session_id);
-        let shown = self.with_buffers(|buffers, now| read_into_screen(buffers, session_id, data, now));
+        let shown =
+            self.with_buffers(|buffers, now| read_into_screen(buffers, session_id, data, now));
         self.show_in_windows(session_id, &shown);
         let Some(session) = self.session(session_id) else {
             return;
@@ -384,7 +413,8 @@ impl<G: Grid + 'static> Core<G> {
         }
         let captured_id = {
             let mut scanner = session.scanner.borrow_mut();
-            let scanner = scanner.get_or_insert_with(|| SessionIdScanner::new(SESSION_ID_SCAN_WINDOW));
+            let scanner =
+                scanner.get_or_insert_with(|| SessionIdScanner::new(SESSION_ID_SCAN_WINDOW));
             scanner.scan_chunk(data, |text| agent.session_id_from_output(text))
         };
         // An empty id is none, as in the original.

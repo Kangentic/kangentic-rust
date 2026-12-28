@@ -23,13 +23,19 @@ struct EndedRecord {
 }
 
 /// The row of an agent's session that is not over, and whether it runs.
-fn open_record_of_agent(database: &Connection, session_id: &str) -> rusqlite::Result<Option<(String, bool)>> {
+fn open_record_of_agent(
+    database: &Connection,
+    session_id: &str,
+) -> rusqlite::Result<Option<(String, bool)>> {
     let query = "SELECT id, status FROM sessions WHERE agent_session_id = ? AND status IN ('running', 'queued') LIMIT 1";
     let read = |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get::<_, String>(1)? == "running"));
     database.query_row(query, [session_id], read).optional()
 }
 
-fn last_record_of_agent(database: &Connection, session_id: &str) -> rusqlite::Result<Option<EndedRecord>> {
+fn last_record_of_agent(
+    database: &Connection,
+    session_id: &str,
+) -> rusqlite::Result<Option<EndedRecord>> {
     let query = "SELECT id, started_at, session_type FROM sessions WHERE agent_session_id = ? ORDER BY started_at DESC LIMIT 1";
     let read = |row: &rusqlite::Row<'_>| {
         Ok(EndedRecord {
@@ -102,7 +108,12 @@ impl AppSessions {
     }
 
     /// Ends the session's row, and has what the run used written down.
-    fn write_exit(&self, session_id: &str, exit_code: i64, project_id: &str) -> Result<(), Failure> {
+    fn write_exit(
+        &self,
+        session_id: &str,
+        exit_code: i64,
+        project_id: &str,
+    ) -> Result<(), Failure> {
         let parts = &self.parts;
         let database = parts.repos.databases.get(project_id)?;
         let stamps = &*parts.repos.stamps;
@@ -131,7 +142,8 @@ impl AppSessions {
             let runs = record.status == OrUnknown::Known(SessionRecordStatus::Running);
             is_written = end(&record.id, runs)?;
         }
-        if !is_written && let Some((record_id, runs)) = open_record_of_agent(&database, session_id)? {
+        if !is_written && let Some((record_id, runs)) = open_record_of_agent(&database, session_id)?
+        {
             end(&record_id, runs)?;
         }
         let ended = if session.is_some() {

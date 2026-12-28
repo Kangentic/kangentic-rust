@@ -17,10 +17,10 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::{
-    AccountSwitcherNow, AgentMessages, AppAccounts, AppAgents, AppCommandReports, AppCommands, AppFiles,
-    AppMessages, AppOfProject, AppPullRequests, AppRows, AppTaskEnds, AppTaskServices, AppTools,
-    CommandParts, ContextApp, ProjectContext, RequestResolvers, TaskServices, ToolCommands, ToolContexts,
-    app_thread,
+    AccountSwitcherNow, AgentMessages, AppAccounts, AppAgents, AppCommandReports, AppCommands,
+    AppFiles, AppMessages, AppOfProject, AppPullRequests, AppRows, AppTaskEnds, AppTaskServices,
+    AppTools, CommandParts, ContextApp, ProjectContext, RequestResolvers, TaskServices,
+    ToolCommands, ToolContexts, app_thread,
 };
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::connection_check::{ConnectionCheck, system_wsl};
@@ -296,7 +296,12 @@ impl ToolSide {
         };
         let registered = Registered::default();
         let failure = Arc::<McpServerStartFailure>::default();
-        let server = AgentToolServer::new(server_parts, &desk.configs, &registered, Arc::clone(&failure));
+        let server = AgentToolServer::new(
+            server_parts,
+            &desk.configs,
+            &registered,
+            Arc::clone(&failure),
+        );
         let listening = Listening {
             server,
             tried: shared.tools_tried.clone(),
@@ -395,7 +400,11 @@ fn messages_to_agents(shared: &Shared, parts: &SharedParts<'_>) -> Rc<dyn AgentM
 }
 
 /// What the app does for its tasks when a tool asks.
-fn task_services(shared: &Shared, parts: &SharedParts<'_>, reports: TaskReports) -> Rc<dyn TaskServices> {
+fn task_services(
+    shared: &Shared,
+    parts: &SharedParts<'_>,
+    reports: TaskReports,
+) -> Rc<dyn TaskServices> {
     let Sides { git, starts, .. } = *parts.sides;
     let git = git.worktrees.git().clone();
     match starts.live.as_ref().zip(parts.turn_ends) {
@@ -484,7 +493,10 @@ fn context_app(
             commands: AppCommands(Rc::clone(commands)),
             boards: desk.board_files.clone(),
         }),
-        priority_levels: Some(priority_levels(Arc::clone(&desk.databases), desk.configs.clone())),
+        priority_levels: Some(priority_levels(
+            Arc::clone(&desk.databases),
+            desk.configs.clone(),
+        )),
         issue_link_servers: Rc::new(move || servers.known()),
         port_forwards: {
             let hosts = desk.hosts.clone();
@@ -539,7 +551,10 @@ impl ToolCommands for AfterBoardFiles {
         task: String,
         column: Option<String>,
     ) -> LocalBoxFuture<'static, Answered<CommandResponse>> {
-        self.then(self.commands.move_task_to_project(source, target, task, column))
+        self.then(
+            self.commands
+                .move_task_to_project(source, target, task, column),
+        )
     }
 }
 
@@ -575,7 +590,9 @@ fn command_parts(
             listeners: Arc::clone(&desk.dev_ports),
         }),
         port_probe: Rc::new(LoopbackProbe),
-        files: Rc::new(OwnAttachments(OwnFiles(desk.databases.paths().guard().clone()))),
+        files: Rc::new(OwnAttachments(OwnFiles(
+            desk.databases.paths().guard().clone(),
+        ))),
         task_removal: TaskRemoval {
             global: Rc::new(Arc::clone(&desk.databases)),
             dev_ports: Arc::clone(&desk.dev_ports),
@@ -591,7 +608,10 @@ fn command_parts(
         artifacts: parts.artifacts.tools.clone(),
         artifact_rows: Arc::new(shared.projects.clone()),
         design_guide,
-        reports: Rc::new(AppCommandReports::new(Arc::clone(errors), Arc::clone(reports))),
+        reports: Rc::new(AppCommandReports::new(
+            Arc::clone(errors),
+            Arc::clone(reports),
+        )),
     }
 }
 

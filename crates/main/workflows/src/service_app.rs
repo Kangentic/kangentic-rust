@@ -20,7 +20,8 @@ pub trait Selectors {
     fn task(&self, tasks: &TaskRepository<'_>, selector: &str) -> Result<Option<Task>>;
 
     /// `findProfile`: by its id or its name.
-    fn profile<'a>(&self, profiles: &'a [BoardProfile], selector: &str) -> Option<&'a BoardProfile>;
+    fn profile<'a>(&self, profiles: &'a [BoardProfile], selector: &str)
+    -> Option<&'a BoardProfile>;
 }
 
 /// The agent, model and effort a planned task asks for, and what else decides its agent:
@@ -46,7 +47,10 @@ pub trait PlannedAgents {
     fn names(&self) -> Vec<String>;
 
     /// `validateSpawnOverrides`: why the agent does not take the model or the effort.
-    fn rejection<'a>(&'a self, overrides: PlannedOverrides<'a>) -> LocalBoxFuture<'a, Option<String>>;
+    fn rejection<'a>(
+        &'a self,
+        overrides: PlannedOverrides<'a>,
+    ) -> LocalBoxFuture<'a, Option<String>>;
 }
 
 /// `PauseTaskSessionOutcome`
@@ -80,7 +84,12 @@ pub trait TaskAgents {
     ) -> LocalBoxFuture<'a, Result<Option<Session>>>;
 
     /// `autoSpawnForTask` with the start path `workflow`.
-    fn start(&self, project_id: &str, task: &Task, swimlane_id: &str) -> LocalBoxFuture<'static, Result<()>>;
+    fn start(
+        &self,
+        project_id: &str,
+        task: &Task,
+        swimlane_id: &str,
+    ) -> LocalBoxFuture<'static, Result<()>>;
 
     /// `reconcileTaskSessionRef`: the task as it is now, and its live session.
     ///
@@ -99,7 +108,11 @@ pub trait TaskAgents {
 
     /// `waitForOwnAgentTurn`: until the turn in which the session made the call is over. `call` says what it
     /// did, for the log.
-    fn wait_for_own_turn<'a>(&'a self, session_id: &'a str, call: &'a str) -> LocalBoxFuture<'a, Result<()>>;
+    fn wait_for_own_turn<'a>(
+        &'a self,
+        session_id: &'a str,
+        call: &'a str,
+    ) -> LocalBoxFuture<'a, Result<()>>;
 }
 
 /// Deletes tasks: `src/main/ipc/helpers/task-delete.ts` and `TaskRepository.delete`.

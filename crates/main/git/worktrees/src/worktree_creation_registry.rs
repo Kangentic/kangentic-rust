@@ -104,7 +104,11 @@ pub struct BackgroundSetup {
 impl Drop for BackgroundSetup {
     fn drop(&mut self) {
         let mut paths = lock(&self.paths);
-        if paths.setups.get(&self.key).is_some_and(|(id, _)| *id == self.id) {
+        if paths
+            .setups
+            .get(&self.key)
+            .is_some_and(|(id, _)| *id == self.id)
+        {
             paths.setups.remove(&self.key);
         }
     }
@@ -272,7 +276,10 @@ mod tests {
         let (a, b, c) = tokio::join!(create("a"), create("b"), create("c"));
         assert_eq!((a.unwrap(), c.unwrap()), ("a", "c"));
         assert_eq!(b.unwrap_err().to_string(), "b failed");
-        assert_eq!(*log.lock().unwrap(), [("a", false), ("b", true), ("c", true)]);
+        assert_eq!(
+            *log.lock().unwrap(),
+            [("a", false), ("b", true), ("c", true)]
+        );
         assert!(!worktrees.is_worktree_creation_in_flight(PATH));
     }
 
@@ -282,13 +289,20 @@ mod tests {
         assert!(!worktrees.wait_for_worktree_creation(PATH).await);
         let hold = worktrees.try_hold_worktree_creation(PATH).unwrap();
         assert!(worktrees.try_hold_worktree_creation(PATH).is_none());
-        assert!(worktrees.try_hold_worktree_creation("/repo/other").is_some());
+        assert!(
+            worktrees
+                .try_hold_worktree_creation("/repo/other")
+                .is_some()
+        );
         let mut wait = Box::pin(worktrees.wait_for_worktree_creation(PATH));
         assert!((&mut wait).now_or_never().is_none());
-        let mut creation = Box::pin(worktrees.run_worktree_creation(PATH, None, |waited| async move {
-            tokio::task::yield_now().await;
-            Ok(waited)
-        }));
+        let mut creation =
+            Box::pin(
+                worktrees.run_worktree_creation(PATH, None, |waited| async move {
+                    tokio::task::yield_now().await;
+                    Ok(waited)
+                }),
+            );
         assert!((&mut creation).now_or_never().is_none());
         drop(hold);
         // The creation has it now, before it knows. Who waited before it saw the path free, and who comes now
@@ -338,7 +352,8 @@ mod tests {
     #[tokio::test]
     async fn one_that_no_longer_waits_is_passed_over() {
         let worktrees = real_worktrees();
-        let run = || worktrees.run_worktree_creation(PATH, None, |waited| async move { Ok(waited) });
+        let run =
+            || worktrees.run_worktree_creation(PATH, None, |waited| async move { Ok(waited) });
         let hold = worktrees.try_hold_worktree_creation(PATH).unwrap();
         let mut gone = Box::pin(run());
         let mut handed = Box::pin(run());

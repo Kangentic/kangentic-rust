@@ -78,7 +78,10 @@ enum Found {
 }
 
 /// `get_transcript`
-pub(crate) async fn get_transcript(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn get_transcript(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let design_agent = params.text("agent") == Some("design");
     let session_id = params.filled("sessionId");
     let caller = context.caller.task_id.as_deref();
@@ -97,7 +100,10 @@ pub(crate) async fn get_transcript(params: Params<'_>, context: &CommandContext)
     };
     let view = match params.value("view") {
         None => TranscriptView::Full,
-        given => match given.and_then(Value::as_str).and_then(TranscriptView::from_text) {
+        given => match given
+            .and_then(Value::as_str)
+            .and_then(TranscriptView::from_text)
+        {
             Some(view) => view,
             None => {
                 return decline(format!(
@@ -163,7 +169,8 @@ pub(crate) async fn get_transcript(params: Params<'_>, context: &CommandContext)
         ask(&*context.app.retrieval, &request).await
     };
     answer.await.map_err(|error| match error {
-        CommandError::Declined(message) | CommandError::Workflow(WorkflowError::Request(message)) => {
+        CommandError::Declined(message)
+        | CommandError::Workflow(WorkflowError::Request(message)) => {
             CommandError::Declined(message)
         }
         error => CommandError::declined(format!("Failed to get transcript: {error}")),
@@ -185,7 +192,10 @@ fn find(wanted: &Wanted<'_>, context: &CommandContext) -> Result<Found> {
                 .map_err(failed)?;
         let has_design_agent = !of_design_agent.is_empty();
         let records: Vec<SessionRecord> = if wanted.design_agent {
-            of_design_agent.into_iter().map(record_of_design_agent).collect()
+            of_design_agent
+                .into_iter()
+                .map(record_of_design_agent)
+                .collect()
         } else {
             sessions.list_for_task_newest_first(&task.id)?
         };
@@ -214,12 +224,20 @@ fn find(wanted: &Wanted<'_>, context: &CommandContext) -> Result<Found> {
     } else if let Some(session_id) = wanted.session_id {
         match sessions.find_by_any_id(session_id)? {
             Some(record) => Some(record),
-            None => find_design_agent_session_record(&database, agents, session_id, context.project_path())
-                .map_err(failed)?
-                .map(record_of_design_agent),
+            None => find_design_agent_session_record(
+                &database,
+                agents,
+                session_id,
+                context.project_path(),
+            )
+            .map_err(failed)?
+            .map(record_of_design_agent),
         }
     } else if let Some(selector) = wanted.workflow {
-        let workflow = context.app.workflows.resolve(&context.project_id, selector)?;
+        let workflow = context
+            .app
+            .workflows
+            .resolve(&context.project_id, selector)?;
         let filled = |text: Option<String>| text.filter(|text| !text.is_empty());
         let agent = filled(workflow.agent_name).and_then(|name| agents.get(&name));
         let conversation = (
@@ -228,7 +246,10 @@ fn find(wanted: &Wanted<'_>, context: &CommandContext) -> Result<Found> {
             agent,
         );
         let (Some(agent_session_id), Some(cwd), Some(agent)) = conversation else {
-            return answer(format!("\"{}\"'s agent has no conversation yet.", workflow.title));
+            return answer(format!(
+                "\"{}\"'s agent has no conversation yet.",
+                workflow.title
+            ));
         };
         if wanted.is_raw {
             return answer(

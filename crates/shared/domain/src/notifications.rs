@@ -60,7 +60,8 @@ pub fn resolve_event_sound(
         .custom_sounds
         .get(&event)
         .is_some_and(|name| !name.is_empty());
-    if config.muted || (sound.is_some_and(|sound| *sound == NotificationSound::Custom) && !has_file) {
+    if config.muted || (sound.is_some_and(|sound| *sound == NotificationSound::Custom) && !has_file)
+    {
         return Some(NotificationSound::Off.into());
     }
     sound.cloned()

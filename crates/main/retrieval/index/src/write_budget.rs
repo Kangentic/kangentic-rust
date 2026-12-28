@@ -43,7 +43,9 @@ impl WorkClock for SystemWorkClock {
     }
 
     fn sleep(&self, ms: f64) -> Later<()> {
-        Box::pin(tokio::time::sleep(Duration::from_secs_f64(ms.max(0.0) / 1000.0)))
+        Box::pin(tokio::time::sleep(Duration::from_secs_f64(
+            ms.max(0.0) / 1000.0,
+        )))
     }
 
     fn yield_turn(&self) -> Later<()> {

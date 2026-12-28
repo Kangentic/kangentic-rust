@@ -57,7 +57,9 @@ fn user_message(syscall: Syscall, code: &str, windows: bool) -> Message {
     }
     match code {
         "ENOSPC" => msg!("The disk is full, so it may be lost on restart."),
-        "EACCES" | "EPERM" => msg!("Kangentic does not have permission, so it may be lost on restart."),
+        "EACCES" | "EPERM" => {
+            msg!("Kangentic does not have permission, so it may be lost on restart.")
+        }
         "EROFS" => msg!("The volume is read-only, so it may be lost on restart."),
         "EBADF" | "ENODEV" | "ENXIO" | "EIO" => {
             msg!("The drive is unavailable, so it may be lost on restart.")
@@ -164,15 +166,23 @@ mod tests {
     }
 
     fn syscall(name: &str) -> Syscall {
-        [Syscall::Mkdir, Syscall::Open, Syscall::Rename, Syscall::Write]
-            .into_iter()
-            .find(|syscall| syscall.name() == name)
-            .unwrap()
+        [
+            Syscall::Mkdir,
+            Syscall::Open,
+            Syscall::Rename,
+            Syscall::Write,
+        ]
+        .into_iter()
+        .find(|syscall| syscall.name() == name)
+        .unwrap()
     }
 
     #[test]
     fn words_a_failure_as_the_original_does() {
-        for (recording, windows) in [("write-failure-windows", true), ("write-failure-linux", false)] {
+        for (recording, windows) in [
+            ("write-failure-windows", true),
+            ("write-failure-linux", false),
+        ] {
             for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
                 let (code, call): (String, String) = (case.argument(0), case.argument(1));
                 let call = syscall(&call);
@@ -236,16 +246,24 @@ mod tests {
         let setup = setup();
         setup.listen();
         for _ in 0..3 {
-            setup.notices.failed(&disk_full(), "config", ReportTags::new());
+            setup
+                .notices
+                .failed(&disk_full(), "config", ReportTags::new());
         }
         assert_eq!(setup.counts(), (1, 1));
-        setup.notices.failed(&disk_full(), "other", ReportTags::new());
+        setup
+            .notices
+            .failed(&disk_full(), "other", ReportTags::new());
         assert_eq!(setup.counts(), (2, 2));
         setup.notices.worked("other");
-        setup.notices.failed(&disk_full(), "config", ReportTags::new());
+        setup
+            .notices
+            .failed(&disk_full(), "config", ReportTags::new());
         assert_eq!(setup.counts(), (2, 2));
         setup.notices.worked("config");
-        setup.notices.failed(&disk_full(), "config", ReportTags::new());
+        setup
+            .notices
+            .failed(&disk_full(), "config", ReportTags::new());
         assert_eq!(setup.counts(), (3, 3));
         assert_eq!(
             setup.shown.lock().unwrap()[0],
@@ -256,14 +274,20 @@ mod tests {
     #[test]
     fn a_notice_that_reached_nobody_is_kept_without_a_second_report() {
         let setup = setup();
-        setup.notices.failed(&disk_full(), "config", ReportTags::new());
+        setup
+            .notices
+            .failed(&disk_full(), "config", ReportTags::new());
         assert_eq!(setup.counts(), (1, 0));
         setup.listen();
         setup.reachable.store(false, Ordering::Relaxed);
-        setup.notices.failed(&disk_full(), "config", ReportTags::new());
+        setup
+            .notices
+            .failed(&disk_full(), "config", ReportTags::new());
         assert_eq!(setup.counts(), (1, 0));
         setup.reachable.store(true, Ordering::Relaxed);
-        setup.notices.failed(&disk_full(), "config", ReportTags::new());
+        setup
+            .notices
+            .failed(&disk_full(), "config", ReportTags::new());
         assert_eq!(setup.counts(), (1, 1));
     }
 

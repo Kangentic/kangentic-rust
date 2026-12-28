@@ -21,8 +21,8 @@ use kangentic_agent_common::shared::child_tree_stop::ChildTrees;
 use kangentic_agent_common::telemetry::Telemetry;
 use kangentic_agent_common::utility_process::late_timer::MAIN_TIMER_LATE_MS;
 use kangentic_agent_common::utility_process::restart_policy::{
-    ProcessAppNapState, UtilityCrashCause, UtilityCrashDetail, UtilityCrashRun, UtilityRestartPolicy,
-    UtilityRestartPolicyOptions,
+    ProcessAppNapState, UtilityCrashCause, UtilityCrashDetail, UtilityCrashRun,
+    UtilityRestartPolicy, UtilityRestartPolicyOptions,
 };
 use kangentic_agent_common::utility_process::stderr_tail::{StderrSource, StderrTail};
 use kangentic_diagnostics::descriptor_table::DescriptorTable;
@@ -290,7 +290,10 @@ impl UtilityHostTransport {
         }
         state.runs += 1;
         let run = state.runs;
-        let stderr = Arc::new(StderrTail::new(&self.parts.home_directory, self.parts.platform));
+        let stderr = Arc::new(StderrTail::new(
+            &self.parts.home_directory,
+            self.parts.platform,
+        ));
         let this = self.this.clone();
         let hear: HearHost = Box::new(move |news| {
             if let Some(this) = this.upgrade() {
@@ -317,7 +320,11 @@ impl UtilityHostTransport {
             // See `send`.
             drop(process.post(message));
         }
-        state.child = Some(Child { run, process, stderr });
+        state.child = Some(Child {
+            run,
+            process,
+            stderr,
+        });
     }
 
     fn send_request(
@@ -355,13 +362,21 @@ impl UtilityHostTransport {
         self.send(state, ToHost::Request { id, request });
         let stderr = state.stderr().cloned();
         if let Some(pending) = state.pending.get_mut(&id) {
-            pending.held_lines_before = stderr.as_ref().map_or(0, |stderr| stderr.watchdog_lines_seen());
+            pending.held_lines_before = stderr
+                .as_ref()
+                .map_or(0, |stderr| stderr.watchdog_lines_seen());
             pending.stderr = stderr;
         }
     }
 
     /// `armTimer(requestId, entry)`
-    fn request_timer(&self, state: &mut State, id: u64, budget: Duration, is_guarded: bool) -> Timer {
+    fn request_timer(
+        &self,
+        state: &mut State,
+        id: u64,
+        budget: Duration,
+        is_guarded: bool,
+    ) -> Timer {
         state.timers += 1;
         let number = state.timers;
         let armed_at_ms = self.parts.clock.now_ms();
@@ -480,8 +495,9 @@ impl UtilityHostTransport {
             FromHost::Log { level, text } => self.log_from_host(level, &text),
             FromHost::SlowSpan { label, ms } => {
                 let monitor = Arc::clone(&self.parts.monitor);
-                self.deliveries
-                    .add(move || monitor.record_relayed_sync_span(&format!("pty-host:{label}"), ms));
+                self.deliveries.add(move || {
+                    monitor.record_relayed_sync_span(&format!("pty-host:{label}"), ms)
+                });
             }
             FromHost::LagRecord(record) => {
                 let monitor = Arc::clone(&self.parts.monitor);
@@ -505,7 +521,9 @@ impl UtilityHostTransport {
                     }
                 }
             }
-            FromHost::Event(HostEvent::AppNapState { state: app_nap }) => state.host_app_nap = Some(app_nap),
+            FromHost::Event(HostEvent::AppNapState { state: app_nap }) => {
+                state.host_app_nap = Some(app_nap)
+            }
             FromHost::Event(event) => {
                 if let Some(listener) = state.listener.clone() {
                     self.deliveries.add(move || listener(event));
@@ -553,7 +571,8 @@ impl UtilityHostTransport {
         let fail_unanswered = || {
             for pending in unanswered.into_values() {
                 let take = pending.take;
-                self.deliveries.add(move || take(Err(HostRequestError::exited())));
+                self.deliveries
+                    .add(move || take(Err(HostRequestError::exited())));
             }
         };
         for (_, on_late) in std::mem::take(&mut state.late).into_values() {
@@ -567,7 +586,9 @@ impl UtilityHostTransport {
         state.losses += 1;
         let losses = state.losses;
         let code = exit_code.map_or_else(|| "unknown".to_owned(), |code| code.to_string());
-        tracing::error!("[pty-host] exited unexpectedly (code {code}); every terminal it held has ended");
+        tracing::error!(
+            "[pty-host] exited unexpectedly (code {code}); every terminal it held has ended"
+        );
         self.policy.record_crash(exit_code, stderr, None);
         if let Some(lifecycle) = state.lifecycle.clone() {
             self.deliveries.add(move || lifecycle.host_down(losses));
@@ -585,7 +606,10 @@ impl UtilityHostTransport {
 
     fn on_restart_timer(&self, number: u64) {
         self.change(|state| {
-            let is_due = state.restart.take_if(|timer| timer.number == number).is_some();
+            let is_due = state
+                .restart
+                .take_if(|timer| timer.number == number)
+                .is_some();
             if !is_due || state.is_shutting_down {
                 return;
             }

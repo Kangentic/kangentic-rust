@@ -6,7 +6,9 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::read_tui_model_name;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::strip_ansi_control_codes;
-use kangentic_shared_types::{Number, SessionUsageModel, SessionUsagePatch, SessionUsagePatchContextWindow};
+use kangentic_shared_types::{
+    Number, SessionUsageModel, SessionUsagePatch, SessionUsagePatchContextWindow,
+};
 
 use super::session_history::GrokModels;
 
@@ -89,7 +91,11 @@ impl GrokTuiParser {
         let kept = js::last_units(&scan, TAIL);
         if kept.len() < scan.len() {
             // A cut inside an emoji leaves half of it in the original, and that is a character of the line too.
-            let half = if js::length(kept) < TAIL { "\u{fffd}" } else { "" };
+            let half = if js::length(kept) < TAIL {
+                "\u{fffd}"
+            } else {
+                ""
+            };
             self.tail = [half, kept].concat();
             self.tail_cut = true;
         } else {
@@ -98,7 +104,9 @@ impl GrokTuiParser {
 
         let shown = read_occupancy(&scan, carried);
         // `readTuiModelFromPermission(...)`: the model stands before the way it asks for approval.
-        let dots = PERMISSION.captures_iter(&scan).filter_map(|found| found.get(0));
+        let dots = PERMISSION
+            .captures_iter(&scan)
+            .filter_map(|found| found.get(0));
         let dot = dots.filter(|dot| dot.end() > carried).last();
         let name = dot.and_then(|dot| grok_model_name_before(&scan, dot.start(), carried_was_cut));
         let from_permission = name.filter(|name| self.is_grok_model(name));
@@ -106,8 +114,8 @@ impl GrokTuiParser {
         let mut occupancy = shown.map(|(occupancy, _)| occupancy);
         let mut from_percent = None;
         if let Some((Occupancy { tokens: None, .. }, start)) = shown {
-            from_percent =
-                grok_model_name_before(&scan, start, carried_was_cut).filter(|name| self.is_grok_model(name));
+            from_percent = grok_model_name_before(&scan, start, carried_was_cut)
+                .filter(|name| self.is_grok_model(name));
             // A percentage with no model before it is about something else.
             occupancy = occupancy.filter(|_| from_percent.is_some());
         }
@@ -158,10 +166,12 @@ fn read_occupancy(scan: &str, carried: usize) -> Option<(Occupancy, usize)> {
             "g",
         )
     });
-    static PERCENT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\u00b7\s*(\d+(?:\.\d+)?)\s*%", "g"));
+    static PERCENT: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"\u00b7\s*(\d+(?:\.\d+)?)\s*%", "g"));
     let fractions = FRACTION.captures_iter(scan).filter_map(|found| {
         let whole = found.get(0).filter(|whole| whole.end() > carried)?;
-        let count = |number, unit| token_count(found.get(number)?.as_str(), found.get(unit)?.as_str());
+        let count =
+            |number, unit| token_count(found.get(number)?.as_str(), found.get(unit)?.as_str());
         let (used, window) = (count(1, 2)?, count(3, 4)?);
         let occupancy = Occupancy {
             percent: used / window * 100.0,
@@ -181,7 +191,10 @@ fn read_occupancy(scan: &str, carried: usize) -> Option<(Occupancy, usize)> {
 }
 
 fn finite(digits: &str) -> Option<f64> {
-    digits.parse::<f64>().ok().filter(|number| number.is_finite())
+    digits
+        .parse::<f64>()
+        .ok()
+        .filter(|number| number.is_finite())
 }
 
 /// `compactTokenCount(value, unit)`: `1.5M` is 1,500,000.

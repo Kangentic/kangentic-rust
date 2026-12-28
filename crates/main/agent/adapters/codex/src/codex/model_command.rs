@@ -34,10 +34,14 @@ fn typed_argument() -> &'static JsRegex {
 ///
 /// A new model keeps the session's effort where it lists that. Codex would set the model's default otherwise.
 #[must_use]
-pub fn codex_model_command(spec: &SettingsChangeSpec, catalog: &CodexModelCatalog) -> Option<String> {
+pub fn codex_model_command(
+    spec: &SettingsChangeSpec,
+    catalog: &CodexModelCatalog,
+) -> Option<String> {
     let model = filled(spec.model.as_deref().map(js::trim));
-    let effort = filled(spec.effort.as_deref().map(js::trim))
-        .filter(|effort| typed_argument().is_match(effort) && catalog.accepts_effort(effort, model));
+    let effort = filled(spec.effort.as_deref().map(js::trim)).filter(|effort| {
+        typed_argument().is_match(effort) && catalog.accepts_effort(effort, model)
+    });
     if spec.model_changed {
         let model = model.filter(|model| {
             typed_argument().is_match(model) && catalog.models.iter().any(|listed| listed == model)

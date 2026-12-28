@@ -42,7 +42,11 @@ impl View {
     /// The cell under the mouse, counted from 1. For a selection the right half of a cell counts as the
     /// next one, which can be one past the last.
     fn cell_at(&self, x: f64, y: f64, is_selection: bool) -> Point {
-        let half = if is_selection { self.cell_width / 2.0 } else { 0.0 };
+        let half = if is_selection {
+            self.cell_width / 2.0
+        } else {
+            0.0
+        };
         let columns = self.content().columns() as i32 + i32::from(is_selection);
         Point {
             x: (((x + half) / self.cell_width).ceil() as i32).clamp(1, columns),
@@ -117,7 +121,10 @@ impl View {
             self.reports_up = protocol.wants_up();
             self.reports_drag = protocol.wants_drag();
         }
-        Outcome { prevent: true, stop }
+        Outcome {
+            prevent: true,
+            stop,
+        }
     }
 
     /// Returns whether the press is not for the program that reads the mouse.
@@ -218,7 +225,10 @@ impl View {
         }
         let at = self.selection_cell_at(event);
         self.drag_scroll = self.drag_scroll_at(event.y);
-        if self.selection.drag(self.terminal.content(), at, self.drag_scroll) {
+        if self
+            .selection
+            .drag(self.terminal.content(), at, self.drag_scroll)
+        {
             self.selected_with_mouse();
         }
     }
@@ -344,7 +354,11 @@ impl View {
         let is_up = wheel.delta < 0.0;
         if self.content().mouse().0.wants_wheel() {
             if self.wheel.take(wheel, held, self.cell_height) {
-                let action = if is_up { MouseAction::Up } else { MouseAction::Down };
+                let action = if is_up {
+                    MouseAction::Up
+                } else {
+                    MouseAction::Down
+                };
                 self.report(x, y, Button::Wheel, action, held);
             }
             return Outcome::TAKEN;
@@ -365,8 +379,8 @@ impl View {
 
     fn scroll_with_wheel(&mut self, wheel: &Wheel, held: Held) -> bool {
         // Only the larger of the two directions counts, and there is nothing to scroll sideways.
-        let is_sideways =
-            (held.shift && self.platform != Platform::Mac) || wheel.sideways.abs() > wheel.notches.abs();
+        let is_sideways = (held.shift && self.platform != Platform::Mac)
+            || wheel.sideways.abs() > wheel.notches.abs();
         if is_sideways || wheel.notches == 0.0 {
             return false;
         }
@@ -452,7 +466,11 @@ impl View {
                 let key = self.arrow_key(is_up);
                 self.send(key);
             } else if let Some((x, y)) = at {
-                let action = if is_up { MouseAction::Up } else { MouseAction::Down };
+                let action = if is_up {
+                    MouseAction::Up
+                } else {
+                    MouseAction::Down
+                };
                 self.report(x, y, Button::Wheel, action, Held::default());
             }
         }

@@ -41,7 +41,10 @@ impl<Target: 'static> Hops<Target> {
     }
 
     /// Begins `work` on the main thread and waits until it is done, or until nobody is there to do it.
-    pub fn wait_for<Begin>(&self, work: Begin) -> impl Future<Output = ()> + Send + use<Target, Begin>
+    pub fn wait_for<Begin>(
+        &self,
+        work: Begin,
+    ) -> impl Future<Output = ()> + Send + use<Target, Begin>
     where
         Begin: FnOnce(&Target) -> LocalBoxFuture<'static, ()> + Send + 'static,
     {
@@ -67,7 +70,9 @@ impl<Target: 'static> Landing<Target> {
         let spawner = tasks.clone();
         tasks.spawn(Box::pin(async move {
             while let Some(work) = self.0.recv().await {
-                let Some(target) = target.upgrade() else { break };
+                let Some(target) = target.upgrade() else {
+                    break;
+                };
                 if let Some(begun) = work(&target) {
                     // Slow work holds up nothing that comes after it.
                     spawner.spawn(begun);
@@ -126,6 +131,10 @@ mod tests {
         let asked = hops.wait_for(|()| Box::pin(async { panic!("it ran") }));
         tasks.run();
         assert!(asked.now_or_never().is_some());
-        assert!(hops.wait_for(|()| Box::pin(async {})).now_or_never().is_some());
+        assert!(
+            hops.wait_for(|()| Box::pin(async {}))
+                .now_or_never()
+                .is_some()
+        );
     }
 }

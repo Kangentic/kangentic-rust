@@ -136,7 +136,9 @@ impl Rig {
 }
 
 /// Reads the shims these tests write, and any other as the app does.
-fn shim_launch(shim: &str) -> Option<kangentic_agent_common::agent::npm_shim_target::BatchShimLaunch> {
+fn shim_launch(
+    shim: &str,
+) -> Option<kangentic_agent_common::agent::npm_shim_target::BatchShimLaunch> {
     use kangentic_agent_common::agent::npm_shim_target::{NpmShims, batch_shim_environment_of};
     let files = kangentic_agent_common::files::SystemFiles;
     NpmShims::new(&files, Platform::current())
@@ -194,7 +196,8 @@ mod on_windows {
 
     const SHIM: &str = "@echo off\r\n\"%~dp0agent.exe\" %*\r\n";
     /// A shim nobody can read past.
-    const ODD_SHIM: &str = "@echo off\r\nif defined NEVER_SET set \"MODE=ci\"\r\n\"%~dp0agent.exe\" %*\r\n";
+    const ODD_SHIM: &str =
+        "@echo off\r\nif defined NEVER_SET set \"MODE=ci\"\r\n\"%~dp0agent.exe\" %*\r\n";
 
     fn run_cmd(rig: &Rig, launch: &TypedLaunch) -> Vec<String> {
         let mut cmd = Command::new("cmd.exe");
@@ -209,7 +212,11 @@ mod on_windows {
             let rig = Rig::new(name);
             let head = kangentic_shared_domain::utils::quote_cmd_executable(text(&rig.agent));
             let quoted = quote_arg(&prompt, Some("cmd.exe"), Platform::Windows);
-            let launch = rig.launch(&format!("{head} --flag {quoted}"), "cmd.exe", Platform::Windows);
+            let launch = rig.launch(
+                &format!("{head} --flag {quoted}"),
+                "cmd.exe",
+                Platform::Windows,
+            );
             assert_eq!(launch.route, TypedLaunchRoute::Launcher);
             assert_arguments(
                 &run_cmd(&rig, &launch),
@@ -230,7 +237,14 @@ mod on_windows {
             let head = quote_arg(text(&shim), Some("cmd.exe"), Platform::Windows);
             let quoted = quote_arg(&prompt, Some("cmd.exe"), Platform::Windows);
             let launch = rig.launch(&format!("{head} {quoted}"), "cmd.exe", Platform::Windows);
-            assert!(!launch.launcher.as_ref().unwrap().contents.contains("agent.cmd"));
+            assert!(
+                !launch
+                    .launcher
+                    .as_ref()
+                    .unwrap()
+                    .contents
+                    .contains("agent.cmd")
+            );
             assert_arguments(&run_cmd(&rig, &launch), &[&prompt.replace('"', "'")], name);
         }
     }
@@ -257,7 +271,8 @@ mod on_windows {
                 let shim = rig.folder.join("agent.cmd");
                 fs::write(&shim, SHIM).unwrap();
                 let words = [text(&shim), &prompt];
-                let words = words.map(|word| quote_multiline_arg(word, Some(&shell), Platform::Windows));
+                let words =
+                    words.map(|word| quote_multiline_arg(word, Some(&shell), Platform::Windows));
                 let launch = rig.launch(&words.join(" "), &shell, Platform::Windows);
                 assert_eq!(launch.route, TypedLaunchRoute::ShimDirect);
                 let arguments = rig.arguments_from(&mut command, Some(&launch.typed_line));
@@ -274,13 +289,17 @@ mod on_windows {
     // runs-here: each shell only runs a program that writes its arguments to a file
     #[test]
     fn a_shim_nobody_can_read_still_gets_what_cmd_leaves_alone() {
-        let prompt = format!("Fix the <task> & ship | it {}END", "filler text ".repeat(500));
+        let prompt = format!(
+            "Fix the <task> & ship | it {}END",
+            "filler text ".repeat(500)
+        );
         for (shell, mut command, _) in typing_shells() {
             let rig = Rig::new("odd");
             let shim = rig.folder.join("agent.cmd");
             fs::write(&shim, ODD_SHIM).unwrap();
             let words = [text(&shim), &prompt];
-            let words = words.map(|word| quote_multiline_arg(word, Some(&shell), Platform::Windows));
+            let words =
+                words.map(|word| quote_multiline_arg(word, Some(&shell), Platform::Windows));
             let launch = rig.launch(&words.join(" "), &shell, Platform::Windows);
             assert!(launch.typed_line.contains("agent.cmd"));
             assert!(launch.refused_shim_path.is_none());

@@ -16,10 +16,14 @@ type Kept = (String, bool);
 /// The answers of `gh` in the recordings of `crates/main/pr`, and what the original made of them.
 #[cfg(unix)]
 pub(super) fn recorded(name: &str) -> (String, Value) {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../main/pr/fixtures/{name}.json"));
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../main/pr/fixtures/{name}.json"));
     let recording: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let case = &recording["cases"][0];
-    let answer = case["input"][0]["answers"][0][1].as_str().unwrap().to_owned();
+    let answer = case["input"][0]["answers"][0][1]
+        .as_str()
+        .unwrap()
+        .to_owned();
     (answer, case["output"][0]["answer"].clone())
 }
 
@@ -45,7 +49,12 @@ else {{ process.stderr.write('no such thing: ' + asked); process.exitCode = 1; }
 
 /// Adds a line to the conversation of an agent, as Claude does.
 pub(super) fn say_in(conversation: &Path, id: u32, role: &str, text: &str) {
-    write_in(conversation, id, role, &json!({ "type": "text", "text": text }));
+    write_in(
+        conversation,
+        id,
+        role,
+        &json!({ "type": "text", "text": text }),
+    );
 }
 
 fn write_in(conversation: &Path, id: u32, role: &str, block: &Value) {
@@ -75,7 +84,11 @@ async fn call_tool(project: &str, session_id: &str, tool: &str, arguments: Value
     .await;
     let written: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
     let server = &written["mcpServers"]["kangentic"];
-    let url = server["url"].as_str().unwrap().strip_prefix("http://").unwrap();
+    let url = server["url"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("http://")
+        .unwrap();
     let (host, path) = url.split_once('/').unwrap();
     let token = server["headers"]["X-Kangentic-Token"].as_str().unwrap();
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -111,7 +124,11 @@ impl AgentRun {
     /// A Command Terminal whose conversation the app knows: its session and the file of the conversation.
     async fn command_terminal(&self, project_id: &str, project_path: &str) -> (String, PathBuf) {
         let asked = json!({ "input": { "projectId": project_id } });
-        let session = self.send::<sessions::SpawnTransient>(asked).await.session.id;
+        let session = self
+            .send::<sessions::SpawnTransient>(asked)
+            .await
+            .session
+            .id;
         let learning = async {
             loop {
                 let live = self.send::<sessions::List>(json!({})).await;
@@ -124,7 +141,11 @@ impl AgentRun {
         };
         let conversation = timeout(LIMIT, learning).await.unwrap();
         let folder = project_path.replace(|one: char| !one.is_ascii_alphanumeric(), "-");
-        let folder = self.folder.path().join("home/.claude/projects").join(folder);
+        let folder = self
+            .folder
+            .path()
+            .join("home/.claude/projects")
+            .join(folder);
         fs::create_dir_all(&folder).unwrap();
         (session, folder.join(format!("{conversation}.jsonl")))
     }
@@ -142,13 +163,17 @@ impl AgentRun {
     #[cfg(target_os = "linux")]
     fn agents_run(&self) -> Vec<bool> {
         let processes = fs::read_to_string(self.folder.path().join(PROCESSES)).unwrap_or_default();
-        let runs =
-            |id: &str| fs::read(format!("/proc/{id}/cmdline")).is_ok_and(|command| !command.is_empty());
+        let runs = |id: &str| {
+            fs::read(format!("/proc/{id}/cmdline")).is_ok_and(|command| !command.is_empty())
+        };
         processes.lines().map(runs).collect()
     }
 
     fn database(&self, project_id: &str) -> Connection {
-        let file = self.folder.path().join(format!("data/projects/{project_id}.db"));
+        let file = self
+            .folder
+            .path()
+            .join(format!("data/projects/{project_id}.db"));
         Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()
     }
 
@@ -174,8 +199,7 @@ impl AgentRun {
     }
 
     async fn comment(&self, task: &Task) -> ChangesCommentResultOutcome {
-        let input =
-            json!({ "file": "a.txt", "lines": "1-2", "view": "working", "diff": "+one", "comment": COMMENT });
+        let input = json!({ "file": "a.txt", "lines": "1-2", "view": "working", "diff": "+one", "comment": COMMENT });
         let asked = json!({ "taskId": task.id, "input": input, "projectId": null });
         self.send::<tasks::SendChangesComment>(asked).await.outcome
     }
@@ -184,8 +208,10 @@ impl AgentRun {
     async fn prompt(&self, project: &str, task: &Task, body: &str) -> BoardPromptSendResultOutcome {
         let prompt = json!({ "id": "p", "name": "Say it", "body": body, "icon": "code" });
         let change = json!({ "kind": "create", "prompt": prompt, "scope": "team" });
-        self.send::<board_config::ApplyPromptChange>(json!({ "projectPath": project, "change": change }))
-            .await;
+        self.send::<board_config::ApplyPromptChange>(
+            json!({ "projectPath": project, "change": change }),
+        )
+        .await;
         let saved = self
             .send::<board_config::GetPrompts>(json!({ "projectPath": project }))
             .await;
@@ -215,7 +241,12 @@ impl AgentRun {
 /// refuse to copy its own over it.
 pub(super) fn git_in(folder: &str, words: &[&str]) {
     let git = Command::new("git")
-        .args(["-c", "user.name=test", "-c", "user.email=test@example.invalid"])
+        .args([
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.invalid",
+        ])
         .args(words)
         .current_dir(folder)
         .status();
@@ -233,7 +264,10 @@ async fn a_paused_agent_gets_what_was_sent_meanwhile_once_when_it_goes_on() {
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     let task = core.working_task().await;
     let conversations = core.folder.path().join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
 
     core.pause(&task).await;
     let by_the_user = Some("user".to_owned());
@@ -243,7 +277,9 @@ async fn a_paused_agent_gets_what_was_sent_meanwhile_once_when_it_goes_on() {
     );
 
     assert_eq!(core.comment(&task).await, ChangesCommentResultOutcome::Held);
-    let sent = core.prompt(&project.path, &task, "Look at {{title}}.").await;
+    let sent = core
+        .prompt(&project.path, &task, "Look at {{title}}.")
+        .await;
     assert_eq!(sent, BoardPromptSendResultOutcome::Held);
     assert_eq!(
         core.kept_messages(&project.id),
@@ -261,7 +297,11 @@ async fn a_paused_agent_gets_what_was_sent_meanwhile_once_when_it_goes_on() {
     sleep(Duration::from_secs(5)).await;
     let starts = core.arguments_of_starts();
     assert_eq!(starts.matches(COMMENT).count(), 1, "{starts}");
-    assert_eq!(starts.matches("Look at Fix the door.").count(), 1, "{starts}");
+    assert_eq!(
+        starts.matches("Look at Fix the door.").count(),
+        1,
+        "{starts}"
+    );
     assert!(!core.has_read(COMMENT));
 
     // The same conversation goes on in a session of its own.
@@ -269,8 +309,14 @@ async fn a_paused_agent_gets_what_was_sent_meanwhile_once_when_it_goes_on() {
     assert_eq!(kept.len(), 2, "{kept:?}");
     assert_eq!(kept[0].0, kept[1].0);
     let conversation = kept[1].0.clone().unwrap();
-    assert!(starts.contains(&format!("--resume {conversation}")), "{starts}");
-    assert_eq!((kept[0].1.as_str(), kept[1].1.as_str()), ("exited", "running"));
+    assert!(
+        starts.contains(&format!("--resume {conversation}")),
+        "{starts}"
+    );
+    assert_eq!(
+        (kept[0].1.as_str(), kept[1].1.as_str()),
+        ("exited", "running")
+    );
     core.finish_run().await;
 }
 
@@ -308,7 +354,10 @@ async fn a_reset_ends_the_agent_and_a_resume_goes_on_with_its_conversation() {
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     let task = core.working_task().await;
     let conversations = core.folder.path().join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
 
     let conversation = core.conversations(&project.id)[0].0.clone().unwrap();
     #[cfg(target_os = "linux")]
@@ -361,7 +410,9 @@ async fn the_conversation_of_a_running_agent_is_read_as_it_grows() {
         if let Some(revision) = known {
             input["knownRevision"] = revision;
         }
-        let answer = core.send::<transcripts::Get>(json!({ "input": input })).await;
+        let answer = core
+            .send::<transcripts::Get>(json!({ "input": input }))
+            .await;
         serde_json::to_value(answer).unwrap()
     };
     say_in(&file, 1, "user", "Is it stuck?");
@@ -403,7 +454,10 @@ async fn a_command_terminal_resets_a_running_task_once_the_owner_says_yes() {
     };
 
     let question = asks().await;
-    assert!(question.contains("This resets 1 running task."), "{question}");
+    assert!(
+        question.contains("This resets 1 running task."),
+        "{question}"
+    );
     let named = format!("- Task #{number}");
     assert!(question.contains(&named), "{question}");
     let working = core.column("Executing").await;
@@ -425,7 +479,11 @@ async fn a_command_terminal_resets_a_running_task_once_the_owner_says_yes() {
 
     say_in(&conversation, 4, "user", "Yes");
     let moved = asks().await;
-    assert_eq!(core.column_of(&task).await, core.column("To Do").await, "{moved}");
+    assert_eq!(
+        core.column_of(&task).await,
+        core.column("To Do").await,
+        "{moved}"
+    );
     core.finish_run().await;
 }
 
@@ -446,7 +504,10 @@ async fn agents_come_back_when_the_program_of_the_terminals_ends() {
     );
     let task = core.working_task().await;
     let conversations = core.folder.path().join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
     let conversation = core.conversations(&project.id)[0].0.clone().unwrap();
 
     let (terminal, _) = core.command_terminal(&project.id, &project.path).await;
@@ -473,7 +534,9 @@ async fn agents_come_back_when_the_program_of_the_terminals_ends() {
         let is_host = command.split(|byte| *byte == 0).nth(1) == Some(b"terminals".as_slice());
         is_host && fs::read_link(process.join("cwd")).is_ok_and(|folder| folder == data)
     };
-    let processes = fs::read_dir("/proc").unwrap().map(|entry| entry.unwrap().path());
+    let processes = fs::read_dir("/proc")
+        .unwrap()
+        .map(|entry| entry.unwrap().path());
     let hosts: Vec<PathBuf> = processes.filter(|process| is_ours(process)).collect();
     assert_eq!(hosts.len(), 1, "{hosts:?}");
     let id = hosts[0].file_name().unwrap();
@@ -503,10 +566,13 @@ async fn a_command_terminal_gets_a_saved_prompt_until_it_is_closed() {
         &project.path,
         &["commit", "--quiet", "--allow-empty", "-m", "First"],
     );
-    let prompt = json!({ "id": "p", "name": "Say it", "body": "Look at the hinges.", "icon": "code" });
+    let prompt =
+        json!({ "id": "p", "name": "Say it", "body": "Look at the hinges.", "icon": "code" });
     let change = json!({ "kind": "create", "prompt": prompt, "scope": "team" });
-    core.send::<board_config::ApplyPromptChange>(json!({ "projectPath": project.path, "change": change }))
-        .await;
+    core.send::<board_config::ApplyPromptChange>(
+        json!({ "projectPath": project.path, "change": change }),
+    )
+    .await;
     let saved = core
         .send::<board_config::GetPrompts>(json!({ "projectPath": project.path }))
         .await;
@@ -555,13 +621,17 @@ async fn github_is_asked_through_its_own_program() {
     for words in [
         &["init", "--quiet", "--template="][..],
         &["config", "http.proxy", "http://127.0.0.1:9"],
-        &["remote", "add", "origin", "https://github.com/owner/repo.git"],
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/owner/repo.git",
+        ],
     ] {
         git_in(&project.path, words);
     }
 
-    let input =
-        json!({ "title": "Fix the door", "description": "", "swimlane_id": core.column("To Do").await });
+    let input = json!({ "title": "Fix the door", "description": "", "swimlane_id": core.column("To Do").await });
     let task = core
         .send::<tasks::Create>(json!({ "input": input, "projectId": null }))
         .await;
@@ -607,7 +677,10 @@ async fn a_column_with_sessions_of_its_own_leaves_the_conversation_of_the_task_a
         .await;
     let task = core.working_task().await;
     let conversations = core.folder.path().join("home/.claude/projects/w");
-    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    until("the agent has a conversation", LIMIT, || {
+        conversations.exists()
+    })
+    .await;
     let main = core.conversations(&project.id)[0].0.clone().unwrap();
 
     core.move_into(&task, "Code Review").await;
@@ -651,7 +724,10 @@ async fn a_long_first_message_arrives_whole_once_the_setup_script_is_done() {
         &project.path,
         &["commit", "--quiet", "--allow-empty", "-m", "First"],
     );
-    let (begun, go) = (core.folder.path().join("begun"), core.folder.path().join("go"));
+    let (begun, go) = (
+        core.folder.path().join("begun"),
+        core.folder.path().join("go"),
+    );
     let script = format!(
         "touch '{}' && until [ -e '{}' ]; do sleep 0.1; done",
         begun.display(),
@@ -675,7 +751,12 @@ async fn a_long_first_message_arrives_whole_once_the_setup_script_is_done() {
         fs::write(&go, "").unwrap();
     };
     tokio::join!(core.move_into(&task, "Executing"), let_go);
-    until("the message is there, by the command or typed", LIMIT, is_there).await;
+    until(
+        "the message is there, by the command or typed",
+        LIMIT,
+        is_there,
+    )
+    .await;
     let read = fs::read_to_string(&core.read).unwrap_or_default();
     let all = core.arguments_of_starts() + &read;
     assert_eq!(all.matches(&description).count(), 1, "{all}");

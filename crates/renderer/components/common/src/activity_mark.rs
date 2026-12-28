@@ -47,8 +47,9 @@ pub fn ActivityMark(
     };
     let is_labelled = label.is_some() || children.is_some() || attributes.iter().any(has_name);
     // The mark says these itself.
-    attributes
-        .retain(|attribute| !["aria-hidden", "data-mark", "data-rest", "role"].contains(&attribute.name));
+    attributes.retain(|attribute| {
+        !["aria-hidden", "data-mark", "data-rest", "role"].contains(&attribute.name)
+    });
     // The look at its motion makes the browser work out all styles, and an agent's news draws its mark again for another
     // label alone. So it is for a drawing that can start the motion, and waits for the frame that works them out anyway.
     // No picture shows before that. What starts it from outside, as a panel that shows again does, the browser says.

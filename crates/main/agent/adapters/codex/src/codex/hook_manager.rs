@@ -5,8 +5,9 @@
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::directive_builders::{
-    Directive, PermissionWaitForToolRule, append_permission_wait_for_tool, capture_hook_context_fields,
-    extract_detail, extract_subagent_id, extract_tool, extract_tool_id, set_detail, set_wait_kind,
+    Directive, PermissionWaitForToolRule, append_permission_wait_for_tool,
+    capture_hook_context_fields, extract_detail, extract_subagent_id, extract_tool,
+    extract_tool_id, set_detail, set_wait_kind,
 };
 use kangentic_agent_common::agent::hook_utils::{
     AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookScript, safely_update_settings_file,
@@ -14,7 +15,8 @@ use kangentic_agent_common::agent::hook_utils::{
 use kangentic_agent_common::files::is_not_found;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    EventType, PermissionWaitKind, SessionIdHookLoadEvidence, SessionIdHookLoadPhase, StoredCliTarget,
+    EventType, PermissionWaitKind, SessionIdHookLoadEvidence, SessionIdHookLoadPhase,
+    StoredCliTarget,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -184,7 +186,9 @@ pub fn build_codex_hook_overrides(
     approval_wait: bool,
 ) -> Vec<String> {
     let definitions = codex_hook_definitions(platform, runner, hook_set).into_iter();
-    let mut overrides: Vec<String> = definitions.map(|definition| definition.config_override).collect();
+    let mut overrides: Vec<String> = definitions
+        .map(|definition| definition.config_override)
+        .collect();
     if !approval_wait {
         overrides.retain(|value| !value.starts_with("hooks.PermissionRequest="));
     }
@@ -215,7 +219,8 @@ fn is_hash(hash: &str) -> bool {
 /// `codexHookStateOverride(entries)`: the `-c` value that marks the hooks as trusted for this one process.
 #[must_use]
 pub fn codex_hook_state_override(entries: &[CodexHookTrustEntry]) -> Option<String> {
-    let is_written = |entry: &CodexHookTrustEntry| is_safe_literal(&entry.key) && is_hash(&entry.hash);
+    let is_written =
+        |entry: &CodexHookTrustEntry| is_safe_literal(&entry.key) && is_hash(&entry.hash);
     if entries.is_empty() || !entries.iter().all(is_written) {
         return None;
     }
@@ -245,7 +250,10 @@ pub fn read_codex_hook_load_evidence(
     question: &CodexHookLoadQuestion<'_>,
 ) -> SessionIdHookLoadEvidence {
     use SessionIdHookLoadEvidence as Evidence;
-    let is_on_host = matches!(question.cli_target, Some(StoredCliTarget::StoredSshCliTarget(_)));
+    let is_on_host = matches!(
+        question.cli_target,
+        Some(StoredCliTarget::StoredSshCliTarget(_))
+    );
     let Some(events_path) = filled(question.events_output_path).filter(|_| !is_on_host) else {
         return Evidence::Unknown;
     };
@@ -284,7 +292,13 @@ pub fn remove_legacy_hooks(machine: &Machine, hook: &AgentHook, directory: &str)
             return None;
         }
         let count = entries.len();
-        let command_of = |entry: &Value| entry["command"].as_str().map(str::to_owned).into_iter().collect();
+        let command_of = |entry: &Value| {
+            entry["command"]
+                .as_str()
+                .map(str::to_owned)
+                .into_iter()
+                .collect()
+        };
         let kept = hook.filter_kangentic_hooks(entries, command_of);
         (kept.len() != count).then_some(Value::Array(kept))
     };

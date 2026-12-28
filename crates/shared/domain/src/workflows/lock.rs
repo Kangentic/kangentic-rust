@@ -2,7 +2,8 @@
 
 use kangentic_i18n::Text;
 use kangentic_shared_types::{
-    ActivityState, Number, OrUnknown, SessionStatus, SwimlaneRole, TaskMoveRecordOrigin, WorkflowState,
+    ActivityState, Number, OrUnknown, SessionStatus, SwimlaneRole, TaskMoveRecordOrigin,
+    WorkflowState,
 };
 
 use super::refusals;

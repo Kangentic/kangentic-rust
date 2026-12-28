@@ -28,7 +28,10 @@ fn normalize(data: &str) -> String {
     } else {
         data
     };
-    let words: Vec<&str> = text.split(js::is_space).filter(|word| !word.is_empty()).collect();
+    let words: Vec<&str> = text
+        .split(js::is_space)
+        .filter(|word| !word.is_empty())
+        .collect();
     words.join(" ")
 }
 
@@ -60,7 +63,11 @@ impl ResizeManager {
         }
 
         // The original counts a session that was never resized as resized in 1970.
-        let last_resize_at_ms = self.last_resize_at_ms.get(session_id).copied().unwrap_or(0.0);
+        let last_resize_at_ms = self
+            .last_resize_at_ms
+            .get(session_id)
+            .copied()
+            .unwrap_or(0.0);
         let is_redraw = now_ms - last_resize_at_ms < GRACE_PERIOD_MS
             && activity == Some(ActivityState::Idle)
             && self.sessions_ever_woken.contains(session_id);
@@ -100,7 +107,12 @@ mod tests {
                 let mut answer = None;
                 match step {
                     Step::Data(session_id, data, activity, now_ms) => {
-                        answer = Some(manager.should_notify_on_data(&session_id, &data, activity, now_ms));
+                        answer = Some(manager.should_notify_on_data(
+                            &session_id,
+                            &data,
+                            activity,
+                            now_ms,
+                        ));
                     }
                     Step::Resize(session_id, now_ms) => manager.notify_resize(&session_id, now_ms),
                     Step::Remove(session_id) => manager.remove_session(&session_id),

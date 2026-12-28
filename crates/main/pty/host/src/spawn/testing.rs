@@ -6,8 +6,8 @@ use futures_util::FutureExt;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError, SignalTarget,
-    SpawnOptions,
+    Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError,
+    SignalTarget, SpawnOptions,
 };
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
@@ -126,7 +126,10 @@ impl FakeProcesses {
     }
 
     pub fn lines(&self) -> Vec<String> {
-        self.started().iter().map(|child| child.line.clone()).collect()
+        self.started()
+            .iter()
+            .map(|child| child.line.clone())
+            .collect()
     }
 
     pub fn signals(&self) -> Vec<(SignalTarget, Option<Signal>)> {
@@ -147,7 +150,10 @@ pub(crate) const DEADLY_PROGRAM: &str = "deadly";
 
 impl Processes for FakeProcesses {
     fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
-        assert_ne!(command, DEADLY_PROGRAM, "the worker dies, as the test wants");
+        assert_ne!(
+            command, DEADLY_PROGRAM,
+            "the worker dies, as the test wants"
+        );
         let refusal = lock(&self.refusal).take();
         let mut started = lock(&self.started);
         let (events, receiver) = unbounded_channel();
@@ -181,7 +187,12 @@ impl Processes for FakeProcesses {
 }
 
 pub(crate) fn starter_over(processes: &Arc<FakeProcesses>, platform: Platform) -> ProgramStarter {
-    let own = OwnExecutables::new(OWN_PROGRAM.to_owned(), None, platform, Arc::new(SystemFiles));
+    let own = OwnExecutables::new(
+        OWN_PROGRAM.to_owned(),
+        None,
+        platform,
+        Arc::new(SystemFiles),
+    );
     ProgramStarter {
         processes: Arc::clone(processes) as Arc<dyn Processes>,
         platform,

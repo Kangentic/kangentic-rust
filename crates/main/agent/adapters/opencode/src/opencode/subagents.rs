@@ -77,7 +77,8 @@ fn child_statement<'connection>(
     database: &'connection Connection,
     table: &str,
 ) -> rusqlite::Result<Option<Statement<'connection>>> {
-    let sql = format!("SELECT id FROM {table} WHERE parent_id = ? ORDER BY time_created ASC, id ASC");
+    let sql =
+        format!("SELECT id FROM {table} WHERE parent_id = ? ORDER BY time_created ASC, id ASC");
     match database.prepare(&sql) {
         Err(error) if says(&error, "no such table") || says(&error, "no such column") => Ok(None),
         statement => statement.map(Some),
@@ -120,7 +121,11 @@ fn placeholders(count: usize) -> String {
 }
 
 /// The stored bytes of these sessions in a table, and when it was last written to.
-fn table_extent(database: &Connection, table: &str, ids: &[&str]) -> rusqlite::Result<(u64, Number)> {
+fn table_extent(
+    database: &Connection,
+    table: &str,
+    ids: &[&str],
+) -> rusqlite::Result<(u64, Number)> {
     let sql = format!(
         "SELECT SUM(octet_length(data)) AS size, MAX(time_updated) AS newest FROM {table} WHERE session_id IN ({})",
         placeholders(ids.len())
@@ -282,7 +287,11 @@ fn turn_of(
 impl OpenCodeStore {
     /// `statOpenCodeSubagentsAtPath(dbPath, sessionId)`. `None` for a session without a subagent.
     #[must_use]
-    pub fn subagent_signature(&self, db_path: &str, session_id: &str) -> Option<SubagentTranscriptSignature> {
+    pub fn subagent_signature(
+        &self,
+        db_path: &str,
+        session_id: &str,
+    ) -> Option<SubagentTranscriptSignature> {
         self.with_database(db_path, None, |database| {
             let children = child_sessions(database, session_id)?;
             if children.is_empty() {

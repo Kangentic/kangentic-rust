@@ -23,10 +23,13 @@ impl WindowFocusReconcile {
             .filter(|window| !window.is_dormant())
             .collect();
         let before = self.0.replace(seen.len());
-        let front = seen
-            .iter()
-            .copied()
-            .reduce(|top, window| if window.z_index > top.z_index { window } else { top });
+        let front = seen.iter().copied().reduce(|top, window| {
+            if window.z_index > top.z_index {
+                window
+            } else {
+                top
+            }
+        });
         front
             .filter(|_| seen.len() < before)
             .map(|window| window.id.clone())

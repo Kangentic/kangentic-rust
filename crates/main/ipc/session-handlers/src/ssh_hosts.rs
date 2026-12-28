@@ -137,7 +137,10 @@ fn app_is_gone() -> HostError {
 
 impl HostProjects {
     /// `boardTasksOf`. A project without a database has no tasks, and gets none by being asked.
-    fn board_task_ids(repos: &ProjectRepos, project_id: &str) -> std::result::Result<Vec<String>, Failure> {
+    fn board_task_ids(
+        repos: &ProjectRepos,
+        project_id: &str,
+    ) -> std::result::Result<Vec<String>, Failure> {
         let Some(database) = repos.databases.existing(project_id)? else {
             return Ok(Vec::new());
         };
@@ -166,9 +169,9 @@ impl HostProjects {
         let projects = self.projects.on_host(host_id)?;
         let ids: HashSet<&str> = projects.iter().map(|project| project.id.as_str()).collect();
         let sessions = self.sessions.list();
-        Ok(sessions
-            .iter()
-            .any(|session| ids.contains(&*session.project_id) && is_live_session_status(session.status)))
+        Ok(sessions.iter().any(|session| {
+            ids.contains(&*session.project_id) && is_live_session_status(session.status)
+        }))
     }
 
     fn reveal(&self, host_id: &str) -> Work<'static, ()> {
@@ -254,7 +257,8 @@ impl AdminProjects for AppHostProjects {
     }
 
     fn projects_changed(&self) {
-        self.app.tell(|app| notify_project_list_changed(&*app.window));
+        self.app
+            .tell(|app| notify_project_list_changed(&*app.window));
     }
 
     fn new_shell_folder(&self) -> String {
@@ -309,13 +313,17 @@ impl HostedProjects for AppHostedProjects {
 
 impl fmt::Debug for HostProjects {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("HostProjects").finish_non_exhaustive()
+        formatter
+            .debug_struct("HostProjects")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for AppHostProjects {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("AppHostProjects").finish_non_exhaustive()
+        formatter
+            .debug_struct("AppHostProjects")
+            .finish_non_exhaustive()
     }
 }
 

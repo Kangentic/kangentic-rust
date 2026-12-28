@@ -12,7 +12,9 @@ use serde_json::Value;
 use super::hooks::SUBAGENT_LAUNCH_TOOLS;
 use super::transcript::{parts_of, turn_usage};
 use crate::js;
-use crate::spawn::{ParsedSubagentUsage, SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn};
+use crate::spawn::{
+    ParsedSubagentUsage, SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn,
+};
 
 const TRANSCRIPT_ENDING: &str = ".jsonl";
 
@@ -43,12 +45,17 @@ pub fn subagent_signature(
     directory: &str,
 ) -> Option<SubagentTranscriptSignature> {
     let names = disk.names_in(directory).ok()?;
-    let transcripts = names.iter().filter(|name| name.ends_with(TRANSCRIPT_ENDING));
+    let transcripts = names
+        .iter()
+        .filter(|name| name.ends_with(TRANSCRIPT_ENDING));
     let stats = transcripts.filter_map(|name| disk.stat(&platform.join(&[directory, name])).ok());
     let (mut files, mut size, mut modified) = (0, 0.0, 0.0_f64);
     for stat in stats {
         files += 1;
-        #[expect(clippy::cast_precision_loss, reason = "JavaScript counts in the same type")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "JavaScript counts in the same type"
+        )]
         let bytes = stat.size as f64;
         size += bytes;
         modified = modified.max(milliseconds(stat.modified_ns));
@@ -121,8 +128,8 @@ fn read_subagent_file(
         if record.get("type").and_then(Value::as_str) != Some("assistant") {
             return ControlFlow::Continue(());
         }
-        let record_id =
-            js::full_text(record.get("uuid")).map_or_else(|| format!("line-{line_index}"), str::to_owned);
+        let record_id = js::full_text(record.get("uuid"))
+            .map_or_else(|| format!("line-{line_index}"), str::to_owned);
         let turn_uuid = format!("sub:{subagent_id}:{record_id}");
         if !seen.insert(record_id) {
             return ControlFlow::Continue(());

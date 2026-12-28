@@ -53,7 +53,8 @@ for (const [handler, ...given] of JSON.parse(calls)) await handlers[handler](...
 /// hooks, Cursor's `create-chat` and Kilo's version. Kilo has no mock, and takes the options of OpenCode's.
 pub(super) fn write_mock(folder: &Path, name: &str) -> PathBuf {
     let plays = if name == "kilo" { "opencode" } else { name };
-    let mock = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../tests/fixtures/mock-{plays}.js"));
+    let mock =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../tests/fixtures/mock-{plays}.js"));
     let (mock, starts, is_kilo) = (json!(mock), json!(folder.join(STARTS)), name == "kilo");
     let text = format!(
         r"#!/usr/bin/env node
@@ -93,7 +94,9 @@ if (args[0] === 'app-server') {{
 fn starts(core: &AgentRun) -> Vec<Start> {
     let starts = fs::read_to_string(core.folder.path().join(STARTS)).unwrap_or_default();
     // The last line can be half written.
-    let starts = starts.lines().map_while(|line| serde_json::from_str(line).ok());
+    let starts = starts
+        .lines()
+        .map_while(|line| serde_json::from_str(line).ok());
     starts.collect()
 }
 
@@ -109,7 +112,12 @@ pub(super) fn commands_of(hooks: &Value, name: &str) -> Vec<String> {
     fn commands(value: &Value, found: &mut Vec<String>) {
         match value {
             Value::Object(members) => {
-                found.extend(members.get("command").and_then(Value::as_str).map(str::to_owned));
+                found.extend(
+                    members
+                        .get("command")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                );
                 members.values().for_each(|member| commands(member, found));
             }
             Value::Array(members) => members.iter().for_each(|member| commands(member, found)),
@@ -127,7 +135,9 @@ pub(super) fn commands_of(hooks: &Value, name: &str) -> Vec<String> {
                 }
             }
         }
-        Value::Array(members) => found.extend(members.iter().flat_map(|member| commands_of(member, name))),
+        Value::Array(members) => {
+            found.extend(members.iter().flat_map(|member| commands_of(member, name)))
+        }
         _ => {}
     }
     found
@@ -151,16 +161,25 @@ impl Turn {
                 return given.map(command).collect();
             }
             HooksIn::Plugin(variable) => {
-                return vec![format!("node --input-type=module -e '{PLUGIN_CALLS}' {variable}")];
+                return vec![format!(
+                    "node --input-type=module -e '{PLUGIN_CALLS}' {variable}"
+                )];
             }
         };
-        let text = fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+        let text =
+            fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
         commands_of(&serde_json::from_str(&text).unwrap(), name)
     }
 }
 
 /// Runs a hook's commands and gives back what they wrote, for the message of a test that fails.
-fn run_hook(agent: &str, project: &Path, start: &Start, commands: &[String], payload: &str) -> String {
+fn run_hook(
+    agent: &str,
+    project: &Path,
+    start: &Start,
+    commands: &[String],
+    payload: &str,
+) -> String {
     let mut said = String::new();
     for command in commands {
         let mut process = if agent == "antigravity" {
@@ -212,7 +231,9 @@ async fn runs_whole(agent: &str, turn: Option<Turn>, goes_on: Option<&str>) {
         let sessions = serde_json::to_value(sessions).unwrap();
         let sessions = sessions.as_array().unwrap().iter();
         let mut running = sessions.filter(|one| one["status"] == json!("running"));
-        running.next().map(|one| one["id"].as_str().unwrap().to_owned())
+        running
+            .next()
+            .map(|one| one["id"].as_str().unwrap().to_owned())
     };
     let id = session().await.unwrap();
     let begun = goes_on.and_then(|option| conversation_of(&start.args, option));
@@ -255,11 +276,14 @@ async fn runs_whole(agent: &str, turn: Option<Turn>, goes_on: Option<&str>) {
             let tool = (event == "tool_start").then(|| turn.tool_name());
             // An earlier turn has events of the same kind.
             let count = async || {
-                let events = core.send::<sessions::GetEvents>(json!({ "sessionId": id })).await;
+                let events = core
+                    .send::<sessions::GetEvents>(json!({ "sessionId": id }))
+                    .await;
                 let events = serde_json::to_value(events).unwrap();
                 let events = events.as_array().unwrap().iter();
                 let same = events.filter(|one| {
-                    one["type"] == json!(event) && tool.as_ref().is_none_or(|tool| one["tool"] == *tool)
+                    one["type"] == json!(event)
+                        && tool.as_ref().is_none_or(|tool| one["tool"] == *tool)
                 });
                 same.count()
             };
@@ -318,7 +342,11 @@ impl Turn {
             &payload["toolCall"]["name"],
             &payload[0][1]["tool"],
         ];
-        places.into_iter().find(|name| name.is_string()).unwrap().clone()
+        places
+            .into_iter()
+            .find(|name| name.is_string())
+            .unwrap()
+            .clone()
     }
 }
 
@@ -381,8 +409,7 @@ async fn gemini_runs_whole() {
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn qwen_runs_whole() {
-    let tool =
-        json!({ "tool_name": "run_shell_command", "tool_input": { "command": "ls" }, "tool_use_id": "t" });
+    let tool = json!({ "tool_name": "run_shell_command", "tool_input": { "command": "ls" }, "tool_use_id": "t" });
     let turn = Turn {
         file: HooksIn::Project(".qwen/settings.json"),
         prompt: (
@@ -390,7 +417,10 @@ async fn qwen_runs_whole() {
             payload("UserPromptSubmit", json!({ "prompt": "go on" })),
         ),
         tool: ("PreToolUse", payload("PreToolUse", tool)),
-        stop: ("Stop", payload("Stop", json!({ "stop_hook_active": false }))),
+        stop: (
+            "Stop",
+            payload("Stop", json!({ "stop_hook_active": false })),
+        ),
     };
     runs_whole("qwen", Some(turn), Some("--resume")).await;
 }
@@ -406,7 +436,10 @@ async fn droid_runs_whole() {
             payload("UserPromptSubmit", json!({ "prompt": "go on" })),
         ),
         tool: ("PreToolUse", payload("PreToolUse", tool)),
-        stop: ("Stop", payload("Stop", json!({ "stop_hook_active": false }))),
+        stop: (
+            "Stop",
+            payload("Stop", json!({ "stop_hook_active": false })),
+        ),
     };
     runs_whole("droid", Some(turn), Some("--resume")).await;
 }
@@ -414,7 +447,8 @@ async fn droid_runs_whole() {
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn codex_runs_whole() {
-    let tool = json!({ "tool_name": "Bash", "tool_input": { "command": "ls" }, "tool_use_id": "t" });
+    let tool =
+        json!({ "tool_name": "Bash", "tool_input": { "command": "ls" }, "tool_use_id": "t" });
     let turn = Turn {
         file: HooksIn::Arguments,
         prompt: (
@@ -422,7 +456,10 @@ async fn codex_runs_whole() {
             payload("UserPromptSubmit", json!({ "prompt": "go on" })),
         ),
         tool: ("PreToolUse", payload("PreToolUse", tool)),
-        stop: ("Stop", payload("Stop", json!({ "stop_hook_active": false }))),
+        stop: (
+            "Stop",
+            payload("Stop", json!({ "stop_hook_active": false })),
+        ),
     };
     runs_whole("codex", Some(turn), Some("resume")).await;
 }
@@ -452,7 +489,8 @@ async fn copilot_runs_whole() {
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn cursor_runs_whole() {
-    let tool = json!({ "tool_name": "Shell", "tool_input": { "command": "ls" }, "tool_use_id": "abc123" });
+    let tool =
+        json!({ "tool_name": "Shell", "tool_input": { "command": "ls" }, "tool_use_id": "abc123" });
     let turn = Turn {
         file: HooksIn::Project(".cursor/hooks.json"),
         prompt: (

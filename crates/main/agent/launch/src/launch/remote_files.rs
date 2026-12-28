@@ -20,5 +20,8 @@ pub const NO_REMOTE_FILES: RemoteFileDeclaration = RemoteFileDeclaration {
 /// Whether a path stays under the folder it is put on.
 #[must_use]
 pub fn is_plain_relative_path(relative: &str) -> bool {
-    !relative.contains('\\') && relative.split('/').all(|part| !part.is_empty() && part != "..")
+    !relative.contains('\\')
+        && relative
+            .split('/')
+            .all(|part| !part.is_empty() && part != "..")
 }

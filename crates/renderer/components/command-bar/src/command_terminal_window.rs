@@ -13,8 +13,8 @@ use kangentic_shared_domain::command_terminal::command_terminal_title;
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::pop_out::shell_pop_out_params;
 use kangentic_shared_types::{
-    AgentCommand, BoardConfigGetShortcutsResultItem, BrowserCrashKind, PopOutDescriptor, PopOutTaskParams,
-    ShellPaneOwner,
+    AgentCommand, BoardConfigGetShortcutsResultItem, BrowserCrashKind, PopOutDescriptor,
+    PopOutTaskParams, ShellPaneOwner,
 };
 use kangentic_ui_common::header_action_button::{HeaderActionButton, SizedIcon};
 use kangentic_ui_common::icon_badge::IconBadge;
@@ -52,8 +52,9 @@ use wasm_bindgen::JsCast;
 use web_sys::Element as WebElement;
 
 use crate::command_terminal_browser::{
-    announce_command_terminal_browser_slot, show_command_terminal_browser, toggle_command_terminal_browser,
-    toggle_command_terminal_changes, toggle_command_terminal_shell, use_command_terminal_browser_alive,
+    announce_command_terminal_browser_slot, show_command_terminal_browser,
+    toggle_command_terminal_browser, toggle_command_terminal_changes,
+    toggle_command_terminal_shell, use_command_terminal_browser_alive,
     use_command_terminal_browser_crash,
 };
 use crate::command_terminal_layer::{find, windows_of};
@@ -78,7 +79,8 @@ use crate::window_terminal::{
 };
 
 /// What a press on the header is for, when it is on one of these and not for a swap.
-const HEADER_CONTROLS: &str = "button, a, input, [role=\"button\"], [role=\"menu\"], [role=\"menuitem\"]";
+const HEADER_CONTROLS: &str =
+    "button, a, input, [role=\"button\"], [role=\"menu\"], [role=\"menuitem\"]";
 
 /// Opens a link in the pane beside the terminal.
 struct PaneLinkBrowser {
@@ -91,9 +93,12 @@ struct PaneLinkBrowser {
 
 impl TerminalLinkBrowser for PaneLinkBrowser {
     fn open(&self, url: &str) {
-        self.terminal
-            .change_layout(|| show_command_terminal_browser(&self.page, &self.project_id, &self.slot));
-        self.page.sessions.request_browser_navigate(&self.owner_key, url);
+        self.terminal.change_layout(|| {
+            show_command_terminal_browser(&self.page, &self.project_id, &self.slot)
+        });
+        self.page
+            .sessions
+            .request_browser_navigate(&self.owner_key, url);
     }
 }
 
@@ -153,11 +158,13 @@ fn use_side_panes(
 ) -> SidePanes {
     let sessions = page.sessions.store();
     let owner_key = project_id.map(|project_id| command_terminal_browser_owner(project_id, slot));
-    let changes_entity_id = project_id.map(|project_id| command_terminal_changes_entity_id(project_id, slot));
+    let changes_entity_id =
+        project_id.map(|project_id| command_terminal_changes_entity_id(project_id, slot));
     let shell_owner = ShellPaneOwner::CommandTerminal {
         slot: slot.to_owned(),
     };
-    let shell_entity_id = project_id.map(|project_id| shell_pane_entity_id(project_id, &shell_owner));
+    let shell_entity_id =
+        project_id.map(|project_id| shell_pane_entity_id(project_id, &shell_owner));
     let shell_params = shell_pop_out_params(project_id.unwrap_or_default(), &shell_owner);
     let (changes_open, browser_open, offscreen_driving, shell_mode) = use_store(sessions, {
         let (owner_key, changes_entity_id) = (owner_key.clone(), changes_entity_id.clone());
@@ -183,7 +190,8 @@ fn use_side_panes(
         let project_id = project_id.map(str::to_owned);
         move |state| {
             let project_id = project_id.as_deref();
-            let session = select_shell_pane_session(&state.sessions, project_id, Some(&shell_owner));
+            let session =
+                select_shell_pane_session(&state.sessions, project_id, Some(&shell_owner));
             (
                 select_shell_pane_open(state, project_id, &shell_owner),
                 session.map(|session| session.id.clone()),
@@ -239,7 +247,9 @@ fn use_link_browser(
                     project_id,
                     owner_key,
                     open_external: Rc::new(move |url| {
-                        drop(outside.ask(OpenExternal { url: url.to_owned() }));
+                        drop(outside.ask(OpenExternal {
+                            url: url.to_owned(),
+                        }));
                     }),
                 })));
             }
@@ -323,7 +333,11 @@ fn use_side_toggle(
 }
 
 /// Does what the rail asked of this window, once the menu that asked is gone.
-fn use_window_actions(page: &CommandTerminalPage, slot: &str, act: Callback<CommandTerminalWindowAction>) {
+fn use_window_actions(
+    page: &CommandTerminalPage,
+    slot: &str,
+    act: Callback<CommandTerminalWindowAction>,
+) {
     let (page, slot) = (page.clone(), slot.to_owned());
     use_effect_on((), move |()| {
         let (life, screens) = (Life::default(), Screens::here());
@@ -380,7 +394,12 @@ fn WindowName(
     let name = rename.display_name.clone();
     let shown_name = name.clone();
     let pencil_tip = t!("Rename terminal");
-    let pencil_tip = tip_label(!has_session, rename.disabled_reason.as_deref(), Some(&pencil_tip)).to_owned();
+    let pencil_tip = tip_label(
+        !has_session,
+        rename.disabled_reason.as_deref(),
+        Some(&pencil_tip),
+    )
+    .to_owned();
     rsx! {
         div { class: "flex flex-1 min-w-[64px] items-center gap-1.5",
             if rename.editing {
@@ -733,8 +752,12 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
     };
     let project_path =
         has_something(raw_project_path.as_ref()).map(|path| resolve_project_root(path).to_owned());
-    let default_branch = use_store(page.configs.store(), |state| default_branch_of(&state.config));
-    let shortcuts = use_store(&page.windows.board, |state| runnable_shortcuts(&state.shortcuts));
+    let default_branch = use_store(page.configs.store(), |state| {
+        default_branch_of(&state.config)
+    });
+    let shortcuts = use_store(&page.windows.board, |state| {
+        runnable_shortcuts(&state.shortcuts)
+    });
     let panes = use_side_panes(
         &page,
         project_id.as_deref(),
@@ -749,15 +772,22 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
         move |state| state.session_activity.get(session_id.as_ref()?).copied()
     });
     let is_running = is_terminal_ready && session_id.is_some();
-    let could_open_browser = is_focused && is_running && !panes.browser_open && !panes.browser_alive;
+    let could_open_browser =
+        is_focused && is_running && !panes.browser_open && !panes.browser_alive;
     use_effect_on(
-        (could_open_browser, panes.owner_key.clone(), project_id.clone()),
+        (
+            could_open_browser,
+            panes.owner_key.clone(),
+            project_id.clone(),
+        ),
         {
             let page = page.clone();
             move |(could_open, owner_key, project_id)| {
                 let owner = owner_key.as_ref().zip(project_id.as_ref());
                 let owner = owner.filter(|_| *could_open);
-                owner.map(|(owner_key, project_id)| page.others.expect_browser(owner_key, project_id))
+                owner.map(|(owner_key, project_id)| {
+                    page.others.expect_browser(owner_key, project_id)
+                })
             }
         },
     );
@@ -880,13 +910,15 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
     let (press, options) = on_key(calls.toggle_shell, project_path.is_some());
     use_keybinding("commandTerminal.toggleShell", press, options);
 
-    let checkout = project_path.clone().map(|project_path| CommandTerminalCheckout {
-        slot: slot.clone(),
-        project_id: project_id.clone(),
-        project_path,
-        base_branch: default_branch.clone(),
-        session_id: session_id.clone(),
-    });
+    let checkout = project_path
+        .clone()
+        .map(|project_path| CommandTerminalCheckout {
+            slot: slot.clone(),
+            project_id: project_id.clone(),
+            project_path,
+            base_branch: default_branch.clone(),
+            session_id: session_id.clone(),
+        });
     let CommandTerminalGit {
         changes_badge,
         changes_facts,
@@ -908,13 +940,15 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
         .use_header_pill_overflow(&parts, &pills, rename.editing);
     let kebab = use_element_ref();
     let split_container = use_element_ref();
-    let split = page
-        .others
-        .use_task_split_resize(panes.owner_key.as_deref().unwrap_or_default(), &split_container);
+    let split = page.others.use_task_split_resize(
+        panes.owner_key.as_deref().unwrap_or_default(),
+        &split_container,
+    );
     let terminal_background = use_outside().terminal_colors().background;
 
     let toggle_expanded = use_callback({
-        let (terminal, manager, window_id) = (Rc::clone(&terminal), manager.clone(), window_id.clone());
+        let (terminal, manager, window_id) =
+            (Rc::clone(&terminal), manager.clone(), window_id.clone());
         move |()| {
             let expanded = (!is_expanded).then_some(window_id.as_str());
             terminal.change_layout(|| manager.set_expanded_window(expanded));
@@ -923,7 +957,8 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
     let focus_terminal = use_callback({
         let window_id = window_id.clone();
         move |()| {
-            let field = format!("[data-testid=\"window-frame-{window_id}\"] .xterm-helper-textarea");
+            let field =
+                format!("[data-testid=\"window-frame-{window_id}\"] .xterm-helper-textarea");
             if let Some(field) = find(&field) {
                 page::focus(&field);
             }
@@ -937,7 +972,8 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
             let Some(event) = event.web().filter(|_| can_swap) else {
                 return;
             };
-            let target = page::target_node(&event).and_then(|node| node.dyn_into::<WebElement>().ok());
+            let target =
+                page::target_node(&event).and_then(|node| node.dyn_into::<WebElement>().ok());
             let is_on_control =
                 target.is_some_and(|target| matches!(target.closest(HEADER_CONTROLS), Ok(Some(_))));
             let Some(pointer) = Pointer::of(&event).filter(|_| !is_on_control) else {
@@ -1048,8 +1084,10 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
         .zip(panes.changes_entity_id.clone())
         .filter(|_| panes.shows_changes())
         .map(|(checkout, entity_id)| {
-            page.others
-                .changes_panel(CommandTerminalChanges { entity_id, checkout })
+            page.others.changes_panel(CommandTerminalChanges {
+                entity_id,
+                checkout,
+            })
         });
     let browser_owner = panes.owner_key.clone().filter(|_| panes.shows_browser());
     let has_side_pane = panes.is_any_shown();
@@ -1058,9 +1096,10 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
     } else {
         t!("Starting Command Terminal...")
     };
-    let context_bar = session_id
-        .as_ref()
-        .map(|session_id| page.others.context_bar(session_id, project_agent.as_deref()));
+    let context_bar = session_id.as_ref().map(|session_id| {
+        page.others
+            .context_bar(session_id, project_agent.as_deref())
+    });
     let shown_branch = branch.unwrap_or_default();
     let (header, leading, trailing) = (parts.header, parts.leading, parts.trailing);
     let (kebab_place, container) = (kebab.clone(), split_container.clone());

@@ -85,8 +85,9 @@ pub fn build_swimlane_signature(swimlanes: &[Shared<Swimlane>]) -> String {
 pub fn resolve_auto_spawn_lane(swimlanes: &[Shared<Swimlane>]) -> Option<Shared<Swimlane>> {
     let mut candidates = shown_lanes(swimlanes);
     candidates.retain(|lane| lane.auto_spawn);
-    let plans =
-        |lane: &&&Shared<Swimlane>| lane.permission_mode == Some(OrUnknown::Known(PermissionMode::Plan));
+    let plans = |lane: &&&Shared<Swimlane>| {
+        lane.permission_mode == Some(OrUnknown::Known(PermissionMode::Plan))
+    };
     let lane = candidates.iter().find(plans).or_else(|| candidates.first());
     lane.map(|lane| (*lane).clone())
 }
@@ -149,7 +150,8 @@ impl BoardSignals {
             is_completed(OnboardingStepKey::DefaultsChosen) || chose_defaults,
             is_completed(OnboardingStepKey::BoardShaped) || changed_board,
             is_completed(OnboardingStepKey::TaskCreated) || self.has_task,
-            is_completed(OnboardingStepKey::DraggedToAutoSpawnLane) || self.has_task_in_auto_spawn_lane,
+            is_completed(OnboardingStepKey::DraggedToAutoSpawnLane)
+                || self.has_task_in_auto_spawn_lane,
             is_completed(OnboardingStepKey::TaskDetailOpened),
         ];
         let done_count = steps.iter().filter(|is_done| **is_done).count();

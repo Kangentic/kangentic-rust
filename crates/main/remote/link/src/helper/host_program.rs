@@ -293,7 +293,10 @@ impl HostProgram {
 }
 
 /// Copy until the end, or until either side breaks. Each piece goes out at once: it can be one key.
-async fn pass_on(mut from: impl AsyncRead + Unpin, mut to: impl AsyncWrite + Unpin) -> std::io::Result<()> {
+async fn pass_on(
+    mut from: impl AsyncRead + Unpin,
+    mut to: impl AsyncWrite + Unpin,
+) -> std::io::Result<()> {
     let mut buffer = vec![0; READ_BYTES];
     loop {
         let read = from.read(&mut buffer).await?;
@@ -324,12 +327,20 @@ struct Ending {
 
 impl Ending {
     const fn new(reason: &'static str, detail: Option<String>, code: i32) -> Self {
-        Self { reason, detail, code }
+        Self {
+            reason,
+            detail,
+            code,
+        }
     }
 
     /// An error the original leaves uncaught.
     fn uncaught(error: &RemoteError) -> Self {
-        Self::new(UNCAUGHT, Some(format!("Error: {}", error.message)), UNCAUGHT_CODE)
+        Self::new(
+            UNCAUGHT,
+            Some(format!("Error: {}", error.message)),
+            UNCAUGHT_CODE,
+        )
     }
 }
 
@@ -362,7 +373,8 @@ struct Daemon {
 impl Daemon {
     fn append(&self, line: &str) -> Result<(), RemoteError> {
         let line = format!("{} [{}] {line}\n", iso_time(&self.clock), self.process_id);
-        self.system.append(&join(&self.directory, DAEMON_LOG), &line)
+        self.system
+            .append(&join(&self.directory, DAEMON_LOG), &line)
     }
 
     /// Kept from the original: a log that cannot be written, as on a full disk, ends the daemon and its agents.
@@ -397,7 +409,9 @@ impl Daemon {
     fn open_socket(&self) -> Result<mpsc::Receiver<Connection>, Ending> {
         let path = join(&self.directory, SOCKET_NAME);
         let uncaught = |error: RemoteError| Ending::uncaught(&error);
-        self.system.enter_folder(&self.directory).map_err(uncaught)?;
+        self.system
+            .enter_folder(&self.directory)
+            .map_err(uncaught)?;
         match self.files.remove_file(&path) {
             Err(error) if !error.has_code("ENOENT") => return Err(uncaught(error)),
             _ => {}
@@ -424,6 +438,9 @@ mod tests {
             lock_name(1000, "/home/dev/.kangentic/host/run"),
             "kangentic-host-lock-1000-4333e23a652e25d4"
         );
-        assert_eq!(lock_name(0, "/srv/run"), "kangentic-host-lock-0-26affd1e3809ed72");
+        assert_eq!(
+            lock_name(0, "/srv/run"),
+            "kangentic-host-lock-0-26affd1e3809ed72"
+        );
     }
 }

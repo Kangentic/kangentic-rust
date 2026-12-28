@@ -130,7 +130,9 @@ fn follow(agents: &Rc<AgentMessages>, sides: &Sides<'_>) {
     let telling = Rc::downgrade(agents);
     tokio::task::spawn_local(async move {
         while told.recv().await.is_some() {
-            let Some(agents) = telling.upgrade() else { break };
+            let Some(agents) = telling.upgrade() else {
+                break;
+            };
             agents.inventory_changed();
         }
     });

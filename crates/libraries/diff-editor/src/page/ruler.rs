@@ -68,7 +68,8 @@ impl Canvas {
         self.context.set_fill_style_str(color);
         for mark in marks {
             let height = float(mark.to - mark.from);
-            self.context.fill_rect(left, float(mark.from), width, height);
+            self.context
+                .fill_rect(left, float(mark.from), width, height);
         }
     }
 

@@ -45,7 +45,10 @@ fn keyword_line(line: &str) -> Option<(String, Vec<String>)> {
     static KEYWORD_LINE: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"^\s*([A-Za-z]+)\s*(?:=\s*|\s+)(.*)$", ""));
     let keyword = KEYWORD_LINE.group(line, 1)?.to_ascii_lowercase();
-    Some((keyword, words_of(KEYWORD_LINE.group(line, 2).unwrap_or_default())))
+    Some((
+        keyword,
+        words_of(KEYWORD_LINE.group(line, 2).unwrap_or_default()),
+    ))
 }
 
 /// A pattern such as `*.example.com` or `!skip` names no host.
@@ -70,7 +73,8 @@ fn fits(name: &str, pattern: &str) -> bool {
             next[index + 1] = if unit == u16::from(b'*') {
                 covered[index + 1] || (next[index] && !is_line_end(*named))
             } else {
-                covered[index] && (unit == *named || (unit == u16::from(b'?') && !is_line_end(*named)))
+                covered[index]
+                    && (unit == *named || (unit == u16::from(b'?') && !is_line_end(*named)))
             };
         }
         covered = next;

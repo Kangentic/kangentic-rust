@@ -15,7 +15,8 @@ use kangentic_remote_hosts::host_file_sync::{HostFileSync, HostFileSyncs};
 use kangentic_remote_hosts::host_script::{HostScriptRunner, host_script_runner};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_remote_hosts::remote_launch::{
-    self, LocalCli, RemoteLaunch, RemoteLaunchResolver, SpawnCliInput, resolve_spawn_cli, target_of_cli,
+    self, LocalCli, RemoteLaunch, RemoteLaunchResolver, SpawnCliInput, resolve_spawn_cli,
+    target_of_cli,
 };
 use kangentic_remote_link::Later;
 use kangentic_remote_link::error::RemoteError;
@@ -54,7 +55,8 @@ fn facts(error: &RemoteError, syscall: Option<String>, is_user_configuration: bo
 /// A failure of a host, as the start that met it fails.
 fn caught(error: HostError) -> Caught {
     let cause = error.error.cause.as_deref().map(|cause| {
-        let is_refusal = [RefusalError::NAME, UserConfigurationError::NAME].contains(&cause.name.as_str());
+        let is_refusal =
+            [RefusalError::NAME, UserConfigurationError::NAME].contains(&cause.name.as_str());
         Caught::new(facts(cause, None, is_refusal), None)
     });
     let is_refusal = error.kind != ErrorKind::Plain;
@@ -74,7 +76,10 @@ impl LocalCli for Detected<'_> {
         Box::pin(async { Ok(info) })
     }
 
-    fn target_of<'a>(&'a self, cli_path: &'a str) -> BoxFuture<'a, Result<Option<CliTarget>, HostError>> {
+    fn target_of<'a>(
+        &'a self,
+        cli_path: &'a str,
+    ) -> BoxFuture<'a, Result<Option<CliTarget>, HostError>> {
         target_of_cli(self.targets, cli_path, self.supports_wsl)
     }
 }
@@ -88,7 +93,9 @@ impl PulledFiles for Pulled {
     fn push<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, Result<(), Caught>> {
         Box::pin(async move {
             // The start lets go of what it holds when this fails.
-            let pushed = self.files.push_for_spawn(Some(&self.sync), session_id, || ());
+            let pushed = self
+                .files
+                .push_for_spawn(Some(&self.sync), session_id, || ());
             pushed.await.map_err(caught)
         })
     }
@@ -151,7 +158,9 @@ impl StartHosts for ProjectStartHosts {
                 cli_path_override,
                 require_remote: false,
             };
-            let found = resolve_spawn_cli(None, &local, input).await.map_err(caught)?;
+            let found = resolve_spawn_cli(None, &local, input)
+                .await
+                .map_err(caught)?;
             Ok(found.map(|cli| StartCli {
                 cli_path: cli.cli_path,
                 cli_target: cli.cli_target,
@@ -205,7 +214,11 @@ impl StartHosts for ProjectStartHosts {
         place: Option<&'a CliPlace>,
     ) -> LocalBoxFuture<'a, Result<Option<Rc<dyn PulledFiles>>, Caught>> {
         Box::pin(async move {
-            let sync = self.files.pull_for(files, cwd, place).await.map_err(caught)?;
+            let sync = self
+                .files
+                .pull_for(files, cwd, place)
+                .await
+                .map_err(caught)?;
             Ok(sync.map(|sync| {
                 let files = self.files.clone();
                 Rc::new(Pulled { sync, files }) as Rc<dyn PulledFiles>

@@ -82,7 +82,9 @@ fn build_columns() -> Vec<Column> {
             width: "w-[150px]",
             sort_value: by_number(|row| {
                 let job = row.job.known();
-                let place = BACKGROUND_CALL_JOBS.iter().position(|known| Some(*known) == job);
+                let place = BACKGROUND_CALL_JOBS
+                    .iter()
+                    .position(|known| Some(*known) == job);
                 place.unwrap_or(0) as f64
             }),
             ..DataTableColumn::new("job", t!("Job"), |row: &BackgroundDayUsage| {
@@ -98,7 +100,9 @@ fn build_columns() -> Vec<Column> {
                 "What the CLI reported answering with; with no report, the model Kangentic asked for, or the agent default"
             )),
             sort_value: Some(TableFn::new(|row: &BackgroundDayUsage| {
-                Some(SortValue::Text(background_model_line(&row.models).to_lowercase()))
+                Some(SortValue::Text(
+                    background_model_line(&row.models).to_lowercase(),
+                ))
             })),
             ..DataTableColumn::new("model", t!("Model"), |row: &BackgroundDayUsage| {
                 let line = background_model_line(&row.models);
@@ -144,7 +148,9 @@ fn build_columns() -> Vec<Column> {
                 }
             })
         },
-        token_column("freshInput", t!("Fresh in"), "w-[90px]", |row| row.input_tokens),
+        token_column("freshInput", t!("Fresh in"), "w-[90px]", |row| {
+            row.input_tokens
+        }),
         token_column("cacheWrite", t!("Cache write"), "w-[100px]", |row| {
             row.cache_creation_input_tokens
         }),
@@ -219,7 +225,9 @@ fn build_column_groups() -> Vec<DataTableColumnGroup> {
 pub fn BackgroundHistoryCard(days: Vec<BackgroundDayUsage>) -> Element {
     let columns = use_memo_with(language_changes(), |_| build_columns());
     let row_key = use_hook(|| {
-        TableFn::new(|row: &BackgroundDayUsage| format!("{}:{}", row.day_start_ms, row.job.as_str()))
+        TableFn::new(|row: &BackgroundDayUsage| {
+            format!("{}:{}", row.day_start_ms, row.job.as_str())
+        })
     });
     let rows = use_memo_with(days, |days| {
         let mut rows = days.clone();

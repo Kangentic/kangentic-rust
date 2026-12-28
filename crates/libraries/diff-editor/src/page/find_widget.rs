@@ -42,7 +42,10 @@ const ON: [(&str, &str); 3] = [
         "--monaco-custom-toggle-border-color",
         "var(--vscode-inputOption-activeBorder)",
     ),
-    ("background-color", "var(--vscode-inputOption-activeBackground)"),
+    (
+        "background-color",
+        "var(--vscode-inputOption-activeBackground)",
+    ),
 ];
 
 /// Something that is on or off, as a button.
@@ -60,7 +63,9 @@ fn part<T: JsCast>(root: &HtmlElement, selector: &str) -> Result<T, Error> {
 }
 
 fn enable(element: &HtmlElement, is_enabled: bool) -> Result<(), Error> {
-    element.class_list().toggle_with_force("disabled", !is_enabled)?;
+    element
+        .class_list()
+        .toggle_with_force("disabled", !is_enabled)?;
     element.set_attribute("aria-disabled", &(!is_enabled).to_string())?;
     element.set_tab_index(if is_enabled { 0 } else { -1 });
     Ok(())
@@ -86,8 +91,11 @@ impl ToggleView {
             return Ok(());
         }
         self.is_on = is_on;
-        self.element.class_list().toggle_with_force("checked", is_on)?;
-        self.element.set_attribute("aria-checked", &is_on.to_string())?;
+        self.element
+            .class_list()
+            .toggle_with_force("checked", is_on)?;
+        self.element
+            .set_attribute("aria-checked", &is_on.to_string())?;
         let style = self.element.style();
         for (name, value) in ON {
             if is_on {
@@ -114,7 +122,10 @@ pub(super) fn flags_of(toggles: &[ToggleView; 3]) -> Flags {
 
 fn turn_all(toggles: &mut [ToggleView; 3], flags: Flags) -> Result<(), Error> {
     let Matching { case, whole_words } = flags.matching;
-    for (toggle, is_on) in toggles.iter_mut().zip([case, whole_words, flags.is_pattern]) {
+    for (toggle, is_on) in toggles
+        .iter_mut()
+        .zip([case, whole_words, flags.is_pattern])
+    {
         toggle.turn(is_on)?;
     }
     Ok(())
@@ -352,13 +363,16 @@ impl FindView {
             return Ok(true);
         }
         self.height = height;
-        self.root.style().set_property("height", &format!("{height}px"))?;
+        self.root
+            .style()
+            .set_property("height", &format!("{height}px"))?;
         Ok(false)
     }
 
     /// Writes a line feed at the cursor.
     pub(super) fn break_line(&mut self) -> Result<(), Error> {
-        let (Some(start), Some(end)) = (self.field.selection_start()?, self.field.selection_end()?) else {
+        let (Some(start), Some(end)) = (self.field.selection_start()?, self.field.selection_end()?)
+        else {
             return Ok(());
         };
         let place = |offset: u32| usize::try_from(offset).unwrap_or(0);
@@ -509,7 +523,12 @@ impl FindView {
     // Its size
 
     /// Fits the widget into a text of this width: `_tryUpdateWidgetWidth`. Returns whether it is as high as before.
-    pub(super) fn fit(&mut self, width: i64, content: i64, count_width: i64) -> Result<bool, Error> {
+    pub(super) fn fit(
+        &mut self,
+        width: i64,
+        content: i64,
+        count_width: i64,
+    ) -> Result<bool, Error> {
         if !self.is_visible {
             return Ok(true);
         }
@@ -546,7 +565,9 @@ impl FindView {
     /// Says which match it is, of how many: `_updateMatchesCount`. Returns how wide that is.
     pub(super) fn count(&self, find: &Find, text: &Text, least_width: i64) -> Result<i64, Error> {
         let has_none = !find.text().is_empty() && find.place().1 == 0;
-        self.root.class_list().toggle_with_force("no-results", has_none)?;
+        self.root
+            .class_list()
+            .toggle_with_force("no-results", has_none)?;
         self.count
             .style()
             .set_property("min-width", &format!("{least_width}px"))?;

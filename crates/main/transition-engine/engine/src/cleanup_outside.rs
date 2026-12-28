@@ -25,7 +25,10 @@ pub trait CleanupWorktrees {
     type Removals: DoneRemovals;
 
     /// The task a worktree is marked with (`readTaskMark`).
-    fn read_task_mark<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, Result<Option<String>, Caught>>;
+    fn read_task_mark<'a>(
+        &'a self,
+        folder: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<String>, Caught>>;
 
     fn is_marked_for_another_task<'a>(
         &'a self,
@@ -63,7 +66,10 @@ pub trait CleanupWorktrees {
     fn schedule_removed_worktree_deletion(&self, project_path: &str);
 
     /// The worktree manager of a project.
-    fn removals<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<Self::Removals, Caught>>;
+    fn removals<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Self::Removals, Caught>>;
 }
 
 /// Takes away the worktrees of finished tasks. Each removal starts when it is polled.
@@ -109,7 +115,10 @@ pub trait CleanupGit {
     ) -> LocalBoxFuture<'a, Option<String>>;
 
     /// What `git worktree list --porcelain` prints, where the repository is.
-    fn list_worktrees<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<String, GitError>>;
+    fn list_worktrees<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<String, GitError>>;
 
     fn runs_on_host(&self, project_path: &str) -> bool;
 }
@@ -139,11 +148,16 @@ impl CleanupGit for Git {
         Box::pin(self.read_local_branch_sha(project_path, branch))
     }
 
-    fn list_worktrees<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<String, GitError>> {
+    fn list_worktrees<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<String, GitError>> {
         Box::pin(async move {
             let args = ["worktree", "list", "--porcelain"];
             let options = GitSpawnOptions::within(WORKTREE_LIST_TIMEOUT);
-            let output = self.run_git_with_timeout(project_path, &args, options).await?;
+            let output = self
+                .run_git_with_timeout(project_path, &args, options)
+                .await?;
             Ok(output.stdout)
         })
     }

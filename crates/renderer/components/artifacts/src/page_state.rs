@@ -12,7 +12,11 @@ use crate::app::Elsewhere;
 pub(crate) fn escape_owned_elsewhere(event: &web_sys::Event) -> bool {
     let target = event.target().and_then(|target| target.dyn_into().ok());
     let target = target.map(BrowserElement);
-    escape_ownership::escape_owned_elsewhere(&BrowserPage, event.default_prevented(), target.as_ref())
+    escape_ownership::escape_owned_elsewhere(
+        &BrowserPage,
+        event.default_prevented(),
+        target.as_ref(),
+    )
 }
 
 /// Whether a key is for something else that is open: `escapeOwnedElsewhere(event) || isAnyOverlayOpen()`.
@@ -26,7 +30,8 @@ pub(crate) fn motion_reduced() -> bool {
         return true;
     };
     motion_reduced::motion_reduced(root.class_list().contains(NO_MOTION_CLASS), || {
-        let query = page::window().map(|window| window.match_media("(prefers-reduced-motion: reduce)"));
+        let query =
+            page::window().map(|window| window.match_media("(prefers-reduced-motion: reduce)"));
         query
             .and_then(|query| query.ok().flatten())
             .is_some_and(|query| query.matches())

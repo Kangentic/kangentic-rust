@@ -6,8 +6,8 @@ use super::motion::use_motion;
 use super::number::text;
 use super::shapes::{Area, area_under, line};
 use super::stage::{
-    Chart, Format, Layers, LineCursor, Spots, Stage, TipText, Tips, axes, grid, labels, use_chart, use_room,
-    use_text_sizes,
+    Chart, Format, Layers, LineCursor, Spots, Stage, TipText, Tips, axes, grid, labels, use_chart,
+    use_room, use_text_sizes,
 };
 use crate::use_stats_data::TimePoint;
 
@@ -80,7 +80,12 @@ fn LineStage(
         .labels(size, |value| texts.height(&y_formatter.write(value)));
     let x_labels: Vec<_> = x_shown
         .iter()
-        .map(|shown| (shown.at, x_formatter.write(layout.x_ticks[shown.index].value)))
+        .map(|shown| {
+            (
+                shown.at,
+                x_formatter.write(layout.x_ticks[shown.index].value),
+            )
+        })
         .collect();
     let y_labels: Vec<_> = y_shown
         .iter()
@@ -119,14 +124,16 @@ fn LineStage(
         }
     });
     let tips = Tips::new(move |index| {
-        points.get(index).map_or_else(TipText::default, |point| TipText {
-            title: x_formatter.write(point.x),
-            rows: vec![ChartTooltipRow {
-                label: series_label.clone(),
-                value: y_formatter.write(point.y),
-                color_var: Some(color_var.clone()),
-            }],
-        })
+        points
+            .get(index)
+            .map_or_else(TipText::default, |point| TipText {
+                title: x_formatter.write(point.x),
+                rows: vec![ChartTooltipRow {
+                    label: series_label.clone(),
+                    value: y_formatter.write(point.y),
+                    color_var: Some(color_var.clone()),
+                }],
+            })
     });
     Stage {
         size,
@@ -284,7 +291,14 @@ pub fn uncovered(line: &Line, stroke_width: &str, progress: f64) -> Option<Area>
 }
 
 #[component]
-fn LoneDot(id: String, line: Line, point: TimePoint, plot: Area, look: LineLook, animate: bool) -> Element {
+fn LoneDot(
+    id: String,
+    line: Line,
+    point: TimePoint,
+    plot: Area,
+    look: LineLook,
+    animate: bool,
+) -> Element {
     let drawn = use_motion(line, animate).state;
     let clip = clip_of(&id, &look);
     rsx! {

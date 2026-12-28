@@ -6,7 +6,8 @@ use super::{DELETES_PER_TRANSACTION, RetrievalStore, as_row_count, placeholders}
 use crate::connection::{IndexDatabase, IndexError};
 use crate::corpora::{EMBEDDED_CORPORA, INDEX_CORPORA, IndexCorpus, vec_table_name};
 use crate::vec::{
-    CONVERSATION_VEC_COPY_KEY, LEGACY_CONVERSATION_VEC_TABLE, VecLayout, has_vec_support, set_vec_layout,
+    CONVERSATION_VEC_COPY_KEY, LEGACY_CONVERSATION_VEC_TABLE, VecLayout, has_vec_support,
+    set_vec_layout,
 };
 
 /// Sums are large, so fewer of them are deleted at a time.
@@ -92,7 +93,10 @@ async fn clear_doc_sums<Turn: Future<Output = ()>>(
                 Ok(store.run(
                     "DELETE FROM memory_doc_sums WHERE rowid IN
                        (SELECT rowid FROM memory_doc_sums WHERE corpus = ? LIMIT ?)",
-                    params![corpus.as_str(), as_row_count(DOC_SUMS_DELETED_PER_TRANSACTION)],
+                    params![
+                        corpus.as_str(),
+                        as_row_count(DOC_SUMS_DELETED_PER_TRANSACTION)
+                    ],
                 )?)
             })
         })?;
@@ -157,11 +161,14 @@ pub async fn reset_vec<Turn: Future<Output = ()>>(
     database.with(|connection| {
         let store = RetrievalStore::new(connection);
         store.write(|| {
-            connection.execute_batch(&format!("DROP TABLE IF EXISTS {LEGACY_CONVERSATION_VEC_TABLE}"))?;
+            connection.execute_batch(&format!(
+                "DROP TABLE IF EXISTS {LEGACY_CONVERSATION_VEC_TABLE}"
+            ))?;
             store.delete_meta(CONVERSATION_VEC_COPY_KEY)?;
             store.delete_meta(super::VEC_MODEL_KEY)?;
             for corpus in INDEX_CORPORA {
-                connection.execute_batch(&format!("DROP TABLE IF EXISTS {}", vec_table_name(corpus)))?;
+                connection
+                    .execute_batch(&format!("DROP TABLE IF EXISTS {}", vec_table_name(corpus)))?;
             }
             for &corpus in EMBEDDED_CORPORA {
                 connection.execute_batch(&format!(
@@ -182,7 +189,10 @@ pub async fn reset_vec<Turn: Future<Output = ()>>(
 }
 
 /// Takes the vectors of one page of pieces. False when there was none left.
-fn forget_vectors(connection: &rusqlite::Connection, corpus: IndexCorpus) -> Result<bool, IndexError> {
+fn forget_vectors(
+    connection: &rusqlite::Connection,
+    corpus: IndexCorpus,
+) -> Result<bool, IndexError> {
     let store = RetrievalStore::new(connection);
     let ids: Vec<i64> = store.rows(
         "SELECT id FROM memory_chunks WHERE embedded_model IS NOT NULL AND corpus = ? LIMIT ?",
@@ -217,7 +227,8 @@ pub async fn reconcile_vec_orphans<Turn: Future<Output = ()>>(
     if !should_continue() {
         return Ok(());
     }
-    let corpora = database.with(|connection| Ok(RetrievalStore::new(connection).vec_tables.take()))?;
+    let corpora =
+        database.with(|connection| Ok(RetrievalStore::new(connection).vec_tables.take()))?;
     for corpus in corpora {
         if !should_continue() {
             return Ok(());
@@ -256,7 +267,8 @@ fn remove_orphans(
              WHERE corpus = '{corpus}' AND embedded_model IS NOT NULL AND id IN ({})",
             placeholders(batch.len())
         );
-        let embedded: Vec<i64> = store.uncached_rows(&sql, params_from_iter(batch), |row| row.get(0))?;
+        let embedded: Vec<i64> =
+            store.uncached_rows(&sql, params_from_iter(batch), |row| row.get(0))?;
         let gone: Vec<i64> = batch
             .iter()
             .copied()

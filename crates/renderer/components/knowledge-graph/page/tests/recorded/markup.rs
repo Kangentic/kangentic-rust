@@ -56,11 +56,19 @@ pub fn assert_drawn_with(case: &Case, data: Value, show: impl Fn() -> Element + 
 
 /// Once its wait has gone on for long.
 pub fn assert_drawn_after_a_wait(case: &Case, show: impl Fn() -> Element + 'static) {
-    case.assert_returns(&drawn::drawn(&dioxus_ssr::render(&page(json!({}), true, show))));
+    case.assert_returns(&drawn::drawn(&dioxus_ssr::render(&page(
+        json!({}),
+        true,
+        show,
+    ))));
 }
 
 /// The second drawing, with this between the two.
-pub fn assert_drawn_after(case: &Case, between: impl FnOnce(), show: impl Fn() -> Element + 'static) {
+pub fn assert_drawn_after(
+    case: &Case,
+    between: impl FnOnce(),
+    show: impl Fn() -> Element + 'static,
+) {
     let mut page = page(json!({}), false, show);
     between();
     page.mark_dirty(ScopeId::APP);

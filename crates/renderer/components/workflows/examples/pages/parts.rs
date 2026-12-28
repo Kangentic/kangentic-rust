@@ -5,7 +5,9 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{PlanApproval, Task, WorkflowStartedWaiter, WorkflowSummary, WorkflowViewTask};
+use kangentic_shared_types::{
+    PlanApproval, Task, WorkflowStartedWaiter, WorkflowSummary, WorkflowViewTask,
+};
 use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_workflows::new_workflow_menu::{NewWorkflowMenu, NewWorkflowPlace};

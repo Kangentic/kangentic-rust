@@ -23,7 +23,10 @@ pub trait AccountsWindow: Window {
     /// `accounts.refreshUsage`
     fn refresh_account_usage(&self) -> Answer<()>;
     /// `accounts.startLogin`
-    fn start_account_login(&self, request: &AgentAccountLoginRequest) -> Answer<AgentAccountLoginStart>;
+    fn start_account_login(
+        &self,
+        request: &AgentAccountLoginRequest,
+    ) -> Answer<AgentAccountLoginStart>;
     /// `accounts.cancelLogin`
     fn cancel_account_login(&self, login_id: &str) -> Answer<()>;
     /// `accounts.reorder`
@@ -85,7 +88,10 @@ fn find_account<'cards>(
     account_id: &str,
 ) -> Option<(&'cards AgentAccountsCard, &'cards AgentAccount)> {
     cards.iter().find_map(|card| {
-        let account = card.accounts.iter().find(|account| account.id == account_id)?;
+        let account = card
+            .accounts
+            .iter()
+            .find(|account| account.id == account_id)?;
         Some((card, account))
     })
 }
@@ -157,7 +163,12 @@ impl Accounts {
     /// Starts a sign-in to a new account, and tells whether it started.
     pub fn start_login(&self, agent: &str) -> Running<bool> {
         let agent = agent.to_owned();
-        self.begin_login(AgentAccountLoginRequest::Agent { agent: agent.clone() }, agent)
+        self.begin_login(
+            AgentAccountLoginRequest::Agent {
+                agent: agent.clone(),
+            },
+            agent,
+        )
     }
 
     /// Starts a sign-in to an account that is signed out.
@@ -190,7 +201,9 @@ impl Accounts {
                 .as_ref()
                 .is_some_and(|login| login.attempt == attempt);
             let Ok(AgentAccountLoginStart::Ok {
-                login_id, account_id, ..
+                login_id,
+                account_id,
+                ..
             }) = started
             else {
                 if still_open {
@@ -212,7 +225,10 @@ impl Accounts {
     /// A sign-in ended. Its window shows how, if it is still the one that is open.
     pub fn receive_login_ended(&self, ended: AgentAccountLoginEnded) {
         self.set(|state| {
-            let login_id = state.login.as_ref().and_then(|login| login.login_id.as_ref());
+            let login_id = state
+                .login
+                .as_ref()
+                .and_then(|login| login.login_id.as_ref());
             if login_id == Some(&ended.login_id) {
                 state.login_ended = Some(ended.into());
             }
@@ -223,8 +239,12 @@ impl Accounts {
     /// Closes the sign-in, and ends it when it is still under way.
     pub fn close_login(&self) {
         let state = self.get();
-        let login_id = state.login.as_ref().and_then(|login| login.login_id.as_deref());
-        if let Some(login_id) = login_id.filter(|id| !id.is_empty() && state.login_ended.is_none()) {
+        let login_id = state
+            .login
+            .as_ref()
+            .and_then(|login| login.login_id.as_deref());
+        if let Some(login_id) = login_id.filter(|id| !id.is_empty() && state.login_ended.is_none())
+        {
             drop(self.window().cancel_account_login(login_id));
         }
         self.set(|state| {
@@ -245,7 +265,9 @@ impl Accounts {
                             .partition(|account| ordered_ids.contains(&account.id));
                         card.accounts = ordered_ids
                             .iter()
-                            .filter_map(|id| named.iter().rfind(|account| account.id == *id).cloned())
+                            .filter_map(|id| {
+                                named.iter().rfind(|account| account.id == *id).cloned()
+                            })
                             .chain(rest)
                             .collect();
                     }
@@ -301,7 +323,8 @@ impl Accounts {
             match this.window().check_account_plan(&account_id).await {
                 Ok(result) => {
                     this.load_accounts().await;
-                    if result.outcome == AgentAccountPlanCheckResultOutcome::Refused && result.agent.is_some()
+                    if result.outcome == AgentAccountPlanCheckResultOutcome::Refused
+                        && result.agent.is_some()
                     {
                         let toast = this.window().plan_still_refused_toast(&result);
                         this.window().add_toast(toast);

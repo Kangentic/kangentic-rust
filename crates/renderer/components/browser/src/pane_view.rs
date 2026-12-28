@@ -11,8 +11,8 @@ use kangentic_ui_common::page::WebEvent;
 use kangentic_ui_hooks::use_agent_drive_veil::AgentDriveVeilState;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    ARROW_LEFT, ARROW_RIGHT, CIRCLE_STOP, IconData, LOADER_CIRCLE, MONITOR, PIN, ROTATE_CCW, SEND, ZOOM_IN,
-    ZOOM_OUT,
+    ARROW_LEFT, ARROW_RIGHT, CIRCLE_STOP, IconData, LOADER_CIRCLE, MONITOR, PIN, ROTATE_CCW, SEND,
+    ZOOM_IN, ZOOM_OUT,
 };
 use kangentic_ui_pop_out::pop_out_button::PopOutButton;
 use kangentic_ui_utils_text::tooltip::tip_label;
@@ -215,7 +215,10 @@ fn pin_button(pane: &Pane, state: &PaneState, project_default: Option<&str>) -> 
 /// The size an agent gave the page, as the page has it and not as the agent asked for it.
 fn viewport_chip(pane: &Pane, viewport: &BrowserViewportOverride, zoom_factor: f64) -> Element {
     let pane = pane.clone();
-    let (width, height) = (viewport.measured.width.get(), viewport.measured.height.get());
+    let (width, height) = (
+        viewport.measured.width.get(),
+        viewport.measured.height.get(),
+    );
     let zoom_percent = round(zoom_factor * 100.0);
     let is_scaled = (zoom_factor - 1.0).abs() > 0.005;
     rsx! {
@@ -349,7 +352,12 @@ fn zoom_pill(pane: &Pane, zoom_factor: f64) -> Element {
 }
 
 /// The canvas Mark mode draws on. It lies over the page and gets the mouse only then.
-pub(crate) fn ink(pane: &Pane, canvas: &PageOverlay, overlay: &DrawingOverlay, is_marking: bool) -> Element {
+pub(crate) fn ink(
+    pane: &Pane,
+    canvas: &PageOverlay,
+    overlay: &DrawingOverlay,
+    is_marking: bool,
+) -> Element {
     let on_pointer = |act: fn(&DrawingOverlay, Pointer)| {
         let (canvas, overlay) = (canvas.clone(), overlay.clone());
         move |event: PointerEvent| {

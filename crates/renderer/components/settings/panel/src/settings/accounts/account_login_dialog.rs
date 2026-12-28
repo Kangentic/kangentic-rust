@@ -28,7 +28,10 @@ pub fn AccountLoginDialog() -> Element {
     let ended = use_store(app.accounts.store(), |state| state.login_ended.clone());
     let is_interactive = use_store(app.accounts.store(), |state| {
         let agent = state.login.as_ref().map(|login| login.agent.as_str());
-        let card = state.cards.iter().find(|card| Some(card.agent.as_str()) == agent);
+        let card = state
+            .cards
+            .iter()
+            .find(|card| Some(card.agent.as_str()) == agent);
         card.is_some_and(|card| card.sign_in_is_interactive)
     });
     let signed_in = ended.as_ref().is_some_and(|ended| did_sign_in(ended));

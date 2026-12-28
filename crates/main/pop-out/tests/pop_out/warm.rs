@@ -37,7 +37,10 @@ fn builds_one_that_names_only_its_kind() {
     let warm = bench.last();
     assert_eq!(
         warm.arguments(),
-        ["--kangentic-popout-warm=changes-file", "--kangentic-locale=en"]
+        [
+            "--kangentic-popout-warm=changes-file",
+            "--kangentic-locale=en"
+        ]
     );
     assert_eq!(warm.built.title, "File Diff");
     warm.took();
@@ -52,7 +55,10 @@ fn builds_one_that_names_only_its_kind() {
     assert!(bench.manager.list_open_keys().is_empty() && bench.desk.open_sets.borrow().is_empty());
     assert_eq!(bench.manager.close_for_task("project-1", "task-1"), 0);
     let hears = |channel| bench.manager.windows_for_channel(channel).len();
-    assert_eq!((hears(ipc::CONFIG_CHANGED), hears(ipc::GIT_DIFF_CHANGED)), (1, 0));
+    assert_eq!(
+        (hears(ipc::CONFIG_CHANGED), hears(ipc::GIT_DIFF_CHANGED)),
+        (1, 0)
+    );
 
     // Another kind builds its own.
     bench.open(browser("project-1", "task-1"));
@@ -62,7 +68,9 @@ fn builds_one_that_names_only_its_kind() {
 #[test]
 fn builds_none_that_nobody_wants_by_then() {
     let bench = Bench::new();
-    bench.manager.set_prewarm_demand(101, PopOutKind::Browser, true);
+    bench
+        .manager
+        .set_prewarm_demand(101, PopOutKind::Browser, true);
     bench.wants(101, true);
     bench.passes(PREWARM_BUILD_DELAY - MOMENT);
     bench.wants(101, false);
@@ -98,7 +106,13 @@ fn hands_it_to_an_open() {
     assert_eq!(bench.manager.list_open_keys(), [key]);
     assert_eq!(*bench.desk.open_sets.borrow(), [[key]]);
     assert_eq!((bench.desk.opens.get(), bench.built()), (1, 1));
-    assert_eq!(bench.manager.windows_for_channel(ipc::GIT_DIFF_CHANGED).len(), 1);
+    assert_eq!(
+        bench
+            .manager
+            .windows_for_channel(ipc::GIT_DIFF_CHANGED)
+            .len(),
+        1
+    );
 
     // The next is built, once the wait has passed again, and goes beside the first.
     bench.passes(PREWARM_BUILD_DELAY - MOMENT);
@@ -112,7 +126,10 @@ fn hands_it_to_an_open() {
         ..OpenOptions::default()
     };
     bench.open_with(file("b.tsx"), by_agent);
-    assert_eq!(second.took().split_off(2), ["set position", "show inactive"]);
+    assert_eq!(
+        second.took().split_off(2),
+        ["set position", "show inactive"]
+    );
     let (x, y) = cascade_pop_out_position(warm.bounds.get(), 1, WORK_AREA);
     assert_eq!((second.bounds.get().x, second.bounds.get().y), (x, y));
 }
@@ -237,7 +254,10 @@ fn moves_it_to_the_other_display_for_a_click() {
         warm.lands_narrower.set(narrower);
         bench.open_with(file("a.tsx"), clicked());
         let log = warm.took();
-        assert_eq!(log.iter().filter(|line| *line == "set bounds").count(), asked);
+        assert_eq!(
+            log.iter().filter(|line| *line == "set bounds").count(),
+            asked
+        );
         assert_eq!(log[log.len() - 3..], ["maximize", "show", "focus"]);
         assert!(warm.bounds.get().x >= second.x);
         bench.passes_ms(600);
@@ -287,7 +307,9 @@ fn answers_a_page_that_goes_away() {
 fn builds_none_while_no_more_may_open() {
     let bench = Bench::new();
     bench.warm();
-    let opened: Vec<_> = (0..8).map(|index| bench.open(file(&index.to_string()))).collect();
+    let opened: Vec<_> = (0..8)
+        .map(|index| bench.open(file(&index.to_string())))
+        .collect();
     bench.passes(PREWARM_LINGER);
     assert_eq!(bench.built(), 8);
     opened[0].close();
@@ -427,7 +449,12 @@ fn leaves_nothing_behind_when_an_open_fails() {
         let asked = bench.manager.await_adoption(page);
         warm.refuses_title.set(refuses_title);
         bench.desk.displays_fail.set(!refuses_title);
-        assert!(bench.manager.open(file("b.tsx"), OpenOptions::default()).is_err());
+        assert!(
+            bench
+                .manager
+                .open(file("b.tsx"), OpenOptions::default())
+                .is_err()
+        );
         bench.desk.displays_fail.set(false);
         assert!(warm.destroyed.get());
         assert_eq!(asked.now_or_never(), Some(None));

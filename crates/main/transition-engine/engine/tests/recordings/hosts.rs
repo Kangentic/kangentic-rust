@@ -18,8 +18,8 @@ use kangentic_remote_hosts::remote_launch::{LaunchHosts, RemoteLaunchResolver};
 use kangentic_remote_hosts::report::RemoteReporters;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
-    HostCommandRequest, HostCommandResult, HostFileWrite, HostInfo, HostWriteResult, JsonPatchRequest,
-    JsonPatchResult, PathPresence, ReadFileResult, RemoveFilesResult,
+    HostCommandRequest, HostCommandResult, HostFileWrite, HostInfo, HostWriteResult,
+    JsonPatchRequest, JsonPatchResult, PathPresence, ReadFileResult, RemoveFilesResult,
 };
 use kangentic_shared_types::{ProjectRemote, SpawnRemote};
 use kangentic_transition_engine::transition_engine::{LaunchAgent, ProjectStartHosts, StartHosts};
@@ -180,7 +180,8 @@ fn hosts_in(folder: &Path, is_removed: bool) -> (Arc<FakeHost>, ProjectStartHost
 }
 
 fn agent(facts: serde_json::Value) -> (Notes, std::rc::Rc<dyn LaunchAgent>) {
-    let (facts, notes): (AgentFacts, _) = (serde_json::from_value(facts).unwrap(), Notes::new(None));
+    let (facts, notes): (AgentFacts, _) =
+        (serde_json::from_value(facts).unwrap(), Notes::new(None));
     let agent = fake_agent("fake", facts, &notes, &CountedStamps::default());
     (notes, agent)
 }
@@ -192,7 +193,12 @@ fn a_project_on_a_host_starts_there_with_its_files() {
     let (notes, agent) = agent(json!({ "remoteCliName": "fake", "hostFiles": true }));
     let project = host.project.as_str();
     wait_for(async {
-        assert!(hosts.runs_on_host(Some(project), project, &*agent).await.unwrap());
+        assert!(
+            hosts
+                .runs_on_host(Some(project), project, &*agent)
+                .await
+                .unwrap()
+        );
         let cli = hosts.find_cli(Some(project), project, &*agent, Some("/other/fake"));
         let cli = cli.await.unwrap().unwrap();
         assert_eq!((cli.cli_path.as_str(), cli.version), ("fake", None));
@@ -220,7 +226,10 @@ fn a_project_on_a_host_starts_there_with_its_files() {
         std::fs::write(&copy, r#"{"trusted":false}"#).unwrap();
         *host.file.lock().unwrap() = r#"{"other":1}"#.to_owned();
         let refused = pulled.push("session-2").await.unwrap_err();
-        assert_eq!(refused.error().name.as_deref(), Some("HostFileChangedError"));
+        assert_eq!(
+            refused.error().name.as_deref(),
+            Some("HostFileChangedError")
+        );
         assert_eq!(*host.file.lock().unwrap(), r#"{"other":1}"#);
     });
 }
@@ -229,7 +238,11 @@ fn a_project_on_a_host_starts_there_with_its_files() {
 fn a_host_that_takes_no_start_is_a_refusal() {
     let folder = tempfile::tempdir().unwrap();
     for (is_removed, facts, name) in [
-        (true, json!({ "remoteCliName": "fake" }), "RemoteHostRemovedError"),
+        (
+            true,
+            json!({ "remoteCliName": "fake" }),
+            "RemoteHostRemovedError",
+        ),
         (false, json!({}), "RemoteAgentUnsupportedError"),
     ] {
         let (host, hosts) = hosts_in(folder.path(), is_removed);
@@ -237,7 +250,10 @@ fn a_host_that_takes_no_start_is_a_refusal() {
         let project = host.project.as_str();
         let error = wait_for(hosts.find_cli(Some(project), project, &*agent, None)).unwrap_err();
         assert_eq!(error.error().name.as_deref(), Some(name));
-        assert!(error.facts().is_user_configuration, "{name} would be reported");
+        assert!(
+            error.facts().is_user_configuration,
+            "{name} would be reported"
+        );
     }
 }
 
@@ -263,11 +279,17 @@ fn any_other_project_starts_on_this_computer() {
         let pulled = hosts.pull_files(installed.remote_files(), project, None);
         assert!(pulled.await.unwrap().is_none());
 
-        let (_, missing) = agent(json!({ "cli": { "found": false, "path": null, "version": null } }));
+        let (_, missing) =
+            agent(json!({ "cli": { "found": false, "path": null, "version": null } }));
         let cli = hosts.find_cli(None, project, &*missing, None);
         assert_eq!(cli.await.unwrap(), None);
     });
-    assert!(hosts.script_runner(Some(project), project).unwrap().is_none());
+    assert!(
+        hosts
+            .script_runner(Some(project), project)
+            .unwrap()
+            .is_none()
+    );
     assert!(hosts.script_runner(None, project).unwrap().is_none());
     let on_host = hosts.script_runner(Some(&host.project), &host.project);
     assert!(on_host.unwrap().is_some());
@@ -300,6 +322,8 @@ fn a_look_for_the_project_that_fails_is_no_local_project() {
     let folder = tempfile::tempdir().unwrap();
     let (host, mut hosts) = hosts_in(folder.path(), false);
     hosts.hosts.remote_of_project = Arc::new(|_| Err(HostError::new("the database is closed")));
-    let error = hosts.script_runner(Some(&host.project), &host.project).err();
+    let error = hosts
+        .script_runner(Some(&host.project), &host.project)
+        .err();
     assert_eq!(error.unwrap().error().message, "the database is closed");
 }

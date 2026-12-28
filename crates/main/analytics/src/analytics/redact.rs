@@ -37,14 +37,20 @@ pub struct PathRedaction {
 }
 
 fn path_segments(path: &str) -> Vec<&str> {
-    path.split(['\\', '/']).filter(|part| !part.is_empty()).collect()
+    path.split(['\\', '/'])
+        .filter(|part| !part.is_empty())
+        .collect()
 }
 
 fn starts_with_segments(segments: &[&str], prefix: &[&str], case_insensitive: bool) -> bool {
     let same = |left: &str, right: &str| {
         left == right || (case_insensitive && left.to_lowercase() == right.to_lowercase())
     };
-    prefix.len() <= segments.len() && prefix.iter().zip(segments).all(|(left, right)| same(left, right))
+    prefix.len() <= segments.len()
+        && prefix
+            .iter()
+            .zip(segments)
+            .all(|(left, right)| same(left, right))
 }
 
 /// A whole drive, or a folder the home is in. Taking it out would rewrite every path under it.
@@ -65,7 +71,9 @@ static FOLDER_NAMES: LazyLock<[(Regex, String); 3]> = LazyLock::new(|| {
             WORKTREE_FOLDER_PLACEHOLDER,
         ),
         (
-            format!(r"\.(?i-u:kangentic){SEPARATOR}(?i-u:set-aside){SEPARATOR}[A-Za-z]+{SEPARATOR}"),
+            format!(
+                r"\.(?i-u:kangentic){SEPARATOR}(?i-u:set-aside){SEPARATOR}[A-Za-z]+{SEPARATOR}"
+            ),
             WORKTREE_FOLDER_PLACEHOLDER,
         ),
         (
@@ -74,7 +82,10 @@ static FOLDER_NAMES: LazyLock<[(Regex, String); 3]> = LazyLock::new(|| {
         ),
     ]
     .map(|(before, placeholder)| {
-        #[expect(clippy::expect_used, reason = "the patterns are fixed, and a test runs each")]
+        #[expect(
+            clippy::expect_used,
+            reason = "the patterns are fixed, and a test runs each"
+        )]
         let pattern = Regex::new(&format!("({before}){name}")).expect("a fixed pattern");
         (pattern, format!("${{1}}{placeholder}"))
     })

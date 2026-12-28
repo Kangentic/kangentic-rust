@@ -5,7 +5,9 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{AppConfig, ColumnWidth};
 use kangentic_ui_kit::icon::{REFRESH_CW, SQUARE_KANBAN};
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
-use kangentic_ui_settings_panel::settings::settings_card::{CardChoiceRow, CardToggleRow, SettingsCard};
+use kangentic_ui_settings_panel::settings::settings_card::{
+    CardChoiceRow, CardToggleRow, SettingsCard,
+};
 use kangentic_ui_stores::Shared;
 
 use crate::tile::{choice, glyph, ids, saves, tile};

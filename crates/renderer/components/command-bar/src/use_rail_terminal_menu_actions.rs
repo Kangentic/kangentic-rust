@@ -7,7 +7,8 @@ use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, SessionStatus, ShellPaneOwner};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores_board::sessions::{
-    CommandTerminalWindowAction, command_terminal_changes_entity_id, select_shell_pane_open, transient_key,
+    CommandTerminalWindowAction, command_terminal_changes_entity_id, select_shell_pane_open,
+    transient_key,
 };
 
 use crate::command_terminal_browser::use_command_terminal_browser_alive;
@@ -53,7 +54,10 @@ pub fn use_rail_terminal_menu_actions(
     let page = use_command_terminal_page();
     let project_id = project_id.map(str::to_owned);
     let raw_project_path = use_store(page.projects.store(), |state| {
-        state.current_project.as_ref().map(|project| project.path.clone())
+        state
+            .current_project
+            .as_ref()
+            .map(|project| project.path.clone())
     });
     let project_path = raw_project_path
         .as_deref()
@@ -66,7 +70,8 @@ pub fn use_rail_terminal_menu_actions(
         move |state| {
             let owner = ShellPaneOwner::CommandTerminal { slot: slot.clone() };
             let project = project_id.as_deref();
-            let entry = project.and_then(|id| state.transient_sessions.get(&transient_key(id, &slot)));
+            let entry =
+                project.and_then(|id| state.transient_sessions.get(&transient_key(id, &slot)));
             let session_id = entry.map(|entry| entry.session_id.clone());
             let is_running = state.sessions.iter().any(|session| {
                 Some(&session.id) == session_id.as_ref() && session.status == SessionStatus::Running
@@ -112,16 +117,22 @@ pub fn use_rail_terminal_menu_actions(
                 }
             }
         }),
-        oncommands: use_callback(move |()| bring_up_and.call(CommandTerminalWindowAction::Commands)),
+        oncommands: use_callback(move |()| {
+            bring_up_and.call(CommandTerminalWindowAction::Commands)
+        }),
         prompt_session_id: shown.session_id.filter(|_| shown.is_running),
         prompts_project_path: raw_project_path,
-        onswitchbranch: use_callback(move |()| bring_up_and.call(CommandTerminalWindowAction::SwitchBranch)),
+        onswitchbranch: use_callback(move |()| {
+            bring_up_and.call(CommandTerminalWindowAction::SwitchBranch)
+        }),
         changes_open: shown.changes_open,
         ontogglechanges: use_callback(move |()| {
             bring_up_and.call(CommandTerminalWindowAction::ToggleChanges);
         }),
         shell_open: shown.shell_open,
-        ontoggleshell: use_callback(move |()| bring_up_and.call(CommandTerminalWindowAction::ToggleShell)),
+        ontoggleshell: use_callback(move |()| {
+            bring_up_and.call(CommandTerminalWindowAction::ToggleShell)
+        }),
         browser_open: shown.browser_open,
         ontogglebrowser: use_callback(move |()| {
             bring_up_and.call(CommandTerminalWindowAction::ToggleBrowser);

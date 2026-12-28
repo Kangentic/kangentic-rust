@@ -94,7 +94,9 @@ mod tests {
         other.execute_batch("COMMIT").unwrap();
         assert!(!write_lock_held_elsewhere(&own).unwrap());
         assert_eq!(timeout(&own), 5000);
-        other.execute_batch("INSERT INTO items DEFAULT VALUES").unwrap();
+        other
+            .execute_batch("INSERT INTO items DEFAULT VALUES")
+            .unwrap();
     }
 
     #[test]

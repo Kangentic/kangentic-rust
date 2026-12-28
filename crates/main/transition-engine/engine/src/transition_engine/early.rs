@@ -13,10 +13,13 @@ use super::launch::{LaunchInput, SessionFacts};
 use super::outside::AgentStart;
 use super::start::NewRecord;
 use super::{
-    AgentStarts, SpawnCommandOptions, SpawnOutcome, SpawnOverrides, StartError, has_text, throw_if_called_off,
+    AgentStarts, SpawnCommandOptions, SpawnOutcome, SpawnOverrides, StartError, has_text,
+    throw_if_called_off,
 };
 use crate::StoredMode;
-use crate::early_agent::{EARLY_AGENT_INPUT_READY_BUDGET, EarlyAgent, EarlyAgentHandle, launch_key_of};
+use crate::early_agent::{
+    EARLY_AGENT_INPUT_READY_BUDGET, EarlyAgent, EarlyAgentHandle, launch_key_of,
+};
 use crate::spawn_intent::{SpawnIntentOptions, SpawnMode, resolve_spawn_intent};
 use crate::spawn_preamble::resolve_effective_permission_mode;
 use crate::{given, short};
@@ -69,7 +72,9 @@ impl AgentStarts {
             tracing::info!("[spawnAgent] Early agent for task {task} not adopted: {reason}");
             Ok(None)
         };
-        if early.task_id != launch.task_id || early.cwd != launch.cwd || early.agent_name != launch.agent_name
+        if early.task_id != launch.task_id
+            || early.cwd != launch.cwd
+            || early.agent_name != launch.agent_name
         {
             return not_adopted("started for another task, folder or agent");
         }
@@ -85,10 +90,13 @@ impl AgentStarts {
         if launch_key(launch.agent_name, &options)? != early.launch_key {
             return not_adopted("the spawn now launches it differently");
         }
-        let budget_ms = i64::try_from(EARLY_AGENT_INPUT_READY_BUDGET.as_millis()).unwrap_or(i64::MAX);
+        let budget_ms =
+            i64::try_from(EARLY_AGENT_INPUT_READY_BUDGET.as_millis()).unwrap_or(i64::MAX);
         let left_ms = early.launched_at.saturating_add(budget_ms) - self.now_ms();
         let wait = Duration::from_millis(u64::try_from(left_ms).unwrap_or(0));
-        let at_input = sessions.await_alt_screen(session_id, wait, adoption.signal).await;
+        let at_input = sessions
+            .await_alt_screen(session_id, wait, adoption.signal)
+            .await;
         throw_if_called_off(adoption.signal)?;
         if !at_input {
             return not_adopted(
@@ -103,7 +111,9 @@ impl AgentStarts {
         let agent_session_id = sessions
             .agent_session_id(session_id)
             .or_else(|| early.agent_session_id.clone());
-        let start_head_sha = self.start_head(adoption.isolated_swimlane_id, launch.cwd).await;
+        let start_head_sha = self
+            .start_head(adoption.isolated_swimlane_id, launch.cwd)
+            .await;
         self.commit_session_record(NewRecord {
             task_id: launch.task_id,
             agent_name: launch.agent_name,
@@ -124,7 +134,9 @@ impl AgentStarts {
             account_id: options.account.map(|account| account.id),
             prompt_owed_swimlane_id: None,
         })?;
-        let typed_opening = adoption.opening_prompt.filter(|prompt| has_text(Some(prompt)));
+        let typed_opening = adoption
+            .opening_prompt
+            .filter(|prompt| has_text(Some(prompt)));
         tracing::info!(
             "[spawnAgent] task={} adopted the agent started during its setup script: agent={} ptySessionId={}, {}",
             short(launch.task_id),
@@ -148,7 +160,10 @@ impl AgentStarts {
     ///
     /// # Errors
     /// When it is called off, or the agent could not be started.
-    pub async fn start_early(&self, early: EarlyStart<'_>) -> Result<Option<EarlyAgentHandle>, StartError> {
+    pub async fn start_early(
+        &self,
+        early: EarlyStart<'_>,
+    ) -> Result<Option<EarlyAgentHandle>, StartError> {
         let parts = &self.parts;
         let config = (parts.config)();
         let project_path = config.project_path.as_deref();
@@ -161,7 +176,8 @@ impl AgentStarts {
             ..
         } = early;
         let sessions = &parts.sessions;
-        let agent = (parts.agents)(agent_name).filter(|agent| agent.tells_if_first_prompt_may_be_typed());
+        let agent =
+            (parts.agents)(agent_name).filter(|agent| agent.tells_if_first_prompt_may_be_typed());
         let Some(agent) = agent else {
             return Ok(None);
         };
@@ -196,7 +212,8 @@ impl AgentStarts {
             .and_then(Option::as_deref);
         let detection = agent.detect(cli_path_override).await?;
         throw_if_called_off(signal)?;
-        let Some(detected_path) = given(detection.path.as_deref()).filter(|_| detection.found) else {
+        let Some(detected_path) = given(detection.path.as_deref()).filter(|_| detection.found)
+        else {
             return Ok(None);
         };
         let cli_target = parts
@@ -212,7 +229,9 @@ impl AgentStarts {
         agent.ensure_trust(cwd, cli_target.as_ref()).await?;
         throw_if_called_off(signal)?;
         let pty_session_id = parts.stamps.new_id();
-        let agent_session_id = agent.supports_caller_session_id().then(|| parts.stamps.new_id());
+        let agent_session_id = agent
+            .supports_caller_session_id()
+            .then(|| parts.stamps.new_id());
         let mut launch = self
             .resolve_launch(LaunchInput {
                 task_id: &task.id,

@@ -54,7 +54,9 @@ fn reads_a_session() {
 fn reads_the_saved_extensions() {
     for case in load("goose-saved-extensions") {
         let database = TestDatabase::holding(&case.argument::<Vec<String>>(0));
-        case.assert_returns(&store().saved_extensions(&database.path(), &case.argument::<String>(1)));
+        case.assert_returns(
+            &store().saved_extensions(&database.path(), &case.argument::<String>(1)),
+        );
     }
 }
 
@@ -106,8 +108,14 @@ fn counts_tool_calls() {
 fn reads_the_end_of_a_conversation() {
     for case in load("goose-tail") {
         let database = TestDatabase::holding(&case.argument::<Vec<String>>(0));
-        let tail = store().tail(&database.path(), &case.argument::<String>(1), case.argument(2));
-        case.assert_returns(&json!({ "entries": tail.entries, "totalPosition": tail.total_position }));
+        let tail = store().tail(
+            &database.path(),
+            &case.argument::<String>(1),
+            case.argument(2),
+        );
+        case.assert_returns(
+            &json!({ "entries": tail.entries, "totalPosition": tail.total_position }),
+        );
     }
 }
 
@@ -213,7 +221,10 @@ fn reads_the_program_status() {
 #[test]
 fn cleans_a_terminal() {
     for case in load("goose-cleanup") {
-        case.assert_returns(&clean_goose_transcript(&case.argument::<String>(0), &Cleanup));
+        case.assert_returns(&clean_goose_transcript(
+            &case.argument::<String>(0),
+            &Cleanup,
+        ));
     }
 }
 

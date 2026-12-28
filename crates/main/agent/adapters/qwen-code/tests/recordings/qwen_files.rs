@@ -83,9 +83,13 @@ fn as_the_original(
     } else {
         "/app/src/"
     };
-    let scripts = case.files().iter().filter(|(path, _)| path.starts_with(scripts));
-    let mut theirs: BTreeMap<String, String> =
-        scripts.map(|(path, text)| (path.clone(), text.clone())).collect();
+    let scripts = case
+        .files()
+        .iter()
+        .filter(|(path, _)| path.starts_with(scripts));
+    let mut theirs: BTreeMap<String, String> = scripts
+        .map(|(path, text)| (path.clone(), text.clone()))
+        .collect();
     let offers_hint = files.iter().any(|(path, text)| {
         path.ends_with(".qwen/settings.json") && text.contains(" background-shell-hint-bridge ")
     });
@@ -189,10 +193,13 @@ fn names_its_program_in_bare_words_on_windows() {
             events_output_path: Some(r"C:\sessions\events.jsonl"),
             ..SpawnOptions::new("qwen", folder)
         };
-        QwenAdapter::new(bench.services).build_command(&options).unwrap();
+        QwenAdapter::new(bench.services)
+            .build_command(&options)
+            .unwrap();
         let files = bench.disk.files();
         let folder = folder.replace('\\', "/");
-        let settings: Value = serde_json::from_str(&files[&format!("{folder}/.qwen/settings.json")]).unwrap();
+        let settings: Value =
+            serde_json::from_str(&files[&format!("{folder}/.qwen/settings.json")]).unwrap();
         let command = settings["hooks"]["Stop"][0]["hooks"][0]["command"]
             .as_str()
             .unwrap();
@@ -250,7 +257,10 @@ fn trusts_folders() {
 
 #[test]
 fn follows_a_project_to_its_new_place() {
-    for (recording, platform) in [("qwen-relocate-linux", LINUX), ("qwen-relocate-win32", WINDOWS)] {
+    for (recording, platform) in [
+        ("qwen-relocate-linux", LINUX),
+        ("qwen-relocate-win32", WINDOWS),
+    ] {
         for case in load(recording) {
             let disk = Arc::new(FakeDisk::of(&case));
             let trust = QwenTrust::new(
@@ -391,8 +401,7 @@ fn keeps_the_hooks_until_the_last_session_of_the_folder_ends() {
         let bench = Bench::new(platform, Environment::new());
         let adapter = QwenAdapter::new(bench.services);
         let path = format!("{}/.qwen/settings.json", folder.replace('\\', "/"));
-        let mine =
-            json!({ "hooks": { "Stop": [{ "matcher": "*", "hooks": [{ "command": "./notify.sh" }] }] } });
+        let mine = json!({ "hooks": { "Stop": [{ "matcher": "*", "hooks": [{ "command": "./notify.sh" }] }] } });
         bench.disk.put(&path, mine.to_string());
         let events = platform.join(&[folder, "events.jsonl"]);
         let session = |id| SpawnOptions {
@@ -452,14 +461,18 @@ fn act_during_a_start(act: fn(&QwenAdapter)) -> (bool, String) {
     start("b");
     let (is_early, ending) = ended.lock().unwrap().take().unwrap();
     ending.join().unwrap();
-    (is_early, bench.disk.files()["/work/.qwen/settings.json"].clone())
+    (
+        is_early,
+        bench.disk.files()["/work/.qwen/settings.json"].clone(),
+    )
 }
 
 /// The original starts a session in one go, so the end of another never falls between its read of the settings, its
 /// write and its hold on the folder.
 #[test]
 fn ends_no_session_while_another_starts() {
-    let (is_early, settings) = act_during_a_start(|adapter| adapter.remove_hooks("/work", Some("a")));
+    let (is_early, settings) =
+        act_during_a_start(|adapter| adapter.remove_hooks("/work", Some("a")));
     assert!(!is_early && settings.contains("event-bridge"));
 }
 
@@ -509,15 +522,26 @@ fn starts_nothing_without_the_program_its_hooks_start() {
         r"C:\Users\dev",
         r"C:\Users\dev\Temp",
     );
-    bench
-        .disk
-        .fail("read", WINDOWS_PROGRAM, std::io::ErrorKind::PermissionDenied);
+    bench.disk.fail(
+        "read",
+        WINDOWS_PROGRAM,
+        std::io::ErrorKind::PermissionDenied,
+    );
     let options = SpawnOptions {
         events_output_path: Some(r"C:\work\events.jsonl"),
         ..SpawnOptions::new("qwen", r"C:\work")
     };
-    assert!(QwenAdapter::new(bench.services).build_command(&options).is_err());
-    assert!(!bench.disk.files().contains_key("C:/work/.qwen/settings.json"));
+    assert!(
+        QwenAdapter::new(bench.services)
+            .build_command(&options)
+            .is_err()
+    );
+    assert!(
+        !bench
+            .disk
+            .files()
+            .contains_key("C:/work/.qwen/settings.json")
+    );
 }
 
 /// The app's type writes the members of an entry in one order, and each of the original's parsers in its own.
@@ -537,10 +561,18 @@ fn in_qwens_order(mut read: Value) -> Value {
         Value::Array(entries) => Some(entries),
         read => read.get_mut("entries").and_then(Value::as_array_mut),
     };
-    for entry in entries.into_iter().flatten().filter_map(Value::as_object_mut) {
+    for entry in entries
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object_mut)
+    {
         let mut ordered = Map::new();
         for name in FIRST {
-            ordered.extend(entry.shift_remove(name).map(|member| (name.to_owned(), member)));
+            ordered.extend(
+                entry
+                    .shift_remove(name)
+                    .map(|member| (name.to_owned(), member)),
+            );
         }
         ordered.append(entry);
         *entry = ordered;
@@ -619,9 +651,13 @@ fn adds_up_a_conversation() {
         json!({ "promptTokenCount": 150, "candidatesTokenCount": 30, "totalTokenCount": 180 }),
     );
     let telemetry =
-        json!({ "type": "system", "systemPayload": { "uiEvent": { "input_token_count": 999 } } }).to_string();
+        json!({ "type": "system", "systemPayload": { "uiEvent": { "input_token_count": 999 } } })
+            .to_string();
     let text = [first, telemetry.clone(), second.clone(), second].join("\n");
-    assert_eq!(usage_of(&text), json!({ "inputTokens": 250, "outputTokens": 50 }));
+    assert_eq!(
+        usage_of(&text),
+        json!({ "inputTokens": 250, "outputTokens": 50 })
+    );
     assert_eq!(usage_of(&telemetry), Value::Null);
     // Of a record written twice the later line counts. One without a name is a record of its own.
     let cost = |prompt: u32| json!({ "promptTokenCount": prompt, "candidatesTokenCount": 1 });
@@ -633,7 +669,10 @@ fn adds_up_a_conversation() {
         nameless,
     ]
     .join("\n");
-    assert_eq!(usage_of(&text), json!({ "inputTokens": 44, "outputTokens": 3 }));
+    assert_eq!(
+        usage_of(&text),
+        json!({ "inputTokens": 44, "outputTokens": 3 })
+    );
     assert!(transcript_usage(&FakeDisk::default(), CHAT).is_none());
     // Nothing is told of a file that cannot be read any more, not even what was read before.
     let disk = FakeDisk::default();
@@ -652,7 +691,10 @@ fn adds_up_a_conversation() {
     disk.fail("read", CHAT, std::io::ErrorKind::PermissionDenied);
     assert_eq!(read(), [false; 3]);
     let real = include_str!("../../../../../../../tests/fixtures/qwen-real-session.jsonl");
-    assert_eq!(usage_of(real), json!({ "inputTokens": 10, "outputTokens": 43 }));
+    assert_eq!(
+        usage_of(real),
+        json!({ "inputTokens": 10, "outputTokens": 43 })
+    );
     let tools = include_str!("../../../../../../../tests/fixtures/qwen-real-session-tools.jsonl");
     assert_eq!(usage_of(tools), Value::Null);
     assert_eq!(
@@ -661,7 +703,8 @@ fn adds_up_a_conversation() {
     );
 }
 
-const SUBAGENTS: &str = "/home/dev/.qwen/projects/-work/subagents/6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f";
+const SUBAGENTS: &str =
+    "/home/dev/.qwen/projects/-work/subagents/6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f";
 
 /// `qwen-subagent-usage.test.ts`: the subagents of a conversation, each with its sidecar and its records.
 fn usage_of_subagents(subagents: &[(&str, Value, &[Value])]) -> Value {
@@ -673,7 +716,10 @@ fn usage_of_subagents(subagents: &[(&str, Value, &[Value])]) -> Value {
             records.join("\n") + "\n",
         );
         if !meta.is_null() {
-            disk.put(&format!("{SUBAGENTS}/agent-{id}.meta.json"), meta.to_string());
+            disk.put(
+                &format!("{SUBAGENTS}/agent-{id}.meta.json"),
+                meta.to_string(),
+            );
         }
     }
     json!(subagent_usage(&disk, LINUX, SUBAGENTS))
@@ -773,7 +819,10 @@ fn adds_up_the_subagents() {
     let bare = usage_of_subagents(&[(
         "bare",
         json!({ "agentId": "bare" }),
-        &[record(None, started("task", "call-legacy-1")), record(None, cost)],
+        &[
+            record(None, started("task", "call-legacy-1")),
+            record(None, cost),
+        ],
     )]);
     assert_eq!(depths(&bare), [("sub:bare:line-1", 1)]);
     assert_eq!(
@@ -829,7 +878,11 @@ fn counts_how_deep_a_subagent_is() {
     let broken = usage_of_subagents(&[
         ("a", subagent("a", Some("b"), 2), &[answered("a1")]),
         ("b", subagent("b", Some("a"), 4), &[answered("b1")]),
-        ("orphan", subagent("orphan", Some("gone"), 1), &[answered("o1")]),
+        (
+            "orphan",
+            subagent("orphan", Some("gone"), 1),
+            &[answered("o1")],
+        ),
         ("self", subagent("self", Some("self"), 6), &[answered("s1")]),
     ]);
     assert_eq!(
@@ -923,7 +976,8 @@ fn remembers_where_a_conversation_is() {
     disk.put(settings, r#"{"advanced":{"runtimeOutputDir":"/first"}}"#);
     let home = home_of(&disk, LINUX, Environment::new());
     let submissions = QwenSubmissions::default();
-    let path_at = |id: &str, cwd: &str, now_ms| submissions.session_path(&home, id, cwd, None, now_ms);
+    let path_at =
+        |id: &str, cwd: &str, now_ms| submissions.session_path(&home, id, cwd, None, now_ms);
     let first = format!("/first/projects/-work/chats/{ID}.jsonl");
     assert_eq!(path_at(ID, "/work", 0), first);
     let reads = disk.count("read");

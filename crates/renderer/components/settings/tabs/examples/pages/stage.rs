@@ -77,7 +77,9 @@ fn shown_tabs() -> Option<ShownTabs> {
 
 fn heard() -> String {
     let nothing = || json!({ "asked": [], "toasts": [] });
-    shown_tabs().map_or_else(nothing, |tabs| tabs.heard()).to_string()
+    shown_tabs()
+        .map_or_else(nothing, |tabs| tabs.heard())
+        .to_string()
 }
 
 /// Puts the stage where `port-walk.ts` finds it: `window.stage`.

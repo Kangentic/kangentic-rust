@@ -21,7 +21,9 @@ use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_automations::held_messages::HoldTaskMessage;
 use kangentic_config::config::{Values as SettingValues, log_has_details_reason};
 use kangentic_config::databases::SoftDatabase;
-use kangentic_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags, ShutdownState};
+use kangentic_config::outside::{
+    ErrorReports, HandledReport, ReportLevel, ReportTags, ShutdownState,
+};
 use kangentic_db_repositories::{AttachmentFiles, RepositoryError};
 use kangentic_git_core::git_checks::EnsureGitRepoResult;
 use kangentic_git_worktrees::remote_git_probe::HostGitProbe;
@@ -43,8 +45,8 @@ use kangentic_ipc_helpers::task_windows::{PopOutWindows, TaskBrowsers, TaskWindo
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    BoardProfile, ConversationExpiredNotice, LaunchStartPath, Project, ProjectCreateInput, ProjectFolderLeft,
-    ProjectGroup, ProjectRelocateOptions, Task,
+    BoardProfile, ConversationExpiredNotice, LaunchStartPath, Project, ProjectCreateInput,
+    ProjectFolderLeft, ProjectGroup, ProjectRelocateOptions, Task,
 };
 use kangentic_transition_engine_session_startup::{FirstAgent, MessagesOwed, OwedPromptReplay};
 use kangentic_workflows::WorkflowError;
@@ -66,10 +68,11 @@ use crate::app::{
     TaskWriteAnnouncer, ToolServer,
 };
 use crate::projects::{
-    BoardSnapshot, DeletedProjectParts, HostedTerminal, HostedTerminals, OpenedProjectParts, OpenedProjects,
-    OwnedSweeps, ProjectAgents, ProjectAutoSpawn, ProjectBoard, ProjectGit, ProjectHosts, ProjectMessages,
-    ProjectParts, ProjectResume, ProjectRows, ProjectSessions, ProjectWindow, ProjectWorktreeRemoval,
-    RecoveryPasses, SessionsByProject, ShownProject, Standing, TerminalRestores,
+    BoardSnapshot, DeletedProjectParts, HostedTerminal, HostedTerminals, OpenedProjectParts,
+    OpenedProjects, OwnedSweeps, ProjectAgents, ProjectAutoSpawn, ProjectBoard, ProjectGit,
+    ProjectHosts, ProjectMessages, ProjectParts, ProjectResume, ProjectRows, ProjectSessions,
+    ProjectWindow, ProjectWorktreeRemoval, RecoveryPasses, SessionsByProject, ShownProject,
+    Standing, TerminalRestores,
 };
 
 #[derive(Deserialize)]
@@ -116,7 +119,11 @@ impl Desk {
         name: &str,
         values: Value,
     ) -> LocalBoxFuture<'static, Result<Option<T>, Failure>> {
-        Box::pin(self.fake.later(name, values).map(|answer| answer.map(typed)))
+        Box::pin(
+            self.fake
+                .later(name, values)
+                .map(|answer| answer.map(typed)),
+        )
     }
 
     fn is(&self, name: &str) -> bool {
@@ -126,7 +133,10 @@ impl Desk {
     /// Answers without writing it down, and may fail.
     fn quiet<T: DeserializeOwned>(&self, name: &str, first: &str) -> Result<Option<T>, String> {
         let answer: Option<Value> = self.fake.quiet(name, first);
-        match answer.as_ref().and_then(|answer| answer["$throws"].as_str()) {
+        match answer
+            .as_ref()
+            .and_then(|answer| answer["$throws"].as_str())
+        {
             Some(message) => Err(message.to_owned()),
             None => Ok(answer.map(typed)),
         }
@@ -139,7 +149,12 @@ impl Desk {
             .map_err(|error| rows_fail(&error.to_string()))
     }
 
-    fn changed(&self, name: &str, project_id: &str, value: impl Serialize) -> Result<Project, WorkflowError> {
+    fn changed(
+        &self,
+        name: &str,
+        project_id: &str,
+        value: impl Serialize,
+    ) -> Result<Project, WorkflowError> {
         self.row(name, json!([project_id, value]))?;
         Ok(Projects::get(&*self.fake, project_id)?.unwrap())
     }
@@ -206,11 +221,19 @@ impl ProjectRows for Desk {
         self.changed("set-agent", project_id, agent)
     }
 
-    fn set_default_model(&self, project_id: &str, model: Option<&str>) -> Result<Project, WorkflowError> {
+    fn set_default_model(
+        &self,
+        project_id: &str,
+        model: Option<&str>,
+    ) -> Result<Project, WorkflowError> {
         self.changed("set-model", project_id, model)
     }
 
-    fn set_default_effort(&self, project_id: &str, effort: Option<&str>) -> Result<Project, WorkflowError> {
+    fn set_default_effort(
+        &self,
+        project_id: &str,
+        effort: Option<&str>,
+    ) -> Result<Project, WorkflowError> {
         self.changed("set-effort", project_id, effort)
     }
 
@@ -329,7 +352,9 @@ impl ProjectAgents for Desk {
 
 impl DeletedProjectParts for Desk {
     fn detach_from_workflows(&self, project_id: &str) -> Result<(), Failure> {
-        self.fake.ask("detach-workflows", json!([project_id])).map(drop)
+        self.fake
+            .ask("detach-workflows", json!([project_id]))
+            .map(drop)
     }
 
     fn end_leftovers(
@@ -380,7 +405,11 @@ impl ProjectGit for Desk {
 
     fn ensure<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, EnsureGitRepoResult> {
         Box::pin(async move {
-            let answer = self.fake.later("ensure-git", json!([folder])).await.unwrap();
+            let answer = self
+                .fake
+                .later("ensure-git", json!([folder]))
+                .await
+                .unwrap();
             EnsureGitRepoResult {
                 ok: answer["ok"] == true,
                 created: answer["created"] == true,
@@ -425,11 +454,19 @@ impl ProjectGit for Desk {
         let owner = options.owner.unwrap();
         let owner = json!({ "id": owner.id, "branch": owner.branch });
         let caller = options.caller.unwrap().as_str();
-        let asked = json!([removal.worktree_path, owner, caller, options.reap_left_running]);
+        let asked = json!([
+            removal.worktree_path,
+            owner,
+            caller,
+            options.reap_left_running
+        ]);
         self.done("remove-worktree", asked)
     }
 
-    fn discard_spares<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+    fn discard_spares<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
         self.done("discard-spares", json!([project_path]))
     }
 
@@ -463,12 +500,15 @@ impl Desk {
 
 impl ProjectBoard for Desk {
     fn attach(&self, project_id: &str, project_path: &str) {
-        self.fake.tell("attach-board", json!([project_id, project_path]))
+        self.fake
+            .tell("attach-board", json!([project_id, project_path]))
     }
 
     fn ready_for_reconcile(&self) -> Option<LocalBoxFuture<'static, ()>> {
         self.fake.quiet::<Value>("host-config", "")?;
-        Some(Box::pin(self.done("host-config", json!([])).map(Result::unwrap)))
+        Some(Box::pin(
+            self.done("host-config", json!([])).map(Result::unwrap),
+        ))
     }
 
     fn blocked_reason(&self) -> Option<Text> {
@@ -500,7 +540,8 @@ impl ProjectBoard for Desk {
     }
 
     fn send_open_warnings(&self, project_id: &str, warnings: Vec<String>) {
-        self.fake.tell("open-warnings", json!([project_id, warnings]))
+        self.fake
+            .tell("open-warnings", json!([project_id, warnings]))
     }
 
     fn profiles(&self, project_path: &str) -> Result<Vec<BoardProfile>, Failure> {
@@ -550,7 +591,8 @@ impl OpenedProjectParts for Desk {
     }
 
     fn count_board(&self, snapshot: &BoardSnapshot) {
-        self.fake.tell("track-event", json!(["board_snapshot", snapshot]))
+        self.fake
+            .tell("track-event", json!(["board_snapshot", snapshot]))
     }
 }
 
@@ -587,7 +629,11 @@ impl OwnedSweeps for Sweeps {
     ) -> LocalBoxFuture<'static, Result<usize, Failure>> {
         let asked = json!([self.project_path, sorted_ids(&keep_session_ids)]);
         let cleaning = self.fake.later("clean-stale", asked);
-        Box::pin(cleaning.map(|answer| answer.map(|count| typed::<Option<usize>>(count).unwrap_or_default())))
+        Box::pin(
+            cleaning.map(|answer| {
+                answer.map(|count| typed::<Option<usize>>(count).unwrap_or_default())
+            }),
+        )
     }
 
     fn sweep_spares(&self) {
@@ -600,7 +646,10 @@ fn names(profiles: &[BoardProfile]) -> Vec<&String> {
 }
 
 impl RecoveryPasses for Desk {
-    fn verify_ownership(&self, project: &Project) -> LocalBoxFuture<'static, Result<Standing, Failure>> {
+    fn verify_ownership(
+        &self,
+        project: &Project,
+    ) -> LocalBoxFuture<'static, Result<Standing, Failure>> {
         let verifying = self.fake.later("verify", json!([project.path]));
         let sweeps = Sweeps {
             fake: self.fake.clone(),
@@ -676,10 +725,12 @@ impl RecoveryPasses for Desk {
     }
 
     fn auto_spawn(&self, project: &Project, spawn: ProjectAutoSpawn) -> Done {
-        let lost = spawn
-            .lost_scope
-            .as_ref()
-            .map(|lost| [sorted_ids(&lost.task_ids), sorted_ids(&lost.lost_session_ids)]);
+        let lost = spawn.lost_scope.as_ref().map(|lost| {
+            [
+                sorted_ids(&lost.task_ids),
+                sorted_ids(&lost.lost_session_ids),
+            ]
+        });
         let given = json!({
             "profiles": names(&spawn.profiles), "lost": lost, "starts": spawn.start_first_agent.is_some(),
         });
@@ -698,7 +749,12 @@ impl RecoveryPasses for Desk {
         })
     }
 
-    fn start_first_agent(&self, project_id: &str, agent: FirstAgent, start_path: LaunchStartPath) -> Done {
+    fn start_first_agent(
+        &self,
+        project_id: &str,
+        agent: FirstAgent,
+        start_path: LaunchStartPath,
+    ) -> Done {
         let asked = json!([project_id, agent.task_id, agent.swimlane_id, start_path]);
         self.done("first-agent", asked)
     }
@@ -763,7 +819,10 @@ impl ProjectHosts for Desk {
         self.fake.quiet("connected", host_id).unwrap_or_default()
     }
 
-    fn snapshot(&self, host_id: &str) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, Failure>> {
+    fn snapshot(
+        &self,
+        host_id: &str,
+    ) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, Failure>> {
         let snapshot = self.later::<Vec<HelperSessionRecord>>("snapshot", json!([host_id]));
         Box::pin(snapshot.map(|answer| answer.map(Option::unwrap_or_default)))
     }
@@ -790,7 +849,11 @@ impl ProjectHosts for Desk {
         project_ids: HashSet<String>,
         keep_session_ids: HashSet<String>,
     ) -> LocalBoxFuture<'static, Result<usize, Failure>> {
-        let asked = json!([host_id, sorted_ids(&project_ids), sorted_ids(&keep_session_ids)]);
+        let asked = json!([
+            host_id,
+            sorted_ids(&project_ids),
+            sorted_ids(&keep_session_ids)
+        ]);
         let ended = self.later::<usize>("end-left-running", asked);
         Box::pin(ended.map(|answer| answer.map(Option::unwrap_or_default)))
     }
@@ -820,7 +883,10 @@ impl ProjectWork for Desk {
         Box::pin(ended.map(Result::unwrap))
     }
 
-    fn end_design_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+    fn end_design_agents<'a>(
+        &'a self,
+        project_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
         self.done("end-design-agents", json!([project_id]))
     }
 
@@ -850,13 +916,16 @@ impl ProjectWork for Desk {
     }
 
     fn forget_command_terminal_restore(&self, project_id: &str) {
-        self.fake.tell("forget-terminal-restore", json!([project_id]))
+        self.fake
+            .tell("forget-terminal-restore", json!([project_id]))
     }
 }
 
 impl PopOutWindows for Desk {
     fn close_for_task(&self, project_id: &str, task_id: &str) -> Result<usize, Failure> {
-        let closed = self.fake.ask("close-pop-outs", json!([project_id, task_id]))?;
+        let closed = self
+            .fake
+            .ask("close-pop-outs", json!([project_id, task_id]))?;
         Ok(typed::<Option<usize>>(closed).unwrap_or_default())
     }
 
@@ -991,7 +1060,12 @@ impl SentReports for FakeApp {
 
 /// A git that knows no repository, so the folders are read.
 impl WorkspaceGit for Desk {
-    fn run(&self, _: &str, _: &[&str], _: Option<String>) -> LocalBoxFuture<'static, Option<GitAnswer>> {
+    fn run(
+        &self,
+        _: &str,
+        _: &[&str],
+        _: Option<String>,
+    ) -> LocalBoxFuture<'static, Option<GitAnswer>> {
         let answer = GitAnswer {
             code: 128,
             stdout: String::new(),
@@ -1081,9 +1155,11 @@ struct App {
 fn soft(notes: &Arc<SoftNotes>) -> Arc<SoftDatabase> {
     let soft = SoftDatabase::new(notes.clone(), notes.clone());
     let told = notes.clone();
-    soft.set_failure_notifier(Arc::new(move |error: &(dyn Error + 'static), operation: &str| {
-        told.note(json!(["database-notice", error.to_string(), operation]));
-    }));
+    soft.set_failure_notifier(Arc::new(
+        move |error: &(dyn Error + 'static), operation: &str| {
+            told.note(json!(["database-notice", error.to_string(), operation]));
+        },
+    ));
     Arc::new(soft)
 }
 
@@ -1165,7 +1241,9 @@ fn app(bench: &Rc<Bench>, given: ProjectWorld) -> App {
         passes: desk.clone(),
         terminals: desk.clone(),
         hosted_terminals: desk.clone(),
-        hosts: desk.is("hosts").then(|| desk.clone() as Rc<dyn ProjectHosts>),
+        hosts: desk
+            .is("hosts")
+            .then(|| desk.clone() as Rc<dyn ProjectHosts>),
         held: held.clone(),
         owed: fake.clone(),
         verifiers: fake.clone(),
@@ -1235,8 +1313,12 @@ impl App {
             "project:setGroup" => nothing(messages.set_group(&id(), maybe().as_deref())),
             "project:rename" => answered(messages.rename(&id(), &name())),
             "project:setDefaultAgent" => answered(messages.set_default_agent(&id(), &name())),
-            "project:setDefaultModel" => answered(messages.set_default_model(&id(), maybe().as_deref())),
-            "project:setDefaultEffort" => answered(messages.set_default_effort(&id(), maybe().as_deref())),
+            "project:setDefaultModel" => {
+                answered(messages.set_default_model(&id(), maybe().as_deref()))
+            }
+            "project:setDefaultEffort" => {
+                answered(messages.set_default_effort(&id(), maybe().as_deref()))
+            }
             "project:relocate" => {
                 let (id, folder) = (id(), name());
                 let options = ProjectRelocateOptions { mode: None };
@@ -1282,8 +1364,12 @@ impl App {
             }
             "projectGroup:update" => answered(messages.update_group(&id(), &name())),
             "projectGroup:delete" => nothing(messages.delete_group(&id())),
-            "projectGroup:reorder" => nothing(messages.reorder_groups(&values.get::<Vec<String>>(1))),
-            "projectGroup:setCollapsed" => nothing(messages.set_group_collapsed(&id(), values.get(2))),
+            "projectGroup:reorder" => {
+                nothing(messages.reorder_groups(&values.get::<Vec<String>>(1)))
+            }
+            "projectGroup:setCollapsed" => {
+                nothing(messages.set_group_collapsed(&id(), values.get(2)))
+            }
             other => panic!("no message {other}"),
         }
     }
@@ -1335,7 +1421,8 @@ impl App {
                 let desk = desk.clone();
                 return later(async move {
                     let restore = async |project_id: &str, lost: Vec<Value>| {
-                        desk.done("restore-terminals", json!([project_id, lost])).await
+                        desk.done("restore-terminals", json!([project_id, lost]))
+                            .await
                     };
                     let terminals = terminals.unwrap_or_default();
                     messages

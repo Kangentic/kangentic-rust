@@ -38,7 +38,10 @@ impl BaseRefWindow for FakeWindow {
         } else {
             Value::Null
         };
-        self.call("git.resolveRef", &[json!(reference), json!(project_id), options])
+        self.call(
+            "git.resolveRef",
+            &[json!(reference), json!(project_id), options],
+        )
     }
 }
 
@@ -66,7 +69,10 @@ impl ProjectPaths for FakeWindow {
 fn a_commit_is_short() {
     check("short-ref-label", |case| {
         let reference: String = case.argument(0);
-        let kind = case.raw_argument(1).filter(|kind| kind.is_string()).map(read);
+        let kind = case
+            .raw_argument(1)
+            .filter(|kind| kind.is_string())
+            .map(read);
         short_ref_label(&reference, kind).to_owned()
     });
 }
@@ -143,7 +149,9 @@ fn a_base_names_what_it_did() {
                 "project" => drop(window.project.replace(text(0))),
                 "look" => {
                     let rows = rows.borrow();
-                    let shown = rows.iter().map(|(name, row)| json!([name, *row.shown.borrow()]));
+                    let shown = rows
+                        .iter()
+                        .map(|(name, row)| json!([name, *row.shown.borrow()]));
                     window.note(json!(["shown", shown.collect::<Vec<_>>()]));
                 }
                 other => unreachable!("{other}"),
@@ -178,7 +186,11 @@ fn branch_settings_page(window: &Rc<FakeWindow>) -> BranchSettingsPage {
 }
 
 impl DrawnRow {
-    fn mount(window: &Rc<FakeWindow>, choice: BranchChoice, options: BranchSettingsOptions) -> Rc<Self> {
+    fn mount(
+        window: &Rc<FakeWindow>,
+        choice: BranchChoice,
+        options: BranchSettingsOptions,
+    ) -> Rc<Self> {
         let row = Rc::new(Self {
             settings: BranchSettings::new(branch_settings_page(window), choice),
             options: RefCell::new(options),
@@ -261,7 +273,9 @@ fn a_branch_row_shows_what_it_did() {
                     change_options(&mut row.options.borrow_mut(), &values[0]);
                     row.draw();
                 }
-                "base" => own_row().settings.set_base_branch(values[0].as_str().unwrap()),
+                "base" => own_row()
+                    .settings
+                    .set_base_branch(values[0].as_str().unwrap()),
                 "name" => own_row()
                     .settings
                     .set_custom_branch_name(values[0].as_str().unwrap()),

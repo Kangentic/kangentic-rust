@@ -4,15 +4,17 @@ use std::sync::{Arc, LazyLock};
 
 use async_trait::async_trait;
 use fancy_regex::Regex;
-use kangentic_shared_types::{ExternalSource, ImportFetchInput, ImportFetchResult, IssueTracker, Number};
+use kangentic_shared_types::{
+    ExternalSource, ImportFetchInput, ImportFetchResult, IssueTracker, Number,
+};
 use url::Url;
 
 use super::client::{GitHubClient, IssueQuery};
 use crate::error::BoardError;
 use crate::js::SPACE;
 use crate::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, IssueLookupResult, PrerequisiteResult, SourceProject, Supported,
-    look_up_imported,
+    BoardAdapter, Downloads, FindImported, IssueLookupResult, PrerequisiteResult, SourceProject,
+    Supported, look_up_imported,
 };
 use crate::shared::source_store::SourceUrlParser;
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
@@ -90,7 +92,10 @@ impl BoardAdapter for GitHubIssuesAdapter {
         "github"
     }
 
-    async fn check_prerequisites(&self, _repository: Option<&str>) -> Result<PrerequisiteResult, BoardError> {
+    async fn check_prerequisites(
+        &self,
+        _repository: Option<&str>,
+    ) -> Result<PrerequisiteResult, BoardError> {
         Ok(self.github.check_prerequisites().await)
     }
 
@@ -123,7 +128,10 @@ impl BoardAdapter for GitHubIssuesAdapter {
         Ok(self.github.download_inline_images(markdown_body).await)
     }
 
-    fn get_issue<'call>(&'call self, link: &'call ParsedIssueLink) -> Supported<'call, IssueLookupResult> {
+    fn get_issue<'call>(
+        &'call self,
+        link: &'call ParsedIssueLink,
+    ) -> Supported<'call, IssueLookupResult> {
         Some(Box::pin(self.look_up(link)))
     }
 }

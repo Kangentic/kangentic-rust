@@ -1,13 +1,17 @@
 //! `handleArtifactNotes`: passes the owner's words about a design on to the task's Design agent.
 
-use kangentic_artifacts::artifacts::design_roles::{DesignRole, DesignSendRefusal, notes_relay_reply};
+use kangentic_artifacts::artifacts::design_roles::{
+    DesignRole, DesignSendRefusal, notes_relay_reply,
+};
 use kangentic_artifacts::notes_relay::{RelayOutcome, RelayedNotes};
 use kangentic_shared_content::artifacts::local_artifacts::latest_version;
 use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
 
-use super::{Routing, has_version, named_artifact, no_version, routed, short_session, store_of, task_of};
+use super::{
+    Routing, has_version, named_artifact, no_version, routed, short_session, store_of, task_of,
+};
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
 use crate::params::Params;
@@ -19,7 +23,10 @@ fn refuse<T>(refusal: &DesignSendRefusal) -> Result<T> {
     decline(refusal.to_string())
 }
 
-pub(crate) async fn relay_notes(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn relay_notes(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let is_outside = match context.caller.design_role {
         Some(DesignRole::Drawer) => return refuse(&DesignSendRefusal::FromDesignAgent),
         None | Some(DesignRole::Unset) => return refuse(&DesignSendRefusal::NoneSet),

@@ -48,9 +48,10 @@ fn git_admin_folder_of(
         return Ok(None);
     };
     if is_other_systems_path(git_directory, platform) {
-        return Err(
-            PlainError::new("its .git file names a folder in another operating system's form").into(),
-        );
+        return Err(PlainError::new(
+            "its .git file names a folder in another operating system's form",
+        )
+        .into());
     }
     Ok(Some(platform.resolve(&[worktree_path, git_directory])))
 }
@@ -85,7 +86,9 @@ impl Worktrees {
             Ok(mark) => mark.is_some_and(|mark| mark != task_id),
             Err(error) => {
                 let name = platform.basename(worktree_path);
-                tracing::warn!("[WORKTREE] Left {name} alone: its task mark could not be read: {error}");
+                tracing::warn!(
+                    "[WORKTREE] Left {name} alone: its task mark could not be read: {error}"
+                );
                 true
             }
         }
@@ -121,7 +124,8 @@ mod tests {
     const OTHER: &str = "ffff9999-0000-4000-8000-000000000000";
 
     fn mark_of(folder: &TempFolder, platform: Platform) -> Result<Option<String>, String> {
-        read_task_mark(&SystemFiles, platform, &folder.at("tree")).map_err(|error| error.to_string())
+        read_task_mark(&SystemFiles, platform, &folder.at("tree"))
+            .map_err(|error| error.to_string())
     }
 
     #[test]
@@ -153,7 +157,8 @@ mod tests {
                 .unwrap_err()
                 .contains("EISDIR")
         );
-        let foreign = Err("its .git file names a folder in another operating system's form".to_owned());
+        let foreign =
+            Err("its .git file names a folder in another operating system's form".to_owned());
         folder.write("tree/.git", "gitdir: /home/dev/repo/.git/worktrees/5\n");
         // The disk is the real one, and only Windows has a file at a path joined with a backslash.
         if cfg!(windows) {
@@ -165,13 +170,17 @@ mod tests {
 
     #[test]
     fn tells_the_paths_of_two_systems_apart() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "other-systems-path") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "other-systems-path")
+        {
             let platform = if case.argument::<String>(1) == "win32" {
                 Platform::Windows
             } else {
                 Platform::Linux
             };
-            case.assert_returns(&is_other_systems_path(&case.argument::<String>(0), platform));
+            case.assert_returns(&is_other_systems_path(
+                &case.argument::<String>(0),
+                platform,
+            ));
         }
     }
 
@@ -198,11 +207,20 @@ mod tests {
         // Its own mark is no reason to move.
         project.write(&format!("{}/.git/kangentic-task", tree(6)), &task(6).id);
         let own = project.at(&tree(6));
-        assert!(!fake.worktrees.is_marked_for_another_task(&own, &task(6).id).await);
+        assert!(
+            !fake
+                .worktrees
+                .is_marked_for_another_task(&own, &task(6).id)
+                .await
+        );
         // One that cannot be read is.
         project.make_folder(&format!("{}/.git/kangentic-task", tree(7)));
         let unreadable = project.at(&tree(7));
-        assert!(fake.worktrees.is_marked_for_another_task(&unreadable, "a").await);
+        assert!(
+            fake.worktrees
+                .is_marked_for_another_task(&unreadable, "a")
+                .await
+        );
     }
 
     #[tokio::test]

@@ -14,7 +14,9 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::agent::directive_builders::*;
 use kangentic_agent_common::agent::hook_utils::{AgentHook, HookCommandError, HookShell};
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_launch::hooks::{DesignEditHookSpec, DesignEditInput, FileChangeTool, design_edit_spec};
+use kangentic_agent_launch::hooks::{
+    DesignEditHookSpec, DesignEditInput, FileChangeTool, design_edit_spec,
+};
 use kangentic_shared_types::{EventType, PermissionWaitKind, SessionStartReport};
 use serde_json::{Value, json};
 
@@ -49,7 +51,8 @@ pub struct DroidHookOptions {
 /// a text that was cut. `None` for the start of a subagent.
 #[must_use]
 pub fn parse_droid_session_id_from_hook(hook_context: &str) -> Option<String> {
-    static CUT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#""session_id"\s*:\s*"([^"]+)""#, ""));
+    static CUT: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r#""session_id"\s*:\s*"([^"]+)""#, ""));
     static UUID: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new("^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$", "i"));
     if hook_context.contains(r#""calling_session_id""#) {
@@ -65,7 +68,8 @@ pub fn parse_droid_session_id_from_hook(hook_context: &str) -> Option<String> {
 /// What a SessionStart says about the terminal's conversation. A `/clear` gives it a new id.
 #[must_use]
 pub fn parse_droid_session_start(hook_context: &str) -> Option<SessionStartReport> {
-    static SOURCE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#""source"\s*:\s*"([^"]+)""#, ""));
+    static SOURCE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r#""source"\s*:\s*"([^"]+)""#, ""));
     let agent_session_id = parse_droid_session_id_from_hook(hook_context)?;
     let source = SOURCE.group(hook_context, 1);
     Some(SessionStartReport {
@@ -121,7 +125,9 @@ pub fn droid_event_command<'a>(
     hook: &'a AgentHook,
     events_path: &'a str,
 ) -> impl Fn(EventType, &[String]) -> Result<String, HookCommandError> + 'a {
-    move |event, directives| hook.event_command(DROID_HOOK_SHELL, events_path, event.as_str(), directives)
+    move |event, directives| {
+        hook.event_command(DROID_HOOK_SHELL, events_path, event.as_str(), directives)
+    }
 }
 
 fn entry(command: &str, matcher: Option<&str>) -> Value {
@@ -184,8 +190,10 @@ pub fn build_droid_hook_settings(
     event_command: &EventCommand<'_>,
     options: &DroidHookOptions,
 ) -> Result<Value, HookCommandError> {
-    let event = |event, directives: &[String]| Ok(json!([entry(&event_command(event, directives)?, None)]));
-    let of_tool = |event, directives: &[String]| Ok(entry(&event_command(event, directives)?, Some("*")));
+    let event =
+        |event, directives: &[String]| Ok(json!([entry(&event_command(event, directives)?, None)]));
+    let of_tool =
+        |event, directives: &[String]| Ok(entry(&event_command(event, directives)?, Some("*")));
 
     let tool = extract_tool("tool_name");
     let arguments = ["command", "file_path", "path", "pattern"];

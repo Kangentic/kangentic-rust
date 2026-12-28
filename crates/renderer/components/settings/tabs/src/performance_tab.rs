@@ -35,7 +35,8 @@ pub fn PerformanceTab(global_config: Shared<AppConfig>) -> Element {
     let agent = &global_config.agent;
     let agent_queue_on = agent_session_cap(Some(agent)).is_some();
     let turned_off_by_app = !global_config.graphics_acceleration_enabled
-        && global_config.graphics_acceleration_off_by == Some(AppConfigGraphicsAccelerationOffBy::App.into());
+        && global_config.graphics_acceleration_off_by
+            == Some(AppConfigGraphicsAccelerationOffBy::App.into());
     // What the switch was set to, until the person has said whether to restart.
     let mut pending = use_signal(|| None::<bool>);
     let is_restarting = use_hook(|| Rc::new(Cell::new(false)));

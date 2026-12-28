@@ -66,7 +66,9 @@ impl Items {
     }
 
     pub fn places(&self) -> impl Iterator<Item = (usize, &Item)> {
-        self.by_place.iter().map(|(place, (_, item))| (*place, item))
+        self.by_place
+            .iter()
+            .map(|(place, (_, item))| (*place, item))
     }
 }
 

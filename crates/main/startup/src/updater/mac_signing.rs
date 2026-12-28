@@ -79,7 +79,9 @@ where
     match run(CODESIGN_PATH, arguments, options).await {
         // It prints what it found as if it were an error.
         Ok(output) => classify_codesign_display(&output.stderr, our_team_id),
-        Err(ExecError::Failed(failure)) if failure.stderr.contains("code object is not signed at all") => {
+        Err(ExecError::Failed(failure))
+            if failure.stderr.contains("code object is not signed at all") =>
+        {
             RunningAppSigning::Unsigned
         }
         Err(_) => RunningAppSigning::Unreadable,
@@ -106,9 +108,13 @@ mod tests {
                 let printed: String = case.argument(0);
                 let fails: bool = case.argument(1);
                 let ran = RefCell::new(Value::Null);
-                let bundle = bundle_path_from_executable("/Applications/App.app/Contents/MacOS/App");
-                let signing =
-                    read_running_app_signing(&bundle, "TEAM123456", platform, |file, args, options| {
+                let bundle =
+                    bundle_path_from_executable("/Applications/App.app/Contents/MacOS/App");
+                let signing = read_running_app_signing(
+                    &bundle,
+                    "TEAM123456",
+                    platform,
+                    |file, args, options| {
                         let timeout = options.timeout.unwrap().as_millis();
                         ran.replace(json!([file, args, u64::try_from(timeout).unwrap()]));
                         std::future::ready(if fails {
@@ -128,9 +134,12 @@ mod tests {
                                 stderr: printed.clone(),
                             })
                         })
-                    });
+                    },
+                );
                 let signing = signing.now_or_never().unwrap();
-                case.assert_returns(&json!({ "signing": signing.as_str(), "ran": ran.into_inner() }));
+                case.assert_returns(
+                    &json!({ "signing": signing.as_str(), "ran": ran.into_inner() }),
+                );
             }
         }
     }
@@ -138,9 +147,10 @@ mod tests {
     // runs-here: a closure answers in the place of codesign.
     #[test]
     fn a_host_that_does_not_answer_says_nothing_about_the_signer() {
-        let signing = read_running_app_signing("/A.app", "TEAM123456", Platform::MacOs, |_, _, _| {
-            std::future::ready(Err(ExecError::HostExited("gone".to_owned())))
-        });
+        let signing =
+            read_running_app_signing("/A.app", "TEAM123456", Platform::MacOs, |_, _, _| {
+                std::future::ready(Err(ExecError::HostExited("gone".to_owned())))
+            });
         assert_eq!(signing.now_or_never(), Some(RunningAppSigning::Unreadable));
     }
 }

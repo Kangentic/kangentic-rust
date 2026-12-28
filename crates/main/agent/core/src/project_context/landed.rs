@@ -10,21 +10,25 @@ use indexmap::IndexMap;
 use kangentic_agent_launch::board_prompts::{
     PromptFilesHost, RawPromptEntries, apply_project_board_prompt_change, read_project_prompt_files,
 };
-use kangentic_agent_launch::running_work::{ApprovalHost, ApprovalTask, OwnerApproval, OwnerApprovals};
+use kangentic_agent_launch::running_work::{
+    ApprovalHost, ApprovalTask, OwnerApproval, OwnerApprovals,
+};
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_artifacts::error::ArtifactError;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_automations::turn_end::{MovesFromRows, OwnerTurns};
-use kangentic_config::config::{BoardConfigManager, BoardFile, BoardFileError, ConfigManager, Values};
+use kangentic_config::config::{
+    BoardConfigManager, BoardFile, BoardFileError, ConfigManager, Values,
+};
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_i18n::Locale;
 use kangentic_pr::linking::{PrLinkRequest, PrLinkResult, PrLinks};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_shared_types::{
-    BoardPromptChange, BoardPromptChangeResult, BoardPromptEntry, BoardPromptFiles, BoardPromptScope,
-    SwimlaneRole, Task, TaskArtifactSource,
+    BoardPromptChange, BoardPromptChangeResult, BoardPromptEntry, BoardPromptFiles,
+    BoardPromptScope, SwimlaneRole, Task, TaskArtifactSource,
 };
 use kangentic_workflows::app::Databases;
 use serde_json::{Value, json};
@@ -81,7 +85,8 @@ impl PromptFilesHost for AppFiles {
     }
 
     fn project_settings(&self, project_path: &str) -> Option<Values> {
-        self.settings.load_project_overrides(Path::new(project_path))
+        self.settings
+            .load_project_overrides(Path::new(project_path))
     }
 
     fn save_project_settings(&self, project_path: &str, settings: Values) {
@@ -96,23 +101,35 @@ impl PromptFilesHost for AppFiles {
 
 impl SavedFiles for AppFiles {
     fn board_base_branch(&self, project_path: &str) -> Option<String> {
-        self.boards.default_base_branch_for_path(Path::new(project_path))
+        self.boards
+            .default_base_branch_for_path(Path::new(project_path))
     }
 
     fn board_profiles(&self, project_path: &str) -> Vec<Values> {
         self.boards.board_profiles(Some(Path::new(project_path)))
     }
 
-    fn set_board_profiles(&self, profiles: Vec<Values>, project_path: &str) -> Result<(), BoardFileError> {
+    fn set_board_profiles(
+        &self,
+        profiles: Vec<Values>,
+        project_path: &str,
+    ) -> Result<(), BoardFileError> {
         self.boards
             .set_board_profiles(profiles, Some(Path::new(project_path)))
     }
 
-    fn prune_deleted_column(&self, column_id: &str, column_name: &str, project_path: &str) -> PrunedProfiles {
+    fn prune_deleted_column(
+        &self,
+        column_id: &str,
+        column_name: &str,
+        project_path: &str,
+    ) -> PrunedProfiles {
         let project = Some(Path::new(project_path));
         let before = self.boards.board_profiles(project);
         PrunedProfiles {
-            taken_out: self.boards.prune_deleted_column(column_id, column_name, project),
+            taken_out: self
+                .boards
+                .prune_deleted_column(column_id, column_name, project),
             before,
             after: self.boards.board_profiles(project),
         }
@@ -162,13 +179,21 @@ pub struct AppRows {
 }
 
 impl BoardRows for AppRows {
-    fn column_of_task(&self, project_id: &str, task_id: &str) -> Result<Option<String>, ContextError> {
+    fn column_of_task(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<Option<String>, ContextError> {
         let database = self.databases.get(project_id).map_err(app_failed)?;
         let task = TaskRepository::new(&database, &*self.stamps).get_by_id(task_id);
         Ok(task.map_err(app_failed)?.map(|task| task.swimlane_id))
     }
 
-    fn column_name(&self, project_id: &str, column_id: &str) -> Result<Option<String>, ContextError> {
+    fn column_name(
+        &self,
+        project_id: &str,
+        column_id: &str,
+    ) -> Result<Option<String>, ContextError> {
         let database = self.databases.get(project_id).map_err(app_failed)?;
         let column = SwimlaneRepository::new(&database, &*self.stamps).get_by_id(column_id);
         Ok(column.map_err(app_failed)?.map(|column| column.name))
@@ -194,13 +219,24 @@ impl AgentMessages for AppMessages {
             .map_err(app_failed)
     }
 
-    fn note_edit(&self, project_id: &str, task: &Task, note: &str) -> Result<TaskAgentState, ContextError> {
+    fn note_edit(
+        &self,
+        project_id: &str,
+        task: &Task,
+        note: &str,
+    ) -> Result<TaskAgentState, ContextError> {
         self.held
             .deliver_edit_note(project_id, task, note)
             .map_err(app_failed)
     }
 
-    fn deliver_after_move(&self, project_id: &str, task_id: &str, column_name: &str, message: &str) {
+    fn deliver_after_move(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        column_name: &str,
+        message: &str,
+    ) {
         self.moves
             .deliver_after_move(project_id, task_id, column_name, message, None);
     }
@@ -259,6 +295,9 @@ impl<Host: ApprovalHost> Approvals for AppApprovals<Host> {
         caller_session_id: &'a str,
         tasks: &'a [ApprovalTask],
     ) -> LocalBoxFuture<'a, OwnerApproval> {
-        Box::pin(self.approvals.resolve(&*self.host, caller_session_id, tasks))
+        Box::pin(
+            self.approvals
+                .resolve(&*self.host, caller_session_id, tasks),
+        )
     }
 }

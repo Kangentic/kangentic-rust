@@ -35,7 +35,8 @@ impl StoppedMarks {
     fn read(&self, project_id: &str, task_id: &str) -> Result<Option<TaskStop>, Failure> {
         let connection = self.databases.get(project_id)?;
         let task = TaskRepository::new(&connection, &*self.stamps).get_by_id(task_id)?;
-        let Some(task) = task.filter(|task| task.archived_at.as_deref().is_none_or(str::is_empty)) else {
+        let Some(task) = task.filter(|task| task.archived_at.as_deref().is_none_or(str::is_empty))
+        else {
             return Ok(None);
         };
         let column = &task.swimlane_id;
@@ -50,15 +51,17 @@ impl StoppedMarks {
         if task.workflow_id.is_none() {
             return Ok(None);
         }
-        let is_stopped =
-            runs.is_waiting_on_user(&task.id, column, since.as_deref())? || runs.is_stalled(&task.id)?;
+        let is_stopped = runs.is_waiting_on_user(&task.id, column, since.as_deref())?
+            || runs.is_stalled(&task.id)?;
         Ok(is_stopped.then_some(TaskStop::Turn))
     }
 }
 
 impl fmt::Debug for StoppedMarks {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("StoppedMarks").finish_non_exhaustive()
+        formatter
+            .debug_struct("StoppedMarks")
+            .finish_non_exhaustive()
     }
 }
 

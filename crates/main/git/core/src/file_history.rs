@@ -29,12 +29,21 @@ impl Git {
     /// `getFileHistory(input)`. No commits when git cannot tell.
     pub async fn get_file_history(&self, input: &GitFileHistoryInput) -> GitFileHistoryResult {
         let folder = input.worktree_path.as_ref().unwrap_or(&input.project_path);
-        let max_commits = input.max_commits.unwrap_or(Number::new(DEFAULT_MAX_COMMITS));
+        let max_commits = input
+            .max_commits
+            .unwrap_or(Number::new(DEFAULT_MAX_COMMITS));
         let max_count = format!("--max-count={max_commits}");
         let format = format!("--format={FILE_HISTORY_FORMAT}");
         let read = async {
             let client = self.git_at(folder).await.ok()?;
-            let args = ["log", "--follow", &max_count, &format, "--", &input.file_path];
+            let args = [
+                "log",
+                "--follow",
+                &max_count,
+                &format,
+                "--",
+                &input.file_path,
+            ];
             client.raw(&args).await.ok()
         };
         GitFileHistoryResult {
@@ -74,7 +83,11 @@ mod tests {
                 max_commits: max_commits.map(Number::new),
             };
             let history = git.get_file_history(&input).await;
-            history.commits.into_iter().map(|commit| commit.subject).collect()
+            history
+                .commits
+                .into_iter()
+                .map(|commit| commit.subject)
+                .collect()
         };
         assert_eq!(subjects("new.txt", None).await, ["rename it", "add it"]);
         assert_eq!(subjects("new.txt", Some(1.0)).await, ["rename it"]);

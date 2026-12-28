@@ -4,12 +4,14 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_db_repositories::WorkflowRepository;
-use kangentic_shared_types::{Number, Task, TaskLink, Workflow, WorkflowStartedWaiter, WorkflowSummary};
+use kangentic_shared_types::{
+    Number, Task, TaskLink, Workflow, WorkflowStartedWaiter, WorkflowSummary,
+};
 use kangentic_workflows::{
-    AddedTaskInput, DeletedWorkflow, FailedDeletion, LinkEndSelector, LinkedTasks, LinkedTasksInput,
-    NeverStartedDeletion, PausedWorkflow, PlanInput, PlannedTaskInput, ProjectAccess, ProjectAccessWhen,
-    ReleasedWorkflowTask, RemovalDependent, ResumedWorkflow, SentBackTask, StartResult, TaskRouteInput,
-    WorkflowError, WorkflowRemoval, WorkflowView,
+    AddedTaskInput, DeletedWorkflow, FailedDeletion, LinkEndSelector, LinkedTasks,
+    LinkedTasksInput, NeverStartedDeletion, PausedWorkflow, PlanInput, PlannedTaskInput,
+    ProjectAccess, ProjectAccessWhen, ReleasedWorkflowTask, RemovalDependent, ResumedWorkflow,
+    SentBackTask, StartResult, TaskRouteInput, WorkflowError, WorkflowRemoval, WorkflowView,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -86,7 +88,12 @@ fn released(value: &Value) -> ReleasedWorkflowTask {
 }
 
 fn all_released(value: &Value) -> Vec<ReleasedWorkflowTask> {
-    value.as_array().into_iter().flatten().map(released).collect()
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(released)
+        .collect()
 }
 
 fn dependents(answer: &Value, name: &str) -> Vec<RemovalDependent> {
@@ -198,8 +205,11 @@ impl WorkflowCalls for World {
         label: &'a str,
     ) -> LocalBoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            self.flow_wait("check-model", json!(["check-model", home, planned(task), label]))
-                .await?;
+            self.flow_wait(
+                "check-model",
+                json!(["check-model", home, planned(task), label]),
+            )
+            .await?;
             Ok(())
         })
     }
@@ -286,7 +296,10 @@ impl WorkflowCalls for World {
     }
 
     fn add_task(&self, home: &str, workflow_id: &str, input: AddedTaskInput) -> Result<Task> {
-        assert!(input.run_settings.is_none(), "an agent gives them with the task");
+        assert!(
+            input.run_settings.is_none(),
+            "an agent gives them with the task"
+        );
         let waits_for: Vec<Value> = input.waits_for.iter().map(end).collect();
         let event = json!(["add", home, workflow_id, planned(&input.task), waits_for]);
         self.flow("add", event)?;
@@ -332,7 +345,12 @@ impl WorkflowCalls for World {
         Ok(self.first_task())
     }
 
-    fn remove(&self, home: &str, workflow_id: &str, task: &LinkEndSelector) -> Result<WorkflowRemoval> {
+    fn remove(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        task: &LinkEndSelector,
+    ) -> Result<WorkflowRemoval> {
         let removal = self.flow("remove", json!(["remove", home, workflow_id, end(task)]))?;
         Ok(WorkflowRemoval {
             task: self.first_task(),

@@ -95,7 +95,9 @@ pub fn normalized(mut changes: Vec<Change>, original: &Text, modified: &Text) ->
         .flatten()
     {
         let ends_at_start = inner.original.end.column == 1 && inner.modified.end.column == 1;
-        if !ends_at_start && fills_lines(original, &inner.original) && fills_lines(modified, &inner.modified)
+        if !ends_at_start
+            && fills_lines(original, &inner.original)
+            && fills_lines(modified, &inner.modified)
         {
             inner.original.end = Position::new(inner.original.end.line + 1, 1);
             inner.modified.end = Position::new(inner.modified.end.line + 1, 1);

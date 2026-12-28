@@ -33,7 +33,9 @@ pub use self::agents::{PreviewAgents, mock_agent};
 pub use self::data::{SWEEPER, TRASH};
 pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
 pub use self::launcher::SUPERVISOR;
-pub use self::options::{Asked, NO_ACTIVITY_HOLD, PreviewWindow, REAL_AGENTS, is_launch_argument, port_of};
+pub use self::options::{
+    Asked, NO_ACTIVITY_HOLD, PreviewWindow, REAL_AGENTS, is_launch_argument, port_of,
+};
 pub use self::together::wait_until_inside;
 pub use self::window::{EPHEMERAL_ARGUMENT, WINDOW, hear_the_supervisor, show_minimized};
 

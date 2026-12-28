@@ -21,7 +21,11 @@ fn a_program_hears_what_a_window_would_say() {
         ("\x1bP$q q\x1b\\", "\x1bP1$r1 q\x1b\\"),
         ("\x1bP$qr\x1b\\", "\x1bP1$r1;24r\x1b\\"),
     ] {
-        assert_eq!(screen.answer(question).as_deref(), Some(answer), "{question:?}");
+        assert_eq!(
+            screen.answer(question).as_deref(),
+            Some(answer),
+            "{question:?}"
+        );
     }
     assert_eq!(screen.answer("\x1b]11;?\x07"), None, "a color is not told");
 }

@@ -120,7 +120,8 @@ async fn asking_conversation<Host: ApprovalHost>(
 ) -> Option<ConversationFacts<Host::CliTarget>> {
     let session = host.session(session_id)?;
     let facts = conversation_facts_of(host, session_id)?;
-    let may_ask = is_command_terminal_session(&session) || host.turn_started_by_owner(session_id).await;
+    let may_ask =
+        is_command_terminal_session(&session) || host.turn_started_by_owner(session_id).await;
     may_ask.then_some(facts)
 }
 
@@ -146,20 +147,26 @@ async fn read_replies<Host: ApprovalHost>(
         return Ok(None);
     };
     let mut are_owners = are_owners.into_iter();
-    let owners = replies
-        .into_iter()
-        .filter(|reply| matches!(reply, OwnerReply::Interrupt { .. }) || are_owners.next().unwrap_or(false));
+    let owners = replies.into_iter().filter(|reply| {
+        matches!(reply, OwnerReply::Interrupt { .. }) || are_owners.next().unwrap_or(false)
+    });
     Ok(Some(owners.collect()))
 }
 
 /// The question for the agent to ask, with the board of a task on another one.
-fn question_text(host: &impl ApprovalHost, ask: &PendingAsk, home_project_id: Option<&str>) -> String {
+fn question_text(
+    host: &impl ApprovalHost,
+    ask: &PendingAsk,
+    home_project_id: Option<&str>,
+) -> String {
     let count = ask.tasks.len();
     let tasks = if count == 1 { "task" } else { "tasks" };
     let mut question = format!("This resets {count} running {tasks}. Any progress will be lost.\n");
     for task in ask.tasks.values() {
         let is_home = Some(task.project_id.as_str()) == home_project_id;
-        let board = (!is_home).then(|| host.project_name(&task.project_id)).flatten();
+        let board = (!is_home)
+            .then(|| host.project_name(&task.project_id))
+            .flatten();
         let board = board
             .filter(|name| !name.is_empty())
             .map_or_else(String::new, |name| format!(" ({name})"));
@@ -199,7 +206,9 @@ impl OwnerApprovals {
             return OwnerApproval::Refused;
         };
         let conversation = facts.agent_session_id.as_str();
-        let home_project_id = host.session(caller_session_id).map(|session| session.project_id);
+        let home_project_id = host
+            .session(caller_session_id)
+            .map(|session| session.project_id);
         let reply = |ask: &PendingAsk, opening: &str| OwnerApproval::Unapproved {
             reply: format!(
                 "{opening}\n\n{}\n\nAfter they answer, make the same call again. Kangentic reads their answer from this conversation. ({})",
@@ -210,7 +219,13 @@ impl OwnerApprovals {
         let find = |asks: &PendingAsks| asks.find(caller_session_id, conversation, tasks).cloned();
         let add_to_ask = |asks: &mut PendingAsks| {
             let new_marker = || new_marker(host.random_bytes());
-            asks.add(caller_session_id, conversation, tasks, host.now_ms(), new_marker)
+            asks.add(
+                caller_session_id,
+                conversation,
+                tasks,
+                host.now_ms(),
+                new_marker,
+            )
         };
 
         let found = {
@@ -271,7 +286,9 @@ impl OwnerApprovals {
                 asked_ids.clone_from(&ask.asked_ids);
             }
             let verdict = match replies {
-                Ok(replies) => replies.map(|replies| judge_owner_replies(&replies, &display_ids, &asked_ids)),
+                Ok(replies) => {
+                    replies.map(|replies| judge_owner_replies(&replies, &display_ids, &asked_ids))
+                }
                 Err(failure) => {
                     host.report(failure);
                     None

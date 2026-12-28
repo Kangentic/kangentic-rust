@@ -89,8 +89,9 @@ impl Motion {
             .document_element()
             .map(|root| page::all_in(&root, "[data-swimlane-task-list]"));
         let mut lists = lists.unwrap_or_default().into_iter();
-        let is_lane =
-            |list: &WebElement| list.get_attribute("data-swimlane-task-list").as_deref() == Some(lane_id);
+        let is_lane = |list: &WebElement| {
+            list.get_attribute("data-swimlane-task-list").as_deref() == Some(lane_id)
+        };
         let Some(list) = lists.find(is_lane) else {
             return;
         };
@@ -122,7 +123,12 @@ impl Motion {
             { "transform": format!("translate3d(0, {from}px, 0)") },
             { "transform": "translate3d(0, 0, 0)" },
         ]);
-        let animation = animate(card, &keyframes, LANE_WIDTH_MOTION_MS, LANE_WIDTH_MOTION_EASING);
+        let animation = animate(
+            card,
+            &keyframes,
+            LANE_WIDTH_MOTION_MS,
+            LANE_WIDTH_MOTION_EASING,
+        );
         running.extend(animation.map(|animation| (card.clone(), animation)));
     }
 }

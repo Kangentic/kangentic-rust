@@ -2,10 +2,13 @@
 
 use kangentic_port_fixtures::load;
 use kangentic_ui_kit::drag::collision::{
-    Collision, CollisionInput, Target, closest_center, closest_corners, pointer_within, rect_intersection,
+    Collision, CollisionInput, Target, closest_center, closest_corners, pointer_within,
+    rect_intersection,
 };
 use kangentic_ui_kit::drag::keyboard::{Arrow, DragKey, KeyboardInput, ListPlace, step_to};
-use kangentic_ui_kit::drag::scrolling::{Intent, KeyStep, Scroller, edge_scroll, follow_with_scroll};
+use kangentic_ui_kit::drag::scrolling::{
+    Intent, KeyStep, Scroller, edge_scroll, follow_with_scroll,
+};
 use kangentic_ui_kit::drag::sorting::displacement;
 use kangentic_ui_kit::drag::{AutoScroll, Direction, DragId, Point, Rect, scaled_transform_text};
 use serde::Deserialize;
@@ -139,7 +142,12 @@ fn where_an_arrow_key_goes() {
         let place_of = |id: &str| {
             let target = step.targets.iter().find(|target| target.id == id)?;
             Some(ListPlace {
-                list: target.list.as_ref()?.trim_start_matches("list-").parse().ok()?,
+                list: target
+                    .list
+                    .as_ref()?
+                    .trim_start_matches("list-")
+                    .parse()
+                    .ok()?,
                 index: target.index,
             })
         };
@@ -206,6 +214,10 @@ fn how_fast_an_edge_scrolls() {
 fn how_a_transform_is_written() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "transform-text") {
         let by = Point::new(case.argument(0), case.argument(1));
-        case.assert_returns(&scaled_transform_text(by, case.argument(2), case.argument(3)));
+        case.assert_returns(&scaled_transform_text(
+            by,
+            case.argument(2),
+            case.argument(3),
+        ));
     }
 }

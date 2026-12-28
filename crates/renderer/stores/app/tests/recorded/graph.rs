@@ -79,7 +79,11 @@ pub fn act(stage: &Stage, name: &str, given: &Arguments) -> Option<Gave> {
     })
 }
 
-pub fn graph_rows(now: &KnowledgeGraphState, before: &KnowledgeGraphState, field: &str) -> Option<Value> {
+pub fn graph_rows(
+    now: &KnowledgeGraphState,
+    before: &KnowledgeGraphState,
+    field: &str,
+) -> Option<Value> {
     (field == "thread").then(|| rows_since(&now.thread, &before.thread, |turn| &turn.id))
 }
 

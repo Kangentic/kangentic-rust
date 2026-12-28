@@ -2,11 +2,13 @@
 //! of the same parts is taken from there, so this is the one place that names it.
 
 pub use kangentic_ipc_helpers::app::{
-    AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports, SessionPathContext,
-    Sessions, TaskLocks,
+    AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports,
+    SessionPathContext, Sessions, TaskLocks,
 };
 pub use kangentic_ipc_helpers::project_repos::{ProjectContext, ProjectRepos, Repos};
-pub use kangentic_ipc_helpers::task_write_announce::{SenderPage, TaskBoardChange, TaskWriteAnnouncer};
+pub use kangentic_ipc_helpers::task_write_announce::{
+    SenderPage, TaskBoardChange, TaskWriteAnnouncer,
+};
 use kangentic_workflows::WorkflowError;
 pub use kangentic_workflows::agent_app::Background;
 

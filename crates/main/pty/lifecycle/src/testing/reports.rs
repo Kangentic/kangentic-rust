@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointReporter, ErrorReports, ReportDetails};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointReporter, ErrorReports, ReportDetails,
+};
 
 use super::log::StoryLog;
 

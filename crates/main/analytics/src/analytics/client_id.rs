@@ -25,7 +25,8 @@ pub const CLIENT_ID_LENGTH: usize = 32;
 #[expect(clippy::expect_used, reason = "an HMAC takes a key of any length")]
 pub fn derive_client_id(machine_id: &str, home_folder: &str) -> String {
     let home_digest = bytes_to_hex(&Sha256::digest(home_folder));
-    let mut digest = Hmac::<Sha256>::new_from_slice(APP_SALT.as_bytes()).expect("a key of any length");
+    let mut digest =
+        Hmac::<Sha256>::new_from_slice(APP_SALT.as_bytes()).expect("a key of any length");
     digest.update(format!("{machine_id}:{home_digest}").as_bytes());
     bytes_to_hex(&digest.finalize().into_bytes())
 }
@@ -48,7 +49,10 @@ pub async fn resolve_client_id(
         return js::first_units(cached, CLIENT_ID_LENGTH);
     }
     let client_id = match tokio::time::timeout(MACHINE_ID_TIMEOUT, machine_id).await {
-        Ok(Ok(machine_id)) => js::first_units(&derive_client_id(&machine_id, home_folder), CLIENT_ID_LENGTH),
+        Ok(Ok(machine_id)) => js::first_units(
+            &derive_client_id(&machine_id, home_folder),
+            CLIENT_ID_LENGTH,
+        ),
         _ => random_id().simple().to_string(),
     };
     if let Some(folder) = cache_file.parent()

@@ -37,7 +37,12 @@ pub(crate) fn every(frame: &Frame, interval_ms: f64, run: impl Fn() + 'static) -
     Subscription::new(move || drop(waits.take()))
 }
 
-fn schedule(frame: Frame, interval_ms: f64, run: Rc<dyn Fn()>, waits: &Rc<RefCell<Option<Subscription>>>) {
+fn schedule(
+    frame: Frame,
+    interval_ms: f64,
+    run: Rc<dyn Fn()>,
+    waits: &Rc<RefCell<Option<Subscription>>>,
+) {
     let again = Rc::downgrade(waits);
     let next = frame.clone().later(interval_ms, move || {
         let Some(waits) = again.upgrade() else {

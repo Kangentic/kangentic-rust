@@ -22,12 +22,16 @@ use kangentic_git_core::GitError;
 use kangentic_git_core::error::GitDirectoryMissingError;
 use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
 use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
-use kangentic_mobile_bridge_relay::uploads::sweep::{DeletingTree, SweepOutside, VerifiedOwnership};
+use kangentic_mobile_bridge_relay::uploads::sweep::{
+    DeletingTree, SweepOutside, VerifiedOwnership,
+};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
-use kangentic_shared_types::{LeftoverProcessOutcome, LeftoverProcessPlace, Session, Task, Workflow};
+use kangentic_shared_types::{
+    LeftoverProcessOutcome, LeftoverProcessPlace, Session, Task, Workflow,
+};
 use kangentic_transition_engine::cleanup_outside::{
-    CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask, LateEntries,
-    LeftRunning, LeftoverSweep, SessionEnds, TaskLock,
+    CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask,
+    LateEntries, LeftRunning, LeftoverSweep, SessionEnds, TaskLock,
 };
 use kangentic_transition_engine::project_rows::ProjectRows;
 use kangentic_transition_engine::resource_cleanup::{CleanupMemory, ResourceCleanup, Uploads};
@@ -61,7 +65,10 @@ impl MemoryDisk {
     }
 
     pub fn add_folder(&self, path: &str, modified_ms: u64) {
-        self.folders.lock().unwrap().insert(path.to_owned(), modified_ms);
+        self.folders
+            .lock()
+            .unwrap()
+            .insert(path.to_owned(), modified_ms);
     }
 
     /// Makes an old folder a link to one.
@@ -78,7 +85,10 @@ impl MemoryDisk {
         let inside = format!("{path}/");
         let is_left = |entry: &String| entry != path && !entry.starts_with(&inside);
         self.files.lock().unwrap().retain(|entry, _| is_left(entry));
-        self.folders.lock().unwrap().retain(|entry, _| is_left(entry));
+        self.folders
+            .lock()
+            .unwrap()
+            .retain(|entry, _| is_left(entry));
     }
 
     pub fn files(&self) -> BTreeMap<String, String> {
@@ -102,7 +112,8 @@ impl MemoryDisk {
         if self.files.lock().unwrap().contains_key(path) {
             return Some(EntryKind::File);
         }
-        let is_folder = self.folders.lock().unwrap().contains_key(path) || !self.below(path).is_empty();
+        let is_folder =
+            self.folders.lock().unwrap().contains_key(path) || !self.below(path).is_empty();
         is_folder.then_some(EntryKind::Directory)
     }
 }
@@ -382,7 +393,10 @@ impl CleanupWorktrees for FakeWorktrees {
     type Ownership = Owned;
     type Removals = FakeRemovals;
 
-    fn read_task_mark<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
+    fn read_task_mark<'a>(
+        &'a self,
+        folder: &'a str,
+    ) -> LocalBoxFuture<'a, Result<Option<String>, Caught>> {
         Box::pin(async move { self.0.mark_of(folder) })
     }
     fn is_marked_for_another_task<'a>(
@@ -426,15 +440,21 @@ impl CleanupWorktrees for FakeWorktrees {
     ) -> LocalBoxFuture<'a, ()> {
         Box::pin(async move {
             assert_eq!(project_path, PROJECT);
-            self.0
-                .log
-                .push(json!(["set-aside", format!("{kind:?}").to_lowercase(), folder]));
+            self.0.log.push(json!([
+                "set-aside",
+                format!("{kind:?}").to_lowercase(),
+                folder
+            ]));
             if !self.0.is_move_refused.get() {
                 self.0.disk.delete(folder);
             }
         })
     }
-    fn purge_expired_set_aside<'a>(&'a self, ownership: &'a Owned, now_ms: i64) -> LocalBoxFuture<'a, ()> {
+    fn purge_expired_set_aside<'a>(
+        &'a self,
+        ownership: &'a Owned,
+        now_ms: i64,
+    ) -> LocalBoxFuture<'a, ()> {
         Box::pin(async move {
             assert_eq!(ownership.project_path(), Path::new(PROJECT));
             self.0.log.push(json!(["purge-set-aside", now_ms]));
@@ -443,7 +463,10 @@ impl CleanupWorktrees for FakeWorktrees {
     fn schedule_removed_worktree_deletion(&self, project_path: &str) {
         self.0.log.push(json!(["schedule-deletion", project_path]));
     }
-    fn removals<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<FakeRemovals, Caught>> {
+    fn removals<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<FakeRemovals, Caught>> {
         assert_eq!(project_path, PROJECT);
         let removals = FakeRemovals(Rc::clone(&self.0));
         Box::pin(async move { Ok(removals) })
@@ -573,7 +596,10 @@ impl CleanupGit for FakeGit {
             branches.get(branch).filter(|sha| sha.len() == 40).cloned()
         })
     }
-    fn list_worktrees<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, Result<String, GitError>> {
+    fn list_worktrees<'a>(
+        &'a self,
+        project_path: &'a str,
+    ) -> LocalBoxFuture<'a, Result<String, GitError>> {
         assert_eq!(project_path, PROJECT);
         Box::pin(async move {
             self.note(&["worktree", "list", "--porcelain"]);
@@ -621,9 +647,13 @@ impl CleanupSessions for FakeSessions {
             .into_iter()
             .map(|task| json!({ "id": task.id, "worktreePath": task.worktree_path }))
             .collect();
-        self.0
-            .log
-            .push(json!(["reap", project_path, tasks, wsl_distros, "startup_sweep"]));
+        self.0.log.push(json!([
+            "reap",
+            project_path,
+            tasks,
+            wsl_distros,
+            "startup_sweep"
+        ]));
         let look = self.0.looks.borrow_mut().pop_front().unwrap_or_default();
         Box::pin(async move {
             if let Some(message) = look.fails_with {
@@ -653,7 +683,11 @@ impl CleanupApp for FakeApp {
             if let Some(change) = self.0.before_lock.take() {
                 self.0.rows.execute(&change);
             }
-            assert_eq!(self.0.locks.replace(1), 0, "a second lock while one is held");
+            assert_eq!(
+                self.0.locks.replace(1),
+                0,
+                "a second lock while one is held"
+            );
             Box::new(Locked(Rc::clone(&self.0.locks))) as TaskLock
         })
     }
@@ -682,7 +716,8 @@ impl CleanupApp for FakeApp {
     }
     fn left_running(&self, entries: &[LeftoverEntry]) -> LeftRunning {
         let left = entries.iter().filter(|entry| {
-            entry.place == LeftoverProcessPlace::Worktree && entry.outcome != LeftoverProcessOutcome::Stopped
+            entry.place == LeftoverProcessPlace::Worktree
+                && entry.outcome != LeftoverProcessOutcome::Stopped
         });
         Rc::new(left.map(|entry| entry.task_id.clone()).collect())
     }

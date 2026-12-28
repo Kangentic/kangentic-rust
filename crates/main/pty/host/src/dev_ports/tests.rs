@@ -49,7 +49,12 @@ impl Ledger {
     }
 
     fn open(&self) -> DevPortRepository<'_> {
-        DevPortRepository::new(&self.connection, &SystemStamps, &self.listeners, &NoFailures)
+        DevPortRepository::new(
+            &self.connection,
+            &SystemStamps,
+            &self.listeners,
+            &NoFailures,
+        )
     }
 
     async fn reserve(&self, project_id: &str, task_id: &str, count: usize) -> Vec<u16> {
@@ -71,7 +76,9 @@ impl Ledger {
             range,
             taken_on_host: None,
         };
-        reserve_dev_ports(&self.open(), &AllFree, request).await.unwrap()
+        reserve_dev_ports(&self.open(), &AllFree, request)
+            .await
+            .unwrap()
     }
 }
 
@@ -161,13 +168,19 @@ async fn a_task_keeps_what_it_holds_and_only_more_is_added() {
 #[tokio::test]
 async fn two_tasks_never_share_a_port_and_a_release_frees_them_all() {
     let ledger = Ledger::new();
-    assert_eq!(ledger.reserve("proj-1", "task-a", 2).await, [FIRST, FIRST + 1]);
+    assert_eq!(
+        ledger.reserve("proj-1", "task-a", 2).await,
+        [FIRST, FIRST + 1]
+    );
     assert_eq!(
         ledger.reserve("proj-2", "task-b", 2).await,
         [FIRST + 2, FIRST + 3]
     );
     release_dev_port_for_task(&ledger.open(), "task-a");
-    assert_eq!(ledger.reserve("proj-1", "task-c", 2).await, [FIRST, FIRST + 1]);
+    assert_eq!(
+        ledger.reserve("proj-1", "task-c", 2).await,
+        [FIRST, FIRST + 1]
+    );
 }
 
 #[tokio::test]
@@ -226,9 +239,18 @@ async fn a_port_another_task_took_while_it_was_looked_at_is_left_to_it() {
 async fn a_range_that_runs_out_gives_a_short_list_and_its_holder_keeps_it() {
     let ledger = Ledger::new();
     let two = range(4500, 4501);
-    assert_eq!(ledger.reserve_in("proj-1", "task-1", 3, two).await, [4500, 4501]);
-    assert_eq!(ledger.reserve_in("proj-1", "task-2", 1, two).await, [0_u16; 0]);
-    assert_eq!(get_dev_ports_for_task(&ledger.open(), "task-1"), [4500, 4501]);
+    assert_eq!(
+        ledger.reserve_in("proj-1", "task-1", 3, two).await,
+        [4500, 4501]
+    );
+    assert_eq!(
+        ledger.reserve_in("proj-1", "task-2", 1, two).await,
+        [0_u16; 0]
+    );
+    assert_eq!(
+        get_dev_ports_for_task(&ledger.open(), "task-1"),
+        [4500, 4501]
+    );
 }
 
 #[tokio::test]
@@ -290,12 +312,20 @@ async fn a_status_tells_whose_a_port_is_and_whether_it_is_used() {
     let (stopped, down) = listen(Ipv4Addr::LOCALHOST).unwrap();
     let (stopped_too, theirs) = listen(Ipv4Addr::LOCALHOST).unwrap();
     drop((stopped, stopped_too));
-    ledger.reserve_in("proj-1", "task-1", 1, range(down, down)).await;
+    ledger
+        .reserve_in("proj-1", "task-1", 1, range(down, down))
+        .await;
     ledger
         .reserve_in("proj-1", "task-2", 1, range(theirs, theirs))
         .await;
 
-    let statuses = describe_dev_ports(&ledger.open(), &LoopbackProbe, "task-1", &[used, theirs, down]).await;
+    let statuses = describe_dev_ports(
+        &ledger.open(),
+        &LoopbackProbe,
+        "task-1",
+        &[used, theirs, down],
+    )
+    .await;
     let status = |port, reservation, listening| DevPortStatus {
         port,
         reservation,

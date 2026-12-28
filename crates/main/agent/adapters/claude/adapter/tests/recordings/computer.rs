@@ -5,7 +5,9 @@ use std::sync::{Arc, Mutex};
 use jiff::tz::TimeZone;
 use kangentic_agent_adapters_shared::claude_droid_warp::Machine;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslCliPlace, place_from_stored};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTarget, WslCliPlace, place_from_stored,
+};
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
@@ -73,7 +75,11 @@ impl Computer {
             temp_directory: temp.to_owned(),
             environment: Arc::new(move || environment.clone()),
         };
-        Self { disk, clock, machine }
+        Self {
+            disk,
+            clock,
+            machine,
+        }
     }
 
     /// The files the original found.

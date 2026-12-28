@@ -61,11 +61,13 @@ fn a_launch_dies_of_what_its_output_says() {
 // runs-here: it reads text only, and `OtherFrom::Shell` shares its name with a type that starts processes
 #[test]
 fn an_agent_names_its_own_failures_first() {
-    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "launch-output-of-agent") {
+    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "launch-output-of-agent")
+    {
         let agent: FakeAgent = case.argument(0);
         let resumed: Option<String> = case.argument(1);
         let typed = TypedInput::default();
-        let output_class = classify_launch_output("Killed", Some(&agent), resumed.as_deref(), typed);
+        let output_class =
+            classify_launch_output("Killed", Some(&agent), resumed.as_deref(), typed);
         case.assert_returns(&json!([
             output_class,
             launch_output_detail_tags("Killed", output_class, Some(&agent), typed),

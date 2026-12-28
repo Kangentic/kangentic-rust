@@ -10,7 +10,8 @@ use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_db_repositories::RecordBackgroundCallInput;
 use kangentic_shared_types::{
-    AgentCapabilities, AnswerCapabilities, AppConfig, AppConfigAutomation, BackgroundCallJob, Secret,
+    AgentCapabilities, AnswerCapabilities, AppConfig, AppConfigAutomation, BackgroundCallJob,
+    Secret,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -118,7 +119,11 @@ fn next_of<T: Clone>(items: &RefCell<VecDeque<T>>) -> T {
 }
 
 impl Adapter {
-    fn run(&self, kind: &'static str, run: AgentRun) -> LocalBoxFuture<'_, Result<String, Failure>> {
+    fn run(
+        &self,
+        kind: &'static str,
+        run: AgentRun,
+    ) -> LocalBoxFuture<'_, Result<String, Failure>> {
         let folders = [
             run.cwd == "/tmp/kangentic-ask-home",
             run.run_directory == "/tmp/kangentic-answer-1",
@@ -174,7 +179,8 @@ impl AnswerAgent for Adapter {
         override_path: Option<&'a str>,
     ) -> LocalBoxFuture<'a, Result<AgentInfo, Failure>> {
         Box::pin(async move {
-            self.bench.log(json!(["detect", self.fake.name, override_path]));
+            self.bench
+                .log(json!(["detect", self.fake.name, override_path]));
             let path = next_of(&self.detect);
             match path.as_deref() {
                 Some("fails") => return Err("spawn EACCES".into()),
@@ -194,7 +200,8 @@ impl AnswerAgent for Adapter {
         cli_path: &'a str,
     ) -> LocalBoxFuture<'a, Result<Option<AgentCapabilities>, Failure>> {
         Box::pin(async move {
-            self.bench.log(json!(["discover", self.fake.name, cli_path]));
+            self.bench
+                .log(json!(["discover", self.fake.name, cli_path]));
             let found = next_of(&self.discover);
             if found == "fails" {
                 return Err("It does not say.".into());
@@ -228,15 +235,19 @@ impl BackgroundAccounts for FakeApp {
     ) -> LocalBoxFuture<'a, Option<BackgroundRunAccount>> {
         Box::pin(async move {
             self.bench.log(json!(["account", agent, cli_path]));
-            self.world.account.clone().map(|account| BackgroundRunAccount {
-                id: account.id,
-                env: account.env,
-            })
+            self.world
+                .account
+                .clone()
+                .map(|account| BackgroundRunAccount {
+                    id: account.id,
+                    env: account.env,
+                })
         })
     }
 
     fn check_plan_after_failed_run(&self, account_id: &str) {
-        self.bench.log(json!(["check-plan", account_id, "failed-run"]));
+        self.bench
+            .log(json!(["check-plan", account_id, "failed-run"]));
     }
 }
 
@@ -286,7 +297,8 @@ pub(super) fn app(bench: &Rc<Bench>, world: World) -> TestApp {
     let held = Rc::<RefCell<Vec<Held>>>::default();
     let adapters = world.agents.iter().map(|fake| {
         let capabilities = fake.capabilities.as_ref().map(|changes| {
-            let mut all = json!({ "streaming": false, "search": false, "model": false, "effort": false });
+            let mut all =
+                json!({ "streaming": false, "search": false, "model": false, "effort": false });
             all.as_object_mut()
                 .unwrap()
                 .extend(changes.as_object().unwrap().clone());
@@ -311,7 +323,12 @@ pub(super) fn app(bench: &Rc<Bench>, world: World) -> TestApp {
         bench: bench.clone(),
         world,
     });
-    let calls = BackgroundCalls::new(fake.clone(), bench.clone(), bench.clone(), bench.timers.clone());
+    let calls = BackgroundCalls::new(
+        fake.clone(),
+        bench.clone(),
+        bench.clone(),
+        bench.timers.clone(),
+    );
     let agent = Rc::new(AutomationAgent::new(agents, fake.clone(), fake, calls));
     TestApp {
         checks: ConditionChecks::new(agent.clone()),
@@ -345,7 +362,8 @@ impl TestApp {
     }
 
     fn call(&self, method: &str, values: &Values<'_>) -> Answer {
-        let (agent, checks, config) = (self.agent.clone(), self.checks.clone(), self.config.clone());
+        let (agent, checks, config) =
+            (self.agent.clone(), self.checks.clone(), self.config.clone());
         match method {
             "resolve" => {
                 let job = match values.text(0).as_str() {
@@ -364,7 +382,9 @@ impl TestApp {
                             "account": agent.account.map(|account| json!({ "id": account.id, "env": account.env })),
                             "display": agent.adapter.display_name(),
                         }),
-                        Err(gap) => json!({ "ok": false, "reason": gap.reason, "cause": gap.cause }),
+                        Err(gap) => {
+                            json!({ "ok": false, "reason": gap.reason, "cause": gap.cause })
+                        }
                     })
                 })
             }
@@ -390,7 +410,9 @@ impl TestApp {
                 let limits: Option<Limits> = values.get(1);
                 let limits = limits.unwrap_or_default();
                 let limits = ConditionCheckLimits {
-                    signal: limits.signal.map(|name| self.signal(&name).signal().clone()),
+                    signal: limits
+                        .signal
+                        .map(|name| self.signal(&name).signal().clone()),
                     timeout_ms: limits.timeout_ms,
                 };
                 let changes: Value = values.get(2);
@@ -476,6 +498,11 @@ fn a_reply_that_leaves_some_out_is_logged_the_same() {
         let positions: Vec<usize> = case.argument(0);
         let (call_id, reply, consequence): (String, String, String) =
             (case.argument(1), case.argument(2), case.argument(3));
-        case.assert_returns(&unanswered_warning(&positions, &call_id, &reply, &consequence));
+        case.assert_returns(&unanswered_warning(
+            &positions,
+            &call_id,
+            &reply,
+            &consequence,
+        ));
     }
 }

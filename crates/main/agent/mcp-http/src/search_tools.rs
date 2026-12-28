@@ -13,7 +13,8 @@ use kangentic_retrieval_index::fusion::MatchKind;
 use kangentic_retrieval_index::memory_search::{ProjectRef, TranscriptSearchHit};
 use kangentic_retrieval_index::query_text::{TASK_TEXT_CHARS, related_query_texts};
 use kangentic_retrieval_index::retrieval_queries::{
-    ConversationSearchRequest, INDEX_RESTARTING, RankRelatedWorkRequest, RankedRelatedWork, RetrievalQueries,
+    ConversationSearchRequest, INDEX_RESTARTING, RankRelatedWorkRequest, RankedRelatedWork,
+    RetrievalQueries,
 };
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_content::board::ticket_query::parse_ticket_query;
@@ -99,7 +100,8 @@ pub fn search_argument_refusal(input: &SearchArguments) -> Option<&'static str> 
     if filled(input.query.as_deref()).is_none() && related_to_task.is_none() {
         return Some(SEARCH_NEEDS_QUERY);
     }
-    let all_projects = input.scope == Some(SearchScope::All) && filled(input.project.as_deref()).is_none();
+    let all_projects =
+        input.scope == Some(SearchScope::All) && filled(input.project.as_deref()).is_none();
     let has_task_id = filled(input.task_id.as_deref()).is_some();
     if related_to_task.is_some() {
         if has_task_id {
@@ -308,7 +310,10 @@ impl Ranking<'_> {
         }
         if self.answer_caller.is_some() {
             let query = format!("related to {label}");
-            return Ok(ToolResult::text(format_related_tasks(&query, &ranked.related)));
+            return Ok(ToolResult::text(format_related_tasks(
+                &query,
+                &ranked.related,
+            )));
         }
         let header = format!(
             "{} task(s) most related to {label}, strongest first (the task itself left out).",
@@ -477,7 +482,10 @@ impl SearchTools {
         // A bug of the original's, kept: with `scope: "all"` and `project` naming the caller's own project, the
         // searches that rank tasks take the first project of the list, whichever that is.
         let Some(first) = to_scan.first().cloned() else {
-            let names: Vec<_> = all_projects.iter().map(|project| project.name.as_str()).collect();
+            let names: Vec<_> = all_projects
+                .iter()
+                .map(|project| project.name.as_str())
+                .collect();
             return Ok(ToolResult::error(match asked_across {
                 Some(_) => format!(
                     "This question is asked across {}. Search only those.",

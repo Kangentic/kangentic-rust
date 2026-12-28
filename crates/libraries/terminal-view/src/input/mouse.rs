@@ -123,8 +123,8 @@ pub enum Encoded {
 fn encode(report: &Report, encoding: MouseEncoding) -> Option<Encoded> {
     let place = match encoding {
         MouseEncoding::Default => {
-            let bytes =
-                [code(report, false), report.column, report.row].map(|value| u8::try_from(value + 32));
+            let bytes = [code(report, false), report.column, report.row]
+                .map(|value| u8::try_from(value + 32));
             let [Ok(button), Ok(column), Ok(row)] = bytes else {
                 // It cannot name a place past 223, so nothing is sent.
                 return None;
@@ -230,7 +230,11 @@ impl WheelLines {
         if wheel.unit != WheelUnit::Pixels {
             return true;
         }
-        let speed = if held.alt || held.ctrl { FAST_SCROLL } else { 1.0 };
+        let speed = if held.alt || held.ctrl {
+            FAST_SCROLL
+        } else {
+            1.0
+        };
         let mut lines = wheel.delta * speed / line_height;
         if wheel.delta.abs() < TRACKPAD_PIXELS {
             lines *= TRACKPAD_SHARE;

@@ -42,7 +42,9 @@ pub struct ListenerConnection<'a> {
 #[must_use]
 pub fn address_from_v6(bytes: [u8; 16]) -> IpAddr {
     let address = Ipv6Addr::from(bytes);
-    address.to_ipv4_mapped().map_or(IpAddr::V6(address), IpAddr::V4)
+    address
+        .to_ipv4_mapped()
+        .map_or(IpAddr::V6(address), IpAddr::V4)
 }
 
 /// Which of `listener_pids` hold a listening socket, connected to or not.
@@ -65,11 +67,21 @@ pub fn connections_to_listeners<'a>(
 ) -> Vec<ListenerConnection<'a>> {
     let mut listeners_by_port: IndexMap<u16, IndexSet<u32>> = IndexMap::new();
     for row in rows.iter().filter(|row| row.state == SocketState::Listen) {
-        for pid in row.owner_pids.iter().filter(|pid| listener_pids.contains(pid)) {
-            listeners_by_port.entry(row.local_port).or_default().insert(*pid);
+        for pid in row
+            .owner_pids
+            .iter()
+            .filter(|pid| listener_pids.contains(pid))
+        {
+            listeners_by_port
+                .entry(row.local_port)
+                .or_default()
+                .insert(*pid);
         }
     }
-    let established = || rows.iter().filter(|row| row.state == SocketState::Established);
+    let established = || {
+        rows.iter()
+            .filter(|row| row.state == SocketState::Established)
+    };
     let by_ends: HashMap<_, &SocketRow> = established()
         .map(|row| {
             (
@@ -119,7 +131,8 @@ pub fn pair_local_connections(
     for connection in connections_to_listeners(rows, listener_pids) {
         let clients = connection.peer.map_or(&[][..], |peer| &peer.owner_pids);
         for &client_pid in clients {
-            if !client_pids.contains(&client_pid) || connection.listener_side.contains(&client_pid) {
+            if !client_pids.contains(&client_pid) || connection.listener_side.contains(&client_pid)
+            {
                 continue;
             }
             for &listener_pid in &connection.listener_side {

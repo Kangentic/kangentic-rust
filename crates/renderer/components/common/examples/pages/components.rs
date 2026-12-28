@@ -9,8 +9,8 @@ use futures_util::FutureExt;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    AgentSummarizeResult, AppConfigBacklogPriority, Is, IssueTracker, Number, OrUnknown, PRMergeReadiness,
-    PRState, SshConfigHost, SwimlaneRole, TaskIssueLink,
+    AgentSummarizeResult, AppConfigBacklogPriority, Is, IssueTracker, Number, OrUnknown,
+    PRMergeReadiness, PRState, SshConfigHost, SwimlaneRole, TaskIssueLink,
 };
 use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::backlog::priority_badge::{PriorityBadge, PriorityBadgeVariant};
@@ -21,19 +21,27 @@ use kangentic_ui_common::button_group::{ButtonGroup, ButtonGroupOption, ButtonGr
 use kangentic_ui_common::centered_spinner::CenteredSpinner;
 use kangentic_ui_common::choice_card::ChoiceCard;
 use kangentic_ui_common::column_picker::{ColumnPicker, ColumnPickerChoice, LeadingOption};
-use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant};
+use kangentic_ui_common::count_badge::{
+    CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant,
+};
 use kangentic_ui_common::data_table::{
     ColumnAlign, DataTable, DataTableColumn, DataTableColumnGroup, SortValue, TableFn,
 };
 use kangentic_ui_common::description_editor::DescriptionEditor;
-use kangentic_ui_common::dialogs::attachment_chip_strip::{AttachmentChipItem, AttachmentChipStrip};
+use kangentic_ui_common::dialogs::attachment_chip_strip::{
+    AttachmentChipItem, AttachmentChipStrip,
+};
 use kangentic_ui_common::dialogs::base_dialog::{
     BaseDialog, DialogFooterActions as PlainFooterActions, DialogSaveAction,
 };
-use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant, SecondaryAction};
+use kangentic_ui_common::dialogs::confirm_dialog::{
+    ConfirmDialog, ConfirmVariant, SecondaryAction,
+};
 use kangentic_ui_common::dialogs::dialog_footer_actions::DialogFooterActions;
 use kangentic_ui_common::dialogs::dialog_maximize::MaximizeToggleButton;
-use kangentic_ui_common::dialogs::image_compress::{compress_clipboard_image, encode_image_file_as_png};
+use kangentic_ui_common::dialogs::image_compress::{
+    compress_clipboard_image, encode_image_file_as_png,
+};
 use kangentic_ui_common::dialogs::maximize_on_double_click::MaximizeOnDoubleClick;
 use kangentic_ui_common::dialogs::priority_labels_row::PriorityLabelsRow;
 use kangentic_ui_common::disclosure_section::DisclosureSection;
@@ -47,7 +55,9 @@ use kangentic_ui_common::icon_badge::{IconBadge, IconBadgeKind, IconBadgePlaceme
 use kangentic_ui_common::icon_slot::IconSlot;
 use kangentic_ui_common::isolated_badge::{IsolatedBadge, IsolatedIcon};
 use kangentic_ui_common::issue_links::issue_chip::{IssueChip, IssueChipVariant};
-use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuCheckItem, KebabMenuDivider, KebabMenuItem};
+use kangentic_ui_common::kebab_menu::{
+    KebabMenu, KebabMenuCheckItem, KebabMenuDivider, KebabMenuItem,
+};
 use kangentic_ui_common::label_input::LabelInput;
 use kangentic_ui_common::launch_overlay::LaunchOverlay;
 use kangentic_ui_common::markdown_renderer::{
@@ -55,7 +65,9 @@ use kangentic_ui_common::markdown_renderer::{
 };
 use kangentic_ui_common::marks::ACTIVITY_MARK_NAMES;
 use kangentic_ui_common::messages::{OpenExternal, SetFocused, Summarize, TrackRendererError};
-use kangentic_ui_common::multi_select_dropdown::{MultiSelectAlign, MultiSelectDropdown, MultiSelectOption};
+use kangentic_ui_common::multi_select_dropdown::{
+    MultiSelectAlign, MultiSelectDropdown, MultiSelectOption,
+};
 use kangentic_ui_common::name_from_prompt_button::NameFromPromptButton;
 use kangentic_ui_common::number_stepper::NumberStepper;
 use kangentic_ui_common::optional_tag::OptionalTag;
@@ -228,7 +240,10 @@ fn Document() -> Element {
         },
         is_file_listed: use_callback(|path: String| path == "docs/menu.md"),
         open_file: use_callback(move |(path, anchor): (String, Option<String>)| {
-            said.set(format!("open {path} {}", anchor.as_deref().unwrap_or("null")));
+            said.set(format!(
+                "open {path} {}",
+                anchor.as_deref().unwrap_or("null")
+            ));
         }),
         scroll_to_anchor: use_callback(move |anchor: String| said.set(format!("scroll {anchor}"))),
         load_image: use_callback(|path: String| -> Answer {
@@ -647,15 +662,16 @@ fn shortcut_variables() -> Vec<TemplateVariable> {
 }
 
 fn columns() -> Vec<ColumnPickerChoice> {
-    let column = |value: &str, name: &str, color: &str, icon: Option<&str>, role| ColumnPickerChoice {
-        value: value.to_owned(),
-        name: name.to_owned(),
-        color: Some(color.to_owned()),
-        icon: ColumnIcon {
-            icon: icon.map(str::to_owned),
-            role,
-        },
-    };
+    let column =
+        |value: &str, name: &str, color: &str, icon: Option<&str>, role| ColumnPickerChoice {
+            value: value.to_owned(),
+            name: name.to_owned(),
+            color: Some(color.to_owned()),
+            icon: ColumnIcon {
+                icon: icon.map(str::to_owned),
+                role,
+            },
+        };
     vec![
         column(
             "todo",
@@ -1055,7 +1071,11 @@ fn SortableTable() -> Element {
     let mut said = use_signal(String::new);
     let columns = use_signal(person_columns);
     let row_key = use_hook(|| TableFn::new(|person: &Person| person.id.clone()));
-    let items: Vec<DragId> = rows.read().iter().map(|row| row.id.as_str().into()).collect();
+    let items: Vec<DragId> = rows
+        .read()
+        .iter()
+        .map(|row| row.id.as_str().into())
+        .collect();
     let drop = move |event: DragEvent| {
         let place = |id: &DragId| rows.peek().iter().position(|row| *row.id == **id);
         let over = event.over.and_then(|over| place(&over.id));
@@ -1160,16 +1180,22 @@ fn Dialogs() -> Element {
     let mut is_broken = use_signal(|| false);
     let mut saves = use_signal(|| 0);
     let mut attachments = use_signal(|| {
-        let file =
-            |id: &str, filename: &str, media_type: &str, preview_url: Option<&str>| AttachmentChipItem {
+        let file = |id: &str, filename: &str, media_type: &str, preview_url: Option<&str>| {
+            AttachmentChipItem {
                 id: id.to_owned(),
                 filename: filename.to_owned(),
                 media_type: media_type.to_owned(),
                 preview_url: preview_url.map(str::to_owned),
-            };
+            }
+        };
         vec![
             file("one", "picture.png", "image/png", Some(PIXEL)),
-            file("two", "a rather long name of a file.pdf", "application/pdf", None),
+            file(
+                "two",
+                "a rather long name of a file.pdf",
+                "application/pdf",
+                None,
+            ),
         ]
     });
     let mut end = move |what: &str| {

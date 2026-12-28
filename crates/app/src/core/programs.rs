@@ -31,8 +31,8 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError, SignalTarget,
-    SpawnOptions,
+    Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError,
+    SignalTarget, SpawnOptions,
 };
 use kangentic_git_worktrees::sparse_exclusion::WORKTREE_SPARSE_PATTERNS;
 use kangentic_run_guard::{RunGuard, RunRefused};
@@ -58,7 +58,13 @@ const OWN_VARIABLES: [&str; 4] = [
 const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
 
 /// The options that name a program to start, or a setting that can.
-const PROGRAM_OPTIONS: [&str; 5] = ["upload-pack", "receive-pack", "exec", "exec-path", "config-env"];
+const PROGRAM_OPTIONS: [&str; 5] = [
+    "upload-pack",
+    "receive-pack",
+    "exec",
+    "exec-path",
+    "config-env",
+];
 
 /// The options before the command that point Git at another repository than the one of its folder, or whose value is the
 /// next argument. The previews name the folder by `-C`, which is taken for it when it comes first.
@@ -199,20 +205,29 @@ impl OnlyGit {
         } else {
             "git:http:https:ssh"
         };
-        options.env.insert(PROTOCOLS.to_owned(), protocols.to_owned());
+        options
+            .env
+            .insert(PROTOCOLS.to_owned(), protocols.to_owned());
         Ok(options)
     }
 
     /// Where the worktree of this preview is copied to, when that is what is asked for.
-    fn copy_of_the_previewed<'a>(&self, options: &SpawnOptions, args: &'a [String]) -> Option<&'a str> {
+    fn copy_of_the_previewed<'a>(
+        &self,
+        options: &SpawnOptions,
+        args: &'a [String],
+    ) -> Option<&'a str> {
         let previewed = self.previewed.as_ref()?;
         let [clone, no_checkout, local, from, to] = args else {
             return None;
         };
-        let is_copy =
-            [clone, no_checkout, local] == ["clone", "--no-checkout", "--local"] && from == previewed;
+        let is_copy = [clone, no_checkout, local] == ["clone", "--no-checkout", "--local"]
+            && from == previewed;
         // Both folders are named in full, so Git writes nothing in the one that it starts in.
-        let is_there = options.cwd.as_ref().is_none_or(|folder| folder == previewed);
+        let is_there = options
+            .cwd
+            .as_ref()
+            .is_none_or(|folder| folder == previewed);
         (is_copy && is_there).then_some(to)
     }
 
@@ -336,7 +351,10 @@ impl OnlyGit {
                 }
                 Err(_) => continue,
             };
-            let repository = self.guard.check_project(&repository).map_err(|_| outside())?;
+            let repository = self
+                .guard
+                .check_project(&repository)
+                .map_err(|_| outside())?;
             let common = fs::read_to_string(repository.join("commondir")).ok();
             let common = common.map(|common| climbed(&repository.join(common.trim())));
             let common = common.map(|common| self.guard.check_project(&common));
@@ -349,7 +367,8 @@ impl OnlyGit {
                         return Err(Refused::WorkTree(above.to_path_buf()));
                     }
                     has_local_remote |= !config.local_remotes.is_empty();
-                    are_all_inside &= !config.hides_remotes && self.are_inside(above, &config.local_remotes);
+                    are_all_inside &=
+                        !config.hides_remotes && self.are_inside(above, &config.local_remotes);
                 }
             }
         }
@@ -703,7 +722,10 @@ mod tests {
         let mut bench = bench();
         let text = |path: &Path| path.display().to_string();
         let worktree = text(&bench.folder.path().join("real"));
-        let (copy, other) = (text(&bench.project), text(&bench.folder.path().join("other")));
+        let (copy, other) = (
+            text(&bench.project),
+            text(&bench.folder.path().join("other")),
+        );
         let clone = |from: &str, to: &str| {
             let args = ["clone", "--no-checkout", "--local", from, to];
             args.map(str::to_owned)
@@ -761,7 +783,11 @@ mod tests {
         let marker = bench.project.join(".git");
         let real = bench.folder.path().join("real");
         fs::create_dir_all(real.join("worktrees")).unwrap();
-        fs::write(&marker, format!("gitdir: {}\n", real.join("worktrees").display())).unwrap();
+        fs::write(
+            &marker,
+            format!("gitdir: {}\n", real.join("worktrees").display()),
+        )
+        .unwrap();
         assert!(!bench.runs("git", project, &["status"]));
 
         let own = bench.project.with_file_name("own");
@@ -780,11 +806,15 @@ mod tests {
             cwd: Some(bench.project.display().to_string()),
             ..SpawnOptions::default()
         };
-        options.env.insert("GIT_DIR".to_owned(), "elsewhere".to_owned());
+        options
+            .env
+            .insert("GIT_DIR".to_owned(), "elsewhere".to_owned());
         options
             .env
             .insert(CEILING.to_owned(), bench.project.display().to_string());
-        bench.programs.spawn("git", &["status".to_owned()], &options);
+        bench
+            .programs
+            .spawn("git", &["status".to_owned()], &options);
         let (_, started) = lock(&bench.started.asked).pop().unwrap();
         assert!(!started.env.contains_key("GIT_DIR"));
         let ceilings: Vec<PathBuf> = env::split_paths(&started.env[CEILING]).collect();
@@ -803,7 +833,13 @@ mod tests {
             &["ls-files", "--exclude-standard"],
             &["config", "--get", "checkout.workers"],
             &["rev-parse", "--git-dir"],
-            &["sparse-checkout", "set", "--no-cone", "/*", "!/.claude/commands/"],
+            &[
+                "sparse-checkout",
+                "set",
+                "--no-cone",
+                "/*",
+                "!/.claude/commands/",
+            ],
             &["fetch", "--no-auto-gc", "origin", "main"],
         ] {
             assert!(bench.runs("git", project, args), "{args:?}");
@@ -815,7 +851,13 @@ mod tests {
             &["push", "origin", "--exec=calc"],
             &["--exec-path=calc", "status"],
             &["-c", "core.sshCommand=calc", "fetch"],
-            &["-c", "core.quotepath=false", "-c", "alias.status=!calc", "status"],
+            &[
+                "-c",
+                "core.quotepath=false",
+                "-c",
+                "alias.status=!calc",
+                "status",
+            ],
             &["--config-env=core.pager=HOME", "log"],
             &["-C", "src", "-c", "core.pager=calc", "log"],
             &["--git-dir", ".git", "-c", "core.pager=calc", "log"],
@@ -849,7 +891,10 @@ mod tests {
         let rooted = format!("/{}", rooted.display());
         let address = format!("file:///{}", real.display());
         for named in ["away", "away/secret", rooted.as_str(), address.as_str()] {
-            assert!(!bench.runs("git", project, &["add", "--", named]), "{named}");
+            assert!(
+                !bench.runs("git", project, &["add", "--", named]),
+                "{named}"
+            );
         }
         let option = "--output=away/secret";
         assert!(!bench.runs("git", project, &["diff", option]));
@@ -878,7 +923,12 @@ mod tests {
         let git = bench.project.join(".git");
         fs::create_dir_all(&git).unwrap();
         let says = |text: &str| fs::write(git.join("config"), text).unwrap();
-        let has_file = || protocols(&bench).unwrap().split(':').any(|kind| kind == "file");
+        let has_file = || {
+            protocols(&bench)
+                .unwrap()
+                .split(':')
+                .any(|kind| kind == "file")
+        };
         assert!(!has_file());
         says("[remote \"origin\"]\n\turl = https://example.com/a.git\n");
         assert!(!has_file());
@@ -947,7 +997,9 @@ mod tests {
         ] {
             options.env.insert(name.to_owned(), "0".to_owned());
         }
-        bench.programs.spawn("git", &["status".to_owned()], &options);
+        bench
+            .programs
+            .spawn("git", &["status".to_owned()], &options);
         let (_, started) = lock(&bench.started.asked).pop().unwrap();
         let names = started.env.keys().map(String::as_str);
         let mut names: Vec<&str> = names
@@ -971,9 +1023,18 @@ mod tests {
         assert_eq!(child.handle.pid(), None);
         assert!(child.handle.kill(Signal::Kill));
         assert!(!child.handle.kill(Signal::Kill));
-        assert!(matches!(child.events.recv().await, Some(ChildEvent::Exit(_))));
-        assert!(matches!(child.events.recv().await, Some(ChildEvent::Close(_))));
-        assert_eq!(child.handle.exit_status().signal.as_deref(), Some("SIGTERM"));
+        assert!(matches!(
+            child.events.recv().await,
+            Some(ChildEvent::Exit(_))
+        ));
+        assert!(matches!(
+            child.events.recv().await,
+            Some(ChildEvent::Close(_))
+        ));
+        assert_eq!(
+            child.handle.exit_status().signal.as_deref(),
+            Some("SIGTERM")
+        );
 
         let target = SignalTarget::Process(4);
         assert!(bench.programs.signal(target, Some(Signal::Kill)).is_err());

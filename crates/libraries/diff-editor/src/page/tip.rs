@@ -221,7 +221,11 @@ impl State {
         Ok(())
     }
 
-    fn listen_for_tip_end(&self, target: &Element, hover: &HtmlElement) -> Result<Vec<Listener>, Error> {
+    fn listen_for_tip_end(
+        &self,
+        target: &Element,
+        hover: &HtmlElement,
+    ) -> Result<Vec<Listener>, Error> {
         let end = || {
             let itself = Weak::clone(&self.itself);
             move || {
@@ -235,16 +239,25 @@ impl State {
         let hover = hover.clone();
         let (page, window) = (document()?, window()?);
         Ok(vec![
-            Listener::new(&page, "mousedown", Order::Usual, move |event: &MouseEvent| {
-                let target = event
-                    .target()
-                    .and_then(|target| target.dyn_into::<Element>().ok());
-                if !hover.contains(target.as_deref()) {
-                    pressed();
-                }
+            Listener::new(
+                &page,
+                "mousedown",
+                Order::Usual,
+                move |event: &MouseEvent| {
+                    let target = event
+                        .target()
+                        .and_then(|target| target.dyn_into::<Element>().ok());
+                    if !hover.contains(target.as_deref()) {
+                        pressed();
+                    }
+                },
+            )?,
+            Listener::new(target, "click", Order::Usual, move |_: &MouseEvent| {
+                clicked()
             })?,
-            Listener::new(target, "click", Order::Usual, move |_: &MouseEvent| clicked())?,
-            Listener::new(&window, "blur", Order::Usual, move |_: &web_sys::Event| left())?,
+            Listener::new(&window, "blur", Order::Usual, move |_: &web_sys::Event| {
+                left()
+            })?,
         ])
     }
 }

@@ -90,7 +90,11 @@ impl Elements {
         }
         text_box.set_tab_index(0);
         let composition = element(document, "div", "composition-view")?;
-        let bar = element(document, "div", "xterm-invisible xterm-scrollbar xterm-vertical")?;
+        let bar = element(
+            document,
+            "div",
+            "xterm-invisible xterm-scrollbar xterm-vertical",
+        )?;
         bar.set_attribute("role", "presentation")?;
         bar.set_attribute("aria-hidden", "true")?;
         let slider = element(document, "div", "xterm-slider")?;

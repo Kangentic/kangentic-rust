@@ -101,7 +101,8 @@ impl<'a> HandoffRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn get_by_from_session(&self, session_id: &str) -> Result<Option<HandoffRecord>> {
-        let sql = "SELECT * FROM handoffs WHERE from_session_id = ? ORDER BY created_at DESC LIMIT 1";
+        let sql =
+            "SELECT * FROM handoffs WHERE from_session_id = ? ORDER BY created_at DESC LIMIT 1";
         Ok(first(self.connection, sql, [session_id], read)?)
     }
 

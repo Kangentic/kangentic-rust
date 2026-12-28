@@ -69,7 +69,10 @@ pub fn list_in_wslenv(
         .map(str::to_owned)
         .collect();
     for name in names {
-        if !entries.iter().any(|entry| entry.split('/').next() == Some(name)) {
+        if !entries
+            .iter()
+            .any(|entry| entry.split('/').next() == Some(name))
+        {
             entries.push(format!("{name}/{flags}"));
         }
     }

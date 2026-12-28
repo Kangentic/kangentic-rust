@@ -44,7 +44,11 @@ impl<'a> From<&'a ResolvedTaskTranscript> for Conversation<'a> {
 impl Conversation<'_> {
     /// Whether its entries keep their ids. The ones put together from the search index do not.
     fn keeps_its_ids(&self) -> bool {
-        !self.degraded && matches!(self.source, TranscriptSource::Live | TranscriptSource::Archive)
+        !self.degraded
+            && matches!(
+                self.source,
+                TranscriptSource::Live | TranscriptSource::Archive
+            )
     }
 }
 
@@ -98,7 +102,11 @@ impl TranscriptSync {
             return;
         }
         self.last_revision = Some(conversation.revision);
-        self.sent = conversation.entries.iter().map(|entry| mapped(entry).1).collect();
+        self.sent = conversation
+            .entries
+            .iter()
+            .map(|entry| mapped(entry).1)
+            .collect();
     }
 
     /// What the phone has to be sent now. A `Reset` when its copy cannot be put right by adding to it.
@@ -112,7 +120,8 @@ impl TranscriptSync {
         let total_entries = count(entries.len());
         let kept_its_ids = conversation.keeps_its_ids()
             && entries.len() >= self.sent.len()
-            && (self.sent.iter().zip(entries)).all(|(sent, entry)| uuid(&sent.source) == uuid(entry));
+            && (self.sent.iter().zip(entries))
+                .all(|(sent, entry)| uuid(&sent.source) == uuid(entry));
         if !kept_its_ids {
             self.sent = entries.iter().map(|entry| mapped(entry).1).collect();
             return vec![TranscriptEventPayload::Reset {

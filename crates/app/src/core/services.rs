@@ -96,7 +96,10 @@ impl AfterTheBoard {
         let can_be_used = Arc::new(Notify::new());
         let told = Arc::clone(&can_be_used);
         let waiting = tokio::spawn(async move {
-            if tokio::time::timeout(PATIENCE, told.notified()).await.is_err() {
+            if tokio::time::timeout(PATIENCE, told.notified())
+                .await
+                .is_err()
+            {
                 tracing::error!(
                     "[start] no window has said that its board can be used, so the services start now"
                 );
@@ -147,7 +150,10 @@ mod tests {
     fn desk() -> (DeskThread, tempfile::TempDir) {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
-        (DeskThread::start(&guard, Handle::current()).unwrap(), folder)
+        (
+            DeskThread::start(&guard, Handle::current()).unwrap(),
+            folder,
+        )
     }
 
     async fn let_others_run() {
@@ -157,7 +163,8 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_service_starts_when_the_board_can_be_used_and_the_login_shell_has_answered_and_only_once() {
+    async fn a_service_starts_when_the_board_can_be_used_and_the_login_shell_has_answered_and_only_once()
+     {
         static STARTED: AtomicU32 = AtomicU32::new(0);
         const COUNTS: &[Service] = &[Service {
             name: "counts",
@@ -208,7 +215,10 @@ mod tests {
     /// The code of a file without its tests.
     fn code_of(file: &Path) -> String {
         let text = fs::read_to_string(file).unwrap().replace("\r\n", "\n");
-        text.split("#[cfg(test)]\nmod tests {").next().unwrap().to_owned()
+        text.split("#[cfg(test)]\nmod tests {")
+            .next()
+            .unwrap()
+            .to_owned()
     }
 
     /// What only the page has. Its questions wait in `first_link.rs`.
@@ -272,14 +282,22 @@ mod tests {
         let mut found = Vec::new();
         count_starts(folder.path(), "", &mut found);
         found.sort();
-        let names = ["core/agents/git.rs", "core/agents/local.rs", "core/agents/mod.rs"];
+        let names = [
+            "core/agents/git.rs",
+            "core/agents/local.rs",
+            "core/agents/mod.rs",
+        ];
         assert_eq!(found, names.map(|name| (name.to_owned(), 1)));
     }
 
     #[test]
     fn nothing_else_starts_work_of_its_own() {
         let mut found = Vec::new();
-        count_starts(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "", &mut found);
+        count_starts(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            "",
+            &mut found,
+        );
         found.sort();
         let allowed: Vec<(String, usize)> = OWN_WORK
             .iter()

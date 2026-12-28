@@ -10,7 +10,9 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::files::is_not_found;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointReporter, is_defect_or_environment_failure};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointReporter, is_defect_or_environment_failure,
+};
 use kangentic_shared_types::{Activity, SessionEvent, SessionUsagePatch, StoredCliTarget};
 use serde::Deserialize;
 
@@ -55,7 +57,10 @@ pub type HistoryParser = Box<dyn FnMut(&str, HistoryRead) -> Result<HistoryReadi
 pub trait SessionHistoryHook {
     /// Looks for the file, for as long as the adapter sees fit. `None` when there is none. A path it gives is
     /// one of a file that is there.
-    fn locate(&self, lookup: HistoryLookup) -> LocalBoxFuture<'static, Result<Option<String>, Caught>>;
+    fn locate(
+        &self,
+        lookup: HistoryLookup,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>>;
 
     /// A parser for one file: `createParse`, or `parse` of an adapter that needs no memory.
     fn parser(&self, reports_background_commands: bool) -> HistoryParser;
@@ -186,7 +191,9 @@ impl SessionHistoryReader {
         });
     }
 
-    fn locate(options: &SessionHistoryAttach) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
+    fn locate(
+        options: &SessionHistoryAttach,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
         options.hook.locate(HistoryLookup {
             agent_session_id: options.agent_session_id.clone(),
             cwd: options.cwd.clone(),
@@ -366,7 +373,10 @@ impl SessionHistoryReader {
     }
 
     /// What is new in the file, or `None` when nothing is.
-    async fn read_change(&self, attached: &Rc<Attached>) -> std::io::Result<Option<(Vec<u8>, HistoryRead)>> {
+    async fn read_change(
+        &self,
+        attached: &Rc<Attached>,
+    ) -> std::io::Result<Option<(Vec<u8>, HistoryRead)>> {
         let path = attached.file_path.clone();
         if attached.is_full_rewrite {
             let contents = self.main.with_files(move |files| files.read(&path)).await?;

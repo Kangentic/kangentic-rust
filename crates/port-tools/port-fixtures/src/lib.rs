@@ -18,7 +18,10 @@
 //! it. Read the exact form with [`Case::raw_argument`].
 //!
 //! A dev-dependency only: everything here panics on a mismatch, which is how a test fails.
-#![expect(clippy::panic, reason = "a test helper reports a mismatch by panicking")]
+#![expect(
+    clippy::panic,
+    reason = "a test helper reports a mismatch by panicking"
+)]
 
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -57,7 +60,8 @@ pub fn load(crate_dir: &str, fixture: &str) -> Vec<Case> {
     let file = Path::new(crate_dir)
         .join("fixtures")
         .join(format!("{fixture}.json"));
-    let text = fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+    let text =
+        fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
     parse(&text, fixture).unwrap_or_else(|problem| panic!("{}: {problem}", file.display()))
 }
 
@@ -78,10 +82,17 @@ fn parse(text: &str, fixture: &str) -> Result<Vec<Case>, String> {
                 .get("input")
                 .and_then(Value::as_array)
                 .ok_or(format!("case {index} has no input"))?;
-            let outcome = match (case.get("output"), case.get("threw").and_then(Value::as_str)) {
+            let outcome = match (
+                case.get("output"),
+                case.get("threw").and_then(Value::as_str),
+            ) {
                 (Some(output), None) => Outcome::Returned(output.clone()),
                 (None, Some(message)) => Outcome::Threw(message.to_owned()),
-                _ => return Err(format!("case {index} needs either an output or a thrown message")),
+                _ => {
+                    return Err(format!(
+                        "case {index} needs either an output or a thrown message"
+                    ));
+                }
             };
             Ok(Case {
                 label: format!("{fixture} case {index}"),
@@ -145,8 +156,9 @@ impl Case {
     /// # Panics
     /// When the values differ, or the original threw.
     pub fn assert_returns<T: Serialize>(&self, actual: &T) {
-        let actual = serde_json::to_value(actual)
-            .unwrap_or_else(|error| panic!("{}: the result does not serialize: {error}", self.label));
+        let actual = serde_json::to_value(actual).unwrap_or_else(|error| {
+            panic!("{}: the result does not serialize: {error}", self.label)
+        });
         match &self.outcome {
             Outcome::Threw(message) => {
                 panic!(
@@ -155,7 +167,9 @@ impl Case {
                 )
             }
             Outcome::Returned(recorded) => {
-                if let Some(difference) = first_difference(&plain(recorded.clone()), &actual, "result") {
+                if let Some(difference) =
+                    first_difference(&plain(recorded.clone()), &actual, "result")
+                {
                     panic!(
                         "{}: {difference}\n  input: {}",
                         self.label,
@@ -222,7 +236,9 @@ fn plain_tagged(tag: &str, value: Value) -> Value {
                 .collect();
             Value::String(String::from_utf16_lossy(&units))
         }
-        ("bigint", Value::String(digits)) => digits.parse::<i64>().map_or(Value::String(digits), Value::from),
+        ("bigint", Value::String(digits)) => digits
+            .parse::<i64>()
+            .map_or(Value::String(digits), Value::from),
         ("Map", Value::Array(pairs)) => {
             let pairs: Vec<Value> = pairs.into_iter().map(plain).collect();
             let members: Option<Map<String, Value>> = pairs
@@ -279,7 +295,9 @@ fn first_difference(recorded: &Value, actual: &Value, at: &str) -> Option<String
         }
         // JavaScript has one number type and writes 1.0 as 1, so whole numbers compare by value.
         (Value::Number(recorded_number), Value::Number(actual_number)) => {
-            if recorded_number == actual_number || recorded_number.as_f64() == actual_number.as_f64() {
+            if recorded_number == actual_number
+                || recorded_number.as_f64() == actual_number.as_f64()
+            {
                 None
             } else {
                 differs()
@@ -374,7 +392,8 @@ mod tests {
 
     #[test]
     fn hands_over_the_files_before_and_compares_them_after() {
-        let recorded = case(&json!({ "output": null, "files": { "/a": "1" }, "filesAfter": { "/b": "2" } }));
+        let recorded =
+            case(&json!({ "output": null, "files": { "/a": "1" }, "filesAfter": { "/b": "2" } }));
         assert_eq!(recorded.files()["/a"], "1");
         recorded.assert_files(&BTreeMap::from([("/b".to_owned(), "2".to_owned())]));
         let unchanged = recorded.files().clone();

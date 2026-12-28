@@ -2,7 +2,11 @@
 //!
 //! The page `walks` is what `scripts/port-walk.ts` plays on. `../original/` has the same of the original's windows.
 #![expect(clippy::unwrap_used, reason = "an example page fails by panicking")]
-#![allow(unused_imports, dead_code, reason = "the tests use the rest of these files")]
+#![allow(
+    unused_imports,
+    dead_code,
+    reason = "the tests use the rest of these files"
+)]
 
 #[path = "../../tests/task_window/changes.rs"]
 mod changes;
@@ -140,7 +144,14 @@ fn Tiled() -> Element {
 fn Conversation() -> Element {
     let app = use_example_app();
     use_hook(|| {
-        let windows = [saved("session", "conversation", "floating", 0.18, 0.15, 0.64)];
+        let windows = [saved(
+            "session",
+            "conversation",
+            "floating",
+            0.18,
+            0.15,
+            0.64,
+        )];
         restore(&app, &windows, &Value::Null, "session");
     });
     rsx! {

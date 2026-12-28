@@ -10,10 +10,13 @@ use jiff::Timestamp;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_browser_cdp::{
-    CommandError, CpuSpeedLimit, DevTools, EventListener, FrameOptions, FrameReply, Host, HostGapMark,
-    Machine, Page, PageDriver, Reply, ShotFile, ShotFiles, ShotFolder, Subscription, Surface, WindowState,
+    CommandError, CpuSpeedLimit, DevTools, EventListener, FrameOptions, FrameReply, Host,
+    HostGapMark, Machine, Page, PageDriver, Reply, ShotFile, ShotFiles, ShotFolder, Subscription,
+    Surface, WindowState,
 };
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
@@ -206,7 +209,9 @@ pub struct FakePage {
 }
 
 impl FakePage {
-    pub fn new(answer: impl Fn(&str, &Value) -> Result<Value, CommandError> + Send + Sync + 'static) -> Self {
+    pub fn new(
+        answer: impl Fn(&str, &Value) -> Result<Value, CommandError> + Send + Sync + 'static,
+    ) -> Self {
         Self {
             answer: Box::new(answer),
             commands: Mutex::default(),
@@ -225,7 +230,10 @@ impl DevTools for FakePage {
     fn send(&self, _: &str, method: &str, params: Option<Value>) -> Reply {
         let params = params.unwrap_or_default();
         let answer = (self.answer)(method, &params);
-        self.commands.lock().unwrap().push((method.to_owned(), params));
+        self.commands
+            .lock()
+            .unwrap()
+            .push((method.to_owned(), params));
         Box::pin(async { answer })
     }
 

@@ -55,7 +55,10 @@ fn unpack(packed: &[u8], length: usize) -> Unpacked {
     let bytes = decompress_to_vec_with_limit(packed, length).expect("the texts unpack");
     let text = String::from_utf8(bytes).expect("the texts are text");
     // Each row ends with a zero, which `row` leaves out.
-    let ends = text.match_indices('\0').map(|(end, _)| end as u32).collect();
+    let ends = text
+        .match_indices('\0')
+        .map(|(end, _)| end as u32)
+        .collect();
     Unpacked { text, ends }
 }
 
@@ -65,7 +68,9 @@ fn translated(locale: Locale, index: usize) -> &'static str {
         return MESSAGES.row(index);
     };
     let Unpacked { text, ends } = UNPACKED[locale as usize].get_or_init(|| unpack(packed, length));
-    let start = index.checked_sub(1).map_or(0, |before| ends[before] as usize + 1);
+    let start = index
+        .checked_sub(1)
+        .map_or(0, |before| ends[before] as usize + 1);
     &text[start..ends[index] as usize]
 }
 
@@ -183,7 +188,12 @@ impl Message {
         clippy::panic,
         reason = "only constants call it, so it panics in the compiler"
     )]
-    pub const fn must_find(english: &str, context: &str, unknown: &str, other_context: &str) -> Self {
+    pub const fn must_find(
+        english: &str,
+        context: &str,
+        unknown: &str,
+        other_context: &str,
+    ) -> Self {
         match (Self::find(english, context), Self::search(english, None)) {
             (Some(message), _) => message,
             (None, Some(_)) => panic!("{}", other_context),

@@ -129,15 +129,19 @@ impl TaskDeletion {
         let rows = repos.rows(&meant);
         let deleted = {
             let _lock = self.cleanup.locks.lock(task_id).await;
-            let task =
-                rows.read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(task_id))?;
+            let task = rows.read(|connection, stamps| {
+                TaskRepository::new(connection, stamps).get_by_id(task_id)
+            })?;
             if let (Some(task), Some(only_if)) = (&task, only_if)
                 && !only_if(task)
             {
                 return Ok(false);
             }
             if let Some(task) = &task {
-                repos.kept(&meant)?.attachments().delete_by_task_id(task_id)?;
+                repos
+                    .kept(&meant)?
+                    .attachments()
+                    .delete_by_task_id(task_id)?;
                 let project = ProjectOfTask {
                     id: project_id,
                     path: project_path,
@@ -160,7 +164,11 @@ impl TaskDeletion {
     }
 
     /// `TaskRepository.delete`
-    fn delete_task_row(&self, connection: &Connection, task_id: &str) -> Result<(), RepositoryError> {
+    fn delete_task_row(
+        &self,
+        connection: &Connection,
+        task_id: &str,
+    ) -> Result<(), RepositoryError> {
         let repos = &self.cleanup.repos;
         let (stamps, log) = (&*repos.stamps, &*repos.failure_log);
         self.global.lend(&mut |global| {
@@ -179,8 +187,12 @@ impl TaskRemovals for TaskDeletion {
         only_if: OnlyIf<'a>,
     ) -> LocalBoxFuture<'a, Result<bool, WorkflowError>> {
         Box::pin(async move {
-            let deleting =
-                self.delete_task_with_cleanup(Some(project_id), project_path, task_id, Some(only_if));
+            let deleting = self.delete_task_with_cleanup(
+                Some(project_id),
+                project_path,
+                task_id,
+                Some(only_if),
+            );
             deleting.await.map_err(|error| match error.downcast() {
                 Ok(error) => WorkflowError::Repository(*error),
                 Err(error) => WorkflowError::App(error),
@@ -196,6 +208,8 @@ impl TaskRemovals for TaskDeletion {
 
 impl fmt::Debug for TaskDeletion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("TaskDeletion").finish_non_exhaustive()
+        formatter
+            .debug_struct("TaskDeletion")
+            .finish_non_exhaustive()
     }
 }

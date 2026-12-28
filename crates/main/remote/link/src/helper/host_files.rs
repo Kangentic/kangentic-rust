@@ -112,7 +112,8 @@ impl HostFiles for Disk {
     }
 
     fn link_facts(&self, path: &str) -> Result<FileFacts, RemoteError> {
-        let facts = fs::symlink_metadata(path).map_err(|error| file_error(&error, "lstat", Some(path)))?;
+        let facts =
+            fs::symlink_metadata(path).map_err(|error| file_error(&error, "lstat", Some(path)))?;
         Ok(facts_of(&facts))
     }
 
@@ -123,12 +124,14 @@ impl HostFiles for Disk {
     }
 
     fn real_path(&self, path: &str) -> Result<String, RemoteError> {
-        let real = fs::canonicalize(path).map_err(|error| file_error(&error, "realpath", Some(path)))?;
+        let real =
+            fs::canonicalize(path).map_err(|error| file_error(&error, "realpath", Some(path)))?;
         Ok(real.to_string_lossy().into_owned())
     }
 
     fn read(&self, path: &str) -> Result<Vec<u8>, RemoteError> {
-        let mut file = fs::File::open(path).map_err(|error| file_error(&error, "open", Some(path)))?;
+        let mut file =
+            fs::File::open(path).map_err(|error| file_error(&error, "open", Some(path)))?;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes)
             .map_err(|error| file_error(&error, "read", None))?;

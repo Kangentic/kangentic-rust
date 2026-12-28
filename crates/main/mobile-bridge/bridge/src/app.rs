@@ -9,9 +9,9 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::Failure;
 use kangentic_ipc_helpers::column_run_groups::RunGroups;
 use kangentic_shared_types::{
-    AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult, GitFileContentInput,
-    GitFileContentResult, PRChecks, PrChecksSendResult, ProjectGroup, QueueSnapshot, SessionSummary,
-    Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
+    AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult,
+    GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult, ProjectGroup,
+    QueueSnapshot, SessionSummary, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
 };
 use kangentic_workflows::agent_app::Background;
 use kangentic_workflows::app::Projects;
@@ -51,7 +51,12 @@ pub trait PhoneBoards {
         swimlane_id: &str,
     ) -> Asked<Option<TaskMoveRecordOrigin>>;
 
-    fn archived_tasks(&self, project_id: &str, limit: u64, offset: u64) -> Asked<ArchivedTasksPreview>;
+    fn archived_tasks(
+        &self,
+        project_id: &str,
+        limit: u64,
+        offset: u64,
+    ) -> Asked<ArchivedTasksPreview>;
 
     /// What a task's sessions came to. `None` for one that never ran an agent.
     fn session_summary(&self, project_id: &str, task_id: &str) -> Asked<Option<SessionSummary>>;

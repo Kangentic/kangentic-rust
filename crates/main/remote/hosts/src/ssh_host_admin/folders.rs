@@ -160,7 +160,11 @@ impl SshHostAdmin {
     ///
     /// # Errors
     /// When the host cannot be asked, or says no.
-    pub async fn list_directories(&self, host_id: &str, directory_path: &str) -> Result<SshDirectoryListing> {
+    pub async fn list_directories(
+        &self,
+        host_id: &str,
+        directory_path: &str,
+    ) -> Result<SshDirectoryListing> {
         self.require_host(host_id)?;
         let hosting = &self.deps.hosting;
         let home = hosting.host_info(host_id).await?.home;
@@ -188,7 +192,9 @@ impl SshHostAdmin {
         let result = hosting
             .run_command(host_id, request)
             .await
-            .map_err(|error| HostError::new(not_listed(&resolved, error.message())).with_cause(error))?;
+            .map_err(|error| {
+                HostError::new(not_listed(&resolved, error.message())).with_cause(error)
+            })?;
         if let Some(reason) = result.error.as_deref().filter(|reason| !reason.is_empty()) {
             return Err(HostError::refusal(not_listed(&resolved, reason)));
         }
@@ -217,12 +223,17 @@ impl SshHostAdmin {
     ///
     /// # Errors
     /// When the folder is not on the host, or the host cannot be asked. Then nothing is left here.
-    pub async fn prepare_remote_project(&self, input: ProjectCreateInput) -> Result<ProjectCreateInput> {
+    pub async fn prepare_remote_project(
+        &self,
+        input: ProjectCreateInput,
+    ) -> Result<ProjectCreateInput> {
         let Some(remote) = input.remote.clone().flatten() else {
             return Err(HostError::refusal("This is not a remote project."));
         };
         self.require_host(&remote.host_id)?;
-        let probe = self.probe_remote_folder(&remote.host_id, &remote.path).await?;
+        let probe = self
+            .probe_remote_folder(&remote.host_id, &remote.path)
+            .await?;
         if !probe.exists {
             return Err(HostError::refusal(format!(
                 "{} does not exist on that host.",
@@ -234,7 +245,9 @@ impl SshHostAdmin {
         let make = |disk: &dyn Disk, path: &str| disk.create_directories(path);
         setup.on_disk("mkdir", &shell_folder, make).await?;
         if probe.is_git_repo
-            && let Err(error) = self.exclude_kangentic_folder(&remote.host_id, &probe.path).await
+            && let Err(error) = self
+                .exclude_kangentic_folder(&remote.host_id, &probe.path)
+                .await
         {
             let remove = |disk: &dyn Disk, path: &str| disk.remove_tree(path);
             let _ = setup.on_disk("rm", &shell_folder, remove).await;

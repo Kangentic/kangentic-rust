@@ -7,7 +7,9 @@ use kangentic_artifacts::builds::build_turn_of;
 use kangentic_artifacts::canvas_sheet::with_canvas_sheet;
 use kangentic_artifacts::design_kit::without_unused_kit;
 use kangentic_artifacts::store::{Content, ReplaceVersion, SaveVersionInput, SavedVersion};
-use kangentic_shared_content::artifacts::local_artifacts::{clean_artifact_name, is_local_artifact_id};
+use kangentic_shared_content::artifacts::local_artifacts::{
+    clean_artifact_name, is_local_artifact_id,
+};
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{LocalArtifactKind, Number};
 use serde_json::json;
@@ -28,14 +30,23 @@ fn build_number(version: Number) -> Option<u32> {
 }
 
 /// `noteSaveAfterLaneMoved`: tells the task's agent of a new version of a design that was drawn for another column.
-fn note_save_after_lane_moved(context: &CommandContext, task_id: &str, saved: &SavedVersion) -> Result<()> {
+fn note_save_after_lane_moved(
+    context: &CommandContext,
+    task_id: &str,
+    saved: &SavedVersion,
+) -> Result<()> {
     if context.caller.design_role != Some(DesignRole::Drawer) || saved.created || saved.replaced {
         return Ok(());
     }
     let SavedVersion {
         artifact, version, ..
     } = saved;
-    let numbered = |number: Number| artifact.versions.iter().find(|entry| entry.number == number);
+    let numbered = |number: Number| {
+        artifact
+            .versions
+            .iter()
+            .find(|entry| entry.number == number)
+    };
     let drawn_in = numbered(Number::new(1.0)).and_then(|first| first.saved_in_lane.as_deref());
     let Some(drawn_in) = drawn_in.filter(|lane| !lane.is_empty()) else {
         return Ok(());
@@ -46,7 +57,9 @@ fn note_save_after_lane_moved(context: &CommandContext, task_id: &str, saved: &S
         let Some(current) = current.filter(|current| current.swimlane_id != drawn_in) else {
             return Ok(());
         };
-        let column = context.swimlanes(&database).get_by_id(&current.swimlane_id)?;
+        let column = context
+            .swimlanes(&database)
+            .get_by_id(&current.swimlane_id)?;
         (current, column.map(|column| column.name))
     };
     let note = build_design_save_note(&DesignSaveNoteInput {
@@ -61,14 +74,20 @@ fn note_save_after_lane_moved(context: &CommandContext, task_id: &str, saved: &S
     Ok(())
 }
 
-pub(crate) async fn save_artifact(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn save_artifact(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let source_path = params.text("path").map(trim).unwrap_or_default();
     if source_path.is_empty() {
         return decline(
             "Pass path: an .html file or any other single file, or a folder holding a canvas.json or an index.html.",
         );
     }
-    let artifact_id = params.text("artifactId").map(trim).filter(|id| !id.is_empty());
+    let artifact_id = params
+        .text("artifactId")
+        .map(trim)
+        .filter(|id| !id.is_empty());
     if let Some(artifact_id) = artifact_id
         && !is_local_artifact_id(artifact_id)
     {
@@ -150,7 +169,8 @@ pub(crate) async fn save_artifact(params: Params<'_>, context: &CommandContext) 
     } else {
         format!("Saved v{version} of \"{name}\" (artifact {artifact_id}).")
     };
-    let check = "If you meant to change something, check that your files were written, then save again.";
+    let check =
+        "If you meant to change something, check that your files were written, then save again.";
     let same = match (*unchanged, *replaced) {
         (false, _) => String::new(),
         (true, true) => {
@@ -167,7 +187,13 @@ pub(crate) async fn save_artifact(params: Params<'_>, context: &CommandContext) 
     } else {
         format!("Pass artifactId {artifact_id} to save the next version.")
     };
-    let folder = folder_for_agent(&store, context, &task.id, artifact_id, Content::Version(*version))?;
+    let folder = folder_for_agent(
+        &store,
+        context,
+        &task.id,
+        artifact_id,
+        Content::Version(*version),
+    )?;
     let response = CommandResponse::told(
         format!(
             "{lead}{same} It is in the project, in the task's Artifacts view, and was not published anywhere. {next}"

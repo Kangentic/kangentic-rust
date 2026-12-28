@@ -55,7 +55,8 @@ impl WindowEvent {
     }
 
     fn is_send(&self, input: RoundTripInput) -> bool {
-        self.stage == RendererRoundTripStage::Send && self.input.unwrap_or(RoundTripInput::Mouse) == input
+        self.stage == RendererRoundTripStage::Send
+            && self.input.unwrap_or(RoundTripInput::Mouse) == input
     }
 }
 
@@ -233,7 +234,10 @@ fn thousandth(value: f64) -> Number {
 }
 
 fn count(items: usize) -> f64 {
-    #[expect(clippy::cast_precision_loss, reason = "a window holds at most 50,000 events")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a window holds at most 50,000 events"
+    )]
     let count = items as f64;
     count
 }
@@ -302,7 +306,9 @@ impl<'a> WindowStages<'a> {
     fn round_trips(&self) -> Vec<Option<WindowRoundTrip>> {
         let sends = self.sends.iter().zip(self.key_times_of_sends()).enumerate();
         sends
-            .map(|(index, (send, key))| self.round_trip(*send, key, self.sends.get(index + 1).copied()))
+            .map(|(index, (send, key))| {
+                self.round_trip(*send, key, self.sends.get(index + 1).copied())
+            })
             .collect()
     }
 
@@ -319,7 +325,8 @@ impl<'a> WindowStages<'a> {
         let mut answer = vec![first_arrival];
         let mut last_arrival_at = first_arrival.at;
         for arrival in &self.arrivals[first + 1..] {
-            if next_send.is_some_and(|next| arrival.at > next) || arrival.at - last_arrival_at > ANSWER_GAP_MS
+            if next_send.is_some_and(|next| arrival.at > next)
+                || arrival.at - last_arrival_at > ANSWER_GAP_MS
             {
                 break;
             }
@@ -338,7 +345,9 @@ impl<'a> WindowStages<'a> {
             send_to_first_arrival: first_arrival.at - send_at,
             isolated: next_send.is_none_or(|next| next > first_arrival.at),
             arrival_to_parsed: parsed.map(|parsed| parsed - frame.at),
-            parsed_to_painted: painted.zip(parsed).map(|(painted, parsed)| painted - parsed),
+            parsed_to_painted: painted
+                .zip(parsed)
+                .map(|(painted, parsed)| painted - parsed),
             report_to_painted: painted.map(|painted| painted - send_at),
             key_to_send: key_at.map(|key| send_at - key),
             key_to_painted: key_at.zip(painted).map(|(key, painted)| painted - key),
@@ -361,7 +370,10 @@ impl<'a> WindowStages<'a> {
             return 0;
         };
         let (mut torn, mut last_torn_at) = (0, f64::NEG_INFINITY);
-        for painted_at in self.painted[first_paint..].iter().take_while(|at| **at < last.at) {
+        for painted_at in self.painted[first_paint..]
+            .iter()
+            .take_while(|at| **at < last.at)
+        {
             let came = answer.iter().take_while(|arrival| arrival.at < *painted_at);
             let share = came.map(|arrival| arrival.chars()).sum::<f64>() / answer_chars;
             if TORN_PAINT_SHARES.contains(&share) && painted_at - last_torn_at > SAME_FRAME_MS {
@@ -439,7 +451,12 @@ impl HostSide {
         let output = times(&|event| event.stage == HostRoundTripStage::Data);
         let flushes = times(&|event| event.stage == HostRoundTripStage::Flush);
         let trips = writes.iter().enumerate().map(|(index, written_at)| {
-            Self::round_trip(*written_at, writes.get(index + 1).copied(), &output, &flushes)
+            Self::round_trip(
+                *written_at,
+                writes.get(index + 1).copied(),
+                &output,
+                &flushes,
+            )
         });
         Self {
             input_writes: writes.len(),
@@ -476,7 +493,9 @@ impl HostSide {
             answer_chunks: chunks,
             answer_spread: last_chunk - first_output_at,
             answer_largest_gap: largest_gap,
-            answer_flushes: first_flush.zip(last_flush).map(|(first, last)| last - first + 1),
+            answer_flushes: first_flush
+                .zip(last_flush)
+                .map(|(first, last)| last - first + 1),
         })
     }
 
@@ -489,15 +508,19 @@ impl HostSide {
         HostLatency {
             agent_response: latency_stats(self.answered().map(HostRoundTrip::agent_response)),
             isolated_agent_response: latency_stats(isolated().map(HostRoundTrip::agent_response)),
-            first_output_to_flush: latency_stats(
-                self.answered()
-                    .filter_map(|trip| trip.flushed_at.map(|flushed| flushed - trip.first_output_at)),
+            first_output_to_flush: latency_stats(self.answered().filter_map(|trip| {
+                trip.flushed_at
+                    .map(|flushed| flushed - trip.first_output_at)
+            })),
+            write_to_flush: latency_stats(
+                self.answered().filter_map(HostRoundTrip::write_to_flush),
             ),
-            write_to_flush: latency_stats(self.answered().filter_map(HostRoundTrip::write_to_flush)),
             answer_chunks: latency_stats(isolated().map(|trip| count(trip.answer_chunks))),
             answer_spread: latency_stats(isolated().map(|trip| trip.answer_spread)),
             answer_largest_gap: latency_stats(isolated().map(|trip| trip.answer_largest_gap)),
-            answer_flushes: latency_stats(isolated().filter_map(|trip| trip.answer_flushes.map(count))),
+            answer_flushes: latency_stats(
+                isolated().filter_map(|trip| trip.answer_flushes.map(count)),
+            ),
         }
     }
 }
@@ -517,7 +540,10 @@ struct Stream {
     arrival_chars: f64,
 }
 
-fn output_streams(window: &WindowReading, host: Option<&HostRoundTripReading>) -> Vec<SessionOutputStream> {
+fn output_streams(
+    window: &WindowReading,
+    host: Option<&HostRoundTripReading>,
+) -> Vec<SessionOutputStream> {
     let mut streams: IndexMap<&str, Stream> = IndexMap::new();
     for event in host.iter().flat_map(|host| &host.events) {
         match event.stage {
@@ -555,7 +581,8 @@ fn output_streams(window: &WindowReading, host: Option<&HostRoundTripReading>) -
 
 fn window_latency(stages: &WindowStages<'_>, trips: &[Option<WindowRoundTrip>]) -> WindowLatency {
     let answered = || trips.iter().flatten();
-    let stats = |leg: fn(&WindowRoundTrip) -> Option<f64>| latency_stats(answered().filter_map(leg));
+    let stats =
+        |leg: fn(&WindowRoundTrip) -> Option<f64>| latency_stats(answered().filter_map(leg));
     let wheel_to_report = stages.reports.iter().filter_map(|report| {
         let waited = report - last_at_or_before(&stages.wheels, *report)?;
         (waited <= WHEEL_MATCH_MS).then_some(waited)
@@ -567,7 +594,9 @@ fn window_latency(stages: &WindowStages<'_>, trips: &[Option<WindowRoundTrip>]) 
     WindowLatency {
         wheel_to_report: latency_stats(wheel_to_report),
         send_to_first_arrival: stats(|trip| Some(trip.send_to_first_arrival)),
-        isolated_send_to_first_arrival: stats(|trip| trip.isolated.then_some(trip.send_to_first_arrival)),
+        isolated_send_to_first_arrival: stats(|trip| {
+            trip.isolated.then_some(trip.send_to_first_arrival)
+        }),
         arrival_to_parsed: stats(|trip| trip.arrival_to_parsed),
         parsed_to_painted: stats(|trip| trip.parsed_to_painted),
         report_to_painted: stats(|trip| trip.report_to_painted),
@@ -580,7 +609,8 @@ fn window_latency(stages: &WindowStages<'_>, trips: &[Option<WindowRoundTrip>]) 
             lowest: shares.first().copied().map(thousandth),
         },
         torn_paints: stats(|trip| Some(count(trip.torn_paints))),
-        torn_answer_share: (!shares.is_empty()).then(|| thousandth(count(torn) / count(shares.len()))),
+        torn_answer_share: (!shares.is_empty())
+            .then(|| thousandth(count(torn) / count(shares.len()))),
     }
 }
 
@@ -605,7 +635,9 @@ fn pair(
         let (Some(sent), Some(written)) = (sent, written) else {
             continue;
         };
-        let (Some(write_to_flush), Some(flushed_at)) = (written.write_to_flush(), written.flushed_at) else {
+        let (Some(write_to_flush), Some(flushed_at)) =
+            (written.write_to_flush(), written.flushed_at)
+        else {
             continue;
         };
         let difference = sent.send_to_first_arrival - write_to_flush;
@@ -700,7 +732,8 @@ fn session_latency(
         None => (None, "no host reading".to_owned()),
         Some(side) if side.input_writes != stages.sends.len() => {
             let (sent, written) = (stages.sends.len(), side.input_writes);
-            let pairing = format!("unpaired: the renderer sent {sent} inputs and the host wrote {written}");
+            let pairing =
+                format!("unpaired: the renderer sent {sent} inputs and the host wrote {written}");
             (None, pairing)
         }
         Some(side) => {
@@ -713,9 +746,14 @@ fn session_latency(
     let renderer = window_latency(&stages, &trips);
     let breakdown_ms = Breakdown {
         transport: paired.as_ref().and_then(|paired| paired.transport.p50_ms),
-        agent: (host.as_ref())
-            .and_then(|host| host.isolated_agent_response.p50_ms.or(host.agent_response.p50_ms)),
-        host_flush_wait: host.as_ref().and_then(|host| host.first_output_to_flush.p50_ms),
+        agent: (host.as_ref()).and_then(|host| {
+            host.isolated_agent_response
+                .p50_ms
+                .or(host.agent_response.p50_ms)
+        }),
+        host_flush_wait: host
+            .as_ref()
+            .and_then(|host| host.first_output_to_flush.p50_ms),
         renderer_parse: renderer.arrival_to_parsed.p50_ms,
         paint_wait: renderer.parsed_to_painted.p50_ms,
         report_to_painted: renderer.report_to_painted.p50_ms,
@@ -760,7 +798,9 @@ fn flush_timer(host: &HostRoundTripReading) -> FlushTimerLatency {
             .map(|sample| sample.actual_ms.get())
     };
     let timers = waited(false).count();
-    let late = waited(false).filter(|waited| *waited > LATE_FLUSH_MS).count();
+    let late = waited(false)
+        .filter(|waited| *waited > LATE_FLUSH_MS)
+        .count();
     FlushTimerLatency {
         requested_ms: FLUSH_INTERVAL_MS,
         waited: latency_stats(waited(false)),

@@ -6,7 +6,9 @@
 use std::collections::HashMap;
 
 use kangentic_shared_domain::agent::rate_limit_window_key;
-use kangentic_shared_types::{Number, RATE_LIMIT_RESET_EPSILON_SECONDS, RateLimitWindow, SessionUsage};
+use kangentic_shared_types::{
+    Number, RATE_LIMIT_RESET_EPSILON_SECONDS, RateLimitWindow, SessionUsage,
+};
 
 /// A number has to fall by more than this to be a reset. Reports of several sessions differ by less.
 pub const RATE_LIMIT_RESET_MIN_DROP_POINTS: f64 = 5.0;
@@ -83,7 +85,11 @@ pub struct RateLimitLedger {
 
 impl RateLimitLedger {
     /// The windows of one report, each with its generation.
-    pub fn stamp(&mut self, session_id: &str, windows: Vec<RateLimitWindow>) -> Vec<RateLimitWindow> {
+    pub fn stamp(
+        &mut self,
+        session_id: &str,
+        windows: Vec<RateLimitWindow>,
+    ) -> Vec<RateLimitWindow> {
         let stamp = |mut window: RateLimitWindow| {
             window.generation = Some(self.observe(session_id, &window));
             window
@@ -93,7 +99,10 @@ impl RateLimitLedger {
 
     #[must_use]
     pub fn current_generation(&self, window_key: &str) -> Number {
-        self.generations.get(window_key).copied().unwrap_or(Number::ZERO)
+        self.generations
+            .get(window_key)
+            .copied()
+            .unwrap_or(Number::ZERO)
     }
 
     pub fn remove_session(&mut self, session_id: &str) {
@@ -130,7 +139,13 @@ impl RateLimitLedger {
         generation
     }
 
-    fn record_highest(&mut self, key: String, window: &RateLimitWindow, generation: Number, opened: bool) {
+    fn record_highest(
+        &mut self,
+        key: String,
+        window: &RateLimitWindow,
+        generation: Number,
+        opened: bool,
+    ) {
         if window.resets_at <= 0.0 || generation != self.current_generation(&key) {
             return;
         }
@@ -140,7 +155,8 @@ impl RateLimitLedger {
         };
         match self.highest.get_mut(&key) {
             Some(highest)
-                if !opened && window.resets_at - highest.resets_at <= RATE_LIMIT_RESET_EPSILON_SECONDS =>
+                if !opened
+                    && window.resets_at - highest.resets_at <= RATE_LIMIT_RESET_EPSILON_SECONDS =>
             {
                 if is_same_rate_limit_window(highest.resets_at, window.resets_at)
                     && window.used_percentage > highest.used_percentage
@@ -165,10 +181,12 @@ impl RateLimitLedger {
         current: Number,
     ) -> bool {
         let is_current = |report: &Report| {
-            report.generation == current && is_same_rate_limit_window(report.resets_at, window.resets_at)
+            report.generation == current
+                && is_same_rate_limit_window(report.resets_at, window.resets_at)
         };
-        let fell_from =
-            |known: Number| (known - window.used_percentage).get() > RATE_LIMIT_RESET_MIN_DROP_POINTS;
+        let fell_from = |known: Number| {
+            (known - window.used_percentage).get() > RATE_LIMIT_RESET_MIN_DROP_POINTS
+        };
         if let Some(previous) = previous {
             return is_current(&previous) && fell_from(previous.used_percentage);
         }

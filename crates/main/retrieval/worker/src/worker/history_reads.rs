@@ -175,7 +175,9 @@ impl HistoryReadQueue {
         });
         match tokio::time::timeout(max_total, answered).await {
             // A panic of the read is one of whoever asked.
-            Ok(Ok(outcome)) => outcome.map(|read| read.unwrap_or_else(|panic| resume_unwind(panic))),
+            Ok(Ok(outcome)) => {
+                outcome.map(|read| read.unwrap_or_else(|panic| resume_unwind(panic)))
+            }
             // Its time is up.
             _ => Err(NotRead::Busy),
         }

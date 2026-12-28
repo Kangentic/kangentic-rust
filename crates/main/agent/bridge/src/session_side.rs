@@ -16,14 +16,14 @@ use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdStrategy;
 use kangentic_pty_lifecycle::readers::session_history_reader::SessionHistoryHook;
 use kangentic_pty_lifecycle::readers::status_file_reader::StatusFileHook;
 use kangentic_pty_sessions::agent::{
-    BackgroundMove, Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, ReadScreen, SessionAgent,
-    StoreQuery,
+    BackgroundMove, Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, ReadScreen,
+    SessionAgent, StoreQuery,
 };
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdLoginEvidence, SessionIdStoreEvidence,
-    SessionUsageModel, SessionUsagePatch, SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor,
-    StartupScreenFacts, StoredCliTarget,
+    AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdLoginEvidence,
+    SessionIdStoreEvidence, SessionUsageModel, SessionUsagePatch, SpawnFolderTrust, SpawnHookTrust,
+    SpawnPluginMajor, StartupScreenFacts, StoredCliTarget,
 };
 use tokio::sync::mpsc;
 
@@ -146,7 +146,11 @@ impl SessionAgent for SessionSide {
         self.adapter.names_startup_screen(final_output)
     }
 
-    fn startup_screen_waits_on_user(&self, screen: AgentStartupScreen, facts: &StartupScreenFacts) -> bool {
+    fn startup_screen_waits_on_user(
+        &self,
+        screen: AgentStartupScreen,
+        facts: &StartupScreenFacts,
+    ) -> bool {
         self.adapter
             .startup_screen_waits_on_user(screen, facts)
             .unwrap_or(false)
@@ -186,7 +190,11 @@ impl SessionAgent for SessionSide {
             .background_shell_output_file(cwd, shell_id, cli_target)
     }
 
-    fn terminated_shells(&self, conversation: Conversation<'_>, shell_ids: &[String]) -> Vec<String> {
+    fn terminated_shells(
+        &self,
+        conversation: Conversation<'_>,
+        shell_ids: &[String],
+    ) -> Vec<String> {
         self.runtime.terminated_shells(conversation, shell_ids)
     }
 
@@ -200,7 +208,10 @@ impl SessionAgent for SessionSide {
             .rejected_prompt_tools(conversation, tool_ids, since_ms)
     }
 
-    fn confirm_background_move(&self, moved: BackgroundMove) -> Option<LocalBoxFuture<'static, bool>> {
+    fn confirm_background_move(
+        &self,
+        moved: BackgroundMove,
+    ) -> Option<LocalBoxFuture<'static, bool>> {
         self.runtime.confirm_background_move(moved)
     }
 
@@ -229,9 +240,9 @@ impl SessionAgent for SessionSide {
 
     fn screen_blocker(&self) -> Option<ReadScreen<String>> {
         let adapter = Arc::clone(&self.adapter);
-        self.adapter
-            .has(Feature::PromptHoldingKeys)
-            .then(|| Rc::new(move |screen: &str| adapter.prompt_holding_keys(screen).map(str::to_owned)) as _)
+        self.adapter.has(Feature::PromptHoldingKeys).then(|| {
+            Rc::new(move |screen: &str| adapter.prompt_holding_keys(screen).map(str::to_owned)) as _
+        })
     }
 
     fn may_approve_plan_tool(&self, tool: &str) -> bool {

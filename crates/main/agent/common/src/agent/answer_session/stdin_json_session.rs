@@ -187,7 +187,9 @@ impl Session {
                         state.is_over = true;
                         state.disposed
                     };
-                    let code = status.code.map_or_else(String::new, |code| code.to_string());
+                    let code = status
+                        .code
+                        .map_or_else(String::new, |code| code.to_string());
                     let excerpt = after_colon(&stderr_excerpt(&stderr_tail));
                     let exited = format!("the agent exited {code}{excerpt}");
                     let message = if disposed {
@@ -239,7 +241,11 @@ impl Session {
     /// ended before any text was seen has said so.
     fn sees_text(&self, number: u64, saw_text: &AtomicBool) -> bool {
         let state = lock(&self.state);
-        if state.turn.as_ref().is_some_and(|turn| turn.number == number) {
+        if state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.number == number)
+        {
             saw_text.store(true, Ordering::SeqCst);
         }
         saw_text.load(Ordering::SeqCst)
@@ -287,7 +293,8 @@ impl Session {
             return;
         }
         for event in (reader.reduce)(line) {
-            if matches!(event, AnswerStreamEvent::Text { .. }) && !self.sees_text(number, &saw_text) {
+            if matches!(event, AnswerStreamEvent::Text { .. }) && !self.sees_text(number, &saw_text)
+            {
                 continue;
             }
             if let Some(on_event) = &mut reader.on_event {
@@ -372,7 +379,10 @@ impl AnswerSession for Arc<Session> {
                 return refuse("the answering process has ended", failure);
             }
             if state.turn.is_some() {
-                return refuse("a question is already in flight", AnswerSessionFailure::Busy);
+                return refuse(
+                    "a question is already in flight",
+                    AnswerSessionFailure::Busy,
+                );
             }
             state.turns += 1;
             let number = state.turns;

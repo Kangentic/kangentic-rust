@@ -37,8 +37,14 @@ pub fn TaskBranchRow(
     let is_editable = set_custom_branch_name.is_some();
     let fixed_name = fixed_branch_name.filter(|name| !is_editable && !name.is_empty());
     let has_name = is_editable || fixed_name.is_some();
-    let has_error = branch_name_error.as_ref().is_some_and(|error| !error.is_empty());
-    let label = if has_name { t!("Branch") } else { t!("Base branch") };
+    let has_error = branch_name_error
+        .as_ref()
+        .is_some_and(|error| !error.is_empty());
+    let label = if has_name {
+        t!("Branch")
+    } else {
+        t!("Base branch")
+    };
     let default_branch = if default_base_branch.is_empty() {
         "main".to_owned()
     } else {

@@ -75,10 +75,9 @@ impl HoldState {
 
     /// Whether the size with this number is still the one the pane wants.
     fn is_current(&self, send_sequence: u32) -> bool {
-        self.hold
-            .borrow()
-            .as_ref()
-            .is_some_and(|hold| hold.send_sequence == send_sequence && hold.sent == Some(hold.target))
+        self.hold.borrow().as_ref().is_some_and(|hold| {
+            hold.send_sequence == send_sequence && hold.sent == Some(hold.target)
+        })
     }
 
     /// Keeps an answer for a pane that comes back to the size it was about.
@@ -223,7 +222,12 @@ impl TerminalPane {
                 Err(error) => {
                     let contexts = HandledErrorContexts::default();
                     let failures = &pane.page.failures;
-                    failures.report_renderer_failure("terminal", "frame_hold_answer", &error, contexts);
+                    failures.report_renderer_failure(
+                        "terminal",
+                        "frame_hold_answer",
+                        &error,
+                        contexts,
+                    );
                     None
                 }
             }
@@ -254,7 +258,11 @@ impl TerminalPane {
         if self.next_frame_drawn().await.is_some() {
             self.sleep(0.0).await;
         }
-        let Some(hold) = self.hold.get().filter(|_| self.hold.is_current(send_sequence)) else {
+        let Some(hold) = self
+            .hold
+            .get()
+            .filter(|_| self.hold.is_current(send_sequence))
+        else {
             self.hold.keep_answer(send_sequence, answer);
             return;
         };
@@ -262,7 +270,10 @@ impl TerminalPane {
         let is_accepted = answer
             .as_ref()
             .is_none_or(|answer| answer.refused != Some(true) && answer.held.is_none());
-        self.trace("frame-hold-finish-start", || json!({ "accepted": is_accepted }));
+        self.trace(
+            "frame-hold-finish-start",
+            || json!({ "accepted": is_accepted }),
+        );
         terminal.set_screen_hidden(true);
         let hidden_frames = self
             .page

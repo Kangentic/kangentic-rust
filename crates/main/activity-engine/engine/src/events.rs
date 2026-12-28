@@ -128,7 +128,8 @@ impl SessionState {
                     | EventType::BackgroundShellEnd
             )
         );
-        let Some(subagent_id) = set_text(event.subagent_id.as_ref()).filter(|_| is_tool_event) else {
+        let Some(subagent_id) = set_text(event.subagent_id.as_ref()).filter(|_| is_tool_event)
+        else {
             return false;
         };
         if self.started_subagents.contains(subagent_id) {
@@ -283,7 +284,9 @@ impl SessionState {
     /// Forgets a background shell, or one of those without an id. Gives back whether there was one.
     pub(super) fn remove_shell(&mut self, shell_id: Option<&str>) -> bool {
         match shell_id {
-            Some(shell_id) => self.shells.shift_remove(shell_id) || self.exempt_shells.shift_remove(shell_id),
+            Some(shell_id) => {
+                self.shells.shift_remove(shell_id) || self.exempt_shells.shift_remove(shell_id)
+            }
             None if self.anonymous_shell_count > 0 => {
                 self.anonymous_shell_count -= 1;
                 true
@@ -323,7 +326,10 @@ impl SessionState {
             || unattributed_main_agent_tool
             || match kind {
                 Some(
-                    EventType::Prompt | EventType::Interrupted | EventType::TurnFailed | EventType::Idle,
+                    EventType::Prompt
+                    | EventType::Interrupted
+                    | EventType::TurnFailed
+                    | EventType::Idle,
                 ) => true,
                 Some(EventType::SubagentStart) => awaited_launches_subagent(),
                 _ => false,

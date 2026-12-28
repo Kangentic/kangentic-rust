@@ -3,15 +3,21 @@
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_shared_content::automations::final_line_match::{final_match_line, normalize_for_match};
+use kangentic_shared_content::automations::final_line_match::{
+    final_match_line, normalize_for_match,
+};
 
 use crate::needs_owner::text_after_label;
 
 /// The line, as every prompt tells the agent to write it.
 pub const WORKFLOW_NO_CHANGES_LINE: &str = "No changes needed: <why>";
 
-static LABEL: LazyLock<JsRegex> =
-    LazyLock::new(|| JsRegex::new(r"no[\s*_`~-]+changes?[\s*_`~-]+needed[\s*_`~]*(?::|\s-+\s)", "i"));
+static LABEL: LazyLock<JsRegex> = LazyLock::new(|| {
+    JsRegex::new(
+        r"no[\s*_`~-]+changes?[\s*_`~-]+needed[\s*_`~]*(?::|\s-+\s)",
+        "i",
+    )
+});
 static BEFORE_REASON: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^[\s:*_`~,;-]+", ""));
 static AFTER_REASON: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"[\s*_`~]+$", ""));
 

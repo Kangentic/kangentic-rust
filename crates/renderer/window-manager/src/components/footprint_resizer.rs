@@ -221,7 +221,13 @@ impl FootprintDrag {
 
     /// The person pressed the edge. Gives whether it begins a drag, and then nothing around it hears the press.
     #[must_use]
-    pub fn press(&self, at: &FootprintPlace, pointer: Pointer, resizer: Pane, overlay: Option<Pane>) -> bool {
+    pub fn press(
+        &self,
+        at: &FootprintPlace,
+        pointer: Pointer,
+        resizer: Pane,
+        overlay: Option<Pane>,
+    ) -> bool {
         let is_free = pointer.button == 0 && self.0.session.borrow().is_none();
         let Some(overlay) = overlay.filter(|_| is_free) else {
             return false;

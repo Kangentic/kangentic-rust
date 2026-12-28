@@ -10,8 +10,9 @@ use std::rc::{Rc, Weak};
 use kangentic_shared_domain::conversation::truncation_notice_text;
 use kangentic_shared_types::{
     ConversationExtent, TranscriptEntry, TranscriptGetResponse, TranscriptLocateRequest,
-    TranscriptLocateResponse, TranscriptPageRequest, TranscriptPageResponse, TranscriptPageUnavailableReason,
-    TranscriptSystemSubtype, TranscriptTimelineRequest, TranscriptTimelineResponse,
+    TranscriptLocateResponse, TranscriptPageRequest, TranscriptPageResponse,
+    TranscriptPageUnavailableReason, TranscriptSystemSubtype, TranscriptTimelineRequest,
+    TranscriptTimelineResponse,
 };
 use kangentic_ui_hooks::reactive::Effect;
 use kangentic_ui_stores_board::window::Answer;
@@ -152,11 +153,20 @@ pub struct StateInputs<'a> {
 
 /// The state after another tab, another tail or another visit. It is the same object when nothing changed.
 #[must_use]
-pub fn reconcile_inputs(state: &Shared<PagingState>, inputs: &StateInputs<'_>) -> Shared<PagingState> {
+pub fn reconcile_inputs(
+    state: &Shared<PagingState>,
+    inputs: &StateInputs<'_>,
+) -> Shared<PagingState> {
     let mut next = state.clone();
     if next.key != inputs.reset_key {
         let generation = state.generation + 1;
-        next = initial_state(inputs.reset_key, inputs.opening_ts, generation, inputs.visit_ts).into();
+        next = initial_state(
+            inputs.reset_key,
+            inputs.opening_ts,
+            generation,
+            inputs.visit_ts,
+        )
+        .into();
     }
     if let Some(tail) = inputs.tail.filter(|_| inputs.enabled)
         && next.seen_tail.as_ref() != Some(tail)
@@ -425,10 +435,9 @@ impl Pager {
                 tail,
             };
             let next = reconcile_inputs(&state, &inputs);
-            let window = response
-                .as_ref()
-                .filter(|_| enabled)
-                .map(|response| self.build(response, &next, &timelines, options.time_ranges.as_ref()));
+            let window = response.as_ref().filter(|_| enabled).map(|response| {
+                self.build(response, &next, &timelines, options.time_ranges.as_ref())
+            });
             let next = reconcile_window(&next, window.as_deref(), enabled, turn, tail);
             if next == state {
                 break (state, window);
@@ -451,9 +460,9 @@ impl Pager {
         let locate = turn.filter(|turn| enabled && !is_held(turn) && !is_done(turn));
         let locate = locate.map(str::to_owned);
         let timelines_ready = conversations.is_none_or(|conversations| {
-            conversations
-                .iter()
-                .all(|extent| !has_timeline(extent) || timelines.contains_key(&extent.conversation_id))
+            conversations.iter().all(|extent| {
+                !has_timeline(extent) || timelines.contains_key(&extent.conversation_id)
+            })
         });
 
         let edge = |hole: bool, failed: bool| {
@@ -590,7 +599,8 @@ impl Pager {
             return;
         };
         let locate = self.settled_turn();
-        let Some(request) = window.request_for_position(&first.conversation_id, first.position) else {
+        let Some(request) = window.request_for_position(&first.conversation_id, first.position)
+        else {
             self.slot.set(None);
             self.change(|state| {
                 state.anchor_ts = f64::NEG_INFINITY;
@@ -645,11 +655,14 @@ impl Pager {
             return self.answered(FarSeekOutcome::Dropped);
         };
         let shown = self.shown();
-        let located = shown.as_ref().and_then(|(_, window)| window.target_at(logical));
+        let located = shown
+            .as_ref()
+            .and_then(|(_, window)| window.target_at(logical));
         let (Some((drawn, window)), Some(located)) = (shown, located) else {
             return self.answered(FarSeekOutcome::Failed);
         };
-        let Some(request) = window.request_for_position(&located.conversation_id, located.position) else {
+        let Some(request) = window.request_for_position(&located.conversation_id, located.position)
+        else {
             self.end_seek();
             self.change(|state| {
                 state.anchor_ts = located.ts;
@@ -800,7 +813,11 @@ impl Pager {
     }
 
     fn end_seek(&self) {
-        if self.slot.get().is_some_and(|slot| slot.kind == SlotKind::Seek) {
+        if self
+            .slot
+            .get()
+            .is_some_and(|slot| slot.kind == SlotKind::Seek)
+        {
             self.slot.set(None);
         }
     }
@@ -873,7 +890,8 @@ impl Pager {
 
     fn ask_timelines(&self, drawn: &Drawn) {
         let options = &drawn.options;
-        let Some(conversations) = conversations_of(options.response.as_ref()).filter(|_| drawn.enabled)
+        let Some(conversations) =
+            conversations_of(options.response.as_ref()).filter(|_| drawn.enabled)
         else {
             return;
         };
@@ -910,7 +928,8 @@ impl Pager {
         id: String,
         reply: TranscriptTimelineResponse,
     ) {
-        if reply == TranscriptTimelineResponse::Superseded || !Rc::ptr_eq(requested, &self.requested.borrow())
+        if reply == TranscriptTimelineResponse::Superseded
+            || !Rc::ptr_eq(requested, &self.requested.borrow())
         {
             return;
         }
@@ -927,7 +946,10 @@ impl Pager {
                     reason: TranscriptPageUnavailableReason::WorkerUnavailable
                 }
         );
-        if let Some(delay) = TIMELINE_RETRY_DELAYS_MS.get(tries - 1).filter(|_| can_retry) {
+        if let Some(delay) = TIMELINE_RETRY_DELAYS_MS
+            .get(tries - 1)
+            .filter(|_| can_retry)
+        {
             let requested = Rc::clone(requested);
             self.later(*delay, move |pager| {
                 if Rc::ptr_eq(&requested, &pager.requested.borrow()) {
@@ -987,7 +1009,9 @@ impl Pager {
     fn settle_moment(&self, ts: f64, key: &str, page: Option<HeldBlock>) {
         let owed = {
             let state = self.state.borrow();
-            state.target.filter(|target| state.key == key && target.ts == ts)
+            state
+                .target
+                .filter(|target| state.key == key && target.ts == ts)
         };
         let Some(owed) = owed else {
             return;
@@ -1034,7 +1058,9 @@ impl Pager {
                     let ts = ts.unwrap_or_else(|| time_near(&page, page.start_position));
                     Some((one_block(page), ts, true))
                 }
-                TranscriptLocateResponse::InTail => Some((HeldBlocks::default(), f64::INFINITY, false)),
+                TranscriptLocateResponse::InTail => {
+                    Some((HeldBlocks::default(), f64::INFINITY, false))
+                }
                 _ => None,
             };
             pager.change(|state| {
@@ -1065,7 +1091,10 @@ fn has_timeline(extent: &ConversationExtent) -> bool {
     extent.pageable && extent.has_timestamps && extent.tail_start_position > 0.0
 }
 
-fn copy_notice(window: Option<&PagingWindow>, conversations: Option<&[ConversationExtent]>) -> Option<Entry> {
+fn copy_notice(
+    window: Option<&PagingWindow>,
+    conversations: Option<&[ConversationExtent]>,
+) -> Option<Entry> {
     let hole = window?.top_hole.as_ref()?;
     let extent = conversations?
         .iter()

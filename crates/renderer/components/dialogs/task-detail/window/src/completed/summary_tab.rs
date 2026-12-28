@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_shared_content::retrieval::answer_agent::{AgentJob, agent_job_choice, answer_setup_gap};
+use kangentic_shared_content::retrieval::answer_agent::{
+    AgentJob, agent_job_choice, answer_setup_gap,
+};
 use kangentic_shared_types::{
     ConversationTabRequest, GitTaskChangesFile, GitTaskChangesResult, Number, TaskReport,
     TaskReportSummaryState,
@@ -23,7 +25,9 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_utils_board::format_session::{format_span, format_span_compact};
 
-use super::report_parts::{ColumnPill, LinkButton, OPENS_CONVERSATION_DETAIL, ReportCard, elapsed_ms_of};
+use super::report_parts::{
+    ColumnPill, LinkButton, OPENS_CONVERSATION_DETAIL, ReportCard, elapsed_ms_of,
+};
 use super::route_timeline::{RouteTimeline, TimelineSwatch};
 use super::route_timeline_layout::TimelineKind;
 use super::use_task_report::use_task_last_message;
@@ -74,7 +78,10 @@ pub fn SummaryTab(
 fn use_summary_requirement() -> Option<String> {
     let app = use_task_detail_app();
     let (knowledge_graph, agents) = use_store(app.configs.store(), |state| {
-        (state.config.knowledge_graph.clone(), state.agent_list.clone())
+        (
+            state.config.knowledge_graph.clone(),
+            state.agent_list.clone(),
+        )
     });
     let choice = agent_job_choice(knowledge_graph.as_ref(), AgentJob::Summary);
     let is_capable = |agent: &&_| {
@@ -111,12 +118,16 @@ fn TaskSummaryCard(state: TaskReportSummaryState, project_id: String, task_id: S
         (TaskReportSummaryState::Pending, Some(requirement)) if !requirement.is_empty() => {
             ("completed-summary-state-pending", requirement, true)
         }
-        (TaskReportSummaryState::Pending, _) => {
-            ("completed-summary-state-pending", t!("Summary pending"), false)
-        }
-        (TaskReportSummaryState::Off, _) => {
-            ("completed-summary-state-off", t!("Task summaries are off"), true)
-        }
+        (TaskReportSummaryState::Pending, _) => (
+            "completed-summary-state-pending",
+            t!("Summary pending"),
+            false,
+        ),
+        (TaskReportSummaryState::Off, _) => (
+            "completed-summary-state-off",
+            t!("Task summaries are off"),
+            true,
+        ),
         (TaskReportSummaryState::IndexingOff, _) => (
             "completed-summary-state-indexing-off",
             t!("Knowledge Graph indexing is off"),
@@ -225,8 +236,9 @@ fn with_split(lead: String, active_ms: Option<Number>, waiting_ms: Option<Number
 fn route_legend(report: &TaskReport, zone: &jiff::tz::TimeZone) -> Option<(String, Element)> {
     let activity = report.activity.as_ref()?;
     let (active_ms, waiting_ms) = (activity.active_ms.get(), activity.waiting_ms.get());
-    let no_agent_ms =
-        elapsed_ms_of(report, zone).map_or(0.0, |elapsed_ms| (elapsed_ms - active_ms - waiting_ms).max(0.0));
+    let no_agent_ms = elapsed_ms_of(report, zone).map_or(0.0, |elapsed_ms| {
+        (elapsed_ms - active_ms - waiting_ms).max(0.0)
+    });
     let active = format_span(active_ms);
     let waiting = format_span(waiting_ms);
     let no_agent = format_span(no_agent_ms);
@@ -440,7 +452,9 @@ fn FilesChangedCard(
     loading: bool,
     onopenfile: EventHandler<OpenFile>,
 ) -> Element {
-    let git_files = task_changes.as_ref().map_or(&[][..], |changes| &changes.files);
+    let git_files = task_changes
+        .as_ref()
+        .map_or(&[][..], |changes| &changes.files);
     let index_files = report
         .knowledge
         .as_ref()

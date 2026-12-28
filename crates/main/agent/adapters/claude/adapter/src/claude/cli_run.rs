@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliRunError, CliTargets, ExecCliOptions, ReadEnvironment};
+use kangentic_agent_common::agent::cli_target::{
+    CliRunError, CliTargets, ExecCliOptions, ReadEnvironment,
+};
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -114,8 +116,15 @@ impl ClaudeCli {
         if !arguments.iter().all(|argument| is_plain(argument)) {
             return Err(ClaudeCliError::NotPlain);
         }
-        let owned: Vec<String> = arguments.iter().map(|&argument| argument.to_owned()).collect();
-        if let Some(target) = self.targets.resolve_cli_target(Some(cli_path), true).await? {
+        let owned: Vec<String> = arguments
+            .iter()
+            .map(|&argument| argument.to_owned())
+            .collect();
+        if let Some(target) = self
+            .targets
+            .resolve_cli_target(Some(cli_path), true)
+            .await?
+        {
             if extra_env.is_some_and(|extra| !extra.is_empty()) {
                 return Err(ClaudeCliError::AccountHomeInWsl);
             }
@@ -144,7 +153,9 @@ impl ClaudeCli {
             let line = format!("{} {}", quote_cmd_executable(cli_path), arguments.join(" "));
             self.off_main.exec_async(&line, options).await?
         } else {
-            self.off_main.exec_file_async(cli_path, &owned, options).await?
+            self.off_main
+                .exec_file_async(cli_path, &owned, options)
+                .await?
         };
         Ok(output.stdout)
     }

@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{
-    CliPlace, SshRoot, host_path_to_local, is_under_host_root, is_under_local_root, local_path_to_host,
-    mirror_path_to_host, place_of_record,
+    CliPlace, SshRoot, host_path_to_local, is_under_host_root, is_under_local_root,
+    local_path_to_host, mirror_path_to_host, place_of_record,
 };
 use kangentic_shared_types::{ProjectRemote, ValueLocation};
 
@@ -29,7 +29,11 @@ pub struct AgentPaths {
 
 impl AgentPaths {
     #[must_use]
-    pub fn for_project(project_path: &str, remote: Option<&ProjectRemote>, platform: Platform) -> Self {
+    pub fn for_project(
+        project_path: &str,
+        remote: Option<&ProjectRemote>,
+        platform: Platform,
+    ) -> Self {
         let root = |remote: &ProjectRemote| SshRoot {
             local: project_path.to_owned(),
             host: remote.path.clone(),
@@ -37,7 +41,9 @@ impl AgentPaths {
         Self {
             host_id: remote.map(|remote| remote.host_id.clone()),
             shell_folder: project_path.to_owned(),
-            project_folder: remote.map_or(project_path, |remote| &remote.path).to_owned(),
+            project_folder: remote
+                .map_or(project_path, |remote| &remote.path)
+                .to_owned(),
             roots: remote.map(root).into_iter().collect(),
             platform,
         }
@@ -121,7 +127,8 @@ mod tests {
         ] {
             for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {
                 let remote: Option<ProjectRemote> = case.argument(1);
-                let paths = AgentPaths::for_project(&case.argument::<String>(0), remote.as_ref(), platform);
+                let paths =
+                    AgentPaths::for_project(&case.argument::<String>(0), remote.as_ref(), platform);
                 let record: Option<String> = case.argument(3);
                 let record = record.as_deref();
                 let each: Vec<_> = case

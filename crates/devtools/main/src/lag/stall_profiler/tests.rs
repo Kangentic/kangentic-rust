@@ -81,7 +81,9 @@ impl CpuProfiles for FakeProfiles {
 
 impl RunningProfile for FakeProfile {
     fn stop(self: Box<Self>) -> Result<String, ProfileError> {
-        self.clock.elapsed_ms.fetch_add(self.stop_ms, Ordering::SeqCst);
+        self.clock
+            .elapsed_ms
+            .fetch_add(self.stop_ms, Ordering::SeqCst);
         let mut counts = lock(&self.counts);
         counts.live -= 1;
         let live = counts.live;
@@ -96,8 +98,7 @@ impl RunningProfile for FakeProfile {
 
 /// Idle is 2, `dispatch` 3 and `parseTranscript` 4, which `dispatch` calls.
 fn profile_of(samples: &[u64], delta_us: u32) -> Value {
-    let frame =
-        |name: &str, url: &str, line: i64| json!({ "functionName": name, "url": url, "lineNumber": line });
+    let frame = |name: &str, url: &str, line: i64| json!({ "functionName": name, "url": url, "lineNumber": line });
     json!({
         "nodes": [
             { "id": 1, "callFrame": frame("(root)", "", 0), "children": [2, 3] },
@@ -146,7 +147,9 @@ impl Harness {
             elapsed_ms: AtomicU32::new(0),
         });
         let counts = Arc::new(Mutex::new(Counts::default()));
-        let monitor = Arc::new(LagMonitor::new(Arc::clone(&clock) as Arc<dyn MeasuringClock>));
+        let monitor = Arc::new(LagMonitor::new(
+            Arc::clone(&clock) as Arc<dyn MeasuringClock>
+        ));
         // Spans are only kept while they are counted: a relay stands in for the monitor's timers.
         monitor.relay_slow_sync_spans(Some(Arc::new(|_, _| ())));
         let folder = tempfile::tempdir().unwrap();
@@ -164,7 +167,11 @@ impl Harness {
             clock: Arc::clone(&clock) as Arc<dyn MeasuringClock>,
             files: Arc::new(SystemFiles),
             platform: Platform::current(),
-            directory: folder.path().join("profiles").to_string_lossy().into_owned(),
+            directory: folder
+                .path()
+                .join("profiles")
+                .to_string_lossy()
+                .into_owned(),
         });
         Self {
             profiler: Arc::new(profiler),
@@ -289,7 +296,10 @@ fn rolls_every_fifteen_seconds_and_writes_nothing() {
     assert_eq!(lock(&harness.counts).stopped, [1, 0, 0]);
     assert_eq!(harness.saves(), 0);
     let spans = harness.spans();
-    assert_eq!(spans, [(START_LABEL.to_owned(), 1), (ROLL_LABEL.to_owned(), 1)]);
+    assert_eq!(
+        spans,
+        [(START_LABEL.to_owned(), 1), (ROLL_LABEL.to_owned(), 1)]
+    );
     assert!(!harness.folder.path().join("profiles").exists());
 }
 
@@ -302,7 +312,9 @@ fn writes_the_text_of_the_profile_as_it_is() {
     });
     let told = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&told);
-    (harness.profiler).set_listener(Some(Arc::new(move |summary| lock(&heard).push(summary.clone()))));
+    (harness.profiler).set_listener(Some(Arc::new(move |summary| {
+        lock(&heard).push(summary.clone())
+    })));
     harness.check(120.04);
     let summaries = harness.profiler.summaries();
     assert_eq!(*lock(&told), summaries);
@@ -338,7 +350,10 @@ fn folds_stalls_inside_the_cooldown_into_one_save() {
     assert_eq!(harness.saves(), 2);
     assert_eq!(lock(&harness.counts).live_after_stop.len(), stops + 1);
     let summary = &harness.profiler.summaries()[1];
-    assert_eq!((summary.max_delay_ms.get(), summary.stalled_checks), (200.0, 2));
+    assert_eq!(
+        (summary.max_delay_ms.get(), summary.stalled_checks),
+        (200.0, 2)
+    );
 }
 
 #[test]
@@ -351,7 +366,10 @@ fn summarises_back_to_the_check_before_the_stall() {
     });
     harness.check_after(3_900.0, 5_000);
     let summary = &harness.profiler.summaries()[0];
-    assert_eq!(summary.profile.longest_busy_run_ms, Some(Number::new(3_900.0)));
+    assert_eq!(
+        summary.profile.longest_busy_run_ms,
+        Some(Number::new(3_900.0))
+    );
 }
 
 #[test]
@@ -364,7 +382,10 @@ fn summarises_at_least_the_last_three_seconds() {
     });
     harness.check(150.0);
     let summary = &harness.profiler.summaries()[0];
-    assert_eq!(summary.profile.longest_busy_run_ms, Some(Number::new(2_800.0)));
+    assert_eq!(
+        summary.profile.longest_busy_run_ms,
+        Some(Number::new(2_800.0))
+    );
 }
 
 #[test]
@@ -510,7 +531,10 @@ fn leaves_its_own_work_out_of_the_slow_spans() {
     };
     assert_eq!(
         harness.profiler.summaries()[0].slow_spans,
-        [span("db:transaction", 30.0), span("config:project-read", 20.0)]
+        [
+            span("db:transaction", 30.0),
+            span("config:project-read", 20.0)
+        ]
     );
 }
 
@@ -540,7 +564,11 @@ async fn sees_a_real_stall_and_marks_only_the_window_after_the_save() {
         clock,
         files: Arc::new(SystemFiles),
         platform: Platform::current(),
-        directory: folder.path().join("profiles").to_string_lossy().into_owned(),
+        directory: folder
+            .path()
+            .join("profiles")
+            .to_string_lossy()
+            .into_owned(),
     }));
     profiler.start();
     profiler.start();

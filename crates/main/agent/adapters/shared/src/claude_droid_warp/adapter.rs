@@ -167,7 +167,11 @@ pub struct AgentDeclaration {
 impl AgentDeclaration {
     pub fn key_file_accounts(&self) -> KeyFileAccountSupport {
         KeyFileAccountSupport {
-            key_env_vars: self.key_env_vars.iter().map(|&name| name.to_owned()).collect(),
+            key_env_vars: self
+                .key_env_vars
+                .iter()
+                .map(|&name| name.to_owned())
+                .collect(),
             ..KeyFileAccountSupport::default()
         }
     }

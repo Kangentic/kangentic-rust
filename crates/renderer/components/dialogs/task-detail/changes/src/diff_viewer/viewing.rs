@@ -222,7 +222,11 @@ impl Viewing {
     }
 
     /// A timer that finds the viewer still there when it rings.
-    fn after(self: &Rc<Self>, milliseconds: i32, run: impl FnOnce(&Rc<Self>) + 'static) -> Option<Timeout> {
+    fn after(
+        self: &Rc<Self>,
+        milliseconds: i32,
+        run: impl FnOnce(&Rc<Self>) + 'static,
+    ) -> Option<Timeout> {
         let viewing = Rc::downgrade(self);
         Timeout::new(milliseconds, move || {
             if let Some(viewing) = viewing.upgrade() {
@@ -363,7 +367,8 @@ impl Viewing {
 
     fn unveil(&self) {
         self.veil_timer.take();
-        let is_on = |container: web_sys::Element| container.get_attribute(VEIL).as_deref() == Some("on");
+        let is_on =
+            |container: web_sys::Element| container.get_attribute(VEIL).as_deref() == Some("on");
         if self.container.get().is_some_and(is_on) {
             self.set_veil("off");
         }
@@ -396,7 +401,10 @@ impl Viewing {
             viewing.unveil();
             let settled = Rc::downgrade(viewing);
             let frame = Frame::new(move || {
-                if let Some(viewing) = settled.upgrade().filter(|viewing| viewing.editor().is_some()) {
+                if let Some(viewing) = settled
+                    .upgrade()
+                    .filter(|viewing| viewing.editor().is_some())
+                {
                     viewing.settling.take();
                     viewing.show_laid_out(true);
                 }
@@ -433,7 +441,10 @@ impl Viewing {
                     text: if line.date.is_empty() {
                         author.clone()
                     } else {
-                        format!("{author} · {}", time.format_relative_time(line.date.as_str()))
+                        format!(
+                            "{author} · {}",
+                            time.format_relative_time(line.date.as_str())
+                        )
                     },
                 }),
             })
@@ -506,7 +517,9 @@ impl Viewing {
         let lines = self.first_lines().unwrap_or_default();
         let next = match (direction, self.change_index.get()) {
             (ChangeDirection::Next, None) => Some(0),
-            (ChangeDirection::Next, Some(index)) => Some(index + 1).filter(|next| *next < lines.len()),
+            (ChangeDirection::Next, Some(index)) => {
+                Some(index + 1).filter(|next| *next < lines.len())
+            }
             (ChangeDirection::Previous, None) => lines.len().checked_sub(1),
             (ChangeDirection::Previous, Some(index)) => index.checked_sub(1),
         };
@@ -570,7 +583,8 @@ impl Viewing {
         }
         if let Some(editor) = self.editor() {
             let position = scroll_of(&editor);
-            self.last_scroll.replace(Some(TrackedScroll { key, position }));
+            self.last_scroll
+                .replace(Some(TrackedScroll { key, position }));
         }
     }
 
@@ -665,7 +679,8 @@ impl Viewing {
             return;
         };
         let is_other_file = applied.key != next.key;
-        let is_same_text = applied.content == next.content || applied.content.text == next.content.text;
+        let is_same_text =
+            applied.content == next.content || applied.content.text == next.content.text;
         if !is_other_file && is_same_text {
             return;
         }
@@ -686,7 +701,11 @@ impl Viewing {
         self.applied_reveal.take();
         self.show_laid_out(false);
         let text = &next.content.text;
-        editor.replace(&text.original, &text.modified, LanguageId::new(&text.language));
+        editor.replace(
+            &text.original,
+            &text.modified,
+            LanguageId::new(&text.language),
+        );
         #[cfg(feature = "spec-page")]
         live_viewers().tell(&editor, Told::Replaced);
         self.swaps_now.set(false);

@@ -72,7 +72,9 @@ fn plain(value: Value) -> Value {
         Value::Object(members) => {
             let mut members: Vec<(String, Value)> = members.into_iter().collect();
             members.sort_by(|(left, _), (right, _)| left.cmp(right));
-            let members = members.into_iter().map(|(key, member)| (key, plain(member)));
+            let members = members
+                .into_iter()
+                .map(|(key, member)| (key, plain(member)));
             members.collect::<Map<_, _>>().into()
         }
         other => other,
@@ -153,7 +155,10 @@ impl Scene {
         let mut context = Context::from_waker(&waker);
         for _ in 0..12 {
             if let Some(dom) = &mut *self.dom.borrow_mut() {
-                while std::pin::pin!(dom.wait_for_work()).poll(&mut context).is_ready() {
+                while std::pin::pin!(dom.wait_for_work())
+                    .poll(&mut context)
+                    .is_ready()
+                {
                     dom.render_immediate(&mut dioxus::core::NoOpMutations);
                 }
             }
@@ -170,7 +175,9 @@ impl Scene {
         loop {
             let due = {
                 let mut timers = self.timers.borrow_mut();
-                timers.sort_by(|left, right| left.at.total_cmp(&right.at).then(left.id.cmp(&right.id)));
+                timers.sort_by(|left, right| {
+                    left.at.total_cmp(&right.at).then(left.id.cmp(&right.id))
+                });
                 let is_due = timers.first().is_some_and(|timer| timer.at <= end);
                 is_due.then(|| timers.remove(0))
             };
@@ -207,7 +214,9 @@ pub fn play<Act: Fn(&str, &[Value])>(recording: &str, begin: impl Fn(&Rc<Scene>)
             match name.as_str().unwrap() {
                 "wait" => scene.wait(values[0].as_f64().unwrap()),
                 "answer" => scene.settle_question(&values[0], Ok(values[1].clone())),
-                "fail" => scene.settle_question(&values[0], Err(refused(values[1].as_str().unwrap()))),
+                "fail" => {
+                    scene.settle_question(&values[0], Err(refused(values[1].as_str().unwrap())))
+                }
                 "hang" => drop(scene.hangs.borrow_mut().insert(read(&values[0]))),
                 "event" => scene.tell_page_event(values[0].as_str().unwrap()),
                 name => act(name, values),
@@ -247,7 +256,9 @@ pub fn app_on(scene: &Rc<Scene>, is_windows: bool) -> BrowserApp {
             Configs::new(Store::default(), scene.clone()),
         ),
         closing: Rc::default(),
-        targets: kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets::default(),
+        targets:
+            kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets::default(
+            ),
         keyboard: scene.clone(),
         last_focused: Rc::default(),
         write_to_session: Box::new(|_, _| unreachable!("no play types into a terminal")),
@@ -419,7 +430,9 @@ impl Timers for Scene {
     }
 
     fn clear_timeout(&self, timer: TimerId) {
-        self.timers.borrow_mut().retain(|waiting| waiting.id != timer);
+        self.timers
+            .borrow_mut()
+            .retain(|waiting| waiting.id != timer);
     }
 }
 

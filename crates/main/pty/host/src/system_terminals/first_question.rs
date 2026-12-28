@@ -29,7 +29,9 @@ impl FirstQuestion {
         } else {
             [std::mem::take(&mut self.held), output].concat()
         };
-        let place = output.windows(QUESTION.len()).position(|part| part == QUESTION);
+        let place = output
+            .windows(QUESTION.len())
+            .position(|part| part == QUESTION);
         if let Some(place) = place {
             self.is_found = true;
             output.drain(place..place + QUESTION.len());

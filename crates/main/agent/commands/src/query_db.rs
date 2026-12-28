@@ -128,7 +128,8 @@ fn holds_more(rest: &str) -> bool {
 /// `db.prepare(sql)`. `rusqlite` also reads what follows the first statement, and SQLite carries out many a `PRAGMA`
 /// while it reads it. So the rest is looked at as text, and never given to SQLite.
 fn prepare<'a>(database: &'a Connection, sql: &str) -> std::result::Result<Statement<'a>, String> {
-    let first = first_statement::length(database, sql).and_then(|length| sql.split_at_checked(length));
+    let first =
+        first_statement::length(database, sql).and_then(|length| sql.split_at_checked(length));
     let (first, rest) = first.unwrap_or((sql, ""));
     if holds_more(rest) {
         return Err(MORE_THAN_ONE.to_owned());
@@ -196,7 +197,9 @@ fn without_last_semicolon(sql: &str) -> &str {
 
 /// `escapeMarkdownCell`
 fn in_a_table(text: &str) -> String {
-    text.replace('\\', r"\\").replace('|', r"\|").replace('\n', " ")
+    text.replace('\\', r"\\")
+        .replace('|', r"\|")
+        .replace('\n', " ")
 }
 
 fn data_of(row: &Cells) -> Map<String, Value> {
@@ -225,13 +228,15 @@ pub(crate) fn query_db(params: Params<'_>, context: &CommandContext) -> Result<C
     if sql.is_empty() {
         return decline("sql parameter is required.");
     }
-    let mut rows =
-        read(sql, context).map_err(|reason| CommandError::declined(format!("Query failed: {reason}")))?;
+    let mut rows = read(sql, context)
+        .map_err(|reason| CommandError::declined(format!("Query failed: {reason}")))?;
     let has_more = rows.len() > MAX_ROWS;
     rows.truncate(MAX_ROWS);
     let data: Vec<Map<String, Value>> = rows.iter().map(data_of).collect();
     let Some(first) = data.first() else {
-        return Ok(CommandResponse::message("Query returned 0 rows.".to_owned()));
+        return Ok(CommandResponse::message(
+            "Query returned 0 rows.".to_owned(),
+        ));
     };
     let columns: Vec<&str> = first.keys().map(String::as_str).collect();
     let cell_chars = if rows.len() == 1 {
@@ -255,7 +260,10 @@ pub(crate) fn query_db(params: Params<'_>, context: &CommandContext) -> Result<C
             }
             cut_columns.insert(*column);
             let kept = isize::try_from(cell_chars - 3).unwrap_or(isize::MAX);
-            cells.push(format!("{}...", in_a_table(slice_keeping_pairs(&text, kept))));
+            cells.push(format!(
+                "{}...",
+                in_a_table(slice_keeping_pairs(&text, kept))
+            ));
         }
         lines.push(format!("| {} |", cells.join(" | ")));
     }

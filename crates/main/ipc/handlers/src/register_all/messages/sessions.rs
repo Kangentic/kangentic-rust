@@ -16,7 +16,8 @@ use kangentic_ipc_session_handlers::workflows::{WorkflowMessages, WorkflowPlace}
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
-    LaunchStartPath, PtyResizeOrigin, SessionsSpawnInput, SpawnSessionInput, Task, WorkflowDraftLink,
+    LaunchStartPath, PtyResizeOrigin, SessionsSpawnInput, SpawnSessionInput, Task,
+    WorkflowDraftLink,
 };
 use kangentic_workflows::TaskOnBoard;
 use serde_json::json;
@@ -35,7 +36,9 @@ pub struct SessionMessages {
 
 impl fmt::Debug for SessionMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SessionMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("SessionMessages")
+            .finish_non_exhaustive()
     }
 }
 
@@ -52,7 +55,9 @@ pub fn sessions(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
 
     later(to, part, |part, _, asked: Spawn| async move {
         let input = spawn_input(asked.input)?;
-        part.app.spawn_session(input, asked.project_id.as_deref()).await
+        part.app
+            .spawn_session(input, asked.project_id.as_deref())
+            .await
     });
     later(to, part, |part, _, asked: Kill| async move {
         part.app.kill(&asked.session_id).await
@@ -72,7 +77,8 @@ pub fn sessions(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
         part.app.resume_on_open(&asked.task_id, project_id).await
     });
     now(to, part, |part, _, asked: Reconcile| {
-        part.app.reconcile(&asked.task_id, asked.project_id.as_deref())
+        part.app
+            .reconcile(&asked.task_id, asked.project_id.as_deref())
     });
     later(to, part, |part, _, asked: Reset| async move {
         let project_id = asked.project_id.as_deref();
@@ -132,14 +138,21 @@ fn session_terminals(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
     later(to, part, |part, page, asked: GetScrollback| async move {
         let session_id = &asked.session_id;
         let Some(request) = asked.request_id else {
-            return Ok(ScrollbackReply::Text(part.app.scrollback(session_id).await?));
+            return Ok(ScrollbackReply::Text(
+                part.app.scrollback(session_id).await?,
+            ));
         };
         let (page, request) = (u64::from(page.id), u64::from(request));
-        let reply = part.app.scrollback_for_page(session_id, page, request).await?;
+        let reply = part
+            .app
+            .scrollback_for_page(session_id, page, request)
+            .await?;
         Ok(ScrollbackReply::Result(reply))
     });
     now(to, part, |part, _, asked: NotifyUserInterrupt| {
-        part.manager.telemetry().notify_user_interrupt(&asked.session_id);
+        part.manager
+            .telemetry()
+            .notify_user_interrupt(&asked.session_id);
         Ok(())
     });
 }
@@ -148,14 +161,18 @@ fn session_terminals(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
 fn session_reads(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
     use messages::sessions::*;
 
-    now(to, part, |part, _, _: List| Ok(part.manager.list_sessions()));
+    now(to, part, |part, _, _: List| {
+        Ok(part.manager.list_sessions())
+    });
     now(to, part, |part, _, _: GetFirstOutput| {
         Ok(part.manager.first_output_cache())
     });
     now(to, part, |part, _, asked: GetUsage| {
         Ok(part.app.usage(asked.project_id.as_deref()))
     });
-    now(to, part, |part, _, _: GetQueueSnapshot| part.app.queue_snapshot());
+    now(to, part, |part, _, _: GetQueueSnapshot| {
+        part.app.queue_snapshot()
+    });
     now(to, part, |part, _, asked: GetActivity| {
         Ok(part.app.activity(asked.project_id.as_deref()))
     });
@@ -175,7 +192,10 @@ fn session_reads(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
             .activity_stats_snapshot(&asked.session_id))
     });
     now(to, part, |part, _, asked: GetEvents| {
-        Ok(part.manager.telemetry().events_for_session(&asked.session_id))
+        Ok(part
+            .manager
+            .telemetry()
+            .events_for_session(&asked.session_id))
     });
     now(to, part, |part, _, asked: GetEventsCache| {
         Ok(part.app.events(asked.project_id.as_deref()))
@@ -188,7 +208,9 @@ fn session_reads(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
     });
     later(to, part, |part, _, asked: GetTaskReport| async move {
         let options = TaskReportReadOptions::default();
-        let reading = part.reports.read(&asked.project_id, &asked.task_id, options);
+        let reading = part
+            .reports
+            .read(&asked.project_id, &asked.task_id, options);
         reading.await
     });
     now(to, part, |part, _, asked: GetTaskRoute| {
@@ -211,7 +233,8 @@ pub fn shell_panes(to: &mut impl Answers, part: &impl Has<ShellPaneMessages>) {
     use messages::sessions::StartShell;
 
     later(to, part, |part, _, asked: StartShell| async move {
-        part.start(&json!(asked.project_id), &json!(asked.owner)).await
+        part.start(&json!(asked.project_id), &json!(asked.owner))
+            .await
     });
 }
 
@@ -236,7 +259,8 @@ pub fn task_crud(to: &mut impl Answers, part: &impl Has<TaskCrudMessages>) {
     });
     later(to, part, |part, _, asked: ResolveIssueLink| async move {
         let (project_id, task_id) = (asked.project_id.as_deref(), asked.task_id.as_deref());
-        part.resolve_issue_link(&asked.text, project_id, task_id).await
+        part.resolve_issue_link(&asked.text, project_id, task_id)
+            .await
     });
     later(to, part, |part, page, asked: Delete| async move {
         let project_id = asked.project_id.as_deref();
@@ -274,12 +298,15 @@ pub fn task_branch(to: &mut impl Answers, part: &impl Has<TaskBranchMessages>) {
 
     later(to, part, |part, page, asked: SwitchBranch| async move {
         let project_id = asked.project_id.as_deref();
-        let task = part.switch_branch(Some(page), &asked.input, project_id).await?;
+        let task = part
+            .switch_branch(Some(page), &asked.input, project_id)
+            .await?;
         still_there(task, &asked.input.task_id)
     });
     later(to, part, |part, page, asked: UpdateFromBase| async move {
         let project_id = asked.project_id.as_deref();
-        part.update_from_base(Some(page), &asked.input, project_id).await
+        part.update_from_base(Some(page), &asked.input, project_id)
+            .await
     });
 }
 
@@ -293,7 +320,9 @@ fn still_there(task: Option<Task>, task_id: &str) -> Result<Task, Failure> {
 pub fn workflows(to: &mut impl Answers, part: &impl Has<WorkflowMessages>) {
     use messages::workflows::*;
 
-    now(to, part, |part, _, asked: List| Ok(part.list(&asked.project_id)?));
+    now(to, part, |part, _, asked: List| {
+        Ok(part.list(&asked.project_id)?)
+    });
     now(to, part, |part, _, _: ListAll| Ok(part.list_all()?));
     now(to, part, |part, _, asked: ListSupersessions| {
         Ok(part.list_supersessions(&asked.project_id)?)
@@ -317,7 +346,9 @@ pub fn workflows(to: &mut impl Answers, part: &impl Has<WorkflowMessages>) {
         Ok(part.delete(place, asked.options.as_ref()).await?)
     });
     later(to, part, |part, _, asked: Pause| async move {
-        Ok(part.pause(place(&asked.project_id, &asked.workflow_id)).await?)
+        Ok(part
+            .pause(place(&asked.project_id, &asked.workflow_id))
+            .await?)
     });
     later(to, part, |part, _, asked: AgentPause| async move {
         Ok(part.pause_agent(&asked.workflow_id).await?)
@@ -384,7 +415,9 @@ pub fn workflow_starts(to: &mut impl Answers, part: &impl Has<WorkflowMessages>)
         Ok(part.start(place, &asked.reset_task_ids).await?)
     });
     later(to, part, |part, _, asked: Resume| async move {
-        Ok(part.resume(place(&asked.project_id, &asked.workflow_id)).await?)
+        Ok(part
+            .resume(place(&asked.project_id, &asked.workflow_id))
+            .await?)
     });
     later(to, part, |part, _, asked: AgentOpen| async move {
         let place = place(&asked.project_id, &asked.workflow_id);

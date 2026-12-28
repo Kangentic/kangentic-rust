@@ -3,7 +3,9 @@
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
-use kangentic_shared_types::{ActivityReason, ActivityState, EventType, IdleReason, Number, SessionEvent};
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, EventType, IdleReason, Number, SessionEvent,
+};
 
 use super::SessionTelemetry;
 use crate::background_shell::{BACKGROUND_HOLD_ID, BgShellHost};
@@ -28,12 +30,21 @@ impl Owner {
 }
 
 impl ActivityEngineHost for Owner {
-    fn on_activity_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason) {
+    fn on_activity_change(
+        &self,
+        session_id: &str,
+        activity: ActivityState,
+        reason: &ActivityReason,
+    ) {
         self.ask(|telemetry| telemetry.activity_changed(session_id, activity, reason));
     }
 
     fn on_reason_change(&self, session_id: &str, activity: ActivityState, reason: &ActivityReason) {
-        self.ask(|telemetry| telemetry.host.on_reason_change(session_id, activity, reason));
+        self.ask(|telemetry| {
+            telemetry
+                .host
+                .on_reason_change(session_id, activity, reason)
+        });
     }
 
     fn on_synthetic_event(&self, session_id: &str, event: &SessionEvent) {
@@ -41,7 +52,11 @@ impl ActivityEngineHost for Owner {
     }
 
     fn on_turn_ended(&self, session_id: &str, turn: EndedTurn, held_reported: bool) {
-        self.ask(|telemetry| telemetry.host.on_turn_ended(session_id, turn, held_reported));
+        self.ask(|telemetry| {
+            telemetry
+                .host
+                .on_turn_ended(session_id, turn, held_reported)
+        });
     }
 
     fn on_turn_ended_held(&self, session_id: &str, turn: EndedTurn) {
@@ -49,7 +64,11 @@ impl ActivityEngineHost for Owner {
     }
 
     fn on_turn_started(&self, session_id: &str, started_at: Number, cause: TurnStartCause) {
-        self.ask(|telemetry| telemetry.host.on_turn_started(session_id, started_at, cause));
+        self.ask(|telemetry| {
+            telemetry
+                .host
+                .on_turn_started(session_id, started_at, cause)
+        });
     }
 
     fn is_held(&self, session_id: &str) -> bool {
@@ -110,7 +129,11 @@ impl BgShellHost for Owner {
     fn named_shell_ids(&self, session_id: &str) -> Vec<String> {
         self.ask(|telemetry| {
             let state = telemetry.engine.state(session_id).unwrap_or_default();
-            [state.background_shell_ids, state.exempt_background_shell_ids].concat()
+            [
+                state.background_shell_ids,
+                state.exempt_background_shell_ids,
+            ]
+            .concat()
         })
     }
 
@@ -122,17 +145,33 @@ impl BgShellHost for Owner {
     }
 
     fn shell_output_file(&self, session_id: &str, shell_id: &str) -> Option<PathBuf> {
-        self.ask(|telemetry| telemetry.host.background_shell_output_file(session_id, shell_id))
+        self.ask(|telemetry| {
+            telemetry
+                .host
+                .background_shell_output_file(session_id, shell_id)
+        })
     }
 
-    fn terminated_shells_in_transcript(&self, session_id: &str, shell_ids: &[String]) -> Vec<String> {
-        self.ask(|telemetry| telemetry.host.terminated_background_shells(session_id, shell_ids))
+    fn terminated_shells_in_transcript(
+        &self,
+        session_id: &str,
+        shell_ids: &[String],
+    ) -> Vec<String> {
+        self.ask(|telemetry| {
+            telemetry
+                .host
+                .terminated_background_shells(session_id, shell_ids)
+        })
     }
 
     fn ledger_only_shell_ids(&self, session_id: &str) -> Vec<String> {
         self.ask(|telemetry| {
             let state = telemetry.engine.state(session_id).unwrap_or_default();
-            let open = telemetry.open_work.borrow().get(session_id).background_shells;
+            let open = telemetry
+                .open_work
+                .borrow()
+                .get(session_id)
+                .background_shells;
             open.into_iter()
                 .map(|shell| shell.id)
                 .filter(|shell_id| !state.tracks_shell(shell_id))

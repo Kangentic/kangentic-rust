@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use kangentic_activity_tracking::ActivitySource;
 use kangentic_agent_grok::Machine;
-use kangentic_agent_grok::{GrokAdapter, GrokModels, GrokSessionReading, GrokTuiParser, PartialCost};
+use kangentic_agent_grok::{
+    GrokAdapter, GrokModels, GrokSessionReading, GrokTuiParser, PartialCost,
+};
 use kangentic_pty_host::core::agent::{StreamParser, StreamTelemetry, TerminalAgent};
 use kangentic_pty_lifecycle::readers::session_history_reader::{HistoryParser, HistoryReading};
 use kangentic_shared_types::{Number, SessionUsageCost};
@@ -23,7 +25,9 @@ pub(crate) fn runtime(adapter: &Arc<GrokAdapter>) -> Runtime {
                 let adapter = Arc::clone(&locates);
                 Box::pin(async move {
                     let (id, target) = (&lookup.agent_session_id, lookup.cli_target.as_ref());
-                    adapter.locate_new_session_history(id, &lookup.cwd, target).await
+                    adapter
+                        .locate_new_session_history(id, &lookup.cwd, target)
+                        .await
                 })
             }),
             parser: Rc::new(move |_| parser(&parses)),
@@ -43,7 +47,12 @@ fn parser(adapter: &Arc<GrokAdapter>) -> HistoryParser {
         total_cost_usd: Number::ZERO,
         total_duration_ms: Number::ZERO,
     };
-    Box::new(move |content, _| Ok(with_whole_cost(adapter.parse_session_history(content), &mut cost)))
+    Box::new(move |content, _| {
+        Ok(with_whole_cost(
+            adapter.parse_session_history(content),
+            &mut cost,
+        ))
+    })
 }
 
 fn with_whole_cost(told: GrokSessionReading, cost: &mut SessionUsageCost) -> HistoryReading {

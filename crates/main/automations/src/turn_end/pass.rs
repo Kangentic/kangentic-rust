@@ -11,8 +11,9 @@ use futures_util::future::{LocalBoxFuture, ready};
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::local_time::{iso_text, parse_date};
 use kangentic_db_repositories::{
-    AutomationRepository, AutomationRunRepository, CarriedOwnerTurn, RepositoryError, SessionRepository,
-    StartRunInput, SwimlaneRepository, TaskMoveRepository, TaskRepository, TaskVisit,
+    AutomationRepository, AutomationRunRepository, CarriedOwnerTurn, RepositoryError,
+    SessionRepository, StartRunInput, SwimlaneRepository, TaskMoveRepository, TaskRepository,
+    TaskVisit,
 };
 use kangentic_i18n::Locale;
 use kangentic_pty_lifecycle::turn_settled::is_turn_settled;
@@ -25,7 +26,8 @@ use kangentic_shared_types::{
 };
 use kangentic_workflows::turn_app::EndedTaskTurn;
 use kangentic_workflows::{
-    RecoveryTarget, StepOutcome, StepPlace, WorkflowStepResult, needs_owner_question, no_changes_reason,
+    RecoveryTarget, StepOutcome, StepPlace, WorkflowStepResult, needs_owner_question,
+    no_changes_reason,
 };
 use tokio::sync::OnceCell;
 
@@ -36,8 +38,8 @@ use super::runner::{PassKind, PassRequest, TurnEndRunner};
 use super::runner_app::{EngineCheck, EngineSubject};
 use super::workflow::TurnStep;
 use super::{
-    AGENT_REPLY_TIMEOUT_MS, ColumnStopJudgment, NEEDS_A_PERSON_CHECK_ID, NEEDS_A_PERSON_CONDITION, RecapKind,
-    StoppedTurn, TurnOfSession, short,
+    AGENT_REPLY_TIMEOUT_MS, ColumnStopJudgment, NEEDS_A_PERSON_CHECK_ID, NEEDS_A_PERSON_CONDITION,
+    RecapKind, StoppedTurn, TurnOfSession, short,
 };
 use crate::abort::{AbortController, AbortSignal};
 use crate::app::Failure;
@@ -49,7 +51,8 @@ use crate::row_guards::{
 use crate::turn_app::{TurnCompletion, TurnWait};
 
 /// `CARRIED_IN_TURN_REASON`
-pub const CARRIED_IN_TURN_REASON: &str = "The agent's turn began before the task entered this column.";
+pub const CARRIED_IN_TURN_REASON: &str =
+    "The agent's turn began before the task entered this column.";
 /// `AGENT_NOT_IDLE_REASON`
 pub const AGENT_NOT_IDLE_REASON: &str = "The agent was not idle when this was due to run.";
 /// `NEEDS_OWNER_HOLD_REASON`
@@ -148,10 +151,12 @@ impl StoppedTurn for StopTurn {
         let sessions = &self.runner.parts.sessions;
         let (session_id, column_id) = (&self.turn.session_id, &self.subject.column.id);
         let current = self.runner.resolve_subject(&self.turn)?;
-        Ok(current.is_some_and(|current| current.column.id == *column_id)
-            && sessions.is_latest_turn(session_id, self.turn.work_serial)
-            && is_turn_settled(&**sessions, session_id, false)
-            && !self.signal.is_aborted())
+        Ok(
+            current.is_some_and(|current| current.column.id == *column_id)
+                && sessions.is_latest_turn(session_id, self.turn.work_serial)
+                && is_turn_settled(&**sessions, session_id, false)
+                && !self.signal.is_aborted(),
+        )
     }
 }
 
@@ -167,19 +172,24 @@ impl TurnEndRunner {
     ) -> Result<T, Failure> {
         let parts = &self.parts.moves.parts;
         let connection = parts.databases.get(project_id)?;
-        Ok(work(&AutomationRunRepository::new(&connection, &*parts.stamps))?)
+        Ok(work(&AutomationRunRepository::new(
+            &connection,
+            &*parts.stamps,
+        ))?)
     }
 
     fn rows_of(&self, project_id: &str, column_id: &str) -> Result<Vec<ColumnAutomation>, Failure> {
         let parts = &self.parts.moves.parts;
         let connection = parts.databases.get(project_id)?;
-        let automations = AutomationRepository::new(&connection, &*parts.stamps, &*self.parts.failure_log);
+        let automations =
+            AutomationRepository::new(&connection, &*parts.stamps, &*self.parts.failure_log);
         Ok(automations.get_for_trigger(column_id, AutomationTrigger::TurnEnd)?)
     }
 
     fn visit_of(&self, project_id: &str, subject: &Subject) -> Result<Option<TaskVisit>, Failure> {
         let connection = self.parts.moves.parts.databases.get(project_id)?;
-        Ok(TaskMoveRepository::new(&connection).current_visit(&subject.task.id, &subject.column.id)?)
+        Ok(TaskMoveRepository::new(&connection)
+            .current_visit(&subject.task.id, &subject.column.id)?)
     }
 
     fn task(&self, turn: &EndedTaskTurn) -> Result<Option<Task>, Failure> {
@@ -188,7 +198,11 @@ impl TurnEndRunner {
         Ok(TaskRepository::new(&connection, &*parts.stamps).get_by_id(&turn.task_id)?)
     }
 
-    fn engine_subject(&self, turn: &EndedTaskTurn, subject: &Subject) -> Result<EngineSubject, Failure> {
+    fn engine_subject(
+        &self,
+        turn: &EndedTaskTurn,
+        subject: &Subject,
+    ) -> Result<EngineSubject, Failure> {
         Ok(EngineSubject {
             project_id: turn.project_id.clone(),
             project_path: self.parts.host.project_path(&turn.project_id)?,
@@ -249,7 +263,8 @@ impl TurnEndRunner {
         let Some(task) = task.filter(is_its_own) else {
             return Ok(None);
         };
-        let column = SwimlaneRepository::new(&connection, &*parts.stamps).get_by_id(&task.swimlane_id)?;
+        let column =
+            SwimlaneRepository::new(&connection, &*parts.stamps).get_by_id(&task.swimlane_id)?;
         Ok(column.map(|column| Subject {
             task: Rc::new(task),
             column: Rc::new(column),
@@ -266,10 +281,9 @@ impl TurnEndRunner {
         };
         let is_known = self.parts.registry.of(&row.r#type).is_some();
         is_known
-            && row
-                .r#type
-                .known()
-                .is_some_and(|kind| can_column_run(kind, &facts, AutomationTrigger::TurnEnd, None).is_ok())
+            && row.r#type.known().is_some_and(|kind| {
+                can_column_run(kind, &facts, AutomationTrigger::TurnEnd, None).is_ok()
+            })
     }
 
     /// `turnSettled`
@@ -334,7 +348,9 @@ impl TurnEndRunner {
         match visit.origin.known() {
             Some(TaskMoveRecordOrigin::AutoMove) => return Ok(true),
             Some(
-                TaskMoveRecordOrigin::Renderer | TaskMoveRecordOrigin::Mobile | TaskMoveRecordOrigin::Agent,
+                TaskMoveRecordOrigin::Renderer
+                | TaskMoveRecordOrigin::Mobile
+                | TaskMoveRecordOrigin::Agent,
             ) => {}
             _ => return Ok(false),
         }
@@ -343,7 +359,8 @@ impl TurnEndRunner {
         };
         let host = &self.parts.host;
         let path = host.project_path(&turn.project_id)?;
-        let target = host.plan_exit_target(&turn.project_id, path.as_deref(), &subject.task, from)?;
+        let target =
+            host.plan_exit_target(&turn.project_id, path.as_deref(), &subject.task, from)?;
         if target.as_ref() != Some(&subject.column.id) {
             return Ok(false);
         }
@@ -366,7 +383,11 @@ impl TurnEndRunner {
         let mut pending = Vec::new();
         for row in rows {
             // A held turn runs only the rows with a Text match, and its real end runs the others.
-            let is_for_other_pass = if has_final_line(row) { is_drain } else { is_held };
+            let is_for_other_pass = if has_final_line(row) {
+                is_drain
+            } else {
+                is_held
+            };
             if is_for_other_pass || !self.can_run(row, &subject.column) {
                 continue;
             }
@@ -396,7 +417,8 @@ impl TurnEndRunner {
     pub(super) async fn run_pass(self: &Rc<Self>, request: &PassRequest) -> Result<(), Failure> {
         let turn = &request.turn;
         let is_held = request.kind == PassKind::Held;
-        let is_drain = request.kind == PassKind::Ended { was_held: true } && self.take_held_pass_served(turn);
+        let is_drain =
+            request.kind == PassKind::Ended { was_held: true } && self.take_held_pass_served(turn);
         let recaps = self.recaps();
         let recap = recaps
             .is_recap_turn(&turn.session_id, turn.turn_started_at)
@@ -478,8 +500,9 @@ impl TurnEndRunner {
         {
             self.workflow().note_held_turn_drained(&target);
         }
-        let judges_stop =
-            !is_step && !task.automations_disabled && !self.workflow().is_paused(task, &turn.project_id);
+        let judges_stop = !is_step
+            && !task.automations_disabled
+            && !self.workflow().is_paused(task, &turn.project_id);
         if pending.is_empty() && !runs_step && !judges_stop {
             return Ok(());
         }
@@ -545,7 +568,10 @@ impl TurnEndRunner {
         let (task, column) = (&subject.task, &subject.column);
         let is_held = request.kind == PassKind::Held;
         let place = format!("in {}", column.name);
-        match self.wait_until_settled(turn, controller, &place, is_held).await {
+        match self
+            .wait_until_settled(turn, controller, &place, is_held)
+            .await
+        {
             Settled::Go => {}
             Settled::Stop => return Ok(()),
             Settled::Busy => {
@@ -570,7 +596,8 @@ impl TurnEndRunner {
             reply: OnceCell::new(),
             user_messages: OnceCell::new(),
         });
-        let ends_task_unchanged = runs_step && no_changes_reason(reads.reply().await.as_deref()).is_some();
+        let ends_task_unchanged =
+            runs_step && no_changes_reason(reads.reply().await.as_deref()).is_some();
         let rows_to_run = if judges_stop {
             self.hold_for_owner(turn, column, pending, visit_started_at, &reads)
                 .await?
@@ -608,7 +635,11 @@ impl TurnEndRunner {
         let mut has_judged_held_turn = is_held;
         if outcome.is_newer_turn {
             self.abandon_for_newer_work(request, &column.id);
-        } else if runs_step && !repeats_working && !outcome.has_messaged_agent && !outcome.has_held_move {
+        } else if runs_step
+            && !repeats_working
+            && !outcome.has_messaged_agent
+            && !outcome.has_held_move
+        {
             has_judged_held_turn = false;
             if !controller.signal().is_aborted() {
                 let step = TurnStep {
@@ -683,7 +714,14 @@ impl TurnEndRunner {
         turn: &EndedTaskTurn,
         resumed_by: SessionResumer,
     ) -> Result<(), Failure> {
-        if self.parts.moves.parts.databases.get(&turn.project_id).is_err() {
+        if self
+            .parts
+            .moves
+            .parts
+            .databases
+            .get(&turn.project_id)
+            .is_err()
+        {
             return Ok(());
         }
         let is_step = self.task(turn)?.is_some_and(|task| {
@@ -704,8 +742,12 @@ impl TurnEndRunner {
         };
         let (task, column) = (&subject.task, &subject.column);
         let reader = &self.parts.carried.reader;
-        let reply = reader.final_reply(&turn.into(), AGENT_REPLY_TIMEOUT_MS).await;
-        let Ok(Some(reply)) = reply else { return Ok(()) };
+        let reply = reader
+            .final_reply(&turn.into(), AGENT_REPLY_TIMEOUT_MS)
+            .await;
+        let Ok(Some(reply)) = reply else {
+            return Ok(());
+        };
         if controller.signal().is_aborted() {
             return Ok(());
         }

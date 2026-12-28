@@ -26,7 +26,9 @@ use kangentic_ipc_task_handlers::session_resume_for_agent::{AgentResumeParts, Re
 use kangentic_pty_lifecycle::main_thread::TokioTasks;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_shared_types::{ActivityState, ActivityStatsSnapshotRecentTransition, Number, ShellPaneOwner};
+use kangentic_shared_types::{
+    ActivityState, ActivityStatsSnapshotRecentTransition, Number, ShellPaneOwner,
+};
 use kangentic_startup::running::tasks_of_app::{TaskParts, tasks_of_app};
 use kangentic_startup::running::tool_server::AgentToolServer;
 use tokio::sync::broadcast;
@@ -57,8 +59,9 @@ fn closing() -> ToolError {
 
 impl CallerSessions for SteeredSessions {
     fn task_of(&self, session_id: &str) -> Option<String> {
-        self.sessions
-            .of(session_id, |manager, id| manager.sessions().session_task_id(id))
+        self.sessions.of(session_id, |manager, id| {
+            manager.sessions().session_task_id(id)
+        })
     }
 
     fn command_terminal_slot(&self, session_id: &str) -> Option<String> {
@@ -277,14 +280,20 @@ impl SteeringSide {
     /// Tells the messages that wait of each change first, and then whoever waits for a turn.
     pub fn hear(&self, server: &Rc<AgentToolServer>) {
         let events = self.manager.events();
-        let kinds = [EventKind::Activity, EventKind::Exit, EventKind::SessionRemoved];
+        let kinds = [
+            EventKind::Activity,
+            EventKind::Exit,
+            EventKind::SessionRemoved,
+        ];
         let hear = |kind| {
             let (changes, server) = (self.changes.clone(), Rc::downgrade(server));
             events.on(kind, move |event| {
                 let sends = server.upgrade().and_then(|server| server.sends());
                 let (session_id, activity) = match event {
                     ManagerEvent::Activity {
-                        session_id, activity, ..
+                        session_id,
+                        activity,
+                        ..
                     } => {
                         if let Some(sends) = sends {
                             sends.on_activity(session_id, Some(*activity));

@@ -19,7 +19,9 @@ pub struct DescriptionMentionTrigger {
 }
 
 fn is_word_break(unit: u16) -> bool {
-    [' ', '\n', '\t', '\r'].map(|space| space as u16).contains(&unit)
+    [' ', '\n', '\t', '\r']
+        .map(|space| space as u16)
+        .contains(&unit)
 }
 
 /// The mention that ends at the cursor, or `None` with a selection or outside one.

@@ -22,7 +22,10 @@ pub struct MountedTerminals {
 
 impl MountedTerminals {
     /// `set_mounted` replaces the main process's set (`sessions.setMounted`).
-    pub fn new(microtasks: Rc<dyn Microtasks>, set_mounted: impl Fn(Vec<String>) + 'static) -> Rc<Self> {
+    pub fn new(
+        microtasks: Rc<dyn Microtasks>,
+        set_mounted: impl Fn(Vec<String>) + 'static,
+    ) -> Rc<Self> {
         Rc::new(Self {
             counts: RefCell::default(),
             is_publish_scheduled: Cell::new(false),
@@ -36,7 +39,11 @@ impl MountedTerminals {
         let Some(session_id) = session_id.filter(|id| !id.is_empty()) else {
             return Registration::default();
         };
-        *self.counts.borrow_mut().entry(session_id.to_owned()).or_default() += 1;
+        *self
+            .counts
+            .borrow_mut()
+            .entry(session_id.to_owned())
+            .or_default() += 1;
         self.schedule_publish();
         let (terminals, session_id) = (Rc::clone(self), session_id.to_owned());
         Registration::new(move || {

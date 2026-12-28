@@ -1,5 +1,9 @@
 //! What a tool can do in one project, against what the original asked of the app around it and answered.
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "a test fails by panicking"
+)]
 // The row of a task has more members than `json!` takes by default.
 #![recursion_limit = "256"]
 

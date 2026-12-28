@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::json::required;
 use crate::text_enum::string_enum;
 use crate::{
-    ActivityReason, ActivityState, AgentProjectExecution, EventType, Number, OrUnknown, PRMergeReadiness,
-    PRState, SessionStatus, StartBlockedReason, SuspendedBy, Swimlane, Task, WorkflowBoardEnds,
-    WorkflowRouteStep, WorkflowTaskPlace,
+    ActivityReason, ActivityState, AgentProjectExecution, EventType, Number, OrUnknown,
+    PRMergeReadiness, PRState, SessionStatus, StartBlockedReason, SuspendedBy, Swimlane, Task,
+    WorkflowBoardEnds, WorkflowRouteStep, WorkflowTaskPlace,
 };
 
 string_enum! {
@@ -186,7 +186,11 @@ pub struct TaskDetailOwner {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum TaskDetailDestination {
     FocusedExisting {
         owner: TaskDetailOwner,

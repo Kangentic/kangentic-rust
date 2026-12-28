@@ -16,8 +16,8 @@ use kangentic_analytics::analytics::handled_report::ran_for_bucket;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
 use kangentic_remote_link::protocol::messages::{
-    HelperMethod, HelperSnapshot, HostCommandRequest, HostCommandResult, HostProgramInfo, RemoteSessionRoute,
-    RetireIfIdleResult,
+    HelperMethod, HelperSnapshot, HostCommandRequest, HostCommandResult, HostProgramInfo,
+    RemoteSessionRoute, RetireIfIdleResult,
 };
 use kangentic_shared_domain::release::compare_versions;
 use serde::Deserialize;
@@ -121,7 +121,11 @@ pub type Release = Box<dyn FnOnce() + Send + Sync>;
 pub trait UpdateHost: Send + Sync {
     fn program_info(&self, host_id: &str) -> Later<Result<HostProgramInfo>>;
     fn snapshot(&self, host_id: &str) -> Later<Result<HelperSnapshot>>;
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>>;
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>>;
     fn supports(&self, host_id: &str, method: HelperMethod) -> bool;
     fn retire_if_idle(&self, host_id: &str, daemon_pid: i64) -> Later<Result<RetireIfIdleResult>>;
     /// Refuses every start on the host until the answer is called.
@@ -143,8 +147,11 @@ pub trait UpdateSessions: Send + Sync {
         still_eligible: StillEligible,
     ) -> Later<Result<SuspendOutcome>>;
     fn terminal_restartability(&self, session: &HeldRemoteSession) -> Restartability;
-    fn end_terminal(&self, session: &HeldRemoteSession, still_eligible: StillEligible)
-    -> Result<TerminalEnd>;
+    fn end_terminal(
+        &self,
+        session: &HeldRemoteSession,
+        still_eligible: StillEligible,
+    ) -> Result<TerminalEnd>;
     fn end_unused_terminal(&self, session: &HeldRemoteSession);
     fn end_shell(&self, session: &HeldRemoteSession) -> Later<Result<()>>;
     fn resume_tasks(&self, sessions: SessionsByProject) -> Later<Result<()>>;
@@ -284,7 +291,9 @@ enum LinkGoal {
 impl LinkGoal {
     fn is_reached(self, now: LinkCounts) -> bool {
         match self {
-            Self::Dropped(before) => now.drops > before.drops || now.connections > before.connections,
+            Self::Dropped(before) => {
+                now.drops > before.drops || now.connections > before.connections
+            }
             Self::Back(before) => now.connections > before.connections && now.is_connected,
         }
     }
@@ -360,8 +369,9 @@ impl ProgramUpdater {
                 let host = updater.host_or_new(&mut state, host_id);
                 lock(&host.progress).first_connected_at = now;
             }
-            let is_done =
-                |waiter: &mut LinkWaiter| waiter.host_id == host_id && waiter.goal.is_reached(counts);
+            let is_done = |waiter: &mut LinkWaiter| {
+                waiter.host_id == host_id && waiter.goal.is_reached(counts)
+            };
             for waiter in state.waiters.extract_if(.., is_done) {
                 let _ = waiter.reached.send(true);
             }
@@ -424,7 +434,10 @@ impl Updater {
                 settle: Timers::default(),
             })
         };
-        let host = state.hosts.entry(host_id.to_owned()).or_insert_with(new_host);
+        let host = state
+            .hosts
+            .entry(host_id.to_owned())
+            .or_insert_with(new_host);
         host.clone()
     }
 
@@ -437,7 +450,11 @@ impl Updater {
     }
 
     fn link_of(&self, host_id: &str) -> LinkCounts {
-        lock(&self.state).links.get(host_id).copied().unwrap_or_default()
+        lock(&self.state)
+            .links
+            .get(host_id)
+            .copied()
+            .unwrap_or_default()
     }
 
     /// Whether the host was neither removed nor removed and added again.
@@ -534,7 +551,11 @@ impl Updater {
         if host.settle.is_armed(SETTLE) {
             return Ok(());
         }
-        let (updater, waiting, id) = (Arc::downgrade(self), Arc::downgrade(&host), host_id.to_owned());
+        let (updater, waiting, id) = (
+            Arc::downgrade(self),
+            Arc::downgrade(&host),
+            host_id.to_owned(),
+        );
         host.settle.arm(SETTLE, self.deps.timing.settle, move || {
             let (Some(updater), Some(host)) = (updater.upgrade(), waiting.upgrade()) else {
                 return;
@@ -578,7 +599,10 @@ impl Updater {
 
     fn holds_every_live_session(&self, host_id: &str, snapshot: &HelperSnapshot) -> bool {
         let routes = self.deps.sessions.live_remote_ptys(host_id);
-        let held: HashSet<&str> = routes.iter().map(|route| route.session_id.as_str()).collect();
+        let held: HashSet<&str> = routes
+            .iter()
+            .map(|route| route.session_id.as_str())
+            .collect();
         let mut records = snapshot.sessions.iter();
         records.all(|record| !record.alive || held.contains(record.session_id.as_str()))
     }
@@ -594,7 +618,8 @@ impl Updater {
         if host.phase() != HostPhase::Idle {
             return Ok(());
         }
-        let Some(app_version) = (self.deps.app_version)().filter(|version| !version.is_empty()) else {
+        let Some(app_version) = (self.deps.app_version)().filter(|version| !version.is_empty())
+        else {
             return Ok(());
         };
         let looked = async {
@@ -687,7 +712,10 @@ impl Updater {
             // Held until what waits is noted: a link that comes back, a removal and a quit each look for it
             // after they took this lock.
             let state = lock(&self.state);
-            let is_connected = state.links.get(host_id).is_some_and(|link| link.is_connected);
+            let is_connected = state
+                .links
+                .get(host_id)
+                .is_some_and(|link| link.is_connected);
             let current = state.hosts.get(host_id);
             let is_current = current.is_some_and(|current| Arc::ptr_eq(current, owner));
             if state.is_disposed || (!is_connected && !is_current) {
@@ -719,9 +747,17 @@ impl Updater {
             AfterStop::Resume => {}
         }
         if !suspended.tasks.is_empty()
-            && let Err(error) = self.deps.sessions.resume_tasks(suspended.tasks.clone()).await
+            && let Err(error) = self
+                .deps
+                .sessions
+                .resume_tasks(suspended.tasks.clone())
+                .await
         {
-            self.report(&error, ProgramUpdateStage::Resume, self.elapsed_since(started_at));
+            self.report(
+                &error,
+                ProgramUpdateStage::Resume,
+                self.elapsed_since(started_at),
+            );
             self.log(&format!(
                 "could not resume every agent on host {} after its program update: {}",
                 short_id(host_id),
@@ -730,7 +766,11 @@ impl Updater {
         }
         for terminal in &suspended.terminals {
             if let Err(error) = terminal.start_again().await {
-                self.report(&error, ProgramUpdateStage::Resume, self.elapsed_since(started_at));
+                self.report(
+                    &error,
+                    ProgramUpdateStage::Resume,
+                    self.elapsed_since(started_at),
+                );
             }
         }
     }
@@ -746,5 +786,6 @@ enum AfterStop {
 
 /// The host's version, when it is older than the app's.
 fn older_version(host_version: Option<String>, app_version: Option<&str>) -> Option<String> {
-    host_version.filter(|version| app_version.is_some_and(|app| compare_versions(version, app).is_lt()))
+    host_version
+        .filter(|version| app_version.is_some_and(|app| compare_versions(version, app).is_lt()))
 }

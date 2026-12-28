@@ -28,7 +28,9 @@ use kangentic_config::outside::Later;
 use kangentic_ipc_handlers::ipc_context::IpcContext;
 use kangentic_ipc_helpers::app::ToolServer as _;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
-use kangentic_retrieval_index::answer_run::{self as search, AnswerSearch, FindAnswerSearch, PickRunAccount};
+use kangentic_retrieval_index::answer_run::{
+    self as search, AnswerSearch, FindAnswerSearch, PickRunAccount,
+};
 use kangentic_retrieval_index::app as search_app;
 use kangentic_retrieval_index::retrieval_service::{BackgroundCall, RecordCall, RunBackgroundCall};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -65,12 +67,18 @@ impl BackgroundAnswers {
             context: Rc::clone(context),
         });
         tokio::task::spawn_local(async move { jobs.serve(&own).await });
-        let (registry, accounts, asked) = (Arc::clone(&self.registry), self.accounts.clone(), desk.clone());
+        let (registry, accounts, asked) = (
+            Arc::clone(&self.registry),
+            self.accounts.clone(),
+            desk.clone(),
+        );
         AnswersOfSearch {
             agents: Arc::new(move || {
                 let adapters = registry.adapters();
                 adapters
-                    .map(|adapter| Arc::new(Answerer(Arc::clone(adapter))) as Arc<dyn search::AnswerAgent>)
+                    .map(|adapter| {
+                        Arc::new(Answerer(Arc::clone(adapter))) as Arc<dyn search::AnswerAgent>
+                    })
                     .collect()
             }),
             search: Arc::new(move |project_id, chat_id| {
@@ -86,9 +94,11 @@ impl BackgroundAnswers {
                 })
             }),
             accounts: Arc::new(move |agent, cli_path| {
-                let (accounts, agent, cli_path) = (accounts.clone(), agent.to_owned(), cli_path.to_owned());
+                let (accounts, agent, cli_path) =
+                    (accounts.clone(), agent.to_owned(), cli_path.to_owned());
                 Box::pin(async move {
-                    let account = resolve_background_run_account(accounts.get(), &agent, &cli_path).await?;
+                    let account =
+                        resolve_background_run_account(accounts.get(), &agent, &cli_path).await?;
                     Some(search::BackgroundRunAccount {
                         id: account.id,
                         env: account.env,
@@ -162,7 +172,8 @@ impl BackgroundAccounts for BackgroundAnswers {
         cli_path: &'a str,
     ) -> LocalBoxFuture<'a, Option<BackgroundRunAccount>> {
         Box::pin(async move {
-            let account = resolve_background_run_account(self.accounts.get(), agent, cli_path).await?;
+            let account =
+                resolve_background_run_account(self.accounts.get(), agent, cli_path).await?;
             Some(BackgroundRunAccount {
                 id: account.id,
                 env: secret(account.env),
@@ -267,14 +278,18 @@ impl AnswerAgent for Answerer {
 
     fn answer(&self, run: AgentRun) -> LocalBoxFuture<'_, Result<String, Failure>> {
         match self.0.answer_from_context(request_of(run)) {
-            Some(answering) => answering.map(|answer| answer.map_err(failure)).boxed_local(),
+            Some(answering) => answering
+                .map(|answer| answer.map_err(failure))
+                .boxed_local(),
             None => Box::pin(async { Err(has_no(&*self.0, Feature::AnswersFromContext).into()) }),
         }
     }
 
     fn summarize(&self, run: AgentRun) -> LocalBoxFuture<'_, Result<String, Failure>> {
         match self.0.summarize(request_of(run)) {
-            Some(answering) => answering.map(|answer| answer.map_err(failure)).boxed_local(),
+            Some(answering) => answering
+                .map(|answer| answer.map_err(failure))
+                .boxed_local(),
             None => Box::pin(async { Err(has_no(&*self.0, Feature::Summarizes).into()) }),
         }
     }
@@ -365,7 +380,9 @@ impl search::AnswerAgent for Answerer {
             account_env: request.account_env.unwrap_or_default(),
         });
         match asked {
-            Some(answering) => Box::pin(async move { answering.await.map_err(|error| of_search(&error)) }),
+            Some(answering) => {
+                Box::pin(async move { answering.await.map_err(|error| of_search(&error)) })
+            }
             None => {
                 let error = of_search(&has_no(&*self.0, Feature::AnswersFromContext));
                 Box::pin(async move { Err(error) })

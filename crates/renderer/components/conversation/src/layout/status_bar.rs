@@ -24,13 +24,20 @@ fn agent_counts(state: &SessionState, project_id: &str) -> (usize, usize) {
         let sessions = state.sessions.iter().filter(|session| {
             session.project_id == project_id
                 && session.status == status
-                && !session.workflow_id.iter().flatten().any(|id| !id.is_empty())
+                && !session
+                    .workflow_id
+                    .iter()
+                    .flatten()
+                    .any(|id| !id.is_empty())
                 && !is_shell_pane_session(*session)
                 && !is_design_agent_session(*session)
         });
         sessions.count()
     };
-    (of_tasks(SessionStatus::Running), of_tasks(SessionStatus::Queued))
+    (
+        of_tasks(SessionStatus::Running),
+        of_tasks(SessionStatus::Queued),
+    )
 }
 
 /// How many tasks are not done.
@@ -55,7 +62,9 @@ pub fn StatusBar() -> Element {
     });
     let project_id = project.as_ref().map(|(id, _)| id.clone());
     let (active_sessions, queued) = use_store(app.sessions.store(), move |state| {
-        project_id.as_ref().map_or((0, 0), |id| agent_counts(state, id))
+        project_id
+            .as_ref()
+            .map_or((0, 0), |id| agent_counts(state, id))
     });
     let active_tasks = use_store(app.board.store(), active_task_count);
     let app_version = use_store(app.configs.store(), |config| config.app_version.clone());
@@ -64,7 +73,10 @@ pub fn StatusBar() -> Element {
         .map_or(DEFAULT_AGENT, |(_, agent)| agent)
         .to_owned();
     let missing_agent = use_store(app.configs.store(), move |config| {
-        let agent = config.agent_list.iter().find(|agent| agent.name == default_agent);
+        let agent = config
+            .agent_list
+            .iter()
+            .find(|agent| agent.name == default_agent);
         agent
             .filter(|agent| !agent.found)
             .map(|agent| agent.display_name.clone())

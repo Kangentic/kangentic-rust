@@ -16,7 +16,8 @@ use tokio::task::AbortHandle;
 use crate::git_queue::{GitLockOptions, GitQueueClearedError};
 use crate::worktrees::{Worktrees, lock};
 
-const AUTO_FETCH_INTERVAL_MS: i64 = kangentic_shared_domain::git::AUTO_FETCH_INTERVAL_MS.cast_signed();
+const AUTO_FETCH_INTERVAL_MS: i64 =
+    kangentic_shared_domain::git::AUTO_FETCH_INTERVAL_MS.cast_signed();
 
 /// What the scheduler asks of the app.
 pub trait AutoFetchApp: Send + Sync {
@@ -98,12 +99,15 @@ impl GitFetchScheduler {
     }
 
     fn is_auto_fetch_on(&self, project_path: &str) -> bool {
-        self.0.app.is_auto_fetch_on(project_path).unwrap_or_else(|error| {
-            let reporter = self.0.worktrees.git().worktree_reporter();
-            let tags = [("stage", "auto_fetch_config")];
-            crate::error::report(reporter, &*error, &tags, ReportLevel::Error);
-            false
-        })
+        self.0
+            .app
+            .is_auto_fetch_on(project_path)
+            .unwrap_or_else(|error| {
+                let reporter = self.0.worktrees.git().worktree_reporter();
+                let tags = [("stage", "auto_fetch_config")];
+                crate::error::report(reporter, &*error, &tags, ReportLevel::Error);
+                false
+            })
     }
 
     /// `sweep(context, project)`. The one of a tick gives its generation, and stays out after a stop.
@@ -134,7 +138,10 @@ impl GitFetchScheduler {
                 tracing::error!("[auto-fetch] sweep failed: {error}");
             }
         };
-        tokio::spawn(with_project_log(ProjectLogTarget::new(&project.name, None), work));
+        tokio::spawn(with_project_log(
+            ProjectLogTarget::new(&project.name, None),
+            work,
+        ));
     }
 
     fn arm(&self, project: Arc<Project>, generation: u64, delay_ms: i64) {
@@ -286,7 +293,10 @@ mod tests {
         /// How many sweeps there were since the last look.
         fn sweeps(&self) -> usize {
             let asked = self.remote.asked();
-            let all = asked.iter().filter(|line| line.contains("fetch --all")).count();
+            let all = asked
+                .iter()
+                .filter(|line| line.contains("fetch --all"))
+                .count();
             let mut seen = self.seen.lock().unwrap();
             all - std::mem::replace(&mut *seen, all)
         }
@@ -313,10 +323,14 @@ mod tests {
         let seen: Arc<Mutex<Option<ProjectLogTarget>>> = Arc::default();
         let noted = Arc::clone(&seen);
         // This runs where git does, inside the queue's own task.
-        *fixture.while_asked.lock().unwrap() =
-            Some(Box::new(move || *noted.lock().unwrap() = current_project_log()));
+        *fixture.while_asked.lock().unwrap() = Some(Box::new(move || {
+            *noted.lock().unwrap() = current_project_log()
+        }));
         fixture.start("p1").await;
-        assert_eq!(*seen.lock().unwrap(), Some(ProjectLogTarget::new("p1", None)));
+        assert_eq!(
+            *seen.lock().unwrap(),
+            Some(ProjectLogTarget::new("p1", None))
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -330,7 +344,11 @@ mod tests {
         fixture.app.is_broken.store(true, Ordering::SeqCst);
         fixture.start("p1").await;
         fixture.wait(20 * MINUTE).await;
-        assert_eq!(fixture.sweeps(), 1, "settings that cannot be read count as off");
+        assert_eq!(
+            fixture.sweeps(),
+            1,
+            "settings that cannot be read count as off"
+        );
         let report = "stage=auto_fetch_config source=git_worktree error_name=Error error";
         assert_eq!(fixture.fake.reports.all(), [report]);
     }

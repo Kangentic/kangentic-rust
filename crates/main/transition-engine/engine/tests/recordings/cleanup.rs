@@ -18,7 +18,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::cases;
-use crate::cleanup_world::{FakeGit, FakeWorktrees, Look, NoFailures, PROJECT, RemovalAnswers, World};
+use crate::cleanup_world::{
+    FakeGit, FakeWorktrees, Look, NoFailures, PROJECT, RemovalAnswers, World,
+};
 use crate::harness::wait_for;
 
 #[derive(Deserialize)]
@@ -64,8 +66,9 @@ fn orphaned_worktrees_are_told_apart() {
 fn processes_of_finished_tasks_are_looked_for_once() {
     for case in cases("left-process-sweeps") {
         let scenario = case.raw_argument(0).unwrap();
-        let world =
-            World::with_rows(&serde_json::from_value::<Vec<String>>(scenario["sql"].clone()).unwrap());
+        let world = World::with_rows(
+            &serde_json::from_value::<Vec<String>>(scenario["sql"].clone()).unwrap(),
+        );
         let cleanup = world.cleanup();
         let verdicts = wait_for(async {
             let mut verdicts = Vec::new();
@@ -74,7 +77,9 @@ fn processes_of_finished_tasks_are_looked_for_once() {
                     entries @ Value::Array(_) => serde_json::from_value(entries.clone()).unwrap(),
                     _ => Vec::new(),
                 };
-                world.is_stopping_enabled.set(open["stopping"].as_bool().unwrap());
+                world
+                    .is_stopping_enabled
+                    .set(open["stopping"].as_bool().unwrap());
                 world.distros.replace(match open.get("distros") {
                     None => Some(Vec::new()),
                     Some(distros) => serde_json::from_value(distros.clone()).unwrap(),
@@ -105,21 +110,25 @@ fn processes_of_finished_tasks_are_looked_for_once() {
 fn runs_of_an_earlier_run_of_the_app_are_marked_and_pruned() {
     for case in cases("automation-run-sweeps") {
         let scenario = case.raw_argument(0).unwrap().clone();
-        let world =
-            World::with_rows(&serde_json::from_value::<Vec<String>>(scenario["sql"].clone()).unwrap());
+        let world = World::with_rows(
+            &serde_json::from_value::<Vec<String>>(scenario["sql"].clone()).unwrap(),
+        );
         let mut cleanup = world.cleanup();
         let home = scenario.get("home").cloned().unwrap_or(Value::Null);
         cleanup.workflows = Rc::new(move |project_id, workflow_id| {
             assert_eq!((project_id, workflow_id), ("home", "flow"));
             match &home {
-                Value::Bool(_) => Err(Caught::named("Error", "The database connection is not open")),
+                Value::Bool(_) => Err(Caught::named(
+                    "Error",
+                    "The database connection is not open",
+                )),
                 Value::Null => Ok(None),
                 home => Ok(Some(workflow(home))),
             }
         });
         let interrupted = cleanup.sweep_automation_runs();
-        let rows =
-            world.select("SELECT id, status FROM automation_runs WHERE id NOT LIKE 'new-%' ORDER BY id");
+        let rows = world
+            .select("SELECT id, status FROM automation_runs WHERE id NOT LIKE 'new-%' ORDER BY id");
         let count = world.ids_left("automation_runs").len();
         case.assert_returns(&json!({ "interrupted": interrupted, "rows": rows, "count": count }));
     }
@@ -180,8 +189,9 @@ fn a_workflow_is_read_from_the_database_of_its_project() {
 fn worktrees_of_finished_tasks_are_removed_again() {
     for case in cases("done-removal-retries") {
         let scenario = case.raw_argument(0).unwrap();
-        let world =
-            World::with_rows(&serde_json::from_value::<Vec<String>>(scenario["sql"].clone()).unwrap());
+        let world = World::with_rows(
+            &serde_json::from_value::<Vec<String>>(scenario["sql"].clone()).unwrap(),
+        );
         let answers = scenario["answers"].as_object().unwrap();
         let answers: HashMap<String, RemovalAnswers> = answers
             .iter()
@@ -200,7 +210,8 @@ fn worktrees_of_finished_tasks_are_removed_again() {
             ids => serde_json::from_value(ids.clone()).unwrap(),
         };
         let cleanup = world.cleanup();
-        let cleaned = wait_for(cleanup.retry_done_removals(PROJECT, &Rc::new(left_running))).unwrap();
+        let cleaned =
+            wait_for(cleanup.retry_done_removals(PROJECT, &Rc::new(left_running))).unwrap();
         case.assert_returns(
             &json!({ "cleaned": cleaned, "log": world.log.take(), "tasks": world.tasks_left() }),
         );

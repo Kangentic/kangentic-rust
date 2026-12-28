@@ -18,7 +18,10 @@ pub enum DatabaseError {
     Sqlite(#[from] rusqlite::Error),
     /// The file holds tables, but not those of 0.74.0. Nothing in it was changed.
     #[error("{path} does not hold the tables of Kangentic 0.74.0, and older data is not updated: {differences}", path = shown(.path))]
-    OtherTables { path: PathBuf, differences: Differences },
+    OtherTables {
+        path: PathBuf,
+        differences: Differences,
+    },
     /// The folder of the databases could not be made.
     #[error("cannot make the folder {}: {source}", shown(.path))]
     Folder { path: PathBuf, source: io::Error },
@@ -188,7 +191,10 @@ mod tests {
         let error = connection.prepare("SELECT absent").unwrap_err();
         assert_eq!(sqlite_message(&error), "no such column: absent");
         assert_eq!(sqlite_code(&error).as_deref(), Some("SQLITE_ERROR"));
-        assert_eq!(DatabaseError::from(error).to_string(), "no such column: absent");
+        assert_eq!(
+            DatabaseError::from(error).to_string(),
+            "no such column: absent"
+        );
     }
 
     #[test]
@@ -208,7 +214,8 @@ mod tests {
 
     #[test]
     fn a_long_list_of_differences_is_cut() {
-        let list = |count: usize| Differences((1..=count).map(|index| format!("d{index}")).collect());
+        let list =
+            |count: usize| Differences((1..=count).map(|index| format!("d{index}")).collect());
         assert_eq!(list(2).to_string(), "d1, d2");
         assert_eq!(list(5).to_string(), "d1, d2, d3, d4, d5");
         assert_eq!(list(8).to_string(), "d1, d2, d3, d4, d5, and 3 more");

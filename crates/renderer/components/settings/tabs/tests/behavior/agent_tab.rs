@@ -20,11 +20,18 @@ fn row(place: usize, more: Value) -> Value {
 /// The first project starts sessions with this agent.
 fn starting(name: &str, agents: Value) -> Value {
     let projects = json!([row(0, json!({ "default_agent": name })), row(1, json!({}))]);
-    with(open_project(), json!({ "projects": projects, "agents": agents }))
+    with(
+        open_project(),
+        json!({ "projects": projects, "agents": agents }),
+    )
 }
 
 fn open(name: &str, more: Value) -> TabPage {
-    TabPage::open("agent", starting(name, json!([agent(name, more)])), json!({}))
+    TabPage::open(
+        "agent",
+        starting(name, json!([agent(name, more)])),
+        json!({}),
+    )
 }
 
 fn opencode(answers: Value) -> TabPage {
@@ -46,7 +53,10 @@ fn an_agent_that_is_not_signed_in_shows_how_to_sign_in() {
         let page = open(name, json!({ "authenticated": false }));
         assert!(has_text(&page, "Not signed in"), "{name}");
         assert!(
-            has_text(&page, &format!("Run {command} in your terminal to authenticate.")),
+            has_text(
+                &page,
+                &format!("Run {command} in your terminal to authenticate.")
+            ),
             "{name}"
         );
         let copy = page.get(&format!("agent-tab-copy-login-{name}"));
@@ -154,9 +164,15 @@ const QUIET: &str = "aria-label=Quiet";
 #[test]
 fn a_startup_switch_shows_what_is_stored_or_else_its_default() {
     let page = with_options(json!({}));
-    assert_eq!((page.is_checked(APPS), page.is_checked(QUIET)), (true, false));
+    assert_eq!(
+        (page.is_checked(APPS), page.is_checked(QUIET)),
+        (true, false)
+    );
     let page = with_options(json!({ "codex": { "disableApps": false } }));
-    assert_eq!((page.is_checked(APPS), page.is_checked(QUIET)), (false, false));
+    assert_eq!(
+        (page.is_checked(APPS), page.is_checked(QUIET)),
+        (false, false)
+    );
     let page = open("claude", json!({}));
     assert!(page.find("setting-row-agent.launchOptions").is_none());
 }
@@ -220,7 +236,8 @@ fn the_server_is_saved_for_every_project_and_its_folder_for_this_one() {
     let mut page = opencode(json!({}));
     page.click("execution-mode-opencode-remote");
     page.asked();
-    let server = |server: Value| saved(json!({ "agent": { "executionServers": { "opencode": server } } }));
+    let server =
+        |server: Value| saved(json!({ "agent": { "executionServers": { "opencode": server } } }));
     let url = "http://10.0.0.5:4096";
     page.type_in(URL, url);
     assert_eq!(
@@ -228,8 +245,12 @@ fn the_server_is_saved_for_every_project_and_its_folder_for_this_one() {
         server(json!({ "url": url, "auth": { "kind": "none" } }))
     );
     page.type_in("execution-server-password-opencode", "secret");
-    let auth = |username: &str| json!({ "kind": "basic", "username": username, "password": "secret" });
-    assert_eq!(page.asked()[0], server(json!({ "url": url, "auth": auth("") })));
+    let auth =
+        |username: &str| json!({ "kind": "basic", "username": username, "password": "secret" });
+    assert_eq!(
+        page.asked()[0],
+        server(json!({ "url": url, "auth": auth("") }))
+    );
     page.type_in("execution-server-username-opencode", "dev");
     assert_eq!(
         page.asked()[0],
@@ -273,7 +294,10 @@ fn a_test_of_the_server_says_how_it_went() {
     );
     page.click(TEST);
     assert_eq!(label(&page), "Server URLv1.14.25Test connection");
-    answer(&mut page, says(json!({ "reachable": true, "version": null })));
+    answer(
+        &mut page,
+        says(json!({ "reachable": true, "version": null })),
+    );
     page.click(TEST);
     assert_eq!(label(&page), "Server URLReachableTest connection");
     answer(
@@ -299,13 +323,20 @@ fn a_tool_in_wsl_shows_where_it_was_found_or_why_not() {
         "claude",
         json!({ "cliTarget": wsl, "version": "2.1.311", "supportsWslCli": true }),
     );
-    assert_eq!(page.get("agent-cli-status-claude").text, "WSL: Ubuntuv2.1.311");
+    assert_eq!(
+        page.get("agent-cli-status-claude").text,
+        "WSL: Ubuntuv2.1.311"
+    );
     assert!(page.find("agent-cli-detail-claude").is_none());
 
     let error = "/usr/bin/env: 'node': No such file or directory";
-    let failed = json!({ "found": false, "version": null, "cliTarget": wsl, "detectionError": error });
+    let failed =
+        json!({ "found": false, "version": null, "cliTarget": wsl, "detectionError": error });
     let page = open("claude", failed.clone());
-    assert_eq!(page.get("agent-cli-status-claude").text, "WSL: UbuntuNot found");
+    assert_eq!(
+        page.get("agent-cli-status-claude").text,
+        "WSL: UbuntuNot found"
+    );
     assert_eq!(page.get("agent-cli-detail-claude").text, error);
 
     let page = open(
@@ -333,8 +364,14 @@ fn capable(name: &str, more: Value) -> Value {
 /// Two projects with starts of their own. The board shows the first and the settings the second.
 fn two_projects() -> Value {
     let projects = json!([
-        row(0, json!({ "default_model": "opus", "default_effort": "high" })),
-        row(1, json!({ "default_model": "sonnet", "default_effort": "low" })),
+        row(
+            0,
+            json!({ "default_model": "opus", "default_effort": "high" })
+        ),
+        row(
+            1,
+            json!({ "default_model": "sonnet", "default_effort": "low" })
+        ),
     ]);
     let agents = json!([
         capable("claude", json!({})),
@@ -389,9 +426,11 @@ fn another_agent_takes_its_own_permissions_and_no_model() {
     page.click("project-default-agent-toggle");
     page.click("project-default-agent-option-kimi");
     let asked = page.asked();
-    let written =
-        json!(["config.setProjectOverridesByPath", [BETA, { "agent": { "permissionMode": "default" } }]]);
-    assert_eq!(asked[0], json!(["projects.setDefaultAgent", ["two", "kimi"]]));
+    let written = json!(["config.setProjectOverridesByPath", [BETA, { "agent": { "permissionMode": "default" } }]]);
+    assert_eq!(
+        asked[0],
+        json!(["projects.setDefaultAgent", ["two", "kimi"]])
+    );
     assert!(asked.contains(&written), "{asked:?}");
     assert!(
         asked.contains(&json!(["projects.setDefaultModel", ["two", null]])),
@@ -466,7 +505,10 @@ fn the_permissions_of_the_new_agent_are_not_saved_after_the_panel_closed() {
         page.click("project-default-agent-toggle");
         page.click("project-default-agent-option-kimi");
         page.close();
-        answer(&mut page, json!({ "config.setProjectOverridesByPath": refusal }));
+        answer(
+            &mut page,
+            json!({ "config.setProjectOverridesByPath": refusal }),
+        );
         let written = writes_projects()["projects.setDefaultAgent"]["ok"].clone();
         page.inside(|tabs| tabs.main.release("projects.setDefaultAgent", written));
         assert_eq!(page.toasts(), [json!(["error", "Setting not saved", body])]);
@@ -500,7 +542,10 @@ fn the_agents_of_the_other_project_are_asked_for_again() {
 
 #[test]
 fn a_target_that_is_no_project_has_no_starts_to_change() {
-    let state = with(two_projects(), json!({ "settingsPath": "C:\\Users\\dev\\gone" }));
+    let state = with(
+        two_projects(),
+        json!({ "settingsPath": "C:\\Users\\dev\\gone" }),
+    );
     let page = TabPage::open("agent", state, json!({}));
     assert!(page.get("project-default-agent").is_disabled());
     assert_eq!(value(&page, "project-default-model"), "");
@@ -522,7 +567,11 @@ fn a_copied_command_still_says_so_when_its_agent_comes_back() {
 #[test]
 fn a_sign_in_with_a_part_missing_shows_the_other() {
     for (auth, username, password) in [
-        (json!({ "kind": "basic", "username": "dev" }), Some("dev"), None),
+        (
+            json!({ "kind": "basic", "username": "dev" }),
+            Some("dev"),
+            None,
+        ),
         (
             json!({ "kind": "basic", "password": "secret" }),
             None,
@@ -531,7 +580,8 @@ fn a_sign_in_with_a_part_missing_shows_the_other() {
     ] {
         let mut page = opencode(json!({}));
         page.click("execution-mode-opencode-remote");
-        let servers = |auth: Value| json!({ "opencode": { "url": "http://10.0.0.5:4096", "auth": auth } });
+        let servers =
+            |auth: Value| json!({ "opencode": { "url": "http://10.0.0.5:4096", "auth": auth } });
         let stored = servers(auth.clone());
         let global = json!({ "agent": { "executionServers": stored } });
         page.inside(|tabs| tabs.fill(&json!({ "global": global })));

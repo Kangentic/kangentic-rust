@@ -200,7 +200,10 @@ impl World {
     }
 }
 impl Remotes for World {
-    fn read_remotes<'call>(&'call self, _repo_cwd: &'call str) -> BoxFuture<'call, Option<Arc<[GitRemote]>>> {
+    fn read_remotes<'call>(
+        &'call self,
+        _repo_cwd: &'call str,
+    ) -> BoxFuture<'call, Option<Arc<[GitRemote]>>> {
         Box::pin(async { Some(super::remotes_of(self.remotes.as_ref()?)) })
     }
 }
@@ -254,7 +257,10 @@ impl Commands for World {
             }
         }
         let folder = folder.map(|folder| format!("{folder}> "));
-        let named = request.environment.iter().find(|(name, _)| name == "GH_REPO");
+        let named = request
+            .environment
+            .iter()
+            .find(|(name, _)| name == "GH_REPO");
         let named = named.map(|(_, repository)| format!("GH_REPO={repository} "));
         let line = format!(
             "{}{}{} {}",
@@ -311,8 +317,12 @@ impl Http for World {
                 let body = body.unwrap_or_else(|| "{}".to_owned());
                 Ok(HttpResponse::whole(status, headers, body))
             }
-            Some(Scripted::Offline { offline }) if offline == "timeout" => Err(NetworkFailure::TimedOut),
-            Some(Scripted::Offline { offline }) => Err(NetworkFailure::Failed { code: Some(offline) }),
+            Some(Scripted::Offline { offline }) if offline == "timeout" => {
+                Err(NetworkFailure::TimedOut)
+            }
+            Some(Scripted::Offline { offline }) => Err(NetworkFailure::Failed {
+                code: Some(offline),
+            }),
             Some(Scripted::Failed { .. }) => panic!("{line} is not a command"),
             None => Ok(HttpResponse::whole(404, Vec::new(), "{}")),
         }
@@ -377,8 +387,8 @@ impl Reporter for World {
             let found = tags.iter().find(|(name, _)| *name == wanted);
             found.map(|(_, value)| value.clone())
         };
-        let [provider, stage, requested_by] =
-            ["provider", "stage", "requested_by"].map(|name| tag(&report.tags, name).unwrap_or_default());
+        let [provider, stage, requested_by] = ["provider", "stage", "requested_by"]
+            .map(|name| tag(&report.tags, name).unwrap_or_default());
         let caller = tag(&report.detail_tags, "caller").unwrap_or_else(|| "nobody".to_owned());
         self.note(format!(
             "report {level} {provider} {stage} {requested_by} {caller}"
@@ -447,7 +457,8 @@ impl Step {
         match self.method.as_str() {
             "branch" => {
                 let (branch, base) = (text(0).unwrap(), text(1));
-                let asking = connector.resolve_for_branch(here, &branch, base.as_deref(), self.options(2));
+                let asking =
+                    connector.resolve_for_branch(here, &branch, base.as_deref(), self.options(2));
                 asking.unwrap().await.map(resolved_json)
             }
             "number" => {
@@ -461,7 +472,8 @@ impl Step {
             }
             "commit" => {
                 let (sha, hint) = (text(0).unwrap(), text(1));
-                let asking = connector.resolve_by_commit(here, &sha, hint.as_deref(), self.options(2));
+                let asking =
+                    connector.resolve_by_commit(here, &sha, hint.as_deref(), self.options(2));
                 asking.unwrap().await.map(resolved_json)
             }
             "url" => {
@@ -516,16 +528,19 @@ impl Step {
             }
             "together" => {
                 let steps = self.given.iter().map(|step| Self::of(step.clone()));
-                let outcomes = steps.map(|step| async move { step.outcome(connector, world).await });
+                let outcomes =
+                    steps.map(|step| async move { step.outcome(connector, world).await });
                 Ok(Box::pin(join_all(outcomes)).await.into())
             }
             "text" => {
                 let text = text(0).unwrap();
                 let remotes = [text.clone()];
                 let extracted = connector.extract(&text);
-                let extracted = extracted.map(|found| json!({ "url": found.url, "number": found.number }));
-                let heads = (1..self.given.len())
-                    .map(|index| connector.head_repository_url(&text, &self.given::<String>(index)));
+                let extracted =
+                    extracted.map(|found| json!({ "url": found.url, "number": found.number }));
+                let heads = (1..self.given.len()).map(|index| {
+                    connector.head_repository_url(&text, &self.given::<String>(index))
+                });
                 Ok(json!({
                     "remote": connector.matches_remote(&remotes),
                     "command": connector.matches_command(&text),
@@ -552,7 +567,10 @@ impl Step {
 }
 
 /// `outcomeOf`
-pub(crate) fn outcome_of<Failure>(answer: Result<Value, Failure>, told: impl Fn(&Failure) -> Value) -> Value {
+pub(crate) fn outcome_of<Failure>(
+    answer: Result<Value, Failure>,
+    told: impl Fn(&Failure) -> Value,
+) -> Value {
     match answer {
         Ok(answer) => json!({ "answer": answer }),
         Err(error) => json!({ "failure": told(&error) }),
@@ -567,7 +585,9 @@ pub(crate) async fn replay<Connector: PrConnector>(
     replay_with(
         recording,
         build,
-        async |connector: &Connector, step: &Step, world: &World| step.outcome(connector, world).await,
+        async |connector: &Connector, step: &Step, world: &World| {
+            step.outcome(connector, world).await
+        },
     )
     .await;
 }
@@ -622,7 +642,9 @@ pub(crate) fn failure_of(error: &PrError) -> Value {
 
 /// A pull request as the original writes it, without the fields that are `undefined`.
 fn resolved_json(found: Option<ResolvedPr>) -> Value {
-    let Some(found) = found else { return Value::Null };
+    let Some(found) = found else {
+        return Value::Null;
+    };
     let mut written = json!({ "url": found.url, "number": found.number, "state": found.state });
     if let Some(base) = found.base_ref_name {
         written["baseRefName"] = base.into();

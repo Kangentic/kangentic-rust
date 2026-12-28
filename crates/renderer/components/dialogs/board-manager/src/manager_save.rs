@@ -19,7 +19,8 @@ use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::window::InProject;
 
 use crate::automation_drafts::{
-    ColumnRename, plan_automation_save, prune_column_rows, remap_draft_ids, rename_columns_in_drafts,
+    ColumnRename, plan_automation_save, prune_column_rows, remap_draft_ids,
+    rename_columns_in_drafts,
 };
 use crate::column_drafts::{build_create_input, build_update_input, is_new_draft_id};
 use crate::manager_state::ManagerState;
@@ -127,7 +128,9 @@ impl BoardSave {
         }
         let are_profiles_dirty = start.are_profiles_dirty();
         if first_error.is_none() && are_profiles_dirty {
-            let sent = self.board.save_board_profiles(profiles.clone(), self.project());
+            let sent = self
+                .board
+                .save_board_profiles(profiles.clone(), self.project());
             if sent.await {
                 take(Box::new(move |state| state.profile_originals = profiles));
             } else {
@@ -197,7 +200,8 @@ impl BoardSave {
         first_error: &mut Option<CaughtError>,
     ) {
         let order = start.lane_order.iter();
-        let changed = order.filter(|id| !start.new_draft_ids.contains(*id) && start.is_column_changed(id));
+        let changed =
+            order.filter(|id| !start.new_draft_ids.contains(*id) && start.is_column_changed(id));
         let sent: Vec<_> = changed
             .filter_map(|id| {
                 let input = build_update_input(start.drafts.get(id)?, start.originals.get(id)?);
@@ -249,7 +253,9 @@ impl BoardSave {
                     new_ids.insert(draft_id.clone(), created.id.clone());
                     saved.creates += 1;
                     let draft_id = draft_id.clone();
-                    take(Box::new(move |state| state.settle_created(&draft_id, &created)));
+                    take(Box::new(move |state| {
+                        state.settle_created(&draft_id, &created)
+                    }));
                 }
                 Err(error) => {
                     first_error.get_or_insert_with(|| as_error(error));
@@ -286,8 +292,9 @@ impl BoardSave {
         // another is not renamed twice.
         let renames = start.drafts.iter().filter_map(|(id, column)| {
             let old_name = &start.originals.get(id)?.name;
-            let is_renamed =
-                !old_name.is_empty() && !js::trim(&column.name).is_empty() && *old_name != column.name;
+            let is_renamed = !old_name.is_empty()
+                && !js::trim(&column.name).is_empty()
+                && *old_name != column.name;
             is_renamed.then(|| ColumnRename {
                 old_name: old_name.clone(),
                 new_name: column.name.clone(),
@@ -304,7 +311,8 @@ impl BoardSave {
             };
             // The list replaces all the column has, and it lacks a row this version cannot show. A deleted column
             // has nothing left to lose.
-            if start.unreadable_automations.contains(&id) && !start.pending_delete_ids.contains(&id) {
+            if start.unreadable_automations.contains(&id) && !start.pending_delete_ids.contains(&id)
+            {
                 first_error.get_or_insert_with(|| {
                     error_saying(t!(
                         "Couldn't save automations on \"{columnName}\"",
@@ -313,9 +321,9 @@ impl BoardSave {
                 });
                 continue;
             }
-            let sent = self
-                .board
-                .replace_automations_for_column(&id, entry.automations, self.project());
+            let sent =
+                self.board
+                    .replace_automations_for_column(&id, entry.automations, self.project());
             match sent.await {
                 Ok(()) => {
                     saved.automation_columns += 1;
@@ -334,7 +342,10 @@ impl BoardSave {
                                 reasonText = rejection_message(&error)
                             )
                         } else {
-                            t!("Couldn't save automations on \"{columnName}\"", columnName = name)
+                            t!(
+                                "Couldn't save automations on \"{columnName}\"",
+                                columnName = name
+                            )
                         })
                     });
                 }

@@ -33,7 +33,10 @@ pub fn shown_pause_at(summary: &WorkflowSummary) -> Option<&str> {
 pub fn run_span_ms(summary: &WorkflowSummary, now: f64, zone: &TimeZone) -> Option<f64> {
     let workflow = &summary.workflow;
     let started_at = parse_time(some_text(workflow.started_at.as_ref())?, zone);
-    let stopped_at = workflow.finished_at.as_deref().or(workflow.paused_at.as_deref());
+    let stopped_at = workflow
+        .finished_at
+        .as_deref()
+        .or(workflow.paused_at.as_deref());
     let stopped_at = stopped_at.or_else(|| shown_pause_at(summary));
     let end = stopped_at
         .filter(|text| !text.is_empty())
@@ -50,5 +53,9 @@ pub fn is_run_span_counting(summary: &WorkflowSummary) -> bool {
 /// The time a row of the list is drawn with. A row whose clock stands still always has the same.
 #[must_use]
 pub fn row_clock(summary: &WorkflowSummary, now: f64) -> f64 {
-    if is_run_span_counting(summary) { now } else { 0.0 }
+    if is_run_span_counting(summary) {
+        now
+    } else {
+        0.0
+    }
 }

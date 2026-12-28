@@ -14,7 +14,9 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::updater::UpdaterState;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Shared, Store};
-use kangentic_ui_stores_board::sessions::{CommandTerminalPromptLaunch, select_live_command_terminal_slots};
+use kangentic_ui_stores_board::sessions::{
+    CommandTerminalPromptLaunch, select_live_command_terminal_slots,
+};
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 
 use crate::reactive::use_store;
@@ -189,7 +191,9 @@ impl CommandBar {
         if drawn.is_open != seen.is_open {
             let project = self.current_project().filter(|_| drawn.is_open);
             let project_id = project.as_ref().map(|project| project.id.as_str());
-            self.page().window.save_command_terminal_open_project(project_id);
+            self.page()
+                .window
+                .save_command_terminal_open_project(project_id);
             let is_waiting = self.0.waiting.borrow().is_some();
             if !drawn.is_open && !is_waiting {
                 self.reclaim_prompt_launches();
@@ -326,12 +330,17 @@ impl CommandBar {
     /// Runs a saved prompt in a new terminal, and shows it.
     pub fn launch_board_prompt(&self, project_id: &str, prompt_id: &str) {
         let page = self.page();
-        let Some(project) = self.current_project().filter(|project| project.id == project_id) else {
+        let Some(project) = self
+            .current_project()
+            .filter(|project| project.id == project_id)
+        else {
             return;
         };
         let sessions = page.sessions.get();
         let launches = sessions.command_terminal_prompt_launches.iter();
-        let waiting = launches.filter(|launch| launch.project_id == project_id).count();
+        let waiting = launches
+            .filter(|launch| launch.project_id == project_id)
+            .count();
         let live = select_live_command_terminal_slots(&sessions.sessions, Some(project_id)).len();
         if live + waiting >= usize::from(MAX_COMMAND_TERMINALS) {
             page.window.toast_no_terminal_for_board_prompt();

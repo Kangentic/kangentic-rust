@@ -26,7 +26,10 @@ pub struct AbandonedTurns {
 }
 
 fn count(counts: &RefCell<HashMap<String, u64>>, session_id: &str) {
-    *counts.borrow_mut().entry(session_id.to_owned()).or_default() += 1;
+    *counts
+        .borrow_mut()
+        .entry(session_id.to_owned())
+        .or_default() += 1;
 }
 
 fn mark(counts: &RefCell<HashMap<String, u64>>, session_id: &str) -> u64 {
@@ -61,7 +64,9 @@ impl AbandonedTurns {
     pub fn note(&self, abandoned: AbandonedTurn) {
         let session_id = &abandoned.turn.session_id;
         if self.turn_end_mark(session_id) == abandoned.turn_end_mark {
-            self.turns.borrow_mut().insert(session_id.clone(), abandoned);
+            self.turns
+                .borrow_mut()
+                .insert(session_id.clone(), abandoned);
         }
     }
 

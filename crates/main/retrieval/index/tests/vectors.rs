@@ -1,7 +1,10 @@
 //! Vectors in the real `sqlite-vec`, which the recorder cannot load: the cases of
 //! `tests/unit/vec-layout-migration.test.ts`, `retrieval-store-vec-reconcile-stop.test.ts` and those of
 //! `retrieval-store-sql.test.ts` that use it.
-#![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it by panicking"
+)]
 
 mod common;
 
@@ -104,7 +107,10 @@ fn table_exists(connection: &Connection, name: &str) -> bool {
 }
 
 fn bytes(vector: &[f32]) -> Vec<u8> {
-    vector.iter().flat_map(|value| value.to_le_bytes()).collect()
+    vector
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect()
 }
 
 /// A project from before the smaller blocks, with every piece embedded.
@@ -133,7 +139,10 @@ fn legacy_project(count: u16) -> (Shared, Vec<i64>) {
 fn conversations_move_to_smaller_blocks_and_writes_made_meanwhile_are_kept() {
     let (database, ids) = legacy_project(300);
     database.on(|connection| {
-        assert_eq!(vec_layout(connection).conversation_table, "memory_chunks_vec");
+        assert_eq!(
+            vec_layout(connection).conversation_table,
+            "memory_chunks_vec"
+        );
         assert_eq!(nearest(connection, 7.0, 1, MODEL), [ids[7]]);
 
         let store = RetrievalStore::new(connection);
@@ -213,7 +222,10 @@ async fn a_reset_during_the_copy_drops_both_tables() {
         let store = RetrievalStore::new(connection);
         assert_eq!(store.copy_conversation_vec_batch(20).unwrap(), 0);
         assert!(vectors_in(connection, "memory_vec_conversation").is_empty());
-        assert_eq!(store.chunks_needing_embedding(MODEL, 100).unwrap().len(), 50);
+        assert_eq!(
+            store.chunks_needing_embedding(MODEL, 100).unwrap().len(),
+            50
+        );
     });
 }
 
@@ -224,7 +236,11 @@ async fn vectors_that_belong_to_no_piece_are_removed() {
         RetrievalStore::new(connection).ensure_vec_table(DIMENSIONS);
         let kept = upsert(connection, "doc-kept", &["a".to_owned()]).inserted_ids;
         let gone = upsert(connection, "doc-gone", &["b".to_owned(), "c".to_owned()]).inserted_ids;
-        let rows = [(kept[0], 1.0, "a"), (gone[0], 2.0, "b"), (gone[1], 3.0, "c")];
+        let rows = [
+            (kept[0], 1.0, "a"),
+            (gone[0], 2.0, "b"),
+            (gone[1], 3.0, "c"),
+        ];
         embed(connection, &rows, MODEL);
         // As a connection without the extension deletes it. The next piece gets the id.
         connection
@@ -321,7 +337,9 @@ async fn vectors_of_another_model_are_never_searched() {
         }
         ids
     });
-    reset_vec(&database, DIMENSIONS, || ready(())).await.unwrap();
+    reset_vec(&database, DIMENSIONS, || ready(()))
+        .await
+        .unwrap();
     database.on(|connection| {
         let store = RetrievalStore::new(connection);
         assert_eq!(store.meta("vec_model").unwrap(), None);

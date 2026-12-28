@@ -107,11 +107,17 @@ fn wait_text(input: &ActivityLineInput, duration: Option<String>) -> (String, St
     let (text, timed) = match wait_kind {
         Some(AgentWaitKind::Question) => (
             t!("Asking you a question"),
-            duration.map(|duration| t!("Asking you a question for {duration}", duration = duration)),
+            duration
+                .map(|duration| t!("Asking you a question for {duration}", duration = duration)),
         ),
         Some(AgentWaitKind::Approval) => (
             t!("Waiting for your approval"),
-            duration.map(|duration| t!("Waiting for your approval for {duration}", duration = duration)),
+            duration.map(|duration| {
+                t!(
+                    "Waiting for your approval for {duration}",
+                    duration = duration
+                )
+            }),
         ),
         Some(AgentWaitKind::Unknown) => (
             t!("Waiting on you"),

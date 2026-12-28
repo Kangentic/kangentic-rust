@@ -31,8 +31,12 @@ pub fn CompletedConversationTab(
             });
             app.start(async move {
                 let mut sessions = asked.await?;
-                sessions.sort_by(|first, second| compare_text(&second.started_at, &first.started_at));
-                Ok(sessions.into_iter().next().map(|session| session.session_id))
+                sessions
+                    .sort_by(|first, second| compare_text(&second.started_at, &first.started_at));
+                Ok(sessions
+                    .into_iter()
+                    .next()
+                    .map(|session| session.session_id))
             })
         },
     );
@@ -44,7 +48,10 @@ pub fn CompletedConversationTab(
         };
     };
     // A list that could not be read shows as an empty one.
-    let anchor = newest.ok().flatten().filter(|session_id| !session_id.is_empty());
+    let anchor = newest
+        .ok()
+        .flatten()
+        .filter(|session_id| !session_id.is_empty());
     let Some(anchor_session_id) = anchor else {
         return rsx! {
             div {

@@ -49,7 +49,9 @@ impl From<&EngineSelection> for EngineFacts {
             .find(|model| Some(model.id) == selected.final_model_id.as_deref());
         Self {
             engine: selected.id.as_str(),
-            live_model_kind: selected.live_model_kind.map_or("none", |kind| kind.as_str()),
+            live_model_kind: selected
+                .live_model_kind
+                .map_or("none", |kind| kind.as_str()),
             final_model_kind: final_model.map_or("none", |model| model.engine_kind.as_str()),
             is_remote: selected.is_remote,
         }
@@ -116,7 +118,10 @@ pub(super) fn report_late_finalize(
         ("live_model_kind", facts.live_model_kind),
         ("final_model_kind", facts.final_model_kind),
         ("held_for", held_for_bucket(frame_count)),
-        ("committed", if committed_partial { "partial" } else { "none" }),
+        (
+            "committed",
+            if committed_partial { "partial" } else { "none" },
+        ),
         ("worker_held", yes_or_no(late.worker_held)),
         ("worker_not_scheduled", yes_or_no(late.worker_not_scheduled)),
     ]);

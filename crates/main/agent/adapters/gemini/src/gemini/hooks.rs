@@ -12,11 +12,14 @@ use kangentic_agent_common::agent::directive_builders::{
     extract_tool, set_detail, set_tool_when, set_wait_kind, set_wait_kind_when,
 };
 use kangentic_agent_common::agent::hook_utils::{
-    AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookCommandError, HookShell, safely_update_settings_file,
+    AgentHook, EVENTS_PATH_FROM_ENVIRONMENT, HookCommandError, HookShell,
+    safely_update_settings_file,
 };
 use kangentic_agent_common::agent::wsl_hook_transport::{WslHookPaths, wsl_hook_event_command};
 use kangentic_agent_common::files::Files;
-use kangentic_agent_launch::hooks::{background_launch_directive, nested_background_shell_hint_entries};
+use kangentic_agent_launch::hooks::{
+    background_launch_directive, nested_background_shell_hint_entries,
+};
 use kangentic_shared_domain::agent::{
     BackgroundCallMatch, BackgroundCommandSpec, BackgroundIdSource, BackgroundLaunchMatch,
 };
@@ -102,14 +105,19 @@ impl GeminiHookCall<'_> {
     fn command(&self, event: EventType, directives: &[String]) -> Result<String, HookCommandError> {
         let event = event.as_str();
         match self {
-            Self::Program(hook) => {
-                hook.event_command(GEMINI_HOOK_SHELL, EVENTS_PATH_FROM_ENVIRONMENT, event, directives)
-            }
+            Self::Program(hook) => hook.event_command(
+                GEMINI_HOOK_SHELL,
+                EVENTS_PATH_FROM_ENVIRONMENT,
+                event,
+                directives,
+            ),
             Self::Script {
                 paths,
                 place,
                 platform,
-            } => Ok(wsl_hook_event_command(paths, place, event, directives, *platform)),
+            } => Ok(wsl_hook_event_command(
+                paths, place, event, directives, *platform,
+            )),
         }
     }
 }
@@ -123,7 +131,9 @@ fn filter_our_hooks(hook: &AgentHook, entries: &[Value]) -> Result<Vec<Value>, G
             Some(Value::Array(commands)) if !commands.contains(&Value::Null) => commands,
             Some(_) => return Err(GeminiHooksError::Malformed),
         };
-        let mut commands = commands.iter().filter_map(|hook| hook.get("command")?.as_str());
+        let mut commands = commands
+            .iter()
+            .filter_map(|hook| hook.get("command")?.as_str());
         Ok(commands.any(|command| hook.is_kangentic_hook_command(command)))
     };
     let mut kept = Vec::new();
@@ -170,7 +180,11 @@ pub fn build_gemini_hooks(
         })?,
     ];
     let message = extract_detail(&["message", "notification"], None, None)?;
-    let tool_end = vec![tool(), approved_plan_exit, background_launch_directive(spec)];
+    let tool_end = vec![
+        tool(),
+        approved_plan_exit,
+        background_launch_directive(spec),
+    ];
     let events: [(&str, Vec<HookedEvent>); 11] = [
         (
             "BeforeTool",
@@ -230,7 +244,10 @@ pub fn build_gemini_hooks(
 ///
 /// # Errors
 /// When a hook is not in Gemini's shape. The settings are then half done.
-pub fn strip_kangentic_entries(hook: &AgentHook, settings: &mut Record) -> Result<bool, GeminiHooksError> {
+pub fn strip_kangentic_entries(
+    hook: &AgentHook,
+    settings: &mut Record,
+) -> Result<bool, GeminiHooksError> {
     let mut changed = false;
     // Whether the hooks of an event are gone now.
     let mut strip = |entries: &mut Value| -> Result<bool, GeminiHooksError> {
@@ -286,7 +303,12 @@ pub(super) fn settings_path(platform: Platform, directory: &str) -> String {
 }
 
 /// `removeHooks(directory)`: takes the app's hooks and its server out of a folder's settings.
-pub fn remove_gemini_hooks(files: &dyn Files, platform: Platform, hook: &AgentHook, directory: &str) {
+pub fn remove_gemini_hooks(
+    files: &dyn Files,
+    platform: Platform,
+    hook: &AgentHook,
+    directory: &str,
+) {
     let path = settings_path(platform, directory);
     let without_ours = |parsed: Value| {
         let Value::Object(mut settings) = parsed else {

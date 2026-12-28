@@ -20,7 +20,11 @@ pub const TOGGLE_CARD_SURFACE: ToggleCardSurface = ToggleCardSurface {
 /// The switch alone. What it stands on says what it is.
 #[component]
 pub fn ToggleIndicator(checked: bool, #[props(default)] class: String) -> Element {
-    let track = if checked { "bg-accent" } else { "bg-edge-input" };
+    let track = if checked {
+        "bg-accent"
+    } else {
+        "bg-edge-input"
+    };
     let thumb = if checked {
         "translate-x-[18px]"
     } else {
@@ -50,7 +54,10 @@ pub fn ToggleCard(
     test_id: Option<String>,
 ) -> Element {
     let look = if disabled {
-        format!("{} opacity-50 cursor-not-allowed", TOGGLE_CARD_SURFACE.disabled)
+        format!(
+            "{} opacity-50 cursor-not-allowed",
+            TOGGLE_CARD_SURFACE.disabled
+        )
     } else {
         format!("cursor-pointer {}", TOGGLE_CARD_SURFACE.enabled)
     };

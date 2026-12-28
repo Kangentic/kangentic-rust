@@ -38,7 +38,12 @@ pub fn FontCombobox(
     let menu = use_field_menu("[data-font-option]");
     let has_fonts = !fonts.is_empty();
     let shows_menu = is_open() && has_fonts;
-    let placement = use_popover_position(&menu.field, &menu.menu, shows_menu, PopoverOptions::UNDER_FIELD);
+    let placement = use_popover_position(
+        &menu.field,
+        &menu.menu,
+        shows_menu,
+        PopoverOptions::UNDER_FIELD,
+    );
     let close = use_callback(move |()| {
         is_open.set(false);
         filter_text.set(None);

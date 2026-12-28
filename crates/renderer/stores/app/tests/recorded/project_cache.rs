@@ -35,7 +35,10 @@ fn a_project_is_warm_when_it_is_loaded_saved_and_unchanged() {
     cache.mark_seen(PROJECT);
     assert!(!cache.is_warm(PROJECT), "seen, with no snapshot");
     cache.save("other", showing("task-1"));
-    assert!(!cache.is_warm("other"), "a snapshot of a project never loaded");
+    assert!(
+        !cache.is_warm("other"),
+        "a snapshot of a project never loaded"
+    );
     cache.save(PROJECT, showing("task-1"));
     assert!(cache.is_warm(PROJECT));
 

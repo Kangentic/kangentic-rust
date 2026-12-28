@@ -16,19 +16,24 @@ use kangentic_remote_link::link::remote_link::RemoteLinkState;
 use kangentic_remote_link::process::{ProgramEnv, ProgramStarter};
 use kangentic_remote_link::protocol::messages::{
     HelperMethod, HelperSnapshot, HostCommandRequest, HostCommandResult, HostFileWrite, HostInfo,
-    HostProgramInfo, HostWriteResult, PathPresence, ReadFileResult, RemoteSessionRoute, RetireIfIdleResult,
+    HostProgramInfo, HostWriteResult, PathPresence, ReadFileResult, RemoteSessionRoute,
+    RetireIfIdleResult,
 };
 use kangentic_shared_types::{Project, ProjectRemote};
 use uuid::Uuid;
 
 use crate::disk::Disk;
 use crate::error::{HostError, Result};
-use crate::host_agent_probe::{HostAgentProbe, HostCommandRunner, SpawnAgentProbe, probe_agent_on_host};
+use crate::host_agent_probe::{
+    HostAgentProbe, HostCommandRunner, SpawnAgentProbe, probe_agent_on_host,
+};
 use crate::host_files::HostFiles;
 use crate::host_git::{HostGitLookup, RemoteProjectFolder};
 use crate::host_paths::RemoteProjectLookup;
 use crate::host_status::{DEFAULT_UNREACHABLE_AFTER, HostStatusBook};
-use crate::host_transfer::{CommandAccessOf, HostAccess, HostAccessLookup, ProjectHosts, ServiceAccess};
+use crate::host_transfer::{
+    CommandAccessOf, HostAccess, HostAccessLookup, ProjectHosts, ServiceAccess,
+};
 use crate::install_identity::read_install_id;
 use crate::live_spawn_refusal::{HangUp, LiveRefusalHost};
 use crate::port_forward_plan::{ListLeases, PortForwardPlan, PortForwardPlanDeps, ProjectHost};
@@ -243,7 +248,11 @@ impl UpdateHost for Updates {
         self.service.snapshot(host_id)
     }
 
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>> {
         self.service.run_command(host_id, request)
     }
 
@@ -438,7 +447,9 @@ impl RemoteHosting {
         };
         let access: HostAccessLookup = {
             let service = service.clone();
-            Arc::new(move |host_id| Some(Arc::new(access_of(&service, host_id)) as Arc<dyn HostAccess>))
+            Arc::new(move |host_id| {
+                Some(Arc::new(access_of(&service, host_id)) as Arc<dyn HostAccess>)
+            })
         };
         let launches = RemoteLaunchResolver {
             hosts: Arc::new(Launches {
@@ -577,11 +588,19 @@ impl AdminHosting for RemoteHosting {
         self.service.read_file(host_id, path, None)
     }
 
-    fn write_files(&self, host_id: &str, files: Vec<HostFileWrite>) -> Later<Result<HostWriteResult>> {
+    fn write_files(
+        &self,
+        host_id: &str,
+        files: Vec<HostFileWrite>,
+    ) -> Later<Result<HostWriteResult>> {
         self.service.write_files(host_id, files, None)
     }
 
-    fn run_command(&self, host_id: &str, request: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+    fn run_command(
+        &self,
+        host_id: &str,
+        request: HostCommandRequest,
+    ) -> Later<Result<HostCommandResult>> {
         self.service.run_command(host_id, request)
     }
 

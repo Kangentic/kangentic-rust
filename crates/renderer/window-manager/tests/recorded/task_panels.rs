@@ -71,7 +71,10 @@ impl Window for Asked {
 
 impl SessionWindow for Asked {
     fn start_shell(&self, project_id: &str, owner: &ShellPaneOwner) -> Answer<Session> {
-        note(&self.0, json!(["call", "sessions.startShell", project_id, owner]));
+        note(
+            &self.0,
+            json!(["call", "sessions.startShell", project_id, owner]),
+        );
         Box::pin(pending())
     }
 
@@ -136,7 +139,10 @@ impl Default for World {
 impl World {
     fn sessions(&self) -> SessionState {
         let mut state = SessionState::default();
-        upsert_session(&mut state, &Shared::new(samples::session(&json!({ "id": "s" }))));
+        upsert_session(
+            &mut state,
+            &Shared::new(samples::session(&json!({ "id": "s" }))),
+        );
         if self.shell {
             let shell = json!({ "id": "sh", "taskId": "sh", "shellFor": { "kind": "task", "taskId": "t" } });
             upsert_session(&mut state, &Shared::new(samples::session(&shell)));
@@ -240,7 +246,10 @@ fn one_panel_of_a_task_window_at_a_time() {
         let world: World = case.argument(0);
         let page = Rc::new(FakePage::default());
         let lines = Rc::clone(&page.lines);
-        let sessions = Sessions::new(Store::new(world.sessions()), Rc::new(Asked(Rc::clone(&lines))));
+        let sessions = Sessions::new(
+            Store::new(world.sessions()),
+            Rc::new(Asked(Rc::clone(&lines))),
+        );
         let is_in_todo = world.role.as_deref() == Some("todo");
         let now = WindowNow {
             project_id: world.project_id.clone(),
@@ -251,7 +260,14 @@ fn one_panel_of_a_task_window_at_a_time() {
         };
         let clock = Rc::new(FakeWindow::default());
         let timers = Rc::clone(&clock) as _;
-        let panels = TaskPanels::new("t", "w-window-1", is_in_todo, sessions.clone(), page, timers);
+        let panels = TaskPanels::new(
+            "t",
+            "w-window-1",
+            is_in_todo,
+            sessions.clone(),
+            page,
+            timers,
+        );
         let last = Cell::new(open_panels(&sessions.get()));
         let (written, store) = (Rc::clone(&lines), sessions.store().clone());
         let _hears = store.subscribe(move |state, _| {

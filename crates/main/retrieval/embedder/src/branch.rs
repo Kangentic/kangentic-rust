@@ -25,7 +25,12 @@ pub trait DefaultBranch: Send + Sync {
     ) -> impl Future<Output = Result<Vec<CommitEntry>, BranchGitError>> + Send;
 
     /// Whether `head` has this commit in its past.
-    fn is_ancestor(&self, project_path: &str, commit: &str, head: &str) -> impl Future<Output = bool> + Send;
+    fn is_ancestor(
+        &self,
+        project_path: &str,
+        commit: &str,
+        head: &str,
+    ) -> impl Future<Output = bool> + Send;
 
     /// Every file of a commit.
     fn list_tree(
@@ -66,7 +71,11 @@ impl DefaultBranch for BranchGit {
         self.run(project_path, &args).await.is_ok()
     }
 
-    async fn list_tree(&self, project_path: &str, commit: &str) -> Result<Vec<TreeEntry>, BranchGitError> {
+    async fn list_tree(
+        &self,
+        project_path: &str,
+        commit: &str,
+    ) -> Result<Vec<TreeEntry>, BranchGitError> {
         Ok(Self::list_tree(self, project_path, commit).await?)
     }
 

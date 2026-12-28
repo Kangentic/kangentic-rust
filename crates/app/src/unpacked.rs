@@ -33,7 +33,9 @@ impl UnpackedScreens {
             let (packed, key) = (Arc::clone(&packed), AssetKey::from(name.as_str()));
             let unpack = move || packed.get(&key).map(Cow::into_owned);
             // With no thread to be had, the file is unpacked when it is asked for.
-            let unpacking = thread::Builder::new().name("unpack".to_owned()).spawn(unpack);
+            let unpacking = thread::Builder::new()
+                .name("unpack".to_owned())
+                .spawn(unpack);
             Some((name, unpacking.ok()?))
         });
         let first = Mutex::new(first.collect());
@@ -79,7 +81,9 @@ impl Assets<Wry> for UnpackedScreens {
     }
 
     fn get(&self, key: &AssetKey) -> Option<Cow<'_, [u8]>> {
-        self.take(key).map(Cow::Owned).or_else(|| self.packed.get(key))
+        self.take(key)
+            .map(Cow::Owned)
+            .or_else(|| self.packed.get(key))
     }
 
     fn iter(&self) -> Box<AssetsIter<'_>> {
@@ -133,7 +137,10 @@ mod tests {
         let screens = UnpackedScreens::start(Box::new(Packed(Arc::clone(&unpacked))));
         // The name a page asks by has no slash in front.
         let program = AssetKey::from("assets/app.wasm");
-        assert_eq!(screens.get(&program).as_deref(), Some(b"program".as_slice()));
+        assert_eq!(
+            screens.get(&program).as_deref(),
+            Some(b"program".as_slice())
+        );
         assert_eq!(
             screens.get(&"index.html".into()).as_deref(),
             Some(b"page".as_slice())
@@ -143,7 +150,10 @@ mod tests {
             2,
             "both before they were asked for"
         );
-        assert_eq!(screens.get(&program).as_deref(), Some(b"program".as_slice()));
+        assert_eq!(
+            screens.get(&program).as_deref(),
+            Some(b"program".as_slice())
+        );
         assert_eq!(unpacked.load(Ordering::Relaxed), 3);
         assert!(screens.get(&"no-such-file".into()).is_none());
     }

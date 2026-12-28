@@ -63,7 +63,10 @@ impl FakeHost {
 }
 
 impl SessionHost for FakeHost {
-    fn spawn(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
+    fn spawn(
+        &self,
+        params: SpawnParams,
+    ) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
         self.last_args.replace(params.args.clone());
         let mut recorded = json!(params);
         without_history_setup(&mut recorded["args"]);
@@ -87,14 +90,12 @@ impl SessionHost for FakeHost {
     }
 
     fn init_session(&self, session_id: &str, scrollback: String, cols: u32) {
-        let command =
-            json!({ "type": "initSession", "sessionId": session_id, "scrollback": scrollback, "cols": cols });
+        let command = json!({ "type": "initSession", "sessionId": session_id, "scrollback": scrollback, "cols": cols });
         self.log.push(json!(["host", command]));
     }
 
     fn resize_session(&self, session_id: &str, grid: Grid) {
-        let command =
-            json!({ "type": "resizeBuffer", "sessionId": session_id, "cols": grid.cols, "rows": grid.rows });
+        let command = json!({ "type": "resizeBuffer", "sessionId": session_id, "cols": grid.cols, "rows": grid.rows });
         self.log.push(json!(["host", command]));
     }
 
@@ -154,12 +155,18 @@ impl SpawnSessions for FakeSessions {
     }
 
     fn exited(&self, session_id: &str, exit_code: i64, intentional: bool) {
-        self.log.push(json!(["exit", session_id, exit_code, intentional]));
+        self.log
+            .push(json!(["exit", session_id, exit_code, intentional]));
     }
 
     fn pty_sized_at_spawn(&self, session_id: &str, grid: Grid) {
-        self.log
-            .push(json!(["pty-resize", session_id, grid.cols, grid.rows, "spawn"]));
+        self.log.push(json!([
+            "pty-resize",
+            session_id,
+            grid.cols,
+            grid.rows,
+            "spawn"
+        ]));
     }
 
     fn branch_pushed(&self, session_id: &str, branch: &str) {
@@ -167,7 +174,8 @@ impl SpawnSessions for FakeSessions {
     }
 
     fn pull_request_candidate(&self, session_id: &str, scrollback: &str) {
-        self.log.push(json!(["pr-candidate", session_id, scrollback]));
+        self.log
+            .push(json!(["pr-candidate", session_id, scrollback]));
     }
 
     fn notify_slot_freed(&self) {
@@ -207,8 +215,11 @@ impl SpawnSessions for FakeSessions {
     }
 
     fn restored_grid(&self, cols: f64, rows: f64) -> Option<Grid> {
-        self.log
-            .push(json!(["restoredGrid", Number::new(cols), Number::new(rows)]));
+        self.log.push(json!([
+            "restoredGrid",
+            Number::new(cols),
+            Number::new(rows)
+        ]));
         self.restored.get()
     }
 
@@ -224,7 +235,9 @@ impl SpawnSessions for FakeSessions {
 
     fn on_spawn_abandoned(&self, session_id: &str, exited: LocalBoxFuture<'static, ()>) {
         self.log.push(json!(["abandoned", session_id]));
-        self.abandoned.borrow_mut().push((session_id.to_owned(), exited));
+        self.abandoned
+            .borrow_mut()
+            .push((session_id.to_owned(), exited));
     }
 
     fn on_launch_ended(&self, row: &Rc<dyn SessionRow>, exit: PtyExit, intentional: bool) {

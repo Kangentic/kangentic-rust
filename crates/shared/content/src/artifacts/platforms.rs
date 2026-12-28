@@ -82,8 +82,14 @@ impl ArtifactLinkPattern {
             None => host == self.host,
         };
         host_matches
-            && self.path.as_ref().is_none_or(|path| path.matches(url.path()))
-            && self.hash.as_ref().is_none_or(|hash| hash.matches(&hash_of(url)))
+            && self
+                .path
+                .as_ref()
+                .is_none_or(|path| path.matches(url.path()))
+            && self
+                .hash
+                .as_ref()
+                .is_none_or(|hash| hash.matches(&hash_of(url)))
     }
 }
 
@@ -167,8 +173,10 @@ fn github_name(url: &Url) -> Option<String> {
         return None;
     }
     let mut parts = segments(url);
-    let (owner, repository, kind, number) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-    matches!(kind, "issues" | "pull" | "discussions").then(|| format!("{owner}/{repository} #{number}"))
+    let (owner, repository, kind, number) =
+        (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    matches!(kind, "issues" | "pull" | "discussions")
+        .then(|| format!("{owner}/{repository} #{number}"))
 }
 
 fn substack_name(url: &Url) -> Option<String> {
@@ -179,7 +187,11 @@ fn substack_name(url: &Url) -> Option<String> {
 fn outline_name(url: &Url) -> Option<String> {
     static SLUG: Pattern = Pattern::new(r"^(?:\/s\/[^/]+)?\/doc\/([^/]+)-[A-Za-z0-9]{10}(?:\/|$)");
     let slug = SLUG.capture(url.path(), 1)?;
-    if slug == "untitled" { None } else { words(slug) }
+    if slug == "untitled" {
+        None
+    } else {
+        words(slug)
+    }
 }
 
 fn jira_name(url: &Url) -> Option<String> {
@@ -198,7 +210,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             name_from_url: Some(figma_name),
             fragment_is_anchor: false,
             patterns: vec![
-                ArtifactLinkPattern::path("figma.com", r"^\/[a-z]+\/(?=[a-z]*[A-Z0-9])[A-Za-z0-9]{6,}"),
+                ArtifactLinkPattern::path(
+                    "figma.com",
+                    r"^\/[a-z]+\/(?=[a-z]*[A-Z0-9])[A-Za-z0-9]{6,}",
+                ),
                 ArtifactLinkPattern::host("*.figma.site"),
             ],
         },
@@ -337,7 +352,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             name_from_url: None,
             fragment_is_anchor: true,
             patterns: vec![
-                ArtifactLinkPattern::path("claude.ai", r"^\/(artifact|public\/artifacts|code\/artifact)\/"),
+                ArtifactLinkPattern::path(
+                    "claude.ai",
+                    r"^\/(artifact|public\/artifacts|code\/artifact)\/",
+                ),
                 ArtifactLinkPattern::path("claude.site", r"^\/artifacts\/"),
             ],
         },
@@ -348,7 +366,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path("chatgpt.com", r"^\/canvas\/shared\/")],
+            patterns: vec![ArtifactLinkPattern::path(
+                "chatgpt.com",
+                r"^\/canvas\/shared\/",
+            )],
         },
         ArtifactPlatform {
             id: "gemini",
@@ -429,7 +450,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path("tldraw.com", r"^\/(f|p|r|ro|v|s)\/")],
+            patterns: vec![ArtifactLinkPattern::path(
+                "tldraw.com",
+                r"^\/(f|p|r|ro|v|s)\/",
+            )],
         },
         ArtifactPlatform {
             id: "whimsical",
@@ -438,7 +462,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: Some(slug_before_id),
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path("whimsical.com", r"-[A-Za-z0-9]{22}$")],
+            patterns: vec![ArtifactLinkPattern::path(
+                "whimsical.com",
+                r"-[A-Za-z0-9]{22}$",
+            )],
         },
         ArtifactPlatform {
             id: "lucid",
@@ -449,7 +476,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             fragment_is_anchor: false,
             patterns: vec![
                 ArtifactLinkPattern::path("lucid.app", r"^\/(lucidchart|publicSegments)\/"),
-                ArtifactLinkPattern::path("lucidchart.com", r"^\/(documents|lucidchart|publicSegments)\/"),
+                ArtifactLinkPattern::path(
+                    "lucidchart.com",
+                    r"^\/(documents|lucidchart|publicSegments)\/",
+                ),
             ],
         },
         ArtifactPlatform {
@@ -485,7 +515,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path("docs.google.com", r"^\/document\/d\/")],
+            patterns: vec![ArtifactLinkPattern::path(
+                "docs.google.com",
+                r"^\/document\/d\/",
+            )],
         },
         ArtifactPlatform {
             id: "googleslides",
@@ -518,7 +551,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path("docs.google.com", r"^\/forms\/d\/")],
+            patterns: vec![ArtifactLinkPattern::path(
+                "docs.google.com",
+                r"^\/forms\/d\/",
+            )],
         },
         ArtifactPlatform {
             id: "googledrive",
@@ -527,7 +563,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path("drive.google.com", r"^\/file\/d\/")],
+            patterns: vec![ArtifactLinkPattern::path(
+                "drive.google.com",
+                r"^\/file\/d\/",
+            )],
         },
         ArtifactPlatform {
             id: "notion",
@@ -559,7 +598,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             name_from_url: Some(outline_name),
             fragment_is_anchor: false,
             patterns: vec![
-                ArtifactLinkPattern::path("*.getoutline.com", r"^\/doc\/[^/]*-[A-Za-z0-9]{10}(?:\/|$)"),
+                ArtifactLinkPattern::path(
+                    "*.getoutline.com",
+                    r"^\/doc\/[^/]*-[A-Za-z0-9]{10}(?:\/|$)",
+                ),
                 ArtifactLinkPattern::path("*.getoutline.com", r"^\/s\/[^/]+"),
             ],
         },
@@ -622,7 +664,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path("publish.obsidian.md", r"^\/[^/]+")],
+            patterns: vec![ArtifactLinkPattern::path(
+                "publish.obsidian.md",
+                r"^\/[^/]+",
+            )],
         },
         ArtifactPlatform {
             id: "granola",
@@ -631,7 +676,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path("notes.granola.ai", r"^\/d\/[\w-]+")],
+            patterns: vec![ArtifactLinkPattern::path(
+                "notes.granola.ai",
+                r"^\/d\/[\w-]+",
+            )],
         },
         ArtifactPlatform {
             id: "substack",
@@ -674,10 +722,16 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             name_from_url: Some(github_name),
             fragment_is_anchor: false,
             patterns: vec![
-                ArtifactLinkPattern::path("github.com", r"^\/[^/]+\/[^/]+\/(issues|pull|discussions)\/\d+"),
+                ArtifactLinkPattern::path(
+                    "github.com",
+                    r"^\/[^/]+\/[^/]+\/(issues|pull|discussions)\/\d+",
+                ),
                 ArtifactLinkPattern::path("github.com", r"^\/[^/]+\/[^/]+\/(blob|tree)\/"),
                 ArtifactLinkPattern::path("github.com", r"^\/[^/]+\/[^/]+\/wiki(\/|$)"),
-                ArtifactLinkPattern::path("github.com", r"^\/[^/]+\/[^/]+\/releases\/(tag\/[^/]+|latest)"),
+                ArtifactLinkPattern::path(
+                    "github.com",
+                    r"^\/[^/]+\/[^/]+\/releases\/(tag\/[^/]+|latest)",
+                ),
                 ArtifactLinkPattern::path("github.com", r"^\/(orgs|users)\/[^/]+\/projects\/\d+"),
                 ArtifactLinkPattern::path("gist.github.com", r"^\/([^/]+\/)?[0-9a-f]{20,}"),
                 ArtifactLinkPattern::host("*.github.io"),
@@ -818,12 +872,13 @@ pub fn artifact_key(link: &str) -> String {
         return js::trim(link).to_owned();
     };
     let hash = hash_of(&url);
-    let is_anchor =
-        !hash.is_empty() && platform_of_url(&url).is_some_and(|platform| platform.fragment_is_anchor);
+    let is_anchor = !hash.is_empty()
+        && platform_of_url(&url).is_some_and(|platform| platform.fragment_is_anchor);
     format!(
         "https://{}{}{}{}{}",
         plain_host(&url),
-        url.port().map_or_else(String::new, |port| format!(":{port}")),
+        url.port()
+            .map_or_else(String::new, |port| format!(":{port}")),
         url.path().trim_end_matches('/'),
         search_of(&url),
         if is_anchor { "" } else { &hash },
@@ -834,7 +889,9 @@ pub fn artifact_key(link: &str) -> String {
 #[must_use]
 pub fn artifact_name_from_url(link: &str) -> Option<String> {
     let url = parse_artifact_url(link)?;
-    platform_of_url(&url)?.name_from_url.and_then(|read| read(&url))
+    platform_of_url(&url)?
+        .name_from_url
+        .and_then(|read| read(&url))
 }
 
 /// The link cut down to its host and path, for a row with no name: `docs.google.com/document/d/1xR4`.
@@ -850,7 +907,8 @@ pub fn artifact_short_link(link: &str) -> String {
 
 /// The characters that end a link are spaces, quotes, angle brackets and control characters, which a
 /// terminal's escape sequences begin with. So does `](`, so an address that is its own link text is two.
-static URL_IN_TEXT: Pattern = Pattern::with_flags(r#"https?:\/\/(?:[^\s<>"'`\p{Cc}\]]|\](?!\())+"#, "u");
+static URL_IN_TEXT: Pattern =
+    Pattern::with_flags(r#"https?:\/\/(?:[^\s<>"'`\p{Cc}\]]|\](?!\())+"#, "u");
 
 /// The link without the punctuation that ends a sentence or wraps it. A closing bracket stays when the link
 /// opened it. One pass to count and one to cut, because agent output can hold a link of many kilobytes.
@@ -889,11 +947,12 @@ pub fn find_artifact_links(text: &str, documents: bool) -> Vec<String> {
     let mut seen = HashSet::new();
     link_candidates(text)
         .filter(|link| {
-            let detected = artifact_platform_of(link).is_some_and(|platform| match platform.detection {
-                ArtifactDetection::Messages => true,
-                ArtifactDetection::Description => documents,
-                ArtifactDetection::Manual => false,
-            });
+            let detected =
+                artifact_platform_of(link).is_some_and(|platform| match platform.detection {
+                    ArtifactDetection::Messages => true,
+                    ArtifactDetection::Description => documents,
+                    ArtifactDetection::Manual => false,
+                });
             detected && seen.insert(artifact_key(link))
         })
         .map(str::to_owned)
@@ -981,7 +1040,10 @@ impl MarkdownText {
         String::from_utf16_lossy(&self.written[range]).replace('`', "")
     }
 
-    fn matches<'text>(&'text self, pattern: &'static Pattern) -> impl Iterator<Item = Match> + 'text {
+    fn matches<'text>(
+        &'text self,
+        pattern: &'static Pattern,
+    ) -> impl Iterator<Item = Match> + 'text {
         pattern.regex().find_from_utf16(&self.blanked, 0)
     }
 
@@ -1008,7 +1070,8 @@ impl MarkdownText {
                 mentions.extend(self.matches(&REFERENCE_LINK).filter_map(|found| {
                     let text = self.written_text(&found);
                     let label = self.group(&found, 2).filter(|label| !label.is_empty());
-                    let url = definitions.get(&normalize_link_label(label.as_ref().unwrap_or(&text)))?;
+                    let url =
+                        definitions.get(&normalize_link_label(label.as_ref().unwrap_or(&text)))?;
                     Some(Mention {
                         index: found.start(),
                         url: url.clone(),
@@ -1048,7 +1111,9 @@ fn fenced_code_ranges(text: &[u16]) -> Vec<(usize, usize)> {
             let rest = &line[rest];
             match open {
                 // A backtick fence has no backtick after it: "```js```" is a code span.
-                None if mark == TILDE || !rest.contains(&BACKTICK) => open = Some((start, mark, marks.len())),
+                None if mark == TILDE || !rest.contains(&BACKTICK) => {
+                    open = Some((start, mark, marks.len()))
+                }
                 None => {}
                 Some((opened, open_mark, length)) => {
                     let is_blank = String::from_utf16_lossy(rest).chars().all(is_space);
@@ -1068,7 +1133,11 @@ fn fenced_code_ranges(text: &[u16]) -> Vec<(usize, usize)> {
 /// is read once, so a message full of stray backticks costs no more than one with none.
 fn code_span_ranges(text: &[u16]) -> Vec<(usize, usize)> {
     let mut runs: Vec<(usize, usize)> = Vec::new();
-    for (at, _) in text.iter().enumerate().filter(|(_, unit)| **unit == BACKTICK) {
+    for (at, _) in text
+        .iter()
+        .enumerate()
+        .filter(|(_, unit)| **unit == BACKTICK)
+    {
         match runs.last_mut() {
             Some((_, end)) if *end == at => *end += 1,
             _ => runs.push((at, at + 1)),
@@ -1162,7 +1231,8 @@ fn names_only_platform(lowered: &str, platform_name: &str) -> bool {
         .into_iter()
         .flatten()
         .any(|rest| {
-            rest.is_empty() || (rest.starts_with(is_space) && is_noun(rest.trim_start_matches(is_space)))
+            rest.is_empty()
+                || (rest.starts_with(is_space) && is_noun(rest.trim_start_matches(is_space)))
         })
 }
 
@@ -1183,7 +1253,8 @@ fn name_from_link_text(text: &str, url: &str) -> Option<String> {
     if GENERIC_LINK_TEXT.contains(&lowered) {
         return None;
     }
-    if artifact_platform_of(url).is_some_and(|platform| names_only_platform(lowered, platform.name)) {
+    if artifact_platform_of(url).is_some_and(|platform| names_only_platform(lowered, platform.name))
+    {
         return None;
     }
     let is_address = name.contains("://") || (!name.contains(is_space) && ADDRESS.matches(&name));
@@ -1251,8 +1322,13 @@ const PRIVATE_SUFFIXES: [&str; 12] = [
 pub fn is_private_host(hostname: &str) -> bool {
     let lowered = hostname.to_lowercase();
     let host = lowered.strip_suffix('.').unwrap_or(&lowered);
-    let is_address = host.contains(':') || host.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
-    !host.contains('.') || is_address || PRIVATE_SUFFIXES.iter().any(|suffix| host.ends_with(suffix))
+    let is_address = host.contains(':')
+        || host
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte == b'.');
+    !host.contains('.')
+        || is_address
+        || PRIVATE_SUFFIXES.iter().any(|suffix| host.ends_with(suffix))
 }
 
 #[cfg(test)]
@@ -1267,7 +1343,8 @@ mod tests {
     #[test]
     fn has_the_same_platforms() {
         for case in load(CRATE, "artifact-platforms") {
-            let source = |pattern: &Option<Pattern>| pattern.as_ref().map(|pattern| pattern.source());
+            let source =
+                |pattern: &Option<Pattern>| pattern.as_ref().map(|pattern| pattern.source());
             let platforms: Vec<_> = ARTIFACT_PLATFORMS
                 .iter()
                 .map(|platform| {

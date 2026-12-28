@@ -4,7 +4,9 @@
 //!
 //! The agent answers a check as `mock-claude-workflow.js` does. The expected words are those of 0.74.0.
 
-use kangentic_artifact_viewer::bridge::messages::{config, sessions, tasks as task_messages, workflows};
+use kangentic_artifact_viewer::bridge::messages::{
+    config, sessions, tasks as task_messages, workflows,
+};
 use kangentic_core_link::Follower;
 
 use super::columns::{TURN_OVER, heard, row};
@@ -69,7 +71,8 @@ impl AgentRun {
     }
 
     pub(super) async fn set(&self, settings: Value) {
-        self.send::<config::Set>(json!({ "config": settings })).await;
+        self.send::<config::Set>(json!({ "config": settings }))
+            .await;
     }
 
     pub(super) async fn project(&self) -> kangentic_shared_types::Project {
@@ -105,8 +108,7 @@ async fn the_chosen_agent_writes_the_message_of_a_commit() {
 async fn the_chosen_agent_names_a_task_checks_a_condition_and_sums_a_finished_task_up() {
     let mut core = AgentRun::begin_answering().await;
     let project = core.project().await;
-    let asked =
-        json!({ "input": { "prompt": "The door in the garden needs paint.", "projectId": project.id } });
+    let asked = json!({ "input": { "prompt": "The door in the garden needs paint.", "projectId": project.id } });
     let nobody = core.ask("agent:summarize", asked.clone()).await;
     assert_eq!(nobody["ok"], json!(false), "nobody is chosen: {nobody}");
 
@@ -119,7 +121,12 @@ async fn the_chosen_agent_names_a_task_checks_a_condition_and_sums_a_finished_ta
     assert_eq!(named, json!({ "ok": true, "title": NAME }));
 
     let only_when = |name: &str| {
-        let mut row = row(name, "notify", "enter", json!({ "title": "Here", "body": "" }));
+        let mut row = row(
+            name,
+            "notify",
+            "enter",
+            json!({ "title": "Here", "body": "" }),
+        );
         row["condition"] = json!("the agent finished its work");
         row
     };
@@ -200,7 +207,11 @@ async fn plan(core: &AgentRun) -> Plan<'_> {
 async fn reopen_notice(pushes: &mut Follower<Pushes>, plan: &Plan<'_>) -> Value {
     let told = heard(pushes, workflows_push("reopen")).await["event"].clone();
     assert_eq!(told["workflowId"], plan.place["workflowId"]);
-    assert_eq!(told["taskDisplayIds"].as_array().unwrap().len(), 1, "{told}");
+    assert_eq!(
+        told["taskDisplayIds"].as_array().unwrap().len(),
+        1,
+        "{told}"
+    );
     told["kind"].clone()
 }
 
@@ -221,10 +232,14 @@ async fn a_workflow_runs_waits_for_a_reopened_task_and_tells_when_it_is_complete
         .await;
     let mut pushes = core.window.follow::<Pushes>().await.unwrap();
     let plan = plan(&core).await;
-    let (first, second) = (plan.add("Paint it").await, plan.add("Hang it needs-you").await);
+    let (first, second) = (
+        plan.add("Paint it").await,
+        plan.add("Hang it needs-you").await,
+    );
     let link = json!({ "blockerKey": first, "blockedKey": second, "linked": true });
     plan.ask("workflow:setLink", link).await;
-    plan.ask("workflow:start", json!({ "resetTaskIds": [] })).await;
+    plan.ask("workflow:start", json!({ "resetTaskIds": [] }))
+        .await;
     let changed = heard(&mut pushes, workflows_push("changed")).await;
     assert_eq!(changed["event"]["workflowId"], plan.place["workflowId"]);
 
@@ -239,8 +254,11 @@ async fn a_workflow_runs_waits_for_a_reopened_task_and_tells_when_it_is_complete
 
     // A running workflow lets nobody take one back to To Do. A column that works on it opens it again.
     let input = json!({ "id": first, "targetSwimlaneId": core.column("Executing").await });
-    core.ask("task:unarchive", json!({ "input": input, "projectId": null }))
-        .await;
+    core.ask(
+        "task:unarchive",
+        json!({ "input": input, "projectId": null }),
+    )
+    .await;
     assert_eq!(reopen_notice(&mut pushes, &plan).await, "paused");
     assert_eq!(plan.state().await, "paused");
     core.move_to(&first, "Done").await;
@@ -254,12 +272,22 @@ async fn a_workflow_runs_waits_for_a_reopened_task_and_tells_when_it_is_complete
 
     // While its agent works, a running workflow gives a task to nobody.
     let done = core.column("Done").await;
-    let asked = json!({ "input": { "taskId": second, "targetSwimlaneId": done }, "projectId": null });
-    found("a person takes the task that has stopped", LIMIT, async || {
-        let fields = serde_json::value::to_raw_value(&asked).unwrap();
-        let moved = core.window.ask_by_name("task:move", fields).await.unwrap().await;
-        moved.is_ok().then_some(())
-    })
+    let asked =
+        json!({ "input": { "taskId": second, "targetSwimlaneId": done }, "projectId": null });
+    found(
+        "a person takes the task that has stopped",
+        LIMIT,
+        async || {
+            let fields = serde_json::value::to_raw_value(&asked).unwrap();
+            let moved = core
+                .window
+                .ask_by_name("task:move", fields)
+                .await
+                .unwrap()
+                .await;
+            moved.is_ok().then_some(())
+        },
+    )
     .await;
     let told = heard(&mut pushes, workflows_push("completed")).await["event"].clone();
     assert_eq!(told["workflowId"], plan.place["workflowId"]);
@@ -308,7 +336,9 @@ async fn a_worktree_is_made_ahead_of_time_and_the_next_task_takes_it() {
     core.send::<config::SetProjectOverridesByPath>(asked).await;
     let worktrees = Path::new(&project.path).join(".kangentic/worktrees");
     let spare = || {
-        let mut entries = fs::read_dir(&worktrees).ok()?.map(|entry| entry.unwrap().path());
+        let mut entries = fs::read_dir(&worktrees)
+            .ok()?
+            .map(|entry| entry.unwrap().path());
         entries.find(|path| {
             let name = path.file_name().unwrap().to_string_lossy().into_owned();
             name.starts_with("spare_") && path.join("installed").exists()
@@ -386,14 +416,18 @@ async fn a_script_and_gh_give_the_backlog_its_items() {
         "assignee": null,
     });
     let input = json!({ "source": "script", "repository": script, "taskLabel": "script", "issues": [issue] });
-    core.ask("backlog:importExecute", json!({ "input": input })).await;
+    core.ask("backlog:importExecute", json!({ "input": input }))
+        .await;
     let backlog = core.ask("backlog:list", json!({})).await;
     assert_eq!(backlog[0]["title"], "From a script", "{backlog}");
     assert_eq!(backlog[0]["external_id"], "a", "{backlog}");
 
     let broken = json!({ "input": { "source": "script", "repository": "exit 3", "mode": "full" } });
     let fields = serde_json::value::to_raw_value(&broken).unwrap();
-    let refused = core.window.ask_by_name("backlog:importReconcile", fields).await;
+    let refused = core
+        .window
+        .ask_by_name("backlog:importReconcile", fields)
+        .await;
     let refused = refused.unwrap().await.unwrap_err().to_string();
     assert!(refused.contains("Script exited with code 3."), "{refused}");
 
@@ -405,7 +439,8 @@ async fn a_script_and_gh_give_the_backlog_its_items() {
         (&json!(true), &json!(true)),
         "{program}"
     );
-    let asked = json!({ "input": { "source": "github_issues", "repository": "acme/web", "mode": "full" } });
+    let asked =
+        json!({ "input": { "source": "github_issues", "repository": "acme/web", "mode": "full" } });
     let listed = core.ask("backlog:importReconcile", asked).await;
     // The third one is a pull request.
     assert_eq!(titles_of(&listed), ["Crash on save", "Crash on save"]);

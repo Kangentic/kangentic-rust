@@ -150,7 +150,8 @@ fn attempt(machine: &Machine, lock_path: &str) -> io::Result<Attempt> {
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             // Whether it is old says nothing here: it may be on its way out.
             Err(error)
-                if machine.platform.is_windows() && error.kind() == io::ErrorKind::PermissionDenied =>
+                if machine.platform.is_windows()
+                    && error.kind() == io::ErrorKind::PermissionDenied =>
             {
                 return Ok(Attempt::Refused(error));
             }
@@ -176,7 +177,9 @@ pub struct ClaudeJsonLock {
 
 impl fmt::Debug for ClaudeJsonLock {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ClaudeJsonLock").finish_non_exhaustive()
+        formatter
+            .debug_struct("ClaudeJsonLock")
+            .finish_non_exhaustive()
     }
 }
 
@@ -251,7 +254,9 @@ impl ClaudeJsonLock {
             };
             if started_at.elapsed() >= CLAUDE_JSON_LOCK_BUDGET {
                 return Err(match failed {
-                    Attempt::Refused(refusal) => ClaudeJsonLockError::Refused { lock_path, refusal },
+                    Attempt::Refused(refusal) => {
+                        ClaudeJsonLockError::Refused { lock_path, refusal }
+                    }
                     Attempt::Taken | Attempt::Held => ClaudeJsonLockError::Held { lock_path },
                 });
             }

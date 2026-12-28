@@ -139,9 +139,10 @@ impl Failure for ClaudeTrustError {
         match self {
             Self::Lock(error) => error.caught(),
             Self::Disk(error) => error.caught(),
-            Self::Refused { source, .. } | Self::CutShort { source, .. } => {
-                Caught::new(of_class("Error", self).facts().clone(), Some(source.caught()))
-            }
+            Self::Refused { source, .. } | Self::CutShort { source, .. } => Caught::new(
+                of_class("Error", self).facts().clone(),
+                Some(source.caught()),
+            ),
         }
     }
 }
@@ -149,9 +150,10 @@ impl Failure for ClaudeTrustError {
 impl Failure for ClaudeCommandError {
     fn caught(&self) -> Caught {
         match self {
-            Self::SessionFolder { source, .. } => {
-                Caught::new(of_class("Error", self).facts().clone(), Some(source.caught()))
-            }
+            Self::SessionFolder { source, .. } => Caught::new(
+                of_class("Error", self).facts().clone(),
+                Some(source.caught()),
+            ),
             Self::Disk(error) => error.caught(),
             Self::NotAList(_) => of_class("TypeError", self),
             Self::Hook(_) => of_class("Error", self),
@@ -251,7 +253,9 @@ mod tests {
             folder: "/s".to_owned(),
             source: denied(),
         };
-        let unreadable = OpenCodeCommandError::VersionUnreadable { seen: String::new() };
+        let unreadable = OpenCodeCommandError::VersionUnreadable {
+            seen: String::new(),
+        };
         let not_a_list = ClaudeCommandError::NotAList("allow".to_owned());
         let cases: [(Caught, &str, Option<ErrorCode>, bool); 8] = [
             (denied().caught(), "Error", text("EACCES"), false),
@@ -276,17 +280,29 @@ mod tests {
                 Some(ErrorCode::Number(7.into())),
                 false,
             ),
-            (not_started.caught(), "HostCommandError", text("ENOENT"), false),
+            (
+                not_started.caught(),
+                "HostCommandError",
+                text("ENOENT"),
+                false,
+            ),
         ];
         for (caught, name, code, is_refusal) in cases {
             let error = caught.error();
             let message = &error.message;
             assert_eq!(error.name.as_deref(), Some(name), "{message}");
             assert_eq!(error.code, code, "{message}");
-            assert_eq!(caught.facts().is_user_configuration, is_refusal, "{message}");
+            assert_eq!(
+                caught.facts().is_user_configuration,
+                is_refusal,
+                "{message}"
+            );
         }
         assert_eq!(host.caught().facts().killed, Some(true));
-        let cause = folder.caught().cause().map(|cause| cause.error().code.clone());
+        let cause = folder
+            .caught()
+            .cause()
+            .map(|cause| cause.error().code.clone());
         assert_eq!(cause, Some(text("EACCES")));
     }
 }

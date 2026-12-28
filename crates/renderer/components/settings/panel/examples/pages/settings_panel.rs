@@ -13,7 +13,12 @@ use serde::Deserialize;
 pub struct NamedTabs;
 
 impl OpenParts for NamedTabs {
-    fn icon_picker(&self, _: String, onselect: Callback<Option<String>>, onclose: Callback<()>) -> Element {
+    fn icon_picker(
+        &self,
+        _: String,
+        onselect: Callback<Option<String>>,
+        onclose: Callback<()>,
+    ) -> Element {
         rsx! {
             div { "data-testid": "icon-picker",
                 button { onclick: move |_| onselect.call(Some("zap".to_owned())), "Zap" }

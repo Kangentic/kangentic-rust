@@ -120,7 +120,8 @@ impl AppendQueue {
         }
         if state.writing.insert(path.to_owned()) {
             let (shared, path) = (Arc::clone(&self.shared), path.to_owned());
-            self.runtime.spawn_blocking(move || shared.write_waiting(&path));
+            self.runtime
+                .spawn_blocking(move || shared.write_waiting(&path));
         }
     }
 
@@ -225,7 +226,9 @@ impl Shared {
             return Ok(());
         }
         self.files.create_directories(&directory)?;
-        lock(&self.state).made_directories.insert(directory.into_owned());
+        lock(&self.state)
+            .made_directories
+            .insert(directory.into_owned());
         Ok(())
     }
 

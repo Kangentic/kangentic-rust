@@ -7,8 +7,8 @@ use kangentic_shared_content::error_reporting::reported_failure_marker::{
     has_reported_failure_marker, without_reported_failure_marker,
 };
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, OrUnknown, PermissionWaitKind, Project, ProjectPathProbe, Session,
-    Swimlane, Task,
+    ActivityReason, ActivityState, OrUnknown, PermissionWaitKind, Project, ProjectPathProbe,
+    Session, Swimlane, Task,
 };
 use kangentic_ui_utils_text::open::{AgentWaitKind, IpcErrorTexts};
 use regex::Regex;
@@ -138,7 +138,10 @@ pub fn caught(name: &str, message: &str) -> CaughtError {
 }
 
 /// `agentWaitKind` in `src/renderer/components/board/agent-wait.ts`, which another crate ports.
-pub fn wait_kind(state: Option<ActivityState>, reason: Option<&ActivityReason>) -> Option<AgentWaitKind> {
+pub fn wait_kind(
+    state: Option<ActivityState>,
+    reason: Option<&ActivityReason>,
+) -> Option<AgentWaitKind> {
     if state != Some(ActivityState::Permission) {
         return None;
     }
@@ -175,7 +178,8 @@ fn describe(error: &CaughtError, fallback: Option<&str>) -> String {
 }
 
 fn as_sentence(reason: &str) -> String {
-    static LOWERCASE_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z]+(?:[\s,:;]|$)").unwrap());
+    static LOWERCASE_WORD: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[a-z]+(?:[\s,:;]|$)").unwrap());
     let reason = reason.trim();
     if reason.is_empty() {
         return "No reason was given.".to_owned();

@@ -8,7 +8,9 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Is;
-use kangentic_shared_types::{GitResolveRefFailure, GitResolveRefResult, GitResolveRefResultOkKind};
+use kangentic_shared_types::{
+    GitResolveRefFailure, GitResolveRefResult, GitResolveRefResultOkKind,
+};
 use tokio_util::sync::CancellationToken;
 
 use crate::git::Git;
@@ -309,7 +311,8 @@ impl Git {
 /// The revisions that say what a branch of this name is: here, on origin, and by the name origin's goes by.
 #[must_use]
 pub fn revisions_of_base(name: &str) -> [String; 3] {
-    ["refs/heads/", "refs/remotes/origin/", "origin/"].map(|start| format!("{start}{name}^{{commit}}"))
+    ["refs/heads/", "refs/remotes/origin/", "origin/"]
+        .map(|start| format!("{start}{name}^{{commit}}"))
 }
 
 impl RefReader<'_> {
@@ -319,14 +322,19 @@ impl RefReader<'_> {
         if is_plausible_ref_name(name) {
             self.read_ahead(revisions_of_base(name).to_vec()).await;
         }
-        let peel = |reference: String| async move { Ok::<_, Infallible>(self.peel(&reference).await) };
+        let peel =
+            |reference: String| async move { Ok::<_, Infallible>(self.peel(&reference).await) };
         let Ok(base_ref) = classify_base_ref_with(peel, base).await;
         base_ref
     }
 
     /// `preferredBranchStartPoint(projectPath, name, known)`. The branch here goes by its full ref, so a tag of
     /// the same name is never taken for it.
-    pub async fn preferred_branch_start_point(&self, name: &str, known: KnownTips) -> Option<String> {
+    pub async fn preferred_branch_start_point(
+        &self,
+        name: &str,
+        known: KnownTips,
+    ) -> Option<String> {
         let local_ref = format!("refs/heads/{name}");
         let remote_ref = format!("refs/remotes/origin/{name}");
         let unknown = [
@@ -346,7 +354,11 @@ impl RefReader<'_> {
         let remote_sha = tip(known.remote_sha, &remote_ref).await;
         let form = self
             .git()
-            .branch_form(self.repository(), local_sha.as_deref(), remote_sha.as_deref())
+            .branch_form(
+                self.repository(),
+                local_sha.as_deref(),
+                remote_sha.as_deref(),
+            )
             .await?;
         Some(match form {
             BranchForm::Local => local_ref,
@@ -399,7 +411,9 @@ mod tests {
                     local_sha,
                     remote_sha,
                 } => json!({ "kind": "branch", "localSha": local_sha, "remoteSha": remote_sha }),
-                BaseRef::Tag { reference, sha } => json!({ "kind": "tag", "ref": reference, "sha": sha }),
+                BaseRef::Tag { reference, sha } => {
+                    json!({ "kind": "tag", "ref": reference, "sha": sha })
+                }
                 BaseRef::Commit { sha } => json!({ "kind": "commit", "sha": sha }),
                 BaseRef::Unresolved => json!({ "kind": "unresolved" }),
             });
@@ -437,9 +451,13 @@ mod tests {
         let release = git.classify_base_ref(&folder, "release").await;
         assert!(!release.is_fixed() && matches!(release, BaseRef::Branch { .. }));
         let missing = "0123456789abcdef0123456789abcdef01234567";
-        assert_eq!(git.classify_base_ref(&folder, missing).await, BaseRef::Unresolved);
+        assert_eq!(
+            git.classify_base_ref(&folder, missing).await,
+            BaseRef::Unresolved
+        );
 
-        let show = async |reference: &str| git.resolve_ref_for_display(&folder, reference, false).await;
+        let show =
+            async |reference: &str| git.resolve_ref_for_display(&folder, reference, false).await;
         assert_eq!(
             show(" v1.0.0 ").await,
             resolved(GitResolveRefResultOkKind::Tag, &first)
@@ -477,7 +495,8 @@ mod tests {
         let fake = fake_git();
         fake.answer(Err(ExecError::Other("spawn git ENOENT".to_owned())));
         let git = fake.git.clone();
-        let showing = tokio::spawn(async move { git.resolve_ref_for_display("/p", "v9.9.9", false).await });
+        let showing =
+            tokio::spawn(async move { git.resolve_ref_for_display("/p", "v9.9.9", false).await });
         // Git starts for no question, whether it holds one name or all of them.
         let mut ended = 0;
         while !showing.is_finished() {
@@ -520,7 +539,10 @@ mod tests {
             start("local-only").await.as_deref(),
             Some("refs/heads/local-only")
         );
-        assert_eq!(start("remote-only").await.as_deref(), Some("origin/remote-only"));
+        assert_eq!(
+            start("remote-only").await.as_deref(),
+            Some("origin/remote-only")
+        );
         assert_eq!(start("nowhere").await, None);
 
         let ahead = clone.commit_file("merged but not pushed");
@@ -533,7 +555,9 @@ mod tests {
             local_sha: Some(None),
             remote_sha: None,
         };
-        let told = git.preferred_branch_start_point(&folder, "main", known).await;
+        let told = git
+            .preferred_branch_start_point(&folder, "main", known)
+            .await;
         assert_eq!(told.as_deref(), Some("origin/main"));
 
         origin.commit_file("teammate pushed");

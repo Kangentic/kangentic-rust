@@ -120,10 +120,17 @@ async fn copies_a_local_file_in_and_refuses_one_on_a_host_or_a_stopped_copy() {
     let (folder, files) = project();
     let from = folder.path().join("movie.mp4");
     fs::write(&from, "movie").unwrap();
-    let mut source = ArtifactCopySource::new(ValueLocation::Local, from.to_string_lossy().into_owned(), 99);
+    let mut source = ArtifactCopySource::new(
+        ValueLocation::Local,
+        from.to_string_lossy().into_owned(),
+        99,
+    );
     let target = files.join(&[files.root(), "task", "movie.mp4"]);
     assert_eq!(files.copy_in(&target, &source).await.unwrap(), 5);
-    assert_eq!(files.read_file(&target, 9).await.unwrap().unwrap(), b"movie");
+    assert_eq!(
+        files.read_file(&target, 9).await.unwrap().unwrap(),
+        b"movie"
+    );
     let stop = CopyStop::default();
     stop.stop(plain_error("Stopped."));
     source.stop = Some(stop);
@@ -137,7 +144,11 @@ async fn copies_a_local_file_in_and_refuses_one_on_a_host_or_a_stopped_copy() {
         "A file on a host cannot be copied into a project on this computer."
     );
     source = ArtifactCopySource::new(ValueLocation::Local, "/none/at/all".to_owned(), 1);
-    let error = files.copy_in(&stopped, &source).await.unwrap_err().to_string();
+    let error = files
+        .copy_in(&stopped, &source)
+        .await
+        .unwrap_err()
+        .to_string();
     let both = format!("ENOENT: no such file or directory, copyfile '/none/at/all' -> '{stopped}.");
     assert!(error.starts_with(&both), "{error}");
     let left = files.list_dir(&files.join(&[files.root(), "task"])).await;
@@ -186,9 +197,12 @@ async fn a_folder_link_never_leads_a_call_out_of_the_folder() {
     let page = files.join(&[files.root(), "task", "index.html"]);
     files.write_file(&page, b"page").await.unwrap();
     let missing = files.join(&[files.root(), "task", "none"]);
-    let together = files.read_files(&[page, secret.clone(), missing], 99, 1).await;
+    let together = files
+        .read_files(&[page, secret.clone(), missing], 99, 1)
+        .await;
     assert_eq!(together.unwrap(), [Some(b"page".to_vec()), None, None]);
-    let refusal = |name: &str| format!("Refused a path that leads out of the artifacts folder: {name}");
+    let refusal =
+        |name: &str| format!("Refused a path that leads out of the artifacts folder: {name}");
     let error = files.write_file(&secret, b"changed").await.unwrap_err();
     assert_eq!(error.to_string(), refusal("secret.txt"));
     let version = files.join(&[files.root(), "linked", "v1"]);

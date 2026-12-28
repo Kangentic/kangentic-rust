@@ -14,7 +14,9 @@ use kangentic_agent_common::shared::child_env::child_process_env;
 use kangentic_agent_common::shared::child_tree_stop::child_has_exited;
 use kangentic_agent_common::utility_process::off_main_cli::{ChildStopper, OffMain};
 use kangentic_agent_launch::prompt::TemplateVars;
-use kangentic_pty_lifecycle::spawn::script_invocation::{ScriptInvocation, resolve_script_invocation};
+use kangentic_pty_lifecycle::spawn::script_invocation::{
+    ScriptInvocation, resolve_script_invocation,
+};
 use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
 use kangentic_remote_hosts::host_script::{HostScriptResult, HostScriptRun};
 use kangentic_shared_content::automations::manifest::DEFAULT_SCRIPT_TIMEOUT_MINUTES;
@@ -59,7 +61,9 @@ impl AutomationAdapter for RunScriptAdapter {
             }
             let timeout_ms = timeout_of(&config);
             if let Some(run) = context.group.run_on_host.clone() {
-                return adapter.run_on_host(&run, script, &context, timeout_ms).await;
+                return adapter
+                    .run_on_host(&run, script, &context, timeout_ms)
+                    .await;
             }
             let shell = (context.group.shell)(()).await?;
             let invocation = resolve_script_invocation(&shell, script);
@@ -100,7 +104,12 @@ fn timeout_of(config: &AutomationConfig) -> f64 {
 fn script_environment(variables: &TemplateVars) -> IndexMap<String, String> {
     let variables = variables.iter();
     variables
-        .map(|(name, value)| (format!("KANGENTIC_{}", screaming_snake_case(name)), value.clone()))
+        .map(|(name, value)| {
+            (
+                format!("KANGENTIC_{}", screaming_snake_case(name)),
+                value.clone(),
+            )
+        })
         .collect()
 }
 
@@ -222,7 +231,9 @@ impl RunScriptAdapter {
             windows_verbatim_arguments: invocation.windows_verbatim_arguments,
             ..SpawnOptions::default()
         };
-        let run = self.off_main.spawn_off_main(&launch.file, &launch.args, &options);
+        let run = self
+            .off_main
+            .spawn_off_main(&launch.file, &launch.args, &options);
         let (stopper, events) = (Rc::new(run.stopper), run.child.events);
         let (sender, end) = oneshot::channel();
         let wait: Finish = Rc::new(RefCell::new(Some(sender)));
@@ -235,7 +246,9 @@ impl RunScriptAdapter {
                 finish(&wait, Err(error));
             }
         };
-        let _listener = context.signal.on_abort(stop(AutomationError::Superseded.into()));
+        let _listener = context
+            .signal
+            .on_abort(stop(AutomationError::Superseded.into()));
         let timer = self
             .timers
             .after(timer_delay(timeout_ms), stop(timed_out(timeout_ms)));
@@ -261,6 +274,8 @@ impl RunScriptAdapter {
 
 impl std::fmt::Debug for RunScriptAdapter {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("RunScriptAdapter").finish_non_exhaustive()
+        formatter
+            .debug_struct("RunScriptAdapter")
+            .finish_non_exhaustive()
     }
 }

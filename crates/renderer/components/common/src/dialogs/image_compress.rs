@@ -4,7 +4,9 @@
 
 use js_sys::{Array, Uint8Array};
 use kangentic_i18n::t;
-use kangentic_shared_content::board::image_fidelity::{IMAGE_LONG_EDGE_CAP, ImageDimensions, resize_target};
+use kangentic_shared_content::board::image_fidelity::{
+    IMAGE_LONG_EDGE_CAP, ImageDimensions, resize_target,
+};
 use kangentic_shared_types::Number;
 use kangentic_ui_utils_board::open::{TimedToastInput, ToastVariant};
 use wasm_bindgen::{JsCast, JsValue};
@@ -137,20 +139,26 @@ async fn encode_smaller<Tools: Images>(
     let size = drawn_size(size, IMAGE_LONG_EDGE_CAP);
     let [first, others @ ..] = QUALITY_LADDER;
     let mut written_as = "image/webp";
-    let mut encoded = images.encode(&bitmap, size, written_as, Some(first)).await?;
+    let mut encoded = images
+        .encode(&bitmap, size, written_as, Some(first))
+        .await?;
     // The original knows only a browser that writes WebP. A PNG has no quality, and one of a photo is larger than the
     // photo. A JPEG has one, and nothing in it is see-through, which a JPEG would paint black.
     let has_webp = images.media_type(&encoded) != "image/png";
     if !has_webp && media_type == "image/jpeg" {
         written_as = "image/jpeg";
-        encoded = images.encode(&bitmap, size, written_as, Some(first)).await?;
+        encoded = images
+            .encode(&bitmap, size, written_as, Some(first))
+            .await?;
     }
     let has_quality = has_webp || written_as == "image/jpeg";
     for quality in others {
         if !has_quality || images.byte_length(&encoded) <= TARGET_BYTES {
             break;
         }
-        encoded = images.encode(&bitmap, size, written_as, Some(quality)).await?;
+        encoded = images
+            .encode(&bitmap, size, written_as, Some(quality))
+            .await?;
     }
     if !has_webp && !is_resized && images.byte_length(&encoded) >= about.byte_length {
         return Ok(None);
@@ -380,7 +388,12 @@ mod tests {
 
     type Toasts = Vec<(String, Option<String>)>;
 
-    fn run(images: &Fake, media_type: &str, name: &str, byte_length: f64) -> (Option<String>, Toasts) {
+    fn run(
+        images: &Fake,
+        media_type: &str,
+        name: &str,
+        byte_length: f64,
+    ) -> (Option<String>, Toasts) {
         let outside = Told::default();
         let about = PastedFile {
             name: name.to_owned(),
@@ -415,7 +428,12 @@ mod tests {
         // A photo goes down the qualities as a JPEG. The first answer was a PNG.
         let ladder = vec![Some(0.85), Some(0.85), Some(0.75)];
         assert_eq!(
-            run_one(large, &[too_large, too_large, 1000.0], "image/jpeg", "photo.jpeg"),
+            run_one(
+                large,
+                &[too_large, too_large, 1000.0],
+                "image/jpeg",
+                "photo.jpeg"
+            ),
             (Some("photo.jpg".to_owned()), 0, ladder)
         );
         // What may be see-through stays a PNG, which has no quality to go down.
@@ -510,6 +528,9 @@ mod tests {
         let (file, toasts) = run(&Fake::new(None, &[]), "image/png", "corrupt.png", LARGE);
         assert_eq!(file, None);
         let message = "Sending the original instead.".to_owned();
-        assert_eq!(toasts, [("Couldn't compress image".to_owned(), Some(message))]);
+        assert_eq!(
+            toasts,
+            [("Couldn't compress image".to_owned(), Some(message))]
+        );
     }
 }

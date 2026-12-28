@@ -6,8 +6,8 @@ use windows::Win32::UI::Controls::{
     PFTASKDIALOGCALLBACK, TASKDIALOG_BUTTON, TASKDIALOG_COMMON_BUTTON_FLAGS, TASKDIALOG_FLAGS,
     TASKDIALOG_NOTIFICATIONS, TASKDIALOGCONFIG, TASKDIALOGCONFIG_0, TD_ERROR_ICON, TD_WARNING_ICON,
     TDCBF_CANCEL_BUTTON, TDCBF_CLOSE_BUTTON, TDCBF_NO_BUTTON, TDCBF_OK_BUTTON, TDCBF_RETRY_BUTTON,
-    TDCBF_YES_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW, TDF_SIZE_TO_CONTENT,
-    TDF_USE_COMMAND_LINKS, TDN_BUTTON_CLICKED, TaskDialogIndirect,
+    TDCBF_YES_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW,
+    TDF_SIZE_TO_CONTENT, TDF_USE_COMMAND_LINKS, TDN_BUTTON_CLICKED, TaskDialogIndirect,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
 use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDCLOSE, IDNO, IDOK, IDRETRY, IDYES};
@@ -88,7 +88,9 @@ fn icon_of(message: &ShownMessage) -> PCWSTR {
 
 /// The number of the button that Enter presses. With 0 Windows chooses.
 fn default_of(message: &ShownMessage, buttons: &Buttons) -> i32 {
-    let button = message.default_button.and_then(|button| buttons.ids.get(button));
+    let button = message
+        .default_button
+        .and_then(|button| buttons.ids.get(button));
     button.copied().unwrap_or_default()
 }
 
@@ -232,7 +234,10 @@ mod tests {
         assert_eq!(icon_of(&shown), TD_WARNING_ICON);
         assert_eq!(default_of(&shown, &buttons), 100);
         let always = TDF_SIZE_TO_CONTENT | TDF_ALLOW_DIALOG_CANCELLATION;
-        assert_eq!(flags_of(&shown, &buttons, false), always | TDF_USE_COMMAND_LINKS);
+        assert_eq!(
+            flags_of(&shown, &buttons, false),
+            always | TDF_USE_COMMAND_LINKS
+        );
 
         shown.detail.clear();
         shown.is_error = true;
@@ -279,10 +284,20 @@ mod tests {
             unsafe {
                 SetWindowPos(dialog, None, -30_000, -30_000, 0, 0, away).unwrap();
                 let _ = EnumChildWindows(Some(dialog), Some(note_a_text), LPARAM(0));
-                let presses = SEEN.lock().unwrap_or_else(PoisonError::into_inner).1.clone();
+                let presses = SEEN
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .1
+                    .clone();
                 for press in presses {
                     let press = WPARAM(usize::try_from(press).unwrap());
-                    PostMessageW(Some(dialog), TDM_CLICK_BUTTON.0.cast_unsigned(), press, LPARAM(0)).unwrap();
+                    PostMessageW(
+                        Some(dialog),
+                        TDM_CLICK_BUTTON.0.cast_unsigned(),
+                        press,
+                        LPARAM(0),
+                    )
+                    .unwrap();
                 }
             }
         }
@@ -293,7 +308,11 @@ mod tests {
         *SEEN.lock().unwrap_or_else(PoisonError::into_inner) = (Vec::new(), presses.to_vec());
         let _none = crate::window_calls::system::NoneActivated::new().unwrap();
         let answer = show_with(None, shown, Some(press_at_once)).unwrap();
-        let seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner).0.clone();
+        let seen = SEEN
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .0
+            .clone();
         (seen, answer)
     }
 
@@ -311,7 +330,10 @@ mod tests {
 
         let links = message(&["Open in default browser", "Close"], false);
         let (texts, answer) = pressed(&links, &[IDCLOSE.0]);
-        assert!(texts.contains(&"Open in default browser".to_owned()), "{texts:?}");
+        assert!(
+            texts.contains(&"Open in default browser".to_owned()),
+            "{texts:?}"
+        );
         assert_eq!(answer, 1);
         assert_eq!(pressed(&links, &[100]).1, 0);
         // It has no button of this number, so the box stays until the next one.

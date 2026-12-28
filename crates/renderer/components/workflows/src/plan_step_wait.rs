@@ -36,7 +36,11 @@ pub fn controlling_plan_step(task: &WorkflowViewTask) -> Option<&WorkflowRouteSt
 
 /// `held` is while the workflow agent works.
 #[must_use]
-pub fn plan_step_wait(task: &WorkflowViewTask, step: &WorkflowRouteStep, held: bool) -> PlanStepWait {
+pub fn plan_step_wait(
+    task: &WorkflowViewTask,
+    step: &WorkflowRouteStep,
+    held: bool,
+) -> PlanStepWait {
     let column_name = step.name.as_str();
     let plan = step_plan(step);
     // Only a file by hand can hold another word. The original takes it for neither.

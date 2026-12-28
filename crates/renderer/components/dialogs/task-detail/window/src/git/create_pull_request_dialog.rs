@@ -9,8 +9,8 @@ use kangentic_i18n::{Piece, pieces, t};
 use kangentic_shared_domain::git::task_git_base;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    GitBranchSummaryInput, GitCreatePullRequestInput, GitDraftInput, GitDraftKind, GitResolveRefResultOkKind,
-    GitWorkState,
+    GitBranchSummaryInput, GitCreatePullRequestInput, GitDraftInput, GitDraftKind,
+    GitResolveRefResultOkKind, GitWorkState,
 };
 use kangentic_ui_common::dialogs::base_dialog::{
     BaseDialog, DialogFooterActions, DialogSaveAction, use_close_ref,
@@ -42,13 +42,18 @@ pub fn CreatePullRequestDialog(
     let app = use_task_detail_app();
     let project_id = checkout.project_id.clone();
     let task_title = checkout.task.as_ref().map(|task| task.title.clone());
-    let base_branch = checkout.task.as_ref().map_or("", |task| task_git_base(task, ""));
+    let base_branch = checkout
+        .task
+        .as_ref()
+        .map_or("", |task| task_git_base(task, ""));
     let mut title = use_signal(|| task_title.clone().unwrap_or_default());
     let mut body = use_signal(String::new);
     let mut chosen_base = use_signal(String::new);
     let mut drafting = use_signal(|| false);
     let mut creating = use_signal(|| false);
-    let as_draft = use_store(app.configs.store(), |state| state.config.git_create_pr_as_draft);
+    let as_draft = use_store(app.configs.store(), |state| {
+        state.config.git_create_pr_as_draft
+    });
     let close = use_close_ref();
 
     // A pull request goes into a branch, never into a tag or a commit.
@@ -78,7 +83,9 @@ pub fn CreatePullRequestDialog(
         if task_title.is_some() {
             return;
         }
-        let asked = asking.ask(git::BranchSummary { input: summary_input });
+        let asked = asking.ask(git::BranchSummary {
+            input: summary_input,
+        });
         spawn(async move {
             // Without an answer the person writes the title.
             if let Ok(summary) = asked.await
@@ -95,7 +102,8 @@ pub fn CreatePullRequestDialog(
     });
 
     let draft = use_callback({
-        let (app, target, into_branch) = (app.clone(), checkout.target.clone(), into_branch.clone());
+        let (app, target, into_branch) =
+            (app.clone(), checkout.target.clone(), into_branch.clone());
         move |()| {
             drafting.set(true);
             let asked = app.ask(git::DraftText {

@@ -104,7 +104,11 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             return Answer::Now(Ok(json!(destination)));
         }
         "owner" => return Answer::Now(Ok(json!(details.owner_of(&project(1), &values.text(0))))),
-        "shows" => details.sync_owned(values.get(0), values.get(1), &values.get::<Vec<OwnedDetail>>(2)),
+        "shows" => details.sync_owned(
+            values.get(0),
+            values.get(1),
+            &values.get::<Vec<OwnedDetail>>(2),
+        ),
         "navigates" => {
             let event = PageEvent::Navigates {
                 is_main_frame: values.get(1),

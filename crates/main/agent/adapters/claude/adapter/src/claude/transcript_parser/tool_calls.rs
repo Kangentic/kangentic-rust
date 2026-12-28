@@ -19,7 +19,8 @@ pub(super) fn apply_tool_call_line(cursor: &mut ToolCallCursor<IsSidechain>, lin
     let Some(record) = json::parse_record(line) else {
         return;
     };
-    let content = json::object(&record, "message").and_then(|message| json::list(message, "content"));
+    let content =
+        json::object(&record, "message").and_then(|message| json::list(message, "content"));
     let Some(content) = content else {
         return;
     };
@@ -32,7 +33,9 @@ pub(super) fn apply_tool_call_line(cursor: &mut ToolCallCursor<IsSidechain>, lin
             for block in blocks.filter(|block| json::text(block, "type") == Some("tool_use")) {
                 let call = ToolCallEntry {
                     timestamp_ms,
-                    tool_name: json::filled_text(block, "name").unwrap_or("tool").to_owned(),
+                    tool_name: json::filled_text(block, "name")
+                        .unwrap_or("tool")
+                        .to_owned(),
                     result_tokens: None,
                     extra: is_sidechain,
                 };
@@ -42,7 +45,9 @@ pub(super) fn apply_tool_call_line(cursor: &mut ToolCallCursor<IsSidechain>, lin
         Some("user") => {
             for block in blocks.filter(|block| json::text(block, "type") == Some("tool_result")) {
                 let call = json::text(block, "tool_use_id").and_then(|id| cursor.call_mut(id));
-                if let Some(call) = call.filter(|call| !call.extra.0 && call.result_tokens.is_none()) {
+                if let Some(call) =
+                    call.filter(|call| !call.extra.0 && call.result_tokens.is_none())
+                {
                     call.result_tokens = Some(estimate_tool_result_tokens(block.get("content")));
                 }
             }

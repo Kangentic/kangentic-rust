@@ -22,8 +22,8 @@ use serde_json::Value;
 use super::BrowserMessages;
 use crate::app::Failure;
 use crate::browser_payload::{
-    AnnotationsPayloadPaths, CaptureRules, build_annotations_payload, build_prompt_payload, from_base64,
-    is_valid_session_id, read_capture_input,
+    AnnotationsPayloadPaths, CaptureRules, build_annotations_payload, build_prompt_payload,
+    from_base64, is_valid_session_id, read_capture_input,
 };
 
 /// The disk, for what goes with a message.
@@ -70,7 +70,9 @@ impl CaptureFiles for DiskCaptures {
 
 impl fmt::Debug for DiskCaptures {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("DiskCaptures").finish_non_exhaustive()
+        formatter
+            .debug_struct("DiskCaptures")
+            .finish_non_exhaustive()
     }
 }
 
@@ -89,7 +91,10 @@ impl BrowserMessages {
     /// # Errors
     /// A refusal while the agent starts, and when it did not take the message. Otherwise when the page left something
     /// out or a file cannot be written.
-    pub async fn capture_and_send(&self, input: Value) -> Result<BrowserCaptureAndSendResult, Failure> {
+    pub async fn capture_and_send(
+        &self,
+        input: Value,
+    ) -> Result<BrowserCaptureAndSendResult, Failure> {
         for (member, refusal) in [
             ("sessionId", "captureAndSend requires a sessionId"),
             ("pngBase64", "captureAndSend requires pngBase64"),
@@ -111,10 +116,17 @@ impl BrowserMessages {
         let project_id = input.project_id.as_ref().and_then(Option::as_deref);
         let project_path = parts.repos.context(project_id)?.project_path;
         let project_root = project_path.unwrap_or_else(|| input.cwd.clone());
-        let folder = session_capture_dir(&CaptureRules, parts.platform, &project_root, &input.session_id)?;
+        let folder = session_capture_dir(
+            &CaptureRules,
+            parts.platform,
+            &project_root,
+            &input.session_id,
+        )?;
         parts.files.create_folder(&folder).await?;
         let stamp = self.now_ms();
-        let screenshot = parts.platform.join(&[&folder, &format!("capture-{stamp}.png")]);
+        let screenshot = parts
+            .platform
+            .join(&[&folder, &format!("capture-{stamp}.png")]);
         let picture = from_base64(&input.png_base64);
         parts.files.write(&screenshot, picture).await?;
 
@@ -145,7 +157,12 @@ impl BrowserMessages {
     }
 
     fn agent_path(&self, place: &CapturePlace, file: &str) -> String {
-        path_for_agent(&CaptureRules, self.parts.platform, &place.agent_folder, file)
+        path_for_agent(
+            &CaptureRules,
+            self.parts.platform,
+            &place.agent_folder,
+            file,
+        )
     }
 
     /// The message of a page with annotations. What they need beside it is in files.

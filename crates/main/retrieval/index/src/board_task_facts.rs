@@ -128,7 +128,10 @@ impl BoardTaskFacts {
 ///
 /// # Errors
 /// When the database does not answer.
-pub fn board_task_facts(connection: &Connection, zone: &TimeZone) -> Result<Vec<BoardTaskFacts>, IndexError> {
+pub fn board_task_facts(
+    connection: &Connection,
+    zone: &TimeZone,
+) -> Result<Vec<BoardTaskFacts>, IndexError> {
     let mut statement = connection.prepare_cached(BOARD_TASK_FACTS_SQL)?;
     let rows = statement.query_map([], |row| read_facts(row, zone))?;
     Ok(rows.collect::<Result<_, _>>()?)

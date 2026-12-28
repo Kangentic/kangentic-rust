@@ -22,7 +22,11 @@ pub trait LocalArtifactsWindow: IdWindow {
     /// `list`
     fn list_artifacts(&self, task_id: &str, project_id: &str) -> Answer<Vec<LocalArtifact>>;
     /// `publishing`
-    fn publishing_artifacts(&self, task_id: &str, project_id: &str) -> Answer<Vec<ArtifactPublishing>>;
+    fn publishing_artifacts(
+        &self,
+        task_id: &str,
+        project_id: &str,
+    ) -> Answer<Vec<ArtifactPublishing>>;
     /// `deleteVersion`
     fn delete_artifact_version(
         &self,
@@ -68,9 +72,19 @@ pub trait LocalArtifactsWindow: IdWindow {
     /// `cancelImport`
     fn cancel_artifact_import(&self, import_id: &str, project_id: &str) -> Answer<()>;
     /// `snapshotOriginal`
-    fn copy_artifact_link(&self, task_id: &str, url: &str, project_id: &str) -> Answer<ArtifactLinkCopy>;
+    fn copy_artifact_link(
+        &self,
+        task_id: &str,
+        url: &str,
+        project_id: &str,
+    ) -> Answer<ArtifactLinkCopy>;
     /// `retakeOriginal`
-    fn retake_artifact_original(&self, task_id: &str, artifact_id: &str, project_id: &str) -> Answer<()>;
+    fn retake_artifact_original(
+        &self,
+        task_id: &str,
+        artifact_id: &str,
+        project_id: &str,
+    ) -> Answer<()>;
     /// `publish`
     fn publish_artifact(
         &self,
@@ -137,7 +151,11 @@ pub struct ArtifactImport {
 
 /// How far the copy of a link is.
 #[derive(Debug, Clone, Serialize)]
-#[serde(tag = "status", rename_all = "lowercase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "status",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ArtifactLinkCopyState {
     Copying {
         /// Whether the live page shows when the copy cannot be opened.
@@ -217,12 +235,18 @@ fn shown_save(artifact: &LocalArtifact, asked: Option<&ViewerVersionRef>) -> Str
     };
     let (shown, saved_at) = match number {
         Some(number) => {
-            let version = artifact.versions.iter().find(|version| version.number == number);
+            let version = artifact
+                .versions
+                .iter()
+                .find(|version| version.number == number);
             (number.to_string(), version.map(|version| &version.saved_at))
         }
         None => (
             "original".to_owned(),
-            artifact.original.as_ref().map(|original| &original.saved_at),
+            artifact
+                .original
+                .as_ref()
+                .map(|original| &original.saved_at),
         ),
     };
     format!("{shown}:{}", saved_at.map_or("", String::as_str))
@@ -297,7 +321,10 @@ impl LocalArtifactsState {
     }
 
     pub fn end_building(&mut self, project_id: &str, task_id: &str) {
-        take_out(&mut self.building, &local_artifacts_key(project_id, task_id));
+        take_out(
+            &mut self.building,
+            &local_artifacts_key(project_id, task_id),
+        );
     }
 
     /// The agent's turn on the notes is over.
@@ -306,7 +333,8 @@ impl LocalArtifactsState {
         match self.building.get(&key) {
             None => put(&mut self.build_ends_ahead, &key, event.clone()),
             Some(current)
-                if current.session_id == event.session_id && current.artifact_id == event.artifact_id =>
+                if current.session_id == event.session_id
+                    && current.artifact_id == event.artifact_id =>
             {
                 take_out(&mut self.building, &key);
             }
@@ -342,8 +370,12 @@ impl LocalArtifactsState {
 
     /// Puts an artifact in the list of its task. A list that was asked for before this does not count.
     fn put_artifact(&mut self, key: &str, artifact: &LocalArtifact) {
-        let Some(held) = self.by_key.get(key) else { return };
-        let Some(artifacts) = &held.artifacts else { return };
+        let Some(held) = self.by_key.get(key) else {
+            return;
+        };
+        let Some(artifacts) = &held.artifacts else {
+            return;
+        };
         let others = artifacts.iter().filter(|entry| entry.id != artifact.id);
         let mut artifacts: Vec<LocalArtifact> = others.chain([artifact]).cloned().collect();
         newest_first(&mut artifacts);
@@ -361,7 +393,9 @@ fn with_task_publishing(
     running: Vec<ArtifactPublishing>,
 ) -> ById<Number> {
     let of_task = format!("{task_key}:");
-    let others = publishing.iter().filter(|(key, _)| !key.starts_with(&of_task));
+    let others = publishing
+        .iter()
+        .filter(|(key, _)| !key.starts_with(&of_task));
     let others = others.map(|(key, version)| (key.clone(), *version));
     let running = running
         .into_iter()
@@ -378,7 +412,13 @@ impl LocalArtifacts {
     /// Lists the artifacts of a task.
     pub fn fetch_task(&self, project_id: &str, task_id: &str) -> Running<()> {
         let key = local_artifacts_key(project_id, task_id);
-        let request = self.get().request_numbers.get(&key).copied().unwrap_or_default() + 1;
+        let request = self
+            .get()
+            .request_numbers
+            .get(&key)
+            .copied()
+            .unwrap_or_default()
+            + 1;
         self.set(|state| {
             put(&mut state.request_numbers, &key, request);
             if !state.by_key.contains_key(&key) {
@@ -409,7 +449,8 @@ impl LocalArtifacts {
                     Some(artifacts)
                 }
                 Err(error) => {
-                    this.window().report_failure("local-artifacts", "list", &error);
+                    this.window()
+                        .report_failure("local-artifacts", "list", &error);
                     None
                 }
             };
@@ -489,10 +530,12 @@ impl LocalArtifacts {
         artifact_id: &str,
         version: Number,
     ) -> Running<Result<(), CaughtError>> {
-        self.start(
-            self.window()
-                .delete_previous_artifact_versions(task_id, artifact_id, version, project_id),
-        )
+        self.start(self.window().delete_previous_artifact_versions(
+            task_id,
+            artifact_id,
+            version,
+            project_id,
+        ))
     }
 
     pub fn delete_artifact(
@@ -501,10 +544,17 @@ impl LocalArtifacts {
         task_id: &str,
         artifact_id: &str,
     ) -> Running<Result<(), CaughtError>> {
-        self.start(self.window().delete_artifact(task_id, artifact_id, project_id))
+        self.start(
+            self.window()
+                .delete_artifact(task_id, artifact_id, project_id),
+        )
     }
 
-    pub fn new_canvas(&self, project_id: &str, task_id: &str) -> Running<Result<LocalArtifact, CaughtError>> {
+    pub fn new_canvas(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Running<Result<LocalArtifact, CaughtError>> {
         let made = self.window().new_canvas(task_id, project_id);
         let (this, project_id, task_id) = (self.clone(), project_id.to_owned(), task_id.to_owned());
         self.start(async move {
@@ -538,7 +588,13 @@ impl LocalArtifacts {
             let Some(asked) = asked else { return };
             // A picture that cannot be drawn is kept as none, so that it is not asked for again.
             let data_url = asked.await.ok().flatten();
-            this.set(|state| put(&mut state.stills, &key, ArtifactStill { saved_at, data_url }));
+            this.set(|state| {
+                put(
+                    &mut state.stills,
+                    &key,
+                    ArtifactStill { saved_at, data_url },
+                )
+            });
         })
     }
 
@@ -556,12 +612,15 @@ impl LocalArtifacts {
             latest_version(artifacts.find(|artifact| artifact.id == artifact_id)?)
         });
         self.set(|state| take_out(&mut state.build_ends_ahead, &key));
-        let sent = self.window().send_artifact_notes(task_id, input, project_id);
+        let sent = self
+            .window()
+            .send_artifact_notes(task_id, input, project_id);
         let this = self.clone();
         self.start(async move {
             let result = sent.await?;
             let session_id = result.session_id.clone().filter(|id| !id.is_empty());
-            let (ArtifactSendResultOutcome::Sent, Some(session_id)) = (result.outcome, session_id) else {
+            let (ArtifactSendResultOutcome::Sent, Some(session_id)) = (result.outcome, session_id)
+            else {
                 return Ok(result);
             };
             let started_at = this.window().now();
@@ -645,7 +704,11 @@ impl LocalArtifacts {
     }
 
     /// Stops the import that runs for a task.
-    pub fn cancel_import(&self, project_id: &str, task_id: &str) -> Running<Result<(), CaughtError>> {
+    pub fn cancel_import(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Running<Result<(), CaughtError>> {
         let key = local_artifacts_key(project_id, task_id);
         let running = self.get().imports.get(&key).cloned();
         let asked = running.filter(|import| !import.canceled).map(|running| {
@@ -749,7 +812,12 @@ impl LocalArtifacts {
     }
 
     /// Reads the original again. Asked for while that runs, it is read once more afterwards.
-    pub fn retake_original(&self, project_id: &str, task_id: &str, artifact_id: &str) -> Running<()> {
+    pub fn retake_original(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        artifact_id: &str,
+    ) -> Running<()> {
         let key = artifact_send_key(project_id, task_id, artifact_id);
         let (this, project_id) = (self.clone(), project_id.to_owned());
         let (task_id, artifact_id) = (task_id.to_owned(), artifact_id.to_owned());
@@ -760,9 +828,9 @@ impl LocalArtifacts {
             }
             this.set(|state| put(&mut state.retaking, &key, true));
             loop {
-                let taken = this
-                    .window()
-                    .retake_artifact_original(&task_id, &artifact_id, &project_id);
+                let taken =
+                    this.window()
+                        .retake_artifact_original(&task_id, &artifact_id, &project_id);
                 if let Err(error) = taken.await {
                     this.window()
                         .report_failure("local-artifacts", "retake-original", &error);

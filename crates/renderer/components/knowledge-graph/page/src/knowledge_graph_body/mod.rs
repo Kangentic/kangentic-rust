@@ -103,15 +103,18 @@ fn use_queued_question(app: &KnowledgeGraphApp, ask: Callback<String, bool>) {
             let graph = graph.clone();
             Rc::new(move || {
                 let state = graph.get();
-                let is_busy = state
-                    .thread
-                    .iter()
-                    .any(|turn| matches!(turn.status, ChatTurnStatus::Finding | ChatTurnStatus::Answering));
+                let is_busy = state.thread.iter().any(|turn| {
+                    matches!(
+                        turn.status,
+                        ChatTurnStatus::Finding | ChatTurnStatus::Answering
+                    )
+                });
                 // One that is still answering takes no other, so this one waits.
                 if state.queued_question.is_none() || is_busy {
                     return;
                 }
-                if let Some(question) = graph.take_queued_question().filter(|text| !text.is_empty()) {
+                if let Some(question) = graph.take_queued_question().filter(|text| !text.is_empty())
+                {
                     let _screens = screens.enter();
                     ask.call(question);
                 }
@@ -177,7 +180,10 @@ pub fn KnowledgeGraphBody(
         Shared::new(MapOffers::of(projection.as_deref(), now_ms))
     });
     let choosing = use_hook(|| Choosing {
-        choices: Rc::new(RefCell::new(MapChoices::new(turn_id.as_deref(), &projection))),
+        choices: Rc::new(RefCell::new(MapChoices::new(
+            turn_id.as_deref(),
+            &projection,
+        ))),
         redraw: schedule_update(),
     });
     choosing
@@ -211,7 +217,8 @@ pub fn KnowledgeGraphBody(
         CanOpenTask::from(move |task: &KnowledgeGraphRelatedTask| map.can_open(task, reveals))
     });
     let open_task = {
-        let (app, map, view, project_id) = (app.clone(), map.clone(), view.clone(), project_id.clone());
+        let (app, map, view, project_id) =
+            (app.clone(), map.clone(), view.clone(), project_id.clone());
         use_callback(move |task: KnowledgeGraphRelatedTask| {
             match opening_of(&map, &view, project_id.clone(), task) {
                 Some(Opening::Conversation(conversation)) => {
@@ -327,7 +334,9 @@ pub fn KnowledgeGraphBody(
     };
 
     let clustering = resolve_clustering(&projection.clusterings, choices.granularity);
-    let explored = choices.explore_from.and_then(|index| projection.nodes.get(index));
+    let explored = choices
+        .explore_from
+        .and_then(|index| projection.nodes.get(index));
     let selected = choices
         .selected
         .and_then(|index| Some((index, projection.nodes.get(index)?.clone())));
@@ -494,7 +503,9 @@ pub fn KnowledgeGraphBody(
     }
 }
 
-fn use_strengths(strengths: Option<Shared<IndexMap<usize, f64>>>) -> Option<Shared<HashMap<usize, f64>>> {
+fn use_strengths(
+    strengths: Option<Shared<IndexMap<usize, f64>>>,
+) -> Option<Shared<HashMap<usize, f64>>> {
     use_memo_with(strengths, |strengths| {
         let strengths = strengths.as_ref()?.iter();
         Some(Shared::new(
@@ -559,7 +570,9 @@ pub fn opening_of(
             .rposition(|node| node.session_id.as_ref() == Some(&session_id))?;
         owners.get(place).cloned()
     };
-    let passage = task.passage.filter(|passage| passage.session_id == session_id);
+    let passage = task
+        .passage
+        .filter(|passage| passage.session_id == session_id);
     Some(Opening::Conversation(Conversation {
         project_id,
         turn_uuid: passage.and_then(|passage| passage.turn_uuid),

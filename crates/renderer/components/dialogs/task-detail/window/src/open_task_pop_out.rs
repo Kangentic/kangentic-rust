@@ -15,7 +15,10 @@ pub fn open_task_pop_out(
     artifacts_shown: bool,
 ) -> Running<Result<(), CaughtError>> {
     let state = app.sessions.get();
-    let picked = state.artifacts_picked.get(&task.id).filter(|_| artifacts_shown);
+    let picked = state
+        .artifacts_picked
+        .get(&task.id)
+        .filter(|_| artifacts_shown);
     let place = state.artifacts_place.get(&task.id);
     let params = PopOutTaskDetailParams {
         task_id: task.id.clone(),

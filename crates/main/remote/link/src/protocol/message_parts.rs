@@ -62,7 +62,12 @@ pub const fn packed_message_bytes(json_bytes: usize, raw_bytes: usize) -> usize 
 
 /// Cut one message into parts of at most `part_bytes` raw bytes each.
 #[must_use]
-pub fn split_message(split_id: u64, json: &Value, raw: &[u8], part_bytes: usize) -> Vec<MessagePart> {
+pub fn split_message(
+    split_id: u64,
+    json: &Value,
+    raw: &[u8],
+    part_bytes: usize,
+) -> Vec<MessagePart> {
     let json = stringify(json);
     let mut packed = BytesMut::with_capacity(packed_message_bytes(json.len(), raw.len()));
     // A message past the cap is refused before it gets here, so its length fits.
@@ -202,7 +207,9 @@ fn unpack(packed: Bytes) -> Result<JoinedMessage, MessagePartError> {
         return Err(MessagePartError::NoLengthPrefix);
     };
     let json_length = u32::from_be_bytes(*prefix) as usize;
-    let json = rest.get(..json_length).ok_or(MessagePartError::JsonCutShort)?;
+    let json = rest
+        .get(..json_length)
+        .ok_or(MessagePartError::JsonCutShort)?;
     let json = json::parse(json).map_err(MessagePartError::NotJson)?;
     Ok(JoinedMessage {
         json,

@@ -5,7 +5,8 @@ use std::rc::Rc;
 use kangentic_shared_domain::sessions::task_session_states_of;
 use kangentic_shared_domain::workflows::task_place;
 use kangentic_shared_types::{
-    SuspendedBy, Swimlane, Task, WorkflowPausedTask, WorkflowPausedTaskSuspendedBy, WorkflowTaskPlace,
+    SuspendedBy, Swimlane, Task, WorkflowPausedTask, WorkflowPausedTaskSuspendedBy,
+    WorkflowTaskPlace,
 };
 
 use crate::error::Result;
@@ -30,7 +31,8 @@ impl Workflows {
                 continue;
             };
             let session = sessions.iter().rfind(|session| session.id == *session_id);
-            let paused_by = session.and_then(|session| session.suspended_by.as_ref()?.as_ref()?.known());
+            let paused_by =
+                session.and_then(|session| session.suspended_by.as_ref()?.as_ref()?.known());
             let suspended_by = match paused_by {
                 Some(SuspendedBy::User) => WorkflowPausedTaskSuspendedBy::User,
                 Some(SuspendedBy::Auto) => WorkflowPausedTaskSuspendedBy::Auto,

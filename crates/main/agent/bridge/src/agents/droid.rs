@@ -7,7 +7,9 @@ use kangentic_activity_tracking::ActivitySource;
 use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
 use kangentic_agent_droid::DroidAdapter;
 use kangentic_agent_droid::droid_adapter::shows_droid;
-use kangentic_agent_droid::hook_manager::{parse_droid_session_id_from_hook, parse_droid_session_start};
+use kangentic_agent_droid::hook_manager::{
+    parse_droid_session_id_from_hook, parse_droid_session_start,
+};
 use kangentic_agent_droid::idle_prompt::draws_droid_idle_prompt;
 use kangentic_pty_host::core::agent::TerminalAgent;
 
@@ -29,7 +31,8 @@ pub(crate) fn runtime(adapter: &Arc<DroidAdapter>) -> Runtime {
                 let adapter = Arc::clone(&adapter);
                 Box::pin(async move {
                     let target = search.cli_target.as_ref();
-                    let looking = adapter.capture_session_id(search.spawned_at_ms, &search.cwd, target);
+                    let looking =
+                        adapter.capture_session_id(search.spawned_at_ms, &search.cwd, target);
                     looking.await
                 })
             })),

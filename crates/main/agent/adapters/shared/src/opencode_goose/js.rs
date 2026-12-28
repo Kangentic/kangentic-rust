@@ -83,13 +83,18 @@ pub fn text_of<'record>(record: &'record Record, name: &str) -> Option<&'record 
 
 /// A text that is not empty.
 pub fn full_text(value: Option<&Value>) -> Option<&str> {
-    value.and_then(Value::as_str).filter(|text| !text.is_empty())
+    value
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
 }
 
 /// A member that is an object, or an empty one: `isRecord(value) ? value : {}`.
 pub fn record<'value>(members: &'value Record, name: &str) -> &'value Record {
     static EMPTY: LazyLock<Record> = LazyLock::new(Record::new);
-    members.get(name).and_then(Value::as_object).unwrap_or(&EMPTY)
+    members
+        .get(name)
+        .and_then(Value::as_object)
+        .unwrap_or(&EMPTY)
 }
 
 #[cfg(test)]

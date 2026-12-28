@@ -7,7 +7,9 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_shared_types::{ActivityState, SessionResumer, Task};
 use kangentic_workflows::turn_app::EndedTaskTurn;
-use kangentic_workflows::{HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult};
+use kangentic_workflows::{
+    HeldMove, RecoveryTarget, ReleasedMove, RowMove, StepOutcome, WorkflowStepResult,
+};
 
 use crate::abort::AbortSignal;
 use crate::app::Failure;
@@ -67,7 +69,12 @@ pub trait TurnEndWorkflow {
     fn hold_row_move(&self, target: &RecoveryTarget, row_move: RowMove);
 
     /// `repeatsWorkingVerdict`
-    fn repeats_working_verdict(&self, task_id: &str, column_id: &str, final_line: Option<&str>) -> bool;
+    fn repeats_working_verdict(
+        &self,
+        task_id: &str,
+        column_id: &str,
+        final_line: Option<&str>,
+    ) -> bool;
 
     /// `noteHeldTurnDrained`
     fn note_held_turn_drained(&self, target: &RecoveryTarget);

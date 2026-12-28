@@ -8,8 +8,7 @@ use std::iter::Peekable;
 use std::ops::Range;
 use std::str::Chars;
 
-const SPACES: &str =
-    r"\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
+const SPACES: &str = r"\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
 const WORD: &str = "0-9A-Za-z_";
 const DIGITS: &str = "0-9";
 
@@ -163,8 +162,9 @@ impl<'source> Translator<'source> {
         if self.rest.next_if_eq(&'b').is_some() {
             // The kind that looks ahead does not know the short way to say it.
             if self.looks {
-                self.written
-                    .push_str("(?:(?<=[0-9A-Za-z_])(?![0-9A-Za-z_])|(?<![0-9A-Za-z_])(?=[0-9A-Za-z_]))");
+                self.written.push_str(
+                    "(?:(?<=[0-9A-Za-z_])(?![0-9A-Za-z_])|(?<![0-9A-Za-z_])(?=[0-9A-Za-z_]))",
+                );
             } else {
                 self.written.push_str(r"(?-u:\b)");
             }
@@ -224,8 +224,11 @@ impl<'source> Translator<'source> {
         let negated = self.rest.next_if_eq(&'^').is_some();
         if self.rest.next_if_eq(&']').is_some() {
             // `[^]` is any character at all, and `[]` is none.
-            self.written
-                .push_str(if negated { "(?s:.)" } else { r"[^\x00-\u{10FFFF}]" });
+            self.written.push_str(if negated {
+                "(?s:.)"
+            } else {
+                r"[^\x00-\u{10FFFF}]"
+            });
             return;
         }
         self.written.push_str(if negated { "[^" } else { "[" });

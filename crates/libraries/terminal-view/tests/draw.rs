@@ -241,7 +241,8 @@ impl Pen for Marks {
 
     fn fill_rect(&mut self, x: f64, y: f64, width: f64, height: f64) {
         let fill = &self.state.fill;
-        let is_whole = [x, y, width, height] == [0.0, 0.0, f64::from(self.size.0), f64::from(self.size.1)];
+        let is_whole =
+            [x, y, width, height] == [0.0, 0.0, f64::from(self.size.0), f64::from(self.size.1)];
         let text = if is_whole {
             format!("cover {fill}")
         } else {
@@ -254,7 +255,13 @@ impl Pen for Marks {
         let pixels: String = pattern
             .cover
             .iter()
-            .map(|cover| if *cover == 0 { "-".to_owned() } else { hex(color) })
+            .map(|cover| {
+                if *cover == 0 {
+                    "-".to_owned()
+                } else {
+                    hex(color)
+                }
+            })
             .collect();
         let (x, y) = (-(shift.0 as i32), -(shift.1 as i32));
         self.state.fill = format!("dots{}:{pixels}@{x},{y}", pattern.width);
@@ -286,7 +293,13 @@ impl Pen for Marks {
         self.step("C", &[first.0, first.1, second.0, second.1, to.0, to.1]);
     }
 
-    fn ellipse(&mut self, center: (f64, f64), radii: (f64, f64), angles: (f64, f64), is_backwards: bool) {
+    fn ellipse(
+        &mut self,
+        center: (f64, f64),
+        radii: (f64, f64),
+        angles: (f64, f64),
+        is_backwards: bool,
+    ) {
         let numbers = [center.0, center.1, radii.0, radii.1, angles.0, angles.1];
         let backwards = if is_backwards { "b" } else { "" };
         self.path.push(format!("E{}{backwards}", place(&numbers)));
@@ -310,7 +323,10 @@ impl Pen for Marks {
 
     fn set_font(&mut self, font: &Font<'_>, size: f64) {
         let italic = if font.is_italic { "italic " } else { "" };
-        self.state.font = format!("{italic}{} {size}px {} ideographic", font.weight, font.family);
+        self.state.font = format!(
+            "{italic}{} {size}px {} ideographic",
+            font.weight, font.family
+        );
     }
 
     fn fill_text(&mut self, text: &str, x: f64, y: f64) {
@@ -320,7 +336,11 @@ impl Pen for Marks {
 
     fn stroke_text(&mut self, text: &str, x: f64, y: f64) {
         let font = &self.state.font;
-        self.mark(format!("edge {} {font} {} {text}", self.lines(), place(&[x, y])));
+        self.mark(format!(
+            "edge {} {font} {} {text}",
+            self.lines(),
+            place(&[x, y])
+        ));
     }
 
     fn has_descent(&mut self, text: &str) -> bool {
@@ -366,7 +386,10 @@ fn draw_glyphs(case: &Case) -> Value {
         // Two cells of one case can be the same, and the original draws each here.
         atlas.clear();
         marks.borrow_mut().clear();
-        let cells = text.chars().map(|letter| u32::from(wcwidth_v11(letter))).sum();
+        let cells = text
+            .chars()
+            .map(|letter| u32::from(wcwidth_v11(letter)))
+            .sum();
         let mut letters = text.chars();
         let letter = letters.next().unwrap();
         let shown = if letters.next().is_none() {
@@ -532,7 +555,9 @@ impl Page {
             match effect {
                 Effect::Draw => self.jobs.push((self.now + 16, Job::Frame)),
                 Effect::Start {
-                    timer, milliseconds, ..
+                    timer,
+                    milliseconds,
+                    ..
                 } => {
                     self.stop(&timer);
                     self.jobs.push((self.now + milliseconds, Job::Timer(timer)));
@@ -659,7 +684,10 @@ impl Page {
             let (glyph, x, y) = read_quad(quad);
             let row = (i32::from(y) + 2).div_euclid(self.style.cell.cell_height.cast_signed());
             let name = &self.glyphs.names[usize::from(glyph.y)];
-            let text = format!("{x},{y},{},{}+{} {name}", glyph.width, glyph.height, glyph.x);
+            let text = format!(
+                "{x},{y},{},{}+{} {name}",
+                glyph.width, glyph.height, glyph.x
+            );
             add(format!("text {row}"), text);
         }
         listed
@@ -719,7 +747,12 @@ fn draw_screens(case: &Case) -> Value {
         let changed: serde_json::Map<String, Value> = names
             .into_iter()
             .filter(|name| last.get(*name) != now.get(*name))
-            .map(|name| (name.clone(), json!(now.get(name).cloned().unwrap_or_default())))
+            .map(|name| {
+                (
+                    name.clone(),
+                    json!(now.get(name).cloned().unwrap_or_default()),
+                )
+            })
             .collect();
         seen.push(Value::Object(changed));
         last = now;

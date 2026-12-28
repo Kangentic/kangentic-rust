@@ -20,8 +20,15 @@ use crate::store::window_store::{OpenWindow, WindowManagers, WindowStoreField};
 
 /// Whether the task is in a column that finishes tasks.
 pub(crate) fn is_in_done_lane(board: &BoardState, task: &Task) -> bool {
-    let lane = board.swimlanes.iter().find(|lane| lane.id == task.swimlane_id);
-    lane.is_some_and(|lane| lane.role.as_ref().is_some_and(|role| *role == SwimlaneRole::Done))
+    let lane = board
+        .swimlanes
+        .iter()
+        .find(|lane| lane.id == task.swimlane_id);
+    lane.is_some_and(|lane| {
+        lane.role
+            .as_ref()
+            .is_some_and(|role| *role == SwimlaneRole::Done)
+    })
 }
 
 /// What a task's window opens with, whoever asks.
@@ -45,10 +52,16 @@ pub fn task_detail_window_input(app: &WindowsApp, task: &Task) -> OpenWindow {
 #[must_use]
 pub fn monitor_mounts_detail(layers: &WindowManagers, project_id: &str, task_id: &str) -> bool {
     let anchor = monitor_detail_anchor(project_id, task_id);
-    [&layers.monitor, &layers.workflows].into_iter().any(|layer| {
-        // The windows outlive the page they are on, and one with no page has no pane.
-        layers.mounts.is_mounted(layer) && layer.get().live_windows().any(|window| window.anchor == anchor)
-    })
+    [&layers.monitor, &layers.workflows]
+        .into_iter()
+        .any(|layer| {
+            // The windows outlive the page they are on, and one with no page has no pane.
+            layers.mounts.is_mounted(layer)
+                && layer
+                    .get()
+                    .live_windows()
+                    .any(|window| window.anchor == anchor)
+        })
 }
 
 fn has_live_session(sessions: &SessionState, task_id: &str) -> bool {
@@ -59,12 +72,16 @@ fn has_live_session(sessions: &SessionState, task_id: &str) -> bool {
 /// Whether the task has a page that dies with its window. An open pane with no address has none.
 fn has_preservable_guest(sessions: &SessionState, task_id: &str) -> bool {
     sessions.browser_guest_tasks.contains_key(task_id)
-        && (sessions.browser_open_tasks.contains(task_id) || sessions.browser_held_tasks.contains(task_id))
+        && (sessions.browser_open_tasks.contains(task_id)
+            || sessions.browser_held_tasks.contains(task_id))
 }
 
 /// Whether the window is hidden, and not removed, when the person closes it.
 #[must_use]
-pub fn should_park_task_detail_window_on_close(sessions: &SessionState, window: &ManagedWindow) -> bool {
+pub fn should_park_task_detail_window_on_close(
+    sessions: &SessionState,
+    window: &ManagedWindow,
+) -> bool {
     window.kind == WindowContentKind::TaskDetail
         && has_preservable_guest(sessions, &window.anchor)
         && has_live_session(sessions, &window.anchor)
@@ -80,7 +97,8 @@ pub fn sweep_hidden_panes(app: &WindowsApp, now: i64) -> Option<i64> {
             continue;
         }
         if !has_live_session(&app.sessions.get(), owner_key) {
-            app.sessions.set(|state| state.release_browser_hold(owner_key));
+            app.sessions
+                .set(|state| state.release_browser_hold(owner_key));
         }
     }
     let current_project_id = app.current_project_id();
@@ -91,15 +109,20 @@ pub fn sweep_hidden_panes(app: &WindowsApp, now: i64) -> Option<i64> {
             .retained_project_id
             .as_ref()
             .or(current_project_id.as_ref());
-        let is_held_by_monitor = project_id
-            .is_some_and(|project_id| monitor_mounts_detail(&app.layers, project_id, &window.anchor));
+        let is_held_by_monitor = project_id.is_some_and(|project_id| {
+            monitor_mounts_detail(&app.layers, project_id, &window.anchor)
+        });
         if !is_held_by_monitor {
-            if let Some(grace_end) = window.guest_pending_until.filter(|grace_end| *grace_end > now) {
+            if let Some(grace_end) = window
+                .guest_pending_until
+                .filter(|grace_end| *grace_end > now)
+            {
                 next_grace_end = Some(next_grace_end.map_or(grace_end, |next| next.min(grace_end)));
                 continue;
             }
             let sessions = app.sessions.get();
-            if has_preservable_guest(&sessions, &window.anchor) && has_live_session(&sessions, &window.anchor)
+            if has_preservable_guest(&sessions, &window.anchor)
+                && has_live_session(&sessions, &window.anchor)
             {
                 continue;
             }

@@ -12,15 +12,17 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::outside::Clock;
 use kangentic_git_worktrees::local_only_commits::LocalBranch;
 use kangentic_ipc_handlers::command_terminals::CommandTerminalStartError;
-use kangentic_mobile_bridge_relay::uploads::paste::{PastePlace, PasteSessions, Pasting, SessionPathContext};
+use kangentic_mobile_bridge_relay::uploads::paste::{
+    PastePlace, PasteSessions, Pasting, SessionPathContext,
+};
 use kangentic_mobile_bridge_relay::uploads::store::{
     HostCopying, ProjectHosts, UploadStore, UploadStoreParts,
 };
 use kangentic_protocol::crypto::random::{RandomError, RandomSource};
 use kangentic_protocol::wire::payloads::StartSessionOutcome;
 use kangentic_shared_types::{
-    CommandTerminalHistoryEntry, GitPendingChangesResult, PastedImageCapability, SpawnTransientSessionResult,
-    StoredCliTarget,
+    CommandTerminalHistoryEntry, GitPendingChangesResult, PastedImageCapability,
+    SpawnTransientSessionResult, StoredCliTarget,
 };
 use kangentic_workflows::app::Projects;
 use serde_json::{Map, Value, json};
@@ -29,8 +31,8 @@ use tokio::runtime::Handle;
 use super::world::{Worker, World, or_gone, read};
 use crate::app::Asked;
 use crate::phone_tasks::{
-    Held, MessageToHold, PauseOutcome, PhoneMessages, PhoneMove, PhoneTasks, PhoneTerminals, PhoneTools,
-    PhoneUploads, TaskStart, ToolCall, ToolRun, UnsavedWorkProbe, Work,
+    Held, MessageToHold, PauseOutcome, PhoneMessages, PhoneMove, PhoneTasks, PhoneTerminals,
+    PhoneTools, PhoneUploads, TaskStart, ToolCall, ToolRun, UnsavedWorkProbe, Work,
 };
 use crate::testing::{Log, MemoryDisk};
 
@@ -64,7 +66,8 @@ impl World {
         async move {
             let outcome = StartSessionOutcome::from_wire(outcome.await?.as_str().unwrap()).unwrap();
             let is_starting = outcome == StartSessionOutcome::Starting;
-            let settled = is_starting.then(|| this.given().map(|ended| ended.map(|_| ())).boxed_local());
+            let settled =
+                is_starting.then(|| this.given().map(|ended| ended.map(|_| ())).boxed_local());
             Ok(TaskStart { outcome, settled })
         }
         .boxed_local()
@@ -99,8 +102,14 @@ impl PhoneTasks for World {
         self.begin("opens", project_id, task_id)
     }
 
-    fn pause(&self, project_id: &str, task_id: &str, on_accepted: Box<dyn FnOnce()>) -> Work<PauseOutcome> {
-        self.log.note(json!({ "pauses": task_id, "of": project_id }));
+    fn pause(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        on_accepted: Box<dyn FnOnce()>,
+    ) -> Work<PauseOutcome> {
+        self.log
+            .note(json!({ "pauses": task_id, "of": project_id }));
         let pausing = self.until_certain(on_accepted);
         async {
             Ok(match pausing.await?.as_str() {
@@ -112,7 +121,11 @@ impl PhoneTasks for World {
         .boxed_local()
     }
 
-    fn unsaved_in_worktree(&self, worktree: &str, probe: UnsavedWorkProbe) -> Work<GitPendingChangesResult> {
+    fn unsaved_in_worktree(
+        &self,
+        worktree: &str,
+        probe: UnsavedWorkProbe,
+    ) -> Work<GitPendingChangesResult> {
         self.log
             .note(json!({ "looksIn": worktree, "options": options_of(&probe) }));
         self.pending(worktree)
@@ -125,8 +138,9 @@ impl PhoneTasks for World {
         probe: UnsavedWorkProbe,
     ) -> Work<GitPendingChangesResult> {
         let looks_at = json!({ "name": branch.name, "baseBranch": branch.base_branch });
-        self.log
-            .note(json!({ "looksAt": looks_at, "of": project_path, "options": options_of(&probe) }));
+        self.log.note(
+            json!({ "looksAt": looks_at, "of": project_path, "options": options_of(&probe) }),
+        );
         self.pending(&branch.name)
     }
 }
@@ -194,7 +208,11 @@ fn refusal(refused: &Value) -> CommandTerminalStartError {
 }
 
 impl PhoneTerminals for World {
-    fn start(&self, project_id: &str, agent_session_id: Option<&str>) -> Work<SpawnTransientSessionResult> {
+    fn start(
+        &self,
+        project_id: &str,
+        agent_session_id: Option<&str>,
+    ) -> Work<SpawnTransientSessionResult> {
         let mut input = json!({ "projectId": project_id, "unattended": true });
         if let Some(agent_session_id) = agent_session_id {
             input["resumeAgentSessionId"] = agent_session_id.into();

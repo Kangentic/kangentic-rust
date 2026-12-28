@@ -61,7 +61,8 @@ pub fn global_database_path(guard: &RunGuard) -> PathBuf {
 /// # Errors
 /// When the id is not a plain name, and so could lead out of the projects folder.
 pub fn project_database_path(guard: &RunGuard, project_id: &str) -> Result<PathBuf, DatabaseError> {
-    let plain = |character: char| character.is_ascii_alphanumeric() || matches!(character, '-' | '_');
+    let plain =
+        |character: char| character.is_ascii_alphanumeric() || matches!(character, '-' | '_');
     if project_id.is_empty() || !project_id.chars().all(plain) {
         return Err(DatabaseError::ProjectId(project_id.to_owned()));
     }
@@ -103,8 +104,8 @@ pub fn open_project(
         kind: DatabaseKind::Project,
         wal_auto_checkpoint,
     };
-    let file =
-        project_database_path(guard, project_id).map_err(|error| opening.failure(OpenStage::Open, error))?;
+    let file = project_database_path(guard, project_id)
+        .map_err(|error| opening.failure(OpenStage::Open, error))?;
     opening.open_or_create(guard, &file, stamps)
 }
 
@@ -261,7 +262,11 @@ impl Opening {
     }
 
     /// None when the file has no table yet.
-    fn compare(&self, connection: &Connection, file: &Path) -> Result<Option<Compared>, DatabaseError> {
+    fn compare(
+        &self,
+        connection: &Connection,
+        file: &Path,
+    ) -> Result<Option<Compared>, DatabaseError> {
         let version = schema_version(connection)?;
         match self.kind.schema().compare(connection)? {
             Contents::Empty => Ok(None),
@@ -286,7 +291,9 @@ impl Opening {
         // The original takes no write lock for a global database that lacks nothing, so another
         // program's long write does not hold up the start. A project's repairs take it each time.
         if self.kind == DatabaseKind::Global
-            && compared.as_ref().is_some_and(|found| found.missing.is_empty())
+            && compared
+                .as_ref()
+                .is_some_and(|found| found.missing.is_empty())
         {
             return Ok(());
         }

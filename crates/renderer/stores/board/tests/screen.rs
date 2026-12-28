@@ -26,7 +26,10 @@ fn hear(text: String) {
 /// Draws until nothing is left to do.
 fn settle(dom: &mut VirtualDom) {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    while std::pin::pin!(dom.wait_for_work()).poll(&mut context).is_ready() {
+    while std::pin::pin!(dom.wait_for_work())
+        .poll(&mut context)
+        .is_ready()
+    {
         dom.render_immediate(&mut dioxus::core::NoOpMutations);
     }
 }
@@ -90,7 +93,10 @@ fn Shells() -> Element {
 #[test]
 fn only_the_readers_of_a_part_are_drawn_and_one_that_went_hears_nothing() {
     let mut dom = VirtualDom::new(Shells);
-    let (store, other) = (Store::<SessionState>::default(), Store::<SessionState>::default());
+    let (store, other) = (
+        Store::<SessionState>::default(),
+        Store::<SessionState>::default(),
+    );
     let _shows = dom.in_scope(ScopeId::ROOT, || {
         (show_store(&store, &SESSIONS), show_store(&other, &OTHER))
     });
@@ -131,7 +137,10 @@ fn Chosen() -> Element {
 #[test]
 fn a_reader_that_asks_for_another_part_hears_of_that_one_only() {
     let mut dom = VirtualDom::new(Chosen);
-    let (store, other) = (Store::<SessionState>::default(), Store::<SessionState>::default());
+    let (store, other) = (
+        Store::<SessionState>::default(),
+        Store::<SessionState>::default(),
+    );
     let _shows = dom.in_scope(ScopeId::ROOT, || {
         (show_store(&store, &SESSIONS), show_store(&other, &OTHER))
     });

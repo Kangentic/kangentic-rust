@@ -52,7 +52,10 @@ impl SoftDatabase {
     }
 
     pub fn set_failure_notifier(&self, notifier: GlobalDatabaseFailureNotifier) {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner).notifier = Some(notifier);
+        self.state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .notifier = Some(notifier);
     }
 
     /// The answer of `run`, or `fallback` when it failed.
@@ -103,7 +106,10 @@ impl SoftDatabase {
             return None;
         }
         let tag = options.tag.unwrap_or("[db]");
-        let note = options.note.map(|note| format!(" {note}")).unwrap_or_default();
+        let note = options
+            .note
+            .map(|note| format!(" {note}"))
+            .unwrap_or_default();
         Some(format!(
             "{tag} Database access failed ({operation}); degrading.{note}"
         ))
@@ -113,8 +119,12 @@ impl SoftDatabase {
 impl FailureLog for SoftDatabase {
     fn report(&self, error: &(dyn Error + 'static), stage: &'static str) {
         let tags = ReportTags::from([("stage", stage.to_owned())]);
-        self.reports
-            .report(REPORT_SOURCE, &caught_error(error), tags, ReportLevel::Error);
+        self.reports.report(
+            REPORT_SOURCE,
+            &caught_error(error),
+            tags,
+            ReportLevel::Error,
+        );
     }
 
     fn degraded(&self, error: &(dyn Error + 'static), access: SoftAccess) {
@@ -171,9 +181,12 @@ mod tests {
     #[test]
     fn an_answer_is_passed_on_and_a_failure_is_replaced() {
         let setup = setup();
-        let answer = setup
-            .database
-            .softly("op", vec![], || rusqlite::Result::<Vec<u8>>::Ok(vec![1]), NOTIFY);
+        let answer = setup.database.softly(
+            "op",
+            vec![],
+            || rusqlite::Result::<Vec<u8>>::Ok(vec![1]),
+            NOTIFY,
+        );
         assert_eq!(answer, [1]);
         assert_eq!(setup.database.softly("op", vec![7], fails, NOTIFY), [7]);
     }
@@ -230,7 +243,9 @@ mod tests {
         };
         assert_eq!(
             database.first_line("listAll", ledger).as_deref(),
-            Some("[dev-ports] Database access failed (listAll); degrading. The list reads as empty.")
+            Some(
+                "[dev-ports] Database access failed (listAll); degrading. The list reads as empty."
+            )
         );
     }
 }

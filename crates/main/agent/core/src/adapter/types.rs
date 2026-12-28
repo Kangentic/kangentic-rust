@@ -12,9 +12,9 @@ use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
-    AgentAccountKind, AgentCallUsage, ConversationGoneAnswer, ConversationGoneRefusal, Is, Number, OrUnknown,
-    PermissionMode, ResolvedExecutionTarget, SessionUsagePatch, SubmissionContext, TranscriptEntry,
-    TranscriptTurnUsage,
+    AgentAccountKind, AgentCallUsage, ConversationGoneAnswer, ConversationGoneRefusal, Is, Number,
+    OrUnknown, PermissionMode, ResolvedExecutionTarget, SessionUsagePatch, SubmissionContext,
+    TranscriptEntry, TranscriptTurnUsage,
 };
 
 /// What an adapter answers after it asked the disk, a host or a CLI. It holds all it needs, so it may outlive
@@ -120,7 +120,9 @@ impl SpawnCommandOptions {
     /// The mode, for an agent whose crate takes only one it knows. Gemini, Droid, Warp and Aider give an unknown one
     /// the flags of their `default`, which are none. The others handle it before they ask.
     pub(super) fn known_permission_mode(&self) -> PermissionMode {
-        self.permission_mode.known().unwrap_or(PermissionMode::Default)
+        self.permission_mode
+            .known()
+            .unwrap_or(PermissionMode::Default)
     }
 
     /// The error of an agent whose table of flags in the original has no entry for the mode, so that no command

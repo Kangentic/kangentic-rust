@@ -87,7 +87,8 @@ impl Disk for LocalDisk {
             target: None,
             source,
         };
-        let mut file = File::create(path).map_err(|error| failed(Syscall::Open, or_a_folder(error, path)))?;
+        let mut file =
+            File::create(path).map_err(|error| failed(Syscall::Open, or_a_folder(error, path)))?;
         file.write_all(content)
             .map_err(|error| failed(Syscall::Write, error))
     }
@@ -155,7 +156,12 @@ impl DiskError {
 impl fmt::Display for DiskError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let code = self.code();
-        write!(formatter, "{code}: {}, {}", errno_text(code), self.syscall.name())?;
+        write!(
+            formatter,
+            "{code}: {}, {}",
+            errno_text(code),
+            self.syscall.name()
+        )?;
         // Node names no path for a write to a file that is open already.
         if self.syscall != Syscall::Write {
             write!(formatter, " '{}'", self.path.display())?;
@@ -211,7 +217,19 @@ fn windows_errno(code: i32) -> &'static str {
         13 | 87 | 122 | 1464 => "EINVAL",
         17 => "EXDEV",
         19 => "EROFS",
-        23 | 31 | 110 | 156 | 205 | 1101..=1104 | 1106 | 1111 | 1117 | 1129 | 1165 | 1166 | 1393 => "EIO",
+        23
+        | 31
+        | 110
+        | 156
+        | 205
+        | 1101..=1104
+        | 1106
+        | 1111
+        | 1117
+        | 1129
+        | 1165
+        | 1166
+        | 1393 => "EIO",
         32 | 33 | 231 => "EBUSY",
         39 | 82 | 112 | 277 | 1100 => "ENOSPC",
         50 => "ENOTSUP",

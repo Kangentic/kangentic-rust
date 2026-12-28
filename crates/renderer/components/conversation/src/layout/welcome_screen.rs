@@ -13,8 +13,8 @@ use kangentic_ui_common::page::Timeout;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_add_project::use_add_project;
 use kangentic_ui_kit::icon::{
-    CHEVRON_DOWN, CIRCLE_CHECK_BIG, CIRCLE_EXCLAMATION_POINT, COPY, EXTERNAL_LINK, FILE_TEXT, FOLDER_OPEN,
-    GIT_BRANCH, LOADER_CIRCLE, REFRESH_CW, TERMINAL,
+    CHEVRON_DOWN, CIRCLE_CHECK_BIG, CIRCLE_EXCLAMATION_POINT, COPY, EXTERNAL_LINK, FILE_TEXT,
+    FOLDER_OPEN, GIT_BRANCH, LOADER_CIRCLE, REFRESH_CW, TERMINAL,
 };
 use kangentic_ui_kit::{Icon, IconData, use_core};
 use kangentic_ui_utils_board::agent_display_name::{
@@ -80,8 +80,12 @@ fn DetectionRow(
         copied.set(true);
         feedback.replace(Timeout::new(COPIED_MS, move || copied.set(false)));
     });
-    let copy_label =
-        login_command.map(|command| t!("Copy \"{loginCommand}\" to clipboard", loginCommand = command));
+    let copy_label = login_command.map(|command| {
+        t!(
+            "Copy \"{loginCommand}\" to clipboard",
+            loginCommand = command
+        )
+    });
     let copy_test_id = format!("{test_id}-copy-login");
     let version = version.filter(|version| !version.is_empty());
     let name_class = if ready || sign_in_row {
@@ -318,14 +322,22 @@ fn DocsLink(url: &'static str, label: String, test_id: &'static str) -> Element 
 
 /// The programs a task needs, and which of them are here.
 #[component]
-fn SetupPanel(refreshing: ReadSignal<bool>, onrefresh: Callback<()>, show_all: Signal<bool>) -> Element {
+fn SetupPanel(
+    refreshing: ReadSignal<bool>,
+    onrefresh: Callback<()>,
+    show_all: Signal<bool>,
+) -> Element {
     let app = use_layout_app();
     let agents = use_store(app.configs.store(), |config| config.agent_list.clone());
     let is_loaded = use_store(app.configs.store(), |config| config.agent_list_loaded);
     let git = use_store(app.configs.store(), |config| config.git_info.clone());
     let mut show_all = show_all;
     let readiness = derive_welcome_readiness(git.as_ref().map(|git| git.found), &agents, is_loaded);
-    let mut not_found: Vec<_> = agents.iter().filter(|agent| !agent.found).cloned().collect();
+    let mut not_found: Vec<_> = agents
+        .iter()
+        .filter(|agent| !agent.found)
+        .cloned()
+        .collect();
     not_found.sort_by_key(|agent| {
         let place = RECOMMENDED_AGENT_ORDER
             .iter()

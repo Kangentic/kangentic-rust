@@ -120,7 +120,9 @@ pub(crate) async fn refuse_running_work(
         Ok(work) => running_work_refusal(task, &work, teardown),
         Err(error) => {
             let id = first_units(&task.id, 8);
-            tracing::warn!("[RUNNING-WORK] Could not read task {id}, so it counts as running: {error}");
+            tracing::warn!(
+                "[RUNNING-WORK] Could not read task {id}, so it counts as running: {error}"
+            );
             let items = ["its running work, which could not be read".to_owned()];
             Some(refusal_for(task, &items, teardown))
         }
@@ -154,7 +156,12 @@ pub(crate) async fn refuse_unapproved_reset(
     tasks: &[ApprovalTask],
     refusal: String,
 ) -> Result<Option<String>> {
-    let Some(session_id) = context.caller.session_id.as_ref().filter(|id| !id.is_empty()) else {
+    let Some(session_id) = context
+        .caller
+        .session_id
+        .as_ref()
+        .filter(|id| !id.is_empty())
+    else {
         return Ok(Some(refusal));
     };
     let approval = context.app.running_work.approval(session_id, tasks).await;

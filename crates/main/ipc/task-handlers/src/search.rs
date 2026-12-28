@@ -25,13 +25,15 @@ use kangentic_retrieval_index::retrieval_queries::{ConversationSearchRequest, Re
 use kangentic_retrieval_index::retrieval_service::{EmbeddingModels, RebuildError};
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_content::retrieval::embedding_models::{EmbeddingModelDef, resolve_embedding_model};
+use kangentic_shared_content::retrieval::embedding_models::{
+    EmbeddingModelDef, resolve_embedding_model,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     KnowledgeGraphAnswerPrewarm, KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress,
     KnowledgeGraphProjectSummary, KnowledgeGraphRebuildPlan, KnowledgeGraphSnapshotWire,
-    KnowledgeGraphStatus, Number, Project, SearchHit, SearchHitConversationMatchKind, SearchRequest,
-    SearchRequestMode, SearchRequestScope,
+    KnowledgeGraphStatus, Number, Project, SearchHit, SearchHitConversationMatchKind,
+    SearchRequest, SearchRequestMode, SearchRequestScope,
 };
 
 use crate::app::{Background, FixedTags};
@@ -45,8 +47,8 @@ pub use answer::AnswerQuestion;
 use answer::Chat;
 pub use in_app::AppAnswerers;
 pub use requests::{
-    AskedProject, NodeInScope, PrepareAnswer, PreparedAnswer, PreparedStatus, ProjectIndexSummaryRow,
-    SummarizeProjects,
+    AskedProject, NodeInScope, PrepareAnswer, PreparedAnswer, PreparedStatus,
+    ProjectIndexSummaryRow, SummarizeProjects,
 };
 pub use trace::AnswerTraces;
 
@@ -65,7 +67,11 @@ pub trait SearchIndex: Send + Sync {
 
     fn rebuild_everything(&self) -> BoxFuture<'_, Result<KnowledgeGraphRebuildPlan, RebuildError>>;
 
-    fn task_summary<'a>(&'a self, project_id: &'a str, task_id: &'a str) -> BoxFuture<'a, Option<String>>;
+    fn task_summary<'a>(
+        &'a self,
+        project_id: &'a str,
+        task_id: &'a str,
+    ) -> BoxFuture<'a, Option<String>>;
 
     /// `getEmbedder`: none while the search by meaning is off or not ready.
     fn embedder(&self) -> Option<Arc<dyn Embedder>>;
@@ -179,9 +185,9 @@ impl AskError {
             Self::Run(AnswerRunError::Home(error)) | Self::Directory(error) => {
                 return Some(Caught::named("Error", &error.to_string()));
             }
-            Self::Projects(error) | Self::Agent(error) | Self::Run(AnswerRunError::Projects(error)) => {
-                caught((**error).clone())
-            }
+            Self::Projects(error)
+            | Self::Agent(error)
+            | Self::Run(AnswerRunError::Projects(error)) => caught((**error).clone()),
             Self::Index(error) => caught_call(error),
             Self::Session(error) => Caught::named("AnswerSessionError", &error.message),
         };
@@ -294,12 +300,18 @@ impl SearchMessages {
     ///
     /// # Errors
     /// When the projects, or the tasks or backlog of one, cannot be read.
-    pub async fn everything(&self, request: &SearchRequest) -> Result<Vec<SearchHit>, SearchMessageError> {
+    pub async fn everything(
+        &self,
+        request: &SearchRequest,
+    ) -> Result<Vec<SearchHit>, SearchMessageError> {
         let parts = &self.0;
         if js::trim(&request.query).is_empty() {
             return Ok(Vec::new());
         }
-        let all_projects = parts.projects.list().map_err(SearchMessageError::Projects)?;
+        let all_projects = parts
+            .projects
+            .list()
+            .map_err(SearchMessageError::Projects)?;
         let is_everywhere = request.scope == SearchRequestScope::All;
         let mut projects = all_projects.clone();
         projects.retain(|project| is_everywhere || project.id == request.current_project_id);
@@ -333,10 +345,17 @@ impl SearchMessages {
     ///
     /// # Errors
     /// When the projects cannot be read.
-    pub fn prewarm(&self, chat: Option<KnowledgeGraphAnswerPrewarm>) -> Result<(), SearchMessageError> {
+    pub fn prewarm(
+        &self,
+        chat: Option<KnowledgeGraphAnswerPrewarm>,
+    ) -> Result<(), SearchMessageError> {
         let parts = &self.0;
         parts.index.prewarm_embed_worker();
-        let Some(KnowledgeGraphAnswerPrewarm { chat_id, project_id }) = chat else {
+        let Some(KnowledgeGraphAnswerPrewarm {
+            chat_id,
+            project_id,
+        }) = chat
+        else {
             return Ok(());
         };
         if !is_caller_segment(&chat_id) {
@@ -430,10 +449,10 @@ impl SearchMessages {
             return Ok(None);
         };
         let model = self.model();
-        let refreshed = self
-            .0
-            .graph
-            .mark_dirty(&project_id, model.model_tag, model.dimensions.into());
+        let refreshed =
+            self.0
+                .graph
+                .mark_dirty(&project_id, model.model_tag, model.dimensions.into());
         Ok(refreshed.await)
     }
 
@@ -444,7 +463,10 @@ impl SearchMessages {
     /// When the projects cannot be read.
     pub async fn projects(&self) -> Result<Vec<KnowledgeGraphProjectSummary>, SearchMessageError> {
         let parts = &self.0;
-        let projects = parts.projects.list().map_err(SearchMessageError::Projects)?;
+        let projects = parts
+            .projects
+            .list()
+            .map_err(SearchMessageError::Projects)?;
         let request = SummarizeProjects {
             project_ids: projects.iter().map(|project| project.id.clone()).collect(),
         };
@@ -482,12 +504,19 @@ impl SearchMessages {
     }
 
     fn is_listed(&self, project_id: &str) -> Result<bool, SearchMessageError> {
-        let projects = self.0.projects.list().map_err(SearchMessageError::Projects)?;
+        let projects = self
+            .0
+            .projects
+            .list()
+            .map_err(SearchMessageError::Projects)?;
         Ok(projects.iter().any(|project| project.id == project_id))
     }
 
     /// This project, or the open one. None when there is none or it was deleted: a window can still show it.
-    fn known_project(&self, project_id: Option<String>) -> Result<Option<String>, SearchMessageError> {
+    fn known_project(
+        &self,
+        project_id: Option<String>,
+    ) -> Result<Option<String>, SearchMessageError> {
         let project_id = project_id.or_else(|| self.0.projects.open_project_id());
         let Some(project_id) = project_id.filter(|id| !id.is_empty()) else {
             return Ok(None);

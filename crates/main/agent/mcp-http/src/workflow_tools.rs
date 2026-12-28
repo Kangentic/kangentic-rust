@@ -21,8 +21,7 @@ use crate::label_priority_schema::{PRIORITY_GUIDE, label_entry, label_entry_guid
 use crate::project_resolver::RequestResolver;
 use crate::toolbox::Toolbox;
 
-const WORKFLOW_DESCRIPTION: &str =
-    "The workflow's id, or its exact title (case-insensitive). List them with kangentic_list_workflows.";
+const WORKFLOW_DESCRIPTION: &str = "The workflow's id, or its exact title (case-insensitive). List them with kangentic_list_workflows.";
 const TASK_SELECTOR_DESCRIPTION: &str = "Task number (e.g. \"42\") or full id.";
 const TASK_PROJECT_DESCRIPTION: &str =
     "The project the task is on, when it is not this workflow's project (name or id).";

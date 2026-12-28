@@ -7,8 +7,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::refusals::{self, workflow_task_label};
 use kangentic_shared_domain::workflows::{UNNAMED_BLOCKER_LABEL, waiting_label};
 use kangentic_shared_types::{
-    Number, WorkflowDetail, WorkflowRouteStep, WorkflowRouteStepState, WorkflowState, WorkflowTaskPlace,
-    WorkflowViewTask,
+    Number, WorkflowDetail, WorkflowRouteStep, WorkflowRouteStepState, WorkflowState,
+    WorkflowTaskPlace, WorkflowViewTask,
 };
 
 use crate::workflow_canvas_card::WorkflowWaiting;
@@ -86,7 +86,10 @@ pub fn waiting_of(detail: &WorkflowDetail, task: &WorkflowViewTask) -> Option<Wo
 
 #[must_use]
 pub fn can_wait(task: &WorkflowViewTask) -> bool {
-    matches!(task.place, WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo)
+    matches!(
+        task.place,
+        WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo
+    )
 }
 
 #[must_use]
@@ -104,7 +107,10 @@ pub fn would_loop(detail: &WorkflowDetail, blocker_key: &str, blocked_key: &str)
             return true;
         }
         if seen.insert(current) {
-            let before = detail.links.iter().filter(|link| link.blocked_key == current);
+            let before = detail
+                .links
+                .iter()
+                .filter(|link| link.blocked_key == current);
             stack.extend(before.map(|link| link.blocker_key.as_str()));
         }
     }
@@ -113,9 +119,15 @@ pub fn would_loop(detail: &WorkflowDetail, blocker_key: &str, blocked_key: &str)
 
 /// Why a task cannot be made to wait for another. `None` when it can.
 #[must_use]
-pub fn link_refusal(detail: &WorkflowDetail, blocker_key: &str, blocked_key: &str) -> Option<String> {
-    let (Some(blocker), Some(blocked)) = (find_task(detail, blocker_key), find_task(detail, blocked_key))
-    else {
+pub fn link_refusal(
+    detail: &WorkflowDetail,
+    blocker_key: &str,
+    blocked_key: &str,
+) -> Option<String> {
+    let (Some(blocker), Some(blocked)) = (
+        find_task(detail, blocker_key),
+        find_task(detail, blocked_key),
+    ) else {
         return Some(task_gone_refusal());
     };
     let is_linked = || {
@@ -139,15 +151,22 @@ pub fn link_refusal(detail: &WorkflowDetail, blocker_key: &str, blocked_key: &st
 }
 
 #[must_use]
-pub fn unlink_refusal(detail: &WorkflowDetail, blocker_key: &str, blocked_key: &str) -> Option<String> {
-    let (Some(blocker), Some(blocked)) = (find_task(detail, blocker_key), find_task(detail, blocked_key))
-    else {
+pub fn unlink_refusal(
+    detail: &WorkflowDetail,
+    blocker_key: &str,
+    blocked_key: &str,
+) -> Option<String> {
+    let (Some(blocker), Some(blocked)) = (
+        find_task(detail, blocker_key),
+        find_task(detail, blocked_key),
+    ) else {
         return Some(task_gone_refusal());
     };
     if blocker.place == WorkflowTaskPlace::Done {
         return Some(refusals::unlink_done_changes_nothing(&task_label(blocker)).show());
     }
-    (!can_wait(blocked)).then(|| refusals::unlink_started_changes_nothing(&task_label(blocked)).show())
+    (!can_wait(blocked))
+        .then(|| refusals::unlink_started_changes_nothing(&task_label(blocked)).show())
 }
 
 #[must_use]
@@ -193,7 +212,10 @@ pub fn step_refusal(task: &WorkflowViewTask, step_index: usize) -> Option<String
 /// # Errors
 ///
 /// Says why when no column would be left.
-pub fn toggled_route(steps: &[WorkflowRouteStep], swimlane_id: &str) -> Result<Vec<String>, String> {
+pub fn toggled_route(
+    steps: &[WorkflowRouteStep],
+    swimlane_id: &str,
+) -> Result<Vec<String>, String> {
     let is_kept = |step: &&WorkflowRouteStep| {
         let is_skipped = step.state == WorkflowRouteStepState::Skipped;
         is_skipped == (step.swimlane_id == swimlane_id)
@@ -265,7 +287,10 @@ pub fn run_order(detail: &WorkflowDetail) -> Vec<Vec<&WorkflowViewTask>> {
 
 /// The first task to run, of those a search leaves.
 #[must_use]
-pub fn first_in_run_order(detail: &WorkflowDetail, visible_keys: Option<&HashSet<String>>) -> Option<String> {
+pub fn first_in_run_order(
+    detail: &WorkflowDetail,
+    visible_keys: Option<&HashSet<String>>,
+) -> Option<String> {
     let mut tasks = run_order(detail).into_iter().flatten();
     let first = tasks.find(|task| visible_keys.is_none_or(|visible| visible.contains(&task.key)));
     first.map(|task| task.key.clone())

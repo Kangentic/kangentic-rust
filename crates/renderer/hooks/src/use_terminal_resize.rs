@@ -198,7 +198,11 @@ fn terminal_patch(key: &str, value: Value) -> ConfigPatch {
 impl<Element: SizedElement> TerminalResize<Element> {
     /// `redraw` asks for the next drawing, and may be called at any time.
     #[must_use]
-    pub fn new(page: TerminalPanelPage, given: &TerminalPanelGiven<Element>, redraw: Rc<dyn Fn()>) -> Self {
+    pub fn new(
+        page: TerminalPanelPage,
+        given: &TerminalPanelGiven<Element>,
+        redraw: Rc<dyn Fn()>,
+    ) -> Self {
         let is_collapsed = given.saved_collapsed || given.is_force_collapsed;
         let state = TerminalPanel {
             height: given.saved_height,
@@ -259,7 +263,8 @@ impl<Element: SizedElement> TerminalResize<Element> {
         }
         // Only the first settings that are read count. A toggle saves without telling the store, so what the
         // store has later can be the choice before the last one.
-        if self.0.page.config.get().config_loaded && !self.0.is_saved_collapse_adopted.replace(true) {
+        if self.0.page.config.get().config_loaded && !self.0.is_saved_collapse_adopted.replace(true)
+        {
             state.suppress_transition |= given.saved_collapsed != state.collapsed;
             state.collapsed = given.saved_collapsed;
         }
@@ -290,9 +295,11 @@ impl<Element: SizedElement> TerminalResize<Element> {
             is_snapping.then(|| later(&self.0.page.timers, SWITCH_SNAP_WINDOW_MS, ends))
         });
         self.follow_collapse(given.container.as_ref(), drawn.collapsed);
-        self.0.column.update(given.content_column.clone(), |column| {
-            column.as_ref().map(|column| self.follow_column(column))
-        });
+        self.0
+            .column
+            .update(given.content_column.clone(), |column| {
+                column.as_ref().map(|column| self.follow_column(column))
+            });
     }
 
     fn follow_collapse(&self, container: Option<&Element>, is_collapsed: bool) {
@@ -306,7 +313,8 @@ impl<Element: SizedElement> TerminalResize<Element> {
         });
         let is_moving = was_collapsed
             && !is_collapsed
-            && container.is_some_and(|container| container.after_height_transition(Box::new(reveal)));
+            && container
+                .is_some_and(|container| container.after_height_transition(Box::new(reveal)));
         let action = resolve_content_action(was_collapsed, is_collapsed, is_moving);
         if action == ContentRevealAction::None {
             return;
@@ -319,7 +327,9 @@ impl<Element: SizedElement> TerminalResize<Element> {
                 let timer = later(&self.0.page.timers, HEIGHT_TRANSITION_MS, hide);
                 self.0.content_timer.replace(Some(timer));
             }
-            ContentRevealAction::RevealImmediately => self.change(|state| state.show_content = true),
+            ContentRevealAction::RevealImmediately => {
+                self.change(|state| state.show_content = true)
+            }
             ContentRevealAction::RevealWhenTransitionSettles | ContentRevealAction::None => {}
         }
     }
@@ -433,7 +443,9 @@ pub fn use_terminal_resize(given: TerminalPanelGiven<HtmlElement>) -> ResizableP
     // The first settings that are read are taken in by the drawing that this asks for.
     use_store(&controls.0.page.config, |config| config.config_loaded);
     let leaves = controls.clone();
-    use_effect_with((), move |()| Some(Subscription::new(move || leaves.leave())));
+    use_effect_with((), move |()| {
+        Some(Subscription::new(move || leaves.leave()))
+    });
     let shown = controls.draw(&given);
     let draws = controls.clone();
     queue_effect(move || draws.after_draw(&given, shown));

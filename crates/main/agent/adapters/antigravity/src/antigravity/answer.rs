@@ -15,7 +15,9 @@ use crate::spawn::full;
 static LINE_END: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\r?\n", ""));
 
 fn parse(line: &str) -> Option<Map<String, Value>> {
-    line.starts_with('{').then(|| js::parse_object(line)).flatten()
+    line.starts_with('{')
+        .then(|| js::parse_object(line))
+        .flatten()
 }
 
 fn is_result(record: &Map<String, Value>) -> bool {
@@ -57,13 +59,20 @@ pub fn stream_conversation_id(line: &str) -> Option<String> {
         return None;
     }
     let record = parse(line)?;
-    let nested = |name: &str| record.get(name).and_then(|part| part.get("conversation_id"));
+    let nested = |name: &str| {
+        record
+            .get(name)
+            .and_then(|part| part.get("conversation_id"))
+    };
     let candidates = [
         record.get("conversation_id"),
         nested("step_update"),
         nested("result"),
     ];
-    candidates.into_iter().find_map(js::full_text).map(str::to_owned)
+    candidates
+        .into_iter()
+        .find_map(js::full_text)
+        .map(str::to_owned)
 }
 
 /// `isAntigravityResultLine(line)`: the line that ends a turn.
@@ -107,9 +116,12 @@ pub fn stream_response(stdout: &str) -> String {
     let mut lines = LINE_END.split(stdout).into_iter().rev();
     let response = lines.find_map(|line| {
         let record = parse(js::trim(line)).filter(is_result)?;
-        let nested = record.get("result").and_then(|result| result.get("response"));
+        let nested = record
+            .get("result")
+            .and_then(|result| result.get("response"));
         let own = record.get("response").and_then(Value::as_str);
-        own.or_else(|| nested.and_then(Value::as_str)).map(str::to_owned)
+        own.or_else(|| nested.and_then(Value::as_str))
+            .map(str::to_owned)
     });
     response.unwrap_or_default()
 }
@@ -126,7 +138,11 @@ pub fn answer_args(model: Option<&str>, effort: Option<&str>) -> Vec<String> {
         "stream-json",
     ];
     args.extend(full(model).into_iter().flat_map(|model| ["--model", model]));
-    args.extend(full(effort).into_iter().flat_map(|effort| ["--effort", effort]));
+    args.extend(
+        full(effort)
+            .into_iter()
+            .flat_map(|effort| ["--effort", effort]),
+    );
     args.push("--print=");
     args.into_iter().map(str::to_owned).collect()
 }

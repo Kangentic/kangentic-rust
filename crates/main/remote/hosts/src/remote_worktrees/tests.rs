@@ -84,7 +84,11 @@ impl Reporter for TellReports {
     }
 }
 
-fn worktrees(access: Arc<dyn HostCommandAccess>, disk: Arc<MemoryDisk>, told: &Told) -> HostWorktrees {
+fn worktrees(
+    access: Arc<dyn HostCommandAccess>,
+    disk: Arc<MemoryDisk>,
+    told: &Told,
+) -> HostWorktrees {
     let lines = told.clone();
     HostWorktrees {
         access,
@@ -135,20 +139,24 @@ async fn call_worktrees(
             let made = worktrees.ensure_worktree(&task, git_config, Some(&on_phase), Some(&stop));
             shown(made.await?)
         }
-        WorktreeCall::Owner { path, owner } => match worktrees.worktree_ownership(&path, &owner).await? {
-            RemoteWorktreeOwnership::Ours => "ours".into(),
-            RemoteWorktreeOwnership::NotOurs => "not-ours".into(),
-            RemoteWorktreeOwnership::Gone => "gone".into(),
-        },
+        WorktreeCall::Owner { path, owner } => {
+            match worktrees.worktree_ownership(&path, &owner).await? {
+                RemoteWorktreeOwnership::Ours => "ours".into(),
+                RemoteWorktreeOwnership::NotOurs => "not-ours".into(),
+                RemoteWorktreeOwnership::Gone => "gone".into(),
+            }
+        }
         WorktreeCall::Pending { path, owner } => {
             let pending = worktrees.pending_changes(&path, owner.as_ref()).await?;
             json!({ "uncommittedFileCount": pending.uncommitted_file_count, "currentBranch": pending.current_branch })
         }
-        WorktreeCall::Remove { path, owner, .. } => match worktrees.remove_worktree(&path, &owner).await {
-            RemoteWorktreeRemoval::Removed => "removed".into(),
-            RemoteWorktreeRemoval::NotOurs => "not-ours".into(),
-            RemoteWorktreeRemoval::Failed => "failed".into(),
-        },
+        WorktreeCall::Remove { path, owner, .. } => {
+            match worktrees.remove_worktree(&path, &owner).await {
+                RemoteWorktreeRemoval::Removed => "removed".into(),
+                RemoteWorktreeRemoval::NotOurs => "not-ours".into(),
+                RemoteWorktreeRemoval::Failed => "failed".into(),
+            }
+        }
     })
 }
 
@@ -168,7 +176,10 @@ async fn replay(case: &Case) {
     let outcome = call_worktrees(&worktrees, &host, &told, call).await;
     let mut result = outcome_of(&outcome);
     let is_here = |folder: &&str| disk.exists(&format!("{SHELL}/.kangentic/worktrees/{folder}"));
-    let here: Vec<_> = ["7", "7-abcdef12", "old"].into_iter().filter(is_here).collect();
+    let here: Vec<_> = ["7", "7-abcdef12", "old"]
+        .into_iter()
+        .filter(is_here)
+        .collect();
     result.insert("asked".to_owned(), json!(host.asked()));
     result.insert("told".to_owned(), json!(*lock(&told)));
     result.insert("here".to_owned(), json!(here));
@@ -198,7 +209,14 @@ fn only_a_folder_right_below_the_worktrees_has_a_path() {
         let outcomes: Vec<_> = case
             .argument::<Vec<String>>(0)
             .iter()
-            .map(|path| outcome_of(&host_worktree_path_for(path, &shell, &repo, Platform::Linux)))
+            .map(|path| {
+                outcome_of(&host_worktree_path_for(
+                    path,
+                    &shell,
+                    &repo,
+                    Platform::Linux,
+                ))
+            })
             .collect();
         case.assert_returns(&outcomes);
     }
@@ -240,10 +258,12 @@ async fn a_project_on_this_computer_has_no_host_worktrees() {
     let requests = asked.clone();
     let resolver = RemoteWorktreeResolver {
         remote_of_project: Arc::new(|path| {
-            Ok((path == SHELL).then(|| kangentic_shared_types::ProjectRemote {
-                host_id: "host-1".to_owned(),
-                path: REPO.to_owned(),
-            }))
+            Ok(
+                (path == SHELL).then(|| kangentic_shared_types::ProjectRemote {
+                    host_id: "host-1".to_owned(),
+                    path: REPO.to_owned(),
+                }),
+            )
         }),
         access: Arc::new(move |host_id| {
             Arc::new(Willing {

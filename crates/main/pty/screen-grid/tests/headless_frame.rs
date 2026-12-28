@@ -15,7 +15,8 @@ fn writes_the_screens_the_original_writes() {
     let recording: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     for (case, recorded) in cases.iter().zip(recording["cases"].as_array().unwrap()) {
         let [columns, rows]: [f64; 2] = case.argument(0);
-        let mut frame = HeadlessFrame::new(ScreenGrid::new, columns as usize, rows as usize, HISTORY);
+        let mut frame =
+            HeadlessFrame::new(ScreenGrid::new, columns as usize, rows as usize, HISTORY);
         for step in case.argument::<Vec<Value>>(1) {
             match step {
                 Value::String(text) => frame.write(&text),

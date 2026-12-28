@@ -46,8 +46,9 @@ const NO_PROJECT_ID: &str = "connection-check";
 const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"kangentic-connection-check","version":"1"}}}"#;
 
 /// Runs `wsl.exe` with these arguments, these variables on top of the app's own, and for at most this long.
-pub type RunWsl =
-    Arc<dyn Fn(Vec<String>, Environment, Duration) -> BoxFuture<'static, Result<ExecOutput, ExecError>>>;
+pub type RunWsl = Arc<
+    dyn Fn(Vec<String>, Environment, Duration) -> BoxFuture<'static, Result<ExecOutput, ExecError>>,
+>;
 
 /// [`RunWsl`] of this computer.
 #[must_use]
@@ -128,17 +129,23 @@ impl ConnectionCheck {
     pub async fn check(&self, question: ConnectionQuestion<'_>) -> McpConnectionCheck {
         match self.failure(question).await {
             None => McpConnectionCheck::Connected { connected: Is },
-            Some(error) => McpConnectionCheck::NotConnected { connected: Is, error },
+            Some(error) => McpConnectionCheck::NotConnected {
+                connected: Is,
+                error,
+            },
         }
     }
 
     async fn failure(&self, question: ConnectionQuestion<'_>) -> Option<String> {
         let Some(server) = question.server else {
-            let reason = question.start_failure.unwrap_or("The MCP server did not start.");
+            let reason = question
+                .start_failure
+                .unwrap_or("The MCP server did not start.");
             return Some(reason.to_owned());
         };
         let url = server.url_for_project(question.project_id.unwrap_or(NO_PROJECT_ID));
-        let loopback_error = self.loopback_error(&url, &server.token, question.project_id.is_none());
+        let loopback_error =
+            self.loopback_error(&url, &server.token, question.project_id.is_none());
         // An error with no text counts as none, as in the original.
         let is_told = |error: &String| !error.is_empty();
         if let Some(error) = loopback_error.await.filter(is_told) {
@@ -201,7 +208,9 @@ impl ConnectionCheck {
         let files = Arc::clone(&self.files);
         let made = unblocked(move || {
             let made = files.create_temp_directory(&prefix);
-            made.map_err(|error| file_error(&error, "mkdtemp", Some(&format!("{prefix}XXXXXX"))).to_string())
+            made.map_err(|error| {
+                file_error(&error, "mkdtemp", Some(&format!("{prefix}XXXXXX"))).to_string()
+            })
         });
         let directory = match made.await {
             Ok(directory) => directory,
@@ -214,8 +223,15 @@ impl ConnectionCheck {
         error
     }
 
-    async fn in_directory(&self, directory: &str, distro: &str, url: &str, token: &str) -> Option<String> {
-        let (files, inside, platform) = (Arc::clone(&self.files), directory.to_owned(), self.platform);
+    async fn in_directory(
+        &self,
+        directory: &str,
+        distro: &str,
+        url: &str,
+        token: &str,
+    ) -> Option<String> {
+        let (files, inside, platform) =
+            (Arc::clone(&self.files), directory.to_owned(), self.platform);
         let prepared = unblocked(move || prepare_wsl_hook_transport(&*files, &inside, platform));
         let paths = match prepared.await {
             Ok(paths) => paths,
@@ -259,7 +275,9 @@ fn script_error(output: &ExecOutput) -> Option<String> {
     if answer.named("result").is_some() {
         return None;
     }
-    let message = answer.named("error").and_then(|error| error.named("message"));
+    let message = answer
+        .named("error")
+        .and_then(|error| error.named("message"));
     Some(message.and_then(Json::as_text).map_or(line, plain_text))
 }
 

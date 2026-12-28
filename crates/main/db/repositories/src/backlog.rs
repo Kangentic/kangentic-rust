@@ -3,7 +3,9 @@
 use indexmap::IndexSet;
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
-use kangentic_shared_domain::issue_links::{IssueLinkServers, parse_issue_link, to_task_issue_link};
+use kangentic_shared_domain::issue_links::{
+    IssueLinkServers, parse_issue_link, to_task_issue_link,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     BacklogTask, BacklogTaskCreateInput, BacklogTaskUpdateInput, Number, TaskIssueLink,
@@ -16,7 +18,9 @@ use crate::error::{RepositoryError, Result, as_json, refused};
 use crate::issue_links::{IssueLinkOwner, IssueLinkRepository};
 use crate::js::parse_json;
 use crate::labels::{Labelled, delete_label, remap_priorities, rename_label};
-use crate::sql::{Row, all, at, column, column_of_all, first, from_row, number_positions, places, run};
+use crate::sql::{
+    Row, all, at, column, column_of_all, first, from_row, number_positions, places, run,
+};
 
 /// How many ids one query asks for, because `SQLite` limits how many values a statement takes.
 const EXTERNAL_ID_QUERY_CHUNK: usize = 400;
@@ -110,10 +114,9 @@ impl<'a> BacklogRepository<'a> {
                 created_at: now.clone(),
                 updated_at: now,
             };
-            let metadata = task
-                .external_metadata
-                .as_ref()
-                .map(|metadata| js::stringify(&Value::Object(metadata.clone().into_iter().collect())));
+            let metadata = task.external_metadata.as_ref().map(|metadata| {
+                js::stringify(&Value::Object(metadata.clone().into_iter().collect()))
+            });
             run(
                 connection,
                 "INSERT INTO backlog_tasks (id, title, description, priority, labels, position, assignee, due_date, item_type, external_id, external_source, external_url, external_repository, sync_status, external_metadata, attachment_count, created_at, updated_at)
@@ -229,7 +232,13 @@ impl<'a> BacklogRepository<'a> {
     /// When `SQLite` fails.
     pub fn rename_label(&self, old_name: &str, new_name: &str) -> Result<usize> {
         let now = self.stamps.now();
-        rename_label(self.connection, Labelled::BacklogTasks, old_name, new_name, &now)
+        rename_label(
+            self.connection,
+            Labelled::BacklogTasks,
+            old_name,
+            new_name,
+            &now,
+        )
     }
 
     /// Answers how many backlog tasks had the label.
@@ -237,7 +246,12 @@ impl<'a> BacklogRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn delete_label(&self, name: &str) -> Result<usize> {
-        delete_label(self.connection, Labelled::BacklogTasks, name, &self.stamps.now())
+        delete_label(
+            self.connection,
+            Labelled::BacklogTasks,
+            name,
+            &self.stamps.now(),
+        )
     }
 
     /// Gives each backlog task the level `new_level` has for its own. Answers how many changed.

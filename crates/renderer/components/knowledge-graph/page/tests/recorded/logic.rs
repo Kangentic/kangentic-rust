@@ -6,8 +6,8 @@ use dioxus::prelude::*;
 use indexmap::IndexSet;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{
-    KnowledgeGraphClustering, KnowledgeGraphCoverageSummary, KnowledgeGraphGranularity, KnowledgeGraphNode,
-    KnowledgeGraphProjectSummary, KnowledgeGraphSnapshot,
+    KnowledgeGraphClustering, KnowledgeGraphCoverageSummary, KnowledgeGraphGranularity,
+    KnowledgeGraphNode, KnowledgeGraphProjectSummary, KnowledgeGraphSnapshot,
 };
 use kangentic_ui_knowledge_graph::active_clustering::{
     DEFAULT_GRANULARITY, available_granularities, resolve_clustering,
@@ -16,7 +16,8 @@ use kangentic_ui_knowledge_graph::answer_focus::answer_focus_indices;
 use kangentic_ui_knowledge_graph::color_mode_availability::available_color_modes;
 use kangentic_ui_knowledge_graph::compose_islands::{IslandSource, compose_islands, place_islands};
 use kangentic_ui_knowledge_graph::open_knowledge_graph_conversation::{
-    Conversation, close_knowledge_graph_conversations_for_other_project, open_knowledge_graph_conversation,
+    Conversation, close_knowledge_graph_conversations_for_other_project,
+    open_knowledge_graph_conversation,
 };
 use kangentic_ui_knowledge_graph::open_knowledge_graph_settings::open_knowledge_graph_settings;
 use kangentic_ui_knowledge_graph::use_graph_view::{
@@ -182,7 +183,11 @@ fn shows_one_map_or_several() {
             snapshot: given.snapshot.map(held),
             open_project_id: given.open_project_id,
             scope: given.scope,
-            scope_snapshots: Shared::new(scoped.map(|(id, snapshot)| (id, snapshot.map(held))).collect()),
+            scope_snapshots: Shared::new(
+                scoped
+                    .map(|(id, snapshot)| (id, snapshot.map(held)))
+                    .collect(),
+            ),
             projects: given.projects,
         };
         case.assert_returns(&parts.view(&mut LastComposition::default()));

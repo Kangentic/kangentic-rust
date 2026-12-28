@@ -43,19 +43,24 @@ impl ToolArgumentNotices {
     /// The length of the long description that came without labels.
     #[must_use]
     pub fn labels_absent_with_large_description(&self, tool: InspectedTool) -> Option<usize> {
-        self.without_labels.lock().unwrap_or_else(PoisonError::into_inner)[tool as usize]
+        self.without_labels
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)[tool as usize]
     }
 
     fn note(&self, tool: InspectedTool, description_length: usize) {
-        self.without_labels.lock().unwrap_or_else(PoisonError::into_inner)[tool as usize] =
-            Some(description_length);
+        self.without_labels
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)[tool as usize] = Some(description_length);
     }
 }
 
 /// Logs the argument names of each create and update in a request's body, never their values.
 pub fn log_mcp_tool_arguments(body: &Value, notices: Option<&ToolArgumentNotices>) {
     match body {
-        Value::Array(messages) => messages.iter().for_each(|message| log_message(message, notices)),
+        Value::Array(messages) => messages
+            .iter()
+            .for_each(|message| log_message(message, notices)),
         message => log_message(message, notices),
     }
 }

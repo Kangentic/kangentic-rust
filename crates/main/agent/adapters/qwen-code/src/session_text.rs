@@ -73,8 +73,12 @@ pub fn session_id_from_hook(hook_context: &str) -> Option<String> {
 /// `runtime.sessionId.fromOutput(data)`: the conversation Qwen names as it ends, or in its header.
 #[must_use]
 pub fn session_id_from_output(data: &str) -> Option<String> {
-    static RESUME: LazyLock<JsRegex> =
-        LazyLock::new(|| JsRegex::new(&format!(r"(?:qwen|gemini)\s+--resume\s+'?({SESSION_UUID})'?"), ""));
+    static RESUME: LazyLock<JsRegex> = LazyLock::new(|| {
+        JsRegex::new(
+            &format!(r"(?:qwen|gemini)\s+--resume\s+'?({SESSION_UUID})'?"),
+            "",
+        )
+    });
     static HEADER: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(&format!(r"Session ID:\s+({SESSION_UUID})"), ""));
     let id = RESUME.group(data, 1).or_else(|| HEADER.group(data, 1));
@@ -103,7 +107,10 @@ pub fn configured_model_from_command(command: &str) -> Option<ConfiguredModel> {
 #[must_use]
 pub fn injection_sequence(spec: &SettingsChangeSpec) -> Vec<String> {
     let model = full(spec.model.as_deref()).filter(|_| spec.model_changed);
-    model.map(|model| format!("/model {model}")).into_iter().collect()
+    model
+        .map(|model| format!("/model {model}"))
+        .into_iter()
+        .collect()
 }
 
 /// `identifyQwenUserSetupFailure(finalOutput)`
@@ -123,7 +130,9 @@ pub fn identify_user_setup_failure(
         .map(|sentence| JsRegex::new(sentence, ""))
     });
     identify_login_failure(final_output, |line| {
-        LOGIN_SENTENCES.iter().any(|sentence| sentence.is_match(line))
+        LOGIN_SENTENCES
+            .iter()
+            .any(|sentence| sentence.is_match(line))
     })
     .or_else(|| identify_rejected_home_settings(final_output, home_settings))
 }

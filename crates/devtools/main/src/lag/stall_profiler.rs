@@ -312,7 +312,9 @@ impl StallProfiler {
         if now - rolling.last_turnover_at_ms >= ROLL_MS
             && let Some(turned) = self.turn_over(&mut state, now)
         {
-            self.parts.monitor.record_sync_span(ROLL_LABEL, turned.held_ms);
+            self.parts
+                .monitor
+                .record_sync_span(ROLL_LABEL, turned.held_ms);
         }
         None
     }
@@ -367,7 +369,9 @@ impl StallProfiler {
             }
             (next, text) => {
                 if let Err(error) = text {
-                    tracing::warn!("[stall-profiler] could not roll the profile; stopping: {error}");
+                    tracing::warn!(
+                        "[stall-profiler] could not roll the profile; stopping: {error}"
+                    );
                 }
                 for live in next.into_iter().chain([rolling.newer]) {
                     let _ = live.stop();
@@ -400,17 +404,19 @@ impl StallProfiler {
     fn finish(&self, save: Save) {
         let Save { stall, text, .. } = save;
         let clock = &self.parts.clock;
-        let file = (text.as_deref()).and_then(|text| self.write_profile(stall.detected_at_ms, text));
+        let file =
+            (text.as_deref()).and_then(|text| self.write_profile(stall.detected_at_ms, text));
         let started_at = clock.elapsed_ms();
-        let profile = text.map_or_else(ProfileSummary::default, |text| {
-            match serde_json::from_str::<CpuProfile>(&text) {
-                Ok(profile) => profile.summarize(Some(milliseconds(save.tail_ms).get())),
-                Err(error) => {
-                    tracing::warn!("[stall-profiler] could not summarise a profile: {error}");
-                    ProfileSummary::default()
+        let profile =
+            text.map_or_else(ProfileSummary::default, |text| {
+                match serde_json::from_str::<CpuProfile>(&text) {
+                    Ok(profile) => profile.summarize(Some(milliseconds(save.tail_ms).get())),
+                    Err(error) => {
+                        tracing::warn!("[stall-profiler] could not summarise a profile: {error}");
+                        ProfileSummary::default()
+                    }
                 }
-            }
-        });
+            });
         let summary = StallProfileSummary {
             detected_at: iso_string(stall.detected_at_ms),
             max_delay_ms: rounded_tenth(stall.max_delay_ms),
@@ -439,14 +445,18 @@ impl StallProfiler {
         let name = format!("main-{}.cpuprofile", file_time(detected_at_ms));
         let file = self
             .write_file(&name, text)
-            .inspect_err(|error| tracing::warn!("[stall-profiler] could not save a profile: {error}"))
+            .inspect_err(|error| {
+                tracing::warn!("[stall-profiler] could not save a profile: {error}")
+            })
             .ok()?;
         self.prune_profiles();
         Some(file)
     }
 
     fn write_file(&self, name: &str, text: &str) -> std::io::Result<String> {
-        let StallProfilerParts { files, directory, .. } = &self.parts;
+        let StallProfilerParts {
+            files, directory, ..
+        } = &self.parts;
         files.create_directories(directory)?;
         let file = self.parts.platform.join(&[directory, name]);
         files.write(&file, text.as_bytes())?;
@@ -454,7 +464,9 @@ impl StallProfiler {
     }
 
     fn prune_profiles(&self) {
-        let StallProfilerParts { files, directory, .. } = &self.parts;
+        let StallProfilerParts {
+            files, directory, ..
+        } = &self.parts;
         let mut names = match files.names_in(directory) {
             Ok(names) => names,
             Err(error) => {
@@ -482,13 +494,19 @@ impl StallProfiler {
         let text = running.stop()?;
         let profiler = Arc::clone(self);
         let written = tokio::task::spawn_blocking(move || {
-            let name = format!("capture-{}.cpuprofile", file_time(profiler.parts.clock.now_ms()));
-            let file = (profiler.write_file(&name, &text))
-                .inspect_err(|error| tracing::warn!("[cpu-profile] could not save the capture: {error}"));
+            let name = format!(
+                "capture-{}.cpuprofile",
+                file_time(profiler.parts.clock.now_ms())
+            );
+            let file = (profiler.write_file(&name, &text)).inspect_err(|error| {
+                tracing::warn!("[cpu-profile] could not save the capture: {error}")
+            });
             let profile = serde_json::from_str::<CpuProfile>(&text);
             (file.ok(), profile.map(|profile| profile.summarize(None)))
         });
-        let (file, profile) = written.await.map_err(|error| ProfileError(error.to_string()))?;
+        let (file, profile) = written
+            .await
+            .map_err(|error| ProfileError(error.to_string()))?;
         Ok(CpuCapture {
             file,
             duration_ms: Number::new(duration_ms),

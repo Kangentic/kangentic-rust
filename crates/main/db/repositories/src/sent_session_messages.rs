@@ -3,7 +3,9 @@
 
 use jiff::Timestamp;
 use kangentic_database::Stamps;
-use kangentic_shared_types::{SentSessionMessage, SentSessionMessageAgent, SentSessionMessageStatus};
+use kangentic_shared_types::{
+    SentSessionMessage, SentSessionMessageAgent, SentSessionMessageStatus,
+};
 use rusqlite::{Connection, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
@@ -76,7 +78,13 @@ impl<'a> SentSessionMessageRepository<'a> {
         let row = SentSessionMessage {
             session_id: Some(session_id.to_owned()),
             error: error.map(str::to_owned),
-            ..self.row(&task_id, SentSessionMessageAgent::Task, caller, message, status)
+            ..self.row(
+                &task_id,
+                SentSessionMessageAgent::Task,
+                caller,
+                message,
+                status,
+            )
         };
         self.write(&row, false)?;
         Ok(Some(row))
@@ -96,7 +104,13 @@ impl<'a> SentSessionMessageRepository<'a> {
     ) -> Result<SentSessionMessage> {
         let row = SentSessionMessage {
             error: error.map(str::to_owned),
-            ..self.row(task_id, SentSessionMessageAgent::Design, caller, message, status)
+            ..self.row(
+                task_id,
+                SentSessionMessageAgent::Design,
+                caller,
+                message,
+                status,
+            )
         };
         self.write(&row, false)?;
         Ok(row)
@@ -114,7 +128,10 @@ impl<'a> SentSessionMessageRepository<'a> {
         message: &str,
         template: bool,
     ) -> Result<SentSessionMessage> {
-        let (agent, status) = (SentSessionMessageAgent::Task, SentSessionMessageStatus::Held);
+        let (agent, status) = (
+            SentSessionMessageAgent::Task,
+            SentSessionMessageStatus::Held,
+        );
         let row = self.row(task_id, agent, caller, message, status);
         self.write(&row, template)?;
         Ok(row)
@@ -125,7 +142,8 @@ impl<'a> SentSessionMessageRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn list_held_for_task(&self, task_id: &str) -> Result<Vec<HeldSessionMessage>> {
-        let sql = format!("{SELECT} WHERE task_id = ? AND status = 'held' ORDER BY created_at, rowid");
+        let sql =
+            format!("{SELECT} WHERE task_id = ? AND status = 'held' ORDER BY created_at, rowid");
         Ok(all(self.connection, &sql, [task_id], |row| {
             Ok(HeldSessionMessage {
                 message: read(row)?,
@@ -200,7 +218,9 @@ impl<'a> SentSessionMessageRepository<'a> {
              ORDER BY created_at DESC, rowid DESC LIMIT 1"
         );
         let values = [key].into_iter().chain(caller);
-        let time: Option<String> = first(self.connection, &sql, params_from_iter(values), |row| at(row, 0))?;
+        let time: Option<String> = first(self.connection, &sql, params_from_iter(values), |row| {
+            at(row, 0)
+        })?;
         Ok(time
             .and_then(|time| time.parse::<Timestamp>().ok())
             .map(Timestamp::as_millisecond))

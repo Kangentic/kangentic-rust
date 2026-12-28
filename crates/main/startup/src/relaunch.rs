@@ -71,7 +71,11 @@ impl Restart {
     ///
     /// # Errors
     /// When the restart file cannot be written. The app then goes on.
-    pub fn relaunch(&self, app: &dyn RelaunchApp, context: RelaunchContext<'_>) -> io::Result<RelaunchRoute> {
+    pub fn relaunch(
+        &self,
+        app: &dyn RelaunchApp,
+        context: RelaunchContext<'_>,
+    ) -> io::Result<RelaunchRoute> {
         if context.is_test {
             tracing::info!("[APP] Restart requested; skipped under NODE_ENV=test.");
             return Ok(RelaunchRoute::SkippedInTest);

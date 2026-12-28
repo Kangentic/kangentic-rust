@@ -16,7 +16,9 @@ use crate::toolbox::Toolbox;
 
 /// The types an agent may write. `send_command` is what an older skill calls `send_message`.
 fn automation_types() -> Vec<String> {
-    let mut types: Vec<_> = stable_automation_types().map(|kind| kind.to_string()).collect();
+    let mut types: Vec<_> = stable_automation_types()
+        .map(|kind| kind.to_string())
+        .collect();
     types.push("send_command".to_owned());
     types
 }
@@ -211,7 +213,11 @@ fn automation_row() -> Schema {
 }
 
 /// `caller_task_id` is the task whose agent calls.
-pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, caller_task_id: Option<&str>) {
+pub fn register(
+    tools: &mut Toolbox,
+    resolver: &Arc<RequestResolver>,
+    caller_task_id: Option<&str>,
+) {
     let caller = CallFacts {
         is_agent: true,
         task_id: caller_task_id.map(str::to_owned),

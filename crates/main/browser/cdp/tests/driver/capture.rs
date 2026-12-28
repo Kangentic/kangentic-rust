@@ -10,9 +10,10 @@ use std::time::Duration;
 
 use kangentic_browser_cdp::{
     CaptureDocumentCommits as Commits, CaptureHoldOutcome as Outcome, CaptureHostState as Host,
-    CapturePageFact as Fact, CommandError, CpuSpeedLimit, DriverError, FrameOptions, HoldSettlement as Hold,
-    MAX_CAPTURE_RESTARTS, PAGE_ANSWER_MIN_WAIT, PageDriver, SCREENSHOT_TIMEOUT, Screenshot, ScreenshotImage,
-    ScreenshotNotCompositedError, ScreenshotOptions, Started, WindowState,
+    CapturePageFact as Fact, CommandError, CpuSpeedLimit, DriverError, FrameOptions,
+    HoldSettlement as Hold, MAX_CAPTURE_RESTARTS, PAGE_ANSWER_MIN_WAIT, PageDriver,
+    SCREENSHOT_TIMEOUT, Screenshot, ScreenshotImage, ScreenshotNotCompositedError,
+    ScreenshotOptions, Started, WindowState,
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -89,7 +90,11 @@ impl Pane {
     fn in_window(window: Option<WindowState>) -> Self {
         let page = FakePage::new(Vec::new());
         page.change(|state| state.window = window);
-        let driver = PageDriver::new(Arc::new(page.clone()), Arc::new(page.clone()), Handle::current());
+        let driver = PageDriver::new(
+            Arc::new(page.clone()),
+            Arc::new(page.clone()),
+            Handle::current(),
+        );
         assert!(driver.attach());
         Self { page, driver }
     }
@@ -115,7 +120,8 @@ impl Pane {
                 if method == "Page.captureScreenshot" {
                     return Some(attempt(attempts.fetch_add(1, Ordering::Relaxed)));
                 }
-                is_question(method, params).then(|| question(questions.fetch_add(1, Ordering::Relaxed)))
+                is_question(method, params)
+                    .then(|| question(questions.fetch_add(1, Ordering::Relaxed)))
             }));
         });
         pane
@@ -142,7 +148,10 @@ impl Pane {
         assert_eq!(self.page.commit_listeners(), 0);
         let (frames, commands) = (self.frames(), self.page.commands().len());
         sleep(SCREENSHOT_TIMEOUT * 2).await;
-        assert_eq!((self.frames(), self.page.commands().len()), (frames, commands));
+        assert_eq!(
+            (self.frames(), self.page.commands().len()),
+            (frames, commands)
+        );
     }
 }
 
@@ -167,8 +176,15 @@ async fn asks_both_sides_for_frames_until_it_is_dropped() {
     for (window, host_state) in [(MINIMIZED, Host::Minimized), (VISIBLE, Host::Visible)] {
         let pane = Pane::in_window(window);
         let hold = pane.driver.hold_guest_rendering();
-        assert_eq!((hold.outcome, hold.host_state), (Outcome::Armed, host_state));
-        assert_eq!(pane.frames(), (1, 1), "the first frames are asked for at once");
+        assert_eq!(
+            (hold.outcome, hold.host_state),
+            (Outcome::Armed, host_state)
+        );
+        assert_eq!(
+            pane.frames(),
+            (1, 1),
+            "the first frames are asked for at once"
+        );
         sleep(milliseconds(100)).await;
         let (of_host, of_page) = pane.frames();
         assert!(of_host > 3 && of_page > 3, "{of_host} and {of_page}");
@@ -177,7 +193,10 @@ async fn asks_both_sides_for_frames_until_it_is_dropped() {
         // Counting the window as shown flips its own visibility in the middle of the user's work.
         pane.page.change(|state| {
             for frame in &state.frames {
-                assert_eq!(frame.options, if frame.of_host { AS_HIDDEN } else { AS_SHOWN });
+                assert_eq!(
+                    frame.options,
+                    if frame.of_host { AS_HIDDEN } else { AS_SHOWN }
+                );
             }
         });
     }
@@ -217,7 +236,10 @@ async fn holds_a_page_with_its_own_window_only_while_that_is_minimized() {
         pane.page.change(|state| state.has_host = false);
         let hold = pane.driver.hold_guest_rendering();
         sleep(milliseconds(100)).await;
-        assert_eq!((hold.outcome, hold.host_state), (Outcome::NoHost, Host::None));
+        assert_eq!(
+            (hold.outcome, hold.host_state),
+            (Outcome::NoHost, Host::None)
+        );
         assert_eq!(pane.frames(), (0, 0));
     }
 
@@ -225,9 +247,15 @@ async fn holds_a_page_with_its_own_window_only_while_that_is_minimized() {
     pane.page.change(|state| state.has_host = false);
     let hold = pane.driver.hold_guest_rendering();
     sleep(milliseconds(100)).await;
-    assert_eq!((hold.outcome, hold.host_state), (Outcome::Armed, Host::Minimized));
+    assert_eq!(
+        (hold.outcome, hold.host_state),
+        (Outcome::Armed, Host::Minimized)
+    );
     let settlement = hold.settlement();
-    assert_eq!((settlement.host, settlement.guest), (Hold::Settled, Hold::None));
+    assert_eq!(
+        (settlement.host, settlement.guest),
+        (Hold::Settled, Hold::None)
+    );
     pane.page.change(|state| {
         assert!(state.frames.len() > 3);
         assert!(state.frames.iter().all(|frame| frame.options == AS_HIDDEN));
@@ -319,7 +347,10 @@ async fn stops_starting_over_past_the_cap() {
             sleep(milliseconds(100)).await;
             pane.page.commit_document();
         }
-        assert_eq!(timeout_of(shot).await.diagnostics.document_commits, expected);
+        assert_eq!(
+            timeout_of(shot).await.diagnostics.document_commits,
+            expected
+        );
         assert_eq!(pane.page.at(), 5000, "new documents share the one limit");
         let sent = usize::try_from(1 + documents.min(MAX_CAPTURE_RESTARTS)).unwrap();
         assert_eq!(pane.captures_sent(), sent);
@@ -375,7 +406,12 @@ async fn says_what_the_page_was_doing() {
             Fact::No,
             Fact::No,
         ),
-        (Ok(false), |_| refused("target closed"), Fact::No, Fact::Unknown),
+        (
+            Ok(false),
+            |_| refused("target closed"),
+            Fact::No,
+            Fact::Unknown,
+        ),
         (
             torn_down(),
             |_| refused("Object has been destroyed"),
@@ -482,7 +518,12 @@ async fn says_which_side_gave_frames() {
         });
         let found = timeout_of(pane.shoot()).await.diagnostics;
         assert_eq!(
-            (found.hold, found.host_state, found.host_hold, found.guest_hold),
+            (
+                found.hold,
+                found.host_state,
+                found.host_hold,
+                found.guest_hold
+            ),
             expected
         );
     }

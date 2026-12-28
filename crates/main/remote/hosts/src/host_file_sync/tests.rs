@@ -188,7 +188,8 @@ impl FakeFiles {
                 gate.await.unwrap();
             }
             let mut hosts = lock(&hosts);
-            let is_this = |failure: &Failure| failure.method == method && paths.contains(&failure.path);
+            let is_this =
+                |failure: &Failure| failure.method == method && paths.contains(&failure.path);
             if let Some(index) = hosts.failures.iter().position(is_this) {
                 let failure = hosts.failures.remove(index);
                 let mut error = if failure.refusal {
@@ -218,20 +219,26 @@ impl HostFiles for FakeFiles {
     fn read_file(&self, host_path: &str) -> Later<Result<ReadFileResult>> {
         let (path, key) = (host_path.to_owned(), self.key(host_path));
         let paths = vec![path.clone()];
-        self.call(HostMethod::Read, "read", paths, &json!(host_path), move |hosts| {
-            let held = hosts.held.get(&key).cloned();
-            if let Some(index) = hosts.after_reads.iter().position(|read| read.path == path) {
-                let after = hosts.after_reads[index].clone();
-                hosts.held.insert(key, Some(after.text));
-                if !after.every {
-                    hosts.after_reads.remove(index);
+        self.call(
+            HostMethod::Read,
+            "read",
+            paths,
+            &json!(host_path),
+            move |hosts| {
+                let held = hosts.held.get(&key).cloned();
+                if let Some(index) = hosts.after_reads.iter().position(|read| read.path == path) {
+                    let after = hosts.after_reads[index].clone();
+                    hosts.held.insert(key, Some(after.text));
+                    if !after.every {
+                        hosts.after_reads.remove(index);
+                    }
                 }
-            }
-            ReadFileResult {
-                exists: held.is_some(),
-                content: held.flatten(),
-            }
-        })
+                ReadFileResult {
+                    exists: held.is_some(),
+                    content: held.flatten(),
+                }
+            },
+        )
     }
 
     fn json_patch(&self, _request: &JsonPatchRequest) -> Later<Result<JsonPatchResult>> {
@@ -247,7 +254,11 @@ impl HostFiles for FakeFiles {
             let (mut written, mut conflicts) = (0, Vec::new());
             for file in files {
                 let content = hosts.held.get(&key(&file)).cloned().flatten();
-                if file.expect.as_ref().is_some_and(|expect| *expect != content) {
+                if file
+                    .expect
+                    .as_ref()
+                    .is_some_and(|expect| *expect != content)
+                {
                     conflicts.push(file.path);
                     continue;
                 }
@@ -469,7 +480,11 @@ impl Run {
             }
             SyncStep::Pull(pull) => self.pull(pull),
             SyncStep::Push { name, of, skip } => {
-                let on_conflict = if skip { OnConflict::Skip } else { OnConflict::Throw };
+                let on_conflict = if skip {
+                    OnConflict::Skip
+                } else {
+                    OnConflict::Throw
+                };
                 let pushing = self.sync(&of).push(on_conflict);
                 self.answer(name, async move { pushing.await.map(|()| Value::Null) });
             }
@@ -499,7 +514,12 @@ impl Run {
             SyncStep::Unhold { method } => {
                 lock(&self.hosts).holding.remove(&method);
             }
-            SyncStep::Free => lock(&self.hosts).gates.pop_front().unwrap().send(()).unwrap(),
+            SyncStep::Free => lock(&self.hosts)
+                .gates
+                .pop_front()
+                .unwrap()
+                .send(())
+                .unwrap(),
             SyncStep::Advance { ms } => {
                 self.now.fetch_add(ms, Ordering::Relaxed);
             }
@@ -514,7 +534,11 @@ impl Run {
             }
             text => json!(text),
         };
-        let held: IndexMap<_, _> = hosts.held.iter().map(|(path, held)| (path, text(held))).collect();
+        let held: IndexMap<_, _> = hosts
+            .held
+            .iter()
+            .map(|(path, held)| (path, text(held)))
+            .collect();
         let modes: Vec<_> = hosts.modes.iter().collect();
         json!({
             "answers": *lock(&self.answers), "calls": hosts.calls, "told": *lock(&self.told),
@@ -652,7 +676,10 @@ fn only_an_agent_with_files_on_a_host_is_pulled_for() {
             } else {
                 Ok("built")
             };
-            seen.push(json!(outcome_of(&abandon_on_error(pulled.as_ref(), started))));
+            seen.push(json!(outcome_of(&abandon_on_error(
+                pulled.as_ref(),
+                started
+            ))));
             seen.push(json!(run.disk.left()["/data/shell/a.json"]));
         }
         let read = |call: &Value| call[2].clone();

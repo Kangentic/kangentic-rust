@@ -129,8 +129,11 @@ impl FakeLayout {
         };
         let replica = SessionReplica::new(stores.sessions.clone(), window.clone(), neighbors);
         let workflows = Workflows::new(stores.workflows.clone(), window.clone(), replica);
-        let workflows_page =
-            WorkflowsPage::new(Store::default(), window.clone(), (workflows, pop_outs.clone()));
+        let workflows_page = WorkflowsPage::new(
+            Store::default(),
+            window.clone(),
+            (workflows, pop_outs.clone()),
+        );
         let elsewhere = Rc::new(FakeElsewhere::default());
         let restart = Requester::default();
         let dev = build.is_dev.then(|| DevBuild {
@@ -182,7 +185,8 @@ impl FakeLayout {
         let failures = Rc::new(RendererFailures::new(String::new));
         let webgl = WebglAttachments::new(Rc::new(StillPage), trace.clone(), failures);
         let focused = Rc::new(FocusedTerminals::new(trace.clone()));
-        let (session_state, project_state) = (stores.sessions.clone(), stores.projects.store().clone());
+        let (session_state, project_state) =
+            (stores.sessions.clone(), stores.projects.store().clone());
         Self {
             command_bar: CommandBarPage {
                 window: Rc::new(CommandWindow {

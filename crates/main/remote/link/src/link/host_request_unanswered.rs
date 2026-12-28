@@ -30,7 +30,10 @@ impl UnansweredReason {
 
 /// `new HostRequestUnansweredError(message, reason)`
 #[must_use]
-pub fn host_request_unanswered_error(message: impl Into<String>, reason: UnansweredReason) -> RemoteError {
+pub fn host_request_unanswered_error(
+    message: impl Into<String>,
+    reason: UnansweredReason,
+) -> RemoteError {
     RemoteError::named(HOST_REQUEST_UNANSWERED_ERROR_NAME, message).with_code(reason.code())
 }
 

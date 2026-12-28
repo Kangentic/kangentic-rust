@@ -18,9 +18,13 @@ pub fn strip_protocol_line(text: &str) -> &str {
     let trimmed = trim_end(text);
     let (before, last_line) = trimmed.rsplit_once('\n').unwrap_or(("", trimmed));
     let last_line = last_line.trim_matches(is_space).to_uppercase();
-    let is_protocol =
-        last_line.starts_with(PROTOCOL) || (!last_line.is_empty() && PROTOCOL.starts_with(&last_line));
-    if is_protocol { trim_end(before) } else { trimmed }
+    let is_protocol = last_line.starts_with(PROTOCOL)
+        || (!last_line.is_empty() && PROTOCOL.starts_with(&last_line));
+    if is_protocol {
+        trim_end(before)
+    } else {
+        trimmed
+    }
 }
 
 /// What JavaScript takes for white space: one more than Rust, and one less.
@@ -44,7 +48,10 @@ pub fn ticket_ref(task: &KnowledgeGraphRelatedTask) -> Option<String> {
 #[must_use]
 pub fn ticket_of_fragment(href: &str) -> Option<(&str, Option<&str>)> {
     let named = href.strip_prefix("#kng-ticket-")?;
-    let digits = named.len() - named.trim_start_matches(|at: char| at.is_ascii_digit()).len();
+    let digits = named.len()
+        - named
+            .trim_start_matches(|at: char| at.is_ascii_digit())
+            .len();
     let (ticket, rest) = named.split_at(digits);
     if ticket.is_empty() {
         return None;
@@ -145,8 +152,12 @@ fn replace_tickets(text: &str, ticket: impl Fn(&str, usize) -> Option<Linked>) -
 fn digits_after(text: &str, at: usize) -> Option<&str> {
     let after = text[at..].strip_prefix('#')?;
     let count = after.bytes().take_while(u8::is_ascii_digit).count();
-    let is_ticket =
-        (1..=MAX_DIGITS).contains(&count) && !after.as_bytes().get(count).copied().is_some_and(is_word_byte);
+    let is_ticket = (1..=MAX_DIGITS).contains(&count)
+        && !after
+            .as_bytes()
+            .get(count)
+            .copied()
+            .is_some_and(is_word_byte);
     is_ticket.then(|| &after[..count])
 }
 
@@ -183,7 +194,10 @@ fn prefixed_ticket(text: &str, at: usize, prefixes: &BTreeSet<String>) -> Option
     }
     let hash = at + text[at..].find('#')?;
     let prefix = &text[at..hash];
-    if !prefixes.iter().any(|known| known.eq_ignore_ascii_case(prefix)) {
+    if !prefixes
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(prefix))
+    {
         return None;
     }
     let ticket = digits_after(text, hash)?;
@@ -228,11 +242,13 @@ fn names_pull_request(before: &str) -> bool {
         return false;
     }
     let before = characters.as_str();
-    ["PR", "pr", "Pull request", "pull request"].iter().any(|name| {
-        before
-            .strip_suffix(name)
-            .is_some_and(|before| !before.bytes().next_back().is_some_and(is_word_byte))
-    })
+    ["PR", "pr", "Pull request", "pull request"]
+        .iter()
+        .any(|name| {
+            before
+                .strip_suffix(name)
+                .is_some_and(|before| !before.bytes().next_back().is_some_and(is_word_byte))
+        })
 }
 
 /// Without the bold around nothing but tickets ("**#377, #378 and #381**"), which reads as shouting.
@@ -280,7 +296,9 @@ fn lists_tickets(text: &str) -> bool {
         let is_name = |byte: &&u8| is_word_byte(**byte) || **byte == b'-';
         let hash = at + bytes[at..].iter().take_while(is_name).count();
         if bytes.get(hash) == Some(&b'#') {
-            let digits = bytes[hash + 1..].iter().take_while(|byte| byte.is_ascii_digit());
+            let digits = bytes[hash + 1..]
+                .iter()
+                .take_while(|byte| byte.is_ascii_digit());
             for count in 1..=digits.take(MAX_DIGITS).count() {
                 reach(hash + 1 + count, true);
             }

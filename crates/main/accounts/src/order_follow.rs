@@ -93,7 +93,10 @@ impl AutomaticOrderFollower {
     pub fn evaluate(&self) -> Result<(), AccountError> {
         let automatic = self.is_automatic();
         for agent in self.host.agents()? {
-            if !automatic || !self.host.follows_order_mode(&agent) || !self.host.sessions_can_move(&agent) {
+            if !automatic
+                || !self.host.follows_order_mode(&agent)
+                || !self.host.sessions_can_move(&agent)
+            {
                 let had_top = self.last_top().remove(&agent).is_some();
                 if had_top {
                     self.host.cancel_following(&agent);

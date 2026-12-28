@@ -43,7 +43,11 @@ pub fn facts_inline(board: &BoardTaskFacts) -> String {
         shown(KnowledgeGraphTaskField::CostUsd),
         shown(KnowledgeGraphTaskField::Duration),
         shown(KnowledgeGraphTaskField::Tokens).map(|tokens| format!("{tokens} tokens")),
-        counted(KnowledgeGraphTaskField::Sessions, "conversation", "conversations"),
+        counted(
+            KnowledgeGraphTaskField::Sessions,
+            "conversation",
+            "conversations",
+        ),
         counted(KnowledgeGraphTaskField::Files, "file", "files"),
         (!lines.is_empty()).then(|| format!("{} lines", lines.join("/"))),
         shown(KnowledgeGraphTaskField::Outcome),
@@ -64,7 +68,11 @@ fn match_of(task: &RelatedWorkTask) -> String {
         "strength {}, {} {}, {} to {}",
         to_fixed(task.strength, 2),
         task.matches,
-        if task.matches == 1 { "match" } else { "matches" },
+        if task.matches == 1 {
+            "match"
+        } else {
+            "matches"
+        },
         iso_date(task.first_ms),
         iso_date(task.last_ms),
     )
@@ -83,7 +91,12 @@ fn ids_of(task: &RelatedWorkTask) -> String {
 }
 
 fn passage_of<'a>(task: &RelatedWorkTask, related: &'a RelatedWork) -> Option<&'a str> {
-    filled(related.passages.get(&task.best_chunk_id?).map(String::as_str))
+    filled(
+        related
+            .passages
+            .get(&task.best_chunk_id?)
+            .map(String::as_str),
+    )
 }
 
 /// The ranked tasks for an agent at work: the first few with their summary and best passage, and as many of
@@ -114,12 +127,14 @@ pub fn format_ranked_tasks_for_agents(
         let facts = task_id.and_then(|id| ranked.facts_by_task_id.get(id));
         let facts = facts.map(facts_inline).filter(|facts| !facts.is_empty());
         let block = if index < PASSAGES_SHOWN {
-            let summary =
-                task_id.and_then(|id| filled(ranked.summary_by_task_id.get(id).map(String::as_str)));
+            let summary = task_id
+                .and_then(|id| filled(ranked.summary_by_task_id.get(id).map(String::as_str)));
             let mut lines = vec![format!("- {name} ({matched}{})", ids_of(task))];
             lines.extend(facts.map(|facts| format!("  facts: {facts}")));
             lines.extend(summary.map(|summary| format!("  summary: {summary}")));
-            lines.extend(passage_of(task, related).map(|passage| format!("  passage: \"{passage}\"")));
+            lines.extend(
+                passage_of(task, related).map(|passage| format!("  passage: \"{passage}\"")),
+            );
             lines.join("\n")
         } else {
             let id = task_id.map_or_else(String::new, |id| format!(", taskId: {id}"));
@@ -136,10 +151,15 @@ pub fn format_ranked_tasks_for_agents(
     let hidden = match handed.len() - blocks.len() {
         0 => String::new(),
         hidden => {
-            format!("{hidden} more related task(s) not shown. Add words to the query to narrow it.\n")
+            format!(
+                "{hidden} more related task(s) not shown. Add words to the query to narrow it.\n"
+            )
         }
     };
-    format!("{intro}\n\n{}\n{hidden}{READ_TURNS_HINT}", blocks.join("\n"))
+    format!(
+        "{intro}\n\n{}\n{hidden}{READ_TURNS_HINT}",
+        blocks.join("\n")
+    )
 }
 
 /// The ranked tasks for an answer chat.

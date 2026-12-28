@@ -73,8 +73,7 @@ static PLACING_ITEM_IN_BEFORE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static IN_BEFORE: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?i-u:\bin) $"));
 /// `\S` of JavaScript, which counts U+FEFF as white space and U+0085 not.
-const NOT_SPACE: &str =
-    r"[^\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]";
+const NOT_SPACE: &str = r"[^\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]";
 static URL_TOKEN: LazyLock<Regex> = LazyLock::new(|| {
     pattern(&format!(
         r"(?-u:\b)[A-Za-z][A-Za-z0-9+.-]{{0,31}}://{NOT_SPACE}+|(?-u:\b)www\.{NOT_SPACE}+"
@@ -85,7 +84,10 @@ static COMMON_WORD: LazyLock<Regex> = LazyLock::new(|| pattern(r"^\p{Lu}\p{Ll}+$
 /// The run of three or more backticks or tildes a line opens or closes a code block with.
 fn fence_of(line: &str) -> Option<&str> {
     let line = trim_start(line);
-    let mark = line.chars().next().filter(|mark| matches!(mark, '`' | '~'))?;
+    let mark = line
+        .chars()
+        .next()
+        .filter(|mark| matches!(mark, '`' | '~'))?;
     let run = line.len() - line.trim_start_matches(mark).len();
     (run >= 3).then(|| &line[..run])
 }
@@ -97,7 +99,11 @@ fn without_inline_code(line: &str) -> String {
         let mut at = 0;
         while let Some(found) = line[at..].find('`') {
             let start = at + found;
-            let end = start + line[start..].bytes().take_while(|byte| *byte == b'`').count();
+            let end = start
+                + line[start..]
+                    .bytes()
+                    .take_while(|byte| *byte == b'`')
+                    .count();
             runs.push((start, end));
             at = end;
         }
@@ -209,8 +215,8 @@ impl NameFinder {
                 let before = text[..found.start()].chars().next_back();
                 let mut after = text[found.end()..].chars();
                 let (next, second) = (after.next(), after.next());
-                let joins_before =
-                    before.is_some_and(|character| is_word(character) || "-./\\@".contains(character));
+                let joins_before = before
+                    .is_some_and(|character| is_word(character) || "-./\\@".contains(character));
                 let joins_after = next
                     .is_some_and(|character| is_word(character) || "-/\\".contains(character))
                     || (next == Some('.') && second.is_some_and(is_word));
@@ -218,7 +224,11 @@ impl NameFinder {
                     at = found.end();
                     return Some((found.start(), found.end()));
                 }
-                at = found.start() + text[found.start()..].chars().next().map_or(1, char::len_utf8);
+                at = found.start()
+                    + text[found.start()..]
+                        .chars()
+                        .next()
+                        .map_or(1, char::len_utf8);
             }
         })
     }

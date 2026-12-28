@@ -4,7 +4,9 @@ use std::sync::Mutex;
 
 use kangentic_db_repositories::{WorkflowCreateInput, WorkflowRepository};
 use kangentic_devtools::reply::{Reply, Unexpected};
-use kangentic_devtools::workflow_launch::{McpAddress, WorkflowAgentStart, respond_workflow_agent_launch};
+use kangentic_devtools::workflow_launch::{
+    McpAddress, WorkflowAgentStart, respond_workflow_agent_launch,
+};
 use kangentic_shared_domain::workflows::DEFAULT_WORKFLOW_AGENT_PROMPT;
 use kangentic_shared_types::Workflow;
 use serde_json::{Value, json};
@@ -31,7 +33,12 @@ impl WorkflowAgentStart for Start {
         self.prompt.clone()
     }
 
-    fn first_message(&self, _: &str, workflow: &Workflow, template: &str) -> Result<String, Unexpected> {
+    fn first_message(
+        &self,
+        _: &str,
+        workflow: &Workflow,
+        template: &str,
+    ) -> Result<String, Unexpected> {
         self.templates.lock().unwrap().push(template.to_owned());
         match self.fails {
             true => Err(Unexpected("database is locked".to_owned())),
@@ -61,7 +68,9 @@ fn describes_the_launch_of_a_workflows_agent() {
         };
         workflows.create(&input).unwrap()
     };
-    let ask = |body: Value, start: &Start| respond_workflow_agent_launch(&body, Some((&test.data, start)));
+    let ask = |body: Value, start: &Start| {
+        respond_workflow_agent_launch(&body, Some((&test.data, start)))
+    };
     let whole = || json!({ "projectId": project.id, "workflowId": workflow.id });
 
     let start = Start::default();
@@ -76,13 +85,19 @@ fn describes_the_launch_of_a_workflows_agent() {
             "mcpServerToken": "per-launch-token",
         })
     );
-    assert_eq!(*start.templates.lock().unwrap(), [DEFAULT_WORKFLOW_AGENT_PROMPT]);
+    assert_eq!(
+        *start.templates.lock().unwrap(),
+        [DEFAULT_WORKFLOW_AGENT_PROMPT]
+    );
     let own = Start {
         prompt: Some("Plan {{projectName}} briefly.".to_owned()),
         ..Start::default()
     };
     ask(whole(), &own).unwrap();
-    assert_eq!(*own.templates.lock().unwrap(), ["Plan {{projectName}} briefly."]);
+    assert_eq!(
+        *own.templates.lock().unwrap(),
+        ["Plan {{projectName}} briefly."]
+    );
 
     for (body, field) in [
         (json!({ "workflowId": "one" }), "projectId"),
@@ -96,12 +111,20 @@ fn describes_the_launch_of_a_workflows_agent() {
         assert_eq!(refusal(&reply), (400, "missing-field", detail.as_str()));
     }
     for project_id in [&project.id, &no_database.id] {
-        let reply = ask(json!({ "projectId": project_id, "workflowId": "gone" }), &start).unwrap();
+        let reply = ask(
+            json!({ "projectId": project_id, "workflowId": "gone" }),
+            &start,
+        )
+        .unwrap();
         let detail = format!("Project {project_id} has no workflow gone.");
         assert_eq!(refusal(&reply), (404, "unknown-workflow", detail.as_str()));
     }
     for project_id in ["gone", "../outside"] {
-        let reply = ask(json!({ "projectId": project_id, "workflowId": "one" }), &start).unwrap();
+        let reply = ask(
+            json!({ "projectId": project_id, "workflowId": "one" }),
+            &start,
+        )
+        .unwrap();
         let detail = format!("No project {project_id}.");
         assert_eq!(refusal(&reply), (404, "unknown-project", detail.as_str()));
     }

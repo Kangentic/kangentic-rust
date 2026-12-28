@@ -219,7 +219,10 @@ fn has_no_remote_without_a_project() {
     let host = Host::answering("Fix login");
     for project_path in [None, Some("")] {
         let result = finish(resolve_issue_link(&host, "#12", project_path, None));
-        assert_eq!(serde_json::to_value(result).unwrap()["refusal"], "no-remote");
+        assert_eq!(
+            serde_json::to_value(result).unwrap()["refusal"],
+            "no-remote"
+        );
     }
     assert!(host.asked.lock().unwrap().is_empty());
 }
@@ -257,7 +260,10 @@ struct Links {
 
 impl Links {
     fn untitled(rows: impl IntoIterator<Item = (String, String)>) -> Self {
-        let rows = rows.into_iter().map(|(task, url)| (task, url, None)).collect();
+        let rows = rows
+            .into_iter()
+            .map(|(task, url)| (task, url, None))
+            .collect();
         Self {
             rows: Mutex::new(rows),
             is_open: AtomicBool::new(true),
@@ -296,11 +302,14 @@ impl IssueLinkTitles for Links {
         }
         let mut seen = HashSet::new();
         let rows = self.rows.lock().unwrap();
-        let untitled = rows
-            .iter()
-            .filter(|(_, url, title)| title.is_none() && !except.contains(url) && seen.insert(url.clone()));
+        let untitled = rows.iter().filter(|(_, url, title)| {
+            title.is_none() && !except.contains(url) && seen.insert(url.clone())
+        });
         Ok(Some(
-            untitled.map(|(_, url, _)| url.clone()).take(limit).collect(),
+            untitled
+                .map(|(_, url, _)| url.clone())
+                .take(limit)
+                .collect(),
         ))
     }
 
@@ -351,7 +360,10 @@ fn a_later_refresh_passes_over_links_with_no_answer() {
     );
     assert_eq!(silent.lookups(), ISSUE_TITLE_REFRESH_LIMIT);
     let host = Host::answering("Reached");
-    assert_eq!(finish(refresher.refresh(&host, "p1", &links)).unwrap(), ["t1"]);
+    assert_eq!(
+        finish(refresher.refresh(&host, "p1", &links)).unwrap(),
+        ["t1"]
+    );
     assert_eq!(host.lookups(), 1);
 }
 
@@ -363,7 +375,11 @@ fn a_link_that_no_longer_parses_is_not_asked_about() {
     )]);
     let host = Host::answering("Fix login");
     let refresher = IssueTitleRefresher::new();
-    assert!(finish(refresher.refresh(&host, "p1", &links)).unwrap().is_empty());
+    assert!(
+        finish(refresher.refresh(&host, "p1", &links))
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(host.lookups(), 0);
     let connected = Host {
         sites: SITES.map(str::to_owned).to_vec(),
@@ -395,7 +411,10 @@ fn refreshes_a_project_once_at_a_time() {
             assert!(second.unwrap().is_empty());
             assert_eq!(quick.lookups(), 0);
             let other = Links::numbered(1);
-            assert_eq!(refresher.refresh(&quick, "p2", &other).await.unwrap(), ["t1"]);
+            assert_eq!(
+                refresher.refresh(&quick, "p2", &other).await.unwrap(),
+                ["t1"]
+            );
             slow.gate.as_ref().unwrap().add_permits(1);
         })
     });
@@ -419,7 +438,11 @@ fn writes_nothing_once_the_database_is_closed() {
     assert!(touched.unwrap().is_empty());
     assert_eq!((slow.lookups(), links.titles()), (1, vec![None, None]));
     let host = Host::answering("Late");
-    assert!(finish(refresher.refresh(&host, "p1", &links)).unwrap().is_empty());
+    assert!(
+        finish(refresher.refresh(&host, "p1", &links))
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(host.lookups(), 0);
 }
 
@@ -430,5 +453,8 @@ fn a_failed_refresh_lets_the_next_one_start() {
     let failed = finish(refresher.refresh(&Host::answering("refused"), "p1", &links));
     assert_eq!(failed.unwrap_err(), "disk full");
     let host = Host::answering("Fix login");
-    assert_eq!(finish(refresher.refresh(&host, "p1", &links)).unwrap(), ["t1"]);
+    assert_eq!(
+        finish(refresher.refresh(&host, "p1", &links)).unwrap(),
+        ["t1"]
+    );
 }

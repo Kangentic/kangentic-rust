@@ -1,10 +1,12 @@
 //! The prompts a project has saved: `prompt-commands.ts`.
 
-use kangentic_agent_launch::board_prompts::{ICON_NAME_MAX_CHARS, closest_icon_names, is_known_icon_name};
+use kangentic_agent_launch::board_prompts::{
+    ICON_NAME_MAX_CHARS, closest_icon_names, is_known_icon_name,
+};
 use kangentic_i18n::Locale;
 use kangentic_shared_content::board::prompts::{
-    BOARD_PROMPT_MESSAGE_MAX_CHARS, BOARD_PROMPT_NAME_MAX_CHARS, BoardPrompt, DEFAULT_BOARD_PROMPT_ICON,
-    board_prompt_name_key, resolve_board_prompts,
+    BOARD_PROMPT_MESSAGE_MAX_CHARS, BOARD_PROMPT_NAME_MAX_CHARS, BoardPrompt,
+    DEFAULT_BOARD_PROMPT_ICON, board_prompt_name_key, resolve_board_prompts,
 };
 use kangentic_shared_domain::js::{length, stringify_pretty, trim};
 use kangentic_shared_types::{
@@ -89,7 +91,10 @@ fn message_of(params: Params<'_>) -> Option<String> {
 }
 
 fn listed_prompts(context: &CommandContext) -> Result<Vec<BoardPrompt>> {
-    Ok(resolve_board_prompts(&context.app.prompts.files()?, Locale::En))
+    Ok(resolve_board_prompts(
+        &context.app.prompts.files()?,
+        Locale::En,
+    ))
 }
 
 /// Makes a change. The prompts as they are then.
@@ -148,7 +153,10 @@ pub(crate) fn list_prompts(context: &CommandContext) -> Result<CommandResponse> 
 }
 
 /// `create_prompt`
-pub(crate) fn create_prompt(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn create_prompt(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let icon = checked_icon(params.value("icon"))?;
     let position = checked_position(params.value("position"))?;
     let scope = checked_scope(params.value("scope"))?;
@@ -209,7 +217,10 @@ fn target_of(params: Params<'_>, context: &CommandContext, purpose: &str) -> Res
 }
 
 /// `update_prompt`
-pub(crate) fn update_prompt(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn update_prompt(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let target = target_of(params, context, "change")?;
     let icon = checked_icon(params.value("icon"))?;
     let position = checked_position(params.value("position"))?;
@@ -217,7 +228,9 @@ pub(crate) fn update_prompt(params: Params<'_>, context: &CommandContext) -> Res
     let name = params.text("name");
     let body = message_of(params);
     if name.is_none() && body.is_none() && icon.is_none() && position.is_none() && scope.is_none() {
-        return decline("Provide at least one of name, message, icon, position or scope to change.");
+        return decline(
+            "Provide at least one of name, message, icon, position or scope to change.",
+        );
     }
     let updated = BoardPromptInput {
         id: target.id,
@@ -245,7 +258,10 @@ pub(crate) fn update_prompt(params: Params<'_>, context: &CommandContext) -> Res
 }
 
 /// `delete_prompt`
-pub(crate) fn delete_prompt(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) fn delete_prompt(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let target = target_of(params, context, "delete")?;
     save(
         context,

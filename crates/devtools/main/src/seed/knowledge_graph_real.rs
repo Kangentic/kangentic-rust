@@ -19,16 +19,16 @@ use kangentic_db_repositories::{
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    DevSeedKnowledgeGraphRealOptions, DevSeedKnowledgeGraphRealOutcome, DevSeedKnowledgeGraphRealResult,
-    DevSeedKnowledgeGraphRealUnavailable, Number, SwimlaneRole,
+    DevSeedKnowledgeGraphRealOptions, DevSeedKnowledgeGraphRealOutcome,
+    DevSeedKnowledgeGraphRealResult, DevSeedKnowledgeGraphRealUnavailable, Number, SwimlaneRole,
 };
 use rusqlite::types::Value as Cell;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
 use super::vectors::{EMBEDDING_BACKLOG_CHUNKS, pending_chunk_counts};
 use super::{
-    CurrentProject, EndedSession, MirrorDocument, MirrorIndex, RealApp, SeedError, Seeds, create_task,
-    refused, whole, with_role,
+    CurrentProject, EndedSession, MirrorDocument, MirrorIndex, RealApp, SeedError, Seeds,
+    create_task, refused, whole, with_role,
 };
 use crate::app_data::AppData;
 use crate::blocking;
@@ -95,7 +95,9 @@ impl Seeds {
             Err(Stop::Failed(error)) => return Err(error),
             Err(Stop::Unavailable(unavailable)) => {
                 let answer = DevSeedKnowledgeGraphRealUnavailable { unavailable };
-                return Ok(DevSeedKnowledgeGraphRealOutcome::DevSeedKnowledgeGraphRealUnavailable(answer));
+                return Ok(
+                    DevSeedKnowledgeGraphRealOutcome::DevSeedKnowledgeGraphRealUnavailable(answer),
+                );
             }
         };
         let (documents, model_tag) = (mirror.documents.len(), mirror.model_tag.clone());
@@ -120,9 +122,7 @@ impl Seeds {
             model_tag,
             pending_chunks: copied.pending_chunks.into(),
         };
-        Ok(DevSeedKnowledgeGraphRealOutcome::DevSeedKnowledgeGraphRealResult(
-            answer,
-        ))
+        Ok(DevSeedKnowledgeGraphRealOutcome::DevSeedKnowledgeGraphRealResult(answer))
     }
 }
 
@@ -141,7 +141,8 @@ fn open_source(path: &str) -> rusqlite::Result<Connection> {
 
 impl Mirroring {
     fn run(&self) -> Result<Mirrored, Stop> {
-        let selector = (self.options.source_project.as_deref()).filter(|selector| !selector.is_empty());
+        let selector =
+            (self.options.source_project.as_deref()).filter(|selector| !selector.is_empty());
         let source = self.source_project(selector)?.ok_or_else(|| {
             Stop::Unavailable(selector.map_or_else(
                 || "No real parent project for this preview in the real index.db".to_owned(),
@@ -174,12 +175,14 @@ impl Mirroring {
 
         let wanted = selector.map(|selector| js::trim(selector).to_lowercase());
         let found = match wanted.filter(|wanted| !wanted.is_empty()) {
-            Some(wanted) => projects
-                .into_iter()
-                .find(|(id, name, _)| Some(id.as_str()) == selector || name.to_lowercase() == wanted),
+            Some(wanted) => projects.into_iter().find(|(id, name, _)| {
+                Some(id.as_str()) == selector || name.to_lowercase() == wanted
+            }),
             None => {
                 let here = to_forward_slash(&self.platform.resolve(&[&real_app.working_folder]));
-                let root = here.split_once(WORKTREE_MARKER).map_or(&*here, |(root, _)| root);
+                let root = here
+                    .split_once(WORKTREE_MARKER)
+                    .map_or(&*here, |(root, _)| root);
                 (projects.into_iter()).find(|(_, _, path)| is_same_path(path, root, self.platform))
             }
         };
@@ -193,7 +196,11 @@ impl Mirroring {
     /// Copies the board, and answers what the worker copies from the index.
     fn copy(&self, project: &SourceProject, source: &Connection) -> Result<Mirrored, Stop> {
         let index = read_index(source, self.options.document_limit)?;
-        let chunk_counts: Vec<usize> = index.documents.iter().map(|document| document.chunks).collect();
+        let chunk_counts: Vec<usize> = index
+            .documents
+            .iter()
+            .map(|document| document.chunks)
+            .collect();
         let backlog = (self.options.embedding_backlog).map_or(EMBEDDING_BACKLOG_CHUNKS, whole);
         let pending = pending_chunk_counts(&chunk_counts, backlog);
         let tasks = read_tasks(source)?;
@@ -433,7 +440,9 @@ impl Board<'_> {
         let description = source.map(|source| source.description.as_str());
         let description = (description.filter(|text| !text.is_empty()))
             .unwrap_or("Mirrored from the real conversation index by the Test Harness.");
-        let done = self.done.filter(|_| source.is_some_and(|source| source.is_done));
+        let done = self
+            .done
+            .filter(|_| source.is_some_and(|source| source.is_done));
         let labels = source.map_or(&[][..], |source| &source.labels);
         let lane = done.unwrap_or(self.todo);
         let created = create_task(&self.tasks, title, description, lane, Some(labels))?;
@@ -511,7 +520,8 @@ fn copy_task_facts(
     )?;
     let pull_requests =
         pull_requests.query_map([], |row| Ok((Some(row.get(0)?), row.get(1)?, row.get(2)?)))?;
-    let pull_requests = pull_requests.collect::<rusqlite::Result<Vec<(Option<String>, Cell, Cell)>>>()?;
+    let pull_requests =
+        pull_requests.collect::<rusqlite::Result<Vec<(Option<String>, Cell, Cell)>>>()?;
 
     write_transaction(target, |target| {
         let mut write_churn = target.prepare(

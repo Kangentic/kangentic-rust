@@ -27,11 +27,16 @@ pub enum NextDrawing {
 }
 
 fn has_around(drawn: DrawnRows, in_view: DrawnRows, beyond: usize, last_row: usize) -> bool {
-    drawn.first <= in_view.first.saturating_sub(beyond) && drawn.last >= (in_view.last + beyond).min(last_row)
+    drawn.first <= in_view.first.saturating_sub(beyond)
+        && drawn.last >= (in_view.last + beyond).min(last_row)
 }
 
 #[must_use]
-pub fn next_drawing(drawn: Option<DrawnRows>, in_view: Option<DrawnRows>, last_row: usize) -> NextDrawing {
+pub fn next_drawing(
+    drawn: Option<DrawnRows>,
+    in_view: Option<DrawnRows>,
+    last_row: usize,
+) -> NextDrawing {
     let Some((drawn, in_view)) = drawn.zip(in_view) else {
         return NextDrawing::Now;
     };
@@ -102,7 +107,10 @@ mod tests {
             assert!(drawn.last <= LAST_ROW);
             let left_behind = in_view.first.saturating_sub(drawn.first);
             let left_behind = left_behind.max(drawn.last.saturating_sub(in_view.last));
-            assert!(left_behind <= LEFT_BEHIND + MANY, "{drawn:?} for {in_view:?}");
+            assert!(
+                left_behind <= LEFT_BEHIND + MANY,
+                "{drawn:?} for {in_view:?}"
+            );
         }
         count
     }
@@ -128,7 +136,10 @@ mod tests {
             first: 187,
             last: 200,
         };
-        let expected = DrawnRows { first: 42, last: 63 };
+        let expected = DrawnRows {
+            first: 42,
+            last: 63,
+        };
         assert_eq!(
             next_drawing(Some(drawn), Some(view(50)), LAST_ROW),
             NextDrawing::Now
@@ -138,13 +149,19 @@ mod tests {
 
     #[test]
     fn waits_for_the_frame_only_while_nothing_is_missing() {
-        let drawn = DrawnRows { first: 42, last: 63 };
+        let drawn = DrawnRows {
+            first: 42,
+            last: 63,
+        };
         let next = |first| next_drawing(Some(drawn), Some(view(first)), LAST_ROW);
         assert_eq!(next(46), NextDrawing::NotYet);
         assert_eq!(next(45), NextDrawing::AfterFrame);
         assert_eq!(next(43), NextDrawing::AfterFrame);
         assert_eq!(next(42), NextDrawing::Now);
         assert_eq!(next(59), NextDrawing::Now);
-        assert_eq!(next_drawing(None, Some(view(3)), LAST_ROW), NextDrawing::Now);
+        assert_eq!(
+            next_drawing(None, Some(view(3)), LAST_ROW),
+            NextDrawing::Now
+        );
     }
 }

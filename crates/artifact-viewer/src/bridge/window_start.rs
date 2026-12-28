@@ -77,7 +77,11 @@ impl WindowStart {
                 .iter()
                 .find_map(|argument| argument.as_ref().strip_prefix(prefix))
         };
-        let has = |flag: &str| command_line.iter().any(|argument| argument.as_ref() == flag);
+        let has = |flag: &str| {
+            command_line
+                .iter()
+                .any(|argument| argument.as_ref() == flag)
+        };
         let pop_out: Option<PopOutDescriptor> = after(POPOUT_ARG_PREFIX)
             .and_then(decode_text)
             .and_then(|text| serde_json::from_str(&text).ok());

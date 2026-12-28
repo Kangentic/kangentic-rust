@@ -33,7 +33,10 @@ pub fn use_design_agent_publishes() -> bool {
 }
 
 /// What the tip of a published page says: from which account, or how long ago.
-fn use_published_tip_label(published: Option<&LocalArtifactPublished>, with_version: bool) -> String {
+fn use_published_tip_label(
+    published: Option<&LocalArtifactPublished>,
+    with_version: bool,
+) -> String {
     let app = use_artifacts_app();
     let account_id = published.and_then(|published| published.account_id.clone());
     let account = use_store(&app.accounts, move |state| {
@@ -134,7 +137,8 @@ pub fn ArtifactPublishButton(
     use_effect_after_children(button, {
         let app = app.clone();
         move |(project_id, task_id, artifact_id, version)| {
-            version.map(|version| show_publish_button(&app, project_id, task_id, artifact_id, version))
+            version
+                .map(|version| show_publish_button(&app, project_id, task_id, artifact_id, version))
         }
     });
     let tag = t!("v{version}", version = state.version().to_string());

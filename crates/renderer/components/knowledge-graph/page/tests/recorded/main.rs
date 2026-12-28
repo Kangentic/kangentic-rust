@@ -17,7 +17,10 @@ mod look;
 mod markup;
 mod panels;
 #[path = "../../examples/pages/quiet_app/mod.rs"]
-#[expect(dead_code, reason = "the walks also give answers and hear what was asked")]
+#[expect(
+    dead_code,
+    reason = "the walks also give answers and hear what was asked"
+)]
 mod quiet_app;
 mod scene;
 

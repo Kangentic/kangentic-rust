@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use kangentic_pty_output::process_tag::reap::TaggedReaper;
 use kangentic_pty_output::process_tag::scan::{
-    CommitRead, KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessScan, ReaderError,
-    ScanOptions, ScanStep, ScannedProcess, ToolFailureCause,
+    CommitRead, KillStrength, LocalConnectionRead, ProcessIdentity, ProcessReader, ProcessScan,
+    ReaderError, ScanOptions, ScanStep, ScannedProcess, ToolFailureCause,
 };
 
 use super::super::TaggedProcesses;
@@ -138,7 +138,10 @@ async fn an_open_terminal_and_what_it_runs_are_never_reaped() {
 
             rig.exit(&terminal, 0).await;
             *lock(&table.processes) = processes();
-            assert_eq!(reap(&rig).await["killedPids"], json!([ROOT_PID, 4_300, 5_000]));
+            assert_eq!(
+                reap(&rig).await["killedPids"],
+                json!([ROOT_PID, 4_300, 5_000])
+            );
         }
     })
     .await;
@@ -153,7 +156,10 @@ async fn the_app_hears_when_a_reap_and_a_stop_start_and_nothing_of_a_check() {
             { "pid": 5_000, "startKey": "start-5000" }, { "pid": 5_001, "startKey": "start-5001" },
         ]);
         let checked = rig
-            .answer("checkReportedProcesses", json!({ "identities": identities }))
+            .answer(
+                "checkReportedProcesses",
+                json!({ "identities": identities }),
+            )
             .await;
         assert_eq!(checked, json!([true, false]));
         assert_eq!(table.scans.load(Ordering::Relaxed), 0);
@@ -181,7 +187,10 @@ async fn the_app_hears_why_a_reap_or_a_stop_failed() {
             assert_eq!(answer["failureCode"], "window_list");
             assert_eq!(answer["failurePass"], "first");
             assert_eq!(answer["failureCause"], "timeout");
-            assert_eq!(answer["failureReason"], "lsappinfo list did not run: timeout");
+            assert_eq!(
+                answer["failureReason"],
+                "lsappinfo list did not run: timeout"
+            );
         }
     })
     .await;

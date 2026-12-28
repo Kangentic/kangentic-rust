@@ -219,7 +219,11 @@ impl EventRows {
                 return Told::OwnWriteAtTheEnd;
             }
         }
-        if !is_scrolling && self.own_write_at.is_some_and(|at| is_same_write(offset, at)) {
+        if !is_scrolling
+            && self
+                .own_write_at
+                .is_some_and(|at| is_same_write(offset, at))
+        {
             return Told::OwnWriteAtRest;
         }
         Told::Other
@@ -236,8 +240,9 @@ impl EventRows {
         let target = self
             .target(command.index, command.align, scroller)
             .unwrap_or(command.last_target);
-        let is_cut_short =
-            self.offset > offset && !is_near(self.offset, offset) && is_near(offset, scroller.max_offset());
+        let is_cut_short = self.offset > offset
+            && !is_near(self.offset, offset)
+            && is_near(offset, scroller.max_offset());
         #[expect(clippy::float_cmp, reason = "the same sum when nothing changed since")]
         let is_unmoved = target == command.last_target;
         !is_near(offset, target) && !is_cut_short && (told != Told::OwnWriteAtRest || is_unmoved)
@@ -259,8 +264,16 @@ impl EventRows {
     }
 
     /// Scrolls to a row. The answer is whether to call [`EventRows::correct`] at the next frame.
-    pub fn scroll_to_row(&mut self, index: usize, align: Align, now: f64, scroller: &impl Scroller) -> bool {
-        let target = self.target(index, align, scroller).filter(|_| self.is_attached);
+    pub fn scroll_to_row(
+        &mut self,
+        index: usize,
+        align: Align,
+        now: f64,
+        scroller: &impl Scroller,
+    ) -> bool {
+        let target = self
+            .target(index, align, scroller)
+            .filter(|_| self.is_attached);
         let Some(target) = target else {
             return false;
         };

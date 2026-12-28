@@ -362,7 +362,9 @@ impl ToolResult {
 impl Content {
     fn into_json(self) -> Value {
         let part = match self {
-            Self::Text(text) => object([("type", Value::from("text")), ("text", Value::from(text))]),
+            Self::Text(text) => {
+                object([("type", Value::from("text")), ("text", Value::from(text))])
+            }
             Self::Image { data, mime_type } => object([
                 ("type", Value::from("image")),
                 ("data", Value::from(data)),
@@ -452,7 +454,10 @@ mod tests {
         };
         let mut tools = Tools::new("Words.");
         assert_eq!(tools.add(tool("first")), Ok(()));
-        assert_eq!(tools.add(tool("second")), Err(DuplicateTool("a".to_owned())));
+        assert_eq!(
+            tools.add(tool("second")),
+            Err(DuplicateTool("a".to_owned()))
+        );
         assert_eq!(tools.iter().count(), 1);
     }
 
@@ -478,7 +483,10 @@ mod tests {
             });
         let entry = tool.definition().to_json();
         assert_eq!(entry["description"], "After.");
-        assert_eq!(entry["inputSchema"]["properties"], Value::Object(Map::new()));
+        assert_eq!(
+            entry["inputSchema"]["properties"],
+            Value::Object(Map::new())
+        );
 
         let call = |arguments| ToolCall {
             arguments: object([arguments]),
@@ -486,7 +494,13 @@ mod tests {
         };
         let title = tool.answer(call(("title", Value::from("a")))).await;
         assert_eq!(title, Ok(ToolResult::text("a")));
-        let failure = tool.answer(call(("title", Value::from(1)))).await.unwrap_err();
-        assert!(failure.message().contains("expected a string"), "{failure:?}");
+        let failure = tool
+            .answer(call(("title", Value::from(1))))
+            .await
+            .unwrap_err();
+        assert!(
+            failure.message().contains("expected a string"),
+            "{failure:?}"
+        );
     }
 }

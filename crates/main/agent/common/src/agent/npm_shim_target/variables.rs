@@ -68,7 +68,9 @@ fn entry_ignoring_case<'environment>(
     name: &str,
 ) -> Option<(&'environment String, &'environment String)> {
     let wanted = name.to_lowercase();
-    environment.iter().find(|(key, _)| key.to_lowercase() == wanted)
+    environment
+        .iter()
+        .find(|(key, _)| key.to_lowercase() == wanted)
 }
 
 /// `expandedSetValue(value, shimFolder, lookup)`
@@ -105,7 +107,8 @@ fn expanded_set_value(
             if name.to_lowercase() == "dp0" {
                 expanded.push_str(shim_folder);
             } else {
-                expanded.push_str(&lookup(name).ok_or(BatchShimVariableShape::UnresolvedReference)?);
+                expanded
+                    .push_str(&lookup(name).ok_or(BatchShimVariableShape::UnresolvedReference)?);
             }
             rest = after;
         }
@@ -146,7 +149,9 @@ fn set_command_of(command: &str) -> Option<SetAssignment<'_>> {
             quoted_value: true,
         });
     }
-    let (name, value) = assignment.split_once('=').filter(|(name, _)| !name.is_empty())?;
+    let (name, value) = assignment
+        .split_once('=')
+        .filter(|(name, _)| !name.is_empty())?;
     Some(SetAssignment {
         name,
         value,
@@ -156,7 +161,10 @@ fn set_command_of(command: &str) -> Option<SetAssignment<'_>> {
 }
 
 /// `ownEmbeddedSetOf(text, generatorVariables)`: the name a `SET` further into a command sets.
-fn own_embedded_set_of<'text>(text: &'text str, generator_variables: &[&str]) -> Option<&'text str> {
+fn own_embedded_set_of<'text>(
+    text: &'text str,
+    generator_variables: &[&str],
+) -> Option<&'text str> {
     static EMBEDDED_BATCH_SET: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r#"\sSET\s+(?:\/[AP]\s*)?"?([^=\s"]+)="#, "gi"));
     first_own_name(&EMBEDDED_BATCH_SET, text, generator_variables)
@@ -184,14 +192,18 @@ fn refusal_of_set(
     runs_conditionally: bool,
 ) -> Option<BatchShimVariableShape> {
     static ODD_NAME: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#"[\s%!^"]"#, ""));
-    if runs_conditionally || command.depth > 0 || matches!(command.after, Separator::AndAnd | Separator::OrOr)
+    if runs_conditionally
+        || command.depth > 0
+        || matches!(command.after, Separator::AndAnd | Separator::OrOr)
     {
         return Some(BatchShimVariableShape::Conditional);
     }
     if assignment.switched {
         return Some(BatchShimVariableShape::Switch);
     }
-    if command.after == Separator::Pipe || matches!(command.before, Separator::Pipe | Separator::OrOr) {
+    if command.after == Separator::Pipe
+        || matches!(command.before, Separator::Pipe | Separator::OrOr)
+    {
         return Some(BatchShimVariableShape::Pipe);
     }
     if ODD_NAME.is_match(assignment.name) {
@@ -274,7 +286,12 @@ impl Reading<'_> {
     }
 
     /// Reads one line, of which `text` counts. The last command of the program line is the program itself.
-    fn read_line(&mut self, line: &str, text: &str, is_program_line: bool) -> Result<(), RefusedVariable> {
+    fn read_line(
+        &mut self,
+        line: &str,
+        text: &str,
+        is_program_line: bool,
+    ) -> Result<(), RefusedVariable> {
         static LABEL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^@?\s*:[^\s:]", ""));
         if COMMENT_LINE.is_match(line) {
             return Ok(());
@@ -311,7 +328,8 @@ impl Reading<'_> {
     ) -> Result<std::ops::ControlFlow<()>, RefusedVariable> {
         use std::ops::ControlFlow::{Break, Continue};
         static QUIET: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^@+\s*", ""));
-        static JUMPS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s(?:goto|exit|call\s+:)", "i"));
+        static JUMPS: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new(r"\s(?:goto|exit|call\s+:)", "i"));
         static CALLS_LABEL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^call\s+:", "i"));
         static SETS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#"^set(?:\s|\/|")"#, "i"));
 
@@ -388,8 +406,10 @@ impl Reading<'_> {
             return refused(refusal, name);
         }
         let key = name.to_lowercase();
-        let previous = entry_ignoring_case(&self.carried.environment, name).map(|(key, _)| key.clone());
-        let inherited_spelling = entry_ignoring_case(self.inherited, name).map(|(key, _)| key.clone());
+        let previous =
+            entry_ignoring_case(&self.carried.environment, name).map(|(key, _)| key.clone());
+        let inherited_spelling =
+            entry_ignoring_case(self.inherited, name).map(|(key, _)| key.clone());
         if assignment.value.is_empty() {
             if let Some(previous) = previous {
                 self.carried.environment.shift_remove(&previous);
@@ -399,7 +419,8 @@ impl Reading<'_> {
             return Ok(());
         }
         let lookup = |wanted: &str| {
-            if self.is_generator_variable(wanted) || at_line_start.unset.contains_key(&wanted.to_lowercase())
+            if self.is_generator_variable(wanted)
+                || at_line_start.unset.contains_key(&wanted.to_lowercase())
             {
                 return None;
             }
@@ -415,7 +436,9 @@ impl Reading<'_> {
             self.carried.environment.shift_remove(previous);
         }
         self.carried.unset.shift_remove(&key);
-        let spelling = inherited_spelling.or(previous).unwrap_or_else(|| name.to_owned());
+        let spelling = inherited_spelling
+            .or(previous)
+            .unwrap_or_else(|| name.to_owned());
         self.carried.environment.insert(spelling, expanded);
         Ok(())
     }
@@ -429,7 +452,11 @@ impl Reading<'_> {
             .map(String::as_str)
             .filter(|line| !COMMENT_LINE.is_match(line))
             .collect();
-        match first_own_name(&ANY_BATCH_SET, &after_start.join("\n"), self.generator_variables) {
+        match first_own_name(
+            &ANY_BATCH_SET,
+            &after_start.join("\n"),
+            self.generator_variables,
+        ) {
             Some(name) => refused(BatchShimVariableShape::Conditional, name),
             None => Ok(()),
         }

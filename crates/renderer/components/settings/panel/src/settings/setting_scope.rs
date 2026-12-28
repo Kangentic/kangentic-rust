@@ -34,7 +34,10 @@ struct UpdateSetting(Callback<SettingUpdate>);
 
 /// Gives everything inside a way to save: `SettingsPanelProvider`.
 #[component]
-pub fn SettingsPanelProvider(update_setting: Callback<SettingUpdate>, children: Element) -> Element {
+pub fn SettingsPanelProvider(
+    update_setting: Callback<SettingUpdate>,
+    children: Element,
+) -> Element {
     use_context_provider(|| UpdateSetting(update_setting));
     children
 }

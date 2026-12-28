@@ -9,7 +9,10 @@ use kangentic_ui_kit::icon::{ARROW_DOWN, ARROW_UP, FOLDER};
 
 /// How far the branch is from its base. Commits the base has already do not count as ahead.
 #[component]
-pub fn AheadBehindCounts(summary: Option<GitBranchSummaryResult>, #[props(into)] class: String) -> Element {
+pub fn AheadBehindCounts(
+    summary: Option<GitBranchSummaryResult>,
+    #[props(into)] class: String,
+) -> Element {
     let ahead = summary
         .as_ref()
         .filter(|summary| !summary.adds_nothing)

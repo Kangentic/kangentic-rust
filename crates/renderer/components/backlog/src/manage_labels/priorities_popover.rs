@@ -3,7 +3,9 @@ use indexmap::IndexMap;
 use kangentic_i18n::t;
 use kangentic_shared_types::{AppConfigBacklogPriority, Number};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::backlog::priority_labels::{display_priority_label, stored_priority_label};
+use kangentic_ui_common::backlog::priority_labels::{
+    display_priority_label, stored_priority_label,
+};
 use kangentic_ui_common::backlog::priority_meter::{MAX_PRIORITY_LEVELS, PriorityMeter};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::page::use_element_ref;
@@ -13,15 +15,16 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::sorting::array_move;
 use kangentic_ui_kit::drag::{
-    AutoScroll, Direction, DragArea, DragEvent, DragId, DragItemOptions, SortableList, use_drag_item,
+    AutoScroll, Direction, DragArea, DragEvent, DragId, DragItemOptions, SortableList,
+    use_drag_item,
 };
 use kangentic_ui_kit::icon::{GRIP_VERTICAL, PLUS};
 use kangentic_ui_kit::link::{Core, use_core};
 use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
 
 use super::parts::{
-    ColorButton, DeleteButton, GRAY, MenuButton, NameField, RenameButton, TintedPill, backlog_patch,
-    skip_delete_confirm_patch, use_renaming, use_ways_out,
+    ColorButton, DeleteButton, GRAY, MenuButton, NameField, RenameButton, TintedPill,
+    backlog_patch, skip_delete_confirm_patch, use_renaming, use_ways_out,
 };
 use super::popover_shell::PopoverShell;
 use crate::asking::{Show, ask, go_on};
@@ -172,8 +175,11 @@ impl Priorities {
             .iter()
             .filter(|item| item.priority == Number::from(level(index)))
             .count();
-        self.pending_delete
-            .show(Some(PendingDelete { index, label, count }));
+        self.pending_delete.show(Some(PendingDelete {
+            index,
+            label,
+            count,
+        }));
     }
 }
 
@@ -247,7 +253,8 @@ pub fn PrioritiesPopover(
     let rows = levels.into_iter().enumerate().rev().map(|(index, level)| {
         let AppConfigBacklogPriority { label, color } = level;
         let deleted = label.clone();
-        let (rename, recolor, delete) = (priorities.clone(), priorities.clone(), priorities.clone());
+        let (rename, recolor, delete) =
+            (priorities.clone(), priorities.clone(), priorities.clone());
         rsx! {
             PriorityRow {
                 key: "{ROW_ID}{index}",

@@ -42,7 +42,9 @@ impl ClaudeCliVersions {
     #[must_use]
     pub fn takes_safe_mode(&self, cli_path: &str) -> bool {
         let versions = locked(&self.0);
-        let version = versions.get(cli_path).filter(|version| is_plain_version(version));
+        let version = versions
+            .get(cli_path)
+            .filter(|version| is_plain_version(version));
         version.is_none_or(|version| compare_versions(version, SAFE_MODE_SINCE) != Ordering::Less)
     }
 }
@@ -62,7 +64,14 @@ mod tests {
         for old in ["2.1.138", "2.1.168", "1.0.128"] {
             assert!(!takes(Some(old)), "{old}");
         }
-        for new in ["2.1.169", "2.2.0", "10.0.0", "nightly", "2.1", "2.1.138-beta"] {
+        for new in [
+            "2.1.169",
+            "2.2.0",
+            "10.0.0",
+            "nightly",
+            "2.1",
+            "2.1.138-beta",
+        ] {
             assert!(takes(Some(new)), "{new}");
         }
         assert!(!takes(Some("2.1.138")));

@@ -61,7 +61,9 @@ impl SlashCommand {
     fn of(entry: &Entry) -> Option<Self> {
         pattern!(NAME, r"<command-name>([^<]*)<\/command-name>");
         pattern!(ARGS, r"<command-args>([\s\S]*?)<\/command-args>");
-        let message = entry.get("message").and_then(|message| message.get("content"));
+        let message = entry
+            .get("message")
+            .and_then(|message| message.get("content"));
         let texts = [text_in(entry, "content"), message.and_then(Value::as_str)];
         texts.into_iter().flatten().find_map(|text| {
             let name = js::trim(NAME.group(text, 1)?).to_owned();
@@ -81,8 +83,8 @@ impl SlashCommand {
 
 /// What Claude put into its queue of messages, because it was busy.
 fn queued_text(entry: &Entry) -> Option<&str> {
-    let is_queued =
-        text_in(entry, "type") == Some("queue-operation") && text_in(entry, "operation") == Some("enqueue");
+    let is_queued = text_in(entry, "type") == Some("queue-operation")
+        && text_in(entry, "operation") == Some("enqueue");
     text_in(entry, "content").filter(|_| is_queued)
 }
 
@@ -159,7 +161,13 @@ impl SlashCommandVerifier {
 
     /// One look at the conversation. `sent_at_ms` is when the first Enter for the command was pressed. It blocks.
     #[must_use]
-    pub fn verify(&self, path: &str, command: &str, sent_at_ms: i64, mode: InjectionVerifyMode) -> bool {
+    pub fn verify(
+        &self,
+        path: &str,
+        command: &str,
+        sent_at_ms: i64,
+        mode: InjectionVerifyMode,
+    ) -> bool {
         match mode {
             InjectionVerifyMode::None => false,
             InjectionVerifyMode::Submitted => {
@@ -169,11 +177,13 @@ impl SlashCommandVerifier {
                 })
             }
             // The conversation never shows a text that is no command in that way.
-            InjectionVerifyMode::CommandMatch => SlashCommand::parse(command).is_none_or(|command| {
-                self.scan(path, &command.written(), sent_at_ms, |entry| {
-                    SlashCommand::of(entry).is_some_and(|found| found == command)
+            InjectionVerifyMode::CommandMatch => {
+                SlashCommand::parse(command).is_none_or(|command| {
+                    self.scan(path, &command.written(), sent_at_ms, |entry| {
+                        SlashCommand::of(entry).is_some_and(|found| found == command)
+                    })
                 })
-            }),
+            }
         }
     }
 
@@ -207,13 +217,23 @@ impl SlashCommandVerifier {
     }
 
     /// Looks through the end of the conversation, the last entry first, back to when the command was sent.
-    fn scan(&self, path: &str, command: &str, sent_at_ms: i64, matches: impl Fn(&Entry) -> bool) -> bool {
+    fn scan(
+        &self,
+        path: &str,
+        command: &str,
+        sent_at_ms: i64,
+        matches: impl Fn(&Entry) -> bool,
+    ) -> bool {
         let watermark_ms = sent_at_ms - WATERMARK_TOLERANCE_MS;
         let (mut newest_ms, mut scanned) = (None, 0);
         let mut stop = "unreadable".to_owned();
         if let Some(lines) = self.tails.read_lines(&*self.machine.disk, path) {
             "exhausted".clone_into(&mut stop);
-            for entry in lines.iter().rev().filter_map(|line| crate::json_object(line)) {
+            for entry in lines
+                .iter()
+                .rev()
+                .filter_map(|line| crate::json_object(line))
+            {
                 scanned += 1;
                 let time = text_in(&entry, "timestamp");
                 let time_ms = time.and_then(|time| js::parse_date(time, &self.machine.zone));

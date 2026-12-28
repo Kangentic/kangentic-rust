@@ -129,9 +129,9 @@ fn seed_rows(fakes: &FlowStory, seeds: Vec<Seed>) -> Vec<Rc<FakeRow>> {
         .map(|seed| {
             let log = fakes.log.clone();
             let id = seed.id.clone();
-            let attachment = seed
-                .attached
-                .then(|| Box::new(move || log.push(json!(["agent.dispose", id]))) as Box<dyn FnOnce()>);
+            let attachment = seed.attached.then(|| {
+                Box::new(move || log.push(json!(["agent.dispose", id]))) as Box<dyn FnOnce()>
+            });
             let pty = seed
                 .pty
                 .map(|number| FakePty::logged(number, &fakes.log) as Rc<dyn PtyHandle>);
@@ -251,7 +251,9 @@ fn replays(fixture: &str, platform: Platform) {
             ran_for_ms: settled.ran_for_ms,
             live_session_ids: settled.live_session_ids,
         });
-        let starts = story.starts.unwrap_or_else(|| [Started::Terminal(1)].into());
+        let starts = story
+            .starts
+            .unwrap_or_else(|| [Started::Terminal(1)].into());
         *fakes.host.starts.borrow_mut() = starts
             .into_iter()
             .map(|start| match start {
@@ -392,7 +394,10 @@ fn starts_nothing_during_a_quit() {
     let outcome = during_start.start(request(&on_host()), None);
     assert!(matches!(outcome, Err(SpawnError::ShuttingDown)));
     let ended = during_start.calls_of(&ENDS);
-    assert_eq!(ended, [json!(["relay.release", ID]), json!(["pty.kill", 1])]);
+    assert_eq!(
+        ended,
+        [json!(["relay.release", ID]), json!(["pty.kill", 1])]
+    );
 }
 
 /// Lets nothing through, and notes what it was asked.
@@ -571,12 +576,17 @@ fn a_host_is_asked_for_the_transcripts_of_the_agent() {
 #[test]
 fn a_line_whose_terminal_is_gone_is_only_traced() {
     let fakes = fakes();
-    let row = fakes.start(request(&json!({ "command": "é😀" })), None).unwrap();
+    let row = fakes
+        .start(request(&json!({ "command": "é😀" })), None)
+        .unwrap();
     row.clear_pty();
     fakes.log.take();
     fakes.main.advance(100);
     // The length is counted as JavaScript does, with "clear; " and the Enter.
-    assert_eq!(fakes.log.take(), [json!(["unrecorded", "write skipped", ID, 11])]);
+    assert_eq!(
+        fakes.log.take(),
+        [json!(["unrecorded", "write skipped", ID, 11])]
+    );
 }
 
 #[test]

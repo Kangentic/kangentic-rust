@@ -68,7 +68,9 @@ fn classify_rollup(item: &GhPrListItem) -> RollupVerdict {
                 ("COMPLETED", Some(conclusion)) if is_failed_conclusion(conclusion) => {
                     return RollupVerdict::Failed;
                 }
-                ("COMPLETED", conclusion) => all_pass &= conclusion.is_some_and(is_passing_conclusion),
+                ("COMPLETED", conclusion) => {
+                    all_pass &= conclusion.is_some_and(is_passing_conclusion)
+                }
                 ("IN_PROGRESS", _) => is_running = true,
                 ("QUEUED" | "PENDING" | "WAITING" | "REQUESTED", _) => is_waiting = true,
                 _ => all_pass = false,
@@ -95,7 +97,10 @@ fn classify_rollup(item: &GhPrListItem) -> RollupVerdict {
 
 /// `isBypassClearableMergeState`
 fn is_bypass_clearable(item: &GhPrListItem) -> bool {
-    matches!(item.merge_state_status.as_deref(), Some("BLOCKED" | "BEHIND"))
+    matches!(
+        item.merge_state_status.as_deref(),
+        Some("BLOCKED" | "BEHIND")
+    )
 }
 
 /// `mapMergeStateStatus`
@@ -150,7 +155,9 @@ fn required_checks_passed(item: &GhPrListItem, required_contexts: Option<&[Strin
             _ => None,
         })
         .collect();
-    required.iter().all(|context| passing.contains(context.as_str()))
+    required
+        .iter()
+        .all(|context| passing.contains(context.as_str()))
 }
 
 /// `requiredContextMissing`: a check the rules ask for has not even started.
@@ -205,7 +212,8 @@ pub(super) fn merge_readiness(
     if state == Some("UNSTABLE") && classify_rollup(item) == RollupVerdict::Failed {
         return Some(PRMergeReadiness::Failing);
     }
-    let verdict = map_merge_state_status(state).unwrap_or_else(|| map_mergeable(item.mergeable.as_deref()));
+    let verdict =
+        map_merge_state_status(state).unwrap_or_else(|| map_mergeable(item.mergeable.as_deref()));
     if verdict == PRMergeReadiness::Ready && needs_review(item) {
         return Some(after_bypass(item, bypass));
     }

@@ -5,8 +5,8 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 pub use kangentic_activity_tracking::Timers;
 pub use kangentic_ipc_helpers::app::{
-    AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports, SessionPathContext,
-    Sessions,
+    AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports,
+    SessionPathContext, Sessions,
 };
 use kangentic_ipc_helpers::project_repos::{ProjectRepos, Repos};
 use kangentic_pty_sessions::events::Events;

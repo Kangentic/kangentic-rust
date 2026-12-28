@@ -3,13 +3,17 @@
 
 use kangentic_i18n::{Locale, set_language};
 use kangentic_shared_types::DEFAULT_PRIORITY_CONFIG;
-use kangentic_ui_common::backlog::priority_labels::{display_priority_label, stored_priority_label};
+use kangentic_ui_common::backlog::priority_labels::{
+    display_priority_label, stored_priority_label,
+};
 
 #[test]
 fn a_priority_is_shown_in_the_language_of_the_user_and_stored_in_english() {
     let typed = ["Blocker", "low", "Low ", "Priority", "Priority 3 extra", ""];
     let own = ["Priority 5", "Priority 12"];
-    let seeded = DEFAULT_PRIORITY_CONFIG.iter().map(|priority| priority.label);
+    let seeded = DEFAULT_PRIORITY_CONFIG
+        .iter()
+        .map(|priority| priority.label);
     let stored: Vec<&str> = seeded.chain(own).collect();
 
     for label in stored.iter().copied().chain(typed) {

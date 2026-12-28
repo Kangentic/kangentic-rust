@@ -76,7 +76,9 @@ impl<Event> Listeners<Event> {
             let next = {
                 let entries = self.0.by_key.borrow();
                 let mut later = entries.range((Bound::Excluded(last), Bound::Unbounded));
-                later.next().map(|(key, listener)| (*key, Rc::clone(listener)))
+                later
+                    .next()
+                    .map(|(key, listener)| (*key, Rc::clone(listener)))
             };
             let Some((key, listener)) = next else {
                 return;

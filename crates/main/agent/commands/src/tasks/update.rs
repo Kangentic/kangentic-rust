@@ -19,8 +19,8 @@ use super::description::{edits_of, updated_description};
 use super::{automations_disabled, forget_pull_request, no_change, resolve_link_state, task_named};
 use crate::app::MovedSettings;
 use crate::artifact_params::{
-    ArtifactRename, already_linked_notes, check_artifact_room, format_artifact_lines, parse_artifact_inputs,
-    parse_artifact_renames, parse_artifact_urls, unknown_artifact_urls,
+    ArtifactRename, already_linked_notes, check_artifact_room, format_artifact_lines,
+    parse_artifact_inputs, parse_artifact_renames, parse_artifact_urls, unknown_artifact_urls,
 };
 use crate::attachments::{add_attachments, attachments_of_call, requested_count};
 use crate::background::start;
@@ -35,7 +35,8 @@ use crate::params::Params;
 use crate::profiles::resolve_profile_selector;
 use crate::response::CommandResponse;
 use crate::task_edit_note::{
-    DescriptionChange, TaskEditNoteInput, build_task_edit_note, edit_note_failed_reply, edit_note_reply,
+    DescriptionChange, TaskEditNoteInput, build_task_edit_note, edit_note_failed_reply,
+    edit_note_reply,
 };
 
 /// Says of a refusal that nothing was changed.
@@ -84,26 +85,41 @@ impl ArtifactEdits {
         let remove = or_unchanged(remove)?.unwrap_or_default();
         let rename = parse_artifact_renames(params.value("renameArtifacts"), "renameArtifacts");
         let rename = or_unchanged(rename)?.unwrap_or_default();
-        Ok(Self { add, remove, rename })
+        Ok(Self {
+            add,
+            remove,
+            rename,
+        })
     }
 
     /// Declines links the task does not have, or has no room for.
     fn check(&self, task: &Task) -> Result<()> {
         check_links_known(task, "removeArtifacts", &self.remove)?;
-        let renamed: Vec<String> = self.rename.iter().map(|rename| rename.url.clone()).collect();
+        let renamed: Vec<String> = self
+            .rename
+            .iter()
+            .map(|rename| rename.url.clone())
+            .collect();
         check_links_known(task, "renameArtifacts", &renamed)?;
         if self.add.is_empty() {
             return Ok(());
         }
-        or_unchanged(check_artifact_room(&task.artifacts, &self.add, &self.remove))
+        or_unchanged(check_artifact_room(
+            &task.artifacts,
+            &self.add,
+            &self.remove,
+        ))
     }
 
     /// `None` when they leave the task's links as they are.
     fn changes_to(&self, task: &Task) -> Option<TaskArtifactChanges> {
-        let rename = self.rename.iter().map(|rename| TaskArtifactChangesRenameItem {
-            url: rename.url.clone(),
-            name: rename.name.clone(),
-        });
+        let rename = self
+            .rename
+            .iter()
+            .map(|rename| TaskArtifactChangesRenameItem {
+                url: rename.url.clone(),
+                name: rename.name.clone(),
+            });
         let changes = TaskArtifactChanges {
             add: (!self.add.is_empty()).then(|| self.add.clone()),
             source: Some(TaskArtifactSource::Agent.into()),
@@ -137,7 +153,11 @@ fn check_links_known(task: &Task, parameter: &str, urls: &[String]) -> Result<()
     if unknown.is_empty() {
         return Ok(());
     }
-    let links = if unknown.len() == 1 { "a link" } else { "links" };
+    let links = if unknown.len() == 1 {
+        "a link"
+    } else {
+        "links"
+    };
     let held = format_artifact_lines(&task.artifacts);
     let held = if held.is_empty() {
         "It has no artifacts. ".to_owned()
@@ -150,7 +170,10 @@ fn check_links_known(task: &Task, parameter: &str, urls: &[String]) -> Result<()
     ))
 }
 
-pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+pub(crate) async fn update_task(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let prepared = attachments_of_call(params.given("attachments"), context).await;
     let title = params.value("title");
     let new_description = params.value("description").map(|text| to_text(Some(text)));
@@ -181,7 +204,10 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
         task_named(&context.tasks(&database), task_id)?
     };
     if is_paused == Some(true)
-        && let Some(refusal) = context.app.workflows.hold_refusal(&task, &context.project_id)
+        && let Some(refusal) = context
+            .app
+            .workflows
+            .hold_refusal(&task, &context.project_id)
     {
         return or_unchanged(decline(refusal));
     }
@@ -219,14 +245,16 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
     update.agent = params.text("agent").map(|agent| Some(agent.to_owned()));
     update.priority = priority;
     update.labels = labels.as_ref().map(|labels| labels.names.clone());
-    update.base_branch = params.text("baseBranch").map(|branch| Some(branch.to_owned()));
+    update.base_branch = params
+        .text("baseBranch")
+        .map(|branch| Some(branch.to_owned()));
     update.use_worktree = params
         .value("useWorktree")
         .map(|value| Some(Number::from(u32::from(is_truthy(value)))));
     update.model_override = clearable(params, "model");
     update.effort_override = clearable(params, "effort");
-    update.permission_mode =
-        clearable(params, "permissionMode").map(|mode| mode.map(|mode| OrUnknown::from_text(&mode)));
+    update.permission_mode = clearable(params, "permissionMode")
+        .map(|mode| mode.map(|mode| OrUnknown::from_text(&mode)));
     update.profile_id = match clearable(params, "profile") {
         Some(Some(selector)) => Some(Some(resolve_profile_selector(context, &selector)?)),
         cleared_or_missing => cleared_or_missing,
@@ -338,7 +366,8 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
         },
     });
     let edit_note = note_edit_by_another(context, &task, &updated, description, added.added)?;
-    let run_settings_moved = updated.profile_id != task.profile_id || updated.run_mode != task.run_mode;
+    let run_settings_moved =
+        updated.profile_id != task.profile_id || updated.run_mode != task.run_mode;
     let moved = MovedSettings {
         model: updated.model_override != task.model_override || run_settings_moved,
         effort: updated.effort_override != task.effort_override || run_settings_moved,
@@ -357,7 +386,11 @@ pub(crate) async fn update_task(params: Params<'_>, context: &CommandContext) ->
     if artifacts_changed {
         changed_fields.push("artifacts");
     }
-    let mut message = format!("Updated {} for \"{}\".", changed_fields.join(", "), updated.title);
+    let mut message = format!(
+        "Updated {} for \"{}\".",
+        changed_fields.join(", "),
+        updated.title
+    );
     if settings_changed && updated.session_id.as_ref().is_some_and(|id| !id.is_empty()) {
         message += " A running session restarts if it is not already on these settings, which ends its current turn. A queued session starts with them.";
     }
@@ -411,7 +444,10 @@ fn decides_run_mode(update: &TaskUpdateInput) -> bool {
 
 /// Whether the update names the pull request that is linked, whose state is known.
 fn keeps_pull_request(task: &Task, update: &TaskUpdateInput) -> bool {
-    let same_url = update.pr_url.as_ref().is_some_and(|url| *url == task.pr_url);
+    let same_url = update
+        .pr_url
+        .as_ref()
+        .is_some_and(|url| *url == task.pr_url);
     let same_number = match update.pr_number {
         Some(Some(number)) => Some(number) == task.pr_number,
         _ => false,
@@ -422,7 +458,8 @@ fn keeps_pull_request(task: &Task, update: &TaskUpdateInput) -> bool {
 fn names_pull_request(update: &TaskUpdateInput) -> bool {
     let url = update.pr_url.as_ref().and_then(Option::as_deref);
     let number = update.pr_number.flatten();
-    url.is_some_and(|url| !trim(url).is_empty()) || number.is_some_and(|number| number.get().is_finite())
+    url.is_some_and(|url| !trim(url).is_empty())
+        || number.is_some_and(|number| number.get().is_finite())
 }
 
 fn set_plan_approval(
@@ -434,7 +471,10 @@ fn set_plan_approval(
         let label = format!("#{}", task.display_id);
         return or_unchanged(decline(refusals::not_in_workflow(&label).english()));
     };
-    let home_project_id = task.workflow_project_id.as_ref().unwrap_or(&context.project_id);
+    let home_project_id = task
+        .workflow_project_id
+        .as_ref()
+        .unwrap_or(&context.project_id);
     let on_board = TaskOnBoard {
         project_id: &context.project_id,
         task_id: &task.id,
@@ -470,7 +510,9 @@ fn note_edit_by_another(
     let told = || -> Result<Option<String>> {
         let state = context.app.agents.note_edit(updated, &note)?;
         let database = context.database()?;
-        let column = context.swimlanes(&database).get_by_id(&updated.swimlane_id)?;
+        let column = context
+            .swimlanes(&database)
+            .get_by_id(&updated.swimlane_id)?;
         let column = column.map_or_else(|| "its column".to_owned(), |column| column.name);
         Ok(edit_note_reply(state, &column))
     };

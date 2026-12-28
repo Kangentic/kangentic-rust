@@ -48,8 +48,12 @@ fn Picker(with: Value) -> Element {
     };
     let opens = says("opens");
     let goes_back = Rc::clone(&scene);
-    let existing_sources: Vec<ImportSource> = with.get("existingSources").map(read).unwrap_or_default();
-    let provider = PROVIDERS.iter().find(|provider| provider.id == "linear").unwrap();
+    let existing_sources: Vec<ImportSource> =
+        with.get("existingSources").map(read).unwrap_or_default();
+    let provider = PROVIDERS
+        .iter()
+        .find(|provider| provider.id == "linear")
+        .unwrap();
     rsx! {
         LinearTeamPicker {
             provider,

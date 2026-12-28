@@ -377,7 +377,11 @@ impl Inner {
                 });
             };
             let watcher = &self.outside.watcher;
-            watcher.watch(&folder.join(file.name()), WATCH_DEBOUNCE, Box::new(on_change))
+            watcher.watch(
+                &folder.join(file.name()),
+                WATCH_DEBOUNCE,
+                Box::new(on_change),
+            )
         };
         let mut watches = Some(Watches::from_iter(files.iter().copied().map(watch)));
         let was_read = self.turn(|turn| {
@@ -425,7 +429,9 @@ async fn turn_later<T: Send + 'static>(
     work: impl FnOnce(&mut Turn<'_>) -> T + Send + 'static,
 ) -> Option<T> {
     let inner = inner.upgrade()?;
-    tokio::task::spawn_blocking(move || inner.turn(work)).await.ok()
+    tokio::task::spawn_blocking(move || inner.turn(work))
+        .await
+        .ok()
 }
 
 impl Turn<'_> {
@@ -478,7 +484,11 @@ impl Turn<'_> {
         });
     }
 
-    fn tell_window(&mut self, project_id: &str, tell: impl FnOnce(&dyn BoardWindow, &str) + Send + 'static) {
+    fn tell_window(
+        &mut self,
+        project_id: &str,
+        tell: impl FnOnce(&dyn BoardWindow, &str) + Send + 'static,
+    ) {
         if let Some(window) = self.state.window.clone() {
             let project_id = project_id.to_owned();
             self.say(move || tell(&*window, &project_id));
@@ -530,7 +540,12 @@ impl Turn<'_> {
     }
 
     /// Answers what is to be watched from now on.
-    fn attach(&mut self, project_id: &str, project: &Path, window: Arc<dyn BoardWindow>) -> ToWatch {
+    fn attach(
+        &mut self,
+        project_id: &str,
+        project: &Path,
+        window: Arc<dyn BoardWindow>,
+    ) -> ToWatch {
         self.detach();
         // Its warnings are of a moment before another project was open.
         self.state
@@ -561,7 +576,10 @@ impl Turn<'_> {
             // The original throws here, and has then settled nothing. A project taken for one of this computer would stay
             // one for as long as it is open.
             Err(error) => {
-                tracing::error!("[BOARD_CONFIG] The projects cannot be read: {}", error.message);
+                tracing::error!(
+                    "[BOARD_CONFIG] The projects cannot be read: {}",
+                    error.message
+                );
                 false
             }
         };
@@ -609,7 +627,9 @@ impl Turn<'_> {
     fn send_warnings(&mut self, project_id: &str, warnings: Vec<String>) {
         let lines = warnings.clone();
         self.state.warnings.insert(project_id.to_owned(), warnings);
-        self.tell_window(project_id, move |window, id| window.config_warnings(id, &lines));
+        self.tell_window(project_id, move |window, id| {
+            window.config_warnings(id, &lines)
+        });
     }
 }
 
@@ -671,12 +691,15 @@ impl BoardConfigManager {
 
     /// Set what runs after every apply, such as starting the agents that a column's new limit lets run.
     pub fn set_on_config_applied(&self, listener: Arc<dyn Fn() + Send + Sync>) {
-        self.inner.turn(|turn| turn.state.on_applied = Some(listener));
+        self.inner
+            .turn(|turn| turn.state.on_applied = Some(listener));
     }
 
     /// Makes a project the open one, and watches its files. The watch begins without a wait for it.
     pub fn attach(&self, project_id: &str, project: &Path, window: Arc<dyn BoardWindow>) {
-        let to_watch = self.inner.turn(|turn| turn.attach(project_id, project, window));
+        let to_watch = self
+            .inner
+            .turn(|turn| turn.attach(project_id, project, window));
         let inner = Arc::clone(&self.inner);
         self.inner
             .outside
@@ -693,7 +716,11 @@ impl BoardConfigManager {
     ///
     /// # Errors
     /// When the database fails.
-    pub fn apply_config(&self, project_id: &str, project: &Path) -> Result<BoardApplied, RepositoryError> {
+    pub fn apply_config(
+        &self,
+        project_id: &str,
+        project: &Path,
+    ) -> Result<BoardApplied, RepositoryError> {
         self.change(Some(project), |turn| {
             turn.apply_config(project_id, project, Text::show)
         })
@@ -745,7 +772,8 @@ impl BoardConfigManager {
     pub fn reconcile(&self) -> Result<Vec<String>, RepositoryError> {
         let reconcile = |turn: &mut Turn<'_>| {
             let open = turn.active();
-            let Some((_, project)) = open.filter(|(id, project)| turn.is_active(id, project)) else {
+            let Some((_, project)) = open.filter(|(id, project)| turn.is_active(id, project))
+            else {
                 return Ok(Vec::new());
             };
             let warnings = if turn.exists(&project) {
@@ -777,13 +805,16 @@ impl BoardConfigManager {
         project_id: &str,
         project: &Path,
     ) -> Result<Vec<String>, RepositoryError> {
-        self.change(Some(project), |turn| turn.apply_file_change(project_id, project))
-            .0
+        self.change(Some(project), |turn| {
+            turn.apply_file_change(project_id, project)
+        })
+        .0
     }
 
     /// Remember a project's warnings, and show them.
     pub fn send_open_warnings(&self, project_id: &str, warnings: Vec<String>) {
-        self.inner.turn(|turn| turn.send_warnings(project_id, warnings));
+        self.inner
+            .turn(|turn| turn.send_warnings(project_id, warnings));
     }
 
     /// The warnings shown last, for a window that opened since.
@@ -831,7 +862,8 @@ impl BoardConfigManager {
 
     /// Takes the text that was read from the host while the project was being made. None is no file.
     pub fn remember_host_team_file(&self, project: &Path, content: Option<String>) {
-        self.inner.turn(|turn| turn.remember_host_file(project, content));
+        self.inner
+            .turn(|turn| turn.remember_host_file(project, content));
     }
 
     /// The open project's team file. Its keys are as the file has them.
@@ -892,7 +924,11 @@ impl BoardConfigManager {
     ///
     /// # Errors
     /// When a file cannot be read or written.
-    pub fn set_stop_script(&self, project: &Path, script: Option<&str>) -> Result<(), BoardFileError> {
+    pub fn set_stop_script(
+        &self,
+        project: &Path,
+        script: Option<&str>,
+    ) -> Result<(), BoardFileError> {
         self.set(Some(project), |turn| turn.set_stop_script(project, script))?
             .inspect_err(|error| tracing::warn!("[BOARD_CONFIG] setStopScript failed: {error}"))
     }
@@ -963,10 +999,17 @@ impl BoardConfigManager {
     ///
     /// # Errors
     /// When the file as it stands cannot be read.
-    pub fn set_shortcuts(&self, shortcuts: &[ShortcutConfig], file: BoardFile) -> Result<(), BoardFileError> {
+    pub fn set_shortcuts(
+        &self,
+        shortcuts: &[ShortcutConfig],
+        file: BoardFile,
+    ) -> Result<(), BoardFileError> {
         let set = self.set(None, |turn| turn.set_shortcuts(shortcuts, file))?;
         if let Err(error) = set {
-            tracing::warn!("[BOARD_CONFIG] setShortcuts({}) failed: {error}", file.word());
+            tracing::warn!(
+                "[BOARD_CONFIG] setShortcuts({}) failed: {error}",
+                file.word()
+            );
         }
         Ok(())
     }
@@ -986,7 +1029,9 @@ impl BoardConfigManager {
         file: BoardFile,
         project: &Path,
     ) -> Result<(), BoardFileError> {
-        self.set(Some(project), |turn| turn.set_prompts(prompts, file, project))?
+        self.set(Some(project), |turn| {
+            turn.set_prompts(prompts, file, project)
+        })?
     }
 
     /// Writes the open project's board to its files, once no change came for a moment.

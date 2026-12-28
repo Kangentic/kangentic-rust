@@ -39,7 +39,9 @@ fn repository_root_of(machine: &Machine, start: String) -> Option<String> {
         match machine.disk.link_stat(&dot_git).map(|stat| stat.kind) {
             Ok(EntryKind::Link) => return None,
             Ok(EntryKind::Directory) => return Some(directory),
-            Ok(EntryKind::File) => return root_from_git_file(machine, &directory, &dot_git).ok()?,
+            Ok(EntryKind::File) => {
+                return root_from_git_file(machine, &directory, &dot_git).ok()?;
+            }
             Ok(EntryKind::Other) => {}
             Err(error) if is_not_found(&error) => {}
             Err(_) => return None,
@@ -53,7 +55,11 @@ fn repository_root_of(machine: &Machine, start: String) -> Option<String> {
 }
 
 /// The main checkout for a linked worktree, and otherwise the folder of the `.git` file.
-fn root_from_git_file(machine: &Machine, directory: &str, dot_git: &str) -> io::Result<Option<String>> {
+fn root_from_git_file(
+    machine: &Machine,
+    directory: &str,
+    dot_git: &str,
+) -> io::Result<Option<String>> {
     let (disk, platform) = (&machine.disk, machine.platform);
     let text = disk.read_text(dot_git)?;
     let Some(pointer) = git_dir_pointer_in(&text) else {

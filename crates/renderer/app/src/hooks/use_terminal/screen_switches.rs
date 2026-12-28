@@ -78,7 +78,9 @@ impl ScreenSwitches {
                     _ => (Reading::Text, false),
                 }
             }
-            (reading, '\0'..='\u{17}' | '\u{19}' | '\u{1c}'..='\u{1f}' | '\u{7f}') => (reading, false),
+            (reading, '\0'..='\u{17}' | '\u{19}' | '\u{1c}'..='\u{1f}' | '\u{7f}') => {
+                (reading, false)
+            }
             _ => (Reading::Text, false),
         };
         self.0 = next;

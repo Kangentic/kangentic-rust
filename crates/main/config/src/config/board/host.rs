@@ -61,7 +61,12 @@ pub trait HostTeamFiles: Send + Sync {
     fn read(&self, place: &HostTeamFile) -> Later<HostTeamRead>;
 
     /// `expected` is the text that has to be there now. None is no file.
-    fn write(&self, place: &HostTeamFile, content: String, expected: Option<String>) -> Later<HostTeamWrite>;
+    fn write(
+        &self,
+        place: &HostTeamFile,
+        content: String,
+        expected: Option<String>,
+    ) -> Later<HostTeamWrite>;
 }
 
 /// Why the file on the host cannot be used at the moment.

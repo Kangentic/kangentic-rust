@@ -7,7 +7,9 @@ use kangentic_shared_types::{BoardArchivedPreview, Swimlane, Task};
 use super::Board;
 use super::archived_tasks::ARCHIVED_PREVIEW_LIMIT;
 use super::state::BoardState;
-use super::structural_sharing::{keep_if_same_json, keep_if_unchanged, share_swimlanes, share_tasks};
+use super::structural_sharing::{
+    keep_if_same_json, keep_if_unchanged, share_swimlanes, share_tasks,
+};
 use crate::flow::Running;
 use crate::rows;
 
@@ -99,7 +101,9 @@ impl Board {
         let board = self.clone();
         drop(self.start(async move {
             if let Err(error) = board.load_archived_tasks().await {
-                board.window().report_failure("board", "archived_refresh", &error);
+                board
+                    .window()
+                    .report_failure("board", "archived_refresh", &error);
             }
         }));
     }
@@ -116,7 +120,10 @@ impl Board {
                     return;
                 }
             };
-            let icons: Vec<Option<String>> = shortcuts.iter().map(|shortcut| shortcut.icon.clone()).collect();
+            let icons: Vec<Option<String>> = shortcuts
+                .iter()
+                .map(|shortcut| shortcut.icon.clone())
+                .collect();
             if let Some(icons) = window.ensure_icons(&icons) {
                 icons.await;
             }

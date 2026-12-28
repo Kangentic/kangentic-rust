@@ -1,7 +1,11 @@
 //! What the artifact screens do besides drawing. The cases are those of `artifacts-first-save.test.ts`,
 //! `artifacts-focus.test.ts`, `artifact-publish-ui.test.ts`, `open-artifact-link.test.ts` and
 //! `use-artifact-stills.test.ts` in `tests/unit/`, and what the originals do where those say nothing.
-#![expect(clippy::panic, clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 mod shared;
 
@@ -19,13 +23,17 @@ use kangentic_ui_artifacts::artifacts::publish_toasts::{
 };
 use kangentic_ui_artifacts::artifacts::use_artifact_account_names::ArtifactAccountNames;
 use kangentic_ui_artifacts::artifacts::view::artifacts_view_model::ORIGINAL;
-use kangentic_ui_artifacts::artifacts::view::open_artifact_link::{copy_artifact_link, open_artifact_link};
+use kangentic_ui_artifacts::artifacts::view::open_artifact_link::{
+    copy_artifact_link, open_artifact_link,
+};
 use kangentic_ui_artifacts::artifacts::view::open_artifacts_agent_settings::open_artifacts_agent_settings;
 use kangentic_ui_artifacts::artifacts::view::open_in_default_browser::open_in_default_browser;
 use kangentic_ui_artifacts::artifacts::view::use_artifact_picture_menu::{
     ArtifactPictureTarget, copy_artifact_picture,
 };
-use kangentic_ui_artifacts::artifacts::view::use_artifact_stills::{ArtifactStillRequest, StillQueue};
+use kangentic_ui_artifacts::artifacts::view::use_artifact_stills::{
+    ArtifactStillRequest, StillQueue,
+};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::accounts::AccountsState;
 use kangentic_ui_stores::local_artifacts::{TaskLocalArtifacts, local_artifacts_key};
@@ -49,14 +57,12 @@ fn with<T: DeserializeOwned>(mut sample: Value, more: Value) -> T {
 }
 
 fn saved(more: Value) -> kangentic_shared_types::LocalArtifactsChangedEvent {
-    let sample =
-        json!({ "projectId": "p1", "taskId": "t1", "artifactId": "a1", "version": 1, "opens": true });
+    let sample = json!({ "projectId": "p1", "taskId": "t1", "artifactId": "a1", "version": 1, "opens": true });
     with(sample, more)
 }
 
 fn closes(task_id: &str) -> kangentic_shared_types::LocalArtifactsChangedEvent {
-    let more =
-        json!({ "taskId": task_id, "artifactId": null, "version": null, "opens": "none", "closes": true });
+    let more = json!({ "taskId": task_id, "artifactId": null, "version": null, "opens": "none", "closes": true });
     saved(more)
 }
 
@@ -141,10 +147,15 @@ fn a_show_asks_for_its_version_and_moves_an_open_view() {
     let state = fake.app.sessions.get();
     let asked = state.artifacts_show_version.get("t1").unwrap();
     assert_eq!(asked.artifact_id, "a1");
-    assert_eq!(asked.version, Some(ViewerVersionRef::Number(Number::from(2))));
+    assert_eq!(
+        asked.version,
+        Some(ViewerVersionRef::Number(Number::from(2)))
+    );
     assert_eq!(view(&fake, "t1"), json!([true, "a1", null]));
 
-    fake.app.sessions.set_artifacts_selected("t1", Some("other"));
+    fake.app
+        .sessions
+        .set_artifacts_selected("t1", Some("other"));
     open_artifacts_for_agent(&fake.app, &shows());
     assert_eq!(view(&fake, "t1"), json!([true, "a1", null]));
 }
@@ -158,10 +169,15 @@ fn a_terminal_that_has_the_keyboard_keeps_it_in_the_views_bar() {
         "accountId": null,
     });
     let session = serde_json::from_value::<kangentic_shared_types::Session>(session).unwrap();
-    kangentic_ui_stores_board::sessions::SessionWindow::upsert_session(&*fake.window, &Shared::new(session));
+    kangentic_ui_stores_board::sessions::SessionWindow::upsert_session(
+        &*fake.window,
+        &Shared::new(session),
+    );
     let mut config = kangentic_shared_types::AppConfig::clone(&fake.app.configs.get().config);
     config.artifacts = None;
-    fake.app.configs.set(|state| state.config = Shared::new(config));
+    fake.app
+        .configs
+        .set(|state| state.config = Shared::new(config));
 
     // No key was ever pressed there, so there is no pause to wait for.
     fake.typing.type_in("t1", TypingField::Terminal);
@@ -195,7 +211,9 @@ fn a_first_save_moves_only_a_view_on_its_overview_and_after_the_list() {
 
     let fake = queue.app();
     open(&fake);
-    fake.app.sessions.set_artifacts_selected("t1", Some("other"));
+    fake.app
+        .sessions
+        .set_artifacts_selected("t1", Some("other"));
     open_artifacts_for_agent(&fake.app, &saved(json!({})));
     queue.run();
     assert_eq!(view(&fake, "t1"), json!([true, "other", null]));
@@ -233,15 +251,23 @@ fn a_move_between_agent_columns_closes_the_view_for_good() {
     assert_eq!(view(&fake, "t1"), json!([true, "a1", null]));
 
     // An open view closes at once, and a close lists nothing again.
-    fake.app
-        .local_artifacts
-        .set(|state| put(&mut state.by_key, &local_artifacts_key("p1", "t1"), listed(None)));
+    fake.app.local_artifacts.set(|state| {
+        put(
+            &mut state.by_key,
+            &local_artifacts_key("p1", "t1"),
+            listed(None),
+        )
+    });
     fake.asked();
     handle_artifacts_changed(&fake.app, &closes("t1"));
     assert_eq!(view(&fake, "t1")[0], false);
     assert_eq!(fake.asked(), Vec::<Value>::new());
     handle_artifacts_changed(&fake.app, &saved(json!({ "opens": "none" })));
-    assert_eq!(fake.asked().len(), 2, "the list and what is being published");
+    assert_eq!(
+        fake.asked().len(),
+        2,
+        "the list and what is being published"
+    );
 }
 
 fn listed(artifacts: Option<Vec<LocalArtifact>>) -> Shared<TaskLocalArtifacts> {
@@ -279,7 +305,11 @@ fn ended(more: Value) -> kangentic_shared_types::ArtifactPublishEndedEvent {
 
 type Did = Rc<RefCell<Vec<String>>>;
 
-fn toast(more: Value, button_on_screen: bool, project_name: Option<&str>) -> (Option<NewToast>, Did) {
+fn toast(
+    more: Value,
+    button_on_screen: bool,
+    project_name: Option<&str>,
+) -> (Option<NewToast>, Did) {
     let did = Did::default();
     let (opens, retries) = (did.clone(), did.clone());
     let options = PublishEndedToastOptions {
@@ -287,7 +317,10 @@ fn toast(more: Value, button_on_screen: bool, project_name: Option<&str>) -> (Op
         open_page: move |url: &str| opens.borrow_mut().push(url.to_owned()),
         retry: move || retries.borrow_mut().push("retry".to_owned()),
     };
-    (publish_ended_toast(&ended(more), button_on_screen, options), did)
+    (
+        publish_ended_toast(&ended(more), button_on_screen, options),
+        did,
+    )
 }
 
 #[test]
@@ -303,7 +336,10 @@ fn a_page_that_landed_out_of_sight_has_a_toast_that_opens_it() {
     assert_eq!(*did.borrow(), [PAGE]);
 
     let (shown, _) = toast(json!({}), false, Some("Storefront"));
-    assert_eq!(shown.unwrap().message, "\"Redesign the checkout\" in Storefront");
+    assert_eq!(
+        shown.unwrap().message,
+        "\"Redesign the checkout\" in Storefront"
+    );
     let without_task = |project_name| {
         let (shown, _) = toast(json!({ "taskTitle": null }), false, project_name);
         shown.unwrap().message
@@ -330,7 +366,8 @@ fn a_publish_that_failed_always_has_a_toast_with_the_reason_and_retry() {
     );
     assert_eq!(json!(shown.variant), "error");
     let ToastStay::Persistent {
-        action: Some(action), ..
+        action: Some(action),
+        ..
     } = shown.stay
     else {
         panic!("it stays, and has a button");
@@ -339,7 +376,8 @@ fn a_publish_that_failed_always_has_a_toast_with_the_reason_and_retry() {
     assert_eq!(*did.borrow(), ["retry"]);
 
     let reason_of = |failure: Value| {
-        let failed = json!({ "outcome": "failed", "url": "none", "taskTitle": null, "failure": failure });
+        let failed =
+            json!({ "outcome": "failed", "url": "none", "taskTitle": null, "failure": failure });
         toast(failed, false, None).0.unwrap().message
     };
     assert_eq!(
@@ -376,12 +414,18 @@ fn a_page_of_the_open_project_names_no_project_and_opens_outside() {
 fn a_publish_that_cannot_be_asked_again_says_why() {
     let queue = Queue::default();
     let fake = queue.app();
-    let projects = [project("p1", "Storefront", "/p1"), project("p2", "Docs", "/p2")];
+    let projects = [
+        project("p1", "Storefront", "/p1"),
+        project("p2", "Docs", "/p2"),
+    ];
     fake.app.projects.set(|state| {
         state.current_project = Some(projects[1].clone());
         state.projects = projects.to_vec().into();
     });
-    toast_publish_ended(&fake.app, &ended(json!({ "outcome": "failed", "url": "none" })));
+    toast_publish_ended(
+        &fake.app,
+        &ended(json!({ "outcome": "failed", "url": "none" })),
+    );
     let toasts = fake.app.toasts.get();
     assert_eq!(
         toasts.toasts[0].message,
@@ -412,7 +456,15 @@ fn the_core_hears_of_the_first_button_of_a_version_and_of_the_last_one_gone() {
     let fake = queue.app();
     fake.window
         .answer("localArtifacts.showPublishButtons", Value::Null);
-    let show = || show_publish_button(&fake.app, "project-1", "task-1", "artifact-1", Number::from(4));
+    let show = || {
+        show_publish_button(
+            &fake.app,
+            "project-1",
+            "task-1",
+            "artifact-1",
+            Number::from(4),
+        )
+    };
     let reported = || {
         queue.run();
         fake.asked()
@@ -430,7 +482,10 @@ fn the_core_hears_of_the_first_button_of_a_version_and_of_the_last_one_gone() {
     drop(first);
     assert_eq!(reported(), Vec::<Value>::new());
     drop(second);
-    assert_eq!(reported(), [json!(["localArtifacts.showPublishButtons", [[]]])]);
+    assert_eq!(
+        reported(),
+        [json!(["localArtifacts.showPublishButtons", [[]]])]
+    );
 
     // One report for all that changes in a moment.
     drop(show());
@@ -446,7 +501,8 @@ fn a_link_that_cannot_be_copied_is_said_in_a_toast_once_its_view_is_gone() {
     let link = "https://example.test/pricing";
     let toast = json!(["error", NO_ADDRESS[0], null, NO_ADDRESS[1]]);
     let fake = queue.app();
-    fake.window.fail("localArtifacts.snapshotOriginal", NO_ADDRESS[1]);
+    fake.window
+        .fail("localArtifacts.snapshotOriginal", NO_ADDRESS[1]);
     fake.app
         .sessions
         .set(|state| state.set_artifacts_link("t1", Some(link)));
@@ -463,7 +519,8 @@ fn a_link_that_cannot_be_copied_is_said_in_a_toast_once_its_view_is_gone() {
             .set(|state| put(&mut state.by_key, &key, task));
     };
     let fake = queue.app();
-    fake.window.fail("localArtifacts.snapshotOriginal", NO_ADDRESS[1]);
+    fake.window
+        .fail("localArtifacts.snapshotOriginal", NO_ADDRESS[1]);
     show_view(&fake);
     open_artifact_link(&fake.app, "p1", "t1", link);
     assert_eq!(view(&fake, "t1")[2], link);
@@ -513,7 +570,9 @@ fn eight_pictures_are_drawn_at_once() {
     let started = || -> Vec<String> {
         queue.run();
         let asked = fake.asked().into_iter();
-        asked.map(|ask| ask[1][1].as_str().unwrap().to_owned()).collect()
+        asked
+            .map(|ask| ask[1][1].as_str().unwrap().to_owned())
+            .collect()
     };
     let stills = StillQueue::default();
     stills.ask(&fake.app, "p1", &requests(0..10, "old"));
@@ -563,8 +622,7 @@ fn a_version_opens_in_the_default_browser_at_its_own_address() {
     );
     fake.window.answer("shell.openExternal", Value::Null);
     let saved_at = "2026-12-01T10:20:30.456Z";
-    let version =
-        json!({ "number": 2, "savedAt": saved_at, "files": 1, "bytes": 10, "prompt": [], "title": null });
+    let version = json!({ "number": 2, "savedAt": saved_at, "files": 1, "bytes": 10, "prompt": [], "title": null });
     let page = artifact("a1", &json!({ "versions": [version], "nextVersion": 3 }));
     let opened = |version| {
         fake.asked();
@@ -575,14 +633,17 @@ fn a_version_opens_in_the_default_browser_at_its_own_address() {
         queue.run();
         fake.asked()
     };
-    let revision = kangentic_shared_content::artifacts::local_artifacts::version_revision(saved_at).unwrap();
+    let revision =
+        kangentic_shared_content::artifacts::local_artifacts::version_revision(saved_at).unwrap();
     assert_eq!(
         opened(None),
         [
             json!(["localArtifacts.urls", ["t1", "a1", "p1"]]),
             json!([
                 "shell.openExternal",
-                [format!("http://127.0.0.1:4100/view/?a=to%2Fken&v=2&r={revision}")]
+                [format!(
+                    "http://127.0.0.1:4100/view/?a=to%2Fken&v=2&r={revision}"
+                )]
             ]),
         ]
     );
@@ -641,9 +702,11 @@ fn a_toast_says_how_the_copy_of_a_picture_ended() {
         drop(copy_artifact_picture(&fake.app, "p1", "t1", target));
         queue.run();
     };
-    fake.window.answer("localArtifacts.copyPicture", json!(true));
+    fake.window
+        .answer("localArtifacts.copyPicture", json!(true));
     copy(None);
-    fake.window.answer("localArtifacts.copyPicture", json!(false));
+    fake.window
+        .answer("localArtifacts.copyPicture", json!(false));
     copy(serde_json::from_value(json!({ "x": 1, "y": 2, "width": 3, "height": 4 })).unwrap());
     fake.window
         .fail("localArtifacts.copyPicture", "the clipboard is busy");
@@ -694,7 +757,10 @@ fn a_changed_design_guide_is_read_again_and_said() {
     let event = json!({ "summary": "Buttons are 32 px high." });
     receive_design_guide_changed(&fake.app, serde_json::from_value(event).unwrap());
     queue.run();
-    assert!(fake.asked().contains(&json!(["report", ["settings", "load"]])));
+    assert!(
+        fake.asked()
+            .contains(&json!(["report", ["settings", "load"]]))
+    );
     assert_eq!(
         fake.shown_toasts(),
         [json!([
@@ -719,7 +785,11 @@ fn accounts_are_named_only_for_links_of_two_of_them() {
         serde_json::from_value(row).unwrap()
     };
     let accounts = AccountsState {
-        removed_names: Shared::new([("one".to_owned(), "Work".to_owned())].into_iter().collect()),
+        removed_names: Shared::new(
+            [("one".to_owned(), "Work".to_owned())]
+                .into_iter()
+                .collect(),
+        ),
         ..AccountsState::default()
     };
     assert_eq!(

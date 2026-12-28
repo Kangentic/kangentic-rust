@@ -11,7 +11,9 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::overlay_phase::{OverlayVariant, use_overlay_phase};
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_browser_mouse_navigation::{MouseNavigation, use_browser_mouse_navigation};
+use kangentic_ui_hooks::use_browser_mouse_navigation::{
+    MouseNavigation, use_browser_mouse_navigation,
+};
 use kangentic_ui_hooks::use_dictation::{DictationPage, DictationPlace, use_dictation};
 use kangentic_ui_hooks::use_dictation_chip_position::use_dictation_chip_position;
 use kangentic_ui_kit::Icon;
@@ -116,7 +118,10 @@ impl Shown {
             state.status,
             DictationStatus::Recording | DictationStatus::Finalizing
         );
-        let progress = state.model_progress.as_ref().filter(|_| is_downloading(state));
+        let progress = state
+            .model_progress
+            .as_ref()
+            .filter(|_| is_downloading(state));
         Self {
             status: state.status,
             has_no_target: state.target_kind.is_none() && has_text_to_come,
@@ -147,7 +152,10 @@ fn texts(state: &Shown) -> (String, Option<String>) {
             _ => t!("Still sending the last one"),
         }
     } else if let Some(percent) = state.download {
-        t!("Preparing model... {downloadPercent}%", downloadPercent = percent)
+        t!(
+            "Preparing model... {downloadPercent}%",
+            downloadPercent = percent
+        )
     } else if state.has_no_target {
         match state.refusal {
             Some(DictationRefusal::Password) => t!("Dictation is off in password fields"),

@@ -47,10 +47,15 @@ pub fn keep_moving() {
 /// is no card, Mesa works that out on the processor, and 8 busy terminals dropped 43% of the frames.
 pub fn has_graphics_card(devices: &Path) -> bool {
     let opens = |device: &Path| File::options().read(true).write(true).open(device).is_ok();
-    let cards = fs::read_dir(devices.join("dri")).into_iter().flatten().flatten();
+    let cards = fs::read_dir(devices.join("dri"))
+        .into_iter()
+        .flatten()
+        .flatten();
     let mut cards = cards.filter(|card| card.file_name().to_string_lossy().starts_with("renderD"));
     // The driver of NVIDIA can be there without the first kind, and the Linux of WSL has only the last.
-    cards.any(|card| opens(&card.path())) || opens(&devices.join("nvidiactl")) || opens(&devices.join("dxg"))
+    cards.any(|card| opens(&card.path()))
+        || opens(&devices.join("nvidiactl"))
+        || opens(&devices.join("dxg"))
 }
 
 /// WebKit reads it once, before its first page. Any value but `0` counts, and this one says that it came from here.
@@ -118,9 +123,11 @@ pub fn drag_window(window: &WebviewWindow) -> tauri::Result<()> {
         let (Some(press), Some(own)) = (PRESS.take(), page.window()) else {
             return;
         };
-        let is_down = press
-            .device()
-            .is_some_and(|mouse| own.device_position(&mouse).3.contains(ModifierType::BUTTON1_MASK));
+        let is_down = press.device().is_some_and(|mouse| {
+            own.device_position(&mouse)
+                .3
+                .contains(ModifierType::BUTTON1_MASK)
+        });
         if !is_down {
             return;
         }
@@ -130,7 +137,10 @@ pub fn drag_window(window: &WebviewWindow) -> tauri::Result<()> {
         release.as_mut().type_ = gtk::gdk::ffi::GDK_BUTTON_RELEASE;
         release.as_mut().state |= gtk::gdk::ffi::GDK_BUTTON1_MASK;
         page.event(&release);
-        #[expect(clippy::cast_possible_truncation, reason = "a screen has far fewer pixels")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a screen has far fewer pixels"
+        )]
         let (x, y) = (press.root().0.round() as i32, press.root().1.round() as i32);
         own.toplevel().begin_move_drag(1, x, y, press.time());
     })
@@ -145,7 +155,11 @@ pub async fn font_families(window: &WebviewWindow) -> Result<Vec<String>, Error>
     window.with_webview(move |webview| {
         let families = webview.inner().pango_context().list_families();
         let names = families.iter().map(|family| family.name().to_string());
-        let is_font = |name: &String| !STAND_INS.iter().any(|other| other.eq_ignore_ascii_case(name));
+        let is_font = |name: &String| {
+            !STAND_INS
+                .iter()
+                .any(|other| other.eq_ignore_ascii_case(name))
+        };
         // Nobody waits any more when the window is gone.
         let _ = tell.send(names.filter(is_font).collect());
     })?;

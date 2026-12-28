@@ -5,6 +5,6 @@ mod owners;
 
 pub use left_open::is_task_left_open_in_background;
 pub use owners::{
-    DetailOwnerRegistry, DisplacedDetail, OwnedDetail, OwnerSnapshot, OwnershipAction, OwnershipEvent,
-    RegistrySnapshot, SyncOwnedResult,
+    DetailOwnerRegistry, DisplacedDetail, OwnedDetail, OwnerSnapshot, OwnershipAction,
+    OwnershipEvent, RegistrySnapshot, SyncOwnedResult,
 };

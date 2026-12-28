@@ -39,9 +39,9 @@ use kangentic_ui_settings_tabs::index_sources::{SourceRequirementInput, source_r
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_task_detail::elsewhere::{
     AdvancedOverrides, ArtifactsField, BranchName, CompletedConversation, DesignerState, Elsewhere,
-    FileStatusLook, OpenWindow, PromptsFlyout, PromptsPopover, SourceRequirementsInput, SubtitleBranchPicker,
-    TaskBranchRow, TaskBrowserPane, TaskChangesPanel, TaskOverrides, TaskShellPane, TaskSplitResize,
-    TaskTerminal, ToggleSwitch, ToolBreakdown,
+    FileStatusLook, OpenWindow, PromptsFlyout, PromptsPopover, SourceRequirementsInput,
+    SubtitleBranchPicker, TaskBranchRow, TaskBrowserPane, TaskChangesPanel, TaskOverrides,
+    TaskShellPane, TaskSplitResize, TaskTerminal, ToggleSwitch, ToolBreakdown,
 };
 use kangentic_ui_terminal::context_bar::ContextBar;
 use kangentic_ui_terminal::pre_spawn_context_bar::PreSpawnContextBar;
@@ -419,28 +419,31 @@ impl Elsewhere for Links {
     }
 
     fn task_branch_row(&self, row: TaskBranchRow) -> Element {
-        let rest = move |typed: Option<(String, Callback<String>)>, fixed, placeholder, error, hint| {
-            let (name, onname) = typed.unzip();
-            rsx! {
-                task_branch_row::TaskBranchRow {
-                    custom_branch_name: name.unwrap_or_default(),
-                    set_custom_branch_name: onname,
-                    fixed_branch_name: fixed,
-                    branch_placeholder: placeholder,
-                    branch_name_error: error,
-                    branch_hint: hint,
-                    base_branch: row.base_branch,
-                    set_base_branch: row.onbasebranch,
-                    default_base_branch: row.default_base_branch,
-                    effective_worktree: row.effective_worktree,
-                    set_use_worktree: row.onuseworktree,
-                    show_worktree: row.show_worktree,
-                    worktree_blocker: row.worktree_blocker,
+        let rest =
+            move |typed: Option<(String, Callback<String>)>, fixed, placeholder, error, hint| {
+                let (name, onname) = typed.unzip();
+                rsx! {
+                    task_branch_row::TaskBranchRow {
+                        custom_branch_name: name.unwrap_or_default(),
+                        set_custom_branch_name: onname,
+                        fixed_branch_name: fixed,
+                        branch_placeholder: placeholder,
+                        branch_name_error: error,
+                        branch_hint: hint,
+                        base_branch: row.base_branch,
+                        set_base_branch: row.onbasebranch,
+                        default_base_branch: row.default_base_branch,
+                        effective_worktree: row.effective_worktree,
+                        set_use_worktree: row.onuseworktree,
+                        show_worktree: row.show_worktree,
+                        worktree_blocker: row.worktree_blocker,
+                    }
                 }
-            }
-        };
+            };
         match row.name {
-            BranchName::Fixed(name) => rest(None, name, None::<String>, None::<String>, None::<Element>),
+            BranchName::Fixed(name) => {
+                rest(None, name, None::<String>, None::<String>, None::<Element>)
+            }
             BranchName::Typed {
                 name,
                 onchange,

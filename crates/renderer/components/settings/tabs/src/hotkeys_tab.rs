@@ -7,8 +7,8 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_artifact_viewer::bridge::messages::keybindings::ProbeGlobal;
 use kangentic_i18n::t;
 use kangentic_shared_content::keybindings::registry::{
-    ConflictSeverity, DetectConflictsOptions, KEYBINDINGS, KeyConflict, KeyGroup, KeybindingDefinition,
-    detect_conflicts, effective_combo,
+    ConflictSeverity, DetectConflictsOptions, KEYBINDINGS, KeyConflict, KeyGroup,
+    KeybindingDefinition, detect_conflicts, effective_combo,
 };
 use kangentic_shared_types::{AppConfig, KeybindingsProbeGlobalResultValue};
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
@@ -44,7 +44,11 @@ fn group_card(group: KeyGroup) -> (String, String, IconData) {
             t!("Push-to-talk and the other dictation keys."),
             MIC,
         ),
-        KeyGroup::TaskDetail => (t!("Task detail"), t!("Keys for an open task window."), PANEL_TOP),
+        KeyGroup::TaskDetail => (
+            t!("Task detail"),
+            t!("Keys for an open task window."),
+            PANEL_TOP,
+        ),
         KeyGroup::GitChanges => (
             t!("Git changes"),
             t!("Keys for the Changes panel and its diff."),
@@ -61,13 +65,19 @@ fn group_card(group: KeyGroup) -> (String, String, IconData) {
             t!("Copy, paste, interrupt and open links in a terminal."),
             SQUARE_TERMINAL,
         ),
-        KeyGroup::Developer => (t!("Developer"), t!("Debug tools in development builds."), BUG),
+        KeyGroup::Developer => (
+            t!("Developer"),
+            t!("Debug tools in development builds."),
+            BUG,
+        ),
     }
 }
 
 /// The hotkeys in a conflict of this kind.
 fn ids_with(conflicts: &[KeyConflict], severity: ConflictSeverity) -> HashSet<&'static str> {
-    let conflicts = conflicts.iter().filter(|conflict| conflict.severity == severity);
+    let conflicts = conflicts
+        .iter()
+        .filter(|conflict| conflict.severity == severity);
     conflicts
         .flat_map(|conflict| conflict.ids.iter().copied())
         .collect()
@@ -137,7 +147,8 @@ pub fn HotkeysTab(global_config: Shared<AppConfig>) -> Element {
     let row = |definition: &'static KeybindingDefinition| {
         let effective = effective_combo(definition.id, Some(&overrides));
         let taken = definition.rebindable
-            && probe_status.read().get(effective) == Some(&KeybindingsProbeGlobalResultValue::Taken);
+            && probe_status.read().get(effective)
+                == Some(&KeybindingsProbeGlobalResultValue::Taken);
         let (with_combo, without) = (overrides.clone(), overrides.clone());
         rsx! {
             HotkeyRow {

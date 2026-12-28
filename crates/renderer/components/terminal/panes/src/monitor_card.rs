@@ -460,7 +460,8 @@ fn MonitorFullCard(
             .copied()
             .filter(|_| !slot.is_empty())
     });
-    let is_compact = settings.density.known() == Some(kangentic_shared_types::AppConfigCardDensity::Compact);
+    let is_compact =
+        settings.density.known() == Some(kangentic_shared_types::AppConfigCardDensity::Compact);
     let lines = excerpt_lines_for(&settings.density);
     let trail = message_trail.filter(|trail| !trail.is_empty());
     let slot = monitor_slot_kind(&row, settings.trail_mode.is_some(), trail.is_some());

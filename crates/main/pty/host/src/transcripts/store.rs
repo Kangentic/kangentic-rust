@@ -150,7 +150,11 @@ impl TranscriptStore {
 
 impl State {
     fn settle_drains(&mut self) {
-        if self.projects.values().all(|project| project.queue.is_empty()) {
+        if self
+            .projects
+            .values()
+            .all(|project| project.queue.is_empty())
+        {
             for waiter in self.drain_waiters.drain(..) {
                 // Whoever asked may have gone at the end of its wait.
                 let _ = waiter.send(());
@@ -231,7 +235,8 @@ impl Shared {
                         // A project that was deleted has no file, and that is no failure.
                         let file = project_database_path(&self.options.guard, project_id);
                         if file.is_ok_and(|file| file.exists()) {
-                            errors.report(HandledErrorCode::TranscriptOpen, &sqlite_error(&failure));
+                            errors
+                                .report(HandledErrorCode::TranscriptOpen, &sqlite_error(&failure));
                         }
                         project.queue.clear();
                         project.queued_units = 0;
@@ -274,7 +279,9 @@ impl Shared {
         let elapsed_ms = self.options.clock.elapsed_ms() - started_at;
         if elapsed_ms >= SLOW_OPEN_MS {
             let elapsed_ms = js::round(elapsed_ms);
-            tracing::warn!("[pty-host] opening a project database for its transcripts took {elapsed_ms} ms");
+            tracing::warn!(
+                "[pty-host] opening a project database for its transcripts took {elapsed_ms} ms"
+            );
         }
         opened
     }
@@ -288,10 +295,15 @@ impl Shared {
         connection.busy_timeout(BUSY_TIMEOUT)?;
         // The app copies the log into the file. That can take long, and would hold up this thread.
         connection.pragma_update_and_check(None, "wal_autocheckpoint", 0, |_| Ok(()))?;
-        connection
-            .pragma_update_and_check(None, "journal_size_limit", JOURNAL_SIZE_LIMIT_BYTES, |_| Ok(()))?;
+        connection.pragma_update_and_check(
+            None,
+            "journal_size_limit",
+            JOURNAL_SIZE_LIMIT_BYTES,
+            |_| Ok(()),
+        )?;
         // The first read of the file, which is what meets a lock or a file that is no database.
-        let journal: String = connection.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
+        let journal: String =
+            connection.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
         if journal == "wal" {
             // better-sqlite3 is built with this. rusqlite is not.
             connection.pragma_update(None, "synchronous", "NORMAL")?;
@@ -457,7 +469,10 @@ pub(super) mod tests {
             let firsts: Vec<_> = written.iter().map(|chunk| &chunk[..1]).collect();
             assert_eq!(firsts, ["3", "4", "5"]);
             let busy = Some("SQLITE_BUSY".to_owned());
-            assert_eq!(folder.reported(), [(HandledErrorCode::TranscriptFlush, busy)]);
+            assert_eq!(
+                folder.reported(),
+                [(HandledErrorCode::TranscriptFlush, busy)]
+            );
         })
         .await;
     }
@@ -472,9 +487,16 @@ pub(super) mod tests {
                 .unwrap();
             let store = folder.store();
             append(&store, "one");
-            assert!(store.0.state.borrow().projects["project-a"].queue.is_empty());
+            assert!(
+                store.0.state.borrow().projects["project-a"]
+                    .queue
+                    .is_empty()
+            );
             let missing = Some("SQLITE_ERROR".to_owned());
-            assert_eq!(folder.reported(), [(HandledErrorCode::TranscriptFlush, missing)]);
+            assert_eq!(
+                folder.reported(),
+                [(HandledErrorCode::TranscriptFlush, missing)]
+            );
             drained(&store).await;
         })
         .await;

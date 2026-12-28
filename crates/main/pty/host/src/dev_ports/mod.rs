@@ -117,7 +117,10 @@ pub fn get_dev_port_for_task(ledger: &(impl DevPortLedger + ?Sized), task_id: &s
 #[must_use]
 pub fn get_dev_ports_for_task(ledger: &(impl DevPortLedger + ?Sized), task_id: &str) -> Vec<u16> {
     let leases = ledger.list_for_task(task_id);
-    leases.iter().filter_map(|lease| as_port(lease.port)).collect()
+    leases
+        .iter()
+        .filter_map(|lease| as_port(lease.port))
+        .collect()
 }
 
 /// Gives up every port of a task.
@@ -145,7 +148,9 @@ pub async fn reserve_dev_ports(
     while next <= end && reserved.len() < wanted {
         let port = as_port(Number::new(next)).ok_or(BadPort(Number::new(next)))?;
         next += 1.0;
-        let taken_there = request.taken_on_host.is_some_and(|taken| taken.contains(&port));
+        let taken_there = request
+            .taken_on_host
+            .is_some_and(|taken| taken.contains(&port));
         if ledger.get_by_port(port).is_some() || taken_there || !probe.is_free(port).await {
             continue;
         }

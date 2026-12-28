@@ -59,7 +59,8 @@ fn rich_output(data: &Map<String, Value>) -> String {
     for kind in IMAGE_TYPES {
         let mut encoded = joined_source(data.get(kind));
         encoded.retain(|character| !is_space(character));
-        let is_base64 = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'=');
+        let is_base64 =
+            |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'=');
         if !encoded.is_empty() && encoded.bytes().all(is_base64) {
             return picture(kind, &encoded);
         }
@@ -72,7 +73,10 @@ fn rich_output(data: &Map<String, Value>) -> String {
         return format!(r#"<div class="out-html">{html}</div>"#);
     }
     if let Some(markdown) = text("text/markdown") {
-        return format!(r#"<div class="out-html">{}</div>"#, markdown_html(&markdown));
+        return format!(
+            r#"<div class="out-html">{}</div>"#,
+            markdown_html(&markdown)
+        );
     }
     text("text/plain").map_or_else(String::new, |plain| {
         format!(r#"<pre class="out">{}</pre>"#, escape_html(&plain))
@@ -90,7 +94,11 @@ fn output(output: &Map<String, Value>) -> String {
                 .get("traceback")
                 .map_or_else(String::new, |lines| texts(lines, "\n"));
             if text.is_empty() {
-                text = format!("{}: {}", shown(output.get("ename")), shown(output.get("evalue")));
+                text = format!(
+                    "{}: {}",
+                    shown(output.get("ename")),
+                    shown(output.get("evalue"))
+                );
             }
             let text = ANSI_SEQUENCE.replace_all(&text, "");
             format!(r#"<pre class="out err">{}</pre>"#, escape_html(&text))
@@ -107,7 +115,10 @@ fn cell(cell: &Map<String, Value>, language: &str) -> String {
     let source = joined_source(cell.get("source"));
     match cell.get("cell_type").and_then(Value::as_str) {
         Some("markdown") => {
-            format!(r#"<section class="cell md">{}</section>"#, markdown_html(&source))
+            format!(
+                r#"<section class="cell md">{}</section>"#,
+                markdown_html(&source)
+            )
         }
         Some("code") => {
             let count = cell

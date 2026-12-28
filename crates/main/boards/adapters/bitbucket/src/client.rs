@@ -88,7 +88,11 @@ impl BitbucketClient {
     /// # Errors
     ///
     /// When Bitbucket refuses or does not answer.
-    pub async fn request(&self, path: &str, query: &[(&str, String)]) -> Result<SiteAnswer, BoardError> {
+    pub async fn request(
+        &self,
+        path: &str,
+        query: &[(&str, String)],
+    ) -> Result<SiteAnswer, BoardError> {
         self.site.get(&self.url(path, query)?).await
     }
 
@@ -159,9 +163,10 @@ impl BitbucketClient {
                 let mut page = self.site.get(&url).await?.data;
                 items.extend(self.values(&mut page)?);
                 next = match page["next"].as_str() {
-                    Some(next) => {
-                        Some(Url::parse(next).map_err(|_| BoardError::unexpected_shape("Invalid URL"))?)
-                    }
+                    Some(next) => Some(
+                        Url::parse(next)
+                            .map_err(|_| BoardError::unexpected_shape("Invalid URL"))?,
+                    ),
                     None => None,
                 };
                 // The sign-in goes nowhere else.

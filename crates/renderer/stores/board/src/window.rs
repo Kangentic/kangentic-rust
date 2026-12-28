@@ -3,7 +3,9 @@
 //! Whoever starts the app gives one type that does all of it, with no decision in it. A test gives a fake.
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use serde::Serialize;
 
 /// What the main process answers. The message leaves when the function is called, not when somebody awaits

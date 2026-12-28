@@ -26,8 +26,9 @@ use crate::label_and_priority::{
 };
 use crate::running_work_guard::{RunningWorkTeardown, running_work_refusal};
 use crate::task_edit_note::{
-    DescriptionChange, DesignSaveNoteInput, TaskEditNoteInput, agent_can_run, build_design_save_note,
-    build_task_edit_note, column_with_agent_state, edit_note_failed_reply, edit_note_reply,
+    DescriptionChange, DesignSaveNoteInput, TaskEditNoteInput, agent_can_run,
+    build_design_save_note, build_task_edit_note, column_with_agent_state, edit_note_failed_reply,
+    edit_note_reply,
 };
 use crate::task_knowledge_lines::task_knowledge_for;
 use crate::task_ordering::{
@@ -102,7 +103,10 @@ fn a_column_is_named_whatever_the_case_of_its_letters() {
         let swimlanes = SwimlaneRepository::new(&board, &NoStamps);
         case.assert_returns(&match resolve_column(&swimlanes, name.as_deref(), choice) {
             Ok(found) => {
-                let names = found.all_swimlanes.iter().map(|column| column.name.as_str());
+                let names = found
+                    .all_swimlanes
+                    .iter()
+                    .map(|column| column.name.as_str());
                 json!([found.swimlane.name, names.collect::<Vec<_>>()])
             }
             Err(CommandError::Declined(error)) => json!({ "error": error }),
@@ -114,7 +118,9 @@ fn a_column_is_named_whatever_the_case_of_its_letters() {
 #[test]
 fn a_setting_takes_only_its_own_words() {
     for case in cases("enum-param") {
-        let raw = case.raw_argument(0).filter(|value| value.get("$js").is_none());
+        let raw = case
+            .raw_argument(0)
+            .filter(|value| value.get("$js").is_none());
         let field: String = case.argument(2);
         let words = enum_words(&field).unwrap();
         assert_eq!(case.argument::<Vec<String>>(1), words);
@@ -186,7 +192,11 @@ fn a_task_goes_to_a_place_in_its_column() {
     }
     for case in cases("ids-at-slot") {
         let (current, id): (Vec<String>, String) = (case.argument(0), case.argument(1));
-        case.assert_returns(&compute_ids_with_task_at_slot(&current, &id, case.argument(2)));
+        case.assert_returns(&compute_ids_with_task_at_slot(
+            &current,
+            &id,
+            case.argument(2),
+        ));
     }
     for case in cases("raw-position") {
         let ordered: Vec<Number> = case.argument(0);
@@ -202,12 +212,15 @@ fn a_task_goes_to_a_place_in_its_column() {
 fn a_note_quotes_what_an_edit_wrote() {
     for case in cases("edit-note") {
         let input: Value = case.argument(0);
-        let texts = |value: &Value| -> Vec<String> { serde_json::from_value(value.clone()).unwrap() };
-        let description = input["description"].as_object().map(|change| DescriptionChange {
-            replaced: change["replaced"].as_bool().unwrap(),
-            edited_spans: texts(&change["editedSpans"]),
-            appended: change["appended"].as_str().map(str::to_owned),
-        });
+        let texts =
+            |value: &Value| -> Vec<String> { serde_json::from_value(value.clone()).unwrap() };
+        let description = input["description"]
+            .as_object()
+            .map(|change| DescriptionChange {
+                replaced: change["replaced"].as_bool().unwrap(),
+                edited_spans: texts(&change["editedSpans"]),
+                appended: change["appended"].as_str().map(str::to_owned),
+            });
         case.assert_returns(&build_task_edit_note(&TaskEditNoteInput {
             display_id: Number::new(number(&input["displayId"])),
             description,
@@ -249,10 +262,13 @@ fn the_editor_hears_what_the_tasks_agent_does() {
 }
 
 fn some_task(board: &Connection) -> Task {
-    let sql = "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at)
+    let sql =
+        "INSERT INTO tasks (id, title, display_id, swimlane_id, position, created_at, updated_at)
         SELECT 't', 'A \"task\"', 5, id, 0, 't', 't' FROM swimlanes WHERE role = 'todo'";
     board.execute_batch(sql).unwrap();
-    let task = TaskRepository::new(board, &NoStamps).get_by_id("t").unwrap();
+    let task = TaskRepository::new(board, &NoStamps)
+        .get_by_id("t")
+        .unwrap();
     task.unwrap()
 }
 
@@ -261,7 +277,10 @@ fn running_work_is_not_ended() {
     let task = some_task(&board(&[]));
     for case in cases("running-work") {
         let teardown: Value = case.argument(1);
-        let column_name = teardown["columnName"].as_str().unwrap_or_default().to_owned();
+        let column_name = teardown["columnName"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
         let teardown = match teardown["kind"].as_str().unwrap() {
             "delete" => RunningWorkTeardown::Delete,
             "todo" => RunningWorkTeardown::Todo { column_name },

@@ -58,7 +58,9 @@ pub fn give_side_buttons() -> Option<Vec<Listener>> {
     let side = Rc::new(Side::default());
     let mut listeners = Vec::from(TELLS.map(|name| {
         let side = Rc::clone(&side);
-        Listener::capture(&window, name, move |event| add_held(&event, side.held.get()))
+        Listener::capture(&window, name, move |event| {
+            add_held(&event, side.held.get())
+        })
     }));
     for (name, is_press) in [("mousedown", true), ("mouseup", false)] {
         let side = Rc::clone(&side);
@@ -86,7 +88,10 @@ fn add_held(event: &Event, held: u16) {
 impl Side {
     fn hear(&self, event: &Event, is_press: bool) {
         // One of WebKit's own had its pointer event already.
-        let Some(told) = event.dyn_ref::<MouseEvent>().filter(|_| !event.is_trusted()) else {
+        let Some(told) = event
+            .dyn_ref::<MouseEvent>()
+            .filter(|_| !event.is_trusted())
+        else {
             return;
         };
         let Some(bit) = side_bit(told.button()) else {

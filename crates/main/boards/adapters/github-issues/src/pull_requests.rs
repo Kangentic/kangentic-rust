@@ -222,7 +222,9 @@ fn whole_number(value: &Value) -> Option<i64> {
             .as_f64()
             .filter(|number| number.fract() == 0.0 && number.abs() <= LARGEST_EXACT)
     };
-    value.as_i64().or_else(|| as_float().map(|number| number as i64))
+    value
+        .as_i64()
+        .or_else(|| as_float().map(|number| number as i64))
 }
 
 fn read_checks(rollup: &Value) -> Option<Vec<GhStatusCheck>> {
@@ -338,7 +340,11 @@ fn read_branch_rules(rules: &Value) -> Option<GhBranchRules> {
         }
         // Rules that never stop a person who may pass them.
         if let Some(
-            "creation" | "deletion" | "non_fast_forward" | "required_status_checks" | "copilot_code_review",
+            "creation"
+            | "deletion"
+            | "non_fast_forward"
+            | "required_status_checks"
+            | "copilot_code_review",
         ) = kind
         {
             continue;
@@ -433,7 +439,13 @@ impl GitHubClient {
         pr_number: u64,
         caller: Option<PrLookupCaller>,
     ) -> Result<Option<GhPrListItem>, BoardError> {
-        let run = GhRun::new(["pr", "view", &pr_number.to_string(), "--json", PR_JSON_FIELDS]);
+        let run = GhRun::new([
+            "pr",
+            "view",
+            &pr_number.to_string(),
+            "--json",
+            PR_JSON_FIELDS,
+        ]);
         let run = run.at(place).taking(PR_MAX_BUFFER);
         let parse = |output: &str| {
             let parsed = parse_json(output)?;
@@ -465,7 +477,9 @@ impl GitHubClient {
             pulls.map(GhPrListItem::read_commit_pull).collect()
         };
         let finished = self.start_read(caller).await?;
-        let found = self.read(run.at(place), "pr_by_commit", finished, parse).await?;
+        let found = self
+            .read(run.at(place), "pr_by_commit", finished, parse)
+            .await?;
         Ok(found.unwrap_or_default())
     }
 
@@ -511,7 +525,10 @@ impl GitHubClient {
         job_id: &str,
     ) -> Result<Option<String>, BoardError> {
         let run = GhRun::new(["run", "view", "--job", job_id, "--log-failed"]);
-        let run = run.at(place).within(JOB_LOG_TIMEOUT).taking(JOB_LOG_MAX_BUFFER);
+        let run = run
+            .at(place)
+            .within(JOB_LOG_TIMEOUT)
+            .taking(JOB_LOG_MAX_BUFFER);
         let program = self.installed().await?;
         match self.run(program, run).await {
             Ok(output) => Ok(Some(output.stdout)),
@@ -524,7 +541,10 @@ impl GitHubClient {
     /// # Errors
     ///
     /// [`BoardError::PullRequestRefused`] when GitHub says no, or when it could not be asked.
-    pub async fn create_pull_request(&self, new: &NewPullRequest<'_>) -> Result<String, BoardError> {
+    pub async fn create_pull_request(
+        &self,
+        new: &NewPullRequest<'_>,
+    ) -> Result<String, BoardError> {
         let program = self.installed().await?;
         let mut arguments = vec![
             "pr".to_owned(),
@@ -556,7 +576,12 @@ impl GitHubClient {
         })
     }
 
-    async fn probe_pull_request(&self, place: GhPlace<'_>, pr_number: u64, query: &str) -> Option<Value> {
+    async fn probe_pull_request(
+        &self,
+        place: GhPlace<'_>,
+        pr_number: u64,
+        query: &str,
+    ) -> Option<Value> {
         if pr_number == 0 {
             return None;
         }
@@ -580,7 +605,11 @@ impl GitHubClient {
 
     /// `resolveMergeBypass`: whether the user may merge past the branch's rules. `None` when that is not
     /// known.
-    pub async fn resolve_merge_bypass(&self, place: GhPlace<'_>, pr_number: u64) -> Option<GhMergeBypass> {
+    pub async fn resolve_merge_bypass(
+        &self,
+        place: GhPlace<'_>,
+        pr_number: u64,
+    ) -> Option<GhMergeBypass> {
         let pull_request = self
             .probe_pull_request(place, pr_number, MERGE_BYPASS_QUERY)
             .await?;
@@ -649,8 +678,9 @@ impl GitHubClient {
             return None;
         }
         let branch = encode_uri_component(base_ref_name);
-        let path =
-            format!("repos/{{owner}}/{{repo}}/rules/branches/{branch}?per_page={BRANCH_RULES_PAGE_SIZE}");
+        let path = format!(
+            "repos/{{owner}}/{{repo}}/rules/branches/{branch}?per_page={BRANCH_RULES_PAGE_SIZE}"
+        );
         match self.probe(place, GhRun::new(["api", &path])).await? {
             Ok(parsed) => read_branch_rules(&parsed),
             Err(error) => {

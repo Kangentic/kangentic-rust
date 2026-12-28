@@ -25,7 +25,10 @@ use crate::default_base_branch::first_named;
 /// `spareInputsFor`, for a project on this computer. `None` when it uses no worktrees. 0.74.0 also answers nothing
 /// without a Post-Worktree Script. Here such a project has a spare too, which saves the checkout.
 #[must_use]
-pub fn spare_inputs(git: AppConfigGit, base_branch: impl FnOnce() -> String) -> Option<SpareInputs> {
+pub fn spare_inputs(
+    git: AppConfigGit,
+    base_branch: impl FnOnce() -> String,
+) -> Option<SpareInputs> {
     if !git.worktrees_enabled {
         return None;
     }
@@ -162,7 +165,9 @@ impl SparePool for SpareWorktreePool {
         referenced: ReferencedFolders,
     ) -> LocalBoxFuture<'static, Result<(), WorktreeError>> {
         let (pool, project_path) = (self.clone(), project_path.to_owned());
-        Box::pin(async move { Self::sweep(&pool, &project_path, inputs.as_ref(), &referenced).await })
+        Box::pin(
+            async move { Self::sweep(&pool, &project_path, inputs.as_ref(), &referenced).await },
+        )
     }
 }
 
@@ -196,9 +201,11 @@ impl SpareSweeps {
                 return;
             }
         };
-        let swept = self
-            .pool
-            .sweep(project_path, inputs, Arc::new(move || hooks.referenced_folders()));
+        let swept = self.pool.sweep(
+            project_path,
+            inputs,
+            Arc::new(move || hooks.referenced_folders()),
+        );
         let (this, project_path) = (self.clone(), project_path.to_owned());
         self.background.spawn(Box::pin(async move {
             if let Err(error) = swept.await {
@@ -235,6 +242,8 @@ impl SpareSweeps {
 
 impl fmt::Debug for SpareSweeps {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SpareSweeps").finish_non_exhaustive()
+        formatter
+            .debug_struct("SpareSweeps")
+            .finish_non_exhaustive()
     }
 }

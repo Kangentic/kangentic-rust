@@ -3,7 +3,9 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{AppConfig, DictationModelProgress, DictationModelProgressStatus, Number};
+use kangentic_shared_types::{
+    AppConfig, DictationModelProgress, DictationModelProgressStatus, Number,
+};
 use kangentic_ui_changes_list::WindowDictation;
 use kangentic_ui_hooks::input::{InputKind, InputTarget};
 use kangentic_ui_hooks::use_dictation::DictationPage;

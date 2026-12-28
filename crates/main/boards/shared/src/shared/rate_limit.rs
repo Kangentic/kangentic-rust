@@ -39,7 +39,9 @@ impl Default for BackoffOptions<'_> {
 #[must_use]
 pub fn retry_after_ms_from(header: Option<&str>, now: i64, zone: &TimeZone) -> Option<f64> {
     let header = header.filter(|header| !header.is_empty())?;
-    if let Some(seconds) = to_number(header).filter(|seconds| seconds.is_finite() && *seconds >= 0.0) {
+    if let Some(seconds) =
+        to_number(header).filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
+    {
         return Some(seconds * 1000.0);
     }
     let date = parse_date(header, zone)?;
@@ -122,7 +124,10 @@ mod tests {
             initial_delay_ms: 100.0,
             ..Default::default()
         };
-        assert_eq!(run(0, BackoffOptions::default()).await, (Ok("ok"), 1, vec![]));
+        assert_eq!(
+            run(0, BackoffOptions::default()).await,
+            (Ok("ok"), 1, vec![])
+        );
         assert_eq!(run(1, quick(3)).await, (Ok("ok"), 2, vec![100]));
         assert_eq!(
             run(9, quick(3)).await,
@@ -186,7 +191,11 @@ mod tests {
             let zone = TimeZone::get(zone).unwrap();
             for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), recording) {
                 let header: Option<String> = case.argument(0);
-                case.assert_returns(&retry_after_ms_from(header.as_deref(), case.argument(1), &zone));
+                case.assert_returns(&retry_after_ms_from(
+                    header.as_deref(),
+                    case.argument(1),
+                    &zone,
+                ));
             }
         }
     }

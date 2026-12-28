@@ -578,7 +578,8 @@ impl State {
         }
         if old.text != now.text || old.place != now.place {
             let mut memory = self.memory.0.borrow_mut();
-            memory.count_width = view.count(find, self.sides[at(side)].pane.text(), memory.count_width)?;
+            memory.count_width =
+                view.count(find, self.sides[at(side)].pane.text(), memory.count_width)?;
             view.enable(find, has_selection)?;
         }
         Ok(())
@@ -602,7 +603,9 @@ impl State {
         let after = |wait: i32, run: fn(&mut FindView) -> Result<(), Error>| {
             let itself = Weak::clone(&self.itself);
             let ring = move || {
-                act(&itself, move |state| state.find_view(side).map_or(Ok(()), run));
+                act(&itself, move |state| {
+                    state.find_view(side).map_or(Ok(()), run)
+                });
             };
             Ok::<_, Error>(Some(Timer::after(wait, ring)?))
         };
@@ -807,14 +810,21 @@ impl State {
         let Some(view) = &self.finding[at(side)].view else {
             return Ok(());
         };
-        let (field, roots) = (view.field.clone(), [view.root.clone(), view.options.clone()]);
+        let (field, roots) = (
+            view.field.clone(),
+            [view.root.clone(), view.options.clone()],
+        );
         let toggles = [&view.toggles, &view.option_toggles];
-        let toggles = toggles.map(|toggles| toggles.each_ref().map(|toggle| toggle.element.clone()));
+        let toggles =
+            toggles.map(|toggles| toggles.each_ref().map(|toggle| toggle.element.clone()));
         let scope = view.scope.element.clone();
         let [previous, next, close] = [&view.previous, &view.next, &view.close].map(Clone::clone);
-        self.listen(&field, "input", Order::Usual, move |state, _: &web_sys::Event| {
-            state.see_typed(side)
-        })?;
+        self.listen(
+            &field,
+            "input",
+            Order::Usual,
+            move |state, _: &web_sys::Event| state.see_typed(side),
+        )?;
         for name in ["focus", "blur"] {
             self.listen(&field, name, Order::Usual, move |state, _: &FocusEvent| {
                 state.see_field_focus(side)
@@ -831,9 +841,12 @@ impl State {
                 Order::Usual,
                 move |state, event: &KeyboardEvent| state.find_key_down(side, event),
             )?;
-            self.listen(root, "focusout", Order::Usual, move |state, _: &FocusEvent| {
-                state.mark_for_focus(side)
-            })?;
+            self.listen(
+                root,
+                "focusout",
+                Order::Usual,
+                move |state, _: &FocusEvent| state.mark_for_focus(side),
+            )?;
         }
         let [_, options] = roots;
         self.listen(
@@ -865,10 +878,15 @@ impl State {
                 self.listen_for_label(side, &toggle)?;
             }
         }
-        self.listen(&scope, "click", Order::Usual, move |state, event: &MouseEvent| {
-            event.prevent_default();
-            state.search(side, Find::press_scope)
-        })?;
+        self.listen(
+            &scope,
+            "click",
+            Order::Usual,
+            move |state, event: &MouseEvent| {
+                event.prevent_default();
+                state.search(side, Find::press_scope)
+            },
+        )?;
         for button in [previous, next, scope, close] {
             self.listen_for_label(side, &button)?;
             self.listen(&button, "click", Order::Usual, {
@@ -967,7 +985,11 @@ impl State {
         if is_done {
             return Ok(());
         }
-        let place = if is_field { Place::Field } else { Place::Widget };
+        let place = if is_field {
+            Place::Field
+        } else {
+            Place::Widget
+        };
         let Some(command) = command_of(key, self.platform.system(), place) else {
             return Ok(());
         };
@@ -985,7 +1007,12 @@ impl State {
     }
 
     /// What the field does with a key before the widget. Returns whether that is all.
-    fn field_key_down(&mut self, side: Side, key: Key, event: &KeyboardEvent) -> Result<bool, Error> {
+    fn field_key_down(
+        &mut self,
+        side: Side,
+        key: Key,
+        event: &KeyboardEvent,
+    ) -> Result<bool, Error> {
         let is_mac = self.platform == Platform::Mac;
         let Some(view) = self.find_view(side) else {
             return Ok(false);
@@ -1086,27 +1113,40 @@ impl State {
             Order::Usual,
             move |state, event: &MouseEvent| state.start_widening(side, event),
         )?;
-        self.listen(&sash, "dblclick", Order::Usual, move |state, _: &MouseEvent| {
-            state.reset_find_width(side)
-        })?;
+        self.listen(
+            &sash,
+            "dblclick",
+            Order::Usual,
+            move |state, _: &MouseEvent| state.reset_find_width(side),
+        )?;
         let own = sash.clone();
-        self.listen(&sash, "mouseenter", Order::Usual, move |state, _: &MouseEvent| {
-            let sash = own.clone();
-            if state.finding(side).widening.is_some() {
+        self.listen(
+            &sash,
+            "mouseenter",
+            Order::Usual,
+            move |state, _: &MouseEvent| {
+                let sash = own.clone();
+                if state.finding(side).widening.is_some() {
+                    state.finding(side).lighting = None;
+                    return Ok(sash.class_list().add_1("hover")?);
+                }
+                state.finding(side).lighting = Some(Timer::after(HOVER_WAIT, move || {
+                    // Only a name with a blank in it is refused.
+                    sash.class_list().add_1("hover").ok();
+                })?);
+                Ok(())
+            },
+        )?;
+        let own = sash.clone();
+        self.listen(
+            &sash,
+            "mouseleave",
+            Order::Usual,
+            move |state, _: &MouseEvent| {
                 state.finding(side).lighting = None;
-                return Ok(sash.class_list().add_1("hover")?);
-            }
-            state.finding(side).lighting = Some(Timer::after(HOVER_WAIT, move || {
-                // Only a name with a blank in it is refused.
-                sash.class_list().add_1("hover").ok();
-            })?);
-            Ok(())
-        })?;
-        let own = sash.clone();
-        self.listen(&sash, "mouseleave", Order::Usual, move |state, _: &MouseEvent| {
-            state.finding(side).lighting = None;
-            Ok(own.class_list().remove_1("hover")?)
-        })
+                Ok(own.class_list().remove_1("hover")?)
+            },
+        )
     }
 
     fn start_widening(&mut self, side: Side, event: &MouseEvent) -> Result<(), Error> {
@@ -1118,7 +1158,9 @@ impl State {
             move |state| {
                 state.finding(side).widening = None;
                 let view = state.find_view(side);
-                view.map_or(Ok(()), |view| Ok(view.sash.class_list().remove_1("active")?))
+                view.map_or(Ok(()), |view| {
+                    Ok(view.sash.class_list().remove_1("active")?)
+                })
             },
         )?;
         if let Some(view) = self.find_view(side) {
@@ -1153,7 +1195,9 @@ impl State {
         if width < narrowest || width > widest {
             return Ok(());
         }
-        view.root.style().set_property("width", &format!("{width}px"))?;
+        view.root
+            .style()
+            .set_property("width", &format!("{width}px"))?;
         if view.lay_out_field()? {
             return Ok(());
         }
@@ -1171,8 +1215,14 @@ impl State {
         }
         let is_usual = !view.is_resized || now == WIDTH;
         view.is_resized |= is_usual;
-        let width = if is_usual { width - RIGHT - LEFT } else { WIDTH };
-        view.root.style().set_property("width", &format!("{width}px"))?;
+        let width = if is_usual {
+            width - RIGHT - LEFT
+        } else {
+            WIDTH
+        };
+        view.root
+            .style()
+            .set_property("width", &format!("{width}px"))?;
         if view.lay_out_field()? {
             return Ok(());
         }

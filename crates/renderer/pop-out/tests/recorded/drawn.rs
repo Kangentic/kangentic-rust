@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use dioxus::core::{AttributeValue, DynamicNode, ElementId, TemplateAttribute, TemplateNode, VNode};
+use dioxus::core::{
+    AttributeValue, DynamicNode, ElementId, TemplateAttribute, TemplateNode, VNode,
+};
 use dioxus::prelude::*;
 use dioxus_html::{
     PlatformEventData, SerializedHtmlEventConverter, SerializedMouseData, set_event_converter,
@@ -41,7 +43,10 @@ fn draw_template(dom: &VirtualDom, node: &VNode, template: &TemplateNode, drawn:
             DynamicNode::Placeholder(_) => {}
         },
         TemplateNode::Element {
-            tag, attrs, children, ..
+            tag,
+            attrs,
+            children,
+            ..
         } => {
             let mut attributes = Vec::new();
             let mut click = None;
@@ -52,7 +57,8 @@ fn draw_template(dom: &VirtualDom, node: &VNode, template: &TemplateNode, drawn:
                     }
                     TemplateAttribute::Dynamic { id } => {
                         // The lines of an icon.
-                        let is_shown = |attribute: &&Attribute| attribute.name != "dangerous_inner_html";
+                        let is_shown =
+                            |attribute: &&Attribute| attribute.name != "dangerous_inner_html";
                         for attribute in node.dynamic_attrs[*id].iter().filter(is_shown) {
                             let text = match &attribute.value {
                                 AttributeValue::Text(text) => Some(text.clone()),
@@ -141,7 +147,11 @@ fn find(drawn: &[Drawn], wanted: &str) -> Option<ElementId> {
         let is_named = attributes
             .iter()
             .any(|(name, value)| matches!(*name, "data-testid" | "aria-label") && value == wanted);
-        if is_named { *click } else { find(inside, wanted) }
+        if is_named {
+            *click
+        } else {
+            find(inside, wanted)
+        }
     })
 }
 
@@ -159,7 +169,8 @@ pub fn written(dom: &VirtualDom) -> String {
 
 /// Clicks the element with this test id or label.
 pub fn click(dom: &VirtualDom, name: &str) {
-    let element = find(&all(dom), name).unwrap_or_else(|| panic!("nothing to click is called {name}"));
+    let element =
+        find(&all(dom), name).unwrap_or_else(|| panic!("nothing to click is called {name}"));
     set_event_converter(Box::new(SerializedHtmlEventConverter));
     let data = PlatformEventData::new(Box::new(SerializedMouseData::default()));
     let event = Event::new(Rc::new(data) as Rc<dyn std::any::Any>, true);

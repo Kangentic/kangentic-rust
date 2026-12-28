@@ -110,7 +110,9 @@ impl StrategyPropagation {
 
         for change in changes {
             let (task, after) = (&change.task, change.after.as_ref());
-            let Some(before) = &change.before else { continue };
+            let Some(before) = &change.before else {
+                continue;
+            };
             let after_model = after.map(|lane| &lane.model_override);
             let after_effort = after.map(|lane| &lane.effort_override);
             let is_same_effort = after_effort == Some(&before.effort_override);
@@ -200,7 +202,11 @@ impl StrategyPropagation {
             ..
         } = planned;
         let (task, reason) = (js::first_units(task_id, 8), name_of(planned.reason));
-        let current = settings.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?;
+        let current = settings
+            .repos
+            .of(Some(project_id))?
+            .tasks()
+            .get_by_id(task_id)?;
         let is_as_planned = current.is_some_and(|task| {
             task.session_id.as_ref() == Some(session_id) && task.swimlane_id == planned.swimlane_id
         });
@@ -246,7 +252,8 @@ impl StrategyPropagation {
         let tasks = repos.tasks().list(Some(&after.id))?;
         let changes = tasks.into_iter().map(|task| {
             let profile = find_task_profile(&profiles, task.profile_id.as_deref(), Some(&task.id));
-            let folded = |lane| apply_profile_to_lane(lane, profile, Some(&columns)).map(Cow::into_owned);
+            let folded =
+                |lane| apply_profile_to_lane(lane, profile, Some(&columns)).map(Cow::into_owned);
             StrategyChange {
                 before: folded(before),
                 after: folded(Some(after)),
@@ -280,8 +287,9 @@ impl StrategyPropagation {
                 let lane = columns.iter().find(|lane| lane.id == task.swimlane_id);
                 let [before, after] = [previous, next]
                     .map(|profiles| find_task_profile(profiles, Some(&profile_id), Some(&task.id)));
-                let folded =
-                    |profile| apply_profile_to_lane(lane, profile, Some(&columns)).map(Cow::into_owned);
+                let folded = |profile| {
+                    apply_profile_to_lane(lane, profile, Some(&columns)).map(Cow::into_owned)
+                };
                 let name = after.or(before).map_or("profile", |profile| &profile.name);
                 Some(StrategyChange {
                     before: folded(before),

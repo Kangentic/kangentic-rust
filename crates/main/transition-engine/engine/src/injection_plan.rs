@@ -8,11 +8,14 @@ use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::agent::cli_target::parse_stored_cli_target;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_db_repositories::{RepositoryError, resolve_own_session_record};
-use kangentic_pty_lifecycle::terminal_submit::{CommandVerifier, InjectionCommand, InjectionVerifyMode};
+use kangentic_pty_lifecycle::terminal_submit::{
+    CommandVerifier, InjectionCommand, InjectionVerifyMode,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    DEFAULT_AGENT, Number, PermissionMode, SessionRecord, SessionUsage, StoredCliTarget, SubmissionContext,
-    SubmissionContextCommandInjectionMode, SubmissionContextType, Swimlane, Task,
+    DEFAULT_AGENT, Number, PermissionMode, SessionRecord, SessionUsage, StoredCliTarget,
+    SubmissionContext, SubmissionContextCommandInjectionMode, SubmissionContextType, Swimlane,
+    Task,
 };
 use serde::{Deserialize, Serialize};
 
@@ -45,12 +48,17 @@ pub trait EffortReports {
 }
 
 #[must_use]
-pub fn resolve_reported_effort(reports: &dyn EffortReports, session_id: Option<&str>) -> ReportedEffort {
+pub fn resolve_reported_effort(
+    reports: &dyn EffortReports,
+    session_id: Option<&str>,
+) -> ReportedEffort {
     let Some(session_id) = session_id.filter(|id| !id.is_empty()) else {
         return ReportedEffort::default();
     };
     ReportedEffort {
-        live_effort: reports.usage(session_id).and_then(|usage| usage.model.effort),
+        live_effort: reports
+            .usage(session_id)
+            .and_then(|usage| usage.model.effort),
         first_reported_effort: reports.first_reported_effort(session_id),
     }
 }
@@ -72,7 +80,8 @@ pub fn resolve_source_effort<'a>(input: &SourceEffortInput<'a>) -> Option<&'a st
     if input.task_effort_override.is_some() {
         return input.task_effort_override;
     }
-    let was_launched_at_target = input.target_effort.is_some() && input.target_effort == input.applied_effort;
+    let was_launched_at_target =
+        input.target_effort.is_some() && input.target_effort == input.applied_effort;
     if was_launched_at_target && input.live_effort == input.first_reported_effort {
         return input.target_effort;
     }
@@ -186,7 +195,9 @@ pub fn resolve_target_settings(
 pub const fn restart_phase_for(reason: InjectionRestartReason) -> SpawnPhase {
     match reason {
         InjectionRestartReason::Model => SpawnPhase::SwitchingModel,
-        InjectionRestartReason::Effort | InjectionRestartReason::PlanMode => SpawnPhase::ApplyingSettings,
+        InjectionRestartReason::Effort | InjectionRestartReason::PlanMode => {
+            SpawnPhase::ApplyingSettings
+        }
     }
 }
 
@@ -225,8 +236,9 @@ pub fn prepare_injection_plan(
         None => None,
     };
     let target = resolve_target_settings(task, input.to_lane, input.project);
-    let applied =
-        |read: fn(&SessionRecord) -> &Option<String>| record.as_ref().and_then(|row| read(row).as_deref());
+    let applied = |read: fn(&SessionRecord) -> &Option<String>| {
+        record.as_ref().and_then(|row| read(row).as_deref())
+    };
     let source_effort = resolve_source_effort(&SourceEffortInput {
         task_effort_override: task.effort_override.as_deref(),
         live_effort: input.reported_effort.live_effort.as_deref(),
@@ -346,10 +358,17 @@ struct CommandLookup {
 }
 
 impl CommandLookup {
-    async fn shows(&self, text: String, sent_at: f64, mode: InjectionVerifyMode) -> Result<bool, Caught> {
+    async fn shows(
+        &self,
+        text: String,
+        sent_at: f64,
+        mode: InjectionVerifyMode,
+    ) -> Result<bool, Caught> {
         let mode = match mode {
             InjectionVerifyMode::None => return Ok(false),
-            InjectionVerifyMode::CommandMatch => SubmissionContextCommandInjectionMode::CommandMatch,
+            InjectionVerifyMode::CommandMatch => {
+                SubmissionContextCommandInjectionMode::CommandMatch
+            }
             InjectionVerifyMode::Submitted => SubmissionContextCommandInjectionMode::Submitted,
         };
         let current = self.current_record()?;
@@ -363,7 +382,8 @@ impl CommandLookup {
         if current_cwd.is_empty() || (self.needs_agent_session_id && !has_id(current_id)) {
             return Ok(false);
         }
-        let cli_target = parse_stored_cli_target(current_row.and_then(|row| row.cli_target.as_deref()));
+        let cli_target =
+            parse_stored_cli_target(current_row.and_then(|row| row.cli_target.as_deref()));
         let look_in = |id: Option<&String>, cwd: &str, transcript_path: &Option<String>| {
             (self.verify)(SubmissionContext::CommandInjection {
                 text: text.clone(),

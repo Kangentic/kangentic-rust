@@ -64,7 +64,11 @@ impl InspectedTerminals for NoTerminals {
 #[component]
 pub fn Inspected() -> Element {
     use_devtools_app_provider(|| {
-        DevtoolsApp::new(PreviewStores::default(), Rc::new(NoTerminals), Rc::new(WebPage))
+        DevtoolsApp::new(
+            PreviewStores::default(),
+            Rc::new(NoTerminals),
+            Rc::new(WebPage),
+        )
     });
     let mut count = use_signal(|| 0);
     let mut is_inspected = use_signal(|| true);

@@ -1,6 +1,8 @@
 //! The tool a canvas opens with, and the shortcuts of the toolbar.
 
-use kangentic_shared_content::artifacts::viewer_protocol::{ViewerPressedTool, ViewerTool, ViewerZoomKey};
+use kangentic_shared_content::artifacts::viewer_protocol::{
+    ViewerPressedTool, ViewerTool, ViewerZoomKey,
+};
 
 use crate::app::Storage;
 

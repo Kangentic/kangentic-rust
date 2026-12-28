@@ -87,7 +87,11 @@ impl Story {
             Step::Signal => self.main.watches.fire(WatchEvent::Changed(None)),
             Step::Wait(milliseconds) => self.main.advance(milliseconds),
             Step::Publish(file, text) => self.publish(&file, &text),
-            Step::Delete(file) => self.main.disk.remove_file(&format!("{SESSION}/{file}")).unwrap(),
+            Step::Delete(file) => self
+                .main
+                .disk
+                .remove_file(&format!("{SESSION}/{file}"))
+                .unwrap(),
             Step::Answer(answer) => self.posts.answer_oldest(&answer),
             Step::Break(file, code) => {
                 let path = format!("{SESSION}/{file}");
@@ -169,7 +173,12 @@ fn an_event_is_taken_in_once() {
     story.main.settle();
     assert_eq!(story.texts()[EVENTS].lines().count(), 1);
     let appended = story.log.take().into_iter();
-    assert_eq!(appended.filter(|entry| *entry == json!(["appended"])).count(), 1);
+    assert_eq!(
+        appended
+            .filter(|entry| *entry == json!(["appended"]))
+            .count(),
+        1
+    );
 }
 
 #[test]

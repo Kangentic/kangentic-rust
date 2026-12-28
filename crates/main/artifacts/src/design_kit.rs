@@ -20,8 +20,8 @@ use crate::error::{ArtifactError, Result, failed, refused};
 use crate::files::{ArtifactDirEntry, ArtifactFs, map_in_batches};
 use crate::js::in_object_order;
 use crate::kit_folders::{
-    KIT_ASSETS_FOLDER, KIT_BUILDS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_FRAGMENTS_FOLDER, KIT_MARKUP_FOLDER,
-    KIT_PAGES_FOLDER, KIT_RECORD_FILE, KIT_STYLES_FILE,
+    KIT_ASSETS_FOLDER, KIT_BUILDS_FOLDER, KIT_FOLDER_FROM_BOARD, KIT_FRAGMENTS_FOLDER,
+    KIT_MARKUP_FOLDER, KIT_PAGES_FOLDER, KIT_RECORD_FILE, KIT_STYLES_FILE,
 };
 use crate::service::LocalArtifacts;
 use crate::store::{ArtifactFileInput, by_locale};
@@ -31,8 +31,8 @@ mod record;
 
 pub use answers::{KitSource, age_text, copied_kit_answer, kit_answer, kit_line};
 pub use record::{
-    FRAGMENT_NAME, KitBuild, KitFragmentRecord, KitKey, KitRecord, KitSheetRecord, origin_kit_key, page_slug,
-    parse_kit_record,
+    FRAGMENT_NAME, KitBuild, KitFragmentRecord, KitKey, KitRecord, KitSheetRecord, origin_kit_key,
+    page_slug, parse_kit_record,
 };
 use record::{is_kit_key, written};
 
@@ -100,7 +100,9 @@ pub async fn read_kit_record(kit: &dyn ArtifactFs, key: &str) -> Option<KitRecor
 
 /// The folder of each build, with its record.
 async fn build_folders(kit: &dyn ArtifactFs) -> Result<Vec<(String, Option<KitRecord>)>> {
-    let listed = kit.list_dir(&kit.join(&[kit.root(), KIT_BUILDS_FOLDER])).await?;
+    let listed = kit
+        .list_dir(&kit.join(&[kit.root(), KIT_BUILDS_FOLDER]))
+        .await?;
     let folders = listed
         .unwrap_or_default()
         .into_iter()
@@ -122,7 +124,10 @@ fn newest_first(records: &mut [KitRecord]) {
 /// When the folder cannot be listed.
 pub async fn list_kit_records(kit: &dyn ArtifactFs) -> Result<Vec<KitRecord>> {
     let folders = build_folders(kit).await?;
-    let mut records: Vec<KitRecord> = folders.into_iter().filter_map(|(_, record)| record).collect();
+    let mut records: Vec<KitRecord> = folders
+        .into_iter()
+        .filter_map(|(_, record)| record)
+        .collect();
     newest_first(&mut records);
     Ok(records)
 }
@@ -206,7 +211,9 @@ fn holds_whole_sheet(text: &str, sheet: &str) -> bool {
     while let Some(found) = text.get(from..).and_then(|rest| rest.find(sheet)) {
         let start = from + found;
         let (before, after) = (&text[..start], &text[start + sheet.len()..]);
-        if (before.is_empty() || before.ends_with('\n')) && (after.is_empty() || after.starts_with('\n')) {
+        if (before.is_empty() || before.ends_with('\n'))
+            && (after.is_empty() || after.starts_with('\n'))
+        {
             return true;
         }
         let Some(character) = text[start..].chars().next() else {
@@ -300,7 +307,12 @@ pub async fn write_design_kit(
         }
         None => None,
     };
-    let merged = merge_sheets(previous.as_ref(), existing, &capture.kit.sheets, &capture.url);
+    let merged = merge_sheets(
+        previous.as_ref(),
+        existing,
+        &capture.kit.sheets,
+        &capture.url,
+    );
     let mut missed = Vec::new();
     let mut taken: Vec<(&KitPick, Vec<u8>)> = Vec::new();
     for (index, pick) in capture.picks.iter().enumerate() {
@@ -325,7 +337,8 @@ pub async fn write_design_kit(
         None => (IndexMap::new(), IndexMap::new()),
     };
     if merged.is_changed {
-        kit.write_file(&at(&[KIT_STYLES_FILE]), &merged.styles).await?;
+        kit.write_file(&at(&[KIT_STYLES_FILE]), &merged.styles)
+            .await?;
     }
     let mut lines = vec![KitFileLine {
         path: format!("{KIT_FOLDER_FROM_BOARD}/{KIT_STYLES_FILE}"),
@@ -355,11 +368,16 @@ pub async fn write_design_kit(
     });
     map_in_batches(&taken, COPY_CONCURRENCY, async |(pick, bytes)| {
         let file = format!("{}.html", pick.name);
-        kit.write_file(&at(&[KIT_FRAGMENTS_FOLDER, &file]), bytes).await
+        kit.write_file(&at(&[KIT_FRAGMENTS_FOLDER, &file]), bytes)
+            .await
     })
     .await?;
 
-    let kept_pages: Vec<String> = pages.keys().filter(|kept| **kept != slug).cloned().collect();
+    let kept_pages: Vec<String> = pages
+        .keys()
+        .filter(|kept| **kept != slug)
+        .cloned()
+        .collect();
     let kept_fragments: Vec<String> = fragments
         .keys()
         .filter(|kept| !taken.iter().any(|(pick, _)| pick.name == **kept))
@@ -367,7 +385,10 @@ pub async fn write_design_kit(
         .collect();
     for (pick, bytes) in &taken {
         lines.push(KitFileLine {
-            path: format!("{KIT_MARKUP_FOLDER}/{KIT_FRAGMENTS_FOLDER}/{}.html", pick.name),
+            path: format!(
+                "{KIT_MARKUP_FOLDER}/{KIT_FRAGMENTS_FOLDER}/{}.html",
+                pick.name
+            ),
             bytes: bytes.len(),
         });
         let fragment = KitFragmentRecord::new(&pick.selector, &slug);
@@ -443,17 +464,25 @@ pub async fn copy_kit_into(
         (parts.to_vec(), KIT_FOLDER_FROM_BOARD)
     };
     // Where each file is in the kit, and the folder it goes to under the same name.
-    let mut files: Vec<(Vec<String>, &str)> = vec![(vec![KIT_STYLES_FILE.to_owned()], KIT_FOLDER_FROM_BOARD)];
+    let mut files: Vec<(Vec<String>, &str)> =
+        vec![(vec![KIT_STYLES_FILE.to_owned()], KIT_FOLDER_FROM_BOARD)];
     if let Some(record) = &record {
         let pages = record.pages.keys().map(|slug| (KIT_PAGES_FOLDER, slug));
-        let fragments = record.fragments.keys().map(|name| (KIT_FRAGMENTS_FOLDER, name));
-        files.extend(
-            pages
-                .chain(fragments)
-                .map(|(folder, name)| (vec![folder.to_owned(), format!("{name}.html")], KIT_MARKUP_FOLDER)),
-        );
+        let fragments = record
+            .fragments
+            .keys()
+            .map(|name| (KIT_FRAGMENTS_FOLDER, name));
+        files.extend(pages.chain(fragments).map(|(folder, name)| {
+            (
+                vec![folder.to_owned(), format!("{name}.html")],
+                KIT_MARKUP_FOLDER,
+            )
+        }));
     }
-    let assets = file_names(kit.list_dir(&kit_file(kit, key, &[KIT_ASSETS_FOLDER])).await?);
+    let assets = file_names(
+        kit.list_dir(&kit_file(kit, key, &[KIT_ASSETS_FOLDER]))
+            .await?,
+    );
     let assets_copy = drawings.join(&[task_folder, KIT_FOLDER_FROM_BOARD, KIT_ASSETS_FOLDER]);
     let mut copied = file_names(drawings.list_dir(&assets_copy).await?);
     if copied.iter().any(|name| !assets.contains(name)) {
@@ -553,12 +582,19 @@ pub fn without_unused_kit(files: Vec<ArtifactFileInput>) -> Vec<ArtifactFileInpu
                 .iter()
                 .any(|extension| path.ends_with(extension))
     };
-    let mut naming: Vec<String> = files.iter().filter(|file| is_board(file)).map(text_of).collect();
+    let mut naming: Vec<String> = files
+        .iter()
+        .filter(|file| is_board(file))
+        .map(text_of)
+        .collect();
     let styles = files
         .iter()
         .position(|file| file.path.to_lowercase() == styles_path);
     let is_linked = styles.is_some() && naming.iter().any(|text| text.contains(&styles_path));
-    if let Some(styles) = styles.and_then(|index| files.get(index)).filter(|_| is_linked) {
+    if let Some(styles) = styles
+        .and_then(|index| files.get(index))
+        .filter(|_| is_linked)
+    {
         naming.push(text_of(styles));
     }
     let kit_names = files
@@ -589,7 +625,9 @@ pub fn without_unused_kit(files: Vec<ArtifactFileInput>) -> Vec<ArtifactFileInpu
 }
 
 fn name_of(file: &ArtifactFileInput) -> &str {
-    file.path.rsplit_once('/').map_or(&file.path, |(_, name)| name)
+    file.path
+        .rsplit_once('/')
+        .map_or(&file.path, |(_, name)| name)
 }
 
 /// The size of a kit's stylesheet, or `None` when it cannot be read.

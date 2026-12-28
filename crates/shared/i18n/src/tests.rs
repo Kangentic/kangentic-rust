@@ -13,8 +13,8 @@ use crate::numbers::plural_form;
 use crate::text::fill;
 use crate::{
     DateForm, ListForm, Locale, Message, Piece, RelativeStyle, RelativeUnit, Value, compare_text,
-    format_date, format_decimals, format_number, format_percent, format_relative_time, join_list, language,
-    language_changes, pieces, set_language, uppercase,
+    format_date, format_decimals, format_number, format_percent, format_relative_time, join_list,
+    language, language_changes, pieces, set_language, uppercase,
 };
 
 // A build script runs no tests, so its reader of PO files is tested here.
@@ -40,7 +40,8 @@ fn value(json: &Json) -> Value {
 fn message(case: &Case) -> Message {
     let english: String = case.argument(0);
     let context: Option<String> = case.argument(1);
-    Message::find(&english, &context.unwrap_or_default()).unwrap_or_else(|| panic!("no message {english:?}"))
+    Message::find(&english, &context.unwrap_or_default())
+        .unwrap_or_else(|| panic!("no message {english:?}"))
 }
 
 #[test]
@@ -168,7 +169,9 @@ fn writes_percentages_as_the_browser_does() {
 fn picks_the_plural_form_the_browser_does() {
     for case in recorded("plurals") {
         let count = case.argument(0);
-        case.assert_returns(&in_every_language(|locale| plural_form(locale, count).to_owned()));
+        case.assert_returns(&in_every_language(|locale| {
+            plural_form(locale, count).to_owned()
+        }));
     }
 }
 
@@ -232,9 +235,14 @@ fn writes_dates_as_the_browser_does() {
     let mut seen = BTreeSet::new();
     for case in recorded("dates") {
         let name: String = case.argument(0);
-        let form = *forms.iter().find(|form| format!("{form:?}") == name).unwrap();
+        let form = *forms
+            .iter()
+            .find(|form| format!("{form:?}") == name)
+            .unwrap();
         let moment = case.argument::<String>(1).parse().unwrap();
-        case.assert_returns(&in_every_language(|locale| format_date(locale, form, moment)));
+        case.assert_returns(&in_every_language(|locale| {
+            format_date(locale, form, moment)
+        }));
         seen.insert(name);
     }
     assert_eq!(seen.len(), forms.len());
@@ -267,14 +275,19 @@ fn writes_relative_times_as_the_browser_does() {
 #[test]
 fn shows_a_text_in_the_language_the_app_changed_to() {
     let label = crate::msg!("Cancel");
-    let question =
-        crate::text!("Switch to {language}?", context: "Display language prompt", language = "Deutsch");
+    let question = crate::text!("Switch to {language}?", context: "Display language prompt", language = "Deutsch");
     let before = language_changes();
-    assert_eq!((language(), label.show()), (Locale::En, "Cancel".to_owned()));
+    assert_eq!(
+        (language(), label.show()),
+        (Locale::En, "Cancel".to_owned())
+    );
 
     set_language(Locale::De);
     assert_eq!(language_changes(), before + 1);
-    assert_eq!((language(), label.show()), (Locale::De, "Abbrechen".to_owned()));
+    assert_eq!(
+        (language(), label.show()),
+        (Locale::De, "Abbrechen".to_owned())
+    );
     assert_eq!(question.show(), question.in_language(Locale::De));
     assert_ne!(question.show(), question.english());
     assert_eq!(crate::t!("Cancel"), "Abbrechen");
@@ -318,7 +331,10 @@ fn refuses_a_message_no_catalog_may_hold() {
             "{n, plural, offset:1 other {#}}",
             MessageError::PluralForm("offset".to_owned()),
         ),
-        ("{n, plural, = 1 {a} other {b}}", syntax("= 1 {a} other {b}}")),
+        (
+            "{n, plural, = 1 {a} other {b}}",
+            syntax("= 1 {a} other {b}}"),
+        ),
         (
             "{n, plural, =x {a} other {b}}",
             MessageError::PluralForm("x".to_owned()),
@@ -336,7 +352,10 @@ fn refuses_a_message_no_catalog_may_hold() {
         assert_eq!(parse(message), Err(error), "{message}");
     }
     // A Windows path is no escape.
-    assert_eq!(parse("C:\\xyz\\u12"), Ok(vec![Part::Text("C:\\xyz\\u12".into())]));
+    assert_eq!(
+        parse("C:\\xyz\\u12"),
+        Ok(vec![Part::Text("C:\\xyz\\u12".into())])
+    );
 }
 
 #[test]
@@ -351,7 +370,10 @@ fn reads_the_po_format_lingui_writes() {
         .iter()
         .map(|entry| (&*entry.context, &*entry.message, &*entry.translation))
         .collect();
-    assert_eq!(read, [("menu", "Open", ""), ("", "one\n\"two\"\t\\", "eins")]);
+    assert_eq!(
+        read,
+        [("menu", "Open", ""), ("", "one\n\"two\"\t\\", "eins")]
+    );
 
     for (bad, problem) in [
         ("msgstr \"a\"", "line 1: a translation with no msgid"),

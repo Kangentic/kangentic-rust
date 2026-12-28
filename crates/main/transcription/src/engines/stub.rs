@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use tokio::sync::watch;
 
-use super::{BoxFuture, EngineError, EngineSession, ResolvedModel, SessionOptions, TranscriptionEngine};
+use super::{
+    BoxFuture, EngineError, EngineSession, ResolvedModel, SessionOptions, TranscriptionEngine,
+};
 
 const PARTIALS: [&str; 5] = [
     "this",
@@ -25,7 +27,10 @@ impl TranscriptionEngine for StubEngine {
         Box::pin(async { Ok(()) })
     }
 
-    fn create_session(&self, options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError> {
+    fn create_session(
+        &self,
+        options: SessionOptions,
+    ) -> Result<Arc<dyn EngineSession>, EngineError> {
         let stop = watch::Sender::new(false);
         let mut stopped = stop.subscribe();
         tokio::spawn(async move {

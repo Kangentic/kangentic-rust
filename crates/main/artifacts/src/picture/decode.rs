@@ -134,12 +134,18 @@ pub fn decode_heic(
         return Err(PictureError::File("The picture has no size."));
     }
     if u64::from(width) * u64::from(height) > limits.max_pixels {
-        return Err(PictureError::File("The picture has more pixels than are drawn."));
+        return Err(PictureError::File(
+            "The picture has more pixels than are drawn.",
+        ));
     }
     let pixels = image.pixels();
     let rgba = pixels.ok_or(PictureError::File("The HEIC image could not be decoded."))?;
     check_size(&rgba, width, height)?;
-    Ok(RgbaPicture { width, height, rgba })
+    Ok(RgbaPicture {
+        width,
+        height,
+        rgba,
+    })
 }
 
 fn check_size(pixels: &[u8], width: u32, height: u32) -> Result<(), PictureError> {
@@ -190,7 +196,11 @@ pub fn scale_down<'a>(
         stop.check()?;
         let (top, bottom) = part_of(picture.height, height, row);
         // A row past the last one is only asked for when the picture grows in this direction.
-        let rows = picture.rgba.chunks_exact(stride).skip(top).take(bottom - top);
+        let rows = picture
+            .rgba
+            .chunks_exact(stride)
+            .skip(top)
+            .take(bottom - top);
         let mut sums = vec![[0_u64; 4]; columns.len()];
         for source in rows {
             for (sum, &(left, right)) in sums.iter_mut().zip(&columns) {
@@ -204,19 +214,30 @@ pub fn scale_down<'a>(
         for (sum, (left, right)) in sums.iter().zip(&columns) {
             let count = ((bottom - top) * (right - left)) as u64;
             // `Math.round(sum / count)`. An average of bytes is a byte.
-            let average = |total: &u64| u8::try_from((2 * total + count) / (2 * count)).unwrap_or(u8::MAX);
+            let average =
+                |total: &u64| u8::try_from((2 * total + count) / (2 * count)).unwrap_or(u8::MAX);
             rgba.extend(sum.iter().map(average));
         }
     }
-    Ok(Cow::Owned(RgbaPicture { width, height, rgba }))
+    Ok(Cow::Owned(RgbaPicture {
+        width,
+        height,
+        rgba,
+    }))
 }
 
 /// `encodePng(picture)`: a PNG with no alpha when every pixel is opaque. Every row has the Paeth filter, and
 /// the level is 6, as in the original. The bytes differ from its bytes, because the library is another one.
 pub fn encode_png(picture: &RgbaPicture) -> Result<Vec<u8>, PictureError> {
-    let RgbaPicture { width, height, rgba } = picture;
+    let RgbaPicture {
+        width,
+        height,
+        rgba,
+    } = picture;
     check_size(rgba, *width, *height)?;
-    let is_opaque = rgba.chunks_exact(4).all(|pixel| pixel.last() == Some(&u8::MAX));
+    let is_opaque = rgba
+        .chunks_exact(4)
+        .all(|pixel| pixel.last() == Some(&u8::MAX));
     let (color, pixels) = if is_opaque {
         let colors = rgba.chunks_exact(4).flat_map(|pixel| pixel.iter().take(3));
         (png::ColorType::Rgb, Cow::Owned(colors.copied().collect()))
@@ -239,7 +260,10 @@ pub fn encode_png(picture: &RgbaPicture) -> Result<Vec<u8>, PictureError> {
 
 /// `bitmapPicture(pixels, shape)`: a bitmap of the window has its colors multiplied by their alpha. This takes
 /// that back.
-pub fn bitmap_picture(mut pixels: Vec<u8>, shape: BitmapShape) -> Result<RgbaPicture, PictureError> {
+pub fn bitmap_picture(
+    mut pixels: Vec<u8>,
+    shape: BitmapShape,
+) -> Result<RgbaPicture, PictureError> {
     check_size(&pixels, shape.width, shape.height)?;
     for pixel in pixels.chunks_exact_mut(4) {
         if shape.order == BitmapOrder::Bgra {

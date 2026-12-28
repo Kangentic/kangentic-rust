@@ -30,7 +30,10 @@ fn unreachable(detail: &str, project_count: u32) -> Value {
 }
 
 fn changed_key() -> Value {
-    unreachable("@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@", 0)
+    unreachable(
+        "@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@",
+        0,
+    )
 }
 
 fn probe(fingerprint: &str) -> Value {
@@ -101,7 +104,10 @@ fn text(page: &TabPage, name: &str) -> String {
 }
 
 fn value(page: &TabPage, name: &str) -> String {
-    page.get(name).attribute("value").unwrap_or_default().to_owned()
+    page.get(name)
+        .attribute("value")
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn is_there(page: &TabPage, name: &str) -> bool {
@@ -328,7 +334,10 @@ fn a_refused_add_drops_the_password_and_keeps_the_rest() {
     page.press("ssh-add-password", "Enter");
     let sign_in = json!({ "method": "create-key", "password": "wrong" });
     assert_eq!(did(&page)[0][1][0]["signIn"], sign_in);
-    assert_eq!(text(&page, "ssh-add-error"), "Permission denied (password).");
+    assert_eq!(
+        text(&page, "ssh-add-error"),
+        "Permission denied (password)."
+    );
     assert_eq!(value(&page, "ssh-add-password"), "");
     assert!(page.is_checked("ssh-signin-password"));
     assert!(!is_there(&page, "ssh-host-row"));
@@ -474,7 +483,10 @@ fn a_connected_host_says_what_its_program_is() {
         (version, sessions)
     };
     let said = |version: &str, sessions: &str| (version.to_owned(), sessions.to_owned());
-    assert_eq!(line(json!({})), said("Program 0.53.0", "2 terminals running"));
+    assert_eq!(
+        line(json!({})),
+        said("Program 0.53.0", "2 terminals running")
+    );
     assert_eq!(
         line(program(Some("0.52.0"), 1)),
         said("Program 0.52.0 (this app is 0.53.0)", "1 terminal running")
@@ -609,7 +621,8 @@ fn a_key_of_the_app_does_not_go_with_a_new_address() {
 
 #[test]
 fn a_refused_edit_keeps_the_form_and_drops_the_password() {
-    let refused = json!({ "ssh.updateHost": { "error": "Stop the terminals running on this host first." } });
+    let refused =
+        json!({ "ssh.updateHost": { "error": "Stop the terminals running on this host first." } });
     let mut page = editing(refused);
     page.click("ssh-edit-signin-password");
     page.type_in("ssh-edit-password", "wrong");

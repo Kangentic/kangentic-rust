@@ -8,7 +8,9 @@ use kangentic_shared_types::{ActivityState, Session, SessionStatus};
 use crate::focused_sessions::{PanelSessionInput, derive_panel_session_id};
 use crate::open::{FindSessionForTask, TransientSessionEntry};
 use crate::page::Page;
-use crate::text_target::{is_password_field, resolve_focused_content_editable, resolve_focused_text_target};
+use crate::text_target::{
+    is_password_field, resolve_focused_content_editable, resolve_focused_text_target,
+};
 
 /// The terminal that had the keyboard last. The window keeps one.
 #[derive(Debug, Default)]
@@ -31,7 +33,8 @@ impl LastFocusedTerminal {
 #[must_use]
 pub fn is_running_session(sessions: &[Session], session_id: Option<&str>) -> bool {
     session_id.filter(|id| !id.is_empty()).is_some_and(|id| {
-        let is_running = |session: &Session| session.id == id && session.status == SessionStatus::Running;
+        let is_running =
+            |session: &Session| session.id == id && session.status == SessionStatus::Running;
         sessions.iter().any(is_running)
     })
 }
@@ -82,7 +85,9 @@ impl TerminalWindowLayers<'_> {
     /// One text that changes whenever the focus moves to another window (`windowFocusFingerprint`).
     #[must_use]
     pub fn focus_fingerprint(&self) -> String {
-        let id = |layer: &TerminalWindowLayer<'_>| layer.focused_window_id.unwrap_or_default().to_owned();
+        let id = |layer: &TerminalWindowLayer<'_>| {
+            layer.focused_window_id.unwrap_or_default().to_owned()
+        };
         format!(
             "board:{}|cmd:{}|mon:{}|mem:{}|wf:{}",
             id(&self.board),
@@ -130,17 +135,20 @@ pub fn resolve_focused_window_terminal(view: &TerminalView<'_>) -> Option<Focuse
     ];
     top_down.into_iter().find_map(|layer| {
         let has_focus = layer.focused_window_id.is_some_and(|id| !id.is_empty());
-        let window = layer.focused_window.filter(|_| layer.is_mounted && has_focus)?;
+        let window = layer
+            .focused_window
+            .filter(|_| layer.is_mounted && has_focus)?;
         if window.is_dormant {
             return None;
         }
         let session_id = match window.content {
             WindowContent::Conversation => return None,
             WindowContent::CommandTerminal { .. } if !view.command_bar_visible => return None,
-            WindowContent::CommandTerminal { slot } => resolve_focused_command_session_id(view, Some(slot)),
-            WindowContent::Task { task_id } => {
-                (view.find_session_for_task)(view.sessions, task_id).map(|session| session.id.clone())
+            WindowContent::CommandTerminal { slot } => {
+                resolve_focused_command_session_id(view, Some(slot))
             }
+            WindowContent::Task { task_id } => (view.find_session_for_task)(view.sessions, task_id)
+                .map(|session| session.id.clone()),
         };
         Some(FocusedWindowTerminal { session_id })
     })
@@ -148,8 +156,13 @@ pub fn resolve_focused_window_terminal(view: &TerminalView<'_>) -> Option<Focuse
 
 /// The session in a slot of the open project's Command Terminal, while that is on the screen.
 #[must_use]
-pub fn resolve_focused_command_session_id(view: &TerminalView<'_>, slot: Option<&str>) -> Option<String> {
-    let project_id = view.current_project_id.filter(|_| view.command_bar_visible)?;
+pub fn resolve_focused_command_session_id(
+    view: &TerminalView<'_>,
+    slot: Option<&str>,
+) -> Option<String> {
+    let project_id = view
+        .current_project_id
+        .filter(|_| view.command_bar_visible)?;
     let slot = slot.filter(|slot| !slot.is_empty() && !project_id.is_empty())?;
     let mut entries = view.transient_sessions.values();
     let entry = entries.find(|entry| entry.project_id == project_id && entry.slot == slot)?;

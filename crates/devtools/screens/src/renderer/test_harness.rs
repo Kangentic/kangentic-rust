@@ -12,17 +12,21 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_ui_common::page::{ElementRef, Listener, WebEvent as _, use_element_ref, window, window_size};
+use kangentic_ui_common::page::{
+    ElementRef, Listener, WebEvent as _, use_element_ref, window, window_size,
+};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
-    BRAIN, CHART_COLUMN, CHEVRONS_LEFT, FILE_DIFF, FLASK_CONICAL, FOLDER_PLUS, IconData, PLUS, WALLPAPER,
+    BRAIN, CHART_COLUMN, CHEVRONS_LEFT, FILE_DIFF, FLASK_CONICAL, FOLDER_PLUS, IconData, PLUS,
+    WALLPAPER,
 };
 use wasm_bindgen::JsCast as _;
 use web_sys::{HtmlElement, PointerEvent};
 
 use self::page::{HarnessPage, pointer_at, read_collapsed, write_collapsed};
 use self::seeding::{
-    KNOWLEDGE_GRAPH_SEED_DOCUMENTS, LARGE_CONVERSATION_SEED_TURNS, Seed, Seeding, USAGE_DATA_SEED_DAYS,
+    KNOWLEDGE_GRAPH_SEED_DOCUMENTS, LARGE_CONVERSATION_SEED_TURNS, Seed, Seeding,
+    USAGE_DATA_SEED_DAYS,
 };
 use crate::actions::use_dev_actions;
 use crate::icons::{memory_stick, messages_square};

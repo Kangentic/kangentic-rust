@@ -1,8 +1,8 @@
 //! Builds the schemas and tools `fixtures/record.ts` recorded, through the crate's own builders.
 
 use kangentic_mcp_server::schema::{
-    ArraySchema, NumberSchema, ObjectSchema, Pattern, Schema, SchemaExt, StringSchema, array, boolean,
-    literals, number, object, one_of, record, string, union, unknown,
+    ArraySchema, NumberSchema, ObjectSchema, Pattern, Schema, SchemaExt, StringSchema, array,
+    boolean, literals, number, object, one_of, record, string, union, unknown,
 };
 use kangentic_mcp_server::{Access, Definition, ToolResult, Tools};
 use serde_json::Value;
@@ -45,7 +45,9 @@ fn pattern(check: &Value) -> Pattern {
 
 fn object_of(tree: &Value) -> ObjectSchema {
     let members = tree["shape"].as_object().unwrap().iter();
-    let schema = members.fold(object(), |schema, (key, member)| schema.field(key, build(member)));
+    let schema = members.fold(object(), |schema, (key, member)| {
+        schema.field(key, build(member))
+    });
     let schema = match &tree["rest"] {
         Value::Null => schema,
         Value::String(_) => schema.strict(),

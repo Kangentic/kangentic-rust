@@ -141,7 +141,10 @@ impl Workflows {
         if self.is_prompt_in_use(session) {
             return Ok(());
         }
-        let Some(live) = sessions.get(&session.id).filter(|live| self.is_busy_turn(live)) else {
+        let Some(live) = sessions
+            .get(&session.id)
+            .filter(|live| self.is_busy_turn(live))
+        else {
             return Ok(());
         };
         let Some(place) = self.step_place_of(&live)? else {
@@ -202,7 +205,12 @@ impl Workflows {
             self.hang_check.forget(&session.id);
             return Ok(());
         };
-        if let Some(turn) = self.hang_check.interrupted.borrow_mut().get_mut(&session.id) {
+        if let Some(turn) = self
+            .hang_check
+            .interrupted
+            .borrow_mut()
+            .get_mut(&session.id)
+        {
             turn.notice_sent = true;
         }
         let quiet_minutes = whole_minutes(now - last_write_at);
@@ -240,12 +248,14 @@ impl Workflows {
         let Some(task) = task.filter(|task| task.session_id.as_deref() == Some(&session.id)) else {
             return Ok(None);
         };
-        Ok(given(task.workflow_id.as_ref()).map(|workflow_id| StepPlace {
-            project_id: session.project_id.clone(),
-            workflow_id: workflow_id.to_owned(),
-            task_id: task.id.clone(),
-            column_id: task.swimlane_id.clone(),
-        }))
+        Ok(
+            given(task.workflow_id.as_ref()).map(|workflow_id| StepPlace {
+                project_id: session.project_id.clone(),
+                workflow_id: workflow_id.to_owned(),
+                task_id: task.id.clone(),
+                column_id: task.swimlane_id.clone(),
+            }),
+        )
     }
 
     /// A task's agent works on something that should make it write.
@@ -266,7 +276,11 @@ impl Workflows {
     }
 
     fn is_prompt_in_use(&self, session: &Session) -> bool {
-        let draft = self.app.sessions.pending_draft(&session.id).unwrap_or_default();
+        let draft = self
+            .app
+            .sessions
+            .pending_draft(&session.id)
+            .unwrap_or_default();
         let deliveries = &self.app.deliveries;
         !js::trim(&draft).is_empty()
             || deliveries.has_pending_submit(&session.task_id)
@@ -294,13 +308,16 @@ impl Workflows {
             reported_path: reported_path.as_deref(),
         };
         let file = adapters.locate_history_file(agent, history).await?;
-        let Some(newest) = given(file.as_ref()).and_then(|file| self.app.folders.modified_at(file)) else {
+        let Some(newest) = given(file.as_ref()).and_then(|file| self.app.folders.modified_at(file))
+        else {
             return Ok(None);
         };
         if newest >= enough_at {
             return Ok(Some(newest));
         }
         let subagents = adapters.newest_subagent_write(agent, history);
-        Ok(Some(subagents.map_or(newest, |written| newest.max(written))))
+        Ok(Some(
+            subagents.map_or(newest, |written| newest.max(written)),
+        ))
     }
 }

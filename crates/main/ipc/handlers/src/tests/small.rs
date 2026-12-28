@@ -50,9 +50,11 @@ struct App {
 
 pub(super) fn wait(bench: &Bench, milliseconds: u64) -> oneshot::Receiver<()> {
     let (over, wait) = oneshot::channel();
-    bench.timers.after(Duration::from_millis(milliseconds), move || {
-        let _ = over.send(());
-    });
+    bench
+        .timers
+        .after(Duration::from_millis(milliseconds), move || {
+            let _ = over.send(());
+        });
     wait
 }
 
@@ -145,9 +147,17 @@ fn a_window_is_told_and_the_log_says_so() {
             .iter()
             .enumerate()
             .map(|(index, step)| {
-                let sent = send_to_renderer(&*fake, &*fake, step[1].as_str().unwrap(), step[2..].to_vec());
+                let sent = send_to_renderer(
+                    &*fake,
+                    &*fake,
+                    step[1].as_str().unwrap(),
+                    step[2..].to_vec(),
+                );
                 let mut events = bench.events();
-                events.extend(sent.err().map(|error| json!(["threw", index, error.to_string()])));
+                events.extend(
+                    sent.err()
+                        .map(|error| json!(["threw", index, error.to_string()])),
+                );
                 events
             })
             .collect();
@@ -170,8 +180,10 @@ fn a_language_is_suggested() {
         let mut config = AppConfig::default();
         let changes: Map<String, Value> = case.argument(1);
         config.display_language =
-            serde_json::from_value(changes.get("displayLanguage").cloned().unwrap_or_default()).unwrap();
-        config.has_answered_language_suggestion = changes.contains_key("hasAnsweredLanguageSuggestion");
+            serde_json::from_value(changes.get("displayLanguage").cloned().unwrap_or_default())
+                .unwrap();
+        config.has_answered_language_suggestion =
+            changes.contains_key("hasAnsweredLanguageSuggestion");
         let info = read_language_info(
             case.argument(0),
             &config,
@@ -188,7 +200,9 @@ fn a_language_is_saved_for_the_restart() {
         let mut saved = Vec::new();
         let is_saved: bool = case.argument(1);
         // A missing value is written as an object of the recorder's own.
-        let locale = case.raw_argument(0).filter(|locale| locale.get("$js").is_none());
+        let locale = case
+            .raw_argument(0)
+            .filter(|locale| locale.get("$js").is_none());
         let answer = save_language_for_restart(
             |changes: &Settings| {
                 saved.push(changes.clone());

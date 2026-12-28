@@ -91,7 +91,8 @@ mod tests {
 
     #[test]
     fn a_part_of_a_description_is_changed() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "updated-description") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "updated-description")
+        {
             let (current, options): (String, Value) = (case.argument(0), case.argument(1));
             let edits = edits_of(options.get("edits")).unwrap_or_default();
             let answer = updated_description(&current, &edits, options["append"].as_str());

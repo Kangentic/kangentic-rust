@@ -6,7 +6,8 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::agent::{account_frees_at, is_signed_out_status};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentAccount, AgentAccountKind, AgentAccountStatus, AgentUsageWindowShape, Number, RateLimitWindow,
+    AgentAccount, AgentAccountKind, AgentAccountStatus, AgentUsageWindowShape, Number,
+    RateLimitWindow,
 };
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuItem};
@@ -14,8 +15,8 @@ use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::{DragItemOptions, use_drag_item};
 use kangentic_ui_kit::icon::{
-    ARROW_LEFT_RIGHT, CHECK, ELLIPSIS_VERTICAL, GRIP_VERTICAL, KEY_ROUND, LOADER_CIRCLE, LOG_IN, ROTATE_CCW,
-    TRASH_2, TRIANGLE_EXCLAMATION_POINT,
+    ARROW_LEFT_RIGHT, CHECK, ELLIPSIS_VERTICAL, GRIP_VERTICAL, KEY_ROUND, LOADER_CIRCLE, LOG_IN,
+    ROTATE_CCW, TRASH_2, TRIANGLE_EXCLAMATION_POINT,
 };
 use kangentic_ui_utils_board::agent_display_name::agent_display_name;
 use kangentic_ui_utils_text::rate_limit_window::{
@@ -39,8 +40,7 @@ const ACTIVE_CLASS: &str = "inline-flex h-6 w-[88px] flex-shrink-0 items-center 
 const SWITCH_BUTTON_CLASS: &str = "inline-flex h-6 w-[88px] flex-shrink-0 items-center justify-center gap-[5px] rounded-md border text-xs border-edge-input text-fg hover:bg-surface-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-accent";
 /// The one that grows with its words.
 const LIMIT_SLOT_CLASS: &str = "inline-flex h-6 min-w-[88px] flex-shrink-0 items-center justify-center gap-[5px] whitespace-nowrap rounded-md border px-2 text-xs text-fg-muted";
-const TAG_CLASS: &str =
-    "flex-shrink-0 whitespace-nowrap rounded border border-edge px-1.5 text-[11px] leading-4 text-fg-muted";
+const TAG_CLASS: &str = "flex-shrink-0 whitespace-nowrap rounded border border-edge px-1.5 text-[11px] leading-4 text-fg-muted";
 
 /// On the parts of a row that step back while the account takes no session.
 const MUTED_CLASS: &str = "opacity-45";
@@ -85,9 +85,8 @@ fn elapsed_of_window(window: &RateLimitWindow, now: f64) -> Option<f64> {
 fn usage_line_key(line: &AccountUsageLine<'_>, index: usize) -> String {
     match line {
         AccountUsageLine::Live { window } => window.id.clone(),
-        AccountUsageLine::NotStarted { shape } | AccountUsageLine::Unread { shape: Some(shape) } => {
-            shape.id.clone()
-        }
+        AccountUsageLine::NotStarted { shape }
+        | AccountUsageLine::Unread { shape: Some(shape) } => shape.id.clone(),
         AccountUsageLine::Unread { shape: None } => format!("line-{index}"),
     }
 }
@@ -100,9 +99,11 @@ fn usage_line(
     now: f64,
 ) -> Element {
     let (state, shape, live) = match line {
-        AccountUsageLine::Live { window } => {
-            ("live", Some((&window.icon_kind, &window.label)), Some(*window))
-        }
+        AccountUsageLine::Live { window } => (
+            "live",
+            Some((&window.icon_kind, &window.label)),
+            Some(*window),
+        ),
         AccountUsageLine::NotStarted { shape } => {
             ("not-started", Some((&shape.icon_kind, &shape.label)), None)
         }
@@ -238,13 +239,20 @@ fn account_row_name(account: &AgentAccount, key_file_agent: bool, signed_out: bo
 
 /// Why and since when the provider refuses the account. Empty when only its sign-in says it has no plan.
 fn refusal_tip(account: &AgentAccount) -> String {
-    let refused_at = account.refused_at.as_deref().filter(|moment| !moment.is_empty());
+    let refused_at = account
+        .refused_at
+        .as_deref()
+        .filter(|moment| !moment.is_empty());
     let since = refused_at.map(|moment| LocalTime::now().format_month_day_time(moment));
     let Some(since) = since.filter(|since| !since.is_empty()) else {
         return String::new();
     };
     let since = t!("Since {refusedSince}.", refusedSince = since);
-    match account.refusal_text.as_deref().filter(|text| !text.is_empty()) {
+    match account
+        .refusal_text
+        .as_deref()
+        .filter(|text| !text.is_empty())
+    {
         Some(text) => format!("{text} {since}"),
         None => since,
     }
@@ -279,7 +287,10 @@ fn AccountRowContent(row: AccountRowProps, grip: Element) -> Element {
         .flatten();
     let limit_tip = frees_at.map_or_else(String::new, |frees_at| {
         let moment = LocalTime::now().format_month_day_time(frees_at.get() * 1000.0);
-        t!("No usage left until {freesAtMoment}", freesAtMoment = moment)
+        t!(
+            "No usage left until {freesAtMoment}",
+            freesAtMoment = moment
+        )
     });
     let status = account.status.known();
     let signed_out = status.is_some_and(is_signed_out_status);
@@ -297,10 +308,13 @@ fn AccountRowContent(row: AccountRowProps, grip: Element) -> Element {
         Vec::new()
     };
     let is_own = account.kind == AgentAccountKind::Default;
-    let offers_sign_in =
-        signed_out && (account.kind == AgentAccountKind::Folder || (is_own && row.own_sign_in_available));
+    let offers_sign_in = signed_out
+        && (account.kind == AgentAccountKind::Folder || (is_own && row.own_sign_in_available));
     let offers_remove = !is_own || row.own_removable;
-    let plan = account.plan.clone().filter(|plan| !plan.is_empty() && !no_plan);
+    let plan = account
+        .plan
+        .clone()
+        .filter(|plan| !plan.is_empty() && !no_plan);
     let key_count = account.key_names.len();
     rsx! {
         div {

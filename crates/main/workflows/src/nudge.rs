@@ -157,7 +157,11 @@ fn compose(
     parts.join(" ")
 }
 
-fn shell_sentences(shells: &[OpenShellFact], with_commands: bool, can_mark_services: bool) -> Vec<String> {
+fn shell_sentences(
+    shells: &[OpenShellFact],
+    with_commands: bool,
+    can_mark_services: bool,
+) -> Vec<String> {
     let Some(first) = shells.first() else {
         return Vec::new();
     };

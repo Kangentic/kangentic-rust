@@ -23,7 +23,9 @@ use kangentic_remote_link::helper::listening_ports::{
 use kangentic_remote_link::helper::program_versions::{
     list_installed_versions, program_directory_of, prune_old_versions,
 };
-use kangentic_remote_link::protocol::messages::{HostFileSearch, JsonPatchRequest, PtyEvent, WatchedFile};
+use kangentic_remote_link::protocol::messages::{
+    HostFileSearch, JsonPatchRequest, PtyEvent, WatchedFile,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use support::{DiskStep, MemoryFiles, START_MS};
@@ -352,7 +354,9 @@ impl World {
                 session,
                 directory,
                 status_file,
-            } => self.hooks.watch(&session, &directory, status_file.as_deref()),
+            } => self
+                .hooks
+                .watch(&session, &directory, status_file.as_deref()),
             Step::UnwatchHooks { session } => {
                 let done = self.hooks.unwatch(&session);
                 let world = self.own.get().unwrap().upgrade().unwrap();
@@ -402,7 +406,11 @@ async fn replay(fixture: &str) {
     for case in cases(fixture) {
         let world = World::new(&case.argument(0));
         for step in case.argument::<Vec<Step>>(1) {
-            let passes = if let Step::Advance { ms } = step { ms } else { 1 };
+            let passes = if let Step::Advance { ms } = step {
+                ms
+            } else {
+                1
+            };
             if !matches!(step, Step::Advance { .. }) {
                 world.run(step);
             }
@@ -438,7 +446,8 @@ async fn patches_files_as_the_original_does() {
 #[tokio::test(start_paused = true)]
 async fn a_patch_that_changes_nothing_takes_no_number() {
     let world = World::new(&serde_json::from_value(json!({})).unwrap());
-    let set = |key: &str| json!({ "path": "/a.json", "ops": [{ "op": "set", "at": [key], "value": 1 }] });
+    let set =
+        |key: &str| json!({ "path": "/a.json", "ops": [{ "op": "set", "at": [key], "value": 1 }] });
     let staged = "/a.json.kangentic-4242-1.tmp";
     let steps = json!([
         { "do": "write", "path": "/a.json", "text": "{\"a\":1}" },
@@ -459,9 +468,10 @@ async fn a_patch_that_changes_nothing_takes_no_number() {
 #[tokio::test]
 async fn refuses_a_search_that_is_no_pattern() {
     let world = World::new(&serde_json::from_value(json!({})).unwrap());
-    let search: HostFileSearch =
-        serde_json::from_value(json!({ "key": "a", "directory": "/a", "fileName": "(", "depth": 1 }))
-            .unwrap();
+    let search: HostFileSearch = serde_json::from_value(
+        json!({ "key": "a", "directory": "/a", "fileName": "(", "depth": 1 }),
+    )
+    .unwrap();
     let error = world.tail.watch("session-one", &[], &[search]).unwrap_err();
     assert_eq!(error.name, "SyntaxError");
     assert!(!world.tail.is_watching("session-one"));

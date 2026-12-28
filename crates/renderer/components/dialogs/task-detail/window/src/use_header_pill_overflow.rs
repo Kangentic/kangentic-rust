@@ -105,29 +105,32 @@ pub fn use_header_pill_overflow(
     let mut hidden = use_signal(IndexSet::new);
     let widths = use_hook(|| Rc::new(RefCell::new(HashMap::<String, f64>::new())));
     let refs = refs.clone();
-    use_effect_on((pills.to_vec(), labels, frozen), move |(pills, _, frozen)| {
-        let parts = (!frozen).then(|| HeaderParts::of(&refs)).flatten()?;
-        let pills = pills.clone();
-        let watched = parts.clone();
-        let mut recompute = move || {
-            let next = compute_hidden_pills(&pills, &parts.measure(&mut widths.borrow_mut()));
-            // The same buttons in another order are no change.
-            if *hidden.peek() != next {
-                hidden.set(next);
+    use_effect_on(
+        (pills.to_vec(), labels, frozen),
+        move |(pills, _, frozen)| {
+            let parts = (!frozen).then(|| HeaderParts::of(&refs)).flatten()?;
+            let pills = pills.clone();
+            let watched = parts.clone();
+            let mut recompute = move || {
+                let next = compute_hidden_pills(&pills, &parts.measure(&mut widths.borrow_mut()));
+                // The same buttons in another order are no change.
+                if *hidden.peek() != next {
+                    hidden.set(next);
+                }
+            };
+            recompute();
+            let watch = SizeWatch::new(recompute)?;
+            for part in [
+                &watched.header,
+                &watched.leading,
+                &watched.trailing,
+                &watched.title,
+            ] {
+                watch.watch(part);
             }
-        };
-        recompute();
-        let watch = SizeWatch::new(recompute)?;
-        for part in [
-            &watched.header,
-            &watched.leading,
-            &watched.trailing,
-            &watched.title,
-        ] {
-            watch.watch(part);
-        }
-        Some(Subscription::new(move || drop(watch)))
-    });
+            Some(Subscription::new(move || drop(watch)))
+        },
+    );
     hidden()
 }
 
@@ -163,7 +166,10 @@ impl HeaderParts {
     /// `widths` keeps the width of a button that is in the menu now.
     fn measure(&self, widths: &mut HashMap<String, f64>) -> HeaderOverflowMeasurements {
         for pill in page::all_in(&self.pills, ":scope > [data-pill-id]") {
-            if let Some(id) = pill.get_attribute("data-pill-id").filter(|id| !id.is_empty()) {
+            if let Some(id) = pill
+                .get_attribute("data-pill-id")
+                .filter(|id| !id.is_empty())
+            {
                 widths.insert(id, offset_width(&pill));
             }
         }

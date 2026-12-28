@@ -20,8 +20,8 @@ use kangentic_artifacts::originals::brought::{
     FileTransfer, OriginalInput, link_board_manifest, original_from_file, original_from_path,
 };
 use kangentic_artifacts::originals::claude::{
-    ClaudeLayoutAssumption, ClaudeLayoutReports, HOLDS_ANOTHER_FRAME_SCRIPT, HOLDS_ONLY_A_FRAME_SCRIPT,
-    claude_artifact_name,
+    ClaudeLayoutAssumption, ClaudeLayoutReports, HOLDS_ANOTHER_FRAME_SCRIPT,
+    HOLDS_ONLY_A_FRAME_SCRIPT, claude_artifact_name,
 };
 use kangentic_artifacts::originals::claude_canvas::{
     BoardPages, ClaudeBoard, CopiedCanvas, MarkedBoard, READ_FRAME_SCRIPT, READ_LIST_SCRIPT,
@@ -29,8 +29,8 @@ use kangentic_artifacts::originals::claude_canvas::{
     original_from_claude_canvas,
 };
 use kangentic_artifacts::originals::link::{
-    FRAME_ADDRESSES_SCRIPT, LinkOriginal, LinkOriginals, LinkRequest, PAGE_ANSWER_SCRIPT, PageJudgement,
-    figma_original, is_claude_content_host, judge_page, link_kind,
+    FRAME_ADDRESSES_SCRIPT, LinkOriginal, LinkOriginals, LinkRequest, PAGE_ANSWER_SCRIPT,
+    PageJudgement, figma_original, is_claude_content_host, judge_page, link_kind,
 };
 use kangentic_artifacts::originals::pane::{
     CAPTURE_OPENED_PAGE_NOTE, CallerBrowser, PaneAnswer, kit_from_pane, original_from_pane,
@@ -163,7 +163,8 @@ fn the_boards_of_a_canvas_are_those_of_the_original() {
         });
         let read: BoardPages = read.collect();
         case.assert_result(
-            &canvas_original_files(&boards, &read, case.argument(2)).map(|files| shown_files(&files)),
+            &canvas_original_files(&boards, &read, case.argument(2))
+                .map(|files| shown_files(&files)),
         );
     }
 }
@@ -222,7 +223,8 @@ async fn a_brought_path_becomes_what_the_original_makes() {
         });
         let name = case.raw_argument(0).and_then(Value::as_str);
         let transfer = FileTransfer::default();
-        let original = original_from_path(&conversions, &disk, name, asked.as_deref(), transfer).await;
+        let original =
+            original_from_path(&conversions, &disk, name, asked.as_deref(), transfer).await;
         let shown = outcome(original.map(|original| shown_original(&original))).to_string();
         let real = |name: &str| Value::from(inside.join(name).to_string_lossy()).to_string();
         let shown = shown.replace(&real("a.txt"), "\"/in/a.txt\"");
@@ -357,7 +359,11 @@ struct OnePage(Arc<Page>);
 
 #[async_trait]
 impl SnapshotPages for OnePage {
-    async fn with_snapshot_page(&self, _request: SnapshotRequest, work: SnapshotWork<'_>) -> Result<()> {
+    async fn with_snapshot_page(
+        &self,
+        _request: SnapshotRequest,
+        work: SnapshotWork<'_>,
+    ) -> Result<()> {
         work(self.0.clone()).await;
         Ok(())
     }
@@ -376,10 +382,16 @@ impl MessageReports for Reports {
     }
 
     fn report_message(&self, message: &str, tags: Tags, fingerprint: Vec<String>) -> bool {
-        assert_eq!(message, "claude.ai artifact page was not laid out as expected");
+        assert_eq!(
+            message,
+            "claude.ai artifact page was not laid out as expected"
+        );
         let part = tags["layout_assumption"].clone();
         assert_eq!(tags.len(), 1);
-        assert_eq!(fingerprint, ["claude-artifact-layout".to_owned(), part.clone()]);
+        assert_eq!(
+            fingerprint,
+            ["claude-artifact-layout".to_owned(), part.clone()]
+        );
         self.sent.lock().unwrap().push(part);
         !self.refuse_first.swap(false, Ordering::SeqCst)
     }
@@ -510,7 +522,11 @@ fn figma_page(first: Value, later: Value, picture: (u32, u32)) -> Page {
     let opened = Instant::now();
     let main = Frame::new(FIGMA, move |_| {
         let is_late = opened.elapsed().as_secs() >= 3;
-        Say::Value(if is_late { later.clone() } else { first.clone() })
+        Say::Value(if is_late {
+            later.clone()
+        } else {
+            first.clone()
+        })
     });
     Page {
         picture,
@@ -520,20 +536,37 @@ fn figma_page(first: Value, later: Value, picture: (u32, u32)) -> Page {
 
 #[tokio::test(start_paused = true)]
 async fn a_figma_link_that_did_not_open_is_told_from_one_that_did() {
-    let page =
-        |status: u32, asks: bool| json!({ "address": FIGMA, "status": status, "asksForPassword": asks });
+    let page = |status: u32, asks: bool| json!({ "address": FIGMA, "status": status, "asksForPassword": asks });
     let sign_in = json!({
         "address": "https://login.example.com/?next=https%3A%2F%2Fwww.figma.com%2Fdesign%2Fabc%2FHome",
         "status": 200, "asksForPassword": false,
     });
     for (first, later, picture, expected, shortest_ms) in [
         (page(200, false), page(200, false), (1, 1), "opened", 6_000),
-        (page(200, false), page(200, false), (0, 0), "provisional", 6_000),
+        (
+            page(200, false),
+            page(200, false),
+            (0, 0),
+            "provisional",
+            6_000,
+        ),
         (sign_in.clone(), sign_in.clone(), (1, 1), "unopened", 1_500),
-        (page(200, true), page(200, true), (1, 1), "provisional", 6_000),
+        (
+            page(200, true),
+            page(200, true),
+            (1, 1),
+            "provisional",
+            6_000,
+        ),
         // Figma sends to its sign-in only once its own scripts run.
         (page(200, false), sign_in, (1, 1), "unopened", 6_000),
-        (page(404, false), page(404, false), (1, 1), "unopened", 1_500),
+        (
+            page(404, false),
+            page(404, false),
+            (1, 1),
+            "unopened",
+            1_500,
+        ),
     ] {
         let copier = copier(figma_page(first, later, picture));
         let started = Instant::now();
@@ -558,8 +591,18 @@ async fn a_link_that_did_not_open_is_told_from_one_that_did() {
     for (link, kind, change, expected) in [
         (report, web, json!({}), "opened"),
         (report, web, json!({ "status": 404 }), "unopened"),
-        (report, web, json!({ "asksForPassword": true }), "provisional"),
-        (report, LocalArtifactOriginalKind::Claude, json!({}), "unopened"),
+        (
+            report,
+            web,
+            json!({ "asksForPassword": true }),
+            "provisional",
+        ),
+        (
+            report,
+            LocalArtifactOriginalKind::Claude,
+            json!({}),
+            "unopened",
+        ),
         (
             front,
             web,
@@ -605,7 +648,12 @@ async fn the_artifact_inside_the_page_of_claude_ai_is_copied_and_named() {
         ("", true, "Sums", ["Sums", "<h1>Sums</h1>"]),
         ("", true, "", ["Unit prices", "<h1>Sums</h1>"]),
         // A React one draws in the page itself, whatever it embeds.
-        ("<h1>App</h1>", false, "Sums", ["Unit prices", "<h1>App</h1>"]),
+        (
+            "<h1>App</h1>",
+            false,
+            "Sums",
+            ["Unit prices", "<h1>App</h1>"],
+        ),
     ] {
         let content = Frame::new(CONTENT, move |script| {
             if script == HOLDS_ONLY_A_FRAME_SCRIPT {
@@ -619,7 +667,10 @@ async fn the_artifact_inside_the_page_of_claude_ai_is_copied_and_named() {
         );
         let original = opened(copier(page).copy(ARTIFACT, CLAUDE).await);
         assert_eq!(
-            [original.name.as_str(), &text_of(&original.files, "index.html")],
+            [
+                original.name.as_str(),
+                &text_of(&original.files, "index.html")
+            ],
             expected
         );
         assert_eq!(original.url.as_deref(), Some(ARTIFACT));
@@ -635,7 +686,11 @@ async fn a_new_layout_of_the_page_is_reported_once_and_copied_all_the_same() {
         (|| Say::Value(json!(false)), CLAUDE, &[]),
         (|| Say::Hangs, CLAUDE, &[]),
         (|| Say::Fails, CLAUDE, &[]),
-        (|| Say::Value(json!(true)), LocalArtifactOriginalKind::Web, &[]),
+        (
+            || Say::Value(json!(true)),
+            LocalArtifactOriginalKind::Web,
+            &[],
+        ),
     ];
     for (holds_another, kind, expected) in cases {
         let answers = move |script: &str| {
@@ -644,10 +699,14 @@ async fn a_new_layout_of_the_page_is_reported_once_and_copied_all_the_same() {
             }
             plain_page("<h1>Zebra secret</h1>", "Zebra secret", script)
         };
-        let main = Frame::new(ARTIFACT, answers).holding(vec![Arc::new(Frame::new(CONTENT, answers))]);
+        let main =
+            Frame::new(ARTIFACT, answers).holding(vec![Arc::new(Frame::new(CONTENT, answers))]);
         let copier = copier(Page::new(Arc::new(main), ""));
         for _ in 0..2 {
-            assert_eq!(opened(copier.copy(ARTIFACT, kind).await).name, "Zebra secret");
+            assert_eq!(
+                opened(copier.copy(ARTIFACT, kind).await).name,
+                "Zebra secret"
+            );
         }
         assert_eq!(copier.reports.sent(), expected);
     }
@@ -689,7 +748,10 @@ async fn a_page_of_claude_ai_is_waited_for_while_it_loads() {
     let copier = copier(loading(|elapsed| {
         Some(vec![if elapsed < 7_000 { WARM_UP } else { CONTENT }])
     }));
-    assert_eq!(opened(copier.copy(ARTIFACT, CLAUDE).await).name, "Pricing table");
+    assert_eq!(
+        opened(copier.copy(ARTIFACT, CLAUDE).await).name,
+        "Pricing table"
+    );
     assert!(copier.reports.sent().is_empty());
 }
 
@@ -700,7 +762,10 @@ async fn a_page_of_claude_ai_that_loads_again_is_looked_at_again() {
         500..2_000 => None,
         _ => Some(vec![CONTENT]),
     }));
-    assert_eq!(opened(copier.copy(ARTIFACT, CLAUDE).await).name, "Pricing table");
+    assert_eq!(
+        opened(copier.copy(ARTIFACT, CLAUDE).await).name,
+        "Pricing table"
+    );
     assert!(copier.reports.sent().is_empty());
 }
 
@@ -795,7 +860,11 @@ impl Canvas {
             .iter()
             .map(|file| json!({ "file": file, "title": "", "width": 800, "height": 600 }))
             .collect();
-        let (list, gone, destroyed) = (self.list, self.gone_when_marked, Arc::clone(&self.destroyed));
+        let (list, gone, destroyed) = (
+            self.list,
+            self.gone_when_marked,
+            Arc::clone(&self.destroyed),
+        );
         let content = Frame::new(CONTENT, move |script| {
             if script == READ_LIST_SCRIPT {
                 return Say::Value(list.clone());
@@ -844,7 +913,10 @@ impl Canvas {
     }
 }
 
-fn board_frame(file: &'static str, read: impl Fn() -> Say + Send + Sync + 'static) -> Arc<dyn PageFrame> {
+fn board_frame(
+    file: &'static str,
+    read: impl Fn() -> Say + Send + Sync + 'static,
+) -> Arc<dyn PageFrame> {
     Arc::new(Frame::new(file, move |script| {
         if is_serializer(script) {
             return read();
@@ -902,7 +974,12 @@ async fn the_other_boards_stay_when_one_fails_or_never_answers_or_never_comes_up
         board_frame("Hangs.dc.html", || Say::Hangs),
         drawn("Good.dc.html"),
     ];
-    let marked = ["Good.dc.html", "Fails.dc.html", "Hangs.dc.html", "Absent.dc.html"];
+    let marked = [
+        "Good.dc.html",
+        "Fails.dc.html",
+        "Hangs.dc.html",
+        "Absent.dc.html",
+    ];
     let read = Canvas::with(&marked, mounted).read().await;
     assert_eq!(read.reports, ["boards_missing"]);
     let files = read.files();
@@ -925,7 +1002,9 @@ async fn boards_are_copied_after_the_content_was_stuck_for_a_moment() {
 #[tokio::test(start_paused = true)]
 async fn a_board_that_shares_its_address_is_never_asked_for() {
     let marked = ["Good.dc.html", "Dup A.dc.html", "Dup-A.dc.html"];
-    let read = Canvas::with(&marked, vec![drawn("Good.dc.html")]).read().await;
+    let read = Canvas::with(&marked, vec![drawn("Good.dc.html")])
+        .read()
+        .await;
     assert!(read.reports.is_empty());
     assert!(text_of(&read.files(), "board-02.html").contains(NOT_COPIED));
 
@@ -959,7 +1038,10 @@ async fn a_page_that_is_closed_under_the_copy_is_refused() {
     };
     for canvas in [early, late] {
         let read = canvas.read().await;
-        assert_eq!(read.refusal(), "Kangentic is closing its windows. Try again.");
+        assert_eq!(
+            read.refusal(),
+            "Kangentic is closing its windows. Try again."
+        );
         assert!(read.reports.is_empty());
     }
 }
@@ -975,7 +1057,9 @@ async fn no_read_of_a_board_runs_past_the_deadline_of_them_all() {
         })
     };
     let mounted = vec![hangs("A.dc.html"), hangs("B.dc.html")];
-    let read = Canvas::with(&["A.dc.html", "B.dc.html"], mounted).read().await;
+    let read = Canvas::with(&["A.dc.html", "B.dc.html"], mounted)
+        .read()
+        .await;
     read.refusal();
     assert_eq!(started.load(Ordering::SeqCst), 1);
     // The deadline for two boards is under the 30 s one board has.
@@ -1059,7 +1143,10 @@ async fn a_canvas_link_is_named_by_its_own_title_or_else_by_the_tab() {
                 json!([{ "file": "Main.dc.html" }])
             })
         });
-        let page = shell(Arc::new(content.holding(vec![drawn("Main.dc.html")])), tab_title);
+        let page = shell(
+            Arc::new(content.holding(vec![drawn("Main.dc.html")])),
+            tab_title,
+        );
         let original = opened(copier(page).copy(ARTIFACT, CLAUDE).await);
         assert_eq!((original.name.as_str(), original.kind), (expected, CLAUDE));
         assert_eq!(original.url.as_deref(), Some(ARTIFACT));
@@ -1130,7 +1217,9 @@ async fn the_page_in_an_agents_browser_is_saved_at_its_own_width() {
     let mut page = saved_page("<h1>Plans</h1><img src=\"kng-image-0\">", "Pricing");
     page["width"] = json!(1440.4);
     page["images"] = json!(["http://localhost:3000/logo.png"]);
-    let captured = original_from_pane(&task(shows(PRICING, page))).await.unwrap();
+    let captured = original_from_pane(&task(shows(PRICING, page)))
+        .await
+        .unwrap();
     let original = captured.held;
     assert_eq!(captured.note, None);
     assert_eq!(
@@ -1162,7 +1251,11 @@ async fn a_page_that_cannot_be_captured_says_what_to_do() {
         "Browser automation is turned off.",
     ));
     for (read, kind, detail) in [
-        (off, "automation-disabled", "Browser automation is turned off."),
+        (
+            off,
+            "automation-disabled",
+            "Browser automation is turned off.",
+        ),
         (
             blank(),
             "page-not-saved",
@@ -1204,7 +1297,9 @@ async fn a_kit_is_of_the_page_and_the_parts_asked_for() {
     let mut page = saved_page("<main>Plans</main>", "Pricing");
     page["fragments"] = json!([null]);
     let browser = task(shows(PRICING, page));
-    let captured = kit_from_pane(&browser, &[".card".to_owned()]).await.unwrap();
+    let captured = kit_from_pane(&browser, &[".card".to_owned()])
+        .await
+        .unwrap();
     assert_eq!(captured.held.url, PRICING);
     assert!(captured.held.kit.page.contains("Plans"));
     assert_eq!(captured.held.kit.fragments, [None]);
@@ -1237,7 +1332,10 @@ async fn a_design_agent_with_no_page_has_one_opened() {
     }
     // The opener's refusal goes to the agent, and the page is not read again.
     let refused = designer().opening(Err(DriveRefusal::new("no-url", "Pass url.")));
-    assert_eq!(kit_from_pane(&refused, &[]).await.err().unwrap().kind, "no-url");
+    assert_eq!(
+        kit_from_pane(&refused, &[]).await.err().unwrap().kind,
+        "no-url"
+    );
     assert_eq!(refused.scripts.lock().unwrap().len(), 1);
 }
 

@@ -6,7 +6,9 @@ use std::cell::RefCell;
 use futures_util::FutureExt as _;
 use futures_util::future::try_join3;
 use indexmap::IndexMap;
-use kangentic_shared_types::{Number, OrUnknown, Project, SerializedWorkspaceWindowKind, SessionStatus};
+use kangentic_shared_types::{
+    Number, OrUnknown, Project, SerializedWorkspaceWindowKind, SessionStatus,
+};
 use kangentic_ui_hooks::conversation_expired_toast::show_conversation_expired_notices;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores::project_cache::{BoardSnapshot, ProjectSnapshot};
@@ -49,7 +51,9 @@ fn leave(app: &MainWindow, project_id: &str) {
     let layers = &app.windows.layers;
     // First, because a window that was just closed may not be saved yet.
     let workspace = layers.board.serialize_workspace();
-    stores.configs.save_workspace_for_project(project_id, workspace);
+    stores
+        .configs
+        .save_workspace_for_project(project_id, workspace);
 
     // Nothing else closes the window of a conversation. The ones of the next project come back below.
     let windows = layers.board.get();
@@ -62,7 +66,8 @@ fn leave(app: &MainWindow, project_id: &str) {
     // A page in a window ends when the window goes, so one that shows a page stays, unseen.
     let sessions = stores.replica.get();
     let has_page = |task_id: &str| {
-        sessions.browser_open_tasks.contains(task_id) || sessions.browser_held_tasks.contains(task_id)
+        sessions.browser_open_tasks.contains(task_id)
+            || sessions.browser_held_tasks.contains(task_id)
     };
     let windows = layers.board.get();
     let plan = plan_window_retention(windows.windows.values().map(|window| &**window), has_page);
@@ -71,7 +76,9 @@ fn leave(app: &MainWindow, project_id: &str) {
     let kept = kept.filter(|task| plan.snapshot_task_ids.contains(&task.id));
     layers.retained_tasks.capture(kept.cloned());
     layers.retained_tasks.prune(&plan.snapshot_task_ids);
-    layers.board.retain_windows(project_id, &plan.retain_anchors);
+    layers
+        .board
+        .retain_windows(project_id, &plan.retain_anchors);
 
     let snapshot = ProjectSnapshot {
         board: BoardSnapshot {
@@ -162,7 +169,11 @@ fn show_snapshot(app: &MainWindow, snapshot: &ProjectSnapshot) {
 fn open_what_waits(app: &MainWindow, project_id: &str) {
     let replica = &app.stores.replica;
     let config = &app.stores.configs.get().config;
-    if let Some(task_id) = config.last_active_task_by_project.get(project_id).filter(is_set) {
+    if let Some(task_id) = config
+        .last_active_task_by_project
+        .get(project_id)
+        .filter(is_set)
+    {
         let session = replica.get().session_by_task_id.get(task_id).cloned();
         let shows = session.filter(|session| {
             session.project_id == project_id
@@ -242,7 +253,9 @@ fn load(app: &MainWindow, project_id: &str, is_switch: bool) {
 
         let loaded = loads.await;
         if let Err(error) = &loaded {
-            app.stores.window.report_failure("projects", "switch_load", error);
+            app.stores
+                .window
+                .report_failure("projects", "switch_load", error);
         }
         // Another project opened meanwhile.
         if !app.shown_project.is(&project_id) {
@@ -297,9 +310,14 @@ fn switch(app: &MainWindow, project: Option<&Project>) {
     };
 
     stores.replica.cancel_sync();
-    stores.board.set(|state| state.set_config_warnings(Vec::new()));
+    stores
+        .board
+        .set(|state| state.set_config_warnings(Vec::new()));
     drop(stores.board.fetch_open_config_warnings(project_id));
-    drop(show_conversation_expired_notices(&app.notices(), project_id));
+    drop(show_conversation_expired_notices(
+        &app.notices(),
+        project_id,
+    ));
 
     // The bottom panel stays small from the first frame when windows of tasks are about to come back.
     let config = &stores.configs.get().config;
@@ -309,16 +327,22 @@ fn switch(app: &MainWindow, project: Option<&Project>) {
         .is_some_and(|workspace| {
             workspace.windows.iter().any(|window| {
                 let kind = window.kind.as_ref();
-                kind.is_none_or(|kind| *kind == OrUnknown::Known(SerializedWorkspaceWindowKind::TaskDetail))
+                kind.is_none_or(|kind| {
+                    *kind == OrUnknown::Known(SerializedWorkspaceWindowKind::TaskDetail)
+                })
             })
         });
     let waits_for = brings_windows.then(|| project_id.to_owned());
-    stores
-        .replica
-        .set(|state| state.pending_detail_windows_project_id.clone_from(&waits_for));
+    stores.replica.set(|state| {
+        state
+            .pending_detail_windows_project_id
+            .clone_from(&waits_for)
+    });
 
     let cache = stores.configs.project_cache();
-    let snapshot = cache.snapshot(project_id).filter(|_| cache.is_warm(project_id));
+    let snapshot = cache
+        .snapshot(project_id)
+        .filter(|_| cache.is_warm(project_id));
     if let Some(snapshot) = snapshot {
         show_snapshot(app, &snapshot);
         open_what_waits(app, project_id);
@@ -338,7 +362,9 @@ fn switch(app: &MainWindow, project: Option<&Project>) {
 
 /// `useProjectSwitchEffect`. The root calls it, after everything inside it.
 pub fn use_project_switch_effect(app: &MainWindow) {
-    let project = use_store(app.stores.projects.store(), |state| state.current_project.clone());
+    let project = use_store(app.stores.projects.store(), |state| {
+        state.current_project.clone()
+    });
     let app = app.clone();
     use_effect_after_children(project, move |project| switch(&app, project.as_deref()));
 }

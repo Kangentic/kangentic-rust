@@ -48,7 +48,9 @@ use tokio_util::sync::CancellationToken;
 
 use super::checkout::{StartBranch, read_checked_out_branch};
 use super::slots::SlotReservation;
-use super::{CliSearch, CommandTerminalError, CommandTerminalStartError, CommandTerminals, TerminalAgent};
+use super::{
+    CliSearch, CommandTerminalError, CommandTerminalStartError, CommandTerminals, TerminalAgent,
+};
 use crate::app::Failure;
 use crate::detached::detach;
 use crate::register_all::messages::link_failure;
@@ -184,11 +186,15 @@ const REFUSALS: [&str; 9] = [
 /// Whether the start says no in words of its own, which is no failure to report. A shim that the launcher cannot
 /// read is a gap of the launcher's.
 fn is_expected(error: &Failure) -> bool {
-    let refused = error.downcast_ref::<StartError>().and_then(StartError::refusal);
+    let refused = error
+        .downcast_ref::<StartError>()
+        .and_then(StartError::refusal);
     let name = link_failure(&**error).name;
     error.is::<CommandTerminalStartError>()
         || REFUSALS.contains(&&*name)
-        || refused.is_some_and(|refused| !matches!(refused.refusal, StartRefusal::BatchShimUnresolved { .. }))
+        || refused.is_some_and(|refused| {
+            !matches!(refused.refusal, StartRefusal::BatchShimUnresolved { .. })
+        })
 }
 
 /// A saved prompt has to arrive as it is written. Some command lines lose its line breaks or its quotes.
@@ -227,7 +233,9 @@ impl CommandTerminals {
         let Some(project) = parts.repos.projects.get(project_id)? else {
             return Err(CommandTerminalStartError::UnknownProject.into());
         };
-        let held_slot = restore.as_ref().and_then(|restore| restore.reservation.clone());
+        let held_slot = restore
+            .as_ref()
+            .and_then(|restore| restore.reservation.clone());
         let reservation = match held_slot {
             Some(reservation) => reservation,
             None => self.reserve(&project, given(input.slot.as_ref()))?,
@@ -258,7 +266,9 @@ impl CommandTerminals {
         drop(held.on_host);
         for conversation in [held.conversation, held.predecessor].into_iter().flatten() {
             let resumed_by = held.resumed_by.as_deref();
-            parts.history.settle_resume(project_id, &conversation, resumed_by);
+            parts
+                .history
+                .settle_resume(project_id, &conversation, resumed_by);
         }
         started
     }
@@ -276,7 +286,9 @@ impl CommandTerminals {
             Default::default()
         };
         let sessions = parts.sessions.list();
-        parts.slots.reserve(&sessions, &project.id, requested, on_host)
+        parts
+            .slots
+            .reserve(&sessions, &project.id, requested, on_host)
     }
 
     fn settle_failed_on_host(&self, project: Project, session_id: String) {
@@ -315,7 +327,11 @@ impl CommandTerminals {
         };
         if let Some(row) = &resume {
             // A restore holds the conversation already.
-            if restore.is_none() && !parts.history.claim_resume(&project.id, &row.agent_session_id) {
+            if restore.is_none()
+                && !parts
+                    .history
+                    .claim_resume(&project.id, &row.agent_session_id)
+            {
                 return Err(CommandTerminalStartError::ConversationOpen.into());
             }
             held.conversation = Some(row.agent_session_id.clone());
@@ -331,7 +347,11 @@ impl CommandTerminals {
             project_path: &project.path,
             cwd: project_root,
             agent: &*agent,
-            chosen: config.agent.cli_paths.get(agent_name).and_then(Option::as_deref),
+            chosen: config
+                .agent
+                .cli_paths
+                .get(agent_name)
+                .and_then(Option::as_deref),
             require_remote: project.remote.as_ref().is_some_and(Option::is_some),
         };
         let Some(cli) = parts.clis.find(search).await? else {
@@ -402,7 +422,9 @@ impl CommandTerminals {
             let command = self.prepare_command(&starting, held).await?;
             let created = command.created_conversation().map(str::to_owned);
             let typed_opening = command.typed_opening.clone();
-            let session = self.spawn(&starting, command, &branch, reservation, held).await?;
+            let session = self
+                .spawn(&starting, command, &branch, reservation, held)
+                .await?;
             Ok::<_, Failure>((created, typed_opening, session))
         }
         .await;
@@ -427,7 +449,8 @@ impl CommandTerminals {
             prompt_delivery_error: None,
         };
         if let Some(prompt) = typed_opening {
-            self.type_opening(starting.tag, &prompt, &mut result).await?;
+            self.type_opening(starting.tag, &prompt, &mut result)
+                .await?;
         }
         Ok(result)
     }
@@ -477,7 +500,9 @@ impl CommandTerminals {
     /// A conversation goes on where the project is. Only a new one fetches, and changes the branch.
     async fn start_branch(&self, starting: &Starting<'_>) -> Result<StartBranch, Failure> {
         let Starting {
-            input, project_root, ..
+            input,
+            project_root,
+            ..
         } = *starting;
         if starting.resume.is_some() {
             let git = self.parts.git.at(project_root).await?;
@@ -505,7 +530,8 @@ impl CommandTerminals {
         let agent = starting.agent;
         let project_root = starting.project_root;
         let platform = parts.disk.platform;
-        let session_dir = platform.join(&[project_root, ".kangentic", "sessions", starting.session_id]);
+        let session_dir =
+            platform.join(&[project_root, ".kangentic", "sessions", starting.session_id]);
         let files = parts.disk.files.clone();
         let made = session_dir.clone();
         tokio::task::spawn_blocking(move || files.create_directories(&made)).await??;
@@ -518,9 +544,14 @@ impl CommandTerminals {
         agent
             .ensure_trust(project_root, starting.cli.cli_target.as_ref())
             .await?;
-        let prompt = starting.restore.and_then(|restore| restore.prompt.as_deref());
+        let prompt = starting
+            .restore
+            .and_then(|restore| restore.prompt.as_deref());
         let shell = Some(starting.shell);
-        let launch = parts.shims.resolve(&starting.cli.cli_path, shell, prompt).await;
+        let launch = parts
+            .shims
+            .resolve(&starting.cli.cli_path, shell, prompt)
+            .await;
         let mut options = self.command_options(starting, &launch, &session_dir).await;
         let input_in_alternate_screen = agent.first_prompt_may_be_typed(&options);
         let mut typed_opening = None;
@@ -535,7 +566,9 @@ impl CommandTerminals {
             options.prompt = None;
         }
         let fresh = self.fresh_conversation(starting, &options).await;
-        let created = fresh.as_ref().and_then(|fresh| fresh.agent_session_id.clone());
+        let created = fresh
+            .as_ref()
+            .and_then(|fresh| fresh.agent_session_id.clone());
         if let Some(created) = created.filter(|id| !id.is_empty()) {
             options.session_id = Some(created);
             options.resume = false;
@@ -605,8 +638,9 @@ impl CommandTerminals {
                 .resolve(self.agent_name(starting), chosen, None, resumed)
                 .await
         };
-        let of_conversation =
-            |of: fn(&CommandTerminalHistoryRow) -> &Option<String>| resume.and_then(|row| of(row).clone());
+        let of_conversation = |of: fn(&CommandTerminalHistoryRow) -> &Option<String>| {
+            resume.and_then(|row| of(row).clone())
+        };
         SpawnCommandOptions {
             agent_path: launch.agent_path.clone(),
             task_id: starting.tag.to_owned(),
@@ -693,7 +727,8 @@ impl CommandTerminals {
         options: &SpawnCommandOptions,
     ) -> Option<FreshAgentSessionId> {
         let agent = starting.agent;
-        if starting.resume.is_some() || (agent.supports_caller_session_id() && starting.cli.remote.is_none())
+        if starting.resume.is_some()
+            || (agent.supports_caller_session_id() && starting.cli.remote.is_none())
         {
             return None;
         }
@@ -712,13 +747,20 @@ impl CommandTerminals {
     }
 
     /// The environment, and the prompt off a command line that Windows would cut.
-    fn finish_command(&self, starting: &Starting<'_>, prepared: &mut TerminalCommand) -> Result<(), Caught> {
+    fn finish_command(
+        &self,
+        starting: &Starting<'_>,
+        prepared: &mut TerminalCommand,
+    ) -> Result<(), Caught> {
         let parts = &self.parts;
         let agent = starting.agent;
         let own_env = agent.build_env(&prepared.options)?;
         let account = prepared.options.account.as_ref();
         prepared.env = parts.accounts.session_env(own_env, account);
-        let Some(prompt) = starting.board_prompt.filter(|_| prepared.typed_opening.is_none()) else {
+        let Some(prompt) = starting
+            .board_prompt
+            .filter(|_| prepared.typed_opening.is_none())
+        else {
             return Ok(());
         };
         let may_be_typed = prepared.input_in_alternate_screen;
@@ -780,7 +822,9 @@ impl CommandTerminals {
                     .to_owned()
             } else {
                 let shell = starting.shell;
-                format!("The terminal's shell \"{shell}\" did not start; check it in Settings > Terminal.")
+                format!(
+                    "The terminal's shell \"{shell}\" did not start; check it in Settings > Terminal."
+                )
             };
             return Err(CommandTerminalStartError::SpawnFailed(text).into());
         }
@@ -800,12 +844,14 @@ impl CommandTerminals {
             }
         }
         if let Some(agent_session_id) = created {
-            parts.sessions.announce_agent_session_id(AgentSessionReport {
-                session_id: id,
-                task_id: starting.tag,
-                project_id: &starting.project.id,
-                agent_session_id,
-            });
+            parts
+                .sessions
+                .announce_agent_session_id(AgentSessionReport {
+                    session_id: id,
+                    task_id: starting.tag,
+                    project_id: &starting.project.id,
+                    agent_session_id,
+                });
         }
         if let Some(row) = starting.resume {
             let [model, effort] = [&row.model, &row.effort].map(Option::as_deref);
@@ -828,7 +874,8 @@ impl CommandTerminals {
             result.prompt_delivery_error = Some(true);
         }
         let current = parts.sessions.get(&session_id);
-        let Some(current) = current.filter(|session| session.status != SessionStatus::Exited) else {
+        let Some(current) = current.filter(|session| session.status != SessionStatus::Exited)
+        else {
             let text = "The Command Terminal closed before its prompt could be confirmed.";
             return Err(RefusalError::new(text).into());
         };
@@ -863,9 +910,11 @@ pub(super) fn session_input(
     } else {
         OpeningPromptDelivery::None
     };
-    let session_id_creation = command.fresh.map_or(SessionIdCreationOutcome::NotAsked, |fresh| {
-        fresh.session_id_creation
-    });
+    let session_id_creation = command
+        .fresh
+        .map_or(SessionIdCreationOutcome::NotAsked, |fresh| {
+            fresh.session_id_creation
+        });
     let secret = |(name, value)| (name, Secret(value));
     SpawnSessionInput {
         id: Some(starting.session_id.to_owned()),

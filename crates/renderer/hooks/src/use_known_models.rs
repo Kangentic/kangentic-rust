@@ -19,7 +19,9 @@ pub(crate) fn listed_agent<'a>(
 }
 
 fn capabilities<'a>(state: &'a ConfigState, agent: Option<&str>) -> Option<&'a AgentCapabilities> {
-    listed_agent(&state.agent_list, agent)?.capabilities.as_ref()
+    listed_agent(&state.agent_list, agent)?
+        .capabilities
+        .as_ref()
 }
 
 /// The models of both lists, each once, in the order of their names. What has a space in it is a name to show
@@ -85,13 +87,19 @@ pub fn use_known_models(config: &Store<ConfigState>, agent: Option<&str>) -> Vec
 
 /// `useModelAliases`
 #[must_use]
-pub fn use_model_aliases(config: &Store<ConfigState>, agent: Option<&str>) -> Vec<ModelAliasOption> {
+pub fn use_model_aliases(
+    config: &Store<ConfigState>,
+    agent: Option<&str>,
+) -> Vec<ModelAliasOption> {
     use_config_of_agent(config, agent, model_aliases)
 }
 
 /// `useModelDisplayNames`
 #[must_use]
-pub fn use_model_display_names(config: &Store<ConfigState>, agent: Option<&str>) -> IndexMap<String, String> {
+pub fn use_model_display_names(
+    config: &Store<ConfigState>,
+    agent: Option<&str>,
+) -> IndexMap<String, String> {
     use_config_of_agent(config, agent, model_display_names)
 }
 

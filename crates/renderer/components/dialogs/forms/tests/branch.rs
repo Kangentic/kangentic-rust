@@ -13,7 +13,9 @@ use compare::{compare, given, text};
 use dioxus::prelude::*;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::TaskRunMode;
-use kangentic_ui_dialogs::advanced_overrides_section::{AdvancedOverridesBoard, AdvancedOverridesSection};
+use kangentic_ui_dialogs::advanced_overrides_section::{
+    AdvancedOverridesBoard, AdvancedOverridesSection,
+};
 use kangentic_ui_dialogs::branch_picker::{
     BranchMenu, BranchPicker, BranchPickerVariant, BranchSearch, TypedRefCheck, TypedRefState,
 };
@@ -35,8 +37,10 @@ fn a_shut_picker_draws_what_the_original_draws() {
             return;
         };
         let sha = "0123456789abcdef0123456789abcdef01234567";
-        app.window
-            .answer("git.resolveRef", json!({ "ok": true, "kind": kind, "sha": sha }));
+        app.window.answer(
+            "git.resolveRef",
+            json!({ "ok": true, "kind": kind, "sha": sha }),
+        );
         let base = text(&case.argument(0), "value");
         drop(app.branches.base_refs.resolve(&base, None, false));
         queue.run();
@@ -72,16 +76,18 @@ fn an_open_menu_holds_what_the_originals_holds() {
         |case, _| {
             let current: String = case.argument(0);
             let branches: Option<_> = case.argument(2);
-            let check = case.argument::<Option<Value>>(5).map(|check| TypedRefCheck {
-                query: text(&check, "query"),
-                state: match text(&check, "status").as_str() {
-                    "checking" => TypedRefState::Checking,
-                    _ => TypedRefState::Failed {
-                        reason: serde_json::from_value(check["reason"].clone()).unwrap(),
-                        error: text(&check, "error"),
+            let check = case
+                .argument::<Option<Value>>(5)
+                .map(|check| TypedRefCheck {
+                    query: text(&check, "query"),
+                    state: match text(&check, "status").as_str() {
+                        "checking" => TypedRefState::Checking,
+                        _ => TypedRefState::Failed {
+                            reason: serde_json::from_value(check["reason"].clone()).unwrap(),
+                            error: text(&check, "error"),
+                        },
                     },
-                },
-            });
+                });
             let search = BranchSearch {
                 query: case.argument(1),
                 is_loading: branches.is_none(),

@@ -127,8 +127,12 @@ impl DatabaseKind {
 
 impl Schema {
     fn statements(&'static self) -> &'static [Statement] {
-        self.parsed
-            .get_or_init(|| self.script.split(";\n\n").filter_map(Statement::parse).collect())
+        self.parsed.get_or_init(|| {
+            self.script
+                .split(";\n\n")
+                .filter_map(Statement::parse)
+                .collect()
+        })
     }
 
     pub(crate) fn create(&'static self, connection: &Connection) -> rusqlite::Result<()> {
@@ -152,14 +156,17 @@ impl Schema {
             match found {
                 Some(object) if squash(&object.sql) == squash(statement.sql) => {}
                 Some(_) if statement.is_plain_table() => updated_tables.push(statement.name),
-                Some(_) => differences.push(format!("the {kind} {} is another one", statement.name)),
+                Some(_) => {
+                    differences.push(format!("the {kind} {} is another one", statement.name))
+                }
                 None if statement.kind == ObjectKind::Table => {
                     differences.push(format!("there is no table {}", statement.name));
                 }
                 None if self.made_once.contains(&statement.name) => {
                     // One of these has had two names. A board from before the change keeps the old one.
                     let renamed = stored.iter().any(|object| {
-                        object.kind == kind && index_target(&object.sql) == index_target(statement.sql)
+                        object.kind == kind
+                            && index_target(&object.sql) == index_target(statement.sql)
                     });
                     if !renamed {
                         differences.push(format!("there is no index {}", statement.name));
@@ -301,8 +308,9 @@ struct Table {
 
 impl Table {
     fn read(connection: &Connection, table: &str) -> rusqlite::Result<Self> {
-        let mut columns = connection
-            .prepare("SELECT name, type, \"notnull\", dflt_value, pk, hidden FROM pragma_table_xinfo(?1)")?;
+        let mut columns = connection.prepare(
+            "SELECT name, type, \"notnull\", dflt_value, pk, hidden FROM pragma_table_xinfo(?1)",
+        )?;
         let columns = columns
             .query_map([table], |row| {
                 let mut description: String = row.get(1)?;
@@ -382,10 +390,15 @@ impl Table {
         for (name, column) in found.columns.iter().filter(|(name, _)| unknown(name)) {
             later_columns = true;
             if !column.may_be_left_out {
-                differences.push(format!("the column {table}.{name} is unknown and needs a value"));
+                differences.push(format!(
+                    "the column {table}.{name} is unknown and needs a value"
+                ));
             }
         }
-        let foreign_keys = found.foreign_keys.iter().filter(|(column, _)| !unknown(column));
+        let foreign_keys = found
+            .foreign_keys
+            .iter()
+            .filter(|(column, _)| !unknown(column));
         if !self.foreign_keys.iter().eq(foreign_keys) {
             differences.push(format!("the table {table} refers to other rows"));
         }

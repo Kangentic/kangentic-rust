@@ -36,7 +36,10 @@ impl BridgedAgents {
     /// The agents of the registry in its order. `runtime_of` gives the `runtime` of the one with a name, and an agent
     /// it has none for is left out, so that no start can run one whose output nothing reads.
     #[must_use]
-    pub fn new(registry: &AgentRegistry, runtime_of: impl Fn(&str) -> Option<Rc<dyn AgentRuntime>>) -> Self {
+    pub fn new(
+        registry: &AgentRegistry,
+        runtime_of: impl Fn(&str) -> Option<Rc<dyn AgentRuntime>>,
+    ) -> Self {
         let agents = registry.adapters().filter_map(|adapter| {
             let runtime = runtime_of(adapter.name())?;
             Some(Rc::new(AppAgent::new(adapter.clone(), runtime)))

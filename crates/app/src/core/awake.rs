@@ -66,8 +66,13 @@ impl Awake {
     /// `startStayAwakeOnce`. A later change of the setting reaches it through [`Desk::stay_awake`].
     pub fn start_stay_awake(&self, is_enabled: bool) {
         self.stay_awake.start_once(&self.sessions.events(), || {
-            let blocker = system_stay_awake_blocker(self.runtime.clone(), stay_awake_reporter(Arc::new(Log)));
-            StayAwakeHolder::new(blocker, is_enabled, Box::new(|line| tracing::info!("{line}")))
+            let blocker =
+                system_stay_awake_blocker(self.runtime.clone(), stay_awake_reporter(Arc::new(Log)));
+            StayAwakeHolder::new(
+                blocker,
+                is_enabled,
+                Box::new(|line| tracing::info!("{line}")),
+            )
         });
     }
 
@@ -89,7 +94,10 @@ impl Awake {
 
     /// `runAppNapSelfChecks`. The mark on later reports has no use here, because the port sends none.
     pub fn check_app_nap(&self) -> LocalBoxFuture<'static, ()> {
-        let (activity, reporter) = (Arc::clone(&self.app_nap), Arc::clone(&self.app_nap_reporter));
+        let (activity, reporter) = (
+            Arc::clone(&self.app_nap),
+            Arc::clone(&self.app_nap_reporter),
+        );
         let (retrieval, terminals) = (self.retrieval.clone(), self.terminals.clone());
         Box::pin(async move {
             let ask_terminals = terminals.map(|terminals| {

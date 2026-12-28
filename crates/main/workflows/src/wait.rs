@@ -67,10 +67,11 @@ impl BoardWaitReader<'_> {
         columns: &[Swimlane],
         route: Option<Route<'_>>,
     ) -> IndexSet<String> {
-        self.try_read(project_id, columns, route).unwrap_or_else(|error| {
-            self.workflows.report(&error, "board_waits_read");
-            IndexSet::new()
-        })
+        self.try_read(project_id, columns, route)
+            .unwrap_or_else(|error| {
+                self.workflows.report(&error, "board_waits_read");
+                IndexSet::new()
+            })
     }
 
     fn try_read(
@@ -95,7 +96,12 @@ impl BoardWaitReader<'_> {
                 .insert(column_id.to_owned(), rows.clone());
             Ok(rows)
         };
-        board_wait_column_ids(&*self.workflows.app.automation_rules, columns, rows_of, route)
+        board_wait_column_ids(
+            &*self.workflows.app.automation_rules,
+            columns,
+            rows_of,
+            route,
+        )
     }
 
     /// `askedWaits`: the waits that somebody asked for, and not the board.
@@ -119,7 +125,12 @@ impl Workflows {
     /// `readBoardWaits`: the columns of the task's route that only a person moves a card out of. None when the board
     /// cannot be read.
     #[must_use]
-    pub fn board_waits(&self, project_id: &str, columns: &[Swimlane], task: &Task) -> HashSet<String> {
+    pub fn board_waits(
+        &self,
+        project_id: &str,
+        columns: &[Swimlane],
+        task: &Task,
+    ) -> HashSet<String> {
         let waits = self.board_wait_reader();
         waits
             .read(project_id, columns, Some(task.into()))
@@ -168,7 +179,10 @@ pub(crate) fn resolve_wait_names(
             .find(|column| !column.is_ghost && key(&column.name) == wanted);
         let Some(column) = named else {
             let candidates = route_candidates(columns);
-            let usable: Vec<&str> = candidates.iter().map(|column| column.name.as_str()).collect();
+            let usable: Vec<&str> = candidates
+                .iter()
+                .map(|column| column.name.as_str())
+                .collect();
             return Err(refusing.because(&format!(
                 "wait \"{name}\" is not a column on that task's board. Use one of: {}.",
                 usable.join(", ")
@@ -242,7 +256,9 @@ pub(crate) fn split_plan_step_waits(
         let refusal = refusals::wait_plan_step_automatic(name).english();
         return Err(WorkflowError::request(format!("{prefix}{refusal}")));
     }
-    let outside_plan = wait_ids.into_iter().filter(|id| !plan_step_ids.contains(id));
+    let outside_plan = wait_ids
+        .into_iter()
+        .filter(|id| !plan_step_ids.contains(id));
     Ok(SplitWaits {
         waits: outside_plan.collect(),
         plan_approval: Some(PlanApproval::Manual),
@@ -251,7 +267,11 @@ pub(crate) fn split_plan_step_waits(
 }
 
 /// `waitsOnRoute`: the waits in columns the task visits.
-pub(crate) fn waits_on_route(columns: &[Swimlane], route: Route<'_>, wait_ids: &[String]) -> Vec<String> {
+pub(crate) fn waits_on_route(
+    columns: &[Swimlane],
+    route: Route<'_>,
+    wait_ids: &[String],
+) -> Vec<String> {
     let on_route = route_columns(columns, route);
     let is_visited = |id: &&String| on_route.iter().any(|column| column.id == **id);
     wait_ids.iter().filter(is_visited).cloned().collect()

@@ -15,14 +15,18 @@ use kangentic_ipc_helpers::idle_restart::SettingsRestart;
 use kangentic_ipc_helpers::owed_message_delivery::BackgroundMessages;
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
 use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
-use kangentic_pty_sessions::registry::{SuspendDbAction, decide_suspend_db_action, is_live_session};
+use kangentic_pty_sessions::registry::{
+    SuspendDbAction, decide_suspend_db_action, is_live_session,
+};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutoCommandMode, Project, Session, SuspendedBy, Task};
 use kangentic_transition_engine::StoredMode;
 use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
 use kangentic_transition_engine::resume_prompt_delivery::text_left_to_type;
-use kangentic_transition_engine::session_lifecycle::{BrowserHolds, QueuedFreshStartFate, SessionRows};
+use kangentic_transition_engine::session_lifecycle::{
+    BrowserHolds, QueuedFreshStartFate, SessionRows,
+};
 use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
 use kangentic_transition_engine::terminal_submit_scheduler::ReportOutcome;
@@ -211,9 +215,14 @@ impl SessionReconcile {
                 metrics.refine_transcript_tokens(project_id, session_id, &record.id);
                 metrics.refine_transcript_tool_counts(project_id, session_id, &record.id);
                 // Now, while its worktree is there and its branch is not merged.
-                let project_path = parts.repos.projects.get(project_id)?.map(|project| project.path);
+                let project_path = parts
+                    .repos
+                    .projects
+                    .get(project_id)?
+                    .map(|project| project.path);
                 let project_path = project_path.as_deref();
-                let base_branch = resolve_default_base_branch(&*parts.board, &*parts.settings, project_path);
+                let base_branch =
+                    resolve_default_base_branch(&*parts.board, &*parts.settings, project_path);
                 let base_branch = Some(&*base_branch);
                 let churn = &parts.churn;
                 churn.capture_git_churn(&task, project_id, &record.id, project_path, base_branch);
@@ -247,7 +256,9 @@ impl SessionReconcile {
         task_id: &str,
         request: RestartRequest,
     ) -> SettingsRestart {
-        let restarted = self.restart(project_id, project_path, task_id, request).await;
+        let restarted = self
+            .restart(project_id, project_path, task_id, request)
+            .await;
         restarted.unwrap_or_else(|error| {
             self.report(&*error, "reconcile_read");
             SettingsRestart::Declined(format!("restart failed: {error}"))
@@ -262,7 +273,11 @@ impl SessionReconcile {
         request: RestartRequest,
     ) -> Result<SettingsRestart, Failure> {
         let parts = &*self.parts;
-        let task = parts.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?;
+        let task = parts
+            .repos
+            .of(Some(project_id))?
+            .tasks()
+            .get_by_id(task_id)?;
         let Some(session_id) = task.as_ref().and_then(session_of) else {
             return Ok(SettingsRestart::Restarted);
         };
@@ -281,7 +296,9 @@ impl SessionReconcile {
         };
         if let Err(error) = suspended {
             self.report(&*error, "settings_suspend");
-            return Ok(SettingsRestart::Declined(format!("suspend failed: {error}")));
+            return Ok(SettingsRestart::Declined(format!(
+                "suspend failed: {error}"
+            )));
         }
 
         // As it is now, because it may have moved meanwhile.
@@ -294,12 +311,16 @@ impl SessionReconcile {
             StartError::CalledOff(aborted) => Failure::from(aborted),
             error => error.into(),
         });
-        let has_prompt = request.resume_prompt.is_some_and(|prompt| !prompt.is_empty());
-        let resumed =
-            resumed.and_then(|outcome| self.after_resume(project_id, task_id, has_prompt, &outcome));
+        let has_prompt = request
+            .resume_prompt
+            .is_some_and(|prompt| !prompt.is_empty());
+        let resumed = resumed
+            .and_then(|outcome| self.after_resume(project_id, task_id, has_prompt, &outcome));
         Ok(match resumed {
             Ok(()) => SettingsRestart::Restarted,
-            Err(error) if is_abort_error(&*error) => SettingsRestart::Declined("respawn aborted".to_owned()),
+            Err(error) if is_abort_error(&*error) => {
+                SettingsRestart::Declined("respawn aborted".to_owned())
+            }
             Err(error) => {
                 self.report(&*error, "settings_respawn");
                 SettingsRestart::Declined(format!("respawn failed: {error}"))
@@ -363,7 +384,10 @@ impl SessionReconcile {
             parts.sessions.mark_idle_authoritative(session_id);
         }
         // What the command line could not carry is typed.
-        let left = text_left_to_type(outcome.typed_opening.as_deref(), outcome.unsent_prompt.as_deref());
+        let left = text_left_to_type(
+            outcome.typed_opening.as_deref(),
+            outcome.unsent_prompt.as_deref(),
+        );
         let Some(message) = left else { return Ok(()) };
         let agent = task.as_ref().and_then(|task| task.agent.as_deref());
         let message = AgentMessage {
@@ -469,6 +493,8 @@ impl SessionReconcile {
 
 impl fmt::Debug for SessionReconcile {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("SessionReconcile").finish_non_exhaustive()
+        formatter
+            .debug_struct("SessionReconcile")
+            .finish_non_exhaustive()
     }
 }

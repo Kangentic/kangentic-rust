@@ -9,10 +9,11 @@ pub mod text;
 pub mod tool_counts;
 
 pub use adapter::{
-    ActivityDetection, AgentServices, AnswerError, AnswerOptions, Limits, McpConnection, OnAnswerEvent,
-    ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, RemoteTranscriptIndex, Retrieval,
-    RunRelay, SessionIdSearch, SessionReading, SettingsChangeSpec, SpawnCommandOptions, StartRunRelay,
-    SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, Limits, McpConnection,
+    OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow,
+    RemoteTranscriptIndex, Retrieval, RunRelay, SessionIdSearch, SessionReading,
+    SettingsChangeSpec, SpawnCommandOptions, StartRunRelay, SubagentSpawnLink,
+    SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
 };
 pub use machine::{FileTimes, Machine};
 
@@ -24,7 +25,9 @@ pub fn lock<Value>(mutex: &Mutex<Value>) -> MutexGuard<'_, Value> {
 }
 
 /// Does work that waits for the disk on a thread for that.
-pub async fn blocking<Answer: Send + 'static>(work: impl FnOnce() -> Answer + Send + 'static) -> Answer {
+pub async fn blocking<Answer: Send + 'static>(
+    work: impl FnOnce() -> Answer + Send + 'static,
+) -> Answer {
     match tokio::task::spawn_blocking(work).await {
         Ok(answer) => answer,
         Err(failure) => std::panic::resume_unwind(failure.into_panic()),

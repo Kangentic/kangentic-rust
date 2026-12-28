@@ -36,7 +36,11 @@ impl SurfaceName {
             Self::AppRail => ("app rail", Fill, msg!("Failed to load the app rail")),
             Self::TitleBar => ("title bar", Bar, msg!("Failed to load the title bar")),
             Self::Board => ("board", Fill, msg!("Failed to load the board")),
-            Self::TerminalPanel => ("terminal panel", Fill, msg!("Failed to load the terminal panel")),
+            Self::TerminalPanel => (
+                "terminal panel",
+                Fill,
+                msg!("Failed to load the terminal panel"),
+            ),
             Self::Backlog => ("backlog", Fill, msg!("Failed to load the backlog")),
             Self::StatusBar => ("status bar", Bar, msg!("Failed to load the status bar")),
             Self::Settings => ("settings", Overlay, msg!("Failed to load settings")),

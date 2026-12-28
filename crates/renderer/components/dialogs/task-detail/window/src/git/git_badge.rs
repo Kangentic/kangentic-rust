@@ -34,7 +34,11 @@ fn fact(id: &str, kind: IconBadgeKind, label: String) -> TooltipRow {
 
 /// Everything that is so, where the mark says only the first.
 #[must_use]
-pub fn changes_facts(pr_fix_count: usize, pr_ready: bool, state: Option<&GitWorkState>) -> Vec<TooltipRow> {
+pub fn changes_facts(
+    pr_fix_count: usize,
+    pr_ready: bool,
+    state: Option<&GitWorkState>,
+) -> Vec<TooltipRow> {
     let mut facts = Vec::new();
     if pr_fix_count > 0 {
         let label = t!(
@@ -43,7 +47,11 @@ pub fn changes_facts(pr_fix_count: usize, pr_ready: bool, state: Option<&GitWork
         );
         facts.push(fact("pr-problems", IconBadgeKind::Problems, label));
     } else if pr_ready {
-        facts.push(fact("pr-ready", IconBadgeKind::Ready, t!("Pull request ready")));
+        facts.push(fact(
+            "pr-ready",
+            IconBadgeKind::Ready,
+            t!("Pull request ready"),
+        ));
     }
     let file_count = state.map_or(0.0, |state| state.uncommitted_file_count.get());
     if file_count > 0.0 {

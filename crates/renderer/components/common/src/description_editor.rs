@@ -35,13 +35,17 @@ impl PageTextArea {
     /// The ends of the selection, in UTF-16 units.
     fn selection(&self) -> (usize, usize) {
         let place = |end: Result<Option<u32>, _>| end.ok().flatten().unwrap_or_default() as usize;
-        (place(self.0.selection_start()), place(self.0.selection_end()))
+        (
+            place(self.0.selection_start()),
+            place(self.0.selection_end()),
+        )
     }
 
     /// `document.execCommand`, the one way to change the text that undo knows. The page hears of the new
     /// text through `input`, before this returns.
     fn command(name: &str, value: &str) -> bool {
-        let document = page::document().and_then(|document| document.dyn_into::<HtmlDocument>().ok());
+        let document =
+            page::document().and_then(|document| document.dyn_into::<HtmlDocument>().ok());
         document.is_some_and(|document| {
             document
                 .exec_command_with_show_ui_and_value(name, false, value)
@@ -100,7 +104,13 @@ fn edit_for_key(
         return indent_list_selection(value, start, end, key.shift_key);
     }
     // These keys are fixed, so the user's own do not matter.
-    let is_combo = |action_id| matches_combo(ComboEvent::Key(key), effective_combo(action_id, None), is_mac);
+    let is_combo = |action_id| {
+        matches_combo(
+            ComboEvent::Key(key),
+            effective_combo(action_id, None),
+            is_mac,
+        )
+    };
     if is_combo("description.bold") {
         Some(toggle_wrap(value, start, end, "**"))
     } else if is_combo("description.italic") {
@@ -174,7 +184,8 @@ pub fn DescriptionEditor(
         }
     };
     let handle_key = {
-        let (outside, textarea, paste_plain) = (outside.clone(), textarea.clone(), paste_plain.clone());
+        let (outside, textarea, paste_plain) =
+            (outside.clone(), textarea.clone(), paste_plain.clone());
         let handle_menu_key = mentions.handle_key;
         move |event: KeyboardEvent| {
             handle_menu_key.call(event.clone());
@@ -187,7 +198,11 @@ pub fn DescriptionEditor(
             let key = key_state(&event);
             let is_mac = outside.is_mac();
             let paste_plain_combo = effective_combo("description.pastePlain", None);
-            paste_plain.set(matches_combo(ComboEvent::Key(&key), paste_plain_combo, is_mac));
+            paste_plain.set(matches_combo(
+                ComboEvent::Key(&key),
+                paste_plain_combo,
+                is_mac,
+            ));
             if paste_plain.get() {
                 return;
             }

@@ -7,22 +7,24 @@ use std::rc::Rc;
 use kangentic_agent_launch::running_work::ApprovalTask;
 use kangentic_db_repositories::WorkflowRepository;
 use kangentic_shared_domain::js::{first_units, trim};
-use kangentic_shared_domain::workflows::{refusals, task_plan_approval_sentence, workflow_shown_state};
+use kangentic_shared_domain::workflows::{
+    refusals, task_plan_approval_sentence, workflow_shown_state,
+};
 use kangentic_shared_types::{
     Number, OrUnknown, Workflow, WorkflowAgentFailure, WorkflowState, WorkflowTaskPlace,
 };
 use kangentic_workflows::{
     AddedTaskInput, NeverStartedDeletion, PlanInput, PlannedTaskInput, ProjectAccessWhen,
-    ReleasedWorkflowTask, TaskRouteInput, WorkflowError, WorkflowRemoval, WorkflowTaskView, WorkflowView,
-    board_task_label, describe_plan_approval_for_reply, describe_routes_for_reply, describe_state,
-    describe_waits_for_reply, format_workflow, list_of, workflow_title_key,
+    ReleasedWorkflowTask, TaskRouteInput, WorkflowError, WorkflowRemoval, WorkflowTaskView,
+    WorkflowView, board_task_label, describe_plan_approval_for_reply, describe_routes_for_reply,
+    describe_state, describe_waits_for_reply, format_workflow, list_of, workflow_title_key,
 };
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use self::input::{
-    clearable, link_input, links_of, names_given, needed, plan_approval_of, planned_tasks, revision_of,
-    run_settings, selector, text, waits_for,
+    clearable, link_input, links_of, names_given, needed, plan_approval_of, planned_tasks,
+    revision_of, run_settings, selector, text, waits_for,
 };
 use crate::commands::COMMANDS;
 use crate::context::CommandContext;
@@ -31,7 +33,8 @@ use crate::label_and_priority::keep_label_colors;
 use crate::params::Params;
 use crate::response::CommandResponse;
 use crate::running_work_guard::{
-    RunningWorkTeardown, approve_running_work, counted, needs_running_work_check, refuse_unapproved_reset,
+    RunningWorkTeardown, approve_running_work, counted, needs_running_work_check,
+    refuse_unapproved_reset,
 };
 
 /// One of the commands about workflows. `None` when the command is not one.
@@ -63,8 +66,14 @@ pub(crate) async fn answer(
 }
 
 /// `reportWorkflowCommandFailure`
-fn failure(context: &CommandContext, command: &'static str, error: &CommandError) -> CommandResponse {
-    if let CommandError::Declined(message) | CommandError::Workflow(WorkflowError::Request(message)) = error {
+fn failure(
+    context: &CommandContext,
+    command: &'static str,
+    error: &CommandError,
+) -> CommandResponse {
+    if let CommandError::Declined(message)
+    | CommandError::Workflow(WorkflowError::Request(message)) = error
+    {
         return CommandResponse::declined(message.clone());
     }
     context.app.reports.report(error, command, None, false);
@@ -108,13 +117,18 @@ fn listed_board_waits<'a>(
     let key = |name: &String| trim(name).to_lowercase();
     let mut waits = Vec::new();
     for (task, wait) in listed {
-        let is_named = |view: &&WorkflowTaskView| view.key == task || view.task_id.as_deref() == Some(task);
+        let is_named =
+            |view: &&WorkflowTaskView| view.key == task || view.task_id.as_deref() == Some(task);
         let Some(view) = views.iter().find(is_named) else {
             continue;
         };
         let wanted: Vec<String> = wait.iter().map(key).collect();
         let columns = view.board_wait.iter();
-        waits.extend(columns.filter(|column| wanted.contains(&key(column))).cloned());
+        waits.extend(
+            columns
+                .filter(|column| wanted.contains(&key(column)))
+                .cloned(),
+        );
     }
     waits
 }
@@ -130,7 +144,10 @@ fn workflow_of(params: Params<'_>, context: &CommandContext) -> Result<Workflow>
 }
 
 fn read(context: &CommandContext, workflow_id: &str) -> Result<WorkflowView> {
-    context.app.workflow_calls.read(&context.project_id, workflow_id)
+    context
+        .app
+        .workflow_calls
+        .read(&context.project_id, workflow_id)
 }
 
 fn shown_state(context: &CommandContext, workflow: &Workflow) -> Result<OrUnknown<WorkflowState>> {
@@ -169,7 +186,9 @@ fn list_workflows(params: Params<'_>, context: &CommandContext) -> Result<Comman
         let progress = if workflow.state == WorkflowState::Draft {
             format!("{} planned tasks", tasks.len())
         } else {
-            let done = tasks.iter().filter(|task| task.place == WorkflowTaskPlace::Done);
+            let done = tasks
+                .iter()
+                .filter(|task| task.place == WorkflowTaskPlace::Done);
             format!("{} of {} done", done.count(), tasks.len())
         };
         let Workflow {
@@ -247,7 +266,10 @@ async fn save_workflow(params: Params<'_>, context: &CommandContext) -> Result<C
         ]))
     });
     let Workflow {
-        id, title, revision, ..
+        id,
+        title,
+        revision,
+        ..
     } = &saved;
     let message = format!(
         "Saved: {}, {}. \"{title}\" (id {id}) is at revision {revision}.{} The user starts the workflow when they are ready.",
@@ -295,13 +317,19 @@ async fn start_workflow(params: Params<'_>, context: &CommandContext) -> Result<
             .tasks
             .iter()
             .find(|task| task.task_id.as_ref() == Some(&finished.task_id));
-        board_task_label(task.and_then(|task| task.board.as_deref()), finished.display_id)
+        board_task_label(
+            task.and_then(|task| task.board.as_deref()),
+            finished.display_id,
+        )
     });
     let finished: Vec<String> = finished.collect();
     let finished = if finished.is_empty() {
         String::new()
     } else {
-        format!(" Already in Done, counted as finished: {}.", list_of(&finished))
+        format!(
+            " Already in Done, counted as finished: {}.",
+            list_of(&finished)
+        )
     };
     let clauses = joined([
         describe_plan_approval_for_reply(&view),
@@ -346,7 +374,9 @@ fn agent_count(count: Number) -> String {
 
 /// `#4, #5 and #6`
 fn display_list(display_ids: impl IntoIterator<Item = Number>) -> String {
-    let labels = display_ids.into_iter().map(|display_id| format!("#{display_id}"));
+    let labels = display_ids
+        .into_iter()
+        .map(|display_id| format!("#{display_id}"));
     list_of(&labels.collect::<Vec<_>>())
 }
 
@@ -386,7 +416,9 @@ async fn resume_workflow(params: Params<'_>, context: &CommandContext) -> Result
     let calls = &context.app.workflow_calls;
     calls.ready()?;
     let source = control_source(context);
-    let resumed = calls.resume(&context.project_id, &workflow.id, &source).await?;
+    let resumed = calls
+        .resume(&context.project_id, &workflow.id, &source)
+        .await?;
     let report = &resumed.report;
     let message = format!(
         "Resumed \"{}\" ({} resumed, {} started, {} already running).{}",
@@ -408,7 +440,8 @@ fn rename_workflow(params: Params<'_>, context: &CommandContext) -> Result<Comma
     let wanted = workflow_title_key(title);
     let others = repository(context, &*context.database()?).list_all()?;
     let mut others = others.iter();
-    let namesake = others.find(|other| other.id != workflow.id && workflow_title_key(&other.title) == wanted);
+    let namesake =
+        others.find(|other| other.id != workflow.id && workflow_title_key(&other.title) == wanted);
     if let Some(namesake) = namesake {
         return decline(format!(
             "Another workflow here is already named \"{}\". Pick another name, or rename that one first.",
@@ -434,7 +467,10 @@ fn rename_workflow(params: Params<'_>, context: &CommandContext) -> Result<Comma
     Ok(CommandResponse::told(message, data))
 }
 
-async fn add_workflow_task(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+async fn add_workflow_task(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let workflow = workflow_of(params, context)?;
     let calls = &context.app.workflow_calls;
     let home = &context.project_id;
@@ -473,7 +509,11 @@ async fn add_workflow_task(params: Params<'_>, context: &CommandContext) -> Resu
         let added_only = std::slice::from_ref(added);
         let listed = listed_board_waits(added_only, [(added.key.as_str(), wait.as_slice())]);
         let routes = describe_routes_for_reply(added_only, false, &listed);
-        Ok(format!("{}{}", plan_approval_clause(added), spaced(&routes)))
+        Ok(format!(
+            "{}{}",
+            plan_approval_clause(added),
+            spaced(&routes)
+        ))
     });
     let message = format!(
         "Added #{} \"{}\" to \"{}\" in To Do. It starts when nothing it waits for is left and an agent slot is free.{clauses}",
@@ -495,8 +535,14 @@ fn link_workflow_tasks(params: Params<'_>, context: &CommandContext) -> Result<C
     let input = link_input(params)?;
     let calls = &context.app.workflow_calls;
     calls.ready()?;
-    let joined = calls.link(&context.project_id, &workflow.id, &input)?.joined;
-    let place = if joined.len() == 1 { "it is" } else { "they are" };
+    let joined = calls
+        .link(&context.project_id, &workflow.id, &input)?
+        .joined;
+    let place = if joined.len() == 1 {
+        "it is"
+    } else {
+        "they are"
+    };
     let joined: Vec<String> = joined
         .iter()
         .map(|task| format!("#{}", task.display_id))
@@ -583,7 +629,8 @@ fn removal_dependents(removal: &WorkflowRemoval) -> String {
         } else {
             ("wait", "start")
         };
-        clause = format!(" {freed} no longer {waits} on anything and {starts} when the workflow runs.");
+        clause =
+            format!(" {freed} no longer {waits} on anything and {starts} when the workflow runs.");
     }
     for dependent in &removal.still_waiting {
         let blockers = display_list(dependent.still_waits_for.iter().copied());
@@ -605,12 +652,17 @@ fn remove_from_workflow(params: Params<'_>, context: &CommandContext) -> Result<
     )))
 }
 
-async fn send_workflow_task_to_todo(params: Params<'_>, context: &CommandContext) -> Result<CommandResponse> {
+async fn send_workflow_task_to_todo(
+    params: Params<'_>,
+    context: &CommandContext,
+) -> Result<CommandResponse> {
     let workflow = workflow_of(params, context)?;
     let (app, home) = (&context.app, &context.project_id);
     app.workflow_calls.ready()?;
     let selector = selector(params)?;
-    let checked = app.workflow_checks.send_back(home, &workflow.id, &selector)?;
+    let checked = app
+        .workflow_checks
+        .send_back(home, &workflow.id, &selector)?;
     if needs_running_work_check(context, &checked.task) {
         let teardown = RunningWorkTeardown::Todo {
             column_name: checked.todo_name,
@@ -627,9 +679,15 @@ async fn send_workflow_task_to_todo(params: Params<'_>, context: &CommandContext
     let waits = if sent.waits_for.is_empty() {
         "It keeps its links and starts when the workflow runs.".to_owned()
     } else {
-        let verb = if sent.waits_for.len() == 1 { "is" } else { "are" };
+        let verb = if sent.waits_for.len() == 1 {
+            "is"
+        } else {
+            "are"
+        };
         let blockers = display_list(sent.waits_for);
-        format!("It keeps its links and starts once {blockers} {verb} in Done and the workflow runs.")
+        format!(
+            "It keeps its links and starts once {blockers} {verb} in Done and the workflow runs."
+        )
     };
     Ok(CommandResponse::message(format!(
         "Sent #{} back to To Do in \"{}\". {waits}",
@@ -659,7 +717,9 @@ fn request_project_access(params: Params<'_>, context: &CommandContext) -> Resul
             "Granted: {name}, at {path}. Kangentic is restarting you on this conversation with it readable."
         ),
         ProjectAccessWhen::NextStart => {
-            format!("Granted: {name}, at {path}. The workflow's agent reads it from its next start.")
+            format!(
+                "Granted: {name}, at {path}. The workflow's agent reads it from its next start."
+            )
         }
         ProjectAccessWhen::Unsupported => format!(
             "Granted: {name}, but this agent cannot read another project's checkout, so the grant takes effect only for an agent that can."
@@ -714,8 +774,9 @@ async fn delete_workflow(params: Params<'_>, context: &CommandContext) -> Result
         kept,
         failed,
     } = &deletion;
-    let labels =
-        |tasks: &[ReleasedWorkflowTask]| list_of(&tasks.iter().map(released_label).collect::<Vec<_>>());
+    let labels = |tasks: &[ReleasedWorkflowTask]| {
+        list_of(&tasks.iter().map(released_label).collect::<Vec<_>>())
+    };
     let mut sentences = vec![format!("Deleted \"{title}\".")];
     if !kept.is_empty() {
         let stays = if kept.len() == 1 {

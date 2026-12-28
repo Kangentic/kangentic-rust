@@ -14,7 +14,8 @@ use crate::testing::text::{expand, fold_all};
 const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 
 fn from_output(text: &str) -> Option<String> {
-    static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)session id:\s+([0-9a-z-]{12})").unwrap());
+    static ID: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)session id:\s+([0-9a-z-]{12})").unwrap());
     ID.captures(text).map(|found| found[1].to_owned())
 }
 
@@ -140,8 +141,13 @@ impl SessionIdHost for World {
         source: SessionIdCaptureSource,
     ) {
         let now_ms = self.timers.now_ms();
-        self.log
-            .push(json!(["notify", now_ms, session_id, agent_session_id, source]));
+        self.log.push(json!([
+            "notify",
+            now_ms,
+            session_id,
+            agent_session_id,
+            source
+        ]));
         if self.refuses.get() {
             return;
         }
@@ -177,7 +183,8 @@ impl SessionIdHost for World {
     }
 
     fn on_capture_window_passed(&self, session_id: &str) {
-        self.log.push(json!(["window", self.timers.now_ms(), session_id]));
+        self.log
+            .push(json!(["window", self.timers.now_ms(), session_id]));
     }
 
     fn on_capture_outcome(&self, session_id: &str, outcome: SessionIdCaptureOutcome) {
@@ -273,7 +280,8 @@ fn play(world: &Rc<World>, manager: &SessionIdManager, clock: &ManualClock, step
         Step::Spawn(session_id, agent_name, folder, parts) => {
             world.rows.borrow_mut().insert(session_id.clone());
             let parser = parser(parts);
-            let distro = || serde_json::from_value(json!({ "kind": "wsl", "distro": "Ubuntu" })).unwrap();
+            let distro =
+                || serde_json::from_value(json!({ "kind": "wsl", "distro": "Ubuntu" })).unwrap();
             manager.init(SessionIdStart {
                 session_id: &session_id,
                 agent_parser: Some(&parser),
@@ -301,10 +309,12 @@ fn play(world: &Rc<World>, manager: &SessionIdManager, clock: &ManualClock, step
             );
         }
         Step::State(index) => return state_of(world, index),
-        Step::File(agent_session_id, offset) => world.files.borrow_mut().push(FolderScanCandidate {
-            agent_session_id,
-            started_at_ms: now_ms + offset,
-        }),
+        Step::File(agent_session_id, offset) => {
+            world.files.borrow_mut().push(FolderScanCandidate {
+                agent_session_id,
+                started_at_ms: now_ms + offset,
+            })
+        }
         Step::Prompt(session_id) => drop(world.prompted.borrow_mut().insert(session_id)),
         Step::Line(session_id, delay) => {
             let mut line_ran_at = world.line_ran_at.borrow_mut();

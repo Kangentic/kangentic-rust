@@ -24,10 +24,16 @@ fn numbered(number: &str) -> String {
 /// A stored name as it is shown. A name the user wrote stays as it is.
 #[must_use]
 pub fn display_priority_label(label: &str) -> String {
-    if let Some((_, message)) = SEEDED_PRIORITIES.iter().find(|(stored, _)| *stored == label) {
+    if let Some((_, message)) = SEEDED_PRIORITIES
+        .iter()
+        .find(|(stored, _)| *stored == label)
+    {
         return message.show();
     }
-    match label.strip_prefix("Priority ").filter(|number| is_number(number)) {
+    match label
+        .strip_prefix("Priority ")
+        .filter(|number| is_number(number))
+    {
         Some(number) => numbered(number),
         None => label.to_owned(),
     }
@@ -43,9 +49,11 @@ pub fn stored_priority_label(input: &str) -> String {
         return (*stored).to_owned();
     }
     let shown = numbered(NUMBER_SENTINEL);
-    let number = shown.split_once(NUMBER_SENTINEL).and_then(|(before, after)| {
-        let number = input.strip_prefix(before)?.strip_suffix(after)?;
-        is_number(number).then_some(number)
-    });
+    let number = shown
+        .split_once(NUMBER_SENTINEL)
+        .and_then(|(before, after)| {
+            let number = input.strip_prefix(before)?.strip_suffix(after)?;
+            is_number(number).then_some(number)
+        });
     number.map_or_else(|| input.to_owned(), |number| format!("Priority {number}"))
 }

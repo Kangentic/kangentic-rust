@@ -19,16 +19,19 @@ use super::{error, forever, put, sign_in};
 
 /// `compressImage(input, { longEdge, quality })` of `image-compress.ts`.
 fn image_compress() -> Object {
-    let compress = Closure::<dyn Fn(File, JsValue) -> Promise>::new(|input: File, options: JsValue| {
-        future_to_promise(async move {
-            let number = |name: &str| {
-                let value = Reflect::get(&options, &name.into())?;
-                value.as_f64().ok_or_else(|| error(&format!("rig: no {name}")))
-            };
-            let made = compress_image(&input, number("longEdge")?, number("quality")?).await?;
-            Ok(made.into())
-        })
-    });
+    let compress =
+        Closure::<dyn Fn(File, JsValue) -> Promise>::new(|input: File, options: JsValue| {
+            future_to_promise(async move {
+                let number = |name: &str| {
+                    let value = Reflect::get(&options, &name.into())?;
+                    value
+                        .as_f64()
+                        .ok_or_else(|| error(&format!("rig: no {name}")))
+                };
+                let made = compress_image(&input, number("longEdge")?, number("quality")?).await?;
+                Ok(made.into())
+            })
+        });
     let module = Object::new();
     put(&module, "compressImage", &forever(compress));
     module
@@ -75,7 +78,8 @@ fn renderer_failure(failures: &Rc<RendererFailures>) -> Object {
     let reports = Rc::clone(failures);
     let set_sink = Closure::<dyn Fn(Option<Function>)>::new(move |sink: Option<Function>| {
         reports.set_sink(sink.map(|sink| {
-            Rc::new(move |failure: RendererFailure| send_to(&sink, &failure)) as Rc<dyn Fn(RendererFailure)>
+            Rc::new(move |failure: RendererFailure| send_to(&sink, &failure))
+                as Rc<dyn Fn(RendererFailure)>
         }));
     });
     let reports = Rc::clone(failures);

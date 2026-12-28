@@ -5,7 +5,9 @@ use std::io;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliTarget;
 use kangentic_agent_common::agent::hook_utils::EVENTS_PATH_ENVIRONMENT_VARIABLE;
-use kangentic_agent_common::agent::mcp_relay_env::{KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV};
+use kangentic_agent_common::agent::mcp_relay_env::{
+    KANGENTIC_MCP_TOKEN_ENV, KANGENTIC_MCP_URL_ENV,
+};
 use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;
 use kangentic_agent_launch::hooks::{McpServerInput, kangentic_mcp_server, mcp_bridge_script_env};
@@ -38,7 +40,10 @@ pub(super) fn grok_environment(
     }
     if let Some(connection) = options.mcp_connection() {
         environment.insert(KANGENTIC_MCP_URL_ENV.to_owned(), connection.url.to_owned());
-        environment.insert(KANGENTIC_MCP_TOKEN_ENV.to_owned(), connection.token.to_owned());
+        environment.insert(
+            KANGENTIC_MCP_TOKEN_ENV.to_owned(),
+            connection.token.to_owned(),
+        );
         if let Some((place, events_path)) = options.place().zip(events_path) {
             let directory = platform.dirname(events_path);
             environment.extend(mcp_bridge_script_env(&directory, place, platform));
@@ -109,7 +114,8 @@ fn seed_git_excludes(services: &AgentServices, options: &SpawnCommandOptions) {
     if filled(options.events_output_path.as_deref()).is_some() {
         patterns.push(".grok/hooks/kangentic.json");
     }
-    if options.mcp_connection().is_some() && !disk.exists(&grok_config_path(platform, &options.cwd)) {
+    if options.mcp_connection().is_some() && !disk.exists(&grok_config_path(platform, &options.cwd))
+    {
         patterns.push(".grok/config.toml");
     }
     if !patterns.is_empty() {
@@ -120,8 +126,8 @@ fn seed_git_excludes(services: &AgentServices, options: &SpawnCommandOptions) {
 fn write_folder_files(services: &AgentServices, options: &SpawnCommandOptions) -> io::Result<()> {
     let machine = &services.machine;
     let (disk, platform) = (&*machine.disk, machine.platform);
-    let session_directory =
-        filled(options.events_output_path.as_deref()).map(|events_path| platform.dirname(events_path));
+    let session_directory = filled(options.events_output_path.as_deref())
+        .map(|events_path| platform.dirname(events_path));
     let elsewhere = options.place().zip(session_directory.as_deref());
     if session_directory.is_some() {
         write_grok_hooks_file(disk, platform, &services.hook, &options.cwd, elsewhere);

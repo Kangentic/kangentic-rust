@@ -104,7 +104,9 @@ impl ThemeMode {
             Self::Dark | Self::Rust | Self::Moon | Self::Forest | Self::Ocean | Self::Ember => {
                 ThemeBase::Dark
             }
-            Self::Light | Self::Clay | Self::Sand | Self::Mint | Self::Sky | Self::Peach => ThemeBase::Light,
+            Self::Light | Self::Clay | Self::Sand | Self::Mint | Self::Sky | Self::Peach => {
+                ThemeBase::Light
+            }
         }
     }
 }

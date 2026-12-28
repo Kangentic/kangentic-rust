@@ -82,7 +82,9 @@ impl BlockProbe {
     fn note_block(&self, watcher: &Watcher, now: Duration) {
         let late = now.saturating_sub(self.expected_tick_at.get());
         let block = late.min(now.saturating_sub(watcher.started_at));
-        watcher.longest_block.set(watcher.longest_block.get().max(block));
+        watcher
+            .longest_block
+            .set(watcher.longest_block.get().max(block));
     }
 
     fn stop_timer(&self) {
@@ -147,7 +149,8 @@ impl BlockWatch {
             .position(|watcher| Rc::ptr_eq(watcher, &self.watcher))
         {
             watchers.remove(at);
-            self.probe.note_block(&self.watcher, self.probe.clock.elapsed());
+            self.probe
+                .note_block(&self.watcher, self.probe.clock.elapsed());
             if watchers.is_empty() {
                 self.probe.stop_timer();
             }

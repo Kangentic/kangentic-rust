@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
@@ -17,8 +19,8 @@ use kangentic_shared_domain::git::{create_pull_request_blocked_text, task_pr_hea
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::find_live_command_terminal_session;
 use kangentic_shared_types::{
-    GitActionResult, GitActionResultDonePullRequest, GitActionStep, GitActionTarget, GitCommitInput,
-    GitCreatePullRequestInput, Number, PRState, SwimlaneRole, TaskUpdateInput,
+    GitActionResult, GitActionResultDonePullRequest, GitActionStep, GitActionTarget,
+    GitCommitInput, GitCreatePullRequestInput, Number, PRState, SwimlaneRole, TaskUpdateInput,
 };
 
 use super::action_target::{GitActionError, GitActions, ResolvedGitTarget, refused};
@@ -46,7 +48,9 @@ impl GitActionsReporter {
     #[track_caller]
     pub fn report_at(&self, stage: &'static str, error: &Caught) {
         let details = ChokepointDetails {
-            tags: [("stage".to_owned(), stage.to_owned())].into_iter().collect(),
+            tags: [("stage".to_owned(), stage.to_owned())]
+                .into_iter()
+                .collect(),
             ..ChokepointDetails::default()
         };
         self.0.report(error, details);
@@ -59,7 +63,8 @@ type PullRequest = GitActionResultDonePullRequest;
 
 /// `remoteBranchLabel(work)`
 fn remote_branch_label(work: &GitWorkDetail) -> Option<String> {
-    push_destination(work).map(|destination| format!("{}/{}", destination.label, destination.branch))
+    push_destination(work)
+        .map(|destination| format!("{}/{}", destination.label, destination.branch))
 }
 
 /// `needsPush(work)`
@@ -70,7 +75,10 @@ fn needs_push(work: &GitWorkDetail) -> bool {
 /// The last line with something on it, which is what a user reads of git's output.
 fn last_line(output: &str) -> String {
     let mut lines = output.rsplit('\n').map(js::trim);
-    lines.find(|line| !line.is_empty()).unwrap_or_default().to_owned()
+    lines
+        .find(|line| !line.is_empty())
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn task_id_of(resolved: &ResolvedGitTarget) -> Option<&str> {
@@ -79,7 +87,10 @@ fn task_id_of(resolved: &ResolvedGitTarget) -> Option<&str> {
 
 impl GitActions {
     /// `readReadyWork(context, resolved)`
-    async fn read_ready_work(&self, resolved: &ResolvedGitTarget) -> Result<GitWorkDetail, GitActionError> {
+    async fn read_ready_work(
+        &self,
+        resolved: &ResolvedGitTarget,
+    ) -> Result<GitWorkDetail, GitActionError> {
         let work = self
             .read_target_work(resolved)
             .await
@@ -97,7 +108,11 @@ impl GitActions {
         let options = LinkPrOptions {
             force: true,
             preserve_link_on_not_found: true,
-            ..LinkPrOptions::for_task(Some(&resolved.project_id), task_id, PrLookupCaller::LinkPass)
+            ..LinkPrOptions::for_task(
+                Some(&resolved.project_id),
+                task_id,
+                PrLookupCaller::LinkPass,
+            )
         };
         tokio::spawn(carry_project_log(async move {
             if let Err(error) = actions.parts().links.link_pr(options).await {
@@ -144,7 +159,8 @@ impl GitActions {
         let (Some(destination), Some(task)) = (push_destination(work), &resolved.task) else {
             return Ok(());
         };
-        let is_of_fork = task_pr_head(task).is_some_and(|head| filled(head.repository.as_deref()).is_some());
+        let is_of_fork =
+            task_pr_head(task).is_some_and(|head| filled(head.repository.as_deref()).is_some());
         if destination.by_url || is_of_fork {
             return self.record_fork_push(resolved, &task.id).await;
         }
@@ -156,7 +172,8 @@ impl GitActions {
             let Some(fresh) = tasks.get_by_id(&task.id)? else {
                 return Ok(());
             };
-            let lane = SwimlaneRepository::new(connection, &SystemStamps).get_by_id(&fresh.swimlane_id)?;
+            let lane =
+                SwimlaneRepository::new(connection, &SystemStamps).get_by_id(&fresh.swimlane_id)?;
             let role = lane.and_then(|lane| lane.role);
             if role.is_some_and(|role| role == SwimlaneRole::Todo) {
                 return Ok(());
@@ -202,7 +219,9 @@ impl GitActions {
         failure: GitActionFailure,
     ) -> Result<GitActionResult, GitActionError> {
         let (step, output) = match failure {
-            GitActionFailure::User { step, message } => return Ok(GitActionResult::Failed { step, message }),
+            GitActionFailure::User { step, message } => {
+                return Ok(GitActionResult::Failed { step, message });
+            }
             GitActionFailure::Agent { step, output } => (step, output),
         };
         let message = build_git_failure_message(asked, step, &output, self.parts().longest_message);
@@ -218,14 +237,17 @@ impl GitActions {
             };
             let listed = sessions.list();
             let session = find_live_command_terminal_session(&listed, project_id, slot);
-            let Some(session) = session.filter(|session| agents.sessions.is_writable(&session.id)) else {
+            let Some(session) = session.filter(|session| agents.sessions.is_writable(&session.id))
+            else {
                 return Ok(failed());
             };
             agents.submit_in_background(&self.parts().reports, &session.id, &message);
             return Ok(GitActionResult::SentToAgent);
         };
         let session = sessions.live_session_of_task(&task.id);
-        if let Some(session_id) = session.filter(|session_id| agents.sessions.is_writable(session_id)) {
+        if let Some(session_id) =
+            session.filter(|session_id| agents.sessions.is_writable(session_id))
+        {
             agents.paste_in_background(project_id, &task.id, &session_id, &message);
             return Ok(GitActionResult::SentToAgent);
         }
@@ -261,7 +283,9 @@ impl GitActions {
                 push_after: input.push_after,
                 push_to: remote_branch_label(&work),
             };
-            let mut failure = self.commit_changes(&resolved.directory, &work, message).await?;
+            let mut failure = self
+                .commit_changes(&resolved.directory, &work, message)
+                .await?;
             if failure.is_none() && input.push_after {
                 failure = self.push(resolved, &work).await?;
             }
@@ -270,7 +294,8 @@ impl GitActions {
                 None => Ok(DONE),
             }
         };
-        self.with_directory_action(&resolved.directory, committing).await
+        self.with_directory_action(&resolved.directory, committing)
+            .await
     }
 
     /// `pushTarget(context, resolved)`
@@ -292,7 +317,8 @@ impl GitActions {
             };
             self.deliver_git_failure(agents, resolved, &asked, failure)
         };
-        self.with_directory_action(&resolved.directory, pushing).await
+        self.with_directory_action(&resolved.directory, pushing)
+            .await
     }
 
     /// `assertNoLiveAgent(context, directory)`
@@ -385,7 +411,8 @@ impl GitActions {
             };
             self.deliver_git_failure(agents, resolved, &asked, failure)
         };
-        self.with_directory_action(&resolved.directory, pulling).await
+        self.with_directory_action(&resolved.directory, pulling)
+            .await
     }
 
     /// `openPullRequestOf(directory, head, baseBranch)`
@@ -457,7 +484,11 @@ impl GitActions {
         if input.base_branch.is_empty() || is_option_shaped_ref(&input.base_branch) {
             return Err(refused("Choose a branch to merge into"));
         }
-        if self.git().remote_git_runner_for(&resolved.directory).is_some() {
+        if self
+            .git()
+            .remote_git_runner_for(&resolved.directory)
+            .is_some()
+        {
             return Err(refused("Not available for a project on a host yet"));
         }
         let request = GitCreatePullRequestInput {
@@ -465,7 +496,8 @@ impl GitActions {
             ..input.clone()
         };
         let creating = self.create_pull_request(agents, resolved, request);
-        self.with_directory_action(&resolved.directory, creating).await
+        self.with_directory_action(&resolved.directory, creating)
+            .await
     }
 
     async fn create_pull_request(

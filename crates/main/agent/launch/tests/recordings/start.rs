@@ -21,7 +21,11 @@ use crate::outside::{failed, logged, printed, programs};
 const WINDOWS: Platform = Platform::Windows;
 
 fn platform(name: &str) -> Platform {
-    if name == "win32" { WINDOWS } else { Platform::Linux }
+    if name == "win32" {
+        WINDOWS
+    } else {
+        Platform::Linux
+    }
 }
 
 /// Waits for work that has a time limit.
@@ -42,7 +46,10 @@ fn names_the_other_scripts_of_a_cli() {
         case.assert_returns(&answer);
     });
     each_case("shim-family-key-linux", |case| {
-        case.assert_returns(&shim_family_key(&case.argument::<String>(0), Platform::Linux));
+        case.assert_returns(&shim_family_key(
+            &case.argument::<String>(0),
+            Platform::Linux,
+        ));
     });
 }
 
@@ -54,7 +61,11 @@ fn finds_the_script_that_starts_without_a_shell() {
             disk.put(&path, "");
         }
         let platform = platform(&case.argument::<String>(2));
-        case.assert_returns(&headless_cli_path(&disk, platform, &case.argument::<String>(0)));
+        case.assert_returns(&headless_cli_path(
+            &disk,
+            platform,
+            &case.argument::<String>(0),
+        ));
     });
 }
 
@@ -76,7 +87,10 @@ struct Launch {
 
 #[test]
 fn starts_a_cli_that_npm_installed() {
-    for (fixture, platform) in [("shim-launches", WINDOWS), ("shim-launch-linux", Platform::Linux)] {
+    for (fixture, platform) in [
+        ("shim-launches", WINDOWS),
+        ("shim-launch-linux", Platform::Linux),
+    ] {
         each_case(fixture, |case| {
             let disk = Arc::new(FakeDisk::of(case));
             let policies: BTreeMap<String, String> = case.argument(2);
@@ -110,7 +124,9 @@ fn starts_a_cli_that_npm_installed() {
                 let timeout = options.timeout.unwrap().as_millis() as u64;
                 json!([file, args, timeout, options.windows_hide, has_module_path])
             });
-            case.assert_returns(&json!({ "launches": launches, "warnings": warnings, "asked": asked }));
+            case.assert_returns(
+                &json!({ "launches": launches, "warnings": warnings, "asked": asked }),
+            );
         });
     }
 }
@@ -143,7 +159,9 @@ fn finds_git_for_windows() {
 #[test]
 fn reads_what_the_login_shell_printed() {
     each_case("login-shell-node", |case| {
-        case.assert_returns(&node_path_from_login_shell_output(&case.argument::<String>(0)));
+        case.assert_returns(&node_path_from_login_shell_output(
+            &case.argument::<String>(0),
+        ));
     });
 }
 
@@ -231,7 +249,10 @@ struct Discovery(Mutex<Vec<Read>>);
 impl Discovery {
     fn read(&self, cli_path: &str) -> impl Future<Output = Result<(), ()>> + Send + use<> {
         let (answer, answered) = oneshot::channel();
-        self.0.lock().unwrap().push((cli_path.to_owned(), Some(answer)));
+        self.0
+            .lock()
+            .unwrap()
+            .push((cli_path.to_owned(), Some(answer)));
         async { answered.await.unwrap_or(Err(())) }
     }
 
@@ -273,9 +294,15 @@ async fn waits_for_what_a_cli_can_do() {
         discovery.answer_last(Ok(()));
     };
     tokio::join!(settle(&["/bin/agent"]), settle(&["/bin/agent"]), answer);
-    assert_eq!(started.elapsed(), SPAWN_DISCOVERY_SETTLE + Duration::from_secs(1));
+    assert_eq!(
+        started.elapsed(),
+        SPAWN_DISCOVERY_SETTLE + Duration::from_secs(1)
+    );
     settle(&["/bin/agent"]).await;
-    assert_eq!(started.elapsed(), SPAWN_DISCOVERY_SETTLE + Duration::from_secs(1));
+    assert_eq!(
+        started.elapsed(),
+        SPAWN_DISCOVERY_SETTLE + Duration::from_secs(1)
+    );
     assert_eq!(discovery.count(), 1);
 
     // The path of the CLI changed. A read that fails is made again.
@@ -377,8 +404,16 @@ async fn resolve(
     server: Option<&ResolvedExecutionTarget>,
     aborted: impl Future<Output = ()> + Send,
 ) -> (Option<String>, String) {
-    let answer =
-        resolve_fresh_agent_session_id(agent, &launch(), "/bin/agent", "/work", None, server, aborted).await;
+    let answer = resolve_fresh_agent_session_id(
+        agent,
+        &launch(),
+        "/bin/agent",
+        "/work",
+        None,
+        server,
+        aborted,
+    )
+    .await;
     let outcome = answer.session_id_creation.as_str().to_owned();
     (answer.agent_session_id, outcome)
 }
@@ -396,7 +431,9 @@ async fn names_a_new_conversation() {
         ..Agent::default()
     });
     let (id, outcome) = resolve(&takes_an_id, None, never()).await;
-    assert!(id.is_some_and(|id| uuid::Uuid::parse_str(&id).is_ok_and(|id| id.get_version_num() == 4)));
+    assert!(
+        id.is_some_and(|id| uuid::Uuid::parse_str(&id).is_ok_and(|id| id.get_version_num() == 4))
+    );
     assert_eq!(outcome, "not_asked");
     assert!(takes_an_id.asked.lock().unwrap().is_empty());
 
@@ -425,9 +462,24 @@ async fn names_a_new_conversation() {
     assert_eq!(resolve(&cannot, None, never()).await, no_id("not_asked"));
 
     let none = [
-        (Ok(SessionIdCreation::Failed { agent_session_id: () }), "failed"),
-        (Ok(SessionIdCreation::Timeout { agent_session_id: () }), "timeout"),
-        (Ok(SessionIdCreation::NoId { agent_session_id: () }), "no_id"),
+        (
+            Ok(SessionIdCreation::Failed {
+                agent_session_id: (),
+            }),
+            "failed",
+        ),
+        (
+            Ok(SessionIdCreation::Timeout {
+                agent_session_id: (),
+            }),
+            "timeout",
+        ),
+        (
+            Ok(SessionIdCreation::NoId {
+                agent_session_id: (),
+            }),
+            "no_id",
+        ),
         (Err("EACCES"), "failed"),
     ];
     for (answer, outcome) in none {
@@ -456,7 +508,10 @@ async fn stops_waiting_for_a_launch_that_was_called_off() {
             ..Agent::default()
         });
         let aborted = tokio::task::yield_now();
-        assert_eq!(resolve(&agent, target.as_ref(), aborted).await, no_id("aborted"));
+        assert_eq!(
+            resolve(&agent, target.as_ref(), aborted).await,
+            no_id("aborted")
+        );
         let asked = agent.asked.lock().unwrap().remove(0);
         assert_eq!(asked.server, target.map(|target| (target, launch())));
         assert!(agent.abandoned.lock().unwrap().is_empty());

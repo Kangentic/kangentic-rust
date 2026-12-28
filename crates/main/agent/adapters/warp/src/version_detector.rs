@@ -3,7 +3,9 @@
 use std::sync::{Arc, LazyLock};
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::{AgentDetector, AgentDetectorConfig, DetectionServices};
+use kangentic_agent_common::agent::agent_detector::{
+    AgentDetector, AgentDetectorConfig, DetectionServices,
+};
 use kangentic_agent_common::agent::exec_version::VersionLaunch;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::child_env::Environment;
@@ -46,15 +48,21 @@ pub fn parse_warp_cli_shim(
             "i",
         )
     });
-    static RUN: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r#"^\s*"([^"]+\.exe)"\s+%\*\s*$"#, "i"));
-    static VARIABLE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("%([A-Za-z_][A-Za-z0-9_]*)%", "g"));
+    static RUN: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r#"^\s*"([^"]+\.exe)"\s+%\*\s*$"#, "i"));
+    static VARIABLE: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new("%([A-Za-z_][A-Za-z0-9_]*)%", "g"));
     static OWN_FOLDER: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("%~dp0", "gi"));
 
     let mut env = Environment::default();
     let mut file = None;
     for line in LINE_END.split(text) {
         if let Some(set) = SET.captures(line) {
-            let either = |quoted, bare| set.get(quoted).or(set.get(bare)).map_or("", |part| part.as_str());
+            let either = |quoted, bare| {
+                set.get(quoted)
+                    .or(set.get(bare))
+                    .map_or("", |part| part.as_str())
+            };
             env.insert(either(1, 3).to_owned(), either(2, 4).to_owned());
         } else if file.is_none()
             && let Some(program) = RUN.group(line, 1)
@@ -62,7 +70,9 @@ pub fn parse_warp_cli_shim(
             let program = VARIABLE.replace_all_with(program, |reference| {
                 let whole = reference.get(0).map_or("", |part| part.as_str());
                 let name = reference.get(1).map_or("", |part| part.as_str());
-                look_up(name, [&env, environment]).unwrap_or(whole).to_owned()
+                look_up(name, [&env, environment])
+                    .unwrap_or(whole)
+                    .to_owned()
             });
             let separator = if shim_folder.ends_with(['\\', '/']) {
                 ""
@@ -99,7 +109,8 @@ pub fn warp_version_launch(machine: &Machine, path: &str) -> Option<VersionLaunc
     }
     let text = disk.read_text(path).ok()?;
     let folder = Platform::Windows.dirname(path);
-    parse_warp_cli_shim(&text, &folder, &(machine.environment)()).filter(|launch| disk.exists(&launch.file))
+    parse_warp_cli_shim(&text, &folder, &(machine.environment)())
+        .filter(|launch| disk.exists(&launch.file))
 }
 
 #[must_use]

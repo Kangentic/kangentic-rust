@@ -121,7 +121,11 @@ impl Progress {
     }
 
     fn decorated(&self, task_id: &str, label: &str) -> String {
-        match self.stale_notes.get(task_id).filter(|note| !note.is_empty()) {
+        match self
+            .stale_notes
+            .get(task_id)
+            .filter(|note| !note.is_empty())
+        {
             Some(note) => format!("{label} ({note})"),
             None => label.to_owned(),
         }
@@ -263,7 +267,9 @@ impl SpawnProgress {
                 if let Some(pending) = progress.pending_notes.remove(task_id)
                     && pending.generation == progress.generation(task_id)
                 {
-                    progress.stale_notes.insert(task_id.to_owned(), pending.note);
+                    progress
+                        .stale_notes
+                        .insert(task_id.to_owned(), pending.note);
                 }
                 let entry = InFlight {
                     label: label.to_owned(),
@@ -285,7 +291,8 @@ impl SpawnProgress {
         };
         let is_tracked = label.is_some();
         if was_tracked != is_tracked {
-            self.transitions.tell(|listener| listener(task_id, is_tracked));
+            self.transitions
+                .tell(|listener| listener(task_id, is_tracked));
         }
         // Only now, because a listener can change the note.
         let decorated = label.map(|label| self.progress.borrow().decorated(task_id, label));
@@ -334,7 +341,9 @@ impl SpawnProgress {
                 .get(task_id)
                 .map(|entry| (entry.label.clone(), entry.owner));
             if shown.is_some() {
-                progress.stale_notes.insert(task_id.to_owned(), note.to_owned());
+                progress
+                    .stale_notes
+                    .insert(task_id.to_owned(), note.to_owned());
             } else if let Some(generation) = generation {
                 let pending = PendingNote {
                     note: note.to_owned(),

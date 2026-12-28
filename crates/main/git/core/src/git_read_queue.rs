@@ -83,7 +83,11 @@ impl GitReadQueue {
 
 impl Git {
     /// `viaGitRead(operation, { priority })`: runs the read when it is its turn.
-    pub async fn via_git_read<T>(&self, priority: GitReadPriority, operation: impl Future<Output = T>) -> T {
+    pub async fn via_git_read<T>(
+        &self,
+        priority: GitReadPriority,
+        operation: impl Future<Output = T>,
+    ) -> T {
         let _slot = self.reads().slot(priority).await;
         operation.await
     }

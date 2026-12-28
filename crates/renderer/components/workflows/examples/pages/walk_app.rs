@@ -20,7 +20,9 @@ use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::outside::{use_outside, use_outside_provider};
 use kangentic_ui_common::page;
 use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_kit::link::{Answer, Core, CoreLink, FakeCore, Following, RawUpdate, use_core_provider};
+use kangentic_ui_kit::link::{
+    Answer, Core, CoreLink, FakeCore, Following, RawUpdate, use_core_provider,
+};
 use kangentic_ui_pop_out::app::{Pushes, use_pop_out_app_provider};
 use kangentic_ui_stores::knowledge_graph::KnowledgeGraph;
 use kangentic_ui_stores::monitor::Monitor;
@@ -44,8 +46,8 @@ use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_window_manager::{
-    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowViews,
-    WindowsApp, WindowsHost, WindowsParts, use_windows_app_provider, window_managers,
+    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput,
+    WindowViews, WindowsApp, WindowsHost, WindowsParts, use_windows_app_provider, window_managers,
 };
 use kangentic_ui_workflows::app::{WorkflowsApp, WorkflowsParts, use_workflows_app_provider};
 use kangentic_ui_workflows::task_workflow_panel::TaskWorkflowPanel;
@@ -164,7 +166,11 @@ impl WindowViews for Views {
         unreachable!("no walk opens a conversation")
     }
 
-    fn command_terminal(&self, _: kangentic_ui_stores_board::Shared<ManagedWindow>, _: bool) -> Element {
+    fn command_terminal(
+        &self,
+        _: kangentic_ui_stores_board::Shared<ManagedWindow>,
+        _: bool,
+    ) -> Element {
         VNode::empty()
     }
 
@@ -227,7 +233,11 @@ struct WalkCore {
 }
 
 impl WalkCore {
-    fn late<T: DeserializeOwned + Serialize + 'static>(&self, name: &'static str, asked: Value) -> Answer {
+    fn late<T: DeserializeOwned + Serialize + 'static>(
+        &self,
+        name: &'static str,
+        asked: Value,
+    ) -> Answer {
         let Some(answer) = self.main.answer::<T>(name, asked) else {
             return ready(Err(silent())).boxed_local();
         };
@@ -264,7 +274,10 @@ fn core(main: &Rc<MainProcess>) -> Core {
     core.answer(|_: GetActivityStats| Ok(None));
     let asked_main = main.clone();
     core.answer(move |asked: monitor::GetTaskDetail| {
-        let answer = asked_main.answer_now("monitor.getTaskDetail", json!([asked.project_id, asked.task_id]));
+        let answer = asked_main.answer_now(
+            "monitor.getTaskDetail",
+            json!([asked.project_id, asked.task_id]),
+        );
         answer.unwrap_or(Ok(None))
     });
     let asked_main = main.clone();
@@ -314,7 +327,10 @@ fn windows_app(page: &BoardPage, overlays: OverlayGate, pushes: Rc<WalkPushes>) 
     );
     let layers = window_managers();
     // The page keeps its windows, and a walk starts with none.
-    layers.workflows.store().set(|state| *state = Default::default());
+    layers
+        .workflows
+        .store()
+        .set(|state| *state = Default::default());
     let is_hidden = || page::document().is_some_and(|document| document.hidden());
     WindowsApp::new(WindowsParts {
         layers,
@@ -343,7 +359,11 @@ fn walk_page(under: &BoardPage, core: Core, window: &Rc<WalkWindow>, data: &Valu
     if let Some(version) = data.get("appVersion") {
         under.configs.set(|state| state.app_version = read(version));
     }
-    let workflows = Workflows::new(Store::default(), window.clone(), under.session_replica.clone());
+    let workflows = Workflows::new(
+        Store::default(),
+        window.clone(),
+        under.session_replica.clone(),
+    );
     workflows.set(|state| fill_workflows(state, &data["flows"]));
     let workflows_page = WorkflowsPage::new(
         Store::default(),
@@ -381,7 +401,12 @@ pub struct WalkApp {
 }
 
 /// Gives a component below all that the workflows need. `under` is the page of the board's example.
-pub fn use_walk_app(under: &BoardPage, data: &Value, answers: &Value, main: &Rc<MainProcess>) -> WalkApp {
+pub fn use_walk_app(
+    under: &BoardPage,
+    data: &Value,
+    answers: &Value,
+    main: &Rc<MainProcess>,
+) -> WalkApp {
     let core = use_core_provider(|| core(main));
     let window = use_hook(|| {
         Rc::new(WalkWindow {
@@ -444,5 +469,9 @@ pub fn use_walk_app(under: &BoardPage, data: &Value, answers: &Value, main: &Rc<
             }),
         })
     });
-    WalkApp { app, pushes, dialogs }
+    WalkApp {
+        app,
+        pushes,
+        dialogs,
+    }
 }

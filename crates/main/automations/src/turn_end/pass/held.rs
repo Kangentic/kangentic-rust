@@ -51,7 +51,9 @@ impl TurnEndRunner {
         let task_id = &subject.task.id;
         let controller = AbortController::new();
         let group = self.passes().track_group(task_id, &controller);
-        let result = self.release_move(request, subject, held_move, &controller).await;
+        let result = self
+            .release_move(request, subject, held_move, &controller)
+            .await;
         drop(group);
         self.parts.host.clear_progress(task_id);
         result
@@ -193,7 +195,10 @@ impl TurnEndRunner {
         let outcome = self.run_rows(turn, input).await?;
         if outcome.is_newer_turn {
             self.abandon_for_newer_work(request, &column.id);
-        } else if self.task(turn)?.is_some_and(|task| task.swimlane_id == column.id) {
+        } else if self
+            .task(turn)?
+            .is_some_and(|task| task.swimlane_id == column.id)
+        {
             self.restore_held_move(&task.id, held_move.clone());
         }
         Ok(Released::Handled)

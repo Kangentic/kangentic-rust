@@ -199,7 +199,10 @@ pub enum ManagerEvent {
     /// `plan-exit`: the agent left plan mode.
     PlanExit { session_id: String },
     /// `pr-candidate`: the output may hold the link of a new pull request.
-    PullRequestCandidate { session_id: String, scrollback: String },
+    PullRequestCandidate {
+        session_id: String,
+        scrollback: String,
+    },
     /// `branch-pushed`
     BranchPushed { session_id: String, branch: String },
     /// `artifact-links`: the agent published an artifact. The original's payload also says `source: 'publish'`,
@@ -514,7 +517,9 @@ mod tests {
             added.borrow_mut().push(listening);
         });
         let log = heard.clone();
-        *second.borrow_mut() = Some(events.on(EventKind::AgentRan, move |_| log.borrow_mut().push("second")));
+        *second.borrow_mut() = Some(events.on(EventKind::AgentRan, move |_| {
+            log.borrow_mut().push("second")
+        }));
         events.emit(&ran());
         assert_eq!(heard.take(), ["first", "second"]);
         events.emit(&ran());

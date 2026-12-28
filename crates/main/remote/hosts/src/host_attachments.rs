@@ -11,7 +11,9 @@ use tokio::time::Instant;
 
 use crate::disk::{Disk, read_error};
 use crate::error::{HostError, Result};
-use crate::host_transfer::{HOST_NOT_AVAILABLE, ProjectHosts, StopCheck, host_file_sizes, write_host_bytes};
+use crate::host_transfer::{
+    HOST_NOT_AVAILABLE, ProjectHosts, StopCheck, host_file_sizes, write_host_bytes,
+};
 use crate::{blocking, lock};
 
 /// How long all the copies of one prompt may take.
@@ -34,14 +36,19 @@ pub async fn copy_attachments_to_host(
     signal: Option<StopCheck<'_>>,
     budget: Duration,
 ) -> Result<Vec<AttachmentCopyFailure>> {
-    let Some(project_path) = project_path.filter(|path| !path.is_empty() && !local_paths.is_empty()) else {
+    let Some(project_path) =
+        project_path.filter(|path| !path.is_empty() && !local_paths.is_empty())
+    else {
         return Ok(Vec::new());
     };
     let paths = hosts.paths_of(project_path)?;
     let Some(host_id) = &paths.host_id else {
         return Ok(Vec::new());
     };
-    let host_paths: Vec<String> = local_paths.iter().map(|path| paths.to_agent(path)).collect();
+    let host_paths: Vec<String> = local_paths
+        .iter()
+        .map(|path| paths.to_agent(path))
+        .collect();
     let all_failed = |reason: &str| {
         let failure = |host_path: &String| AttachmentCopyFailure {
             host_path: host_path.clone(),
@@ -62,7 +69,8 @@ pub async fn copy_attachments_to_host(
     let stop = || {
         let mut reason = lock(&reason);
         let is_over = || {
-            (Instant::now() >= ends_at).then(|| HostError::new("The operation was aborted due to timeout"))
+            (Instant::now() >= ends_at)
+                .then(|| HostError::new("The operation was aborted due to timeout"))
         };
         if reason.is_none() {
             *reason = signal.and_then(|signal| signal()).or_else(is_over);
@@ -80,10 +88,13 @@ pub async fn copy_attachments_to_host(
                 let bytes = local_bytes(disk, local_path).await?;
                 write_host_bytes(access, host_path, &bytes, Some(stop), None).await
             };
-            let failure = copy.await.err().map(|error: HostError| AttachmentCopyFailure {
-                host_path: host_path.clone(),
-                reason: error.message().to_owned(),
-            });
+            let failure = copy
+                .await
+                .err()
+                .map(|error: HostError| AttachmentCopyFailure {
+                    host_path: host_path.clone(),
+                    reason: error.message().to_owned(),
+                });
             Ok::<_, Infallible>(failure)
         }
     });
@@ -124,7 +135,10 @@ async fn local_bytes(disk: &Arc<dyn Disk>, path: &str) -> Result<Vec<u8>> {
 
 /// The attachment lines of a prompt, with a note in place of each file that did not arrive.
 #[must_use]
-pub fn with_failed_attachments_noted(attachments_text: &str, failures: &[AttachmentCopyFailure]) -> String {
+pub fn with_failed_attachments_noted(
+    attachments_text: &str,
+    failures: &[AttachmentCopyFailure],
+) -> String {
     if failures.is_empty() {
         return attachments_text.to_owned();
     }
@@ -157,7 +171,8 @@ pub async fn with_attachments_on_host(
     signal: Option<StopCheck<'_>>,
 ) -> Result<Option<String>> {
     let failures =
-        copy_attachments_to_host(hosts, disk, project_path, local_paths, signal, COPY_BUDGET).await?;
+        copy_attachments_to_host(hosts, disk, project_path, local_paths, signal, COPY_BUDGET)
+            .await?;
     if failures.is_empty() {
         return Ok(attachments_text);
     }

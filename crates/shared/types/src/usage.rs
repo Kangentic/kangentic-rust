@@ -128,7 +128,11 @@ string_enum! {
 
 /// Which projects a dashboard-stats query aggregates over.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 pub enum UsageStatsScope {
     Project { project_id: String },
     All,

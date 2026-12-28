@@ -10,7 +10,9 @@ impl Utf8Decoder {
     /// A decoder with nothing held back.
     #[must_use]
     pub const fn new() -> Self {
-        Self { pending: Vec::new() }
+        Self {
+            pending: Vec::new(),
+        }
     }
 
     /// `decoder.write(chunk)`: the text that is complete now. Bad bytes become U+FFFD.

@@ -88,7 +88,12 @@ impl Platform {
         match bytes.first() {
             None => false,
             Some(&first) if self.is_separator(first) => true,
-            _ => self.is_windows() && has_drive(bytes) && bytes.len() > 2 && self.is_separator(bytes[2]),
+            _ => {
+                self.is_windows()
+                    && has_drive(bytes)
+                    && bytes.len() > 2
+                    && self.is_separator(bytes[2])
+            }
         }
     }
 
@@ -100,7 +105,11 @@ impl Platform {
 
     /// `path.resolve(...parts)`
     #[must_use]
-    pub fn resolve_from<D: WorkingDirectory + ?Sized>(self, directory: &D, parts: &[&str]) -> String {
+    pub fn resolve_from<D: WorkingDirectory + ?Sized>(
+        self,
+        directory: &D,
+        parts: &[&str],
+    ) -> String {
         if self.is_windows() {
             resolve_windows(directory, parts)
         } else {
@@ -121,7 +130,11 @@ impl Platform {
     /// `path.join(...parts)`
     #[must_use]
     pub fn join(self, parts: &[&str]) -> String {
-        let parts: Vec<&str> = parts.iter().copied().filter(|part| !part.is_empty()).collect();
+        let parts: Vec<&str> = parts
+            .iter()
+            .copied()
+            .filter(|part| !part.is_empty())
+            .collect();
         if parts.is_empty() {
             ".".to_owned()
         } else if self.is_windows() {
@@ -139,7 +152,12 @@ impl Platform {
 
     /// `path.relative(from, to)`
     #[must_use]
-    pub fn relative_from<D: WorkingDirectory + ?Sized>(self, directory: &D, from: &str, to: &str) -> String {
+    pub fn relative_from<D: WorkingDirectory + ?Sized>(
+        self,
+        directory: &D,
+        from: &str,
+        to: &str,
+    ) -> String {
         if from == to {
             return String::new();
         }
@@ -163,7 +181,12 @@ impl Platform {
         let mut root_end = None;
         if self.is_windows() {
             if bytes.len() == 1 {
-                return if self.is_separator(bytes[0]) { path } else { "." }.to_owned();
+                return if self.is_separator(bytes[0]) {
+                    path
+                } else {
+                    "."
+                }
+                .to_owned();
             }
             if self.is_separator(bytes[0]) {
                 root_end = Some(1);
@@ -364,7 +387,8 @@ fn resolve_windows<D: WorkingDirectory + ?Sized>(directory: &D, parts: &[&str]) 
                     path_device = format!("\\\\{}", root.server);
                     root_end = 4;
                 } else {
-                    path_device = format!("\\\\{}\\{}", root.server, &path[root.share_start..root.end]);
+                    path_device =
+                        format!("\\\\{}\\{}", root.server, &path[root.share_start..root.end]);
                     root_end = root.end;
                 }
             }
@@ -470,7 +494,9 @@ fn normalize_windows(path: &str) -> String {
             if root.server == "." || root.server == "?" {
                 device = Some(format!("\\\\{}", root.server));
                 root_end = 4;
-                let name = colon.and_then(|colon| path.get(4..=colon)).unwrap_or_default();
+                let name = colon
+                    .and_then(|colon| path.get(4..=colon))
+                    .unwrap_or_default();
                 if !name.is_empty() && is_reserved_name(name, Some(name.len() - 1)) {
                     device = Some(format!("\\\\?\\{name}"));
                     root_end = 4 + name.len();
@@ -523,7 +549,11 @@ fn normalize_windows(path: &str) -> String {
 fn join_windows(parts: &[&str]) -> String {
     let mut joined = parts.join("\\");
     // A network path only when the first part was one. Otherwise its slashes become one.
-    let slashes = |text: &str| text.bytes().take_while(|byte| is_either_slash(*byte)).count();
+    let slashes = |text: &str| {
+        text.bytes()
+            .take_while(|byte| is_either_slash(*byte))
+            .count()
+    };
     let first = parts.first().copied().unwrap_or_default();
     if !(slashes(first) == 2 && first.len() > 2) {
         let leading = slashes(&joined);
@@ -602,7 +632,9 @@ fn relative_windows(from_path: &str, to_path: &str) -> String {
     let common = common_separator.unwrap_or(0);
     // One `..` for each folder left in `from`.
     let left = from.get(from_start + common + 1..from_end);
-    let folders = left.map_or(0, |left| 1 + left.iter().filter(|unit| **unit == SLASH).count());
+    let folders = left.map_or(0, |left| {
+        1 + left.iter().filter(|unit| **unit == SLASH).count()
+    });
     let mut rest = to_start + common;
     if folders == 0 && to_original.get(rest) == Some(&SLASH) {
         rest += 1;
@@ -714,7 +746,10 @@ mod tests {
     #[test]
     fn joins_and_resolves_parts_as_node() {
         for platform in PLATFORMS {
-            for case in load(env!("CARGO_MANIFEST_DIR"), &format!("node-path-join-{platform}")) {
+            for case in load(
+                env!("CARGO_MANIFEST_DIR"),
+                &format!("node-path-join-{platform}"),
+            ) {
                 let directory: String = case.argument(0);
                 let parts: Vec<String> = (1..)
                     .map_while(|index| case.raw_argument(index)?.as_str().map(str::to_owned))

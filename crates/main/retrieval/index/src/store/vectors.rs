@@ -50,12 +50,18 @@ pub(super) fn vec_table_definition(dimensions: usize) -> String {
 }
 
 pub(super) fn vector_bytes(vector: &[f32]) -> Vec<u8> {
-    vector.iter().flat_map(|value| value.to_le_bytes()).collect()
+    vector
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect()
 }
 
 fn vector_of(bytes: &[u8]) -> Vec<f32> {
     let (values, _) = bytes.as_chunks::<4>();
-    values.iter().map(|value| f32::from_le_bytes(*value)).collect()
+    values
+        .iter()
+        .map(|value| f32::from_le_bytes(*value))
+        .collect()
 }
 
 impl RetrievalStore<'_> {
@@ -97,13 +103,17 @@ impl RetrievalStore<'_> {
     }
 
     fn remove_vec_table(&self, corpus: IndexCorpus) {
-        self.vec_tables.borrow_mut().retain(|known| *known != corpus);
+        self.vec_tables
+            .borrow_mut()
+            .retain(|known| *known != corpus);
     }
 
     /// Whether conversations can be searched by their meaning.
     #[must_use]
     pub fn has_vec(&self) -> bool {
-        self.vec_tables.borrow().contains(&IndexCorpus::Conversation)
+        self.vec_tables
+            .borrow()
+            .contains(&IndexCorpus::Conversation)
     }
 
     /// Makes the tables of vectors that are missing. A corpus whose table cannot be made is searched by its
@@ -121,7 +131,9 @@ impl RetrievalStore<'_> {
             match made {
                 Ok(()) => self.add_vec_table(corpus),
                 Err(error) => {
-                    tracing::warn!("[retrieval] vec table create failed for {corpus}, lexical-only: {error}");
+                    tracing::warn!(
+                        "[retrieval] vec table create failed for {corpus}, lexical-only: {error}"
+                    );
                     self.remove_vec_table(corpus);
                 }
             }
@@ -132,15 +144,19 @@ impl RetrievalStore<'_> {
         if ids.is_empty() {
             return Ok(());
         }
-        let corpora = index_corpus(corpus).map_or_else(|| INDEX_CORPORA.to_vec(), |known| vec![known]);
+        let corpora =
+            index_corpus(corpus).map_or_else(|| INDEX_CORPORA.to_vec(), |known| vec![known]);
         for corpus in corpora {
             if !self.has_vec_table(corpus)? {
                 continue;
             }
-            let tables =
-                std::iter::once(self.table_of(corpus)).chain(self.copy_target_of(corpus).map(str::to_owned));
+            let tables = std::iter::once(self.table_of(corpus))
+                .chain(self.copy_target_of(corpus).map(str::to_owned));
             for table in tables {
-                let sql = format!("DELETE FROM {table} WHERE rowid IN ({})", placeholders(ids.len()));
+                let sql = format!(
+                    "DELETE FROM {table} WHERE rowid IN ({})",
+                    placeholders(ids.len())
+                );
                 self.connection.execute(&sql, params_from_iter(ids))?;
             }
         }
@@ -151,7 +167,11 @@ impl RetrievalStore<'_> {
     ///
     /// # Errors
     /// When the database cannot be written, and then none is stored.
-    pub fn write_embeddings(&self, rows: &[EmbeddingWrite], model_tag: &str) -> Result<(), IndexError> {
+    pub fn write_embeddings(
+        &self,
+        rows: &[EmbeddingWrite],
+        model_tag: &str,
+    ) -> Result<(), IndexError> {
         if self.vec_tables.borrow().is_empty() || rows.is_empty() {
             return Ok(());
         }
@@ -236,7 +256,10 @@ impl RetrievalStore<'_> {
         if tables.is_empty() {
             return Ok(waiting);
         }
-        for corpus in EMBEDDED_CORPORA.iter().filter(|corpus| tables.contains(corpus)) {
+        for corpus in EMBEDDED_CORPORA
+            .iter()
+            .filter(|corpus| tables.contains(corpus))
+        {
             if waiting.len() >= limit {
                 break;
             }
@@ -252,11 +275,9 @@ impl RetrievalStore<'_> {
                 params![model_tag, model_tag, as_row_count(limit - waiting.len())],
                 stored_chunk,
             )?;
-            waiting.extend(
-                stale.into_iter().filter(|chunk| {
-                    index_corpus(&chunk.corpus).is_some_and(|corpus| tables.contains(&corpus))
-                }),
-            );
+            waiting.extend(stale.into_iter().filter(|chunk| {
+                index_corpus(&chunk.corpus).is_some_and(|corpus| tables.contains(&corpus))
+            }));
         }
         Ok(waiting)
     }
@@ -305,7 +326,9 @@ impl RetrievalStore<'_> {
             "SELECT rowid AS id, embedding FROM {table} WHERE rowid IN ({})",
             placeholders(ids.len())
         );
-        self.uncached_rows(&sql, params_from_iter(ids), |row| Ok((row.get(0)?, row.get(1)?)))
+        self.uncached_rows(&sql, params_from_iter(ids), |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
     }
 
     /// The model most of the stored vectors are of.

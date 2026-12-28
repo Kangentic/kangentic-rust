@@ -17,7 +17,10 @@ fn timestamp(epoch_ms: f64) -> Option<Timestamp> {
     if !epoch_ms.is_finite() || epoch_ms.abs() > 8.64e15 {
         return None;
     }
-    #[expect(clippy::cast_possible_truncation, reason = "a Date drops the fraction too")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a Date drops the fraction too"
+    )]
     Timestamp::from_millisecond(epoch_ms as i64).ok()
 }
 
@@ -31,7 +34,9 @@ const fn moment_of(epoch_ms: i64) -> f64 {
 /// # Errors
 /// When the moment is not a valid `Date`.
 pub fn iso_text(epoch_ms: f64) -> Result<String, InvalidTime> {
-    timestamp(epoch_ms).map(js::to_iso_string).ok_or(InvalidTime)
+    timestamp(epoch_ms)
+        .map(js::to_iso_string)
+        .ok_or(InvalidTime)
 }
 
 /// [`js::parse_date`], with `NaN` for a text that is no date.

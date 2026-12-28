@@ -5,7 +5,9 @@ use kangentic_shared_content::board::task_move_origin::is_move_by_a_person;
 use kangentic_shared_domain::workflows::{
     WorkflowMoveCheck, WorkflowMoveOrigin, refusals, workflow_move_refusal,
 };
-use kangentic_shared_types::{SessionStatus, Swimlane, SwimlaneRole, Task, Workflow, WorkflowState};
+use kangentic_shared_types::{
+    SessionStatus, Swimlane, SwimlaneRole, Task, Workflow, WorkflowState,
+};
 
 use crate::error::Result;
 use crate::home::{given, is_archived};
@@ -66,7 +68,9 @@ impl Workflows {
     /// # Errors
     /// When the board cannot be read.
     pub fn check_move(&self, asked: WorkflowMove<'_>) -> Result<Option<String>> {
-        let WorkflowMove { project_id, task, .. } = asked;
+        let WorkflowMove {
+            project_id, task, ..
+        } = asked;
         let workflow = match self.workflow_of_task(task, project_id) {
             Ok(Some(workflow)) => workflow,
             Ok(None) => return Ok(None),
@@ -113,8 +117,10 @@ impl Workflows {
             let columns = self.columns_in(&database);
             let from = columns.get_by_id(&task.swimlane_id)?;
             let to = columns.get_by_id(to_swimlane_id)?;
-            Ok(role_of_place(task, from.as_ref()) == Some(SwimlaneRole::Done)
-                && to.is_some_and(|to| role_of(&to).is_none()))
+            Ok(
+                role_of_place(task, from.as_ref()) == Some(SwimlaneRole::Done)
+                    && to.is_some_and(|to| role_of(&to).is_none()),
+            )
         };
         // The original says no when the board cannot be read, and reports nothing.
         read().unwrap_or(false)

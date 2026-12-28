@@ -27,7 +27,9 @@ pub fn rest_while_minimized(window: &WebviewWindow) {
         }
         let told = own.with_webview(move |webview| {
             if let Err(error) = set_rest(&webview.controller(), is_minimized) {
-                eprintln!("kangentic-app: the browser was not told how much memory to hold: {error}");
+                eprintln!(
+                    "kangentic-app: the browser was not told how much memory to hold: {error}"
+                );
             }
         });
         if let Err(error) = told {

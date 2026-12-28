@@ -26,18 +26,19 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use tokio::runtime::Handle;
 
 pub use app_nap::{
-    ACTIVITY_OPTIONS, ACTIVITY_REASON, AppNapActivity, AppNapActivityState, AppNapCalls, AppNapCheckOutcome,
-    AppNapCheckRequester, AppNapCheckResult, AppNapFailureStage, AppNapHolder, AppNapReporter,
-    AppNapSelfChecks, AppNapSwitch, AppNapToken, CHECK_TIMEOUT, MirroredAppNap, ProcessAppNapState, TAIL,
-    app_nap_reporter, attach_app_nap,
+    ACTIVITY_OPTIONS, ACTIVITY_REASON, AppNapActivity, AppNapActivityState, AppNapCalls,
+    AppNapCheckOutcome, AppNapCheckRequester, AppNapCheckResult, AppNapFailureStage, AppNapHolder,
+    AppNapReporter, AppNapSelfChecks, AppNapSwitch, AppNapToken, CHECK_TIMEOUT, MirroredAppNap,
+    ProcessAppNapState, TAIL, app_nap_reporter, attach_app_nap,
 };
 #[cfg(target_os = "linux")]
 pub use login_manager::{LoginManager, LoginNews};
 pub use minimized::{MinimizableWindow, show_minimized_inactive};
 pub use stay_awake::{
-    HOLD_RELEASED, HOLD_STARTED, Hold, PlainBlocker, PowerRequest, PowerRequestBlocker, PowerRequests,
-    PowerSaveBlocker, STAY_AWAKE_REASON, StayAwake, StayAwakeBlocker, StayAwakeBlockerState,
-    StayAwakeFailureStage, StayAwakeHolder, StayAwakeReporter, attach_stay_awake, stay_awake_reporter,
+    HOLD_RELEASED, HOLD_STARTED, Hold, PlainBlocker, PowerRequest, PowerRequestBlocker,
+    PowerRequests, PowerSaveBlocker, STAY_AWAKE_REASON, StayAwake, StayAwakeBlocker,
+    StayAwakeBlockerState, StayAwakeFailureStage, StayAwakeHolder, StayAwakeReporter,
+    attach_stay_awake, stay_awake_reporter,
 };
 
 /// A call of the operating system that failed. The text is fixed.
@@ -67,7 +68,10 @@ pub fn system_app_nap() -> Option<Box<dyn AppNapCalls>> {
 /// The blocker for this system (`createStayAwakeBlocker`). `runtime` does the waiting on macOS and Linux, where
 /// another process answers.
 #[must_use]
-pub fn system_stay_awake_blocker(runtime: Handle, reporter: StayAwakeReporter) -> Box<dyn StayAwakeBlocker> {
+pub fn system_stay_awake_blocker(
+    runtime: Handle,
+    reporter: StayAwakeReporter,
+) -> Box<dyn StayAwakeBlocker> {
     #[cfg(windows)]
     {
         let _ = runtime;
@@ -101,9 +105,12 @@ impl PowerSaveBlocker for AskingBlocker {
                 inhibitor.release().await;
             }
             #[cfg(target_os = "macos")]
-            if let Ok(Some(assertion)) = tokio::task::spawn_blocking(macos::prevent_idle_sleep).await {
+            if let Ok(Some(assertion)) =
+                tokio::task::spawn_blocking(macos::prevent_idle_sleep).await
+            {
                 let _ = dropped.await;
-                let _ = tokio::task::spawn_blocking(move || macos::allow_idle_sleep(assertion)).await;
+                let _ =
+                    tokio::task::spawn_blocking(move || macos::allow_idle_sleep(assertion)).await;
             }
             #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             drop(dropped);

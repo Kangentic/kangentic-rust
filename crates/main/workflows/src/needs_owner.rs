@@ -3,13 +3,19 @@
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_shared_content::automations::final_line_match::{final_match_line, normalize_for_match};
+use kangentic_shared_content::automations::final_line_match::{
+    final_match_line, normalize_for_match,
+};
 
 /// The line, as every prompt tells the agent to write it.
 pub const WORKFLOW_NEEDS_OWNER_LINE: &str = "Needs owner: <the question>";
 
-static LABEL: LazyLock<JsRegex> =
-    LazyLock::new(|| JsRegex::new(r"needs[\s*_`~-]*owner[\s*_`~]*(?::|\s-+\s|[.!?\s*_`~]*$)", "i"));
+static LABEL: LazyLock<JsRegex> = LazyLock::new(|| {
+    JsRegex::new(
+        r"needs[\s*_`~-]*owner[\s*_`~]*(?::|\s-+\s|[.!?\s*_`~]*$)",
+        "i",
+    )
+});
 static BEFORE_QUESTION: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^[\s:*_`~.,;-]+", ""));
 static AFTER_QUESTION: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"[\s*_`~]+$", ""));
 

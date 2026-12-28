@@ -267,7 +267,9 @@ impl SessionState {
     }
 
     pub(crate) fn throttle_in_force(&self) -> bool {
-        self.network_conditions.is_some() || self.cpu_is_slowed() || !self.request_hold_rules.is_empty()
+        self.network_conditions.is_some()
+            || self.cpu_is_slowed()
+            || !self.request_hold_rules.is_empty()
     }
 
     /// The connection ended. Chromium sends every paused request on itself, so the timers have nothing left
@@ -296,7 +298,10 @@ impl SessionState {
                 continue;
             }
             self.cancel_hold_timers(Some(&frame));
-            let children = self.frame_sessions.iter().filter(|(_, parent)| **parent == frame);
+            let children = self
+                .frame_sessions
+                .iter()
+                .filter(|(_, parent)| **parent == frame);
             gone.extend(children.map(|(child, _)| child.clone()));
         }
     }
@@ -342,7 +347,8 @@ impl SessionState {
         let Some(PendingRequest {
             mut entry,
             started_at,
-        }) = id(params, "requestId").and_then(|request_id| self.network_pending.shift_remove(request_id))
+        }) = id(params, "requestId")
+            .and_then(|request_id| self.network_pending.shift_remove(request_id))
         else {
             return;
         };
@@ -394,7 +400,9 @@ impl Session {
             "Fetch.requestPaused" => self.request_paused(&mut state, session, params),
             "Target.attachedToTarget" => {
                 if let Some(frame) = id(params, "sessionId") {
-                    state.frame_sessions.insert(frame.to_owned(), session.to_owned());
+                    state
+                        .frame_sessions
+                        .insert(frame.to_owned(), session.to_owned());
                     self.configure_frame_soon(frame.to_owned());
                 }
             }
@@ -417,7 +425,9 @@ impl Session {
         if response.once {
             state.dialog_response = DialogResponse::default();
         }
-        let prompt_text = response.accept.then(|| response.prompt_text.unwrap_or_default());
+        let prompt_text = response
+            .accept
+            .then(|| response.prompt_text.unwrap_or_default());
         let entry = DialogEntry {
             ts: self.machine.now(),
             kind: match params.get("type").and_then(Value::as_str) {
@@ -437,11 +447,15 @@ impl Session {
         if let Some(prompt_text) = prompt_text {
             answer["promptText"] = Value::from(prompt_text);
         }
-        let answered = self.page.send("", "Page.handleJavaScriptDialog", Some(answer));
+        let answered = self
+            .page
+            .send("", "Page.handleJavaScriptDialog", Some(answer));
         self.runtime.spawn(async move {
             if answered.await.is_err() {
                 // Nothing is left to try, and the dialog stays up.
-                tracing::warn!("[browser-cdp] could not answer a JavaScript dialog; the pane may be blocked");
+                tracing::warn!(
+                    "[browser-cdp] could not answer a JavaScript dialog; the pane may be blocked"
+                );
             }
         });
     }

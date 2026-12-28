@@ -7,7 +7,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use common::cases;
 use kangentic_analytics::analytics::event::ErrorEvent;
-use kangentic_analytics::analytics::minidump::{MinidumpError, MinidumpIdentity, read_minidump_identity};
+use kangentic_analytics::analytics::minidump::{
+    MinidumpError, MinidumpIdentity, read_minidump_identity,
+};
 use kangentic_analytics::analytics::native_crash::{
     ARTIFACT_VIEWER_CRASH_FINGERPRINT_PREFIX, ARTIFACT_VIEWER_CRASH_MESSAGE,
     BROWSER_GUEST_CRASH_FINGERPRINT_PREFIX, BROWSER_GUEST_CRASH_MESSAGE, FOREIGN_CRASH_FINGERPRINT,
@@ -37,7 +39,10 @@ fn constants() {
 /// A recording leaves out the zeros a dump ends on.
 fn dump(packed: &Value) -> Vec<u8> {
     let mut dump = STANDARD.decode(packed["start"].as_str().unwrap()).unwrap();
-    dump.resize(usize::try_from(packed["length"].as_u64().unwrap()).unwrap(), 0);
+    dump.resize(
+        usize::try_from(packed["length"].as_u64().unwrap()).unwrap(),
+        0,
+    );
     dump
 }
 

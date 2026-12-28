@@ -117,7 +117,11 @@ fn plain(recorded: &Value) -> Value {
         Value::Array(items) => items.iter().map(plain).collect(),
         Value::Object(members) => {
             let there = members.iter().filter(|(_, value)| !is_undefined(value));
-            Value::Object(there.map(|(name, value)| (name.clone(), plain(value))).collect())
+            Value::Object(
+                there
+                    .map(|(name, value)| (name.clone(), plain(value)))
+                    .collect(),
+            )
         }
         other => other.clone(),
     }

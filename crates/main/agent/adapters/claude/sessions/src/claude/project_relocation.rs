@@ -74,7 +74,10 @@ pub async fn migrate_claude_project_data(
 }
 
 fn read_claude_json(machine: &Machine) -> Option<Map<String, Value>> {
-    let raw = machine.disk.read_text(&claude_json_path(machine, None)).ok()?;
+    let raw = machine
+        .disk
+        .read_text(&claude_json_path(machine, None))
+        .ok()?;
     serde_json::from_str(&raw).ok()
 }
 
@@ -87,7 +90,11 @@ fn read_project_folders(machine: &Machine) -> Vec<String> {
 }
 
 /// Moves the conversations of a project and its worktrees. Those of a folder that already has some are added to them.
-fn migrate_transcript_directories(machine: &Machine, pair: &RelocationPathPair, known_folders: &[String]) {
+fn migrate_transcript_directories(
+    machine: &Machine,
+    pair: &RelocationPathPair,
+    known_folders: &[String],
+) {
     let (disk, platform) = (&*machine.disk, machine.platform);
     let home = claude_home_dir(machine);
     let folder_of = |cwd: &str| platform.join(&[&home, "projects", &claude_project_slug(cwd)]);
@@ -116,7 +123,12 @@ fn rewrite_claude_json(machine: &Machine, moves: &[RelocationPathPair]) {
     };
     let new_path_of = |folder: &str| {
         let mut moved = moves.iter().filter_map(|pair| {
-            replace_path_prefix(folder, &pair.old_absolute, &pair.new_absolute, machine.platform)
+            replace_path_prefix(
+                folder,
+                &pair.old_absolute,
+                &pair.new_absolute,
+                machine.platform,
+            )
         });
         moved
             .find(|path| !path.is_empty())
@@ -137,7 +149,9 @@ fn rewrite_claude_json(machine: &Machine, moves: &[RelocationPathPair]) {
                 rebuilt.insert(target.clone(), value.clone());
             }
             None => {
-                rebuilt.entry(folder.clone()).or_insert_with(|| value.clone());
+                rebuilt
+                    .entry(folder.clone())
+                    .or_insert_with(|| value.clone());
             }
         }
     }
@@ -147,5 +161,10 @@ fn rewrite_claude_json(machine: &Machine, moves: &[RelocationPathPair]) {
         ..RewriteOptions::default()
     };
     let text = js::stringify_pretty(&Value::Object(data));
-    atomic_write_file_with_backup(&*machine.disk, &claude_json_path(machine, None), &text, options);
+    atomic_write_file_with_backup(
+        &*machine.disk,
+        &claude_json_path(machine, None),
+        &text,
+        options,
+    );
 }

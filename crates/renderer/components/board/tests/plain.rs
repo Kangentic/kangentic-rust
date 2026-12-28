@@ -18,8 +18,8 @@ use kangentic_ui_board::activity_line::{
 use kangentic_ui_board::activity_reason_text::format_activity_reason_text;
 use kangentic_ui_board::activity_timeline::pick_watchdog;
 use kangentic_ui_board::agent_wait::{
-    AgentWaitKind, CardTitleMark, agent_activity_mark, agent_wait_kind, card_title_mark, is_stall_flagged,
-    is_stopped_reason, title_row_mark, wait_mark_for_reason,
+    AgentWaitKind, CardTitleMark, agent_activity_mark, agent_wait_kind, card_title_mark,
+    is_stall_flagged, is_stopped_reason, title_row_mark, wait_mark_for_reason,
 };
 use kangentic_ui_board::context_menu_placement::place_context_menu;
 use kangentic_ui_board::lane_widths::{
@@ -201,7 +201,9 @@ fn a_column_has_its_shape_and_width() {
     }
     for case in cases("lane-flex-style") {
         let range = lane_width_range(case.argument::<ColumnWidth>(1));
-        case.assert_returns(&json!({ "range": range, "style": lane_flex_style(case.argument(0), range) }));
+        case.assert_returns(
+            &json!({ "range": range, "style": lane_flex_style(case.argument(0), range) }),
+        );
     }
     #[derive(Deserialize)]
     struct Entry {
@@ -282,7 +284,8 @@ fn the_debug_panel_lays_out_and_compares_as_the_original() {
         case.assert_returns(&json!({ "cols": layout.cols, "widthPx": layout.width_px }));
     }
     for case in cases("reasons-equal") {
-        let (first, second): (ActivityReason, ActivityReason) = (case.argument(0), case.argument(1));
+        let (first, second): (ActivityReason, ActivityReason) =
+            (case.argument(0), case.argument(1));
         case.assert_returns(&reasons_equal(&first, &second));
     }
     for case in cases("snapshots-equal") {

@@ -127,7 +127,9 @@ fn sheet_table(xml: &str, strings: &[String]) -> SheetTable {
                 name: "c",
                 attributes,
             } => {
-                let reference = attributes.any("r").filter(|reference| !reference.is_empty());
+                let reference = attributes
+                    .any("r")
+                    .filter(|reference| !reference.is_empty());
                 column = reference.map_or(Some(next_column), column_index);
                 cell_type = attributes.any("t").unwrap_or_default().to_owned();
                 value.clear();
@@ -150,7 +152,9 @@ fn sheet_table(xml: &str, strings: &[String]) -> SheetTable {
                     next_column = column + 1;
                 }
             }
-            XmlEvent::Open { name: "v" | "t", .. } => in_value = true,
+            XmlEvent::Open {
+                name: "v" | "t", ..
+            } => in_value = true,
             XmlEvent::Close { name: "v" | "t" } => in_value = false,
             _ => {}
         }

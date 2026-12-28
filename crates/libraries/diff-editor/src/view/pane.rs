@@ -11,12 +11,16 @@ use super::copied::{Copied, System, copy};
 use super::cursor::{Cursor, Move, Page, Press, Selection, Shown};
 use super::cursors::{Cursors, Held, Stretch};
 use super::layout::{Layout, VisibleRows, Zone};
-use super::line::{DecorationKind, DrawnLine, LineDecoration, LineInput, Places, SpaceSigns, draw_line};
+use super::line::{
+    DecorationKind, DrawnLine, LineDecoration, LineInput, Places, SpaceSigns, draw_line,
+};
 use super::overlays::{
     Decoration, Frame, Marks, Measure, Overlays, RulerColor, SelectionEdges, Widths, marks_in_view,
 };
 use super::rows::Rows;
-use super::scroll::{Axis, Reveal, Room, fits_across, fits_down, reveal_across, reveal_down, round, whole};
+use super::scroll::{
+    Axis, Reveal, Room, fits_across, fits_down, reveal_across, reveal_down, round, whole,
+};
 use super::spaces::SpaceDrawing;
 use super::text::Text;
 use super::wrap::{Breaks, CharacterWidths, Injected, ShownLine, Side, as_float};
@@ -290,12 +294,17 @@ impl Pane {
     /// `EditorLayoutInfoComputer`, and the rows for it.
     fn measure(&mut self) {
         let digits = self.text.count().to_string().len().max(FEWEST_DIGITS);
-        let glyphs = if self.options.has_glyphs { GLYPHS_WIDTH } else { 0 };
+        let glyphs = if self.options.has_glyphs {
+            GLYPHS_WIDTH
+        } else {
+            0
+        };
         let numbers_width = whole(round(as_float(digits) * self.font.digit));
         let margin = glyphs + numbers_width + SIGNS_WIDTH;
         let content = (self.sizes.width - margin).max(0);
         // Two pixels for the cursor at the end of a row, and one column for the sign that a line goes on.
-        let columns = whole((super::scroll::float(content - DOWN_BAR - 2) / self.font.half).floor()).max(1);
+        let columns =
+            whole((super::scroll::float(content - DOWN_BAR - 2) / self.font.half).floor()).max(1);
         let columns = usize::try_from(columns - 1).unwrap_or(0).max(1);
         let wraps_at = (self.options.wraps && !self.text.is_huge()).then_some(columns);
         let is_new = wraps_at != self.sizes.wraps_at || self.rows.count() == 0;
@@ -359,7 +368,11 @@ impl Pane {
     /// Notes what is selected now, to go back to it later.
     fn keep_place(&mut self) {
         let last = self.before.back();
-        if last.is_some_and(|last| self.cursors.selections().eq(last.selections.iter().copied())) {
+        if last.is_some_and(|last| {
+            self.cursors
+                .selections()
+                .eq(last.selections.iter().copied())
+        }) {
             return;
         }
         let (across, down) = self.scroll_position();
@@ -402,7 +415,8 @@ impl Pane {
         let widest = if self.sizes.wraps_at.is_some() {
             self.widest
         } else {
-            let past_end = whole(super::scroll::float(self.widest) + COLUMNS_PAST_END * self.font.half);
+            let past_end =
+                whole(super::scroll::float(self.widest) + COLUMNS_PAST_END * self.font.half);
             let zones = i64::try_from(self.layout.min_width()).unwrap_or(0);
             (past_end + DOWN_BAR).max(zones)
         };
@@ -413,7 +427,8 @@ impl Pane {
             height += ACROSS_BAR;
         }
         let before = self.down.position();
-        self.down.resize(self.sizes.height, height.max(self.sizes.height));
+        self.down
+            .resize(self.sizes.height, height.max(self.sizes.height));
         self.has_scrolled_from(before);
     }
 
@@ -460,7 +475,10 @@ impl Pane {
         if is_new {
             self.injected.clear();
             for (line, texts) in self.injections.values().flatten() {
-                self.injected.entry(*line).or_default().extend_from_slice(texts);
+                self.injected
+                    .entry(*line)
+                    .or_default()
+                    .extend_from_slice(texts);
             }
             for texts in self.injected.values_mut() {
                 texts.sort_by_key(|text| text.offset);
@@ -481,7 +499,8 @@ impl Pane {
             self.widest = 0;
             self.version += 1;
             self.size_scroll();
-            let is_seen = |place: &(Position, i64)| !ranges.iter().any(|range| range.contains(place.0.line));
+            let is_seen =
+                |place: &(Position, i64)| !ranges.iter().any(|range| range.contains(place.0.line));
             self.go_back_to(kept.filter(is_seen));
         }
         is_new
@@ -861,7 +880,9 @@ impl Pane {
     pub fn draw_sticky_line(&self, line: usize) -> (String, Places) {
         let row = self.rows.first_row(line);
         let marks = self.marks_between(row, row);
-        let line = self.draw_row_up_to(row, &marks, LONGEST_STICKY_LINE, true).line;
+        let line = self
+            .draw_row_up_to(row, &marks, LONGEST_STICKY_LINE, true)
+            .line;
         (line.html, line.places)
     }
 
@@ -960,7 +981,8 @@ impl Pane {
         marks: &[Decoration],
         measure: &mut impl Measure,
     ) -> Overlays {
-        let selections: Vec<Selection> = self.cursors.iter().map(Cursor::selection_in_rows).collect();
+        let selections: Vec<Selection> =
+            self.cursors.iter().map(Cursor::selection_in_rows).collect();
         let Sizes {
             glyphs,
             numbers_width,

@@ -79,7 +79,9 @@ impl HostStatusBook {
     }
 
     pub fn set(&self, host_id: &str, state: SshHostConnectionState, detail: Option<&str>) {
-        self.change(host_id, |statuses| self.apply(statuses, host_id, state, detail));
+        self.change(host_id, |statuses| {
+            self.apply(statuses, host_id, state, detail)
+        });
     }
 
     /// Looks and writes under one lock, the timers included, and then tells of a change.
@@ -190,7 +192,9 @@ impl HostStatusBook {
             });
             is_still_held && book.apply(statuses, host_id, SshHostConnectionState::Connected, None)
         });
-        self.0.connected_holds.arm(host_id, REFUSAL_AFTER_HELLO, work);
+        self.0
+            .connected_holds
+            .arm(host_id, REFUSAL_AFTER_HELLO, work);
     }
 
     fn update_outage_timer(&self, host_id: &str, state: SshHostConnectionState) {
@@ -291,8 +295,16 @@ mod tests {
             *lock(&shown) = Some(book.clone());
             for step in case.argument::<Vec<Step>>(1) {
                 match step {
-                    Step::Set { host, state, detail } => book.set(&host, state, detail.as_deref()),
-                    Step::NoteLink { host, state, detail } => book.note_link(&host, state, detail.as_deref()),
+                    Step::Set {
+                        host,
+                        state,
+                        detail,
+                    } => book.set(&host, state, detail.as_deref()),
+                    Step::NoteLink {
+                        host,
+                        state,
+                        detail,
+                    } => book.note_link(&host, state, detail.as_deref()),
                     Step::Remove { host } => book.remove(&host),
                     Step::Dispose => book.dispose(),
                     Step::Advance { ms } => {

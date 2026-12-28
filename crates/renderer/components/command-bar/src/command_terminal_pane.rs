@@ -10,7 +10,9 @@ use kangentic_shared_types::{
 use kangentic_ui_common::launch_overlay::LaunchOverlay;
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
+use kangentic_ui_hooks::use_deferred_terminal_init::{
+    TerminalInitCallbacks, use_deferred_terminal_init,
+};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
@@ -19,7 +21,9 @@ use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
 use crate::command_terminal_page::use_command_terminal_page;
-use crate::elsewhere::{MayTakeArrivalFocus, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal};
+use crate::elsewhere::{
+    MayTakeArrivalFocus, TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
+};
 
 /// The size of the terminal a window shows now, for a start in its place. A clone is the same one.
 #[derive(Clone, Default)]
@@ -96,18 +100,27 @@ pub fn CommandTerminalPane(
     let shell_name = use_store(page.sessions.store(), {
         let session_id = session_id.clone();
         move |state| {
-            let session = state.sessions.iter().find(|session| session.id == session_id)?;
+            let session = state
+                .sessions
+                .iter()
+                .find(|session| session.id == session_id)?;
             Some(session.shell.clone())
         }
     });
     let may_focus: MayTakeArrivalFocus = Rc::new({
         let (page, session_id) = (page.clone(), session_id.clone());
-        move |site, element| page.others.may_take_arrival_focus(&session_id, site, element)
+        move |site, element| {
+            page.others
+                .may_take_arrival_focus(&session_id, site, element)
+        }
     });
 
     let pane = use_element_ref();
     let mut is_mounted = use_signal(|| false);
-    let UsedTerminal { terminal, made_with } = page.others.use_terminal(TerminalOptions {
+    let UsedTerminal {
+        terminal,
+        made_with,
+    } = page.others.use_terminal(TerminalOptions {
         session_id: session_id.clone(),
         font_family: look.font_family,
         font_size: look.font_size,
@@ -119,9 +132,12 @@ pub fn CommandTerminalPane(
         may_take_arrival_focus: Rc::clone(&may_focus),
         link_browser: link_browser.map(|browser| browser.0),
     });
-    let file_drop =
-        page.others
-            .use_file_drop_overlay(&session_id, &terminal, shell_name, paste_image_capability);
+    let file_drop = page.others.use_file_drop_overlay(
+        &session_id,
+        &terminal,
+        shell_name,
+        paste_image_capability,
+    );
     use_effect_on(ready, {
         let terminal = terminal.clone();
         move |ready| terminal.suppress_data(!ready)
@@ -135,7 +151,10 @@ pub fn CommandTerminalPane(
     });
     let now = {
         let pane = pane.clone();
-        move || pane.get().and_then(|pane| pane.dyn_into::<HtmlElement>().ok())
+        move || {
+            pane.get()
+                .and_then(|pane| pane.dyn_into::<HtmlElement>().ok())
+        }
     };
     // Read on its own: before the pane is mounted there is nothing to filter, and the mount has to draw this again.
     let has_pane = is_mounted();

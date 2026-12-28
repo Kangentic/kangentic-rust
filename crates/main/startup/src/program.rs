@@ -38,14 +38,16 @@ use kangentic_ipc_handlers::i18n::{read_language_info, save_language_for_restart
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_pty_sessions::manager::PtyKillReport;
 use kangentic_shared_domain::i18n::SHIPPED_LOCALES;
-use kangentic_shared_types::{CrashNotice, GpuGraphicsStatus, HostMemorySample, LanguageInfo, Number, ipc};
+use kangentic_shared_types::{
+    CrashNotice, GpuGraphicsStatus, HostMemorySample, LanguageInfo, Number, ipc,
+};
 use serde_json::{Value, json};
 use thiserror::Error;
 use tokio::sync::oneshot;
 
 pub use app::{
-    Later, MainWindow, NewMainWindow, PopOutHooks, ProgramApp, SessionTotals, Step, ToolServerAddress,
-    WindowStep, Work, serves_tools,
+    Later, MainWindow, NewMainWindow, PopOutHooks, ProgramApp, SessionTotals, Step,
+    ToolServerAddress, WindowStep, Work, serves_tools,
 };
 pub use boot::Prepared;
 pub use failures::{DatabaseFailures, UncaughtErrors, UncaughtSource};
@@ -58,8 +60,9 @@ use crate::quit::routes::BeforeQuit;
 use crate::quit::{QuitCause, ShutdownFlag};
 use crate::relaunch::RelaunchContext;
 use crate::start::{
-    ActivateState, BootSettle, BootWork, DeveloperFlagKey, SecondInstanceAction, SecondInstanceState,
-    StartupGate, StartupTimer, decide_second_instance_action, should_create_window_on_activate,
+    ActivateState, BootSettle, BootWork, DeveloperFlagKey, SecondInstanceAction,
+    SecondInstanceState, StartupGate, StartupTimer, decide_second_instance_action,
+    should_create_window_on_activate,
 };
 
 /// What the program works with. The app shares the same ones with its other parts.
@@ -190,7 +193,10 @@ impl Program {
         })
     }
 
-    #[expect(clippy::expect_used, reason = "a method runs only while its value is there")]
+    #[expect(
+        clippy::expect_used,
+        reason = "a method runs only while its value is there"
+    )]
     fn this(&self) -> Rc<Self> {
         self.this.upgrade().expect("the program is there")
     }
@@ -222,7 +228,8 @@ impl Program {
     /// Runs a step where nobody catches its failure.
     fn run_in_event(&self, step: Step) {
         if let Err(error) = self.run(step) {
-            self.uncaught.report(UncaughtSource::Exception, &*error, false);
+            self.uncaught
+                .report(UncaughtSource::Exception, &*error, false);
         }
     }
 
@@ -322,7 +329,8 @@ impl Program {
 
     fn rebuild_in_event(&self) {
         if let Err(error) = self.rebuild_main_window() {
-            self.uncaught.report(UncaughtSource::Exception, &*error, false);
+            self.uncaught
+                .report(UncaughtSource::Exception, &*error, false);
         }
     }
 
@@ -376,7 +384,8 @@ impl Program {
         if !should_emit_heartbeat(sessions.active) {
             return;
         }
-        let count = |name: &str, count: usize| (name.to_owned(), PropValue::from(Number::from(count)));
+        let count =
+            |name: &str, count: usize| (name.to_owned(), PropValue::from(Number::from(count)));
         let props = UmamiProps::from([
             count("activeSessions", sessions.active),
             count("suspendedSessions", sessions.suspended),
@@ -443,8 +452,10 @@ impl Program {
     pub fn gpu_status(&self, sender: u32) -> LocalBoxFuture<'static, GpuGraphicsStatus> {
         let program = self.this();
         Box::pin(async move {
-            let take_notice = || program.is_main_page(sender) && program.gpu_notice_waits.replace(false);
-            read_gpu_graphics_status(program.graphics.get().software, &program.webgl, take_notice).await
+            let take_notice =
+                || program.is_main_page(sender) && program.gpu_notice_waits.replace(false);
+            read_gpu_graphics_status(program.graphics.get().software, &program.webgl, take_notice)
+                .await
         })
     }
 
@@ -490,7 +501,8 @@ impl Program {
     /// When it is no language of the app, or the settings are not saved. The app then does not restart.
     pub fn set_language_and_restart(&self, locale: Option<&Value>) -> Result<(), ProgramError> {
         let save = |changes: &Values| self.app.save_settings(changes);
-        save_language_for_restart(save, locale, &SHIPPED_LOCALES).map_err(ProgramError::Language)?;
+        save_language_for_restart(save, locale, &SHIPPED_LOCALES)
+            .map_err(ProgramError::Language)?;
         self.restart()
     }
 
@@ -502,7 +514,11 @@ impl Program {
         let facts = &self.facts;
         let context = RelaunchContext {
             is_test: facts.is_test,
-            dev_restart_file: facts.launch.dev_restart_file.as_deref().filter(|_| facts.is_dev),
+            dev_restart_file: facts
+                .launch
+                .dev_restart_file
+                .as_deref()
+                .filter(|_| facts.is_dev),
             dev_restart_in_background: facts.is_dev && self.is_window_minimized(),
             now: Timestamp::from_millisecond(self.now()).unwrap_or_default(),
         };

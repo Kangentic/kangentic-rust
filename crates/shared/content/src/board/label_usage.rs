@@ -60,7 +60,10 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "tally-label-usage") {
             let lists: Lists = case.argument(0);
             let tally = tally_label_usage(lists.iter().map(Option::as_deref));
-            case.assert_returns(&(tally.counts.iter().collect::<Vec<_>>(), tally.labelled_items));
+            case.assert_returns(&(
+                tally.counts.iter().collect::<Vec<_>>(),
+                tally.labelled_items,
+            ));
         }
     }
 

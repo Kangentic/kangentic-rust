@@ -29,9 +29,12 @@ use kangentic_ui_utils_board::board_prompt_start::{
 };
 use kangentic_ui_utils_text::page::TimerId;
 
-use crate::command_terminal_browser::{drop_browser_of_failed_start, hydrate_command_terminal_browser};
+use crate::command_terminal_browser::{
+    drop_browser_of_failed_start, hydrate_command_terminal_browser,
+};
 use crate::command_terminal_context::{
-    CommandTerminalLayerContext, NextSlotOutcome, RefusedCommandTerminalStart, use_command_terminal_layer,
+    CommandTerminalLayerContext, NextSlotOutcome, RefusedCommandTerminalStart,
+    use_command_terminal_layer,
 };
 use crate::command_terminal_layer::{
     LayerActions, change_layout_around, find, show_landed_start, windows_of,
@@ -72,7 +75,9 @@ impl MountAttach {
 fn resolve_mount_attach(page: &CommandTerminalPage, slot: &str) -> Option<MountAttach> {
     let project_id = page.project_id()?;
     let state = page.sessions.get();
-    let paired = state.transient_sessions.get(&transient_key(&project_id, slot));
+    let paired = state
+        .transient_sessions
+        .get(&transient_key(&project_id, slot));
     let paired = paired.and_then(|entry| {
         let mut sessions = state.sessions.iter();
         sessions.find(|session| session.id == entry.session_id)
@@ -84,7 +89,8 @@ fn resolve_mount_attach(page: &CommandTerminalPage, slot: &str) -> Option<MountA
 }
 
 fn adoptable(state: &SessionState, project_id: &str, slot: &str) -> Option<Shared<Session>> {
-    find_adoptable_transient_session(&state.sessions, &state.transient_sessions, project_id, slot).cloned()
+    find_adoptable_transient_session(&state.sessions, &state.transient_sessions, project_id, slot)
+        .cloned()
 }
 
 fn has_first_output(state: &SessionState, session_id: &str) -> bool {
@@ -92,7 +98,8 @@ fn has_first_output(state: &SessionState, session_id: &str) -> bool {
 }
 
 fn is_still_booting(state: &SessionState, session: &Session) -> bool {
-    session.status == SessionStatus::Queued || (session.resuming && !has_first_output(state, &session.id))
+    session.status == SessionStatus::Queued
+        || (session.resuming && !has_first_output(state, &session.id))
 }
 
 /// The error of a start, as the original throws it.
@@ -186,7 +193,10 @@ impl WindowTerminal {
 
     /// Changes the layout of the window, and has its terminals keep their picture over it.
     pub fn change_layout(&self, change: impl FnOnce()) {
-        let frame = find(&format!("[data-testid=\"window-frame-{}\"]", self.window_id));
+        let frame = find(&format!(
+            "[data-testid=\"window-frame-{}\"]",
+            self.window_id
+        ));
         change_layout_around(&self.page, frame, change);
     }
 
@@ -235,7 +245,10 @@ impl WindowTerminal {
             early_session_id: Rc::default(),
         });
         // A prompt is delivered before the start answers, and its terminal shows meanwhile.
-        let pairing = start.board_prompt_id.is_some().then(|| self.pair_early(&start));
+        let pairing = start
+            .board_prompt_id
+            .is_some()
+            .then(|| self.pair_early(&start));
         let started = sessions.spawn_transient_session(
             &self.slot,
             TransientSpawnOptions {
@@ -262,9 +275,13 @@ impl WindowTerminal {
         let (terminal, start) = (Rc::clone(self), Rc::clone(start));
         self.page.sessions.store().subscribe(move |state, changed| {
             let is_about_terminals = |field: &SessionField| {
-                matches!(field, SessionField::Sessions | SessionField::TransientSessions)
+                matches!(
+                    field,
+                    SessionField::Sessions | SessionField::TransientSessions
+                )
             };
-            if start.early_session_id.borrow().is_some() || !changed.iter().any(is_about_terminals) {
+            if start.early_session_id.borrow().is_some() || !changed.iter().any(is_about_terminals)
+            {
                 return;
             }
             if let Some(session) = adoptable(state, &start.project_id, &terminal.slot) {
@@ -304,7 +321,11 @@ impl WindowTerminal {
     }
 
     fn toast_checkout_error(&self, result: &SpawnTransientSessionResult) {
-        if let Some(error) = result.checkout_error.as_ref().filter(|error| !error.is_empty()) {
+        if let Some(error) = result
+            .checkout_error
+            .as_ref()
+            .filter(|error| !error.is_empty())
+        {
             self.page.toasts.add_toast(NewToast::timed(
                 ToastVariant::Warning,
                 t!("Couldn't check out branch"),
@@ -316,12 +337,14 @@ impl WindowTerminal {
     fn have_failed_to_start(&self, start: &Start, error: &CaughtError) {
         let page = &self.page;
         if ipc_error_class_name(error).as_deref() == Some(COMMAND_TERMINAL_SLOT_TAKEN_ERROR_NAME) {
-            let outcome = self.first_layer.start_in_next_slot(&RefusedCommandTerminalStart {
-                window_id: self.window_id.clone(),
-                slot: self.slot.clone(),
-                resume_agent_session_id: start.resume_agent_session_id.clone(),
-                board_prompt_id: start.board_prompt_id.clone(),
-            });
+            let outcome = self
+                .first_layer
+                .start_in_next_slot(&RefusedCommandTerminalStart {
+                    window_id: self.window_id.clone(),
+                    slot: self.slot.clone(),
+                    resume_agent_session_id: start.resume_agent_session_id.clone(),
+                    board_prompt_id: start.board_prompt_id.clone(),
+                });
             match (outcome, &start.board_prompt_id) {
                 (NextSlotOutcome::Moved, _) => return,
                 (NextSlotOutcome::PanelGone, Some(prompt_id)) => {
@@ -351,7 +374,11 @@ impl WindowTerminal {
     }
 
     fn start_prompt_in_background(&self, project_id: &str, prompt_id: &str) {
-        let (page, project_id, prompt_id) = (self.page.clone(), project_id.to_owned(), prompt_id.to_owned());
+        let (page, project_id, prompt_id) = (
+            self.page.clone(),
+            project_id.to_owned(),
+            prompt_id.to_owned(),
+        );
         drop(self.page.start(async move {
             start_board_prompt_in_background(
                 &page,
@@ -386,7 +413,10 @@ impl WindowTerminal {
         self: &Rc<Self>,
         options: TransientSpawnOptions,
     ) -> Result<SpawnTransientSessionResult, CaughtError> {
-        let started = self.page.sessions.spawn_transient_session(&self.slot, options);
+        let started = self
+            .page
+            .sessions
+            .spawn_transient_session(&self.slot, options);
         let result = started.await.map_err(thrown)?;
         self.show_session(&result.session.id);
         self.take_pending_resume();
@@ -460,7 +490,9 @@ impl WindowTerminal {
                 ..TransientSpawnOptions::default()
             };
             if let Err(error) = terminal.spawn_in_slot(starts_again).await {
-                terminal.page.report_failure("start_after_refused_resume", &error);
+                terminal
+                    .page
+                    .report_failure("start_after_refused_resume", &error);
                 terminal.close_window();
             }
         }));
@@ -470,7 +502,8 @@ impl WindowTerminal {
     /// typed into it, or else beside it.
     fn take_pending_resume(self: &Rc<Self>) {
         let live_session_id = self.live_session_id.borrow().clone();
-        let (Some(live_session_id), Some(project_id)) = (live_session_id, self.page.project_id()) else {
+        let (Some(live_session_id), Some(project_id)) = (live_session_id, self.page.project_id())
+        else {
             return;
         };
         let state = self.page.sessions.get();
@@ -516,10 +549,12 @@ impl WindowTerminal {
     /// Takes the terminal that a restart put in place of the one that shows. When none comes, the window closes.
     fn follow(self: &Rc<Self>, state: &SessionState) {
         let live_session_id = self.live_session_id.borrow().clone();
-        let (Some(live_session_id), Some(project_id)) = (live_session_id, self.page.project_id()) else {
+        let (Some(live_session_id), Some(project_id)) = (live_session_id, self.page.project_id())
+        else {
             return;
         };
-        let is_there = |state: &SessionState, id: &str| state.sessions.iter().any(|session| session.id == id);
+        let is_there =
+            |state: &SessionState, id: &str| state.sessions.iter().any(|session| session.id == id);
         if is_there(state, &live_session_id) {
             self.clear_respawn_timer();
             return;
@@ -529,7 +564,8 @@ impl WindowTerminal {
                 let terminal = Rc::clone(self);
                 let late = move || {
                     terminal.respawn_timer.set(None);
-                    let is_same = terminal.live_session_id.borrow().as_ref() == Some(&live_session_id);
+                    let is_same =
+                        terminal.live_session_id.borrow().as_ref() == Some(&live_session_id);
                     if is_same && !is_there(&terminal.page.sessions.get(), &live_session_id) {
                         terminal.close_window();
                     }
@@ -585,7 +621,11 @@ impl WindowTerminal {
 
 /// The terminal of this window, from the time the window opens until it closes.
 #[must_use]
-pub fn use_window_terminal(page: &CommandTerminalPage, window_id: &str, slot: &str) -> Rc<WindowTerminal> {
+pub fn use_window_terminal(
+    page: &CommandTerminalPage,
+    window_id: &str,
+    slot: &str,
+) -> Rc<WindowTerminal> {
     let layer = use_command_terminal_layer();
     let hide_layer = layer.hide_layer;
     let terminal = use_hook(|| WindowTerminal::new(page, layer, window_id, slot));
@@ -613,11 +653,18 @@ pub fn use_window_terminal(page: &CommandTerminalPage, window_id: &str, slot: &s
 
 /// What this window draws of its terminal. It needs [`use_window_terminal`] before it.
 #[must_use]
-pub fn use_shown_terminal(page: &CommandTerminalPage, terminal: &Rc<WindowTerminal>) -> ShownTerminal {
+pub fn use_shown_terminal(
+    page: &CommandTerminalPage,
+    terminal: &Rc<WindowTerminal>,
+) -> ShownTerminal {
     let mut shown = use_live(&terminal.shown);
     let has_agent_on_screen = use_store(page.sessions.store(), {
         let session_id = shown.session_id.clone();
-        move |state| session_id.as_ref().is_some_and(|id| has_first_output(state, id))
+        move |state| {
+            session_id
+                .as_ref()
+                .is_some_and(|id| has_first_output(state, id))
+        }
     });
     shown.is_ready |= has_agent_on_screen;
     // An agent that ends before it drew anything has something to say all the same.

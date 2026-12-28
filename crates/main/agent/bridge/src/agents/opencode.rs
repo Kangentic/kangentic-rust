@@ -14,7 +14,11 @@ use crate::parts::{Runtime, SessionId, StatusFile, look, whole_ms};
 use crate::terminal::Reader;
 
 pub(crate) fn runtime(adapter: &Arc<OpenCodeAdapter>) -> Runtime {
-    let (scans, stores, hooks) = (Arc::clone(adapter), Arc::clone(adapter), Arc::clone(adapter));
+    let (scans, stores, hooks) = (
+        Arc::clone(adapter),
+        Arc::clone(adapter),
+        Arc::clone(adapter),
+    );
     Runtime {
         status_file: Some(StatusFile {
             parse_status: Some(parse_open_code_status),
@@ -32,11 +36,20 @@ pub(crate) fn runtime(adapter: &Arc<OpenCodeAdapter>) -> Runtime {
                         .await
                 })
             })),
-            conversation_starts_at_first_prompt: OpenCodeAdapter::CONVERSATION_STARTS_AT_FIRST_PROMPT,
-            store_evidence: Some(look(SessionIdStoreEvidence::Unknown, move |query: StoreQuery| {
-                let (target, since) = (query.cli_target.as_ref(), whole_ms(query.spawned_at));
-                stores.session_id_store_evidence(&query.cwd, target, since, &query.claimed_session_ids)
-            })),
+            conversation_starts_at_first_prompt:
+                OpenCodeAdapter::CONVERSATION_STARTS_AT_FIRST_PROMPT,
+            store_evidence: Some(look(
+                SessionIdStoreEvidence::Unknown,
+                move |query: StoreQuery| {
+                    let (target, since) = (query.cli_target.as_ref(), whole_ms(query.spawned_at));
+                    stores.session_id_store_evidence(
+                        &query.cwd,
+                        target,
+                        since,
+                        &query.claimed_session_ids,
+                    )
+                },
+            )),
             hook_load_evidence: Some(look(
                 SessionIdHookLoadEvidence::Unknown,
                 move |query: HookLoadQuery| {

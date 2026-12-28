@@ -18,7 +18,11 @@ const LIMITED: [(&str, Option<&str>); 5] = [
     ("task-cw-empty-states", Some("suspended")),
     ("task-cw-auth", None),
 ];
-const OPEN: [&str; 3] = ["task-cw-websocket", "task-cw-middleware", "task-cw-api-client"];
+const OPEN: [&str; 3] = [
+    "task-cw-websocket",
+    "task-cw-middleware",
+    "task-cw-api-client",
+];
 
 /// Puts the cards of the board's own data in those two columns.
 pub fn fill(data: &mut Value) {

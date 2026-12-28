@@ -72,7 +72,8 @@ impl KnownAdapters {
     pub fn runtime_of(&self, name: &str) -> Option<Rc<dyn AgentRuntime>> {
         let runtime = match name {
             ClaudeAdapter::NAME => {
-                let claude = ClaudeRuntime::new(Arc::clone(&self.claude), self.claude_machine.clone());
+                let claude =
+                    ClaudeRuntime::new(Arc::clone(&self.claude), self.claude_machine.clone());
                 return Some(Rc::new(claude));
             }
             CodexAdapter::NAME => codex::runtime(&self.codex, &self.codex_machine),

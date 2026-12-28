@@ -40,7 +40,9 @@ impl GitHubRemote {
     #[must_use]
     pub fn parse(remote_url: &str) -> Option<Self> {
         let trimmed = js::trim(remote_url);
-        let found = REMOTES.iter().find_map(|pattern| pattern.captures(trimmed))?;
+        let found = REMOTES
+            .iter()
+            .find_map(|pattern| pattern.captures(trimmed))?;
         let host = found.get(1)?.as_str();
         if !host.to_ascii_lowercase().contains("github") {
             return None;
@@ -128,7 +130,8 @@ mod tests {
 
     #[test]
     fn takes_the_first_like_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-github-remote") {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "first-github-remote")
+        {
             let first = GitHubRemote::first_of(&case.argument::<Vec<String>>(0));
             case.assert_returns(&first.map(|remote| remote.spec()));
         }

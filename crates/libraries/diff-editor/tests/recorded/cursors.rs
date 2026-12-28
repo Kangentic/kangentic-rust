@@ -175,7 +175,9 @@ fn moves_several_cursors_as_monaco_does() {
                     };
                 }
             }
-            let in_rows = cursors.iter().map(|cursor| numbers(cursor.selection_in_rows()));
+            let in_rows = cursors
+                .iter()
+                .map(|cursor| numbers(cursor.selection_in_rows()));
             json!([
                 cursors.selections().map(numbers).collect::<Vec<_>>(),
                 in_rows.collect::<Vec<_>>(),

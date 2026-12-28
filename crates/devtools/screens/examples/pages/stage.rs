@@ -130,7 +130,10 @@ fn offer() {
         Err(error) => tracing::error!(%error, "a walk could not be read"),
     });
     offer("set", |text| {
-        if let (Some(shown), Ok(state)) = (shown_now(), serde_json::from_str::<Map<String, Value>>(text)) {
+        if let (Some(shown), Ok(state)) = (
+            shown_now(),
+            serde_json::from_str::<Map<String, Value>>(text),
+        ) {
             if let Some(project) = state.get("project") {
                 shown.app.open(project);
             }
@@ -190,7 +193,9 @@ pub fn Walks() -> Element {
 
 #[component]
 fn OneWalk(shown: Shown) -> Element {
-    let Shown { walk, app, talk, .. } = shown;
+    let Shown {
+        walk, app, talk, ..
+    } = shown;
     use_dev_actions_provider(|| app);
     let update_setting = use_callback(move |SettingUpdate { patch, scope, .. }: SettingUpdate| {
         if let Some(developer) = patch.0.get("developer").and_then(Value::as_object) {

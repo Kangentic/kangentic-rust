@@ -13,8 +13,10 @@ use crate::json_object;
 
 pub const KILO_PLAN_FOLLOWUP_QUESTION_KEY: &str = "plan.followup.question";
 /// The answers that start the work.
-const PLAN_IMPLEMENT_ANSWER_KEYS: [&str; 2] =
-    ["plan.followup.answer.continue", "plan.followup.answer.newSession"];
+const PLAN_IMPLEMENT_ANSWER_KEYS: [&str; 2] = [
+    "plan.followup.answer.continue",
+    "plan.followup.answer.newSession",
+];
 
 /// `parseKiloEvent(line)`. The plugin cuts long texts, so a line can hold half an emoji, which becomes U+FFFD. The
 /// original hands any object on. Here a line without a time or a kind is no event, and a key the app does not know goes.
@@ -27,7 +29,9 @@ pub fn parse_kilo_event(line: &str) -> Option<SessionEvent> {
     };
     let (agent, question_key, answer_key) = (take("agent"), take("questionKey"), take("answerKey"));
     let event: SessionEvent = serde_json::from_value(Value::Object(record)).ok()?;
-    if let Some(agent) = agent.filter(|agent| !agent.is_empty() && event.r#type == EventType::Prompt) {
+    if let Some(agent) =
+        agent.filter(|agent| !agent.is_empty() && event.r#type == EventType::Prompt)
+    {
         return Some(SessionEvent {
             plan_mode: Some(agent == "plan"),
             ..event
@@ -44,7 +48,8 @@ pub fn parse_kilo_event(line: &str) -> Option<SessionEvent> {
         });
     }
     let is_reply = event.r#type == EventType::Notification && detail == Some("question.replied");
-    let implement = answer_key.filter(|key| is_reply && PLAN_IMPLEMENT_ANSWER_KEYS.contains(&key.as_str()));
+    let implement =
+        answer_key.filter(|key| is_reply && PLAN_IMPLEMENT_ANSWER_KEYS.contains(&key.as_str()));
     match implement {
         // The event of a plan that was approved.
         Some(answer_key) => serde_json::from_value(json!({

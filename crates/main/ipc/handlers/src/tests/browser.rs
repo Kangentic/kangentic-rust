@@ -10,16 +10,21 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::{PasteOptions, TerminalPaste};
-use kangentic_browser_sessions::guest_stores::{GuestId, ViewportMechanism, ViewportOverride, ViewportSize};
+use kangentic_browser_sessions::guest_stores::{
+    GuestId, ViewportMechanism, ViewportOverride, ViewportSize,
+};
 use kangentic_browser_sessions::lane_handoff::HandoffHost;
 use kangentic_browser_sessions::pane_opener::{BrowserOverrides, OpenerHost, ServedBuild};
-use kangentic_browser_sessions::registry::{BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface};
+use kangentic_browser_sessions::registry::{
+    BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
+};
 use kangentic_config::config::Values as FileValues;
 use kangentic_db_repositories::AttachmentFiles;
 use kangentic_ipc_helpers::paste_error_message::{PasteFailure, translate_paste_submit_error};
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_shared_types::{
-    BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState, Number, TaskDetailHost, ipc,
+    BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState, Number,
+    TaskDetailHost, ipc,
 };
 use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
 use serde_json::{Value, json};
@@ -167,7 +172,10 @@ impl BrowserSurfaces for FakeApp {
         let pages: Vec<Value> = self.quiet("pages", "").unwrap_or_default();
         let owner = |page: &Value| page["taskId"].as_str().unwrap().to_owned();
         let reason = |page: &Value| self.quiet("crash", &page["webContentsId"].to_string());
-        pages.iter().map(|page| (owner(page), reason(page))).collect()
+        pages
+            .iter()
+            .map(|page| (owner(page), reason(page)))
+            .collect()
     }
 
     fn of_owner(&self, owner: &str, project_id: &str) -> Vec<(String, BrowserSurfaceKind)> {
@@ -215,11 +223,20 @@ impl BrowserStores for FakeApp {
         self.tell("clear-url", json!([project_path, owner]))
     }
 
-    fn terminal_state(&self, project_path: &str, slot: &str) -> Option<CommandTerminalBrowserState> {
+    fn terminal_state(
+        &self,
+        project_path: &str,
+        slot: &str,
+    ) -> Option<CommandTerminalBrowserState> {
         self.tell("terminal-state", json!([project_path, slot]))
     }
 
-    fn set_terminal_state(&self, project_path: &str, slot: &str, state: &CommandTerminalBrowserState) {
+    fn set_terminal_state(
+        &self,
+        project_path: &str,
+        slot: &str,
+        state: &CommandTerminalBrowserState,
+    ) {
         self.tell("set-terminal-state", json!([project_path, slot, state]))
     }
 
@@ -253,7 +270,11 @@ impl BrowserStores for FakeApp {
         Box::pin(async move { Ok(serde_json::from_value(saved.await?)?) })
     }
 
-    fn discard_draft(&self, project_path: &str, owner: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+    fn discard_draft(
+        &self,
+        project_path: &str,
+        owner: &str,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let discarded = self.later("discard-draft", json!([project_path, owner]));
         Box::pin(async move { discarded.await.map(drop) })
     }
@@ -268,7 +289,12 @@ impl BrowserStores for FakeApp {
         Box::pin(async move { emptied.await.map(drop) })
     }
 
-    fn sync_jar(&self, _page: SenderPage, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()> {
+    fn sync_jar(
+        &self,
+        _page: SenderPage,
+        partition: &str,
+        project_id: &str,
+    ) -> LocalBoxFuture<'static, ()> {
         let synced = self.later("sync-jar", json!([partition, project_id]));
         Box::pin(async move { drop(synced.await.unwrap()) })
     }
@@ -291,13 +317,16 @@ impl TerminalPaste for FakeApp {
         options: PasteOptions,
     ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         assert!(options.signal.is_none() && options.clearance_timeout_ms.is_none());
-        assert!(!options.automated && !options.without_second_enter && options.on_entered.is_none());
+        assert!(
+            !options.automated && !options.without_second_enter && options.on_entered.is_none()
+        );
         let origin = if options.is_from_person {
             "person"
         } else {
             "kangentic"
         };
-        let asked = json!({ "bracketed": options.bracketed, "source": options.source, "origin": origin });
+        let asked =
+            json!({ "bracketed": options.bracketed, "source": options.source, "origin": origin });
         let pasted = self.later(
             "paste",
             json!([session_id, content, asked, options.verifier.is_some()]),
@@ -409,7 +438,10 @@ struct App {
 fn app_on(platform: Platform, bench: &Rc<Bench>, world: World) -> App {
     let fake = FakeApp::new(bench, world);
     let disk = Rc::new(Disk::default());
-    let details = Rc::new(TaskDetails::new(Rc::new(NoPages), DetailOwnerRegistry::new()));
+    let details = Rc::new(TaskDetails::new(
+        Rc::new(NoPages),
+        DetailOwnerRegistry::new(),
+    ));
     let asked = fake.clone();
     let paste_verifier = move |agent: &str| {
         let verifies: Option<bool> = asked.tell("verifier", json!([agent]));
@@ -469,7 +501,10 @@ fn message(messages: &Rc<BrowserMessages>, values: &Values<'_>) -> Answer {
         }
         ipc::BROWSER_ANNOTATIONS_SAVE_CAPTURE => {
             let (task, picture, project) = (first(), values.text(3), optional(4));
-            soon(async move { app.save_draft_capture(&task, &picture, project.as_deref()).await })
+            soon(async move {
+                app.save_draft_capture(&task, &picture, project.as_deref())
+                    .await
+            })
         }
         ipc::BROWSER_ANNOTATIONS_DISCARD => {
             let (task, project) = (first(), second());
@@ -524,12 +559,12 @@ fn message(messages: &Rc<BrowserMessages>, values: &Values<'_>) -> Answer {
         }
         ipc::BROWSER_OFFSCREEN_SURFACES_GET => said(Ok(app.offscreen_surfaces())),
         ipc::BROWSER_CRASHED_SURFACES_GET => said(Ok(app.crashed_surfaces())),
-        ipc::BROWSER_COMMAND_TERMINAL_STATE_GET => said(app.terminal_state(&first(), &values.text(3))),
-        ipc::BROWSER_COMMAND_TERMINAL_STATE_SET => quiet_when_nothing(said(app.set_terminal_state(
-            &first(),
-            &values.text(3),
-            &values.get(4),
-        ))),
+        ipc::BROWSER_COMMAND_TERMINAL_STATE_GET => {
+            said(app.terminal_state(&first(), &values.text(3)))
+        }
+        ipc::BROWSER_COMMAND_TERMINAL_STATE_SET => quiet_when_nothing(said(
+            app.set_terminal_state(&first(), &values.text(3), &values.get(4)),
+        )),
         ipc::BROWSER_OFFSCREEN_CLOSE => said(app.close_offscreen(&first(), second().as_deref())),
         ipc::BROWSER_POP_OUT_NAVIGATE => said(Ok(app.navigate_pop_out(
             &first(),
@@ -646,7 +681,8 @@ fn the_browser_asks_the_app() {
 }
 
 fn plain_app(bench: &Rc<Bench>) -> App {
-    let world = json!({ "open": { "id": "p", "path": "/p" }, "answers": { "live-for-task": true } });
+    let world =
+        json!({ "open": { "id": "p", "path": "/p" }, "answers": { "live-for-task": true } });
     app(bench, serde_json::from_value(world).unwrap())
 }
 
@@ -658,7 +694,11 @@ fn another_thread_gets_its_answer_from_the_main_one() {
     let host = Host(app.host.0.clone());
     let asking = thread::spawn(move || {
         let is_quitting = host.is_shutting_down();
-        (host.current_project().id, host.has_live_session("t"), is_quitting)
+        (
+            host.current_project().id,
+            host.has_live_session("t"),
+            is_quitting,
+        )
     });
     while !asking.is_finished() {
         bench.settle();
@@ -679,7 +719,11 @@ fn an_app_that_is_gone_answers_that_nothing_is_there() {
     drop((fake, messages, details, disk));
     let asking = thread::spawn(move || {
         let is_quitting = host.is_shutting_down();
-        (host.current_project().id, host.has_live_session("t"), is_quitting)
+        (
+            host.current_project().id,
+            host.has_live_session("t"),
+            is_quitting,
+        )
     });
     while !asking.is_finished() {
         bench.settle();

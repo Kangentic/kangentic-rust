@@ -81,10 +81,18 @@ impl StopScriptRuns {
     }
 
     /// `runStopScript`. A second caller waits for the run there is, and ends it when its own time is up.
-    pub(crate) fn run(self: &Rc<Self>, input: RunStopScript) -> LocalBoxFuture<'static, StopScriptOutcome> {
+    pub(crate) fn run(
+        self: &Rc<Self>,
+        input: RunStopScript,
+    ) -> LocalBoxFuture<'static, StopScriptOutcome> {
         let in_flight = self.runs.borrow().get(&input.task_id).cloned();
         if let Some(run) = in_flight {
-            return Box::pin(join(self.timers.clone(), run, input.timeout_ms, input.signal));
+            return Box::pin(join(
+                self.timers.clone(),
+                run,
+                input.timeout_ms,
+                input.signal,
+            ));
         }
         let stop = AbortController::new();
         let signal = input.signal.as_ref().map_or_else(
@@ -124,11 +132,19 @@ impl StopScriptRuns {
         let result = self.host.run_script(run).await;
         let (task, took) = (short(&input.task_id), self.timers.now_ms() - started_at);
         let outcome = result.map_or_else(
-            |error| classify_stop_script_error(&error.to_string(), input.timeout_ms, signal.is_aborted()),
+            |error| {
+                classify_stop_script_error(
+                    &error.to_string(),
+                    input.timeout_ms,
+                    signal.is_aborted(),
+                )
+            },
             |()| StopScriptOutcome::Ok,
         );
         match &outcome {
-            StopScriptOutcome::Ok => tracing::info!("[STOP-SCRIPT] task {task}: finished in {took} ms"),
+            StopScriptOutcome::Ok => {
+                tracing::info!("[STOP-SCRIPT] task {task}: finished in {took} ms")
+            }
             StopScriptOutcome::Aborted => {
                 tracing::info!("[STOP-SCRIPT] task {task}: cancelled after {took} ms");
             }

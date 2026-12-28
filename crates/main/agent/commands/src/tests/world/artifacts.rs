@@ -136,7 +136,9 @@ impl IndexWrites {
         while let Some((project_id, task_id, summaries, answer)) = self.0.recv().await {
             let tasks = TaskRepository::new(&world.databases[project_id], &*world.stamps);
             let written = tasks.set_local_artifacts(&task_id, &summaries);
-            answer.send(written.map_err(|error| error.to_string())).unwrap();
+            answer
+                .send(written.map_err(|error| error.to_string()))
+                .unwrap();
         }
     }
 }
@@ -153,10 +155,16 @@ pub(super) fn artifact_tools(
         clock: Arc::new(FixedClock),
         random: Arc::new(TestStamps::clone(&world.stamps)),
     };
-    let (remote, host, project_path) = (world.said.clone(), world.said.clone(), project_path.to_owned());
+    let (remote, host, project_path) = (
+        world.said.clone(),
+        world.said.clone(),
+        project_path.to_owned(),
+    );
     let hosts = ProjectHosts {
         platform,
-        remote_of_project: Arc::new(move |path| Ok(remote.remote().filter(|_| path == project_path))),
+        remote_of_project: Arc::new(move |path| {
+            Ok(remote.remote().filter(|_| path == project_path))
+        }),
         access: Arc::new(move |_| {
             host.entry("host", "listening")?;
             Some(Arc::new(TestHost(host.clone())) as Arc<dyn HostAccess>)
@@ -175,11 +183,19 @@ pub(super) fn artifact_tools(
     };
     let actions = Arc::new(ArtifactActions {
         artifacts: LocalArtifacts::new(hosts, local, reports.clone()),
-        servers: Arc::new(ArtifactServers::new(viewer, machine.clone(), reports.clone())),
+        servers: Arc::new(ArtifactServers::new(
+            viewer,
+            machine.clone(),
+            reports.clone(),
+        )),
         locks: Arc::new(NoLocks),
         machine,
     });
-    let threads = PictureThreads::new(Arc::new(NoWork), Duration::from_secs(5), Duration::from_secs(5));
+    let threads = PictureThreads::new(
+        Arc::new(NoWork),
+        Duration::from_secs(5),
+        Duration::from_secs(5),
+    );
     let conversions = Arc::new(FileConversions::new(platform, Arc::new(threads), reports));
     let (sender, writes) = unbounded_channel();
     let builds = Arc::new(ArtifactBuilds::default());
@@ -232,7 +248,8 @@ fn text(value: &Value) -> String {
 
 fn captured_original(original: &Value) -> OriginalInput {
     let files = original["files"].as_array().unwrap().iter();
-    let files = files.map(|file| ArtifactFileInput::bytes(text(&file["path"]), text(&file["text"])));
+    let files =
+        files.map(|file| ArtifactFileInput::bytes(text(&file["path"]), text(&file["text"])));
     let kind = serde_json::from_value(original["kind"].clone()).unwrap();
     OriginalInput {
         url: original["url"].as_str().map(str::to_owned),
@@ -305,8 +322,7 @@ fn step_json(step: &MotionStep) -> Value {
         MotionStep::Click(selector) => json!({ "click": selector }),
         MotionStep::Picture(label) => json!({ "picture": label }),
         MotionStep::Wheel(wheel) => {
-            let turn =
-                json!({ "deltaX": wheel.delta_x, "deltaY": wheel.delta_y, "shiftKey": wheel.shift_key });
+            let turn = json!({ "deltaX": wheel.delta_x, "deltaY": wheel.delta_y, "shiftKey": wheel.shift_key });
             let mut told = serde_json::Map::new();
             if let Some(selector) = &wheel.selector {
                 told.insert("selector".to_owned(), json!(selector));
@@ -345,10 +361,9 @@ fn draw_error(fails: &Value) -> DrawError {
     match miss {
         Some("invalid") => DrawError::Selector(SelectorMiss::Invalid),
         Some(_) => DrawError::Selector(SelectorMiss::Missing),
-        None if fails["capture"].is_string() => DrawError::Capture(ArtifactError::Failed(Caught::named(
-            "PictureCaptureFailed",
-            "The picture could not be drawn.",
-        ))),
+        None if fails["capture"].is_string() => DrawError::Capture(ArtifactError::Failed(
+            Caught::named("PictureCaptureFailed", "The picture could not be drawn."),
+        )),
         None => DrawError::Other(plain_error(fails["other"].as_str().unwrap())),
     }
 }
@@ -473,7 +488,8 @@ impl Pictures for World {
     ) -> LocalBoxFuture<'a, Result<Option<ShownPicture>, ArtifactError>> {
         Box::pin(async move {
             let labels: Vec<&str> = frames.iter().map(|frame| frame.label.as_str()).collect();
-            self.note_wait(json!(["shown-strip", labels, over_link])).await;
+            self.note_wait(json!(["shown-strip", labels, over_link]))
+                .await;
             Ok(self.picture_shown())
         })
     }
@@ -514,8 +530,12 @@ impl ServedBuilds for World {
 
     fn all(&self) -> Vec<ServedBuild> {
         let builds: serde_json::Map<String, Value> = self.part("served");
-        let builds = builds.iter().map(|(task_id, build)| served_build(task_id, build));
-        builds.filter(|build| build.state != ServeState::Failed).collect()
+        let builds = builds
+            .iter()
+            .map(|(task_id, build)| served_build(task_id, build));
+        builds
+            .filter(|build| build.state != ServeState::Failed)
+            .collect()
     }
 
     fn has_serve_command(&self, _: &str) -> bool {

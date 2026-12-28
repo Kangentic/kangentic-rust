@@ -10,17 +10,21 @@ use kangentic_shared_content::automations::first_message::{
     is_first_message_reworded, normalize_first_message, normalize_first_message_condition,
 };
 use kangentic_shared_content::automations::manifest::{
-    AutomationColumnFacts, AutomationField, AutomationFieldKind, AutomationRunnability, EXIT_GROUP_BUDGET_MS,
-    FieldDefault, automation_field_unavailable_reason, automation_manifest, automation_trigger_label,
-    can_column_offer_trigger, is_type_offered_on_trigger, stable_automation_types,
+    AutomationColumnFacts, AutomationField, AutomationFieldKind, AutomationRunnability,
+    EXIT_GROUP_BUDGET_MS, FieldDefault, automation_field_unavailable_reason, automation_manifest,
+    automation_trigger_label, can_column_offer_trigger, is_type_offered_on_trigger,
+    stable_automation_types,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::templates::{DEFAULT_SPAWN_PROMPT_TEMPLATE, TaskTemplateContext};
 use kangentic_shared_types::{
-    AutomationTaskFilter, AutomationTrigger, AutomationType, Number, Secret, Swimlane, TextMatchSource,
+    AutomationTaskFilter, AutomationTrigger, AutomationType, Number, Secret, Swimlane,
+    TextMatchSource,
 };
 use kangentic_ui_common::column_picker::{ColumnPicker, ColumnPickerChoice, LeadingOption};
-use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogFooterActions, DialogSaveAction};
+use kangentic_ui_common::dialogs::base_dialog::{
+    BaseDialog, DialogFooterActions, DialogSaveAction,
+};
 use kangentic_ui_common::field::FIELD_CONTROL_CLASS;
 use kangentic_ui_common::number_stepper::NumberStepper;
 use kangentic_ui_common::optional_tag::OptionalTag;
@@ -87,7 +91,9 @@ fn trigger_options(
             disabled_reason: reason,
         }
     };
-    trigger_answers(automation_type, column).map(option).collect()
+    trigger_answers(automation_type, column)
+        .map(option)
+        .collect()
 }
 
 /// Where a row goes that gets this type: it stays, or goes to the first trigger the column runs the type on, or to
@@ -111,8 +117,9 @@ fn trigger_for_type(
 
 /// The types this column runs on some trigger, and the row's own.
 fn type_options(current: AutomationType, column: &AutomationColumnFacts) -> Vec<AutomationType> {
-    let runs =
-        |automation_type| trigger_answers(automation_type, column).any(|(_, runnable)| runnable.is_ok());
+    let runs = |automation_type| {
+        trigger_answers(automation_type, column).any(|(_, runnable)| runnable.is_ok())
+    };
     stable_automation_types()
         .filter(|automation_type| *automation_type == current || runs(*automation_type))
         .collect()
@@ -208,7 +215,8 @@ pub fn EditAutomationDialog(
     let facts = column_facts(&column, reports_turn_end, None);
     let row = local.read().clone();
     let entry = automation_manifest(row.r#type);
-    let has_conflict = find_name_conflict(taken_names.iter().map(String::as_str), &row.name).is_some();
+    let has_conflict =
+        find_name_conflict(taken_names.iter().map(String::as_str), &row.name).is_some();
     let is_blocked = has_conflict || js::trim(&row.name).is_empty();
     let options = trigger_options(row.r#type, &facts);
     let types = type_options(row.r#type, &facts);
@@ -245,7 +253,8 @@ pub fn EditAutomationDialog(
         }
     });
     let done = use_callback(move |()| ondone.call(finished(local.peek().clone())));
-    let mut open = move |section: Section, is_open: bool| open_section.set(is_open.then_some(section));
+    let mut open =
+        move |section: Section, is_open: bool| open_section.set(is_open.then_some(section));
 
     let is_frequency_on = row.max_runs.is_some();
     let shown_runs = row.max_runs.unwrap_or_else(|| Number::from(1));
@@ -470,7 +479,8 @@ fn RuleCard(
         let (section, body) = (section.clone(), body.clone());
         move |event: MouseEvent| {
             let target = event.web().and_then(|event| page::target_node(&event));
-            let Some(target) = target.and_then(|target| target.dyn_into::<WebElement>().ok()) else {
+            let Some(target) = target.and_then(|target| target.dyn_into::<WebElement>().ok())
+            else {
                 return;
             };
             // A click in a menu of the body arrives here too, though the menu is elsewhere in the page.
@@ -634,10 +644,9 @@ fn ManifestField(
             NumberField { field, value: value.as_ref().and_then(Value::as_f64), onchange, test_id }
         },
         AutomationFieldKind::Select => {
-            let options = field
-                .options
-                .iter()
-                .map(|option| SelectOption::new(option.value, option.label.in_language(language())));
+            let options = field.options.iter().map(|option| {
+                SelectOption::new(option.value, option.label.in_language(language()))
+            });
             rsx! {
                 Select {
                     "data-testid": test_id,
@@ -693,7 +702,10 @@ fn segmented_options(
         }),
         disabled: unavailable.is_some(),
         disabled_reason: unavailable.cloned(),
-        ..SegmentedControlOption::new(option.value.to_owned(), option.label.in_language(language()))
+        ..SegmentedControlOption::new(
+            option.value.to_owned(),
+            option.label.in_language(language()),
+        )
     });
     options.collect()
 }
@@ -885,8 +897,10 @@ pub fn FirstMessageDialog(
     ondone: EventHandler<FirstMessageEdit>,
     oncancel: EventHandler<()>,
 ) -> Element {
-    let mut draft = use_signal(|| message.unwrap_or_else(|| DEFAULT_SPAWN_PROMPT_TEMPLATE.to_owned()));
-    let mut lines = use_signal(|| ConditionLines::of_first_message(filter.as_ref(), condition.as_deref()));
+    let mut draft =
+        use_signal(|| message.unwrap_or_else(|| DEFAULT_SPAWN_PROMPT_TEMPLATE.to_owned()));
+    let mut lines =
+        use_signal(|| ConditionLines::of_first_message(filter.as_ref(), condition.as_deref()));
     let mut condition_on = use_signal(|| !lines.peek().entries.is_empty());
     let mut open_section = use_signal(|| Some(Section::Action));
     let place: TemplateTextFieldInsert = use_hook(|| CopyValue::new(None));
@@ -896,7 +910,8 @@ pub fn FirstMessageDialog(
         let (draft, lines, is_on) = (draft.peek(), lines.peek(), *condition_on.peek());
         let message = normalize_first_message(Some(&draft), DEFAULT_SPAWN_PROMPT_TEMPLATE);
         let evaluation = Some(lines.evaluation.as_str());
-        let evaluation = evaluation.filter(|_| is_on && lines.has_kind(ConditionLineKind::Evaluation));
+        let evaluation =
+            evaluation.filter(|_| is_on && lines.has_kind(ConditionLineKind::Evaluation));
         ondone.call(FirstMessageEdit {
             message: message.map(str::to_owned),
             filter: lines.filter(is_on),
@@ -915,7 +930,8 @@ pub fn FirstMessageDialog(
             open_section.set(Some(Section::Condition));
         }
     });
-    let mut open = move |section: Section, is_open: bool| open_section.set(is_open.then_some(section));
+    let mut open =
+        move |section: Section, is_open: bool| open_section.set(is_open.then_some(section));
     let send_message = automation_manifest(AutomationType::SendMessage);
     rsx! {
         BaseDialog {

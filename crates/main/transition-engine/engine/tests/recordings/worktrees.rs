@@ -67,16 +67,27 @@ impl Telemetry for NoTelemetry {
 struct NoPullRequests;
 
 impl PullRequests for NoPullRequests {
-    fn state_by_number<'a>(&'a self, _: &'a str, _: f64) -> BoxFuture<'a, Result<Option<PRState>, Cause>> {
+    fn state_by_number<'a>(
+        &'a self,
+        _: &'a str,
+        _: f64,
+    ) -> BoxFuture<'a, Result<Option<PRState>, Cause>> {
         unreachable!("a cleanup asks for no pull request")
     }
     fn is_foreign_to<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, bool> {
         unreachable!("a cleanup asks for no pull request")
     }
-    fn create_availability<'a>(&'a self, _: &'a str) -> BoxFuture<'a, CreatePullRequestAvailability> {
+    fn create_availability<'a>(
+        &'a self,
+        _: &'a str,
+    ) -> BoxFuture<'a, CreatePullRequestAvailability> {
         unreachable!("a cleanup asks for no pull request")
     }
-    fn head_location<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, Option<PullRequestHeadLocation>> {
+    fn head_location<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> BoxFuture<'a, Option<PullRequestHeadLocation>> {
         unreachable!("a cleanup asks for no pull request")
     }
 }
@@ -84,7 +95,11 @@ impl PullRequests for NoPullRequests {
 struct OneMove;
 
 impl DirectoryMoves for OneMove {
-    fn rename_with_retry<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<(), DiskError>> {
+    fn rename_with_retry<'a>(
+        &'a self,
+        from: &'a str,
+        to: &'a str,
+    ) -> BoxFuture<'a, Result<(), DiskError>> {
         let disk: &dyn WorktreeDisk = &SystemFiles;
         let moved = disk.rename_path(from, to);
         Box::pin(async { moved })
@@ -98,7 +113,8 @@ struct SmallFiles;
 
 impl AppFiles for SmallFiles {
     fn read_file_tracked<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String, DiskError>> {
-        let text = std::fs::read_to_string(path).map_err(|error| DiskError::new(&error, "open", path));
+        let text =
+            std::fs::read_to_string(path).map_err(|error| DiskError::new(&error, "open", path));
         Box::pin(async { text })
     }
     fn open_read_blocking_rename<'a>(&'a self, _: &'a str) -> BoxFuture<'a, ()> {
@@ -152,10 +168,13 @@ impl Project {
     fn new() -> Self {
         let platform = Platform::current();
         let folder = tempfile::tempdir().unwrap();
-        let path = SystemFiles.real_path(folder.path().to_str().unwrap()).unwrap();
+        let path = SystemFiles
+            .real_path(folder.path().to_str().unwrap())
+            .unwrap();
         let reports = Arc::new(SentReports::default());
         let files = Arc::new(SystemFiles);
-        let policy = |options| UtilityRestartPolicy::new(options, Arc::new(NoTelemetry), Arc::default());
+        let policy =
+            |options| UtilityRestartPolicy::new(options, Arc::new(NoTelemetry), Arc::default());
         let git = Git::new(GitParts {
             off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
             files: files.clone(),
@@ -242,15 +261,19 @@ impl Project {
     }
 
     fn knows_worktree(&self, name: &str) -> bool {
-        self.git(&["worktree", "list", "--porcelain"]).contains(name)
+        self.git(&["worktree", "list", "--porcelain"])
+            .contains(name)
     }
 
     async fn ownership(&self, task: &Task) -> VerifiedOwnership {
         std::fs::create_dir_all(self.at("")).unwrap();
         let database = self.at("project.db");
         let worktrees = &self.app.worktrees;
-        let standing =
-            worktrees.verify_project_ownership(&self.path, &database, Arc::new(OneTask(task.clone())));
+        let standing = worktrees.verify_project_ownership(
+            &self.path,
+            &database,
+            Arc::new(OneTask(task.clone())),
+        );
         match standing.await {
             ProjectStanding::Owned(ownership) => ownership,
             other => panic!("{other:?}"),
@@ -307,13 +330,19 @@ fn a_folder_that_is_no_worktree_is_refused() {
             removals.move_aside(&task, &outside, REMOVAL_TIMEOUT),
             removals.remove_in_place(&task, &outside, REMOVAL_TIMEOUT, true),
         ] {
-            let refused = removals.in_turn("outside".to_owned(), work).await.unwrap_err();
+            let refused = removals
+                .in_turn("outside".to_owned(), work)
+                .await
+                .unwrap_err();
             let message = &refused.error().message;
             assert!(message.starts_with("Refusing to remove "), "{message}");
         }
         let failed = async { Err(Caught::named("TypeError", "the board is closed")) };
         let failed = removals.in_turn("fails".to_owned(), Box::pin(failed)).await;
-        assert_eq!(failed.unwrap_err().error().name.as_deref(), Some("TypeError"));
+        assert_eq!(
+            failed.unwrap_err().error().name.as_deref(),
+            Some("TypeError")
+        );
         // One that is set up at this moment is left alone, which is no failure.
         let folder = project.at("worktrees/3-new");
         std::fs::create_dir_all(&folder).unwrap();
@@ -402,7 +431,9 @@ fn git_answers_for_the_project_it_is_asked_about() {
                 .contains(&worktree),
             "{listed}"
         );
-        git.run_here(&project.path, &["branch", "extra"]).await.unwrap();
+        git.run_here(&project.path, &["branch", "extra"])
+            .await
+            .unwrap();
         assert!(
             git.run_here(&project.path, &["branch", "-D", "gone"])
                 .await

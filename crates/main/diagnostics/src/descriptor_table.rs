@@ -49,7 +49,9 @@ impl From<TableReading> for DescriptorReading {
         match reading {
             TableReading::Unknown => None,
             TableReading::Free(number) => Some(DescriptorReadingValue::Number(number.into())),
-            TableReading::Full => Some(DescriptorReadingValue::Full(DescriptorReadingValueFull::Full)),
+            TableReading::Full => Some(DescriptorReadingValue::Full(
+                DescriptorReadingValueFull::Full,
+            )),
         }
     }
 }
@@ -108,7 +110,9 @@ pub fn classify_descriptor_link(target: &str) -> DescriptorKind {
         _ if target.starts_with("socket:") => DescriptorKind::Socket,
         _ if target.starts_with("pipe:") => DescriptorKind::Pipe,
         _ if target.starts_with("anon_inode:") => DescriptorKind::AnonOther,
-        _ if target.starts_with("/memfd:") || target.starts_with("/dev/shm/") => DescriptorKind::MemfdShm,
+        _ if target.starts_with("/memfd:") || target.starts_with("/dev/shm/") => {
+            DescriptorKind::MemfdShm
+        }
         _ if target.starts_with("/dev/") => DescriptorKind::CharDevice,
         _ if target.starts_with('/') => DescriptorKind::File,
         _ => DescriptorKind::Other,
@@ -256,7 +260,8 @@ impl DescriptorTable {
         let (mut tags, uptime, source) = match &*lock(&self.kept_kinds) {
             Some(kept) => (kept.tags.clone(), kept.uptime, source),
             None => {
-                let unknown = |kind: &DescriptorKind| (format!("kind_{kind}"), "unknown".to_owned());
+                let unknown =
+                    |kind: &DescriptorKind| (format!("kind_{kind}"), "unknown".to_owned());
                 let uptime = bucket_uptime(self.descriptors.uptime_seconds());
                 (
                     DescriptorKind::ALL.iter().map(unknown).collect(),
@@ -298,7 +303,10 @@ impl DescriptorTable {
     /// Reads the table now and every five minutes, until the answer is dropped. `on_high` hears of the first
     /// high reading. Has to be called inside a tokio runtime.
     #[must_use = "the readings stop when this is dropped"]
-    pub fn start(self: &Arc<Self>, on_high: impl Fn(&Tags) + Send + Sync + 'static) -> DescriptorTableProbe {
+    pub fn start(
+        self: &Arc<Self>,
+        on_high: impl Fn(&Tags) + Send + Sync + 'static,
+    ) -> DescriptorTableProbe {
         let probe = SharedProbe::default();
         *lock(&self.probe) = Some(Arc::clone(&probe));
         let on_high = move |tags: &Tags| {

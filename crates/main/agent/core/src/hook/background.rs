@@ -4,7 +4,8 @@
 //! marked as working, and how to say the command is a service.
 
 use super::json::{
-    Json, Units, find, first, includes, list_includes, map_texts, replace_all, same, units, value_at_path,
+    Json, Units, find, first, includes, list_includes, map_texts, replace_all, same, units,
+    value_at_path,
 };
 use super::{MAX_INPUT_UNITS, is_longer_than, spec};
 
@@ -51,7 +52,10 @@ fn id_in_text<'text>(text: &'text [u16], before: &[u16], source: &Json) -> Optio
     if before.is_empty() {
         return None;
     }
-    let after = source.named("after").and_then(Json::as_text).unwrap_or_default();
+    let after = source
+        .named("after")
+        .and_then(Json::as_text)
+        .unwrap_or_default();
     let scanned = first(text, SCAN_CAP);
     if source.named("atStart") == Some(&Json::Bool(true)) {
         return scanned
@@ -122,7 +126,10 @@ pub(super) fn match_background_call(root: Option<&Json>, rule: &Json) -> Option<
 
 /// Whether `command` carries the flag that says the command holds no task.
 fn carries(command: Option<&Json>, flag: Option<&Json>) -> bool {
-    match (command.and_then(Json::as_text), flag.and_then(Json::as_text)) {
+    match (
+        command.and_then(Json::as_text),
+        flag.and_then(Json::as_text),
+    ) {
         (Some(command), Some(flag)) => !flag.is_empty() && includes(command, flag),
         _ => false,
     }

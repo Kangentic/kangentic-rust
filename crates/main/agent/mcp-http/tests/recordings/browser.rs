@@ -11,8 +11,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_mcp_http::browser_capture_file::{
-    CaptureCaller, CaptureParts, CapturePrefix, Captures, browser_capture_directory, dropped_file_name,
-    evaluated_value_text,
+    CaptureCaller, CaptureParts, CapturePrefix, Captures, browser_capture_directory,
+    dropped_file_name, evaluated_value_text,
 };
 use kangentic_agent_mcp_http::browser_tools::{
     self, BrowserToolParts, BrowserTools, HistoryDirection, PageHistory, invalid_throttle_input,
@@ -35,7 +35,9 @@ use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
 };
-use kangentic_shared_domain::browser::{command_terminal_browser_owner, design_agent_browser_owner};
+use kangentic_shared_domain::browser::{
+    command_terminal_browser_owner, design_agent_browser_owner,
+};
 use kangentic_shared_types::{BrowserPaneVisibility, ProjectRemote};
 use regex::{Captures as Found, Regex};
 use serde::Deserialize;
@@ -68,7 +70,10 @@ struct Pane {
     visibility: Option<BrowserPaneVisibility>,
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "serde asks for the type of the field")]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "serde asks for the type of the field"
+)]
 fn own_project() -> Option<String> {
     Some(PROJECT.to_owned())
 }
@@ -132,7 +137,8 @@ impl CallerSessions for Terminals {
         None
     }
     fn command_terminal_name(&self, project_id: &str, slot: &str) -> Option<String> {
-        self.has_names.then(|| format!("Shell {slot} of {project_id}"))
+        self.has_names
+            .then(|| format!("Shell {slot} of {project_id}"))
     }
 }
 
@@ -275,7 +281,8 @@ fn captures(scene: &Scene, files: &Arc<MemoryFiles>, host: Option<&Arc<FakeHost>
                 project_id: PROJECT.to_owned(),
                 project_path: (!is_homeless).then(|| FOLDER.to_owned()),
                 session_id: is_known.then(|| SESSION.to_owned()),
-                session_cwd: (is_known && !is_homeless).then(|| format!("{FOLDER}/.kangentic/worktrees/7")),
+                session_cwd: (is_known && !is_homeless)
+                    .then(|| format!("{FOLDER}/.kangentic/worktrees/7")),
             })
         }),
         shots: Arc::clone(files) as Arc<dyn ShotFiles>,
@@ -436,7 +443,10 @@ fn short(mut params: Value) -> Value {
 async fn played(agent: &Agent, case: &Case, platform: Platform) {
     let scene: Scene = case.argument(0);
     let files = Arc::new(MemoryFiles::new(case.files()));
-    let host = scene.host.clone().map(|facts| Arc::new(FakeHost::new(facts)));
+    let host = scene
+        .host
+        .clone()
+        .map(|facts| Arc::new(FakeHost::new(facts)));
     let desk = Desk::new();
     desk.computer.wait(scene.days * DAY_MS);
     let panes = scene
@@ -481,16 +491,24 @@ async fn played(agent: &Agent, case: &Case, platform: Platform) {
         }
     }
     let captures = captures(&scene, &files, host.as_ref());
-    give(agent, tools_at(&desk, &scene, captures, pages.clone(), platform));
+    give(
+        agent,
+        tools_at(&desk, &scene, captures, pages.clone(), platform),
+    );
     for (tool, arguments) in &scene.before {
-        agent.call(&format!("kangentic_browser_{tool}"), arguments).await;
+        agent
+            .call(&format!("kangentic_browser_{tool}"), arguments)
+            .await;
     }
     let answer = agent
         .call(&case.argument::<String>(1), &case.argument::<Value>(2))
         .await;
     tokio::task::yield_now().await;
     let sent = pages.values().enumerate().map(|(index, page)| {
-        let sent = page.sent().into_iter().filter(|(method, _)| !is_setup(method));
+        let sent = page
+            .sent()
+            .into_iter()
+            .filter(|(method, _)| !is_setup(method));
         let sent: Vec<_> = sent
             .map(|(method, params)| json!([method, short(params)]))
             .collect();
@@ -504,7 +522,10 @@ async fn played(agent: &Agent, case: &Case, platform: Platform) {
     let sent: Map<String, Value> = sent.collect();
     // The recorder has no guard against passkeys to say it of.
     let heard: Vec<_> = desk.heard();
-    let heard: Vec<_> = heard.iter().map(|line| line.replace(" guarded", "")).collect();
+    let heard: Vec<_> = heard
+        .iter()
+        .map(|line| line.replace(" guarded", ""))
+        .collect();
     let did: Vec<_> = pages.values().map(ScriptedPage::did).collect();
     let mut result =
         json!({ "answer": cut(in_link_order(answer)), "sent": sent, "did": did, "heard": heard });
@@ -570,7 +591,9 @@ async fn copies_a_picture_only_from_the_drivers_own_folder() {
             note: None,
         };
         let captures = captures(&Scene::default(), &files, None);
-        let copy = captures.copy_screenshot(CapturePrefix::Artifact, &shot).await;
+        let copy = captures
+            .copy_screenshot(CapturePrefix::Artifact, &shot)
+            .await;
         let copy = copy.unwrap();
         // A copy is only ever on this computer, so the port's has no field for it.
         case.assert_returns(&copy.map(
@@ -654,7 +677,12 @@ fn sit(agent: &Agent) -> (Desk, FakePage) {
 /// How a page is laid out is for `browser-sessions` to prove. The tool hands on every wish.
 /// The names of an answer, in order.
 fn names(answer: &Value) -> Vec<&str> {
-    answer.as_object().unwrap().keys().map(String::as_str).collect()
+    answer
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect()
 }
 
 /// What `applyViewport` and `clearViewport` of the original answer. Both need a window, which no recording has.
@@ -685,7 +713,11 @@ async fn sizes_a_page_and_lets_go_of_it() {
     let sent = sent.last().unwrap();
     // The zoom halves what the page sees of it.
     assert_eq!(sent["deviceScaleFactor"].as_f64(), Some(4.0));
-    assert!(page.did().contains(&"zoom 0.5".to_owned()), "{:?}", page.did());
+    assert!(
+        page.did().contains(&"zoom 0.5".to_owned()),
+        "{:?}",
+        page.did()
+    );
     assert_eq!(page.sent("Emulation.clearDeviceMetricsOverride").len(), 0);
     let reset = json!({ "reset": true, "width": 1600 });
     let reset = text_of(&agent.call("kangentic_browser_set_viewport", &reset).await);
@@ -709,7 +741,10 @@ async fn moves_the_pane_to_a_window_and_back() {
     assert_eq!(window.did(), ["size 1200x700", "move 1360,692"]);
     let back = text_of(&agent.call("kangentic_browser_dock", &json!({})).await);
     assert_eq!(back["moved"], true);
-    assert_eq!(names(&back), ["moved", "pane", "sessionId", "display", "note"]);
+    assert_eq!(
+        names(&back),
+        ["moved", "pane", "sessionId", "display", "note"]
+    );
     assert_eq!(back["display"], Value::Null);
     assert_ne!(back["sessionId"], out["sessionId"]);
     assert!(desk.pop_outs.window(PROJECT, TASK).is_none());
@@ -734,8 +769,7 @@ async fn opens_a_pane_where_there_is_none() {
         &agent,
         tools_at(&desk, &scene, captures, BTreeMap::new(), Platform::Linux),
     );
-    let wish =
-        json!({ "url": "http://localhost:4000", "purpose": "own-work", "reason": "measuring the page" });
+    let wish = json!({ "url": "http://localhost:4000", "purpose": "own-work", "reason": "measuring the page" });
     let opened = tokio::time::timeout(
         Duration::from_secs(20),
         agent.call("kangentic_browser_open_pane", &wish),

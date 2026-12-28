@@ -24,7 +24,10 @@ pub mod worker;
 /// The SHA-1 of all the parts together, as hex.
 pub(crate) fn sha1_hex<Part: AsRef<[u8]>>(parts: impl IntoIterator<Item = Part>) -> String {
     let hash = parts.into_iter().fold(Sha1::new(), Sha1::chain_update);
-    hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
+    hash.finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// A panic elsewhere does not lose what the lock holds.

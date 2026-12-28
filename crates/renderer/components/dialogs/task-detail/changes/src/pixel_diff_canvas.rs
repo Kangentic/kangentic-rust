@@ -18,7 +18,11 @@ pub struct PixelDiffCanvas {
 
 /// One canvas that holds both pictures, each from the top left. None when it would be too large.
 #[must_use]
-pub fn pixel_diff_canvas(before: (f64, f64), after: (f64, f64), scalable: bool) -> Option<PixelDiffCanvas> {
+pub fn pixel_diff_canvas(
+    before: (f64, f64),
+    after: (f64, f64),
+    scalable: bool,
+) -> Option<PixelDiffCanvas> {
     let (width, height) = (before.0.max(after.0), before.1.max(after.1));
     let scale = if scalable {
         let fits = (VECTOR_LONG_EDGE / width.max(height)).floor();
@@ -27,5 +31,9 @@ pub fn pixel_diff_canvas(before: (f64, f64), after: (f64, f64), scalable: bool) 
         1.0
     };
     let (width, height) = (width * scale, height * scale);
-    (width * height <= PIXEL_DIFF_MAX_PIXELS).then_some(PixelDiffCanvas { scale, width, height })
+    (width * height <= PIXEL_DIFF_MAX_PIXELS).then_some(PixelDiffCanvas {
+        scale,
+        width,
+        height,
+    })
 }

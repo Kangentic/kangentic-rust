@@ -7,15 +7,16 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::{
-    CliPlace, CliTarget, cli_path_for_target, place_from_stored, remote_export_path, target_of_place,
+    CliPlace, CliTarget, cli_path_for_target, place_from_stored, remote_export_path,
+    target_of_place,
 };
 use kangentic_agent_launch::conversation::{
     MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest, cap_to_newest_entries,
 };
 use kangentic_shared_types::{
     Number, RemoteTranscriptSnapshot, ResolvedExecutionTarget, StoredCliTarget, SubmissionContext,
-    TranscriptEntry, TranscriptPageUnavailableReason, TranscriptSystemSubtype, TranscriptToolCounts,
-    TranscriptUsage,
+    TranscriptEntry, TranscriptPageUnavailableReason, TranscriptSystemSubtype,
+    TranscriptToolCounts, TranscriptUsage,
 };
 use tokio::task::spawn_blocking;
 
@@ -28,7 +29,9 @@ use super::export::{
 use super::history::OpenCodeStore;
 use super::messages::{OpenCodeRemoteMessageEntry, map_open_code_remote_entries};
 use super::remote::fetch_open_code_session_messages;
-use super::remote_v2::{OpenCodeV2Paging, fetch_open_code_v2_session_messages, map_open_code_v2_messages};
+use super::remote_v2::{
+    OpenCodeV2Paging, fetch_open_code_v2_session_messages, map_open_code_v2_messages,
+};
 use super::subagents::{ParsedSubagentUsage, SubagentTranscriptSignature};
 use super::submitted::find_open_code_submitted_text_in_messages;
 use super::transcript::OpenCodeTranscriptWindow;
@@ -77,7 +80,11 @@ fn earlier_messages_notice(session_id: &str, first: &TranscriptEntry) -> Option<
 }
 
 impl OpenCodeAdapter {
-    fn export_path(&self, place: Option<&CliPlace>, agent_session_id: Option<&str>) -> Option<String> {
+    fn export_path(
+        &self,
+        place: Option<&CliPlace>,
+        agent_session_id: Option<&str>,
+    ) -> Option<String> {
         remote_export_path(place, Self::NAME, agent_session_id, self.services.platform)
     }
 
@@ -129,7 +136,10 @@ impl OpenCodeAdapter {
         if !is_open_code_session_id(agent_session_id) {
             return None;
         }
-        let file = place.linux_cli_path().unwrap_or(Self::REMOTE_CLI_NAME).to_owned();
+        let file = place
+            .linux_cli_path()
+            .unwrap_or(Self::REMOTE_CLI_NAME)
+            .to_owned();
         let target = CliTarget::new(place, file.clone());
         let read_version = || {
             let run = run_program(file.clone(), vec!["--version".to_owned()]);
@@ -172,7 +182,8 @@ impl OpenCodeAdapter {
             }
         }
         let paging = OpenCodeV2Paging::default();
-        let read = fetch_open_code_v2_session_messages(http, target, agent_session_id, paging).await;
+        let read =
+            fetch_open_code_v2_session_messages(http, target, agent_session_id, paging).await;
         if version.is_none() {
             let mut servers = self.open_code_2_servers();
             if read.messages.is_empty() {
@@ -183,7 +194,9 @@ impl OpenCodeAdapter {
         }
         let mut entries = capped(map_open_code_v2_messages(&read.messages, self.now()));
         let first = entries.first().filter(|_| !read.complete);
-        if let Some(notice) = first.and_then(|first| earlier_messages_notice(agent_session_id, first)) {
+        if let Some(notice) =
+            first.and_then(|first| earlier_messages_notice(agent_session_id, first))
+        {
             entries.insert(0, notice);
         }
         ParsedTranscript {
@@ -202,7 +215,9 @@ impl OpenCodeAdapter {
     ) -> ParsedTranscript {
         let remote_target = self.remote_targets().get(cwd).cloned();
         if let Some(target) = remote_target {
-            return self.parse_remote_transcript(&target, agent_session_id).await;
+            return self
+                .parse_remote_transcript(&target, agent_session_id)
+                .await;
         }
         if let Some(path) = self.export_path(place, Some(agent_session_id)) {
             let (disk, now) = (Arc::clone(&self.services.disk), self.now());
@@ -222,7 +237,8 @@ impl OpenCodeAdapter {
             };
             let messages = self.distros.export(&target, agent_session_id, cwd).await;
             let now = self.now();
-            let entries = spawn_blocking(move || capped(map_open_code_remote_entries(&messages, now)));
+            let entries =
+                spawn_blocking(move || capped(map_open_code_remote_entries(&messages, now)));
             let program = target.linux_cli_path();
             return ParsedTranscript {
                 entries: entries.await.unwrap_or_default(),
@@ -263,7 +279,11 @@ impl OpenCodeAdapter {
     /// `transcriptUsage(input)`
     #[must_use]
     pub fn transcript_usage(&self, input: &OpenCodeTranscriptInput<'_>) -> Option<TranscriptUsage> {
-        self.read_where_it_is(input, open_code_export_usage, OpenCodeStore::transcript_usage)
+        self.read_where_it_is(
+            input,
+            open_code_export_usage,
+            OpenCodeStore::transcript_usage,
+        )
     }
 
     /// `transcriptToolCounts(input)`
@@ -403,9 +423,12 @@ impl OpenCodeAdapter {
         place: Option<&CliPlace>,
     ) -> TranscriptPageRead {
         if self.is_remote(cwd) || place.is_some() {
-            return TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::UnsupportedAgent);
+            return TranscriptPageRead::Unavailable(
+                TranscriptPageUnavailableReason::UnsupportedAgent,
+            );
         }
-        self.store.page(&self.database_path(), agent_session_id, request)
+        self.store
+            .page(&self.database_path(), agent_session_id, request)
     }
 
     /// `createOpenCodeCommandInjectionVerifier()`: whether a text the app typed became a message of the session.
@@ -440,8 +463,9 @@ impl OpenCodeAdapter {
         let sent_at = sent_at.unwrap_or_else(|| self.now());
         let (store, database) = (Arc::clone(&self.store), self.database_path());
         let (agent_session_id, text) = (agent_session_id.to_owned(), text.clone());
-        let found =
-            spawn_blocking(move || store.holds_submitted_text(&database, &agent_session_id, &text, sent_at));
+        let found = spawn_blocking(move || {
+            store.holds_submitted_text(&database, &agent_session_id, &text, sent_at)
+        });
         Some(found.await.unwrap_or(false))
     }
 }

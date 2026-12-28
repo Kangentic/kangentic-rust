@@ -54,7 +54,12 @@ impl ConversationSwitchGate {
     }
 
     /// A status names `reported_id`, which is not the session's current conversation.
-    pub fn admit(&mut self, session_id: &str, reported_id: &str, usage: &SessionUsage) -> StatusIdVerdict {
+    pub fn admit(
+        &mut self,
+        session_id: &str,
+        reported_id: &str,
+        usage: &SessionUsage,
+    ) -> StatusIdVerdict {
         let state = self.states.entry(session_id.to_owned()).or_default();
         if state.confirmed.iter().any(|id| id == reported_id) {
             return StatusIdVerdict::Switch;

@@ -14,7 +14,9 @@ use kangentic_ipc_helpers::project_create::RemoteProjects;
 use kangentic_ipc_helpers::remote_command_terminals::TerminalHosts;
 use kangentic_remote_hosts::error::HostError;
 use kangentic_remote_hosts::remote_launch::{LaunchAgent, RemoteLaunch};
-use kangentic_remote_link::protocol::messages::{HelperSessionRecord, HostCommandRequest, ReadFileResult};
+use kangentic_remote_link::protocol::messages::{
+    HelperSessionRecord, HostCommandRequest, ReadFileResult,
+};
 use kangentic_shared_types::{
     Number, ProjectCreateInput, SpawnRemote, SshHost, SshHostConnectionState, SshRemoteFolderProbe,
 };
@@ -34,7 +36,12 @@ impl HostsLater {
         cwd: &str,
     ) -> Result<Option<SpawnRemote>, HostError> {
         match self.get() {
-            Some(hosting) => hosting.launches.resolve_shell(Some(project_path), cwd).await,
+            Some(hosting) => {
+                hosting
+                    .launches
+                    .resolve_shell(Some(project_path), cwd)
+                    .await
+            }
             None if self.remote_of(project_path)?.is_some() => Err(no_hosting()),
             None => Ok(None),
         }
@@ -64,7 +71,12 @@ impl TerminalHosts for HostsLater {
     ) -> LocalBoxFuture<'a, Result<Option<RemoteLaunch>, HostError>> {
         Box::pin(async move {
             match self.get() {
-                Some(hosting) => hosting.launches.resolve(Some(project_path), cwd, agent).await,
+                Some(hosting) => {
+                    hosting
+                        .launches
+                        .resolve(Some(project_path), cwd, agent)
+                        .await
+                }
                 None => Err(no_hosting()),
             }
         })
@@ -129,8 +141,13 @@ impl RegistrationHosts for HostsLater {
     ) -> BoxFuture<'a, Result<ReadFileResult, ToolError>> {
         Box::pin(async move {
             let hosting = self.get().ok_or_else(|| tool_error(&no_hosting()))?;
-            #[expect(clippy::cast_precision_loss, reason = "a limit of a file is far below 2^53")]
-            let read = hosting.service.read_file(host_id, path, Some(max_bytes as f64));
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a limit of a file is far below 2^53"
+            )]
+            let read = hosting
+                .service
+                .read_file(host_id, path, Some(max_bytes as f64));
             read.await.map_err(|error| tool_error(&error))
         })
     }
@@ -144,7 +161,10 @@ struct Scripts {
 
 #[async_trait]
 impl HostCommands for Scripts {
-    async fn run(&self, command: scripts::HostCommand) -> Result<scripts::HostCommandResult, BoardError> {
+    async fn run(
+        &self,
+        command: scripts::HostCommand,
+    ) -> Result<scripts::HostCommandResult, BoardError> {
         let failed = |error: HostError| BoardError::Other(error.to_string());
         let hosting = self.hosts.get().ok_or_else(|| failed(no_hosting()))?;
         #[expect(clippy::cast_precision_loss, reason = "a time limit is far below 2^53")]

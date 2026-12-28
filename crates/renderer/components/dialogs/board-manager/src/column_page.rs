@@ -13,7 +13,9 @@ use crate::automations_pane::{AutomationMove, AutomationsPane, FirstMessageRowSt
 use crate::dialog_parts::{DetailIdentityHeader, DisabledSectionNotice, is_terminal, role_name};
 use crate::form_layout::SectionCard;
 use crate::general_card::GeneralCard;
-use crate::manager_rows::{agent_named, changed_automation_ids, default_agent_of, is_first_message_changed};
+use crate::manager_rows::{
+    agent_named, changed_automation_ids, default_agent_of, is_first_message_changed,
+};
 use crate::manager_state::ManagerState;
 use crate::sessions_card::SessionsFields;
 
@@ -59,7 +61,11 @@ pub fn ColumnPage(
 ) -> Element {
     let state = manager.read();
     let is_under_profile = state.active_profile_id.is_some();
-    let terminal_role = draft.role.as_ref().filter(|_| is_terminal(&draft)).map(role_name);
+    let terminal_role = draft
+        .role
+        .as_ref()
+        .filter(|_| is_terminal(&draft))
+        .map(role_name);
     let runs_sessions = terminal_role.is_none() && draft.auto_spawn;
     let sessions_notice = terminal_role.as_ref().map_or_else(
         || {
@@ -159,7 +165,10 @@ fn ColumnAutomations(
     mut overlays: Overlays,
     runs_sessions: bool,
 ) -> Element {
-    let agent = agent_named(&agents, draft.agent_override.as_deref().unwrap_or(&default_agent));
+    let agent = agent_named(
+        &agents,
+        draft.agent_override.as_deref().unwrap_or(&default_agent),
+    );
     let id = draft.id.clone();
     let add = use_callback({
         let id = id.clone();
@@ -184,7 +193,9 @@ fn ColumnAutomations(
     let delete = use_callback({
         let id = id.clone();
         move |row: AutomationDraft| {
-            manager.write().update_rows(&id, |rows| remove_row(rows, &row.id));
+            manager
+                .write()
+                .update_rows(&id, |rows| remove_row(rows, &row.id));
         }
     });
     let toggle = use_callback({
@@ -198,9 +209,9 @@ fn ColumnAutomations(
     let reorder = use_callback({
         let id = id.clone();
         move |moved: AutomationMove| {
-            manager
-                .write()
-                .update_rows(&id, |rows| move_row(rows, &moved.id, moved.trigger, moved.index));
+            manager.write().update_rows(&id, |rows| {
+                move_row(rows, &moved.id, moved.trigger, moved.index)
+            });
         }
     });
     let edit_first = use_callback({

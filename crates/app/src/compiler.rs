@@ -89,7 +89,8 @@ struct Repeat {
 
 impl Repeat {
     fn from_arguments(arguments: &[OsString]) -> Option<Self> {
-        let arguments: Option<Vec<&str>> = arguments.iter().map(|argument| argument.to_str()).collect();
+        let arguments: Option<Vec<&str>> =
+            arguments.iter().map(|argument| argument.to_str()).collect();
         let arguments = arguments?;
         let after = |flag: &str| {
             let at = arguments.iter().position(|argument| *argument == flag)?;

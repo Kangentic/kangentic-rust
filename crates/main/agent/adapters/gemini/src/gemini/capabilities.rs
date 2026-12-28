@@ -47,12 +47,14 @@ pub fn models_in_gemini_chats(machine: &Machine, place: Option<&CliPlace>) -> Ve
         mtime_subpath: Some("chats"),
         require_mtime_subpath: true,
     };
-    let is_chat =
-        |name: &str| name.starts_with("session-") && (name.ends_with(".json") || name.ends_with(".jsonl"));
+    let is_chat = |name: &str| {
+        name.starts_with("session-") && (name.ends_with(".json") || name.ends_with(".jsonl"))
+    };
     let mut models = IndexSet::new();
     for project in list_most_recent_dirs(disk, platform, &tmp, PROJECTS_READ, options) {
         let chats = platform.join(&[&project.full_path, "chats"]);
-        for chat in list_most_recent_files(disk, platform, &chats, is_chat, CHATS_READ_PER_PROJECT) {
+        for chat in list_most_recent_files(disk, platform, &chats, is_chat, CHATS_READ_PER_PROJECT)
+        {
             if chat.full_path.ends_with(".jsonl") {
                 let text = read_head_bytes(disk, &chat.full_path, SESSION_SCAN_HEAD_BYTES);
                 for record in parse_jsonl_records(&text, false) {
@@ -74,13 +76,18 @@ pub async fn discover_gemini_capabilities(
     detection: &DetectionServices,
     cli_path: &str,
 ) -> AgentCapabilities {
-    let target = detection.targets.resolve_cli_target(Some(cli_path), true).await;
+    let target = detection
+        .targets
+        .resolve_cli_target(Some(cli_path), true)
+        .await;
     let mut capabilities = AgentCapabilities {
         supports_model_override: Some(false),
         effort_levels: Some(Vec::new()),
         ..AgentCapabilities::default()
     };
-    let Ok(target) = target else { return capabilities };
+    let Ok(target) = target else {
+        return capabilities;
+    };
     let help = cli_output(
         detection,
         cli_path,
@@ -91,8 +98,10 @@ pub async fn discover_gemini_capabilities(
     if help.await.is_ok_and(|help| help_names_model_option(&help)) {
         capabilities.supports_model_override = Some(true);
         let machine = machine.clone();
-        let models =
-            blocking(move || models_in_gemini_chats(&machine, target.as_ref().map(CliTarget::place))).await;
+        let models = blocking(move || {
+            models_in_gemini_chats(&machine, target.as_ref().map(CliTarget::place))
+        })
+        .await;
         capabilities.models = (!models.is_empty()).then_some(models);
     }
     capabilities

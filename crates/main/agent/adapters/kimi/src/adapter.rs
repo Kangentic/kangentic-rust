@@ -21,17 +21,24 @@ use kangentic_agent_launch::launch::{RemoteFileDeclaration, standard_unix_fallba
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentPermissionEntry, ExitSequencePause, ExitSequenceStep, Number, PermissionMode, SessionUsageModel,
-    StoredCliTarget, TranscriptPageUnavailableReason, TranscriptToolCounts, TranscriptUsage,
+    AgentPermissionEntry, ExitSequencePause, ExitSequenceStep, Number, PermissionMode,
+    SessionUsageModel, StoredCliTarget, TranscriptPageUnavailableReason, TranscriptToolCounts,
+    TranscriptUsage,
 };
 
 use super::command_builder::build_kimi_command;
 use super::home::{KimiHome, kimi_main_wire_path};
-use super::mcp_config::{KimiMcpError, kimi_project_mcp_config_problem, remove_kimi_project_mcp_config};
+use super::mcp_config::{
+    KimiMcpError, kimi_project_mcp_config_problem, remove_kimi_project_mcp_config,
+};
 use super::session_history::KimiHistoryParser;
 use super::session_index::kimi_session_ids_in_folder;
-use super::subagents::{KIMI_SUBAGENT_TOOL, parse_kimi_subagent_usage, stat_kimi_subagent_transcripts};
-use super::transcript::{parse_kimi_transcript, parse_kimi_transcript_window, read_kimi_transcript_page};
+use super::subagents::{
+    KIMI_SUBAGENT_TOOL, parse_kimi_subagent_usage, stat_kimi_subagent_transcripts,
+};
+use super::transcript::{
+    parse_kimi_transcript, parse_kimi_transcript_window, read_kimi_transcript_page,
+};
 use super::transcript_usage::{kimi_transcript_tool_counts, kimi_transcript_usage};
 use super::wire::content_parts_text;
 use crate::json::{parse_record, text};
@@ -143,8 +150,10 @@ impl KimiAdapter {
         cli_target: &StoredCliTarget,
     ) -> Vec<String> {
         let place = place_from_stored(cli_target).filter(CliPlace::is_ssh);
-        let directory =
-            place.and_then(|place| self.home.find_session_directory(agent_session_id, Some(&place)));
+        let directory = place.and_then(|place| {
+            self.home
+                .find_session_directory(agent_session_id, Some(&place))
+        });
         let path = directory.map(|directory| kimi_main_wire_path(&directory, self.platform()));
         path.into_iter().collect()
     }
@@ -163,7 +172,11 @@ impl KimiAdapter {
         })
     }
 
-    pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+    pub async fn detect(
+        &self,
+        override_path: Option<&str>,
+        options: DetectOptions,
+    ) -> Arc<AgentInfo> {
         self.detector.detect(override_path, options).await
     }
 
@@ -174,7 +187,10 @@ impl KimiAdapter {
     /// Whether Kimi can reach a model: it is signed in, or its config names one. `None` when that cannot be read.
     pub async fn probe_auth(&self, cli_path: &str) -> Option<bool> {
         let targets = &self.services.detection.targets;
-        let target = targets.resolve_cli_target(Some(cli_path), true).await.ok()?;
+        let target = targets
+            .resolve_cli_target(Some(cli_path), true)
+            .await
+            .ok()?;
         let home = Arc::clone(&self.home);
         blocking(move || home.is_signed_in(target.as_ref().map(CliTarget::place))).await
     }
@@ -219,8 +235,10 @@ impl KimiAdapter {
     /// `runtime.activity.detectIdle(data)`: whether the input line of Kimi is the last thing shown.
     #[must_use]
     pub fn detect_idle(data: &str) -> bool {
-        static ESCAPES: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", "g"));
-        static PROMPT: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(?:^|\n)\s*[>❯]\s*$", ""));
+        static ESCAPES: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", "g"));
+        static PROMPT: LazyLock<JsRegex> =
+            LazyLock::new(|| JsRegex::new(r"(?:^|\n)\s*[>❯]\s*$", ""));
         PROMPT.is_match(&ESCAPES.replace_all(data, ""))
     }
 
@@ -245,7 +263,11 @@ impl KimiAdapter {
     #[must_use]
     pub fn session_history_parser(&self, reports_background_commands: bool) -> KimiHistoryParser {
         let detail_cap = self.services.limits.hook_detail_cap;
-        KimiHistoryParser::new(Arc::clone(&self.home), detail_cap, reports_background_commands)
+        KimiHistoryParser::new(
+            Arc::clone(&self.home),
+            detail_cap,
+            reports_background_commands,
+        )
     }
 
     /// Takes the app's server out of the folder once no session of it is left.
@@ -275,8 +297,9 @@ impl KimiAdapter {
     /// The model a command names.
     #[must_use]
     pub fn configured_model_from_command(&self, command: &str) -> Option<SessionUsageModel> {
-        static MODEL: LazyLock<JsRegex> =
-            LazyLock::new(|| JsRegex::new(r#"(?:^|\s)--model\s+(?:"([^"]+)"|'([^']+)'|(\S+))"#, ""));
+        static MODEL: LazyLock<JsRegex> = LazyLock::new(|| {
+            JsRegex::new(r#"(?:^|\s)--model\s+(?:"([^"]+)"|'([^']+)'|(\S+))"#, "")
+        });
         let found = MODEL.captures(command)?;
         let id = (1..=3).find_map(|group| found.get(group))?;
         let id = filled(Some(js::trim(id.as_str())))?;
@@ -303,7 +326,11 @@ impl KimiAdapter {
     }
 
     #[must_use]
-    pub fn parse_transcript(&self, agent_session_id: &str, place: Option<&CliPlace>) -> ParsedTranscript {
+    pub fn parse_transcript(
+        &self,
+        agent_session_id: &str,
+        place: Option<&CliPlace>,
+    ) -> ParsedTranscript {
         let source_path = self.home.locate_wire_file(agent_session_id, place);
         let entries = source_path.as_deref().map(|path| {
             let most = self.services.limits.parse_window_bytes;
@@ -324,9 +351,13 @@ impl KimiAdapter {
         place: Option<&CliPlace>,
     ) -> ParsedTranscriptWindow {
         match self.home.locate_wire_file(agent_session_id, place) {
-            Some(path) => {
-                parse_kimi_transcript_window(self.machine(), agent_session_id, &path, start_byte, max_bytes)
-            }
+            Some(path) => parse_kimi_transcript_window(
+                self.machine(),
+                agent_session_id,
+                &path,
+                start_byte,
+                max_bytes,
+            ),
             None => ParsedTranscriptWindow::without_source(start_byte),
         }
     }
@@ -339,7 +370,9 @@ impl KimiAdapter {
         place: Option<&CliPlace>,
     ) -> TranscriptPageRead {
         match self.home.locate_wire_file(agent_session_id, place) {
-            Some(path) => read_kimi_transcript_page(self.machine(), agent_session_id, &path, request),
+            Some(path) => {
+                read_kimi_transcript_page(self.machine(), agent_session_id, &path, request)
+            }
             None => TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::FileMissing),
         }
     }
@@ -399,7 +432,11 @@ impl KimiAdapter {
 
     /// Whether Kimi's list says the user deleted the conversation.
     #[must_use]
-    pub fn prove_conversation_gone(&self, agent_session_id: &str, place: Option<&CliPlace>) -> bool {
+    pub fn prove_conversation_gone(
+        &self,
+        agent_session_id: &str,
+        place: Option<&CliPlace>,
+    ) -> bool {
         self.home.session_deleted(agent_session_id, place)
     }
 
@@ -448,7 +485,11 @@ impl KimiHome {
     /// The part of `probeAuth` that reads the disk.
     #[must_use]
     pub fn is_signed_in(&self, place: Option<&CliPlace>) -> Option<bool> {
-        match self.machine.disk.names_in(&self.credentials_directory(place)) {
+        match self
+            .machine
+            .disk
+            .names_in(&self.credentials_directory(place))
+        {
             Ok(names) if names.iter().any(|name| name.ends_with(".json")) => return Some(true),
             Err(error) if !is_not_found(&error) => return None,
             _ => {}
@@ -473,7 +514,8 @@ pub fn last_assistant_text(stdout: &str) -> String {
 /// `parseKimiVersion(raw)`. `None` for the older Kimi CLI, which is another program.
 #[must_use]
 pub fn parse_kimi_version(raw: &str) -> Option<String> {
-    static OLD_CLI: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^kimi(?:-cli)?,\s*version\b", "i"));
+    static OLD_CLI: LazyLock<JsRegex> =
+        LazyLock::new(|| JsRegex::new(r"^kimi(?:-cli)?,\s*version\b", "i"));
     static VERSION: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"^(?:kimi(?:-code)?\s+)?v?(\d+\.\d+\.\d+\S*)", "i"));
     let text = js::trim(raw);

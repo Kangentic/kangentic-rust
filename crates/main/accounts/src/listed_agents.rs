@@ -33,7 +33,11 @@ pub fn read_listed_agents_file(files: &dyn Files, file_path: &str) -> Option<Vec
 }
 
 /// False when the file was not written.
-pub fn write_listed_agents_file(writer: &dyn SafeWrite, file_path: &str, agents: &[ListedAgent]) -> bool {
+pub fn write_listed_agents_file(
+    writer: &dyn SafeWrite,
+    file_path: &str,
+    agents: &[ListedAgent],
+) -> bool {
     writer.write_json(
         Path::new(file_path),
         &json!({ "agents": agents }),

@@ -9,7 +9,9 @@ use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::{AgentMessages, BackgroundPaste, PasteSource};
 use kangentic_automations::{SentMessageRuns, WithRuns};
 use kangentic_db_repositories::{OwedMessage, RepositoryError, SessionRepository};
-use kangentic_pty_lifecycle::terminal_submit::{CommandVerifier, InjectionCommand, InjectionVerifyMode};
+use kangentic_pty_lifecycle::terminal_submit::{
+    CommandVerifier, InjectionCommand, InjectionVerifyMode,
+};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{SessionRecordStatus, SessionStatus};
 use kangentic_transition_engine::owed_messages::owed_messages_of;
@@ -74,7 +76,11 @@ pub fn report_of_paste(task_id: &str, message: &str, sent: &SentReport) -> Injec
     InjectionReport {
         task_id: task_id.to_owned(),
         session_id: sent.session_id.clone(),
-        unconfirmed_commands: if was_pasted { Vec::new() } else { commands.clone() },
+        unconfirmed_commands: if was_pasted {
+            Vec::new()
+        } else {
+            commands.clone()
+        },
         commands,
         outcome,
         discarded_draft: None,
@@ -113,7 +119,9 @@ impl BackgroundMessages for MessagesInBackground {
             freshly_spawned,
         } = message;
         if self.messages.should_paste(&text) {
-            let into_running_turn = self.messages.pastes_mid_turn(&session_id, mode, freshly_spawned);
+            let into_running_turn =
+                self.messages
+                    .pastes_mid_turn(&session_id, mode, freshly_spawned);
             let (task, pasted) = (task_id.clone(), text.clone());
             self.messages.paste_in_background(BackgroundPaste {
                 task_id,
@@ -122,7 +130,9 @@ impl BackgroundMessages for MessagesInBackground {
                 on_outcome: Box::new(move |sent| {
                     if let Err(error) = on_outcome(report_of_paste(&task, &pasted, sent)) {
                         let task = js::first_units(&task, 8);
-                        tracing::error!("[agent-message] Outcome handler threw for task {task}: {error}");
+                        tracing::error!(
+                            "[agent-message] Outcome handler threw for task {task}: {error}"
+                        );
                     }
                 }),
                 accept_held: false,
@@ -148,7 +158,8 @@ impl BackgroundMessages for MessagesInBackground {
             })),
             ..ScheduleKeystrokesOptions::default()
         };
-        self.scheduler.schedule(&task_id, &session_id, command, options);
+        self.scheduler
+            .schedule(&task_id, &session_id, command, options);
     }
 }
 
@@ -237,7 +248,9 @@ impl OwedMessages {
         let repos = self.repos.of(Some(project_id))?;
         let sessions = repos.sessions();
         let record = sessions.find_by_any_id(session_id)?;
-        let stored = record.as_ref().and_then(|record| record.owed_messages.as_deref());
+        let stored = record
+            .as_ref()
+            .and_then(|record| record.owed_messages.as_deref());
         let mut owed = owed_messages_of(stored, swimlane_id);
         owed.extend_from_slice(messages);
         Ok(sessions.mark_messages_owed(session_id, swimlane_id, &owed)?)
@@ -251,7 +264,11 @@ impl OwedMessages {
         task_id: &str,
         on_outcome: OnMessageOutcome,
     ) -> OnMessageOutcome {
-        let (repos, project_id, task_id) = (self.repos.clone(), project_id.to_owned(), task_id.to_owned());
+        let (repos, project_id, task_id) = (
+            self.repos.clone(),
+            project_id.to_owned(),
+            task_id.to_owned(),
+        );
         Rc::new(move |report| {
             let is_owed = {
                 let repos = repos.kept(&project_id)?;
@@ -311,7 +328,9 @@ impl OwedMessages {
 impl Sending {
     fn report(self: &Rc<Self>, owed: &OwedMessage, report: InjectionReport) -> Result<(), Failure> {
         let OwedDelivery {
-            project_id, task_id, ..
+            project_id,
+            task_id,
+            ..
         } = &self.delivery;
         let this = self.clone();
         let to_card: OnMessageOutcome = Rc::new(move |report| {
@@ -373,6 +392,8 @@ impl Sending {
 
 impl fmt::Debug for OwedMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("OwedMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("OwedMessages")
+            .finish_non_exhaustive()
     }
 }

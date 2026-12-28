@@ -119,7 +119,8 @@ impl HostSystem for SystemHost {
     }
 
     fn next_signal(&self) -> Result<Later<EndSignal>, RemoteError> {
-        let listen = |kind| signal(kind).map_err(|error: io::Error| file_error(&error, "sigaction", None));
+        let listen =
+            |kind| signal(kind).map_err(|error: io::Error| file_error(&error, "sigaction", None));
         let mut hangup = listen(SignalKind::hangup())?;
         let mut interrupt = listen(SignalKind::interrupt())?;
         let mut terminate = listen(SignalKind::terminate())?;

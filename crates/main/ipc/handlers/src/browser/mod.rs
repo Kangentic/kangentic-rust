@@ -21,7 +21,9 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::TerminalPaste;
-use kangentic_browser_sessions::guest_stores::{GuestId, ViewportMechanism, ViewportOverride, ViewportSize};
+use kangentic_browser_sessions::guest_stores::{
+    GuestId, ViewportMechanism, ViewportOverride, ViewportSize,
+};
 use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, MembershipSubscription, PaneUnregisterReason, RegisterSurface,
 };
@@ -40,14 +42,15 @@ use kangentic_shared_domain::sessions::find_live_command_terminal_session;
 use kangentic_shared_types::{
     BrowserCrashKind, BrowserGetUrlsResult, BrowserOffscreenSurface, BrowserPaneRegisterInput,
     BrowserPaneVisibility, BrowserViewportOverride, BrowserViewportOverrideMeasured,
-    BrowserViewportOverrideMechanism, BrowserViewportOverrideRequested, CommandTerminalBrowserState, Number,
-    ipc,
+    BrowserViewportOverrideMechanism, BrowserViewportOverrideRequested,
+    CommandTerminalBrowserState, Number, ipc,
 };
 use serde_json::{Value, json};
 
 pub use self::capture::{CaptureFiles, DiskCaptures};
 pub use self::parts::{
-    AppBrowser, BrowserSettings, BrowserStores, BrowserSurfaces, PagesAhead, PaneSessions, ServedBuilds,
+    AppBrowser, BrowserSettings, BrowserStores, BrowserSurfaces, PagesAhead, PaneSessions,
+    ServedBuilds,
 };
 use crate::app::{AppState, Failure, HANDLER_STEP, MainWindow, Reports, Windows};
 use crate::browser_payload::is_valid_session_id;
@@ -134,12 +137,15 @@ impl BrowserMessages {
 
     fn report(&self, error: &Failure, step: &'static str) {
         let tags = [("area", "browser"), ("step", step)];
-        self.parts.reports.report(HANDLER_STEP, &**error, &tags, &[]);
+        self.parts
+            .reports
+            .report(HANDLER_STEP, &**error, &tags, &[]);
     }
 
     fn now_ms(&self) -> i64 {
         let now = self.parts.repos.stamps.now().parse();
-        now.unwrap_or_else(|_| jiff::Timestamp::now()).as_millisecond()
+        now.unwrap_or_else(|_| jiff::Timestamp::now())
+            .as_millisecond()
     }
 
     /// The folder of the project that is meant.
@@ -199,7 +205,10 @@ impl BrowserMessages {
         project_id: Option<&str>,
     ) -> Result<String, Failure> {
         let project_path = self.open_project_path(project_id)?;
-        let saving = self.parts.stores.save_capture(&project_path, task_id, png_base64);
+        let saving = self
+            .parts
+            .stores
+            .save_capture(&project_path, task_id, png_base64);
         saving.await
     }
 
@@ -207,9 +216,18 @@ impl BrowserMessages {
     ///
     /// # Errors
     /// When the id of the task is malformed or the disk fails.
-    pub async fn discard_draft(&self, task_id: &str, project_id: Option<&str>) -> Result<(), Failure> {
+    pub async fn discard_draft(
+        &self,
+        task_id: &str,
+        project_id: Option<&str>,
+    ) -> Result<(), Failure> {
         match self.project_path(project_id)? {
-            Some(project_path) => self.parts.stores.discard_draft(&project_path, task_id).await,
+            Some(project_path) => {
+                self.parts
+                    .stores
+                    .discard_draft(&project_path, task_id)
+                    .await
+            }
             None => Ok(()),
         }
     }
@@ -219,10 +237,16 @@ impl BrowserMessages {
     ///
     /// # Errors
     /// When the projects cannot be read.
-    pub fn urls(&self, task_id: &str, project_id: Option<&str>) -> Result<BrowserGetUrlsResult, Failure> {
+    pub fn urls(
+        &self,
+        task_id: &str,
+        project_id: Option<&str>,
+    ) -> Result<BrowserGetUrlsResult, Failure> {
         let parts = &self.parts;
         let context = parts.repos.context(project_id)?;
-        let (Some(project_path), Some(project_id)) = (given(context.project_path), context.project_id) else {
+        let (Some(project_path), Some(project_id)) =
+            (given(context.project_path), context.project_id)
+        else {
             return Ok(BrowserGetUrlsResult {
                 project_default: None,
                 task_override: None,
@@ -240,7 +264,12 @@ impl BrowserMessages {
     ///
     /// # Errors
     /// A refusal without a project or an address. Otherwise when the projects cannot be read.
-    pub fn set_task_url(&self, task_id: &str, url: &str, project_id: Option<&str>) -> Result<(), Failure> {
+    pub fn set_task_url(
+        &self,
+        task_id: &str,
+        url: &str,
+        project_id: Option<&str>,
+    ) -> Result<(), Failure> {
         let project_path = self.open_project_path(project_id)?;
         if url.is_empty() {
             return Err(RefusalError::new("URL is required").into());
@@ -279,7 +308,10 @@ impl BrowserMessages {
         let project_id = project_id.filter(|id| !id.is_empty() && !task_id.is_empty());
         if let Some(project_id) = project_id {
             let partition = browser_partition_for_owner(Some(project_id), Some(task_id));
-            self.parts.stores.sync_jar(page, &partition, project_id).await;
+            self.parts
+                .stores
+                .sync_jar(page, &partition, project_id)
+                .await;
         }
     }
 
@@ -435,7 +467,8 @@ impl BrowserMessages {
             return Ok(None);
         }
         let project_path = self.project_path(Some(project_id))?;
-        Ok(project_path.and_then(|project_path| self.parts.stores.terminal_state(&project_path, slot)))
+        Ok(project_path
+            .and_then(|project_path| self.parts.stores.terminal_state(&project_path, slot)))
     }
 
     /// `BROWSER_COMMAND_TERMINAL_STATE_SET`. A slot without a terminal saves nothing: its window can hear late that
@@ -443,14 +476,21 @@ impl BrowserMessages {
     ///
     /// # Errors
     /// When the projects cannot be read.
-    pub fn set_terminal_state(&self, project_id: &str, slot: &str, state: &Value) -> Result<(), Failure> {
+    pub fn set_terminal_state(
+        &self,
+        project_id: &str,
+        slot: &str,
+        state: &Value,
+    ) -> Result<(), Failure> {
         let is_slot = !project_id.is_empty() && is_command_terminal_slot_id(slot);
         let state = to_command_terminal_browser_state(state);
         let Some(state) = state.filter(|_| is_slot && self.is_slot_live(project_id, slot)) else {
             return Ok(());
         };
         if let Some(project_path) = self.project_path(Some(project_id))? {
-            self.parts.stores.set_terminal_state(&project_path, slot, &state);
+            self.parts
+                .stores
+                .set_terminal_state(&project_path, slot, &state);
         }
         Ok(())
     }
@@ -459,7 +499,11 @@ impl BrowserMessages {
     ///
     /// # Errors
     /// When the projects cannot be read.
-    pub fn close_offscreen(&self, task_id: &str, project_id: Option<&str>) -> Result<bool, Failure> {
+    pub fn close_offscreen(
+        &self,
+        task_id: &str,
+        project_id: Option<&str>,
+    ) -> Result<bool, Failure> {
         let Some(project_id) = self.parts.repos.context(project_id)?.project_id else {
             return Ok(false);
         };
@@ -483,12 +527,16 @@ impl BrowserMessages {
 
 impl fmt::Debug for BrowserParts {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("BrowserParts").finish_non_exhaustive()
+        formatter
+            .debug_struct("BrowserParts")
+            .finish_non_exhaustive()
     }
 }
 
 impl fmt::Debug for BrowserMessages {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("BrowserMessages").finish_non_exhaustive()
+        formatter
+            .debug_struct("BrowserMessages")
+            .finish_non_exhaustive()
     }
 }

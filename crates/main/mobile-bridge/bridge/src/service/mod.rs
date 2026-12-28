@@ -35,8 +35,9 @@ use kangentic_pty_sessions::manager::MobileTerminals;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_types::{
-    MobileBridgeStatus, MobileDeviceConnectionState, MobilePairedDevice, MobilePairingConfirmedPayload,
-    MobilePairingEndedPayload, MobilePairingSasPayload, Number, OrUnknown,
+    MobileBridgeStatus, MobileDeviceConnectionState, MobilePairedDevice,
+    MobilePairingConfirmedPayload, MobilePairingEndedPayload, MobilePairingSasPayload, Number,
+    OrUnknown,
 };
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
 
@@ -50,7 +51,9 @@ use crate::capability_router::CapabilityRouter;
 use crate::dev_quick_pair::{DevPairingHost, DevQuickPair, DevQuickPairParts};
 use crate::handlers::read_board::BOARD_KEY_PREFIX;
 use crate::handlers::read_diff::DIFF_KEY_PREFIX;
-use crate::handlers::read_stream::{STREAM_KEY_PREFIX, TERMINAL_STREAM_KEY_PREFIX, terminal_stream_key};
+use crate::handlers::read_stream::{
+    STREAM_KEY_PREFIX, TERMINAL_STREAM_KEY_PREFIX, terminal_stream_key,
+};
 use crate::handlers::register::{HandlerParts, register_capability_handlers};
 use crate::handlers::send_event::send_event;
 use crate::handlers::terminal_size_guard::{SIZE_GUARD_KEY_PREFIX, size_guard_key};
@@ -168,7 +171,9 @@ impl DevPairingHost for DevHost {
 
     fn relay_url(&self) -> String {
         let bridge = self.0.upgrade();
-        bridge.map_or_else(String::new, |bridge| bridge.config.borrow().relay_url.clone())
+        bridge.map_or_else(String::new, |bridge| {
+            bridge.config.borrow().relay_url.clone()
+        })
     }
 
     fn on_roster_changed(&self) {
@@ -184,7 +189,9 @@ struct TerminalsOfPhones(Weak<MobileBridge>);
 
 impl TerminalsOfPhones {
     fn any_phone_has(&self, key: &str) -> bool {
-        self.0.upgrade().is_some_and(|bridge| bridge.any_phone_has(key))
+        self.0
+            .upgrade()
+            .is_some_and(|bridge| bridge.any_phone_has(key))
     }
 }
 
@@ -259,7 +266,8 @@ impl MobileBridge {
     /// Now, as the app writes it down.
     fn stamp(&self) -> String {
         #[expect(clippy::cast_possible_truncation, reason = "a date in milliseconds")]
-        let now = Timestamp::from_millisecond(self.parts.timers.now_ms() as i64).unwrap_or_default();
+        let now =
+            Timestamp::from_millisecond(self.parts.timers.now_ms() as i64).unwrap_or_default();
         to_iso_string(now)
     }
 
@@ -276,7 +284,9 @@ impl MobileBridge {
 
         let boards = Rc::clone(&app.boards);
         let progress_feed = SpawnProgressFeed::new(
-            Box::new(move |task_id| Ok(push::find_task(&*boards, task_id)?.map(|found| found.project_id))),
+            Box::new(move |task_id| {
+                Ok(push::find_task(&*boards, task_id)?.map(|found| found.project_id))
+            }),
             Rc::clone(&timers),
             Rc::clone(&self.parts.phone_reports),
         );
@@ -326,7 +336,9 @@ impl MobileBridge {
 
     /// Gives each phone with a fixed level the verbs that came with an update.
     fn grant_new_verbs_by_level(&self) {
-        let Some(identity) = self.identity() else { return };
+        let Some(identity) = self.identity() else {
+            return;
+        };
         for device in self.parts.roster.load(&identity).devices {
             let Some(target) = capabilities_for_level(device.access.access_level) else {
                 continue;
@@ -342,14 +354,16 @@ impl MobileBridge {
 
     fn subscriptions_of(&self, device_id: &str) -> Rc<SubscriptionRegistry> {
         let mut subscriptions = self.subscriptions.borrow_mut();
-        let of_device = subscriptions.entry(device_id.to_owned()).or_insert_with(|| {
-            let this = self.this.clone();
-            Rc::new(SubscriptionRegistry::new(Some(Box::new(move || {
-                if let Some(bridge) = this.upgrade() {
-                    bridge.plan_streams_notice();
-                }
-            }))))
-        });
+        let of_device = subscriptions
+            .entry(device_id.to_owned())
+            .or_insert_with(|| {
+                let this = self.this.clone();
+                Rc::new(SubscriptionRegistry::new(Some(Box::new(move || {
+                    if let Some(bridge) = this.upgrade() {
+                        bridge.plan_streams_notice();
+                    }
+                }))))
+            });
         Rc::clone(of_device)
     }
 
@@ -474,7 +488,8 @@ impl MobileBridge {
         MobileBridgeStatus {
             enabled: config.enabled,
             secure_storage_available: is_storage_secure,
-            identity_fingerprint: identity.map(|identity| bytes_to_hex(&identity.static_key_pair.public_key)),
+            identity_fingerprint: identity
+                .map(|identity| bytes_to_hex(&identity.static_key_pair.public_key)),
             relay_url: config.relay_url,
             paired_device_count,
             pairing_in_progress: self.active_pairing.borrow().is_some(),
@@ -506,7 +521,11 @@ impl MobileBridge {
                 added_by_dev_rig: access.added_by_dev_rig,
                 paired_at: device.paired_at.clone(),
                 connection_state: connection_state.into(),
-                connection_state_since: self.connection_since.borrow().get(&device.device_id).cloned(),
+                connection_state_since: self
+                    .connection_since
+                    .borrow()
+                    .get(&device.device_id)
+                    .cloned(),
             }
         });
         shown.collect()
@@ -517,7 +536,9 @@ impl MobileBridge {
     pub fn rename_device(&self, device_id: &str, display_name: &str) -> Result<(), RosterError> {
         let identity = self.identity().ok_or_else(|| no_such_device(device_id))?;
         let name = sanitize_device_name(display_name);
-        self.parts.roster.set_display_name(&identity, device_id, &name)?;
+        self.parts
+            .roster
+            .set_display_name(&identity, device_id, &name)?;
         self.state_changed(None);
         Ok(())
     }
@@ -564,7 +585,9 @@ impl MobileBridge {
             None => {
                 let roster = self.parts.roster.load(&identity);
                 let saved = roster.find(device_id);
-                CapabilitySet::from_names(saved.iter().flat_map(|saved| &saved.device().capabilities))
+                CapabilitySet::from_names(
+                    saved.iter().flat_map(|saved| &saved.device().capabilities),
+                )
             }
         };
         let level = level_for_capabilities(&grant);
@@ -574,7 +597,10 @@ impl MobileBridge {
         if let Some(session) = &session {
             session.set_capabilities(next.clone());
         }
-        let lost: Vec<CapabilityVerb> = previous.iter().filter(|verb| !next.contains(*verb)).collect();
+        let lost: Vec<CapabilityVerb> = previous
+            .iter()
+            .filter(|verb| !next.contains(*verb))
+            .collect();
         let watched = self.watched_boards(device_id);
         self.close_subscriptions_of(device_id, &lost);
         if lost.contains(&CapabilityVerb::RegisterPush) {

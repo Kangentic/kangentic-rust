@@ -96,7 +96,10 @@ impl LinkPathCache {
 
     /// Asks about every path with no answer in one call, which starts at once. A path another call is asking
     /// about is waited for.
-    pub fn resolve(&self, paths: Vec<String>) -> impl Future<Output = Result<(), LookupFailed>> + use<> {
+    pub fn resolve(
+        &self,
+        paths: Vec<String>,
+    ) -> impl Future<Output = Result<(), LookupFailed>> + use<> {
         let mut to_ask = Vec::new();
         let mut waits = Vec::new();
         // A row can print one path twice, and main answers for a set number of them.

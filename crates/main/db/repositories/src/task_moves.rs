@@ -81,7 +81,9 @@ impl<'a> TaskMoveRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn visit_started_at(&self, task_id: &str, swimlane_id: &str) -> Result<Option<String>> {
-        Ok(self.current_visit(task_id, swimlane_id)?.map(|visit| visit.at))
+        Ok(self
+            .current_visit(task_id, swimlane_id)?
+            .map(|visit| visit.at))
     }
 
     /// The task's latest move to the column.
@@ -90,7 +92,12 @@ impl<'a> TaskMoveRepository<'a> {
     /// When `SQLite` fails.
     pub fn current_visit(&self, task_id: &str, swimlane_id: &str) -> Result<Option<TaskVisit>> {
         let sql = "SELECT at, origin, from_swimlane_id FROM task_moves WHERE task_id = ? AND to_swimlane_id = ? ORDER BY at DESC, rowid DESC LIMIT 1";
-        Ok(first(self.connection, sql, [task_id, swimlane_id], read_visit)?)
+        Ok(first(
+            self.connection,
+            sql,
+            [task_id, swimlane_id],
+            read_visit,
+        )?)
     }
 
     /// Whether the task was ever moved to a column other than this one.
@@ -108,7 +115,9 @@ impl<'a> TaskMoveRepository<'a> {
     /// When `SQLite` fails.
     pub fn column_at(&self, task_id: &str, time: &str) -> Result<Option<String>> {
         let sql = "SELECT to_swimlane_id FROM task_moves WHERE task_id = ? AND at <= ? ORDER BY at DESC, rowid DESC LIMIT 1";
-        Ok(first(self.connection, sql, [task_id, time], |row| at(row, 0))?)
+        Ok(first(self.connection, sql, [task_id, time], |row| {
+            at(row, 0)
+        })?)
     }
 
     /// The columns that the last `limit` tasks moved to Done went through.
@@ -123,20 +132,24 @@ impl<'a> TaskMoveRepository<'a> {
         const FINISHED: &str = "SELECT task_id FROM task_moves WHERE to_swimlane_id = ? GROUP BY task_id ORDER BY MAX(at) DESC LIMIT ?";
         let limit = limit.get();
         let sql = format!("SELECT COUNT(*) FROM ({FINISHED})");
-        let finished: Option<Number> =
-            first(self.connection, &sql, params![done_swimlane_id, limit], |row| {
-                at(row, 0)
-            })?;
+        let finished: Option<Number> = first(
+            self.connection,
+            &sql,
+            params![done_swimlane_id, limit],
+            |row| at(row, 0),
+        )?;
         let sql = format!(
             "WITH finished AS ({FINISHED})
              SELECT moves.to_swimlane_id, COUNT(DISTINCT moves.task_id)
              FROM task_moves moves JOIN finished ON finished.task_id = moves.task_id
              GROUP BY moves.to_swimlane_id"
         );
-        let visits: Vec<(String, Number)> =
-            all(self.connection, &sql, params![done_swimlane_id, limit], |row| {
-                Ok((at(row, 0)?, at(row, 1)?))
-            })?;
+        let visits: Vec<(String, Number)> = all(
+            self.connection,
+            &sql,
+            params![done_swimlane_id, limit],
+            |row| Ok((at(row, 0)?, at(row, 1)?)),
+        )?;
         Ok(FinishedColumnVisits {
             finished: finished.unwrap_or(Number::ZERO),
             visits: visits.into_iter().collect(),

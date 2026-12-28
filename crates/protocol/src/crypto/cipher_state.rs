@@ -67,7 +67,10 @@ mod tests {
         let sealed = at_the_last_nonce().encrypt_with_ad(b"", b"last").unwrap();
         let mut state = at_the_last_nonce();
         assert_eq!(state.decrypt_with_ad(b"", &sealed).unwrap(), b"last");
-        assert_eq!(state.encrypt_with_ad(b"", b""), Err(CryptoError::NonceExhausted));
+        assert_eq!(
+            state.encrypt_with_ad(b"", b""),
+            Err(CryptoError::NonceExhausted)
+        );
         assert_eq!(
             state.decrypt_with_ad(b"", &sealed),
             Err(CryptoError::NonceExhausted)

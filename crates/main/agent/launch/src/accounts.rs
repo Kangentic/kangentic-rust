@@ -21,7 +21,8 @@ use crate::js;
 pub type JsonRecord = Map<String, Value>;
 
 /// What a CLI run of an adapter ends with.
-pub type AccountRun<Answer, Failure> = Pin<Box<dyn Future<Output = Result<Answer, Failure>> + Send>>;
+pub type AccountRun<Answer, Failure> =
+    Pin<Box<dyn Future<Output = Result<Answer, Failure>> + Send>>;
 
 /// An error of any kind, with a text of its own.
 pub type AnyError = Box<dyn Error + Send + Sync>;
@@ -86,7 +87,8 @@ pub struct CopyFile {
 }
 
 /// Makes the file of an account from the one of the home and the account's own.
-pub type DeriveFile = Arc<dyn Fn(&JsonRecord, &JsonRecord, &mut DeriveContext) -> JsonRecord + Send + Sync>;
+pub type DeriveFile =
+    Arc<dyn Fn(&JsonRecord, &JsonRecord, &mut DeriveContext) -> JsonRecord + Send + Sync>;
 /// Takes what a user sets in a file out of it.
 pub type UserParts = Arc<dyn Fn(&JsonRecord) -> JsonRecord + Send + Sync>;
 /// Reads the text of a file.
@@ -94,7 +96,8 @@ pub type ParseFile = Arc<dyn Fn(&str) -> Option<JsonRecord> + Send + Sync>;
 /// Work on a file of a CLI.
 pub type LockedWork<'work> = Pin<Box<dyn Future<Output = Result<(), AnyError>> + Send + 'work>>;
 /// Does work on the file at a path under the lock the CLI itself takes on it.
-pub type FileLock = Arc<dyn for<'work> Fn(&str, LockedWork<'work>) -> LockedWork<'work> + Send + Sync>;
+pub type FileLock =
+    Arc<dyn for<'work> Fn(&str, LockedWork<'work>) -> LockedWork<'work> + Send + Sync>;
 
 #[derive(Clone)]
 pub struct DeriveJson {
@@ -120,7 +123,10 @@ impl DeriveJson {
     /// An entry with `derive` alone.
     #[must_use]
     pub fn new(
-        derive: impl Fn(&JsonRecord, &JsonRecord, &mut DeriveContext) -> JsonRecord + Send + Sync + 'static,
+        derive: impl Fn(&JsonRecord, &JsonRecord, &mut DeriveContext) -> JsonRecord
+        + Send
+        + Sync
+        + 'static,
     ) -> Self {
         Self {
             source_path: None,
@@ -370,12 +376,16 @@ pub type HomeOf = Arc<dyn Fn() -> String + Send + Sync>;
 /// More arguments of a sign-in, which fill in this email.
 pub type LoginEmailArgs = Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>;
 /// Reads who is signed in to a home from its files, without a run. No answer is never a change of login.
-pub type ReadHomeIdentity =
-    Arc<dyn Fn(Option<&str>) -> Pin<Box<dyn Future<Output = Option<HomeIdentity>> + Send>> + Send + Sync>;
+pub type ReadHomeIdentity = Arc<
+    dyn Fn(Option<&str>) -> Pin<Box<dyn Future<Output = Option<HomeIdentity>> + Send>>
+        + Send
+        + Sync,
+>;
 /// The files of a home a sign-in writes.
 pub type LoginFiles = Arc<dyn Fn(Option<&str>) -> Vec<String> + Send + Sync>;
 /// Copies what a resume needs into the home it runs on.
-pub type CarryConversation = Arc<dyn Fn(ConversationCarryInput) -> AccountRun<(), AnyError> + Send + Sync>;
+pub type CarryConversation =
+    Arc<dyn Fn(ConversationCarryInput) -> AccountRun<(), AnyError> + Send + Sync>;
 /// Asks the CLI at a path about a home.
 pub type AskCli<Answer, Failure> =
     Arc<dyn Fn(&str, Option<&str>) -> AccountRun<Answer, Failure> + Send + Sync>;

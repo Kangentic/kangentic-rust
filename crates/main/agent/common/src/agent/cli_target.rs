@@ -9,8 +9,8 @@ use indexmap::IndexMap;
 use serde_json::Value;
 
 use kangentic_shared_types::{
-    StoredCliTarget, StoredSshCliTarget, StoredSshCliTargetKind, StoredSshCliTargetRoot, StoredWslCliTarget,
-    StoredWslCliTargetKind,
+    StoredCliTarget, StoredSshCliTarget, StoredSshCliTargetKind, StoredSshCliTargetRoot,
+    StoredWslCliTarget, StoredWslCliTargetKind,
 };
 
 use super::host_files::{HostCommandRequest, PlaceFiles};
@@ -18,7 +18,9 @@ use super::wsl_distro::{NetworkingMode, WSL_ENV_KEYS, WslDistroFacts, WslDistros
 use crate::Platform;
 use crate::js_regex::JsRegex;
 use crate::process::NodeError;
-use crate::shared::child_env::{Environment, child_process_env_over, process_environment, variable};
+use crate::shared::child_env::{
+    Environment, child_process_env_over, process_environment, variable,
+};
 use crate::shared::paths::{parse_wsl_unc_path, to_forward_slash, to_wsl_path};
 use crate::utility_process::off_main_cli::OffMain;
 use crate::utility_process::off_main_exec::{ExecError, ExecOptions, ExecOutput};
@@ -209,7 +211,11 @@ pub fn is_under_host_root(host_path: &str, roots: &[SshRoot]) -> bool {
 
 /// `rootPathToHost(localPath, place)`: `None` for a root itself, and for a path in none.
 #[must_use]
-pub fn root_path_to_host(local_path: &str, place: &SshCliPlace, platform: Platform) -> Option<String> {
+pub fn root_path_to_host(
+    local_path: &str,
+    place: &SshCliPlace,
+    platform: Platform,
+) -> Option<String> {
     let root = longest_local_root(&place.roots, local_path, platform)?;
     let is_root = comparable_local(local_path, platform) == comparable_local(&root.local, platform);
     (!is_root).then(|| local_path_to_host(local_path, &place.roots, platform))
@@ -251,7 +257,11 @@ pub fn host_path_to_local(host_path: &str, roots: &[SshRoot], platform: Platform
 
 /// `mirrorPathToHost(localPath, place)`: a path in the folder that stands in for the host's home.
 #[must_use]
-pub fn mirror_path_to_host(local_path: &str, place: &SshCliPlace, platform: Platform) -> Option<String> {
+pub fn mirror_path_to_host(
+    local_path: &str,
+    place: &SshCliPlace,
+    platform: Platform,
+) -> Option<String> {
     if place.local_home.is_empty() {
         return None;
     }
@@ -280,12 +290,22 @@ pub fn remote_export_path(
     };
     let id = agent_session_id.filter(|id| is_plain_id_name(id))?;
     let file = format!("{id}.json");
-    Some(platform.join(&[&place.local_home, ".kangentic", "transcripts", agent_name, &file]))
+    Some(platform.join(&[
+        &place.local_home,
+        ".kangentic",
+        "transcripts",
+        agent_name,
+        &file,
+    ]))
 }
 
 /// `hostPathToMirror(hostPath, place)`
 #[must_use]
-pub fn host_path_to_mirror(host_path: &str, place: &SshCliPlace, platform: Platform) -> Option<String> {
+pub fn host_path_to_mirror(
+    host_path: &str,
+    place: &SshCliPlace,
+    platform: Platform,
+) -> Option<String> {
     if place.local_home.is_empty() || !host_path.starts_with('/') {
         return None;
     }
@@ -357,7 +377,10 @@ pub fn to_stored_cli_target(place: &CliPlace) -> StoredCliTarget {
             home_unc: Some(place.facts.home_unc.clone()),
             unc_root: Some(place.facts.unc_root.clone()),
             env: Some(kept_environment(&place.facts.env)),
-            linux_cli_path: place.linux_cli_path.clone().filter(|path| is_linux_path(path)),
+            linux_cli_path: place
+                .linux_cli_path
+                .clone()
+                .filter(|path| is_linux_path(path)),
         }),
     }
 }
@@ -436,10 +459,17 @@ pub fn place_from_stored(stored: &StoredCliTarget) -> Option<CliPlace> {
                 home_unc: given(&stored.home_unc)?,
                 unc_root: given(&stored.unc_root)?,
                 interactive_path: String::new(),
-                env: stored.env.as_ref().map(kept_environment).unwrap_or_default(),
+                env: stored
+                    .env
+                    .as_ref()
+                    .map(kept_environment)
+                    .unwrap_or_default(),
                 networking_mode: NetworkingMode::Unknown,
             },
-            linux_cli_path: stored.linux_cli_path.clone().filter(|path| is_linux_path(path)),
+            linux_cli_path: stored
+                .linux_cli_path
+                .clone()
+                .filter(|path| is_linux_path(path)),
         })),
     }
 }
@@ -478,13 +508,19 @@ pub fn place_identity(place: &CliPlace) -> String {
 pub fn stored_place_identity(stored: &StoredCliTarget) -> String {
     match stored {
         StoredCliTarget::StoredSshCliTarget(stored) => format!("ssh:{}", stored.host_id),
-        StoredCliTarget::StoredWslCliTarget(stored) => format!("wsl:{}", stored.distro.to_lowercase()),
+        StoredCliTarget::StoredWslCliTarget(stored) => {
+            format!("wsl:{}", stored.distro.to_lowercase())
+        }
     }
 }
 
 /// `cliPathForTarget(windowsPath, place)`: a path of this computer as the CLI has to be told it.
 #[must_use]
-pub fn cli_path_for_target(windows_path: &str, place: Option<&CliPlace>, platform: Platform) -> String {
+pub fn cli_path_for_target(
+    windows_path: &str,
+    place: Option<&CliPlace>,
+    platform: Platform,
+) -> String {
     match place {
         None => to_forward_slash(windows_path),
         Some(CliPlace::Ssh(place)) => {
@@ -497,7 +533,9 @@ pub fn cli_path_for_target(windows_path: &str, place: Option<&CliPlace>, platfor
         }
         Some(CliPlace::Wsl(place)) => {
             let into_distro = parse_wsl_unc_path(windows_path);
-            if into_distro.is_some_and(|inside| inside.distro.to_lowercase() != place.distro.to_lowercase()) {
+            if into_distro
+                .is_some_and(|inside| inside.distro.to_lowercase() != place.distro.to_lowercase())
+            {
                 return windows_path.to_owned();
             }
             to_wsl_path(windows_path)
@@ -537,7 +575,11 @@ pub fn linux_path_on_share(linux_path: &str, unc_root: &str) -> String {
 
 /// `hostPathForTarget(cliSidePath, place)`: a path the CLI told, as this computer can open it.
 #[must_use]
-pub fn host_path_for_target(cli_side_path: &str, place: Option<&CliPlace>, platform: Platform) -> String {
+pub fn host_path_for_target(
+    cli_side_path: &str,
+    place: Option<&CliPlace>,
+    platform: Platform,
+) -> String {
     let Some(place) = place.filter(|_| cli_side_path.starts_with('/')) else {
         return cli_side_path.to_owned();
     };
@@ -546,7 +588,8 @@ pub fn host_path_for_target(cli_side_path: &str, place: Option<&CliPlace>, platf
             if is_under_host_root(cli_side_path, &place.roots) {
                 return host_path_to_local(cli_side_path, &place.roots, platform);
             }
-            host_path_to_mirror(cli_side_path, place, platform).unwrap_or_else(|| cli_side_path.to_owned())
+            host_path_to_mirror(cli_side_path, place, platform)
+                .unwrap_or_else(|| cli_side_path.to_owned())
         }
         CliPlace::Wsl(place) => drive_mount_to_windows_path(cli_side_path)
             .unwrap_or_else(|| linux_path_on_share(cli_side_path, &place.facts.unc_root)),
@@ -598,7 +641,8 @@ pub fn shell_for_target(place: Option<&CliPlace>) -> Option<String> {
 /// `wslExecutablePath()`
 #[must_use]
 pub fn wsl_executable_path(environment: &Environment) -> String {
-    let system_root = variable(environment, "SystemRoot", Platform::Windows).unwrap_or(r"C:\Windows");
+    let system_root =
+        variable(environment, "SystemRoot", Platform::Windows).unwrap_or(r"C:\Windows");
     Platform::Windows.join(&[system_root, "System32", "wsl.exe"])
 }
 
@@ -742,7 +786,11 @@ impl CliTargets {
 
     /// `peekCliTarget(cliPath, adapterSupportsWsl)`: only from a distro that was read already.
     #[must_use]
-    pub fn peek_cli_target(&self, cli_path: Option<&str>, adapter_supports_wsl: bool) -> Option<CliTarget> {
+    pub fn peek_cli_target(
+        &self,
+        cli_path: Option<&str>,
+        adapter_supports_wsl: bool,
+    ) -> Option<CliTarget> {
         let path = self.wsl_path(cli_path, adapter_supports_wsl)?;
         let facts = self.distros.peek_facts(&path.distro)?;
         Some(wsl_target(path, facts))
@@ -805,10 +853,14 @@ impl CliTargets {
         options: ExecCliOptions,
     ) -> Result<ExecOutput, CliRunError> {
         if let CliPlace::Ssh(place) = target.place() {
-            return self.exec_cli_on_host(target, place, cli_args, options).await;
+            return self
+                .exec_cli_on_host(target, place, cli_args, options)
+                .await;
         }
         let variables = options.env.unwrap_or_default();
-        let variables = variables.into_iter().map(|(name, value)| (name, Some(value)));
+        let variables = variables
+            .into_iter()
+            .map(|(name, value)| (name, Some(value)));
         let invocation = self.cli_invocation_for_target(target, cli_args, &variables.collect())?;
         let own = invocation.env.iter();
         let own = own.map(|(name, value)| (name.as_str(), Some(value.as_str())));

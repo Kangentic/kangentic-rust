@@ -69,8 +69,12 @@ pub struct ArchiveSweep {
 }
 
 /// Runs work that blocks on a thread for it.
-pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
-    tokio::task::spawn_blocking(work).await.map_err(io::Error::other)
+pub(crate) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> io::Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(io::Error::other)
 }
 
 /// A size or a position, as `SQLite` has it.
@@ -156,7 +160,10 @@ impl ArchiveFiles for SystemFiles {
         // Worked out as Node does: the Electron app wrote the same column.
         let seconds = stat.modified_ns.div_euclid(NS_PER_SECOND);
         let rest = stat.modified_ns.rem_euclid(NS_PER_SECOND);
-        #[expect(clippy::cast_precision_loss, reason = "a JavaScript number is one as well")]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a JavaScript number is one as well"
+        )]
         let modified_ms = seconds as f64 * 1000.0 + rest as f64 / 1_000_000.0;
         Ok(SourceStat {
             size: stat.size,
@@ -218,7 +225,9 @@ struct WalkPoint {
 
 /// The messages a state carries. A list that cannot be read is none.
 fn parse_carry(raw: Option<&str>) -> IndexSet<String> {
-    let values: Vec<Value> = raw.and_then(|raw| json::parse(raw).ok()).unwrap_or_default();
+    let values: Vec<Value> = raw
+        .and_then(|raw| json::parse(raw).ok())
+        .unwrap_or_default();
     let ids = values.into_iter().filter_map(|value| match value {
         Value::String(id) => Some(id),
         _ => None,
@@ -319,8 +328,8 @@ impl<Databases: WorkerDatabases> TranscriptArchive<Databases> {
             if !should_continue() {
                 return Ok(result);
             }
-            let state =
-                database.with(|connection| Ok(ArchiveState::of(connection, target.agent_session_id())?))?;
+            let state = database
+                .with(|connection| Ok(ArchiveState::of(connection, target.agent_session_id())?))?;
             if !state.is_some_and(|state| state.is_unchanged_since(&source_path, stat)) {
                 behind.push((target, stat.modified_ms));
             }
@@ -428,7 +437,8 @@ impl<Databases: WorkerDatabases> TranscriptArchive<Databases> {
             return Ok(ArchiveOutcome::MissingSource);
         };
         let agent_session_id = target.agent_session_id();
-        let state = database.with(|connection| Ok(ArchiveState::of(connection, agent_session_id)?))?;
+        let state =
+            database.with(|connection| Ok(ArchiveState::of(connection, agent_session_id)?))?;
         if let Some(state) = &state
             && state.is_unchanged_since(&source_path, stat)
         {
@@ -509,8 +519,14 @@ impl<Databases: WorkerDatabases> TranscriptArchive<Databases> {
                         .await?;
                     *replaced = true;
                 }
-                self.write_row(database, agent_session_id, next.offset, next_byte_offset, entries)
-                    .await?;
+                self.write_row(
+                    database,
+                    agent_session_id,
+                    next.offset,
+                    next_byte_offset,
+                    entries,
+                )
+                .await?;
             }
             last = next;
             if next_byte_offset <= last.offset || next_byte_offset >= total_bytes {
@@ -686,7 +702,10 @@ impl<Databases: WorkerDatabases> TranscriptArchive<Databases> {
         let (files, path) = (Arc::clone(&self.files), source_path.to_owned());
         let read = blocking(move || {
             // It counts as zeros where the file is shorter by now.
-            #[expect(clippy::cast_possible_truncation, reason = "it is no more than CHECK_BYTES")]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "it is no more than CHECK_BYTES"
+            )]
             let length = length as usize;
             let mut bytes = if length > 0 {
                 files.read_at(&path, offset - length as u64, length)?

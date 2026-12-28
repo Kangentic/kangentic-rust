@@ -50,7 +50,10 @@ impl RowLayer {
 
     /// Which row an element is.
     pub(super) fn row_of(&self, element: &web_sys::Element) -> Option<usize> {
-        let index = self.rows.iter().position(|shown| *shown.element == *element)?;
+        let index = self
+            .rows
+            .iter()
+            .position(|shown| *shown.element == *element)?;
         Some(self.first + index)
     }
 
@@ -81,7 +84,9 @@ impl RowLayer {
         }
         if !before.is_empty() {
             let html = self.html(&before);
-            self.node.element.insert_adjacent_html("afterbegin", &html)?;
+            self.node
+                .element
+                .insert_adjacent_html("afterbegin", &html)?;
             let mut rows = with_elements(self.node.element.first_element_child(), before)?;
             rows.append(&mut self.rows);
             self.rows = rows;
@@ -105,7 +110,11 @@ impl RowLayer {
             is_right_to_left,
         } in contents
         {
-            let direction = if *is_right_to_left { "dir=\"ltr\" " } else { "" };
+            let direction = if *is_right_to_left {
+                "dir=\"ltr\" "
+            } else {
+                ""
+            };
             // Writing to a text cannot fail.
             let _ = write!(
                 html,
